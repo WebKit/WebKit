@@ -953,109 +953,24 @@ jobs:
             --root .ghcr-cache --image "$GHCR_CACHE_IMAGE" \
             --username "$GHCR_USERNAME" --password "$GHCR_TOKEN"
 
-      # Restore a successful preflight decision from the same consolidated OCI image.
-      # The validator checks source/build/toolchain/dependency fingerprints and
-      # reapplies safe timestamp normalization before the preflight step can skip.
-      - name: Restore and validate preflight result cache
+      # The preflight plan travels inside the successful-only CMake/Ninja snapshot.
+      # Restoring that one cache restores both compiler outputs and the matching plan.
+      - name: Validate bundled preflight result
         id: preflight-cache-result
         shell: bash
         run: |
           set -euo pipefail
-          # Configure trust before the cache validator invokes any Git commands.
-          # Git's safe.directory setting must be in place before the cache check,
-          # not only in the fallback preflight step.
           git config --global --add safe.directory "$GITHUB_WORKSPACE"
-          python3 Tools/wiiu/persistent_oci_cache.py restore --root .ghcr-cache --name preflight --destination .preflight-cache
-          if [ -s .preflight-cache/plan.json ]; then
-            # Reuse the successful-only object snapshot when the build tools are unchanged.
-            # Record exact Source-tree changes, but do not precompile them here: keep changed
-            # dependency mtimes newer so the real Ninja build recompiles affected objects once.
-            python3 - <<'PY'
-          import json
-          import pathlib
-          import subprocess
-
-          plan_path = pathlib.Path(".preflight-cache/plan.json")
-          plan = json.loads(plan_path.read_text(encoding="utf-8"))
-          signature = plan.get("signature")
-          trees = signature.get("source_trees") if isinstance(signature, dict) else None
-          if plan.get("schema_version") == 3 and isinstance(trees, dict):
-              def git_value(*args):
-                  return subprocess.check_output(
-                      ["git", *args], text=True, stderr=subprocess.PIPE
-                  ).strip()
-
-              old_tools = trees.get("Tools/wiiu")
-              current_tools = git_value("rev-parse", "HEAD:Tools/wiiu")
-              can_rebase_tools = bool(old_tools)
-              changed_tools = []
-              if old_tools and old_tools != current_tools:
-                  try:
-                      changed_tools = git_value(
-                          "diff", "--name-only", "--no-renames",
-                          old_tools, current_tools
-                      ).splitlines()
-                  except subprocess.CalledProcessError:
-                      can_rebase_tools = False
-                      print("Preflight cache cannot be safely rebased because its Tools/wiiu tree is unavailable in this checkout.")
-                  # The cache validator and its unit test do not affect compiler
-                  # outputs. Any other Tools/wiiu change still invalidates the plan.
-                  cache_only_tools = {"preflight_cache.py", "test_preflight_cache.py"}
-                  unsafe_tools = sorted(set(changed_tools) - cache_only_tools)
-                  if unsafe_tools:
-                      can_rebase_tools = False
-                      print(
-                          "Preflight cache cannot be reused after build-tool changes: "
-                          + ", ".join(unsafe_tools[:20])
-                      )
-
-              if can_rebase_tools:
-                  if old_tools != current_tools:
-                      trees["Tools/wiiu"] = current_tools
-                      print(
-                          "Reusing the saved object cache across cache-validator-only "
-                          f"Tools/wiiu change(s): {', '.join(changed_tools)}."
-                      )
-                  old_source = trees.get("Source")
-                  current_source = git_value("rev-parse", "HEAD:Source")
-                  can_rebase_source = bool(old_source)
-                  changed_sources = []
-                  if old_source and old_source != current_source:
-                      try:
-                          changed_sources = git_value(
-                              "diff", "--name-only", "--no-renames",
-                              old_source, current_source
-                          ).splitlines()
-                      except subprocess.CalledProcessError:
-                          can_rebase_source = False
-                          print("Preflight cache cannot be safely rebased because its source tree is unavailable in this checkout.")
-
-                  if can_rebase_source:
-                      if old_source != current_source:
-                          plan["source_tree_before_rebase"] = old_source
-                          plan["rebased_source_changes"] = changed_sources
-                          trees["Source"] = current_source
-                          print(
-                              f"Reusing successful-only object cache across {len(changed_sources)} "
-                              "committed Source change(s); the real Ninja build will recompile "
-                              "affected outputs once, without a separate preflight pass."
-                          )
-                      # Workflow-only cache plumbing changes do not alter compiler
-                      # inputs; build graph, commands, toolchain and object manifest
-                      # are checked independently by preflight_cache.py.
-                      trees[".github/workflows/build.yml"] = git_value(
-                          "rev-parse", "HEAD:.github/workflows/build.yml"
-                      )
-                      temporary = plan_path.with_suffix(".json.tmp")
-                      temporary.write_text(
-                          json.dumps(plan, sort_keys=True) + "\n", encoding="utf-8"
-                      )
-                      temporary.replace(plan_path)
-          PY
-            python3 Tools/wiiu/preflight_cache.py check --workspace "$GITHUB_WORKSPACE" --build-dir "$GITHUB_WORKSPACE/build" --plan .preflight-cache/plan.json --github-output "$GITHUB_OUTPUT"
+          PLAN=".cmake-build-cache/.preflight-cache/plan.json"
+          if [ -s "$PLAN" ]; then
+            python3 Tools/wiiu/preflight_cache.py check \
+              --workspace "$GITHUB_WORKSPACE" \
+              --build-dir "$GITHUB_WORKSPACE/build" \
+              --plan "$PLAN" \
+              --github-output "$GITHUB_OUTPUT"
           else
             echo "cache-hit=false" >> "$GITHUB_OUTPUT"
-            echo "No saved successful preflight result is available."
+            echo "No preflight plan is bundled in the restored CMake/Ninja cache."
           fi
 
       # Cache hits above skip this duplicate compile: changed inputs keep their
@@ -1802,14 +1717,17 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
+          mkdir -p .cmake-build-cache-next/.preflight-cache
           python3 Tools/wiiu/preflight_cache.py finalize \
             --workspace "$GITHUB_WORKSPACE" \
             --build-dir "$GITHUB_WORKSPACE/build" \
             --object-manifest .cache-manifests/wkc-bootstrap-objects \
             --cache-snapshot .cmake-build-cache-next \
-            --output-dir .preflight-cache-next
-          if [ -s .preflight-cache-next/plan.json ]; then
-            python3 Tools/wiiu/persistent_oci_cache.py update --root .ghcr-cache --name preflight --source .preflight-cache-next
+            --output-dir .cmake-build-cache-next/.preflight-cache
+          if [ -s .cmake-build-cache-next/.preflight-cache/plan.json ]; then
+            # Merge the plan into the same OCI cache family as CMake/Ninja outputs.
+            python3 Tools/wiiu/persistent_oci_cache.py update \
+              --root .ghcr-cache --name cmake-build --source .cmake-build-cache-next
           else
             echo "::notice::No reusable preflight plan was produced from the verified successful-only object snapshot."
           fi
