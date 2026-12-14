@@ -4881,6 +4881,15 @@ bool AccessibilityNodeObject::canSetValueAttribute() const
     return node->hasEditableStyle();
 }
 
+static bool isInsideRow(const Element& element)
+{
+    for (RefPtr ancestor = element.parentElementInComposedTree(); ancestor; ancestor = ancestor->parentElementInComposedTree()) {
+        if (ancestor->elementName() == ElementName::HTML_tr || hasRole(*ancestor, "row"_s))
+            return true;
+    }
+    return false;
+}
+
 AccessibilityRole AccessibilityNodeObject::determineAriaRoleAttribute() const
 {
     const AtomString& ariaRole = getAttribute(roleAttr);
@@ -4905,6 +4914,13 @@ AccessibilityRole AccessibilityNodeObject::determineAriaRoleAttribute() const
     }
 
     role = remapAriaRoleDueToParent(role);
+
+    // https://w3c.github.io/aria/#scope
+    // Cells and headers require a row as their context, so treat them as if they had no role outside of one.
+    if (role == AccessibilityRole::Cell || role == AccessibilityRole::GridCell || role == AccessibilityRole::ColumnHeader || role == AccessibilityRole::RowHeader) {
+        if (RefPtr element = this->element(); element && !isInsideRow(*element))
+            return AccessibilityRole::Unknown;
+    }
 
     // Presentational roles are invalidated by the presence of ARIA attributes.
     if (role == AccessibilityRole::Presentational && supportsARIAAttributes())

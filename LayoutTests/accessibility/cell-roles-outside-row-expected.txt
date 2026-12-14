@@ -1,0 +1,22 @@
+This test ensures cell and header roles are only exposed inside a row.
+
+PASS: hasCellRole('orphan-gridcell') === false
+PASS: hasCellRole('orphan-cell') === false
+PASS: hasCellRole('orphan-rowheader') === false
+PASS: hasCellRole('orphan-columnheader') === false
+PASS: hasCellRole('columnheader') === true
+PASS: hasCellRole('gridcell') === true
+PASS: hasCellRole('dynamic-cell') === true
+PASS: hasCellRole('dynamic-orphan') === false
+
+PASS successfullyParsed is true
+
+TEST COMPLETE
+gridcell
+cell
+rowheader
+columnheader
+Name
+Value
+Dynamic
+Dynamic orphan

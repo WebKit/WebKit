@@ -1,0 +1,56 @@
+<!DOCTYPE HTML PUBLIC "-//IETF//DTD HTML//EN">
+<html>
+<head>
+<script src="../resources/accessibility-helper.js"></script>
+<script src="../resources/js-test.js"></script>
+</head>
+<body>
+
+<div role="gridcell" id="orphan-gridcell">gridcell</div>
+<div role="cell" id="orphan-cell">cell</div>
+<div role="rowheader" id="orphan-rowheader">rowheader</div>
+<div role="columnheader" id="orphan-columnheader">columnheader</div>
+
+<div role="grid">
+    <div role="row">
+        <div role="columnheader" id="columnheader">Name</div>
+    </div>
+    <div role="rowgroup">
+        <div role="row">
+            <div role="gridcell" id="gridcell">Value</div>
+        </div>
+    </div>
+</div>
+
+<div id="container"></div>
+
+<script>
+var output = "This test ensures cell and header roles are only exposed inside a row.\n\n";
+
+function hasCellRole(id) {
+    var role = accessibilityController.accessibleElementById(id)?.role.toLowerCase() ?? "";
+    return role.includes("cell") || role.includes("header");
+}
+
+if (window.accessibilityController) {
+    window.jsTestIsAsync = true;
+
+    output += expect("hasCellRole('orphan-gridcell')", "false");
+    output += expect("hasCellRole('orphan-cell')", "false");
+    output += expect("hasCellRole('orphan-rowheader')", "false");
+    output += expect("hasCellRole('orphan-columnheader')", "false");
+    output += expect("hasCellRole('columnheader')", "true");
+    output += expect("hasCellRole('gridcell')", "true");
+
+    document.getElementById("container").innerHTML = `<div role="table"><div role="row"><div role="cell" id="dynamic-cell">Dynamic</div></div></div><div role="cell" id="dynamic-orphan">Dynamic orphan</div>`;
+    setTimeout(async function() {
+        output += await expectAsync("hasCellRole('dynamic-cell')", "true");
+        output += expect("hasCellRole('dynamic-orphan')", "false");
+
+        debug(output);
+        finishJSTest();
+    }, 0);
+}
+</script>
+</body>
+</html>
