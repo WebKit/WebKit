@@ -27,6 +27,7 @@
 #include "JSInjectedScriptHost.h"
 
 #include "ArrayPrototype.h"
+#include "ArrayStorage.h"
 #include "BuiltinNames.h"
 #include "Completion.h"
 #include "DateInstance.h"
@@ -44,6 +45,7 @@
 #include "JSArrayIterator.h"
 #include "JSBoundFunction.h"
 #include "JSCInlines.h"
+#include "JSCellButterfly.h"
 #include "JSFinalizationRegistry.h"
 #include "JSInjectedScriptHostPrototype.h"
 #include "JSLexicalEnvironment.h"
@@ -67,8 +69,13 @@
 #include "RegExpObject.h"
 #include "ScopedArguments.h"
 #include "SourceCode.h"
+#include "SparseArrayValueMap.h"
 #include "StructureCreateInlines.h"
 #include "SymbolTable.h"
+#include <algorithm>
+#include <array>
+#include <iterator>
+#include <optional>
 #include <wtf/Function.h>
 #include <wtf/HashMap.h>
 #include <wtf/HashSet.h>
@@ -328,6 +335,245 @@ static JSObject* constructInternalProperty(JSGlobalObject* globalObject, const S
     JSObject* result = constructEmptyObject(globalObject);
     result->putDirect(vm, Identifiers::nameAtom(), jsString(vm, name));
     result->putDirect(vm, Identifiers::valueAtom(), value);
+    return result;
+}
+
+static bool collectSmallestSparseIndexes(const SparseArrayValueMap& map, uint32_t minIndex, uint64_t limit, Vector<uint32_t>& result)
+{
+    ASSERT(limit);
+    result.reserveInitialCapacity(static_cast<size_t>(std::min<uint64_t>(limit, map.size())));
+
+    if (limit >= map.size()) {
+        for (const auto& entry : map) {
+            uint32_t index = entry.index();
+            if (index >= minIndex)
+                result.append(index);
+        }
+        return false;
+    }
+
+    size_t heapLimit = static_cast<size_t>(limit);
+    bool isHeap = false;
+    for (const auto& entry : map) {
+        uint32_t index = entry.index();
+        if (index < minIndex)
+            continue;
+        if (result.size() < heapLimit) {
+            result.append(index);
+            if (result.size() == heapLimit) {
+                std::ranges::make_heap(result);
+                isHeap = true;
+            }
+        } else if (index < result.first()) {
+            std::ranges::pop_heap(result);
+            result.last() = index;
+            std::ranges::push_heap(result);
+        }
+    }
+    return isHeap;
+}
+
+static std::optional<uint32_t> findSparseIndexAtRank(const SparseArrayValueMap& map, uint32_t startIndex, uint64_t targetRank, uint64_t& countIfInsufficient)
+{
+    uint32_t prefix = 0;
+    uint32_t prefixMask = 0;
+
+    for (unsigned shift = 24; ; shift -= 8) {
+        std::array<uint32_t, 256> counts { };
+        uint64_t totalInPrefix = 0;
+        for (const auto& entry : map) {
+            uint32_t index = entry.index();
+            if (index < startIndex || (index & prefixMask) != prefix)
+                continue;
+            ++counts[(index >> shift) & 0xff];
+            ++totalInPrefix;
+        }
+
+        if (totalInPrefix <= targetRank) {
+            ASSERT(!prefixMask);
+            countIfInsufficient = totalInPrefix;
+            return std::nullopt;
+        }
+
+        for (unsigned bucket = 0; bucket < counts.size(); ++bucket) {
+            if (targetRank < counts[bucket]) {
+                prefix |= bucket << shift;
+                prefixMask |= 0xffu << shift;
+                break;
+            }
+            targetRank -= counts[bucket];
+        }
+
+        if (!shift)
+            return prefix;
+    }
+}
+
+static void collectSparseIndexes(const SparseArrayValueMap& map, uint32_t startIndex, uint64_t skipCount, uint64_t maxCount, uint64_t& skipped, Vector<uint32_t>& indexes)
+{
+    uint64_t remainingSkip = skipCount - skipped;
+    uint64_t remainingCount = maxCount - indexes.size();
+    if (!remainingCount) {
+        for (const auto& entry : map) {
+            if (entry.index() < startIndex)
+                continue;
+            if (++skipped == skipCount)
+                break;
+        }
+        return;
+    }
+
+    if (map.isEmpty())
+        return;
+
+    uint32_t minIndex = startIndex;
+    constexpr uint64_t maxInlineSkip = 4096;
+    if (remainingSkip > std::max(remainingCount, maxInlineSkip)) {
+        uint64_t countIfInsufficient = 0;
+        auto rankIndex = findSparseIndexAtRank(map, startIndex, remainingSkip, countIfInsufficient);
+        if (!rankIndex) {
+            skipped += countIfInsufficient;
+            return;
+        }
+        skipped = skipCount;
+        remainingSkip = 0;
+        minIndex = *rankIndex;
+    }
+
+    uint64_t heapLimit = remainingSkip + remainingCount;
+    Vector<uint32_t> sparseIndexes;
+    bool isHeap = collectSmallestSparseIndexes(map, minIndex, heapLimit, sparseIndexes);
+
+    if (sparseIndexes.size() <= remainingSkip) {
+        skipped += sparseIndexes.size();
+        return;
+    }
+
+    skipped += remainingSkip;
+    if (!remainingSkip) {
+        if (isHeap)
+            std::ranges::sort_heap(sparseIndexes);
+        else
+            std::ranges::sort(sparseIndexes);
+        if (indexes.isEmpty())
+            indexes = WTF::move(sparseIndexes);
+        else
+            indexes.append(sparseIndexes.span());
+        return;
+    }
+
+    size_t skipOffset = static_cast<size_t>(remainingSkip);
+    auto span = sparseIndexes.mutableSpan();
+    std::ranges::nth_element(span, std::next(span.begin(), static_cast<ptrdiff_t>(skipOffset)));
+    auto slice = span.subspan(skipOffset);
+    std::ranges::sort(slice);
+    indexes.append(slice);
+}
+
+JSValue JSInjectedScriptHost::arrayIndexes(JSGlobalObject* globalObject, CallFrame* callFrame)
+{
+    if (callFrame->argumentCount() < 4) [[unlikely]]
+        return jsNull();
+
+    VM& vm = globalObject->vm();
+    auto scope = DECLARE_THROW_SCOPE(vm);
+
+    JSArray* array = dynamicDowncast<JSArray>(callFrame->uncheckedArgument(0));
+    if (!array)
+        return jsNull();
+
+    uint32_t startIndex = static_cast<uint32_t>(std::min<double>(std::max(0.0, callFrame->uncheckedArgument(1).toNumber(globalObject)), std::numeric_limits<uint32_t>::max()));
+    RETURN_IF_EXCEPTION(scope, { });
+    uint64_t skipCount = std::min<double>(std::max(0.0, callFrame->uncheckedArgument(2).toNumber(globalObject)), std::numeric_limits<uint32_t>::max());
+    RETURN_IF_EXCEPTION(scope, { });
+    uint64_t maxCount = std::min<double>(std::max(0.0, callFrame->uncheckedArgument(3).toNumber(globalObject)), std::numeric_limits<uint32_t>::max());
+    RETURN_IF_EXCEPTION(scope, { });
+
+    uint64_t skipped = 0;
+    Vector<uint32_t> indexes;
+    auto appendAscending = [&](uint32_t index) -> bool {
+        if (skipped < skipCount) {
+            ++skipped;
+            return skipped < skipCount || maxCount > 0;
+        }
+        if (!maxCount)
+            return false;
+        indexes.append(index);
+        return indexes.size() < maxCount;
+    };
+
+    switch (array->indexingType()) {
+    case ALL_BLANK_INDEXING_TYPES:
+    case ALL_UNDECIDED_INDEXING_TYPES:
+        break;
+
+    case ALL_INT32_INDEXING_TYPES:
+    case ALL_CONTIGUOUS_INDEXING_TYPES: {
+        if (!skipCount && !maxCount)
+            break;
+        Butterfly* butterfly = array->butterfly();
+        uint64_t usedLength = butterfly->publicLength();
+        for (uint64_t i = startIndex; i < usedLength; ++i) {
+            if (!butterfly->contiguous().at(array, i))
+                continue;
+            if (!appendAscending(static_cast<uint32_t>(i)))
+                break;
+        }
+        break;
+    }
+
+    case ALL_DOUBLE_INDEXING_TYPES: {
+        if (!skipCount && !maxCount)
+            break;
+        Butterfly* butterfly = array->butterfly();
+        uint64_t usedLength = butterfly->publicLength();
+        for (uint64_t i = startIndex; i < usedLength; ++i) {
+            double value = butterfly->contiguousDouble().at(array, i);
+            if (value != value)
+                continue;
+            if (!appendAscending(static_cast<uint32_t>(i)))
+                break;
+        }
+        break;
+    }
+
+    case ALL_ARRAY_STORAGE_INDEXING_TYPES: {
+        if (!skipCount && !maxCount)
+            break;
+        ArrayStorage* storage = array->butterfly()->arrayStorage();
+        uint64_t usedVectorLength = std::min(storage->length(), storage->vectorLength());
+        WTF_ALLOW_UNSAFE_BUFFER_USAGE_BEGIN
+        for (uint64_t i = startIndex; i < usedVectorLength; ++i) {
+            if (!storage->m_vector[i])
+                continue;
+            if (!appendAscending(static_cast<uint32_t>(i)))
+                break;
+        }
+        WTF_ALLOW_UNSAFE_BUFFER_USAGE_END
+        if (SparseArrayValueMap* map = storage->m_sparseMap.get()) {
+            if (skipped < skipCount || indexes.size() < maxCount)
+                collectSparseIndexes(*map, startIndex, skipCount, maxCount, skipped, indexes);
+        }
+        break;
+    }
+
+    default:
+        return jsNull();
+    }
+
+    JSArray* presentIndexes = constructEmptyArray(globalObject, nullptr, static_cast<unsigned>(indexes.size()));
+    RETURN_IF_EXCEPTION(scope, { });
+    for (size_t i = 0; i < indexes.size(); ++i) {
+        presentIndexes->putDirectIndex(globalObject, static_cast<unsigned>(i), jsNumber(indexes[i]));
+        RETURN_IF_EXCEPTION(scope, { });
+    }
+
+    JSArray* result = constructEmptyArray(globalObject, nullptr, 2);
+    RETURN_IF_EXCEPTION(scope, { });
+    result->putDirectIndex(globalObject, 0, jsNumber(skipped));
+    RETURN_IF_EXCEPTION(scope, { });
+    result->putDirectIndex(globalObject, 1, presentIndexes);
+    RETURN_IF_EXCEPTION(scope, { });
     return result;
 }
 

@@ -1,0 +1,67 @@
+Tests that previews and properties of large sparse arrays do not visit every index.
+
+
+== Running test suite: Runtime.SparseArrayProperties
+-- Running test case: Runtime.SparseArrayProperties.Huge
+PASS: Size should be the length of the array.
+Preview: [0: first, 1073741824: middle, 2147483646: last] overflow=false
+Displayable properties (fetchStart=undefined, fetchCount=undefined): [0, 1073741824, 2147483646, __proto__]
+
+-- Running test case: Runtime.SparseArrayProperties.HugeEmpty
+Displayable properties (fetchStart=undefined, fetchCount=undefined): [__proto__]
+
+-- Running test case: Runtime.SparseArrayProperties.DenseStartSparseEnd
+Preview: [0: 0, 1: 1, 2: 2, 3: 3, 4: 4, 200000: far, 300000: farther] overflow=false
+
+-- Running test case: Runtime.SparseArrayProperties.HoleLimit
+holesAtLimit
+Preview: [0: 0, 100001: after] overflow=false
+holesOverLimit
+Preview: [0: 0, 100002: after] overflow=false
+
+-- Running test case: Runtime.SparseArrayProperties.HolesThenData
+Displayable properties (fetchStart=1200, fetchCount=3): [201200, 201201, 201202]
+Displayable properties (fetchStart=1500, fetchCount=5): []
+PASS: Should get 1001 items across two chunks.
+PASS: The first item should be the 100th present index.
+PASS: The last item should be the 1001st present index after the skip.
+
+-- Running test case: Runtime.SparseArrayProperties.SparseOutOfOrderPaging
+Displayable properties (fetchStart=0, fetchCount=3): [200000, 200010, 200020, __proto__]
+Displayable properties (fetchStart=100, fetchCount=3): [201000, 201010, 201020]
+Displayable properties (fetchStart=4500, fetchCount=4): [245000, 245010, 245020, 245030]
+Displayable properties (fetchStart=4999, fetchCount=5): [249990, 1073741829, 2147483646]
+Displayable properties (fetchStart=5002, fetchCount=5): []
+Displayable properties (fetchStart=6000, fetchCount=5): []
+
+-- Running test case: Runtime.SparseArrayProperties.VectorAndSparseBoundary
+Displayable properties (fetchStart=11, fetchCount=2): [100016, 100017]
+Displayable properties (fetchStart=13, fetchCount=4): [100018, 100019, 500000, 500010]
+Displayable properties (fetchStart=16, fetchCount=5): [500010, 500020]
+
+-- Running test case: Runtime.SparseArrayProperties.HoleyVector
+Displayable properties (fetchStart=12, fetchCount=2): [100013, 100014]
+
+-- Running test case: Runtime.SparseArrayProperties.HoleyDoubleVector
+Displayable properties (fetchStart=12, fetchCount=2): [100013, 100014]
+
+-- Running test case: Runtime.SparseArrayProperties.ProtoIndexInGap
+Displayable properties (fetchStart=0, fetchCount=5): [0, 200000, __proto__]
+Displayable properties (fetchStart=1, fetchCount=5): [200000]
+
+-- Running test case: Runtime.SparseArrayProperties.SkippedOwnIndexShadowsPrototype
+PASS: Skipped own index 200000 should shadow prototype.
+PASS: Own index 200001 should be returned.
+PASS: Unshadowed prototype index 200002 should be returned.
+PASS: Skipped own index 200000 should stay shadowed when all own indexes are skipped.
+PASS: Skipped own index 200001 should stay shadowed when all own indexes are skipped.
+PASS: Unshadowed prototype index 200002 should still be returned.
+
+-- Running test case: Runtime.SparseArrayProperties.NamedAndAccessor
+Preview: [0: 0, 200000: far, 300000: <accessor>]
+
+-- Running test case: Runtime.SparseArrayProperties.Dense
+Preview: [0: 0, 1: 10, 2: 20, 3: 30, 4: 40, 5: 50, 6: 60, 7: 70, 8: 80, 9: 90] overflow=true
+Displayable properties (fetchStart=undefined, fetchCount=5): [0, 1, 2, 3, 4, __proto__]
+Displayable properties (fetchStart=18, fetchCount=5): [18, 19]
+
