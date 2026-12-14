@@ -30,7 +30,6 @@
 #include "PrivateClickMeasurementManager.h"
 #include <WebCore/PrivateClickMeasurement.h>
 #include <WebCore/SQLiteStatement.h>
-#include <WebCore/SQLiteStatementAutoResetScope.h>
 #include <wtf/FileSystem.h>
 #include <wtf/RunLoop.h>
 #include <wtf/text/MakeString.h>
@@ -51,20 +50,6 @@ DatabaseUtilities::~DatabaseUtilities()
     assertIsCurrent(m_queue);
 }
 
-WebCore::SQLiteStatementAutoResetScope DatabaseUtilities::scopedStatement(std::unique_ptr<WebCore::SQLiteStatement>& statement, ASCIILiteral query, ASCIILiteral logString) const
-{
-    assertIsCurrent(m_queue);
-    if (!statement) {
-        statement = m_database->prepareStatement(query);
-        if (!statement) {
-            RELEASE_LOG_ERROR(PrivateClickMeasurement, "%p - DatabaseUtilities::%s failed to prepare statement, error message: %" PUBLIC_LOG_STRING, this, logString, m_database->lastErrorMsg());
-            return WebCore::SQLiteStatementAutoResetScope { };
-        }
-        ASSERT(m_database->isOpen());
-    }
-    return WebCore::SQLiteStatementAutoResetScope { statement.get() };
-}
-
 ScopeExit<Function<void()>> DatabaseUtilities::beginTransactionIfNecessary()
 {
     assertIsCurrent(m_queue);
@@ -75,13 +60,6 @@ ScopeExit<Function<void()>> DatabaseUtilities::beginTransactionIfNecessary()
     return makeScopeExit(Function<void()> { [this] {
         m_transaction.commit();
     } });
-}
-
-static bool evaluateStatementAndExpect(std::unique_ptr<WebCore::SQLiteStatement> statement, int expectedResultCode)
-{
-    if (!statement)
-        return false;
-    return statement->step() != expectedResultCode;
 }
 
 auto DatabaseUtilities::openDatabaseAndCreateSchemaIfNecessary() -> CreatedNewFile
@@ -104,29 +82,25 @@ auto DatabaseUtilities::openDatabaseAndCreateSchemaIfNecessary() -> CreatedNewFi
     // Since we are using a workerQueue, the sequential dispatch blocks may be called by different threads.
     m_database->disableThreadingChecks();
 
-    if (!evaluateStatementAndExpect(m_database->prepareStatement("PRAGMA busy_timeout = 5000"_s), SQLITE_ROW)) {
+    if (m_database->execute(WebCore::CacheStatement::No, "PRAGMA busy_timeout = 5000"_s) != SQLITE_ROW)
         RELEASE_LOG_ERROR(PrivateClickMeasurement, "%p - DatabaseUtilities::setBusyTimeout failed, error message: %" PRIVATE_LOG_STRING, this, m_database->lastErrorMsg());
-    }
 
     if (createdNewFile == CreatedNewFile::Yes) {
-        if (!createSchema()) {
+        if (!createSchema())
             RELEASE_LOG_ERROR(PrivateClickMeasurement, "%p - DatabaseUtilities::createSchema failed, error message: %" PUBLIC_LOG_STRING ", database path: %" PUBLIC_LOG_STRING, this, m_database->lastErrorMsg(), m_storageFilePath);
-        }
     }
     return createdNewFile;
 }
 
 void DatabaseUtilities::enableForeignKeys()
 {
-    if (!evaluateStatementAndExpect(m_database->prepareStatement("PRAGMA foreign_keys = ON"_s), SQLITE_DONE)) {
+    if (m_database->execute(WebCore::CacheStatement::No, "PRAGMA foreign_keys = ON"_s) != SQLITE_DONE)
         RELEASE_LOG_ERROR(PrivateClickMeasurement, "%p - DatabaseUtilities::enableForeignKeys failed, error message: %" PRIVATE_LOG_STRING, this, m_database->lastErrorMsg());
-    }
 }
 
 void DatabaseUtilities::close()
 {
     releaseAssertIsCurrent(m_queue);
-    destroyStatements();
     if (m_database->isOpen())
         m_database->close();
 }
@@ -211,61 +185,63 @@ String DatabaseUtilities::stripIndexQueryToMatchStoredValue(const char* original
 
 TableAndIndexPair DatabaseUtilities::currentTableAndIndexQueries(const String& tableName)
 {
-    auto getTableStatement = m_database->prepareStatement("SELECT sql FROM sqlite_master WHERE tbl_name=? AND type = 'table'"_s);
-    if (!getTableStatement) {
-        RELEASE_LOG_ERROR(PrivateClickMeasurement, "%p - DatabaseUtilities::currentTableAndIndexQueries Unable to prepare statement to fetch schema for the table, error message: %" PRIVATE_LOG_STRING, this, m_database->lastErrorMsg());
-        return { };
-    }
-
-    if (getTableStatement->bindText(1, tableName) != SQLITE_OK) {
-        RELEASE_LOG_ERROR(PrivateClickMeasurement, "%p - DatabaseUtilities::currentTableAndIndexQueries Unable to bind statement to fetch schema for the table, error message: %" PRIVATE_LOG_STRING, this, m_database->lastErrorMsg());
-        return { };
-    }
-
-    if (getTableStatement->step() != SQLITE_ROW) {
+    auto createTableQuery = m_database->statement(WebCore::CacheStatement::No, "SELECT sql FROM sqlite_master WHERE tbl_name=? AND type = 'table'"_s, tableName).executeWithResult<String>();
+    if (!createTableQuery) {
         RELEASE_LOG_ERROR(PrivateClickMeasurement, "%p - DatabaseUtilities::currentTableAndIndexQueries error executing statement to fetch table schema, error message: %" PRIVATE_LOG_STRING, this, m_database->lastErrorMsg());
         return { };
     }
 
-    String createTableQuery = getTableStatement->columnText(0);
-
-    auto preparedIndexStatement = m_database->prepareStatement("SELECT sql FROM sqlite_master WHERE tbl_name=? AND type = 'index'"_s);
-    if (!preparedIndexStatement) {
-        RELEASE_LOG_ERROR(PrivateClickMeasurement, "%p - DatabaseUtilities::currentTableAndIndexQueries Unable to prepare statement to fetch index for the table, error message: %" PRIVATE_LOG_STRING, this, m_database->lastErrorMsg());
+    auto indexResult = m_database->statement(WebCore::CacheStatement::No, "SELECT sql FROM sqlite_master WHERE tbl_name=? AND type = 'index'"_s, tableName).with([](WebCore::SQLiteStatement& statement) -> std::optional<String> {
+        if (statement.step() == SQLITE_ROW) {
+            auto rawIndex = statement.columnText(0);
+            if (!rawIndex.isEmpty())
+                return rawIndex;
+        }
+        return std::nullopt;
+    });
+    if (!indexResult) {
+        RELEASE_LOG_ERROR(PrivateClickMeasurement, "%p - DatabaseUtilities::currentTableAndIndexQueries Unable to prepare or bind statement to fetch index for the table, error message: %" PRIVATE_LOG_STRING, this, m_database->lastErrorMsg());
         return { };
     }
 
-    CheckedRef getIndexStatement = *preparedIndexStatement;
-    if (getIndexStatement->bindText(1, tableName) != SQLITE_OK) {
-        RELEASE_LOG_ERROR(PrivateClickMeasurement, "%p - DatabaseUtilities::currentTableAndIndexQueries Unable to bind statement to fetch index for the table, error message: %" PRIVATE_LOG_STRING, this, m_database->lastErrorMsg());
-        return { };
-    }
-
-    std::optional<String> index;
-    if (getIndexStatement->step() == SQLITE_ROW) {
-        auto rawIndex = String(getIndexStatement->columnText(0));
-        if (!rawIndex.isEmpty())
-            index = rawIndex;
-    }
-
-    return std::make_pair<String, std::optional<String>>(WTF::move(createTableQuery), WTF::move(index));
+    return std::make_pair<String, std::optional<String>>(WTF::move(*createTableQuery), WTF::move(*indexResult));
 }
 
-static std::unique_ptr<WebCore::SQLiteStatement> insertDistinctValuesInTableStatement(WebCore::SQLiteDatabase& database, const String& table)
+static bool evaluateStatementResult(std::optional<int> stepResult, int expectedResultCode)
 {
+    if (!stepResult)
+        return false;
+    // FIXME: Condition is inverted (existing behavior); fix in a separate change with test coverage.
+    return *stepResult != expectedResultCode;
+}
+
+static bool evaluateStatementAndExpect(std::unique_ptr<WebCore::SQLiteStatement> statement, int expectedResultCode)
+{
+    if (!statement)
+        return false;
+    return evaluateStatementResult(statement->step(), expectedResultCode);
+}
+
+static bool insertDistinctValuesInTable(WebCore::SQLiteDatabase& database, const String& table)
+{
+    auto evaluateUncached = [&](ASCIILiteral query) {
+        auto bound = database.statement(WebCore::CacheStatement::No, query);
+        return evaluateStatementResult(bound ? std::optional { bound.execute() } : std::nullopt, SQLITE_DONE);
+    };
+
     if (table == "SubframeUnderTopFrameDomains"_s)
-        return database.prepareStatement("INSERT INTO SubframeUnderTopFrameDomains SELECT subFrameDomainID, MAX(lastUpdated), topFrameDomainID FROM _SubframeUnderTopFrameDomains GROUP BY subFrameDomainID, topFrameDomainID"_s);
+        return evaluateUncached("INSERT INTO SubframeUnderTopFrameDomains SELECT subFrameDomainID, MAX(lastUpdated), topFrameDomainID FROM _SubframeUnderTopFrameDomains GROUP BY subFrameDomainID, topFrameDomainID"_s);
 
     if (table == "SubresourceUnderTopFrameDomains"_s)
-        return database.prepareStatement("INSERT INTO SubresourceUnderTopFrameDomains SELECT subresourceDomainID, MAX(lastUpdated), topFrameDomainID FROM _SubresourceUnderTopFrameDomains GROUP BY subresourceDomainID, topFrameDomainID"_s);
+        return evaluateUncached("INSERT INTO SubresourceUnderTopFrameDomains SELECT subresourceDomainID, MAX(lastUpdated), topFrameDomainID FROM _SubresourceUnderTopFrameDomains GROUP BY subresourceDomainID, topFrameDomainID"_s);
 
     if (table == "SubresourceUniqueRedirectsTo"_s)
-        return database.prepareStatement("INSERT INTO SubresourceUniqueRedirectsTo SELECT subresourceDomainID, MAX(lastUpdated), toDomainID FROM _SubresourceUniqueRedirectsTo GROUP BY subresourceDomainID, toDomainID"_s);
+        return evaluateUncached("INSERT INTO SubresourceUniqueRedirectsTo SELECT subresourceDomainID, MAX(lastUpdated), toDomainID FROM _SubresourceUniqueRedirectsTo GROUP BY subresourceDomainID, toDomainID"_s);
 
     if (table == "TopFrameLinkDecorationsFrom"_s)
-        return database.prepareStatement("INSERT INTO TopFrameLinkDecorationsFrom SELECT toDomainID, MAX(lastUpdated), fromDomainID FROM _TopFrameLinkDecorationsFrom GROUP BY toDomainID, fromDomainID"_s);
+        return evaluateUncached("INSERT INTO TopFrameLinkDecorationsFrom SELECT toDomainID, MAX(lastUpdated), fromDomainID FROM _TopFrameLinkDecorationsFrom GROUP BY toDomainID, fromDomainID"_s);
 
-    return database.prepareStatementSlow(makeString("INSERT INTO "_s, table, " SELECT DISTINCT * FROM _"_s, table));
+    return evaluateStatementAndExpect(database.prepareStatementSlow(makeString("INSERT INTO "_s, table, " SELECT DISTINCT * FROM _"_s, table)), SQLITE_DONE);
 }
 
 void DatabaseUtilities::migrateDataToNewTablesIfNecessary()
@@ -292,7 +268,7 @@ void DatabaseUtilities::migrateDataToNewTablesIfNecessary()
 
     // Maintain the order of tables to make sure the ObservedDomains table is created first. Other tables have foreign key constraints referencing it.
     for (auto& table : sortedTables()) {
-        if (!evaluateStatementAndExpect(insertDistinctValuesInTableStatement(m_database, table), SQLITE_DONE)) {
+        if (!insertDistinctValuesInTable(m_database, table)) {
             transaction.rollback();
             RELEASE_LOG_ERROR(PrivateClickMeasurement, "%p - DatabaseUtilities::migrateDataToNewTablesIfNecessary (table %s) failed to migrate schema, error message: %s", this, table, m_database->lastErrorMsg());
             return;

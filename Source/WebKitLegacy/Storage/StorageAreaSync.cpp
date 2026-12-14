@@ -263,7 +263,7 @@ void StorageAreaSync::openDatabase(OpenDatabaseParamType openingStrategy)
 
     migrateItemTableIfNeeded();
 
-    if (!m_database->executeCommand("CREATE TABLE IF NOT EXISTS ItemTable (key TEXT UNIQUE ON CONFLICT REPLACE, value BLOB NOT NULL ON CONFLICT FAIL)"_s)) {
+    if (m_database->execute(CacheStatement::No, "CREATE TABLE IF NOT EXISTS ItemTable (key TEXT UNIQUE ON CONFLICT REPLACE, value BLOB NOT NULL ON CONFLICT FAIL)"_s) != SQLITE_DONE) {
         LOG_ERROR("Failed to create table ItemTable for local storage");
         markImported();
         m_databaseOpenFailed = true;
@@ -278,12 +278,10 @@ void StorageAreaSync::migrateItemTableIfNeeded()
     if (!m_database->tableExists("ItemTable"_s))
         return;
 
-    {
-        auto query = m_database->prepareStatement("SELECT value FROM ItemTable LIMIT 1"_s);
-        // this query isn't ever executed.
-        if (query && query->isColumnDeclaredAsBlob(0))
-            return;
-    }
+    if (m_database->statement(CacheStatement::No, "SELECT value FROM ItemTable LIMIT 1"_s).with([](SQLiteStatement& query) {
+        return query.isColumnDeclaredAsBlob(0);
+    }).value_or(false))
+        return;
 
     // alter table for backward compliance, change the value type from TEXT to BLOB.
     static constexpr auto commands = WTF::toArray<ASCIILiteral>({
@@ -298,7 +296,7 @@ void StorageAreaSync::migrateItemTableIfNeeded()
     SQLiteTransaction transaction(m_database.get(), false);
     transaction.begin();
     for (size_t i = 0; commands[i]; ++i) {
-        if (!m_database->executeCommand(commands[i])) {
+        if (m_database->execute(CacheStatement::No, commands[i]) != SQLITE_DONE) {
             LOG_ERROR("Failed to migrate table ItemTable for local storage when executing: %s", commands[i]);
             transaction.rollback();
 
@@ -307,7 +305,7 @@ void StorageAreaSync::migrateItemTableIfNeeded()
             // than continually hitting this case and never being able to use the local storage.
             // if this is ever hit, it's definitely a bug.
             ASSERT_NOT_REACHED();
-            if (!m_database->executeCommand("ALTER TABLE ItemTable RENAME TO Backup_ItemTable"_s))
+            if (m_database->execute(CacheStatement::No, "ALTER TABLE ItemTable RENAME TO Backup_ItemTable"_s) != SQLITE_DONE)
                 LOG_ERROR("Failed to save ItemTable after migration job failed.");
 
             return;
@@ -327,28 +325,26 @@ void StorageAreaSync::performImport()
         return;
     }
 
-    auto query = m_database->prepareStatement("SELECT key, value FROM ItemTable"_s);
-    if (!query) {
-        LOG_ERROR("Unable to select items from ItemTable for local storage");
-        markImported();
-        return;
-    }
+    auto itemMap = m_database->statement(CacheStatement::No, "SELECT key, value FROM ItemTable"_s).with([](SQLiteStatement& query) -> std::expected<HashMap<String, String>, int> {
+        HashMap<String, String> itemMap;
 
-    HashMap<String, String> itemMap;
+        int result = query.step();
+        while (result == SQLITE_ROW) {
+            itemMap.set(query.columnText(0), query.columnBlobAsString(1));
+            result = query.step();
+        }
 
-    int result = query->step();
-    while (result == SQLITE_ROW) {
-        itemMap.set(query->columnText(0), query->columnBlobAsString(1));
-        result = query->step();
-    }
-
-    if (result != SQLITE_DONE) {
+        if (result != SQLITE_DONE)
+            return makeUnexpected(result);
+        return itemMap;
+    });
+    if (!itemMap) {
         LOG_ERROR("Error reading items from ItemTable for local storage");
         markImported();
         return;
     }
 
-    protect(m_storageArea)->importItems(WTF::move(itemMap));
+    protect(m_storageArea)->importItems(WTF::move(*itemMap));
 
     markImported();
 }
@@ -413,50 +409,24 @@ void StorageAreaSync::sync(bool clearItems, const HashMap<String, String>& items
 
     // If the clear flag is set, then we clear all items out before we write any new ones in.
     if (clearItems) {
-        auto clear = m_database->prepareStatement("DELETE FROM ItemTable"_s);
-        if (!clear) {
-            LOG_ERROR("Failed to prepare clear statement - cannot write to local storage database");
-            return;
-        }
-
-        int result = clear->step();
+        int result = m_database->execute(CacheStatement::No, "DELETE FROM ItemTable"_s);
         if (result != SQLITE_DONE) {
             LOG_ERROR("Failed to clear all items in the local storage database - %i", result);
             return;
         }
     }
 
-    auto insert = m_database->prepareStatement("INSERT INTO ItemTable VALUES (?, ?)"_s);
-    if (!insert) {
-        LOG_ERROR("Failed to prepare insert statement - cannot write to local storage database");
-        return;
-    }
-
-    auto remove = m_database->prepareStatement("DELETE FROM ItemTable WHERE key=?"_s);
-    if (!remove) {
-        LOG_ERROR("Failed to prepare delete statement - cannot write to local storage database");
-        return;
-    }
-
     SQLiteTransaction transaction(m_database);
     transaction.begin();
     for (auto& [key, value] : borrow(items)) {
-        // Based on the null-ness of the second argument, decide whether this is an insert or a delete.
-        auto& query = value.isNull() ? remove : insert;
-
-        query->bindText(1, key);
-
-        // If the second argument is non-null, we're doing an insert, so bind it as the value.
-        if (!value.isNull())
-            query->bindBlob(2, value);
-
-        int result = query->step();
+        // Based on the null-ness of the value, decide whether this is an insert or a delete.
+        int result = value.isNull()
+            ? m_database->execute("DELETE FROM ItemTable WHERE key=?"_s, key)
+            : m_database->execute("INSERT INTO ItemTable VALUES (?, ?)"_s, key, SQLiteUTF16Blob { value });
         if (result != SQLITE_DONE) {
             LOG_ERROR("Failed to update item in the local storage database - %i", result);
             break;
         }
-
-        query->reset();
     }
     transaction.commit();
 }
@@ -498,22 +468,12 @@ void StorageAreaSync::deleteEmptyDatabase()
     if (!m_database->isOpen())
         return;
 
-    auto count = [&] {
-        auto query = m_database->prepareStatement("SELECT COUNT(*) FROM ItemTable"_s);
-        if (!query) {
-            LOG_ERROR("Unable to count number of rows in ItemTable for local storage");
-            return -1;
-        }
-
-        int result = query->step();
-        if (result != SQLITE_ROW) {
-            LOG_ERROR("No results when counting number of rows in ItemTable for local storage");
-            return -1;
-        }
-
-        return query->columnInt(0);
-    }();
-    if (count)
+    auto count = m_database->statement(CacheStatement::No, "SELECT COUNT(*) FROM ItemTable"_s).executeWithResult<int>();
+    if (!count) {
+        LOG_ERROR("No results when counting number of rows in ItemTable for local storage");
+        return;
+    }
+    if (*count)
         return;
 
     m_database->close();

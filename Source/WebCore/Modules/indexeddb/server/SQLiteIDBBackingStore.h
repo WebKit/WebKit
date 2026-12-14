@@ -37,7 +37,6 @@
 #include <WebCore/IDBObjectStoreIdentifier.h>
 #include <WebCore/IDBResourceIdentifier.h>
 #include <WebCore/SQLiteIDBTransaction.h>
-#include <WebCore/SQLiteStatementAutoResetScope.h>
 #include <pal/SessionID.h>
 #include <wtf/HashMap.h>
 #include <wtf/TZoneMalloc.h>
@@ -165,78 +164,7 @@ private:
     bool migrateIndexInfoTableForIDUpdate(const HashMap<std::pair<IDBObjectStoreIdentifier, IDBIndexIdentifier>, IDBIndexIdentifier>& indexIDMap);
     bool migrateIndexRecordsTableForIDUpdate(const HashMap<std::pair<IDBObjectStoreIdentifier, IDBIndexIdentifier>, IDBIndexIdentifier>& indexIDMap);
 
-    enum class SQL : size_t {
-        CreateObjectStoreInfo,
-        CreateObjectStoreKeyGenerator,
-        DeleteObjectStoreInfo,
-        DeleteObjectStoreKeyGenerator,
-        DeleteObjectStoreRecords,
-        DeleteObjectStoreIndexInfo,
-        DeleteObjectStoreIndexRecords,
-        DeleteObjectStoreBlobRecords,
-        RenameObjectStore,
-        ClearObjectStoreRecords,
-        ClearObjectStoreIndexRecords,
-        CreateIndexInfo,
-        CreateTempIndexInfo,
-        DeleteIndexInfo,
-        RemoveIndexInfo,
-        GetExistingPrimaryKeyForIndexKey,
-        PutIndexRecord,
-        PutTempIndexRecord,
-        GetIndexRecordForOneKey,
-        DeleteIndexRecords,
-        RenameIndex,
-        KeyExistsInObjectStore,
-        GetUnusedBlobFilenames,
-        DeleteUnusedBlobs,
-        GetObjectStoreRecord,
-        DeleteBlobRecord,
-        DeleteObjectStoreRecord,
-        DeleteObjectStoreIndexRecord,
-        AddObjectStoreRecord,
-        AddBlobRecord,
-        BlobFilenameForBlobURL,
-        AddBlobFilename,
-        GetBlobURL,
-        AddFileSystemHandleRecord,
-        DeleteFileSystemHandleRecordsByObjectStoreRow,
-        DeleteFileSystemHandleRecordsByObjectStoreID,
-        GetFileSystemHandleRecordsByObjectStoreRow,
-        GetKeyGeneratorValue,
-        SetKeyGeneratorValue,
-        GetObjectStoreRecords,
-        GetAllKeyRecordsLowerOpenUpperOpen,
-        GetAllKeyRecordsLowerOpenUpperClosed,
-        GetAllKeyRecordsLowerClosedUpperOpen,
-        GetAllKeyRecordsLowerClosedUpperClosed,
-        GetAllValueRecordsLowerOpenUpperOpen,
-        GetAllValueRecordsLowerOpenUpperClosed,
-        GetAllValueRecordsLowerClosedUpperOpen,
-        GetAllValueRecordsLowerClosedUpperClosed,
-        GetAllKeyRecordsLowerOpenUpperOpenDesc,
-        GetAllKeyRecordsLowerOpenUpperClosedDesc,
-        GetAllKeyRecordsLowerClosedUpperOpenDesc,
-        GetAllKeyRecordsLowerClosedUpperClosedDesc,
-        GetAllValueRecordsLowerOpenUpperOpenDesc,
-        GetAllValueRecordsLowerOpenUpperClosedDesc,
-        GetAllValueRecordsLowerClosedUpperOpenDesc,
-        GetAllValueRecordsLowerClosedUpperClosedDesc,
-        CountRecordsLowerOpenUpperOpen,
-        CountRecordsLowerOpenUpperClosed,
-        CountRecordsLowerClosedUpperOpen,
-        CountRecordsLowerClosedUpperClosed,
-        CountIndexRecordsLowerOpenUpperOpen,
-        CountIndexRecordsLowerOpenUpperClosed,
-        CountIndexRecordsLowerClosedUpperOpen,
-        CountIndexRecordsLowerClosedUpperClosed,
-        Invalid,
-    };
-
-    SQLiteStatementAutoResetScope cachedStatement(SQL, ASCIILiteral);
-    SQLiteStatementAutoResetScope cachedStatementForGetAllObjectStoreRecords(const IDBGetAllRecordsData&);
-
-    std::array<std::unique_ptr<SQLiteStatement>, static_cast<size_t>(SQL::Invalid)> m_cachedStatements;
+    static ASCIILiteral queryForGetAllObjectStoreRecords(const IDBGetAllRecordsData&);
 
     IDBDatabaseIdentifier m_identifier;
     std::unique_ptr<IDBDatabaseInfo> m_databaseInfo;

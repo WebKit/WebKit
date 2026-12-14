@@ -28,6 +28,7 @@
 
 #include <functional>
 #include <sqlite3.h>
+#include <wtf/CheckedPtr.h>
 #include <wtf/CheckedRef.h>
 #include <wtf/CurrentThread.h>
 #include <wtf/Lock.h>
@@ -35,6 +36,7 @@
 #include <wtf/Platform.h>
 #include <wtf/TZoneMalloc.h>
 #include <wtf/UniqueRef.h>
+#include <wtf/text/ASCIILiteral.h>
 #include <wtf/text/CString.h>
 #include <wtf/text/WTFString.h>
 
@@ -42,7 +44,10 @@ struct sqlite3;
 
 namespace WebCore {
 
+enum class CacheStatement : bool;
+
 class DatabaseAuthorizer;
+class SQLiteBoundStatement;
 class SQLiteStatement;
 class SQLiteTransaction;
 
@@ -51,9 +56,10 @@ class SQLiteDatabase final : public CanMakeThreadSafeCheckedPtr<SQLiteDatabase> 
     WTF_MAKE_NONCOPYABLE(SQLiteDatabase);
     WTF_OVERRIDE_DELETE_FOR_CHECKED_PTR(SQLiteDatabase);
 
+    friend class SQLiteBoundStatement;
     friend class SQLiteTransaction;
 public:
-    NODELETE WEBCORE_EXPORT SQLiteDatabase();
+    WEBCORE_EXPORT SQLiteDatabase();
     WEBCORE_EXPORT ~SQLiteDatabase();
 
     static constexpr ASCIILiteral inMemoryPath() { return ":memory:"_s; }
@@ -67,10 +73,31 @@ public:
     bool isOpen() const { return m_db; }
     WEBCORE_EXPORT void close();
 
+    // Prepared statement interface:
+    //
+    // - statement takes a query and caches it as a prepared statement, then binds BindArgs (see
+    //   SQLiteBoundStatement::bindParameter for supported types)
+    // - pass CacheStatement::No as the first argument to disable caching for one-off queries
+    //
+    // Then call execute(), executeWithResult<T>(), or with() on the SQLiteBoundStatement.
+    template<typename... BindArgs>
+    [[nodiscard]] SQLiteBoundStatement statement(ASCIILiteral query, BindArgs&&... args) LIFETIME_BOUND;
+
+    template<typename... BindArgs>
+    [[nodiscard]] SQLiteBoundStatement statement(CacheStatement, ASCIILiteral query, BindArgs&&... args) LIFETIME_BOUND;
+
+    // execute is a convenience function that calls statement() followed by SQLiteBoundStatement::execute().
+    template<typename... BindArgs>
+    int execute(ASCIILiteral query, BindArgs&&...);
+
+    template<typename... BindArgs>
+    int execute(CacheStatement, ASCIILiteral query, BindArgs&&...);
+
+    WEBCORE_EXPORT bool prepareCachedStatement(ASCIILiteral query);
+    WEBCORE_EXPORT void clearCachedStatements();
+
     WEBCORE_EXPORT int executeSlow(StringView);
-    WEBCORE_EXPORT int execute(ASCIILiteral);
     WEBCORE_EXPORT bool executeCommandSlow(StringView);
-    WEBCORE_EXPORT bool executeCommand(ASCIILiteral);
     
     WEBCORE_EXPORT bool tableExists(StringView);
     WEBCORE_EXPORT bool indexExists(StringView);
@@ -83,7 +110,6 @@ public:
     bool transactionInProgress() const { return m_transactionInProgress; }
 
     WEBCORE_EXPORT std::unique_ptr<SQLiteStatement> prepareStatementSlow(StringView query);
-    WEBCORE_EXPORT std::unique_ptr<SQLiteStatement> prepareStatement(ASCIILiteral query);
 
     // Aborts the current database operation. This is thread safe.
     WEBCORE_EXPORT void interrupt();
@@ -170,6 +196,7 @@ public:
     void decrementStatementCount();
 
 private:
+    struct StatementCache;
     static int authorizerFunction(void*, int, const char*, const char*, const char*, const char*);
 
     void enableAuthorizer(bool enable) WTF_REQUIRES_LOCK(m_authorizerLock);
@@ -178,6 +205,11 @@ private:
     int pageSize();
 
     void overrideUnauthorizedFunctions();
+
+    std::unique_ptr<SQLiteStatement> prepareStatementInternal(ASCIILiteral query);
+    CheckedPtr<SQLiteStatement> beginCachedStatement(ASCIILiteral query, std::unique_ptr<SQLiteStatement>& ownedFallback);
+    void endCachedStatement(CheckedPtr<SQLiteStatement>&&);
+    int lastNonOKError();
 
     sqlite3* m_db { nullptr };
     int m_pageSize { -1 };
@@ -200,6 +232,8 @@ private:
 
     int m_openError { SQLITE_ERROR };
     UTF8CString m_openErrorMessage;
+
+    std::unique_ptr<StatementCache> m_statementCache;
 };
 
 inline void SQLiteDatabase::incrementStatementCount()

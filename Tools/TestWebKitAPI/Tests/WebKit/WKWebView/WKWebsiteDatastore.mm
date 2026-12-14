@@ -2480,11 +2480,7 @@ static void writeResourceLoadStatisticsDatabase(NSURL *directory)
 
     auto database = makeUniqueRef<WebCore::SQLiteDatabase>();
     EXPECT_TRUE(database->open(databaseFile.path));
-    auto statement = database->prepareStatement("UPDATE ObservedDomains SET hadUserInteraction = 1, mostRecentUserInteractionTime = ? WHERE registrableDomain = 'webkit.org'"_s);
-    EXPECT_TRUE(!!statement);
-    EXPECT_TRUE(statement->bindDouble(1, seededInteractionDate().timeIntervalSince1970) == SQLITE_OK);
-    EXPECT_TRUE(statement->executeCommand());
-    statement = nullptr;
+    EXPECT_EQ(database->execute(WebCore::CacheStatement::No, "UPDATE ObservedDomains SET hadUserInteraction = 1, mostRecentUserInteractionTime = ? WHERE registrableDomain = 'webkit.org'"_s, seededInteractionDate().timeIntervalSince1970), SQLITE_DONE);
     database->close();
 }
 

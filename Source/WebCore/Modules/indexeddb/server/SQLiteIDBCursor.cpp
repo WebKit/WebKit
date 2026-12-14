@@ -260,7 +260,10 @@ void SQLiteIDBCursor::resetAndRebindStatement()
         return;
     }
 
-    if (CheckedRef { *m_statement }->reset() != SQLITE_OK) {
+    CheckedRef statement = *m_statement;
+    int resetResult = statement->reset();
+    statement->clearBindings();
+    if (resetResult != SQLITE_OK) {
         LOG_ERROR("Could not reset cursor statement to respond to object store changes");
         return;
     }
@@ -313,7 +316,9 @@ bool SQLiteIDBCursor::resetAndRebindPreIndexStatementIfNecessary()
     }
 
     CheckedRef preIndexStatement = *m_preIndexStatement;
-    if (preIndexStatement->reset() != SQLITE_OK) {
+    int resetResult = preIndexStatement->reset();
+    preIndexStatement->clearBindings();
+    if (resetResult != SQLITE_OK) {
         LOG_ERROR("Could not reset pre statement - '%s'", database->lastErrorMsg());
         return false;
     }
@@ -555,48 +560,44 @@ SQLiteIDBCursor::FetchResult SQLiteIDBCursor::internalFetchNextRecord(SQLiteCurs
             return FetchResult::Failure;
         }
 
-        if (!m_cachedObjectStoreStatement || CheckedRef { *m_cachedObjectStoreStatement }->reset() != SQLITE_OK) {
-            if (auto cachedObjectStoreStatement = database->prepareStatement("SELECT rowid, value FROM Records WHERE key = CAST(? AS TEXT) and objectStoreID = ?;"_s))
-                m_cachedObjectStoreStatement = WTF::move(cachedObjectStoreStatement);
-        }
+        auto queryResult = database->statement("SELECT rowid, value FROM Records WHERE key = CAST(? AS TEXT) and objectStoreID = ?;"_s, borrow(keyData)->span(), m_objectStoreID.toUInt64()).with([&](SQLiteStatement& cachedObjectStoreStatement) -> FetchResult {
+            int result = cachedObjectStoreStatement.step();
 
-        CheckedPtr cachedObjectStoreStatement = m_cachedObjectStoreStatement.get();
-        if (!cachedObjectStoreStatement
-            || cachedObjectStoreStatement->bindBlob(1, borrow(keyData)->span()) != SQLITE_OK
-            || cachedObjectStoreStatement->bindInt64(2, m_objectStoreID.toUInt64()) != SQLITE_OK) {
+            if (result == SQLITE_ROW) {
+                auto recordsRowID = cachedObjectStoreStatement.columnInt64(0);
+                Vector<String> blobURLs, blobFilePaths;
+                auto error = protect(m_transaction->backingStore())->getBlobRecordsForObjectStoreRecord(recordsRowID, blobURLs, blobFilePaths);
+                if (!error.isNull()) {
+                    LOG_ERROR("Unable to fetch blob records from database while advancing cursor");
+                    markAsErrored(record);
+                    return FetchResult::Failure;
+                }
+
+                auto valueResult = protect(m_transaction->backingStore())->buildIDBValueForRecord(recordsRowID, ThreadSafeDataBuffer::create(cachedObjectStoreStatement.columnBlob(1)), WTF::move(blobURLs), WTF::move(blobFilePaths));
+                if (!valueResult) {
+                    LOG_ERROR("Unable to fetch FileSystemHandle records from database while advancing cursor");
+                    markAsErrored(record);
+                    return FetchResult::Failure;
+                }
+                record.record.value = WTF::move(*valueResult);
+                return FetchResult::Success;
+            }
+            if (result == SQLITE_DONE) {
+                // This indicates that the record we're trying to retrieve has been removed from the object store.
+                // Skip over it.
+                return FetchResult::ShouldFetchAgain;
+            }
+
+            LOG_ERROR("Could not step index cursor statement into object store records (%i) '%s'", database->lastError(), database->lastErrorMsg());
+            markAsErrored(record);
+            return FetchResult::Failure;
+        });
+        if (!queryResult) {
             LOG_ERROR("Could not create index cursor statement into object store records (%i) '%s'", database->lastError(), database->lastErrorMsg());
             markAsErrored(record);
             return FetchResult::Failure;
         }
-
-        int result = cachedObjectStoreStatement->step();
-
-        if (result == SQLITE_ROW) {
-            auto recordsRowID = cachedObjectStoreStatement->columnInt64(0);
-            Vector<String> blobURLs, blobFilePaths;
-            auto error = protect(m_transaction->backingStore())->getBlobRecordsForObjectStoreRecord(recordsRowID, blobURLs, blobFilePaths);
-            if (!error.isNull()) {
-                LOG_ERROR("Unable to fetch blob records from database while advancing cursor");
-                markAsErrored(record);
-                return FetchResult::Failure;
-            }
-
-            auto valueResult = protect(m_transaction->backingStore())->buildIDBValueForRecord(recordsRowID, ThreadSafeDataBuffer::create(cachedObjectStoreStatement->columnBlob(1)), WTF::move(blobURLs), WTF::move(blobFilePaths));
-            if (!valueResult) {
-                LOG_ERROR("Unable to fetch FileSystemHandle records from database while advancing cursor");
-                markAsErrored(record);
-                return FetchResult::Failure;
-            }
-            record.record.value = WTF::move(*valueResult);
-        } else if (result == SQLITE_DONE) {
-            // This indicates that the record we're trying to retrieve has been removed from the object store.
-            // Skip over it.
-            return FetchResult::ShouldFetchAgain;
-        } else {
-            LOG_ERROR("Could not step index cursor statement into object store records (%i) '%s'", database->lastError(), database->lastErrorMsg());
-            markAsErrored(record);
-            return FetchResult::Failure;
-        }
+        return *queryResult;
     }
 
     return FetchResult::Success;

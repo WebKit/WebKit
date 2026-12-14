@@ -30,8 +30,6 @@
 
 namespace WebCore {
 class SQLiteDatabase;
-class SQLiteStatement;
-class SQLiteStatementAutoResetScope;
 class SQLiteTransaction;
 }
 
@@ -68,17 +66,6 @@ private:
     bool prepareDatabase(ShouldCreateIfNotExists);
     void startTransactionIfNecessary();
 
-    enum class StatementType : uint8_t {
-        CountItems,
-        DeleteItem,
-        DeleteAllItems,
-        GetItem,
-        GetAllItems,
-        SetItem,
-        Invalid
-    };
-    ASCIILiteral statementString(StatementType) const;
-    WebCore::SQLiteStatementAutoResetScope cachedStatement(StatementType);
     std::expected<String, StorageError> getItem(const String& key);
     std::expected<String, StorageError> getItemFromDatabase(const String& key);
     enum class IsDatabaseDeleted : bool { No, Yes };
@@ -90,7 +77,6 @@ private:
     const Ref<WorkQueue> m_queue;
     std::unique_ptr<WebCore::SQLiteDatabase> m_database;
     std::unique_ptr<WebCore::SQLiteTransaction> m_transaction;
-    Vector<std::unique_ptr<WebCore::SQLiteStatement>> m_cachedStatements;
     using Value = Variant<String, unsigned>;
     std::optional<HashMap<String, Value>> m_cache;
     std::optional<unsigned> m_cacheSize;

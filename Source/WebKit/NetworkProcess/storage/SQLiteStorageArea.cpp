@@ -30,7 +30,6 @@
 #include <WebCore/SQLiteDatabase.h>
 #include <WebCore/SQLiteFileSystem.h>
 #include <WebCore/SQLiteStatement.h>
-#include <WebCore/SQLiteStatementAutoResetScope.h>
 #include <WebCore/SQLiteTransaction.h>
 #include <WebCore/StorageMap.h>
 #include <wtf/Assertions.h>
@@ -47,29 +46,12 @@ constexpr Seconds transactionDuration { 500_ms };
 constexpr unsigned maximumSizeForValuesKeptInMemory { 1 * KB };
 constexpr auto createItemTableStatementAlternative = "CREATE TABLE IF NOT EXISTS ItemTable (key TEXT UNIQUE ON CONFLICT REPLACE, value BLOB NOT NULL ON CONFLICT FAIL)"_s;
 constexpr auto createItemTableStatement = "CREATE TABLE ItemTable (key TEXT UNIQUE ON CONFLICT REPLACE, value BLOB NOT NULL ON CONFLICT FAIL)"_s;
-
-ASCIILiteral SQLiteStorageArea::statementString(StatementType type) const
-{
-    switch (type) {
-    case StatementType::CountItems:
-        return "SELECT COUNT(*) FROM ItemTable"_s;
-    case StatementType::DeleteItem:
-        return "DELETE FROM ItemTable WHERE key=?"_s;
-    case StatementType::DeleteAllItems:
-        return "DELETE FROM ItemTable"_s;
-    case StatementType::GetItem:
-        return "SELECT value FROM ItemTable WHERE key=?"_s;
-    case StatementType::GetAllItems:
-        return "SELECT key, value FROM ItemTable"_s;
-    case StatementType::SetItem:
-        return "INSERT INTO ItemTable VALUES (?, ?)"_s;
-    case StatementType::Invalid:
-        break;
-    }
-
-    ASSERT_NOT_REACHED();
-    return ""_s;
-}
+constexpr auto countItemsQuery = "SELECT COUNT(*) FROM ItemTable"_s;
+constexpr auto deleteItemQuery = "DELETE FROM ItemTable WHERE key=?"_s;
+constexpr auto deleteAllItemsQuery = "DELETE FROM ItemTable"_s;
+constexpr auto getItemQuery = "SELECT value FROM ItemTable WHERE key=?"_s;
+constexpr auto getAllItemsQuery = "SELECT key, value FROM ItemTable"_s;
+constexpr auto setItemQuery = "INSERT INTO ItemTable VALUES (?, ?)"_s;
 
 Ref<SQLiteStorageArea> SQLiteStorageArea::create(unsigned quota, const WebCore::ClientOrigin& origin, const String& path, Ref<WorkQueue>&& workQueue)
 {
@@ -80,7 +62,6 @@ SQLiteStorageArea::SQLiteStorageArea(unsigned quota, const WebCore::ClientOrigin
     : StorageAreaBase(quota, origin)
     , m_path(path)
     , m_queue(WTF::move(workQueue))
-    , m_cachedStatements(static_cast<size_t>(StatementType::Invalid))
 {
     assertIsCurrent(m_queue.get());
 }
@@ -92,9 +73,6 @@ void SQLiteStorageArea::close()
     m_cache = std::nullopt;
     m_cacheSize = std::nullopt;
     commitTransactionIfNecessary();
-    Borrow borrowedStatements = m_cachedStatements;
-    for (size_t i = 0; i < static_cast<size_t>(StatementType::Invalid); ++i)
-        borrowedStatements[i] = nullptr;
     m_database = nullptr;
 }
 
@@ -123,13 +101,14 @@ bool SQLiteStorageArea::isEmpty()
     if (!m_database)
         return true;
 
-    CheckedPtr statement = cachedStatement(StatementType::CountItems).get();
-    if (!statement || statement->step() != SQLITE_ROW) {
+    auto count = protect(m_database)->statement(countItemsQuery).executeWithResult<int>();
+    if (!count) {
         RELEASE_LOG_ERROR(Storage, "SQLiteStorageArea::isEmpty failed on executing statement (%d) - %" PUBLIC_LOG_STRING, m_database->lastError(), m_database->lastErrorMsg());
+        handleDatabaseErrorIfNeeded(count.error());
         return true;
     }
 
-    return !statement->columnInt(0);
+    return !*count;
 }
 
 void SQLiteStorageArea::clear()
@@ -154,14 +133,14 @@ bool SQLiteStorageArea::createTableIfNecessary()
 
     // Table exists but statement is wrong; drop it.
     if (!statement.isEmpty()) {
-        if (!database->executeCommand("DROP TABLE ItemTable"_s)) {
+        if (database->execute(WebCore::CacheStatement::No, "DROP TABLE ItemTable"_s) != SQLITE_DONE) {
             RELEASE_LOG_ERROR(Storage, "SQLiteStorageArea::createTableIfNecessary failed to drop existing item table (%d) - %" PUBLIC_LOG_STRING, m_database->lastError(), m_database->lastErrorMsg());
             return false;
         }
     }
 
     // Table does not exist.
-    if (!database->executeCommand(createItemTableStatement)) {
+    if (database->execute(WebCore::CacheStatement::No, createItemTableStatement) != SQLITE_DONE) {
         RELEASE_LOG_ERROR(Storage, "SQLiteStorageArea::createTableIfNecessary failed to create item table (%d) - %" PUBLIC_LOG_STRING, m_database->lastError(), m_database->lastErrorMsg());
         return false;
     }
@@ -243,21 +222,6 @@ void SQLiteStorageArea::startTransactionIfNecessary()
     });
 }
 
-WebCore::SQLiteStatementAutoResetScope SQLiteStorageArea::cachedStatement(StatementType type)
-{
-    ASSERT(m_database);
-    ASSERT(type < StatementType::Invalid);
-
-    auto index = static_cast<uint8_t>(type);
-    Borrow borrowedStatements = m_cachedStatements;
-    if (!borrowedStatements[index]) {
-        if (auto result = protect(m_database)->prepareStatement(statementString(type)))
-            borrowedStatements[index] = WTF::move(result);
-    }
-
-    return WebCore::SQLiteStatementAutoResetScope { borrowedStatements[index].get() };
-}
-
 std::expected<String, StorageError> SQLiteStorageArea::getItem(const String& key)
 {
     if (m_cache) {
@@ -282,28 +246,21 @@ std::expected<String, StorageError> SQLiteStorageArea::getItemFromDatabase(const
     if (!m_database)
         return makeUnexpected(StorageError::ItemNotFound);
 
-    int result = SQLITE_OK;
-    // Ensure that statement goes out of scope before handleDatabaseErrorIfNeeded(). Otherwise, we may get a CheckedPtr verification failure.
-    {
-        CheckedPtr statement = cachedStatement(StatementType::GetItem).get();
-        if (!statement || statement->bindText(1, key)) {
-            RELEASE_LOG_ERROR(Storage, "SQLiteStorageArea::getItemFromDatabase failed on creating statement (%d) - %" PUBLIC_LOG_STRING, m_database->lastError(), m_database->lastErrorMsg());
-            return makeUnexpected(StorageError::Database);
-        }
+    auto result = protect(m_database)->statement(getItemQuery, key).with([](WebCore::SQLiteStatement& statement) -> std::expected<String, int> {
+        int stepResult = statement.step();
+        if (stepResult == SQLITE_ROW)
+            return statement.columnBlobAsString(0);
+        return makeUnexpected(stepResult);
+    });
+    if (result)
+        return WTF::move(*result);
 
-        result = statement->step();
-        if (result == SQLITE_ROW)
-            return statement->columnBlobAsString(0);
-    }
+    if (result.error() == SQLITE_DONE)
+        return makeUnexpected(StorageError::ItemNotFound);
 
-    if (result != SQLITE_DONE) {
-        RELEASE_LOG_ERROR(Storage, "SQLiteStorageArea::getItemFromDatabase failed on stepping statement (%d) - %" PUBLIC_LOG_STRING, m_database->lastError(), m_database->lastErrorMsg());
-        handleDatabaseErrorIfNeeded(result);
-
-        return makeUnexpected(StorageError::Database);
-    }
-
-    return makeUnexpected(StorageError::ItemNotFound);
+    RELEASE_LOG_ERROR(Storage, "SQLiteStorageArea::getItemFromDatabase failed on executing statement (%d) - %" PUBLIC_LOG_STRING, m_database->lastError(), m_database->lastErrorMsg());
+    handleDatabaseErrorIfNeeded(result.error());
+    return makeUnexpected(StorageError::Database);
 }
 
 HashMap<String, String> SQLiteStorageArea::allItems()
@@ -343,33 +300,31 @@ HashMap<String, String> SQLiteStorageArea::allItems()
     }
 
     // Import from database.
-    int result = SQLITE_OK;
-    // Ensure that statement goes out of scope before handleDatabaseErrorIfNeeded(). Otherwise, we may get a CheckedPtr verification failure.
-    {
-        CheckedPtr statement = cachedStatement(StatementType::GetAllItems).get();
-        if (!statement) {
-            RELEASE_LOG_ERROR(Storage, "SQLiteStorageArea::allItems failed on creating statement (%d) - %" PUBLIC_LOG_STRING, m_database->lastError(), m_database->lastErrorMsg());
-            return { };
-        }
-
+    auto result = protect(m_database)->statement(getAllItemsQuery).with([&](WebCore::SQLiteStatement& statement) {
         m_cache = HashMap<String, Value> { };
         m_cacheSize = 0;
-        result = statement->step();
-        while (result == SQLITE_ROW) {
-            String key = statement->columnText(0);
-            String value = statement->columnBlobAsString(1);
+        int stepResult = statement.step();
+        while (stepResult == SQLITE_ROW) {
+            String key = statement.columnText(0);
+            String value = statement.columnBlobAsString(1);
             if (!key.isNull() && !value.isNull()) {
                 items.add(key, value);
                 updateCacheIfNeeded(WTF::move(key), WTF::move(value));
             }
 
-            result = statement->step();
+            stepResult = statement.step();
         }
+        return stepResult;
+    });
+    if (!result) {
+        RELEASE_LOG_ERROR(Storage, "SQLiteStorageArea::allItems failed on creating statement (%d) - %" PUBLIC_LOG_STRING, m_database->lastError(), m_database->lastErrorMsg());
+        handleDatabaseErrorIfNeeded(result.error());
+        return { };
     }
 
-    if (result != SQLITE_DONE) {
+    if (*result != SQLITE_DONE) {
         RELEASE_LOG_ERROR(Storage, "SQLiteStorageArea::allItems failed on executing statement (%d) - %" PUBLIC_LOG_STRING, m_database->lastError(), m_database->lastErrorMsg());
-        handleDatabaseErrorIfNeeded(result);
+        handleDatabaseErrorIfNeeded(*result);
     }
 
     return items;
@@ -395,20 +350,9 @@ std::expected<void, StorageError> SQLiteStorageArea::setItem(std::optional<IPC::
     } else if (getItemResult.error() != StorageError::ItemNotFound)
         return makeUnexpected(getItemResult.error()); // Database error.
 
-    int result = SQLITE_OK;
-    // Ensure that statement goes out of scope before handleDatabaseErrorIfNeeded(). Otherwise, we may get a CheckedPtr verification failure.
-    {
-        CheckedPtr statement = cachedStatement(StatementType::SetItem).get();
-        if (!statement || statement->bindText(1, key) || statement->bindBlob(2, value)) {
-            RELEASE_LOG_ERROR(Storage, "SQLiteStorageArea::setItem failed on creating statement (%d) - %" PUBLIC_LOG_STRING, m_database->lastError(), m_database->lastErrorMsg());
-            return makeUnexpected(StorageError::Database);
-        }
-
-        result = statement->step();
-    }
-
+    int result = protect(m_database)->execute(setItemQuery, key, WebCore::SQLiteUTF16Blob { value });
     if (result != SQLITE_DONE) {
-        RELEASE_LOG_ERROR(Storage, "SQLiteStorageArea::setItem failed on stepping statement (%d) - %" PUBLIC_LOG_STRING, m_database->lastError(), m_database->lastErrorMsg());
+        RELEASE_LOG_ERROR(Storage, "SQLiteStorageArea::setItem failed on executing statement (%d) - %" PUBLIC_LOG_STRING, m_database->lastError(), m_database->lastErrorMsg());
         handleDatabaseErrorIfNeeded(result);
         return makeUnexpected(StorageError::Database);
     }
@@ -437,18 +381,7 @@ std::expected<void, StorageError> SQLiteStorageArea::removeItem(IPC::Connection:
     else
         return makeUnexpected(StorageError::ItemNotFound);
 
-    int result = SQLITE_OK;
-    // Ensure that statement goes out of scope before handleDatabaseErrorIfNeeded(). Otherwise, we may get a CheckedPtr verification failure.
-    {
-        CheckedPtr statement = cachedStatement(StatementType::DeleteItem).get();
-        if (!statement || statement->bindText(1, key)) {
-            RELEASE_LOG_ERROR(Storage, "SQLiteStorageArea::removeItem failed on creating statement (%d) - %" PUBLIC_LOG_STRING, m_database->lastError(), m_database->lastErrorMsg());
-            return makeUnexpected(StorageError::Database);
-        }
-
-        result = statement->step();
-    }
-
+    int result = protect(m_database)->execute(deleteItemQuery, key);
     if (result != SQLITE_DONE) {
         RELEASE_LOG_ERROR(Storage, "SQLiteStorageArea::removeItem failed on executing statement (%d) - %" PUBLIC_LOG_STRING, m_database->lastError(), m_database->lastErrorMsg());
         handleDatabaseErrorIfNeeded(result);
@@ -482,18 +415,7 @@ std::expected<void, StorageError> SQLiteStorageArea::clear(IPC::Connection::Uniq
 
     startTransactionIfNecessary();
 
-    int result = SQLITE_OK;
-    // Ensure that statement goes out of scope before handleDatabaseErrorIfNeeded(). Otherwise, we may get a CheckedPtr verification failure.
-    {
-        CheckedPtr statement = cachedStatement(StatementType::DeleteAllItems).get();
-        if (!statement) {
-            RELEASE_LOG_ERROR(Storage, "SQLiteStorageArea::clear failed on creating statement (%d) - %" PUBLIC_LOG_STRING, m_database->lastError(), m_database->lastErrorMsg());
-            return makeUnexpected(StorageError::Database);
-        }
-
-        result = statement->step();
-    }
-
+    int result = protect(m_database)->execute(deleteAllItemsQuery);
     if (result != SQLITE_DONE) {
         RELEASE_LOG_ERROR(Storage, "SQLiteStorageArea::clear failed on executing statement (%d) - %" PUBLIC_LOG_STRING, m_database->lastError(), m_database->lastErrorMsg());
         handleDatabaseErrorIfNeeded(result);

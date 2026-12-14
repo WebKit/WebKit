@@ -29,7 +29,6 @@
 #include "SQLiteDatabase.h"
 #include "SQLiteStatement.h"
 #include <expected>
-#include <wtf/HashMap.h>
 #include <wtf/Noncopyable.h>
 #include <wtf/TZoneMalloc.h>
 #include <wtf/text/StringHash.h>
@@ -104,8 +103,7 @@ private:
     std::expected<void, DatabaseError> verifySchemaVersion();
 
     std::expected<void, DatabaseError> createPrepareStatement(ASCIILiteral);
-    SQLiteStatement& preparedStatement(const String&);
-    std::expected<void, DatabaseError> executeSQLStatement(std::unique_ptr<SQLiteStatement>&&);
+    std::expected<void, DatabaseError> executeSQLStatement(int resultCode);
 
     bool deleteCookieInternal(const String& name, const String& domain, const String& path);
     bool hasHttpOnlyCookie(const String& name, const String& domain, const String& path);
@@ -114,7 +112,6 @@ private:
     bool hasCookies(const URL&);
 
     SQLiteDatabase m_database;
-    HashMap<String, std::unique_ptr<SQLiteStatement>> m_statements;
 };
 
 } // namespace WebCore

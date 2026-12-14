@@ -31,6 +31,7 @@
 #include "IDBSerialization.h"
 #include "Logging.h"
 #include "SQLiteDatabase.h"
+#include "SQLiteStatement.h"
 #include <wtf/TZoneMallocInlines.h>
 #include <wtf/text/TextStream.h>
 
@@ -74,7 +75,7 @@ IDBError SQLiteMemoryIDBBackingStore::getOrEstablishDatabaseInfo(IDBDatabaseInfo
 
         // Use a smaller cache size for private browsing to reduce memory footprint.
         // Negative value specifies size in KB rather than number of pages.
-        if (!db->executeCommand("PRAGMA cache_size = -512;"_s))
+        if (db->execute(CacheStatement::No, "PRAGMA cache_size = -512;"_s) != SQLITE_DONE)
             LOG_ERROR("SQLite in-memory database could not set cache_size");
 
         // Set up the IDBKEY collation function for proper IndexedDB key sorting

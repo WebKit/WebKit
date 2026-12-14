@@ -3349,7 +3349,7 @@ TEST(SiteIsolation, SharedProcessWithResourceLoadStatistics)
 
     auto database = makeUniqueRef<WebCore::SQLiteDatabase>();
     EXPECT_TRUE(database->open(itpDatabaseFile.path));
-    EXPECT_TRUE(database->executeCommand("UPDATE ObservedDomains SET hadUserInteraction = 1 WHERE registrableDomain = 'webkit.org'"_s));
+    EXPECT_EQ(database->execute(WebCore::CacheStatement::No, "UPDATE ObservedDomains SET hadUserInteraction = 1 WHERE registrableDomain = 'webkit.org'"_s), SQLITE_DONE);
     database->close();
 
     auto [webView, navigationDelegate] = siteIsolatedViewWithSharedProcess(server, EnableProcessCache::No, dataStoreRoot, itpRoot);

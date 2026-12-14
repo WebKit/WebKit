@@ -27,7 +27,6 @@
 
 #include <WebCore/RegistrableDomain.h>
 #include <WebCore/SQLiteDatabase.h>
-#include <WebCore/SQLiteStatementAutoResetScope.h>
 #include <wtf/HashMap.h>
 #include <wtf/TZoneMalloc.h>
 #include <wtf/ThreadAssertions.h>
@@ -72,8 +71,6 @@ private:
     OpenResult reportSQLErrorAndClassify(ASCIILiteral method, ASCIILiteral action);
 
     std::unique_ptr<WebCore::SQLiteDatabase> m_sqliteDB;
-    std::unique_ptr<WebCore::SQLiteStatement> m_insertSiteSQLStatement;
-    std::unique_ptr<WebCore::SQLiteStatement> m_deleteSiteSQLStatement;
     NO_UNIQUE_ADDRESS ThreadLikeAssertion m_ownerQueue;
 };
 

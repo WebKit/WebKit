@@ -69,13 +69,16 @@ IconDatabase::IconDatabase(const String& path, AllowDatabaseWrite allowDatabaseW
         }
 
         if (m_db->tableExists("IconDatabaseInfo"_s)) {
-            auto versionStatement = m_db->prepareStatement("SELECT value FROM IconDatabaseInfo WHERE key = 'Version';"_s);
-            if (!versionStatement) {
-                RELEASE_LOG_ERROR(IconDatabase, "Unable to prepare version statement (%i) - %s", m_db->lastError(), m_db->lastErrorMsg());
-                return;
-            }
+            int databaseVersionNumber = 0;
+            {
+                auto versionStatement = m_db->statement(CacheStatement::No, "SELECT value FROM IconDatabaseInfo WHERE key = 'Version';"_s);
+                if (!versionStatement) {
+                    RELEASE_LOG_ERROR(IconDatabase, "Unable to prepare version statement (%i) - %s", m_db->lastError(), m_db->lastErrorMsg());
+                    return;
+                }
 
-            auto databaseVersionNumber = versionStatement ? versionStatement->columnInt(0) : 0;
+                databaseVersionNumber = versionStatement.executeWithResult<int>().value_or(0);
+            }
             if (databaseVersionNumber > currentDatabaseVersion) {
                 LOG(IconDatabase, "Database version number %d is greater than our current version number %d - closing the database to prevent overwriting newer versions",
                     databaseVersionNumber, currentDatabaseVersion);
@@ -94,7 +97,7 @@ IconDatabase::IconDatabase(const String& path, AllowDatabaseWrite allowDatabaseW
         }
 
         // Reduce sqlite RAM cache size from default 2000 pages (~1.5kB per page). 3MB of cache for icon database is overkill.
-        m_db->executeCommand("PRAGMA cache_size = 200;"_s);
+        m_db->execute(CacheStatement::No, "PRAGMA cache_size = 200;"_s);
 
         if (allowDatabaseWrite == AllowDatabaseWrite::Yes) {
             m_pruneTimer = makeUnique<RunLoop::Timer>(RunLoop::currentSingleton(), "IconDatabase::PruneTimer"_s, this, &IconDatabase::pruneTimerFired);
@@ -113,7 +116,6 @@ IconDatabase::~IconDatabase()
     m_workQueue->dispatchSync([&] {
         if (m_db->isOpen()) {
             m_pruneTimer = nullptr;
-            clearStatements();
             m_db->close();
         }
     });
@@ -133,43 +135,42 @@ bool IconDatabase::createTablesIfNeeded()
 
     m_db->clearAllTables();
 
-    if (!m_db->executeCommand("CREATE TABLE PageURL (url TEXT NOT NULL ON CONFLICT FAIL, iconID INTEGER NOT NULL ON CONFLICT FAIL, UNIQUE (url, iconID) ON CONFLICT REPLACE);"_s)) {
+    if (m_db->execute(CacheStatement::No, "CREATE TABLE PageURL (url TEXT NOT NULL ON CONFLICT FAIL, iconID INTEGER NOT NULL ON CONFLICT FAIL, UNIQUE (url, iconID) ON CONFLICT REPLACE);"_s) != SQLITE_DONE) {
         RELEASE_LOG_ERROR(IconDatabase, "Could not create PageURL table in database (%i) - %s", m_db->lastError(), m_db->lastErrorMsg());
         m_db->close();
         return false;
     }
-    if (!m_db->executeCommand("CREATE INDEX PageURLIndex ON PageURL (url);"_s)) {
+    if (m_db->execute(CacheStatement::No, "CREATE INDEX PageURLIndex ON PageURL (url);"_s) != SQLITE_DONE) {
         RELEASE_LOG_ERROR(IconDatabase, "Could not create PageURL index in database (%i) - %s", m_db->lastError(), m_db->lastErrorMsg());
         m_db->close();
         return false;
     }
-    if (!m_db->executeCommand("CREATE TABLE IconInfo (iconID INTEGER PRIMARY KEY AUTOINCREMENT UNIQUE ON CONFLICT REPLACE, url TEXT NOT NULL ON CONFLICT FAIL UNIQUE ON CONFLICT FAIL, stamp INTEGER);"_s)) {
+    if (m_db->execute(CacheStatement::No, "CREATE TABLE IconInfo (iconID INTEGER PRIMARY KEY AUTOINCREMENT UNIQUE ON CONFLICT REPLACE, url TEXT NOT NULL ON CONFLICT FAIL UNIQUE ON CONFLICT FAIL, stamp INTEGER);"_s) != SQLITE_DONE) {
         RELEASE_LOG_ERROR(IconDatabase, "Could not create IconInfo table in database (%i) - %s", m_db->lastError(), m_db->lastErrorMsg());
         m_db->close();
         return false;
     }
-    if (!m_db->executeCommand("CREATE INDEX IconInfoIndex ON IconInfo (url, iconID);"_s)) {
+    if (m_db->execute(CacheStatement::No, "CREATE INDEX IconInfoIndex ON IconInfo (url, iconID);"_s) != SQLITE_DONE) {
         RELEASE_LOG_ERROR(IconDatabase, "Could not create PageURL index in database (%i) - %s", m_db->lastError(), m_db->lastErrorMsg());
         m_db->close();
         return false;
     }
-    if (!m_db->executeCommand("CREATE TABLE IconData (iconID INTEGER PRIMARY KEY AUTOINCREMENT UNIQUE ON CONFLICT REPLACE, data BLOB);"_s)) {
+    if (m_db->execute(CacheStatement::No, "CREATE TABLE IconData (iconID INTEGER PRIMARY KEY AUTOINCREMENT UNIQUE ON CONFLICT REPLACE, data BLOB);"_s) != SQLITE_DONE) {
         RELEASE_LOG_ERROR(IconDatabase, "Could not create IconData table in database (%i) - %s", m_db->lastError(), m_db->lastErrorMsg());
         m_db->close();
         return false;
     }
-    if (!m_db->executeCommand("CREATE INDEX IconDataIndex ON IconData (iconID);"_s)) {
+    if (m_db->execute(CacheStatement::No, "CREATE INDEX IconDataIndex ON IconData (iconID);"_s) != SQLITE_DONE) {
         RELEASE_LOG_ERROR(IconDatabase, "Could not create PageURL index in database (%i) - %s", m_db->lastError(), m_db->lastErrorMsg());
         m_db->close();
         return false;
     }
-    if (!m_db->executeCommand("CREATE TABLE IconDatabaseInfo (key TEXT NOT NULL ON CONFLICT FAIL UNIQUE ON CONFLICT REPLACE,value TEXT NOT NULL ON CONFLICT FAIL);"_s)) {
+    if (m_db->execute(CacheStatement::No, "CREATE TABLE IconDatabaseInfo (key TEXT NOT NULL ON CONFLICT FAIL UNIQUE ON CONFLICT REPLACE,value TEXT NOT NULL ON CONFLICT FAIL);"_s) != SQLITE_DONE) {
         RELEASE_LOG_ERROR(IconDatabase, "Could not create IconDatabaseInfo table in database (%i) - %s", m_db->lastError(), m_db->lastErrorMsg());
         m_db->close();
         return false;
     }
-    auto statement = m_db->prepareStatement("INSERT INTO IconDatabaseInfo VALUES ('Version', ?);"_s);
-    if (!statement || statement->bindInt(1, currentDatabaseVersion) != SQLITE_OK || !statement->executeCommand()) {
+    if (m_db->execute(CacheStatement::No, "INSERT INTO IconDatabaseInfo VALUES ('Version', ?);"_s, currentDatabaseVersion) != SQLITE_DONE) {
         RELEASE_LOG_ERROR(IconDatabase, "Could not insert icon database version into IconDatabaseInfo table (%i) - %s", m_db->lastError(), m_db->lastErrorMsg());
         m_db->close();
         return false;
@@ -185,25 +186,21 @@ void IconDatabase::populatePageURLToIconURLsMap()
     if (!m_db->isOpen())
         return;
 
-    auto query = m_db->prepareStatement("SELECT PageURL.url, IconInfo.url, IconInfo.stamp FROM PageURL INNER JOIN IconInfo ON PageURL.iconID=IconInfo.iconID WHERE IconInfo.stamp > (?);"_s);
-    if (!query) {
-        RELEASE_LOG_ERROR(IconDatabase, "Unable to prepare icon URL import query (%i) - %s", m_db->lastError(), m_db->lastErrorMsg());
+    auto timestamp = static_cast<int64_t>(floor((WallTime::now() - notUsedIconExpirationTime).secondsSinceEpoch().seconds()));
+    auto result = m_db->statement(CacheStatement::No, "SELECT PageURL.url, IconInfo.url, IconInfo.stamp FROM PageURL INNER JOIN IconInfo ON PageURL.iconID=IconInfo.iconID WHERE IconInfo.stamp > (?);"_s, timestamp).with([&](SQLiteStatement& query) {
+        auto stepResult = query.step();
+        Locker locker { m_pageURLToIconURLMapLock };
+        while (stepResult == SQLITE_ROW) {
+            auto iconURLs = m_pageURLToIconURLMap.ensure(query.columnText(0), [] {
+                return ListHashSet<String> { };
+            });
+            iconURLs.iterator->value.add(query.columnText(1));
+            stepResult = query.step();
+        }
+    });
+    if (!result) {
+        RELEASE_LOG_ERROR(IconDatabase, "Unable to execute icon URL import query (%i) - %s", m_db->lastError(), m_db->lastErrorMsg());
         return;
-    }
-
-    if (query->bindInt64(1, floor((WallTime::now() - notUsedIconExpirationTime).secondsSinceEpoch().seconds())) != SQLITE_OK) {
-        RELEASE_LOG_ERROR(IconDatabase, "Could not bind timestamp (%i) - %s", m_db->lastError(), m_db->lastErrorMsg());
-        return;
-    }
-
-    auto result = query->step();
-    Locker locker { m_pageURLToIconURLMapLock };
-    while (result == SQLITE_ROW) {
-        auto iconURLs = m_pageURLToIconURLMap.ensure(query->columnText(0), []() {
-            return ListHashSet<String> { };
-        });
-        iconURLs.iterator->value.add(query->columnText(1));
-        result = query->step();
     }
 
     startPruneTimer();
@@ -219,48 +216,19 @@ void IconDatabase::addIconURLForPageURL(const String& iconURL, const String& pag
         it->value.add(crossThreadCopy(iconURL));
 }
 
-void IconDatabase::clearStatements()
-{
-    ASSERT(!isMainRunLoop());
-    ASSERT(m_db->isOpen());
-
-    m_iconIDForIconURLStatement = nullptr;
-    m_setIconIDForPageURLStatement = nullptr;
-    m_iconDataStatement = nullptr;
-    m_addIconStatement = nullptr;
-    m_addIconDataStatement = nullptr;
-    m_updateIconTimestampStatement = nullptr;
-    m_deletePageURLsForIconStatement = nullptr;
-    m_deleteIconDataStatement = nullptr;
-    m_deleteIconStatement = nullptr;
-    m_pruneIconsStatement = nullptr;
-}
-
 void IconDatabase::pruneTimerFired()
 {
     ASSERT(!isMainRunLoop());
     ASSERT(m_db->isOpen());
 
-    if (!m_pruneIconsStatement) {
-        m_pruneIconsStatement = m_db->prepareStatement("DELETE FROM IconInfo WHERE stamp <= (?);"_s);
-        if (!m_pruneIconsStatement) {
-            RELEASE_LOG_ERROR(IconDatabase, "Preparing statement pruneIcons failed: %s", m_db->lastErrorMsg());
-            return;
-        }
-    }
-
-    if (m_pruneIconsStatement->bindInt64(1, floor((WallTime::now() - notUsedIconExpirationTime).secondsSinceEpoch().seconds())) != SQLITE_OK) {
-        RELEASE_LOG_ERROR(IconDatabase, "Could not bind timestamp: %s", m_db->lastErrorMsg());
-        return;
-    }
+    auto cutoff = static_cast<int64_t>(floor((WallTime::now() - notUsedIconExpirationTime).secondsSinceEpoch().seconds()));
 
     SQLiteTransaction transaction(m_db);
     transaction.begin();
-    if (m_pruneIconsStatement->step() == SQLITE_DONE) {
-        m_db->executeCommand("DELETE FROM IconData WHERE iconID NOT IN (SELECT iconID FROM IconInfo);"_s);
-        m_db->executeCommand("DELETE FROM PageURL WHERE iconID NOT IN (SELECT iconID FROM IconInfo);"_s);
+    if (m_db->execute(CacheStatement::No, "DELETE FROM IconInfo WHERE stamp <= (?);"_s, cutoff) == SQLITE_DONE) {
+        m_db->execute(CacheStatement::No, "DELETE FROM IconData WHERE iconID NOT IN (SELECT iconID FROM IconInfo);"_s);
+        m_db->execute(CacheStatement::No, "DELETE FROM PageURL WHERE iconID NOT IN (SELECT iconID FROM IconInfo);"_s);
     }
-    m_pruneIconsStatement->reset();
 
     transaction.commit();
 }
@@ -306,27 +274,18 @@ std::optional<int64_t> IconDatabase::iconIDForIconURL(const String& iconURL, boo
     ASSERT(!isMainRunLoop());
     ASSERT(m_db->isOpen());
 
-    if (!m_iconIDForIconURLStatement) {
-        m_iconIDForIconURLStatement = m_db->prepareStatement("SELECT IconInfo.iconID, IconInfo.stamp FROM IconInfo WHERE IconInfo.url = (?);"_s);
-        if (!m_iconIDForIconURLStatement) {
-            RELEASE_LOG_ERROR(IconDatabase, "Preparing statement iconIDForIconURL failed (%i) - %s", m_db->lastError(), m_db->lastErrorMsg());
-            return std::nullopt;
+    auto result = m_db->statement("SELECT IconInfo.iconID, IconInfo.stamp FROM IconInfo WHERE IconInfo.url = (?);"_s, iconURL).with([&](SQLiteStatement& statement) -> std::optional<int64_t> {
+        if (statement.step() == SQLITE_ROW) {
+            expired = statement.columnInt64(1) <= floor((WallTime::now() - iconExpirationTime).secondsSinceEpoch().seconds());
+            return statement.columnInt64(0);
         }
-    }
-
-    if (m_iconIDForIconURLStatement->bindText(1, iconURL) != SQLITE_OK) {
-        RELEASE_LOG_ERROR(IconDatabase, "Could not bind iconURL (%i) - %s", m_db->lastError(), m_db->lastErrorMsg());
+        return std::nullopt;
+    });
+    if (!result) {
+        RELEASE_LOG_ERROR(IconDatabase, "Preparing or binding statement iconIDForIconURL failed (%i) - %s", m_db->lastError(), m_db->lastErrorMsg());
         return std::nullopt;
     }
-
-    std::optional<int64_t> result;
-    if (m_iconIDForIconURLStatement->step() == SQLITE_ROW) {
-        result = m_iconIDForIconURLStatement->columnInt64(0);
-        expired = m_iconIDForIconURLStatement->columnInt64(1) <= floor((WallTime::now() - iconExpirationTime).secondsSinceEpoch().seconds());
-    }
-
-    m_iconIDForIconURLStatement->reset();
-    return result;
+    return *result;
 }
 
 bool IconDatabase::setIconIDForPageURL(int64_t iconID, const String& pageURL)
@@ -335,24 +294,11 @@ bool IconDatabase::setIconIDForPageURL(int64_t iconID, const String& pageURL)
     ASSERT(m_db->isOpen());
     ASSERT(m_allowDatabaseWrite == AllowDatabaseWrite::Yes);
 
-    if (!m_setIconIDForPageURLStatement) {
-        m_setIconIDForPageURLStatement = m_db->prepareStatement("INSERT INTO PageURL (url, iconID) VALUES ((?), ?);"_s);
-        if (!m_setIconIDForPageURLStatement) {
-            RELEASE_LOG_ERROR(IconDatabase, "Preparing statement setIconIDForPageURL failed (%i) - %s", m_db->lastError(), m_db->lastErrorMsg());
-            return false;
-        }
-    }
-
-    if (m_setIconIDForPageURLStatement->bindText(1, pageURL) != SQLITE_OK
-        || m_setIconIDForPageURLStatement->bindInt64(2, iconID) != SQLITE_OK) {
-        RELEASE_LOG_ERROR(IconDatabase, "Could not bind pageURL or iconID (%i) - %s", m_db->lastError(), m_db->lastErrorMsg());
+    if (m_db->execute("INSERT INTO PageURL (url, iconID) VALUES ((?), ?);"_s, pageURL, iconID) != SQLITE_DONE) {
+        RELEASE_LOG_ERROR(IconDatabase, "Could not execute setIconIDForPageURL (%i) - %s", m_db->lastError(), m_db->lastErrorMsg());
         return false;
     }
 
-    if (m_setIconIDForPageURLStatement->step() != SQLITE_DONE)
-        ASSERT_NOT_REACHED();
-
-    m_setIconIDForPageURLStatement->reset();
     return true;
 }
 
@@ -361,22 +307,12 @@ Vector<uint8_t> IconDatabase::iconData(int64_t iconID)
     ASSERT(!isMainRunLoop());
     ASSERT(m_db->isOpen());
 
-    if (!m_iconDataStatement) {
-        m_iconDataStatement = m_db->prepareStatement("SELECT IconData.data FROM IconData WHERE IconData.iconID = (?);"_s);
-        if (!m_iconDataStatement) {
-            RELEASE_LOG_ERROR(IconDatabase, "Preparing statement iconData failed (%i) - %s", m_db->lastError(), m_db->lastErrorMsg());
-            return { };
-        }
-    }
-
-    if (m_iconDataStatement->bindInt64(1, iconID) != SQLITE_OK) {
-        RELEASE_LOG_ERROR(IconDatabase, "Could not bind iconID (%i) - %s", m_db->lastError(), m_db->lastErrorMsg());
+    auto statement = m_db->statement("SELECT IconData.data FROM IconData WHERE IconData.iconID = (?);"_s, iconID);
+    if (!statement) {
+        RELEASE_LOG_ERROR(IconDatabase, "Preparing or binding statement iconData failed (%i) - %s", m_db->lastError(), m_db->lastErrorMsg());
         return { };
     }
-
-    auto result = m_iconDataStatement->columnBlob(0);
-    m_iconDataStatement->reset();
-    return result;
+    return statement.executeWithResult<Vector<uint8_t>>().value_or(Vector<uint8_t> { });
 }
 
 std::optional<int64_t> IconDatabase::addIcon(const String& iconURL, const Vector<uint8_t>& iconData)
@@ -385,37 +321,16 @@ std::optional<int64_t> IconDatabase::addIcon(const String& iconURL, const Vector
     ASSERT(m_db->isOpen());
     ASSERT(m_allowDatabaseWrite == AllowDatabaseWrite::Yes);
 
-    if (!m_addIconStatement) {
-        m_addIconStatement = m_db->prepareStatement("INSERT INTO IconInfo (url, stamp) VALUES (?, unixepoch());"_s);
-        if (!m_addIconStatement) {
-            RELEASE_LOG_ERROR(IconDatabase, "Preparing statement addIcon failed (%i) - %s", m_db->lastError(), m_db->lastErrorMsg());
-            return std::nullopt;
-        }
-    }
-    if (!m_addIconDataStatement) {
-        m_addIconDataStatement = m_db->prepareStatement("INSERT INTO IconData (iconID, data) VALUES (?, ?);"_s);
-        if (!m_addIconDataStatement) {
-            RELEASE_LOG_ERROR(IconDatabase, "Preparing statement addIconData failed (%i) - %s", m_db->lastError(), m_db->lastErrorMsg());
-            return std::nullopt;
-        }
-    }
-
-    if (m_addIconStatement->bindText(1, iconURL) != SQLITE_OK) {
-        RELEASE_LOG_ERROR(IconDatabase, "Could not bind iconURL (%i) - %s", m_db->lastError(), m_db->lastErrorMsg());
+    if (m_db->execute("INSERT INTO IconInfo (url, stamp) VALUES (?, unixepoch());"_s, iconURL) != SQLITE_DONE) {
+        RELEASE_LOG_ERROR(IconDatabase, "Could not execute addIcon (%i) - %s", m_db->lastError(), m_db->lastErrorMsg());
         return std::nullopt;
     }
-
-    m_addIconStatement->step();
-    m_addIconStatement->reset();
 
     auto iconID = m_db->lastInsertRowID();
-    if (m_addIconDataStatement->bindInt64(1, iconID) != SQLITE_OK || m_addIconDataStatement->bindBlob(2, iconData) != SQLITE_OK) {
-        RELEASE_LOG_ERROR(IconDatabase, "Could not bind iconID (%i) - %s", m_db->lastError(), m_db->lastErrorMsg());
+    if (m_db->execute("INSERT INTO IconData (iconID, data) VALUES (?, ?);"_s, iconID, iconData) != SQLITE_DONE) {
+        RELEASE_LOG_ERROR(IconDatabase, "Could not execute addIconData (%i) - %s", m_db->lastError(), m_db->lastErrorMsg());
         return std::nullopt;
     }
-
-    m_addIconDataStatement->step();
-    m_addIconDataStatement->reset();
 
     return iconID;
 }
@@ -426,21 +341,8 @@ void IconDatabase::updateIconTimestamp(int64_t iconID, int64_t timestamp)
     ASSERT(m_db->isOpen());
     ASSERT(m_allowDatabaseWrite == AllowDatabaseWrite::Yes);
 
-    if (!m_updateIconTimestampStatement) {
-        m_updateIconTimestampStatement = m_db->prepareStatement("UPDATE IconInfo SET stamp = ? WHERE iconID = ?;"_s);
-        if (!m_updateIconTimestampStatement) {
-            RELEASE_LOG_ERROR(IconDatabase, "Preparing statement updateIconTimestamp failed (%i) - %s", m_db->lastError(), m_db->lastErrorMsg());
-            return;
-        }
-    }
-
-    if (m_updateIconTimestampStatement->bindInt64(1, timestamp) != SQLITE_OK || m_updateIconTimestampStatement->bindInt64(2, iconID) != SQLITE_OK) {
-        RELEASE_LOG_ERROR(IconDatabase, "Could not bind timestamp or iconID (%i) - %s", m_db->lastError(), m_db->lastErrorMsg());
-        return;
-    }
-
-    m_updateIconTimestampStatement->step();
-    m_updateIconTimestampStatement->reset();
+    if (m_db->execute("UPDATE IconInfo SET stamp = ? WHERE iconID = ?;"_s, timestamp, iconID) != SQLITE_DONE)
+        RELEASE_LOG_ERROR(IconDatabase, "Could not execute updateIconTimestamp (%i) - %s", m_db->lastError(), m_db->lastErrorMsg());
 }
 
 void IconDatabase::deleteIcon(int64_t iconID)
@@ -449,42 +351,9 @@ void IconDatabase::deleteIcon(int64_t iconID)
     ASSERT(m_db->isOpen());
     ASSERT(m_allowDatabaseWrite == AllowDatabaseWrite::Yes);
 
-    if (!m_deletePageURLsForIconStatement) {
-        m_deletePageURLsForIconStatement = m_db->prepareStatement("DELETE FROM PageURL WHERE PageURL.iconID = (?);"_s);
-        if (!m_deletePageURLsForIconStatement) {
-            RELEASE_LOG_ERROR(IconDatabase, "Preparing statement deletePageURLsForIcon failed (%i) - %s", m_db->lastError(), m_db->lastErrorMsg());
-            return;
-        }
-    }
-    if (!m_deleteIconDataStatement) {
-        m_deleteIconDataStatement = m_db->prepareStatement("DELETE FROM IconData WHERE IconData.iconID = (?);"_s);
-        if (!m_deleteIconDataStatement) {
-            RELEASE_LOG_ERROR(IconDatabase, "Preparing statement deleteIcon failed (%i) - %s", m_db->lastError(), m_db->lastErrorMsg());
-            return;
-        }
-    }
-    if (!m_deleteIconStatement) {
-        m_deleteIconStatement = m_db->prepareStatement("DELETE FROM IconInfo WHERE IconInfo.iconID = (?);"_s);
-        if (!m_deleteIconStatement) {
-            RELEASE_LOG_ERROR(IconDatabase, "Preparing statement deleteIcon failed (%i) - %s", m_db->lastError(), m_db->lastErrorMsg());
-            return;
-        }
-    }
-
-    if (m_deletePageURLsForIconStatement->bindInt64(1, iconID) != SQLITE_OK
-        || m_deleteIconDataStatement->bindInt64(1, iconID) != SQLITE_OK
-        || m_deleteIconStatement->bindInt64(1, iconID) != SQLITE_OK) {
-        RELEASE_LOG_ERROR(IconDatabase, "Could not bind iconID (%i) - %s", m_db->lastError(), m_db->lastErrorMsg());
-        return;
-    }
-
-    m_deletePageURLsForIconStatement->step();
-    m_deleteIconDataStatement->step();
-    m_deleteIconStatement->step();
-
-    m_deletePageURLsForIconStatement->reset();
-    m_deleteIconDataStatement->reset();
-    m_deleteIconStatement->reset();
+    m_db->execute("DELETE FROM PageURL WHERE PageURL.iconID = (?);"_s, iconID);
+    m_db->execute("DELETE FROM IconData WHERE IconData.iconID = (?);"_s, iconID);
+    m_db->execute("DELETE FROM IconInfo WHERE IconInfo.iconID = (?);"_s, iconID);
 }
 
 void IconDatabase::checkIconURLAndSetPageURLIfNeeded(const String& iconURL, const String& pageURL, AllowDatabaseWrite allowDatabaseWrite, CompletionHandler<void(bool, bool)>&& completionHandler)
@@ -696,7 +565,6 @@ void IconDatabase::clear(CompletionHandler<void()>&& completionHandler)
         }
 
         if (m_db->isOpen() && m_allowDatabaseWrite == AllowDatabaseWrite::Yes) {
-            clearStatements();
             m_db->clearAllTables();
             m_db->runVacuumCommand();
             createTablesIfNeeded();

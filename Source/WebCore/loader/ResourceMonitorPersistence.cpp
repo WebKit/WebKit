@@ -115,28 +115,27 @@ bool ResourceMonitorPersistence::openDatabase(String&& directoryPath)
         return reportErrorAndCloseDatabase("open database"_s);
 
     if (!protect(*m_sqliteDB)->tableExists(recordTableName)) {
-        if (!protect(*m_sqliteDB)->executeCommand(createRecordTableSQL))
+        if (protect(*m_sqliteDB)->execute(CacheStatement::No, createRecordTableSQL) != SQLITE_DONE)
             return reportErrorAndCloseDatabase("create `record` table"_s);
 
         RESOURCEMONITOR_RELEASE_LOG("openDatabase: Table %" PUBLIC_LOG_STRING " created", recordTableName);
     }
 
     if (!protect(*m_sqliteDB)->indexExists(hostIndexName)) {
-        if (!protect(*m_sqliteDB)->executeCommand(createHostIndexSQL))
+        if (protect(*m_sqliteDB)->execute(CacheStatement::No, createHostIndexSQL) != SQLITE_DONE)
             return reportErrorAndCloseDatabase("create `host` index on `record` table"_s);
 
         RESOURCEMONITOR_RELEASE_LOG("openDatabase: Index %" PUBLIC_LOG_STRING " created", hostIndexName);
     }
 
     if (!protect(*m_sqliteDB)->indexExists(accessIndexName)) {
-        if (!protect(*m_sqliteDB)->executeCommand(createAccessIndexSQL))
+        if (protect(*m_sqliteDB)->execute(CacheStatement::No, createAccessIndexSQL) != SQLITE_DONE)
             return reportErrorAndCloseDatabase("create `access` index on `record` table"_s);
 
         RESOURCEMONITOR_RELEASE_LOG("openDatabase: Index %" PUBLIC_LOG_STRING " created", accessIndexName);
     }
 
-    m_insertSQLStatement = protect(*m_sqliteDB)->prepareStatement(insertRecordSQL);
-    if (!m_insertSQLStatement)
+    if (!protect(*m_sqliteDB)->prepareCachedStatement(insertRecordSQL))
         return reportErrorAndCloseDatabase("prepare insert statement"_s);
 
     protect(*m_sqliteDB)->turnOnIncrementalAutoVacuum();
@@ -148,8 +147,7 @@ void ResourceMonitorPersistence::deleteAllRecords()
 {
     assertIsCurrent(m_ownerQueue);
 
-    auto deleteStatement = protect(*m_sqliteDB)->prepareStatement(deleteAllRecordsSQL);
-    if (!deleteStatement || !deleteStatement->executeCommand())
+    if (protect(*m_sqliteDB)->execute(CacheStatement::No, deleteAllRecordsSQL) != SQLITE_DONE)
         return reportSQLError("deleteAllRecords"_s, "delete all records"_s);
 
     RESOURCEMONITOR_RELEASE_LOG("deleteAllRecords: Deleted all records");
@@ -161,8 +159,7 @@ void ResourceMonitorPersistence::deleteExpiredRecords(ContinuousApproximateTime 
 
     auto expirationTime = continuousApproximateTimeToDouble(now - duration);
 
-    auto deleteStatement = protect(*m_sqliteDB)->prepareStatement(deleteExpiredRecordsSQL);
-    if (!deleteStatement || deleteStatement->bindDouble(1, expirationTime) != SQLITE_OK || !deleteStatement->executeCommand())
+    if (protect(*m_sqliteDB)->execute(CacheStatement::No, deleteExpiredRecordsSQL, expirationTime) != SQLITE_DONE)
         return reportSQLError("deleteExpiredRecords"_s, "delete expired records"_s);
 
     RESOURCEMONITOR_RELEASE_LOG("deleteExpiredRecords: Deleted expired records");
@@ -172,43 +169,39 @@ Vector<ResourceMonitorPersistence::Record> ResourceMonitorPersistence::importRec
 {
     assertIsCurrent(m_ownerQueue);
 
-    auto selectStatement = protect(*m_sqliteDB)->prepareStatement(selectAllRecordsSQL);
-    if (!selectStatement) {
+    auto records = protect(*m_sqliteDB)->statement(CacheStatement::No, selectAllRecordsSQL).with([](SQLiteStatement& statement) {
+        Vector<Record> records;
+        while (statement.step() == SQLITE_ROW) {
+            auto host = statement.columnText(0);
+            auto access = statement.columnDouble(1);
+
+            records.append({ host, doubleToContinuousApproximateTime(access) });
+        }
+        return records;
+    });
+    if (!records) {
         reportSQLError("importRecords"_s, "fetch records of host and access"_s);
         return { };
     }
 
-    Vector<Record> records;
-    while (selectStatement->step() == SQLITE_ROW) {
-        auto host = selectStatement->columnText(0);
-        auto access = selectStatement->columnDouble(1);
-
-        records.append({ host, doubleToContinuousApproximateTime(access) });
-    }
-
-    return records;
+    return WTF::move(*records);
 }
 
 void ResourceMonitorPersistence::recordAccess(const String& host, ContinuousApproximateTime time)
 {
     assertIsCurrent(m_ownerQueue);
 
-    if (!m_insertSQLStatement)
+    if (!isDatabaseOpen())
         return;
 
-    CheckedRef insertStatement = *m_insertSQLStatement;
-    insertStatement->reset();
-
     double access = continuousApproximateTimeToDouble(time);
-    if (insertStatement->bindText(1, host) != SQLITE_OK || insertStatement->bindDouble(2, access) != SQLITE_OK || !insertStatement->executeCommand())
+    if (protect(*m_sqliteDB)->execute(insertRecordSQL, host, access) != SQLITE_DONE)
         RESOURCEMONITOR_RELEASE_LOG("recordAccess: Failed to insert record (%d) - %" PUBLIC_LOG_STRING, m_sqliteDB->lastError(), m_sqliteDB->lastErrorMsg());
 }
 
 void ResourceMonitorPersistence::closeDatabase()
 {
     assertIsCurrent(m_ownerQueue);
-
-    m_insertSQLStatement = nullptr;
 
     if (isDatabaseOpen()) {
         RESOURCEMONITOR_RELEASE_LOG("closeDatabase: Closing database");

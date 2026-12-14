@@ -700,29 +700,27 @@ Vector<String> Database::performGetTableNames()
 {
     disableAuthorizer();
 
-    auto statement = sqliteDatabase().prepareStatement("SELECT name FROM sqlite_master WHERE type='table';"_s);
-    if (!statement) {
-        LOG_ERROR("Unable to retrieve list of tables for database %s", databaseDebugName());
-        enableAuthorizer();
-        return Vector<String>();
-    }
-
-    Vector<String> tableNames;
-    int result;
-    while ((result = statement->step()) == SQLITE_ROW) {
-        String name = statement->columnText(0);
-        if (name != unqualifiedInfoTableName)
-            tableNames.append(name);
-    }
+    auto tableNames = sqliteDatabase().statement(CacheStatement::No, "SELECT name FROM sqlite_master WHERE type='table';"_s).with([](SQLiteStatement& statement) -> std::expected<Vector<String>, int> {
+        Vector<String> tableNames;
+        int result;
+        while ((result = statement.step()) == SQLITE_ROW) {
+            String name = statement.columnText(0);
+            if (name != unqualifiedInfoTableName)
+                tableNames.append(name);
+        }
+        if (result != SQLITE_DONE)
+            return makeUnexpected(result);
+        return tableNames;
+    });
 
     enableAuthorizer();
 
-    if (result != SQLITE_DONE) {
+    if (!tableNames) {
         LOG_ERROR("Error getting tables for database %s", databaseDebugName());
         return Vector<String>();
     }
 
-    return tableNames;
+    return WTF::move(*tableNames);
 }
 
 void Database::incrementalVacuumIfNeeded()

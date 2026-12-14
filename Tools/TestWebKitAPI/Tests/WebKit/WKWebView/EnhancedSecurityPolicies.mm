@@ -2592,20 +2592,13 @@ static void createEnhancedSecuritySitesTable(WebCore::SQLiteDatabase& database)
     constexpr auto createEnhancedSecuritySitesTable = "CREATE TABLE sites ("
         "site TEXT PRIMARY KEY, enhanced_security_state INT NOT NULL, last_modified REAL NOT NULL DEFAULT 0)"_s;
 
-    EXPECT_TRUE(database.executeCommand(createEnhancedSecuritySitesTable));
+    EXPECT_EQ(database.execute(WebCore::CacheStatement::No, createEnhancedSecuritySitesTable), SQLITE_DONE);
 }
 
 static void addEnhancedSecuritySite(WebCore::SQLiteDatabase& database, String site, SeenOutsideEnhancedSecurity seenOutsideEnhancedSecurity, double lastModified = 0.0)
 {
     constexpr auto query = "INSERT INTO sites (site, enhanced_security_state, last_modified) VALUES (?, ?, ?)"_s;
-    auto statement = database.prepareStatement(query);
-    ASSERT_TRUE(!!statement);
-
-    EXPECT_EQ(statement->bindText(1, site), SQLITE_OK);
-    EXPECT_EQ(statement->bindInt(2, seenOutsideEnhancedSecurity == SeenOutsideEnhancedSecurity::Seen ? 0 : 1), SQLITE_OK);
-    EXPECT_EQ(statement->bindDouble(3, lastModified), SQLITE_OK);
-    EXPECT_EQ(statement->step(), SQLITE_DONE);
-    EXPECT_EQ(statement->reset(), SQLITE_OK);
+    EXPECT_EQ(database.execute(query, site, seenOutsideEnhancedSecurity == SeenOutsideEnhancedSecurity::Seen ? 0 : 1, lastModified), SQLITE_DONE);
 }
 
 static void setUpEnhancedSecuritySeenValues(std::initializer_list<std::tuple<String, SeenOutsideEnhancedSecurity, double>> priorValues)
@@ -2830,10 +2823,7 @@ static void waitForEnhancedSecurityDatabaseOpen(WKWebView *webView)
 static int countSitesInDatabase(WebCore::SQLiteDatabase& database, const String& site)
 {
     constexpr auto query = "SELECT COUNT(*) FROM sites WHERE site = ?"_s;
-    auto statement = database.prepareStatement(query);
-    if (!statement || statement->bindText(1, site) != SQLITE_OK || statement->step() != SQLITE_ROW)
-        return -1;
-    return statement->columnInt(0);
+    return database.statement(query, site).executeWithResult<int>().value_or(-1);
 }
 
 TEST(EnhancedSecurityPolicies, StaleDisabledSiteIsRemovedOnDatabaseOpen)
@@ -2894,21 +2884,11 @@ TEST(EnhancedSecurityPolicies, MigrationAddsLastModifiedColumnToExistingDatabase
     {
         auto database = makeUniqueRef<WebCore::SQLiteDatabase>();
         EXPECT_TRUE(database->open(dbPath.get()));
-        EXPECT_TRUE(database->executeCommand("CREATE TABLE sites (site TEXT PRIMARY KEY, enhanced_security_state INT NOT NULL)"_s));
-        EXPECT_TRUE(database->executeCommand("CREATE INDEX idx_sites_enhanced_security_state ON sites(enhanced_security_state)"_s));
+        EXPECT_EQ(database->execute(WebCore::CacheStatement::No, "CREATE TABLE sites (site TEXT PRIMARY KEY, enhanced_security_state INT NOT NULL)"_s), SQLITE_DONE);
+        EXPECT_EQ(database->execute(WebCore::CacheStatement::No, "CREATE INDEX idx_sites_enhanced_security_state ON sites(enhanced_security_state)"_s), SQLITE_DONE);
 
-        {
-            auto insertStmt = database->prepareStatement("INSERT INTO sites (site, enhanced_security_state) VALUES (?, ?)"_s);
-            ASSERT_TRUE(!!insertStmt);
-            EXPECT_EQ(insertStmt->bindText(1, "disabled-old.internal"_s), SQLITE_OK);
-            EXPECT_EQ(insertStmt->bindInt(2, 0), SQLITE_OK);
-            EXPECT_EQ(insertStmt->step(), SQLITE_DONE);
-            EXPECT_EQ(insertStmt->reset(), SQLITE_OK);
-
-            EXPECT_EQ(insertStmt->bindText(1, "enabled-old.internal"_s), SQLITE_OK);
-            EXPECT_EQ(insertStmt->bindInt(2, 1), SQLITE_OK);
-            EXPECT_EQ(insertStmt->step(), SQLITE_DONE);
-        }
+        EXPECT_EQ(database->execute("INSERT INTO sites (site, enhanced_security_state) VALUES (?, ?)"_s, "disabled-old.internal"_s, 0), SQLITE_DONE);
+        EXPECT_EQ(database->execute("INSERT INTO sites (site, enhanced_security_state) VALUES (?, ?)"_s, "enabled-old.internal"_s, 1), SQLITE_DONE);
 
         database->close();
     }
@@ -2920,10 +2900,9 @@ TEST(EnhancedSecurityPolicies, MigrationAddsLastModifiedColumnToExistingDatabase
     EXPECT_TRUE(verifyDB->open(dbPath.get()));
 
     {
-        auto columnCheckStmt = verifyDB->prepareStatement("SELECT COUNT(*) FROM pragma_table_info('sites') WHERE name = 'last_modified'"_s);
-        EXPECT_TRUE(!!columnCheckStmt);
-        EXPECT_EQ(columnCheckStmt->step(), SQLITE_ROW);
-        EXPECT_GT(columnCheckStmt->columnInt(0), 0);
+        auto columnCount = verifyDB->statement(WebCore::CacheStatement::No, "SELECT COUNT(*) FROM pragma_table_info('sites') WHERE name = 'last_modified'"_s).executeWithResult<int>();
+        EXPECT_TRUE(columnCount.has_value());
+        EXPECT_GT(columnCount.value_or(0), 0);
     }
 
     EXPECT_EQ(countSitesInDatabase(verifyDB.get(), "disabled-old.internal"_s), 0);
@@ -2944,8 +2923,8 @@ TEST(EnhancedSecurityPolicies, OpenDatabaseDoesNotCrashWhenMigrationFails)
 
         // Create a table with a specific edge case that causes our ALTER TABLE statement to fail
         // by causing a collision in the column names of the table. This should not crash.
-        EXPECT_TRUE(database->executeCommand("CREATE TABLE sites (site TEXT PRIMARY KEY, enhanced_security_state INT NOT NULL, Last_Modified REAL NOT NULL DEFAULT 0)"_s));
-        EXPECT_TRUE(database->executeCommand("CREATE INDEX idx_sites_enhanced_security_state ON sites(enhanced_security_state)"_s));
+        EXPECT_EQ(database->execute(WebCore::CacheStatement::No, "CREATE TABLE sites (site TEXT PRIMARY KEY, enhanced_security_state INT NOT NULL, Last_Modified REAL NOT NULL DEFAULT 0)"_s), SQLITE_DONE);
+        EXPECT_EQ(database->execute(WebCore::CacheStatement::No, "CREATE INDEX idx_sites_enhanced_security_state ON sites(enhanced_security_state)"_s), SQLITE_DONE);
 
         database->close();
     }

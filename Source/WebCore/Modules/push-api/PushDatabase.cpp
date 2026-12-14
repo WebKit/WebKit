@@ -30,7 +30,6 @@
 #include "SQLValue.h"
 #include "SQLiteFileSystem.h"
 #include "SQLiteStatement.h"
-#include "SQLiteStatementAutoResetScope.h"
 #include "SQLiteTransaction.h"
 #include "SecurityOrigin.h"
 #include <iterator>
@@ -210,15 +209,12 @@ static std::expected<UniqueRef<SQLiteDatabase>, ShouldDeleteAndRetry> openAndMig
         return makeUnexpected(ShouldDeleteAndRetry::Yes);
     }
 
-    int version = 0;
-    {
-        auto sql = db->prepareStatement("PRAGMA user_version"_s);
-        if (!sql || sql->step() != SQLITE_ROW) {
-            RELEASE_LOG_ERROR(Push, "Couldn't get PushDatabase version at path %s", path);
-            return makeUnexpected(ShouldDeleteAndRetry::Yes);
-        }
-        version = sql->columnInt(0);
+    auto versionResult = db->statement(CacheStatement::No, "PRAGMA user_version"_s).executeWithResult<int>();
+    if (!versionResult) {
+        RELEASE_LOG_ERROR(Push, "Couldn't get PushDatabase version at path %s", path);
+        return makeUnexpected(ShouldDeleteAndRetry::Yes);
     }
+    int version = *versionResult;
 
     if (version < 0 || version > currentPushDatabaseVersion) {
         RELEASE_LOG_ERROR(Push, "Found unexpected PushDatabase version: %d (expected: %d) at path: %s", version, currentPushDatabaseVersion, path);
@@ -233,7 +229,7 @@ static std::expected<UniqueRef<SQLiteDatabase>, ShouldDeleteAndRetry> openAndMig
 
         for (auto i = version; i < currentPushDatabaseVersion; i++) {
             for (auto statement : pushDatabaseSchemaStatements[i]) {
-                if (!db->executeCommand(statement)) {
+                if (db->execute(CacheStatement::No, statement) != SQLITE_DONE) {
                     RELEASE_LOG_ERROR(Push, "Error executing PushDatabase DDL statement %s at path %s: %d", statement, path, db->lastError());
                     return makeUnexpected(ShouldDeleteAndRetry::Yes);
                 }
@@ -276,16 +272,16 @@ class PushDatabase::Storage : public ThreadSafeRefCounted<Storage, WTF::Destruct
 public:
     static Ref<Storage> create(Ref<WorkQueue>&& queue, UniqueRef<SQLiteDatabase>&& database) { return adoptRef(*new Storage(WTF::move(queue), WTF::move(database))); }
 
-    NODELETE SQLiteDatabase& database() LIFETIME_BOUND { return m_db; }
-
-    SQLiteStatementAutoResetScope cachedStatement(ASCIILiteral query);
-    template<typename... Args> SQLiteStatementAutoResetScope bindStatement(ASCIILiteral query, Args&&...);
+    SQLiteDatabase& database() LIFETIME_BOUND
+    {
+        releaseAssertIsCurrent(m_queue.get());
+        return m_db;
+    }
 
     // Called via dispatchSync from ~PushDatabase, so it is serialized against everything already
     // dispatched to the queue.
     void close()
     {
-        m_statements.clear();
         m_db->close();
     }
 
@@ -298,39 +294,7 @@ private:
 
     const Ref<WorkQueue> m_queue;
     const UniqueRef<SQLiteDatabase> m_db;
-    HashMap<ASCIILiteral, UniqueRef<SQLiteStatement>> m_statements;
 };
-
-SQLiteStatementAutoResetScope PushDatabase::Storage::cachedStatement(ASCIILiteral query)
-{
-    releaseAssertIsCurrent(m_queue.get());
-
-    if (CheckedPtr statement = m_statements.get(query))
-        return SQLiteStatementAutoResetScope(WTF::move(statement));
-
-    auto statement = m_db->prepareStatement(query);
-    if (!statement) {
-        PUSHDB_RELEASE_LOG_ERROR("Failed with '%" PUBLIC_LOG_STRING "' preparing statement: %" PUBLIC_LOG_STRING, m_db->lastErrorMsg(), query);
-        return SQLiteStatementAutoResetScope(nullptr);
-    }
-
-    auto statementRef = makeUniqueRefFromNonNullUniquePtr(WTF::move(statement));
-    CheckedPtr statementPtr = statementRef.ptr();
-    m_statements.add(query, WTF::move(statementRef));
-    return SQLiteStatementAutoResetScope(WTF::move(statementPtr));
-}
-
-template<typename... Args>
-SQLiteStatementAutoResetScope PushDatabase::Storage::bindStatement(ASCIILiteral query, Args&&... args)
-{
-    auto sql = cachedStatement(query);
-    if (!sql || !sql->bind(std::forward<Args>(args)...)) {
-        PUSHDB_RELEASE_LOG_ERROR("Failed with %d (%" PUBLIC_LOG_STRING ") while binding statement: %" PUBLIC_LOG_STRING, m_db->lastError(), m_db->lastErrorMsg(), query);
-        return SQLiteStatementAutoResetScope(nullptr);
-    }
-
-    return sql;
-}
 
 WTF_MAKE_TZONE_ALLOCATED_IMPL(PushDatabase);
 
@@ -430,32 +394,25 @@ void PushDatabase::updatePublicToken(std::span<const uint8_t> publicToken, Compl
             completeOnMainQueue(WTF::move(completionHandler), result);
         });
 
-        {
-            auto sql = storage->bindStatement("SELECT value FROM Metadata WHERE key = ?"_s, publicTokenKey);
-            if (!sql)
-                return;
-
-            if (sql->step() == SQLITE_ROW)
-                currentPublicToken = sql->columnBlob(0);
-        }
+        auto tokenResult = storage->database().statement(CacheStatement::No, "SELECT value FROM Metadata WHERE key = ?"_s, publicTokenKey).with([](SQLiteStatement& sql) {
+            return sql.step() == SQLITE_ROW ? sql.columnBlob(0) : Vector<uint8_t> { };
+        });
+        if (!tokenResult)
+            return;
+        currentPublicToken = WTF::move(*tokenResult);
 
         if (currentPublicToken == newPublicToken)
             return;
 
-        {
-            auto sql = storage->bindStatement("REPLACE INTO Metadata(key, value) VALUES(?, ?)"_s, publicTokenKey, newPublicToken);
-            if (!sql || sql->step() != SQLITE_DONE)
-                return;
-        }
+        if (storage->database().execute(CacheStatement::No, "REPLACE INTO Metadata(key, value) VALUES(?, ?)"_s, publicTokenKey, newPublicToken) != SQLITE_DONE)
+            return;
 
         // If we are updating an old version of the database where currentPublicToken doesn't exist, just
         // save the initial publicToken without deleting all subscriptions and notifying the caller that
         // the token changed.
         if (!currentPublicToken.isEmpty()) {
-            auto deleteSubscriptionSets = storage->cachedStatement("DELETE FROM SubscriptionSets"_s);
-            auto deleteSubscriptions = storage->cachedStatement("DELETE FROM Subscriptions"_s);
-
-            if (!deleteSubscriptionSets || !deleteSubscriptions || deleteSubscriptionSets->step() != SQLITE_DONE || deleteSubscriptions->step() != SQLITE_DONE)
+            if (storage->database().execute(CacheStatement::No, "DELETE FROM SubscriptionSets"_s) != SQLITE_DONE
+                || storage->database().execute(CacheStatement::No, "DELETE FROM Subscriptions"_s) != SQLITE_DONE)
                 return;
 
             result = PublicTokenChanged::Yes;
@@ -473,16 +430,14 @@ void PushDatabase::getPublicToken(CompletionHandler<void(Vector<uint8_t>&&)>&& c
         SQLiteTransaction transaction(storage->database());
         transaction.begin();
 
-        auto sql = storage->bindStatement("SELECT value FROM Metadata WHERE key = ?"_s, publicTokenKey);
-        if (!sql)
+        auto result = storage->database().statement(CacheStatement::No, "SELECT value FROM Metadata WHERE key = ?"_s, publicTokenKey).with([](SQLiteStatement& sql) {
+            return sql.step() == SQLITE_ROW ? sql.columnBlob(0) : Vector<uint8_t> { };
+        });
+        if (!result)
             return completeOnMainQueue(WTF::move(completionHandler), Vector<uint8_t> { });
 
-        Vector<uint8_t> result;
-        if (sql->step() == SQLITE_ROW)
-            result = sql->columnBlob(0);
-
         transaction.commit();
-        completeOnMainQueue(WTF::move(completionHandler), WTF::move(result));
+        completeOnMainQueue(WTF::move(completionHandler), WTF::move(*result));
     });
 }
 
@@ -492,50 +447,44 @@ void PushDatabase::insertRecord(const PushRecord& record, CompletionHandler<void
         SQLiteTransaction transaction(storage->database());
         transaction.begin();
 
-        int64_t subscriptionSetID = 0;
+        auto existingSetID = storage->database().statement(
+            "SELECT rowID FROM SubscriptionSets WHERE bundleID = ? AND pushPartition = ? AND dataStoreUUID = ? AND securityOrigin = ?"_s,
+            bindSubscriptionSetParameters(record.subscriptionSetIdentifier),
+            record.securityOrigin).with([](SQLiteStatement& sql) -> int64_t {
+                return sql.step() == SQLITE_ROW ? sql.columnInt64(0) : 0;
+            });
+        if (!existingSetID)
+            return completeOnMainQueue(WTF::move(completionHandler), std::optional<PushRecord> { });
 
-        {
-            auto sql = storage->bindStatement(
-                "SELECT rowID FROM SubscriptionSets WHERE bundleID = ? AND pushPartition = ? AND dataStoreUUID = ? AND securityOrigin = ?"_s,
-                bindSubscriptionSetParameters(record.subscriptionSetIdentifier),
-                record.securityOrigin);
-            if (!sql)
-                return completeOnMainQueue(WTF::move(completionHandler), std::optional<PushRecord> { });
-
-            if (sql->step() == SQLITE_ROW)
-                subscriptionSetID = sql->columnInt64(0);
-        }
-
+        int64_t subscriptionSetID = *existingSetID;
         if (!subscriptionSetID) {
-            auto sql = storage->bindStatement(
+            int stepResult = storage->database().execute(
                 "INSERT INTO SubscriptionSets VALUES(NULL, ?, ?, ?, ?, ?, 0, 0)"_s,
                 time(nullptr),
                 bindSubscriptionSetParameters(record.subscriptionSetIdentifier),
                 record.securityOrigin);
-            if (!sql || sql->step() != SQLITE_DONE)
+            if (stepResult != SQLITE_DONE)
                 return completeOnMainQueue(WTF::move(completionHandler), std::optional<PushRecord> { });
 
             subscriptionSetID = storage->database().lastInsertRowID();
         }
 
-        {
-            auto sql = storage->bindStatement(
-                "INSERT INTO Subscriptions VALUES(NULL, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"_s,
-                time(nullptr),
-                subscriptionSetID,
-                record.scope,
-                record.endpoint,
-                record.topic,
-                record.serverVAPIDPublicKey,
-                record.clientPublicKey,
-                record.clientPrivateKey,
-                record.sharedAuthSecret,
-                expirationTimeToValue(record.expirationTime));
-            if (!sql || sql->step() != SQLITE_DONE)
-                return completeOnMainQueue(WTF::move(completionHandler), std::optional<PushRecord> { });
+        int insertResult = storage->database().execute(
+            "INSERT INTO Subscriptions VALUES(NULL, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"_s,
+            time(nullptr),
+            subscriptionSetID,
+            record.scope,
+            record.endpoint,
+            record.topic,
+            record.serverVAPIDPublicKey,
+            record.clientPublicKey,
+            record.clientPrivateKey,
+            record.sharedAuthSecret,
+            expirationTimeToValue(record.expirationTime));
+        if (insertResult != SQLITE_DONE)
+            return completeOnMainQueue(WTF::move(completionHandler), std::optional<PushRecord> { });
 
-            record.identifier = ObjectIdentifier<PushSubscriptionIdentifierType>(storage->database().lastInsertRowID());
-        }
+        record.identifier = ObjectIdentifier<PushSubscriptionIdentifierType>(storage->database().lastInsertRowID());
 
         transaction.commit();
 
@@ -549,37 +498,26 @@ void PushDatabase::removeRecordByIdentifier(PushSubscriptionIdentifier identifie
         SQLiteTransaction transaction(storage->database());
         transaction.begin();
 
-        bool isLastSubscriptionInSet = false;
-        int64_t subscriptionSetID = 0;
-
         // FIXME: Remove this and use RETURNING instead once EWS moves to a macOS build that supports it (SQLite >3.35.0).
-        {
-            auto sql = storage->bindStatement("SELECT subscriptionSetID FROM Subscriptions WHERE rowid = ?"_s, rowIdentifier);
-            if (!sql || sql->step() != SQLITE_ROW)
-                return completeOnMainQueue(WTF::move(completionHandler), false);
+        auto setIDResult = storage->database().statement("SELECT subscriptionSetID FROM Subscriptions WHERE rowid = ?"_s, rowIdentifier).executeWithResult<int64_t>();
+        if (!setIDResult)
+            return completeOnMainQueue(WTF::move(completionHandler), false);
 
-            subscriptionSetID = sql->columnInt(0);
-        }
+        int64_t subscriptionSetID = *setIDResult;
 
-        {
-            auto sql = storage->bindStatement("DELETE FROM Subscriptions WHERE rowid = ?"_s, rowIdentifier);
-            if (!sql || sql->step() != SQLITE_DONE)
-                return completeOnMainQueue(WTF::move(completionHandler), false);
-        }
+        if (storage->database().execute("DELETE FROM Subscriptions WHERE rowid = ?"_s, rowIdentifier) != SQLITE_DONE)
+            return completeOnMainQueue(WTF::move(completionHandler), false);
 
-        {
-            // Check if this was the last subscription in the subscription set.
-            auto sql = storage->bindStatement("SELECT rowid FROM Subscriptions WHERE subscriptionSetID = ?"_s, subscriptionSetID);
-            if (!sql)
-                return completeOnMainQueue(WTF::move(completionHandler), false); 
+        // Check if this was the last subscription in the subscription set.
+        auto isLastSubscriptionInSet = storage->database().statement("SELECT rowid FROM Subscriptions WHERE subscriptionSetID = ?"_s, subscriptionSetID).with([](SQLiteStatement& sql) {
+            return sql.step() == SQLITE_DONE;
+        });
+        if (!isLastSubscriptionInSet)
+            return completeOnMainQueue(WTF::move(completionHandler), false);
 
-            isLastSubscriptionInSet = (sql->step() == SQLITE_DONE);
-        }
-
-        if (isLastSubscriptionInSet) {
+        if (*isLastSubscriptionInSet) {
             // Delete the entire subscription set if it is no longer associated with any subscriptions.
-            auto sql = storage->bindStatement("DELETE FROM SubscriptionSets WHERE rowid = ?"_s, subscriptionSetID);
-            if (!sql || sql->step() != SQLITE_DONE)
+            if (storage->database().execute("DELETE FROM SubscriptionSets WHERE rowid = ?"_s, subscriptionSetID) != SQLITE_DONE)
                 return completeOnMainQueue(WTF::move(completionHandler), false);
         }
 
@@ -589,24 +527,24 @@ void PushDatabase::removeRecordByIdentifier(PushSubscriptionIdentifier identifie
     });
 }
 
-static PushRecord makePushRecordFromRow(SQLiteStatementAutoResetScope& sql, int columnIndex)
+static PushRecord makePushRecordFromRow(SQLiteStatement& sql, int columnIndex)
 {
     return PushRecord {
-        .identifier = ObjectIdentifier<PushSubscriptionIdentifierType>(sql->columnInt64(columnIndex)),
+        .identifier = ObjectIdentifier<PushSubscriptionIdentifierType>(sql.columnInt64(columnIndex)),
         .subscriptionSetIdentifier = {
-            .bundleIdentifier = sql->columnText(columnIndex + 1),
-            .pushPartition = sql->columnText(columnIndex + 2),
-            .dataStoreIdentifier = WTF::UUID::tryCreate(sql->columnBlobAsSpan(columnIndex + 3))
+            .bundleIdentifier = sql.columnText(columnIndex + 1),
+            .pushPartition = sql.columnText(columnIndex + 2),
+            .dataStoreIdentifier = WTF::UUID::tryCreate(sql.columnBlobAsSpan(columnIndex + 3))
         },
-        .securityOrigin = sql->columnText(columnIndex + 4),
-        .scope = sql->columnText(columnIndex + 5),
-        .endpoint = sql->columnText(columnIndex + 6),
-        .topic = sql->columnText(columnIndex + 7),
-        .serverVAPIDPublicKey = sql->columnBlob(columnIndex + 8),
-        .clientPublicKey = sql->columnBlob(columnIndex + 9),
-        .clientPrivateKey = sql->columnBlob(columnIndex + 10),
-        .sharedAuthSecret = sql->columnBlob(columnIndex + 11),
-        .expirationTime = expirationTimeFromValue(sql->columnValue(columnIndex + 12))
+        .securityOrigin = sql.columnText(columnIndex + 4),
+        .scope = sql.columnText(columnIndex + 5),
+        .endpoint = sql.columnText(columnIndex + 6),
+        .topic = sql.columnText(columnIndex + 7),
+        .serverVAPIDPublicKey = sql.columnBlob(columnIndex + 8),
+        .clientPublicKey = sql.columnBlob(columnIndex + 9),
+        .clientPrivateKey = sql.columnBlob(columnIndex + 10),
+        .sharedAuthSecret = sql.columnBlob(columnIndex + 11),
+        .expirationTime = expirationTimeFromValue(sql.columnValue(columnIndex + 12))
     };
 }
 
@@ -614,16 +552,17 @@ void PushDatabase::getRecordByTopic(const String& topic, CompletionHandler<void(
 {
     dispatchOnWorkQueue([storage = m_storage, topic = crossThreadCopy(topic), completionHandler = WTF::move(completionHandler)]() mutable {
         // Force SQLite to consult the Subscriptions(scope) index first via CROSS JOIN.
-        auto sql = storage->bindStatement(
+        auto record = storage->database().statement(
             "SELECT " kPushRecordColumns
             "FROM Subscriptions sub "
             "CROSS JOIN SubscriptionSets ss "
             "ON sub.subscriptionSetID = ss.rowid "
-            "WHERE sub.topic = ?"_s, topic);
-        if (!sql || sql->step() != SQLITE_ROW)
-            return completeOnMainQueue(WTF::move(completionHandler), std::optional<PushRecord> { });
-
-        completeOnMainQueue(WTF::move(completionHandler), makePushRecordFromRow(sql, 0));
+            "WHERE sub.topic = ?"_s, topic).with([](SQLiteStatement& sql) -> std::optional<PushRecord> {
+                if (sql.step() != SQLITE_ROW)
+                    return std::nullopt;
+                return makePushRecordFromRow(sql, 0);
+            });
+        completeOnMainQueue(WTF::move(completionHandler), record ? WTF::move(*record) : std::optional<PushRecord> { });
     });
 }
 
@@ -631,18 +570,19 @@ void PushDatabase::getRecordBySubscriptionSetAndScope(const PushSubscriptionSetI
 {
     dispatchOnWorkQueue([storage = m_storage, subscriptionSetIdentifier = crossThreadCopy(subscriptionSetIdentifier), scope = crossThreadCopy(scope), completionHandler = WTF::move(completionHandler)]() mutable {
         // Force SQLite to consult the Subscriptions(scope) index first via CROSS JOIN.
-        auto sql = storage->bindStatement(
+        auto record = storage->database().statement(
             "SELECT " kPushRecordColumns
             "FROM Subscriptions sub "
             "CROSS JOIN SubscriptionSets ss "
             "ON sub.subscriptionSetID = ss.rowid "
             "WHERE sub.scope = ? AND ss.bundleID = ? AND ss.pushPartition = ? AND ss.dataStoreUUID = ?"_s,
             scope,
-            bindSubscriptionSetParameters(subscriptionSetIdentifier));
-        if (!sql || sql->step() != SQLITE_ROW)
-            return completeOnMainQueue(WTF::move(completionHandler), std::optional<PushRecord> { });
-
-        completeOnMainQueue(WTF::move(completionHandler), makePushRecordFromRow(sql, 0));
+            bindSubscriptionSetParameters(subscriptionSetIdentifier)).with([](SQLiteStatement& sql) -> std::optional<PushRecord> {
+                if (sql.step() != SQLITE_ROW)
+                    return std::nullopt;
+                return makePushRecordFromRow(sql, 0);
+            });
+        completeOnMainQueue(WTF::move(completionHandler), record ? WTF::move(*record) : std::optional<PushRecord> { });
     });
 }
 
@@ -650,9 +590,10 @@ void PushDatabase::getIdentifiers(CompletionHandler<void(HashSet<PushSubscriptio
 {
     dispatchOnWorkQueue([storage = m_storage, completionHandler = WTF::move(completionHandler)]() mutable {
         HashSet<PushSubscriptionIdentifier> result;
-        auto sql = storage->cachedStatement("SELECT rowid FROM Subscriptions"_s);
-        while (sql && sql->step() == SQLITE_ROW)
-            result.add(ObjectIdentifier<PushSubscriptionIdentifierType>(sql->columnInt64(0)));
+        storage->database().statement(CacheStatement::No, "SELECT rowid FROM Subscriptions"_s).with([&](SQLiteStatement& sql) {
+            while (sql.step() == SQLITE_ROW)
+                result.add(ObjectIdentifier<PushSubscriptionIdentifierType>(sql.columnInt64(0)));
+        });
 
         completeOnMainQueue(WTF::move(completionHandler), WTF::move(result));
     });
@@ -662,25 +603,22 @@ void PushDatabase::getTopics(CompletionHandler<void(PushTopics&&)>&& completionH
 {
     dispatchOnWorkQueue([storage = m_storage, completionHandler = WTF::move(completionHandler)]() mutable {
         PushTopics topics;
-
-        auto sql = storage->cachedStatement(
+        storage->database().statement(CacheStatement::No,
             "SELECT sub.topic, ss.state "
             "FROM Subscriptions sub "
             "JOIN SubscriptionSets ss "
-            "ON sub.subscriptionSetID = ss.rowid"_s);
-        if (!sql)
-            return completeOnMainQueue(WTF::move(completionHandler), topics);
-
-        while (sql->step() == SQLITE_ROW) {
-            switch (static_cast<SubscriptionSetsStateColumn>(sql->columnInt(1))) {
-            case SubscriptionSetsStateColumn::Enabled:
-                topics.enabledTopics.append(sql->columnText(0));
-                break;
-            case SubscriptionSetsStateColumn::Ignored:
-                topics.ignoredTopics.append(sql->columnText(0));
-                break;
-            }
-        }
+            "ON sub.subscriptionSetID = ss.rowid"_s).with([&](SQLiteStatement& sql) {
+                while (sql.step() == SQLITE_ROW) {
+                    switch (static_cast<SubscriptionSetsStateColumn>(sql.columnInt(1))) {
+                    case SubscriptionSetsStateColumn::Enabled:
+                        topics.enabledTopics.append(sql.columnText(0));
+                        break;
+                    case SubscriptionSetsStateColumn::Ignored:
+                        topics.ignoredTopics.append(sql.columnText(0));
+                        break;
+                    }
+                }
+            });
 
         completeOnMainQueue(WTF::move(completionHandler), WTF::move(topics));
     });
@@ -690,21 +628,18 @@ void PushDatabase::getPushSubscriptionSetRecords(CompletionHandler<void(Vector<P
 {
     dispatchOnWorkQueue([storage = m_storage, completionHandler = WTF::move(completionHandler)]() mutable {
         Vector<PushSubscriptionSetRecord> result;
-
-        auto sql = storage->cachedStatement("SELECT bundleID, pushPartition, dataStoreUUID, securityOrigin, state FROM SubscriptionSets"_s);
-        if (!sql)
-            return completeOnMainQueue(WTF::move(completionHandler), result);
-
-        while (sql->step() == SQLITE_ROW) {
-            PushSubscriptionSetIdentifier identifier {
-                .bundleIdentifier = sql->columnText(0),
-                .pushPartition = sql->columnText(1),
-                .dataStoreIdentifier = WTF::UUID::tryCreate(sql->columnBlobAsSpan(2))
-            };
-            String securityOrigin = sql->columnText(3);
-            bool enabled = static_cast<SubscriptionSetsStateColumn>(sql->columnInt(4)) == SubscriptionSetsStateColumn::Enabled;
-            result.append(PushSubscriptionSetRecord { WTF::move(identifier), WTF::move(securityOrigin), enabled });
-        }
+        storage->database().statement(CacheStatement::No, "SELECT bundleID, pushPartition, dataStoreUUID, securityOrigin, state FROM SubscriptionSets"_s).with([&](SQLiteStatement& sql) {
+            while (sql.step() == SQLITE_ROW) {
+                PushSubscriptionSetIdentifier identifier {
+                    .bundleIdentifier = sql.columnText(0),
+                    .pushPartition = sql.columnText(1),
+                    .dataStoreIdentifier = WTF::UUID::tryCreate(sql.columnBlobAsSpan(2))
+                };
+                String securityOrigin = sql.columnText(3);
+                bool enabled = static_cast<SubscriptionSetsStateColumn>(sql.columnInt(4)) == SubscriptionSetsStateColumn::Enabled;
+                result.append(PushSubscriptionSetRecord { WTF::move(identifier), WTF::move(securityOrigin), enabled });
+            }
+        });
 
         completeOnMainQueue(WTF::move(completionHandler), WTF::move(result));
     });
@@ -714,13 +649,10 @@ void PushDatabase::getAllPushSubscriptionOrigins(CompletionHandler<void(Vector<S
 {
     dispatchOnWorkQueue([storage = m_storage, completionHandler = WTF::move(completionHandler)]() mutable {
         Vector<String> origins;
-
-        auto sql = storage->cachedStatement("SELECT DISTINCT securityOrigin FROM SubscriptionSets WHERE state = 0"_s);
-        if (!sql)
-            return completeOnMainQueue(WTF::move(completionHandler), WTF::move(origins));
-
-        while (sql->step() == SQLITE_ROW)
-            origins.append(sql->columnText(0));
+        storage->database().statement(CacheStatement::No, "SELECT DISTINCT securityOrigin FROM SubscriptionSets WHERE state = 0"_s).with([&](SQLiteStatement& sql) {
+            while (sql.step() == SQLITE_ROW)
+                origins.append(sql.columnText(0));
+        });
 
         completeOnMainQueue(WTF::move(completionHandler), WTF::move(origins));
     });
@@ -729,38 +661,31 @@ void PushDatabase::getAllPushSubscriptionOrigins(CompletionHandler<void(Vector<S
 void PushDatabase::incrementSilentPushCount(const PushSubscriptionSetIdentifier& subscriptionSetIdentifier, const String& securityOrigin, CompletionHandler<void(unsigned)>&& completionHandler)
 {
     dispatchOnWorkQueue([storage = m_storage, subscriptionSetIdentifier = crossThreadCopy(subscriptionSetIdentifier), securityOrigin = crossThreadCopy(securityOrigin), completionHandler = WTF::move(completionHandler)]() mutable {
-        int silentPushCount = 0;
         SQLiteTransaction transaction(storage->database());
         transaction.begin();
 
-        {
-            auto sql = storage->bindStatement(
-                "UPDATE SubscriptionSets "
-                "SET silentPushCount = silentPushCount + 1 "
-                "WHERE bundleID = ? AND pushPartition = ? AND dataStoreUUID = ? AND securityOrigin = ?"_s,
-                bindSubscriptionSetParameters(subscriptionSetIdentifier),
-                securityOrigin);
-            if (!sql || sql->step() != SQLITE_DONE)
-                return completeOnMainQueue(WTF::move(completionHandler), 0u);
-        }
+        int updateResult = storage->database().execute(
+            "UPDATE SubscriptionSets "
+            "SET silentPushCount = silentPushCount + 1 "
+            "WHERE bundleID = ? AND pushPartition = ? AND dataStoreUUID = ? AND securityOrigin = ?"_s,
+            bindSubscriptionSetParameters(subscriptionSetIdentifier),
+            securityOrigin);
+        if (updateResult != SQLITE_DONE)
+            return completeOnMainQueue(WTF::move(completionHandler), 0u);
 
         // FIXME: Remove this and use RETURNING instead once EWS moves to a macOS build that supports it (SQLite >3.35.0).
-        {
-            auto sql = storage->bindStatement(
-                "SELECT silentPushCount "
-                "FROM SubscriptionSets "
-                "WHERE bundleID = ? AND pushPartition = ? AND dataStoreUUID = ? AND securityOrigin = ?"_s,
-                bindSubscriptionSetParameters(subscriptionSetIdentifier),
-                securityOrigin);
-            if (!sql || sql->step() != SQLITE_ROW)
-                return completeOnMainQueue(WTF::move(completionHandler), 0u);
-
-            silentPushCount = sql->columnInt(0);
-        }
+        auto silentPushCount = storage->database().statement(
+            "SELECT silentPushCount "
+            "FROM SubscriptionSets "
+            "WHERE bundleID = ? AND pushPartition = ? AND dataStoreUUID = ? AND securityOrigin = ?"_s,
+            bindSubscriptionSetParameters(subscriptionSetIdentifier),
+            securityOrigin).executeWithResult<int>();
+        if (!silentPushCount)
+            return completeOnMainQueue(WTF::move(completionHandler), 0u);
 
         transaction.commit();
 
-        completeOnMainQueue(WTF::move(completionHandler), silentPushCount);
+        completeOnMainQueue(WTF::move(completionHandler), static_cast<unsigned>(*silentPushCount));
     });
 }
 
@@ -775,45 +700,39 @@ void PushDatabase::removeRecordsBySubscriptionSet(const PushSubscriptionSetIdent
         SQLiteTransaction transaction(storage->database());
         transaction.begin();
 
-        {
-            auto sql = storage->bindStatement(
-                "SELECT sub.subscriptionSetID, sub.rowid, sub.topic, sub.serverVAPIDPublicKey "
-                "FROM SubscriptionSets ss "
-                "JOIN Subscriptions sub "
-                "ON ss.rowid = sub.subscriptionSetID "
-                "WHERE ss.bundleID = ? AND ss.pushPartition = ? AND ss.dataStoreUUID = ?"_s,
-                bindSubscriptionSetParameters(subscriptionSetIdentifier));
-            if (!sql)
-                return;
+        auto selectResult = storage->database().statement(CacheStatement::No,
+            "SELECT sub.subscriptionSetID, sub.rowid, sub.topic, sub.serverVAPIDPublicKey "
+            "FROM SubscriptionSets ss "
+            "JOIN Subscriptions sub "
+            "ON ss.rowid = sub.subscriptionSetID "
+            "WHERE ss.bundleID = ? AND ss.pushPartition = ? AND ss.dataStoreUUID = ?"_s,
+            bindSubscriptionSetParameters(subscriptionSetIdentifier)).with([&](SQLiteStatement& sql) {
+                while (sql.step() == SQLITE_ROW) {
+                    auto identifier = ObjectIdentifier<PushSubscriptionIdentifierType>(sql.columnInt64(1));
+                    auto topic = sql.columnText(2);
+                    auto serverVAPIDPublicKey = sql.columnBlob(3);
+                    removedPushRecords.append({ identifier, WTF::move(topic), WTF::move(serverVAPIDPublicKey) });
+                }
+            });
+        if (!selectResult)
+            return;
 
-            while (sql->step() == SQLITE_ROW) {
-                auto identifier = ObjectIdentifier<PushSubscriptionIdentifierType>(sql->columnInt(1));
-                auto topic = sql->columnText(2);
-                auto serverVAPIDPublicKey = sql->columnBlob(3);
-                removedPushRecords.append({ identifier, WTF::move(topic), WTF::move(serverVAPIDPublicKey) });
-            }
-        }
+        int deleteSubscriptionsResult = storage->database().execute(CacheStatement::No,
+            "DELETE FROM Subscriptions "
+            "WHERE subscriptionSetID IN ("
+            "    SELECT rowid FROM SubscriptionSets "
+            "    WHERE bundleID = ? AND pushPartition = ? AND dataStoreUUID = ? "
+            ")"_s,
+            bindSubscriptionSetParameters(subscriptionSetIdentifier));
+        if (deleteSubscriptionsResult != SQLITE_DONE)
+            return;
 
-        {
-            auto sql = storage->bindStatement(
-                "DELETE FROM Subscriptions "
-                "WHERE subscriptionSetID IN ("
-                "    SELECT rowid FROM SubscriptionSets "
-                "    WHERE bundleID = ? AND pushPartition = ? AND dataStoreUUID = ? "
-                ")"_s,
-                bindSubscriptionSetParameters(subscriptionSetIdentifier));
-            if (!sql || sql->step() != SQLITE_DONE)
-                return;
-        }
-
-        {
-            auto sql = storage->bindStatement(
-                "DELETE FROM SubscriptionSets "
-                "WHERE bundleID = ? AND pushPartition = ? AND dataStoreUUID = ?"_s,
-                bindSubscriptionSetParameters(subscriptionSetIdentifier));
-            if (!sql || sql->step() != SQLITE_DONE)
-                return;
-        }
+        int deleteSetsResult = storage->database().execute(CacheStatement::No,
+            "DELETE FROM SubscriptionSets "
+            "WHERE bundleID = ? AND pushPartition = ? AND dataStoreUUID = ?"_s,
+            bindSubscriptionSetParameters(subscriptionSetIdentifier));
+        if (deleteSetsResult != SQLITE_DONE)
+            return;
 
         transaction.commit();
 
@@ -836,38 +755,30 @@ void PushDatabase::removeRecordsBySubscriptionSetAndSecurityOrigin(const PushSub
 
         int64_t subscriptionSetID = 0;
 
-        {
-            auto sql = storage->bindStatement(
-                "SELECT sub.subscriptionSetID, sub.rowid, sub.topic, sub.serverVAPIDPublicKey "
-                "FROM SubscriptionSets ss "
-                "JOIN Subscriptions sub "
-                "ON ss.rowid = sub.subscriptionSetID "
-                "WHERE ss.bundleID = ? AND ss.pushPartition = ? AND ss.dataStoreUUID = ? AND ss.securityOrigin = ?"_s,
-                bindSubscriptionSetParameters(subscriptionSetIdentifier),
-                securityOrigin);
-            if (!sql)
-                return;
+        auto selectResult = storage->database().statement(CacheStatement::No,
+            "SELECT sub.subscriptionSetID, sub.rowid, sub.topic, sub.serverVAPIDPublicKey "
+            "FROM SubscriptionSets ss "
+            "JOIN Subscriptions sub "
+            "ON ss.rowid = sub.subscriptionSetID "
+            "WHERE ss.bundleID = ? AND ss.pushPartition = ? AND ss.dataStoreUUID = ? AND ss.securityOrigin = ?"_s,
+            bindSubscriptionSetParameters(subscriptionSetIdentifier),
+            securityOrigin).with([&](SQLiteStatement& sql) {
+                while (sql.step() == SQLITE_ROW) {
+                    subscriptionSetID = sql.columnInt64(0);
+                    auto identifier = ObjectIdentifier<PushSubscriptionIdentifierType>(sql.columnInt64(1));
+                    auto topic = sql.columnText(2);
+                    auto serverVAPIDPublicKey = sql.columnBlob(3);
+                    removedPushRecords.append({ identifier, WTF::move(topic), WTF::move(serverVAPIDPublicKey) });
+                }
+            });
+        if (!selectResult)
+            return;
 
-            while (sql->step() == SQLITE_ROW) {
-                subscriptionSetID = sql->columnInt(0);
-                auto identifier = ObjectIdentifier<PushSubscriptionIdentifierType>(sql->columnInt(1));
-                auto topic = sql->columnText(2);
-                auto serverVAPIDPublicKey = sql->columnBlob(3);
-                removedPushRecords.append({ identifier, WTF::move(topic), WTF::move(serverVAPIDPublicKey) });
-            }
-        }
+        if (storage->database().execute(CacheStatement::No, "DELETE FROM Subscriptions WHERE subscriptionSetID = ?"_s, subscriptionSetID) != SQLITE_DONE)
+            return;
 
-        {
-            auto sql = storage->bindStatement("DELETE FROM Subscriptions WHERE subscriptionSetID = ?"_s, subscriptionSetID);
-            if (!sql || sql->step() != SQLITE_DONE)
-                return;
-        }
-
-        {
-            auto sql = storage->bindStatement("DELETE FROM SubscriptionSets WHERE rowid = ?"_s, subscriptionSetID);
-            if (!sql || sql->step() != SQLITE_DONE)
-                return;
-        }
+        if (storage->database().execute(CacheStatement::No, "DELETE FROM SubscriptionSets WHERE rowid = ?"_s, subscriptionSetID) != SQLITE_DONE)
+            return;
 
         transaction.commit();
 
@@ -887,48 +798,42 @@ void PushDatabase::removeRecordsByBundleIdentifierAndDataStore(const String& bun
         SQLiteTransaction transaction(storage->database());
         transaction.begin();
 
-        {
-            auto sql = storage->bindStatement(
-                "SELECT sub.subscriptionSetID, sub.rowid, sub.topic, sub.serverVAPIDPublicKey "
-                "FROM SubscriptionSets ss "
-                "JOIN Subscriptions sub "
-                "ON ss.rowid = sub.subscriptionSetID "
-                "WHERE ss.bundleID = ? AND ss.dataStoreUUID = ?"_s,
-                !bundleIdentifier.isNull() ? bundleIdentifier : emptyString(),
-                uuidToSpan(dataStoreIdentifier));
-            if (!sql)
-                return;
+        auto selectResult = storage->database().statement(CacheStatement::No,
+            "SELECT sub.subscriptionSetID, sub.rowid, sub.topic, sub.serverVAPIDPublicKey "
+            "FROM SubscriptionSets ss "
+            "JOIN Subscriptions sub "
+            "ON ss.rowid = sub.subscriptionSetID "
+            "WHERE ss.bundleID = ? AND ss.dataStoreUUID = ?"_s,
+            !bundleIdentifier.isNull() ? bundleIdentifier : emptyString(),
+            uuidToSpan(dataStoreIdentifier)).with([&](SQLiteStatement& sql) {
+                while (sql.step() == SQLITE_ROW) {
+                    auto identifier = ObjectIdentifier<PushSubscriptionIdentifierType>(sql.columnInt64(1));
+                    auto topic = sql.columnText(2);
+                    auto serverVAPIDPublicKey = sql.columnBlob(3);
+                    removedPushRecords.append({ identifier, WTF::move(topic), WTF::move(serverVAPIDPublicKey) });
+                }
+            });
+        if (!selectResult)
+            return;
 
-            while (sql->step() == SQLITE_ROW) {
-                auto identifier = ObjectIdentifier<PushSubscriptionIdentifierType>(sql->columnInt(1));
-                auto topic = sql->columnText(2);
-                auto serverVAPIDPublicKey = sql->columnBlob(3);
-                removedPushRecords.append({ identifier, WTF::move(topic), WTF::move(serverVAPIDPublicKey) });
-            }
-        }
+        int deleteSubscriptionsResult = storage->database().execute(CacheStatement::No,
+            "DELETE FROM Subscriptions "
+            "WHERE subscriptionSetID IN ("
+            "    SELECT rowid FROM SubscriptionSets "
+            "    WHERE bundleID = ? AND dataStoreUUID = ? "
+            ")"_s,
+            !bundleIdentifier.isNull() ? bundleIdentifier : emptyString(),
+            uuidToSpan(dataStoreIdentifier));
+        if (deleteSubscriptionsResult != SQLITE_DONE)
+            return;
 
-        {
-            auto sql = storage->bindStatement(
-                "DELETE FROM Subscriptions "
-                "WHERE subscriptionSetID IN ("
-                "    SELECT rowid FROM SubscriptionSets "
-                "    WHERE bundleID = ? AND dataStoreUUID = ? "
-                ")"_s,
-                !bundleIdentifier.isNull() ? bundleIdentifier : emptyString(),
-                uuidToSpan(dataStoreIdentifier));
-            if (!sql || sql->step() != SQLITE_DONE)
-                return;
-        }
-
-        {
-            auto sql = storage->bindStatement(
-                "DELETE FROM SubscriptionSets "
-                "WHERE bundleID = ? AND dataStoreUUID = ?"_s,
-                !bundleIdentifier.isNull() ? bundleIdentifier : emptyString(),
-                uuidToSpan(dataStoreIdentifier));
-            if (!sql || sql->step() != SQLITE_DONE)
-                return;
-        }
+        int deleteSetsResult = storage->database().execute(CacheStatement::No,
+            "DELETE FROM SubscriptionSets "
+            "WHERE bundleID = ? AND dataStoreUUID = ?"_s,
+            !bundleIdentifier.isNull() ? bundleIdentifier : emptyString(),
+            uuidToSpan(dataStoreIdentifier));
+        if (deleteSetsResult != SQLITE_DONE)
+            return;
 
         transaction.commit();
 
@@ -950,28 +855,25 @@ void PushDatabase::setPushesEnabled(const PushSubscriptionSetIdentifier& subscri
         Vector<int64_t> subscriptionSetIDs;
         auto newState = enabled ? SubscriptionSetsStateColumn::Enabled : SubscriptionSetsStateColumn::Ignored;
 
-        {
-            auto sql = storage->bindStatement(
-                "SELECT rowid, state "
-                "FROM SubscriptionSets "
-                "WHERE bundleID = ? AND pushPartition = ? AND dataStoreUUID = ?"_s,
-                bindSubscriptionSetParameters(subscriptionSetIdentifier));
-            if (!sql)
-                return;
-
-            while (sql->step() == SQLITE_ROW) {
-                auto currentState = static_cast<SubscriptionSetsStateColumn>(sql->columnInt(1));
-                if (currentState != newState)
-                    subscriptionSetIDs.append(sql->columnInt64(0));
-            }
-        }
+        auto selectResult = storage->database().statement(
+            "SELECT rowid, state "
+            "FROM SubscriptionSets "
+            "WHERE bundleID = ? AND pushPartition = ? AND dataStoreUUID = ?"_s,
+            bindSubscriptionSetParameters(subscriptionSetIdentifier)).with([&](SQLiteStatement& sql) {
+                while (sql.step() == SQLITE_ROW) {
+                    auto currentState = static_cast<SubscriptionSetsStateColumn>(sql.columnInt(1));
+                    if (currentState != newState)
+                        subscriptionSetIDs.append(sql.columnInt64(0));
+                }
+            });
+        if (!selectResult)
+            return;
 
         if (subscriptionSetIDs.isEmpty())
             return;
 
         for (auto subscriptionSetID : subscriptionSetIDs) {
-            auto sql = storage->bindStatement("UPDATE SubscriptionSets SET state = ? WHERE rowid = ?"_s, static_cast<int>(newState), subscriptionSetID);
-            if (!sql || sql->step() != SQLITE_DONE)
+            if (storage->database().execute("UPDATE SubscriptionSets SET state = ? WHERE rowid = ?"_s, static_cast<int>(newState), subscriptionSetID) != SQLITE_DONE)
                 return;
         }
 
@@ -992,27 +894,23 @@ void PushDatabase::setPushesEnabledForOrigin(const PushSubscriptionSetIdentifier
         SQLiteTransaction transaction(storage->database());
         transaction.begin();
 
-        int64_t subscriptionSetID = 0;
         auto newState = enabled ? SubscriptionSetsStateColumn::Enabled : SubscriptionSetsStateColumn::Ignored;
 
-        {
-            auto sql = storage->bindStatement(
-                "SELECT rowid, state "
-                "FROM SubscriptionSets "
-                "WHERE bundleID = ? AND pushPartition = ? AND dataStoreUUID = ? AND securityOrigin = ?"_s,
-                bindSubscriptionSetParameters(subscriptionSetIdentifier),
-                securityOrigin);
-            if (!sql || sql->step() != SQLITE_ROW || static_cast<SubscriptionSetsStateColumn>(sql->columnInt(1)) == newState)
-                return;
+        auto subscriptionSetID = storage->database().statement(
+            "SELECT rowid, state "
+            "FROM SubscriptionSets "
+            "WHERE bundleID = ? AND pushPartition = ? AND dataStoreUUID = ? AND securityOrigin = ?"_s,
+            bindSubscriptionSetParameters(subscriptionSetIdentifier),
+            securityOrigin).with([&](SQLiteStatement& sql) -> std::optional<int64_t> {
+                if (sql.step() != SQLITE_ROW || static_cast<SubscriptionSetsStateColumn>(sql.columnInt(1)) == newState)
+                    return std::nullopt;
+                return sql.columnInt64(0);
+            });
+        if (!subscriptionSetID || !*subscriptionSetID)
+            return;
 
-            subscriptionSetID = sql->columnInt64(0);
-        }
-
-        {
-            auto sql = storage->bindStatement("UPDATE SubscriptionSets SET state = ? WHERE rowid = ?"_s, static_cast<int>(newState), subscriptionSetID);
-            if (!sql || sql->step() != SQLITE_DONE)
-                return;
-        }
+        if (storage->database().execute("UPDATE SubscriptionSets SET state = ? WHERE rowid = ?"_s, static_cast<int>(newState), **subscriptionSetID) != SQLITE_DONE)
+            return;
 
         transaction.commit();
 

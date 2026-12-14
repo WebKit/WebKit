@@ -34,7 +34,6 @@
 namespace WebCore {
 class PrivateClickMeasurement;
 class SQLiteStatement;
-class SQLiteStatementAutoResetScope;
 }
 
 namespace WebKit {
@@ -48,7 +47,6 @@ protected:
     DatabaseUtilities(WorkQueue&, String&& storageFilePath);
     ~DatabaseUtilities();
 
-    WebCore::SQLiteStatementAutoResetScope scopedStatement(std::unique_ptr<WebCore::SQLiteStatement>&, ASCIILiteral query, ASCIILiteral logString) const;
     [[nodiscard]] ScopeExit<Function<void()>> beginTransactionIfNecessary();
     enum class CreatedNewFile : bool { No, Yes };
     CreatedNewFile openDatabaseAndCreateSchemaIfNecessary();
@@ -57,7 +55,6 @@ protected:
     void interrupt();
     virtual bool createSchema() = 0;
     virtual bool createUniqueIndices() = 0;
-    virtual void destroyStatements() = 0;
     virtual String getDomainStringFromDomainID(unsigned) const = 0;
     virtual bool needsUpdatedSchema() = 0;
     virtual const MemoryCompactLookupOnlyRobinHoodHashMap<String, TableAndIndexPair>& expectedTableAndIndexQueries() LIFETIME_BOUND = 0;

@@ -749,11 +749,6 @@ TEST(ServiceWorkers, RestoreFromDisk)
 }
 
 #if PLATFORM(MAC)
-// Regression test for a NetworkProcess crash in SWRegistrationDatabase when the per-origin
-// SW registration database file exists on disk but its Records table is empty. The buggy
-// code called deleteAllFiles() while a SQLiteStatementAutoResetScope / CheckedPtr<SQLiteStatement>
-// was still live on the stack, leaving the cached statement as a zombie and crashing the
-// process with a PAC IB trap when the scope destructor ran on function return.
 TEST(ServiceWorkers, ImportRegistrationsForOriginWithEmptyDatabase)
 {
     [WKWebsiteDataStore _allowWebsiteDataRecordsForAllOrigins];

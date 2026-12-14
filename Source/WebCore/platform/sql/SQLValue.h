@@ -34,4 +34,8 @@ namespace WebCore {
 
 using SQLValue = Variant<std::nullptr_t, String, double>;
 
+struct SQLiteUTF16Blob {
+    const String& value;
+};
+
 };

@@ -85,22 +85,6 @@ static String databasePath(const String& directoryPath)
     return FileSystem::pathByAppendingComponent(directoryPath, "EnhancedSecuritySites.db"_s);
 }
 
-WebCore::SQLiteStatementAutoResetScope EnhancedSecuritySitesPersistence::cachedStatement(StatementType type)
-{
-    ASSERT(m_sqliteDB);
-
-    switch (type) {
-    case StatementType::SelectSite:
-        return WebCore::SQLiteStatementAutoResetScope { m_selectSpecificSiteSQLStatement.get() };
-    case StatementType::InsertSite:
-        return WebCore::SQLiteStatementAutoResetScope { m_insertSiteSQLStatement.get() };
-    case StatementType::DeleteSite:
-        return WebCore::SQLiteStatementAutoResetScope { m_deleteSQLStatement.get() };
-    }
-
-    RELEASE_ASSERT_NOT_REACHED();
-}
-
 bool EnhancedSecuritySitesPersistence::openDatabase(const String& directoryPath)
 {
     assertIsCurrent(m_ownerQueue);
@@ -128,26 +112,24 @@ bool EnhancedSecuritySitesPersistence::openDatabase(const String& directoryPath)
         return reportErrorAndCloseDatabase("open database"_s);
 
     if (!checkedDB->tableExists(sitesTableName)) {
-        if (!checkedDB->executeCommand(createSitesTableSQL))
+        if (checkedDB->execute(WebCore::CacheStatement::No, createSitesTableSQL) != SQLITE_DONE)
             return reportErrorAndCloseDatabase("create `sites` table"_s);
 
         ENHANCEDSECURITY_RELEASE_LOG("%s: Table %" PUBLIC_LOG_STRING " created", __FUNCTION__, sitesTableName);
     }
 
     if (!checkedDB->indexExists(enhancedSecurityStateIndexName)) {
-        if (!checkedDB->executeCommand(createEnhancedSecurityStateIndexSQL))
+        if (checkedDB->execute(WebCore::CacheStatement::No, createEnhancedSecurityStateIndexSQL) != SQLITE_DONE)
             return reportErrorAndCloseDatabase("create `enhanced_security_state` index on `sites` table"_s);
 
         ENHANCEDSECURITY_RELEASE_LOG("%s: Index %" PUBLIC_LOG_STRING " created", __FUNCTION__, enhancedSecurityStateIndexName);
     }
 
     {
-        auto columnCheckStatement = checkedDB->prepareStatement("SELECT COUNT(*) FROM pragma_table_info('sites') WHERE name = 'last_modified'"_s);
-        bool hasLastModifiedColumn = columnCheckStatement && columnCheckStatement->step() == SQLITE_ROW && columnCheckStatement->columnInt(0) > 0;
-        columnCheckStatement = nullptr;
+        bool hasLastModifiedColumn = checkedDB->statement(WebCore::CacheStatement::No, "SELECT COUNT(*) FROM pragma_table_info('sites') WHERE name = 'last_modified'"_s).executeWithResult<int>().value_or(0) > 0;
 
         if (!hasLastModifiedColumn) {
-            if (!checkedDB->executeCommand("ALTER TABLE sites ADD COLUMN last_modified REAL NOT NULL DEFAULT 0"_s))
+            if (checkedDB->execute(WebCore::CacheStatement::No, "ALTER TABLE sites ADD COLUMN last_modified REAL NOT NULL DEFAULT 0"_s) != SQLITE_DONE)
                 return reportErrorAndCloseDatabase("add last_modified column"_s);
             ENHANCEDSECURITY_RELEASE_LOG("%s: Added last_modified column to sites table", __FUNCTION__);
         }
@@ -155,23 +137,19 @@ bool EnhancedSecuritySitesPersistence::openDatabase(const String& directoryPath)
 
     {
         auto cutoff = (WallTime::now() - enhancedSecuritySiteExpiryAge).secondsSinceEpoch().value();
-        auto expiryStatement = checkedDB->prepareStatement(deleteExpiredDisabledSitesSQL);
-        if (!expiryStatement || expiryStatement->bindDouble(1, cutoff) != SQLITE_OK || !expiryStatement->executeCommand())
+        if (checkedDB->execute(WebCore::CacheStatement::No, deleteExpiredDisabledSitesSQL, cutoff) != SQLITE_DONE)
             ENHANCEDSECURITY_RELEASE_LOG("%s: Failed to delete stale disabled sites", __FUNCTION__);
         else
             ENHANCEDSECURITY_RELEASE_LOG("%s: Deleted stale disabled sites older than %g days", __FUNCTION__, enhancedSecuritySiteExpiryAge.value() / (24 * 3600));
     }
 
-    m_insertSiteSQLStatement = checkedDB->prepareStatement(insertSiteSQL);
-    if (!m_insertSiteSQLStatement)
+    if (!checkedDB->prepareCachedStatement(insertSiteSQL))
         return reportErrorAndCloseDatabase("prepare insert statement"_s);
 
-    m_selectSpecificSiteSQLStatement = checkedDB->prepareStatement(selectSpecificSiteSQL);
-    if (!m_selectSpecificSiteSQLStatement)
+    if (!checkedDB->prepareCachedStatement(selectSpecificSiteSQL))
         return reportErrorAndCloseDatabase("prepare select specific site statement"_s);
 
-    m_deleteSQLStatement = checkedDB->prepareStatement(deleteSiteSQL);
-    if (!m_deleteSQLStatement)
+    if (!checkedDB->prepareCachedStatement(deleteSiteSQL))
         return reportErrorAndCloseDatabase("prepare delete statement"_s);
 
     checkedDB->turnOnIncrementalAutoVacuum();
@@ -186,11 +164,7 @@ void EnhancedSecuritySitesPersistence::deleteSite(const WebCore::RegistrableDoma
         return;
     }
 
-    CheckedPtr deleteStatement = cachedStatement(StatementType::DeleteSite).get();
-
-    if (!deleteStatement
-        || deleteStatement->bindText(1, site.string()) != SQLITE_OK
-        || !deleteStatement->executeCommand())
+    if (protect(m_sqliteDB)->execute(deleteSiteSQL, site.string()) != SQLITE_DONE)
         reportSQLError(__FUNCTION__, "failed to delete site"_s);
 }
 
@@ -216,8 +190,7 @@ void EnhancedSecuritySitesPersistence::deleteAllSites()
         return;
     }
 
-    auto deleteStatement = protect(m_sqliteDB)->prepareStatement(deleteAllSitesSQL);
-    if (!deleteStatement || !deleteStatement->executeCommand())
+    if (protect(m_sqliteDB)->execute(WebCore::CacheStatement::No, deleteAllSitesSQL) != SQLITE_DONE)
         return reportSQLError(__FUNCTION__, "delete all sites"_s);
 }
 
@@ -230,19 +203,20 @@ HashSet<WebCore::RegistrableDomain> EnhancedSecuritySitesPersistence::enhancedSe
         return { };
     }
 
-    auto selectStatement = protect(m_sqliteDB)->prepareStatement(selectEnhancedSecurityOnlySitesSQL);
-    if (!selectStatement) {
+    auto sites = protect(m_sqliteDB)->statement(WebCore::CacheStatement::No, selectEnhancedSecurityOnlySitesSQL).with([](WebCore::SQLiteStatement& selectStatement) {
+        HashSet<WebCore::RegistrableDomain> sites;
+        while (selectStatement.step() == SQLITE_ROW) {
+            auto site = selectStatement.columnText(0);
+            sites.add(WebCore::RegistrableDomain::fromRawString(String { site }));
+        }
+        return sites;
+    });
+    if (!sites) {
         reportSQLError(__FUNCTION__, "fetch enhanced security only sites"_s);
         return { };
     }
 
-    HashSet<WebCore::RegistrableDomain> sites;
-    while (selectStatement->step() == SQLITE_ROW) {
-        auto site = selectStatement->columnText(0);
-        sites.add(WebCore::RegistrableDomain::fromRawString(String { site }));
-    }
-
-    return sites;
+    return WTF::move(*sites);
 }
 
 HashSet<WebCore::RegistrableDomain> EnhancedSecuritySitesPersistence::allEnhancedSecuritySites()
@@ -254,19 +228,20 @@ HashSet<WebCore::RegistrableDomain> EnhancedSecuritySitesPersistence::allEnhance
         return { };
     }
 
-    auto selectStatement = protect(m_sqliteDB)->prepareStatement(selectAllSitesSQL);
-    if (!selectStatement) {
+    auto sites = protect(m_sqliteDB)->statement(WebCore::CacheStatement::No, selectAllSitesSQL).with([](WebCore::SQLiteStatement& selectStatement) {
+        HashSet<WebCore::RegistrableDomain> sites;
+        while (selectStatement.step() == SQLITE_ROW) {
+            auto site = selectStatement.columnText(0);
+            sites.add(WebCore::RegistrableDomain::fromRawString(String { site }));
+        }
+        return sites;
+    });
+    if (!sites) {
         reportSQLError(__FUNCTION__, "fetch all sites"_s);
         return { };
     }
 
-    HashSet<WebCore::RegistrableDomain> sites;
-    while (selectStatement->step() == SQLITE_ROW) {
-        auto site = selectStatement->columnText(0);
-        sites.add(WebCore::RegistrableDomain::fromRawString(String { site }));
-    }
-
-    return sites;
+    return WTF::move(*sites);
 }
 
 void EnhancedSecuritySitesPersistence::trackEnhancedSecurityForDomain(WebCore::RegistrableDomain&& site, EnhancedSecurity reason)
@@ -278,38 +253,25 @@ void EnhancedSecuritySitesPersistence::trackEnhancedSecurityForDomain(WebCore::R
         return;
     }
 
-    CheckedPtr selectSiteStatement = cachedStatement(StatementType::SelectSite).get();
-
-    if (!selectSiteStatement
-        || selectSiteStatement->bindText(1, site.string()) != SQLITE_OK)
+    auto isDisabled = protect(m_sqliteDB)->statement(selectSpecificSiteSQL, site.string()).with([](WebCore::SQLiteStatement& statement) {
+        return statement.step() == SQLITE_ROW && static_cast<EnhancedSecurity>(statement.columnInt(0)) == EnhancedSecurity::Disabled;
+    });
+    if (!isDisabled)
         return reportSQLError(__FUNCTION__, "Failed to query specific site"_s);
-
-    if (selectSiteStatement->step() == SQLITE_ROW) {
-        if (static_cast<EnhancedSecurity>(selectSiteStatement->columnInt(0)) == EnhancedSecurity::Disabled)
-            return;
-    }
-
-    CheckedPtr insertSiteStatement = cachedStatement(StatementType::InsertSite).get();
+    if (*isDisabled)
+        return;
 
     auto nowSeconds = WallTime::now().secondsSinceEpoch().value();
     constexpr double secondsPerDay = 86400;
     auto now = std::floor(nowSeconds / secondsPerDay) * secondsPerDay;
     auto enhancedSecurityReason = std::to_underlying(reason);
-    if (!insertSiteStatement
-        || insertSiteStatement->bindText(1, site.string()) != SQLITE_OK
-        || insertSiteStatement->bindInt(2, enhancedSecurityReason) != SQLITE_OK
-        || insertSiteStatement->bindDouble(3, now) != SQLITE_OK
-        || !insertSiteStatement->executeCommand())
+    if (protect(m_sqliteDB)->execute(insertSiteSQL, site.string(), enhancedSecurityReason, now) != SQLITE_DONE)
         reportSQLError(__FUNCTION__, "Failed to insert or replace site"_s);
 }
 
 void EnhancedSecuritySitesPersistence::closeDatabase()
 {
     assertIsCurrent(m_ownerQueue);
-
-    m_insertSiteSQLStatement = nullptr;
-    m_selectSpecificSiteSQLStatement = nullptr;
-    m_deleteSQLStatement = nullptr;
 
     if (isDatabaseOpen()) {
         ENHANCEDSECURITY_RELEASE_LOG("%s: Closing database", __FUNCTION__);
