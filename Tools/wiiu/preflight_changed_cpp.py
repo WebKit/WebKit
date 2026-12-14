@@ -1,12 +1,10 @@
 #!/usr/bin/env python3
 """Preflight changed WKC translation units and approve safe cached-object reuse."""
-import concurrent.futures
 import json
 import os
 import pathlib
 import re
 import shlex
-import shutil
 import subprocess
 import sys
 
@@ -395,57 +393,15 @@ if unsafe_inputs:
         print(f"  - {path}")
 
 
-CCACHE = shutil.which("ccache")
-if not CCACHE:
-    print("::error::ccache is required for preflight compilation but is not available in PATH.")
-    raise SystemExit(1)
-
-print(f"Preflight compiler cache: {CCACHE}")
-
-
-def compile_source(source):
-    entry = by_source[source]
-    relative = source.relative_to(root).as_posix() if source.is_relative_to(root) else str(source)
-    print(f"=== Preflight compile (ccache): {relative} ===", flush=True)
-    try:
-        # compile_commands.json records the compiler itself, not CMake's
-        # CMAKE_*_COMPILER_LAUNCHER. Apply the same launcher explicitly so
-        # preflight uses the shared Docker ccache exactly like Ninja builds.
-        arguments = list(command_arguments(entry))
-        if not arguments:
-            return relative, "", "Empty compiler command in compile_commands.json", 127
-        if pathlib.Path(arguments[0]).name != "ccache":
-            arguments.insert(0, CCACHE)
-        result = subprocess.run(
-            arguments, cwd=entry["directory"],
-            text=True, capture_output=True,
-        )
-        return relative, result.stdout, result.stderr, result.returncode
-    except (OSError, KeyError, TypeError, ValueError) as error:
-        return relative, "", str(error), 127
-
-
-failed = []
+# This stage only audits cache validity. Do not compile affected sources here:
+# Ninja owns the actual build and must compile each dirty translation unit once.
 if affected_sources:
-    workers = min(4, len(affected_sources))
-    print(f"Preflighting {len(affected_sources)} affected translation unit(s) with {workers} workers.")
-    with concurrent.futures.ThreadPoolExecutor(max_workers=workers) as executor:
-        futures = [executor.submit(compile_source, source) for source in sorted(affected_sources)]
-        for future in concurrent.futures.as_completed(futures):
-            relative, stdout, stderr, status = future.result()
-            if stdout:
-                print(stdout, end="" if stdout.endswith("\n") else "\n")
-            if stderr:
-                print(stderr, end="" if stderr.endswith("\n") else "\n", file=sys.stderr)
-            if status:
-                failed.append((relative, status))
-            else:
-                print(f"PASS: {relative}", flush=True)
-
-if failed:
-    for source, status in failed:
-        print(f"::error::Preflight failed: {source} (exit {status})")
-    raise SystemExit(1)
+    print(
+        f"Preflight found {len(affected_sources)} affected WKC translation unit(s); "
+        "Ninja will compile them once in the WKC build."
+    )
+else:
+    print("Preflight found no changed WKC translation units.")
 
 safe_to_reuse = has_successful_baseline and dependency_inventory_complete and not unsafe_inputs
 outputs = []
@@ -640,7 +596,7 @@ if safe_to_reuse:
                         print("Ninja confirms that no cached WKC object needs recompilation.")
 
 if safe_to_reuse:
-    state = "objects-preflighted" if affected_sources else "unchanged"
+    state = "unchanged"
     safe_marker.write_text(state + "\n", encoding="utf-8")
     print(f"Incremental cache reuse approved: {state}.")
 else:
@@ -655,6 +611,6 @@ else:
         print("Incremental cache reuse not approved because build inputs or dependency records are incomplete.")
 
 if affected_sources:
-    print(f"Preflight passed for {len(affected_sources)} affected WKC translation unit(s).")
+    print(f"Ninja will compile {len(affected_sources)} affected WKC translation unit(s) once.")
 else:
-    print("No WKC translation units need preflight compilation.")
+    print("No WKC translation units need recompilation.")
