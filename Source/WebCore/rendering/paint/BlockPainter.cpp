@@ -124,10 +124,7 @@ bool BlockPainter::isVisualContentClippedOut(const RenderBlock& block, const Pai
     if (paintInfo.paintBehavior.contains(PaintBehavior::CompositedOverflowScrollContent) && block.hasLayer() && block.layer()->usesCompositedScrolling())
         return false;
 
-    auto overflowBox = block.visualOverflowRect();
-    block.blockStartRelativeToPhysical(overflowBox);
-    overflowBox.moveBy(adjustedPaintOffset);
-    return !overflowBox.intersects(paintInfo.rect);
+    return !physicalVisualOverflowRect(block, adjustedPaintOffset).intersects(paintInfo.rect);
 }
 
 void BlockPainter::paintOverflowControls(const RenderBlock& block, const PaintInfo& paintInfo, PaintPhase phase, const LayoutPoint& adjustedPaintOffset)

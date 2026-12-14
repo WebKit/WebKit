@@ -47,22 +47,55 @@ static void clipToPaddingBoxShape(const RenderBox& box, GraphicsContext& context
     borderShape.clipToInnerShape(context, deviceScaleFactor);
 }
 
+static bool usesControlClip(const RenderBox& box, ContentsClipUse use)
+{
+    return use != ContentsClipUse::EventRegion && box.hasControlClip();
+}
+
+bool clipsContents(const RenderBox& box, ContentsClipUse use)
+{
+    if (usesControlClip(box, use))
+        return true;
+    if (!box.hasNonVisibleOverflow())
+        return false;
+    return use == ContentsClipUse::HitTesting || !box.layer()->isSelfPaintingLayer();
+}
+
+LayoutRect contentsClipRect(const RenderBox& box, const LayoutPoint& origin, ContentsClipUse use, PaintPhase phase)
+{
+    ASSERT(clipsContents(box, use));
+    if (usesControlClip(box, use))
+        return box.controlClipRect(origin);
+    auto relevancy = use == ContentsClipUse::HitTesting ? OverlayScrollbarSizeRelevancy::IncludeOverlayScrollbarSize : OverlayScrollbarSizeRelevancy::IgnoreOverlayScrollbarSize;
+    return box.overflowClipRect(origin, relevancy, phase);
+}
+
+LayoutRect physicalVisualOverflowRect(const RenderBox& box, const LayoutPoint& origin)
+{
+    auto rect = box.visualOverflowRect();
+    box.blockStartRelativeToPhysical(rect);
+    rect.moveBy(origin);
+    return rect;
+}
+
+static ContentsClipUse contentsClipUse(PaintPhase phase)
+{
+    return phase == PaintPhase::EventRegion ? ContentsClipUse::EventRegion : ContentsClipUse::Painting;
+}
+
 bool hasContentsClip(const RenderBox& box, PaintPhase phase)
 {
     if (phase == PaintPhase::BlockBackground || phase == PaintPhase::SelfOutline || phase == PaintPhase::Mask)
         return false;
-    bool isControlClip = phase != PaintPhase::EventRegion && box.hasControlClip();
-    bool isOverflowClip = box.hasNonVisibleOverflow() && !box.layer()->isSelfPaintingLayer();
-    return isControlClip || isOverflowClip;
+    return clipsContents(box, contentsClipUse(phase));
 }
 
 void pushContentsClip(const RenderBox& box, PaintInfo& paintInfo, const LayoutPoint& accumulatedOffset)
 {
     ASSERT(hasContentsClip(box, paintInfo.phase));
 
-    bool isControlClip = paintInfo.phase != PaintPhase::EventRegion && box.hasControlClip();
     float snappingScaleFactor = box.documentState().pixelSnappingScaleFactor;
-    FloatRect clipRect = snapRectToDevicePixels((isControlClip ? box.controlClipRect(accumulatedOffset) : box.overflowClipRect(accumulatedOffset, OverlayScrollbarSizeRelevancy::IgnoreOverlayScrollbarSize, paintInfo.phase)), snappingScaleFactor);
+    FloatRect clipRect = snapRectToDevicePixels(contentsClipRect(box, accumulatedOffset, contentsClipUse(paintInfo.phase), paintInfo.phase), snappingScaleFactor);
     paintInfo.context().save();
     if (box.usedStyle().hasBorderRadiusOrBorderShape())
         clipToPaddingBoxShape(box, paintInfo.context(), accumulatedOffset, snappingScaleFactor);

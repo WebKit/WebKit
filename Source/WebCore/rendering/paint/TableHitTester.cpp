@@ -31,6 +31,7 @@
 #include "HitTestLocation.h"
 #include "HitTestRequest.h"
 #include "HitTestResult.h"
+#include "PaintContentsClip.h"
 #include "PaintDispatcher.h"
 #include "RenderBoxInlines.h"
 #include "RenderElementStyleInlines.h"
@@ -47,7 +48,7 @@ namespace Paint {
 bool TableHitTester::hitTest(const RenderTable& table, const HitTestRequest& request, HitTestResult& result, const HitTestLocation& locationInContainer, const LayoutPoint& origin, HitTestAction action)
 {
     // Check kids first.
-    if (!table.hasNonVisibleOverflow() || locationInContainer.intersects(table.overflowClipRect(origin))) {
+    if (!clipsContents(table, ContentsClipUse::HitTesting) || locationInContainer.intersects(contentsClipRect(table, origin, ContentsClipUse::HitTesting))) {
         for (auto child = DisplayIterator::lastChildFor(table); child; child.traversePreviousSibling()) {
             CheckedRef box = child->renderer();
             if (!box->hasSelfPaintingLayer() && (box->isRenderTableSection() || box->isRenderTableCaption())) {
@@ -79,7 +80,7 @@ bool TableHitTester::hitTest(const RenderTableSection& section, const HitTestReq
 
     // Table sections cannot ever be hit tested. Effectively they do not exist.
     // Just forward to our children always.
-    if (section.hasNonVisibleOverflow() && !locationInContainer.intersects(section.overflowClipRect(origin)))
+    if (clipsContents(section, ContentsClipUse::HitTesting) && !locationInContainer.intersects(contentsClipRect(section, origin, ContentsClipUse::HitTesting)))
         return false;
 
     if (section.hasOverflowingCell()) {

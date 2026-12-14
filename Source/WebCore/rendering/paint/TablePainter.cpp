@@ -89,13 +89,8 @@ void TablePainter::paint(const RenderTable& table, PaintInfo& paintInfo, const L
     if (isSkippedContent())
         return;
 
-    if (!table.isDocumentElementRenderer()) {
-        LayoutRect overflowBox = table.visualOverflowRect();
-        table.blockStartRelativeToPhysical(overflowBox);
-        overflowBox.moveBy(origin);
-        if (!overflowBox.intersects(paintInfo.rect))
-            return;
-    }
+    if (!table.isDocumentElementRenderer() && !physicalVisualOverflowRect(table, origin).intersects(paintInfo.rect))
+        return;
 
     paintWithContentsClip(table, paintInfo, origin, [&](PaintInfo& paintInfo) {
         paintContentsAndDecorations(table, paintInfo, origin);

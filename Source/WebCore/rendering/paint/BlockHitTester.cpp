@@ -33,6 +33,7 @@
 #include "HitTestResult.h"
 #include "LayoutIntegrationLineLayout.h"
 #include "LocalFrameViewInlines.h"
+#include "PaintContentsClip.h"
 #include "PaintDispatcher.h"
 #include "PaintOrderIterator.h"
 #include "RenderBlockFlow.h"
@@ -130,8 +131,7 @@ bool BlockHitTester::hitTestBlock(const RenderBlock& block, const HitTestRequest
 
     if (!isSkippedContentRoot(block)) {
         // If we have clipping, then we can't have any spillout.
-        bool useClip = block.hasControlClip() || block.hasNonVisibleOverflow();
-        bool checkChildren = !useClip || (block.hasControlClip() ? location.intersects(block.controlClipRect(origin)) : location.intersects(block.overflowClipRect(origin, OverlayScrollbarSizeRelevancy::IncludeOverlayScrollbarSize)));
+        bool checkChildren = !clipsContents(block, ContentsClipUse::HitTesting) || location.intersects(contentsClipRect(block, origin, ContentsClipUse::HitTesting));
         if (checkChildren && hitTestChildren(block, request, result, location, origin, action))
             return true;
 
@@ -387,8 +387,7 @@ bool BlockHitTester::hitTestSubtree()
 
             bool shouldHitTestContent = !isSkippedContentRoot(block);
             // If we have clipping, then we can't have any spillout.
-            bool useClip = block->hasControlClip() || block->hasNonVisibleOverflow();
-            bool checkChildren = !useClip || (block->hasControlClip() ? m_location.intersects(block->controlClipRect(adjustedLocation)) : m_location.intersects(block->overflowClipRect(adjustedLocation, OverlayScrollbarSizeRelevancy::IncludeOverlayScrollbarSize)));
+            bool checkChildren = !clipsContents(block, ContentsClipUse::HitTesting) || m_location.intersects(contentsClipRect(block, adjustedLocation, ContentsClipUse::HitTesting));
             pushParent({ action, shouldHitTestContent, checkChildren });
             break;
         }

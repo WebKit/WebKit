@@ -38,6 +38,7 @@
 #include "HitTestLocation.h"
 #include "HitTestResult.h"
 #include "LegacyRenderSVGResourceClipper.h"
+#include "PaintContentsClip.h"
 #include "PaintDispatcher.h"
 #include "RenderBlock.h"
 #include "RenderBoxInlines.h"
@@ -90,10 +91,7 @@ bool BoxHitTester::hitTestVisualOverflow(const RenderBox& box, const HitTestLoca
     if (box.isRenderView())
         return true;
 
-    LayoutRect overflowBox = box.visualOverflowRect();
-    box.blockStartRelativeToPhysical(overflowBox);
-    overflowBox.moveBy(origin);
-    return hitTestLocation.intersects(overflowBox);
+    return hitTestLocation.intersects(physicalVisualOverflowRect(box, origin));
 }
 
 bool BoxHitTester::hitTestClipPath(const RenderBox& box, const HitTestLocation& hitTestLocation, const LayoutPoint& origin)

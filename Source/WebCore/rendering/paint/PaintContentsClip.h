@@ -54,6 +54,15 @@ constexpr ContentsClipPhases contentsClipPhases(PaintPhase phase)
     }
 }
 
+// Painting leaves an overflow clip to the box's self-painting layer, the event region ignores the control clip, and hit
+// testing includes the overlay scrollbars.
+enum class ContentsClipUse : uint8_t { Painting, EventRegion, HitTesting };
+
+bool clipsContents(const RenderBox&, ContentsClipUse);
+LayoutRect contentsClipRect(const RenderBox&, const LayoutPoint& origin, ContentsClipUse, PaintPhase = PaintPhase::BlockBackground);
+
+LayoutRect physicalVisualOverflowRect(const RenderBox&, const LayoutPoint& origin);
+
 // Whether the box clips its contents in the phase.
 bool hasContentsClip(const RenderBox&, PaintPhase);
 void pushContentsClip(const RenderBox&, PaintInfo&, const LayoutPoint& paintOffset);
