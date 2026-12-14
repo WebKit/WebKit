@@ -4,32 +4,1203 @@ framework module WebCore_Private [system] {
         export *
     }
 
+    // Headers that WebKit's Swift or WebKit_Internal's headers use directly. The build adds what they include (Scripts/generate-private-modulemap.py).
     module Core {
-        // Workaround for rdar://173516139: PrivateHeaders includes a header
-        // "WorkAround173516139.h" that the build system regenerates whenever
-        // the header list changes.
-        umbrella "PrivateHeaders"
-
         requires cplusplus
 
-        // These headers are also present in WebKitLegacy's PrivateHeaders. When
-        // <Foundation/NSGeometry.h> is unavailable (i.e. when building against a
-        // public SDK), WAKAppKitStubs.h declares its own NSPoint/NSRect/NSSize,
-        // so each module would get its own definitions of the WAK classes and
-        // fail the cross-module ODR check. Let WebKitLegacy own them.
-        exclude header "WAKAppKitStubs.h"
-        exclude header "WAKClipView.h"
-        exclude header "WAKResponder.h"
-        exclude header "WAKScrollView.h"
-        exclude header "WAKView.h"
-        exclude header "WAKWindow.h"
-
-        // Defines a category on NSView, which WAKAppKitStubs.h maps to WAKView
-        // on iOS, so it needs the definition of the class excluded above.
-        exclude header "WebCoreView.h"
-
-        module * {
+        module ActivityState {
+            header "ActivityState.h"
             export *
         }
+
+        module AdvancedPrivacyProtections {
+            header "AdvancedPrivacyProtections.h"
+            export *
+        }
+
+        module AgentClusterAssignment {
+            header "AgentClusterAssignment.h"
+            export *
+        }
+
+        module AlternativeTextClient {
+            header "AlternativeTextClient.h"
+            export *
+        }
+
+        module AnimationFrameRate {
+            header "AnimationFrameRate.h"
+            export *
+        }
+
+        module ApplePaySessionPaymentRequest {
+            header "ApplePaySessionPaymentRequest.h"
+            export *
+        }
+
+        module ApplicationManifest {
+            header "ApplicationManifest.h"
+            export *
+        }
+
+        module AttachmentAssociatedElement {
+            header "AttachmentAssociatedElement.h"
+            export *
+        }
+
+        module AttributedString {
+            header "AttributedString.h"
+            export *
+        }
+
+        module AuthenticationChallenge {
+            header "AuthenticationChallenge.h"
+            export *
+        }
+
+        module AutocapitalizeTypes {
+            header "AutocapitalizeTypes.h"
+            export *
+        }
+
+        module Autofill {
+            header "Autofill.h"
+            export *
+        }
+
+        module BackForwardFrameItemIdentifier {
+            header "BackForwardFrameItemIdentifier.h"
+            export *
+        }
+
+        module BackForwardItemIdentifier {
+            header "BackForwardItemIdentifier.h"
+            export *
+        }
+
+        module BackgroundFetchFailureReason {
+            header "BackgroundFetchFailureReason.h"
+            export *
+        }
+
+        module BackgroundFetchOptions {
+            header "BackgroundFetchOptions.h"
+            export *
+        }
+
+        module BackgroundFetchResult {
+            header "BackgroundFetchResult.h"
+            export *
+        }
+
+        module BoxExtents {
+            header "BoxExtents.h"
+            export *
+        }
+
+        module BrowsingContextGroupIdentifier {
+            header "BrowsingContextGroupIdentifier.h"
+            export *
+        }
+
+        module CaptionUserPreferences {
+            header "CaptionUserPreferences.h"
+            export *
+        }
+
+        module CertificateInfo {
+            header "CertificateInfo.h"
+            export *
+        }
+
+        module CharacterRange {
+            header "CharacterRange.h"
+            export *
+        }
+
+        module ClientOrigin {
+            header "ClientOrigin.h"
+            export *
+        }
+
+        module CocoaView {
+            header "CocoaView.h"
+            export *
+        }
+
+        module CocoaWritingToolsTypes {
+            header "CocoaWritingToolsTypes.h"
+            export *
+        }
+
+        module Color {
+            header "Color.h"
+            export *
+        }
+
+        module ColorCocoa {
+            header "ColorCocoa.h"
+            export *
+        }
+
+        module ColorHash {
+            header "ColorHash.h"
+            export *
+        }
+
+        module ColorSpace {
+            header "ColorSpace.h"
+            export *
+        }
+
+        module CompositionUnderline {
+            header "CompositionUnderline.h"
+            export *
+        }
+
+        module ContactInfo {
+            header "ContactInfo.h"
+            export *
+        }
+
+        module ContactsRequestData {
+            header "ContactsRequestData.h"
+            export *
+        }
+
+        module ContentFilterUnblockHandler {
+            header "ContentFilterUnblockHandler.h"
+            export *
+        }
+
+        module ContentSecurityPolicy {
+            header "ContentSecurityPolicy.h"
+            export *
+        }
+
+        module ContextMenuContext {
+            header "ContextMenuContext.h"
+            export *
+        }
+
+        module ContextMenuItem {
+            header "ContextMenuItem.h"
+            export *
+        }
+
+        module Cookie {
+            header "Cookie.h"
+            export *
+        }
+
+        module CoreVideoExtras {
+            header "CoreVideoExtras.h"
+            export *
+        }
+
+        module CornerRadii {
+            header "CornerRadii.h"
+            export *
+        }
+
+        module Credential {
+            header "Credential.h"
+            export *
+        }
+
+        module CrossOriginEmbedderPolicyValue {
+            header "CrossOriginEmbedderPolicyValue.h"
+            export *
+        }
+
+        module CrossOriginMode {
+            header "CrossOriginMode.h"
+            export *
+        }
+
+        module CrossSiteNavigationDataTransfer {
+            header "CrossSiteNavigationDataTransfer.h"
+            export *
+        }
+
+        module CSSValueKey {
+            header "CSSValueKey.h"
+            export *
+        }
+
+        module Cursor {
+            header "Cursor.h"
+            export *
+        }
+
+        module CustomHeaderFields {
+            header "CustomHeaderFields.h"
+            export *
+        }
+
+        module DataDetectorType {
+            header "DataDetectorType.h"
+            export *
+        }
+
+        module DataListSuggestionPicker {
+            header "DataListSuggestionPicker.h"
+            export *
+        }
+
+        module DataOwnerType {
+            header "DataOwnerType.h"
+            export *
+        }
+
+        module DebuggerPauseSessionIdentifier {
+            header "DebuggerPauseSessionIdentifier.h"
+            export *
+        }
+
+        module DeviceOrientationOrMotionPermissionState {
+            header "DeviceOrientationOrMotionPermissionState.h"
+            export *
+        }
+
+        module DevicePostureType {
+            header "DevicePostureType.h"
+            export *
+        }
+
+        module DiagnosticLoggingClient {
+            header "DiagnosticLoggingClient.h"
+            export *
+        }
+
+        module DiagnosticLoggingKeys {
+            header "DiagnosticLoggingKeys.h"
+            export *
+        }
+
+        module DictationContext {
+            header "DictationContext.h"
+            export *
+        }
+
+        module DictionaryPopupInfo {
+            header "DictionaryPopupInfo.h"
+            export *
+        }
+
+        module DigitalCredentialPresentationProtocol {
+            header "DigitalCredentialPresentationProtocol.h"
+            export *
+        }
+
+        module DigitalCredentialsRequestData {
+            header "DigitalCredentialsRequestData.h"
+            export *
+        }
+
+        module DigitalCredentialsResponseData {
+            header "DigitalCredentialsResponseData.h"
+            export *
+        }
+
+        module DisplayUpdate {
+            header "DisplayUpdate.h"
+            export *
+        }
+
+        module DocumentIsolationPolicy {
+            header "DocumentIsolationPolicy.h"
+            export *
+        }
+
+        module DocumentLoader {
+            header "DocumentLoader.h"
+            export *
+        }
+
+        module DocumentSecurityPolicy {
+            header "DocumentSecurityPolicy.h"
+            export *
+        }
+
+        module DocumentStorageAccess {
+            header "DocumentStorageAccess.h"
+            export *
+        }
+
+        module DocumentSyncData {
+            header "DocumentSyncData.h"
+            export *
+        }
+
+        module DOMPasteAccess {
+            header "DOMPasteAccess.h"
+            export *
+        }
+
+        module DoublePoint {
+            header "DoublePoint.h"
+            export *
+        }
+
+        module DragActions {
+            header "DragActions.h"
+            export *
+        }
+
+        module DragData {
+            header "DragData.h"
+            export *
+        }
+
+        module DynamicContentScalingDisplayList {
+            header "DynamicContentScalingDisplayList.h"
+            export *
+        }
+
+        module EditorClient {
+            header "EditorClient.h"
+            export *
+        }
+
+        module ElementAnimationContext {
+            header "ElementAnimationContext.h"
+            export *
+        }
+
+        module ElementContext {
+            header "ElementContext.h"
+            export *
+        }
+
+        module EmulationOverrides {
+            header "EmulationOverrides.h"
+            export *
+        }
+
+        module EnterKeyHint {
+            header "EnterKeyHint.h"
+            export *
+        }
+
+        module EventTrackingRegions {
+            header "EventTrackingRegions.h"
+            export *
+        }
+
+        module ExceptionData {
+            header "ExceptionData.h"
+            export *
+        }
+
+        module ExceptionDetails {
+            header "ExceptionDetails.h"
+            export *
+        }
+
+        module FixedContainerEdges {
+            header "FixedContainerEdges.h"
+            export *
+        }
+
+        module FloatPoint {
+            header "FloatPoint.h"
+            export *
+        }
+
+        module FloatPoint3D {
+            header "FloatPoint3D.h"
+            export *
+        }
+
+        module FloatQuad {
+            header "FloatQuad.h"
+            export *
+        }
+
+        module FloatRect {
+            header "FloatRect.h"
+            export *
+        }
+
+        module FloatRoundedRect {
+            header "FloatRoundedRect.h"
+            export *
+        }
+
+        module FloatSize {
+            header "FloatSize.h"
+            export *
+        }
+
+        module FocusDirection {
+            header "FocusDirection.h"
+            export *
+        }
+
+        module FontAttributes {
+            header "FontAttributes.h"
+            export *
+        }
+
+        module FrameGeometrySyncData {
+            header "FrameGeometrySyncData.h"
+            export *
+        }
+
+        module FrameIdentifier {
+            header "FrameIdentifier.h"
+            export *
+        }
+
+        module FrameLoaderClient {
+            header "FrameLoaderClient.h"
+            export *
+        }
+
+        module FrameLoaderTypes {
+            header "FrameLoaderTypes.h"
+            export *
+        }
+
+        module FrameTreeSyncData {
+            header "FrameTreeSyncData.h"
+            export *
+        }
+
+        module GamepadHapticEffectType {
+            header "GamepadHapticEffectType.h"
+            export *
+        }
+
+        module HighlightVisibility {
+            header "HighlightVisibility.h"
+            export *
+        }
+
+        module HTMLMediaElementIdentifier {
+            header "HTMLMediaElementIdentifier.h"
+            export *
+        }
+
+        module HTMLNames {
+            header "HTMLNames.h"
+            export *
+        }
+
+        module HTTPCookieAcceptPolicy {
+            header "HTTPCookieAcceptPolicy.h"
+            export *
+        }
+
+        module Image {
+            header "Image.h"
+            export *
+        }
+
+        module ImageAnalysisQueue {
+            header "ImageAnalysisQueue.h"
+            export *
+        }
+
+        module ImageBuffer {
+            header "ImageBuffer.h"
+            export *
+        }
+
+        module ImageBufferTransferIdentifier {
+            header "ImageBufferTransferIdentifier.h"
+            export *
+        }
+
+        module InputMode {
+            header "InputMode.h"
+            export *
+        }
+
+        module InspectorOverlay {
+            header "InspectorOverlay.h"
+            export *
+        }
+
+        module IntDegrees {
+            header "IntDegrees.h"
+            export *
+        }
+
+        module IntPoint {
+            header "IntPoint.h"
+            export *
+        }
+
+        module IntPointHash {
+            header "IntPointHash.h"
+            export *
+        }
+
+        module IntRect {
+            header "IntRect.h"
+            export *
+        }
+
+        module IntRectHash {
+            header "IntRectHash.h"
+            export *
+        }
+
+        module IntSize {
+            header "IntSize.h"
+            export *
+        }
+
+        module IOSurface {
+            header "IOSurface.h"
+            export *
+        }
+
+        module IPAddressSpace {
+            header "IPAddressSpace.h"
+            export *
+        }
+
+        module IsLoggedIn {
+            header "IsLoggedIn.h"
+            export *
+        }
+
+        module IsSecureContext {
+            header "IsSecureContext.h"
+            export *
+        }
+
+        module KeypressCommand {
+            header "KeypressCommand.h"
+            export *
+        }
+
+        module LayerHostingContextIdentifier {
+            header "LayerHostingContextIdentifier.h"
+            export *
+        }
+
+        module LayoutMilestone {
+            header "LayoutMilestone.h"
+            export *
+        }
+
+        module LegacyNSPasteboardTypes {
+            header "LegacyNSPasteboardTypes.h"
+            export *
+        }
+
+        module LinkComponentHidingData {
+            header "LinkComponentHidingData.h"
+            export *
+        }
+
+        module LinkDecorationFilteringData {
+            header "LinkDecorationFilteringData.h"
+            export *
+        }
+
+        module LocalFrameLoaderClient {
+            header "LocalFrameLoaderClient.h"
+            export *
+        }
+
+        module LogClient {
+            header "LogClient.h"
+            export *
+        }
+
+        module MarkupExclusionRule {
+            header "MarkupExclusionRule.h"
+            export *
+        }
+
+        module MediaControlsContextMenuItem {
+            header "MediaControlsContextMenuItem.h"
+            export *
+        }
+
+        module MediaPlayerClientIdentifier {
+            header "MediaPlayerClientIdentifier.h"
+            export *
+        }
+
+        module MediaProducer {
+            header "MediaProducer.h"
+            export *
+        }
+
+        module MockPhoneNumberPossessionConfiguration {
+            header "MockPhoneNumberPossessionConfiguration.h"
+            export *
+        }
+
+        module ModelContext {
+            header "ModelContext.h"
+            export *
+        }
+
+        module NavigationHistoryBehavior {
+            header "NavigationHistoryBehavior.h"
+            export *
+        }
+
+        module NavigationIdentifier {
+            header "NavigationIdentifier.h"
+            export *
+        }
+
+        module NavigationRequester {
+            header "NavigationRequester.h"
+            export *
+        }
+
+        module NetworkInterception {
+            header "NetworkInterception.h"
+            export *
+        }
+
+        module NodeIdentifier {
+            header "NodeIdentifier.h"
+            export *
+        }
+
+        module NotificationData {
+            header "NotificationData.h"
+            export *
+        }
+
+        module NotificationDirection {
+            header "NotificationDirection.h"
+            export *
+        }
+
+        module NotificationEventType {
+            header "NotificationEventType.h"
+            export *
+        }
+
+        module NotificationPayload {
+            header "NotificationPayload.h"
+            export *
+        }
+
+        module OrganizationStorageAccessPromptQuirk {
+            header "OrganizationStorageAccessPromptQuirk.h"
+            export *
+        }
+
+        module OriginKeyed {
+            header "OriginKeyed.h"
+            export *
+        }
+
+        module OwnerPermissionsPolicyData {
+            header "OwnerPermissionsPolicyData.h"
+            export *
+        }
+
+        module PageIdentifier {
+            header "PageIdentifier.h"
+            export *
+        }
+
+        module PageOverlay {
+            header "PageOverlay.h"
+            export *
+        }
+
+        module Pagination {
+            header "Pagination.h"
+            export *
+        }
+
+        module Path {
+            header "Path.h"
+            export *
+        }
+
+        module PaymentHeaders {
+            header "PaymentHeaders.h"
+            export *
+        }
+
+        module PendingNavigateEventIdentifier {
+            header "PendingNavigateEventIdentifier.h"
+            export *
+        }
+
+        module PermissionState {
+            header "PermissionState.h"
+            export *
+        }
+
+        module PhoneNumberPossessionRequest {
+            header "PhoneNumberPossessionRequest.h"
+            export *
+        }
+
+        module PhoneNumberPossessionResponse {
+            header "PhoneNumberPossessionResponse.h"
+            export *
+        }
+
+        module PlaceholderFrameIdentifier {
+            header "PlaceholderFrameIdentifier.h"
+            export *
+        }
+
+        module PlaceholderRenderingContextIdentifier {
+            header "PlaceholderRenderingContextIdentifier.h"
+            export *
+        }
+
+        module PlatformEventFactoryMac {
+            header "PlatformEventFactoryMac.h"
+            export *
+        }
+
+        module PlatformLayerIdentifier {
+            header "PlatformLayerIdentifier.h"
+            export *
+        }
+
+        module PlatformMouseEvent {
+            header "PlatformMouseEvent.h"
+            export *
+        }
+
+        module PlatformPlaybackSessionInterface {
+            header "PlatformPlaybackSessionInterface.h"
+            export *
+        }
+
+        module PlatformScreen {
+            header "PlatformScreen.h"
+            export *
+        }
+
+        module PlatformSpeechSynthesisUtterance {
+            header "PlatformSpeechSynthesisUtterance.h"
+            export *
+        }
+
+        module PlatformSpeechSynthesizer {
+            header "PlatformSpeechSynthesizer.h"
+            export *
+        }
+
+        module PlatformTextAlternatives {
+            header "PlatformTextAlternatives.h"
+            export *
+        }
+
+        module PointerEventTypeNames {
+            header "PointerEventTypeNames.h"
+            export *
+        }
+
+        module PointerID {
+            header "PointerID.h"
+            export *
+        }
+
+        module PolicyContainer {
+            header "PolicyContainer.h"
+            export *
+        }
+
+        module PrivateClickMeasurement {
+            header "PrivateClickMeasurement.h"
+            export *
+        }
+
+        module ProcessIdentifier {
+            header "ProcessIdentifier.h"
+            export *
+        }
+
+        module ProcessIdentity {
+            header "ProcessIdentity.h"
+            export *
+        }
+
+        module ProcessQualified {
+            header "ProcessQualified.h"
+            export *
+        }
+
+        module QualifiedName {
+            header "QualifiedName.h"
+            export *
+        }
+
+        module QuirkTable {
+            header "QuirkTable.h"
+            export *
+        }
+
+        module RectEdges {
+            header "RectEdges.h"
+            export *
+        }
+
+        module ReferrerPolicy {
+            header "ReferrerPolicy.h"
+            export *
+        }
+
+        module RegistrableDomain {
+            header "RegistrableDomain.h"
+            export *
+        }
+
+        module RemoteUserInputEventData {
+            header "RemoteUserInputEventData.h"
+            export *
+        }
+
+        module RenderingMode {
+            header "RenderingMode.h"
+            export *
+        }
+
+        module ResolvedCaptionDisplaySettingsOptions {
+            header "ResolvedCaptionDisplaySettingsOptions.h"
+            export *
+        }
+
+        module ResourceLoaderIdentifier {
+            header "ResourceLoaderIdentifier.h"
+            export *
+        }
+
+        module ResourceLoadObserver {
+            header "ResourceLoadObserver.h"
+            export *
+        }
+
+        module ResourceRequest {
+            header "ResourceRequest.h"
+            export *
+        }
+
+        module ResourceResponse {
+            header "ResourceResponse.h"
+            export *
+        }
+
+        module SandboxFlags {
+            header "SandboxFlags.h"
+            export *
+        }
+
+        module ScreenProperties {
+            header "ScreenProperties.h"
+            export *
+        }
+
+        module ScriptExecutionContextIdentifier {
+            header "ScriptExecutionContextIdentifier.h"
+            export *
+        }
+
+        module ScriptTrackingPrivacyCategory {
+            header "ScriptTrackingPrivacyCategory.h"
+            export *
+        }
+
+        module Scrollbar {
+            header "Scrollbar.h"
+            export *
+        }
+
+        module ScrollTypes {
+            header "ScrollTypes.h"
+            export *
+        }
+
+        module SearchPopupMenu {
+            header "SearchPopupMenu.h"
+            export *
+        }
+
+        module SecurityOriginData {
+            header "SecurityOriginData.h"
+            export *
+        }
+
+        module SecurityOriginHash {
+            header "SecurityOriginHash.h"
+            export *
+        }
+
+        module SelectionGeometry {
+            header "SelectionGeometry.h"
+            export *
+        }
+
+        module SelectionType {
+            header "SelectionType.h"
+            export *
+        }
+
+        module SerializedNode {
+            header "SerializedNode.h"
+            export *
+        }
+
+        module ServiceWorkerIdentifier {
+            header "ServiceWorkerIdentifier.h"
+            export *
+        }
+
+        module ShareableBitmap {
+            header "ShareableBitmap.h"
+            export *
+        }
+
+        module ShareableBitmapHandle {
+            header "ShareableBitmapHandle.h"
+            export *
+        }
+
+        module SharedBuffer {
+            header "SharedBuffer.h"
+            export *
+        }
+
+        module SharedGamepadValue {
+            header "SharedGamepadValue.h"
+            export *
+        }
+
+        module SharedMemory {
+            header "SharedMemory.h"
+            export *
+        }
+
+        module SharedStringHash {
+            header "SharedStringHash.h"
+            export *
+        }
+
+        module ShouldRelaxThirdPartyCookieBlocking {
+            header "ShouldRelaxThirdPartyCookieBlocking.h"
+            export *
+        }
+
+        module ShouldRequireExplicitConsentForGamepadAccess {
+            header "ShouldRequireExplicitConsentForGamepadAccess.h"
+            export *
+        }
+
+        module Site {
+            header "Site.h"
+            export *
+        }
+
+        module SpeechRecognitionConnectionClientIdentifier {
+            header "SpeechRecognitionConnectionClientIdentifier.h"
+            export *
+        }
+
+        module SpeechRecognitionError {
+            header "SpeechRecognitionError.h"
+            export *
+        }
+
+        module SpeechRecognitionRequest {
+            header "SpeechRecognitionRequest.h"
+            export *
+        }
+
+        module SpeechRecognitionResultData {
+            header "SpeechRecognitionResultData.h"
+            export *
+        }
+
+        module SpeechRecognizer {
+            header "SpeechRecognizer.h"
+            export *
+        }
+
+        module SubstituteData {
+            header "SubstituteData.h"
+            export *
+        }
+
+        module TextAnimationTypes {
+            header "TextAnimationTypes.h"
+            export *
+        }
+
+        module TextExtractionTypes {
+            header "TextExtractionTypes.h"
+            export *
+        }
+
+        module TextGranularity {
+            header "TextGranularity.h"
+            export *
+        }
+
+        module TextIndicator {
+            header "TextIndicator.h"
+            export *
+        }
+
+        module TextManipulationControllerExclusionRule {
+            header "TextManipulationControllerExclusionRule.h"
+            export *
+        }
+
+        module TextManipulationControllerManipulationFailure {
+            header "TextManipulationControllerManipulationFailure.h"
+            export *
+        }
+
+        module TextManipulationItem {
+            header "TextManipulationItem.h"
+            export *
+        }
+
+        module TextRecognitionResult {
+            header "TextRecognitionResult.h"
+            export *
+        }
+
+        module ThirdPartyCookieBlockingMode {
+            header "ThirdPartyCookieBlockingMode.h"
+            export *
+        }
+
+        module TouchAction {
+            header "TouchAction.h"
+            export *
+        }
+
+        module TrackingPreventionTypes {
+            header "TrackingPreventionTypes.h"
+            export *
+        }
+
+        module UserGestureTokenIdentifier {
+            header "UserGestureTokenIdentifier.h"
+            export *
+        }
+
+        module UserInterfaceDirectionPolicy {
+            header "UserInterfaceDirectionPolicy.h"
+            export *
+        }
+
+        module UserInterfaceLayoutDirection {
+            header "UserInterfaceLayoutDirection.h"
+            export *
+        }
+
+        module UserScript {
+            header "UserScript.h"
+            export *
+        }
+
+        module UserStyleSheet {
+            header "UserStyleSheet.h"
+            export *
+        }
+
+        module ValidationBubble {
+            header "ValidationBubble.h"
+            export *
+        }
+
+        module VelocityData {
+            header "VelocityData.h"
+            export *
+        }
+
+        module ViewportArguments {
+            header "ViewportArguments.h"
+            export *
+        }
+
+        module ViewportSegments {
+            header "ViewportSegments.h"
+            export *
+        }
+
+        module WebCoreLogDefinitions {
+            header "WebCoreLogDefinitions.h"
+            export *
+        }
+
+        module WebGPUCppAPI {
+            header "WebGPUCppAPI.h"
+            export *
+        }
+
+        module WebItemProviderPasteboard {
+            header "WebItemProviderPasteboard.h"
+            export *
+        }
+
+        module WebMediaSessionManagerClient {
+            header "WebMediaSessionManagerClient.h"
+            export *
+        }
+
+        module WindowFeatures {
+            header "WindowFeatures.h"
+            export *
+        }
+
+        module WritingDirection {
+            header "WritingDirection.h"
+            export *
+        }
+
+        module WritingMode {
+            header "WritingMode.h"
+            export *
+        }
+
+        module WritingToolsTypes {
+            header "WritingToolsTypes.h"
+            export *
+        }
+    }
+}
+
+// Every other WebCore private header. Nothing imports this module by name.
+framework module _WebCorePrivateHeaders [system] {
+    // Workaround for rdar://173516139: PrivateHeaders includes a header
+    // "WorkAround173516139.h" that the build system regenerates whenever
+    // the header list changes.
+    umbrella "PrivateHeaders"
+
+    requires cplusplus
+
+    // These headers are also present in WebKitLegacy's PrivateHeaders. When
+    // <Foundation/NSGeometry.h> is unavailable (i.e. when building against a
+    // public SDK), WAKAppKitStubs.h declares its own NSPoint/NSRect/NSSize,
+    // so each module would get its own definitions of the WAK classes and
+    // fail the cross-module ODR check. Let WebKitLegacy own them.
+    exclude header "WAKAppKitStubs.h"
+    exclude header "WAKClipView.h"
+    exclude header "WAKResponder.h"
+    exclude header "WAKScrollView.h"
+    exclude header "WAKView.h"
+    exclude header "WAKWindow.h"
+
+    // Defines a category on NSView, which WAKAppKitStubs.h maps to WAKView
+    // on iOS, so it needs the definition of the class excluded above.
+    exclude header "WebCoreView.h"
+
+    module * {
+        export *
     }
 }
