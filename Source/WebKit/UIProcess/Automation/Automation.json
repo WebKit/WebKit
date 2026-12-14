@@ -553,6 +553,14 @@
             "async": true
         },
         {
+            "name": "enterFullscreenWindowOfBrowsingContext",
+            "description": "Causes the window of the specified browsing context to enter fullscreen by making its document element fullscreen, after restoring the window if it is hidden/minimized/iconified. The page doesn't need user activation, and doesn't get any. Does nothing if the document is already fullscreen. Fails with NotImplemented if fullscreen isn't available for the document.",
+            "parameters": [
+                { "name": "handle", "$ref": "BrowsingContextHandle", "description": "The handle for the browsing context whose window should enter fullscreen." }
+            ],
+            "async": true
+        },
+        {
             "name": "navigateBrowsingContext",
             "description": "Navigates a browsing context to a specified URL.",
             "parameters": [
