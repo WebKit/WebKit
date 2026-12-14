@@ -1605,15 +1605,6 @@ bool WKPreferencesGetBoolValueForKeyForTesting(WKPreferencesRef preferencesRef, 
     return toImpl(preferencesRef)->store().getBoolValueForKey(toWTFString(key));
 }
 
-void WKPreferencesSetCaptureAudioInUIProcessEnabled(WKPreferencesRef, bool)
-{
-}
-
-bool WKPreferencesGetCaptureAudioInUIProcessEnabled(WKPreferencesRef)
-{
-    return false;
-}
-
 void WKPreferencesSetCaptureAudioInGPUProcessEnabled(WKPreferencesRef preferencesRef, bool flag)
 {
     protect(toImpl(preferencesRef))->setCaptureAudioInGPUProcessEnabled(flag);
@@ -1622,15 +1613,6 @@ void WKPreferencesSetCaptureAudioInGPUProcessEnabled(WKPreferencesRef preference
 bool WKPreferencesGetCaptureAudioInGPUProcessEnabled(WKPreferencesRef preferencesRef)
 {
     return protect(toImpl(preferencesRef))->captureAudioInGPUProcessEnabled();
-}
-
-void WKPreferencesSetCaptureVideoInUIProcessEnabled(WKPreferencesRef, bool)
-{
-}
-
-bool WKPreferencesGetCaptureVideoInUIProcessEnabled(WKPreferencesRef)
-{
-    return false;
 }
 
 void WKPreferencesSetCaptureVideoInGPUProcessEnabled(WKPreferencesRef preferencesRef, bool flag)
@@ -1704,22 +1686,8 @@ bool WKPreferencesGetHyperlinkAuditingEnabled(WKPreferencesRef)
     return true;
 }
 
-void WKPreferencesSetDNSPrefetchingEnabled(WKPreferencesRef, bool)
-{
-}
-
-bool WKPreferencesGetDNSPrefetchingEnabled(WKPreferencesRef)
-{
-    return false;
-}
-
 void WKPreferencesSetRestrictedHTTPResponseAccess(WKPreferencesRef, bool)
 {
-}
-
-bool WKPreferencesGetRestrictedHTTPResponseAccess(WKPreferencesRef)
-{
-    return true;
 }
 
 void WKPreferencesSetPluginsEnabled(WKPreferencesRef, bool)
@@ -1727,15 +1695,6 @@ void WKPreferencesSetPluginsEnabled(WKPreferencesRef, bool)
 }
 
 bool WKPreferencesGetPluginsEnabled(WKPreferencesRef)
-{
-    return false;
-}
-
-void WKPreferencesSetSubpixelAntialiasedLayerTextEnabled(WKPreferencesRef, bool)
-{
-}
-
-bool WKPreferencesGetSubpixelAntialiasedLayerTextEnabled(WKPreferencesRef)
 {
     return false;
 }
@@ -1821,15 +1780,6 @@ bool WKPreferencesGetPrimaryPlugInSnapshotDetectionEnabled(WKPreferencesRef)
     return false;
 }
 
-void WKPreferencesSetAllowCrossOriginSubresourcesToAskForCredentials(WKPreferencesRef, bool)
-{
-}
-
-bool WKPreferencesGetAllowCrossOriginSubresourcesToAskForCredentials(WKPreferencesRef)
-{
-    return false;
-}
-
 void WKPreferencesSetPaintTimingEnabled(WKPreferencesRef, bool)
 {
 }
@@ -1848,15 +1798,6 @@ bool WKPreferencesGetRequestAnimationFrameEnabled(WKPreferencesRef)
     return true;
 }
 
-void WKPreferencesSetAVFoundationNSURLSessionEnabled(WKPreferencesRef, bool)
-{
-}
-
-bool WKPreferencesGetAVFoundationNSURLSessionEnabled(WKPreferencesRef)
-{
-    return true;
-}
-
 void WKPreferencesSetStorageAccessAPIEnabled(WKPreferencesRef, bool)
 {
 }
@@ -1864,69 +1805,6 @@ void WKPreferencesSetStorageAccessAPIEnabled(WKPreferencesRef, bool)
 bool WKPreferencesGetStorageAccessAPIEnabled(WKPreferencesRef)
 {
     return true;
-}
-
-void WKPreferencesSetPrivateBrowsingEnabled(WKPreferencesRef, bool)
-{
-}
-
-bool WKPreferencesGetPrivateBrowsingEnabled(WKPreferencesRef)
-{
-    return false;
-}
-
-void WKPreferencesSetIgnoreViewportScalingConstraints(WKPreferencesRef, bool)
-{
-}
-
-bool WKPreferencesGetIgnoreViewportScalingConstraints(WKPreferencesRef)
-{
-    return false;
-}
-
-void WKPreferencesSetKeygenElementEnabled(WKPreferencesRef, bool)
-{
-}
-
-bool WKPreferencesGetKeygenElementEnabled(WKPreferencesRef)
-{
-    return false;
-}
-
-void WKPreferencesSetNewBlockInsideInlineModelEnabled(WKPreferencesRef, bool)
-{
-}
-
-bool WKPreferencesGetNewBlockInsideInlineModelEnabled(WKPreferencesRef)
-{
-    return false;
-}
-
-void WKPreferencesSetLongMousePressEnabled(WKPreferencesRef, bool)
-{
-}
-
-bool WKPreferencesGetLongMousePressEnabled(WKPreferencesRef)
-{
-    return false;
-}
-
-void WKPreferencesSetAntialiasedFontDilationEnabled(WKPreferencesRef, bool)
-{
-}
-
-bool WKPreferencesGetAntialiasedFontDilationEnabled(WKPreferencesRef)
-{
-    return false;
-}
-
-void WKPreferencesSetHixie76WebSocketProtocolEnabled(WKPreferencesRef, bool)
-{
-}
-
-bool WKPreferencesGetHixie76WebSocketProtocolEnabled(WKPreferencesRef)
-{
-    return false;
 }
 
 void WKPreferencesSetFetchAPIEnabled(WKPreferencesRef, bool)
@@ -1992,15 +1870,6 @@ bool WKPreferencesGetCrossOriginResourcePolicyEnabled(WKPreferencesRef)
     return true;
 }
 
-void WKPreferencesSetSubpixelCSSOMElementMetricsEnabled(WKPreferencesRef, bool)
-{
-}
-
-bool WKPreferencesGetSubpixelCSSOMElementMetricsEnabled(WKPreferencesRef)
-{
-    return false;
-}
-
 void WKPreferencesSetHighlightAPIEnabled(WKPreferencesRef preferencesRef, bool enabled)
 {
 }
@@ -2018,16 +1887,6 @@ bool WKPreferencesGetWebSQLDisabled(WKPreferencesRef)
 {
     return true;
 }
-
-void WKPreferencesSetXSSAuditorEnabled(WKPreferencesRef, bool)
-{
-}
-
-bool WKPreferencesGetXSSAuditorEnabled(WKPreferencesRef)
-{
-    return false;
-}
-
 void WKPreferencesSetJavaEnabled(WKPreferencesRef, bool)
 {
 }
@@ -2035,42 +1894,6 @@ void WKPreferencesSetJavaEnabled(WKPreferencesRef, bool)
 bool WKPreferencesGetJavaEnabled(WKPreferencesRef)
 {
     return false;
-}
-
-void WKPreferencesSetPaginateDuringLayoutEnabled(WKPreferencesRef, bool)
-{
-}
-
-bool WKPreferencesGetPaginateDuringLayoutEnabled(WKPreferencesRef)
-{
-    return false;
-}
-
-void WKPreferencesSetLoadsSiteIconsIgnoringImageLoadingPreference(WKPreferencesRef, bool)
-{
-}
-
-bool WKPreferencesGetLoadsSiteIconsIgnoringImageLoadingPreference(WKPreferencesRef)
-{
-    return false;
-}
-
-void WKPreferencesSetMenuItemElementEnabled(WKPreferencesRef, bool)
-{
-}
-
-bool WKPreferencesGetMenuItemElementEnabled(WKPreferencesRef)
-{
-    return false;
-}
-
-void WKPreferencesSetSyntheticEditingCommandsEnabled(WKPreferencesRef, bool)
-{
-}
-
-bool WKPreferencesGetSyntheticEditingCommandsEnabled(WKPreferencesRef)
-{
-    return true;
 }
 
 void WKPreferencesSetReferrerPolicyAttributeEnabled(WKPreferencesRef, bool)
@@ -2100,20 +1923,3 @@ bool WKPreferencesGetMediaStreamEnabled(WKPreferencesRef preferencesRef)
     return true;
 }
 
-void WKPreferencesSetForceFTPDirectoryListings(WKPreferencesRef, bool)
-{
-}
-
-bool WKPreferencesGetForceFTPDirectoryListings(WKPreferencesRef)
-{
-    return false;
-}
-
-void WKPreferencesSetFTPDirectoryTemplatePath(WKPreferencesRef, WKStringRef)
-{
-}
-
-WKStringRef WKPreferencesCopyFTPDirectoryTemplatePath(WKPreferencesRef)
-{
-    return toCopiedAPI(String { });
-}
