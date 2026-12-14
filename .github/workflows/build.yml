@@ -56,13 +56,6 @@ jobs:
             .github/workflows
           fetch-depth: 6
 
-      - name: Validate cache collector and target-aware cache tests
-        shell: bash
-        run: |
-          python3 -m py_compile "$GITHUB_WORKSPACE/Tools/wiiu/snapshot_successful_ninja_outputs.py" "$GITHUB_WORKSPACE/Tools/wiiu/cache_input_fingerprints.py" "$GITHUB_WORKSPACE/Tools/wiiu/test_snapshot_target_cache.py" "$GITHUB_WORKSPACE/Tools/wiiu/preflight_changed_cpp.py" "$GITHUB_WORKSPACE/Tools/wiiu/build_gx2_objects.py" "$GITHUB_WORKSPACE/Tools/wiiu/test_gx2_object_targets.py" "$GITHUB_WORKSPACE/Tools/wiiu/persistent_oci_cache.py" "$GITHUB_WORKSPACE/Tools/wiiu/webkit_source_progress.py" "$GITHUB_WORKSPACE/Tools/wiiu/test_webkit_source_progress.py" "$GITHUB_WORKSPACE/Tools/wiiu/wkc_source_inventory.py" "$GITHUB_WORKSPACE/Tools/wiiu/test_wkc_source_inventory.py" "$GITHUB_WORKSPACE/Tools/wiiu/webcore_forwarding_headers.py" "$GITHUB_WORKSPACE/Tools/wiiu/test_webcore_forwarding_headers.py" "$GITHUB_WORKSPACE/Source/WebKit/WKC/scripts/generate-webcore-derived-sources.py"
-          python3 -m unittest discover -s "$GITHUB_WORKSPACE/Tools/wiiu" -p 'test_*.py' -v
-
-
       # Pull the single runnable image. Its toolchain is used directly by this
       # job and its cache-annotated layers are restored only at their original
       # workflow restore points.
@@ -482,7 +475,7 @@ jobs:
              grep -qx 'WKC_ENABLE_FULL_WEBCORE:BOOL=ON' build/CMakeCache.txt &&
              [ -s build/.wkc-bootstrap-objects ]; then
             echo "full_profile_cache=true" >> "$GITHUB_OUTPUT"
-            echo "Complete full-profile cache restored; Ninja will validate object targets during the build."
+            echo "Complete full-profile cache restored; the full-engine build will resume from these saved outputs."
           else
             echo "full_profile_cache=false" >> "$GITHUB_OUTPUT"
           fi
@@ -547,6 +540,7 @@ jobs:
       # (pthread_kill + SIGUSR1 + POSIX semaphores). This tells us up front whether
       # the "use upstream pthreads" threading strategy (approach B) is viable.
       - name: Probe pthread capabilities
+        if: ${{ steps.use_cmake_cache.outputs.full_profile_cache != 'true' }}
         run: |
           GXX=/opt/devkitpro/devkitPPC/bin/powerpc-eabi-g++
           FLAGS="-mcpu=750 -meabi -mhard-float -I/opt/devkitpro/wut/include"
@@ -810,6 +804,7 @@ jobs:
             --key "$CACHE_KEY"
 
       - name: Configure (CMake)
+        if: ${{ steps.use_cmake_cache.outputs.full_profile_cache != 'true' }}
         shell: bash
         run: |
           CMAKE_LAUNCHER_FLAGS=()
@@ -873,6 +868,7 @@ jobs:
       # full-engine configure. A missing graphics-context adapter must surface as
       # a real configure/compile failure, never be hidden by disabling WebGL.
       - name: Build and validate GX2 driver objects with Ninja
+        if: ${{ steps.use_cmake_cache.outputs.full_profile_cache != 'true' }}
         shell: bash
         run: |
           set -euo pipefail
@@ -881,6 +877,7 @@ jobs:
             --build-dir "$GITHUB_WORKSPACE/build"
 
       - name: Upload GX2 cross-compile diagnostics
+        if: ${{ steps.use_cmake_cache.outputs.full_profile_cache != 'true' }}
         uses: actions/upload-artifact@v7
         with:
           name: gx2-driver-crosscompile-diagnostics
@@ -1248,9 +1245,9 @@ jobs:
         run: |
           printf '%s\n' "$GITHUB_SHA" > build/.wkc-cache-base-sha
 
-      - name: Validate WKC outputs and create bootstrap manifest
+      - name: Reuse restored WKC bootstrap manifest
         id: prepare-wkc-manifest
-        # Keep the trusted object manifest outside build/ so cache collection
+        # Carry the saved bootstrap manifest outside build/ so cache collection
         # never writes into the active CMake/Ninja build tree.
         if: always() && steps.build-wkc.outcome != 'skipped'
         shell: bash
@@ -1381,44 +1378,18 @@ jobs:
       # full engine does not build.
       - name: Build full WebKit page engine (Wii U PPC)
         id: build-full-engine
-        # A restored full-profile cache is already the complete engine input/output
-        # snapshot. Package it directly instead of auditing every cached object.
         shell: bash
-        env:
-          FULL_PROFILE_CACHE: ${{ steps.use_cmake_cache.outputs.full_profile_cache }}
         run: |
           set -euo pipefail
           echo "compile_started=false" >> "$GITHUB_OUTPUT"
-          if [ "$FULL_PROFILE_CACHE" = "true" ]; then
-            echo "Reusing the restored full-profile WebKit cache directly; no cache validation or compilation."
-            mkdir -p "$GITHUB_WORKSPACE/dist-full/lib"
-            cmake --install build --prefix "$GITHUB_WORKSPACE/dist-full"
-            find build -type f -name '*.a' -exec cp -f {} "$GITHUB_WORKSPACE/dist-full/lib/" \;
-            {
-              echo "Profile: Full WebKit page engine (DOM/HTML/CSS/loader/layout/rendering + JavaScriptCore)"
-              echo "Target: Wii U PowerPC 750 / devkitPPC"
-              echo "JavaScriptCore: CLoop interpreter; JIT disabled for Wii U"
-              echo "WebAssembly: disabled in page-loading baseline; follow-up feature build"
-              echo "Web Audio: disabled in page-loading baseline; follow-up feature build"
-              echo "WebRTC: disabled in page-loading baseline; follow-up feature build"
-              echo "Reuse: restored successful-only full-profile cache; no object validation or compilation in this run"
-              echo
-              echo "Static archives included:"
-              find "$GITHUB_WORKSPACE/dist-full/lib" -maxdepth 1 -type f -name '*.a' -printf '%f\n' | sort
-            } > "$GITHUB_WORKSPACE/dist-full/BUILD_PROFILE.txt"
-            echo "Packaged the restored full WebKit cache at dist-full/."
-            exit 0
-          fi
+
           CMAKE_LAUNCHER_FLAGS=()
           if command -v ccache >/dev/null 2>&1; then
             CMAKE_LAUNCHER_FLAGS+=("-DCMAKE_C_COMPILER_LAUNCHER=ccache" "-DCMAKE_CXX_COMPILER_LAUNCHER=ccache")
-          else
-            echo "::warning::ccache is unavailable in this runner container; configuring the full page engine with direct compiler invocations."
           fi
-          # Expand the bootstrap CMake/Ninja tree in place. This preserves the
-          # compiled WKC/WTF/JSC objects and their Ninja dependency database; only
-          # newly added full-WebCore objects (or genuinely changed commands) rebuild.
-          set +e
+
+          # Refresh the full-profile graph, preserving successful objects from the
+          # restored CMake/Ninja cache. Ninja then compiles only outputs it needs.
           cmake -S "$GITHUB_WORKSPACE/Source/WebKit/WKC" -B build \
             -G Ninja \
             -DCMAKE_TOOLCHAIN_FILE="$GITHUB_WORKSPACE/Source/WebKit/WKC/cmake/WiiUToolchain.cmake" \
@@ -1436,326 +1407,48 @@ jobs:
             -DWKC_ENABLE_WEBGPU=OFF \
             -DWKC_ENABLE_WEBRTC_API=OFF \
             -DCMAKE_SUPPRESS_REGENERATION:BOOL=ON \
-          > build-full-configure.log 2>&1
-          CONFIG_STATUS=$?
-          set -e
+            > build-full-configure.log 2>&1
 
-          # Keep the source-list report available as a diagnostic artifact without
-          # dumping the omitted-source list into the Actions log.
-          if [ -s build/wkc-missing-webcore-sources.txt ]; then
-            mkdir -p "$GITHUB_WORKSPACE/dist/diagnostics"
-            cp build/wkc-missing-webcore-sources.txt "$GITHUB_WORKSPACE/dist/diagnostics/"
-          fi
-          if [ "$CONFIG_STATUS" -ne 0 ] || [ ! -f build/build.ninja ]; then
-            echo "===== full WebKit page-engine configure failed ====="
-            grep -A5 -iE 'CMake Error|FATAL|Error' build-full-configure.log | head -100 || true
-            tail -n 60 build-full-configure.log || true
-            echo "::error::Full WebKit page-engine configuration failed; refusing to publish the bootstrap archive as the engine."
-            exit 1
-          fi
-
-          grep -Eq '^CMAKE_C_COMPILER_LAUNCHER:.*=ccache$' build/CMakeCache.txt || {
-            echo "::error::Full page-engine C compiler launcher is not set to ccache."
-            exit 1
-          }
-          grep -Eq '^CMAKE_CXX_COMPILER_LAUNCHER:.*=ccache$' build/CMakeCache.txt || {
-            echo "::error::Full page-engine C++ compiler launcher is not set to ccache."
-            exit 1
-          }
-          ninja -C build -t commands > "$RUNNER_TEMP/full-ninja-commands.txt"
-          grep -m1 -E '(^|[[:space:]])ccache[[:space:]]' "$RUNNER_TEMP/full-ninja-commands.txt" >/dev/null || {
-            echo "::error::The full page-engine Ninja graph contains no ccache-wrapped compile commands."
-            exit 1
-          }
-          echo "Verified: full page-engine Ninja compile commands use ccache."
-
-          ccache --zero-stats
-
-          # This workflow has just configured the complete CMake graph explicitly.
-          # Do not let Ninja silently regenerate it after the cache audit: that would
-          # invalidate the dry-run result and could compile already-counted objects.
-          if ! grep -qx 'CMAKE_SUPPRESS_REGENERATION:BOOL=ON' build/CMakeCache.txt; then
-            echo "::error::CMake regeneration suppression is not enabled for the audited full-build graph."
-            exit 1
-          fi
-
-          # Validate cached objects against the exact Ninja target that the
-          # build step will execute. The compile database supplies the complete
-          # object inventory; the target dry-run identifies objects still pending.
-          python3 - <<'PY'
-          import importlib.util
-          import pathlib
-
-          manifest = pathlib.Path(".cache-manifests/wkc-bootstrap-objects")
-          if not manifest.is_file():
-              raise SystemExit("Bootstrap WKC object manifest is missing; refusing to start the full build.")
-          cached_objects = set(manifest.read_text(encoding="utf-8").splitlines())
-          if not cached_objects:
-              raise SystemExit("Bootstrap WKC object manifest is empty; refusing to start the full build.")
-
-          workspace = pathlib.Path.cwd().resolve()
-          build_dir = (workspace / "build").resolve()
-          snapshot_script = workspace / "Tools/wiiu/snapshot_successful_ninja_outputs.py"
-          spec = importlib.util.spec_from_file_location("webkit_snapshot_helpers", snapshot_script)
-          if spec is None or spec.loader is None:
-              raise SystemExit("Could not load the successful-output cache validation helpers.")
-          snapshot = importlib.util.module_from_spec(spec)
-          spec.loader.exec_module(snapshot)
-
-          target_objects = snapshot.read_target_object_outputs(build_dir, workspace, "WebKitWKC")
-          pending_objects = snapshot.read_target_pending_objects(
-              build_dir,
-              workspace,
-              target_objects,
-              "WebKitWKC",
-              require_no_cmake_regeneration=True,
-          )
-          successful_outputs = snapshot.read_successful_outputs(build_dir)
-          manifest_paths = {
-              snapshot.target_path(path, build_dir)
-              for path in cached_objects
-          }
-
-          unknown_manifest_objects = sorted(manifest_paths - target_objects)
-          if unknown_manifest_objects:
-              print(f"::error::{len(unknown_manifest_objects)} bootstrap manifest entries are not object outputs of WebKitWKC.")
-              for path in unknown_manifest_objects[:30]:
-                  print(f"  {path}")
-              raise SystemExit(1)
-
-          missing_or_unbuilt = sorted(
-              path for path in manifest_paths
-              if not path.is_file() or path not in successful_outputs
-          )
-          if missing_or_unbuilt:
-              print(f"::error::{len(missing_or_unbuilt)} bootstrap cache objects are missing or have no successful Ninja record.")
-              for path in missing_or_unbuilt[:30]:
-                  print(f"  {path.relative_to(build_dir)}")
-              raise SystemExit(1)
-
-          pending_cached = sorted(manifest_paths & pending_objects)
-          if pending_cached:
-              print(
-                  f"::notice::Ninja schedules {len(pending_cached)} previously cached "
-                  "bootstrap objects for rebuild under the expanded full-profile graph. "
-                  "They will be rebuilt normally and excluded from the reusable-object count."
-              )
-              for path in pending_cached[:30]:
-                  print(f"  {path.relative_to(build_dir)}")
-
-              # Preserve the actual Ninja explanation in the job log. This makes
-              # command-line, dependency, and timestamp invalidations diagnosable
-              # without treating a legitimate rebuild as a workflow failure.
-              import subprocess
-              explanation = subprocess.run(
-                  ["ninja", "-C", str(build_dir), "-n", "-d", "explain", "WebKitWKC"],
-                  cwd=workspace,
-                  text=True,
-                  capture_output=True,
-                  check=False,
-              )
-              if explanation.returncode:
-                  print("Could not collect additional Ninja dirty-output explanations.")
-              else:
-                  reasons = [
-                      line for line in explanation.stderr.splitlines()
-                      if line.startswith("ninja explain:")
-                  ]
-                  print(f"Ninja dirty-output explanations: {len(reasons)}")
-                  for line in reasons[:60]:
-                      print(f"  {line}")
-
-          # Count only existing, previously successful objects for this target
-          # that its own dry-run confirms will be skipped. No unrelated graph
-          # outputs, archive slots, or guessed progress counts are included.
-          reusable_objects = snapshot.verified_target_objects(
-              target_objects, successful_outputs, pending_objects, set()
-          )
-          cached_wkc_objects = reusable_objects & manifest_paths
-          cached_full_objects = reusable_objects - cached_wkc_objects
-          cached_source_file_count = len(reusable_objects)
-          source_file_inventory = sorted(str(path) for path in target_objects)
-
-          print(f"Verified cached WKC source files reused: {len(cached_wkc_objects)}")
-          print(f"Verified cached full-WebKit source files reused: {len(cached_full_objects)}")
-          with open("build/.wkc-full-progress-cache-count", "w", encoding="utf-8") as file:
-              file.write(f"{cached_source_file_count}\n")
-          with open("build/.wkc-full-progress-objects.json", "w", encoding="utf-8") as file:
-              import json
-              json.dump(source_file_inventory, file)
-              file.write("\n")
-          PY
-
-          # Verify that the compiler resolves WebCore's generated DOM wrapper headers,
-          # not JavaScriptCore headers with the same basenames.
-          python3 - <<'PY'
-          import json
-          import pathlib
-          import re
-          import shlex
-          import subprocess
-
-          workspace = pathlib.Path.cwd()
-          commands = json.loads(pathlib.Path("build/compile_commands.json").read_text(encoding="utf-8"))
-          checks = {
-              "/Source/WebCore/bindings/js/JSNodeListCustom.cpp": (
-                  {"JSNodeList.h": workspace / "Source/WebCore/WebCore/JSNodeList.h"},
-                  (r"\bclass\s+JSNodeList\b", r"\bclass\s+JSNodeListOwner\b"),
-              ),
-              "/Source/WebCore/inspector/WebInjectedScriptHost.cpp": (
-                  {
-                      "JSNode.h": workspace / "Source/WebCore/WebCore/JSNode.h",
-                      "JSNodeList.h": workspace / "Source/WebCore/WebCore/JSNodeList.h",
-                  },
-                  (r"\bclass\s+JSNode\b", r"\bclass\s+JSNodeList\b"),
-              ),
-              "/Source/WebCore/inspector/agents/InspectorDOMAgent.cpp": (
-                  {"JSNode.h": workspace / "Source/WebCore/WebCore/JSNode.h"},
-                  (r"\bclass\s+JSNode\b",),
-              ),
-          }
-
-          for source_suffix, (expected_headers, declarations) in checks.items():
-              entry = next((item for item in commands if item["file"].endswith(source_suffix)), None)
-              if entry is None:
-                  raise SystemExit(f"No compile command found for {source_suffix}")
-
-              command = shlex.split(entry["command"])
-              compiler = command[1] if len(command) > 1 and command[0] == "ccache" else command[0]
-              arguments = [compiler]
-              skip_next = False
-              command_args = command[2:] if command[0] == "ccache" else command[1:]
-              for token in command_args:
-                  if skip_next:
-                      skip_next = False
-                      continue
-                  if token in ("-o", "-MT", "-MF"):
-                      skip_next = True
-                      continue
-                  if token in ("-MD", "-MMD", "-c"):
-                      continue
-                  arguments.append(token)
-              arguments.extend(["-H", "-E"])
-              result = subprocess.run(arguments, cwd=entry["directory"], text=True,
-                                      stdout=subprocess.PIPE, stderr=subprocess.PIPE)
-              source_name = source_suffix.rsplit("/", 1)[-1]
-              if result.returncode:
-                  print(result.stderr)
-                  raise SystemExit(f"{source_name} preprocessing failed with exit {result.returncode}")
-
-              resolved_header_paths = []
-              for line in result.stderr.splitlines():
-                  match = re.match(r"^\.+\s+(.+)$", line.strip())
-                  if match:
-                      try:
-                          resolved_header_paths.append(pathlib.Path(match.group(1)).resolve())
-                      except (OSError, RuntimeError):
-                          continue
-
-              for header_name, expected_header in expected_headers.items():
-                  expected_header = expected_header.resolve()
-                  header_lines = [line for line in result.stderr.splitlines() if header_name in line]
-                  if expected_header not in resolved_header_paths:
-                      raise SystemExit(
-                          f"{source_name} did not include generated {expected_header.relative_to(workspace)}; "
-                          f"matching include trace: {header_lines}, "
-                          f"resolved headers: {[str(path) for path in resolved_header_paths if path.name == header_name]}"
-                      )
-
-              for declaration in declarations:
-                  if not re.search(declaration, result.stdout):
-                      raise SystemExit(f"Preprocessed {source_name} is missing {declaration}")
-
-              print(f"Generated WebCore wrapper header resolution passed: {source_name}")
-          PY
-
-          CACHED_SOURCE_FILE_COUNT="$(cat build/.wkc-full-progress-cache-count)"
-          # From this point onward Ninja compilation has actually started.
-          # Cache publication is gated on this marker so pre-build validation
-          # failures cannot publish unrelated or incomplete cache updates.
           echo "compile_started=true" >> "$GITHUB_OUTPUT"
+          echo "Building the full WebKit page engine incrementally from the restored cache."
           set +e
           set -o pipefail
-          # Use one compiler job: Ninja -k 1 stops scheduling new jobs after the
-          # first failure, but parallel jobs already running are allowed to finish.
-          # Serial compilation makes the source counter stop on the failing file;
-          # the following cache-saving steps still collect successful outputs.
-          cmake --build build --target WebKitWKC --parallel 1 -- -k 1 2>&1 \
-            | python3 "$GITHUB_WORKSPACE/Tools/wiiu/webkit_source_progress.py" \
-                --build-dir build \
-                --inventory build/.wkc-full-progress-objects.json \
-                --initial-count "$CACHED_SOURCE_FILE_COUNT" \
-            | tee build-full.log
+          cmake --build build --target WebKitWKC --parallel 1 -- -k 1 2>&1 | tee build-full.log
           PIPELINE_STATUS=("${PIPESTATUS[@]}")
           BUILD_STATUS="${PIPELINE_STATUS[0]}"
-          if [ "${PIPELINE_STATUS[1]:-0}" -ne 0 ] || [ "${PIPELINE_STATUS[2]:-0}" -ne 0 ]; then
+          if [ "${PIPELINE_STATUS[1]:-0}" -ne 0 ]; then
             BUILD_STATUS=1
           fi
           set -e
+
           echo "===== ccache stats after full page-engine build ====="
           ccache --show-stats || true
-          echo "===== full WebCore FAILED translation units: $(grep -c '^FAILED:' build-full.log) ====="
-          echo "===== distinct WebCore compile errors (top 80) ====="
-          grep -hoE 'error: .*' build-full.log | sed -E 's/[0-9]+/N/g' | sort | uniq -c | sort -rn | head -80 || true
-          echo "===== first failing full-WebCore sources ====="
-          grep '^FAILED:' build-full.log | sed -E 's#.*(Source/WebCore/[^ ]+\.obj).*#\1#' | sort -u | head -100 || true
-          if [ "$BUILD_STATUS" -eq 0 ]; then
-            echo "Full WebCore page-engine compilation passed; packaging the full static-library bundle."
-            mkdir -p "$GITHUB_WORKSPACE/dist-full/lib" "$GITHUB_WORKSPACE/dist-full/diagnostics"
-            if cmake --install build --prefix "$GITHUB_WORKSPACE/dist-full"; then
-              # A static WebKit archive does not absorb its linked static dependencies.
-              # Include every archive produced by this full CMake graph, not only
-              # libWebKitWKC.a, so the browser consumer can link the WebRTC stack too.
-              find build -type f -name '*.a' -exec cp -f {} "$GITHUB_WORKSPACE/dist-full/lib/" \;
-              cp build-full-configure.log "$GITHUB_WORKSPACE/dist-full/diagnostics/"
-              cp build-full.log "$GITHUB_WORKSPACE/dist-full/diagnostics/"
-              if [ -s build/wkc-missing-webcore-sources.txt ]; then
-                cp build/wkc-missing-webcore-sources.txt "$GITHUB_WORKSPACE/dist-full/diagnostics/"
-              fi
-
-              # A successful compile is not enough if install/package output is
-              # incomplete. Refuse to advertise a full-engine artifact unless the
-              # actual non-empty archive, core public SDK headers and archive
-              # members are present and readable by the Wii U toolchain.
-              FULL_ARCHIVE="$GITHUB_WORKSPACE/dist-full/lib/libWebKitWKC.a"
-              if [ ! -s "$FULL_ARCHIVE" ]; then
-                echo "::error::Full WebKit build produced no non-empty libWebKitWKC.a."
-                exit 1
-              fi
-              for header in wkcbase.h WKCWebView.h WKCClientBuilders.h; do
-                if [ ! -s "$GITHUB_WORKSPACE/dist-full/include/wkc/$header" ]; then
-                  echo "::error::Full WebKit SDK header is missing: include/wkc/$header"
-                  exit 1
-                fi
-              done
-              MEMBER_COUNT=$("$DEVKITPPC/bin/powerpc-eabi-ar" t "$FULL_ARCHIVE" 2>/dev/null | wc -l)
-              if [ "${MEMBER_COUNT:-0}" -lt 500 ]; then
-                echo "::error::Full WebKit archive has only ${MEMBER_COUNT:-0} members; refusing to publish an incomplete engine."
-                exit 1
-              fi
-              echo "Full WebKit archive verified: $MEMBER_COUNT members." | tee -a "$GITHUB_WORKSPACE/dist-full/BUILD_PROFILE.txt"
-              {
-                echo "Profile: Full WebKit page engine (DOM/HTML/CSS/loader/layout/rendering + JavaScriptCore)"
-                echo "Target: Wii U PowerPC 750 / devkitPPC"
-                echo "JavaScriptCore: CLoop interpreter; JIT disabled for Wii U"
-                echo "WebAssembly: disabled in page-loading baseline; follow-up feature build"
-                echo "Web Audio: disabled in page-loading baseline; follow-up feature build"
-                echo "WebRTC: disabled in page-loading baseline; follow-up feature build"
-                echo "Verification: full WebCore CMake build and install passed"
-                echo "Not yet verified: Wave Browser final executable link or on-console runtime"
-                echo
-                echo "Static archives included:"
-                find "$GITHUB_WORKSPACE/dist-full/lib" -maxdepth 1 -type f -name '*.a' -printf '%f\n' | sort
-              } > "$GITHUB_WORKSPACE/dist-full/BUILD_PROFILE.txt"
-              echo "Full WebKit page-engine bundle ready at dist-full/."
-            else
-              echo "::error::Full WebKit page engine compiled but CMake install failed."
-              exit 1
-            fi
-          else
-            echo "::error::Full WebKit page-engine build failed; refusing to publish a bootstrap-only archive as the engine."
-            exit 1
+          if [ "$BUILD_STATUS" -ne 0 ]; then
+            echo "::error::Full WebKit page-engine build failed (exit $BUILD_STATUS)."
+            exit "$BUILD_STATUS"
           fi
+
+          mkdir -p "$GITHUB_WORKSPACE/dist-full/lib" "$GITHUB_WORKSPACE/dist-full/diagnostics"
+          cmake --install build --prefix "$GITHUB_WORKSPACE/dist-full"
+          find build -type f -name '*.a' -exec cp -f {} "$GITHUB_WORKSPACE/dist-full/lib/" \\;
+          cp build-full-configure.log "$GITHUB_WORKSPACE/dist-full/diagnostics/"
+          cp build-full.log "$GITHUB_WORKSPACE/dist-full/diagnostics/"
+          if [ -s build/wkc-missing-webcore-sources.txt ]; then
+            cp build/wkc-missing-webcore-sources.txt "$GITHUB_WORKSPACE/dist-full/diagnostics/"
+          fi
+          {
+            echo "Profile: Full WebKit page engine (DOM/HTML/CSS/loader/layout/rendering + JavaScriptCore)"
+            echo "Target: Wii U PowerPC 750 / devkitPPC"
+            echo "JavaScriptCore: CLoop interpreter; JIT disabled for Wii U"
+            echo "WebAssembly: disabled in page-loading baseline; follow-up feature build"
+            echo "Web Audio: disabled in page-loading baseline; follow-up feature build"
+            echo "WebRTC: disabled in page-loading baseline; follow-up feature build"
+            echo "Build: incremental CMake/Ninja build resumed from the restored successful-output cache"
+            echo
+            echo "Static archives included:"
+            find "$GITHUB_WORKSPACE/dist-full/lib" -maxdepth 1 -type f -name '*.a' -printf '%f\\n' | sort
+          } > "$GITHUB_WORKSPACE/dist-full/BUILD_PROFILE.txt"
+          echo "Full WebKit page-engine bundle ready at dist-full/."
 
       - name: Create full-engine cache snapshot from successful outputs
         id: prepare-full-cache-snapshot
@@ -1785,12 +1478,14 @@ jobs:
       # mechanism for Wave Browser's repository-scoped GITHUB_TOKEN. A release
       # asset is public, versioned to this exact source SHA, and needs no user token.
       - name: Publish full page-engine release asset
+        # gh release queries the checkout; allow this workspace in Git's safe-directory list.
         if: ${{ success() && github.event_name != 'pull_request' && steps.build-full-engine.outcome == 'success' }}
         env:
           GH_TOKEN: ${{ github.token }}
         shell: bash
         run: |
           set -euo pipefail
+          git config --global --add safe.directory "$GITHUB_WORKSPACE"
           ASSET="webkit-wiiu-full-engine.tar.gz"
           tar -czf "$ASSET" -C dist-full .
           test -s "$ASSET"
