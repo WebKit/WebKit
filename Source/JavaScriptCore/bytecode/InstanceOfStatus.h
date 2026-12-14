@@ -113,7 +113,7 @@ public:
     void dump(PrintStream&) const;
 
 private:
-    void appendVariant(const InstanceOfVariant&);
+    bool appendVariant(const InstanceOfVariant&);
     void shrinkToFit();
     
     State m_state;
