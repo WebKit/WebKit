@@ -339,8 +339,6 @@ for relative in changed:
     # dependency-aware Ninja dry-run below; do not mark them as blanket-unsafe.
     if relative in {
         "Tools/wiiu/preflight_changed_cpp.py",
-        "Tools/wiiu/preflight_cache.py",
-        "Tools/wiiu/test_preflight_cache.py",
         "Tools/wiiu/persistent_oci_cache.py",
         "Tools/wiiu/webkit_source_progress.py",
         "Tools/wiiu/test_webkit_source_progress.py",
