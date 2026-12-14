@@ -26,7 +26,7 @@
 #include "config.h"
 #include "RemoteBindGroup.h"
 
-#if ENABLE(GPU_PROCESS)
+#if ENABLE(GPU_PROCESS) && ENABLE(WEBGPU)
 
 #include "RemoteBindGroupMessages.h"
 #include "StreamServerConnection.h"
@@ -76,4 +76,4 @@ void RemoteBindGroup::setLabel(String&& label)
 
 } // namespace WebKit
 
-#endif // ENABLE(GPU_PROCESS)
+#endif // ENABLE(GPU_PROCESS) && ENABLE(WEBGPU)

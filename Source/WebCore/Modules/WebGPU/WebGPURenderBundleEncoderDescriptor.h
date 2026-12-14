@@ -25,6 +25,8 @@
 
 #pragma once
 
+#if ENABLE(WEBGPU)
+
 #include <WebCore/WebGPURenderPassLayout.h>
 
 namespace WebCore {
@@ -35,3 +37,5 @@ struct WebGPURenderBundleEncoderDescriptor : public WebGPURenderPassLayout {
 };
 
 } // namespace WebCore
+
+#endif // ENABLE(WEBGPU)

@@ -26,6 +26,7 @@
 // https://gpuweb.github.io/gpuweb/#dictdef-gpuexternaltexturedescriptor
 
 [
+    Conditional=WEBGPU,
     EnabledBySetting=WebGPUEnabled,
 ] dictionary GPUExternalTextureDescriptor : GPUObjectDescriptorBase {
 #if defined(ENABLE_VIDEO) && ENABLE_VIDEO

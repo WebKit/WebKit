@@ -25,6 +25,8 @@
 
 #pragma once
 
+#if ENABLE(WEBGPU)
+
 #include <WebCore/WebGPUCppAPI.h>
 #include <cstdint>
 
@@ -169,3 +171,5 @@ inline GPUFeatureName convertFromBacking(::WebGPU::FeatureName featureName)
 }
 
 }
+
+#endif // ENABLE(WEBGPU)

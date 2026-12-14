@@ -25,6 +25,8 @@
 
 #pragma once
 
+#if ENABLE(WEBGPU)
+
 #include "GPUCanvasAlphaMode.h"
 #include "GPUCanvasToneMapping.h"
 #include "GPUDevice.h"
@@ -63,3 +65,5 @@ struct GPUCanvasConfiguration {
 };
 
 }
+
+#endif // ENABLE(WEBGPU)

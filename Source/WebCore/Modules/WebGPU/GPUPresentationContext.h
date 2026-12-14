@@ -25,6 +25,8 @@
 
 #pragma once
 
+#if ENABLE(WEBGPU)
+
 #include "GPUTexture.h"
 #include "GPUTextureDescriptor.h"
 #include <WebCore/WebGPUCppAPI.h>
@@ -72,3 +74,5 @@ private:
 };
 
 }
+
+#endif // ENABLE(WEBGPU)

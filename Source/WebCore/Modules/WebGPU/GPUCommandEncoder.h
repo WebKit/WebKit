@@ -25,6 +25,8 @@
 
 #pragma once
 
+#if ENABLE(WEBGPU)
+
 #include "EventTarget.h"
 #include "GPUCommandBufferDescriptor.h"
 #include "GPUComputePassDescriptor.h"
@@ -127,3 +129,5 @@ private:
 };
 
 }
+
+#endif // ENABLE(WEBGPU)

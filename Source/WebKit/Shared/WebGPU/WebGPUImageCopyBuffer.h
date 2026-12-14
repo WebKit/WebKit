@@ -25,7 +25,7 @@
 
 #pragma once
 
-#if ENABLE(GPU_PROCESS)
+#if ENABLE(GPU_PROCESS) && ENABLE(WEBGPU)
 
 #include "WebGPUIdentifier.h"
 #include "WebGPUImageDataLayout.h"
@@ -40,4 +40,4 @@ struct ImageCopyBuffer : public ImageDataLayout {
 
 } // namespace WebKit::WebGPU
 
-#endif // ENABLE(GPU_PROCESS)
+#endif // ENABLE(GPU_PROCESS) && ENABLE(WEBGPU)

@@ -26,6 +26,8 @@
 #include "config.h"
 #include "GPUExternalTextureBindingLayout.h"
 
+#if ENABLE(WEBGPU)
+
 #include <wtf/JSONValues.h>
 
 namespace WebCore {
@@ -36,3 +38,5 @@ Ref<JSON::Object> GPUExternalTextureBindingLayout::toJSON() const
 }
 
 } // namespace WebCore
+
+#endif // ENABLE(WEBGPU)

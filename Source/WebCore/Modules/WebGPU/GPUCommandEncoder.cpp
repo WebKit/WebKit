@@ -26,6 +26,8 @@
 #include "config.h"
 #include "GPUCommandEncoder.h"
 
+#if ENABLE(WEBGPU)
+
 #include "ExceptionOr.h"
 #include "GPUBuffer.h"
 #include "GPUCommandBuffer.h"
@@ -215,3 +217,5 @@ void GPUCommandEncoder::setBacking(WebGPU::CommandEncoder& newBacking)
 }
 
 }
+
+#endif // ENABLE(WEBGPU)

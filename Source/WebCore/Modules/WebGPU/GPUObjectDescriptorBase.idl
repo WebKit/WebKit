@@ -26,6 +26,7 @@
 // https://gpuweb.github.io/gpuweb/#dictdef-gpuobjectdescriptorbase
 
 [
+    Conditional=WEBGPU,
     EnabledBySetting=WebGPUEnabled,
 ] dictionary GPUObjectDescriptorBase {
     USVString label;

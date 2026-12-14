@@ -25,6 +25,8 @@
 
 #pragma once
 
+#if ENABLE(WEBGPU)
+
 #include <WebCore/PlatformXR.h>
 #include <WebCore/WebGPUCppAPI.h>
 #include <WebCore/XRLayerBacking.h>
@@ -84,3 +86,5 @@ private:
 SPECIALIZE_TYPE_TRAITS_BEGIN(WebCore::WebGPUXRLayerBacking)
     static bool isType(const WebCore::XRLayerBacking& backing) { return !backing.isWebGLBacking(); }
 SPECIALIZE_TYPE_TRAITS_END()
+
+#endif // ENABLE(WEBGPU)

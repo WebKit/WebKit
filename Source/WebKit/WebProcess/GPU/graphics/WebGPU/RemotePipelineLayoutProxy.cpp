@@ -26,7 +26,7 @@
 #include "config.h"
 #include "RemotePipelineLayoutProxy.h"
 
-#if ENABLE(GPU_PROCESS)
+#if ENABLE(GPU_PROCESS) && ENABLE(WEBGPU)
 
 #include "RemotePipelineLayoutMessages.h"
 #include <wtf/TZoneMallocInlines.h>
@@ -61,4 +61,4 @@ bool RemotePipelineLayoutProxy::isValid() const
 
 } // namespace WebKit::WebGPU
 
-#endif // ENABLE(GPU_PROCESS)
+#endif // ENABLE(GPU_PROCESS) && ENABLE(WEBGPU)

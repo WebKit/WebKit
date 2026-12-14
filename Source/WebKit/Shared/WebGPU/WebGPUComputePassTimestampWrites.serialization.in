@@ -22,7 +22,7 @@
 
 header: "WebGPUComputePassTimestampWrites.h"
 
-#if ENABLE(GPU_PROCESS)
+#if ENABLE(GPU_PROCESS) && ENABLE(WEBGPU)
 header: "WebGPUComputePassTimestampWrites.h"
 using WebKit::WebGPU::ComputePassTimestampWrites = WebKit::WebGPU::RenderPassTimestampWrites
 #endif

@@ -26,6 +26,7 @@
 // https://gpuweb.github.io/gpuweb/#typedefdef-gpucolor
 
 [
+    Conditional=WEBGPU,
     EnabledBySetting=WebGPUEnabled,
 ] dictionary GPUColorDict {
     required double r;

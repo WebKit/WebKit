@@ -25,6 +25,8 @@
 
 #pragma once
 
+#if ENABLE(WEBGPU)
+
 #include "GPUBindGroupLayout.h"
 #include "GPUDevice.h"
 #include "GPUIntegralTypes.h"
@@ -58,3 +60,5 @@ struct GPUPipelineLayoutDescriptor : public GPUObjectDescriptorBase {
 };
 
 }
+
+#endif // ENABLE(WEBGPU)

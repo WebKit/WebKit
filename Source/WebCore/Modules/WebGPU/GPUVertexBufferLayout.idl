@@ -29,6 +29,7 @@
 typedef [EnforceRange] unsigned long long GPUSize64;
 
 [
+    Conditional=WEBGPU,
     EnabledBySetting=WebGPUEnabled,
 ] dictionary GPUVertexBufferLayout {
     required GPUSize64 arrayStride;

@@ -25,6 +25,8 @@
 
 #pragma once
 
+#if ENABLE(WEBGPU)
+
 #include "GPUPipelineErrorReason.h"
 
 #include <wtf/text/WTFString.h>
@@ -37,3 +39,4 @@ struct GPUPipelineErrorInit {
 
 } // namespace WebCore
 
+#endif // ENABLE(WEBGPU)

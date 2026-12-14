@@ -26,6 +26,8 @@
 #include "config.h"
 #include "GPUSampler.h"
 
+#if ENABLE(WEBGPU)
+
 #include "GPUDevice.h"
 
 namespace WebCore {
@@ -60,3 +62,5 @@ void GPUSampler::setLabel(String&& label)
 }
 
 }
+
+#endif // ENABLE(WEBGPU)

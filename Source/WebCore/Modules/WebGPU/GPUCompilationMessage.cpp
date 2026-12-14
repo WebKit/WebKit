@@ -26,6 +26,8 @@
 #include "config.h"
 #include "GPUCompilationMessage.h"
 
+#if ENABLE(WEBGPU)
+
 namespace WebCore {
 
 const String& GPUCompilationMessage::message() const
@@ -67,3 +69,5 @@ uint64_t GPUCompilationMessage::length() const
 }
 
 }
+
+#endif // ENABLE(WEBGPU)

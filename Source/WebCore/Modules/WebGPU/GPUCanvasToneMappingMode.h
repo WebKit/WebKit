@@ -25,6 +25,8 @@
 
 #pragma once
 
+#if ENABLE(WEBGPU)
+
 #include <WebCore/WebGPUCppAPI.h>
 
 namespace WebCore {
@@ -46,3 +48,5 @@ inline constexpr ::WebGPU::CanvasToneMappingMode convertToBacking(GPUCanvasToneM
 }
 
 }
+
+#endif // ENABLE(WEBGPU)

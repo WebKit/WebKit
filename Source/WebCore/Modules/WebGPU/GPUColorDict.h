@@ -25,6 +25,8 @@
 
 #pragma once
 
+#if ENABLE(WEBGPU)
+
 #include <WebCore/WebGPUCppAPI.h>
 #include <wtf/Forward.h>
 #include <wtf/Vector.h>
@@ -70,3 +72,5 @@ inline ::WebGPU::Color convertToBacking(const GPUColor& color)
 Ref<JSON::Value> toJSON(const GPUColor&);
 
 }
+
+#endif // ENABLE(WEBGPU)

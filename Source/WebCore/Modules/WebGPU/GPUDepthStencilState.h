@@ -25,6 +25,8 @@
 
 #pragma once
 
+#if ENABLE(WEBGPU)
+
 #include "GPUCompareFunction.h"
 #include "GPUIntegralTypes.h"
 #include "GPUStencilFaceState.h"
@@ -71,3 +73,5 @@ struct GPUDepthStencilState {
 };
 
 }
+
+#endif // ENABLE(WEBGPU)

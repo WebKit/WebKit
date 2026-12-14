@@ -25,6 +25,8 @@
 
 #pragma once
 
+#if ENABLE(WEBGPU)
+
 #include "EventTarget.h"
 #include "GPUBindGroupLayout.h"
 #include "GPUCompilationInfo.h"
@@ -72,3 +74,5 @@ private:
 };
 
 }
+
+#endif // ENABLE(WEBGPU)

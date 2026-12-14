@@ -26,6 +26,8 @@
 #include "config.h"
 #include "GPUQuerySet.h"
 
+#if ENABLE(WEBGPU)
+
 #include "GPUDevice.h"
 #include "GPUQuerySetDescriptor.h"
 
@@ -77,3 +79,5 @@ GPUSize32Out GPUQuerySet::count() const
 }
 
 }
+
+#endif // ENABLE(WEBGPU)

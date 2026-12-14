@@ -25,6 +25,8 @@
 
 #pragma once
 
+#if ENABLE(WEBGPU)
+
 #include "GPU.h"
 #include "GPUBasedCanvasRenderingContext.h"
 #include "GPUCanvasConfiguration.h"
@@ -162,3 +164,5 @@ private:
 };
 
 } // namespace WebCore
+
+#endif // ENABLE(WEBGPU)

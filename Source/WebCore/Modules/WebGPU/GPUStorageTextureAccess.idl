@@ -26,6 +26,7 @@
 // https://gpuweb.github.io/gpuweb/#enumdef-gpustoragetextureaccess
 
 [
+    Conditional=WEBGPU,
     EnabledBySetting=WebGPUEnabled
 ] enum GPUStorageTextureAccess {
     "write-only",

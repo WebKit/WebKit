@@ -32,6 +32,7 @@ typedef [EnforceRange] unsigned long GPUStencilValue;
 typedef (sequence<double> or GPUColorDict) GPUColor;
 
 [
+    Conditional=WEBGPU,
     EnabledBySetting=WebGPUEnabled,
     Exposed=(Window,Worker),
     SecureContext,

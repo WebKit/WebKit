@@ -26,7 +26,7 @@
 #include "config.h"
 #include "RemoteCommandBufferProxy.h"
 
-#if ENABLE(GPU_PROCESS)
+#if ENABLE(GPU_PROCESS) && ENABLE(WEBGPU)
 
 #include "RemoteCommandBufferMessages.h"
 #include <wtf/TZoneMallocInlines.h>
@@ -61,4 +61,4 @@ bool RemoteCommandBufferProxy::isValid() const
 
 } // namespace WebKit::WebGPU
 
-#endif // ENABLE(GPU_PROCESS)
+#endif // ENABLE(GPU_PROCESS) && ENABLE(WEBGPU)

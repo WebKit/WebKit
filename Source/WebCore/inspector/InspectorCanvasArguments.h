@@ -35,8 +35,6 @@
 #include "DOMMatrix2DInit.h"
 #include "DOMPointInit.h"
 #include "Element.h"
-#include "GPUColorDict.h"
-#include "GPUExtent3DDict.h"
 #include "HTMLCanvasElement.h"
 #include "HTMLImageElement.h"
 #include "HTMLVideoElement.h"
@@ -64,6 +62,11 @@
 #if ENABLE(OFFSCREEN_CANVAS)
 #include "OffscreenCanvas.h"
 #include "OffscreenCanvasRenderingContext2D.h"
+#endif
+
+#if ENABLE(WEBGPU)
+#include "GPUColorDict.h"
+#include "GPUExtent3DDict.h"
 #endif
 
 namespace WebCore {
@@ -250,6 +253,7 @@ template<> struct InspectorCanvasArgumentProcessor<IDLDictionary<DOMMatrix2DInit
     std::optional<InspectorCanvasProcessedArgument> operator()(InspectorCanvas&, const DOMMatrix2DInit&);
 };
 
+#if ENABLE(WEBGPU)
 template<> struct InspectorCanvasArgumentProcessor<IDLDictionary<GPUComputePassDescriptor>> {
     std::optional<InspectorCanvasProcessedArgument> operator()(InspectorCanvas&, const GPUComputePassDescriptor&);
 };
@@ -305,6 +309,7 @@ template<> struct InspectorCanvasArgumentProcessor<IDLDictionary<GPURenderPipeli
 template<> struct InspectorCanvasArgumentProcessor<IDLDictionary<GPUShaderModuleDescriptor>> {
     std::optional<InspectorCanvasProcessedArgument> operator()(InspectorCanvas&, const GPUShaderModuleDescriptor&);
 };
+#endif // ENABLE(WEBGPU)
 
 template<> struct InspectorCanvasArgumentProcessor<IDLDictionary<UpdateElementGeometryOptions>> {
     std::optional<InspectorCanvasProcessedArgument> operator()(InspectorCanvas&, const UpdateElementGeometryOptions&);
@@ -446,6 +451,7 @@ template<> struct InspectorCanvasArgumentProcessor<IDLInterface<WebCodecsVideoFr
 
 #endif // ENABLE(WEB_CODECS)
 
+#if ENABLE(WEBGPU)
 template<typename Receiver>
 constexpr RecordingSwizzleType recordingSwizzleTypeForWebGPUReceiver()
 {
@@ -504,6 +510,8 @@ struct InspectorCanvasArgumentProcessor<IDLInterface<IDLType>> {
         return { { JSON::Value::create(static_cast<int>(identifier)), swizzleType } };
     }
 };
+#endif // ENABLE(WEBGPU)
+
 
 #if ENABLE(WEBGL)
 

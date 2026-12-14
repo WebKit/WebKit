@@ -25,6 +25,8 @@
 
 #pragma once
 
+#if ENABLE(WEBGPU)
+
 #include <WebCore/WebGPUCppAPI.h>
 #include <WebCore/WebGPUDevice.h>
 #include <optional>
@@ -89,3 +91,5 @@ private:
 };
 
 } // namespace WebCore
+
+#endif // ENABLE(WEBGPU)

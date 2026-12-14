@@ -25,6 +25,8 @@
 
 #pragma once
 
+#if ENABLE(WEBGPU)
+
 #include "GPUIntegralTypes.h"
 #include <WebCore/WebGPUCppAPI.h>
 #include <optional>
@@ -49,3 +51,5 @@ struct GPUImageDataLayout {
     std::optional<GPUSize32> rowsPerImage;
 };
 }
+
+#endif // ENABLE(WEBGPU)

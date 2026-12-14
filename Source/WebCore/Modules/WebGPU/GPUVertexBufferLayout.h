@@ -25,6 +25,8 @@
 
 #pragma once
 
+#if ENABLE(WEBGPU)
+
 #include "GPUIntegralTypes.h"
 #include "GPUVertexAttribute.h"
 #include "GPUVertexStepMode.h"
@@ -54,3 +56,5 @@ struct GPUVertexBufferLayout {
 };
 
 }
+
+#endif // ENABLE(WEBGPU)

@@ -26,7 +26,7 @@
 #include "config.h"
 #include "RemoteDevice.h"
 
-#if ENABLE(GPU_PROCESS)
+#if ENABLE(GPU_PROCESS) && ENABLE(WEBGPU)
 
 #include "Logging.h"
 #include "RemoteBindGroup.h"
@@ -610,4 +610,4 @@ void RemoteDevice::setLabel(String&& label)
 #undef MESSAGE_CHECK
 #undef MESSAGE_CHECK_COMPLETION
 
-#endif // ENABLE(GPU_PROCESS)
+#endif // ENABLE(GPU_PROCESS) && ENABLE(WEBGPU)

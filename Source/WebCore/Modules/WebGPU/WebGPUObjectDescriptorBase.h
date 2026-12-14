@@ -25,6 +25,8 @@
 
 #pragma once
 
+#if ENABLE(WEBGPU)
+
 #include <wtf/text/WTFString.h>
 
 namespace WebCore {
@@ -34,3 +36,5 @@ struct WebGPUObjectDescriptorBase {
 };
 
 } // namespace WebCore
+
+#endif // ENABLE(WEBGPU)

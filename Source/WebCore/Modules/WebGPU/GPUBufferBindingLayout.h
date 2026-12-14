@@ -25,6 +25,8 @@
 
 #pragma once
 
+#if ENABLE(WEBGPU)
+
 #include "GPUBufferBindingType.h"
 #include "GPUIntegralTypes.h"
 #include <WebCore/WebGPUCppAPI.h>
@@ -50,3 +52,5 @@ struct GPUBufferBindingLayout {
 };
 
 }
+
+#endif // ENABLE(WEBGPU)

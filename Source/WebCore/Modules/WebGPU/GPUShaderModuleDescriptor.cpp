@@ -26,6 +26,8 @@
 #include "config.h"
 #include "GPUShaderModuleDescriptor.h"
 
+#if ENABLE(WEBGPU)
+
 #include <wtf/Borrow.h>
 #include <wtf/JSONValues.h>
 
@@ -44,3 +46,5 @@ Ref<JSON::Object> GPUShaderModuleDescriptor::toJSON() const
 }
 
 } // namespace WebCore
+
+#endif // ENABLE(WEBGPU)

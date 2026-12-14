@@ -25,6 +25,8 @@
 
 #pragma once
 
+#if ENABLE(WEBGPU)
+
 #include <WebCore/WebGPUCppAPI.h>
 #include <cstdint>
 #include <wtf/text/WTFString.h>
@@ -577,3 +579,5 @@ inline String convertToString(GPUTextureFormat textureFormat)
 }
 
 }
+
+#endif // ENABLE(WEBGPU)

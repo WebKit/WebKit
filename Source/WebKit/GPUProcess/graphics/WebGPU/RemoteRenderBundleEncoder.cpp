@@ -26,7 +26,7 @@
 #include "config.h"
 #include "RemoteRenderBundleEncoder.h"
 
-#if ENABLE(GPU_PROCESS)
+#if ENABLE(GPU_PROCESS) && ENABLE(WEBGPU)
 
 #include "GPUConnectionToWebProcess.h"
 #include "Logging.h"
@@ -195,4 +195,4 @@ void RemoteRenderBundleEncoder::setLabel(String&& label)
 
 #undef MESSAGE_CHECK
 
-#endif // ENABLE(GPU_PROCESS)
+#endif // ENABLE(GPU_PROCESS) && ENABLE(WEBGPU)

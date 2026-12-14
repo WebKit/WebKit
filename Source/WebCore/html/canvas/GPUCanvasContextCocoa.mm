@@ -26,6 +26,8 @@
 #include "config.h"
 #include "GPUCanvasContextCocoa.h"
 
+#if ENABLE(WEBGPU)
+
 #include "Chrome.h"
 #include "ChromeClient.h"
 #include "ColorSpace.h"
@@ -922,3 +924,5 @@ void GPUCanvasContextCocoa::updateMemoryCost() const
 
 
 } // namespace WebCore
+
+#endif // ENABLE(WEBGPU)

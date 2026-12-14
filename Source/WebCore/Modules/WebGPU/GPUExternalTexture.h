@@ -25,6 +25,8 @@
 
 #pragma once
 
+#if ENABLE(WEBGPU)
+
 #include "EventTarget.h"
 #include "PredefinedColorSpace.h"
 #include <WebCore/WebGPUCppAPI.h>
@@ -84,3 +86,5 @@ private:
 };
 
 }
+
+#endif // ENABLE(WEBGPU)

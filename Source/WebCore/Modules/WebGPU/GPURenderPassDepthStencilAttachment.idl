@@ -29,6 +29,7 @@
 typedef [EnforceRange] unsigned long GPUStencilValue;
 
 [
+    Conditional=WEBGPU,
     EnabledBySetting=WebGPUEnabled,
 ] dictionary GPURenderPassDepthStencilAttachment {
     required (GPUTexture or GPUTextureView) view;

@@ -22,7 +22,7 @@
 
 header: "WebGPURenderPassTimestampWrites.h"
 
-#if ENABLE(GPU_PROCESS)
+#if ENABLE(GPU_PROCESS) && ENABLE(WEBGPU)
 [AdditionalEncoder=StreamConnectionEncoder, CustomHeader] struct WebKit::WebGPU::RenderPassTimestampWrites {
     WebKit::WebGPUQuerySetIdentifier querySet
     std::optional<uint32_t> beginningOfPassWriteIndex;

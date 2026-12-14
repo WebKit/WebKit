@@ -25,6 +25,8 @@
 
 #pragma once
 
+#if ENABLE(WEBGPU)
+
 #include <WebCore/WebGPUCppAPI.h>
 #include <wtf/Ref.h>
 #include <wtf/WeakRef.h>
@@ -36,3 +38,5 @@ struct WebGPUShaderModuleCompilationHint {
 };
 
 } // namespace WebCore
+
+#endif // ENABLE(WEBGPU)

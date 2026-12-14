@@ -26,6 +26,8 @@
 #include "config.h"
 #include "GPURenderBundleEncoder.h"
 
+#if ENABLE(WEBGPU)
+
 #include "ExceptionOr.h"
 #include "GPUBindGroup.h"
 #include "GPUBuffer.h"
@@ -191,3 +193,5 @@ ExceptionOr<Ref<GPURenderBundle>> GPURenderBundleEncoder::finish(const std::opti
 }
 
 }
+
+#endif // ENABLE(WEBGPU)

@@ -25,6 +25,8 @@
 
 #pragma once
 
+#if ENABLE(WEBGPU)
+
 #include "GPUError.h"
 #include "WebGPUValidationError.h"
 #include <wtf/Ref.h>
@@ -63,3 +65,5 @@ private:
 };
 
 }
+
+#endif // ENABLE(WEBGPU)

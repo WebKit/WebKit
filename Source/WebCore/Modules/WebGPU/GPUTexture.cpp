@@ -26,6 +26,8 @@
 #include "config.h"
 #include "GPUTexture.h"
 
+#if ENABLE(WEBGPU)
+
 #include "ExceptionOr.h"
 #include "GPUDevice.h"
 #include "GPUTextureDescriptor.h"
@@ -646,3 +648,5 @@ size_t GPUTexture::estimatedMemoryCost() const
 }
 
 }
+
+#endif // ENABLE(WEBGPU)

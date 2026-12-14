@@ -26,6 +26,8 @@
 #include "config.h"
 #include "GPUExtent3DDict.h"
 
+#if ENABLE(WEBGPU)
+
 #include <wtf/JSONValues.h>
 
 namespace WebCore {
@@ -55,3 +57,5 @@ Ref<JSON::Value> toJSON(const GPUExtent3D& extent)
 }
 
 } // namespace WebCore
+
+#endif // ENABLE(WEBGPU)

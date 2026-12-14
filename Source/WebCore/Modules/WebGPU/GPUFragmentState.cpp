@@ -26,6 +26,8 @@
 #include "config.h"
 #include "GPUFragmentState.h"
 
+#if ENABLE(WEBGPU)
+
 #include <wtf/Borrow.h>
 #include <wtf/JSONValues.h>
 
@@ -46,3 +48,5 @@ Ref<JSON::Object> GPUFragmentState::toJSON() const
 }
 
 } // namespace WebCore
+
+#endif // ENABLE(WEBGPU)

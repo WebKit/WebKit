@@ -26,7 +26,7 @@
 #include "config.h"
 #include "RemoteDeviceProxy.h"
 
-#if ENABLE(GPU_PROCESS)
+#if ENABLE(GPU_PROCESS) && ENABLE(WEBGPU)
 
 #include "RemoteBindGroupLayoutProxy.h"
 #include "RemoteBindGroupProxy.h"
@@ -669,4 +669,4 @@ void RemoteDeviceProxy::generateAValidationError(String&& message)
 
 } // namespace WebKit::WebGPU
 
-#endif // ENABLE(GPU_PROCESS)
+#endif // ENABLE(GPU_PROCESS) && ENABLE(WEBGPU)

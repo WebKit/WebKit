@@ -26,6 +26,8 @@
 #include "config.h"
 #include "GPUBuffer.h"
 
+#if ENABLE(WEBGPU)
+
 #include "EventLoop.h"
 #include "GPUDevice.h"
 #include "JSDOMConvertNull.h"
@@ -294,3 +296,5 @@ void GPUBuffer::destroy(ScriptExecutionContext& scriptExecutionContext)
 }
 
 }
+
+#endif // ENABLE(WEBGPU)

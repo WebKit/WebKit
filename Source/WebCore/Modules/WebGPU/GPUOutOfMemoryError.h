@@ -25,6 +25,8 @@
 
 #pragma once
 
+#if ENABLE(WEBGPU)
+
 #include "GPUError.h"
 #include "WebGPUOutOfMemoryError.h"
 #include <wtf/RefCounted.h>
@@ -67,3 +69,5 @@ private:
 };
 
 }
+
+#endif // ENABLE(WEBGPU)

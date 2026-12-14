@@ -823,9 +823,10 @@ sub getInterfaceExtendedAttributesFromIDL
     my $extendedAttributes = {};
     if ($fileContents =~ /\[(.*)\]\s+(callback interface|interface|namespace)\s+(\w+)/gs) {
         my $parameters = $1;
-        if (index($parameters, '}') != -1) {
-            # In case we have a declaration like a dictionary with extended attributes defined before the interface.
-            $parameters = (split '}', $1)[-1];
+        if ($parameters =~ /[};]/) {
+            # In case we have a declaration like a dictionary, or a typedef with extended attributes like
+            # `typedef [EnforceRange] unsigned long GPUSize32;`, before the interface.
+            $parameters = (split /[};]/, $parameters)[-1];
             $parameters = substr($parameters, index($parameters, '[') + 1);
         }
         my @parts = split(m/,(?![^()]*\))/, $parameters);

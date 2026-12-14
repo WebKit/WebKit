@@ -25,6 +25,8 @@
 
 #pragma once
 
+#if ENABLE(WEBGPU)
+
 #include "GPUComputePassTimestampWrites.h"
 #include "GPUObjectDescriptorBase.h"
 #include <WebCore/WebGPUCppAPI.h>
@@ -46,3 +48,5 @@ struct GPUComputePassDescriptor : public GPUObjectDescriptorBase {
 };
 
 }
+
+#endif // ENABLE(WEBGPU)

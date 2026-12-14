@@ -26,7 +26,7 @@
 #include "config.h"
 #include "RemoteXRViewProxy.h"
 
-#if ENABLE(GPU_PROCESS)
+#if ENABLE(GPU_PROCESS) && ENABLE(WEBGPU)
 
 #include "RemoteGPUProxy.h"
 #include "RemoteXRViewMessages.h"
@@ -57,4 +57,4 @@ bool RemoteXRViewProxy::isValid() const
 
 } // namespace WebKit::WebGPU
 
-#endif // ENABLE(GPU_PROCESS)
+#endif // ENABLE(GPU_PROCESS) && ENABLE(WEBGPU)

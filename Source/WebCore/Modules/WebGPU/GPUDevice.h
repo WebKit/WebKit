@@ -25,6 +25,8 @@
 
 #pragma once
 
+#if ENABLE(WEBGPU)
+
 #include "ActiveDOMObject.h"
 #include "EventTarget.h"
 #include "EventTargetInterfaces.h"
@@ -242,3 +244,5 @@ private:
 } // namespace WebCore
 
 SPECIALIZE_TYPE_TRAITS_EVENTTARGET(GPUDevice)
+
+#endif // ENABLE(WEBGPU)

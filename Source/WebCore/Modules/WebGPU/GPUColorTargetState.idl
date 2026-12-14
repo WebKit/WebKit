@@ -29,6 +29,7 @@ typedef [EnforceRange] unsigned long GPUColorWriteFlags;
 // https://gpuweb.github.io/gpuweb/#dictdef-gpucolortargetstate
 
 [
+    Conditional=WEBGPU,
     EnabledBySetting=WebGPUEnabled,
 ] dictionary GPUColorTargetState {
     required GPUTextureFormat format;

@@ -25,6 +25,8 @@
 
 #pragma once
 
+#if ENABLE(WEBGPU)
+
 #include <WebCore/WebGPUCppAPI.h>
 #include <cstdint>
 
@@ -56,3 +58,5 @@ inline ::WebGPU::TextureSampleType convertToBacking(GPUTextureSampleType texture
 }
 
 }
+
+#endif // ENABLE(WEBGPU)

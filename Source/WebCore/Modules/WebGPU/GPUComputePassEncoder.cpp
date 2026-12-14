@@ -26,6 +26,8 @@
 #include "config.h"
 #include "GPUComputePassEncoder.h"
 
+#if ENABLE(WEBGPU)
+
 #include "ExceptionOr.h"
 #include "GPUBindGroup.h"
 #include "GPUBuffer.h"
@@ -148,3 +150,5 @@ void GPUComputePassEncoder::insertDebugMarker(String&& markerLabel)
 }
 
 }
+
+#endif // ENABLE(WEBGPU)

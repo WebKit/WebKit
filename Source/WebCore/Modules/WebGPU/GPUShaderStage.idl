@@ -27,6 +27,7 @@
 
 typedef [EnforceRange] unsigned long GPUShaderStageFlags;
 [
+    Conditional=WEBGPU,
     EnabledBySetting=WebGPUEnabled,
     Exposed=(Window,Worker),
     SecureContext

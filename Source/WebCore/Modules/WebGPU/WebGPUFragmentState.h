@@ -25,6 +25,8 @@
 
 #pragma once
 
+#if ENABLE(WEBGPU)
+
 #include <WebCore/WebGPUColorTargetState.h>
 #include <WebCore/WebGPUProgrammableStage.h>
 #include <optional>
@@ -37,3 +39,5 @@ struct WebGPUFragmentState : public WebGPUProgrammableStage {
 };
 
 } // namespace WebCore
+
+#endif // ENABLE(WEBGPU)

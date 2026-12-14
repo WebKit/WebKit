@@ -26,6 +26,8 @@
 #include "config.h"
 #include "GPUQuerySetDescriptor.h"
 
+#if ENABLE(WEBGPU)
+
 #include "JSGPUQueryType.h"
 #include <wtf/JSONValues.h>
 
@@ -40,3 +42,5 @@ Ref<JSON::Object> GPUQuerySetDescriptor::toJSON() const
 }
 
 } // namespace WebCore
+
+#endif // ENABLE(WEBGPU)

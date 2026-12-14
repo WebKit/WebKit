@@ -25,6 +25,8 @@
 
 #pragma once
 
+#if ENABLE(WEBGPU)
+
 #include "GPUObjectDescriptorBase.h"
 #include "HTMLVideoElement.h"
 #include "PredefinedColorSpace.h"
@@ -142,3 +144,5 @@ struct GPUExternalTextureDescriptor : public GPUObjectDescriptorBase {
 };
 
 }
+
+#endif // ENABLE(WEBGPU)

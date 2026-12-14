@@ -26,6 +26,8 @@
 #include "config.h"
 #include "GPUColorTargetState.h"
 
+#if ENABLE(WEBGPU)
+
 #include "JSGPUTextureFormat.h"
 #include <wtf/JSONValues.h>
 
@@ -42,3 +44,5 @@ Ref<JSON::Object> GPUColorTargetState::toJSON() const
 }
 
 } // namespace WebCore
+
+#endif // ENABLE(WEBGPU)

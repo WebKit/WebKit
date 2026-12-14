@@ -25,6 +25,8 @@
 
 #pragma once
 
+#if ENABLE(WEBGPU)
+
 #include "GPURenderPassLayout.h"
 #include "WebGPURenderBundleEncoderDescriptor.h"
 #include <wtf/Forward.h>
@@ -57,3 +59,5 @@ struct GPURenderBundleEncoderDescriptor : public GPURenderPassLayout {
 };
 
 }
+
+#endif // ENABLE(WEBGPU)

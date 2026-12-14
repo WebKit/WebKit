@@ -26,6 +26,8 @@
 #include "config.h"
 #include "GPUVertexAttribute.h"
 
+#if ENABLE(WEBGPU)
+
 #include "JSGPUVertexFormat.h"
 #include <wtf/JSONValues.h>
 
@@ -41,3 +43,5 @@ Ref<JSON::Object> GPUVertexAttribute::toJSON() const
 }
 
 } // namespace WebCore
+
+#endif // ENABLE(WEBGPU)

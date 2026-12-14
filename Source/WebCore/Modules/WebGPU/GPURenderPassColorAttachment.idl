@@ -30,6 +30,7 @@ typedef (sequence<double> or GPUColorDict) GPUColor;
 typedef [EnforceRange] unsigned long GPUIntegerCoordinate;
 
 [
+    Conditional=WEBGPU,
     EnabledBySetting=WebGPUEnabled,
 ] dictionary GPURenderPassColorAttachment {
     required (GPUTexture or GPUTextureView) view;

@@ -25,6 +25,8 @@
 
 #pragma once
 
+#if ENABLE(WEBGPU)
+
 #include "WebGPUObjectDescriptorBase.h"
 #include <wtf/Forward.h>
 #include <wtf/text/WTFString.h>
@@ -43,3 +45,5 @@ struct GPUObjectDescriptorBase {
 };
 
 }
+
+#endif // ENABLE(WEBGPU)

@@ -25,7 +25,7 @@
 
 #pragma once
 
-#if ENABLE(GPU_PROCESS)
+#if ENABLE(GPU_PROCESS) && ENABLE(WEBGPU)
 
 #include "WebGPUImageCopyTexture.h"
 #include <WebCore/WebGPUPredefinedColorSpace.h>
@@ -41,4 +41,4 @@ struct ImageCopyTextureTagged : public ImageCopyTexture {
 
 } // namespace WebKit::WebGPU
 
-#endif // ENABLE(GPU_PROCESS)
+#endif // ENABLE(GPU_PROCESS) && ENABLE(WEBGPU)

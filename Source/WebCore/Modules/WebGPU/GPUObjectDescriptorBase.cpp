@@ -26,6 +26,8 @@
 #include "config.h"
 #include "GPUObjectDescriptorBase.h"
 
+#if ENABLE(WEBGPU)
+
 #include <wtf/JSONValues.h>
 
 namespace WebCore {
@@ -39,3 +41,5 @@ Ref<JSON::Object> GPUObjectDescriptorBase::toJSON() const
 }
 
 } // namespace WebCore
+
+#endif // ENABLE(WEBGPU)

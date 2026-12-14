@@ -25,6 +25,8 @@
 
 #pragma once
 
+#if ENABLE(WEBGPU)
+
 #include "GPUBufferBinding.h"
 #include "GPUExternalTexture.h"
 #include "GPUIntegralTypes.h"
@@ -267,3 +269,5 @@ struct GPUBindGroupEntry {
 };
 
 }
+
+#endif // ENABLE(WEBGPU)

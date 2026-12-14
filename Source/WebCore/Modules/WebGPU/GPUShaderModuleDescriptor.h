@@ -25,6 +25,8 @@
 
 #pragma once
 
+#if ENABLE(WEBGPU)
+
 #include "GPUObjectDescriptorBase.h"
 #include "GPUShaderModuleCompilationHint.h"
 #include "WebGPUShaderModuleDescriptor.h"
@@ -55,3 +57,5 @@ struct GPUShaderModuleDescriptor : public GPUObjectDescriptorBase {
 };
 
 }
+
+#endif // ENABLE(WEBGPU)

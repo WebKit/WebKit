@@ -25,6 +25,8 @@
 
 #pragma once
 
+#if ENABLE(WEBGPU)
+
 #include "IDLTypes.h"
 #include "JSDOMSetLike.h"
 #include "WebGPUSupportedFeatures.h"
@@ -58,3 +60,5 @@ private:
 };
 
 }
+
+#endif // ENABLE(WEBGPU)

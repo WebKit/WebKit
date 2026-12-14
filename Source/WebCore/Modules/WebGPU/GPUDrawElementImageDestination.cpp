@@ -26,6 +26,8 @@
 #include "config.h"
 #include "GPUDrawElementImageDestination.h"
 
+#if ENABLE(WEBGPU)
+
 #include <wtf/JSONValues.h>
 
 namespace WebCore {
@@ -39,3 +41,5 @@ Ref<JSON::Object> GPUDrawElementImageDestination::toJSON() const
 }
 
 } // namespace WebCore
+
+#endif // ENABLE(WEBGPU)

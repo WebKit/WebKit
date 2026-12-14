@@ -26,6 +26,8 @@
 #include "config.h"
 #include "GPUExternalTexture.h"
 
+#if ENABLE(WEBGPU)
+
 #include "GPUDevice.h"
 
 namespace WebCore {
@@ -79,3 +81,5 @@ void GPUExternalTexture::undestroy()
 }
 
 }
+
+#endif // ENABLE(WEBGPU)

@@ -25,6 +25,8 @@
 
 #pragma once
 
+#if ENABLE(WEBGPU)
+
 #include <WebCore/WebGPUCppAPI.h>
 #include <optional>
 
@@ -48,3 +50,5 @@ struct WebGPUDepthStencilState {
 };
 
 } // namespace WebCore
+
+#endif // ENABLE(WEBGPU)

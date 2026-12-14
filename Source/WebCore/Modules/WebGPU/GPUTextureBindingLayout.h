@@ -25,6 +25,8 @@
 
 #pragma once
 
+#if ENABLE(WEBGPU)
+
 #include "GPUTextureSampleType.h"
 #include "GPUTextureViewDimension.h"
 #include <WebCore/WebGPUCppAPI.h>
@@ -50,3 +52,5 @@ struct GPUTextureBindingLayout {
 };
 
 }
+
+#endif // ENABLE(WEBGPU)

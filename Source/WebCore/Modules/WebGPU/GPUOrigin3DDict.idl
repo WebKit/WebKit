@@ -29,6 +29,7 @@
 typedef [EnforceRange] unsigned long GPUIntegerCoordinate;
 
 [
+    Conditional=WEBGPU,
     EnabledBySetting=WebGPUEnabled,
 ] dictionary GPUOrigin3DDict {
     GPUIntegerCoordinate x = 0;

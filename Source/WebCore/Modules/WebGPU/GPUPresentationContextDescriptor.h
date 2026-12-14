@@ -25,6 +25,8 @@
 
 #pragma once
 
+#if ENABLE(WEBGPU)
+
 #include "GPUCompositorIntegration.h"
 #include "WebGPUPresentationContextDescriptor.h"
 
@@ -42,3 +44,5 @@ struct GPUPresentationContextDescriptor {
 };
 
 }
+
+#endif // ENABLE(WEBGPU)

@@ -27,7 +27,7 @@
 #include "RemoteMeshProxy.h"
 #include <wtf/Borrow.h>
 
-#if ENABLE(GPU_PROCESS)
+#if ENABLE(GPU_PROCESS) && ENABLE(WEBGPU)
 
 #include "ModelConvertToBackingContext.h"
 #include "RemoteMeshMessages.h"
@@ -1010,4 +1010,4 @@ void RemoteMeshProxy::setRotation(float yaw, float pitch, float roll)
 
 }
 
-#endif // ENABLE(GPU_PROCESS)
+#endif // ENABLE(GPU_PROCESS) && ENABLE(WEBGPU)

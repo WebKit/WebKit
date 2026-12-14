@@ -26,6 +26,8 @@
 #include "config.h"
 #include "GPUTextureBindingLayout.h"
 
+#if ENABLE(WEBGPU)
+
 #include "JSGPUTextureSampleType.h"
 #include "JSGPUTextureViewDimension.h"
 #include <wtf/JSONValues.h>
@@ -42,3 +44,5 @@ Ref<JSON::Object> GPUTextureBindingLayout::toJSON() const
 }
 
 } // namespace WebCore
+
+#endif // ENABLE(WEBGPU)

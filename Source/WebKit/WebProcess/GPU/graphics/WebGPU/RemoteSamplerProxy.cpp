@@ -26,7 +26,7 @@
 #include "config.h"
 #include "RemoteSamplerProxy.h"
 
-#if ENABLE(GPU_PROCESS)
+#if ENABLE(GPU_PROCESS) && ENABLE(WEBGPU)
 
 #include "RemoteSamplerMessages.h"
 #include <wtf/TZoneMallocInlines.h>
@@ -61,4 +61,4 @@ bool RemoteSamplerProxy::isValid() const
 
 } // namespace WebKit::WebGPU
 
-#endif // ENABLE(GPU_PROCESS)
+#endif // ENABLE(GPU_PROCESS) && ENABLE(WEBGPU)

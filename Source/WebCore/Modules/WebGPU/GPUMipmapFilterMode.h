@@ -25,6 +25,8 @@
 
 #pragma once
 
+#if ENABLE(WEBGPU)
+
 #include <WebCore/WebGPUCppAPI.h>
 #include <cstdint>
 
@@ -47,3 +49,5 @@ inline ::WebGPU::MipmapFilterMode convertToBacking(GPUMipmapFilterMode filterMod
 }
 
 }
+
+#endif // ENABLE(WEBGPU)

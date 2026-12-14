@@ -32,6 +32,7 @@ typedef [EnforceRange] unsigned long long GPUSize64;
 // FIXME: This has been rename to `GPUTexelCopyBufferLayout`
 // https://gpuweb.github.io/gpuweb/#gputexelcopybufferlayout
 [
+    Conditional=WEBGPU,
     EnabledBySetting=WebGPUEnabled,
 ] dictionary GPUImageDataLayout {
     GPUSize64 offset = 0;

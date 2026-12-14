@@ -25,6 +25,8 @@
 
 #pragma once
 
+#if ENABLE(WEBGPU)
+
 namespace WebCore {
 
 enum class GPUPipelineErrorReason {
@@ -34,3 +36,4 @@ enum class GPUPipelineErrorReason {
 
 } // namespace WebCore
 
+#endif // ENABLE(WEBGPU)

@@ -25,6 +25,8 @@
 
 #pragma once
 
+#if ENABLE(WEBGPU)
+
 #include "GPUStorageTextureAccess.h"
 #include "GPUTextureFormat.h"
 #include "GPUTextureViewDimension.h"
@@ -51,3 +53,5 @@ struct GPUStorageTextureBindingLayout {
 };
 
 }
+
+#endif // ENABLE(WEBGPU)

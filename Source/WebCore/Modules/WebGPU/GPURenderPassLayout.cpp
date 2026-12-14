@@ -26,6 +26,8 @@
 #include "config.h"
 #include "GPURenderPassLayout.h"
 
+#if ENABLE(WEBGPU)
+
 #include "JSGPUTextureFormat.h"
 #include <wtf/Borrow.h>
 #include <wtf/JSONValues.h>
@@ -50,3 +52,5 @@ Ref<JSON::Object> GPURenderPassLayout::toJSON() const
 }
 
 } // namespace WebCore
+
+#endif // ENABLE(WEBGPU)

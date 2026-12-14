@@ -26,6 +26,7 @@
 // https://gpuweb.github.io/gpuweb/#gpupipelineerrorreason
 
 [
+    Conditional=WEBGPU,
     EnabledBySetting=WebGPUEnabled
 ] enum GPUPipelineErrorReason {
     "validation",

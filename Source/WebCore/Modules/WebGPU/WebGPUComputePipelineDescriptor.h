@@ -25,6 +25,8 @@
 
 #pragma once
 
+#if ENABLE(WEBGPU)
+
 #include <WebCore/WebGPUPipelineDescriptorBase.h>
 #include <WebCore/WebGPUProgrammableStage.h>
 
@@ -35,3 +37,5 @@ struct WebGPUComputePipelineDescriptor : public WebGPUPipelineDescriptorBase {
 };
 
 } // namespace WebCore
+
+#endif // ENABLE(WEBGPU)

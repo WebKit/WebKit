@@ -27,20 +27,6 @@
 #include "config.h"
 #include "InspectorCanvasArguments.h"
 
-#include "GPUBindGroupDescriptor.h"
-#include "GPUComputePassDescriptor.h"
-#include "GPUComputePipelineDescriptor.h"
-#include "GPUDrawElementImageDestination.h"
-#include "GPUDrawElementImageSource.h"
-#include "GPUExternalTextureDescriptor.h"
-#include "GPUImageCopyBuffer.h"
-#include "GPUImageCopyExternalImage.h"
-#include "GPUImageCopyTexture.h"
-#include "GPUImageCopyTextureTagged.h"
-#include "GPUPipelineLayoutDescriptor.h"
-#include "GPURenderPassDescriptor.h"
-#include "GPURenderPipelineDescriptor.h"
-#include "GPUShaderModuleDescriptor.h"
 #include "Path2D.h"
 #include "UpdateElementGeometryOptions.h"
 #include "WebGLBuffer.h"
@@ -60,10 +46,28 @@
 #include "WebGLVertexArrayObject.h"
 #include "WebGLVertexArrayObjectOES.h"
 
+#if ENABLE(WEBGPU)
+#include "GPUBindGroupDescriptor.h"
+#include "GPUComputePassDescriptor.h"
+#include "GPUComputePipelineDescriptor.h"
+#include "GPUDrawElementImageDestination.h"
+#include "GPUDrawElementImageSource.h"
+#include "GPUExternalTextureDescriptor.h"
+#include "GPUImageCopyBuffer.h"
+#include "GPUImageCopyExternalImage.h"
+#include "GPUImageCopyTexture.h"
+#include "GPUImageCopyTextureTagged.h"
+#include "GPUPipelineLayoutDescriptor.h"
+#include "GPURenderPassDescriptor.h"
+#include "GPURenderPipelineDescriptor.h"
+#include "GPUShaderModuleDescriptor.h"
+#endif
+
 namespace WebCore {
 
 // MARK: - Helpers
 
+#if ENABLE(WEBGPU)
 static Ref<JSON::ArrayOf<JSON::Value>> process(const InspectorCanvasProcessedArgument& processed)
 {
     auto reference = JSON::ArrayOf<JSON::Value>::create();
@@ -301,6 +305,7 @@ static Ref<JSON::Object> process(InspectorCanvas& inspectorCanvas, const GPURend
         object->setObject("fragment"_s, process(inspectorCanvas, *descriptor.fragment));
     return object;
 }
+#endif // ENABLE(WEBGPU)
 
 NODELETE static std::optional<InspectorCanvasProcessedArgument> processJSON(Ref<JSON::Value>&& valueIndex, RecordingSwizzleType swizzleType = RecordingSwizzleType::JSON)
 {
@@ -319,6 +324,7 @@ auto InspectorCanvasArgumentProcessor<IDLDictionary<CanvasDrawElementImageOption
     return { { JSON::Value::create(argument.preserveElementGeometry), RecordingSwizzleType::Boolean } };
 }
 
+#if ENABLE(WEBGPU)
 auto InspectorCanvasArgumentProcessor<IDLDictionary<GPUComputePassDescriptor>>::operator()(InspectorCanvas& context, const GPUComputePassDescriptor& argument) -> std::optional<InspectorCanvasProcessedArgument>
 {
     return processJSON(context.valueIndexForData(process(context, argument)->toJSONString()), RecordingSwizzleType::GPUComputePassDescriptor);
@@ -388,6 +394,8 @@ auto InspectorCanvasArgumentProcessor<IDLDictionary<GPUShaderModuleDescriptor>>:
 {
     return processJSON(context.valueIndexForData(process(context, argument)->toJSONString()), RecordingSwizzleType::GPUShaderModuleDescriptor);
 }
+#endif // ENABLE(WEBGPU)
+
 
 auto InspectorCanvasArgumentProcessor<IDLDictionary<DOMMatrix2DInit>>::operator()(InspectorCanvas&, const DOMMatrix2DInit& argument) -> std::optional<InspectorCanvasProcessedArgument>
 {

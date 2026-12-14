@@ -25,6 +25,8 @@
 
 #pragma once
 
+#if ENABLE(WEBGPU)
+
 #include <WebCore/WebGPUCppAPI.h>
 #include <cstdint>
 
@@ -59,3 +61,5 @@ inline ::WebGPU::TextureViewDimension convertToBacking(GPUTextureViewDimension t
 }
 
 }
+
+#endif // ENABLE(WEBGPU)

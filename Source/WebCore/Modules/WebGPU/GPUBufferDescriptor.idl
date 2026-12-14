@@ -30,6 +30,7 @@ typedef [EnforceRange] unsigned long long GPUSize64;
 typedef [EnforceRange] unsigned long GPUBufferUsageFlags;
 
 [
+    Conditional=WEBGPU,
     EnabledBySetting=WebGPUEnabled,
 ] dictionary GPUBufferDescriptor : GPUObjectDescriptorBase {
     required GPUSize64 size;

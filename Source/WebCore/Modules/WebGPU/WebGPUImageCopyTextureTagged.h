@@ -25,6 +25,8 @@
 
 #pragma once
 
+#if ENABLE(WEBGPU)
+
 #include <WebCore/WebGPUCppAPI.h>
 #include <WebCore/WebGPUPredefinedColorSpace.h>
 
@@ -37,3 +39,5 @@ struct WebGPUImageCopyTextureTagged : public ::WebGPU::TexelCopyTextureInfo {
 };
 
 } // namespace WebCore
+
+#endif // ENABLE(WEBGPU)

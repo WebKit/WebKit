@@ -26,6 +26,8 @@
 #include "config.h"
 #include "GPUTextureView.h"
 
+#if ENABLE(WEBGPU)
+
 #include "GPUDevice.h"
 #include "GPUTexture.h"
 
@@ -62,3 +64,5 @@ void GPUTextureView::setLabel(String&& label)
 }
 
 }
+
+#endif // ENABLE(WEBGPU)

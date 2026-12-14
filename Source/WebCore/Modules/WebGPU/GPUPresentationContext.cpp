@@ -26,6 +26,8 @@
 #include "config.h"
 #include "GPUPresentationContext.h"
 
+#if ENABLE(WEBGPU)
+
 #include "GPUCanvasConfiguration.h"
 #include "GPUDevice.h"
 #include "GPUTexture.h"
@@ -91,3 +93,5 @@ void GPUPresentationContext::renderBufferWasReplaced(uint32_t frameIndex)
 }
 
 } // namespace WebCore
+
+#endif // ENABLE(WEBGPU)

@@ -25,6 +25,8 @@
 
 #pragma once
 
+#if ENABLE(WEBGPU)
+
 #include <WebCore/WebGPUCppAPI.h>
 #include <cstdint>
 
@@ -50,3 +52,5 @@ inline ::WebGPU::TextureAspect convertToBacking(GPUTextureAspect textureAspect)
 }
 
 }
+
+#endif // ENABLE(WEBGPU)

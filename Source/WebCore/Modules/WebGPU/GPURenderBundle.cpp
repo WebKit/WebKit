@@ -26,6 +26,8 @@
 #include "config.h"
 #include "GPURenderBundle.h"
 
+#if ENABLE(WEBGPU)
+
 #include "GPUDevice.h"
 #include "GPURenderBundleEncoder.h"
 
@@ -61,3 +63,5 @@ void GPURenderBundle::setLabel(String&& label)
 }
 
 }
+
+#endif // ENABLE(WEBGPU)

@@ -26,6 +26,8 @@
 #include "config.h"
 #include "GPUPipelineError.h"
 
+#if ENABLE(WEBGPU)
+
 namespace WebCore {
 
 GPUPipelineError::GPUPipelineError(String&& message, GPUPipelineErrorInit reason)
@@ -35,3 +37,5 @@ GPUPipelineError::GPUPipelineError(String&& message, GPUPipelineErrorInit reason
 }
 
 }
+
+#endif // ENABLE(WEBGPU)

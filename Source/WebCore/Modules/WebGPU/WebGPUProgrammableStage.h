@@ -25,6 +25,8 @@
 
 #pragma once
 
+#if ENABLE(WEBGPU)
+
 #include <WebCore/WebGPUCppAPI.h>
 #include <wtf/KeyValuePair.h>
 #include <wtf/Ref.h>
@@ -42,3 +44,5 @@ struct WebGPUProgrammableStage {
 };
 
 } // namespace WebCore
+
+#endif // ENABLE(WEBGPU)

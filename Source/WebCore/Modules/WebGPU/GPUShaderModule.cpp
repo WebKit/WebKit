@@ -26,6 +26,8 @@
 #include "config.h"
 #include "GPUShaderModule.h"
 
+#if ENABLE(WEBGPU)
+
 #include "EventLoop.h"
 #include "GPUDevice.h"
 #include "JSDOMConvertInterface.h"
@@ -77,3 +79,5 @@ void GPUShaderModule::getCompilationInfo(ScriptExecutionContext& scriptExecution
 }
 
 }
+
+#endif // ENABLE(WEBGPU)

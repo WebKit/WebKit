@@ -25,6 +25,8 @@
 
 #pragma once
 
+#if ENABLE(WEBGPU)
+
 #include "IDLTypes.h"
 #include "JSDOMSetLike.h"
 #include <wtf/RefCounted.h>
@@ -47,3 +49,5 @@ private:
 };
 
 }
+
+#endif // ENABLE(WEBGPU)

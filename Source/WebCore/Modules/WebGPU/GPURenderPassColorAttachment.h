@@ -25,6 +25,8 @@
 
 #pragma once
 
+#if ENABLE(WEBGPU)
+
 #include "GPUColorDict.h"
 #include "GPUIntegralTypes.h"
 #include "GPULoadOp.h"
@@ -89,3 +91,5 @@ struct GPURenderPassColorAttachment {
 };
 
 }
+
+#endif // ENABLE(WEBGPU)

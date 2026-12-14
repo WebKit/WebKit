@@ -66,13 +66,17 @@ template<typename> struct InspectorCanvasArgumentProcessor;
 class InspectorCanvas final : public RefCountedAndCanMakeWeakPtr<InspectorCanvas> {
 public:
     NODELETE static Ref<InspectorCanvas> create(CanvasRenderingContext&);
+#if ENABLE(WEBGPU)
     NODELETE static Ref<InspectorCanvas> create(GPUDevice&);
+#endif
     ~InspectorCanvas();
 
     const String& identifier() const LIFETIME_BOUND { return m_identifier; }
 
     NODELETE CanvasRenderingContext* canvasContext() const;
+#if ENABLE(WEBGPU)
     NODELETE GPUDevice* deviceContext() const;
+#endif
 
     HashSet<HTMLCanvasElement*> canvasElements() const;
 
@@ -123,7 +127,9 @@ private:
     template<typename> friend struct InspectorCanvasArgumentProcessor;
 
     explicit InspectorCanvas(CanvasRenderingContext&);
+#if ENABLE(WEBGPU)
     explicit InspectorCanvas(GPUDevice&);
+#endif
 
     void appendActionSnapshotIfNeeded();
     void recordAction(String&&, InspectorCanvasProcessedArguments&&, RefPtr<JSON::ArrayOf<int>> receiver);
@@ -161,9 +167,12 @@ private:
     String m_identifier;
 
     Variant<
-        WeakRef<CanvasRenderingContext>,
-        WeakRef<GPUDevice, WeakPtrImplWithEventTargetData>
+        WeakRef<CanvasRenderingContext>
+#if ENABLE(WEBGPU)
+        , WeakRef<GPUDevice, WeakPtrImplWithEventTargetData>
+#endif
     > m_context;
+
 
     RefPtr<Inspector::Protocol::Recording::InitialState> m_initialState;
     RefPtr<JSON::ArrayOf<Inspector::Protocol::Recording::Frame>> m_frames;

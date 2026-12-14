@@ -29,10 +29,13 @@
 
 #include "CanvasBase.h"
 #include "CanvasRenderingContext.h"
-#include "GPUDevice.h"
 #include "InspectorCanvasAgent.h"
 #include "InspectorInstrumentation.h"
 #include "InstrumentingAgents.h"
+
+#if ENABLE(WEBGPU)
+#include "GPUDevice.h"
+#endif
 
 namespace WebCore {
 
@@ -49,6 +52,7 @@ static InspectorCanvasAgent* enabledCanvasAgent(CanvasRenderingContext& canvasRe
     return agents->enabledCanvasAgent();
 }
 
+#if ENABLE(WEBGPU)
 static InspectorCanvasAgent* enabledCanvasAgent(GPUDevice& device)
 {
     ASSERT(InspectorInstrumentationPublic::hasFrontends());
@@ -61,6 +65,7 @@ static InspectorCanvasAgent* enabledCanvasAgent(GPUDevice& device)
     ASSERT(agents->enabledCanvasAgent());
     return agents->enabledCanvasAgent();
 }
+#endif // ENABLE(WEBGPU)
 
 RefPtr<InspectorCanvas> InspectorCanvasCallTracer::enabledInspectorCanvas(CanvasRenderingContext& canvasRenderingContext)
 {
@@ -70,6 +75,7 @@ RefPtr<InspectorCanvas> InspectorCanvasCallTracer::enabledInspectorCanvas(Canvas
     return canvasAgent->findInspectorCanvas(canvasRenderingContext);
 }
 
+#if ENABLE(WEBGPU)
 RefPtr<InspectorCanvas> InspectorCanvasCallTracer::enabledInspectorCanvas(GPUDevice& device)
 {
     CheckedPtr canvasAgent = enabledCanvasAgent(device);
@@ -77,6 +83,7 @@ RefPtr<InspectorCanvas> InspectorCanvasCallTracer::enabledInspectorCanvas(GPUDev
         return nullptr;
     return canvasAgent->findInspectorCanvas(device);
 }
+#endif
 
 void InspectorCanvasCallTracer::recordAction(CanvasRenderingContext& canvasRenderingContext, String&& name, InspectorCanvasProcessedArguments&& arguments)
 {
@@ -97,6 +104,7 @@ void InspectorCanvasCallTracer::recordAction(CanvasRenderingContext& canvasRende
         canvasAgent->recordAction(canvasRenderingContext, WTF::move(receiver), WTF::move(name), WTF::move(arguments));
 }
 
+#if ENABLE(WEBGPU)
 void InspectorCanvasCallTracer::recordAction(GPUDevice& device, String&& name, InspectorCanvasProcessedArguments&& arguments)
 {
     if (CheckedPtr canvasAgent = enabledCanvasAgent(device))
@@ -108,6 +116,7 @@ void InspectorCanvasCallTracer::recordAction(GPUDevice& device, ProcessedArgumen
     if (CheckedPtr canvasAgent = enabledCanvasAgent(device))
         canvasAgent->recordAction(device, WTF::move(receiver), WTF::move(name), WTF::move(arguments));
 }
+#endif // ENABLE(WEBGPU)
 
 void InspectorCanvasCallTracer::recordActionResult(CanvasRenderingContext& canvasRenderingContext, ProcessedArgument&& result)
 {
@@ -122,10 +131,13 @@ void InspectorCanvasCallTracer::recordActionResult(const CanvasBase& canvasBase,
     recordActionResult(context, WTF::move(result));
 }
 
+#if ENABLE(WEBGPU)
 void InspectorCanvasCallTracer::recordActionResult(GPUDevice& device, ProcessedArgument&& result)
 {
     if (CheckedPtr canvasAgent = enabledCanvasAgent(device))
         canvasAgent->recordActionResult(device, WTF::move(result));
 }
+#endif
+
 
 } // namespace WebCore

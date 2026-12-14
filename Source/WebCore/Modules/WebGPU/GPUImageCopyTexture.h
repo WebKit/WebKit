@@ -25,6 +25,8 @@
 
 #pragma once
 
+#if ENABLE(WEBGPU)
+
 #include "GPUIntegralTypes.h"
 #include "GPUOrigin3DDict.h"
 #include "GPUTexture.h"
@@ -56,3 +58,5 @@ struct GPUImageCopyTexture {
 };
 
 }
+
+#endif // ENABLE(WEBGPU)

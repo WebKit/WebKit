@@ -25,6 +25,8 @@
 
 #pragma once
 
+#if ENABLE(WEBGPU)
+
 #include <WebCore/WebGPUProgrammableStage.h>
 #include <WebCore/WebGPUVertexBufferLayout.h>
 #include <optional>
@@ -37,3 +39,5 @@ struct WebGPUVertexState : public WebGPUProgrammableStage {
 };
 
 } // namespace WebCore
+
+#endif // ENABLE(WEBGPU)

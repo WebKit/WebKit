@@ -25,7 +25,7 @@
 
 #pragma once
 
-#if ENABLE(GPU_PROCESS)
+#if ENABLE(GPU_PROCESS) && ENABLE(WEBGPU)
 
 #include "WebGPUPipelineDescriptorBase.h"
 #include "WebGPUProgrammableStage.h"
@@ -39,4 +39,4 @@ struct ComputePipelineDescriptor : public PipelineDescriptorBase {
 
 } // namespace WebKit::WebGPU
 
-#endif // ENABLE(GPU_PROCESS)
+#endif // ENABLE(GPU_PROCESS) && ENABLE(WEBGPU)

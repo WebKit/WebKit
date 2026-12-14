@@ -25,6 +25,8 @@
 
 #pragma once
 
+#if ENABLE(WEBGPU)
+
 #include "EventInit.h"
 #include "GPUError.h"
 #include "WebGPUError.h"
@@ -37,3 +39,5 @@ struct GPUUncapturedErrorEventInit : public EventInit {
 };
 
 }
+
+#endif // ENABLE(WEBGPU)

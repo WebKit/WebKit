@@ -26,6 +26,7 @@
 // https://gpuweb.github.io/gpuweb/#gpuuncapturederrorevent
 
 [
+    Conditional=WEBGPU,
     EnabledBySetting=WebGPUEnabled,
     Exposed=(Window,Worker),
     SecureContext

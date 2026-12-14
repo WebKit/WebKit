@@ -25,6 +25,8 @@
 
 #pragma once
 
+#if ENABLE(WEBGPU)
+
 #include "GPUSamplerBindingType.h"
 #include <WebCore/WebGPUCppAPI.h>
 #include <wtf/Forward.h>
@@ -45,3 +47,5 @@ struct GPUSamplerBindingLayout {
 };
 
 }
+
+#endif // ENABLE(WEBGPU)

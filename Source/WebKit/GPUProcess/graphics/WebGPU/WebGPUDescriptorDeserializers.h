@@ -25,7 +25,7 @@
 
 #pragma once
 
-#if ENABLE(GPU_PROCESS)
+#if ENABLE(GPU_PROCESS) && ENABLE(WEBGPU)
 
 #include "WebGPURenderPassTimestampWrites.h"
 #include <WebCore/WebGPUCppAPI.h>
@@ -135,4 +135,4 @@ std::optional<::WebGPU::VertexState> deserialize(ObjectHeap&, const VertexState&
 
 } // namespace WebKit::WebGPU
 
-#endif // ENABLE(GPU_PROCESS)
+#endif // ENABLE(GPU_PROCESS) && ENABLE(WEBGPU)

@@ -26,6 +26,8 @@
 #include "config.h"
 #include "GPUCommandBuffer.h"
 
+#if ENABLE(WEBGPU)
+
 namespace WebCore {
 
 bool GPUCommandBuffer::hasActiveInspectorCanvasCallTracer() const
@@ -61,3 +63,5 @@ void GPUCommandBuffer::setBacking(WebGPU::CommandEncoder& commandEncoder, WebGPU
 }
 
 }
+
+#endif // ENABLE(WEBGPU)

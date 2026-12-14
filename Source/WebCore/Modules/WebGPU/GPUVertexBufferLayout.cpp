@@ -26,6 +26,8 @@
 #include "config.h"
 #include "GPUVertexBufferLayout.h"
 
+#if ENABLE(WEBGPU)
+
 #include "JSGPUVertexStepMode.h"
 #include <wtf/Borrow.h>
 #include <wtf/JSONValues.h>
@@ -46,3 +48,5 @@ Ref<JSON::Object> GPUVertexBufferLayout::toJSON() const
 }
 
 } // namespace WebCore
+
+#endif // ENABLE(WEBGPU)

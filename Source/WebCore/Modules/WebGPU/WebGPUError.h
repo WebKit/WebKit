@@ -25,6 +25,8 @@
 
 #pragma once
 
+#if ENABLE(WEBGPU)
+
 #include <WebCore/WebGPUInternalError.h>
 #include <WebCore/WebGPUOutOfMemoryError.h>
 #include <WebCore/WebGPUValidationError.h>
@@ -35,3 +37,5 @@ namespace WebCore {
 using WebGPUError = Variant<Ref<WebGPUOutOfMemoryError>, Ref<WebGPUValidationError>, Ref<WebGPUInternalError>>;
 
 } // namespace WebCore
+
+#endif // ENABLE(WEBGPU)

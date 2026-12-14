@@ -25,6 +25,8 @@
 
 #pragma once
 
+#if ENABLE(WEBGPU)
+
 #include <WebCore/WebGPUCppAPI.h>
 #include <WebCore/WebGPUObjectDescriptorBase.h>
 #include <wtf/WeakPtr.h>
@@ -36,3 +38,5 @@ struct WebGPUPipelineDescriptorBase : public WebGPUObjectDescriptorBase {
 };
 
 } // namespace WebCore
+
+#endif // ENABLE(WEBGPU)

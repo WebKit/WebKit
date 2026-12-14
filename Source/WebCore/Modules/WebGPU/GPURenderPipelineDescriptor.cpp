@@ -26,6 +26,8 @@
 #include "config.h"
 #include "GPURenderPipelineDescriptor.h"
 
+#if ENABLE(WEBGPU)
+
 #include <wtf/JSONValues.h>
 
 namespace WebCore {
@@ -46,3 +48,5 @@ Ref<JSON::Object> GPURenderPipelineDescriptor::toJSON() const
 }
 
 } // namespace WebCore
+
+#endif // ENABLE(WEBGPU)

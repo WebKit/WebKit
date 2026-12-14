@@ -26,6 +26,8 @@
 #include "config.h"
 #include "GPUDevice.h"
 
+#if ENABLE(WEBGPU)
+
 #include "ContextDestructionObserverInlines.h"
 #include "DOMPromiseProxy.h"
 #include "EventLoop.h"
@@ -1204,3 +1206,5 @@ void createRenderPipelineWithPipelineLayoutFromPipelineAsync(WebGPU::Device& dev
 }
 
 }
+
+#endif // ENABLE(WEBGPU)

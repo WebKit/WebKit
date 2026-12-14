@@ -26,7 +26,7 @@
 #include "config.h"
 #include "RemoteRenderPassEncoderProxy.h"
 
-#if ENABLE(GPU_PROCESS)
+#if ENABLE(GPU_PROCESS) && ENABLE(WEBGPU)
 
 #include "RemoteRenderPassEncoderMessages.h"
 #include "WebGPUProxyIdentifiers.h"
@@ -223,4 +223,4 @@ bool RemoteRenderPassEncoderProxy::isValid() const
 
 } // namespace WebKit::WebGPU
 
-#endif // ENABLE(GPU_PROCESS)
+#endif // ENABLE(GPU_PROCESS) && ENABLE(WEBGPU)

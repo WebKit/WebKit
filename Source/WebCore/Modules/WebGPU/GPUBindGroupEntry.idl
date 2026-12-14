@@ -31,6 +31,7 @@ typedef [EnforceRange] unsigned long GPUIndex32;
 typedef (GPUSampler or GPUTexture or GPUTextureView or GPUBuffer or GPUBufferBinding or GPUExternalTexture) GPUBindingResource;
 
 [
+    Conditional=WEBGPU,
     EnabledBySetting=WebGPUEnabled,
 ] dictionary GPUBindGroupEntry {
     required GPUIndex32 binding;

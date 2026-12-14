@@ -25,6 +25,8 @@
 
 #pragma once
 
+#if ENABLE(WEBGPU)
+
 #include "GPUIntegralTypes.h"
 #include "GPULoadOp.h"
 #include "GPUStoreOp.h"
@@ -77,3 +79,5 @@ struct GPURenderPassDepthStencilAttachment {
 };
 
 }
+
+#endif // ENABLE(WEBGPU)

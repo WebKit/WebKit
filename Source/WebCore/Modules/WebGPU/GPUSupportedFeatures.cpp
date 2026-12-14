@@ -26,6 +26,8 @@
 #include "config.h"
 #include "GPUSupportedFeatures.h"
 
+#if ENABLE(WEBGPU)
+
 #include "GPUFeatureName.h"
 #include "IDLTypes.h"
 #include "JSGPUFeatureName.h"
@@ -46,3 +48,5 @@ void GPUSupportedFeatures::initializeSetLike(DOMSetAdapter& set) const
 }
 
 }
+
+#endif // ENABLE(WEBGPU)

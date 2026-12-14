@@ -26,7 +26,7 @@
 #include "config.h"
 #include "RemoteBindGroupProxy.h"
 
-#if ENABLE(GPU_PROCESS)
+#if ENABLE(GPU_PROCESS) && ENABLE(WEBGPU)
 
 #include "RemoteBindGroupMessages.h"
 #include "WebGPUProxyIdentifiers.h"
@@ -70,4 +70,4 @@ bool RemoteBindGroupProxy::updateExternalTextures(::WebGPU::ExternalTexture& ext
 
 } // namespace WebKit::WebGPU
 
-#endif // ENABLE(GPU_PROCESS)
+#endif // ENABLE(GPU_PROCESS) && ENABLE(WEBGPU)

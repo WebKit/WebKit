@@ -26,6 +26,8 @@
 #include "config.h"
 #include "GPUSamplerDescriptor.h"
 
+#if ENABLE(WEBGPU)
+
 #include "JSGPUAddressMode.h"
 #include "JSGPUCompareFunction.h"
 #include "JSGPUFilterMode.h"
@@ -52,3 +54,5 @@ Ref<JSON::Object> GPUSamplerDescriptor::toJSON() const
 }
 
 } // namespace WebCore
+
+#endif // ENABLE(WEBGPU)

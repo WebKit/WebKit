@@ -25,6 +25,8 @@
 
 #pragma once
 
+#if ENABLE(WEBGPU)
+
 #include "GPUBlendState.h"
 #include "GPUColorWrite.h"
 #include "GPUTextureFormat.h"
@@ -53,3 +55,5 @@ struct GPUColorTargetState {
 };
 
 }
+
+#endif // ENABLE(WEBGPU)

@@ -25,6 +25,8 @@
 
 #pragma once
 
+#if ENABLE(WEBGPU)
+
 #include "GPUOrigin2DDict.h"
 #include "HTMLCanvasElement.h"
 #include "HTMLImageElement.h"
@@ -75,3 +77,5 @@ struct GPUImageCopyExternalImage {
 };
 
 }
+
+#endif // ENABLE(WEBGPU)

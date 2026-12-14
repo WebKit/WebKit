@@ -25,6 +25,8 @@
 
 #pragma once
 
+#if ENABLE(WEBGPU)
+
 #include "GPUCanvasToneMappingMode.h"
 
 namespace WebCore {
@@ -34,3 +36,5 @@ struct GPUCanvasToneMapping {
 };
 
 }
+
+#endif // ENABLE(WEBGPU)

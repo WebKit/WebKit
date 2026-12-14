@@ -25,6 +25,8 @@
 
 #pragma once
 
+#if ENABLE(WEBGPU)
+
 #include "GPUPipelineDescriptorBase.h"
 #include "GPUPipelineLayout.h"
 #include "WebGPUShaderModuleCompilationHint.h"
@@ -46,3 +48,5 @@ struct GPUShaderModuleCompilationHint {
 };
 
 }
+
+#endif // ENABLE(WEBGPU)
