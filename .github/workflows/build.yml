@@ -20,7 +20,7 @@ jobs:
       packages: write
     concurrency:
       group: webkit-wiiu-build-${{ github.ref }}
-      cancel-in-progress: false
+      cancel-in-progress: true
     runs-on: ubuntu-latest
     container:
       image: ghcr.io/${{ github.repository_owner }}/webkit-wiiu-cache:latest
