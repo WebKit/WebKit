@@ -30,7 +30,7 @@
 #include "FEImage.h"
 #include "Filter.h"
 #include "FilterResults.h"
-#include "FontCascade.h"
+#include "Font.h"
 #include "ImageBuffer.h"
 #include "MediaPlayer.h"
 #include "SharedBuffer.h"

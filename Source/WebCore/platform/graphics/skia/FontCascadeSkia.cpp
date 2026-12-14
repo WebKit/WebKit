@@ -34,16 +34,6 @@
 
 namespace WebCore {
 
-void FontCascade::drawGlyphs(GraphicsContext& graphicsContext, const FontBase& font, std::span<const GlyphBufferGlyph> glyphs, std::span<const GlyphBufferAdvance> advances, const FloatPoint& position, FontSmoothingMode smoothingMode)
-{
-    auto blob = font.buildTextBlob(glyphs, advances, smoothingMode);
-    if (!blob)
-        return;
-
-    static_cast<GraphicsContextSkia*>(&graphicsContext)->drawSkiaText(blob, SkFloatToScalar(position.x()), SkFloatToScalar(position.y()),
-        font.enableAntialiasing(smoothingMode), font.platformData().orientation() == FontOrientation::Vertical);
-}
-
 bool FontCascade::canUseGlyphDisplayList(const Style::ComputedStyle&)
 {
     return true;

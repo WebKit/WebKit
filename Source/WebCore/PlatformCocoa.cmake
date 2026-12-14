@@ -534,6 +534,7 @@ list(APPEND WebCore_SOURCES
     platform/graphics/coretext/FontPlatformDataCoreText.cpp
     platform/graphics/coretext/GlyphPageCoreText.cpp
     platform/graphics/coretext/SimpleFontDataCoreText.cpp
+    platform/graphics/coretext/TextMatrixCoreText.cpp
 
     platform/graphics/cv/CVUtilities.mm
     platform/graphics/cv/ImageRotationSessionVT.mm

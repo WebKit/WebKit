@@ -1206,7 +1206,7 @@ void GraphicsContextCG::drawGlyphsImmediate(const FontBase& font, std::span<cons
         applyFillPattern();
     if (textDrawingMode.contains(TextDrawingMode::Stroke) && strokePattern())
         applyStrokePattern();
-    FontCascade::drawGlyphs(*this, font, glyphs, advances, point, fontSmoothingMode);
+    font.drawGlyphs(*this, glyphs, advances, point, fontSmoothingMode);
 }
 
 void GraphicsContextCG::beginTransparencyLayer(float opacity)

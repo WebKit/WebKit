@@ -200,7 +200,7 @@ void GraphicsContext::drawGlyphs(const Font& font, std::span<const GlyphBufferGl
 void GraphicsContext::drawGlyphsImmediate(const FontBase& font, std::span<const GlyphBufferGlyph> glyphs, std::span<const GlyphBufferAdvance> advances, const FloatPoint& point, FontSmoothingMode fontSmoothingMode)
 {
     // Called by implementations that transform drawGlyphs into drawGlyphsImmediate, drawImageBuffer, etc calls.
-    FontCascade::drawGlyphs(*this, font, glyphs, advances, point, fontSmoothingMode);
+    font.drawGlyphs(*this, glyphs, advances, point, fontSmoothingMode);
 }
 
 static IntSize scaledImageBufferSize(const FloatSize& size, const FloatSize& scale)

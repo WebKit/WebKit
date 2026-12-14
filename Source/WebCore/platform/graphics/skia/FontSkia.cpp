@@ -27,6 +27,7 @@
 #include "Font.h"
 
 #include "GlyphBuffer.h"
+#include "GraphicsContextSkia.h"
 #include "NotImplemented.h"
 #include "PathSkia.h"
 #include "SkiaHarfBuzzFont.h"
@@ -265,6 +266,16 @@ sk_sp<SkTextBlob> FontBase::buildTextBlob(std::span<const GlyphBufferGlyph> glyp
 bool FontBase::enableAntialiasing(FontSmoothingMode smoothingMode) const
 {
     return allowsAntialiasing() && edgingForFontSmoothingMode(m_platformData.skFont(), smoothingMode) != SkFont::Edging::kAlias;
+}
+
+void FontBase::drawGlyphs(GraphicsContext& graphicsContext, std::span<const GlyphBufferGlyph> glyphs, std::span<const GlyphBufferAdvance> advances, const FloatPoint& position, FontSmoothingMode smoothingMode) const
+{
+    auto blob = buildTextBlob(glyphs, advances, smoothingMode);
+    if (!blob)
+        return;
+
+    static_cast<GraphicsContextSkia*>(&graphicsContext)->drawSkiaText(blob, SkFloatToScalar(position.x()), SkFloatToScalar(position.y()),
+        enableAntialiasing(smoothingMode), platformData().orientation() == FontOrientation::Vertical);
 }
 
 } // namespace WebCore

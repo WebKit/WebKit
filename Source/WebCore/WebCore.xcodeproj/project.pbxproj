@@ -15064,6 +15064,8 @@
 		7AF9B20918CFB5F200C64BEF /* JSVTTRegion.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = JSVTTRegion.h; sourceTree = "<group>"; };
 		7AF9B20A18CFB5F300C64BEF /* JSVTTRegionList.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; path = JSVTTRegionList.cpp; sourceTree = "<group>"; };
 		7AF9B20B18CFB5F300C64BEF /* JSVTTRegionList.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = JSVTTRegionList.h; sourceTree = "<group>"; };
+		611A26BC042A43E2813F9B78 /* TextMatrixCoreText.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; path = TextMatrixCoreText.cpp; sourceTree = "<group>"; };
+		CC59973D60F326E13E463774 /* TextMatrixCoreText.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = TextMatrixCoreText.h; sourceTree = "<group>"; };
 		7AFD16CD2C63F3AF00B51D1A /* SimpleFontDataCoreText.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; path = SimpleFontDataCoreText.cpp; sourceTree = "<group>"; };
 		7AFD16CE2C63F49B00B51D1A /* ComplexTextControllerCoreText.mm */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.objcpp; path = ComplexTextControllerCoreText.mm; sourceTree = "<group>"; };
 		7AFD16D02C63F64200B51D1A /* ImageAdapterCocoa.mm */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.objcpp; path = ImageAdapterCocoa.mm; sourceTree = "<group>"; };
@@ -26709,6 +26711,8 @@
 				1C6FD8AD250A2E5300D6E920 /* GlyphPageCoreText.cpp */,
 				7AFD16CD2C63F3AF00B51D1A /* SimpleFontDataCoreText.cpp */,
 				CD28D6F82F5FC222008D8F59 /* SimpleFontDataCoreText.h */,
+				611A26BC042A43E2813F9B78 /* TextMatrixCoreText.cpp */,
+				CC59973D60F326E13E463774 /* TextMatrixCoreText.h */,
 			);
 			path = coretext;
 			sourceTree = "<group>";

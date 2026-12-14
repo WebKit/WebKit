@@ -66,14 +66,6 @@ namespace Style {
 class ComputedStyle;
 }
 
-#if USE(CORE_TEXT)
-AffineTransform computeBaseOverallTextMatrix(const std::optional<AffineTransform>& syntheticOblique);
-AffineTransform computeBaseVerticalTextMatrix(const AffineTransform& previousTextMatrix);
-// The text matrix to use when drawing a run of `font`, including the Y-flip, synthetic oblique and, for vertical
-// fonts, the upright rotation.
-AffineTransform computeTextMatrix(const FontBase&);
-#endif
-
 enum class ForTextEmphasis : bool { No, Yes };
 
 // FontCascade is a value type that is frequently embedded in other objects (e.g. Style::FontData,
@@ -108,7 +100,6 @@ public:
 
     using CustomFontNotReadyAction = FontCascadeCustomFontNotReadyAction;
     WEBCORE_EXPORT FloatSize drawText(GraphicsContext&, const TextRun&, const FloatPoint&, unsigned from = 0, std::optional<unsigned> to = std::nullopt, CustomFontNotReadyAction = CustomFontNotReadyAction::DoNotPaintIfFontNotReady) const;
-    static void drawGlyphs(GraphicsContext&, const FontBase&, std::span<const GlyphBufferGlyph>, std::span<const GlyphBufferAdvance>, const FloatPoint&, FontSmoothingMode);
     void drawEmphasisMarks(GraphicsContext&, const TextRun&, const AtomString& mark, const FloatPoint&, unsigned from = 0, std::optional<unsigned> to = std::nullopt) const;
     WEBCORE_EXPORT void drawBidiText(GraphicsContext&, const TextRun&, const FloatPoint&, CustomFontNotReadyAction = CustomFontNotReadyAction::DoNotPaintIfFontNotReady) const;
 
@@ -192,8 +183,6 @@ public:
     WEBCORE_EXPORT static CodePath characterRangeCodePath(std::span<const char16_t>);
 
     bool primaryFontIsSystemFont() const;
-
-    static constexpr float syntheticObliqueAngle() { return 14; }
 
     RefPtr<const DisplayList::DisplayList> displayListForTextRun(GraphicsContext&, const TextRun&, unsigned from = 0, std::optional<unsigned> to = { }, CustomFontNotReadyAction = CustomFontNotReadyAction::DoNotPaintIfFontNotReady) const;
     RefPtr<const DisplayList::DisplayList> displayListForGlyphBuffer(GraphicsContext&, const GlyphBuffer&, CustomFontNotReadyAction) const;

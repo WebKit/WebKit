@@ -45,7 +45,9 @@ WTF_IGNORE_WARNINGS_IN_THIRD_PARTY_CODE_END
 
 namespace WebCore {
 
+class FloatPoint;
 class GlyphBuffer;
+class GraphicsContext;
 
 #if ENABLE(MATHML)
 class OpenTypeMathData;
@@ -107,6 +109,7 @@ public:
     float sizePerUnit() const { return platformData().size() / (fontMetrics().unitsPerEm() ? fontMetrics().unitsPerEm() : 1); }
 
     float syntheticBoldOffset() const { return m_syntheticBoldOffset; }
+    static constexpr float syntheticObliqueAngle() { return 14; }
 
     NODELETE float spaceWidth() const { return m_spaceWidth; }
 
@@ -145,6 +148,8 @@ public:
     std::optional<BitVector> findOTSVGGlyphs(std::span<const GlyphBufferGlyph>) const;
 
     bool hasAnyComplexColorFormatGlyphs(std::span<const GlyphBufferGlyph>) const;
+
+    void drawGlyphs(GraphicsContext&, std::span<const GlyphBufferGlyph>, std::span<const GlyphBufferAdvance>, const FloatPoint&, FontSmoothingMode) const;
 
 protected:
     struct NoEmojiGlyphs { };

@@ -29,7 +29,6 @@
 #include "Color.h"
 #include "FloatPoint.h"
 #include "Font.h"
-#include "FontCascade.h"
 #include "FontInlines.h"
 #include "FontPlatformData.h"
 #include "GlyphBuffer.h"
@@ -37,6 +36,7 @@
 #include "ImageBuffer.h"
 #include "NativeImage.h"
 #include "PathCG.h"
+#include "TextMatrixCoreText.h"
 
 #include <CoreText/CoreText.h>
 #include <wtf/HashMap.h>
@@ -384,13 +384,13 @@ void DrawGlyphsRecorder::recordDrawGlyphs(CGRenderingStateRef, CGGStateRef gstat
     updateShadow(CGGStateGetStyle(gstate));
 
     auto fontSize = CGGStateGetFontSize(gstate);
-    // FontCascade::drawGlyphs() has already drawn the synthetic bold as a separate, offset set of glyphs.
+    // FontBase::drawGlyphs() has already drawn the synthetic bold as a separate, offset set of glyphs.
     // Replaying these glyphs with a synthetic bold font would draw the synthetic bold again.
     Ref font = m_deriveFontFromContext == DeriveFontFromContext::No ? Ref { *m_originalFont }->nonSyntheticBoldFont() : Font::create(FontPlatformData(adoptCF(CTFontCreateWithGraphicsFont(usedFont.get(), fontSize, nullptr, nullptr)), fontSize));
 
     // The above does the work of ensuring the right CTM (which is the combination of CG's CTM and
     // CG's text matrix) is set for the replayer, but in order to provide the right values to
-    // `FontCascade::drawGlyphs` we need to recalculate the original advances from the resulting
+    // `FontBase::drawGlyphs` we need to recalculate the original advances from the resulting
     // positions by inverting the operations applied to the original advances.
     auto textMatrix = m_originalTextMatrix;
 
