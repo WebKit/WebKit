@@ -74,7 +74,7 @@ function test() {
     suite.runTestCasesAndFinish();
 }
 </script>
-<body onload="runTest()">
+<body>
 <p>main-frame-marker</p>
 <p>Tests that the main frame and every kind of iframe finish loading after a reload with the inspector open under Site Isolation.</p>
 <iframe name="static-frame" srcdoc="<p>srcdoc-frame-marker</p>"></iframe>
@@ -82,9 +82,21 @@ function test() {
 <iframe id="cross-origin-frame" name="cross-origin-frame"></iframe>
 <script>
 {
+    // The window load event doesn't wait for the cross-origin frame under Site Isolation, so wait for both.
+    if (window.testRunner) {
+        testRunner.dumpAsText();
+        testRunner.waitUntilDone();
+    }
+
+    let crossOriginFrame = document.getElementById("cross-origin-frame");
+    let crossOriginFrameLoaded = new Promise((resolve) => crossOriginFrame.addEventListener("load", resolve, {once: true}));
+    let windowLoaded = new Promise((resolve) => window.addEventListener("load", resolve, {once: true}));
+
     // Set during parsing so the frame goes through the reload together with the other iframes.
     let crossOriginHost = location.hostname === "localhost" ? "127.0.0.1" : "localhost";
-    document.getElementById("cross-origin-frame").src = `http://${crossOriginHost}:8000/site-isolation/inspector/page/resources/resource-tree-frame-with-subresource.html`;
+    crossOriginFrame.src = `http://${crossOriginHost}:8000/site-isolation/inspector/page/resources/resource-tree-frame-with-subresource.html`;
+
+    Promise.all([crossOriginFrameLoaded, windowLoaded]).then(runTest);
 }
 </script>
 </body>
