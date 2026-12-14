@@ -29,6 +29,12 @@ WI.MemoryTimeline = class MemoryTimeline extends WI.ProcessSampleTimeline
 
     get memoryPressureEvents() { return this._pressureEvents; }
 
+    maximumTotalSizeForProcess(processKey)
+    {
+        let records = this.processRecords.get(processKey) || [];
+        return records.reduce((maximum, record) => Math.max(maximum, record.totalSize), 0);
+    }
+
     addMemoryPressureEvent(memoryPressureEvent)
     {
         console.assert(memoryPressureEvent instanceof WI.MemoryPressureEvent);

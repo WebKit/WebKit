@@ -683,6 +683,19 @@ PASS: A should not report while it has a new leader that did not send a sample.
 PASS: A process that never sent a sample should not report.
 PASS: No process should report after the capture stops.
 
+-- Running test case: ProcessSampleTimeline.Memory.MaximumTotalSizeForProcess
+A sample at 10: 10 (total 150: javascript 100, images 50, layers 0, page 0)
+B sample at 10.2: no record
+A sample at 10.5: no record
+B sample at 10.7: 10.5 (total 720: javascript 720, images 0, layers 0, page 0)
+A sample at 11: no record
+Stop: 11 (total 330: javascript 320, images 0, layers 0, page 10)
+PASS: A's largest sample should be the one at 10.5, with every category.
+PASS: B's largest sample should be the one at 10.2.
+PASS: The largest combined record should add up both processes.
+PASS: A process that never reported should have no size.
+PASS: A reset should forget the samples.
+
 -- Running test case: ProcessSampleTimeline.Import
 PASS: Should not fail a frontend assertion.
 PASS: Should import every CPU record.
