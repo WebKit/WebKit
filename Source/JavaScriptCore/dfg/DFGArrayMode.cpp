@@ -209,6 +209,17 @@ NODELETE static bool canBecomeGetArrayLength(Node* node)
     return uid == Identifiers::lengthAtom().impl();
 }
 
+static bool canSpeculateInt32Index(Graph& graph, Node* node, SpeculatedType index)
+{
+    if (isInt32Speculation(index))
+        return true;
+    if (node->op() != GetByVal && node->op() != PutByVal && node->op() != PutByValDirect)
+        return false;
+    // An index initialized to null and only used once it holds an int predicts Int32|Other. Fixup's Int32 check on the
+    // index exits on a real null or undefined, and that BadType exit makes the recompile pick Generic.
+    return isInt32OrOtherSpeculation(index) && (index & SpecInt32Only) && !graph.hasExitSite(node->origin.semantic, BadType);
+}
+
 ArrayMode ArrayMode::refine(
     Graph& graph, Node* node,
     SpeculatedType base, SpeculatedType index, SpeculatedType value) const
@@ -221,7 +232,7 @@ ArrayMode ArrayMode::refine(
         return ArrayMode(Array::ForceExit, action());
     }
     
-    if (!isInt32Speculation(index) && !mayBeLargeTypedArray())
+    if (!canSpeculateInt32Index(graph, node, index) && !mayBeLargeTypedArray())
         return ArrayMode(Array::Generic, action());
     
     // If we had exited because of an exotic object behavior, then don't try to specialize.
