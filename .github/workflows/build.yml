@@ -835,7 +835,6 @@ jobs:
               -DWKC_ENABLE_WEBGPU=OFF \
               -DWKC_ENABLE_WEBASSEMBLY=OFF
           fi
-          ccache --zero-stats || true
 
       # Keep WebGL explicitly enabled in the bootstrap configure as well as the
       # full-engine configure. A missing graphics-context adapter must surface as
@@ -967,6 +966,9 @@ jobs:
           # Keep Git's container workspace trusted, then run the preflight from
           # a standalone script so YAML/shell heredoc indentation cannot corrupt it.
           git config --global --add safe.directory "$GITHUB_WORKSPACE"
+          # Reset counters only (never cache contents) so the following stats
+          # report the preflight's own compiler-cache hits and misses.
+          ccache --zero-stats
           python3 "$GITHUB_WORKSPACE/Tools/wiiu/preflight_changed_cpp.py"
 
       - name: Save compiler cache after preflight
