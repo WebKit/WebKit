@@ -1,6 +1,6 @@
 # WebCore/rendering
 
-Architectural rules that aren't visible from any single file. This file covers how rendering consumes style, how the render tree is built and updated, and layout. Read together with `../style/AGENTS.md`.
+Architectural rules that aren't visible from any single file. This file covers how rendering consumes style, how the render tree is built and updated, layout, and painting and hit testing. Read together with `../style/AGENTS.md`.
 
 The bar for changing this file is high. Entries state rules, invariants and direction, not descriptions of current code. If a patch makes an entry inaccurate, fix or delete it in the same patch.
 
@@ -10,6 +10,7 @@ The bar for changing this file is high. Entries state rules, invariants and dire
 - Used values that depend on the box go through `UsedStyle` (`rendering/style/UsedStyle.h`), so every client sees the same answer. Don't add box-dependent `used*` accessors to `ComputedStyle` and don't construct a `UsedStyle` without a renderer. Code that only has a style uses `Style::effective*()`.
 - `UsedStyle` covers used values common to all boxes. Geometry specific to a formatting context, such as collapsed table borders, stays in the renderer and is built on top of `UsedStyle`.
 - Renderer state that changes used values without a style change must do its own repaint and layout invalidation. The style diff never sees it.
+- Work done on a style change goes in `StyleChangeInvalidation` (`rendering/updating/`), one kind of work per function, run in a fixed order.
 - State derived from `ComputedStyle` is maintained by its setters, not recomputed by renderers.
 
 ## Text
@@ -32,6 +33,7 @@ The bar for changing this file is high. Entries state rules, invariants and dire
 - Containing block means `containingBlock()`, which is always a `RenderBlock` and can differ from the CSS containing block.
 - Block-start relative: the axes stay physical (x is horizontal in every writing mode), but the block-axis coordinate is measured from the block-start edge, the right or bottom edge when `WritingMode::isBlockFlipped()`.
 - Render tree logical left (`logicalLeft()`, `logicalLeftForChild()`) is the left or top side, not the inline start. `direction: rtl` doesn't mirror it.
+- Display box means two things. `InlineDisplay::Box` is IFC output, one per line fragment of an inline-level box or text. `DisplayIterator::Box` is a box reached through its parent, with its offset in the parent's border box.
 
 ## Which code lays out a box
 
@@ -57,13 +59,21 @@ The bar for changing this file is high. Entries state rules, invariants and dire
 - A containing block reads child geometry with its `logical*ForChild()` and `margin*ForChild()` accessors, in its own writing mode. The child's `logicalTop()`, `logicalWidth()` and friends use the child's, so they swap axes in an orthogonal flow.
 - Of its box geometry, a `RenderBox` stores the border box rect and the margins (by physical side). Border and padding are computed when read. `borderBoxRect()`, `paddingBoxRect()` and `contentBoxRect()` are physical and local to the border box. `paddingBoxRect()` excludes scrollbars and `paddingBoxRectIncludingScrollbar()` doesn't.
 - Overflow rects are block-start relative in the box's own writing mode. Ink overflow (`visualOverflowRect()`) is for painting, hit-test culling and invalidation and never affects sizes or positions. Scrollable overflow (`layoutOverflowRect()`) sets the scroll extent.
-- Inline boxes (`isInlineBox()`) and text have no box geometry, only display boxes, one or more per line. Read them through `InlineIterator`, whose `visualRect()` is physical in the IFC root's border box coordinates. Only IFC and the inline painters touch display boxes directly.
+- Inline boxes (`isInlineBox()`) and text have no box geometry, only `InlineDisplay::Box`es, one or more per line. Read them through `InlineIterator`, whose `visualRect()` is physical in the IFC root's border box coordinates. Only IFC, the inline painters and `DisplayIterator` touch `InlineDisplay::Box` directly.
 - Convert coordinates with `localToAbsolute()`, `absoluteToLocal()` and friends, never by adding up `location()`s: relative and sticky offsets, scroll offsets, transforms and fragmentation are not in them. Inside a fragmented flow, render tree geometry is the position in the `RenderFragmentedFlow`'s single strip, not where the box is displayed.
+
+## Painting and hit testing
+
+- Painting and hit testing live in `rendering/paint/`. `Paint::paint()` and `Paint::hitTest()` (`PaintDispatcher.h`) dispatch by renderer type. The SVG renderers below an SVG root still paint and hit test themselves.
+- Painting and hit testing see const renderers and change no state. SVG isn't const yet (`Paint::mutableSVGRenderer()`). Whatever they need is set up at style change, layout or compositing update, not lazily at paint. The exception is lazily resolved pseudo-element styles (see Building the render tree).
+- Block subtrees are walked by `Paint::PaintOrderIterator`, in paint order, or reverse paint order for hit testing, without recursion. Floats, grid and flex items and atomic inline-level boxes paint as stacking containers.
+- Positioning decisions such as writing-mode cases and baselines belong in layout output, not in painters.
 
 ## Direction
 
 - `Layout::Box` and `RenderObject` are converging into one object, with layout output moving out of the objects. Put renderer-forwarding accessors on `Layout::Box`, describe its values as the box's own, and prefer removing code from renderers over adding it.
-- Layout should not read the DOM. Whatever it needs is copied into the render tree when the tree is updated.
+- Rendering doesn't read the DOM, `Document` or `Settings`. `RenderTreeUpdater` pushes what it needs onto renderers, and onto `RenderView` as `RenderTreeDocumentState` and `RenderTreePageSettings`, when the tree is updated.
+- Painters and hit testers place a child from its `DisplayIterator::Box` and the parent's border box origin, not by adding up renderer locations.
 
 ## Testing
 
