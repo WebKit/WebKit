@@ -134,6 +134,13 @@ def pull_cache(args: argparse.Namespace) -> int:
         shutil.copy2(metadata_source, metadata_destination)
         restored += 1
 
+    # Force the next normal cache publication to remove obsolete layers from
+    # the existing combined image, even when no active cache contents changed.
+    for name in OBSOLETE_CACHE_NAMES:
+        if (embedded_cache / name).is_dir() or (embedded_metadata / f"{name}.json").is_file():
+            (root / ".changed").write_text("remove obsolete cache layer\n", encoding="utf-8")
+            print(f"Marked obsolete cache layer for removal: {name}")
+
     print(f"Copied {restored} cache families from the pulled runnable image into workflow staging.")
     return 0
 
