@@ -8010,7 +8010,7 @@ void WebPageProxy::continueNavigationInNewProcess(API::Navigation& navigation, W
         loadParameters.agentClusterAssignment = navigation.agentClusterAssignment();
         loadParameters.existingNetworkResourceLoadIdentifierToResume = existingNetworkResourceLoadIdentifierToResume;
 
-        if (isPendingInitialHistoryItem)
+        if (isPendingInitialHistoryItem && frame.parentFrame())
             frame.setIsPendingInitialHistoryItem(true);
 
         loadParameters.currentHistoryItemForReattach = [&] -> RefPtr<FrameState> {
