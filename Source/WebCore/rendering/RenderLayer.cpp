@@ -6888,13 +6888,6 @@ void RenderLayer::styleChanged(Style::Difference diff, const Style::ComputedStyl
 
     if (oldStyle && oldStyle->hasViewportConstrainedPosition() != isViewportConstrained())
         dirtyAncestorChainHasViewportConstrainedDescendantStatus();
-
-#if ENABLE(IOS_TOUCH_EVENTS)
-    if (diff == Style::DifferenceResult::RecompositeLayer || diff >= Style::DifferenceResult::LayoutOutOfFlowMovementOnly)
-        renderer().document().invalidateRenderingDependentRegions();
-#else
-    UNUSED_PARAM(diff);
-#endif
 }
 
 RenderLayer* RenderLayer::reflectionLayer() const

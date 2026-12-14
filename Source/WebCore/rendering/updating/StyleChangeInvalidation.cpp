@@ -2020,13 +2020,19 @@ void StyleChangeInvalidation::notifyTextManipulationController()
 
 void StyleChangeInvalidation::invalidateRenderingDependentRegions(const Style::ComputedStyle* oldStyle)
 {
-    if (!oldStyle)
-        return;
     CheckedRef renderer = m_renderer;
-    CheckedRef newStyle = renderer->style();
-    if (!effectiveVisibilityOrZIndexChanged(*oldStyle, newStyle))
-        return;
-    protect(renderer->document())->invalidateRenderingDependentRegions();
+    auto regionsMayHaveChanged = [&] {
+        if (oldStyle && effectiveVisibilityOrZIndexChanged(*oldStyle, protect(renderer->style())))
+            return true;
+#if ENABLE(IOS_TOUCH_EVENTS)
+        // The layer may have moved.
+        if (renderer->hasLayer() && (m_diff == Style::DifferenceResult::RecompositeLayer || m_diff >= Style::DifferenceResult::LayoutOutOfFlowMovementOnly))
+            return true;
+#endif
+        return false;
+    };
+    if (regionsMayHaveChanged())
+        protect(renderer->document())->invalidateRenderingDependentRegions();
 }
 
 #if !PLATFORM(IOS_FAMILY)
