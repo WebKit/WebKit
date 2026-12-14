@@ -102,6 +102,17 @@ void LegacyRenderSVGForeignObject::paint(PaintInfo& paintInfo, const LayoutPoint
     Paint::BlockPainter::paint(*this, childPaintInfo, childPoint);
 }
 
+FloatRect LegacyRenderSVGForeignObject::repaintRectInLocalCoordinates(RepaintRectCalculation) const
+{
+    FloatRect repaintRect { FloatPoint(), m_viewport.size() };
+    if (hasVisualOverflow() && !SVGRenderSupport::isOverflowHidden(*this)) {
+        auto overflow = visualOverflowRect();
+        blockStartRelativeToPhysical(overflow);
+        repaintRect.unite(overflow);
+    }
+    return repaintRect;
+}
+
 const AffineTransform& LegacyRenderSVGForeignObject::localToParentTransform() const
 {
     m_localToParentTransform = localTransform();
@@ -154,11 +165,12 @@ void LegacyRenderSVGForeignObject::layout()
     setLocation(LayoutPoint(viewportLocation));
 
     bool layoutChanged = everHadLayout() && selfNeedsLayout();
+    auto oldVisualOverflow = visualOverflowRect();
     RenderBlock::layout();
     ASSERT(!needsLayout());
 
     // If our bounds changed, notify the parents.
-    if (updateCachedBoundariesInParents) {
+    if (updateCachedBoundariesInParents || oldVisualOverflow != visualOverflowRect()) {
         if (auto* parent = this->parent())
             parent->invalidateCachedBoundaries();
     }
