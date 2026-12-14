@@ -1489,6 +1489,7 @@ dom/Range.cpp
 dom/RejectedPromiseTracker.cpp
 dom/Scheduler.cpp
 dom/ScopedEventQueue.cpp
+dom/ScriptDisallowedScope.cpp
 dom/ScriptElement.cpp
 dom/ScriptElementCachedScriptFetcher.cpp
 dom/ScriptExecutionContext.cpp
