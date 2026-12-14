@@ -215,7 +215,7 @@ public:
     bool repaintAfterLayoutIfNeeded(SingleThreadWeakPtr<const RenderLayerModelObject>&& repaintContainer, RequiresFullRepaint, const RepaintRects& oldRects, const RepaintRects& newRects);
 
     void updateReferencedSVGResources();
-    void repaintClientsOfReferencedSVGResources() const;
+    void repaintClientsOfReferencedSVGResources();
     void repaintRendererOrClientsOfReferencedSVGResources() const;
     void repaintOldAndNewPositionsForSVGRenderer() const;
 

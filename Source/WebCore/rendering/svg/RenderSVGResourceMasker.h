@@ -56,6 +56,8 @@ public:
         m_masker.clear();
     }
 
+    void invalidateCache() final { invalidateMask(); }
+
     void removeReferencingCSSClient(const RenderElement&) final;
 
     bool drawContentIntoContext(GraphicsContext&, const FloatRect& objectBoundingBox);
@@ -65,8 +67,6 @@ private:
     void element() const = delete;
 
     FloatRect maskBoundsInLocalCoordinates(const FloatRect& targetBoundingBox, RepaintRectCalculation);
-
-    void clearCacheBeforeLayout() final { invalidateMask(); }
 
     bool requiresLayer() const final { return true; }
     ASCIILiteral renderName() const final { return "RenderSVGResourceMasker"_s; }

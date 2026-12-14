@@ -36,8 +36,7 @@
 #include "RenderObjectDocument.h"
 #include "RenderSVGHiddenContainer.h"
 #include "RenderSVGPath.h"
-#include "RenderSVGResourceMasker.h"
-#include "RenderSVGResourcePattern.h"
+#include "RenderSVGResourceContainer.h"
 #include "RenderSVGRoot.h"
 #include "RenderView.h"
 #include "SVGElementTypeHelpers.h"
@@ -307,12 +306,8 @@ void SVGGraphicsElement::invalidateResourceImageBuffersIfNeeded()
         CheckedPtr layer = svgRenderer->enclosingLayer();
         if (!layer)
             return;
-        if (CheckedPtr container = layer->enclosingHiddenOrResourceContainerForSVG()) {
-            if (auto* maskRenderer = dynamicDowncast<RenderSVGResourceMasker>(container.get()))
-                maskRenderer->invalidateMask();
-            if (auto* patternRenderer = dynamicDowncast<RenderSVGResourcePattern>(container.get()))
-                patternRenderer->invalidatePattern(RenderSVGResourcePattern::SuppressRepaint::Yes);
-        }
+        if (CheckedPtr container = dynamicDowncast<RenderSVGResourceContainer>(layer->enclosingHiddenOrResourceContainerForSVG()))
+            container->invalidateCache();
     }
 }
 

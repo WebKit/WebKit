@@ -321,7 +321,7 @@ bool RenderSVGResourceClipper::needsHasSVGTransformFlags() const
     return protect(clipPathElement())->hasTransformRelatedAttributes();
 }
 
-void RenderSVGResourceClipper::clearCacheBeforeLayout()
+void RenderSVGResourceClipper::invalidateCache()
 {
     m_cachedPathClip = std::nullopt;
     m_cachedPathClipRenderer = nullptr;

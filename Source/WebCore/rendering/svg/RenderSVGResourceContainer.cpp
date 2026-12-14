@@ -51,7 +51,7 @@ RenderSVGResourceContainer::~RenderSVGResourceContainer() = default;
 
 void RenderSVGResourceContainer::layout()
 {
-    clearCacheBeforeLayout();
+    invalidateCache();
     RenderSVGHiddenContainer::layout();
     repaintAllClients();
 }
@@ -90,7 +90,7 @@ static inline void notifyResourceChanged(SVGElement& element)
 {
     static NeverDestroyed<SVGVisitedElementTracking::VisitedSet> s_visitedSet;
 
-    SVGVisitedElementTracking recursionTracking(s_visitedSet);
+    SVGVisitedElementTracking recursionTracking(s_visitedSet, SVGVisitedElementTracking::ForgetVisitedElement::WhenOutermostScopeEnds);
     if (recursionTracking.isVisiting(element))
         return;
 

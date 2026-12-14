@@ -29,8 +29,11 @@ class SVGVisitedElementTracking {
 public:
     using VisitedSet = WeakHashSet<SVGElement, WeakPtrImplWithEventTargetData>;
 
-    SVGVisitedElementTracking(VisitedSet& visitedSet)
+    enum class ForgetVisitedElement : bool { WhenScopeEnds, WhenOutermostScopeEnds };
+
+    SVGVisitedElementTracking(VisitedSet& visitedSet, ForgetVisitedElement forgetVisitedElement = ForgetVisitedElement::WhenScopeEnds)
         : m_visitedElements(visitedSet)
+        , m_forgetVisitedElement(forgetVisitedElement)
     {
     }
 
@@ -42,12 +45,19 @@ public:
         Scope(SVGVisitedElementTracking& tracking, const SVGElement& element)
             : m_tracking(tracking)
             , m_element(element)
+            , m_isOutermost(tracking.isEmpty())
         {
             m_tracking.addUnique(element);
         }
 
         ~Scope()
         {
+            if (m_tracking.m_forgetVisitedElement == ForgetVisitedElement::WhenOutermostScopeEnds) {
+                if (m_isOutermost)
+                    m_tracking.m_visitedElements.clear();
+                return;
+            }
+
             if (RefPtr element = m_element.get())
                 m_tracking.removeUnique(*element);
         }
@@ -55,6 +65,7 @@ public:
     private:
         SVGVisitedElementTracking& m_tracking;
         WeakPtr<SVGElement, WeakPtrImplWithEventTargetData> m_element;
+        bool m_isOutermost { false };
     };
 
 private:
@@ -73,6 +84,7 @@ private:
     }
 
     VisitedSet& m_visitedElements;
+    ForgetVisitedElement m_forgetVisitedElement;
 };
 
 }; // namespace WebCore

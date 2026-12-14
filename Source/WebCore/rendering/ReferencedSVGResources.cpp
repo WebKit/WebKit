@@ -108,6 +108,8 @@ void CSSSVGResourceElementClient::resourceChanged(SVGElement& element)
     if (m_clientRenderer->needsLayout())
         return;
 
+    m_clientRenderer->repaintClientsOfReferencedSVGResources();
+
     CheckedPtr clientLayerModelObject = dynamicDowncast<RenderLayerModelObject>(m_clientRenderer);
 
     // A non-layer SVG client applies clip-path/mask at paint time, so the area the resource used to cover
