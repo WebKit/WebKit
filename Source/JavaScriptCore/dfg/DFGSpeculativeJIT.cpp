@@ -2456,10 +2456,15 @@ void SpeculativeJIT::compileContiguousPutByVal(Node* node)
     value.use();
     storage.use();
 
-    if (arrayMode.isOutOfBounds()) {
+    if (arrayMode.isOutOfBoundsSaneChain()) {
         addSlowPathGenerator(slowPathCall(
             slowCase, this,
-            selectPutByValBeyondArrayBoundsOperation(arrayMode.isOutOfBoundsSaneChain(), node->ecmaMode().isStrict(), node->op() == PutByValDirect),
+            selectPutByValBeyondArrayBoundsSaneChainOperation(node->ecmaMode().isStrict(), node->op() == PutByValDirect),
+            NoResult, LinkableConstant::globalObject(*this, node), baseReg, propertyReg, valueGPR, TrustedImmPtr(m_graph.appendLengthHintFor(node->origin.semantic))));
+    } else if (arrayMode.isOutOfBounds()) {
+        addSlowPathGenerator(slowPathCall(
+            slowCase, this,
+            selectPutByValBeyondArrayBoundsOperation(node->ecmaMode().isStrict(), node->op() == PutByValDirect),
             NoResult, LinkableConstant::globalObject(*this, node), baseReg, propertyReg, valueGPR));
     }
 
@@ -2535,11 +2540,17 @@ void SpeculativeJIT::compileDoublePutByVal(Node* node)
     value.use();
     storage.use();
 
-    if (arrayMode.isOutOfBounds()) {
+    if (arrayMode.isOutOfBoundsSaneChain()) {
         addSlowPathGenerator(
             slowPathCall(
                 slowCase, this,
-                selectPutDoubleByValBeyondArrayBoundsOperation(arrayMode.isOutOfBoundsSaneChain(), node->ecmaMode().isStrict(), node->op() == PutByValDirect),
+                selectPutDoubleByValBeyondArrayBoundsSaneChainOperation(node->ecmaMode().isStrict(), node->op() == PutByValDirect),
+                NoResult, LinkableConstant::globalObject(*this, node), baseReg, propertyReg, valueReg, TrustedImmPtr(m_graph.appendLengthHintFor(node->origin.semantic))));
+    } else if (arrayMode.isOutOfBounds()) {
+        addSlowPathGenerator(
+            slowPathCall(
+                slowCase, this,
+                selectPutDoubleByValBeyondArrayBoundsOperation(node->ecmaMode().isStrict(), node->op() == PutByValDirect),
                 NoResult, LinkableConstant::globalObject(*this, node), baseReg, propertyReg, valueReg));
     }
 

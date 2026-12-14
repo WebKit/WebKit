@@ -1502,6 +1502,7 @@ public:
 
     const BoyerMooreHorspoolTable<uint8_t>* tryAddStringSearchTable8(const String&);
     const ConcatKeyAtomStringCache* tryAddConcatKeyAtomStringCache(const String&, const String&, ConcatKeyAtomStringCache::Mode);
+    unsigned* appendLengthHintFor(CodeOrigin);
 
     bool afterFixup() { return m_planStage >= PlanStage::AfterFixup; }
 
@@ -1534,6 +1535,8 @@ public:
     Vector<StringJumpTable> m_stringSwitchJumpTables;
     HashMap<String, std::unique_ptr<BoyerMooreHorspoolTable<uint8_t>>> m_stringSearchTable8;
     Vector<std::unique_ptr<ConcatKeyAtomStringCache>> m_concatKeyAtomStringCaches;
+    Bag<unsigned> m_appendLengthHints;
+    HashMap<CodeOrigin, unsigned*> m_appendLengthHintForCodeOrigin;
 
     HashMap<EncodedJSValue, FrozenValue*, EncodedJSValueHash, EncodedJSValueHashTraits> m_frozenValueMap;
     SegmentedVector<FrozenValue, 16> m_frozenValues;
