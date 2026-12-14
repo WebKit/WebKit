@@ -212,7 +212,7 @@ WI.OverrideDeviceSettingsPopover = class OverrideDeviceSettingsPopover extends W
             showUserAgentInput();
         }
 
-        userAgentValueSelect.addEventListener("change", () => {
+        userAgentValueSelect.addEventListener("change", bindWeak(function(event) {
             let value = userAgentValueSelect.value;
             if (value === WI.OverrideDeviceSettingsPopover.OtherValue) {
                 showUserAgentInput();
@@ -227,7 +227,7 @@ WI.OverrideDeviceSettingsPopover = class OverrideDeviceSettingsPopover extends W
 
                 WI.deviceSettingsManager.overrideUserAgent(value);
             }
-        });
+        }, this));
 
         return fragment;
     }
@@ -275,7 +275,7 @@ WI.OverrideDeviceSettingsPopover = class OverrideDeviceSettingsPopover extends W
 
         let screenSizeValueInput = null;
 
-        let showScreenSizeInput = () => {
+        function showScreenSizeInput() {
             if (screenSizeValueInput)
                 return;
 
@@ -293,13 +293,13 @@ WI.OverrideDeviceSettingsPopover = class OverrideDeviceSettingsPopover extends W
             screenSizeValueSelect.value = selectedScreenSizeOptionElement.value;
         else if (WI.deviceSettingsManager.overridenDeviceScreenSize) {
             screenSizeValueSelect.value = WI.OverrideDeviceSettingsPopover.OtherValue;
-            showScreenSizeInput();
+            showScreenSizeInput.call(this);
         }
 
-        screenSizeValueSelect.addEventListener("change", () => {
+        screenSizeValueSelect.addEventListener("change", bindWeak(function(event) {
             let value = screenSizeValueSelect.value;
             if (value === WI.OverrideDeviceSettingsPopover.OtherValue) {
-                showScreenSizeInput();
+                showScreenSizeInput.call(this);
                 screenSizeValueInput.select();
             } else {
                 if (screenSizeValueInput) {
@@ -311,7 +311,7 @@ WI.OverrideDeviceSettingsPopover = class OverrideDeviceSettingsPopover extends W
 
                 WI.deviceSettingsManager.overrideScreenSize(value);
             }
-        });
+        }, this));
 
         return fragment;
     }

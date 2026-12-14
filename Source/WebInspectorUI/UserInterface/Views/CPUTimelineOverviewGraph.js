@@ -37,7 +37,7 @@ WI.CPUTimelineOverviewGraph = class CPUTimelineOverviewGraph extends WI.Timeline
         this._cpuTimeline = timeline;
         this._cpuTimeline.addEventListener(WI.Timeline.Event.RecordAdded, this._cpuTimelineRecordAdded, this);
 
-        this.element.addEventListener("click", this._handleChartClick.bind(this));
+        this.element.addEventListener("click", this._handleChartClick.bindWeak(this));
 
         this._legendElement = this.element.appendChild(document.createElement("div"));
         this._legendElement.classList.add("legend");

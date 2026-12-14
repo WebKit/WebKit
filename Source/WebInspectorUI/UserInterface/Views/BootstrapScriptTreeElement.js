@@ -45,9 +45,9 @@ WI.BootstrapScriptTreeElement = class BootstrapScriptTreeElement extends WI.Scri
         this.status = document.createElement("input");
         this.status.type = "checkbox";
         this.status.checked = !this.representedObject.disabled;
-        this.status.addEventListener("change", (event) => {
+        this.status.addEventListener("change", bindWeak(function(event) {
             this.representedObject.disabled = !event.target.checked;
-        });
+        }, this));
     }
 
     ondetach()

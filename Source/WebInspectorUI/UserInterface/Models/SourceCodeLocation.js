@@ -259,7 +259,7 @@ WI.SourceCodeLocation = class SourceCodeLocation extends WI.Object
     {
         var currentDisplay;
 
-        function updateDisplayString(showAlternativeLocation, forceUpdate)
+        function updateDisplayString(showAlternativeLocation, forceUpdate, event)
         {
             if (!forceUpdate && currentDisplay === showAlternativeLocation)
                 return;
@@ -290,10 +290,10 @@ WI.SourceCodeLocation = class SourceCodeLocation extends WI.Object
         this.addEventListener(WI.SourceCodeLocation.Event.DisplayLocationChanged, handleChange, this);
         this.addEventListener(WI.SourceCodeLocation.Event.DisplayNameChanged, handleChange, this);
 
-        var boundMouseOverOrMove = mouseOverOrMove.bind(this);
+        let boundMouseOverOrMove = mouseOverOrMove.bindWeak(this);
         element.addEventListener("mouseover", boundMouseOverOrMove);
         element.addEventListener("mousemove", boundMouseOverOrMove);
-        element.addEventListener("mouseout", (event) => { updateDisplayString.call(this, false); });
+        element.addEventListener("mouseout", updateDisplayString.bindWeak(this, false, false));
     }
 
     // Protected

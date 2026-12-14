@@ -30,7 +30,7 @@ WI.HeapSnapshotWorkerProxy = class HeapSnapshotWorkerProxy extends WI.Object
         super();
 
         this._heapSnapshotWorker = new Worker("Workers/HeapSnapshot/HeapSnapshotWorker.js");
-        this._heapSnapshotWorker.addEventListener("message", this._handleMessage.bind(this));
+        this._heapSnapshotWorker.addEventListener("message", bindWeak(this._handleMessage, this));
 
         this._nextCallId = 1;
         this._callbacks = new Map;

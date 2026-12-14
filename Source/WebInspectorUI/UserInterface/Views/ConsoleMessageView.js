@@ -108,7 +108,7 @@ WI.ConsoleMessageView = class ConsoleMessageView extends WI.Object
             this.expand();
         else if (this._message.type === WI.ConsoleMessage.MessageType.Image) {
             this._element.classList.add("console-image");
-            this._element.addEventListener("contextmenu", this._handleContextMenu.bind(this));
+            this._element.addEventListener("contextmenu", this._handleContextMenu.bindWeak(this));
         }
 
         WI.debuggerManager.addEventListener(WI.DebuggerManager.Event.BlackboxChanged, this._handleDebuggerBlackboxChanged, this);
@@ -377,7 +377,7 @@ WI.ConsoleMessageView = class ConsoleMessageView extends WI.Object
                         img.classList.add("show-grid");
                         img.src = this._message.messageText;
                         img.setAttribute("filename", WI.FileUtilities.screenshotString() + ".png");
-                        img.addEventListener("load", (event) => {
+                        img.addEventListener("load", bindWeak(function(event) {
                             if (img.width >= img.height)
                                 img.width = img.width / window.devicePixelRatio;
                             else
@@ -385,8 +385,8 @@ WI.ConsoleMessageView = class ConsoleMessageView extends WI.Object
                             element.appendChild(img);
 
                             this.dispatchEventToListeners(WI.ConsoleMessageView.Event.ImageLoaded);
-                        });
-                        img.addEventListener("error", (event) => {
+                        }, this));
+                        img.addEventListener("error", bindWeak(function(event) {
                             this._element.setAttribute("data-labelprefix", WI.UIString("Error: "));
                             this._element.classList.add("console-error-level");
                             this._element.classList.remove("console-log-level");
@@ -403,7 +403,7 @@ WI.ConsoleMessageView = class ConsoleMessageView extends WI.Object
                             this._appendFormattedArguments(element, args);
 
                             this.dispatchEventToListeners(WI.ConsoleMessageView.Event.ImageFailed);
-                        });
+                        }, this));
                     }
                     return;
                 }
@@ -1102,8 +1102,7 @@ WI.ConsoleMessageView = class ConsoleMessageView extends WI.Object
 
         this._element.classList.add("expandable");
 
-        this._boundClickHandler = this.toggle.bind(this);
-        this._messageBodyElement.addEventListener("click", this._boundClickHandler);
+        this._messageBodyElement.addEventListener("click", this.toggle.bindWeak(this));
     }
 
     _handleContextMenu(event)
