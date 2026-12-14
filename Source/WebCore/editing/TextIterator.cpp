@@ -535,6 +535,8 @@ void TextIterator::advance()
             } else {
                 if (isConsideredSkippedContent(dynamicDowncast<RenderBox>(renderer.get()), m_behaviors))
                     m_handledChildren = true;
+                else if (m_behaviors.contains(TextIteratorBehavior::EmitsNewlinesPerInnerTextSpec) && renderer->isRenderOrLegacyRenderSVGHiddenContainer())
+                    m_handledChildren = true;
                 else if (renderer->isRenderText() && m_currentNode->isTextNode())
                     m_handledNode = handleTextNode();
                 else if (isRendererReplacedElement(renderer.get(), m_behaviors) && (renderer->isInline() || !m_behaviors.contains(TextIteratorBehavior::EmitsNewlinesPerInnerTextSpec)))

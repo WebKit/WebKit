@@ -1,0 +1,17 @@
+abc
+abc
+abc
+abc
+abc
+abc
+abc
+def
+
+PASS innerText ignores the text inside pattern
+PASS innerText ignores the text inside mask
+PASS innerText ignores the text inside clipPath
+PASS innerText ignores the text inside marker
+PASS innerText ignores the text inside symbol
+PASS innerText ignores the text inside nested
+PASS innerText keeps rendered text next to never-rendered text
+
