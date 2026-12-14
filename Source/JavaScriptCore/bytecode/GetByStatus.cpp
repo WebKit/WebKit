@@ -475,6 +475,36 @@ GetByStatus GetByStatus::computeFor(
             return result;
         };
         
+        if (status.propertyCache && status.propertyCache->isSlowPathOfInlineCases) {
+            // The DFG handled the recorded structures inline, so the PropertyInlineCache only sees the misses.
+            GetByStatus result = (status.getStatus && status.getStatus->isSet()) ? bless(*status.getStatus) : GetByStatus();
+            if (result.isSet()) {
+                GetByStatus slowPathResult;
+                {
+                    ConcurrentJSLocker locker(context->optimizedCodeBlock->m_lock);
+                    slowPathResult = computeForPropertyInlineCacheWithoutExitSiteFeedback(locker, context->optimizedCodeBlock, status.propertyCache, callExitSiteData, codeOrigin);
+                }
+                if (slowPathResult.isSet()) {
+                    auto countStructures = [](const GetByStatus& getByStatus) -> unsigned {
+                        unsigned count = 0;
+                        for (const GetByVariant& variant : getByStatus.variants())
+                            count += variant.structureSet().size();
+                        return count;
+                    };
+                    bool wasSimple = status.getStatus->isSimple() && result.isSimple();
+                    unsigned recordedStructures = wasSimple ? countStructures(*status.getStatus) : 0;
+                    result.merge(slowPathResult);
+                    if (wasSimple && result.isSimple()) {
+                        unsigned mergedStructures = countStructures(result);
+                        // MultiGetByOffset exits on any unseen structure; keep an IC when the set grew past a single IC's limit or has not settled yet.
+                        if (mergedStructures > Options::maxAccessVariantListSize() || mergedStructures > recordedStructures * 2)
+                            return result.slowVersion();
+                    }
+                }
+                return result;
+            }
+        }
+
         if (status.propertyCache) {
             GetByStatus result;
             {
