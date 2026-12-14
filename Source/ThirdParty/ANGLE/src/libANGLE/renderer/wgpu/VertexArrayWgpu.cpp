@@ -410,7 +410,7 @@ angle::Result VertexArrayWgpu::updateVertexBufferSlots(ContextWgpu *contextWgpu,
     }
 
     gl::AttribArray<webgpu::PackedVertexAttribute> newAttribs;
-    auto initAttrib = [&](size_t attribIndex, size_t slot) {
+    auto initAttrib = [&](size_t attribIndex, size_t slot, bool perInstance) {
         const webgpu::Format &webgpuFormat =
             contextWgpu->getFormat(attribs[attribIndex].format->glInternalFormat);
         webgpu::PackedVertexAttribute &newAttrib = newAttribs[attribIndex];
@@ -418,6 +418,7 @@ angle::Result VertexArrayWgpu::updateVertexBufferSlots(ContextWgpu *contextWgpu,
         SetBitField(newAttrib.format, webgpuFormat.getActualWgpuVertexFormat());
         SetBitField(newAttrib.shaderLocation, attribIndex);
         SetBitField(newAttrib.bufferSlot, slot);
+        SetBitField(newAttrib.perInstance, perInstance);
         return webgpuFormat.getActualBufferFormat().pixelBytes;
     };
 
@@ -429,7 +430,7 @@ angle::Result VertexArrayWgpu::updateVertexBufferSlots(ContextWgpu *contextWgpu,
         for (size_t attribIndex : bufferSlot.attributes)
         {
             const gl::VertexAttribute &attrib = attribs[attribIndex];
-            initAttrib(attribIndex, slotCount);
+            initAttrib(attribIndex, slotCount, bufferSlot.divisor != 0);
             SetBitField(newAttribs[attribIndex].offset,
                         gl::ComputeVertexAttributeOffset(attrib, bindings[attrib.bindingIndex]) -
                             slotOffset);
@@ -452,7 +453,7 @@ angle::Result VertexArrayWgpu::updateVertexBufferSlots(ContextWgpu *contextWgpu,
             }
             // WebGPU requires vertex buffer strides that are multiples of 4 bytes, so the
             // attributes of the 8-bit and 16-bit formats of fewer than 4 bytes are padded.
-            const size_t destTypeSize = initAttrib(attribIndex, slotCount);
+            const size_t destTypeSize = initAttrib(attribIndex, slotCount, divisor != 0);
             SetBitField(newAttribs[attribIndex].offset, streamingSlot.stride);
             streamingSlot.stride += rx::roundUpPow2<size_t>(destTypeSize, 4);
             streamingSlot.attributes.set(attribIndex);
@@ -477,7 +478,8 @@ angle::Result VertexArrayWgpu::updateVertexBufferSlots(ContextWgpu *contextWgpu,
         }
         for (size_t attribIndex : zeroAttributes)
         {
-            const size_t destTypeSize = initAttrib(attribIndex, slotCount);
+            // The slot has a stride of 0, so per-vertex and per-instance attributes share it.
+            const size_t destTypeSize = initAttrib(attribIndex, slotCount, false);
             ASSERT(destTypeSize <= kZeroBufferSize);
             ANGLE_UNUSED_VARIABLE(destTypeSize);
             SetBitField(newAttribs[attribIndex].offset, 0);
