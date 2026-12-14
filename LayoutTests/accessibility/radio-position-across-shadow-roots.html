@@ -1,0 +1,69 @@
+<!DOCTYPE HTML PUBLIC "-//IETF//DTD HTML//EN">
+<html>
+<head>
+<script src="../resources/accessibility-helper.js"></script>
+<script src="../resources/js-test.js"></script>
+</head>
+<body>
+
+<radio-fieldset>
+    <radio-option value="one"></radio-option>
+    <radio-option value="two"></radio-option>
+</radio-fieldset>
+
+<fieldset>
+    <legend>Plain group</legend>
+    <input type="radio" name="plain" id="plain-one">
+    <input type="radio" name="plain" id="plain-two">
+</fieldset>
+
+<input type="radio" name="alone" id="alone">
+
+<script>
+customElements.define("radio-fieldset", class extends HTMLElement {
+    constructor() {
+        super();
+        this.attachShadow({ mode: "open" }).innerHTML = `<fieldset role="radiogroup"><legend>Shadow group</legend><slot></slot></fieldset>`;
+    }
+});
+customElements.define("radio-option", class extends HTMLElement {
+    constructor() {
+        super();
+        var value = this.getAttribute("value");
+        this.attachShadow({ mode: "open" }).innerHTML = `<label><input type="radio" name="group" id="${value}"> Option ${value}</label>`;
+    }
+});
+
+var output = "This test ensures radios in separate shadow roots inside the same radiogroup get a position.\n\n";
+
+function radioPosition(radio) {
+    if (accessibilityController.platformName === "ios")
+        return radio.rowIndexRange();
+
+    var count = 0;
+    var index = -1;
+    for (var linked = radio.linkedUIElementAtIndex(0); linked; linked = radio.linkedUIElementAtIndex(++count)) {
+        if (linked.isEqual(radio))
+            index = count;
+    }
+    return index == -1 ? "{-1, 0}" : `{${index}, ${count}}`;
+}
+
+function shadowRadio(index) {
+    var input = document.querySelectorAll("radio-option")[index].shadowRoot.querySelector("input");
+    return accessibilityController.accessibleElementById(input.id);
+}
+
+if (window.accessibilityController) {
+    var radioOne = shadowRadio(0);
+    var radioTwo = shadowRadio(1);
+    output += expect("radioPosition(radioOne)", "'{0, 2}'");
+    output += expect("radioPosition(radioTwo)", "'{1, 2}'");
+    output += expect("radioPosition(accessibilityController.accessibleElementById('plain-two'))", "'{1, 2}'");
+    output += expect("radioPosition(accessibilityController.accessibleElementById('alone')).endsWith(', 0}') || radioPosition(accessibilityController.accessibleElementById('alone')).endsWith(', 1}')", "true");
+
+    debug(output);
+}
+</script>
+</body>
+</html>

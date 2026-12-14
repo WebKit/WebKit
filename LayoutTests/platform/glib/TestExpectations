@@ -3553,6 +3553,7 @@ accessibility/aria-roles-unignored.html [ Skip ]
 webkit.org/b/98348 accessibility/internal-link-anchors2.html [ Skip ]
 # Things specific to AX API (at least at the moment)
 webkit.org/b/98348 accessibility/radio-button-group-members.html [ Skip ]
+accessibility/radio-position-across-shadow-roots.html [ Skip ]
 webkit.org/b/156045 accessibility/attachment-element.html [ Skip ]
 webkit.org/b/193623 accessibility/set-selected-editable.html [ Skip ]
 accessibility/modal-dialog-hides-control-parts.html [ Skip ]
