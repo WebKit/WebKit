@@ -515,11 +515,6 @@ public:
         return true;
     }
 
-    static Imm64 valueOfJSConstantAsImm64(Node* node)
-    {
-        return Imm64(JSValue::encode(node->asJSValue()));
-    }
-
     // Helper functions to enable code sharing in implementations of bit/shift ops.
     void bitOp(NodeType op, int32_t imm, GPRReg op1, GPRReg result)
     {

@@ -95,7 +95,7 @@ GPRReg SpeculativeJIT::fillJSValue(Edge edge)
 
         if (edge->hasConstant()) {
             JSValue jsValue = edge->asJSValue();
-            move(TrustedImm64(JSValue::encode(jsValue)), gpr);
+            moveTrustedValue(jsValue, gpr, HaveTagRegisters);
             info.fillJSValue(m_stream, gpr, DataFormatJS);
             m_gprs.retain(gpr, virtualRegister, SpillOrderConstant);
         } else {

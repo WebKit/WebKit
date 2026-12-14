@@ -378,7 +378,7 @@ ALWAYS_INLINE void JIT::emitLoadVirtualRegister(VirtualRegister src, GPRReg dst)
 {
     if (src.isConstant()) {
         if (m_profiledCodeBlock->isConstantOwnedByUnlinkedCodeBlock(src))
-            moveValue(m_unlinkedCodeBlock->getConstant(src), dst);
+            moveValue(m_unlinkedCodeBlock->getConstant(src), dst, HaveTagRegisters);
         else
             loadCodeBlockConstant(src, dst);
         return;

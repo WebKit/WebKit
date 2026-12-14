@@ -907,10 +907,10 @@ void SpeculativeJIT::silentFillImpl(const SilentRegisterSavePlan& plan)
         loadLinkableConstant(LinkableConstant(*this, plan.node()->constant()->value().asCell()), plan.gpr());
         break;
     case SetTrustedJSConstant:
-        move(valueOfJSConstantAsImm64(plan.node()).asTrustedImm64(), plan.gpr());
+        moveTrustedValue(plan.node()->asJSValue(), plan.gpr(), HaveTagRegisters);
         break;
     case SetJSConstant:
-        move(valueOfJSConstantAsImm64(plan.node()), plan.gpr());
+        moveValue(plan.node()->asJSValue(), plan.gpr(), HaveTagRegisters);
         break;
     case SetDoubleConstant:
         move64ToDouble(Imm64(reinterpretDoubleToInt64(plan.node()->asNumber())), plan.fpr());

@@ -199,14 +199,33 @@ public:
     JumpList hasMegamorphicProperty(VM&, GPRReg baseGPR, GPRReg uidGPR, UniquedStringImpl*, GPRReg resultGPR, GPRReg scratch1GPR, GPRReg scratch2GPR, GPRReg scratch3GPR);
     JumpList loadCacheableIdentifierImpl(GPRReg propertyGPR, GPRReg destGPR, bool propertyIsString, bool propertyIsSymbol, bool canBeRope = true);
 
-    void moveValue(JSValue value, GPRReg valueGPR)
+    void moveValue(JSValue value, GPRReg valueGPR, TagRegistersMode mode = DoNotHaveTagRegisters)
     {
+        if (mode == HaveTagRegisters && tryMoveValueFromNumberTag(value, valueGPR))
+            return;
         move(Imm64(JSValue::encode(value)), valueGPR);
     }
 
-    void moveTrustedValue(JSValue value, GPRReg valueGPR)
+    void moveTrustedValue(JSValue value, GPRReg valueGPR, TagRegistersMode mode = DoNotHaveTagRegisters)
     {
+        if (mode == HaveTagRegisters && tryMoveValueFromNumberTag(value, valueGPR))
+            return;
         move(TrustedImm64(JSValue::encode(value)), valueGPR);
+    }
+
+    bool tryMoveValueFromNumberTag(JSValue value, GPRReg valueGPR)
+    {
+#if CPU(ARM64)
+        // A small boxed int32 takes two instructions to build but is one add from the number tag.
+        if (value.isInt32() && value.asInt32() > 0 && isUInt12(value.asInt32())) {
+            add64(TrustedImm32(value.asInt32()), GPRInfo::numberTagRegister, valueGPR);
+            return true;
+        }
+#else
+        UNUSED_PARAM(value);
+        UNUSED_PARAM(valueGPR);
+#endif
+        return false;
     }
 
     void storeValue(JSValue value, Address address)
