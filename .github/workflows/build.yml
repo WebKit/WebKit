@@ -1876,6 +1876,7 @@ jobs:
       # ccache records only successful compiler results. Merge it even after a
       # failed build so the next run can reuse every translation unit that passed.
       - name: Save compiler cache after full-engine compilation starts
+        id: save-ccache-full
         if: always() && (steps.build-full-engine.outputs.compile_started == 'true')
         shell: bash
         run: |
