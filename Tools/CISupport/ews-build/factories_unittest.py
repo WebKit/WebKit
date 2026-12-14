@@ -1431,6 +1431,38 @@ class TestBuildQueueChangeRelevance(unittest.TestCase):
         self.assertTrue(self.triggers(name))
         self.assertIs(self.change_relevance(name), relevance.API_TESTS_BUILD)
 
+    def configure_build_step(self, name):
+        steps = [step for step in self.builders[name]['factory'].steps if issubclass(step.step_class, ConfigureBuild)]
+        self.assertEqual(len(steps), 1, msg='%s should configure the build once' % name)
+        return steps[0]
+
+    def compile_webkit_step(self, name):
+        steps = [step for step in self.builders[name]['factory'].steps if issubclass(step.step_class, CompileWebKit)]
+        self.assertEqual(len(steps), 1, msg='%s should compile WebKit once' % name)
+        return steps[0]
+
+    def test_build_factories_set_build_only(self):
+        for name, builder in self.builders.items():
+            if not isinstance(builder['factory'], BuildFactory):
+                continue
+            self.assertTrue(self.configure_build_step(name).kwargs.get('buildOnly'), msg=name)
+
+    def test_non_uploading_build_only_queues_skip_upload(self):
+        for name in self.build_only_queues:
+            self.assertTrue(self.configure_build_step(name).kwargs.get('buildOnly'), msg=name)
+            self.assertFalse(self.triggers(name), msg=name)
+            self.assertTrue(self.compile_webkit_step(name).kwargs.get('skipUpload'), msg=name)
+
+    def test_uploading_build_queues_have_triggers_and_build_only(self):
+        for name in self.build_queues_with_triggers:
+            self.assertTrue(self.configure_build_step(name).kwargs.get('buildOnly'), msg=name)
+            self.assertTrue(self.triggers(name), msg=name)
+
+    def test_build_and_test_queues_are_not_build_only(self):
+        for name in ('Merge-Queue', 'JSC-Tests-O3-Debug-arm64-EWS'):
+            self.assertFalse(self.configure_build_step(name).kwargs.get('buildOnly'), msg=name)
+        self.assertTrue(self.compile_webkit_step('Merge-Queue').kwargs.get('skipUpload'))
+
 
 class TestMergeQueueRelevance(unittest.TestCase):
 

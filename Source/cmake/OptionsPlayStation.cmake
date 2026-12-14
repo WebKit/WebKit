@@ -1,7 +1,9 @@
 set(PORT PlayStation)
 
-string(APPEND CMAKE_C_FLAGS_RELEASE " -g")
-string(APPEND CMAKE_CXX_FLAGS_RELEASE " -g")
+if (GENERATE_DEBUG_INFO)
+    string(APPEND CMAKE_C_FLAGS_RELEASE " -g")
+    string(APPEND CMAKE_CXX_FLAGS_RELEASE " -g")
+endif ()
 set(CMAKE_CONFIGURATION_TYPES "Debug" "Release")
 
 include(PlayStationModule)
