@@ -161,7 +161,7 @@ Ref<CSSValue> CSSValueCreation<Filter>::operator()(CSSValuePool&, const Style::C
 auto Blending<Filter>::canBlend(const Filter& from, const Filter& to, CompositeOperation compositeOperation) -> bool
 {
     // We can't interpolate between lists if a reference filter is involved.
-    if (from.hasReferenceFilter() || to.hasReferenceFilter())
+    if (compositeOperation != CompositeOperation::Add && (from.hasReferenceFilter() || to.hasReferenceFilter()))
         return false;
 
     return canBlendFilterLists(from.m_value, to.m_value, compositeOperation);
