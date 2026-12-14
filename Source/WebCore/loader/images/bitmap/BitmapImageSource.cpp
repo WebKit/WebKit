@@ -35,6 +35,7 @@
 #include "ImageFrameWorkQueuePool.h"
 #include "ImageObserver.h"
 #include "Logging.h"
+#include "SharedBuffer.h"
 
 #include <wtf/Borrow.h>
 

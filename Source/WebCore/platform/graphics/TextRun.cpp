@@ -25,6 +25,9 @@
 
 #include "config.h"
 #include "TextRun.h"
+
+#include <unicode/ubidi.h>
+#include <wtf/Scope.h>
 #include <wtf/TZoneMallocInlines.h>
 
 namespace WebCore {
@@ -58,6 +61,48 @@ TextStream& operator<<(TextStream& ts, const TextRun& textRun)
     ts.dumpProperty("character-scan-for-code-path"_s, textRun.characterScanForCodePath());
     ts.dumpProperty("spacing-disabled"_s, textRun.spacingDisabled());
     return ts;
+}
+
+Vector<TextRun> TextRun::visuallyOrderedSubruns() const
+{
+    if (!length())
+        return { };
+
+    // An override forces every character into the run's direction, and Latin-1 text has no right-to-left
+    // characters (nor the bidi control characters), so neither case has anything to reorder.
+    if (directionalOverride() || (is8Bit() && ltr()))
+        return { *this };
+
+    UBiDi* ubidi = ubidi_open();
+    auto closeUBiDiOnExit = makeScopeExit([&] {
+        ubidi_close(ubidi);
+    });
+
+    auto characters = text().upconvertedCharacters();
+    UErrorCode error = U_ZERO_ERROR;
+    ubidi_setPara(ubidi, characters, length(), ltr() ? UBIDI_LTR : UBIDI_RTL, nullptr, &error);
+    if (U_FAILURE(error)) {
+        ASSERT_NOT_REACHED();
+        return { };
+    }
+
+    auto runCount = ubidi_countRuns(ubidi, &error);
+    if (U_FAILURE(error)) {
+        ASSERT_NOT_REACHED();
+        return { };
+    }
+
+    Vector<TextRun> subruns(ReserveCapacityTag { }, runCount);
+    for (int32_t visualIndex = 0; visualIndex < runCount; ++visualIndex) {
+        int32_t start = 0;
+        int32_t length = 0;
+        auto direction = ubidi_getVisualRun(ubidi, visualIndex, &start, &length);
+
+        auto subrun = subRun(start, length);
+        subrun.setDirection(direction == UBIDI_RTL ? TextDirection::RTL : TextDirection::LTR);
+        subruns.append(WTF::move(subrun));
+    }
+    return subruns;
 }
 
 }

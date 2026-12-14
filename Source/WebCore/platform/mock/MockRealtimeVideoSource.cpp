@@ -606,30 +606,30 @@ void MockRealtimeVideoSource::drawText(GraphicsContext& context)
     context.setFillColor(Color::white);
     context.setTextDrawingMode(TextDrawingMode::Fill);
     auto string = makeString(pad('0', 2, hours), ':', pad('0', 2, minutes), ':', pad('0', 2, seconds), '.', pad('0', 3, milliseconds % 1000));
-    context.drawText(drawingState.timeFont(), TextRun { string }, timeLocation);
+    drawingState.timeFont().drawText(context, TextRun { string }, timeLocation);
 
     string = makeString(pad('0', 6, m_frameNumber++));
     timeLocation.move(0, drawingState.baseFontSize());
-    context.drawText(drawingState.timeFont(), TextRun { string }, timeLocation);
+    drawingState.timeFont().drawText(context, TextRun { string }, timeLocation);
 
     FloatPoint statsLocation(captureSize.width() * .45, captureSize.height() * .75);
     string = makeString("Requested frame rate: "_s, FormattedNumber::fixedWidth(frameRate(), 1), " fps"_s);
-    context.drawText(drawingState.statsFont(), TextRun { string }, statsLocation);
+    drawingState.statsFont().drawText(context, TextRun { string }, statsLocation);
 
     statsLocation.move(0, drawingState.statsFontSize());
     string = makeString("Observed frame rate: "_s, FormattedNumber::fixedWidth(observedFrameRate(), 1), " fps"_s);
-    context.drawText(drawingState.statsFont(), TextRun { string }, statsLocation);
+    drawingState.statsFont().drawText(context, TextRun { string }, statsLocation);
 
     auto size = this->size();
     statsLocation.move(0, drawingState.statsFontSize());
     string = makeString("Size: "_s, size.width(), " x "_s, size.height());
-    context.drawText(drawingState.statsFont(), TextRun { string }, statsLocation);
+    drawingState.statsFont().drawText(context, TextRun { string }, statsLocation);
 
     String deviceString;
     if (mockCamera()) {
         statsLocation.move(0, drawingState.statsFontSize());
         string = makeString("Preset size: "_s, captureSize.width(), " x "_s, captureSize.height());
-        context.drawText(drawingState.statsFont(), TextRun { string }, statsLocation);
+        drawingState.statsFont().drawText(context, TextRun { string }, statsLocation);
 
         ASCIILiteral camera;
         switch (facingMode()) {
@@ -660,18 +660,18 @@ void MockRealtimeVideoSource::drawText(GraphicsContext& context)
         deviceString = "Unknown capture"_s;
 
     statsLocation.move(0, drawingState.statsFontSize());
-    context.drawText(drawingState.statsFont(), TextRun { string }, statsLocation);
+    drawingState.statsFont().drawText(context, TextRun { string }, statsLocation);
 
     FloatPoint bipBopLocation(captureSize.width() * .6, captureSize.height() * .6);
     unsigned frameMod = m_frameNumber % 60;
     if (frameMod <= 15) {
         context.setFillColor(Color::cyan);
         String bip("Bip"_s);
-        context.drawText(drawingState.bipBopFont(), TextRun { bip }, bipBopLocation);
+        drawingState.bipBopFont().drawText(context, TextRun { bip }, bipBopLocation);
     } else if (frameMod > 30 && frameMod <= 45) {
         context.setFillColor(Color::yellow);
         String bop("Bop"_s);
-        context.drawText(drawingState.bipBopFont(), TextRun { bop }, bipBopLocation);
+        drawingState.bipBopFont().drawText(context, TextRun { bop }, bipBopLocation);
     }
 }
 

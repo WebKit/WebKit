@@ -97,7 +97,7 @@ TEST(BifurcatedGraphicsContextTests, Text)
 
     String string = "Hello!"_s;
     TextRun run(string);
-    ctx.drawText(font, run, { });
+    font.drawText(ctx, run, { });
 
     auto runTest = [&] (const DisplayList& displayList) {
         EXPECT_FALSE(displayList.items().empty());

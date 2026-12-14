@@ -187,9 +187,14 @@ TextShapingResult FontCascade::layoutText(CodePath codePathToUse, const TextRun&
 
 FloatSize FontCascade::drawText(GraphicsContext& context, const TextRun& run, const FloatPoint& point, unsigned from, std::optional<unsigned> to, CustomFontNotReadyAction customFontNotReadyAction) const
 {
+    if (!context.drawsText())
+        return { };
+
     unsigned destination = to.value_or(run.length());
     auto glyphBuffer = layoutText(codePath(run, from, to), run, from, destination).glyphBuffer;
     glyphBuffer.flatten();
+
+    context.willDrawGlyphsForText(run.text(), glyphBuffer, from, destination, customFontNotReadyAction == CustomFontNotReadyAction::UseFallbackIfFontNotReady);
 
     if (glyphBuffer.isEmpty())
         return FloatSize();
@@ -199,9 +204,16 @@ FloatSize FontCascade::drawText(GraphicsContext& context, const TextRun& run, co
     return startPoint - point;
 }
 
+void FontCascade::drawBidiText(GraphicsContext& context, const TextRun& run, const FloatPoint& point, CustomFontNotReadyAction customFontNotReadyAction) const
+{
+    auto currentPoint = point;
+    for (auto& subrun : run.visuallyOrderedSubruns())
+        currentPoint.move(drawText(context, subrun, currentPoint, 0, std::nullopt, customFontNotReadyAction));
+}
+
 void FontCascade::drawEmphasisMarks(GraphicsContext& context, const TextRun& run, const AtomString& mark, const FloatPoint& point, unsigned from, std::optional<unsigned> to) const
 {
-    if (isLoadingCustomFonts())
+    if (context.paintingDisabled() || isLoadingCustomFonts())
         return;
 
     unsigned destination = to.value_or(run.length());

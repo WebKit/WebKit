@@ -5186,7 +5186,7 @@ static RefPtr<const Pattern> patternForDescription(PatternDescription descriptio
 
         constexpr float textGap = 4;
         constexpr float yOffset = 12;
-        imageContext.drawText(font, textRun, { textGap, yOffset }, 0);
+        font.drawText(imageContext, textRun, { textGap, yOffset }, 0);
     }
 
     AffineTransform patternOffsetTransform;

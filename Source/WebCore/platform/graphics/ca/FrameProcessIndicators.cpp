@@ -152,7 +152,7 @@ void FrameProcessIndicators::platformCALayerPaintContents(PlatformCALayer* layer
     context.fillRect(FloatRect { { }, indicatorSize });
     context.setFillColor(textColor);
     TextRun textRun { m_text };
-    context.drawText(font, textRun, { padding, padding - textTop });
+    font.drawText(context, textRun, { padding, padding - textTop });
 }
 
 float FrameProcessIndicators::platformCALayerDeviceScaleFactor() const

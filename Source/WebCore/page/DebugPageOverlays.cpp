@@ -200,7 +200,7 @@ static void drawRightAlignedText(const String& text, GraphicsContext& context, c
     TextRun textRun = TextRun(text);
     float textWidth = font.width(textRun);
     context.setFillColor(Color::black);
-    context.drawText(font, textRun, boxLocation + FloatSize(-(textWidth + textGap), textBaselineFromTop));
+    font.drawText(context, textRun, boxLocation + FloatSize(-(textWidth + textGap), textBaselineFromTop));
 }
 
 void NonFastScrollableRegionOverlay::drawRect(PageOverlay& pageOverlay, GraphicsContext& context, const IntRect&)
@@ -447,7 +447,7 @@ static void drawCheckbox(const String& text, GraphicsContext& context, const Fon
 
     TextRun textRun = TextRun(text);
     context.setFillColor(Color::black);
-    context.drawText(font, textRun, box.location() + FloatSize { checkboxRect.width() + textHorizontalPadding, lineHeight });
+    font.drawText(context, textRun, box.location() + FloatSize { checkboxRect.width() + textHorizontalPadding, lineHeight });
 
     Path checkboxPath;
     checkboxPath.addRoundedRect(FloatRoundedRect { checkboxRect, CornerRadii { 3 } });
@@ -623,7 +623,7 @@ void InteractionRegionOverlay::drawRect(PageOverlay&, GraphicsContext& context, 
 
         TextRun textRun = TextRun(region->text);
         context.setFillColor(Color::black);
-        context.drawText(font, textRun, region->rectInLayerCoordinates.location());
+        font.drawText(context, textRun, region->rectInLayerCoordinates.location());
 #endif
     }
 

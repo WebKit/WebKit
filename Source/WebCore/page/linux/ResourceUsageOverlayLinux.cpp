@@ -31,6 +31,7 @@
 #include "Chrome.h"
 #include "ChromeClient.h"
 #include "CommonVM.h"
+#include "FontCascade.h"
 #include "FontSelector.h"
 #include "GraphicsContext.h"
 #include "Page.h"
@@ -97,32 +98,32 @@ private:
 
         FloatPoint position = { 10, 20 };
         auto string =  makeString("CPU: "_s, cpuUsageString(gData.cpu));
-        context.drawText(m_textFont, TextRun(string), position);
+        m_textFont.drawText(context, TextRun(string), position);
         position.move(0, gFontSize + 2);
 
         string = makeString("Memory: "_s, formatByteNumber(gData.totalDirtySize));
-        context.drawText(m_textFont, TextRun(string), position);
+        m_textFont.drawText(context, TextRun(string), position);
         position.move(0, gFontSize + 2);
 
         string = makeString("External: "_s, formatByteNumber(gData.totalExternalSize));
-        context.drawText(m_textFont, TextRun(string), position);
+        m_textFont.drawText(context, TextRun(string), position);
         position.move(0, gFontSize + 2);
 
         string = makeString("GC Heap: "_s, formatByteNumber(gData.categories[MemoryCategory::GCHeap].dirtySize));
-        context.drawText(m_textFont, TextRun(string), position);
+        m_textFont.drawText(context, TextRun(string), position);
         position.move(0, gFontSize + 2);
 
         string = makeString("GC owned: "_s, formatByteNumber(gData.categories[MemoryCategory::GCOwned].dirtySize));
-        context.drawText(m_textFont, TextRun(string), position);
+        m_textFont.drawText(context, TextRun(string), position);
         position.move(0, gFontSize + 2);
 
         MonotonicTime now = MonotonicTime::now();
         string = makeString("Eden GC: "_s, gcTimerString(gData.timeOfNextEdenCollection, now));
-        context.drawText(m_textFont, TextRun(string), position);
+        m_textFont.drawText(context, TextRun(string), position);
         position.move(0, gFontSize + 2);
 
         string = makeString("Full GC: "_s, gcTimerString(gData.timeOfNextFullCollection, now));
-        context.drawText(m_textFont, TextRun(string), position);
+        m_textFont.drawText(context, TextRun(string), position);
         position.move(0, gFontSize + 2);
     }
 

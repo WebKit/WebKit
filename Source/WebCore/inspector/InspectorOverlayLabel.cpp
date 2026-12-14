@@ -379,7 +379,7 @@ Path InspectorOverlayLabel::draw(GraphicsContext& context, float maximumLineWidt
         }
 
         context.setFillColor(computedContentRun.textColor);
-        context.drawText(font, computedContentRun.textRun, textPosition + FloatPoint(xOffset, yOffset));
+        font.drawText(context, computedContentRun.textRun, textPosition + FloatPoint(xOffset, yOffset));
 
         xOffset += computedContentRun.computedWidth;
     }

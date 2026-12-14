@@ -808,7 +808,7 @@ void RenderImage::paintMissingImageState(PaintInfo& paintInfo, const LayoutPoint
         };
         auto textOrigin = altTextLocation();
         textOrigin.setY(roundToDevicePixel(LayoutUnit { textOrigin.y() }, documentState().deviceScaleFactor));
-        context.drawBidiText(fontCascade, textRun, textOrigin);
+        fontCascade.drawBidiText(context, textRun, textOrigin);
     } else {
         // FIXME: TextBoxPainter has this logic already, maybe we should transition to some painter class.
         auto contentLogicalHeight = fontMetrics.height();
@@ -826,7 +826,7 @@ void RenderImage::paintMissingImageState(PaintInfo& paintInfo, const LayoutPoint
         auto rotationRect = LayoutRect { visualLeft, adjustedPaintOffset.y(), textWidth, contentLogicalHeight };
         context.concatCTM(Paint::rotation(rotationRect, RotationDirection::Clockwise));
         auto textOrigin = LayoutPoint { visualLeft, adjustedPaintOffset.y() + fontCascade.metricsOfPrimaryFont().ascent() };
-        context.drawBidiText(fontCascade, textRun, roundPointToDevicePixels(textOrigin, documentState().deviceScaleFactor));
+        fontCascade.drawBidiText(context, textRun, roundPointToDevicePixels(textOrigin, documentState().deviceScaleFactor));
         context.concatCTM(Paint::rotation(rotationRect, RotationDirection::Counterclockwise));
     }
 }

@@ -829,7 +829,7 @@ float CanvasRenderingContext2DBase::FontProxy::width(const TextRun& textRun, Gly
 
 void CanvasRenderingContext2DBase::FontProxy::drawBidiText(GraphicsContext& context, const TextRun& run, const FloatPoint& point, FontCascade::CustomFontNotReadyAction action) const
 {
-    context.drawBidiText(m_font, run, point, action);
+    m_font.drawBidiText(context, run, point, action);
 }
 
 void CanvasRenderingContext2DBase::realizeSaves()

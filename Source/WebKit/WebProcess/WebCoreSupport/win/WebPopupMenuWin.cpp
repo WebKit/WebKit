@@ -150,8 +150,8 @@ void WebPopupMenu::setUpPlatformData(const WebCore::IntRect& pageCoordinates, Pl
             float textY = itemRect.y() + itemFontCascade.metricsOfPrimaryFont().intAscent() + (itemRect.height() - itemFontCascade.metricsOfPrimaryFont().intHeight()) / 2;
 
             FloatPoint textPoint = { textX, textY };
-            notSelectedBackingStoreContext->drawBidiText(itemFontCascade, textRun, textPoint);
-            selectedBackingStoreContext->drawBidiText(itemFontCascade, textRun, textPoint);
+            itemFontCascade.drawBidiText(*notSelectedBackingStoreContext, textRun, textPoint);
+            itemFontCascade.drawBidiText(*selectedBackingStoreContext, textRun, textPoint);
         }
     }
 }

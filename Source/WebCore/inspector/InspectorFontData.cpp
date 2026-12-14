@@ -227,30 +227,16 @@ private:
         return m_renderedFonts.add(font, renderedFont.releaseNonNull()).iterator->value.copyRef();
     }
 
-    FloatSize recordFontUsage(const FontCascade& font, const TextRun& run, const FloatPoint& point, unsigned from, std::optional<unsigned> to, FontCascade::CustomFontNotReadyAction customFontNotReadyAction)
-    {
-        unsigned destination = to.value_or(run.length());
-        auto glyphBuffer = font.layoutText(font.codePath(run, from, to), run, from, destination).glyphBuffer;
-        glyphBuffer.flatten();
+    bool drawsText() const final { return true; }
 
-        recordFontUsage(run, glyphBuffer, from, destination, customFontNotReadyAction);
-
-        if (glyphBuffer.isEmpty())
-            return { };
-
-        FloatPoint startPoint = point + WebCore::size(glyphBuffer.initialAdvance());
-        font.drawGlyphBuffer(*this, glyphBuffer, startPoint, customFontNotReadyAction);
-        return startPoint - point;
-    }
-
-    void recordFontUsage(const TextRun& run, const GlyphBuffer& glyphBuffer, unsigned from, unsigned to, FontCascade::CustomFontNotReadyAction customFontNotReadyAction)
+    void willDrawGlyphsForText(StringView text, const GlyphBuffer& glyphBuffer, unsigned from, unsigned to, bool usesFallbackForFontsNotReady) final
     {
         if (from >= to)
             return;
 
         Vector<unsigned> glyphIndexes(ReserveCapacityTag { }, glyphBuffer.size());
         for (unsigned i = 0; i < glyphBuffer.size(); ++i) {
-            if (auto offset = glyphBuffer.checkedStringOffsetAt(i, run.length()); offset && unsignedCast(*offset) < to)
+            if (auto offset = glyphBuffer.checkedStringOffsetAt(i, text.length()); offset && unsignedCast(*offset) < to)
                 glyphIndexes.append(i);
         }
         std::sort(glyphIndexes.begin(), glyphIndexes.end(), [&](unsigned a, unsigned b) {
@@ -282,7 +268,7 @@ private:
                 unsigned glyphIndex = glyphIndexes[i];
 
                 Ref font = glyphBuffer.fontAt(glyphIndex);
-                if (font->isInterstitial() && font->visibility() != Font::Visibility::Visible && customFontNotReadyAction != FontCascade::CustomFontNotReadyAction::UseFallbackIfFontNotReady)
+                if (font->isInterstitial() && font->visibility() != Font::Visibility::Visible && !usesFallbackForFontsNotReady)
                     continue;
 
                 auto glyph = glyphBuffer.glyphAt(glyphIndex);
@@ -303,11 +289,11 @@ private:
                     m_missingCharacters.add(character);
             };
 
-            if (run.is8Bit()) {
+            if (text.is8Bit()) {
                 for (unsigned offset = clusterStart; offset < clusterEnd; ++offset)
-                    collectCharacter(run.span8()[offset]);
+                    collectCharacter(text.span8()[offset]);
             } else {
-                auto characters = run.span16();
+                auto characters = text.span16();
                 for (size_t offset = clusterStart; offset < clusterEnd;) {
                     char32_t character;
                     U16_NEXT(characters, offset, clusterEnd, character);
@@ -373,21 +359,8 @@ private:
 
     void drawRaisedEllipse(const FloatRect&, const Color&, const Color&) final { }
 
-    FloatSize drawText(const FontCascade& font, const TextRun& run, const FloatPoint& point, unsigned from = 0, std::optional<unsigned> to = std::nullopt) final
-    {
-        return recordFontUsage(font, run, point, from, to, FontCascade::CustomFontNotReadyAction::DoNotPaintIfFontNotReady);
-    }
-
     void drawGlyphs(const Font&, std::span<const GlyphBufferGlyph>, std::span<const GlyphBufferAdvance>, const FloatPoint&, FontSmoothingMode) final { }
     void drawDisplayList(const DisplayList::DisplayList&, ControlFactory&) final { }
-
-    void drawEmphasisMarks(const FontCascade&, const TextRun&, const AtomString&, const FloatPoint&, unsigned = 0, std::optional<unsigned> = std::nullopt) final { }
-    void drawBidiText(const FontCascade& font, const TextRun& run, const FloatPoint& point, FontCascade::CustomFontNotReadyAction customFontNotReadyAction = FontCascade::CustomFontNotReadyAction::DoNotPaintIfFontNotReady) final
-    {
-        auto currentPoint = point;
-        for (auto& subrun : visuallyOrderedSubruns(run))
-            currentPoint.move(recordFontUsage(font, subrun, currentPoint, 0, std::nullopt, customFontNotReadyAction));
-    }
 
     void drawDotsForDocumentMarker(const FloatRect&, DocumentMarkerLineStyle) final { }
 

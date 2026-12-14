@@ -620,12 +620,12 @@ static void truncateBlockEllipsisForTextOverflow(InlineDisplay::Line::Ellipsis& 
         return;
 
     // 3. Replace the block ellipsis with what is left of it after hiding what overflows the end edge, followed by the text-overflow ellipsis.
-    // The block ellipsis is painted as bidi runs in visual order (see GraphicsContext::drawBidiText), so hiding content at the end edge may take
+    // The block ellipsis is painted as bidi runs in visual order (see FontCascade::drawBidiText), so hiding content at the end edge may take
     // the logical end of some runs and the logical start of others. What is left of each run is appended in visual order from the start edge, and
     // what is left of runs in the other direction is isolated, so that the line's direction lays them out in that order again.
     auto availableWidth = (isLeftToRight ? lineBoxPhysicalRight - ellipsisPhysicalLeft : ellipsisPhysicalRight - lineBoxPhysicalLeft) - fontCascade.width(textOverflowText);
     auto lineDirection = isLeftToRight ? TextDirection::LTR : TextDirection::RTL;
-    auto subruns = GraphicsContext::visuallyOrderedSubruns(TextRun { StringView { blockEllipsis.text }, 0, 0, ExpansionBehavior::defaultBehavior(), lineDirection });
+    auto subruns = TextRun { StringView { blockEllipsis.text }, 0, 0, ExpansionBehavior::defaultBehavior(), lineDirection }.visuallyOrderedSubruns();
     if (!isLeftToRight)
         subruns.reverse();
     StringBuilder textBuilder;

@@ -40,6 +40,7 @@
 #include <WebCore/NotImplemented.h>
 #include <WebCore/PrintContext.h>
 #include <WebCore/ResourceError.h>
+#include <WebCore/SharedBuffer.h>
 #include <gtk/gtk.h>
 #include <memory>
 #include <wtf/TZoneMallocInlines.h>

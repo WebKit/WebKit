@@ -30,6 +30,7 @@
 #include "Filter.h"
 #include "FilterImage.h"
 #include "FloatRoundedRect.h"
+#include "FontCascade.h"
 #include "FreeformGradientRendererCPU.h"
 #include "Gradient.h"
 #include "ImageBuffer.h"
@@ -39,11 +40,8 @@
 #include "MeshGradientRendererCPU.h"
 #include "SourceImage.h"
 #include "SystemImage.h"
-#include "TextRun.h"
 #include "VideoFrame.h"
-#include <unicode/ubidi.h>
 #include <wtf/MathExtras.h>
-#include <wtf/Scope.h>
 #include <wtf/TZoneMallocInlines.h>
 #include <wtf/text/TextStream.h>
 
@@ -194,12 +192,6 @@ void GraphicsContext::endTransparencyLayer()
     --m_transparencyLayerCount;
 }
 
-FloatSize GraphicsContext::drawText(const FontCascade& font, const TextRun& run, const FloatPoint& point, unsigned from, std::optional<unsigned> to)
-{
-    // Display list recording for text content is done at glyphs level. See GraphicsContext::drawGlyphs.
-    return font.drawText(*this, run, point, from, to);
-}
-
 void GraphicsContext::drawGlyphs(const Font& font, std::span<const GlyphBufferGlyph> glyphs, std::span<const GlyphBufferAdvance> advances, const FloatPoint& point, FontSmoothingMode fontSmoothingMode)
 {
     drawGlyphsImmediate(font, glyphs, advances, point, fontSmoothingMode);
@@ -209,63 +201,6 @@ void GraphicsContext::drawGlyphsImmediate(const FontBase& font, std::span<const 
 {
     // Called by implementations that transform drawGlyphs into drawGlyphsImmediate, drawImageBuffer, etc calls.
     FontCascade::drawGlyphs(*this, font, glyphs, advances, point, fontSmoothingMode);
-}
-
-void GraphicsContext::drawEmphasisMarks(const FontCascade& font, const TextRun& run, const AtomString& mark, const FloatPoint& point, unsigned from, std::optional<unsigned> to)
-{
-    font.drawEmphasisMarks(*this, run, mark, point, from, to);
-}
-
-// Splits the run at its bidi level boundaries and returns the pieces in visual (left to right) order, each in its resolved direction.
-Vector<TextRun> GraphicsContext::visuallyOrderedSubruns(const TextRun& run)
-{
-    if (!run.length())
-        return { };
-
-    // An override forces every character into the run's direction, and Latin-1 text has no right-to-left
-    // characters (nor the bidi control characters), so neither case has anything to reorder.
-    if (run.directionalOverride() || (run.is8Bit() && run.ltr()))
-        return { run };
-
-    UBiDi* ubidi = ubidi_open();
-    auto closeUBiDiOnExit = makeScopeExit([&] {
-        ubidi_close(ubidi);
-    });
-
-    auto characters = run.text().upconvertedCharacters();
-    UErrorCode error = U_ZERO_ERROR;
-    ubidi_setPara(ubidi, characters, run.length(), run.ltr() ? UBIDI_LTR : UBIDI_RTL, nullptr, &error);
-    if (U_FAILURE(error)) {
-        ASSERT_NOT_REACHED();
-        return { };
-    }
-
-    auto runCount = ubidi_countRuns(ubidi, &error);
-    if (U_FAILURE(error)) {
-        ASSERT_NOT_REACHED();
-        return { };
-    }
-
-    Vector<TextRun> subruns(ReserveCapacityTag { }, runCount);
-    for (int32_t visualIndex = 0; visualIndex < runCount; ++visualIndex) {
-        int32_t start = 0;
-        int32_t length = 0;
-        auto direction = ubidi_getVisualRun(ubidi, visualIndex, &start, &length);
-
-        auto subrun = run.subRun(start, length);
-        subrun.setDirection(direction == UBIDI_RTL ? TextDirection::RTL : TextDirection::LTR);
-        subruns.append(WTF::move(subrun));
-    }
-    return subruns;
-}
-
-void GraphicsContext::drawBidiText(const FontCascade& font, const TextRun& run, const FloatPoint& point, FontCascade::CustomFontNotReadyAction customFontNotReadyAction)
-{
-    auto currentPoint = point;
-    for (auto& subrun : visuallyOrderedSubruns(run)) {
-        auto advance = font.drawText(*this, subrun, currentPoint, 0, std::nullopt, customFontNotReadyAction);
-        currentPoint.move(advance);
-    }
 }
 
 static IntSize scaledImageBufferSize(const FloatSize& size, const FloatSize& scale)

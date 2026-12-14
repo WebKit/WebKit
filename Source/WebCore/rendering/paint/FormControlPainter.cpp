@@ -186,7 +186,7 @@ void FormControlPainter::paintListBoxItemForeground(const RenderListBox& listBox
     }
 
     // Draw the item text
-    paintInfo.context().drawBidiText(itemFont, textRun, roundedIntPoint(isHorizontalWritingMode ? r.location() : r.maxXMinYCorner()));
+    itemFont.drawBidiText(paintInfo.context(), textRun, roundedIntPoint(isHorizontalWritingMode ? r.location() : r.maxXMinYCorner()));
 }
 
 void FormControlPainter::paintListBoxItemBackground(const RenderListBox& listBox, PaintInfo& paintInfo, const LayoutPoint& paintOffset, int listIndex)
@@ -358,7 +358,7 @@ void FormControlPainter::paintFileUploadControl(const RenderFileUploadControl& c
                 paintInfo.context().translate(-textOrigin);
             }
 
-            paintInfo.context().drawBidiText(font, textRun, textOrigin);
+            font.drawBidiText(paintInfo.context(), textRun, textOrigin);
         }
 
         if (control.inputElement().icon()) {

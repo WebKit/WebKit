@@ -534,17 +534,6 @@ void BifurcatedGraphicsContext::drawFocusRing(const Vector<FloatRect>& rects, fl
     VERIFY_STATE_SYNCHRONIZATION();
 }
 
-FloatSize BifurcatedGraphicsContext::drawText(const FontCascade& cascade, const TextRun& run, const FloatPoint& point, unsigned from, std::optional<unsigned> to)
-{
-    updatePlatformContextStateIfNeeded();
-    auto size = m_primaryContext.drawText(cascade, run, point, from, to);
-    m_secondaryContext.drawText(cascade, run, point, from, to);
-    
-    VERIFY_STATE_SYNCHRONIZATION();
-
-    return size;
-}
-
 void BifurcatedGraphicsContext::drawGlyphs(const Font& font, std::span<const GlyphBufferGlyph> glyphs, std::span<const GlyphBufferAdvance> advances, const FloatPoint& point, FontSmoothingMode fontSmoothingMode)
 {
     updatePlatformContextStateIfNeeded();
@@ -559,24 +548,6 @@ void BifurcatedGraphicsContext::drawGlyphsImmediate(const FontBase& font, std::s
     updatePlatformContextStateIfNeeded();
     m_primaryContext.drawGlyphsImmediate(font, glyphs, advances, point, fontSmoothingMode);
     m_secondaryContext.drawGlyphsImmediate(font, glyphs, advances, point, fontSmoothingMode);
-
-    VERIFY_STATE_SYNCHRONIZATION();
-}
-
-void BifurcatedGraphicsContext::drawEmphasisMarks(const FontCascade& cascade, const TextRun& run, const AtomString& mark, const FloatPoint& point, unsigned from, std::optional<unsigned> to)
-{
-    updatePlatformContextStateIfNeeded();
-    m_primaryContext.drawEmphasisMarks(cascade, run, mark, point, from, to);
-    m_secondaryContext.drawEmphasisMarks(cascade, run, mark, point, from, to);
-
-    VERIFY_STATE_SYNCHRONIZATION();
-}
-
-void BifurcatedGraphicsContext::drawBidiText(const FontCascade& cascade, const TextRun& run, const FloatPoint& point, FontCascade::CustomFontNotReadyAction customFontNotReadyAction)
-{
-    updatePlatformContextStateIfNeeded();
-    m_primaryContext.drawBidiText(cascade, run, point, customFontNotReadyAction);
-    m_secondaryContext.drawBidiText(cascade, run, point, customFontNotReadyAction);
 
     VERIFY_STATE_SYNCHRONIZATION();
 }

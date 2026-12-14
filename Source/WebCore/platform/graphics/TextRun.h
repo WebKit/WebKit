@@ -103,6 +103,9 @@ public:
     bool isHashTableEmptyValue() const { return m_text.isNull(); }
     bool isHashTableDeletedValue() const { return m_text.isHashTableDeletedValue(); }
 
+    // Splits the run at its bidi level boundaries and returns the pieces in visual (left to right) order, each in its resolved direction.
+    Vector<TextRun> visuallyOrderedSubruns() const;
+
     TextRun subRun(unsigned startOffset, unsigned length) const
     {
         ASSERT_WITH_SECURITY_IMPLICATION((startOffset + length) <= m_text.length());

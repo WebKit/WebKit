@@ -140,7 +140,7 @@ static void drawTextAtPoint(GraphicsContext& context, const String& text, const 
     if (isOneLeftToRightRun(run))
         font.drawText(context, run, point);
     else
-        context.drawBidiText(font, run, point);
+        font.drawBidiText(context, run, point);
 
     if (underlinedIndex >= 0) {
         RELEASE_ASSERT_WITH_SECURITY_IMPLICATION(underlinedIndex < static_cast<int>(text.length()));
