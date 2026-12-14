@@ -1,0 +1,94 @@
+<!-- webkit-test-runner [ OffscreenCanvasEnabled=true OffscreenCanvasInWorkersEnabled=true ] -->
+<!DOCTYPE html>
+<html>
+<head>
+<script src="../../http/tests/inspector/resources/inspector-test.js"></script>
+<script src="resources/worker-utilities.js"></script>
+<script>
+let testWorker = null;
+
+function createWorker(mode) {
+    testWorker = new Worker("resources/destructor-order-worker.js");
+    testWorker.addEventListener("message", (event) => {
+        TestPage.dispatchEventToFrontend(event.data);
+    });
+    testWorker.postMessage({mode});
+}
+
+function terminateWorker() {
+    testWorker.terminate();
+    testWorker = null;
+}
+
+function closeWorker() {
+    testWorker.postMessage("close");
+    testWorker = null;
+}
+
+function test()
+{
+    function awaitAllWorkerTargetsRemoved() {
+        if (!WI.targetManager.workerTargets.length)
+            return Promise.resolve();
+
+        return new Promise((resolve) => {
+            let listener = WI.targetManager.addEventListener(WI.TargetManager.Event.TargetRemoved, () => {
+                if (!WI.targetManager.workerTargets.length) {
+                    WI.targetManager.removeEventListener(WI.TargetManager.Event.TargetRemoved, listener);
+                    resolve();
+                }
+            });
+        });
+    }
+
+    async function runWorkerCycle(mode, shutdownAction) {
+        let isTopWorker = (target) => target instanceof WI.WorkerTarget && target.displayName.endsWith("destructor-order-worker.js") && !(target.parentTarget instanceof WI.WorkerTarget);
+        let isNestedWorker = (target) => target instanceof WI.WorkerTarget && target.displayName.endsWith("destructor-order-worker.js") && target.parentTarget instanceof WI.WorkerTarget;
+
+        let setupPromises = [
+            InspectorTest.awaitEvent("Ready"),
+            window.awaitTarget(isTopWorker),
+            InspectorTest.evaluateInPage(`createWorker("${mode}")`),
+        ];
+        if (mode === "nested")
+            setupPromises.push(window.awaitTarget(isNestedWorker));
+
+        await Promise.all(setupPromises);
+
+        let allRemovedPromise = awaitAllWorkerTargetsRemoved();
+        await InspectorTest.evaluateInPage(shutdownAction === "close" ? `closeWorker()` : `terminateWorker()`);
+        await allRemovedPromise;
+    }
+
+    let suite = InspectorTest.createAsyncSuite("Worker.TerminateDestructorOrder");
+
+    let cases = [
+        {name: "WebGLProgram.Terminate", mode: "webgl", shutdownAction: "terminate", description: "Terminating a worker with a WebGLProgram and active timer should not crash."},
+        {name: "WebGLProgram.Close", mode: "webgl", shutdownAction: "close", description: "Closing a worker with a WebGLProgram from inside the worker should not crash."},
+        {name: "WebGL2Program.Terminate", mode: "webgl2", shutdownAction: "terminate", description: "Terminating a worker with a WebGL2 WebGLProgram should not crash."},
+        {name: "Canvas2DAndTimers.Terminate", mode: "2d-and-timers", shutdownAction: "terminate", description: "Terminating a worker with an OffscreenCanvas 2D context, timers, and event listeners should not crash."},
+        {name: "NestedWorker.Terminate", mode: "nested", shutdownAction: "terminate", description: "Terminating a worker with a nested subworker holding a WebGLProgram should not crash."},
+    ];
+
+    for (let {name, mode, shutdownAction, description} of cases) {
+        suite.addTestCase({
+            name: `Worker.TerminateDestructorOrder.${name}`,
+            description,
+            async test() {
+                InspectorTest.log("Creating and tearing down worker...");
+                await runWorkerCycle(mode, shutdownAction);
+                await InspectorTest.mainFrameTarget.HeapAgent.gc();
+
+                InspectorTest.pass("Should not crash.");
+            },
+        });
+    }
+
+    suite.runTestCasesAndFinish();
+}
+</script>
+</head>
+<body onload="runTest()">
+<p>Test that tearing down workers with active WebGL programs, OffscreenCanvas contexts, timers, event listeners, and nested workers does not crash when Web Inspector is attached.</p>
+</body>
+</html>

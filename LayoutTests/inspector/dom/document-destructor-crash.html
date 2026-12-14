@@ -1,0 +1,190 @@
+<!DOCTYPE html>
+<html>
+<head>
+<script src="../../http/tests/inspector/resources/inspector-test.js"></script>
+<script>
+let activeIframe = null;
+
+function createIframe(html) {
+    return new Promise((resolve) => {
+        let iframe = document.createElement("iframe");
+        iframe.id = "test-iframe";
+        iframe.addEventListener("load", () => {
+            TestPage.dispatchEventToFrontend("IframeLoaded");
+            resolve();
+        }, {once: true});
+        iframe.srcdoc = html;
+        document.body.appendChild(iframe);
+        activeIframe = iframe;
+    });
+}
+
+function removeIframeAndCollect() {
+    if (activeIframe) {
+        activeIframe.remove();
+        activeIframe = null;
+    }
+    if (window.GCController)
+        GCController.collect();
+}
+
+function createAndDropDetachedDocuments() {
+    for (let i = 0; i < 5; ++i) {
+        let doc = document.implementation.createHTMLDocument(`detached-${i}`);
+        let div = doc.createElement("div");
+        div.addEventListener("click", () => { });
+        doc.body.appendChild(div);
+
+        let template = doc.createElement("template");
+        template.innerHTML = `<section><span>Template Content ${i}</span></section>`;
+        doc.body.appendChild(template);
+    }
+    if (window.GCController)
+        GCController.collect();
+}
+
+function test()
+{
+    let suite = InspectorTest.createAsyncSuite("DOM.DocumentDestructor");
+
+    suite.addTestCase({
+        name: "DOM.DocumentDestructor.IframeWithDOMAndTemplate",
+        description: "Destroying an iframe document with inspected DOM nodes and template content should not crash.",
+        async test() {
+            const html = `
+                <!DOCTYPE html>
+                <html>
+                <body>
+                    <div id="target">Hello</div>
+                    <template id="tmpl"><p>Template child</p></template>
+                    <script>
+                        document.getElementById("target").addEventListener("click", () => { });
+                        setTimeout(() => { }, 10000);
+                    <\/script>
+                </body>
+                </html>
+            `;
+
+            await Promise.all([
+                InspectorTest.awaitEvent("IframeLoaded"),
+                InspectorTest.evaluateInPage(`createIframe(${JSON.stringify(html)})`),
+            ]);
+
+            let documentNode = await WI.domManager.requestDocument();
+            let iframeNodeId = await documentNode.querySelector("#test-iframe");
+            let iframeNode = WI.domManager.nodeForId(iframeNodeId);
+            InspectorTest.expectThat(iframeNode, "Found iframe DOMNode.");
+
+            await InspectorTest.evaluateInPage(`removeIframeAndCollect()`);
+            await InspectorTest.mainFrameTarget.HeapAgent.gc();
+
+            InspectorTest.pass("Should not crash.");
+        },
+    });
+
+    suite.addTestCase({
+        name: "DOM.DocumentDestructor.IframeWithAnimations",
+        description: "Destroying an iframe document with active Web Animations and CSS animations should not crash.",
+        async test() {
+            const html = `
+                <!DOCTYPE html>
+                <html>
+                <head>
+                    <style>
+                        @keyframes spin {
+                            from { opacity: 0; }
+                            to { opacity: 1; }
+                        }
+                        #css-animated {
+                            animation: spin 10s linear infinite;
+                        }
+                    </style>
+                </head>
+                <body>
+                    <div id="css-animated">CSS</div>
+                    <div id="web-animated">Web</div>
+                    <script>
+                        window.webAnimation = document.getElementById("web-animated").animate(
+                            [{opacity: 0}, {opacity: 1}],
+                            {duration: 10000, iterations: Infinity}
+                        );
+                    <\/script>
+                </body>
+                </html>
+            `;
+
+            await Promise.all([
+                InspectorTest.awaitEvent("IframeLoaded"),
+                InspectorTest.evaluateInPage(`createIframe(${JSON.stringify(html)})`),
+            ]);
+
+            await InspectorTest.evaluateInPage(`removeIframeAndCollect()`);
+            await InspectorTest.mainFrameTarget.HeapAgent.gc();
+
+            InspectorTest.pass("Should not crash.");
+        },
+    });
+
+    suite.addTestCase({
+        name: "DOM.DocumentDestructor.IframeWithWebGLProgram",
+        description: "Destroying an iframe document with a WebGLProgram and active timers should not crash.",
+        async test() {
+            const html = `
+                <!DOCTYPE html>
+                <html>
+                <body>
+                    <canvas id="c" width="10" height="10"></canvas>
+                    <script>
+                        let gl = document.getElementById("c").getContext("webgl");
+                        if (gl) {
+                            let vs = gl.createShader(gl.VERTEX_SHADER);
+                            gl.shaderSource(vs, "void main() { gl_Position = vec4(0.0, 0.0, 0.0, 1.0); }");
+                            gl.compileShader(vs);
+                            let fs = gl.createShader(gl.FRAGMENT_SHADER);
+                            gl.shaderSource(fs, "void main() { gl_FragColor = vec4(1.0, 0.0, 0.0, 1.0); }");
+                            gl.compileShader(fs);
+                            let program = gl.createProgram();
+                            gl.attachShader(program, vs);
+                            gl.attachShader(program, fs);
+                            gl.linkProgram(program);
+                            gl.useProgram(program);
+                            window.retainedWebGL = {gl, vs, fs, program};
+                        }
+                        setTimeout(() => { }, 10000);
+                        setInterval(() => { }, 10000);
+                    <\/script>
+                </body>
+                </html>
+            `;
+
+            await Promise.all([
+                InspectorTest.awaitEvent("IframeLoaded"),
+                InspectorTest.evaluateInPage(`createIframe(${JSON.stringify(html)})`),
+            ]);
+
+            await InspectorTest.evaluateInPage(`removeIframeAndCollect()`);
+            await InspectorTest.mainFrameTarget.HeapAgent.gc();
+
+            InspectorTest.pass("Should not crash.");
+        },
+    });
+
+    suite.addTestCase({
+        name: "DOM.DocumentDestructor.DetachedDocumentWithTemplate",
+        description: "Garbage collecting detached documents with template content should not crash.",
+        async test() {
+            await InspectorTest.evaluateInPage(`createAndDropDetachedDocuments()`);
+            await InspectorTest.mainFrameTarget.HeapAgent.gc();
+
+            InspectorTest.pass("Should not crash.");
+        },
+    });
+
+    suite.runTestCasesAndFinish();
+}
+</script>
+</head>
+<body onload="runTest()">
+<p>Test that destroying Document instances with inspected DOM nodes, template documents, animations, WebGL programs, and timers does not crash when Web Inspector is attached.</p>
+</body>
+</html>

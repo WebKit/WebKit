@@ -423,6 +423,7 @@ protected:
     void removeFromContextsMap();
     void removeRejectedPromiseTracker();
     void regenerateIdentifier();
+    void markInDestructor() { m_inScriptExecutionContextDestructor = true; }
 
 private:
 

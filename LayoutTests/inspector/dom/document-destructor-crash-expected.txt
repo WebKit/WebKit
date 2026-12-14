@@ -1,0 +1,17 @@
+Test that destroying Document instances with inspected DOM nodes, template documents, animations, WebGL programs, and timers does not crash when Web Inspector is attached.
+
+
+== Running test suite: DOM.DocumentDestructor
+-- Running test case: DOM.DocumentDestructor.IframeWithDOMAndTemplate
+PASS: Found iframe DOMNode.
+PASS: Should not crash.
+
+-- Running test case: DOM.DocumentDestructor.IframeWithAnimations
+PASS: Should not crash.
+
+-- Running test case: DOM.DocumentDestructor.IframeWithWebGLProgram
+PASS: Should not crash.
+
+-- Running test case: DOM.DocumentDestructor.DetachedDocumentWithTemplate
+PASS: Should not crash.
+
