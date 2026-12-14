@@ -104,8 +104,6 @@ public:
         AutomationSession,
         BackForwardList,
         BackForwardListItem,
-        CacheManager,
-        ColorPickerResultListener,
         ContentRuleList,
         ContentRuleListAction,
         ContentRuleListStore,
@@ -129,7 +127,6 @@ public:
         FrameInfo,
         FramePolicyListener,
         FrameTreeNode,
-        FullScreenManager,
         GeolocationManager,
         GeolocationPermissionRequest,
         HTTPCookieStore,
@@ -144,7 +141,6 @@ public:
         InspectorExtension,
 #endif
         KeyValueStorageManager,
-        MediaCacheManager,
         MessageListener,
         Navigation,
         NavigationAction,
@@ -154,17 +150,13 @@ public:
         NotificationManager,
         NotificationPermissionRequest,
         OpenPanelParameters,
-        OpenPanelResultListener,
-        OriginDataManager,
         Page,
         PageConfiguration,
         PageGroup,
         ProcessPool,
         ProcessPoolConfiguration,
-        PluginSiteDataManager,
         Preferences,
         RequestStorageAccessConfirmResultListener,
-        ResourceLoadStatisticsStore,
         ResourceLoadStatisticsFirstParty,
         ResourceLoadStatisticsThirdParty,
         RunBeforeUnloadConfirmPanelResultListener,
@@ -195,7 +187,6 @@ public:
         WebExtensionSidebar,
 #endif
 #endif
-        WebResourceLoadStatisticsManager,
         WebPushDaemonConnection,
         WebPushMessage,
         WebPushSubscriptionData,
@@ -230,10 +221,6 @@ public:
         // Platform specific
         EditCommandProxy,
         View,
-#if USE(SOUP)
-        SoupRequestManager,
-        SoupCustomProtocolRequestManager,
-#endif
     };
 
     virtual ~Object() = default;
