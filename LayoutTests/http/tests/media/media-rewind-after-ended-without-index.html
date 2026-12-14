@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<html>
+<head>
+<title>Rewinding ended media that has no seek index</title>
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+</head>
+<body>
+<script>
+promise_test(async () => {
+    const video = document.createElement('video');
+    video.muted = true;
+    video.src = '/media-resources/content/video-with-alpha-misaligned-keyframes.webm';
+    document.body.appendChild(video);
+    await video.play();
+    await new Promise(resolve => video.onended = resolve);
+
+    video.currentTime = 0;
+    await new Promise(resolve => video.onseeked = resolve);
+    assert_equals(video.currentTime, 0);
+
+    await video.play();
+    await new Promise(resolve => video.onended = resolve);
+}, 'Rewinding ended media without a seek index, loaded over HTTP, completes and the media plays again');
+</script>
+</body>
+</html>
