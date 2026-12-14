@@ -5379,35 +5379,40 @@ static _WKViewportFitEdge wkViewportFitEdge(WebCore::ViewportFitEdge edge)
     CGSize imageSize = CGSizeMake(imageWidth, imageHeight);
 
 #if HAVE(CORE_ANIMATION_RENDER_SERVER)
-    // If we are parented and not hidden, and thus won't incur a significant penalty from paging in tiles, snapshot the view hierarchy directly.
-    NSString *displayName = self.window.screen.displayConfiguration.name;
+    // If we are hosted in a render server context and not hidden, and thus won't incur a significant penalty from paging in tiles, snapshot the view hierarchy directly.
+    RetainPtr<NSString> displayName = self.window.screen.displayConfiguration.name;
     if (displayName && !self.window.hidden) {
-        TraceScope snapshotScope(RenderServerSnapshotStart, RenderServerSnapshotEnd);
-        auto surface = WebCore::IOSurface::create(nullptr, WebCore::expandedIntSize(WebCore::FloatSize(imageSize)), WebCore::ColorSpace::SRGB(), WebCore::IOSurface::Name::Snapshot);
-        if (!surface) {
-            completionHandler(nullptr);
-            return;
-        }
-        if (afterScreenUpdates)
-            [CATransaction synchronize];
-        CGFloat imageScaleInViewCoordinates = imageWidth / rectInViewCoordinates.size.width;
-        CATransform3D transform = CATransform3DMakeScale(imageScaleInViewCoordinates, imageScaleInViewCoordinates, 1);
-        transform = CATransform3DTranslate(transform, -rectInViewCoordinates.origin.x, -rectInViewCoordinates.origin.y, 0);
+        if (uint32_t contextID = self.layer.context.contextId) {
+            TraceScope snapshotScope(RenderServerSnapshotStart, RenderServerSnapshotEnd);
+            auto surface = WebCore::IOSurface::create(nullptr, WebCore::expandedIntSize(WebCore::FloatSize(imageSize)), WebCore::ColorSpace::SRGB(), WebCore::IOSurface::Name::Snapshot);
+            if (!surface) {
+                completionHandler(nullptr);
+                return;
+            }
+            if (afterScreenUpdates)
+                [CATransaction synchronize];
+            CGFloat imageScaleInViewCoordinates = imageWidth / rectInViewCoordinates.size.width;
+            CATransform3D transform = CATransform3DMakeScale(imageScaleInViewCoordinates, imageScaleInViewCoordinates, 1);
+            transform = CATransform3DTranslate(transform, -rectInViewCoordinates.origin.x, -rectInViewCoordinates.origin.y, 0);
 
-        CARenderServerSnapshot(MACH_PORT_NULL, @{
-            kCASnapshotMode: kCASnapshotModeLayer,
-            kCASnapshotDisplayName: displayName,
-            kCASnapshotContextId: @(self.layer.context.contextId),
-            kCASnapshotLayerId: @(reinterpret_cast<uint64_t>(self.layer)),
-            kCASnapshotDestination: (__bridge id)surface->surface(),
-            kCASnapshotOriginX: @(0),
-            kCASnapshotOriginY: @(0),
-            kCASnapshotTransform: @(transform),
-            kCASnapshotTimeOffset: @(0),
-        });
+            if (CARenderServerSnapshot(MACH_PORT_NULL, @{
+                kCASnapshotMode: kCASnapshotModeLayer,
+                kCASnapshotDisplayName: displayName.get(),
+                kCASnapshotContextId: @(contextID),
+                kCASnapshotLayerId: @(reinterpret_cast<uint64_t>(self.layer)),
+                kCASnapshotDestination: (__bridge id)surface->surface(),
+                kCASnapshotOriginX: @(0),
+                kCASnapshotOriginY: @(0),
+                kCASnapshotTransform: @(transform),
+                kCASnapshotTimeOffset: @(0),
+            })) {
+                completionHandler(WebCore::IOSurface::sinkIntoImage(WTF::move(surface)).get());
+                return;
+            }
 
-        completionHandler(WebCore::IOSurface::sinkIntoImage(WTF::move(surface)).get());
-        return;
+            WKWEBVIEW_RELEASE_LOG("%p (pageProxyID=%llu) -[WKWebView _snapshotRectAfterScreenUpdates:rectInViewCoordinates:intoImageOfWidth:completionHandler:] - CARenderServerSnapshot failed (contextID=%u), falling back", self, _page->identifier().toUInt64(), contextID);
+        } else
+            WKWEBVIEW_RELEASE_LOG("%p (pageProxyID=%llu) -[WKWebView _snapshotRectAfterScreenUpdates:rectInViewCoordinates:intoImageOfWidth:completionHandler:] - skipping render server snapshot because contextID is 0, falling back", self, _page->identifier().toUInt64());
     }
 #endif
 

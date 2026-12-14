@@ -42,6 +42,10 @@
 #import <wtf/RetainPtr.h>
 #import <wtf/cocoa/TypeCastsCocoa.h>
 
+#if PLATFORM(IOS_FAMILY) && HAVE(CORE_ANIMATION_RENDER_SERVER)
+#import <pal/spi/cocoa/QuartzCoreSPI.h>
+#endif
+
 static NSInteger getPixelIndex(NSInteger x, NSInteger y, NSInteger width)
 {
     return (y * width + x) * 4;
@@ -1114,6 +1118,51 @@ TEST(WKWebView, RemoteSnapshotSVGImageClipping)
     }];
 
     TestWebKitAPI::Util::run(&isDone);
+}
+#endif
+
+#if PLATFORM(IOS_FAMILY) && HAVE(CORE_ANIMATION_RENDER_SERVER)
+TEST(WKWebView, SnapshotInVisibleWindowWithoutRenderServerContext)
+{
+    CGFloat viewWidth = 200;
+    CGFloat viewHeight = 200;
+    RetainPtr configuration = adoptNS([[WKWebViewConfiguration alloc] init]);
+    RetainPtr webView = adoptNS([[TestWKWebView alloc] initWithFrame:CGRectMake(0, 0, viewWidth, viewHeight) configuration:configuration.get() addToWindow:NO]);
+
+    RetainPtr window = adoptNS([[UIWindow alloc] initWithFrame:[webView frame]]);
+    [window setHidden:NO];
+    [window addSubview:webView.get()];
+
+    [webView synchronouslyLoadHTMLString:@"<body style='margin: 0; background-color: rgb(0, 255, 0);'></body>"];
+
+    EXPECT_NOT_NULL([webView window]);
+    EXPECT_FALSE([webView window].hidden);
+    EXPECT_EQ(0U, [webView layer].context.contextId);
+
+    RetainPtr snapshotConfiguration = adoptNS([[WKSnapshotConfiguration alloc] init]);
+    [snapshotConfiguration setRect:CGRectMake(0, 0, viewWidth, viewHeight)];
+    [snapshotConfiguration setSnapshotWidth:@(viewWidth)];
+    [snapshotConfiguration setAfterScreenUpdates:YES];
+
+    __block bool isDone = false;
+    __block SnapshotResult result;
+    [webView takeSnapshotWithConfiguration:snapshotConfiguration.get() completionHandler:^(Util::PlatformImage *snapshotImage, NSError *error) {
+        result = { { snapshotImage }, { error } };
+        isDone = true;
+    }];
+
+    TestWebKitAPI::Util::run(&isDone);
+    [window setHidden:YES];
+
+    EXPECT_NULL(result.error.get());
+    ASSERT_NOT_NULL(result.image.get());
+    EXPECT_EQ(viewWidth, result.image.get().size.width);
+    EXPECT_EQ(viewHeight, result.image.get().size.height);
+
+    CGImagePixelReader reader { Util::convertToCGImage(result.image.get()).get() };
+    ASSERT_GT(reader.width(), 0U);
+    ASSERT_GT(reader.height(), 0U);
+    EXPECT_WK_STREQ("rgb(0, 255, 0)", reader.cssColorAt(reader.width() / 2, reader.height() / 2));
 }
 #endif
 
