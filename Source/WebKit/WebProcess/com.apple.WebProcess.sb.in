@@ -1479,6 +1479,16 @@
     (when (defined? 'mach_vm_range_create)
         (allow syscall-mig (kernel-mig-routine mach_vm_range_create))))
 #endif
+;; FIXME: rdar://195099777: Remove once rdar://195098937 is resolved.
+#if USE(EXTENSIONKIT)
+(when (and (defined? 'mach_vm_deferred_reclamation_buffer_allocate)
+           (defined? 'mach_vm_deferred_reclamation_buffer_flush)
+           (defined? 'mach_vm_deferred_reclamation_buffer_resize))
+    (allow syscall-mig (kernel-mig-routine
+        mach_vm_deferred_reclamation_buffer_allocate
+        mach_vm_deferred_reclamation_buffer_flush
+        mach_vm_deferred_reclamation_buffer_resize)))
+#endif
 (with-filter (require-not (state-flag "BlockIOKitInWebContentSandbox"))
     (allow syscall-mig (kernel-mig-routines-downlevels))
     (allow syscall-mig (kernel-mig-routines-iokit))
@@ -1556,6 +1566,12 @@
         (allow syscall-mach (syscall-mach-blocked-in-lockdown-mode)))
     (with-filter (lockdown-mode)
         (deny syscall-mach (with telemetry) (syscall-mach-blocked-in-lockdown-mode)))
+    ;; FIXME: rdar://195099777: Remove once rdar://195098937 is resolved.
+#if USE(EXTENSIONKIT)
+    (when (defined? 'MSC_mach_vm_reclaim_update_kernel_accounting_trap)
+        (allow syscall-mach
+            (machtrap-number MSC_mach_vm_reclaim_update_kernel_accounting_trap)))
+#endif
     (when (defined? 'MSC_mach_msg2_trap)
         (allow syscall-mach (machtrap-number MSC_mach_msg2_trap))))
 #endif // HAVE(SANDBOX_MESSAGE_FILTERING)
