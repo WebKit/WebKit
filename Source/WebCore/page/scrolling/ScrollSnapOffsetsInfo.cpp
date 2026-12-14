@@ -454,7 +454,13 @@ void updateSnapOffsetsForScrollableArea(ScrollableArea& scrollableArea, const Re
     LOG_WITH_STREAM(ScrollSnap, stream << "Computing scroll snap offsets for " << scrollableArea << " in snap port " << scrollSnapPort);
 
     for (CheckedRef child : boxesWithScrollSnapPositions) {
-        if (child->enclosingScrollableContainer() != &scrollingElementBox || !child->element())
+        if (!child->element())
+            continue;
+        // A snap area snaps the nearest scroll container in each axis, which differ when a single-axis scroll container
+        // is in between.
+        bool isSnapContainerInHorizontalAxis = hasHorizontalSnapOffsets && child->enclosingScrollableContainer(BoxAxis::Horizontal) == &scrollingElementBox;
+        bool isSnapContainerInVerticalAxis = hasVerticalSnapOffsets && child->enclosingScrollableContainer(BoxAxis::Vertical) == &scrollingElementBox;
+        if (!isSnapContainerInHorizontalAxis && !isSnapContainerInVerticalAxis)
             continue;
         // The bounds of the child element's snap area, where the top left of the scrolling container's border box is the origin.
         // The snap area is the bounding box of the child element's border box, after applying transformations.
@@ -485,10 +491,17 @@ void updateSnapOffsetsForScrollableArea(ScrollableArea& scrollableArea, const Re
             areaYAxisFlipped = !child->writingMode().isAnyTopToBottom();
         }
 
-        auto xAlign = scrollerHasVerticalWritingMode ? alignment.blockAlign : alignment.inlineAlign;
-        auto yAlign = scrollerHasVerticalWritingMode ? alignment.inlineAlign : alignment.blockAlign;
-        bool snapsHorizontally = hasHorizontalSnapOffsets && xAlign != ScrollSnapAxisAlignType::None;
-        bool snapsVertically = hasVerticalSnapOffsets && yAlign != ScrollSnapAxisAlignType::None;
+        // When a single-axis scroll container in between snaps the area in the other axis, the block and inline alignments
+        // map to physical axes using the writing mode of that single-axis scroll container.
+        bool alignmentHasVerticalWritingMode = scrollerHasVerticalWritingMode;
+        if (!isSnapContainerInHorizontalAxis || !isSnapContainerInVerticalAxis) {
+            if (CheckedPtr nearestScrollContainer = child->enclosingScrollableContainer(); nearestScrollContainer && nearestScrollContainer != &scrollingElementBox)
+                alignmentHasVerticalWritingMode = nearestScrollContainer->writingMode().isVertical();
+        }
+        auto xAlign = alignmentHasVerticalWritingMode ? alignment.blockAlign : alignment.inlineAlign;
+        auto yAlign = alignmentHasVerticalWritingMode ? alignment.inlineAlign : alignment.blockAlign;
+        bool snapsHorizontally = isSnapContainerInHorizontalAxis && xAlign != ScrollSnapAxisAlignType::None;
+        bool snapsVertically = isSnapContainerInVerticalAxis && yAlign != ScrollSnapAxisAlignType::None;
 
         if (!snapsHorizontally && !snapsVertically)
             continue;

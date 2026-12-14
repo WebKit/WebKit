@@ -1,0 +1,3 @@
+
+PASS Single-axis scroll container resolves inline-start of a propagated snap area against the outer scroller's direction
+
