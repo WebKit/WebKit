@@ -232,6 +232,79 @@ function test()
         return recording;
     }
 
+    // Imports a recording with one record.
+    async function importRecording() {
+        const threads = [{name: "Main", usage: 10, type: InspectorBackend.Enum.CPUProfiler.ThreadInfoType.Main}];
+        await WI.timelineManager.processJSON({
+            filename: "TEST",
+            json: {
+                version: WI.TimelineRecording.SerializationVersion,
+                recording: {
+                    startTime: 0,
+                    endTime: 1,
+                    discontinuities: [],
+                    instrumentTypes: [WI.TimelineRecord.Type.CPU],
+                    records: [{type: WI.TimelineRecord.Type.CPU, timestamp: 1, usage: 10, threads}],
+                    markers: [],
+                    memoryPressureEvents: [],
+                },
+                overview: {},
+            },
+        });
+        return WI.timelineManager.activeRecording;
+    }
+
+    function recordCount(recording) {
+        let count = 0;
+        for (let timeline of recording.timelines.values())
+            count += timeline.records.length;
+        return count;
+    }
+
+    // Captures with the Worker blocked, optionally stops capturing, and imports a recording while the Worker has not
+    // reported that it stopped. Checks that the Worker's late records and the Heap snapshot that is still being
+    // parsed do not reach the imported recording.
+    async function importWhileWorkerBlocked(stopBeforeImport) {
+        await startCapturing();
+
+        // Hold the parsed Heap snapshot until after the import, as for a heap that takes long to parse.
+        let workerProxy = WI.HeapSnapshotWorkerProxy.singleton();
+        let parsedSnapshotPromises = [];
+        let snapshotRequestedPromise = new Promise((resolve) => {
+            workerProxy.createSnapshot = function(targetId, snapshotStringData, callback) {
+                parsedSnapshotPromises.push(new Promise((parsedResolve) => {
+                    WI.HeapSnapshotWorkerProxy.prototype.createSnapshot.call(this, targetId, snapshotStringData, (...args) => parsedResolve(() => callback(...args)));
+                }));
+                resolve();
+            };
+        });
+        WI.timelineManager.willStartTrackingForTarget(workerTarget, "Heap");
+        workerTarget.HeapAgent.startTracking();
+        await snapshotRequestedPromise;
+        await blockWorker();
+
+        if (stopBeforeImport) {
+            let stoppedPromise = awaitOtherTargetsStopped();
+            WI.timelineManager.stopCapturing();
+            await stoppedPromise;
+            InspectorTest.expectEqual(WI.timelineManager.capturingState, CapturingState.Stopping, "Capturing should still be stopping while the blocked Worker has not reported that it stopped.");
+        }
+
+        let importedRecording = await importRecording();
+        InspectorTest.expectTrue(importedRecording.imported, "The imported recording should be active.");
+        InspectorTest.expectEqual(recordCount(importedRecording), 1, "The imported recording should have the records of the file.");
+        InspectorTest.expectEqual(WI.timelineManager.capturingState, CapturingState.Inactive, "The import should stop waiting for the capture.");
+        expectBreakpointsDisabled(false, "Breakpoints should no longer be disabled temporarily.");
+
+        delete workerProxy.createSnapshot;
+        let stoppedPromises = [...domains, "Heap"].map((domain) => awaitTrackingEvent("capturingStopped", workerTarget, domain));
+        await releaseWorker();
+        await Promise.all(stoppedPromises);
+        for (let addParsedSnapshot of await Promise.all(parsedSnapshotPromises))
+            addParsedSnapshot();
+        InspectorTest.expectEqual(recordCount(importedRecording), 1, "The late records and Heap snapshot of the stopped capture should not reach the imported recording.");
+    }
+
     let suite = InspectorTest.createAsyncSuite("Timeline.StopWaiting");
 
     suite.addTestCase({
@@ -440,6 +513,22 @@ function test()
             InspectorTest.pass("Recorded a Heap snapshot from the Worker in the new capture.");
 
             await stopCapturing();
+        },
+    });
+
+    suite.addTestCase({
+        name: "Timeline.StopWaiting.ImportWhileCapturing",
+        description: "Check that importing a recording while capturing stops waiting for the capture that the import stops, so that its late records do not reach the imported recording.",
+        async test() {
+            await importWhileWorkerBlocked(false);
+        },
+    });
+
+    suite.addTestCase({
+        name: "Timeline.StopWaiting.ImportWhileStopping",
+        description: "Check that importing a recording while a capture is stopping stops waiting for the capture, so that its late records do not reach the imported recording.",
+        async test() {
+            await importWhileWorkerBlocked(true);
         },
     });
 
