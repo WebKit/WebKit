@@ -1,0 +1,7 @@
+d
+
+PASS #remove after removeAndAppend into #hidden
+PASS #move after moveBefore into #hidden
+PASS #nested after moveBefore into #hidden
+PASS #move-rendered after moveBefore into #rendered
+

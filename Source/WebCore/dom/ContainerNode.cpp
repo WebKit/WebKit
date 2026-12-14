@@ -545,8 +545,12 @@ NODELETE static inline bool hasDisplayContents(Element *element)
 static inline void destroyRenderTreeIfNeeded(Node& child)
 {
     auto childAsElement = dynamicDowncast<Element>(child);
-    if (!child.renderer() && !hasDisplayContents(childAsElement))
+    if (!child.renderer() && !hasDisplayContents(childAsElement)) {
+        // There are no renderers to tear down but there may be a stored display:none style.
+        if (childAsElement)
+            childAsElement->clearDisplayContentsOrNoneStyle();
         return;
+    }
     if (childAsElement)
         RenderTreeUpdater::tearDownRenderers(*childAsElement);
     else if (auto text = dynamicDowncast<Text>(child))

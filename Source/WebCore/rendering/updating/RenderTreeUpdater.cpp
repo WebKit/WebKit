@@ -1054,6 +1054,9 @@ void RenderTreeUpdater::tearDownRenderersInternal(Element& root, TeardownType te
                 element->setRenderer(nullptr);
             }
 
+            // The stored style is only valid while the render tree update reaches the element.
+            element->clearDisplayContentsOrNoneStyle();
+
             if (element->hasCustomStyleResolveCallbacks())
                 element->didDetachRenderers();
         }

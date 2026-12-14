@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<script src="../../resources/testharness.js"></script>
+<script src="../../resources/testharnessreport.js"></script>
+<style>
+.source div { display: contents; color: red; }
+.source .wrapper { display: block; }
+.hidden { display: none; }
+.hidden div, .rendered div { color: green; }
+</style>
+<div class="source">
+    <div id="remove">a</div>
+    <div id="move">b</div>
+    <div class="wrapper" id="wrapper"><div id="nested">c</div></div>
+    <div id="move-rendered">d</div>
+</div>
+<div class="hidden" id="hidden"></div>
+<div class="rendered" id="rendered"></div>
+<script>
+function removeAndAppend(element, target) { element.remove(); target.append(element); }
+function moveBefore(element, target) { target.moveBefore(element, null); }
+
+function testMove(id, move, targetId, checkedId = id)
+{
+    test(() => {
+        document.body.offsetTop;
+        move(document.getElementById(id), document.getElementById(targetId));
+        document.body.offsetTop;
+        const style = getComputedStyle(document.getElementById(checkedId));
+        assert_equals(style.display, "block");
+        assert_equals(style.color, "rgb(0, 128, 0)");
+    }, `#${checkedId} after ${move.name} into #${targetId}`);
+}
+
+testMove("remove", removeAndAppend, "hidden");
+testMove("move", moveBefore, "hidden");
+testMove("wrapper", moveBefore, "hidden", "nested");
+testMove("move-rendered", moveBefore, "rendered");
+</script>
