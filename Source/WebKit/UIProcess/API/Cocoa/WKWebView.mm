@@ -2832,14 +2832,19 @@ std::optional<WebCore::JSHandleIdentifier> WebKit::jsHandleIdentifierInFrame(con
 
 - (void)willBeginWritingToolsSession:(WTSession *)session forProofreadingReview:(BOOL)proofreadingReview requestContexts:(void (^)(NSArray<WTContext *> *))completion
 {
+    [self _requestWritingToolsContextsForSession:session forProofreadingReview:proofreadingReview scope:WebCore::WritingTools::ContextScope::SelectionParagraphs completion:completion];
+}
+
+- (void)_requestWritingToolsContextsForSession:(WTSession *)session forProofreadingReview:(BOOL)proofreadingReview scope:(WebCore::WritingTools::ContextScope)scope completion:(void (^)(NSArray<WTContext *> *))completion
+{
     auto webSession = WebKit::convertToWebSession(session);
 
+    // Without a session this is only a read and must not change any state of a session that is in flight.
     if (session) {
         _activeWritingToolsSession = session;
         _page->setWritingToolsActive(true);
+        _activeWritingToolsSessionIsForProofreadingReview = proofreadingReview;
     }
-
-    _activeWritingToolsSessionIsForProofreadingReview = proofreadingReview;
     if (proofreadingReview && webSession)
         webSession->isForProofreadingReview = WebCore::WritingTools::IsForProofreadingReview::Yes;
 
@@ -2853,7 +2858,7 @@ std::optional<WebCore::JSHandleIdentifier> WebKit::jsHandleIdentifierInFrame(con
         }
     }
 
-    _page->willBeginWritingToolsSession(webSession, WTF::move(preservedNodeIdentifiers), [completion = makeBlockPtr(completion)](const auto& contextData) {
+    _page->willBeginWritingToolsSession(webSession, WTF::move(preservedNodeIdentifiers), scope, [completion = makeBlockPtr(completion)](const auto& contextData) {
         auto contexts = [NSMutableArray arrayWithCapacity:contextData.size()];
         for (auto& context : borrow(contextData)) {
             auto platformContext = WebKit::convertToPlatformContext(context);
@@ -2874,6 +2879,17 @@ std::optional<WebCore::JSHandleIdentifier> WebKit::jsHandleIdentifierInFrame(con
 #endif
     [self willBeginWritingToolsSession:session forProofreadingReview:proofreadingReview requestContexts:completion];
 }
+
+#if defined(WT_CONTEXT_SCOPE_DEFINED)
+static_assert(!WTContextScopeUserSelection && WTContextScopeFullDocument == 1, "WTContextScope values are mirrored by WebCore::WritingTools::ContextScope");
+
+- (void)requestContextsForScope:(WTContextScope)scope completion:(void (^)(NSArray<WTContext *> *))completion
+{
+    // WebKit has no notion of the visible area at this layer, so VisibleArea deliberately falls back to the selection's paragraphs, like UserSelection.
+    auto contextScope = scope == WTContextScopeFullDocument ? WebCore::WritingTools::ContextScope::EntireEditableContent : WebCore::WritingTools::ContextScope::SelectionParagraphs;
+    [self _requestWritingToolsContextsForSession:nil forProofreadingReview:NO scope:contextScope completion:completion];
+}
+#endif
 
 - (void)didBeginWritingToolsSession:(WTSession *)session contexts:(NSArray<WTContext *> *)contexts
 {

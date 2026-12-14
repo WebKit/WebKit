@@ -149,7 +149,7 @@ static String preservedRangesDescription(const AttributedString& attributedStrin
     return builder.toString();
 }
 
-static std::optional<SimpleRange> contextRangeForSession(Document& document, const std::optional<WritingTools::Session>& session)
+static std::optional<SimpleRange> contextRangeForSession(Document& document, const std::optional<WritingTools::Session>& session, WritingTools::ContextScope scope)
 {
     // If the selection is a range, the range of the context should be the range of the paragraph
     // surrounding the selection range, unless such a range is empty.
@@ -163,7 +163,7 @@ static std::optional<SimpleRange> contextRangeForSession(Document& document, con
         return selection.firstRange();
     }
 
-    if (!session || (session->compositionType != WritingTools::Session::CompositionType::Compose && session->isForProofreadingReview != WritingTools::IsForProofreadingReview::Yes)) {
+    if (scope == WritingTools::ContextScope::SelectionParagraphs && (!session || (session->compositionType != WritingTools::Session::CompositionType::Compose && session->isForProofreadingReview != WritingTools::IsForProofreadingReview::Yes))) {
         // If the session is a Compose session or a proofreading review session, the range should be the range of the entire editable content.
 
         if (selection.isRange()) {
@@ -177,6 +177,7 @@ static std::optional<SimpleRange> contextRangeForSession(Document& document, con
         }
     }
 
+    // With no selection both scopes (and compose sessions) read the whole body, including non-editable text; clients should check for a focused editable first.
     if (selection.isNone())
         return makeRangeSelectingNodeContents(document);
 
@@ -237,11 +238,14 @@ WritingToolsController::WritingToolsController(Page& page)
 
 #pragma mark - Delegate methods.
 
-void WritingToolsController::willBeginWritingToolsSession(const std::optional<WritingTools::Session>& session, WeakHashSet<Node, WeakPtrImplWithEventTargetData>&& preservedNodes, CompletionHandler<void(const Vector<WritingTools::Context>&)>&& completionHandler)
+void WritingToolsController::willBeginWritingToolsSession(const std::optional<WritingTools::Session>& session, WeakHashSet<Node, WeakPtrImplWithEventTargetData>&& preservedNodes, WritingTools::ContextScope scope, CompletionHandler<void(const Vector<WritingTools::Context>&)>&& completionHandler)
 {
     RELEASE_LOG(WritingTools, "WritingToolsController::willBeginWritingToolsSession (%s)", session ? session->identifier.toString() : ""_si);
 
-    m_clientPreservedNodes = WTF::move(preservedNodes);
+    // A request without a session is a read: it must not replace the nodes an in-flight session preserves.
+    if (session)
+        m_clientPreservedNodes = WTF::move(preservedNodes);
+    const auto& nodesToPreserve = session ? m_clientPreservedNodes : preservedNodes;
 
     RefPtr document = focusedDocument();
     if (!document) {
@@ -250,7 +254,7 @@ void WritingToolsController::willBeginWritingToolsSession(const std::optional<Wr
         return;
     }
 
-    auto contextRange = contextRangeForSession(*document, session);
+    auto contextRange = contextRangeForSession(*document, session, scope);
     if (!contextRange) {
         RELEASE_LOG(WritingTools, "WritingToolsController::willBeginWritingToolsSession (%s) => no context range", session ? session->identifier.toString() : ""_si);
         completionHandler({ });
@@ -283,7 +287,7 @@ void WritingToolsController::willBeginWritingToolsSession(const std::optional<Wr
 
     auto selectedTextRange = document->selection().selection().firstRange();
 
-    auto attributedStringFromRange = editingAttributedString(*contextRange, allIncludedElements, m_clientPreservedNodes);
+    auto attributedStringFromRange = editingAttributedString(*contextRange, allIncludedElements, nodesToPreserve);
     auto selectedTextCharacterRange = selectedTextRange ? characterRange(*contextRange, *selectedTextRange) : CharacterRange { };
 
     if (attributedStringFromRange.string.isEmpty())
@@ -298,6 +302,13 @@ void WritingToolsController::willBeginWritingToolsSession(const std::optional<Wr
     if (!session) {
         // If there is no session, this implies that the Writing Tools delegate is used for the "non-inline editing" case;
         // as such, no mutating delegate methods will be invoked, and so there need not be any state tracked.
+
+        // A full-document read hands the client offsets into this string, so refuse a string that does not match the DOM range, as a session does below.
+        if (scope == WritingTools::ContextScope::EntireEditableContent && attributedStringLength != characterCount(*contextRange)) [[unlikely]] {
+            RELEASE_LOG_ERROR(WritingTools, "WritingToolsController::willBeginWritingToolsSession (no session) => attributed string length (%u) != context range length (%llu)", attributedStringLength, characterCount(*contextRange));
+            completionHandler({ });
+            return;
+        }
 
         completionHandler({ { std::nullopt, attributedStringFromRange, selectedTextCharacterRange } });
         return;

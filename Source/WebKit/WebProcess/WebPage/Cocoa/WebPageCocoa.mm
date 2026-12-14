@@ -1635,7 +1635,7 @@ void WebPage::setDisplayCaptureEnvironment(const String& environment)
 #endif
 
 #if ENABLE(WRITING_TOOLS)
-void WebPage::willBeginWritingToolsSession(const std::optional<WebCore::WritingTools::Session>& session, Vector<WebCore::JSHandleIdentifier>&& preservedNodeIdentifiersMoveIn, CompletionHandler<void(const Vector<WebCore::WritingTools::Context>&)>&& completionHandler)
+void WebPage::willBeginWritingToolsSession(const std::optional<WebCore::WritingTools::Session>& session, Vector<WebCore::JSHandleIdentifier>&& preservedNodeIdentifiersMoveIn, WebCore::WritingTools::ContextScope scope, CompletionHandler<void(const Vector<WebCore::WritingTools::Context>&)>&& completionHandler)
 {
     const auto preservedNodeIdentifiers = WTF::move(preservedNodeIdentifiersMoveIn);
     WeakHashSet<Node, WeakPtrImplWithEventTargetData> preservedNodes;
@@ -1648,7 +1648,7 @@ void WebPage::willBeginWritingToolsSession(const std::optional<WebCore::WritingT
             preservedNodes.add(protect(jsNode->wrapped()));
     }
 
-    protect(corePage())->willBeginWritingToolsSession(session, WTF::move(preservedNodes), WTF::move(completionHandler));
+    protect(corePage())->willBeginWritingToolsSession(session, WTF::move(preservedNodes), scope, WTF::move(completionHandler));
 }
 
 void WebPage::didBeginWritingToolsSession(const WebCore::WritingTools::Session& session, const Vector<WebCore::WritingTools::Context>& contexts)

@@ -69,6 +69,12 @@ enum class IsForProofreadingReview : bool {
     Yes
 };
 
+// Whether a request without a session returns the whole editable content instead of the selection's paragraphs.
+enum class ContextScope : uint8_t {
+    SelectionParagraphs,
+    EntireEditableContent
+};
+
 using SessionID = WTF::UUID;
 
 struct Session {
