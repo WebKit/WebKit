@@ -27,6 +27,7 @@
 
 #import "Helpers/cocoa/HTTPServer.h"
 #import "Helpers/PlatformUtilities.h"
+#import "Helpers/cocoa/SiteIsolationTestUtilities.h"
 #import "Helpers/cocoa/TestNavigationDelegate.h"
 #import "Helpers/cocoa/TestResourceLoadDelegate.h"
 #import "Helpers/cocoa/TestUIDelegate.h"
@@ -413,4 +414,60 @@ TEST(ResourceLoadDelegate, LoadTopResourceFromCache)
 
     TestWebKitAPI::Util::run(&done);
     EXPECT_TRUE(loadedFromCache);
+}
+
+static Vector<RetainPtr<_WKResourceLoadInfo>> loadInfosForRequests(WKWebView *webView, NSURLRequest *request, size_t expectedCount)
+{
+    __block Vector<RetainPtr<_WKResourceLoadInfo>> loadInfos;
+    RetainPtr delegate = adoptNS([TestResourceLoadDelegate new]);
+    [delegate setDidSendRequest:^(WKWebView *, _WKResourceLoadInfo *loadInfo, NSURLRequest *) {
+        loadInfos.append(loadInfo);
+    }];
+    [webView _setResourceLoadDelegate:delegate.get()];
+    [webView loadRequest:request];
+    while (loadInfos.size() < expectedCount)
+        TestWebKitAPI::Util::spinRunLoop();
+    [webView _setResourceLoadDelegate:nil];
+    return loadInfos;
+}
+
+// A navigation names the document it will create even when no service worker can intercept it,
+// so the document's own loads carry the same identifier as the navigation that created it.
+TEST(ResourceLoadDelegate, NavigationDocumentIDMatchesDocumentWithoutServiceWorkers)
+{
+    TestWebKitAPI::HTTPServer server({
+        { "/"_s, { "<script>fetch('fetchTarget')</script>"_s } },
+        { "/fetchTarget"_s, { "hi"_s } },
+    });
+
+    RetainPtr configuration = adoptNS([WKWebViewConfiguration new]);
+    TestWebKitAPI::setFeatureEnabled(configuration.get(), @"ServiceWorkersEnabled", false);
+    RetainPtr webView = adoptNS([[WKWebView alloc] initWithFrame:CGRectZero configuration:configuration.get()]);
+
+    auto loadInfos = loadInfosForRequests(webView.get(), server.request(), 2);
+    EXPECT_EQ(loadInfos[0].get().resourceType, _WKResourceLoadInfoResourceTypeDocument);
+    EXPECT_EQ(loadInfos[1].get().resourceType, _WKResourceLoadInfoResourceTypeFetch);
+    EXPECT_NOT_NULL(loadInfos[0].get().documentID);
+    EXPECT_TRUE([loadInfos[0].get().documentID isEqual:loadInfos[1].get().documentID]);
+    EXPECT_FALSE([[webView objectByEvaluatingJavaScript:@"'serviceWorker' in navigator"] boolValue]);
+}
+
+// The sandbox blocks service workers here although they are enabled, so no service worker client is
+// reserved. The frame's document must keep the identifier its navigation carried even though its
+// origin is opaque.
+TEST(ResourceLoadDelegate, NavigationDocumentIDMatchesSandboxedFrameDocument)
+{
+    TestWebKitAPI::HTTPServer server({
+        { "/"_s, { "<iframe sandbox='allow-scripts' src='iframeSrc'></iframe>"_s } },
+        { "/iframeSrc"_s, { "<script>fetch('fetchTarget')</script>"_s } },
+        { "/fetchTarget"_s, { "hi"_s } },
+    });
+
+    RetainPtr webView = adoptNS([WKWebView new]);
+    auto loadInfos = loadInfosForRequests(webView.get(), server.request(), 3);
+    EXPECT_EQ(loadInfos[1].get().resourceType, _WKResourceLoadInfoResourceTypeDocument);
+    EXPECT_EQ(loadInfos[2].get().resourceType, _WKResourceLoadInfoResourceTypeFetch);
+    EXPECT_NOT_NULL(loadInfos[1].get().documentID);
+    EXPECT_TRUE([loadInfos[1].get().documentID isEqual:loadInfos[2].get().documentID]);
+    EXPECT_FALSE([loadInfos[0].get().documentID isEqual:loadInfos[1].get().documentID]);
 }
