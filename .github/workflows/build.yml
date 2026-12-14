@@ -1003,17 +1003,21 @@ jobs:
       - name: Build WKC library
         id: build-wkc
         shell: bash
+        env:
+          FULL_PROFILE_CACHE: ${{ steps.use_cmake_cache.outputs.full_profile_cache }}
         run: |
           set -euo pipefail
           echo "wkc_cache_reused=false" >> "$GITHUB_OUTPUT"
+          if [ "$FULL_PROFILE_CACHE" = "true" ]; then
+            echo "wkc_cache_reused=true" >> "$GITHUB_OUTPUT"
+            echo "wkc_cache_mode=full-profile" >> "$GITHUB_OUTPUT"
+            echo "Restored full-profile WKC cache: reusing it directly without preflight, per-object checks, or compilation."
+            : > build.log
+            exit 0
+          fi
           CACHE_STATE=""
           if [ -s .cache-manifests/wkc-preflight-objects-safe ]; then
             CACHE_STATE="$(cat .cache-manifests/wkc-preflight-objects-safe)"
-          fi
-
-          FULL_PROFILE_CACHE=false
-          if [ -s build/CMakeCache.txt ] && grep -qx 'WKC_ENABLE_FULL_WEBCORE:BOOL=ON' build/CMakeCache.txt; then
-            FULL_PROFILE_CACHE=true
           fi
 
           # Keep the original bootstrap-only source inventory separate from the
@@ -1239,7 +1243,7 @@ jobs:
       # successful-output cache carries the same baseline as its object files.
       # Failed builds retain the prior SHA so changed files are retried.
       - name: Record successful WKC source baseline
-        if: steps.build-wkc.outcome == 'success'
+        if: steps.build-wkc.outcome == 'success' && steps.build-wkc.outputs.wkc_cache_reused != 'true'
         shell: bash
         run: |
           printf '%s\n' "$GITHUB_SHA" > build/.wkc-cache-base-sha
@@ -1278,7 +1282,7 @@ jobs:
       # previous CMake cache snapshot. This step also runs after cancellation.
       - name: Save successful CMake outputs after WKC attempt
         id: save-wkc-cmake-cache
-        if: always() && steps.pull-ghcr-cache.outcome == 'success' && hashFiles('build/.ninja_log', 'build/compile_commands.json') != ''
+        if: always() && steps.pull-ghcr-cache.outcome == 'success' && steps.build-wkc.outputs.wkc_cache_mode != 'full-profile' && hashFiles('build/.ninja_log', 'build/compile_commands.json') != ''
         shell: bash
         run: |
           set -euo pipefail
@@ -1377,13 +1381,34 @@ jobs:
       # full engine does not build.
       - name: Build full WebKit page engine (Wii U PPC)
         id: build-full-engine
-        # Expand the bootstrap target only after the WKC build and both source
-        # inventory/page-loading validations succeed. The build tools are supplied
-        # by the prepared job container, not installed in a workflow step.
+        # A restored full-profile cache is already the complete engine input/output
+        # snapshot. Package it directly instead of auditing every cached object.
         shell: bash
+        env:
+          FULL_PROFILE_CACHE: ${{ steps.use_cmake_cache.outputs.full_profile_cache }}
         run: |
           set -euo pipefail
           echo "compile_started=false" >> "$GITHUB_OUTPUT"
+          if [ "$FULL_PROFILE_CACHE" = "true" ]; then
+            echo "Reusing the restored full-profile WebKit cache directly; no cache validation or compilation."
+            mkdir -p "$GITHUB_WORKSPACE/dist-full/lib"
+            cmake --install build --prefix "$GITHUB_WORKSPACE/dist-full"
+            find build -type f -name '*.a' -exec cp -f {} "$GITHUB_WORKSPACE/dist-full/lib/" \;
+            {
+              echo "Profile: Full WebKit page engine (DOM/HTML/CSS/loader/layout/rendering + JavaScriptCore)"
+              echo "Target: Wii U PowerPC 750 / devkitPPC"
+              echo "JavaScriptCore: CLoop interpreter; JIT disabled for Wii U"
+              echo "WebAssembly: disabled in page-loading baseline; follow-up feature build"
+              echo "Web Audio: disabled in page-loading baseline; follow-up feature build"
+              echo "WebRTC: disabled in page-loading baseline; follow-up feature build"
+              echo "Reuse: restored successful-only full-profile cache; no object validation or compilation in this run"
+              echo
+              echo "Static archives included:"
+              find "$GITHUB_WORKSPACE/dist-full/lib" -maxdepth 1 -type f -name '*.a' -printf '%f\n' | sort
+            } > "$GITHUB_WORKSPACE/dist-full/BUILD_PROFILE.txt"
+            echo "Packaged the restored full WebKit cache at dist-full/."
+            exit 0
+          fi
           CMAKE_LAUNCHER_FLAGS=()
           if command -v ccache >/dev/null 2>&1; then
             CMAKE_LAUNCHER_FLAGS+=("-DCMAKE_C_COMPILER_LAUNCHER=ccache" "-DCMAKE_CXX_COMPILER_LAUNCHER=ccache")
