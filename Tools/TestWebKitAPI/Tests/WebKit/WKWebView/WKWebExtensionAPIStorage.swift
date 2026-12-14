@@ -809,6 +809,128 @@ struct WKWebExtensionAPIStorageTests {
     }
 
     @Test
+    func getAfterSetWithoutWaiting() async throws {
+        try await loadAndRun(
+            backgroundScript: """
+                for (const areaName of [ 'local', 'sync', 'session' ]) {
+                  const area = browser.storage[areaName]
+
+                  const setPromise = area.set({ 'kitten': 'meow' })
+                  const getPromise = area.get('kitten')
+
+                  await setPromise
+                  browser.test.assertDeepEq(await getPromise, { 'kitten': 'meow' }, `get() right after set() should see the new value in ${areaName}`)
+
+                  await area.clear()
+                }
+
+                browser.test.notifyPass()
+                """
+        )
+    }
+
+    @Test
+    func removeAfterSetWithoutWaiting() async throws {
+        try await loadAndRun(
+            backgroundScript: """
+                for (const areaName of [ 'local', 'sync', 'session' ]) {
+                  const area = browser.storage[areaName]
+
+                  const setPromise = area.set({ 'kitten': 'meow', 'monster': 'roar' })
+                  const removePromise = area.remove('monster')
+
+                  await Promise.all([ setPromise, removePromise ])
+                  browser.test.assertDeepEq(await area.get(), { 'kitten': 'meow' }, `remove() right after set() should remove the new value in ${areaName}`)
+
+                  await area.clear()
+                }
+
+                browser.test.notifyPass()
+                """
+        )
+    }
+
+    @Test
+    func clearAfterSetWithoutWaiting() async throws {
+        try await loadAndRun(
+            backgroundScript: """
+                for (const areaName of [ 'local', 'sync', 'session' ]) {
+                  const area = browser.storage[areaName]
+
+                  const setPromise = area.set({ 'kitten': 'meow' })
+                  const clearPromise = area.clear()
+
+                  await Promise.all([ setPromise, clearPromise ])
+                  browser.test.assertDeepEq(await area.get(), { }, `clear() right after set() should clear the new value in ${areaName}`)
+                }
+
+                browser.test.notifyPass()
+                """
+        )
+    }
+
+    @Test
+    func callbacksRunInCallOrder() async throws {
+        try await loadAndRun(
+            backgroundScript: """
+                for (const areaName of [ 'local', 'sync', 'session' ]) {
+                  const area = browser.storage[areaName]
+                  const completionOrder = []
+
+                  const track = (name, promise) => promise.then(result => {
+                    completionOrder.push(name)
+                    return result
+                  })
+
+                  const results = await Promise.all([
+                    track('set', area.set({ 'kitten': 'meow', 'monster': 'roar' })),
+                    track('get', area.get()),
+                    track('getKeys', area.getKeys()),
+                    track('remove', area.remove('monster')),
+                    track('getAfterRemove', area.get()),
+                    track('clear', area.clear()),
+                    track('getAfterClear', area.get()),
+                  ])
+
+                  browser.test.assertDeepEq(completionOrder, [ 'set', 'get', 'getKeys', 'remove', 'getAfterRemove', 'clear', 'getAfterClear' ], `calls should complete in the order they were made in ${areaName}`)
+                  browser.test.assertDeepEq(results[1], { 'kitten': 'meow', 'monster': 'roar' }, `get() should see the set() in ${areaName}`)
+                  browser.test.assertDeepEq(results[2].sort(), [ 'kitten', 'monster' ], `getKeys() should see the set() in ${areaName}`)
+                  browser.test.assertDeepEq(results[4], { 'kitten': 'meow' }, `get() should see the remove() in ${areaName}`)
+                  browser.test.assertDeepEq(results[6], { }, `get() should see the clear() in ${areaName}`)
+                }
+
+                browser.test.notifyPass()
+                """
+        )
+    }
+
+    @Test
+    func callsAfterFailedSetStillRun() async throws {
+        try await loadAndRun(
+            backgroundScript: """
+                const area = browser.storage.sync
+
+                const tooManyItems = { }
+                for (let i = 0; i < 513; ++i)
+                  tooManyItems[`item${i}`] = i
+
+                const failedSetPromise = area.set(tooManyItems).then(() => 'resolved', () => 'rejected')
+                const setPromise = area.set({ 'kitten': 'meow' })
+                const getPromise = area.get()
+
+                browser.test.assertEq(await failedSetPromise, 'rejected', 'set() with too many items should be rejected')
+
+                await setPromise
+                browser.test.assertDeepEq(await getPromise, { 'kitten': 'meow' }, 'calls after a failed set() should still run in order')
+
+                await area.clear()
+
+                browser.test.notifyPass()
+                """
+        )
+    }
+
+    @Test
     func storageOnChanged() async throws {
         try await loadAndRun(
             backgroundScript: """

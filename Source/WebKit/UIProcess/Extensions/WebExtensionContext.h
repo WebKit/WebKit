@@ -934,6 +934,18 @@ private:
     Ref<WebExtensionStorageSQLiteStore> sessionStorageStore();
     Ref<WebExtensionStorageSQLiteStore> syncStorageStore();
 
+    // Storage operations on one area run one at a time, in the order the extension called them.
+    using StorageOperation = Function<void(CompletionHandler<void()>&& operationFinished)>;
+
+    struct StorageOperationQueue {
+        Deque<StorageOperation> pendingOperations;
+        bool isRunning { false };
+    };
+
+    StorageOperationQueue& storageOperationQueue(WebExtensionDataType);
+    void runStorageOperation(WebExtensionDataType, StorageOperation&&);
+    void startNextStorageOperation(WebExtensionDataType);
+
     void fetchCookies(WebsiteDataStore&, const URL&, const WebExtensionCookieFilterParameters&, CompletionHandler<void(std::expected<Vector<WebExtensionCookieParameters>, WebExtensionError>&&)>&&);
 
     // Action APIs
@@ -1343,6 +1355,10 @@ private:
     RefPtr<WebExtensionStorageSQLiteStore> m_localStorageStore;
     RefPtr<WebExtensionStorageSQLiteStore> m_sessionStorageStore;
     RefPtr<WebExtensionStorageSQLiteStore> m_syncStorageStore;
+
+    StorageOperationQueue m_localStorageOperations;
+    StorageOperationQueue m_sessionStorageOperations;
+    StorageOperationQueue m_syncStorageOperations;
 
 #if USE(APPLE_INTERNAL_SDK) && __has_include(<WebKitAdditions/WebExtensionContextAdditions.h>)
 #include <WebKitAdditions/WebExtensionContextAdditions.h>

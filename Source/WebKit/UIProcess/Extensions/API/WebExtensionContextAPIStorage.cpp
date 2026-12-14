@@ -48,6 +48,55 @@ static WorkQueue& extensionStorageQueue()
     return queue.get().get();
 }
 
+template<typename Result>
+static CompletionHandler<void(Result&&)> finishingStorageOperation(CompletionHandler<void(Result&&)>&& completionHandler, CompletionHandler<void()>&& operationFinished)
+{
+    return [completionHandler = WTF::move(completionHandler), operationFinished = WTF::move(operationFinished)](Result&& result) mutable {
+        completionHandler(WTF::move(result));
+        operationFinished();
+    };
+}
+
+WebExtensionContext::StorageOperationQueue& WebExtensionContext::storageOperationQueue(WebExtensionDataType dataType)
+{
+    switch (dataType) {
+    case WebExtensionDataType::Local:
+        return m_localStorageOperations;
+    case WebExtensionDataType::Session:
+        return m_sessionStorageOperations;
+    case WebExtensionDataType::Sync:
+        return m_syncStorageOperations;
+    }
+
+    return m_sessionStorageOperations;
+}
+
+void WebExtensionContext::runStorageOperation(WebExtensionDataType dataType, StorageOperation&& operation)
+{
+    storageOperationQueue(dataType).pendingOperations.append(WTF::move(operation));
+
+    startNextStorageOperation(dataType);
+}
+
+void WebExtensionContext::startNextStorageOperation(WebExtensionDataType dataType)
+{
+    auto& queue = storageOperationQueue(dataType);
+    if (queue.isRunning || queue.pendingOperations.isEmpty())
+        return;
+
+    queue.isRunning = true;
+
+    auto operation = queue.pendingOperations.takeFirst();
+    operation([this, protectedThis = Ref { *this }, dataType] mutable {
+        storageOperationQueue(dataType).isRunning = false;
+
+        // Continue from the main queue so operations that finish synchronously don't recurse.
+        WorkQueue::mainSingleton().dispatch([protectedThis = WTF::move(protectedThis), dataType] {
+            protectedThis->startNextStorageOperation(dataType);
+        });
+    });
+}
+
 bool WebExtensionContext::isStorageMessageAllowed(IPC::Decoder& message)
 {
     return isLoaded() && (hasPermission(WebExtensionPermission::storage()) || hasPermission(WebExtensionPermission::unlimitedStorage()));
@@ -55,161 +104,178 @@ bool WebExtensionContext::isStorageMessageAllowed(IPC::Decoder& message)
 
 void WebExtensionContext::storageGet(WebPageProxyIdentifier webPageProxyIdentifier, WebExtensionDataType dataType, const Vector<String>& keys, CompletionHandler<void(std::expected<Vector<String>, WebExtensionError>&&)>&& completionHandler)
 {
-    auto callingAPIName = makeString("browser.storage."_s, toAPIString(dataType), ".get()"_s);
+    runStorageOperation(dataType, [this, protectedThis = Ref { *this }, dataType, keys = keys, completionHandler = WTF::move(completionHandler)](CompletionHandler<void()>&& operationFinished) mutable {
+        auto callingAPIName = makeString("browser.storage."_s, toAPIString(dataType), ".get()"_s);
 
-    Ref storage = storageForType(dataType);
-    storage->getValuesForKeys(keys, [callingAPIName, dataType, maximumBytesPerCall = storageMaximumBytesPerCall(inTestingMode()), completionHandler = WTF::move(completionHandler)](HashMap<String, String> values, const String& errorMessage) mutable {
-        if (!errorMessage.isEmpty())
-            completionHandler(toWebExtensionError(callingAPIName, nullString(), errorMessage));
-        else {
-            Ref jsonObject = JSON::Object::create();
-            for (auto& entry : borrow(values))
-                jsonObject->setString(entry.key, entry.value);
+        Ref storage = storageForType(dataType);
+        storage->getValuesForKeys(keys, [callingAPIName, dataType, maximumBytesPerCall = storageMaximumBytesPerCall(inTestingMode()), completionHandler = finishingStorageOperation(WTF::move(completionHandler), WTF::move(operationFinished))](HashMap<String, String> values, const String& errorMessage) mutable {
+            if (!errorMessage.isEmpty())
+                completionHandler(toWebExtensionError(callingAPIName, nullString(), errorMessage));
+            else {
+                Ref jsonObject = JSON::Object::create();
+                for (auto& entry : borrow(values))
+                    jsonObject->setString(entry.key, entry.value);
 
-            size_t size = 0;
-            Vector<String> serializedJSONStrings;
-            serializeToMultipleJSONStrings(jsonObject, [&](String&& jsonChunk) {
-                size += jsonChunk.sizeInBytes();
-                serializedJSONStrings.append(WTF::move(jsonChunk));
-            });
+                size_t size = 0;
+                Vector<String> serializedJSONStrings;
+                serializeToMultipleJSONStrings(jsonObject, [&](String&& jsonChunk) {
+                    size += jsonChunk.sizeInBytes();
+                    serializedJSONStrings.append(WTF::move(jsonChunk));
+                });
 
-            if (size > maximumBytesPerCall) {
-                ASSERT_UNUSED(dataType, dataType == WebExtensionDataType::Local);
-                completionHandler(toWebExtensionError(callingAPIName, nullString(), "it exceeded maximum data size allowed per call"_s));
-                return;
+                if (size > maximumBytesPerCall) {
+                    ASSERT_UNUSED(dataType, dataType == WebExtensionDataType::Local);
+                    completionHandler(toWebExtensionError(callingAPIName, nullString(), "it exceeded maximum data size allowed per call"_s));
+                    return;
+                }
+
+                completionHandler(serializedJSONStrings);
             }
-
-            completionHandler(serializedJSONStrings);
-        }
+        });
     });
 }
 
 void WebExtensionContext::storageGetKeys(WebPageProxyIdentifier webPageProxyIdentifier, WebExtensionDataType dataType, CompletionHandler<void(std::expected<Vector<String>, WebExtensionError>&&)>&& completionHandler)
 {
-    auto callingAPIName = makeString("browser.storage."_s, toAPIString(dataType), ".getKeys()"_s);
+    runStorageOperation(dataType, [this, protectedThis = Ref { *this }, dataType, completionHandler = WTF::move(completionHandler)](CompletionHandler<void()>&& operationFinished) mutable {
+        auto callingAPIName = makeString("browser.storage."_s, toAPIString(dataType), ".getKeys()"_s);
 
-    Ref storage = storageForType(dataType);
-    storage->getAllKeys([callingAPIName, completionHandler = WTF::move(completionHandler)](Vector<String>&& keys, const String& errorMessage) mutable {
-        if (!errorMessage.isEmpty())
-            completionHandler(toWebExtensionError(callingAPIName, nullString(), errorMessage));
-        else
-            completionHandler(WTF::move(keys));
+        Ref storage = storageForType(dataType);
+        storage->getAllKeys([callingAPIName, completionHandler = finishingStorageOperation(WTF::move(completionHandler), WTF::move(operationFinished))](Vector<String>&& keys, const String& errorMessage) mutable {
+            if (!errorMessage.isEmpty())
+                completionHandler(toWebExtensionError(callingAPIName, nullString(), errorMessage));
+            else
+                completionHandler(WTF::move(keys));
+        });
     });
 }
 
 void WebExtensionContext::storageGetBytesInUse(WebPageProxyIdentifier webPageProxyIdentifier, WebExtensionDataType dataType, const Vector<String>& keys, CompletionHandler<void(std::expected<uint64_t, WebExtensionError>&&)>&& completionHandler)
 {
-    auto callingAPIName = makeString("browser.storage."_s, toAPIString(dataType), ".getBytesInUse()"_s);
+    runStorageOperation(dataType, [this, protectedThis = Ref { *this }, dataType, keys = keys, completionHandler = WTF::move(completionHandler)](CompletionHandler<void()>&& operationFinished) mutable {
+        auto callingAPIName = makeString("browser.storage."_s, toAPIString(dataType), ".getBytesInUse()"_s);
 
-    Ref storage = storageForType(dataType);
-    storage->getStorageSizeForKeys(keys, [callingAPIName, completionHandler = WTF::move(completionHandler)](size_t size, const String& errorMessage) mutable {
-        if (!errorMessage.isEmpty())
-            completionHandler(toWebExtensionError(callingAPIName, nullString(), errorMessage));
-        else
-            completionHandler(size);
+        Ref storage = storageForType(dataType);
+        storage->getStorageSizeForKeys(keys, [callingAPIName, completionHandler = finishingStorageOperation(WTF::move(completionHandler), WTF::move(operationFinished))](size_t size, const String& errorMessage) mutable {
+            if (!errorMessage.isEmpty())
+                completionHandler(toWebExtensionError(callingAPIName, nullString(), errorMessage));
+            else
+                completionHandler(size);
+        });
     });
 }
 
 void WebExtensionContext::storageSet(WebPageProxyIdentifier webPageProxyIdentifier, WebExtensionDataType dataType, const String& dataJSON, CompletionHandler<void(std::expected<void, WebExtensionError>&&)>&& completionHandler)
 {
-    auto callingAPIName = makeString("browser.storage."_s, toAPIString(dataType), ".set()"_s);
+    runStorageOperation(dataType, [this, protectedThis = Ref { *this }, dataType, dataJSON = dataJSON, completionHandler = WTF::move(completionHandler)](CompletionHandler<void()>&& operationFinished) mutable {
+        auto callingAPIName = makeString("browser.storage."_s, toAPIString(dataType), ".set()"_s);
 
-    HashMap<String, String> data = { };
-    if (RefPtr json = JSON::Value::parseJSON(dataJSON)) {
-        if (RefPtr object = json->asObject()) {
-            for (const auto& key : object->keys())
-                data.set(key, object->getString(key));
-        }
-    }
-
-    Ref storage = storageForType(dataType);
-    storage->getStorageSizeForAllKeys(data, [this, protectedThis = Ref { *this }, callingAPIName, dataType, data = WTF::move(data), completionHandler = WTF::move(completionHandler)](size_t size, int numberOfKeys, HashMap<String, String> existingKeysAndValues, const String& errorMessage) mutable {
-        if (!errorMessage.isEmpty()) {
-            completionHandler(toWebExtensionError(callingAPIName, nullString(), errorMessage));
-            return;
-        }
-
-        if (size > quotaForStorageType(dataType)) {
-            completionHandler(toWebExtensionError(callingAPIName, nullString(), "exceeded storage quota"_s));
-            return;
-        }
-
-        if (dataType == WebExtensionDataType::Sync && static_cast<size_t>(numberOfKeys) > webExtensionStorageAreaSyncMaximumItems) {
-            completionHandler(toWebExtensionError(callingAPIName, nullString(), "exceeded maximum number of items"_s));
-            return;
+        HashMap<String, String> data = { };
+        if (RefPtr json = JSON::Value::parseJSON(dataJSON)) {
+            if (RefPtr object = json->asObject()) {
+                for (const auto& key : object->keys())
+                    data.set(key, object->getString(key));
+            }
         }
 
         Ref storage = storageForType(dataType);
-        storage->setKeyedData(data, [this, protectedThis = Ref { *this }, callingAPIName, data, dataType, existingKeysAndValues = WTF::move(existingKeysAndValues), completionHandler = WTF::move(completionHandler)](Vector<String>&& keysSuccessfullySet, const String& errorMessage) mutable {
-            if (!errorMessage.isEmpty())
+        storage->getStorageSizeForAllKeys(data, [this, protectedThis = Ref { *this }, callingAPIName, dataType, data = WTF::move(data), completionHandler = finishingStorageOperation(WTF::move(completionHandler), WTF::move(operationFinished))](size_t size, int numberOfKeys, HashMap<String, String> existingKeysAndValues, const String& errorMessage) mutable {
+            if (!errorMessage.isEmpty()) {
                 completionHandler(toWebExtensionError(callingAPIName, nullString(), errorMessage));
-            else
-                completionHandler({ });
-
-            // Only fire an onChanged event for the keys that were successfully set.
-            if (!keysSuccessfullySet.size())
                 return;
+            }
 
-            if (keysSuccessfullySet.size() != data.size())
-                data.removeIf([&](auto& entry) { return !keysSuccessfullySet.contains(entry.key); });
+            if (size > quotaForStorageType(dataType)) {
+                completionHandler(toWebExtensionError(callingAPIName, nullString(), "exceeded storage quota"_s));
+                return;
+            }
 
-            fireStorageChangedEventIfNeeded(existingKeysAndValues, data, dataType);
+            if (dataType == WebExtensionDataType::Sync && static_cast<size_t>(numberOfKeys) > webExtensionStorageAreaSyncMaximumItems) {
+                completionHandler(toWebExtensionError(callingAPIName, nullString(), "exceeded maximum number of items"_s));
+                return;
+            }
+
+            Ref storage = storageForType(dataType);
+            storage->setKeyedData(data, [this, protectedThis = Ref { *this }, callingAPIName, data, dataType, existingKeysAndValues = WTF::move(existingKeysAndValues), completionHandler = WTF::move(completionHandler)](Vector<String>&& keysSuccessfullySet, const String& errorMessage) mutable {
+                if (!errorMessage.isEmpty())
+                    completionHandler(toWebExtensionError(callingAPIName, nullString(), errorMessage));
+                else
+                    completionHandler({ });
+
+                // Only fire an onChanged event for the keys that were successfully set.
+                if (!keysSuccessfullySet.size())
+                    return;
+
+                if (keysSuccessfullySet.size() != data.size()) {
+                    data.removeIf([&](auto& entry) {
+                        return !keysSuccessfullySet.contains(entry.key);
+                    });
+                }
+
+                fireStorageChangedEventIfNeeded(existingKeysAndValues, data, dataType);
+            });
         });
     });
 }
 
 void WebExtensionContext::storageRemove(WebPageProxyIdentifier webPageProxyIdentifier, WebExtensionDataType dataType, const Vector<String>& keys, CompletionHandler<void(std::expected<void, WebExtensionError>&&)>&& completionHandler)
 {
-    auto callingAPIName = makeString("browser.storage."_s, toAPIString(dataType), ".remove()"_s);
+    runStorageOperation(dataType, [this, protectedThis = Ref { *this }, dataType, keys = keys, completionHandler = WTF::move(completionHandler)](CompletionHandler<void()>&& operationFinished) mutable {
+        auto callingAPIName = makeString("browser.storage."_s, toAPIString(dataType), ".remove()"_s);
 
-    // An empty key list would otherwise read as "all keys" when fetching the old values.
-    if (keys.isEmpty()) {
-        completionHandler({ });
-        return;
-    }
+        auto finishingHandler = finishingStorageOperation(WTF::move(completionHandler), WTF::move(operationFinished));
 
-    Ref storage = storageForType(dataType);
-    storage->getValuesForKeys(keys, [this, protectedThis = Ref { *this }, callingAPIName, keys, dataType, completionHandler = WTF::move(completionHandler)](HashMap<String, String> oldValuesAndKeys, const String& errorMessage) mutable {
-        if (!errorMessage.isEmpty()) {
-            completionHandler(toWebExtensionError(callingAPIName, nullString(), errorMessage));
+        // An empty key list would otherwise read as "all keys" when fetching the old values.
+        if (keys.isEmpty()) {
+            finishingHandler({ });
             return;
         }
 
         Ref storage = storageForType(dataType);
-        storage->deleteValuesForKeys(keys, [this, protectedThis = Ref { *this }, callingAPIName, dataType, oldValuesAndKeys = WTF::move(oldValuesAndKeys), completionHandler = WTF::move(completionHandler)](const String& errorMessage) mutable {
+        storage->getValuesForKeys(keys, [this, protectedThis = Ref { *this }, callingAPIName, keys, dataType, completionHandler = WTF::move(finishingHandler)](HashMap<String, String> oldValuesAndKeys, const String& errorMessage) mutable {
             if (!errorMessage.isEmpty()) {
                 completionHandler(toWebExtensionError(callingAPIName, nullString(), errorMessage));
                 return;
             }
 
-            fireStorageChangedEventIfNeeded(oldValuesAndKeys, { }, dataType);
+            Ref storage = storageForType(dataType);
+            storage->deleteValuesForKeys(keys, [this, protectedThis = Ref { *this }, callingAPIName, dataType, oldValuesAndKeys = WTF::move(oldValuesAndKeys), completionHandler = WTF::move(completionHandler)](const String& errorMessage) mutable {
+                if (!errorMessage.isEmpty()) {
+                    completionHandler(toWebExtensionError(callingAPIName, nullString(), errorMessage));
+                    return;
+                }
 
-            completionHandler({ });
+                fireStorageChangedEventIfNeeded(oldValuesAndKeys, { }, dataType);
+
+                completionHandler({ });
+            });
         });
     });
 }
 
 void WebExtensionContext::storageClear(WebPageProxyIdentifier webPageProxyIdentifier, WebExtensionDataType dataType, CompletionHandler<void(std::expected<void, WebExtensionError>&&)>&& completionHandler)
 {
-    auto callingAPIName = makeString("browser.storage."_s, toAPIString(dataType), ".clear()"_s);
-
-    Ref storage = storageForType(dataType);
-    storage->getValuesForKeys({ }, [this, protectedThis = Ref { *this }, callingAPIName, dataType, completionHandler = WTF::move(completionHandler)](HashMap<String, String> oldValuesAndKeys, const String& errorMessage) mutable {
-        if (!errorMessage.isEmpty()) {
-            completionHandler(toWebExtensionError(callingAPIName, nullString(), errorMessage));
-            return;
-        }
+    runStorageOperation(dataType, [this, protectedThis = Ref { *this }, dataType, completionHandler = WTF::move(completionHandler)](CompletionHandler<void()>&& operationFinished) mutable {
+        auto callingAPIName = makeString("browser.storage."_s, toAPIString(dataType), ".clear()"_s);
 
         Ref storage = storageForType(dataType);
-        storage->deleteDatabase([this, protectedThis = Ref { *this }, callingAPIName, oldValuesAndKeys = WTF::move(oldValuesAndKeys), dataType, completionHandler = WTF::move(completionHandler)](const String& errorMessage) mutable {
+        storage->getValuesForKeys({ }, [this, protectedThis = Ref { *this }, callingAPIName, dataType, completionHandler = finishingStorageOperation(WTF::move(completionHandler), WTF::move(operationFinished))](HashMap<String, String> oldValuesAndKeys, const String& errorMessage) mutable {
             if (!errorMessage.isEmpty()) {
                 completionHandler(toWebExtensionError(callingAPIName, nullString(), errorMessage));
                 return;
             }
 
-            fireStorageChangedEventIfNeeded(oldValuesAndKeys, { }, dataType);
+            Ref storage = storageForType(dataType);
+            storage->deleteDatabase([this, protectedThis = Ref { *this }, callingAPIName, oldValuesAndKeys = WTF::move(oldValuesAndKeys), dataType, completionHandler = WTF::move(completionHandler)](const String& errorMessage) mutable {
+                if (!errorMessage.isEmpty()) {
+                    completionHandler(toWebExtensionError(callingAPIName, nullString(), errorMessage));
+                    return;
+                }
 
-            completionHandler({ });
+                fireStorageChangedEventIfNeeded(oldValuesAndKeys, { }, dataType);
+
+                completionHandler({ });
+            });
         });
     });
 }
