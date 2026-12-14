@@ -1364,24 +1364,21 @@ static RefPtr<CSSValue> consumeLightDarkImage(CSSParserTokenRange& args, CSS::Pr
 }
 
 // MARK: <filter()>
+// https://drafts.csswg.org/filter-effects/#funcdef-filter
 
 static RefPtr<CSSValue> consumeFilterImage(CSSParserTokenRange& args, CSS::PropertyParserState& state)
 {
-    // FIXME: The current Filter Effects spec has a different construction than is being parsed here:
-    //
-    //    filter() = filter( [ <image> | <string> ], <filter-value-list> )
-    //
-    //  https://drafts.fxtf.org/filter-effects/#funcdef-filter
-    //
-    // Importantly, `none` is not a valid value for either parameter.
+    // filter() = filter( <image>, <filter-value-list> )
 
-    auto imageValueOrNone = consumeImageOrNone(args, state);
-    if (!imageValueOrNone || !consumeCommaIncludingWhitespace(args))
+    auto imageValue = consumeImage(args, state);
+    if (!imageValue || !consumeCommaIncludingWhitespace(args))
+        return nullptr;
+    if (args.peek().id() == CSSValueID::None)
         return nullptr;
     auto filter = consumeUnresolvedFilter(args, state);
     if (!filter)
         return nullptr;
-    return CSSFilterImageValue::create(imageValueOrNone.releaseNonNull(), WTF::move(*filter));
+    return CSSFilterImageValue::create(imageValue.releaseNonNull(), WTF::move(*filter));
 }
 
 // MARK: <paint()>

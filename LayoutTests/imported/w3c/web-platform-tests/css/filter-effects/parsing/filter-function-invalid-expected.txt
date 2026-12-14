@@ -1,0 +1,30 @@
+
+PASS e.style['background-image'] = "filter(\"image.png\", blur(3px))" should not set the property value
+PASS e.style['background-image'] = "filter('image.png', blur(3px))" should not set the property value
+PASS e.style['background-image'] = "filter(\"\", blur(3px))" should not set the property value
+PASS e.style['background-image'] = "filter(image.png, blur(3px))" should not set the property value
+PASS e.style['background-image'] = "filter(none, blur(3px))" should not set the property value
+PASS e.style['background-image'] = "filter(url(\"image.png\"), none)" should not set the property value
+PASS e.style['background-image'] = "filter(none, none)" should not set the property value
+PASS e.style['background-image'] = "filter()" should not set the property value
+PASS e.style['background-image'] = "filter(url(\"image.png\"))" should not set the property value
+PASS e.style['background-image'] = "filter(url(\"image.png\"),)" should not set the property value
+PASS e.style['background-image'] = "filter(blur(3px))" should not set the property value
+PASS e.style['background-image'] = "filter(blur(3px),)" should not set the property value
+PASS e.style['background-image'] = "filter(url(\"image.png\") blur(3px))" should not set the property value
+PASS e.style['background-image'] = "filter(blur(3px) url(\"image.png\"))" should not set the property value
+PASS e.style['background-image'] = "filter(blur(3px), url(\"image.png\"))" should not set the property value
+PASS e.style['background-image'] = "filter(url(\"image.png\") url(\"#a\"))" should not set the property value
+PASS e.style['background-image'] = "filter(url(\"image.png\"), blur(3px), blur(3px))" should not set the property value
+PASS e.style['background-image'] = "filter(url(\"image.png\") url(\"image2.png\"), blur(3px))" should not set the property value
+PASS e.style['background-image'] = "filter(url(\"image.png\"), url(\"image2.png\"), blur(3px))" should not set the property value
+PASS e.style['background-image'] = "filter(cross-fade(url(\"a.png\"), url(\"b.png\")))" should not set the property value
+PASS e.style['background-image'] = "filter(cross-fade(url(\"a.png\"), url(\"b.png\")), none)" should not set the property value
+PASS e.style['background-image'] = "filter(cross-fade(), blur(3px))" should not set the property value
+PASS e.style['background-image'] = "filter(cross-fade(url(\"a.png\") 150%, url(\"b.png\")), blur(3px))" should not set the property value
+PASS e.style['background-image'] = "filter(cross-fade(\"a.png\", url(\"b.png\")), blur(3px))" should not set the property value
+PASS e.style['background-image'] = "cross-fade(filter(url(\"a.png\")), url(\"b.png\"))" should not set the property value
+PASS e.style['background-image'] = "cross-fade(filter(none, blur(3px)), url(\"b.png\"))" should not set the property value
+PASS e.style['background-image'] = "filter(url(\"image.png\"), brightness(-1.1))" should not set the property value
+PASS e.style['background-image'] = "filter(url(\"image.png\"), blur(3px), )" should not set the property value
+
