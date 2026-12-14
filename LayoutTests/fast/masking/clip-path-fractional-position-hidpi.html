@@ -1,0 +1,52 @@
+<!DOCTYPE html><!-- webkit-test-runner [ deviceScaleFactor=2 ] -->
+<meta charset="utf-8">
+<title>clip-path covering a box at a fractional position at device scale factor 2</title>
+<style>
+body { margin: 0; }
+.column { position: absolute; top: 0; }
+.column + .column { left: 200px; }
+.column > div { background: black; }
+.a { margin: 10.25px 0 0 8.25px; width: 120.28px; height: 20.28px; }
+.b { margin: 10.4px 0 0 8.4px; width: 120.4px; height: 20.4px; }
+.c { margin: 10.2px 0 0 8.2px; width: 120.15px; height: 20.15px; }
+.composited { will-change: transform; }
+.inset { clip-path: inset(0); }
+.polygon { clip-path: polygon(0 0, 100% 0, 100% 100%, 0 100%); }
+.border-box { clip-path: border-box; }
+.content-box { clip-path: content-box; }
+.corner-shape { border-radius: 10px; corner-shape: square; clip-path: border-box; }
+</style>
+<div class="column">
+  <div class="a inset"></div>
+  <div class="b inset"></div>
+  <div class="c inset"></div>
+  <div class="a polygon"></div>
+  <div class="b polygon"></div>
+  <div class="c polygon"></div>
+  <div class="a border-box"></div>
+  <div class="b border-box"></div>
+  <div class="c border-box"></div>
+  <div class="a content-box"></div>
+  <div class="b content-box"></div>
+  <div class="c content-box"></div>
+  <div class="a corner-shape"></div>
+  <div class="b corner-shape"></div>
+  <div class="c corner-shape"></div>
+</div>
+<div class="column">
+  <div class="a inset composited"></div>
+  <div class="b inset composited"></div>
+  <div class="c inset composited"></div>
+  <div class="a polygon composited"></div>
+  <div class="b polygon composited"></div>
+  <div class="c polygon composited"></div>
+  <div class="a border-box composited"></div>
+  <div class="b border-box composited"></div>
+  <div class="c border-box composited"></div>
+  <div class="a content-box composited"></div>
+  <div class="b content-box composited"></div>
+  <div class="c content-box composited"></div>
+  <div class="a corner-shape composited"></div>
+  <div class="b corner-shape composited"></div>
+  <div class="c corner-shape composited"></div>
+</div>

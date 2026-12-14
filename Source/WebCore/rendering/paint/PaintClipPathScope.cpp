@@ -93,18 +93,16 @@ std::pair<Path, WindRule> ClipPathScope::computeClipPath(const RenderLayerModelO
 
             auto deviceScaleFactor = renderer.documentState().deviceScaleFactor;
             auto geometry = computeGeometryForBoxShape(clipPath.referenceBox(), *box);
+            geometry.borderShape.move(offsetFromRoot);
 
             if (style->border().hasNonRoundCornerShape()) {
                 auto shapePath = geometry.edge == BoxShapeGeometry::Edge::Inner
                     ? geometry.borderShape.pathForInnerShape(deviceScaleFactor)
                     : geometry.borderShape.pathForOuterShape(deviceScaleFactor);
-                shapePath.translate(FloatSize { offsetFromRoot });
                 return { shapePath, WindRule::NonZero };
             }
 
-            auto shapeRect = geometry.roundedRect().pixelSnappedRoundedRectForPainting(deviceScaleFactor);
-            shapeRect.move(offsetFromRoot);
-            return { shapeRect.path(), WindRule::NonZero };
+            return { geometry.roundedRect().pixelSnappedRoundedRectForPainting(deviceScaleFactor).path(), WindRule::NonZero };
         },
         [&](const auto&) -> std::pair<Path, WindRule> {
             return { Path(), WindRule::NonZero };
@@ -122,14 +120,8 @@ void ClipPathScope::applyBasicShapeOrBoxClip(GraphicsContext& context, RenderLay
     if (mode == CoordinateMode::NonLayerPaint && renderer.isSVGLayerAwareRenderer())
         offset += toLayoutSize(renderer.currentSVGLayoutLocation());
 
-    // Layer-aware SVG content below the SVG root is never device-pixel snapped (rendererNeedsPixelSnapping).
-    // Snapping applies only to CSS boxes and the SVG root.
-    auto paintingOffsetFromRoot = rendererNeedsPixelSnapping(renderer)
-        ? LayoutSize(snapSizeToDevicePixel(offset, LayoutPoint(), renderer.documentState().deviceScaleFactor))
-        : offset;
-
     // clippedContentBounds is the reference box for inlines, poorly specified: https://github.com/w3c/csswg-drafts/issues/6383.
-    auto [path, windRule] = computeClipPath(renderer, paintingOffsetFromRoot, clippedContentBounds);
+    auto [path, windRule] = computeClipPath(renderer, offset, clippedContentBounds);
 
     if (isCollectingEventRegion) {
         m_regionSaver.pushClip(path);
