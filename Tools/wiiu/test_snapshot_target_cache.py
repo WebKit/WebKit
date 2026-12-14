@@ -66,7 +66,7 @@ class TargetObjectCacheTests(unittest.TestCase):
         fake_ninja = self.bin / "ninja"
         fake_ninja.write_text(
             "#!/bin/sh\n"
-            "printf '%s\\n' "
+            "printf '%s\n' "
             "'[1/2] Building CXX object CMakeFiles/WebKitWKC.dir/two.obj' "
             "'[2/2] Building CXX object CMakeFiles/OtherTarget.dir/unrelated.obj'\n",
             encoding="utf-8",
@@ -122,7 +122,7 @@ class TargetObjectCacheTests(unittest.TestCase):
         outputs = cache.read_target_object_outputs(self.build, self.workspace)
         result = SimpleNamespace(
             returncode=0,
-            stdout="[0/1] Re-running CMake...\\n",
+            stdout="[0/1] Re-running CMake...\n",
             stderr="",
         )
         with patch.object(cache.subprocess, "run", return_value=result):
@@ -271,9 +271,9 @@ class DirtyOutputParsingTests(unittest.TestCase):
                 stdout="",
                 stderr=(
                     f"ninja explain: output {phony_input} "
-                    "of phony edge with no inputs is dirty\\n"
+                    "of phony edge with no inputs is dirty\n"
                     f"ninja explain: output {dirty_object} older than most recent input "
-                    f"{workspace / 'changed-header.h'}\\n"
+                    f"{workspace / 'changed-header.h'}\n"
                 ),
             )
             with patch.object(cache.subprocess, "run", return_value=result):
@@ -290,7 +290,7 @@ class DirtyOutputParsingTests(unittest.TestCase):
             result = SimpleNamespace(
                 returncode=0,
                 stdout="",
-                stderr=f"ninja explain: output {external_output} is dirty\\n",
+                stderr=f"ninja explain: output {external_output} is dirty\n",
             )
             with patch.object(cache.subprocess, "run", return_value=result):
                 with self.assertRaisesRegex(ValueError, "outside the build directory"):
