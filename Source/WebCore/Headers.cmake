@@ -2456,6 +2456,7 @@ set(WebCore_PRIVATE_FRAMEWORK_HEADERS
     platform/graphics/CornerShapeUtilities.h
     platform/graphics/Damage.h
     platform/graphics/DashArray.h
+    platform/graphics/DebugText.h
     platform/graphics/DecodingOptions.h
     platform/graphics/DisplayRefreshMonitor.h
     platform/graphics/DisplayRefreshMonitorClient.h

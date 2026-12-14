@@ -28,14 +28,12 @@
 
 #if USE(CA)
 
-#include "ComplexTextController.h"
 #include "ContentsFormat.h"
-#include "FontCascade.h"
-#include "FontCascadeDescription.h"
-#include "FontSelector.h"
+#include "DebugText.h"
+#include "Font.h"
+#include "FontDescription.h"
 #include "GraphicsLayerCA.h"
 #include "ProcessIdentifier.h"
-#include "TextRun.h"
 #include <wtf/ProcessID.h>
 #include <wtf/TZoneMallocInlines.h>
 #include <wtf/text/MakeString.h>
@@ -116,43 +114,31 @@ Color FrameProcessIndicators::borderColor()
     return SRGBA<uint8_t> { r, g, b }.colorWithAlphaByte(192);
 }
 
-FontCascade FrameProcessIndicators::makeFont()
+Ref<Font> FrameProcessIndicators::makeFont()
 {
-    FontCascadeDescription fontDescription;
-    fontDescription.setOneFamily("Helvetica"_s);
-    fontDescription.setComputedSize(fontSize);
+    FontDescription fontDescription;
     fontDescription.setUsedSize(fontSize);
-
-    FontCascade font(WTF::move(fontDescription));
-    font.update(nullptr);
-    return font;
+    return DebugText::font(fontDescription, "Helvetica"_s);
 }
 
 FloatSize FrameProcessIndicators::size() const
 {
-    auto font = makeFont();
-    auto [textTop, textBottom] = textVerticalBounds(font);
-    return { 2 * padding + font.width(m_text), 2 * padding + textBottom - textTop };
-}
-
-std::pair<float, float> FrameProcessIndicators::textVerticalBounds(const FontCascade& font) const
-{
-    TextRun textRun { m_text };
-    return ComplexTextController::enclosingGlyphBoundsForTextRun(font, textRun);
+    DebugText text { makeFont(), m_text };
+    auto [textTop, textBottom] = text.glyphVerticalBounds();
+    return { 2 * padding + text.width(), 2 * padding + textBottom - textTop };
 }
 
 void FrameProcessIndicators::platformCALayerPaintContents(PlatformCALayer* layer, GraphicsContext& context, const FloatRect&, OptionSet<GraphicsLayerPaintBehavior>)
 {
-    auto font = makeFont();
-    auto textTop = textVerticalBounds(font).first;
+    DebugText text { makeFont(), m_text };
+    auto textTop = text.glyphVerticalBounds().first;
     auto textColor = m_backgroundColor.luminance() > 0.5 ? Color::black : Color::white;
     auto indicatorSize = layer->bounds().size();
 
     context.setFillColor(m_backgroundColor);
     context.fillRect(FloatRect { { }, indicatorSize });
     context.setFillColor(textColor);
-    TextRun textRun { m_text };
-    font.drawText(context, textRun, { padding, padding - textTop });
+    text.draw(context, { padding, padding - textTop });
 }
 
 float FrameProcessIndicators::platformCALayerDeviceScaleFactor() const

@@ -28,13 +28,14 @@
 
 #if USE(CA)
 
-#include "FontSelector.h"
+#include "DebugText.h"
+#include "Font.h"
+#include "FontDescription.h"
 #include "GraphicsContextCG.h"
 #include "IOSurface.h"
 #include "PlatformCALayerClient.h"
 #include "PlatformCALayerDelegatedContents.h"
 #include "PlatformScreen.h"
-#include "TextRun.h"
 #include <CoreFoundation/CoreFoundation.h>
 #include <CoreText/CoreText.h>
 #include <QuartzCore/CABase.h>
@@ -82,17 +83,11 @@ void PlatformCALayer::drawRepaintIndicator(GraphicsContext& graphicsContext, Pla
     constexpr auto rgba16FBackgroundColor = SRGBA<uint8_t> { 255, 215, 0 };
 #endif
 
-    TextRun textRun(String::number(repaintCount));
-
-    FontCascadeDescription fontDescription;
-    fontDescription.setOneFamily("Helvetica"_s);
-    fontDescription.setComputedSize(fontSize);
+    FontDescription fontDescription;
     fontDescription.setUsedSize(fontSize);
+    DebugText text { DebugText::font(fontDescription, "Helvetica"_s), String::number(repaintCount) };
 
-    FontCascade cascade(WTF::move(fontDescription));
-    cascade.update(nullptr);
-
-    float textWidth = cascade.width(textRun);
+    float textWidth = text.width();
 
     auto backgroundColor = customBackgroundColor.isValid() ? customBackgroundColor : defaultBackgroundColor;
 
@@ -130,7 +125,7 @@ void PlatformCALayer::drawRepaintIndicator(GraphicsContext& graphicsContext, Pla
 
     graphicsContext.setFillColor(platformCALayer->acceleratesDrawing() ? acceleratedContextLabelColor : unacceleratedContextLabelColor);
 
-    cascade.drawText(graphicsContext, textRun, FloatPoint(indicatorBox.x() + horizontalMargin, indicatorBox.y() + fontSize));
+    text.draw(graphicsContext, FloatPoint(indicatorBox.x() + horizontalMargin, indicatorBox.y() + fontSize));
     graphicsContext.endTransparencyLayer();
 }
 

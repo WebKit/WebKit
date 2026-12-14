@@ -33,7 +33,8 @@
 #if ENABLE(MEDIA_STREAM)
 
 #include <WebCore/DashArray.h>
-#include <WebCore/FontCascade.h>
+#include <WebCore/Font.h>
+#include <WebCore/FontDescription.h>
 #include <WebCore/ImageBuffer.h>
 #include <WebCore/MockMediaDevice.h>
 #include <WebCore/RealtimeMediaSourceFactory.h>
@@ -135,20 +136,19 @@ private:
         float baseFontSize() const { return m_baseFontSize; }
         float statsFontSize() const { return m_statsFontSize; }
 
-        const FontCascade& timeFont();
-        const FontCascade& bipBopFont();
-        const FontCascade& statsFont();
+        const Font& timeFont();
+        const Font& bipBopFont();
+        const Font& statsFont();
 
     private:
-        FontCascadeDescription& fontDescription();
+        Ref<Font> makeFont(float size);
 
         float m_baseFontSize { 0 };
         float m_bipBopFontSize { 0 };
         float m_statsFontSize { 0 };
-        std::optional<FontCascade> m_timeFont;
-        std::optional<FontCascade> m_bipBopFont;
-        std::optional<FontCascade> m_statsFont;
-        std::optional<FontCascadeDescription> m_fontDescription;
+        RefPtr<Font> m_timeFont;
+        RefPtr<Font> m_bipBopFont;
+        RefPtr<Font> m_statsFont;
     };
 
     DrawingState& drawingState();

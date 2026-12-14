@@ -28,8 +28,8 @@
 
 #if ENABLE(MEDIA_STREAM)
 #include "CaptureDevice.h"
+#include "DebugText.h"
 #include "FillLightMode.h"
-#include "FontSelector.h"
 #include "GraphicsContext.h"
 #include "ImageUtilities.h"
 #include "IntRect.h"
@@ -39,7 +39,6 @@
 #include "NotImplemented.h"
 #include "PlatformLayer.h"
 #include "RealtimeMediaSourceSettings.h"
-#include "TextRun.h"
 #include "ThreadGlobalData.h"
 #include "VideoFrame.h"
 #include <algorithm>
@@ -81,57 +80,32 @@ NODELETE static ThreadSafeWeakHashSet<MockRealtimeVideoSource>& allMockRealtimeV
     return videoSources;
 }
 
-FontCascadeDescription& MockRealtimeVideoSource::DrawingState::fontDescription()
+Ref<Font> MockRealtimeVideoSource::DrawingState::makeFont(float size)
 {
-    if (!m_fontDescription) {
-        FontCascadeDescription fontDescription;
-        fontDescription.setOneFamily("Courier"_s);
-        fontDescription.setWeight(FontSelectionValue(500));
-        m_fontDescription = { fontDescription };
-    }
-
-    return *m_fontDescription;
+    FontDescription description;
+    description.setWeight(FontSelectionValue(500));
+    description.setUsedSize(size);
+    return DebugText::font(description, "Courier"_s);
 }
 
-const FontCascade& MockRealtimeVideoSource::DrawingState::timeFont()
+const Font& MockRealtimeVideoSource::DrawingState::timeFont()
 {
-    if (m_timeFont)
-        return *m_timeFont;
-
-    auto& description = fontDescription();
-    description.setComputedSize(m_baseFontSize);
-    description.setUsedSize(m_baseFontSize);
-    m_timeFont = { FontCascadeDescription { description } };
-    m_timeFont->update(nullptr);
-
+    if (!m_timeFont)
+        m_timeFont = makeFont(m_baseFontSize);
     return *m_timeFont;
 }
 
-const FontCascade& MockRealtimeVideoSource::DrawingState::bipBopFont()
+const Font& MockRealtimeVideoSource::DrawingState::bipBopFont()
 {
-    if (m_bipBopFont)
-        return *m_bipBopFont;
-
-    auto& description = fontDescription();
-    description.setComputedSize(m_bipBopFontSize);
-    description.setUsedSize(m_bipBopFontSize);
-    m_bipBopFont = { FontCascadeDescription { description } };
-    m_bipBopFont->update(nullptr);
-
+    if (!m_bipBopFont)
+        m_bipBopFont = makeFont(m_bipBopFontSize);
     return *m_bipBopFont;
 }
 
-const FontCascade& MockRealtimeVideoSource::DrawingState::statsFont()
+const Font& MockRealtimeVideoSource::DrawingState::statsFont()
 {
-    if (m_statsFont)
-        return *m_statsFont;
-
-    auto& description = fontDescription();
-    description.setComputedSize(m_statsFontSize);
-    description.setUsedSize(m_statsFontSize);
-    m_statsFont = { FontCascadeDescription { description } };
-    m_statsFont->update(nullptr);
-
+    if (!m_statsFont)
+        m_statsFont = makeFont(m_statsFontSize);
     return *m_statsFont;
 }
 
@@ -606,30 +580,30 @@ void MockRealtimeVideoSource::drawText(GraphicsContext& context)
     context.setFillColor(Color::white);
     context.setTextDrawingMode(TextDrawingMode::Fill);
     auto string = makeString(pad('0', 2, hours), ':', pad('0', 2, minutes), ':', pad('0', 2, seconds), '.', pad('0', 3, milliseconds % 1000));
-    drawingState.timeFont().drawText(context, TextRun { string }, timeLocation);
+    DebugText { drawingState.timeFont(), string }.draw(context, timeLocation);
 
     string = makeString(pad('0', 6, m_frameNumber++));
     timeLocation.move(0, drawingState.baseFontSize());
-    drawingState.timeFont().drawText(context, TextRun { string }, timeLocation);
+    DebugText { drawingState.timeFont(), string }.draw(context, timeLocation);
 
     FloatPoint statsLocation(captureSize.width() * .45, captureSize.height() * .75);
     string = makeString("Requested frame rate: "_s, FormattedNumber::fixedWidth(frameRate(), 1), " fps"_s);
-    drawingState.statsFont().drawText(context, TextRun { string }, statsLocation);
+    DebugText { drawingState.statsFont(), string }.draw(context, statsLocation);
 
     statsLocation.move(0, drawingState.statsFontSize());
     string = makeString("Observed frame rate: "_s, FormattedNumber::fixedWidth(observedFrameRate(), 1), " fps"_s);
-    drawingState.statsFont().drawText(context, TextRun { string }, statsLocation);
+    DebugText { drawingState.statsFont(), string }.draw(context, statsLocation);
 
     auto size = this->size();
     statsLocation.move(0, drawingState.statsFontSize());
     string = makeString("Size: "_s, size.width(), " x "_s, size.height());
-    drawingState.statsFont().drawText(context, TextRun { string }, statsLocation);
+    DebugText { drawingState.statsFont(), string }.draw(context, statsLocation);
 
     String deviceString;
     if (mockCamera()) {
         statsLocation.move(0, drawingState.statsFontSize());
         string = makeString("Preset size: "_s, captureSize.width(), " x "_s, captureSize.height());
-        drawingState.statsFont().drawText(context, TextRun { string }, statsLocation);
+        DebugText { drawingState.statsFont(), string }.draw(context, statsLocation);
 
         ASCIILiteral camera;
         switch (facingMode()) {
@@ -660,18 +634,18 @@ void MockRealtimeVideoSource::drawText(GraphicsContext& context)
         deviceString = "Unknown capture"_s;
 
     statsLocation.move(0, drawingState.statsFontSize());
-    drawingState.statsFont().drawText(context, TextRun { string }, statsLocation);
+    DebugText { drawingState.statsFont(), string }.draw(context, statsLocation);
 
     FloatPoint bipBopLocation(captureSize.width() * .6, captureSize.height() * .6);
     unsigned frameMod = m_frameNumber % 60;
     if (frameMod <= 15) {
         context.setFillColor(Color::cyan);
         String bip("Bip"_s);
-        drawingState.bipBopFont().drawText(context, TextRun { bip }, bipBopLocation);
+        DebugText { drawingState.bipBopFont(), bip }.draw(context, bipBopLocation);
     } else if (frameMod > 30 && frameMod <= 45) {
         context.setFillColor(Color::yellow);
         String bop("Bop"_s);
-        drawingState.bipBopFont().drawText(context, TextRun { bop }, bipBopLocation);
+        DebugText { drawingState.bipBopFont(), bop }.draw(context, bipBopLocation);
     }
 }
 

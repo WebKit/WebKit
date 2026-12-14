@@ -30,7 +30,7 @@
 
 namespace WebCore {
 
-class FontCascade;
+class Font;
 class GraphicsLayer;
 class GraphicsLayerCA;
 
@@ -46,10 +46,9 @@ public:
 
 private:
     static Color borderColor();
-    static FontCascade makeFont();
+    static Ref<Font> makeFont();
 
     FloatSize size() const;
-    std::pair<float, float> textVerticalBounds(const FontCascade&) const;
 
     PlatformLayerIdentifier platformCALayerIdentifier() const override { return m_layerIdentifier; }
     void platformCALayerPaintContents(PlatformCALayer*, GraphicsContext&, const FloatRect&, OptionSet<GraphicsLayerPaintBehavior>) override;
