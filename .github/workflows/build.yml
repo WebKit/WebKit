@@ -977,9 +977,13 @@ jobs:
             --root .ghcr-cache --image "$GHCR_CACHE_IMAGE" \
             --username "$GHCR_USERNAME" --password "$GHCR_TOKEN"
 
-      # This step audits cache validity only. Ninja performs all real compilation below.
+      # A restored full-profile snapshot already contains successful-only outputs.
+      # Skip the expensive dependency/fingerprint preflight in that case; the WKC
+      # build below asks Ninja to validate the restored targets, with ccache reusing
+      # identical preprocessed translation units and recompiling changed inputs.
       - name: Preflight changed C++ translation units
         id: preflight-changed-cpp
+        if: \${{ hashFiles('.cmake-build-cache/CMakeCache.txt') == '' || hashFiles('.cmake-build-cache/.wkc-bootstrap-objects') == '' }}
         shell: bash
         run: |
           set -euo pipefail
