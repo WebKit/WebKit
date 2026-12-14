@@ -849,11 +849,39 @@ jobs:
 
           # Fail before any expensive compilation if the active Ninja graph
           # would invoke the cross-compiler directly instead of through ccache.
-          grep -Eq '^CMAKE_C_COMPILER_LAUNCHER:.*=ccache      # full-engine configure. A missing graphics-context adapter must surface as
+          grep -Eq '^CMAKE_C_COMPILER_LAUNCHER:.*=ccache$' build/CMakeCache.txt || {
+            echo "::error::CMake C compiler launcher is not set to ccache."
+            exit 1
+          }
+          grep -Eq '^CMAKE_CXX_COMPILER_LAUNCHER:.*=ccache$' build/CMakeCache.txt || {
+            echo "::error::CMake C++ compiler launcher is not set to ccache."
+            exit 1
+          }
+          ninja -C build -t commands | grep -m1 -E '(^|[[:space:]])ccache[[:space:]]' >/dev/null || {
+            echo "::error::The restored Ninja graph contains no ccache-wrapped compile commands."
+            exit 1
+          }
+          echo "Verified: the active WKC Ninja graph routes compiler commands through ccache."
+
+      # Keep WebGL explicitly enabled in the bootstrap configure as well as the
+      # full-engine configure. A missing graphics-context adapter must surface as
       # a real configure/compile failure, never be hidden by disabling WebGL.
       - name: Build and validate GX2 driver objects with Ninja
         shell: bash
         run: |
+          set -euo pipefail
+          python3 Tools/wiiu/build_gx2_objects.py \
+            --workspace "$GITHUB_WORKSPACE" \
+            --build-dir "$GITHUB_WORKSPACE/build"
+
+      - name: Upload GX2 cross-compile diagnostics
+        uses: actions/upload-artifact@v7
+        with:
+          name: gx2-driver-crosscompile-diagnostics
+          path: gx2-driver-crosscompile.log
+          if-no-files-found: warn
+          retention-days: 7
+
           set -euo pipefail
           python3 Tools/wiiu/build_gx2_objects.py \
             --workspace "$GITHUB_WORKSPACE" \
@@ -1393,8 +1421,21 @@ jobs:
             exit 1
           fi
 
-          grep -Eq '^CMAKE_C_COMPILER_LAUNCHER:.*=ccache          # Do not let Ninja silently regenerate it after the cache audit: that would
-          # invalidate the dry-run result and could compile already-counted objects.
+          grep -Eq '^CMAKE_C_COMPILER_LAUNCHER:.*=ccache$' build/CMakeCache.txt || {
+            echo "::error::Full page-engine C compiler launcher is not set to ccache."
+            exit 1
+          }
+          grep -Eq '^CMAKE_CXX_COMPILER_LAUNCHER:.*=ccache$' build/CMakeCache.txt || {
+            echo "::error::Full page-engine C++ compiler launcher is not set to ccache."
+            exit 1
+          }
+          ninja -C build -t commands | grep -m1 -E '(^|[[:space:]])ccache[[:space:]]' >/dev/null || {
+            echo "::error::The full page-engine Ninja graph contains no ccache-wrapped compile commands."
+            exit 1
+          }
+          echo "Verified: the full page-engine Ninja graph routes compiler commands through ccache."
+
+          # Do not let Ninja silently regenerate it after the cache audit: that would
           if ! grep -qx 'CMAKE_SUPPRESS_REGENERATION:BOOL=ON' build/CMakeCache.txt; then
             echo "::error::CMake regeneration suppression is not enabled for the audited full-build graph."
             exit 1
