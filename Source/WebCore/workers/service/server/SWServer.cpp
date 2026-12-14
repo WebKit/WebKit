@@ -771,7 +771,9 @@ void SWServer::resolveUnregistrationJob(const ServiceWorkerJobData& jobData, con
 static void addFetchMetadataHeaders(ResourceRequest& request, const SecurityOrigin& scriptOrigin, ASCIILiteral destination, ASCIILiteral mode)
 {
     Ref requestOrigin = SecurityOrigin::create(request.url());
-    ASSERT(requestOrigin->isPotentiallyTrustworthy());
+    // Only potentially trustworthy URLs get Fetch Metadata headers.
+    if (!requestOrigin->isPotentiallyTrustworthy())
+        return;
 
     auto site = [&]() -> ASCIILiteral {
         if (scriptOrigin.isSameOriginAs(requestOrigin))
