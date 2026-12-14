@@ -116,8 +116,6 @@ set(_webkit_c_api_headers
     UIProcess/API/cpp/WKRetainPtr.h
 
     WebProcess/InjectedBundle/API/c/WKBundle.h
-    WebProcess/InjectedBundle/API/c/WKBundleBackForwardList.h
-    WebProcess/InjectedBundle/API/c/WKBundleBackForwardListItem.h
     WebProcess/InjectedBundle/API/c/WKBundleDOMWindowExtension.h
     WebProcess/InjectedBundle/API/c/WKBundleFileHandleRef.h
     WebProcess/InjectedBundle/API/c/WKBundleFrame.h

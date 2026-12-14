@@ -691,8 +691,6 @@ WebProcess/InjectedBundle/InjectedBundlePageUIClient.cpp
 WebProcess/InjectedBundle/InjectedBundleScriptWorld.cpp
 
 WebProcess/InjectedBundle/API/c/WKBundle.cpp
-WebProcess/InjectedBundle/API/c/WKBundleBackForwardList.cpp
-WebProcess/InjectedBundle/API/c/WKBundleBackForwardListItem.cpp
 WebProcess/InjectedBundle/API/c/WKBundleDOMWindowExtension.cpp
 WebProcess/InjectedBundle/API/c/WKBundleFrame.cpp @cost:3
 WebProcess/InjectedBundle/API/c/WKBundleHitTestResult.cpp

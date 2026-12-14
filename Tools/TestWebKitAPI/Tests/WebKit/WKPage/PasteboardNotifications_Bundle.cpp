@@ -32,7 +32,6 @@
 #include "Helpers/PlatformUtilities.h"
 #include <WebKit/WKArray.h>
 #include <WebKit/WKBundlePage.h>
-#include <WebKit/WKBundleBackForwardListItem.h>
 #include <WebKit/WKWebArchive.h>
 
 namespace TestWebKitAPI {

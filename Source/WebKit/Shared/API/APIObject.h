@@ -216,8 +216,6 @@ public:
 
         // Bundle types
         Bundle,
-        BundleBackForwardList,
-        BundleBackForwardListItem,
         BundleCSSStyleDeclarationHandle,
         BundleDOMWindowExtension,
         BundleFrame,

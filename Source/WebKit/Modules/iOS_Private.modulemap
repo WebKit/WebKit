@@ -891,16 +891,6 @@ framework module WebKit_Private [system] {
     export *
   }
 
-  explicit module WKBundleBackForwardList {
-    header "WKBundleBackForwardList.h"
-    export *
-  }
-
-  explicit module WKBundleBackForwardListItem {
-    header "WKBundleBackForwardListItem.h"
-    export *
-  }
-
   explicit module WKBundleDOMWindowExtension {
     header "WKBundleDOMWindowExtension.h"
     export *
