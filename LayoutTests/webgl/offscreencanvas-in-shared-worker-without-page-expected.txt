@@ -1,0 +1,10 @@
+Tests that a shared worker in a process without a page can ask for a WebGL context for an OffscreenCanvas when WebGL runs in the GPU process.
+
+On success, you will see a series of "PASS" messages, followed by "TEST COMPLETE".
+
+
+PASS result is "getContext returned"
+PASS successfullyParsed is true
+
+TEST COMPLETE
+

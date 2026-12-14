@@ -141,6 +141,11 @@ RefPtr<GraphicsContextGL> GPUProcessWebWorkerClient::createGraphicsContextGL(con
         return nullptr;
     assertIsCurrent(*dispatcher);
 #if !PLATFORM(COCOA)
+#if PLATFORM(GTK) || ENABLE(WPE_PLATFORM)
+    callOnMainRunLoopAndWait([] {
+        WebProcess::singleton().initializePlatformDisplayIfNeeded();
+    });
+#endif
     if (!WebProcess::singleton().shouldUseRemoteRenderingForWebGL()) {
         // ANGLE does not support multithreading, so we cannot create in-process contexts in worker threads.
         return nullptr;

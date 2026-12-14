@@ -1,0 +1,22 @@
+<!DOCTYPE html><!-- webkit-test-runner [ UseGPUProcessForWebGLEnabled=true ] -->
+<html>
+<head>
+<meta charset="utf-8">
+<script src="../resources/js-test.js"></script>
+</head>
+<body>
+<script>
+description("Tests that a shared worker in a process without a page can ask for a WebGL context for an OffscreenCanvas when WebGL runs in the GPU process.");
+jsTestIsAsync = true;
+if (window.testRunner)
+    testRunner.setUseSeparateServiceWorkerProcess(true);
+var result;
+var worker = new SharedWorker("resources/offscreencanvas-in-shared-worker-without-page-worker.js");
+worker.port.onmessage = function(event) {
+    result = event.data;
+    shouldBeEqualToString("result", "getContext returned");
+    finishJSTest();
+};
+</script>
+</body>
+</html>
