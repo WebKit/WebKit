@@ -144,6 +144,38 @@ static Seconds pageLoadTimeoutFromProtocol(std::optional<double> optionalPageLoa
 static constexpr Seconds closeBrowsingContextTimeout = 5_s;
 // How long switching to a page waits for its web processes to get its new activity state before completing anyway.
 static constexpr Seconds switchToBrowsingContextTimeout = 2_s;
+// How long a window restore waits for the page to become visible, and how long entering fullscreen has to finish.
+static constexpr Seconds restoreWindowVisibilityTimeout = 2_s;
+#if ENABLE(FULLSCREEN_API)
+static constexpr Seconds enterFullscreenTimeout = 5_s;
+#endif
+static constexpr Seconds windowStatePollInterval = 20_ms;
+
+#if ENABLE(FULLSCREEN_API)
+namespace {
+
+// Completes an enter fullscreen request once, whichever comes first: the outcome, or the deadline.
+class FullscreenEntryCompletion : public RefCounted<FullscreenEntryCompletion> {
+public:
+    static Ref<FullscreenEntryCompletion> create(AutomationCompletionHandler&& handler) { return adoptRef(*new FullscreenEntryCompletion(WTF::move(handler))); }
+
+    void complete(std::optional<AutomationCommandError>&& error)
+    {
+        if (auto handler = std::exchange(m_handler, nullptr))
+            handler(WTF::move(error));
+    }
+
+private:
+    explicit FullscreenEntryCompletion(AutomationCompletionHandler&& handler)
+        : m_handler(WTF::move(handler))
+    {
+    }
+
+    AutomationCompletionHandler m_handler;
+};
+
+} // namespace
+#endif
 // https://www.w3.org/TR/webdriver/#dfn-page-loading-strategy
 static const Inspector::Protocol::Automation::PageLoadStrategy defaultPageLoadStrategy = Inspector::Protocol::Automation::PageLoadStrategy::Normal;
 
@@ -1173,6 +1205,74 @@ void WebAutomationSession::hideWindowOfBrowsingContext(const Inspector::Protocol
     });
 }
 
+void WebAutomationSession::enterFullscreenWindowOfBrowsingContext(const Inspector::Protocol::Automation::BrowsingContextHandle& browsingContextHandle, CommandCallback<void>&& callback)
+{
+    auto page = webPageProxyForHandle(browsingContextHandle);
+    ASYNC_FAIL_WITH_PREDEFINED_ERROR_IF(!page, WindowNotFound);
+
+    enterFullscreenWindowForPage(*page, [callback = WTF::move(callback)](std::optional<AutomationCommandError> error) mutable {
+        if (error) {
+            callback(makeUnexpected(error->toProtocolString()));
+            return;
+        }
+        callback({ });
+    });
+}
+
+void WebAutomationSession::enterFullscreenWindowForPage(WebPageProxy& page, AutomationCompletionHandler&& completionHandler)
+{
+#if ENABLE(FULLSCREEN_API)
+    restoreWindowForPage(page, [protectedThis = Ref { *this }, completionHandler = WTF::move(completionHandler), page = protect(page)] mutable {
+        std::optional<WebCore::FrameIdentifier> mainFrameID;
+        auto completion = FullscreenEntryCompletion::create(WTF::move(completionHandler));
+
+        // The web process might not reply, for example while it is stuck in a JavaScript dialog, so the whole enter has a deadline.
+        auto deadline = MonotonicTime::now() + enterFullscreenTimeout;
+        RunLoop::mainSingleton().dispatchAfter(enterFullscreenTimeout, [completion] {
+            completion->complete(AutomationCommandError(Inspector::Protocol::Automation::ErrorMessage::InternalError, "The page didn't finish entering fullscreen"_s));
+        });
+
+        WTF::CompletionHandler<void(std::optional<String>&&, String&&)> replyHandler = [protectedThis, completion, page, deadline](std::optional<String>&& errorType, String&& details) mutable {
+            if (errorType) {
+                auto type = VALIDATED_ERROR_MESSAGE(*errorType);
+                completion->complete(details.isEmpty() ? AutomationCommandError(type) : AutomationCommandError(type, details));
+                return;
+            }
+
+            // The web process replies when entering fullscreen starts, so wait for it to finish. This also catches an
+            // enter that fails after that, or a web process that went away without replying. It polls instead of using
+            // m_windowStateTransitionCallback because that single slot would stay set, and trip the assertion in
+            // exitFullscreenWindowForPage(), if entering never finished.
+            auto hasFinishedEntering = [page] {
+                RefPtr fullScreenManager = page->fullScreenManager();
+                return !fullScreenManager || fullScreenManager->fullscreenState() != WebFullScreenManagerProxy::FullscreenState::EnteringFullscreen;
+            };
+            protectedThis->waitUntil(WTF::move(hasFinishedEntering), deadline, [completion, page] {
+                RefPtr fullScreenManager = page->fullScreenManager();
+                auto state = fullScreenManager ? fullScreenManager->fullscreenState() : WebFullScreenManagerProxy::FullscreenState::NotInFullscreen;
+                if (state == WebFullScreenManagerProxy::FullscreenState::InFullscreen) {
+                    completion->complete(std::nullopt);
+                    return;
+                }
+
+                // Entering stopped without finishing, which happens when the client refuses it, or it's still going after the deadline.
+                auto reason = "The page didn't finish entering fullscreen"_s;
+                if (state == WebFullScreenManagerProxy::FullscreenState::NotInFullscreen)
+                    reason = "The page failed to enter fullscreen"_s;
+                else if (state == WebFullScreenManagerProxy::FullscreenState::ExitingFullscreen)
+                    reason = "The page is exiting fullscreen"_s;
+                completion->complete(AutomationCommandError(Inspector::Protocol::Automation::ErrorMessage::InternalError, reason));
+            });
+        };
+
+        page->sendWithAsyncReplyToProcessContainingFrameWithoutDestinationIdentifier(mainFrameID, Messages::WebAutomationSessionProxy::EnterFullscreen { page->webPageIDInProcessForFrame(mainFrameID), mainFrameID }, WTF::move(replyHandler));
+    });
+#else
+    UNUSED_PARAM(page);
+    completionHandler(AutomationCommandError(Inspector::Protocol::Automation::ErrorMessage::NotImplemented));
+#endif
+}
+
 void WebAutomationSession::exitFullscreenWindowForPage(WebPageProxy& page, WTF::CompletionHandler<void()>&& completionHandler)
 {
 #if ENABLE(FULLSCREEN_API)
@@ -1201,7 +1301,42 @@ void WebAutomationSession::exitFullscreenWindowForPage(WebPageProxy& page, WTF::
 
 void WebAutomationSession::restoreWindowForPage(WebPageProxy& page, WTF::CompletionHandler<void()>&& completionHandler)
 {
-    m_client->requestRestoreWindowOfPage(*this, page, WTF::move(completionHandler));
+    bool wasVisible = page.isViewVisible();
+    m_client->requestRestoreWindowOfPage(*this, page, [this, protectedThis = Ref { *this }, weakPage = WeakPtr { page }, wasVisible, completionHandler = WTF::move(completionHandler)] mutable {
+        if (wasVisible) {
+            completionHandler();
+            return;
+        }
+
+        // The window can be restored before the page, and the web process, know it's visible again. A window that is
+        // covered by other windows but not minimized stays not visible, so this can take the whole timeout.
+        waitUntil([weakPage] {
+            RefPtr page { weakPage };
+            return !page || page->isViewVisible();
+        }, MonotonicTime::now() + restoreWindowVisibilityTimeout, [protectedThis, weakPage, completionHandler = WTF::move(completionHandler)] mutable {
+            RefPtr page { weakPage };
+            if (page && !page->isViewVisible())
+                RELEASE_LOG(Automation, "[s:%s] The page is still not visible %.0f s after restoring its window", protectedThis->sessionIdentifier(), restoreWindowVisibilityTimeout.seconds());
+            completionHandler();
+        });
+    });
+}
+
+void WebAutomationSession::waitUntil(Function<bool()>&& condition, MonotonicTime deadline, WTF::CompletionHandler<void()>&& completionHandler)
+{
+    if (condition() || MonotonicTime::now() >= deadline) {
+        completionHandler();
+        return;
+    }
+
+    RunLoop::mainSingleton().dispatchAfter(windowStatePollInterval, [weakThis = WeakPtr { *this }, condition = WTF::move(condition), deadline, completionHandler = WTF::move(completionHandler)] mutable {
+        RefPtr protectedThis { weakThis };
+        if (!protectedThis) {
+            completionHandler();
+            return;
+        }
+        protectedThis->waitUntil(WTF::move(condition), deadline, WTF::move(completionHandler));
+    });
 }
 
 void WebAutomationSession::maximizeWindowForPage(WebPageProxy& page, WTF::CompletionHandler<void()>&& completionHandler)

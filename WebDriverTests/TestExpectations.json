@@ -1588,23 +1588,29 @@
             },
             "test_fullscreen_from_normal_window": {
                 "expected": {
-                    "mac": {"status": ["FAIL"], "note": "Fullscreen Window doesn't enter fullscreen", "bug": "webkit.org/b/331875"},
+                    "mac": {"status": ["PASS", "FAIL"], "note": "Fails when the previous subtest's aborted enter leaves a fullscreen completion handler behind and the next enter crashes MiniBrowser in Debug", "bug": "webkit.org/b/332356"},
                     "wpe": {"status": ["FAIL"], "bug": "webkit.org/b/279100"},
                     "gtk": {"status": ["FAIL"], "bug": "webkit.org/b/320856"}
                 }
             },
             "test_fullscreen_from_maximized_window": {
                 "expected": {
-                    "mac": {"status": ["FAIL"], "note": "Fullscreen Window doesn't enter fullscreen", "bug": "webkit.org/b/331875"},
+                    "mac": {"status": ["PASS", "FAIL"], "note": "Entering right after the previous test's cleanup exited fullscreen can fail", "bug": "webkit.org/b/332001"},
                     "wpe": {"status": ["FAIL"], "bug": "webkit.org/b/279100"},
                     "gtk": {"status": ["FAIL"], "bug": "webkit.org/b/320856"}
                 }
             },
             "test_fullscreen_twice_is_idempotent": {
-                "expected": {"all": {"status": ["FAIL"], "bug": "webkit.org/b/320856"}}
+                "expected": {
+                    "mac": {"status": ["PASS", "FAIL"], "note": "Entering right after the previous test's cleanup exited fullscreen can fail", "bug": "webkit.org/b/332001"},
+                    "glib": {"status": ["FAIL"], "bug": "webkit.org/b/320856"}
+                }
             },
             "test_response_payload": {
-                "expected": {"all": {"status": ["FAIL"], "bug": "webkit.org/b/320856"}}
+                "expected": {
+                    "mac": {"status": ["PASS", "FAIL"], "note": "Entering right after a fullscreen window was closed is aborted by AppKit", "bug": "webkit.org/b/332356"},
+                    "glib": {"status": ["FAIL"], "bug": "webkit.org/b/320856"}
+                }
             }
         }
     },
@@ -1613,7 +1619,6 @@
         "subtests": {
             "test_fullscreen_from_minimized_window": {
                 "expected": {
-                    "mac": {"status": ["FAIL"], "note": "Fullscreen Window doesn't enter fullscreen", "bug": "webkit.org/b/331875"},
                     "gtk": {"status": ["FAIL"], "bug": "webkit.org/b/320856"},
                     "wpe": {"status": ["FAIL"], "bug": "webkit.org/b/277945"}
                 }
@@ -1624,22 +1629,22 @@
     "imported/w3c/webdriver/tests/classic/fullscreen_window/user_prompts.py": {
         "subtests": {
             "test_accept[alert-None]": {
-                "expected": {"all": {"status": ["FAIL"], "bug": "webkit.org/b/320856"}}
+                "expected": {"glib": {"status": ["FAIL"], "bug": "webkit.org/b/320856"}}
             },
             "test_accept[confirm-True]": {
-                "expected": {"all": {"status": ["FAIL"], "bug": "webkit.org/b/320856"}}
+                "expected": {"glib": {"status": ["FAIL"], "bug": "webkit.org/b/320856"}}
             },
             "test_accept[prompt-]": {
-                "expected": {"all": {"status": ["FAIL"], "bug": "webkit.org/b/320856"}}
+                "expected": {"glib": {"status": ["FAIL"], "bug": "webkit.org/b/320856"}}
             },
             "test_dismiss[alert-None]": {
-                "expected": {"all": {"status": ["FAIL"], "bug": "webkit.org/b/320856"}}
+                "expected": {"glib": {"status": ["FAIL"], "bug": "webkit.org/b/320856"}}
             },
             "test_dismiss[confirm-False]": {
-                "expected": {"all": {"status": ["FAIL"], "bug": "webkit.org/b/320856"}}
+                "expected": {"glib": {"status": ["FAIL"], "bug": "webkit.org/b/320856"}}
             },
             "test_dismiss[prompt-None]": {
-                "expected": {"all": {"status": ["FAIL"], "bug": "webkit.org/b/320856"}}
+                "expected": {"glib": {"status": ["FAIL"], "bug": "webkit.org/b/320856"}}
             }
         }
     },
@@ -1647,35 +1652,34 @@
         "subtests": {
             "test_stress[0]": {
                 "expected": {
-                    "mac": {"status": ["FAIL"], "note": "Fullscreen Window doesn't enter fullscreen", "bug": "webkit.org/b/331875"},
                     "wpe": {"status": ["SKIP"], "bug": "webkit.org/b/330712", "note": "Fails or times out regardless of the expectation. Also, some tests expect the browser to start in non fullscreen mode, which isn't happening in the headless backend."},
                     "gtk": {"status": ["FAIL"], "bug": "webkit.org/b/320856"}
                 }
             },
             "test_stress[1]": {
                 "expected": {
-                    "mac": {"status": ["FAIL"], "note": "Fullscreen Window doesn't enter fullscreen", "bug": "webkit.org/b/331875"},
+                    "mac": {"status": ["PASS", "FAIL"], "note": "Entering right after the previous test's cleanup exited fullscreen can fail", "bug": "webkit.org/b/332001"},
                     "wpe": {"status": ["SKIP"], "bug": "webkit.org/b/330712", "note": "Fails or times out regardless of the expectation. Also, some tests expect the browser to start in non fullscreen mode, which isn't happening in the headless backend."},
                     "gtk": {"status": ["FAIL"], "bug": "webkit.org/b/320856"}
                 }
             },
             "test_stress[2]": {
                 "expected": {
-                    "mac": {"status": ["FAIL"], "note": "Fullscreen Window doesn't enter fullscreen", "bug": "webkit.org/b/331875"},
+                    "mac": {"status": ["PASS", "FAIL"], "note": "Entering right after the previous test's cleanup exited fullscreen can fail", "bug": "webkit.org/b/332001"},
                     "wpe": {"status": ["SKIP"], "bug": "webkit.org/b/330712", "note": "Fails or times out regardless of the expectation. Also, some tests expect the browser to start in non fullscreen mode, which isn't happening in the headless backend."},
                     "gtk": {"status": ["FAIL"], "bug": "webkit.org/b/320856"}
                 }
             },
             "test_stress[3]": {
                 "expected": {
-                    "mac": {"status": ["FAIL"], "note": "Fullscreen Window doesn't enter fullscreen", "bug": "webkit.org/b/331875"},
+                    "mac": {"status": ["PASS", "FAIL"], "note": "Entering right after the previous test's cleanup exited fullscreen can fail", "bug": "webkit.org/b/332001"},
                     "wpe": {"status": ["SKIP"], "bug": "webkit.org/b/330712", "note": "Fails or times out regardless of the expectation. Also, some tests expect the browser to start in non fullscreen mode, which isn't happening in the headless backend."},
                     "gtk": {"status": ["FAIL"], "bug": "webkit.org/b/320856"}
                 }
             },
             "test_stress[4]": {
                 "expected": {
-                    "mac": {"status": ["FAIL"], "note": "Fullscreen Window doesn't enter fullscreen", "bug": "webkit.org/b/331875"},
+                    "mac": {"status": ["PASS", "FAIL"], "note": "Entering right after the previous test's cleanup exited fullscreen can fail", "bug": "webkit.org/b/332001"},
                     "wpe": {"status": ["SKIP"], "bug": "webkit.org/b/330712", "note": "Fails or times out regardless of the expectation. Also, some tests expect the browser to start in non fullscreen mode, which isn't happening in the headless backend."},
                     "gtk": {"status": ["FAIL"], "bug": "webkit.org/b/320856"}
                 }
@@ -1774,9 +1778,6 @@
         "subtests": {
             "test_negative_x_y": {
                 "expected": {"all": {"status": ["FAIL"], "bug": "webkit.org/b/180418"}, "gtk": {"status": ["PASS"]}, "mac": {"status": ["PASS"]}}
-            },
-            "test_restore_from_fullscreen": {
-                "expected": {"mac": {"status": ["FAIL"], "note": "Depends on Fullscreen Window entering fullscreen", "bug": "webkit.org/b/331875"}}
             },
             "test_width_height_floats": {
                 "expected": {"mac": {"status": ["FAIL"], "note": "Width 650.5 is reported as 651", "bug": "webkit.org/b/332000"}}
@@ -1883,12 +1884,7 @@
         "expected": { "wpe": { "status": ["SKIP"] } }
     },
     "imported/w3c/webdriver/tests/classic/maximize_window/maximize.py" : {
-        "expected": { "wpe": { "status": ["SKIP"] } },
-        "subtests": {
-            "test_fully_exit_fullscreen": {
-                "expected": {"mac": {"status": ["FAIL"], "note": "Depends on Fullscreen Window entering fullscreen", "bug": "webkit.org/b/331875"}}
-            }
-        }
+        "expected": { "wpe": { "status": ["SKIP"] } }
     },
 
     "imported/w3c/webdriver/tests/classic/minimize_window/user_prompts.py" : {
@@ -1901,7 +1897,7 @@
         "expected": { "wpe": { "status": ["SKIP"] } },
         "subtests": {
             "test_restore_from_fullscreen": {
-                "expected": {"mac": {"status": ["FAIL"], "note": "Depends on Fullscreen Window entering fullscreen", "bug": "webkit.org/b/331875"}}
+                "expected": {"mac": {"status": ["FAIL"], "note": "Minimize runs before the fullscreen exit has finished", "bug": "webkit.org/b/332001"}}
             }
         }
     },

@@ -153,7 +153,7 @@ static ASCIILiteral fullscreenElementReadyCheck(DocumentFullscreen::FullscreenCh
 // MARK: - requestFullscreen() steps.
 // https://fullscreen.spec.whatwg.org/#dom-element-requestfullscreen
 
-void DocumentFullscreen::requestFullscreen(Ref<Element>&& elementMoveIn, FullscreenCheckType checkType, CompletionHandler<void(ExceptionOr<void>)>&& completionHandler, HTMLMediaElementEnums::VideoFullscreenMode mode)
+void DocumentFullscreen::requestFullscreen(Ref<Element>&& elementMoveIn, FullscreenCheckType checkType, CompletionHandler<void(ExceptionOr<void>)>&& completionHandler, HTMLMediaElementEnums::VideoFullscreenMode mode, TransientActivationRequirement activationRequirement)
 {
     Ref element = WTF::move(elementMoveIn);
     auto identifier = LOGIDENTIFIER;
@@ -231,8 +231,13 @@ void DocumentFullscreen::requestFullscreen(Ref<Element>&& elementMoveIn, Fullscr
     if (auto error = fullscreenElementReadyCheck(checkType, element))
         return handleError(error, EmitErrorEvent::Yes, WTF::move(completionHandler));
 
-    if (RefPtr window = document().window(); !window || !window->consumeTransientActivation())
-        return handleError("Cannot request fullscreen without transient activation."_s, EmitErrorEvent::Yes, WTF::move(completionHandler));
+    RefPtr requestingPage = this->page();
+    bool canSkipTransientActivation = activationRequirement == TransientActivationRequirement::Exempt && requestingPage && requestingPage->isControlledByAutomation();
+    ASSERT(activationRequirement == TransientActivationRequirement::Enforce || canSkipTransientActivation);
+    if (!canSkipTransientActivation) {
+        if (RefPtr window = document().window(); !window || !window->consumeTransientActivation())
+            return handleError("Cannot request fullscreen without transient activation."_s, EmitErrorEvent::Yes, WTF::move(completionHandler));
+    }
 
     if (UserGestureIndicator::processingUserGesture() && UserGestureIndicator::currentUserGesture()->gestureType() == UserGestureType::EscapeKey)
         return handleError("Cannot request fullscreen with Escape key as current gesture."_s, EmitErrorEvent::Yes, WTF::move(completionHandler));

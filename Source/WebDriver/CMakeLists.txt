@@ -50,7 +50,6 @@ set(WebDriver_SCRIPTS
     ${WebDriver_DERIVED_SOURCES_DIR}/ElementDisplayed.js
     ${WebDriver_DERIVED_SOURCES_DIR}/ElementEnabled.js
     ${WebDriver_DERIVED_SOURCES_DIR}/ElementText.js
-    ${WebDriver_DERIVED_SOURCES_DIR}/EnterFullscreen.js
     ${WebDriver_DERIVED_SOURCES_DIR}/FindNodes.js
     ${WebDriver_DERIVED_SOURCES_DIR}/FormElementClear.js
     ${WebDriver_DERIVED_SOURCES_DIR}/FormSubmit.js

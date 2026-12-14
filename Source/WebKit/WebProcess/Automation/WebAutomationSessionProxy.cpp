@@ -59,6 +59,7 @@
 #include <WebCore/DOMRect.h>
 #include <WebCore/DOMRectList.h>
 #include <WebCore/Document.h>
+#include <WebCore/DocumentFullscreen.h>
 #include <WebCore/DocumentPage.h>
 #include <WebCore/DocumentView.h>
 #include <WebCore/ElementAncestorIteratorInlines.h>
@@ -1710,6 +1711,55 @@ void WebAutomationSessionProxy::consumeUserActivation(WebCore::PageIdentifier pa
     }
 
     completionHandler(std::nullopt, window->consumeTransientActivation());
+}
+
+void WebAutomationSessionProxy::enterFullscreen(WebCore::PageIdentifier pageID, std::optional<WebCore::FrameIdentifier> frameID, CompletionHandler<void(std::optional<String>, String)>&& completionHandler)
+{
+    RefPtr page = WebProcess::singleton().webPage(pageID);
+    RefPtr frame = frameID ? WebProcess::singleton().webFrame(*frameID) : (page ? &page->mainWebFrame() : nullptr);
+    RefPtr coreLocalFrame = frame ? frame->coreLocalFrame() : nullptr;
+    RefPtr document = coreLocalFrame ? coreLocalFrame->document() : nullptr;
+    if (!document) {
+        completionHandler(STRING_FOR_PREDEFINED_ERROR_NAME(WindowNotFound), { });
+        return;
+    }
+
+#if ENABLE(FULLSCREEN_API)
+    RefPtr corePage = document->page();
+    if (!corePage || !corePage->isControlledByAutomation()) {
+        completionHandler(STRING_FOR_PREDEFINED_ERROR_NAME(InternalError), "The page isn't controlled by automation"_s);
+        return;
+    }
+
+    // This is also false when the document's Permissions-Policy disallows fullscreen, which we report as unsupported too.
+    if (!corePage->isDocumentFullscreenEnabled() || !WebCore::DocumentFullscreen::fullscreenEnabled(*document)) {
+        completionHandler(STRING_FOR_PREDEFINED_ERROR_NAME(NotImplemented), { });
+        return;
+    }
+
+    // Any fullscreen element counts, like before.
+    if (protect(document->fullscreen())->fullscreenElement()) {
+        completionHandler(std::nullopt, { });
+        return;
+    }
+
+    RefPtr documentElement = document->documentElement();
+    if (!documentElement) {
+        completionHandler(STRING_FOR_PREDEFINED_ERROR_NAME(InternalError), "The document has no document element"_s);
+        return;
+    }
+
+    // There is no user to activate the page, so skip the transient activation requirement instead of faking a user gesture.
+    protect(document->fullscreen())->requestFullscreen(documentElement.releaseNonNull(), WebCore::DocumentFullscreen::FullscreenCheckType::EnforceIFrameAllowFullscreenRequirement, [completionHandler = WTF::move(completionHandler)](WebCore::ExceptionOr<void> result) mutable {
+        if (result.hasException()) {
+            completionHandler(STRING_FOR_PREDEFINED_ERROR_NAME(InternalError), result.releaseException().message());
+            return;
+        }
+        completionHandler(std::nullopt, { });
+    }, WebCore::HTMLMediaElementEnums::VideoFullscreenModeStandard, WebCore::DocumentFullscreen::TransientActivationRequirement::Exempt);
+#else
+    completionHandler(STRING_FOR_PREDEFINED_ERROR_NAME(NotImplemented), { });
+#endif
 }
 
 void WebAutomationSessionProxy::selectOptionElement(WebCore::PageIdentifier pageID, std::optional<WebCore::FrameIdentifier> frameID, const String& nodeHandle, CompletionHandler<void(std::optional<String>)>&& completionHandler)
