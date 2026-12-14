@@ -32,7 +32,6 @@
 #include "CachedImage.h"
 #include "CanvasRenderingContext.h"
 #include "ElementAncestorIteratorInlines.h"
-#include "EventLoop.h"
 #include "GPUBuffer.h"
 #include "GPUDevice.h"
 #include "GPUDrawElementImageDestination.h"
@@ -56,6 +55,7 @@
 #include "ScriptExecutionContext.h"
 #include "SecurityOrigin.h"
 #include "Settings.h"
+#include "TaskSource.h"
 #include "VideoFrame.h"
 #include "WebCodecsVideoFrame.h"
 #include <JavaScriptCore/HeapCellInlines.h>
@@ -125,7 +125,7 @@ void GPUQueue::onSubmittedWorkDone(ScriptExecutionContext& scriptExecutionContex
         RefPtr context = weakContext;
         if (!context)
             return;
-        protect(context->eventLoop())->queueTask(TaskSource::WebGPU, [promise = WTF::move(promise)] mutable {
+        context->queueTask(TaskSource::WebGPU, [promise = WTF::move(promise)] mutable {
             promise.resolve();
         });
     });

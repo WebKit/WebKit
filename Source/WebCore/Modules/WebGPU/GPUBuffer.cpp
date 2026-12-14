@@ -28,12 +28,12 @@
 
 #if ENABLE(WEBGPU)
 
-#include "EventLoop.h"
 #include "GPUDevice.h"
 #include "JSDOMConvertNull.h"
 #include "JSDOMPromiseDeferred.h"
 #include "JSGPUBufferMapState.h"
 #include "ScriptExecutionContext.h"
+#include "TaskSource.h"
 #include <wtf/Borrow.h>
 
 namespace WebCore {
@@ -103,7 +103,7 @@ void GPUBuffer::mapAsync(ScriptExecutionContext& scriptExecutionContext, GPUMapM
         RefPtr context = weakContext;
         if (!context)
             return;
-        protect(context->eventLoop())->queueTask(TaskSource::WebGPU, [promise = WTF::move(promise), protectedThis = WTF::move(protectedThis), offset, size, success] mutable {
+        context->queueTask(TaskSource::WebGPU, [promise = WTF::move(promise), protectedThis = WTF::move(protectedThis), offset, size, success] mutable {
             if (!protectedThis->m_pendingMapPromise) {
                 if (protectedThis->m_destroyed)
                     promise.reject(Exception { ExceptionCode::OperationError, "buffer destroyed during mapAsync"_s });

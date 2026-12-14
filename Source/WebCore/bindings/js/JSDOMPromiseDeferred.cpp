@@ -88,7 +88,7 @@ void DeferredPromise::callFunction(JSGlobalObject& lexicalGlobalObject, ResolveM
 
         JSC::Strong<JSC::Unknown, ShouldStrongDestructorGrabLock::Yes> strongResolution(lexicalGlobalObject.vm(), resolution);
         ASSERT(!activeDOMObjectsAreSuspended() || scriptExecutionContext()->eventLoop().isSuspended());
-        protect(protect(scriptExecutionContext())->eventLoop())->queueTask(TaskSource::Networking, [this, protectedThis = Ref { *this }, mode, strongResolution = WTF::move(strongResolution)] mutable {
+        protect(scriptExecutionContext())->queueTask(TaskSource::Networking, [this, protectedThis = Ref { *this }, mode, strongResolution = WTF::move(strongResolution)] mutable {
             if (shouldIgnoreRequestToFulfill())
                 return;
 
@@ -140,7 +140,7 @@ void DeferredPromise::whenSettledWithResult(Function<void(JSDOMGlobalObject*, bo
         if (activeDOMObjectAreStopped())
             return;
 
-        protect(protect(scriptExecutionContext())->eventLoop())->queueTask(TaskSource::Networking, [this, protectedThis = Ref { *this }, callback = WTF::move(callback)] mutable {
+        protect(scriptExecutionContext())->queueTask(TaskSource::Networking, [this, protectedThis = Ref { *this }, callback = WTF::move(callback)] mutable {
             whenSettledWithResult(WTF::move(callback));
         });
         return;

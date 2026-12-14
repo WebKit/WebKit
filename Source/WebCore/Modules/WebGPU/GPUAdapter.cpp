@@ -28,12 +28,12 @@
 
 #if ENABLE(WEBGPU)
 
-#include "EventLoop.h"
 #include "Exception.h"
 #include "JSDOMPromiseDeferred.h"
 #include "JSGPUAdapterInfo.h"
 #include "JSGPUDevice.h"
 #include "ScriptExecutionContext.h"
+#include "TaskSource.h"
 #include <wtf/Borrow.h>
 #include <wtf/CheckedArithmetic.h>
 
@@ -279,7 +279,7 @@ void GPUAdapter::requestDevice(ScriptExecutionContext& scriptExecutionContext, c
 {
     auto& existingFeatures = m_features->backing().features();
     if (deviceDescriptor && !isSubset(deviceDescriptor->requiredFeatures, existingFeatures)) {
-        protect(scriptExecutionContext.eventLoop())->queueTask(TaskSource::WebGPU, [promise = WTF::move(promise)] mutable {
+        scriptExecutionContext.queueTask(TaskSource::WebGPU, [promise = WTF::move(promise)] mutable {
             promise.reject(Exception(ExceptionCode::TypeError));
         });
         return;
@@ -288,7 +288,7 @@ void GPUAdapter::requestDevice(ScriptExecutionContext& scriptExecutionContext, c
     auto descriptor = convertToBacking(deviceDescriptor);
     auto limits = requiredLimits(descriptor, m_backing->limits());
     if (!limits) {
-        protect(scriptExecutionContext.eventLoop())->queueTask(TaskSource::WebGPU, [promise = WTF::move(promise)] mutable {
+        scriptExecutionContext.queueTask(TaskSource::WebGPU, [promise = WTF::move(promise)] mutable {
             promise.reject(Exception(ExceptionCode::OperationError));
         });
         return;
@@ -296,7 +296,7 @@ void GPUAdapter::requestDevice(ScriptExecutionContext& scriptExecutionContext, c
 
     auto features = requiredFeatures(descriptor);
     m_backing->requestDevice({ .label = descriptor.label, .requiredFeatures = features.span(), .requiredLimits = *limits }, [protectedThis = protect(*this), label = descriptor.label, deviceDescriptor, promise = WTF::move(promise), scriptExecutionContextRef = protect(scriptExecutionContext)](std::expected<Ref<WebGPU::Device>, String>&& device) mutable {
-        protect(scriptExecutionContextRef->eventLoop())->queueTask(TaskSource::WebGPU, [protectedThis = WTF::move(protectedThis), label = WTF::move(label), deviceDescriptor, promise = WTF::move(promise), scriptExecutionContextRef, device = WTF::move(device)] mutable {
+        scriptExecutionContextRef->queueTask(TaskSource::WebGPU, [protectedThis = WTF::move(protectedThis), label = WTF::move(label), deviceDescriptor, promise = WTF::move(promise), scriptExecutionContextRef, device = WTF::move(device)] mutable {
             if (!device)
                 promise.reject(Exception(ExceptionCode::OperationError));
             else {

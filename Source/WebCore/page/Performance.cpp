@@ -39,7 +39,6 @@
 #include "DocumentLoader.h"
 #include "Event.h"
 #include "EventCounts.h"
-#include "EventLoop.h"
 #include "EventNames.h"
 #include "ExceptionOr.h"
 #include "InspectorInstrumentation.h"
@@ -59,6 +58,7 @@
 #include "PerformanceUserTiming.h"
 #include "ResourceResponse.h"
 #include "ScriptExecutionContext.h"
+#include "TaskSource.h"
 #include "dom/DOMHighResTimeStamp.h"
 #include <JavaScriptCore/ProfilerSupport.h>
 #include <ranges>
@@ -671,7 +671,7 @@ void Performance::scheduleTaskIfNeeded()
         return;
 
     m_hasScheduledDeliveryTask = true;
-    protect(context->eventLoop())->queueTask(TaskSource::PerformanceTimeline, [protectedThis = Ref { *this }, this] {
+    context->queueTask(TaskSource::PerformanceTimeline, [protectedThis = Ref { *this }, this] {
         RefPtr context = scriptExecutionContext();
         if (!context)
             return;

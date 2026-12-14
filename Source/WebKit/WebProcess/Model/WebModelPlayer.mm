@@ -855,7 +855,7 @@ void WebModelPlayer::transitionUpdateLoop(UpdateLoopEvent event)
             return false;
 
         m_updateLoopState = UpdateLoopState::Scheduled;
-        protect(document->eventLoop())->queueTask(WebCore::TaskSource::ModelElement, [protectedThis = protect(*this)] {
+        document->queueTask(WebCore::TaskSource::ModelElement, [protectedThis = protect(*this)] {
             protectedThis->update();
         });
         return true;

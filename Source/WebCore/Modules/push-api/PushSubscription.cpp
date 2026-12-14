@@ -26,7 +26,6 @@
 #include "config.h"
 #include "PushSubscription.h"
 
-#include "EventLoop.h"
 #include "Exception.h"
 #include "JSDOMConvertBoolean.h"
 #include "JSDOMPromiseDeferred.h"
@@ -34,6 +33,7 @@
 #include "PushSubscriptionOwner.h"
 #include "ScriptExecutionContext.h"
 #include "ServiceWorkerContainer.h"
+#include "TaskSource.h"
 #include <JavaScriptCore/ArrayBuffer.h>
 #include <wtf/Borrow.h>
 #include <wtf/TZoneMallocInlines.h>
@@ -105,7 +105,7 @@ ExceptionOr<RefPtr<JSC::ArrayBuffer>> PushSubscription::getKey(PushEncryptionKey
 
 void PushSubscription::unsubscribe(ScriptExecutionContext& scriptExecutionContext, DOMPromiseDeferred<IDLBoolean>&& promise)
 {
-    protect(scriptExecutionContext.eventLoop())->queueTask(TaskSource::Networking, [this, protectedThis = Ref { *this }, pushSubscriptionIdentifier = m_data.identifier, promise = WTF::move(promise)]() mutable {
+    scriptExecutionContext.queueTask(TaskSource::Networking, [this, protectedThis = Ref { *this }, pushSubscriptionIdentifier = m_data.identifier, promise = WTF::move(promise)] mutable {
         if (!m_pushSubscriptionOwner) {
             promise.resolve(false);
             return;

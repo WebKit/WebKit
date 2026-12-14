@@ -43,7 +43,6 @@
 #include "EnvironmentMapLoader.h"
 #include "Event.h"
 #include "EventListener.h"
-#include "EventLoop.h"
 #include "EventNames.h"
 #include "FrameSelection.h"
 #include "GraphicsLayer.h"
@@ -86,6 +85,7 @@
 #include "StylePositionAnchor.h"
 #include "StyleTransformResolver.h"
 #include "Styleable.h"
+#include "TaskSource.h"
 #include "TypedElementDescendantIteratorInlines.h"
 #include "VisibilityChangeClient.h"
 #include <JavaScriptCore/ConsoleTypes.h>
@@ -1483,7 +1483,7 @@ void SpatialPortalController::environmentMapStyleDidChange()
     if (!element)
         return;
 
-    protect(element->document().eventLoop())->queueTask(TaskSource::ModelElement, [weakThis = WeakPtr { *this }] {
+    element->document().queueTask(TaskSource::ModelElement, [weakThis = WeakPtr { *this }] {
         if (CheckedPtr controller = weakThis.get())
             controller->updateEnvironmentMap();
     });
