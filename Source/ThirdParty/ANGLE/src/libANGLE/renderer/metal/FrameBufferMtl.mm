@@ -19,6 +19,7 @@
 #include "common/unsafe_buffers.h"
 #include "libANGLE/ErrorStrings.h"
 #include "libANGLE/Surface.h"
+#include "libANGLE/renderer/BlitGeometry.h"
 #include "libANGLE/renderer/metal/BufferMtl.h"
 #include "libANGLE/renderer/metal/DisplayMtl.h"
 #include "libANGLE/renderer/metal/FrameBufferMtl.h"
@@ -404,6 +405,12 @@ namespace
 
 using FloatRectangle = gl::RectangleImpl<float>;
 
+// The size of the level of the texture of a render target.
+gl::Extents GetRenderTargetLevelSize(const RenderTargetMtl &renderTarget)
+{
+    return renderTarget.getTexture()->size(renderTarget.getLevelIndex());
+}
+
 }  // namespace
 
 angle::Result FramebufferMtl::blit(const gl::Context *context,
@@ -500,6 +507,28 @@ angle::Result FramebufferMtl::blitRanges(const gl::Context *context, const gl::B
     baseParams.srcYFlipped = false;
     baseParams.unpackFlipX = false;
     baseParams.unpackFlipY = false;
+
+    // A color blit takes the source texels of the exact mapping of its geometry, which
+    // GetBlitGeometry() computes in integers from the rectangles of the call for the written
+    // destination texels: GL_NEAREST in both axes, and GL_LINEAR in those in which the blit
+    // doesn't scale, as no filtering is applied there (OpenGL ES 3.0 specification, section
+    // 4.3.3). The blit draws to all the enabled draw buffers with the viewport of the quad, and the
+    // Metal backend supports only attachments of one size, so the geometry of the first one is
+    // that of all. The shader divides in 64 bits, so the mapping is exact for any number of
+    // destination texels.
+    const gl::DrawBufferMask drawBuffers = mState.getEnabledDrawBuffers();
+    RenderTargetMtl *srcColorRt =
+        blitColorBuffer ? srcFrameBuffer->getColorReadRenderTarget(context) : nullptr;
+    RenderTargetMtl *dstColorRt =
+        drawBuffers.any() ? mColorRenderTargets[drawBuffers.first()] : nullptr;
+    if (srcColorRt && srcColorRt->getTexture() && dstColorRt && dstColorRt->getTexture())
+    {
+        constexpr uint32_t kMaxExactDstCount = std::numeric_limits<uint32_t>::max();
+        baseParams.hasBlitGeometry           = true;
+        baseParams.blitGeometry =
+            GetBlitGeometry(ranges, *srcFrameBuffer, GetRenderTargetLevelSize(*srcColorRt), *this,
+                            GetRenderTargetLevelSize(*dstColorRt), filter, kMaxExactDstCount);
+    }
 
     return blitWithDraw(context, srcFrameBuffer, blitColorBuffer, blitDepthBuffer,
                         blitStencilBuffer, filter, baseParams);
