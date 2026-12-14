@@ -122,6 +122,17 @@ ALL_PORTS_PATHS = (
     b'Tools/TestWebKitAPI/Resources/',
 )
 
+# Code that only the Apple ports build, though no directory name in its path says so.
+# Only OptionsCocoa.cmake turns on ENABLE_WEBGPU, which WebGPU.framework, WGSL and the WebGPU backend of ANGLE need,
+# and only PlatformCocoa.cmake adds the Metal backend of ANGLE. Every port installs Source/WebGPU/WebGPUCpp.h, and
+# ANGLE includes Metal.cmake and Wgpu.cmake on every port, so those stay shared.
+APPLE_ONLY_PATHS = re.compile(
+    rb'^Source/WebGPU/(?!CMakeLists\.txt$|WebGPUCpp\.h$)'
+    rb'|^Source/ThirdParty/ANGLE/src/libANGLE/renderer/(metal|wgpu)/'
+    rb'|^Source/ThirdParty/ANGLE/src/compiler/translator/(tree_ops/|ir/src/transform/)?(msl|wgsl)/'
+    rb'|^Source/ThirdParty/ANGLE/WebKit/(dawn|webgpu)/'
+)
+
 # The stack that code in a directory with this name needs. A file nested in several of these
 # directories affects the ports that have all of their stacks.
 #
@@ -176,6 +187,8 @@ def ports_for_path(path):
         return ALL_PORTS
     if parts[0] not in SOURCE_ROOTS or path.startswith(ALL_PORTS_PATHS):
         return ALL_PORTS
+    if APPLE_ONLY_PATHS.match(path):
+        return APPLE_PORTS
     directories = parts[:-1]
     if b'ThirdParty' in directories:
         # Third-party code follows its upstream's layout, where platform names don't mean the same.

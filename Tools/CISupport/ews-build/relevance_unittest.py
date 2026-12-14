@@ -1202,6 +1202,54 @@ class TestPortRelevance(unittest.TestCase):
         self.assertPorts(relevance.ALL_PORTS, 'Tools/TestWebKitAPI/Resources/glib/new-resource.html')
         self.assertPorts(relevance.NON_APPLE_PORTS, 'Tools/TestWebKitAPI/Tests/WTF/glib/GRefPtr.cpp')
 
+    def test_webgpu_and_angle_metal_code(self):
+        self.assertPorts(
+            relevance.APPLE_PORTS,
+            'Source/WebGPU/WebGPU/Device.mm',
+            'Source/WebGPU/WebGPU/WebGPU.h',
+            'Source/WebGPU/WGSL/Parser.cpp',
+            'Source/WebGPU/WGSL/tests/valid/foo.wgsl',
+            'Source/WebGPU/WebGPU.xcodeproj/project.pbxproj',
+            'Source/WebGPU/Configurations/WebGPU.xcconfig',
+            'Source/WebGPU/Scripts/create-symlink-to-cryptex.sh',
+            'Source/WebGPU/Info.plist',
+            'Source/WebGPU/Makefile',
+            'Source/ThirdParty/ANGLE/src/libANGLE/renderer/metal/ContextMtl.mm',
+            'Source/ThirdParty/ANGLE/src/libANGLE/renderer/metal/shaders/blit.metal',
+            'Source/ThirdParty/ANGLE/src/libANGLE/renderer/wgpu/ContextWgpu.cpp',
+            'Source/ThirdParty/ANGLE/src/compiler/translator/msl/TranslatorMSL.cpp',
+            'Source/ThirdParty/ANGLE/src/compiler/translator/tree_ops/msl/WrapMain.cpp',
+            'Source/ThirdParty/ANGLE/src/compiler/translator/wgsl/TranslatorWGSL.cpp',
+            'Source/ThirdParty/ANGLE/src/compiler/translator/tree_ops/wgsl/RewriteMultielementSwizzleAssignment.cpp',
+            'Source/ThirdParty/ANGLE/src/compiler/translator/ir/src/transform/wgsl/foo.rs',
+            'Source/ThirdParty/ANGLE/WebKit/dawn/native/DawnNativeWebGPUFramework.cpp',
+            'Source/ThirdParty/ANGLE/WebKit/webgpu/webgpu.h',
+        )
+        self.assertPorts(
+            relevance.ALL_PORTS,
+            'Source/WebGPU/CMakeLists.txt',
+            'Source/WebGPU/WebGPUCpp.h',
+            'Source/WebCore/Modules/WebGPU/GPUDevice.cpp',
+            'Source/WebCore/Modules/WebGPU/Implementation/WebGPUDeviceImpl.cpp',
+            'Source/ThirdParty/ANGLE/Metal.cmake',
+            'Source/ThirdParty/ANGLE/Wgpu.cmake',
+            'Source/ThirdParty/ANGLE/src/libANGLE/Display.cpp',
+            'Source/ThirdParty/ANGLE/src/libANGLE/renderer/gl/ContextGL.cpp',
+            'Source/ThirdParty/ANGLE/src/compiler/translator/CodeGen.cpp',
+            'Source/ThirdParty/ANGLE/src/compiler/translator/tree_ops/ClampFragDepth.cpp',
+            'Source/ThirdParty/ANGLE/src/tests/gl_tests/GLSLTest.cpp',
+            'Source/ThirdParty/ANGLE/WebKit/SourcesPlatform.cpp',
+            'Source/ThirdParty/libwebrtc/Source/webrtc/sdk/objc/components/renderer/metal/RTCMTLRenderer.mm',
+        )
+
+    def test_webgpu_and_angle_metal_changes_skip_non_apple_queues(self):
+        change = '+++ Source/WebGPU/WebGPU/Device.mm\n+++ Source/ThirdParty/ANGLE/src/libANGLE/renderer/metal/ContextMtl.mm'
+        for platform in ('gtk', 'wpe', 'win', 'playstation'):
+            self.assertFalse(relevance.narrowed_to_platform(relevance.BUILD, platform).is_relevant(change), platform)
+        for platform in ('mac-sequoia', 'ios-26'):
+            self.assertTrue(relevance.narrowed_to_platform(relevance.BUILD, platform).is_relevant(change), platform)
+        self.assertTrue(relevance.narrowed_to_platform(relevance.BUILD, 'gtk').is_relevant(change + '\n+++ Source/WebGPU/WebGPUCpp.h'))
+
     def test_third_party_only_uses_library_directory(self):
         self.assertPorts(relevance.ALL_PORTS, 'Source/WebCore/PAL/ThirdParty/dav1d/config/win/config.h')
         self.assertPorts(relevance.NON_APPLE_PORTS, 'Source/ThirdParty/skia/src/core/SkCanvas.cpp', 'Source/ThirdParty/skia/src/ports/mac/SkFontMgr_mac.cpp')
