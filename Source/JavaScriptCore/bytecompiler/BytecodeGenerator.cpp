@@ -1905,15 +1905,17 @@ RegisterID* BytecodeGenerator::emitBinaryOp(OpcodeID opcodeID, RegisterID* dst, 
             return value.isEmpty();
         };
 
-        if (isConstantEmptyString(src1)) {
-            emitToPrimitive(dst, src2);
-            return emitToString(dst, dst);
-        }
+        auto emitEmptyStringAdd = [&](RegisterID* src) {
+            RefPtr<RegisterID> temp = tempDestination(dst);
+            emitToPrimitive(temp.get(), src);
+            return emitToString(dst, temp.get());
+        };
 
-        if (isConstantEmptyString(src2)) {
-            emitToPrimitive(dst, src1);
-            return emitToString(dst, dst);
-        }
+        if (isConstantEmptyString(src1))
+            return emitEmptyStringAdd(src2);
+
+        if (isConstantEmptyString(src2))
+            return emitEmptyStringAdd(src1);
 
         return emitBinaryOp<OpAdd>(dst, src1, src2, types);
     }

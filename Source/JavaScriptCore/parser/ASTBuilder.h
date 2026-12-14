@@ -996,7 +996,9 @@ public:
     {
         AssignmentInfo& info = m_assignmentInfoStack.last();
         checkArgumentsLengthModification(info.m_node);
-        ExpressionNode* result = makeAssignNode(location, info.m_node, info.m_op, rhs, info.m_initAssignments != initialAssignmentCount, info.m_initAssignments != currentAssignmentCount, info.m_start, info.m_divot + 1, lastTokenEnd);
+        // The parser counts this assignment itself right after recording m_initAssignments.
+        bool rightHasAssignments = info.m_initAssignments + 1 != currentAssignmentCount;
+        ExpressionNode* result = makeAssignNode(location, info.m_node, info.m_op, rhs, info.m_initAssignments != initialAssignmentCount, rightHasAssignments, info.m_start, info.m_divot + 1, lastTokenEnd);
         m_assignmentInfoStack.removeLast();
         assignmentStackDepth--;
         return result;
