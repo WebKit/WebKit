@@ -169,6 +169,91 @@ struct WKWebExtensionAPIDeclarativeNetRequestTests {
     }
 
     @Test
+    func rulesMatchTheURLFragment() async throws {
+        var server = try HTTPServer(protocol: .http) {
+            Route("/", headerFields: ["Content-Type": "text/html"]) {
+                "<body></body>"
+            }
+            Route("/data.json", headerFields: ["Content-Type": "application/json", "Access-Control-Allow-Origin": "*"]) {
+                "{}"
+            }
+            Route("/ended.json", headerFields: ["Content-Type": "application/json"]) {
+                "{}"
+            }
+        }
+
+        let backgroundScript = """
+            browser.test.sendMessage('Load Tab')
+            """
+
+        let manifest: [String: Any] = [
+            "manifest_version": 3,
+            "permissions": ["declarativeNetRequest"],
+            "background": [
+                "scripts": ["background.js"],
+                "type": "module",
+                "persistent": false,
+            ],
+            "declarative_net_request": [
+                "rule_resources": [
+                    [
+                        "id": "blockFragments",
+                        "enabled": true,
+                        "path": "rules.json",
+                    ]
+                ]
+            ],
+        ]
+
+        let rules = """
+            [
+                { "id": 1, "priority": 1, "action": { "type": "block" }, "condition": { "urlFilter": "#urlfilter-marker", "resourceTypes": ["xmlhttprequest"] } },
+                { "id": 2, "priority": 1, "action": { "type": "block" }, "condition": { "regexFilter": "#https://tracker\\\\.example/pixel\\\\.png$", "resourceTypes": ["xmlhttprequest"] } },
+                { "id": 3, "priority": 1, "action": { "type": "block" }, "condition": { "urlFilter": "/ended.json|", "resourceTypes": ["xmlhttprequest"] } }
+            ]
+            """
+
+        try await server.run { configuration in
+            let manager = try loadWebExtension(manifest: manifest, resources: ["background.js": backgroundScript, "rules.json": rules])
+            let context = try #require(manager.context)
+
+            context.setPermissionStatus(.grantedExplicitly, for: WKWebExtension.Permission.declarativeNetRequest)
+
+            try await manager.waitForTestMessage("Load Tab")
+
+            let webView = try #require(manager.defaultTab?.webView)
+            try await webView.loadAndWait(URLRequest(url: configuration.localhostAddress))
+
+            let script = """
+                const outcome = async (path) => {
+                    try {
+                        await fetch(path)
+                        return 'loaded'
+                    } catch {
+                        return 'blocked'
+                    }
+                }
+
+                return {
+                    plain: await outcome('/data.json'),
+                    otherFragment: await outcome('/data.json#unrelated'),
+                    urlFilterFragment: await outcome('/data.json#urlfilter-marker'),
+                    regexFilterFragment: await outcome('/data.json#https://tracker.example/pixel.png'),
+                    endAnchoredWithoutFragment: await outcome('/ended.json')
+                }
+                """
+
+            let outcomes = try #require(try await webView.callAsyncJavaScript(script, contentWorld: .page) as? [String: String])
+
+            #expect(outcomes["plain"] == "loaded")
+            #expect(outcomes["otherFragment"] == "loaded")
+            #expect(outcomes["urlFilterFragment"] == "blocked")
+            #expect(outcomes["regexFilterFragment"] == "blocked")
+            #expect(outcomes["endAnchoredWithoutFragment"] == "blocked")
+        }
+    }
+
+    @Test
     func blockedLoadInPrivateBrowsingTest() async throws {
         var server = try HTTPServer(protocol: .http) {
             Route("/", headerFields: ["Content-Type": "text/html"]) {
