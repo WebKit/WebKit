@@ -272,6 +272,10 @@ class Tracker(GenericTracker):
             validate_existing_credentials=validate
         )
 
+    def username(self) -> str | None:
+        # Unlike credentials(), never prompts, so it's safe to call when only the username is needed.
+        return webkitcorepy.credential_username(self.url)
+
     def _login_arguments(self, required: bool = False, query: str | None = None) -> str:
         if not self._logins_left:
             if required:

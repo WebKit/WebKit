@@ -80,10 +80,57 @@ class Setup(Command):
         return 1 if any(results) else 0
 
     @classmethod
+    def credential_helpers(cls, rmt):
+        return [
+            # Drop helpers from other config files, like the osxkeychain helper in Apple Git's system
+            # config, which would keep its own copy of these credentials that anyone can read.
+            '',
+            # Answer from memory for a while after git-webkit reads the keychain.
+            'cache',
+            # Pass git's action along, so that git-webkit only reads the keychain for 'get'.
+            '!f() {{ {} -C {} credentials "$@"; }}; f'.format(sys.argv[0], rmt.url),
+        ]
+
+    @classmethod
+    def set_credential_helpers(cls, repository, rmt):
+        key = 'credential.{}.helper'.format('/'.join(rmt.url.split('/')[:3]))
+        for index, helper in enumerate(cls.credential_helpers(rmt)):
+            if run(
+                [repository.executable(), 'config', '--add' if index else '--replace-all', key, helper],
+                capture_output=True, cwd=repository.root_path,
+            ).returncode:
+                return False
+        return True
+
+    @classmethod
+    def delete_osxkeychain_credentials(cls, repository, rmt):
+        # Any process running as the user can read this copy without a prompt. The credential helpers configured
+        # above stop this checkout from saving it again.
+        if sys.platform != 'darwin':
+            return
+        protocol, host = rmt.url.split('/')[0].rstrip(':'), rmt.url.split('/')[2]
+        found = run(
+            [repository.executable(), 'credential-osxkeychain', 'get'],
+            input='protocol={}\nhost={}\n\n'.format(protocol, host),
+            capture_output=True, encoding='utf-8', cwd=repository.root_path,
+        )
+        fields = dict(line.split('=', 1) for line in (found.stdout or '').splitlines() if '=' in line) if not found.returncode else dict()
+        if not fields.get('password'):
+            return
+        if run(
+            [repository.executable(), 'credential-osxkeychain', 'erase'],
+            input='protocol={}\nhost={}\nusername={}\n\n'.format(protocol, host, fields.get('username', '')),
+            capture_output=True, encoding='utf-8', cwd=repository.root_path,
+        ).returncode:
+            sys.stderr.write("Failed to delete git's osxkeychain copy of your {} credentials\n".format(host))
+        else:
+            log.info("Deleted git's osxkeychain copy of your {} credentials".format(host))
+
+    @classmethod
     def github(cls, args, repository, additional_setup=None, remote=None, team=None, **kwargs):
         log.info('Saving GitHub credentials in system credential store...')
         username, access_token = repository.credentials(required=True, validate=True, save_in_keyring=True)
-        log.info('GitHub credentials saved via Keyring!')
+        log.info('GitHub credentials saved!')
 
         # Any additional setup passed to main
         result = 0
@@ -436,12 +483,9 @@ class Setup(Command):
         rmt = repository.remote()
         if rmt and getattr(rmt, 'credentials', None):
             username, password = rmt.credentials()
-            if username and password and not run([
-                repository.executable(), 'config',
-                'credential.{}.helper'.format('/'.join(rmt.url.split('/')[:3])),
-                '!f() {{ {} -C {} credentials; }}; f'.format(sys.argv[0], rmt.url),
-            ], capture_output=True, cwd=repository.root_path).returncode:
+            if username and password and cls.set_credential_helpers(repository, rmt):
                 can_push = True
+                cls.delete_osxkeychain_credentials(repository, rmt)
 
         # Without a credential helper, pushing to http repositories is difficult, offer to change http checkouts to ssh
         if not can_push and not args.defaults and Terminal.choose(

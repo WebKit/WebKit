@@ -177,3 +177,40 @@ class TerminalTests(unittest.TestCase):
             Terminal.Text.blueBackground, Terminal.Text.magentaBackground,
             Terminal.Text.cyanBackground, Terminal.Text.whiteBackground,
         ])
+
+
+class SpinnerTests(unittest.TestCase):
+    def test_not_a_terminal(self):
+        stream = io.StringIO()
+        spinner = Terminal.Spinner('Waiting', file=stream)
+        spinner.start()
+        spinner.stop()
+        self.assertEqual('Waiting \u2714\n', stream.getvalue())
+
+    def test_failed(self):
+        stream = io.StringIO()
+        spinner = Terminal.Spinner('Waiting', file=stream)
+        spinner.start()
+        spinner.stop(succeeded=False)
+        spinner.stop()  # Only the first stop counts.
+        self.assertEqual('Waiting \u2718\n', stream.getvalue())
+
+    def test_terminal(self):
+        stream = io.StringIO()
+        with Terminal.override_atty(stream), patch.object(Terminal.Spinner, 'INTERVAL', 0.01):
+            spinner = Terminal.Spinner('Waiting', file=stream)
+            spinner.start()
+            while stream.getvalue().count('\b') < 3:
+                pass
+            spinner.stop()
+        output = stream.getvalue()
+        self.assertTrue(output.startswith('Waiting ' + Terminal.Spinner.FRAMES[:1] + '\b' + Terminal.Spinner.FRAMES[1]), repr(output))
+        self.assertTrue(output.endswith('\b\u2714\n'), repr(output))
+
+    def test_ascii(self):
+        stream = io.TextIOWrapper(io.BytesIO(), encoding='ascii')
+        spinner = Terminal.Spinner('Waiting', file=stream)
+        spinner.start()
+        spinner.stop()
+        stream.seek(0)
+        self.assertEqual('Waiting done\n', stream.read())

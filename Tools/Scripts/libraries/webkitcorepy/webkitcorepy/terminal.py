@@ -27,6 +27,7 @@ import io
 import logging
 import shutil
 import sys
+import threading
 import webbrowser
 from typing import IO, Any, Callable, Iterator, Sequence
 
@@ -219,6 +220,54 @@ class Terminal(object):
                 else:
                     process = run(['open', url])
             return True if process.returncode == 0 else False
+
+    class Spinner(object):
+        """Rotating dots after a message while waiting for something, replaced with a check or a cross once it's done.
+
+        Only animates on a terminal. Elsewhere, the message is followed by the mark once it's done.
+        """
+
+        FRAMES = '\u280b\u2819\u2839\u2838\u283c\u2834\u2826\u2827\u2807\u280f'  # Rotating braille dots.
+        SUCCEEDED = '\u2714'  # Heavy check mark.
+        FAILED = '\u2718'  # Heavy ballot X.
+        ASCII = ('|/-\\', 'done', 'failed')
+        INTERVAL = 0.1
+
+        def __init__(self, message: str, file: IO[str] | None = None) -> None:
+            self.message = message
+            self.file = file or sys.stderr
+            try:
+                (self.FRAMES + self.SUCCEEDED + self.FAILED).encode(getattr(self.file, 'encoding', None) or 'utf-8')
+                self.frames, self.succeeded, self.failed = self.FRAMES, self.SUCCEEDED, self.FAILED
+            except (LookupError, UnicodeEncodeError):
+                self.frames, self.succeeded, self.failed = self.ASCII
+            self._done = threading.Event()
+            self._thread: threading.Thread | None = None
+
+        def start(self) -> None:
+            self.file.write(self.message + ' ')
+            if Terminal.isatty(self.file):
+                self.file.write(self.frames[0])
+                self._thread = threading.Thread(target=self._spin, daemon=True)
+                self._thread.start()
+            self.file.flush()
+
+        def _spin(self) -> None:
+            frame = 1
+            while not self._done.wait(self.INTERVAL):
+                self.file.write('\b' * len(self.frames[0]) + self.frames[frame % len(self.frames)])
+                self.file.flush()
+                frame += 1
+
+        def stop(self, succeeded: bool = True) -> None:
+            if self._done.is_set():
+                return
+            self._done.set()
+            if self._thread:
+                self._thread.join()
+                self.file.write('\b' * len(self.frames[0]))
+            self.file.write('{}\n'.format(self.succeeded if succeeded else self.failed))
+            self.file.flush()
 
     class Text(object):
         value: Callable[[int], str] = lambda value: '\033[{}m'.format(value)

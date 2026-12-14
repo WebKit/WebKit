@@ -185,7 +185,7 @@ class WebPlatformTestExporter(object):
         if hasattr(self, '_username'):
             return self._username
 
-        self._username, _ = self._remote.credentials(required=False)
+        self._username = self._remote.username()
         return self._username
 
     @property

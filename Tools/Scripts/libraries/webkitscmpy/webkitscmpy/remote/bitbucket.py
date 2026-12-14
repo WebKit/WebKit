@@ -637,6 +637,9 @@ class BitBucket(Scm):
         password = Environment.instance().get('{}_PASSWORD'.format(name.upper()))
         return username, password
 
+    def username(self) -> str | None:
+        return self.credentials(required=False)[0]
+
     @property
     def is_git(self) -> bool:
         return True

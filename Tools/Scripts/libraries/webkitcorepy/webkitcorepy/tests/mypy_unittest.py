@@ -30,6 +30,9 @@ class TypeAnnotations(unittest.TestCase):
     longMessage = False
 
     def test_mypy(self):
+        # AutoInstall fido2, so that mypy checks security_key.py against its types.
+        import fido2  # noqa: F401
+
         library = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
         status, output = run_mypy(os.path.join(library, 'mypy.ini'), 'webkitcorepy')
         self.assertEqual(status, 0, output)
