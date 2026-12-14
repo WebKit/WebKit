@@ -857,7 +857,8 @@ jobs:
             echo "::error::CMake C++ compiler launcher is not set to ccache."
             exit 1
           }
-          ninja -C build -t commands | grep -m1 -E '(^|[[:space:]])ccache[[:space:]]' >/dev/null || {
+          ninja -C build -t commands > "$RUNNER_TEMP/wkc-ninja-commands.txt"
+          grep -m1 -E '(^|[[:space:]])ccache[[:space:]]' "$RUNNER_TEMP/wkc-ninja-commands.txt" >/dev/null || {
             echo "::error::The restored Ninja graph contains no ccache-wrapped compile commands."
             exit 1
           }
@@ -1166,6 +1167,10 @@ jobs:
           PY
           CACHED_SOURCE_FILE_COUNT="$(cat build/.wkc-build-progress-cache-count)"
 
+          # Measure WKC compiler-cache use independently; this resets counters,
+          # never cached compiler results.
+          ccache --zero-stats
+
           if [ "$FULL_PROFILE_CACHE" = "true" ]; then
             if [ ! -s build/libWebKitWKC.a ]; then
               echo "::notice::The cached bootstrap archive is missing; Ninja will recreate it from the WKC-only object inventory."
@@ -1234,6 +1239,8 @@ jobs:
               --inventory-file "$WKC_INVENTORY" \
               --manifest build/.wkc-bootstrap-objects
           fi
+          echo "===== ccache stats after WKC build ====="
+          ccache --show-stats || true
           if [ "$BUILD_STATUS" -ne 0 ]; then
             echo "::error::WebKit WKC/bootstrap object compilation failed (exit $BUILD_STATUS)."
             exit "$BUILD_STATUS"
@@ -1417,7 +1424,8 @@ jobs:
             echo "::error::Full page-engine C++ compiler launcher is not set to ccache."
             exit 1
           }
-          ninja -C build -t commands | grep -m1 -E '(^|[[:space:]])ccache[[:space:]]' >/dev/null || {
+          ninja -C build -t commands > "$RUNNER_TEMP/full-ninja-commands.txt"
+          grep -m1 -E '(^|[[:space:]])ccache[[:space:]]' "$RUNNER_TEMP/full-ninja-commands.txt" >/dev/null || {
             echo "::error::The full page-engine Ninja graph contains no ccache-wrapped compile commands."
             exit 1
           }
@@ -1642,6 +1650,8 @@ jobs:
             BUILD_STATUS=1
           fi
           set -e
+          echo "===== ccache stats after full page-engine build ====="
+          ccache --show-stats || true
           echo "===== full WebCore FAILED translation units: $(grep -c '^FAILED:' build-full.log) ====="
           echo "===== distinct WebCore compile errors (top 80) ====="
           grep -hoE 'error: .*' build-full.log | sed -E 's/[0-9]+/N/g' | sort | uniq -c | sort -rn | head -80 || true
@@ -2516,6 +2526,9 @@ jobs:
             echo "::error::Full WebKit page-engine configuration failed; refusing to publish the bootstrap archive as the engine."
             exit 1
           fi
+
+          # Measure the page-engine build independently of preflight and WKC.
+          ccache --zero-stats
 
           # This workflow has just configured the complete CMake graph explicitly.
           # Do not let Ninja silently regenerate it after the cache audit: that would
