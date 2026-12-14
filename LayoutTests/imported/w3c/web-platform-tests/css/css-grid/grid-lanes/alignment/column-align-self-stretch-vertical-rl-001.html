@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>CSS Grid Lanes Test: stretch in the stacking axis of a vertical-rl container</title>
+<link rel="author" title="Joanne Pan" href="mailto:jopan@apple.com">
+<link rel="help" href="https://drafts.csswg.org/css-grid-3/#stacking-self-alignment">
+<link rel="match" href="column-align-self-stretch-vertical-rl-001-ref.html">
+<meta name="assert" content="In a vertical-rl grid lanes container, the last item in a track stretches in the block axis to the lowest edge of the last items.">
+<style>
+.grid-lanes {
+  display: grid-lanes;
+  writing-mode: vertical-rl;
+  grid-template-columns: repeat(2, 50px);
+  gap: 10px;
+  inline-size: 110px;
+  background: gray;
+}
+</style>
+</head>
+<body>
+<p>Test passes if there are two green rectangles of the same size.</p>
+<div class="grid-lanes">
+  <div style="grid-column: 1; block-size: 100px; background: green;"></div>
+  <div style="grid-column: 2; align-self: stretch; background: green;"><div style="block-size: 20px;"></div></div>
+</div>
+</body>
+</html>

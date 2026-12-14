@@ -270,6 +270,7 @@ private:
     void stretchBlockSizeForGridItem(RenderBox&, LayoutUnit alignmentContainerSize, RenderGridLayoutState&);
     void stretchInlineSizeForGridItem(RenderBox&, LayoutUnit alignmentContainerSize);
     void applySubgridStretchAlignmentToGridItemIfNeeded(RenderBox&);
+    void applyStackingAxisStretchAlignmentToGridItemIfNeeded(RenderBox&, const GridLanesResult&, RenderGridLayoutState&);
 
     std::optional<LayoutUnit> firstLineBaseline() const final;
     std::optional<LayoutUnit> lastLineBaseline() const final;

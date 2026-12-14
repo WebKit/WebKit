@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>CSS Grid Lanes Test: self-alignment doesn't move an item that isn't adjacent to a gap in the stacking axis</title>
+<link rel="author" title="Joanne Pan" href="mailto:jopan@apple.com">
+<link rel="help" href="https://drafts.csswg.org/css-grid-3/#stacking-self-alignment">
+<link rel="match" href="column-align-self-not-adjacent-to-gap-001-ref.html">
+<meta name="assert" content="An item directly followed by another item in its track isn't adjacent to a gap, so align-self: end and center leave it where placement put it, even when a negative margin makes its margin box smaller than the space before the next item.">
+<style>
+.grid-lanes {
+  display: grid-lanes;
+  grid-template-columns: repeat(2, 50px);
+  gap: 10px;
+  width: 110px;
+  background: gray;
+}
+.negative-margin {
+  margin-bottom: -30px;
+  z-index: 1;
+  background: orange;
+}
+.content-10 {
+  height: 10px;
+}
+.next-item {
+  height: 20px;
+  background: blue;
+}
+</style>
+</head>
+<body>
+<div class="grid-lanes">
+  <div class="negative-margin" style="grid-column: 1; align-self: end;"><div class="content-10"></div></div>
+  <div class="next-item" style="grid-column: 1;"></div>
+  <div class="negative-margin" style="grid-column: 2; align-self: center;"><div class="content-10"></div></div>
+  <div class="next-item" style="grid-column: 2;"></div>
+</div>
+</body>
+</html>

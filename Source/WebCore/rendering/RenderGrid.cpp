@@ -126,7 +126,9 @@ StyleSelfAlignmentData RenderGrid::selfAlignmentForGridItem(const RenderBox& gri
         ? gridItem.style().justifySelf().resolve(&gridStyle) : gridItem.style().alignSelf().resolve(&gridStyle);
 
     if (isStackingAxis(containingAxis)) {
-        // FIXME: Support stretch and the fallback alignment of baseline values in the stacking axis.
+        // The stacking axis alignment container is only known after placement, so stretch behaves as start here
+        // and applyStackingAxisStretchAlignmentToGridItemIfNeeded() stretches the items after placement.
+        // FIXME: Support the fallback alignment of baseline values in the stacking axis.
         if (alignment.isNormal() || alignment.isStretch() || isBaselinePosition(alignment.position()))
             alignment.setPosition(ItemPosition::Start);
         return alignment;
@@ -1706,6 +1708,8 @@ void RenderGrid::layoutGridItems(RenderGridLayoutState& gridLayoutState, GridLan
         // determine the available space before stretching, are not set yet.
         applyStretchAlignmentToGridItemIfNeeded(gridItem, gridLayoutState);
         applySubgridStretchAlignmentToGridItemIfNeeded(gridItem);
+        if (gridLanesResult)
+            applyStackingAxisStretchAlignmentToGridItemIfNeeded(gridItem, gridLanesResult->get(), gridLayoutState);
 
         gridItem->layoutIfNeeded();
 
@@ -1956,6 +1960,32 @@ void RenderGrid::applySubgridStretchAlignmentToGridItemIfNeeded(RenderBox& gridI
         auto stretchedLogicalWidth = GridLayoutFunctions::availableAlignmentSpaceForGridItemBeforeStretching(*this, overridingContainingBlockContentSizeForGridItem->value(), gridItem, Style::GridTrackSizingDirection::Columns);
         gridItem.setOverridingBorderBoxLogicalWidth(stretchedLogicalWidth);
     }
+}
+
+void RenderGrid::applyStackingAxisStretchAlignmentToGridItemIfNeeded(RenderBox& gridItem, const GridLanesResult& gridLanesResult, RenderGridLayoutState& gridLayoutState)
+{
+    // FIXME: Stretch the items of a grid lanes container whose stacking axis is its inline axis, and orthogonal items.
+    if (!hasStackingAxisRows() || GridLayoutFunctions::isOrthogonalGridItem(*this, gridItem))
+        return;
+
+    if (!gridItem.style().alignSelf().resolve(protect(style()).ptr()).isStretch())
+        return;
+
+    // "When the box’s computed width/height (as appropriate to the axis) is auto and neither of its margins (in the appropriate axis) are auto"
+    if (!gridItem.style().logicalHeight().isAuto() || GridLayoutFunctions::hasAutoMarginsInColumnAxis(gridItem, writingMode()))
+        return;
+
+    // Self-alignment doesn't apply to an item that isn't adjacent to a gap, which has no alignment container.
+    auto alignmentContainerSize = gridLanesResult.stackingAxisPositionForGridItem(gridItem).alignmentContainerSize;
+    if (!alignmentContainerSize)
+        return;
+
+    // FIXME: Placement measured the items before stretching them, so an item whose size in the grid axis can depend on
+    // its size in the stacking axis is not stretched.
+    if (gridItem.style().aspectRatio().hasRatio() || gridItem.hasIntrinsicAspectRatio() || GridLayoutFunctions::isGridItemInlineSizeDependentOnBlockConstraints(gridItem, *this, ItemPosition::Stretch))
+        return;
+
+    stretchBlockSizeForGridItem(gridItem, *alignmentContainerSize, gridLayoutState);
 }
 
 bool RenderGrid::isBaselineAlignmentForGridItem(const RenderBox& gridItem) const
@@ -2280,9 +2310,12 @@ std::pair<LayoutUnit, LayoutUnit> RenderGrid::alignmentStartAndOffsetForGridItem
 {
     auto [start, end] = gridAreaPositionForInFlowGridItem(gridItem, direction);
     if (isStackingAxis(direction)) {
-        auto alignmentContainer = gridLanesResult->get().stackingAxisAlignmentContainerForGridItem(gridItem);
-        start += alignmentContainer.start;
-        end = start + alignmentContainer.size;
+        auto stackingAxisPosition = gridLanesResult->get().stackingAxisPositionForGridItem(gridItem);
+        start += stackingAxisPosition.marginBoxStart;
+        // Self-alignment doesn't apply to an item without an alignment container, so it stays where placement put it.
+        if (!stackingAxisPosition.alignmentContainerSize)
+            return { start, 0_lu };
+        end = start + *stackingAxisPosition.alignmentContainerSize;
     }
     auto overflow = selfAlignmentForGridItem(gridItem, Style::logicalAxis(direction), protect(style())).overflow();
     return { start, computeOverflowAlignmentOffset(overflow, end - start, gridItemSize) };
