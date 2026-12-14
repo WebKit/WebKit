@@ -58,14 +58,14 @@ bool FreeformGradientImage::equals(const FreeformGradientImage& other) const
     return m_gradient == other.m_gradient;
 }
 
-Ref<CSSValue> FreeformGradientImage::computedStyleValue(const Style::ComputedStyle& style) const
+Ref<CSSValue> FreeformGradientImage::computedStyleValue(const Style::ComputedStyle& style, PropertyValueType valueType) const
 {
-    return CSSFreeformGradientValue::create(toCSS(m_gradient, style));
+    return CSSFreeformGradientValue::create(toCSS(m_gradient, style, valueType));
 }
 
 Ref<DeprecatedCSSOMValue> FreeformGradientImage::computedStyleDeprecatedCSSOMValue(CSSValuePool&, const Style::ComputedStyle& style, CSSStyleDeclaration& owner) const
 {
-    return computedStyleValue(style)->createDeprecatedCSSOMWrapper(owner);
+    return computedStyleValue(style, PropertyValueType::Resolved)->createDeprecatedCSSOMWrapper(owner);
 }
 
 bool FreeformGradientImage::isPending() const
