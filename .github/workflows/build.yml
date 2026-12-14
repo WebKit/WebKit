@@ -20,7 +20,7 @@ jobs:
       packages: write
     concurrency:
       group: webkit-wiiu-build-${{ github.ref }}
-      cancel-in-progress: true
+      cancel-in-progress: false
     runs-on: ubuntu-latest
     container:
       image: ghcr.io/${{ github.repository_owner }}/webkit-wiiu-cache:latest
@@ -1708,7 +1708,7 @@ jobs:
 
       - name: Create full-engine cache snapshot from successful outputs
         id: prepare-full-cache-snapshot
-        if: always() && !cancelled() && (steps.build-full-engine.outputs.compile_started == 'true' && hashFiles('build-full.log') != '')
+        if: always() && (steps.build-full-engine.outputs.compile_started == 'true' && hashFiles('build-full.log') != '')
         shell: bash
         run: |
           # Always snapshot after a build attempt. The collector includes only
@@ -1723,7 +1723,7 @@ jobs:
       - name: Save full-engine CMake cache
         id: save-full-engine-cache
         # Merge the filtered staging snapshot, never the active build directory.
-        if: always() && !cancelled() && (steps.prepare-full-cache-snapshot.outcome == 'success')
+        if: always() && (steps.prepare-full-cache-snapshot.outcome == 'success')
         shell: bash
         run: |
           python3 Tools/wiiu/persistent_oci_cache.py update \
@@ -1864,7 +1864,7 @@ jobs:
       # ccache records only successful compiler results. Merge it even after a
       # failed build so the next run can reuse every translation unit that passed.
       - name: Save compiler cache after full-engine compilation starts
-        if: always() && !cancelled() && (steps.build-full-engine.outputs.compile_started == 'true')
+        if: always() && (steps.build-full-engine.outputs.compile_started == 'true')
         shell: bash
         run: |
           python3 Tools/wiiu/persistent_oci_cache.py update \
@@ -1874,7 +1874,7 @@ jobs:
       # Its original toolchain layers remain intact; BuildKit's registry cache
       # is maintained separately because it uses BuildKit's cache-manifest format.
       - name: Publish combined GHCR toolchain and build caches
-        if: always() && !cancelled() && (github.event_name != 'pull_request' && steps.pull-ghcr-cache.outcome == 'success' && steps.build-full-engine.outputs.compile_started == 'true')
+        if: always() && (github.event_name != 'pull_request' && steps.pull-ghcr-cache.outcome == 'success' && steps.build-full-engine.outputs.compile_started == 'true')
         shell: bash
         env:
           GHCR_CACHE_IMAGE: ghcr.io/${{ github.repository_owner }}/webkit-wiiu-cache:latest
