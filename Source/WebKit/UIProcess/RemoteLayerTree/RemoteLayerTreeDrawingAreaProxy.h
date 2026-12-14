@@ -140,6 +140,7 @@ public:
     const RemoteLayerTreeHost& remoteLayerTreeHost() const LIFETIME_BOUND { return *m_remoteLayerTreeHost; }
     bool hasRemoteLayerTreeHost() const { return !!m_remoteLayerTreeHost; }
     std::unique_ptr<RemoteLayerTreeHost> detachRemoteLayerTreeHost();
+    void handleMemoryPressureWarning(WTF::Critical) final;
 
 #if ENABLE(GAZE_GLOW_FOR_INTERACTION_REGIONS)
     void updateDeferredInteractionRegions();

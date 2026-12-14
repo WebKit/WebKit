@@ -110,6 +110,7 @@ public:
 
     NODELETE void detachFromDrawingArea();
     void clearLayers();
+    void releaseCachedContentsBuffers();
 
     // Detach the root layer; it will be reattached upon the next incoming commit.
     void detachRootLayer();

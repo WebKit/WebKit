@@ -66,6 +66,7 @@
 #include <WebCore/RenderingResourceIdentifier.h>
 #include <wtf/Borrow.h>
 #include <wtf/CheckedArithmetic.h>
+#include <wtf/MemoryPressureHandler.h>
 #include <wtf/RunLoop.h>
 #include <wtf/StdLibExtras.h>
 #include <wtf/SystemTracing.h>
@@ -75,6 +76,7 @@
 #include "ImageBufferRemoteIOSurfaceBackend.h"
 #include "ImageBufferShareableMappedIOSurfaceBackend.h"
 #include "ImageBufferShareableMappedIOSurfaceBitmapBackend.h"
+#include <WebCore/IOSurface.h>
 #include <WebCore/IOSurfacePool.h>
 #endif
 
@@ -675,10 +677,43 @@ void RemoteRenderingBackend::releaseDisplayList(RemoteDisplayListIdentifier iden
     MESSAGE_CHECK(success, "Display list released before being cached");
 }
 
+void RemoteRenderingBackend::lowMemoryHandler(Critical critical)
+{
+    ASSERT(RunLoop::isMain());
+    dispatch([protectedThis = Ref { *this }, critical] {
+        bool releasedAnyBackBuffers = protectedThis->releaseImageBufferSetBackBuffers();
+#if PLATFORM(COCOA) && HAVE(IOSURFACE)
+        if (releasedAnyBackBuffers && critical == Critical::Yes) {
+            callOnMainRunLoop([] {
+                WebCore::IOSurface::releaseCGIOSurfaceContextResources();
+            });
+        }
+#else
+        UNUSED_PARAM(releasedAnyBackBuffers);
+        UNUSED_PARAM(critical);
+#endif
+    });
+}
+
+bool RemoteRenderingBackend::releaseImageBufferSetBackBuffers()
+{
+    assertIsCurrent(workQueue());
+
+    bool releasedAny = false;
+    for (auto& bufferSet : m_remoteImageBufferSets.values())
+        releasedAny |= Ref { *bufferSet.get() }->releaseBackBuffers();
+
+    if (releasedAny)
+        m_sharedResourceCache->lowMemoryHandler();
+
+    return releasedAny;
+}
+
 void RemoteRenderingBackend::releaseMemory()
 {
     assertIsCurrent(workQueue());
     m_remoteResourceCache.releaseMemory();
+    releaseImageBufferSetBackBuffers();
 }
 
 #if USE(GRAPHICS_LAYER_WC)
