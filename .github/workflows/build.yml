@@ -1029,9 +1029,9 @@ jobs:
             echo "No saved successful preflight result is available."
           fi
 
-      # Compile the latest commit's changed C++ files before starting the full
-      # target. This catches a local syntax/API regression in seconds instead of
-      # discovering it after hundreds of unrelated object files have compiled.
+      # Cache hits above skip this duplicate compile: changed inputs keep their
+      # timestamps and are compiled once by the real Ninja build below. Only a
+      # cache miss uses this early changed-C++ preflight as a diagnostic fallback.
       - name: Preflight changed C++ translation units
         id: preflight-changed-cpp
         if: steps.preflight-cache-result.outputs.cache-hit != 'true'
@@ -1249,7 +1249,7 @@ jobs:
             BUILD_STATUS=0
           else
             if [ "$CACHE_STATE" = "objects-preflighted" ]; then
-              echo "Changed WKC translation units passed preflight; building only dirty WKC outputs."
+              echo "Validated object cache; Ninja will build missing or source-invalidated WKC outputs."
             else
               echo "No verified unchanged-cache marker; Ninja will validate and build the WKC-only source set."
             fi
