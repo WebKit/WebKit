@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html>
+<head>
+<script src="../../../resources/js-test.js"></script>
+<script src="../../../resources/ui-helper.js"></script>
+</head>
+<body>
+<p id="description"></p>
+<input id="slider" type="range" min="0" max="100" value="50" style="width: 200px; height: 30px;">
+<div id="console"></div>
+<script>
+description("Tests that dragging an input element with type=range by touch fires change once, when the touch ends or is cancelled, and only if the value changed.");
+window.jsTestIsAsync = true;
+
+var slider = document.getElementById("slider");
+var changeCount = 0;
+var valueAtChange = null;
+
+slider.addEventListener("change", () => {
+    changeCount++;
+    valueAtChange = slider.value;
+});
+
+function reset()
+{
+    slider.value = 50;
+    changeCount = 0;
+    valueAtChange = null;
+}
+
+async function dragTo(x)
+{
+    var startX = slider.offsetLeft + slider.clientWidth / 2;
+    var y = slider.offsetTop + slider.clientHeight / 2;
+
+    eventSender.clearTouchPoints();
+    eventSender.addTouchPoint(startX, y);
+    await eventSender.asyncTouchStart();
+    eventSender.updateTouchPoint(0, x, y);
+    await eventSender.asyncTouchMove();
+}
+
+onload = async () => {
+    await UIHelper.renderingComplete();
+
+    if (!window.eventSender) {
+        debug("This test requires eventSender.");
+        finishJSTest();
+        return;
+    }
+
+    debug("Drag to the left end, then release:");
+    reset();
+    await dragTo(slider.offsetLeft);
+    shouldBe("changeCount", "0");
+    shouldBeEqualToString("slider.value", "0");
+    eventSender.releaseTouchPoint(0);
+    await eventSender.asyncTouchEnd();
+    shouldBe("changeCount", "1");
+    shouldBeEqualToString("valueAtChange", "0");
+
+    debug("");
+    debug("Drag to the right end, then cancel the touch:");
+    reset();
+    await dragTo(slider.offsetLeft + slider.clientWidth);
+    shouldBe("changeCount", "0");
+    shouldBeEqualToString("slider.value", "100");
+    eventSender.cancelTouchPoint(0);
+    await eventSender.asyncTouchCancel();
+    shouldBe("changeCount", "1");
+    shouldBeEqualToString("valueAtChange", "100");
+
+    // As with the mouse and on iOS, change only fires when the value differs from the last committed one.
+    debug("");
+    debug("Touch the thumb and release without changing the value:");
+    reset();
+    await dragTo(slider.offsetLeft + slider.clientWidth / 2);
+    shouldBeEqualToString("slider.value", "50");
+    eventSender.releaseTouchPoint(0);
+    await eventSender.asyncTouchEnd();
+    shouldBe("changeCount", "0");
+
+    finishJSTest();
+};
+</script>
+</body>
+</html>
