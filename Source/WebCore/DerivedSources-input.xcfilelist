@@ -1255,6 +1255,7 @@ $(PROJECT_DIR)/Scripts/SettingsTemplates/Settings.cpp.erb
 $(PROJECT_DIR)/Scripts/SettingsTemplates/Settings.h.erb
 $(PROJECT_DIR)/Scripts/generate-log-declarations.py
 $(PROJECT_DIR)/Scripts/generate-process-sync-data.py
+$(PROJECT_DIR)/Scripts/generate-quirk-table-jsonl.py
 $(PROJECT_DIR)/accessibility/AccessibilityRole.idl
 $(PROJECT_DIR)/accessibility/AriaAttributes.idl
 $(PROJECT_DIR)/animation/Animatable.idl
@@ -2053,6 +2054,7 @@ $(PROJECT_DIR)/page/PerformanceTiming.idl
 $(PROJECT_DIR)/page/PostMessageOptions.idl
 $(PROJECT_DIR)/page/QuirkBehaviors.yaml
 $(PROJECT_DIR)/page/QuirkBuildConditions.yaml
+$(PROJECT_DIR)/page/QuirkTable.json
 $(PROJECT_DIR)/page/ResizeObserver.idl
 $(PROJECT_DIR)/page/ResizeObserverBoxOptions.idl
 $(PROJECT_DIR)/page/ResizeObserverCallback.idl
