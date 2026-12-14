@@ -254,7 +254,7 @@ bool MediaSessionGLib::ensureMprisSessionRegistered()
     return true;
 }
 
-void MediaSessionGLib::unregisterMprisSession()
+void MediaSessionGLib::removeMprisPlayer()
 {
     if (m_connection) {
         if (m_rootRegistrationId && !g_dbus_connection_unregister_object(m_connection.get(), m_rootRegistrationId))
@@ -269,6 +269,11 @@ void MediaSessionGLib::unregisterMprisSession()
         g_bus_unown_name(m_ownerId);
         m_ownerId = 0;
     }
+}
+
+void MediaSessionGLib::unregisterMprisSession()
+{
+    removeMprisPlayer();
 
     // This session will only be eligible again once it is set to the primary session.
     setMprisRegistrationEligibility(MprisRegistrationEligiblilty::NotEligible);
@@ -276,10 +281,7 @@ void MediaSessionGLib::unregisterMprisSession()
 
 void MediaSessionGLib::emitPositionChanged(double time)
 {
-    if (!m_connection)
-        return;
-
-    if (!ensureMprisSessionRegistered())
+    if (!m_connection || !m_ownerId)
         return;
 
     GUniqueOutPtr<GError> error;
@@ -290,7 +292,7 @@ void MediaSessionGLib::emitPositionChanged(double time)
 
 void MediaSessionGLib::updateNowPlaying(NowPlayingInfo& nowPlayingInfo)
 {
-    if (!m_connection)
+    if (!m_connection || !ensureMprisSessionRegistered())
         return;
 
     GVariantBuilder propertiesBuilder;
@@ -356,10 +358,7 @@ GVariant* MediaSessionGLib::getPlaybackStatusAsGVariant(std::optional<const Plat
 
 void MediaSessionGLib::emitPropertiesChanged(GRefPtr<GVariant>&& parameters)
 {
-    if (!m_connection)
-        return;
-
-    if (!ensureMprisSessionRegistered())
+    if (!m_connection || !m_ownerId)
         return;
 
     GUniqueOutPtr<GError> error;
