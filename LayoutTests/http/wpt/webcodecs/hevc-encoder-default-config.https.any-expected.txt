@@ -1,0 +1,5 @@
+
+PASS Realtime HEVC encoding without framerate and bitrate
+PASS Realtime HEVC encoding without bitrate
+PASS Realtime HEVC encoding without framerate
+

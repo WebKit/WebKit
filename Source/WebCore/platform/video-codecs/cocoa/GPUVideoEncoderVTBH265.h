@@ -40,14 +40,16 @@ public:
     ~GPUVideoEncoderVTBH265() = default;
 
 private:
-    GPUVideoEncoderVTBH265(CreationInfo&&, RetainPtr<CFStringRef>&& profileLevel, GPUVideoEncoderCallback&&, GPUVideoEncoderDescriptionCallback&&, GPUVideoEncoderErrorCallback&&);
+    GPUVideoEncoderVTBH265(CreationInfo&&, RetainPtr<CFStringRef>&& profileLevel, uint32_t defaultBitrateBps, GPUVideoEncoderCallback&&, GPUVideoEncoderDescriptionCallback&&, GPUVideoEncoderErrorCallback&&);
 
     static bool isProfileLevelSupported(CFStringRef, IntSize);
 
     bool convertAndNotify(RetainPtr<CMSampleBufferRef>&&, GPUVideoEncoderFrameInfo&&, const PlatformVideoColorSpace&) final;
     void configureAdditionalProperties() final;
+    uint32_t defaultBitrateBps() const final { return m_defaultBitrateBps; }
 
     const RetainPtr<CFStringRef> m_profileLevel;
+    const uint32_t m_defaultBitrateBps;
 };
 
 }

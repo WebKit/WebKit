@@ -29,6 +29,7 @@
 #if USE(AVFOUNDATION)
 
 #import "CMUtilities.h"
+#import "Logging.h"
 #include "VideoEncoderVTBSession.h"
 #import <algorithm>
 #import <cmath>
@@ -199,12 +200,14 @@ CMVideoCodecType GPUVideoEncoderVTB::codecType() const
     return kCMVideoCodecType_HEVC;
 }
 
-RetainPtr<CFDictionaryRef> GPUVideoEncoderVTB::encoderSpecification()
+RetainPtr<CFDictionaryRef> GPUVideoEncoderVTB::encoderSpecification(bool isLowLatencyEnabled)
 {
-    RetainPtr encoderSpecification = adoptCF(CFDictionaryCreateMutable(nullptr, 1, &kCFTypeDictionaryKeyCallBacks, &kCFTypeDictionaryValueCallBacks));
+    RetainPtr encoderSpecification = adoptCF(CFDictionaryCreateMutable(nullptr, 2, &kCFTypeDictionaryKeyCallBacks, &kCFTypeDictionaryValueCallBacks));
 #if PLATFORM(MAC) && !PLATFORM(MACCATALYST)
     CFDictionarySetValue(encoderSpecification, PAL::kVTVideoEncoderSpecification_EnableHardwareAcceleratedVideoEncoder, kCFBooleanTrue);
 #endif
+    if (isLowLatencyEnabled)
+        CFDictionarySetValue(encoderSpecification, PAL::kVTVideoEncoderSpecification_EnableLowLatencyRateControl, kCFBooleanTrue);
     return encoderSpecification;
 }
 
@@ -214,7 +217,17 @@ bool GPUVideoEncoderVTB::resetCompressionSession()
 
     m_encoder = nullptr;
 
-    m_encoder = VideoEncoderVTBSession::create(m_width, m_height, codecType(), encoderSpecification(), nullptr);
+#if PLATFORM(IOS_FAMILY_SIMULATOR)
+    // The simulator has no low-latency encoder.
+    bool requestsLowLatencyEncoder = false;
+#else
+    bool requestsLowLatencyEncoder = m_creationInfo.isLowLatencyEnabled;
+#endif
+    m_encoder = VideoEncoderVTBSession::create(m_width, m_height, codecType(), encoderSpecification(requestsLowLatencyEncoder), nullptr);
+    if (!m_encoder && requestsLowLatencyEncoder) {
+        RELEASE_LOG(Media, "GPUVideoEncoderVTB::resetCompressionSession: can't create a low-latency encoder, retrying without it");
+        m_encoder = VideoEncoderVTBSession::create(m_width, m_height, codecType(), encoderSpecification(false), nullptr);
+    }
     if (!m_encoder)
         return false;
 
@@ -276,6 +289,8 @@ void GPUVideoEncoderVTB::setEncoderBitrateBps(uint32_t bitrateBps)
 {
     assertIsCurrent(queue());
 
+    if (!bitrateBps && m_creationInfo.isLowLatencyEnabled)
+        bitrateBps = defaultBitrateBps();
     m_bitrateAdjuster->setTargetBitrateBps(bitrateBps);
     RefPtr encoder = m_encoder;
     if (!encoder)

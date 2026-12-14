@@ -46,3 +46,6 @@ webkit.org/b/333746 fast/webcodecs/videoframe-copyto-video-element-hevc-10bit.ht
 # convert the transfer function, as if it were the sRGB one.
 webkit.org/b/334118 fast/webcodecs/videoframe-copyto-video-decoder-p3d65.html [ Failure ]
 webkit.org/b/334118 fast/webcodecs/videoframe-copyto-video-element-p3d65.html [ Failure ]
+# The simulator has no low-latency encoder.
+webkit.org/b/335802 http/wpt/webcodecs/h264-encoder-realtime-decode-without-delay.https.any.html [ Skip ]
+webkit.org/b/335802 http/wpt/webcodecs/h264-encoder-realtime-decode-without-delay.https.any.worker.html [ Skip ]
