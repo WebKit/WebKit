@@ -56,6 +56,9 @@ template<size_t I> const auto& get(const Inset& value LIFETIME_BOUND)
 
 DEFINE_TYPE_MAPPING(CSS::Inset, Inset)
 
+// The rounded rect which an inset() resolves to against the bounding box.
+FloatRoundedRect roundedRect(const Inset&, const FloatRect& boundingBox, ZoomFactor);
+
 template<> struct PathComputation<Inset> { WebCore::Path operator()(const Inset&, const FloatRect&, ZoomFactor); };
 
 // MARK: - Evaluation

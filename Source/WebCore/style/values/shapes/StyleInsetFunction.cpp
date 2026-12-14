@@ -59,7 +59,7 @@ static const WebCore::Path& cachedRoundedInsetPath(const FloatRoundedRect& rect)
 
 // MARK: - Path
 
-WebCore::Path PathComputation<Inset>::operator()(const Inset& value, const FloatRect& boundingBox, ZoomFactor zoom)
+FloatRoundedRect roundedRect(const Inset& value, const FloatRect& boundingBox, ZoomFactor zoom)
 {
     auto boundingSize = boundingBox.size();
 
@@ -75,7 +75,12 @@ WebCore::Path PathComputation<Inset>::operator()(const Inset& value, const Float
     auto radii = evaluate<CornerRadii>(value.radii, boundingSize, zoom);
     radii.scale(calcBorderRadiiConstraintScaleFor(rect, radii));
 
-    return cachedRoundedInsetPath(FloatRoundedRect { rect, radii });
+    return FloatRoundedRect { rect, radii };
+}
+
+WebCore::Path PathComputation<Inset>::operator()(const Inset& value, const FloatRect& boundingBox, ZoomFactor zoom)
+{
+    return cachedRoundedInsetPath(roundedRect(value, boundingBox, zoom));
 }
 
 // MARK: - Evaluation
