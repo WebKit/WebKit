@@ -2644,11 +2644,11 @@ FasterClicksEnabled:
 
 FetchLaterAPIEnabled:
   type: bool
-  status: stable
+  status: testable
   category: networking
   humanReadableName: "fetchLater() API"
   humanReadableDescription: "Enable the fetchLater() deferred fetch API"
-  defaultValue: true
+  defaultValue: false
 
 FetchUploadStreamsEnabled:
   type: bool
