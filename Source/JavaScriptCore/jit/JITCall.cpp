@@ -103,8 +103,7 @@ void JIT::compileSetupFrame(const Op& bytecode)
         {
             emitGetVirtualRegister(arguments, regT2);
             F_JITOperation_GFJZZ setupOperation = operationSetupVarargsFrame;
-            loadGlobalObject(regT4);
-            callOperation(setupOperation, regT4, regT1, regT2, firstVarArgOffset, regT0);
+            callOperation(setupOperation, GlobalObjectArgument { }, regT1, regT2, firstVarArgOffset, regT0);
             move(returnValueGPR, regT5);
         }
 
@@ -135,8 +134,7 @@ void JIT::compileSetupFrame(const Op& bytecode)
         const BitVector* bitVector = &m_unlinkedCodeBlock->bitVector(bytecode.m_bitVector);
 
         {
-            loadGlobalObject(regT3);
-            callOperation(operationSizeFrameForVarargsWithSpread, regT3, argvOffset, argc, TrustedImmPtr(bitVector), -firstFreeRegister);
+            callOperation(operationSizeFrameForVarargsWithSpread, GlobalObjectArgument { }, argvOffset, argc, TrustedImmPtr(bitVector), -firstFreeRegister);
             move(TrustedImm32(-firstFreeRegister), regT1);
             emitSetVarargsFrame(*this, returnValueGPR, false, regT1, regT1);
         }
@@ -144,8 +142,7 @@ void JIT::compileSetupFrame(const Op& bytecode)
         addPtr(TrustedImm32(-static_cast<int32_t>(sizeof(CallerFrameAndPC) + WTF::roundUpToMultipleOf<stackAlignmentBytes()>(5 * sizeof(void*)))), regT1, stackPointerRegister);
 
         {
-            loadGlobalObject(regT4);
-            callOperation(operationSetupVarargsFrameWithSpread, regT4, regT1, argvOffset, argc, TrustedImmPtr(bitVector), regT0);
+            callOperation(operationSetupVarargsFrameWithSpread, GlobalObjectArgument { }, regT1, argvOffset, argc, TrustedImmPtr(bitVector), regT0);
             move(returnValueGPR, regT5);
         }
 

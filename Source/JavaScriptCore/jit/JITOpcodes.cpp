@@ -948,8 +948,7 @@ void JIT::emitSlow_op_jstricteq(const JSInstruction* currentInstruction, Vector<
 
     auto bytecode = currentInstruction->as<OpJstricteq>();
     unsigned target = jumpTarget(currentInstruction, bytecode.m_targetLabel);
-    loadGlobalObject(regT2);
-    callOperation(operationCompareStrictEq, regT2, regT0, regT1);
+    callOperation(operationCompareStrictEq, GlobalObjectArgument { }, regT0, regT1);
     emitJumpSlowToHot(branchTest32(NonZero, returnValueGPR), target);
 }
 
@@ -959,8 +958,7 @@ void JIT::emitSlow_op_jnstricteq(const JSInstruction* currentInstruction, Vector
 
     auto bytecode = currentInstruction->as<OpJnstricteq>();
     unsigned target = jumpTarget(currentInstruction, bytecode.m_targetLabel);
-    loadGlobalObject(regT2);
-    callOperation(operationCompareStrictEq, regT2, regT0, regT1);
+    callOperation(operationCompareStrictEq, GlobalObjectArgument { }, regT0, regT1);
     emitJumpSlowToHot(branchTest32(Zero, returnValueGPR), target);
 }
 
@@ -1213,8 +1211,7 @@ void JIT::emit_op_switch_char(const JSInstruction* currentInstruction)
 
     isRope.link(this);
     addJump(branch32(NotEqual, Address(regT0, JSRopeString::offsetOfLength()), TrustedImm32(1)), defaultOffset);
-    loadGlobalObject(regT2);
-    callOperation(operationResolveRope, regT2, regT0);
+    callOperation(operationResolveRope, GlobalObjectArgument { }, regT0);
     jump().linkTo(dispatch, this);
 }
 
@@ -1577,8 +1574,7 @@ void JIT::compileOpEqSlowCase(const JSInstruction* currentInstruction, Vector<Sl
         notBothBoolean.link(this);
     }
 
-    loadGlobalObject(regT2);
-    callOperation(operationCompareEq, regT2, regT0, regT1);
+    callOperation(operationCompareEq, GlobalObjectArgument { }, regT0, regT1);
     if constexpr (!isEq)
         xor32(TrustedImm32(0x1), returnValueGPR);
     boxBoolean(returnValueGPR, returnValueGPR);
@@ -1614,8 +1610,7 @@ void JIT::compileOpEqJumpSlowCase(const JSInstruction* currentInstruction, Vecto
         notBothBoolean.link(this);
     }
 
-    loadGlobalObject(regT2);
-    callOperation(operationCompareEq, regT2, regT0, regT1);
+    callOperation(operationCompareEq, GlobalObjectArgument { }, regT0, regT1);
     emitJumpSlowToHot(branchTest32(isEq ? NonZero : Zero, returnValueGPR), target);
 }
 

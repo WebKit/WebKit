@@ -413,8 +413,7 @@ void JIT::emit_compareSlowImpl(VirtualRegister op1, VirtualRegister op2, size_t 
         fail1.link(this);
 
         emitGetVirtualRegister(op, gpr1);
-        loadGlobalObject(regT4);
-        callOperation(operation, regT4, regT0, regT2);
+        callOperation(operation, GlobalObjectArgument { }, regT0, regT2);
         handleReturnValueGPR();
         return true;
     };
@@ -441,8 +440,7 @@ void JIT::emit_compareSlowImpl(VirtualRegister op1, VirtualRegister op2, size_t 
     fail3.link(this);
 
     linkSlowCase(iter); // RHS is not Int.
-    loadGlobalObject(regT4);
-    callOperation(operation, regT4, regT0, regT2);
+    callOperation(operation, GlobalObjectArgument { }, regT0, regT2);
     handleReturnValueGPR();
 }
 

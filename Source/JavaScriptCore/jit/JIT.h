@@ -260,6 +260,13 @@ namespace JSC {
 
         // Assuming GPRInfo::jitDataRegister is available.
         static void loadGlobalObject(CCallHelpers&, GPRReg);
+
+        // A call argument that loads the global object into its argument register after the other arguments have moved.
+        class GlobalObjectArgument final : public CCallHelpers::ConstantMaterializer {
+        public:
+            void materialize(CCallHelpers& jit, GPRReg result) { loadGlobalObject(jit, result); }
+            NO_RETURN_DUE_TO_CRASH void store(CCallHelpers&, Address) { RELEASE_ASSERT_NOT_REACHED(); } // The global object is the first argument, which is never on the stack.
+        };
         static void loadConstant(CCallHelpers&, unsigned constantIndex, GPRReg);
         static void loadPropertyInlineCache(CCallHelpers&, PropertyInlineCacheIndex, GPRReg);
 
