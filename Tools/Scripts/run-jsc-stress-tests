@@ -2393,13 +2393,22 @@ def noNoLLIntRunLayoutTest
     end
 end
 
+$copiedExtraFiles = {}
+
+def copyExtraFile(source, destination)
+    destinationPath = File.expand_path(destination.to_s)
+    sourcePath = File.expand_path(source.to_s)
+    return if $copiedExtraFiles[destinationPath] == sourcePath
+    FileUtils.mkdir_p(File.dirname(destinationPath))
+    FileUtils.cp sourcePath, destinationPath
+    $copiedExtraFiles[destinationPath] = sourcePath
+end
+
 def prepareExtraRelativeFilesWithBaseDirectory(extraFiles, destination, baseDirectory)
     Dir.chdir($outputDir) {
         extraFiles.each {
             | file |
-            dest = destination + file
-            FileUtils.mkdir_p(dest.dirname)
-            FileUtils.cp baseDirectory + file, dest
+            copyExtraFile(baseDirectory + file, destination + file)
         }
     }
 end
@@ -2418,9 +2427,7 @@ def prepareExtraAbsoluteFiles(absoluteBase, extraFiles)
         collectionBaseDir = baseDirForCollection($collectionName)
         extraFiles.each {
             | file |
-            destination = collectionBaseDir + file
-            FileUtils.mkdir_p destination.dirname unless destination.directory?
-            FileUtils.cp absoluteBase + file, destination
+            copyExtraFile(absoluteBase + file, collectionBaseDir + file)
         }
     }
 end
@@ -2596,6 +2603,7 @@ def simplifyCollectionName(collectionPath)
 end
 
 def prepareCollection(name)
+    $copiedExtraFiles = {}
     FileUtils.mkdir_p $outputDir + name
 
     absoluteCollection = $collection.realpath
