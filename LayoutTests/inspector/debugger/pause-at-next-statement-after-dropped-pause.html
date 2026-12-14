@@ -25,21 +25,19 @@ function test()
         InspectorProtocol.sendCommand("Debugger.resume", {});
     };
 
-    // The pause is deferred past the blackboxed script, and the debugger drops it at the breakpoint with a false
-    // condition in pageFunction.
-    // FIXME: <https://webkit.org/b/332051> The debugger should pause in pageFunction, which is not blackboxed.
-    async function dropPendingPause() {
+    // The pause deferred past the blackboxed script lands in pageFunction, whose breakpoint has a false condition.
+    async function pauseAfterBlackboxedScript() {
         pauseReasons = [];
 
         // Logging evaluates code in the page, which would take a pending pause.
         await InspectorProtocol.awaitCommand({method: "Debugger.pause", params: {}});
         await ProtocolTest.evaluateInPage(`pageFunction();\n//# sourceURL=${blackboxedURL}`);
-        ProtocolTest.expectEqual(pauseReasons.length, 0, "Should drop the pending pause at the breakpoint with a false condition after the blackboxed script.");
+        ProtocolTest.expectEqual(pauseReasons.join(), "BlackboxedScript", "Should pause in pageFunction after the blackboxed script, as the breakpoint with a false condition does not pause.");
     }
 
     suite.addTestCase({
         name: "Debugger.PauseAtNextStatement.AfterDroppedPause.BreakpointAfterBlackboxedScript",
-        description: "Debugger.pause should pause after the debugger dropped a pending pause at a breakpoint that does not pause after a blackboxed script.",
+        description: "Debugger.pause should pause again after it paused past a breakpoint that does not pause after a blackboxed script.",
         async test() {
             await InspectorProtocol.awaitCommand({method: "Debugger.enable", params: {}});
             await InspectorProtocol.awaitCommand({method: "Debugger.setBreakpointsActive", params: {active: true}});
@@ -47,7 +45,7 @@ function test()
             await InspectorProtocol.awaitCommand({method: "Debugger.setBreakpointByUrl", params: {url: "PageFunction.js", lineNumber: 1, options: {condition: "false"}}});
             await ProtocolTest.evaluateInPage("createPageFunction()");
 
-            await dropPendingPause();
+            await pauseAfterBlackboxedScript();
 
             pauseReasons = [];
             await InspectorProtocol.awaitCommand({method: "Debugger.pause", params: {}});
@@ -58,12 +56,12 @@ function test()
 
     suite.addTestCase({
         name: "Debugger.PauseAtNextStatement.AfterDroppedPause.LineBreakpointAfterDroppedPause",
-        description: "A line breakpoint after the debugger dropped a pending pause should be reported as a breakpoint.",
+        description: "A line breakpoint after a pause that landed past a breakpoint that does not pause should be reported as a breakpoint.",
         async test() {
             await InspectorProtocol.awaitCommand({method: "Debugger.setBreakpointByUrl", params: {url: "OtherFunction.js", lineNumber: 1}});
             await ProtocolTest.evaluateInPage("createOtherFunction()");
 
-            await dropPendingPause();
+            await pauseAfterBlackboxedScript();
 
             pauseReasons = [];
             await ProtocolTest.evaluateInPage("otherFunction()");
@@ -73,9 +71,9 @@ function test()
 
     suite.addTestCase({
         name: "Debugger.PauseAtNextStatement.AfterDroppedPause.ResumeAfterDroppedPause",
-        description: "Debugger.resume should fail after the debugger dropped a pending pause, because nothing is pending.",
+        description: "Debugger.resume should fail after a pause that landed past a breakpoint that does not pause was resumed, because nothing is pending.",
         async test() {
-            await dropPendingPause();
+            await pauseAfterBlackboxedScript();
 
             let error = null;
             await InspectorProtocol.awaitCommand({method: "Debugger.resume", params: {}}).catch((e) => { error = e; });
@@ -88,6 +86,6 @@ function test()
 </script>
 </head>
 <body onload="runTest()">
-<p>Tests that pausing at the next statement works after the debugger dropped a pending pause.</p>
+<p>Tests that pausing at the next statement works after a pause landed past a breakpoint that does not pause.</p>
 </body>
 </html>

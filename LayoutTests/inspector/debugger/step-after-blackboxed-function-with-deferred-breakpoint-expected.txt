@@ -1,0 +1,14 @@
+Tests that a step that reaches code after a blackboxed function is not lost when a breakpoint deferred past the function does not pause.
+
+
+== Running test suite: Debugger.Step.AfterBlackboxedFunctionWithDeferredBreakpoint
+-- Running test setup.
+-- Running test case: Debugger.Step.AfterBlackboxedFunctionWithDeferredBreakpoint.StepInto
+PASS: Should pause at the statement after the call.
+-- Running test teardown.
+
+-- Running test setup.
+-- Running test case: Debugger.Step.AfterBlackboxedFunctionWithDeferredBreakpoint.StepOver
+PASS: Should pause at each statement, including the one after the call.
+-- Running test teardown.
+

@@ -372,6 +372,7 @@ private:
     unsigned m_lastExecutedLine;
     SourceID m_lastExecutedSourceID;
     bool m_afterBlackboxedScript { false };
+    bool m_isDeferredPauseRequested { false };
 
     class AbandonPauseInAwaitTimer final : public JSRunLoopTimer {
     public:

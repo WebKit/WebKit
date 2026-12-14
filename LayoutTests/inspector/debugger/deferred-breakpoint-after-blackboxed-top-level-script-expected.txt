@@ -1,0 +1,9 @@
+Tests a pause deferred past a blackboxed script that ends at the top level.
+
+
+== Running test suite: Debugger.DeferredBreakpoint.AfterBlackboxedTopLevelScript
+-- Running test setup.
+-- Running test case: Debugger.DeferredBreakpoint.AfterBlackboxedTopLevelScript.ConditionFalseInNextScript
+PASS: Should not pause in the next script.
+-- Running test teardown.
+

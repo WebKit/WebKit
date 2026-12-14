@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html>
+<head>
+<script src="../../http/tests/inspector/resources/protocol-test.js"></script>
+<script>
+function createBlackboxedFunction()
+{
+    eval("window.blackboxedFunction = function blackboxedFunction() {\n    window.blackboxedFunctionRan = true;\n};\n//# sourceURL=BlackboxedScript.js");
+}
+
+function callBlackboxedFunction()
+{
+    debugger;
+    blackboxedFunction();
+    window.afterBlackboxedCall = true;
+}
+
+function test()
+{
+    let suite = ProtocolTest.createAsyncSuite("Debugger.Step.AfterBlackboxedFunctionWithDeferredBreakpoint");
+
+    const blackboxedURL = "BlackboxedScript.js";
+
+    let pauses = [];
+    let pauseCommands = [];
+    InspectorProtocol.eventHandler["Debugger.paused"] = (messageObject) => {
+        let {reason, callFrames} = messageObject.params;
+        pauses.push({reason, line: callFrames[0].location.lineNumber});
+        InspectorProtocol.sendCommand(pauseCommands.shift() || "Debugger.resume", {});
+    };
+
+    function describePauses() {
+        return pauses.map((pause) => `${pause.reason} at line +${pause.line - pauses[0].line}`).join();
+    }
+
+    async function setUpDebugger() {
+        await InspectorProtocol.awaitCommand({method: "Debugger.enable", params: {}});
+        await InspectorProtocol.awaitCommand({method: "Debugger.setBreakpointsActive", params: {active: true}});
+        await InspectorProtocol.awaitCommand({method: "Debugger.setPauseOnDebuggerStatements", params: {enabled: true}});
+        await InspectorProtocol.awaitCommand({method: "Debugger.setBlackboxBreakpointEvaluations", params: {blackboxBreakpointEvaluations: true}});
+        await InspectorProtocol.awaitCommand({method: "Debugger.setShouldBlackboxURL", params: {url: blackboxedURL, shouldBlackbox: true}});
+    }
+
+    async function tearDownDebugger() {
+        await InspectorProtocol.awaitCommand({method: "Debugger.setShouldBlackboxURL", params: {url: blackboxedURL, shouldBlackbox: false}});
+        await InspectorProtocol.awaitCommand({method: "Debugger.setBlackboxBreakpointEvaluations", params: {blackboxBreakpointEvaluations: false}});
+        await InspectorProtocol.awaitCommand({method: "Debugger.setPauseOnDebuggerStatements", params: {enabled: false}});
+        await InspectorProtocol.awaitCommand({method: "Debugger.disable", params: {}});
+    }
+
+    async function setNonPausingBreakpoint() {
+        pauses = [];
+
+        let {breakpointId} = await InspectorProtocol.awaitCommand({method: "Debugger.setBreakpointByUrl", params: {url: blackboxedURL, lineNumber: 1, options: {condition: "false"}}});
+        return breakpointId;
+    }
+
+    async function removeBreakpoint(breakpointId) {
+        await InspectorProtocol.awaitCommand({method: "Debugger.removeBreakpoint", params: {breakpointId}});
+    }
+
+    suite.addTestCase({
+        name: "Debugger.Step.AfterBlackboxedFunctionWithDeferredBreakpoint.StepInto",
+        description: "Step Into a blackboxed function should pause at the next statement after it, also when a breakpoint deferred past the function does not pause.",
+        setup: setUpDebugger,
+        teardown: tearDownDebugger,
+        async test() {
+            let breakpointId = await setNonPausingBreakpoint();
+            await ProtocolTest.evaluateInPage("createBlackboxedFunction()");
+
+            pauseCommands = ["Debugger.stepInto", "Debugger.stepInto"];
+            await ProtocolTest.evaluateInPage("callBlackboxedFunction()");
+            ProtocolTest.expectEqual(describePauses(), "DebuggerStatement at line +0,other at line +1,BlackboxedScript at line +2", "Should pause at the statement after the call.");
+
+            await removeBreakpoint(breakpointId);
+        },
+    });
+
+    suite.addTestCase({
+        name: "Debugger.Step.AfterBlackboxedFunctionWithDeferredBreakpoint.StepOver",
+        description: "Step Over a call to a blackboxed function should pause at the next statement after it, also when a breakpoint deferred past the function does not pause.",
+        setup: setUpDebugger,
+        teardown: tearDownDebugger,
+        async test() {
+            let breakpointId = await setNonPausingBreakpoint();
+            await ProtocolTest.evaluateInPage("createBlackboxedFunction()");
+
+            pauseCommands = ["Debugger.stepOver", "Debugger.stepOver"];
+            await ProtocolTest.evaluateInPage("callBlackboxedFunction()");
+            ProtocolTest.expectEqual(pauses.map((pause) => `line +${pause.line - pauses[0].line}`).join(), "line +0,line +1,line +2", "Should pause at each statement, including the one after the call.");
+
+            await removeBreakpoint(breakpointId);
+        },
+    });
+
+    suite.runTestCasesAndFinish();
+}
+</script>
+</head>
+<body onload="runTest()">
+<p>Tests that a step that reaches code after a blackboxed function is not lost when a breakpoint deferred past the function does not pause.</p>
+</body>
+</html>
