@@ -26,13 +26,13 @@
 import Foundation
 
 @available(anyAppleOSAndDownlevels 26.0, *)
-@_spi_available(watchOSAndOpenSourceTBA, *)
-@_spi_available(tvOSAndOpenSourceTBA, *)
+@_spi_available(watchOSAndOpenSource 27.3, *)
+@_spi_available(tvOSAndOpenSource 27.3, *)
 extension WebPage {
     /// A particular state that occurs during the progression of a navigation.
     @available(anyAppleOSAndDownlevels 26.0, *)
-    @_spi_available(watchOSAndOpenSourceTBA, *)
-    @_spi_available(tvOSAndOpenSourceTBA, *)
+    @_spi_available(watchOSAndOpenSource 27.3, *)
+    @_spi_available(tvOSAndOpenSource 27.3, *)
     public enum NavigationEvent: Hashable, Sendable {
         /// This event occurs when the page receives provisional approval to process a navigation request,
         /// but before it receives a response to that request.
@@ -52,8 +52,8 @@ extension WebPage {
 
     /// A specific error that caused a navigation to fail.
     @available(anyAppleOSAndDownlevels 26.0, *)
-    @_spi_available(watchOSAndOpenSourceTBA, *)
-    @_spi_available(tvOSAndOpenSourceTBA, *)
+    @_spi_available(watchOSAndOpenSource 27.3, *)
+    @_spi_available(tvOSAndOpenSource 27.3, *)
     public enum NavigationError: Error {
         /// An error occurred during the early navigation process.
         case failedProvisionalNavigation(any Error)

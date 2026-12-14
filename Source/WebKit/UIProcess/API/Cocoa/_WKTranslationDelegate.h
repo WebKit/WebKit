@@ -45,7 +45,7 @@ NS_ASSUME_NONNULL_BEGIN
  internal timeout, the original strings are announced instead so that a slow or unavailable
  translation service can never silently drop an accessibility announcement.
  */
-- (void)_webView:(WKWebView *)webView translateAccessibilityAnnouncementStrings:(NSArray<NSString *> *)strings targetLocaleIdentifier:(NSString *)targetLocaleIdentifier completionHandler:(void (^)(NSArray<NSString *> * _Nullable translatedStrings))completionHandler WK_API_AVAILABLE(macos(WK_MAC_TBA), ios(WK_IOS_TBA), visionos(WK_XROS_TBA));
+- (void)_webView:(WKWebView *)webView translateAccessibilityAnnouncementStrings:(NSArray<NSString *> *)strings targetLocaleIdentifier:(NSString *)targetLocaleIdentifier completionHandler:(void (^)(NSArray<NSString *> * _Nullable translatedStrings))completionHandler WK_API_AVAILABLE(macos(27.3), ios(27.3), visionos(27.3));
 
 @end
 
