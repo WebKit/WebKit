@@ -882,18 +882,6 @@ jobs:
           if-no-files-found: warn
           retention-days: 7
 
-          set -euo pipefail
-          python3 Tools/wiiu/build_gx2_objects.py \
-            --workspace "$GITHUB_WORKSPACE" \
-            --build-dir "$GITHUB_WORKSPACE/build"
-
-      - name: Upload GX2 cross-compile diagnostics
-        uses: actions/upload-artifact@v7
-        with:
-          name: gx2-driver-crosscompile-diagnostics
-          path: gx2-driver-crosscompile.log
-          if-no-files-found: warn
-          retention-days: 7
 
       # LLInt's generated assembly and offset-extractor objects depend on the
       # current JSC sources, compile flags and PPC compiler. Restore them before
