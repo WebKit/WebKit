@@ -55,6 +55,7 @@ private:
     void didContinue(JSC::JSGlobalObject*) final;
     void runEventLoopWhilePaused() final;
     bool isPauseBlockedByAnotherDebugger() const final;
+    bool sharesSteppingWithOtherDebuggers() const final { return true; }
     bool isContentScript(JSC::JSGlobalObject*) const final;
     bool isInternalScript(JSC::JSGlobalObject*) const final;
     URL sourceURLBase(JSC::JSGlobalObject*) const final;

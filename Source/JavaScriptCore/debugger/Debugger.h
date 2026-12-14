@@ -240,6 +240,7 @@ public:
         virtual void breakpointActionSound(BreakpointActionID) { }
         virtual void breakpointActionProbe(JSGlobalObject*, BreakpointActionID, unsigned /* batchId */, unsigned /* sampleId */, JSValue /* result */) { }
         virtual void didDropPauseAtNextOpportunity() { }
+        virtual void didStepEndInAnotherDebugger() { }
     };
 
     JS_EXPORT_PRIVATE void addObserver(Observer&);
@@ -287,6 +288,9 @@ protected:
 
     virtual bool isPauseBlockedByAnotherDebugger() const { return false; }
 
+    // True if a step carries on into the code of the other debuggers of the VM that return true too, as when one debugger covers all the code.
+    virtual bool sharesSteppingWithOtherDebuggers() const { return false; }
+
     virtual bool isContentScript(JSGlobalObject*) const { return false; }
     virtual bool isInternalScript(JSGlobalObject*) const { return false; }
 
@@ -325,6 +329,13 @@ private:
     NODELETE void resetEventualPauseState();
     void resetAsyncPauseState();
 
+    Debugger* debuggerSharingSteppingWithCodeOf(CallFrame*) const;
+    bool handOffStepOut(CallFrame* callerFrame, bool pauseAtNextExpression);
+    void followStepInto();
+    void followStepOut(CallFrame* callerFrame, bool pauseAtNextExpression);
+    void stepEndedInAnotherDebugger();
+    void endStepsOfOtherDebuggers();
+
     enum SteppingMode {
         SteppingModeDisabled,
         SteppingModeEnabled
@@ -354,6 +365,7 @@ private:
     bool m_blackboxBreakpointEvaluations : 1;
 
     bool m_pauseAtNextOpportunity : 1;
+    bool m_pauseAtNextOpportunityIsStep : 1;
     bool m_pauseOnStepNext : 1;
     bool m_pauseOnStepOut : 1;
     bool m_pastFirstExpressionInStatement : 1;
