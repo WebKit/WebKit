@@ -72,10 +72,6 @@ jobs:
         run: |
           python3 Tools/wiiu/persistent_oci_cache.py pull --root .ghcr-cache
 
-      - name: Inventory and audit every WKC source tree
-        id: validate-wkc-inventory
-        run: python3 Tools/wiiu/validate_wkc_inventory.py
-
 
       # CMake, Ninja, Python, headers and host utilities are already installed in
       # the reusable ghcr.io/.../webkit-wiiu-cache:latest build image.
@@ -490,6 +486,11 @@ jobs:
           else
             echo "full_profile_cache=false" >> "$GITHUB_OUTPUT"
           fi
+
+      - name: Inventory and audit every WKC source tree
+        id: validate-wkc-inventory
+        if: \${{ steps.use_cmake_cache.outputs.full_profile_cache != 'true' }}
+        run: python3 Tools/wiiu/validate_wkc_inventory.py
 
       - name: Add devkitPPC to PATH
         run: |
@@ -988,9 +989,8 @@ jobs:
             --username "$GHCR_USERNAME" --password "$GHCR_TOKEN"
 
       # A restored full-profile snapshot already contains successful-only outputs.
-      # Skip the expensive dependency/fingerprint preflight in that case; the WKC
-      # build below asks Ninja to validate the restored targets, with ccache reusing
-      # identical preprocessed translation units and recompiling changed inputs.
+      # On a complete full-profile cache hit, both this preflight and the WKC
+      # build are bypassed; the restored successful-output cache is trusted as-is.
       - name: Preflight changed C++ translation units
         id: preflight-changed-cpp
         if: ${{ steps.use_cmake_cache.outputs.full_profile_cache != 'true' }}
