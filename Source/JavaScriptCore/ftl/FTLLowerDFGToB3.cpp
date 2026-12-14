@@ -3371,10 +3371,12 @@ private:
                         LBasicBlock negativeNumerator = m_out.newBlock();
                         LBasicBlock continuation = m_out.newBlock();
 
-                        m_out.branch(m_out.lessThan(numerator, m_out.int32Zero), unsure(negativeNumerator), unsure(continuation));
+                        m_out.branch(m_out.lessThan(numerator, m_out.int32Zero), rarely(negativeNumerator), usually(continuation));
 
+                        // The remainder is zero exactly when the low bits of the numerator are.
+                        // Intentionally not using result as its result is harder to know by the compiler.
                         LBasicBlock lastNext = m_out.appendTo(negativeNumerator, continuation);
-                        speculate(NegativeZero, noValue(), nullptr, m_out.isZero32(result));
+                        speculate(NegativeZero, noValue(), nullptr, m_out.isZero32(m_out.bitAnd(numerator, m_out.constInt32(divisor - 1))));
                         m_out.jump(continuation);
 
                         m_out.appendTo(continuation, lastNext);
