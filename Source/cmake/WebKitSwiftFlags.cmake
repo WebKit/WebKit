@@ -152,7 +152,6 @@ set(WEBKIT_SWIFT_FATAL_DIAGNOSTIC_FLAGS
     "-Werror NoUsage"
     "-Werror NoUseUnstructuredThrowingTask"
     "-Werror OptionObsoletedByModuleSelectors"
-    "-Werror UnavailableOverride"
     "-Werror UnnecessaryEffectMarker"
     "-Werror UselessConditionalStatement"
     ${WEBKIT_SWIFT_MEMORY_SAFETY_ERROR_FLAGS}
@@ -241,6 +240,7 @@ function(webkit_add_swift_compiler_version_options)
     if (CMAKE_Swift_COMPILER_VERSION VERSION_GREATER_EQUAL 6.5)
         webkit_add_swift_options(
             "-Werror PublicImportOfProjectInternalModule"
+            "-Werror UnavailableOverride"
             "-Werror UnstableGlobalActorShared"
         )
     endif ()
