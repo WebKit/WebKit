@@ -61,14 +61,6 @@ selectors = [
     { name = "_htmlDocumentFragmentString:documentAttributes:subresources:", class = "?" },
 ]
 symbols = [
-    "CTFontCreateForCharactersWithLanguageAndOption",
-    "CTFontDescriptorCreateForCSSFamily",
-    "CTFontDescriptorCreateWithAttributesAndOptions",
-    "CTFontDescriptorGetOptions",
-    "CTFontGetAccessibilityBoldWeightOfWeight",
-    "FPFontCopyPostScriptName",
-    "FPFontCopySFNTData",
-    "FPFontCreateFontsFromData",
     "SecCertificateGetSignatureHashAlgorithm",
     "SecTrustDeserialize",
     "SecTrustSerialize",

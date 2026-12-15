@@ -2584,3 +2584,12 @@ request = "rdar://194647690"
 selectors = [
     { name = "currentState", class = "CATransaction" },
 ]
+
+# Used to identify system UI fonts when sending autocorrection fonts over IPC.
+# Public API can replace it: system UI font names begin with ".".
+[[temporary-usage]]
+request = "rdar://194460435"
+cleanup = "rdar://194460440"
+selectors = [
+    { name = "isSystemFont", class = "?" },
+]

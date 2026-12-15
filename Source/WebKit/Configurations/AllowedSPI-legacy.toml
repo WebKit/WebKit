@@ -59,7 +59,6 @@ classes = [
 selectors = [
     { name = "createIdentityFromEndpoint:error:", class = "?" },
     { name = "initWithIdentity:", class = "?" },
-    { name = "isSystemFont", class = "?" },
     ]
 symbols = [
     "SecAccessControlCopyData",

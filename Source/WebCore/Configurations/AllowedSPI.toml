@@ -19,10 +19,12 @@ symbols = [
     "CTTypesetterCreateWithUniCharProviderAndOptions",
 ]
 
-# CoreText SPI used for system UI fonts, Dynamic Type text styles and font
-# identification. Public API can replace it: CTFontCreateUIFontForLanguage,
-# UIFontDescriptor / UIFont text style API, font names (system UI fonts begin
-# with "."), CTFontDescriptorCreateWithNameAndSize and CTFontCopyTable.
+# CoreText SPI used for system UI fonts, Dynamic Type text styles, the Bold Text
+# accessibility setting and font identification. Public API can replace it:
+# CTFontCreateUIFontForLanguage, UIFontDescriptor / UIFont text style API,
+# UIAccessibilityIsBoldTextEnabled() / UITraitCollection.legibilityWeight, font
+# names (system UI fonts begin with "."), CTFontDescriptorCreateWithNameAndSize
+# and CTFontCopyTable.
 [[temporary-usage]]
 request = "rdar://194460435"
 cleanup = "rdar://194460440"
@@ -33,19 +35,46 @@ symbols = [
     "CTFontDescriptorCreateWithTextStyleAndAttributes",
     "CTFontDescriptorGetTextStyleSize",
     "CTFontDescriptorIsSystemUIFont",
+    "CTFontGetAccessibilityBoldWeightOfWeight",
     "CTFontGetPhysicalSymbolicTraits",
     "CTFontIsAppleColorEmoji",
     "CTFontIsSystemUIFont",
 ]
 
-# Used to load web fonts with CoreText's memory-safe font parsing. Other engines
-# can use the public CTFontManagerCreateFontDescriptorFromData after sanitizing
-# web fonts themselves.
+# Used to load web fonts with CoreText's system or memory-safe font parser.
+# Other engines sanitize web fonts with their own sanitizer (Chromium and Firefox
+# use OTS) before loading them, so this hardening doesn't apply to them.
 [[not-web-essential]]
 request = "rdar://194460785"
 symbols = [
     "CTFontManagerCreateMemorySafeFontDescriptorFromData",
+    "FPFontCopyPostScriptName",
+    "FPFontCopySFNTData",
+    "FPFontCreateFontsFromData",
 ]
+
+# Used to serialize fonts and recreate them exactly in another process. Other
+# engines can use public CTFontDescriptorCopyAttributes /
+# CTFontDescriptorCreateWithAttributes or send the font data itself.
+[[equivalent-api]]
+request = "rdar://194854421"
+symbols = [
+    "CTFontDescriptorCreateWithAttributesAndOptions",
+    "CTFontDescriptorGetOptions",
+]
+
+# Used for font fallback. Other browsers can use public
+# CTFontCreateForStringWithLanguage and check kCTFontRegistrationScopeAttribute
+# to exclude user-installed fonts.
+[[equivalent-api]]
+request = "rdar://194854658"
+symbols = ["CTFontCreateForCharactersWithLanguageAndOption"]
+
+# Used to get the system's per-locale fonts for the CSS generic families. Other
+# engines choose their own default fonts for generic families.
+[[not-web-essential]]
+request = "rdar://194854777"
+symbols = ["CTFontDescriptorCreateForCSSFamily"]
 
 # DataDetectors is used to implement Apple-specific data detection features
 # (detected links in page content, their context menus and previews, telephone
