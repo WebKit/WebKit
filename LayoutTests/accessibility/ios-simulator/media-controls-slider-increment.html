@@ -1,0 +1,38 @@
+<!DOCTYPE HTML>
+<html>
+<head>
+<script src="../../resources/js-test.js"></script>
+</head>
+<body>
+
+<audio id="audio" controls></audio>
+
+<script>
+description("This tests that incrementing and decrementing the media controls time slider moves it by 5% of its range.");
+
+var audio = document.getElementById("audio");
+var input, scrubber;
+if (window.accessibilityController && window.internals) {
+    window.jsTestIsAsync = true;
+
+    audio.oncanplaythrough = async () => {
+        audio.oncanplaythrough = null;
+        await shouldBecomeEqual("!!internals.shadowRoot(audio).querySelector('.scrubber input')", "true");
+        input = internals.shadowRoot(audio).querySelector(".scrubber input");
+        input.id = "scrubber-input";
+        await shouldBecomeEqual("!!accessibilityController.accessibleElementById('scrubber-input')", "true");
+        scrubber = accessibilityController.accessibleElementById("scrubber-input");
+
+        scrubber.increment();
+        shouldBe("Math.round(input.value * 100)", "5");
+        scrubber.increment();
+        shouldBe("Math.round(input.value * 100)", "10");
+        scrubber.decrement();
+        shouldBe("Math.round(input.value * 100)", "5");
+        finishJSTest();
+    };
+    audio.src = "../../media/content/counting.mp4";
+}
+</script>
+</body>
+</html>

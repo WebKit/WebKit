@@ -1,0 +1,14 @@
+This tests that incrementing and decrementing the media controls time slider moves it by 5% of its range.
+
+On success, you will see a series of "PASS" messages, followed by "TEST COMPLETE".
+
+
+PASS !!internals.shadowRoot(audio).querySelector('.scrubber input') became true
+PASS !!accessibilityController.accessibleElementById('scrubber-input') became true
+PASS Math.round(input.value * 100) is 5
+PASS Math.round(input.value * 100) is 10
+PASS Math.round(input.value * 100) is 5
+PASS successfullyParsed is true
+
+TEST COMPLETE
+

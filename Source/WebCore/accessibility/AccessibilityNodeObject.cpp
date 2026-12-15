@@ -1832,6 +1832,19 @@ void AccessibilityNodeObject::alterRangeValue(StepAction stepAction)
     }
 #endif
 
+    if (RefPtr input = dynamicDowncast<HTMLInputElement>(*element); input && input->isRangeControl() && is<HTMLMediaElement>(input->shadowHost())) {
+        // Media control sliders use a tiny step for smooth dragging, so move them by 5% of their range instead.
+        float minValue = minValueForRange();
+        float maxValue = maxValueForRange();
+        float delta = (maxValue - minValue) * .05f;
+        float value = std::clamp(valueForRange() + (stepAction == StepAction::Increment ? delta : -delta), minValue, maxValue);
+        if (!input->setValueAsNumber(value, TextFieldEventBehavior::DispatchInputAndChangeEvent).hasException()) {
+            if (CheckedPtr cache = axObjectCache())
+                cache->postNotification(this, protect(document()), AXNotification::ValueChanged);
+        }
+        return;
+    }
+
     if (!getAttribute(stepAttr).isEmpty())
         changeValueByStep(stepAction);
     else
