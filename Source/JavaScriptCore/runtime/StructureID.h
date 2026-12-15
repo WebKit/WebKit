@@ -28,6 +28,7 @@
 #include <JavaScriptCore/JSCConfig.h>
 #include <JavaScriptCore/MarkedBlock.h>
 #include <compare>
+#include <wtf/HashFunctions.h>
 #include <wtf/HashTraits.h>
 
 namespace JSC {
@@ -118,7 +119,7 @@ ALWAYS_INLINE StructureID StructureID::encode(const Structure* structure)
 #endif
 
 struct StructureIDHash {
-    static unsigned hash(const StructureID& key) { return key.bits(); }
+    static unsigned hash(const StructureID& key) { return WTF::IntHash<uint32_t>::hash(key.bits() / MarkedBlock::atomSize); }
     static bool equal(const StructureID& a, const StructureID& b) { return a == b; }
     static constexpr bool safeToCompareToEmptyOrDeleted = true;
 };

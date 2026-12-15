@@ -1841,9 +1841,11 @@ public:
 
     unsigned hash() const
     {
-        // This really doesn't have to be that great.
-        return WTF::IntHash<int64_t>::hash(m_value) + m_kind + static_cast<unsigned>(m_offset)
-            + m_logScale + static_cast<unsigned>(m_extend);
+        uint64_t secondWord = static_cast<uint32_t>(m_offset)
+            | (static_cast<uint64_t>(m_kind) << 32)
+            | (static_cast<uint64_t>(m_logScale) << 40)
+            | (static_cast<uint64_t>(m_extend) << 48);
+        return WTF::IntHash<uint64_t>::hash(static_cast<uint64_t>(m_value) ^ std::rotl(secondWord, 19));
     }
 
 private:
