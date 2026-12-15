@@ -1,0 +1,22 @@
+This tests ChildNode's after function throws instead of corrupting the sibling chain when the node to insert is the parent itself.
+
+On success, you will see a series of "PASS" messages, followed by "TEST COMPLETE".
+
+
+PASS first.after(fragment) threw exception HierarchyRequestError: The operation would yield an incorrect node tree..
+PASS fragment.childNodes.length is 2
+PASS first.parentNode is fragment
+PASS second.parentNode is fragment
+PASS first.nextSibling is second
+PASS second.nextSibling is null
+
+Likewise for before() and for the ParentNode insertion methods:
+PASS second.before(fragment) threw exception HierarchyRequestError: The operation would yield an incorrect node tree..
+PASS fragment.append(fragment) threw exception HierarchyRequestError: The operation would yield an incorrect node tree..
+PASS fragment.prepend(fragment) threw exception HierarchyRequestError: The operation would yield an incorrect node tree..
+PASS fragment.replaceChildren(fragment) threw exception HierarchyRequestError: The operation would yield an incorrect node tree..
+PASS fragment.childNodes.length is 2
+PASS successfullyParsed is true
+
+TEST COMPLETE
+

@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html>
+<body>
+<script src="../../resources/js-test.js"></script>
+<script>
+
+description(`This tests ChildNode's after function throws instead of corrupting the sibling chain when the node to insert is the parent itself.`);
+
+const fragment = document.createDocumentFragment();
+const first = document.createElement('div');
+const second = document.createElement('div');
+fragment.append(first, second);
+
+// The fragment is both the argument and first's parent, so it is an inclusive ancestor of the
+// parent to insert into: https://dom.spec.whatwg.org/#concept-node-ensure-pre-insertion-validity
+shouldThrowErrorName('first.after(fragment)', 'HierarchyRequestError');
+shouldBe('fragment.childNodes.length', '2');
+shouldBe('first.parentNode', 'fragment');
+shouldBe('second.parentNode', 'fragment');
+shouldBe('first.nextSibling', 'second');
+shouldBe('second.nextSibling', 'null');
+
+debug('');
+debug('Likewise for before() and for the ParentNode insertion methods:');
+shouldThrowErrorName('second.before(fragment)', 'HierarchyRequestError');
+shouldThrowErrorName('fragment.append(fragment)', 'HierarchyRequestError');
+shouldThrowErrorName('fragment.prepend(fragment)', 'HierarchyRequestError');
+shouldThrowErrorName('fragment.replaceChildren(fragment)', 'HierarchyRequestError');
+shouldBe('fragment.childNodes.length', '2');
+
+</script>
+</body>
+</html>

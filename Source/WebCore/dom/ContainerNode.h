@@ -64,6 +64,8 @@ public:
     inline ContainerNode& rootNode() const; // Defined in ContainerNodeInlines.h
     ContainerNode& NODELETE traverseToRootNode() const;
 
+    ExceptionOr<NodeVector> convertNodesOrStringsIntoNodeVector(FixedVector<NodeOrString>&&);
+
     // These methods are only used during parsing.
     // They don't send DOM mutation events or handle reparenting.
     // However, arbitrary code may be run by beforeload handlers.
@@ -194,6 +196,8 @@ private:
     CheckedPtr<Node> m_firstChild;
     CheckedPtr<Node> m_lastChild;
 };
+
+bool containsIncludingHostElements(const Node& possibleAncestor, const Node& node);
 
 } // namespace WebCore
 
