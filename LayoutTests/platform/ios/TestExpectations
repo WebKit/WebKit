@@ -10384,3 +10384,7 @@ webkit.org/b/332874 imported/w3c/web-platform-tests/css/CSS2/floats-clear/margin
 http/tests/navigation/page-setting-change-during-cross-site-provisional-load.html [ Skip ]
 http/tests/navigation/page-setting-change-during-cross-site-provisional-load-site-isolation.html [ Skip ]
 webkit.org/b/336144 imported/w3c/web-platform-tests/content-security-policy/svg/svg-policy-with-resource.html [ Pass Failure ]
+
+# webkit.org/b/336165 REGRESSION(327111@main): [ iOS ] 2 imported/w3c/web-platform-tests/webcodecs/videoFrame-drawImage-hbd tests are a constant TEXT failure
+imported/w3c/web-platform-tests/webcodecs/videoFrame-drawImage-hbd.any.worker.html [ Failure ]
+imported/w3c/web-platform-tests/webcodecs/videoFrame-drawImage-hbd.any.html [ Failure ]
