@@ -14404,6 +14404,8 @@ auto ByteCodeParser::handleArraySort(Node* callee, Operand resultOperand, CallVa
         emitExitOK();
         keepUsesOfCurrentInstructionAlive(m_currentInstruction, m_currentIndex.checkpoint());
         Node* numericCmp = addToGraph(ToNumber, OpInfo(0), OpInfo(), get(tmpCmpResult));
+        if (m_inlineStackTop->m_exitProfile.hasExitSite(m_currentIndex, Overflow))
+            numericCmp->mergeFlags(NodeMayHaveDoubleResult);
         emitExitOK();
         Node* cmpIsNeg = addToGraph(CompareLess, Edge(numericCmp), Edge(jsConstant(jsNumber(0))));
         BranchData* branchData = m_graph.m_branchData.add();
