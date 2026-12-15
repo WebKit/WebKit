@@ -92,6 +92,9 @@ http/tests/site-isolation/magnify-gesture-over-cross-origin-pdf-iframe.html [ Sk
 # internal SDK builds. Re-enabled alongside the test above in the internal mac-wk2
 # expectations.
 http/tests/site-isolation/magnify-gesture-coordinates.html [ Skip ]
+# Wheel scrolling over a PDF in single page mode; enabled only on macOS (see platform/mac-wk2/TestExpectations).
+http/tests/site-isolation/scrolling/wheel-over-discrete-pdf-in-cross-origin-iframe.html [ Skip ]
+http/tests/site-isolation/scrolling/wheel-over-discrete-pdf-in-nested-same-origin-iframe.html [ Skip ]
 fast/viewport/ios [ Skip ]
 fast/quirks/ios [ Skip ]
 fast/visual-viewport/ios/ [ Skip ]
