@@ -123,10 +123,18 @@ CSSUnitValue::CSSUnitValue(double value, CSSUnitType unit)
 RefPtr<CSSUnitValue> CSSUnitValue::convertTo(CSSUnitType unit) const
 {
     // https://drafts.css-houdini.org/css-typed-om/#convert-a-cssunitvalue
+    if (unitEnum() == unit)
+        return create(m_value, unit);
+
     if (unitCategory(unitEnum()) != unitCategory(unit))
         return nullptr;
 
-    return create(m_value * conversionToCanonicalUnitsScaleFactor(unitEnum()).value_or(1) / conversionToCanonicalUnitsScaleFactor(unit).value_or(1), unit);
+    auto fromScaleFactor = conversionToCanonicalUnitsScaleFactor(unitEnum());
+    auto toScaleFactor = conversionToCanonicalUnitsScaleFactor(unit);
+    if (!fromScaleFactor || !toScaleFactor)
+        return nullptr;
+
+    return create(m_value * *fromScaleFactor / *toScaleFactor, unit);
 }
 
 auto CSSUnitValue::toSumValue() const -> std::optional<SumValue>
