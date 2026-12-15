@@ -105,6 +105,9 @@ public:
         LinearMediaKit,
         Mac,
         TVOS,
+#if HAVE(SWIFT_MEDIA_FRAMEWORK)
+        SwiftMedia,
+#endif
     };
     virtual Type type() const = 0;
 

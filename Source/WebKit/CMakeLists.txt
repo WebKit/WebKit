@@ -1012,6 +1012,8 @@ if (SWIFT_REQUIRED)
     endif ()
     if (APPLE)
         list(APPEND WebKit_SWIFT_INTEROP_SOURCES
+            Platform/cocoa/PlaybackSessionInterfaceSwiftMedia.mm
+
             UIProcess/API/ios/WKWebViewIOS.mm
             UIProcess/API/mac/WKWebViewMac.mm
 

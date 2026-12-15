@@ -1053,6 +1053,7 @@
 				WebCore/WritingModeTests.cpp,
 				WebCore/XRCompositionLayer.cpp,
 				WebCore/YouTubePluginReplacement.cpp,
+				WebKit/cocoa/SwiftMediaPlaybackSessionInterface.mm,
 				WebKit/DeviceIdHashSaltStorage.cpp,
 				WebKit/WKPage/AboutBlankLoad.cpp,
 				WebKit/WKPage/CanHandleRequest.cpp,

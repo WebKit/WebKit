@@ -346,6 +346,7 @@ list(APPEND TestWebKit_SOURCES
     Tests/WebCore/cocoa/ISOBMFFTrackInfoParserTests.cpp
     Tests/WebCore/cocoa/PlatformScreenTests.mm
 
+    Tests/WebKit/cocoa/SwiftMediaPlaybackSessionInterface.mm
     Tests/WebKit/DeviceIdHashSaltStorage.cpp
 
     Tests/WebKit/WKPage/DidRemoveFrameFromHiearchyInPageCache.cpp
