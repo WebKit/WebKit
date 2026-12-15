@@ -96,11 +96,6 @@ RenderLayerModelObject::~RenderLayerModelObject() = default;
 
 void RenderLayerModelObject::willBeDestroyed()
 {
-    if (isPositioned()) {
-        if (style().hasViewportConstrainedPosition())
-            protect(view().frameView())->removeViewportConstrainedObject(*this);
-    }
-
     destroyLayer();
 
     RenderElement::willBeDestroyed();

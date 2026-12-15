@@ -299,6 +299,9 @@ void RenderTreeBuilder::destroy(RenderObject& renderer, CanCollapseAnonymousBloc
             return;
         CheckedRef rendererToDelete = *toDestroy;
         if (protect(rendererToDelete->view().layoutContext())->addToDetachedRendererList(WTF::move(toDestroy))) {
+            // As RenderObject::destroy() does.
+            if (CheckedPtr element = dynamicDowncast<RenderElement>(rendererToDelete))
+                element->clearViewRegistrations();
             rendererToDelete->willBeDestroyed();
             rendererToDelete->setIsBeingDestroyed();
             rendererToDelete->weakPtrFactory().revokeAll();

@@ -1053,15 +1053,52 @@ inline void RenderElement::clearSubtreeLayoutRootIfNeeded() const
     view().frameView().layoutContext().clearSubtreeLayoutRoot();
 }
 
+void RenderElement::clearViewRegistrations()
+{
+    CheckedRef style = this->style();
+    CheckedRef renderView = view();
+
+    if (Style::hasImageWithAttachment(style->backgroundLayers(), FillAttachment::FixedBackground) && !pageSettings().fixedBackgroundsPaintRelativeToDocument)
+        protect(renderView->frameView())->removeSlowRepaintObject(*this);
+
+    if (CheckedPtr layerModelObject = dynamicDowncast<RenderLayerModelObject>(*this); layerModelObject && layerModelObject->isPositioned() && style->hasViewportConstrainedPosition())
+        protect(renderView->frameView())->removeViewportConstrainedObject(*layerModelObject);
+
+    // A renderer destroyed before its first style, see RenderTreeUpdater::createRenderer(), never registered, so its counts
+    // must not be decremented.
+    if (!hasInitializedStyle())
+        return;
+
+    if (style->hasOutline())
+        renderView->decrementRendersWithOutline();
+    if (style->filter().hasFilterThatMovesPixels())
+        renderView->decrementRenderersWithPixelMovingFilter();
+    if (style->pageName().isCustomIdent())
+        renderView->frameView().layoutContext().decrementRenderersWithNamedPage();
+
+    CheckedPtr box = dynamicDowncast<RenderBox>(*this);
+    if (!box)
+        return;
+    if (!style->scrollSnapAlign().isNone())
+        renderView->unregisterBoxWithScrollSnapPositions(*box);
+    if (style->containerType().hasSizeContainment())
+        renderView->unregisterContainerQueryBox(*box);
+    if (style->containerType().hasScrollState())
+        renderView->unregisterScrollStateQueryBox(*box);
+    if (!style->anchorNames().isNone())
+        renderView->unregisterAnchor(*box);
+    if (!style->positionTryFallbacks().isNone())
+        renderView->unregisterPositionTryBox(*box);
+    if (Style::AnchorPositionEvaluator::isAnchorPositioned(style))
+        protect(box->layoutContext())->unregisterAnchorScrollAdjusterFor(*box);
+}
+
 void RenderElement::willBeDestroyed()
 {
 #if ENABLE(CONTENT_CHANGE_OBSERVER)
     if (!renderTreeBeingDestroyed() && element())
         protect(protect(document())->contentChangeObserver())->rendererWillBeDestroyed(protect(*element()));
 #endif
-    if (Style::hasImageWithAttachment(style().backgroundLayers(), FillAttachment::FixedBackground) && !pageSettings().fixedBackgroundsPaintRelativeToDocument)
-        protect(view().frameView())->removeSlowRepaintObject(*this);
-
     unregisterForVisibleInViewportCallback();
 
     if (hasCounterNodeMap())
@@ -1083,15 +1120,6 @@ void RenderElement::willBeDestroyed()
     if (hasInitializedStyle()) {
         CheckedRef style = this->style();
         unregisterImages(style);
-
-        if (style->hasOutline())
-            view().decrementRendersWithOutline();
-
-        if (style->filter().hasFilterThatMovesPixels())
-            view().decrementRenderersWithPixelMovingFilter();
-
-        if (style->pageName().isCustomIdent())
-            view().frameView().layoutContext().decrementRenderersWithNamedPage();
 
         if (CheckedPtr firstLineStyle = style->pseudoElementStyle({ PseudoElementType::FirstLine }))
             unregisterImages(*firstLineStyle);

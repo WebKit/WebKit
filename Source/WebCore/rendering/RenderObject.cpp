@@ -2045,6 +2045,9 @@ void RenderObject::destroy()
 
     setIsBeingDestroyed();
 
+    // RenderTreeBuilder::destroy() does the same for a renderer whose destruction it delays.
+    if (CheckedPtr element = dynamicDowncast<RenderElement>(*this))
+        element->clearViewRegistrations();
     willBeDestroyed();
 
     if (auto* widgetRenderer = dynamicDowncast<RenderWidget>(*this)) {

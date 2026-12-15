@@ -1624,7 +1624,7 @@ void StyleChangeInvalidation::updateRegistrations(const Style::ComputedStyle* ol
         CheckedRef layoutContext = box->layoutContext();
         if (wasAnchorPositioned && !isAnchorPositioned) {
             // Only out-of-flow code manages these, so if we're changing we need to clear them.
-            // Keep this in sync with RenderBox::willBeDestroyed().
+            // Keep this in sync with RenderElement::clearViewRegistrations().
             layoutContext->unregisterAnchorScrollAdjusterFor(*box);
         }
         if ((box->layer() && m_diff == Style::DifferenceResult::Layout && box->hasNonVisibleOverflow()) || oldStyle->isOverflowVisible() != newStyle->isOverflowVisible())

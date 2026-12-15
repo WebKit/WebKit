@@ -199,22 +199,8 @@ void RenderBox::willBeDestroyed()
     if (frame().eventHandler().autoscrollRenderer() == this)
         protect(frame().eventHandler())->stopAutoscrollTimer(true);
 
-    if (hasInitializedStyle()) {
-        if (!style().scrollSnapAlign().isNone())
-            protect(view())->unregisterBoxWithScrollSnapPositions(*this);
-        if (style().containerType().hasSizeContainment())
-            protect(view())->unregisterContainerQueryBox(*this);
-        if (style().containerType().hasScrollState())
-            protect(view())->unregisterScrollStateQueryBox(*this);
-        if (!style().anchorNames().isNone())
-            protect(view())->unregisterAnchor(*this);
-        if (!style().positionTryFallbacks().isNone())
-            protect(view())->unregisterPositionTryBox(*this);
-        if (Style::AnchorPositionEvaluator::isAnchorPositioned(style())) // Keep this in sync with StyleChangeInvalidation::updateRegistrations().
-            protect(layoutContext())->unregisterAnchorScrollAdjusterFor(*this);
-        if (hasPotentiallyScrollableOverflow()) // Keep this in sync with AnchorScrollAdjuster::addSnapshot() calls.
-            protect(layoutContext())->removeScrollerFromAnchorScrollAdjusters(*this);
-    }
+    if (hasInitializedStyle() && hasPotentiallyScrollableOverflow()) // Keep this in sync with AnchorScrollAdjuster::addSnapshot() calls.
+        protect(layoutContext())->removeScrollerFromAnchorScrollAdjusters(*this);
 
 #if ENABLE(SPATIAL_PORTAL)
     if (hasInitializedStyle() && style().spatial() == SpatialType::Portal) {
