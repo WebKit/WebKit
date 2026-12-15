@@ -1,4 +1,4 @@
-Test that DOM breakpoints on nodes in a cross-origin iframe are removed when the iframe's document goes away.
+Test that DOM breakpoints on nodes in a cross-origin iframe detach when the iframe navigates away and restore when it reloads or returns to the same URL.
 
 
 
@@ -12,19 +12,64 @@ PASS: Frame document should be spliced under the iframe element.
 Adding "attribute-modified" DOM Breakpoint on #attribute-target...
 PASS: Breakpoint should be listed.
 Reloading the cross-origin iframe...
-PASS: Breakpoint should be removed.
-PASS: Breakpoint should have no node.
+PASS: Breakpoint should not be permanently removed.
+PASS: Breakpoint should detach while the frame reloads.
+PASS: Breakpoint should resolve to a new node.
+PASS: Breakpoint node should be from the reloaded document.
+PASS: Breakpoint should still be listed.
+PASS: Should pause exactly once.
+PASS: Should pause in the cross-origin frame target.
+PASS: Pause reason should be DOM.
+PASS: Pause type should be "attribute-modified".
+PASS: Pause nodeId should be the breakpoint node, in the frame target's id space.
+PASS: Pause should have no targetNodeId.
+PASS: Pause should not be for an insertion.
+PASS: Top call frame should be "modifyAttribute".
+PASS: Pause data should lead to the breakpoint.
+-- Running test teardown.
+
+-- Running test case: SiteIsolation.DOMDebugger.DOMBreakpoint.FrameNavigation.SameSiteDifferentURL
+Adding "attribute-modified" DOM Breakpoint on #attribute-target...
+PASS: Breakpoint should be listed.
+Navigating the iframe to a different URL on the same cross-origin site...
+PASS: Breakpoint should stay saved while detached.
+PASS: Breakpoint should be detached for the different URL.
 PASS: Breakpoint should not be listed.
-PASS: Should not pause in the reloaded document.
+PASS: Should not pause in the different URL.
+Navigating the iframe back to the original URL...
+PASS: Breakpoint should restore when returning to the original URL.
+PASS: Breakpoint should be listed again.
+PASS: Should pause exactly once.
+PASS: Should pause in the cross-origin frame target.
+PASS: Pause reason should be DOM.
+PASS: Pause type should be "attribute-modified".
+PASS: Pause nodeId should be the breakpoint node, in the frame target's id space.
+PASS: Pause should have no targetNodeId.
+PASS: Pause should not be for an insertion.
+PASS: Top call frame should be "modifyAttribute".
+PASS: Pause data should lead to the breakpoint.
 -- Running test teardown.
 
 -- Running test case: SiteIsolation.DOMDebugger.DOMBreakpoint.FrameNavigation.FrameTargetRemoved
 Adding "attribute-modified" DOM Breakpoint on #attribute-target...
 PASS: Breakpoint should be listed.
 Navigating the iframe to the main frame's site...
-PASS: Breakpoint should be removed.
+PASS: Breakpoint should stay saved while detached.
 PASS: Breakpoint should have no node.
 PASS: Breakpoint should not be listed.
 PASS: Should not pause in the new document.
+Navigating the iframe back to the cross-origin URL...
+PASS: Should get a new cross-origin frame target.
+PASS: Breakpoint should restore onto the new frame target.
+PASS: Breakpoint should be listed again.
+PASS: Should pause exactly once.
+PASS: Should pause in the cross-origin frame target.
+PASS: Pause reason should be DOM.
+PASS: Pause type should be "attribute-modified".
+PASS: Pause nodeId should be the breakpoint node, in the frame target's id space.
+PASS: Pause should have no targetNodeId.
+PASS: Pause should not be for an insertion.
+PASS: Top call frame should be "modifyAttribute".
+PASS: Pause data should lead to the breakpoint.
 -- Running test teardown.
 
