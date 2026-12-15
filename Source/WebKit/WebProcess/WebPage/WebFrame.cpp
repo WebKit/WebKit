@@ -136,6 +136,7 @@
 #include <WebCore/RenderView.h>
 #include <WebCore/ScriptController.h>
 #include <WebCore/SecurityOrigin.h>
+#include <WebCore/Settings.h>
 #include <WebCore/ShareableBitmap.h>
 #include <WebCore/ShareableBitmapHandle.h>
 #include <WebCore/SharedMemory.h>
@@ -1487,6 +1488,31 @@ String WebFrame::mimeTypeForResourceWithURL(const URL& url, ResourceType resourc
     return String();
 }
 
+#if PLATFORM(IOS_FAMILY)
+// The process of a cross-site iframe learns about viewport size changes only through the rect of its root frame,
+// so match WebPage::scheduleTextAutosizingResetAfterLayout() for the local frames rooted at that frame.
+static void scheduleTextAutosizingResetAfterLayout(LocalFrame& rootFrame)
+{
+    if (rootFrame.isMainFrame() || !rootFrame.isRootFrame())
+        return;
+
+    Ref settings = rootFrame.settings();
+    if (!settings->textAutosizingEnabled() || settings->textAutosizingUsesIdempotentMode())
+        return;
+
+    for (RefPtr<Frame> frame = &rootFrame; frame; frame = frame->tree().traverseNext(&rootFrame)) {
+        RefPtr localFrame = dynamicDowncast<LocalFrame>(*frame);
+        if (!localFrame || &localFrame->rootFrame() != &rootFrame)
+            continue;
+        RefPtr document = localFrame->document();
+        if (!document)
+            continue;
+        if (CheckedPtr renderView = document->renderView())
+            renderView->setTextAutosizingState(RenderView::TextAutosizingState::ResetScheduled);
+    }
+}
+#endif
+
 void WebFrame::updateFrameRectFromRemote(WebCore::IntRect newRect)
 {
     ASSERT(m_page->corePage()->settings().siteIsolationEnabled());
@@ -1517,6 +1543,10 @@ void WebFrame::updateLocalFrameRect(WebCore::LocalFrame& localFrame, WebCore::In
             if (!loadedWhileHidden)
                 frameView->primeResizeEventBaseline(loadedWhileHidden ? IntSize { } : newRect.size());
         }
+#if PLATFORM(IOS_FAMILY)
+        if (isInitialFrameRect == IsInitialFrameRect::No && oldRect.width() && oldRect.width() != newRect.width())
+            scheduleTextAutosizingResetAfterLayout(localFrame);
+#endif
 
         frameView->setFrameRect(newRect);
     }

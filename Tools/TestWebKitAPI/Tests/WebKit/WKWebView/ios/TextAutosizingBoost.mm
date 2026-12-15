@@ -34,6 +34,7 @@
 #import "InstanceMethodSwizzler.h"
 #import "UIKitSPIForTesting.h"
 #import <WebKit/WKFrameInfo.h>
+#import <WebKit/WKFrameInfoPrivate.h>
 #import <WebKit/WKPreferencesPrivate.h>
 #import <WebKit/WKPreferencesRef.h>
 #import <WebKit/WKWebViewPrivate.h>
@@ -117,6 +118,48 @@ TEST(TextAutosizingBoost, RotationDoesNotPersistAutosizedFontSize)
     [webView waitForNextPresentationUpdate];
 
     float narrowFontSize = [[webView objectByEvaluatingJavaScript:@"parseFloat(getComputedStyle(document.getElementById('top')).fontSize)"] floatValue];
+
+    EXPECT_GT(wideFontSize, 16.0);
+    EXPECT_EQ(16.0, narrowFontSize);
+}
+
+TEST(TextAutosizingBoost, RotationDoesNotPersistAutosizedFontSizeInCrossSiteIframe)
+{
+    using namespace TestWebKitAPI;
+    HTTPServer server({
+        { "/main"_s, { "<meta name='viewport' content='width=device-width'><body style='margin: 0'><iframe src='https://webkit.org/frame' style='border: 0; width: 100%; height: 300px'></iframe></body>"_s } },
+        { "/frame"_s, { "<body style='margin: 0'><span id='top'>Hello world</span><br><span>Goodbye world</span>"
+            "<script>document.body.style.width = '960px'; window.addEventListener('resize', () => document.body.style.removeProperty('width'));</script></body>"_s } },
+    }, HTTPServer::Protocol::HttpsProxy);
+
+    InstanceMethodSwizzler screenSizeSwizzler(UIScreen.class, @selector(_referenceBounds), reinterpret_cast<IMP>(mainScreenReferenceBoundsOverride));
+
+    CGSize wideSize { 960, 360 };
+    CGSize narrowSize { 320, 568 };
+
+    RetainPtr configuration = server.httpsProxyConfiguration();
+    WKPreferencesSetTextAutosizingEnabled((__bridge WKPreferencesRef)[configuration preferences], true);
+    WKPreferencesSetTextAutosizingUsesIdempotentMode((__bridge WKPreferencesRef)[configuration preferences], false);
+    auto [view, navigationDelegate] = siteIsolatedViewAndDelegate(configuration, CGRectMake(0, 0, wideSize.width, wideSize.height));
+    RetainPtr webView = view;
+    [webView loadRequest:[NSURLRequest requestWithURL:[NSURL URLWithString:@"https://example.com/main"]]];
+    [navigationDelegate waitForDidFinishNavigation];
+    [webView waitForNextPresentationUpdate];
+
+    RetainPtr<WKFrameInfo> iframe = [webView mainFrame].childFrames[0].info;
+    EXPECT_NE(iframe.get()._processIdentifier, [webView _webProcessIdentifier]);
+    float wideFontSize = [[webView objectByEvaluatingJavaScript:@"parseFloat(getComputedStyle(document.getElementById('top')).fontSize)" inFrame:iframe.get()] floatValue];
+
+    [webView _beginAnimatedResizeWithUpdates:^{
+        [webView setFrame:CGRectMake(0, 0, narrowSize.width, narrowSize.height)];
+    }];
+    [webView _endAnimatedResize];
+    [webView waitForNextPresentationUpdate];
+    EXPECT_TRUE(Util::waitFor([&] {
+        return [[webView objectByEvaluatingJavaScript:@"window.innerWidth === 320 && !document.body.style.width" inFrame:iframe.get()] boolValue];
+    }));
+
+    float narrowFontSize = [[webView objectByEvaluatingJavaScript:@"parseFloat(getComputedStyle(document.getElementById('top')).fontSize)" inFrame:iframe.get()] floatValue];
 
     EXPECT_GT(wideFontSize, 16.0);
     EXPECT_EQ(16.0, narrowFontSize);
