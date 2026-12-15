@@ -231,7 +231,7 @@ public:
     static void flexibleBoxRendererWrappedToNextLine(const RenderObject&, size_t lineStartItemIndex);
 
     static void willSendRequest(LocalFrame*, ResourceLoaderIdentifier, DocumentLoader*, ResourceRequest&, const ResourceResponse& redirectResponse, const CachedResource*, ResourceLoader*);
-    static void didLoadResourceFromMemoryCache(LocalFrame&, DocumentLoader*, CachedResource*, const URL&);
+    static void didLoadResourceFromMemoryCache(LocalFrame&, DocumentLoader*, CachedResource*, const ResourceRequest&);
     static void didReceiveResourceResponse(LocalFrame&, ResourceLoaderIdentifier, DocumentLoader*, const ResourceResponse&, ResourceLoader*);
     static void didReceiveThreadableLoaderResponse(Document&, DocumentThreadableLoader&, ResourceLoaderIdentifier);
     static void didReceiveData(LocalFrame*, ResourceLoaderIdentifier, const SharedBuffer*, int encodedDataLength);
@@ -492,7 +492,7 @@ private:
     static void willSendRequestImpl(InstrumentingAgents&, ResourceLoaderIdentifier, DocumentLoader*, ResourceRequest&, const ResourceResponse& redirectResponse, const CachedResource*, ResourceLoader*);
     static void willSendRequestOfTypeImpl(InstrumentingAgents&, ResourceLoaderIdentifier, DocumentLoader*, ResourceRequest&, Inspector::UncachedLoadType);
     static void markResourceAsCachedImpl(InstrumentingAgents&, ResourceLoaderIdentifier);
-    static void didLoadResourceFromMemoryCacheImpl(InstrumentingAgents&, DocumentLoader*, CachedResource*, const URL&);
+    static void didLoadResourceFromMemoryCacheImpl(InstrumentingAgents&, DocumentLoader*, CachedResource*, const ResourceRequest&);
     static void didReceiveResourceResponseImpl(InstrumentingAgents&, ResourceLoaderIdentifier, DocumentLoader*, const ResourceResponse&, ResourceLoader*);
     static void didReceiveThreadableLoaderResponseImpl(InstrumentingAgents&, DocumentThreadableLoader&, ResourceLoaderIdentifier);
     static void didReceiveDataImpl(InstrumentingAgents&, ResourceLoaderIdentifier, const SharedBuffer*, int encodedDataLength);
@@ -1205,10 +1205,10 @@ inline void InspectorInstrumentation::willSendRequestOfType(LocalFrame* frame, R
         willSendRequestOfTypeImpl(*agents, identifier, loader, request, loadType);
 }
 
-inline void InspectorInstrumentation::didLoadResourceFromMemoryCache(LocalFrame& frame, DocumentLoader* loader, CachedResource* resource, const URL& url)
+inline void InspectorInstrumentation::didLoadResourceFromMemoryCache(LocalFrame& frame, DocumentLoader* loader, CachedResource* resource, const ResourceRequest& request)
 {
     FAST_RETURN_IF_NO_FRONTENDS(void());
-    didLoadResourceFromMemoryCacheImpl(protect(instrumentingAgents(frame)), loader, resource, url);
+    didLoadResourceFromMemoryCacheImpl(protect(instrumentingAgents(frame)), loader, resource, request);
 }
 
 inline void InspectorInstrumentation::didReceiveResourceResponse(LocalFrame& frame, ResourceLoaderIdentifier identifier, DocumentLoader* loader, const ResourceResponse& response, ResourceLoader* resourceLoader)

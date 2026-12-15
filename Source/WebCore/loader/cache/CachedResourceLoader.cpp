@@ -84,6 +84,7 @@
 #include "RemoteFrame.h"
 #include "RenderElement.h"
 #include "ResourceLoadInfo.h"
+#include "ResourceRequest.h"
 #include "ResourceTiming.h"
 #include "SVGElementTypeHelpers.h"
 #include "ScriptController.h"
@@ -939,7 +940,7 @@ bool CachedResourceLoader::shouldContinueAfterNotifyingLoadedFromMemoryCache(con
     return !newRequest.isNull();
 }
 
-void CachedResourceLoader::notifyInspectorOfFragmentIdentifier(CachedResource& resource, const String& fragmentIdentifier)
+void CachedResourceLoader::notifyInspectorOfFragmentIdentifier(CachedResource& resource, const String& fragmentIdentifier, std::optional<int> inspectorInitiatorNodeIdentifier)
 {
     if (!InspectorInstrumentation::hasFrontends()) [[likely]]
         return;
@@ -949,18 +950,23 @@ void CachedResourceLoader::notifyInspectorOfFragmentIdentifier(CachedResource& r
     URL url = resource.url();
     url.setFragmentIdentifier(fragmentIdentifier);
 
+    // Carry the current load's initiator node, not that of the load that filled the cache.
+    ResourceRequest request { WTF::move(url) };
+    if (inspectorInitiatorNodeIdentifier)
+        request.setInspectorInitiatorNodeIdentifier(*inspectorInitiatorNodeIdentifier);
+
     if (resource.status() == CachedResource::Cached) {
         RefPtr frame = this->frame();
         RefPtr documentLoader = m_documentLoader;
         if (frame && documentLoader && documentLoader->haveToldClientAboutLoad(resource.url().string()))
-            InspectorInstrumentation::didLoadResourceFromMemoryCache(*frame, documentLoader.get(), &resource, url);
+            InspectorInstrumentation::didLoadResourceFromMemoryCache(*frame, documentLoader.get(), &resource, request);
         return;
     }
 
     if (!resource.isLoading() || !resource.loader())
         return;
 
-    resource.whenLoaded([weakThis = WeakPtr { *this }, protectedResource = Ref { resource }, url = WTF::move(url)] {
+    resource.whenLoaded([weakThis = WeakPtr { *this }, protectedResource = Ref { resource }, request = WTF::move(request)] {
         RefPtr protectedThis = weakThis;
         if (!protectedThis || protectedResource->errorOccurred() || protectedResource->loadFailedOrCanceled() || protectedResource->response().isNull())
             return;
@@ -970,7 +976,7 @@ void CachedResourceLoader::notifyInspectorOfFragmentIdentifier(CachedResource& r
         if (!frame || !documentLoader || frame->loader().documentLoader() != documentLoader)
             return;
 
-        InspectorInstrumentation::didLoadResourceFromMemoryCache(*frame, documentLoader.get(), protectedResource.ptr(), url);
+        InspectorInstrumentation::didLoadResourceFromMemoryCache(*frame, documentLoader.get(), protectedResource.ptr(), request);
     });
 }
 
@@ -1510,6 +1516,7 @@ ResourceErrorOr<Ref<CachedResource>> CachedResourceLoader::requestResource(Cache
     bool ignoreForRequestCount = request.ignoreForRequestCount();
     String fragmentIdentifier = request.fragmentIdentifier();
     bool hiddenFromInspector = request.resourceRequest().hiddenFromInspector();
+    auto inspectorInitiatorNodeIdentifier = request.resourceRequest().inspectorInitiatorNodeIdentifier();
     auto mayAddToMemoryCache = computeMayAddToMemoryCache(request, resource.get()) ? MayAddToMemoryCache::Yes : MayAddToMemoryCache::No;
     RevalidationPolicy policy = determineRevalidationPolicy(type, request, resource.get(), forPreload, imageLoading);
     switch (policy) {
@@ -1651,7 +1658,7 @@ ResourceErrorOr<Ref<CachedResource>> CachedResourceLoader::requestResource(Cache
     if (!fragmentIdentifier.isEmpty()) {
         bool isFirstFragmentIdentifier = m_documentResourceFragmentIdentifiers.add(resource->url().string(), fragmentIdentifier).isNewEntry;
         if (isFirstFragmentIdentifier && !isNewDocumentResource && policy == Use && !hiddenFromInspector)
-            notifyInspectorOfFragmentIdentifier(*resource, fragmentIdentifier);
+            notifyInspectorOfFragmentIdentifier(*resource, fragmentIdentifier, inspectorInitiatorNodeIdentifier);
     }
     frame->loader().client().didLoadFromRegistrableDomain(RegistrableDomain(resource->resourceRequest().url()));
     return resource.releaseNonNull();

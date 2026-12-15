@@ -66,6 +66,7 @@
 #include "Event.h"
 #include "EventListener.h"
 #include "EventNames.h"
+#include "Frame.h"
 #include "FrameDOMAgent.h"
 #include "FrameInlines.h"
 #include "FrameInspectorController.h"
@@ -2557,6 +2558,20 @@ Node* InspectorDOMAgent::innerParentNode(Node* node)
     return node->parentNode();
 }
 
+bool InspectorDOMAgent::isInLocalFrameTree(Node& node)
+{
+    for (RefPtr<Frame> frame = node.document().frame(); frame; frame = frame->tree().parent()) {
+        if (!is<LocalFrame>(*frame))
+            return false;
+    }
+    return true;
+}
+
+InspectorDOMAgent* InspectorDOMAgent::pageDOMAgentForNode(const InstrumentingAgents& instrumentingAgents, Node& node)
+{
+    return isInLocalFrameTree(node) ? instrumentingAgents.persistentDOMAgent() : nullptr;
+}
+
 void InspectorDOMAgent::didCommitLoad(Document* document)
 {
     if (m_nodeToFocus && &m_nodeToFocus->document() == document)
@@ -2603,7 +2618,7 @@ void InspectorDOMAgent::addEventListenersToNode(Node& node)
 {
 #if ENABLE(VIDEO)
     // FrameDOMAgent reports media events for nodes outside the local frame tree.
-    if (!InspectorMediaEventTracker::isInLocalFrameTree(node))
+    if (!isInLocalFrameTree(node))
         return;
     m_mediaEventTracker->addEventListenersToNode(node);
 #else
@@ -2615,7 +2630,7 @@ void InspectorDOMAgent::addEventListenersToNode(Node& node)
 Inspector::Protocol::DOM::NodeId InspectorDOMAgent::pushNodePathForMediaEvent(Node& node)
 {
     // The node may have been adopted out of the local frame tree after its listeners were added.
-    if (!InspectorMediaEventTracker::isInLocalFrameTree(node))
+    if (!isInLocalFrameTree(node))
         return 0;
     return pushNodePathToFrontend(&node);
 }

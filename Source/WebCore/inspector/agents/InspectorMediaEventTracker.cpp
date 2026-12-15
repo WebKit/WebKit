@@ -35,10 +35,8 @@
 #include "EventNames.h"
 #include "FrameDestructionObserverInlines.h"
 #include "FrameInlines.h"
-#include "FrameTree.h"
 #include "HTMLMediaElement.h"
 #include "HTMLVideoElement.h"
-#include "LocalFrame.h"
 #include "Node.h"
 #include "NodeDocument.h"
 #include "VideoPlaybackQuality.h"
@@ -107,15 +105,6 @@ InspectorMediaEventTracker::InspectorMediaEventTracker(Client& client)
 }
 
 InspectorMediaEventTracker::~InspectorMediaEventTracker() = default;
-
-bool InspectorMediaEventTracker::isInLocalFrameTree(Node& node)
-{
-    for (RefPtr<Frame> frame = node.document().frame(); frame; frame = frame->tree().parent()) {
-        if (!is<LocalFrame>(*frame))
-            return false;
-    }
-    return true;
-}
 
 void InspectorMediaEventTracker::addEventListenersToNode(Node& node)
 {

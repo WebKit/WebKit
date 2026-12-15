@@ -190,8 +190,13 @@ bool InspectorInstrumentation::isDebuggerPausedImpl(InstrumentingAgents& instrum
 
 int InspectorInstrumentation::identifierForNodeImpl(InstrumentingAgents& instrumentingAgents, Node& node)
 {
-    if (CheckedPtr domAgent = instrumentingAgents.persistentDOMAgent())
+    // ResourceUtilities::copyInitiatorData() relies on this choice of agent.
+    if (CheckedPtr domAgent = InspectorDOMAgent::pageDOMAgentForNode(instrumentingAgents, node))
         return domAgent->identifierForNode(node);
+    if (RefPtr frame = node.document().frame()) {
+        if (CheckedPtr frameDOMAgent = frame->inspectorController().instrumentingAgents().persistentFrameDOMAgent())
+            return frameDOMAgent->pushNodePathToFrontend(&node);
+    }
     return 0;
 }
 
@@ -1018,15 +1023,15 @@ void InspectorInstrumentation::willSendRequestOfTypeImpl(InstrumentingAgents& in
         domDebuggerAgent->willSendRequestOfType(protect(instrumentingAgents.enabledWebDebuggerAgent()), request);
 }
 
-void InspectorInstrumentation::didLoadResourceFromMemoryCacheImpl(InstrumentingAgents& instrumentingAgents, DocumentLoader* loader, CachedResource* cachedResource, const URL& url)
+void InspectorInstrumentation::didLoadResourceFromMemoryCacheImpl(InstrumentingAgents& instrumentingAgents, DocumentLoader* loader, CachedResource* cachedResource, const ResourceRequest& request)
 {
     if (!loader || !cachedResource)
         return;
 
     if (CheckedPtr networkAgent = instrumentingAgents.enabledNetworkAgent())
-        networkAgent->didLoadResourceFromMemoryCache(loader, *cachedResource, url);
+        networkAgent->didLoadResourceFromMemoryCache(loader, *cachedResource, request);
     if (CheckedPtr networkProxy = instrumentingAgents.enabledNetworkProxy())
-        networkProxy->didLoadResourceFromMemoryCache(loader, *cachedResource, url);
+        networkProxy->didLoadResourceFromMemoryCache(loader, *cachedResource, request);
 }
 
 static String networkRequestId(InstrumentingAgents& instrumentingAgents, ResourceLoaderIdentifier identifier)

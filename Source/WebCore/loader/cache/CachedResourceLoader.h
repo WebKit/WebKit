@@ -35,6 +35,7 @@
 #include <WebCore/MixedContentChecker.h>
 #include <WebCore/ResourceTimingInformation.h>
 #include <WebCore/Timer.h>
+#include <optional>
 #include <wtf/CheckedPtr.h>
 #include <wtf/HashMap.h>
 #include <wtf/OrderedHashSet.h>
@@ -204,7 +205,7 @@ private:
     Ref<CachedResource> updateCachedResourceWithCurrentRequest(const CachedResource&, CachedResourceRequest&&, PAL::SessionID, const CookieJar&, const Settings&);
 
     bool shouldContinueAfterNotifyingLoadedFromMemoryCache(const CachedResourceRequest&, CachedResource&, ResourceError&);
-    void notifyInspectorOfFragmentIdentifier(CachedResource&, const String& fragmentIdentifier);
+    void notifyInspectorOfFragmentIdentifier(CachedResource&, const String& fragmentIdentifier, std::optional<int> inspectorInitiatorNodeIdentifier);
     bool checkInsecureContent(CachedResource::Type, const URL&, MixedContentChecker::IsUpgradable, IPAddressSpace targetAddressSpace) const;
 
     void performPostLoadActions();

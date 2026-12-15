@@ -41,6 +41,7 @@
 #include "FormData.h"
 #include "FrameLoader.h"
 #include "HTTPHeaderMap.h"
+#include "InspectorDOMAgent.h"
 #include "InspectorResourceType.h"
 #include "InspectorThreadableLoaderClient.h"
 #include "InstrumentingAgents.h"
@@ -747,8 +748,17 @@ InitiatorData copyInitiatorData(Document* document, const ResourceRequest* resou
         data.parserLineNumber = protect(document->scriptableDocumentParser())->textPosition().m_line.oneBasedInt();
     }
 
-    if (resourceRequest && instrumentingAgents.persistentDOMAgent())
-        data.nodeId = resourceRequest->inspectorInitiatorNodeIdentifier();
+    // Loaders store the result of InspectorInstrumentation::identifierForNode() unchecked, so only trust it
+    // if an agent that could have issued it exists. The initiator node is in the loading document, so picking
+    // the agent the way that function does tells which id space the id is in.
+    if (resourceRequest) {
+        if (document ? InspectorDOMAgent::pageDOMAgentForNode(instrumentingAgents, *document) : instrumentingAgents.persistentDOMAgent())
+            data.nodeId = resourceRequest->inspectorInitiatorNodeIdentifier();
+        else if (instrumentingAgents.persistentFrameDOMAgent()) {
+            data.nodeId = resourceRequest->inspectorInitiatorNodeIdentifier();
+            data.nodeIdIsFromFrameTarget = true;
+        }
+    }
 
     return data;
 }
@@ -805,7 +815,7 @@ static Ref<Inspector::Protocol::Console::StackTrace> buildStackTraceObject(const
     return parentStackTraceObject.releaseNonNull();
 }
 
-Ref<Inspector::Protocol::Network::Initiator> buildInitiatorObject(const InitiatorData& data)
+Ref<Inspector::Protocol::Network::Initiator> buildInitiatorObject(const InitiatorData& data, const String& frameTargetId)
 {
     auto initiatorObject = Inspector::Protocol::Network::Initiator::create()
         .setType(toProtocol(data.type))
@@ -825,8 +835,14 @@ Ref<Inspector::Protocol::Network::Initiator> buildInitiatorObject(const Initiato
         break;
     }
 
-    if (data.nodeId)
-        initiatorObject->setNodeId(*data.nodeId);
+    if (data.nodeId) {
+        if (!data.nodeIdIsFromFrameTarget)
+            initiatorObject->setNodeId(*data.nodeId);
+        else if (!frameTargetId.isEmpty()) {
+            initiatorObject->setNodeId(*data.nodeId);
+            initiatorObject->setNodeTargetId(frameTargetId);
+        }
+    }
 
     return initiatorObject;
 }
