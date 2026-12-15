@@ -217,6 +217,13 @@ TEST(CoordinatedTileBuffer, UpdateDistance)
     EXPECT_EQ(buffer->completePainting(), 1u);
     EXPECT_EQ(buffer->paintingState(), CoordinatedTileBuffer::PaintingState::Complete);
 
+    // Visible -> Visible in a later rendering update keeps the rendering update ID that counted it as pending.
+    buffer = CoordinatedUnacceleratedTileBuffer::create({ 16, 16 }, CoordinatedTileBuffer::NoFlags, 0, CoordinatedTileBuffer::IsInScrollDirection::No, 1);
+    EXPECT_EQ(buffer->updatePriority(0, CoordinatedTileBuffer::IsInScrollDirection::Yes, 2), std::nullopt);
+    EXPECT_EQ(buffer->priority().renderingUpdateID, 1u);
+    EXPECT_EQ(buffer->beginPainting(), CoordinatedTileBuffer::BeginPaintingResult::Started);
+    EXPECT_EQ(buffer->completePainting(), 1u);
+
     // No change: PreRendered -> PreRendered.
     buffer = CoordinatedUnacceleratedTileBuffer::create({ 16, 16 }, CoordinatedTileBuffer::NoFlags, 2, CoordinatedTileBuffer::IsInScrollDirection::No, 1);
     EXPECT_EQ(buffer->distance(), 2u);

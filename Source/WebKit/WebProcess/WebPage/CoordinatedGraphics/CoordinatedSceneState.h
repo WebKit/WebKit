@@ -88,17 +88,15 @@ public:
 
     void invalidateCommittedLayers();
 
-    bool layersDidChange() const { return m_didChangeLayers; }
-
     void waitUntilPaintingFinished();
 
     void didChangeLayerPendingScrollingPosition(WebCore::CoordinatedPlatformLayer&);
 
-    void willPaintTile();
-    void didPaintTile();
+    void willPaintTile(uint64_t);
+    bool didPaintTile(uint64_t);
     ChangedPreRenderedTiles didPaintPreRenderedTile(WebCore::CoordinatedPlatformLayer&);
     ChangedPreRenderedTiles processLayersWithPreRenderedTiles(const Function<bool()>& shouldStopProcessingTiles);
-    unsigned pendingTiles() const { return m_pendingTiles.load(); }
+    bool hasPendingTiles(uint64_t) const;
 
 private:
     CoordinatedSceneState();
@@ -116,7 +114,12 @@ private:
     Vector<Ref<WebCore::CoordinatedPlatformLayer>> m_layersWithPendingScrollingPosition WTF_GUARDED_BY_LOCK(m_layersWithPendingScrollingPositionLock);
     Lock m_layersWithPreRenderedTilesLock;
     HashSet<Ref<WebCore::CoordinatedPlatformLayer>> m_layersWithPreRenderedTiles WTF_GUARDED_BY_LOCK(m_layersWithPreRenderedTilesLock);
-    std::atomic<unsigned> m_pendingTiles { 0 };
+    mutable Lock m_pendingTilesLock;
+    struct PendingTilesCounter {
+        uint64_t renderingUpdateID { 0 };
+        unsigned count { 0 };
+    };
+    Vector<PendingTilesCounter, 2> m_pendingTiles WTF_GUARDED_BY_LOCK(m_pendingTilesLock);
     Lock m_stateLock;
 };
 

@@ -99,8 +99,8 @@ private:
     void didApplyLayerScrollingPositions() override;
     RunLoop* compositingRunLoop() const override;
     int maxTextureSize() const override;
-    void willPaintTile() override;
-    void didPaintTile() override;
+    void willPaintTile(uint64_t) override;
+    void didPaintTile(uint64_t) override;
 #if USE(SKIA)
     void didPaintPreRenderedTile(WebCore::CoordinatedPlatformLayer&) override;
 #endif

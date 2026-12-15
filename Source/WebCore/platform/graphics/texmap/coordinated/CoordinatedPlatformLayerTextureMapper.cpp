@@ -921,7 +921,7 @@ void CoordinatedPlatformLayer::updateContents(bool affectedByTransformAnimation)
     }
 }
 
-void CoordinatedPlatformLayer::purgeBackingStores()
+void CoordinatedPlatformLayer::purgeBackingStores(std::optional<uint64_t>)
 {
     {
         Locker locker { m_lock };
@@ -974,18 +974,18 @@ int CoordinatedPlatformLayer::maxTextureSize() const
     return m_client ? m_client->maxTextureSize() : 0;
 }
 
-void CoordinatedPlatformLayer::willPaintTile()
+void CoordinatedPlatformLayer::willPaintTile(uint64_t renderingUpdateID)
 {
     ASSERT(isMainThread());
     ASSERT(m_client);
-    m_client->willPaintTile();
+    m_client->willPaintTile(renderingUpdateID);
 }
 
-void CoordinatedPlatformLayer::didPaintTile()
+void CoordinatedPlatformLayer::didPaintTile(uint64_t renderingUpdateID)
 {
     // Could be called from painting threads.
     if (m_client)
-        m_client->didPaintTile();
+        m_client->didPaintTile(renderingUpdateID);
 }
 
 void CoordinatedPlatformLayer::didPaintPreRenderedTile()

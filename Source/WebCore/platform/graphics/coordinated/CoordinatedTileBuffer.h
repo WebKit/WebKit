@@ -85,8 +85,9 @@ public:
     // Resets the tile rendering update ID and returns the previous value.
     std::optional<uint64_t> completePainting();
 
-    // Resets the tile rendering update ID and returns the previous value.
-    std::optional<uint64_t> cancelPainting();
+    // Cancels painting if pending, resets the tile rendering update ID and returns the previous value. If the
+    // current rendering update ID is given, a buffer required by a previous rendering update is left untouched.
+    std::optional<uint64_t> cancelPainting(std::optional<uint64_t> renderingUpdateID = std::nullopt);
 
     enum class IsInScrollDirection : bool { No, Yes };
 
@@ -101,6 +102,7 @@ public:
     unsigned distance() const;
 
     struct Priority {
+        std::optional<uint64_t> renderingUpdateID;
         unsigned distance { 0 };
         IsInScrollDirection isInScrollDirection { IsInScrollDirection::No };
     };

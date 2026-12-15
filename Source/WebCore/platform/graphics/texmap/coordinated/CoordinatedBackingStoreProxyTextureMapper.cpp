@@ -117,11 +117,9 @@ CoordinatedBackingStoreProxy::~CoordinatedBackingStoreProxy()
     ASSERT(!m_animatedBackingStoreClient);
 }
 
-void CoordinatedBackingStoreProxy::invalidate(CoordinatedPlatformLayer& layer)
+void CoordinatedBackingStoreProxy::invalidate(CoordinatedPlatformLayer&, std::optional<uint64_t>)
 {
     setAffectedByTransformAnimation(false);
-
-    UNUSED_PARAM(layer);
 }
 
 void CoordinatedBackingStoreProxy::setAffectedByTransformAnimation(bool affectedByTransformAnimation)

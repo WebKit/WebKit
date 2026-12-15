@@ -89,8 +89,8 @@ public:
         virtual void didApplyLayerScrollingPositions() = 0;
         virtual RunLoop* compositingRunLoop() const = 0;
         virtual int maxTextureSize() const = 0;
-        virtual void willPaintTile() = 0;
-        virtual void didPaintTile() = 0;
+        virtual void willPaintTile(uint64_t) = 0;
+        virtual void didPaintTile(uint64_t) = 0;
 #if USE(SKIA)
         virtual void didPaintPreRenderedTile(CoordinatedPlatformLayer&) = 0;
 #endif
@@ -260,8 +260,8 @@ public:
     RunLoop* compositingRunLoop() const;
     int maxTextureSize() const;
 
-    void willPaintTile();
-    void didPaintTile();
+    void willPaintTile(uint64_t);
+    void didPaintTile(uint64_t);
     void didPaintPreRenderedTile();
     void waitUntilPaintingFinished();
 
@@ -274,7 +274,7 @@ private:
     void notifyScrollingPositionChanged();
 
     bool needsBackingStore() const;
-    void purgeBackingStores();
+    void purgeBackingStores(std::optional<uint64_t> renderingUpdateID = std::nullopt);
 
 #if USE(TEXTURE_MAPPER)
     void flushCompositingStateOnTarget(const OptionSet<CompositionReason>&, TextureMapperLayer&);

@@ -187,8 +187,8 @@ private:
     void didApplyLayerScrollingPositions() final { }
     RunLoop* compositingRunLoop() const final { return nullptr; }
     int maxTextureSize() const final { return 4096; }
-    void willPaintTile() final { }
-    void didPaintTile() final { }
+    void willPaintTile(uint64_t) final { }
+    void didPaintTile(uint64_t) final { }
     void didPaintPreRenderedTile(CoordinatedPlatformLayer&) final { }
 
     std::unique_ptr<CoordinatedTileManager> m_tileManager;

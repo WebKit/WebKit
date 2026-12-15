@@ -109,11 +109,8 @@ CoordinatedTileManager::~CoordinatedTileManager()
     }();
 
     for (auto& task : tasks) {
-        if (auto tileRenderingUpdateID = task.buffer->cancelPainting()) {
-            // FIXME: pass tileRenderingUpdateID to didPaintTile() when we support starting next rendering
-            // update while waiting for previous composition.
-            task.layer->didPaintTile();
-        }
+        if (auto tileRenderingUpdateID = task.buffer->cancelPainting())
+            task.layer->didPaintTile(*tileRenderingUpdateID);
     }
 }
 
@@ -129,11 +126,11 @@ Ref<SkiaRecordingResult> CoordinatedTileManager::record(const GraphicsLayerCoord
 
 Ref<CoordinatedTileBuffer> CoordinatedTileManager::scheduleReplay(const GraphicsLayerCoordinated& layer, const Ref<SkiaRecordingResult>& recording, const IntRect& tileRect, const IntRect& dirtyRect, unsigned distance, bool isInScrollDirection)
 {
-    Ref buffer = [&] -> Ref<CoordinatedTileBuffer> {
-        std::optional<uint64_t> tileRenderingUpdateID;
-        if (!distance)
-            tileRenderingUpdateID = m_currentRenderingUpdate;
+    std::optional<uint64_t> tileRenderingUpdateID;
+    if (!distance)
+        tileRenderingUpdateID = m_currentRenderingUpdate;
 
+    Ref buffer = [&] -> Ref<CoordinatedTileBuffer> {
         auto flags = recording->contentsOpaque() ? CoordinatedTileBuffer::NoFlags : CoordinatedTileBuffer::SupportsAlpha;
         auto inScrollDirection = isInScrollDirection ? CoordinatedTileBuffer::IsInScrollDirection::Yes : CoordinatedTileBuffer::IsInScrollDirection::No;
         if (recording->renderingMode() == RenderingMode::Unaccelerated)
@@ -143,16 +140,13 @@ Ref<CoordinatedTileBuffer> CoordinatedTileManager::scheduleReplay(const Graphics
     }();
 
     Ref platformLayer = layer.coordinatedPlatformLayer();
-    if (!distance) {
-        // FIXME: pass m_currentRenderingUpdate to willPaintTile() when we support starting next rendering
-        // update while waiting for previous composition.
-        platformLayer->willPaintTile();
-    }
+    if (!distance)
+        platformLayer->willPaintTile(*tileRenderingUpdateID);
 
     WTFBeginSignpost(this, QueueTilePaintingTask);
     {
         Locker locker { m_paintingTaskQueueLock };
-        PaintingTaskPriority priority = { distance, isInScrollDirection, m_nextTaskSequence++ };
+        PaintingTaskPriority priority = { tileRenderingUpdateID, distance, isInScrollDirection, m_nextTaskSequence++ };
         size_t position = std::upper_bound(m_paintingTaskQueue.begin(), m_paintingTaskQueue.end(), priority, [](auto& priority, auto& task) {
             return priority < task.priority;
         }) - m_paintingTaskQueue.begin();
@@ -181,10 +175,8 @@ Ref<CoordinatedTileBuffer> CoordinatedTileManager::scheduleReplay(const Graphics
             break;
         }
 
-        // FIXME: pass tileRenderingUpdateID to didPaintTile() when we support starting next rendering
-        // update while waiting for previous composition.
         if (auto tileRenderingUpdateID = task->buffer->completePainting())
-            task->layer->didPaintTile();
+            task->layer->didPaintTile(*tileRenderingUpdateID);
         else
             task->layer->didPaintPreRenderedTile();
     });
@@ -206,6 +198,7 @@ void CoordinatedTileManager::didFinishRenderingUpdate()
             return true;
 
         auto bufferPriority = task.buffer->priority();
+        task.priority.renderingUpdateID = bufferPriority.renderingUpdateID;
         task.priority.distance = bufferPriority.distance;
         task.priority.isInScrollDirection = bufferPriority.isInScrollDirection == CoordinatedTileBuffer::IsInScrollDirection::Yes;
         return false;

@@ -90,6 +90,10 @@ private:
     struct PaintingTaskPriority {
         friend bool operator<(const PaintingTaskPriority& a, const PaintingTaskPriority& b)
         {
+            auto aRenderingUpdateID = a.renderingUpdateID.value_or(std::numeric_limits<uint64_t>::max());
+            auto bRenderingUpdateID = b.renderingUpdateID.value_or(std::numeric_limits<uint64_t>::max());
+            if (aRenderingUpdateID != bRenderingUpdateID)
+                return aRenderingUpdateID > bRenderingUpdateID;
             if (a.distance != b.distance)
                 return a.distance > b.distance;
             if (a.isInScrollDirection != b.isInScrollDirection)
@@ -97,6 +101,7 @@ private:
             return a.sequence > b.sequence;
         }
 
+        std::optional<uint64_t> renderingUpdateID;
         unsigned distance { 0 };
         bool isInScrollDirection { false };
         uint64_t sequence { 0 };

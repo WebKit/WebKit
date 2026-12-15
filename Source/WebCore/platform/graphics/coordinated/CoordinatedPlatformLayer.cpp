@@ -79,7 +79,7 @@ void CoordinatedPlatformLayer::setOwner(GraphicsLayerCoordinated* owner)
     if (m_owner)
         m_client->attachLayer(*this);
     else {
-        purgeBackingStores();
+        purgeBackingStores(tileManager().currentRenderingUpdate());
         m_client->detachLayer(*this);
     }
 }
@@ -988,7 +988,7 @@ void CoordinatedPlatformLayer::updateContents(bool affectedByTransformAnimation)
         }
     } else {
         if (m_backingStoreProxy) {
-            m_backingStoreProxy->invalidate(*this);
+            m_backingStoreProxy->invalidate(*this, tileManager().currentRenderingUpdate());
             m_backingStoreProxy = nullptr;
             addPendingChange(Change::BackingStore);
 
@@ -998,12 +998,12 @@ void CoordinatedPlatformLayer::updateContents(bool affectedByTransformAnimation)
     }
 }
 
-void CoordinatedPlatformLayer::purgeBackingStores()
+void CoordinatedPlatformLayer::purgeBackingStores(std::optional<uint64_t> renderingUpdateID)
 {
     assertIsMainThread();
 
     if (m_backingStoreProxy) {
-        m_backingStoreProxy->invalidate(*this);
+        m_backingStoreProxy->invalidate(*this, renderingUpdateID);
         m_backingStoreProxy = nullptr;
     }
     m_tilesUpdate = std::nullopt;
@@ -1052,18 +1052,18 @@ int CoordinatedPlatformLayer::maxTextureSize() const
     return m_client ? m_client->maxTextureSize() : 0;
 }
 
-void CoordinatedPlatformLayer::willPaintTile()
+void CoordinatedPlatformLayer::willPaintTile(uint64_t renderingUpdateID)
 {
     ASSERT(isMainThread());
     ASSERT(m_client);
-    m_client->willPaintTile();
+    m_client->willPaintTile(renderingUpdateID);
 }
 
-void CoordinatedPlatformLayer::didPaintTile()
+void CoordinatedPlatformLayer::didPaintTile(uint64_t renderingUpdateID)
 {
     // Could be called from painting threads.
     if (m_client)
-        m_client->didPaintTile();
+        m_client->didPaintTile(renderingUpdateID);
 }
 
 void CoordinatedPlatformLayer::didPaintPreRenderedTile()

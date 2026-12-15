@@ -249,10 +249,10 @@ void ThreadedCompositor::preferredBufferFormatsDidChange()
 void ThreadedCompositor::pendingTilesDidChange()
 {
     Locker locker { m_state.lock };
-    if (!m_state.isWaitingForTiles)
+    if (!m_state.isWaitingForTiles || !m_state.renderingUpdateID)
         return;
 
-    if (m_sceneState->pendingTiles())
+    if (m_sceneState->hasPendingTiles(*m_state.renderingUpdateID))
         return;
 
     m_state.isWaitingForTiles = false;
@@ -537,7 +537,7 @@ void ThreadedCompositor::requestCompositionForRenderingUpdate(uint64_t rendering
     m_state.renderingUpdateID = renderingUpdateID;
     ASSERT(!m_state.didCompositeRenderingUpdateFunction);
     m_state.didCompositeRenderingUpdateFunction = WTF::move(didCompositeFunction);
-    if (m_sceneState->pendingTiles())
+    if (m_sceneState->hasPendingTiles(renderingUpdateID))
         m_state.isWaitingForTiles = true;
     scheduleUpdateLocked();
 }

@@ -47,7 +47,7 @@ public:
     void setAffectedByTransformAnimation(bool);
     CoordinatedAnimatedBackingStoreClient* animatedBackingStoreClient() const { return m_animatedBackingStoreClient.get(); }
 
-    void invalidate(CoordinatedPlatformLayer&);
+    void invalidate(CoordinatedPlatformLayer&, std::optional<uint64_t> renderingUpdateID = std::nullopt);
 
     class Update {
         WTF_MAKE_NONCOPYABLE(Update);
@@ -163,7 +163,7 @@ private:
             priorityChanged = true;
         }
 
-        void cancelActiveBuffers(CoordinatedPlatformLayer&);
+        void cancelActiveBuffers(CoordinatedPlatformLayer&, std::optional<uint64_t> renderingUpdateID);
 #endif
 
         uint32_t id { 0 };

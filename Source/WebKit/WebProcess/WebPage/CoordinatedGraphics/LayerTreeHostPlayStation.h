@@ -137,8 +137,8 @@ private:
     void didApplyLayerScrollingPositions() override;
     RunLoop* compositingRunLoop() const override;
     int maxTextureSize() const override;
-    void willPaintTile() override { };
-    void didPaintTile() override { };
+    void willPaintTile(uint64_t) override { };
+    void didPaintTile(uint64_t) override { };
 
     // GraphicsLayerFactory
     Ref<WebCore::GraphicsLayer> createGraphicsLayer(WebCore::GraphicsLayer::Type, WebCore::GraphicsLayerClient&) override;
