@@ -33,15 +33,11 @@
 #import "MIMEType.h"
 #import "MediaPlayer.h"
 #import "MediaPlayerPrivateMediaSourceAVFObjC.h"
-#import <JavaScriptCore/RegularExpression.h>
-#import <wtf/NeverDestroyed.h>
 #import <wtf/TZoneMallocInlines.h>
 #import <wtf/text/StringToIntegerConversion.h>
 #import <wtf/text/StringView.h>
 
 #import "VideoToolboxSoftLink.h"
-
-using JSC::Yarr::RegularExpression;
 
 namespace WebCore {
 
@@ -49,17 +45,26 @@ WTF_MAKE_TZONE_ALLOCATED_IMPL(LegacyCDMPrivateAVFObjC);
 
 auto LegacyCDMPrivateAVFObjC::parseKeySystem(const String& keySystem) -> std::optional<KeySystemParameters>
 {
-    static NeverDestroyed<RegularExpression> keySystemRE("^com\\.apple\\.fps\\.[23]_\\d+(?:,\\d+)*$"_s, OptionSet<JSC::Yarr::Flags> { JSC::Yarr::Flags::IgnoreCase });
-
-    if (keySystemRE.get().match(keySystem) < 0)
+    // Format: com.apple.fps.<2|3>_<N>(,<N>)* where each N is a run of ASCII digits that fits in an int.
+    static constexpr auto keySystemPrefix = "com.apple.fps."_s;
+    StringView keySystemView { keySystem };
+    if (!startsWithIgnoringASCIICase(keySystemView, keySystemPrefix))
         return std::nullopt;
 
-    StringView keySystemView { keySystem };
+    auto version = keySystemView.substring(keySystemPrefix.length());
+    if (version.length() < 3 || (version[0] != '2' && version[0] != '3') || version[1] != '_')
+        return std::nullopt;
 
-    int cdmVersion = parseInteger<int>(keySystemView.substring(14, 1)).value();
+    int cdmVersion = version[0] - '0';
     Vector<int> protocolVersions;
-    for (auto protocolVersionString : keySystemView.substring(16).split(','))
-        protocolVersions.append(parseInteger<int>(protocolVersionString).value());
+    for (auto protocolVersionString : version.substring(2).splitAllowingEmptyEntries(',')) {
+        if (protocolVersionString.isEmpty() || !protocolVersionString.containsOnly<isASCIIDigit>())
+            return std::nullopt;
+        auto protocolVersion = parseInteger<int>(protocolVersionString);
+        if (!protocolVersion)
+            return std::nullopt;
+        protocolVersions.append(*protocolVersion);
+    }
     return { { cdmVersion, WTF::move(protocolVersions) } };
 }
 

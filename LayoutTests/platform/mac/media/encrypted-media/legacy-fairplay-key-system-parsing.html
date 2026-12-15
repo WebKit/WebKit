@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en">
+    <head>
+        <title>WebKitMediaKeys.isTypeSupported() parses FairPlay key systems</title>
+        <script src="../../../../media/video-test.js"></script>
+        <script>
+            function runTest() {
+                consoleWrite("Malformed FairPlay key systems are not supported.");
+                testExpected("WebKitMediaKeys.isTypeSupported('com.apple.fps.2_')", false);
+                testExpected("WebKitMediaKeys.isTypeSupported('com.apple.fps.2_1,')", false);
+                testExpected("WebKitMediaKeys.isTypeSupported('com.apple.fps.2_,1')", false);
+                testExpected("WebKitMediaKeys.isTypeSupported('com.apple.fps.4_1')", false);
+                testExpected("WebKitMediaKeys.isTypeSupported('com.apple.fps.2_1a')", false);
+                testExpected("WebKitMediaKeys.isTypeSupported('com.apple.fps.21')", false);
+                testExpected("WebKitMediaKeys.isTypeSupported('com.apple.fps.2_ 1')", false);
+                testExpected("WebKitMediaKeys.isTypeSupported('com\\x0Eapple\\x0Efps\\x0E2_1')", false);
+
+                consoleWrite("<br>Protocol versions that overflow an int are not supported.");
+                testExpected("WebKitMediaKeys.isTypeSupported('com.apple.fps.2_99999999999')", false);
+                testExpected("WebKitMediaKeys.isTypeSupported('com.apple.fps.3_1,99999999999')", false);
+
+                // FairPlay availability depends on the platform, so compare with the canonical key system of each version.
+                consoleWrite("<br>Well-formed key systems are supported exactly when the canonical one for their version is.");
+                testExpected("WebKitMediaKeys.isTypeSupported('COM.Apple.FPS.2_1') == WebKitMediaKeys.isTypeSupported('com.apple.fps.2_0')", true);
+                testExpected("WebKitMediaKeys.isTypeSupported('com.apple.fps.2_1,2,3') == WebKitMediaKeys.isTypeSupported('com.apple.fps.2_0')", true);
+                testExpected("WebKitMediaKeys.isTypeSupported('com.apple.fps.2_007') == WebKitMediaKeys.isTypeSupported('com.apple.fps.2_0')", true);
+                testExpected("WebKitMediaKeys.isTypeSupported('com.apple.fps.3_1,2') == WebKitMediaKeys.isTypeSupported('com.apple.fps.3_0')", true);
+
+                endTest();
+            }
+        </script>
+    </head>
+    <body onload="runTest()">
+        <p>Test that <em>WebKitMediaKeys.isTypeSupported()</em> accepts well-formed FairPlay key systems and rejects malformed ones without crashing.</p>
+    </body>
+</html>

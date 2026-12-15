@@ -1,0 +1,23 @@
+Test that WebKitMediaKeys.isTypeSupported() accepts well-formed FairPlay key systems and rejects malformed ones without crashing.
+
+Malformed FairPlay key systems are not supported.
+EXPECTED (WebKitMediaKeys.isTypeSupported('com.apple.fps.2_') == 'false') OK
+EXPECTED (WebKitMediaKeys.isTypeSupported('com.apple.fps.2_1,') == 'false') OK
+EXPECTED (WebKitMediaKeys.isTypeSupported('com.apple.fps.2_,1') == 'false') OK
+EXPECTED (WebKitMediaKeys.isTypeSupported('com.apple.fps.4_1') == 'false') OK
+EXPECTED (WebKitMediaKeys.isTypeSupported('com.apple.fps.2_1a') == 'false') OK
+EXPECTED (WebKitMediaKeys.isTypeSupported('com.apple.fps.21') == 'false') OK
+EXPECTED (WebKitMediaKeys.isTypeSupported('com.apple.fps.2_ 1') == 'false') OK
+EXPECTED (WebKitMediaKeys.isTypeSupported('com\x0Eapple\x0Efps\x0E2_1') == 'false') OK
+
+Protocol versions that overflow an int are not supported.
+EXPECTED (WebKitMediaKeys.isTypeSupported('com.apple.fps.2_99999999999') == 'false') OK
+EXPECTED (WebKitMediaKeys.isTypeSupported('com.apple.fps.3_1,99999999999') == 'false') OK
+
+Well-formed key systems are supported exactly when the canonical one for their version is.
+EXPECTED (WebKitMediaKeys.isTypeSupported('COM.Apple.FPS.2_1') == WebKitMediaKeys.isTypeSupported('com.apple.fps.2_0') == 'true') OK
+EXPECTED (WebKitMediaKeys.isTypeSupported('com.apple.fps.2_1,2,3') == WebKitMediaKeys.isTypeSupported('com.apple.fps.2_0') == 'true') OK
+EXPECTED (WebKitMediaKeys.isTypeSupported('com.apple.fps.2_007') == WebKitMediaKeys.isTypeSupported('com.apple.fps.2_0') == 'true') OK
+EXPECTED (WebKitMediaKeys.isTypeSupported('com.apple.fps.3_1,2') == WebKitMediaKeys.isTypeSupported('com.apple.fps.3_0') == 'true') OK
+END OF TEST
+
