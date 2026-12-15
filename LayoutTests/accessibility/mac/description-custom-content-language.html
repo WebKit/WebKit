@@ -1,0 +1,34 @@
+<!DOCTYPE HTML>
+<html lang="nb">
+<head>
+<meta charset="utf-8">
+<script src="../../resources/accessibility-helper.js"></script>
+<script src="../../resources/js-test.js"></script>
+</head>
+<body>
+
+<input id="inherited" type="text" aria-describedby="inherited-description">
+<span id="inherited-description">Passordet må være minst 8 tegn</span>
+
+<div lang="en">
+<input id="explicit" type="text" aria-describedby="explicit-description">
+<span id="explicit-description" lang="nb">Passord må være minst 12 tegn</span>
+</div>
+
+<div id="aria-description" role="button" aria-description="Trykk for å sende" lang="nb-NO">Send</div>
+
+<div lang="en">
+<div id="english" role="button" aria-description="Press to send">Send</div>
+</div>
+
+<script>
+var output = "This test ensures that the custom content exposing a description carries the language of the description text.\n\n";
+
+if (window.accessibilityController) {
+    for (const id of ["inherited", "explicit", "aria-description", "english"])
+        output += `${id}: ${accessibilityController.accessibleElementById(id).customContent}\n`;
+    debug(output);
+}
+</script>
+</body>
+</html>
