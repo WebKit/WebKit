@@ -14,5 +14,10 @@ None
 List of files:
 /LayoutTests/imported/w3c/web-platform-tests/css/css-link-params/inheritance.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-link-params/link-parameters-computed.html
+/LayoutTests/imported/w3c/web-platform-tests/css/css-link-params/link-parameters-dynamic.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-link-params/link-parameters-invalid.html
+/LayoutTests/imported/w3c/web-platform-tests/css/css-link-params/link-parameters-no-interpolation.html
+/LayoutTests/imported/w3c/web-platform-tests/css/css-link-params/link-parameters-substitution.html
+/LayoutTests/imported/w3c/web-platform-tests/css/css-link-params/link-parameters-typed.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-link-params/link-parameters-valid.html
+/LayoutTests/imported/w3c/web-platform-tests/css/css-link-params/url-modifier-param-typed.html

@@ -1,8 +1,14 @@
 
 PASS Property link-parameters value 'none'
-PASS Property link-parameters value 'param(--a, orange)'
-PASS Property link-parameters value 'param(--a, orange), param(--b, blue)'
-PASS Property link-parameters value 'param(--a, )'
-PASS Property link-parameters value 'param(--a, ), param(--b, )'
-PASS Property link-parameters value 'param(--a, var(--custom))'
+FAIL Property link-parameters value 'param(--a: orange)' assert_true: 'param(--a: orange)' is a supported value for link-parameters. expected true got false
+FAIL Property link-parameters value 'param(--a: orange), param(--b: blue)' assert_true: 'param(--a: orange), param(--b: blue)' is a supported value for link-parameters. expected true got false
+FAIL Property link-parameters value 'param(--b: 1), param(--a: 2), param(--b: 3)' assert_true: 'param(--b: 1), param(--a: 2), param(--b: 3)' is a supported value for link-parameters. expected true got false
+FAIL Property link-parameters value 'param(ident("--a"): orange)' assert_equals: expected "param(--a: orange)" but got "none"
+FAIL Property link-parameters value 'param(--a: )' assert_true: 'param(--a: )' is a supported value for link-parameters. expected true got false
+FAIL Property link-parameters value 'param(--a: ), param(--b: )' assert_true: 'param(--a: ), param(--b: )' is a supported value for link-parameters. expected true got false
+FAIL Property link-parameters value 'param(--a: var(--custom))' assert_equals: expected "param(--a: 1)" but got "none"
+PASS Property link-parameters value 'param(--a: var(--missing))'
+FAIL Property link-parameters value 'param(--a: var(--missing, blue))' assert_equals: expected "param(--a: blue)" but got "none"
+PASS Property link-parameters value 'param(--a: var(--one))'
+PASS Property link-parameters value 'param(var(--one): orange)'
 

@@ -1,0 +1,3 @@
+
+FAIL link-parameters updates when a referenced custom property changes assert_equals: expected "param(--a: 1)" but got "none"
+

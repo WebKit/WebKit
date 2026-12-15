@@ -1,7 +1,7 @@
 
-PASS var() in a param() value is substituted
-PASS var() in a param() value uses its fallback when the referenced property is not set
-PASS var() in a param() value is substituted from an inherited custom property
+FAIL var() in a param() value is substituted assert_equals: expected "param(--color: red)" but got "none"
+FAIL var() in a param() value uses its fallback when the referenced property is not set assert_equals: expected "param(--color: blue)" but got "none"
+FAIL var() in a param() value is substituted from an inherited custom property assert_equals: expected "param(--color: green)" but got "none"
 PASS an unresolvable var() in a param() value makes the declaration invalid at computed-value time
-PASS var() is substituted in one of several param() values
+FAIL var() is substituted in one of several param() values assert_equals: expected "param(--a: red), param(--b: blue)" but got "none"
 
