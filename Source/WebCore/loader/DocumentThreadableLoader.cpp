@@ -613,7 +613,7 @@ void DocumentThreadableLoader::loadRequest(ResourceRequest&& request, SecurityCh
 
         request.setAllowCookies(m_options.storedCredentialsPolicy == StoredCredentialsPolicy::Use);
         CachedResourceRequest newRequest(WTF::move(request), options);
-        newRequest.setInitiatorType(AtomString { m_options.initiatorType });
+        newRequest.setInitiatorType(m_options.initiatorType);
         newRequest.setOrigin(protect(securityOrigin()));
 
         ASSERT(!m_resource);

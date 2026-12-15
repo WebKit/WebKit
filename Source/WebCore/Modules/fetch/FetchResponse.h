@@ -72,7 +72,7 @@ public:
     static ExceptionOr<Ref<FetchResponse>> jsonForBindings(ScriptExecutionContext&, JSC::JSValue data, Init&&);
 
     using NotificationCallback = Function<void(ExceptionOr<Ref<FetchResponse>>&&)>;
-    static void fetch(ScriptExecutionContext&, FetchRequest&, NotificationCallback&&, const String& initiator);
+    static void fetch(ScriptExecutionContext&, FetchRequest&, NotificationCallback&&, const AtomString& initiator);
     static Ref<FetchResponse> createFetchResponse(ScriptExecutionContext&, FetchRequest&, NotificationCallback&&, RefPtr<ReadableStreamToSharedBufferSink>&& = { });
 
     void startConsumingStream(unsigned);
@@ -125,7 +125,7 @@ public:
 
     const NetworkLoadMetrics& networkLoadMetrics() const LIFETIME_BOUND { return m_networkLoadMetrics; }
     void setReceivedInternalResponse(const ResourceResponse&, FetchOptions::Credentials);
-    void startLoader(ScriptExecutionContext&, FetchRequest&, const String& initiator);
+    void startLoader(ScriptExecutionContext&, FetchRequest&, const AtomString& initiator);
 
     void setIsNavigationPreload(bool isNavigationPreload) { m_isNavigationPreload = isNavigationPreload; }
     bool isAvailableNavigationPreload() const { return m_isNavigationPreload && m_loader && !m_loader->hasLoader() && !hasReadableStreamBody(); }
@@ -162,7 +162,7 @@ private:
         void ref() const final { RefCounted::ref(); }
         void deref() const final { RefCounted::deref(); }
 
-        bool start(ScriptExecutionContext&, const FetchRequest&, const String& initiator);
+        bool start(ScriptExecutionContext&, const FetchRequest&, const AtomString& initiator);
         void stop();
         void abortUpload(JSDOMGlobalObject&, JSC::JSValue);
         void consumeDataByChunk(ConsumeDataByChunkCallback&&);

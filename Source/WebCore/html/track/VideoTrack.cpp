@@ -158,7 +158,7 @@ void VideoTrack::idChanged(TrackID id)
 
 void VideoTrack::labelChanged(const String& label)
 {
-    setLabel(AtomString { label.isolatedCopy() });
+    setLabel(AtomString { label });
     m_clients.forEach([this] (auto& client) {
         client.videoTrackLabelChanged(*this);
     });
@@ -166,7 +166,7 @@ void VideoTrack::labelChanged(const String& label)
 
 void VideoTrack::languageChanged(const String& language)
 {
-    setLanguage(AtomString { language.isolatedCopy() });
+    setLanguage(AtomString { language });
 }
 
 void VideoTrack::willRemove()

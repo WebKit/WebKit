@@ -179,7 +179,7 @@ void AudioTrack::idChanged(TrackID id)
 
 void AudioTrack::labelChanged(const String& label)
 {
-    setLabel(AtomString { label.isolatedCopy() });
+    setLabel(AtomString { label });
     m_clients.forEach([this] (auto& client) {
         client.audioTrackLabelChanged(*this);
     });
@@ -187,7 +187,7 @@ void AudioTrack::labelChanged(const String& label)
 
 void AudioTrack::languageChanged(const String& language)
 {
-    setLanguage(AtomString { language.isolatedCopy() });
+    setLanguage(AtomString { language });
 }
 
 void AudioTrack::willRemove()

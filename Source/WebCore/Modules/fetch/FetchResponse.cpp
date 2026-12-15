@@ -283,7 +283,7 @@ Ref<FetchResponse> FetchResponse::createFetchResponse(ScriptExecutionContext& co
     return response;
 }
 
-void FetchResponse::fetch(ScriptExecutionContext& context, FetchRequest& request, NotificationCallback&& responseCallback, const String& initiator)
+void FetchResponse::fetch(ScriptExecutionContext& context, FetchRequest& request, NotificationCallback&& responseCallback, const AtomString& initiator)
 {
     RefPtr<ReadableStreamToSharedBufferSink> uploadSink;
     if (request.isReadableStreamBody()) {
@@ -310,7 +310,7 @@ void FetchResponse::fetch(ScriptExecutionContext& context, FetchRequest& request
     response->startLoader(context, request, initiator);
 }
 
-void FetchResponse::startLoader(ScriptExecutionContext& context, FetchRequest& request, const String& initiator)
+void FetchResponse::startLoader(ScriptExecutionContext& context, FetchRequest& request, const AtomString& initiator)
 {
     InspectorInstrumentation::willFetch(context, request.url().string());
 
@@ -454,7 +454,7 @@ void FetchResponse::Loader::didReceiveData(const SharedBuffer& buffer)
     source->resolvePullPromise();
 }
 
-bool FetchResponse::Loader::start(ScriptExecutionContext& context, const FetchRequest& request, const String& initiator)
+bool FetchResponse::Loader::start(ScriptExecutionContext& context, const FetchRequest& request, const AtomString& initiator)
 {
     m_credentials = request.fetchOptions().credentials;
     Ref loader = FetchLoader::create(*this, protect(m_response->m_body->consumer()).ptr());

@@ -165,13 +165,10 @@ NODELETE static HashMap<DatabaseGUID, VersionAndUseCount>& guidToVersionMap() WT
 
 static inline void updateGUIDVersionMap(DatabaseGUID guid, const String& newVersion) WTF_REQUIRES_LOCK(guidLock)
 {
-    // FIXME: This code maps empty string to null string because at one time static strings were not thread-safe.
-    // But that time is long gone. So we can remove the mapping now.
-
     auto addResult = guidToVersionMap().ensure(guid, [&] {
         return VersionAndUseCount { String(), 0 };
     });
-    addResult.iterator->value.version = newVersion.isEmpty() ? String() : newVersion.isolatedCopy(); // Map empty string to null string (see comment above).
+    addResult.iterator->value.version = newVersion.isolatedCopy();
     ++addResult.iterator->value.useCount;
 }
 
@@ -345,8 +342,7 @@ ExceptionOr<void> Database::performOpenAndVerify(bool shouldSetVersionInNewDatab
         Locker locker { guidLock };
 
         if (auto entry = guidToVersionMap().getOptional(m_guid)) {
-            // Map null string to empty string (see updateGUIDVersionMap()).
-            currentVersion = entry->version.isNull() ? emptyString() : entry->version.isolatedCopy();
+            currentVersion = entry->version.isolatedCopy();
             LOG(StorageAPI, "Current cached version for guid %i is %s", m_guid, currentVersion);
         } else {
             LOG(StorageAPI, "No cached version for guid %i", m_guid);

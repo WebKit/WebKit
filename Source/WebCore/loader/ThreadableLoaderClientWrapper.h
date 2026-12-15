@@ -33,12 +33,13 @@
 #include "ThreadableLoaderClient.h"
 #include <wtf/Ref.h>
 #include <wtf/ThreadSafeRefCounted.h>
+#include <wtf/text/AtomString.h>
 
 namespace WebCore {
 
 class ThreadableLoaderClientWrapper : public ThreadSafeRefCounted<ThreadableLoaderClientWrapper> {
 public:
-    static Ref<ThreadableLoaderClientWrapper> create(ThreadableLoaderClient& client, const String& initiator)
+    static Ref<ThreadableLoaderClientWrapper> create(ThreadableLoaderClient& client, const AtomString& initiator)
     {
         return adoptRef(*new ThreadableLoaderClientWrapper(client, initiator));
     }
@@ -92,19 +93,19 @@ public:
             client->didFail(mainContext, error);
     }
 
-    const String& initiator() const LIFETIME_BOUND { return m_initiator; }
+    const AtomString& initiator() const LIFETIME_BOUND { return m_initiator; }
 
 protected:
-    explicit ThreadableLoaderClientWrapper(ThreadableLoaderClient&, const String&);
+    explicit ThreadableLoaderClientWrapper(ThreadableLoaderClient&, const AtomString&);
 
     WeakPtr<ThreadableLoaderClient> m_client;
-    String m_initiator;
+    AtomString m_initiator;
     bool m_done { false };
 };
 
-inline ThreadableLoaderClientWrapper::ThreadableLoaderClientWrapper(ThreadableLoaderClient& client, const String& initiator)
+inline ThreadableLoaderClientWrapper::ThreadableLoaderClientWrapper(ThreadableLoaderClient& client, const AtomString& initiator)
     : m_client(client)
-    , m_initiator(initiator.isolatedCopy())
+    , m_initiator(initiator)
 {
 }
 

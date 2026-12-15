@@ -59,7 +59,7 @@ ThreadableLoaderOptions::ThreadableLoaderOptions(FetchOptions&& baseOptions)
 {
 }
 
-ThreadableLoaderOptions::ThreadableLoaderOptions(const ResourceLoaderOptions& baseOptions, ContentSecurityPolicyEnforcement contentSecurityPolicyEnforcement, String&& initiatorType, ResponseFilteringPolicy filteringPolicy)
+ThreadableLoaderOptions::ThreadableLoaderOptions(const ResourceLoaderOptions& baseOptions, ContentSecurityPolicyEnforcement contentSecurityPolicyEnforcement, AtomString&& initiatorType, ResponseFilteringPolicy filteringPolicy)
     : ResourceLoaderOptions(baseOptions)
     , contentSecurityPolicyEnforcement(contentSecurityPolicyEnforcement)
     , initiatorType(WTF::move(initiatorType))
@@ -108,7 +108,7 @@ ThreadableLoaderOptions ThreadableLoaderOptions::isolatedCopy() const
 
     // ThreadableLoaderOptions
     copy.contentSecurityPolicyEnforcement = this->contentSecurityPolicyEnforcement;
-    copy.initiatorType = this->initiatorType.isolatedCopy();
+    copy.initiatorType = this->initiatorType;
     copy.filteringPolicy = this->filteringPolicy;
 
     return copy;
@@ -142,7 +142,7 @@ void ThreadableLoader::loadResourceSynchronously(ScriptExecutionContext& context
     context.didLoadResourceSynchronously(resourceURL);
 }
 
-void ThreadableLoader::logError(ScriptExecutionContext& context, const ResourceError& error, const String& initiatorType)
+void ThreadableLoader::logError(ScriptExecutionContext& context, const ResourceError& error, const AtomString& initiatorType)
 {
     if (error.isCancellation())
         return;

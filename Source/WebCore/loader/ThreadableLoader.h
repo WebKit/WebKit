@@ -59,13 +59,13 @@ namespace WebCore {
     struct ThreadableLoaderOptions : ResourceLoaderOptions {
         ThreadableLoaderOptions();
         explicit ThreadableLoaderOptions(FetchOptions&&);
-        ThreadableLoaderOptions(const ResourceLoaderOptions&, ContentSecurityPolicyEnforcement, String&& initiatorType, ResponseFilteringPolicy);
+        ThreadableLoaderOptions(const ResourceLoaderOptions&, ContentSecurityPolicyEnforcement, AtomString&& initiatorType, ResponseFilteringPolicy);
         ~ThreadableLoaderOptions();
 
         ThreadableLoaderOptions isolatedCopy() const;
 
         ContentSecurityPolicyEnforcement contentSecurityPolicyEnforcement { ContentSecurityPolicyEnforcement::EnforceConnectSrcDirective };
-        String initiatorType; // This cannot be an AtomString, as isolatedCopy() wouldn't create an object that's safe for passing to another thread.
+        AtomString initiatorType;
         ResponseFilteringPolicy filteringPolicy { ResponseFilteringPolicy::Disable };
     };
 
@@ -80,7 +80,7 @@ namespace WebCore {
         virtual void computeIsDone() = 0;
         virtual void cancel() = 0;
 
-        static void logError(ScriptExecutionContext&, const ResourceError&, const String&);
+        static void logError(ScriptExecutionContext&, const ResourceError&, const AtomString& initiatorType);
 
     protected:
         ThreadableLoader() = default;

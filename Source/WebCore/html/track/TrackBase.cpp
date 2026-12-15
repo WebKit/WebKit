@@ -243,7 +243,7 @@ static std::optional<AtomString> trackUID(const std::optional<String>& id)
 }
 
 MediaTrackBase::MediaTrackBase(ScriptExecutionContext* context, Type type, const std::optional<String>& id, TrackID trackId, const String& label, const String& language)
-    : TrackBase(context, type, trackUID(id), trackId, AtomString { label.isolatedCopy() }, AtomString { language.isolatedCopy() })
+    : TrackBase(context, type, trackUID(id), trackId, AtomString { label }, AtomString { language })
 {
 }
 
