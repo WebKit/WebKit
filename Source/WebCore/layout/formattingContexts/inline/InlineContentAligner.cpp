@@ -344,7 +344,7 @@ void InlineContentAligner::adjustAnnotationContentWithAlignmentOffset(std::span<
         shiftDisplayBox(displayBox, alignmentOffset, inlineFormattingContext);
 }
 
-LayoutUnit InlineContentAligner::applyAlignContent(const ElementBox& rootBox, LayoutUnit contentBoxLogicalHeight, LayoutUnit contentLogicalHeight, InlineDisplay::Content& displayContent, PlacedFloats& placedFloats)
+std::optional<LayoutUnit> InlineContentAligner::alignContentOffset(const ElementBox& rootBox, LayoutUnit contentBoxLogicalHeight, LayoutUnit contentLogicalHeight)
 {
     // https://drafts.csswg.org/css-align-3/#distribution-block
     auto& rootStyle = rootBox.style();
@@ -360,13 +360,15 @@ LayoutUnit InlineContentAligner::applyAlignContent(const ElementBox& rootBox, La
         auto isSafe = (alignment.overflow() == OverflowAlignment::Default && !isScrollContainer) || alignment.overflow() == OverflowAlignment::Safe || alignment.position() == ContentPosition::Normal;
         // "If the size of the alignment subject overflows the alignment container, the alignment subject is instead aligned as if the alignment mode were flow-start."
         if (isSafe)
-            return { };
+            return LayoutUnit { };
     }
     if (alignment.isCentered())
         offset = offset / 2;
-    if (!offset)
-        return { };
+    return offset;
+}
 
+void InlineContentAligner::moveContentInBlockDirection(const ElementBox& rootBox, LayoutUnit offset, InlineDisplay::Content& displayContent, PlacedFloats& placedFloats)
+{
     for (size_t lineIndex = 0; lineIndex < displayContent.lines.size(); ++lineIndex)
         displayContent.moveLineInBlockDirection(lineIndex, offset);
     auto isHorizontalWritingMode = rootBox.writingMode().isHorizontal();
@@ -379,7 +381,6 @@ LayoutUnit InlineContentAligner::applyAlignContent(const ElementBox& rootBox, La
     // FIXME: In vertical writing modes the floats move the opposite way of the lines.
     for (size_t index = 0; index < placedFloats.list().size(); ++index)
         placedFloats.moveOnBlockAxis(index, isHorizontalWritingMode ? offset : -offset);
-    return offset;
 }
 
 }
