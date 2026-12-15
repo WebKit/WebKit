@@ -635,4 +635,11 @@ size_t NetworkLoad::bytesTransferredOverNetwork() const
     return 0;
 }
 
+bool NetworkLoad::hasCompressionDictionaryMatch() const
+{
+    if (RefPtr task = m_task)
+        return task->hasCompressionDictionaryMatch();
+    return false;
+}
+
 } // namespace WebKit

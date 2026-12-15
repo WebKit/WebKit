@@ -498,8 +498,7 @@ void NetworkResourceLoader::startNetworkLoad(ResourceRequest&& request, FirstLoa
         parameters.blobFileReferences = networkSession->blobRegistry().filesInBlob(originalRequest().url(), parameters.topOrigin ? std::optional { parameters.topOrigin->data() } : std::nullopt);
     }
 
-    m_canUseCompressionDictionary = shouldFetchWithCompressionDictionary(request);
-    if (m_canUseCompressionDictionary) {
+    if (shouldFetchWithCompressionDictionary(request)) {
         auto destination = m_parameters.options.destination;
         parameters.compressionDictionary = CompressionDictionaryParameters { destination, { }, m_parameters.options.mode == FetchOptions::Mode::NoCors };
 
@@ -1551,10 +1550,12 @@ void NetworkResourceLoader::continueDidReceiveResponseAfterLocalNetworkAccessChe
     // https://fetch.spec.whatwg.org/#http-network-compression-dictionary-fetch
     // To be added with https://github.com/whatwg/fetch/pull/1854
     //
+    // 9. If bestMatch is null, then return the result of running fallback.
     // 15. If codings is null or does not contain `dcb` or `dcz`, then return response.
-    // A load that was never eligible handed the network layer no dictionary, so it decoded nothing
-    // and the codings have to be left alone for the consumer to reject.
-    if (m_canUseCompressionDictionary && isCompressionDictionaryEncoded(m_response)) {
+    // The network layer only decodes a response to a request it sent a dictionary hash with, and it
+    // rematches on a redirect, so ask it about the request that got this response. Any other dcb or
+    // dcz response still has an encoded body, and keeps its codings.
+    if (RefPtr networkLoad = m_networkLoad; networkLoad && networkLoad->hasCompressionDictionaryMatch() && isCompressionDictionaryEncoded(m_response)) {
         // 16. If request's response tainting is "opaque", then return a network error.
         if (m_response.tainting() == ResourceResponse::Tainting::Opaque) {
             LOADER_RELEASE_LOG_ERROR("didReceiveResponse: Blocking load because a compression dictionary was used with an opaque response tainting.");
