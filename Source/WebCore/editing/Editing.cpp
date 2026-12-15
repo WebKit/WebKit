@@ -496,7 +496,7 @@ VisiblePosition closestEditablePositionInElementForAbsolutePoint(const Element& 
     return isEditablePosition(visiblePosition.deepEquivalent()) ? visiblePosition : VisiblePosition { };
 }
 
-bool isListHTMLElement(Node* node)
+bool isListHTMLElement(const Node* node)
 {
     return isAnyOf<HTMLUListElement, HTMLOListElement, HTMLDListElement>(node);
 }

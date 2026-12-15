@@ -735,7 +735,19 @@ void TypingCommand::deleteKeyPressed(TextGranularity granularity, bool shouldAdd
         const VisiblePosition& previousPosition = visibleStart.previous(EditingBoundaryCrossingRule::CannotCross);
         RefPtr enclosingTableCell = enclosingNodeOfType(visibleStart.deepEquivalent(), &isTableCell);
         RefPtr enclosingTableCellForPreviousPosition = enclosingNodeOfType(previousPosition.deepEquivalent(), &isTableCell);
-        if (previousPosition.isNull() || enclosingTableCell != enclosingTableCellForPreviousPosition) {
+
+        auto isList = [](const Node& node) {
+            return isListHTMLElement(&node);
+        };
+        RefPtr enclosingList = enclosingNodeOfType(visibleStart.deepEquivalent(), isList);
+        RefPtr enclosingListForPreviousPosition = enclosingNodeOfType(previousPosition.deepEquivalent(), isList);
+        RefPtr enclosingBlockForPreviousPosition = enclosingBlock(previousPosition.deepEquivalent().deprecatedNode());
+
+        bool isAtTableCellBoundary = enclosingTableCell != enclosingTableCellForPreviousPosition;
+        bool isAtStartOfList = enclosingList && enclosingList != enclosingListForPreviousPosition;
+        bool isNestedListMerge = isAtStartOfList && enclosingBlockForPreviousPosition && enclosingBlockForPreviousPosition->contains(enclosingList.get());
+
+        if (previousPosition.isNull() || isAtTableCellBoundary || (isAtStartOfList && !isNestedListMerge)) {
             // When the caret is at the start of the editable area in an empty list item, break out of the list item.
             if (auto deleteListSelection = shouldBreakOutOfEmptyListItem(); !deleteListSelection.isNone()) {
                 if (willAddTypingToOpenCommand(Type::DeleteKey, granularity, { }, deleteListSelection.firstRange())) {
