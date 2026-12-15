@@ -101,7 +101,7 @@ private:
     void queuePendingDamageDraw();
 
     void ensureGLContext();
-    bool swapBuffersIfNeeded();
+    bool swapBuffers();
 
     class Buffer : public RefCounted<Buffer> {
     public:
@@ -119,7 +119,7 @@ private:
         };
 
         virtual Type type() const = 0;
-        virtual void didUpdateContents(Buffer*, const Rects&) = 0;
+        virtual bool didUpdateContents(Buffer*, Rects&&) = 0;
 #if USE(GTK4)
         virtual GdkTexture* texture() const { return nullptr; }
 #else
@@ -161,7 +161,7 @@ private:
         BufferDMABuf(WebPageProxy&, RendererBufferIdentifier, uint64_t surfaceID, const WebCore::IntSize&, RendererBufferFormat::Usage, Vector<WTF::UnixFileDescriptor>&&, GRefPtr<GdkDmabufTextureBuilder>&&);
 
         Buffer::Type type() const override { return Buffer::Type::DmaBuf; }
-        void didUpdateContents(Buffer*, const Rects&) override;
+        bool didUpdateContents(Buffer*, Rects&&) override;
         GdkTexture* texture() const override { return m_texture.get(); }
         RendererBufferDescription description() const override;
         RefPtr<WebCore::NativeImage> asNativeImageForTesting() const override;
@@ -182,7 +182,7 @@ private:
         BufferEGLImage(WebPageProxy&, RendererBufferIdentifier, uint64_t surfaceID, const WebCore::IntSize&, RendererBufferFormat::Usage, WebCore::DMABufBufferAttributes&&, EGLImage);
 
         Buffer::Type type() const override { return Buffer::Type::EglImage; }
-        void didUpdateContents(Buffer*, const Rects&) override;
+        bool didUpdateContents(Buffer*, Rects&&) override;
 #if USE(GTK4)
         GdkTexture* texture() const override { return m_texture.get(); }
 #else
@@ -212,7 +212,7 @@ private:
         BufferGBM(WebPageProxy&, RendererBufferIdentifier, uint64_t surfaceID, const WebCore::IntSize&, RendererBufferFormat::Usage, WTF::UnixFileDescriptor&&, struct gbm_bo*);
 
         Buffer::Type type() const override { return Buffer::Type::Gbm; }
-        void didUpdateContents(Buffer*, const Rects&) override;
+        bool didUpdateContents(Buffer*, Rects&&) override;
 #if GTK_CHECK_VERSION(4, 16, 0)
         GdkTexture* texture() const override { return m_texture.get(); }
 #else
@@ -241,7 +241,7 @@ private:
         BufferSHM(WebPageProxy&, RendererBufferIdentifier, uint64_t surfaceID, RefPtr<WebCore::ShareableBitmap>&&);
 
         Buffer::Type type() const override { return Buffer::Type::SharedMemory; }
-        void didUpdateContents(Buffer*, const Rects&) override;
+        bool didUpdateContents(Buffer*, Rects&&) override;
 #if GTK_CHECK_VERSION(4, 16, 0)
         GdkTexture* texture() const override { return m_texture.get(); }
 #else
