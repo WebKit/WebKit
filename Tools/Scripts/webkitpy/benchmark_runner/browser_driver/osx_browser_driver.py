@@ -119,11 +119,11 @@ class OSXBrowserDriver(BrowserDriver):
 
     def _save_screenshot_to_path(self, output_directory, filename):
         jpg_image_path = os.path.join(output_directory, filename)
-        try:
-            subprocess.call(['screencapture', jpg_image_path])
-            _log.info('Saved screenshot to "{}"'.format(jpg_image_path))
-        except subprocess.CalledProcessError as error:
-            _log.error('Failed to save screenshot - Error: {error}'.format(error=error))
+        result = subprocess.run(['screencapture', '-t', 'jpg', jpg_image_path], capture_output=True, text=True)
+        if result.returncode or not os.path.isfile(jpg_image_path):
+            _log.error(f'Failed to save screenshot to "{jpg_image_path}" (exit status {result.returncode}): {result.stderr.strip()}')
+            return
+        _log.info(f'Saved screenshot to "{jpg_image_path}"')
 
     def diagnose_test_failure(self, diagnose_directory, error):
         _log.info('Diagnosing benchmark failure: "{}"'.format(error))
