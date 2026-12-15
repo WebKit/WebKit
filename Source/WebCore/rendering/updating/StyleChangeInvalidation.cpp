@@ -435,6 +435,13 @@ NODELETE static bool borderWidthChanged(const Style::ComputedStyle* oldStyle, co
         || Style::effectiveBorderWidths(*oldStyle).bottom() != Style::effectiveBorderWidths(*newStyle).bottom();
 }
 
+// Static, relative and sticky boxes share their containing block (RenderObject::containingBlockForPositionType()), so only
+// out-of-flow and floating boxes change containing blocks or block lists with their position or float.
+static bool isOutOfFlowOrFloatingBoxWithStyle(const RenderElement& renderer, const Style::ComputedStyle& style)
+{
+    return is<RenderBox>(renderer) && (style.hasOutOfFlowPosition() || style.floating() != Float::None);
+}
+
 void StyleChangeInvalidation::invalidateCanvasBackground(const Style::ComputedStyle& newStyle)
 {
     CheckedRef renderer = m_renderer;
@@ -473,14 +480,14 @@ void StyleChangeInvalidation::invalidateLineLayout(const Style::ComputedStyle& n
 void StyleChangeInvalidation::invalidateContainingBlockForPositionChange(const Style::ComputedStyle& oldStyle, const Style::ComputedStyle& newStyle)
 {
     CheckedRef renderer = m_renderer;
-    CheckedPtr box = dynamicDowncast<RenderBox>(renderer);
-    if (!box)
+    if (!isOutOfFlowOrFloatingBoxWithStyle(renderer, oldStyle) && !isOutOfFlowOrFloatingBoxWithStyle(renderer, newStyle))
         return;
+    CheckedRef box = downcast<RenderBox>(renderer);
 
     // When a layout hint happens and an object's position style changes, we have to do a layout
     // to dirty the render tree using the old position value now.
     if (m_diff == Style::DifferenceResult::Layout && box->parent() && oldStyle.position() != newStyle.position()) {
-        if (CheckedPtr blockFlow = dynamicDowncast<RenderBlockFlow>(*box); blockFlow && blockFlow->containsFloats() && !blockFlow->isFloating() && !blockFlow->isOutOfFlowPositioned() && newStyle.hasOutOfFlowPosition())
+        if (CheckedPtr blockFlow = dynamicDowncast<RenderBlockFlow>(box); blockFlow && blockFlow->containsFloats() && !blockFlow->isFloating() && !blockFlow->isOutOfFlowPositioned() && newStyle.hasOutOfFlowPosition())
             blockFlow->markAllDescendantsWithFloatsForLayout();
 
         if (!oldStyle.hasOutOfFlowPosition() && newStyle.hasOutOfFlowPosition()) {
@@ -488,7 +495,7 @@ void StyleChangeInvalidation::invalidateContainingBlockForPositionChange(const S
             // current containing block chain for preferred widths recalculation.
             box->setNeedsLayoutAndInvalidateContentLogicalWidths();
             if (CheckedPtr flexContainer = dynamicDowncast<RenderFlexibleBox>(box->parent()))
-                flexContainer->flexItemWillBeRemoved(*box);
+                flexContainer->flexItemWillBeRemoved(box.get());
             if (isInTopLayerOrBackdrop(oldStyle, protect(box->element()).get())) {
                 // Since top layer's containing block is driven by the associated element's state (see Element::isInTopLayerOrBackdrop)
                 // and this state is set before the style changes, dirtying ancestors starting from the box fails to mark the current ancestor chain properly.
@@ -873,7 +880,8 @@ void StyleChangeInvalidation::invalidateLayoutForStyleDifference(const Style::Co
         // to mark the new containing blocks for layout. The change that can
         // directly affect the containing block of this object is a change to
         // the position style.
-        if (renderer->needsLayout() && oldStyle && oldStyle->position() != newStyle->position())
+        if (renderer->needsLayout() && oldStyle && oldStyle->position() != newStyle->position()
+            && (isOutOfFlowOrFloatingBoxWithStyle(renderer, *oldStyle) || isOutOfFlowOrFloatingBoxWithStyle(renderer, newStyle)))
             renderer->scheduleLayout(protect(renderer->markContainingBlocksForLayout()));
     }
 
