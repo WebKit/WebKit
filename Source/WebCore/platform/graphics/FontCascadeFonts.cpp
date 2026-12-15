@@ -30,10 +30,10 @@
 #include "config.h"
 #include "FontCascadeFonts.h"
 
+#include "DisplayableGlyphs.h"
 #include "FontCache.h"
 #include "FontCascade.h"
 #include "GlyphPage.h"
-#include "TextShapingResultAndDisplayList.h"
 #include <wtf/TZoneMallocInlines.h>
 
 namespace WebCore {
@@ -604,7 +604,7 @@ void FontCascadeFonts::forEachRealizedFont(NOESCAPE const Function<void(const Fo
     }
 }
 
-TextShapingResultAndDisplayList* FontCascadeFonts::getOrCreateCachedShapedText(const TextRun& run, const FontCascade& fontCascade, unsigned from, std::optional<unsigned> to, ForTextEmphasis forTextEmphasis)
+DisplayableGlyphs* FontCascadeFonts::getOrCreateCachedShapedText(const TextRun& run, const FontCascade& fontCascade, unsigned from, std::optional<unsigned> to, ForTextEmphasis forTextEmphasis)
 {
     auto isCacheable = [&] {
         if (!isMainThread())
@@ -637,7 +637,7 @@ TextShapingResultAndDisplayList* FontCascadeFonts::getOrCreateCachedShapedText(c
         : fontCascade.layoutSimpleText(run, 0, run.length(), ForTextEmphasis::No);
     result.glyphBuffer.flatten();
 
-    *cacheEntry = WTF::makeUnique<TextShapingResultAndDisplayList>(WTF::move(result));
+    *cacheEntry = WTF::makeUnique<DisplayableGlyphs>(WTF::move(result));
 
     return cacheEntry->get();
 }

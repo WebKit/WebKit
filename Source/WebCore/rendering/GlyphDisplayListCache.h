@@ -59,9 +59,8 @@ public:
     bool operator==(const GlyphDisplayListCacheEntry& other) const
     {
         return m_textRun == other.m_textRun
-            && m_scaleFactor == other.m_scaleFactor
             && m_fontCascadeGeneration == other.m_fontCascadeGeneration
-            && m_shouldSubpixelQuantizeFont == other.m_shouldSubpixelQuantizeFont;
+            && m_parameters == other.m_parameters;
     }
 
     const DisplayList::DisplayList& displayList() const LIFETIME_BOUND { return m_displayList.get(); }
@@ -70,23 +69,26 @@ private:
     GlyphDisplayListCacheEntry(Ref<const DisplayList::DisplayList>&& displayList, const TextRun& textRun, const FontCascade& font, GraphicsContext& context)
         : m_displayList(WTF::move(displayList))
         , m_textRun(textRun.isolatedCopy())
-        , m_scaleFactor(context.scaleFactor())
         , m_fontCascadeGeneration(font.generation())
-        , m_shouldSubpixelQuantizeFont(context.shouldSubpixelQuantizeFonts())
+        , m_parameters(font.glyphDisplayListParameters(context))
     {
     }
 
     const Ref<const DisplayList::DisplayList> m_displayList;
 
     TextRun m_textRun;
-    FloatSize m_scaleFactor;
     unsigned m_fontCascadeGeneration;
-    bool m_shouldSubpixelQuantizeFont;
+    GlyphDisplayListParameters m_parameters;
 };
+
+NODELETE inline void add(Hasher& hasher, const GlyphDisplayListParameters& parameters)
+{
+    add(hasher, parameters.scaleFactor.width(), parameters.scaleFactor.height(), parameters.fontSmoothing, parameters.shouldSubpixelQuantizeFonts);
+}
 
 NODELETE inline void add(Hasher& hasher, const GlyphDisplayListCacheEntry& entry)
 {
-    add(hasher, entry.m_textRun, entry.m_scaleFactor.width(), entry.m_scaleFactor.height(), entry.m_fontCascadeGeneration, entry.m_shouldSubpixelQuantizeFont);
+    add(hasher, entry.m_textRun, entry.m_fontCascadeGeneration, entry.m_parameters);
 }
 
 class GlyphDisplayListCache {

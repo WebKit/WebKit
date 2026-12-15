@@ -2170,6 +2170,8 @@ void Page::didCommitLoad()
     resetSeenPlugins();
     resetSeenMediaEngines();
 
+    FontCascadeCache::forCurrentThread().clearShapedTextCaches();
+
 #if ENABLE(IMAGE_ANALYSIS)
     resetTextRecognitionResults();
     resetImageAnalysisQueue();

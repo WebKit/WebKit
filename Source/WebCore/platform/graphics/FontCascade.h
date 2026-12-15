@@ -52,6 +52,7 @@ class FontSelector;
 class LayoutRect;
 class TextRun;
 
+struct DisplayableGlyphs;
 struct GlyphData;
 struct GlyphGeometryCacheEntry;
 struct GlyphOverflow;
@@ -63,6 +64,14 @@ class DisplayList;
 }
 
 enum class ForTextEmphasis : bool { No, Yes };
+
+struct GlyphDisplayListParameters {
+    FloatSize scaleFactor;
+    FontSmoothingMode fontSmoothing { FontSmoothingMode::Auto };
+    bool shouldSubpixelQuantizeFonts { false };
+
+    friend bool operator==(const GlyphDisplayListParameters&, const GlyphDisplayListParameters&) = default;
+};
 
 // FontCascade is a value type that is frequently embedded in other objects (e.g. Style::FontData,
 // canvas state), so it intentionally does not support CheckedPtr / WeakPtr. Code that needs to
@@ -173,7 +182,9 @@ public:
     WEBCORE_EXPORT static CodePath characterRangeCodePath(std::span<const char16_t>);
 
     RefPtr<const DisplayList::DisplayList> displayListForTextRun(GraphicsContext&, const TextRun&, unsigned from = 0, std::optional<unsigned> to = { }, CustomFontNotReadyAction = CustomFontNotReadyAction::DoNotPaintIfFontNotReady) const;
+    RefPtr<const DisplayList::DisplayList> displayListForTextRunReusingShapedText(GraphicsContext&, const TextRun&) const;
     RefPtr<const DisplayList::DisplayList> displayListForGlyphBuffer(GraphicsContext&, const GlyphBuffer&, CustomFontNotReadyAction) const;
+    GlyphDisplayListParameters glyphDisplayListParameters(const GraphicsContext&) const;
 
     unsigned generation() const { return m_generation; }
 
@@ -182,6 +193,7 @@ public:
 
 private:
 
+    RefPtr<const DisplayList::DisplayList> displayListForShapedText(GraphicsContext&, DisplayableGlyphs&) const;
     TextShapingResult layoutSimpleText(const TextRun&, unsigned from, unsigned to, ForTextEmphasis = ForTextEmphasis::No) const;
     void drawEmphasisMarks(GraphicsContext&, const GlyphBuffer&, const AtomString&, const FloatPoint&) const;
     int offsetForPositionForSimpleText(const TextRun&, float position, bool includePartialGlyphs) const;

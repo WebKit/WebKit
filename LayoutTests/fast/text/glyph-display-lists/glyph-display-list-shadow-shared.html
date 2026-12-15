@@ -9,6 +9,8 @@ if (window.internals)
 </script>
 <body onload="run()">
 <style>
+/* Kerning lets the text into the shaped-text cache, which keeps the display list that text boxes share. */
+#container { font: 16px Helvetica; font-kerning: normal; }
 #first, #second { text-shadow: 5px 5px blue; }
 </style>
 <div id=container>
@@ -23,10 +25,10 @@ function run() {
             if (window.internals) {
                 let firstDisplayListWithResourceIDs = internals.cachedGlyphDisplayListsForTextNode(first.firstChild, internals.DISPLAY_LIST_INCLUDE_RESOURCE_IDENTIFIERS);
                 let secondDisplayListWithResourceIDs = internals.cachedGlyphDisplayListsForTextNode(second.firstChild, internals.DISPLAY_LIST_INCLUDE_RESOURCE_IDENTIFIERS);
-                if (firstDisplayListWithResourceIDs == secondDisplayListWithResourceIDs)
-                    log.textContent = "FAIL: Display lists match but shouldn't.\n" + internals.cachedGlyphDisplayListsForTextNode(first.firstChild);
+                if (firstDisplayListWithResourceIDs && firstDisplayListWithResourceIDs == secondDisplayListWithResourceIDs)
+                    log.textContent = "PASS: Display lists match.";
                 else
-                    log.textContent = "PASS: Display lists do not match.";
+                    log.textContent = "FAIL: Display lists don't match.\nFirst:\n" + firstDisplayListWithResourceIDs + "\nSecond:\n" + secondDisplayListWithResourceIDs;
                 internals.setForceUseGlyphDisplayListForTesting(false);
                 container.remove();
             }
