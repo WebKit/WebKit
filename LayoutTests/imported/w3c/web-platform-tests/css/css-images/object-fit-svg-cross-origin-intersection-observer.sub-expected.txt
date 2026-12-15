@@ -1,0 +1,4 @@
+
+PASS intersectionRect follows the position of the fitted SVG document
+FAIL intersectionRect follows the clipping by the content box of the object assert_approx_equals: visible width expected 100 +/- 1 but got 150
+

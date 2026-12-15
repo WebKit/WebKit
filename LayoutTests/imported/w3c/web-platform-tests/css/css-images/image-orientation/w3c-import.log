@@ -10,8 +10,6 @@ Do NOT modify or remove this file.
 ------------------------------------------------------------------------
 Properties requiring vendor prefixes:
 None
-Property values requiring vendor prefixes:
-None
 ------------------------------------------------------------------------
 List of files:
 /LayoutTests/imported/w3c/web-platform-tests/css/css-images/image-orientation/WEB_FEATURES.yml
@@ -59,12 +57,24 @@ List of files:
 /LayoutTests/imported/w3c/web-platform-tests/css/css-images/image-orientation/image-orientation-list-style-image.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-images/image-orientation/image-orientation-mask-image-expected.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-images/image-orientation/image-orientation-mask-image.html
+/LayoutTests/imported/w3c/web-platform-tests/css/css-images/image-orientation/image-orientation-none-background-repeat-expected.html
+/LayoutTests/imported/w3c/web-platform-tests/css/css-images/image-orientation/image-orientation-none-background-repeat.html
+/LayoutTests/imported/w3c/web-platform-tests/css/css-images/image-orientation/image-orientation-none-border-image-repeat-expected.html
+/LayoutTests/imported/w3c/web-platform-tests/css/css-images/image-orientation/image-orientation-none-border-image-repeat.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-images/image-orientation/image-orientation-none-computed-style.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-images/image-orientation/image-orientation-none-content-images-expected.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-images/image-orientation/image-orientation-none-content-images.html
+/LayoutTests/imported/w3c/web-platform-tests/css/css-images/image-orientation/image-orientation-none-cross-origin-background-repeat.sub-expected.html
+/LayoutTests/imported/w3c/web-platform-tests/css/css-images/image-orientation/image-orientation-none-cross-origin-background-repeat.sub.html
+/LayoutTests/imported/w3c/web-platform-tests/css/css-images/image-orientation/image-orientation-none-cross-origin-border-image-repeat.sub-expected.html
+/LayoutTests/imported/w3c/web-platform-tests/css/css-images/image-orientation/image-orientation-none-cross-origin-border-image-repeat.sub.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-images/image-orientation/image-orientation-none-cross-origin-border-image.sub-expected.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-images/image-orientation/image-orientation-none-cross-origin-border-image.sub.html
+/LayoutTests/imported/w3c/web-platform-tests/css/css-images/image-orientation/image-orientation-none-cross-origin-canvas-css-image-value.sub-expected.html
+/LayoutTests/imported/w3c/web-platform-tests/css/css-images/image-orientation/image-orientation-none-cross-origin-canvas-css-image-value.sub.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-images/image-orientation/image-orientation-none-cross-origin-canvas-expected.html
+/LayoutTests/imported/w3c/web-platform-tests/css/css-images/image-orientation/image-orientation-none-cross-origin-canvas-pattern-expected.html
+/LayoutTests/imported/w3c/web-platform-tests/css/css-images/image-orientation/image-orientation-none-cross-origin-canvas-pattern.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-images/image-orientation/image-orientation-none-cross-origin-canvas.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-images/image-orientation/image-orientation-none-cross-origin-expected.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-images/image-orientation/image-orientation-none-cross-origin-svg-expected.html
