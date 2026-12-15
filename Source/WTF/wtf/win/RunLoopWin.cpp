@@ -63,11 +63,13 @@ LRESULT RunLoop::wndProc(HWND hWnd, UINT message, WPARAM wParam, LPARAM lParam)
         RunLoop::TimerBase* timer = nullptr;
         {
             Locker locker { m_loopLock };
-            if (!m_timersToFire.isEmpty())
-                timer = m_timersToFire.takeFirst();
+            if (m_timersToFire.isEmpty())
+                return 0;
+            timer = m_timersToFire.takeFirst();
+            if (!timer->prepareToFire())
+                return 0;
         }
-        if (timer)
-            timer->timerFired();
+        timer->fired();
         return 0;
     }
 
@@ -237,26 +239,21 @@ void RunLoop::dispatchMessage(MSG& message)
 
 // RunLoop::Timer
 
-void RunLoop::TimerBase::timerFired()
+bool RunLoop::TimerBase::prepareToFire()
 {
-    {
-        Locker locker { m_runLoop->m_loopLock };
+    if (!m_isActive)
+        return false;
 
-        if (!m_isActive)
-            return;
-
-        if (!m_isRepeating) {
-            m_isActive = false;
-            m_nextFireDate = MonotonicTime::infinity();
-        } else {
-            m_nextFireDate = MonotonicTime::timePointFromNow(m_interval);
-            m_runLoop->m_timers.appendAndBubble(this, [&] (TimerBase* otherTimer) -> bool {
-                return m_nextFireDate > otherTimer->m_nextFireDate;
-            });
-        }
+    if (!m_isRepeating) {
+        m_isActive = false;
+        m_nextFireDate = MonotonicTime::infinity();
+    } else {
+        m_nextFireDate = MonotonicTime::timePointFromNow(m_interval);
+        m_runLoop->m_timers.appendAndBubble(this, [&] (TimerBase* otherTimer) -> bool {
+            return m_nextFireDate > otherTimer->m_nextFireDate;
+        });
     }
-
-    fired();
+    return true;
 }
 
 RunLoop::TimerBase::TimerBase(Ref<RunLoop>&& runLoop, ASCIILiteral description)
@@ -274,10 +271,12 @@ void RunLoop::TimerBase::start(Seconds interval, bool repeat)
 {
     Locker locker { m_runLoop->m_loopLock };
     if (isActiveWithLock()) {
-        // Rescheduling timer that's already started
-        m_runLoop->m_timers.removeFirstMatching([&] (TimerBase* t) -> bool {
-            return this == t;
-        });
+        // A due timer may already have a FireTimerMessage waiting for dispatch.
+        auto matches = [this] (TimerBase* timer) {
+            return timer == this;
+        };
+        if (!m_runLoop->m_timers.removeFirstMatching(matches))
+            m_runLoop->m_timersToFire.removeFirstMatching(matches);
     }
 
     m_isRepeating = repeat;
@@ -298,7 +297,7 @@ void RunLoop::TimerBase::stop()
     if (!isActiveWithLock())
         return;
 
-    // An active timer must be stopped/destroyed on its run loop's thread: timerFired() runs the timer's
+    // An active timer must be stopped/destroyed on its run loop's thread: wndProc() runs the timer's
     // callback on that thread after releasing m_loopLock and the TimerBase is not ref-counted, so
     // tearing it down from another thread races with the in-flight callback and risks a use-after-free.
     // (Starting a timer cross-thread is safe and supported -- that is how dispatch()/dispatchAfter()

@@ -154,6 +154,32 @@ TEST(WTF_RunLoop, OneShotTimer)
     Util::run(&testFinished);
 }
 
+#if USE(WINDOWS_EVENT_LOOP)
+TEST(WTF_RunLoop, RestartAfterPostingTimerMessage)
+{
+    WTF::initializeMainThread();
+    auto& runLoop = RunLoop::currentSingleton();
+    unsigned fires = 0;
+    RunLoop::Timer timer(runLoop, "RestartAfterPostingTimerMessage"_s, [&] {
+        ++fires;
+    });
+
+    // cycle() queues the due timer before processing the earlier dispatch message.
+    timer.startOneShot(0_s);
+    runLoop.dispatch([&] {
+        timer.startOneShot(60_s);
+    });
+    runLoop.cycle();
+    EXPECT_EQ(0u, fires);
+    EXPECT_TRUE(timer.isActive());
+
+    timer.startOneShot(0_s);
+    runLoop.cycle();
+    EXPECT_EQ(1u, fires);
+    EXPECT_FALSE(timer.isActive());
+}
+#endif
+
 class DerivedRepeatingTimer : public CanMakeWeakPtr<DerivedRepeatingTimer>, public CanMakeCheckedPtr<DerivedRepeatingTimer>, public RunLoop::Timer {
     WTF_DEPRECATED_MAKE_FAST_ALLOCATED(DerivedRepeatingTimer);
     WTF_OVERRIDE_DELETE_FOR_CHECKED_PTR(DerivedRepeatingTimer);
