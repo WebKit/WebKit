@@ -41,6 +41,7 @@
 #include "Event.h"
 #include "FormState.h"
 #include "FormSubmission.h"
+#include "FrameDestructionObserverInlines.h"
 #include "FrameInlines.h"
 #include "FrameLoadRequest.h"
 #include "FrameLoader.h"
@@ -55,6 +56,7 @@
 #include "Logging.h"
 #include "Navigation.h"
 #include "NavigationDisabler.h"
+#include "NodeDocument.h"
 #include "PolicyChecker.h"
 #include "ScriptController.h"
 #include "Settings.h"
@@ -247,11 +249,12 @@ private:
 
 class ScheduledLocationChange : public ScheduledURLNavigation {
 public:
-    ScheduledLocationChange(Document& initiatingDocument, SecurityOrigin* securityOrigin, const URL& url, const String& referrer, LockHistory lockHistory, LockBackForwardList lockBackForwardList, bool duringLoad, NavigationHistoryBehavior navigationHandling, ReplaceIfNotCompletelyLoaded replaceIfNotCompletelyLoaded, bool hasDispatchedNavigateEvent, CompletionHandler<void(bool)>&& completionHandler)
+    ScheduledLocationChange(Document& initiatingDocument, SecurityOrigin* securityOrigin, const URL& url, const String& referrer, LockHistory lockHistory, LockBackForwardList lockBackForwardList, bool duringLoad, NavigationHistoryBehavior navigationHandling, ReplaceIfNotCompletelyLoaded replaceIfNotCompletelyLoaded, bool hasDispatchedNavigateEvent, DelayOwnerDocumentLoadEvent delayOwnerDocumentLoadEvent, CompletionHandler<void(bool)>&& completionHandler)
         : ScheduledURLNavigation(initiatingDocument, 0.0, securityOrigin, url, referrer, lockHistory, lockBackForwardList, duringLoad, true)
         , m_completionHandler(WTF::move(completionHandler))
         , m_navigationHistoryBehavior(navigationHandling)
         , m_replaceIfNotCompletelyLoaded(replaceIfNotCompletelyLoaded)
+        , m_delayOwnerDocumentLoadEvent(delayOwnerDocumentLoadEvent)
         , m_hasDispatchedNavigateEvent(hasDispatchedNavigateEvent)
     {
     }
@@ -275,6 +278,7 @@ public:
         frameLoadRequest.setNavigationHistoryBehavior(m_navigationHistoryBehavior);
         frameLoadRequest.setReplaceIfNotCompletelyLoaded(m_replaceIfNotCompletelyLoaded);
         frameLoadRequest.setSkipNavigateEvent(m_hasDispatchedNavigateEvent);
+        frameLoadRequest.setShouldDelayOwnerDocumentLoadEvent(m_delayOwnerDocumentLoadEvent == DelayOwnerDocumentLoadEvent::Yes);
 
         auto completionHandler = std::exchange(m_completionHandler, nullptr);
         frame.changeLocation(WTF::move(frameLoadRequest));
@@ -285,6 +289,7 @@ private:
     CompletionHandler<void(bool)> m_completionHandler;
     NavigationHistoryBehavior m_navigationHistoryBehavior;
     ReplaceIfNotCompletelyLoaded m_replaceIfNotCompletelyLoaded;
+    DelayOwnerDocumentLoadEvent m_delayOwnerDocumentLoadEvent;
     bool m_hasDispatchedNavigateEvent { false };
 };
 
@@ -717,7 +722,7 @@ LockBackForwardList NavigationScheduler::mustLockBackForwardList(Frame& targetFr
     return LockBackForwardList::No;
 }
 
-void NavigationScheduler::scheduleLocationChange(Document& initiatingDocument, SecurityOrigin& securityOrigin, const URL& url, const String& referrer, LockHistory lockHistory, LockBackForwardList lockBackForwardList, NavigationHistoryBehavior historyHandling, ReplaceIfNotCompletelyLoaded replaceIfNotCompletelyLoaded, CompletionHandler<void(ScheduleLocationChangeResult)>&& completionHandler)
+void NavigationScheduler::scheduleLocationChange(Document& initiatingDocument, SecurityOrigin& securityOrigin, const URL& url, const String& referrer, LockHistory lockHistory, LockBackForwardList lockBackForwardList, NavigationHistoryBehavior historyHandling, ReplaceIfNotCompletelyLoaded replaceIfNotCompletelyLoaded, DelayOwnerDocumentLoadEvent delayOwnerDocumentLoadEvent, CompletionHandler<void(ScheduleLocationChangeResult)>&& completionHandler)
 {
     if (!shouldScheduleNavigation(url))
         return completionHandler(ScheduleLocationChangeResult::Stopped);
@@ -785,7 +790,25 @@ void NavigationScheduler::scheduleLocationChange(Document& initiatingDocument, S
     // This may happen when a frame changes the location of another frame.
     bool duringLoad = loader && !loader->stateMachine().committedFirstRealDocumentLoad();
 
-    schedule(makeUnique<ScheduledLocationChange>(initiatingDocument, &securityOrigin, url, referrer, lockHistory, lockBackForwardList, duringLoad, historyHandling, replaceIfNotCompletelyLoaded, hasDispatchedNavigateEvent, [completionHandler = WTF::move(completionHandler)](bool hasStarted) mutable {
+    auto effectiveDelayOwnerDocumentLoadEvent = DelayOwnerDocumentLoadEvent::No;
+    RefPtr<Document> ownerDocumentDelayingLoad;
+    if (delayOwnerDocumentLoadEvent == DelayOwnerDocumentLoadEvent::Yes) {
+        if (RefPtr ownerElement = m_frame->ownerElement(); ownerElement && ownerElement->shouldDelayOwnerDocumentLoadEvent()) {
+            Ref ownerDocument = ownerElement->document();
+            RefPtr ownerFrame = ownerDocument->frame();
+            bool ownerFrameIsIncomplete = ownerFrame && !ownerFrame->loader().isComplete();
+            if (ownerFrameIsIncomplete || url.protocolIsJavaScript()) {
+                if (ownerFrameIsIncomplete)
+                    effectiveDelayOwnerDocumentLoadEvent = DelayOwnerDocumentLoadEvent::Yes;
+                ownerDocumentDelayingLoad = WTF::move(ownerDocument);
+                ownerDocumentDelayingLoad->incrementLoadEventDelayCount();
+            }
+        }
+    }
+
+    schedule(makeUnique<ScheduledLocationChange>(initiatingDocument, &securityOrigin, url, referrer, lockHistory, lockBackForwardList, duringLoad, historyHandling, replaceIfNotCompletelyLoaded, hasDispatchedNavigateEvent, effectiveDelayOwnerDocumentLoadEvent, [completionHandler = WTF::move(completionHandler), ownerDocumentDelayingLoad = WTF::move(ownerDocumentDelayingLoad)](bool hasStarted) mutable {
+        if (ownerDocumentDelayingLoad)
+            ownerDocumentDelayingLoad->decrementLoadEventDelayCount();
         completionHandler(hasStarted ? ScheduleLocationChangeResult::Started : ScheduleLocationChangeResult::Stopped);
     }));
 }

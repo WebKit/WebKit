@@ -80,7 +80,7 @@ private:
 
     ReferrerPolicy referrerPolicyFromAttribute() const;
     bool shouldLoadFrameLazily() final;
-    bool isLazyLoadObserverActive() const final;
+    bool shouldDelayOwnerDocumentLoadEvent() const final;
 
     const std::unique_ptr<DOMTokenList> m_sandbox;
     AtomString m_deferredFrameURL;

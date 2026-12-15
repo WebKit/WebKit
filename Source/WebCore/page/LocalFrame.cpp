@@ -401,9 +401,12 @@ bool LocalFrame::renderFallbackContentInOwnerElement()
 
 bool LocalFrame::preventsParentFromBeingComplete() const
 {
-    if (loader().isWaitingForDelegatedBackForwardLoad())
+    Ref loader = this->loader();
+    if (loader->isWaitingForDelegatedBackForwardLoad())
         return true;
-    return !loader().isComplete() && (!ownerElement() || !protect(ownerElement())->isLazyLoadObserverActive());
+    if (RefPtr ownerElement = this->ownerElement(); ownerElement && !ownerElement->shouldDelayOwnerDocumentLoadEvent())
+        return false;
+    return !loader->isComplete() || loader->hasInFlightLoadDelayingOwnerDocumentLoadEvent();
 }
 
 void LocalFrame::changeLocation(FrameLoadRequest&& request)

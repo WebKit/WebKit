@@ -1,0 +1,58 @@
+<!doctype html>
+<script>
+const params = new URLSearchParams(location.search);
+const mode = params.get("mode") || "src";
+const target = params.get("target") || "";
+const target2 = params.get("target2") || "";
+const checkDOM = params.get("checkDOM") === "1";
+const log = [];
+
+if (mode === "lazy-to-eager") {
+    document.write('<div style="height: 1000vh;"></div>');
+    document.write(`<iframe id="f" name="targetFrame" loading="lazy" src="${target.replace(/"/g, '&quot;')}"></iframe>`);
+} else {
+    document.write('<iframe id="f" name="targetFrame"></iframe>');
+}
+
+document.addEventListener("DOMContentLoaded", () => {
+    log.push("DCL");
+    const f = document.getElementById("f");
+    f.addEventListener("load", () => log.push("iframe-load"));
+
+    if (mode === "src") {
+        f.src = target;
+    } else if (mode === "srcdoc") {
+        f.srcdoc = target;
+    } else if (mode === "lazy-to-eager") {
+        f.loading = "eager";
+    } else if (mode === "replace") {
+        f.src = target;
+        setTimeout(() => {
+            log.push("replace-fired");
+            f.src = target2;
+        }, 50);
+    } else if (mode === "cancel-with-location") {
+        f.src = target;
+        setTimeout(() => {
+            log.push("cancel-fired");
+            f.contentWindow.location = target2;
+        }, 50);
+    } else if (mode === "remove") {
+        f.src = target;
+        f.remove();
+    }
+});
+
+window.addEventListener("load", () => {
+    log.push("window-load");
+    let loadedText = null;
+    if (checkDOM) {
+        const f = document.getElementById("f");
+        if (f && f.contentDocument) {
+            const el = f.contentDocument.getElementById("loaded");
+            loadedText = el ? el.textContent : f.contentDocument.body.textContent;
+        }
+    }
+    window.parent.postMessage({ log, loadedText }, "*");
+});
+</script>

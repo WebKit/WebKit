@@ -49,6 +49,7 @@ class ScheduledNavigation;
 class SecurityOrigin;
 
 enum class NewLoadInProgress : bool { No, Yes };
+enum class DelayOwnerDocumentLoadEvent : bool { No, Yes };
 enum class ScheduleLocationChangeResult : uint8_t { Stopped, Completed, Started };
 enum class ScheduleHistoryNavigationResult : bool { Completed, Aborted };
 
@@ -65,7 +66,7 @@ public:
     bool locationChangePending();
 
     void scheduleRedirect(Document& initiatingDocument, double delay, const URL&, IsMetaRefresh);
-    void scheduleLocationChange(Document& initiatingDocument, SecurityOrigin&, const URL&, const String& referrer, LockHistory = LockHistory::Yes, LockBackForwardList = LockBackForwardList::Yes, NavigationHistoryBehavior historyHandling = NavigationHistoryBehavior::Auto, ReplaceIfNotCompletelyLoaded = ReplaceIfNotCompletelyLoaded::No, CompletionHandler<void(ScheduleLocationChangeResult)>&& = [](ScheduleLocationChangeResult) { });
+    void scheduleLocationChange(Document& initiatingDocument, SecurityOrigin&, const URL&, const String& referrer, LockHistory = LockHistory::Yes, LockBackForwardList = LockBackForwardList::Yes, NavigationHistoryBehavior historyHandling = NavigationHistoryBehavior::Auto, ReplaceIfNotCompletelyLoaded = ReplaceIfNotCompletelyLoaded::No, DelayOwnerDocumentLoadEvent = DelayOwnerDocumentLoadEvent::No, CompletionHandler<void(ScheduleLocationChangeResult)>&& = [](ScheduleLocationChangeResult) { });
     void scheduleFormSubmission(Ref<FormSubmission>&&);
     void scheduleRefresh(Document& initiatingDocument);
     void scheduleHistoryNavigation(int steps);

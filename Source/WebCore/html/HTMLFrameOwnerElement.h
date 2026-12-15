@@ -66,7 +66,7 @@ public:
     virtual ReferrerPolicy referrerPolicy() const { return ReferrerPolicy::EmptyString; }
 
     virtual bool shouldLoadFrameLazily() { return false; }
-    virtual bool isLazyLoadObserverActive() const { return false; }
+    virtual bool shouldDelayOwnerDocumentLoadEvent() const { return true; }
 
 protected:
     HTMLFrameOwnerElement(const QualifiedName& tagName, Document&, OptionSet<TypeFlag> = { });

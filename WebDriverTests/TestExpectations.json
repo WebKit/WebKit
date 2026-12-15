@@ -5760,22 +5760,22 @@
     "imported/w3c/webdriver/tests/bidi/input/perform_actions/wheel_frame.py": {
         "subtests": {
             "test_scroll_on_not_scrollable_element_in_iframe[cross-origin]": {
-                "expected": {"mac": {"status": ["FAIL"], "bug": "webkit.org/b/332995"}, "glib": {"status": ["FAIL"], "bug": "webkit.org/b/331286"}}
+                "expected": {"glib": {"status": ["FAIL"], "bug": "webkit.org/b/331286"}}
             },
             "test_scroll_on_not_scrollable_element_in_iframe[same-origin]": {
-                "expected": {"mac": {"status": ["FAIL"], "bug": "webkit.org/b/332995"}, "glib": {"status": ["FAIL"], "bug": "webkit.org/b/331286"}}
+                "expected": {"glib": {"status": ["FAIL"], "bug": "webkit.org/b/331286"}}
             },
             "test_scroll_on_scrollable_element_in_iframe[cross-origin]": {
-                "expected": {"mac": {"status": ["FAIL"], "bug": "webkit.org/b/332995"}, "glib": {"status": ["FAIL"], "bug": "webkit.org/b/331286"}}
+                "expected": {"glib": {"status": ["FAIL"], "bug": "webkit.org/b/331286"}}
             },
             "test_scroll_on_scrollable_element_in_iframe[same-origin]": {
-                "expected": {"mac": {"status": ["FAIL"], "bug": "webkit.org/b/332995"}, "glib": {"status": ["FAIL"], "bug": "webkit.org/b/331286"}}
+                "expected": {"glib": {"status": ["FAIL"], "bug": "webkit.org/b/331286"}}
             },
             "test_wheel_event_in_iframe[cross-origin]": {
-                "expected": {"mac": {"status": ["FAIL"], "bug": "webkit.org/b/332995"}, "glib": {"status": ["FAIL"], "bug": "webkit.org/b/331286"}}
+                "expected": {"glib": {"status": ["FAIL"], "bug": "webkit.org/b/331286"}}
             },
             "test_wheel_event_in_iframe[same-origin]": {
-                "expected": {"mac": {"status": ["FAIL"], "bug": "webkit.org/b/332995"}, "glib": {"status": ["FAIL"], "bug": "webkit.org/b/331286"}}
+                "expected": {"glib": {"status": ["FAIL"], "bug": "webkit.org/b/331286"}}
             }
         }
     },
@@ -6096,10 +6096,10 @@
     "imported/w3c/webdriver/tests/classic/perform_actions/wheel_frame.py": {
         "subtests": {
             "test_scroll_on_not_scrollable_element_in_iframe[cross-origin]": {
-                "expected": {"mac-site-isolation": {"status": ["FAIL", "PASS"], "note": "Simulated input fails on Mac"}, "glib": {"status": ["FAIL"], "bug": "webkit.org/b/331458"}}
+                "expected": {"glib": {"status": ["FAIL"], "bug": "webkit.org/b/331458"}}
             },
             "test_scroll_on_not_scrollable_element_in_iframe[same-origin]": {
-                "expected": {"mac-site-isolation": {"status": ["FAIL", "PASS"], "note": "Simulated input fails on Mac"}, "glib": {"status": ["FAIL"], "bug": "webkit.org/b/331460"}}
+                "expected": {"glib": {"status": ["FAIL"], "bug": "webkit.org/b/331460"}}
             },
             "test_wheel_event_in_iframe[same-origin]": {
                 "expected": {"mac": {"status": ["FAIL", "PASS"], "note": "Simulated input fails on Mac"}, "glib": {"status": ["FAIL"], "bug": "webkit.org/b/331460"}}

@@ -219,6 +219,11 @@ namespace WebCore {
 using namespace HTMLNames;
 using namespace SVGNames;
 
+static bool documentLoaderDelaysOwnerDocumentLoadEvent(const DocumentLoader* loader)
+{
+    return loader && loader->triggeringAction().shouldDelayOwnerDocumentLoadEvent();
+}
+
 bool isBackForwardLoadType(FrameLoadType type)
 {
     switch (type) {
@@ -1789,6 +1794,7 @@ void FrameLoader::loadURL(FrameLoadRequest&& frameLoadRequest, const String& ref
     action.setLockBackForwardList(newLoadType == FrameLoadType::NavigationAPIReplace ? LockBackForwardList::Yes : frameLoadRequest.lockBackForwardList());
     action.setShouldReplaceDocumentIfJavaScriptURL(frameLoadRequest.shouldReplaceDocumentIfJavaScriptURL());
     action.setIsInitialFrameSrcLoad(frameLoadRequest.isInitialFrameSrcLoad());
+    action.setShouldDelayOwnerDocumentLoadEvent(frameLoadRequest.shouldDelayOwnerDocumentLoadEvent());
     action.setIsFromNavigationAPI(frameLoadRequest.isFromNavigationAPI());
     action.setNewFrameOpenerPolicy(frameLoadRequest.newFrameOpenerPolicy());
     auto historyHandling = frameLoadRequest.navigationHistoryBehavior();
@@ -1850,7 +1856,10 @@ void FrameLoader::loadURL(FrameLoadRequest&& frameLoadRequest, const String& ref
 
         oldDocumentLoader->setTriggeringAction(WTF::move(action));
         oldDocumentLoader->setLastCheckedRequest(ResourceRequest());
-        policyChecker().stopCheck();
+        {
+            SetForScope stoppingPolicyCheckForNewLoad { m_isStoppingPolicyCheckForNewLoad, true };
+            policyChecker().stopCheck();
+        }
         policyChecker().setLoadType(newLoadType);
         RELEASE_ASSERT(!isBackForwardLoadType(newLoadType) || history().provisionalItem());
         policyChecker().checkNavigationPolicy(WTF::move(request), ResourceResponse { } /* redirectResponse */, oldDocumentLoader.get(), WTF::move(formSubmission), [this, protectedThis = Ref { *this }, requesterOrigin = Ref { frameLoadRequest.requesterSecurityOrigin() }, historyHandling] (const ResourceRequest& request, WeakPtr<const FormSubmission>&&, NavigationPolicyDecision navigationPolicyDecision) {
@@ -1947,7 +1956,10 @@ void FrameLoader::load(FrameLoadRequest&& request, std::optional<NavigationReque
         }
     }
 
+    bool wasProvisionalLoadInAnotherProcessDelaying = std::exchange(m_provisionalLoadInAnotherProcessDelaysOwnerDocumentLoadEvent, false);
     m_provisionalLoadHappeningInAnotherProcess = false;
+    if (wasProvisionalLoadInAnotherProcessDelaying && !request.shouldDelayOwnerDocumentLoadEvent())
+        scheduleParentCheckCompletedIfNeeded();
 
     if (request.shouldCheckNewWindowPolicy()) {
         NavigationAction action { request, NavigationType::Other };
@@ -2197,7 +2209,10 @@ void FrameLoader::loadWithDocumentLoader(DocumentLoader* loader, FrameLoadType t
         action.setNavigationAPIType(determineNavigationType(type, historyHandling));
         oldDocumentLoader->setTriggeringAction(WTF::move(action));
         oldDocumentLoader->setLastCheckedRequest(ResourceRequest());
-        policyChecker().stopCheck();
+        {
+            SetForScope stoppingPolicyCheckForNewLoad { m_isStoppingPolicyCheckForNewLoad, true };
+            policyChecker().stopCheck();
+        }
         RELEASE_ASSERT(!isBackForwardLoadType(policyChecker().loadType()) || history().provisionalItem());
         RefPtr<SecurityOrigin> requesterOrigin;
         if (loader->crossSiteRequester())
@@ -2213,8 +2228,15 @@ void FrameLoader::loadWithDocumentLoader(DocumentLoader* loader, FrameLoadType t
     if (RefPtr parent = dynamicDowncast<LocalFrame>(frame->tree().parent()))
         loader->setOverrideEncoding(parent->loader().documentLoader()->overrideEncoding());
 
-    policyChecker().stopCheck();
+    {
+        SetForScope stoppingPolicyCheckForNewLoad { m_isStoppingPolicyCheckForNewLoad, true };
+        policyChecker().stopCheck();
+    }
+    bool wasProvisionalLoadInAnotherProcessDelaying = std::exchange(m_provisionalLoadInAnotherProcessDelaysOwnerDocumentLoadEvent, false);
+    m_provisionalLoadHappeningInAnotherProcess = false;
     setPolicyDocumentLoader(loader);
+    if (wasProvisionalLoadInAnotherProcessDelaying && !documentLoaderDelaysOwnerDocumentLoadEvent(loader))
+        scheduleParentCheckCompletedIfNeeded();
     if (loader->triggeringAction().isEmpty()) {
         NavigationAction action = loader->crossSiteRequester() ? NavigationAction { *loader->crossSiteRequester(), loader->request(), InitiatedByMainFrame::Unknown, loader->isRequestFromClientOrUserInput(), policyChecker().loadType(), isFormSubmission } : NavigationAction { protect(frame->document()).releaseNonNull(), loader->request(), InitiatedByMainFrame::Unknown, loader->isRequestFromClientOrUserInput(), policyChecker().loadType(), isFormSubmission };
         action.setIsContentRuleListRedirect(loader->isContentRuleListRedirect());
@@ -2569,10 +2591,14 @@ void FrameLoader::stopForUserCancel(DeferCheckLoadComplete deferCheckLoadComplet
     // Calling stopAllLoaders can cause the frame to be deallocated, including the frame loader.
     Ref frame = m_frame.get();
 
+    bool wasComplete = m_isComplete;
     {
         SetForScope doNotAbortNavigationAPI { m_doNotAbortNavigationAPI, m_doNotAbortNavigationAPI || abortOngoingNavigation == AbortOngoingNavigation::No };
         stopAllLoaders(ClearProvisionalItem::Yes, StopLoadingPolicy::PreventDuringUnloadEvents, notifyRemoteChildren);
     }
+
+    if (!wasComplete && m_isComplete)
+        scheduleParentCheckCompletedIfNeeded();
 
     if (abortOngoingNavigation == AbortOngoingNavigation::Yes && frame->document()->settings().navigationAPIEnabled()) {
         if (RefPtr window = frame->document()->window())
@@ -2639,6 +2665,24 @@ void FrameLoader::setDocumentLoader(RefPtr<DocumentLoader>&& loader)
     m_documentLoader = WTF::move(loader);
 }
 
+bool FrameLoader::hasInFlightLoadDelayingOwnerDocumentLoadEvent() const
+{
+    return documentLoaderDelaysOwnerDocumentLoadEvent(m_policyDocumentLoader.get())
+        || documentLoaderDelaysOwnerDocumentLoadEvent(m_provisionalDocumentLoader.get())
+        || m_provisionalLoadInAnotherProcessDelaysOwnerDocumentLoadEvent;
+}
+
+void FrameLoader::scheduleParentCheckCompletedIfNeeded()
+{
+    if (!m_isComplete || hasInFlightLoadDelayingOwnerDocumentLoadEvent())
+        return;
+
+    if (RefPtr localParent = dynamicDowncast<LocalFrame>(m_frame->tree().parent())) {
+        if (Ref parentLoader = localParent->loader(); !parentLoader->isComplete())
+            parentLoader->scheduleCheckCompleted();
+    }
+}
+
 void FrameLoader::setPolicyDocumentLoader(RefPtr<DocumentLoader>&& loaderMoveIn, LoadWillContinueInAnotherProcess loadWillContinueInAnotherProcess)
 {
     RefPtr loader = WTF::move(loaderMoveIn);
@@ -2646,6 +2690,8 @@ void FrameLoader::setPolicyDocumentLoader(RefPtr<DocumentLoader>&& loaderMoveIn,
         return;
 
     FRAMELOADER_RELEASE_LOG_FORWARDABLE(FrameLoaderSetPolicyDocumentLoader, (uint64_t)loader.get(), (uint64_t)m_policyDocumentLoader.get());
+
+    bool wasDelayingOwnerDocumentLoadEvent = documentLoaderDelaysOwnerDocumentLoadEvent(m_policyDocumentLoader.get());
 
     history().clearPolicyItem();
 
@@ -2659,6 +2705,9 @@ void FrameLoader::setPolicyDocumentLoader(RefPtr<DocumentLoader>&& loaderMoveIn,
     }
 
     m_policyDocumentLoader = WTF::move(loader);
+
+    if (wasDelayingOwnerDocumentLoadEvent && !documentLoaderDelaysOwnerDocumentLoadEvent(m_policyDocumentLoader.get()) && loadWillContinueInAnotherProcess == LoadWillContinueInAnotherProcess::No)
+        scheduleParentCheckCompletedIfNeeded();
 }
 
 void FrameLoader::setProvisionalDocumentLoader(RefPtr<DocumentLoader>&& loader)
@@ -2671,10 +2720,15 @@ void FrameLoader::setProvisionalDocumentLoader(RefPtr<DocumentLoader>&& loader)
     ASSERT(!loader || !m_provisionalDocumentLoader);
     RELEASE_ASSERT(!loader || loader->frameLoader() == this);
 
+    bool wasDelayingOwnerDocumentLoadEvent = m_provisionalDocumentLoader != m_documentLoader && documentLoaderDelaysOwnerDocumentLoadEvent(m_provisionalDocumentLoader.get());
+
     if (RefPtr provisionalDocumentLoader = m_provisionalDocumentLoader; provisionalDocumentLoader && provisionalDocumentLoader != m_documentLoader)
         provisionalDocumentLoader->detachFromFrame(LoadWillContinueInAnotherProcess::No);
 
     m_provisionalDocumentLoader = WTF::move(loader);
+
+    if (wasDelayingOwnerDocumentLoadEvent && !documentLoaderDelaysOwnerDocumentLoadEvent(m_provisionalDocumentLoader.get()))
+        scheduleParentCheckCompletedIfNeeded();
 }
 
 void FrameLoader::setState(FrameState newState)
@@ -2708,6 +2762,7 @@ void FrameLoader::clearProvisionalLoad()
 void FrameLoader::provisionalLoadFailedInAnotherProcess()
 {
     m_provisionalLoadHappeningInAnotherProcess = false;
+    m_provisionalLoadInAnotherProcessDelaysOwnerDocumentLoadEvent = false;
     m_isWaitingForDelegatedBackForwardLoad = false;
     m_isComplete = true;
 
@@ -3358,8 +3413,13 @@ void FrameLoader::checkLoadCompleteForThisFrame(LoadWillContinueInAnotherProcess
 
             // Stop blocking the parent's completion, unless the load continues in another process. Only now,
             // as this checks the parent, which checks this frame again.
-            if (loadWillContinueInAnotherProcess == LoadWillContinueInAnotherProcess::No)
+            if (loadWillContinueInAnotherProcess == LoadWillContinueInAnotherProcess::No) {
                 clearWaitingForDelegatedBackForwardLoad();
+                if (m_isComplete && documentLoaderDelaysOwnerDocumentLoadEvent(provisionalDocumentLoader.get()) && !error.isCancellation()) {
+                    if (RefPtr localParent = dynamicDowncast<LocalFrame>(m_frame->tree().parent()))
+                        protect(localParent->loader())->checkCompleted();
+                }
+            }
         }
         if (shouldReset && item) {
             if (RefPtr page = m_frame->page())
@@ -4162,6 +4222,7 @@ void FrameLoader::receivedMainResourceError(const ResourceError& error, LoadWill
     Ref frame = m_frame.get();
 
     RefPtr loader = activeDocumentLoader();
+    bool shouldDelayOwnerDocumentLoadEvent = documentLoaderDelaysOwnerDocumentLoadEvent(m_provisionalDocumentLoader.get());
     // FIXME: Don't want to do this if an entirely new load is going, so should check
     // that both data sources on the frame are either this or nil.
     stop();
@@ -4191,6 +4252,7 @@ void FrameLoader::receivedMainResourceError(const ResourceError& error, LoadWill
     else if (loadWillContinueInAnotherProcess == LoadWillContinueInAnotherProcess::Yes) {
         ASSERT(frame->settings().siteIsolationEnabled());
         m_provisionalLoadHappeningInAnotherProcess = true;
+        m_provisionalLoadInAnotherProcessDelaysOwnerDocumentLoadEvent = shouldDelayOwnerDocumentLoadEvent;
     }
     if (frame->page())
         checkLoadComplete(loadWillContinueInAnotherProcess);
@@ -4611,14 +4673,20 @@ void FrameLoader::continueLoadAfterNavigationPolicy(const ResourceRequest& reque
             }
         }
 
+        bool shouldDelayOwnerDocumentLoadEvent = documentLoaderDelaysOwnerDocumentLoadEvent(m_policyDocumentLoader.get());
         setPolicyDocumentLoader(nullptr, navigationPolicyDecision == NavigationPolicyDecision::LoadWillContinueInAnotherProcess ? LoadWillContinueInAnotherProcess::Yes : LoadWillContinueInAnotherProcess::No);
-        if (frame->isMainFrame() || navigationPolicyDecision != NavigationPolicyDecision::LoadWillContinueInAnotherProcess)
+        if (frame->isMainFrame() || navigationPolicyDecision != NavigationPolicyDecision::LoadWillContinueInAnotherProcess) {
             checkCompleted();
-        else {
+            if (shouldDelayOwnerDocumentLoadEvent && m_isComplete && !m_isStoppingPolicyCheckForNewLoad && !hasInFlightLoadDelayingOwnerDocumentLoadEvent()) {
+                if (RefPtr localParent = dynamicDowncast<LocalFrame>(frame->tree().parent()))
+                    protect(localParent->loader())->checkCompleted();
+            }
+        } else {
             // Don't call checkCompleted until RemoteFrame::didFinishLoadInAnotherProcess,
             // to prevent onload from happening until iframes finish loading in other processes.
             ASSERT(frame->settings().siteIsolationEnabled());
             m_provisionalLoadHappeningInAnotherProcess = true;
+            m_provisionalLoadInAnotherProcessDelaysOwnerDocumentLoadEvent = shouldDelayOwnerDocumentLoadEvent;
         }
 
         if (navigationPolicyDecision != NavigationPolicyDecision::LoadWillContinueInAnotherProcess)
@@ -4659,8 +4727,11 @@ void FrameLoader::continueLoadAfterNavigationPolicy(const ResourceRequest& reque
 #endif
 
     if (auto pendingDispatchNavigateEvent = m_policyDocumentLoader ? m_policyDocumentLoader->triggeringAction().takePendingDispatchNavigateEvent() : NavigationAction::DispatchNavigateEventFunction { }) {
-        if (pendingDispatchNavigateEvent().isNotCompleted())
+        if (pendingDispatchNavigateEvent().isNotCompleted()) {
+            if (m_policyDocumentLoader == policyDocumentLoader)
+                setPolicyDocumentLoader(nullptr);
             return;
+        }
     }
 
     FrameLoadType type = policyChecker().loadType();

@@ -1,0 +1,13 @@
+CONSOLE MESSAGE: Refused to display 'http://localhost:8000/loading/resources/slow-subframe.py?delay=0.1&xfo=DENY' in a frame because it set 'X-Frame-Options' to 'DENY'.
+
+PASS Parent load event waits for same-origin iframe whose src is set in DOMContentLoaded
+PASS Parent load event waits for cross-origin iframe whose src is set in DOMContentLoaded
+PASS Parent load event waits for iframe whose srcdoc is set in DOMContentLoaded
+PASS Parent load event waits for below-viewport loading=lazy iframe switched to eager in DOMContentLoaded
+PASS Parent load event waits when a second iframe.src navigation replaces a pending first navigation
+PASS Canceling a pending iframe.src navigation via contentWindow.location unblocks the parent load event
+PASS Parent load event still fires when iframe is removed immediately after setting src in DOMContentLoaded
+PASS Parent load event waits for non-lazy iframe whose src is set to a javascript URL in DOMContentLoaded
+PASS Parent load event still fires when iframe.src set in DOMContentLoaded returns 204 No Content
+PASS Parent load event still fires after cross-origin iframe.src set in DOMContentLoaded is blocked by X-Frame-Options
+

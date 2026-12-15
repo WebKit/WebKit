@@ -1,0 +1,116 @@
+<!doctype html>
+<title>Parent load event waits for an existing iframe navigated during DOMContentLoaded</title>
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<body>
+<script>
+function runCase(options) {
+    return new Promise((resolve) => {
+        const outer = document.createElement("iframe");
+        function onMessage(event) {
+            if (event.source !== outer.contentWindow)
+                return;
+            window.removeEventListener("message", onMessage);
+            outer.remove();
+            resolve(event.data);
+        }
+        window.addEventListener("message", onMessage);
+        const query = new URLSearchParams(options);
+        outer.src = `resources/iframe-src-in-domcontentloaded-page.html?${query}`;
+        document.body.appendChild(outer);
+    });
+}
+
+promise_test(async () => {
+    const result = await runCase({
+        mode: "src",
+        target: "http://127.0.0.1:8000/loading/resources/slow-subframe.py?delay=0.2",
+        checkDOM: "1",
+    });
+    assert_array_equals(result.log, ["DCL", "iframe-load", "window-load"]);
+    assert_equals(result.loadedText, "loaded");
+}, "Parent load event waits for same-origin iframe whose src is set in DOMContentLoaded");
+
+promise_test(async () => {
+    const result = await runCase({
+        mode: "src",
+        target: "http://localhost:8000/loading/resources/slow-subframe.py?delay=0.2",
+    });
+    assert_array_equals(result.log, ["DCL", "iframe-load", "window-load"]);
+}, "Parent load event waits for cross-origin iframe whose src is set in DOMContentLoaded");
+
+promise_test(async () => {
+    const result = await runCase({
+        mode: "srcdoc",
+        target: '<p id="loaded">srcdoc-loaded</p>',
+        checkDOM: "1",
+    });
+    assert_array_equals(result.log, ["DCL", "iframe-load", "window-load"]);
+    assert_equals(result.loadedText, "srcdoc-loaded");
+}, "Parent load event waits for iframe whose srcdoc is set in DOMContentLoaded");
+
+promise_test(async () => {
+    const result = await runCase({
+        mode: "lazy-to-eager",
+        target: "http://127.0.0.1:8000/loading/resources/slow-subframe.py?delay=0.2",
+        checkDOM: "1",
+    });
+    assert_array_equals(result.log, ["DCL", "iframe-load", "window-load"]);
+    assert_equals(result.loadedText, "loaded");
+}, "Parent load event waits for below-viewport loading=lazy iframe switched to eager in DOMContentLoaded");
+
+promise_test(async () => {
+    const result = await runCase({
+        mode: "replace",
+        target: "http://127.0.0.1:8000/loading/resources/slow-subframe.py?delay=0.5&marker=first",
+        target2: "http://127.0.0.1:8000/loading/resources/slow-subframe.py?delay=0.1&marker=second",
+        checkDOM: "1",
+    });
+    assert_array_equals(result.log, ["DCL", "replace-fired", "iframe-load", "window-load"]);
+    assert_equals(result.loadedText, "second");
+}, "Parent load event waits when a second iframe.src navigation replaces a pending first navigation");
+
+promise_test(async () => {
+    const result = await runCase({
+        mode: "cancel-with-location",
+        target: "http://127.0.0.1:8000/loading/resources/slow-subframe.py?delay=0.5&marker=first",
+        target2: "http://127.0.0.1:8000/loading/resources/slow-subframe.py?delay=0.5&marker=second",
+    });
+    assert_array_equals(result.log, ["DCL", "cancel-fired", "window-load"]);
+}, "Canceling a pending iframe.src navigation via contentWindow.location unblocks the parent load event");
+
+promise_test(async () => {
+    const result = await runCase({
+        mode: "remove",
+        target: "http://127.0.0.1:8000/loading/resources/slow-subframe.py?delay=0.2",
+    });
+    assert_array_equals(result.log, ["DCL", "window-load"]);
+}, "Parent load event still fires when iframe is removed immediately after setting src in DOMContentLoaded");
+
+promise_test(async () => {
+    const result = await runCase({
+        mode: "src",
+        target: "javascript:'js-loaded'",
+        checkDOM: "1",
+    });
+    assert_array_equals(result.log, ["DCL", "iframe-load", "window-load"]);
+    assert_equals(result.loadedText, "js-loaded");
+}, "Parent load event waits for non-lazy iframe whose src is set to a javascript URL in DOMContentLoaded");
+
+promise_test(async () => {
+    const result = await runCase({
+        mode: "src",
+        target: "http://127.0.0.1:8000/loading/resources/slow-subframe.py?delay=0.1&status=204",
+    });
+    assert_array_equals(result.log, ["DCL", "window-load"]);
+}, "Parent load event still fires when iframe.src set in DOMContentLoaded returns 204 No Content");
+
+promise_test(async () => {
+    const result = await runCase({
+        mode: "src",
+        target: "http://localhost:8000/loading/resources/slow-subframe.py?delay=0.1&xfo=DENY",
+    });
+    assert_array_equals(result.log, ["DCL", "iframe-load", "window-load"]);
+}, "Parent load event still fires after cross-origin iframe.src set in DOMContentLoaded is blocked by X-Frame-Options");
+</script>
+</body>

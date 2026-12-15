@@ -66,7 +66,6 @@
 #include "SecurityPolicy.h"
 #include "Settings.h"
 #include "UserContentProvider.h"
-#include <wtf/CompletionHandler.h>
 
 namespace WebCore {
     
@@ -270,21 +269,12 @@ LocalFrame* FrameLoader::SubframeLoader::loadOrRedirectSubframe(HTMLFrameOwnerEl
 
     RefPtr frame = ownerElement.contentFrame();
     if (frame) {
-        CompletionHandler<void(ScheduleLocationChangeResult)> stopDelayingLoadEvent = [] (ScheduleLocationChangeResult) { };
-        if (upgradedRequestURL.protocolIsJavaScript()) {
-            Ref ownerDocument = ownerElement.document();
-            ownerDocument->incrementLoadEventDelayCount();
-            stopDelayingLoadEvent = [ownerDocument = WTF::move(ownerDocument)] (ScheduleLocationChangeResult) {
-                ownerDocument->decrementLoadEventDelayCount();
-            };
-        }
-
         if (RefPtr localFrame = dynamicDowncast<LocalFrame>(*frame); localFrame && localFrame->loader().isComplete()) {
             if (RefPtr page = localFrame->page())
                 page->willChangeLocationInCompletelyLoadedSubframe();
         }
 
-        protect(frame->navigationScheduler())->scheduleLocationChange(initiatingDocument, protect(initiatingDocument->securityOrigin()), upgradedRequestURL, protect(m_frame->loader())->outgoingReferrer(), lockHistory, lockBackForwardList, NavigationHistoryBehavior::Auto, ReplaceIfNotCompletelyLoaded::No, WTF::move(stopDelayingLoadEvent));
+        protect(frame->navigationScheduler())->scheduleLocationChange(initiatingDocument, protect(initiatingDocument->securityOrigin()), upgradedRequestURL, protect(m_frame->loader())->outgoingReferrer(), lockHistory, lockBackForwardList, NavigationHistoryBehavior::Auto, ReplaceIfNotCompletelyLoaded::No, DelayOwnerDocumentLoadEvent::Yes);
     } else
         frame = loadSubframe(ownerElement, upgradedRequestURL, frameName, protect(m_frame->loader())->outgoingReferrerURL());
 

@@ -3,9 +3,11 @@
 <head>
 <script src="../../resources/js-test-pre.js"></script>
 <script>
+let iterationCount = 0;
 function f1() {
     var iframe = document.getElementById("iframe");
-    iframe.srcdoc = "x";
+    if (++iterationCount <= 5)
+        iframe.srcdoc = "x";
     window.frames.event = window.event;
     gc();
 }

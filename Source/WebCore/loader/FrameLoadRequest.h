@@ -90,6 +90,9 @@ public:
     bool isInitialFrameSrcLoad() const { return m_isInitialFrameSrcLoad; }
     void setIsInitialFrameSrcLoad(bool isInitialFrameSrcLoad) { m_isInitialFrameSrcLoad = isInitialFrameSrcLoad; }
 
+    bool shouldDelayOwnerDocumentLoadEvent() const { return m_shouldDelayOwnerDocumentLoadEvent; }
+    void setShouldDelayOwnerDocumentLoadEvent(bool shouldDelayOwnerDocumentLoadEvent) { m_shouldDelayOwnerDocumentLoadEvent = shouldDelayOwnerDocumentLoadEvent; }
+
     bool isContentRuleListRedirect() const { return m_isContentRuleListRedirect; }
     void setIsContentRuleListRedirect(bool isContentRuleListRedirect) { m_isContentRuleListRedirect = isContentRuleListRedirect; }
 
@@ -126,6 +129,7 @@ private:
     bool m_hasCrossOriginRedirect { false };
     AllowFragmentNavigationToCurrentURL m_allowFragmentNavigationToCurrentURL { AllowFragmentNavigationToCurrentURL::No };
     bool m_isInitialFrameSrcLoad { false };
+    bool m_shouldDelayOwnerDocumentLoadEvent { false };
     bool m_isContentRuleListRedirect { false };
     bool m_isFromNavigationAPI { false };
 };

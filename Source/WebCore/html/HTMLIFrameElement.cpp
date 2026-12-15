@@ -233,9 +233,9 @@ bool HTMLIFrameElement::shouldLoadFrameLazily()
     return false;
 }
 
-bool HTMLIFrameElement::isLazyLoadObserverActive() const
+bool HTMLIFrameElement::shouldDelayOwnerDocumentLoadEvent() const
 {
-    return m_isLazyLoading;
+    return !LazyLoading::isLazyLoadable(*this);
 }
 
 void HTMLIFrameElement::loadDeferredFrame()
