@@ -478,30 +478,21 @@ ExceptionOr<void> CSSPositionTryDescriptors::setPositionArea(const String& value
     return setPropertyInternal(CSSPropertyID::PositionArea, value, IsImportant::No);
 }
 
-ExceptionOr<void> CSSPositionTryDescriptors::setPropertyInternal(CSSPropertyID propertyID, const String& value, IsImportant isImportant)
+void CSSPositionTryDescriptors::didMutate(MutationType type)
 {
-    auto result = PropertySetCSSDescriptors::setPropertyInternal(propertyID, value, isImportant);
+    PropertySetCSSDescriptors::didMutate(type);
 
-    auto invalidateAllRememberedLastSuccessfulPositionOptions = [&] () {
-        RefPtr strongParentRule = m_parentRule.get();
-        ASSERT(strongParentRule);
-        if (!strongParentRule)
-            return;
+    if (type != MutationType::PropertyChanged)
+        return;
 
-        RefPtr parentStyleSheet = strongParentRule->parentStyleSheet();
-        ASSERT(parentStyleSheet);
-        if (!parentStyleSheet)
-            return;
+    RefPtr parentStyleSheet = this->parentStyleSheet();
+    if (!parentStyleSheet)
+        return;
 
-        if (CheckedPtr parentStyleSheetScope = parentStyleSheet->styleScope()) {
-            // FIXME: only invalidate elements that use this position-try rule in position-try-fallbacks
-            protect(parentStyleSheetScope->documentScope())->setLastSuccessfulPositionOptionIndexMap({ });
-        }
-    };
-
-    invalidateAllRememberedLastSuccessfulPositionOptions();
-
-    return result;
+    if (CheckedPtr parentStyleSheetScope = parentStyleSheet->styleScope()) {
+        // FIXME: only invalidate elements that use this position-try rule in position-try-fallbacks
+        protect(parentStyleSheetScope->documentScope())->setLastSuccessfulPositionOptionIndexMap({ });
+    }
 }
 
 } // namespace WebCore

@@ -1,0 +1,5 @@
+
+PASS setProperty() on @position-try invalidates last successful position fallback
+PASS removeProperty() on @position-try invalidates last successful position fallback
+PASS cssText on @position-try invalidates last successful position fallback
+
