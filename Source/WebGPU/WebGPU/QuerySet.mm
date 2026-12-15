@@ -53,6 +53,7 @@ RefPtr<WebGPU::QuerySet> Device::createQuerySet(const WebGPU::QuerySetDescriptor
 
     switch (descriptor.type) {
     case WebGPU::QueryType::Timestamp: {
+        ensureTimestampCoarseningParameters();
 #if PLATFORM(IOS_FAMILY_SIMULATOR) && CPU(ARM64)
         if (!baseCapabilities().timestampCounterSet) {
             auto buffer = safeCreateBuffer(sizeof(uint64_t) * count, MTLStorageModeShared);

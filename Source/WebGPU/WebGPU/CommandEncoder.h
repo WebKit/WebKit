@@ -194,6 +194,7 @@ public:
     void rebindSamplersPreCommit(const BindGroup&);
     void recordTimestampWrites(const WebGPU::PassTimestampWrites&);
     void clearUnusedTimestampSlots(const QuerySet&, uint32_t firstQuery, uint32_t queryCount, Buffer& destination, uint64_t destinationOffset);
+    void coarsenResolvedTimestamps(Buffer& destination, uint64_t destinationOffset, uint32_t queryCount);
     void addDeferredPassReplay(Function<void(id<MTLCommandBuffer>)>&&);
 
 private:
