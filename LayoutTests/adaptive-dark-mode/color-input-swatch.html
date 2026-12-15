@@ -1,0 +1,20 @@
+<!-- webkit-test-runner [ AXCustomColorModeEnabled=true ] -->
+<!DOCTYPE html>
+<title>Adaptive Dark Mode leaves the color input swatch untouched</title>
+<style>
+input {
+    appearance: none;
+    border: none;
+    padding: 0;
+    background: none;
+    width: 100px;
+    height: 100px;
+}
+</style>
+<input type="color" value="#ffffff">
+<input type="color" value="#ffff00">
+<input type="color" id="changed">
+<script>
+document.body.offsetHeight;
+changed.value = "#ffffff";
+</script>
