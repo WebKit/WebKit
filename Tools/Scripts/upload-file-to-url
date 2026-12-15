@@ -31,9 +31,12 @@ except Exception as e:
 
 import argparse
 import os
+import re
 import requests
+import urllib.parse
 
 UPLOAD_TIMEOUT = 2 * 60
+REDACT_QUERY_RE = re.compile(r'(X-Amz-(?:Signature|Security-Token|Credential)=)[^&\s\'"<>()]+', re.IGNORECASE)
 # http.client reads a streamed body 8 KB at a time and sends each block with its own write. On Windows that caps an
 # upload at under 2 MB/s, so hand it larger blocks: 64 KB to 8 MB blocks all reach about 55-60 MB/s there. The
 # timeout applies to each write, so a connection only needs to move UPLOAD_BLOCK_SIZE every UPLOAD_TIMEOUT (about
@@ -54,6 +57,13 @@ class LargeBlockReader:
         if size is None or size < 0:
             return self._file.read()
         return self._file.read(max(size, self._block_size))
+
+
+def redact(text, url):
+    query = urllib.parse.urlsplit(url).query
+    if query:
+        text = text.replace(query, '<redacted>')
+    return REDACT_QUERY_RE.sub(r'\1<redacted>', text)
 
 
 def upload(filename, url, content_type=None):
@@ -86,9 +96,9 @@ def upload(filename, url, content_type=None):
         req_id = response.headers.get('x-amz-request-id', '')
         ext_id = response.headers.get('x-amz-id-2', '')
         sys.stderr.write(f'AWS request ids: x-amz-request-id={req_id} x-amz-id-2={ext_id}\n')
-        sys.stderr.write(f'Response body: {response.text[:2000]}\n')
+        sys.stderr.write(f'Response body: {redact(response.text[:2000], url)}\n')
     except Exception as e:
-        sys.stderr.write(f'Exception: {e}\n')
+        sys.stderr.write(f'Exception: {type(e).__name__}: {redact(str(e), url)}\n')
     return -1
 
 
