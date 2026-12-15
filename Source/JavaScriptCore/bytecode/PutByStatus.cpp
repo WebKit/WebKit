@@ -289,7 +289,7 @@ PutByStatus PutByStatus::computeForPropertyInlineCache(const ConcurrentJSLocker&
             case AccessCase::Setter: {
                 Structure* structure = access.structure();
                 
-                ComplexGetStatus complexGetStatus = ComplexGetStatus::computeFor(structure, access.conditionSet(), access.uid());
+                ComplexGetStatus complexGetStatus = ComplexGetStatus::computeFor(structure, access.conditionSet(), access.uid(), /* isPrivate */ false);
                 
                 switch (complexGetStatus.kind()) {
                 case ComplexGetStatus::ShouldSkip:

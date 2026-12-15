@@ -339,12 +339,12 @@ enum InlineCacheAction {
     PromoteToMegamorphic,
 };
 
-static InlineCacheAction actionForCell(VM& vm, JSCell* cell)
+static InlineCacheAction actionForCell(VM& vm, JSCell* cell, bool isPrivateName)
 {
     Structure* structure = cell->structure();
 
     TypeInfo typeInfo = structure->typeInfo();
-    if (typeInfo.prohibitsPropertyCaching())
+    if (!isPrivateName && typeInfo.prohibitsPropertyCaching())
         return GiveUpOnCache;
 
     if (structure->isUncacheableDictionary()) {
@@ -355,7 +355,7 @@ static InlineCacheAction actionForCell(VM& vm, JSCell* cell)
         return RetryCacheLater;
     }
     
-    if (!structure->propertyAccessesAreCacheable())
+    if (!isPrivateName && !structure->propertyAccessesAreCacheable())
         return GiveUpOnCache;
 
     return AttemptToCache;
@@ -576,7 +576,7 @@ static InlineCacheAction tryCacheGetBy(JSGlobalObject* globalObject, CodeBlock* 
                 loadTargetFromProxy = true;
             }
 
-            InlineCacheAction action = actionForCell(vm, baseCell);
+            InlineCacheAction action = actionForCell(vm, baseCell, isPrivate);
             if (action != AttemptToCache)
                 return action;
 
@@ -1706,6 +1706,7 @@ static InlineCacheAction tryCacheInBy(
         
         RefPtr<AccessCase> newCase;
         Structure* structure = base->structure();
+        const bool isPrivate = kind == InByKind::PrivateName;
         
         RefPtr<PolyProtoAccessChain> prototypeAccessChain;
         ObjectPropertyConditionSet conditionSet;
@@ -1724,13 +1725,13 @@ static InlineCacheAction tryCacheInBy(
                 RELEASE_ASSERT_NOT_REACHED();
             }
         } else if (wasFound) {
-            if (!structure->propertyAccessesAreCacheable())
+            if (!isPrivate && !structure->propertyAccessesAreCacheable())
                 return GiveUpOnCache;
 
             if (!slot.isCacheable())
                 return GiveUpOnCache;
 
-            InlineCacheAction action = actionForCell(vm, base);
+            InlineCacheAction action = actionForCell(vm, base, isPrivate);
             if (action != AttemptToCache)
                 return action;
 
@@ -1770,6 +1771,13 @@ static InlineCacheAction tryCacheInBy(
                         return GiveUpOnCache;
                     ASSERT(slot.isCacheableCustom() || conditionSet.slotBaseCondition().offset() == slot.cachedOffset());
                 }
+            }
+        } else if (isPrivate) {
+            if (structure->isDictionary()) {
+                if (!structure->canFlattenForCaching())
+                    return GiveUpOnCache;
+                structure->flattenDictionaryStructure(vm, base);
+                return RetryCacheLater;
             }
         } else {
             if (!structure->propertyAccessesAreCacheable() || !structure->propertyAccessesAreCacheableForAbsence())
@@ -1851,7 +1859,7 @@ static InlineCacheAction tryCacheHasPrivateBrand(JSGlobalObject* globalObject, C
 
         Structure* structure = base->structure();
 
-        InlineCacheAction action = actionForCell(vm, base);
+        InlineCacheAction action = actionForCell(vm, base, /* isPrivateName */ false);
         if (action != AttemptToCache)
             return action;
 
@@ -1893,7 +1901,7 @@ static InlineCacheAction tryCacheCheckPrivateBrand(
 
         Structure* structure = base->structure();
 
-        InlineCacheAction action = actionForCell(vm, base);
+        InlineCacheAction action = actionForCell(vm, base, /* isPrivateName */ false);
         if (action != AttemptToCache)
             return action;
 
@@ -1941,7 +1949,7 @@ static InlineCacheAction tryCacheSetPrivateBrand(
         if (!oldStructure->privateElementAdditionsAreCacheable())
             return RetryCacheLater;
 
-        InlineCacheAction action = actionForCell(vm, base);
+        InlineCacheAction action = actionForCell(vm, base, /* isPrivateName */ false);
         if (action != AttemptToCache)
             return action;
         

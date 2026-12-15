@@ -988,12 +988,10 @@ JSC_DEFINE_JIT_OPERATION(operationHasPrivateNameMegamorphic, EncodedJSValue, (En
 
     bool found = baseObject->hasPrivateField(globalObject, uid);
     Structure* structure = baseObject->structure();
-    if (!structure->propertyAccessesAreCacheable()) [[unlikely]] {
-        if (propertyCache->considerRepatchingCacheMegamorphic(vm))
-            repatchInBySlowPathCall(callFrame->codeBlock(), *propertyCache, InByKind::PrivateName);
-    } else if (found)
-        vm.megamorphicCache()->initAsHasHit(structure->id(), uid);
-    else if (!structure->isDictionary()) // A dictionary can gain the private name without changing its Structure.
+    if (found) {
+        if (!structure->isUncacheableDictionary()) [[likely]]
+            vm.megamorphicCache()->initAsHasHit(structure->id(), uid);
+    } else if (!structure->isDictionary()) // A dictionary can gain the private name without changing its Structure.
         vm.megamorphicCache()->initAsHasMiss(structure->id(), uid);
 
     OPERATION_RETURN(scope, JSValue::encode(jsBoolean(found)));
@@ -3929,7 +3927,7 @@ static ALWAYS_INLINE JSValue getPrivateNameMegamorphic(JSGlobalObject* globalObj
     RETURN_IF_EXCEPTION(scope, { });
 
     ASSERT(slot.slotBase() == baseObject);
-    if (baseObject->structure()->propertyAccessesAreCacheable() && slot.isCacheableValue() && slot.cachedOffset() <= MegamorphicCache::maxOffset) [[likely]]
+    if (!baseObject->structure()->isUncacheableDictionary() && slot.isCacheableValue() && slot.cachedOffset() <= MegamorphicCache::maxOffset) [[likely]]
         vm.megamorphicCache()->initAsHit(baseObject->structureID(), uid, baseObject, slot.cachedOffset(), /* ownProperty */ true);
 
     RELEASE_AND_RETURN(scope, slot.getValue(globalObject, identifier));

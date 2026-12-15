@@ -387,7 +387,8 @@ GetByStatus GetByStatus::computeForPropertyInlineCacheWithoutExitSiteFeedback(co
                 break;
             }
             default: {
-                ComplexGetStatus complexGetStatus = ComplexGetStatus::computeFor(structure, access.conditionSet(), access.uid());
+                bool isPrivate = propertyCache->accessType == AccessType::GetPrivateName || propertyCache->accessType == AccessType::GetPrivateNameById;
+                ComplexGetStatus complexGetStatus = ComplexGetStatus::computeFor(structure, access.conditionSet(), access.uid(), isPrivate);
                 switch (complexGetStatus.kind()) {
                 case ComplexGetStatus::ShouldSkip:
                     continue;
@@ -422,6 +423,7 @@ GetByStatus GetByStatus::computeForPropertyInlineCacheWithoutExitSiteFeedback(co
                     }
 
                     ASSERT((AccessCase::Miss == access.type() || access.isCustom()) == (access.offset() == invalidOffset));
+                    ASSERT(!isPrivate || isValidOffset(complexGetStatus.offset()));
                     GetByVariant variant(access.identifier(), StructureSet(structure), viaGlobalProxy, complexGetStatus.offset(),
                         complexGetStatus.conditionSet(), WTF::move(callLinkStatus), intrinsicFunction);
 
