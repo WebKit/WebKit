@@ -42,8 +42,7 @@ public:
     ~PlaybackSessionInterfaceAVKitLegacy();
     void invalidate() final;
 
-    WebAVPlayerController *playerController() const final;
-    WKSLinearMediaPlayer *linearMediaPlayer() const final;
+    WebAVPlayerController *playerController() const;
     Type type() const final { return Type::AVKitLegacy; }
     void durationChanged(double) final;
     void currentTimeChanged(double currentTime, double anchorTime) final;

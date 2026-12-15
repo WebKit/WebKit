@@ -74,11 +74,6 @@ WebAVPlayerController *PlaybackSessionInterfaceAVKitLegacy::playerController() c
     return m_playerController.get();
 }
 
-WKSLinearMediaPlayer *PlaybackSessionInterfaceAVKitLegacy::linearMediaPlayer() const
-{
-    return nullptr;
-}
-
 void PlaybackSessionInterfaceAVKitLegacy::invalidate()
 {
     if (!m_playbackSessionModel)

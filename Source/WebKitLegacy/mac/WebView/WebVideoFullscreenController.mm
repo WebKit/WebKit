@@ -207,8 +207,6 @@ static WebAVPlayerView *allocWebAVPlayerViewInstance() NS_RETURNS_RETAINED
         return;
 
     protect(_playbackModel)->setMediaElement(protect(videoElement.get()));
-    // WebAVPlayerController mimics AVPlayerController without subclassing it.
-    SUPPRESS_MEMORY_UNSAFE_CAST self.playerView.playerController = RetainPtr { (AVPlayerController*)protect(_playbackInterface)->playerController() };
 }
 
 - (void)enterFullscreen:(NSScreen *)screen

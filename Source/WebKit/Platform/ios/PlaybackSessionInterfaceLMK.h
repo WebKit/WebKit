@@ -44,8 +44,7 @@ public:
     static Ref<PlaybackSessionInterfaceLMK> create(WebCore::PlaybackSessionModel&);
     ~PlaybackSessionInterfaceLMK();
 
-    WebAVPlayerController *playerController() const final { return nullptr; }
-    WKSLinearMediaPlayer *linearMediaPlayer() const final;
+    WKSLinearMediaPlayer *linearMediaPlayer() const;
     Type type() const final { return Type::LinearMediaKit; }
     void durationChanged(double) final;
     void currentTimeChanged(double, double) final;
