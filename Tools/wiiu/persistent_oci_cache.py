@@ -164,6 +164,9 @@ def restore_cache(args: argparse.Namespace) -> int:
             raise ValueError(f"Refusing to overwrite an existing restore destination: {destination}")
         destination.parent.mkdir(parents=True, exist_ok=True)
         shutil.copytree(source, destination, symlinks=True)
+        if args.name == "cmake-build":
+            restored_outputs = restore_ninja_output_mtimes(destination)
+            print(f"Restored original Ninja output timestamps for {restored_outputs} cached build outputs.")
         print(f"Restored {args.name} cache to {destination} (stored key: {stored_key or 'unkeyed'}).")
     elif found:
         print(f"Skipped {args.name} cache because its key does not match (stored: {stored_key!r}, requested: {args.key!r}).")
@@ -177,18 +180,72 @@ def restore_cache(args: argparse.Namespace) -> int:
     return 0
 
 
-def normalize_tar_info(info: tarfile.TarInfo) -> tarfile.TarInfo:
+def restore_ninja_output_mtimes(build_cache: Path) -> int:
+    """Recover output mtimes from Ninja's build log for legacy normalized OCI layers.
+
+    Older cache layers normalized every tar member to epoch zero. Ninja's log
+    retains each successful output's original nanosecond mtime, so restore those
+    timestamps before the incremental build evaluates the cached outputs.
+    """
+    log_path = build_cache / ".ninja_log"
+    if not log_path.is_file():
+        return 0
+
+    restored = 0
+    with log_path.open("r", encoding="utf-8", errors="replace") as log:
+        for raw_line in log:
+            line = raw_line.rstrip("\\r\\n")
+            if not line or line.startswith("#"):
+                continue
+            fields = line.split("\\t")
+            if len(fields) < 5:
+                continue
+            try:
+                mtime_ns = int(fields[2])
+            except ValueError:
+                continue
+            if mtime_ns <= 1:
+                continue
+
+            output = Path(fields[3])
+            if output.is_absolute():
+                try:
+                    relative = output.relative_to(build_cache)
+                except ValueError:
+                    continue
+            else:
+                relative = output
+            target = (build_cache / relative).resolve()
+            if not target.is_relative_to(build_cache.resolve()) or not target.is_file():
+                continue
+            try:
+                stat = target.stat()
+                if stat.st_mtime_ns != mtime_ns:
+                    os.utime(target, ns=(stat.st_atime_ns, mtime_ns))
+                    restored += 1
+            except OSError:
+                continue
+    return restored
+
+
+def normalize_tar_info(info: tarfile.TarInfo, mtime_ns: int | None = None) -> tarfile.TarInfo:
     info.uid = 0
     info.gid = 0
     info.uname = ""
     info.gname = ""
-    info.mtime = 0
+    # Preserve build-output timestamps: Ninja uses them to decide whether cached
+    # objects are current. Ownership normalization is safe; timestamp normalization
+    # makes every restored object appear older than every checked-out source file.
+    info.mtime = (mtime_ns / 1_000_000_000) if mtime_ns is not None else 0
     info.pax_headers = {}
     return info
 
 
 def add_path_to_tar(archive: tarfile.TarFile, path: Path, archive_name: str) -> None:
-    info = normalize_tar_info(archive.gettarinfo(str(path), arcname=archive_name))
+    info = normalize_tar_info(
+        archive.gettarinfo(str(path), arcname=archive_name),
+        path.lstat().st_mtime_ns,
+    )
     if info.isdir() or info.issym():
         archive.addfile(info)
     elif info.isreg():
