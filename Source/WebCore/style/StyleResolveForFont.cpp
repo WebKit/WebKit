@@ -342,7 +342,7 @@ static ResolvedFontFamily fontFamilyFromUnresolvedFontFamily(const CSSPropertyPa
                     // FIXME: Treat system-ui like other generic font families
                     if (ident == CSSValueID::SystemUi)
                         return { nameString(CSSValueID::SystemUi), true };
-                    return { *familyNamesData->at(CSSPropertyParserHelpers::genericFontFamilyIndex(ident)), true };
+                    return { AtomString { familyNames->at(CSSPropertyParserHelpers::genericFontFamilyIndex(ident)) }, true };
                 }
                 return { AtomString(context->settingsValues().fontGenericFamilies.standardFontFamily()), false };
             },
@@ -399,7 +399,7 @@ std::optional<FontCascade> resolveForUnresolvedFont(const CSSPropertyParserHelpe
 
     auto useFixedDefaultSize = [](const FontCascadeDescription& fontDescription) {
         return fontDescription.familyCount() == 1
-            && fontDescription.firstFamily().name == *familyNamesData->at(FamilyNamesIndex::MonospaceFamily);
+            && fontDescription.firstFamily().name == monospaceFamily.get();
     };
 
     // Font family applied in the same way as StyleBuilderCustom::applyValueFontFamily

@@ -150,8 +150,6 @@ private:
     bool m_creatingFont { false };
     bool m_buildIsUnderway { false };
     bool m_isStopped { false };
-
-    WebKitFontFamilyNames::FamilyNamesList<AtomString> m_fontFamilyNames;
 };
 
 } // namespace WebCore

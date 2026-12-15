@@ -226,17 +226,17 @@ static AtomString getFamilyNameStringFromFamily(const AtomString& family)
     if (family.length() && !family.startsWith("-webkit-"_s))
         return family;
 
-    if (family == *familyNamesData->at(FamilyNamesIndex::StandardFamily) || family == *familyNamesData->at(FamilyNamesIndex::SerifFamily))
+    if (family == standardFamily.get() || family == serifFamily.get())
         return "serif"_s;
-    if (family == *familyNamesData->at(FamilyNamesIndex::SansSerifFamily))
+    if (family == sansSerifFamily.get())
         return "sans-serif"_s;
-    if (family == *familyNamesData->at(FamilyNamesIndex::MonospaceFamily))
+    if (family == monospaceFamily.get())
         return "monospace"_s;
-    if (family == *familyNamesData->at(FamilyNamesIndex::CursiveFamily))
+    if (family == cursiveFamily.get())
         return "cursive"_s;
-    if (family == *familyNamesData->at(FamilyNamesIndex::FantasyFamily))
+    if (family == fantasyFamily.get())
         return "fantasy"_s;
-    if (family == *familyNamesData->at(FamilyNamesIndex::MathFamily))
+    if (family == mathFamily.get())
         return "math"_s;
 
     return emptyAtom();

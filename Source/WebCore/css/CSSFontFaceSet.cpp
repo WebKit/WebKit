@@ -421,7 +421,7 @@ ExceptionOr<Vector<Ref<CSSFontFace>>> CSSFontFaceSet::matchingFacesExcludingPrei
             [&](CSSValueID familyKeyword) -> AtomString {
                 if (familyKeyword == CSSValueID::WebkitBody)
                     return AtomString { context.settingsValues().fontGenericFamilies.standardFontFamily() };
-                return *familyNamesData->at(CSSPropertyParserHelpers::genericFontFamilyIndex(familyKeyword));
+                return AtomString { familyNames->at(CSSPropertyParserHelpers::genericFontFamilyIndex(familyKeyword)) };
             },
             [&](const AtomString& familyString) -> AtomString  {
                 return familyString;

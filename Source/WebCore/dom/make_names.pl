@@ -121,9 +121,8 @@ END
     print F "        return Vector<T, inlineCapacity>::at(static_cast<size_t>(i));\n";
     print F "    }\n";
     print F "};\n\n";
-    print F "extern LazyNeverDestroyed<FamilyNamesList<const StaticStringImpl*, ", scalar(keys %parameters), ">> familyNamesData;\n";
-    print F "extern MainThreadLazyNeverDestroyed<FamilyNamesList<AtomStringImpl*, ", scalar(keys %parameters), ">> familyNames;\n\n";
-    printMacros($F, "extern MainThreadLazyNeverDestroyed<const AtomString>", "", \%parameters);
+    print F "extern LazyNeverDestroyed<FamilyNamesList<AtomStringImpl*, ", scalar(keys %parameters), ">> familyNames;\n\n";
+    printMacros($F, "extern LazyNeverDestroyed<const AtomString>", "", \%parameters);
     print F "\n";
     print F "\n";
 
@@ -138,22 +137,15 @@ END
 
     print F StaticString::GenerateStrings(\%parameters);
 
-    print F "LazyNeverDestroyed<FamilyNamesList<const StaticStringImpl*, ", scalar(keys %parameters), ">> familyNamesData;\n";
-    print F "MainThreadLazyNeverDestroyed<FamilyNamesList<AtomStringImpl*, ", scalar(keys %parameters), ">> familyNames;\n\n";
+    print F "LazyNeverDestroyed<FamilyNamesList<AtomStringImpl*, ", scalar(keys %parameters), ">> familyNames;\n\n";
 
-    printMacros($F, "MainThreadLazyNeverDestroyed<const AtomString>", "", \%parameters);
+    printMacros($F, "LazyNeverDestroyed<const AtomString>", "", \%parameters);
 
     printInit($F, 0);
 
     print F "\n";
     print F StaticString::GenerateStringAsserts(\%parameters);
 
-    print F "    familyNamesData.construct();\n";
-    for my $name (sort keys %parameters) {
-        print F "    familyNamesData->append(&${name}Data);\n";
-    }
-
-    print F "\n";
     for my $name (sort keys %parameters) {
         print F "    ${name}.construct(${name}Data);\n";
     }
