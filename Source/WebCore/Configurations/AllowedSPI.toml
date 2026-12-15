@@ -608,7 +608,6 @@ classes = [
     "AVContentKeyReportGroup",
     "AVOutputContext",
     "AVStreamDataParser",
-    "AVValueTiming",
 ]
 selectors = [
     { name = "_setPreventsSleepDuringVideoPlayback:", class = "?" },
@@ -1315,6 +1314,48 @@ selectors = [
     { name = "videoView", class = "?" },
     { name = "webPlayerLayer", class = "?" },
 ]
+
+# Used to show WebKit's video in AVKit's native fullscreen and picture-in-picture
+# UI, although playback doesn't go through an AVPlayer: WebAVPlayerController
+# stands in for AVKit's player controller and reports the playback position with
+# AVValueTiming, and AVKit routes the video through WebKit's subclass of
+# __AVPlayerLayerView. Other browsers can use public AVPictureInPictureController
+# with a sample buffer display layer content source and playback delegate, and
+# AVPlayerViewController with an AVPlayer or their own fullscreen UI.
+[[equivalent-api]]
+request = "rdar://195043580"
+classes = [
+    "AVPlayerController",
+    "AVValueTiming",
+    "__AVPlayerLayerView",
+]
+selectors = [
+    { name = "currentTimeStamp", class = "?" },
+    { name = "currentValue", class = "AVValueTiming" },
+    { name = "initWithPlayerLayerView:", class = "?" },
+    { name = "pictureInPicturePlayerLayerView", class = "?" },
+    { name = "startRoutingVideoToPictureInPicturePlayerLayerView", class = "?" },
+    { name = "stopRoutingVideoToPictureInPicturePlayerLayerView", class = "?" },
+    { name = "valueForTimeStamp:", class = "?" },
+    { name = "valueTimingWithAnchorValue:anchorTimeStamp:rate:", class = "?" },
+]
+
+# Used to let fullscreen video rotate even when the app embedding WebKit doesn't
+# support that orientation. Other browsers can use public
+# -[UIViewController supportedInterfaceOrientations] and
+# -[UIWindowSceneDelegate supportedInterfaceOrientationsForWindowScene:].
+[[equivalent-api]]
+request = "rdar://195043882"
+selectors = [
+    { name = "_setIgnoreAppSupportedOrientations:", class = "?" },
+]
+
+# Used for the material background of the element fullscreen controls. Other
+# browsers can use public UIVisualEffectView with UIBlurEffect and
+# UIVibrancyEffect.
+[[equivalent-api]]
+request = "rdar://195043669"
+classes = ["AVBackgroundView"]
 
 # Used to allow camera capture while multitasking and to undo audio ducking during
 # capture. Other browsers can use public -[AVCaptureSession

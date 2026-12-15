@@ -2006,6 +2006,15 @@ selectors = [
     { name = "setImageAnalysis:", class = "?" },
 ]
 
+# Used for the material background of the element fullscreen controls. Other
+# browsers can use public UIVisualEffectView with UIBlurEffect and
+# UIVibrancyEffect.
+[[equivalent-api]]
+request = "rdar://195043669"
+selectors = [
+    { name = "addSubview:applyingMaterialStyle:tintEffectStyle:", class = "?" },
+]
+
 # Network SPI used by WebKit's network stack implementation (known tracker
 # disposition for WebRTC sockets). Other browser engines can, and often do,
 # provide their own network stack implementation.

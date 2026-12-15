@@ -91,7 +91,6 @@ selectors = [
     { name = "_suppressSoftwareKeyboard", class = "?" },
     { name = "_systemImageNamed:", class = "?" },
     { name = "activeLimitations", class = "?" },
-    { name = "addSubview:applyingMaterialStyle:tintEffectStyle:", class = "?" },
     { name = "checkString:range:types:languages:options:", class = "?" },
     { name = "createIdentityFromEndpoint:error:", class = "?" },
     { name = "currentProcess", class = "?" },
