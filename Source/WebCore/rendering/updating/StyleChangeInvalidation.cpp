@@ -447,12 +447,10 @@ void StyleChangeInvalidation::invalidateCanvasBackground(const Style::ComputedSt
     CheckedRef renderer = m_renderer;
     if (!is<RenderBox>(renderer))
         return;
-    CheckedRef view = renderer->view();
-    if (!renderer->hasInitializedStyle()) {
-        if (renderer->isBody())
-            view->repaintRootContents();
+    // A new root or body updates the canvas when it is inserted, see RenderElement::insertedIntoTree().
+    if (!renderer->hasInitializedStyle())
         return;
-    }
+    CheckedRef view = renderer->view();
     // The background of the root element or the body element could propagate up to
     // the canvas. Issue full repaint, when our style changes substantially.
     if (m_diff < Style::DifferenceResult::Repaint || (!renderer->isDocumentElementRenderer() && !renderer->isBody()))
@@ -1800,7 +1798,8 @@ void StyleChangeInvalidation::updateScrollbars(const Style::ComputedStyle* oldSt
 void StyleChangeInvalidation::notifyViewOfRootOrBodyStyleChange(const Style::ComputedStyle* oldStyle)
 {
     CheckedRef renderer = m_renderer;
-    if (!renderer->isDocumentElementRenderer() && !renderer->isBody())
+    // A new root or body updates the canvas when it is inserted, see RenderElement::insertedIntoTree().
+    if (!oldStyle || (!renderer->isDocumentElementRenderer() && !renderer->isBody()))
         return;
     CheckedRef view = renderer->view();
     Ref frameView = view->frameView();

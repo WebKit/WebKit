@@ -990,6 +990,22 @@ void RenderElement::insertedIntoTree()
     if (isSVGLayerAwareRenderer())
         dirtyEnclosingLayerSVGChildrenIfNeeded();
 
+    // The root and body backgrounds propagate to the canvas only once they are in the tree. For their style changes, see
+    // StyleChangeInvalidation::notifyViewOfRootOrBodyStyleChange().
+    if (isDocumentElementRenderer() || isBody()) {
+        CheckedRef view = this->view();
+        Ref frameView = view->frameView();
+        // Layout only repaints the canvas on the first layout or when printing, and a body that gets a renderer later can
+        // propagate its background to it.
+        if (is<RenderBox>(*this) && isBody())
+            view->repaintRootContents();
+        frameView->updateExtendBackgroundIfNecessary();
+        if (is<RenderBox>(*this)) {
+            frameView->recalculateScrollbarOverlayStyle();
+            protect(view->compositor())->rootOrBodyStyleChanged(*this, nullptr);
+        }
+    }
+
     RenderObject::insertedIntoTree();
 }
 

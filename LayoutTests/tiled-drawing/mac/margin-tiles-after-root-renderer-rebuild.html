@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html>
+<head>
+<style>
+html {
+    width: 1200px;
+    height: 2000px;
+}
+/* With no body renderer, only the root can update the margin tiles. */
+body {
+    display: none;
+}
+</style>
+<script>
+if (window.testRunner) {
+    testRunner.dumpAsText();
+    testRunner.waitUntilDone();
+}
+
+function nextFrame()
+{
+    return new Promise(resolve => requestAnimationFrame(resolve));
+}
+
+function tileCacheCoverageLeft()
+{
+    const match = internals.layerTreeAsText(document, internals.LAYER_TREE_INCLUDES_TILE_CACHES).match(/\(tile cache coverage (-?\d+),/);
+    return match ? parseInt(match[1]) : NaN;
+}
+
+async function runTest()
+{
+    if (!window.internals)
+        return;
+
+    internals.settings.setBackgroundShouldExtendBeyondPage(true);
+    internals.setSpeculativeTilingDelayDisabledForTesting(true);
+    await nextFrame();
+
+    // Margin tiles are only needed for background images. The display change gives the root a new renderer with a repeating one.
+    const root = document.documentElement;
+    root.style.backgroundImage = "url(../resources/greenbox.png)";
+    root.style.backgroundRepeat = "repeat-x";
+    root.style.display = "flow-root";
+    await nextFrame();
+    await nextFrame();
+
+    const left = tileCacheCoverageLeft();
+    const result = document.createElement("pre");
+    result.textContent = left < 0 ? "PASS: The tile cache has margin tiles." : `FAIL: The tile cache has no margin tiles, its coverage starts at ${left}.`;
+    root.appendChild(result);
+    testRunner.notifyDone();
+}
+window.addEventListener("load", runTest);
+</script>
+</head>
+<body>
+</body>
+</html>
