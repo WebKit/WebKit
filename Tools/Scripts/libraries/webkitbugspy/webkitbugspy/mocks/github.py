@@ -134,6 +134,8 @@ class GitHub(Base, mocks.Requests):
             )
         issue = self.issues[id]
         if data:
+            if data.get('title'):
+                issue['title'] = data['title']
             if data.get('state') == 'opened':
                 issue['opened'] = True
             if data.get('state') == 'closed':

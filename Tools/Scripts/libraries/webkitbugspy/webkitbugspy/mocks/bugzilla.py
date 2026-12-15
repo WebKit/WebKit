@@ -161,6 +161,8 @@ class Bugzilla(Base, mocks.Requests):
                 issue['comments'].append(
                     Issue.Comment(user=user, timestamp=int(time.time()), content=data['comment']['body']),
                 )
+            if data.get('summary'):
+                issue['title'] = data['summary']
             if data.get('project'):
                 issue['product'] = data['project']
             if data.get('component'):

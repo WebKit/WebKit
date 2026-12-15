@@ -442,13 +442,15 @@ class Tracker(GenericTracker):
         self, issue: Issue, assignee: User | None = None, opened: bool | None = None, why: str | None = None,
         project: str | None = None, component: str | None = None, version: str | None = None, original: Issue | None = None,
         keywords: list[str] | None = None, source_changes: list[str] | None = None, state: str | None = None, substate: str | None = None,
-        resolution: str | None = None, see_also: list[str] | None = None, **properties: Any,
+        resolution: str | None = None, see_also: list[str] | None = None, title: str | None = None, **properties: Any,
     ) -> Issue | Issue.Comment | None:
         if not self.client or not self.library:
             sys.stderr.write('radarclient inaccessible on this machine\n')
             return None
         if properties:
             raise TypeError("'{}' is an invalid property".format(list(properties.keys())[0]))
+        if title is not None and not title:
+            raise ValueError('Title cannot be empty')
 
         additional_fields = []
         if source_changes:
@@ -459,6 +461,11 @@ class Tracker(GenericTracker):
             return None
 
         did_change = False
+
+        if title is not None:
+            radar.title = title
+            issue._title = title
+            did_change = True
 
         if assignee:
             if not isinstance(assignee, User):

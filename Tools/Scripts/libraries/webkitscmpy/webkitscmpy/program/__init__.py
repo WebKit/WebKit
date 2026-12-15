@@ -41,6 +41,7 @@ from .command import Command
 from .commit import Commit
 from .conflict import Conflict
 from .create_bug import CreateBug
+from .edit_bug import EditBug
 from .diff import Diff
 from .squash import Squash
 from .checkout import Checkout
@@ -116,7 +117,7 @@ def main(
 
     programs = [
         Apply, Blame, Branch, Canonicalize, Checkout,
-        Clean, Clone, Conflict, CreateBug, Diff, Find, Info, Land, Log, Pull,
+        Clean, Clone, Conflict, CreateBug, Diff, EditBug, Find, Info, Land, Log, Pull,
         PullRequest, Revert, Review, Setup, InstallGitLFS,
         Credentials, Commit, DeletePRBranches, Squash,
         Pickable, CherryPick, Trace, Track, TrackerMetadata, Show, Publish,

@@ -50,14 +50,14 @@ except ImportError:
         "See https://github.com/WebKit/WebKit/tree/main/Tools/Scripts/libraries/webkitcorepy"
     )
 
-version = Version(7, 2, 2)
+version = Version(7, 2, 3)
 
 AutoInstall.register(Package('fasteners', Version(0, 15, 0)))
 AutoInstall.register(Package('markupsafe', Version(3, 0, 3), pypi_name='MarkupSafe', wheel=True))
 AutoInstall.register(Package('jinja2', Version(3, 1, 4), implicit_deps=['markupsafe']))
 AutoInstall.register(Package('monotonic', Version(1, 5)))
 AutoInstall.register(Package('xmltodict', Version(0, 11, 0)))
-AutoInstall.register(Package('webkitbugspy', Version(0, 15, 4)), local=True)
+AutoInstall.register(Package('webkitbugspy', Version(0, 15, 16)), local=True)
 
 if sys.version_info >= (3, 11):
     AutoInstall.register(Package('rapidfuzz', Version(3, 14, 6), wheel=True))

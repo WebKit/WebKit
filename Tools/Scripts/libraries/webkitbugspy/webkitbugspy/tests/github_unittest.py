@@ -302,6 +302,20 @@ class TestGitHub(unittest.TestCase):
             )
             self.assertEqual(issue.comments[-1].content, 'Let me provide a better reproduction')
 
+    def test_set_title(self):
+        with mocks.GitHub(self.URL.split('://')[1], issues=mocks.ISSUES, environment=wkmocks.Environment(
+            GITHUB_EXAMPLE_COM_USERNAME='tcontributor',
+            GITHUB_EXAMPLE_COM_TOKEN='token',
+        )):
+            issue = github.Tracker(self.URL).issue(1)
+            self.assertEqual(issue.title, 'Example issue 1')
+            self.assertTrue(issue.set_title('Renamed issue 1'))
+            self.assertEqual(issue.title, 'Renamed issue 1')
+            self.assertEqual(github.Tracker(self.URL).issue(1).title, 'Renamed issue 1')
+
+            with self.assertRaises(ValueError):
+                issue.set_title('')
+
     def test_state(self):
         with mocks.GitHub(self.URL.split('://')[1], issues=mocks.ISSUES, environment=wkmocks.Environment(
             GITHUB_EXAMPLE_COM_USERNAME='tcontributor',

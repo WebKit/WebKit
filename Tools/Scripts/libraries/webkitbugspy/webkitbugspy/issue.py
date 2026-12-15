@@ -299,6 +299,9 @@ class Issue(object):
     def set_keywords(self, keywords: list[str]) -> Issue | Issue.Comment | None:
         return self.tracker.set(self, keywords=keywords)
 
+    def set_title(self, title: str) -> Issue | Issue.Comment | None:
+        return self.tracker.set(self, title=title)
+
     @property
     def classification(self) -> str | None:
         if self._classification is None:

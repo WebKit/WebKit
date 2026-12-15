@@ -487,12 +487,19 @@ class Tracker(GenericTracker):
         self, issue: Issue, assignee: User | None = None, opened: bool | None = None, why: str | None = None,
         project: str | None = None, component: str | None = None, version: str | None = None, original: Issue | None = None,
         keywords: list[str] | None = None, source_changes: list[str] | None = None, state: str | None = None, substate: str | None = None,
-        cc: list[str] | None = None, see_also: list[str] | None = None, **properties: Any,
+        cc: list[str] | None = None, see_also: list[str] | None = None, title: str | None = None, **properties: Any,
     ) -> Issue | None:
         update_dict: dict[str, Any] = dict()
 
         if properties:
             raise TypeError("'{}' is an invalid property".format(list(properties.keys())[0]))
+
+        if title is not None:
+            if not title:
+                raise ValueError('Title cannot be empty')
+            if len(title) > self.MAX_SUMMARY_LENGTH:
+                raise ValueError('Title is longer than {} characters'.format(self.MAX_SUMMARY_LENGTH))
+            update_dict['summary'] = title
 
         if assignee:
             if not isinstance(assignee, User):
@@ -583,6 +590,8 @@ class Tracker(GenericTracker):
                 issue._version = version
             if keywords is not None:
                 issue._keywords = keywords
+            if title is not None:
+                issue._title = title
 
         if source_changes:
             sys.stderr.write('Bugzilla does not support source changes at this time\n')

@@ -1678,6 +1678,28 @@ What component in 'WebKit' should the bug be associated with?:
             self.assertEqual(issue.keywords, ['REGRESSION'])
             self.assertEqual(tracker.issue(1).keywords, ['REGRESSION'])
 
+    def test_set_title(self):
+        with OutputCapture(level=logging.INFO), mocks.Bugzilla(
+            self.URL.split('://')[1],
+            projects=mocks.PROJECTS,
+            environment=wkmocks.Environment(
+                BUGS_EXAMPLE_COM_USERNAME='tcontributor@example.com',
+                BUGS_EXAMPLE_COM_PASSWORD='password',
+            ), users=mocks.USERS, issues=mocks.ISSUES,
+        ):
+            tracker = bugzilla.Tracker(self.URL)
+            issue = tracker.issue(1)
+
+            self.assertEqual(issue.title, 'Example issue 1')
+            issue.set_title('Renamed issue 1')
+            self.assertEqual(issue.title, 'Renamed issue 1')
+            self.assertEqual(tracker.issue(1).title, 'Renamed issue 1')
+
+            with self.assertRaises(ValueError):
+                issue.set_title('')
+            with self.assertRaises(ValueError):
+                issue.set_title('x' * 256)
+
     def test_relate_simple(self):
         with mocks.Bugzilla(self.URL.split('://')[1], environment=wkmocks.Environment(
                 BUGS_EXAMPLE_COM_USERNAME='tcontributor@example.com',

@@ -285,6 +285,17 @@ class TestRadar(unittest.TestCase):
             )
             self.assertEqual(issue.comments[-1].content, 'Let me provide a better reproduction')
 
+    def test_set_title(self):
+        with wkmocks.Environment(RADAR_USERNAME='tcontributor'), mocks.Radar(issues=mocks.ISSUES):
+            issue = radar.Tracker().issue(1)
+            self.assertEqual(issue.title, 'Example issue 1')
+            self.assertTrue(issue.set_title('Renamed issue 1'))
+            self.assertEqual(issue.title, 'Renamed issue 1')
+            self.assertEqual(radar.Tracker().issue(1).title, 'Renamed issue 1')
+
+            with self.assertRaises(ValueError):
+                issue.set_title('')
+
     def test_state(self):
         with wkmocks.Environment(RADAR_USERNAME='tcontributor'), mocks.Radar(issues=mocks.ISSUES):
             issue = radar.Tracker().issue(1)
