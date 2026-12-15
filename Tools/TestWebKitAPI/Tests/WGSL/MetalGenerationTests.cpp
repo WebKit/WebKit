@@ -34,7 +34,7 @@
 
 namespace TestWGSLAPI {
 
-inline std::expected<String, WGSL::FailedCheck> translate(const String& wgsl, const String& entryPointName, unsigned appleGPUFamily = 4)
+inline std::expected<String, WGSL::FailedCheck> translate(const String& wgsl, const String& entryPointName, unsigned appleGPUFamily = 4, bool applySampleMask = false)
 {
     auto result = WGSL::staticCheck(wgsl, std::nullopt, { 8 });
     if (auto* maybeError = std::get_if<WGSL::FailedCheck>(&result))
@@ -47,7 +47,8 @@ inline std::expected<String, WGSL::FailedCheck> translate(const String& wgsl, co
     HashMap<String, WGSL::ConstantValue> constantValues;
     auto generationResult = WGSL::generate(ast, std::get<WGSL::PrepareResult>(prepareResult), constantValues, WGSL::DeviceState {
         .appleGPUFamily = appleGPUFamily,
-        .shaderValidationEnabled = false
+        .shaderValidationEnabled = false,
+        .applySampleMask = applySampleMask
     });
     if (auto* maybeError = std::get_if<WGSL::Error>(&generationResult))
         return makeUnexpected(WGSL::FailedCheck { { *maybeError }, { } });
@@ -233,6 +234,65 @@ fn main() {
     EXPECT_TRUE(mslSource->contains(" = max(local0, ((-2147483647 - 1)));"_s));
     EXPECT_TRUE(mslSource->contains("max(vec<int, 2>(local0), vec<int, 2>((-2147483647 - 1), 2147483647))"_s));
     EXPECT_TRUE(mslSource->contains("array<int, 2>{(-2147483647 - 1), 1}"_s));
+}
+
+TEST(WGSLMetalGenerationTests, ApplyPipelineSampleMask)
+{
+    // Wrapper fragment output (@location(0) return value).
+    auto wrapperMSL = translate(R"(@fragment
+fn main() -> @location(0) vec4<f32> {
+    return vec4<f32>(1.0, 0.0, 0.0, 1.0);
+})"_s, "main"_s, 4, true);
+    ASSERT_TRUE(wrapperMSL.has_value());
+    EXPECT_TRUE(wrapperMSL->contains("unsigned __wgslSampleMask [[sample_mask]];"_s));
+    EXPECT_TRUE(wrapperMSL->contains("const constant unsigned* __DynamicOffsets [[buffer(8)]]"_s));
+    EXPECT_TRUE(wrapperMSL->contains("__wgslFragmentReturnResult.__wgslSampleMask = __DynamicOffsets[2];"_s));
+
+    // Struct fragment output with @builtin(frag_depth).
+    auto structMSL = translate(R"(
+struct FragOut {
+    @location(0) color : vec4<f32>,
+    @builtin(frag_depth) depth : f32,
+}
+@fragment
+fn main() -> FragOut {
+    return FragOut(vec4<f32>(1.0), 0.5);
+})"_s, "main"_s, 4, true);
+    ASSERT_TRUE(structMSL.has_value());
+    EXPECT_TRUE(structMSL->contains("unsigned __wgslSampleMask [[sample_mask]];"_s));
+    EXPECT_FALSE(structMSL->contains("other.__wgslSampleMask"_s));
+    EXPECT_TRUE(structMSL->contains("clamp(__wgslFragmentReturnResult."_s));
+    EXPECT_TRUE(structMSL->contains("__wgslFragmentReturnResult.__wgslSampleMask = __DynamicOffsets[2];"_s));
+
+    // Void fragment output (early return and fallthrough) plus @builtin(sample_mask) input.
+    auto voidMSL = translate(R"(
+@group(0) @binding(0) var<storage, read_write> outMask : u32;
+@fragment
+fn main(@builtin(sample_mask) maskIn : u32) {
+    outMask = maskIn;
+    if (maskIn == 0u) {
+        return;
+    }
+})"_s, "main"_s, 4, true);
+    ASSERT_TRUE(voidMSL.has_value());
+    EXPECT_TRUE(voidMSL->contains("struct __wgslSampleMaskFragmentOutput {"_s));
+    EXPECT_TRUE(voidMSL->contains("[[fragment]] __wgslSampleMaskFragmentOutput function0("_s));
+    EXPECT_TRUE(voidMSL->contains("parameter0 &= __DynamicOffsets[2];"_s));
+    EXPECT_TRUE(voidMSL->contains("return __wgslSampleMaskFragmentOutput { __DynamicOffsets[2] };"_s));
+
+    // Fragment output that already declares @builtin(sample_mask) must not inject a second one.
+    auto explicitMSL = translate(R"(
+struct FragOut {
+    @location(0) color : vec4<f32>,
+    @builtin(sample_mask) mask : u32,
+}
+@fragment
+fn main() -> FragOut {
+    return FragOut(vec4<f32>(1.0), 3u);
+})"_s, "main"_s, 4, true);
+    ASSERT_TRUE(explicitMSL.has_value());
+    EXPECT_FALSE(explicitMSL->contains("__wgslSampleMask"_s));
+    EXPECT_TRUE(explicitMSL->contains("& __DynamicOffsets[2]);"_s));
 }
 
 }

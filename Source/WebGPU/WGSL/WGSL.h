@@ -238,6 +238,7 @@ struct DeviceState {
     unsigned appleGPUFamily { 4 };
     bool shaderValidationEnabled { false };
     bool usesInvariant { false };
+    bool applySampleMask { false };
 };
 
 Variant<PrepareResult, Error> prepare(ShaderModule&, const HashMap<String, PipelineLayout*>&);
