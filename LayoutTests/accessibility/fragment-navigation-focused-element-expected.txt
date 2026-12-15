@@ -1,0 +1,28 @@
+This test verifies that navigating to a fragment whose target is not focusable reports the target as the focused accessibility element, until the sequential focus navigation starting point moves elsewhere.
+
+PASS: focusedDOMIdentifier() === 'first' === false
+PASS: focusedDOMIdentifier() === 'first'
+
+Focusing an element moves accessibility focus to it:
+PASS: focusedDOMIdentifier() === 'button'
+
+Blurring it does not return accessibility focus to the old fragment target:
+PASS: focusedDOMIdentifier() === 'first' === false
+
+Navigating to another fragment reports its target:
+PASS: focusedDOMIdentifier() === 'second'
+
+Clicking elsewhere moves the starting point, so the fragment target is no longer reported:
+PASS: focusedDOMIdentifier() === 'second' === false
+
+PASS successfullyParsed is true
+
+TEST COMPLETE
+Button
+Some text to click on.
+
+First section
+
+Second section
+
+
