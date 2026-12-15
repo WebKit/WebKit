@@ -48,7 +48,6 @@ DL3jk3PIcDUJqx7qNln14YzvyZOT4+UeGK6It205rj2d/9qFA72hQZizPsyyRpZ5cClCIqXFRo1Q
 
 [[legacy]]
 selectors = [
-    { name = "auditToken", class = "RBSProcessHandle" },
 ]
 symbols = [
 ]
@@ -56,34 +55,16 @@ symbols = [
 [[legacy]]
 classes = [
     "LSApplicationWorkspace",
-    "RBSProcessHandle",
-    "RBSProcessIdentifier",
-    "RBSProcessMonitor",
-    "RBSProcessPredicate",
-    "RBSProcessStateDescriptor",
     "SecKeyProxy",
     "LSAppLink",
     "LSBundleProxy",
     ]
 selectors = [
-    { name = "activeLimitations", class = "?" },
     { name = "createIdentityFromEndpoint:error:", class = "?" },
-    { name = "currentProcess", class = "?" },
-    { name = "currentState", class = "?" },
     { name = "defaultWorkspace", class = "?" },
-    { name = "endowmentNamespaces", class = "?" },
-    { name = "handleForIdentifier:error:", class = "?" },
-    { name = "identifierWithPid:", class = "?" },
     { name = "initWithIdentity:", class = "?" },
     { name = "isSystemFont", class = "?" },
-    { name = "monitorWithConfiguration:", class = "?" },
-    { name = "predicateMatchingHandle:", class = "?" },
-    { name = "runTime", class = "?" },
-    { name = "setPredicates:", class = "?" },
-    { name = "setStateDescriptor:", class = "?" },
-    { name = "setUpdateHandler:", class = "?" },
     { name = "targetApplicationProxy", class = "?" },
-    { name = "taskState", class = "?" },
     { name = "bundleProxyWithAuditToken:error:", class = "?" },
     ]
 symbols = [
