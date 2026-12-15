@@ -1,0 +1,206 @@
+<!DOCTYPE html> <!-- webkit-test-runner [ SpatialPortalEnabled=true ModelElementEnabled=true allowTestOnlyIPC=true ] -->
+<html>
+<script src="../../resources/testharness.js"></script>
+<script src="../../resources/testharnessreport.js"></script>
+<script src="../../model-element/resources/model-utils.js"></script>
+<script src="../resources/spatial-portal-utils.js"></script>
+<style>
+    body {
+        margin: 0;
+    }
+    .portal {
+        spatial: portal;
+        transform-style: preserve-3d;
+        position: relative;
+        width: 400px;
+        height: 300px;
+    }
+    .child {
+        position: absolute;
+        left: 100px;
+        top: 80px;
+        width: 120px;
+        height: 60px;
+        background-color: rgb(70, 70, 140);
+    }
+    .scene {
+        position: absolute;
+        left: 40px;
+        top: 30px;
+        width: 300px;
+        height: 200px;
+        transform-style: preserve-3d;
+    }
+    @keyframes spin {
+        from { transform: rotateY(0deg); }
+        to { transform: rotateY(360deg); }
+    }
+</style>
+<body>
+<script>
+'use strict';
+
+window.internals?.disableModelLoadDelaysForTesting();
+
+const transformTolerance = 0.01;
+
+const hostedLayers = layers => layers.filter(layer => layer.name === "WebKit:PortalHostedLayer");
+
+const layerSize = layer => {
+    const [width, height] = /width: (\S+) height: ([^\]]+)/.exec(layer.bounds).slice(1).map(Number);
+    return { width, height };
+};
+
+const hasTransform = (layer, expected) => {
+    const expectedValues = expected.toFloat64Array();
+    return layerTransformValues(layer).every((value, index) => Math.abs(value - expectedValues[index]) <= transformTolerance);
+};
+
+const transformDescription = layer => `[${layerTransformValues(layer).map(value => Math.round(value * 1000) / 1000).join(", ")}]`;
+
+const waitForHostedLayers = async (portal, predicate, description) => {
+    let layers;
+    try {
+        await waitFor(async () => predicate(layers = hostedLayers(await modelProcessLayerTree(portal))), description);
+    } catch (error) {
+        throw new Error(`${error.message}, hosted layer transforms: ${layers?.map(transformDescription).join(" ")}`);
+    }
+    return layers;
+};
+
+const waitForHostedLayerTransform = (portal, expected, description) => waitForHostedLayers(portal, layers => layers.length === 1 && hasTransform(layers[0], expected), description);
+
+// The transform of a box, about its transform-origin, placed at its offset in the portal.
+const placedTransform = ({ x, y }, transform, origin = { x: 0, y: 0, z: 0 }) => new DOMMatrix()
+    .translate(x, y)
+    .translate(origin.x, origin.y, origin.z)
+    .multiply(transform)
+    .translate(-origin.x, -origin.y, -origin.z);
+
+const childOffset = { x: 100, y: 80 };
+const childCenter = { x: 60, y: 30, z: 0 };
+
+promise_test(async test => {
+    const portal = createPortal(test);
+    portal.innerHTML = `<div class="child" style="transform: translateZ(-100px) rotateY(30deg)"></div>`;
+    await waitForHostedPromotedChildren(portal, 1);
+
+    const expected = placedTransform(childOffset, new DOMMatrix().translate(0, 0, -100).rotateAxisAngle(0, 1, 0, 30), childCenter);
+    const [layer] = await waitForHostedLayerTransform(portal, expected, "the hosted layer to have the transform of the child");
+    assert_equals(layer.bounds, "[x: 0 y: 0 width: 120 height: 60]", "the hosted layer has the size of the child");
+}, "The hosted layer of a promoted child has the child's 3D transform");
+
+promise_test(async test => {
+    const portal = createPortal(test);
+    portal.innerHTML = `<div class="child" style="transform: rotateX(40deg); transform-origin: 0 100% 20px"></div>`;
+    await waitForHostedPromotedChildren(portal, 1);
+
+    const expected = placedTransform(childOffset, new DOMMatrix().rotateAxisAngle(1, 0, 0, 40), { x: 0, y: 60, z: 20 });
+    await waitForHostedLayerTransform(portal, expected, "the hosted layer to turn about the transform-origin of the child");
+}, "The hosted layer of a promoted child turns about the child's transform-origin");
+
+promise_test(async test => {
+    const portal = createPortal(test);
+    portal.innerHTML = `<div class="child" style="translate: 10px 20px -50px; rotate: y 30deg; scale: 0.5; transform: translateZ(-20px)"></div>`;
+    await waitForHostedPromotedChildren(portal, 1);
+
+    const transform = new DOMMatrix().translate(10, 20, -50).rotateAxisAngle(0, 1, 0, 30).scale(0.5, 0.5).translate(0, 0, -20);
+    await waitForHostedLayerTransform(portal, placedTransform(childOffset, transform, childCenter), "the hosted layer to have the individual transforms of the child");
+}, "The hosted layer of a promoted child applies the child's individual transform properties before its transform");
+
+promise_test(async test => {
+    const portal = createPortal(test);
+    portal.innerHTML = `<div class="child" style="transform: rotate(90deg)"></div>`;
+    await waitForHostedPromotedChildren(portal, 1);
+
+    const expected = placedTransform(childOffset, new DOMMatrix().rotate(90), childCenter);
+    await waitForHostedLayerTransform(portal, expected, "the hosted layer to have the 2D transform of the child");
+}, "The hosted layer of a promoted child has the child's 2D transform");
+
+promise_test(async test => {
+    const portal = createPortal(test);
+    portal.innerHTML = `<div class="child" style="transform: rotateY(30deg)"></div>`;
+    const child = portal.firstElementChild;
+    await waitForHostedPromotedChildren(portal, 1);
+    await waitForHostedLayerTransform(portal, placedTransform(childOffset, new DOMMatrix().rotateAxisAngle(0, 1, 0, 30), childCenter), "the hosted layer to have the initial transform of the child");
+
+    child.style.transform = "translateZ(-150px) rotateX(-20deg)";
+    const expected = placedTransform(childOffset, new DOMMatrix().translate(0, 0, -150).rotateAxisAngle(1, 0, 0, -20), childCenter);
+    await waitForHostedLayerTransform(portal, expected, "the hosted layer to follow the new transform of the child");
+
+    child.style.left = "20px";
+    child.style.top = "10px";
+    await waitForHostedLayerTransform(portal, placedTransform({ x: 20, y: 10 }, new DOMMatrix().translate(0, 0, -150).rotateAxisAngle(1, 0, 0, -20), childCenter), "the hosted layer to follow the child as it moves");
+}, "The hosted layer of a promoted child follows changes to the child's transform and position");
+
+promise_test(async test => {
+    const portal = createPortal(test);
+    portal.innerHTML = `<div class="child" style="animation: spin 4s linear infinite"></div>`;
+    const child = portal.firstElementChild;
+    await waitForHostedPromotedChildren(portal, 1);
+
+    const [animation] = child.getAnimations();
+    animation.pause();
+    animation.currentTime = 500;
+
+    const expected = placedTransform(childOffset, new DOMMatrix().rotateAxisAngle(0, 1, 0, 45), childCenter);
+    await waitForHostedLayerTransform(portal, expected, "the hosted layer to have the animated transform of the child");
+
+    animation.currentTime = 1000;
+    await waitForHostedLayerTransform(portal, placedTransform(childOffset, new DOMMatrix().rotateAxisAngle(0, 1, 0, 90), childCenter), "the hosted layer to follow the animated transform of the child");
+}, "The hosted layer of a promoted child has the child's animated transform");
+
+promise_test(async test => {
+    const portal = createPortal(test);
+    portal.innerHTML = `<div class="scene" style="transform: translateZ(-80px) rotateY(20deg)"><div class="child" style="left: 30px; top: 40px; transform: translateX(50px) rotateX(10deg)"></div></div>`;
+    await waitForHostedPromotedChildren(portal, 1);
+
+    const scene = placedTransform({ x: 40, y: 30 }, new DOMMatrix().translate(0, 0, -80).rotateAxisAngle(0, 1, 0, 20), { x: 150, y: 100, z: 0 });
+    const expected = scene.multiply(placedTransform({ x: 30, y: 40 }, new DOMMatrix().translate(50, 0).rotateAxisAngle(1, 0, 0, 10), childCenter));
+    const [layer] = await waitForHostedLayerTransform(portal, expected, "the hosted layer to have the transforms of the child and of the box it is promoted with");
+    assert_equals(layer.bounds, "[x: 0 y: 0 width: 120 height: 60]", "the hosted layer has the size of the descendant it draws");
+}, "The hosted layer of a descendant of a promoted child accumulates the transforms of its preserve-3d ancestors");
+
+promise_test(async test => {
+    const portal = createPortal(test);
+    portal.style.perspective = "100px";
+    portal.innerHTML = `<div class="child" style="transform: translateZ(-100px)"></div>`;
+    await waitForHostedPromotedChildren(portal, 1);
+
+    await waitForHostedLayerTransform(portal, placedTransform(childOffset, new DOMMatrix().translate(0, 0, -100)), "the hosted layer to be placed without the perspective of the portal");
+}, "The perspective of a portal does not apply to the hosted layer of a promoted child");
+
+promise_test(async test => {
+    const portal = createPortal(test);
+    portal.style.border = "10px solid";
+    portal.style.padding = "15px";
+    portal.innerHTML = `<div class="child" style="transform: translateZ(-100px)"></div>`;
+    await waitForHostedPromotedChildren(portal, 1);
+
+    await waitForHostedLayerTransform(portal, placedTransform(childOffset, new DOMMatrix().translate(0, 0, -100)), "the hosted layer to be placed in the padding box of the portal");
+}, "The hosted layer of a promoted child is placed relative to the padding box of a bordered portal");
+
+promise_test(async test => {
+    const portal = createPortal(test);
+    portal.innerHTML = `<div class="child" style="transform: translateZ(-100px); box-shadow: -30px -24px 0 rgb(150, 90, 60)"></div>`;
+    await waitForHostedPromotedChildren(portal, 1);
+
+    const expected = placedTransform(childOffset, new DOMMatrix().translate(0, 0, -100)).translate(-30, -24);
+    const [layer] = await waitForHostedLayerTransform(portal, expected, "the hosted layer to extend to the shadow of the child");
+    const { width, height } = layerSize(layer);
+    assert_equals(width, 150, "the hosted layer extends to the left with the shadow");
+    assert_equals(height, 84, "the hosted layer extends to the top with the shadow");
+}, "The hosted layer of a promoted child with a shadow outside its box is placed so that the child keeps its place");
+
+promise_test(async test => {
+    const portal = createPortal(test, { portalTransform: "auto rotate3d(0, 1, 0, 40deg)" });
+    portal.innerHTML = `<div class="child" style="transform: translateZ(-100px)"></div>`;
+    await waitForHostedPromotedChildren(portal, 1);
+
+    const portalRotation = new DOMMatrix().translate(200, 150).rotateAxisAngle(0, 1, 0, 40).translate(-200, -150);
+    const expected = portalRotation.multiply(placedTransform(childOffset, new DOMMatrix().translate(0, 0, -100)));
+    await waitForHostedLayerTransform(portal, expected, "the hosted layer to turn with the portal-transform about the portal's center");
+}, "The hosted layer of a promoted child turns with the portal-transform after auto");
+</script>
+</body>
+</html>

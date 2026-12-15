@@ -1,0 +1,13 @@
+
+PASS The hosted layer of a promoted child has the child's 3D transform
+PASS The hosted layer of a promoted child turns about the child's transform-origin
+PASS The hosted layer of a promoted child applies the child's individual transform properties before its transform
+PASS The hosted layer of a promoted child has the child's 2D transform
+PASS The hosted layer of a promoted child follows changes to the child's transform and position
+PASS The hosted layer of a promoted child has the child's animated transform
+PASS The hosted layer of a descendant of a promoted child accumulates the transforms of its preserve-3d ancestors
+PASS The perspective of a portal does not apply to the hosted layer of a promoted child
+PASS The hosted layer of a promoted child is placed relative to the padding box of a bordered portal
+PASS The hosted layer of a promoted child with a shadow outside its box is placed so that the child keeps its place
+PASS The hosted layer of a promoted child turns with the portal-transform after auto
+
