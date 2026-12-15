@@ -239,10 +239,25 @@ InlineContentConstrainer::EntryPretty InlineContentConstrainer::layoutSingleLine
     };
 }
 
+// https://drafts.csswg.org/css-text-4/#languages
+// "In CSS, language-specific typographic tailorings are only applied when the content language is known (declared)."
+// Pretty's line breaking is tuned only for the scripts below. Pretty falls back to auto for other text, including text with no declared language.
+NODELETE static bool canUsePrettyForScript(UScriptCode script)
+{
+    switch (script) {
+    case USCRIPT_LATIN:
+    case USCRIPT_CYRILLIC:
+    case USCRIPT_GREEK:
+        return true;
+    default:
+        return false;
+    }
+}
+
 bool InlineContentConstrainer::constrainsContent(const Style::ComputedStyle& style)
 {
     auto textWrapStyle = style.textWrapStyle();
-    return style.textWrapMode() == TextWrapMode::Wrap && (textWrapStyle == TextWrapStyle::Balance || textWrapStyle == TextWrapStyle::Pretty);
+    return style.textWrapMode() == TextWrapMode::Wrap && (textWrapStyle == TextWrapStyle::Balance || (textWrapStyle == TextWrapStyle::Pretty && canUsePrettyForScript(style.fontDescription().script())));
 }
 
 void InlineContentConstrainer::initialize()
