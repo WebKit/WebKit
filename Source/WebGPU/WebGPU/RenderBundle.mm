@@ -32,7 +32,9 @@
 #import "TextureOrTextureView.h"
 #import <wtf/TZoneMallocInlines.h>
 
-@implementation ResourceUsageAndRenderStage
+@implementation ResourceUsageAndRenderStage {
+    Vector<WebGPU::Metal::BindGroupEntryUsageData> _additionalResources;
+}
 - (instancetype)initWithUsage:(MTLResourceUsage)usage renderStages:(MTLRenderStages)renderStages entryUsage:(OptionSet<WebGPU::Metal::BindGroupEntryUsage>)entryUsage binding:(uint32_t)binding resource:(WebGPU::Metal::BindGroupEntryUsageData::Resource)resource
 {
     if (!(self = [super init]))
@@ -45,6 +47,27 @@
     _resource = resource;
 
     return self;
+}
+
+- (void)addAdditionalResource:(WebGPU::Metal::BindGroupEntryUsageData&&)entryUsageData
+{
+    if (_resource == entryUsageData.resource)
+        return;
+
+    for (auto& existing : _additionalResources) {
+        if (existing.resource == entryUsageData.resource) {
+            existing.usage |= entryUsageData.usage;
+            existing.binding = entryUsageData.binding;
+            return;
+        }
+    }
+
+    _additionalResources.append(WTF::move(entryUsageData));
+}
+
+- (std::span<const WebGPU::Metal::BindGroupEntryUsageData>)additionalResources
+{
+    return _additionalResources.span();
 }
 @end
 

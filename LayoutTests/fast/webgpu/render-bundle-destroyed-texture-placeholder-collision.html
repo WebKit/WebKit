@@ -1,0 +1,198 @@
+<!-- webkit-test-runner [ WebGPUEnabled=true ] -->
+<script src="../../resources/js-test.js"></script>
+<script>
+jsTestIsAsync = true;
+
+description("Tests that a texture destroyed between createBindGroup() and RenderBundleEncoder.finish() cannot be merged out of the bundle's resource table by a placeholder-backed GPUExternalTexture and still invalidates submission.");
+
+async function runCase(device, destroyBeforeFinish) {
+    const texSize = 64;
+    const outSize = 16;
+
+    const targetTexture = device.createTexture({
+        size: [texSize, texSize],
+        format: 'rgba8unorm',
+        usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.COPY_DST,
+    });
+
+    // Clear targetTexture to solid red.
+    {
+        const enc = device.createCommandEncoder();
+        const pass = enc.beginRenderPass({
+            colorAttachments: [{
+                view: targetTexture.createView(),
+                loadOp: 'clear',
+                storeOp: 'store',
+                clearValue: { r: 1, g: 0, b: 0, a: 1 },
+            }],
+        });
+        pass.end();
+        device.queue.submit([enc.finish()]);
+    }
+
+    // Never-loaded video element so importExternalTexture binds the device-wide placeholder MTLTexture.
+    const video = document.createElement('video');
+    const externalTexture = device.importExternalTexture({ source: video });
+
+    const bgl0 = device.createBindGroupLayout({
+        entries: [{ binding: 0, visibility: GPUShaderStage.FRAGMENT, externalTexture: {} }],
+    });
+    const bgl1 = device.createBindGroupLayout({
+        entries: [{ binding: 0, visibility: GPUShaderStage.FRAGMENT, texture: { sampleType: 'float' } }],
+    });
+    const bg0 = device.createBindGroup({
+        layout: bgl0,
+        entries: [{ binding: 0, resource: externalTexture }],
+    });
+    const bg1 = device.createBindGroup({
+        layout: bgl1,
+        entries: [{ binding: 0, resource: targetTexture.createView() }],
+    });
+
+    const shaderModule = device.createShaderModule({
+        code: `
+            @group(0) @binding(0) var extTex : texture_external;
+            @group(1) @binding(0) var sampledTex : texture_2d<f32>;
+
+            @vertex fn vs(@builtin(vertex_index) idx : u32) -> @builtin(position) vec4f {
+                var pos = array<vec2f, 3>(vec2f(-1.0, -1.0), vec2f(3.0, -1.0), vec2f(-1.0, 3.0));
+                return vec4f(pos[idx], 0.0, 1.0);
+            }
+
+            @fragment fn fs(@builtin(position) pos : vec4f) -> @location(0) vec4f {
+                let _e = textureDimensions(extTex);
+                return textureLoad(sampledTex, vec2i(pos.xy), 0);
+            }
+        `,
+    });
+
+    const pipeline = device.createRenderPipeline({
+        layout: device.createPipelineLayout({ bindGroupLayouts: [bgl0, bgl1] }),
+        vertex: { module: shaderModule, entryPoint: 'vs' },
+        fragment: { module: shaderModule, entryPoint: 'fs', targets: [{ format: 'rgba8unorm' }] },
+    });
+
+    const bundleEncoder = device.createRenderBundleEncoder({ colorFormats: ['rgba8unorm'] });
+    bundleEncoder.setPipeline(pipeline);
+    bundleEncoder.setBindGroup(0, bg0);
+    bundleEncoder.setBindGroup(1, bg1);
+    bundleEncoder.draw(3);
+
+    if (destroyBeforeFinish)
+        targetTexture.destroy();
+
+    const bundle = bundleEncoder.finish();
+
+    // Allocate refill textures with the same descriptor and clear them to green to catch any stale read.
+    const refills = [];
+    if (destroyBeforeFinish) {
+        const refillEnc = device.createCommandEncoder();
+        for (let i = 0; i < 4; ++i) {
+            const refill = device.createTexture({
+                size: [texSize, texSize],
+                format: 'rgba8unorm',
+                usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.COPY_DST,
+            });
+            refills.push(refill);
+            const p = refillEnc.beginRenderPass({
+                colorAttachments: [{
+                    view: refill.createView(),
+                    loadOp: 'clear',
+                    storeOp: 'store',
+                    clearValue: { r: 0, g: 1, b: 0, a: 1 },
+                }],
+            });
+            p.end();
+        }
+        device.queue.submit([refillEnc.finish()]);
+    }
+
+    const outTexture = device.createTexture({
+        size: [outSize, outSize],
+        format: 'rgba8unorm',
+        usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.COPY_SRC,
+    });
+    const witnessTexture = device.createTexture({
+        size: [4, 4],
+        format: 'rgba8unorm',
+        usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.COPY_SRC,
+    });
+
+    device.pushErrorScope('validation');
+    {
+        const enc = device.createCommandEncoder();
+        const pass = enc.beginRenderPass({
+            colorAttachments: [{
+                view: outTexture.createView(),
+                loadOp: 'clear',
+                storeOp: 'store',
+                clearValue: { r: 0, g: 0, b: 1, a: 1 },
+            }],
+        });
+        pass.executeBundles([bundle]);
+        pass.end();
+
+        const witnessPass = enc.beginRenderPass({
+            colorAttachments: [{
+                view: witnessTexture.createView(),
+                loadOp: 'clear',
+                storeOp: 'store',
+                clearValue: { r: 1, g: 1, b: 1, a: 1 },
+            }],
+        });
+        witnessPass.end();
+        device.queue.submit([enc.finish()]);
+    }
+    const validationError = await device.popErrorScope();
+
+    const readback = device.createBuffer({ size: 256, usage: GPUBufferUsage.COPY_DST | GPUBufferUsage.MAP_READ });
+    const witnessReadback = device.createBuffer({ size: 256, usage: GPUBufferUsage.COPY_DST | GPUBufferUsage.MAP_READ });
+    {
+        const enc = device.createCommandEncoder();
+        enc.copyTextureToBuffer({ texture: outTexture }, { buffer: readback, bytesPerRow: 256, rowsPerImage: 1 }, [1, 1, 1]);
+        enc.copyTextureToBuffer({ texture: witnessTexture }, { buffer: witnessReadback, bytesPerRow: 256, rowsPerImage: 1 }, [1, 1, 1]);
+        device.queue.submit([enc.finish()]);
+    }
+    await Promise.all([
+        readback.mapAsync(GPUMapMode.READ),
+        witnessReadback.mapAsync(GPUMapMode.READ),
+    ]);
+    const outPixel = Array.from(new Uint8Array(readback.getMappedRange()).slice(0, 4)).join(',');
+    const witnessPixel = Array.from(new Uint8Array(witnessReadback.getMappedRange()).slice(0, 4)).join(',');
+    readback.unmap();
+    witnessReadback.unmap();
+
+    for (const refill of refills)
+        refill.destroy();
+
+    return { hadError: !!validationError, outPixel, witnessPixel };
+}
+
+async function main() {
+    const adapter = await navigator.gpu.requestAdapter();
+    const device = await adapter.requestDevice();
+
+    const control = await runCase(device, false);
+    window.controlHadError = control.hadError;
+    window.controlOutPixel = control.outPixel;
+    window.controlWitnessPixel = control.witnessPixel;
+    shouldBeFalse('controlHadError');
+    shouldBeEqualToString('controlOutPixel', '255,0,0,255');
+    shouldBeEqualToString('controlWitnessPixel', '255,255,255,255');
+
+    const destroyed = await runCase(device, true);
+    window.destroyedHadError = destroyed.hadError;
+    window.destroyedOutPixel = destroyed.outPixel;
+    window.destroyedWitnessPixel = destroyed.witnessPixel;
+    shouldBeTrue('destroyedHadError');
+    shouldBeEqualToString('destroyedOutPixel', '0,0,0,0');
+    shouldBeEqualToString('destroyedWitnessPixel', '0,0,0,0');
+
+    finishJSTest();
+}
+
+main().catch((e) => {
+    testFailed(String(e));
+    finishJSTest();
+});
+</script>

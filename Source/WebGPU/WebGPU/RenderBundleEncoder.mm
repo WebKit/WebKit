@@ -263,6 +263,19 @@ id<MTLIndirectRenderCommand> RenderBundleEncoder::currentRenderCommand()
     return m_currentCommand;
 }
 
+static bool isResourceDestroyed(const BindGroupEntryUsageData::Resource& resource)
+{
+    return WTF::switchOn(resource, [](const RefPtr<Buffer>& buffer) {
+        return buffer && buffer->isDestroyed();
+    }, [](const RefPtr<const Texture>& texture) {
+        return texture && texture->isDestroyed() && !texture->isCanvasBacking();
+    }, [](const RefPtr<const TextureView>& textureView) {
+        return textureView && textureView->isDestroyed() && !textureView->apiParentTexture().isCanvasBacking();
+    }, [](const RefPtr<const ExternalTexture>& externalTexture) {
+        return externalTexture && externalTexture->isDestroyed();
+    });
+}
+
 bool RenderBundleEncoder::addResource(RenderBundle::ResourcesContainer* resources, id<MTLResource> mtlResource, ResourceUsageAndRenderStage *resource)
 {
     RefPtr renderPassEncoder = m_renderPassEncoder.get();
@@ -275,11 +288,17 @@ bool RenderBundleEncoder::addResource(RenderBundle::ResourcesContainer* resource
         return renderPassEncoder->renderCommandEncoder();
     }
 
+    if (isResourceDestroyed(resource.resource)) {
+        m_makeSubmitInvalid = true;
+        return true;
+    }
+
     if (ResourceUsageAndRenderStage *existingResource = [resources objectForKey:mtlResource]) {
         existingResource.usage |= resource.usage;
         existingResource.renderStages |= resource.renderStages;
         existingResource.entryUsage |= resource.entryUsage;
         existingResource.binding = resource.binding;
+        [existingResource addAdditionalResource:BindGroupEntryUsageData { .usage = resource.entryUsage, .binding = resource.binding, .resource = resource.resource }];
     } else
         [resources setObject:resource forKey:mtlResource];
 
@@ -1214,6 +1233,10 @@ static Vector<WebGPU::Metal::BindableResources> makeBindableResources(RenderBund
             continue;
         stageResources[usageAndStage.renderStages - 1][usageAndStage.usage - 1].append(r);
         stageResourceUsages[usageAndStage.renderStages - 1][usageAndStage.usage - 1].append(BindGroupEntryUsageData { .usage = usageAndStage.entryUsage, .binding = usageAndStage.binding, .resource = usageAndStage.resource });
+        for (const auto& additional : [usageAndStage additionalResources]) {
+            stageResources[usageAndStage.renderStages - 1][usageAndStage.usage - 1].append(r);
+            stageResourceUsages[usageAndStage.renderStages - 1][usageAndStage.usage - 1].append(additional);
+        }
     }
 
     for (size_t stage = 0; stage < maxStageValue; ++stage) {
@@ -1285,7 +1308,18 @@ void RenderBundleEncoder::releaseDestroyedResources()
     Vector<id<MTLResource>> destroyedResources;
     for (id<MTLResource> mtlResource : m_resources) {
         ResourceUsageAndRenderStage *usageAndStage = [m_resources objectForKey:mtlResource];
-        if (usageAndStage && placeholderForDestroyedResource(usageAndStage.resource))
+        if (!usageAndStage)
+            continue;
+        bool hasDestroyed = !!placeholderForDestroyedResource(usageAndStage.resource);
+        if (!hasDestroyed) {
+            for (const auto& additional : [usageAndStage additionalResources]) {
+                if (placeholderForDestroyedResource(additional.resource)) {
+                    hasDestroyed = true;
+                    break;
+                }
+            }
+        }
+        if (hasDestroyed)
             destroyedResources.append(mtlResource);
     }
 

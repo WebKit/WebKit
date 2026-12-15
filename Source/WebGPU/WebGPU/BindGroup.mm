@@ -1973,7 +1973,13 @@ bool BindGroup::updateExternalTextures(WebGPU::ExternalTexture& apiExternalTextu
 
 void BindGroup::releaseDestroyedResources()
 {
-    replaceDestroyedResourcesWithPlaceholders(m_resources);
+    if (!replaceDestroyedResourcesWithPlaceholders(m_resources))
+        return;
+
+    m_vertexArgumentBuffer = { };
+    m_fragmentArgumentBuffer = { };
+    m_computeArgumentBuffer = { };
+    m_validatedBindGroup.clear();
 }
 
 bool BindGroup::makeSubmitInvalid(ShaderStage stage, const BindGroupLayout* pipelineLayout) const

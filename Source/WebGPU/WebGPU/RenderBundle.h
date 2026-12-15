@@ -40,6 +40,8 @@
 
 @interface ResourceUsageAndRenderStage : NSObject
 - (instancetype)initWithUsage:(MTLResourceUsage)usage renderStages:(MTLRenderStages)renderStages entryUsage:(OptionSet<WebGPU::Metal::BindGroupEntryUsage>)entryUsage binding:(uint32_t)binding resource:(WebGPU::Metal::BindGroupEntryUsageData::Resource)resource;
+- (void)addAdditionalResource:(WebGPU::Metal::BindGroupEntryUsageData&&)entryUsageData;
+- (std::span<const WebGPU::Metal::BindGroupEntryUsageData>)additionalResources;
 
 @property (nonatomic) MTLResourceUsage usage;
 @property (nonatomic) MTLRenderStages renderStages;
