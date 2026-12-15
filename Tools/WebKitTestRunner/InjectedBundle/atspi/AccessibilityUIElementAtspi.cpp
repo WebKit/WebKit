@@ -101,8 +101,8 @@ unsigned AccessibilityUIElementAtspi::childrenCount()
 RefPtr<AccessibilityUIElement> AccessibilityUIElementAtspi::elementAtPoint(int x, int y)
 {
     m_element->updateBackingStore();
-    auto* element = m_element->hitTest({ x, y }, WebCore::Atspi::CoordinateType::WindowCoordinates);
-    return AccessibilityUIElementAtspi::create(element ? element : m_element.get());
+    RefPtr element = m_element->hitTest({ x, y }, WebCore::Atspi::CoordinateType::WindowCoordinates);
+    return AccessibilityUIElementAtspi::create(element ? element : m_element);
 }
 
 unsigned AccessibilityUIElementAtspi::indexOfChild(AccessibilityUIElement* element)
@@ -113,7 +113,7 @@ unsigned AccessibilityUIElementAtspi::indexOfChild(AccessibilityUIElement* eleme
 RefPtr<AccessibilityUIElement> AccessibilityUIElementAtspi::childAtIndex(unsigned index)
 {
     m_element->updateBackingStore();
-    if (auto* child = m_element->childAt(index))
+    if (RefPtr child = m_element->childAt(index))
         return AccessibilityUIElementAtspi::create(child);
     return nullptr;
 }
@@ -234,7 +234,7 @@ RefPtr<AccessibilityUIElement> AccessibilityUIElementAtspi::selectedChildAtIndex
         return nullptr;
 
     m_element->updateBackingStore();
-    if (auto* selectedChild = m_element->selectedChild(index))
+    if (RefPtr selectedChild = m_element->selectedChild(index))
         return AccessibilityUIElementAtspi::create(selectedChild);
     return nullptr;
 }
@@ -968,7 +968,7 @@ RefPtr<OpaqueJSString> AccessibilityUIElementAtspi::stringValue()
     if (m_element->role() == WebCore::Atspi::Role::ComboBox) {
         // Tests expect the combo box to expose the selected element name as the string value.
         if (auto menu = childAtIndex(0)) {
-            if (auto* selectedChild = static_cast<AccessibilityUIElementAtspi*>(menu.get())->m_element->selectedChild(0))
+            if (RefPtr selectedChild = static_cast<AccessibilityUIElementAtspi*>(menu.get())->m_element->selectedChild(0))
                 return OpaqueJSString::tryCreate(makeString("AXValue: "_s, selectedChild->name().span()));
         }
     }
@@ -1430,7 +1430,7 @@ RefPtr<AccessibilityUIElement> AccessibilityUIElementAtspi::cellForColumnAndRow(
         return nullptr;
 
     m_element->updateBackingStore();
-    if (auto* cell = m_element->cell(row, column))
+    if (RefPtr cell = m_element->cell(row, column))
         return AccessibilityUIElementAtspi::create(cell);
     return nullptr;
 }
@@ -1545,7 +1545,7 @@ void AccessibilityUIElementAtspi::clearSelectedChildren() const
 RefPtr<AccessibilityUIElement> AccessibilityUIElementAtspi::activeElement() const
 {
     m_element->updateBackingStore();
-    if (auto* activeDescendant = m_element->activeDescendant())
+    if (RefPtr activeDescendant = m_element->activeDescendant())
         return AccessibilityUIElementAtspi::create(activeDescendant);
     return nullptr;
 }

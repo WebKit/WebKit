@@ -604,7 +604,7 @@ void AccessibilityAtspi::activeDescendantChanged(AccessibilityObjectAtspi& atspi
     if (!shouldEmitSignal("Object", "ActiveDescendantChanged"))
         return;
 
-    auto* activeDescendant = atspiObject.activeDescendant();
+    RefPtr activeDescendant = atspiObject.activeDescendant();
     ASSERT(activeDescendant);
 
     gDBusConnectionEmitSignal(m_connection.get(), nullptr, makeUTF8CString(atspiObject.path()), "org.a11y.atspi.Event.Object", "ActiveDescendantChanged",

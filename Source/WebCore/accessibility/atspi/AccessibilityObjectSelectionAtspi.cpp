@@ -36,7 +36,7 @@ GDBusInterfaceVTable AccessibilityObjectAtspi::s_selectionFunctions = {
         if (!g_strcmp0(methodName, "GetSelectedChild")) {
             int index;
             g_variant_get(parameters, "(i)", &index);
-            auto* child = index >= 0 ? atspiObject->selectedChild(index) : nullptr;
+            RefPtr child = index >= 0 ? atspiObject->selectedChild(index) : nullptr;
             g_dbus_method_invocation_return_value(invocation, g_variant_new("(@(so))", child ? child->reference() : AccessibilityAtspi::singleton().nullReference()));
         } else if (!g_strcmp0(methodName, "SelectChild")) {
             int index;
@@ -97,7 +97,7 @@ Vector<Ref<AccessibilityObjectAtspi>> AccessibilityObjectAtspi::selectedChildren
     return wrapperVector(selectedChildren);
 }
 
-AccessibilityObjectAtspi* AccessibilityObjectAtspi::selectedChild(unsigned index) const
+RefPtr<AccessibilityObjectAtspi> AccessibilityObjectAtspi::selectedChild(unsigned index) const
 {
     if (!m_coreObject)
         return nullptr;

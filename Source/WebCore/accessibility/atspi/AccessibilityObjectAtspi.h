@@ -90,14 +90,14 @@ public:
     WEBCORE_EXPORT Atspi::Role role() const;
     WEBCORE_EXPORT unsigned childCount() const;
     WEBCORE_EXPORT Vector<Ref<AccessibilityObjectAtspi>> children() const;
-    WEBCORE_EXPORT AccessibilityObjectAtspi* childAt(unsigned) const;
+    WEBCORE_EXPORT RefPtr<AccessibilityObjectAtspi> childAt(unsigned) const;
     WEBCORE_EXPORT OptionSet<Atspi::State> states() const;
     bool isDefunct() const;
     void stateChanged(const char*, bool);
     WEBCORE_EXPORT HashMap<String, String> attributes() const;
     WEBCORE_EXPORT RelationMap relationMap() const;
 
-    WEBCORE_EXPORT AccessibilityObjectAtspi* hitTest(const IntPoint&, Atspi::CoordinateType) const;
+    WEBCORE_EXPORT RefPtr<AccessibilityObjectAtspi> hitTest(const IntPoint&, Atspi::CoordinateType) const;
     WEBCORE_EXPORT IntRect elementRect(Atspi::CoordinateType) const;
     WEBCORE_EXPORT void scrollToMakeVisible(Atspi::ScrollType) const;
     WEBCORE_EXPORT void scrollToPoint(const IntPoint&, Atspi::CoordinateType) const;
@@ -146,17 +146,17 @@ public:
     WEBCORE_EXPORT String documentAttribute(const String&) const;
     void loadEvent(ASCIILiteral);
 
-    WEBCORE_EXPORT AccessibilityObjectAtspi* activeDescendant() const;
+    WEBCORE_EXPORT RefPtr<AccessibilityObjectAtspi> activeDescendant() const;
     void activeDescendantChanged();
 
     WEBCORE_EXPORT unsigned selectionCount() const;
     WEBCORE_EXPORT Vector<Ref<AccessibilityObjectAtspi>> selectedChildren() const;
-    WEBCORE_EXPORT AccessibilityObjectAtspi* selectedChild(unsigned) const;
+    WEBCORE_EXPORT RefPtr<AccessibilityObjectAtspi> selectedChild(unsigned) const;
     WEBCORE_EXPORT bool setChildSelected(unsigned, bool) const;
     WEBCORE_EXPORT bool clearSelection() const;
     void selectionChanged();
 
-    WEBCORE_EXPORT AccessibilityObjectAtspi* cell(unsigned row, unsigned column) const;
+    WEBCORE_EXPORT RefPtr<AccessibilityObjectAtspi> cell(unsigned row, unsigned column) const;
     WEBCORE_EXPORT unsigned rowCount() const;
     WEBCORE_EXPORT unsigned columnCount() const;
     WEBCORE_EXPORT Vector<Ref<AccessibilityObjectAtspi>> cells() const;
@@ -172,9 +172,9 @@ public:
 
     WEBCORE_EXPORT bool focus() const;
 
-    WEBCORE_EXPORT AccessibilityObjectAtspi* focusableAncestor() const;
-    WEBCORE_EXPORT AccessibilityObjectAtspi* editableAncestor() const;
-    WEBCORE_EXPORT AccessibilityObjectAtspi* highestEditableAncestor() const;
+    WEBCORE_EXPORT RefPtr<AccessibilityObjectAtspi> focusableAncestor() const;
+    WEBCORE_EXPORT RefPtr<AccessibilityObjectAtspi> editableAncestor() const;
+    WEBCORE_EXPORT RefPtr<AccessibilityObjectAtspi> highestEditableAncestor() const;
 
 private:
     AccessibilityObjectAtspi(AXCoreObject*, AccessibilityRootAtspi*);
@@ -214,7 +214,7 @@ private:
     unsigned offsetInParent() const;
 
     unsigned hyperlinkCount() const;
-    AccessibilityObjectAtspi* hyperlink(unsigned) const;
+    RefPtr<AccessibilityObjectAtspi> hyperlink(unsigned) const;
     std::optional<unsigned> hyperlinkIndex(unsigned) const;
 
     String localizedActionName() const;
@@ -229,12 +229,12 @@ private:
     bool isChildSelected(unsigned) const;
     bool selectAll() const;
 
-    AccessibilityObjectAtspi* rowHeader(unsigned) const;
-    AccessibilityObjectAtspi* columnHeader(unsigned) const;
+    RefPtr<AccessibilityObjectAtspi> rowHeader(unsigned) const;
+    RefPtr<AccessibilityObjectAtspi> columnHeader(unsigned) const;
     unsigned rowExtent(unsigned row, unsigned column) const;
     unsigned columnExtent(unsigned row, unsigned column) const;
 
-    AccessibilityObjectAtspi* tableCaption() const;
+    RefPtr<AccessibilityObjectAtspi> tableCaption() const;
     std::optional<unsigned> cellIndex(unsigned row, unsigned column) const;
     std::optional<unsigned> rowAtIndex(unsigned) const;
     std::optional<unsigned> columnAtIndex(unsigned) const;

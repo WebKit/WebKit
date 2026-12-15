@@ -419,7 +419,7 @@ GDBusInterfaceVTable AccessibilityObjectAtspi::s_accessibleFunctions = {
         else if (!g_strcmp0(methodName, "GetChildAtIndex")) {
             int index;
             g_variant_get(parameters, "(i)", &index);
-            auto* wrapper = index >= 0 ? atspiObject->childAt(index) : nullptr;
+            RefPtr wrapper = index >= 0 ? atspiObject->childAt(index) : nullptr;
             g_dbus_method_invocation_return_value(invocation, g_variant_new("(@(so))", wrapper ? wrapper->reference() : AccessibilityAtspi::singleton().nullReference()));
         } else if (!g_strcmp0(methodName, "GetChildren")) {
             GVariantBuilder builder = G_VARIANT_BUILDER_INIT(G_VARIANT_TYPE("a(so)"));
@@ -583,7 +583,7 @@ unsigned AccessibilityObjectAtspi::childCount() const
     return m_coreObject ? m_coreObject->children().size() : 0;
 }
 
-AccessibilityObjectAtspi* AccessibilityObjectAtspi::childAt(unsigned index) const
+RefPtr<AccessibilityObjectAtspi> AccessibilityObjectAtspi::childAt(unsigned index) const
 {
     if (!m_coreObject)
         return nullptr;
@@ -727,7 +727,7 @@ static bool shouldIncludeOrientationState(const AXCoreObject& coreObject)
         || coreObject.isSlider();
 }
 
-AccessibilityObjectAtspi* AccessibilityObjectAtspi::focusableAncestor() const
+RefPtr<AccessibilityObjectAtspi> AccessibilityObjectAtspi::focusableAncestor() const
 {
     if (!m_coreObject)
         return nullptr;
@@ -736,7 +736,7 @@ AccessibilityObjectAtspi* AccessibilityObjectAtspi::focusableAncestor() const
     return ancestor ? ancestor->wrapper() : nullptr;
 }
 
-AccessibilityObjectAtspi* AccessibilityObjectAtspi::editableAncestor() const
+RefPtr<AccessibilityObjectAtspi> AccessibilityObjectAtspi::editableAncestor() const
 {
     if (!m_coreObject)
         return nullptr;
@@ -745,7 +745,7 @@ AccessibilityObjectAtspi* AccessibilityObjectAtspi::editableAncestor() const
     return ancestor ? ancestor->wrapper() : nullptr;
 }
 
-AccessibilityObjectAtspi* AccessibilityObjectAtspi::highestEditableAncestor() const
+RefPtr<AccessibilityObjectAtspi> AccessibilityObjectAtspi::highestEditableAncestor() const
 {
     if (!m_coreObject)
         return nullptr;

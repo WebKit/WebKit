@@ -39,7 +39,7 @@ GDBusInterfaceVTable AccessibilityObjectAtspi::s_hypertextFunctions = {
         } else if (!g_strcmp0(methodName, "GetLink")) {
             int index;
             g_variant_get(parameters, "(i)", &index);
-            auto* wrapper = index >= 0 ? atspiObject->hyperlink(index) : nullptr;
+            RefPtr wrapper = index >= 0 ? atspiObject->hyperlink(index) : nullptr;
             g_dbus_method_invocation_return_value(invocation, g_variant_new("(@(so))", wrapper ? wrapper->hyperlinkReference() : AccessibilityAtspi::singleton().nullReference()));
         } else if (!g_strcmp0(methodName, "GetLinkIndex")) {
             int offset;
@@ -74,7 +74,7 @@ unsigned AccessibilityObjectAtspi::hyperlinkCount() const
     return linkCount;
 }
 
-AccessibilityObjectAtspi* AccessibilityObjectAtspi::hyperlink(unsigned index) const
+RefPtr<AccessibilityObjectAtspi> AccessibilityObjectAtspi::hyperlink(unsigned index) const
 {
     if (!m_coreObject)
         return nullptr;

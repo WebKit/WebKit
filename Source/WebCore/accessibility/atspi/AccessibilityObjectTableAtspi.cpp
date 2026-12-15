@@ -44,7 +44,7 @@ GDBusInterfaceVTable AccessibilityObjectAtspi::s_tableFunctions = {
         if (!g_strcmp0(methodName, "GetAccessibleAt")) {
             int row, column;
             g_variant_get(parameters, "(ii)", &row, &column);
-            auto* cell = row >= 0 && column >= 0 ? atspiObject->cell(row, column) : nullptr;
+            RefPtr cell = row >= 0 && column >= 0 ? atspiObject->cell(row, column) : nullptr;
             g_dbus_method_invocation_return_value(invocation, g_variant_new("(@(so))", cell ? cell->reference() : AccessibilityAtspi::singleton().nullReference()));
         } else if (!g_strcmp0(methodName, "GetIndexAt")) {
             int row, column;
@@ -77,12 +77,12 @@ GDBusInterfaceVTable AccessibilityObjectAtspi::s_tableFunctions = {
         } else if (!g_strcmp0(methodName, "GetRowHeader")) {
             int row;
             g_variant_get(parameters, "(i)", &row);
-            auto* header = row >= 0 ? atspiObject->rowHeader(row) : nullptr;
+            RefPtr header = row >= 0 ? atspiObject->rowHeader(row) : nullptr;
             g_dbus_method_invocation_return_value(invocation, g_variant_new("(@(so))", header ? header->reference() : AccessibilityAtspi::singleton().nullReference()));
         } else if (!g_strcmp0(methodName, "GetColumnHeader")) {
             int column;
             g_variant_get(parameters, "(i)", &column);
-            auto* header = column >= 0 ? atspiObject->columnHeader(column) : nullptr;
+            RefPtr header = column >= 0 ? atspiObject->columnHeader(column) : nullptr;
             g_dbus_method_invocation_return_value(invocation, g_variant_new("(@(so))", header ? header->reference() : AccessibilityAtspi::singleton().nullReference()));
         } else if (!g_strcmp0(methodName, "GetRowColumnExtentsAtIndex")) {
             int index;
@@ -119,7 +119,7 @@ GDBusInterfaceVTable AccessibilityObjectAtspi::s_tableFunctions = {
         if (!g_strcmp0(propertyName, "NColumns"))
             return g_variant_new_int32(atspiObject->columnCount());
         if (!g_strcmp0(propertyName, "Caption")) {
-            auto* caption = atspiObject->tableCaption();
+            RefPtr caption = atspiObject->tableCaption();
             return caption ? caption->reference() : AccessibilityAtspi::singleton().nullReference();
         }
         if (!g_strcmp0(propertyName, "Summary"))
@@ -148,7 +148,7 @@ unsigned AccessibilityObjectAtspi::columnCount() const
     return m_coreObject ? m_coreObject->columnCount() : 0;
 }
 
-AccessibilityObjectAtspi* AccessibilityObjectAtspi::cell(unsigned row, unsigned column) const
+RefPtr<AccessibilityObjectAtspi> AccessibilityObjectAtspi::cell(unsigned row, unsigned column) const
 {
     if (!m_coreObject)
         return nullptr;
@@ -159,7 +159,7 @@ AccessibilityObjectAtspi* AccessibilityObjectAtspi::cell(unsigned row, unsigned 
     return nullptr;
 }
 
-AccessibilityObjectAtspi* AccessibilityObjectAtspi::tableCaption() const
+RefPtr<AccessibilityObjectAtspi> AccessibilityObjectAtspi::tableCaption() const
 {
     if (!m_coreObject)
         return nullptr;
@@ -220,7 +220,7 @@ std::optional<unsigned> AccessibilityObjectAtspi::columnAtIndex(unsigned index) 
     return cells[index]->columnIndexRange().first;
 }
 
-AccessibilityObjectAtspi* AccessibilityObjectAtspi::rowHeader(unsigned row) const
+RefPtr<AccessibilityObjectAtspi> AccessibilityObjectAtspi::rowHeader(unsigned row) const
 {
     if (!m_coreObject)
         return nullptr;
@@ -237,7 +237,7 @@ AccessibilityObjectAtspi* AccessibilityObjectAtspi::rowHeader(unsigned row) cons
     return nullptr;
 }
 
-AccessibilityObjectAtspi* AccessibilityObjectAtspi::columnHeader(unsigned column) const
+RefPtr<AccessibilityObjectAtspi> AccessibilityObjectAtspi::columnHeader(unsigned column) const
 {
     if (!m_coreObject)
         return nullptr;
