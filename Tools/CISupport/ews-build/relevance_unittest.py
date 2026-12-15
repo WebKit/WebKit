@@ -1144,24 +1144,34 @@ class TestPortRelevance(unittest.TestCase):
             'Source/WebCore/PAL/pal/crypto/commoncrypto/CryptoDigestCommonCrypto.cpp',
         )
 
-    def test_non_apple_directories(self):
+    def test_shared_non_apple_directories(self):
         self.assertPorts(
             relevance.NON_APPLE_PORTS,
+            'Source/WebCore/platform/graphics/skia/GraphicsContextSkia.cpp',
+            'Source/WebCore/platform/graphics/texmap/TextureMapper.cpp',
+            'Source/WebCore/platform/network/curl/CurlContext.cpp',
+            'Source/WebCore/platform/adwaita/ThemeAdwaita.cpp',
+            'Source/WebCore/platform/graphics/cairo/GraphicsContextCairo.cpp',
+            'Source/WebKit/UIProcess/CoordinatedGraphics/DrawingAreaProxyCoordinatedGraphics.cpp',
+            'Source/WebCore/crypto/openssl/CryptoAlgorithmAESCBCOpenSSL.cpp',
+            'Source/WebCore/PAL/pal/crypto/openssl/CryptoDigestOpenSSL.cpp',
+        )
+
+    def test_unix_directories(self):
+        self.assertPorts(
+            relevance.NON_APPLE_PORTS - {relevance.WIN},
             'Source/WebKit/UIProcess/API/glib/WebKitWebView.cpp',
             'Source/WebKit/UIProcess/API/gtk/WebKitWebViewBase.cpp',
             'Source/WebKit/WPEPlatform/wpe/WPEDisplay.cpp',
             'Source/WebCore/platform/graphics/gstreamer/MediaPlayerPrivateGStreamer.cpp',
             'Source/WebCore/platform/network/soup/ResourceHandleSoup.cpp',
-            'Source/WebCore/platform/graphics/skia/GraphicsContextSkia.cpp',
-            'Source/WebCore/platform/graphics/texmap/TextureMapper.cpp',
-            'Source/WebCore/platform/network/curl/CurlContext.cpp',
             'Source/WebCore/platform/libwpe/PlatformKeyboardEventLibWPE.cpp',
-            'Source/WebCore/platform/adwaita/ThemeAdwaita.cpp',
+            'Source/WebCore/platform/graphics/coordinated/CoordinatedPlatformLayer.cpp',
+            'Source/WebCore/platform/graphics/texmap/coordinated/CoordinatedBackingStore.cpp',
+            'Source/WTF/wtf/linux/HighPriorityThreads.cpp',
             'Source/JavaScriptCore/API/glib/JSCContext.cpp',
             'Tools/wpe/backends/HeadlessViewBackend.cpp',
             'Tools/MiniBrowser/gtk/main.c',
-            'Source/WebCore/crypto/openssl/CryptoAlgorithmAESCBCOpenSSL.cpp',
-            'Source/WebCore/PAL/pal/crypto/openssl/CryptoDigestOpenSSL.cpp',
             'Source/WebCore/crypto/gcrypt/CryptoAlgorithmAESCBCGCrypt.cpp',
             'Source/WebCore/PAL/pal/crypto/tasn1/Utilities.cpp',
             'Source/WebCore/platform/graphics/vulkan/VulkanHandle.h',
@@ -1200,7 +1210,7 @@ class TestPortRelevance(unittest.TestCase):
 
     def test_paths_copied_as_a_whole_by_apple(self):
         self.assertPorts(relevance.ALL_PORTS, 'Tools/TestWebKitAPI/Resources/glib/new-resource.html')
-        self.assertPorts(relevance.NON_APPLE_PORTS, 'Tools/TestWebKitAPI/Tests/WTF/glib/GRefPtr.cpp')
+        self.assertPorts(relevance.NON_APPLE_PORTS - {relevance.WIN}, 'Tools/TestWebKitAPI/Tests/WTF/glib/GRefPtr.cpp')
 
     def test_third_party_only_uses_library_directory(self):
         self.assertPorts(relevance.ALL_PORTS, 'Source/WebCore/PAL/ThirdParty/dav1d/config/win/config.h')
@@ -1227,7 +1237,7 @@ class TestPortRelevance(unittest.TestCase):
             'LayoutTests/platform/visionos-26/TestExpectations',
         )
         self.assertPorts(
-            relevance.NON_APPLE_PORTS,
+            relevance.NON_APPLE_PORTS - {relevance.WIN},
             'LayoutTests/platform/glib/TestExpectations',
             'LayoutTests/platform/gtk/fast/foo-expected.txt',
             'LayoutTests/platform/gtk3/TestExpectations',
@@ -1244,9 +1254,12 @@ class TestPortRelevance(unittest.TestCase):
     def test_is_relevant(self):
         gtk = relevance.PortRelevance(relevance.GTK)
         mac = relevance.PortRelevance(relevance.MAC)
+        win = relevance.PortRelevance(relevance.WIN)
         glib_change = changes('+++ Source/WebKit/UIProcess/API/glib/WebKitWebView.cpp')
         self.assertTrue(gtk.is_relevant(glib_change))
         self.assertFalse(mac.is_relevant(glib_change))
+        self.assertFalse(win.is_relevant(glib_change))
+        self.assertTrue(win.is_relevant(glib_change + b'\n+++ Source/WebCore/platform/graphics/skia/GraphicsContextSkia.cpp'))
         self.assertTrue(mac.is_relevant(glib_change + b'\n+++ Source/WebKit/UIProcess/ios/WKContentView.mm'))
         self.assertTrue(mac.is_relevant('+++ Source/WebKit/UIProcess/API/glib/WebKitWebView.cpp\n+++ Source/WebCore/dom/Node.cpp'))
         self.assertTrue(mac.is_relevant(b''))
