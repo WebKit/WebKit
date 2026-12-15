@@ -1389,6 +1389,10 @@ jobs:
           FULL_PROFILE_CACHE: ${{ steps.use_cmake_cache.outputs.full_profile_cache }}
         run: |
           set -euo pipefail
+          # The container runs as root while checkout files are owned by the runner.
+          # Mark this workspace safe before git cat-file/diff so we can reuse the
+          # cached CMake graph instead of accidentally reconfiguring every build.
+          git config --global --add safe.directory "$GITHUB_WORKSPACE"
           echo "compile_started=false" >> "$GITHUB_OUTPUT"
 
           CMAKE_LAUNCHER_FLAGS=()
