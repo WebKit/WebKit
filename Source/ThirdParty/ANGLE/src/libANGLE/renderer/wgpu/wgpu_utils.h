@@ -388,6 +388,8 @@ enum class RenderPassClosureReason
     OcclusionQueryBegin,
     OcclusionQueryResult,
     BufferUpdate,
+    BufferCopy,
+    BufferReadback,
     StagedClear,
 
     InvalidEnum,

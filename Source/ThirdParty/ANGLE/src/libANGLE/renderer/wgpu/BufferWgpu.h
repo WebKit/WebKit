@@ -69,20 +69,51 @@ class BufferWgpu : public BufferImpl
     webgpu::BufferHelper &getBuffer() { return mBuffer; }
 
   private:
-    // Makes mShadowData the contents of the buffer: zeros when mContentsAreZero, otherwise read
-    // back from the buffer. Leaves mShadowData empty when the buffer cannot be copied from.
+    // Writes |source| at |offset|, after the commands recorded so far, as glBufferSubData.
+    angle::Result writeData(ContextWgpu *contextWgpu,
+                            size_t offset,
+                            angle::Span<const uint8_t> source,
+                            BufferFeedback *feedback);
+    // Reads the dest.size() bytes at |offset| to |dest|, after the commands recorded so far. Waits
+    // for the commands when the contents are only on the GPU.
+    angle::Result readData(ContextWgpu *contextWgpu, size_t offset, angle::Span<uint8_t> dest);
+
+    // Whether mShadowData is a copy of all of the buffer, as opposed to empty or a copy of the
+    // mapped range only (see mShadowData).
+    bool hasFullShadow() const;
+    // Makes mShadowData the contents of the whole buffer: zeros when mContentsAreZero, otherwise
+    // read back from the buffer. Leaves mShadowData empty when the buffer cannot be copied from.
     angle::Result initShadowData(ContextWgpu *contextWgpu);
-    // Replaces mBuffer with a new buffer that has the contents of mShadowData.
+    // Replaces mBuffer with a new buffer that has the contents of the full mShadowData.
     angle::Result replaceWithShadowData(ContextWgpu *contextWgpu, BufferFeedback *feedback);
 
     webgpu::BufferHelper mBuffer;
 
-    // A copy of the mBuffer.actualSize() bytes of mBuffer, or empty. Copies and queue writes need
-    // offsets and sizes that are multiples of kBufferCopyToBufferAlignment, so a write of other
-    // bytes is widened to the aligned range around it, which takes the other bytes of that range
-    // from this copy. The copy is made at the first such write that cannot write to a mapping, is
-    // kept up to date by every write after it, and is dropped by glBufferData.
+    // A copy of the contents of a range of mBuffer on the CPU, the mShadowData.size() bytes at
+    // mShadowOffset, or empty. It is either full or partial:
+    //
+    // - Full (hasFullShadow()): the mBuffer.actualSize() bytes of mBuffer. Copies and queue writes
+    //   need offsets and sizes that are multiples of kBufferCopyToBufferAlignment, so a write of
+    //   other bytes is widened to the aligned range around it, which takes the other bytes of that
+    //   range from this copy. The copy is made at the first such write that cannot write to a
+    //   mapping, is kept up to date by every write after it, and is dropped by glBufferData,
+    //   glCopyBufferSubData and unmap(). A mapping borrows a range of this copy.
+    // - Partial: the mapped range, when there is no full copy (see mapRange()). The OpenGL ES 3.0
+    //   specification, sections 2.10.3 and 2.10.5, makes glBufferSubData, glCopyBufferSubData,
+    //   draws and the other uses of a mapped buffer errors, so no other path sees a partial copy.
+    //
+    // unmap() writes back the range written through a mapping with MAP_WRITE_BIT, then drops
+    // either kind, so no copy outlives a mapping, and the next unaligned write makes a new full
+    // copy. The copy is written through: every write updates mBuffer in the same call, so the only
+    // bytes of the copy that can differ from mBuffer are the ones written through a mapping, which
+    // unmap() writes back, and no dirty state is needed.
     angle::MemoryBuffer mShadowData;
+    size_t mShadowOffset = 0;
+    // The mapped range of the buffer and the access of the mapping, which a full mShadowData
+    // doesn't express (see mapRange()).
+    size_t mMapOffset     = 0;
+    size_t mMapLength     = 0;
+    GLbitfield mMapAccess = 0;
     // Whether all bytes of mBuffer are zero: after glBufferData made a new buffer without data or
     // filled it with zeros, until the next write.
     bool mContentsAreZero = false;

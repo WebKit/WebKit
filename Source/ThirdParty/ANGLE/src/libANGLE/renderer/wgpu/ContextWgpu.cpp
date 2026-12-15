@@ -82,6 +82,10 @@ constexpr angle::PackedEnumMap<webgpu::RenderPassClosureReason, const char *>
          "Render pass closed to read the result of an occlusion query"},
         {webgpu::RenderPassClosureReason::BufferUpdate,
          "Render pass closed to update a buffer that earlier commands use"},
+        {webgpu::RenderPassClosureReason::BufferCopy,
+         "Render pass closed to copy a buffer that earlier commands use"},
+        {webgpu::RenderPassClosureReason::BufferReadback,
+         "Render pass closed to read a buffer back on the CPU"},
         {webgpu::RenderPassClosureReason::StagedClear,
          "Render pass closed to clear an image (e.g. for robust resource initialization)"},
     }};
