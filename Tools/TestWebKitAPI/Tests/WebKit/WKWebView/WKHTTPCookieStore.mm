@@ -1353,6 +1353,56 @@ TEST(WKHTTPCookieStore, DeletePartitionedCookie)
     }];
     Util::run(&done);
 }
+
+// An about:blank popup opened by a cross-site iframe is a main frame, but it inherits the iframe's cookie URL and the
+// opener's first party, so its document.cookie access is third-party and must not use the WebContent cookie cache.
+TEST(WKHTTPCookieStore, PartitionedCookieInAboutBlankPopupFromCrossSiteIframe)
+{
+    using namespace TestWebKitAPI;
+
+    HTTPServer server({
+        { "/"_s, { "<iframe src='https://webkit.org/iframe'></iframe>"_s } },
+        { "/iframe"_s, { { { "Content-Type"_s, "text/html"_s }, { "Set-Cookie"_s, "partitioned=value;Secure;SameSite=None;Partitioned"_s } },
+            "<script>"
+            "let popup = window.open('about:blank');"
+            "alert(popup ? popup.document.cookie : 'no popup');"
+            "</script>"_s } },
+    }, HTTPServer::Protocol::HttpsProxy);
+
+    RetainPtr storeConfiguration = adoptNS([[_WKWebsiteDataStoreConfiguration alloc] initNonPersistentConfiguration]);
+    [storeConfiguration setHTTPSProxy:[NSURL URLWithString:[NSString stringWithFormat:@"https://127.0.0.1:%d/", server.port()]]];
+    RetainPtr dataStore = adoptNS([[WKWebsiteDataStore alloc] _initWithConfiguration:storeConfiguration.get()]);
+    [dataStore _setResourceLoadStatisticsEnabled:YES];
+
+    RetainPtr viewConfiguration = adoptNS([WKWebViewConfiguration new]);
+    [viewConfiguration setWebsiteDataStore:dataStore.get()];
+    [viewConfiguration preferences].javaScriptCanOpenWindowsAutomatically = YES;
+
+    __block bool webContentProcessTerminated { false };
+    RetainPtr navigationDelegate = adoptNS([TestNavigationDelegate new]);
+    [navigationDelegate allowAnyTLSCertificate];
+    navigationDelegate.get().webContentProcessDidTerminate = ^(WKWebView *, _WKProcessTerminationReason) {
+        webContentProcessTerminated = true;
+    };
+
+    RetainPtr uiDelegate = adoptNS([TestUIDelegate new]);
+    __block RetainPtr<WKWebView> popupWebView;
+    uiDelegate.get().createWebViewWithConfiguration = ^(WKWebViewConfiguration *configuration, WKNavigationAction *, WKWindowFeatures *) {
+        popupWebView = adoptNS([[WKWebView alloc] initWithFrame:CGRectZero configuration:configuration]);
+        [popupWebView setNavigationDelegate:navigationDelegate.get()];
+        return popupWebView.get();
+    };
+
+    RetainPtr webView = adoptNS([[WKWebView alloc] initWithFrame:CGRectZero configuration:viewConfiguration.get()]);
+    [webView setNavigationDelegate:navigationDelegate.get()];
+    [webView setUIDelegate:uiDelegate.get()];
+
+    [webView loadRequest:[NSURLRequest requestWithURL:[NSURL URLWithString:@"https://example.com/"]]];
+    EXPECT_WK_STREQ(@"partitioned=value", [uiDelegate waitForAlert]);
+    EXPECT_NOT_NULL(popupWebView.get());
+    EXPECT_FALSE(webContentProcessTerminated);
+    EXPECT_WK_STREQ(@"AllExceptPartitioned", [dataStore _thirdPartyCookieBlockingModeForTesting]);
+}
 #endif // ENABLE(OPT_IN_PARTITIONED_COOKIES)
 
 TEST(WKHTTPCookieStore, SameSiteStrictCookieNotSentOnCrossSiteNavigation)
