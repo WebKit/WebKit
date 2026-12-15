@@ -169,7 +169,7 @@ private:
 
     SubsamplingLevel m_subsamplingLevel { SubsamplingLevel::Default };
 
-    ImageOrientation m_orientation { ImageOrientation::Orientation::None };
+    ImageOrientation m_orientation;
     Seconds m_duration;
     bool m_hasAlpha { true };
 

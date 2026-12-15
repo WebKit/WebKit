@@ -384,7 +384,6 @@ UIProcess/TextCheckerCompletion.cpp
 UIProcess/TextExtractionAssertionScope.cpp
 UIProcess/TextExtractionCache.cpp
 UIProcess/UIProcessLogInitialization.cpp
-UIProcess/UserMediaPermissionCheckProxy.cpp
 UIProcess/UserMediaPermissionRequestManagerProxy.cpp @cost:5
 UIProcess/UserMediaPermissionRequestProxy.cpp
 UIProcess/UserMediaProcessManager.cpp
@@ -913,7 +912,6 @@ WebProcess/WebPage/WebBackForwardListProxy.cpp
 WebProcess/WebPage/WebContextMenu.cpp
 WebProcess/WebPage/WebCookieCache.cpp
 WebProcess/WebPage/WebCookieJar.cpp
-WebProcess/WebPage/WebDisplayRefreshMonitor.cpp
 WebProcess/WebPage/WebFoundTextRangeController.cpp @cost:3
 WebProcess/WebPage/WebFrame.cpp @cost:6
 WebProcess/WebPage/WebHistoryItemClient.cpp

@@ -49,6 +49,8 @@ editing/atspi/FrameSelectionAtspi.cpp
 editing/glib/EditorGLib.cpp
 editing/glib/WebContentReaderGLib.cpp
 
+html/FallbackPopupMenu.cpp
+
 loader/soup/ResourceLoaderSoup.cpp
 
 page/glib/DragControllerGLib.cpp

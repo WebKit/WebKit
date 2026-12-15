@@ -30,10 +30,6 @@
 #include <wtf/TZoneMalloc.h>
 #include <wtf/text/WTFString.h>
 
-#if USE(CF)
-#include <wtf/RetainPtr.h>
-#endif
-
 #if USE(GLIB)
 typedef struct _GModule GModule;
 #endif
@@ -52,13 +48,7 @@ public:
     ~Module();
 
     bool load();
-    // Note: On Mac this leaks the CFBundle to avoid crashes when a bundle is unloaded and there are
-    // live Objective-C objects whose methods come from that bundle.
     NODELETE void unload();
-
-#if USE(CF)
-    String bundleIdentifier() const;
-#endif
 
     template<typename FunctionType> FunctionType functionPointer(const char* functionName) const;
 
@@ -69,9 +59,7 @@ private:
 #if OS(WINDOWS)
     HMODULE m_module;
 #endif
-#if USE(CF)
-    RetainPtr<CFBundleRef> m_bundle;
-#elif USE(GLIB)
+#if USE(GLIB)
     GModule* m_handle;
 #endif
 };

@@ -284,7 +284,6 @@ platform/graphics/ComplexTextController.cpp
 platform/graphics/CornerShapeUtilities.cpp
 platform/graphics/FloatPointGraph.cpp
 platform/graphics/FloatPolygon.cpp
-platform/graphics/FloatPolygon3D.cpp
 platform/graphics/FloatSegment.h
 platform/graphics/FontCache.cpp
 platform/graphics/FontCascadeFonts.cpp

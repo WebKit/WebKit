@@ -21,6 +21,8 @@ list(APPEND WebCore_SOURCES
   platform/graphics/PlatformDisplay.cpp
   platform/graphics/WOFFFileFormat.cpp
 
+  platform/graphics/controls/EmptyControlFactory.cpp
+
   platform/mock/GeolocationClientMock.cpp
 
   platform/text/Hyphenation.cpp

@@ -3,6 +3,9 @@ list(APPEND WebCore_PRIVATE_INCLUDE_DIRECTORIES
 )
 
 list(APPEND WebCore_SOURCES
+    platform/graphics/FloatPlane3D.cpp
+    platform/graphics/FloatPolygon3D.cpp
+
     platform/graphics/texmap/ClipPath.cpp
     platform/graphics/texmap/ClipStack.cpp
     platform/graphics/texmap/TextureMapper.cpp

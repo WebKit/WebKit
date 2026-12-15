@@ -66,6 +66,8 @@ Platform/IPC/unix/ArgumentCodersUnix.cpp
 Platform/IPC/unix/IPCSemaphoreUnix.cpp
 Platform/IPC/unix/IPCUtilitiesUnix.cpp
 
+Platform/Module.cpp
+
 Platform/classifier/ResourceLoadStatisticsClassifier.cpp
 
 Platform/glib/ModuleGlib.cpp
@@ -115,6 +117,7 @@ Shared/wpe/WebKeyboardEventWPE.cpp
 
 UIProcess/DefaultUndoController.cpp
 UIProcess/LegacySessionStateCodingNone.cpp
+UIProcess/UserMediaPermissionCheckProxy.cpp
 UIProcess/ViewSnapshotStore.cpp
 UIProcess/WebGrammarDetail.cpp
 UIProcess/WebMemoryPressureHandler.cpp @no-unify
@@ -362,6 +365,8 @@ WebProcess/WebCoreSupport/soup/WebFrameNetworkingContext.cpp
 
 WebProcess/WebCoreSupport/wpe/WebDragClientWPE.cpp
 WebProcess/WebCoreSupport/wpe/WebEditorClientWPE.cpp
+
+WebProcess/WebPage/WebDisplayRefreshMonitor.cpp
 
 WebProcess/WebPage/CoordinatedGraphics/AcceleratedSurface.cpp
 WebProcess/WebPage/CoordinatedGraphics/CoordinatedSceneState.cpp

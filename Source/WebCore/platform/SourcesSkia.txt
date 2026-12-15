@@ -23,6 +23,8 @@
 
 page/skia/MemoryReleaseSkia.cpp
 
+platform/graphics/Polygon4D.cpp
+
 platform/graphics/filters/skia/FEColorMatrixSkiaApplier.cpp
 platform/graphics/filters/skia/FEComponentTransferSkiaApplier.cpp
 platform/graphics/filters/skia/FEDropShadowSkiaApplier.cpp

@@ -43,6 +43,8 @@ list(APPEND WebCore_SOURCES
 
     platform/graphics/PlatformDisplay.cpp
 
+    platform/graphics/controls/EmptyControlFactory.cpp
+
     platform/graphics/egl/BitmapTexture.cpp
     platform/graphics/egl/BitmapTexturePool.cpp
     platform/graphics/egl/GLContext.cpp

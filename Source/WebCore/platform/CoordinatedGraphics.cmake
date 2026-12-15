@@ -17,6 +17,8 @@ list(APPEND WebCore_SOURCES
     page/scrolling/coordinated/ScrollingTreeScrollingNodeDelegateCoordinated.cpp
     page/scrolling/coordinated/ScrollingTreeStickyNodeCoordinated.cpp
 
+    platform/graphics/GraphicsLayerTransform.cpp
+
     platform/graphics/coordinated/AcceleratedAnimation.cpp
     platform/graphics/coordinated/AcceleratedAnimations.cpp
     platform/graphics/coordinated/CoordinatedAnimatedBackingStoreClient.cpp
