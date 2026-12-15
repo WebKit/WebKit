@@ -1,0 +1,34 @@
+<!DOCTYPE HTML>
+<html>
+<head>
+<script src="../../resources/accessibility-helper.js"></script>
+<script src="../../resources/js-test.js"></script>
+</head>
+<body>
+
+<p><label id="checkbox-label" for="checkbox">Subscribe to newsletter</label> <input type="checkbox" id="checkbox"></p>
+<p><label id="radio-label" for="radio">Express shipping</label> <input type="radio" name="shipping" id="radio"></p>
+<p><input type="checkbox" id="checkbox-before-label"> <label id="label-after-checkbox" for="checkbox-before-label">Label after the control</label></p>
+<p><label id="textfield-label" for="textfield">Email</label> <input type="text" id="textfield"></p>
+
+<script>
+var output = "This test ensures the text of a label for a checkbox or radio button is not exposed as a separate accessibility element, since it is already the control's name.\n\n";
+
+if (window.accessibilityController) {
+    output += expect("accessibilityController.accessibleElementById('checkbox').description", "'AXLabel: Subscribe to newsletter'");
+    output += expect("accessibilityController.accessibleElementById('checkbox-label').childAtIndex(0).isIgnored", "true");
+
+    output += expect("accessibilityController.accessibleElementById('radio').description", "'AXLabel: Express shipping'");
+    output += expect("accessibilityController.accessibleElementById('radio-label').childAtIndex(0).isIgnored", "true");
+
+    output += expect("accessibilityController.accessibleElementById('checkbox-before-label').description", "'AXLabel: Label after the control'");
+    output += expect("accessibilityController.accessibleElementById('label-after-checkbox').childAtIndex(0).isIgnored", "true");
+
+    // A text field's label is still exposed.
+    output += expect("accessibilityController.accessibleElementById('textfield-label').childAtIndex(0).isIgnored", "false");
+
+    debug(output);
+}
+</script>
+</body>
+</html>

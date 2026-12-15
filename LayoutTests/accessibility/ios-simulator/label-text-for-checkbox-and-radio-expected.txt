@@ -1,0 +1,20 @@
+This test ensures the text of a label for a checkbox or radio button is not exposed as a separate accessibility element, since it is already the control's name.
+
+PASS: accessibilityController.accessibleElementById('checkbox').description === 'AXLabel: Subscribe to newsletter'
+PASS: accessibilityController.accessibleElementById('checkbox-label').childAtIndex(0).isIgnored === true
+PASS: accessibilityController.accessibleElementById('radio').description === 'AXLabel: Express shipping'
+PASS: accessibilityController.accessibleElementById('radio-label').childAtIndex(0).isIgnored === true
+PASS: accessibilityController.accessibleElementById('checkbox-before-label').description === 'AXLabel: Label after the control'
+PASS: accessibilityController.accessibleElementById('label-after-checkbox').childAtIndex(0).isIgnored === true
+PASS: accessibilityController.accessibleElementById('textfield-label').childAtIndex(0).isIgnored === false
+
+PASS successfullyParsed is true
+
+TEST COMPLETE
+Subscribe to newsletter
+
+Express shipping
+
+ Label after the control
+
+Email

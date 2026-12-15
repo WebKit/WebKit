@@ -1076,6 +1076,10 @@ static AccessibilityObjectWrapper *ancestorWithRole(const AXCoreObject& descenda
         // Text elements that are just pieces of links or headers should not be exposed.
         if ([protect(AccessibilityUnignoredAncestor(dynamic_objc_cast<WebAccessibilityObjectWrapper>([self accessibilityContainer]))) containsUnnaturallySegmentedChildren])
             return false;
+
+        // The text of a label for a checkbox or radio button is already spoken as that control's name.
+        if (RefPtr control = downcast<AccessibilityObject>(*backingObject).controlForLabelElement(); control && control->isCheckboxOrRadio() && !control->isIgnored())
+            return false;
         return true;
     }
 
