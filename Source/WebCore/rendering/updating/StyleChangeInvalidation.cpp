@@ -622,6 +622,31 @@ void StyleChangeInvalidation::updateSpatialPortal(const Style::ComputedStyle* ol
     };
     scheduleAnchorUpdate();
 
+    auto notifySpatialAbsoluteInsetChange = [&] {
+        if (!oldStyle || !is<RenderLayerModelObject>(renderer))
+            return;
+        if (newStyle->position() != Style::PositionType::SpatialAbsolute || !newStyle->hasSpatialPortalAncestor())
+            return;
+        bool insetsChanged = oldStyle->left() != newStyle->left()
+            || oldStyle->right() != newStyle->right()
+            || oldStyle->top() != newStyle->top()
+            || oldStyle->bottom() != newStyle->bottom()
+            || oldStyle->insetFront() != newStyle->insetFront()
+            || oldStyle->insetBack() != newStyle->insetBack()
+            || oldStyle->position() != newStyle->position();
+        if (!insetsChanged)
+            return;
+        if (RefPtr element = renderer->element()) {
+            for (Ref ancestor : ancestorsOfType<Element>(*element)) {
+                if (CheckedPtr controller = ancestor->spatialPortalController()) {
+                    controller->spatialAbsoluteChildInsetsDidChange();
+                    break;
+                }
+            }
+        }
+    };
+    notifySpatialAbsoluteInsetChange();
+
     auto updatePortal = [&] {
         CheckedPtr box = dynamicDowncast<RenderBox>(renderer);
         RefPtr element = box ? box->element() : nullptr;

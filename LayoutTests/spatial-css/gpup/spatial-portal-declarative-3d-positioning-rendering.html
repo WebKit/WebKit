@@ -1,0 +1,49 @@
+<!DOCTYPE html> <!-- webkit-test-runner [ SpatialPortalEnabled=true ModelElementEnabled=true ] -->
+<html>
+<head>
+<style>
+    body {
+        margin: 0;
+    }
+    .portal {
+        spatial: portal;
+        portal-transform: auto scale(0.75);
+        portal-stage: 64cm 41cm 0 41cm / 80cm 0;
+        position: relative;
+        width: 400px;
+        height: 300px;
+        background-color: #f5d3bc;
+    }
+    model {
+        position: spatial-absolute;
+        inset-front: 12cm;
+    }
+    .sheet {
+        position: spatial-absolute;
+        left: -5cm;
+        bottom: 38cm;
+        width: 25cm;
+        height: 18.75cm;
+        transform: scale(2);
+    }
+    .back {
+        inset-front: 90%;
+        background-color: rgb(165, 205, 138);
+    }
+    .front {
+        inset-front: 10%;
+        background-color: rgb(228, 96, 74);
+    }
+</style>
+</head>
+<body>
+<div class="portal">
+    <model><source src="../../model-element/resources/2x2x2-center.usdz"></model>
+    <div class="sheet back"></div>
+    <div class="sheet front"></div>
+</div>
+<script src="../../resources/ui-helper.js"></script>
+<script src="../resources/spatial-portal-utils.js"></script>
+<script>snapshotOnceModelsRender(null, 2);</script>
+</body>
+</html>

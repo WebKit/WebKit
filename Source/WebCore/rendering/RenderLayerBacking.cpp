@@ -2314,7 +2314,8 @@ static bool collectPortalHostedLayers(RenderLayer& promotedChild, NodeIdentifier
 #else
         bool isHostedVideo = false;
 #endif
-        if ((!isHostedVideo && backing->foregroundLayer()) || backing->backgroundLayer() || backing->hasClippingLayer() || backing->hasAncestorClippingLayers() || backing->scrollContainerLayer() || backing->hasMaskLayer() || backing->viewportClippingOrAnchorLayer() || backing->overflowControlsContainer())
+        bool isSpatialAbsoluteRoot = &layer == &promotedChild && promotedChild.renderer().style().position() == Style::PositionType::SpatialAbsolute;
+        if ((!isHostedVideo && backing->foregroundLayer()) || backing->backgroundLayer() || backing->hasClippingLayer() || (!isSpatialAbsoluteRoot && backing->hasAncestorClippingLayers()) || backing->scrollContainerLayer() || backing->hasMaskLayer() || backing->viewportClippingOrAnchorLayer() || backing->overflowControlsContainer())
             return false;
 
         RefPtr graphicsLayer = backing->graphicsLayer();
@@ -2452,7 +2453,8 @@ static void forEachPromotedChild(const RenderLayer& portal, RenderLayer& layer, 
 {
     bool childrenCanBePromoted = layer.preserves3D() && (&layer == &portal || !layer.participatesInPreserve3D());
     for (CheckedPtr child = layer.firstChild(); child; child = child->nextSibling()) {
-        bool isPromoted = childrenCanBePromoted && child->participatesInPreserve3D();
+        bool isSpatialAbsolute = child->renderer().style().position() == Style::PositionType::SpatialAbsolute;
+        bool isPromoted = isSpatialAbsolute || (childrenCanBePromoted && child->participatesInPreserve3D());
         ASSERT(isPromoted == (RenderLayerCompositor::spatialPortalForPromotedChild(*child) == &portal));
         if (isPromoted) {
             function(*child);
@@ -2497,8 +2499,16 @@ void RenderLayerBacking::updatePortalPromotedChildren(SpatialPortalController& c
         FloatSize offsetFromPortal { childLayer.offsetFromAncestor(&m_owningLayer) };
         Vector<PortalPromotedChild> hostedLayers;
         FloatSize childSize { childLayer.rendererBorderBoxRect().size() };
-        if (collectPortalHostedLayers(childLayer, childElement->nodeIdentifier(), childLayer, toFloatPoint(offsetFromPortal - portalBorderOffset), childSize, hostedLayers))
+        if (collectPortalHostedLayers(childLayer, childElement->nodeIdentifier(), childLayer, toFloatPoint(offsetFromPortal - portalBorderOffset), childSize, hostedLayers)) {
+            if (childLayer.renderer().style().position() == Style::PositionType::SpatialAbsolute) {
+                auto stagePosition = controller.resolveSpatialAbsoluteInsets(childLayer.renderer().style());
+                for (auto& hostedLayer : hostedLayers) {
+                    hostedLayer.isStagePositioned = true;
+                    hostedLayer.stagePosition = stagePosition;
+                }
+            }
             children.appendVector(WTF::move(hostedLayers));
+        }
     });
 
     bool hadPortalContent = controller.hasPortalContent();

@@ -35,6 +35,7 @@
 #include <WebCore/StageModeOperations.h>
 #include <WebCore/TransformationMatrix.h>
 #include <array>
+#include <wtf/HashSet.h>
 #include <wtf/HexNumber.h>
 #include <wtf/StdLibExtras.h>
 #include <wtf/TZoneMallocInlines.h>
@@ -386,6 +387,9 @@ void RemoteMeshProxy::removeModel(WebCore::NodeIdentifier nodeID)
     UNUSED_VARIABLE(sendResult);
 #endif
 
+#if ENABLE(SPATIAL_PORTAL) && ENABLE(GPU_PROCESS_MODEL)
+    m_childStagePositions.remove(nodeID);
+#endif
     if (!m_modelBounds.remove(nodeID))
         return;
 
@@ -710,6 +714,19 @@ void RemoteMeshProxy::setPortalTransform(const WebCore::UsedPortalTransform& por
 #endif
 }
 
+void RemoteMeshProxy::setPortalChildStagePosition(WebCore::NodeIdentifier nodeID, const WebCore::FloatPoint3D& stagePosition)
+{
+#if ENABLE(GPU_PROCESS_MODEL)
+    if (stagePosition.isZero())
+        m_childStagePositions.remove(nodeID);
+    else
+        m_childStagePositions.set(nodeID, stagePosition);
+#else
+    UNUSED_PARAM(nodeID);
+    UNUSED_PARAM(stagePosition);
+#endif
+}
+
 void RemoteMeshProxy::setPortalChildTransform(WebCore::NodeIdentifier nodeID, const WebModel::Float4x4& transform)
 {
 #if ENABLE(GPU_PROCESS_MODEL)
@@ -727,7 +744,18 @@ void RemoteMeshProxy::setPortalChildTransform(WebCore::NodeIdentifier nodeID, co
 void RemoteMeshProxy::setPortalChildQuads(Vector<PortalChildQuad>&& quads)
 {
 #if ENABLE(GPU_PROCESS_MODEL)
+    auto fittedStagePositionedRoots = [](const Vector<PortalChildQuad>& list) {
+        HashSet<WebCore::NodeIdentifier> roots;
+        for (auto& quad : list) {
+            if (quad.isStagePositioned && !quad.anchorStageTransform)
+                roots.add(quad.rootNodeID);
+        }
+        return roots;
+    };
+    auto fittedBefore = fittedStagePositionedRoots(m_portalChildQuads);
     m_portalChildQuads = WTF::move(quads);
+    if (fittedStagePositionedRoots(m_portalChildQuads) != fittedBefore)
+        computeTransform();
     updatePortalChildQuads();
     updateSelectedPortalContentTextures();
 #else
@@ -846,6 +874,20 @@ std::optional<WebModel::Float4x4> RemoteMeshProxy::portalChildQuadTransform(cons
 
     simd_float4x4 childTransform = static_cast<simd_float4x4>(quad.transform);
     constexpr float metersPerPixel = 1.f / kCSSPixelsPerMeter;
+
+    if (quad.isStagePositioned && !quad.anchorStageTransform) {
+        simd_float4x4 centerChild = matrix_identity_float4x4;
+        centerChild.columns[3] = simd_make_float4(-quad.childSize.width() / 2.f, -quad.childSize.height() / 2.f, 0.f, 1.f);
+        simd_float4x4 cssToStageMeters = simd_diagonal_matrix(simd_make_float4(metersPerPixel, -metersPerPixel, metersPerPixel, 1.f));
+        simd_float4x4 stageTranslate = matrix_identity_float4x4;
+        stageTranslate.columns[3] = simd_make_float4(
+            quad.stagePosition.x() * metersPerPixel,
+            quad.stagePosition.y() * metersPerPixel,
+            quad.stagePosition.z() * metersPerPixel,
+            1.f);
+        return WebModel::Float4x4 { simd_mul(stageTranslate, simd_mul(cssToStageMeters, simd_mul(centerChild, simd_mul(childTransform, quadToChild)))) };
+    }
+
     simd_float4x4 boxSpace = portalBoxSpaceTransform();
 
     simd_float4x4 quadToWorld;
@@ -1024,24 +1066,70 @@ std::optional<WebModel::Float4x4> RemoteMeshProxy::resolvedPortalTransform() con
 #endif
 
 #if ENABLE(SPATIAL_PORTAL) && ENABLE(GPU_PROCESS_MODEL)
+static std::pair<simd_float3, simd_float3> stageVolume(const WebCore::UsedPortalStage& stage, simd_float3 contentMin, simd_float3 contentMax)
+{
+    auto reach = [](std::optional<float> side, float content) {
+        return side ? *side / kCSSPixelsPerMeter : content;
+    };
+
+    simd_float3 towardMin = simd_make_float3(reach(stage.left, -contentMin.x), reach(stage.bottom, -contentMin.y), reach(stage.back, -contentMin.z));
+    simd_float3 towardMax = simd_make_float3(reach(stage.right, contentMax.x), reach(stage.top, contentMax.y), reach(stage.front, contentMax.z));
+
+    for (int axis = 0; axis < 3; ++axis) {
+        if (towardMin[axis] < 0.f)
+            towardMin[axis] = std::max(towardMin[axis], -std::max(0.f, towardMax[axis]));
+        if (towardMax[axis] < 0.f)
+            towardMax[axis] = std::max(towardMax[axis], -std::max(0.f, towardMin[axis]));
+    }
+
+    return { -towardMin, towardMax };
+}
+
 std::pair<simd_float4, simd_float4> RemoteMeshProxy::portalContentCenterAndExtents(const simd_float4x4& transformBeforeAuto) const
 {
-    ModelBounds merged;
-    for (auto& bounds : m_modelBounds.values()) {
+    simd_float3 contentMin = simd_make_float3(0.f, 0.f, 0.f);
+    simd_float3 contentMax = simd_make_float3(0.f, 0.f, 0.f);
+    bool hasContent = false;
+
+    for (auto& [nodeID, bounds] : m_modelBounds) {
         if (bounds.boundsAreEmpty())
             continue;
 
-        simd_float3 minimum;
-        simd_float3 maximum;
-        transformBoundingBox(simd_make_float3(bounds.maxCorner - bounds.minCorner), simd_make_float3(.5f * (bounds.minCorner + bounds.maxCorner)), transformBeforeAuto, minimum, maximum);
-        merged.minCorner = simd_min(merged.minCorner, simd_make_float4(minimum, 1.f));
-        merged.maxCorner = simd_max(merged.maxCorner, simd_make_float4(maximum, 1.f));
+        simd_float3 offset = simd_make_float3(0.f);
+        if (auto it = m_childStagePositions.find(nodeID); it != m_childStagePositions.end())
+            offset = simd_make_float3(it->value.x(), it->value.y(), it->value.z()) / kCSSPixelsPerMeter;
+
+        contentMin = simd_min(contentMin, simd_make_float3(bounds.minCorner) + offset);
+        contentMax = simd_max(contentMax, simd_make_float3(bounds.maxCorner) + offset);
+        hasContent = true;
     }
 
-    if (merged.boundsAreEmpty())
+    HashSet<WebCore::NodeIdentifier> countedHTMLRoots;
+    for (auto& quad : m_portalChildQuads) {
+        if (!quad.isStagePositioned || quad.anchorStageTransform)
+            continue;
+        if (!countedHTMLRoots.add(quad.rootNodeID).isNewEntry)
+            continue;
+
+        simd_float3 center = simd_make_float3(quad.stagePosition.x(), quad.stagePosition.y(), quad.stagePosition.z()) / kCSSPixelsPerMeter;
+        simd_float3 halfExtents = simd_make_float3(quad.childSize.width() * 0.5f, quad.childSize.height() * 0.5f, 0.f) / kCSSPixelsPerMeter;
+        contentMin = simd_min(contentMin, center - halfExtents);
+        contentMax = simd_max(contentMax, center + halfExtents);
+        hasContent = true;
+    }
+
+    auto& stage = m_portalTransform->stage;
+    if (!hasContent && stage.isAuto())
         return { simd_make_float4(0.f), simd_make_float4(0.f) };
 
-    return makeCenterAndExtents(merged.minCorner, merged.maxCorner);
+    auto [stageMin, stageMax] = stageVolume(stage, contentMin, contentMax);
+    stageMax = simd_max(stageMax, stageMin);
+
+    simd_float3 minimum;
+    simd_float3 maximum;
+    transformBoundingBox(stageMax - stageMin, 0.5f * (stageMin + stageMax), transformBeforeAuto, minimum, maximum);
+
+    return makeCenterAndExtents(simd_make_float4(minimum, 1.f), simd_make_float4(maximum, 1.f));
 }
 #endif
 

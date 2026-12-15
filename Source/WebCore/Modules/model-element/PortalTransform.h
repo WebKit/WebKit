@@ -28,6 +28,7 @@
 #if ENABLE(SPATIAL_PORTAL)
 
 #include <WebCore/Color.h>
+#include <WebCore/FloatPoint3D.h>
 #include <WebCore/FloatRect.h>
 #if ENABLE(VIDEO)
 #include <WebCore/LayerHostingContextIdentifier.h>
@@ -56,10 +57,23 @@ enum class PortalHostedLayerKind : uint8_t {
     Foreground,
 };
 
+struct UsedPortalStage {
+    std::optional<float> top;
+    std::optional<float> right;
+    std::optional<float> bottom;
+    std::optional<float> left;
+    std::optional<float> back;
+    std::optional<float> front;
+
+    bool isAuto() const { return !top && !right && !bottom && !left && !back && !front; }
+    bool operator==(const UsedPortalStage&) const = default;
+};
+
 struct UsedPortalTransform {
     bool fitsContent { true };
     TransformationMatrix transformBeforeAuto { };
     TransformationMatrix transformAfterAuto { };
+    UsedPortalStage stage;
 
     TransformationMatrix contentTransform() const { return transformBeforeAuto * transformAfterAuto; }
     bool hasContentTransform() const { return !transformBeforeAuto.isIdentity() || !transformAfterAuto.isIdentity(); }
@@ -77,6 +91,8 @@ struct PortalPromotedChild {
     // The border box of the promoted child, whose center goes on the anchor when the child is anchored to a model.
     FloatSize childSize;
     TransformationMatrix transform;
+    bool isStagePositioned { false };
+    FloatPoint3D stagePosition;
 #if ENABLE(VIDEO)
     std::optional<MediaPlayerIdentifier> videoMediaPlayerIdentifier { };
     Markable<LayerHostingContextIdentifier> videoLayerHostingContextID { };
@@ -93,6 +109,8 @@ struct PortalHostedLayer {
     FloatPoint childOriginInPortal;
     FloatSize childSize;
     TransformationMatrix transform;
+    bool isStagePositioned { false };
+    FloatPoint3D stagePosition;
     bool isOpaque { false };
 #if ENABLE(VIDEO)
     Markable<LayerHostingContextIdentifier> videoLayerHostingContextID;

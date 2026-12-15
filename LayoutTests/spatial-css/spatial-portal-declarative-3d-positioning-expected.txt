@@ -1,0 +1,5 @@
+
+PASS A spatial-absolute HTML element inside a spatial portal is automatically promoted into the portal scene
+PASS portal-transform: auto fits the containing volume declared by portal-stage
+PASS A spatial-absolute <model> supports percentage insets and dual-inset centering against portal-stage
+

@@ -220,6 +220,10 @@ void ModelPlayer::setPortalTransform(const UsedPortalTransform&)
 {
 }
 
+void ModelPlayer::setChildStagePosition(NodeIdentifier, const FloatPoint3D&)
+{
+}
+
 void ModelPlayer::setPortalAction(PortalActionKind)
 {
 }

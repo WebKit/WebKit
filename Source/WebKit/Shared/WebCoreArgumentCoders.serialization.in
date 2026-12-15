@@ -7493,10 +7493,21 @@ header: <WebCore/ModelPlayer.h>
 
 #if ENABLE(SPATIAL_PORTAL)
 header: <WebCore/PortalTransform.h>
+[CustomHeader] struct WebCore::UsedPortalStage {
+    std::optional<float> top;
+    std::optional<float> right;
+    std::optional<float> bottom;
+    std::optional<float> left;
+    std::optional<float> back;
+    std::optional<float> front;
+};
+
+header: <WebCore/PortalTransform.h>
 [CustomHeader] struct WebCore::UsedPortalTransform {
     bool fitsContent;
     WebCore::TransformationMatrix transformBeforeAuto;
     WebCore::TransformationMatrix transformAfterAuto;
+    WebCore::UsedPortalStage stage;
 };
 
 header: <WebCore/PortalTransform.h>
@@ -7515,6 +7526,8 @@ header: <WebCore/PortalTransform.h>
     WebCore::FloatPoint childOriginInPortal;
     WebCore::FloatSize childSize;
     WebCore::TransformationMatrix transform;
+    bool isStagePositioned;
+    WebCore::FloatPoint3D stagePosition;
     bool isOpaque;
 #if ENABLE(VIDEO)
     Markable<WebCore::LayerHostingContextIdentifier> videoLayerHostingContextID;

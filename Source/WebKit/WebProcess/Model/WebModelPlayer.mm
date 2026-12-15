@@ -318,6 +318,10 @@ bool WebModelPlayer::ensureModelBacking(WebCore::LayoutSize size)
     m_isAllocatingSelectionMaskBuffers = false;
     if (m_portalTransform) {
         Ref currentModel = *m_currentModel;
+        for (auto& [nodeID, hosted] : m_hostedModels) {
+            if (!hosted->stagePosition.isZero())
+                currentModel->setPortalChildStagePosition(nodeID, hosted->stagePosition);
+        }
         currentModel->setPortalTransform(*m_portalTransform);
         if (!m_portalChildQuads.isEmpty())
             currentModel->setPortalChildQuads(Vector<PortalChildQuad> { m_portalChildQuads });
@@ -1356,6 +1360,21 @@ void WebModelPlayer::setPortalTransform(const WebCore::UsedPortalTransform& port
     }
 }
 
+void WebModelPlayer::setChildStagePosition(WebCore::NodeIdentifier nodeID, const WebCore::FloatPoint3D& stagePosition)
+{
+    auto& hosted = ensureHostedModel(nodeID);
+    if (hosted.stagePosition == stagePosition)
+        return;
+
+    hosted.stagePosition = stagePosition;
+    if (RefPtr model = m_currentModel) {
+        model->setPortalChildStagePosition(nodeID, stagePosition);
+        pushPortalChildTransform(nodeID);
+        pushAnchoredPortalChildTransforms(nodeID);
+        startUpdateLoopIfNeeded();
+    }
+}
+
 void WebModelPlayer::setPortalAction(WebCore::PortalActionKind kind)
 {
     if (m_portalAction == kind)
@@ -1604,6 +1623,8 @@ void WebModelPlayer::resolvePortalPromotedChildren()
             .transform = child.transform,
             .anchorStageTransform = anchorStageTransform,
             .anchorPositionContext = anchorPositionContext,
+            .isStagePositioned = child.isStagePositioned,
+            .stagePosition = child.stagePosition,
         });
     }
 
@@ -1765,6 +1786,8 @@ WebCore::TransformationMatrix WebModelPlayer::hostedModelStageTransform(WebCore:
         CheckedPtr current = chain[index];
         if (index + 1 < chain.size())
             transform = transform * current->anchorPlacementTransform(*chain[index + 1]);
+        else if (!current->stagePosition.isZero())
+            transform.translate3d(current->stagePosition.x(), current->stagePosition.y(), current->stagePosition.z());
         transform = transform * childTransformInAnchorFrame(current->childTransform.value_or(WebCore::TransformationMatrix { }), transform);
     }
     return transform;

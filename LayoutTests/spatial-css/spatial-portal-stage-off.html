@@ -1,0 +1,25 @@
+<!DOCTYPE html> <!-- webkit-test-runner [ SpatialPortalEnabled=false ] -->
+<html>
+<style>
+    #portal { portal-stage: 64cm 41cm 0 41cm / 80cm 0; }
+</style>
+<body>
+<div id="portal">Hello!</div>
+<pre id="results"></pre>
+<script>
+    window.testRunner?.dumpAsText();
+
+    const portal = document.getElementById("portal");
+    const lines = [];
+
+    lines.push(`portal-stage is supported: ${CSS.supports("portal-stage", "64cm 41cm 0 41cm / 80cm 0")}`);
+    lines.push(`computed portalStage: ${getComputedStyle(portal).portalStage}`);
+
+    portal.style.portalStage = "10cm";
+    lines.push(`portal-stage survives in cssText: ${portal.style.cssText.includes("portal-stage")}`);
+
+    results.textContent = lines.join("\n");
+    portal.remove();
+</script>
+</body>
+</html>

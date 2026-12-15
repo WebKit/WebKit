@@ -72,6 +72,7 @@ NonInheritedRareData::NonInheritedRareData()
     , perspectiveOrigin({ ComputedStyle::initialPerspectiveOriginX(), ComputedStyle::initialPerspectiveOriginY() })
 #if ENABLE(SPATIAL_PORTAL)
     , portalTransform(ComputedStyle::initialPortalTransform())
+    , portalStage(ComputedStyle::initialPortalStage())
     , environmentMap(ComputedStyle::initialEnvironmentMap())
     , insetFront(ComputedStyle::initialInsetFront())
     , insetBack(ComputedStyle::initialInsetBack())
@@ -199,6 +200,7 @@ inline NonInheritedRareData::NonInheritedRareData(const NonInheritedRareData& o)
     , perspectiveOrigin(o.perspectiveOrigin)
     , portalTransform(o.portalTransform)
 #if ENABLE(SPATIAL_PORTAL)
+    , portalStage(o.portalStage)
     , environmentMap(o.environmentMap)
     , insetFront(o.insetFront)
     , insetBack(o.insetBack)
@@ -331,6 +333,7 @@ bool NonInheritedRareData::operator==(const NonInheritedRareData& o) const
         && perspectiveOrigin == o.perspectiveOrigin
         && portalTransform == o.portalTransform
 #if ENABLE(SPATIAL_PORTAL)
+        && portalStage == o.portalStage
         && environmentMap == o.environmentMap
         && insetFront == o.insetFront
         && insetBack == o.insetBack
@@ -480,6 +483,7 @@ void NonInheritedRareData::dumpDifferences(TextStream& ts, const NonInheritedRar
     LOG_IF_DIFFERENT(perspectiveOrigin);
     LOG_IF_DIFFERENT(portalTransform);
 #if ENABLE(SPATIAL_PORTAL)
+    LOG_IF_DIFFERENT(portalStage);
     LOG_IF_DIFFERENT(environmentMap);
     LOG_IF_DIFFERENT(insetFront);
     LOG_IF_DIFFERENT(insetBack);

@@ -4805,6 +4805,7 @@
 		AEDB39B3CF27CEA5073F99DD /* UnifiedSource64-header-RenderStyleGetters.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 7C61AFF4898CB7897BCB412E /* UnifiedSource64-header-RenderStyleGetters.cpp */; };
 		AF53F56C6CD24319D07D951A /* SkipForward10.svg in Copy Modern Media Controls Images */ = {isa = PBXBuildFile; fileRef = D7E7E02D100D3C3969DAEB93 /* SkipForward10.svg */; platformFilters = (macos, ); };
 		B006BDF1E82CF048027EA54E /* StylePortalTransform.h in Headers */ = {isa = PBXBuildFile; fileRef = C7CE9CAD86C00846197AE7D5 /* StylePortalTransform.h */; settings = {ATTRIBUTES = (Private, ); }; };
+		B006BDF2E82CF048027EA54E /* StylePortalStage.h in Headers */ = {isa = PBXBuildFile; fileRef = C7CE9CAE86C00846197AE7D5 /* StylePortalStage.h */; settings = {ATTRIBUTES = (Private, ); }; };
 		B0358DEB688088BA80FD9DB4 /* Airplay.svg in Copy Modern Media Controls Images */ = {isa = PBXBuildFile; fileRef = B5072BE12210266CE7E320FC /* Airplay.svg */; platformFilters = (macos, ); };
 		B10B6980140C174000BC1C26 /* WebVTTToken.h in Headers */ = {isa = PBXBuildFile; fileRef = B10B697D140C174000BC1C26 /* WebVTTToken.h */; };
 		B10B6982140C174000BC1C26 /* WebVTTTokenizer.h in Headers */ = {isa = PBXBuildFile; fileRef = B10B697F140C174000BC1C26 /* WebVTTTokenizer.h */; };
@@ -19127,6 +19128,8 @@
 		B2FA3D2E0AB75A6F000E5AC4 /* JSSVGViewElement.cpp */ = {isa = PBXFileReference; fileEncoding = 30; lastKnownFileType = sourcecode.cpp.cpp; path = JSSVGViewElement.cpp; sourceTree = "<group>"; };
 		B2FA3D2F0AB75A6F000E5AC4 /* JSSVGViewElement.h */ = {isa = PBXFileReference; fileEncoding = 30; lastKnownFileType = sourcecode.c.h; path = JSSVGViewElement.h; sourceTree = "<group>"; };
 		B3EC871297BD15E272BE6D00 /* StylePortalTransform.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; path = StylePortalTransform.cpp; sourceTree = "<group>"; };
+		B3EC871397BD15E272BE6D00 /* StylePortalStage.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; path = StylePortalStage.cpp; sourceTree = "<group>"; };
+		C7CE9CAE86C00846197AE7D5 /* StylePortalStage.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = StylePortalStage.h; sourceTree = "<group>"; };
 		B4059720D99B652A638A10FB /* UnifiedSource8-header-RenderStyleGetters.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; path = "UnifiedSource8-header-RenderStyleGetters.cpp"; sourceTree = "<group>"; };
 		B41977FF79DEB947BDA0FF56 /* CookieStorageSession.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; path = CookieStorageSession.cpp; sourceTree = "<group>"; };
 		B5072BE12210266CE7E320FC /* Airplay.svg */ = {isa = PBXFileReference; lastKnownFileType = text; path = Airplay.svg; sourceTree = "<group>"; };
@@ -38490,6 +38493,8 @@
 				BC3CC1DF2DE39A910032971C /* StylePerspective.cpp */,
 				BC3CC1DE2DE38F450032971C /* StylePerspective.h */,
 				BCD9F1772E2040DC00D1C3DF /* StylePerspectiveOrigin.h */,
+				B3EC871397BD15E272BE6D00 /* StylePortalStage.cpp */,
+				C7CE9CAE86C00846197AE7D5 /* StylePortalStage.h */,
 				B3EC871297BD15E272BE6D00 /* StylePortalTransform.cpp */,
 				C7CE9CAD86C00846197AE7D5 /* StylePortalTransform.h */,
 				BC3CC1F42DE4CBF40032971C /* StyleRotate.cpp */,
@@ -50063,6 +50068,7 @@
 				BC4F32B82E89C4DA00F6AEC1 /* StylePerspectiveTransformFunction.h in Headers */,
 				8B9F3EDF304A236B00548F75 /* StylePinnedAnchorName.h in Headers */,
 				BCB2720E2CC1F1DB00265123 /* StylePolygonFunction.h in Headers */,
+				B006BDF2E82CF048027EA54E /* StylePortalStage.h in Headers */,
 				B006BDF1E82CF048027EA54E /* StylePortalTransform.h in Headers */,
 				BCB272212CC20CAC00265123 /* StylePosition.h in Headers */,
 				BC452A502ECF9E5300FD066C /* StylePositionAnchor.h in Headers */,

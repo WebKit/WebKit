@@ -139,6 +139,7 @@ private:
 #endif
 #if ENABLE(SPATIAL_PORTAL) && PLATFORM(COCOA)
     void setPortalTransform(const WebCore::UsedPortalTransform&) final;
+    void setPortalChildStagePosition(WebCore::NodeIdentifier, const WebCore::FloatPoint3D&) final;
     void setPortalChildTransform(WebCore::NodeIdentifier, const WebModel::Float4x4&) final;
     void setPortalChildQuads(Vector<PortalChildQuad>&&) final;
     void setSelectedPortalChild(std::optional<WebCore::NodeIdentifier>) final;
@@ -184,6 +185,7 @@ private:
 #endif
 #if ENABLE(SPATIAL_PORTAL) && ENABLE(GPU_PROCESS_MODEL)
     std::optional<WebCore::UsedPortalTransform> m_portalTransform;
+    HashMap<WebCore::NodeIdentifier, WebCore::FloatPoint3D> m_childStagePositions;
     std::optional<WebModel::Float4x4> m_fittedPortalTransform;
     std::optional<WebModel::Float4x4> m_sentEntityTransform;
     Vector<PortalChildQuad> m_portalChildQuads;

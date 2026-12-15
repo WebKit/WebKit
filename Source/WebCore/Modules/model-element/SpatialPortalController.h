@@ -122,6 +122,9 @@ public:
 
     void updatePortalTransform(const RenderBox&);
     void updatePortalTransform();
+    const UsedPortalStage& portalStage() const LIFETIME_BOUND { return m_portalTransform.stage; }
+    FloatPoint3D resolveSpatialAbsoluteInsets(const Style::ComputedStyle&) const;
+    void spatialAbsoluteChildInsetsDidChange();
     const std::optional<TransformationMatrix>& resolvedPortalTransform() const LIFETIME_BOUND { return m_resolvedPortalTransform; }
 
     void setPortalAction(PortalActionKind);

@@ -1,0 +1,3 @@
+portal-stage is supported: false
+computed portalStage: undefined
+portal-stage survives in cssText: false

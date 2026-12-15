@@ -1,0 +1,26 @@
+
+PASS e.style['portal-stage'] = "auto" should set the property value
+PASS e.style['portal-stage'] = "10px" should set the property value
+PASS e.style['portal-stage'] = "10px 20px" should set the property value
+PASS e.style['portal-stage'] = "10px 20px 30px" should set the property value
+PASS e.style['portal-stage'] = "10px 20px 30px 40px" should set the property value
+PASS e.style['portal-stage'] = "64cm 41cm 0px 41cm / 80cm 0px" should set the property value
+PASS e.style['portal-stage'] = "10px / 20px" should set the property value
+PASS e.style['portal-stage'] = "10px / auto 20px" should set the property value
+PASS e.style['portal-stage'] = "-5px 10px / 20px -2px" should set the property value
+PASS e.style['portal-stage'] = "none" should not set the property value
+PASS e.style['portal-stage'] = "10%" should not set the property value
+PASS e.style['portal-stage'] = "10px /" should not set the property value
+PASS e.style['portal-stage'] = "/ 10px" should not set the property value
+PASS e.style['portal-stage'] = "10px 20px 30px 40px 50px" should not set the property value
+PASS e.style['portal-stage'] = "10px / 20px 30px 40px" should not set the property value
+PASS Property portal-stage value 'auto'
+PASS Property portal-stage value '10px'
+PASS Property portal-stage value '10px 20px 10px 20px'
+PASS Property portal-stage value '64px 41px 0px 41px / 80px 0px'
+PASS Property portal-stage value '10px / 20px 20px'
+PASS Property portal-stage value '10px / 20px auto'
+PASS Property portal-stage value '10px / auto auto'
+PASS Property portal-stage value '10px / auto'
+PASS Property portal-stage value '10px / auto 20px'
+

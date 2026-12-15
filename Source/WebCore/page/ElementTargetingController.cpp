@@ -569,6 +569,8 @@ TargetedElementSelectors ElementTargetingController::selectorsForElement(Element
 
 NODELETE static inline RectEdges<bool> computeOffsetEdges(const Style::ComputedStyle& style)
 {
+    if (!style.insetsAffectPageLayout())
+        return { };
     return {
         style.top().isSpecified(),
         style.right().isSpecified(),

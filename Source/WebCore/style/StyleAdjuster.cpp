@@ -895,6 +895,11 @@ void Adjuster::adjust(Style::ComputedStyle& style) const
     bool isInlineBox = style.display() == DisplayType::InlineFlow || style.display() == DisplayType::InlineRuby || style.display() == DisplayType::RubyBase;
     style.setEffectiveWrapInsideAvoid(style.wrapInside() == WrapInside::Avoid || (isInlineBox && m_parentStyle->effectiveWrapInsideAvoid()));
 
+#if ENABLE(SPATIAL_PORTAL)
+    style.setHasSpatialPortalAncestor(m_parentStyle->isInSpatialPortalScope());
+    style.setIsInSpatialPortalScope(m_parentStyle->isInSpatialPortalScope() || style.spatial() == SpatialType::Portal);
+#endif
+
     if (RefPtr element = dynamicDowncast<SVGElement>(m_element))
         adjustSVGElementStyle(style, *element);
 

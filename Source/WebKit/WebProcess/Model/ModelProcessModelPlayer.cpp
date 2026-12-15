@@ -791,6 +791,8 @@ void ModelProcessModelPlayer::resolvePortalHostedLayers()
                 .childOriginInPortal = child.childOriginInPortal,
                 .childSize = child.childSize,
                 .transform = child.transform,
+                .isStagePositioned = child.isStagePositioned,
+                .stagePosition = child.stagePosition,
                 .isOpaque = false,
                 .videoLayerHostingContextID = videoLayerHostingContextID,
                 .cornerRadius = child.cornerRadius,
@@ -814,6 +816,8 @@ void ModelProcessModelPlayer::resolvePortalHostedLayers()
             .childOriginInPortal = child.childOriginInPortal,
             .childSize = child.childSize,
             .transform = child.transform,
+            .isStagePositioned = child.isStagePositioned,
+            .stagePosition = child.stagePosition,
             .isOpaque = backing->isOpaque,
             .cornerRadius = child.cornerRadius,
         });

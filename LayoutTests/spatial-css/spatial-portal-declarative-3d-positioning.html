@@ -1,0 +1,77 @@
+<!DOCTYPE html> <!-- webkit-test-runner [ SpatialPortalEnabled=true ModelElementEnabled=true allowTestOnlyIPC=true ] -->
+<html>
+<script src="../resources/testharness.js"></script>
+<script src="../resources/testharnessreport.js"></script>
+<script src="../model-element/resources/model-utils.js"></script>
+<script src="resources/spatial-portal-utils.js"></script>
+<style>
+    body {
+        margin: 0;
+    }
+    .portal {
+        spatial: portal;
+        position: relative;
+        width: 400px;
+        height: 300px;
+    }
+    .sheet {
+        position: spatial-absolute;
+        width: 100px;
+        height: 80px;
+        background-color: rgb(60, 140, 70);
+        inset-front: 50%;
+    }
+</style>
+<body>
+<script>
+'use strict';
+
+window.internals?.disableModelLoadDelaysForTesting();
+
+promise_test(async t => {
+    const portal = createPortal(t);
+    portal.style.portalStage = "64cm 41cm 0 41cm / 80cm 0";
+    portal.innerHTML = `<div class="sheet" style="left: -5cm; bottom: 38cm; inset-front: 45%"></div>`;
+
+    await waitForHostedPromotedChildren(portal, 1);
+    assert_equals(internals.numberOfHostedPromotedChildrenInSpatialPortal(portal), 1, "spatial-absolute HTML child is hosted without preserve-3d on the portal");
+}, "A spatial-absolute HTML element inside a spatial portal is automatically promoted into the portal scene");
+
+promise_test(async t => {
+    const portal = createPortal(t);
+    portal.style.portalStage = "20cm 20cm 20cm 20cm / 40cm 0";
+    const model = appendModel(portal, "2x2x2-center.usdz");
+    model.style.position = "spatial-absolute";
+    model.style.insetFront = "10cm";
+    await model.ready;
+
+    const smallStageTransform = await waitForPortalTransform(portal, portalTransformIsResolved, "initial portal-stage fit");
+
+    portal.style.portalStage = "80cm 80cm 80cm 80cm / 80cm 0";
+    const largeStageTransform = await waitForPortalTransform(
+        portal,
+        transform => transform && Math.abs(transform.m11 - smallStageTransform.m11) > 0.01,
+        "larger portal-stage shrinks auto-fit scale"
+    );
+    assert_less_than(largeStageTransform.m11, smallStageTransform.m11, "larger portal-stage produces a smaller fitted scale");
+}, "portal-transform: auto fits the containing volume declared by portal-stage");
+
+promise_test(async t => {
+    const portal = createPortal(t);
+    portal.style.portalStage = "64cm 41cm 0 41cm / 80cm 0";
+    const model = appendModel(portal, "2x2x2-center.usdz");
+    model.style.position = "spatial-absolute";
+    model.style.left = "20%";
+    model.style.bottom = "50%";
+    model.style.insetFront = "25%";
+    await model.ready;
+
+    assert_equals(internals.numberOfHostedModelsInSpatialPortal(portal), 1, "spatial-absolute model with percentage insets is hosted");
+    model.style.left = "10cm";
+    model.style.right = "10cm";
+    await new Promise(resolve => requestAnimationFrame(resolve));
+    assert_equals(internals.numberOfHostedModelsInSpatialPortal(portal), 1, "dual-inset centered spatial-absolute model remains hosted");
+}, "A spatial-absolute <model> supports percentage insets and dual-inset centering against portal-stage");
+</script>
+</body>
+</html>

@@ -120,6 +120,7 @@ private:
         std::optional<WebCore::ModelPlayerAnimationState> animationStateToRestore;
 #if ENABLE(SPATIAL_PORTAL)
         std::optional<WebCore::TransformationMatrix> childTransform;
+        WebCore::FloatPoint3D stagePosition;
         std::optional<WebCore::NodeIdentifier> anchorNode;
         String anchorPlacementName;
 #endif
@@ -233,6 +234,7 @@ private:
     };
 
     void setPortalTransform(const WebCore::UsedPortalTransform&) final;
+    void setChildStagePosition(WebCore::NodeIdentifier, const WebCore::FloatPoint3D&) final;
     void setPortalAction(WebCore::PortalActionKind) final;
     void configurePortalSelectionLayers(WebCore::GraphicsLayer* selectionLayer, WebCore::GraphicsLayer* selectionMaskLayer) final;
     void setSelectedPortalPromotedChild(std::optional<WebCore::NodeIdentifier>) final;

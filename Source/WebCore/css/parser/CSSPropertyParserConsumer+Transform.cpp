@@ -462,6 +462,47 @@ static void flattenTransformListValues(CSSValueListBuilder& builder, CSSValue& t
     builder.appendVector(downcast<CSSTransformListValue>(transformList).copyValues());
 }
 
+static RefPtr<CSSValue> consumePortalStageSide(CSSParserTokenRange& range, CSS::PropertyParserState& state)
+{
+    if (range.peek().id() == CSSValueID::Auto)
+        return consumeIdent(range);
+    return CSSPrimitiveValueResolver<CSS::Length<CSS::All, float>>::consumeAndResolve(range, state);
+}
+
+RefPtr<CSSValue> consumePortalStage(CSSParserTokenRange& range, CSS::PropertyParserState& state)
+{
+    // <'portal-stage'> = [ auto | <length> ]{1,4} [ / [ auto | <length> ]{1,2} ]?
+    // https://webkit.github.io/explainers/css-spatial/Overview.html#propdef-portal-stage
+
+    CSSValueListBuilder sides;
+    while (sides.size() < 4) {
+        RefPtr side = consumePortalStageSide(range, state);
+        if (!side)
+            break;
+        sides.append(side.releaseNonNull());
+    }
+    if (sides.isEmpty())
+        return nullptr;
+
+    RefPtr<CSSValue> edgesValue = sides.size() == 1 ? RefPtr<CSSValue> { sides[0] } : CSSValueList::createSpaceSeparated(WTF::move(sides));
+
+    if (!consumeSlashIncludingWhitespace(range))
+        return edgesValue;
+
+    CSSValueListBuilder depthSides;
+    while (depthSides.size() < 2) {
+        RefPtr side = consumePortalStageSide(range, state);
+        if (!side)
+            break;
+        depthSides.append(side.releaseNonNull());
+    }
+    if (depthSides.isEmpty())
+        return nullptr;
+
+    RefPtr<CSSValue> depthValue = depthSides.size() == 1 ? RefPtr<CSSValue> { depthSides[0] } : CSSValueList::createSpaceSeparated(WTF::move(depthSides));
+    return CSSValueList::createSlashSeparated(edgesValue.releaseNonNull(), depthValue.releaseNonNull());
+}
+
 RefPtr<CSSValue> consumePortalTransform(CSSParserTokenRange& range, CSS::PropertyParserState& state)
 {
     // <'portal-transform'> = none | auto | auto? <transform-list> | <transform-list> auto <transform-list>?

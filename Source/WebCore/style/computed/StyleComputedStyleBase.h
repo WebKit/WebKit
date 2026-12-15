@@ -328,6 +328,7 @@ struct PaddingEdge;
 struct PageName;
 struct PageSize;
 struct Perspective;
+struct PortalStage;
 struct PortalTransform;
 struct Position;
 struct PositionAnchor;
@@ -559,6 +560,13 @@ public:
 
     inline bool effectiveWrapInsideAvoid() const; // This box or any ancestor has wrap-inside: avoid.
     inline void setEffectiveWrapInsideAvoid(bool);
+
+#if ENABLE(SPATIAL_PORTAL)
+    inline bool isInSpatialPortalScope() const;
+    inline void setIsInSpatialPortalScope(bool);
+    inline bool hasSpatialPortalAncestor() const;
+    inline void setHasSpatialPortalAncestor(bool);
+#endif
 
     // No setter. Set via `ComputedStyleProperties::setDisplay()`.
     inline constexpr Display originalDisplay() const;

@@ -64,6 +64,8 @@ RefPtr<CSSValue> consumeRotate(CSSParserTokenRange&, CSS::PropertyParserState&);
 std::optional<Style::Transform> parseTransformRaw(StringView, const CSSParserContext&, const Document&);
 
 #if ENABLE(SPATIAL_PORTAL)
+// MARK: <'portal-stage'> consuming (CSSValue)
+RefPtr<CSSValue> consumePortalStage(CSSParserTokenRange&, CSS::PropertyParserState&);
 // MARK: <'portal-transform'> consuming (CSSValue)
 RefPtr<CSSValue> consumePortalTransform(CSSParserTokenRange&, CSS::PropertyParserState&);
 #endif

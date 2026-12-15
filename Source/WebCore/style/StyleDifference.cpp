@@ -478,6 +478,11 @@ public:
             && rareInheritedDataChangeRequiresLayout(a.inheritedRareData(), b.inheritedRareData()))
             return true;
 
+#if ENABLE(SPATIAL_PORTAL)
+        if (b.position() == PositionType::SpatialAbsolute && a.hasSpatialPortalAncestor() != b.hasSpatialPortalAncestor())
+            return true;
+#endif
+
         if (&a.inheritedData() != &b.inheritedData()) {
             if (a.inheritedData().textAutosizingAdjustedLineHeight != b.inheritedData().textAutosizingAdjustedLineHeight
                 || a.inheritedData().lineHeight != b.inheritedData().lineHeight

@@ -81,8 +81,10 @@
 #include "SimpleRange.h"
 #include "StyleAnchorName.h"
 #include "StyleEnvironmentMap.h"
+#include "StylePortalStage.h"
 #include "StylePortalTransform.h"
 #include "StylePositionAnchor.h"
+#include "StylePrimitiveNumericTypes+Evaluation.h"
 #include "StyleTransformResolver.h"
 #include "Styleable.h"
 #include "TaskSource.h"
@@ -675,28 +677,91 @@ void SpatialPortalController::updatePortalTransform()
         updatePortalTransform(*box);
 }
 
+static std::optional<float> evaluateStageSide(const Style::PortalStageSide& side, Style::ZoomFactor zoom)
+{
+    auto length = side.tryLength();
+    if (!length)
+        return std::nullopt;
+    return length->resolveZoom(zoom);
+}
+
 void SpatialPortalController::updatePortalTransform(const RenderBox& box)
 {
     auto& style = box.style();
     auto& portalTransform = style.portalTransform();
+    auto& portalStage = style.portalStage();
     auto referenceSize = FloatSize { box.borderBoxSize() };
     auto zoom = style.usedZoomForLength();
 
     UsedPortalTransform used { .fitsContent = portalTransform.hasAuto() };
     portalTransform.applyBeforeAuto(used.transformBeforeAuto, referenceSize, zoom);
     portalTransform.applyAfterAuto(used.transformAfterAuto, referenceSize, zoom);
+    used.stage = {
+        .top = evaluateStageSide(portalStage.top(), zoom),
+        .right = evaluateStageSide(portalStage.right(), zoom),
+        .bottom = evaluateStageSide(portalStage.bottom(), zoom),
+        .left = evaluateStageSide(portalStage.left(), zoom),
+        .back = evaluateStageSide(portalStage.back(), zoom),
+        .front = evaluateStageSide(portalStage.front(), zoom),
+    };
 
     if (m_portalTransform == used)
         return;
 
+    bool stageChanged = m_portalTransform.stage != used.stage;
     m_portalTransform = WTF::move(used);
 
     if (RefPtr player = m_modelPlayer)
         player->setPortalTransform(m_portalTransform);
+    if (stageChanged) {
+        for (Ref model : hostedModelsInTreeOrder())
+            model->updateEntityTransformFromCSS();
+        refreshPromotedChildTransforms();
+    }
     notifySelectionProjectionChanged();
 #if ENABLE(INTERACTION_REGIONS_IN_EVENT_REGION)
     updatePortalInteractionLayers();
 #endif
+}
+
+static float resolveSpatialInsetAxis(const Style::InsetEdge& negativeInset, const Style::InsetEdge& positiveInset, std::optional<float> stageNegative, std::optional<float> stagePositive, Style::ZoomFactor zoom, bool preferPositiveWhenAutoStage)
+{
+    bool hasNegative = !negativeInset.isAuto();
+    bool hasPositive = !positiveInset.isAuto();
+    if (!hasNegative && !hasPositive)
+        return 0.f;
+
+    float referenceSize = (stageNegative && stagePositive) ? std::max(0.f, *stageNegative + *stagePositive) : 0.f;
+    auto evaluateInset = [&](const Style::InsetEdge& edge) {
+        return Style::evaluate<float>(edge, referenceSize, zoom);
+    };
+
+    if (hasNegative && !hasPositive)
+        return evaluateInset(negativeInset);
+    if (!hasNegative && hasPositive)
+        return -evaluateInset(positiveInset);
+
+    float negativeValue = evaluateInset(negativeInset);
+    float positiveValue = evaluateInset(positiveInset);
+    if (stageNegative && stagePositive)
+        return 0.5f * ((-*stageNegative + negativeValue) + (*stagePositive - positiveValue));
+
+    return preferPositiveWhenAutoStage ? -positiveValue : negativeValue;
+}
+
+FloatPoint3D SpatialPortalController::resolveSpatialAbsoluteInsets(const Style::ComputedStyle& style) const
+{
+    auto zoom = style.usedZoomForLength();
+    auto& stage = m_portalTransform.stage;
+    float x = resolveSpatialInsetAxis(style.left(), style.right(), stage.left, stage.right, zoom, false);
+    float y = resolveSpatialInsetAxis(style.bottom(), style.top(), stage.bottom, stage.top, zoom, true);
+    float z = resolveSpatialInsetAxis(style.insetBack(), style.insetFront(), stage.back, stage.front, zoom, false);
+    return { x, y, z };
+}
+
+void SpatialPortalController::spatialAbsoluteChildInsetsDidChange()
+{
+    refreshPromotedChildTransforms();
 }
 
 void SpatialPortalController::setPortalAction(PortalActionKind kind)
@@ -723,6 +788,8 @@ void SpatialPortalController::updatePromotedChildren(Vector<PortalPromotedChild>
             && a.childOriginInPortal == b.childOriginInPortal
             && a.childSize == b.childSize
             && a.transform == b.transform
+            && a.isStagePositioned == b.isStagePositioned
+            && a.stagePosition == b.stagePosition
 #if ENABLE(VIDEO)
             && a.videoMediaPlayerIdentifier == b.videoMediaPlayerIdentifier
             && a.videoLayerHostingContextID == b.videoLayerHostingContextID
@@ -1455,6 +1522,28 @@ bool SpatialPortalController::refreshPromotedChildTransforms()
         }
 #endif
 
+        if (child.isStagePositioned) {
+            CheckedRef promotedRenderer = promotedChild->renderer();
+            const Style::ComputedStyle* stageStyle = &promotedRenderer->style();
+            std::unique_ptr<Style::ComputedStyle> animatedStyle;
+            if (auto styleable = Styleable::fromRenderer(promotedRenderer)) {
+                if (auto* effectStack = styleable->keyframeEffectStack()) {
+                    constexpr std::array insetProperties { CSSPropertyID::Left, CSSPropertyID::Right, CSSPropertyID::Top, CSSPropertyID::Bottom, CSSPropertyID::InsetFront, CSSPropertyID::InsetBack };
+                    if (std::ranges::any_of(insetProperties, [&](auto property) { return effectStack->isCurrentlyAffectingProperty(property); })) {
+                        isAnimating = true;
+                        animatedStyle = promotedRenderer->animatedStyle();
+                        if (animatedStyle)
+                            stageStyle = animatedStyle.get();
+                    }
+                }
+            }
+            auto stagePosition = resolveSpatialAbsoluteInsets(*stageStyle);
+            if (stagePosition != child.stagePosition) {
+                child.stagePosition = stagePosition;
+                didChange = true;
+            }
+        }
+
         auto transform = transformForHostedLayer(*layer, *promotedChild, &isAnimating);
         if (!transform || *transform == child.transform)
             continue;
@@ -2013,6 +2102,11 @@ void SpatialPortalController::childTransformDidChange(HTMLModelElement& model, c
         return;
     }
 
+    FloatPoint3D stagePosition;
+    if (CheckedPtr style = model.computedStyle(); style && style->position() == Style::PositionType::SpatialAbsolute && !anchorModelForChild(nodeID))
+        stagePosition = resolveSpatialAbsoluteInsets(*style);
+    player->setChildStagePosition(nodeID, stagePosition);
+
     player->setEntityTransform(nodeID, transform);
 
     model.didUpdateEntityTransformInsidePortal(transform);
@@ -2152,6 +2246,11 @@ void SpatialPortalController::updateAnchorForChild(const HTMLModelElement& model
 
     hostedModel.anchorNode = anchor.node;
     hostedModel.anchorPlacement = anchor.placement;
+
+    FloatPoint3D stagePosition;
+    if (!anchor.node && style.position() == Style::PositionType::SpatialAbsolute)
+        stagePosition = resolveSpatialAbsoluteInsets(style);
+    player->setChildStagePosition(model.nodeIdentifier(), stagePosition);
 
     player->setAnchor(model.nodeIdentifier(), anchor.node, anchor.placement);
 }

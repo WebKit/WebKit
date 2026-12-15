@@ -2418,7 +2418,8 @@ void RenderLayerCompositor::layerStyleChanged(Style::Difference diff, RenderLaye
     auto styleChangeAffectsSpatialPortalPromotion = [](const Style::ComputedStyle& oldStyle, const Style::ComputedStyle& newStyle) {
         return oldStyle.usedTransformStyle3D() != newStyle.usedTransformStyle3D()
             || oldStyle.affectsTransform() != newStyle.affectsTransform()
-            || oldStyle.backfaceVisibility() != newStyle.backfaceVisibility();
+            || oldStyle.backfaceVisibility() != newStyle.backfaceVisibility()
+            || oldStyle.position() != newStyle.position();
     };
 
     if (oldStyle && layer.renderer().settings().spatialPortalEnabled() && styleChangeAffectsSpatialPortalPromotion(*oldStyle, newStyle))
@@ -4016,12 +4017,17 @@ bool RenderLayerCompositor::isSpatialPortal(const RenderObject& renderer)
     return element && element->establishesSpatialPortal();
 }
 
+static bool isSpatialAbsoluteInPortal(const RenderLayer& layer)
+{
+    return layer.renderer().style().position() == Style::PositionType::SpatialAbsolute;
+}
+
 const RenderLayer* RenderLayerCompositor::spatialPortalReachableFrom(const RenderLayer& layer)
 {
     for (auto* current = &layer; current; current = current->parent()) {
         if (isSpatialPortal(current->renderer()))
             return current;
-        if (current->transform() || current->participatesInPreserve3D())
+        if (current->transform() || current->participatesInPreserve3D() || isSpatialAbsoluteInPortal(*current))
             return nullptr;
     }
     return nullptr;
@@ -4033,7 +4039,7 @@ const RenderLayer* RenderLayerCompositor::spatialPortalForPromotedChild(const Re
         return nullptr;
 
     CheckedPtr parent = layer.parent();
-    if (!parent || !layer.participatesInPreserve3D())
+    if (!parent || (!layer.participatesInPreserve3D() && !isSpatialAbsoluteInPortal(layer)))
         return nullptr;
 
     return spatialPortalReachableFrom(*parent);
@@ -4054,7 +4060,7 @@ RenderLayer* RenderLayerCompositor::promotedSpatialPortalChildForLayer(RenderLay
         if (isSpatialPortal(current->renderer()))
             return pendingPromotedChild;
 
-        if (current->participatesInPreserve3D())
+        if (current->participatesInPreserve3D() || isSpatialAbsoluteInPortal(*current))
             pendingPromotedChild = current;
         else if (current->transform())
             pendingPromotedChild = nullptr;

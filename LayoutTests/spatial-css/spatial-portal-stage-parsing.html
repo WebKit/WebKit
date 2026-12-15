@@ -1,0 +1,40 @@
+<!DOCTYPE html> <!-- webkit-test-runner [ SpatialPortalEnabled=true ] -->
+<html>
+<script src="../resources/testharness.js"></script>
+<script src="../resources/testharnessreport.js"></script>
+<script src="../imported/w3c/web-platform-tests/css/support/parsing-testcommon.js"></script>
+<script src="../imported/w3c/web-platform-tests/css/support/computed-testcommon.js"></script>
+<body>
+<div id="container">
+    <div id="target"></div>
+</div>
+<script>
+test_valid_value("portal-stage", "auto");
+test_valid_value("portal-stage", "10px");
+test_valid_value("portal-stage", "10px 20px");
+test_valid_value("portal-stage", "10px 20px 30px");
+test_valid_value("portal-stage", "10px 20px 30px 40px");
+test_valid_value("portal-stage", "64cm 41cm 0px 41cm / 80cm 0px", "64cm 41cm 0px 41cm / 80cm 0px");
+test_valid_value("portal-stage", "10px / 20px");
+test_valid_value("portal-stage", "10px / auto 20px");
+test_valid_value("portal-stage", "-5px 10px / 20px -2px");
+
+test_invalid_value("portal-stage", "none");
+test_invalid_value("portal-stage", "10%");
+test_invalid_value("portal-stage", "10px /");
+test_invalid_value("portal-stage", "/ 10px");
+test_invalid_value("portal-stage", "10px 20px 30px 40px 50px");
+test_invalid_value("portal-stage", "10px / 20px 30px 40px");
+
+test_computed_value("portal-stage", "auto");
+test_computed_value("portal-stage", "10px");
+test_computed_value("portal-stage", "10px 20px 10px 20px", "10px 20px");
+test_computed_value("portal-stage", "64px 41px 0px 41px / 80px 0px", "64px 41px 0px / 80px 0px");
+test_computed_value("portal-stage", "10px / 20px 20px", "10px / 20px");
+test_computed_value("portal-stage", "10px / 20px auto", "10px / 20px auto");
+test_computed_value("portal-stage", "10px / auto auto", "10px");
+test_computed_value("portal-stage", "10px / auto", "10px");
+test_computed_value("portal-stage", "10px / auto 20px", "10px / auto 20px");
+</script>
+</body>
+</html>

@@ -45,6 +45,7 @@
 #if ENABLE(SPATIAL_PORTAL) && PLATFORM(COCOA)
 #include "ImageBufferSetIdentifier.h"
 #include <IOSurface/IOSurfaceRef.h>
+#include <WebCore/FloatPoint3D.h>
 #include <WebCore/FloatRect.h>
 #include <WebCore/FloatSize.h>
 #if ENABLE(VIDEO)
@@ -60,6 +61,7 @@ struct ResizeMeshDescriptor;
 }
 
 namespace WebCore {
+class FloatPoint3D;
 class NativeImage;
 class TransformationMatrix;
 struct UsedPortalTransform;
@@ -96,6 +98,8 @@ struct PortalChildQuad {
     WebCore::TransformationMatrix transform;
     std::optional<WebCore::TransformationMatrix> anchorStageTransform;
     WebCore::PositionContextType anchorPositionContext { WebCore::PositionContextType::Container };
+    bool isStagePositioned { false };
+    WebCore::FloatPoint3D stagePosition;
 
     bool operator==(const PortalChildQuad&) const = default;
 };
@@ -148,6 +152,7 @@ public:
     virtual void setRotation(float, float = 0.f, float = 0.f) { }
 #if ENABLE(SPATIAL_PORTAL)
     virtual void setPortalTransform(const WebCore::UsedPortalTransform&) { }
+    virtual void setPortalChildStagePosition(WebCore::NodeIdentifier, const WebCore::FloatPoint3D&) { }
     virtual void setPortalChildTransform(WebCore::NodeIdentifier, const WebModel::Float4x4&) { }
 #if PLATFORM(COCOA)
     virtual void setPortalChildQuads(Vector<PortalChildQuad>&&) { }

@@ -179,6 +179,7 @@ public:
     virtual void setSelectedPortalPromotedChild(std::optional<NodeIdentifier>);
     virtual void setPortalHostedLayerSelections(Vector<PortalHostedLayerSelection>&&);
     virtual void setPortalTransform(const UsedPortalTransform&);
+    virtual void setChildStagePosition(NodeIdentifier, const FloatPoint3D&);
     virtual void setPortalAction(PortalActionKind);
     virtual void setAnchor(NodeIdentifier, std::optional<NodeIdentifier> anchorNode, const String& placement);
     virtual void setPortalPromotedChildren(const Vector<PortalPromotedChild>&);
