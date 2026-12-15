@@ -109,15 +109,6 @@
 - (NSInteger)positionForTextMarker:(id)marker;
 @end
 
-@implementation WAKView (iOSAccessibility)
-
-- (BOOL)accessibilityIsIgnored
-{
-    return YES;
-}
-
-@end
-
 using namespace WebCore;
 using namespace HTMLNames;
 

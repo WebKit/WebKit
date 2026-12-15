@@ -761,4 +761,13 @@ static void _WAKCopyWrapper(const void *value, void *context)
 
 @end
 
+@implementation WAKView (iOSAccessibility)
+
+- (BOOL)accessibilityIsIgnored
+{
+    return YES;
+}
+
+@end
+
 #endif // PLATFORM(IOS_FAMILY)
