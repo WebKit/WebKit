@@ -502,8 +502,51 @@ def sha256_file(path: Path) -> str:
     return digest.hexdigest()
 
 
+def read_ninja_dependency_database(build_dir: Path, workspace: Path) -> dict[Path, set[Path]]:
+    """Read compiler dependencies retained by Ninja when it removes GCC depfiles."""
+    result = subprocess.run(
+        ["ninja", "-C", str(build_dir), "-t", "deps"],
+        cwd=workspace,
+        text=True,
+        capture_output=True,
+        check=False,
+    )
+    if result.returncode:
+        detail = result.stderr.strip() or result.stdout.strip()
+        print(f"::warning::Could not read Ninja's dependency database: {detail}")
+        return {}
+
+    dependencies: dict[Path, set[Path]] = {}
+    current_output: Path | None = None
+    for line in result.stdout.splitlines():
+        if not line:
+            current_output = None
+            continue
+        if not line[0].isspace():
+            marker = ": #deps "
+            if marker not in line:
+                current_output = None
+                continue
+            raw_output = line.split(marker, 1)[0]
+            current_output = target_path(raw_output, build_dir)
+            dependencies.setdefault(current_output, set())
+            continue
+
+        if current_output is None:
+            continue
+        raw_dependency = line.strip()
+        if not raw_dependency:
+            continue
+        dependency = Path(raw_dependency)
+        if not dependency.is_absolute():
+            dependency = build_dir / dependency
+        dependencies[current_output].add(dependency.resolve())
+
+    return dependencies
+
+
 def read_object_inventory(build_dir: Path, workspace: Path) -> dict[Path, dict]:
-    """Map compiler object outputs to their source and in-workspace dependency hashes."""
+    """Map compiler outputs to sources and dependencies from depfiles or Ninja's deps log."""
     compile_commands = build_dir / "compile_commands.json"
     if not compile_commands.is_file():
         return {}
@@ -513,6 +556,10 @@ def read_object_inventory(build_dir: Path, workspace: Path) -> dict[Path, dict]:
     except (OSError, json.JSONDecodeError):
         return {}
 
+    # Ninja consumes GCC .d files after importing them into .ninja_deps. On a
+    # restored cache the sidecar is commonly absent, so read the persisted deps
+    # database rather than silently reducing every object to its source file.
+    ninja_dependencies = read_ninja_dependency_database(build_dir, workspace)
     inventory: dict[Path, dict] = {}
     hash_cache: dict[Path, str] = {}
 
@@ -572,11 +619,19 @@ def read_object_inventory(build_dir: Path, workspace: Path) -> dict[Path, dict]:
             except (OSError, ValueError):
                 pass
 
+        if not depfile_complete and output in ninja_dependencies:
+            dependencies.update(ninja_dependencies[output])
+            depfile_complete = True
+
         input_hashes = {}
+        workspace_dependencies = set()
         for dependency in sorted(dependencies):
-            digest = digest_if_present(dependency)
-            if digest is not None:
-                input_hashes[dependency.relative_to(workspace).as_posix()] = digest
+            if dependency.is_relative_to(workspace):
+                relative_dependency = dependency.relative_to(workspace).as_posix()
+                workspace_dependencies.add(relative_dependency)
+                digest = digest_if_present(dependency)
+                if digest is not None:
+                    input_hashes[relative_dependency] = digest
 
         source_relative = (
             source.relative_to(workspace).as_posix()
@@ -585,6 +640,7 @@ def read_object_inventory(build_dir: Path, workspace: Path) -> dict[Path, dict]:
         inventory[output] = {
             "source": source_relative,
             "input_hashes": input_hashes,
+            "workspace_dependencies": sorted(workspace_dependencies),
             "dependency_complete": depfile_complete,
             "source_sha256": input_hashes.get(source_relative),
         }
@@ -1073,14 +1129,12 @@ def align_unchanged_cached_dependency_mtimes(
     workspace: Path,
     previous_cache: Path,
 ) -> tuple[int, int, int]:
-    """Align unchanged in-workspace inputs without changing cached output mtimes.
+    """Backdate only tracked inputs proven unchanged since the cached source revision.
 
-    Ninja's GCC deps log stores each object's output mtime. Touching a restored
-    object makes that record invalid and forces the compile edge to rebuild.
-    Instead, only dependencies whose content hashes still match the saved
-    manifest are moved just behind the unchanged cached objects that use them.
-    Changed or unverified inputs are left untouched so Ninja still rebuilds
-    every object that may actually be stale.
+    Ninja's GCC depfiles are ingested into .ninja_deps and then removed. Rebuild
+    the dependency inventory from that database, compare every in-workspace
+    dependency against Git history, and move only proven-unchanged inputs behind
+    their cached object outputs. Never touch cached object timestamps.
     """
     manifest_path = previous_cache / ".wkc-cache-manifest.json"
     if not manifest_path.is_file():
@@ -1101,6 +1155,82 @@ def align_unchanged_cached_dependency_mtimes(
     if not isinstance(previous_files, dict):
         raise ValueError("Restored cache content manifest has no valid files map.")
 
+    previous_revision = previous_manifest.get("source_revision")
+    current_revision_result = subprocess.run(
+        ["git", "rev-parse", "HEAD"],
+        cwd=workspace,
+        text=True,
+        capture_output=True,
+        check=False,
+    )
+    current_revision = current_revision_result.stdout.strip()
+    if current_revision_result.returncode or not previous_revision or not current_revision:
+        object_count = sum(
+            1 for path, record in previous_files.items()
+            if record.get("kind") == "object" or Path(path).suffix in (".obj", ".o")
+        )
+        print(
+            "::warning::Cannot prove cached dependencies against Git revisions; "
+            "leaving all cached input timestamps unchanged."
+        )
+        return 0, 0, object_count
+
+    previous_commit = subprocess.run(
+        ["git", "cat-file", "-e", f"{previous_revision}^{{commit}}"],
+        cwd=workspace,
+        stdout=subprocess.DEVNULL,
+        stderr=subprocess.DEVNULL,
+        check=False,
+    )
+    if previous_commit.returncode:
+        subprocess.run(
+            ["git", "fetch", "--quiet", "--no-tags", "--depth=1", "origin", previous_revision],
+            cwd=workspace,
+            text=True,
+            capture_output=True,
+            check=False,
+        )
+        previous_commit = subprocess.run(
+            ["git", "cat-file", "-e", f"{previous_revision}^{{commit}}"],
+            cwd=workspace,
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+            check=False,
+        )
+    if previous_commit.returncode:
+        object_count = sum(
+            1 for path, record in previous_files.items()
+            if record.get("kind") == "object" or Path(path).suffix in (".obj", ".o")
+        )
+        print(
+            f"::warning::Cached source revision {previous_revision} is unavailable; "
+            "leaving all cached input timestamps unchanged."
+        )
+        return 0, 0, object_count
+
+    tracked_result = subprocess.run(
+        ["git", "ls-files", "-z"],
+        cwd=workspace,
+        text=True,
+        capture_output=True,
+        check=False,
+    )
+    changed_result = subprocess.run(
+        ["git", "diff", "--name-only", "-z", previous_revision, current_revision],
+        cwd=workspace,
+        text=True,
+        capture_output=True,
+        check=False,
+    )
+    if tracked_result.returncode or changed_result.returncode:
+        detail = tracked_result.stderr.strip() or changed_result.stderr.strip()
+        raise ValueError(f"Could not compare cached dependency paths with Git history: {detail}")
+
+    tracked_paths = set(tracked_result.stdout.split("\0"))
+    tracked_paths.discard("")
+    changed_paths = set(changed_result.stdout.split("\0"))
+    changed_paths.discard("")
+
     inventory = read_object_inventory(build_dir, workspace)
     unchanged_objects = 0
     changed = 0
@@ -1117,61 +1247,59 @@ def align_unchanged_cached_dependency_mtimes(
         if current is None or not output.is_file():
             continue
 
-        previous_inputs = record.get("input_hashes") or {}
-        current_inputs = current.get("input_hashes") or {}
-        if not previous_inputs:
+        previous_inputs = set((record.get("input_hashes") or {}).keys())
+        current_inputs = set(current.get("workspace_dependencies") or ())
+        all_inputs = previous_inputs | current_inputs
+        previous_source = record.get("source")
+        current_source = current.get("source")
+
+        # An object without a complete Ninja/GCC dependency record cannot be
+        # safely reused by timestamp alone. Missing or newly-added dependencies
+        # are treated as unverified, not as proof that the source is unchanged.
+        if not current.get("dependency_complete") or not current_inputs:
             unverified += 1
-            unsafe_inputs.update(current_inputs)
-            continue
-
-        mismatched_inputs = {
-            path for path, previous_hash in previous_inputs.items()
-            if current_inputs.get(path) != previous_hash
-        }
-        mismatched_inputs.update(
-            path for path, current_hash in current_inputs.items()
-            if previous_inputs.get(path) != current_hash
-        )
-
-        previous_source_hash = record.get("source_sha256")
-        current_source_hash = current.get("source_sha256")
-        source_verified = bool(
-            previous_source_hash
-            and current_source_hash
-            and previous_source_hash == current_source_hash
-        )
-        unchanged = not mismatched_inputs and source_verified
-
-        if not unchanged:
-            changed += 1
-            if mismatched_inputs:
-                unsafe_inputs.update(mismatched_inputs)
-            else:
-                # Missing source/dependency metadata is not proof of equality.
-                unsafe_inputs.update(previous_inputs)
-                unsafe_inputs.update(current_inputs)
-            previous_source = record.get("source")
-            current_source = current.get("source")
+            unsafe_inputs.update(all_inputs)
             if previous_source:
                 unsafe_inputs.add(previous_source)
             if current_source:
                 unsafe_inputs.add(current_source)
             continue
 
+        changed_inputs = {
+            path for path in all_inputs
+            if path not in tracked_paths or path in changed_paths
+            or not (workspace / path).is_file()
+        }
+        if previous_source and previous_source != current_source:
+            changed_inputs.add(previous_source)
+            if current_source:
+                changed_inputs.add(current_source)
+
+        previous_source_hash = record.get("source_sha256")
+        current_source_hash = current.get("source_sha256")
+        if (
+            previous_source_hash and current_source_hash
+            and previous_source_hash != current_source_hash
+        ):
+            changed_inputs.add(current_source or previous_source or "")
+
+        if changed_inputs:
+            changed += 1
+            unsafe_inputs.update(all_inputs)
+            unsafe_inputs.update(changed_inputs)
+            continue
+
         output_mtime_ns = output.stat().st_mtime_ns
         if output_mtime_ns <= 1:
             unverified += 1
-            unsafe_inputs.update(previous_inputs)
+            unsafe_inputs.update(all_inputs)
             continue
 
         unchanged_objects += 1
-        # Leave a small margin below the cached object's original mtime. When
-        # several objects share a header, use the oldest dependent output time.
+        # Keep a small margin below the cached output. If multiple objects use
+        # one header, use the oldest dependent output as that header's limit.
         safe_limit = output_mtime_ns - 1_000_000
-        for relative_input in previous_inputs:
-            dependency = (workspace / relative_input).resolve()
-            if not dependency.is_file() or dependency.is_relative_to(build_dir):
-                continue
+        for relative_input in current_inputs:
             existing_limit = input_mtime_limits.get(relative_input)
             input_mtime_limits[relative_input] = (
                 safe_limit if existing_limit is None else min(existing_limit, safe_limit)
@@ -1194,7 +1322,7 @@ def align_unchanged_cached_dependency_mtimes(
 
     print(
         f"Left {unchanged_objects} unchanged successful cached WebKit objects untouched; "
-        f"aligned {aligned_inputs} unchanged source/dependency timestamps; "
+        f"aligned {aligned_inputs} Git-verified source/dependency timestamps; "
         f"left {changed} changed and {unverified} unverified objects for Ninja."
     )
     return unchanged_objects, changed, unverified
@@ -1446,12 +1574,15 @@ def main() -> int:
             )
             carried_records.update(legacy_carried_records)
 
-            # These sidecars are control metadata, not Ninja target outputs.
-            # Preserve them explicitly in each cumulative full-engine snapshot.
-            for name in (".wkc-cache-base-sha",):
+            # These files are Ninja's incremental state, not target outputs.
+            # Preserve them explicitly with the successful-output snapshot so a
+            # later runner can reuse both the compiler outputs and dependency graph.
+            for name in (".ninja_deps", ".ninja_log", ".wkc-cache-base-sha"):
                 source_item = build_dir / name
                 if source_item.is_file():
-                    shutil.copy2(source_item, destination / name)
+                    target_item = destination / name
+                    if not target_item.is_file():
+                        shutil.copy2(source_item, target_item)
                     preserved_control_metadata.append(name)
             if trusted_manifest_path is not None:
                 shutil.copy2(trusted_manifest_path, destination / ".wkc-bootstrap-objects")
