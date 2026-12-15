@@ -191,12 +191,12 @@ void ReplacedPainter::paintBox(const DisplayIterator::Box& box, const RenderRepl
         BoxDecorationPainter { box, paintInfo, origin }.paintBoxDecorations();
 
     if (paintInfo.phase == PaintPhase::Mask) {
-        MaskPainter { replaced, paintInfo, origin }.paintMask();
+        MaskPainter { box, paintInfo, origin }.paintMask();
         return;
     }
 
     if (paintInfo.phase == PaintPhase::ClippingMask && replaced.usedStyle().visibility() == UsedVisibility::Visible) {
-        MaskPainter { replaced, paintInfo, origin }.paintClippingMask();
+        MaskPainter { box, paintInfo, origin }.paintClippingMask();
         return;
     }
 
@@ -269,7 +269,7 @@ void ReplacedPainter::paintWidget(const DisplayIterator::Box& box, const RenderW
         BoxDecorationPainter { box, paintInfo, origin }.paintBoxDecorations();
 
     if (paintInfo.phase == PaintPhase::Mask) {
-        MaskPainter { widget, paintInfo, origin }.paintMask();
+        MaskPainter { box, paintInfo, origin }.paintMask();
         return;
     }
 

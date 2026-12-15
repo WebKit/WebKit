@@ -42,7 +42,7 @@ static constexpr auto borderStartEdgeColor = SRGBA<uint8_t> { 170, 170, 170 };
 static constexpr auto borderEndEdgeColor = Color::black;
 static constexpr auto borderFillColor = SRGBA<uint8_t> { 208, 208, 208 };
 
-void FrameSetPainter::paint(const RenderFrameSet& frameSet, PaintInfo& paintInfo, const LayoutPoint& origin)
+void FrameSetPainter::paint(const DisplayIterator::Box& box, const RenderFrameSet& frameSet, PaintInfo& paintInfo, const LayoutPoint& origin)
 {
     if (paintInfo.phase != PaintPhase::Foreground)
         return;
@@ -54,6 +54,7 @@ void FrameSetPainter::paint(const RenderFrameSet& frameSet, PaintInfo& paintInfo
     size_t rows = frameSet.m_rows.m_sizes.size();
     size_t cols = frameSet.m_cols.m_sizes.size();
     LayoutUnit borderThickness = frameSet.frameSetElement().border();
+    auto size = box.borderBoxSize();
 
     LayoutUnit yPos;
     for (size_t r = 0; r < rows; r++) {
@@ -63,7 +64,7 @@ void FrameSetPainter::paint(const RenderFrameSet& frameSet, PaintInfo& paintInfo
             Paint::paint(*childBox, paintInfo, origin + childBox->offsetInParent());
             xPos += frameSet.m_cols.m_sizes[c];
             if (borderThickness && frameSet.m_cols.m_allowBorder[c + 1]) {
-                paintColumnBorder(frameSet, paintInfo, snappedIntRect(LayoutRect(origin.x() + xPos, origin.y() + yPos, borderThickness, frameSet.borderBoxHeight())));
+                paintColumnBorder(frameSet, size, paintInfo, snappedIntRect(LayoutRect(origin.x() + xPos, origin.y() + yPos, borderThickness, size.height())));
                 xPos += borderThickness;
             }
             child = child->nextSibling();
@@ -72,13 +73,13 @@ void FrameSetPainter::paint(const RenderFrameSet& frameSet, PaintInfo& paintInfo
         }
         yPos += frameSet.m_rows.m_sizes[r];
         if (borderThickness && frameSet.m_rows.m_allowBorder[r + 1]) {
-            paintRowBorder(frameSet, paintInfo, snappedIntRect(LayoutRect(origin.x(), origin.y() + yPos, frameSet.borderBoxWidth(), borderThickness)));
+            paintRowBorder(frameSet, size, paintInfo, snappedIntRect(LayoutRect(origin.x(), origin.y() + yPos, size.width(), borderThickness)));
             yPos += borderThickness;
         }
     }
 }
 
-void FrameSetPainter::paintColumnBorder(const RenderFrameSet& frameSet, const PaintInfo& paintInfo, const IntRect& borderRect)
+void FrameSetPainter::paintColumnBorder(const RenderFrameSet& frameSet, const LayoutSize& size, const PaintInfo& paintInfo, const IntRect& borderRect)
 {
     if (!paintInfo.rect.intersects(borderRect))
         return;
@@ -92,12 +93,12 @@ void FrameSetPainter::paintColumnBorder(const RenderFrameSet& frameSet, const Pa
     // Now stroke the edges but only if we have enough room to paint both edges with a little
     // bit of the fill color showing through.
     if (borderRect.width() >= 3) {
-        context.fillRect(IntRect(borderRect.location(), IntSize(1, frameSet.borderBoxHeight())), borderStartEdgeColor);
-        context.fillRect(IntRect(IntPoint(borderRect.maxX() - 1, borderRect.y()), IntSize(1, frameSet.borderBoxHeight())), borderEndEdgeColor);
+        context.fillRect(IntRect(borderRect.location(), IntSize(1, size.height())), borderStartEdgeColor);
+        context.fillRect(IntRect(IntPoint(borderRect.maxX() - 1, borderRect.y()), IntSize(1, size.height())), borderEndEdgeColor);
     }
 }
 
-void FrameSetPainter::paintRowBorder(const RenderFrameSet& frameSet, const PaintInfo& paintInfo, const IntRect& borderRect)
+void FrameSetPainter::paintRowBorder(const RenderFrameSet& frameSet, const LayoutSize& size, const PaintInfo& paintInfo, const IntRect& borderRect)
 {
     if (!paintInfo.rect.intersects(borderRect))
         return;
@@ -111,8 +112,8 @@ void FrameSetPainter::paintRowBorder(const RenderFrameSet& frameSet, const Paint
     // Now stroke the edges but only if we have enough room to paint both edges with a little
     // bit of the fill color showing through.
     if (borderRect.height() >= 3) {
-        context.fillRect(IntRect(borderRect.location(), IntSize(frameSet.borderBoxWidth(), 1)), borderStartEdgeColor);
-        context.fillRect(IntRect(IntPoint(borderRect.x(), borderRect.maxY() - 1), IntSize(frameSet.borderBoxWidth(), 1)), borderEndEdgeColor);
+        context.fillRect(IntRect(borderRect.location(), IntSize(size.width(), 1)), borderStartEdgeColor);
+        context.fillRect(IntRect(IntPoint(borderRect.x(), borderRect.maxY() - 1), IntSize(size.width(), 1)), borderEndEdgeColor);
     }
 }
 

@@ -594,12 +594,12 @@ BlockPainter::ContentsAction BlockPainter::paintBeforeContents(const DisplayIter
         paintExcludedChildrenInBorder(block, paintInfo, paintOffset);
 
     if (paintPhase == PaintPhase::Mask && block.usedStyle().visibility() == UsedVisibility::Visible) {
-        MaskPainter { block, paintInfo, paintOffset }.paintMask();
+        MaskPainter { box, paintInfo, paintOffset }.paintMask();
         return ContentsAction::Stop;
     }
 
     if (paintPhase == PaintPhase::ClippingMask && block.usedStyle().visibility() == UsedVisibility::Visible) {
-        MaskPainter { block, paintInfo, paintOffset }.paintClippingMask();
+        MaskPainter { box, paintInfo, paintOffset }.paintClippingMask();
         return ContentsAction::Stop;
     }
 

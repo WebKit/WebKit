@@ -29,6 +29,7 @@
 
 #pragma once
 
+#include "DisplayIteratorBox.h"
 #include "LayoutRect.h"
 #include <wtf/CheckedRef.h>
 
@@ -41,7 +42,7 @@ namespace Paint {
 
 class MaskPainter {
 public:
-    MaskPainter(const RenderBox&, PaintInfo&, const LayoutPoint& paintOffset);
+    MaskPainter(const DisplayIterator::Box&, PaintInfo&, const LayoutPoint& paintOffset);
 
     void paintMask();
     void paintClippingMask();
@@ -49,6 +50,7 @@ public:
 private:
     void paintMaskImages(const LayoutRect&);
 
+    const DisplayIterator::Box m_box;
     const CheckedRef<const RenderBox> m_renderer;
     PaintInfo& m_paintInfo;
     const LayoutPoint m_paintOffset;

@@ -254,7 +254,7 @@ void BoxDecorationPainter::paintTableCellDecorations(const RenderTableCell& cell
     backgroundPainter.paintBoxShadow(paintRect, cell.usedStyle(), Style::ShadowStyle::Normal);
 
     // Paint our cell background.
-    TablePainter::paintBackgroundsBehindCell(cell, m_paintInfo, m_paintOffset, cell, m_paintOffset);
+    TablePainter::paintBackgroundsBehindCell(m_box, cell, m_paintInfo, m_paintOffset, cell, m_paintOffset);
 
     // For collapsed borders, we expand from inner edge to outer edge for inset shadow painting.
     LayoutRect insetShadowRect = paintRect;

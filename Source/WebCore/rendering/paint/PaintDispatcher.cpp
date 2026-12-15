@@ -116,10 +116,10 @@ static void paintAtOrigin(const DisplayIterator::Box& box, PaintInfo& paintInfo,
         TablePainter::paint(box, downcast<RenderTable>(renderer), paintInfo, origin);
         return;
     case RenderObject::Type::TableSection:
-        TablePainter::paint(downcast<RenderTableSection>(renderer), paintInfo, origin);
+        TablePainter::paint(box, downcast<RenderTableSection>(renderer), paintInfo, origin);
         return;
     case RenderObject::Type::TableRow:
-        TablePainter::paint(downcast<RenderTableRow>(renderer), paintInfo, origin);
+        TablePainter::paint(box, downcast<RenderTableRow>(renderer), paintInfo, origin);
         return;
 #if ENABLE(ATTACHMENT_ELEMENT)
     case RenderObject::Type::Attachment:
@@ -139,7 +139,7 @@ static void paintAtOrigin(const DisplayIterator::Box& box, PaintInfo& paintInfo,
         ReplacedPainter::paint(box, paintInfo, origin);
         return;
     case RenderObject::Type::FrameSet:
-        FrameSetPainter::paint(downcast<RenderFrameSet>(renderer), paintInfo, origin);
+        FrameSetPainter::paint(box, downcast<RenderFrameSet>(renderer), paintInfo, origin);
         return;
     case RenderObject::Type::MultiColumnSet:
     case RenderObject::Type::MultiColumnSpannerPlaceholder:
@@ -164,7 +164,7 @@ static void paintAtOrigin(const DisplayIterator::Box& box, PaintInfo& paintInfo,
         return;
 #endif
     case RenderObject::Type::Replica:
-        ReplicaPainter::paint(downcast<RenderReplica>(renderer), paintInfo, origin);
+        ReplicaPainter::paint(box, downcast<RenderReplica>(renderer), paintInfo, origin);
         return;
     case RenderObject::Type::SVGRoot:
         protect(mutableSVGRenderer(downcast<RenderSVGRoot>(renderer)))->paint(paintInfo, paintOffset);

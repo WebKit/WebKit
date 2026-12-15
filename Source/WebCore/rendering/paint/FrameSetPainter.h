@@ -29,19 +29,24 @@ namespace WebCore {
 
 class IntRect;
 class LayoutPoint;
+class LayoutSize;
 class RenderFrameSet;
 struct PaintInfo;
+
+namespace DisplayIterator {
+class Box;
+}
 
 namespace Paint {
 
 // Paints a frameset: its frames in grid order and the borders between them.
 class FrameSetPainter {
 public:
-    static void paint(const RenderFrameSet&, PaintInfo&, const LayoutPoint& origin);
+    static void paint(const DisplayIterator::Box&, const RenderFrameSet&, PaintInfo&, const LayoutPoint& origin);
 
 private:
-    static void paintRowBorder(const RenderFrameSet&, const PaintInfo&, const IntRect&);
-    static void paintColumnBorder(const RenderFrameSet&, const PaintInfo&, const IntRect&);
+    static void paintRowBorder(const RenderFrameSet&, const LayoutSize&, const PaintInfo&, const IntRect&);
+    static void paintColumnBorder(const RenderFrameSet&, const LayoutSize&, const PaintInfo&, const IntRect&);
 };
 
 } // namespace Paint
