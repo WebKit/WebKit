@@ -475,10 +475,6 @@ void WebModelPlayer::loadHostedModel(WebCore::NodeIdentifier nodeID, WebCore::Mo
     RetainPtr surfaceColor = modelSource.surfaceColor() ? WebCore::cachedCGColor(*modelSource.surfaceColor()) : nullptr;
     if ([hosted.loader loadModel:hosted.retainedData.get() mimeType:modelSource.mimeType().createNSString().get() surfaceColor:surfaceColor.get()]) {
 #if ENABLE(SPATIAL_PORTAL)
-        for (auto& dependent : m_hostedModels.values()) {
-            if (dependent->anchorNode == nodeID)
-                dependent->anchorCorrection = std::nullopt;
-        }
         pushAnchoredPortalChildTransforms(nodeID);
 #endif
         startUpdateLoopIfNeeded();
@@ -1690,7 +1686,6 @@ void WebModelPlayer::setAnchor(WebCore::NodeIdentifier nodeID, std::optional<Web
 
     hosted.anchorNode = anchorNode;
     hosted.anchorPlacementName = placement;
-    hosted.anchorCorrection = std::nullopt;
 
     if (!m_currentModel)
         return;
@@ -1700,7 +1695,7 @@ void WebModelPlayer::setAnchor(WebCore::NodeIdentifier nodeID, std::optional<Web
     startUpdateLoopIfNeeded();
 }
 
-WebCore::TransformationMatrix WebModelPlayer::HostedModel::anchorPlacementTransform(const HostedModel& anchor)
+WebCore::TransformationMatrix WebModelPlayer::HostedModel::anchorPlacementTransform(const HostedModel& anchor) const
 {
     RetainPtr anchorLoader = anchor.loader;
     if (!anchorLoader || anchorPlacementName.isEmpty())
@@ -1715,12 +1710,7 @@ WebCore::TransformationMatrix WebModelPlayer::HostedModel::anchorPlacementTransf
     if (!placement.decompose4(decomposition))
         return { };
 
-    if (!anchorCorrection) {
-        auto& rotation = decomposition.quaternion;
-        anchorCorrection = WebCore::TransformationMatrix::fromQuaternion({ -rotation.x, -rotation.y, -rotation.z, rotation.w });
-    }
-
-    return placement * (*anchorCorrection);
+    return placement;
 }
 
 static WebCore::TransformationMatrix childTransformInAnchorFrame(WebCore::TransformationMatrix childTransform, const WebCore::TransformationMatrix& anchorFrame)
