@@ -184,6 +184,7 @@ void PageLoadState::reset(const Transaction::Token& token)
     m_uncommittedState.origin = { };
 
     m_uncommittedState.unreachableURL = { };
+    m_uncommittedState.committedUnreachableURL = { };
     m_lastUnreachableURL = { };
     m_uncommittedState.baseURL = { };
 
@@ -328,6 +329,7 @@ void PageLoadState::didCommitLoad(const Transaction::Token& token, const WebCore
     m_uncommittedState.certificateInfo = certificateInfo;
 
     m_uncommittedState.url = m_uncommittedState.provisionalURL.isNull() ? aboutBlankURL() : std::exchange(m_uncommittedState.provisionalURL, { });
+    m_uncommittedState.committedUnreachableURL = m_uncommittedState.unreachableURL;
     m_uncommittedState.negotiatedLegacyTLS = usedLegacyTLS;
     m_uncommittedState.wasPrivateRelayed = wasPrivateRelayed;
     m_uncommittedState.origin = origin;
