@@ -3435,6 +3435,8 @@ bool LocalFrameView::scrollToAnchorFragment(StringView fragmentIdentifier)
         else {
             document->setFocusedElement(nullptr);
             document->setFocusNavigationStartingNode(anchorElement.get());
+            if (CheckedPtr cache = document->existingAXObjectCache())
+                cache->onFragmentNavigation(*anchorElement);
         }
     }
     
