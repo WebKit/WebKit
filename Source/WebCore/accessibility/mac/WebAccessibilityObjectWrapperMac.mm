@@ -243,9 +243,7 @@ static IntRect screenToContents(AXCoreObject& axObject, IntRect&& rect)
     if (!frameView)
         return { };
 
-    IntPoint startPoint = frameView->screenToContents(rect.minXMaxYCorner());
-    IntPoint endPoint = frameView->screenToContents(rect.maxXMinYCorner());
-    return IntRect(startPoint.x(), startPoint.y(), endPoint.x() - startPoint.x(), endPoint.y() - startPoint.y());
+    return AXObjectCache::mapScreenRectToContentsRect(*frameView, rect);
 }
 
 #pragma mark Select text helpers

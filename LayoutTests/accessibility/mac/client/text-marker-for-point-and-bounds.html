@@ -1,0 +1,70 @@
+<html><!-- webkit-test-runner [ runSingly=true ] -->
+<head>
+<script src="../../../resources/accessibility-helper.js"></script>
+<script src="../../../resources/js-test.js"></script>
+<style>
+body { margin: 0; font: 20px sans-serif; }
+p { margin: 0 0 20px 0; }
+</style>
+</head>
+<body>
+
+<div id="content">
+<p>First paragraph</p>
+<p>Second paragraph</p>
+</div>
+
+<script>
+var output = "Tests resolving text markers at a screen point and for screen bounds via the client accessibility APIs.\n\n";
+
+function findStaticText(element, text, depth) {
+    if (!element || depth > 12)
+        return null;
+    if (element.role == "AXRole: AXStaticText" && element.stringValue.includes(text))
+        return element;
+    for (let i = 0; i < element.childrenCount; i++) {
+        const found = findStaticText(element.childAtIndex(i), text, depth + 1);
+        if (found)
+            return found;
+    }
+    return null;
+}
+
+if (window.accessibilityController) {
+    window.jsTestIsAsync = true;
+    accessibilityController.setForceInitialFrameCaching(true);
+    accessibilityController.setClientAccessibilityMode(true);
+
+    setTimeout(async function() {
+        await waitForFrameGeometryReady();
+        // Wait for the text frames to reflect layout.
+        let webArea, text;
+        await waitFor(() => {
+            webArea = accessibilityController.rootElement.childAtIndex(0);
+            const first = findStaticText(webArea, "First", 0);
+            text = findStaticText(webArea, "Second", 0);
+            return first && text && text.y > first.y;
+        });
+
+        // Coordinates are screen coordinates with a top-left origin, like the element's x and y.
+        const all = webArea.textMarkerRangeForMarkers(webArea.startTextMarker, webArea.endTextMarker);
+        output += `Whole web area: "${webArea.stringForTextMarkerRange(all)}"\n`;
+
+        const atPoint = webArea.textMarkerForPoint(Math.round(text.x + 2), Math.round(text.y + text.height / 2));
+        const fromPoint = webArea.textMarkerRangeForMarkers(atPoint, webArea.endTextMarker);
+        output += `From the point at the start of the second paragraph: "${webArea.stringForTextMarkerRange(fromPoint)}"\n`;
+
+        // Pad the right edge: the caret after the last character sits on the text's right edge, and a caret
+        // only counts as in the bounds when its center is strictly inside them.
+        const x = Math.round(text.x), y = Math.round(text.y), width = Math.round(text.width) + 2, height = Math.round(text.height);
+        const inBounds = webArea.textMarkerRangeForMarkers(webArea.startTextMarkerForBounds(x, y, width, height), webArea.endTextMarkerForBounds(x, y, width, height));
+        output += `In the bounds of the second paragraph: "${webArea.stringForTextMarkerRange(inBounds)}"\n`;
+
+        document.getElementById("content").hidden = true;
+        debug(output);
+        finishJSTest();
+    }, 0);
+}
+</script>
+</body>
+</html>
