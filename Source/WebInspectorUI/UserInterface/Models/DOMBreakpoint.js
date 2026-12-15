@@ -34,14 +34,19 @@ WI.DOMBreakpoint = class DOMBreakpoint extends WI.Breakpoint
 
         if (domNodeOrInfo instanceof WI.DOMNode) {
             this._domNode = domNodeOrInfo;
-            this._path = domNodeOrInfo.path();
+            // Frame-target nodes that are not yet spliced into the page tree only have a path
+            // relative to their own frame document, which would collide with page-tree paths.
+            this._path = (!domNodeOrInfo.owningTarget || WI.domManager.isNodeInPageTree(domNodeOrInfo)) ? domNodeOrInfo.path() : null;
             console.assert(WI.networkManager.mainFrame);
             this._url = WI.networkManager.mainFrame.url;
+            let isSubframeNode = !!domNodeOrInfo.owningTarget || !!domNodeOrInfo.ownerDocument?.parentNode;
+            this._frameURL = isSubframeNode ? (domNodeOrInfo.ownerDocument?.documentURL || domNodeOrInfo.frame?.url || null) : null;
         } else if (domNodeOrInfo && typeof domNodeOrInfo === "object") {
             console.assert(!domNodeOrInfo.domNode || domNodeOrInfo.domNode instanceof WI.DOMNode, domNodeOrInfo.domNode);
             this._domNode = domNodeOrInfo.domNode || null;
-            this._path = domNodeOrInfo.path;
+            this._path = domNodeOrInfo.path || null;
             this._url = domNodeOrInfo.url;
+            this._frameURL = domNodeOrInfo.frameURL || null;
         }
 
         this._type = type;
@@ -83,7 +88,17 @@ WI.DOMBreakpoint = class DOMBreakpoint extends WI.Breakpoint
 
     get type() { return this._type; }
     get url() { return this._url; }
+    get frameURL() { return this._frameURL; }
     get path() { return this._path; }
+
+    set path(path)
+    {
+        console.assert(!this._path && path, "path should only be set once when resolved", this, path);
+        if (this._path || !path)
+            return;
+
+        this._path = path;
+    }
 
     get displayName()
     {
@@ -129,6 +144,7 @@ WI.DOMBreakpoint = class DOMBreakpoint extends WI.Breakpoint
             return true;
 
         return this._url === other.url
+            && this._frameURL === other.frameURL
             && this._path === other.path;
     }
 
@@ -142,6 +158,8 @@ WI.DOMBreakpoint = class DOMBreakpoint extends WI.Breakpoint
     saveIdentityToCookie(cookie)
     {
         cookie["dom-breakpoint-url"] = this._url;
+        if (this._frameURL)
+            cookie["dom-breakpoint-frame-url"] = this._frameURL;
         cookie["dom-breakpoint-path"] = this._path;
         cookie["dom-breakpoint-type"] = this._type;
     }
@@ -150,10 +168,17 @@ WI.DOMBreakpoint = class DOMBreakpoint extends WI.Breakpoint
     {
         let json = super.toJSON(key);
         json.url = this._url;
+        if (this._frameURL)
+            json.frameURL = this._frameURL;
         json.path = this._path;
         json.type = this._type;
-        if (key === WI.ObjectStore.toJSONSymbol)
-            json[WI.objectStores.domBreakpoints.keyPath] = this._url + ":" + this._path + ":" + this._type;
+        if (key === WI.ObjectStore.toJSONSymbol) {
+            let keyParts = [this._url];
+            if (this._frameURL)
+                keyParts.push(this._frameURL);
+            keyParts.push(this._path, this._type);
+            json[WI.objectStores.domBreakpoints.keyPath] = keyParts.join(":");
+        }
         return json;
     }
 };
