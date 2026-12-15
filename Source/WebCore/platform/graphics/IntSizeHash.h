@@ -26,7 +26,7 @@
 namespace WTF {
 
 template<> struct IntHash<WebCore::IntSize> {
-    static unsigned hash(const WebCore::IntSize& key) { return pairIntHash(key.width(), key.height()); }
+    static unsigned hash(const WebCore::IntSize& key) { return hashMix(key.width(), key.height()); }
     static bool equal(const WebCore::IntSize& a, const WebCore::IntSize& b) { return a == b; }
     static const bool safeToCompareToEmptyOrDeleted = true;
 };

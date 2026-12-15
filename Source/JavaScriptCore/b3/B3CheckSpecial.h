@@ -101,8 +101,7 @@ public:
 
         unsigned hash() const
         {
-            // Seriously, we don't need to be smart here. It just doesn't matter.
-            return m_kind.hash() + m_numArgs + m_stackmapRole;
+            return WTF::hashMix(m_kind.raw(), m_stackmapRole, m_numArgs);
         }
 
     private:

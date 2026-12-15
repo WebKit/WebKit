@@ -201,7 +201,7 @@ struct LibraryCacheKey {
 struct LibraryCacheKeyHash {
     static unsigned hash(const LibraryCacheKey& key)
     {
-        return WTF::pairIntHash(WTF::pairIntHash(WTF::intHash(static_cast<uint64_t>(key.devicePtr)), WTF::intHash((key.appleGPUFamily << 8) | key.flags)), StringHash::hash(key.msl));
+        return WTF::hashMix(key.devicePtr, key.appleGPUFamily, key.flags, StringHash::hash(key.msl));
     }
     static bool equal(const LibraryCacheKey& a, const LibraryCacheKey& b) { return a == b; }
     static constexpr bool safeToCompareToEmptyOrDeleted = false;
@@ -229,7 +229,7 @@ struct ComputePSOCacheKey {
 struct ComputePSOCacheKeyHash {
     static unsigned hash(const ComputePSOCacheKey& key)
     {
-        return WTF::pairIntHash(WTF::pairIntHash(WTF::intHash(static_cast<uint64_t>(key.libraryPtr)), WTF::pairIntHash(WTF::intHash(key.bindGroupCount), WTF::intHash(key.validationState))), StringHash::hash(key.mangledName));
+        return WTF::hashMix(key.libraryPtr, key.bindGroupCount, key.validationState, StringHash::hash(key.mangledName));
     }
     static bool equal(const ComputePSOCacheKey& a, const ComputePSOCacheKey& b) { return a == b; }
     static constexpr bool safeToCompareToEmptyOrDeleted = false;
@@ -263,18 +263,18 @@ struct RenderPSOCacheKey {
 struct RenderPSOCacheKeyHash {
     static unsigned hash(const RenderPSOCacheKey& key)
     {
-        unsigned h = WTF::pairIntHash(WTF::intHash(static_cast<uint64_t>(key.vertexLibraryPtr)), WTF::intHash(static_cast<uint64_t>(key.fragmentLibraryPtr)));
-        h = WTF::pairIntHash(h, StringHash::hash(key.vertexMangledName));
-        if (!key.fragmentMangledName.isEmpty())
-            h = WTF::pairIntHash(h, StringHash::hash(key.fragmentMangledName));
+        unsigned h = WTF::hashMix(
+            key.vertexLibraryPtr,
+            key.fragmentLibraryPtr,
+            StringHash::hash(key.vertexMangledName),
+            key.fragmentMangledName.isEmpty() ? 0u : StringHash::hash(key.fragmentMangledName),
+            key.signature.descriptorSampleMask,
+            key.signature.depthFormat,
+            key.signature.stencilFormat,
+            key.signature.rasterSampleCount,
+            key.signature.topologyAndFlags);
         for (uint64_t w : key.signature.words)
-            h = WTF::pairIntHash(h, WTF::intHash(w));
-        uint64_t packedMeta = (static_cast<uint64_t>(key.signature.descriptorSampleMask) << 32)
-            | (static_cast<uint64_t>(key.signature.depthFormat) << 16)
-            | (static_cast<uint64_t>(key.signature.stencilFormat) << 8)
-            | (static_cast<uint64_t>(key.signature.rasterSampleCount) << 4)
-            | static_cast<uint64_t>(key.signature.topologyAndFlags);
-        h = WTF::pairIntHash(h, WTF::intHash(packedMeta));
+            h = WTF::hashMix(h, w);
         return h;
     }
     static bool equal(const RenderPSOCacheKey& a, const RenderPSOCacheKey& b) { return a == b; }

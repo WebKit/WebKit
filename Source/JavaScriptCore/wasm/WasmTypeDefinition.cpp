@@ -333,17 +333,15 @@ inline unsigned hashEncodedRef(EncodedRef r)
 template<typename IntraLookup>
 inline unsigned hashType(Type type, NOESCAPE const IntraLookup& intra)
 {
-    unsigned h = WTF::IntHash<uint8_t>::hash(static_cast<uint8_t>(type.kind()));
     if (isRefWithTypeIndex(type))
-        h = WTF::pairIntHash(h, hashEncodedRef(encodeRef(type, intra)));
-    else if (TypeIndex typeIndex = type.index()) {
+        return WTF::hashMix(type.kind(), hashEncodedRef(encodeRef(type, intra)));
+    if (TypeIndex typeIndex = type.index()) {
         // Abstract indices put the tag only in high bits; low 32 bits are 0.
         if (isAbstractTypeIndex(typeIndex))
-            h = WTF::pairIntHash(h, static_cast<unsigned>(static_cast<uint8_t>(static_cast<int8_t>(typeIndexAsTypeKind(typeIndex)))));
-        else
-            h = WTF::pairIntHash(h, static_cast<unsigned>(typeIndex));
+            return WTF::hashMix(type.kind(), static_cast<uint8_t>(static_cast<int8_t>(typeIndexAsTypeKind(typeIndex))));
+        return WTF::hashMix(type.kind(), static_cast<unsigned>(typeIndex));
     }
-    return h;
+    return WTF::hashMix(type.kind());
 }
 
 template<typename IntraLookupA, typename IntraLookupB>
@@ -362,12 +360,9 @@ inline bool equalTypes(Type a, NOESCAPE const IntraLookupA& aIntra, Type b, NOES
 template<typename IntraLookup>
 inline unsigned hashFieldType(FieldType field, NOESCAPE const IntraLookup& intra)
 {
-    unsigned h = static_cast<unsigned>(field.mutability);
     if (field.type.is<PackedType>())
-        h = WTF::pairIntHash(h, 0x40000000u | static_cast<unsigned>(field.type.as<PackedType>()));
-    else
-        h = WTF::pairIntHash(h, hashType(field.type.as<Type>(), intra));
-    return h;
+        return WTF::hashMix(field.mutability, 0x40000000u | static_cast<unsigned>(field.type.as<PackedType>()));
+    return WTF::hashMix(field.mutability, hashType(field.type.as<Type>(), intra));
 }
 
 template<typename IntraLookupA, typename IntraLookupB>
@@ -388,33 +383,30 @@ unsigned hashRTTForRecGroup(const RTT& rtt, NOESCAPE const IntraLookup& intra)
     if (unsigned hash = rtt.hashMayBeEmpty())
         return hash;
 
-    unsigned h = static_cast<unsigned>(rtt.kind());
-    h = WTF::pairIntHash(h, rtt.isFinalType() ? 1 : 0);
-    h = WTF::pairIntHash(h, rtt.displaySizeExcludingThis());
+    unsigned h = WTF::hashMix(rtt.kind(), rtt.isFinalType(), rtt.displaySizeExcludingThis());
     if (rtt.displaySizeExcludingThis()) {
         const RTT* superRTT = rtt.displayEntry(rtt.displaySizeExcludingThis() - 1);
-        h = WTF::pairIntHash(h, hashEncodedRef(encodeRef(superRTT, intra)));
+        h = WTF::hashMix(h, hashEncodedRef(encodeRef(superRTT, intra)));
     }
     switch (rtt.kind()) {
     case RTTKind::Function: {
         const auto& payload = rtt.functionPayload();
-        h = WTF::pairIntHash(h, payload.argumentCount());
-        h = WTF::pairIntHash(h, payload.returnCount());
+        h = WTF::hashMix(h, payload.argumentCount(), payload.returnCount());
         for (FunctionArgCount i = 0; i < payload.argumentCount(); ++i)
-            h = WTF::pairIntHash(h, hashType(payload.argumentType(i), intra));
+            h = WTF::hashMix(h, hashType(payload.argumentType(i), intra));
         for (FunctionArgCount i = 0; i < payload.returnCount(); ++i)
-            h = WTF::pairIntHash(h, hashType(payload.returnType(i), intra));
+            h = WTF::hashMix(h, hashType(payload.returnType(i), intra));
         break;
     }
     case RTTKind::Struct: {
         const auto& payload = rtt.structPayload();
-        h = WTF::pairIntHash(h, payload.fieldCount());
+        h = WTF::hashMix(h, payload.fieldCount());
         for (StructFieldCount i = 0; i < payload.fieldCount(); ++i)
-            h = WTF::pairIntHash(h, hashFieldType(payload.field(i), intra));
+            h = WTF::hashMix(h, hashFieldType(payload.field(i), intra));
         break;
     }
     case RTTKind::Array:
-        h = WTF::pairIntHash(h, hashFieldType(rtt.arrayPayload().elementType(), intra));
+        h = WTF::hashMix(h, hashFieldType(rtt.arrayPayload().elementType(), intra));
         break;
     }
 
@@ -670,7 +662,7 @@ unsigned CanonicalRecursionGroupEntryHash::hash(const CanonicalRecursionGroupEnt
     GroupLookup lookup { entry.group };
     unsigned h = rtts.size();
     for (const auto& rtt : rtts)
-        h = WTF::pairIntHash(h, hashRTTForRecGroup(rtt, lookup));
+        h = WTF::hashMix(h, hashRTTForRecGroup(rtt, lookup));
 
     entry.group->setHash(h);
     return h;

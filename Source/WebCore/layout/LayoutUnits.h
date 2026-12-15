@@ -222,7 +222,7 @@ inline SlotPosition::SlotPosition(size_t column, size_t row)
 
 namespace WTF {
 struct SlotPositionHash {
-    static unsigned hash(const WebCore::Layout::SlotPosition& slotPosition) { return pairIntHash(slotPosition.column, slotPosition.row); }
+    static unsigned hash(const WebCore::Layout::SlotPosition& slotPosition) { return hashMix(slotPosition.column, slotPosition.row); }
     static bool equal(const WebCore::Layout::SlotPosition& a, const WebCore::Layout::SlotPosition& b) { return a == b; }
     static const bool safeToCompareToEmptyOrDeleted = true;
 };

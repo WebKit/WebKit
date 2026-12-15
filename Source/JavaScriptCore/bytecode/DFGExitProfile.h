@@ -107,7 +107,7 @@ public:
     
     unsigned hash() const
     {
-        return m_bytecodeIndex.hash() + m_kind + static_cast<unsigned>(m_jitType) * 7 + static_cast<unsigned>(m_inlineKind) * 11;
+        return WTF::hashMix(m_bytecodeIndex.asBits(), m_kind, m_jitType, m_inlineKind);
     }
     
     BytecodeIndex bytecodeIndex() const { return m_bytecodeIndex; }

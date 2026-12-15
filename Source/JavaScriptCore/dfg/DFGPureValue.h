@@ -101,7 +101,7 @@ public:
 
     unsigned hash() const
     {
-        unsigned hash = WTF::IntHash<int>::hash(static_cast<int>(m_op)) + m_info;
+        unsigned hash = WTF::hashMix(m_op, m_info);
         if (!isVarargs())
             return hash ^ m_children.hash();
         for (unsigned i = 0; i < m_children.numChildren(); ++i)

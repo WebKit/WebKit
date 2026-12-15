@@ -33,19 +33,19 @@ namespace WebKit {
 
 unsigned WebFoundTextRange::PDFData::hash() const
 {
-    return pairIntHash(pairIntHash(pairIntHash(startPage, endPage), startOffset), endOffset);
+    return hashMix(startPage, endPage, startOffset, endOffset);
 }
 
 unsigned WebFoundTextRange::CueData::hash() const
 {
-    return pairIntHash(pairIntHash(mediaElementIdentifier.toUInt64(), documentOffset), seekTimeMilliseconds);
+    return hashMix(mediaElementIdentifier.toUInt64(), documentOffset, seekTimeMilliseconds);
 }
 
 unsigned WebFoundTextRange::hash() const
 {
     return WTF::switchOn(data,
         [] (const WebFoundTextRange::DOMData& domData) {
-            return pairIntHash(domData.location, domData.length);
+            return hashMix(domData.location, domData.length);
         },
         [] (const WebFoundTextRange::PDFData& pdfData) {
             return pdfData.hash();

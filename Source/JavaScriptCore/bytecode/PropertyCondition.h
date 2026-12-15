@@ -223,26 +223,21 @@ WTF_ALLOW_UNSAFE_BUFFER_USAGE_END
     
     unsigned hash() const
     {
-        unsigned result = WTF::PtrHash<UniquedStringImpl*>::hash(m_header.pointer()) + static_cast<unsigned>(m_header.type());
         switch (m_header.type()) {
         case Presence:
         case Replacement:
-            result ^= u.presence.offset;
-            result ^= u.presence.attributes;
-            break;
+            return WTF::hashMix(m_header.pointer(), m_header.type(), u.presence.offset, u.presence.attributes);
         case Absence:
         case AbsenceOfSetEffect:
         case AbsenceOfIndexedProperties:
         case HasPrototype:
-            result ^= WTF::PtrHash<JSObject*>::hash(u.prototype.prototype);
-            break;
+            return WTF::hashMix(m_header.pointer(), m_header.type(), u.prototype.prototype);
         case Equivalence:
-            result ^= EncodedJSValueHash::hash(u.equivalence.value);
-            break;
+            return WTF::hashMix(m_header.pointer(), m_header.type(), u.equivalence.value);
         case HasStaticProperty:
-            break;
+            return WTF::hashMix(m_header.pointer(), m_header.type());
         }
-        return result;
+        RELEASE_ASSERT_NOT_REACHED();
     }
     
     bool operator==(const PropertyCondition& other) const

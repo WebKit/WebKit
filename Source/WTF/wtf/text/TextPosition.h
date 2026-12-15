@@ -58,7 +58,7 @@ public:
 
 template<typename T> struct DefaultHash;
 template<> struct DefaultHash<TextPosition> {
-    static unsigned hash(const TextPosition& key) { return pairIntHash(static_cast<unsigned>(key.m_line.zeroBasedInt()), static_cast<unsigned>(key.m_column.zeroBasedInt())); }
+    static unsigned hash(const TextPosition& key) { return hashMix(key.m_line.zeroBasedInt(), key.m_column.zeroBasedInt()); }
     static bool equal(const TextPosition& a, const TextPosition& b) { return a == b; }
     static constexpr bool safeToCompareToEmptyOrDeleted = true;
 };

@@ -113,27 +113,28 @@ static unsigned computeFontHash(const FontCascade& font)
 
 unsigned TextAutoSizingHashTranslator::hash(const Style::ComputedStyle& style)
 {
-    // FIXME: Not a very smart hash. Could be improved upon. See <https://bugs.webkit.org/show_bug.cgi?id=121131>.
-    unsigned hash = std::to_underlying(style.usedAppearance());
-    hash ^= style.maxLines().valueForHash();
-    hash ^= std::to_underlying(style.overflowWrap());
-    hash ^= std::to_underlying(style.nbspMode());
-    hash ^= std::to_underlying(style.lineBreak());
-    hash ^= std::to_underlying(style.textSecurity());
-    hash ^= style.lineHeight().valueForHash();
-    hash ^= computeFontHash(style.fontCascade());
-    hash ^= WTF::FloatHash<float>::hash(style.borderHorizontalSpacing().unresolvedValue());
-    hash ^= WTF::FloatHash<float>::hash(style.borderVerticalSpacing().unresolvedValue());
-    hash ^= std::to_underlying(style.boxDirection());
-    hash ^= std::to_underlying(style.rtlOrdering());
-    hash ^= std::to_underlying(style.position());
-    hash ^= std::to_underlying(style.floating());
-    hash ^= style.textOverflow().switchOn(
-        [](const CSS::Keyword::Clip&) -> unsigned { return computeHash(0); },
-        [](const CSS::Keyword::Ellipsis&) -> unsigned { return computeHash(1); },
+    unsigned textOverflowHash = style.textOverflow().switchOn(
+        [](const CSS::Keyword::Clip&) -> unsigned { return 0; },
+        [](const CSS::Keyword::Ellipsis&) -> unsigned { return 1; },
         [](const Style::String& string) -> unsigned { return computeHash(2, string.value); }
     );
-    return hash;
+    return WTF::hashMix(
+        style.usedAppearance(),
+        style.overflowWrap(),
+        style.nbspMode(),
+        style.lineBreak(),
+        style.textSecurity(),
+        style.boxDirection(),
+        style.rtlOrdering(),
+        style.position(),
+        style.floating(),
+        style.maxLines().valueForHash(),
+        style.lineHeight().valueForHash(),
+        computeFontHash(style.fontCascade()),
+        style.borderHorizontalSpacing().unresolvedValue(),
+        style.borderVerticalSpacing().unresolvedValue(),
+        textOverflowHash
+    );
 }
 
 bool TextAutoSizingHashTranslator::equal(const TextAutoSizingKey& key, const Style::ComputedStyle& styleB)

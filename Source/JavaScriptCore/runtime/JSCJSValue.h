@@ -478,7 +478,7 @@ struct EncodedJSValueWithRepresentationHashTraits : WTF::GenericHashTraits<Encod
 struct EncodedJSValueWithRepresentationHash {
     static unsigned hash(const EncodedJSValueWithRepresentation& value)
     {
-        return WTF::pairIntHash(EncodedJSValueHash::hash(value.first), IntHash<SourceCodeRepresentation>::hash(value.second));
+        return WTF::hashMix(value.first, value.second);
     }
     static bool equal(const EncodedJSValueWithRepresentation& a, const EncodedJSValueWithRepresentation& b)
     {

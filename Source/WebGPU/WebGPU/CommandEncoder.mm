@@ -586,14 +586,10 @@ struct ClearRenderPipelineKey {
 struct ClearRenderPipelineKeyHash {
     static unsigned hash(const ClearRenderPipelineKey& key)
     {
-        unsigned h = WTF::pairIntHash(WTF::intHash(static_cast<uint64_t>(key.devicePtr)), WTF::intHash(key.sampleCount));
+        unsigned h = WTF::hashMix(key.devicePtr, key.sampleCount, key.depthFormat, key.stencilFormat, key.isEmptyValue, key.isDeletedValue);
         for (size_t i = 0; i < key.colorFormats.size(); i += 2)
-            h = WTF::pairIntHash(h, WTF::intHash((static_cast<uint32_t>(key.colorFormats[i]) << 16) | key.colorFormats[i + 1]));
-        uint64_t depthStencilAndFlags = (static_cast<uint64_t>(key.depthFormat) << 24)
-            | (static_cast<uint64_t>(key.stencilFormat) << 8)
-            | (key.isEmptyValue ? 2u : 0u)
-            | (key.isDeletedValue ? 1u : 0u);
-        return WTF::pairIntHash(h, WTF::intHash(depthStencilAndFlags));
+            h = WTF::hashMix(h, key.colorFormats[i], key.colorFormats[i + 1]);
+        return h;
     }
     static bool equal(const ClearRenderPipelineKey& a, const ClearRenderPipelineKey& b) { return a == b; }
     static constexpr bool safeToCompareToEmptyOrDeleted = true;

@@ -35,10 +35,7 @@ namespace JSC::Wasm {
 
 static unsigned computeProjectionHash(const RecursionGroup* recursionGroup, ProjectionIndex projectionIndex)
 {
-    unsigned accumulator = 0xbeae6d4e;
-    accumulator = WTF::pairIntHash(accumulator, WTF::PtrHash<const RecursionGroup*>::hash(recursionGroup));
-    accumulator = WTF::pairIntHash(accumulator, WTF::IntHash<ProjectionIndex>::hash(projectionIndex));
-    return accumulator;
+    return WTF::hashMix(recursionGroup, projectionIndex);
 }
 
 unsigned ProjectionHash::hash(const Projection* p)

@@ -125,8 +125,7 @@ public:
         static unsigned hash(const StarExportEntry& entry)
         {
             unsigned identifierHash = entry.first ? entry.first->existingSymbolAwareHash() : 0;
-            unsigned enumHash(entry.second);
-            return WTF::pairIntHash(identifierHash, enumHash);
+            return WTF::hashMix(identifierHash, entry.second);
         }
 
         static bool equal(const StarExportEntry& a, const StarExportEntry& b)

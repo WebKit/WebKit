@@ -111,7 +111,7 @@ struct MatchElement {
     Markable<HasRelation> hasRelation;
 
     bool operator==(const MatchElement&) const = default;
-    unsigned hash() const { return pairIntHash(static_cast<unsigned>(relation), hasRelation ? static_cast<unsigned>(*hasRelation) : 255u); }
+    unsigned hash() const { return hashMix(relation, hasRelation ? static_cast<unsigned>(*hasRelation) : 255u); }
 };
 
 enum class IsNegation : bool { No, Yes };

@@ -94,7 +94,7 @@ inline unsigned TemplateObjectDescriptor::calculateHash(const StringVector& rawS
 {
     unsigned hash = WTF::stringHashingStartValue;
     for (const String& string : rawStrings)
-        hash = pairIntHash(hash, string.hash());
+        hash = hashMix(hash, string.hash());
     return hash;
 }
 

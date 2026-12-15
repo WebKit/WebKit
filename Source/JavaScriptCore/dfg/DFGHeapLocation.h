@@ -162,12 +162,7 @@ public:
     
     unsigned hash() const
     {
-        return m_kind
-            + m_heap.hash()
-            + m_index.hash()
-            + static_cast<unsigned>(std::bit_cast<uintptr_t>(m_base))
-            + static_cast<unsigned>(std::bit_cast<uintptr_t>(m_descriptor))
-            + static_cast<unsigned>(std::bit_cast<uintptr_t>(m_extraState));
+        return WTF::hashMix(m_kind, m_heap.hash(), m_index.hash(), m_base, m_descriptor, m_extraState);
     }
     
     friend bool operator==(const HeapLocation&, const HeapLocation&) = default;

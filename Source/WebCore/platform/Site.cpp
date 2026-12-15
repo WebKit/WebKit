@@ -74,7 +74,7 @@ const String& Site::protocol() const
 
 unsigned Site::hash() const
 {
-    return WTF::pairIntHash(m_protocol.hash(), m_domain.hash());
+    return WTF::hashMix(m_protocol.hash(), m_domain.hash());
 }
 
 bool Site::matches(const URL& url) const

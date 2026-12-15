@@ -66,7 +66,7 @@ public:
     
     unsigned hash() const
     {
-        return m_bytecodeIndex.hash() + m_operand.value() + static_cast<unsigned>(m_operand.kind());
+        return WTF::hashMix(m_bytecodeIndex.asBits(), m_operand.value(), m_operand.kind());
     }
     
     BytecodeIndex bytecodeIndex() const

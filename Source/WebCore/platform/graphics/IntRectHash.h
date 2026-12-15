@@ -34,7 +34,7 @@ namespace WTF {
 template<> struct IntHash<WebCore::IntRect> {
     static unsigned hash(const WebCore::IntRect& key)
     {
-        return pairIntHash(DefaultHash<WebCore::IntPoint>::hash(key.location()), DefaultHash<WebCore::IntSize>::hash(key.size()));
+        return hashMix(key.x(), key.y(), key.width(), key.height());
     }
     static bool equal(const WebCore::IntRect& a, const WebCore::IntRect& b)
     {

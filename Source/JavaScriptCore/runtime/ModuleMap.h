@@ -37,8 +37,7 @@ struct ModuleMapHash {
     static unsigned hash(const ModuleMapKey& key)
     {
         unsigned identifierHash = key.first ? key.first->existingSymbolAwareHash() : 0;
-        unsigned enumHash(key.second);
-        return WTF::pairIntHash(identifierHash, enumHash);
+        return WTF::hashMix(identifierHash, key.second);
     }
 
     static bool equal(const ModuleMapKey& a, const ModuleMapKey& b)
@@ -59,7 +58,7 @@ struct ResolutionMapHash {
     {
         unsigned referrerHash = key.first ? key.first->existingSymbolAwareHash() : 0;
         unsigned specifierHash = key.second ? key.second->existingSymbolAwareHash() : 0;
-        return WTF::pairIntHash(referrerHash, specifierHash);
+        return WTF::hashMix(referrerHash, specifierHash);
     }
 
     static bool equal(const ResolutionMapKey& a, const ResolutionMapKey& b)

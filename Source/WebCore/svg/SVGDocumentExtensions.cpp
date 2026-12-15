@@ -219,7 +219,7 @@ std::optional<RefPtr<SVGDocument>> SVGDocumentExtensions::externalResourceDocume
 
 unsigned SVGDocumentExtensions::presentationalHintValueCacheIndex(CSSPropertyID propertyID, const AtomString& value)
 {
-    return pairIntHash(value.existingHash(), std::to_underlying(propertyID)) & (presentationalHintValueCacheSize - 1);
+    return hashMix(value.existingHash(), propertyID) & (presentationalHintValueCacheSize - 1);
 }
 
 std::optional<RefPtr<CSSValue>> SVGDocumentExtensions::cachedPresentationalHintValue(CSSPropertyID propertyID, const AtomString& value) const

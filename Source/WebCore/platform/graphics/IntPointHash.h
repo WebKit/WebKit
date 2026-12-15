@@ -28,7 +28,7 @@ namespace WTF {
     
 // The empty value is (0, INT_MIN), the deleted value is (INT_MIN, 0)
 struct IntPointHash {
-    static unsigned hash(const WebCore::IntPoint& p) { return pairIntHash(p.x(), p.y()); }
+    static unsigned hash(const WebCore::IntPoint& p) { return hashMix(p.x(), p.y()); }
     static bool equal(const WebCore::IntPoint& a, const WebCore::IntPoint& b) { return a == b; }
     static const bool safeToCompareToEmptyOrDeleted = true;
 };

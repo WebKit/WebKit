@@ -1841,9 +1841,7 @@ public:
 
     unsigned hash() const
     {
-        // This really doesn't have to be that great.
-        return WTF::IntHash<int64_t>::hash(m_value) + m_kind + static_cast<unsigned>(m_offset)
-            + m_logScale + static_cast<unsigned>(m_extend);
+        return WTF::hashMix(m_value, m_offset, m_kind, m_logScale, m_extend);
     }
 
 private:

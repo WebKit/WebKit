@@ -75,7 +75,7 @@ public:
 
     unsigned hash() const
     {
-        return pairIntHash(computeHash(m_chain), WTF::IntHash<unsigned>::hash(m_totalNumberOfHandlersInChain));
+        return hashMix(computeHash(m_chain), m_totalNumberOfHandlersInChain);
     }
 
     bool isHashTableDeletedValue() const { return m_isDeleted; }

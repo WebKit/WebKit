@@ -428,7 +428,7 @@ void RegisterBinding::dump(PrintStream& out) const
 
 unsigned RegisterBinding::hash() const
 {
-    return pairIntHash(static_cast<unsigned>(m_kind), m_index);
+    return hashMix(m_kind, m_index);
 }
 
 ControlData::ControlData(BBQJIT& generator, BlockType blockType, BlockSignature&& signature, LocalOrTempIndex enclosedHeight, RegisterSet liveScratchGPRs = { }, RegisterSet liveScratchFPRs = { })

@@ -102,7 +102,7 @@ public:
     
     unsigned hash() const
     {
-        return m_kind + m_info;
+        return WTF::hashMix(m_kind, m_info);
     }
     
     friend bool operator==(const PromotedLocationDescriptor&, const PromotedLocationDescriptor&) = default;
@@ -178,7 +178,7 @@ public:
     
     unsigned hash() const
     {
-        return m_meta.hash() + WTF::PtrHash<Node*>::hash(m_base);
+        return WTF::hashMix(m_base, m_meta.kind(), m_meta.info());
     }
     
     friend bool operator==(const PromotedHeapLocation&, const PromotedHeapLocation&) = default;

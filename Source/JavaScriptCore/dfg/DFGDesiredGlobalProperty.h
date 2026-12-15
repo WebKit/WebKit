@@ -67,7 +67,7 @@ public:
 
     unsigned hash() const
     {
-        return WTF::PtrHash<JSGlobalObject*>::hash(m_globalObject) + m_identifierNumber * 7;
+        return WTF::hashMix(m_globalObject, m_identifierNumber);
     }
 
     void dumpInContext(PrintStream& out, DumpContext*) const

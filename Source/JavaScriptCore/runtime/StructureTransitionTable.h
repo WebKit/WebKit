@@ -260,7 +260,7 @@ class StructureTransitionTable {
         
         static unsigned hash(const Key& p)
         {
-            return PtrHash<void*>::hash(std::get<0>(p)) + std::get<1>(p) + static_cast<unsigned>(std::get<2>(p));
+            return WTF::hashMix(std::get<0>(p), std::get<1>(p), std::get<2>(p));
         }
 
         static bool equal(const Key& a, const Key& b)

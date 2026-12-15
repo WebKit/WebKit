@@ -133,7 +133,7 @@ public:
 
     unsigned hash() const
     {
-        return m_kind.hash() + m_type.hash() + WTF::IntHash<int32_t>::hash(u.indices[0]) + u.indices[1] + u.indices[2] + u.indices[3];
+        return WTF::hashMix(m_kind.hash(), m_type.hash(), m_simdInfo.lane, m_simdInfo.signMode, u.indices[0], u.indices[1], u.indices[2], u.indices[3]);
     }
 
     explicit operator bool() const { return *this != ValueKey(); }
