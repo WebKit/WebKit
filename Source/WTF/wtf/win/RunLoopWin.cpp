@@ -249,7 +249,7 @@ bool RunLoop::TimerBase::prepareToFire()
         m_nextFireDate = MonotonicTime::infinity();
     } else {
         m_nextFireDate = MonotonicTime::timePointFromNow(m_interval);
-        m_runLoop->m_timers.appendAndBubble(this, [&] (TimerBase* otherTimer) -> bool {
+        m_runLoop->m_timers.appendAndBubble(this, [&](TimerBase* otherTimer) -> bool {
             return m_nextFireDate > otherTimer->m_nextFireDate;
         });
     }
@@ -272,7 +272,7 @@ void RunLoop::TimerBase::start(Seconds interval, bool repeat)
     Locker locker { m_runLoop->m_loopLock };
     if (isActiveWithLock()) {
         // A due timer may already have a FireTimerMessage waiting for dispatch.
-        auto matches = [this] (TimerBase* timer) {
+        auto matches = [this](TimerBase* timer) {
             return timer == this;
         };
         if (!m_runLoop->m_timers.removeFirstMatching(matches))
