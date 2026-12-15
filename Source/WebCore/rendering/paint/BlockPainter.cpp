@@ -628,7 +628,7 @@ BlockPainter::ContentsAction BlockPainter::paintBeforeContents(const DisplayIter
             auto borderShape = BorderShapePainter::shapeForBorderRect(block->usedStyle(), borderRect);
             LOG_WITH_STREAM(EventRegions, stream << "RenderBlock " << block << " uniting region " << borderShape.deprecatedRoundedRect() << " event listener types " << block->style().eventListenerRegionTypes());
             bool overrideUserModifyIsEditable = block->isRenderTextControl() && protect(downcast<RenderTextControl>(block).textFormControlElement())->isInnerTextElementEditable();
-            eventRegionContext->unite(borderShape.deprecatedPixelSnappedRoundedRect(block->documentState().deviceScaleFactor), block, protect(block->style()), overrideUserModifyIsEditable);
+            eventRegionContext->unite(borderShape, block->documentState().deviceScaleFactor, block, protect(block->style()), overrideUserModifyIsEditable);
         }
 
         if (!paintInfo.paintBehavior.contains(PaintBehavior::EventRegionIncludeForeground))
