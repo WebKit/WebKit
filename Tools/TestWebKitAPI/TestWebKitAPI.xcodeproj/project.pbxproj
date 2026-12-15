@@ -627,7 +627,9 @@
 				WebKit/WKWebView/HTTP3Server.swift,
 				WebKit/WKWebView/IDBDeleteRecovery.swift,
 				WebKit/WKWebView/ImageServicesMenuTests.swift,
+				WebKit/WKWebView/IndexedDBDatabaseProcessKill.swift,
 				WebKit/WKWebView/IndexedDBFileName.swift,
+				WebKit/WKWebView/IndexedDBMultiProcess.swift,
 				WebKit/WKWebView/IndexedDBTempFileSize.swift,
 				WebKit/WKWebView/LayoutModeTests.swift,
 				WebKit/WKWebView/NavigationResponseProcessSwapTests.swift,
@@ -723,6 +725,7 @@
 				WebKit/WKWebView/WKWebExtensionWindow.swift,
 				WebKit/WKWebView/WKWebViewHitTestTests.swift,
 				WebKit/WKWebView/WKWebViewSwiftOverlayTests.swift,
+				WebKit/WKWebView/WebProcessKillIDBCleanup.swift,
 			);
 			target = 8DD76F960486AA7600D96B5E /* TestWebKitAPI */;
 		};
