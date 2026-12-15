@@ -6007,3 +6007,152 @@ navigator.serviceWorker.register('/sw.js').then(() => navigator.serviceWorker.re
 }
 
 #endif // WK_HAVE_C_SPI
+
+#if ENABLE(IPC_TESTING_API)
+
+static constexpr auto mainRegisteringForJobQueueTestBytes = R"SWRESOURCE(
+<script>
+window.testResult = "";
+
+const scope = location.pathname.replace(/[^/]*$/, "");
+navigator.serviceWorker.register(scope + "sw.js", { scope }).then(registration => {
+    const waitForActivation = () => {
+        if (registration.active && registration.active.state == "activated")
+            window.testResult = "activated";
+        else
+            setTimeout(waitForActivation, 20);
+    };
+    waitForActivation();
+});
+</script>
+)SWRESOURCE"_s;
+
+static constexpr auto mainForgingRegisterJobBytes = R"SWRESOURCE(
+<script>
+const jobIdentifier = 0x4141;
+const scope = location.pathname.replace(/[^/]*$/, "");
+const scheduledJobs = [];
+const replies = [];
+window.testResult = "";
+
+IPC.addOutgoingMessageListener("Networking", message => {
+    if (message.description == "WebSWServerConnection_ScheduleJobInServer")
+        scheduledJobs.push(message);
+});
+
+IPC.addIncomingMessageListener("Networking", message => {
+    const descriptions = ["RegistrationJobResolvedInServer", "JobRejectedInServer", "StartScriptFetchForServer"];
+    const description = message.description.replace("WebSWClientConnection_", "");
+    if (descriptions.includes(description))
+        replies.push(description + ":0x" + new DataView(message.buffer).getBigUint64(16, true).toString(16));
+});
+
+function sleep(milliseconds)
+{
+    return new Promise(resolve => setTimeout(resolve, milliseconds));
+}
+
+// Rewrites a captured ScheduleJobInServer message. The tail of a ServiceWorkerJobData is
+// ... sourceContext { variant index, UUID, processIdentifier u64 } workerType type
+// shouldBlockThirdPartyStorage isFromServiceWorkerPage optional<{ String scope, type, updateViaCache }>,
+// so the fields are located from the end using the length of the scope string passed to register().
+function forgeJob(templateMessage, forgedJobIdentifier)
+{
+    const body = new Uint8Array(templateMessage.buffer.slice(16));
+    const view = new DataView(body.buffer);
+    const scopeOffset = body.length - 2 - scope.length - 5;
+    if (view.getUint32(scopeOffset, true) != scope.length)
+        throw new Error("unexpected ServiceWorkerJobData encoding (scope string)");
+
+    let optionalOffset = scopeOffset - 1;
+    while (!body[optionalOffset])
+        --optionalOffset;
+    if (body[optionalOffset] != 1)
+        throw new Error("unexpected ServiceWorkerJobData encoding (registration options)");
+
+    view.setBigUint64(8, BigInt(forgedJobIdentifier), true);
+    body[optionalOffset - 1] = 1;
+    return body;
+}
+
+async function runTest()
+{
+    const registration = await navigator.serviceWorker.register(scope + "sw.js", { scope });
+    while (!registration.active || registration.active.state != "activated")
+        await sleep(20);
+
+    // This page's own process differs from the one hosting the service worker, so a job that
+    // claims to come from a service worker page in this process makes the server replace the
+    // worker's context connection while the job runs.
+    const template = scheduledJobs[0];
+    replies.length = 0;
+    IPC.sendMessage("Networking", 0, template.name, [forgeJob(template, jobIdentifier)]);
+
+    for (let attempt = 0; attempt < 500 && !replies.length; ++attempt)
+        await sleep(20);
+
+    // Give a second, unexpected reply for the same job time to arrive.
+    await sleep(300);
+
+    window.testResult = replies.join(" ");
+}
+
+runTest().catch(error => { window.testResult = "FAIL: " + error; });
+</script>
+)SWRESOURCE"_s;
+
+static RetainPtr<NSString> waitForJobQueueTestResult(TestWKWebView *webView)
+{
+    RetainPtr<NSString> testResult;
+    EXPECT_TRUE(TestWebKitAPI::Util::waitFor([&] {
+        testResult = [webView stringByEvaluatingJavaScript:@"window.testResult || 'pending'"];
+        return ![testResult isEqualToString:@"pending"] && ![testResult isEqualToString:@"(null)"];
+    }));
+
+    return testResult;
+}
+
+TEST(ServiceWorkers, RegisterJobFromOtherProcessResolvesJob)
+{
+    [WKWebsiteDataStore _allowWebsiteDataRecordsForAllOrigins];
+
+    // A fresh scope per run, so a registration left on disk by an earlier run cannot change how the job queue runs.
+    String uniquePath = makeString("/job-queue-reentrancy-"_s, String { [NSUUID UUID].UUIDString }, "/"_s);
+
+    TestWebKitAPI::HTTPServer server({
+        { makeString(uniquePath, "register.html"_s), { mainRegisteringForJobQueueTestBytes } },
+        { makeString(uniquePath, "forge.html"_s), { mainForgingRegisterJobBytes } },
+        { makeString(uniquePath, "sw.js"_s), { { { "Content-Type"_s, "application/javascript"_s } }, "self.addEventListener('activate', event => event.waitUntil(clients.claim()));"_s } },
+    }, TestWebKitAPI::HTTPServer::Protocol::Http);
+
+    RetainPtr dataStoreConfiguration = adoptNS([[_WKWebsiteDataStoreConfiguration alloc] init]);
+    RetainPtr dataStore = adoptNS([[WKWebsiteDataStore alloc] _initWithConfiguration:dataStoreConfiguration.get()]);
+    [dataStore _setResourceLoadStatisticsEnabled:NO];
+
+    // The first page registers the worker, which then runs in that page's process.
+    RetainPtr registeringConfiguration = adoptNS([[WKWebViewConfiguration alloc] init]);
+    [registeringConfiguration setWebsiteDataStore:dataStore.get()];
+    [registeringConfiguration setProcessPool:adoptNS([[WKProcessPool alloc] init]).get()];
+
+    RetainPtr registeringWebView = adoptNS([[TestWKWebView alloc] initWithFrame:NSMakeRect(0, 0, 800, 600) configuration:registeringConfiguration.get()]);
+    [registeringWebView loadRequest:server.request(makeString(uniquePath, "register.html"_s))];
+    EXPECT_WK_STREQ(waitForJobQueueTestResult(registeringWebView.get()).get(), "activated");
+
+    RetainPtr forgingConfiguration = adoptNS([[WKWebViewConfiguration alloc] init]);
+    [forgingConfiguration setWebsiteDataStore:dataStore.get()];
+    [forgingConfiguration setProcessPool:adoptNS([[WKProcessPool alloc] init]).get()];
+    for (_WKFeature *feature in [WKPreferences _features]) {
+        if ([feature.key isEqualToString:@"IPCTestingAPIEnabled"]) {
+            [[forgingConfiguration preferences] _setEnabled:YES forFeature:feature];
+            break;
+        }
+    }
+
+    RetainPtr forgingWebView = adoptNS([[TestWKWebView alloc] initWithFrame:NSMakeRect(0, 0, 800, 600) configuration:forgingConfiguration.get()]);
+    [forgingWebView loadRequest:server.request(makeString(uniquePath, "forge.html"_s))];
+
+    // The job is resolved as the job that was queued, not answered from a record the queue has since moved.
+    EXPECT_WK_STREQ(waitForJobQueueTestResult(forgingWebView.get()).get(), "RegistrationJobResolvedInServer:0x4141");
+}
+
+#endif // ENABLE(IPC_TESTING_API)

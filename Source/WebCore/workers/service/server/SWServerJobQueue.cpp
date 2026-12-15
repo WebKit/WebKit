@@ -304,7 +304,8 @@ void SWServerJobQueue::runNextJobSynchronously()
     if (m_jobQueue.isEmpty())
         return;
 
-    auto& job = firstJob();
+    // A copy, since running the job can reorder or grow m_jobQueue.
+    auto job = firstJob();
     switch (job.type) {
     case ServiceWorkerJobType::Register:
         runRegisterJob(job);
