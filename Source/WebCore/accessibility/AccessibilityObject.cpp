@@ -1519,10 +1519,10 @@ bool AccessibilityObject::isARIAControl(AccessibilityRole ariaRole)
 
 bool AccessibilityObject::supportsCheckedState() const
 {
-    if (hasTreeItemRole())
+    auto role = this->role();
+    if (hasTreeItemRole() || role == AccessibilityRole::ListBoxOption)
         return hasAttribute(aria_checkedAttr);
 
-    auto role = this->role();
     return isCheckboxOrRadio()
     || role == AccessibilityRole::MenuItemCheckbox
     || role == AccessibilityRole::MenuItemRadio

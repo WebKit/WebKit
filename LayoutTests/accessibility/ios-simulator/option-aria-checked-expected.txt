@@ -1,0 +1,14 @@
+This test ensures aria-checked on role=option is exposed.
+
+PASS: cheese.stringValue === 'AXValue: 1'
+PASS: olives.stringValue === 'AXValue: 0'
+PASS: peppers.stringValue === 'AXValue: '
+PASS: olives.stringValue === 'AXValue: 1'
+PASS: cheese.stringValue === 'AXValue: 0'
+
+PASS successfullyParsed is true
+
+TEST COMPLETE
+Cheese
+Olives
+Peppers

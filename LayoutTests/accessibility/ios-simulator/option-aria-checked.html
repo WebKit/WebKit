@@ -1,0 +1,40 @@
+<!DOCTYPE HTML>
+<html>
+<head>
+<script src="../../resources/accessibility-helper.js"></script>
+<script src="../../resources/js-test.js"></script>
+</head>
+<body>
+
+<div role="listbox" aria-label="Toppings" aria-multiselectable="true">
+    <div role="option" id="cheese" aria-checked="true" aria-selected="true">Cheese</div>
+    <div role="option" id="olives" aria-checked="false" aria-selected="false">Olives</div>
+    <div role="option" id="peppers">Peppers</div>
+</div>
+
+<script>
+var output = "This test ensures aria-checked on role=option is exposed.\n\n";
+
+if (window.accessibilityController) {
+    window.jsTestIsAsync = true;
+
+    var cheese = accessibilityController.accessibleElementById("cheese");
+    var olives = accessibilityController.accessibleElementById("olives");
+    var peppers = accessibilityController.accessibleElementById("peppers");
+    output += expect("cheese.stringValue", "'AXValue: 1'");
+    output += expect("olives.stringValue", "'AXValue: 0'");
+    output += expect("peppers.stringValue", "'AXValue: '");
+
+    setTimeout(async function() {
+        document.getElementById("olives").setAttribute("aria-checked", "true");
+        output += await expectAsync("olives.stringValue", "'AXValue: 1'");
+        document.getElementById("cheese").setAttribute("aria-checked", "false");
+        output += await expectAsync("cheese.stringValue", "'AXValue: 0'");
+
+        debug(output);
+        finishJSTest();
+    }, 0);
+}
+</script>
+</body>
+</html>

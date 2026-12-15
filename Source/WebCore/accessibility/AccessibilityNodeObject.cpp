@@ -1251,6 +1251,7 @@ bool AccessibilityNodeObject::isChecked() const
     switch (ariaRoleAttribute()) {
     case AccessibilityRole::RadioButton:
     case AccessibilityRole::Checkbox:
+    case AccessibilityRole::ListBoxOption:
     case AccessibilityRole::MenuItem:
     case AccessibilityRole::MenuItemCheckbox:
     case AccessibilityRole::MenuItemRadio:
