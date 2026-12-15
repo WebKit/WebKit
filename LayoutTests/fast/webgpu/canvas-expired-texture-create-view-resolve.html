@@ -1,0 +1,185 @@
+<!-- webkit-test-runner [ WebGPUEnabled=true ] -->
+<script src="../../resources/js-test.js"></script>
+<script>
+jsTestIsAsync = true;
+
+description("Tests that calling createView() on an expired canvas-backing texture does not produce a 1x1 placeholder view that comes back to life after the backing buffer recurs and skips resolveTarget size validation.");
+
+function nextTask() {
+    return new Promise((resolve) => setTimeout(resolve, 0));
+}
+
+async function main() {
+    const size = 64;
+    const adapter = await navigator.gpu.requestAdapter();
+    const device = await adapter.requestDevice();
+
+    const canvas = document.createElement('canvas');
+    canvas.width = size;
+    canvas.height = size;
+    const context = canvas.getContext('webgpu');
+    context.configure({
+        device,
+        format: 'bgra8unorm',
+        usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.COPY_SRC | GPUTextureUsage.COPY_DST | GPUTextureUsage.TEXTURE_BINDING,
+    });
+
+    const msaaTexture = device.createTexture({
+        size: [size, size],
+        sampleCount: 4,
+        format: 'bgra8unorm',
+        usage: GPUTextureUsage.RENDER_ATTACHMENT,
+    });
+    const msaaView = msaaTexture.createView();
+
+    // Probe compute shader that reports textureDimensions(view) and texel (0, 0).
+    const probeModule = device.createShaderModule({
+        code: `
+            @group(0) @binding(0) var t : texture_2d<f32>;
+            @group(0) @binding(1) var<storage, read_write> out : array<u32, 6>;
+            @compute @workgroup_size(1) fn main() {
+                let dims = textureDimensions(t);
+                let px = textureLoad(t, vec2i(0, 0), 0);
+                out[0] = dims.x;
+                out[1] = dims.y;
+                out[2] = u32(round(px.r * 255.0));
+                out[3] = u32(round(px.g * 255.0));
+                out[4] = u32(round(px.b * 255.0));
+                out[5] = u32(round(px.a * 255.0));
+            }
+        `,
+    });
+    const probePipeline = device.createComputePipeline({
+        layout: 'auto',
+        compute: { module: probeModule, entryPoint: 'main' },
+    });
+
+    const probeBuffer = device.createBuffer({
+        size: 24,
+        usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_SRC,
+    });
+    const probeReadback = device.createBuffer({
+        size: 24,
+        usage: GPUBufferUsage.COPY_DST | GPUBufferUsage.MAP_READ,
+    });
+    const canvasReadback = device.createBuffer({
+        size: 256,
+        usage: GPUBufferUsage.COPY_DST | GPUBufferUsage.MAP_READ,
+    });
+
+    // Prime three render buffers with a marker color, let each expire, then call createView()
+    // on the expired texture (which used to cache a 1x1 placeholder view).
+    const marker = new Uint8Array(size * size * 4);
+    for (let i = 0; i < marker.length; i += 4) {
+        marker[i + 0] = 17;
+        marker[i + 1] = 34;
+        marker[i + 2] = 51;
+        marker[i + 3] = 255;
+    }
+
+    for (let frame = 0; frame < 3; ++frame) {
+        const tex = context.getCurrentTexture();
+        device.queue.writeTexture({ texture: tex }, marker, { bytesPerRow: size * 4, rowsPerImage: size }, [size, size, 1]);
+        await nextTask();
+        // Now tex is expired/destroyed; calling createView() must not poison it with a 1x1 placeholder.
+        tex.createView();
+    }
+
+    window.allFramesHadFullDimensions = true;
+    window.allFramesMatchedClearColor = true;
+    window.hadValidationError = false;
+
+    for (let frame = 0; frame < 6; ++frame) {
+        device.pushErrorScope('validation');
+        const clearG = 100 + frame * 20;
+        const tex = context.getCurrentTexture();
+        const view = tex.createView();
+
+        const encoder = device.createCommandEncoder();
+        const pass = encoder.beginRenderPass({
+            colorAttachments: [{
+                view: msaaView,
+                resolveTarget: view,
+                loadOp: 'clear',
+                storeOp: 'discard',
+                clearValue: { r: 0, g: clearG / 255, b: 0, a: 1 },
+            }],
+        });
+        pass.end();
+
+        encoder.copyTextureToBuffer({ texture: tex }, { buffer: canvasReadback, bytesPerRow: 256, rowsPerImage: 1 }, [1, 1, 1]);
+
+        const bg = device.createBindGroup({
+            layout: probePipeline.getBindGroupLayout(0),
+            entries: [
+                { binding: 0, resource: view },
+                { binding: 1, resource: { buffer: probeBuffer } },
+            ],
+        });
+        const cpass = encoder.beginComputePass();
+        cpass.setPipeline(probePipeline);
+        cpass.setBindGroup(0, bg);
+        cpass.dispatchWorkgroups(1);
+        cpass.end();
+
+        encoder.copyBufferToBuffer(probeBuffer, 0, probeReadback, 0, 24);
+        device.queue.submit([encoder.finish()]);
+
+        const error = await device.popErrorScope();
+        if (error)
+            window.hadValidationError = true;
+
+        await Promise.all([
+            probeReadback.mapAsync(GPUMapMode.READ),
+            canvasReadback.mapAsync(GPUMapMode.READ),
+        ]);
+        const probe = new Uint32Array(probeReadback.getMappedRange()).slice();
+        const px = new Uint8Array(canvasReadback.getMappedRange()).slice(0, 4);
+        probeReadback.unmap();
+        canvasReadback.unmap();
+
+        if (probe[0] !== size || probe[1] !== size)
+            window.allFramesHadFullDimensions = false;
+        // bgra8unorm pixel: B=0, G=clearG, R=0, A=255
+        if (px[0] !== 0 || Math.abs(px[1] - clearG) > 1 || px[2] !== 0 || px[3] !== 255)
+            window.allFramesMatchedClearColor = false;
+
+        await nextTask();
+    }
+
+    // Also verify resolving into a destroyed non-canvas texture is rejected at submit time without
+    // passing a mismatched 1x1 placeholder resolve texture to Metal.
+    const destroyedTexture = device.createTexture({
+        size: [size, size],
+        format: 'bgra8unorm',
+        usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.COPY_SRC,
+    });
+    destroyedTexture.destroy();
+    device.pushErrorScope('validation');
+    {
+        const encoder = device.createCommandEncoder();
+        encoder.beginRenderPass({
+            colorAttachments: [{
+                view: msaaView,
+                resolveTarget: destroyedTexture.createView(),
+                loadOp: 'clear',
+                storeOp: 'discard',
+                clearValue: { r: 0, g: 1, b: 0, a: 1 },
+            }],
+        }).end();
+        device.queue.submit([encoder.finish()]);
+    }
+    window.destroyedResolveRejected = !!(await device.popErrorScope());
+
+    shouldBeFalse('hadValidationError');
+    shouldBeTrue('allFramesHadFullDimensions');
+    shouldBeTrue('allFramesMatchedClearColor');
+    shouldBeTrue('destroyedResolveRejected');
+    finishJSTest();
+}
+
+main().catch((e) => {
+    testFailed(String(e));
+    finishJSTest();
+});
+</script>

@@ -1282,11 +1282,21 @@ extension WebGPU.Metal.CommandEncoder {
                         return WebGPU.Metal.RenderPassEncoder.createInvalid(self, m_device.ptr(), "resolve target is invalid")
                     }
 
-                    mtlAttachment.resolveTexture = resolveTexture
-                    mtlAttachment.resolveLevel = 0
-                    mtlAttachment.resolveSlice = 0
-                    mtlAttachment.resolveDepthPlane = 0
-                    if resolveTarget.width() != texture.width() || resolveTarget.height() != texture.height() {
+                    if !resolveTarget.isDestroyed()
+                        || (resolveTexture.width == mtlTexture.width && resolveTexture.height == mtlTexture.height)
+                    {
+                        mtlAttachment.resolveTexture = resolveTexture
+                        mtlAttachment.resolveLevel = 0
+                        mtlAttachment.resolveSlice = 0
+                        mtlAttachment.resolveDepthPlane = 0
+                    } else {
+                        mtlAttachment.storeAction = storeAction(storeOp: attachment.storeOp)
+                    }
+                    if resolveTarget.width() != texture.width()
+                        || resolveTarget.height() != texture.height()
+                        || (!textureIsDestroyed && !resolveTarget.isDestroyed()
+                            && (resolveTexture.width != mtlTexture.width || resolveTexture.height != mtlTexture.height))
+                    {
                         return WebGPU.Metal.RenderPassEncoder.createInvalid(self, m_device.ptr(), "resolve target dimensions are invalid")
                     }
                 }

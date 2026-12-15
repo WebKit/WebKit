@@ -967,11 +967,14 @@ RefPtr<WebGPU::RenderPassEncoder> CommandEncoder::beginRenderPass(const WebGPU::
             if (mtlTexture.sampleCount == 1 || resolveTexture.sampleCount != 1 || isMultisampleTexture(resolveTexture) || !isMultisampleTexture(mtlTexture) || !isRenderableTextureView(resolveTarget, attachment.loadOp, attachment.storeOp) || mtlTexture.pixelFormat != resolveTexture.pixelFormat || !Texture::supportsResolve(resolveTarget.format(), m_device))
                 return RenderPassEncoder::createInvalid(*this, m_device, @"resolve target is invalid");
 
-            mtlAttachment.resolveTexture = resolveTexture;
-            mtlAttachment.resolveLevel = 0;
-            mtlAttachment.resolveSlice = 0;
-            mtlAttachment.resolveDepthPlane = 0;
-            if (resolveTarget.width() != texture.width() || resolveTarget.height() != texture.height())
+            if (!resolveTarget.isDestroyed() || (resolveTexture.width == mtlTexture.width && resolveTexture.height == mtlTexture.height)) {
+                mtlAttachment.resolveTexture = resolveTexture;
+                mtlAttachment.resolveLevel = 0;
+                mtlAttachment.resolveSlice = 0;
+                mtlAttachment.resolveDepthPlane = 0;
+            } else
+                mtlAttachment.storeAction = storeAction(attachment.storeOp);
+            if (resolveTarget.width() != texture.width() || resolveTarget.height() != texture.height() || (!textureIsDestroyed && !resolveTarget.isDestroyed() && (resolveTexture.width != mtlTexture.width || resolveTexture.height != mtlTexture.height)))
                 return RenderPassEncoder::createInvalid(*this, m_device, [NSString stringWithFormat:@"resolve target dimensions (%u x %u) don't match expected dimensions (%u x %u)", resolveTarget.width(), resolveTarget.height(), texture.width(), texture.height()]);
         }
 

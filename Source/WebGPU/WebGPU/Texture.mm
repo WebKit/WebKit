@@ -3307,7 +3307,7 @@ RefPtr<WebGPU::TextureView> Texture::createView(const std::optional<WebGPU::Text
     if (m_usage.contains(WebGPU::TextureUsage::RenderAttachment))
         renderExtent = computeRenderExtent({ m_width, m_height, m_depthOrArrayLayers }, descriptor->baseMipLevel);
 
-    if (m_destroyed)
+    if (m_destroyed && !m_canvasBacking)
         return TextureView::create(device->placeholderTexture(descriptor->format), nil, *descriptor, renderExtent, *this, device.get());
 
     auto levels = NSMakeRange(descriptor->baseMipLevel, descriptor->mipLevelCount);
