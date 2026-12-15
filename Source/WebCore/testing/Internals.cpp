@@ -6902,7 +6902,7 @@ void Internals::queueMicroTask(int testNumber)
     if (!document)
         return;
 
-    protect(document->eventLoop())->queueMicrotask(document->vm(), [document, testNumber]() {
+    document->queueMicrotask([document, testNumber] {
         document->addConsoleMessage(MessageSource::JS, MessageLevel::Debug, makeString("MicroTask #"_s, testNumber, " has run."_s));
     });
 }
@@ -7405,8 +7405,7 @@ ExceptionOr<void> Internals::queueTaskToQueueMicrotask(Document& document, const
 
     ScriptExecutionContext& context = document; // This avoids unnecessarily exporting Document::eventLoop.
     context.queueTask(*source, [movedCallback = WTF::move(callback), protectedDocument = Ref { document }] mutable {
-        ScriptExecutionContext& context = protectedDocument.get();
-        protect(context.eventLoop())->queueMicrotask(context.vm(), [callback = WTF::move(movedCallback)] {
+        protectedDocument->queueMicrotask([callback = WTF::move(movedCallback)] {
             callback->invoke();
         });
     });

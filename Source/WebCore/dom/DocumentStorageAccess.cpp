@@ -28,12 +28,10 @@
 
 #include "Chrome.h"
 #include "ChromeClient.h"
-#include "DocumentEventLoop.h"
 #include "DocumentPage.h"
 #include "DocumentQuirks.h"
 #include "DocumentSecurityOrigin.h"
 #include "DocumentView.h"
-#include "EventLoop.h"
 #include "FrameDestructionObserverInlines.h"
 #include "FrameInlines.h"
 #include "FrameLoader.h"
@@ -261,7 +259,7 @@ void DocumentStorageAccess::requestStorageAccess(Ref<DeferredPromise>&& promiseM
 
         Ref document = protectedThis->m_document.get();
         if (shouldPreserveUserGesture) {
-            protect(document->eventLoop())->queueMicrotask(document->vm(), [weakThis] {
+            document->queueMicrotask([weakThis] {
                 if (RefPtr protectedThis = weakThis.get())
                     protectedThis->enableTemporaryTimeUserGesture();
             });
@@ -286,7 +284,7 @@ void DocumentStorageAccess::requestStorageAccess(Ref<DeferredPromise>&& promiseM
         }
 
         if (shouldPreserveUserGesture) {
-            protect(document->eventLoop())->queueMicrotask(document->vm(), [weakThis] {
+            document->queueMicrotask([weakThis] {
                 if (RefPtr protectedThis = weakThis.get())
                     protectedThis->consumeTemporaryTimeUserGesture();
             });
@@ -364,7 +362,7 @@ void DocumentStorageAccess::requestStorageAccessQuirk(RegistrableDomain&& reques
         bool shouldPreserveUserGesture = result.wasGranted == StorageAccessWasGranted::Yes || result.promptWasShown == StorageAccessPromptWasShown::No;
 
         if (shouldPreserveUserGesture) {
-            protect(document->eventLoop())->queueMicrotask(document->vm(), [weakThis] {
+            document->queueMicrotask([weakThis] {
                 if (RefPtr protectedThis = weakThis.get())
                     protectedThis->enableTemporaryTimeUserGesture();
             });
@@ -382,7 +380,7 @@ void DocumentStorageAccess::requestStorageAccessQuirk(RegistrableDomain&& reques
         }
 
         if (shouldPreserveUserGesture) {
-            protect(document->eventLoop())->queueMicrotask(document->vm(), [weakThis] {
+            document->queueMicrotask([weakThis] {
                 if (RefPtr protectedThis = weakThis.get())
                     protectedThis->consumeTemporaryTimeUserGesture();
             });

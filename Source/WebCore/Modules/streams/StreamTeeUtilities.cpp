@@ -28,7 +28,6 @@
 #include "StreamTeeUtilities.h"
 
 #include "ContextDestructionObserverInlines.h"
-#include "EventLoop.h"
 #include "JSDOMConvertBufferSource.h"
 #include "JSDOMPromise.h"
 #include "JSDOMPromiseDeferred.h"
@@ -166,7 +165,7 @@ public:
             return;
 
         auto& globalObject = *downcast<JSDOMGlobalObject>(context->globalObject());
-        protect(context->eventLoop())->queueMicrotask(globalObject.vm(), [task = WTF::move(task), value = JSC::Strong<JSC::Unknown> { globalObject.vm(), value }] {
+        context->queueMicrotask([task = WTF::move(task), value = JSC::Strong<JSC::Unknown> { globalObject.vm(), value }] {
             task(value.get());
         });
     }

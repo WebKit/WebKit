@@ -35,6 +35,10 @@
 #include "DOMMatrix2DInit.h"
 #include "DOMPointInit.h"
 #include "EventLoop.h"
+#include "GPUCanvasContext.h"
+#include "GPUComputePipeline.h"
+#include "GPUDevice.h"
+#include "GPURenderPipeline.h"
 #include "HTMLCanvasElement.h"
 #include "HTMLImageElement.h"
 #include "HTMLVideoElement.h"
@@ -932,7 +936,7 @@ void InspectorCanvasAgent::scheduleRecordingCanvasFrame(InspectorCanvas& inspect
     // Only enqueue one microtask for all actively recording canvases.
     if (m_recordingCanvasIdentifiers.isEmpty()) {
         if (RefPtr scriptExecutionContext = inspectorCanvas.scriptExecutionContext()) {
-            protect(scriptExecutionContext->eventLoop())->queueMicrotask(scriptExecutionContext->vm(), [weakThis = WeakPtr { *this }] {
+            scriptExecutionContext->queueMicrotask([weakThis = WeakPtr { *this }] {
                 if (!weakThis)
                     return;
 

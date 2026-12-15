@@ -31,7 +31,6 @@
 #include "CallbackResult.h"
 #include "CommonVM.h"
 #include "DOMFormData.h"
-#include "DocumentEventLoop.h"
 #include "DocumentLoader.h"
 #include "DocumentPage.h"
 #include "DocumentSecurityOrigin.h"
@@ -1181,7 +1180,7 @@ private:
 
         // Step 3 / 6.1 Queue a microtask to perform successSteps given « ».
         if (!m_totalPromises) {
-            protect(document.eventLoop())->queueMicrotask(document.vm(), [protectThis = Ref { *this }]() {
+            document.queueMicrotask([protectThis = Ref { *this }] {
                 protectThis->resolve();
             });
         }
@@ -1305,7 +1304,7 @@ std::optional<NavigateEventDispatchResult> Navigation::handleSameDocumentNavigat
         // so the committed promise reactions must run before navigatesuccess.
         // https://html.spec.whatwg.org/multipage/nav-history-apis.html#inner-navigate-event-firing-algorithm
         if (navigationType == NavigationNavigationType::Traverse)
-            protect(document->eventLoop())->queueMicrotask(document->vm(), WTF::move(dispatchSuccess));
+            document->queueMicrotask(WTF::move(dispatchSuccess));
         else
             dispatchSuccess();
     };

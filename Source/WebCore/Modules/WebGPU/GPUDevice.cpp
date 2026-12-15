@@ -991,7 +991,7 @@ void GPUDevice::eventListenersDidChange()
     if (!context)
         return;
     m_willStopListeningForUncapturedErrors = true;
-    protect(context->eventLoop())->queueMicrotask(context->vm(), [weakThis = WeakPtr { *this }] {
+    context->queueMicrotask([weakThis = WeakPtr { *this }] {
         if (RefPtr protectedThis = weakThis)
             protectedThis->stopListeningForUncapturedErrorsIfUnused();
     });

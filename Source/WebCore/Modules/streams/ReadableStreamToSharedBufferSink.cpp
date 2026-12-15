@@ -29,7 +29,6 @@
 #include "ContextDestructionObserverInlines.h"
 
 #include "DOMException.h"
-#include "EventLoop.h"
 #include "ExceptionOr.h"
 #include "JSDOMConvertBufferSource.h"
 #include "JSDOMGlobalObject.h"
@@ -161,7 +160,7 @@ void ReadableStreamToSharedBufferSink::scheduleKeepReading()
     if (!context)
         return;
 
-    protect(context->eventLoop())->queueMicrotask(context->vm(), [weakThis = WeakPtr { *this }] {
+    context->queueMicrotask([weakThis = WeakPtr { *this }] {
         if (RefPtr protectedThis = weakThis)
             protectedThis->keepReading();
     });

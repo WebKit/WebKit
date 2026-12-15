@@ -29,7 +29,6 @@
 #include "EXTDisjointTimerQueryWebGL2.h"
 
 #include "ContextDestructionObserverInlines.h"
-#include "EventLoop.h"
 #include "ScriptExecutionContext.h"
 #include "ScriptExecutionContextInlines.h"
 #include <wtf/TZoneMallocInlines.h>
@@ -75,7 +74,7 @@ void EXTDisjointTimerQueryWebGL2::queryCounterEXT(ScriptExecutionContext& script
     protect(context->graphicsContextGL())->queryCounterEXT(query.object(), target);
 
     // A query's result must not be made available until control has returned to the user agent's main loop.
-    protect(scriptExecutionContext.eventLoop())->queueMicrotask(scriptExecutionContext.vm(), [query = protect(query)] {
+    scriptExecutionContext.queueMicrotask([query = protect(query)] {
         query->makeResultAvailable();
     });
 }

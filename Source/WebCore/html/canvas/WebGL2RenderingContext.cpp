@@ -45,7 +45,6 @@
 #include "EXTTextureFilterAnisotropic.h"
 #include "EXTTextureMirrorClampToEdge.h"
 #include "EXTTextureNorm16.h"
-#include "EventLoop.h"
 #include "HTMLCanvasElement.h"
 #include "HTMLImageElement.h"
 #include "HTMLVideoElement.h"
@@ -1853,7 +1852,7 @@ void WebGL2RenderingContext::endQuery(ScriptExecutionContext& scriptExecutionCon
     protect(graphicsContextGL())->endQuery(target);
 
     // A query's result must not be made available until control has returned to the user agent's main loop.
-    protect(scriptExecutionContext.eventLoop())->queueMicrotask(scriptExecutionContext.vm(), [query = m_activeQueries[*activeQueryKey].releaseNonNull()] {
+    scriptExecutionContext.queueMicrotask([query = m_activeQueries[*activeQueryKey].releaseNonNull()] {
         query->makeResultAvailable();
     });
 }

@@ -2927,7 +2927,7 @@ void HTMLSelectElement::queueSelectedContentUpdate()
 
     m_hasQueuedSelectedContentUpdate = true;
     Ref document = this->document();
-    protect(document->eventLoop())->queueMicrotask(document->vm(), [weakThis = WeakPtr<HTMLSelectElement, WeakPtrImplWithEventTargetData> { *this }] {
+    document->queueMicrotask([weakThis = WeakPtr<HTMLSelectElement, WeakPtrImplWithEventTargetData> { *this }] {
         if (RefPtr select = weakThis)
             select->performPendingSelectedContentUpdate();
     });

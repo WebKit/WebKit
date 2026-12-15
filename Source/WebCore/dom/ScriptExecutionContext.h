@@ -298,6 +298,7 @@ public:
     // https://html.spec.whatwg.org/multipage/webappapis.html#queue-a-task
     // Must be called on the context's thread; use postTask() to reach this context from another thread.
     WEBCORE_EXPORT void queueTask(TaskSource, Function<void()>&&);
+    WEBCORE_EXPORT void queueMicrotask(Function<void()>&&);
 
     template<typename... Arguments>
     inline void postCrossThreadTask(Arguments&&...);
