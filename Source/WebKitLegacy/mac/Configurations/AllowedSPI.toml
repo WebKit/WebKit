@@ -106,6 +106,7 @@ selectors = [
 [[not-web-essential]]
 request = "rdar://194851661"
 classes = [
+    "LSAppLink",
     "NSCalendarDate",
     "_LSOpenConfiguration",
 ]

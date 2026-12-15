@@ -56,11 +56,9 @@ requires = ["!HAVE_LINK_PRESENTATION_CHANGE_FOR_RADAR_115801517"]
 
 [[legacy]]
 classes = [
-    "LSBundleProxy",
 ]
 selectors = [
     { name = "_htmlDocumentFragmentString:documentAttributes:subresources:", class = "?" },
-    { name = "bundleProxyWithAuditToken:error:", class = "?" },
 ]
 symbols = [
     "CTFontCreateForCharactersWithLanguageAndOption",

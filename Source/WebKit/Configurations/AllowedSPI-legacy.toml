@@ -54,18 +54,12 @@ symbols = [
 
 [[legacy]]
 classes = [
-    "LSApplicationWorkspace",
     "SecKeyProxy",
-    "LSAppLink",
-    "LSBundleProxy",
     ]
 selectors = [
     { name = "createIdentityFromEndpoint:error:", class = "?" },
-    { name = "defaultWorkspace", class = "?" },
     { name = "initWithIdentity:", class = "?" },
     { name = "isSystemFont", class = "?" },
-    { name = "targetApplicationProxy", class = "?" },
-    { name = "bundleProxyWithAuditToken:error:", class = "?" },
     ]
 symbols = [
     "SecAccessControlCopyData",
@@ -81,9 +75,3 @@ symbols = [
     "SecTrustSerialize",
     "SecTrustSetClientAuditToken",
 ]
-
-[[legacy]]
-selectors = [
-    { name = "openApplicationWithBundleID:", class = "?" },
-]
-requires = ["USE_APPLE_INTERNAL_SDK"]
