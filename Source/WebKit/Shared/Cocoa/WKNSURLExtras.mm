@@ -32,7 +32,7 @@
 
 + (instancetype)_web_URLWithWTFString:(const String&)string
 {
-    URL url { URL { }, string.impl() };
+    URL url { URL { }, string };
     return url.createNSURL().autorelease();
 }
 

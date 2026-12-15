@@ -203,8 +203,8 @@ private:
             completionHandler(quota);
         });
 
-        URL mainFrameURL { topOrigin.toString().impl() };
-        URL frameURL { frameOrigin.toString().impl() };
+        URL mainFrameURL { topOrigin.toString() };
+        URL frameURL { frameOrigin.toString() };
 
         [m_delegate.get() requestStorageSpace:mainFrameURL.createNSURL().get() frameOrigin:frameURL.createNSURL().get() quota:quota currentSize:currentSize spaceRequired:spaceRequired decisionHandler:decisionHandler.get()];
     }
@@ -245,7 +245,7 @@ private:
             callback(RefPtr { newWebView._page.get() }.get());
         });
 
-        RetainPtr nsURL = URL { url.impl() }.createNSURL();
+        RetainPtr nsURL = URL { url }.createNSURL();
         auto apiOrigin = API::SecurityOrigin::create(serviceWorkerOrigin);
         [m_delegate.get() websiteDataStore:m_dataStore.get().get() openWindow:nsURL.get() fromServiceWorkerOrigin:protect(wrapper(apiOrigin.get())).get() completionHandler:completionHandler.get()];
     }
@@ -276,7 +276,7 @@ private:
         RetainPtr permissions = [m_delegate.get() notificationPermissionsForWebsiteDataStore:m_dataStore.get().get()];
         for (NSString *key in permissions.get()) {
             RetainPtr<NSNumber> value = permissions.get()[key];
-            auto originString = WebCore::SecurityOriginData::fromURL(URL(StringImpl::create(key))).toString();
+            auto originString = WebCore::SecurityOriginData::fromURL(URL(key)).toString();
             if (originString.isEmpty()) {
                 RELEASE_LOG(Push, "[WKWebsiteDataStoreDelegate notificationPermissionsForWebsiteDataStore:] returned a URL string that could not be parsed into a security origin. Skipping.");
                 continue;
@@ -350,8 +350,8 @@ private:
             completionHandler(result);
         });
 
-        URL mainFrameURL { topOrigin.toString().impl() };
-        URL frameURL { frameOrigin.toString().impl() };
+        URL mainFrameURL { topOrigin.toString() };
+        URL frameURL { frameOrigin.toString() };
 
         [m_delegate.get() requestBackgroundFetchPermission:mainFrameURL.createNSURL().get() frameOrigin:frameURL.createNSURL().get() decisionHandler:decisionHandler.get()];
     }

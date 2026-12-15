@@ -340,7 +340,7 @@ std::expected<RedirectAction, std::error_code> RedirectAction::parse(const JSON:
     }
 
     if (auto urlString = redirect->getString("url"_s); !!urlString) {
-        URL url { urlString.impl() };
+        URL url { urlString };
         if (!url.isValid())
             return makeUnexpected(ContentExtensionError::JSONRedirectURLInvalid);
         if (url.protocolIsJavaScript())
@@ -423,7 +423,7 @@ void RedirectAction::modifyURL(URL& originalURL, const URL& extensionBaseURL)
     }, [&] (const URLTransformAction& action) {
         action.applyToURL(originalURL);
     }, [&] (const URLAction& action) {
-        originalURL = URL { action.url.impl() };
+        originalURL = URL { action.url };
     }), action);
 }
 
@@ -491,7 +491,7 @@ void RedirectAction::RegexSubstitutionAction::applyToURL(URL& url) const
     for (size_t i = 0; i < std::min<size_t>(10, resultLength); i++)
         substitution = makeStringByReplacingAll(substitution, makeString('\\', i), valueToWTFString(getArrayValue(result, i)));
 
-    URL replacementURL(substitution.impl());
+    URL replacementURL(substitution);
     if (replacementURL.isValid())
         url = WTF::move(replacementURL);
 }
@@ -786,13 +786,13 @@ void RedirectAction::URLTransformAction::QueryTransform::applyToURL(URL& url) co
         }
 
         auto& key = nameAndValue->key;
-        if (isEmpty(key)) {
+        if (key.isEmpty()) {
             ASSERT_NOT_REACHED();
             continue;
         }
 
         // Removal takes precedence over replacement.
-        if (keysToRemove.contains(key.get())) {
+        if (keysToRemove.contains(key)) {
             modifiedQuery = true;
             continue;
         }
@@ -800,7 +800,7 @@ void RedirectAction::URLTransformAction::QueryTransform::applyToURL(URL& url) co
         if (!transformedQuery.isEmpty())
             transformedQuery.append('&');
 
-        if (auto iterator = keysToReplace.find(key.get()); iterator != keysToReplace.end()) {
+        if (auto iterator = keysToReplace.find(key); iterator != keysToReplace.end()) {
             modifiedQuery = true;
             transformedQuery.append(key, '=', iterator->value);
             continue;

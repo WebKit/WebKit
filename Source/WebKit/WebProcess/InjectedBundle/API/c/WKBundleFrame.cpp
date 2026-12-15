@@ -157,7 +157,7 @@ WKStringRef WKBundleFrameCopyLayerTreeAsText(WKBundleFrameRef frameRef)
 
 bool WKBundleFrameAllowsFollowingLink(WKBundleFrameRef frameRef, WKURLRef urlRef)
 {
-    return protect(WebKit::toImpl(frameRef))->allowsFollowingLink(URL { WebKit::toWTFString(urlRef).impl() });
+    return protect(WebKit::toImpl(frameRef))->allowsFollowingLink(URL { WebKit::toWTFString(urlRef) });
 }
 
 bool WKBundleFrameHandlesPageScaleGesture(WKBundleFrameRef)
@@ -203,12 +203,12 @@ bool WKBundleFrameGetDocumentBackgroundColor(WKBundleFrameRef frameRef, double* 
 
 WKStringRef WKBundleFrameCopySuggestedFilenameForResourceWithURL(WKBundleFrameRef frameRef, WKURLRef urlRef)
 {
-    return WebKit::toCopiedAPI(protect(WebKit::toImpl(frameRef))->suggestedFilenameForResourceWithURL(URL { WebKit::toWTFString(urlRef).impl() }));
+    return WebKit::toCopiedAPI(protect(WebKit::toImpl(frameRef))->suggestedFilenameForResourceWithURL(URL { WebKit::toWTFString(urlRef) }));
 }
 
 WKStringRef WKBundleFrameCopyMIMETypeForResourceWithURL(WKBundleFrameRef frameRef, WKURLRef urlRef)
 {
-    return WebKit::toCopiedAPI(protect(WebKit::toImpl(frameRef))->mimeTypeForResourceWithURL(URL { WebKit::toWTFString(urlRef).impl() }));
+    return WebKit::toCopiedAPI(protect(WebKit::toImpl(frameRef))->mimeTypeForResourceWithURL(URL { WebKit::toWTFString(urlRef) }));
 }
 
 bool WKBundleFrameContainsAnyFormElements(WKBundleFrameRef frameRef)

@@ -1088,7 +1088,7 @@ Inspector::Protocol::ErrorStringOr<void> InspectorNetworkAgent::interceptWithReq
 
     ResourceRequest request = loader->request();
     if (!url.isNull())
-        request.setURL(URL({ }, url.impl()));
+        request.setURL(URL({ }, url));
     if (!method.isNull())
         request.setHTTPMethod(method);
     if (headers) {

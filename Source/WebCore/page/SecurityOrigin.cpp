@@ -205,7 +205,7 @@ Ref<SecurityOrigin> SecurityOrigin::createForBlobURL(const URL& url)
     if (auto origin = getCachedOrigin(url))
         return origin.releaseNonNull();
 
-    URL pathURL { url.path().toString().impl() };
+    URL pathURL { url.path().toString() };
     if (isSafelistedBlobProtocol(pathURL))
         return adoptRef(*new SecurityOrigin(pathURL));
 
@@ -569,12 +569,12 @@ bool serializedOriginsMatch(const SecurityOrigin* origin1, const SecurityOrigin*
 
 Ref<SecurityOrigin> SecurityOrigin::createFromString(const String& originString)
 {
-    return SecurityOrigin::create(URL { originString.impl() });
+    return SecurityOrigin::create(URL { originString });
 }
 
 Ref<SecurityOrigin> SecurityOrigin::create(const String& protocol, const String& host, std::optional<uint16_t> port)
 {
-    auto origin = create(URL { makeString(protocol, "://"_s, host, '/').releaseImpl() });
+    auto origin = create(URL { makeString(protocol, "://"_s, host, '/') });
     if (port && !WTF::isDefaultPortForProtocol(*port, protocol))
         origin->m_data.setPort(port);
     return origin;

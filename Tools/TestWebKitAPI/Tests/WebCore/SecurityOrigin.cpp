@@ -76,8 +76,8 @@ TEST_F(SecurityOriginTest, SecurityOriginConstructors)
     auto o2 = SecurityOrigin::create("http"_s, "example.com"_s, std::optional<uint16_t>());
     auto o3 = SecurityOrigin::createFromString("http://example.com"_s);
     auto o4 = SecurityOrigin::createFromString("http://example.com:80"_s);
-    auto o5 = SecurityOrigin::create(URL { "http://example.com"_s });
-    auto o6 = SecurityOrigin::create(URL { "http://example.com:80"_s });
+    auto o5 = SecurityOrigin::create(URL { "http://example.com"_str });
+    auto o6 = SecurityOrigin::create(URL { "http://example.com:80"_str });
     auto o7 = SecurityOrigin::createFromString("http://example.com:81"_s);
     auto o8 = SecurityOrigin::createFromString("unrecognized://host"_s);
 #if PLATFORM(COCOA)
@@ -172,10 +172,10 @@ TEST_F(SecurityOriginTest, SecurityOriginConstructors)
 
 TEST_F(SecurityOriginTest, SecurityOriginFileBasedConstructors)
 {
-    auto tempFileOrigin = SecurityOrigin::create(URL { makeString("file:///"_s, tempFilePath()).releaseImpl() });
-    auto spaceContainingOrigin = SecurityOrigin::create(URL { makeString("file:///"_s, spaceContainingFilePath()).releaseImpl() });
-    auto bangContainingOrigin = SecurityOrigin::create(URL { makeString("file:///"_s, bangContainingFilePath()).releaseImpl() });
-    auto quoteContainingOrigin = SecurityOrigin::create(URL { makeString("file:///"_s, quoteContainingFilePath()).releaseImpl() });
+    auto tempFileOrigin = SecurityOrigin::create(URL { makeString("file:///"_s, tempFilePath()) });
+    auto spaceContainingOrigin = SecurityOrigin::create(URL { makeString("file:///"_s, spaceContainingFilePath()) });
+    auto bangContainingOrigin = SecurityOrigin::create(URL { makeString("file:///"_s, bangContainingFilePath()) });
+    auto quoteContainingOrigin = SecurityOrigin::create(URL { makeString("file:///"_s, quoteContainingFilePath()) });
     
     EXPECT_EQ(String("file"_s), tempFileOrigin->protocol());
     EXPECT_EQ(String("file"_s), spaceContainingOrigin->protocol());
@@ -198,7 +198,7 @@ TEST_F(SecurityOriginTest, SecurityOriginFileBasedConstructors)
 TEST_F(SecurityOriginTest, IsPotentiallyTrustworthy)
 {
     // Potentially Trustworthy
-    EXPECT_TRUE(SecurityOrigin::create(URL { makeString("file:///"_s, tempFilePath()).releaseImpl() })->isPotentiallyTrustworthy());
+    EXPECT_TRUE(SecurityOrigin::create(URL { makeString("file:///"_s, tempFilePath()) })->isPotentiallyTrustworthy());
     EXPECT_TRUE(SecurityOrigin::createFromString("blob:http://127.0.0.1/3D45F36F-C126-493A-A8AA-457FA495247B"_s)->isPotentiallyTrustworthy());
     EXPECT_TRUE(SecurityOrigin::createFromString("blob:http://localhost/3D45F36F-C126-493A-A8AA-457FA495247B"_s)->isPotentiallyTrustworthy());
     EXPECT_TRUE(SecurityOrigin::createFromString("blob:http://[::1]/3D45F36F-C126-493A-A8AA-457FA495247B"_s)->isPotentiallyTrustworthy());
@@ -245,7 +245,7 @@ TEST_F(SecurityOriginTest, IsPotentiallyTrustworthy)
 
 TEST_F(SecurityOriginTest, IsRegistrableDomainSuffix)
 {
-    auto exampleOrigin = SecurityOrigin::create(URL { "http://www.example.com"_s });
+    auto exampleOrigin = SecurityOrigin::create(URL { "http://www.example.com"_str });
     EXPECT_TRUE(exampleOrigin->isMatchingRegistrableDomainSuffix("example.com"_s));
     EXPECT_TRUE(exampleOrigin->isMatchingRegistrableDomainSuffix("www.example.com"_s));
     EXPECT_TRUE(exampleOrigin->isMatchingRegistrableDomainSuffix("www.EXAMple.com"_s));
@@ -256,7 +256,7 @@ TEST_F(SecurityOriginTest, IsRegistrableDomainSuffix)
     EXPECT_FALSE(exampleOrigin->isMatchingRegistrableDomainSuffix("example.com."_s));
     EXPECT_FALSE(exampleOrigin->isMatchingRegistrableDomainSuffix("com"_s));
 
-    auto exampleDotOrigin = SecurityOrigin::create(URL { "http://www.example.com."_s });
+    auto exampleDotOrigin = SecurityOrigin::create(URL { "http://www.example.com."_str });
     EXPECT_TRUE(exampleDotOrigin->isMatchingRegistrableDomainSuffix("example.com."_s));
     EXPECT_TRUE(exampleDotOrigin->isMatchingRegistrableDomainSuffix("www.example.com."_s));
     EXPECT_FALSE(exampleDotOrigin->isMatchingRegistrableDomainSuffix(emptyString()));
@@ -266,11 +266,11 @@ TEST_F(SecurityOriginTest, IsRegistrableDomainSuffix)
     EXPECT_FALSE(exampleDotOrigin->isMatchingRegistrableDomainSuffix("example.com"_s));
     EXPECT_FALSE(exampleDotOrigin->isMatchingRegistrableDomainSuffix("com"_s));
 
-    auto ipOrigin = SecurityOrigin::create(URL { "http://127.0.0.1"_s });
+    auto ipOrigin = SecurityOrigin::create(URL { "http://127.0.0.1"_str });
     EXPECT_TRUE(ipOrigin->isMatchingRegistrableDomainSuffix("127.0.0.1"_s, true));
     EXPECT_FALSE(ipOrigin->isMatchingRegistrableDomainSuffix("127.0.0.2"_s, true));
 
-    auto comOrigin = SecurityOrigin::create(URL { "http://com"_s });
+    auto comOrigin = SecurityOrigin::create(URL { "http://com"_str });
     EXPECT_TRUE(comOrigin->isMatchingRegistrableDomainSuffix("com"_s));
 }
 
@@ -278,7 +278,7 @@ TEST_F(SecurityOriginTest, SecurityOriginHash)
 {
     auto o1 = SecurityOrigin::create("http"_s, "example.com"_s, std::nullopt);
     auto o2 = SecurityOrigin::create("http"_s, "example.com"_s, std::optional<uint16_t>(80));
-    auto o3 = SecurityOrigin::create(URL { makeString("file:///"_s, tempFilePath()).releaseImpl() });
+    auto o3 = SecurityOrigin::create(URL { makeString("file:///"_s, tempFilePath()) });
     auto o4 = SecurityOrigin::createOpaque();
     auto o5 = SecurityOrigin::createOpaque();
 
@@ -308,7 +308,7 @@ TEST_F(SecurityOriginTest, SecurityOriginHash)
 
 TEST_F(SecurityOriginTest, IsSecureBlobURL)
 {
-    EXPECT_TRUE(SecurityOrigin::isSecure(URL { "blob:"_s }));
+    EXPECT_TRUE(SecurityOrigin::isSecure(URL { "blob:"_str }));
 }
 
 } // namespace TestWebKitAPI

@@ -321,7 +321,7 @@ void CallFrame::dump(PrintStream& out) const
         if (!source.isEmpty()) {
             out.print(" at ");
 
-            URL url = URL(source.impl());
+            URL url = URL(source);
             if (url.hasPath())
                 out.print(url.lastPathComponent());
             else

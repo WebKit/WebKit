@@ -75,7 +75,7 @@ static ExceptionOr<URLPatternInit> processInit(URLPatternInit&& init, BaseURLStr
     URL baseURL;
 
     if  (!init.baseURL.isNull()) {
-        baseURL = URL(init.baseURL.impl());
+        baseURL = URL(init.baseURL);
 
         if (!baseURL.isValid())
             return Exception { ExceptionCode::TypeError, "Invalid baseURL."_s };
@@ -458,12 +458,12 @@ ExceptionOr<std::optional<URLPatternResult>> URLPattern::match(Variant<URL, URLP
         }, [&](const String& value) -> ExceptionOr<bool> {
             URL baseURL;
             if (!baseURLString.isNull()) {
-                baseURL = URL { baseURLString.impl() };
+                baseURL = URL { baseURLString };
                 if (!baseURL.isValid())
                     return true;
                 result.inputs.append(baseURLString);
             }
-            URL url { baseURL, value.impl() };
+            URL url { baseURL, value };
             if (!url.isValid())
                 return true;
 

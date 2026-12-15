@@ -92,7 +92,7 @@ const String& SourceProvider::sourceURLStripped()
         return m_sourceURLStripped;
     if (!m_sourceURLStripped.isNull()) [[likely]]
         return m_sourceURLStripped;
-    m_sourceURLStripped = URL(m_sourceURL.impl()).strippedForUseAsReport();
+    m_sourceURLStripped = URL(m_sourceURL).strippedForUseAsReport();
     return m_sourceURLStripped;
 }
 
@@ -113,7 +113,7 @@ UTF8CString SourceProvider::sourceCodeDumpFilePath(const UTF8CString& dumpDirect
         if (urlString.startsWith('/'))
             return urlString;
         if (urlString.startsWith("file://"_s))
-            return URL(urlString.impl()).fileSystemPath();
+            return URL(urlString).fileSystemPath();
         return { };
     };
 

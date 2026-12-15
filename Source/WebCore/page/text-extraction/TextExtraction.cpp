@@ -1133,7 +1133,7 @@ static inline Variant<SkipExtraction, ItemData, URL, Editable> extractItemData(N
                 auto originString = frameOrigin->toString();
                 String shortenedOrigin;
                 if (!isSameOriginAsParent && !originString.isEmpty())
-                    shortenedOrigin = shortenedURLString(URL { originString.impl() });
+                    shortenedOrigin = shortenedURLString(URL { originString });
                 return { IFrameData {
                     .origin = WTF::move(originString),
                     .shortenedOrigin = WTF::move(shortenedOrigin),

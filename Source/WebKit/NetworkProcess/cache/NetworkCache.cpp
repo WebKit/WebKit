@@ -832,7 +832,7 @@ std::optional<URL> Cache::TraversalRecord::url() const
 
     std::optional<URL> url;
     if (*recordType == RecordType::CompressionDictionary)
-        url = URL { record.key.identifier().impl() };
+        url = URL { record.key.identifier() };
     else
         url = Entry::decodeStorageRecordResponseURL(record);
 
@@ -1091,7 +1091,7 @@ void Cache::deleteData(const Vector<WebCore::SecurityOriginData>& origins, Compl
 
     Vector<NetworkCache::Key> keysToDelete;
     for (auto& key : pendingKeys({ RecordType::Resource, RecordType::CompressionDictionary })) {
-        if (matches(URL { key.identifier().impl() }))
+        if (matches(URL { key.identifier() }))
             keysToDelete.append(key);
     }
 
@@ -1123,7 +1123,7 @@ void Cache::deleteDataForRegistrableDomains(const Vector<WebCore::RegistrableDom
     Vector<NetworkCache::Key> keysToDelete;
     HashSet<WebCore::RegistrableDomain> domainsDeleted;
     for (auto& key : pendingKeys({ RecordType::Resource, RecordType::CompressionDictionary })) {
-        if (auto domain = matchingDomain(URL { key.identifier().impl() })) {
+        if (auto domain = matchingDomain(URL { key.identifier() })) {
             keysToDelete.append(key);
             domainsDeleted.add(WTF::move(*domain));
         }

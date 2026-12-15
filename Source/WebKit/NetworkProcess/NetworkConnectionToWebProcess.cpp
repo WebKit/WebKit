@@ -1624,7 +1624,7 @@ void NetworkConnectionToWebProcess::writeBlobsToTemporaryFilesForIndexedDB(const
 
     Vector<Ref<BlobDataFileReference>> fileReferences;
     for (auto& url : borrow(blobURLs))
-        fileReferences.appendVector(session->blobRegistry().filesInBlob({ { }, url.impl() }));
+        fileReferences.appendVector(session->blobRegistry().filesInBlob({ { }, url }));
 
     for (auto& file : borrow(fileReferences))
         file->prepareForFileAccess();

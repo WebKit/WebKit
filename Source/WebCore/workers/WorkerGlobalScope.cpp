@@ -222,7 +222,7 @@ URL WorkerGlobalScope::parseURL(const String& url) const
     if (url.isNull())
         return URL();
     // Always use UTF-8 in Workers.
-    return URL(m_url, url.impl());
+    return URL(m_url, url);
 }
 
 String WorkerGlobalScope::userAgent(const URL&) const

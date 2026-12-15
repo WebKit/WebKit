@@ -165,7 +165,7 @@ void ContentFilter::ContentFilterCallbackAggregator::didReceivePlatformContentFi
         return;
     }
 
-    URL url { urlString.impl() };
+    URL url { urlString };
     if (url.isValid())
         m_request.setURL(WTF::move(url));
 }

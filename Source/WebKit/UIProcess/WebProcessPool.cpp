@@ -2572,7 +2572,7 @@ void WebProcessPool::processForNavigation(WebPageProxy& page, WebFrameProxy& fra
         // Only allow the target back/forward item to influence process selection when the navigation is within the same site.
         // Compare two Sites rather than using Site::matches(): matches() derives the registrable domain from
         // URL::host(), which is empty for a blob URL, so a blob-URL item would not even match itself.
-        if (RefPtr targetItem = navigation.targetItem(); targetItem && frame.isMainFrame() && Site { URL { targetItem->url().impl() } } == site) {
+        if (RefPtr targetItem = navigation.targetItem(); targetItem && frame.isMainFrame() && Site { URL { targetItem->url() } } == site) {
             if (RefPtr suspendedPage = targetItem->suspendedPage()) {
                 Ref process = suspendedPage->process();
                 if (process->state() != AuxiliaryProcessProxy::State::Terminated && browsingContextGroup.canUseProcessForNavigation(process, dataStore, lockdownMode, enhancedSecurity)) {
@@ -2736,7 +2736,7 @@ std::tuple<Ref<WebProcessProxy>, RefPtr<SuspendedPageProxy>, ASCIILiteral> WebPr
         // Otherwise the targeted process might get some undeserved first party privileges.
         // Compare two Sites rather than using Site::matches(): matches() derives the registrable domain from
         // URL::host(), which is empty for a blob URL, so a blob-URL item would not even match itself.
-        if (Site { URL { targetItem->url().impl() } } != targetSite)
+        if (Site { URL { targetItem->url() } } != targetSite)
             return std::nullopt;
 
         if (CheckedPtr suspendedPage = targetItem->suspendedPage()) {

@@ -42,7 +42,7 @@ URL wellKnownURL(StringView host, StringView path)
     if (host.isEmpty() || !path.startsWith('/'))
         return { };
 
-    URL url { makeString("https://"_s, host, path).releaseImpl() };
+    URL url { makeString("https://"_s, host, path) };
     if (!url.isValid() || !url.protocolIs("https"_s))
         return { };
 
@@ -114,7 +114,7 @@ static void forEachValidOrigin(JSON::Array& candidates, const WellKnownOriginLis
         if (!candidateString)
             continue;
 
-        URL url { candidateString.impl() };
+        URL url { candidateString };
         if (!url.isValid())
             continue;
 

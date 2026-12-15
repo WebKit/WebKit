@@ -935,7 +935,7 @@ void DocumentLoader::stopLoadingAfterXFrameOptionsOrContentSecurityPolicyDenied(
 
 static URL microsoftTeamsRedirectURL()
 {
-    return URL { "https://www.microsoft.com/en-us/microsoft-365/microsoft-teams/"_s };
+    return URL { "https://www.microsoft.com/en-us/microsoft-365/microsoft-teams/"_str };
 }
 
 bool DocumentLoader::shouldClearContentSecurityPolicyForResponse(const ResourceResponse& response) const

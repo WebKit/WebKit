@@ -146,7 +146,7 @@ Ref<TabCapturePicker> DisplayCaptureSessionManager::startTabPicker(WebPageProxy&
 
 Ref<TabCapturePicker> DisplayCaptureSessionManager::showTabPickerForTesting(WebPageProxy& requestingPage, CompletionHandler<void(RefPtr<WebPageProxy>&&)>&& callback)
 {
-    return startTabPicker(requestingPage, WebCore::SecurityOriginData::fromURL(URL { requestingPage.currentURL().impl() }), WTF::move(callback));
+    return startTabPicker(requestingPage, WebCore::SecurityOriginData::fromURL(URL { requestingPage.currentURL() }), WTF::move(callback));
 }
 
 void DisplayCaptureSessionManager::startTabCapture(UserMediaPermissionRequestProxy& request, WebPageProxy& capturedPage, CompletionHandler<void(std::optional<WebCore::CaptureDevice>)>&& completionHandler)

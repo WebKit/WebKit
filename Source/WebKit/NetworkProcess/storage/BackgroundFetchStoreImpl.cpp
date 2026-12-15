@@ -391,7 +391,7 @@ void BackgroundFetchStoreImpl::fetchInformationFromFilename(const String& filena
             return;
         }
 
-        ServiceWorkerRegistrationKey key { SecurityOriginData { information->origin.topOrigin }, URL { { }, information->identifier.first.impl() } };
+        ServiceWorkerRegistrationKey key { SecurityOriginData { information->origin.topOrigin }, URL { { }, information->identifier.first } };
         callback(key, information->identifier.second);
     });
 }

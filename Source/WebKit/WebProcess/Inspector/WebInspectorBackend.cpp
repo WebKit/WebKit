@@ -633,7 +633,7 @@ void WebInspectorBackend::searchInFrameResource(WebCore::FrameIdentifier frameID
         return;
     }
 
-    URL parsedURL({ }, url.impl());
+    URL parsedURL({ }, url);
 
     String content;
     bool success = false;
@@ -1000,7 +1000,7 @@ void WebInspectorBackend::getFrameResourceContent(WebCore::FrameIdentifier frame
     // primitives, the same way searchInFrameResource() does above. Runs on the main thread (same
     // dispatch as getFrameResourceData) because it touches Document / CachedResourceLoader /
     // DocumentLoader.
-    URL parsedURL({ }, url.impl());
+    URL parsedURL({ }, url);
     URL loaderURL = loader->url();
 
     String content;

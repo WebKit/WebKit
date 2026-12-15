@@ -387,7 +387,7 @@ TEST(RETAIN_PTR_TEST_NAME, URLBridgeCast)
     RetainPtr<NSURL> nsURL;
     uintptr_t nsURLPtr;
     @autoreleasepool {
-        URL url("https://www.webkit.org"_s);
+        URL url("https://www.webkit.org"_str);
         nsURL = url.createNSURL().get();
         nsURLPtr = reinterpret_cast<uintptr_t>(nsURL.get());
     }

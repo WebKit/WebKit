@@ -301,7 +301,7 @@ URL WebExtensionDeclarativeNetRequestSQLiteStore::databaseURL()
 
     ASSERT(!directory().isEmpty());
 
-    return URL(URL { makeString(directory().string(), "/"_s).releaseImpl() }, databaseName.impl());
+    return URL(URL { makeString(directory().string(), "/"_s) }, databaseName);
 }
 
 DatabaseResult WebExtensionDeclarativeNetRequestSQLiteStore::createFreshDatabaseSchema()

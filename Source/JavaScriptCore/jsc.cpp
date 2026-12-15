@@ -1114,7 +1114,7 @@ static URL absoluteFileURL(const String& fileName)
     if (!directoryName.isValid())
         return URL::fileURLWithFileSystemPath(fileName);
 
-    return URL(directoryName, fileName.impl());
+    return URL(directoryName, fileName);
 }
 
 JSPromise* GlobalObject::moduleLoaderImportModule(JSGlobalObject* globalObject, JSModuleLoader*, JSString* moduleNameValue, RefPtr<ScriptFetchParameters> fetchParams, const SourceOrigin& sourceOrigin, bool deferred)
@@ -1174,7 +1174,7 @@ Identifier GlobalObject::moduleLoaderResolve(JSGlobalObject* globalObject, JSMod
             return { };
         }
 
-        auto resolvedURL = specifierIsAbsolute ? URL::fileURLWithFileSystemPath(specifier) : URL(directoryURL, specifier.impl());
+        auto resolvedURL = specifierIsAbsolute ? URL::fileURLWithFileSystemPath(specifier) : URL(directoryURL, specifier);
         if (!resolvedURL.isValid()) {
             throwException(globalObject, scope, createError(globalObject, makeString("Resolved module url is not valid: "_s, protect(resolvedURL.string()))));
             return { };
@@ -1495,7 +1495,7 @@ JSPromise* GlobalObject::moduleLoaderFetch(JSGlobalObject* globalObject, JSModul
     String moduleKey = key.toWTFString(globalObject);
     RETURN_IF_EXCEPTION(scope, promise->rejectWithCaughtException(vm, scope));
 
-    URL moduleURL({ }, moduleKey.impl());
+    URL moduleURL({ }, moduleKey);
     ASSERT(moduleURL.protocolIsFile());
     // Strip the URI from our key so Errors print canonical system paths.
     moduleKey = moduleURL.fileSystemPath();
@@ -2128,7 +2128,7 @@ static URL computeFilePath(VM& vm, JSGlobalObject* globalObject, CallFrame* call
 
     URL path;
     if (callerRelative) {
-        path = URL(callFrame->callerSourceOrigin(vm).url(), fileName.impl());
+        path = URL(callFrame->callerSourceOrigin(vm).url(), fileName);
         if (!path.protocolIsFile()) {
             throwException(globalObject, scope, createURIError(globalObject, makeString("caller relative URL path is not a local file: "_s, protect(path.string()))));
             return URL();
@@ -2191,7 +2191,7 @@ JSC_DEFINE_HOST_FUNCTION(functionWorkerImportScripts, (JSGlobalObject* globalObj
     for (unsigned i = 0; i < callFrame->argumentCount(); ++i) {
         String urlString = callFrame->uncheckedArgument(i).toWTFString(globalObject);
         RETURN_IF_EXCEPTION(scope, { });
-        URL url(base, urlString.impl());
+        URL url(base, urlString);
         if (!url.protocolIsFile())
             return throwVMError(globalObject, scope, createURIError(globalObject, makeString("importScripts URL is not a local file: "_s, protect(url.string()))));
         urls.append(WTF::move(url));
@@ -2758,7 +2758,7 @@ JSC_DEFINE_HOST_FUNCTION(functionDollarAgentStart, (JSGlobalObject* globalObject
             [&](VM&, GlobalObject* globalObject, bool& success) {
                 NakedPtr<Exception> evaluationException;
                 JSValue result;
-                result = evaluate(globalObject, jscSource(sourceCode, SourceOrigin(URL({ }, workerPath.impl()))), JSValue(), evaluationException);
+                result = evaluate(globalObject, jscSource(sourceCode, SourceOrigin(URL({ }, workerPath))), JSValue(), evaluationException);
                 if (evaluationException)
                     result = evaluationException->value();
                 checkException(globalObject, true, evaluationException, result, commandLine, success);
@@ -2862,7 +2862,7 @@ void startWorkerThread(JSGlobalObject* globalObject, WorkerScript&& script, Ref<
             sourceURL = WTF::move(script.callerURL);
         },
         [&](ScriptPath& scriptPath) {
-            sourceURL = URL(script.callerURL, scriptPath.path.impl());
+            sourceURL = URL(script.callerURL, scriptPath.path);
             if (!sourceURL.protocolIsFile())
                 sourceURL = absoluteFileURL(scriptPath.path);
             // Check here so that a bad path is a synchronous throw, but leave `source` null and

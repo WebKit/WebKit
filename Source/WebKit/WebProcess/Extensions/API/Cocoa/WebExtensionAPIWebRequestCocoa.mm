@@ -174,8 +174,8 @@ static NSString *toWebAPI(const WebCore::FormData& formData, const String& conte
                 auto dataString = String::fromUTF8(borrow(*data)->span());
 
                 for (auto& pair : URLParser::parseURLEncodedForm(dataString)) {
-                    RetainPtr key = createNSString(pair.key);
-                    RetainPtr value = createNSString(pair.value);
+                    RetainPtr key = pair.key.createNSString();
+                    RetainPtr value = pair.value.createNSString();
 
                     NSMutableArray *array = formDataDictionary[key.get()];
                     if (!array) {

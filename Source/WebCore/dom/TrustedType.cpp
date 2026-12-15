@@ -302,7 +302,7 @@ ExceptionOr<String> requireTrustedTypesForPreNavigationCheckPasses(ScriptExecuti
     else if (!std::holds_alternative<std::monostate>(convertedScriptSource)) {
         auto stringifiedConvertedScriptSource = WTF::visit(TrustedTypeVisitor { }, convertedScriptSource);
 
-        auto newURL = URL(makeString("javascript:"_s, stringifiedConvertedScriptSource).releaseImpl());
+        auto newURL = URL(makeString("javascript:"_s, stringifiedConvertedScriptSource));
 
         if (newURL.isValid())
             return String(newURL.string());

@@ -1134,7 +1134,7 @@ String Internals::blobInternalURL(const Blob& blob)
 
 void Internals::isBlobInternalURLRegistered(const String& url, DOMPromiseDeferred<IDLBoolean>&& promise)
 {
-    promise.resolve(!!ThreadableBlobRegistry::blobSize(URL { url.impl() }));
+    promise.resolve(!!ThreadableBlobRegistry::blobSize(URL { url }));
 }
 
 bool Internals::isSharingStyleSheetContents(HTMLLinkElement& a, HTMLLinkElement& b)
@@ -7986,7 +7986,7 @@ void Internals::sendH2Ping(const String& url, DOMPromiseDeferred<IDLDouble>&& pr
         return;
     }
 
-    frame->loader().client().sendH2Ping(URL { url.impl() }, [promise = WTF::move(promise)](std::expected<Seconds, ResourceError>&& result) mutable {
+    frame->loader().client().sendH2Ping(URL { url }, [promise = WTF::move(promise)] (std::expected<Seconds, ResourceError>&& result) mutable {
         if (result.has_value())
             promise.resolve(result.value().value());
         else
@@ -9599,7 +9599,7 @@ bool Internals::isNetworkInterceptionConfiguredForTesting(const String& url)
     if (!document || !document->page())
         return false;
 
-    return document->page()->networkInterception().isConfiguredForURL(URL { url.impl() });
+    return document->page()->networkInterception().isConfiguredForURL(URL { url });
 }
 
 ExceptionOr<void> Internals::lowerAllFrameMemoryMonitorLimits()
@@ -9621,7 +9621,7 @@ void Internals::setTopDocumentURLForQuirks(const String& urlString)
         return;
 
     protect(document->page())->settings().setNeedsSiteSpecificQuirks(true);
-    document->quirks().setTopDocumentURLForTesting(URL { urlString.impl() });
+    document->quirks().setTopDocumentURLForTesting(URL { urlString });
 }
 
 void Internals::setSubframeURLForQuirks(const String& urlString)
@@ -9632,7 +9632,7 @@ void Internals::setSubframeURLForQuirks(const String& urlString)
 
     Ref page = *protect(document->page());
     page->settings().setNeedsSiteSpecificQuirks(true);
-    page->setQuirksSubframeURLForTesting(URL { urlString.impl() });
+    page->setQuirksSubframeURLForTesting(URL { urlString });
 }
 
 void Internals::setTopDocumentHostForQuirks(const String& host)

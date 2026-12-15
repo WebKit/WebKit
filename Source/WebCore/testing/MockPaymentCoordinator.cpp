@@ -177,7 +177,7 @@ bool MockPaymentCoordinator::showPaymentUI(const URL&, const Vector<URL>&, const
     }
 #endif
     dispatchIfShowing([page = WTF::move(page)]() {
-        protect(page->paymentCoordinator())->validateMerchant(URL { "https://webkit.org/"_s });
+        protect(page->paymentCoordinator())->validateMerchant(URL { "https://webkit.org/"_str });
     });
     return true;
 }

@@ -45,7 +45,7 @@ WTF_MAKE_TZONE_ALLOCATED_IMPL(WebExtensionSQLiteStore);
 
 WebExtensionSQLiteStore::WebExtensionSQLiteStore(const String& uniqueIdentifier, const String& directory, bool useInMemoryDatabase)
     : m_uniqueIdentifier(uniqueIdentifier)
-    , m_directory(URL(URL("file:"_s), directory.impl()))
+    , m_directory(URL(URL("file:"_s), directory))
     , m_queue(WorkQueue::create("com.apple.WebKit.WKWebExtensionSQLiteStore"_s))
     , m_useInMemoryDatabase(useInMemoryDatabase)
 {

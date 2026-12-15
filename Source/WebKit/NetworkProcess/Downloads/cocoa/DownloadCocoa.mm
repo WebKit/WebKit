@@ -156,7 +156,7 @@ auto Download::resumeInfoFromResumeData(std::span<const uint8_t> resumeData) -> 
     return {
         OptionSet<WebCore::AdvancedPrivacyProtections>::fromRaw([protections unsignedShortValue]),
         static_cast<bool>([dynamic_objc_cast<NSNumber>([dictionary objectForKey:wasPrivateRelayedResumeKey]) boolValue]),
-        URL { String { urlString.get() }.releaseImpl() }
+        URL { String { urlString.get() } }
     };
 }
 

@@ -1305,7 +1305,7 @@ void NetworkResourceLoader::startPreconnectTask(const URL& baseURL, const LinkHe
     if (!parameters().linkPreconnectEarlyHintsEnabled)
         return;
 
-    URL url(baseURL, header.url().impl());
+    URL url(baseURL, header.url());
     if (!url.isValid() || url.protocol() != "https"_s)
         return;
 
@@ -2556,7 +2556,7 @@ void NetworkResourceLoader::checkForQualifiedServerTrust(const WebCore::Resource
             continue;
         // Section 5.2(3)(a) of the same specification requires the Link header to use a relative
         // reference to the binding, so resolve it against the URL of the response.
-        URL url { response.url(), header.url().impl() };
+        URL url { response.url(), header.url() };
         if (!url.isValid())
             continue;
         if (protocolHostAndPortAreEqual(response.url(), url))

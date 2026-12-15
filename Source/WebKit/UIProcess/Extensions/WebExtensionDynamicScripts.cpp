@@ -49,7 +49,7 @@ std::optional<SourcePair> sourcePairForResource(const String& path, WebExtension
     auto scriptString = scriptStringResult.value();
     scriptString = extensionContext.localizedResourceString(scriptString, extension->resourceMIMETypeForPath(path));
 
-    return SourcePair { scriptString, { extensionContext.baseURL(), path.impl() } };
+    return SourcePair { scriptString, { extensionContext.baseURL(), path } };
 }
 
 SourcePairs getSourcePairsForParameters(const WebExtensionScriptInjectionParameters& parameters, WebExtensionContext& extensionContext)

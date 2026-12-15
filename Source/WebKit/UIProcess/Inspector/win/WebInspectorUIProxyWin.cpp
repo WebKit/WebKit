@@ -93,7 +93,7 @@ static String systemErrorMessage(DWORD errorCode)
 void WebInspectorUIProxy::showSavePanelForSingleFile(HWND parentWindow, Vector<WebCore::InspectorFrontendClient::SaveData>&& saveDatas)
 {
     // Remove custom URI schemes such as "web-inspector://" and also remove the leading "/".
-    URL url { saveDatas[0].url.impl() };
+    URL url { saveDatas[0].url };
     auto filePath = url.path().substring(1).toString().wideCharacters();
     filePath.grow(MAX_PATH);
 

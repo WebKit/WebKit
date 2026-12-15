@@ -103,7 +103,7 @@ String FrameDebuggerAgent::sourceMapURLForScript(const JSC::Debugger::Script& sc
     if (script.url.isEmpty())
         return InspectorDebuggerAgent::sourceMapURLForScript(script);
 
-    RefPtr resource = ResourceUtilities::cachedResource(protect(m_inspectedFrame).ptr(), URL({ }, script.url.impl()));
+    RefPtr resource = ResourceUtilities::cachedResource(protect(m_inspectedFrame).ptr(), URL({ }, script.url));
     if (!resource)
         return InspectorDebuggerAgent::sourceMapURLForScript(script);
 

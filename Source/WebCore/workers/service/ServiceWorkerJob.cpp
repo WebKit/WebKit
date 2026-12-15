@@ -152,7 +152,7 @@ ResourceError ServiceWorkerJob::validateServiceWorkerResponse(const ServiceWorke
         // Last part of the path is the script's filename.
         maxScopeString = path.left(path.reverseFind('/') + 1).toString();
     } else {
-        auto maxScope = URL(jobData.scriptURL, serviceWorkerAllowed.impl());
+        auto maxScope = URL(jobData.scriptURL, serviceWorkerAllowed);
         if (SecurityOrigin::create(maxScope)->isSameOriginAs(SecurityOrigin::create(jobData.scriptURL)))
             maxScopeString = maxScope.path().toString();
     }

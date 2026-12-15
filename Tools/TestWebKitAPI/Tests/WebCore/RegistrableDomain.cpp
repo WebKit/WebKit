@@ -35,25 +35,25 @@ namespace TestWebKitAPI {
 
 TEST(RegistrableDomain, StringVsURL)
 {
-    URL webkitURL { "https://webkit.org"_s };
+    URL webkitURL { "https://webkit.org"_str };
     RegistrableDomain webkitDomainFromURL { webkitURL };
     auto webkitDomainFromString = RegistrableDomain::uncheckedCreateFromRegistrableDomainString("webkit.org"_s);
 
     ASSERT_EQ(webkitDomainFromURL, webkitDomainFromString);
 
-    URL localhostURL { "https://localhost:8000"_s };
+    URL localhostURL { "https://localhost:8000"_str };
     RegistrableDomain localhostDomainFromURL { localhostURL };
     auto localhostDomainFromString = RegistrableDomain::uncheckedCreateFromRegistrableDomainString("localhost"_s);
 
     ASSERT_EQ(localhostDomainFromURL, localhostDomainFromString);
 
-    URL fileURL { "file:///some/file"_s };
+    URL fileURL { "file:///some/file"_str };
     RegistrableDomain fileDomainFromURL { fileURL };
     auto fileDomainFromString = RegistrableDomain::uncheckedCreateFromRegistrableDomainString(emptyString());
     
     ASSERT_EQ(fileDomainFromURL, fileDomainFromString);
 
-    URL blobURL { "blob:http://example.com/ABCD"_s };
+    URL blobURL { "blob:http://example.com/ABCD"_str };
     RegistrableDomain blobDomainFromURL { blobURL };
     auto blobDomainFromString = RegistrableDomain::uncheckedCreateFromRegistrableDomainString("example.com"_s);
 
@@ -62,12 +62,12 @@ TEST(RegistrableDomain, StringVsURL)
 
 TEST(RegistrableDomain, MatchesURLs)
 {
-    URL webkitURL { "https://webkit.org"_s };
-    URL webkitURLWithPath { "https://webkit.org/road/to/nowhere/"_s };
-    URL webkitSubdomainURL { "https://sub.domain.webkit.org"_s };
-    URL webkitOtherSubdomainURL { "https://sub.other.webkit.org"_s };
-    URL webkitDuplicateSubdomainURL { "https://domain.domain.webkit.org"_s };
-    URL webkitSubdomainURLWithPath { "https://sub.domain.webkit.org/road/to/nowhere/"_s };
+    URL webkitURL { "https://webkit.org"_str };
+    URL webkitURLWithPath { "https://webkit.org/road/to/nowhere/"_str };
+    URL webkitSubdomainURL { "https://sub.domain.webkit.org"_str };
+    URL webkitOtherSubdomainURL { "https://sub.other.webkit.org"_str };
+    URL webkitDuplicateSubdomainURL { "https://domain.domain.webkit.org"_str };
+    URL webkitSubdomainURLWithPath { "https://sub.domain.webkit.org/road/to/nowhere/"_str };
     RegistrableDomain webkitDomain { webkitURL };
     RegistrableDomain webkitSubdomain { webkitSubdomainURL };
 

@@ -630,7 +630,7 @@ File* HTMLAttachmentElement::file() const
 
 URL HTMLAttachmentElement::blobURL() const
 {
-    return { { }, attributeWithoutSynchronization(HTMLNames::webkitattachmentbloburlAttr).string().impl() };
+    return { { }, attributeWithoutSynchronization(HTMLNames::webkitattachmentbloburlAttr).string() };
 }
 
 void HTMLAttachmentElement::setFile(RefPtr<File>&& file, UpdateDisplayAttributes updateAttributes)

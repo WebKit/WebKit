@@ -38,9 +38,7 @@ URLSearchParams::URLSearchParams(const String& init, DOMURL* associatedURL)
 }
 
 URLSearchParams::URLSearchParams(const Vector<KeyValuePair<String, String>>& pairs)
-    : m_pairs(WTF::map(pairs, [](auto& pair) {
-        return PairType { pair.key.impl(), pair.value.impl() };
-    }))
+    : m_pairs(pairs)
 {
 }
 
@@ -67,8 +65,8 @@ ExceptionOr<Ref<URLSearchParams>> URLSearchParams::create(Variant<Vector<Vector<
 String URLSearchParams::get(const String& name) const
 {
     for (const auto& pair : m_pairs) {
-        if (equal(pair.key, name.impl()))
-            return pair.value.get();
+        if (pair.key == name)
+            return pair.value;
     }
     return String();
 }
@@ -76,7 +74,7 @@ String URLSearchParams::get(const String& name) const
 bool URLSearchParams::has(const String& name, const String& value) const
 {
     for (const auto& pair : m_pairs) {
-        if (equal(pair.key, name.impl()) && (value.isNull() || equal(pair.value, value.impl())))
+        if (pair.key == name && (value.isNull() || pair.value == value))
             return true;
     }
     return false;
@@ -91,13 +89,13 @@ void URLSearchParams::sort()
 void URLSearchParams::set(const String& name, const String& value)
 {
     for (auto& pair : m_pairs) {
-        if (!equal(pair.key, name.impl()))
+        if (pair.key != name)
             continue;
-        if (!equal(pair.value, value.impl()))
-            pair.value = value.impl();
+        if (pair.value != value)
+            pair.value = value;
         bool skippedFirstMatch = false;
         m_pairs.removeAllMatching([&] (const auto& pair) {
-            if (equal(pair.key, name.impl())) {
+            if (pair.key == name) {
                 if (skippedFirstMatch)
                     return true;
                 skippedFirstMatch = true;
@@ -107,21 +105,21 @@ void URLSearchParams::set(const String& name, const String& value)
         updateURL();
         return;
     }
-    m_pairs.append({ name.impl(), value.impl() });
+    m_pairs.append({name, value});
     updateURL();
 }
 
 void URLSearchParams::append(const String& name, const String& value)
 {
-    m_pairs.append({ name.impl(), value.impl() });
+    m_pairs.append({name, value});
     updateURL();
 }
 
 Vector<String> URLSearchParams::getAll(const String& name) const
 {
     return WTF::compactMap(m_pairs, [&](auto& pair) -> std::optional<String> {
-        if (equal(pair.key, name.impl()))
-            return pair.value.get();
+        if (pair.key == name)
+            return pair.value;
         return std::nullopt;
     });
 }
@@ -129,7 +127,7 @@ Vector<String> URLSearchParams::getAll(const String& name) const
 void URLSearchParams::remove(const String& name, const String& value)
 {
     m_pairs.removeAllMatching([&] (const auto& pair) {
-        return equal(pair.key, name.impl()) && (value.isNull() || equal(pair.value, value.impl()));
+        return pair.key == name && (value.isNull() || pair.value == value);
     });
     updateURL();
 }
@@ -159,7 +157,7 @@ std::optional<KeyValuePair<String, String>> URLSearchParams::Iterator::next()
         return std::nullopt;
 
     auto& pair = pairs[m_index++];
-    return KeyValuePair<String, String> { pair.key.get(), pair.value.get() };
+    return KeyValuePair<String, String> { pair.key, pair.value };
 }
 
 URLSearchParams::Iterator::Iterator(URLSearchParams& params)

@@ -113,7 +113,7 @@ String ModuleInformation::declaredName() const
         // LLDB normalizes "//" -> "/" in library names (FileSpec treats them as paths),
         // so we strip the URL scheme and store only "host/path" to avoid mangling.
         auto sourceURL = makeString(this->sourceURL);
-        URL url { sourceURL.impl() };
+        URL url { sourceURL };
         if (url.isValid() && !url.host().isEmpty())
             result.append(makeString(url.host(), url.path()));
         else

@@ -346,7 +346,7 @@ static void replaceRichContentWithAttachments(LocalFrame& frame, DocumentFragmen
 
         String name = image->attributeWithoutSynchronization(HTMLNames::altAttr);
         if (name.isEmpty())
-            name = URL({ }, resourceURLString.impl()).lastPathComponent().toString();
+            name = URL({ }, resourceURLString).lastPathComponent().toString();
         if (name.isEmpty())
             name = "media"_s;
 
@@ -364,7 +364,7 @@ static void replaceRichContentWithAttachments(LocalFrame& frame, DocumentFragmen
         if (!resource)
             continue;
 
-        String name = URL({ }, resourceURLString.impl()).lastPathComponent().toString();
+        String name = URL({ }, resourceURLString).lastPathComponent().toString();
         if (name.isEmpty())
             name = "file"_s;
 
@@ -382,7 +382,7 @@ static void replaceRichContentWithAttachments(LocalFrame& frame, DocumentFragmen
         if (!resource)
             continue;
 
-        String name = URL({ }, resourceURLString.impl()).lastPathComponent().toString();
+        String name = URL({ }, resourceURLString).lastPathComponent().toString();
         if (name.isEmpty())
             name = "media"_s;
 

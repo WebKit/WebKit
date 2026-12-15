@@ -374,7 +374,7 @@ static Allowlist parseAllowlist(StringView value, const SecurityOriginData& cont
             else if (equalIgnoringASCIICase(token, "'src'"_s))
                 allowedOrigins.add(targetOrigin);
             else {
-                URL url { { }, token.toString().impl() };
+                URL url { { }, token.toString() };
                 if (url.isValid()) {
                     auto origin = SecurityOriginData::fromURL(url);
                     if (!origin.isOpaque())

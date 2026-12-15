@@ -100,7 +100,7 @@ static String processAppIdExtension(const SecurityOrigin& facetId, const String&
         return facetId.toString();
 
     // Step 3. Relax the comparison to same site.
-    URL appIdURL { appId.impl() };
+    URL appIdURL { appId };
     if (!appIdURL.isValid() || facetId.protocol() != appIdURL.protocol() || (RegistrableDomain(appIdURL) != RegistrableDomain::uncheckedCreateFromHost(facetId.host()) && !needsAppIdQuirks(facetId.host(), appId)))
         return String();
     return appId;
@@ -353,7 +353,7 @@ void AuthenticatorCoordinator::discoverFromExternalSource(Document& document, Cr
     }
 
     if (options.extensions && !options.extensions->crossDeviceFallbackURL.isNull()) {
-        URL fallbackURL { options.extensions->crossDeviceFallbackURL.impl() };
+        URL fallbackURL { options.extensions->crossDeviceFallbackURL };
         if (auto error = validateCrossDeviceFallbackURL(fallbackURL)) {
             promise.reject(Exception { ExceptionCode::SecurityError, String { *error } });
             return;

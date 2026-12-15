@@ -348,7 +348,7 @@ bool BlobRegistryImpl::populateBlobsForFileWriting(const Vector<String>& blobURL
     for (auto& url : blobURLs) {
         blobsForWriting.append({ .blobURL = url.isolatedCopy(), .filePathsOrDataBuffers = { } });
 
-        RefPtr blobData = blobDataFromURL({ { }, url.impl() });
+        RefPtr blobData = blobDataFromURL({ { }, url });
         if (!blobData)
             return false;
 
@@ -445,7 +445,7 @@ void BlobRegistryImpl::addBlobData(const String& url, Ref<BlobData>&& blobData, 
 {
     if (url.isNull())
         return;
-    ASSERT(BlobURL::isInternalURL(URL { { }, url.impl() }) || topOrigin);
+    ASSERT(BlobURL::isInternalURL(URL { { }, url }) || topOrigin);
     auto addResult = m_blobs.set(url, WTF::move(blobData));
     if (!addResult.isNewEntry)
         return;

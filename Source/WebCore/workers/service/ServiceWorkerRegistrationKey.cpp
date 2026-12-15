@@ -118,11 +118,11 @@ std::optional<ServiceWorkerRegistrationKey> ServiceWorkerRegistrationKey::fromDa
     auto scheme = StringView(key).left(first);
     auto host = StringView(key).substring(first + 1, second - first - 1);
 
-    URL topOriginURL { makeString(scheme, "://"_s, host).releaseImpl() };
+    URL topOriginURL { makeString(scheme, "://"_s, host) };
     if (!topOriginURL.isValid())
         return std::nullopt;
 
-    URL scope { key.substring(third + 1).impl() };
+    URL scope { key.substring(third + 1) };
     if (!scope.isValid())
         return std::nullopt;
 

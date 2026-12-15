@@ -70,7 +70,7 @@ void WebExtensionContext::offscreenCreateDocument(const WebExtensionOffscreenDoc
         return;
     }
 
-    URL documentURL { m_baseURL, parameters.url.impl() };
+    URL documentURL { m_baseURL, parameters.url };
     if (!isURLForThisExtension(documentURL)) {
         completionHandler(toWebExtensionError(apiName, nullString(), @"url must be a resource within the extension"));
         return;

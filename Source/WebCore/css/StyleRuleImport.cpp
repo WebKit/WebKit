@@ -123,7 +123,7 @@ void StyleRuleImport::requestStyleSheet()
 
     URL absURL;
     if (!m_parentStyleSheet->baseURL().isNull())
-        absURL = URL(m_parentStyleSheet->baseURL(), m_url.specified.impl());
+        absURL = URL(m_parentStyleSheet->baseURL(), m_url.specified);
     else
         absURL = document->encodingParseURL(m_url.specified);
 

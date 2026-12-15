@@ -106,7 +106,7 @@ static bool shouldExecuteJavaScriptURLSynchronously(const URL& url)
 {
     // FIXME: Some sites rely on the javascript:'' loading synchronously, which is why we have this special case.
     // Blink has the same workaround (https://bugs.chromium.org/p/chromium/issues/detail?id=923585).
-    return equal(url.string(), "javascript:''"_s) || equal(url.string(), "javascript:\"\""_s);
+    return url == "javascript:''"_s || url == "javascript:\"\""_s;
 }
 
 PolicyChecker::PolicyChecker(LocalFrame& frame)

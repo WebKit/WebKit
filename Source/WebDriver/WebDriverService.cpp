@@ -163,7 +163,7 @@ int WebDriverService::run(int argc, char** argv)
         static constexpr auto allowOriginsArgument = "--allow-origins="_span;
         if (spanHasPrefix(arg, allowOriginsArgument)) {
             for (auto& originString : String::fromLatin1(arg.subspan(allowOriginsArgument.size())).split(',')) {
-                URL origin { originString.impl() };
+                URL origin { originString };
                 bool isOrigin = origin.isValid() && origin.protocolIsInHTTPFamily() && origin.path() == "/"_s
                     && !origin.hasQuery() && !origin.hasFragmentIdentifier() && !origin.hasCredentials();
                 if (!isOrigin) {
@@ -803,7 +803,7 @@ static std::optional<Proxy> deserializeProxy(JSON::Object& proxyObject)
         if (!autoconfigURL)
             return std::nullopt;
 
-        proxy.autoconfigURL = URL({ }, autoconfigURL.impl());
+        proxy.autoconfigURL = URL({ }, autoconfigURL);
         if (!proxy.autoconfigURL->isValid())
             return std::nullopt;
 
@@ -816,7 +816,7 @@ static std::optional<Proxy> deserializeProxy(JSON::Object& proxyObject)
             if (!ftpProxy)
                 return std::nullopt;
 
-            proxy.ftpURL = URL({ }, makeString("ftp://"_s, ftpProxy).releaseImpl());
+            proxy.ftpURL = URL({ }, makeString("ftp://"_s, ftpProxy));
             if (!proxy.ftpURL->isValid())
                 return std::nullopt;
         }
@@ -825,7 +825,7 @@ static std::optional<Proxy> deserializeProxy(JSON::Object& proxyObject)
             if (!httpProxy)
                 return std::nullopt;
 
-            proxy.httpURL = URL({ }, makeString("http://"_s, httpProxy).releaseImpl());
+            proxy.httpURL = URL({ }, makeString("http://"_s, httpProxy));
             if (!proxy.httpURL->isValid())
                 return std::nullopt;
         }
@@ -834,7 +834,7 @@ static std::optional<Proxy> deserializeProxy(JSON::Object& proxyObject)
             if (!sslProxy)
                 return std::nullopt;
 
-            proxy.httpsURL = URL({ }, makeString("https://"_s, sslProxy).releaseImpl());
+            proxy.httpsURL = URL({ }, makeString("https://"_s, sslProxy));
             if (!proxy.httpsURL->isValid())
                 return std::nullopt;
         }
@@ -843,7 +843,7 @@ static std::optional<Proxy> deserializeProxy(JSON::Object& proxyObject)
             if (!socksProxy)
                 return std::nullopt;
 
-            proxy.socksURL = URL({ }, makeString("socks://"_s, socksProxy).releaseImpl());
+            proxy.socksURL = URL({ }, makeString("socks://"_s, socksProxy));
             if (!proxy.socksURL->isValid())
                 return std::nullopt;
 
