@@ -204,6 +204,15 @@ class ImageHelper : public angle::Subject
                                      const gl::ImageIndex &index,
                                      const uint8_t *pixels,
                                      const gl::Offset &destOffset = gl::kOffsetZero);
+    // Stages an upload of the texels of `glExtents` at `destOffset` of the subresource `index`,
+    // from `buffer`, whose data has the layout `layout` and the actual format of the image. The
+    // update keeps the buffer until it is recorded.
+    void stageTextureUploadFromBuffer(ContextWgpu *contextWgpu,
+                                      const gl::ImageIndex &index,
+                                      const gl::Offset &destOffset,
+                                      const gl::Extents &glExtents,
+                                      BufferHandle buffer,
+                                      const WGPUTexelCopyBufferLayout &layout);
 
     // Stages a clear of the layers `layerIndex` to `layerIndex + layerCount - 1` of the level, or
     // of the slices in `box` of a 3D texture level. `box` covers the whole level.
@@ -451,6 +460,8 @@ class BufferHelper : public angle::NonCopyable
 
     bool canMapForRead() const;
     bool canMapForWrite() const;
+    // Whether the buffer has the usage WGPUBufferUsage_CopySrc.
+    bool canCopyFrom() const;
 
     bool isMappedForRead() const;
     bool isMappedForWrite() const;
