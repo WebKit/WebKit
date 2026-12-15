@@ -507,9 +507,10 @@ WI.CPUTimelineView = class CPUTimelineView extends WI.ProcessSampleTimelineView
         // Like the main-thread row of a process, a picked process has no usage before its first sample.
         let firstRecord = visibleRecords[0];
         if (this.selectedProcessKey && firstRecord.startTime > graphStartTime && firstRecord === this.representedObject.processRecords.get(this.selectedProcessKey)[0]) {
-            for (let time of [graphStartTime, firstRecord.timestamp])
+            let firstTimestamp = Math.min(firstRecord.timestamp, visibleEndTime);
+            for (let time of [graphStartTime, firstTimestamp])
                 dataPoints.push({time, mainThreadUsage: 0, workerThreadUsage: 0, webkitThreadUsage: 0, unknownThreadUsage: 0, usage: 0});
-            while (discontinuities.length && discontinuities[0].endTime <= firstRecord.timestamp)
+            while (discontinuities.length && discontinuities[0].endTime <= firstTimestamp)
                 discontinuities.shift();
         }
 
