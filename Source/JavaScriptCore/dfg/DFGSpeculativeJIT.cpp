@@ -12858,7 +12858,16 @@ void SpeculativeJIT::emitSwitchIntJump(SwitchData* data, GPRReg valueGPR, GPRReg
     if (!data->hasSwitchTableIndex()) {
         Vector<int64_t, 16> cases = WTF::map<16>(data->cases,
             [&](auto& myCase) -> int64_t {
-                return myCase.value.switchLookupValue(data->kind);
+                // switchLookupValue() returns a uintptr_t, which is a 32-bit unsigned value on
+                // 32-bit targets. Widening it directly to int64_t zero-extends, so negative int32
+                // keys become large positive values. BinarySwitch sorts and splits the cases
+                // using that int64 value, while BinarySwitch::Int32 emits signed branch32
+                // comparisons against Imm32(static_cast<int32_t>(value)): the sorted order and
+                // the emitted comparisons then disagree, the search tree is wrong and existing
+                // cases fall through to the default clause. Go through int32_t so the value
+                // keeps its sign on every target. SwitchChar keys (char16_t) are unaffected.
+                return static_cast<int64_t>(
+                    static_cast<int32_t>(myCase.value.switchLookupValue(data->kind)));
             });
 
         BinarySwitch binarySwitch(valueGPR, cases.span(), BinarySwitch::Int32);
