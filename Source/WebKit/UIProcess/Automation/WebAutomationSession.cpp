@@ -2595,8 +2595,49 @@ static bool fileCanBeAcceptedForUpload(const String& filename, const HashSet<Str
     return false;
 }
 
-void WebAutomationSession::handleRunOpenPanel(const WebPageProxy& page, const WebFrameProxy&, const API::OpenPanelParameters& parameters, WebOpenPanelResultListenerProxy& resultListener)
+void WebAutomationSession::handleRunOpenPanel(const WebPageProxy& page, const WebFrameProxy& frame, const API::OpenPanelParameters& parameters, WebOpenPanelResultListenerProxy& resultListener)
 {
+#if ENABLE(WEBDRIVER_BIDI)
+    // https://w3c.github.io/webdriver-bidi/#event-input-fileDialogOpened
+    // Automation never shows a file chooser: it is cancelled, or answered with files staged by
+    // setFilesToSelectForFileUpload, whatever the "file" user prompt handler says.
+    // FIXME: <https://webkit.org/b/336090> The request should stay pending when that handler is "ignore" or there is none.
+    //
+    // Staged files mean that a classic Element Send Keys command is uploading, which opens no dialog, so there is no event.
+    // The frame has to belong to the process that sent the request, so that a process can't report a dialog for a frame of another site.
+    auto subscriptionScope = bidiSubscriptionScopeForFrame(frame);
+    if (RefPtr process = resultListener.process(); process && process == &frame.process() && m_filesToSelectForFileUpload.isEmpty() && m_bidiProcessor->eventIsEnabled(BidiEventNames::Input::FileDialogOpened, subscriptionScope)) {
+        // Only the web process can make a shared ID for the element. Ask the process that is waiting for the answer
+        // to the request, before that answer is sent below, so that it still knows which element is waiting for it.
+        // FIXME: <https://webkit.org/b/336091> The event waits for this reply, so it is late when the web process
+        // is busy, for example in an alert() that follows the click(). The web process could send the handle with the
+        // request instead, if it knew that a session is subscribed to the event.
+        process->sendWithAsyncReply(Messages::WebAutomationSessionProxy::NodeHandleForActiveFileChooser { page.webPageIDInProcess(*process), frame.frameID() }, [weakThis = WeakPtr { *this }, subscriptionScope = WTF::move(subscriptionScope), frameID = frame.frameID(), context = effectiveHandleForWebFrameProxy(frame), userContext = m_bidiProcessor->browserAgent().userContextForPage(page), multiple = parameters.allowMultipleFiles()](std::optional<String>&& nodeHandle) {
+            // No reply means the message was cancelled, for example because the web process is gone.
+            RefPtr protectedThis = weakThis;
+            if (!protectedThis || !nodeHandle)
+                return;
+
+            // The frame may have been removed while the web process answered, and then the client was already told that its context is gone.
+            RefPtr frame = WebFrameProxy::webFrame(frameID);
+            if (!frame || !frame->page())
+                return;
+
+            protectedThis->m_bidiProcessor->emitEventIfEnabled(BidiEventNames::Input::FileDialogOpened, subscriptionScope, [&] {
+                // An empty handle means the web process no longer has an element to report for the request.
+                RefPtr<JSON::Object> element;
+                if (!nodeHandle->isEmpty()) {
+                    element = JSON::Object::create();
+                    element->setString("sharedId"_s, *nodeHandle);
+                }
+                protectedThis->m_bidiProcessor->inputDomainNotifier().fileDialogOpened(context, userContext, WTF::move(element), multiple);
+            });
+        });
+    }
+#else
+    UNUSED_PARAM(frame);
+#endif
+
     String browsingContextHandle = handleForWebPageProxy(page);
     if (!m_filesToSelectForFileUpload.size()) {
         resultListener.cancel();

@@ -32,11 +32,13 @@
 #include <WebCore/IntRect.h>
 #include <wtf/Platform.h>
 #include <wtf/RefCounted.h>
+#include <wtf/RefPtr.h>
 #include <wtf/Vector.h>
 #include <wtf/text/WTFString.h>
 
 namespace WebCore {
 
+class Element;
 class Icon;
 
 enum class MediaCaptureType : uint8_t {
@@ -72,6 +74,7 @@ public:
 
     virtual void filesChosen(const Vector<FileChooserFileInfo>&, const String& displayString = { }, Icon* = nullptr) = 0;
     virtual void fileChoosingCancelled() = 0;
+    virtual RefPtr<Element> fileChooserElement() const = 0;
 };
 
 class FileChooser : public RefCounted<FileChooser> {
@@ -94,6 +97,9 @@ public:
     void chooseFiles(const Vector<FileChooserFileInfo>& files);
 
     const FileChooserSettings& settings() const LIFETIME_BOUND { return m_settings; }
+
+    // The element that asked for the chooser, if there is one and it is still waiting.
+    WEBCORE_EXPORT RefPtr<Element> element() const;
 
 private:
     FileChooser(FileChooserClient&, const FileChooserSettings&);

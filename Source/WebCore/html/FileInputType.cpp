@@ -449,6 +449,11 @@ void FileInputType::fileChoosingCancelled()
     protect(element())->dispatchCancelEvent();
 }
 
+RefPtr<Element> FileInputType::fileChooserElement() const
+{
+    return element();
+}
+
 void FileInputType::didCreateFileList(Ref<FileList>&& fileList, RefPtr<Icon>&& icon)
 {
     Ref protectedThis { *this };
