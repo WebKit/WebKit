@@ -278,7 +278,7 @@ static std::optional<CSS::SepiaFunction> consumeFilterSepia(CSSParserTokenRange&
     return CSS::SepiaFunction { .parameters = { CSS::Sepia::Parameter { WTF::move(*parsedValue) } } };
 }
 
-static std::optional<CSS::FilterValueList> consumeUnresolvedFilterValueList(CSSParserTokenRange& range, CSS::PropertyParserState& state)
+std::optional<CSS::FilterValueList> consumeUnresolvedFilterValueList(CSSParserTokenRange& range, CSS::PropertyParserState& state)
 {
     // <filter-value-list> = [ <filter-function> | <url> ]+
     // <filter-function> = <blur()> | <brightness()> | <contrast()> | <drop-shadow()> | <grayscale()> | <hue-rotate()> | <invert()> | <opacity()> | <sepia()> | <saturate()>
@@ -352,7 +352,7 @@ static std::optional<CSS::FilterValueList> consumeUnresolvedFilterValueList(CSSP
     return { WTF::move(list) };
 }
 
-std::optional<CSS::Filter> consumeUnresolvedFilter(CSSParserTokenRange& range, CSS::PropertyParserState& state)
+static std::optional<CSS::Filter> consumeUnresolvedFilter(CSSParserTokenRange& range, CSS::PropertyParserState& state)
 {
     if (range.peek().id() == CSSValueID::None) {
         range.consumeIncludingWhitespace();

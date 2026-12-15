@@ -1373,12 +1373,10 @@ static RefPtr<CSSValue> consumeFilterImage(CSSParserTokenRange& args, CSS::Prope
     auto imageValue = consumeImage(args, state);
     if (!imageValue || !consumeCommaIncludingWhitespace(args))
         return nullptr;
-    if (args.peek().id() == CSSValueID::None)
+    auto filterValueList = consumeUnresolvedFilterValueList(args, state);
+    if (!filterValueList)
         return nullptr;
-    auto filter = consumeUnresolvedFilter(args, state);
-    if (!filter)
-        return nullptr;
-    return CSSFilterImageValue::create(imageValue.releaseNonNull(), WTF::move(*filter));
+    return CSSFilterImageValue::create(imageValue.releaseNonNull(), CSS::Filter { WTF::move(*filterValueList) });
 }
 
 // MARK: <paint()>

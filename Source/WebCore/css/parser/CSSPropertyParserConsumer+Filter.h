@@ -30,10 +30,13 @@
 
 namespace WebCore {
 
+template<typename, size_t> struct SpaceSeparatedVector;
+
 namespace CSS {
 struct AppleColorFilter;
-struct Filter;
+struct FilterValue;
 struct PropertyParserState;
+using FilterValueList = SpaceSeparatedVector<FilterValue, 0>;
 }
 
 namespace Style {
@@ -57,8 +60,8 @@ RefPtr<CSSValue> consumeFilter(CSSParserTokenRange&, CSS::PropertyParserState&);
 // MARK: <'-apple-color-filter'> consuming (CSSValue)
 RefPtr<CSSValue> consumeAppleColorFilter(CSSParserTokenRange&, CSS::PropertyParserState&);
 
-// MARK: <'filter'> consuming (unresolved)
-std::optional<CSS::Filter> consumeUnresolvedFilter(CSSParserTokenRange&, CSS::PropertyParserState&);
+// MARK: <filter-value-list> consuming (unresolved)
+std::optional<CSS::FilterValueList> consumeUnresolvedFilterValueList(CSSParserTokenRange&, CSS::PropertyParserState&);
 
 // MARK: <'apple-color-filter'> consuming (unresolved)
 std::optional<CSS::AppleColorFilter> consumeUnresolvedAppleColorFilter(CSSParserTokenRange&, CSS::PropertyParserState&);

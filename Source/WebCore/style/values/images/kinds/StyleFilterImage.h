@@ -40,7 +40,7 @@ namespace Style {
 class FilterImage final : public GeneratedImage, private WrappingImageClient<FilterImage> {
     WTF_DEPRECATED_MAKE_FAST_ALLOCATED(FilterImage);
 public:
-    static Ref<FilterImage> create(RefPtr<Image> image, Filter filter)
+    static Ref<FilterImage> create(Ref<Image>&& image, Filter&& filter)
     {
         return adoptRef(*new FilterImage(WTF::move(image), WTF::move(filter)));
     }
@@ -54,11 +54,11 @@ public:
     bool equals(const FilterImage&) const;
     bool equalInputImages(const FilterImage&) const;
 
-    RefPtr<Image> inputImage() const { return m_image; }
+    Image& inputImage() const LIFETIME_BOUND { return m_image; }
     const Filter& filter() const LIFETIME_BOUND { return m_filter; }
 
 private:
-    explicit FilterImage(RefPtr<Image>&&, Filter&&);
+    explicit FilterImage(Ref<Image>&&, Filter&&);
 
     Ref<CSSValue> computedStyleValue(const Style::ComputedStyle&) const final;
     Ref<DeprecatedCSSOMValue> computedStyleDeprecatedCSSOMValue(CSSValuePool&, const Style::ComputedStyle&, CSSStyleDeclaration&) const final;
@@ -92,7 +92,7 @@ private:
 
     RefPtr<ImageBuffer> resolvedImage(const RenderElement&, const FloatSize&, const GraphicsContext& destinationContext, bool isForFirstLine) const;
 
-    const RefPtr<Image> m_image;
+    const Ref<Image> m_image;
     Filter m_filter;
     bool m_isClientOfInput { false };
 };

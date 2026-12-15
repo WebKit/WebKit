@@ -40,9 +40,9 @@ class Image;
 
 class CSSFilterImageValue final : public CSSValue {
 public:
-    static Ref<CSSFilterImageValue> create(Ref<CSSValue>&& imageValueOrNone, CSS::Filter&& filter)
+    static Ref<CSSFilterImageValue> create(Ref<CSSValue>&& image, CSS::Filter&& filter)
     {
-        return adoptRef(*new CSSFilterImageValue(WTF::move(imageValueOrNone), WTF::move(filter)));
+        return adoptRef(*new CSSFilterImageValue(WTF::move(image), WTF::move(filter)));
     }
     ~CSSFilterImageValue();
 
@@ -55,9 +55,9 @@ public:
     RefPtr<Style::Image> createStyleImage(const Style::BuilderState&) const;
 
 private:
-    explicit CSSFilterImageValue(Ref<CSSValue>&& imageValueOrNone, CSS::Filter&&);
+    explicit CSSFilterImageValue(Ref<CSSValue>&& image, CSS::Filter&&);
 
-    const Ref<CSSValue> m_imageValueOrNone;
+    const Ref<CSSValue> m_image;
     CSS::Filter m_filter;
 };
 

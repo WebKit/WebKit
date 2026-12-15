@@ -90,7 +90,7 @@ static ImageWrapper crossfadeBlend(Ref<CachedImage>&& fromImage, Ref<CachedImage
     return ImageWrapper { CrossfadeImage::create(CrossfadeFunction { .parameters = { .components = WTF::move(components) } }) };
 }
 
-static ImageWrapper filterBlend(RefPtr<Image> inputImage, const Filter& from, const Filter& to, const Style::ComputedStyle& fromStyle, const Style::ComputedStyle& toStyle, const BlendingContext& context)
+static ImageWrapper filterBlend(Ref<Image>&& inputImage, const Filter& from, const Filter& to, const Style::ComputedStyle& fromStyle, const Style::ComputedStyle& toStyle, const BlendingContext& context)
 {
     return ImageWrapper { FilterImage::create(WTF::move(inputImage), blend(from, to, fromStyle, toStyle, context)) };
 }
@@ -134,12 +134,12 @@ auto Blending<ImageWrapper>::blend(const ImageWrapper& a, const ImageWrapper& b,
         RefPtr aFilterInputImage = dynamicDowncast<CachedImage>(aFilter->inputImage());
 
         if (aFilterInputImage && bCachedImage->equals(*aFilterInputImage))
-            return filterBlend(WTF::move(aFilterInputImage), aFilter->filter(), Filter { CSS::Keyword::None { } }, aStyle, bStyle, context);
+            return filterBlend(aFilterInputImage.releaseNonNull(), aFilter->filter(), Filter { CSS::Keyword::None { } }, aStyle, bStyle, context);
     } else if (auto [aCachedImage, bFilter] = std::tuple { RefPtr { dynamicDowncast<CachedImage>(aSelected) }, RefPtr { dynamicDowncast<FilterImage>(bSelected) } }; aCachedImage && bFilter) {
         RefPtr bFilterInputImage = dynamicDowncast<CachedImage>(bFilter->inputImage());
 
         if (bFilterInputImage && aCachedImage->equals(*bFilterInputImage))
-            return filterBlend(WTF::move(bFilterInputImage), Filter { CSS::Keyword::None { } }, bFilter->filter(), aStyle, bStyle, context);
+            return filterBlend(bFilterInputImage.releaseNonNull(), Filter { CSS::Keyword::None { } }, bFilter->filter(), aStyle, bStyle, context);
     }
 
     RefPtr aCachedImage = dynamicDowncast<CachedImage>(aSelected);

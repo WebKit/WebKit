@@ -36,9 +36,9 @@
 
 namespace WebCore {
 
-CSSFilterImageValue::CSSFilterImageValue(Ref<CSSValue>&& imageValueOrNone, CSS::Filter&& filter)
+CSSFilterImageValue::CSSFilterImageValue(Ref<CSSValue>&& image, CSS::Filter&& filter)
     : CSSValue { ClassType::FilterImage }
-    , m_imageValueOrNone { WTF::move(imageValueOrNone) }
+    , m_image { WTF::move(image) }
     , m_filter { WTF::move(filter) }
 {
 }
@@ -52,17 +52,17 @@ bool CSSFilterImageValue::equals(const CSSFilterImageValue& other) const
 
 bool CSSFilterImageValue::equalInputImages(const CSSFilterImageValue& other) const
 {
-    return compareCSSValue(m_imageValueOrNone, other.m_imageValueOrNone);
+    return compareCSSValue(m_image, other.m_image);
 }
 
 String CSSFilterImageValue::customCSSText(const CSS::SerializationContext& context) const
 {
-    return makeString("filter("_s, m_imageValueOrNone->cssText(context), ", "_s, CSS::serializationForCSS(context, m_filter), ')');
+    return makeString("filter("_s, m_image->cssText(context), ", "_s, CSS::serializationForCSS(context, m_filter), ')');
 }
 
 IterationStatus CSSFilterImageValue::customVisitChildren(NOESCAPE const Function<IterationStatus(CSSValue&)>& func) const
 {
-    if (func(m_imageValueOrNone.get()) == IterationStatus::Done)
+    if (func(m_image.get()) == IterationStatus::Done)
         return IterationStatus::Done;
     if (CSS::visitCSSValueChildren(func, m_filter) == IterationStatus::Done)
         return IterationStatus::Done;
@@ -71,10 +71,10 @@ IterationStatus CSSFilterImageValue::customVisitChildren(NOESCAPE const Function
 
 RefPtr<Style::Image> CSSFilterImageValue::createStyleImage(const Style::BuilderState& state) const
 {
-    return Style::FilterImage::create(
-        state.createStyleImage(m_imageValueOrNone),
-        Style::toStyle(m_filter, state)
-    );
+    RefPtr image = state.createStyleImage(m_image);
+    if (!image)
+        return nullptr;
+    return Style::FilterImage::create(image.releaseNonNull(), Style::toStyle(m_filter, state));
 }
 
 } // namespace WebCore
