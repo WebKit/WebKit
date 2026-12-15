@@ -28,9 +28,9 @@
 
 #if ENABLE(GPU_PROCESS) && ENABLE(VIDEO)
 
+#include "Logging.h"
 #include "MediaPlayerPrivateRemote.h"
 #include "RemoteMediaPlayerConfiguration.h"
-#include "RemoteMediaPlayerMIMETypeCache.h"
 #include "RemoteMediaPlayerManagerProxyMessages.h"
 #include "RemoteMediaPlayerProxyConfiguration.h"
 #include "SampleBufferDisplayLayer.h"
@@ -121,31 +121,17 @@ RemoteMediaPlayerManager::RemoteMediaPlayerManager() = default;
 
 RemoteMediaPlayerManager::~RemoteMediaPlayerManager() = default;
 
-using RemotePlayerTypeCache = HashMap<MediaPlayerEnums::MediaEngineIdentifier, std::unique_ptr<RemoteMediaPlayerMIMETypeCache>, WTF::IntHash<MediaPlayerEnums::MediaEngineIdentifier>>;
-NODELETE static RemotePlayerTypeCache& mimeCaches()
-{
-    static NeverDestroyed<RemotePlayerTypeCache> caches;
-    return caches;
-}
-
-RemoteMediaPlayerMIMETypeCache& RemoteMediaPlayerManager::typeCache(MediaPlayerEnums::MediaEngineIdentifier remoteEngineIdentifier)
-{
-    auto& cachePtr = mimeCaches().add(remoteEngineIdentifier, nullptr).iterator->value;
-    if (!cachePtr)
-        cachePtr = makeUnique<RemoteMediaPlayerMIMETypeCache>(*this, remoteEngineIdentifier);
-
-    return *cachePtr;
-}
-
 void RemoteMediaPlayerManager::initialize(const WebProcessCreationParameters& parameters)
 {
 #if PLATFORM(COCOA)
     if (parameters.mediaMIMETypes.isEmpty())
         return;
 
-    CheckedRef cache = typeCache(MediaPlayerEnums::MediaEngineIdentifier::AVFoundation);
-    if (cache->isEmpty())
-        cache->addSupportedTypes(parameters.mediaMIMETypes);
+    m_supportedTypes.ensure(MediaPlayerEnums::MediaEngineIdentifier::AVFoundation, [&] {
+        HashSet<String> supportedTypes;
+        supportedTypes.addAll(parameters.mediaMIMETypes);
+        return supportedTypes;
+    });
 #else
     UNUSED_PARAM(parameters);
 #endif
@@ -224,7 +210,18 @@ std::optional<MediaPlayerIdentifier> RemoteMediaPlayerManager::findRemotePlayerI
 
 void RemoteMediaPlayerManager::getSupportedTypes(MediaPlayerEnums::MediaEngineIdentifier remoteEngineIdentifier, HashSet<String>& result)
 {
-    result = protect(typeCache(remoteEngineIdentifier))->supportedTypes();
+    ASSERT(isMainRunLoop());
+    if (!m_supportedTypes.contains(remoteEngineIdentifier)) {
+        auto sendResult = ensureConnection()->sendSync(Messages::RemoteMediaPlayerManagerProxy::GetSupportedTypes(remoteEngineIdentifier), 0);
+        if (sendResult.succeeded()) {
+            auto& [types] = sendResult.reply();
+            HashSet<String> supportedTypes;
+            supportedTypes.addAll(types);
+            m_supportedTypes.set(remoteEngineIdentifier, WTF::move(supportedTypes));
+        } else
+            RELEASE_LOG_ERROR(Media, "RemoteMediaPlayerManager::getSupportedTypes: Sync IPC to the GPUProcess failed with error %" PUBLIC_LOG_STRING, IPC::errorAsString(sendResult.error()));
+    }
+    result = m_supportedTypes.get(remoteEngineIdentifier);
 }
 
 MediaPlayer::SupportsType RemoteMediaPlayerManager::supportsTypeAndCodecs(MediaPlayerEnums::MediaEngineIdentifier remoteEngineIdentifier, const MediaEngineSupportParameters& parameters)
@@ -235,7 +232,25 @@ MediaPlayer::SupportsType RemoteMediaPlayerManager::supportsTypeAndCodecs(MediaP
     } else if (!mimeTypeMeetsContainerAndCodecTypeRequirements(*parameters.type, parameters.allowedMediaContainerTypes, parameters.allowedMediaCodecTypes))
         return MediaPlayer::SupportsType::IsNotSupported;
 
-    return protect(typeCache(remoteEngineIdentifier))->supportsTypeAndCodecs(parameters);
+    if (!parameters.type)
+        return MediaPlayer::SupportsType::MayBeSupported;
+
+#if ENABLE(WIRELESS_PLAYBACK_TARGET)
+    MediaPlaybackTargetType targetType = parameters.playbackTargetType;
+#else
+    MediaPlaybackTargetType targetType = MediaPlaybackTargetType::None;
+#endif
+
+    SupportedTypesAndCodecsKey searchKey { remoteEngineIdentifier, parameters.type->serialize(), parameters.platformType, parameters.requiresRemotePlayback, targetType };
+    if (auto supportsType = m_supportsTypeAndCodecs.getOptional(searchKey))
+        return *supportsType;
+
+    auto sendResult = ensureConnection()->sendSync(Messages::RemoteMediaPlayerManagerProxy::SupportsTypeAndCodecs(remoteEngineIdentifier, parameters), 0);
+    auto [result] = sendResult.takeReplyOr(MediaPlayer::SupportsType::IsNotSupported);
+    if (sendResult.succeeded())
+        m_supportsTypeAndCodecs.add(searchKey, result);
+
+    return result;
 }
 
 bool RemoteMediaPlayerManager::supportsKeySystem(MediaPlayerEnums::MediaEngineIdentifier, const String& keySystem, const String& mimeType)
@@ -292,6 +307,14 @@ void RemoteMediaPlayerManager::gpuProcessConnectionDidClose(GPUProcessConnection
     ASSERT(m_gpuProcessConnection.get() == &connection);
 
     m_gpuProcessConnection = nullptr;
+#if PLATFORM(COCOA)
+    m_supportedTypes.removeIf([](auto& entry) {
+        return entry.key != MediaPlayerEnums::MediaEngineIdentifier::AVFoundation;
+    });
+#else
+    m_supportedTypes.clear();
+#endif
+    m_supportsTypeAndCodecs.clear();
 
     for (auto& player : copyToVector(m_players.values())) {
         if (RefPtr protectedPlayer = player.get()) {
