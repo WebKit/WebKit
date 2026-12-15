@@ -153,7 +153,7 @@ public:
         return FunctionCodeIndex(spaceIndex - functionImportCount());
     }
 
-    JSToWasmCallee& ensureJSToWasmCallee(const ModuleInformation&, FunctionSpaceIndex functionIndexSpace);
+    JSToWasmCallee& ensureJSToWasmCallee(FunctionSpaceIndex functionIndexSpace);
 
     RefPtr<JITCallee> replacement(const AbstractLocker& locker, FunctionSpaceIndex functionIndexSpace) WTF_REQUIRES_LOCK(m_lock)
     {

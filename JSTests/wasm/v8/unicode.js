@@ -51,7 +51,7 @@ checkExports('☺☺mul☺☺', '☺☺mul☺☺', '☺☺add☺☺', '☺☺add
   var builder = new WasmModuleBuilder();
   builder.addFunction('three snowmen: ☃☃☃', kSig_i_v).addBody([]).exportFunc();
   assertThrows(
-      () => builder.instantiate(), WebAssembly.CompileError,
+      () => new WebAssembly.Module(builder.toBuffer(), { eagerValidate: true }), WebAssembly.CompileError,
       /doesn't validate/);
 })();
 

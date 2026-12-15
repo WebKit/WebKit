@@ -294,7 +294,7 @@ load("wasm-module-builder.js");
       kExprI32Const, 0,
       kExprEnd]);
 
-  assertThrows(() => new WebAssembly.Module(builder.toBuffer()),
+  assertThrows(() => new WebAssembly.Module(builder.toBuffer(), { eagerValidate: true }),
       WebAssembly.CompileError, /I64 is not a I32/);
 })();
 

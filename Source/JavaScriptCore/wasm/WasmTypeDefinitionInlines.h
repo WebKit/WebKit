@@ -41,13 +41,6 @@ inline TypeInformation& TypeInformation::singleton()
     return *theOne;
 }
 
-inline RefPtr<const RTT> TypeInformation::tryGetRTT(TypeIndex typeIndex)
-{
-    if (isAbstractTypeIndex(typeIndex) || typeIndex == invalidTypeIndex)
-        return nullptr;
-    return std::bit_cast<const RTT*>(typeIndex);
-}
-
 // Provider-based typeDefinitionForStruct. Builds the RTTStructPayload's
 // FixedVectors directly from the provider, skipping the intermediate
 // Vector<FieldType> the Vector-based overload would require. Accumulates

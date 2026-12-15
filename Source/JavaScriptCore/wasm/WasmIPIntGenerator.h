@@ -29,6 +29,7 @@
 
 #if ENABLE(WEBASSEMBLY)
 
+#include <JavaScriptCore/WasmCallee.h>
 #include <JavaScriptCore/WasmCallingConvention.h>
 #include <wtf/text/WTFString.h>
 
@@ -38,8 +39,14 @@ class FunctionIPIntMetadataGenerator;
 struct ModuleInformation;
 struct FunctionDebugInfo;
 
-std::expected<std::unique_ptr<FunctionIPIntMetadataGenerator>, String> parseAndCompileMetadata(std::span<const uint8_t>, const RTT&, ModuleInformation&, FunctionCodeIndex functionIndex);
-JS_EXPORT_PRIVATE void parseForDebugInfo(std::span<const uint8_t>, const RTT&, ModuleInformation&, FunctionCodeIndex, FunctionDebugInfo&);
+enum class ExceptionProposalMode : uint8_t {
+    EagerModule,
+    LazyCall,
+    SpeculativeInlining,
+};
+
+JS_EXPORT_PRIVATE void parseForDebugInfo(std::span<const uint8_t>, const RTT&, const ModuleInformation&, FunctionCodeIndex, FunctionDebugInfo&);
+std::expected<void, String> parseAndInitializeIPIntCallee(IPIntCallee&, const ModuleInformation&, ExceptionProposalMode);
 
 } // namespace JSC::Wasm
 

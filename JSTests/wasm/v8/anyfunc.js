@@ -189,7 +189,7 @@ load("wasm-module-builder.js");
   const builder = new WasmModuleBuilder();
   builder.addFunction('main', kSig_a_v).addBody([kExprRefFunc, 10]);
 
-  assertThrows(() => builder.toModule(), WebAssembly.CompileError);
+  assertThrows(() => new WebAssembly.Module(builder.toBuffer(), { eagerValidate: true }), WebAssembly.CompileError);
 })();
 
 (function testRefFuncIsCallable() {

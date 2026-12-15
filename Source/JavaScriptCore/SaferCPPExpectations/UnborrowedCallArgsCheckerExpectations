@@ -129,7 +129,6 @@ wasm/WasmConstExprGenerator.cpp
 wasm/WasmEntryPlan.cpp
 wasm/WasmFunctionParser.h
 wasm/WasmIPIntGenerator.cpp
-wasm/WasmIPIntPlan.cpp
 [ macOS ] wasm/WasmIPIntSlowPaths.cpp
 wasm/WasmIndexOrName.cpp
 wasm/WasmMergedProfile.h
@@ -143,7 +142,6 @@ wasm/WasmTypeDefinition.cpp
 [ macOS ] wasm/debugger/WasmExecutionHandler.cpp
 [ macOS ] wasm/debugger/WasmModuleManager.cpp
 wasm/js/WebAssemblyBuiltin.cpp
-wasm/js/WebAssemblyModuleConstructor.cpp
 yarr/YarrInterpreter.cpp
 yarr/YarrJIT.cpp
 yarr/YarrParser.h

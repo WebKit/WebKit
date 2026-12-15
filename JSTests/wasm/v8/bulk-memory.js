@@ -254,6 +254,6 @@ function getMemoryFill(mem) {
   builder.addFunction('main', kSig_v_v).addBody([kNumericPrefix, 0x90, 0x0f]);
   assertEquals(false, WebAssembly.validate(builder.toBuffer()));
   assertThrows(
-      () => builder.toModule(), WebAssembly.CompileError,
+      () => new WebAssembly.Module(builder.toBuffer(), { eagerValidate: true }), WebAssembly.CompileError,
       /invalid 0xfc extended op 1936/);
 })();

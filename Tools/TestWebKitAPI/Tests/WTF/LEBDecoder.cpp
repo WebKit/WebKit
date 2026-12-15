@@ -124,6 +124,15 @@ TEST(WTF, LEBDecoderUInt32)
     testUInt32LEBDecode({ 0xff, 0xff, 0xff, 0xff, 0x10 }, 0, false, 0x0lu, 0lu);
 }
 
+TEST(WTF, LEBDecoderUInt32TrailingContinuationByte)
+{
+    testUInt32LEBDecode({ 0x80 }, 0, false, 0x0lu, 0lu);
+    testUInt32LEBDecode({ 0xff }, 0, false, 0x0lu, 0lu);
+    testUInt32LEBDecode({ 0x07, 0x80 }, 1, false, 0x0lu, 0lu);
+    testUInt32LEBDecode({ 0x80, 0x80 }, 0, false, 0x0lu, 0lu);
+    testUInt32LEBDecode({ 0xf3, 0x85, 0xff }, 0, false, 0x0lu, 0lu);
+}
+
 static void testUInt64LEBDecode(std::initializer_list<uint8_t> data, size_t startOffset, bool expectedStatus, uint64_t expectedResult, size_t expectedOffset)
 {
     Vector<uint8_t> vector(data);

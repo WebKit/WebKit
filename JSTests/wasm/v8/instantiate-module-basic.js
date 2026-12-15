@@ -98,7 +98,7 @@ assertFalse(WebAssembly.validate(bytes(88, 88, 88, 88, 88, 88, 88, 88)));
   let builder = new WasmModuleBuilder();
   builder.addFunction('f', kSig_i_i).addBody([kExprCallFunction, 0]);
   assertThrowsAsync(
-      WebAssembly.compile(builder.toBuffer()), WebAssembly.CompileError);
+      WebAssembly.compile(builder.toBuffer(), { eagerValidate: true }), WebAssembly.CompileError);
 })();
 
 // Multiple instances tests.

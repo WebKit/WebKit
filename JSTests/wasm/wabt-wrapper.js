@@ -13,7 +13,7 @@ export async function compile(wat, options = {}) {
         print("binary:");
         print(binaryResult.buffer);
     }
-    return new WebAssembly.Module(binaryResult.buffer);
+    return new WebAssembly.Module(binaryResult.buffer, { eagerValidate: !!options.eagerValidate });
 }
 
 export async function watToWasm(wat, options = {}) {

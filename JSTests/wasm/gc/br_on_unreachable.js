@@ -1,5 +1,7 @@
 import * as assert from "../assert.js";
-import { compile } from "./wast-wrapper.js";
+import { watToWasm } from "./wast-wrapper.js";
+
+const compile = (wat) => new WebAssembly.Module(watToWasm(wat), { eagerValidate: true });
 
 function testUnreachableBrOn() {
     compile(`
@@ -74,8 +76,7 @@ function testUnreachableBrOn() {
               drop))))
     `);
 
-    assert.throws(
-        () => compile(`
+    assert.compileError(watToWasm(`
           (module
             (type $s (struct))
             (func
@@ -84,12 +85,9 @@ function testUnreachableBrOn() {
                 (br_on_null 2 (ref.null $s))
                 drop)))
         `),
-        WebAssembly.CompileError,
-        "exceeds control stack size"
-    );
+        "exceeds control stack size");
 
-    assert.throws(
-        () => compile(`
+    assert.compileError(watToWasm(`
           (module
             (type $s (struct))
             (func
@@ -98,12 +96,9 @@ function testUnreachableBrOn() {
                 (br_on_cast 2 (ref null $s) (ref $s) (ref.null $s))
                 drop)))
         `),
-        WebAssembly.CompileError,
-        "exceeds control stack size"
-    );
+        "exceeds control stack size");
 
-    assert.throws(
-        () => compile(`
+    assert.compileError(watToWasm(`
           (module
             (func
               unreachable
@@ -111,9 +106,7 @@ function testUnreachableBrOn() {
                 (br_on_cast 0 anyref externref (ref.null any))
                 drop)))
         `),
-        WebAssembly.CompileError,
-        "target heaptype was not a subtype of source heaptype for br_on_cast"
-    );
+        "target heaptype was not a subtype of source heaptype for br_on_cast");
 }
 
 testUnreachableBrOn();

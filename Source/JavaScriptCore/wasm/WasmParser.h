@@ -50,7 +50,6 @@
 namespace JSC::Wasm {
 
 namespace FailureHelper {
-// FIXME We should move this to makeString. It's in its own namespace to enable C++ Argument Dependent Lookup à la std::swap: user code can deblare its own "boxFailure" and the fail() helper will find it.
 template<typename T>
 inline String makeString(const T& failure) { return WTF::toString(failure); }
 }
@@ -62,6 +61,7 @@ public:
     typedef std::expected<void, ErrorType> PartialResult;
 
     std::span<const uint8_t> source() const { return m_source; }
+    bool hasAllocatorFailure() const { return m_hasAllocatorFailure; }
 
 protected:
     explicit ParserBase(std::span<const uint8_t>);
@@ -98,6 +98,8 @@ protected:
     [[nodiscard]] bool parseExternalKind(std::span<const uint8_t>& pc, ExternalKind&) const;
     [[nodiscard]] bool parseHeapType(std::span<const uint8_t>& pc, const ModuleInformation&, int32_t&) const;
 
+    mutable bool m_hasAllocatorFailure { false };
+
     template <typename ...Args>
     [[nodiscard]] NEVER_INLINE UnexpectedResult fail(std::span<const uint8_t> pc, Args... args) const
     {
@@ -111,8 +113,10 @@ protected:
     } while (0)
 
 #define WASM_ALLOCATOR_FAIL_IF(condition, ...) do { \
-    if (condition) [[unlikely]]                     \
-        return fail(__VA_ARGS__);                \
+    if (condition) [[unlikely]] { \
+        m_hasAllocatorFailure = true; \
+        return fail(__VA_ARGS__); \
+    } \
     } while (0)
 
 #define WASM_FAIL_IF_HELPER_FAILS(helper) do {                      \

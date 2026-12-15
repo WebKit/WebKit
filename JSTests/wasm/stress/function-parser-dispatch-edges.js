@@ -132,7 +132,7 @@ function invalid(label, module) {
         throw new Error(`${label}: expected the module to fail validation`);
     let threw = false;
     try {
-        new WebAssembly.Module(bytes);
+        new WebAssembly.Module(bytes, { eagerValidate: true });
     } catch (e) {
         if (!(e instanceof WebAssembly.CompileError))
             throw new Error(`${label}: expected a CompileError but got ${e}`);
