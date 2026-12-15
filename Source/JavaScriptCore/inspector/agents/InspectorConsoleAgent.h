@@ -83,6 +83,12 @@ public:
 
     void addMessageToConsole(std::unique_ptr<ConsoleMessage>);
 
+    // Keeps the message like addMessageToConsole(), but returns the protocol object for the caller to
+    // complete and send when a client supplies data this process must not receive. Returns null if the
+    // frontend should not receive it now. Never folds into the previous message's repeat count, since
+    // the client completes each message separately.
+    RefPtr<Protocol::Console::ConsoleMessage> addMessageToConsoleForClientToSend(std::unique_ptr<ConsoleMessage>);
+
     void startTiming(JSC::JSGlobalObject*, const String& label);
     void logTiming(JSC::JSGlobalObject*, const String& label, Ref<ScriptArguments>&&);
     void stopTiming(JSC::JSGlobalObject*, const String& label);
@@ -93,6 +99,7 @@ public:
 
 protected:
     void addConsoleMessage(std::unique_ptr<ConsoleMessage>);
+    void storeConsoleMessage(std::unique_ptr<ConsoleMessage>);
     void clearMessages(Protocol::Console::ClearReason);
 
     const CheckedRef<InjectedScriptManager> m_injectedScriptManager;

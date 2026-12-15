@@ -52,6 +52,7 @@
 #include <JavaScriptCore/InspectorFrontendRouter.h>
 #include <JavaScriptCore/InspectorProtocolObjects.h>
 #include <JavaScriptCore/InspectorTargetAgent.h>
+#include <WebCore/ImageBuffer.h>
 #include <WebCore/ImageUtilities.h>
 #include <wtf/Assertions.h>
 #include <wtf/Borrow.h>
@@ -831,6 +832,68 @@ void WebPageInspectorController::sendTimelineScreenshotRecord(double timestamp, 
     // Under Site Isolation all page and frame targets share one clock, so the time still fits.
     sendMessageToInspectorFrontend(PageInspectorTarget::toTargetID(protect(m_inspectedPage)->webPageIDInMainFrameProcess()), message->toJSONString());
 }
+
+#if PLATFORM(COCOA)
+// A frame's console asks for this when its process cannot paint every frame of the page. WebPageProxy::takeSnapshot() draws
+// the frames of every process (remote snapshotting), and only the UI process receives the image. So the message goes to the
+// frontend from here, on behalf of the frame target, with the image as its text.
+void WebPageInspectorController::takeConsoleScreenshot(WebCore::FrameIdentifier frameID, WebCore::ProcessIdentifier processID, std::optional<WebCore::IntRect>&& rect, const String& message)
+{
+    // The frame's console agent built the message without the image. It goes only to the target of that frame.
+    RefPtr messageValue = JSON::Value::parseJSON(message);
+    RefPtr messageObject = messageValue ? messageValue->asObject() : nullptr;
+    if (!messageObject)
+        return;
+
+    auto targetId = FrameInspectorTarget::toTargetID(frameID, processID);
+    Ref inspectedPage = m_inspectedPage;
+
+    // Without a rect, take the main frame's viewport.
+    WebCore::IntRect snapshotRect;
+    SnapshotOptions options;
+    if (rect) {
+        // Bound the bitmap size so page script cannot make the GPU or UI process allocate an unbounded image.
+        if (rect->isEmpty() || WebCore::ImageBuffer::sizeNeedsClamping(WebCore::FloatSize { rect->size() }.scaled(inspectedPage->deviceScaleFactor()))) {
+            sendConsoleScreenshotMessage(targetId, messageObject.releaseNonNull(), { });
+            return;
+        }
+        snapshotRect = *rect;
+    } else
+        options.add(SnapshotOption::VisibleContentRect);
+
+    inspectedPage->takeSnapshot(snapshotRect, { }, options, [weakPage = WeakPtr { inspectedPage }, targetId = WTF::move(targetId), messageObject = messageObject.releaseNonNull()](CGImageRef image) mutable {
+        RefPtr page = weakPage;
+        if (!page)
+            return;
+
+        page->inspectorController().sendConsoleScreenshotMessage(targetId, WTF::move(messageObject), image ? WebCore::encodeDataURL(image, "image/png"_s) : String());
+    });
+}
+
+void WebPageInspectorController::sendConsoleScreenshotMessage(const String& targetId, Ref<JSON::Object>&& messageObject, const String& imageData)
+{
+    // pageClosed() discards the target agent.
+    if (!m_targetAgent || !hasFrontends())
+        return;
+
+    if (imageData.isEmpty()) {
+        // The same message as the frame's console logs when it cannot capture a screenshot itself.
+        messageObject->setString("level"_s, Inspector::Protocol::Helpers::getEnumConstantValue(Inspector::Protocol::Console::ConsoleMessage::Level::Error));
+        messageObject->setString("text"_s, "Could not capture screenshot"_s);
+    } else
+        messageObject->setString("text"_s, imageData);
+
+    auto params = JSON::Object::create();
+    params->setObject("message"_s, WTF::move(messageObject));
+
+    auto message = JSON::Object::create();
+    message->setString("method"_s, "Console.messageAdded"_s);
+    message->setObject("params"_s, WTF::move(params));
+
+    // A frame target that went away meanwhile drops the message.
+    sendMessageToInspectorFrontend(targetId, message->toJSONString());
+}
+#endif
 
 void WebPageInspectorController::pageTargetEmulatedMediaChanged(const String& media, WebCore::ProcessIdentifier relayingProcess)
 {

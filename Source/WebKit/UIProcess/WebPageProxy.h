@@ -980,6 +980,9 @@ public:
 #endif
 
     void sendMessageToInspectorFrontend(IPC::Connection&, const String& targetId, const String& message);
+#if PLATFORM(COCOA)
+    void takeConsoleScreenshot(IPC::Connection&, WebCore::FrameIdentifier, std::optional<WebCore::IntRect>&&, const String& message);
+#endif
     void frameDidPauseForDebugger(IPC::Connection&, WebCore::FrameIdentifier);
     void frameDidContinueForDebugger(IPC::Connection&, WebCore::FrameIdentifier);
     void debuggerDidPause(IPC::Connection&);

@@ -477,6 +477,9 @@ messages -> WebPageProxy {
 
     DidChangeInspectorFrontendCount(uint32_t count)
     SendMessageToInspectorFrontend(String targetId, String message)
+#if PLATFORM(COCOA)
+    [EnabledBy=SiteIsolationEnabled && RemoteSnapshottingEnabled] TakeConsoleScreenshot(WebCore::FrameIdentifier frameID, std::optional<WebCore::IntRect> rect, String message)
+#endif
     FrameDidPauseForDebugger(WebCore::FrameIdentifier frameID)
     FrameDidContinueForDebugger(WebCore::FrameIdentifier frameID)
     DebuggerDidPause()

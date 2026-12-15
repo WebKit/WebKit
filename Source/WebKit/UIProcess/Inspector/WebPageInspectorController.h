@@ -128,6 +128,9 @@ public:
 
     void timelineRecordingChanged(bool active);
     void takeTimelineScreenshot(const WebCore::IntRect&, double timestamp, CompletionHandler<void()>&&);
+#if PLATFORM(COCOA)
+    void takeConsoleScreenshot(WebCore::FrameIdentifier, WebCore::ProcessIdentifier, std::optional<WebCore::IntRect>&&, const String& message);
+#endif
 
     void disconnectFrameTargetForTesting(WebCore::FrameIdentifier);
 
@@ -162,6 +165,9 @@ private:
 
     void finishTimelineScreenshot();
     void sendTimelineScreenshotRecord(double timestamp, const String& imageData);
+#if PLATFORM(COCOA)
+    void sendConsoleScreenshotMessage(const String& targetId, Ref<JSON::Object>&& message, const String& imageData);
+#endif
 #if PLATFORM(MAC)
     void clearFrameHighlightNotFromProcess(WebCore::FrameIdentifier, WebCore::ProcessIdentifier);
     void clearAllFrameHighlights();
