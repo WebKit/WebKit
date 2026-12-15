@@ -1,0 +1,16 @@
+
+PASS <source sizes='(min-width: 0px) auto'> is invalid even when img allows auto-sizes
+PASS <source sizes='(min-width: 0px) auto, 10px'> ignores invalid entry and uses 10px fallback
+PASS <img sizes='(min-width: 0px) auto, 10px'> ignores invalid entry and uses 10px fallback
+PASS <source sizes> with leading and trailing whitespace around auto resolves auto
+PASS Removing sizes from <source> uses the img's sizes='auto'
+PASS Changing <img sizes> updates the size used for <source> without sizes
+PASS Unrendered img with sizes='auto, 300px' and omitted <source sizes> falls back to 300px
+PASS Omitted <source sizes> uses <img sizes='300px'> when img does not allow auto-sizes
+PASS Omitted <source sizes> and omitted <img sizes> fall back to 100vw
+FAIL <source sizes='(max-width: 0px) 10px, auto, 300px'> recovers non-first bare auto when img allows auto-sizes assert_true: Non-first bare auto on <source> when img allows auto-sizes should recover and use concrete object size (got: http://web-platform.test:8800/images/green-16x16.png?medium-non-first-auto-source) expected true got false
+PASS Explicit empty <source sizes=''> falls back to 100vw even when img allows auto-sizes
+PASS <img loading='lazy' sizes='/*comment*/auto/*comment*/'> does not allow auto-sizes and falls back to 100vw
+PASS <img loading='lazy' sizes='/*comment*/auto, 300px'> does not allow auto-sizes and falls back to 300px
+PASS <source sizes='/*comment*/auto/*comment*/'> resolves auto when img allows auto-sizes
+

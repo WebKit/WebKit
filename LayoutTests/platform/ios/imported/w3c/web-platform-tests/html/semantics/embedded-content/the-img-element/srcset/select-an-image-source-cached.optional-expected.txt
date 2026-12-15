@@ -1,0 +1,15 @@
+
+FAIL prefers already-loaded higher-density candidate over uncached DPR-matching candidate assert_equals: expected "http://web-platform.test:8800/images/green-1x1.png?cached-2x-2" but got "http://web-platform.test:8800/images/green-1x1.png?uncached-1x-1"
+FAIL prefers already-loaded higher-density candidate without fetching even higher uncached candidate assert_equals: expected "http://web-platform.test:8800/images/green-1x1.png?cached-2x-multi-4" but got "http://web-platform.test:8800/images/green-1x1.png?uncached-1x-multi-3"
+FAIL prefers higher-density data: URL candidate over uncached DPR-matching candidate assert_equals: expected "data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" but got "http://web-platform.test:8800/images/green-1x1.png?uncached-1x-data-6"
+FAIL w descriptors: prefers already-loaded higher-density candidate over uncached DPR-matching candidate assert_equals: expected "http://web-platform.test:8800/images/green-1x1.png?cached-200w-8" but got "http://web-platform.test:8800/images/green-1x1.png?uncached-100w-7"
+FAIL prefers already-loaded higher-density candidate when multiple higher-density candidates are cached assert_in_array: value "http://web-platform.test:8800/images/green-1x1.png?uncached-1x-two-cached-9" not in array ["http://web-platform.test:8800/images/green-1x1.png?cached-2x-two-cached-10", "http://web-platform.test:8800/images/green-1x1.png?cached-3x-two-cached-11"]
+FAIL picture: prefers already-loaded higher-density source candidate over uncached DPR-matching candidate assert_equals: expected "http://web-platform.test:8800/images/green-1x1.png?cached-2x-picture-14" but got "http://web-platform.test:8800/images/green-1x1.png?uncached-1x-picture-13"
+FAIL prefers higher-density candidate preloaded via <link rel=preload as=image> assert_equals: expected "http://web-platform.test:8800/images/green-1x1.png?preloaded-2x-17" but got "http://web-platform.test:8800/images/green-1x1.png?uncached-1x-preload-16"
+FAIL keeps element's already-loaded src when srcset is added with that URL at higher density assert_true: expected true got false
+PASS keeps element's already-loaded default src (1x) when srcset adds an uncached sub-1x candidate matching zoomed-out DPR
+FAIL keeps element's already-loaded higher-density srcset candidate when an uncached 1x candidate is added assert_true: expected true got false
+PASS keeps element's already-loaded 2x srcset candidate when an uncached src (1x default source) is set
+FAIL keeps element's already-loaded wider w-descriptor candidate when sizes shrinks assert_true: expected true got false
+FAIL keeps element's already-loaded 2x candidate when iframe zoom decreases from 2 to 1 assert_equals: expected "http://web-platform.test:8800/images/green-1x1.png?loaded-2x-zoom-out-29" but got "http://web-platform.test:8800/images/green-1x1.png?uncached-1x-zoom-out-28"
+

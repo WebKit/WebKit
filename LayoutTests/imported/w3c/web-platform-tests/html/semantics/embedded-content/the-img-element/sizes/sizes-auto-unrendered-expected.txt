@@ -1,0 +1,17 @@
+
+PASS A detached sizes=auto image does not reselect its source
+PASS A detached sizes=auto image with explicit fallback does not reselect its source
+PASS A display:none sizes=auto image does not reselect its source
+PASS A display:none sizes=auto image with explicit fallback does not reselect its source
+PASS An image inside an ancestor that stops being rendered does not reselect its source
+FAIL A display:none sizes=auto image uses its last auto-sizes width on subsequent mutation assert_true: Source selection while display:none must use the last auto-sizes width (got: http://web-platform.test:8800/images/green-256x256.png?xlarge-retained-hidden-new) expected true got false
+FAIL Changing the sizes attribute while unrendered still uses the last auto-sizes width assert_true: Last auto-sizes width must still be used when sizes changes while unrendered (got: http://web-platform.test:8800/images/green-16x16.png?large-retained-sizes-change-new) expected true got false
+PASS A disconnected sizes=auto image does not use its previous rendered width
+PASS A disconnected sizes=auto image with explicit fallback uses the fallback on mutation
+PASS A disconnected image that was never rendered uses the fallback size
+PASS A display:none image that was never rendered uses the fallback size
+FAIL A re-rendered sizes=auto image updates its last auto-sizes width assert_true: Last auto-sizes width should have been updated to 400px (got: http://web-platform.test:8800/images/green-1x1.png?small-reattach-new) expected true got false
+PASS Removing lazy loading causes an unrendered image to ignore its last auto-sizes width
+FAIL A <source sizes=auto> uses the img last auto-sizes width when unrendered assert_true: Source selection while the picture is display:none must use the img's last auto-sizes width (got: http://web-platform.test:8800/images/green-256x256.png?xlarge-picture-new) expected true got false
+FAIL moveBefore does not reset the last auto-sizes width assert_true: Source selection after moveBefore into display:none must use the last auto-sizes width (got: http://web-platform.test:8800/images/green-256x256.png?xlarge-move-before-new) expected true got false
+

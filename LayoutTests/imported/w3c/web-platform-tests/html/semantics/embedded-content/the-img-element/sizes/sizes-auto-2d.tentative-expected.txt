@@ -1,0 +1,24 @@
+
+Harness Error (TIMEOUT), message = null
+
+PASS <img loading="lazy" sizes="auto" width="1" height="1" srcset="/images/green-1x1.png?img1 50w, /images/green-16x16.png?img1 51w">
+PASS <img loading="lazy" sizes="auto" width="1" height="1" style="object-fit: fill" srcset="/images/green-1x1.png?img2 50w, /images/green-16x16.png?img2 51w">
+PASS <img loading="lazy" sizes="auto" width="1" height="1" style="object-fit: none" srcset="/images/green-1x1.png?img3 50w, /images/green-16x16.png?img3 51w">
+PASS <img loading="lazy" sizes="auto" width="1" height="1" style="object-fit: contain" srcset="/images/green-1x1.png?img4 50w, /images/green-16x16.png?img4 51w">
+PASS <img loading="lazy" sizes="auto" width="1" height="1" style="object-fit: scale-down" srcset="/images/green-1x1.png?img5 50w, /images/green-16x16.png?img5 51w">
+FAIL <img loading="lazy" sizes="auto" width="1" height="1" style="object-fit: cover" srcset="/images/green-1x1.png?img6 50w, /images/green-16x16.png?img6 51w"> assert_equals: expected "http://web-platform.test:8800/images/green-16x16.png" but got "http://web-platform.test:8800/images/green-1x1.png"
+PASS <img loading="lazy" sizes="auto" style="object-fit: cover" srcset="/images/green-1x1.png?img7 50w, /images/green-16x16.png?img7 51w">
+PASS <img loading="lazy" sizes="auto" width="1" style="object-fit: cover" srcset="/images/green-1x1.png?img8 50w, /images/green-16x16.png?img8 51w">
+PASS <img loading="lazy" sizes="auto" height="1" style="object-fit: cover" srcset="/images/green-1x1.png?img9 50w, /images/green-16x16.png?img9 51w">
+FAIL <img loading="lazy" sizes="auto" style="object-fit: cover" srcset="/images/green-1x1.png?img10 50w 1h, /images/green-16x16.png?img10 51w 2h"> assert_equals: expected "http://web-platform.test:8800/images/green-16x16.png" but got "http://web-platform.test:8800/images/green-1x1.png"
+PASS <img loading="lazy" sizes="auto" style="object-fit: contain" srcset="/images/green-1x1.png?img11 50w 1h, /images/green-16x16.png?img11 51w 2h">
+PASS <img loading="lazy" sizes="auto" style="object-fit: scale-down" srcset="/images/green-1x1.png?img12 50w 1h, /images/green-16x16.png?img12 51w 2h">
+PASS <img loading="lazy" sizes="auto" width="10" height="1" style="object-fit: cover" srcset="/images/green-1x1.png?img13 50w 500h, /images/green-16x16.png?img13 51w 510h">
+PASS <img sizes="auto, 1px" width="1" height="1" style="object-fit: cover" srcset="/images/green-1x1.png?img14 50w 1h, /images/green-16x16.png?img14 51w 2h">
+FAIL <picture><source srcset="/images/green-1x1.png?picture-img-dims 50w, /images/green-16x16.png?picture-img-dims 51w"><img loading="lazy" sizes="auto" width="1" height="1" style="object-fit: cover;"></picture> assert_equals: expected "http://web-platform.test:8800/images/green-16x16.png" but got "http://web-platform.test:8800/images/green-1x1.png"
+FAIL <picture><source srcset="/images/green-1x1.png?picture-source-dims 50w, /images/green-16x16.png?picture-source-dims 51w" width="1" height="1"><img loading="lazy" sizes="auto" width="1" height="100" style="object-fit: cover;"></picture> assert_equals: expected "http://web-platform.test:8800/images/green-16x16.png" but got "http://web-platform.test:8800/images/green-1x1.png"
+PASS <picture><source srcset="/images/green-1x1.png?picture-source-width-only 50w, /images/green-16x16.png?picture-source-width-only 51w" width="1"><img loading="lazy" sizes="auto" width="1" height="1" style="object-fit: cover;"></picture>
+TIMEOUT Changing computed object-fit on an auto-sized img updates currentSrc Test timed out
+TIMEOUT Changing dimension attributes on an auto-sized img updates currentSrc Test timed out
+PASS Changing dimension attributes when selected source URL is unchanged preserves layout disposition
+

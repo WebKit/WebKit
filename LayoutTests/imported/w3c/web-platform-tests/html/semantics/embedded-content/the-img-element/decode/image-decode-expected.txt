@@ -6,6 +6,8 @@ PASS HTMLImageElement.prototype.decode(), basic tests. Image with SVG src decode
 PASS HTMLImageElement.prototype.decode(), basic tests. Non-existent src fails decode.
 PASS HTMLImageElement.prototype.decode(), basic tests. Inactive document fails decode.
 PASS HTMLImageElement.prototype.decode(), basic tests. Adopted active image into inactive document fails decode.
+PASS HTMLImageElement.prototype.decode(), basic tests. Adopted active image with uncached src into inactive document fails decode.
+PASS HTMLImageElement.prototype.decode(), basic tests. Removing uncached src before decode microtask fails decode.
 PASS HTMLImageElement.prototype.decode(), basic tests. Adopted inactive image into active document succeeds.
 PASS HTMLImageElement.prototype.decode(), basic tests. Corrupt image in src fails decode.
 PASS HTMLImageElement.prototype.decode(), basic tests. Image (legacy) without src/srcset fails decode.

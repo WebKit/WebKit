@@ -1,0 +1,17 @@
+
+PASS Repeated naturalWidth and naturalHeight reads do not mutate EXIF density-corrected dimensions
+PASS Switching from an EXIF density-corrected image to a non-EXIF image resets preferred density-corrected dimensions
+PASS Switching from an EXIF density-corrected image to an available non-EXIF image resets dimensions synchronously
+PASS Switching from 2x srcset image to available src image resets current pixel density to 1
+PASS Changing srcset descriptor density for the same URL updates natural dimensions
+PASS Clearing srcset resets currentSrc and natural dimensions
+PASS Updating selected pixel density via source x-descriptor while same-URL current request is partially available updates natural dimensions
+PASS Updating selected pixel density via sizes while same-URL w-descriptor current request is partially available updates natural dimensions
+PASS Re-selecting a partially available current request drops the pending request
+FAIL Starting a 2x pending request does not change naturalWidth of the active current request while waiting for the response assert_equals: current request keeps its own pixel density while pending request loads expected 256 but got 0
+PASS Updating selected pixel density for an in-flight pending request with the same URL updates natural dimensions on swap
+PASS Environment change does not re-fetch an already loaded 2x srcset candidate
+FAIL Environment change does not re-fetch a broken 2x srcset candidate assert_equals: viewport resize should not fire another error event expected 1 but got 2
+PASS A relevant mutation that keeps the selected source during an environment-change fetch doesn't discard that fetch
+PASS An environment-change fetch aborted by a mutation of an img whose current request is broken doesn't stay pending
+

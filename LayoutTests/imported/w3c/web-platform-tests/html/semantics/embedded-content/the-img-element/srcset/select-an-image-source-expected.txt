@@ -12,4 +12,37 @@ PASS "data:,a 1w, data:,b 1x" sizes="1px"
 PASS "data:,a 1x, data:,b 1w" sizes="1px"
 PASS "data:,a 1w, data:,b 2x" sizes="0.5px"
 PASS "data:,a 2x, data:,b 1w" sizes="0.5px"
+PASS empty srcset without src selects null and sets currentSrc to empty string
+PASS ascending x descriptors: selects candidate matching devicePixelRatio
+PASS ascending x descriptors without exact match: selects first candidate above devicePixelRatio
+PASS x descriptors straddling devicePixelRatio: selects the higher density even when the lower one is closer
+PASS descending x descriptors: sorts ascending before selecting
+PASS unsorted x descriptors: sorts ascending and picks smallest density >= devicePixelRatio
+PASS non-adjacent duplicate x descriptors: keeps earliest entry
+PASS all x descriptors below devicePixelRatio: selects highest density
+PASS unsorted x descriptors all below devicePixelRatio with duplicate max: sorts and keeps earliest max
+PASS w descriptors with sizes: normalizes densities, sorts ascending, and selects first >= devicePixelRatio
+PASS w descriptors all below devicePixelRatio: selects highest normalized density
+PASS w descriptors with sizes=0px: infinite densities deduplicate keeping earliest
+PASS src with srcset 1x candidate: src is omitted in favor of srcset 1x entry
+PASS src with lower-density srcset candidate: src joins source set as 1x
+PASS src with higher-density srcset candidate: selects between 1x src and higher srcset density based on devicePixelRatio
+PASS picture source element uses the same density selection algorithm
+PASS cached lower-density candidate is never preferred over candidate >= devicePixelRatio
+PASS CSS zoom on the img element itself does not scale x-descriptor target density
+PASS CSS zoom on an ancestor element does not scale x-descriptor target density
+PASS 0x candidate is not selected when a candidate >= devicePixelRatio exists
+PASS sole 0x descriptor is selected as last candidate when below devicePixelRatio
+PASS cached mid-density candidate never causes selection of higher uncached candidate
+PASS shadowing replaceable window.devicePixelRatio does not affect image source selection
+PASS w descriptors with sizes=0px (wider first): both normalize to Infinity and earliest wins deduplication
+PASS w descriptors with media conditions in sizes: normalizes using first matching source size
+PASS srcset with only invalid descriptors falls back to src as 1x default source
+PASS explicit 1x descriptor before bare URL (default 1x): earliest 1x wins deduplication
+PASS cached duplicate higher-density candidate is removed by deduplication before cache check
+PASS cached duplicate candidate at same density does not override earlier uncached candidate
+PASS cached src attribute is excluded from source set when srcset already has a 1x descriptor
+PASS picture skips non-matching/unsupported/empty-source-set sources and normalizes/deduplicates w descriptors on matching source
+PASS dynamically updating srcset re-runs image source selection
+PASS dynamically increasing sizes re-normalizes w descriptors and selects higher-width candidate
 

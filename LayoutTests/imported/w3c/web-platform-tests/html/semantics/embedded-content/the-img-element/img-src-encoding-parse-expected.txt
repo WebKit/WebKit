@@ -1,0 +1,4 @@
+
+
+PASS img src should use document encoding.
+

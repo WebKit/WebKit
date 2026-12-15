@@ -1,0 +1,4 @@
+
+
+PASS Loading 5000 <img> elements with the same data URL completes without OOM or timeout
+

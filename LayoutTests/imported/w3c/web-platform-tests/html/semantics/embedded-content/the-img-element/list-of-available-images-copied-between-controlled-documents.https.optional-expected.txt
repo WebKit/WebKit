@@ -1,0 +1,4 @@
+
+PASS An image loaded by a controlled document is available to another document controlled by the same service worker
+PASS An image loaded by a controlled document stays available to another document controlled by the same service worker after the first document is removed
+

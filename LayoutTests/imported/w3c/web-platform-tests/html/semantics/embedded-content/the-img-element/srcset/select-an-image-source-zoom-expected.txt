@@ -1,0 +1,6 @@
+
+FAIL zoomed-in iframe (zoom: 2) selects x-descriptor matching zoomed devicePixelRatio assert_equals: expected "http://web-platform.test:8800/images/green-1x1.png?zoom2-2x-2" but got "http://web-platform.test:8800/images/green-1x1.png?zoom2-1x-1"
+FAIL zoomed-out iframe (zoom: 0.5) selects x-descriptor matching zoomed devicePixelRatio assert_equals: expected "http://web-platform.test:8800/images/green-1x1.png?zoom-half-0.5x-4" but got "http://web-platform.test:8800/images/green-1x1.png?zoom-half-1x-5"
+FAIL link rel=preload imagesrcset in zoomed iframe selects candidate matching zoomed devicePixelRatio assert_equals: 1x candidate not preloaded expected 0 but got 1
+FAIL zoomed-in iframe (zoom: 2) with w descriptors and sizes selects normalized density matching zoomed devicePixelRatio assert_equals: expected "http://web-platform.test:8800/images/green-1x1.png?zoom2-w2-11" but got "http://web-platform.test:8800/images/green-1x1.png?zoom2-w1-10"
+

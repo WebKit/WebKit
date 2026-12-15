@@ -1,0 +1,4 @@
+
+PASS complete is false immediately after setting src to file-does-not-exist.png
+FAIL complete is false immediately after setting src to http://malformed:url assert_false: expected false got true
+
