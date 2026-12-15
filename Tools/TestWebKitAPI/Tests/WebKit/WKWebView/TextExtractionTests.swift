@@ -2169,6 +2169,84 @@ struct TextExtractionTests {
     }
 
     @Test
+    func textRecognitionPolicyRecognizesShortTextMixingEvidentAndUncertainVisibility() async throws {
+        try await webView.load(
+            html: """
+                <head><style>\
+                b { font-size: 48px; color: black; }\
+                i { font-size: 1px; color: white; font-style: normal; }\
+                </style></head>\
+                <body style='background: white'>\
+                <p><b>A</b><i>H7f</i><b>C</b><i>jMh6f</i><b>M</b><i>kOf</i><b>E</b><i>5g</i><b>C</b><i>ft</i><b>O</b></p>\
+                <p>Fresh sourdough loaves are baked every morning in our wood-fired oven, and sold until the shelves are empty.</p>\
+                </body>
+                """
+        )
+
+        let configuration = _WKTextExtractionConfiguration()
+        configuration.filterOptions = .textRecognition
+        configuration.textRecognitionPolicy = .textWithUncertainVisibility
+        let result = try #require(await webView._extractDebugText(with: configuration))
+
+        #expect(result.textContent.contains("Fresh sourdough loaves are baked every morning"))
+        #if ENABLE_TEXT_EXTRACTION_FILTER
+        #expect(webView._textExtractionTextRecognitionCountForTesting >= 1)
+        #endif
+    }
+
+    @Test
+    func textRecognitionIgnoresGapsBetweenRunsOfText() async throws {
+        try await webView.load(
+            html: """
+                <head><style>\
+                b { font-size: 48px; color: #002060; }\
+                i { font-size: 1px; color: white; font-style: normal; }\
+                </style></head>\
+                <body style='background: white'>\
+                <p><b>A</b><i>xrgeryregregregregrehreherherhrex</i><b>C</b><i>xherherherherherherherherhrex</i><b>M</b><i>xx</i>\
+                <b>E</b><i>xxhreherherherherherherherherher</i><b>C</b><i>xherherherherherhehreex</i><b>O</b></p>\
+                </body>
+                """
+        )
+
+        let configuration = _WKTextExtractionConfiguration()
+        configuration.filterOptions = .textRecognition
+        configuration.textRecognitionPolicy = .textWithUncertainVisibility
+        let result = try #require(await webView._extractDebugText(with: configuration))
+
+        #if ENABLE_TEXT_EXTRACTION_FILTER
+        #expect(result.textContent.replacingOccurrences(of: " ", with: "").contains("'ACMECO'"))
+        #endif
+    }
+
+    @Test
+    func minimumTextLengthForTextRecognitionValidatesShortText() async throws {
+        try await webView.load(
+            html: """
+                <head><style>\
+                b { font-size: 48px; color: black; }\
+                i { font-size: 1px; color: white; font-style: normal; }\
+                </style></head>\
+                <body style='background: white'>\
+                <p><b>A</b><i>H7f</i><b>C</b><i>jMh6f</i><b>M</b><i>kOf</i><b>E</b><i>5g</i><b>C</b><i>ft</i><b>O</b></p>\
+                </body>
+                """
+        )
+
+        let configuration = _WKTextExtractionConfiguration()
+        #expect(configuration.minimumTextLengthForTextRecognition == 100)
+
+        configuration.filterOptions = .textRecognition
+        configuration.minimumTextLengthForTextRecognition = 1
+        _ = try #require(await webView._extractDebugText(with: configuration))
+
+        #if ENABLE_TEXT_EXTRACTION_FILTER
+        // One recognition pass for the snapshot of the page, and another to validate the short paragraph.
+        #expect(webView._textExtractionTextRecognitionCountForTesting >= 2)
+        #endif
+    }
+
+    @Test
     func textRecognitionPolicyRecognizesTextDrawnInLargeCanvas() async throws {
         try await webView.load(
             html: """

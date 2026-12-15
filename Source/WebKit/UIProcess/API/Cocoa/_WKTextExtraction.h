@@ -262,6 +262,13 @@ WK_CLASS_AVAILABLE(macos(26.4), ios(26.4), visionos(26.4))
 @property (nonatomic) _WKTextExtractionTextRecognitionPolicy textRecognitionPolicy WK_API_AVAILABLE(macos(WK_MAC_TBA), ios(WK_IOS_TBA), visionos(WK_XROS_TBA));
 
 /*!
+ When `textRecognitionPolicy` is `_WKTextExtractionTextRecognitionPolicyAllText`, lines of text shorter than this
+ many characters are extracted without being validated using text recognition.
+ Defaults to 100.
+ */
+@property (nonatomic) NSUInteger minimumTextLengthForTextRecognition WK_API_AVAILABLE(macos(WK_MAC_TBA), ios(WK_IOS_TBA), visionos(WK_XROS_TBA));
+
+/*!
  Automatically shorten extracted URLs by removing or replacing parts of each URL.
  The default value is `NO`.
  */

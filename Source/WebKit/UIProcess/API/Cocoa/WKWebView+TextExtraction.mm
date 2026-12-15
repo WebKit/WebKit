@@ -51,6 +51,7 @@
 #import "RemoteLayerTreeDrawingAreaProxyIOS.h"
 #import "WKContentViewInteraction.h"
 #endif
+#import <WebCore/ColorSpaceCG.h>
 #import <WebCore/DataDetectorType.h>
 #import <WebCore/ElementTargetingTypes.h>
 #import <WebCore/ICUSearcher.h>
@@ -373,6 +374,7 @@ static bool shouldRecognizeOnlyTextWithUncertainVisibility(_WKTextExtractionConf
         filterHiddenText,
 #if ENABLE(TEXT_EXTRACTION_FILTER)
         recognizeOnlyTextWithUncertainVisibility,
+        minimumTextLengthForTextRecognition = configuration.minimumTextLengthForTextRecognition,
 #endif
         filterUsingRules,
         includeURLs = configuration.includeURLs,
@@ -417,7 +419,7 @@ static bool shouldRecognizeOnlyTextWithUncertainVisibility(_WKTextExtractionConf
 
         if (filterHiddenText) {
 #if ENABLE(TEXT_EXTRACTION_FILTER)
-            filterCallbacks.append([strongSelf, recognizeOnlyTextWithUncertainVisibility](auto& text, auto&& frameID, auto&& enclosingNodeID, auto visibility) mutable {
+            filterCallbacks.append([strongSelf, recognizeOnlyTextWithUncertainVisibility, minimumTextLengthForTextRecognition](auto& text, auto&& frameID, auto&& enclosingNodeID, auto visibility) mutable {
                 WebKit::TextExtractionFilterPromise::Producer producer;
                 Ref promise = producer.promise();
 
@@ -435,9 +437,8 @@ static bool shouldRecognizeOnlyTextWithUncertainVisibility(_WKTextExtractionConf
                 });
 
                 for (size_t index = 0; index < lines.size(); ++index) {
-                    static constexpr auto minimumLengthForTextDetection = 100;
                     auto line = lines[index];
-                    if (line.isEmpty() || (!recognizeOnlyTextWithUncertainVisibility && line.length() < minimumLengthForTextDetection)) {
+                    if (line.isEmpty() || (!recognizeOnlyTextWithUncertainVisibility && line.length() < minimumTextLengthForTextRecognition)) {
                         components->at(index) = WTF::move(line);
                         continue;
                     }
@@ -1274,6 +1275,21 @@ static size_t countTextItemsWithUncertainVisibility(const WebCore::TextExtractio
 
 #if ENABLE(TEXT_EXTRACTION_FILTER)
 
+static RetainPtr<CGImageRef> imageFlattenedOntoBackgroundColor(CGImageRef image, const WebCore::Color& backgroundColor)
+{
+    auto width = CGImageGetWidth(image);
+    auto height = CGImageGetHeight(image);
+    RetainPtr context = adoptCF(CGBitmapContextCreate(nullptr, width, height, 8, 0, WebCore::sRGBColorSpaceSingleton(), kCGImageAlphaPremultipliedFirst | kCGBitmapByteOrder32Host));
+    if (!context)
+        return image;
+
+    auto bounds = CGRectMake(0, 0, width, height);
+    CGContextSetFillColorWithColor(context.get(), WebCore::cachedCGColor(backgroundColor).get());
+    CGContextFillRect(context.get(), bounds);
+    CGContextDrawImage(context.get(), bounds, image);
+    return adoptCF(CGBitmapContextCreateImage(context.get()));
+}
+
 - (void)_validateText:(const String&)text inFrame:(std::optional<WebCore::FrameIdentifier>&&)frameIdentifier inNode:(std::optional<WebCore::NodeIdentifier>&&)nodeIdentifier completionHandler:(CompletionHandler<void(const String&)>&&)completionHandler
 {
     if (text.isEmpty())
@@ -1327,6 +1343,13 @@ static size_t countTextItemsWithUncertainVisibility(const WebCore::TextExtractio
         RetainPtr cgImage = nativeImage->platformImage();
         if (!cgImage)
             return completionHandler(text);
+
+        // The snapshot is clipped to each run of text and transparent elsewhere. Text recognition would treat the
+        // transparent gaps between runs as dark strokes, so draw the snapshot over the background behind the text.
+        auto backgroundColor = textIndicator->estimatedBackgroundColor();
+        if (!backgroundColor.isOpaque())
+            backgroundColor = WebCore::Color::white;
+        cgImage = imageFlattenedOntoBackgroundColor(cgImage.get(), backgroundColor);
 
         view->_textExtractionTextRecognitionCount++;
         WebKit::recognizeText(cgImage.get(), WebKit::TextRecognitionLevel::Accurate, [text = WTF::move(text), completionHandler = WTF::move(completionHandler), view = WTF::move(view), textHash](NSString *recognizedText, NSError *error) mutable {
