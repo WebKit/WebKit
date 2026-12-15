@@ -30,19 +30,6 @@ list(APPEND JavaScriptCore_PRIVATE_FRAMEWORK_HEADERS
     inspector/remote/cocoa/RemoteInspectorXPCConnection.h
 )
 
-# Headers Xcode marks Private but cmake omits from JavaScriptCore_PRIVATE_FRAMEWORK_HEADERS.
-list(APPEND JavaScriptCore_PRIVATE_FRAMEWORK_HEADERS
-    ${JavaScriptCore_DERIVED_SOURCES_DIR}/AirOpcode.h
-
-    bytecode/DirectEvalCodeCacheInlines.h
-
-    runtime/FractionToDouble.h
-
-    wasm/WasmTypeSectionState.h
-
-    wasm/js/JSWebAssemblyStreamingContextInlines.h
-)
-
 list(REMOVE_ITEM JavaScriptCore_PRIVATE_FRAMEWORK_HEADERS
     API/glib/JSAPIWrapperGlobalObject.h
     API/glib/JSCAutocleanups.h
@@ -289,36 +276,8 @@ list(APPEND JavaScriptCore_PRIVATE_FRAMEWORK_HEADERS
     API/MARReportCrashPrivate.h
     API/PASReportCrashPrivate.h
 
-    assembler/MacroAssemblerPrinter.h
-
-    debugger/DebuggerEvalEnabler.h
-
-    disassembler/Disassembler.h
-
-    heap/CodeBlockSet.h
-    heap/ConservativeRoots.h
-    heap/GCIncomingRefCountedSetInlines.h
-    heap/HeapSnapshot.h
-    heap/JITStubRoutineSet.h
-    heap/VerifierSlotVisitorScope.h
-    heap/WriteBarrierSupport.h
-
     inspector/augmentable/AlternateDispatchableAgent.h
     inspector/augmentable/AugmentableInspectorController.h
-
-    jit/BinarySwitch.h
-    jit/ExecutableAllocationFuzz.h
-    jit/GdbJIT.h
-    jit/JITExceptions.h
-    jit/JSInterfaceJIT.h
-
-    parser/ModuleScopeData.h
-
-    runtime/PinballHandlerContext.h
-
-    tools/JSDollarVM.h
-
-    yarr/YarrJITRegisters.h
 )
 
 # Headers that Xcode builds leave out of JavaScriptCore.framework, which the header map still resolves.
