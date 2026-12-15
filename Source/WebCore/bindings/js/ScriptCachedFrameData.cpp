@@ -88,12 +88,13 @@ void ScriptCachedFrameData::restore(LocalFrame& frame)
 
             windowProxy->setWindow(domWindow);
 
-            if (page) {
-                windowProxy->attachDebugger(page->debugger());
+            if (page)
                 windowProxy->window()->setProfileGroup(page->group().identifier());
-            }
         }
 
+        auto* debugger = frame.debugger();
+        if (debugger && !windowProxy->window()->debugger())
+            windowProxy->attachDebugger(debugger);
         windowProxy->window()->setConsoleClient(frame.console());
     }
 }

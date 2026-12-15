@@ -1,0 +1,21 @@
+Test that a debugger statement still pauses in a main frame that is restored from the back/forward cache.
+
+
+== Running test suite: SiteIsolation.Debugger.BackForwardCacheRestore
+-- Running test case: SiteIsolation.Debugger.BackForwardCacheRestore.PausesBeforeNavigation
+PASS: The debugger statement should pause in the first document.
+
+-- Running test case: SiteIsolation.Debugger.BackForwardCacheRestore.SameSite
+PASS: The main frame should reach the other document.
+PASS: The main frame should come back to the original document.
+PASS: The original document should be restored from the back/forward cache, with its script state.
+PASS: pageshow should report a persisted page.
+PASS: The debugger statement should pause in the restored document.
+
+-- Running test case: SiteIsolation.Debugger.BackForwardCacheRestore.CrossSite
+PASS: The main frame should reach the other document.
+PASS: The main frame should come back to the original document.
+PASS: The original document should be restored from the back/forward cache, with its script state.
+PASS: pageshow should report a persisted page.
+PASS: The debugger statement should pause in the restored document.
+

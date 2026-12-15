@@ -1,0 +1,116 @@
+<!-- webkit-test-runner [ SiteIsolationEnabled=true UsesBackForwardCache=true MultiProcessBackForwardCacheEnabled=true ] -->
+<script src="../../../inspector/resources/inspector-test.js"></script>
+<script>
+window.restoreMarker = "original document";
+window.pageShowPersisted = null;
+window.addEventListener("pageshow", (event) => { window.pageShowPersisted = event.persisted; });
+
+function pauseHere()
+{
+    debugger;
+    return "resumed";
+}
+
+function test() {
+    let suite = InspectorTest.createAsyncSuite("SiteIsolation.Debugger.BackForwardCacheRestore");
+
+    async function evaluateValue(target, expression) {
+        let {result} = await target.RuntimeAgent.evaluate.invoke({expression, objectGroup: "test", returnByValue: true});
+        return result.value;
+    }
+
+    async function waitForMainFrameLocation(substring) {
+        for (let attempt = 0; attempt < 200; ++attempt) {
+            try {
+                let target = await InspectorTest.awaitMainFrameTarget();
+                let href = await evaluateValue(target, "location.href");
+                if (typeof href === "string" && href.includes(substring))
+                    return target;
+            } catch (e) {
+                if (e instanceof TypeError || e instanceof SyntaxError || e instanceof ReferenceError)
+                    throw e;
+                // The target can be replaced while the navigation commits; look it up again.
+            }
+            await new Promise((resolve) => setTimeout(resolve, 50));
+        }
+        return null;
+    }
+
+    // pauseHere() returns right away when nothing pauses, so whichever promise settles first says whether it paused, with no timer.
+    async function evaluatePauseHereAndReportWhetherItPaused(target) {
+        let pausedPromise = WI.debuggerManager.awaitEvent(WI.DebuggerManager.Event.Paused).then(() => "paused");
+        let evaluatePromise = target.RuntimeAgent.evaluate.invoke({expression: "pauseHere()", objectGroup: "test", returnByValue: true}).then(() => "ran-to-completion");
+
+        let outcome = await Promise.race([pausedPromise, evaluatePromise]);
+        if (outcome === "paused") {
+            await WI.debuggerManager.resume();
+            await evaluatePromise;
+        }
+        return outcome;
+    }
+
+    // Results the harness writes while another document is loaded would go to that document, so nothing is logged until the original one is back.
+    async function navigateAwayAndBack(awayURL) {
+        let target = await InspectorTest.awaitMainFrameTarget();
+        await target.RuntimeAgent.evaluate.invoke({expression: `location.href = ${JSON.stringify(awayURL)}`, objectGroup: "test"});
+
+        let awayTarget = await waitForMainFrameLocation("?away");
+        let reachedAway = !!awayTarget;
+        if (awayTarget)
+            await awayTarget.RuntimeAgent.evaluate.invoke({expression: "history.back()", objectGroup: "test"});
+
+        let restoredTarget = await waitForMainFrameLocation("back-forward-cache-restore-keeps-debugger-attached.html");
+        let marker = restoredTarget ? await evaluateValue(restoredTarget, "window.restoreMarker") : null;
+        let persisted = restoredTarget ? await evaluateValue(restoredTarget, "window.pageShowPersisted") : null;
+        return {reachedAway, restoredTarget, marker, persisted};
+    }
+
+    suite.addTestCase({
+        name: "SiteIsolation.Debugger.BackForwardCacheRestore.PausesBeforeNavigation",
+        description: "A debugger statement in the first document should pause. This is the control for the next cases.",
+        async test() {
+            let target = await InspectorTest.awaitMainFrameTarget();
+            let outcome = await evaluatePauseHereAndReportWhetherItPaused(target);
+            InspectorTest.expectEqual(outcome, "paused", "The debugger statement should pause in the first document.");
+        }
+    });
+
+    suite.addTestCase({
+        name: "SiteIsolation.Debugger.BackForwardCacheRestore.SameSite",
+        description: "After the main frame navigates to another same-site document and goes back to the cached document, a debugger statement should still pause.",
+        async test() {
+            let {reachedAway, restoredTarget, marker, persisted} = await navigateAwayAndBack("resources/same-process-frame.html?away");
+
+            InspectorTest.expectThat(reachedAway, "The main frame should reach the other document.");
+            InspectorTest.expectNotNull(restoredTarget, "The main frame should come back to the original document.");
+            InspectorTest.expectEqual(marker, "original document", "The original document should be restored from the back/forward cache, with its script state.");
+            InspectorTest.expectEqual(persisted, true, "pageshow should report a persisted page.");
+
+            let outcome = await evaluatePauseHereAndReportWhetherItPaused(restoredTarget);
+            InspectorTest.expectEqual(outcome, "paused", "The debugger statement should pause in the restored document.");
+        }
+    });
+
+    suite.addTestCase({
+        name: "SiteIsolation.Debugger.BackForwardCacheRestore.CrossSite",
+        description: "After the main frame navigates to a cross-site document and goes back to the cached document, a debugger statement should still pause.",
+        async test() {
+            let {reachedAway, restoredTarget, marker, persisted} = await navigateAwayAndBack("http://localhost:8000/site-isolation/inspector/debugger/resources/same-process-frame.html?away");
+
+            InspectorTest.expectThat(reachedAway, "The main frame should reach the other document.");
+            InspectorTest.expectNotNull(restoredTarget, "The main frame should come back to the original document.");
+            InspectorTest.expectEqual(marker, "original document", "The original document should be restored from the back/forward cache, with its script state.");
+            InspectorTest.expectEqual(persisted, true, "pageshow should report a persisted page.");
+
+            let outcome = await evaluatePauseHereAndReportWhetherItPaused(restoredTarget);
+            InspectorTest.expectEqual(outcome, "paused", "The debugger statement should pause in the restored document.");
+        }
+    });
+
+    suite.runTestCasesAndFinish();
+}
+</script>
+
+<body onpageshow="if (!window.testStarted) { window.testStarted = true; runTest(); }">
+<p>Test that a debugger statement still pauses in a main frame that is restored from the back/forward cache.</p>
+</body>
