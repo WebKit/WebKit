@@ -1,7 +1,7 @@
 
-FAIL Property text-autospace-size value 'initial' assert_equals: expected "0.125" but got ""
-FAIL Property text-autospace-size value '0' assert_equals: expected "0" but got ""
-FAIL Property text-autospace-size value '0.5' assert_equals: expected "0.5" but got ""
-FAIL Property text-autospace-size value 'calc(-0.25)' assert_equals: expected "0" but got ""
-FAIL Property text-autospace-size value 'calc(1 / 4)' assert_equals: expected "0.25" but got ""
+PASS Property text-autospace-size value 'initial'
+PASS Property text-autospace-size value '0'
+PASS Property text-autospace-size value '0.5'
+PASS Property text-autospace-size value 'calc(-0.25)'
+PASS Property text-autospace-size value 'calc(1 / 4)'
 

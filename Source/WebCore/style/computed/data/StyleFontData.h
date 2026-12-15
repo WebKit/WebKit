@@ -28,6 +28,7 @@
 
 #include <WebCore/FontCascade.h>
 #include <WebCore/StyleLetterSpacing.h>
+#include <WebCore/StyleTextAutospace.h>
 #include <WebCore/StyleWordSpacing.h>
 #include <wtf/Ref.h>
 #include <wtf/RefCounted.h>
@@ -49,6 +50,7 @@ public:
 
     LetterSpacing letterSpacing;
     WordSpacing wordSpacing;
+    TextAutospaceSize textAutospaceSize;
     FontCascade fontCascade;
 
 private:
