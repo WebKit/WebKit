@@ -87,6 +87,7 @@
 #include "RenderLayerScrollableArea.h"
 #include "RenderLineBreak.h"
 #include "RenderListItem.h"
+#include "RenderMultiColumnFlow.h"
 #include "RenderMultiColumnSpannerPlaceholder.h"
 #include "RenderObjectInlines.h"
 #include "RenderSVGResourceContainer.h"
@@ -2297,6 +2298,29 @@ void RenderElement::removeFromRenderFragmentedFlowIncludingDescendants(bool shou
 
     if (shouldUpdateState)
         setFragmentedFlowState(FragmentedFlowState::NotInsideFlow);
+}
+
+bool RenderElement::preventsDescendantColumnSpanners(const Style::ComputedStyle& style) const
+{
+    if (CheckedPtr block = dynamicDowncast<RenderBlock>(*this); block && RenderBlock::createsNewFormattingContext(*block, style))
+        return true;
+    return canContainFixedPositionObjects(&style);
+}
+
+bool RenderElement::multiColumnSpannerReevaluationNeededForStyleChange(const Style::ComputedStyle& oldStyle, const Style::ComputedStyle& newStyle) const
+{
+    if (!is<RenderMultiColumnFlow>(enclosingFragmentedFlow()))
+        return false;
+
+    if (preventsDescendantColumnSpanners(oldStyle) == preventsDescendantColumnSpanners(newStyle))
+        return false;
+
+    // Only rebuild if there is a spanner (or candidate) in the subtree to re-evaluate.
+    for (auto& descendant : descendantsOfType<RenderElement>(*this)) {
+        if (descendant.style().columnSpan() == ColumnSpan::All || is<RenderMultiColumnSpannerPlaceholder>(descendant))
+            return true;
+    }
+    return false;
 }
 
 void RenderElement::resetEnclosingFragmentedFlowAndChildInfoIncludingDescendants(RenderFragmentedFlow* fragmentedFlow)
