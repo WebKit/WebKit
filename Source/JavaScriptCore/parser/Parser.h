@@ -162,6 +162,9 @@ ALWAYS_INLINE static bool isContextualKeyword(const JSToken& token)
 }
 
 JS_EXPORT_PRIVATE extern std::atomic<unsigned> globalParseCount;
+JS_EXPORT_PRIVATE extern std::atomic<unsigned> globalIIFEDetectionCount;
+JS_EXPORT_PRIVATE extern std::atomic<unsigned> globalIIFESuccessCount;
+JS_EXPORT_PRIVATE extern std::atomic<unsigned> globalEagerIIFEBytecodeCount;
 
 struct Scope {
     WTF_MAKE_NONCOPYABLE(Scope);
@@ -779,8 +782,13 @@ public:
 
             if (hasPrecomputedFreeVariables) {
 #if ASSERT_ENABLED
-                for (UniquedStringImpl* impl : precomputedFreeVariables)
-                    ASSERT(!nestedScope->m_declaredVariables.contains(impl) && !nestedScope->m_lexicalVariables.contains(impl));
+                // Allow names declared by sloppy-mode function hoisting: an eagerly built IIFE
+                // collects its free variables before hoisting (see popScopeAndBuildFunctionNode()).
+                for (UniquedStringImpl* impl : precomputedFreeVariables) {
+                    ASSERT(!nestedScope->m_lexicalVariables.contains(impl));
+                    auto iter = nestedScope->m_declaredVariables.find(impl);
+                    ASSERT(iter == nestedScope->m_declaredVariables.end() || iter->value.isSloppyModeHoistedFunction());
+                }
 #endif
                 for (UniquedStringImpl* impl : precomputedFreeVariables)
                     propagateFreeVariable(impl);
@@ -869,6 +877,7 @@ public:
     bool hasNonSimpleParameterList() const { return m_hasNonSimpleParameterList; }
 
     bool hasSloppyModeFunctionHoistingCandidates() const { return !m_sloppyModeFunctionHoistingCandidates.isEmpty(); }
+    void clearSloppyModeFunctionHoistingCandidates() { m_sloppyModeFunctionHoistingCandidates.clear(); }
 
     void copyCapturedVariablesToVector(const UniquedStringImplPtrSet& usedVariables, Vector<UniquedStringImpl*, 8>& vector)
     {
@@ -877,6 +886,12 @@ public:
                 continue;
             vector.append(impl);
         }
+    }
+
+    void copyFreeVariablesToVector(Vector<UniquedStringImpl*, 8>& vector)
+    {
+        for (const UniquedStringImplPtrSet& set : m_usedVariables)
+            copyCapturedVariablesToVector(set, vector);
     }
 
     void fillParametersForSourceProviderCache(SourceProviderCacheItemCreationParameters& parameters, const UniquedStringImplPtrSet& capturesFromParameterExpressions)
@@ -889,8 +904,7 @@ public:
         parameters.needsFullActivation = m_needsFullActivation;
         parameters.innerArrowFunctionFeatures = m_innerArrowFunctionFeatures;
         parameters.needsSuperBinding = m_needsSuperBinding;
-        for (const UniquedStringImplPtrSet& set : m_usedVariables)
-            copyCapturedVariablesToVector(set, parameters.usedVariables);
+        copyFreeVariablesToVector(parameters.usedVariables);
         parameters.freeVariableCount = parameters.usedVariables.size();
 
         // FIXME: https://bugs.webkit.org/show_bug.cgi?id=156962
@@ -1102,6 +1116,7 @@ public:
     std::unique_ptr<ParsedNode> parse(ParserError&, const Identifier&, ParsingContext, std::optional<int> functionConstructorParametersEndPosition = std::nullopt, const PrivateNameEnvironment* = nullptr, const FixedVector<UnlinkedFunctionExecutable::ClassElementDefinition>* = nullptr);
 
     void overrideConstructorKindForTopLevelFunctionExpressions(ConstructorKind constructorKind) { m_constructorKindForTopLevelFunctionExpressions = constructorKind; }
+    void disableEagerIIFEParsing() { m_buildsIIFEsEagerly = false; }
 
     JSTokenLocation locationBeforeLastToken() const { return m_lastTokenLocation; }
 
@@ -1210,6 +1225,34 @@ private:
         Scope* m_scope;
         Parser* m_parser;
     };
+
+    enum class SeenFlag : uint8_t {
+        TaggedTemplate = 1 << 0,
+        PrivateNameUse = 1 << 1,
+        ArgumentsDotLength = 1 << 2,
+    };
+    using SeenFlags = OptionSet<SeenFlag>;
+
+    SeenFlags seenFlags() const
+    {
+        SeenFlags flags;
+        if (m_seenTaggedTemplateInNonReparsingFunctionMode)
+            flags.add(SeenFlag::TaggedTemplate);
+        if (m_seenPrivateNameUse)
+            flags.add(SeenFlag::PrivateNameUse);
+        if (m_seenArgumentsDotLength)
+            flags.add(SeenFlag::ArgumentsDotLength);
+        return flags;
+    }
+
+    void setSeenFlags(SeenFlags flags)
+    {
+        m_seenTaggedTemplateInNonReparsingFunctionMode = flags.contains(SeenFlag::TaggedTemplate);
+        m_seenPrivateNameUse = flags.contains(SeenFlag::PrivateNameUse);
+        m_seenArgumentsDotLength = flags.contains(SeenFlag::ArgumentsDotLength);
+    }
+
+    class EagerIIFEParseState;
 
     ALWAYS_INLINE DestructuringKind destructuringKindFromDeclarationType(DeclarationType type)
     {
@@ -1826,9 +1869,10 @@ private:
     template <class TreeBuilder> TreeStatement parseIfStatement(TreeBuilder&);
     enum class BlockType : uint8_t { Normal, CatchBlock, StaticBlock };
     template <class TreeBuilder> TreeStatement parseBlockStatement(TreeBuilder&, BlockType = BlockType::Normal);
-    template <class TreeBuilder> TreeExpression parseExpression(TreeBuilder&);
+    enum class ExpressionValueUse : bool { Used, Discarded };
+    template <class TreeBuilder> TreeExpression parseExpression(TreeBuilder&, ExpressionValueUse = ExpressionValueUse::Used);
     template <class TreeBuilder> TreeExpression parseAssignmentExpression(TreeBuilder&);
-    template <typename TreeBuilder> NEVER_INLINE TreeExpression parseArrowFunctionCandidate(TreeBuilder&, SavePoint&, const JSTokenLocation&, bool isArrowFunctionToken, bool wasOpenParen, size_t usedVariablesSize, bool& shouldReturnResult);
+    template <typename TreeBuilder> NEVER_INLINE TreeExpression parseArrowFunctionCandidate(TreeBuilder&, SavePoint&, const JSTokenLocation&, bool isArrowFunctionToken, bool wasOpenParen, bool isAtLikelyIIFEStart, size_t usedVariablesSize, bool& shouldReturnResult);
     template <typename TreeBuilder> NEVER_INLINE TreeExpression parseDestructuringAssignment(TreeBuilder&, SavePoint&, const JSTokenLocation&, bool isPossiblePattern);
     template <class TreeBuilder> TreeExpression parseYieldExpression(TreeBuilder&);
     template <class TreeBuilder> ALWAYS_INLINE TreeExpression parseConditionalExpression(TreeBuilder&);
@@ -1852,12 +1896,12 @@ private:
     template <class TreeBuilder> TreeProperty parseProperty(TreeBuilder&);
     template <class TreeBuilder> TreeExpression parsePropertyMethod(TreeBuilder& context, UniquedStringImpl* methodName, unsigned functionStart);
     template <class TreeBuilder> TreeProperty parseGetterSetter(TreeBuilder&, PropertyNode::Type, unsigned getterOrSetterStartOffset, ConstructorKind, ClassElementTag);
-    template <class TreeBuilder> ALWAYS_INLINE TreeFunctionBody parseFunctionBody(TreeBuilder&, SyntaxChecker&, const JSTokenLocation&, unsigned functionStart, int functionNameStart, int parametersStart, ConstructorKind, SuperBinding, FunctionBodyType, unsigned);
+    template <class TreeBuilder> ALWAYS_INLINE TreeFunctionBody parseFunctionBody(TreeBuilder&, SyntaxChecker&, const JSTokenLocation&, unsigned functionStart, int functionNameStart, int parametersStart, ConstructorKind, SuperBinding, FunctionBodyType, unsigned, bool isEagerIIFEBody);
     template <class TreeBuilder> ALWAYS_INLINE bool parseFormalParameters(TreeBuilder&, TreeFormalParameterList, bool isArrowFunction, bool isMethod, unsigned&);
     enum VarDeclarationListContext { ForLoopContext, VarDeclarationContext };
     template <class TreeBuilder> TreeExpression parseVariableDeclarationList(TreeBuilder&, int& declarations, TreeDestructuringPattern& lastPattern, TreeExpression& lastInitializer, JSTextPosition& identStart, JSTextPosition& initStart, JSTextPosition& initEnd, VarDeclarationListContext, DeclarationType, ExportType, bool& forLoopConstDoesNotHaveInitializer, bool isLetKeywordConsumed);
     template <class TreeBuilder> TreeSourceElements parseArrowFunctionSingleExpressionBodySourceElements(TreeBuilder&);
-    template <class TreeBuilder> TreeExpression parseArrowFunctionExpression(TreeBuilder&, bool isAsync, const JSTokenLocation&);
+    template <class TreeBuilder> TreeExpression parseArrowFunctionExpression(TreeBuilder&, bool isAsync, const JSTokenLocation&, bool isLikelyIIFE = false);
     template <class TreeBuilder> NEVER_INLINE TreeDestructuringPattern createBindingPattern(TreeBuilder&, DestructuringKind, ExportType, UniquedStringImpl*, const JSToken&, AssignmentContext, UniquedStringImpl** duplicateIdentifier);
     template <class TreeBuilder> NEVER_INLINE TreeDestructuringPattern createAssignmentElement(TreeBuilder&, TreeExpression&, const JSTextPosition&, const JSTextPosition&);
     template <class TreeBuilder> NEVER_INLINE TreeDestructuringPattern parseObjectRestBindingOrAssignmentElement(TreeBuilder& context, DestructuringKind, ExportType, UniquedStringImpl** duplicateIdentifier, AssignmentContext bindingContext);
@@ -1880,9 +1924,14 @@ private:
     template <class TreeBuilder> ALWAYS_INLINE TreeExpression createResolveAndUseVariable(TreeBuilder&, UniquedStringImpl*, bool isEval, const JSTextPosition&, const JSTokenLocation&);
 
     enum class FunctionDefinitionType { Expression, Declaration, Method };
-    template <class TreeBuilder> NEVER_INLINE bool parseFunctionInfo(TreeBuilder&, FunctionNameRequirements, bool nameIsInContainingScope, ConstructorKind, SuperBinding, unsigned functionStart, ParserFunctionInfo<TreeBuilder>&, FunctionDefinitionType, std::optional<int> functionConstructorParametersEndPosition = std::nullopt);
-    
-    template <class TreeBuilder> ALWAYS_INLINE bool isArrowFunctionParameters(TreeBuilder&);
+    template <class TreeBuilder, bool ExpectIIFE = false> NEVER_INLINE bool parseFunctionInfo(TreeBuilder&, FunctionNameRequirements, bool nameIsInContainingScope, ConstructorKind, SuperBinding, unsigned functionStart, ParserFunctionInfo<TreeBuilder>&, FunctionDefinitionType, std::optional<int> functionConstructorParametersEndPosition = std::nullopt);
+    template <class TreeBuilder> ALWAYS_INLINE bool tryLoadCachedFunctionInfo(TreeBuilder& context, ParserFunctionInfo<TreeBuilder>&, AutoPopScope& functionScope, const JSTokenLocation& startLocation, int parametersStart, unsigned functionStart, int functionNameStart, SourceParseMode);
+
+    template <class TreeBuilder> NEVER_INLINE void popScopeAndBuildFunctionNode(AutoPopScope& functionScope, ParserFunctionInfo<TreeBuilder>&, const JSTokenLocation& startLocation);
+    [[nodiscard]] CodeFeatures collectCodeFeatures(CodeFeatures, Scope*);
+    unsigned usedPrivateNameCount(Scope*);
+
+    template <class TreeBuilder> ALWAYS_INLINE bool isArrowFunctionParameters(TreeBuilder&, bool* hasBlockBody = nullptr);
     
     template <class TreeBuilder, class FunctionInfoType> NEVER_INLINE typename TreeBuilder::FormalParameterList parseFunctionParameters(TreeBuilder&, FunctionInfoType&);
     template <class TreeBuilder> NEVER_INLINE typename TreeBuilder::FormalParameterList createGeneratorParameters(TreeBuilder&, unsigned& parameterCount);
@@ -2159,9 +2208,14 @@ private:
     // offset 192; too rarely touched for grouping to pay.
     ParserArena m_parserArena;
     CallOrApplyDepthScope* m_callOrApplyDepthScope { nullptr };
+    EagerIIFEParseState* m_iifeParseState { nullptr };
+    // Where a function expression is likely to be called right away: the start of a parenthesized
+    // expression, or of an operand of a comma expression whose value is discarded.
+    unsigned m_likelyIIFEStart { UINT_MAX };
     JSParserScriptMode m_scriptMode;
     SuperBinding m_superBinding;
     bool m_hasStackOverflow;
+    bool m_buildsIIFEsEagerly;
     ScopeStack m_scopeStack;
     // Scratch buffer for parseConstantArrayPrefix, kept as a member so one allocation serves every array literal
     // in the source. It holds only numbers and null, which are not cells, so the GC does not need to see them.
@@ -2349,10 +2403,13 @@ std::unique_ptr<ParsedNode> parseRootNode(
     if (source.provider()->source().is8Bit()) {
         Parser<Lexer<Latin1Character>> parser(vm, source, implementationVisibility, builtinMode, lexicallyScopedFeatures, scriptMode, parseMode, FunctionMode::None, SuperBinding::NotNeeded, ConstructorKind::None, DerivedContextType::None, isEvalNode, EvalContextType::None, debuggerParseData, isInsideOrdinaryFunction);
         parser.overrideConstructorKindForTopLevelFunctionExpressions(constructorKindForTopLevelFunctionExpressions);
+        // Do not build IIFEs eagerly, because no code is generated from the tree this returns, so the work would be wasted.
+        parser.disableEagerIIFEParsing();
         result = parser.parse<ParsedNode>(error, name, ParsingContext::Normal);
     } else {
         ASSERT_WITH_MESSAGE(constructorKindForTopLevelFunctionExpressions == ConstructorKind::None, "BuiltinExecutables' special constructors should always use a 8-bit string");
         Parser<Lexer<char16_t>> parser(vm, source, implementationVisibility, builtinMode, lexicallyScopedFeatures, scriptMode, parseMode, FunctionMode::None, SuperBinding::NotNeeded, ConstructorKind::None, DerivedContextType::None, isEvalNode, EvalContextType::None, debuggerParseData, isInsideOrdinaryFunction);
+        parser.disableEagerIIFEParsing();
         result = parser.parse<ParsedNode>(error, name, ParsingContext::Normal);
     }
 

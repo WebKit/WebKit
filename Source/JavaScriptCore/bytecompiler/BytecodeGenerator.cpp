@@ -46,6 +46,7 @@
 #include "JSCellButterfly.h"
 #include "JSTemplateObjectDescriptor.h"
 #include "Options.h"
+#include "Parser.h"
 #include "PrivateFieldPutKind.h"
 #include "StrongInlines.h"
 #include "SuperSampler.h"
@@ -57,6 +58,7 @@
 #include "UnlinkedMetadataTableInlines.h"
 #include "UnlinkedModuleProgramCodeBlock.h"
 #include "UnlinkedProgramCodeBlock.h"
+#include "VMInlines.h"
 #include "VMTrapsInlines.h"
 #include "VariableEnvironmentInlines.h"
 #include <wtf/BitVector.h>
@@ -3461,6 +3463,20 @@ std::optional<PrivateNameEnvironment> BytecodeGenerator::getAvailablePrivateAcce
     if (!result.size())
         return std::nullopt;
     return result;
+}
+
+// Generates the code block of an IIFE from the tree the parser built eagerly while parsing
+// this code. The context the IIFE generation needs (TDZ variables, private names) is known
+// only here. On failure, or when the stack is too short for the nested generation, the tree is
+// dropped and the IIFE's first call reparses it.
+void BytecodeGenerator::generateEagerIIFECodeBlock(UnlinkedFunctionExecutable* executable, std::unique_ptr<FunctionNode> tree)
+{
+    if (!m_vm.isSafeToRecurseSoft())
+        return;
+    if (!executable->generateCodeBlockForCall(m_vm, executable->linkedSourceCode(m_scopeNode->source()), m_codeGenerationMode, WTF::move(tree)))
+        return;
+    if (Options::useDollarVM()) [[unlikely]]
+        globalEagerIIFEBytecodeCount.fetch_add(1, std::memory_order_relaxed);
 }
 
 RefPtr<TDZEnvironmentLink> BytecodeGenerator::getVariablesUnderTDZ()
