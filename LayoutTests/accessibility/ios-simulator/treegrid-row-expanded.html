@@ -1,0 +1,40 @@
+<!DOCTYPE HTML>
+<html>
+<head>
+<script src="../../resources/js-test.js"></script>
+</head>
+<body>
+
+<div role="treegrid" aria-label="Rows">
+    <div role="row" id="row1" tabindex="0" aria-expanded="false"><div role="gridcell" id="cell1">Collapsed row</div></div>
+    <div role="row" id="row2" tabindex="0" aria-expanded="true"><div role="gridcell" id="cell2">Expanded row</div></div>
+    <div role="row" id="row3" tabindex="0"><div role="gridcell" id="cell3">Plain row</div></div>
+    <div role="row" id="row4" tabindex="0" aria-expanded="false"><div role="gridcell" id="cell4" aria-expanded="true">Cell with its own state</div></div>
+</div>
+
+<script>
+description("This tests that the expanded state of a row is exposed on the row's descendants.");
+
+if (window.accessibilityController) {
+    window.jsTestIsAsync = true;
+
+    var cell1 = accessibilityController.accessibleElementById("cell1");
+    shouldBeTrue("cell1.supportsExpanded");
+    shouldBeFalse("cell1.isExpanded");
+
+    var cell2 = accessibilityController.accessibleElementById("cell2");
+    shouldBeTrue("cell2.supportsExpanded");
+    shouldBeTrue("cell2.isExpanded");
+
+    var cell3 = accessibilityController.accessibleElementById("cell3");
+    shouldBeFalse("cell3.supportsExpanded");
+
+    var cell4 = accessibilityController.accessibleElementById("cell4");
+    shouldBeTrue("cell4.isExpanded");
+
+    document.getElementById("row1").setAttribute("aria-expanded", "true");
+    shouldBecomeEqual("cell1.isExpanded", "true", finishJSTest);
+}
+</script>
+</body>
+</html>

@@ -2390,6 +2390,13 @@ static RenderObject* rendererForView(WAKView* view)
     return nullptr;
 }
 
+- (AXCoreObject*)expandableRowAncestorForObject:(AXCoreObject*)object
+{
+    return Accessibility::findAncestor<AXCoreObject>(*object, true, [](const AXCoreObject& ancestor) {
+        return ancestor.role() == AccessibilityRole::Row && ancestor.supportsExpanded();
+    });
+}
+
 - (NSArray<WebAccessibilityObjectWrapper *> *)accessibilityFindMatchingObjects:(NSDictionary *)parameters
 {
     RefPtr<AXCoreObject> backingObject = self.axBackingObject;
@@ -3291,7 +3298,12 @@ static RenderObject* rendererForView(WAKView* view)
     if (RefPtr treeItemParent = [self treeItemParentForObject:protect(self.axBackingObject).get()])
         return treeItemParent->supportsExpanded();
 
-    return protect(self.axBackingObject)->supportsExpanded();
+    RefPtr<AccessibilityObject> backingObject = self.axBackingObject;
+    if (!backingObject->supportsExpanded()) {
+        if (RefPtr row = [self expandableRowAncestorForObject:backingObject.get()])
+            return row->supportsExpanded();
+    }
+    return backingObject->supportsExpanded();
 }
 
 - (BOOL)accessibilityIsExpanded
@@ -3307,7 +3319,12 @@ static RenderObject* rendererForView(WAKView* view)
     if (RefPtr treeItemParent = [self treeItemParentForObject:protect(self.axBackingObject).get()])
         return treeItemParent->isExpanded();
 
-    return protect(self.axBackingObject)->isExpanded();
+    RefPtr<AccessibilityObject> backingObject = self.axBackingObject;
+    if (!backingObject->supportsExpanded()) {
+        if (RefPtr row = [self expandableRowAncestorForObject:backingObject.get()])
+            return row->isExpanded();
+    }
+    return backingObject->isExpanded();
 }
 
 - (BOOL)accessibilityIsShowingValidationMessage
