@@ -62,11 +62,6 @@ namespace DisplayList {
 class DisplayList;
 }
 
-namespace Style {
-// FIXME: This is a layering violation. Platform code should not reference types in the Style namespace.
-class ComputedStyle;
-}
-
 enum class ForTextEmphasis : bool { No, Yes };
 
 // FontCascade is a value type that is frequently embedded in other objects (e.g. Style::FontData,
@@ -163,9 +158,6 @@ public:
 
     // Sets matchedPrecomposedCharacter when the font was chosen for the precomposed character that the sequence is canonically equivalent to.
     RefPtr<const Font> fontForCombiningCharacterSequence(StringView, std::optional<char32_t>& matchedPrecomposedCharacter) const;
-
-    // FIXME: This is a layering violation. Platform code should not reference types in the Style namespace.
-    NODELETE static bool canUseGlyphDisplayList(const Style::ComputedStyle&);
 
     // Returns (the number of opportunities, whether the last expansion is a trailing expansion)
     // If there are no opportunities, the bool will be true iff we are forbidding leading expansions.

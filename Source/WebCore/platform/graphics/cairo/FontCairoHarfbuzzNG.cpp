@@ -35,11 +35,6 @@
 
 namespace WebCore {
 
-bool FontCascade::canUseGlyphDisplayList(const Style::ComputedStyle&)
-{
-    return true;
-}
-
 static bool characterSequenceIsEmoji(SurrogatePairAwareTextIterator& iterator, char32_t firstCharacter, unsigned firstClusterLength)
 {
     char32_t character = firstCharacter;

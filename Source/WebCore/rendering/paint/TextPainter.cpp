@@ -254,9 +254,17 @@ void TextPainter::setGlyphDisplayListIfNeeded(const InlineDisplay::Box& box, con
     m_glyphDisplayList = GlyphDisplayListCache::singleton().get(box, m_font, m_context, textRun, paintInfo);
 }
 
+static bool glyphDisplayListCanDrawText(const Style::ComputedStyle& style)
+{
+    return DisplayList::Recorder::canRecordGlyphDisplayList({
+        .isVisible = style.color().isVisible(),
+        .hasShadow = !style.textShadow().isNone(),
+    });
+}
+
 bool TextPainter::shouldUseGlyphDisplayList(const PaintInfo& paintInfo, const Style::ComputedStyle& style)
 {
-    return !paintInfo.context().paintingDisabled() && paintInfo.enclosingSelfPaintingLayer() && FontCascade::canUseGlyphDisplayList(style);
+    return !paintInfo.context().paintingDisabled() && paintInfo.enclosingSelfPaintingLayer() && glyphDisplayListCanDrawText(style);
 }
 
 void TextPainter::setForceUseGlyphDisplayListForTesting(bool enabled)

@@ -45,6 +45,27 @@ namespace DisplayList {
 
 WTF_MAKE_TZONE_ALLOCATED_IMPL(Recorder);
 
+Recorder::DrawGlyphsMode Recorder::drawGlyphsModeForGlyphDisplayList(const GraphicsContext& context)
+{
+#if USE(SKIA)
+    return context.hasPlatformContext() ? DrawGlyphsMode::TextBlob : DrawGlyphsMode::Normal;
+#else
+    UNUSED_PARAM(context);
+    return DrawGlyphsMode::Deconstruct;
+#endif
+}
+
+bool Recorder::canRecordGlyphDisplayList(GlyphDisplayListText text)
+{
+#if USE(CORE_TEXT)
+    // CoreText won't call the drawImage delegate for glyphs that are invisible, even if they have an associated shadow applied to its graphic context. This would result in a glyph display list without the invisible glyph which is drawn as image and we would not draw its associated shadow. Therefore, we won't use a display list for runs that are invisible and have an associated shadow.
+    return text.isVisible || !text.hasShadow;
+#else
+    UNUSED_PARAM(text);
+    return true;
+#endif
+}
+
 Recorder::Recorder(IsDeferred isDeferred, const GraphicsContextState& state, const FloatRect& initialClip, const AffineTransform& initialCTM, const ColorSpace& colorSpace, DrawGlyphsMode drawGlyphsMode)
     : GraphicsContext(isDeferred, state)
     , m_committedState(state)

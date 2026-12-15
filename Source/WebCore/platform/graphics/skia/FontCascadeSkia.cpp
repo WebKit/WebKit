@@ -34,11 +34,6 @@
 
 namespace WebCore {
 
-bool FontCascade::canUseGlyphDisplayList(const Style::ComputedStyle&)
-{
-    return true;
-}
-
 ResolvedEmojiPolicy FontCascade::resolveEmojiPolicy(FontVariantEmoji fontVariantEmoji, char32_t character)
 {
     switch (fontVariantEmoji) {

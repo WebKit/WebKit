@@ -64,6 +64,14 @@ public:
 #endif
     };
 
+    static DrawGlyphsMode drawGlyphsModeForGlyphDisplayList(const GraphicsContext&);
+
+    struct GlyphDisplayListText {
+        bool isVisible { true };
+        bool hasShadow { false };
+    };
+    static bool canRecordGlyphDisplayList(GlyphDisplayListText);
+
     Recorder(const GraphicsContextState& state, const FloatRect& initialClip, const AffineTransform& transform, const ColorSpace& colorSpace, DrawGlyphsMode drawGlyphsMode = DrawGlyphsMode::Normal)
         : Recorder(IsDeferred::Yes, state, initialClip, transform, colorSpace, drawGlyphsMode)
     {
