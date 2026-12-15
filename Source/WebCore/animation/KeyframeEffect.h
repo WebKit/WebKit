@@ -164,7 +164,7 @@ public:
     const HashSet<AnimatableCSSProperty>& acceleratedPropertiesWithImplicitKeyframe() const LIFETIME_BOUND { return m_acceleratedPropertiesWithImplicitKeyframe; }
 
     bool animatesMotionPath() const;
-    bool computeExtentOfTransformAnimation(LayoutRect&) const;
+    bool computeExtentOfTransformAnimation(LayoutRect&);
     bool forceLayoutIfNeeded();
 
     enum class Accelerated : bool { No, Yes };
@@ -227,7 +227,7 @@ private:
     ExceptionOr<void> processKeyframes(JSC::JSGlobalObject&, Document&, JSC::Strong<JSC::JSObject>&&);
     void addPendingAcceleratedAction(AcceleratedAction);
     void updateAcceleratedActions();
-    void setAnimatedPropertiesInStyle(Style::ComputedStyle&, const ComputedEffectTiming&) const;
+    void setAnimatedPropertiesInStyle(Style::ComputedStyle&, const ComputedEffectTiming&);
     const TimingFunction* timingFunctionForKeyframeAtIndex(size_t) const;
     const TimingFunction* timingFunctionForBlendingKeyframe(const BlendingKeyframe&) const;
     Ref<const GraphicsLayerAnimation> backingAnimationForCompositedRenderer();
@@ -296,13 +296,14 @@ private:
     CompositeOperation compositeOperation() const final { return m_compositeOperation; }
     IterationCompositeOperation iterationCompositeOperation() const final { return m_iterationCompositeOperation; }
     const KeyframeInterpolation::Keyframe& keyframeAtIndex(size_t) const LIFETIME_BOUND final;
-    size_t numberOfKeyframes() const final { return m_blendingKeyframes.size(); }
+    size_t numberOfKeyframes() const final { return m_interpolationKeyframes.size(); }
     const TimingFunction* timingFunctionForKeyframe(const KeyframeInterpolation::Keyframe&) const final;
     bool isPropertyAdditiveOrCumulative(KeyframeInterpolation::Property) const final;
 
     WeakPtr<Document, WeakPtrImplWithEventTargetData> m_document;
 
     BlendingKeyframes m_blendingKeyframes { };
+    BlendingKeyframes m_interpolationKeyframes { };
     HashSet<AnimatableCSSProperty> m_animatedProperties;
     HashSet<AnimatableCSSProperty> m_acceleratedProperties;
     HashSet<AnimatableCSSProperty> m_acceleratedPropertiesWithImplicitKeyframe;

@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html>
+<head>
+<style>
+#target { display:block; width:120px; height:40px; contain:strict; font-family:Helvetica; font-size:24px; text-decoration-line:underline; }
+</style>
+</head>
+<body>
+<div id="target"></div>
+<pre id="log"></pre>
+<script>
+window.testRunner?.dumpAsText();
+
+const target = document.getElementById("target");
+const family = "CommitStylesReentrant";
+target.style.fontFamily = `"${family}", Helvetica`;
+
+const oldEffect = new KeyframeEffect(target, [
+    { textDecorationThickness: "from-font", backgroundColor: "rgb(1, 2, 3)", borderTopWidth: "1px", letterSpacing: "1px", wordSpacing: "2px" },
+    { textDecorationThickness: "7px",       backgroundColor: "rgb(4, 5, 6)", borderTopWidth: "7px", letterSpacing: "7px", wordSpacing: "8px" },
+], { duration: 1000, fill: "none" });
+const animation = new Animation(oldEffect, document.timeline);
+animation.play();
+animation.finish();
+
+const face = new FontFace(family, 'local("PingFang SC")', { style: "normal", weight: "400", unicodeRange: "U+4E00-4E00" });
+document.fonts.add(face);
+face.loaded;
+
+let reentered = false;
+Object.defineProperty(FontFace.prototype, "then", {
+    configurable: true,
+    get() {
+        if (reentered)
+            return undefined;
+        reentered = true;
+        oldEffect.setKeyframes([]);
+        return undefined;
+    },
+});
+
+try {
+    animation.commitStyles();
+} catch (e) { }
+
+document.getElementById("log").textContent = "PASS if this did not crash.";
+</script>
+</body>
+</html>
