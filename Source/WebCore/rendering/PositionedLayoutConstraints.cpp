@@ -175,6 +175,9 @@ void PositionedLayoutConstraints::captureInsets()
         m_useStaticPosition = m_style->top().isAuto() && m_style->bottom().isAuto() && !m_defaultAnchorBox;
     }
 
+    if (!m_style->insetsAffectPageLayout())
+        m_useStaticPosition = !m_defaultAnchorBox;
+
     auto usedStyle = UsedStyle { m_renderer.get(), m_style };
     auto containingSize = this->containingSize();
     if (LogicalBoxAxis::Inline == m_selfAxis) {
@@ -188,6 +191,11 @@ void PositionedLayoutConstraints::captureInsets()
         m_marginAfter = staticPositionIsFromFlippedParent ? usedStyle.marginBefore(m_containingInlineSize) : usedStyle.marginAfter(m_containingInlineSize);
         m_insetBefore = usedStyle.insetBefore(containingSize);
         m_insetAfter = usedStyle.insetAfter(containingSize);
+    }
+
+    if (!m_style->insetsAffectPageLayout()) {
+        m_insetBefore = CSS::Keyword::Auto { };
+        m_insetAfter = CSS::Keyword::Auto { };
     }
 
     if (m_defaultAnchorBox) {

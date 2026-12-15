@@ -2539,7 +2539,7 @@ bool RenderBlock::hasDefiniteLogicalHeightForPercentageResolutionFromStyle() con
     if (is<RenderView>(*this) || stretchesToViewport())
         return true;
 
-    if (isOutOfFlowPositioned() && !style().logicalTop().isAuto() && !style().logicalBottom().isAuto())
+    if (isOutOfFlowPositioned() && style().insetsConstrainLogicalHeight())
         return true;
 
     // An out-of-flow box always gets computed used dimensions, even when an ancestor's style height is

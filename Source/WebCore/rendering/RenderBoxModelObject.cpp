@@ -270,7 +270,7 @@ void RenderBoxModelObject::updateFromStyle()
 
 NODELETE static inline bool isOutOfFlowPositionedWithImplicitHeight(const RenderBoxModelObject& child)
 {
-    return child.isOutOfFlowPositioned() && !child.style().logicalTop().isAuto() && !child.style().logicalBottom().isAuto();
+    return child.isOutOfFlowPositioned() && child.style().insetsConstrainLogicalHeight();
 }
     
 RenderBlock* RenderBoxModelObject::containingBlockForAutoHeightDetectionGeneric(const auto& logicalHeight) const
