@@ -263,9 +263,8 @@ Ref<MediaTimePromise> MediaPlayerPrivateGStreamerMSE::seekToTarget(const SeekTar
     return *m_seekPromise;
 }
 
-bool MediaPlayerPrivateGStreamerMSE::doSeek(const SeekTarget& target, float rate, bool isAsync, bool isSegment)
+bool MediaPlayerPrivateGStreamerMSE::doSeek(const SeekTarget& target, float rate, bool isSegment)
 {
-    UNUSED_PARAM(isAsync);
     RefPtr player = m_player.get();
     if (!player || !m_source)
         return false;

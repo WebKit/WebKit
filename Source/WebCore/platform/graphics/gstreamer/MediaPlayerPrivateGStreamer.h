@@ -370,7 +370,7 @@ protected:
     void ensureAudioSourceProvider();
     virtual void checkPlayingConsistency();
 
-    virtual bool doSeek(const SeekTarget&, float rate, bool isAsync = false, bool isSegment = false);
+    virtual bool doSeek(const SeekTarget&, float rate, bool isSegment = false);
     void invalidateCachedPosition() const;
     bool prepareSeek(const SeekTarget&);
 

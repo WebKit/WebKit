@@ -94,7 +94,6 @@
 #include <wtf/FileSystem.h>
 #include <wtf/HexNumber.h>
 #include <wtf/glib/GLibExtras.h>
-#include <wtf/glib/WTFGType.h>
 #include <wtf/MathExtras.h>
 #include <wtf/MediaTime.h>
 #include <wtf/NeverDestroyed.h>
@@ -594,14 +593,7 @@ bool MediaPlayerPrivateGStreamer::paused() const
     return !m_isPipelinePlaying;
 }
 
-struct AsyncSeekData {
-    GRefPtr<GstEvent> event;
-    bool isSegmentSeek;
-    bool isSeamlessSeekingEnabled;
-};
-WEBKIT_DEFINE_ASYNC_DATA_STRUCT(AsyncSeekData);
-
-bool MediaPlayerPrivateGStreamer::doSeek(const SeekTarget& target, float rate, bool isAsync, bool isSegment)
+bool MediaPlayerPrivateGStreamer::doSeek(const SeekTarget& target, float rate, bool isSegment)
 {
     RefPtr player = m_player.get();
     if (!player)
@@ -666,34 +658,6 @@ bool MediaPlayerPrivateGStreamer::doSeek(const SeekTarget& target, float rate, b
 
     GST_DEBUG_OBJECT(pipeline(), "[Seek] Performing actual seek to %" GST_TIMEP_FORMAT " (endTime: %" GST_TIMEP_FORMAT ") at rate %f", &seekStart, &seekStop, rate);
 
-    if (isAsync) {
-        auto data = createAsyncSeekData();
-        data->event = WTF::move(event);
-        data->isSegmentSeek = isSegment;
-        data->isSeamlessSeekingEnabled = isSeamlessSeekingEnabled();
-        gst_element_call_async(m_pipeline.get(), reinterpret_cast<GstElementCallAsyncFunc>(+[](GstElement* pipeline, gpointer userData) {
-            auto data = reinterpret_cast<AsyncSeekData*>(userData);
-
-            gdouble rate;
-            GstFormat format;
-            GstSeekFlags flags;
-            GstSeekType startType, stopType;
-            int64_t start, stop;
-            gst_event_parse_seek(data->event.get(), &rate, &format, &flags, &startType, &start, &stopType, &stop);
-            if (!gst_element_send_event(pipeline, data->event.leakRef()))
-                return;
-
-            if (data->isSegmentSeek || !data->isSeamlessSeekingEnabled)
-                return;
-
-            GST_DEBUG_OBJECT(pipeline, "Resuming segment playback");
-            flags = static_cast<GstSeekFlags>(GST_SEEK_FLAG_SEGMENT | GST_SEEK_FLAG_ACCURATE);
-            gst_element_send_event(pipeline, gst_event_new_seek(rate, format, flags, startType, start, stopType, stop));
-        }), data, reinterpret_cast<GDestroyNotify>(destroyAsyncSeekData));
-
-        return true;
-    }
-
     auto result = gst_element_send_event(m_pipeline.get(), event.leakRef());
     if (isSegment || m_isLoopRestartSeekPending || !isSeamlessSeekingEnabled() || !result)
         return result;
@@ -709,14 +673,9 @@ void MediaPlayerPrivateGStreamer::primeInitialSegmentSeek()
     // as a flushing segment seek at preroll, before playback data accumulates between the demuxer and the
     // sinks: a non-flushing seek here would let that queued data render before the restarted segment,
     // replaying the opening of the clip.
-    //
-    // The seek runs synchronously on the main thread. The video sink's flush probe completes FLUSH_START
-    // through callOnMainThreadAndWait, so issuing the seek on a helper thread would block it on the main
-    // thread while the main thread drives the state change that primed this seek. On the main thread that
-    // hop runs inline.
     m_initialSegmentSeekDone = true;
     m_isInitialPrimingSeekPending = true;
-    doSeek(SeekTarget { playbackPosition() }, m_playbackRate, false, true);
+    doSeek(SeekTarget { playbackPosition() }, m_playbackRate, true);
     m_isInitialPrimingSeekPending = false;
 }
 
