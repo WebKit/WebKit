@@ -167,6 +167,8 @@
 #include "HashChangeEvent.h"
 #include "HighlightRegistry.h"
 #include "History.h"
+#include "HistoryController.h"
+#include "HistoryItem.h"
 #include "HitTestResult.h"
 #include "IDBConnectionProxy.h"
 #include "IDBOpenDBRequest.h"
@@ -4190,8 +4192,14 @@ ExceptionOr<void> Document::open(Document* entryDocument)
 
     if (entryDocument && isFullyActive()) {
         auto newURL = entryDocument->url();
-        if (entryDocument != this)
+        if (entryDocument != this) {
             newURL.removeFragmentIdentifier();
+            // The URL and history update steps also give the session history entry the new URL. Otherwise, traversing
+            // back to this entry within the document would set the document's URL back to its old one, e.g. about:blank.
+            RefPtr frame = this->frame();
+            if (RefPtr currentItem = frame ? frame->loader().history().currentItem() : nullptr; currentItem && currentItem->url() != newURL)
+                currentItem->setURLString(newURL.string());
+        }
         setURL(WTF::move(newURL));
         auto newCookieURL = entryDocument->cookieURL();
         if (entryDocument != this)

@@ -1,0 +1,3 @@
+about:blank: /history/back-to-entry-of-opened-about-blank-iframe.html
+about:srcdoc: /history/back-to-entry-of-opened-about-blank-iframe.html
+PASS if the web process was not terminated.

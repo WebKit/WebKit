@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html>
+<body>
+<script>
+if (window.testRunner) {
+    testRunner.dumpAsText();
+    testRunner.waitUntilDone();
+}
+
+function log(message)
+{
+    document.body.appendChild(document.createElement("div")).textContent = message;
+}
+
+// Navigates an iframe to a document whose URL is not that of its origin, gives that document this document's URL
+// with document.open(), adds an entry with pushState() and goes back to the entry of the opened document.
+function runTest(name, navigate)
+{
+    return new Promise(resolve => {
+        const iframe = document.createElement("iframe");
+        iframe.onload = () => {
+            iframe.onload = () => {
+                iframe.onload = null;
+                const frameWindow = iframe.contentWindow;
+                iframe.contentDocument.open();
+                iframe.contentDocument.close();
+                frameWindow.history.pushState(null, "", "?pushed");
+                frameWindow.onpopstate = () => setTimeout(() => {
+                    log(name + ": " + frameWindow.location.pathname + frameWindow.location.search);
+                    iframe.remove();
+                    resolve();
+                }, 0);
+                frameWindow.history.back();
+            };
+            // Navigate after the load event so that the navigation adds a session history entry.
+            setTimeout(() => navigate(iframe), 0);
+        };
+        iframe.src = "resources/opened-iframe-first-document.html";
+        document.body.appendChild(iframe);
+    });
+}
+
+onload = async () => {
+    await runTest("about:blank", iframe => iframe.src = "about:blank");
+    await runTest("about:srcdoc", iframe => iframe.srcdoc = "srcdoc");
+    log("PASS if the web process was not terminated.");
+    if (window.testRunner)
+        testRunner.notifyDone();
+};
+</script>
+</body>
+</html>
