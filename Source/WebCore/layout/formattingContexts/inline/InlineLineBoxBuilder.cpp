@@ -766,8 +766,8 @@ static Style::TextEdgePair effectiveTextBoxEdge(const InlineLevelBox& rootInline
 
     // The initial "leading" value is interpreted as "text" for text-box-edge.
     return Style::TextEdgePair {
-        static_cast<uint8_t>(TextEdgeOver::Text),
-        static_cast<uint8_t>(TextEdgeUnder::Text)
+        TextEdgeOver::Text,
+        TextEdgeUnder::Text
     };
 }
 
