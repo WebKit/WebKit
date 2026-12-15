@@ -5383,6 +5383,9 @@ mathml/presentation/fraction-scripts-underover-dynamic-attributes.html [ Failure
 webkit.org/b/319065 imported/w3c/web-platform-tests/pointerevents/pointerevent_setpointercapture_relatedtarget.html [ Failure Pass ]
 webrtc/peerConnection-rvfc-metadata-timestamps.html [ Failure Pass ]
 
+webkit.org/b/310302 imported/w3c/web-platform-tests/uievents/mouse/mouse_boundary_events_on_image_map.html [ Pass Failure ]
+webkit.org/b/336249 inspector/timeline/timeline-recording-stop-waiting.html [ Pass Failure ]
+
 # End: Common failures between GTK and WPE.
 
 #////////////////////////////////////////////////////////////////////////////////////////
