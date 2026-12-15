@@ -203,12 +203,6 @@ set(TestWTF_SOURCES
     Tests/WTF/ZmijTest.cpp
 )
 
-# These tests check conversions that copy elision would otherwise remove.
-if (COMPILER_IS_GCC_OR_CLANG)
-    set_source_files_properties(Tests/WTF/ScopedLambda.cpp PROPERTIES
-        COMPILE_OPTIONS -fno-elide-constructors)
-endif ()
-
 set(TestWTF_PRIVATE_INCLUDE_DIRECTORIES
     ${CMAKE_BINARY_DIR}
     ${TESTWEBKITAPI_DIR}
