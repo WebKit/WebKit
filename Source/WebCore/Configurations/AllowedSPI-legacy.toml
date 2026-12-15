@@ -53,9 +53,6 @@ requires = ["!HAVE_LINK_PRESENTATION_CHANGE_FOR_RADAR_115801517"]
 # ------------------------------------------------------------------------
 
 [[legacy]]
-symbols = [
-    "CGPathAddContinuousRoundedRect",
-]
 
 [[legacy]]
 classes = [
@@ -64,40 +61,26 @@ classes = [
     "AVPlayerController",
     "AVTouchBarMediaSelectionOption",
     "LSBundleProxy",
-    "RVItem",
-    "RVSelection",
     "UITextEffectsWindow",
     "__AVPlayerLayerView",
 ]
 selectors = [
-    { name = "_disambiguated_due_to_CIImage_colorWithCGColor:", class = "?" },
     { name = "_htmlDocumentFragmentString:documentAttributes:subresources:", class = "?" },
-    { name = "_isHostedInAnotherProcess", class = "?" },
     { name = "_setIgnoreAppSupportedOrientations:", class = "?" },
-    { name = "borderThickness", class = "?" },
     { name = "bundleProxyWithAuditToken:error:", class = "?" },
     { name = "currentTimeStamp", class = "?" },
     { name = "currentValue", class = "AVValueTiming" },
-    { name = "document:attachment:forURL:", class = "?" },
-    { name = "fontWithFamilyName:traits:size:", class = "?" },
-    { name = "highlightRange", class = "?" },
     { name = "initWithPlayerLayerView:", class = "?" },
-    { name = "initWithText:selectedRange:", class = "?" },
     { name = "pictureInPicturePlayerLayerView", class = "?" },
-    { name = "revealRangeAtIndex:selectedRanges:shouldUpdateSelection:", class = "?" },
     { name = "setAllowsHitTesting:", class = "?" },
-    { name = "setHeaderLevel:", class = "?" },
     { name = "sharedTextEffectsWindowForWindowScene:", class = "?" },
     { name = "startRoutingVideoToPictureInPicturePlayerLayerView", class = "?" },
     { name = "stopRoutingVideoToPictureInPicturePlayerLayerView", class = "?" },
     { name = "valueForTimeStamp:", class = "?" },
     { name = "valueTimingWithAnchorValue:anchorTimeStamp:rate:", class = "?" },
-    { name = "viewControllerForView:", class = "?" },
 ]
 symbols = [
     "CGContextDrawPDFPageWithAnnotations",
-    "CGIOSurfaceContextCreateImage",
-    "CGIOSurfaceContextCreateImageReference",
     "CTFontCreateForCharactersWithLanguageAndOption",
     "CTFontDescriptorCreateForCSSFamily",
     "CTFontDescriptorCreateWithAttributesAndOptions",

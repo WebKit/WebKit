@@ -1011,8 +1011,9 @@ symbols = [
 ]
 
 # Use of CoreGraphics and CoreAnimation for WebKit's rendering and compositing:
-# recording text drawing into display lists, IOSurface-backed contexts, graphics
-# state bookkeeping, partial repaints, drawing-style fast paths and native look.
+# recording text drawing into display lists, IOSurface-backed contexts and image
+# snapshots, graphics state bookkeeping, partial repaints, drawing-style fast paths
+# and native look.
 # Other browser engines can provide their own renderer and compositor
 # implementations.
 [[not-web-essential]]
@@ -1046,11 +1047,14 @@ symbols = [
     "CGGStateGetFontSize",
     "CGGStateGetStrokeColor",
     "CGGStateGetStyle",
+    "CGIOSurfaceContextCreateImage",
+    "CGIOSurfaceContextCreateImageReference",
     "CGIOSurfaceContextCreateWithOptions",
     "CGIOSurfaceContextGetBitmapInfo",
     "CGIOSurfaceContextGetColorSpace",
     "CGIOSurfaceContextInvalidateSurface",
     "CGImageSetProperty",
+    "CGPathAddContinuousRoundedRect",
     "CGPatternCreateWithImage2",
     "CGSNextRect",
     "CGSRegionEnumerator",
@@ -1446,4 +1450,65 @@ symbols = [
     "QLTypeCopyBestMimeTypeForURLAndMimeType",
     "QLTypeCopyUTIForURLAndMimeType",
     "_CFRunLoopSetPerCalloutAutoreleasepoolEnabled",
+]
+
+# Used to match the native focus ring look. Other browsers can draw their own
+# focus rings.
+[[not-web-essential]]
+request = "rdar://194670854"
+selectors = [
+    { name = "borderThickness", class = "?" },
+]
+
+# Used for Look Up, to find the word or phrase to look up around the selection or
+# the tapped location (RVItem, RVSelection). Other browsers can find word ranges
+# with public NLTokenizer and show definitions with the system Look Up action of
+# BETextInteraction's edit menu or UIReferenceLibraryViewController.
+[[equivalent-api]]
+request = "rdar://194565568"
+classes = [
+    "RVItem",
+    "RVSelection",
+]
+selectors = [
+    { name = "highlightRange", class = "?" },
+    { name = "initWithText:selectedRange:", class = "?" },
+    { name = "revealRangeAtIndex:selectedRanges:shouldUpdateSelection:", class = "?" },
+]
+
+# Used to find a view's view controller and create colors. Other browsers can walk
+# -[UIResponder nextResponder] until they reach a UIViewController, and use public
+# +[UIColor colorWithCGColor:].
+[[equivalent-api]]
+request = "rdar://194865095"
+selectors = [
+    { name = "_disambiguated_due_to_CIImage_colorWithCGColor:", class = "?" },
+    { name = "viewControllerForView:", class = "?" },
+]
+
+# Used to detect when the embedding app's window is hosted in another process
+# (view services). A browser app's own windows are not remotely hosted.
+[[not-web-essential]]
+request = "rdar://194865392"
+selectors = [
+    { name = "_isHostedInAnotherProcess", class = "?" },
+]
+
+# Used for fonts and headers when converting HTML to attributed strings. Other
+# browsers can use public -[UIFontDescriptor fontDescriptorWithSymbolicTraits:]
+# with +[UIFont fontWithDescriptor:size:], and
+# +[NSPresentationIntent headerIntentWithIdentity:level:nestedInsideIntent:].
+[[equivalent-api]]
+request = "rdar://194865115"
+selectors = [
+    { name = "fontWithFamilyName:traits:size:", class = "?" },
+    { name = "setHeaderLevel:", class = "?" },
+]
+
+# Used to let Apple Mail's WebMessageDocument supply attachments when converting
+# HTML to attributed strings. Only Mail implements it.
+[[not-web-essential]]
+request = "rdar://194865071"
+selectors = [
+    { name = "document:attachment:forURL:", class = "?" },
 ]

@@ -290,6 +290,7 @@ selectors = [
     { name = "setSignature:", class = "PKPaymentSetupConfiguration" },
     { name = "setSignedFields:", class = "PKPaymentSetupConfiguration" },
     { name = "setThumbnailURLs:", class = "PKPaymentRequest" },
+    { name = "setUserAgent:", class = "PKPaymentRequest" },
 ]
 
 [[not-web-essential]]
@@ -2151,4 +2152,218 @@ request = "rdar://194851646"
 selectors = [
     { name = "setPaperRect:", class = "?" },
     { name = "setPrintableRect:", class = "?" },
+]
+
+# Used to get the display name passed to CARenderServerSnapshot.
+[[temporary-usage]]
+request = "rdar://158633667"
+cleanup = "rdar://158634037"
+selectors = [
+    { name = "displayConfiguration", class = "?" },
+]
+
+# Used to look up the app that handles a universal link, to show its name in the
+# link action sheet ("Open in <app>"). No public API returns that app or its
+# name, but other browsers can still open universal links in their app with public
+# -[UIApplication openURL:options:completionHandler:] and
+# UIApplicationOpenURLOptionUniversalLinksOnly behind a generic "Open in App"
+# action; only showing the app's name needs this.
+[[not-web-essential]]
+request = "rdar://195150556"
+selectors = [
+    { name = "appLinksWithURL:limit:error:", class = "?" },
+]
+
+# Used for link previews when context menus are not used. Other browsers can use
+# public UIContextMenuInteraction with a UIContextMenuConfiguration
+# previewProvider.
+[[equivalent-api]]
+request = "rdar://194565573"
+classes = ["UIPreviewItemController"]
+selectors = [
+    { name = "presentationSecondaryGestureRecognizer", class = "?" },
+    { name = "previewData", class = "?" },
+]
+
+# Used for Look Up, to find the word or phrase to look up around the selection or
+# the tapped location (RVItem, RVSelection). Other browsers can find word ranges
+# with public NLTokenizer and show definitions with the system Look Up action of
+# BETextInteraction's edit menu or UIReferenceLibraryViewController.
+[[equivalent-api]]
+request = "rdar://194565568"
+selectors = [
+    { name = "initWithText:selectedRange:", class = "?" },
+]
+
+# Used to initialize GraphicsServices in the WebContent process and share the
+# hardware keyboard state (attached, country and type) with it. Other browsers
+# handle keyboard input in the UI process, where public GCKeyboard.coalescedKeyboard
+# reports whether a hardware keyboard is attached and UIKey / BEKeyEntry provide the
+# layout-specific characters and modifier flags, and send those to their content
+# processes over their own IPC.
+[[equivalent-api]]
+request = "rdar://194568202"
+symbols = [
+    "GSEventGetHardwareKeyboardCountry",
+    "GSEventGetHardwareKeyboardType",
+    "GSEventSetHardwareKeyboardAttachedWithCountryCodeAndType",
+    "GSInitialize",
+]
+
+# Used by WebKit's own PDF viewer. Other browsers use their own PDF viewer
+# (Chromium uses PDFium and Firefox uses pdf.js).
+[[not-web-essential]]
+request = "rdar://194865021"
+classes = ["UIDocumentPasswordView"]
+selectors = [
+    { name = "areaOfInterestAtPoint:", class = "?" },
+    { name = "columnFrameAtPoint:", class = "?" },
+    { name = "enumerateRectsAndTransformsForPage:usingBlock:", class = "?" },
+    { name = "firstCharCenter", class = "?" },
+    { name = "htmlData", class = "?" },
+    { name = "initWithDocumentName:", class = "?" },
+    { name = "namedDestination:", class = "?" },
+    { name = "pageLayout", class = "?" },
+    { name = "passwordField", class = "?" },
+    { name = "rtfData", class = "?" },
+    { name = "setPasswordDelegate:", class = "?" },
+]
+symbols = [
+    "CGPDFDocumentIsTaggedPDF",
+    "CGPDFPageLayoutGetAreaOfInterestAtPoint",
+]
+
+# Used for the native look of the <select> picker (checkmarks, row text layout and
+# insets). Other browsers can use public
+# -[UIPickerViewDelegate pickerView:viewForRow:forComponent:reusingView:] with
+# their own checkmark, UITableViewCell.accessoryType
+# (UITableViewCellAccessoryCheckmark), UITableView layout margins and
+# -[NSString boundingRectWithSize:options:attributes:context:], or UIMenu with
+# UIAction.state for checked options.
+[[equivalent-api]]
+request = "rdar://194865258"
+classes = ["UIPickerContentView"]
+selectors = [
+    { name = "_checkmarkOffset", class = "?" },
+    { name = "_legacy_sizeWithFont:minFontSize:actualFontSize:forWidth:lineBreakMode:", class = "?" },
+    { name = "_setMagnifierEnabled:", class = "?" },
+    { name = "_setSectionContentInsetFollowsLayoutMargins:", class = "?" },
+    { name = "_setUsesCheckedSelection:", class = "?" },
+    { name = "setChecked:", class = "?" },
+    { name = "tableViewForColumn:", class = "?" },
+    { name = "textRectForContentRect:", class = "?" },
+]
+
+# Used to show transcoding progress for file uploads. Other browsers can use
+# public -[UIProgressView setProgress:animated:].
+[[equivalent-api]]
+request = "rdar://194865036"
+selectors = [
+    { name = "hideAnimated:allowDelay:", class = "?" },
+    { name = "setFractionCompleted:", class = "?" },
+    { name = "showAnimated:allowDelay:", class = "?" },
+]
+
+# Used to ask for confirmation of camera captures, let the user choose the file
+# size, and offer downscaled photos and videos in the file upload pickers. There's
+# no public API for these picker options, but other browsers can provide file
+# uploads with public UIImagePickerController and PHPickerViewController, and
+# resize the selected media and offer their own size choice themselves.
+[[not-web-essential]]
+request = "rdar://195150803"
+selectors = [
+    { name = "_setAllowsDownscaling:", class = "?" },
+    { name = "_setRequiresPickingConfirmation:", class = "?" },
+    { name = "_setShowsFileSizePicker:", class = "?" },
+]
+
+# Used for touch and long-press handling. Other browsers can use public
+# UITouch.type (UITouchTypeIndirectPointer) and
+# UILongPressGestureRecognizer.minimumPressDuration.
+[[equivalent-api]]
+request = "rdar://194865268"
+classes = ["_UIWebHighlightLongPressGestureRecognizer"]
+selectors = [
+    { name = "_isPointerTouch", class = "?" },
+    { name = "setDelay:", class = "?" },
+]
+
+# Used to save image data to the photo library. Other browsers can use public
+# -[PHAssetCreationRequest addResourceWithType:data:options:] or
+# UIImageWriteToSavedPhotosAlbum.
+[[equivalent-api]]
+request = "rdar://194865095"
+symbols = ["UIImageDataWriteToSavedPhotosAlbum"]
+
+# Used to detect when the embedding app's window is hosted in another process
+# (view services). A browser app's own windows are not remotely hosted.
+[[not-web-essential]]
+request = "rdar://194865392"
+selectors = [
+    { name = "_isHostedInAnotherProcess", class = "?" },
+]
+
+# Used for find in page and Use Selection for Find. Other browsers can use public
+# UIFindInteraction: the find buffer is per-app on iOS, so they can keep their own
+# and set each find interaction's searchText.
+[[equivalent-api]]
+request = "rdar://194865179"
+selectors = [
+    { name = "_setGlobalFindBuffer:", class = "?" },
+    { name = "setSearchableObject:", class = "?" },
+]
+
+# Used to bridge UITextSuggestion for WKWebView SPI clients. Other browsers can
+# create public BETextSuggestion objects directly.
+[[equivalent-api]]
+request = "rdar://194865110"
+selectors = [
+    { name = "_initWithUIKitTextSuggestion:", class = "?" },
+    { name = "_uikitTextSuggestion", class = "?" },
+]
+
+# Used to read the bold and italic traits of a font chosen with the system font
+# picker. Other browsers can use public UIFontDescriptor.symbolicTraits.
+[[equivalent-api]]
+request = "rdar://194865115"
+selectors = [
+    { name = "traits", class = "?" },
+]
+
+# Used to check and stop scroll and zoom animations when
+# HAVE(UI_SCROLL_VIEW_APIS_ADDED_IN_RADAR_112474145) is not set. Other browsers
+# can use public isScrollAnimating, isZoomAnimating and stopScrollingAndZooming.
+[[equivalent-api]]
+request = "rdar://194865149"
+selectors = [
+    { name = "_isAnimatingScroll", class = "UIScrollView" },
+    { name = "_isAnimatingZoom", class = "UIScrollView" },
+    { name = "_stopScrollingAndZoomingAnimations", class = "UIScrollView" },
+]
+requires = [ "!HAVE_UI_SCROLL_VIEW_APIS_ADDED_IN_RADAR_112474145" ]
+
+# Used to show transcoding progress for file uploads (see above).
+# FIXME: Public SDK builds bind to the former class instead of the
+# latter. Needs to be cleaned up in rdar://102246762.
+[[equivalent-api]]
+request = "rdar://194865036"
+classes = ["PUActivityProgressController"]
+requires = ["!USE_APPLE_INTERNAL_SDK"]
+
+[[equivalent-api]]
+request = "rdar://194865036"
+classes = ["PXActivityProgressController"]
+requires = ["USE_APPLE_INTERNAL_SDK"]
+
+# Used to open the interaction URL when a DataDetectors context menu preview is
+# committed. See the DataDetectors entry above.
+[[not-web-essential]]
+request = "rdar://194452876"
+selectors = [
+    { name = "openURL:withCompletionHandler:", class = "?" },
+]
+requires = [
+    # The code checks for DD_CONTEXT_MENU_SPI_VERSION, which comes from an
+    # internal SDK header.
+    "USE_APPLE_INTERNAL_SDK"
 ]
