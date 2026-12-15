@@ -1,0 +1,52 @@
+<!DOCTYPE html><!-- webkit-test-runner [ allowTestOnlyIPC=true ] -->
+<script src="/js-test-resources/js-test.js"></script>
+<script>
+description("The network process records each committed frame document's origin and policy container, and they match the document's own.");
+jsTestIsAsync = true;
+
+const cases = [
+    { name: "no policy headers", query: "" },
+    { name: "CSP, COEP and referrer policy headers", query: "csp=" + encodeURIComponent("img-src 'none'") + "&csp-report-only=" + encodeURIComponent("script-src 'self'") + "&coep=require-corp&referrer-policy=no-referrer" },
+    // COOP applies only to top-level documents, so the iframe's record must not carry it either.
+    { name: "COOP header on an iframe", query: "coop=same-origin" },
+    { name: "sandboxed iframe", query: "csp=" + encodeURIComponent("sandbox allow-scripts allow-same-origin"), sandbox: "allow-scripts allow-same-origin" },
+];
+
+function loadFrame(testCase)
+{
+    return new Promise(resolve => {
+        const iframe = document.createElement("iframe");
+        if (testCase.sandbox)
+            iframe.sandbox = testCase.sandbox;
+        iframe.onload = () => resolve(iframe);
+        iframe.src = "resources/document-with-policies.py?" + testCase.query;
+        document.body.appendChild(iframe);
+    });
+}
+
+async function runTest()
+{
+    for (const testCase of cases) {
+        debug("");
+        debug(testCase.name);
+        const iframe = await loadFrame(testCase);
+        frameDocument = iframe.contentDocument;
+        networkRecord = await internals.networkDocumentRecord(frameDocument);
+        documentRecord = internals.documentPolicyRecord(frameDocument);
+        debug(networkRecord);
+        shouldBe("networkRecord", "documentRecord");
+
+        iframe.remove();
+        removedRecord = await internals.networkDocumentRecord(frameDocument);
+        shouldBeNull("removedRecord");
+    }
+
+    debug("");
+    debug("main document");
+    mainRecord = await internals.networkDocumentRecord(document);
+    shouldBe("mainRecord", "internals.documentPolicyRecord(document)");
+    finishJSTest();
+}
+
+window.onload = runTest;
+</script>

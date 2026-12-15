@@ -38,6 +38,7 @@
 #include <WebCore/RegistrableDomain.h>
 #include <WebCore/ResourceLoadNotifier.h>
 #include <WebCore/ResourceLoaderIdentifier.h>
+#include <WebCore/ScriptExecutionContextIdentifier.h>
 #include <wtf/Forward.h>
 #include <wtf/Platform.h>
 #include <wtf/TZoneMalloc.h>
@@ -98,6 +99,7 @@ class RTCPeerConnectionHandler;
 class ResourceError;
 class ResourceTiming;
 class SecurityOrigin;
+class SecurityOriginData;
 class SharedBuffer;
 class SubstituteData;
 class Widget;
@@ -114,6 +116,7 @@ struct BackForwardFrameItemIdentifierType;
 using BackForwardFrameItemIdentifier = ProcessQualified<ObjectIdentifier<BackForwardFrameItemIdentifierType>>;
 
 struct BackForwardItemIdentifierType;
+struct PolicyContainer;
 struct StringWithDirection;
 
 using BackForwardItemIdentifier = ProcessQualified<ObjectIdentifier<BackForwardItemIdentifierType>>;
@@ -386,6 +389,10 @@ public:
     virtual void renderFallbackContentInOwnerElementInAnotherProcess();
 
     virtual void documentLoaderDetached(NavigationIdentifier, LoadWillContinueInAnotherProcess) { }
+
+    virtual void documentCommitted(ScriptExecutionContextIdentifier resultingClientIdentifier, ScriptExecutionContextIdentifier documentIdentifier);
+    virtual void documentDestroyed(ScriptExecutionContextIdentifier);
+    virtual void networkClientSettingsForTesting(ScriptExecutionContextIdentifier, CompletionHandler<void(std::optional<SecurityOriginData>&&, PolicyContainer&&)>&&);
 
     virtual void frameNameChanged(const String&) { }
 

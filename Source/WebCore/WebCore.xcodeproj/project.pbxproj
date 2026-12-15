@@ -2714,6 +2714,7 @@
 		656D373E0ADBA5DE00A4554D /* LocalFrameLoaderClient.h in Headers */ = {isa = PBXBuildFile; fileRef = 656D37260ADBA5DE00A4554D /* LocalFrameLoaderClient.h */; settings = {ATTRIBUTES = (Private, ); }; };
 		656D373F0ADBA5DE00A4554D /* ResourceLoader.h in Headers */ = {isa = PBXBuildFile; fileRef = 656D37270ADBA5DE00A4554D /* ResourceLoader.h */; settings = {ATTRIBUTES = (Private, ); }; };
 		656D37430ADBA5DE00A4554D /* NetscapePlugInStreamLoader.h in Headers */ = {isa = PBXBuildFile; fileRef = 656D372B0ADBA5DE00A4554D /* NetscapePlugInStreamLoader.h */; settings = {ATTRIBUTES = (Private, ); }; };
+		BBB31C62399C49237C016B9E /* NetworkClientSettings.h in Headers */ = {isa = PBXBuildFile; fileRef = AD9C7BF7E7BC0D78B5A27FFA /* NetworkClientSettings.h */; settings = {ATTRIBUTES = (Private, ); }; };
 		7C5E1A022F4C6D7E00A1B2C3 /* SelfReferenceLimit.h in Headers */ = {isa = PBXBuildFile; fileRef = 7C5E1A012F4C6D7E00A1B2C3 /* SelfReferenceLimit.h */; settings = {ATTRIBUTES = (Private, ); }; };
 		656D37480ADBA5DE00A4554D /* SubresourceLoader.h in Headers */ = {isa = PBXBuildFile; fileRef = 656D37300ADBA5DE00A4554D /* SubresourceLoader.h */; settings = {ATTRIBUTES = (Private, ); }; };
 		658436860AE01B7400E53743 /* FontLoadRequest.h in Headers */ = {isa = PBXBuildFile; fileRef = 658436850AE01B7400E53743 /* FontLoadRequest.h */; settings = {ATTRIBUTES = (Private, ); }; };
@@ -13944,6 +13945,8 @@
 		656D37260ADBA5DE00A4554D /* LocalFrameLoaderClient.h */ = {isa = PBXFileReference; fileEncoding = 30; lastKnownFileType = sourcecode.c.h; path = LocalFrameLoaderClient.h; sourceTree = "<group>"; };
 		656D37270ADBA5DE00A4554D /* ResourceLoader.h */ = {isa = PBXFileReference; fileEncoding = 30; lastKnownFileType = sourcecode.c.h; path = ResourceLoader.h; sourceTree = "<group>"; };
 		656D372B0ADBA5DE00A4554D /* NetscapePlugInStreamLoader.h */ = {isa = PBXFileReference; fileEncoding = 30; lastKnownFileType = sourcecode.c.h; path = NetscapePlugInStreamLoader.h; sourceTree = "<group>"; };
+		AD9C7BF7E7BC0D78B5A27FFA /* NetworkClientSettings.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = NetworkClientSettings.h; sourceTree = "<group>"; };
+		89F97C962345FDD66E7859BB /* NetworkClientSettings.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; path = NetworkClientSettings.cpp; sourceTree = "<group>"; };
 		7C5E1A012F4C6D7E00A1B2C3 /* SelfReferenceLimit.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = SelfReferenceLimit.h; sourceTree = "<group>"; };
 		656D37300ADBA5DE00A4554D /* SubresourceLoader.h */ = {isa = PBXFileReference; fileEncoding = 30; lastKnownFileType = sourcecode.c.h; path = SubresourceLoader.h; sourceTree = "<group>"; };
 		658436850AE01B7400E53743 /* FontLoadRequest.h */ = {isa = PBXFileReference; fileEncoding = 30; lastKnownFileType = sourcecode.c.h; path = FontLoadRequest.h; sourceTree = "<group>"; };
@@ -39464,6 +39467,8 @@
 				979F43D21075E44A0000F83B /* NavigationScheduler.h */,
 				93E227DD0AF589AD00D48324 /* NetscapePlugInStreamLoader.cpp */,
 				656D372B0ADBA5DE00A4554D /* NetscapePlugInStreamLoader.h */,
+				89F97C962345FDD66E7859BB /* NetworkClientSettings.cpp */,
+				AD9C7BF7E7BC0D78B5A27FFA /* NetworkClientSettings.h */,
 				0AC17AC10001000100010002 /* OriginAgentClusterPolicy.cpp */,
 				0AC17AC10001000100010001 /* OriginAgentClusterPolicy.h */,
 				5CA126C028DBCE2800B65AD3 /* PCMSites.h */,
@@ -48564,6 +48569,7 @@
 				8A309C9F123950BE00CB9204 /* NestingLevelIncrementer.h in Headers */,
 				656D37430ADBA5DE00A4554D /* NetscapePlugInStreamLoader.h in Headers */,
 				1E8D17F2C31AF57C3D9059DB /* NetworkAgentInstrumentation.h in Headers */,
+				BBB31C62399C49237C016B9E /* NetworkClientSettings.h in Headers */,
 				A19D934B1AA11B1E00B46C24 /* NetworkExtensionContentFilter.h in Headers */,
 				628D214C12131ED10055DCFC /* NetworkingContext.h in Headers */,
 				99AA17022F1A00010001AAAA /* NetworkInterception.h in Headers */,

@@ -707,6 +707,8 @@ public:
 
     String documentIdentifier(const Document&) const;
     ExceptionOr<bool> isDocumentAlive(const String& documentIdentifier) const;
+    String documentPolicyRecord(const Document&) const;
+    void networkDocumentRecord(const Document&, DOMPromiseDeferred<IDLNullable<IDLDOMString>>&&);
 
     NODELETE uint64_t messagePortIdentifier(const MessagePort&) const;
     bool isMessagePortAlive(uint64_t messagePortIdentifier) const;

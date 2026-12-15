@@ -288,6 +288,9 @@ private:
     NODELETE inline bool hasPlugInView() const;
 
     void documentLoaderDetached(WebCore::NavigationIdentifier, WebCore::LoadWillContinueInAnotherProcess) final;
+    void documentCommitted(WebCore::ScriptExecutionContextIdentifier resultingClientIdentifier, WebCore::ScriptExecutionContextIdentifier documentIdentifier) final;
+    void documentDestroyed(WebCore::ScriptExecutionContextIdentifier) final;
+    void networkClientSettingsForTesting(WebCore::ScriptExecutionContextIdentifier, CompletionHandler<void(std::optional<WebCore::SecurityOriginData>&&, WebCore::PolicyContainer&&)>&&) final;
 
     NODELETE bool siteIsolationEnabled() const;
 

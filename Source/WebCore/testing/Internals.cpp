@@ -162,6 +162,7 @@
 #include "LoaderStrategy.h"
 #include "LocalDOMWindow.h"
 #include "LocalFrame.h"
+#include "LocalFrameLoaderClient.h"
 #include "LocalFrameView.h"
 #include "LocalizedStrings.h"
 #include "Location.h"
@@ -211,6 +212,7 @@
 #include "PlatformStrategies.h"
 #include "PluginData.h"
 #include "PluginViewBase.h"
+#include "PolicyContainer.h"
 #include "PrintContext.h"
 #include "PseudoElement.h"
 #include "PushSubscription.h"
@@ -3836,6 +3838,37 @@ unsigned Internals::numberOfResizeObservers(const Document& document) const
 String Internals::documentIdentifier(const Document& document) const
 {
     return document.identifier().object().toString();
+}
+
+static String describeDocumentRecord(const SecurityOriginData& origin, const PolicyContainer& policyContainer)
+{
+    StringBuilder builder;
+    builder.append("origin: "_s, origin.isOpaque() ? "opaque"_s : origin.toString(), '\n');
+    for (auto& [header, type] : policyContainer.contentSecurityPolicyResponseHeaders.headers())
+        builder.append("csp: "_s, header, " ("_s, static_cast<unsigned>(type), ")\n"_s);
+    builder.append("coep: "_s, static_cast<unsigned>(policyContainer.crossOriginEmbedderPolicy.value), '/', static_cast<unsigned>(policyContainer.crossOriginEmbedderPolicy.reportOnlyValue), '\n');
+    builder.append("coop: "_s, static_cast<unsigned>(policyContainer.crossOriginOpenerPolicy.value), '/', static_cast<unsigned>(policyContainer.crossOriginOpenerPolicy.reportOnlyValue), '\n');
+    builder.append("document isolation policy: "_s, static_cast<unsigned>(policyContainer.documentIsolationPolicy.value), '\n');
+    builder.append("referrer policy: "_s, static_cast<unsigned>(policyContainer.referrerPolicy), '\n');
+    builder.append("ip address space: "_s, static_cast<unsigned>(policyContainer.ipAddressSpace), '\n');
+    return builder.toString();
+}
+
+String Internals::documentPolicyRecord(const Document& document) const
+{
+    return describeDocumentRecord(document.securityOrigin().data(), document.policyContainer());
+}
+
+void Internals::networkDocumentRecord(const Document& document, DOMPromiseDeferred<IDLNullable<IDLDOMString>>&& promise)
+{
+    RefPtr frame = this->frame();
+    if (!frame)
+        return promise.resolve(String { });
+    frame->loader().client().networkClientSettingsForTesting(document.identifier(), [promise = WTF::move(promise)](std::optional<SecurityOriginData>&& origin, PolicyContainer&& policyContainer) mutable {
+        if (!origin)
+            return promise.resolve(String { });
+        promise.resolve(describeDocumentRecord(*origin, policyContainer));
+    });
 }
 
 ExceptionOr<bool> Internals::isDocumentAlive(const String& documentIdentifier) const

@@ -361,6 +361,9 @@ void CachedFrame::destroy()
     // fully anyway, because the document won't be able to access its LocalDOMWindow object (due to being frameless).
     document->removeAllEventListeners();
 
+    if (localFrame)
+        localFrame->loader().client().documentDestroyed(document->identifier());
+
     document->setBackForwardCacheState(Document::NotInBackForwardCache);
     document->willBeRemovedFromFrame();
 

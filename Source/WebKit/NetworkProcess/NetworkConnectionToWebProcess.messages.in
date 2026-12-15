@@ -113,6 +113,10 @@ messages -> NetworkConnectionToWebProcess WantsDispatchMessage {
     GetNetworkLoadIntermediateInformation(WebCore::ResourceLoaderIdentifier resourceLoadIdentifier) -> (Vector<WebCore::NetworkTransactionInformation> transactions) Synchronous
     TakeNetworkLoadInformationMetrics(WebCore::ResourceLoaderIdentifier resourceLoadIdentifier) -> (WebCore::NetworkLoadMetrics networkMetrics) Synchronous
 
+    DocumentCommitted(WTF::UUID resultingClientIdentifier, WTF::UUID documentIdentifier)
+    DocumentDestroyed(WTF::UUID identifier)
+    [EnabledBy=AllowTestOnlyIPC] ClientSettingsForTesting(WTF::UUID documentIdentifier) -> (std::optional<WebCore::SecurityOriginData> origin, struct WebCore::PolicyContainer policyContainer)
+
     EstablishSWContextConnection(WebKit::WebPageProxyIdentifier webPageProxyID, IPC::Untrusted<WebCore::Site> site, std::optional<WebCore::ScriptExecutionContextIdentifier> serviceWorkerPageIdentifier, enum:uint8_t WebCore::CrossOriginEmbedderPolicyValue crossOriginEmbedderPolicy) -> ()
     CloseSWContextConnection()
     PingPongForServiceWorkers() -> (bool isSuccess)
