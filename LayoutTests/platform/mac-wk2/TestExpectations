@@ -2726,7 +2726,6 @@ webkit.org/b/326895 [ Debug ] http/tests/security/registerBlobURL.html [ Skip ]
 webkit.org/b/326899 [ Sequoia+ ] http/tests/cache/cancel-multiple-post-xhrs.html [ Pass Failure ]
 
 webkit.org/b/293973 [ Debug ] http/tests/ipc/cocoa/gpu-load-error-empty-user-info-crssh.html [ Skip ]
-[ Debug ] ipc/cocoa/media-containment-bypass-create-player.html [ Crash ]
 
 # These IPC tests only send their messages in Debug builds, where the IPC testing API exists.
 webkit.org/b/332768 [ Debug ] ipc/back-forward-list-item-for-id-cross-page.html [ Failure Timeout ]

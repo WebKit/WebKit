@@ -4405,8 +4405,16 @@ void TestController::downloadDidWriteData(WKDownloadRef download, long long byte
 
 void TestController::webProcessDidTerminate(WKProcessID pid, WKProcessTerminationReason reason)
 {
-    if (protectedCurrentInvocation()->options().shouldIgnoreWebProcessTermination())
+    RefPtr currentInvocation = m_currentInvocation;
+    if (currentInvocation && currentInvocation->options().shouldIgnoreWebProcessTermination())
         return;
+
+    if (reason == kWKProcessTerminationReasonInvalidMessage && m_state == RunningTest && currentInvocation && currentInvocation->gotInitialResponse() && currentInvocation->options().shouldExpectInvalidMessageWebContentTermination()) {
+        SAFE_FPRINTF(stderr, "%s terminated (pid %ld) for reason: %s, %s\n", webProcessName(), static_cast<long>(pid), terminationReasonToString(reason), currentInvocation->gotFinalMessage() ? "after the test finished"_s : "as the test expects"_s);
+        fflush(stderr);
+        currentInvocation->webProcessTerminatedAsExpected();
+        return;
+    }
 
     // This function can be called multiple times when crash logs are being saved on Windows, so
     // ensure we only print the crashed message once.

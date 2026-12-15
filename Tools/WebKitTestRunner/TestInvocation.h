@@ -62,6 +62,8 @@ public:
     void setDumpJSConsoleLogInStdErr(bool value) { m_dumpJSConsoleLogInStdErr = value; }
     bool shouldDumpJSConsoleLogInStdErr() const { return m_dumpJSConsoleLogInStdErr; }
     bool gotFinalMessage() const { return m_gotFinalMessage; }
+    bool gotInitialResponse() const { return m_gotInitialResponse; }
+    void webProcessTerminatedAsExpected();
 
     Seconds shortTimeout() const;
 
@@ -150,6 +152,7 @@ private:
     bool m_startedTesting { false };
     bool m_gotInitialResponse { false };
     bool m_gotFinalMessage { false };
+    bool m_didTerminateWebProcess { false };
     bool m_gotRepaint { false };
 #if PLATFORM(GTK) || PLATFORM(WPE)
     bool m_gotPresentationUpdate { false };

@@ -227,6 +227,12 @@ end:
         WKInspectorClose(WKPageGetInspector(TestController::singleton().mainWebView()->page()));
 #endif // !PLATFORM(IOS_FAMILY)
 
+    // Replace a WebContent process the test expected to be killed, so a late kill cannot end the next test.
+    if (m_options.shouldExpectInvalidMessageWebContentTermination() && !m_didTerminateWebProcess) {
+        TestController::singleton().terminateWebContentProcess();
+        TestController::singleton().reattachPageToWebProcess();
+    }
+
     if (TestController::singleton().resetStateToConsistentValues(m_options, TestController::ResetStage::AfterTest)) {
 #if PLATFORM(MAC)
         TestController::singleton().terminateWebContentProcessesIfAXAuthenticationWasDenied();
@@ -1638,6 +1644,18 @@ bool TestInvocation::resolveForceImmediateCompletion(bool canCompleteSynchronous
         return false;
     }
     return true;
+}
+
+void TestInvocation::webProcessTerminatedAsExpected()
+{
+    m_didTerminateWebProcess = true;
+    if (m_gotFinalMessage)
+        return;
+
+    // Dump what a text-only test with no text dumps, since the terminated process cannot.
+    m_textOutput.clear();
+    m_textOutput.append('\n');
+    done();
 }
 
 void TestInvocation::done()

@@ -241,4 +241,3 @@ webkit.org/b/305613 overlay-region/clipping.html [ Pass Failure ]
 ###################################################################################################
 
 webkit.org/b/293973 [ Debug ] http/tests/ipc/cocoa/gpu-load-error-empty-user-info-crssh.html [ Skip ]
-[ Debug ] ipc/cocoa/media-containment-bypass-create-player.html [ Crash ]
