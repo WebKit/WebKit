@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html>
+<head>
+<style>
+    body {
+        margin: 0;
+    }
+
+    .filtered {
+        position: absolute;
+        left: 50px;
+        top: 50px;
+        width: 300px;
+        height: 300px;
+        filter: drop-shadow(5px 5px 0 blue) drop-shadow(5px 5px 0 black);
+    }
+
+    .composited {
+        width: 250px;
+        height: 250px;
+        will-change: transform;
+    }
+
+    .box {
+        width: 100px;
+        height: 100px;
+        background-color: green;
+    }
+
+    .label {
+        font: 20px/1 monospace;
+    }
+</style>
+</head>
+<body>
+    <div class="filtered">
+        <div class="composited">
+            <div class="box"></div>
+            <div class="label">After</div>
+        </div>
+    </div>
+</body>
+</html>
