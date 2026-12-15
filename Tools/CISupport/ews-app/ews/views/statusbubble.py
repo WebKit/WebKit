@@ -52,6 +52,8 @@ class StatusBubble(View):
     BUILD_RETRY_MSG = 'retrying build'
     NO_RELEVANT_CHANGES_MESSAGE = "Skipped: this PR doesn't change any files relevant to this queue."
     UNTESTED_BRANCH_RE = re.compile(r"Changes to '.*' are not tested|Skipping as PR \d+ targets (the )?'.*' (feature )?branch")
+    # From CheckEquivalentBuild in ews-build, when a push only changed commit messages or comments.
+    ALREADY_PASSED = 'which already passed'
 
     @classmethod
     def is_skipped_for_no_relevant_changes(cls, build):
@@ -60,6 +62,14 @@ class StatusBubble(View):
     @classmethod
     def is_skipped_for_untested_branch(cls, build):
         return build.result == Buildbot.SKIPPED and bool(cls.UNTESTED_BRANCH_RE.match(build.state_string or ''))
+
+    @classmethod
+    def is_skipped_for_equivalent_change(cls, build):
+        return build.result == Buildbot.SKIPPED and cls.ALREADY_PASSED in (build.state_string or '')
+
+    @classmethod
+    def equivalent_change_message(cls, build):
+        return f'Skipped: {build.state_string}.'
 
     def _build_bubble(self, change, queue, hide_icons=False):
         bubble = {
@@ -129,6 +139,8 @@ class StatusBubble(View):
             bubble['state'] = 'skipped'
             if self.is_skipped_for_no_relevant_changes(build):
                 bubble['details_message'] = StatusBubble.NO_RELEVANT_CHANGES_MESSAGE
+            elif self.is_skipped_for_equivalent_change(build):
+                bubble['details_message'] = self.equivalent_change_message(build)
             else:
                 bubble['details_message'] = 'The change is no longer eligible for processing.'
 

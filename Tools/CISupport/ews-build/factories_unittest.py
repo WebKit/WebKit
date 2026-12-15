@@ -25,7 +25,7 @@ from buildbot.config.master import MasterConfig
 
 from . import loadConfig, relevance
 from .factories import BuildFactory, LINUX_PLATFORMS, macOSBuildOnlyFactory
-from .steps import CheckChangeRelevance, CheckStatusOnEWSQueues, CompileWebKit, ConfigureBuild, DetermineChangeRelevance, ResultsDatabase, ResultsDBReportMixin, RunAPITests, RunJavaScriptCoreTests, RunWebKitTests, ValidateChange, partition_triggers_by_relevance
+from .steps import CheckChangeRelevance, CheckEquivalentBuild, CheckStatusOnEWSQueues, CompileWebKit, ConfigureBuild, DetermineChangeRelevance, ResultsDatabase, ResultsDBReportMixin, RunAPITests, RunJavaScriptCoreTests, RunWebKitTests, ValidateChange, partition_triggers_by_relevance
 import os
 import unittest
 
@@ -42,6 +42,7 @@ class TestExpectedBuildSteps(unittest.TestCase):
     expected_steps = {
         'Style-EWS': [
             'configure-build',
+            'check-equivalent-build',
             'validate-change',
             'configuration',
             'clean-up-git-repo',
@@ -58,6 +59,7 @@ class TestExpectedBuildSteps(unittest.TestCase):
         'GTK-Build-EWS': [
             'configure-build',
             'check-change-relevance',
+            'check-equivalent-build',
             'validate-change',
             'configuration',
             'clean-up-git-repo',
@@ -79,6 +81,7 @@ class TestExpectedBuildSteps(unittest.TestCase):
         'GTK-WK2-Tests-EWS': [
             'configure-build',
             'check-change-relevance',
+            'check-equivalent-build',
             'validate-change',
             'configuration',
             'clean-up-git-repo',
@@ -105,6 +108,7 @@ class TestExpectedBuildSteps(unittest.TestCase):
         'iOS-26-Build-EWS': [
             'configure-build',
             'check-change-relevance',
+            'check-equivalent-build',
             'validate-change',
             'configuration',
             'clean-up-git-repo',
@@ -124,6 +128,7 @@ class TestExpectedBuildSteps(unittest.TestCase):
         'iOS-27-Simulator-Build-EWS': [
             'configure-build',
             'check-change-relevance',
+            'check-equivalent-build',
             'validate-change',
             'configuration',
             'clean-up-git-repo',
@@ -145,6 +150,7 @@ class TestExpectedBuildSteps(unittest.TestCase):
         'iOS-27-Simulator-WK2-Tests-EWS': [
             'configure-build',
             'check-change-relevance',
+            'check-equivalent-build',
             'validate-change',
             'configuration',
             'clean-up-git-repo',
@@ -172,6 +178,7 @@ class TestExpectedBuildSteps(unittest.TestCase):
         'iOS-27-Simulator-WPT-WK2-Tests-EWS': [
             'configure-build',
             'check-change-relevance',
+            'check-equivalent-build',
             'validate-change',
             'configuration',
             'clean-up-git-repo',
@@ -199,6 +206,7 @@ class TestExpectedBuildSteps(unittest.TestCase):
         'macOS-Golden-Gate-Debug-Build-EWS': [
             'configure-build',
             'check-change-relevance',
+            'check-equivalent-build',
             'validate-change',
             'configuration',
             'clean-up-git-repo',
@@ -221,6 +229,7 @@ class TestExpectedBuildSteps(unittest.TestCase):
         'macOS-Golden-Gate-Debug-API-Tests-EWS': [
             'configure-build',
             'check-change-relevance',
+            'check-equivalent-build',
             'validate-change',
             'configuration',
             'clean-up-git-repo',
@@ -243,6 +252,7 @@ class TestExpectedBuildSteps(unittest.TestCase):
         'macOS-Golden-Gate-Debug-WebDriver-Tests-EWS': [
             'configure-build',
             'check-change-relevance',
+            'check-equivalent-build',
             'validate-change',
             'configuration',
             'clean-up-git-repo',
@@ -265,6 +275,7 @@ class TestExpectedBuildSteps(unittest.TestCase):
         'macOS-Golden-Gate-Debug-WK2-Tests-EWS': [
             'configure-build',
             'check-change-relevance',
+            'check-equivalent-build',
             'validate-change',
             'configuration',
             'clean-up-git-repo',
@@ -293,6 +304,7 @@ class TestExpectedBuildSteps(unittest.TestCase):
         'macOS-Sequoia-Release-Build-EWS': [
             'configure-build',
             'check-change-relevance',
+            'check-equivalent-build',
             'validate-change',
             'configuration',
             'clean-up-git-repo',
@@ -313,6 +325,7 @@ class TestExpectedBuildSteps(unittest.TestCase):
         'macOS-Sequoia-Release-WK2-Tests-EWS': [
             'configure-build',
             'check-change-relevance',
+            'check-equivalent-build',
             'validate-change',
             'configuration',
             'clean-up-git-repo',
@@ -341,6 +354,7 @@ class TestExpectedBuildSteps(unittest.TestCase):
         'macOS-Sequoia-Release-Site-Isolation-Tests-EWS': [
             'configure-build',
             'check-change-relevance',
+            'check-equivalent-build',
             'validate-change',
             'configuration',
             'clean-up-git-repo',
@@ -368,6 +382,7 @@ class TestExpectedBuildSteps(unittest.TestCase):
         'macOS-Sequoia-Release-WK2-Intel-Tests-EWS': [
             'configure-build',
             'check-change-relevance',
+            'check-equivalent-build',
             'validate-change',
             'configuration',
             'clean-up-git-repo',
@@ -396,6 +411,7 @@ class TestExpectedBuildSteps(unittest.TestCase):
         'macOS-Safer-CPP-Checks-EWS': [
             'configure-build',
             'check-change-relevance',
+            'check-equivalent-build',
             'validate-change',
             'configuration',
             'clean-up-git-repo',
@@ -422,6 +438,7 @@ class TestExpectedBuildSteps(unittest.TestCase):
         'Apple-iOS-26-Safer-CPP-Checks-EWS': [
             'configure-build',
             'check-change-relevance',
+            'check-equivalent-build',
             'validate-change',
             'configuration',
             'clean-up-git-repo',
@@ -448,6 +465,7 @@ class TestExpectedBuildSteps(unittest.TestCase):
         'macOS-Release-WK2-Stress-Tests-EWS': [
             'configure-build',
             'check-change-relevance',
+            'check-equivalent-build',
             'validate-change',
             'configuration',
             'clean-up-git-repo',
@@ -476,6 +494,7 @@ class TestExpectedBuildSteps(unittest.TestCase):
         'visionOS-27-Build-EWS': [
             'configure-build',
             'check-change-relevance',
+            'check-equivalent-build',
             'validate-change',
             'configuration',
             'clean-up-git-repo',
@@ -495,6 +514,7 @@ class TestExpectedBuildSteps(unittest.TestCase):
         'visionOS-27-Simulator-Build-EWS': [
             'configure-build',
             'check-change-relevance',
+            'check-equivalent-build',
             'validate-change',
             'configuration',
             'clean-up-git-repo',
@@ -514,6 +534,7 @@ class TestExpectedBuildSteps(unittest.TestCase):
         'visionOS-27-Simulator-WK2-Tests-EWS': [
             'configure-build',
             'check-change-relevance',
+            'check-equivalent-build',
             'validate-change',
             'configuration',
             'clean-up-git-repo',
@@ -541,6 +562,7 @@ class TestExpectedBuildSteps(unittest.TestCase):
         'watchOS-27-Build-EWS': [
             'configure-build',
             'check-change-relevance',
+            'check-equivalent-build',
             'validate-change',
             'configuration',
             'clean-up-git-repo',
@@ -560,6 +582,7 @@ class TestExpectedBuildSteps(unittest.TestCase):
         'watchOS-27-Simulator-Build-EWS': [
             'configure-build',
             'check-change-relevance',
+            'check-equivalent-build',
             'validate-change',
             'configuration',
             'clean-up-git-repo',
@@ -579,6 +602,7 @@ class TestExpectedBuildSteps(unittest.TestCase):
         'tvOS-27-Build-EWS': [
             'configure-build',
             'check-change-relevance',
+            'check-equivalent-build',
             'validate-change',
             'configuration',
             'clean-up-git-repo',
@@ -598,6 +622,7 @@ class TestExpectedBuildSteps(unittest.TestCase):
         'PlayStation-Build-EWS': [
             'configure-build',
             'check-change-relevance',
+            'check-equivalent-build',
             'validate-change',
             'configuration',
             'clean-up-git-repo',
@@ -618,6 +643,7 @@ class TestExpectedBuildSteps(unittest.TestCase):
         'Win-Build-EWS': [
             'configure-build',
             'check-change-relevance',
+            'check-equivalent-build',
             'validate-change',
             'configuration',
             'clean-up-git-repo',
@@ -637,6 +663,7 @@ class TestExpectedBuildSteps(unittest.TestCase):
         'Win-Tests-EWS': [
             'configure-build',
             'check-change-relevance',
+            'check-equivalent-build',
             'validate-change',
             'configuration',
             'clean-up-git-repo',
@@ -659,6 +686,7 @@ class TestExpectedBuildSteps(unittest.TestCase):
         'WPE-Build-EWS': [
             'configure-build',
             'check-change-relevance',
+            'check-equivalent-build',
             'validate-change',
             'configuration',
             'clean-up-git-repo',
@@ -680,6 +708,7 @@ class TestExpectedBuildSteps(unittest.TestCase):
         'GTK-GTK3-GCC-Build-EWS': [
             'configure-build',
             'check-change-relevance',
+            'check-equivalent-build',
             'validate-change',
             'configuration',
             'clean-up-git-repo',
@@ -701,6 +730,7 @@ class TestExpectedBuildSteps(unittest.TestCase):
         'WPE-WK2-Tests-EWS': [
             'configure-build',
             'check-change-relevance',
+            'check-equivalent-build',
             'validate-change',
             'configuration',
             'clean-up-git-repo',
@@ -727,6 +757,7 @@ class TestExpectedBuildSteps(unittest.TestCase):
         'JSC-Tests-O3-Debug-arm64-EWS': [
             'configure-build',
             'check-change-relevance',
+            'check-equivalent-build',
             'validate-change',
             'configuration',
             'clean-up-git-repo',
@@ -751,6 +782,7 @@ class TestExpectedBuildSteps(unittest.TestCase):
         'JSC-Tests-x86-64-EWS': [
             'configure-build',
             'check-change-relevance',
+            'check-equivalent-build',
             'validate-change',
             'configuration',
             'clean-up-git-repo',
@@ -772,6 +804,7 @@ class TestExpectedBuildSteps(unittest.TestCase):
         'JSC-Tests-WPE-EWS': [
             'configure-build',
             'check-change-relevance',
+            'check-equivalent-build',
             'validate-change',
             'configuration',
             'clean-up-git-repo',
@@ -792,6 +825,7 @@ class TestExpectedBuildSteps(unittest.TestCase):
         'Bindings-Tests-EWS': [
             'configure-build',
             'check-change-relevance',
+            'check-equivalent-build',
             'validate-change',
             'configuration',
             'clean-up-git-repo',
@@ -810,6 +844,7 @@ class TestExpectedBuildSteps(unittest.TestCase):
         'WebKitPy-Tests-EWS': [
             'configure-build',
             'check-change-relevance',
+            'check-equivalent-build',
             'validate-change',
             'configuration',
             'clean-up-git-repo',
@@ -829,6 +864,7 @@ class TestExpectedBuildSteps(unittest.TestCase):
         'WebKitPerl-Tests-EWS': [
             'configure-build',
             'check-change-relevance',
+            'check-equivalent-build',
             'validate-change',
             'configuration',
             'clean-up-git-repo',
@@ -847,6 +883,7 @@ class TestExpectedBuildSteps(unittest.TestCase):
         'API-Tests-iOS-Simulator-EWS': [
             'configure-build',
             'check-change-relevance',
+            'check-equivalent-build',
             'validate-change',
             'configuration',
             'clean-up-git-repo',
@@ -868,6 +905,7 @@ class TestExpectedBuildSteps(unittest.TestCase):
         'API-Tests-macOS-EWS': [
             'configure-build',
             'check-change-relevance',
+            'check-equivalent-build',
             'validate-change',
             'configuration',
             'clean-up-git-repo',
@@ -890,6 +928,7 @@ class TestExpectedBuildSteps(unittest.TestCase):
         'API-Tests-GTK-EWS': [
             'configure-build',
             'check-change-relevance',
+            'check-equivalent-build',
             'validate-change',
             'configuration',
             'clean-up-git-repo',
@@ -914,6 +953,7 @@ class TestExpectedBuildSteps(unittest.TestCase):
         'API-Tests-WPE-EWS': [
             'configure-build',
             'check-change-relevance',
+            'check-equivalent-build',
             'validate-change',
             'configuration',
             'clean-up-git-repo',
@@ -938,6 +978,7 @@ class TestExpectedBuildSteps(unittest.TestCase):
         'Services-EWS': [
             'configure-build',
             'check-change-relevance',
+            'check-equivalent-build',
             'validate-change',
             'configuration',
             'clean-up-git-repo',
@@ -1159,6 +1200,40 @@ def change_relevance_ignoring_port(rule):
         rule, port_rule = rule.rules
         assert isinstance(port_rule, relevance.PortRelevance)
     return rule
+
+
+class TestEquivalentBuildCheck(unittest.TestCase):
+    def setUp(self):
+        cwd = os.path.dirname(os.path.abspath(__file__))
+        self.config = {}
+        loadConfig.loadBuilderConfig(self.config, is_test_mode_enabled=True, master_prefix_path=cwd)
+
+    def test_every_pull_request_queue_checks_for_an_equivalent_build(self):
+        scheduler = next(scheduler for scheduler in self.config['schedulers'] if scheduler.name == 'pull_request')
+        for builder in self.config['builders']:
+            if builder['name'] in scheduler.builderNames:
+                self.assertTrue(any(issubclass(step.step_class, CheckEquivalentBuild) for step in builder['factory'].steps), builder['name'])
+
+    def test_checked_after_change_relevance(self):
+        # Queues a change isn't relevant to skip without asking EWS for earlier results.
+        for builder in self.config['builders']:
+            step_classes = [step.step_class for step in builder['factory'].steps]
+            if CheckChangeRelevance in step_classes:
+                self.assertEqual(step_classes.index(CheckEquivalentBuild), step_classes.index(CheckChangeRelevance) + 1, builder['name'])
+
+    def test_style_only_carries_over_commit_message_changes(self):
+        both = (CheckEquivalentBuild.MESSAGE_ONLY, CheckEquivalentBuild.COMMENT_ONLY)
+        for builder in self.config['builders']:
+            for step in builder['factory'].steps:
+                if not issubclass(step.step_class, CheckEquivalentBuild):
+                    continue
+                expected = (CheckEquivalentBuild.MESSAGE_ONLY,) if builder['name'] == 'Style-EWS' else both
+                self.assertEqual(step.kwargs.get('change_kinds', both), expected, builder['name'])
+
+    def test_merge_queues_do_not_check_for_an_equivalent_build(self):
+        for builder in self.config['builders']:
+            if builder['name'] in ('Merge-Queue', 'Unsafe-Merge-Queue', 'Safe-Merge-Queue'):
+                self.assertFalse(any(issubclass(step.step_class, CheckEquivalentBuild) for step in builder['factory'].steps), builder['name'])
 
 
 class TestLayoutTestQueueRelevance(unittest.TestCase):
