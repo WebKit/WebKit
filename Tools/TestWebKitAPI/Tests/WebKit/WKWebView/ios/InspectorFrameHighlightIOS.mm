@@ -56,6 +56,29 @@
 
 @end
 
+@interface WKContentView (InspectorFrameHighlightNodeSearch)
+- (void)_inspectorNodeSearchRecognized:(UIGestureRecognizer *)gestureRecognizer;
+@end
+
+@interface InspectorFrameHighlightNodeSearchGestureRecognizer : UIGestureRecognizer
+@property (nonatomic) CGPoint testLocation;
+@property (nonatomic) UIGestureRecognizerState testState;
+@end
+
+@implementation InspectorFrameHighlightNodeSearchGestureRecognizer
+
+- (CGPoint)locationInView:(UIView *)view
+{
+    return _testLocation;
+}
+
+- (UIGestureRecognizerState)state
+{
+    return _testState;
+}
+
+@end
+
 namespace TestWebKitAPI {
 
 static RetainPtr<NSDictionary> dictionaryFromJSON(NSString *json)
@@ -325,9 +348,19 @@ private:
                 [m_targets setObject:committedTargetInfo.get() forKey:parameters[@"newTargetId"]];
             }
         } else if ([method isEqual:@"Target.dispatchMessageFromTarget"]) {
+            RetainPtr targetIdentifier { dynamic_objc_cast<NSString>(parameters[@"targetId"]) };
             RetainPtr reply { dictionaryFromJSON(parameters[@"message"]) };
             if (NSNumber *identifier { [reply objectForKey:@"id"] })
                 [m_replies setObject:reply.get() forKey:identifier];
+            else if (NSString *eventMethod { dynamic_objc_cast<NSString>([reply objectForKey:@"method"]) }) {
+                if ([eventMethod isEqual:@"DOM.inspect"]) {
+                    m_inspectedTargetIdentifier = targetIdentifier;
+                    m_inspectedNodeIdentifier = dynamic_objc_cast<NSNumber>([reply objectForKey:@"params"][@"nodeId"]);
+                } else if ([eventMethod isEqual:@"Inspector.inspect"]) {
+                    m_inspectedTargetIdentifier = targetIdentifier;
+                    m_inspectedObjectIdentifier = dynamic_objc_cast<NSString>([reply objectForKey:@"params"][@"object"][@"objectId"]);
+                }
+            }
         } else if (NSNumber *identifier { [innerMessage objectForKey:@"id"] })
             [m_replies setObject:innerMessage.get() forKey:identifier];
     }
@@ -341,6 +374,11 @@ private:
     RetainPtr<NSMutableDictionary> m_documents { adoptNS([NSMutableDictionary new]) };
     RetainPtr<NSMutableDictionary> m_replies { adoptNS([NSMutableDictionary new]) };
     int m_lastCommandIdentifier { 0 };
+
+protected:
+    RetainPtr<NSString> m_inspectedTargetIdentifier;
+    RetainPtr<NSNumber> m_inspectedNodeIdentifier;
+    RetainPtr<NSString> m_inspectedObjectIdentifier;
 };
 
 TEST_P(InspectorFrameHighlight, HighlightsNodeInIframe)
@@ -457,6 +495,91 @@ TEST_P(InspectorFrameHighlight, MainFrameHighlightAfterRemovingHighlightedIframe
     RetainPtr page { pageTarget() };
     highlightNode(page.get(), @"#main-target");
     EXPECT_TRUE(waitForColor(mainFrameTargetCenter, highlightColor));
+}
+
+static void sendInspectorNodeSearchGesture(WKContentView *contentView, CGPoint location, UIGestureRecognizerState state)
+{
+    RetainPtr gestureRecognizer { adoptNS([[InspectorFrameHighlightNodeSearchGestureRecognizer alloc] init]) };
+    [gestureRecognizer setTestLocation:location];
+    [gestureRecognizer setTestState:state];
+    [contentView _inspectorNodeSearchRecognized:gestureRecognizer.get()];
+}
+
+static NSUInteger countInspectorNodeSearchGestureRecognizers(UIView *view)
+{
+    NSUInteger count { 0 };
+    for (UIGestureRecognizer *recognizer in view.gestureRecognizers) {
+        if ([NSStringFromClass([recognizer class]) isEqualToString:@"WKInspectorNodeSearchGestureRecognizer"])
+            ++count;
+    }
+    return count;
+}
+
+TEST_P(InspectorFrameHighlight, ElementSelectionReachesIframe)
+{
+    sendCommand(pageTarget(), @"Inspector.enable");
+
+    RetainPtr iframeTarget { targetForIframeNodes() };
+    if (GetParam().siteIsolationEnabled) {
+        frameTarget(@"/mainframe");
+        frameTarget(@"/iframe");
+    }
+
+    documentNode(pageTarget());
+    RetainPtr expectedNodeId { nodeIdentifier(iframeTarget.get(), @"#target") };
+    ASSERT_NOT_NULL(expectedNodeId.get());
+
+    RetainPtr targets { committedTargets() };
+    NSDictionary *enableParameters = @{
+        @"enabled": @YES,
+        @"highlightConfig": @{ @"showInfo": @NO, @"contentColor": opaqueColor(0, 0, 255) },
+    };
+    for (NSString *target in targets.get())
+        sendCommand(target, @"DOM.setInspectModeEnabled", enableParameters);
+
+    RetainPtr contentView { [m_webView wkContentView] };
+    EXPECT_TRUE(Util::waitFor([&] {
+        return countInspectorNodeSearchGestureRecognizers(contentView.get()) == 1;
+    }));
+    EXPECT_EQ(countInspectorNodeSearchGestureRecognizers(contentView.get()), 1u);
+
+    sendInspectorNodeSearchGesture(contentView.get(), mainFrameTargetCenter, UIGestureRecognizerStateBegan);
+    EXPECT_TRUE(waitForColor(mainFrameTargetCenter, highlightColor));
+
+    sendInspectorNodeSearchGesture(contentView.get(), targetCenter, UIGestureRecognizerStateChanged);
+    EXPECT_TRUE(waitForColor(targetCenter, highlightColor));
+    EXPECT_TRUE(waitForColor(mainFrameTargetCenter, targetColor));
+
+    sendInspectorNodeSearchGesture(contentView.get(), mainFrameTargetCenter, UIGestureRecognizerStateChanged);
+    EXPECT_TRUE(waitForColor(mainFrameTargetCenter, highlightColor));
+    EXPECT_TRUE(waitForColor(targetCenter, targetColor));
+
+    sendInspectorNodeSearchGesture(contentView.get(), targetCenter, UIGestureRecognizerStateChanged);
+    EXPECT_TRUE(waitForColor(targetCenter, highlightColor));
+
+    sendInspectorNodeSearchGesture(contentView.get(), targetCenter, UIGestureRecognizerStateEnded);
+    if (GetParam().isCrossOriginWithSiteIsolation()) {
+        ASSERT_TRUE(Util::waitFor([&] {
+            return !!m_inspectedNodeIdentifier;
+        }));
+        EXPECT_TRUE([m_inspectedTargetIdentifier isEqualToString:iframeTarget.get()]);
+        EXPECT_EQ(m_inspectedNodeIdentifier.get().intValue, expectedNodeId.get().intValue);
+    } else {
+        ASSERT_TRUE(Util::waitFor([&] {
+            return !!m_inspectedObjectIdentifier;
+        }));
+        EXPECT_TRUE([m_inspectedTargetIdentifier isEqualToString:pageTarget()]);
+        RetainPtr requestedNode { sendCommand(pageTarget(), @"DOM.requestNode", @{ @"objectId": m_inspectedObjectIdentifier.get() }) };
+        EXPECT_EQ([[requestedNode objectForKey:@"nodeId"] intValue], expectedNodeId.get().intValue);
+    }
+
+    for (NSString *target in targets.get())
+        sendCommand(target, @"DOM.setInspectModeEnabled", @{ @"enabled": @NO });
+
+    EXPECT_TRUE(waitForColor(targetCenter, targetColor));
+    EXPECT_TRUE(Util::waitFor([&] {
+        return !countInspectorNodeSearchGestureRecognizers(contentView.get());
+    }));
 }
 
 INSTANTIATE_TEST_SUITE_P(WebInspector, InspectorFrameHighlight, testing::ValuesIn(siteIsolationParams), &InspectorFrameHighlight::testNameGenerator);

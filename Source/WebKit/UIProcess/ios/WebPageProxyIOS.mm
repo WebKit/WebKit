@@ -888,12 +888,52 @@ void WebPageProxy::didRecognizeLongPress()
 
 void WebPageProxy::inspectorNodeSearchMovedToPosition(const WebCore::FloatPoint& position)
 {
-    protect(legacyMainFrameProcess())->send(Messages::WebPage::InspectorNodeSearchMovedToPosition(position), webPageIDInMainFrameProcess());
+    inspectorNodeSearchMovedToPositionInFrame(std::nullopt, position);
+}
+
+void WebPageProxy::inspectorNodeSearchMovedToPositionInFrame(std::optional<FrameIdentifier> frameID, const WebCore::FloatPoint& position)
+{
+    RefPtr frame = frameID ? WebFrameProxy::webFrame(*frameID) : m_mainFrame.get();
+    if (!frame || frame->page() != this)
+        return;
+
+    auto resolvedFrameID = frame->frameID();
+    sendWithAsyncReplyToProcessContainingFrame(frameID, Messages::WebPage::InspectorNodeSearchMovedToPosition(frameID, position), ReplyWithConnection<Messages::WebPage::InspectorNodeSearchMovedToPosition> { [weakThis = WeakPtr { *this }, frameID, resolvedFrameID](IPC::Connection* connection, std::optional<WebCore::RemoteUserInputEventData> remoteUserInputEventData) {
+        RefPtr protectedThis = weakThis;
+        if (!protectedThis)
+            return;
+        if (!remoteUserInputEventData) {
+            if (connection)
+                protectedThis->mouseMoveWasHandledInFrame(resolvedFrameID);
+            return;
+        }
+        RefPtr targetFrame = protectedThis->frameForRemoteUserInputEventRedispatch(connection, frameID, remoteUserInputEventData->targetFrameID);
+        if (!targetFrame)
+            return;
+        protectedThis->inspectorNodeSearchMovedToPositionInFrame(targetFrame->frameID(), FloatPoint { remoteUserInputEventData->transformedPoint });
+    } });
 }
 
 void WebPageProxy::inspectorNodeSearchEndedAtPosition(const WebCore::FloatPoint& position)
 {
-    protect(legacyMainFrameProcess())->send(Messages::WebPage::InspectorNodeSearchEndedAtPosition(position), webPageIDInMainFrameProcess());
+    inspectorNodeSearchEndedAtPositionInFrame(std::nullopt, position);
+}
+
+void WebPageProxy::inspectorNodeSearchEndedAtPositionInFrame(std::optional<FrameIdentifier> frameID, const WebCore::FloatPoint& position)
+{
+    RefPtr frame = frameID ? WebFrameProxy::webFrame(*frameID) : m_mainFrame.get();
+    if (!frame || frame->page() != this)
+        return;
+
+    sendWithAsyncReplyToProcessContainingFrame(frameID, Messages::WebPage::InspectorNodeSearchEndedAtPosition(frameID, position), ReplyWithConnection<Messages::WebPage::InspectorNodeSearchEndedAtPosition> { [weakThis = WeakPtr { *this }, frameID](IPC::Connection* connection, std::optional<WebCore::RemoteUserInputEventData> remoteUserInputEventData) {
+        RefPtr protectedThis = weakThis;
+        if (!protectedThis || !remoteUserInputEventData)
+            return;
+        RefPtr targetFrame = protectedThis->frameForRemoteUserInputEventRedispatch(connection, frameID, remoteUserInputEventData->targetFrameID);
+        if (!targetFrame)
+            return;
+        protectedThis->inspectorNodeSearchEndedAtPositionInFrame(targetFrame->frameID(), FloatPoint { remoteUserInputEventData->transformedPoint });
+    } });
 }
 
 void WebPageProxy::blurFocusedElement(std::optional<WebCore::FrameIdentifier> frameID)

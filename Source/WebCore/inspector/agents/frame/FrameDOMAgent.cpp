@@ -2171,11 +2171,9 @@ void FrameDOMAgent::setSearchingForNode(Inspector::Protocol::ErrorString& errorS
     else
         std::ignore = hideHighlight();
 
-    protect(overlay())->didSetSearchingForNode(m_searchingForNode);
-
-    // Unlike the page agent, the backend client is not notified here. elementSelectionChanged() is a
-    // page-wide UI state, and every frame target sharing this page would otherwise fight over it as
-    // the frontend enables the picker on each target in turn.
+    // Unlike the page agent, the backend client is not notified here (neither didSetSearchingForNode()
+    // nor elementSelectionChanged()). Both are page-wide UI state, and every frame target sharing this
+    // page would otherwise fight over them as the frontend enables or disables the picker on each target.
 }
 
 bool FrameDOMAgent::ownsElementSelection() const

@@ -490,15 +490,18 @@ void PageInspectorController::inspect(Node* node)
     if (!enabled())
         return;
 
-    if (!hasRemoteFrontend())
-        show();
-
     if (node) {
         if (RefPtr frame = node->document().frame(); frame && !isCoveredByPageDOMAgent(*frame)) {
-            frame->inspectorController().inspect(*node);
+            Ref frameInspectorController = frame->inspectorController();
+            if (!hasRemoteFrontend() && !frameInspectorController->hasRemoteFrontend())
+                show();
+            frameInspectorController->inspect(*node);
             return;
         }
     }
+
+    if (!hasRemoteFrontend())
+        show();
 
     CheckedRef { ensureDOMAgent() }->inspect(node);
 }

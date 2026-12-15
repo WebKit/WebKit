@@ -1161,21 +1161,34 @@ void WebPage::tapHighlightAtPosition(std::optional<WebCore::FrameIdentifier> fra
     sendTapHighlightForNodeIfNecessary(requestID, nodeRespondingToClick.get(), position);
 }
 
-void WebPage::inspectorNodeSearchMovedToPosition(const FloatPoint& position)
+void WebPage::inspectorNodeSearchMovedToPosition(std::optional<WebCore::FrameIdentifier> frameID, const FloatPoint& position, CompletionHandler<void(std::optional<RemoteUserInputEventData>)>&& completionHandler)
 {
-    RefPtr localMainFrame = protect(*m_page)->localMainFrame();
-    if (!localMainFrame)
-        return;
+    if (frameID && !WebProcess::singleton().webFrame(*frameID))
+        return completionHandler(std::nullopt);
+
+    RefPtr localRootFrame = this->localRootFrame(frameID);
+    if (!localRootFrame)
+        return completionHandler(std::nullopt);
     IntPoint adjustedPoint = roundedIntPoint(position);
 
-    localMainFrame->eventHandler().mouseMoved(PlatformMouseEvent(adjustedPoint, adjustedPoint, std::unexpected { MouseButtonState::None }, PlatformEvent::Type::MouseMoved, 0, { }, { }, 0, WebCore::SyntheticClickType::NoTap, WebCore::MouseEventInputSource::Default));
-    protect(localMainFrame->document())->updateStyleIfNeeded();
+    auto result = localRootFrame->eventHandler().mouseMoved(PlatformMouseEvent(adjustedPoint, adjustedPoint, std::unexpected { MouseButtonState::None }, PlatformEvent::Type::MouseMoved, 0, { }, { }, 0, WebCore::SyntheticClickType::NoTap, WebCore::MouseEventInputSource::Default));
+    if (RefPtr document = localRootFrame->document())
+        document->updateStyleIfNeeded();
+    completionHandler(result.remoteUserInputEventData());
 }
 
-void WebPage::inspectorNodeSearchEndedAtPosition(const FloatPoint& position)
+void WebPage::inspectorNodeSearchEndedAtPosition(std::optional<WebCore::FrameIdentifier> frameID, const FloatPoint& position, CompletionHandler<void(std::optional<RemoteUserInputEventData>)>&& completionHandler)
 {
-    RefPtr localMainFrame = protect(*m_page)->localMainFrame();
-    if (RefPtr node = localMainFrame ? localMainFrame->deepestNodeAtLocation(position) : nullptr)
+    if (frameID && !WebProcess::singleton().webFrame(*frameID))
+        return completionHandler(std::nullopt);
+
+    RefPtr localRootFrame = this->localRootFrame(frameID);
+    RefPtr node = localRootFrame ? localRootFrame->deepestNodeAtLocation(position) : nullptr;
+    if (auto remoteUserInputEventData = remoteUserInputEventDataForTapTarget(localRootFrame.get(), node.get(), position))
+        return completionHandler(WTF::move(remoteUserInputEventData));
+    completionHandler(std::nullopt);
+
+    if (node)
         node->inspect();
 }
 

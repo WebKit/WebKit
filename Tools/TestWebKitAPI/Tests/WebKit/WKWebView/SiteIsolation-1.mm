@@ -101,6 +101,28 @@
 @interface WKContentView (SiteIsolationTapRedispatch)
 - (void)_singleTapIdentified:(UITapGestureRecognizer *)gestureRecognizer;
 - (void)_singleTapRecognized:(UITapGestureRecognizer *)gestureRecognizer;
+- (void)_enableInspectorNodeSearch;
+- (void)_disableInspectorNodeSearch;
+- (void)_inspectorNodeSearchRecognized:(UIGestureRecognizer *)gestureRecognizer;
+@end
+
+@interface SiteIsolationInspectorNodeSearchGestureRecognizer : UIGestureRecognizer
+@property (nonatomic) CGPoint testLocation;
+@property (nonatomic) UIGestureRecognizerState testState;
+@end
+
+@implementation SiteIsolationInspectorNodeSearchGestureRecognizer
+
+- (CGPoint)locationInView:(UIView *)view
+{
+    return _testLocation;
+}
+
+- (UIGestureRecognizerState)state
+{
+    return _testState;
+}
+
 @end
 
 @interface UIView (SiteIsolationAccessibilitySelectionRects)
@@ -5844,6 +5866,85 @@ TEST(SiteIsolation, IgnoresNonWheelEventsAppliesToCrossOriginIframe)
 
 #endif // PLATFORM(MAC)
 
+#if PLATFORM(IOS_FAMILY)
+
+static void sendInspectorNodeSearchGesture(WKContentView *contentView, CGPoint location, UIGestureRecognizerState state)
+{
+    RetainPtr gestureRecognizer = adoptNS([[SiteIsolationInspectorNodeSearchGestureRecognizer alloc] init]);
+    [gestureRecognizer setTestLocation:location];
+    [gestureRecognizer setTestState:state];
+    [contentView _inspectorNodeSearchRecognized:gestureRecognizer.get()];
+}
+
+static NSUInteger countInspectorNodeSearchGestureRecognizers(UIView *view)
+{
+    NSUInteger count = 0;
+    for (UIGestureRecognizer *recognizer in view.gestureRecognizers) {
+        if ([NSStringFromClass([recognizer class]) isEqualToString:@"WKInspectorNodeSearchGestureRecognizer"])
+            ++count;
+    }
+    return count;
+}
+
+TEST(SiteIsolation, InspectorNodeSearchMovesMouseInCrossOriginIframe)
+{
+    HTTPServer server({
+        { "/mainframe"_s, { "<meta name='viewport' content='width=device-width, initial-scale=1'><body style='margin: 0'>"
+            "<div id='mainTarget' style='width: 100px; height: 100px;'></div>"
+            "<iframe style='position: absolute; left: 100px; top: 100px; width: 300px; height: 100px; border: none;' src='https://domain2.com/subframe'></iframe>"
+            "<iframe style='position: absolute; left: 100px; top: 200px; width: 300px; height: 100px; border: none;' src='https://domain1.com/middle'></iframe>"
+            "<script>window.mouseMoveTarget = ''; addEventListener('mousemove', event => { window.mouseMoveTarget = event.target.id; });</script></body>"_s } },
+        { "/subframe"_s, { "<body style='margin: 0'><div id='target' style='width: 300px; height: 100px;'></div><script>window.mouseMoveTarget = ''; addEventListener('mousemove', event => { window.mouseMoveTarget = event.target.id; });</script></body>"_s } },
+        { "/middle"_s, { "<body style='margin: 0'><iframe style='position: absolute; left: 0; top: 0; width: 300px; height: 100px; border: none;' src='https://domain3.com/nested'></iframe></body>"_s } },
+        { "/nested"_s, { "<body style='margin: 0'><div id='nestedTarget' style='width: 300px; height: 100px;'></div><script>window.mouseMoveTarget = ''; addEventListener('mousemove', event => { window.mouseMoveTarget = event.target.id; });</script></body>"_s } },
+    }, HTTPServer::Protocol::HttpsProxy);
+
+    auto [webView, navigationDelegate] = siteIsolatedViewAndDelegate(server, CGRectMake(0, 0, 400, 400));
+    [webView loadRequest:[NSURLRequest requestWithURL:[NSURL URLWithString:@"https://domain1.com/mainframe"]]];
+    [navigationDelegate waitForDidFinishNavigation];
+    [webView waitForNextPresentationUpdate];
+
+    RetainPtr<WKFrameInfo> directCrossOriginFrame;
+    RetainPtr<WKFrameInfo> nestedCrossOriginFrame;
+    EXPECT_TRUE(Util::waitFor([&] {
+        for (_WKFrameTreeNode *child in [webView mainFrame].childFrames) {
+            if ([child.info.request.URL.host isEqualToString:@"domain2.com"])
+                directCrossOriginFrame = child.info;
+            else if ([child.info.request.URL.host isEqualToString:@"domain1.com"] && child.childFrames.count)
+                nestedCrossOriginFrame = child.childFrames.firstObject.info;
+        }
+        return directCrossOriginFrame && nestedCrossOriginFrame
+            && [[webView objectByEvaluatingJavaScript:@"!!document.getElementById('target')" inFrame:directCrossOriginFrame.get()] boolValue]
+            && [[webView objectByEvaluatingJavaScript:@"!!document.getElementById('nestedTarget')" inFrame:nestedCrossOriginFrame.get()] boolValue];
+    }));
+
+    RetainPtr contentView = [webView wkContentView];
+    [contentView _enableInspectorNodeSearch];
+    [contentView _enableInspectorNodeSearch];
+    EXPECT_EQ(countInspectorNodeSearchGestureRecognizers(contentView.get()), 1u);
+
+    sendInspectorNodeSearchGesture(contentView.get(), CGPointMake(50, 50), UIGestureRecognizerStateChanged);
+    EXPECT_TRUE(Util::waitFor([&] {
+        return [[webView objectByEvaluatingJavaScript:@"window.mouseMoveTarget"] isEqualToString:@"mainTarget"];
+    }));
+
+    sendInspectorNodeSearchGesture(contentView.get(), CGPointMake(250, 150), UIGestureRecognizerStateChanged);
+    EXPECT_TRUE(Util::waitFor([&] {
+        return [[webView objectByEvaluatingJavaScript:@"window.mouseMoveTarget" inFrame:directCrossOriginFrame.get()] isEqualToString:@"target"];
+    }));
+
+    sendInspectorNodeSearchGesture(contentView.get(), CGPointMake(250, 250), UIGestureRecognizerStateChanged);
+    EXPECT_TRUE(Util::waitFor([&] {
+        return [[webView objectByEvaluatingJavaScript:@"window.mouseMoveTarget" inFrame:nestedCrossOriginFrame.get()] isEqualToString:@"nestedTarget"];
+    }));
+
+    sendInspectorNodeSearchGesture(contentView.get(), CGPointMake(250, 150), UIGestureRecognizerStateEnded);
+    [contentView _disableInspectorNodeSearch];
+    EXPECT_EQ(countInspectorNodeSearchGestureRecognizers(contentView.get()), 0u);
+}
+
+#endif // PLATFORM(IOS_FAMILY)
+
 #if PLATFORM(IOS_FAMILY) && ENABLE(IPC_TESTING_API)
 
 // When a web process's hit test reaches a frame hosted by another process, it replies with that frame and the point in
@@ -6038,6 +6139,22 @@ TEST(SiteIsolation, SyntheticClickRedispatchToTheSourceFrameIsRejected)
     });
 }
 
+TEST(SiteIsolation, InspectorNodeSearchMovedToPositionRedispatchToTheSourceFrameIsRejected)
+{
+    expectRedispatchToTheSourceFrameIsRejected(@"WebPage_InspectorNodeSearchMovedToPosition", optionalRedispatchReply, ^(TestWKWebView *webView) {
+        [[webView wkContentView] _enableInspectorNodeSearch];
+        sendInspectorNodeSearchGesture([webView wkContentView], CGPointMake(10, 10), UIGestureRecognizerStateChanged);
+    });
+}
+
+TEST(SiteIsolation, InspectorNodeSearchEndedAtPositionRedispatchToTheSourceFrameIsRejected)
+{
+    expectRedispatchToTheSourceFrameIsRejected(@"WebPage_InspectorNodeSearchEndedAtPosition", optionalRedispatchReply, ^(TestWKWebView *webView) {
+        [[webView wkContentView] _enableInspectorNodeSearch];
+        sendInspectorNodeSearchGesture([webView wkContentView], CGPointMake(10, 10), UIGestureRecognizerStateEnded);
+    });
+}
+
 // Each request below is answered with another web view's main frame. Following that reply would send the request on with
 // the other page's frame, and a tap commit would also mark that frame as user activated.
 static void expectRedispatchToFrameInAnotherPageIsRejected(NSString *messageName, NSString *replyArguments, SendRedispatchRequest sendRequest)
@@ -6091,6 +6208,22 @@ TEST(SiteIsolation, CommitPotentialTapRedispatchToFrameInAnotherPageIsRejected)
         [webView _simulateDoubleClickAtLocation:CGPointMake(10, 10)];
         sendPotentialTap(webView);
         [[webView wkContentView] _singleTapRecognized:gestureRecognizer.get()];
+    });
+}
+
+TEST(SiteIsolation, InspectorNodeSearchMovedToPositionRedispatchToFrameInAnotherPageIsRejected)
+{
+    expectRedispatchToFrameInAnotherPageIsRejected(@"WebPage_InspectorNodeSearchMovedToPosition", optionalRedispatchReply, ^(TestWKWebView *webView) {
+        [[webView wkContentView] _enableInspectorNodeSearch];
+        sendInspectorNodeSearchGesture([webView wkContentView], CGPointMake(10, 10), UIGestureRecognizerStateChanged);
+    });
+}
+
+TEST(SiteIsolation, InspectorNodeSearchEndedAtPositionRedispatchToFrameInAnotherPageIsRejected)
+{
+    expectRedispatchToFrameInAnotherPageIsRejected(@"WebPage_InspectorNodeSearchEndedAtPosition", optionalRedispatchReply, ^(TestWKWebView *webView) {
+        [[webView wkContentView] _enableInspectorNodeSearch];
+        sendInspectorNodeSearchGesture([webView wkContentView], CGPointMake(10, 10), UIGestureRecognizerStateEnded);
     });
 }
 

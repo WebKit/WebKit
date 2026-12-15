@@ -261,6 +261,11 @@ void FrameInspectorController::connectFrontend(Inspector::FrontendChannel& front
         CheckedRef { *m_domAgent }->inspect(*node);
 }
 
+bool FrameInspectorController::hasRemoteFrontend() const
+{
+    return m_frontendRouter->hasRemoteFrontend();
+}
+
 void FrameInspectorController::inspect(Node& node)
 {
     if (m_frontendRouter->hasFrontends() && m_domAgent) {

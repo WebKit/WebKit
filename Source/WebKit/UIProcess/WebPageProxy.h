@@ -2308,7 +2308,9 @@ public:
     void didRecognizeLongPress();
 
     void inspectorNodeSearchMovedToPosition(const WebCore::FloatPoint&);
+    void inspectorNodeSearchMovedToPositionInFrame(std::optional<WebCore::FrameIdentifier>, const WebCore::FloatPoint&);
     void inspectorNodeSearchEndedAtPosition(const WebCore::FloatPoint&);
+    void inspectorNodeSearchEndedAtPositionInFrame(std::optional<WebCore::FrameIdentifier>, const WebCore::FloatPoint&);
 
     void blurFocusedElement(std::optional<WebCore::FrameIdentifier>);
     void setIsShowingInputViewForFocusedElement(std::optional<WebCore::FrameIdentifier>, bool);

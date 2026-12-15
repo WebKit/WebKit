@@ -559,7 +559,8 @@ HandleUserInputEventResult EventHandler::passMouseMoveEventToSubframe(MouseEvent
     if (frameHasPlatformWidget(m_frame))
         return passSubframeEventToSubframe(mouseEventAndResult, subframe, hitTestResult);
 
-    subframe.eventHandler().handleMouseMoveEvent(mouseEventAndResult.event(), hitTestResult);
+    if (auto remoteMouseEventData = subframe.eventHandler().handleMouseMoveEvent(mouseEventAndResult.event(), hitTestResult).remoteUserInputEventData())
+        return *remoteMouseEventData;
     return true;
 }
 

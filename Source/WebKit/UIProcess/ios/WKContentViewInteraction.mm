@@ -1341,6 +1341,9 @@ ALLOW_DEPRECATED_DECLARATIONS_END
 
 - (void)_enableInspectorNodeSearch
 {
+    if (_inspectorNodeSearchEnabled)
+        return;
+
     _inspectorNodeSearchEnabled = YES;
 
     [self _cancelInteraction];
@@ -1352,6 +1355,9 @@ ALLOW_DEPRECATED_DECLARATIONS_END
 
 - (void)_disableInspectorNodeSearch
 {
+    if (!_inspectorNodeSearchEnabled)
+        return;
+
     _inspectorNodeSearchEnabled = NO;
 
     [self _addDefaultGestureRecognizers];
