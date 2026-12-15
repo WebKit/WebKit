@@ -86,14 +86,14 @@ void GeolocationPermissionRequestManager::cancelRequestForGeolocation(Geolocatio
         m_idToGeolocationMap.remove(*geolocationID);
 }
 
-void GeolocationPermissionRequestManager::didReceiveGeolocationPermissionDecision(GeolocationIdentifier geolocationID, const String& authorizationToken)
+void GeolocationPermissionRequestManager::didReceiveGeolocationPermissionDecision(GeolocationIdentifier geolocationID, const String& authorizationToken, WebCore::AccuracyMode grantedAccuracyMode)
 {
     RefPtr geolocation = m_idToGeolocationMap.take(geolocationID).get();
     if (!geolocation)
         return;
     m_geolocationToIDMap.remove(geolocation.get());
 
-    geolocation->setIsAllowed(!authorizationToken.isNull(), authorizationToken);
+    geolocation->setIsAllowed(!authorizationToken.isNull(), authorizationToken, grantedAccuracyMode);
 }
 
 void GeolocationPermissionRequestManager::ref() const

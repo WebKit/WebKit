@@ -1,0 +1,14 @@
+With the preference off, a grant of precise delivers the position unchanged.
+
+On success, you will see a series of "PASS" messages, followed by "TEST COMPLETE".
+
+
+PASS the page position is not coarsened
+PASS accuracy is 8 m
+PASS altitude is 25
+PASS the web process received the position unchanged
+PASS with its accuracy and altitude
+PASS successfullyParsed is true
+
+TEST COMPLETE
+

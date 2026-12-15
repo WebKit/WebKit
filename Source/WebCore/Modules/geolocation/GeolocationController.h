@@ -59,7 +59,7 @@ public:
     WEBCORE_EXPORT void positionChanged(const std::optional<GeolocationPositionData>&);
     WEBCORE_EXPORT void errorOccurred(GeolocationError&);
 
-    std::optional<GeolocationPositionData> lastPosition();
+    WEBCORE_EXPORT std::optional<GeolocationPositionData> lastPosition();
 
     NODELETE GeolocationClient& client();
 

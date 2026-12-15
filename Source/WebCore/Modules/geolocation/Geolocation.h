@@ -71,11 +71,12 @@ public:
     int watchPosition(Ref<PositionCallback>&&, RefPtr<PositionErrorCallback>&&, PositionOptions&&);
     void clearWatch(int watchID);
 
-    WEBCORE_EXPORT void setIsAllowed(bool, const String& authorizationToken);
+    WEBCORE_EXPORT void setIsAllowed(bool, const String& authorizationToken, AccuracyMode = AccuracyMode::Precise);
     const String& authorizationToken() const LIFETIME_BOUND { return m_authorizationToken; }
     WEBCORE_EXPORT void resetIsAllowed();
     bool isAllowed() const { return m_permissionState == PermissionState::Granted; }
     AccuracyMode pendingRequestedAccuracyMode() const { return m_pendingRequestedAccuracyMode; }
+    AccuracyMode grantedAccuracyMode() const { return m_grantedAccuracyMode; }
 
     bool hasBeenRequested() const { return m_hasBeenRequested; }
 
@@ -173,6 +174,7 @@ private:
     PermissionState m_permissionState { PermissionState::Unknown };
     PromptState m_promptState { PromptState::None };
     AccuracyMode m_pendingRequestedAccuracyMode { AccuracyMode::Precise };
+    AccuracyMode m_grantedAccuracyMode { AccuracyMode::Precise };
     bool m_hasBeenRequested { false };
     bool m_isSuspended { false };
     bool m_resetOnResume { false };

@@ -1,0 +1,54 @@
+<!DOCTYPE html><!-- webkit-test-runner [ GeolocationApproximateEnabled=false ] -->
+<html>
+<body>
+<script src="../../../resources/js-test.js"></script>
+<script>
+jsTestIsAsync = true;
+testRunner.waitUntilDone();
+</script>
+<script type="module">
+import { getPosition } from "./resources/geolocation-helpers.js";
+
+description(
+    "With the preference off, a grant of precise delivers the position unchanged.",
+);
+
+async function runTest() {
+    testRunner.setMockGeolocationPosition(
+        /* latitude */ 37.331,
+        /* longitude */ -122.031,
+        /* accuracy */ 8,
+        /* altitude */ 25,
+        /* altitudeAccuracy */ 5,
+        /* heading */ 90,
+        /* speed */ 3,
+    );
+    testRunner.setGeolocationPermission(/* value */ true, {
+        approximate: false,
+    });
+
+    const { coords } = await getPosition();
+    expectTrue(
+        coords.latitude === 37.331 && coords.longitude === -122.031,
+        "the page position is not coarsened",
+    );
+    expectTrue(coords.accuracy === 8, "accuracy is 8 m");
+    expectTrue(coords.altitude === 25, "altitude is 25");
+
+    const received = internals.lastReceivedGeolocationPosition();
+    expectTrue(
+        received.latitude === 37.331 && received.longitude === -122.031,
+        "the web process received the position unchanged",
+    );
+    expectTrue(
+        received.accuracy === 8 && received.altitude === 25,
+        "with its accuracy and altitude",
+    );
+}
+
+runTest()
+    .catch((error) => testFailed(`Unexpected error: ${error.message}`))
+    .finally(finishJSTest);
+</script>
+</body>
+</html>

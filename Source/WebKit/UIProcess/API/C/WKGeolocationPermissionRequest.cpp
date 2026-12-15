@@ -31,6 +31,19 @@
 
 using namespace WebKit;
 
+static WebCore::AccuracyMode toAccuracyMode(WKGeolocationAccuracyMode accuracyMode)
+{
+    switch (accuracyMode) {
+    case kWKGeolocationAccuracyModePrecise:
+        return WebCore::AccuracyMode::Precise;
+    case kWKGeolocationAccuracyModeApproximate:
+        return WebCore::AccuracyMode::Approximate;
+    }
+
+    ASSERT_NOT_REACHED();
+    return WebCore::AccuracyMode::Approximate;
+}
+
 WKTypeID WKGeolocationPermissionRequestGetTypeID()
 {
     return toAPI(GeolocationPermissionRequest::APIType);
@@ -39,6 +52,11 @@ WKTypeID WKGeolocationPermissionRequestGetTypeID()
 void WKGeolocationPermissionRequestAllow(WKGeolocationPermissionRequestRef geolocationPermissionRequestRef)
 {
     return protect(toImpl(geolocationPermissionRequestRef))->allow();
+}
+
+void WKGeolocationPermissionRequestAllowWithAccuracy(WKGeolocationPermissionRequestRef geolocationPermissionRequestRef, WKGeolocationAccuracyMode accuracyMode)
+{
+    return protect(toImpl(geolocationPermissionRequestRef))->allow(toAccuracyMode(accuracyMode));
 }
 
 void WKGeolocationPermissionRequestDeny(WKGeolocationPermissionRequestRef geolocationPermissionRequestRef)

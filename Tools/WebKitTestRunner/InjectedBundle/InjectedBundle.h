@@ -84,7 +84,7 @@ public:
     void postSetAddsVisitedLinks(bool);
 
     // Geolocation.
-    void setGeolocationPermission(bool);
+    void setGeolocationPermission(bool, bool approximate);
     void setMockGeolocationPosition(double latitude, double longitude, double accuracy, std::optional<double> altitude, std::optional<double> altitudeAccuracy, std::optional<double> heading, std::optional<double> speed, std::optional<double> floorLevel);
     void setMockGeolocationPositionUnavailableError(WKStringRef errorMessage);
     bool isGeolocationProviderActive() const;

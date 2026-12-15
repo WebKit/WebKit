@@ -1,0 +1,50 @@
+<!DOCTYPE html><!-- webkit-test-runner [ GeolocationApproximateEnabled=false ] -->
+<html>
+<body>
+<script src="../../../resources/js-test.js"></script>
+<script>
+jsTestIsAsync = true;
+testRunner.waitUntilDone();
+</script>
+<script type="module">
+import { getPosition } from "./resources/geolocation-helpers.js";
+
+description(
+    "With the preference off, a grant of approximate is denied, and no position reaches the web process.",
+);
+
+async function runTest() {
+    testRunner.setMockGeolocationPosition(
+        /* latitude */ 37.331,
+        /* longitude */ -122.031,
+        /* accuracy */ 8,
+        /* altitude */ 25,
+        /* altitudeAccuracy */ 5,
+        /* heading */ 90,
+        /* speed */ 3,
+    );
+    testRunner.setGeolocationPermission(/* value */ true, {
+        approximate: true,
+    });
+
+    try {
+        await getPosition();
+        testFailed("a position was delivered");
+    } catch (error) {
+        expectTrue(
+            error.code === GeolocationPositionError.PERMISSION_DENIED,
+            "the request is denied",
+        );
+    }
+    expectTrue(
+        !internals.lastReceivedGeolocationPosition().hasPosition,
+        "no position reached the web process",
+    );
+}
+
+runTest()
+    .catch((error) => testFailed(`Unexpected error: ${error.message}`))
+    .finally(finishJSTest);
+</script>
+</body>
+</html>

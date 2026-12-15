@@ -1627,6 +1627,21 @@ public:
     void setNavigationRateLimiterParameters(DOMWindow&, unsigned maxNavigations, double windowDurationSeconds);
     void resetNavigationRateLimiter(DOMWindow&);
 
+#if ENABLE(GEOLOCATION)
+    struct ReceivedGeolocationPosition {
+        bool hasPosition { false };
+        double latitude { 0 };
+        double longitude { 0 };
+        double accuracy { 0 };
+        std::optional<double> altitude;
+        std::optional<double> altitudeAccuracy;
+        std::optional<double> heading;
+        std::optional<double> speed;
+        std::optional<double> floorLevel;
+    };
+    ReceivedGeolocationPosition lastReceivedGeolocationPosition();
+#endif
+
     ExceptionOr<String> systemColorForCSSValue(const String& cssValue, bool useDarkModeAppearance, bool useElevatedUserInterfaceLevel);
 
     bool systemHasBattery() const;

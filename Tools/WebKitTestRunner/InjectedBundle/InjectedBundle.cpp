@@ -501,9 +501,12 @@ void InjectedBundle::postSetAddsVisitedLinks(bool addsVisitedLinks)
     postPageMessage("SetAddsVisitedLinks", adoptWK(WKBooleanCreate(addsVisitedLinks)));
 }
 
-void InjectedBundle::setGeolocationPermission(bool enabled)
+void InjectedBundle::setGeolocationPermission(bool enabled, bool approximate)
 {
-    postPageMessage("SetGeolocationPermission", adoptWK(WKBooleanCreate(enabled)));
+    auto body = adoptWK(WKMutableDictionaryCreate());
+    setValue(body, "allowed", enabled);
+    setValue(body, "approximate", approximate);
+    postPageMessage("SetGeolocationPermission", body);
 }
 
 void InjectedBundle::setScreenWakeLockPermission(bool enabled)

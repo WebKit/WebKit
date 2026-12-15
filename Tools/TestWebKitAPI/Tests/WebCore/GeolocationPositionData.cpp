@@ -92,6 +92,16 @@ TEST(GeolocationPositionData, CoarsenedRefusesNonFiniteCoordinates)
     }
 }
 
+TEST(GeolocationPositionData, CoarsenedRefusesNonFiniteCoordinatesEvenWhenAlreadyCoarsened)
+{
+    for (double value : { notANumber, infinity, -infinity }) {
+        GeolocationPositionData latitudeBroken { 1000, value, -122.031, 5000, std::nullopt, std::nullopt, std::nullopt, std::nullopt, std::nullopt, true };
+        GeolocationPositionData longitudeBroken { 1000, 37.331, value, 5000, std::nullopt, std::nullopt, std::nullopt, std::nullopt, std::nullopt, true };
+        EXPECT_FALSE(latitudeBroken.coarsened());
+        EXPECT_FALSE(longitudeBroken.coarsened());
+    }
+}
+
 TEST(GeolocationPositionData, CoarsenedTreatsInvalidAccuracyAsTheWorstCase)
 {
     auto worstCase = coarsen(position(37.331, -122.031, 20038000)).accuracy;
@@ -146,6 +156,20 @@ TEST(GeolocationPositionData, CoarsenedPutsBothSidesOfTheAntimeridianInOneCell)
         expectWellFormed(east);
         expectWellFormed(west);
     }
+}
+
+TEST(GeolocationPositionData, CoarsenedTwiceEqualsCoarsenedOnce)
+{
+    auto source = position(37.331, -122.031, 8);
+    EXPECT_FALSE(source.isCoarsened);
+    auto once = coarsen(source);
+    auto twice = coarsen(once);
+    EXPECT_TRUE(once.isCoarsened);
+    EXPECT_TRUE(twice.isCoarsened);
+    EXPECT_EQ(once.latitude, twice.latitude);
+    EXPECT_EQ(once.longitude, twice.longitude);
+    EXPECT_EQ(once.accuracy, twice.accuracy);
+    EXPECT_EQ(5000, once.accuracy);
 }
 
 TEST(GeolocationPositionData, CoarsenedWrapsLongitudeOutsideRange)

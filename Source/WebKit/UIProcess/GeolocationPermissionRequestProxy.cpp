@@ -39,16 +39,16 @@ GeolocationPermissionRequestProxy::GeolocationPermissionRequestProxy(Geolocation
 {
 }
 
-void GeolocationPermissionRequestProxy::allow()
+void GeolocationPermissionRequestProxy::allow(WebCore::AccuracyMode grantedAccuracyMode)
 {
     if (RefPtr manager = std::exchange(m_manager, nullptr).get())
-        manager->didReceiveGeolocationPermissionDecision(m_geolocationID, true);
+        manager->didReceiveGeolocationPermissionDecision(m_geolocationID, true, grantedAccuracyMode);
 }
 
 void GeolocationPermissionRequestProxy::deny()
 {
     if (RefPtr manager = std::exchange(m_manager, nullptr).get())
-        manager->didReceiveGeolocationPermissionDecision(m_geolocationID, false);
+        manager->didReceiveGeolocationPermissionDecision(m_geolocationID, false, WebCore::AccuracyMode::Precise);
 }
 
 void GeolocationPermissionRequestProxy::invalidate()

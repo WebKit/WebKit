@@ -111,6 +111,7 @@
 #include "FrameMemoryMonitor.h"
 #include "FrameSelection.h"
 #include "FrameSnapshotting.h"
+#include "GeolocationController.h"
 #include "GraphicsLayer.h"
 #include "GraphicsTypes.h"
 #include "HEVCUtilities.h"
@@ -8748,6 +8749,22 @@ void Internals::resetNavigationRateLimiter(DOMWindow& window)
     if (RefPtr localWindow = dynamicDowncast<LocalDOMWindow>(window))
         localWindow->navigation().rateLimiterForTesting().resetForTesting();
 }
+
+#if ENABLE(GEOLOCATION)
+Internals::ReceivedGeolocationPosition Internals::lastReceivedGeolocationPosition()
+{
+    RefPtr page = contextDocument() ? contextDocument()->page() : nullptr;
+    if (!page)
+        return { };
+    CheckedPtr controller = GeolocationController::from(page.get());
+    if (!controller)
+        return { };
+    auto position = controller->lastPosition();
+    if (!position)
+        return { };
+    return { true, position->latitude, position->longitude, position->accuracy, position->altitude, position->altitudeAccuracy, position->heading, position->speed, position->floorLevel };
+}
+#endif
 
 ExceptionOr<String> Internals::systemColorForCSSValue(const String& cssValue, bool useDarkModeAppearance, bool useElevatedUserInterfaceLevel)
 {

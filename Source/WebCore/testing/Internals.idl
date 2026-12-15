@@ -133,6 +133,22 @@ enum AutoplayPolicy {
 
 [
     ExportMacro=WEBCORE_TESTSUPPORT_EXPORT,
+    Conditional=GEOLOCATION,
+    JSGenerateToJSObject,
+] dictionary ReceivedGeolocationPosition {
+    boolean hasPosition = false;
+    unrestricted double latitude = 0;
+    unrestricted double longitude = 0;
+    unrestricted double accuracy = 0;
+    unrestricted double? altitude = null;
+    unrestricted double? altitudeAccuracy = null;
+    unrestricted double? heading = null;
+    unrestricted double? speed = null;
+    unrestricted double? floorLevel = null;
+};
+
+[
+    ExportMacro=WEBCORE_TESTSUPPORT_EXPORT,
     Conditional=VIDEO,
     JSGenerateToJSObject,
 ] dictionary NowPlayingState {
@@ -1721,6 +1737,8 @@ enum LayerType {
     // Navigation API rate limiter testing
     undefined setNavigationRateLimiterParameters(DOMWindow window, unsigned long maxNavigations, double windowDurationSeconds);
     undefined resetNavigationRateLimiter(DOMWindow window);
+
+    [Conditional=GEOLOCATION] ReceivedGeolocationPosition lastReceivedGeolocationPosition();
 
     [Conditional=WIRELESS_PLAYBACK_MEDIA_PLAYER, EnabledBySetting=WirelessPlaybackMediaPlayerEnabled] readonly attribute MockMediaDeviceRouteController mockMediaDeviceRouteController;
 };

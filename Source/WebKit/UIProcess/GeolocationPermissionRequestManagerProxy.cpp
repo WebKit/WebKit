@@ -27,8 +27,10 @@
 #include "GeolocationPermissionRequestManagerProxy.h"
 
 #include "MessageSenderInlines.h"
+#include "WebGeolocationManagerProxy.h"
 #include "WebPageMessages.h"
 #include "WebPageProxy.h"
+#include "WebProcessPool.h"
 #include "WebProcessProxy.h"
 #include <wtf/UUID.h>
 
@@ -54,7 +56,7 @@ Ref<GeolocationPermissionRequestProxy> GeolocationPermissionRequestManagerProxy:
     return request;
 }
 
-void GeolocationPermissionRequestManagerProxy::didReceiveGeolocationPermissionDecision(GeolocationIdentifier geolocationID, bool allowed)
+void GeolocationPermissionRequestManagerProxy::didReceiveGeolocationPermissionDecision(GeolocationIdentifier geolocationID, bool allowed, WebCore::AccuracyMode grantedAccuracyMode)
 {
     Ref page = m_page.get();
     if (!page->hasRunningProcess())
@@ -65,13 +67,28 @@ void GeolocationPermissionRequestManagerProxy::didReceiveGeolocationPermissionDe
         return;
 
 #if ENABLE(GEOLOCATION)
-    String authorizationToken = allowed ? createVersion4UUIDString() : String();
-    if (!authorizationToken.isNull())
-        m_validAuthorizationTokens.add(authorizationToken, request->registrableDomain());
-    if (RefPtr process = request->process())
-        process->send(Messages::WebPage::DidReceiveGeolocationPermissionDecision(geolocationID, authorizationToken), page->webPageIDInProcess(*process));
+    bool approximateEnabled = page->preferences().geolocationApproximateEnabled();
+    // Granting precise instead would widen the grant, so deny while the feature is off.
+    if (allowed && grantedAccuracyMode == WebCore::AccuracyMode::Approximate && !approximateEnabled) {
+        allowed = false;
+        grantedAccuracyMode = WebCore::AccuracyMode::Precise;
+    }
+
+    RefPtr process = request->process();
+    String authorizationToken = allowed && process ? createVersion4UUIDString() : String();
+    if (!authorizationToken.isNull()) {
+        auto registrableDomain = request->registrableDomain();
+        m_validAuthorizationTokens.add(authorizationToken, AuthorizationGrant { registrableDomain, grantedAccuracyMode, process->coreProcessIdentifier(), approximateEnabled });
+        if (approximateEnabled) {
+            if (RefPtr geolocationManager = protect(process->processPool())->supplement<WebGeolocationManagerProxy>())
+                geolocationManager->markEnforcingGrants(*process, registrableDomain);
+        }
+    }
+    if (process)
+        process->send(Messages::WebPage::DidReceiveGeolocationPermissionDecision(geolocationID, authorizationToken, grantedAccuracyMode), page->webPageIDInProcess(*process));
 #else
     UNUSED_PARAM(allowed);
+    UNUSED_PARAM(grantedAccuracyMode);
 #endif
 }
 
@@ -80,11 +97,37 @@ bool GeolocationPermissionRequestManagerProxy::isValidAuthorizationToken(const S
     return !authorizationToken.isNull() && m_validAuthorizationTokens.contains(authorizationToken);
 }
 
-std::optional<WebCore::RegistrableDomain> GeolocationPermissionRequestManagerProxy::registrableDomainForAuthorizationToken(const String& authorizationToken) const
+auto GeolocationPermissionRequestManagerProxy::grantForAuthorizationToken(const String& authorizationToken) const -> std::optional<AuthorizationGrant>
 {
     if (authorizationToken.isNull())
         return std::nullopt;
     return m_validAuthorizationTokens.getOptional(authorizationToken);
+}
+
+bool GeolocationPermissionRequestManagerProxy::hasEnforcingGrant(WebCore::ProcessIdentifier processIdentifier, const WebCore::RegistrableDomain& registrableDomain) const
+{
+    for (auto& grant : m_validAuthorizationTokens.values()) {
+        if (grant.enforcesGrants && grant.covers(processIdentifier, registrableDomain))
+            return true;
+    }
+    return false;
+}
+
+std::optional<WebCore::AccuracyMode> GeolocationPermissionRequestManagerProxy::mostPrecise(std::optional<WebCore::AccuracyMode> first, std::optional<WebCore::AccuracyMode> second)
+{
+    if (first == WebCore::AccuracyMode::Precise || second == WebCore::AccuracyMode::Precise)
+        return WebCore::AccuracyMode::Precise;
+    return first ? first : second;
+}
+
+std::optional<WebCore::AccuracyMode> GeolocationPermissionRequestManagerProxy::accuracyModeForProcess(WebCore::ProcessIdentifier processIdentifier, const WebCore::RegistrableDomain& registrableDomain) const
+{
+    std::optional<WebCore::AccuracyMode> result;
+    for (auto& grant : m_validAuthorizationTokens.values()) {
+        if (grant.covers(processIdentifier, registrableDomain))
+            result = mostPrecise(result, grant.accuracyMode);
+    }
+    return result;
 }
 
 void GeolocationPermissionRequestManagerProxy::revokeAuthorizationToken(const String& authorizationToken)

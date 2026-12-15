@@ -28,6 +28,7 @@
 
 #include "GeolocationIdentifier.h"
 #include "GeolocationPermissionRequestProxy.h"
+#include <WebCore/ProcessIdentifier.h>
 #include <WebCore/RegistrableDomain.h>
 #include <wtf/HashMap.h>
 #include <wtf/WeakPtr.h>
@@ -51,15 +52,27 @@ public:
     Ref<GeolocationPermissionRequestProxy> createRequest(GeolocationIdentifier, WebProcessProxy&, WebCore::RegistrableDomain&&);
 
     // Called by GeolocationPermissionRequestProxy when a decision is made by the user.
-    void didReceiveGeolocationPermissionDecision(GeolocationIdentifier, bool allow);
+    void didReceiveGeolocationPermissionDecision(GeolocationIdentifier, bool allow, WebCore::AccuracyMode);
 
     bool isValidAuthorizationToken(const String&) const;
-    std::optional<WebCore::RegistrableDomain> registrableDomainForAuthorizationToken(const String&) const;
+    struct AuthorizationGrant {
+        WebCore::RegistrableDomain registrableDomain;
+        WebCore::AccuracyMode accuracyMode;
+        WebCore::ProcessIdentifier processIdentifier;
+        bool enforcesGrants;
+
+        bool covers(WebCore::ProcessIdentifier process, const WebCore::RegistrableDomain& domain) const { return processIdentifier == process && (registrableDomain.isEmpty() || registrableDomain == domain); }
+    };
+    std::optional<AuthorizationGrant> grantForAuthorizationToken(const String&) const;
+    // Precise if any unrevoked grant for the process and domain is precise, approximate if all are, nullopt if none exists.
+    std::optional<WebCore::AccuracyMode> accuracyModeForProcess(WebCore::ProcessIdentifier, const WebCore::RegistrableDomain&) const;
+    static std::optional<WebCore::AccuracyMode> mostPrecise(std::optional<WebCore::AccuracyMode>, std::optional<WebCore::AccuracyMode>);
+    bool hasEnforcingGrant(WebCore::ProcessIdentifier, const WebCore::RegistrableDomain&) const;
     void revokeAuthorizationToken(const String&);
 
 private:
     HashMap<GeolocationIdentifier, Ref<GeolocationPermissionRequestProxy>> m_pendingRequests;
-    HashMap<String, WebCore::RegistrableDomain> m_validAuthorizationTokens;
+    HashMap<String, AuthorizationGrant> m_validAuthorizationTokens;
     WeakRef<WebPageProxy> m_page;
 };
 

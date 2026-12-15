@@ -1,0 +1,30 @@
+The UI process coarsens the position before it reaches the web process when the user granted approximate, so a web process that ignores the grant still holds only the coarse position.
+
+On success, you will see a series of "PASS" messages, followed by "TEST COMPLETE".
+
+
+PASS the web process received a position
+
+Received by the web process:
+PASS latitude is within 0.0001 of 37.342342
+PASS longitude is within 0.0001 of -122.021411
+PASS accuracy is 5000 m, so the position was coarsened once
+PASS altitude is null
+PASS altitudeAccuracy is null
+PASS speed is null
+PASS heading is null
+PASS floorLevel is null
+
+Delivered to a page that also asks for approximate:
+PASS latitude is within 0.0001 of 37.342342
+PASS longitude is within 0.0001 of -122.021411
+PASS accuracy is 5000 m, so the position was coarsened once
+PASS altitude is null
+PASS altitudeAccuracy is null
+PASS speed is null
+PASS heading is null
+PASS floorLevel is null
+PASS successfullyParsed is true
+
+TEST COMPLETE
+

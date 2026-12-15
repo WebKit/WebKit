@@ -116,7 +116,7 @@ void WebGeolocationManagerProxy::providerDidChangePosition(WebGeolocationPositio
     for (auto& [registrableDomain, perDomainData] : borrow(m_perDomainData)) {
         perDomainData->lastPosition = position->corePosition();
         for (Ref process : perDomainData->watchers)
-            process->send(Messages::WebGeolocationManager::DidChangePosition(registrableDomain, perDomainData->lastPosition.value()), 0);
+            sendPosition(process, registrableDomain, *perDomainData);
     }
 }
 
@@ -139,6 +139,22 @@ void WebGeolocationManagerProxy::resetPermissions()
 }
 #endif
 
+static bool processHoldsEnforcingGrant(WebProcessProxy& process, const WebCore::RegistrableDomain& registrableDomain)
+{
+    return process.pages().containsIf([&](auto& page) {
+        return protect(page->geolocationPermissionRequestManager())->hasEnforcingGrant(process.coreProcessIdentifier(), registrableDomain);
+    });
+}
+
+static std::optional<WebCore::AccuracyMode> accuracyModeAcrossPages(WebProcessProxy& process, const WebCore::RegistrableDomain& registrableDomain)
+{
+    // pages() includes pages that only have a remote frame in this process.
+    std::optional<WebCore::AccuracyMode> result;
+    for (Ref page : process.pages())
+        result = GeolocationPermissionRequestManagerProxy::mostPrecise(result, protect(page->geolocationPermissionRequestManager())->accuracyModeForProcess(process.coreProcessIdentifier(), registrableDomain));
+    return result;
+}
+
 void WebGeolocationManagerProxy::startUpdating(IPC::Connection& connection, IPC::Untrusted<WebCore::RegistrableDomain>&& untrustedRegistrableDomain, WebPageProxyIdentifier pageProxyID, const String& authorizationToken, bool enableHighAccuracy)
 {
     // Checked against the domain bound to the authorization token the permission manager issued.
@@ -152,9 +168,13 @@ void WebGeolocationManagerProxy::startUpdatingWithProxy(WebProcessProxy& proxy, 
     if (!page)
         return;
 
-    auto authorizedDomain = protect(page->geolocationPermissionRequestManager())->registrableDomainForAuthorizationToken(authorizationToken);
-    MESSAGE_CHECK(proxy.connection(), !!authorizedDomain);
-    MESSAGE_CHECK(proxy.connection(), authorizedDomain->isEmpty() || *authorizedDomain == registrableDomain);
+    auto grant = protect(page->geolocationPermissionRequestManager())->grantForAuthorizationToken(authorizationToken);
+    Ref connection = proxy.connection();
+    MESSAGE_CHECK(connection, !!grant);
+    MESSAGE_CHECK(connection, grant->processIdentifier == proxy.coreProcessIdentifier());
+    MESSAGE_CHECK(connection, grant->registrableDomain.isEmpty() || grant->registrableDomain == registrableDomain);
+
+    bool enforcesGrants = grant->enforcesGrants || page->preferences().geolocationApproximateEnabled();
 
     auto& perDomainData = *m_perDomainData.ensure(registrableDomain, [] {
         return makeUnique<PerDomainData>();
@@ -164,6 +184,8 @@ void WebGeolocationManagerProxy::startUpdatingWithProxy(WebProcessProxy& proxy, 
     bool highAccuracyWasEnabled = isHighAccuracyEnabled(perDomainData);
 
     perDomainData.watchers.add(proxy);
+    if (enforcesGrants || processHoldsEnforcingGrant(proxy, registrableDomain))
+        perDomainData.watchersEnforcingGrants.add(proxy);
     if (enableHighAccuracy)
         perDomainData.watchersNeedingHighAccuracy.add(proxy);
 
@@ -175,7 +197,39 @@ void WebGeolocationManagerProxy::startUpdatingWithProxy(WebProcessProxy& proxy, 
         providerSetEnabledHighAccuracy(perDomainData, enableHighAccuracy);
 
     if (perDomainData.lastPosition)
-        proxy.send(Messages::WebGeolocationManager::DidChangePosition(registrableDomain, perDomainData.lastPosition.value()), 0);
+        sendPosition(proxy, registrableDomain, perDomainData);
+}
+
+void WebGeolocationManagerProxy::markEnforcingGrants(WebProcessProxy& process, const WebCore::RegistrableDomain& registrableDomain)
+{
+    if (!registrableDomain.isEmpty()) {
+        if (auto it = m_perDomainData.find(registrableDomain); it != m_perDomainData.end() && it->value->watchers.contains(process))
+            it->value->watchersEnforcingGrants.add(process);
+        return;
+    }
+    for (auto& perDomainData : m_perDomainData.values()) {
+        if (perDomainData->watchers.contains(process))
+            perDomainData->watchersEnforcingGrants.add(process);
+    }
+}
+
+void WebGeolocationManagerProxy::sendPosition(WebProcessProxy& process, const WebCore::RegistrableDomain& registrableDomain, const PerDomainData& perDomainData)
+{
+    ASSERT(perDomainData.lastPosition);
+    auto& position = *perDomainData.lastPosition;
+    std::optional<WebCore::AccuracyMode> accuracyMode;
+    if (perDomainData.watchersEnforcingGrants.contains(process)) {
+        accuracyMode = accuracyModeAcrossPages(process, registrableDomain);
+        if (!accuracyMode)
+            return;
+    }
+
+    auto delivered = accuracyMode == WebCore::AccuracyMode::Approximate ? position.coarsened() : std::optional<WebCore::GeolocationPositionData> { position };
+    if (!delivered) {
+        process.send(Messages::WebGeolocationManager::DidFailToDeterminePosition(registrableDomain, "Unable to determine position"_s), 0);
+        return;
+    }
+    process.send(Messages::WebGeolocationManager::DidChangePosition(registrableDomain, *delivered), 0);
 }
 
 void WebGeolocationManagerProxy::stopUpdating(IPC::Connection& connection, IPC::Untrusted<WebCore::RegistrableDomain>&& untrustedDomain)
@@ -196,6 +250,7 @@ void WebGeolocationManagerProxy::stopUpdatingWithProxy(WebProcessProxy& proxy, c
     bool highAccuracyWasEnabled = isHighAccuracyEnabled(perDomainData);
 
     perDomainData.watchers.remove(proxy);
+    perDomainData.watchersEnforcingGrants.remove(proxy);
     perDomainData.watchersNeedingHighAccuracy.remove(proxy);
 
     if (wasUpdating && !isUpdating(perDomainData))

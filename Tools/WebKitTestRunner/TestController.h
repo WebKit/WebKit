@@ -168,7 +168,7 @@ public:
     void simulateWebNotificationClickForServiceWorkerNotifications();
 
     // Geolocation.
-    void setGeolocationPermission(bool);
+    void setGeolocationPermission(bool, bool approximate);
     void setMockGeolocationPosition(double latitude, double longitude, double accuracy, std::optional<double> altitude, std::optional<double> altitudeAccuracy, std::optional<double> heading, std::optional<double> speed, std::optional<double> floorLevel);
     void setMockGeolocationPositionUnavailableError(WKStringRef errorMessage);
     void handleGeolocationPermissionRequest(WKGeolocationPermissionRequestRef);
@@ -873,6 +873,7 @@ private:
     Vector<WKRetainPtr<WKGeolocationPermissionRequestRef> > m_geolocationPermissionRequests;
     bool m_isGeolocationPermissionSet { false };
     bool m_isGeolocationPermissionAllowed { false };
+    bool m_isGeolocationPermissionApproximate { false };
     std::optional<bool> m_screenWakeLockPermission;
 
     typedef Vector<WKRetainPtr<WKUserMediaPermissionRequestRef>> PermissionRequestList;

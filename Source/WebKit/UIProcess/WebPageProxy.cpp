@@ -19106,30 +19106,37 @@ void WebPageProxy::requestGeolocationPermissionForFrame(IPC::Connection& connect
     // when possible so that WebGeolocationManagerProxy::StartUpdating can validate the
     // WebContent-supplied domain. An empty RegistrableDomain indicates the UI process could not
     // authoritatively determine it; in that case StartUpdating skips the equality check and
-    // accepts the WebContent-supplied domain (pre-existing behavior for these edge cases).
+    // accepts the WebContent-supplied domain (pre-existing behavior for these edge cases). A grant with an empty
+    // domain likewise covers every domain in its process; see AuthorizationGrant::covers.
     WebCore::RegistrableDomain mainFrameDomain;
     if (RefPtr mainFrame = m_mainFrame.get(); mainFrame && !mainFrame->url().host().isEmpty())
         mainFrameDomain = WebCore::RegistrableDomain { mainFrame->url() };
 
     auto request = protect(internals().geolocationPermissionRequestManager)->createRequest(geolocationID, protect(frame->process()), WTF::move(mainFrameDomain));
-    Function<void(bool)> completionHandler = [request = WTF::move(request)](bool allowed) {
-        if (allowed)
-            request->allow();
+    Function<void(std::optional<WebCore::AccuracyMode>)> completionHandler = [request = WTF::move(request)](std::optional<WebCore::AccuracyMode> grantedAccuracyMode) {
+        if (grantedAccuracyMode)
+            request->allow(*grantedAccuracyMode);
         else
             request->deny();
     };
 
     // FIXME: Once iOS migrates to the new WKUIDelegate SPI, clean this up
-    // and make it one UIClient call that calls the completionHandler with false
+    // and make it one UIClient call that calls the completionHandler with std::nullopt
     // if there is no delegate instead of returning the completionHandler
     // for other code paths to try.
     m_uiClient->decidePolicyForGeolocationPermissionRequest(*this, *frame, frameInfo, requestedAccuracyMode, completionHandler);
 #if PLATFORM(IOS_FAMILY)
-    if (RefPtr pageClient = this->pageClient(); completionHandler && pageClient)
-        pageClient->decidePolicyForGeolocationPermissionRequest(*frame, frameInfo, requestedAccuracyMode, completionHandler);
+    if (RefPtr pageClient = this->pageClient(); completionHandler && pageClient) {
+        Function<void(bool)> allowOrDenyHandler = [completionHandler = WTF::move(completionHandler)](bool allowed) {
+            completionHandler(allowed ? std::make_optional(WebCore::AccuracyMode::Precise) : std::nullopt);
+        };
+        pageClient->decidePolicyForGeolocationPermissionRequest(*frame, frameInfo, requestedAccuracyMode, allowOrDenyHandler);
+        if (allowOrDenyHandler)
+            allowOrDenyHandler(false);
+    }
 #endif
     if (completionHandler)
-        completionHandler(false);
+        completionHandler(std::nullopt);
 }
 
 void WebPageProxy::revokeGeolocationAuthorizationToken(const String& authorizationToken)

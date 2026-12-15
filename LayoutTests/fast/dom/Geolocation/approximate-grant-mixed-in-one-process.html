@@ -1,0 +1,122 @@
+<!DOCTYPE html><!-- webkit-test-runner [ GeolocationApproximateEnabled=true ] -->
+<html>
+<body>
+<script src="../../../resources/js-test.js"></script>
+<script>
+jsTestIsAsync = true;
+testRunner.waitUntilDone();
+</script>
+<script type="module">
+import { expectCoarse } from "./resources/geolocation-helpers.js";
+
+description(
+    "A frame with a precise grant and a frame with an approximate grant share one web process. The precise frame gets the precise position, and the approximate frame still gets a coarse one.",
+);
+
+function startWatching(geolocation) {
+    let next = Promise.withResolvers();
+    geolocation.watchPosition(
+        (position) => {
+            const { resolve } = next;
+            next = Promise.withResolvers();
+            resolve(position.coords);
+        },
+        (error) => testFailed(`Unexpected error: ${error.message}`),
+    );
+    return { next: () => next.promise };
+}
+
+async function runTest() {
+    const firstPosition = { latitude: 37.331, longitude: -122.031 };
+    testRunner.setMockGeolocationPosition(
+        firstPosition.latitude,
+        firstPosition.longitude,
+        /* accuracy */ 8,
+        /* altitude */ 25,
+        /* altitudeAccuracy */ 5,
+        /* heading */ 90,
+        /* speed */ 3,
+        /* floorLevel */ 2,
+    );
+    testRunner.setGeolocationPermission(/* value */ true, {
+        approximate: true,
+    });
+
+    const frame = document.body.appendChild(document.createElement("iframe"));
+    const approximateFrame = startWatching(
+        frame.contentWindow.navigator.geolocation,
+    );
+    await approximateFrame.next();
+
+    testRunner.setGeolocationPermission(/* value */ true, {
+        approximate: false,
+    });
+    const preciseFrame = startWatching(navigator.geolocation);
+
+    // Alternates the latitude by 0.00001 so that every call is a new position, which is the only kind the mock sends.
+    const secondPosition = { latitude: 37.4, longitude: -122.2 };
+    let alternate = false;
+    const sendFix = () => {
+        alternate = !alternate;
+        const latitude = secondPosition.latitude + (alternate ? 0.00001 : 0);
+        testRunner.setMockGeolocationPosition(
+            latitude,
+            secondPosition.longitude,
+            /* accuracy */ 8,
+            /* altitude */ 25,
+            /* altitudeAccuracy */ 5,
+            /* heading */ 90,
+            /* speed */ 3,
+            /* floorLevel */ 2,
+        );
+    };
+
+    // The approximate frame is called for the first fix only, because every fix is in one cell and a repeated coarse location is not delivered again.
+    const nextApproximate = approximateFrame.next();
+
+    // The precise grant reaches the UI process asynchronously, so keep sending fixes until the precise frame receives one.
+    const timer = setInterval(sendFix, 50);
+    await preciseFrame.next();
+    clearInterval(timer);
+
+    const nextPrecise = preciseFrame.next();
+    sendFix();
+    const [precise, approximate] = await Promise.all([
+        nextPrecise,
+        nextApproximate,
+    ]);
+
+    debug("");
+    debug("Frame with the precise grant:");
+    expectTrue(
+        Math.abs(precise.latitude - secondPosition.latitude) < 0.0001,
+        "latitude is the precise one",
+    );
+    expectTrue(precise.altitude === 25, "altitude is 25");
+    expectTrue(precise.accuracy === 8, "accuracy is 8 m");
+
+    const secondCell = { latitude: 37.387387, longitude: -122.173228 };
+    expectCoarse("Frame with the approximate grant:", approximate, secondCell);
+
+    const received = internals.lastReceivedGeolocationPosition();
+    debug("");
+    debug("Received by the web process:");
+    expectTrue(
+        received.altitude === 25 && received.accuracy === 8,
+        "the position is precise because one grant is precise",
+    );
+    expectTrue(
+        received.altitudeAccuracy === 5 &&
+            received.heading === 90 &&
+            received.speed === 3 &&
+            received.floorLevel === 2,
+        "with every precise field intact",
+    );
+}
+
+runTest()
+    .catch((error) => testFailed(`Unexpected error: ${error.message}`))
+    .finally(finishJSTest);
+</script>
+</body>
+</html>

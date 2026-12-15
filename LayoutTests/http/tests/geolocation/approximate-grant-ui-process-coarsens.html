@@ -1,0 +1,51 @@
+<!DOCTYPE html><!-- webkit-test-runner [ GeolocationApproximateEnabled=true ] -->
+<html>
+<body>
+<script src="/js-test-resources/js-test.js"></script>
+<script>
+description(
+    "The UI process coarsens the position for a real registrable domain when the user granted approximate.",
+);
+jsTestIsAsync = true;
+
+function getPosition(options) {
+    return new Promise((resolve, reject) =>
+        navigator.geolocation.getCurrentPosition(resolve, reject, options),
+    );
+}
+
+async function runTest() {
+    testRunner.setMockGeolocationPosition(
+        /* latitude */ 37.331,
+        /* longitude */ -122.031,
+        /* accuracy */ 8,
+        /* altitude */ 25,
+        /* altitudeAccuracy */ 5,
+        /* heading */ 90,
+        /* speed */ 3,
+    );
+    testRunner.setGeolocationPermission(/* value */ true, {
+        approximate: true,
+    });
+
+    await getPosition();
+    const received = internals.lastReceivedGeolocationPosition();
+    expectTrue(received.hasPosition, "the web process received a position");
+    expectTrue(
+        Math.abs(received.latitude - 37.342342) < 0.0001,
+        "the web process received a coarse latitude",
+    );
+    expectTrue(
+        Math.abs(received.longitude - -122.021411) < 0.0001,
+        "the web process received a coarse longitude",
+    );
+    expectTrue(received.accuracy === 5000, "the accuracy is 5000 m");
+    expectTrue(received.altitude === null, "there is no altitude");
+}
+
+runTest()
+    .catch((error) => testFailed(`Unexpected error: ${error.message}`))
+    .finally(finishJSTest);
+</script>
+</body>
+</html>

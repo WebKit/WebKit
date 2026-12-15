@@ -538,7 +538,10 @@ void TestInvocation::didReceiveMessageFromInjectedBundle(WKStringRef messageName
     }
 
     if (WKStringIsEqualToUTF8CString(messageName, "SetGeolocationPermission")) {
-        TestController::singleton().setGeolocationPermission(booleanValue(messageBody));
+        auto messageBodyDictionary = dictionaryValue(messageBody);
+        auto allowed = booleanValue(messageBodyDictionary, "allowed");
+        auto approximate = booleanValue(messageBodyDictionary, "approximate");
+        TestController::singleton().setGeolocationPermission(allowed, approximate);
         return;
     }
 

@@ -1667,6 +1667,7 @@ bool TestController::resetStateToConsistentValues(const TestOptions& options, Re
     m_geolocationPermissionRequests.clear();
     m_isGeolocationPermissionSet = false;
     m_isGeolocationPermissionAllowed = false;
+    m_isGeolocationPermissionApproximate = false;
     m_geolocationPermissionQueryOrigins.clear();
     m_geolocationProvider->reset();
 
@@ -4464,14 +4465,16 @@ void TestController::simulateWebNotificationClickForServiceWorkerNotifications()
     m_webNotificationProvider.simulateWebNotificationClickForServiceWorkerNotifications();
 }
 
-void TestController::setGeolocationPermission(bool enabled)
+void TestController::setGeolocationPermission(bool enabled, bool approximate)
 {
+    approximate = enabled && approximate;
     bool permissionChanged = false;
-    if (!m_isGeolocationPermissionSet || m_isGeolocationPermissionAllowed != enabled)
+    if (!m_isGeolocationPermissionSet || m_isGeolocationPermissionAllowed != enabled || m_isGeolocationPermissionApproximate != approximate)
         permissionChanged = true;
 
     m_isGeolocationPermissionSet = true;
     m_isGeolocationPermissionAllowed = enabled;
+    m_isGeolocationPermissionApproximate = approximate;
     decidePolicyForGeolocationPermissionRequestIfPossible();
 
     if (!permissionChanged)
@@ -4648,7 +4651,7 @@ void TestController::decidePolicyForGeolocationPermissionRequestIfPossible()
     for (size_t i = 0; i < m_geolocationPermissionRequests.size(); ++i) {
         WKGeolocationPermissionRequestRef permissionRequest = m_geolocationPermissionRequests[i].get();
         if (m_isGeolocationPermissionAllowed)
-            WKGeolocationPermissionRequestAllow(permissionRequest);
+            WKGeolocationPermissionRequestAllowWithAccuracy(permissionRequest, m_isGeolocationPermissionApproximate ? kWKGeolocationAccuracyModeApproximate : kWKGeolocationAccuracyModePrecise);
         else
             WKGeolocationPermissionRequestDeny(permissionRequest);
     }

@@ -214,7 +214,7 @@ void Geolocation::resumeTimerFired()
 
     if ((isAllowed() || isDenied()) && !m_pendingForPermissionNotifiers.isEmpty()) {
         // The pending permission was granted while the object was suspended.
-        setIsAllowed(isAllowed(), authorizationToken());
+        setIsAllowed(isAllowed(), authorizationToken(), m_grantedAccuracyMode);
         ASSERT(!m_hasChangedPosition);
         ASSERT(!m_errorWaitingForResume);
         return;
@@ -483,7 +483,7 @@ void Geolocation::clearWatch(int watchID)
         stopUpdating();
 }
 
-void Geolocation::setIsAllowed(bool allowed, const String& authorizationToken)
+void Geolocation::setIsAllowed(bool allowed, const String& authorizationToken, AccuracyMode grantedAccuracyMode)
 {
     // Protect the Geolocation object from garbage collection during a callback.
     Ref<Geolocation> protectedThis(*this);
@@ -491,6 +491,7 @@ void Geolocation::setIsAllowed(bool allowed, const String& authorizationToken)
     // This may be due to either a new position from the service, or a cached
     // position.
     m_permissionState = allowed ? PermissionState::Granted : PermissionState::Denied;
+    m_grantedAccuracyMode = allowed ? grantedAccuracyMode : AccuracyMode::Precise;
     m_promptState = PromptState::None;
     m_authorizationToken = authorizationToken;
     
@@ -659,6 +660,7 @@ void Geolocation::revokeAuthorizationTokenIfNecessary()
 void Geolocation::resetIsAllowed()
 {
     m_permissionState = PermissionState::Unknown;
+    m_grantedAccuracyMode = AccuracyMode::Precise;
     m_promptState = PromptState::None;
     revokeAuthorizationTokenIfNecessary();
     m_hasBeenRequested = false;

@@ -76,8 +76,9 @@ void GeoNotifier::runSuccessCallback(GeolocationPosition* position)
     if (!m_geolocation->isAllowed())
         CRASH();
 
-    // The one point where every position reaches JavaScript.
-    if (position && m_options.accuracyMode == AccuracyMode::Approximate) {
+    // The one point where every position reaches JavaScript. Either the request or the grant being approximate is enough,
+    // so a page that asked for precise still gets coarse coordinates when the user granted approximate.
+    if (position && (m_options.accuracyMode == AccuracyMode::Approximate || m_geolocation->grantedAccuracyMode() == AccuracyMode::Approximate)) {
         RefPtr coarsenedCoordinates = position->coords().coarsenedCopy();
         if (!coarsenedCoordinates) {
             Ref error = GeolocationPositionError::create(GeolocationPositionError::POSITION_UNAVAILABLE, "Unable to determine position"_s);

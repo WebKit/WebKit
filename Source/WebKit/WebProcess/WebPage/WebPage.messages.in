@@ -517,7 +517,7 @@ messages -> WebPage WantsAsyncDispatchMessage {
 
 #if ENABLE(GEOLOCATION)
     # Geolocation
-    DidReceiveGeolocationPermissionDecision(WebKit::GeolocationIdentifier geolocationID, String authorizationToken)
+    DidReceiveGeolocationPermissionDecision(WebKit::GeolocationIdentifier geolocationID, String authorizationToken, enum:bool WebCore::AccuracyMode grantedAccuracyMode)
 #endif
 
 #if ENABLE(MEDIA_STREAM)

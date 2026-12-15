@@ -1,0 +1,14 @@
+The UI process coarsens the position for a real registrable domain when the user granted approximate.
+
+On success, you will see a series of "PASS" messages, followed by "TEST COMPLETE".
+
+
+PASS the web process received a position
+PASS the web process received a coarse latitude
+PASS the web process received a coarse longitude
+PASS the accuracy is 5000 m
+PASS there is no altitude
+PASS successfullyParsed is true
+
+TEST COMPLETE
+

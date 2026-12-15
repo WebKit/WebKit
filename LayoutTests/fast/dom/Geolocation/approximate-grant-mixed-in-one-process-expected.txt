@@ -1,0 +1,28 @@
+A frame with a precise grant and a frame with an approximate grant share one web process. The precise frame gets the precise position, and the approximate frame still gets a coarse one.
+
+On success, you will see a series of "PASS" messages, followed by "TEST COMPLETE".
+
+
+
+Frame with the precise grant:
+PASS latitude is the precise one
+PASS altitude is 25
+PASS accuracy is 8 m
+
+Frame with the approximate grant:
+PASS latitude is within 0.0001 of 37.387387
+PASS longitude is within 0.0001 of -122.173228
+PASS accuracy is 5000 m, so the position was coarsened once
+PASS altitude is null
+PASS altitudeAccuracy is null
+PASS speed is null
+PASS heading is null
+PASS floorLevel is null
+
+Received by the web process:
+PASS the position is precise because one grant is precise
+PASS with every precise field intact
+PASS successfullyParsed is true
+
+TEST COMPLETE
+

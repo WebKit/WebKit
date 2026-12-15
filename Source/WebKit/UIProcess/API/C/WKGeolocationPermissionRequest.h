@@ -32,9 +32,17 @@
 extern "C" {
 #endif
 
+enum {
+    kWKGeolocationAccuracyModePrecise = 0,
+    kWKGeolocationAccuracyModeApproximate = 1
+};
+typedef uint32_t WKGeolocationAccuracyMode;
+
 WK_EXPORT WKTypeID WKGeolocationPermissionRequestGetTypeID(void);
 
 WK_EXPORT void WKGeolocationPermissionRequestAllow(WKGeolocationPermissionRequestRef geolocationPermissionRequest);
+// Granting approximate denies the request unless approximate geolocation is enabled.
+WK_EXPORT void WKGeolocationPermissionRequestAllowWithAccuracy(WKGeolocationPermissionRequestRef geolocationPermissionRequest, WKGeolocationAccuracyMode accuracyMode);
 WK_EXPORT void WKGeolocationPermissionRequestDeny(WKGeolocationPermissionRequestRef geolocationPermissionRequest);
 
 #ifdef __cplusplus

@@ -79,6 +79,7 @@ public:
     std::optional<SharedPreferencesForWebProcess> sharedPreferencesForWebProcess(IPC::Connection&) const;
 
     bool webProcessHasStartedUpdatingLocation(const WebCore::RegistrableDomain&, const WebProcessProxy&) const;
+    void markEnforcingGrants(WebProcessProxy&, const WebCore::RegistrableDomain&);
 
 private:
     explicit WebGeolocationManagerProxy(WebProcessPool*);
@@ -109,6 +110,7 @@ private:
         WTF_DEPRECATED_MAKE_STRUCT_FAST_ALLOCATED(PerDomainData);
         WeakHashSet<WebProcessProxy> watchers;
         WeakHashSet<WebProcessProxy> watchersNeedingHighAccuracy;
+        WeakHashSet<WebProcessProxy> watchersEnforcingGrants;
         std::optional<WebCore::GeolocationPositionData> lastPosition;
 
         // FIXME: Use for all Cocoa ports.
@@ -122,6 +124,7 @@ private:
     void providerStartUpdating(PerDomainData&, const WebCore::RegistrableDomain&);
     void providerStopUpdating(PerDomainData&);
     void providerSetEnabledHighAccuracy(PerDomainData&, bool enabled);
+    void sendPosition(WebProcessProxy&, const WebCore::RegistrableDomain&, const PerDomainData&);
 
     HashMap<WebCore::RegistrableDomain, std::unique_ptr<PerDomainData>> m_perDomainData;
     std::unique_ptr<API::GeolocationProvider> m_clientProvider;

@@ -1,0 +1,67 @@
+<!DOCTYPE html><!-- webkit-test-runner [ GeolocationApproximateEnabled=true ] -->
+<html>
+<body>
+<script src="../../../resources/js-test.js"></script>
+<script>
+jsTestIsAsync = true;
+testRunner.waitUntilDone();
+</script>
+<script type="module">
+import { expectCoarse, getPosition } from "./resources/geolocation-helpers.js";
+
+description(
+    "The UI process coarsens the position before it reaches the web process when the user granted approximate, so a web process that ignores the grant still holds only the coarse position.",
+);
+
+function receivedPosition() {
+    const received = internals.lastReceivedGeolocationPosition();
+    expectTrue(received.hasPosition, "the web process received a position");
+    return received;
+}
+
+async function runTest() {
+    const firstPosition = { latitude: 37.331, longitude: -122.031 };
+    testRunner.setMockGeolocationPosition(
+        firstPosition.latitude,
+        firstPosition.longitude,
+        /* accuracy */ 8,
+        /* altitude */ 25,
+        /* altitudeAccuracy */ 5,
+        /* heading */ 90,
+        /* speed */ 3,
+        /* floorLevel */ 2,
+    );
+    testRunner.setGeolocationPermission(/* value */ true, {
+        approximate: true,
+    });
+
+    // This request does not ask for approximate, so only the grant can coarsen what the web process holds.
+    await getPosition();
+    const firstCell = { latitude: 37.342342, longitude: -122.021411 };
+    expectCoarse("Received by the web process:", receivedPosition(), firstCell);
+
+    // The mock sends a position only when told to, so send it again for the next request.
+    testRunner.setMockGeolocationPosition(
+        firstPosition.latitude,
+        firstPosition.longitude,
+        /* accuracy */ 8,
+        /* altitude */ 25,
+        /* altitudeAccuracy */ 5,
+        /* heading */ 90,
+        /* speed */ 3,
+        /* floorLevel */ 2,
+    );
+    const delivered = await getPosition({ accuracyMode: "approximate" });
+    expectCoarse(
+        "Delivered to a page that also asks for approximate:",
+        delivered.coords,
+        firstCell,
+    );
+}
+
+runTest()
+    .catch((error) => testFailed(`Unexpected error: ${error.message}`))
+    .finally(finishJSTest);
+</script>
+</body>
+</html>

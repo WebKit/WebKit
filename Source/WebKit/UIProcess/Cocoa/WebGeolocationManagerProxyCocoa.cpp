@@ -44,7 +44,7 @@ void WebGeolocationManagerProxy::positionChanged(const String& websiteIdentifier
     auto& perDomainData = *it->value;
     perDomainData.lastPosition = WTF::move(position);
     for (Ref webProcessProxy : perDomainData.watchers)
-        webProcessProxy->send(Messages::WebGeolocationManager::DidChangePosition(registrableDomain, perDomainData.lastPosition.value()), 0);
+        sendPosition(webProcessProxy, registrableDomain, perDomainData);
 }
 
 void WebGeolocationManagerProxy::errorOccurred(const String& websiteIdentifier, const String& errorMessage)

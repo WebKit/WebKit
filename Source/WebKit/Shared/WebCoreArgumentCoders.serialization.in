@@ -3363,6 +3363,7 @@ class WebCore::GeolocationPositionData {
     std::optional<double> heading;
     std::optional<double> speed;
     std::optional<double> floorLevel;
+    bool isCoarsened;
 };
 
 #if ENABLE(APP_HIGHLIGHTS)

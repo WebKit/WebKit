@@ -37,6 +37,9 @@ std::optional<GeolocationPositionData> GeolocationPositionData::coarsened() cons
     if (!std::isfinite(latitude) || !std::isfinite(longitude) || std::abs(latitude) > 90)
         return std::nullopt;
 
+    if (isCoarsened)
+        return *this;
+
     constexpr double metersPerDegree = 111'000;
     constexpr double cellMeters = 5000;
     constexpr double accuracyStepMeters = 1000;
@@ -74,7 +77,9 @@ std::optional<GeolocationPositionData> GeolocationPositionData::coarsened() cons
     double maximumSnapDisplacementMeters = std::hypot(cellMeters / 2, halfCellEastWestMeters);
 
     double coarseAccuracyMeters = std::ceil(std::max(cellMeters, sourceAccuracy + maximumSnapDisplacementMeters) / accuracyStepMeters) * accuracyStepMeters;
-    return GeolocationPositionData { timestamp, snappedLatitude, snappedLongitude, coarseAccuracyMeters };
+    GeolocationPositionData coarse { timestamp, snappedLatitude, snappedLongitude, coarseAccuracyMeters };
+    coarse.isCoarsened = true;
+    return coarse;
 }
 
 } // namespace WebCore
