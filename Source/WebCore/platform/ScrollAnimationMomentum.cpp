@@ -114,6 +114,10 @@ void ScrollAnimationMomentum::serviceAnimation(MonotonicTime currentTime)
 
 void ScrollAnimationMomentum::updateScrollExtents()
 {
+    // The animation is kept around after it stops, or if it failed to start, but it no longer has a momentum calculator.
+    if (!m_momentumCalculator)
+        return;
+
     auto extents = m_client.scrollExtentsForAnimation(*this);
     auto predictedScrollOffset = m_momentumCalculator->destinationScrollOffset();
     auto constrainedOffset = predictedScrollOffset.constrainedBetween(extents.minimumScrollOffset(), extents.maximumScrollOffset());

@@ -1,0 +1,50 @@
+<!DOCTYPE html> <!-- webkit-test-runner [ AsyncOverflowScrollingEnabled=false ] -->
+<html>
+<head>
+<style>
+#scroller {
+    width: 300px;
+    height: 300px;
+    overflow: auto;
+    scroll-snap-type: y mandatory;
+}
+
+#scroller > div {
+    height: 200px;
+    scroll-snap-align: start;
+}
+</style>
+<script src="../../../resources/ui-helper.js"></script>
+<script>
+if (window.testRunner) {
+    testRunner.dumpAsText();
+    testRunner.waitUntilDone();
+}
+
+window.addEventListener('load', async () => {
+    await UIHelper.renderingUpdate();
+
+    let scrolled = new Promise(resolve => scroller.addEventListener('scroll', resolve, { once: true }));
+    eventSender.mouseMoveTo(100, 100);
+    eventSender.mouseScrollByWithWheelAndMomentumPhases(0, -10, 'began', 'none');
+    await scrolled;
+
+    // End the gesture on a snap position, so there is no snap animation to run.
+    scroller.scrollTop = 200;
+    await UIHelper.startMonitoringWheelEvents();
+    eventSender.mouseScrollByWithWheelAndMomentumPhases(0, 0, 'ended', 'none');
+    await UIHelper.waitForScrollCompletion();
+
+    // Adding a horizontal scrollbar updates the scroll extents of the scroller's animation.
+    scroller.firstElementChild.style.width = '1000px';
+    scroller.offsetHeight;
+
+    document.body.textContent = 'PASS if no crash.';
+    testRunner.notifyDone();
+});
+</script>
+</head>
+<body>
+<div id="scroller"><div></div><div></div><div></div><div></div></div>
+</body>
+</html>
