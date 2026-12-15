@@ -175,7 +175,8 @@ bool JSModuleNamespaceObject::getOwnPropertySlotCommon(JSGlobalObject* globalObj
             exportEntry.moduleRecord->getModuleNamespace(globalObject);
             RETURN_IF_EXCEPTION(scope, false);
         }
-        JSModuleEnvironment* environment = exportEntry.moduleRecord->moduleEnvironment();
+        JSModuleEnvironment* environment = exportEntry.moduleRecord->environmentForBinding(exportEntry.localName);
+        ASSERT(environment);
         ScopeOffset scopeOffset;
         JSValue value = getValue(environment, exportEntry.localName, scopeOffset);
         // If the value is filled with TDZ value, throw a reference error.

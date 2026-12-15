@@ -95,15 +95,22 @@ bool ImportDeclarationNode::analyzeModule(ModuleAnalyzer& analyzer)
     }
 
     VM& vm = analyzer.vm();
-    auto phase = m_type == ImportType::Deferred ? AbstractModuleRecord::ModulePhase::Defer : AbstractModuleRecord::ModulePhase::Evaluation;
     auto moduleRequestType = result.value() ? result.value()->type() : ScriptFetchParameters::Type::JavaScript;
     SUPPRESS_UNCOUNTED_ARG Identifier moduleName = Identifier::fromUid(vm, m_moduleName->moduleName());
-    analyzer.appendRequestedModule(moduleName, WTF::move(result.value()), phase);
+    analyzer.appendRequestedModule(moduleName, WTF::move(result.value()), m_phase);
+
+    auto importEntryType = [](ImportSpecifierNode* specifier) {
+        if (specifier->importedName() == Identifiers::starNamespacePrivateName().impl())
+            return JSModuleRecord::ImportEntryType::Namespace;
+        if (specifier->importedName() == Identifiers::starSourcePrivateName().impl())
+            return JSModuleRecord::ImportEntryType::Source;
+        return JSModuleRecord::ImportEntryType::Single;
+    };
+
     for (auto* specifier : m_specifierList->specifiers()) {
         SUPPRESS_UNCOUNTED_ARG analyzer.moduleRecord()->addImportEntry(JSModuleRecord::ImportEntry {
-            specifier->importedName() == Identifiers::starNamespacePrivateName().impl()
-                ? JSModuleRecord::ImportEntryType::Namespace : JSModuleRecord::ImportEntryType::Single,
-            phase,
+            importEntryType(specifier),
+            m_phase,
             moduleRequestType,
             moduleName,
             Identifier::fromUid(vm, specifier->importedName()),

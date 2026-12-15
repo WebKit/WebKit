@@ -661,6 +661,7 @@
 - repeatCharacter
 - starDefault
 - starNamespace
+- starSource
 - values
 - shift
 - staticInitializerBlock
