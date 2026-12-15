@@ -1,0 +1,53 @@
+<!DOCTYPE HTML>
+<html>
+<head>
+<script src="../../resources/accessibility-helper.js"></script>
+<script src="../../resources/js-test.js"></script>
+</head>
+<body>
+
+<div contenteditable="false">
+<span id="sheet" contenteditable="false" tabindex="0">Sheet2</span>
+</div>
+
+<script>
+let output = "This test ensures that a focus notification is posted when the focused element becomes editable, so assistive technologies announce the new text entry area.\n\n";
+
+function sleep(ms) {
+    return new Promise(resolve => setTimeout(resolve, ms));
+}
+
+if (window.accessibilityController) {
+    window.jsTestIsAsync = true;
+
+    var focusNotifications = 0;
+    var listening = false;
+    accessibilityController.addNotificationListener((element, notification) => {
+        if (listening && notification == "AXFocusedUIElementChanged" && element.domIdentifier == "sheet")
+            focusNotifications++;
+    });
+
+    var sheet = document.getElementById("sheet");
+    sheet.focus();
+    setTimeout(async () => {
+        await waitFor(() => accessibilityController.focusedElement.domIdentifier == "sheet");
+        output += expect("accessibilityController.focusedElement.role", "'AXRole: AXGroup'");
+        await sleep(50);
+
+        listening = true;
+        sheet.contentEditable = true;
+        await waitFor(() => accessibilityController.focusedElement.role == "AXRole: AXTextArea");
+        output += expect("accessibilityController.focusedElement.domIdentifier", "'sheet'");
+        for (let i = 0; i < 20 && !focusNotifications; i++)
+            await sleep(10);
+        output += expect("focusNotifications > 0", "true");
+
+        accessibilityController.removeNotificationListener();
+        sheet.style.visibility = "hidden";
+        debug(output);
+        finishJSTest();
+    }, 0);
+}
+</script>
+</body>
+</html>

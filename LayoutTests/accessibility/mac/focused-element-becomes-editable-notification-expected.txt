@@ -1,0 +1,10 @@
+This test ensures that a focus notification is posted when the focused element becomes editable, so assistive technologies announce the new text entry area.
+
+PASS: accessibilityController.focusedElement.role === 'AXRole: AXGroup'
+PASS: accessibilityController.focusedElement.domIdentifier === 'sheet'
+PASS: focusNotifications > 0 === true
+
+PASS successfullyParsed is true
+
+TEST COMPLETE
+

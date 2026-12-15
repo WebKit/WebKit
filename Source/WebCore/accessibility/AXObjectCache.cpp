@@ -4807,8 +4807,12 @@ void AXObjectCache::handleAttributeChange(Element* element, const QualifiedName&
     else if (attrName == altAttr || attrName == titleAttr)
         handleTextChanged(protect(getOrCreate(*element)));
     else if (attrName == contenteditableAttr) {
-        if (RefPtr axObject = get(*element))
+        if (RefPtr axObject = get(*element)) {
+            auto previousRole = axObject->role();
             axObject->updateRole();
+            if (axObject->role() != previousRole && protect(element->document())->focusedElement() == element)
+                postNotification(axObject.get(), protect(element->document()).ptr(), AXNotification::FocusedUIElementChanged);
+        }
     } else if (attrName == disabledAttr)
         postNotification(element, AXNotification::DisabledStateChanged);
     else if (attrName == forAttr) {
