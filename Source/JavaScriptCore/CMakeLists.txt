@@ -368,7 +368,7 @@ if (NOT ENABLE_JIT)
 endif ()
 
 add_custom_command(
-    OUTPUT ${JavaScriptCore_DERIVED_SOURCES_DIR}/AirOpcode.h ${JavaScriptCore_DERIVED_SOURCES_DIR}/AirOpcodeGenerated.h
+    OUTPUT ${JavaScriptCore_DERIVED_SOURCES_DIR}/AirOpcode.h ${JavaScriptCore_DERIVED_SOURCES_DIR}/AirOpcodeGenerated.h ${JavaScriptCore_DERIVED_SOURCES_DIR}/AirOpcodeUtils.h
     MAIN_DEPENDENCY ${JAVASCRIPTCORE_DIR}/b3/air/AirOpcode.opcodes
     DEPENDS ${JAVASCRIPTCORE_DIR}/b3/air/opcode_generator.rb
     COMMAND ${Ruby_EXECUTABLE} ${JAVASCRIPTCORE_DIR}/b3/air/opcode_generator.rb ${JAVASCRIPTCORE_DIR}/b3/air/AirOpcode.opcodes VERBATIM
@@ -378,6 +378,7 @@ add_custom_command(
 list(APPEND JavaScriptCore_HEADERS
     ${JavaScriptCore_DERIVED_SOURCES_DIR}/AirOpcode.h
     ${JavaScriptCore_DERIVED_SOURCES_DIR}/AirOpcodeGenerated.h
+    ${JavaScriptCore_DERIVED_SOURCES_DIR}/AirOpcodeUtils.h
 )
 
 add_custom_command(
