@@ -943,6 +943,7 @@ class RunWebKitTests(shell.Test, CustomFlagsMixin, ShellMixin):
     name = "layout-test"
     description = ["layout-tests running"]
     descriptionDone = ["layout-tests"]
+    summaryPrefix = "Layout Tests"
     resultDirectory = "layout-test-results"
     command = ["python3", "Tools/Scripts/run-webkit-tests",
                "--no-build",
@@ -965,6 +966,13 @@ class RunWebKitTests(shell.Test, CustomFlagsMixin, ShellMixin):
         ('missing results', re.compile(r'Regressions: Unexpected missing results\s+\((\d+)\)')),
         ('failures', re.compile(r'Regressions: Unexpected.+\((\d+)\)')),
     ]
+    singularNames = {
+        'flakes': 'flake',
+        'new passes': 'new pass',
+        'missing results': 'missing result',
+        'failures': 'failure',
+    }
+    warningResultNames = ['flakes', 'new passes', 'missing results']
     cancelled_due_to_huge_logs = False
     failed_results_upload = False
     line_count = 0
@@ -1034,7 +1042,7 @@ class RunWebKitTests(shell.Test, CustomFlagsMixin, ShellMixin):
 
     def processTestFailures(self):
         for name, result in self.testFailures.items():
-            self.incorrectLayoutLines.append(str(result) + ' ' + name)
+            self.incorrectLayoutLines.append(f'{result} {self.singularNames[name] if result == 1 else name}')
         if self.failed_results_upload:
             self.incorrectLayoutLines.append('results upload failed')
 
@@ -1062,11 +1070,12 @@ class RunWebKitTests(shell.Test, CustomFlagsMixin, ShellMixin):
                 if line.find('were new') >= 0 or line.find('was new') >= 0 or line.find(' leak') >= 0:
                     return WARNINGS
 
-            for line in self.incorrectLayoutLines:
-                if line.find('flakes') >= 0 or line.find('new passes') >= 0 or line.find('missing results') >= 0:
-                    result = WARNINGS
-                else:
+            if len(self.incorrectLayoutLines) > len(self.testFailures):
+                return FAILURE
+            for name in self.testFailures:
+                if name not in self.warningResultNames:
                     return FAILURE
+            result = WARNINGS
 
         # Return code from Tools/Scripts/layout_tests/run_webkit_tests.py.
         # This means that an exception was raised when running run-webkit-tests and
@@ -1082,7 +1091,7 @@ class RunWebKitTests(shell.Test, CustomFlagsMixin, ShellMixin):
         if self.cancelled_due_to_huge_logs:
             return {'step': MSG_FOR_EXCESSIVE_LOGS, 'build': MSG_FOR_EXCESSIVE_LOGS}
         if self.results != SUCCESS and self.incorrectLayoutLines:
-            return {'step': ' '.join(self.incorrectLayoutLines)}
+            return {'step': f"{self.summaryPrefix}: {' '.join(self.incorrectLayoutLines)}"}
         return super().getResultSummary()
 
     def handleExcessiveLogging(self):
@@ -1098,6 +1107,7 @@ class RunDashboardTests(RunWebKitTests):
     name = "dashboard-tests"
     description = ["dashboard-tests running"]
     descriptionDone = ["dashboard-tests"]
+    summaryPrefix = "Dashboard Tests"
     resultDirectory = os.path.join(RunWebKitTests.resultDirectory, "dashboard-layout-test-results")
 
     def run(self):
@@ -1110,6 +1120,7 @@ class RunWorldLeaksTests(RunWebKitTests):
     name = "world-leaks-tests"
     description = ["world-leaks-tests running"]
     descriptionDone = ["world-leaks-tests"]
+    summaryPrefix = "World Leaks Tests"
     resultDirectory = os.path.join(RunWebKitTests.resultDirectory, "world-leaks-layout-test-results")
     command = ["python3", "Tools/Scripts/run-webkit-tests",
                "--no-build",
@@ -1547,7 +1558,8 @@ class RunWebDriverTests(shell.Test, CustomFlagsMixin, ShellMixin):
                 summary = summaries[0]
 
             if summary:
-                result = {'step': "WebDriver Tests: " + summary}
+                summary = f'WebDriver Tests: {summary}'
+                result = {'step': summary}
                 if shouldReportBuild:
                     result['build'] = summary
 
@@ -1556,6 +1568,8 @@ class RunWebDriverTests(shell.Test, CustomFlagsMixin, ShellMixin):
 
 
 class RunWebKit1Tests(RunWebKitTests):
+    summaryPrefix = "WebKit1 Layout Tests"
+
     def run(self):
         self.command += ["--dump-render-tree"]
         self.setProperty('use-dump-render-tree', True)
@@ -1566,6 +1580,7 @@ class RunWebKit1LeakTests(RunWebKit1Tests):
     want_stdout = False
     want_stderr = False
     warnOnWarnings = True
+    summaryPrefix = "WebKit1 Leak Tests"
 
     def run(self):
         self.command += ["--leaks", "--result-report-flavor", "Leaks"]
@@ -1749,10 +1764,11 @@ class UploadFileToS3(shell.ShellCommand):
         return CURRENT_HOSTNAME in BUILD_WEBKIT_HOSTNAMES + TESTING_ENVIRONMENT_HOSTNAMES
 
     def getResultSummary(self):
+        file = f"{self.file} ({', '.join(self.links)})" if self.links else self.file
         if self.retrying:
-            return {'step': f'Failed to upload {self.file} to S3 (attempt {self.attempt} of {self.MAX_ATTEMPTS}), retrying'}
+            return {'step': f'Failed to upload {file} to S3 (attempt {self.attempt} of {self.MAX_ATTEMPTS}), retrying'}
         if self.results == FAILURE:
-            return {'step': f'Failed to upload {self.file} to S3. Please inform an admin.'}
+            return {'step': f'Failed to upload {file} to S3. Please inform an admin.'}
         if self.results == SKIPPED:
             return {'step': 'Skipped upload to S3'}
         if self.results in [SUCCESS, WARNINGS]:

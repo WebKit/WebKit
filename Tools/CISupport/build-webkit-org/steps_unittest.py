@@ -998,7 +998,28 @@ class TestRunWebKitTests(BuildStepMixinAdditions, unittest.TestCase):
                               imported/blink/storage/indexeddb/blob-valid-before-commit.html [ Timeout Pass ]
                               storage/indexeddb/modern/deleteindex-2.html [ Timeout Pass ]'''),
         )
-        self.expect_outcome(result=WARNINGS, state_string='2 flakes')
+        self.expect_outcome(result=WARNINGS, state_string='Layout Tests: 2 flakes')
+        return self.run_step()
+
+    def test_single_flake_and_new_pass(self):
+        self.configureStep()
+        self.setProperty('fullPlatform', 'ios-simulator')
+        self.setProperty('configuration', 'release')
+        self.expectRemoteCommands(
+            ExpectShell(
+                workdir='wkdir',
+                timeout=10800,
+                log_environ=False,
+                command=['/bin/bash', '--posix', '-o', 'pipefail', '-c',
+                         f'python3 Tools/Scripts/run-webkit-tests --no-build --no-show-results --no-new-test-results --clobber-old-results --builder-name iOS-14-Simulator-WK2-Tests-EWS --build-number 101 --buildbot-worker ews100 --buildbot-master {CURRENT_HOSTNAME} --exit-after-n-crashes-or-timeouts 50 --exit-after-n-failures 500 --release --report {RESULTS_WEBKIT_URL} --results-directory layout-test-results --debug-rwt-logging 2>&1 | python3 Tools/Scripts/filter-test-logs layout'],
+                env={'RESULTS_SERVER_API_KEY': 'test-api-key'}
+            ).exit(0)
+            .log('stdio', stdout='''Unexpected flakiness: timeouts (1)
+                              storage/indexeddb/modern/deleteindex-2.html [ Timeout Pass ]
+Expected to fail, but passed: (1)
+  fast/dom/foo.html'''),
+        )
+        self.expect_outcome(result=WARNINGS, state_string='Layout Tests: 1 flake 1 new pass')
         return self.run_step()
 
     def test_failure(self):
@@ -1053,7 +1074,7 @@ Regressions: Unexpected image and text failures (1)
 Failed to upload test results to https://results.webkit.org (1 failed), exiting with status -1.
 '''),
         )
-        self.expect_outcome(result=FAILURE, state_string='1 flakes 2 failures results upload failed')
+        self.expect_outcome(result=FAILURE, state_string='Layout Tests: 1 flake 2 failures results upload failed')
         return self.run_step()
 
     def test_passing_with_failed_results_upload(self):
@@ -1079,7 +1100,7 @@ Failed to upload test results to https://results.webkit.org (1 failed), exiting 
 Failed to upload test results to https://results.webkit.org (1 failed), exiting with status -1.
 '''),
         )
-        self.expect_outcome(result=FAILURE, state_string='results upload failed')
+        self.expect_outcome(result=FAILURE, state_string='Layout Tests: results upload failed')
         return self.run_step()
 
     def test_unexpected_error(self):
@@ -1273,6 +1294,25 @@ class TestRunDashboardTests(BuildStepMixinAdditions, unittest.TestCase):
             .exit(2),
         )
         self.expect_outcome(result=FAILURE, state_string='dashboard-tests (failure)')
+        return self.run_step()
+
+    def test_unexpected_failures(self):
+        self.configureStep()
+        self.setProperty('fullPlatform', 'gtk')
+        self.setProperty('configuration', 'release')
+        self.expectRemoteCommands(
+            ExpectShell(
+                workdir='wkdir',
+                log_environ=False,
+                timeout=10800,
+                command=['/bin/bash', '--posix', '-o', 'pipefail', '-c',
+                         f'python3 Tools/Scripts/run-webkit-tests --no-build --no-show-results --no-new-test-results --clobber-old-results --builder-name Apple-Sequoia-Release-WK2-Tests --build-number 101 --buildbot-worker bot100 --buildbot-master {CURRENT_HOSTNAME} --exit-after-n-crashes-or-timeouts 50 --exit-after-n-failures 500 --release --no-http-servers --layout-tests-directory Tools/CISupport/build-webkit-org/public_html/dashboard/Scripts/tests --results-directory layout-test-results/dashboard-layout-test-results --debug-rwt-logging 2>&1 | python3 Tools/Scripts/filter-test-logs layout'],
+                env={'RESULTS_SERVER_API_KEY': 'test-api-key'}
+            ).log('stdio', stdout='''Regressions: Unexpected text-only failures (1)
+  dashboard/foo.html [ Failure ]''')
+            .exit(1),
+        )
+        self.expect_outcome(result=FAILURE, state_string='Dashboard Tests: 1 failure')
         return self.run_step()
 
 
@@ -2328,7 +2368,7 @@ class TestRunWebDriverTests(BuildStepMixinAdditions, unittest.TestCase):
         def verify_no_build_summary(_):
             step = self.get_nth_step(0)
             summary = step.getResultSummary()
-            self.assertIn('build', summary)
+            self.assertEqual(summary.get('build'), 'WebDriver Tests: 554 failures')
 
         return d
 
@@ -2399,7 +2439,7 @@ webkitpy.webdriver_tests.webdriver_test_runner: [INFO]   imported/w3c/webdriver/
         def verify_build_summary(_):
             step = self.get_nth_step(0)
             summary = step.getResultSummary()
-            self.assertIn('build', summary)
+            self.assertEqual(summary.get('build'), 'WebDriver Tests: 42 failures, 7 timeouts and 92 new passes')
 
         return d
 
@@ -2594,7 +2634,7 @@ exit 1''')
                         )
             .exit(255),
         )
-        self.expect_outcome(result=WARNINGS, state_string='Failed to upload WebKitBuild/minified-release.zip to S3 (attempt 1 of 3), retrying')
+        self.expect_outcome(result=WARNINGS, state_string='Failed to upload WebKitBuild/minified-release.zip (compile-webkit) to S3 (attempt 1 of 3), retrying')
         with current_hostname(BUILD_WEBKIT_HOSTNAMES[0]):
             yield self.run_step()
 
