@@ -416,14 +416,6 @@ rx::ContextImpl *DisplayMtl::createContext(const gl::State &state,
     return new ContextMtl(state, errorSet, attribs, this);
 }
 
-StreamProducerImpl *DisplayMtl::createStreamProducerD3DTexture(
-    egl::Stream::ConsumerType consumerType,
-    const egl::AttributeMap &attribs)
-{
-    UNIMPLEMENTED();
-    return nullptr;
-}
-
 ShareGroupImpl *DisplayMtl::createShareGroup(const egl::ShareGroupState &state)
 {
     return new ShareGroupMtl(state);
@@ -1023,7 +1015,7 @@ void DisplayMtl::initializeExtensions() const
 
     if ([mMetalDevice areProgrammableSamplePositionsSupported])
     {
-        mNativeExtensions.textureMultisampleANGLE = true;
+        mNativeExtensions.textureMultisampleANGLE = false;  // Incomplete
     }
 
     mNativeExtensions.sampleVariablesOES = true;
@@ -1261,6 +1253,8 @@ void DisplayMtl::initializeFeatures()
                             supportsEitherGPUFamily(3, 2) && !isSimulator);
 
     ANGLE_FEATURE_CONDITION((&mFeatures), avoidStencilTextureSwizzle, isIntel());
+    ANGLE_FEATURE_CONDITION((&mFeatures), useTempCopyForDepthStencilBlit,
+                            isIntel() || isAMDBronzeDriver());
 
     // http://crbug.com/1136673
     // Fence sync is flaky on Nvidia

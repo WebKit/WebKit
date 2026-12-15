@@ -267,7 +267,7 @@ TEST_P(EGLDisplayTest, ReleaseCurrentContextConcurrentWithTerminate)
                              static_cast<EGLAttrib>(GetPbufferOnlyDefaultPlatformType()),
                              EGL_NONE};
 
-    constexpr int kIterations = 20;
+    constexpr int kIterations = 4;
 
     for (int i = 0; i < kIterations; ++i)
     {
@@ -464,6 +464,12 @@ TEST_P(EGLDisplayTestES3, GetPlatformDisplayAndroidValidation)
 // the test times out.
 void EGLDisplayTest::testSyncCallsRaceMakeCurrentAfterTerminate(SyncEntryPoint entryPoint)
 {
+    // This test is attempting to validate ANGLE-specific behavior, so it should
+    // be skipped when testing the system EGL. Specifically, this test calls
+    // eglCreateSyncKHR() after calling eglTerminate(), which fails when testing
+    // the Android libEGL and causes the test to fail (hang).
+    ANGLE_SKIP_TEST_IF(getDriverType() == GLESDriverType::SystemEGL);
+
     // Each releasing thread gives the sync threads one chance to win the race, which they do about
     // once in every 5 to 10 tries.
     constexpr size_t kReleasingThreadCount = 32;

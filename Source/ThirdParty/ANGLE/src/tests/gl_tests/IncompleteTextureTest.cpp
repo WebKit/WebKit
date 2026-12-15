@@ -190,6 +190,41 @@ TEST_P(IncompleteTextureTest, UpdateTexture)
                           GLColor::green);
 }
 
+// Tests binding an incomplete texture mid-render-pass without breaking the render pass.
+TEST_P(IncompleteTextureTest, IncompleteTextureMidRenderPass)
+{
+    GLTexture tex;
+    glActiveTexture(GL_TEXTURE0);
+    glBindTexture(GL_TEXTURE_2D, tex);
+
+    constexpr GLsizei kTextureSize = 2;
+    std::vector<GLColor> textureData(kTextureSize * kTextureSize, GLColor::red);
+    glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, kTextureSize, kTextureSize, 0, GL_RGBA,
+                 GL_UNSIGNED_BYTE, textureData.data());
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
+
+    glUseProgram(mProgram);
+    glUniform1i(mTextureUniformLocation, 0);
+
+    glClearColor(0.0f, 0.0f, 1.0f, 1.0f);
+    glClear(GL_COLOR_BUFFER_BIT);
+
+    // Draw the left half using the complete texture, starting the render pass.
+    glEnable(GL_SCISSOR_TEST);
+    glScissor(0, 0, getWindowWidth() / 2, getWindowHeight());
+    drawQuad(mProgram, "position", 0.5f);
+
+    // Draw the right half using an unbound (incomplete) texture in the same render pass.
+    glBindTexture(GL_TEXTURE_2D, 0);
+    glScissor(getWindowWidth() / 2, 0, getWindowWidth() / 2, getWindowHeight());
+    drawQuad(mProgram, "position", 0.5f);
+    glDisable(GL_SCISSOR_TEST);
+    ASSERT_GL_NO_ERROR();
+
+    EXPECT_PIXEL_COLOR_EQ(0, 0, GLColor::red);
+    EXPECT_PIXEL_COLOR_EQ(getWindowWidth() - 1, 0, GLColor::black);
+}
+
 // Tests that incomplete textures don't get initialized with the unpack buffer contents.
 TEST_P(IncompleteTextureTestES3, UnpackBufferBound)
 {

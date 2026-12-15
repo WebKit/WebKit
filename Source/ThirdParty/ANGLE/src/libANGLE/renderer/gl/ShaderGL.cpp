@@ -127,12 +127,16 @@ std::shared_ptr<ShaderTranslateTask> ShaderGL::compile(const gl::Context *contex
     const angle::FeaturesGL &features = GetFeaturesGL(context);
 
     options->initGLPosition = true;
+    options->initializeUninitializedLocals = true;
 
     const bool isHardened = context->isHardenedContext();
     if (isHardened || (features.initFragmentOutputVariables.enabled &&
                        mState.getShaderType() == gl::ShaderType::Fragment))
     {
         options->initOutputVariables = true;
+        // Some GL vendors crash during compilation before link rejects the shader for having too
+        // many samplers.  Do extra validation in shader, enabled for all vendors for consistency.
+        options->validateResourceUseCount = true;
     }
 
     if (isHardened && !context->getState().getEnableFeature(GL_TEXTURE_RECTANGLE_ANGLE))
@@ -163,11 +167,6 @@ std::shared_ptr<ShaderTranslateTask> ShaderGL::compile(const gl::Context *contex
     if (features.removeInvariantAndCentroidForESSL3.enabled)
     {
         options->removeInvariantAndCentroidForESSL3 = true;
-    }
-
-    if (!features.dontInitializeUninitializedLocals.enabled)
-    {
-        options->initializeUninitializedLocals = true;
     }
 
     if (features.clampPointSize.enabled)
@@ -249,6 +248,11 @@ std::shared_ptr<ShaderTranslateTask> ShaderGL::compile(const gl::Context *contex
     if (features.scalarizeVecAndMatConstructorArgs.enabled)
     {
         options->scalarizeVecAndMatConstructorArgs = true;
+    }
+
+    if (features.emitWhileAsForWithLatch.enabled)
+    {
+        options->emitWhileAsForWithLatch = true;
     }
 
     if (features.avoidComplexExpressionsInStructConstructor.enabled)

@@ -111,8 +111,6 @@ class ProgramExecutableGL : public ProgramExecutableImpl
     std::vector<GLint> mUniformRealLocationMap;
     std::vector<GLuint> mUniformBlockRealLocationMap;
 
-    bool mHasAppliedTransformFeedbackVaryings;
-
     GLint mClipDistanceEnabledUniformLocation;
 
     GLint mClipOriginUniformLocation;

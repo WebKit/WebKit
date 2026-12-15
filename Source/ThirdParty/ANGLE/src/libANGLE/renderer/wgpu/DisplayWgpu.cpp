@@ -273,7 +273,8 @@ egl::Error DisplayWgpu::validateImageClientBuffer(const gl::Context *context,
         case EGL_WEBGPU_TEXTURE_ANGLE:
             return validateExternalWebGPUTexture(clientBuffer, attribs);
         default:
-            return DisplayImpl::validateImageClientBuffer(context, target, clientBuffer, attribs);
+            return ThreadSafeDisplayImpl::validateImageClientBuffer(context, target, clientBuffer,
+                                                                    attribs);
     }
 }
 
@@ -417,14 +418,6 @@ rx::ContextImpl *DisplayWgpu::createContext(const gl::State &state,
                                             const egl::AttributeMap &attribs)
 {
     return new ContextWgpu(state, errorSet, this);
-}
-
-StreamProducerImpl *DisplayWgpu::createStreamProducerD3DTexture(
-    egl::Stream::ConsumerType consumerType,
-    const egl::AttributeMap &attribs)
-{
-    UNIMPLEMENTED();
-    return nullptr;
 }
 
 ShareGroupImpl *DisplayWgpu::createShareGroup(const egl::ShareGroupState &state)

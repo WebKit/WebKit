@@ -18,6 +18,7 @@
 #include "compiler/translator/tree_ops/RemoveDynamicIndexing.h"
 #include "compiler/translator/tree_ops/RemoveInvariantDeclaration.h"
 #include "compiler/translator/tree_ops/RewriteTexelFetchOffset.h"
+#include "compiler/translator/tree_ops/glsl/EmitWhileAsForWithLatch.h"
 #include "compiler/translator/tree_ops/glsl/WrapStructConstructors.h"
 #include "compiler/translator/tree_ops/glsl/apple/RewriteRowMajorMatrices.h"
 
@@ -121,13 +122,13 @@ bool TranslatorGLSL::translate(TIntermBlock *root,
         {
             return false;
         }
-    }
 
-    if (compileOptions.rewriteTexelFetchOffsetToTexelFetch)
-    {
-        if (!sh::RewriteTexelFetchOffset(this, root, getSymbolTable(), getShaderVersion()))
+        if (compileOptions.rewriteTexelFetchOffsetToTexelFetch)
         {
-            return false;
+            if (!sh::RewriteTexelFetchOffset(this, root, getSymbolTable(), getShaderVersion()))
+            {
+                return false;
+            }
         }
     }
 
@@ -142,6 +143,14 @@ bool TranslatorGLSL::translate(TIntermBlock *root,
     if (compileOptions.removeDynamicIndexingOfSwizzledVector)
     {
         if (!sh::RemoveDynamicIndexingOfSwizzledVector(this, root, &getSymbolTable(), nullptr))
+        {
+            return false;
+        }
+    }
+
+    if (compileOptions.emitWhileAsForWithLatch)
+    {
+        if (!EmitWhileAsForWithLatch(this, root))
         {
             return false;
         }
@@ -256,6 +265,7 @@ bool TranslatorGLSL::translate(TIntermBlock *root,
     TOutputGLSL outputGLSL(this, sink, compileOptions);
 
     root->traverse(&outputGLSL);
+    outputGLSL.finalize();
 
     return true;
 }

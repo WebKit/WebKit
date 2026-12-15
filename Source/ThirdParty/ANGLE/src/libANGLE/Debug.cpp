@@ -169,6 +169,19 @@ void Debug::insertMessage(GLenum source,
         const char *severityString    = GLSeverityToString(severity);
         std::ostringstream messageStream;
         messageStream << "GL " << messageTypeString << ": " << severityString << ": " << message;
+#if defined(ANGLE_ALWAYS_LOG_GLES_ERRORS)
+        if (source == GL_DEBUG_SOURCE_API && type == GL_DEBUG_TYPE_ERROR)
+        {
+            // Emit OpenGLES API and runtime errors directly via gl::Trace at LOG_ERR severity so
+            // they are visible in release builds without enabling INFO logging globally or routing
+            // through PlatformMethods::logError (which test harnesses treat as internal failures).
+            std::unique_lock<angle::SimpleMutex> lock(gl::GetDebugMutex());
+            gl::Trace(gl::LOG_ERR, messageStream.str().c_str());
+
+            // Skip the switch below so the message is not logged a second time.
+            logSeverity = gl::LOG_NUM_SEVERITIES;
+        }
+#endif
         switch (logSeverity)
         {
             case gl::LOG_FATAL:
@@ -185,6 +198,9 @@ void Debug::insertMessage(GLenum source,
                 break;
             case gl::LOG_EVENT:
                 ANGLE_LOG(EVENT) << messageStream.str();
+                break;
+            case gl::LOG_NUM_SEVERITIES:
+                // Already logged above (or no logging requested).
                 break;
         }
     }

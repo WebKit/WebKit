@@ -57,6 +57,13 @@ of `angle_enable_trace`, you can instead use the following flag:
 angle_always_log_info = true
 ```
 
+If you only want OpenGLES errors logged at `ERR` severity in release builds
+(enabled by default for the Android system driver in `scripts/roll_aosp.sh`),
+you can use:
+```
+angle_always_log_gles_errors = true
+```
+
 ## Debug Angle on Android
 
 Android is built as an Android APK, which makes it more difficult to debug an APK that is using ANGLE.  The following information can allow you to debug ANGLE with LLDB.

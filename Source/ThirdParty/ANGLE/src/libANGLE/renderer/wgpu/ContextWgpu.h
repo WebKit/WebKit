@@ -11,6 +11,7 @@
 #define LIBANGLE_RENDERER_WGPU_CONTEXTWGPU_H_
 
 #include <webgpu/webgpu.h>
+#include <optional>
 
 #include "common/MemoryBuffer.h"
 #include "image_util/loadimage.h"
@@ -235,6 +236,12 @@ class ContextWgpu : public ContextImpl
     // Context switching
     angle::Result onMakeCurrent(const gl::Context *context) override;
     angle::Result onUnMakeCurrent(const gl::Context *context) override;
+
+    // Returns the incomplete texture for `type` and `format`, creating it on first use.
+    angle::Result getIncompleteTexture(const gl::Context *context,
+                                       gl::TextureType type,
+                                       gl::SamplerFormat format,
+                                       gl::Texture **textureOut);
 
     // Native capabilities, unmodified by gl::Context.
     gl::Caps getNativeCaps() const override;

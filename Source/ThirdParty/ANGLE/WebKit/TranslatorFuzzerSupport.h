@@ -27,7 +27,7 @@
 
 #include "compiler/translator/Compiler.h"
 
-#if ANGLE_SH_VERSION != 434
+#if ANGLE_SH_VERSION != 436
 #    error Check if there are added options and update this check.
 #endif
 
@@ -114,7 +114,10 @@
     MACRO(limitShaderVariableFieldsAtCompileTime, 78, glsl, none)             \
     MACRO(transformFloatUniformTo16Bits, 79, none, spirvVk)                   \
     MACRO(useIR, 80, none, none)                                              \
-    MACRO(expandFragmentOutputsToVec4, 81, any, glsl)
+    MACRO(expandFragmentOutputsToVec4, 81, any, glsl)                         \
+    MACRO(emitWhileAsForWithLatch, 82, glsl, none)                            \
+    MACRO(validateResourceUseCount, 83, glsl, none)                           \
+    MACRO(rejectCollidingLongNames, 84, any, none)
 
 void filterOptions(ShShaderOutput output, ShCompileOptions &options);
 ShShaderOutput resolveShaderOutput(ShShaderOutput output);

@@ -32,8 +32,11 @@ struct FrontendFeatures;
 namespace gl
 {
 struct Caps;
+struct CompiledShaderState;
 class TextureCapsMap;
 struct Extensions;
+struct ProgramVaryingRef;
+struct TransformFeedbackVarying;
 struct Version;
 }  // namespace gl
 
@@ -122,7 +125,9 @@ void GenerateCaps(const FunctionsGL *functions,
                   ShPixelLocalStorageOptions *);
 
 void InitializeFeatures(const FunctionsGL *functions, angle::FeaturesGL *features);
-void InitializeFrontendFeatures(const FunctionsGL *functions, angle::FrontendFeatures *features);
+void InitializeFrontendFeatures(const FunctionsGL *functions,
+                                const gl::Extensions &extensions,
+                                angle::FrontendFeatures *features);
 void ReInitializeFeaturesAtGPUSwitch(const FunctionsGL *functions, angle::FeaturesGL *features);
 }  // namespace nativegl_gl
 
@@ -237,6 +242,17 @@ bool GetPowerVRDriverVersion(const std::string &vendorString,
                              const std::string &rendererString,
                              const std::string &versionString,
                              std::array<int, 2> *versionOut);
+
+// Conservatively upper-bounds the number of vertex shader outputs consumed across built-ins,
+// downstream shader inputs (or unmatched outputs of a separable vertex program), and transform
+// feedback. Returns false if the count overflows size_t.
+bool CountMaxVertexOutputs(
+    const gl::CompiledShaderState &vertexShader,
+    const std::vector<gl::ProgramVaryingRef> &mergedVaryings,
+    bool isSeparable,
+    gl::ShaderType linkedTransformFeedbackStage,
+    const std::vector<gl::TransformFeedbackVarying> &linkedTransformFeedbackVaryings,
+    size_t *outVertexOutputCount);
 
 }  // namespace rx
 

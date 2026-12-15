@@ -21,6 +21,7 @@
 #include "common/WorkerThread.h"
 #include "libANGLE/Uniform.h"
 #include "libANGLE/renderer/vulkan/ShaderInterfaceVariableInfoMap.h"
+#include "libANGLE/renderer/vulkan/vk_pipeline_binary_cache.h"
 #include "libANGLE/renderer/vulkan/vk_resource.h"
 #include "libANGLE/renderer/vulkan/vk_utils.h"
 
@@ -72,6 +73,7 @@ class DynamicDescriptorPool;
 class SamplerHelper;
 enum class ImageAccess;
 class PipelineCacheAccess;
+class PipelineBinariesCache;
 class RenderPassCommandBufferHelper;
 class PackedClearValuesArray;
 class AttachmentOpsArray;
@@ -1498,17 +1500,20 @@ class PipelineCacheAccess
     PipelineCacheAccess()  = default;
     ~PipelineCacheAccess() = default;
 
-    void init(const vk::PipelineCache *pipelineCache, angle::SimpleMutex *mutex)
+    void init(const vk::PipelineCache *pipelineCache,
+              PipelineBinariesCache *pipelineBinariesCache,
+              angle::SimpleMutex *mutex)
     {
-        mPipelineCache = pipelineCache;
-        mMutex         = mutex;
+        mPipelineCache         = pipelineCache;
+        mPipelineBinariesCache = pipelineBinariesCache;
+        mMutex                 = mutex;
     }
 
     VkResult createGraphicsPipeline(vk::ErrorContext *context,
-                                    const VkGraphicsPipelineCreateInfo &createInfo,
+                                    VkGraphicsPipelineCreateInfo *createInfo,
                                     vk::Pipeline *pipelineOut);
     VkResult createComputePipeline(vk::ErrorContext *context,
-                                   const VkComputePipelineCreateInfo &createInfo,
+                                   VkComputePipelineCreateInfo *createInfo,
                                    vk::Pipeline *pipelineOut);
 
     VkResult getCacheData(vk::ErrorContext *context, size_t *cacheSize, void *cacheData);
@@ -1520,7 +1525,8 @@ class PipelineCacheAccess
   private:
     std::unique_lock<angle::SimpleMutex> getLock();
 
-    const vk::PipelineCache *mPipelineCache = nullptr;
+    const vk::PipelineCache *mPipelineCache       = nullptr;
+    PipelineBinariesCache *mPipelineBinariesCache = nullptr;
     angle::SimpleMutex *mMutex;
 };
 
@@ -2038,8 +2044,9 @@ class DescriptorSetDescBuilder final
                                 VkDeviceSize maxBoundBufferRange,
                                 const BufferHelper &emptyBuffer,
                                 const WriteDescriptorDescs &writeDescriptorDescs);
-    void updateOneStorageBuffer(Context *context,
-                                CommandBufferHelperCommon *commandBufferHelper,
+    template <typename CommandBufferHelperT>
+    void updateOneStorageBuffer(ContextVk *contextVk,
+                                CommandBufferHelperT *commandBufferHelper,
                                 const size_t blockIndex,
                                 const gl::InterfaceBlock &block,
                                 const gl::OffsetBindingPointer<gl::Buffer> &bufferBinding,
@@ -2056,8 +2063,9 @@ class DescriptorSetDescBuilder final
                                VkDescriptorType descriptorType,
                                VkDeviceSize maxBoundBufferRange,
                                const BufferHelper &emptyBuffer);
-    void updateStorageBuffers(Context *context,
-                              CommandBufferHelperCommon *commandBufferHelper,
+    template <typename CommandBufferHelperT>
+    void updateStorageBuffers(ContextVk *contextVk,
+                              CommandBufferHelperT *commandBufferHelper,
                               const gl::ProgramExecutable &executable,
                               const gl::BufferVector &buffers,
                               const std::vector<gl::InterfaceBlock> &blocks,
@@ -2188,6 +2196,8 @@ class FramebufferDesc
     uint32_t getLayerCount() const { return mLayerCount; }
     void setColorFramebufferFetchMode(bool hasColorFramebufferFetch);
     bool hasColorFramebufferFetch() const { return mHasColorFramebufferFetch; }
+    void setLegacyDitherEnabled(bool isLegacyDitherEnabled);
+    bool isLegacyDitherEnabled() const { return mIsLegacyDitherEnabled; }
 
     bool isMultiview() const { return mIsMultiview; }
 
@@ -2230,8 +2240,9 @@ class FramebufferDesc
 
     // Whether this is a multisampled-render-to-single-sampled framebuffer.  Only used when using
     // VK_EXT_multisampled_render_to_single_sampled.  Only one bit is used and the rest is padding.
-    uint16_t mIsRenderToTexture : 14 - kMaxFramebufferNonResolveAttachments;
+    uint16_t mIsRenderToTexture : 13 - kMaxFramebufferNonResolveAttachments;
 
+    uint16_t mIsLegacyDitherEnabled : 1;
     uint16_t mIsMultiview : 1;
     // Used by SharedFramebufferCacheKey to indicate if this cache key is valid or not.
     uint16_t mIsValid : 1;

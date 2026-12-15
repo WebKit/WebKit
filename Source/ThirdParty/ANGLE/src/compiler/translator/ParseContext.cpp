@@ -56,8 +56,9 @@ constexpr size_t kWebGLMaxPrivateVariableSizeInBytes = static_cast<size_t>(64) *
 constexpr size_t kWebGLMaxTotalPrivateVariableSizeInBytes = static_cast<size_t>(16) * 1024 * 1024;
 
 // Limit the total number of declared variables and expanded struct/interface-block fields in a
-// shader.  Some drivers use 16-bit integers to index and serialize global variable and struct
-// member info maps, overflowing at 65536 entries.
+// shader for limitShaderVariableFieldsAtCompileTime.  PowerVR GLES drivers use 16-bit integers to
+// index and serialize global variable and struct member info maps
+// (llvmGlobalInfo::asGlobalInfoMap), overflowing at 65,536 entries (crbug.com/583945831).
 constexpr size_t kMaxTotalShaderVariableFields = 32768;
 
 // The 1024 character identifier limit, `-2` for the `_u`
@@ -488,7 +489,17 @@ angle::base::CheckedNumeric<size_t> CalculateVariableSize(const TType *type, boo
 }
 
 // Calculate the number of declared variable and recursively expanded struct/interface-block fields
-// contributed by a variable or field of |type|.
+// contributed by a variable or field of |type| for limitShaderVariableFieldsAtCompileTime.
+//
+// NOTE: This counting model is specific to how PowerVR's GLSL compiler populates
+// llvmGlobalInfo::asGlobalInfoMap (crbug.com/583945831):
+//   - Each variable or struct/interface-block member adds 1 entry for the symbol itself.
+//   - Multi-dimensional arrays are flattened into a 1D array, and any array adds 1 representative
+//     ".X.0" element entry rather than expanding per array element.
+//   - Struct and interface-block types (including arrays of structs) recurse once over their
+//     declared member fields regardless of array length.
+// If another driver requires a different counting model (such as multiplying by array lengths), a
+// separate compile option or counting mode should be used.
 angle::base::CheckedNumeric<size_t> CalculateVariableFieldCount(
     const TType *type,
     TMap<const TFieldListCollection *, size_t> *validatedFieldCollectionCounts)
@@ -519,27 +530,22 @@ angle::base::CheckedNumeric<size_t> CalculateVariableFieldCount(
             (*validatedFieldCollectionCounts)[fieldCollection] = collectionFieldCount;
         }
 
+        // PowerVR's llvmGlobalInfo::asGlobalInfoMap records a single representative ".X.0" entry
+        // for an array of structs/interface blocks and recurses on the struct's fields once,
+        // rather than expanding each array element.
         angle::base::CheckedNumeric<size_t> totalFields = collectionFieldCount;
-        for (unsigned int arraySize : type->getArraySizes())
+        if (type->isArray())
         {
-            totalFields *= std::max(arraySize, 1u);
+            totalFields += 1;
         }
         return totalFields;
     }
 
-    // Non-struct, non-interface-block variables (e.g. scalars, vectors, matrices, and
-    // one-dimensional arrays of basic types) count as a single variable entry.  For arrays of
-    // arrays, getArraySizes()[0] is the innermost array dimension, so multiplying only the outer
-    // dimensions counts each innermost one-dimensional array as one entry.
-    angle::base::CheckedNumeric<size_t> totalFields = 1;
-    if (type->isArrayOfArrays())
-    {
-        for (size_t i = 1; i < type->getArraySizes().size(); ++i)
-        {
-            totalFields *= std::max(type->getArraySizes()[i], 1u);
-        }
-    }
-    return totalFields;
+    // Non-struct, non-interface-block variables (e.g. scalars, vectors, matrices, and arrays of
+    // basic types) count as a single variable entry.  PowerVR flattens multi-dimensional arrays
+    // into a single 1D LLVM array and records one symbol entry plus one ".X.0" element entry in
+    // llvmGlobalInfo::asGlobalInfoMap.
+    return 1;
 }
 
 unsigned int GetMaxUniformBlocksForShaderType(sh::GLenum shaderType,
@@ -636,9 +642,19 @@ TIntermDeclaration *RenameAndDeclareStruct(TSymbolTable *symbolTable,
     return DeclareStruct(symbolTable, structure);
 }
 
-angle::CheckedNumeric<unsigned int> GetTypeComponentCount(const TType &type)
+angle::CheckedNumeric<uint32_t> MultiplyByArraySizes(const TType &type,
+                                                     angle::CheckedNumeric<uint32_t> elementCount)
 {
-    angle::CheckedNumeric<unsigned int> components = 0;
+    for (uint32_t arraySize : type.getArraySizes())
+    {
+        elementCount *= arraySize;
+    }
+    return elementCount;
+}
+
+angle::CheckedNumeric<uint32_t> GetTypeComponentCount(const TType &type)
+{
+    angle::CheckedNumeric<uint32_t> components = 0;
     if (type.getBasicType() == EbtInterfaceBlock)
     {
         for (const TField *field : type.getInterfaceBlock()->fields())
@@ -655,13 +671,31 @@ angle::CheckedNumeric<unsigned int> GetTypeComponentCount(const TType &type)
     }
     else
     {
-        components = static_cast<unsigned int>(type.getNominalSize()) * type.getSecondarySize();
+        components = static_cast<uint32_t>(type.getNominalSize()) * type.getSecondarySize();
     }
-    for (unsigned int arraySize : type.getArraySizes())
+    return MultiplyByArraySizes(type, components);
+}
+
+angle::CheckedNumeric<uint32_t> CountSamplers(const TType &type)
+{
+    angle::CheckedNumeric<uint32_t> count = 0;
+    if (IsSampler(type.getBasicType()))
     {
-        components *= arraySize;
+        count = 1;
     }
-    return components;
+    else if (type.getStruct() != nullptr)
+    {
+        for (const auto *field : type.getStruct()->fields())
+        {
+            count += CountSamplers(*field->type());
+        }
+    }
+    else
+    {
+        return count;
+    }
+
+    return MultiplyByArraySizes(type, count);
 }
 
 SamplerAccess GetSamplerAccess(TIntermTyped *node)
@@ -831,6 +865,13 @@ TVector<const TFunction *> GetSamplerPassingFunctionsInDAGOrder(
     }
 
     return sorted;
+}
+
+uint32_t GetSamplerCountLimit(const ShBuiltInResources &resources, sh::GLenum shaderType)
+{
+    // Only applies to VS and FS, enforced by Compiler::adjustOptions.
+    return shaderType == GL_VERTEX_SHADER ? resources.MaxVertexTextureImageUnits
+                                          : resources.MaxTextureImageUnits;
 }
 }  // namespace
 
@@ -1732,6 +1773,19 @@ bool TParseContext::checkIsNotReserved(const TSourceLoc &line, const ImmutableSt
         }
     }
 
+    // While this is not per spec, reject user variables starting with AngleInternal_.
+    // Translation in theory should not mix up user variables with those added internally, but it
+    // currently does with AngleInternal_DrawID, AngleInternal_BaseVertex and
+    // AngleInternal_BaseInstance.
+    if (mCompileOptions.rejectWebglShadersWithUndefinedBehavior)
+    {
+        if (identifier.beginsWith("AngleInternal_"))
+        {
+            error(line, reservedErrMsg, identifier);
+            return false;
+        }
+    }
+
     // Validate that identifier names won't conflict with the name hashing done later.
     // See https://crbug.com/499176133
     if (identifier.length() > kMaxAvailableIdentifierLength && identifier[0] == '_' &&
@@ -1742,6 +1796,22 @@ bool TParseContext::checkIsNotReserved(const TSourceLoc &line, const ImmutableSt
         error(line, err.c_str(), identifier);
         return false;
     }
+
+    if (identifier.length() > kMaxAvailableIdentifierLength &&
+        mCompileOptions.rejectCollidingLongNames)
+    {
+        TString identifierStr = TString(identifier.data(), identifier.length());
+        if (mLongNames.find(identifierStr) != mLongNames.end())
+        {
+            std::string err = "identifiers longer than " +
+                              std::to_string(kMaxAvailableIdentifierLength) +
+                              " characters must be unique";
+            error(line, err.c_str(), identifier);
+            return false;
+        }
+        mLongNames.insert(identifierStr);
+    }
+
     return true;
 }
 
@@ -2181,6 +2251,17 @@ bool TParseContext::checkIsValidTypeAndQualifierForArray(const TSourceLoc &index
         return false;
     }
 
+    if (!checkIsNotExternalSamplerArray(indexLocation, elementType))
+    {
+        return false;
+    }
+
+    return checkIsValidQualifierForArray(indexLocation, elementType);
+}
+
+bool TParseContext::checkIsNotExternalSamplerArray(const TSourceLoc &indexLocation,
+                                                   const TPublicType &elementType)
+{
     // Support for arrays of samplerExternalOES and __samplerExternal2DY2Y are broken in some
     // backends.
     if (mCompileOptions.rejectWebglShadersWithUndefinedBehavior &&
@@ -2193,8 +2274,7 @@ bool TParseContext::checkIsValidTypeAndQualifierForArray(const TSourceLoc &index
               typeString.c_str());
         return false;
     }
-
-    return checkIsValidQualifierForArray(indexLocation, elementType);
+    return true;
 }
 
 void TParseContext::checkNestingLevel(const TSourceLoc &line)
@@ -2846,10 +2926,14 @@ void TParseContext::parseParameterQualifier(const TSourceLoc &line,
     }
 }
 
-void TParseContext::addParameter(TFunction *function, TParameter *param)
+void TParseContext::addParameter(const TSourceLoc &line, TFunction *function, TParameter *param)
 {
     const TVariable *variable = param->createVariable(&symbolTable);
     function->addParameter(variable);
+
+    uint32_t limit = GetSamplerCountLimit(mResources, mShaderType);
+    checkArraySizeBelowLimit(line, variable->name(), variable->getType(), limit,
+                             "sampler count is above the per-stage limit");
 }
 
 template <size_t size>
@@ -4035,9 +4119,9 @@ void TParseContext::declareFunction(const TFunction *function, FunctionDeclarati
 }
 
 TIntermTyped *TParseContext::parseVariableIdentifier(const TSourceLoc &location,
-                                                     const ImmutableString &name,
-                                                     const TSymbol *symbol)
+                                                     const ImmutableString &name)
 {
+    const TSymbol *symbol     = symbolTable.find(name, getShaderVersion());
     const TVariable *variable = getNamedVariable(location, name, symbol);
 
     if (!variable)
@@ -5570,6 +5654,11 @@ TIntermDeclaration *TParseContext::parseSingleDeclaration(
         checkCanBeDeclaredWithoutInitializer(identifierOrTypeLocation, identifier, type);
         checkDeclarationIsValidArraySize(identifierOrTypeLocation, identifier, type);
 
+        if (type->getQualifier() == EvqUniform)
+        {
+            checkTotalSamplerCountBelowLimit(identifierOrTypeLocation, identifier, *type);
+        }
+
         if (IsAtomicCounter(type->getBasicType()))
         {
             checkAtomicCounterOffsetIsValid(false, identifierOrTypeLocation, type);
@@ -5621,6 +5710,11 @@ TIntermDeclaration *TParseContext::parseSingleArrayDeclaration(
 
     checkCanBeDeclaredWithoutInitializer(identifierLocation, identifier, arrayType);
     checkDeclarationIsValidArraySize(identifierLocation, identifier, arrayType);
+
+    if (arrayType->getQualifier() == EvqUniform)
+    {
+        checkTotalSamplerCountBelowLimit(identifierLocation, identifier, *arrayType);
+    }
 
     if (IsAtomicCounter(arrayType->getBasicType()))
     {
@@ -5724,9 +5818,9 @@ TIntermDeclaration *TParseContext::parseSingleArrayInitDeclaration(
 TIntermGlobalQualifierDeclaration *TParseContext::parseGlobalQualifierDeclaration(
     const TTypeQualifierBuilder &typeQualifierBuilder,
     const TSourceLoc &identifierLoc,
-    const ImmutableString &identifier,
-    const TSymbol *symbol)
+    const ImmutableString &identifier)
 {
+    const TSymbol *symbol        = symbolTable.find(identifier, getShaderVersion());
     TTypeQualifier typeQualifier = typeQualifierBuilder.getVariableTypeQualifier(mDiagnostics);
 
     if (!typeQualifier.invariant && !typeQualifier.precise)
@@ -5817,6 +5911,11 @@ void TParseContext::parseDeclarator(TPublicType &publicType,
     checkCanBeDeclaredWithoutInitializer(identifierLocation, identifier, type);
     checkDeclarationIsValidArraySize(identifierLocation, identifier, type);
 
+    if (type->getQualifier() == EvqUniform)
+    {
+        checkTotalSamplerCountBelowLimit(identifierLocation, identifier, *type);
+    }
+
     if (IsAtomicCounter(type->getBasicType()))
     {
         checkAtomicCounterOffsetIsValid(true, identifierLocation, type);
@@ -5866,6 +5965,11 @@ void TParseContext::parseArrayDeclarator(TPublicType &elementType,
 
         checkCanBeDeclaredWithoutInitializer(identifierLocation, identifier, arrayType);
         checkDeclarationIsValidArraySize(identifierLocation, identifier, arrayType);
+
+        if (arrayType->getQualifier() == EvqUniform)
+        {
+            checkTotalSamplerCountBelowLimit(identifierLocation, identifier, *arrayType);
+        }
 
         if (IsAtomicCounter(arrayType->getBasicType()))
         {
@@ -6829,9 +6933,9 @@ TFunction *TParseContext::parseFunctionHeader(const TPublicType &type,
     return new TFunction(&symbolTable, name, SymbolType::UserDefined, new TType(type), false);
 }
 
-TFunctionLookup *TParseContext::addNonConstructorFunc(const ImmutableString &name,
-                                                      const TSymbol *symbol)
+TFunctionLookup *TParseContext::addNonConstructorFunc(const ImmutableString &name)
 {
+    const TSymbol *symbol = symbolTable.find(name, getShaderVersion());
     return TFunctionLookup::CreateFunctionCall(name, symbol);
 }
 
@@ -6867,6 +6971,52 @@ void TParseContext::checkIsNotUnsizedArray(const TSourceLoc &line,
     {
         error(line, errorMessage, token);
         arrayType->sizeUnsizedArrays(angle::Span<const unsigned int>());
+    }
+}
+
+void TParseContext::checkArraySizeBelowLimit(const TSourceLoc &line,
+                                             const ImmutableString &token,
+                                             const TType &type,
+                                             uint32_t maxLimit,
+                                             const char *errorMessage)
+{
+    if (!mCompileOptions.validateResourceUseCount)
+    {
+        return;
+    }
+
+    // No need to check for array-of-arrays because that's a GLES3.1 feature not exposed to WebGL
+    // (for which this workaround is implemented).
+    if (type.isArray() && type.getOutermostArraySize() > maxLimit)
+    {
+        error(line, errorMessage, token);
+    }
+}
+
+void TParseContext::checkTotalSamplerCountBelowLimit(const TSourceLoc &line,
+                                                     const ImmutableString &token,
+                                                     const TType &type)
+{
+    if (!mCompileOptions.validateResourceUseCount)
+    {
+        return;
+    }
+
+    uint32_t limit = GetSamplerCountLimit(mResources, mShaderType);
+    if (IsSampler(type.getBasicType()))
+    {
+        checkArraySizeBelowLimit(line, token, type, limit,
+                                 "sampler count is above the per-stage limit");
+    }
+
+    angle::CheckedNumeric<uint32_t> samplerCount = CountSamplers(type);
+    if (!samplerCount.IsValid() || samplerCount.ValueOrDie() != 0)
+    {
+        mTotalSamplerCount += samplerCount;
+        if (mTotalSamplerCount.ValueOrDefault(limit + 1) > limit)
+        {
+            error(line, "total sampler count is above the per-stage limit", token);
+        }
     }
 }
 
@@ -6987,7 +7137,7 @@ TIntermTyped *TParseContext::addConstructor(TFunctionLookup *fnCall, const TSour
     }
 
     checkVariableSize(line, ImmutableString(""), &type);
-    if (type.getBasicType() == EbtStruct || type.isArrayOfArrays())
+    if (type.getBasicType() == EbtStruct)
     {
         checkVariableFieldCount(line, kEmptyImmutableString, &type);
     }
@@ -9004,6 +9154,7 @@ TFieldList *TParseContext::addStructDeclaratorList(const TPublicType &typeSpecif
         {
             // Don't allow arrays of arrays in ESSL < 3.10.
             checkArrayElementIsNotArray(typeSpecifier.getLine(), typeSpecifier);
+            checkIsNotExternalSamplerArray(typeSpecifier.getLine(), typeSpecifier);
             type->makeArrays(*declarator->arraySizes());
         }
         type->setTypeId(getTypeId(*type));
@@ -9140,6 +9291,13 @@ TTypeSpecifierNonArray TParseContext::addStructure(const TSourceLoc &structLine,
         checkBindingIsNotSpecified(field.line(), field.type()->getLayoutQualifier().binding);
 
         checkLocationIsNotSpecified(field.line(), field.type()->getLayoutQualifier());
+
+        if (IsSampler(field.type()->getBasicType()))
+        {
+            checkArraySizeBelowLimit(field.line(), field.name(), *field.type(),
+                                     GetSamplerCountLimit(mResources, mShaderType),
+                                     "sampler count is above the per-stage limit");
+        }
     }
 
     mSymbolToTypeId[structure] = mIRBuilder.getStructTypeId(
@@ -10836,6 +10994,14 @@ TIntermTyped *TParseContext::addTernarySelection(TIntermTyped *cond,
     {
         return falseExpression;
     }
+
+    // If either side is gl_Clip/CullDistance but the built-in is not sized, that's not allowed.
+    // Per EXT_clip_cull_distance, only indexing with constants can implicitly size the
+    // built-ins, using them in whole-array assignment shouldn't try to size them.
+    checkClipCullDistanceWholeArrayUse(
+        loc, trueExpression, "Cannot use as ternary expression unless it is explicitly sized");
+    checkClipCullDistanceWholeArrayUse(
+        loc, falseExpression, "Cannot use as ternary expression unless it is explicitly sized");
 
     if (trueExpression->getType() != falseExpression->getType())
     {

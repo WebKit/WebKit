@@ -420,14 +420,6 @@ ContextImpl *DisplayVk::createContext(const gl::State &state,
     return new ContextVk(state, errorSet, mRenderer);
 }
 
-StreamProducerImpl *DisplayVk::createStreamProducerD3DTexture(
-    egl::Stream::ConsumerType consumerType,
-    const egl::AttributeMap &attribs)
-{
-    UNIMPLEMENTED();
-    return static_cast<StreamProducerImpl *>(0);
-}
-
 EGLSyncImpl *ThreadSafeDisplayVk::createSync()
 {
     return new EGLSyncVk();
@@ -443,10 +435,10 @@ gl::Version DisplayVk::getMaxConformantESVersion() const
     return mRenderer->getMaxConformantESVersion();
 }
 
-egl::Error DisplayVk::validateImageClientBuffer(const gl::Context *context,
-                                                EGLenum target,
-                                                EGLClientBuffer clientBuffer,
-                                                const egl::AttributeMap &attribs) const
+egl::Error ThreadSafeDisplayVk::validateImageClientBuffer(const gl::Context *context,
+                                                          EGLenum target,
+                                                          EGLClientBuffer clientBuffer,
+                                                          const egl::AttributeMap &attribs) const
 {
     switch (target)
     {
@@ -494,7 +486,8 @@ egl::Error DisplayVk::validateImageClientBuffer(const gl::Context *context,
             return egl::NoError();
         }
         default:
-            return DisplayImpl::validateImageClientBuffer(context, target, clientBuffer, attribs);
+            return ThreadSafeDisplayImpl::validateImageClientBuffer(context, target, clientBuffer,
+                                                                    attribs);
     }
 }
 
@@ -684,6 +677,11 @@ bool DisplayVk::getBlob(const angle::BlobCacheKey &key, angle::BlobCacheValue *v
     }
 
     return getBlobCache()->get(nullptr, scratchBuffer, key, valueOut);
+}
+
+bool DisplayVk::getBlobSize(const angle::BlobCacheKey &key, size_t *sizeOut)
+{
+    return getBlobCache()->getSize(nullptr, key, sizeOut);
 }
 
 std::shared_ptr<angle::WaitableEvent> DisplayVk::postMultiThreadWorkerTask(

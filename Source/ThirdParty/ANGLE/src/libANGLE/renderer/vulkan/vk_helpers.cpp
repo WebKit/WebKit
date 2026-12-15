@@ -801,6 +801,9 @@ void RenderPassAttachment::invalidate(const gl::Rectangle &invalidateArea,
     // more commands in the future, invalidate must be undone.
     mInvalidatedCmdCount = currentCmdCount;
 
+    // A matching clear must write the attachment again after invalidation.
+    mClearedCmdCount = kInfiniteCmdCount;
+
     // Also track the command count if the attachment is currently disabled.
     mDisabledCmdCount = isAttachmentEnabled ? kInfiniteCmdCount : currentCmdCount;
 
@@ -837,11 +840,13 @@ void RenderPassAttachment::finalizeLoadStore(ErrorContext *context,
     const bool notLoaded = *loadOp == RenderPassLoadOp::DontCare && !hasUnresolveAttachment;
     if (isInvalidated(currentCmdCount) || (notLoaded && !HasResourceWriteAccess(mAccess)))
     {
+        ASSERT(!hasWriteAfterInvalidate(currentCmdCount));
         *storeOp          = RenderPassStoreOp::DontCare;
         *isInvalidatedOut = true;
     }
     else if (hasWriteAfterInvalidate(currentCmdCount))
     {
+        ASSERT(HasResourceWriteAccess(mAccess));
         // The attachment was invalidated, but is now valid.  Let the image know the contents are
         // now defined so a future render pass would use loadOp=LOAD.
         restoreContent();
@@ -899,7 +904,8 @@ void RenderPassAttachment::finalizeLoadStore(ErrorContext *context,
         }
     }
 
-    if (mAccess == ResourceAccess::Unused || (mAccess == ResourceAccess::ReadOnly && notLoaded))
+    if ((mAccess == ResourceAccess::Unused && !hasUnresolveAttachment) ||
+        (mAccess == ResourceAccess::ReadOnly && notLoaded))
     {
         // If we are loading or clearing the attachment, but the attachment has not been used,
         // and the data has also not been stored back into attachment, then just skip the
@@ -913,7 +919,8 @@ void RenderPassAttachment::finalizeLoadStore(ErrorContext *context,
             (*loadOp == RenderPassLoadOp::Load || *loadOp == RenderPassLoadOp::Clear);
         if (*storeOp == RenderPassStoreOp::DontCare && !attachmentNeedsToBeResolved)
         {
-            if (supportsLoadStoreOpNone && !isInvalidated(currentCmdCount))
+            ASSERT(*loadOp != RenderPassLoadOp::None);
+            if (supportsLoadStoreOpNone && *loadOp == RenderPassLoadOp::DontCare)
             {
                 *loadOp  = RenderPassLoadOp::None;
                 *storeOp = RenderPassStoreOp::None;
@@ -1001,7 +1008,11 @@ bool RenderPassAttachment::onAccessImpl(ResourceAccess access, uint32_t currentC
     // Use the latest CmdCount at the start of being disabled.  At the end of the render pass,
     // cmdCountDisabled is <= the actual command count, and so it's compared with
     // cmdCountInvalidated.  If the same, the attachment is still invalidated.
-    mDisabledCmdCount = currentCmdCount;
+    if (mDisabledCmdCount == kInfiniteCmdCount)
+    {
+        // Disable only if was not already disabled.
+        mDisabledCmdCount = currentCmdCount;
+    }
     return false;
 }
 
@@ -1108,6 +1119,7 @@ void CommandBufferHelperCommon::bufferWrite(Context *context,
         GetBufferMemoryBarrierData(writeStage).pipelineStageFlags;
     bufferWriteImpl(context, writeAccessType, writePipelineStageFlags, writeStage, buffer,
                     kNoMemoryBarrierBits);
+    retainResourceForWrite(buffer);
 }
 
 void CommandBufferHelperCommon::bufferWrite(Context *context,
@@ -1121,6 +1133,7 @@ void CommandBufferHelperCommon::bufferWrite(Context *context,
     PipelineStage firstWriteStage = GetPipelineStage(writeShaderStages.first());
     bufferWriteImpl(context, writeAccessType, writePipelineStageFlags, firstWriteStage, buffer,
                     memoryBarrierBits);
+    retainResourceForWrite(buffer);
 }
 
 void CommandBufferHelperCommon::bufferRead(Context *context,
@@ -1169,8 +1182,8 @@ void CommandBufferHelperCommon::bufferWriteImpl(Context *context,
         mIsAnyHostVisibleBufferWritten = true;
     }
 
-    buffer->recordWriteEvent(context, writeAccessType, writePipelineStageFlags, mQueueSerial,
-                             writeStage, &mRefCountedEvents);
+    buffer->recordWriteEvent(context, writeAccessType, writePipelineStageFlags, writeStage,
+                             &mRefCountedEvents);
 }
 
 void CommandBufferHelperCommon::bufferReadImpl(Context *context,
@@ -1338,6 +1351,25 @@ void OutsideRenderPassCommandBufferHelper::abandon(
     mEventBarriers.reset();
 
     (void)reset(context, commandBufferCollector);
+}
+
+void OutsideRenderPassCommandBufferHelper::bufferWriteWhileUsedInRenderPass(
+    Context *context,
+    VkAccessFlags writeAccessType,
+    const gl::ShaderBitSet &writeShaderStages,
+    BufferHelper *buffer,
+    const GLbitfield memoryBarrierBits)
+{
+    ASSERT(buffer->getResourceUse() > mQueueSerial);
+    VkPipelineStageFlags writePipelineStageFlags =
+        ConvertShaderBitSetToVkPipelineStageFlags(writeShaderStages);
+    PipelineStage firstWriteStage = GetPipelineStage(writeShaderStages.first());
+    bufferWriteImpl(context, writeAccessType, writePipelineStageFlags, firstWriteStage, buffer,
+                    memoryBarrierBits);
+    // Do not update mUse since the open render pass already tracks a strictly larger QueueSerial
+    // covering this command buffer's lifetime. Still update mWriteUse if smaller than mQueueSerial
+    // so subsequent maps/copies synchronize with this write.
+    buffer->mergeWriteOnlyQueueSerial(mQueueSerial);
 }
 
 void OutsideRenderPassCommandBufferHelper::imageRead(Context *context,
@@ -5471,10 +5503,11 @@ void BufferHelper::recordWriteBarrier(Context *context,
     // Barrier against prior read VkEvents.
     if (!mCurrentReadEvents.empty())
     {
-        // If we already have a event in the same command buffer, fall back to pipeline. Otherwise
-        // you may run into wait an event that has not been set. This may be can be removed once we
-        // fix https://issuetracker.google.com/392968868
-        if (forcePipelineBarrier || usedByCommandBuffer(queueSerial))
+        // If we already have an event in the same command buffer or in an open render pass with a
+        // larger queue serial, fall back to pipeline barrier. Otherwise you may run into waiting on
+        // an event that has not been set. This may be removed once we fix
+        // https://issuetracker.google.com/392968868
+        if (forcePipelineBarrier || getResourceUse() >= queueSerial)
         {
             for (EventStage eventStage : mCurrentReadEvents.getBitMask())
             {
@@ -5502,13 +5535,14 @@ void BufferHelper::recordWriteBarrier(Context *context,
         const VkPipelineStageFlags srcStageFlags =
             renderer->getPipelineStageMask(mCurrentWriteEvent.getEventStage());
 
-        // If we already have a write event in the same command buffer, fall back to pipeline
-        // barrier. Using VkEvent to track multiple writes either requires tracking multiple write
-        // events or has to replace existing event with another event that tracks more pipeline
-        // stage bits. Both are a bit complex. Without evidence showing we are hitting performance
-        // issue in real world situation, this will just use pipeline barriers to track extra stages
-        // that not captured by mCurrentWriteEvent.
-        if (forcePipelineBarrier || writtenByCommandBuffer(queueSerial))
+        // If we already have a write event in the same command buffer (or in an open render pass
+        // with a larger queue serial), fall back to pipeline barrier. Using VkEvent to track
+        // multiple writes either requires tracking multiple write events or has to replace existing
+        // event with another event that tracks more pipeline stage bits. Both are a bit complex.
+        // Without evidence showing we are hitting performance issue in real world situation, this
+        // will just use pipeline barriers to track extra stages that not captured by
+        // mCurrentWriteEvent.
+        if (forcePipelineBarrier || getWriteResourceUse() >= queueSerial)
         {
             mCurrentWriteStages |= srcStageFlags;
             mCurrentWriteAccess |= mCurrentWriteEvent.getAccessFlags();
@@ -5549,7 +5583,6 @@ void BufferHelper::recordWriteBarrier(Context *context,
 void BufferHelper::recordWriteEvent(Context *context,
                                     VkAccessFlags writeAccessType,
                                     VkPipelineStageFlags writePipelineStageFlags,
-                                    const QueueSerial &writeQueueSerial,
                                     PipelineStage writeStage,
                                     RefCountedEventArray *refCountedEventArray)
 {
@@ -5589,8 +5622,6 @@ void BufferHelper::recordWriteEvent(Context *context,
         mCurrentWriteAccess = writeAccessType;
         mCurrentWriteStages = writePipelineStageFlags;
     }
-
-    setWriteQueueSerial(writeQueueSerial);
 }
 
 void BufferHelper::fillWithColor(const angle::Color<uint8_t> &color,
@@ -10147,7 +10178,8 @@ void ImageHelper::stageSubresourceUpdateFromImage(RefCounted<ImageHelper> *image
                                                   const gl::Offset &destOffset,
                                                   const gl::Extents &glExtents,
                                                   const VkImageType srcImageType,
-                                                  const VkImageType dstImageType)
+                                                  const VkImageType dstImageType,
+                                                  ImageUpdateOrder updateOrder)
 {
     const gl::OwnerLevel updateLevelGL  = index.getLevelIndex();
     VkImageAspectFlags imageAspectFlags = vk::GetFormatAspectFlags(image->get().getActualFormat());
@@ -10187,8 +10219,15 @@ void ImageHelper::stageSubresourceUpdateFromImage(RefCounted<ImageHelper> *image
     gl_vk::GetOffset(destOffset, &copyToImage.dstOffset);
     gl_vk::GetExtent(glExtents, &copyToImage.extent);
 
-    appendSubresourceUpdate(
-        updateLevelGL, SubresourceUpdate(image, copyToImage, image->get().getActualFormatID()));
+    SubresourceUpdate update(image, copyToImage, image->get().getActualFormatID());
+    if (updateOrder == ImageUpdateOrder::Prepend)
+    {
+        prependSubresourceUpdate(updateLevelGL, std::move(update));
+    }
+    else
+    {
+        appendSubresourceUpdate(updateLevelGL, std::move(update));
+    }
 }
 
 gl::OwnerImageIndex ImageHelper::getImageIndexForLevel(gl::OwnerLevel level)
@@ -10226,7 +10265,8 @@ void ImageHelper::stageSubresourceUpdatesFromAllImageLevels(RefCounted<ImageHelp
 
         stageSubresourceUpdateFromImage(image, index, levelVk, LayerIndex(0), gl::kOffsetZero,
                                         image->get().getLevelExtents(levelVk),
-                                        image->get().getType(), image->get().getType());
+                                        image->get().getType(), image->get().getType(),
+                                        ImageUpdateOrder::Append);
     }
 }
 
@@ -10564,9 +10604,11 @@ void ImageHelper::stageSelfAsSubresourceUpdates(
                     const gl::OwnerImageIndex index =
                         gl::OwnerImageIndex::Make2DArrayRange(levelGL, face, 1);
 
+                    // Prepend the update behind existing unapplied updates.
                     stageSubresourceUpdateFromImage(prevImage.get(), index, levelVk, face,
                                                     gl::kOffsetZero, getLevelExtents(levelVk),
-                                                    mImageType, mImageType);
+                                                    mImageType, mImageType,
+                                                    ImageUpdateOrder::Prepend);
                 }
             }
         }
@@ -10574,9 +10616,10 @@ void ImageHelper::stageSelfAsSubresourceUpdates(
         {
             const gl::OwnerImageIndex index = getImageIndexForLevel(levelGL);
 
+            // Prepend the update behind existing unapplied updates.
             stageSubresourceUpdateFromImage(prevImage.get(), index, levelVk, gl::OwnerLayer(0),
                                             gl::kOffsetZero, getLevelExtents(levelVk), mImageType,
-                                            mImageType);
+                                            mImageType, ImageUpdateOrder::Prepend);
         }
     }
 
@@ -11056,7 +11099,7 @@ angle::Result ImageHelper::flushStagedUpdates(ContextVk *contextVk,
     }
 
     const gl::TexLevelMask skipLevelsAnyFace = AggregateSkipLevelsAnyFaceSkipped(skipLevels);
-    removeSupersededUpdates(contextVk, skipLevelsAnyFace);
+    removeSupersededUpdates(contextVk, levelGLStart, levelGLEnd, skipLevelsAnyFace);
 
     // If a clear is requested and we know it was previously cleared with the same value, we drop
     // the clear.
@@ -11133,7 +11176,6 @@ bool ImageHelper::hasStagedUpdatesForSubresource(gl::OwnerLevel levelGL,
                                                  uint32_t layerCount) const
 {
     // Check to see if any updates are staged for the given level and layer
-
     const SubresourceUpdates *levelUpdates = getLevelUpdates(levelGL);
     if (levelUpdates == nullptr || levelUpdates->empty())
     {
@@ -11142,17 +11184,8 @@ bool ImageHelper::hasStagedUpdatesForSubresource(gl::OwnerLevel levelGL,
 
     for (const SubresourceUpdate &update : *levelUpdates)
     {
-        gl::OwnerLayer updateBaseLayer;
-        uint32_t updateLayerCount;
-        getDestSubresource(update, levelGL, &updateBaseLayer, &updateLayerCount);
-
-        const gl::OwnerLayer updateLayerEnd = updateBaseLayer + updateLayerCount;
-        const gl::OwnerLayer layerEnd       = layer + layerCount;
-
-        if ((layer >= updateBaseLayer && layer < updateLayerEnd) ||
-            (layerEnd > updateBaseLayer && layerEnd <= updateLayerEnd))
+        if (intersectsLayerRange(update, levelGL, layer, layerCount))
         {
-            // The layers intersect with the update range
             return true;
         }
     }
@@ -11343,9 +11376,10 @@ void ImageHelper::pruneSupersededUpdatesForLevel(ContextVk *contextVk,
     constexpr VkDeviceSize kSubresourceUpdateSizeBeforePruning = 16 * 1024 * 1024;  // 16 MB
     constexpr int kUpdateCountThreshold                        = 1024;
     SubresourceUpdates *levelUpdates                           = getLevelUpdates(level);
+    ASSERT(levelUpdates != nullptr);
 
     // If we are below pruning threshold, nothing to do.
-    const int updateCount      = static_cast<int>(levelUpdates->size());
+    const size_t updateCount   = levelUpdates->size();
     const bool withinThreshold = updateCount < kUpdateCountThreshold &&
                                  mTotalStagedBufferUpdateSize < kSubresourceUpdateSizeBeforePruning;
     if (updateCount == 1 || (reason == PruneReason::MemoryOptimization && withinThreshold))
@@ -11354,6 +11388,19 @@ void ImageHelper::pruneSupersededUpdatesForLevel(ContextVk *contextVk,
     }
 
     pruneSupersededUpdatesForLevelImpl(contextVk, level, {}, reason);
+}
+
+void ImageHelper::pruneSupersededUpdatesForLevelWithThreshold(ContextVk *contextVk,
+                                                              const gl::OwnerLevel level,
+                                                              int updateCountThreshold)
+{
+    // If we are below pruning threshold, nothing to do.
+    if (getLevelUpdateCount(level) < static_cast<size_t>(updateCountThreshold))
+    {
+        return;
+    }
+
+    pruneSupersededUpdatesForLevelImpl(contextVk, level, {}, PruneReason::MemoryOptimization);
 }
 
 void ImageHelper::pruneSupersededUpdatesForLevelImpl(ContextVk *contextVk,
@@ -11488,13 +11535,15 @@ void ImageHelper::pruneSupersededUpdatesForLevelImpl(ContextVk *contextVk,
     assertSubresourceUpdateRefCountsConsistent();
 }
 
-void ImageHelper::removeSupersededUpdates(ContextVk *contextVk, const gl::TexLevelMask skipLevels)
+void ImageHelper::removeSupersededUpdates(ContextVk *contextVk,
+                                          gl::OwnerLevel levelGLStart,
+                                          gl::OwnerLevel levelGLEnd,
+                                          const gl::TexLevelMask skipLevels)
 {
     assertSubresourceUpdateRefCountsConsistent();
 
-    for (LevelIndex levelVk(0); levelVk < LevelIndex(mLevelCount); ++levelVk)
+    for (gl::OwnerLevel levelGL = levelGLStart; levelGL < levelGLEnd; ++levelGL)
     {
-        gl::OwnerLevel levelGL                       = toGLLevel(levelVk);
         SubresourceUpdates *levelUpdates             = getLevelUpdates(levelGL);
         if (levelUpdates == nullptr || levelUpdates->size() == 0 || skipLevels.test(levelGL.get()))
         {

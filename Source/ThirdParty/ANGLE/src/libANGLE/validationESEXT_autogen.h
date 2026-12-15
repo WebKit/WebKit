@@ -14,6 +14,11 @@
 #include "common/PackedEnums.h"
 #include "common/entry_points_enum_autogen.h"
 
+namespace egl
+{
+class Image;
+}  // namespace egl
+
 namespace gl
 {
 class Context;
@@ -121,7 +126,8 @@ bool ValidateMultiDrawElementsInstancedBaseVertexBaseInstanceANGLE(const Context
                                                                    GLsizei drawcount);
 
 // GL_ANGLE_blob_cache
-bool ValidateBlobCacheCallbacksANGLE(const Context *context,
+bool ValidateBlobCacheCallbacksANGLE(const PrivateState &state,
+                                     ErrorSet *errors,
                                      angle::EntryPoint entryPoint,
                                      GLSETBLOBPROCANGLE set,
                                      GLGETBLOBPROCANGLE get,
@@ -818,6 +824,15 @@ bool ValidateTexStorage2DMultisampleANGLE(const Context *context,
                                           GLsizei width,
                                           GLsizei height,
                                           GLboolean fixedsamplelocations);
+bool ValidateTexStorage3DMultisampleANGLE(const Context *context,
+                                          angle::EntryPoint entryPoint,
+                                          TextureType targetPacked,
+                                          GLsizei samples,
+                                          GLenum internalformat,
+                                          GLsizei width,
+                                          GLsizei height,
+                                          GLsizei depth,
+                                          GLboolean fixedsamplelocations);
 bool ValidateGetMultisamplefvANGLE(const Context *context,
                                    angle::EntryPoint entryPoint,
                                    GLenum pname,
@@ -929,7 +944,7 @@ bool ValidateLoseContextCHROMIUM(const Context *context,
 bool ValidateEGLImageTargetTexStorageEXT(const Context *context,
                                          angle::EntryPoint entryPoint,
                                          GLenum target,
-                                         egl::ImageID imagePacked,
+                                         const egl::Image *imagePacked,
                                          const GLint *attrib_list);
 
 // GL_EXT_EGL_image_storage_compression
@@ -2126,11 +2141,11 @@ bool ValidatePolygonModeNV(const PrivateState &state,
 bool ValidateEGLImageTargetRenderbufferStorageOES(const Context *context,
                                                   angle::EntryPoint entryPoint,
                                                   GLenum target,
-                                                  egl::ImageID imagePacked);
+                                                  const egl::Image *imagePacked);
 bool ValidateEGLImageTargetTexture2DOES(const Context *context,
                                         angle::EntryPoint entryPoint,
                                         TextureType targetPacked,
-                                        egl::ImageID imagePacked);
+                                        const egl::Image *imagePacked);
 
 // GL_OES_EGL_image_external
 

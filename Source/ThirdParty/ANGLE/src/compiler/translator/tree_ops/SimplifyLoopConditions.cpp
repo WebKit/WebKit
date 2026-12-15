@@ -198,6 +198,7 @@ void SimplifyLoopConditionsTraverser::traverseLoop(TIntermLoop *node)
     mInsideLoopInitConditionOrExpression = false;
 
     const LoopInfo prevLoop = mLoop;
+    mLoop                   = {};
 
     if (mFoundLoopToChange)
     {

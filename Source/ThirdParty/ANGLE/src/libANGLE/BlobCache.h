@@ -12,8 +12,11 @@
 
 #include <array>
 #include <cstring>
+#include <memory>
+#include <optional>
 
 #include "common/SimpleMutex.h"
+#include "common/span.h"
 #include "libANGLE/Error.h"
 #include "libANGLE/SizedMRUCache.h"
 #include "libANGLE/angletypes.h"
@@ -76,16 +79,36 @@ class BlobCache final : angle::NonCopyable
                   CacheSource source = CacheSource::Disk);
 
     // Check if the cache contains the blob corresponding to this key.  If application callbacks are
-    // set, those will be used.  Otherwise they key is looked up in this object's cache.
+    // set, those will be used and |scratchBuffer| will back |valueOut|.  Otherwise the key is
+    // looked up in this object's cache and |valueOut| retains shared ownership of the immutable
+    // cached buffer without copying data, keeping it valid after releasing the cache lock.
     [[nodiscard]] bool get(const gl::Context *context,
                            angle::ScratchBuffer *scratchBuffer,
                            const BlobCache::Key &key,
                            BlobCache::Value *valueOut);
 
-    // For querying the contents of the cache.
-    [[nodiscard]] bool getAt(size_t index,
-                             const BlobCache::Key **keyOut,
-                             BlobCache::Value *valueOut);
+    // Check if the cache contains the blob corresponding to this key and report its size in bytes
+    // without copying its contents or touching a scratch buffer.  If application callbacks are set,
+    // only a single size-query callback with a null buffer is invoked.
+    [[nodiscard]] bool getSize(const gl::Context *context,
+                               const BlobCache::Key &key,
+                               size_t *sizeOut);
+
+    enum class GetAtResult
+    {
+        Success,
+        NotFound,
+        BufferTooSmall,
+    };
+    // For querying the contents of the cache safely under the cache lock.  Writes the entry size to
+    // |valueSizeOut| whenever an entry exists at |index| (i.e. on Success and BufferTooSmall), so
+    // that a caller can learn the required buffer size.  If |valueOut| is provided and the entry is
+    // larger than |valueOut->size()|, returns BufferTooSmall without modifying |keyOut| or
+    // |*valueOut|.
+    [[nodiscard]] GetAtResult getAt(size_t index,
+                                    BlobCache::Key *keyOut,
+                                    std::optional<angle::Span<uint8_t>> valueOut,
+                                    size_t *valueSizeOut) const;
 
     enum class GetAndDecompressResult
     {
@@ -161,14 +184,29 @@ class BlobCache final : angle::NonCopyable
     angle::SimpleMutex &getMutex() { return mBlobCacheMutex; }
 
   private:
+    bool areBlobCacheFuncsSetLocked() const;
+    // Returns whether application-provided callbacks should be used instead of the internal cache,
+    // either from |context| (GL_ANGLE_blob_cache) or from the display (EGL_ANDROID_blob_cache).
+    // Must be called with mBlobCacheMutex held.
+    bool areApplicationCallbacksSetLocked(const gl::Context *context) const;
+    void putApplicationLocked(const gl::Context *context,
+                              const BlobCache::Key &key,
+                              const angle::MemoryBuffer &value);
+    void populateLocked(const BlobCache::Key &key, angle::MemoryBuffer &&value, CacheSource source);
+    [[nodiscard]] bool getApplicationLocked(const gl::Context *context,
+                                            angle::ScratchBuffer *scratchBuffer,
+                                            const BlobCache::Key &key,
+                                            BlobCache::Value *valueOut);
+    [[nodiscard]] bool getInternalLocked(const BlobCache::Key &key, BlobCache::Value *valueOut);
     size_t callBlobGetCallback(const gl::Context *context,
                                const void *key,
                                size_t keySize,
                                void *value,
                                size_t valueSize);
 
-    // This internal cache is used only if the application is not providing caching callbacks
-    using CacheEntry = std::pair<angle::MemoryBuffer, CacheSource>;
+    // This internal cache is used only if the application is not providing caching callbacks.
+    // Buffers are immutable once inserted so readers can retain shared ownership without copying.
+    using CacheEntry = std::pair<std::shared_ptr<const angle::MemoryBuffer>, CacheSource>;
 
     mutable angle::SimpleMutex mBlobCacheMutex;
     angle::SizedMRUCache<BlobCache::Key, CacheEntry> mBlobCache;

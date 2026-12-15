@@ -132,13 +132,15 @@ class ShaderTranslateTaskD3D final : public ShaderTranslateTask
                 unsigned int index = static_cast<unsigned int>(-1);
                 bool blockRegisterResult =
                     sh::GetUniformBlockRegister(compiler, interfaceBlock.name, &index);
-                ASSERT(blockRegisterResult);
-                bool useStructuredBuffer =
-                    sh::ShouldUniformBlockUseStructuredBuffer(compiler, interfaceBlock.name);
+                if (blockRegisterResult)
+                {
+                    bool useStructuredBuffer =
+                        sh::ShouldUniformBlockUseStructuredBuffer(compiler, interfaceBlock.name);
 
-                state->uniformBlockRegisterMap[interfaceBlock.name] = index;
-                state->uniformBlockUseStructuredBufferMap[interfaceBlock.name] =
-                    useStructuredBuffer;
+                    state->uniformBlockRegisterMap[interfaceBlock.name] = index;
+                    state->uniformBlockUseStructuredBufferMap[interfaceBlock.name] =
+                        useStructuredBuffer;
+                }
             }
         }
 
@@ -350,6 +352,11 @@ std::shared_ptr<ShaderTranslateTask> ShaderD3D::load(const gl::Context *context,
 bool CompiledShaderStateD3D::hasUniform(const std::string &name) const
 {
     return uniformRegisterMap.find(name) != uniformRegisterMap.end();
+}
+
+bool CompiledShaderStateD3D::hasUniformBlock(const std::string &blockName) const
+{
+    return uniformBlockRegisterMap.find(blockName) != uniformBlockRegisterMap.end();
 }
 
 }  // namespace rx

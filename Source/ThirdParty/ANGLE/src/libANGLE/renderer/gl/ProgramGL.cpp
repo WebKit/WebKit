@@ -112,14 +112,16 @@ class ProgramGL::LinkTaskGL final : public LinkTask
                const gl::Extensions &extensions,
                StateManagerGL *linkStateManager,
                GLuint programID,
-               bool passthroughShaders)
+               bool passthroughShaders,
+               size_t maxVaryingComponents)
         : mProgram(program),
           mHasNativeParallelCompile(hasNativeParallelCompile),
           mFunctions(functions),
           mExtensions(extensions),
           mLinkStateManager(linkStateManager),
           mProgramID(programID),
-          mPassthroughShaders(passthroughShaders)
+          mPassthroughShaders(passthroughShaders),
+          mMaxVaryingComponents(maxVaryingComponents)
     {}
     ~LinkTaskGL() override = default;
 
@@ -137,7 +139,8 @@ class ProgramGL::LinkTaskGL final : public LinkTask
         }
         else
         {
-            mResult = mProgram->linkJobImpl(mExtensions);
+            mResult = mProgram->linkJobImpl(mExtensions, mergedVaryings, mMaxVaryingComponents);
+            mNativeLinkStarted = (mResult == angle::Result::Continue);
         }
 
         // If there is no native parallel compile, do the post-link right away.
@@ -168,7 +171,7 @@ class ProgramGL::LinkTaskGL final : public LinkTask
     bool isLinkingInternally() override
     {
         GLint completionStatus = GL_TRUE;
-        if (mHasNativeParallelCompile)
+        if (mHasNativeParallelCompile && mNativeLinkStarted)
         {
             mFunctions->getProgramiv(mProgramID, GL_COMPLETION_STATUS, &completionStatus);
         }
@@ -183,8 +186,10 @@ class ProgramGL::LinkTaskGL final : public LinkTask
     StateManagerGL *mLinkStateManager;
     const GLuint mProgramID;
     const bool mPassthroughShaders;
+    const size_t mMaxVaryingComponents;
 
-    angle::Result mResult = angle::Result::Continue;
+    angle::Result mResult   = angle::Result::Continue;
+    bool mNativeLinkStarted = false;
 
     // Note: resources are kept alive by the front-end for the entire duration of the link,
     // including during resolve when getResult() and postLink() are called.
@@ -201,6 +206,7 @@ ProgramGL::ProgramGL(const gl::ProgramState &data,
       mFeatures(features),
       mStateManager(stateManager),
       mProgramID(0),
+      mHasAppliedTransformFeedbackVaryings(false),
       mRenderer(renderer)
 {
     ASSERT(mFunctions);
@@ -214,7 +220,8 @@ ProgramGL::~ProgramGL() = default;
 void ProgramGL::destroy(const gl::Context *context)
 {
     GetStateManagerGL(context)->deleteProgram(mProgramID);
-    mProgramID = 0;
+    mProgramID                           = 0;
+    mHasAppliedTransformFeedbackVaryings = false;
 }
 
 angle::Result ProgramGL::load(const gl::Context *context,
@@ -244,6 +251,10 @@ angle::Result ProgramGL::load(const gl::Context *context,
 
     executableGL->postLink(mFunctions, mStateManager, mFeatures, mProgramID);
     executableGL->reapplyUBOBindings();
+    // Use |= because glProgramBinary replaces only the linked executable, not any pre-link
+    // glTransformFeedbackVaryings previously staged on mProgramID.
+    mHasAppliedTransformFeedbackVaryings |=
+        !mState.getExecutable().getLinkedTransformFeedbackVaryings().empty();
 
     *loadTaskOut = {};
     *resultOut   = egl::CacheGetResult::Success;
@@ -427,18 +438,44 @@ angle::Result ProgramGL::link(const gl::Context *context, std::shared_ptr<LinkTa
 {
     ANGLE_TRACE_EVENT0("gpu.angle", "ProgramGL::link");
 
+    // Matches Context::getIntegervImpl(GL_MAX_VARYING_COMPONENTS).
+    const size_t maxVaryingComponents =
+        static_cast<size_t>(std::max(0, context->getCaps().maxVaryingVectors)) * 4u;
     StateManagerGL *stateManager = GetStateManagerGL(context);
     *linkTaskOut                 = std::make_shared<LinkTaskGL>(
         this, mRenderer->hasNativeParallelCompile(), mFunctions, context->getExtensions(),
-        stateManager, mProgramID, context->getState().usesPassthroughShaders());
+        stateManager, mProgramID, context->getState().usesPassthroughShaders(),
+        maxVaryingComponents);
 
     return angle::Result::Continue;
 }
 
-angle::Result ProgramGL::linkJobImpl(const gl::Extensions &extensions)
+angle::Result ProgramGL::linkJobImpl(const gl::Extensions &extensions,
+                                     const gl::ProgramMergedVaryings &mergedVaryings,
+                                     size_t maxVaryingComponents)
 {
     ANGLE_TRACE_EVENT0("gpu.angle", "ProgramGL::linkJobImpl");
     const gl::ProgramExecutable &executable = mState.getExecutable();
+
+    if (mFeatures.limitVertexOutputsAtLinkTime.enabled)
+    {
+        const gl::SharedCompiledShaderState &vertexShader =
+            mState.getAttachedShader(gl::ShaderType::Vertex);
+        if (vertexShader)
+        {
+            size_t maxVertexOutputs = 0;
+            if (!CountMaxVertexOutputs(*vertexShader, mergedVaryings, mState.isSeparable(),
+                                       executable.getLinkedTransformFeedbackStage(),
+                                       executable.getLinkedTransformFeedbackVaryings(),
+                                       &maxVertexOutputs) ||
+                maxVertexOutputs > maxVaryingComponents)
+            {
+                executable.getInfoLog() << "Vertex shader outputs exceed implementation limit ("
+                                        << maxVaryingComponents << ").";
+                return angle::Result::Stop;
+            }
+        }
+    }
 
     attachShaders();
 
@@ -642,7 +679,6 @@ void ProgramGL::attachShaders()
 void ProgramGL::applyTransformFeedbackState()
 {
     const gl::ProgramExecutable &executable = mState.getExecutable();
-    ProgramExecutableGL *executableGL       = getExecutable();
 
     std::vector<std::string> transformFeedbackVaryingMappedNames;
     const gl::ShaderType tfShaderType = executable.hasLinkedShaderStage(gl::ShaderType::Geometry)
@@ -660,12 +696,12 @@ void ProgramGL::applyTransformFeedbackState()
     {
         // Only clear the transform feedback state if transform feedback varyings have already
         // been set.
-        if (executableGL->mHasAppliedTransformFeedbackVaryings)
+        if (mHasAppliedTransformFeedbackVaryings)
         {
             ASSERT(mFunctions->transformFeedbackVaryings);
             mFunctions->transformFeedbackVaryings(mProgramID, 0, nullptr,
                                                   mState.getTransformFeedbackBufferMode());
-            executableGL->mHasAppliedTransformFeedbackVaryings = false;
+            mHasAppliedTransformFeedbackVaryings = false;
         }
     }
     else
@@ -679,7 +715,7 @@ void ProgramGL::applyTransformFeedbackState()
         mFunctions->transformFeedbackVaryings(
             mProgramID, static_cast<GLsizei>(transformFeedbackVaryingMappedNames.size()),
             &transformFeedbackVaryings[0], mState.getTransformFeedbackBufferMode());
-        executableGL->mHasAppliedTransformFeedbackVaryings = true;
+        mHasAppliedTransformFeedbackVaryings = true;
     }
 }
 

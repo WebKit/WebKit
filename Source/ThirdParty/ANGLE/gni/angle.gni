@@ -360,6 +360,10 @@ declare_args() {
 
   angle_always_log_info = false
 
+  # Log OpenGLES errors at ERROR severity even in release builds.
+  # Enabled for the Android system driver build in scripts/roll_aosp.sh.
+  angle_always_log_gles_errors = false
+
   # Unwind backtrace support. This feature is currently only implemented
   # on Android for debugging purposes. Disabled by default.
   angle_enable_unwind_backtrace_support = false

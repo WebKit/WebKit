@@ -730,8 +730,8 @@ TEST_P(MSRTTTest, RenderbufferColorAttachmentMultisampleDrawTest)
     colorAttachmentMultisampleDrawTestCommon(true);
 }
 
-// Test draw with a scissored region.
-TEST_P(MSRTTTest, ScissoredDrawTest)
+// Test draw with a scissored region, after the texture is initialized with a draw
+TEST_P(MSRTTTest, ScissoredDrawAfterDraw)
 {
     ANGLE_SKIP_TEST_IF(!EnsureGLExtensionEnabled("GL_EXT_multisampled_render_to_texture"));
 
@@ -755,52 +755,82 @@ TEST_P(MSRTTTest, ScissoredDrawTest)
     ANGLE_GL_PROGRAM(drawGreen, essl1_shaders::vs::Simple(), essl1_shaders::fs::Green());
     glUseProgram(drawGreen);
 
-    // Draw green square
+    // Draw green square to initialize the texture.
     drawQuad(drawGreen, essl1_shaders::PositionAttrib(), 0.0f);
     ASSERT_GL_NO_ERROR();
 
-    EXPECT_PIXEL_COLOR_EQ(0, 0, GLColor::green);
-    EXPECT_PIXEL_COLOR_EQ(kSize - 1, 0, GLColor::green);
-    EXPECT_PIXEL_COLOR_EQ(0, kSize - 1, GLColor::green);
-    EXPECT_PIXEL_COLOR_EQ(kSize - 1, kSize - 1, GLColor::green);
-    EXPECT_PIXEL_COLOR_EQ(kSize / 2, kSize / 2, GLColor::green);
+    EXPECT_PIXEL_RECT_EQ(0, 0, kSize, kSize, GLColor::green);
 
     // Set up Red square program
     ANGLE_GL_PROGRAM(drawRed, essl1_shaders::vs::Simple(), essl1_shaders::fs::Red());
     glUseProgram(drawRed);
 
     // Draw a scissored red square
-
     constexpr GLint kScissorStartX = 1;
     constexpr GLint kScissorStartY = 103;
     constexpr GLint kScissorEndX   = 285;
     constexpr GLint kScissorEndY   = 402;
 
     glEnable(GL_SCISSOR_TEST);
-    glScissor(kScissorStartX, kScissorStartY, kScissorEndX - kScissorStartX + 1,
-              kScissorEndY - kScissorStartY + 1);
+    glScissor(kScissorStartX, kScissorStartY, kScissorEndX - kScissorStartX,
+              kScissorEndY - kScissorStartY);
     drawQuad(drawRed, essl1_shaders::PositionAttrib(), 0.0f);
     ASSERT_GL_NO_ERROR();
 
-    EXPECT_PIXEL_COLOR_EQ(0, 0, GLColor::green);
-    EXPECT_PIXEL_COLOR_EQ(kSize - 1, 0, GLColor::green);
-    EXPECT_PIXEL_COLOR_EQ(0, kSize - 1, GLColor::green);
-    EXPECT_PIXEL_COLOR_EQ(kSize - 1, kSize - 1, GLColor::green);
-    EXPECT_PIXEL_COLOR_EQ(kSize / 2, kSize / 2, GLColor::green);
+    EXPECT_PIXEL_RECT_EQ(0, 0, kScissorStartX, kSize, GLColor::green);
+    EXPECT_PIXEL_RECT_EQ(0, 0, kSize, kScissorStartY, GLColor::green);
+    EXPECT_PIXEL_RECT_EQ(kScissorEndX, 0, kSize - kScissorEndX, kSize, GLColor::green);
+    EXPECT_PIXEL_RECT_EQ(0, kScissorEndY, kSize, kSize - kScissorEndY, GLColor::green);
 
-    EXPECT_PIXEL_COLOR_EQ(kScissorStartX, kScissorStartY, GLColor::red);
-    EXPECT_PIXEL_COLOR_EQ(kScissorEndX, kScissorStartY, GLColor::red);
-    EXPECT_PIXEL_COLOR_EQ(kScissorStartX, kScissorEndY, GLColor::red);
-    EXPECT_PIXEL_COLOR_EQ(kScissorEndX, kScissorEndY, GLColor::red);
+    EXPECT_PIXEL_RECT_EQ(kScissorStartX, kScissorStartY, kScissorEndX - kScissorStartX,
+                         kScissorEndY - kScissorStartY, GLColor::red);
+}
 
-    EXPECT_PIXEL_COLOR_EQ(kScissorStartX - 1, kScissorStartY, GLColor::green);
-    EXPECT_PIXEL_COLOR_EQ(kScissorStartX, kScissorStartY - 1, GLColor::green);
-    EXPECT_PIXEL_COLOR_EQ(kScissorEndX + 1, kScissorStartY, GLColor::green);
-    EXPECT_PIXEL_COLOR_EQ(kScissorEndX, kScissorStartY - 1, GLColor::green);
-    EXPECT_PIXEL_COLOR_EQ(kScissorStartX - 1, kScissorEndY, GLColor::green);
-    EXPECT_PIXEL_COLOR_EQ(kScissorStartX, kScissorEndY + 1, GLColor::green);
-    EXPECT_PIXEL_COLOR_EQ(kScissorEndX + 1, kScissorEndY, GLColor::green);
-    EXPECT_PIXEL_COLOR_EQ(kScissorEndX, kScissorEndY + 1, GLColor::green);
+// Test draw with a scissored region, after the texture is initialized with a clear
+TEST_P(MSRTTTest, ScissoredDrawAfterClear)
+{
+    ANGLE_SKIP_TEST_IF(!EnsureGLExtensionEnabled("GL_EXT_multisampled_render_to_texture"));
+
+    GLFramebuffer FBO;
+    glBindFramebuffer(GL_FRAMEBUFFER, FBO);
+
+    // Set up color attachment and bind to FBO
+    constexpr GLsizei kSize = 1024;
+    GLTexture texture;
+    GLRenderbuffer renderbuffer;
+    createAndAttachColorAttachment(false, kSize, GL_COLOR_ATTACHMENT0, nullptr, mTestSampleCount,
+                                   &texture, &renderbuffer);
+    EXPECT_GL_FRAMEBUFFER_COMPLETE(GL_FRAMEBUFFER);
+
+    // Set viewport and clear to green to initialize the texture
+    glViewport(0, 0, kSize, kSize);
+    glClearColor(0.0, 1.0, 0.0, 1.0);
+    glClear(GL_COLOR_BUFFER_BIT);
+    EXPECT_PIXEL_RECT_EQ(0, 0, kSize, kSize, GLColor::green);
+
+    // Set up Red square program
+    ANGLE_GL_PROGRAM(drawRed, essl1_shaders::vs::Simple(), essl1_shaders::fs::Red());
+    glUseProgram(drawRed);
+
+    // Draw a scissored red square
+    constexpr GLint kScissorStartX = 1;
+    constexpr GLint kScissorStartY = 103;
+    constexpr GLint kScissorEndX   = 285;
+    constexpr GLint kScissorEndY   = 402;
+
+    glEnable(GL_SCISSOR_TEST);
+    glScissor(kScissorStartX, kScissorStartY, kScissorEndX - kScissorStartX,
+              kScissorEndY - kScissorStartY);
+    drawQuad(drawRed, essl1_shaders::PositionAttrib(), 0.0f);
+    ASSERT_GL_NO_ERROR();
+
+    EXPECT_PIXEL_RECT_EQ(0, 0, kScissorStartX, kSize, GLColor::green);
+    EXPECT_PIXEL_RECT_EQ(0, 0, kSize, kScissorStartY, GLColor::green);
+    EXPECT_PIXEL_RECT_EQ(kScissorEndX, 0, kSize - kScissorEndX, kSize, GLColor::green);
+    EXPECT_PIXEL_RECT_EQ(0, kScissorEndY, kSize, kSize - kScissorEndY, GLColor::green);
+
+    EXPECT_PIXEL_RECT_EQ(kScissorStartX, kScissorStartY, kScissorEndX - kScissorStartX,
+                         kScissorEndY - kScissorStartY, GLColor::red);
 }
 
 // Test transform feedback with state change.  In the Vulkan backend, this results in an implicit
@@ -1319,6 +1349,78 @@ TEST_P(MSRTTES3Test, BlitFramebufferTest)
 TEST_P(MSRTTES3Test, RenderbufferBlitFramebufferTest)
 {
     blitFramebufferTestCommon(true);
+}
+
+// BlitFramebuffer functionality test. ES3+.
+// Use a texture with multiple levels, and attach MSRTT framebuffer to a non-zero level.
+TEST_P(MSRTTES3Test, BlitFramebufferNonZeroLevelTest)
+{
+    ANGLE_SKIP_TEST_IF(!EnsureGLExtensionEnabled("GL_EXT_multisampled_render_to_texture"));
+
+    constexpr uint32_t kSize   = 256;
+    constexpr uint32_t kLevels = 4;
+
+    // Make the blit destination small, so that the checkered pattern doesn't stretch and be hard to
+    // verify.
+    constexpr uint32_t kDstSize = kSize >> kLevels;
+
+    GLTexture textureMS;
+    glBindTexture(GL_TEXTURE_2D, textureMS);
+    glTexStorage2D(GL_TEXTURE_2D, kLevels, GL_RGBA8, kSize, kSize);
+    ASSERT_GL_NO_ERROR();
+
+    ANGLE_GL_PROGRAM(drawCheckered, essl1_shaders::vs::Passthrough(),
+                     essl1_shaders::fs::Checkered());
+
+    // Try every level, starting from last to level zero.  Level zero is included for completion
+    // even though it's tested in BlitFramebufferTest as well.
+    for (uint32_t levelFromLast = 0; levelFromLast < kLevels; ++levelFromLast)
+    {
+        const uint32_t level = kLevels - levelFromLast - 1;
+
+        GLFramebuffer fboMS;
+        glBindFramebuffer(GL_FRAMEBUFFER, fboMS);
+        glFramebufferTexture2DMultisampleEXT(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D,
+                                             textureMS, level, 4);
+        EXPECT_GL_FRAMEBUFFER_COMPLETE(GL_FRAMEBUFFER);
+
+        glClearColor(0.1f, 0.2f, 0.3f, 0.4f);
+        glClear(GL_COLOR_BUFFER_BIT);
+        ASSERT_GL_NO_ERROR();
+
+        // Draw into the multisampled color buffer.
+        glViewport(0, 0, kSize >> level, kSize >> level);
+        drawQuad(drawCheckered, essl1_shaders::PositionAttrib(), 0.0f);
+        ASSERT_GL_NO_ERROR();
+
+        // Create single sampled framebuffer to use as dest.
+        GLFramebuffer fboSS;
+        glBindFramebuffer(GL_FRAMEBUFFER, fboSS);
+        GLTexture colorSS;
+        glBindTexture(GL_TEXTURE_2D, colorSS);
+        glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, kDstSize, kDstSize, 0, GL_RGBA, GL_UNSIGNED_BYTE,
+                     nullptr);
+        glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, colorSS, 0);
+        ASSERT_GL_NO_ERROR();
+
+        // Bind MS to READ as SS is already bound to DRAW.
+        glBindFramebuffer(GL_READ_FRAMEBUFFER, fboMS);
+        glBlitFramebuffer(0, 0, kSize >> level, kSize >> level, 0, 0, kDstSize, kDstSize,
+                          GL_COLOR_BUFFER_BIT, GL_NEAREST);
+        ASSERT_GL_NO_ERROR();
+
+        // Bind SS to READ so we can readPixels from it
+        glBindFramebuffer(GL_FRAMEBUFFER, fboSS);
+
+        EXPECT_PIXEL_RECT_EQ(0, 0, kDstSize / 2 - 1, kDstSize / 2 - 1, GLColor::red);
+        EXPECT_PIXEL_RECT_EQ(kDstSize / 2 + 1, 0, kDstSize / 2 - 1, kDstSize / 2 - 1,
+                             GLColor::blue);
+        EXPECT_PIXEL_RECT_EQ(0, kDstSize / 2 + 1, kDstSize / 2 - 1, kDstSize / 2 - 1,
+                             GLColor::green);
+        EXPECT_PIXEL_RECT_EQ(kDstSize / 2 + 1, kDstSize / 2 + 1, kDstSize / 2 - 1, kDstSize / 2 - 1,
+                             GLColor::yellow);
+        ASSERT_GL_NO_ERROR();
+    }
 }
 
 // GenerateMipmap functionality test

@@ -4974,6 +4974,10 @@ webkit.org/b/320901 webgl/2.0.y/conformance/glsl/misc/shader-with-double-undersc
 webkit.org/b/320901 webgl/2.0.y/conformance/textures/misc/tex-image-svg-image-no-natural-width-and-height.html [ Failure ]
 webkit.org/b/320901 webgl/2.0.y/conformance2/rendering/blitframebuffer-test.html [ Failure ]
 
+# The 16384x16384 DEPTH24_STENCIL8 drawing buffer exceeds ANGLE's texture size limit since ANGLE 1bddff36fb, and the context is lost.
+webkit.org/b/336146 webgl/1.0.x/conformance/rendering/rendering-stencil-large-viewport.html [ Failure ]
+webkit.org/b/336146 webgl/2.0.y/conformance/rendering/rendering-stencil-large-viewport.html [ Failure ]
+
 # pre-wrap progression. Other rendering engines agree with the result.
 webkit.org/b/206168 [ Debug ] fast/dom/insert-span-into-long-text-bug-28245.html [ Skip ]
 

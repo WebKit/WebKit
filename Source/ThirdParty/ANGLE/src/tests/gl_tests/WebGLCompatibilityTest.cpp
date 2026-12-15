@@ -13,6 +13,7 @@
 #include "test_utils/ANGLETest.h"
 
 #include "common/mathutil.h"
+#include "common/span.h"
 #include "test_utils/gl_raii.h"
 
 namespace
@@ -86,7 +87,7 @@ class WebGLCompatibilityTest : public ANGLETest<>
                                 bool linearSamplingEnabled,
                                 bool renderingEnabled,
                                 const T textureData[4],
-                                const float floatData[4])
+                                Span<const float, 4> floatData)
     {
         ASSERT_GL_NO_ERROR();
 
@@ -188,7 +189,7 @@ void main()
         ASSERT_GL_NO_ERROR();
 
         glUniform1i(mFloatTextureSamplingProgram_texLocation, 0);
-        glUniform4fv(mFloatTextureSamplingProgram_subtractorLocation, 1, floatData);
+        glUniform4fv(mFloatTextureSamplingProgram_subtractorLocation, 1, floatData.data());
 
         glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
         glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
@@ -239,12 +240,12 @@ void main()
         }
         glUseProgram(mUniformColorRenderingProgram);
 
-        glUniform4fv(mUniformColorRenderingProgram_colorUniformLocation, 1, floatData);
+        glUniform4fv(mUniformColorRenderingProgram_colorUniformLocation, 1, floatData.data());
 
         drawQuad(mUniformColorRenderingProgram, essl1_shaders::PositionAttrib(), 0.5f, 1.0f, true);
 
-        ANGLE_UNSAFE_TODO(EXPECT_PIXEL_COLOR32F_NEAR(
-            0, 0, GLColor32F(floatData[0], floatData[1], floatData[2], floatData[3]), 1.0f));
+        EXPECT_PIXEL_COLOR32F_NEAR(
+            0, 0, GLColor32F(floatData[0], floatData[1], floatData[2], floatData[3]), 1.0f);
     }
 
     void TestExtFloatBlend(GLenum internalFormat, GLenum type, bool shouldBlend)
@@ -2072,7 +2073,7 @@ void main()
     glEnableVertexAttribArray(posLocation);
     glVertexAttribPointer(posLocation, 1, GL_UNSIGNED_BYTE, GL_FALSE, 0, nullptr);
 
-    const uint8_t testIndices[] = {0, 1, 2, 3, 4, 5, 6, 7, 8, 255};
+    const uint8_t testIndices[] = {0, 1, 2, 3, 4, 5, 6, 7, 8, 254};
 
     GLBuffer indexBuffer;
     glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, indexBuffer);
@@ -8010,22 +8011,18 @@ void main()
     // Instanced color attribute: GL_SHORT*4, divisor=5, stride=12, offset=124.
     // Buffer data region = 64 bytes -> fits 5 vertices (attrib=8 bytes, (64-8)/12+1=5).
     // Total buffer = 64 + 124 = 188 bytes.
-    std::vector<uint8_t> instData(188, 0);
+    std::vector<int16_t> instData(188 / sizeof(int16_t), 0);
     // Write 4 GL_SHORT green values (0, 0x7FFF, 0, 0x7FFF) at offset=124, stride=12 for 5 entries.
+    // 0x7FFF is 1.0 once normalized.
+    constexpr std::array<int16_t, 4> kGreen = {0, 0x7FFF, 0, 0x7FFF};
     for (int i = 0; i < 5; ++i)
     {
-        size_t base         = 124 + i * 12;
-        int16_t *components = reinterpret_cast<int16_t *>(&instData[base]);
-        components[0]       = 0;       // R = 0
-        ANGLE_UNSAFE_TODO({
-            components[1] = 0x7FFF;  // G = 1.0 (normalized)
-            components[2] = 0;       // B = 0
-            components[3] = 0x7FFF;  // A = 1.0 (normalized)
-        })
+        size_t base = (124 + i * 12) / sizeof(int16_t);  // Byte offset 124 + i * 12.
+        Span(instData).subspan(base, kGreen.size()).copy_from(Span(kGreen));
     }
     GLBuffer instBuffer;
     glBindBuffer(GL_ARRAY_BUFFER, instBuffer);
-    glBufferData(GL_ARRAY_BUFFER, instData.size(), instData.data(), GL_STATIC_DRAW);
+    glBufferData(GL_ARRAY_BUFFER, Span(instData).size_bytes(), instData.data(), GL_STATIC_DRAW);
     glEnableVertexAttribArray(colorLoc);
     glVertexAttribPointer(colorLoc, 4, GL_SHORT, GL_TRUE, 12, reinterpret_cast<void *>(124));
     glVertexAttribDivisor(colorLoc, 5);
@@ -8045,6 +8042,47 @@ void main()
     glClear(GL_COLOR_BUFFER_BIT);
     glDrawArraysInstancedBaseInstanceANGLE(GL_TRIANGLE_STRIP, 0, 4, 15, 5);
     EXPECT_GL_ERROR(GL_INVALID_OPERATION);
+}
+
+// WebGL 2.0 requires PRIMITIVE_RESTART_FIXED_INDEX to be enabled by default.
+TEST_P(WebGL2CompatibilityTest, PrimitiveRestartEnabledByDefault)
+{
+    EXPECT_TRUE(glIsEnabled(GL_PRIMITIVE_RESTART_FIXED_INDEX));
+    EXPECT_GL_NO_ERROR();
+
+    ANGLE_GL_PROGRAM(program, essl3_shaders::vs::Simple(), essl3_shaders::fs::Green());
+    glUseProgram(program);
+
+    const GLint posLoc = glGetAttribLocation(program, essl3_shaders::PositionAttrib());
+    ASSERT_NE(-1, posLoc);
+
+    // Two triangles covering the full framebuffer.
+    const std::array<GLfloat, 12> vertices = {
+        -1.0f, -1.0f,  // 0
+        +1.0f, -1.0f,  // 1
+        -1.0f, +1.0f,  // 2
+        +1.0f, -1.0f,  // 3
+        +1.0f, +1.0f,  // 4
+        -1.0f, +1.0f,  // 5
+    };
+    GLBuffer vertexBuffer;
+    glBindBuffer(GL_ARRAY_BUFFER, vertexBuffer);
+    glBufferData(GL_ARRAY_BUFFER, sizeof(vertices), vertices.data(), GL_STATIC_DRAW);
+    glEnableVertexAttribArray(posLoc);
+    glVertexAttribPointer(posLoc, 2, GL_FLOAT, GL_FALSE, 0, nullptr);
+
+    // If primitive restart is active, the stray index 3 before 0xFFFFFFFFu is
+    // discarded and (3, 4, 5) completes the second triangle.
+    const std::array<GLuint, 8> indices = {0, 1, 2, 3, 0xFFFFFFFFu, 3, 4, 5};
+    GLBuffer indexBuffer;
+    glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, indexBuffer);
+    glBufferData(GL_ELEMENT_ARRAY_BUFFER, sizeof(indices), indices.data(), GL_STATIC_DRAW);
+
+    glClearColor(1.0f, 0.0f, 0.0f, 1.0f);
+    glClear(GL_COLOR_BUFFER_BIT);
+    glDrawElements(GL_TRIANGLES, static_cast<GLsizei>(indices.size()), GL_UNSIGNED_INT, nullptr);
+    EXPECT_GL_NO_ERROR();
+    EXPECT_PIXEL_RECT_EQ(0, 0, getWindowWidth(), getWindowHeight(), GLColor::green);
 }
 
 // Tests that indexing with primitive restart index produces error, even
@@ -11171,6 +11209,37 @@ void main() {
     ASSERT_GL_NO_ERROR();
 }
 
+// Similar test as AlphaBlendNoAlphaChannelInSrcAndDst, but with a vec3
+TEST_P(HardenedContextBlendTest, AlphaBlendNoAlphaChannelInSrcAndDst3)
+{
+    GLTexture color;
+    glBindTexture(GL_TEXTURE_2D, color);
+    glTexStorage2D(GL_TEXTURE_2D, 1, GL_RGB565, 1, 1);
+    constexpr uint16_t kInitialValue = 0x79FF;
+    glTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, 1, 1, GL_RGB, GL_UNSIGNED_SHORT_5_6_5, &kInitialValue);
+
+    GLFramebuffer fbo;
+    glBindFramebuffer(GL_FRAMEBUFFER, fbo);
+    glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, color, 0);
+
+    constexpr char kFS[] = R"(#version 300 es
+out mediump vec3 color;
+void main() {
+    color = vec3(0.2, 0.4, 0.6);
+})";
+
+    ANGLE_GL_PROGRAM(program, essl3_shaders::vs::Simple(), kFS);
+    // A_d is implicitly one.  But A_s is undefined.
+    glEnable(GL_BLEND);
+    glBlendFunc(GL_SRC_ALPHA, GL_DST_ALPHA);
+    glBlendEquation(GL_FUNC_ADD);
+    drawQuad(program, essl3_shaders::PositionAttrib(), 0.0f);
+    // Normally, the result cannot be known given A_s is undefined, but in hardened contexts it's
+    // set to 0.
+    EXPECT_PIXEL_COLOR_NEAR(0, 0, GLColor(127, 63, 255, 255), 8);
+    ASSERT_GL_NO_ERROR();
+}
+
 // Similar test as AlphaBlendNoAlphaChannelInSrcAndDst, but with an array
 TEST_P(HardenedContextBlendTest, AlphaBlendNoAlphaChannelInSrcAndDstArray)
 {
@@ -11200,6 +11269,94 @@ void main() {
     // Normally, the result cannot be known given A_s is undefined, but in hardened contexts it's
     // set to 0.
     EXPECT_PIXEL_COLOR_NEAR(0, 0, GLColor(0x10, 0, 0, 255), 1);
+    ASSERT_GL_NO_ERROR();
+}
+
+// Output to a vec3 color.
+TEST_P(HardenedContextBlendTest, Vec3ColorRGB8)
+{
+    GLTexture color;
+    glBindTexture(GL_TEXTURE_2D, color);
+    glTexStorage2D(GL_TEXTURE_2D, 1, GL_RGB8, 1, 1);
+    constexpr std::array<uint8_t, 3> kInitialValue = {0x10, 0x30, 0x50};
+    glTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, 1, 1, GL_RGB, GL_UNSIGNED_BYTE, kInitialValue.data());
+
+    GLFramebuffer fbo;
+    glBindFramebuffer(GL_FRAMEBUFFER, fbo);
+    glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, color, 0);
+
+    constexpr char kFS[] = R"(#version 300 es
+out mediump vec3 color;
+void main() {
+    color = vec3(0.2, 0.4, 0.6);
+})";
+
+    ANGLE_GL_PROGRAM(program, essl3_shaders::vs::Simple(), kFS);
+    drawQuad(program, essl3_shaders::PositionAttrib(), 0.0f);
+    EXPECT_PIXEL_COLOR_NEAR(0, 0, GLColor(51, 102, 153, 255), 1);
+    ASSERT_GL_NO_ERROR();
+}
+
+// Output to a vec3 color.
+TEST_P(HardenedContextBlendTest, Vec3ColorRGB565)
+{
+    GLTexture color;
+    glBindTexture(GL_TEXTURE_2D, color);
+    glTexStorage2D(GL_TEXTURE_2D, 1, GL_RGB565, 1, 1);
+    constexpr uint16_t kInitialValue = 0x79FF;
+    glTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, 1, 1, GL_RGB, GL_UNSIGNED_SHORT_5_6_5, &kInitialValue);
+
+    GLFramebuffer fbo;
+    glBindFramebuffer(GL_FRAMEBUFFER, fbo);
+    glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, color, 0);
+
+    constexpr char kFS[] = R"(#version 300 es
+out mediump vec3 color;
+void main() {
+    color = vec3(0.2, 0.4, 0.6);
+})";
+
+    ANGLE_GL_PROGRAM(program, essl3_shaders::vs::Simple(), kFS);
+    drawQuad(program, essl3_shaders::PositionAttrib(), 0.0f);
+    EXPECT_PIXEL_COLOR_NEAR(0, 0, GLColor(51, 102, 153, 255), 8);
+    ASSERT_GL_NO_ERROR();
+}
+
+// Output to a vec3 color array.
+TEST_P(HardenedContextBlendTest, Vec3ColorRGB565Array)
+{
+    GLTexture color;
+    glBindTexture(GL_TEXTURE_2D, color);
+    glTexStorage2D(GL_TEXTURE_2D, 1, GL_RGB565, 1, 1);
+    constexpr uint16_t kInitialValue = 0x79FF;
+    glTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, 1, 1, GL_RGB, GL_UNSIGNED_SHORT_5_6_5, &kInitialValue);
+
+    GLTexture color2;
+    glBindTexture(GL_TEXTURE_2D, color2);
+    glTexStorage2D(GL_TEXTURE_2D, 1, GL_RGB565, 1, 1);
+    glTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, 1, 1, GL_RGB, GL_UNSIGNED_SHORT_5_6_5, &kInitialValue);
+
+    GLFramebuffer fbo;
+    glBindFramebuffer(GL_FRAMEBUFFER, fbo);
+    glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, color, 0);
+    glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT1, GL_TEXTURE_2D, color2, 0);
+
+    GLenum drawbuffers[] = {GL_COLOR_ATTACHMENT0, GL_COLOR_ATTACHMENT1};
+    glDrawBuffers(2, drawbuffers);
+
+    constexpr char kFS[] = R"(#version 300 es
+out mediump vec3 color[2];
+void main() {
+    color[0] = vec3(0.2, 0.4, 0.6);
+    color[1] = vec3(0.3, 0.5, 0.7);
+})";
+
+    ANGLE_GL_PROGRAM(program, essl3_shaders::vs::Simple(), kFS);
+    drawQuad(program, essl3_shaders::PositionAttrib(), 0.0f);
+    glReadBuffer(GL_COLOR_ATTACHMENT0);
+    EXPECT_PIXEL_COLOR_NEAR(0, 0, GLColor(51, 102, 153, 255), 8);
+    glReadBuffer(GL_COLOR_ATTACHMENT1);
+    EXPECT_PIXEL_COLOR_NEAR(0, 0, GLColor(76, 127, 178, 255), 8);
     ASSERT_GL_NO_ERROR();
 }
 

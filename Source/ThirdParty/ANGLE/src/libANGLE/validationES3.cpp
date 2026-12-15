@@ -654,7 +654,7 @@ bool ValidateES3TexImageParametersBase(const Context *context,
     else
     {
         // Validate total image size on non-sub image calls
-        if (!ValidImageAllocationSize(context, entryPoint, width, height, depth, 0,
+        if (!ValidImageAllocationSize(context, entryPoint, texType, width, height, depth, 0,
                                       actualFormatInfo.sizedInternalFormat))
         {
             // Error already generated
@@ -4411,6 +4411,20 @@ bool ValidateTexStorage2DMultisampleANGLE(const Context *context,
 {
     return ValidateTexStorage2DMultisampleBase(context, entryPoint, target, samples, internalFormat,
                                                width, height);
+}
+
+bool ValidateTexStorage3DMultisampleANGLE(const Context *context,
+                                          angle::EntryPoint entryPoint,
+                                          TextureType target,
+                                          GLsizei samples,
+                                          GLenum internalformat,
+                                          GLsizei width,
+                                          GLsizei height,
+                                          GLsizei depth,
+                                          GLboolean fixedsamplelocations)
+{
+    return ValidateTexStorage3DMultisampleBase(context, entryPoint, target, samples, internalformat,
+                                               width, height, depth);
 }
 
 bool ValidateGetTexLevelParameterfvANGLE(const Context *context,

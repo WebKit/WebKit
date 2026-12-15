@@ -130,32 +130,61 @@ id<MTLTexture> ToObjC(const TextureRef &texture)
     return textureRef ? textureRef->get() : nil;
 }
 
+// If attachRootTexture is true, resolve src.texture to its root parent texture and derive the
+// relative mipmap level and slice/depth plane instead of attaching the texture view directly.
 void BaseRenderPassAttachmentDescToObjC(const RenderPassAttachmentDesc &src,
-                                        MTLRenderPassAttachmentDescriptor *dst)
+                                        MTLRenderPassAttachmentDescriptor *dst,
+                                        bool attachRootTexture)
 {
-    dst.texture = ToObjC(src.texture);
-    dst.level   = src.level.get();
+    TextureRef texture      = src.texture;
+    MipmapNativeLevel level = src.level;
+    uint32_t sliceOrDepth   = src.sliceOrDepth;
+
+    TextureRef resolveTexture      = src.resolveTexture;
+    MipmapNativeLevel resolveLevel = src.resolveLevel;
+    uint32_t resolveSliceOrDepth   = src.resolveSliceOrDepth;
+#if !TARGET_OS_SIMULATOR
+    if (attachRootTexture)
+    {
+        // TODO(b/343734719): Simulator has bug in parentRelativeSlice() so skip this step
+        // on simulator.
+        if (texture)
+        {
+            std::tie(texture, level, sliceOrDepth) =
+                texture->getRootParentAndRelativeLevelSlice(level, sliceOrDepth);
+        }
+        if (resolveTexture)
+        {
+            std::tie(resolveTexture, resolveLevel, resolveSliceOrDepth) =
+                resolveTexture->getRootParentAndRelativeLevelSlice(resolveLevel,
+                                                                   resolveSliceOrDepth);
+        }
+    }
+#endif
+
+    dst.texture = ToObjC(texture);
+    dst.level   = level.get();
     if (dst.texture.textureType == MTLTextureType3D)
     {
         dst.slice      = 0;
-        dst.depthPlane = src.sliceOrDepth;
+        dst.depthPlane = sliceOrDepth;
     }
     else
     {
-        dst.slice      = src.sliceOrDepth;
+        dst.slice      = sliceOrDepth;
         dst.depthPlane = 0;
     }
 
-    dst.resolveTexture = ToObjC(src.resolveTexture);
-    dst.resolveLevel   = src.resolveLevel.get();
+    dst.resolveTexture = ToObjC(resolveTexture);
+    dst.resolveLevel   = resolveLevel.get();
     if (dst.resolveTexture.textureType == MTLTextureType3D)
     {
         dst.resolveSlice      = 0;
-        dst.resolveDepthPlane = src.resolveSliceOrDepth;
+        dst.resolveDepthPlane = resolveSliceOrDepth;
     }
     else
     {
-        dst.resolveSlice      = src.resolveSliceOrDepth;
+        dst.resolveSlice      = resolveSliceOrDepth;
         dst.resolveDepthPlane = 0;
     }
 
@@ -167,21 +196,27 @@ void BaseRenderPassAttachmentDescToObjC(const RenderPassAttachmentDesc &src,
 void ToObjC(const RenderPassColorAttachmentDesc &desc,
             MTLRenderPassColorAttachmentDescriptor *objCDesc)
 {
-    BaseRenderPassAttachmentDescToObjC(desc, objCDesc);
+    BaseRenderPassAttachmentDescToObjC(desc, objCDesc, /*attachRootTexture=*/false);
     objCDesc.clearColor = desc.clearColor;
 }
 
 void ToObjC(const RenderPassDepthAttachmentDesc &desc,
             MTLRenderPassDepthAttachmentDescriptor *objCDesc)
 {
-    BaseRenderPassAttachmentDescToObjC(desc, objCDesc);
+    // TODO(crbug.com/578756731): on Intel, rendering to a view of a depth texture might
+    // produce wrong result. So always use the original texture and its relative level and
+    // layer.
+    BaseRenderPassAttachmentDescToObjC(desc, objCDesc, /*attachRootTexture=*/true);
     objCDesc.clearDepth = desc.clearDepth;
 }
 
 void ToObjC(const RenderPassStencilAttachmentDesc &desc,
             MTLRenderPassStencilAttachmentDescriptor *objCDesc)
 {
-    BaseRenderPassAttachmentDescToObjC(desc, objCDesc);
+    // TODO(crbug.com/578756731): on Intel, rendering to a view of a depth/stencil texture might
+    // produce wrong result. So always use the original texture and its relative level and
+    // layer.
+    BaseRenderPassAttachmentDescToObjC(desc, objCDesc, /*attachRootTexture=*/true);
     objCDesc.clearStencil = desc.clearStencil;
 }
 

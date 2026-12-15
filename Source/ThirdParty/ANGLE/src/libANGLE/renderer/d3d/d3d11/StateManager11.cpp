@@ -3012,27 +3012,13 @@ angle::Result StateManager11::applyDriverUniformsForShader(const gl::Context *co
         ANGLE_TRY(mRenderer->allocateResource(
             GetImplAs<Context11>(context), constantBufferDescription, &shaderDriverConstantBuffer));
 
-        ID3D11Buffer *driverConstants = shaderDriverConstantBuffer.get();
-        switch (shaderType)
+        // Geometry shaders do not have a per-slot constant buffer cache or client UBO bindings in
+        // syncUniformBuffersForShader(), so bind the geometry driver constant buffer once on
+        // allocation. Vertex and fragment driver constant buffers are bound and tracked below.
+        if (shaderType == gl::ShaderType::Geometry)
         {
-            case gl::ShaderType::Vertex:
-                deviceContext->VSSetConstantBuffers(d3d11::RESERVED_CONSTANT_BUFFER_SLOT_DRIVER, 1,
-                                                    &driverConstants);
-                break;
-
-            case gl::ShaderType::Fragment:
-                deviceContext->PSSetConstantBuffers(d3d11::RESERVED_CONSTANT_BUFFER_SLOT_DRIVER, 1,
-                                                    &driverConstants);
-                break;
-
-            case gl::ShaderType::Geometry:
-                deviceContext->GSSetConstantBuffers(d3d11::RESERVED_CONSTANT_BUFFER_SLOT_DRIVER, 1,
-                                                    &driverConstants);
-                break;
-
-            default:
-                UNREACHABLE();
-                return angle::Result::Continue;
+            deviceContext->GSSetConstantBuffers(d3d11::RESERVED_CONSTANT_BUFFER_SLOT_DRIVER, 1,
+                                                shaderDriverConstantBuffer.getPointer());
         }
     }
 
@@ -3040,6 +3026,42 @@ angle::Result StateManager11::applyDriverUniformsForShader(const gl::Context *co
     // conserve constant buffer slots. We update both in the constant buffer if needed.
     ANGLE_TRY(mShaderConstants.updateBuffer(context, mRenderer, shaderType, *mExecutableD3D,
                                             shaderDriverConstantBuffer));
+
+    // Track the vertex and fragment driver constant buffers in the per-slot constant buffer cache
+    // so they are bound on first use and rebound if the slot was ever overwritten or invalidated.
+    constexpr unsigned int kDriverSlot = d3d11::RESERVED_CONSTANT_BUFFER_SLOT_DRIVER;
+    switch (shaderType)
+    {
+        case gl::ShaderType::Vertex:
+            if (mCurrentConstantBufferVS[kDriverSlot] != shaderDriverConstantBuffer.getSerial())
+            {
+                deviceContext->VSSetConstantBuffers(kDriverSlot, 1,
+                                                    shaderDriverConstantBuffer.getPointer());
+                mCurrentConstantBufferVS[kDriverSlot] = shaderDriverConstantBuffer.getSerial();
+                mCurrentConstantBufferVSOffset[kDriverSlot] = 0;
+                mCurrentConstantBufferVSSize[kDriverSlot]   = 0;
+            }
+            break;
+
+        case gl::ShaderType::Fragment:
+            if (mCurrentConstantBufferPS[kDriverSlot] != shaderDriverConstantBuffer.getSerial())
+            {
+                deviceContext->PSSetConstantBuffers(kDriverSlot, 1,
+                                                    shaderDriverConstantBuffer.getPointer());
+                mCurrentConstantBufferPS[kDriverSlot] = shaderDriverConstantBuffer.getSerial();
+                mCurrentConstantBufferPSOffset[kDriverSlot] = 0;
+                mCurrentConstantBufferPSSize[kDriverSlot]   = 0;
+            }
+            break;
+
+        case gl::ShaderType::Geometry:
+            // Bound on allocation above.
+            break;
+
+        default:
+            UNREACHABLE();
+            break;
+    }
 
     return angle::Result::Continue;
 }
@@ -3083,6 +3105,12 @@ angle::Result StateManager11::syncUniformBuffersForShader(const gl::Context *con
     for (const D3DUBOCache &cache : shaderUniformBuffers)
     {
         if (cache.binding == -1)
+        {
+            continue;
+        }
+
+        ASSERT(cache.registerIndex >= d3d11::RESERVED_CONSTANT_BUFFER_SLOT_COUNT);
+        if (cache.registerIndex < d3d11::RESERVED_CONSTANT_BUFFER_SLOT_COUNT)
         {
             continue;
         }

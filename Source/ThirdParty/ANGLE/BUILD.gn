@@ -245,6 +245,11 @@ config("internal_config") {
     defines += [ "ANGLE_ALWAYS_LOG_INFO" ]
   }
 
+  # Output OpenGLES errors at `ERR`-level severity even in release builds.
+  if (angle_always_log_gles_errors) {
+    defines += [ "ANGLE_ALWAYS_LOG_GLES_ERRORS" ]
+  }
+
   # Enables pipeline cache graph dump functionality.
   # The dump path must have appropriate permissions for this to work.
   if (angle_dump_pipeline_cache_graph) {

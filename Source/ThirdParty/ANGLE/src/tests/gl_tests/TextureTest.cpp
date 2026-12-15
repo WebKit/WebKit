@@ -4,14 +4,12 @@
 // found in the LICENSE file.
 //
 
-#ifdef UNSAFE_BUFFERS_BUILD
-#    pragma allow_unsafe_buffers
-#endif
-
 #include "common/mathutil.h"
+#include "common/span.h"
 #include "test_utils/ANGLETest.h"
 #include "test_utils/gl_raii.h"
 
+#include <algorithm>
 #include <array>
 #include <cstdint>
 #include <functional>
@@ -29,6 +27,17 @@ constexpr GLfloat kPixelTolerance32F = 0.01f;
 
 // Single compressed ETC2 block of source pixels all set red
 constexpr uint8_t kCompressedImageETC2[] = {0x7E, 0x80, 0x04, 0x7F, 0x00, 0x07, 0xE0, 0x00};
+
+// Fills `data` with back-to-back copies of the compressed `block`.
+void FillWithCompressedBlock(Span<uint8_t> data, Span<const uint8_t> block)
+{
+    ASSERT_FALSE(block.empty());
+    ASSERT_EQ(data.size() % block.size(), 0u);
+    while (!data.empty())
+    {
+        data.take_first(block.size()).copy_from(block);
+    }
+}
 
 // Take a pixel, and reset the components not covered by the format to default
 // values. In particular, the default value for the alpha component is 255
@@ -275,8 +284,8 @@ void main()
         }
 
         // clang-format off
-        GLfloat sourceImageData[4][16] =
-        {
+        std::array<std::array<GLfloat, 16>, 4> sourceImageData =
+        {{
             { // R
                 1.0f,
                 0.0f,
@@ -301,7 +310,7 @@ void main()
                 0.0f, 0.0f, 1.0f, 1.0f,
                 1.0f, 1.0f, 0.0f, 1.0f
             },
-        };
+        }};
         // clang-format on
 
         static constexpr std::array<GLenum, 4> imageFormats = {
@@ -320,7 +329,7 @@ void main()
 
         GLTexture textures[2];
 
-        GLfloat *imageData         = sourceImageData[sourceImageChannels - 1];
+        GLfloat *imageData         = sourceImageData[sourceImageChannels - 1].data();
         GLenum sourceImageFormat   = imageFormats[sourceImageChannels - 1];
         GLenum sourceUnsizedFormat = sourceUnsizedFormats[sourceImageChannels - 1];
         GLenum destImageFormat     = imageFormats[destImageChannels - 1];
@@ -488,7 +497,7 @@ void main()
         ASSERT_GL_NO_ERROR();
     }
 
-    void verifyResults2D(GLuint texture, GLubyte referenceColor[4])
+    void verifyResults2D(GLuint texture, Span<const GLubyte, 4> referenceColor)
     {
         // Draw a quad with the target texture
         glUseProgram(mProgram);
@@ -540,6 +549,12 @@ class Texture2DTestES3NoExtensions : public Texture2DTestES3
 
 class Texture2DTestES3PBO : public Texture2DTestES3
 {};
+
+class Texture2DTestES3PBORobustInit : public Texture2DTestES3PBO
+{
+  protected:
+    Texture2DTestES3PBORobustInit() : Texture2DTestES3PBO() { setRobustResourceInit(true); }
+};
 
 class Texture2DTestES3Foveation : public Texture2DTestES3
 {
@@ -609,16 +624,21 @@ class Texture2DBaseMaxTestES3 : public ANGLETest<>
         return offset;
     }
 
-    template <typename colorType = GLColor>
-    void fillMipData(colorType *data,
+    // Returns the part of `data` that holds the given mip.
+    template <typename colorType, size_t N>
+    static Span<colorType> getMipData(std::array<colorType, N> &data, size_t mip0Size, size_t mip)
+    {
+        return Span(data).subspan(getMipDataOffset(mip0Size, mip), getMipDataSize(mip0Size, mip));
+    }
+
+    template <typename colorType, size_t N>
+    void fillMipData(std::array<colorType, N> &data,
                      size_t mip0Size,
                      const std::array<colorType, kMipCount> &mipColors)
     {
         for (size_t mip = 0; mip < kMipCount; ++mip)
         {
-            size_t offset = getMipDataOffset(mip0Size, mip);
-            size_t size   = getMipDataSize(mip0Size, mip);
-            std::fill(data + offset, data + offset + size, mipColors[mip]);
+            std::ranges::fill(getMipData(data, mip0Size, mip), mipColors[mip]);
         }
     }
 
@@ -641,7 +661,7 @@ class Texture2DBaseMaxTestES3 : public ANGLETest<>
         glBindTexture(GL_TEXTURE_2D, mTexture);
 
         std::array<GLColor, getTotalMipDataSize(kMip0Size)> mipData;
-        fillMipData(mipData.data(), kMip0Size, kMipColors);
+        fillMipData(mipData, kMip0Size, kMipColors);
 
         if (immutable)
         {
@@ -650,7 +670,7 @@ class Texture2DBaseMaxTestES3 : public ANGLETest<>
             {
                 glTexSubImage2D(GL_TEXTURE_2D, mip, 0, 0, kMip0Size >> mip, kMip0Size >> mip,
                                 GL_RGBA, GL_UNSIGNED_BYTE,
-                                mipData.data() + getMipDataOffset(kMip0Size, mip));
+                                getMipData(mipData, kMip0Size, mip).data());
             }
         }
         else
@@ -658,8 +678,7 @@ class Texture2DBaseMaxTestES3 : public ANGLETest<>
             for (size_t mip = 0; mip < kMipCount; ++mip)
             {
                 glTexImage2D(GL_TEXTURE_2D, mip, GL_RGBA8, kMip0Size >> mip, kMip0Size >> mip, 0,
-                             GL_RGBA, GL_UNSIGNED_BYTE,
-                             mipData.data() + getMipDataOffset(kMip0Size, mip));
+                             GL_RGBA, GL_UNSIGNED_BYTE, getMipData(mipData, kMip0Size, mip).data());
             }
         }
 
@@ -1978,6 +1997,9 @@ class PBOCompressedTextureTest : public Texture2DTest
     GLuint mPBO;
 };
 
+class PBOCompressedTextureTestES3 : public PBOCompressedTextureTest
+{};
+
 class ETC1CompressedTextureTest : public Texture2DTest
 {
   protected:
@@ -2729,38 +2751,18 @@ TEST_P(Texture3DTestES3, ManySupersedingTextureUpdates)
     glTexSubImage3D(GL_TEXTURE_3D, 0, 0, 0, 0, kTexWidth, kTexHeight, 1, GL_RGBA, GL_UNSIGNED_BYTE,
                     kSlice0Override.data());
 
-    constexpr char kVS[] = R"(#version 300 es
-out vec2 texcoord;
-in vec4 position;
-void main()
-{
-    gl_Position = vec4(position.xy, 0.0, 1.0);
-    texcoord = (position.xy * 0.5) + 0.5;
-})";
-
-    constexpr char kFS[] = R"(#version 300 es
-precision highp float;
-uniform highp sampler3D tex3D;
-uniform float slice;
-in vec2 texcoord;
-out vec4 fragColor;
-void main()
-{
-    fragColor = texture(tex3D, vec3(texcoord, slice));
-})";
-
-    ANGLE_GL_PROGRAM(program, kVS, kFS);
+    ANGLE_GL_PROGRAM(program, essl3_shaders::vs::Texture3D(), essl3_shaders::fs::Texture3D());
     glUseProgram(program);
-    const GLint sliceLoc = glGetUniformLocation(program, "slice");
+    const GLint sliceLoc = glGetUniformLocation(program, essl3_shaders::SliceUniform());
 
     // Draw slice 0
     glUniform1f(sliceLoc, 1.0 / 4.0);
-    drawQuad(program, "position", 0.5f);
+    drawQuad(program, essl3_shaders::PositionAttrib(), 0.5f);
     EXPECT_PIXEL_COLOR_EQ(0, 0, kSlice0Override[0]);
 
     // Draw slice 1
     glUniform1f(sliceLoc, 3.0 / 4.0);
-    drawQuad(program, "position", 0.5f);
+    drawQuad(program, essl3_shaders::PositionAttrib(), 0.5f);
     EXPECT_PIXEL_COLOR_EQ(0, 0, kSlice1[1]);
     ASSERT_GL_NO_ERROR();
 }
@@ -3378,6 +3380,69 @@ TEST_P(TextureCubeTestES3, UpdateLevelZeroWhileBaseLevelIsOneWithPendingClears)
 
         EXPECT_PIXEL_COLOR_EQ(w / 2, h / 2, GLColor::blue) << i;
     }
+}
+
+// Test that redefining a face of a cubemap (non base level) and using the base level, then
+// restoring the face does not lose any data.
+TEST_P(TextureCubeTestES3, RedefineOneFaceOfLevelOneThenRestore)
+{
+    constexpr uint32_t kSize = 32;
+
+    const std::vector<GLColor> kCubeData0(kSize * kSize, GLColor::green);
+    const std::vector<GLColor> kCubeData1(kSize * kSize / 4, GLColor::blue);
+
+    // Create a mutable cube texture with two levels
+    GLTexture cube;
+    glActiveTexture(GL_TEXTURE0);
+    glBindTexture(GL_TEXTURE_CUBE_MAP, cube);
+    for (GLenum face = 0; face < 6; face++)
+    {
+        glTexImage2D(GL_TEXTURE_CUBE_MAP_POSITIVE_X + face, 0, GL_RGBA, kSize, kSize, 0, GL_RGBA,
+                     GL_UNSIGNED_BYTE, kCubeData0.data());
+        glTexImage2D(GL_TEXTURE_CUBE_MAP_POSITIVE_X + face, 1, GL_RGBA, kSize / 2, kSize / 2, 0,
+                     GL_RGBA, GL_UNSIGNED_BYTE, kCubeData1.data());
+    }
+    glTexParameteri(GL_TEXTURE_CUBE_MAP, GL_TEXTURE_MAX_LEVEL, 1);
+    glTexParameteri(GL_TEXTURE_CUBE_MAP, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
+    glTexParameteri(GL_TEXTURE_CUBE_MAP, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
+
+    // Initialize one face of level 0 via a framebuffer access.
+    GLFramebuffer fbo;
+    glBindFramebuffer(GL_FRAMEBUFFER, fbo);
+    glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_CUBE_MAP_NEGATIVE_X,
+                           cube, 0);
+    EXPECT_PIXEL_COLOR_EQ(0, 0, kCubeData0[0]);
+    ASSERT_GL_NO_ERROR();
+
+    // Incompatibly redefine one face of level 1
+    const std::vector<GLColor> kCubeData2(kSize * kSize / 4, GLColor::red);
+    glTexImage2D(GL_TEXTURE_CUBE_MAP_POSITIVE_Z, 1, GL_RGBA, kSize / 2 - 1, kSize / 2 - 1, 0,
+                 GL_RGBA, GL_UNSIGNED_BYTE, kCubeData1.data());
+
+    // Read pixels should work because base level is still complete.  This is done so that the
+    // texture is resynced.
+    EXPECT_PIXEL_COLOR_EQ(0, 0, kCubeData0[0]);
+    ASSERT_GL_NO_ERROR();
+
+    // Restore the redefined face.
+    const std::vector<GLColor> kCubeData3(kSize * kSize / 4, GLColor::yellow);
+    glTexImage2D(GL_TEXTURE_CUBE_MAP_POSITIVE_Z, 1, GL_RGBA, kSize / 2, kSize / 2, 0, GL_RGBA,
+                 GL_UNSIGNED_BYTE, kCubeData3.data());
+
+    // Verify all the faces
+    for (uint32_t i = 0; i < 6; ++i)
+    {
+        const GLenum face = GL_TEXTURE_CUBE_MAP_POSITIVE_X + i;
+
+        glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, face, cube, 0);
+        EXPECT_PIXEL_COLOR_EQ(0, 0, kCubeData0[0]) << "Face: " << i;
+
+        glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, face, cube, 1);
+        EXPECT_PIXEL_COLOR_EQ(
+            0, 0, face == GL_TEXTURE_CUBE_MAP_POSITIVE_Z ? kCubeData3[0] : kCubeData1[0])
+            << "Face: " << i;
+    }
+    ASSERT_GL_NO_ERROR();
 }
 
 // Test that glTexSubImage2D works properly when glTexStorage2DEXT has initialized the image with a
@@ -5327,11 +5392,12 @@ TEST_P(Texture2DTestES3, RGB565RenderAndReadIntoRGB565PBO)
     glReadPixels(0, 0, kWidth, kHeight, GL_RGB, GL_UNSIGNED_SHORT_5_6_5, nullptr);
     glFinish();
 
-    auto pixels = reinterpret_cast<GLushort *>(
-        glMapBufferRange(GL_PIXEL_PACK_BUFFER, 0, 2 * kWidth * kHeight, GL_MAP_READ_BIT));
-    for (uint32_t i = 0; i < kWidth * kHeight; i++)
+    auto pixels = MapBufferRange<const GLushort>(GL_PIXEL_PACK_BUFFER, 0, 2 * kWidth * kHeight,
+                                                 GL_MAP_READ_BIT);
+    ASSERT_FALSE(pixels.empty());
+    for (GLushort pixel : pixels)
     {
-        EXPECT_EQ(pixels[i], 0xF800);
+        EXPECT_EQ(pixel, 0xF800);
     }
 }
 
@@ -5364,14 +5430,12 @@ TEST_P(Texture2DTestES3, RGB565RenderAndReadIntoRGBA8PBO)
     glReadPixels(0, 0, kWidth, kHeight, GL_RGBA, GL_UNSIGNED_BYTE, nullptr);
     glFinish();
 
-    auto pixels = reinterpret_cast<GLubyte *>(
-        glMapBufferRange(GL_PIXEL_PACK_BUFFER, 0, 4 * kWidth * kHeight, GL_MAP_READ_BIT));
-    for (uint32_t i = 0; i < 4 * kWidth * kHeight; i += 4)
+    auto pixels = MapBufferRange<const GLColor>(GL_PIXEL_PACK_BUFFER, 0, 4 * kWidth * kHeight,
+                                                GL_MAP_READ_BIT);
+    ASSERT_FALSE(pixels.empty());
+    for (const GLColor &pixel : pixels)
     {
-        EXPECT_EQ(pixels[i + 0], 0);
-        EXPECT_EQ(pixels[i + 1], 0);
-        EXPECT_EQ(pixels[i + 2], 255);
-        EXPECT_EQ(pixels[i + 3], 255);
+        EXPECT_EQ(pixel, GLColor::blue);
     }
 }
 
@@ -7212,12 +7276,12 @@ TEST_P(Texture2DBaseMaxTestES3, ExtendMipChainAfterRedefine)
     glBindTexture(GL_TEXTURE_2D, texture);
 
     std::array<GLColor, getTotalMipDataSize(kMip0Size)> mipData;
-    fillMipData(mipData.data(), kMip0Size, kMipColors);
+    fillMipData(mipData, kMip0Size, kMipColors);
 
     for (size_t mip = 1; mip < kMipCount; ++mip)
     {
         glTexImage2D(GL_TEXTURE_2D, mip, GL_RGBA8, kMip0Size >> mip, kMip0Size >> mip, 0, GL_RGBA,
-                     GL_UNSIGNED_BYTE, mipData.data() + getMipDataOffset(kMip0Size, mip));
+                     GL_UNSIGNED_BYTE, getMipData(mipData, kMip0Size, mip).data());
     }
 
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_BASE_LEVEL, 1);
@@ -7232,7 +7296,7 @@ TEST_P(Texture2DBaseMaxTestES3, ExtendMipChainAfterRedefine)
 
     // Add mip 0 and rebase the mip chain.
     glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, kMip0Size, kMip0Size, 0, GL_RGBA, GL_UNSIGNED_BYTE,
-                 mipData.data() + getMipDataOffset(kMip0Size, 0));
+                 getMipData(mipData, kMip0Size, 0).data());
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_BASE_LEVEL, 0);
 
     // Mip 1 should still be green.
@@ -7321,7 +7385,7 @@ TEST_P(Texture2DBaseMaxTestES3, SubImageAfterRedefine)
         GLColor(0, 127, 0, 255),
     };
     std::array<GLColor, getTotalMipDataSize(kMip0Size * 2)> newMipData;
-    fillMipData(newMipData.data(), kMip0Size * 2, kNewMipColors);
+    fillMipData(newMipData, kMip0Size * 2, kNewMipColors);
 
     const std::array<GLColor, kMipCount> kSubImageMipColors = {
         GLColor(0, 0, 127, 255),
@@ -7330,19 +7394,18 @@ TEST_P(Texture2DBaseMaxTestES3, SubImageAfterRedefine)
         GLColor(127, 0, 127, 255),
     };
     std::array<GLColor, getTotalMipDataSize(kMip0Size)> subImageMipData;
-    fillMipData(subImageMipData.data(), kMip0Size, kSubImageMipColors);
+    fillMipData(subImageMipData, kMip0Size, kSubImageMipColors);
 
     for (size_t mip = 0; mip < kMipCount; ++mip)
     {
         // Redefine the level.
         size_t newMipSize = (kMip0Size * 2) >> mip;
         glTexImage2D(GL_TEXTURE_2D, mip, GL_RGBA8, newMipSize, newMipSize, 0, GL_RGBA,
-                     GL_UNSIGNED_BYTE, newMipData.data() + getMipDataOffset(kMip0Size * 2, mip));
+                     GL_UNSIGNED_BYTE, getMipData(newMipData, kMip0Size * 2, mip).data());
 
         // Immediately follow that with a subimage update.
         glTexSubImage2D(GL_TEXTURE_2D, mip, 0, 0, kMip0Size >> mip, kMip0Size >> mip, GL_RGBA,
-                        GL_UNSIGNED_BYTE,
-                        subImageMipData.data() + getMipDataOffset(kMip0Size, mip));
+                        GL_UNSIGNED_BYTE, getMipData(subImageMipData, kMip0Size, mip).data());
     }
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAX_LEVEL, kMipCount - 1);
 
@@ -7377,15 +7440,15 @@ TEST_P(Texture2DBaseMaxTestES3, IncompatiblyRedefineLevelThenRevert)
     // Redefine Mip 1 to be larger.
     constexpr size_t kLargeMip1Size = getMipDataSize(kMip0Size * 2, 1);
     std::array<GLColor, kLargeMip1Size> interimMipData;
-    std::fill(interimMipData.data(), interimMipData.data() + kLargeMip1Size, GLColor::yellow);
+    interimMipData.fill(GLColor::yellow);
 
     glTexImage2D(GL_TEXTURE_2D, 1, GL_RGBA8, kMip0Size, kMip0Size, 0, GL_RGBA, GL_UNSIGNED_BYTE,
                  interimMipData.data());
 
     // Redefine Mip 1 back to its original size.
     constexpr size_t kNormalMip1Size = getMipDataSize(kMip0Size, 1);
-    std::array<GLColor, kLargeMip1Size> newMipData;
-    std::fill(newMipData.data(), newMipData.data() + kNormalMip1Size, GLColor::cyan);
+    std::array<GLColor, kNormalMip1Size> newMipData;
+    newMipData.fill(GLColor::cyan);
 
     glTexImage2D(GL_TEXTURE_2D, 1, GL_RGBA8, kMip0Size / 2, kMip0Size / 2, 0, GL_RGBA,
                  GL_UNSIGNED_BYTE, newMipData.data());
@@ -7422,13 +7485,13 @@ TEST_P(Texture2DBaseMaxTestES3, RedefineEveryLevelToAnotherFormat)
     };
 
     std::array<GLColor32F, getTotalMipDataSize(kMip0Size)> newMipData;
-    fillMipData(newMipData.data(), kMip0Size, kNewMipColors);
+    fillMipData(newMipData, kMip0Size, kNewMipColors);
 
     // Redefine every level with the new format.
     for (size_t mip = 0; mip < kMipCount; ++mip)
     {
         glTexImage2D(GL_TEXTURE_2D, mip, GL_RGBA32F, kMip0Size >> mip, kMip0Size >> mip, 0, GL_RGBA,
-                     GL_FLOAT, newMipData.data() + getMipDataOffset(kMip0Size, mip));
+                     GL_FLOAT, getMipData(newMipData, kMip0Size, mip).data());
     }
 
     // Verify texture colors.
@@ -7709,6 +7772,101 @@ TEST_P(Texture2DBaseMaxTestES3, GenerateMipmapAfterRedefiningBaseAndChangingMax)
     }
 }
 
+// Test that generating mipmaps after incompatibly redefining the base level of the texture works.
+// Uses a non-zero base level; data outside the [BASE,MAX] range must be preserved.
+TEST_P(Texture2DBaseMaxTestES3, GenerateMipmapAfterRedefiningNonZeroBase)
+{
+    mProgram.makeRaster(essl3_shaders::vs::Texture2DLod(), essl3_shaders::fs::Texture2DLod());
+    glUseProgram(mProgram);
+    mLodLocation = glGetUniformLocation(mProgram, essl3_shaders::LodUniform());
+
+    GLTexture texture;
+    glBindTexture(GL_TEXTURE_2D, texture);
+
+    // Define data at levels 0 (RGBA8) and 7 (RGB565).
+    constexpr uint32_t kMipBeforeBase       = 0;
+    constexpr uint32_t kMipBeforeBaseWidth  = 25;
+    constexpr uint32_t kMipBeforeBaseHeight = 17;
+
+    constexpr uint32_t kMipAfterMax       = 7;
+    constexpr uint32_t kMipAfterMaxWidth  = 34;
+    constexpr uint32_t kMipAfterMaxHeight = 12;
+
+    const std::vector<GLColor> kMipBeforeBaseData(kMipBeforeBaseWidth * kMipBeforeBaseHeight,
+                                                  GLColor::red);
+    glTexImage2D(GL_TEXTURE_2D, kMipBeforeBase, GL_RGBA8, kMipBeforeBaseWidth, kMipBeforeBaseHeight,
+                 0, GL_RGBA, GL_UNSIGNED_BYTE, kMipBeforeBaseData.data());
+
+    const std::vector<uint16_t> kMipAfterMaxData(kMipAfterMaxWidth * kMipAfterMaxHeight, 0x7FF);
+    glTexImage2D(GL_TEXTURE_2D, kMipAfterMax, GL_RGB565, kMipAfterMaxWidth, kMipAfterMaxHeight, 0,
+                 GL_RGB, GL_UNSIGNED_SHORT_5_6_5, kMipAfterMaxData.data());
+
+    // Define base through max levels first and commit the image.
+    constexpr uint32_t kMipBase       = 1;
+    constexpr uint32_t kMipBaseWidth  = 47;
+    constexpr uint32_t kMipBaseHeight = 39;
+    const std::vector<GLColor> kMipBaseData(kMipBaseWidth * kMipBaseHeight, GLColor::green);
+    uint32_t maxMip = kMipBase;
+    for (uint32_t mip = kMipBase;
+         kMipBaseWidth >> (mip - kMipBase) != 0 && kMipBaseHeight >> (mip - kMipBase) != 0; ++mip)
+    {
+        const uint32_t width  = std::max(kMipBaseWidth >> (mip - kMipBase), 1u);
+        const uint32_t height = std::max(kMipBaseHeight >> (mip - kMipBase), 1u);
+        glTexImage2D(GL_TEXTURE_2D, mip, GL_RGBA8, width, height, 0, GL_RGBA, GL_UNSIGNED_BYTE,
+                     kMipBaseData.data());
+        maxMip = mip;
+    }
+    ASSERT_GE(kMipAfterMax, maxMip);
+
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_BASE_LEVEL, kMipBase);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAX_LEVEL, maxMip);
+
+    setLodUniform(0);
+    drawQuad(mProgram, essl3_shaders::PositionAttrib(), 0.5f);
+    EXPECT_PIXEL_COLOR_EQ(0, 0, kMipBaseData[0]);
+
+    // Redefine base level to an incompatible size.  Use a smaller size such that |maxMip| is not
+    // redefined by mipmap generation.  Change the format too for good measure.
+    constexpr uint32_t kMipBaseRedefinedWidth  = kMipBaseWidth / 2 - 3;
+    constexpr uint32_t kMipBaseRedefinedHeight = kMipBaseHeight / 2 - 4;
+    const std::vector<uint16_t> kMipBaseRedefinedData(
+        kMipBaseRedefinedWidth * kMipBaseRedefinedHeight, 0x00FF);
+    glTexImage2D(GL_TEXTURE_2D, kMipBase, GL_RGBA4, kMipBaseRedefinedWidth, kMipBaseRedefinedHeight,
+                 0, GL_RGBA, GL_UNSIGNED_SHORT_4_4_4_4, kMipBaseRedefinedData.data());
+
+    // Generate mipmaps.
+    glGenerateMipmap(GL_TEXTURE_2D);
+
+    // First verify that everything up to (but excluding maxMip) is changed by mipgen.
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAX_LEVEL, maxMip - 1);
+    for (uint32_t mip = kMipBase; mip < maxMip; ++mip)
+    {
+        setLodUniform(mip - kMipBase);
+        drawQuad(mProgram, essl3_shaders::PositionAttrib(), 0.5f);
+        EXPECT_PIXEL_COLOR_EQ(0, 0, GLColor::blue);
+    }
+
+    // Then verify that maxMip has the old color.
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_BASE_LEVEL, maxMip);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAX_LEVEL, maxMip);
+    setLodUniform(0);
+    drawQuad(mProgram, essl3_shaders::PositionAttrib(), 0.5f);
+    EXPECT_PIXEL_COLOR_EQ(0, 0, kMipBaseData[0]);
+
+    // Verify that levels 0 and 7 have kept their data
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_BASE_LEVEL, kMipBeforeBase);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAX_LEVEL, kMipBeforeBase);
+    drawQuad(mProgram, essl3_shaders::PositionAttrib(), 0.5f);
+    EXPECT_PIXEL_COLOR_EQ(0, 0, kMipBeforeBaseData[0]);
+
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_BASE_LEVEL, kMipAfterMax);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAX_LEVEL, kMipAfterMax);
+    drawQuad(mProgram, essl3_shaders::PositionAttrib(), 0.5f);
+    EXPECT_PIXEL_COLOR_EQ(0, 0, GLColor::cyan);
+
+    ASSERT_GL_NO_ERROR();
+}
+
 // Test that stage invalid texture levels work.
 TEST_P(Texture2DBaseMaxTestES3, StageInvalidLevels)
 {
@@ -7780,11 +7938,11 @@ TEST_P(Texture2DBaseMaxTestES3, RedefineMutableToImmutable)
 
     glTexStorage2D(GL_TEXTURE_2D, kMipCount, GL_RGBA8, kMip0Size, kMip0Size);
     std::array<GLColor, getTotalMipDataSize(kMip0Size)> mipData;
-    fillMipData(mipData.data(), kMip0Size, kNewMipColors);
+    fillMipData(mipData, kMip0Size, kNewMipColors);
     for (size_t mip = 0; mip < kMipCount; ++mip)
     {
         glTexSubImage2D(GL_TEXTURE_2D, mip, 0, 0, kMip0Size >> mip, kMip0Size >> mip, GL_RGBA,
-                        GL_UNSIGNED_BYTE, mipData.data() + getMipDataOffset(kMip0Size, mip));
+                        GL_UNSIGNED_BYTE, getMipData(mipData, kMip0Size, mip).data());
     }
 
     // Test that all enabled mips have the expected data
@@ -8181,6 +8339,201 @@ TEST_P(Texture2DBaseMaxTestES3, DepthRenderableAfterColorRenderableBelowBaseLeve
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAX_LEVEL, 1);
     drawQuad(program, essl1_shaders::PositionAttrib(), 0.0f);
     EXPECT_PIXEL_COLOR_EQ(0, 0, GLColor::red);
+}
+
+// Test that a TEXTURE_BASE_LEVEL round trip (0 -> 1 -> 0) when level 1 has a different sized
+// format preserves level 0's contents.
+TEST_P(Texture2DBaseMaxTestES3, BaseLevelRoundTripWithDifferentFormat)
+{
+    constexpr GLsizei kWidth      = 128;
+    constexpr GLsizei kHeight     = 128;
+    constexpr size_t kRounds      = 6;
+    constexpr size_t kFillerCount = 3;
+
+    constexpr char kVS[] = R"(#version 300 es
+void main()
+{
+    vec2 p = vec2((gl_VertexID << 1) & 2, gl_VertexID & 2);
+    gl_Position = vec4(p * 2.0 - 1.0, 0.0, 1.0);
+})";
+    constexpr char kFS[] = R"(#version 300 es
+precision highp float;
+uniform sampler2D t;
+out vec4 o;
+void main()
+{
+    o = texture(t, gl_FragCoord.xy / 128.0);
+})";
+
+    ANGLE_GL_PROGRAM(program, kVS, kFS);
+    glUseProgram(program);
+    glUniform1i(glGetUniformLocation(program, "t"), 0);
+
+    GLTexture rt;
+    glBindTexture(GL_TEXTURE_2D, rt);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
+    glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, kWidth, kHeight, 0, GL_RGBA, GL_UNSIGNED_BYTE,
+                 nullptr);
+
+    GLFramebuffer fbo;
+    glBindFramebuffer(GL_FRAMEBUFFER, fbo);
+    glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, rt, 0);
+
+    GLFramebuffer fbo2;
+    glViewport(0, 0, kWidth, kHeight);
+
+    auto initTexParams = [](GLTexture &tex) {
+        glBindTexture(GL_TEXTURE_2D, tex);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+    };
+
+    auto draw = [&](GLuint tex) {
+        glBindFramebuffer(GL_FRAMEBUFFER, fbo);
+        glBindTexture(GL_TEXTURE_2D, tex);
+        glDrawArrays(GL_TRIANGLES, 0, 3);
+    };
+
+    const std::vector<GLColor> greenData(kWidth * kHeight, GLColor::green);
+    const std::vector<GLColor> blueData(kWidth * kHeight, GLColor::blue);
+    const std::vector<GLColor> controlLevel1Data((kWidth / 2) * (kHeight / 2),
+                                                 GLColor(0x11, 0x22, 0x33, 255));
+    std::vector<GLubyte> rgData((kWidth / 2) * (kHeight / 2) * 2);
+    for (size_t k = 0; k < rgData.size(); k += 2)
+    {
+        rgData[k]     = 0x11;
+        rgData[k + 1] = 0x22;
+    }
+
+    // Warm up first-use allocations.
+    {
+        GLTexture warmupTex;
+        initTexParams(warmupTex);
+        const std::vector<GLColor> warmupData(8 * 8, GLColor(1, 2, 3, 255));
+        glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, 8, 8, 0, GL_RGBA, GL_UNSIGNED_BYTE,
+                     warmupData.data());
+        draw(warmupTex);
+        EXPECT_PIXEL_COLOR_EQ(0, 0, GLColor(1, 2, 3, 255));
+    }
+    glFinish();
+
+    std::vector<GLTexture> keep(kRounds * kFillerCount + kFillerCount);
+    size_t keepIndex = 0;
+
+    auto runRound = [&](bool sameFormatControl) {
+        GLTexture tex;
+        initTexParams(tex);
+        glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, kWidth, kHeight, 0, GL_RGBA, GL_UNSIGNED_BYTE,
+                     greenData.data());
+        if (sameFormatControl)
+        {
+            glTexImage2D(GL_TEXTURE_2D, 1, GL_RGBA8, kWidth / 2, kHeight / 2, 0, GL_RGBA,
+                         GL_UNSIGNED_BYTE, controlLevel1Data.data());
+        }
+        else
+        {
+            glTexImage2D(GL_TEXTURE_2D, 1, GL_RG8, kWidth / 2, kHeight / 2, 0, GL_RG,
+                         GL_UNSIGNED_BYTE, rgData.data());
+        }
+
+        // Step A: draw with base level 0.
+        draw(tex);
+        EXPECT_PIXEL_RECT_EQ(0, 0, kWidth, kHeight, GLColor::green);
+
+        // Step B: draw with base level 1.
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_BASE_LEVEL, 1);
+        draw(tex);
+        const GLColor expectedLevel1Color =
+            sameFormatControl ? GLColor(0x11, 0x22, 0x33, 255) : GLColor(0x11, 0x22, 0, 255);
+        EXPECT_PIXEL_RECT_EQ(0, 0, kWidth, kHeight, expectedLevel1Color);
+        glFinish();
+
+        // Occupy the memory the step-A image just gave back, so step C's new image gets a
+        // different sub-allocation.
+        for (size_t f = 0; f < kFillerCount; ++f)
+        {
+            GLTexture &filler = keep[keepIndex++];
+            initTexParams(filler);
+            glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, kWidth, kHeight, 0, GL_RGBA, GL_UNSIGNED_BYTE,
+                         blueData.data());
+            draw(filler);
+        }
+        glFinish();
+
+        // Step C: restore base level 0 and sample level 0.
+        glBindTexture(GL_TEXTURE_2D, tex);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_BASE_LEVEL, 0);
+        draw(tex);
+        EXPECT_PIXEL_RECT_EQ(0, 0, kWidth, kHeight, GLColor::green);
+
+        // Step D: read level 0 directly through an FBO attachment.
+        glBindFramebuffer(GL_FRAMEBUFFER, fbo2);
+        glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, tex, 0);
+        EXPECT_PIXEL_RECT_EQ(0, 0, kWidth, kHeight, GLColor::green);
+        glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, 0, 0);
+
+        EXPECT_GL_NO_ERROR();
+    };
+
+    for (size_t i = 0; i < kRounds; ++i)
+    {
+        runRound(false);
+    }
+    runRound(true);
+}
+
+class Texture2DBaseMaxTestES3WithFormatFallback : public Texture2DBaseMaxTestES3
+{};
+
+// Similar to BaseLevelRoundTripWithDifferentFormat, but the texture is made renderable while the
+// base level is at a level with a different format.  Level 0's format (RGBA4) switches to its
+// renderable fallback format (forced by ForceRenderableFallbackFormat), so level 0's data must be
+// preserved and converted to that format.
+TEST_P(Texture2DBaseMaxTestES3WithFormatFallback, BaseLevelRoundTripWithRenderableFallback)
+{
+    constexpr GLsizei kSize = 16;
+
+    ANGLE_GL_PROGRAM(program, essl1_shaders::vs::Texture2D(), essl1_shaders::fs::Texture2D());
+
+    GLTexture texture;
+    glBindTexture(GL_TEXTURE_2D, texture);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
+
+    // Level 0 is green RGBA4, level 1 is red RGBA8.
+    const std::vector<GLushort> level0Data(kSize * kSize, 0x0F0F);
+    glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA4, kSize, kSize, 0, GL_RGBA, GL_UNSIGNED_SHORT_4_4_4_4,
+                 level0Data.data());
+    const std::vector<GLColor> level1Data((kSize / 2) * (kSize / 2), GLColor::red);
+    glTexImage2D(GL_TEXTURE_2D, 1, GL_RGBA8, kSize / 2, kSize / 2, 0, GL_RGBA, GL_UNSIGNED_BYTE,
+                 level1Data.data());
+    ASSERT_GL_NO_ERROR();
+
+    // Sample level 0.  This allocates the image with RGBA4's non-renderable format.
+    drawQuad(program, essl1_shaders::PositionAttrib(), 0.5f);
+    EXPECT_PIXEL_RECT_EQ(0, 0, getWindowWidth(), getWindowHeight(), GLColor::green);
+
+    // Switch to level 1 and make the texture renderable by attaching it to a framebuffer.
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_BASE_LEVEL, 1);
+
+    GLFramebuffer fbo;
+    glBindFramebuffer(GL_FRAMEBUFFER, fbo);
+    glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, texture, 1);
+    EXPECT_GL_FRAMEBUFFER_COMPLETE(GL_FRAMEBUFFER);
+    EXPECT_PIXEL_RECT_EQ(0, 0, kSize / 2, kSize / 2, GLColor::red);
+    glBindFramebuffer(GL_FRAMEBUFFER, 0);
+
+    drawQuad(program, essl1_shaders::PositionAttrib(), 0.5f);
+    EXPECT_PIXEL_RECT_EQ(0, 0, getWindowWidth(), getWindowHeight(), GLColor::red);
+
+    // Switch back to level 0.  Its data must be intact.
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_BASE_LEVEL, 0);
+    drawQuad(program, essl1_shaders::PositionAttrib(), 0.5f);
+    EXPECT_PIXEL_RECT_EQ(0, 0, getWindowWidth(), getWindowHeight(), GLColor::green);
+    EXPECT_GL_NO_ERROR();
 }
 
 // Test that the following scenario works:
@@ -11470,6 +11823,1244 @@ TEST_P(Texture2DArrayTestES3, IncreaseLayersWithStagedUpdates)
     }
 }
 
+class Texture2DArrayIncreaseLayersTestES3 : public Texture2DArrayTestES3
+{};
+
+// Test that glGenerateMipmap replaces a level of a mutable array texture that was defined with
+// fewer layers than the base level. Layers are not filtered together, so each layer of a generated
+// level must have the color of the same layer of the base level.
+TEST_P(Texture2DArrayIncreaseLayersTestES3, GenerateMipmapIncreasesLayerCount)
+{
+    const std::array<GLColor, 4> kLayerColors = {GLColor::red, GLColor::green, GLColor::blue,
+                                                 GLColor::yellow};
+    std::vector<GLColor> level0Data(4 * 4 * kLayerColors.size());
+    for (size_t layer = 0; layer < kLayerColors.size(); ++layer)
+    {
+        std::fill_n(level0Data.begin() + layer * 16, 16, kLayerColors[layer]);
+    }
+    const std::vector<GLColor> kLevel1Data(2 * 2 * 2, GLColor::cyan);
+
+    // Leave all texture parameters at their defaults. Level 1 has half of the layers of level 0,
+    // and level 2 is not defined.
+    glActiveTexture(GL_TEXTURE0);
+    glBindTexture(GL_TEXTURE_2D_ARRAY, m2DArrayTexture);
+    glTexImage3D(GL_TEXTURE_2D_ARRAY, 0, GL_RGBA8, 4, 4, 4, 0, GL_RGBA, GL_UNSIGNED_BYTE,
+                 level0Data.data());
+    glTexImage3D(GL_TEXTURE_2D_ARRAY, 1, GL_RGBA8, 2, 2, 2, 0, GL_RGBA, GL_UNSIGNED_BYTE,
+                 kLevel1Data.data());
+    ASSERT_GL_NO_ERROR();
+
+    glGenerateMipmap(GL_TEXTURE_2D_ARRAY);
+    ASSERT_GL_NO_ERROR();
+
+    // The texture is now mipmap complete, so it can be sampled with the default mipmap filter.
+    glBindFramebuffer(GL_FRAMEBUFFER, mFramebuffer);
+    glViewport(0, 0, getWindowWidth(), getWindowHeight());
+    glUseProgram(mProgram);
+    glUniform1i(mTextureArrayLocation, 0);
+    for (size_t layer = 0; layer < kLayerColors.size(); ++layer)
+    {
+        glUniform1i(mTextureArraySliceUniformLocation, static_cast<GLint>(layer));
+        drawQuad(mProgram, "position", 0.5f);
+        ASSERT_GL_NO_ERROR();
+        EXPECT_PIXEL_RECT_EQ(0, 0, getWindowWidth(), getWindowHeight(), kLayerColors[layer]);
+    }
+
+    // All the levels must have the layers of level 0.
+    GLFramebuffer fbo;
+    glBindFramebuffer(GL_FRAMEBUFFER, fbo);
+    for (GLint level = 0; level <= 2; ++level)
+    {
+        const GLint levelSize = 4 >> level;
+        for (size_t layer = 0; layer < kLayerColors.size(); ++layer)
+        {
+            glFramebufferTextureLayer(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, m2DArrayTexture, level,
+                                      static_cast<GLint>(layer));
+            ASSERT_GL_NO_ERROR();
+            ASSERT_GL_FRAMEBUFFER_COMPLETE(GL_FRAMEBUFFER);
+            EXPECT_PIXEL_RECT_EQ(0, 0, levelSize, levelSize, kLayerColors[layer]);
+        }
+    }
+}
+
+// Test increasing the layer count of a level of a mutable 2D array texture with glTexImage3D.
+// http://crbug.com/568830342
+TEST_P(Texture2DArrayIncreaseLayersTestES3, TexImage3DLayerIncrease)
+{
+    constexpr GLsizei kSize       = 64;
+    constexpr GLsizei kLayers     = 4;
+    constexpr GLsizei kNewLayers  = 256;
+    constexpr GLint kNewLayerUsed = 200;
+
+    const std::vector<GLColor> kNewLayerData(kSize * kSize, GLColor::blue);
+
+    glActiveTexture(GL_TEXTURE0);
+    glBindTexture(GL_TEXTURE_2D_ARRAY, m2DArrayTexture);
+    glTexParameteri(GL_TEXTURE_2D_ARRAY, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
+    glTexParameteri(GL_TEXTURE_2D_ARRAY, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
+    glTexImage3D(GL_TEXTURE_2D_ARRAY, 0, GL_RGBA8, kSize, kSize, kLayers, 0, GL_RGBA,
+                 GL_UNSIGNED_BYTE, nullptr);
+    ASSERT_GL_NO_ERROR();
+
+    // Increase the layer count of level 0, and fill one of the new layers.
+    glTexImage3D(GL_TEXTURE_2D_ARRAY, 0, GL_RGBA8, kSize, kSize, kNewLayers, 0, GL_RGBA,
+                 GL_UNSIGNED_BYTE, nullptr);
+    glTexSubImage3D(GL_TEXTURE_2D_ARRAY, 0, 0, 0, kNewLayerUsed, kSize, kSize, 1, GL_RGBA,
+                    GL_UNSIGNED_BYTE, kNewLayerData.data());
+    ASSERT_GL_NO_ERROR();
+
+    glUseProgram(mProgram);
+    glUniform1i(mTextureArrayLocation, 0);
+    glUniform1i(mTextureArraySliceUniformLocation, kNewLayerUsed);
+    drawQuad(mProgram, "position", 0.5f);
+    EXPECT_PIXEL_RECT_EQ(0, 0, getWindowWidth(), getWindowHeight(), GLColor::blue);
+}
+
+// Test allocating storage with an increased layer count with glTexStorage3D for a mutable 2D array
+// texture with a defined level.  http://crbug.com/568831168
+TEST_P(Texture2DArrayIncreaseLayersTestES3, TexStorage3DLayerIncrease)
+{
+    constexpr GLsizei kSize      = 8;
+    constexpr GLsizei kNewLayers = 8;
+
+    const std::vector<GLColor> kLevel0Data(kSize * kSize, GLColor::red);
+    const std::vector<GLColor> kNewLevel0Data(kSize * kSize * kNewLayers, GLColor::blue);
+
+    glActiveTexture(GL_TEXTURE0);
+    glBindTexture(GL_TEXTURE_2D_ARRAY, m2DArrayTexture);
+    glTexParameteri(GL_TEXTURE_2D_ARRAY, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
+    glTexParameteri(GL_TEXTURE_2D_ARRAY, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
+    glTexImage3D(GL_TEXTURE_2D_ARRAY, 0, GL_RGBA8, kSize, kSize, 1, 0, GL_RGBA, GL_UNSIGNED_BYTE,
+                 kLevel0Data.data());
+    ASSERT_GL_NO_ERROR();
+
+    glUseProgram(mProgram);
+    glUniform1i(mTextureArrayLocation, 0);
+    glUniform1i(mTextureArraySliceUniformLocation, 0);
+    drawQuad(mProgram, "position", 0.5f);
+    ASSERT_GL_NO_ERROR();
+    EXPECT_PIXEL_RECT_EQ(0, 0, getWindowWidth(), getWindowHeight(), GLColor::red);
+
+    // Allocate storage with an increased layer count, and fill it.
+    glTexStorage3D(GL_TEXTURE_2D_ARRAY, 1, GL_RGBA8, kSize, kSize, kNewLayers);
+    glTexSubImage3D(GL_TEXTURE_2D_ARRAY, 0, 0, 0, 0, kSize, kSize, kNewLayers, GL_RGBA,
+                    GL_UNSIGNED_BYTE, kNewLevel0Data.data());
+    ASSERT_GL_NO_ERROR();
+
+    glUniform1i(mTextureArraySliceUniformLocation, kNewLayers - 1);
+    drawQuad(mProgram, "position", 0.5f);
+    ASSERT_GL_NO_ERROR();
+    EXPECT_PIXEL_RECT_EQ(0, 0, getWindowWidth(), getWindowHeight(), GLColor::blue);
+}
+
+// Test increasing the layer count of a level of a mutable compressed 2D array texture with
+// glCompressedTexImage3D.  http://crbug.com/577360527
+TEST_P(Texture2DArrayIncreaseLayersTestES3, CompressedTexImage3DLayerIncrease)
+{
+    constexpr GLsizei kSize       = 64;
+    constexpr GLsizei kLayers     = 4;
+    constexpr GLsizei kNewLayers  = 256;
+    constexpr GLint kNewLayerUsed = 200;
+
+    // ETC2_EAC RGBA8: 16 bytes per 4x4 block. Bytes 0..7 encode opaque alpha (255); bytes 8..15
+    // encode ETC2 RGB8 where 0xFF decodes to 255 and 0x00 decodes to 2.
+    constexpr uint8_t kRedBlock[16]  = {0xFF, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+                                        0xFF, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00};
+    constexpr uint8_t kBlueBlock[16] = {0xFF, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+                                        0x00, 0x00, 0xFF, 0x00, 0x00, 0x00, 0x00, 0x00};
+    constexpr GLColor kExpectedRed(255, 2, 2, 255);
+    constexpr GLColor kExpectedBlue(2, 2, 255, 255);
+
+    constexpr GLsizei kSliceBytes = (kSize / 4) * (kSize / 4) * 16;
+    std::vector<uint8_t> newLayerData(kSliceBytes);
+    FillWithCompressedBlock(newLayerData, kBlueBlock);
+
+    GLTexture tex;
+    glActiveTexture(GL_TEXTURE0);
+    glBindTexture(GL_TEXTURE_2D_ARRAY, tex);
+    glTexParameteri(GL_TEXTURE_2D_ARRAY, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
+    glTexParameteri(GL_TEXTURE_2D_ARRAY, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
+    glCompressedTexImage3D(GL_TEXTURE_2D_ARRAY, 0, GL_COMPRESSED_RGBA8_ETC2_EAC, kSize, kSize,
+                           kLayers, 0, kSliceBytes * kLayers, nullptr);
+    ASSERT_GL_NO_ERROR();
+
+    // Increase the layer count of level 0, and fill one of the new layers.
+    glCompressedTexImage3D(GL_TEXTURE_2D_ARRAY, 0, GL_COMPRESSED_RGBA8_ETC2_EAC, kSize, kSize,
+                           kNewLayers, 0, kSliceBytes * kNewLayers, nullptr);
+    glCompressedTexSubImage3D(GL_TEXTURE_2D_ARRAY, 0, 0, 0, kNewLayerUsed, kSize, kSize, 1,
+                              GL_COMPRESSED_RGBA8_ETC2_EAC, kSliceBytes, newLayerData.data());
+    ASSERT_GL_NO_ERROR();
+
+    glUseProgram(mProgram);
+    glUniform1i(mTextureArrayLocation, 0);
+    glUniform1i(mTextureArraySliceUniformLocation, kNewLayerUsed);
+    drawQuad(mProgram, "position", 0.5f);
+    EXPECT_PIXEL_RECT_EQ(0, 0, getWindowWidth(), getWindowHeight(), kExpectedBlue);
+
+    // Also test direct data upload across layer-count growth after drawing.
+    GLTexture drawnArrayTex;
+    glBindTexture(GL_TEXTURE_2D_ARRAY, drawnArrayTex);
+    glTexParameteri(GL_TEXTURE_2D_ARRAY, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
+    glTexParameteri(GL_TEXTURE_2D_ARRAY, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
+    std::vector<uint8_t> initialRed(16 * 16, 0);
+    FillWithCompressedBlock(initialRed, kRedBlock);
+    glCompressedTexImage3D(GL_TEXTURE_2D_ARRAY, 0, GL_COMPRESSED_RGBA8_ETC2_EAC, 16, 16, 1, 0,
+                           static_cast<GLsizei>(initialRed.size()), initialRed.data());
+    glUniform1i(mTextureArraySliceUniformLocation, 0);
+    drawQuad(mProgram, "position", 0.5f);
+    EXPECT_PIXEL_RECT_EQ(0, 0, getWindowWidth(), getWindowHeight(), kExpectedRed);
+
+    std::vector<uint8_t> grownBlue(16 * 16 * 8, 0);
+    FillWithCompressedBlock(grownBlue, kBlueBlock);
+    glCompressedTexImage3D(GL_TEXTURE_2D_ARRAY, 0, GL_COMPRESSED_RGBA8_ETC2_EAC, 16, 16, 8, 0,
+                           static_cast<GLsizei>(grownBlue.size()), grownBlue.data());
+    ASSERT_GL_NO_ERROR();
+    glUniform1i(mTextureArraySliceUniformLocation, 0);
+    drawQuad(mProgram, "position", 0.5f);
+    EXPECT_PIXEL_RECT_EQ(0, 0, getWindowWidth(), getWindowHeight(), kExpectedBlue);
+    glUniform1i(mTextureArraySliceUniformLocation, 7);
+    drawQuad(mProgram, "position", 0.5f);
+    EXPECT_PIXEL_RECT_EQ(0, 0, getWindowWidth(), getWindowHeight(), kExpectedBlue);
+}
+
+// Exercise the descending mip-level depth-increase respecification pattern from
+// conformance2/textures/misc/tex-3d-size-limit.html on a compressed 2D array texture, and verify
+// that all mip levels and layers have the expected contents.  http://crbug.com/577360527
+TEST_P(Texture2DArrayIncreaseLayersTestES3, CompressedDescendingMipRespecification)
+{
+    constexpr GLint kNumTestLevels  = 7;
+    constexpr GLsizei kMaxLevelSize = 1 << (kNumTestLevels - 1);
+    constexpr GLsizei kFinalLayers  = 32;
+
+    constexpr uint8_t kWhiteBlock[16] = {0xFF, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+                                         0xFF, 0xFF, 0xFF, 0x00, 0x00, 0x00, 0x00, 0x00};
+    constexpr std::array<std::array<uint8_t, 16>, 6> kPaletteBlocks = {{
+        {0xFF, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0xFF, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+         0x00},
+        {0xFF, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0xFF, 0x00, 0x00, 0x00, 0x00, 0x00,
+         0x00},
+        {0xFF, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0xFF, 0x00, 0x00, 0x00, 0x00,
+         0x00},
+        {0xFF, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0xFF, 0xFF, 0x00, 0x00, 0x00, 0x00, 0x00,
+         0x00},
+        {0xFF, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0xFF, 0xFF, 0x00, 0x00, 0x00, 0x00,
+         0x00},
+        {0xFF, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0xFF, 0x00, 0xFF, 0x00, 0x00, 0x00, 0x00,
+         0x00},
+    }};
+    constexpr std::array<GLColor, 6> kPaletteColors                 = {
+        GLColor(255, 2, 2, 255),   GLColor(2, 255, 2, 255),   GLColor(2, 2, 255, 255),
+        GLColor(255, 255, 2, 255), GLColor(2, 255, 255, 255), GLColor(255, 2, 255, 255),
+    };
+
+    GLTexture mipGrowTex;
+    glActiveTexture(GL_TEXTURE0);
+    glBindTexture(GL_TEXTURE_2D_ARRAY, mipGrowTex);
+    glCompressedTexImage3D(GL_TEXTURE_2D_ARRAY, kNumTestLevels - 1, GL_COMPRESSED_RGBA8_ETC2_EAC, 1,
+                           1, 1, 0, 16, kWhiteBlock);
+    ASSERT_GL_NO_ERROR();
+
+    for (GLint i = 0; i < kNumTestLevels; ++i)
+    {
+        const GLint level        = kNumTestLevels - i - 1;
+        const GLsizei size       = 1 << i;
+        const size_t blocksPer1D = static_cast<size_t>((size + 3) / 4);
+        std::vector<uint8_t> singleLayerWhite(blocksPer1D * 16);
+        FillWithCompressedBlock(singleLayerWhite, kWhiteBlock);
+
+        glCompressedTexImage3D(GL_TEXTURE_2D_ARRAY, level, GL_COMPRESSED_RGBA8_ETC2_EAC, size, 1, 1,
+                               0, static_cast<GLsizei>(singleLayerWhite.size()),
+                               singleLayerWhite.data());
+        ASSERT_GL_NO_ERROR();
+        glCompressedTexImage3D(GL_TEXTURE_2D_ARRAY, level, GL_COMPRESSED_RGBA8_ETC2_EAC, 1, size, 1,
+                               0, static_cast<GLsizei>(singleLayerWhite.size()),
+                               singleLayerWhite.data());
+        ASSERT_GL_NO_ERROR();
+
+        const size_t sliceBytes = blocksPer1D * blocksPer1D * 16;
+        std::vector<uint8_t> levelData(sliceBytes * kFinalLayers);
+        for (GLsizei layer = 0; layer < kFinalLayers; ++layer)
+        {
+            const size_t paletteIdx = static_cast<size_t>(level + layer) % kPaletteBlocks.size();
+            FillWithCompressedBlock(Span(levelData).subspan(layer * sliceBytes, sliceBytes),
+                                    kPaletteBlocks[paletteIdx]);
+        }
+        glCompressedTexImage3D(GL_TEXTURE_2D_ARRAY, level, GL_COMPRESSED_RGBA8_ETC2_EAC, size, size,
+                               kFinalLayers, 0, static_cast<GLsizei>(levelData.size()),
+                               levelData.data());
+        ASSERT_GL_NO_ERROR();
+    }
+
+    glTexParameteri(GL_TEXTURE_2D_ARRAY, GL_TEXTURE_MIN_FILTER, GL_NEAREST_MIPMAP_NEAREST);
+    glTexParameteri(GL_TEXTURE_2D_ARRAY, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
+    glBindFramebuffer(GL_FRAMEBUFFER, mFramebuffer);
+    glUseProgram(mProgram);
+    glUniform1i(mTextureArrayLocation, 0);
+
+    constexpr std::array<GLsizei, 3> kTestLayers = {0, kFinalLayers / 2 - 1, kFinalLayers - 1};
+    for (GLint level = 0; level < kNumTestLevels; ++level)
+    {
+        const GLsizei size = kMaxLevelSize >> level;
+        glViewport(0, 0, size, size);
+        for (GLsizei layer : kTestLayers)
+        {
+            SCOPED_TRACE(testing::Message() << "level " << level << ", layer " << layer);
+            const size_t paletteIdx = static_cast<size_t>(level + layer) % kPaletteColors.size();
+            glUniform1i(mTextureArraySliceUniformLocation, layer);
+            drawQuad(mProgram, "position", 0.5f);
+            ASSERT_GL_NO_ERROR();
+            EXPECT_PIXEL_RECT_EQ(0, 0, size, size, kPaletteColors[paletteIdx]);
+        }
+    }
+    glViewport(0, 0, getWindowWidth(), getWindowHeight());
+}
+
+// Test that increasing the layer count of each level of a mutable compressed 2D array texture, one
+// level at a time, preserves the contents of the other levels, including levels smaller than a
+// compressed block.  http://crbug.com/577360527
+TEST_P(Texture2DArrayIncreaseLayersTestES3, CompressedPreservesOtherLevels)
+{
+    constexpr GLint kLevelCount        = 4;
+    constexpr GLsizei kLevel0Size      = 8;
+    constexpr GLsizei kInitialLayers   = 1;
+    constexpr GLsizei kIncreasedLayers = 2;
+
+    // ETC2 RGB8 uses 8 bytes per 4x4 block. With the other bytes zero, the first three bytes of a
+    // block select its red, green, and blue channels: 0xFF decodes to 255 and 0x00 decodes to 2.
+    const std::array<GLColor, kLevelCount> kInitialColors = {
+        GLColor(255, 2, 2, 255), GLColor(2, 255, 2, 255), GLColor(2, 2, 255, 255),
+        GLColor(255, 255, 255, 255)};
+    const std::array<GLColor, kLevelCount> kIncreasedColors = {
+        GLColor(2, 255, 255, 255), GLColor(255, 2, 255, 255), GLColor(255, 255, 2, 255),
+        GLColor(2, 2, 2, 255)};
+
+    auto defineLevel = [](GLint level, GLsizei layers, const GLColor &color) {
+        const GLsizei size      = kLevel0Size >> level;
+        const size_t blockCount = static_cast<size_t>((size + 3) / 4) * ((size + 3) / 4) * layers;
+        std::vector<uint8_t> data(blockCount * 8, 0);
+        for (size_t block = 0; block < blockCount; ++block)
+        {
+            data[block * 8 + 0] = color.R == 255 ? 0xFF : 0x00;
+            data[block * 8 + 1] = color.G == 255 ? 0xFF : 0x00;
+            data[block * 8 + 2] = color.B == 255 ? 0xFF : 0x00;
+        }
+        glCompressedTexImage3D(GL_TEXTURE_2D_ARRAY, level, GL_COMPRESSED_RGB8_ETC2, size, size,
+                               layers, 0, static_cast<GLsizei>(data.size()), data.data());
+        EXPECT_GL_NO_ERROR();
+    };
+
+    auto verifyLevel = [this](GLint level, GLsizei layers, const GLColor &color) {
+        glTexParameteri(GL_TEXTURE_2D_ARRAY, GL_TEXTURE_BASE_LEVEL, level);
+        glTexParameteri(GL_TEXTURE_2D_ARRAY, GL_TEXTURE_MAX_LEVEL, level);
+        for (GLsizei layer = 0; layer < layers; ++layer)
+        {
+            SCOPED_TRACE(testing::Message() << "level " << level << ", layer " << layer);
+            glUniform1i(mTextureArraySliceUniformLocation, layer);
+            drawQuad(mProgram, "position", 0.5f);
+            EXPECT_GL_NO_ERROR();
+            EXPECT_PIXEL_RECT_EQ(0, 0, getWindowWidth(), getWindowHeight(), color);
+        }
+    };
+
+    GLTexture tex;
+    glActiveTexture(GL_TEXTURE0);
+    glBindTexture(GL_TEXTURE_2D_ARRAY, tex);
+    glTexParameteri(GL_TEXTURE_2D_ARRAY, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
+    glTexParameteri(GL_TEXTURE_2D_ARRAY, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
+    glUseProgram(mProgram);
+    glUniform1i(mTextureArrayLocation, 0);
+
+    for (GLint level = 0; level < kLevelCount; ++level)
+    {
+        defineLevel(level, kInitialLayers, kInitialColors[level]);
+    }
+    for (GLint level = 0; level < kLevelCount; ++level)
+    {
+        verifyLevel(level, kInitialLayers, kInitialColors[level]);
+    }
+
+    // Level 0 is redefined last, so it must keep its initial contents until then.
+    for (GLint level = kLevelCount - 1; level >= 0; --level)
+    {
+        defineLevel(level, kIncreasedLayers, kIncreasedColors[level]);
+        if (level > 0)
+        {
+            verifyLevel(0, kInitialLayers, kInitialColors[0]);
+        }
+    }
+
+    // Levels redefined earlier must have kept their new contents while later ones were redefined.
+    for (GLint level = 0; level < kLevelCount; ++level)
+    {
+        verifyLevel(level, kIncreasedLayers, kIncreasedColors[level]);
+    }
+}
+
+// Test allocating compressed storage with an increased layer count with glTexStorage3D for a
+// mutable 2D array texture with a defined compressed level.  http://crbug.com/577360527
+TEST_P(Texture2DArrayIncreaseLayersTestES3, CompressedTexStorage3DLayerIncrease)
+{
+    constexpr GLsizei kSize      = 8;
+    constexpr GLsizei kNewLayers = 8;
+
+    constexpr uint8_t kRedBlock[8]  = {0xFF, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00};
+    constexpr uint8_t kBlueBlock[8] = {0x00, 0x00, 0xFF, 0x00, 0x00, 0x00, 0x00, 0x00};
+    constexpr GLColor kExpectedRed(255, 2, 2, 255);
+    constexpr GLColor kExpectedBlue(2, 2, 255, 255);
+
+    constexpr GLsizei kSliceBytes = (kSize / 4) * (kSize / 4) * 8;
+    std::vector<uint8_t> level0Data(kSliceBytes);
+    FillWithCompressedBlock(level0Data, kRedBlock);
+    std::vector<uint8_t> newLevel0Data(kSliceBytes * kNewLayers);
+    FillWithCompressedBlock(newLevel0Data, kBlueBlock);
+
+    GLTexture tex;
+    glActiveTexture(GL_TEXTURE0);
+    glBindTexture(GL_TEXTURE_2D_ARRAY, tex);
+    glTexParameteri(GL_TEXTURE_2D_ARRAY, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
+    glTexParameteri(GL_TEXTURE_2D_ARRAY, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
+    glCompressedTexImage3D(GL_TEXTURE_2D_ARRAY, 0, GL_COMPRESSED_RGB8_ETC2, kSize, kSize, 1, 0,
+                           kSliceBytes, level0Data.data());
+    ASSERT_GL_NO_ERROR();
+
+    glUseProgram(mProgram);
+    glUniform1i(mTextureArrayLocation, 0);
+    glUniform1i(mTextureArraySliceUniformLocation, 0);
+    drawQuad(mProgram, "position", 0.5f);
+    ASSERT_GL_NO_ERROR();
+    EXPECT_PIXEL_RECT_EQ(0, 0, getWindowWidth(), getWindowHeight(), kExpectedRed);
+
+    // Allocate storage with an increased layer count, and fill it.
+    glTexStorage3D(GL_TEXTURE_2D_ARRAY, 1, GL_COMPRESSED_RGB8_ETC2, kSize, kSize, kNewLayers);
+    glCompressedTexSubImage3D(GL_TEXTURE_2D_ARRAY, 0, 0, 0, 0, kSize, kSize, kNewLayers,
+                              GL_COMPRESSED_RGB8_ETC2, kSliceBytes * kNewLayers,
+                              newLevel0Data.data());
+    ASSERT_GL_NO_ERROR();
+
+    glUniform1i(mTextureArraySliceUniformLocation, kNewLayers - 1);
+    drawQuad(mProgram, "position", 0.5f);
+    ASSERT_GL_NO_ERROR();
+    EXPECT_PIXEL_RECT_EQ(0, 0, getWindowWidth(), getWindowHeight(), kExpectedBlue);
+}
+
+// Test zero-extent compressed levels and pixel unpack buffer uploads when increasing the layer
+// count of a mutable compressed 2D array texture.  http://crbug.com/577360527
+TEST_P(Texture2DArrayIncreaseLayersTestES3, CompressedZeroExtentAndPixelUnpackBuffer)
+{
+    constexpr GLColor kETC2Red(255, 2, 2, 255);
+    constexpr GLColor kETC2Green(2, 255, 2, 255);
+    constexpr GLColor kETC2Blue(2, 2, 255, 255);
+    constexpr GLColor kETC2Cyan(2, 255, 255, 255);
+
+    auto makeETC2RGB8Data = [](GLsizei width, GLsizei height, GLsizei layers,
+                               const GLColor &color) {
+        const size_t blockCount =
+            static_cast<size_t>((width + 3) / 4) * ((height + 3) / 4) * layers;
+        std::vector<uint8_t> data(blockCount * 8, 0);
+        for (size_t block = 0; block < blockCount; ++block)
+        {
+            data[block * 8 + 0] = color.R == 255 ? 0xFF : 0x00;
+            data[block * 8 + 1] = color.G == 255 ? 0xFF : 0x00;
+            data[block * 8 + 2] = color.B == 255 ? 0xFF : 0x00;
+        }
+        return data;
+    };
+
+    auto verifyLevel = [this](GLuint tex, GLint level, GLsizei layers, const GLColor &color) {
+        glBindTexture(GL_TEXTURE_2D_ARRAY, tex);
+        glTexParameteri(GL_TEXTURE_2D_ARRAY, GL_TEXTURE_BASE_LEVEL, level);
+        glTexParameteri(GL_TEXTURE_2D_ARRAY, GL_TEXTURE_MAX_LEVEL, level);
+        for (GLsizei layer = 0; layer < layers; ++layer)
+        {
+            SCOPED_TRACE(testing::Message() << "level " << level << ", layer " << layer);
+            glUniform1i(mTextureArraySliceUniformLocation, layer);
+            drawQuad(mProgram, "position", 0.5f);
+            ASSERT_GL_NO_ERROR();
+            EXPECT_PIXEL_RECT_EQ(0, 0, getWindowWidth(), getWindowHeight(), color);
+        }
+    };
+
+    glActiveTexture(GL_TEXTURE0);
+    glUseProgram(mProgram);
+    glUniform1i(mTextureArrayLocation, 0);
+
+    // 1. Redefine level 0 from zero width, zero height, or zero depth to a larger layer count while
+    // preserving non-empty compressed level 1.
+    constexpr std::array<std::array<GLsizei, 3>, 4> kZeroExtentCases = {{
+        {8, 0, 2},
+        {0, 8, 2},
+        {0, 0, 2},
+        {8, 8, 0},
+    }};
+    const std::vector<uint8_t> level1Green = makeETC2RGB8Data(4, 4, 2, kETC2Green);
+    const std::vector<uint8_t> level0Blue  = makeETC2RGB8Data(8, 8, 4, kETC2Blue);
+
+    for (const auto &zeroCase : kZeroExtentCases)
+    {
+        GLTexture tex;
+        glBindTexture(GL_TEXTURE_2D_ARRAY, tex);
+        glTexParameteri(GL_TEXTURE_2D_ARRAY, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
+        glTexParameteri(GL_TEXTURE_2D_ARRAY, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
+        glCompressedTexImage3D(GL_TEXTURE_2D_ARRAY, 0, GL_COMPRESSED_RGB8_ETC2, zeroCase[0],
+                               zeroCase[1], zeroCase[2], 0, 0, nullptr);
+        glCompressedTexImage3D(GL_TEXTURE_2D_ARRAY, 1, GL_COMPRESSED_RGB8_ETC2, 4, 4, 2, 0,
+                               static_cast<GLsizei>(level1Green.size()), level1Green.data());
+        ASSERT_GL_NO_ERROR();
+
+        glCompressedTexImage3D(GL_TEXTURE_2D_ARRAY, 0, GL_COMPRESSED_RGB8_ETC2, 8, 8, 4, 0,
+                               static_cast<GLsizei>(level0Blue.size()), level0Blue.data());
+        ASSERT_GL_NO_ERROR();
+
+        verifyLevel(tex, 0, 4, kETC2Blue);
+        verifyLevel(tex, 1, 2, kETC2Green);
+    }
+
+    // 2. Increase layer count when other levels are zero-extent compressed levels, and also test
+    // redefining a level into a zero-extent level with a larger layer count while a PBO is bound.
+    {
+        GLTexture tex;
+        glBindTexture(GL_TEXTURE_2D_ARRAY, tex);
+        glTexParameteri(GL_TEXTURE_2D_ARRAY, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
+        glTexParameteri(GL_TEXTURE_2D_ARRAY, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
+        const std::vector<uint8_t> level0Red1Layer = makeETC2RGB8Data(8, 8, 1, kETC2Red);
+        glCompressedTexImage3D(GL_TEXTURE_2D_ARRAY, 0, GL_COMPRESSED_RGB8_ETC2, 8, 8, 1, 0,
+                               static_cast<GLsizei>(level0Red1Layer.size()),
+                               level0Red1Layer.data());
+        glCompressedTexImage3D(GL_TEXTURE_2D_ARRAY, 1, GL_COMPRESSED_RGB8_ETC2, 4, 4, 0, 0, 0,
+                               nullptr);
+        glCompressedTexImage3D(GL_TEXTURE_2D_ARRAY, 2, GL_COMPRESSED_RGB8_ETC2, 0, 0, 1, 0, 0,
+                               nullptr);
+        ASSERT_GL_NO_ERROR();
+
+        glCompressedTexImage3D(GL_TEXTURE_2D_ARRAY, 0, GL_COMPRESSED_RGB8_ETC2, 8, 8, 4, 0,
+                               static_cast<GLsizei>(level0Blue.size()), level0Blue.data());
+        ASSERT_GL_NO_ERROR();
+        verifyLevel(tex, 0, 4, kETC2Blue);
+
+        GLBuffer pbo;
+        glBindBuffer(GL_PIXEL_UNPACK_BUFFER, pbo);
+        glBufferData(GL_PIXEL_UNPACK_BUFFER, 16, nullptr, GL_STATIC_DRAW);
+        glCompressedTexImage3D(GL_TEXTURE_2D_ARRAY, 1, GL_COMPRESSED_RGB8_ETC2, 0, 4, 4, 0, 0,
+                               nullptr);
+        ASSERT_GL_NO_ERROR();
+        glBindBuffer(GL_PIXEL_UNPACK_BUFFER, 0);
+        verifyLevel(tex, 0, 4, kETC2Blue);
+    }
+
+    // 3. Increase layer count of level 1 from a pixel unpack buffer that is smaller than preserved
+    // compressed level 0, using a non-zero PBO offset.
+    {
+        GLTexture tex;
+        glBindTexture(GL_TEXTURE_2D_ARRAY, tex);
+        glTexParameteri(GL_TEXTURE_2D_ARRAY, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
+        glTexParameteri(GL_TEXTURE_2D_ARRAY, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
+        const std::vector<uint8_t> level0Red   = makeETC2RGB8Data(8, 8, 2, kETC2Red);
+        const std::vector<uint8_t> level1Init  = makeETC2RGB8Data(4, 4, 1, kETC2Green);
+        const std::vector<uint8_t> level1Grown = makeETC2RGB8Data(4, 4, 4, kETC2Cyan);
+        glCompressedTexImage3D(GL_TEXTURE_2D_ARRAY, 0, GL_COMPRESSED_RGB8_ETC2, 8, 8, 2, 0,
+                               static_cast<GLsizei>(level0Red.size()), level0Red.data());
+        glCompressedTexImage3D(GL_TEXTURE_2D_ARRAY, 1, GL_COMPRESSED_RGB8_ETC2, 4, 4, 1, 0,
+                               static_cast<GLsizei>(level1Init.size()), level1Init.data());
+        ASSERT_GL_NO_ERROR();
+
+        constexpr size_t kPboOffset = 16;
+        std::vector<uint8_t> pboBytes(kPboOffset + level1Grown.size(), 0);
+        std::copy(level1Grown.begin(), level1Grown.end(), pboBytes.begin() + kPboOffset);
+        ASSERT_LT(pboBytes.size(), level0Red.size());
+
+        GLBuffer unpackBuffer;
+        glBindBuffer(GL_PIXEL_UNPACK_BUFFER, unpackBuffer);
+        glBufferData(GL_PIXEL_UNPACK_BUFFER, pboBytes.size(), pboBytes.data(), GL_STATIC_DRAW);
+        glCompressedTexImage3D(GL_TEXTURE_2D_ARRAY, 1, GL_COMPRESSED_RGB8_ETC2, 4, 4, 4, 0,
+                               static_cast<GLsizei>(level1Grown.size()),
+                               reinterpret_cast<const void *>(kPboOffset));
+        ASSERT_GL_NO_ERROR();
+        glBindBuffer(GL_PIXEL_UNPACK_BUFFER, 0);
+
+        verifyLevel(tex, 0, 2, kETC2Red);
+        verifyLevel(tex, 1, 4, kETC2Cyan);
+    }
+}
+
+// Test restoring default sampler and base/max level state after compressed texture recreation, and
+// increasing layers on a compressed texture bound to multiple texture units.
+// http://crbug.com/577360527
+TEST_P(Texture2DArrayIncreaseLayersTestES3, CompressedDefaultStateAndMultipleTextureUnits)
+{
+    constexpr GLColor kETC2Red(255, 2, 2, 255);
+    constexpr GLColor kETC2Green(2, 255, 2, 255);
+    constexpr GLColor kETC2Blue(2, 2, 255, 255);
+    constexpr GLColor kETC2Yellow(255, 255, 2, 255);
+
+    auto makeETC2RGB8Data = [](GLsizei size, GLsizei layers, const GLColor &color) {
+        const size_t blockCount = static_cast<size_t>((size + 3) / 4) * ((size + 3) / 4) * layers;
+        std::vector<uint8_t> data(blockCount * 8, 0);
+        for (size_t block = 0; block < blockCount; ++block)
+        {
+            data[block * 8 + 0] = color.R == 255 ? 0xFF : 0x00;
+            data[block * 8 + 1] = color.G == 255 ? 0xFF : 0x00;
+            data[block * 8 + 2] = color.B == 255 ? 0xFF : 0x00;
+        }
+        return data;
+    };
+
+    glUseProgram(mProgram);
+
+    // 1. Leave all texture parameters at their defaults (GL_NEAREST_MIPMAP_LINEAR, BASE_LEVEL = 0,
+    // MAX_LEVEL = 1000). Increasing level 1's layer count completes the compressed mip chain.
+    {
+        const std::vector<uint8_t> level0Red    = makeETC2RGB8Data(4, 2, kETC2Red);
+        const std::vector<uint8_t> level1Green  = makeETC2RGB8Data(2, 1, kETC2Green);
+        const std::vector<uint8_t> level2Blue   = makeETC2RGB8Data(1, 2, kETC2Blue);
+        const std::vector<uint8_t> level1Yellow = makeETC2RGB8Data(2, 2, kETC2Yellow);
+
+        GLTexture defaultStateTex;
+        glActiveTexture(GL_TEXTURE0);
+        glBindTexture(GL_TEXTURE_2D_ARRAY, defaultStateTex);
+        glCompressedTexImage3D(GL_TEXTURE_2D_ARRAY, 0, GL_COMPRESSED_RGB8_ETC2, 4, 4, 2, 0,
+                               static_cast<GLsizei>(level0Red.size()), level0Red.data());
+        glCompressedTexImage3D(GL_TEXTURE_2D_ARRAY, 1, GL_COMPRESSED_RGB8_ETC2, 2, 2, 1, 0,
+                               static_cast<GLsizei>(level1Green.size()), level1Green.data());
+        glCompressedTexImage3D(GL_TEXTURE_2D_ARRAY, 2, GL_COMPRESSED_RGB8_ETC2, 1, 1, 2, 0,
+                               static_cast<GLsizei>(level2Blue.size()), level2Blue.data());
+        ASSERT_GL_NO_ERROR();
+
+        glCompressedTexImage3D(GL_TEXTURE_2D_ARRAY, 1, GL_COMPRESSED_RGB8_ETC2, 2, 2, 2, 0,
+                               static_cast<GLsizei>(level1Yellow.size()), level1Yellow.data());
+        ASSERT_GL_NO_ERROR();
+
+        glUniform1i(mTextureArrayLocation, 0);
+        for (GLint layer = 0; layer < 2; ++layer)
+        {
+            SCOPED_TRACE(testing::Message() << "layer " << layer);
+            glUniform1i(mTextureArraySliceUniformLocation, layer);
+            glViewport(0, 0, getWindowWidth(), getWindowHeight());
+            drawQuad(mProgram, "position", 0.5f);
+            ASSERT_GL_NO_ERROR();
+            EXPECT_PIXEL_RECT_EQ(0, 0, getWindowWidth(), getWindowHeight(), kETC2Red);
+
+            // Minify to levels 1 (2x2) and 2 (1x1) to verify that default
+            // GL_NEAREST_MIPMAP_LINEAR filtering was restored and preserved level 2 was copied.
+            glViewport(0, 0, 2, 2);
+            drawQuad(mProgram, "position", 0.5f);
+            ASSERT_GL_NO_ERROR();
+            EXPECT_PIXEL_RECT_EQ(0, 0, 2, 2, kETC2Yellow);
+
+            glViewport(0, 0, 1, 1);
+            drawQuad(mProgram, "position", 0.5f);
+            ASSERT_GL_NO_ERROR();
+            EXPECT_PIXEL_RECT_EQ(0, 0, 1, 1, kETC2Blue);
+        }
+        glViewport(0, 0, getWindowWidth(), getWindowHeight());
+    }
+
+    // 2. Bind a compressed array texture to both GL_TEXTURE0 and GL_TEXTURE1, sample from both,
+    // then increase its layer count while GL_TEXTURE1 is active and sample from both again.
+    {
+        const std::vector<uint8_t> level0Red  = makeETC2RGB8Data(4, 2, kETC2Red);
+        const std::vector<uint8_t> level0Blue = makeETC2RGB8Data(4, 4, kETC2Blue);
+
+        GLTexture multiUnitTex;
+        glActiveTexture(GL_TEXTURE0);
+        glBindTexture(GL_TEXTURE_2D_ARRAY, multiUnitTex);
+        glTexParameteri(GL_TEXTURE_2D_ARRAY, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
+        glTexParameteri(GL_TEXTURE_2D_ARRAY, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
+        glCompressedTexImage3D(GL_TEXTURE_2D_ARRAY, 0, GL_COMPRESSED_RGB8_ETC2, 4, 4, 2, 0,
+                               static_cast<GLsizei>(level0Red.size()), level0Red.data());
+        glActiveTexture(GL_TEXTURE1);
+        glBindTexture(GL_TEXTURE_2D_ARRAY, multiUnitTex);
+        ASSERT_GL_NO_ERROR();
+
+        glUniform1i(mTextureArraySliceUniformLocation, 1);
+        for (GLint unit : {0, 1})
+        {
+            glUniform1i(mTextureArrayLocation, unit);
+            drawQuad(mProgram, "position", 0.5f);
+            ASSERT_GL_NO_ERROR();
+            EXPECT_PIXEL_RECT_EQ(0, 0, getWindowWidth(), getWindowHeight(), kETC2Red);
+        }
+
+        // GL_TEXTURE1 is active; deleting the old native texture inside recreate must rebind the
+        // new native texture on the active unit before glCompressedTexSubImage3D uploads data.
+        glCompressedTexImage3D(GL_TEXTURE_2D_ARRAY, 0, GL_COMPRESSED_RGB8_ETC2, 4, 4, 4, 0,
+                               static_cast<GLsizei>(level0Blue.size()), level0Blue.data());
+        ASSERT_GL_NO_ERROR();
+
+        glUniform1i(mTextureArraySliceUniformLocation, 3);
+        for (GLint unit : {0, 1})
+        {
+            glUniform1i(mTextureArrayLocation, unit);
+            drawQuad(mProgram, "position", 0.5f);
+            ASSERT_GL_NO_ERROR();
+            EXPECT_PIXEL_RECT_EQ(0, 0, getWindowWidth(), getWindowHeight(), kETC2Blue);
+        }
+
+        glBindTexture(GL_TEXTURE_2D_ARRAY, 0);
+        glActiveTexture(GL_TEXTURE0);
+    }
+}
+
+// Test increasing layer counts when compressed and uncompressed mip levels coexist in the same
+// mutable 2D array texture, via both glTexImage3D and glCompressedTexImage3D.
+// http://crbug.com/577360527
+TEST_P(Texture2DArrayIncreaseLayersTestES3, MixedCompressedAndUncompressedLevels)
+{
+    constexpr GLColor kETC2Red(255, 2, 2, 255);
+    constexpr GLColor kETC2Yellow(255, 255, 2, 255);
+    constexpr GLColor kETC2Cyan(2, 255, 255, 255);
+
+    auto makeETC2RGB8Data = [](GLsizei size, GLsizei layers, const GLColor &color) {
+        const size_t blockCount = static_cast<size_t>((size + 3) / 4) * ((size + 3) / 4) * layers;
+        std::vector<uint8_t> data(blockCount * 8, 0);
+        for (size_t block = 0; block < blockCount; ++block)
+        {
+            data[block * 8 + 0] = color.R == 255 ? 0xFF : 0x00;
+            data[block * 8 + 1] = color.G == 255 ? 0xFF : 0x00;
+            data[block * 8 + 2] = color.B == 255 ? 0xFF : 0x00;
+        }
+        return data;
+    };
+
+    auto verifyBySampling = [this](GLuint tex, GLint level, GLsizei layers, const GLColor &color) {
+        glBindFramebuffer(GL_FRAMEBUFFER, mFramebuffer);
+        glViewport(0, 0, getWindowWidth(), getWindowHeight());
+        glBindTexture(GL_TEXTURE_2D_ARRAY, tex);
+        glTexParameteri(GL_TEXTURE_2D_ARRAY, GL_TEXTURE_BASE_LEVEL, level);
+        glTexParameteri(GL_TEXTURE_2D_ARRAY, GL_TEXTURE_MAX_LEVEL, level);
+        for (GLsizei layer = 0; layer < layers; ++layer)
+        {
+            glUniform1i(mTextureArraySliceUniformLocation, layer);
+            drawQuad(mProgram, "position", 0.5f);
+            ASSERT_GL_NO_ERROR();
+            EXPECT_PIXEL_RECT_EQ(0, 0, getWindowWidth(), getWindowHeight(), color);
+        }
+    };
+
+    glActiveTexture(GL_TEXTURE0);
+    glUseProgram(mProgram);
+    glUniform1i(mTextureArrayLocation, 0);
+
+    // 1. glTexImage3D increases an uncompressed level while compressed levels (including a
+    // sub-block level) are preserved.
+    {
+        const std::vector<uint8_t> level0Red    = makeETC2RGB8Data(8, 2, kETC2Red);
+        const std::vector<GLColor> level1Green  = std::vector<GLColor>(4 * 4 * 1, GLColor::green);
+        const std::vector<uint8_t> level2Yellow = makeETC2RGB8Data(2, 2, kETC2Yellow);
+        const std::vector<GLColor> level1Blue   = std::vector<GLColor>(4 * 4 * 2, GLColor::blue);
+
+        GLTexture tex;
+        glBindTexture(GL_TEXTURE_2D_ARRAY, tex);
+        glTexParameteri(GL_TEXTURE_2D_ARRAY, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
+        glTexParameteri(GL_TEXTURE_2D_ARRAY, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
+        glCompressedTexImage3D(GL_TEXTURE_2D_ARRAY, 0, GL_COMPRESSED_RGB8_ETC2, 8, 8, 2, 0,
+                               static_cast<GLsizei>(level0Red.size()), level0Red.data());
+        glTexImage3D(GL_TEXTURE_2D_ARRAY, 1, GL_RGBA8, 4, 4, 1, 0, GL_RGBA, GL_UNSIGNED_BYTE,
+                     level1Green.data());
+        glCompressedTexImage3D(GL_TEXTURE_2D_ARRAY, 2, GL_COMPRESSED_RGB8_ETC2, 2, 2, 2, 0,
+                               static_cast<GLsizei>(level2Yellow.size()), level2Yellow.data());
+        ASSERT_GL_NO_ERROR();
+
+        glTexImage3D(GL_TEXTURE_2D_ARRAY, 1, GL_RGBA8, 4, 4, 2, 0, GL_RGBA, GL_UNSIGNED_BYTE,
+                     level1Blue.data());
+        ASSERT_GL_NO_ERROR();
+
+        verifyBySampling(tex, 0, 2, kETC2Red);
+        verifyBySampling(tex, 1, 2, GLColor::blue);
+        verifyBySampling(tex, 2, 2, kETC2Yellow);
+    }
+
+    // 2. glCompressedTexImage3D increases a compressed level while an uncompressed level is
+    // preserved.
+    {
+        const std::vector<uint8_t> level0Red   = makeETC2RGB8Data(8, 1, kETC2Red);
+        const std::vector<GLColor> level1Green = std::vector<GLColor>(4 * 4 * 2, GLColor::green);
+        const std::vector<uint8_t> level0Cyan  = makeETC2RGB8Data(8, 4, kETC2Cyan);
+
+        GLTexture tex;
+        glBindTexture(GL_TEXTURE_2D_ARRAY, tex);
+        glTexParameteri(GL_TEXTURE_2D_ARRAY, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
+        glTexParameteri(GL_TEXTURE_2D_ARRAY, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
+        glCompressedTexImage3D(GL_TEXTURE_2D_ARRAY, 0, GL_COMPRESSED_RGB8_ETC2, 8, 8, 1, 0,
+                               static_cast<GLsizei>(level0Red.size()), level0Red.data());
+        glTexImage3D(GL_TEXTURE_2D_ARRAY, 1, GL_RGBA8, 4, 4, 2, 0, GL_RGBA, GL_UNSIGNED_BYTE,
+                     level1Green.data());
+        ASSERT_GL_NO_ERROR();
+
+        glCompressedTexImage3D(GL_TEXTURE_2D_ARRAY, 0, GL_COMPRESSED_RGB8_ETC2, 8, 8, 4, 0,
+                               static_cast<GLsizei>(level0Cyan.size()), level0Cyan.data());
+        ASSERT_GL_NO_ERROR();
+
+        verifyBySampling(tex, 0, 4, kETC2Cyan);
+        verifyBySampling(tex, 1, 2, GLColor::green);
+    }
+}
+
+// Test glGenerateMipmap increasing the layer count of a mutable 2D array texture both when a level
+// inside the generated range was previously compressed with fewer layers and when compressed levels
+// exist outside (BASE_LEVEL, MAX_LEVEL].  http://crbug.com/577360527
+TEST_P(Texture2DArrayIncreaseLayersTestES3, GenerateMipmapIncreasesLayerCountWithCompressedLevels)
+{
+    constexpr GLColor kETC2Red(255, 2, 2, 255);
+    constexpr GLColor kETC2Blue(2, 2, 255, 255);
+    constexpr GLColor kETC2Yellow(255, 255, 2, 255);
+
+    auto makeETC2RGB8Data = [](GLsizei size, GLsizei layers, const GLColor &color) {
+        const size_t blockCount = static_cast<size_t>((size + 3) / 4) * ((size + 3) / 4) * layers;
+        std::vector<uint8_t> data(blockCount * 8, 0);
+        for (size_t block = 0; block < blockCount; ++block)
+        {
+            data[block * 8 + 0] = color.R == 255 ? 0xFF : 0x00;
+            data[block * 8 + 1] = color.G == 255 ? 0xFF : 0x00;
+            data[block * 8 + 2] = color.B == 255 ? 0xFF : 0x00;
+        }
+        return data;
+    };
+
+    glActiveTexture(GL_TEXTURE0);
+    glUseProgram(mProgram);
+    glUniform1i(mTextureArrayLocation, 0);
+
+    // 1. Level 0 is RGBA8 with 4 layers, while level 1 was defined as compressed ETC2 with 2
+    // layers. glGenerateMipmap replaces level 1..3 as RGBA8 with 4 layers.
+    {
+        const std::array<GLColor, 4> kLayerColors = {GLColor::red, GLColor::green, GLColor::blue,
+                                                     GLColor::yellow};
+        std::vector<GLColor> level0Data(8 * 8 * kLayerColors.size());
+        for (size_t layer = 0; layer < kLayerColors.size(); ++layer)
+        {
+            std::fill_n(level0Data.begin() + layer * 64, 64, kLayerColors[layer]);
+        }
+        const std::vector<uint8_t> level1Compressed = makeETC2RGB8Data(4, 2, kETC2Blue);
+
+        GLTexture tex;
+        glBindTexture(GL_TEXTURE_2D_ARRAY, tex);
+        glTexImage3D(GL_TEXTURE_2D_ARRAY, 0, GL_RGBA8, 8, 8, 4, 0, GL_RGBA, GL_UNSIGNED_BYTE,
+                     level0Data.data());
+        glCompressedTexImage3D(GL_TEXTURE_2D_ARRAY, 1, GL_COMPRESSED_RGB8_ETC2, 4, 4, 2, 0,
+                               static_cast<GLsizei>(level1Compressed.size()),
+                               level1Compressed.data());
+        ASSERT_GL_NO_ERROR();
+
+        glGenerateMipmap(GL_TEXTURE_2D_ARRAY);
+        ASSERT_GL_NO_ERROR();
+
+        glBindFramebuffer(GL_FRAMEBUFFER, mFramebuffer);
+        glViewport(0, 0, getWindowWidth(), getWindowHeight());
+        for (size_t layer = 0; layer < kLayerColors.size(); ++layer)
+        {
+            glUniform1i(mTextureArraySliceUniformLocation, static_cast<GLint>(layer));
+            drawQuad(mProgram, "position", 0.5f);
+            ASSERT_GL_NO_ERROR();
+            EXPECT_PIXEL_RECT_EQ(0, 0, getWindowWidth(), getWindowHeight(), kLayerColors[layer]);
+        }
+
+        GLFramebuffer fbo;
+        glBindFramebuffer(GL_FRAMEBUFFER, fbo);
+        for (GLint level = 0; level <= 3; ++level)
+        {
+            const GLint levelSize = 8 >> level;
+            for (size_t layer = 0; layer < kLayerColors.size(); ++layer)
+            {
+                glFramebufferTextureLayer(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, tex, level,
+                                          static_cast<GLint>(layer));
+                ASSERT_GL_NO_ERROR();
+                ASSERT_GL_FRAMEBUFFER_COMPLETE(GL_FRAMEBUFFER);
+                EXPECT_PIXEL_RECT_EQ(0, 0, levelSize, levelSize, kLayerColors[layer]);
+            }
+        }
+    }
+
+    // 2. With BASE_LEVEL = 1 and MAX_LEVEL = 2, compressed levels 0 and 3 lie outside the
+    // generated range and must be preserved when glGenerateMipmap increases level 2's layer count
+    // (whether level 2 was previously uncompressed or compressed).
+    for (bool level2InitiallyCompressed : {false, true})
+    {
+        const std::vector<uint8_t> level0Red    = makeETC2RGB8Data(16, 2, kETC2Red);
+        const std::vector<GLColor> level1Green  = std::vector<GLColor>(8 * 8 * 4, GLColor::green);
+        const std::vector<GLColor> level2Blue   = std::vector<GLColor>(4 * 4 * 1, GLColor::blue);
+        const std::vector<uint8_t> level2Comp   = makeETC2RGB8Data(4, 1, kETC2Blue);
+        const std::vector<uint8_t> level3Yellow = makeETC2RGB8Data(2, 2, kETC2Yellow);
+
+        GLTexture tex;
+        glBindTexture(GL_TEXTURE_2D_ARRAY, tex);
+        glTexParameteri(GL_TEXTURE_2D_ARRAY, GL_TEXTURE_BASE_LEVEL, 1);
+        glTexParameteri(GL_TEXTURE_2D_ARRAY, GL_TEXTURE_MAX_LEVEL, 2);
+        glCompressedTexImage3D(GL_TEXTURE_2D_ARRAY, 0, GL_COMPRESSED_RGB8_ETC2, 16, 16, 2, 0,
+                               static_cast<GLsizei>(level0Red.size()), level0Red.data());
+        glTexImage3D(GL_TEXTURE_2D_ARRAY, 1, GL_RGBA8, 8, 8, 4, 0, GL_RGBA, GL_UNSIGNED_BYTE,
+                     level1Green.data());
+        if (level2InitiallyCompressed)
+        {
+            glCompressedTexImage3D(GL_TEXTURE_2D_ARRAY, 2, GL_COMPRESSED_RGB8_ETC2, 4, 4, 1, 0,
+                                   static_cast<GLsizei>(level2Comp.size()), level2Comp.data());
+        }
+        else
+        {
+            glTexImage3D(GL_TEXTURE_2D_ARRAY, 2, GL_RGBA8, 4, 4, 1, 0, GL_RGBA, GL_UNSIGNED_BYTE,
+                         level2Blue.data());
+        }
+        glCompressedTexImage3D(GL_TEXTURE_2D_ARRAY, 3, GL_COMPRESSED_RGB8_ETC2, 2, 2, 2, 0,
+                               static_cast<GLsizei>(level3Yellow.size()), level3Yellow.data());
+        ASSERT_GL_NO_ERROR();
+
+        glGenerateMipmap(GL_TEXTURE_2D_ARRAY);
+        ASSERT_GL_NO_ERROR();
+
+        // Verify levels 1 and 2 while BASE_LEVEL = 1 and MAX_LEVEL = 2 are still active.
+        GLFramebuffer fbo;
+        glBindFramebuffer(GL_FRAMEBUFFER, fbo);
+        for (GLint level : {1, 2})
+        {
+            const GLint levelSize = 16 >> level;
+            for (GLint layer = 0; layer < 4; ++layer)
+            {
+                glFramebufferTextureLayer(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, tex, level, layer);
+                ASSERT_GL_NO_ERROR();
+                ASSERT_GL_FRAMEBUFFER_COMPLETE(GL_FRAMEBUFFER);
+                EXPECT_PIXEL_RECT_EQ(0, 0, levelSize, levelSize, GLColor::green);
+            }
+        }
+
+        // Verify preserved compressed levels 0 and 3 via shader sampling.
+        glBindFramebuffer(GL_FRAMEBUFFER, mFramebuffer);
+        glViewport(0, 0, getWindowWidth(), getWindowHeight());
+        glBindTexture(GL_TEXTURE_2D_ARRAY, tex);
+        glTexParameteri(GL_TEXTURE_2D_ARRAY, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
+        glTexParameteri(GL_TEXTURE_2D_ARRAY, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
+
+        glTexParameteri(GL_TEXTURE_2D_ARRAY, GL_TEXTURE_BASE_LEVEL, 0);
+        glTexParameteri(GL_TEXTURE_2D_ARRAY, GL_TEXTURE_MAX_LEVEL, 0);
+        for (GLint layer = 0; layer < 2; ++layer)
+        {
+            glUniform1i(mTextureArraySliceUniformLocation, layer);
+            drawQuad(mProgram, "position", 0.5f);
+            ASSERT_GL_NO_ERROR();
+            EXPECT_PIXEL_RECT_EQ(0, 0, getWindowWidth(), getWindowHeight(), kETC2Red);
+        }
+
+        glTexParameteri(GL_TEXTURE_2D_ARRAY, GL_TEXTURE_BASE_LEVEL, 3);
+        glTexParameteri(GL_TEXTURE_2D_ARRAY, GL_TEXTURE_MAX_LEVEL, 3);
+        for (GLint layer = 0; layer < 2; ++layer)
+        {
+            glUniform1i(mTextureArraySliceUniformLocation, layer);
+            drawQuad(mProgram, "position", 0.5f);
+            ASSERT_GL_NO_ERROR();
+            EXPECT_PIXEL_RECT_EQ(0, 0, getWindowWidth(), getWindowHeight(), kETC2Yellow);
+        }
+    }
+}
+
+class TextureCubeMapArrayIncreaseLayersTestES31 : public ANGLETest<>
+{};
+
+// Test increasing the layer-face count of a level of a mutable cube map array texture with
+// glTexImage3D.  http://crbug.com/568830342
+TEST_P(TextureCubeMapArrayIncreaseLayersTestES31, TexImage3DLayerIncrease)
+{
+    ANGLE_SKIP_TEST_IF(!IsGLExtensionEnabled("GL_EXT_texture_cube_map_array") &&
+                       !IsGLExtensionEnabled("GL_OES_texture_cube_map_array"));
+
+    constexpr GLsizei kSize           = 32;
+    constexpr GLsizei kLayerFaces     = 6;
+    constexpr GLsizei kNewLayerFaces  = 252;
+    constexpr GLint kNewLayerFaceUsed = 200;
+
+    const std::vector<GLColor> kNewLayerFaceData(kSize * kSize, GLColor::blue);
+
+    GLTexture texture;
+    glBindTexture(GL_TEXTURE_CUBE_MAP_ARRAY, texture);
+    glTexImage3D(GL_TEXTURE_CUBE_MAP_ARRAY, 0, GL_RGBA8, kSize, kSize, kLayerFaces, 0, GL_RGBA,
+                 GL_UNSIGNED_BYTE, nullptr);
+    ASSERT_GL_NO_ERROR();
+
+    // Increase the layer-face count of level 0, and fill one of the new layer-faces.
+    glTexImage3D(GL_TEXTURE_CUBE_MAP_ARRAY, 0, GL_RGBA8, kSize, kSize, kNewLayerFaces, 0, GL_RGBA,
+                 GL_UNSIGNED_BYTE, nullptr);
+    glTexSubImage3D(GL_TEXTURE_CUBE_MAP_ARRAY, 0, 0, 0, kNewLayerFaceUsed, kSize, kSize, 1, GL_RGBA,
+                    GL_UNSIGNED_BYTE, kNewLayerFaceData.data());
+    ASSERT_GL_NO_ERROR();
+
+    GLFramebuffer framebuffer;
+    glBindFramebuffer(GL_FRAMEBUFFER, framebuffer);
+    glFramebufferTextureLayer(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, texture, 0, kNewLayerFaceUsed);
+    ASSERT_GL_FRAMEBUFFER_COMPLETE(GL_FRAMEBUFFER);
+    EXPECT_PIXEL_RECT_EQ(0, 0, kSize, kSize, GLColor::blue);
+}
+
+// Test allocating storage with an increased layer-face count with glTexStorage3D for a mutable
+// cube map array texture with a defined level.  http://crbug.com/568831168
+TEST_P(TextureCubeMapArrayIncreaseLayersTestES31, TexStorage3DLayerIncrease)
+{
+    ANGLE_SKIP_TEST_IF(!IsGLExtensionEnabled("GL_EXT_texture_cube_map_array") &&
+                       !IsGLExtensionEnabled("GL_OES_texture_cube_map_array"));
+
+    constexpr GLsizei kSize          = 16;
+    constexpr GLsizei kLayerFaces    = 6;
+    constexpr GLsizei kNewLayerFaces = 12;
+
+    const std::vector<GLColor> kLevel0Data(kSize * kSize * kLayerFaces, GLColor::red);
+    const std::vector<GLColor> kNewLevel0Data(kSize * kSize * kNewLayerFaces, GLColor::blue);
+
+    GLTexture texture;
+    glBindTexture(GL_TEXTURE_CUBE_MAP_ARRAY, texture);
+    glTexImage3D(GL_TEXTURE_CUBE_MAP_ARRAY, 0, GL_RGBA8, kSize, kSize, kLayerFaces, 0, GL_RGBA,
+                 GL_UNSIGNED_BYTE, kLevel0Data.data());
+    ASSERT_GL_NO_ERROR();
+
+    GLFramebuffer framebuffer;
+    glBindFramebuffer(GL_FRAMEBUFFER, framebuffer);
+    glFramebufferTextureLayer(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, texture, 0, 0);
+    ASSERT_GL_FRAMEBUFFER_COMPLETE(GL_FRAMEBUFFER);
+    EXPECT_PIXEL_RECT_EQ(0, 0, kSize, kSize, GLColor::red);
+
+    // Allocate storage with an increased layer-face count, and fill it.
+    glTexStorage3D(GL_TEXTURE_CUBE_MAP_ARRAY, 1, GL_RGBA8, kSize, kSize, kNewLayerFaces);
+    glTexSubImage3D(GL_TEXTURE_CUBE_MAP_ARRAY, 0, 0, 0, 0, kSize, kSize, kNewLayerFaces, GL_RGBA,
+                    GL_UNSIGNED_BYTE, kNewLevel0Data.data());
+    ASSERT_GL_NO_ERROR();
+
+    glFramebufferTextureLayer(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, texture, 0, kNewLayerFaces - 1);
+    ASSERT_GL_FRAMEBUFFER_COMPLETE(GL_FRAMEBUFFER);
+    EXPECT_PIXEL_RECT_EQ(0, 0, kSize, kSize, GLColor::blue);
+}
+
+// Test that glGenerateMipmap replaces a level of a mutable cube map array texture that was defined
+// with fewer layer-faces than the base level.  http://crbug.com/569165683
+TEST_P(TextureCubeMapArrayIncreaseLayersTestES31, GenerateMipmapLayerIncrease)
+{
+    ANGLE_SKIP_TEST_IF(!IsGLExtensionEnabled("GL_EXT_texture_cube_map_array") &&
+                       !IsGLExtensionEnabled("GL_OES_texture_cube_map_array"));
+
+    constexpr GLsizei kSize             = 4;
+    constexpr GLsizei kLayerFaces       = 12;
+    constexpr GLsizei kLevel1LayerFaces = 6;
+
+    const std::vector<GLColor> kLevel0Data(kSize * kSize * kLayerFaces, GLColor::red);
+    const std::vector<GLColor> kLevel1Data((kSize / 2) * (kSize / 2) * kLevel1LayerFaces,
+                                           GLColor::green);
+
+    // Level 1 has half of the layer-faces of level 0, and level 2 is not defined.
+    GLTexture texture;
+    glBindTexture(GL_TEXTURE_CUBE_MAP_ARRAY, texture);
+    glTexImage3D(GL_TEXTURE_CUBE_MAP_ARRAY, 0, GL_RGBA8, kSize, kSize, kLayerFaces, 0, GL_RGBA,
+                 GL_UNSIGNED_BYTE, kLevel0Data.data());
+    glTexImage3D(GL_TEXTURE_CUBE_MAP_ARRAY, 1, GL_RGBA8, kSize / 2, kSize / 2, kLevel1LayerFaces, 0,
+                 GL_RGBA, GL_UNSIGNED_BYTE, kLevel1Data.data());
+    ASSERT_GL_NO_ERROR();
+
+    glGenerateMipmap(GL_TEXTURE_CUBE_MAP_ARRAY);
+    ASSERT_GL_NO_ERROR();
+
+    // All the levels must have the layer-faces of level 0.
+    GLFramebuffer framebuffer;
+    glBindFramebuffer(GL_FRAMEBUFFER, framebuffer);
+    for (GLint level = 0; level <= 2; ++level)
+    {
+        const GLsizei levelSize = kSize >> level;
+        for (GLint layerFace = 0; layerFace < kLayerFaces; ++layerFace)
+        {
+            glFramebufferTextureLayer(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, texture, level,
+                                      layerFace);
+            ASSERT_GL_FRAMEBUFFER_COMPLETE(GL_FRAMEBUFFER);
+            EXPECT_PIXEL_RECT_EQ(0, 0, levelSize, levelSize, GLColor::red);
+        }
+    }
+}
+
+// Test increasing the layer-face count of a level of a mutable compressed cube map array texture
+// with glCompressedTexImage3D while preserving another compressed mip level.
+// http://crbug.com/577360527
+TEST_P(TextureCubeMapArrayIncreaseLayersTestES31, CompressedTexImage3DLayerIncrease)
+{
+    ANGLE_SKIP_TEST_IF(!IsGLExtensionEnabled("GL_EXT_texture_cube_map_array") &&
+                       !IsGLExtensionEnabled("GL_OES_texture_cube_map_array"));
+
+    constexpr GLsizei kSize           = 32;
+    constexpr GLsizei kLayerFaces     = 6;
+    constexpr GLsizei kNewLayerFaces  = 252;
+    constexpr GLint kNewLayerFaceUsed = 200;  // Cube 33, face 2 (+Y).
+
+    constexpr uint8_t kGreenBlock[16] = {0xFF, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+                                         0x00, 0xFF, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00};
+    constexpr uint8_t kBlueBlock[16]  = {0xFF, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+                                         0x00, 0x00, 0xFF, 0x00, 0x00, 0x00, 0x00, 0x00};
+    constexpr GLColor kExpectedGreen(2, 255, 2, 255);
+    constexpr GLColor kExpectedBlue(2, 2, 255, 255);
+
+    constexpr GLsizei kLevel0FaceBytes = (kSize / 4) * (kSize / 4) * 16;
+    constexpr GLsizei kLevel1FaceBytes = ((kSize / 2) / 4) * ((kSize / 2) / 4) * 16;
+
+    std::vector<uint8_t> level1Data(kLevel1FaceBytes * kLayerFaces);
+    FillWithCompressedBlock(level1Data, kGreenBlock);
+    std::vector<uint8_t> newFaceData(kLevel0FaceBytes);
+    FillWithCompressedBlock(newFaceData, kBlueBlock);
+
+    GLTexture texture;
+    glActiveTexture(GL_TEXTURE0);
+    glBindTexture(GL_TEXTURE_CUBE_MAP_ARRAY, texture);
+    glTexParameteri(GL_TEXTURE_CUBE_MAP_ARRAY, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
+    glTexParameteri(GL_TEXTURE_CUBE_MAP_ARRAY, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
+    glCompressedTexImage3D(GL_TEXTURE_CUBE_MAP_ARRAY, 0, GL_COMPRESSED_RGBA8_ETC2_EAC, kSize, kSize,
+                           kLayerFaces, 0, kLevel0FaceBytes * kLayerFaces, nullptr);
+    glCompressedTexImage3D(GL_TEXTURE_CUBE_MAP_ARRAY, 1, GL_COMPRESSED_RGBA8_ETC2_EAC, kSize / 2,
+                           kSize / 2, kLayerFaces, 0, static_cast<GLsizei>(level1Data.size()),
+                           level1Data.data());
+    ASSERT_GL_NO_ERROR();
+
+    // Increase the layer-face count of level 0, and fill one of the new layer-faces.
+    glCompressedTexImage3D(GL_TEXTURE_CUBE_MAP_ARRAY, 0, GL_COMPRESSED_RGBA8_ETC2_EAC, kSize, kSize,
+                           kNewLayerFaces, 0, kLevel0FaceBytes * kNewLayerFaces, nullptr);
+    glCompressedTexSubImage3D(GL_TEXTURE_CUBE_MAP_ARRAY, 0, 0, 0, kNewLayerFaceUsed, kSize, kSize,
+                              1, GL_COMPRESSED_RGBA8_ETC2_EAC, kLevel0FaceBytes,
+                              newFaceData.data());
+    ASSERT_GL_NO_ERROR();
+
+    constexpr char kVS[] = R"(#version 310 es
+in vec4 a_position;
+void main()
+{
+    gl_Position = vec4(a_position.xy, 0.0, 1.0);
+})";
+    constexpr char kFS[] = R"(#version 310 es
+#extension GL_EXT_texture_cube_map_array : enable
+#extension GL_OES_texture_cube_map_array : enable
+precision highp float;
+uniform highp samplerCubeArray u_tex;
+uniform vec4 u_coord;
+out vec4 o_color;
+void main()
+{
+    o_color = texture(u_tex, u_coord);
+})";
+
+    GLRenderbuffer colorRenderbuffer;
+    glBindRenderbuffer(GL_RENDERBUFFER, colorRenderbuffer);
+    glRenderbufferStorage(GL_RENDERBUFFER, GL_RGBA8, kSize, kSize);
+    GLFramebuffer framebuffer;
+    glBindFramebuffer(GL_FRAMEBUFFER, framebuffer);
+    glFramebufferRenderbuffer(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_RENDERBUFFER,
+                              colorRenderbuffer);
+    ASSERT_GL_FRAMEBUFFER_COMPLETE(GL_FRAMEBUFFER);
+    glViewport(0, 0, kSize, kSize);
+
+    ANGLE_GL_PROGRAM(program, kVS, kFS);
+    glUseProgram(program);
+    glUniform1i(glGetUniformLocation(program, "u_tex"), 0);
+    const GLint coordLoc = glGetUniformLocation(program, "u_coord");
+
+    glTexParameteri(GL_TEXTURE_CUBE_MAP_ARRAY, GL_TEXTURE_BASE_LEVEL, 0);
+    glTexParameteri(GL_TEXTURE_CUBE_MAP_ARRAY, GL_TEXTURE_MAX_LEVEL, 0);
+    glUniform4f(coordLoc, 0.0f, 1.0f, 0.0f, 33.0f);
+    drawQuad(program, "a_position", 0.5f);
+    ASSERT_GL_NO_ERROR();
+    EXPECT_PIXEL_RECT_EQ(0, 0, kSize, kSize, kExpectedBlue);
+
+    glTexParameteri(GL_TEXTURE_CUBE_MAP_ARRAY, GL_TEXTURE_BASE_LEVEL, 1);
+    glTexParameteri(GL_TEXTURE_CUBE_MAP_ARRAY, GL_TEXTURE_MAX_LEVEL, 1);
+    glUniform4f(coordLoc, 1.0f, 0.0f, 0.0f, 0.0f);
+    drawQuad(program, "a_position", 0.5f);
+    ASSERT_GL_NO_ERROR();
+    EXPECT_PIXEL_RECT_EQ(0, 0, kSize, kSize, kExpectedGreen);
+}
+
+// Test glGenerateMipmap increasing the layer-face count of a mutable cube map array texture while
+// preserving a compressed level outside (BASE_LEVEL, MAX_LEVEL].  http://crbug.com/577360527
+TEST_P(TextureCubeMapArrayIncreaseLayersTestES31, GenerateMipmapLayerIncreaseWithCompressedLevels)
+{
+    ANGLE_SKIP_TEST_IF(!IsGLExtensionEnabled("GL_EXT_texture_cube_map_array") &&
+                       !IsGLExtensionEnabled("GL_OES_texture_cube_map_array"));
+
+    constexpr GLsizei kLevel0Size         = 8;
+    constexpr GLsizei kLevel0LayerFaces   = 6;
+    constexpr GLsizei kBaseLayerFaces     = 12;
+    constexpr GLsizei kInitialLevel2Faces = 6;
+
+    constexpr uint8_t kBlueBlock[16] = {0xFF, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+                                        0x00, 0x00, 0xFF, 0x00, 0x00, 0x00, 0x00, 0x00};
+    constexpr GLColor kExpectedBlue(2, 2, 255, 255);
+
+    constexpr GLsizei kLevel0FaceBytes = (kLevel0Size / 4) * (kLevel0Size / 4) * 16;
+    std::vector<uint8_t> level0Blue(kLevel0FaceBytes * kLevel0LayerFaces);
+    FillWithCompressedBlock(level0Blue, kBlueBlock);
+    const std::vector<GLColor> kLevel1Red(4 * 4 * kBaseLayerFaces, GLColor::red);
+    const std::vector<GLColor> kLevel2Green(2 * 2 * kInitialLevel2Faces, GLColor::green);
+
+    GLTexture texture;
+    glActiveTexture(GL_TEXTURE0);
+    glBindTexture(GL_TEXTURE_CUBE_MAP_ARRAY, texture);
+    glTexParameteri(GL_TEXTURE_CUBE_MAP_ARRAY, GL_TEXTURE_BASE_LEVEL, 1);
+    glTexParameteri(GL_TEXTURE_CUBE_MAP_ARRAY, GL_TEXTURE_MAX_LEVEL, 2);
+    glCompressedTexImage3D(GL_TEXTURE_CUBE_MAP_ARRAY, 0, GL_COMPRESSED_RGBA8_ETC2_EAC, kLevel0Size,
+                           kLevel0Size, kLevel0LayerFaces, 0,
+                           static_cast<GLsizei>(level0Blue.size()), level0Blue.data());
+    glTexImage3D(GL_TEXTURE_CUBE_MAP_ARRAY, 1, GL_RGBA8, 4, 4, kBaseLayerFaces, 0, GL_RGBA,
+                 GL_UNSIGNED_BYTE, kLevel1Red.data());
+    glTexImage3D(GL_TEXTURE_CUBE_MAP_ARRAY, 2, GL_RGBA8, 2, 2, kInitialLevel2Faces, 0, GL_RGBA,
+                 GL_UNSIGNED_BYTE, kLevel2Green.data());
+    ASSERT_GL_NO_ERROR();
+
+    glGenerateMipmap(GL_TEXTURE_CUBE_MAP_ARRAY);
+    ASSERT_GL_NO_ERROR();
+
+    GLFramebuffer fbo;
+    glBindFramebuffer(GL_FRAMEBUFFER, fbo);
+    for (GLint level : {1, 2})
+    {
+        const GLsizei levelSize = kLevel0Size >> level;
+        for (GLint layerFace = 0; layerFace < kBaseLayerFaces; ++layerFace)
+        {
+            glFramebufferTextureLayer(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, texture, level,
+                                      layerFace);
+            ASSERT_GL_FRAMEBUFFER_COMPLETE(GL_FRAMEBUFFER);
+            EXPECT_PIXEL_RECT_EQ(0, 0, levelSize, levelSize, GLColor::red);
+        }
+    }
+
+    // Verify compressed level 0 was preserved across the recreation.
+    constexpr char kVS[] = R"(#version 310 es
+in vec4 a_position;
+void main()
+{
+    gl_Position = vec4(a_position.xy, 0.0, 1.0);
+})";
+    constexpr char kFS[] = R"(#version 310 es
+#extension GL_EXT_texture_cube_map_array : enable
+#extension GL_OES_texture_cube_map_array : enable
+precision highp float;
+uniform highp samplerCubeArray u_tex;
+uniform vec4 u_coord;
+out vec4 o_color;
+void main()
+{
+    o_color = texture(u_tex, u_coord);
+})";
+
+    GLRenderbuffer colorRenderbuffer;
+    glBindRenderbuffer(GL_RENDERBUFFER, colorRenderbuffer);
+    glRenderbufferStorage(GL_RENDERBUFFER, GL_RGBA8, kLevel0Size, kLevel0Size);
+    GLFramebuffer sampleFbo;
+    glBindFramebuffer(GL_FRAMEBUFFER, sampleFbo);
+    glFramebufferRenderbuffer(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_RENDERBUFFER,
+                              colorRenderbuffer);
+    ASSERT_GL_FRAMEBUFFER_COMPLETE(GL_FRAMEBUFFER);
+    glViewport(0, 0, kLevel0Size, kLevel0Size);
+
+    ANGLE_GL_PROGRAM(program, kVS, kFS);
+    glUseProgram(program);
+    glUniform1i(glGetUniformLocation(program, "u_tex"), 0);
+    const GLint coordLoc = glGetUniformLocation(program, "u_coord");
+
+    glBindTexture(GL_TEXTURE_CUBE_MAP_ARRAY, texture);
+    glTexParameteri(GL_TEXTURE_CUBE_MAP_ARRAY, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
+    glTexParameteri(GL_TEXTURE_CUBE_MAP_ARRAY, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
+    glTexParameteri(GL_TEXTURE_CUBE_MAP_ARRAY, GL_TEXTURE_BASE_LEVEL, 0);
+    glTexParameteri(GL_TEXTURE_CUBE_MAP_ARRAY, GL_TEXTURE_MAX_LEVEL, 0);
+    glUniform4f(coordLoc, 1.0f, 0.0f, 0.0f, 0.0f);
+    drawQuad(program, "a_position", 0.5f);
+    ASSERT_GL_NO_ERROR();
+    EXPECT_PIXEL_RECT_EQ(0, 0, kLevel0Size, kLevel0Size, kExpectedBlue);
+}
+
 class Texture2DArrayTestES3_ReattachTextureToFbo : public Texture2DArrayTestES3
 {};
 
@@ -11870,12 +13461,12 @@ TEST_P(Texture3DTestES3, DepthGreaterThanWidthHeightTailMipLevels)
     glTexParameteri(GL_TEXTURE_3D, GL_TEXTURE_MIN_FILTER, GL_NEAREST_MIPMAP_NEAREST);
     glTexParameteri(GL_TEXTURE_3D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
 
-    const GLColor kColors[5] = {
+    const std::array kColors = {
         GLColor::red, GLColor::green, GLColor::blue, GLColor::yellow, GLColor::magenta,
     };
-    const GLsizei kWidths[5]  = {4, 2, 1, 1, 1};
-    const GLsizei kHeights[5] = {4, 2, 1, 1, 1};
-    const GLsizei kDepths[5]  = {16, 8, 4, 2, 1};
+    const std::array<GLsizei, 5> kWidths  = {4, 2, 1, 1, 1};
+    const std::array<GLsizei, 5> kHeights = {4, 2, 1, 1, 1};
+    const std::array<GLsizei, 5> kDepths  = {16, 8, 4, 2, 1};
 
     for (int level = 0; level < 5; ++level)
     {
@@ -12201,45 +13792,25 @@ TEST_P(Texture3DTestES3, UploadPruneSupersededUpdates)
     glTexSubImage3D(GL_TEXTURE_3D, 0, 0, 0, 2, kTexWidth, kTexHeight, 1, GL_RGBA, GL_UNSIGNED_BYTE,
                     supersedingData[2].data());
 
-    constexpr char kVS[] = R"(#version 300 es
-out vec2 texcoord;
-in vec4 position;
-void main()
-{
-    gl_Position = vec4(position.xy, 0.0, 1.0);
-    texcoord = (position.xy * 0.5) + 0.5;
-})";
-
-    constexpr char kFS[] = R"(#version 300 es
-precision highp float;
-uniform highp sampler3D tex3D;
-uniform float slice;
-in vec2 texcoord;
-out vec4 fragColor;
-void main()
-{
-    fragColor = texture(tex3D, vec3(texcoord, slice));
-})";
-
-    ANGLE_GL_PROGRAM(program, kVS, kFS);
+    ANGLE_GL_PROGRAM(program, essl3_shaders::vs::Texture3D(), essl3_shaders::fs::Texture3D());
     glUseProgram(program);
-    const GLint sliceLoc = glGetUniformLocation(program, "slice");
+    const GLint sliceLoc = glGetUniformLocation(program, essl3_shaders::SliceUniform());
 
     // Draw slice 0
     glUniform1f(sliceLoc, 1.0 / 6.0);
-    drawQuad(program, "position", 0.5f);
+    drawQuad(program, essl3_shaders::PositionAttrib(), 0.5f);
     EXPECT_GL_NO_ERROR();
     EXPECT_PIXEL_COLOR_EQ(0, 0, kExpectedColor[0]);
 
     // Draw slice 1
     glUniform1f(sliceLoc, 3.0 / 6.0);
-    drawQuad(program, "position", 0.5f);
+    drawQuad(program, essl3_shaders::PositionAttrib(), 0.5f);
     EXPECT_GL_NO_ERROR();
     EXPECT_PIXEL_COLOR_EQ(0, 0, kExpectedColor[1]);
 
     // Draw slice 2
     glUniform1f(sliceLoc, 5.0 / 6.0);
-    drawQuad(program, "position", 0.5f);
+    drawQuad(program, essl3_shaders::PositionAttrib(), 0.5f);
     EXPECT_GL_NO_ERROR();
     EXPECT_PIXEL_COLOR_EQ(0, 0, kExpectedColor[2]);
 }
@@ -12265,8 +13836,11 @@ TEST_P(Texture3DTestES3, ClearPruneSupersededUpdates)
 
     // Update different slices with different colors, these together should supersede
     // the entire init update
-    constexpr GLColor kExpectedColor[] = {GLColor(32, 55, 88, 73), GLColor(64, 101, 220, 98),
-                                          GLColor(128, 187, 13, 199)};
+    constexpr std::array kExpectedColor = {
+        GLColor(32, 55, 88, 73),
+        GLColor(64, 101, 220, 98),
+        GLColor(128, 187, 13, 199),
+    };
 
     GLFramebuffer fbo;
     glBindFramebuffer(GL_FRAMEBUFFER, fbo);
@@ -12280,45 +13854,25 @@ TEST_P(Texture3DTestES3, ClearPruneSupersededUpdates)
     }
     glBindFramebuffer(GL_FRAMEBUFFER, 0);
 
-    constexpr char kVS[] = R"(#version 300 es
-out vec2 texcoord;
-in vec4 position;
-void main()
-{
-    gl_Position = vec4(position.xy, 0.0, 1.0);
-    texcoord = (position.xy * 0.5) + 0.5;
-})";
-
-    constexpr char kFS[] = R"(#version 300 es
-precision highp float;
-uniform highp sampler3D tex3D;
-uniform float slice;
-in vec2 texcoord;
-out vec4 fragColor;
-void main()
-{
-    fragColor = texture(tex3D, vec3(texcoord, slice));
-})";
-
-    ANGLE_GL_PROGRAM(program, kVS, kFS);
+    ANGLE_GL_PROGRAM(program, essl3_shaders::vs::Texture3D(), essl3_shaders::fs::Texture3D());
     glUseProgram(program);
-    const GLint sliceLoc = glGetUniformLocation(program, "slice");
+    const GLint sliceLoc = glGetUniformLocation(program, essl3_shaders::SliceUniform());
 
     // Draw slice 0
     glUniform1f(sliceLoc, 1.0 / 6.0);
-    drawQuad(program, "position", 0.5f);
+    drawQuad(program, essl3_shaders::PositionAttrib(), 0.5f);
     EXPECT_GL_NO_ERROR();
     EXPECT_PIXEL_COLOR_EQ(0, 0, kExpectedColor[0]);
 
     // Draw slice 1
     glUniform1f(sliceLoc, 3.0 / 6.0);
-    drawQuad(program, "position", 0.5f);
+    drawQuad(program, essl3_shaders::PositionAttrib(), 0.5f);
     EXPECT_GL_NO_ERROR();
     EXPECT_PIXEL_COLOR_EQ(0, 0, kExpectedColor[1]);
 
     // Draw slice 2
     glUniform1f(sliceLoc, 5.0 / 6.0);
-    drawQuad(program, "position", 0.5f);
+    drawQuad(program, essl3_shaders::PositionAttrib(), 0.5f);
     EXPECT_GL_NO_ERROR();
     EXPECT_PIXEL_COLOR_EQ(0, 0, kExpectedColor[2]);
 }
@@ -13001,6 +14555,502 @@ TEST_P(Texture3DIncreaseDepthTestES3, TexImage3DDepthIncreaseAfterUseOnMultipleT
     }
 }
 
+// Test allocating storage with an increased depth with glTexStorage3D for a mutable 3D texture with
+// a defined level.  http://crbug.com/568831168
+TEST_P(Texture3DIncreaseDepthTestES3, TexStorage3DDepthIncrease)
+{
+    constexpr GLsizei kSize     = 8;
+    constexpr GLsizei kNewDepth = 8;
+
+    const std::vector<GLColor> kLevel0Data(kSize * kSize, GLColor::red);
+    const std::vector<GLColor> kNewLevel0Data(kSize * kSize * kNewDepth, GLColor::blue);
+
+    GLTexture texture3D;
+    glActiveTexture(GL_TEXTURE0);
+    glBindTexture(GL_TEXTURE_3D, texture3D);
+    glTexParameteri(GL_TEXTURE_3D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
+    glTexParameteri(GL_TEXTURE_3D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
+    glTexImage3D(GL_TEXTURE_3D, 0, GL_RGBA8, kSize, kSize, 1, 0, GL_RGBA, GL_UNSIGNED_BYTE,
+                 kLevel0Data.data());
+    ASSERT_GL_NO_ERROR();
+
+    glBindFramebuffer(GL_FRAMEBUFFER, mFramebuffer);
+    glViewport(0, 0, getWindowWidth(), getWindowHeight());
+    glUseProgram(mProgram);
+    glUniform1i(mTexture3DUniformLocation, 0);
+    drawQuad(mProgram, "position", 0.5f);
+    ASSERT_GL_NO_ERROR();
+    EXPECT_PIXEL_RECT_EQ(0, 0, getWindowWidth(), getWindowHeight(), GLColor::red);
+
+    // Allocate storage with an increased depth, and fill it.
+    glTexStorage3D(GL_TEXTURE_3D, 1, GL_RGBA8, kSize, kSize, kNewDepth);
+    glTexSubImage3D(GL_TEXTURE_3D, 0, 0, 0, 0, kSize, kSize, kNewDepth, GL_RGBA, GL_UNSIGNED_BYTE,
+                    kNewLevel0Data.data());
+    ASSERT_GL_NO_ERROR();
+
+    drawQuad(mProgram, "position", 0.5f);
+    ASSERT_GL_NO_ERROR();
+    EXPECT_PIXEL_RECT_EQ(0, 0, getWindowWidth(), getWindowHeight(), GLColor::blue);
+}
+
+// Test that glGenerateMipmap replaces levels that were defined with a smaller depth than the
+// generated one. With the recreateTextureOnTexImage3dDepthIncrease workaround, the texture is
+// recreated instead of the depth of these levels being increased in place. No texture parameter is
+// ever modified, so the texture must then be complete with the default mipmap filter.
+TEST_P(Texture3DIncreaseDepthTestES3, GenerateMipmapDepthIncrease)
+{
+    glActiveTexture(GL_TEXTURE0);
+    glPixelStorei(GL_UNPACK_ALIGNMENT, 1);
+    glPixelStorei(GL_PACK_ALIGNMENT, 1);
+
+    const std::vector<GLColor> kLevel0Data(8 * 8 * 8, GLColor::blue);
+    const std::vector<GLColor> kLevel1Data(4 * 4 * 1, GLColor::green);
+    const std::vector<GLColor> kLevel2Data(2 * 2 * 1, GLColor::red);
+
+    // Levels 1 and 2 are generated as 4x4x4 and 2x2x2, which increases their depth from 1. Level 3
+    // is not defined.
+    GLTexture texture3D;
+    glBindTexture(GL_TEXTURE_3D, texture3D);
+    glTexImage3D(GL_TEXTURE_3D, 0, GL_RGBA8, 8, 8, 8, 0, GL_RGBA, GL_UNSIGNED_BYTE,
+                 kLevel0Data.data());
+    glTexImage3D(GL_TEXTURE_3D, 1, GL_RGBA8, 4, 4, 1, 0, GL_RGBA, GL_UNSIGNED_BYTE,
+                 kLevel1Data.data());
+    glTexImage3D(GL_TEXTURE_3D, 2, GL_RGBA8, 2, 2, 1, 0, GL_RGBA, GL_UNSIGNED_BYTE,
+                 kLevel2Data.data());
+    ASSERT_GL_NO_ERROR();
+
+    glGenerateMipmap(GL_TEXTURE_3D);
+    ASSERT_GL_NO_ERROR();
+
+    glBindFramebuffer(GL_FRAMEBUFFER, mFramebuffer);
+    glViewport(0, 0, getWindowWidth(), getWindowHeight());
+    glUseProgram(mProgram);
+    glUniform1i(mTexture3DUniformLocation, 0);
+    drawQuad(mProgram, "position", 0.5f);
+    ASSERT_GL_NO_ERROR();
+    EXPECT_PIXEL_RECT_EQ(0, 0, getWindowWidth(), getWindowHeight(), GLColor::blue);
+
+    // All the levels must have been generated from level 0, with the sizes of its mip chain.
+    for (GLint level = 0; level <= 3; ++level)
+    {
+        const GLint levelSize = 8 >> level;
+        for (GLint slice = 0; slice < levelSize; ++slice)
+        {
+            glFramebufferTextureLayer(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, texture3D, level,
+                                      slice);
+            ASSERT_GL_NO_ERROR();
+            ASSERT_GL_FRAMEBUFFER_COMPLETE(GL_FRAMEBUFFER);
+            EXPECT_PIXEL_RECT_EQ(0, 0, levelSize, levelSize, GLColor::blue);
+        }
+    }
+}
+
+// Test that glGenerateMipmap only replaces the levels between the base and max levels when one of
+// them was defined with a smaller depth than the generated one, and preserves the levels outside of
+// that range. With the recreateTextureOnTexImage3dDepthIncrease workaround, the texture is
+// recreated, and its base and max levels must apply to the mipmap generation in the new texture.
+TEST_P(Texture3DIncreaseDepthTestES3, GenerateMipmapDepthIncreaseWithBaseAndMaxLevel)
+{
+    glActiveTexture(GL_TEXTURE0);
+    glPixelStorei(GL_UNPACK_ALIGNMENT, 1);
+    glPixelStorei(GL_PACK_ALIGNMENT, 1);
+
+    const std::vector<GLColor> kLevel0Data(16 * 16 * 2, GLColor::blue);
+    const std::vector<GLColor> kLevel1Data(8 * 8 * 8, GLColor::red);
+    const std::vector<GLColor> kLevel2Data(4 * 4 * 1, GLColor::green);
+    const std::vector<GLColor> kLevel3Data(2 * 2 * 1, GLColor::yellow);
+
+    GLTexture texture3D;
+    glBindTexture(GL_TEXTURE_3D, texture3D);
+    glTexParameteri(GL_TEXTURE_3D, GL_TEXTURE_BASE_LEVEL, 1);
+    glTexParameteri(GL_TEXTURE_3D, GL_TEXTURE_MAX_LEVEL, 2);
+    glTexImage3D(GL_TEXTURE_3D, 0, GL_RGBA8, 16, 16, 2, 0, GL_RGBA, GL_UNSIGNED_BYTE,
+                 kLevel0Data.data());
+    glTexImage3D(GL_TEXTURE_3D, 1, GL_RGBA8, 8, 8, 8, 0, GL_RGBA, GL_UNSIGNED_BYTE,
+                 kLevel1Data.data());
+    glTexImage3D(GL_TEXTURE_3D, 2, GL_RGBA8, 4, 4, 1, 0, GL_RGBA, GL_UNSIGNED_BYTE,
+                 kLevel2Data.data());
+    glTexImage3D(GL_TEXTURE_3D, 3, GL_RGBA8, 2, 2, 1, 0, GL_RGBA, GL_UNSIGNED_BYTE,
+                 kLevel3Data.data());
+    ASSERT_GL_NO_ERROR();
+
+    // Only level 2 is generated, as 4x4x4 from level 1, which increases its depth from 1.
+    glGenerateMipmap(GL_TEXTURE_3D);
+    ASSERT_GL_NO_ERROR();
+
+    struct LevelExpectation
+    {
+        GLint level;
+        GLint baseLevel;
+        GLint maxLevel;
+        GLint size;
+        GLint depth;
+        GLColor expectedColor;
+    };
+    // The levels are not all mipmap-compatible, so they cannot all be attached to a framebuffer
+    // with the same base and max levels. Levels 1 and 2 are read with the base and max levels that
+    // the mipmaps were generated with, before the base level is changed to read levels 0 and 3.
+    // Changing the base level between levels 1 and 2 breaks the read-back on some configurations,
+    // whether or not glGenerateMipmap was called:
+    // - The NVIDIA drivers can return transparent black for a level after the base level is moved
+    //   to it from a level that it is mipmap-compatible with.
+    // - With virtualizeBaseLevelAndMipchain, the Qualcomm driver rejects the copy of level 2 out
+    //   of the virtual mip chain once level 1 was read with a max level of 1.
+    const LevelExpectation kExpectedLevels[] = {
+        {1, 1, 2, 8, 8, GLColor::red},
+        {2, 1, 2, 4, 4, GLColor::red},
+        {0, 0, 0, 16, 2, GLColor::blue},
+        {3, 3, 3, 2, 1, GLColor::yellow},
+    };
+
+    glBindFramebuffer(GL_FRAMEBUFFER, mFramebuffer);
+    for (const LevelExpectation &expected : kExpectedLevels)
+    {
+        glTexParameteri(GL_TEXTURE_3D, GL_TEXTURE_BASE_LEVEL, expected.baseLevel);
+        glTexParameteri(GL_TEXTURE_3D, GL_TEXTURE_MAX_LEVEL, expected.maxLevel);
+        for (GLint slice = 0; slice < expected.depth; ++slice)
+        {
+            glFramebufferTextureLayer(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, texture3D,
+                                      expected.level, slice);
+            ASSERT_GL_NO_ERROR();
+            ASSERT_GL_FRAMEBUFFER_COMPLETE(GL_FRAMEBUFFER);
+            EXPECT_PIXEL_RECT_EQ(0, 0, expected.size, expected.size, expected.expectedColor);
+        }
+    }
+}
+
+// Test increasing the depth of a level of a mutable compressed 3D texture with
+// glCompressedTexImage3D while preserving another compressed mip level.  http://crbug.com/577360527
+TEST_P(Texture3DIncreaseDepthTestES3, CompressedTexImage3DDepthIncrease)
+{
+    const bool hasAstcLdr = IsGLExtensionEnabled("GL_KHR_texture_compression_astc_ldr") ||
+                            IsGLExtensionEnabled("GL_OES_texture_compression_astc");
+    const bool hasAstc3D  = IsGLExtensionEnabled("GL_KHR_texture_compression_astc_sliced_3d") ||
+                            IsGLExtensionEnabled("GL_KHR_texture_compression_astc_hdr");
+    ANGLE_SKIP_TEST_IF(!hasAstcLdr || !hasAstc3D);
+
+    constexpr uint8_t kAstcRedBlock[16]   = {0xFC, 0xFD, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF,
+                                             0xFF, 0xFF, 0x00, 0x00, 0x00, 0x00, 0xFF, 0xFF};
+    constexpr uint8_t kAstcGreenBlock[16] = {0xFC, 0xFD, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF,
+                                             0x00, 0x00, 0xFF, 0xFF, 0x00, 0x00, 0xFF, 0xFF};
+    constexpr uint8_t kAstcBlueBlock[16]  = {0xFC, 0xFD, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF,
+                                             0x00, 0x00, 0x00, 0x00, 0xFF, 0xFF, 0xFF, 0xFF};
+
+    std::vector<uint8_t> level0Red(2 * 2 * 2 * 16);
+    FillWithCompressedBlock(level0Red, kAstcRedBlock);
+    std::vector<uint8_t> level1Green(1 * 1 * 4 * 16);
+    FillWithCompressedBlock(level1Green, kAstcGreenBlock);
+    std::vector<uint8_t> level0Blue(2 * 2 * 16 * 16);
+    FillWithCompressedBlock(level0Blue, kAstcBlueBlock);
+
+    GLTexture texture3D;
+    glActiveTexture(GL_TEXTURE0);
+    glBindTexture(GL_TEXTURE_3D, texture3D);
+    glTexParameteri(GL_TEXTURE_3D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
+    glTexParameteri(GL_TEXTURE_3D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
+    glTexParameteri(GL_TEXTURE_3D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
+    glTexParameteri(GL_TEXTURE_3D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+    glTexParameteri(GL_TEXTURE_3D, GL_TEXTURE_WRAP_R, GL_CLAMP_TO_EDGE);
+
+    glCompressedTexImage3D(GL_TEXTURE_3D, 0, GL_COMPRESSED_RGBA_ASTC_4x4_KHR, 8, 8, 2, 0,
+                           static_cast<GLsizei>(level0Red.size()), level0Red.data());
+    glCompressedTexImage3D(GL_TEXTURE_3D, 1, GL_COMPRESSED_RGBA_ASTC_4x4_KHR, 4, 4, 4, 0,
+                           static_cast<GLsizei>(level1Green.size()), level1Green.data());
+    ASSERT_GL_NO_ERROR();
+
+    glBindFramebuffer(GL_FRAMEBUFFER, mFramebuffer);
+    glViewport(0, 0, getWindowWidth(), getWindowHeight());
+    glUseProgram(mProgram);
+    glUniform1i(mTexture3DUniformLocation, 0);
+
+    glTexParameteri(GL_TEXTURE_3D, GL_TEXTURE_BASE_LEVEL, 0);
+    glTexParameteri(GL_TEXTURE_3D, GL_TEXTURE_MAX_LEVEL, 0);
+    drawQuad(mProgram, "position", 0.5f);
+    ASSERT_GL_NO_ERROR();
+    EXPECT_PIXEL_RECT_EQ(0, 0, getWindowWidth(), getWindowHeight(), GLColor::red);
+
+    // Increase the depth of level 0 from 2 to 16 while preserving compressed level 1.
+    glCompressedTexImage3D(GL_TEXTURE_3D, 0, GL_COMPRESSED_RGBA_ASTC_4x4_KHR, 8, 8, 16, 0,
+                           static_cast<GLsizei>(level0Blue.size()), level0Blue.data());
+    ASSERT_GL_NO_ERROR();
+
+    drawQuad(mProgram, "position", 0.5f);
+    ASSERT_GL_NO_ERROR();
+    EXPECT_PIXEL_RECT_EQ(0, 0, getWindowWidth(), getWindowHeight(), GLColor::blue);
+
+    glTexParameteri(GL_TEXTURE_3D, GL_TEXTURE_BASE_LEVEL, 1);
+    glTexParameteri(GL_TEXTURE_3D, GL_TEXTURE_MAX_LEVEL, 1);
+    drawQuad(mProgram, "position", 0.5f);
+    ASSERT_GL_NO_ERROR();
+    EXPECT_PIXEL_RECT_EQ(0, 0, getWindowWidth(), getWindowHeight(), GLColor::green);
+}
+
+// Exercise the descending mip-level depth-increase respecification pattern from
+// conformance2/textures/misc/tex-3d-size-limit.html on a compressed 3D texture, and verify that all
+// mip levels and depth slices have the expected contents.  http://crbug.com/577360527
+TEST_P(Texture3DIncreaseDepthTestES3, CompressedDescendingMipRespecification)
+{
+    const bool hasAstcLdr = IsGLExtensionEnabled("GL_KHR_texture_compression_astc_ldr") ||
+                            IsGLExtensionEnabled("GL_OES_texture_compression_astc");
+    const bool hasAstc3D  = IsGLExtensionEnabled("GL_KHR_texture_compression_astc_sliced_3d") ||
+                            IsGLExtensionEnabled("GL_KHR_texture_compression_astc_hdr");
+    ANGLE_SKIP_TEST_IF(!hasAstcLdr || !hasAstc3D);
+
+    constexpr GLint kNumTestLevels        = 7;
+    constexpr GLsizei kMaxLevelSize       = 1 << (kNumTestLevels - 1);
+    constexpr uint8_t kAstcWhiteBlock[16] = {0xFC, 0xFD, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF,
+                                             0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF};
+    constexpr std::array<std::array<uint8_t, 16>, 6> kAstcPaletteBlocks = {{
+        {0xFC, 0xFD, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0x00, 0x00, 0x00, 0x00, 0xFF,
+         0xFF},
+        {0xFC, 0xFD, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0x00, 0x00, 0xFF, 0xFF, 0x00, 0x00, 0xFF,
+         0xFF},
+        {0xFC, 0xFD, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0x00, 0x00, 0x00, 0x00, 0xFF, 0xFF, 0xFF,
+         0xFF},
+        {0xFC, 0xFD, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0x00, 0x00, 0xFF,
+         0xFF},
+        {0xFC, 0xFD, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0x00, 0x00, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF,
+         0xFF},
+        {0xFC, 0xFD, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0x00, 0x00, 0xFF, 0xFF, 0xFF,
+         0xFF},
+    }};
+    const std::array<GLColor, 6> kAstcPaletteColors                     = {
+        GLColor::red,    GLColor::green, GLColor::blue,
+        GLColor::yellow, GLColor::cyan,  GLColor::magenta,
+    };
+
+    GLTexture mipGrowTex;
+    glActiveTexture(GL_TEXTURE0);
+    glBindTexture(GL_TEXTURE_3D, mipGrowTex);
+    glCompressedTexImage3D(GL_TEXTURE_3D, kNumTestLevels - 1, GL_COMPRESSED_RGBA_ASTC_4x4_KHR, 1, 1,
+                           1, 0, 16, kAstcWhiteBlock);
+    ASSERT_GL_NO_ERROR();
+
+    for (GLint i = 0; i < kNumTestLevels; ++i)
+    {
+        const GLint level        = kNumTestLevels - i - 1;
+        const GLsizei size       = 1 << i;
+        const size_t blocksPer1D = static_cast<size_t>((size + 3) / 4);
+        std::vector<uint8_t> singleSliceWhite(blocksPer1D * 16);
+        FillWithCompressedBlock(singleSliceWhite, kAstcWhiteBlock);
+
+        glCompressedTexImage3D(GL_TEXTURE_3D, level, GL_COMPRESSED_RGBA_ASTC_4x4_KHR, size, 1, 1, 0,
+                               static_cast<GLsizei>(singleSliceWhite.size()),
+                               singleSliceWhite.data());
+        ASSERT_GL_NO_ERROR();
+        glCompressedTexImage3D(GL_TEXTURE_3D, level, GL_COMPRESSED_RGBA_ASTC_4x4_KHR, 1, size, 1, 0,
+                               static_cast<GLsizei>(singleSliceWhite.size()),
+                               singleSliceWhite.data());
+        ASSERT_GL_NO_ERROR();
+
+        const size_t sliceBytes = blocksPer1D * blocksPer1D * 16;
+        std::vector<uint8_t> levelData(sliceBytes * size);
+        for (GLsizei z = 0; z < size; ++z)
+        {
+            const size_t paletteIdx = static_cast<size_t>(level + z) % kAstcPaletteBlocks.size();
+            FillWithCompressedBlock(Span(levelData).subspan(z * sliceBytes, sliceBytes),
+                                    kAstcPaletteBlocks[paletteIdx]);
+        }
+        glCompressedTexImage3D(GL_TEXTURE_3D, level, GL_COMPRESSED_RGBA_ASTC_4x4_KHR, size, size,
+                               size, 0, static_cast<GLsizei>(levelData.size()), levelData.data());
+        ASSERT_GL_NO_ERROR();
+    }
+
+    constexpr char kSliceVS[] = R"(#version 300 es
+in vec4 a_position;
+out vec2 v_texcoord;
+void main()
+{
+    gl_Position = vec4(a_position.xy, 0.0, 1.0);
+    v_texcoord = (a_position.xy * 0.5) + 0.5;
+})";
+    constexpr char kSliceFS[] = R"(#version 300 es
+precision highp float;
+uniform highp sampler3D u_tex;
+uniform float u_w;
+uniform float u_lod;
+in vec2 v_texcoord;
+out vec4 o_color;
+void main()
+{
+    o_color = textureLod(u_tex, vec3(v_texcoord, u_w), u_lod);
+})";
+
+    ANGLE_GL_PROGRAM(sliceProgram, kSliceVS, kSliceFS);
+    glBindFramebuffer(GL_FRAMEBUFFER, mFramebuffer);
+    glUseProgram(sliceProgram);
+    glUniform1i(glGetUniformLocation(sliceProgram, "u_tex"), 0);
+    const GLint wLoc   = glGetUniformLocation(sliceProgram, "u_w");
+    const GLint lodLoc = glGetUniformLocation(sliceProgram, "u_lod");
+
+    glTexParameteri(GL_TEXTURE_3D, GL_TEXTURE_MIN_FILTER, GL_NEAREST_MIPMAP_NEAREST);
+    glTexParameteri(GL_TEXTURE_3D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
+    glTexParameteri(GL_TEXTURE_3D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
+    glTexParameteri(GL_TEXTURE_3D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+    glTexParameteri(GL_TEXTURE_3D, GL_TEXTURE_WRAP_R, GL_CLAMP_TO_EDGE);
+
+    for (GLint level = 0; level < kNumTestLevels; ++level)
+    {
+        const GLsizei size = kMaxLevelSize >> level;
+        glViewport(0, 0, size, size);
+        glUniform1f(lodLoc, static_cast<GLfloat>(level));
+
+        std::vector<GLsizei> testSlices = {0};
+        if (size == 2)
+        {
+            testSlices.push_back(1);
+        }
+        else if (size >= 4)
+        {
+            testSlices.push_back(size / 2 - 1);
+            testSlices.push_back(size - 1);
+        }
+
+        for (GLsizei z : testSlices)
+        {
+            SCOPED_TRACE(testing::Message() << "level " << level << ", z " << z);
+            const size_t paletteIdx = static_cast<size_t>(level + z) % kAstcPaletteColors.size();
+            glUniform1f(wLoc, (static_cast<GLfloat>(z) + 0.5f) / static_cast<GLfloat>(size));
+            drawQuad(sliceProgram, "a_position", 0.5f);
+            ASSERT_GL_NO_ERROR();
+            EXPECT_PIXEL_RECT_EQ(0, 0, size, size, kAstcPaletteColors[paletteIdx]);
+        }
+    }
+    glViewport(0, 0, getWindowWidth(), getWindowHeight());
+}
+
+// Test glGenerateMipmap increasing the depth of a mutable 3D texture both when a level inside the
+// generated range was previously compressed with smaller depth and when compressed levels exist
+// outside (BASE_LEVEL, MAX_LEVEL].  http://crbug.com/577360527
+TEST_P(Texture3DIncreaseDepthTestES3, GenerateMipmapDepthIncreaseWithCompressedLevels)
+{
+    const bool hasAstcLdr = IsGLExtensionEnabled("GL_KHR_texture_compression_astc_ldr") ||
+                            IsGLExtensionEnabled("GL_OES_texture_compression_astc");
+    const bool hasAstc3D  = IsGLExtensionEnabled("GL_KHR_texture_compression_astc_sliced_3d") ||
+                            IsGLExtensionEnabled("GL_KHR_texture_compression_astc_hdr");
+    ANGLE_SKIP_TEST_IF(!hasAstcLdr || !hasAstc3D);
+
+    constexpr uint8_t kAstcGreenBlock[16] = {0xFC, 0xFD, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF,
+                                             0x00, 0x00, 0xFF, 0xFF, 0x00, 0x00, 0xFF, 0xFF};
+    constexpr uint8_t kAstcBlueBlock[16]  = {0xFC, 0xFD, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF,
+                                             0x00, 0x00, 0x00, 0x00, 0xFF, 0xFF, 0xFF, 0xFF};
+
+    glActiveTexture(GL_TEXTURE0);
+    glPixelStorei(GL_UNPACK_ALIGNMENT, 1);
+    glPixelStorei(GL_PACK_ALIGNMENT, 1);
+
+    // 1. Level 0 is RGBA8 8x8x8, while level 1 was defined as compressed ASTC 4x4x2.
+    // glGenerateMipmap replaces level 1..3 as RGBA8 with depths 4, 2, 1.
+    {
+        const std::vector<GLColor> kLevel0Blue(8 * 8 * 8, GLColor::blue);
+        std::vector<uint8_t> level1AstcGreen(1 * 1 * 2 * 16);
+        FillWithCompressedBlock(level1AstcGreen, kAstcGreenBlock);
+
+        GLTexture texture3D;
+        glBindTexture(GL_TEXTURE_3D, texture3D);
+        glTexImage3D(GL_TEXTURE_3D, 0, GL_RGBA8, 8, 8, 8, 0, GL_RGBA, GL_UNSIGNED_BYTE,
+                     kLevel0Blue.data());
+        glCompressedTexImage3D(GL_TEXTURE_3D, 1, GL_COMPRESSED_RGBA_ASTC_4x4_KHR, 4, 4, 2, 0,
+                               static_cast<GLsizei>(level1AstcGreen.size()),
+                               level1AstcGreen.data());
+        ASSERT_GL_NO_ERROR();
+
+        glGenerateMipmap(GL_TEXTURE_3D);
+        ASSERT_GL_NO_ERROR();
+
+        glBindFramebuffer(GL_FRAMEBUFFER, mFramebuffer);
+        glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D,
+                               mFramebufferColorTexture, 0);
+        glViewport(0, 0, getWindowWidth(), getWindowHeight());
+        glUseProgram(mProgram);
+        glUniform1i(mTexture3DUniformLocation, 0);
+        drawQuad(mProgram, "position", 0.5f);
+        ASSERT_GL_NO_ERROR();
+        EXPECT_PIXEL_RECT_EQ(0, 0, getWindowWidth(), getWindowHeight(), GLColor::blue);
+
+        for (GLint level = 0; level <= 3; ++level)
+        {
+            const GLint levelSize = 8 >> level;
+            for (GLint slice = 0; slice < levelSize; ++slice)
+            {
+                glFramebufferTextureLayer(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, texture3D, level,
+                                          slice);
+                ASSERT_GL_NO_ERROR();
+                ASSERT_GL_FRAMEBUFFER_COMPLETE(GL_FRAMEBUFFER);
+                EXPECT_PIXEL_RECT_EQ(0, 0, levelSize, levelSize, GLColor::blue);
+            }
+        }
+    }
+
+    // 2. With BASE_LEVEL = 1 and MAX_LEVEL = 2, compressed ASTC levels 0 and 3 lie outside the
+    // generated range and must be preserved when glGenerateMipmap increases level 2's depth.
+    {
+        std::vector<uint8_t> level0AstcBlue(4 * 4 * 2 * 16);
+        FillWithCompressedBlock(level0AstcBlue, kAstcBlueBlock);
+        const std::vector<GLColor> kLevel1Red(8 * 8 * 8, GLColor::red);
+        const std::vector<GLColor> kLevel2Green(4 * 4 * 1, GLColor::green);
+        std::vector<uint8_t> level3AstcGreen(1 * 1 * 2 * 16);
+        FillWithCompressedBlock(level3AstcGreen, kAstcGreenBlock);
+
+        GLTexture texture3D;
+        glBindTexture(GL_TEXTURE_3D, texture3D);
+        glTexParameteri(GL_TEXTURE_3D, GL_TEXTURE_BASE_LEVEL, 1);
+        glTexParameteri(GL_TEXTURE_3D, GL_TEXTURE_MAX_LEVEL, 2);
+        glCompressedTexImage3D(GL_TEXTURE_3D, 0, GL_COMPRESSED_RGBA_ASTC_4x4_KHR, 16, 16, 2, 0,
+                               static_cast<GLsizei>(level0AstcBlue.size()), level0AstcBlue.data());
+        glTexImage3D(GL_TEXTURE_3D, 1, GL_RGBA8, 8, 8, 8, 0, GL_RGBA, GL_UNSIGNED_BYTE,
+                     kLevel1Red.data());
+        glTexImage3D(GL_TEXTURE_3D, 2, GL_RGBA8, 4, 4, 1, 0, GL_RGBA, GL_UNSIGNED_BYTE,
+                     kLevel2Green.data());
+        glCompressedTexImage3D(GL_TEXTURE_3D, 3, GL_COMPRESSED_RGBA_ASTC_4x4_KHR, 2, 2, 2, 0,
+                               static_cast<GLsizei>(level3AstcGreen.size()),
+                               level3AstcGreen.data());
+        ASSERT_GL_NO_ERROR();
+
+        glGenerateMipmap(GL_TEXTURE_3D);
+        ASSERT_GL_NO_ERROR();
+
+        glBindFramebuffer(GL_FRAMEBUFFER, mFramebuffer);
+        for (GLint level : {1, 2})
+        {
+            const GLint levelSize = 16 >> level;
+            for (GLint slice = 0; slice < levelSize; ++slice)
+            {
+                glFramebufferTextureLayer(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, texture3D, level,
+                                          slice);
+                ASSERT_GL_NO_ERROR();
+                ASSERT_GL_FRAMEBUFFER_COMPLETE(GL_FRAMEBUFFER);
+                EXPECT_PIXEL_RECT_EQ(0, 0, levelSize, levelSize, GLColor::red);
+            }
+        }
+
+        glBindFramebuffer(GL_FRAMEBUFFER, mFramebuffer);
+        glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D,
+                               mFramebufferColorTexture, 0);
+        glViewport(0, 0, getWindowWidth(), getWindowHeight());
+        glUseProgram(mProgram);
+        glUniform1i(mTexture3DUniformLocation, 0);
+        glBindTexture(GL_TEXTURE_3D, texture3D);
+        glTexParameteri(GL_TEXTURE_3D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
+        glTexParameteri(GL_TEXTURE_3D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
+        glTexParameteri(GL_TEXTURE_3D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
+        glTexParameteri(GL_TEXTURE_3D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+        glTexParameteri(GL_TEXTURE_3D, GL_TEXTURE_WRAP_R, GL_CLAMP_TO_EDGE);
+
+        glTexParameteri(GL_TEXTURE_3D, GL_TEXTURE_BASE_LEVEL, 0);
+        glTexParameteri(GL_TEXTURE_3D, GL_TEXTURE_MAX_LEVEL, 0);
+        drawQuad(mProgram, "position", 0.5f);
+        ASSERT_GL_NO_ERROR();
+        EXPECT_PIXEL_RECT_EQ(0, 0, getWindowWidth(), getWindowHeight(), GLColor::blue);
+
+        glTexParameteri(GL_TEXTURE_3D, GL_TEXTURE_BASE_LEVEL, 3);
+        glTexParameteri(GL_TEXTURE_3D, GL_TEXTURE_MAX_LEVEL, 3);
+        drawQuad(mProgram, "position", 0.5f);
+        ASSERT_GL_NO_ERROR();
+        EXPECT_PIXEL_RECT_EQ(0, 0, getWindowWidth(), getWindowHeight(), GLColor::green);
+    }
+}
+
 // Test that texture completeness is updated if texture max level changes.
 // GLES 3.0.4 section 3.8.13 Texture completeness
 TEST_P(Texture2DTestES3, TextureCompletenessChangesWithMaxLevel)
@@ -13411,8 +15461,8 @@ TEST_P(Texture3DTestES3, PixelUnpackReloadTexImage)
     constexpr GLsizei kTexHeight = 2;
     constexpr GLsizei kTexDepth  = 2;
 
-    float in_fp[kTexWidth * kTexHeight * kTexDepth * 3];
-    std::fill(in_fp, in_fp + kTexWidth * kTexHeight * kTexDepth * 3, 0.2f);
+    std::array<float, kTexWidth * kTexHeight * kTexDepth * 3> in_fp;
+    in_fp.fill(0.2f);
 
     GLTexture tex;
     glActiveTexture(GL_TEXTURE0);
@@ -13424,7 +15474,7 @@ TEST_P(Texture3DTestES3, PixelUnpackReloadTexImage)
     glTexParameteri(GL_TEXTURE_3D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
     glTexParameteri(GL_TEXTURE_3D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
     glTexImage3D(GL_TEXTURE_3D, 0, GL_R11F_G11F_B10F, kTexWidth, kTexHeight, kTexDepth, 0, GL_RGB,
-                 GL_HALF_FLOAT, in_fp);
+                 GL_HALF_FLOAT, in_fp.data());
     EXPECT_GL_NO_ERROR();
 
     GLFramebuffer fbo;
@@ -13450,7 +15500,7 @@ TEST_P(Texture3DTestES3, PixelUnpackReloadTexImage)
     glPixelStorei(GL_UNPACK_SKIP_ROWS, 0);
     glPixelStorei(GL_UNPACK_SKIP_IMAGES, 0);
 
-    glBufferData(GL_PIXEL_UNPACK_BUFFER, sizeof(in_fp), in_fp, GL_DYNAMIC_DRAW);
+    glBufferData(GL_PIXEL_UNPACK_BUFFER, sizeof(in_fp), in_fp.data(), GL_DYNAMIC_DRAW);
     EXPECT_GL_NO_ERROR();
 
     // Change the data type of the pixel data to GL_FLOAT
@@ -14595,9 +16645,9 @@ TEST_P(Texture2DTestES3, TextureRGBXReadPBO)
     glReadPixels(0, 0, kWidth, kHeight, GL_RGBA, GL_UNSIGNED_BYTE, nullptr);
     ASSERT_GL_NO_ERROR();
 
-    void *ptr = glMapBufferRange(GL_PIXEL_PACK_BUFFER, 0, kWidth * kHeight * 4, GL_MAP_READ_BIT);
-    ASSERT_NE(ptr, nullptr);
-    const GLColor *colors = reinterpret_cast<const GLColor *>(ptr);
+    auto colors = MapBufferRange<const GLColor>(GL_PIXEL_PACK_BUFFER, 0, kWidth * kHeight * 4,
+                                                GL_MAP_READ_BIT);
+    ASSERT_FALSE(colors.empty());
     for (int i = 0; i < kWidth * kHeight; i++)
     {
         EXPECT_EQ(colors[i], expectedColor) << "at index " << i;
@@ -14608,9 +16658,9 @@ TEST_P(Texture2DTestES3, TextureRGBXReadPBO)
     glReadPixels(0, 0, kWidth, kHeight, GL_RGBX8_ANGLE, GL_UNSIGNED_BYTE, nullptr);
     ASSERT_GL_NO_ERROR();
 
-    ptr = glMapBufferRange(GL_PIXEL_PACK_BUFFER, 0, kWidth * kHeight * 4, GL_MAP_READ_BIT);
-    ASSERT_NE(ptr, nullptr);
-    colors = reinterpret_cast<const GLColor *>(ptr);
+    colors = MapBufferRange<const GLColor>(GL_PIXEL_PACK_BUFFER, 0, kWidth * kHeight * 4,
+                                           GL_MAP_READ_BIT);
+    ASSERT_FALSE(colors.empty());
     for (int i = 0; i < kWidth * kHeight; i++)
     {
         EXPECT_EQ(colors[i], expectedColor) << "at index " << i;
@@ -14978,6 +17028,539 @@ TEST_P(Texture2DTestES3PBO, SplitUploadLastPixel)
 
     EXPECT_PIXEL_RECT_EQ(0, 0, kWidth - 1, 1, GLColor::blue);
     EXPECT_PIXEL_RECT_EQ(kWidth - 1, 0, 1, 1, GLColor::yellow);
+}
+
+// Test that glTexImage2D level 0 PBO uploads (with non-zero PBO byte offsets and unpack parameters)
+// correctly upload the last line (height > 1) and last pixel (height == 1) when split, including
+// through TextureGL::setImageHelper when virtualizeBaseLevelAndMipchain is enabled.
+TEST_P(Texture2DTestES3PBO, SplitTexImageUpload)
+{
+    GLFramebuffer fbo;
+    glBindFramebuffer(GL_FRAMEBUFFER, fbo);
+
+    // 1. height > 1 (8x8) with non-zero PBO offset, row length, skip rows, and skip pixels.
+    {
+        constexpr GLsizei kWidth      = 8;
+        constexpr GLsizei kHeight     = 8;
+        constexpr GLint kRowLength    = 10;
+        constexpr GLint kSkipRows     = 1;
+        constexpr GLint kSkipPixels   = 1;
+        constexpr size_t kOffsetElems = 4;
+        constexpr size_t kTotalElems =
+            kOffsetElems + static_cast<size_t>(kSkipRows + kHeight) * kRowLength;
+
+        std::vector<GLColor> pboData(kTotalElems, GLColor::magenta);
+        for (GLsizei y = 0; y < kHeight; ++y)
+        {
+            const GLColor rowColor = (y == kHeight - 1) ? GLColor::red : GLColor::green;
+            for (GLsizei x = 0; x < kWidth; ++x)
+            {
+                const size_t idx = kOffsetElems + static_cast<size_t>(kSkipRows + y) * kRowLength +
+                                   kSkipPixels + x;
+                pboData[idx]     = rowColor;
+            }
+        }
+
+        GLBuffer pbo;
+        glBindBuffer(GL_PIXEL_UNPACK_BUFFER, pbo);
+        glBufferData(GL_PIXEL_UNPACK_BUFFER, pboData.size() * sizeof(GLColor), pboData.data(),
+                     GL_STATIC_DRAW);
+        glPixelStorei(GL_UNPACK_ROW_LENGTH, kRowLength);
+        glPixelStorei(GL_UNPACK_SKIP_ROWS, kSkipRows);
+        glPixelStorei(GL_UNPACK_SKIP_PIXELS, kSkipPixels);
+
+        GLTexture texture;
+        glBindTexture(GL_TEXTURE_2D, texture);
+        glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, kWidth, kHeight, 0, GL_RGBA, GL_UNSIGNED_BYTE,
+                     reinterpret_cast<const void *>(kOffsetElems * sizeof(GLColor)));
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
+
+        glPixelStorei(GL_UNPACK_ROW_LENGTH, 0);
+        glPixelStorei(GL_UNPACK_SKIP_ROWS, 0);
+        glPixelStorei(GL_UNPACK_SKIP_PIXELS, 0);
+        glBindBuffer(GL_PIXEL_UNPACK_BUFFER, 0);
+
+        glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, texture, 0);
+        ASSERT_GL_FRAMEBUFFER_COMPLETE(GL_FRAMEBUFFER);
+        ASSERT_GL_NO_ERROR();
+
+        EXPECT_PIXEL_RECT_EQ(0, 0, kWidth, kHeight - 1, GLColor::green);
+        EXPECT_PIXEL_RECT_EQ(0, kHeight - 1, kWidth, 1, GLColor::red);
+    }
+
+    // 2. height == 1 && width > 1 (8x1) with non-zero PBO offset and skip pixels.
+    {
+        constexpr GLsizei kWidth      = 8;
+        constexpr GLsizei kHeight     = 1;
+        constexpr GLint kSkipPixels   = 1;
+        constexpr size_t kOffsetElems = 2;
+        constexpr size_t kTotalElems  = kOffsetElems + kSkipPixels + kWidth;
+
+        std::vector<GLColor> pboData(kTotalElems, GLColor::magenta);
+        for (GLsizei x = 0; x < kWidth; ++x)
+        {
+            pboData[kOffsetElems + kSkipPixels + x] =
+                (x == kWidth - 1) ? GLColor::yellow : GLColor::blue;
+        }
+
+        GLBuffer pbo;
+        glBindBuffer(GL_PIXEL_UNPACK_BUFFER, pbo);
+        glBufferData(GL_PIXEL_UNPACK_BUFFER, pboData.size() * sizeof(GLColor), pboData.data(),
+                     GL_STATIC_DRAW);
+        glPixelStorei(GL_UNPACK_SKIP_PIXELS, kSkipPixels);
+
+        GLTexture texture;
+        glBindTexture(GL_TEXTURE_2D, texture);
+        glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, kWidth, kHeight, 0, GL_RGBA, GL_UNSIGNED_BYTE,
+                     reinterpret_cast<const void *>(kOffsetElems * sizeof(GLColor)));
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
+
+        glPixelStorei(GL_UNPACK_SKIP_PIXELS, 0);
+        glBindBuffer(GL_PIXEL_UNPACK_BUFFER, 0);
+
+        glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, texture, 0);
+        ASSERT_GL_FRAMEBUFFER_COMPLETE(GL_FRAMEBUFFER);
+        ASSERT_GL_NO_ERROR();
+
+        EXPECT_PIXEL_RECT_EQ(0, 0, kWidth - 1, 1, GLColor::blue);
+        EXPECT_PIXEL_RECT_EQ(kWidth - 1, 0, 1, 1, GLColor::yellow);
+    }
+}
+
+// Test that full level 0 PBO uploads of 1x1 textures work for glTexSubImage2D (mutable and
+// immutable, with offsets and unpack skip state) and glTexImage2D, preserving unpack state.
+// Regression test for http://crbug.com/569160124.
+TEST_P(Texture2DTestES3PBO, SplitUpload1x1)
+{
+    const std::array<GLColor, 8> pixelData = {
+        GLColor::red,     GLColor::green, GLColor::blue,  GLColor::yellow,
+        GLColor::magenta, GLColor::cyan,  GLColor::white, GLColor::black,
+    };
+
+    GLBuffer pbo;
+    glBindBuffer(GL_PIXEL_UNPACK_BUFFER, pbo);
+    glBufferData(GL_PIXEL_UNPACK_BUFFER, pixelData.size() * sizeof(GLColor), pixelData.data(),
+                 GL_STATIC_DRAW);
+    EXPECT_GL_NO_ERROR();
+
+    GLFramebuffer fbo;
+    glBindFramebuffer(GL_FRAMEBUFFER, fbo);
+
+    // 1. Mutable 1x1 texture via glTexSubImage2D at offset 0.
+    GLTexture mutableTex;
+    glBindTexture(GL_TEXTURE_2D, mutableTex);
+    glBindBuffer(GL_PIXEL_UNPACK_BUFFER, 0);
+    glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, 1, 1, 0, GL_RGBA, GL_UNSIGNED_BYTE, &GLColor::black);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
+    glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, mutableTex, 0);
+    EXPECT_GL_NO_ERROR();
+
+    glBindBuffer(GL_PIXEL_UNPACK_BUFFER, pbo);
+    glTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, 1, 1, GL_RGBA, GL_UNSIGNED_BYTE, nullptr);
+    EXPECT_GL_NO_ERROR();
+
+    // Verify PBO binding is still intact before unbinding.
+    GLint boundPbo = 0;
+    glGetIntegerv(GL_PIXEL_UNPACK_BUFFER_BINDING, &boundPbo);
+    EXPECT_EQ(static_cast<GLint>(pbo.get()), boundPbo);
+
+    EXPECT_PIXEL_COLOR_EQ(0, 0, GLColor::red);
+
+    // 2. Mutable 1x1 texture with non-zero byte offset, row length, skip pixels, and skip rows.
+    // rowLength=2, skipRows=1 (2 pixels), skipPixels=1 (+1 pixel), byteOffset=4 (+1 pixel) ->
+    // index 4 (magenta).
+    glPixelStorei(GL_UNPACK_ROW_LENGTH, 2);
+    glPixelStorei(GL_UNPACK_SKIP_ROWS, 1);
+    glPixelStorei(GL_UNPACK_SKIP_PIXELS, 1);
+    glTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, 1, 1, GL_RGBA, GL_UNSIGNED_BYTE,
+                    reinterpret_cast<const void *>(sizeof(GLColor)));
+    EXPECT_GL_NO_ERROR();
+    EXPECT_PIXEL_COLOR_EQ(0, 0, GLColor::magenta);
+
+    // Verify unpack state was preserved by issuing another upload using the same state at offset 8
+    // -> index 5 (cyan).
+    glTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, 1, 1, GL_RGBA, GL_UNSIGNED_BYTE,
+                    reinterpret_cast<const void *>(2 * sizeof(GLColor)));
+    EXPECT_GL_NO_ERROR();
+    EXPECT_PIXEL_COLOR_EQ(0, 0, GLColor::cyan);
+
+    glPixelStorei(GL_UNPACK_ROW_LENGTH, 0);
+    glPixelStorei(GL_UNPACK_SKIP_ROWS, 0);
+    glPixelStorei(GL_UNPACK_SKIP_PIXELS, 0);
+
+    // 3. Immutable 1x1 texture via glTexStorage2D + glTexSubImage2D at non-zero offset.
+    GLTexture immutableTex;
+    glBindTexture(GL_TEXTURE_2D, immutableTex);
+    glTexStorage2D(GL_TEXTURE_2D, 1, GL_RGBA8, 1, 1);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
+    glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, immutableTex, 0);
+    EXPECT_GL_NO_ERROR();
+
+    glTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, 1, 1, GL_RGBA, GL_UNSIGNED_BYTE,
+                    reinterpret_cast<const void *>(sizeof(GLColor)));
+    EXPECT_GL_NO_ERROR();
+    EXPECT_PIXEL_COLOR_EQ(0, 0, GLColor::green);
+
+    // 4. 1x1 texture uploaded directly via glTexImage2D with PBO bound (exercises
+    // TextureGL::setImageHelper when virtualizeBaseLevelAndMipchain is active).
+    GLTexture texImageTex;
+    glBindTexture(GL_TEXTURE_2D, texImageTex);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
+    glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, 1, 1, 0, GL_RGBA, GL_UNSIGNED_BYTE,
+                 reinterpret_cast<const void *>(2 * sizeof(GLColor)));
+    EXPECT_GL_NO_ERROR();
+    glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, texImageTex, 0);
+    EXPECT_PIXEL_COLOR_EQ(0, 0, GLColor::blue);
+
+    // 5. 1x1 cubemap face uploaded from PBO via glTexSubImage2D and via mutable glTexImage2D on a
+    // mismatched face size (exercising both native cubemap face targets and virtualized 2D
+    // companion textures).
+    GLTexture cubeTex;
+    glBindTexture(GL_TEXTURE_CUBE_MAP, cubeTex);
+    glTexStorage2D(GL_TEXTURE_CUBE_MAP, 1, GL_RGBA8, 1, 1);
+    glTexParameteri(GL_TEXTURE_CUBE_MAP, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
+    glTexParameteri(GL_TEXTURE_CUBE_MAP, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
+    glTexSubImage2D(GL_TEXTURE_CUBE_MAP_POSITIVE_X, 0, 0, 0, 1, 1, GL_RGBA, GL_UNSIGNED_BYTE,
+                    reinterpret_cast<const void *>(3 * sizeof(GLColor)));
+    EXPECT_GL_NO_ERROR();
+    glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_CUBE_MAP_POSITIVE_X,
+                           cubeTex, 0);
+    EXPECT_PIXEL_COLOR_EQ(0, 0, GLColor::yellow);
+
+    GLTexture mutableCubeTex;
+    glBindTexture(GL_TEXTURE_CUBE_MAP, mutableCubeTex);
+    glBindBuffer(GL_PIXEL_UNPACK_BUFFER, 0);
+    glTexImage2D(GL_TEXTURE_CUBE_MAP_POSITIVE_X, 0, GL_RGBA8, 2, 2, 0, GL_RGBA, GL_UNSIGNED_BYTE,
+                 nullptr);
+    glBindBuffer(GL_PIXEL_UNPACK_BUFFER, pbo);
+    glTexImage2D(GL_TEXTURE_CUBE_MAP_NEGATIVE_X, 0, GL_RGBA8, 1, 1, 0, GL_RGBA, GL_UNSIGNED_BYTE,
+                 reinterpret_cast<const void *>(6 * sizeof(GLColor)));
+    EXPECT_GL_NO_ERROR();
+    glBindBuffer(GL_PIXEL_UNPACK_BUFFER, 0);
+    for (GLenum face : {GL_TEXTURE_CUBE_MAP_POSITIVE_X, GL_TEXTURE_CUBE_MAP_POSITIVE_Y,
+                        GL_TEXTURE_CUBE_MAP_NEGATIVE_Y, GL_TEXTURE_CUBE_MAP_POSITIVE_Z,
+                        GL_TEXTURE_CUBE_MAP_NEGATIVE_Z})
+    {
+        glTexImage2D(face, 0, GL_RGBA8, 1, 1, 0, GL_RGBA, GL_UNSIGNED_BYTE, nullptr);
+    }
+    glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_CUBE_MAP_NEGATIVE_X,
+                           mutableCubeTex, 0);
+    ASSERT_GL_FRAMEBUFFER_COMPLETE(GL_FRAMEBUFFER);
+    EXPECT_PIXEL_COLOR_EQ(0, 0, GLColor::white);
+
+    // 6. Tight 3-byte RGB8 1x1 PBO upload with default alignment=4 (buffer is exactly 3 bytes,
+    // smaller than the 4-byte aligned row pitch).
+    const std::array<uint8_t, 3> rgbPixel = {0x10, 0x80, 0xF0};
+    GLBuffer rgbPbo;
+    glBindBuffer(GL_PIXEL_UNPACK_BUFFER, rgbPbo);
+    glBufferData(GL_PIXEL_UNPACK_BUFFER, rgbPixel.size(), rgbPixel.data(), GL_STATIC_DRAW);
+
+    GLTexture rgbTex;
+    glBindTexture(GL_TEXTURE_2D, rgbTex);
+    glTexStorage2D(GL_TEXTURE_2D, 1, GL_RGB8, 1, 1);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
+    glPixelStorei(GL_UNPACK_ALIGNMENT, 4);
+    glTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, 1, 1, GL_RGB, GL_UNSIGNED_BYTE, nullptr);
+    EXPECT_GL_NO_ERROR();
+
+    glUseProgram(mProgram);
+    glActiveTexture(GL_TEXTURE0);
+    glBindTexture(GL_TEXTURE_2D, rgbTex);
+    glUniform1i(mTexture2DUniformLocation, 0);
+    glBindFramebuffer(GL_FRAMEBUFFER, mFramebuffer);
+    drawQuad(mProgram, "position", 0.5f);
+    EXPECT_PIXEL_COLOR_EQ(0, 0, GLColor(0x10, 0x80, 0xF0, 0xFF));
+
+    glBindBuffer(GL_PIXEL_UNPACK_BUFFER, 0);
+}
+
+// Regression test for http://crbug.com/569160124: 1x1 level-0 PBO upload followed by texture
+// respecification / mipmap generation and glCopyTexSubImage2D must not crash or corrupt pixels.
+TEST_P(Texture2DTestES3PBO, SplitUpload1x1CopyTexSubImage)
+{
+    constexpr GLColor kUploadColor(0x41, 0x41, 0x41, 0x41);
+    constexpr int kIterations = 64;
+
+    GLFramebuffer readFbo;
+    GLFramebuffer srcFbo;
+    GLRenderbuffer rb;
+    glBindFramebuffer(GL_FRAMEBUFFER, srcFbo);
+    glBindRenderbuffer(GL_RENDERBUFFER, rb);
+    glRenderbufferStorage(GL_RENDERBUFFER, GL_RGBA8, 4, 4);
+    glFramebufferRenderbuffer(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_RENDERBUFFER, rb);
+    glClearColor(0.0f, 1.0f, 0.0f, 1.0f);
+    glClear(GL_COLOR_BUFFER_BIT);
+    glBindFramebuffer(GL_FRAMEBUFFER, 0);
+    ASSERT_GL_NO_ERROR();
+
+    for (int i = 0; i < kIterations; ++i)
+    {
+        // Sequence A: 1x1 PBO upload -> readback -> respec 4x4 ->
+        // glCopyTexSubImage2D -> readback.
+        GLTexture tex;
+        glBindTexture(GL_TEXTURE_2D, tex);
+        glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, 1, 1, 0, GL_RGBA, GL_UNSIGNED_BYTE, nullptr);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
+
+        GLBuffer pbo;
+        glBindBuffer(GL_PIXEL_UNPACK_BUFFER, pbo);
+        glBufferData(GL_PIXEL_UNPACK_BUFFER, sizeof(GLColor), &kUploadColor, GL_STATIC_DRAW);
+
+        glTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, 1, 1, GL_RGBA, GL_UNSIGNED_BYTE, nullptr);
+        glBindBuffer(GL_PIXEL_UNPACK_BUFFER, 0);
+        EXPECT_GL_NO_ERROR();
+
+        glBindFramebuffer(GL_FRAMEBUFFER, readFbo);
+        glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, tex, 0);
+        EXPECT_PIXEL_COLOR_EQ(0, 0, kUploadColor);
+        glBindFramebuffer(GL_FRAMEBUFFER, 0);
+
+        glBindTexture(GL_TEXTURE_2D, tex);
+        glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, 4, 4, 0, GL_RGBA, GL_UNSIGNED_BYTE, nullptr);
+
+        glBindFramebuffer(GL_FRAMEBUFFER, srcFbo);
+        glCopyTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, 0, 0, 4, 4);
+        EXPECT_GL_NO_ERROR();
+
+        glBindFramebuffer(GL_FRAMEBUFFER, readFbo);
+        glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, tex, 0);
+        EXPECT_PIXEL_RECT_EQ(0, 0, 4, 4, GLColor::green);
+        glBindFramebuffer(GL_FRAMEBUFFER, 0);
+
+        // Sequence B (immutable 1x1 + render + glGenerateMipmap + PBO glTexSubImage2D +
+        // glCopyTexSubImage2D without intermediate finish).
+        GLTexture immTex;
+        glBindTexture(GL_TEXTURE_2D, immTex);
+        glTexStorage2D(GL_TEXTURE_2D, 1, GL_RGBA8, 1, 1);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST_MIPMAP_NEAREST);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
+
+        glBindFramebuffer(GL_FRAMEBUFFER, readFbo);
+        glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, immTex, 0);
+        glClearColor(1.0f, 0.0f, 0.0f, 1.0f);
+        glClear(GL_COLOR_BUFFER_BIT);
+        glGenerateMipmap(GL_TEXTURE_2D);
+
+        glBindBuffer(GL_PIXEL_UNPACK_BUFFER, pbo);
+        glTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, 1, 1, GL_RGBA, GL_UNSIGNED_BYTE, nullptr);
+        glBindBuffer(GL_PIXEL_UNPACK_BUFFER, 0);
+
+        glBindFramebuffer(GL_FRAMEBUFFER, srcFbo);
+        glCopyTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, 0, 0, 1, 1);
+        EXPECT_GL_NO_ERROR();
+
+        glBindFramebuffer(GL_FRAMEBUFFER, readFbo);
+        glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, immTex, 0);
+        EXPECT_PIXEL_COLOR_EQ(0, 0, GLColor::green);
+        glBindFramebuffer(GL_FRAMEBUFFER, 0);
+    }
+}
+
+// Test that robust resource initialization of level-0 2D depth textures succeeds and preserves
+// unpack buffer/pixel-store state when SplitLevel0PboFullSubImage2D and
+// DisableClearTexImageForRobustInit force the client-memory depth initialization path in
+// TextureGL::initializeContentsImpl.
+TEST_P(Texture2DTestES3PBORobustInit, DepthLevel0InitWithoutPBO)
+{
+    constexpr char kVS[] = R"(#version 300 es
+in vec4 position;
+void main()
+{
+    gl_Position = vec4(position.xy, 0.0, 1.0);
+})";
+
+    constexpr char kFS[] = R"(#version 300 es
+precision highp float;
+uniform highp sampler2D uDepthTex;
+uniform int uLod;
+out vec4 fragColor;
+void main()
+{
+    float d = texelFetch(uDepthTex, ivec2(0, 0), uLod).x;
+    fragColor = vec4(d, 0.0, 0.0, 1.0);
+})";
+    ANGLE_GL_PROGRAM(sampleDepth, kVS, kFS);
+    glUseProgram(sampleDepth);
+    const GLint depthLoc = glGetUniformLocation(sampleDepth, "uDepthTex");
+    const GLint lodLoc   = glGetUniformLocation(sampleDepth, "uLod");
+    ASSERT_NE(-1, depthLoc);
+    ASSERT_NE(-1, lodLoc);
+    glUniform1i(depthLoc, 0);
+
+    // Allocate an uninitialized 1x1 mutable depth texture and a 2-level 4x4 immutable depth
+    // texture before binding a user PBO.
+    GLTexture depthTex1x1;
+    glBindTexture(GL_TEXTURE_2D, depthTex1x1);
+    glTexImage2D(GL_TEXTURE_2D, 0, GL_DEPTH_COMPONENT16, 1, 1, 0, GL_DEPTH_COMPONENT,
+                 GL_UNSIGNED_SHORT, nullptr);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
+
+    GLTexture depthTexMip;
+    glBindTexture(GL_TEXTURE_2D, depthTexMip);
+    glTexStorage2D(GL_TEXTURE_2D, 2, GL_DEPTH_COMPONENT32F, 4, 4);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST_MIPMAP_NEAREST);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
+    ASSERT_GL_NO_ERROR();
+
+    // Keep a user PBO and non-default unpack skip state active across the draws that trigger
+    // robust initialization.
+    const std::array<GLColor, 2> pboPixels = {GLColor::black, GLColor::green};
+    GLBuffer pbo;
+    glBindBuffer(GL_PIXEL_UNPACK_BUFFER, pbo);
+    glBufferData(GL_PIXEL_UNPACK_BUFFER, sizeof(pboPixels), pboPixels.data(), GL_STATIC_DRAW);
+    glPixelStorei(GL_UNPACK_SKIP_PIXELS, 1);
+
+    glBindFramebuffer(GL_FRAMEBUFFER, 0);
+    glActiveTexture(GL_TEXTURE0);
+
+    // 1. 1x1 level-0 depth texture must initialize to 1.0 via the client-memory path.
+    glBindTexture(GL_TEXTURE_2D, depthTex1x1);
+    glUniform1i(lodLoc, 0);
+    drawQuad(sampleDepth, "position", 0.0f);
+    EXPECT_PIXEL_COLOR_EQ(0, 0, GLColor::red);
+
+    // 2. 4x4 2-level depth texture initializes level 0 via split PBO and level 1 via PBO,
+    // both to 1.0.
+    glBindTexture(GL_TEXTURE_2D, depthTexMip);
+    glUniform1i(lodLoc, 0);
+    drawQuad(sampleDepth, "position", 0.0f);
+    EXPECT_PIXEL_COLOR_EQ(0, 0, GLColor::red);
+
+    glUniform1i(lodLoc, 1);
+    drawQuad(sampleDepth, "position", 0.0f);
+    EXPECT_PIXEL_COLOR_EQ(0, 0, GLColor::red);
+    ASSERT_GL_NO_ERROR();
+
+    // Verify user PBO binding and GL_UNPACK_SKIP_PIXELS were preserved across depth initialization.
+    GLint boundPbo = 0;
+    glGetIntegerv(GL_PIXEL_UNPACK_BUFFER_BINDING, &boundPbo);
+    EXPECT_EQ(static_cast<GLint>(pbo.get()), boundPbo);
+
+    GLTexture colorTex;
+    glBindTexture(GL_TEXTURE_2D, colorTex);
+    glTexStorage2D(GL_TEXTURE_2D, 1, GL_RGBA8, 1, 1);
+    glTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, 1, 1, GL_RGBA, GL_UNSIGNED_BYTE, nullptr);
+    glPixelStorei(GL_UNPACK_SKIP_PIXELS, 0);
+    glBindBuffer(GL_PIXEL_UNPACK_BUFFER, 0);
+    ASSERT_GL_NO_ERROR();
+
+    GLFramebuffer fbo;
+    glBindFramebuffer(GL_FRAMEBUFFER, fbo);
+    glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, colorTex, 0);
+    EXPECT_PIXEL_COLOR_EQ(0, 0, GLColor::green);
+}
+
+// Test that out-of-bounds glCopyTexImage2D() with robust resource initialization ignores any
+// previously unbound or currently bound pixel unpack buffer, and preserves the application's PBO
+// binding for subsequent uploads.
+TEST_P(Texture2DTestES3PBORobustInit, CopyTexImageOobWithUnpackBuffer)
+{
+    GLTexture srcTex;
+    glBindTexture(GL_TEXTURE_2D, srcTex);
+    glTexStorage2D(GL_TEXTURE_2D, 1, GL_RGBA8, 2, 2);
+
+    GLFramebuffer srcFbo;
+    glBindFramebuffer(GL_FRAMEBUFFER, srcFbo);
+    glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, srcTex, 0);
+    ASSERT_GL_FRAMEBUFFER_COMPLETE(GL_FRAMEBUFFER);
+    glClearColor(0.0f, 1.0f, 0.0f, 1.0f);
+    glClear(GL_COLOR_BUFFER_BIT);
+    ASSERT_GL_NO_ERROR();
+
+    // Subcase 1: Upload from a PBO, then unbind it before an out-of-bounds glCopyTexImage2D()
+    // (which does not sync DIRTY_BIT_UNPACK_BUFFER_BINDING).
+    GLBuffer pbo;
+    glBindBuffer(GL_PIXEL_UNPACK_BUFFER, pbo);
+    glBufferData(GL_PIXEL_UNPACK_BUFFER, sizeof(GLColor::red), &GLColor::red, GL_STATIC_DRAW);
+
+    GLTexture pboTex;
+    glBindTexture(GL_TEXTURE_2D, pboTex);
+    glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, 1, 1, 0, GL_RGBA, GL_UNSIGNED_BYTE, nullptr);
+    glBindBuffer(GL_PIXEL_UNPACK_BUFFER, 0);
+    ASSERT_GL_NO_ERROR();
+
+    glBindFramebuffer(GL_READ_FRAMEBUFFER, srcFbo);
+    GLTexture dstUnbound1x1;
+    glBindTexture(GL_TEXTURE_2D, dstUnbound1x1);
+    glCopyTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, -1, -1, 1, 1, 0);
+    ASSERT_GL_NO_ERROR();
+
+    GLTexture dstUnbound2x2;
+    glBindTexture(GL_TEXTURE_2D, dstUnbound2x2);
+    glCopyTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, -1, -1, 2, 2, 0);
+    ASSERT_GL_NO_ERROR();
+
+    GLFramebuffer readFbo;
+    glBindFramebuffer(GL_FRAMEBUFFER, readFbo);
+    glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, dstUnbound1x1, 0);
+    ASSERT_GL_FRAMEBUFFER_COMPLETE(GL_FRAMEBUFFER);
+    EXPECT_PIXEL_COLOR_EQ(0, 0, GLColor::transparentBlack);
+
+    glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, dstUnbound2x2, 0);
+    ASSERT_GL_FRAMEBUFFER_COMPLETE(GL_FRAMEBUFFER);
+    EXPECT_PIXEL_COLOR_EQ(0, 0, GLColor::transparentBlack);
+    EXPECT_PIXEL_COLOR_EQ(1, 0, GLColor::transparentBlack);
+    EXPECT_PIXEL_COLOR_EQ(0, 1, GLColor::transparentBlack);
+    EXPECT_PIXEL_COLOR_EQ(1, 1, GLColor::green);
+
+    // Subcase 2: Keep a 0-byte PBO synced and bound across out-of-bounds glCopyTexImage2D() calls,
+    // then verify the application's PBO binding is preserved for subsequent uploads.
+    GLBuffer zeroPbo;
+    glBindBuffer(GL_PIXEL_UNPACK_BUFFER, zeroPbo);
+    glBufferData(GL_PIXEL_UNPACK_BUFFER, sizeof(GLColor::red), &GLColor::red, GL_STATIC_DRAW);
+    // Sync DIRTY_BIT_UNPACK_BUFFER_BINDING to the backend, then shrink zeroPbo to 0 bytes so both
+    // frontend and backend hold a 0-byte PBO bound before glCopyTexImage2D().
+    GLTexture syncTex;
+    glBindTexture(GL_TEXTURE_2D, syncTex);
+    glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, 1, 1, 0, GL_RGBA, GL_UNSIGNED_BYTE, nullptr);
+    glBufferData(GL_PIXEL_UNPACK_BUFFER, 0, nullptr, GL_STATIC_DRAW);
+    ASSERT_GL_NO_ERROR();
+
+    glBindFramebuffer(GL_READ_FRAMEBUFFER, srcFbo);
+    GLTexture dstBound1x1;
+    glBindTexture(GL_TEXTURE_2D, dstBound1x1);
+    glCopyTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, -1, -1, 1, 1, 0);
+    ASSERT_GL_NO_ERROR();
+
+    GLTexture dstBound2x2;
+    glBindTexture(GL_TEXTURE_2D, dstBound2x2);
+    glCopyTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, -1, -1, 2, 2, 0);
+    ASSERT_GL_NO_ERROR();
+
+    glBindFramebuffer(GL_FRAMEBUFFER, readFbo);
+    glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, dstBound1x1, 0);
+    ASSERT_GL_FRAMEBUFFER_COMPLETE(GL_FRAMEBUFFER);
+    EXPECT_PIXEL_COLOR_EQ(0, 0, GLColor::transparentBlack);
+
+    glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, dstBound2x2, 0);
+    ASSERT_GL_FRAMEBUFFER_COMPLETE(GL_FRAMEBUFFER);
+    EXPECT_PIXEL_COLOR_EQ(0, 0, GLColor::transparentBlack);
+    EXPECT_PIXEL_COLOR_EQ(1, 1, GLColor::green);
+
+    GLint boundPbo = 0;
+    glGetIntegerv(GL_PIXEL_UNPACK_BUFFER_BINDING, &boundPbo);
+    EXPECT_EQ(static_cast<GLint>(zeroPbo.get()), boundPbo);
+
+    // Populate the still-bound PBO without rebinding and upload from it to confirm StateManagerGL
+    // re-syncs the application's PBO binding on the next glTexImage2D().
+    glBufferData(GL_PIXEL_UNPACK_BUFFER, sizeof(GLColor::blue), &GLColor::blue, GL_STATIC_DRAW);
+    GLTexture afterTex;
+    glBindTexture(GL_TEXTURE_2D, afterTex);
+    glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, 1, 1, 0, GL_RGBA, GL_UNSIGNED_BYTE, nullptr);
+    glBindBuffer(GL_PIXEL_UNPACK_BUFFER, 0);
+    ASSERT_GL_NO_ERROR();
+
+    glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, afterTex, 0);
+    ASSERT_GL_FRAMEBUFFER_COMPLETE(GL_FRAMEBUFFER);
+    EXPECT_PIXEL_COLOR_EQ(0, 0, GLColor::blue);
 }
 
 // Test that compressed textures ignore the pixel unpack state.
@@ -15455,11 +18038,8 @@ TEST_P(Texture2DTestES3, SampleThenFullUpdateThenSampleAgainCompressed)
     GLTexture tex;
     std::vector<uint8_t> texData1(kWidth * kHeight);
     std::vector<uint8_t> texData2(kWidth * kHeight);
-    for (uint32_t i = 0; i < kWidth * kHeight / 16; ++i)
-    {
-        memcpy(texData1.data() + i * 16, block1, 16);
-        memcpy(texData2.data() + i * 16, block2, 16);
-    }
+    FillWithCompressedBlock(texData1, block1);
+    FillWithCompressedBlock(texData2, block2);
 
     glBindTexture(GL_TEXTURE_2D, tex);
     glCompressedTexImage2D(GL_TEXTURE_2D, 0, GL_COMPRESSED_RGBA_ASTC_4x4_KHR, kWidth, kHeight, 0,
@@ -15647,11 +18227,9 @@ TEST_P(Texture2DTestES3, ASTCDecodeModeDrawTexture)
 
     constexpr uint8_t block[16] = {0xFC, 0xFD, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF,
                                    0x7F, 0x7F, 0x3F, 0x3F, 0xBF, 0xBF, 0xFF, 0xFF};
-    std::vector<uint8_t> texData(kWidth * kHeight);
-    memcpy(texData.data(), block, 16);
     glBindTexture(GL_TEXTURE_2D, tex);
     glCompressedTexImage2D(GL_TEXTURE_2D, 0, GL_COMPRESSED_RGBA_ASTC_4x4_KHR, kWidth, kHeight, 0,
-                           kWidth * kHeight, texData.data());
+                           sizeof(block), block);
     EXPECT_GL_NO_ERROR();
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
@@ -17992,8 +20570,7 @@ class Texture2DNorm16TestES3 : public Texture2DTestES3
 
         EXPECT_GL_NO_ERROR();
 
-        GLushort *pixelRowStart = pixels.data();
-        pixelRowStart += n * packSkipPixels + k * packSkipRows;
+        size_t pixelRowStart = n * packSkipPixels + k * packSkipRows;
 
         std::vector<bool> modifiedPixels(componentCount, false);
 
@@ -18001,7 +20578,7 @@ class Texture2DNorm16TestES3 : public Texture2DTestES3
 
         for (GLuint row = 0; row < height; ++row)
         {
-            GLushort *curPixel = pixelRowStart;
+            size_t curPixelOffset = pixelRowStart;
             for (GLuint col = 0, len = (row == height - 1) ? width : std::min(l, width); col < len;
                  ++col)
             {
@@ -18010,18 +20587,18 @@ class Texture2DNorm16TestES3 : public Texture2DTestES3
                          "skipPixels: %d, skipRows: %d\n",
                          width, height, col, row, packRowLength, packAlignment, packSkipPixels,
                          packSkipRows);
+                Span<const GLushort> curPixel = Span(pixels).subspan(curPixelOffset, n);
                 EXPECT_EQ(color.R, curPixel[0]) << errorInfo;
                 EXPECT_EQ(color.G, curPixel[1]) << errorInfo;
                 EXPECT_EQ(color.B, curPixel[2]) << errorInfo;
                 EXPECT_EQ(color.A, curPixel[3]) << errorInfo;
 
-                std::ptrdiff_t diff      = curPixel - pixels.data();
-                modifiedPixels[diff + 0] = true;
-                modifiedPixels[diff + 1] = true;
-                modifiedPixels[diff + 2] = true;
-                modifiedPixels[diff + 3] = true;
+                modifiedPixels[curPixelOffset + 0] = true;
+                modifiedPixels[curPixelOffset + 1] = true;
+                modifiedPixels[curPixelOffset + 2] = true;
+                modifiedPixels[curPixelOffset + 3] = true;
 
-                curPixel += n;
+                curPixelOffset += n;
             }
             pixelRowStart += k;
         }
@@ -18476,13 +21053,13 @@ class Texture2DFloatTest : public Texture2DTest
 
     void testFloatTextureSample(GLenum internalFormat, GLenum format, GLenum type)
     {
-        constexpr GLfloat imageDataFloat[] = {
+        constexpr std::array<GLfloat, 4> imageDataFloat = {
             0.2f,
             0.3f,
             0.4f,
             0.5f,
         };
-        constexpr GLhalf imageDataHalf[] = {
+        constexpr std::array<GLhalf, 4> imageDataHalf = {
             0x3266,
             0x34CD,
             0x3666,
@@ -18498,11 +21075,11 @@ class Texture2DFloatTest : public Texture2DTest
         switch (type)
         {
             case GL_FLOAT:
-                imageData = imageDataFloat;
+                imageData = imageDataFloat.data();
                 break;
             case GL_HALF_FLOAT:
             case GL_HALF_FLOAT_OES:
-                imageData = imageDataHalf;
+                imageData = imageDataHalf.data();
                 break;
             default:
                 imageData = nullptr;
@@ -18551,8 +21128,8 @@ class Texture2DFloatTest : public Texture2DTest
         static constexpr std::array<GLhalf, 4> pixelIntensitiesHalf   = {0x0000, 0x3C00, 0x0000,
                                                                          0x3C00};
 
-        GLfloat imageDataFloat[16];
-        GLhalf imageDataHalf[16];
+        std::array<GLfloat, 16> imageDataFloat;
+        std::array<GLhalf, 16> imageDataHalf;
         for (int i = 0; i < 4; i++)
         {
             for (int c = 0; c < numComponents; c++)
@@ -18566,11 +21143,11 @@ class Texture2DFloatTest : public Texture2DTest
         switch (type)
         {
             case GL_FLOAT:
-                imageData = imageDataFloat;
+                imageData = imageDataFloat.data();
                 break;
             case GL_HALF_FLOAT:
             case GL_HALF_FLOAT_OES:
-                imageData = imageDataHalf;
+                imageData = imageDataHalf.data();
                 break;
             default:
                 imageData = nullptr;
@@ -23811,12 +26388,12 @@ void main() {
 
     // Read back buffer contents and validate marker at offset 16 bytes (index 4).
     glBindBuffer(GL_TEXTURE_BUFFER, buffer);
-    void *ptr = glMapBufferRange(GL_TEXTURE_BUFFER, 0, kBufferBytes, GL_MAP_READ_BIT);
-    ASSERT_NE(nullptr, ptr);
-    const auto *bytes = static_cast<const uint8_t *>(ptr);
+    auto mapped =
+        MapBufferRange<const uint32_t>(GL_TEXTURE_BUFFER, 0, kBufferBytes, GL_MAP_READ_BIT);
+    ASSERT_FALSE(mapped.empty());
 
     std::array<uint32_t, kBufferBytes / sizeof(uint32_t)> values;
-    memcpy(values.data(), bytes, kBufferBytes);
+    Span(values).copy_from(mapped);
     glUnmapBuffer(GL_TEXTURE_BUFFER);
 
     EXPECT_EQ(values[4], 5u) << "values[16] is " << values[16];
@@ -23935,9 +26512,10 @@ void main()
     // Don't read back, so we don't break the render pass.
 
     // Map the buffer and update it.
-    void *mappedBuffer = glMapBufferRange(GL_TEXTURE_BUFFER, 0, sizeof(kInitialData),
-                                          GL_MAP_WRITE_BIT | GL_MAP_INVALIDATE_BUFFER_BIT);
-    memcpy(mappedBuffer, kUpdateData.data(), sizeof(kInitialData));
+    auto mappedBuffer = MapBufferRange<GLColor>(GL_TEXTURE_BUFFER, 0, sizeof(kInitialData),
+                                                GL_MAP_WRITE_BIT | GL_MAP_INVALIDATE_BUFFER_BIT);
+    ASSERT_FALSE(mappedBuffer.empty());
+    mappedBuffer.copy_from(Span(kUpdateData));
 
     glUnmapBuffer(GL_TEXTURE_BUFFER);
 
@@ -24261,9 +26839,10 @@ TEST_P(Texture2DTestES3, PackPixels3DAnd2DArrayTypeConfusion)
     EXPECT_GL_NO_ERROR();
 
     // Verify the data was read correctly
-    void *mapPointer = glMapBufferRange(GL_PIXEL_PACK_BUFFER, 0, 64 * 64 * 4, GL_MAP_READ_BIT);
-    ASSERT_NE(nullptr, mapPointer);
-    EXPECT_EQ(0, memcmp(mapPointer, expectData.data(), 64 * 64 * 4));
+    auto mapped =
+        MapBufferRange<const GLubyte>(GL_PIXEL_PACK_BUFFER, 0, 64 * 64 * 4, GL_MAP_READ_BIT);
+    ASSERT_FALSE(mapped.empty());
+    EXPECT_EQ(Span(expectData), mapped);
     glUnmapBuffer(GL_PIXEL_PACK_BUFFER);
 }
 
@@ -24816,15 +27395,16 @@ void main()
 
     glMemoryBarrier(GL_BUFFER_UPDATE_BARRIER_BIT);
 
-    const uint32_t *ptr = reinterpret_cast<uint32_t *>(
-        glMapBufferRange(GL_SHADER_STORAGE_BUFFER, 0, kBufferSize, GL_MAP_READ_BIT));
+    auto mapped =
+        MapBufferRange<const uint32_t>(GL_SHADER_STORAGE_BUFFER, 0, kBufferSize, GL_MAP_READ_BIT);
+    ASSERT_FALSE(mapped.empty());
 
-    EXPECT_EQ(ptr[0], kInitColor.R);
-    EXPECT_EQ(ptr[1], kInitColor.G);
-    EXPECT_EQ(ptr[2], kInitColor.B);
+    EXPECT_EQ(mapped[0], kInitColor.R);
+    EXPECT_EQ(mapped[1], kInitColor.G);
+    EXPECT_EQ(mapped[2], kInitColor.B);
 
     // Expect alpha to be 1, even if the RGB format is emulated with RGBA.
-    EXPECT_EQ(ptr[3], 1u);
+    EXPECT_EQ(mapped[3], 1u);
 
     glUnmapBuffer(GL_SHADER_STORAGE_BUFFER);
 }
@@ -25672,7 +28252,7 @@ void CopyImageCompressedWithNorm16(bool isCompressedToNorm16)
                 ASSERT_GL_NO_ERROR();
 
                 // Raw memory comparison
-                EXPECT_EQ(memcmp(readback.data(), compressedInitColor.data(), norm16Size), 0);
+                EXPECT_EQ(readback, compressedInitColor);
             }
             else
             {
@@ -25688,8 +28268,7 @@ void CopyImageCompressedWithNorm16(bool isCompressedToNorm16)
                 ASSERT_GL_NO_ERROR();
 
                 // Raw memory comparison
-                EXPECT_EQ(memcmp(readback.data(), norm16InitColor.data(), compressedFormat.size),
-                          0);
+                EXPECT_EQ(readback, norm16InitColor);
             }
         }
     }
@@ -25960,9 +28539,10 @@ void RGBTextureBufferTestES31::TestInt(GLuint format)
     // Update with glMapBuffer (hits a different code path...)
     GLColor colUpd2      = MakeGLColor(111, 122, 133, 255);
     GLuint texDataUpd2[] = {0, 0, 0, colUpd2.R, colUpd2.G, colUpd2.B};  // second texel(1) colUpd2
-    void *mappedBuffer =
-        glMapBufferRange(GL_TEXTURE_BUFFER, byteOffset, sizeof(texDataUpd2), GL_MAP_WRITE_BIT);
-    memcpy(mappedBuffer, texDataUpd2, sizeof(texDataUpd2));
+    auto mappedBuffer = MapBufferRange<GLuint>(GL_TEXTURE_BUFFER, byteOffset, sizeof(texDataUpd2),
+                                               GL_MAP_WRITE_BIT);
+    ASSERT_FALSE(mappedBuffer.empty());
+    mappedBuffer.copy_from(Span(texDataUpd2));
     glUnmapBuffer(GL_TEXTURE_BUFFER);
     ASSERT_GL_NO_ERROR();
     drawQuad(program, "inputAttribute", 0.5f);
@@ -26031,9 +28611,10 @@ TEST_P(RGBTextureBufferTestES31, Float)
     texDataUpd2[3] = colUpd2.R;
     texDataUpd2[4] = colUpd2.G;
     texDataUpd2[5] = colUpd2.B;
-    void *mappedBuffer =
-        glMapBufferRange(GL_TEXTURE_BUFFER, 0, sizeof(texDataUpd2), GL_MAP_WRITE_BIT);
-    memcpy(mappedBuffer, texDataUpd2, sizeof(texDataUpd2));
+    auto mappedBuffer =
+        MapBufferRange<GLfloat>(GL_TEXTURE_BUFFER, 0, sizeof(texDataUpd2), GL_MAP_WRITE_BIT);
+    ASSERT_FALSE(mappedBuffer.empty());
+    mappedBuffer.copy_from(Span(texDataUpd2));
     glUnmapBuffer(GL_TEXTURE_BUFFER);
     ASSERT_GL_NO_ERROR();
     drawQuad(program, "inputAttribute", 0.5f);
@@ -27618,6 +30199,202 @@ TEST_P(Texture2DTestES3RobustInit, SetBaseLevelPreservesFastPathSubImageDataSamp
     EXPECT_PIXEL_RECT_EQ(0, 0, kLevel1Size, kLevel1Size, GLColor::blue);
 }
 
+// Test that releasing texture storage on level redefinition, base-level change, or render-target
+// promotion does not overwrite a newer dirty staging image with stale or uninitialized storage
+// contents.
+TEST_P(Texture2DTestES3RobustInit, StorageReleaseDoesNotOverwriteDirtyStagingImage)
+{
+    constexpr GLsizei kLevel0Size          = 8;
+    constexpr GLsizei kLevel1Size          = 4;
+    constexpr GLsizei kRedefinedLevel0Size = 16;
+
+    setUpProgram();
+
+    glClearColor(1.0f, 0.0f, 0.0f, 1.0f);
+    glClear(GL_COLOR_BUFFER_BIT);
+
+    GLTexture tex;
+    glBindTexture(GL_TEXTURE_2D, tex);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
+    glPixelStorei(GL_UNPACK_ALIGNMENT, 1);
+
+    // Populate level 0 via glCopyTexImage2D with GL_RGB8 so backend storage is allocated for the
+    // 8x8 mip chain while level 1 in storage remains uninitialized.
+    glCopyTexImage2D(GL_TEXTURE_2D, 0, GL_RGB8, 0, 0, kLevel0Size, kLevel0Size, 0);
+
+    // Upload green to level 1 via glTexImage2D with GL_RGB8. Because GL_RGB8 is emulated as RGBA8,
+    // the uploaded data stays in level 1's dirty staging image without flushing to storage yet.
+    std::vector<uint8_t> greenRGB(kLevel1Size * kLevel1Size * 3, 0);
+    for (size_t i = 1; i < greenRGB.size(); i += 3)
+    {
+        greenRGB[i] = 255;
+    }
+    glTexImage2D(GL_TEXTURE_2D, 1, GL_RGB8, kLevel1Size, kLevel1Size, 0, GL_RGB, GL_UNSIGNED_BYTE,
+                 greenRGB.data());
+    EXPECT_GL_NO_ERROR();
+
+    // Redefining level 0 to a new size releases the existing texture storage. The release path must
+    // not copy the uninitialized level 1 storage subresource over level 1's newer dirty staging
+    // image.
+    glTexImage2D(GL_TEXTURE_2D, 0, GL_RGB8, kRedefinedLevel0Size, kRedefinedLevel0Size, 0, GL_RGB,
+                 GL_UNSIGNED_BYTE, nullptr);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_BASE_LEVEL, 1);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAX_LEVEL, 1);
+
+    GLFramebuffer fbo;
+    glBindFramebuffer(GL_FRAMEBUFFER, fbo);
+    glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, tex, 1);
+    EXPECT_GL_FRAMEBUFFER_COMPLETE(GL_FRAMEBUFFER);
+    EXPECT_PIXEL_RECT_EQ(0, 0, kLevel1Size, kLevel1Size, GLColor::green);
+
+    // Also verify that promoting sampled-only storage to render-target storage (when attaching
+    // level 1 to an FBO) does not overwrite level 1's dirty staging image with uninitialized
+    // storage contents.
+    glBindFramebuffer(GL_FRAMEBUFFER, 0);
+    GLTexture sampledTex;
+    glBindTexture(GL_TEXTURE_2D, sampledTex);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
+    std::vector<uint8_t> redRGB(kLevel0Size * kLevel0Size * 3, 0);
+    for (size_t i = 0; i < redRGB.size(); i += 3)
+    {
+        redRGB[i] = 255;
+    }
+    glTexImage2D(GL_TEXTURE_2D, 0, GL_RGB8, kLevel0Size, kLevel0Size, 0, GL_RGB, GL_UNSIGNED_BYTE,
+                 redRGB.data());
+
+    glUseProgram(mProgram);
+    glUniform1i(mTexture2DUniformLocation, 0);
+    drawQuad(mProgram, "position", 0.5f);
+    EXPECT_GL_NO_ERROR();
+
+    glTexImage2D(GL_TEXTURE_2D, 1, GL_RGB8, kLevel1Size, kLevel1Size, 0, GL_RGB, GL_UNSIGNED_BYTE,
+                 greenRGB.data());
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_BASE_LEVEL, 1);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAX_LEVEL, 1);
+
+    glBindFramebuffer(GL_FRAMEBUFFER, fbo);
+    glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, sampledTex, 1);
+    EXPECT_GL_FRAMEBUFFER_COMPLETE(GL_FRAMEBUFFER);
+    EXPECT_PIXEL_RECT_EQ(0, 0, kLevel1Size, kLevel1Size, GLColor::green);
+}
+
+// Test that a base-level change which releases texture storage does not overwrite a newer staging
+// upload with older contents rendered through a framebuffer.
+TEST_P(Texture2DTestES3RobustInit, SetBaseLevelDoesNotOverwriteDirtyStagingImage)
+{
+    constexpr GLsizei kLevel0Size     = 8;
+    constexpr GLint kUndefinedLevel   = 5;
+    constexpr size_t kLevel0PixelSize = kLevel0Size * kLevel0Size;
+
+    GLTexture tex;
+    glBindTexture(GL_TEXTURE_2D, tex);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
+    glPixelStorei(GL_UNPACK_ALIGNMENT, 1);
+    glTexImage2D(GL_TEXTURE_2D, 0, GL_RGB8, kLevel0Size, kLevel0Size, 0, GL_RGB, GL_UNSIGNED_BYTE,
+                 nullptr);
+
+    // Render red into level 0 so the backend allocates texture storage with a cached render target
+    // and marks level 0's staging image clean.
+    GLFramebuffer fbo;
+    glBindFramebuffer(GL_FRAMEBUFFER, fbo);
+    glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, tex, 0);
+    EXPECT_GL_FRAMEBUFFER_COMPLETE(GL_FRAMEBUFFER);
+    glClearColor(1.0f, 0.0f, 0.0f, 1.0f);
+    glClear(GL_COLOR_BUFFER_BIT);
+    EXPECT_PIXEL_COLOR_EQ(0, 0, GLColor::red);
+
+    // Upload green to level 0 with the same dimensions and format so existing texture storage is
+    // not released during the redefinition.
+    std::vector<uint8_t> greenRGB(kLevel0PixelSize * 3, 0);
+    for (size_t i = 1; i < greenRGB.size(); i += 3)
+    {
+        greenRGB[i] = 255;
+    }
+    glTexImage2D(GL_TEXTURE_2D, 0, GL_RGB8, kLevel0Size, kLevel0Size, 0, GL_RGB, GL_UNSIGNED_BYTE,
+                 greenRGB.data());
+
+    // Switching to an undefined base level releases the existing texture storage while it still
+    // has a cached render target from the earlier FBO clear. The release must not copy old
+    // rendered contents from texture storage over the newer dirty staging image.
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_BASE_LEVEL, kUndefinedLevel);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_BASE_LEVEL, 0);
+    EXPECT_GL_NO_ERROR();
+
+    EXPECT_GL_FRAMEBUFFER_COMPLETE(GL_FRAMEBUFFER);
+    EXPECT_PIXEL_RECT_EQ(0, 0, kLevel0Size, kLevel0Size, GLColor::green);
+}
+
+// Test that partial glTexSubImage2D and GL_TEXTURE_BASE_LEVEL storage release on an FBO-cleared
+// depth-stencil texture preserve both unwritten (1.0) and partially uploaded (0.0) depth texels.
+TEST_P(Texture2DTestES3RobustInit, DepthStencilPartialSubImageThenBaseLevelChange)
+{
+    constexpr GLsizei kSize    = 8;
+    constexpr GLsizei kSubSize = 4;
+
+    GLTexture colorTex;
+    glBindTexture(GL_TEXTURE_2D, colorTex);
+    glTexStorage2D(GL_TEXTURE_2D, 1, GL_RGBA8, kSize, kSize);
+
+    GLTexture depthTex;
+    glBindTexture(GL_TEXTURE_2D, depthTex);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_COMPARE_MODE, GL_NONE);
+    glTexImage2D(GL_TEXTURE_2D, 0, GL_DEPTH24_STENCIL8, kSize, kSize, 0, GL_DEPTH_STENCIL,
+                 GL_UNSIGNED_INT_24_8, nullptr);
+
+    // Clear via FBO first so GPU depth-stencil storage is materialized with depth = 1.0 while CPU
+    // staging remains clean across all backends and D3D11 feature configurations.
+    GLFramebuffer fbo;
+    glBindFramebuffer(GL_FRAMEBUFFER, fbo);
+    glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, colorTex, 0);
+    glFramebufferTexture2D(GL_FRAMEBUFFER, GL_DEPTH_STENCIL_ATTACHMENT, GL_TEXTURE_2D, depthTex, 0);
+    ASSERT_GL_FRAMEBUFFER_COMPLETE(GL_FRAMEBUFFER);
+    glClearDepthf(1.0f);
+    glClearStencil(0);
+    glClear(GL_DEPTH_BUFFER_BIT | GL_STENCIL_BUFFER_BIT);
+    glFramebufferTexture2D(GL_FRAMEBUFFER, GL_DEPTH_STENCIL_ATTACHMENT, GL_TEXTURE_2D, 0, 0);
+    ASSERT_GL_FRAMEBUFFER_COMPLETE(GL_FRAMEBUFFER);
+
+    glBindTexture(GL_TEXTURE_2D, depthTex);
+    const std::vector<uint32_t> subDepthZero(kSubSize * kSubSize, 0u);
+    glTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, kSubSize, kSubSize, GL_DEPTH_STENCIL,
+                    GL_UNSIGNED_INT_24_8, subDepthZero.data());
+
+    // Toggle GL_TEXTURE_BASE_LEVEL to release and recreate mutable storage.
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_BASE_LEVEL, 2);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_BASE_LEVEL, 0);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAX_LEVEL, 0);
+
+    constexpr char kDepthSampleFS[] = R"(#version 300 es
+precision highp float;
+uniform highp sampler2D uDepth;
+out vec4 outColor;
+void main()
+{
+    float d = texelFetch(uDepth, ivec2(gl_FragCoord.xy), 0).r;
+    outColor = vec4(d, 0.0, 0.0, 1.0);
+})";
+    ANGLE_GL_PROGRAM(prog, essl3_shaders::vs::Simple(), kDepthSampleFS);
+
+    glViewport(0, 0, kSize, kSize);
+    glUseProgram(prog);
+    glActiveTexture(GL_TEXTURE0);
+    glBindTexture(GL_TEXTURE_2D, depthTex);
+    GLint loc = glGetUniformLocation(prog, "uDepth");
+    ASSERT_NE(-1, loc);
+    glUniform1i(loc, 0);
+    drawQuad(prog, essl3_shaders::PositionAttrib(), 0.5f);
+
+    EXPECT_PIXEL_RECT_EQ(0, 0, kSubSize, kSubSize, GLColor::black);
+    EXPECT_PIXEL_RECT_EQ(kSubSize, 0, kSize - kSubSize, kSize, GLColor::red);
+    EXPECT_PIXEL_RECT_EQ(0, kSubSize, kSubSize, kSize - kSubSize, GLColor::red);
+    EXPECT_GL_NO_ERROR();
+}
+
 // Test that robust initialization works when glCopyTexImage2D is outside the bounds of the
 // framebuffer.
 TEST_P(Texture2DTestES3RobustInit, CopyTexImageOutOfBounds)
@@ -28299,6 +31076,59 @@ class TextureSizeLimitTest : public ANGLETest<>
   protected:
     TextureSizeLimitTest() {}
 
+    struct Samples
+    {
+        int requested;
+        int actual;
+    };
+
+    std::vector<Samples> getFormatSamples(GLenum target, GLenum internalformat)
+    {
+        if (!isAtLeastClientVersion(3, 0))
+        {
+            // glGetInternalformativ is a GLES3.0 entry point.  Assume 4x support if running in
+            // GLES2.0 context.
+            return {
+                Samples{3, 4},
+                Samples{4, 4},
+            };
+        }
+
+        GLint numSamples = 0;
+        glGetInternalformativ(target, internalformat, GL_NUM_SAMPLE_COUNTS, 1, &numSamples);
+        std::vector<GLint> samples(numSamples);
+        glGetInternalformativ(target, internalformat, GL_SAMPLES,
+                              static_cast<GLsizei>(samples.size()), samples.data());
+
+        std::vector<Samples> result;
+        for (int requested = 1; requested <= 8; ++requested)
+        {
+            int actual = 0;
+            // samples must be sorted in descending order per the spec.  It's a very small array, so
+            // iterate linearly.
+            for (GLint supported : samples)
+            {
+                if (supported >= requested)
+                {
+                    actual = supported;
+                }
+                else
+                {
+                    // Sorted in descending order, so if any sample count is smaller than requested,
+                    // the rest are all smaller too.
+                    break;
+                }
+            }
+
+            if (actual != 0)
+            {
+                result.push_back(Samples{requested, actual});
+            }
+        }
+
+        return result;
+    }
+
     void runTest(GLenum internalFormat, GLenum format, GLenum type, GLuint bytesPerPixel)
     {
         const GLuint kOneMB = 1 << 20;
@@ -28309,9 +31139,17 @@ class TextureSizeLimitTest : public ANGLETest<>
         GLuint validHeight2D = validWidth2D;
         ASSERT_LE(validWidth2D * validHeight2D * bytesPerPixel, kOneMB);
 
+        GLuint validWidthCube  = static_cast<GLuint>(std::floor(std::sqrt(pixels / 6)));
+        GLuint validHeightCube = validWidthCube;
+        ASSERT_LE(validWidthCube * validHeightCube * bytesPerPixel * 6, kOneMB);
+
         GLuint invalidWidth2D  = static_cast<GLuint>(std::ceil(std::sqrt(pixels + 1)));
         GLuint invalidHeight2D = invalidWidth2D;
         ASSERT_GT(invalidWidth2D * invalidHeight2D * bytesPerPixel, kOneMB);
+
+        GLuint invalidWidthCube  = static_cast<GLuint>(std::ceil(std::sqrt(pixels / 6 + 1)));
+        GLuint invalidHeightCube = invalidWidthCube;
+        ASSERT_GT(invalidWidthCube * invalidHeightCube * bytesPerPixel * 6, kOneMB);
 
         GLuint validWidth3D  = static_cast<GLuint>(std::floor(std::cbrt(pixels)));
         GLuint validHeight3D = validWidth3D;
@@ -28356,7 +31194,7 @@ class TextureSizeLimitTest : public ANGLETest<>
                     GLTexture texCube;
                     glBindTexture(GL_TEXTURE_CUBE_MAP, texCube);
                     glTexImage2D(GL_TEXTURE_CUBE_MAP_POSITIVE_X + faceIdx, 0,
-                                 texImageInternalFormat, validWidth2D, validHeight2D, 0, format,
+                                 texImageInternalFormat, validWidthCube, validHeightCube, 0, format,
                                  type, nullptr);
                     EXPECT_GL_NO_ERROR();
                 }
@@ -28366,8 +31204,8 @@ class TextureSizeLimitTest : public ANGLETest<>
                     GLTexture texCube;
                     glBindTexture(GL_TEXTURE_CUBE_MAP, texCube);
                     glTexImage2D(GL_TEXTURE_CUBE_MAP_POSITIVE_X + faceIdx, 0,
-                                 texImageInternalFormat, invalidWidth2D, invalidHeight2D, 0, format,
-                                 type, nullptr);
+                                 texImageInternalFormat, invalidWidthCube, invalidHeightCube, 0,
+                                 format, type, nullptr);
                     EXPECT_GL_ERROR(GL_INVALID_OPERATION);
                 }
             }
@@ -28392,43 +31230,19 @@ class TextureSizeLimitTest : public ANGLETest<>
 
             if (!es2DepthStencil)
             {
-                // Check maxTextureBytes enforcement across all 6 cube map faces with the
-                // virtualizeBaseLevelAndMipchain workaround enabled (where
-                // TextureGL::allocateTexStorage validates the combined byte size of all faces
-                // against maxTextureBytes, whereas front-end validation checks maxTextureBytes
-                // per-face).
-                if (getEGLWindow()->isFeatureEnabled(Feature::VirtualizeBaseLevelAndMipchain))
                 {
-                    GLuint validWidthCube  = static_cast<GLuint>(std::floor(std::sqrt(pixels / 6)));
-                    GLuint validHeightCube = validWidthCube;
-                    ASSERT_LE(validWidthCube * validHeightCube * 6 * bytesPerPixel, kOneMB);
-
                     GLTexture texStorageEXTCubeMap;
                     glBindTexture(GL_TEXTURE_CUBE_MAP, texStorageEXTCubeMap);
                     glTexStorage2DEXT(GL_TEXTURE_CUBE_MAP, 1, internalFormat, validWidthCube,
                                       validHeightCube);
-                    EXPECT_GL_NO_ERROR();
-
-                    GLTexture texStorageEXTCubeMapOOM;
-                    glBindTexture(GL_TEXTURE_CUBE_MAP, texStorageEXTCubeMapOOM);
-                    glTexStorage2DEXT(GL_TEXTURE_CUBE_MAP, 1, internalFormat, validWidth2D,
-                                      validHeight2D);
-                    EXPECT_GL_ERROR(GL_OUT_OF_MEMORY);
-                }
-                else
-                {
-                    GLTexture texStorageEXTCubeMap;
-                    glBindTexture(GL_TEXTURE_CUBE_MAP, texStorageEXTCubeMap);
-                    glTexStorage2DEXT(GL_TEXTURE_CUBE_MAP, 1, internalFormat, validWidth2D,
-                                      validHeight2D);
                     EXPECT_GL_NO_ERROR();
                 }
 
                 {
                     GLTexture texStorageEXTFailCubeMap;
                     glBindTexture(GL_TEXTURE_CUBE_MAP, texStorageEXTFailCubeMap);
-                    glTexStorage2DEXT(GL_TEXTURE_CUBE_MAP, 1, internalFormat, invalidWidth2D,
-                                      invalidHeight2D);
+                    glTexStorage2DEXT(GL_TEXTURE_CUBE_MAP, 1, internalFormat, invalidWidthCube,
+                                      invalidHeightCube);
                     EXPECT_GL_ERROR(GL_INVALID_OPERATION);
                 }
             }
@@ -28506,39 +31320,126 @@ class TextureSizeLimitTest : public ANGLETest<>
             }
         }
 
-        if (EnsureGLExtensionEnabled("GL_ANGLE_texture_multisample"))
+        if ((getClientMajorVersion() == 3 && getClientMinorVersion() >= 1) ||
+            EnsureGLExtensionEnabled("GL_ANGLE_texture_multisample"))
         {
+            const std::vector<Samples> supportedSamplesTexture =
+                getFormatSamples(GL_TEXTURE_2D_MULTISAMPLE, internalFormat);
+            ASSERT_GL_NO_ERROR();
+
+            for (Samples s : supportedSamplesTexture)
             {
-                GLTexture texStorage2DMultisample;
-                glBindTexture(GL_TEXTURE_2D_MULTISAMPLE, texStorage2DMultisample);
-                glTexStorage2DMultisampleANGLE(GL_TEXTURE_2D_MULTISAMPLE, 1, internalFormat,
-                                               validWidth2D, validHeight2D, GL_TRUE);
-                EXPECT_GL_NO_ERROR();
-            }
-            {
-                GLTexture texStorage2DMultisampleFail;
-                glBindTexture(GL_TEXTURE_2D_MULTISAMPLE, texStorage2DMultisampleFail);
-                glTexStorage2DMultisampleANGLE(GL_TEXTURE_2D_MULTISAMPLE, 2, internalFormat,
-                                               validWidth2D, validHeight2D, GL_TRUE);
-                EXPECT_GL_ERROR(GL_INVALID_OPERATION);
+                const int samples         = s.requested;
+                const int upgradedSamples = s.actual;
+
+                auto testTexture = [=](PFNGLTEXSTORAGE2DMULTISAMPLEPROC command) {
+                    GLTexture texStorage2DMultisample;
+                    glBindTexture(GL_TEXTURE_2D_MULTISAMPLE, texStorage2DMultisample);
+                    command(GL_TEXTURE_2D_MULTISAMPLE, samples, internalFormat,
+                            validWidth2D / upgradedSamples, validHeight2D, GL_TRUE);
+                    EXPECT_GL_NO_ERROR() << samples;
+
+                    GLTexture texStorage2DMultisampleFail;
+                    glBindTexture(GL_TEXTURE_2D_MULTISAMPLE, texStorage2DMultisampleFail);
+                    command(GL_TEXTURE_2D_MULTISAMPLE, samples, internalFormat,
+                            rx::UnsignedCeilDivide(validWidth2D, upgradedSamples) + 1,
+                            validHeight2D, GL_TRUE);
+                    EXPECT_GL_ERROR(GL_INVALID_OPERATION) << samples;
+                };
+
+                if (EnsureGLExtensionEnabled("GL_ANGLE_texture_multisample"))
+                {
+                    testTexture(glTexStorage2DMultisampleANGLE);
+                }
+
+                if (getClientMajorVersion() == 3 && getClientMinorVersion() >= 1)
+                {
+                    testTexture(glTexStorage2DMultisample);
+                }
             }
         }
 
-        if (EnsureGLExtensionEnabled("GL_OES_texture_storage_multisample_2d_array"))
+        if ((getClientMajorVersion() == 3 && getClientMinorVersion() >= 2) ||
+            EnsureGLExtensionEnabled("GL_ANGLE_texture_multisample") ||
+            EnsureGLExtensionEnabled("GL_OES_texture_storage_multisample_2d_array"))
         {
+            const std::vector<Samples> supportedSamplesTextureArray =
+                getFormatSamples(GL_TEXTURE_2D_MULTISAMPLE_ARRAY, internalFormat);
+            for (Samples s : supportedSamplesTextureArray)
             {
-                GLTexture texStorage3DMultisample;
-                glBindTexture(GL_TEXTURE_2D_MULTISAMPLE_ARRAY, texStorage3DMultisample);
-                glTexStorage3DMultisampleOES(GL_TEXTURE_2D_MULTISAMPLE_ARRAY, 1, internalFormat,
-                                             validWidth3D, validHeight3D, validDepth3D, GL_TRUE);
-                EXPECT_GL_NO_ERROR();
+                const int samples         = s.requested;
+                const int upgradedSamples = s.actual;
+
+                auto testTexture = [=](PFNGLTEXSTORAGE3DMULTISAMPLEPROC command) {
+                    GLTexture texStorage3DMultisample;
+                    glBindTexture(GL_TEXTURE_2D_MULTISAMPLE_ARRAY, texStorage3DMultisample);
+                    command(GL_TEXTURE_2D_MULTISAMPLE_ARRAY, samples, internalFormat, validWidth3D,
+                            validHeight3D, validDepth3D / upgradedSamples, GL_TRUE);
+                    EXPECT_GL_NO_ERROR() << samples;
+
+                    GLTexture texStorage3DMultisampleFail;
+                    glBindTexture(GL_TEXTURE_2D_MULTISAMPLE_ARRAY, texStorage3DMultisampleFail);
+                    command(GL_TEXTURE_2D_MULTISAMPLE_ARRAY, samples, internalFormat, validWidth3D,
+                            validHeight3D,
+                            rx::UnsignedCeilDivide(validDepth3D, upgradedSamples) + 3, GL_TRUE);
+                    EXPECT_GL_ERROR(GL_INVALID_OPERATION) << samples;
+                };
+
+                if (EnsureGLExtensionEnabled("GL_ANGLE_texture_multisample"))
+                {
+                    testTexture(glTexStorage3DMultisampleANGLE);
+                }
+
+                if (EnsureGLExtensionEnabled("GL_OES_texture_storage_multisample_2d_array"))
+                {
+                    testTexture(glTexStorage3DMultisampleOES);
+                }
+
+                if (getClientMajorVersion() == 3 && getClientMinorVersion() >= 2)
+                {
+                    testTexture(glTexStorage3DMultisample);
+                }
             }
+        }
+
+        // In case of MSRTT, the implied renderbuffer is multisampled but the texture is not.
+        if (EnsureGLExtensionEnabled("GL_EXT_multisampled_render_to_texture"))
+        {
+            const std::vector<Samples> supportedSamplesRenderbuffer =
+                getFormatSamples(GL_RENDERBUFFER, internalFormat);
+            ASSERT_GL_NO_ERROR();
+
+            for (Samples s : supportedSamplesRenderbuffer)
             {
-                GLTexture texStorage3DMultisampleFail;
-                glBindTexture(GL_TEXTURE_2D_MULTISAMPLE_ARRAY, texStorage3DMultisampleFail);
-                glTexStorage3DMultisampleOES(GL_TEXTURE_2D_MULTISAMPLE_ARRAY, 2, internalFormat,
-                                             validWidth3D, validHeight3D, validDepth3D, GL_TRUE);
-                EXPECT_GL_ERROR(GL_INVALID_OPERATION);
+                const int samples         = s.requested;
+                const int upgradedSamples = s.actual;
+
+                GLFramebuffer fbo;
+                glBindFramebuffer(GL_FRAMEBUFFER, fbo);
+
+                GLTexture texStorage2D;
+                glBindTexture(GL_TEXTURE_2D, texStorage2D);
+                glTexImage2D(GL_TEXTURE_2D, 0, texImageInternalFormat,
+                             validWidth2D / upgradedSamples, validHeight2D, 0, format, type,
+                             nullptr);
+                EXPECT_GL_NO_ERROR() << samples;
+                glFramebufferTexture2DMultisampleEXT(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0,
+                                                     GL_TEXTURE_2D, texStorage2D, 0, samples);
+                EXPECT_GL_NO_ERROR() << samples;
+
+                if (upgradedSamples > 1)
+                {
+                    GLTexture texStorage2DFail;
+                    glBindTexture(GL_TEXTURE_2D, texStorage2DFail);
+                    glTexImage2D(GL_TEXTURE_2D, 0, texImageInternalFormat,
+                                 rx::UnsignedCeilDivide(validWidth2D, upgradedSamples) + 1,
+                                 validHeight2D, 0, format, type, nullptr);
+                    EXPECT_GL_NO_ERROR() << samples;
+                    glFramebufferTexture2DMultisampleEXT(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0,
+                                                         GL_TEXTURE_2D, texStorage2DFail, 0,
+                                                         samples);
+                    EXPECT_GL_ERROR(GL_INVALID_OPERATION) << samples;
+                }
             }
         }
     }
@@ -28654,56 +31555,67 @@ class TextureSizeLimitTest : public ANGLETest<>
             }
         }
 
-        if (getClientMajorVersion() >= 3)
+        int maxSamples = 4;
+        if (isAtLeastClientVersion(3, 0) ||
+            EnsureGLExtensionEnabled("GL_ANGLE_framebuffer_multisample") ||
+            EnsureGLExtensionEnabled("GL_EXT_multisampled_render_to_texture"))
         {
-            {
-                GLRenderbuffer rb;
-                glBindRenderbuffer(GL_RENDERBUFFER, rb);
-                glRenderbufferStorageMultisample(GL_RENDERBUFFER, 1, sizedInternalFormat,
-                                                 validWidth2D, validHeight2D);
-                EXPECT_GL_NO_ERROR();
-            }
-            {
-                GLRenderbuffer rb;
-                glBindRenderbuffer(GL_RENDERBUFFER, rb);
-                glRenderbufferStorageMultisample(GL_RENDERBUFFER, 2, sizedInternalFormat,
-                                                 validWidth2D, validHeight2D);
-                EXPECT_GL_ERROR(GL_INVALID_OPERATION);
-            }
-        }
-        else if (EnsureGLExtensionEnabled("GL_ANGLE_framebuffer_multisample"))
-        {
-            {
-                GLRenderbuffer rb;
-                glBindRenderbuffer(GL_RENDERBUFFER, rb);
-                glRenderbufferStorageMultisampleANGLE(GL_RENDERBUFFER, 1, sizedInternalFormat,
-                                                      validWidth2D, validHeight2D);
-                EXPECT_GL_NO_ERROR();
-            }
-            {
-                GLRenderbuffer rb;
-                glBindRenderbuffer(GL_RENDERBUFFER, rb);
-                glRenderbufferStorageMultisampleANGLE(GL_RENDERBUFFER, 2, sizedInternalFormat,
-                                                      validWidth2D, validHeight2D);
-                EXPECT_GL_ERROR(GL_INVALID_OPERATION);
-            }
+            glGetIntegerv(GL_MAX_SAMPLES, &maxSamples);
         }
 
-        if (EnsureGLExtensionEnabled("GL_EXT_multisampled_render_to_texture"))
+        const std::vector<Samples> supportedSamples =
+            getFormatSamples(GL_RENDERBUFFER, sizedInternalFormat);
+        for (Samples s : supportedSamples)
         {
+            const int samples         = s.requested;
+            const int upgradedSamples = s.actual;
+
+            if (getClientMajorVersion() >= 3)
             {
                 GLRenderbuffer rb;
                 glBindRenderbuffer(GL_RENDERBUFFER, rb);
-                glRenderbufferStorageMultisampleEXT(GL_RENDERBUFFER, 1, sizedInternalFormat,
-                                                    validWidth2D, validHeight2D);
-                EXPECT_GL_NO_ERROR();
+                glRenderbufferStorageMultisample(GL_RENDERBUFFER, samples, sizedInternalFormat,
+                                                 validWidth2D / upgradedSamples, validHeight2D);
+                EXPECT_GL_NO_ERROR() << samples;
+
+                GLRenderbuffer rbFail;
+                glBindRenderbuffer(GL_RENDERBUFFER, rbFail);
+                glRenderbufferStorageMultisample(
+                    GL_RENDERBUFFER, samples, sizedInternalFormat,
+                    rx::UnsignedCeilDivide(validWidth2D, upgradedSamples) + 1, validHeight2D);
+                EXPECT_GL_ERROR(GL_INVALID_OPERATION) << samples;
             }
+            else if (EnsureGLExtensionEnabled("GL_ANGLE_framebuffer_multisample"))
             {
                 GLRenderbuffer rb;
                 glBindRenderbuffer(GL_RENDERBUFFER, rb);
-                glRenderbufferStorageMultisampleEXT(GL_RENDERBUFFER, 2, sizedInternalFormat,
-                                                    validWidth2D, validHeight2D);
-                EXPECT_GL_ERROR(GL_INVALID_OPERATION);
+                glRenderbufferStorageMultisampleANGLE(GL_RENDERBUFFER, samples, sizedInternalFormat,
+                                                      validWidth2D / upgradedSamples,
+                                                      validHeight2D);
+                EXPECT_GL_NO_ERROR() << samples;
+
+                GLRenderbuffer rbFail;
+                glBindRenderbuffer(GL_RENDERBUFFER, rbFail);
+                glRenderbufferStorageMultisampleANGLE(
+                    GL_RENDERBUFFER, samples, sizedInternalFormat,
+                    rx::UnsignedCeilDivide(validWidth2D, upgradedSamples) + 1, validHeight2D);
+                EXPECT_GL_ERROR(GL_INVALID_OPERATION) << samples;
+            }
+
+            if (EnsureGLExtensionEnabled("GL_EXT_multisampled_render_to_texture"))
+            {
+                GLRenderbuffer rb;
+                glBindRenderbuffer(GL_RENDERBUFFER, rb);
+                glRenderbufferStorageMultisampleEXT(GL_RENDERBUFFER, samples, sizedInternalFormat,
+                                                    validWidth2D / upgradedSamples, validHeight2D);
+                EXPECT_GL_NO_ERROR() << samples;
+
+                GLRenderbuffer rbFail;
+                glBindRenderbuffer(GL_RENDERBUFFER, rbFail);
+                glRenderbufferStorageMultisampleEXT(
+                    GL_RENDERBUFFER, samples, sizedInternalFormat,
+                    rx::UnsignedCeilDivide(validWidth2D, upgradedSamples) + 1, validHeight2D);
+                EXPECT_GL_ERROR(GL_INVALID_OPERATION) << samples;
             }
         }
     }
@@ -28716,11 +31628,28 @@ TEST_P(TextureSizeLimitTest, RGBA8)
     runRenderbufferTest(GL_RGBA8, 4);
 }
 
+// Test texture allocation size limits with RGB8
+TEST_P(TextureSizeLimitTest, RGB8)
+{
+    // RGB8 is treated as RGBA8 for texture size calculation
+    runTest(GL_RGB8, GL_RGB, GL_UNSIGNED_BYTE, 4);
+    runRenderbufferTest(GL_RGB8, 4);
+}
+
+// Test texture allocation size limits with RGBA4
+TEST_P(TextureSizeLimitTest, RGBA4)
+{
+    // RGBA4 is treated as RGBA8 for texture size calculation
+    runTest(GL_RGBA4, GL_RGBA, GL_UNSIGNED_SHORT_4_4_4_4, 4);
+    runRenderbufferTest(GL_RGBA4, 4);
+}
+
 // Test texture allocation size limits with RGB565
 TEST_P(TextureSizeLimitTest, RGB565)
 {
-    runTest(GL_RGB565, GL_RGB, GL_UNSIGNED_SHORT_5_6_5, 2);
-    runRenderbufferTest(GL_RGB565, 2);
+    // RGB565 is treated as RGBA8 for texture size calculation
+    runTest(GL_RGB565, GL_RGB, GL_UNSIGNED_SHORT_5_6_5, 4);
+    runRenderbufferTest(GL_RGB565, 4);
 }
 
 // Test texture allocation size limits with RGBA16F
@@ -28742,8 +31671,9 @@ TEST_P(TextureSizeLimitTest, Depth24Stencil8)
 {
     ANGLE_SKIP_TEST_IF(getClientMajorVersion() < 3 &&
                        !EnsureGLExtensionEnabled("GL_OES_packed_depth_stencil"));
-    runTest(GL_DEPTH24_STENCIL8, GL_DEPTH_STENCIL, GL_UNSIGNED_INT_24_8, 4);
-    runRenderbufferTest(GL_DEPTH24_STENCIL8, 4);
+    // D24s8 is treated as D32S8 for texture size calculation
+    runTest(GL_DEPTH24_STENCIL8, GL_DEPTH_STENCIL, GL_UNSIGNED_INT_24_8, 8);
+    runRenderbufferTest(GL_DEPTH24_STENCIL8, 8);
 }
 
 // Test texture allocation size limits with DXT5
@@ -28856,9 +31786,13 @@ class Texture3DSizeLimitPOTRoundUpTest : public ANGLETest<>
 };
 
 // Test that 3D texture dimensions are rounded up to power of two when checking size limits.
+// The test is only run with the RoundUp3dTextureSizeToPOTForLimit feature.
 TEST_P(Texture3DSizeLimitPOTRoundUpTest, RGB565)
 {
-    // 64x64x64 * sizeof(RGB565) is <= 1 MiB.
+    // Note that RGB565 is treated as RGBA8 for the sake of memory size calculation (i.e. it's
+    // considered to take 4 bytes per pixel).
+
+    // 64x64x64 * sizeof(RGBA8) is <= 1 MiB.
     {
         GLTexture tex;
         glBindTexture(GL_TEXTURE_3D, tex);
@@ -28873,36 +31807,36 @@ TEST_P(Texture3DSizeLimitPOTRoundUpTest, RGB565)
         EXPECT_GL_NO_ERROR();
     }
 
-    // 65x65x65 * sizeof(RGB565) is still <= 1 MiB, but when rounded up becomes
-    // 128x128x128 * sizeof(RGB565) which is > 1MiB.
+    // 65x33x33 * sizeof(RGBA8) is still <= 1 MiB, but when rounded up becomes
+    // 128x64x64 * sizeof(RGBA8) which is > 1MiB.
     {
         GLTexture tex;
         glBindTexture(GL_TEXTURE_3D, tex);
-        glTexImage3D(GL_TEXTURE_3D, 0, GL_RGB565, 65, 65, 65, 0, GL_RGB, GL_UNSIGNED_SHORT_5_6_5,
+        glTexImage3D(GL_TEXTURE_3D, 0, GL_RGB565, 65, 33, 33, 0, GL_RGB, GL_UNSIGNED_SHORT_5_6_5,
                      nullptr);
         EXPECT_GL_ERROR(GL_INVALID_OPERATION);
     }
     {
         GLTexture texStorage;
         glBindTexture(GL_TEXTURE_3D, texStorage);
-        glTexStorage3D(GL_TEXTURE_3D, 1, GL_RGB565, 65, 65, 65);
+        glTexStorage3D(GL_TEXTURE_3D, 1, GL_RGB565, 65, 33, 33);
         EXPECT_GL_ERROR(GL_INVALID_OPERATION);
     }
 
     // The workaround does not apply to 2D textures.
-    // 724x724x1 * sizeof(RGB565) is <= 1MiB, but rounded up would be
-    // 1024x1024x1 * sizeof(RGB565) which is > 1MiB.
+    // 724x362x1 * sizeof(RGBA8) is <= 1MiB, but rounded up would be
+    // 1024x512x1 * sizeof(RGBA8) which is > 1MiB.
     {
         GLTexture tex2D;
         glBindTexture(GL_TEXTURE_2D, tex2D);
-        glTexImage2D(GL_TEXTURE_2D, 0, GL_RGB565, 724, 724, 0, GL_RGB, GL_UNSIGNED_SHORT_5_6_5,
+        glTexImage2D(GL_TEXTURE_2D, 0, GL_RGB565, 724, 362, 0, GL_RGB, GL_UNSIGNED_SHORT_5_6_5,
                      nullptr);
         EXPECT_GL_NO_ERROR();
     }
     {
         GLTexture tex2DStorage;
         glBindTexture(GL_TEXTURE_2D, tex2DStorage);
-        glTexStorage2D(GL_TEXTURE_2D, 1, GL_RGB565, 724, 724);
+        glTexStorage2D(GL_TEXTURE_2D, 1, GL_RGB565, 724, 362);
         EXPECT_GL_NO_ERROR();
     }
 }
@@ -29056,12 +31990,12 @@ TEST_P(Texture2DTestES3_ResetTexStorage2DBaseLevel, TexStorage2DWithNonZeroBaseL
 
     glTexStorage2D(GL_TEXTURE_2D, kMipCount, GL_RGBA8, kMip0Size, kMip0Size);
     std::array<GLColor, getTotalMipDataSize(kMip0Size)> mipData;
-    fillMipData(mipData.data(), kMip0Size, kNewMipColors);
+    fillMipData(mipData, kMip0Size, kNewMipColors);
     for (size_t mip = 0; mip < kMipCount; ++mip)
     {
         glTexSubImage2D(GL_TEXTURE_2D, static_cast<GLint>(mip), 0, 0, kMip0Size >> mip,
                         kMip0Size >> mip, GL_RGBA, GL_UNSIGNED_BYTE,
-                        mipData.data() + getMipDataOffset(kMip0Size, mip));
+                        getMipData(mipData, kMip0Size, mip).data());
     }
 
     // Test that all enabled mips have the expected data
@@ -29270,10 +32204,7 @@ TEST_P(Texture2DTestES3_OversizedMipLevels, CompressedASTC)
     constexpr size_t kLevel0Blocks = (kLevel0Width / 4) * (kLevel0Height / 4);
     constexpr size_t kLevel0Bytes  = kLevel0Blocks * 16;
     std::vector<uint8_t> redAstcData(kLevel0Bytes);
-    for (size_t b = 0; b < kLevel0Blocks; ++b)
-    {
-        memcpy(&redAstcData[b * 16], kAstcRedBlock, 16);
-    }
+    FillWithCompressedBlock(redAstcData, kAstcRedBlock);
     glCompressedTexImage2D(GL_TEXTURE_2D, 0, GL_COMPRESSED_RGBA_ASTC_4x4_KHR, kLevel0Width,
                            kLevel0Height, 0, static_cast<GLsizei>(kLevel0Bytes),
                            redAstcData.data());
@@ -29285,10 +32216,7 @@ TEST_P(Texture2DTestES3_OversizedMipLevels, CompressedASTC)
     constexpr size_t kLevel1Blocks = (kLevel1Width / 4) * (kLevel1Height / 4);
     constexpr size_t kLevel1Bytes  = kLevel1Blocks * 16;
     std::vector<uint8_t> greenAstcData(kLevel1Bytes);
-    for (size_t b = 0; b < kLevel1Blocks; ++b)
-    {
-        memcpy(&greenAstcData[b * 16], kAstcGreenBlock, 16);
-    }
+    FillWithCompressedBlock(greenAstcData, kAstcGreenBlock);
     glCompressedTexImage2D(GL_TEXTURE_2D, 1, GL_COMPRESSED_RGBA_ASTC_4x4_KHR, kLevel1Width,
                            kLevel1Height, 0, static_cast<GLsizei>(kLevel1Bytes),
                            greenAstcData.data());
@@ -29332,10 +32260,7 @@ TEST_P(Texture2DTestES3_OversizedMipLevels, CompressedASTC12x12_256x256)
     constexpr size_t kLevel0Blocks = 22 * 22;
     constexpr size_t kLevel0Bytes  = kLevel0Blocks * 16;
     std::vector<uint8_t> redAstcData(kLevel0Bytes);
-    for (size_t b = 0; b < kLevel0Blocks; ++b)
-    {
-        memcpy(&redAstcData[b * 16], kAstcRedBlock, 16);
-    }
+    FillWithCompressedBlock(redAstcData, kAstcRedBlock);
     glCompressedTexImage2D(GL_TEXTURE_2D, 0, GL_COMPRESSED_RGBA_ASTC_12x12_KHR, kLevel0Width,
                            kLevel0Height, 0, static_cast<GLsizei>(kLevel0Bytes),
                            redAstcData.data());
@@ -29347,10 +32272,7 @@ TEST_P(Texture2DTestES3_OversizedMipLevels, CompressedASTC12x12_256x256)
     constexpr size_t kLevel1Blocks = 22 * 22;
     constexpr size_t kLevel1Bytes  = kLevel1Blocks * 16;
     std::vector<uint8_t> greenAstcData(kLevel1Bytes);
-    for (size_t b = 0; b < kLevel1Blocks; ++b)
-    {
-        memcpy(&greenAstcData[b * 16], kAstcGreenBlock, 16);
-    }
+    FillWithCompressedBlock(greenAstcData, kAstcGreenBlock);
     glCompressedTexImage2D(GL_TEXTURE_2D, 1, GL_COMPRESSED_RGBA_ASTC_12x12_KHR, kLevel1Width,
                            kLevel1Height, 0, static_cast<GLsizei>(kLevel1Bytes),
                            greenAstcData.data());
@@ -29394,10 +32316,7 @@ TEST_P(Texture2DTestES3_OversizedMipLevels, CompressedASTC12x12_192x192)
     constexpr size_t kLevel0Blocks = 22 * 22;
     constexpr size_t kLevel0Bytes  = kLevel0Blocks * 16;
     std::vector<uint8_t> redAstcData(kLevel0Bytes);
-    for (size_t b = 0; b < kLevel0Blocks; ++b)
-    {
-        memcpy(&redAstcData[b * 16], kAstcRedBlock, 16);
-    }
+    FillWithCompressedBlock(redAstcData, kAstcRedBlock);
     glCompressedTexImage2D(GL_TEXTURE_2D, 0, GL_COMPRESSED_RGBA_ASTC_12x12_KHR, kLevel0Width,
                            kLevel0Height, 0, static_cast<GLsizei>(kLevel0Bytes),
                            redAstcData.data());
@@ -29409,10 +32328,7 @@ TEST_P(Texture2DTestES3_OversizedMipLevels, CompressedASTC12x12_192x192)
     constexpr size_t kLevel1Blocks = 16 * 16;
     constexpr size_t kLevel1Bytes  = kLevel1Blocks * 16;
     std::vector<uint8_t> greenAstcData(kLevel1Bytes);
-    for (size_t b = 0; b < kLevel1Blocks; ++b)
-    {
-        memcpy(&greenAstcData[b * 16], kAstcGreenBlock, 16);
-    }
+    FillWithCompressedBlock(greenAstcData, kAstcGreenBlock);
     glCompressedTexImage2D(GL_TEXTURE_2D, 1, GL_COMPRESSED_RGBA_ASTC_12x12_KHR, kLevel1Width,
                            kLevel1Height, 0, static_cast<GLsizei>(kLevel1Bytes),
                            greenAstcData.data());
@@ -29457,10 +32373,7 @@ TEST_P(Texture2DTestES3_OversizedMipLevels, CompressedDXT)
     constexpr size_t kLevel0Blocks = (kLevel0Width / 4) * (kLevel0Height / 4);
     constexpr size_t kLevel0Bytes  = kLevel0Blocks * 8;
     std::vector<uint8_t> redDxtData(kLevel0Bytes);
-    for (size_t b = 0; b < kLevel0Blocks; ++b)
-    {
-        memcpy(&redDxtData[b * 8], kDxtRedBlock, 8);
-    }
+    FillWithCompressedBlock(redDxtData, kDxtRedBlock);
     glCompressedTexImage2D(GL_TEXTURE_2D, 0, GL_COMPRESSED_RGBA_S3TC_DXT1_EXT, kLevel0Width,
                            kLevel0Height, 0, static_cast<GLsizei>(kLevel0Bytes), redDxtData.data());
     ASSERT_GL_NO_ERROR();
@@ -29471,10 +32384,7 @@ TEST_P(Texture2DTestES3_OversizedMipLevels, CompressedDXT)
     constexpr size_t kLevel1Blocks = (kLevel1Width / 4) * (kLevel1Height / 4);
     constexpr size_t kLevel1Bytes  = kLevel1Blocks * 8;
     std::vector<uint8_t> greenDxtData(kLevel1Bytes);
-    for (size_t b = 0; b < kLevel1Blocks; ++b)
-    {
-        memcpy(&greenDxtData[b * 8], kDxtGreenBlock, 8);
-    }
+    FillWithCompressedBlock(greenDxtData, kDxtGreenBlock);
     glCompressedTexImage2D(GL_TEXTURE_2D, 1, GL_COMPRESSED_RGBA_S3TC_DXT1_EXT, kLevel1Width,
                            kLevel1Height, 0, static_cast<GLsizei>(kLevel1Bytes),
                            greenDxtData.data());
@@ -30435,6 +33345,39 @@ TEST_P(Texture2DTestES3_NPOTClientDataTexture, SRGB8Alpha8)
     }
 }
 
+// Test that NPOT glTexImage2D uploads from a PBO with a non-zero byte offset are not treated as
+// client-memory uploads when UseTexSubImageForClientDataNpotUploads is enabled.
+TEST_P(Texture2DTestES3_NPOTClientDataTexture, PboNonZeroOffset)
+{
+    constexpr GLsizei kWidth      = 3;
+    constexpr GLsizei kHeight     = 5;
+    constexpr size_t kPrefixCount = 2;
+
+    std::vector<GLColor> pboData(kPrefixCount + kWidth * kHeight, GLColor::green);
+    pboData[0] = GLColor::red;
+    pboData[1] = GLColor::red;
+
+    GLBuffer pbo;
+    glBindBuffer(GL_PIXEL_UNPACK_BUFFER, pbo);
+    glBufferData(GL_PIXEL_UNPACK_BUFFER, pboData.size() * sizeof(GLColor), pboData.data(),
+                 GL_STATIC_DRAW);
+
+    GLTexture tex;
+    glBindTexture(GL_TEXTURE_2D, tex);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
+    glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, kWidth, kHeight, 0, GL_RGBA, GL_UNSIGNED_BYTE,
+                 reinterpret_cast<const void *>(kPrefixCount * sizeof(GLColor)));
+    glBindBuffer(GL_PIXEL_UNPACK_BUFFER, 0);
+    ASSERT_GL_NO_ERROR();
+
+    GLFramebuffer fbo;
+    glBindFramebuffer(GL_FRAMEBUFFER, fbo);
+    glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, tex, 0);
+    ASSERT_GL_FRAMEBUFFER_COMPLETE(GL_FRAMEBUFFER);
+    EXPECT_PIXEL_RECT_EQ(0, 0, kWidth, kHeight, GLColor::green);
+}
+
 // Test that robust init via nullptr-upload to texture after invalidating an image with emulated
 // alpha works.
 TEST_P(Texture2DTestES3RobustInit, InvalidateEmulatedAlphaThenInitViaEmptyUpload)
@@ -30715,14 +33658,14 @@ TEST_P(Texture3DSizeLimitPOTRoundUpTest, CubeMapConsolidationExceedsMaxTextureBy
 {
     ANGLE_SKIP_TEST_IF(!getEGLWindow()->isFeatureEnabled(Feature::VirtualizeBaseLevelAndMipchain));
 
-    // Feature::LimitMaxTextureBytesTo1MB sets Limitations::maxTextureBytes to 1 MiB. Each 512x512
-    // RGBA8 face is 1 MiB (<= 1 MiB limit), so per-face glTexImage2D succeeds, but consolidating
-    // all 6 faces into a cube map requires >= 6 MiB (> 1 MiB limit).
+    // Feature::LimitMaxTextureBytesTo1MB sets Limitations::maxTextureBytes to 1 MiB. Each 209x209
+    // RGBA8 face is <= 1/6 MiB limit, so per-face glTexImage2D succeeds, but consolidating all 6
+    // faces into a cube map and generating mipmaps requires > 1 MiB.
     GLTexture cubeTex;
     glBindTexture(GL_TEXTURE_CUBE_MAP, cubeTex);
     for (GLenum face = 0; face < 6; ++face)
     {
-        glTexImage2D(GL_TEXTURE_CUBE_MAP_POSITIVE_X + face, 0, GL_RGBA8, 512, 512, 0, GL_RGBA,
+        glTexImage2D(GL_TEXTURE_CUBE_MAP_POSITIVE_X + face, 0, GL_RGBA8, 209, 209, 0, GL_RGBA,
                      GL_UNSIGNED_BYTE, nullptr);
         EXPECT_GL_NO_ERROR();
     }
@@ -30732,8 +33675,8 @@ TEST_P(Texture3DSizeLimitPOTRoundUpTest, CubeMapConsolidationExceedsMaxTextureBy
 
     GLTexture cubeStorageTex;
     glBindTexture(GL_TEXTURE_CUBE_MAP, cubeStorageTex);
-    glTexStorage2D(GL_TEXTURE_CUBE_MAP, 1, GL_RGBA8, 512, 512);
-    EXPECT_GL_ERROR(GL_OUT_OF_MEMORY);
+    glTexStorage2D(GL_TEXTURE_CUBE_MAP, 1, GL_RGBA8, 210, 210);
+    EXPECT_GL_ERROR(GL_INVALID_OPERATION);
 
     ANGLE_GL_PROGRAM(program, essl1_shaders::vs::Texture2D(), essl1_shaders::fs::Texture2D());
 
@@ -30899,6 +33842,89 @@ TEST_P(Texture2DTestES3, StorageLessTextureAttachedToFboBeforeTexStorage)
     ASSERT_GL_NO_ERROR();
 }
 
+// Test full level-0 compressed texture uploads from a PBO across multi-block (8x8, 8x4) and
+// single-block (4x4) dimensions when splitLevel0PboFullSubImage2D is enabled
+// (https://crbug.com/577323296).
+TEST_P(PBOCompressedTextureTestES3, CompressedLevel0PboFullUploadSplitWorkaround)
+{
+    constexpr std::array<std::pair<GLsizei, GLsizei>, 3> kDimensions = {{{8, 8}, {8, 4}, {4, 4}}};
+
+    glUseProgram(mProgram);
+    glUniform1i(mTexture2DUniformLocation, 0);
+    glActiveTexture(GL_TEXTURE0);
+
+    for (const auto &[width, height] : kDimensions)
+    {
+        const size_t numBlocks = static_cast<size_t>(width / 4) * static_cast<size_t>(height / 4);
+        const size_t imageSize = numBlocks * sizeof(kCompressedImageETC2);
+        constexpr size_t kOffsetBytes = 16;
+        std::vector<uint8_t> pboData(kOffsetBytes + imageSize, 0);
+        FillWithCompressedBlock(Span(pboData).subspan(kOffsetBytes), kCompressedImageETC2);
+
+        // Dirty the native driver's unpack state with an uncompressed upload before the PBO
+        // compressed upload to ensure setPixelUnpackState resets it on all paths (including the
+        // single-block 4x4 PBO readback path).
+        GLTexture unusedUncompressedTex;
+        glBindTexture(GL_TEXTURE_2D, unusedUncompressedTex);
+        glPixelStorei(GL_UNPACK_ROW_LENGTH, 16);
+        glPixelStorei(GL_UNPACK_SKIP_PIXELS, 4);
+        std::vector<uint8_t> unusedPixels(16 * 4 * 4, 0);
+        glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, 4, 4, 0, GL_RGBA, GL_UNSIGNED_BYTE,
+                     unusedPixels.data());
+        glPixelStorei(GL_UNPACK_ROW_LENGTH, 0);
+        glPixelStorei(GL_UNPACK_SKIP_PIXELS, 0);
+        ASSERT_GL_NO_ERROR();
+
+        glBindBuffer(GL_PIXEL_UNPACK_BUFFER, mPBO);
+        glBufferData(GL_PIXEL_UNPACK_BUFFER, pboData.size(), pboData.data(), GL_STATIC_DRAW);
+
+        // Test 1: glCompressedTexImage2D with PBO bound.
+        GLTexture tex1;
+        glBindTexture(GL_TEXTURE_2D, tex1);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
+        glCompressedTexImage2D(GL_TEXTURE_2D, 0, GL_COMPRESSED_RGB8_ETC2, width, height, 0,
+                               static_cast<GLsizei>(imageSize),
+                               reinterpret_cast<const void *>(kOffsetBytes));
+        ASSERT_GL_NO_ERROR();
+
+        glClearColor(0.0f, 1.0f, 0.0f, 1.0f);
+        glClear(GL_COLOR_BUFFER_BIT);
+        drawQuad(mProgram, "position", 0.5f);
+        EXPECT_PIXEL_COLOR_EQ(0, 0, GLColor::red);
+        EXPECT_PIXEL_COLOR_EQ(getWindowWidth() - 1, getWindowHeight() - 1, GLColor::red);
+
+        // Test 2: glTexStorage2D + glCompressedTexSubImage2D with PBO bound.
+        GLTexture tex2;
+        glBindTexture(GL_TEXTURE_2D, tex2);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
+        glTexStorage2D(GL_TEXTURE_2D, 1, GL_COMPRESSED_RGB8_ETC2, width, height);
+        glCompressedTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, width, height, GL_COMPRESSED_RGB8_ETC2,
+                                  static_cast<GLsizei>(imageSize),
+                                  reinterpret_cast<const void *>(kOffsetBytes));
+        ASSERT_GL_NO_ERROR();
+
+        glClearColor(0.0f, 0.0f, 1.0f, 1.0f);
+        glClear(GL_COLOR_BUFFER_BIT);
+        drawQuad(mProgram, "position", 0.5f);
+        EXPECT_PIXEL_COLOR_EQ(0, 0, GLColor::red);
+        EXPECT_PIXEL_COLOR_EQ(getWindowWidth() - 1, getWindowHeight() - 1, GLColor::red);
+
+        glBindBuffer(GL_PIXEL_UNPACK_BUFFER, 0);
+    }
+
+    // Verify that a zero-height full-level glCompressedTexSubImage2D with a PBO bound on an 8x0
+    // texture does not underflow secondSize.
+    glBindBuffer(GL_PIXEL_UNPACK_BUFFER, mPBO);
+    GLTexture zeroTex;
+    glBindTexture(GL_TEXTURE_2D, zeroTex);
+    glCompressedTexImage2D(GL_TEXTURE_2D, 0, GL_COMPRESSED_RGB8_ETC2, 8, 0, 0, 0, nullptr);
+    glCompressedTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, 8, 0, GL_COMPRESSED_RGB8_ETC2, 0, nullptr);
+    ASSERT_GL_NO_ERROR();
+    glBindBuffer(GL_PIXEL_UNPACK_BUFFER, 0);
+}
+
 #define ES2_EMULATE_COPY_TEX_IMAGE_VIA_SUB()             \
     ES2_OPENGL().enable(Feature::EmulateCopyTexImage2D), \
         ES2_OPENGLES().enable(Feature::EmulateCopyTexImage2D)
@@ -30941,6 +33967,10 @@ GTEST_ALLOW_UNINSTANTIATED_PARAMETERIZED_TEST(Texture2DTestES3RobustInit);
 ANGLE_INSTANTIATE_TEST_ES3_AND(
     Texture2DTestES3RobustInit,
     ES3_D3D11_WARP(),
+    // Disabling SetDataFasterThanImageUpload forces full texture uploads onto the CPU staging
+    // image path (marking the staging image dirty while keeping existing GPU texture storage),
+    // exercising storage-release paths while a staging image is dirty.
+    ES3_D3D11().disable(Feature::SetDataFasterThanImageUpload),
     ES3_OPENGL().enable(Feature::VirtualizeBaseLevelAndMipchain),
     ES3_OPENGLES().enable(Feature::VirtualizeBaseLevelAndMipchain),
     ES3_VULKAN().enable(Feature::AllocateNonZeroMemory),
@@ -30953,7 +33983,34 @@ ANGLE_INSTANTIATE_TEST_ES3(Texture2DTestES3NoExtensions);
 GTEST_ALLOW_UNINSTANTIATED_PARAMETERIZED_TEST(Texture2DTestES3PBO);
 ANGLE_INSTANTIATE_TEST_ES3_AND(Texture2DTestES3PBO,
                                ES3_OPENGL().enable(Feature::SplitLevel0PboFullSubImage2D),
-                               ES3_OPENGLES().enable(Feature::SplitLevel0PboFullSubImage2D));
+                               ES3_OPENGLES().enable(Feature::SplitLevel0PboFullSubImage2D),
+                               ES3_OPENGL()
+                                   .enable(Feature::SplitLevel0PboFullSubImage2D)
+                                   .enable(Feature::VirtualizeBaseLevelAndMipchain),
+                               ES3_OPENGLES()
+                                   .enable(Feature::SplitLevel0PboFullSubImage2D)
+                                   .enable(Feature::VirtualizeBaseLevelAndMipchain));
+
+GTEST_ALLOW_UNINSTANTIATED_PARAMETERIZED_TEST(Texture2DTestES3PBORobustInit);
+ANGLE_INSTANTIATE_TEST_ES3_AND(Texture2DTestES3PBORobustInit,
+                               ES3_OPENGL()
+                                   .enable(Feature::SplitLevel0PboFullSubImage2D)
+                                   .enable(Feature::DisableClearTexImageForRobustInit)
+                                   .disable(Feature::AllowClearForRobustResourceInit),
+                               ES3_OPENGLES()
+                                   .enable(Feature::SplitLevel0PboFullSubImage2D)
+                                   .enable(Feature::DisableClearTexImageForRobustInit)
+                                   .disable(Feature::AllowClearForRobustResourceInit),
+                               ES3_OPENGL()
+                                   .enable(Feature::SplitLevel0PboFullSubImage2D)
+                                   .enable(Feature::DisableClearTexImageForRobustInit)
+                                   .disable(Feature::AllowClearForRobustResourceInit)
+                                   .enable(Feature::VirtualizeBaseLevelAndMipchain),
+                               ES3_OPENGLES()
+                                   .enable(Feature::SplitLevel0PboFullSubImage2D)
+                                   .enable(Feature::DisableClearTexImageForRobustInit)
+                                   .disable(Feature::AllowClearForRobustResourceInit)
+                                   .enable(Feature::VirtualizeBaseLevelAndMipchain));
 
 GTEST_ALLOW_UNINSTANTIATED_PARAMETERIZED_TEST(Texture2DTestES3Foveation);
 ANGLE_INSTANTIATE_TEST_ES3_AND(
@@ -30971,7 +34028,13 @@ ANGLE_INSTANTIATE_TEST_ES31(Texture2DTestES31PPO);
 GTEST_ALLOW_UNINSTANTIATED_PARAMETERIZED_TEST(Texture2DBaseMaxTestES3);
 ANGLE_INSTANTIATE_TEST_ES3_AND(Texture2DBaseMaxTestES3,
                                ES3_OPENGL().enable(Feature::VirtualizeBaseLevelAndMipchain),
-                               ES3_OPENGLES().enable(Feature::VirtualizeBaseLevelAndMipchain));
+                               ES3_OPENGLES().enable(Feature::VirtualizeBaseLevelAndMipchain),
+                               ES3_VULKAN().enable(Feature::AllocateNonZeroMemory));
+
+GTEST_ALLOW_UNINSTANTIATED_PARAMETERIZED_TEST(Texture2DBaseMaxTestES3WithFormatFallback);
+ANGLE_INSTANTIATE_TEST(Texture2DBaseMaxTestES3WithFormatFallback,
+                       ES3_VULKAN().enable(Feature::ForceRenderableFallbackFormat),
+                       ES3_VULKAN_SWIFTSHADER().enable(Feature::ForceRenderableFallbackFormat));
 
 ANGLE_INSTANTIATE_TEST_ES2(Texture3DTestES2);
 
@@ -31024,6 +34087,18 @@ GTEST_ALLOW_UNINSTANTIATED_PARAMETERIZED_TEST(Texture2DArrayTestES3);
 ANGLE_INSTANTIATE_TEST_ES3_AND(Texture2DArrayTestES3,
                                ES3_OPENGL().enable(Feature::VirtualizeBaseLevelAndMipchain),
                                ES3_OPENGLES().enable(Feature::VirtualizeBaseLevelAndMipchain));
+
+GTEST_ALLOW_UNINSTANTIATED_PARAMETERIZED_TEST(Texture2DArrayIncreaseLayersTestES3);
+ANGLE_INSTANTIATE_TEST_ES3_AND(
+    Texture2DArrayIncreaseLayersTestES3,
+    ES3_OPENGL().enable(Feature::RecreateTextureOnTexImage3dDepthIncrease),
+    ES3_OPENGLES().enable(Feature::RecreateTextureOnTexImage3dDepthIncrease));
+
+GTEST_ALLOW_UNINSTANTIATED_PARAMETERIZED_TEST(TextureCubeMapArrayIncreaseLayersTestES31);
+ANGLE_INSTANTIATE_TEST_ES31_AND(
+    TextureCubeMapArrayIncreaseLayersTestES31,
+    ES31_OPENGL().enable(Feature::RecreateTextureOnTexImage3dDepthIncrease),
+    ES31_OPENGLES().enable(Feature::RecreateTextureOnTexImage3dDepthIncrease));
 
 GTEST_ALLOW_UNINSTANTIATED_PARAMETERIZED_TEST(Texture2DArrayLayerSelectionTestES3);
 ANGLE_INSTANTIATE_TEST_ES3_AND(Texture2DArrayLayerSelectionTestES3, ES3_WEBGPU());
@@ -31159,6 +34234,14 @@ ANGLE_INSTANTIATE_TEST_ES3_AND(Texture3DIntegerTestES3,
 
 ANGLE_INSTANTIATE_TEST_ES2_AND_ES3(Texture2DDepthTest);
 ANGLE_INSTANTIATE_TEST_ES2_AND_ES3(PBOCompressedTextureTest);
+GTEST_ALLOW_UNINSTANTIATED_PARAMETERIZED_TEST(PBOCompressedTextureTestES3);
+ANGLE_INSTANTIATE_TEST_ES3_AND(PBOCompressedTextureTestES3,
+                               ES3_OPENGL()
+                                   .enable(Feature::VirtualizeBaseLevelAndMipchain)
+                                   .enable(Feature::SplitLevel0PboFullSubImage2D),
+                               ES3_OPENGLES()
+                                   .enable(Feature::VirtualizeBaseLevelAndMipchain)
+                                   .enable(Feature::SplitLevel0PboFullSubImage2D));
 ANGLE_INSTANTIATE_TEST_ES2_AND_ES3_AND(
     ETC1CompressedTextureTest,
     ES3_OPENGL().enable(Feature::VirtualizeBaseLevelAndMipchain),

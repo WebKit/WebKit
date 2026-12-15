@@ -318,6 +318,17 @@ class Span
         return std::make_pair(first(offset), subspan(offset));
     }
 
+    // Returns a span over the first `count` elements and removes them from this span, which
+    // must have a dynamic extent. `count` must not exceed `size()`.
+    // (Not in `std::`; matches `base::span::take_first()`.)
+    template <size_t E = Extent, typename = std::enable_if_t<E == dynamic_extent>>
+    constexpr Span<T, dynamic_extent> take_first(size_t count)
+    {
+        Span<T, dynamic_extent> taken = first(count);
+        *this                         = subspan(count);
+        return taken;
+    }
+
     // [span.sub], span subviews
     template <size_t Count>
     constexpr Span<T, Count> first() const

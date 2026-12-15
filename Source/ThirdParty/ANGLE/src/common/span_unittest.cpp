@@ -55,6 +55,30 @@ static_assert(!internal::IsSpan<std::vector<int>>::value);
 // Spans with a custom pointer type (e.g. raw_ptr) are recognized too.
 static_assert(internal::IsSpan<Span<int, dynamic_extent, int *const>>::value);
 
+// Detects whether `S::take_first(size_t)` is a viable call.
+template <typename S, typename = void>
+struct CanTakeFirst : std::false_type
+{};
+
+template <typename S>
+struct CanTakeFirst<S, std::void_t<decltype(std::declval<S &>().take_first(size_t{0}))>>
+    : std::true_type
+{};
+
+// take_first() shrinks the span, so it needs a non-const, dynamic-extent span.
+static_assert(CanTakeFirst<Span<int>>::value);
+static_assert(!CanTakeFirst<const Span<int>>::value);
+static_assert(!CanTakeFirst<Span<int, 4>>::value);
+
+// take_first() works in constant expressions.
+constexpr size_t SizeAfterTakeFirst(size_t count)
+{
+    Span<const unsigned int> sp(kSpanData);
+    sp.take_first(count);
+    return sp.size();
+}
+static_assert(SizeAfterTakeFirst(4) == kSpanDataSize - 4);
+
 // Test that comparing spans work
 TEST(SpanTest, Comparison)
 {
@@ -390,6 +414,41 @@ TEST(SpanTest, Subspan)
         })
         ASSERT_EQ(subspan.size(), kSplitSize);
     }
+}
+
+// Test take_first
+TEST(SpanTest, TakeFirst)
+{
+    std::array<unsigned int, 5> data = {1, 2, 3, 4, 5};
+    Span<unsigned int> sp(data);
+
+    Span<unsigned int> front = sp.take_first(2);
+    EXPECT_EQ(front, Span(data).first(2));
+    EXPECT_EQ(front.data(), data.data());
+    EXPECT_EQ(sp, Span(data).subspan(2));
+    EXPECT_EQ(sp.data(), &data[2]);
+
+    // Taking no elements leaves the span unchanged.
+    EXPECT_TRUE(sp.take_first(0).empty());
+    EXPECT_EQ(sp, Span(data).subspan(2));
+
+    // Taking all the remaining elements empties the span.
+    Span<unsigned int> rest = sp.take_first(sp.size());
+    EXPECT_EQ(rest, Span(data).subspan(2));
+    EXPECT_TRUE(sp.empty());
+
+    // Peel a span in fixed-size chunks.
+    const std::array<unsigned int, 6> chunks = {7, 8, 7, 8, 7, 8};
+    const std::array<unsigned int, 2> chunk  = {7, 8};
+    Span<const unsigned int> remaining(chunks);
+    size_t chunkCount = 0;
+    while (!remaining.empty())
+    {
+        EXPECT_EQ(remaining.take_first(chunk.size()), Span(chunk));
+        ++chunkCount;
+        ASSERT_LE(chunkCount, 3u);
+    }
+    EXPECT_EQ(chunkCount, 3u);
 }
 
 // Test conversions from non-const to const spans.

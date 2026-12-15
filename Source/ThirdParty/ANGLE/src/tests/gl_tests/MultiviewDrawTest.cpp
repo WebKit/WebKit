@@ -9,7 +9,7 @@
 
 #include <array>
 
-#include "common/unsafe_buffers.h"
+#include "common/span.h"
 #include "platform/autogen/FeaturesD3D_autogen.h"
 #include "test_utils/MultiviewTest.h"
 #include "test_utils/gl_raii.h"
@@ -202,9 +202,9 @@ class MultiviewFramebufferTestBase : public MultiviewTestBase,
 
         if (requireMultiviewMultisample)
         {
-            if (!EnsureGLExtensionEnabled("GL_OES_texture_storage_multisample_2d_array"))
+            if (!EnsureGLExtensionEnabled("GL_ANGLE_texture_multisample"))
             {
-                std::cout << "Test skipped due to missing GL_ANGLE_multiview_multisample."
+                std::cout << "Test skipped due to missing GL_ANGLE_texture_multisample."
                           << std::endl;
                 return false;
             }
@@ -316,6 +316,9 @@ class MultiviewRenderTest : public MultiviewFramebufferTestBase
     }
 };
 
+class MultiviewSingleSampledRenderTest : public MultiviewRenderTest
+{};
+
 std::string DualViewVS(ExtensionName multiviewExtension)
 {
     std::string ext;
@@ -330,18 +333,16 @@ std::string DualViewVS(ExtensionName multiviewExtension)
     }
 
     std::string dualViewVSSource =
-        "#version 300 es\n"
-        "#extension " +
-        ext +
-        " : require\n"
-        "layout(num_views = 2) in;\n"
-        "in vec4 vPosition;\n"
-        "void main()\n"
-        "{\n"
-        "   gl_Position.x = (gl_ViewID_OVR == 0u ? vPosition.x * 0.5 + 0.5 : vPosition.x * 0.5 - "
-        "0.5);\n"
-        "   gl_Position.yzw = vPosition.yzw;\n"
-        "}\n";
+        R"(#version 300 es
+#extension )" +
+        ext + R"(: require
+layout(num_views = 2) in;
+in vec4 vPosition;
+void main()
+{
+   gl_Position.x = (gl_ViewID_OVR == 0u ? vPosition.x * 0.5 + 0.5 : vPosition.x * 0.5 - 0.5);
+   gl_Position.yzw = vPosition.yzw;
+})";
     return dualViewVSSource;
 }
 
@@ -359,16 +360,15 @@ std::string DualViewFS(ExtensionName multiviewExtension)
     }
 
     std::string dualViewFSSource =
-        "#version 300 es\n"
-        "#extension " +
-        ext +
-        " : require\n"
-        "precision mediump float;\n"
-        "out vec4 col;\n"
-        "void main()\n"
-        "{\n"
-        "  col = vec4(0,1,0,1);\n"
-        "}\n";
+        R"(#version 300 es
+#extension )" +
+        ext + R"(: require
+precision mediump float;
+out vec4 col;
+void main()
+{
+  col = vec4(0,1,0,1);
+})";
     return dualViewFSSource;
 }
 
@@ -516,7 +516,7 @@ class MultiviewRenderPrimitiveTest : public MultiviewRenderTest
         glVertexAttribPointer(0, 2, GL_FLOAT, GL_FALSE, 0, nullptr);
     }
 
-    void checkGreenChannel(const GLubyte expectedGreenChannelData[])
+    void checkGreenChannel(Span<const GLubyte> expectedGreenChannelData)
     {
         for (int view = 0; view < mNumViews; ++view)
         {
@@ -526,9 +526,9 @@ class MultiviewRenderPrimitiveTest : public MultiviewRenderTest
                 {
                     size_t flatIndex =
                         static_cast<size_t>(view * mViewWidth * mViewHeight + mViewWidth * h + w);
-                    ANGLE_UNSAFE_TODO(EXPECT_EQ(GLColor(0, expectedGreenChannelData[flatIndex], 0,
-                                                        expectedGreenChannelData[flatIndex]),
-                                                GetViewColor(w, h, view)))
+                    EXPECT_EQ(GLColor(0, expectedGreenChannelData[flatIndex], 0,
+                                      expectedGreenChannelData[flatIndex]),
+                              GetViewColor(w, h, view))
                         << "view: " << view << ", w: " << w << ", h: " << h;
                 }
             }
@@ -612,15 +612,13 @@ TEST_P(MultiviewDrawValidationTest, IndirectDraw)
 {
     ANGLE_SKIP_TEST_IF(!requestMultiviewExtension());
 
-    const std::string FS =
-        "#version 300 es\n"
-        "#extension " +
-        extensionName() +
-        ": require\n"
-        "precision mediump float;\n"
-        "out vec4 color;\n"
-        "void main()\n"
-        "{color = vec4(1);}\n";
+    const std::string FS = R"(#version 300 es
+#extension )" + extensionName() +
+                           R"(: require
+precision mediump float;
+out vec4 color;
+void main()
+{color = vec4(1);})";
 
     GLVertexArray vao;
     GLBuffer vertexBuffer;
@@ -638,14 +636,12 @@ TEST_P(MultiviewDrawValidationTest, IndirectDraw)
 
     // Check that no errors are generated with the framebuffer having 2 views.
     {
-        const std::string VS =
-            "#version 300 es\n"
-            "#extension " +
-            extensionName() +
-            ": require\n"
-            "layout(num_views = 2) in;\n"
-            "void main()\n"
-            "{}\n";
+        const std::string VS = R"(#version 300 es
+#extension )" + extensionName() +
+                               R"(: require
+layout(num_views = 2) in;
+void main()
+{})";
         ANGLE_GL_PROGRAM(program, VS.c_str(), FS.c_str());
         glUseProgram(program);
 
@@ -663,14 +659,12 @@ TEST_P(MultiviewDrawValidationTest, IndirectDraw)
 
     // Check that no errors are generated if the number of views is 1.
     {
-        const std::string VS =
-            "#version 300 es\n"
-            "#extension " +
-            extensionName() +
-            ": require\n"
-            "layout(num_views = 1) in;\n"
-            "void main()\n"
-            "{}\n";
+        const std::string VS = R"(#version 300 es
+#extension )" + extensionName() +
+                               R"(: require
+layout(num_views = 1) in;
+void main()
+{})";
         ANGLE_GL_PROGRAM(program, VS.c_str(), FS.c_str());
         glUseProgram(program);
 
@@ -694,23 +688,19 @@ TEST_P(MultiviewDrawValidationTest, SSOProgramMultiview)
     ANGLE_SKIP_TEST_IF(!IsVulkan());
     ANGLE_SKIP_TEST_IF(!requestMultiviewExtension());
 
-    const std::string VS =
-        "#version 300 es\n"
-        "#extension " +
-        extensionName() +
-        ": require\n"
-        "layout(num_views = 2) in;\n"
-        "void main()\n"
-        "{}\n";
-    const std::string FS =
-        "#version 300 es\n"
-        "#extension " +
-        extensionName() +
-        ": require\n"
-        "precision mediump float;\n"
-        "out vec4 color;\n"
-        "void main()\n"
-        "{color = vec4(1);}\n";
+    const std::string VS = R"(#version 300 es
+#extension )" + extensionName() +
+                           R"(: require
+layout(num_views = 2) in;
+void main()
+{})";
+    const std::string FS = R"(#version 300 es
+#extension )" + extensionName() +
+                           R"(: require
+precision mediump float;
+out vec4 color;
+void main()
+{color = vec4(1);})";
 
     const char *vsSource = VS.c_str(), *fsSource = FS.c_str();
     GLuint programVS, programFS, pipeline;
@@ -757,23 +747,19 @@ TEST_P(MultiviewDrawValidationTest, NumViewsMismatch)
 {
     ANGLE_SKIP_TEST_IF(!requestMultiviewExtension());
 
-    const std::string VS =
-        "#version 300 es\n"
-        "#extension " +
-        extensionName() +
-        ": require\n"
-        "layout(num_views = 2) in;\n"
-        "void main()\n"
-        "{}\n";
-    const std::string FS =
-        "#version 300 es\n"
-        "#extension " +
-        extensionName() +
-        ": require\n"
-        "precision mediump float;\n"
-        "out vec4 color;\n"
-        "void main()\n"
-        "{color = vec4(1);}\n";
+    const std::string VS = R"(#version 300 es
+#extension )" + extensionName() +
+                           R"(: require
+layout(num_views = 2) in;
+void main()
+{})";
+    const std::string FS = R"(#version 300 es
+#extension )" + extensionName() +
+                           R"(: require
+precision mediump float;
+out vec4 color;
+void main()
+{color = vec4(1);})";
     ANGLE_GL_PROGRAM(program, VS.c_str(), FS.c_str());
     glUseProgram(program);
 
@@ -826,15 +812,13 @@ TEST_P(MultiviewDrawValidationTest, NumViewsMismatchForNonMultiviewProgram)
         return;
     }
 
-    constexpr char kVS[] =
-        "#version 300 es\n"
-        "void main()\n"
-        "{}\n";
-    constexpr char kFS[] =
-        "#version 300 es\n"
-        "precision mediump float;\n"
-        "void main()\n"
-        "{}\n";
+    constexpr char kVS[] = R"(#version 300 es
+void main()
+{})";
+    constexpr char kFS[] = R"(#version 300 es
+precision mediump float;
+void main()
+{})";
     ANGLE_GL_PROGRAM(programNoMultiview, kVS, kFS);
     glUseProgram(programNoMultiview);
 
@@ -984,15 +968,13 @@ TEST_P(MultiviewDrawValidationTest, ActiveTimeElapsedQuery)
     ANGLE_GL_PROGRAM(dualViewProgram, DualViewVS(GetParam().mMultiviewExtension).c_str(),
                      DualViewFS(GetParam().mMultiviewExtension).c_str());
 
-    constexpr char kVS[] =
-        "#version 300 es\n"
-        "void main()\n"
-        "{}\n";
-    constexpr char kFS[] =
-        "#version 300 es\n"
-        "precision mediump float;\n"
-        "void main()\n"
-        "{}\n";
+    constexpr char kVS[] = R"(#version 300 es
+void main()
+{})";
+    constexpr char kFS[] = R"(#version 300 es
+precision mediump float;
+void main()
+{})";
     ANGLE_GL_PROGRAM(singleViewProgram, kVS, kFS);
     glUseProgram(singleViewProgram);
 
@@ -1987,10 +1969,7 @@ void main()
 // compiles and links without an error.
 TEST_P(MultiviewProgramGenerationTest, SimpleProgram)
 {
-    if (!requestMultiviewExtension())
-    {
-        return;
-    }
+    ANGLE_SKIP_TEST_IF(!requestMultiviewExtension());
 
     const std::string VS = R"(#version 300 es
 #extension )" + extensionName() +
@@ -2018,10 +1997,7 @@ void main()
 // without an error.
 TEST_P(MultiviewProgramGenerationTest, UseViewIDInVertexShader)
 {
-    if (!requestMultiviewExtension())
-    {
-        return;
-    }
+    ANGLE_SKIP_TEST_IF(!requestMultiviewExtension());
 
     const std::string VS = R"(#version 300 es
 #extension )" + extensionName() +
@@ -2054,10 +2030,7 @@ void main()
 // without an error.
 TEST_P(MultiviewProgramGenerationTest, UseViewIDInFragmentShader)
 {
-    if (!requestMultiviewExtension())
-    {
-        return;
-    }
+    ANGLE_SKIP_TEST_IF(!requestMultiviewExtension());
 
     const std::string VS = R"(#version 300 es
 #extension )" + extensionName() +
@@ -2090,11 +2063,7 @@ void main()
 // The test checks that GL_POINTS is correctly rendered.
 TEST_P(MultiviewRenderPrimitiveTest, Points)
 {
-    if (!requestMultiviewExtension())
-    {
-        return;
-    }
-
+    ANGLE_SKIP_TEST_IF(!requestMultiviewExtension());
     ANGLE_SKIP_TEST_IF(IsARM64() && IsWindows() && IsD3D());
 
     const std::string VS = R"(#version 300 es
@@ -2135,7 +2104,7 @@ void main()
 
     const GLubyte expectedGreenChannelData[kNumViews][kViewHeight][kViewWidth] = {
         {{255, 0, 0, 0}, {0, 0, 0, 255}}, {{255, 0, 0, 0}, {0, 0, 0, 255}}};
-    checkGreenChannel(expectedGreenChannelData[0][0]);
+    checkGreenChannel(as_byte_span(expectedGreenChannelData));
 }
 
 // The test checks that GL_LINES is correctly rendered.
@@ -2146,10 +2115,7 @@ void main()
 // rule."
 TEST_P(MultiviewRenderPrimitiveTest, Lines)
 {
-    if (!requestMultiviewExtension())
-    {
-        return;
-    }
+    ANGLE_SKIP_TEST_IF(!requestMultiviewExtension());
     ANGLE_SKIP_TEST_IF(IsARM64() && IsWindows() && IsD3D());
 
     GLuint program = CreateSimplePassthroughProgram(2, GetParam().mMultiviewExtension);
@@ -2171,7 +2137,7 @@ TEST_P(MultiviewRenderPrimitiveTest, Lines)
 
     const GLubyte expectedGreenChannelData[kNumViews][kViewHeight][kViewWidth] = {
         {{255, 255, 255, 255}, {0, 0, 0, 0}}, {{255, 255, 255, 255}, {0, 0, 0, 0}}};
-    checkGreenChannel(expectedGreenChannelData[0][0]);
+    checkGreenChannel(as_byte_span(expectedGreenChannelData));
 
     glDeleteProgram(program);
 }
@@ -2184,10 +2150,7 @@ TEST_P(MultiviewRenderPrimitiveTest, Lines)
 // rule."
 TEST_P(MultiviewRenderPrimitiveTest, LineStrip)
 {
-    if (!requestMultiviewExtension())
-    {
-        return;
-    }
+    ANGLE_SKIP_TEST_IF(!requestMultiviewExtension());
     ANGLE_SKIP_TEST_IF(IsARM64() && IsWindows() && IsD3D());
 
     GLuint program = CreateSimplePassthroughProgram(2, GetParam().mMultiviewExtension);
@@ -2209,7 +2172,7 @@ TEST_P(MultiviewRenderPrimitiveTest, LineStrip)
 
     const GLubyte expectedGreenChannelData[kNumViews][kViewHeight][kViewWidth] = {
         {{255, 255, 255, 255}, {0, 0, 0, 255}}, {{255, 255, 255, 255}, {0, 0, 0, 255}}};
-    checkGreenChannel(expectedGreenChannelData[0][0]);
+    checkGreenChannel(as_byte_span(expectedGreenChannelData));
 
     glDeleteProgram(program);
 }
@@ -2222,10 +2185,8 @@ TEST_P(MultiviewRenderPrimitiveTest, LineStrip)
 // rule."
 TEST_P(MultiviewRenderPrimitiveTest, LineLoop)
 {
-    if (!requestMultiviewExtension())
-    {
-        return;
-    }
+    ANGLE_SKIP_TEST_IF(!requestMultiviewExtension());
+
     // Only this subtest fails on intel-hd-630-ubuntu-stable. Driver bug?
     // https://anglebug.com/42262137
     ANGLE_SKIP_TEST_IF(IsIntel() && IsLinux() && IsOpenGL());
@@ -2253,7 +2214,7 @@ TEST_P(MultiviewRenderPrimitiveTest, LineLoop)
     const GLubyte expectedGreenChannelData[kNumViews][kViewHeight][kViewWidth] = {
         {{255, 255, 255, 255}, {255, 0, 0, 255}, {255, 0, 0, 255}, {255, 255, 255, 255}},
         {{255, 255, 255, 255}, {255, 0, 0, 255}, {255, 0, 0, 255}, {255, 255, 255, 255}}};
-    checkGreenChannel(expectedGreenChannelData[0][0]);
+    checkGreenChannel(as_byte_span(expectedGreenChannelData));
 
     glDeleteProgram(program);
 }
@@ -2261,10 +2222,7 @@ TEST_P(MultiviewRenderPrimitiveTest, LineLoop)
 // The test checks that GL_TRIANGLE_STRIP is correctly rendered.
 TEST_P(MultiviewRenderPrimitiveTest, TriangleStrip)
 {
-    if (!requestMultiviewExtension())
-    {
-        return;
-    }
+    ANGLE_SKIP_TEST_IF(!requestMultiviewExtension());
     ANGLE_SKIP_TEST_IF(IsARM64() && IsWindows() && IsD3D());
 
     GLuint program = CreateSimplePassthroughProgram(2, GetParam().mMultiviewExtension);
@@ -2285,7 +2243,7 @@ TEST_P(MultiviewRenderPrimitiveTest, TriangleStrip)
 
     const GLubyte expectedGreenChannelData[kNumViews][kViewHeight][kViewWidth] = {
         {{0, 0}, {0, 255}}, {{0, 0}, {0, 255}}};
-    checkGreenChannel(expectedGreenChannelData[0][0]);
+    checkGreenChannel(as_byte_span(expectedGreenChannelData));
 
     glDeleteProgram(program);
 }
@@ -2293,10 +2251,7 @@ TEST_P(MultiviewRenderPrimitiveTest, TriangleStrip)
 // The test checks that GL_TRIANGLE_FAN is correctly rendered.
 TEST_P(MultiviewRenderPrimitiveTest, TriangleFan)
 {
-    if (!requestMultiviewExtension())
-    {
-        return;
-    }
+    ANGLE_SKIP_TEST_IF(!requestMultiviewExtension());
     ANGLE_SKIP_TEST_IF(IsARM64() && IsWindows() && IsD3D());
 
     GLuint program = CreateSimplePassthroughProgram(2, GetParam().mMultiviewExtension);
@@ -2317,7 +2272,7 @@ TEST_P(MultiviewRenderPrimitiveTest, TriangleFan)
 
     const GLubyte expectedGreenChannelData[kNumViews][kViewHeight][kViewWidth] = {
         {{0, 0}, {0, 255}}, {{0, 0}, {0, 255}}};
-    checkGreenChannel(expectedGreenChannelData[0][0]);
+    checkGreenChannel(as_byte_span(expectedGreenChannelData));
 
     glDeleteProgram(program);
 }
@@ -2327,11 +2282,8 @@ TEST_P(MultiviewRenderPrimitiveTest, TriangleFan)
 // to each other. The quads' position and color depend on the corresponding attribute divisors.
 TEST_P(MultiviewRenderTest, ProgramRelinkUpdatesAttribDivisor)
 {
+    ANGLE_SKIP_TEST_IF(!requestMultiviewExtension(isMultisampled()));
     ANGLE_SKIP_TEST_IF(IsARM64() && IsWindows() && IsD3D());
-    if (!requestMultiviewExtension(isMultisampled()))
-    {
-        return;
-    }
 
     // Looks like an incorrect D3D debug layer message is generated on Windows AMD and NVIDIA.
     // May be specific to Windows 7 / Windows Server 2008. http://anglebug.com/42261480
@@ -2469,11 +2421,7 @@ void main()
 // divisor.
 TEST_P(MultiviewRenderTest, DivisorUpdatedOnProgramChange)
 {
-    if (!requestMultiviewExtension(isMultisampled()))
-    {
-        return;
-    }
-
+    ANGLE_SKIP_TEST_IF(!requestMultiviewExtension(isMultisampled()));
     ANGLE_SKIP_TEST_IF(IsARM64() && IsWindows() && IsD3D());
 
     // Looks like an incorrect D3D debug layer message is generated on Windows / AMD.
@@ -2532,10 +2480,7 @@ TEST_P(MultiviewRenderTest, DivisorUpdatedOnProgramChange)
 // The test checks that gl_ViewID_OVR is correctly propagated to the fragment shader.
 TEST_P(MultiviewRenderTest, SelectColorBasedOnViewIDOVR)
 {
-    if (!requestMultiviewExtension(isMultisampled()))
-    {
-        return;
-    }
+    ANGLE_SKIP_TEST_IF(!requestMultiviewExtension(isMultisampled()));
 
     const std::string VS = R"(#version 300 es
 #extension )" + extensionName() +
@@ -2575,6 +2520,222 @@ void main()
     EXPECT_EQ(GLColor::red, GetViewColor(0, 0, 0));
     EXPECT_EQ(GLColor::green, GetViewColor(0, 0, 1));
     EXPECT_EQ(GLColor::blue, GetViewColor(0, 0, 2));
+}
+
+// Test that updates to multiview attachment are properly flushed.
+TEST_P(MultiviewSingleSampledRenderTest, TextureUploadThenDraw)
+{
+    ANGLE_SKIP_TEST_IF(!requestMultiviewExtension(isMultisampled()));
+
+    const std::string VS = R"(#version 300 es
+#extension )" + extensionName() +
+                           R"( : require
+layout(num_views = 3) in;
+in vec3 vPosition;
+void main()
+{
+   gl_Position = vec4(vPosition, 1.);
+})";
+
+    const std::string FS = R"(#version 300 es
+#extension )" + extensionName() +
+                           R"( : require
+precision mediump float;
+out vec4 col;
+void main()
+{
+    if (gl_ViewID_OVR == 0u) {
+       col = vec4(1,0,0,1);
+    } else if (gl_ViewID_OVR == 1u) {
+       col = vec4(0,1,0,1);
+    } else if (gl_ViewID_OVR == 2u) {
+       col = vec4(0,0,1,1);
+    } else {
+       col = vec4(0,0,0,0);
+    }
+})";
+
+    constexpr uint32_t kWidth  = 57;
+    constexpr uint32_t kHeight = 33;
+    constexpr uint32_t kLayers = 3;
+
+    for (bool flushFirstLayerBeforeDraw : {false, true})
+    {
+        for (bool flushLastLayerBeforeDraw : {false, true})
+        {
+            SCOPED_TRACE(::testing::Message()
+                         << (flushFirstLayerBeforeDraw ? "flush first layer" : "first layer staged")
+                         << ", "
+                         << (flushLastLayerBeforeDraw ? "flush last layer" : "last layer staged"));
+
+            GLTexture color;
+            glBindTexture(GL_TEXTURE_2D_ARRAY, color);
+            glTexImage3D(GL_TEXTURE_2D_ARRAY, 0, GL_RGBA8, kWidth, kHeight, kLayers, 0, GL_RGBA,
+                         GL_UNSIGNED_BYTE, nullptr);
+
+            // Stage updates to each layer individually.  Regression test for a bug where drawing to
+            // all three layers simultaneously missed flushing per-layer updates.
+            const std::array<GLColor, kLayers> kInitColors = {
+                GLColor::yellow,
+                GLColor::cyan,
+                GLColor::magenta,
+            };
+            for (uint32_t layer = 0; layer < kLayers; ++layer)
+            {
+                const std::vector<GLColor> kInitData(kWidth * kHeight, kInitColors[layer]);
+                glTexSubImage3D(GL_TEXTURE_2D_ARRAY, 0, 0, 0, layer, kWidth, kHeight, 1, GL_RGBA,
+                                GL_UNSIGNED_BYTE, kInitData.data());
+            }
+
+            // Flush update to layer 0 and 2 only, keeping layer 1 staged in some backends.
+            GLFramebuffer fbo;
+            glBindFramebuffer(GL_FRAMEBUFFER, fbo);
+            if (flushFirstLayerBeforeDraw)
+            {
+                glFramebufferTextureLayer(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, color, 0, 0);
+                EXPECT_PIXEL_COLOR_EQ(0, 0, kInitColors[0]);
+            }
+            if (flushLastLayerBeforeDraw)
+            {
+                glFramebufferTextureLayer(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, color, 0,
+                                          kLayers - 1);
+                EXPECT_PIXEL_COLOR_EQ(0, 0, kInitColors[kLayers - 1]);
+            }
+
+            glFramebufferTextureMultiviewOVR(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, color, 0, 0,
+                                             kLayers);
+            EXPECT_GL_FRAMEBUFFER_COMPLETE(GL_FRAMEBUFFER);
+            EXPECT_GL_NO_ERROR();
+
+            ANGLE_GL_PROGRAM(program, VS.c_str(), FS.c_str());
+
+            // Use a scissor so only half of the framebuffer is drawn to.
+            glEnable(GL_SCISSOR_TEST);
+            glScissor(0, 0, kWidth / 2, kHeight);
+            glViewport(0, 0, kWidth, kHeight);
+            drawQuad(program, "vPosition", 0.0f, 1.0f, true);
+            ASSERT_GL_NO_ERROR();
+
+            const std::array<GLColor, kLayers> kDrawColors = {
+                GLColor::red,
+                GLColor::green,
+                GLColor::blue,
+            };
+            for (uint32_t layer = 0; layer < kLayers; ++layer)
+            {
+                glFramebufferTextureLayer(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, color, 0, layer);
+                EXPECT_PIXEL_RECT_EQ(0, 0, kWidth / 2, kHeight, kDrawColors[layer]);
+                EXPECT_PIXEL_RECT_EQ(kWidth / 2, 0, kWidth - kWidth / 2, kHeight,
+                                     kInitColors[layer]);
+            }
+
+            ASSERT_GL_NO_ERROR();
+        }
+    }
+}
+
+// Test that updates to multiview attachment are properly flushed.
+TEST_P(MultiviewSingleSampledRenderTest, TexturePartialUploadThenDraw)
+{
+    ANGLE_SKIP_TEST_IF(!requestMultiviewExtension(isMultisampled()));
+
+    const std::string VS = R"(#version 300 es
+#extension )" + extensionName() +
+                           R"( : require
+layout(num_views = 3) in;
+in vec3 vPosition;
+void main()
+{
+   gl_Position = vec4(vPosition, 1.);
+})";
+
+    const std::string FS = R"(#version 300 es
+#extension )" + extensionName() +
+                           R"( : require
+precision mediump float;
+out vec4 col;
+void main()
+{
+    if (gl_ViewID_OVR == 0u) {
+       col = vec4(1,0,0,1);
+    } else if (gl_ViewID_OVR == 1u) {
+       col = vec4(0,1,0,1);
+    } else if (gl_ViewID_OVR == 2u) {
+       col = vec4(0,0,1,1);
+    } else {
+       col = vec4(0,0,0,0);
+    }
+})";
+
+    constexpr uint32_t kWidth  = 57;
+    constexpr uint32_t kHeight = 33;
+    constexpr uint32_t kLayers = 3;
+
+    for (bool uploadFirstLayer : {false, true})
+    {
+        for (bool uploadLastLayer : {false, true})
+        {
+            SCOPED_TRACE(
+                ::testing::Message()
+                << (uploadFirstLayer ? "first layer has data" : "first layer uninitialized") << ", "
+                << (uploadLastLayer ? "last layer has data" : "last layer uninitialized"));
+
+            GLTexture color;
+            glBindTexture(GL_TEXTURE_2D_ARRAY, color);
+            glTexImage3D(GL_TEXTURE_2D_ARRAY, 0, GL_RGBA8, kWidth, kHeight, kLayers, 0, GL_RGBA,
+                         GL_UNSIGNED_BYTE, nullptr);
+
+            // Stage updates to each layer individually.  Regression test for a bug where drawing to
+            // all three layers simultaneously missed flushing per-layer updates.
+            const std::array<GLColor, kLayers> kInitColors = {
+                GLColor::yellow,
+                GLColor::cyan,
+                GLColor::magenta,
+            };
+            for (uint32_t layer = uploadFirstLayer ? 0 : 1;
+                 layer < kLayers - (uploadLastLayer ? 0 : 1); ++layer)
+            {
+                const std::vector<GLColor> kInitData(kWidth * kHeight, kInitColors[layer]);
+                glTexSubImage3D(GL_TEXTURE_2D_ARRAY, 0, 0, 0, layer, kWidth, kHeight, 1, GL_RGBA,
+                                GL_UNSIGNED_BYTE, kInitData.data());
+            }
+
+            // Flush update to layer 0 and 2 only, keeping layer 1 staged in some backends.
+            GLFramebuffer fbo;
+            glBindFramebuffer(GL_FRAMEBUFFER, fbo);
+            glFramebufferTextureMultiviewOVR(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, color, 0, 0,
+                                             kLayers);
+            EXPECT_GL_FRAMEBUFFER_COMPLETE(GL_FRAMEBUFFER);
+            EXPECT_GL_NO_ERROR();
+
+            ANGLE_GL_PROGRAM(program, VS.c_str(), FS.c_str());
+
+            // Use a scissor so only half of the framebuffer is drawn to.
+            glEnable(GL_SCISSOR_TEST);
+            glScissor(0, 0, kWidth / 2, kHeight);
+            glViewport(0, 0, kWidth, kHeight);
+            drawQuad(program, "vPosition", 0.0f, 1.0f, true);
+            ASSERT_GL_NO_ERROR();
+
+            const std::array<GLColor, kLayers> kDrawColors = {
+                GLColor::red,
+                GLColor::green,
+                GLColor::blue,
+            };
+            for (uint32_t layer = 0; layer < kLayers; ++layer)
+            {
+                glFramebufferTextureLayer(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, color, 0, layer);
+                EXPECT_PIXEL_RECT_EQ(0, 0, kWidth / 2, kHeight, kDrawColors[layer]);
+                if ((layer == 0 && uploadFirstLayer) || (layer == kLayers - 1 && uploadLastLayer))
+                {
+                    EXPECT_PIXEL_RECT_EQ(kWidth / 2, 0, kWidth - kWidth / 2, kHeight,
+                                         kInitColors[layer]);
+                }
+            }
+
+            ASSERT_GL_NO_ERROR();
+        }
+    }
 }
 
 // The test checks that the inactive layers of a 2D texture array are not written to by a
@@ -2812,12 +2973,12 @@ MultiviewRenderTestParams VertexShaderD3D11(ExtensionName multiviewExtension)
 
 MultiviewRenderTestParams MultisampledVertexShaderOpenGL(ExtensionName multiviewExtension)
 {
-    return MultiviewRenderTestParams(2, VertexShaderOpenGL(3, 1, multiviewExtension));
+    return MultiviewRenderTestParams(4, VertexShaderOpenGL(3, 0, multiviewExtension));
 }
 
 MultiviewRenderTestParams MultisampledVertexShaderVulkan(ExtensionName multiviewExtension)
 {
-    return MultiviewRenderTestParams(2, VertexShaderVulkan(3, 1, multiviewExtension));
+    return MultiviewRenderTestParams(4, VertexShaderVulkan(3, 0, multiviewExtension));
 }
 
 #define ES31_CAPABLE_VERTEX_SHADER_CONFIGS(minor)                \
@@ -2860,6 +3021,9 @@ ANGLE_INSTANTIATE_TEST(MultiviewRenderDualViewTestNoWebGL,
 
 GTEST_ALLOW_UNINSTANTIATED_PARAMETERIZED_TEST(MultiviewRenderTest);
 ANGLE_INSTANTIATE_TEST(MultiviewRenderTest, ALL_SINGLESAMPLE_CONFIGS(), ALL_MULTISAMPLE_CONFIGS());
+
+GTEST_ALLOW_UNINSTANTIATED_PARAMETERIZED_TEST(MultiviewSingleSampledRenderTest);
+ANGLE_INSTANTIATE_TEST(MultiviewSingleSampledRenderTest, ALL_SINGLESAMPLE_CONFIGS());
 
 GTEST_ALLOW_UNINSTANTIATED_PARAMETERIZED_TEST(MultiviewOcclusionQueryTest);
 ANGLE_INSTANTIATE_TEST(MultiviewOcclusionQueryTest, ALL_SINGLESAMPLE_CONFIGS());

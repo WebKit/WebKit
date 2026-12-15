@@ -4,7 +4,7 @@
   "scripts/generate_loader.py":
     "93c78a8d11323fa311fed5118fbcf083",
   "scripts/gl_angle_ext.xml":
-    "fc346145012b6744a27199a3210f6f88",
+    "12e304161e05c18c44f5f99e5d6a6408",
   "scripts/registry_xml.py":
     "2e4fed3d3ad4169fdca408a51be7b154",
   "src/libEGL/egl_loader_autogen.cpp":
@@ -26,17 +26,17 @@
   "util/capture/trace_egl_loader_autogen.h":
     "2a950575d886f253ccd29fb8dcf48500",
   "util/capture/trace_gles_loader_autogen.cpp":
-    "bbe67d6b650ea854affc00b6feb99909",
+    "0835de499a4ef253ed1b7f40334f6585",
   "util/capture/trace_gles_loader_autogen.h":
-    "281e20d274e5ac788b2958d351d4095d",
+    "d209f07f84ae5aa1867cdd509acac542",
   "util/egl_loader_autogen.cpp":
     "13a1921ba9d68ea64cbbfe43c70329fe",
   "util/egl_loader_autogen.h":
     "363e4ae2bb9ccf4ef865c13a504006eb",
   "util/gles_loader_autogen.cpp":
-    "5166217fcd2b475d29e3014723cdf0eb",
+    "f8ab12a605a00d6c62807a39f14d441c",
   "util/gles_loader_autogen.h":
-    "d09d2fba268b4d754978043aaf178d7d",
+    "ad0b3aa6a627c72e8d6d4a2af5568a9f",
   "util/windows/wgl_loader_autogen.cpp":
     "373b062587eab8a163121255f54597dc",
   "util/windows/wgl_loader_autogen.h":

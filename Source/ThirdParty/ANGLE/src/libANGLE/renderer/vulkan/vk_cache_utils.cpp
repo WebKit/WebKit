@@ -122,16 +122,6 @@ bool GraphicsPipelineHasVertexInput(GraphicsPipelineSubset subset)
     return subset == GraphicsPipelineSubset::Complete;
 }
 
-bool GraphicsPipelineHasShaders(GraphicsPipelineSubset subset)
-{
-    return subset == GraphicsPipelineSubset::Complete || subset == GraphicsPipelineSubset::Shaders;
-}
-
-bool GraphicsPipelineHasShadersOrFragmentOutput(GraphicsPipelineSubset subset)
-{
-    return true;
-}
-
 bool GraphicsPipelineHasFragmentOutput(GraphicsPipelineSubset subset)
 {
     return subset == GraphicsPipelineSubset::Complete;
@@ -575,6 +565,23 @@ void AttachPipelineRenderingInfo(ErrorContext *context,
         AddToPNextChain(createInfoOut, &renderingInfo.externalFormat);
     }
 #endif
+}
+
+// Chains |createFlags2| to |createInfo|, moving the create info's flags into it, unless it is
+// already chained.  The caller zero-initializes it.
+template <typename CreateInfoT>
+void AttachPipelineCreateFlags2(VkPipelineCreateFlags2CreateInfoKHR *createFlags2,
+                                CreateInfoT *createInfo)
+{
+    if (createFlags2->sType == VK_STRUCTURE_TYPE_PIPELINE_CREATE_FLAGS_2_CREATE_INFO_KHR)
+    {
+        return;
+    }
+
+    createFlags2->sType = VK_STRUCTURE_TYPE_PIPELINE_CREATE_FLAGS_2_CREATE_INFO_KHR;
+    createFlags2->flags = createInfo->flags;
+    createInfo->flags   = 0;
+    AddToPNextChain(createInfo, createFlags2);
 }
 
 void UnpackAttachmentDesc(Renderer *renderer,
@@ -1700,8 +1707,6 @@ using PipelineStateBitSet   = angle::BitSetArray<angle::EnumSize<PipelineState>(
                                           UnpackedPipelineState *valuesOut)
 {
     const bool hasVertexInput             = GraphicsPipelineHasVertexInput(subset);
-    const bool hasShaders                 = GraphicsPipelineHasShaders(subset);
-    const bool hasShadersOrFragmentOutput = GraphicsPipelineHasShadersOrFragmentOutput(subset);
     const bool hasFragmentOutput          = GraphicsPipelineHasFragmentOutput(subset);
 
     valuesOut->fill(0);
@@ -1737,84 +1742,78 @@ using PipelineStateBitSet   = angle::BitSetArray<angle::EnumSize<PipelineState>(
             inputAssembly.bits.primitiveRestartEnable;
     }
 
-    if (hasShaders)
+    const PipelineShadersState &shadersState = state.getShadersStateForLog();
+
+    // Shared Shaders state
+    const PackedPreRasterizationAndFragmentStates &shaders = shadersState.shaders;
+    (*valuesOut)[PipelineState::ViewportNegativeOneToOne]  = shaders.bits.viewportNegativeOneToOne;
+    (*valuesOut)[PipelineState::DepthClampEnable]          = shaders.bits.depthClampEnable;
+    (*valuesOut)[PipelineState::PolygonMode]               = shaders.bits.polygonMode;
+    (*valuesOut)[PipelineState::CullMode]                  = shaders.bits.cullMode;
+    (*valuesOut)[PipelineState::FrontFace]                 = shaders.bits.frontFace;
+    (*valuesOut)[PipelineState::RasterizerDiscardEnable]   = shaders.bits.rasterizerDiscardEnable;
+    (*valuesOut)[PipelineState::DepthBiasEnable]           = shaders.bits.depthBiasEnable;
+    (*valuesOut)[PipelineState::PatchVertices]             = shaders.bits.patchVertices;
+    (*valuesOut)[PipelineState::DepthBoundsTest]           = shaders.bits.depthBoundsTest;
+    (*valuesOut)[PipelineState::DepthTest]                 = shaders.bits.depthTest;
+    (*valuesOut)[PipelineState::DepthWrite]                = shaders.bits.depthWrite;
+    (*valuesOut)[PipelineState::StencilTest]               = shaders.bits.stencilTest;
+    (*valuesOut)[PipelineState::DepthCompareOp]            = shaders.bits.depthCompareOp;
+    (*valuesOut)[PipelineState::EmulatedDitherControl]     = shaders.emulatedDitherControl;
+    (*valuesOut)[PipelineState::StencilOpFailFront]        = shaders.front.fail;
+    (*valuesOut)[PipelineState::StencilOpPassFront]        = shaders.front.pass;
+    (*valuesOut)[PipelineState::StencilOpDepthFailFront]   = shaders.front.depthFail;
+    (*valuesOut)[PipelineState::StencilCompareFront]       = shaders.front.compare;
+    (*valuesOut)[PipelineState::StencilOpFailBack]         = shaders.back.fail;
+    (*valuesOut)[PipelineState::StencilOpPassBack]         = shaders.back.pass;
+    (*valuesOut)[PipelineState::StencilOpDepthFailBack]    = shaders.back.depthFail;
+    (*valuesOut)[PipelineState::StencilCompareBack]        = shaders.back.compare;
+
+    const PipelineSharedNonVertexInputState &sharedNonVertexInputState =
+        state.getSharedNonVertexInputStateForLog();
+
+    // Shared shaders and fragment output state
+    const PackedMultisampleAndSubpassState &multisample = sharedNonVertexInputState.multisample;
+    (*valuesOut)[PipelineState::SampleMask]             = multisample.bits.sampleMask;
+    (*valuesOut)[PipelineState::RasterizationSamples] =
+        multisample.bits.rasterizationSamplesMinusOne + 1;
+    (*valuesOut)[PipelineState::SampleShadingEnable]   = multisample.bits.sampleShadingEnable;
+    (*valuesOut)[PipelineState::AlphaToCoverageEnable] = multisample.bits.alphaToCoverageEnable;
+    (*valuesOut)[PipelineState::AlphaToOneEnable]      = multisample.bits.alphaToOneEnable;
+    (*valuesOut)[PipelineState::Subpass]               = multisample.bits.subpass;
+    (*valuesOut)[PipelineState::MinSampleShading]      = multisample.bits.minSampleShading;
+
+    const RenderPassDesc renderPass                = sharedNonVertexInputState.renderPass;
+    (*valuesOut)[PipelineState::RenderPassSamples] = renderPass.samples();
+    (*valuesOut)[PipelineState::RenderPassColorAttachmentRange] =
+        static_cast<uint32_t>(renderPass.colorAttachmentRange());
+    (*valuesOut)[PipelineState::RenderPassViewCount] = renderPass.viewCount();
+    (*valuesOut)[PipelineState::RenderPassSrgbWriteControl] =
+        static_cast<uint32_t>(renderPass.getSRGBWriteControlMode());
+    (*valuesOut)[PipelineState::RenderPassHasColorFramebufferFetch] =
+        renderPass.hasColorFramebufferFetch();
+    (*valuesOut)[PipelineState::RenderPassHasDepthStencilFramebufferFetch] =
+        renderPass.hasDepthStencilFramebufferFetch();
+    (*valuesOut)[PipelineState::RenderPassIsRenderToTexture] = renderPass.isRenderToTexture();
+    (*valuesOut)[PipelineState::RenderPassResolveDepth] = renderPass.hasDepthResolveAttachment();
+    (*valuesOut)[PipelineState::RenderPassResolveStencil] =
+        renderPass.hasStencilResolveAttachment();
+    (*valuesOut)[PipelineState::RenderPassUnresolveDepth] =
+        renderPass.hasDepthUnresolveAttachment();
+    (*valuesOut)[PipelineState::RenderPassUnresolveStencil] =
+        renderPass.hasStencilUnresolveAttachment();
+    (*valuesOut)[PipelineState::RenderPassColorResolveMask] =
+        renderPass.getColorResolveAttachmentMask().bits();
+    (*valuesOut)[PipelineState::RenderPassColorUnresolveMask] =
+        renderPass.getColorUnresolveAttachmentMask().bits();
+
+    uint32_t *colorFormats = &(*valuesOut)[PipelineState::RenderPassColorFormat];
+    for (uint32_t colorIndex = 0; colorIndex < renderPass.colorAttachmentRange(); ++colorIndex)
     {
-        const PipelineShadersState &shadersState = state.getShadersStateForLog();
-
-        const PackedPreRasterizationAndFragmentStates &shaders = shadersState.shaders;
-        (*valuesOut)[PipelineState::ViewportNegativeOneToOne] =
-            shaders.bits.viewportNegativeOneToOne;
-        (*valuesOut)[PipelineState::DepthClampEnable]        = shaders.bits.depthClampEnable;
-        (*valuesOut)[PipelineState::PolygonMode]             = shaders.bits.polygonMode;
-        (*valuesOut)[PipelineState::CullMode]                = shaders.bits.cullMode;
-        (*valuesOut)[PipelineState::FrontFace]               = shaders.bits.frontFace;
-        (*valuesOut)[PipelineState::RasterizerDiscardEnable] = shaders.bits.rasterizerDiscardEnable;
-        (*valuesOut)[PipelineState::DepthBiasEnable]         = shaders.bits.depthBiasEnable;
-        (*valuesOut)[PipelineState::PatchVertices]           = shaders.bits.patchVertices;
-        (*valuesOut)[PipelineState::DepthBoundsTest]         = shaders.bits.depthBoundsTest;
-        (*valuesOut)[PipelineState::DepthTest]               = shaders.bits.depthTest;
-        (*valuesOut)[PipelineState::DepthWrite]              = shaders.bits.depthWrite;
-        (*valuesOut)[PipelineState::StencilTest]             = shaders.bits.stencilTest;
-        (*valuesOut)[PipelineState::DepthCompareOp]          = shaders.bits.depthCompareOp;
-        (*valuesOut)[PipelineState::EmulatedDitherControl]   = shaders.emulatedDitherControl;
-        (*valuesOut)[PipelineState::StencilOpFailFront]      = shaders.front.fail;
-        (*valuesOut)[PipelineState::StencilOpPassFront]      = shaders.front.pass;
-        (*valuesOut)[PipelineState::StencilOpDepthFailFront] = shaders.front.depthFail;
-        (*valuesOut)[PipelineState::StencilCompareFront]     = shaders.front.compare;
-        (*valuesOut)[PipelineState::StencilOpFailBack]       = shaders.back.fail;
-        (*valuesOut)[PipelineState::StencilOpPassBack]       = shaders.back.pass;
-        (*valuesOut)[PipelineState::StencilOpDepthFailBack]  = shaders.back.depthFail;
-        (*valuesOut)[PipelineState::StencilCompareBack]      = shaders.back.compare;
+        colorFormats[colorIndex] = static_cast<uint32_t>(renderPass[colorIndex]);
     }
-
-    if (hasShadersOrFragmentOutput)
-    {
-        const PipelineSharedNonVertexInputState &sharedNonVertexInputState =
-            state.getSharedNonVertexInputStateForLog();
-
-        const PackedMultisampleAndSubpassState &multisample = sharedNonVertexInputState.multisample;
-        (*valuesOut)[PipelineState::SampleMask]             = multisample.bits.sampleMask;
-        (*valuesOut)[PipelineState::RasterizationSamples] =
-            multisample.bits.rasterizationSamplesMinusOne + 1;
-        (*valuesOut)[PipelineState::SampleShadingEnable]   = multisample.bits.sampleShadingEnable;
-        (*valuesOut)[PipelineState::AlphaToCoverageEnable] = multisample.bits.alphaToCoverageEnable;
-        (*valuesOut)[PipelineState::AlphaToOneEnable]      = multisample.bits.alphaToOneEnable;
-        (*valuesOut)[PipelineState::Subpass]               = multisample.bits.subpass;
-        (*valuesOut)[PipelineState::MinSampleShading]      = multisample.bits.minSampleShading;
-
-        const RenderPassDesc renderPass                = sharedNonVertexInputState.renderPass;
-        (*valuesOut)[PipelineState::RenderPassSamples] = renderPass.samples();
-        (*valuesOut)[PipelineState::RenderPassColorAttachmentRange] =
-            static_cast<uint32_t>(renderPass.colorAttachmentRange());
-        (*valuesOut)[PipelineState::RenderPassViewCount] = renderPass.viewCount();
-        (*valuesOut)[PipelineState::RenderPassSrgbWriteControl] =
-            static_cast<uint32_t>(renderPass.getSRGBWriteControlMode());
-        (*valuesOut)[PipelineState::RenderPassHasColorFramebufferFetch] =
-            renderPass.hasColorFramebufferFetch();
-        (*valuesOut)[PipelineState::RenderPassHasDepthStencilFramebufferFetch] =
-            renderPass.hasDepthStencilFramebufferFetch();
-        (*valuesOut)[PipelineState::RenderPassIsRenderToTexture] = renderPass.isRenderToTexture();
-        (*valuesOut)[PipelineState::RenderPassResolveDepth] =
-            renderPass.hasDepthResolveAttachment();
-        (*valuesOut)[PipelineState::RenderPassResolveStencil] =
-            renderPass.hasStencilResolveAttachment();
-        (*valuesOut)[PipelineState::RenderPassUnresolveDepth] =
-            renderPass.hasDepthUnresolveAttachment();
-        (*valuesOut)[PipelineState::RenderPassUnresolveStencil] =
-            renderPass.hasStencilUnresolveAttachment();
-        (*valuesOut)[PipelineState::RenderPassColorResolveMask] =
-            renderPass.getColorResolveAttachmentMask().bits();
-        (*valuesOut)[PipelineState::RenderPassColorUnresolveMask] =
-            renderPass.getColorUnresolveAttachmentMask().bits();
-
-        uint32_t *colorFormats = &(*valuesOut)[PipelineState::RenderPassColorFormat];
-        for (uint32_t colorIndex = 0; colorIndex < renderPass.colorAttachmentRange(); ++colorIndex)
-        {
-            colorFormats[colorIndex] = static_cast<uint32_t>(renderPass[colorIndex]);
-        }
-        (*valuesOut)[PipelineState::RenderPassDepthStencilFormat] =
-            static_cast<uint32_t>(renderPass[renderPass.depthStencilAttachmentIndex()]);
-    }
+    (*valuesOut)[PipelineState::RenderPassDepthStencilFormat] =
+        static_cast<uint32_t>(renderPass[renderPass.depthStencilAttachmentIndex()]);
 
     if (hasFragmentOutput)
     {
@@ -2379,8 +2378,6 @@ PipelineState GetPipelineState(size_t stateIndex, bool *isRangedOut, size_t *sub
     // Default non-existing state to 0, so they are automatically not output as
     // UnpackedPipelineState also sets them to 0.
     const bool hasVertexInput             = GraphicsPipelineHasVertexInput(subset);
-    const bool hasShaders                 = GraphicsPipelineHasShaders(subset);
-    const bool hasShadersOrFragmentOutput = GraphicsPipelineHasShadersOrFragmentOutput(subset);
     const bool hasFragmentOutput          = GraphicsPipelineHasFragmentOutput(subset);
 
     const angle::PackedEnumMap<PipelineState, uint32_t> kDefaultState = {{
@@ -2399,38 +2396,37 @@ PipelineState GetPipelineState(size_t stateIndex, bool *isRangedOut, size_t *sub
 
         // Shaders state
         {PipelineState::ViewportNegativeOneToOne,
-         hasShaders && context->getFeatures().supportsDepthClipControl.enabled},
+         context->getFeatures().supportsDepthClipControl.enabled},
         {PipelineState::DepthClampEnable, 0},
-        {PipelineState::PolygonMode, hasShaders ? VK_POLYGON_MODE_FILL : 0},
-        {PipelineState::CullMode, hasShaders ? VK_CULL_MODE_NONE : 0},
-        {PipelineState::FrontFace, hasShaders ? VK_FRONT_FACE_COUNTER_CLOCKWISE : 0},
+        {PipelineState::PolygonMode, VK_POLYGON_MODE_FILL},
+        {PipelineState::CullMode, VK_CULL_MODE_NONE},
+        {PipelineState::FrontFace, VK_FRONT_FACE_COUNTER_CLOCKWISE},
         {PipelineState::RasterizerDiscardEnable, 0},
         {PipelineState::DepthBiasEnable, 0},
-        {PipelineState::PatchVertices, hasShaders ? 3 : 0},
+        {PipelineState::PatchVertices, 3},
         {PipelineState::DepthBoundsTest, 0},
         {PipelineState::DepthTest, 0},
         {PipelineState::DepthWrite, 0},
         {PipelineState::StencilTest, 0},
-        {PipelineState::DepthCompareOp, hasShaders ? VK_COMPARE_OP_LESS : 0},
+        {PipelineState::DepthCompareOp, VK_COMPARE_OP_LESS},
         {PipelineState::EmulatedDitherControl, 0},
-        {PipelineState::StencilOpFailFront, hasShaders ? VK_STENCIL_OP_KEEP : 0},
-        {PipelineState::StencilOpPassFront, hasShaders ? VK_STENCIL_OP_KEEP : 0},
-        {PipelineState::StencilOpDepthFailFront, hasShaders ? VK_STENCIL_OP_KEEP : 0},
-        {PipelineState::StencilCompareFront, hasShaders ? VK_COMPARE_OP_ALWAYS : 0},
-        {PipelineState::StencilOpFailBack, hasShaders ? VK_STENCIL_OP_KEEP : 0},
-        {PipelineState::StencilOpPassBack, hasShaders ? VK_STENCIL_OP_KEEP : 0},
-        {PipelineState::StencilOpDepthFailBack, hasShaders ? VK_STENCIL_OP_KEEP : 0},
-        {PipelineState::StencilCompareBack, hasShaders ? VK_COMPARE_OP_ALWAYS : 0},
+        {PipelineState::StencilOpFailFront, VK_STENCIL_OP_KEEP},
+        {PipelineState::StencilOpPassFront, VK_STENCIL_OP_KEEP},
+        {PipelineState::StencilOpDepthFailFront, VK_STENCIL_OP_KEEP},
+        {PipelineState::StencilCompareFront, VK_COMPARE_OP_ALWAYS},
+        {PipelineState::StencilOpFailBack, VK_STENCIL_OP_KEEP},
+        {PipelineState::StencilOpPassBack, VK_STENCIL_OP_KEEP},
+        {PipelineState::StencilOpDepthFailBack, VK_STENCIL_OP_KEEP},
+        {PipelineState::StencilCompareBack, VK_COMPARE_OP_ALWAYS},
 
         // Shared shaders and fragment output state
-        {PipelineState::SampleMask,
-         hasShadersOrFragmentOutput ? std::numeric_limits<uint16_t>::max() : 0},
-        {PipelineState::RasterizationSamples, hasShadersOrFragmentOutput ? 1 : 0},
+        {PipelineState::SampleMask, std::numeric_limits<uint16_t>::max()},
+        {PipelineState::RasterizationSamples, 1},
         {PipelineState::SampleShadingEnable, 0},
-        {PipelineState::MinSampleShading, hasShadersOrFragmentOutput ? kMinSampleShadingScale : 0},
+        {PipelineState::MinSampleShading, kMinSampleShadingScale},
         {PipelineState::AlphaToCoverageEnable, 0},
         {PipelineState::AlphaToOneEnable, 0},
-        {PipelineState::RenderPassSamples, hasShadersOrFragmentOutput ? 1 : 0},
+        {PipelineState::RenderPassSamples, 1},
         {PipelineState::RenderPassColorAttachmentRange, 0},
         {PipelineState::RenderPassViewCount, 0},
         {PipelineState::RenderPassSrgbWriteControl, 0},
@@ -3250,46 +3246,41 @@ void GraphicsPipelineDesc::initDefaults(const ErrorContext *context,
         mVertexInput.inputAssembly.bits.padding = 0;
     }
 
-    if (GraphicsPipelineHasShaders(subset))
-    {
-        mShaders.shaders.bits.viewportNegativeOneToOne =
-            context->getFeatures().supportsDepthClipControl.enabled;
-        mShaders.shaders.bits.depthClampEnable = 0;
-        SetBitField(mShaders.shaders.bits.polygonMode, VK_POLYGON_MODE_FILL);
-        SetBitField(mShaders.shaders.bits.cullMode, VK_CULL_MODE_NONE);
-        SetBitField(mShaders.shaders.bits.frontFace, VK_FRONT_FACE_COUNTER_CLOCKWISE);
-        mShaders.shaders.bits.rasterizerDiscardEnable = 0;
-        mShaders.shaders.bits.depthBiasEnable         = 0;
-        SetBitField(mShaders.shaders.bits.patchVertices, 3);
-        mShaders.shaders.bits.depthBoundsTest                   = 0;
-        mShaders.shaders.bits.depthTest                         = 0;
-        mShaders.shaders.bits.depthWrite                        = 0;
-        mShaders.shaders.bits.stencilTest                       = 0;
-        mShaders.shaders.bits.nonZeroStencilWriteMaskWorkaround = 0;
-        mShaders.shaders.bits.padding                           = 0;
-        SetBitField(mShaders.shaders.bits.depthCompareOp, VK_COMPARE_OP_LESS);
-        mShaders.shaders.emulatedDitherControl = 0;
-        mShaders.shaders.padding               = 0;
-        SetBitField(mShaders.shaders.front.fail, VK_STENCIL_OP_KEEP);
-        SetBitField(mShaders.shaders.front.pass, VK_STENCIL_OP_KEEP);
-        SetBitField(mShaders.shaders.front.depthFail, VK_STENCIL_OP_KEEP);
-        SetBitField(mShaders.shaders.front.compare, VK_COMPARE_OP_ALWAYS);
-        SetBitField(mShaders.shaders.back.fail, VK_STENCIL_OP_KEEP);
-        SetBitField(mShaders.shaders.back.pass, VK_STENCIL_OP_KEEP);
-        SetBitField(mShaders.shaders.back.depthFail, VK_STENCIL_OP_KEEP);
-        SetBitField(mShaders.shaders.back.compare, VK_COMPARE_OP_ALWAYS);
-    }
+    mShaders.shaders.bits.viewportNegativeOneToOne =
+        context->getFeatures().supportsDepthClipControl.enabled;
+    mShaders.shaders.bits.depthClampEnable = 0;
+    SetBitField(mShaders.shaders.bits.polygonMode, VK_POLYGON_MODE_FILL);
+    SetBitField(mShaders.shaders.bits.cullMode, VK_CULL_MODE_NONE);
+    SetBitField(mShaders.shaders.bits.frontFace, VK_FRONT_FACE_COUNTER_CLOCKWISE);
+    mShaders.shaders.bits.rasterizerDiscardEnable = 0;
+    mShaders.shaders.bits.depthBiasEnable         = 0;
+    SetBitField(mShaders.shaders.bits.patchVertices, 3);
+    mShaders.shaders.bits.depthBoundsTest                   = 0;
+    mShaders.shaders.bits.depthTest                         = 0;
+    mShaders.shaders.bits.depthWrite                        = 0;
+    mShaders.shaders.bits.stencilTest                       = 0;
+    mShaders.shaders.bits.nonZeroStencilWriteMaskWorkaround = 0;
+    mShaders.shaders.bits.padding                           = 0;
+    SetBitField(mShaders.shaders.bits.depthCompareOp, VK_COMPARE_OP_LESS);
+    mShaders.shaders.emulatedDitherControl = 0;
+    mShaders.shaders.padding               = 0;
+    SetBitField(mShaders.shaders.front.fail, VK_STENCIL_OP_KEEP);
+    SetBitField(mShaders.shaders.front.pass, VK_STENCIL_OP_KEEP);
+    SetBitField(mShaders.shaders.front.depthFail, VK_STENCIL_OP_KEEP);
+    SetBitField(mShaders.shaders.front.compare, VK_COMPARE_OP_ALWAYS);
+    SetBitField(mShaders.shaders.back.fail, VK_STENCIL_OP_KEEP);
+    SetBitField(mShaders.shaders.back.pass, VK_STENCIL_OP_KEEP);
+    SetBitField(mShaders.shaders.back.depthFail, VK_STENCIL_OP_KEEP);
+    SetBitField(mShaders.shaders.back.compare, VK_COMPARE_OP_ALWAYS);
 
-    if (GraphicsPipelineHasShadersOrFragmentOutput(subset))
-    {
-        mSharedNonVertexInput.multisample.bits.sampleMask = std::numeric_limits<uint16_t>::max();
-        mSharedNonVertexInput.multisample.bits.rasterizationSamplesMinusOne = 0;
-        mSharedNonVertexInput.multisample.bits.sampleShadingEnable          = 0;
-        mSharedNonVertexInput.multisample.bits.alphaToCoverageEnable        = 0;
-        mSharedNonVertexInput.multisample.bits.alphaToOneEnable             = 0;
-        mSharedNonVertexInput.multisample.bits.subpass                      = 0;
-        mSharedNonVertexInput.multisample.bits.minSampleShading = kMinSampleShadingScale;
-    }
+    // Shared shaders and fragment output state
+    mSharedNonVertexInput.multisample.bits.sampleMask = std::numeric_limits<uint16_t>::max();
+    mSharedNonVertexInput.multisample.bits.rasterizationSamplesMinusOne = 0;
+    mSharedNonVertexInput.multisample.bits.sampleShadingEnable          = 0;
+    mSharedNonVertexInput.multisample.bits.alphaToCoverageEnable        = 0;
+    mSharedNonVertexInput.multisample.bits.alphaToOneEnable             = 0;
+    mSharedNonVertexInput.multisample.bits.subpass                      = 0;
+    mSharedNonVertexInput.multisample.bits.minSampleShading             = kMinSampleShadingScale;
 
     if (GraphicsPipelineHasFragmentOutput(subset))
     {
@@ -3358,10 +3349,9 @@ VkResult GraphicsPipelineDesc::initializePipeline(ErrorContext *context,
     createInfo.flags                        = 0;
     createInfo.renderPass                   = compatibleRenderPass.getHandle();
     createInfo.subpass                      = mSharedNonVertexInput.multisample.bits.subpass;
+    createInfo.layout                       = pipelineLayout.getHandle();
 
     const bool hasVertexInput             = GraphicsPipelineHasVertexInput(subset);
-    const bool hasShaders                 = GraphicsPipelineHasShaders(subset);
-    const bool hasShadersOrFragmentOutput = GraphicsPipelineHasShadersOrFragmentOutput(subset);
     const bool hasFragmentOutput          = GraphicsPipelineHasFragmentOutput(subset);
 
     if (hasVertexInput)
@@ -3381,43 +3371,34 @@ VkResult GraphicsPipelineDesc::initializePipeline(ErrorContext *context,
     VkPipelineLibraryCreateInfoKHR shadersLibraryInfo = {};
     shadersLibraryInfo.sType = VK_STRUCTURE_TYPE_PIPELINE_LIBRARY_CREATE_INFO_KHR;
 
-    if (hasShaders)
+    // If the shaders state comes from a library, use the library instead.
+    if (shaders.usePipelineLibrary())
     {
-        // If the shaders state comes from a library, use the library instead.
-        if (shaders.usePipelineLibrary())
-        {
-            shadersPipeline = shaders.mPipelineLibrary->getPipeline().getHandle();
+        shadersPipeline = shaders.mPipelineLibrary->getPipeline().getHandle();
 
-            shadersLibraryInfo.libraryCount = 1;
-            shadersLibraryInfo.pLibraries   = &shadersPipeline;
+        shadersLibraryInfo.libraryCount = 1;
+        shadersLibraryInfo.pLibraries   = &shadersPipeline;
 
-            AddToPNextChain(&createInfo, &shadersLibraryInfo);
-        }
-        else
-        {
-            initializePipelineShadersState(context, *shaders.mShaders, &shadersState,
-                                           &dynamicStateList);
+        AddToPNextChain(&createInfo, &shadersLibraryInfo);
+    }
+    else
+    {
+        initializePipelineShadersState(context, *shaders.mShaders, &shadersState,
+                                       &dynamicStateList);
 
-            createInfo.stageCount         = static_cast<uint32_t>(shadersState.shaderStages.size());
-            createInfo.pStages            = shadersState.shaderStages.data();
-            createInfo.pTessellationState  = (shadersState.tessellationState.sType != 0)
-                                                 ? &shadersState.tessellationState
-                                                 : nullptr;
-            createInfo.pViewportState     = &shadersState.viewportState;
-            createInfo.pRasterizationState = &shadersState.rasterState;
-            createInfo.pDepthStencilState  = &shadersState.depthStencilState;
-        }
-
-        createInfo.layout              = pipelineLayout.getHandle();
+        createInfo.stageCount = static_cast<uint32_t>(shadersState.shaderStages.size());
+        createInfo.pStages    = shadersState.shaderStages.data();
+        createInfo.pTessellationState =
+            (shadersState.tessellationState.sType != 0) ? &shadersState.tessellationState : nullptr;
+        createInfo.pViewportState      = &shadersState.viewportState;
+        createInfo.pRasterizationState = &shadersState.rasterState;
+        createInfo.pDepthStencilState  = &shadersState.depthStencilState;
     }
 
-    if (hasShadersOrFragmentOutput)
-    {
-        initializePipelineSharedNonVertexInputState(context, &sharedNonVertexInputState,
-                                                    &dynamicStateList);
+    initializePipelineSharedNonVertexInputState(context, &sharedNonVertexInputState,
+                                                &dynamicStateList);
 
-        createInfo.pMultisampleState = &sharedNonVertexInputState.multisampleState;
-    }
+    createInfo.pMultisampleState = &sharedNonVertexInputState.multisampleState;
 
     if (hasFragmentOutput)
     {
@@ -3445,8 +3426,10 @@ VkResult GraphicsPipelineDesc::initializePipeline(ErrorContext *context,
 
         AddToPNextChain(&createInfo, &libraryInfo);
     }
-    else if (hasShaders && shaders.usePipelineLibrary())
+    else if (shaders.usePipelineLibrary())
     {
+        // Complete pipelines linked from pre rasterization & fragment libraries must still create
+        // vertex input and fragment output libraries
         libraryInfo.flags = VK_GRAPHICS_PIPELINE_LIBRARY_VERTEX_INPUT_INTERFACE_BIT_EXT |
                             VK_GRAPHICS_PIPELINE_LIBRARY_FRAGMENT_OUTPUT_INTERFACE_BIT_EXT;
 
@@ -3459,7 +3442,7 @@ VkResult GraphicsPipelineDesc::initializePipeline(ErrorContext *context,
     // Enable robustness on the pipeline if needed.  Note that the global robustBufferAccess feature
     // must be disabled by default.
     if ((hasVertexInput && mVertexInput.inputAssembly.bits.isRobustContext) ||
-        (hasShaders && mShaders.shaders.bits.isRobustContext))
+        mShaders.shaders.bits.isRobustContext)
     {
         ASSERT(context->getFeatures().supportsPipelineRobustness.enabled);
 
@@ -3472,7 +3455,7 @@ VkResult GraphicsPipelineDesc::initializePipeline(ErrorContext *context,
     }
 
     if ((hasVertexInput && mVertexInput.inputAssembly.bits.isProtectedContext) ||
-        (hasShaders && mShaders.shaders.bits.isProtectedContext) ||
+        mShaders.shaders.bits.isProtectedContext ||
         (hasFragmentOutput && mFragmentOutput.blendMaskAndLogic.bits.isProtectedContext))
     {
         ASSERT(context->getFeatures().supportsPipelineProtectedAccess.enabled);
@@ -3508,8 +3491,8 @@ VkResult GraphicsPipelineDesc::initializePipeline(ErrorContext *context,
     // other flag is set.
     DynamicRenderingInfo renderingInfo;
     VkPipelineRenderingCreateInfoKHR pipelineRenderingInfo;
-    VkPipelineCreateFlags2CreateInfoKHR createFlags2;
-    if (hasShadersOrFragmentOutput && context->getFeatures().preferDynamicRendering.enabled)
+    VkPipelineCreateFlags2CreateInfoKHR createFlags2 = {};
+    if (context->getFeatures().preferDynamicRendering.enabled)
     {
         DeriveRenderingInfo(context->getRenderer(), getRenderPassDesc(),
                             DynamicRenderingInfoSubset::Pipeline, {}, VK_SUBPASS_CONTENTS_INLINE,
@@ -3518,7 +3501,13 @@ VkResult GraphicsPipelineDesc::initializePipeline(ErrorContext *context,
                                     &pipelineRenderingInfo, &createFlags2, &createInfo);
     }
 
-    VkResult result = pipelineCache->createGraphicsPipeline(context, createInfo, pipelineOut);
+    // Pipeline binaries need flags2, which dynamic rendering may have chained already
+    if (context->getFeatures().preferPipelineBinaries.enabled)
+    {
+        AttachPipelineCreateFlags2(&createFlags2, &createInfo);
+    }
+
+    VkResult result = pipelineCache->createGraphicsPipeline(context, &createInfo, pipelineOut);
 
     if (supportsFeedback)
     {
@@ -5281,8 +5270,8 @@ bool FramebufferDesc::hasFragmentShadingRateAttachment() const
 size_t FramebufferDesc::hash() const
 {
     return angle::ComputeGenericHash(angle::as_bytes(angle::Span(mSerials).first(mMaxIndex))) ^
-           mHasColorFramebufferFetch << 26 ^ mIsRenderToTexture << 25 ^ mLayerCount << 16 ^
-           mUnresolveAttachmentMask;
+           mIsLegacyDitherEnabled << 27 ^ mHasColorFramebufferFetch << 26 ^
+           mIsRenderToTexture << 25 ^ mLayerCount << 16 ^ mUnresolveAttachmentMask;
 }
 
 void FramebufferDesc::reset()
@@ -5294,6 +5283,7 @@ void FramebufferDesc::reset()
     mSrgbWriteControlMode     = 0;
     mUnresolveAttachmentMask  = 0;
     mIsRenderToTexture        = 0;
+    mIsLegacyDitherEnabled    = 0;
     // An empty FramebufferDesc is still a valid desc. It becomes invalid when it is explicitly
     // destroyed or released by SharedFramebufferCacheKey.
     mIsValid = 1;
@@ -5306,7 +5296,8 @@ bool FramebufferDesc::operator==(const FramebufferDesc &other) const
         mUnresolveAttachmentMask != other.mUnresolveAttachmentMask ||
         mHasColorFramebufferFetch != other.mHasColorFramebufferFetch ||
         mSrgbWriteControlMode != other.mSrgbWriteControlMode ||
-        mIsRenderToTexture != other.mIsRenderToTexture)
+        mIsRenderToTexture != other.mIsRenderToTexture ||
+        mIsLegacyDitherEnabled != other.mIsLegacyDitherEnabled)
     {
         return false;
     }
@@ -5341,6 +5332,11 @@ void FramebufferDesc::updateLayerCount(uint32_t layerCount)
 void FramebufferDesc::setColorFramebufferFetchMode(bool hasColorFramebufferFetch)
 {
     SetBitField(mHasColorFramebufferFetch, hasColorFramebufferFetch);
+}
+
+void FramebufferDesc::setLegacyDitherEnabled(bool isLegacyDitherEnabled)
+{
+    SetBitField(mIsLegacyDitherEnabled, isLegacyDitherEnabled);
 }
 
 void FramebufferDesc::updateRenderToTexture(bool isRenderToTexture)
@@ -6407,8 +6403,8 @@ void DescriptorSetDescBuilder::updateOneUniformBuffer(
     uint32_t infoDescIndex =
         writeDescriptorDescs.getDescriptorDescIndexForUniformBufferBlockIndex(blockIndex);
 
-    // Early return if empty buffer
-    if (bufferBinding.get() == nullptr)
+    // Early return if the buffer is the empty buffer or the bound buffer has no data store.
+    if (bufferBinding.get() == nullptr || !vk::GetImpl(bufferBinding.get())->isBufferValid())
     {
         setEmptyBuffer(infoDescIndex, descriptorType, emptyBuffer);
         return;
@@ -6433,8 +6429,15 @@ void DescriptorSetDescBuilder::updateOneUniformBufferOffset(
     ASSERT(infoDescIndex != kInvalidDescriptorDescIndex && infoDescIndex < mDesc.size());
     ASSERT(bufferBinding.get() != nullptr);
 
+    // Keep the offset at 0 for the empty buffer bound by updateOneUniformBuffer.
+    BufferVk *bufferVk = vk::GetImpl(bufferBinding.get());
+    if (!bufferVk->isBufferValid())
+    {
+        return;
+    }
+
     DescriptorInfoDesc &infoDesc = mDesc.getInfoDesc(infoDescIndex);
-    BufferHelper &bufferHelper   = vk::GetImpl(bufferBinding.get())->getBuffer();
+    BufferHelper &bufferHelper   = bufferVk->getBuffer();
     ASSERT(infoDesc.samplerOrBufferSerialOrStorageFormat ==
            bufferHelper.getBlockSerial().getValue());
     // Reachable only by program executables with dynamic descriptor type
@@ -6445,9 +6448,10 @@ void DescriptorSetDescBuilder::updateOneUniformBufferOffset(
     SetBitField(mDynamicOffsets[infoDescIndex], newOffset);
 }
 
+template <typename CommandBufferHelperT>
 void DescriptorSetDescBuilder::updateOneStorageBuffer(
-    Context *context,
-    CommandBufferHelperCommon *commandBufferHelper,
+    ContextVk *contextVk,
+    CommandBufferHelperT *commandBufferHelper,
     const size_t blockIndex,
     const gl::InterfaceBlock &block,
     const gl::OffsetBindingPointer<gl::Buffer> &bufferBinding,
@@ -6462,14 +6466,14 @@ void DescriptorSetDescBuilder::updateOneStorageBuffer(
     uint32_t infoDescIndex =
         writeDescriptorDescs.getDescriptorDescIndexForStorageBufferBlockIndex(blockIndex);
 
-    // Early return if empty buffer
-    if (bufferBinding.get() == nullptr)
+    // Early return if the buffer is the empty buffer or the bound buffer has no data store.
+    if (bufferBinding.get() == nullptr || !vk::GetImpl(bufferBinding.get())->isBufferValid())
     {
         setEmptyBuffer(infoDescIndex, descriptorType, emptyBuffer);
         return;
     }
 
-    updateOneShaderBuffer(context, commandBufferHelper, infoDescIndex, block, bufferBinding,
+    updateOneShaderBuffer(contextVk, commandBufferHelper, infoDescIndex, block, bufferBinding,
                           descriptorType, maxBoundBufferRange, emptyBuffer);
 
     // Insert necessary barriers
@@ -6480,11 +6484,32 @@ void DescriptorSetDescBuilder::updateOneStorageBuffer(
         // marked read-only.  This also helps BufferVk make better decisions during
         // buffer data uploads and copies by knowing that the buffers are not actually
         // being written to.
-        commandBufferHelper->bufferRead(context, VK_ACCESS_SHADER_READ_BIT, block.activeShaders(),
+        commandBufferHelper->bufferRead(contextVk, VK_ACCESS_SHADER_READ_BIT, block.activeShaders(),
                                         &bufferHelper, memoryBarrierBits);
+        return;
     }
-    else if (bufferHelper.canShaderWriteBarrierSkipped(block.activeShaders()) &&
-             (memoryBarrierBits & kBufferMemoryBarrierBits) == 0)
+
+    if constexpr (std::is_same_v<CommandBufferHelperT, OutsideRenderPassCommandBufferHelper>)
+    {
+        if (contextVk->isRenderPassStartedAndUsesBuffer(bufferHelper))
+        {
+            // If a buffer is used in an open render pass and subsequently written by a compute
+            // shader, the application should have called glMemoryBarrier, which detects the hazard
+            // and ends the render pass. If glMemoryBarrier is missing, the driver is allowed to
+            // reorder the buffer access between the compute dispatch (recorded in the
+            // outside-render-pass command buffer) and the render pass access. Since the open render
+            // pass has a larger QueueSerial, record the write without setting the buffer's mUse
+            // QueueSerial backwards.
+            ASSERT(bufferHelper.getResourceUse() > commandBufferHelper->getQueueSerial());
+            VkAccessFlags accessFlags = VK_ACCESS_SHADER_READ_BIT | VK_ACCESS_SHADER_WRITE_BIT;
+            commandBufferHelper->bufferWriteWhileUsedInRenderPass(
+                contextVk, accessFlags, block.activeShaders(), &bufferHelper, memoryBarrierBits);
+            return;
+        }
+    }
+
+    if (bufferHelper.canShaderWriteBarrierSkipped(block.activeShaders()) &&
+        (memoryBarrierBits & kBufferMemoryBarrierBits) == 0)
     {
         // Buffer is already in shader write access, and this is not from memoryBarrier call,
         // then skip the WAW barrier since GL spec says driver is not required to insert barrier
@@ -6501,14 +6526,15 @@ void DescriptorSetDescBuilder::updateOneStorageBuffer(
     {
         // We set the SHADER_READ_BIT to be conservative.
         VkAccessFlags accessFlags = VK_ACCESS_SHADER_READ_BIT | VK_ACCESS_SHADER_WRITE_BIT;
-        commandBufferHelper->bufferWrite(context, accessFlags, block.activeShaders(), &bufferHelper,
-                                         memoryBarrierBits);
+        commandBufferHelper->bufferWrite(contextVk, accessFlags, block.activeShaders(),
+                                         &bufferHelper, memoryBarrierBits);
     }
 }
 
+template <typename CommandBufferHelperT>
 void DescriptorSetDescBuilder::updateStorageBuffers(
-    Context *context,
-    CommandBufferHelperCommon *commandBufferHelper,
+    ContextVk *contextVk,
+    CommandBufferHelperT *commandBufferHelper,
     const gl::ProgramExecutable &executable,
     const gl::BufferVector &buffers,
     const std::vector<gl::InterfaceBlock> &blocks,
@@ -6523,11 +6549,34 @@ void DescriptorSetDescBuilder::updateStorageBuffers(
     {
         const GLuint binding = executable.getShaderStorageBlockBinding(blockIndex);
 
-        updateOneStorageBuffer(context, commandBufferHelper, blockIndex, blocks[blockIndex],
+        updateOneStorageBuffer(contextVk, commandBufferHelper, blockIndex, blocks[blockIndex],
                                buffers[binding], descriptorType, maxBoundBufferRange, emptyBuffer,
                                writeDescriptorDescs, memoryBarrierBits);
     }
 }
+
+template void DescriptorSetDescBuilder::updateStorageBuffers<RenderPassCommandBufferHelper>(
+    ContextVk *contextVk,
+    RenderPassCommandBufferHelper *commandBufferHelper,
+    const gl::ProgramExecutable &executable,
+    const gl::BufferVector &buffers,
+    const std::vector<gl::InterfaceBlock> &blocks,
+    VkDescriptorType descriptorType,
+    VkDeviceSize maxBoundBufferRange,
+    const BufferHelper &emptyBuffer,
+    const WriteDescriptorDescs &writeDescriptorDescs,
+    const GLbitfield memoryBarrierBits);
+template void DescriptorSetDescBuilder::updateStorageBuffers<OutsideRenderPassCommandBufferHelper>(
+    ContextVk *contextVk,
+    OutsideRenderPassCommandBufferHelper *commandBufferHelper,
+    const gl::ProgramExecutable &executable,
+    const gl::BufferVector &buffers,
+    const std::vector<gl::InterfaceBlock> &blocks,
+    VkDescriptorType descriptorType,
+    VkDeviceSize maxBoundBufferRange,
+    const BufferHelper &emptyBuffer,
+    const WriteDescriptorDescs &writeDescriptorDescs,
+    const GLbitfield memoryBarrierBits);
 
 void DescriptorSetDescBuilder::updateAtomicCounters(
     Context *context,
@@ -6569,7 +6618,8 @@ void DescriptorSetDescBuilder::updateAtomicCounters(
 
         uint32_t infoIndex = baseInfoIndex + arrayElement;
 
-        if (bufferBinding.get() == nullptr)
+        // Early return if the buffer is the empty buffer or the bound buffer has no data store.
+        if (bufferBinding.get() == nullptr || !vk::GetImpl(bufferBinding.get())->isBufferValid())
         {
             setEmptyBuffer(infoIndex, kStorageBufferDescriptorType, emptyBuffer);
             continue;
@@ -7115,21 +7165,31 @@ std::unique_lock<angle::SimpleMutex> PipelineCacheAccess::getLock()
 }
 
 VkResult PipelineCacheAccess::createGraphicsPipeline(vk::ErrorContext *context,
-                                                     const VkGraphicsPipelineCreateInfo &createInfo,
+                                                     VkGraphicsPipelineCreateInfo *createInfo,
                                                      vk::Pipeline *pipelineOut)
 {
     std::unique_lock<angle::SimpleMutex> lock = getLock();
 
-    return pipelineOut->initGraphics(context->getDevice(), createInfo, mPipelineCache);
+    if (mPipelineBinariesCache != nullptr && mPipelineBinariesCache->isInitialized())
+    {
+        return mPipelineBinariesCache->createGraphicsPipeline(context, createInfo, pipelineOut);
+    }
+
+    return pipelineOut->initGraphics(context->getDevice(), *createInfo, mPipelineCache);
 }
 
 VkResult PipelineCacheAccess::createComputePipeline(vk::ErrorContext *context,
-                                                    const VkComputePipelineCreateInfo &createInfo,
+                                                    VkComputePipelineCreateInfo *createInfo,
                                                     vk::Pipeline *pipelineOut)
 {
     std::unique_lock<angle::SimpleMutex> lock = getLock();
 
-    return pipelineOut->initCompute(context->getDevice(), createInfo, mPipelineCache);
+    if (mPipelineBinariesCache != nullptr && mPipelineBinariesCache->isInitialized())
+    {
+        return mPipelineBinariesCache->createComputePipeline(context, createInfo, pipelineOut);
+    }
+
+    return pipelineOut->initCompute(context->getDevice(), *createInfo, mPipelineCache);
 }
 
 VkResult PipelineCacheAccess::getCacheData(vk::ErrorContext *context,
@@ -8131,8 +8191,15 @@ angle::Result ComputePipelineCache::createPipeline(vk::ErrorContext *context,
         vk::AddToPNextChain(&createInfo, &feedbackInfo);
     }
 
+    // Pipeline binaries need flags2.  This is done last, as it takes the flags set above.
+    VkPipelineCreateFlags2CreateInfoKHR createFlags2 = {};
+    if (context->getFeatures().preferPipelineBinaries.enabled)
+    {
+        vk::AttachPipelineCreateFlags2(&createFlags2, &createInfo);
+    }
+
     vk::Pipeline pipeline;
-    ANGLE_VK_TRY(context, pipelineCache->createComputePipeline(context, createInfo, &pipeline));
+    ANGLE_VK_TRY(context, pipelineCache->createComputePipeline(context, &createInfo, &pipeline));
 
     vk::CacheLookUpFeedback lookUpFeedback = vk::CacheLookUpFeedback::None;
 

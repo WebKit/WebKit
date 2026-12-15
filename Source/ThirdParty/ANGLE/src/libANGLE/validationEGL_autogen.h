@@ -18,7 +18,7 @@ namespace egl
 
 // EGL 1.0
 bool ValidateChooseConfig(const ValidationContext *val,
-                          const egl::Display *dpyPacked,
+                          const egl::ThreadSafeDisplay *dpyPacked,
                           const AttributeMap &attrib_listPacked,
                           const EGLConfig *configs,
                           EGLint config_size,
@@ -54,12 +54,12 @@ bool ValidateDestroySurface(const ValidationContext *val,
                             const egl::ThreadSafeDisplay *dpyPacked,
                             const egl::Surface *surfacePacked);
 bool ValidateGetConfigAttrib(const ValidationContext *val,
-                             const egl::Display *dpyPacked,
+                             const egl::ThreadSafeDisplay *dpyPacked,
                              const egl::Config *configPacked,
                              EGLint attribute,
                              const EGLint *value);
 bool ValidateGetConfigs(const ValidationContext *val,
-                        const egl::Display *dpyPacked,
+                        const egl::ThreadSafeDisplay *dpyPacked,
                         const EGLConfig *configs,
                         EGLint config_size,
                         const EGLint *num_config);
@@ -81,11 +81,14 @@ bool ValidateMakeCurrent(const ValidationContext *val,
                          gl::ContextID ctxPacked,
                          const gl::Context *ctxPackedObject);
 bool ValidateQueryContext(const ValidationContext *val,
-                          const egl::Display *dpyPacked,
+                          const egl::ThreadSafeDisplay *dpyPacked,
                           const gl::Context *ctxPackedObject,
                           EGLint attribute,
                           const EGLint *value);
-bool ValidateQueryString(const ValidationContext *val, const egl::Display *dpyPacked, EGLint name);
+bool ValidateQueryString(const ValidationContext *val,
+                         EGLDisplay dpy,
+                         const egl::ThreadSafeDisplay *dpyPacked,
+                         EGLint name);
 bool ValidateQuerySurface(const ValidationContext *val,
                           const egl::ThreadSafeDisplay *dpyPacked,
                           const egl::Surface *surfacePacked,
@@ -113,7 +116,7 @@ bool ValidateSurfaceAttrib(const ValidationContext *val,
                            EGLint attribute,
                            EGLint value);
 bool ValidateSwapInterval(const ValidationContext *val,
-                          const egl::Display *dpyPacked,
+                          const egl::ThreadSafeDisplay *dpyPacked,
                           const egl::Surface *drawSurface,
                           EGLint interval);
 
@@ -139,7 +142,7 @@ bool ValidateClientWaitSync(const ValidationContext *val,
                             EGLint flags,
                             EGLTime timeout);
 bool ValidateCreateImage(const ValidationContext *val,
-                         const egl::Display *dpyPacked,
+                         const egl::ThreadSafeDisplay *dpyPacked,
                          const gl::Context *ctxPackedObject,
                          EGLenum target,
                          EGLClientBuffer buffer,
@@ -159,8 +162,8 @@ bool ValidateCreateSync(const ValidationContext *val,
                         EGLenum type,
                         const AttributeMap &attrib_listPacked);
 bool ValidateDestroyImage(const ValidationContext *val,
-                          const egl::Display *dpyPacked,
-                          ImageID imagePacked);
+                          const egl::ThreadSafeDisplay *dpyPacked,
+                          const egl::Image *imagePacked);
 bool ValidateDestroySync(const ValidationContext *val,
                          const egl::ThreadSafeDisplay *dpyPacked,
                          const egl::Sync *syncPacked);
@@ -289,23 +292,23 @@ bool ValidatePrepareSwapBuffersANGLE(const ValidationContext *val,
 
 // EGL_ANGLE_program_cache_control
 bool ValidateProgramCacheGetAttribANGLE(const ValidationContext *val,
-                                        const egl::Display *dpyPacked,
+                                        const egl::ThreadSafeDisplay *dpyPacked,
                                         EGLenum attrib);
 bool ValidateProgramCacheQueryANGLE(const ValidationContext *val,
-                                    const egl::Display *dpyPacked,
+                                    const egl::ThreadSafeDisplay *dpyPacked,
                                     EGLint index,
                                     const void *key,
                                     const EGLint *keysize,
                                     const void *binary,
                                     const EGLint *binarysize);
 bool ValidateProgramCachePopulateANGLE(const ValidationContext *val,
-                                       const egl::Display *dpyPacked,
+                                       const egl::ThreadSafeDisplay *dpyPacked,
                                        const void *key,
                                        EGLint keysize,
                                        const void *binary,
                                        EGLint binarysize);
 bool ValidateProgramCacheResizeANGLE(const ValidationContext *val,
-                                     const egl::Display *dpyPacked,
+                                     const egl::ThreadSafeDisplay *dpyPacked,
                                      EGLint limit,
                                      EGLint mode);
 
@@ -318,11 +321,11 @@ bool ValidateQuerySurfacePointerANGLE(const ValidationContext *val,
 
 // EGL_ANGLE_stream_producer_d3d_texture
 bool ValidateCreateStreamProducerD3DTextureANGLE(const ValidationContext *val,
-                                                 const egl::Display *dpyPacked,
+                                                 const egl::ThreadSafeDisplay *dpyPacked,
                                                  const egl::Stream *streamPacked,
                                                  const AttributeMap &attrib_listPacked);
 bool ValidateStreamPostD3DTextureANGLE(const ValidationContext *val,
-                                       const egl::Display *dpyPacked,
+                                       const egl::ThreadSafeDisplay *dpyPacked,
                                        const egl::Stream *streamPacked,
                                        const void *texture,
                                        const AttributeMap &attrib_listPacked);
@@ -337,7 +340,7 @@ bool ValidateGetMscRateANGLE(const ValidationContext *val,
 // EGL_ANGLE_vulkan_image
 bool ValidateExportVkImageANGLE(const ValidationContext *val,
                                 const egl::Display *dpyPacked,
-                                ImageID imagePacked,
+                                const egl::Image *imagePacked,
                                 const void *vk_image,
                                 const void *vk_image_create_info);
 
@@ -412,7 +415,7 @@ bool ValidateDebugMessageControlKHR(const ValidationContext *val,
 bool ValidateLabelObjectKHR(const ValidationContext *val,
                             const egl::Display *displayPacked,
                             ObjectType objectTypePacked,
-                            EGLObjectKHR object,
+                            const egl::LabeledObject *labeledObject,
                             EGLLabelKHR label);
 bool ValidateQueryDebugKHR(const ValidationContext *val, EGLint attribute, const EGLAttrib *value);
 
@@ -437,14 +440,14 @@ bool ValidateGetSyncAttribKHR(const ValidationContext *val,
 
 // EGL_KHR_image
 bool ValidateCreateImageKHR(const ValidationContext *val,
-                            const egl::Display *dpyPacked,
+                            const egl::ThreadSafeDisplay *dpyPacked,
                             const gl::Context *ctxPackedObject,
                             EGLenum target,
                             EGLClientBuffer buffer,
                             const AttributeMap &attrib_listPacked);
 bool ValidateDestroyImageKHR(const ValidationContext *val,
-                             const egl::Display *dpyPacked,
-                             ImageID imagePacked);
+                             const egl::ThreadSafeDisplay *dpyPacked,
+                             const egl::Image *imagePacked);
 
 // EGL_KHR_lock_surface3
 bool ValidateLockSurfaceKHR(const ValidationContext *val,
@@ -475,36 +478,36 @@ bool ValidateSignalSyncKHR(const ValidationContext *val,
 
 // EGL_KHR_stream
 bool ValidateCreateStreamKHR(const ValidationContext *val,
-                             const egl::Display *dpyPacked,
+                             const egl::ThreadSafeDisplay *dpyPacked,
                              const AttributeMap &attrib_listPacked);
 bool ValidateDestroyStreamKHR(const ValidationContext *val,
-                              const egl::Display *dpyPacked,
+                              const egl::ThreadSafeDisplay *dpyPacked,
                               const egl::Stream *streamPacked);
 bool ValidateQueryStreamKHR(const ValidationContext *val,
-                            const egl::Display *dpyPacked,
+                            const egl::ThreadSafeDisplay *dpyPacked,
                             const egl::Stream *streamPacked,
                             EGLenum attribute,
                             const EGLint *value);
 bool ValidateQueryStreamu64KHR(const ValidationContext *val,
-                               const egl::Display *dpyPacked,
+                               const egl::ThreadSafeDisplay *dpyPacked,
                                const egl::Stream *streamPacked,
                                EGLenum attribute,
                                const EGLuint64KHR *value);
 bool ValidateStreamAttribKHR(const ValidationContext *val,
-                             const egl::Display *dpyPacked,
+                             const egl::ThreadSafeDisplay *dpyPacked,
                              const egl::Stream *streamPacked,
                              EGLenum attribute,
                              EGLint value);
 
 // EGL_KHR_stream_consumer_gltexture
 bool ValidateStreamConsumerAcquireKHR(const ValidationContext *val,
-                                      const egl::Display *dpyPacked,
+                                      const egl::ThreadSafeDisplay *dpyPacked,
                                       const egl::Stream *streamPacked);
 bool ValidateStreamConsumerGLTextureExternalKHR(const ValidationContext *val,
-                                                const egl::Display *dpyPacked,
+                                                const egl::ThreadSafeDisplay *dpyPacked,
                                                 const egl::Stream *streamPacked);
 bool ValidateStreamConsumerReleaseKHR(const ValidationContext *val,
-                                      const egl::Display *dpyPacked,
+                                      const egl::ThreadSafeDisplay *dpyPacked,
                                       const egl::Stream *streamPacked);
 
 // EGL_KHR_swap_buffers_with_damage
@@ -531,7 +534,7 @@ bool ValidatePostSubBufferNV(const ValidationContext *val,
 
 // EGL_NV_stream_consumer_gltexture_yuv
 bool ValidateStreamConsumerGLTextureExternalAttribsNV(const ValidationContext *val,
-                                                      const egl::Display *dpyPacked,
+                                                      const egl::ThreadSafeDisplay *dpyPacked,
                                                       const egl::Stream *streamPacked,
                                                       const AttributeMap &attrib_listPacked);
 }  // namespace egl

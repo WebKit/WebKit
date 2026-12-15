@@ -95,6 +95,17 @@
             "issue": "http://crbug.com/529867799"
         },
         {
+            "name": "pack_last_row_separately_when_filling_pack_buffer",
+            "category": "Workarounds",
+            "description": [
+                "When a readPixels pack could reach the end of the bound pixel pack buffer and does ",
+                "not write every byte up to its end, read its last row separately. Some Mali drivers ",
+                "do not retain the previous contents of bytes the pack leaves unwritten when it fills ",
+                "the buffer, and count the last row's alignment padding against the buffer's size."
+            ],
+            "issue": "crbug.com/551017142"
+        },
+        {
             "name": "initialize_current_vertex_attributes",
             "category": "Workarounds",
             "description": [
@@ -169,14 +180,6 @@
                 "Some drivers return 0 when MAX_VERTEX_ATTRIB_STRIED queried"
             ],
             "issue": "http://anglebug.com/42260722"
-        },
-        {
-            "name": "dont_initialize_uninitialized_locals",
-            "category": "Workarounds",
-            "description": [
-                "Initializing uninitialized locals caused odd behavior in a few WebGL 2 tests"
-            ],
-            "issue": "http://anglebug.com/40096454"
         },
         {
             "name": "clamp_point_size",
@@ -283,6 +286,13 @@
             "issue": "http://anglebug.com/467164245"
         },
         {
+            "name": "use_TexImageMultisample_for_testing",
+            "category": "Workarounds",
+            "description": [
+                "Use TexImage*DMultisample instead of TexStorage*DMultisample for testing purposes."
+            ]
+        },
+        {
             "name": "allow_clear_for_robust_resource_init",
             "category": "Workarounds",
             "description": [
@@ -355,8 +365,9 @@
             "name": "recreate_texture_on_tex_image_3d_depth_increase",
             "category": "Workarounds",
             "description": [
-                "Recreate texture and copy existing levels when glTexImage3D is called on a mutable ",
-                "TEXTURE_3D texture with an increased depth to work around Qualcomm driver bug."
+                "Recreate texture and copy existing levels when glTexImage3D, ",
+                "glCompressedTexImage3D, or glGenerateMipmap increases the depth of a level of a ",
+                "mutable 3D or array texture to work around Qualcomm driver bug."
             ],
             "issue": "http://anglebug.com/530045332"
         },
@@ -479,6 +490,14 @@
             "description": [
                 "Disable OES_draw_buffers_indexed extension."
             ]
+        },
+        {
+            "name": "disable_shader_multisample_interpolation",
+            "category": "Workarounds",
+            "description": [
+                "Disable OES_shader_multisample_interpolation extension."
+            ],
+            "issue": "http://crbug.com/586988689"
         },
         {
             "name": "disable_semaphore_fd",
@@ -1064,10 +1083,10 @@
             "issue": "http://crbug.com/553172761"
         },
         {
-            "name": "double_clear_for_robust_init",
+            "name": "double_clear",
             "category": "Workarounds",
             "description": [
-                "Issue a two-step clear with distinct values during robust resource init to prevent value-collision driver clear-dedup elision on invalidate."
+                "Issue a two-step clear with distinct values after framebuffer invalidation to prevent value-collision driver clear-dedup elision."
             ],
             "issue": "http://crbug.com/550489336"
         },
@@ -1141,6 +1160,63 @@
                 "avoid stale cross-framebuffer state in PowerVR drivers."
             ],
             "issue": "https://crbug.com/584036299"
+        },
+        {
+            "name": "ensure_previous_framebuffer_not_deleted",
+            "category": "Workarounds",
+            "description": [
+                "Bind the always-complete placeholder framebuffer before every framebuffer bind ",
+                "transition so drivers that reference the previously bound complete framebuffer ",
+                "never reference a deleted one."
+            ],
+            "issue": "http://crbug.com/569156483"
+        },
+        {
+            "name": "finish_before_deleting_EGL_image_renderbuffer",
+            "category": "Workarounds",
+            "description": [
+                "Finish before deleting a renderbuffer whose storage is an EGLImage, so the driver ",
+                "doesn't keep it as a ghost that frees the EGLImage's compression metadata after ",
+                "the EGLImage source may have already freed it."
+            ],
+            "issue": "https://crbug.com/587099668"
+        },
+        {
+            "name": "emit_while_as_for_with_latch",
+            "category": "Workarounds",
+            "description": [
+                "Rewrite while(cond) loops as for(mediump uint s = 0u; cond; s++) to work around ",
+                "driver shader compiler bugs."
+            ],
+            "issue": "https://crbug.com/542746807"
+        },
+        {
+            "name": "limit_max_varying_vectors_to_15",
+            "category": "Workarounds",
+            "description": [
+                "Clamp GL_MAX_VARYING_VECTORS to 15 and GL_MAX_VARYING_COMPONENTS to 60 on ",
+                "PowerVR drivers."
+            ],
+            "issue": "https://crbug.com/585791244"
+        },
+        {
+            "name": "limit_vertex_outputs_at_link_time",
+            "category": "Workarounds",
+            "description": [
+                "Reject linking programs whose consumed vertex shader outputs exceed ",
+                "GL_MAX_VARYING_COMPONENTS."
+            ],
+            "issue": "https://crbug.com/585791244"
+        },
+        {
+            "name": "flush_before_user_framebuffer_read_pixels",
+            "category": "Workarounds",
+            "description": [
+                "Force a flush before calling glReadPixels on a non-default framebuffer so ",
+                "PowerVR drivers do not merge the read-back into a pending render's end-of-tile ",
+                "program hash table."
+            ],
+            "issue": "https://crbug.com/590097247"
         }
     ]
 }

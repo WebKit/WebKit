@@ -53,6 +53,7 @@ angle_unittests_sources = [
   "../libANGLE/ResourceManager_unittest.cpp",
   "../libANGLE/ResourceMap_unittest.cpp",
   "../libANGLE/SizedMRUCache_unittest.cpp",
+  "../libANGLE/Stream_unittest.cpp",
   "../libANGLE/Surface_unittest.cpp",
   "../libANGLE/TransformFeedback_unittest.cpp",
   "../libANGLE/UnlockedTailCall_unittest.cpp",
@@ -137,6 +138,9 @@ angle_unittests_gl_sources = [
   "../libANGLE/renderer/gl/StateManagerGL_unittest.cpp",
   "../libANGLE/renderer/gl/renderergl_utils_unittest.cpp",
 ]
+
+angle_unittests_vulkan_sources =
+    [ "../libANGLE/renderer/vulkan/vk_pipeline_binary_cache_unittest.cpp" ]
 
 angle_unittests_msl_sources = [
   "../common/apple/ObjCPtr_test.mm",

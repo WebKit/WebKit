@@ -106,6 +106,7 @@ extern long MatrixPaletteExec(void);
 void BufferSetup(void);
 void EpsilonSetup(void);
 void StateSetup(void);
+void PathInit4(void);
 
 #define CONFORMANCE_TEST_ERROR (-1)
 
@@ -142,15 +143,25 @@ class GLES1ConformanceTest : public ANGLETest<>
         // Default parameters taken from shell.c.  Verbosity is increased so test failures come with
         // information.
         machine.randSeed       = 1;
+        machine.pathLevel      = 0;
         machine.verboseLevel   = 2;
         machine.stateCheckFlag = GL_TRUE;
+
+        SRAND(machine.randSeed);
+    }
+
+    // Use the inert path (-p 4 / PathInit4) to avoid excessive combinatorial sub-iterations in
+    // slow tests. https://crbug.com/587036213
+    void setInertPath()
+    {
+        machine.pathLevel = 4;
+        PathInit4();
     }
 };
 
 TEST_P(GLES1ConformanceTest, AmbLight)
 {
-    // Flaky timeouts due to slow test. http://anglebug.com/42263787
-    ANGLE_SKIP_TEST_IF(IsVulkan());
+    setInertPath();
     ASSERT_NE(CONFORMANCE_TEST_ERROR, AmbLightExec());
 }
 
@@ -171,11 +182,13 @@ TEST_P(GLES1ConformanceTest, APFunc)
 
 TEST_P(GLES1ConformanceTest, AtnConst)
 {
+    setInertPath();
     ASSERT_NE(CONFORMANCE_TEST_ERROR, AtnConstExec());
 }
 
 TEST_P(GLES1ConformanceTest, AtnPos)
 {
+    setInertPath();
     ASSERT_NE(CONFORMANCE_TEST_ERROR, AtnPosExec());
 }
 
@@ -186,6 +199,7 @@ TEST_P(GLES1ConformanceTest, BClear)
 
 TEST_P(GLES1ConformanceTest, BColor)
 {
+    setInertPath();
     ASSERT_NE(CONFORMANCE_TEST_ERROR, BColorExec());
 }
 
@@ -208,6 +222,7 @@ TEST_P(GLES1ConformanceTest, Clip)
 
 TEST_P(GLES1ConformanceTest, ColRamp)
 {
+    setInertPath();
     ASSERT_NE(CONFORMANCE_TEST_ERROR, ColRampExec());
 }
 
@@ -218,6 +233,7 @@ TEST_P(GLES1ConformanceTest, CopyTex)
 
 TEST_P(GLES1ConformanceTest, DifLight)
 {
+    setInertPath();
     ASSERT_NE(CONFORMANCE_TEST_ERROR, DifLightExec());
 }
 
@@ -563,6 +579,7 @@ TEST_P(GLES1ConformanceTest, Gets)
 
 TEST_P(GLES1ConformanceTest, TexCombine)
 {
+    setInertPath();
     ASSERT_NE(CONFORMANCE_TEST_ERROR, TexCombineExec());
 }
 

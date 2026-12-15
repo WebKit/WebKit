@@ -857,28 +857,28 @@ static const yytype_uint8 yytranslate[] = {
 #if YYDEBUG
 /* YYRLINE[YYN] -- Source line where rule number YYN was defined.  */
 static const yytype_int16 yyrline[] = {
-    0,    259,  259,  260,  263,  270,  273,  278,  283,  288,  293,  302,  308,  311,  314,  317,
-    320,  323,  329,  336,  342,  345,  353,  356,  362,  365,  371,  375,  382,  390,  393,  396,
-    402,  405,  408,  411,  418,  419,  420,  421,  429,  430,  433,  436,  443,  444,  447,  453,
-    454,  458,  465,  466,  469,  472,  475,  481,  482,  485,  491,  492,  499,  500,  507,  508,
-    515,  516,  516,  524,  525,  531,  532,  532,  540,  541,  543,  541,  551,  552,  558,  559,
-    560,  561,  565,  566,  567,  571,  575,  579,  583,  590,  593,  593,  601,  608,  615,  618,
-    621,  625,  629,  633,  637,  641,  648,  655,  658,  665,  678,  701,  711,  714,  720,  724,
-    728,  732,  739,  745,  748,  752,  756,  761,  768,  772,  776,  780,  785,  792,  796,  802,
-    805,  808,  818,  822,  829,  835,  841,  845,  849,  852,  855,  859,  867,  872,  876,  879,
-    882,  885,  888,  892,  902,  905,  909,  912,  915,  918,  921,  924,  928,  935,  942,  945,
-    948,  954,  961,  964,  970,  973,  976,  979,  985,  988,  995,  1000, 1007, 1015, 1029, 1032,
-    1035, 1038, 1041, 1044, 1048, 1052, 1056, 1060, 1064, 1068, 1072, 1076, 1080, 1084, 1088, 1092,
-    1096, 1100, 1104, 1108, 1112, 1116, 1120, 1124, 1128, 1135, 1138, 1141, 1144, 1147, 1150, 1153,
-    1161, 1169, 1179, 1182, 1185, 1188, 1191, 1194, 1197, 1205, 1213, 1223, 1226, 1229, 1232, 1235,
-    1238, 1241, 1249, 1257, 1267, 1270, 1273, 1276, 1284, 1292, 1302, 1309, 1316, 1319, 1322, 1325,
-    1328, 1331, 1334, 1337, 1340, 1343, 1346, 1349, 1352, 1360, 1368, 1376, 1384, 1392, 1400, 1410,
-    1420, 1430, 1433, 1440, 1447, 1454, 1457, 1467, 1467, 1470, 1470, 1476, 1479, 1485, 1488, 1495,
-    1499, 1505, 1508, 1514, 1518, 1522, 1523, 1529, 1530, 1531, 1532, 1533, 1534, 1535, 1539, 1543,
-    1543, 1543, 1550, 1551, 1558, 1558, 1559, 1559, 1568, 1572, 1579, 1583, 1590, 1591, 1598, 1598,
-    1606, 1606, 1614, 1624, 1624, 1630, 1633, 1639, 1643, 1649, 1652, 1649, 1658, 1661, 1658, 1666,
-    1666, 1666, 1675, 1679, 1685, 1688, 1694, 1700, 1700, 1710, 1713, 1716, 1719, 1722, 1730, 1736,
-    1742, 1745, 1751, 1751};
+    0,    258,  258,  259,  262,  268,  271,  276,  281,  286,  291,  300,  306,  309,  312,  315,
+    318,  321,  327,  334,  340,  343,  351,  354,  360,  363,  369,  373,  380,  388,  391,  394,
+    400,  403,  406,  409,  416,  417,  418,  419,  427,  428,  431,  434,  441,  442,  445,  451,
+    452,  456,  463,  464,  467,  470,  473,  479,  480,  483,  489,  490,  497,  498,  505,  506,
+    513,  514,  514,  522,  523,  529,  530,  530,  538,  539,  541,  539,  549,  550,  556,  557,
+    558,  559,  563,  564,  565,  569,  573,  577,  581,  588,  591,  591,  599,  606,  613,  616,
+    619,  623,  627,  631,  635,  639,  646,  653,  656,  663,  676,  699,  709,  712,  718,  722,
+    726,  730,  737,  743,  746,  750,  754,  759,  766,  770,  774,  778,  783,  790,  794,  800,
+    803,  806,  816,  820,  827,  833,  839,  843,  847,  850,  853,  857,  865,  870,  874,  877,
+    880,  883,  886,  890,  900,  903,  907,  910,  913,  916,  919,  922,  926,  933,  940,  943,
+    946,  952,  959,  962,  968,  971,  974,  977,  983,  986,  993,  998,  1005, 1013, 1027, 1030,
+    1033, 1036, 1039, 1042, 1046, 1050, 1054, 1058, 1062, 1066, 1070, 1074, 1078, 1082, 1086, 1090,
+    1094, 1098, 1102, 1106, 1110, 1114, 1118, 1122, 1126, 1133, 1136, 1139, 1142, 1145, 1148, 1151,
+    1159, 1167, 1177, 1180, 1183, 1186, 1189, 1192, 1195, 1203, 1211, 1221, 1224, 1227, 1230, 1233,
+    1236, 1239, 1247, 1255, 1265, 1268, 1271, 1274, 1282, 1290, 1300, 1307, 1314, 1317, 1320, 1323,
+    1326, 1329, 1332, 1335, 1338, 1341, 1344, 1347, 1350, 1358, 1366, 1374, 1382, 1390, 1398, 1408,
+    1418, 1428, 1431, 1438, 1445, 1452, 1455, 1466, 1466, 1469, 1469, 1475, 1478, 1484, 1487, 1494,
+    1498, 1504, 1507, 1513, 1517, 1521, 1522, 1528, 1529, 1530, 1531, 1532, 1533, 1534, 1538, 1542,
+    1542, 1542, 1549, 1550, 1557, 1557, 1558, 1558, 1567, 1571, 1578, 1582, 1589, 1590, 1597, 1597,
+    1605, 1605, 1613, 1623, 1623, 1629, 1632, 1638, 1642, 1648, 1651, 1648, 1657, 1660, 1657, 1665,
+    1665, 1665, 1674, 1678, 1684, 1687, 1693, 1699, 1699, 1709, 1712, 1715, 1718, 1721, 1729, 1735,
+    1741, 1744, 1750, 1750};
 #endif
 
 /** Accessing symbol of state STATE.  */
@@ -2323,9 +2323,8 @@ yyreduce:
     {
         case 4: /* variable_identifier: IDENTIFIER  */
         {
-            // The symbol table search was done in the lexical phase
             (yyval.interm.intermTypedNode) = context->parseVariableIdentifier(
-                (yylsp[0]), ImmutableString((yyvsp[0].lex).string), (yyvsp[0].lex).symbol);
+                (yylsp[0]), ImmutableString((yyvsp[0].lex).string));
         }
         break;
 
@@ -2512,15 +2511,15 @@ yyreduce:
 
         case 30: /* function_identifier: IDENTIFIER  */
         {
-            (yyval.interm.functionLookup) = context->addNonConstructorFunc(
-                ImmutableString((yyvsp[0].lex).string), (yyvsp[0].lex).symbol);
+            (yyval.interm.functionLookup) =
+                context->addNonConstructorFunc(ImmutableString((yyvsp[0].lex).string));
         }
         break;
 
         case 31: /* function_identifier: FIELD_SELECTION  */
         {
-            (yyval.interm.functionLookup) = context->addNonConstructorFunc(
-                ImmutableString((yyvsp[0].lex).string), (yyvsp[0].lex).symbol);
+            (yyval.interm.functionLookup) =
+                context->addNonConstructorFunc(ImmutableString((yyvsp[0].lex).string));
         }
         break;
 
@@ -3027,7 +3026,7 @@ yyreduce:
         {
             (yyval.interm.intermNode) = context->parseGlobalQualifierDeclaration(
                 *(yyvsp[-2].interm.typeQualifierBuilder), (yylsp[-1]),
-                ImmutableString((yyvsp[-1].lex).string), (yyvsp[-1].lex).symbol);
+                ImmutableString((yyvsp[-1].lex).string));
         }
         break;
 
@@ -3057,7 +3056,8 @@ yyreduce:
             (yyval.interm.function) = (yyvsp[-1].interm.function);
             if ((yyvsp[0].interm.param).type.getBasicType() != EbtVoid)
             {
-                context->addParameter((yyvsp[-1].interm.function), &(yyvsp[0].interm.param));
+                context->addParameter((yylsp[0]), (yyvsp[-1].interm.function),
+                                      &(yyvsp[0].interm.param));
             }
             else
             {
@@ -3089,7 +3089,8 @@ yyreduce:
                     context->error((yylsp[-1]), "cannot be a parameter type except for '(void)'",
                                    "void");
                 }
-                context->addParameter((yyvsp[-2].interm.function), &(yyvsp[0].interm.param));
+                context->addParameter((yylsp[-1]), (yyvsp[-2].interm.function),
+                                      &(yyvsp[0].interm.param));
             }
         }
         break;
@@ -4314,8 +4315,10 @@ yyreduce:
 
         case 262: /* type_specifier_nonarray: TYPE_NAME  */
         {
-            // This is for user defined type names. The lexical phase looked up the type.
-            const TStructure *structure = static_cast<const TStructure *>((yyvsp[0].lex).symbol);
+            // This is for user defined type names. The lexical phase made sure it's a struct name.
+            const TSymbol *symbol = context->symbolTable.find(
+                ImmutableString((yyvsp[0].lex).string), context->getShaderVersion());
+            const TStructure *structure = static_cast<const TStructure *>(symbol);
             // Temporary check until VK and Metal backends support type name like
             // gl_DepthRangeParameters.
             context->checkIsNotReserved((yylsp[0]), ImmutableString((yyvsp[0].lex).string));

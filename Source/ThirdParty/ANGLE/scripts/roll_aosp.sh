@@ -81,6 +81,9 @@ function generate_Android_bp_file() {
             # Link with Perfetto Static Library
             "angle_enable_perfetto = true"
 
+            # Log OpenGLES errors as errors in release builds
+            "angle_always_log_gles_errors = true"
+
             # This has no effect in Android.bp file, but is listed here to make the point.
             # The actual flags are added in generate_android_bp.py file.
             # Enable link time optimization.

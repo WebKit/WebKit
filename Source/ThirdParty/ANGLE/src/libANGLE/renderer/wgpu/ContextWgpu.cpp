@@ -198,6 +198,14 @@ void ContextWgpu::onDestroy(const gl::Context *context)
     mImageLoadContext = {};
 }
 
+angle::Result ContextWgpu::getIncompleteTexture(const gl::Context *context,
+                                                gl::TextureType type,
+                                                gl::SamplerFormat format,
+                                                gl::Texture **textureOut)
+{
+    return mIncompleteTextures.getIncompleteTexture(context, type, format, nullptr, textureOut);
+}
+
 angle::Result ContextWgpu::initialize(const angle::ImageLoadContext &imageLoadContext)
 {
     const DawnProcTable *wgpu = webgpu::GetProcs(this);
@@ -2186,8 +2194,7 @@ angle::Result ContextWgpu::updateActiveTextures(const gl::Context *context)
             {
                 continue;
             }
-            ANGLE_TRY(mIncompleteTextures.getIncompleteTexture(context, textureType, samplerFormat,
-                                                               nullptr, &texture));
+            ANGLE_TRY(getIncompleteTexture(context, textureType, samplerFormat, &texture));
         }
         mActiveTextures[textureUnit] = webgpu::GetImpl(texture);
     }

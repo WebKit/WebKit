@@ -598,6 +598,24 @@ void main()
     ASSERT_GL_NO_ERROR();
 }
 
+// Switching to another program while the current program is being relinked in parallel should work.
+TEST_P(LinkAndRelinkTest, UseOtherProgramWhileParallelLinking)
+{
+    ANGLE_GL_PROGRAM(red, essl1_shaders::vs::Simple(), essl1_shaders::fs::Red());
+    ANGLE_GL_PROGRAM(green, essl1_shaders::vs::Simple(), essl1_shaders::fs::Green());
+
+    // Relink the current program, then immediately switch programs while the link may be in
+    // progress.  The new attribute binding makes the relink miss the program cache.
+    glUseProgram(red);
+    glBindAttribLocation(red, 3, essl1_shaders::PositionAttrib());
+    glLinkProgram(red);
+    glUseProgram(green);
+    ASSERT_GL_NO_ERROR();
+
+    drawQuad(green, essl1_shaders::PositionAttrib(), 0.5f);
+    EXPECT_PIXEL_COLOR_EQ(0, 0, GLColor::green);
+}
+
 // Make sure the shader can be compiled in between attach and link
 TEST_P(LinkAndRelinkTest, AttachShaderThenCompile)
 {
@@ -1326,6 +1344,474 @@ TEST_P(LinkAndRelinkMaxTextureImageUnits13TestES3, RecompileAndRelinkTransitions
     EXPECT_GL_NO_ERROR();
 }
 
+class LinkAndRelinkVertexOutputLimitTestES3 : public ANGLETest<>
+{
+  protected:
+    LinkAndRelinkVertexOutputLimitTestES3()
+    {
+        setWindowWidth(16);
+        setWindowHeight(16);
+        setConfigRedBits(8);
+        setConfigGreenBits(8);
+        setConfigBlueBits(8);
+        setConfigAlphaBits(8);
+    }
+
+    static std::string GetProgramInfoLogString(GLuint program)
+    {
+        GLint logLength = 0;
+        glGetProgramiv(program, GL_INFO_LOG_LENGTH, &logLength);
+        if (logLength <= 1)
+        {
+            return std::string();
+        }
+        std::vector<char> buffer(static_cast<size_t>(logLength), 0);
+        GLsizei written = 0;
+        glGetProgramInfoLog(program, logLength, &written, buffer.data());
+        return std::string(buffer.data(), static_cast<size_t>(std::max(0, written)));
+    }
+
+    static std::string BuildOutputVS(int outputCount,
+                                     const char *type     = "float",
+                                     bool writeGlPosition = true)
+    {
+        std::ostringstream out;
+        out << "#version 300 es\nprecision highp float;\n";
+        for (int i = 0; i < outputCount; ++i)
+        {
+            out << "flat out highp " << type << " v" << i << ";\n";
+        }
+        out << "void main()\n{\n";
+        if (writeGlPosition)
+        {
+            out << "    gl_Position = vec4(0.0, 0.0, 0.0, 1.0);\n";
+        }
+        for (int i = 0; i < outputCount; ++i)
+        {
+            out << "    v" << i << " = " << type << "(" << (i + 1) << ".25);\n";
+        }
+        out << "}\n";
+        return out.str();
+    }
+
+    static std::string BuildScalarInputFS(int inputCount, bool useInputs = true)
+    {
+        std::ostringstream out;
+        out << "#version 300 es\nprecision highp float;\n";
+        for (int i = 0; i < inputCount; ++i)
+        {
+            out << "flat in highp float v" << i << ";\n";
+        }
+        out << "out vec4 outColor;\nvoid main()\n{\n";
+        if (useInputs)
+        {
+            out << "    float sum = 0.0;\n";
+            for (int i = 0; i < inputCount; ++i)
+            {
+                out << "    sum += v" << i << ";\n";
+            }
+            out << "    outColor = vec4(0.0, (sum > 0.0) ? 1.0 : 0.0, 0.0, 1.0);\n";
+        }
+        else
+        {
+            out << "    outColor = vec4(0.0, 1.0, 0.0, 1.0);\n";
+        }
+        out << "}\n";
+        return out.str();
+    }
+
+    static void SetScalarTransformFeedbackVaryings(GLuint program, int count)
+    {
+        if (count == 0)
+        {
+            glTransformFeedbackVaryings(program, 0, nullptr, GL_INTERLEAVED_ATTRIBS);
+            return;
+        }
+        std::vector<std::string> names;
+        std::vector<const char *> namePtrs;
+        names.reserve(static_cast<size_t>(count));
+        namePtrs.reserve(static_cast<size_t>(count));
+        for (int i = 0; i < count; ++i)
+        {
+            names.push_back("v" + std::to_string(i));
+        }
+        for (const std::string &name : names)
+        {
+            namePtrs.push_back(name.c_str());
+        }
+        glTransformFeedbackVaryings(program, count, namePtrs.data(), GL_INTERLEAVED_ATTRIBS);
+    }
+};
+
+// Verify that LimitVertexOutputsAtLinkTime enforces GL_MAX_VARYING_COMPONENTS across packed vector
+// varyings, scalar transform feedback, pure VS->FS varyings, and dual FS+XFB varyings.
+TEST_P(LinkAndRelinkVertexOutputLimitTestES3, EnforcesVertexOutputLimit)
+{
+    GLint xfbLimit                   = 0;
+    GLint maxVaryingVectors          = 0;
+    GLint maxVaryingComponents       = 0;
+    GLint maxVertexOutputComponents  = 0;
+    GLint maxFragmentInputComponents = 0;
+    glGetIntegerv(GL_MAX_TRANSFORM_FEEDBACK_INTERLEAVED_COMPONENTS, &xfbLimit);
+    glGetIntegerv(GL_MAX_VARYING_VECTORS, &maxVaryingVectors);
+    glGetIntegerv(GL_MAX_VARYING_COMPONENTS, &maxVaryingComponents);
+    glGetIntegerv(GL_MAX_VERTEX_OUTPUT_COMPONENTS, &maxVertexOutputComponents);
+    glGetIntegerv(GL_MAX_FRAGMENT_INPUT_COMPONENTS, &maxFragmentInputComponents);
+    ASSERT_GL_NO_ERROR();
+    ASSERT_GE(xfbLimit, 64);
+    ASSERT_GE(maxVaryingVectors, 15);
+    ASSERT_EQ(maxVaryingVectors * 4, maxVaryingComponents);
+    ASSERT_GE(maxVertexOutputComponents, 64);
+    ASSERT_GE(maxFragmentInputComponents, 60);
+
+    if (getEGLWindow()->isFeatureEnabled(Feature::LimitMaxVaryingVectorsTo15))
+    {
+        EXPECT_LE(maxVaryingVectors, 15);
+        EXPECT_LE(maxVaryingComponents, 60);
+    }
+
+    const int maxVertexOutputs          = maxVaryingComponents;
+    const std::string expectedLimitText = "Vertex shader outputs exceed implementation limit (" +
+                                          std::to_string(maxVertexOutputs) + ")";
+
+    constexpr char kSimpleFS[] = R"(#version 300 es
+precision highp float;
+out vec4 outColor;
+void main()
+{
+    outColor = vec4(1.0);
+})";
+
+    auto linkProgramWithOutputs = [&](const std::string &vsSrc, const std::string &fsSrc,
+                                      int xfbVaryingCount, std::string *infoLogOut,
+                                      GLProgram *progOut = nullptr) {
+        GLuint vs = CompileShader(GL_VERTEX_SHADER, vsSrc.c_str());
+        GLuint fs = CompileShader(GL_FRAGMENT_SHADER, fsSrc.c_str());
+        EXPECT_NE(0u, vs);
+        EXPECT_NE(0u, fs);
+
+        GLProgram localProg;
+        GLProgram &prog = progOut != nullptr ? *progOut : localProg;
+        glAttachShader(prog, vs);
+        glAttachShader(prog, fs);
+        glDeleteShader(vs);
+        glDeleteShader(fs);
+
+        if (xfbVaryingCount > 0)
+        {
+            SetScalarTransformFeedbackVaryings(prog, xfbVaryingCount);
+        }
+
+        glLinkProgram(prog);
+        GLint linked = GL_FALSE;
+        glGetProgramiv(prog, GL_LINK_STATUS, &linked);
+        if (infoLogOut != nullptr)
+        {
+            *infoLogOut = GetProgramInfoLogString(prog);
+        }
+        return linked == GL_TRUE;
+    };
+
+    // Packed vec4 XFB outputs up to the platform's vector/XFB limits succeed and capture data.
+    const int vec4XfbCount =
+        std::min({maxVaryingVectors, xfbLimit / 4, maxVertexOutputComponents / 4});
+    const size_t vec4FloatCount = static_cast<size_t>(vec4XfbCount) * 4u;
+    {
+        GLProgram vec4Prog;
+        ASSERT_TRUE(linkProgramWithOutputs(BuildOutputVS(vec4XfbCount, "vec4"), kSimpleFS,
+                                           vec4XfbCount, nullptr, &vec4Prog));
+        glUseProgram(vec4Prog);
+        GLBuffer xfbBuffer;
+        glBindBuffer(GL_TRANSFORM_FEEDBACK_BUFFER, xfbBuffer);
+        glBufferData(GL_TRANSFORM_FEEDBACK_BUFFER, vec4FloatCount * sizeof(float), nullptr,
+                     GL_STATIC_READ);
+        glBindBufferBase(GL_TRANSFORM_FEEDBACK_BUFFER, 0, xfbBuffer);
+
+        glEnable(GL_RASTERIZER_DISCARD);
+        glBeginTransformFeedback(GL_POINTS);
+        glDrawArrays(GL_POINTS, 0, 1);
+        glEndTransformFeedback();
+        glDisable(GL_RASTERIZER_DISCARD);
+
+        auto mapped = MapBufferRange<const float>(GL_TRANSFORM_FEEDBACK_BUFFER, 0,
+                                                  vec4FloatCount * sizeof(float), GL_MAP_READ_BIT);
+        ASSERT_EQ(vec4FloatCount, mapped.size());
+        EXPECT_NEAR(1.25f, mapped[0], 1e-4f);
+        EXPECT_NEAR(static_cast<float>(vec4XfbCount) + 0.25f, mapped[vec4FloatCount - 1], 1e-4f);
+        glUnmapBuffer(GL_TRANSFORM_FEEDBACK_BUFFER);
+        glBindBufferBase(GL_TRANSFORM_FEEDBACK_BUFFER, 0, 0);
+    }
+
+    // NVIDIA's native OpenGL ES driver fails to pack more than 2 * GL_MAX_VARYING_VECTORS active
+    // scalar varyings (error C7595: "OpenGL/ES does not allow greater than 31 varying variables",
+    // see anglebug.com/42262492). Cap the positive scalar varying counts to maxVaryingVectors on
+    // NVIDIA OpenGL ES so they fit without relying on scalar varying packing.
+    const int maxPassScalarVaryings =
+        (IsNVIDIA() && IsOpenGLES()) ? maxVaryingVectors : (maxVertexOutputs - 1);
+
+    // Scalar XFB outputs: up to min(xfbLimit, maxPassScalarVaryings) succeed; when xfbLimit >=
+    // maxVertexOutputs, maxVertexOutputs scalar XFB outputs (maxVertexOutputs + 1 total outputs
+    // including gl_Position) fail whether or not gl_Position is explicitly written.
+    const int passScalarXfbCount = std::min(xfbLimit, maxPassScalarVaryings);
+    EXPECT_TRUE(linkProgramWithOutputs(BuildOutputVS(passScalarXfbCount), kSimpleFS,
+                                       passScalarXfbCount, nullptr));
+    if (xfbLimit >= maxVertexOutputs)
+    {
+        std::string logOverXfb;
+        EXPECT_FALSE(linkProgramWithOutputs(BuildOutputVS(maxVertexOutputs), kSimpleFS,
+                                            maxVertexOutputs, &logOverXfb));
+        EXPECT_NE(std::string::npos, logOverXfb.find(expectedLimitText));
+
+        std::string logOverXfbNoPos;
+        EXPECT_FALSE(linkProgramWithOutputs(BuildOutputVS(maxVertexOutputs, "float", false),
+                                            kSimpleFS, maxVertexOutputs, &logOverXfbNoPos));
+        EXPECT_NE(std::string::npos, logOverXfbNoPos.find(expectedLimitText));
+    }
+
+    // Pure VS -> FS without XFB: passFsCount matched active scalars succeed;
+    // maxVertexOutputs matched active scalars fail; declared scalars unused in FS succeed.
+    const int maxFsScalars =
+        std::min({maxVertexOutputs - 1, maxVertexOutputComponents, maxFragmentInputComponents});
+    const int passFsCount = std::min(maxFsScalars, maxPassScalarVaryings);
+    EXPECT_TRUE(linkProgramWithOutputs(BuildOutputVS(passFsCount), BuildScalarInputFS(passFsCount),
+                                       0, nullptr));
+
+    std::string logOverFs;
+    EXPECT_FALSE(linkProgramWithOutputs(BuildOutputVS(maxVertexOutputs),
+                                        BuildScalarInputFS(maxVertexOutputs), 0, &logOverFs));
+    EXPECT_NE(std::string::npos, logOverFs.find(expectedLimitText));
+
+    const int unusedFsCount =
+        std::min({maxVertexOutputs, maxVertexOutputComponents, maxFragmentInputComponents});
+    EXPECT_TRUE(linkProgramWithOutputs(BuildOutputVS(unusedFsCount),
+                                       BuildScalarInputFS(unusedFsCount, false), 0, nullptr));
+
+    // Dual FS + XFB scalars: 1 + fsDualPassCount + xfbDualPassCount == maxVertexOutputs succeeds;
+    // 1 + fsDualFailCount + xfbDualFailCount == maxVertexOutputs + 1 fails.
+    const int xfbDualPassCount = std::min(xfbLimit, (maxVertexOutputs - 1) / 2);
+    const int fsDualPassCount  = (maxVertexOutputs - 1) - xfbDualPassCount;
+    ASSERT_LE(fsDualPassCount, maxFsScalars);
+    EXPECT_TRUE(linkProgramWithOutputs(BuildOutputVS(fsDualPassCount),
+                                       BuildScalarInputFS(fsDualPassCount), xfbDualPassCount,
+                                       nullptr));
+
+    const int xfbDualFailCount = std::min(xfbLimit, maxVertexOutputs / 2);
+    const int fsDualFailCount  = maxVertexOutputs - xfbDualFailCount;
+    std::string logOverDual;
+    EXPECT_FALSE(linkProgramWithOutputs(BuildOutputVS(fsDualFailCount),
+                                        BuildScalarInputFS(fsDualFailCount), xfbDualFailCount,
+                                        &logOverDual));
+    EXPECT_NE(std::string::npos, logOverDual.find(expectedLimitText));
+
+    EXPECT_GL_NO_ERROR();
+}
+
+// Verify relinking a single program clears prior native transform feedback varyings and preserves
+// clean state across rejected and accepted links.
+TEST_P(LinkAndRelinkVertexOutputLimitTestES3, RelinkTransitionsPreserveCleanNativeState)
+{
+    GLint xfbLimit                   = 0;
+    GLint maxVaryingVectors          = 0;
+    GLint maxVaryingComponents       = 0;
+    GLint maxVertexOutputComponents  = 0;
+    GLint maxFragmentInputComponents = 0;
+    glGetIntegerv(GL_MAX_TRANSFORM_FEEDBACK_INTERLEAVED_COMPONENTS, &xfbLimit);
+    glGetIntegerv(GL_MAX_VARYING_VECTORS, &maxVaryingVectors);
+    glGetIntegerv(GL_MAX_VARYING_COMPONENTS, &maxVaryingComponents);
+    glGetIntegerv(GL_MAX_VERTEX_OUTPUT_COMPONENTS, &maxVertexOutputComponents);
+    glGetIntegerv(GL_MAX_FRAGMENT_INPUT_COMPONENTS, &maxFragmentInputComponents);
+    ASSERT_GL_NO_ERROR();
+
+    const int maxVertexOutputs = maxVaryingComponents;
+    // NVIDIA's native OpenGL ES driver fails to pack more than 2 * GL_MAX_VARYING_VECTORS active
+    // scalar varyings (error C7595, see anglebug.com/42262492). Cap the positive scalar varying
+    // counts to maxVaryingVectors on NVIDIA OpenGL ES.
+    const int maxPassScalarVaryings =
+        (IsNVIDIA() && IsOpenGLES()) ? maxVaryingVectors : (maxVertexOutputs - 1);
+    const int passXfbCount = std::min(xfbLimit, maxPassScalarVaryings);
+    const int passFsCount =
+        std::min({maxPassScalarVaryings, maxVertexOutputComponents, maxFragmentInputComponents});
+    const std::string expectedLimitText = "Vertex shader outputs exceed implementation limit (" +
+                                          std::to_string(maxVertexOutputs) + ")";
+
+    constexpr char kSimpleFS[] = R"(#version 300 es
+precision highp float;
+out vec4 outColor;
+void main()
+{
+    outColor = vec4(1.0);
+})";
+
+    GLShader vs(GL_VERTEX_SHADER);
+    GLShader fs(GL_FRAGMENT_SHADER);
+    GLProgram prog;
+    glAttachShader(prog, vs);
+    glAttachShader(prog, fs);
+
+    auto compileAndLink = [&](const std::string &vsSrc, const std::string &fsSrc, int xfbCount) {
+        const char *vsPtr = vsSrc.c_str();
+        const char *fsPtr = fsSrc.c_str();
+        glShaderSource(vs, 1, &vsPtr, nullptr);
+        glCompileShader(vs);
+        GLint compiled = GL_FALSE;
+        glGetShaderiv(vs, GL_COMPILE_STATUS, &compiled);
+        EXPECT_GL_TRUE(compiled);
+
+        glShaderSource(fs, 1, &fsPtr, nullptr);
+        glCompileShader(fs);
+        glGetShaderiv(fs, GL_COMPILE_STATUS, &compiled);
+        EXPECT_GL_TRUE(compiled);
+
+        SetScalarTransformFeedbackVaryings(prog, xfbCount);
+        glLinkProgram(prog);
+        GLint linked = GL_FALSE;
+        glGetProgramiv(prog, GL_LINK_STATUS, &linked);
+        return linked == GL_TRUE;
+    };
+
+    // 1. Over-limit link with transform feedback configured fails cleanly.
+    const int xfbFailCount = std::min(xfbLimit, maxVertexOutputs);
+    const int fsFailCount  = maxVertexOutputs - xfbFailCount;
+    const int vsFailCount  = std::max(xfbFailCount, fsFailCount);
+    EXPECT_FALSE(compileAndLink(BuildOutputVS(vsFailCount),
+                                fsFailCount > 0 ? BuildScalarInputFS(fsFailCount) : kSimpleFS,
+                                xfbFailCount));
+    EXPECT_NE(std::string::npos, GetProgramInfoLogString(prog).find(expectedLimitText));
+
+    // 2. Relink with passXfbCount XFB scalars succeeds and captures expected values.
+    const size_t xfbByteSize = static_cast<size_t>(passXfbCount) * sizeof(float);
+    ASSERT_TRUE(compileAndLink(BuildOutputVS(passXfbCount), kSimpleFS, passXfbCount));
+    glUseProgram(prog);
+    GLBuffer xfbBuffer;
+    glBindBuffer(GL_TRANSFORM_FEEDBACK_BUFFER, xfbBuffer);
+    glBufferData(GL_TRANSFORM_FEEDBACK_BUFFER, xfbByteSize, nullptr, GL_STATIC_READ);
+    glBindBufferBase(GL_TRANSFORM_FEEDBACK_BUFFER, 0, xfbBuffer);
+
+    glEnable(GL_RASTERIZER_DISCARD);
+    glBeginTransformFeedback(GL_POINTS);
+    glDrawArrays(GL_POINTS, 0, 1);
+    glEndTransformFeedback();
+    glDisable(GL_RASTERIZER_DISCARD);
+
+    auto mapped =
+        MapBufferRange<const float>(GL_TRANSFORM_FEEDBACK_BUFFER, 0, xfbByteSize, GL_MAP_READ_BIT);
+    ASSERT_EQ(static_cast<size_t>(passXfbCount), mapped.size());
+    EXPECT_NEAR(1.25f, mapped[0], 1e-4f);
+    EXPECT_NEAR(static_cast<float>(passXfbCount) + 0.25f, mapped[passXfbCount - 1], 1e-4f);
+    glUnmapBuffer(GL_TRANSFORM_FEEDBACK_BUFFER);
+    glBindBufferBase(GL_TRANSFORM_FEEDBACK_BUFFER, 0, 0);
+
+    // 3. Clear XFB varyings and relink with passFsCount active FS scalars. Native XFB varyings
+    // must be cleared on mProgramID so the native link sees only the active FS varyings.
+    ASSERT_TRUE(compileAndLink(BuildOutputVS(passFsCount), BuildScalarInputFS(passFsCount), 0));
+    GLint xfbCount = -1;
+    glGetProgramiv(prog, GL_TRANSFORM_FEEDBACK_VARYINGS, &xfbCount);
+    EXPECT_EQ(0, xfbCount);
+
+    // 4. Relink with maxVertexOutputs active FS scalars fails cleanly.
+    EXPECT_FALSE(
+        compileAndLink(BuildOutputVS(maxVertexOutputs), BuildScalarInputFS(maxVertexOutputs), 0));
+    EXPECT_NE(std::string::npos, GetProgramInfoLogString(prog).find(expectedLimitText));
+
+    // 5. Relink back to passXfbCount XFB scalars succeeds cleanly.
+    EXPECT_TRUE(compileAndLink(BuildOutputVS(passXfbCount), kSimpleFS, passXfbCount));
+    EXPECT_GL_NO_ERROR();
+}
+
+class LinkAndRelinkVertexOutputLimitTestES31 : public LinkAndRelinkVertexOutputLimitTestES3
+{};
+
+// Verify LimitVertexOutputsAtLinkTime also counts unmatched outputs on separable vertex-only
+// programs.
+TEST_P(LinkAndRelinkVertexOutputLimitTestES31, SeparableVertexOnlyProgram)
+{
+    GLint xfbLimit                  = 0;
+    GLint maxVaryingVectors         = 0;
+    GLint maxVaryingComponents      = 0;
+    GLint maxVertexOutputComponents = 0;
+    glGetIntegerv(GL_MAX_TRANSFORM_FEEDBACK_INTERLEAVED_COMPONENTS, &xfbLimit);
+    glGetIntegerv(GL_MAX_VARYING_VECTORS, &maxVaryingVectors);
+    glGetIntegerv(GL_MAX_VARYING_COMPONENTS, &maxVaryingComponents);
+    glGetIntegerv(GL_MAX_VERTEX_OUTPUT_COMPONENTS, &maxVertexOutputComponents);
+    ASSERT_GL_NO_ERROR();
+
+    const int maxVertexOutputs          = maxVaryingComponents;
+    const std::string expectedLimitText = "Vertex shader outputs exceed implementation limit (" +
+                                          std::to_string(maxVertexOutputs) + ")";
+
+    auto linkSeparableVS = [&](int outputCount, const char *type, int xfbCount,
+                               std::string *infoLogOut) {
+        std::ostringstream out;
+        out << "#version 310 es\n";
+        if (IsDesktopOpenGL() && IsGLExtensionEnabled("GL_EXT_shader_io_blocks"))
+        {
+            // Desktop OpenGL (ARB_separate_shader_objects) requires separable vertex shaders to
+            // redeclare gl_PerVertex before accessing gl_Position.
+            out << "#extension GL_EXT_shader_io_blocks : require\n"
+                   "out gl_PerVertex { highp vec4 gl_Position; };\n";
+        }
+        out << "precision highp float;\n";
+        for (int i = 0; i < outputCount; ++i)
+        {
+            out << "flat out highp " << type << " v" << i << ";\n";
+        }
+        out << "void main()\n{\n    gl_Position = vec4(0.0, 0.0, 0.0, 1.0);\n";
+        for (int i = 0; i < outputCount; ++i)
+        {
+            out << "    v" << i << " = " << type << "(" << (i + 1) << ".25);\n";
+        }
+        out << "}\n";
+
+        const std::string vsSrc = out.str();
+        GLuint vs               = CompileShader(GL_VERTEX_SHADER, vsSrc.c_str());
+        EXPECT_NE(0u, vs);
+
+        GLProgram prog;
+        glProgramParameteri(prog, GL_PROGRAM_SEPARABLE, GL_TRUE);
+        glAttachShader(prog, vs);
+        glDeleteShader(vs);
+
+        if (xfbCount > 0)
+        {
+            SetScalarTransformFeedbackVaryings(prog, xfbCount);
+        }
+
+        glLinkProgram(prog);
+        GLint linked = GL_FALSE;
+        glGetProgramiv(prog, GL_LINK_STATUS, &linked);
+        if (infoLogOut != nullptr)
+        {
+            *infoLogOut = GetProgramInfoLogString(prog);
+        }
+        return linked == GL_TRUE;
+    };
+
+    // Valid separable vertex-only programs with packed vec4 or scalar outputs succeed. Cap at the
+    // ES 3.1 minimum GL_MAX_VARYING_VECTORS (15) because some GLES drivers (e.g. Qualcomm Adreno
+    // 640 on Pixel 4) fail to link separable vertex-only programs with >= 24 output variables even
+    // when reporting a larger GL_MAX_VARYING_VECTORS.
+    constexpr int kES31MinMaxVaryingVectors = 15;
+    const int passOutputCount =
+        std::min({maxVaryingVectors, maxVertexOutputComponents / 4, kES31MinMaxVaryingVectors});
+    EXPECT_TRUE(linkSeparableVS(passOutputCount, "vec4", 0, nullptr));
+    EXPECT_TRUE(linkSeparableVS(passOutputCount, "float", 0, nullptr));
+
+    // maxVertexOutputs scalar outputs + gl_Position exceed maxVertexOutputs and fail cleanly.
+    std::string logOverSeparable;
+    EXPECT_FALSE(linkSeparableVS(maxVertexOutputs, "float", 0, &logOverSeparable));
+    EXPECT_NE(std::string::npos, logOverSeparable.find(expectedLimitText));
+
+    // Separable vertex outputs also captured by XFB count both consumers and fail cleanly when
+    // 1 + vsDualFailCount + xfbDualFailCount == maxVertexOutputs + 1.
+    const int xfbDualFailCount = std::min(xfbLimit, maxVertexOutputs / 2);
+    const int vsDualFailCount  = maxVertexOutputs - xfbDualFailCount;
+    std::string logOverSeparableXfb;
+    EXPECT_FALSE(linkSeparableVS(vsDualFailCount, "float", xfbDualFailCount, &logOverSeparableXfb));
+    EXPECT_NE(std::string::npos, logOverSeparableXfb.find(expectedLimitText));
+
+    EXPECT_GL_NO_ERROR();
+}
+
 ANGLE_INSTANTIATE_TEST_ES2_AND_ES3(LinkAndRelinkTest);
 
 ANGLE_INSTANTIATE_TEST_ES3(LinkAndRelinkTestES3);
@@ -1344,5 +1830,27 @@ GTEST_ALLOW_UNINSTANTIATED_PARAMETERIZED_TEST(LinkAndRelinkMaxTextureImageUnits1
 ANGLE_INSTANTIATE_TEST(LinkAndRelinkMaxTextureImageUnits13TestES3,
                        ES3_OPENGL().enable(Feature::LimitMaxTextureImageUnitsTo13),
                        ES3_OPENGLES().enable(Feature::LimitMaxTextureImageUnitsTo13));
+
+GTEST_ALLOW_UNINSTANTIATED_PARAMETERIZED_TEST(LinkAndRelinkVertexOutputLimitTestES3);
+ANGLE_INSTANTIATE_TEST(LinkAndRelinkVertexOutputLimitTestES3,
+                       ES3_OPENGL().enable(Feature::LimitVertexOutputsAtLinkTime),
+                       ES3_OPENGLES().enable(Feature::LimitVertexOutputsAtLinkTime),
+                       ES3_OPENGL()
+                           .enable(Feature::LimitVertexOutputsAtLinkTime)
+                           .enable(Feature::LimitMaxVaryingVectorsTo15),
+                       ES3_OPENGLES()
+                           .enable(Feature::LimitVertexOutputsAtLinkTime)
+                           .enable(Feature::LimitMaxVaryingVectorsTo15));
+
+GTEST_ALLOW_UNINSTANTIATED_PARAMETERIZED_TEST(LinkAndRelinkVertexOutputLimitTestES31);
+ANGLE_INSTANTIATE_TEST(LinkAndRelinkVertexOutputLimitTestES31,
+                       ES31_OPENGL().enable(Feature::LimitVertexOutputsAtLinkTime),
+                       ES31_OPENGLES().enable(Feature::LimitVertexOutputsAtLinkTime),
+                       ES31_OPENGL()
+                           .enable(Feature::LimitVertexOutputsAtLinkTime)
+                           .enable(Feature::LimitMaxVaryingVectorsTo15),
+                       ES31_OPENGLES()
+                           .enable(Feature::LimitVertexOutputsAtLinkTime)
+                           .enable(Feature::LimitMaxVaryingVectorsTo15));
 
 }  // namespace

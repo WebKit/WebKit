@@ -20,7 +20,6 @@ namespace rx
 {
 ProgramExecutableGL::ProgramExecutableGL(const gl::ProgramExecutable *executable)
     : ProgramExecutableImpl(executable),
-      mHasAppliedTransformFeedbackVaryings(false),
       mClipDistanceEnabledUniformLocation(-1),
       mClipOriginUniformLocation(-1),
       mMultiviewBaseViewLayerIndexUniformLocation(-1),

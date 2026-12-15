@@ -38,6 +38,10 @@ namespace
 constexpr VkImageUsageFlags kColorAttachmentImageFlags =
     VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT | VK_IMAGE_USAGE_INPUT_ATTACHMENT_BIT;
 
+// The image usage flags that depend on the format (see updateFormatDependentImageUsageFlags()).
+constexpr VkImageUsageFlags kFormatDependentImageUsageFlags =
+    kColorAttachmentImageFlags | VK_IMAGE_USAGE_DEPTH_STENCIL_ATTACHMENT_BIT;
+
 constexpr VkImageUsageFlags kDrawStagingImageFlags =
     vk::kImageUsageTransferBits | kColorAttachmentImageFlags;
 
@@ -48,6 +52,9 @@ constexpr VkImageAspectFlags kDepthStencilAspects =
     VK_IMAGE_ASPECT_STENCIL_BIT | VK_IMAGE_ASPECT_DEPTH_BIT;
 
 constexpr angle::SubjectIndex kTextureImageSubjectIndex = 0;
+
+// Before staging another copy, prune superseded updates once a level has this many staged updates.
+constexpr int kCopyUpdateCountBeforePruning = 5;
 
 // Test whether a texture level is within the range of levels for which the current image is
 // allocated.  This is used to ensure out-of-range updates are staged in the image, and not
@@ -2007,6 +2014,9 @@ angle::Result TextureVk::copySubImageImplWithTransfer(ContextVk *contextVk,
     }
     else
     {
+        mImage->pruneSupersededUpdatesForLevelWithThreshold(contextVk, level,
+                                                            kCopyUpdateCountBeforePruning);
+
         // Create a temporary image to stage the copy
         std::unique_ptr<vk::RefCounted<vk::ImageHelper>> stagingImage;
         stagingImage = std::make_unique<vk::RefCounted<vk::ImageHelper>>(VK_IMAGE_TYPE_2D);
@@ -2043,7 +2053,7 @@ angle::Result TextureVk::copySubImageImplWithTransfer(ContextVk *contextVk,
             gl::OwnerImageIndex::Make2DArrayRange(level, baseLayer, layerCount);
         mImage->stageSubresourceUpdateFromImage(
             stagingImage.release(), stagingIndex, vk::LevelIndex(0), vk::LayerIndex(0),
-            dstOffsetModified, extents, VK_IMAGE_TYPE_2D, imageType);
+            dstOffsetModified, extents, VK_IMAGE_TYPE_2D, imageType, vk::ImageUpdateOrder::Append);
     }
 
     return angle::Result::Continue;
@@ -2169,6 +2179,9 @@ angle::Result TextureVk::copySubImageImplWithDraw(ContextVk *contextVk,
     }
     else
     {
+        mImage->pruneSupersededUpdatesForLevelWithThreshold(contextVk, level,
+                                                            kCopyUpdateCountBeforePruning);
+
         GLint samples                      = srcImage->getSamples();
         gl::TextureType stagingTextureType = vk::Get2DTextureType(layerCount, samples);
 
@@ -2224,7 +2237,7 @@ angle::Result TextureVk::copySubImageImplWithDraw(ContextVk *contextVk,
             gl::OwnerImageIndex::Make2DArrayRange(level, baseLayer, layerCount);
         mImage->stageSubresourceUpdateFromImage(
             stagingImage.release(), stagingIndex, vk::LevelIndex(0), vk::LayerIndex(0),
-            dstOffsetModified, extents, VK_IMAGE_TYPE_2D, imageType);
+            dstOffsetModified, extents, VK_IMAGE_TYPE_2D, imageType, vk::ImageUpdateOrder::Append);
     }
 
     return angle::Result::Continue;
@@ -2540,13 +2553,15 @@ void TextureVk::releaseAndDeleteImageAndViews(ContextVk *contextVk)
     mDescriptorSetCacheManager.releaseKeys(contextVk->getRenderer());
 }
 
-void TextureVk::initImageUsageFlags(ContextVk *contextVk,
-                                    const angle::Format &intendedFormat,
-                                    angle::FormatID actualFormatID)
+void TextureVk::updateFormatDependentImageUsageFlags(ContextVk *contextVk,
+                                                     const angle::Format &intendedFormat,
+                                                     angle::FormatID actualFormatID)
 {
     ASSERT(actualFormatID != angle::FormatID::NONE);
 
-    mImageUsageFlags = vk::kImageUsageTransferBits | VK_IMAGE_USAGE_SAMPLED_BIT;
+    // Only the usage flags that depend on the format are updated here.  The rest are kept as they
+    // are, as they are based on how the texture is used (such as storage).
+    mImageUsageFlags &= ~kFormatDependentImageUsageFlags;
 
     // If the image has depth/stencil support, add those as possible usage.
     vk::Renderer *renderer = contextVk->getRenderer();
@@ -2586,8 +2601,9 @@ angle::Result TextureVk::ensureImageAllocated(ContextVk *contextVk, const vk::Fo
         setImageHelper(contextVk, new vk::ImageHelper(gl_vk::GetImageType(mState.getType())), true);
     }
 
-    initImageUsageFlags(contextVk, format.getIntendedFormat(),
-                        format.getActualImageFormatID(getRequiredFormatSupport()));
+    mImageUsageFlags = vk::kImageUsageTransferBits | VK_IMAGE_USAGE_SAMPLED_BIT;
+    updateFormatDependentImageUsageFlags(contextVk, format.getIntendedFormat(),
+                                         format.getActualImageFormatID(getRequiredFormatSupport()));
 
     return angle::Result::Continue;
 }
@@ -3088,10 +3104,9 @@ angle::Result TextureVk::maybeUpdateBaseMaxLevels(ContextVk *contextVk,
     return angle::Result::Continue;
 }
 
-angle::Result TextureVk::copyAndStageImageData(ContextVk *contextVk,
-                                               gl::OwnerLevel previousFirstAllocateLevel,
-                                               vk::ImageHelper *srcImage,
-                                               vk::ImageHelper *dstImage)
+angle::Result TextureVk::copyUnownedImageDataBeforeRespecification(
+    ContextVk *contextVk,
+    std::unique_ptr<vk::RefCounted<vk::ImageHelper>> *stagingImage)
 {
     // Preserve the data in the Vulkan image.  GL texture's staged updates that correspond to
     // levels outside the range of the Vulkan image will remain intact.
@@ -3101,25 +3116,26 @@ angle::Result TextureVk::copyAndStageImageData(ContextVk *contextVk,
     // redefined it's already released and deleted by TextureVk::redefineLevel().
     ASSERT(!TextureHasAnyRedefinedLevels(mRedefinedLevels));
 
-    // Create a temp copy of srcImage for staging.
-    std::unique_ptr<vk::RefCounted<vk::ImageHelper>> stagingImage;
-    stagingImage = std::make_unique<vk::RefCounted<vk::ImageHelper>>(srcImage->getType());
+    // Create a temp copy of mImage for staging.
+    *stagingImage = std::make_unique<vk::RefCounted<vk::ImageHelper>>(mImage->getType());
 
-    const uint32_t levelCount = srcImage->getLevelCount();
-    const uint32_t layerCount = srcImage->getLayerCount();
+    const uint32_t levelCount = mImage->getLevelCount();
+    const uint32_t layerCount = mImage->getLayerCount();
 
-    ANGLE_TRY(stagingImage->get().initStaging(
-        contextVk, mState.hasProtectedContent(), srcImage->getExtents(),
-        srcImage->getIntendedFormatID(), srcImage->getActualFormatID(), srcImage->getSamples(),
-        vk::kImageUsageTransferBits, levelCount, layerCount));
+    ANGLE_TRY((*stagingImage)
+                  ->get()
+                  .initStaging(contextVk, mState.hasProtectedContent(), mImage->getExtents(),
+                               mImage->getIntendedFormatID(), mImage->getActualFormatID(),
+                               mImage->getSamples(), vk::kImageUsageTransferBits, levelCount,
+                               layerCount));
 
     // Copy the src image wholly into the staging image
-    const VkImageAspectFlags aspectFlags = srcImage->getAspectFlags();
+    const VkImageAspectFlags aspectFlags = mImage->getAspectFlags();
 
     vk::CommandResources resources;
     resources.onImageTransferWrite(gl::OwnerLevel(0), levelCount, gl::OwnerLayer(0), layerCount,
-                                   aspectFlags, &stagingImage->get());
-    resources.onImageTransferRead(aspectFlags, srcImage);
+                                   aspectFlags, &(*stagingImage)->get());
+    resources.onImageTransferRead(aspectFlags, mImage);
 
     vk::OutsideRenderPassCommandBuffer *commandBuffer;
     ANGLE_TRY(contextVk->getOutsideRenderPassCommandBuffer(resources, &commandBuffer));
@@ -3131,20 +3147,27 @@ angle::Result TextureVk::copyAndStageImageData(ContextVk *contextVk,
 
     for (vk::LevelIndex levelVk(0); levelVk < vk::LevelIndex(levelCount); ++levelVk)
     {
-        gl::Extents levelExtents = srcImage->getLevelExtents(levelVk);
+        gl::Extents levelExtents = mImage->getLevelExtents(levelVk);
 
         copyRegion.srcSubresource.mipLevel = levelVk.get();
         copyRegion.dstSubresource.mipLevel = levelVk.get();
         gl_vk::GetExtent(levelExtents, &copyRegion.extent);
 
-        commandBuffer->copyImage(srcImage->getImage(), srcImage->getCurrentLayout(renderer),
-                                 stagingImage->get().getImage(),
-                                 stagingImage->get().getCurrentLayout(renderer), 1, &copyRegion);
+        commandBuffer->copyImage(mImage->getImage(), mImage->getCurrentLayout(renderer),
+                                 (*stagingImage)->get().getImage(),
+                                 (*stagingImage)->get().getCurrentLayout(renderer), 1, &copyRegion);
     }
 
-    // Stage the staging image in the destination
-    dstImage->stageSubresourceUpdatesFromAllImageLevels(stagingImage.release(),
-                                                        previousFirstAllocateLevel);
+    return angle::Result::Continue;
+}
+
+angle::Result TextureVk::stageUnownedImageDataAfterRespecification(
+    ContextVk *contextVk,
+    gl::OwnerLevel previousFirstAllocateLevel,
+    std::unique_ptr<vk::RefCounted<vk::ImageHelper>> *stagingImage)
+{
+    mImage->stageSubresourceUpdatesFromAllImageLevels(stagingImage->release(),
+                                                      previousFirstAllocateLevel);
 
     return angle::Result::Continue;
 }
@@ -3290,16 +3313,15 @@ angle::Result TextureVk::respecifyImageStorage(ContextVk *contextVk)
     }
 
     // Recreate the image to reflect new base or max levels.
-    // First, flush any pending updates so we have good data in the current mImage
-    if (mImage->hasStagedUpdatesInAllocatedLevels())
-    {
-        ANGLE_TRY(flushImageStagedUpdates(contextVk));
-    }
-
     if (!mOwnsImage)
     {
+        // First, flush any pending updates so we have good data in the current mImage
+        if (mImage->hasStagedUpdatesInAllocatedLevels())
+        {
+            ANGLE_TRY(flushImageStagedUpdates(contextVk));
+        }
+
         // Cache values needed for copy and stage operations
-        vk::ImageHelper *srcImage = mImage;
         const vk::Format &format  = getBaseLevelFormat(contextVk->getRenderer());
 
         // If any level was redefined but the image was not owned by the Texture, it's already
@@ -3308,6 +3330,10 @@ angle::Result TextureVk::respecifyImageStorage(ContextVk *contextVk)
 
         // Save previousFirstAllocateLevel before mImage becomes invalid
         gl::OwnerLevel previousFirstAllocateLevel = mImage->getFirstAllocatedLevel();
+
+        // Make a copy of the old image (before it's released).
+        std::unique_ptr<vk::RefCounted<vk::ImageHelper>> stagingImage;
+        ANGLE_TRY(copyUnownedImageDataBeforeRespecification(contextVk, &stagingImage));
 
         // If the current level is less than levelCount, Angle needs to generate the required
         // levelCount for it.
@@ -3326,13 +3352,21 @@ angle::Result TextureVk::respecifyImageStorage(ContextVk *contextVk)
                                 ? ImageMipLevels::FullMipChainForGenerateMipmap
                                 : ImageMipLevels::EnabledLevels));
 
-        // Make a copy of the old image (that's being released) and stage that as an update to the
-        // new image.
-        ANGLE_TRY(copyAndStageImageData(contextVk, previousFirstAllocateLevel, srcImage, mImage));
+        // Stage the copy as an update to the new image.
+        ANGLE_TRY(stageUnownedImageDataAfterRespecification(contextVk, previousFirstAllocateLevel,
+                                                            &stagingImage));
     }
     else
     {
-        const vk::Format &format         = getBaseLevelFormat(contextVk->getRenderer());
+        // Reformat the image only if its own format now requires a different actual format, i.e.
+        // the texture has switched to a renderable fallback format.  Note that the format of the
+        // image is used and not that of the base level.  If the base level has changed to a level
+        // with a different format, the image still holds the data of the previous levels, which
+        // must be preserved in their own format.  Converting them to the new base level's format
+        // would stage updates that are incompatible with those levels, leaving them uninitialized
+        // once the image is recreated for them.
+        const vk::Format &format =
+            contextVk->getRenderer()->getFormat(mImage->getIntendedFormatID());
         const uint32_t enabledLevelCount = getMipLevelCount(ImageMipLevels::EnabledLevels);
         const angle::Format &dstFormat   = format.getActualImageFormat(getRequiredFormatSupport());
         const bool canReformatImage      = mImage->getActualFormatID() != dstFormat.id &&
@@ -3351,6 +3385,9 @@ angle::Result TextureVk::respecifyImageStorage(ContextVk *contextVk)
         }
         else
         {
+            // Take the current image and stage it as updates to the new image.  The updates are
+            // _prepended_ to the existing staged updates so that whatever update has not been
+            // applied yet can override it.
             stageSelfAsSubresourceUpdates(contextVk);
         }
         // Release the current image so that it will be recreated with the correct number of mip
@@ -3798,6 +3835,10 @@ void TextureVk::prepareForGenerateMipmap(ContextVk *contextVk)
     // recreated.  Don't try to preserve the other mips.
     if (IsTextureLevelRedefined(mRedefinedLevels, mState.getType(), baseLevel))
     {
+        // If the image size has shrunk, preserve the contents of the mips above maxLevel, which are
+        // not redefined.
+        stageSelfAsSubresourceUpdates(contextVk);
+
         ASSERT(!mState.getImmutableFormat());
         releaseImage(contextVk);
     }
@@ -4334,6 +4375,13 @@ angle::Result TextureVk::initImage(ContextVk *contextVk,
                                    ImageMipLevels mipLevels)
 {
     vk::Renderer *renderer = contextVk->getRenderer();
+
+    // The format-dependent usage flags (such as color attachment) are initialized based on the
+    // format of whichever level was last specified (see redefineLevel()), which is not necessarily
+    // the format the image is created with, i.e. that of the base level.  Derive them from the
+    // image's format instead.
+    updateFormatDependentImageUsageFlags(contextVk, angle::Format::Get(intendedImageFormatID),
+                                         actualImageFormatID);
 
     // Create the image. For immutable texture, we always allocate the full immutable levels
     // specified by texStorage call. Otherwise we only try to allocate from base to max levels.

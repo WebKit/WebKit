@@ -222,6 +222,14 @@ class TextureVk : public TextureImpl, public angle::ObserverInterface
         return *mImage;
     }
 
+    // Unlike getImage(), works before the image has storage, so white box tests can inspect
+    // updates that are staged against an unallocated image.
+    size_t getLevelUpdateCountForTesting(gl::OwnerLevel level) const
+    {
+        ASSERT(mImage);
+        return mImage->getLevelUpdateCount(level);
+    }
+
     void retainBufferViews(vk::CommandBufferHelperCommon *commandBufferHelper)
     {
         commandBufferHelper->retainResource(&mBufferViews);
@@ -535,10 +543,13 @@ class TextureVk : public TextureImpl, public angle::ObserverInterface
     void releaseStagedUpdates(ContextVk *contextVk);
     uint32_t getMipLevelCount(ImageMipLevels mipLevels) const;
     uint32_t getMaxLevelCount() const;
-    angle::Result copyAndStageImageData(ContextVk *contextVk,
-                                        gl::OwnerLevel previousFirstAllocateLevel,
-                                        vk::ImageHelper *srcImage,
-                                        vk::ImageHelper *dstImage);
+    angle::Result copyUnownedImageDataBeforeRespecification(
+        ContextVk *contextVk,
+        std::unique_ptr<vk::RefCounted<vk::ImageHelper>> *stagingImage);
+    angle::Result stageUnownedImageDataAfterRespecification(
+        ContextVk *contextVk,
+        gl::OwnerLevel previousFirstAllocateLevel,
+        std::unique_ptr<vk::RefCounted<vk::ImageHelper>> *stagingImage);
     angle::Result reinitImageAsRenderable(ContextVk *contextVk,
                                           const vk::Format &format,
                                           bool reformatWithDraw);
@@ -603,9 +614,11 @@ class TextureVk : public TextureImpl, public angle::ObserverInterface
     }
 
     angle::Result refreshReadImageViews(ContextVk *contextVk);
-    void initImageUsageFlags(ContextVk *contextVk,
-                             const angle::Format &intendedFormat,
-                             angle::FormatID actualFormatID);
+    // Updates the usage flags that depend on the format (i.e. attachment usages), leaving the
+    // other usage flags intact.
+    void updateFormatDependentImageUsageFlags(ContextVk *contextVk,
+                                              const angle::Format &intendedFormat,
+                                              angle::FormatID actualFormatID);
     void handleImmutableSamplerTransition(const vk::ImageHelper *previousImage,
                                           const vk::ImageHelper *nextImage);
 

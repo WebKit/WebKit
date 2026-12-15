@@ -287,7 +287,6 @@ constexpr const char *kAppleGPUES3Extensions[] = {
     "GL_ANGLE_shader_pixel_local_storage",
     "GL_ANGLE_shader_pixel_local_storage_coherent",
     "GL_ANGLE_stencil_texturing",
-    "GL_ANGLE_texture_multisample",
     "GL_ANGLE_translated_shader_source",
     "GL_ANGLE_trim_memory",
     "GL_APPLE_clip_distance",

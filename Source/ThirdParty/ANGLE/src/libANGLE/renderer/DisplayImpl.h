@@ -74,11 +74,28 @@ class ThreadSafeDisplayImpl : angle::NonCopyable
     virtual egl::Error afterDestroyContext() { return egl::NoError(); }
 
     virtual EGLSyncImpl *createSync();
+
+    virtual StreamProducerImpl *createStreamProducerD3DTexture(
+        egl::Stream::ConsumerType consumerType,
+        const egl::AttributeMap &attribs);
+
+    virtual egl::Error validateImageClientBuffer(const gl::Context *context,
+                                                 EGLenum target,
+                                                 EGLClientBuffer clientBuffer,
+                                                 const egl::AttributeMap &attribs) const;
 };
 
 inline EGLSyncImpl *ThreadSafeDisplayImpl::createSync()
 {
     UNREACHABLE();
+    return nullptr;
+}
+
+inline StreamProducerImpl *ThreadSafeDisplayImpl::createStreamProducerD3DTexture(
+    egl::Stream::ConsumerType consumerType,
+    const egl::AttributeMap &attribs)
+{
+    UNIMPLEMENTED();
     return nullptr;
 }
 
@@ -99,10 +116,6 @@ class DisplayImpl : public EGLImplFactory, public angle::Subject
                                             EGLenum buftype,
                                             EGLClientBuffer clientBuffer,
                                             const egl::AttributeMap &attribs) const;
-    virtual egl::Error validateImageClientBuffer(const gl::Context *context,
-                                                 EGLenum target,
-                                                 EGLClientBuffer clientBuffer,
-                                                 const egl::AttributeMap &attribs) const;
     virtual egl::Error validatePixmap(const egl::Config *config,
                                       EGLNativePixmapType pixmap,
                                       const egl::AttributeMap &attributes) const;

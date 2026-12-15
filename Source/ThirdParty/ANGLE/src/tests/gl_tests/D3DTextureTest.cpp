@@ -18,6 +18,8 @@
 #include <windows.h>
 #include <wrl/client.h>
 #include <array>
+#include <cstdlib>
+#include <vector>
 
 #include "util/EGLWindow.h"
 
@@ -1591,6 +1593,546 @@ TEST_P(D3DTextureTest, TextureArray)
     d3d11Texture->Release();
 }
 
+// Verify that attaching two distinct GL textures or renderbuffers that alias the same D3D11
+// texture subresource (via separate EGL_D3D11_TEXTURE_ANGLE EGLImages, the same EGLImage,
+// EGL_GL_TEXTURE_2D_KHR / orphaned EGLImages, a bound EGL_D3D_TEXTURE_ANGLE pbuffer surface,
+// ignored non-YUV plane attributes, or distinct COM interface pointers) fails in D3D11
+// Framebuffer11::syncState before OMSetRenderTargets and does not corrupt the previously bound
+// framebuffer's render target.
+TEST_P(D3DTextureTestES3, AliasedD3D11TextureAttachmentsDoNotCorruptPreviousFramebuffer)
+{
+    ANGLE_SKIP_TEST_IF(!valid() || !IsD3D11());
+
+    EGLWindow *window  = getEGLWindow();
+    EGLDisplay display = window->getDisplay();
+    window->makeCurrent();
+
+    constexpr UINT kSize = 8;
+
+    // Bind firstFbo and draw green to it so its RTV is bound via OMSetRenderTargets on the D3D11
+    // immediate context.
+    GLTexture firstTex;
+    glBindTexture(GL_TEXTURE_2D, firstTex);
+    glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, kSize, kSize, 0, GL_RGBA, GL_UNSIGNED_BYTE, nullptr);
+
+    GLFramebuffer firstFbo;
+    glBindFramebuffer(GL_FRAMEBUFFER, firstFbo);
+    glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, firstTex, 0);
+    ASSERT_GL_FRAMEBUFFER_COMPLETE(GL_FRAMEBUFFER);
+
+    ANGLE_GL_PROGRAM(greenProgram, essl1_shaders::vs::Simple(), essl1_shaders::fs::Green());
+    glViewport(0, 0, kSize, kSize);
+    drawQuad(greenProgram, essl1_shaders::PositionAttrib(), 0.5f);
+    EXPECT_PIXEL_COLOR_EQ(0, 0, GLColor::green);
+
+    // Create a single shared D3D11 2D texture and import it through two distinct EGLImages.
+    Microsoft::WRL::ComPtr<ID3D11Texture2D> d3d11Texture;
+    CD3D11_TEXTURE2D_DESC desc(DXGI_FORMAT_R8G8B8A8_UNORM, kSize, kSize, 1, 1,
+                               D3D11_BIND_SHADER_RESOURCE | D3D11_BIND_RENDER_TARGET);
+    ASSERT_TRUE(SUCCEEDED(mD3D11Device->CreateTexture2D(&desc, nullptr, &d3d11Texture)));
+
+    EGLImage image0 = eglCreateImageKHR(display, EGL_NO_CONTEXT, EGL_D3D11_TEXTURE_ANGLE,
+                                        static_cast<EGLClientBuffer>(d3d11Texture.Get()), nullptr);
+    ASSERT_EGL_SUCCESS();
+    ASSERT_NE(image0, EGL_NO_IMAGE_KHR);
+
+    EGLImage image1 = eglCreateImageKHR(display, EGL_NO_CONTEXT, EGL_D3D11_TEXTURE_ANGLE,
+                                        static_cast<EGLClientBuffer>(d3d11Texture.Get()), nullptr);
+    ASSERT_EGL_SUCCESS();
+    ASSERT_NE(image1, EGL_NO_IMAGE_KHR);
+    ASSERT_NE(image0, image1);
+
+    GLTexture tex0;
+    glBindTexture(GL_TEXTURE_2D, tex0);
+    glEGLImageTargetTexture2DOES(GL_TEXTURE_2D, image0);
+    ASSERT_GL_NO_ERROR();
+
+    GLTexture tex1;
+    glBindTexture(GL_TEXTURE_2D, tex1);
+    glEGLImageTargetTexture2DOES(GL_TEXTURE_2D, image1);
+    ASSERT_GL_NO_ERROR();
+
+    constexpr char kVS[] = R"(#version 300 es
+in vec4 a_position;
+void main()
+{
+    gl_Position = a_position;
+})";
+    constexpr char kFS[] = R"(#version 300 es
+precision mediump float;
+layout(location = 0) out vec4 out0;
+layout(location = 1) out vec4 out1;
+void main()
+{
+    out0 = vec4(1.0, 0.0, 0.0, 1.0);
+    out1 = vec4(0.0, 0.0, 1.0, 1.0);
+})";
+    ANGLE_GL_PROGRAM(mrtProgram, kVS, kFS);
+
+    GLFramebuffer secondFbo;
+    glBindFramebuffer(GL_FRAMEBUFFER, secondFbo);
+    glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, tex0, 0);
+    glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT1, GL_TEXTURE_2D, tex1, 0);
+    const GLenum drawBuffers[2] = {GL_COLOR_ATTACHMENT0, GL_COLOR_ATTACHMENT1};
+    glDrawBuffers(2, drawBuffers);
+
+    drawQuad(mrtProgram, "a_position", 0.5f);
+    EXPECT_GL_ERROR(GL_INVALID_OPERATION);
+    // Repeated draws against the same aliased FBO must keep failing.
+    drawQuad(mrtProgram, "a_position", 0.5f);
+    EXPECT_GL_ERROR(GL_INVALID_OPERATION);
+
+    // Masked/scissored clears (which bind multiple RTVs via Clear11) must also fail safely.
+    glColorMask(GL_TRUE, GL_FALSE, GL_TRUE, GL_TRUE);
+    glClearColor(1.0f, 0.0f, 0.0f, 1.0f);
+    glClear(GL_COLOR_BUFFER_BIT);
+    EXPECT_GL_ERROR(GL_INVALID_OPERATION);
+    glColorMask(GL_TRUE, GL_TRUE, GL_TRUE, GL_TRUE);
+
+    // Also verify that binding two textures to the same EGLImage fails.
+    GLTexture texSameImage0;
+    glBindTexture(GL_TEXTURE_2D, texSameImage0);
+    glEGLImageTargetTexture2DOES(GL_TEXTURE_2D, image0);
+    ASSERT_GL_NO_ERROR();
+
+    glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT1, GL_TEXTURE_2D, texSameImage0, 0);
+    drawQuad(mrtProgram, "a_position", 0.5f);
+    EXPECT_GL_ERROR(GL_INVALID_OPERATION);
+
+    // Also verify that a pbuffer surface wrapping the same D3D11 texture bound via eglBindTexImage
+    // alongside tex0 fails.
+    const EGLint pbufferAttribs[] = {
+        EGL_TEXTURE_FORMAT, EGL_TEXTURE_RGBA, EGL_TEXTURE_TARGET,
+        EGL_TEXTURE_2D,     EGL_NONE,         EGL_NONE,
+    };
+    EGLSurface pbuffer = eglCreatePbufferFromClientBuffer(
+        display, EGL_D3D_TEXTURE_ANGLE, static_cast<EGLClientBuffer>(d3d11Texture.Get()),
+        window->getConfig(), pbufferAttribs);
+    ASSERT_EGL_SUCCESS();
+    ASSERT_NE(pbuffer, EGL_NO_SURFACE);
+
+    GLTexture texFromPbuffer;
+    glBindTexture(GL_TEXTURE_2D, texFromPbuffer);
+    ASSERT_EGL_TRUE(eglBindTexImage(display, pbuffer, EGL_BACK_BUFFER));
+    ASSERT_EGL_SUCCESS();
+
+    glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT1, GL_TEXTURE_2D, texFromPbuffer, 0);
+    drawQuad(mrtProgram, "a_position", 0.5f);
+    EXPECT_GL_ERROR(GL_INVALID_OPERATION);
+
+    // Also verify that two distinct pbuffer surfaces wrapping the same D3D11 texture fail.
+    EGLSurface pbuffer2 = eglCreatePbufferFromClientBuffer(
+        display, EGL_D3D_TEXTURE_ANGLE, static_cast<EGLClientBuffer>(d3d11Texture.Get()),
+        window->getConfig(), pbufferAttribs);
+    ASSERT_EGL_SUCCESS();
+    ASSERT_NE(pbuffer2, EGL_NO_SURFACE);
+
+    GLTexture texFromPbuffer2;
+    glBindTexture(GL_TEXTURE_2D, texFromPbuffer2);
+    ASSERT_EGL_TRUE(eglBindTexImage(display, pbuffer2, EGL_BACK_BUFFER));
+    ASSERT_EGL_SUCCESS();
+
+    glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, texFromPbuffer, 0);
+    glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT1, GL_TEXTURE_2D, texFromPbuffer2, 0);
+    drawQuad(mrtProgram, "a_position", 0.5f);
+    EXPECT_GL_ERROR(GL_INVALID_OPERATION);
+
+    // Also verify that a renderbuffer targeting image1 alongside tex0 (targeting image0) fails.
+    GLRenderbuffer rbo1;
+    glBindRenderbuffer(GL_RENDERBUFFER, rbo1);
+    glEGLImageTargetRenderbufferStorageOES(GL_RENDERBUFFER, image1);
+    ASSERT_GL_NO_ERROR();
+
+    glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, tex0, 0);
+    glFramebufferRenderbuffer(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT1, GL_RENDERBUFFER, rbo1);
+    drawQuad(mrtProgram, "a_position", 0.5f);
+    EXPECT_GL_ERROR(GL_INVALID_OPERATION);
+
+    // Also verify that specifying EGL_D3D11_TEXTURE_PLANE_ANGLE on a non-YUV texture (where the
+    // attribute is ignored by D3D11) does not bypass attachment aliasing detection for either
+    // EGLImage or pbuffer surface imports.
+    const EGLint ignoredPlaneAttribs[] = {EGL_D3D11_TEXTURE_PLANE_ANGLE, 1, EGL_NONE};
+    EGLImage imageIgnoredPlane =
+        eglCreateImageKHR(display, EGL_NO_CONTEXT, EGL_D3D11_TEXTURE_ANGLE,
+                          static_cast<EGLClientBuffer>(d3d11Texture.Get()), ignoredPlaneAttribs);
+    ASSERT_EGL_SUCCESS();
+    ASSERT_NE(imageIgnoredPlane, EGL_NO_IMAGE_KHR);
+
+    GLTexture texIgnoredPlane;
+    glBindTexture(GL_TEXTURE_2D, texIgnoredPlane);
+    glEGLImageTargetTexture2DOES(GL_TEXTURE_2D, imageIgnoredPlane);
+    ASSERT_GL_NO_ERROR();
+
+    glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, tex0, 0);
+    glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT1, GL_TEXTURE_2D, texIgnoredPlane, 0);
+    drawQuad(mrtProgram, "a_position", 0.5f);
+    EXPECT_GL_ERROR(GL_INVALID_OPERATION);
+
+    const EGLint pbufferIgnoredPlaneAttribs[] = {
+        EGL_TEXTURE_FORMAT,
+        EGL_TEXTURE_RGBA,
+        EGL_TEXTURE_TARGET,
+        EGL_TEXTURE_2D,
+        EGL_D3D11_TEXTURE_PLANE_ANGLE,
+        1,
+        EGL_NONE,
+    };
+    EGLSurface pbufferIgnoredPlane = eglCreatePbufferFromClientBuffer(
+        display, EGL_D3D_TEXTURE_ANGLE, static_cast<EGLClientBuffer>(d3d11Texture.Get()),
+        window->getConfig(), pbufferIgnoredPlaneAttribs);
+    ASSERT_EGL_SUCCESS();
+    ASSERT_NE(pbufferIgnoredPlane, EGL_NO_SURFACE);
+
+    GLTexture texFromPbufferIgnoredPlane;
+    glBindTexture(GL_TEXTURE_2D, texFromPbufferIgnoredPlane);
+    ASSERT_EGL_TRUE(eglBindTexImage(display, pbufferIgnoredPlane, EGL_BACK_BUFFER));
+    ASSERT_EGL_SUCCESS();
+
+    glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT1, GL_TEXTURE_2D,
+                           texFromPbufferIgnoredPlane, 0);
+    drawQuad(mrtProgram, "a_position", 0.5f);
+    EXPECT_GL_ERROR(GL_INVALID_OPERATION);
+
+    // Also verify that importing the same D3D11 texture through a different COM interface pointer
+    // (IDXGIResource* / IDXGISurface* queried from ID3D11Texture2D*) resolves to the same
+    // canonical texture identity for both EGLImage and pbuffer surface imports.
+    Microsoft::WRL::ComPtr<IDXGIResource> dxgiResource;
+    ASSERT_TRUE(SUCCEEDED(d3d11Texture.As(&dxgiResource)));
+    Microsoft::WRL::ComPtr<IDXGISurface> dxgiSurface;
+    ASSERT_TRUE(SUCCEEDED(d3d11Texture.As(&dxgiSurface)));
+
+    EGLImage imageFromDxgiResource =
+        eglCreateImageKHR(display, EGL_NO_CONTEXT, EGL_D3D11_TEXTURE_ANGLE,
+                          static_cast<EGLClientBuffer>(dxgiResource.Get()), nullptr);
+    ASSERT_EGL_SUCCESS();
+    ASSERT_NE(imageFromDxgiResource, EGL_NO_IMAGE_KHR);
+
+    GLTexture texFromDxgiResource;
+    glBindTexture(GL_TEXTURE_2D, texFromDxgiResource);
+    glEGLImageTargetTexture2DOES(GL_TEXTURE_2D, imageFromDxgiResource);
+    ASSERT_GL_NO_ERROR();
+
+    glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, tex0, 0);
+    glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT1, GL_TEXTURE_2D, texFromDxgiResource,
+                           0);
+    drawQuad(mrtProgram, "a_position", 0.5f);
+    EXPECT_GL_ERROR(GL_INVALID_OPERATION);
+
+    EGLSurface pbufferFromDxgiSurface = eglCreatePbufferFromClientBuffer(
+        display, EGL_D3D_TEXTURE_ANGLE, static_cast<EGLClientBuffer>(dxgiSurface.Get()),
+        window->getConfig(), pbufferAttribs);
+    ASSERT_EGL_SUCCESS();
+    ASSERT_NE(pbufferFromDxgiSurface, EGL_NO_SURFACE);
+
+    GLTexture texFromDxgiSurfacePbuffer;
+    glBindTexture(GL_TEXTURE_2D, texFromDxgiSurfacePbuffer);
+    ASSERT_EGL_TRUE(eglBindTexImage(display, pbufferFromDxgiSurface, EGL_BACK_BUFFER));
+    ASSERT_EGL_SUCCESS();
+
+    glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT1, GL_TEXTURE_2D,
+                           texFromDxgiSurfacePbuffer, 0);
+    drawQuad(mrtProgram, "a_position", 0.5f);
+    EXPECT_GL_ERROR(GL_INVALID_OPERATION);
+
+    // Also verify aliasing via EGL_GL_TEXTURE_2D_KHR (source + target, and two targets after
+    // orphaning the source texture).
+    GLTexture glSrcTex;
+    glBindTexture(GL_TEXTURE_2D, glSrcTex);
+    glTexStorage2D(GL_TEXTURE_2D, 1, GL_RGBA8, kSize, kSize);
+    ASSERT_GL_NO_ERROR();
+
+    EGLImage glTexImage = eglCreateImageKHR(
+        display, window->getContext(), EGL_GL_TEXTURE_2D_KHR,
+        reinterpret_cast<EGLClientBuffer>(static_cast<uintptr_t>(glSrcTex)), nullptr);
+    ASSERT_EGL_SUCCESS();
+    ASSERT_NE(glTexImage, EGL_NO_IMAGE_KHR);
+
+    GLTexture glTargetA;
+    glBindTexture(GL_TEXTURE_2D, glTargetA);
+    glEGLImageTargetTexture2DOES(GL_TEXTURE_2D, glTexImage);
+    GLTexture glTargetB;
+    glBindTexture(GL_TEXTURE_2D, glTargetB);
+    glEGLImageTargetTexture2DOES(GL_TEXTURE_2D, glTexImage);
+    ASSERT_GL_NO_ERROR();
+
+    glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, glSrcTex, 0);
+    glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT1, GL_TEXTURE_2D, glTargetA, 0);
+    drawQuad(mrtProgram, "a_position", 0.5f);
+    EXPECT_GL_ERROR(GL_INVALID_OPERATION);
+
+    // Orphan glSrcTex; glTargetA and glTargetB still share the same orphaned D3D11 resource.
+    glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, glTargetA, 0);
+    glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT1, GL_TEXTURE_2D, glTargetB, 0);
+    glSrcTex.reset();
+    drawQuad(mrtProgram, "a_position", 0.5f);
+    EXPECT_GL_ERROR(GL_INVALID_OPERATION);
+
+    // Also verify that when COLOR_ATTACHMENT0 is an ordinary non-shared texture and
+    // COLOR_ATTACHMENT1 and COLOR_ATTACHMENT2 alias the same D3D11 texture, the draw still fails.
+    GLTexture unsharedTex;
+    glBindTexture(GL_TEXTURE_2D, unsharedTex);
+    glTexStorage2D(GL_TEXTURE_2D, 1, GL_RGBA8, kSize, kSize);
+    ASSERT_GL_NO_ERROR();
+
+    glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, unsharedTex, 0);
+    glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT1, GL_TEXTURE_2D, tex0, 0);
+    glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT2, GL_TEXTURE_2D, tex1, 0);
+    const GLenum drawBuffers3[3] = {GL_COLOR_ATTACHMENT0, GL_COLOR_ATTACHMENT1,
+                                    GL_COLOR_ATTACHMENT2};
+    glDrawBuffers(3, drawBuffers3);
+    drawQuad(mrtProgram, "a_position", 0.5f);
+    EXPECT_GL_ERROR(GL_INVALID_OPERATION);
+
+    // Verify that firstFbo remained green and was not overwritten by any of the rejected draws.
+    glBindFramebuffer(GL_FRAMEBUFFER, firstFbo);
+    EXPECT_PIXEL_COLOR_EQ(0, 0, GLColor::green);
+    EXPECT_GL_NO_ERROR();
+
+    eglDestroyImageKHR(display, glTexImage);
+    eglReleaseTexImage(display, pbufferFromDxgiSurface, EGL_BACK_BUFFER);
+    eglDestroySurface(display, pbufferFromDxgiSurface);
+    eglDestroyImageKHR(display, imageFromDxgiResource);
+    eglReleaseTexImage(display, pbufferIgnoredPlane, EGL_BACK_BUFFER);
+    eglDestroySurface(display, pbufferIgnoredPlane);
+    eglDestroyImageKHR(display, imageIgnoredPlane);
+    eglReleaseTexImage(display, pbuffer2, EGL_BACK_BUFFER);
+    eglDestroySurface(display, pbuffer2);
+    eglReleaseTexImage(display, pbuffer, EGL_BACK_BUFFER);
+    eglDestroySurface(display, pbuffer);
+    eglDestroyImageKHR(display, image0);
+    eglDestroyImageKHR(display, image1);
+}
+
+// Verify that two EGLImages imported from different array slices of the same D3D11 2D texture
+// array can be rendered to simultaneously, whereas two EGLImages imported from the same array
+// slice fail before OMSetRenderTargets.
+TEST_P(D3DTextureTestES3, TextureArraySliceAttachmentsUniqueAndAliased)
+{
+    ANGLE_SKIP_TEST_IF(!valid() || !IsD3D11());
+
+    EGLWindow *window  = getEGLWindow();
+    EGLDisplay display = window->getDisplay();
+    window->makeCurrent();
+
+    constexpr UINT kSize      = 8;
+    constexpr UINT kArraySize = 2;
+
+    Microsoft::WRL::ComPtr<ID3D11Texture2D> d3d11Texture;
+    CD3D11_TEXTURE2D_DESC desc(DXGI_FORMAT_R8G8B8A8_UNORM, kSize, kSize, kArraySize, 1,
+                               D3D11_BIND_SHADER_RESOURCE | D3D11_BIND_RENDER_TARGET);
+    ASSERT_TRUE(SUCCEEDED(mD3D11Device->CreateTexture2D(&desc, nullptr, &d3d11Texture)));
+
+    const EGLint slice0Attribs[] = {EGL_D3D11_TEXTURE_ARRAY_SLICE_ANGLE, 0, EGL_NONE};
+    const EGLint slice1Attribs[] = {EGL_D3D11_TEXTURE_ARRAY_SLICE_ANGLE, 1, EGL_NONE};
+
+    EGLImage imageSlice0A =
+        eglCreateImageKHR(display, EGL_NO_CONTEXT, EGL_D3D11_TEXTURE_ANGLE,
+                          static_cast<EGLClientBuffer>(d3d11Texture.Get()), slice0Attribs);
+    ASSERT_EGL_SUCCESS();
+    ASSERT_NE(imageSlice0A, EGL_NO_IMAGE_KHR);
+
+    EGLImage imageSlice0B =
+        eglCreateImageKHR(display, EGL_NO_CONTEXT, EGL_D3D11_TEXTURE_ANGLE,
+                          static_cast<EGLClientBuffer>(d3d11Texture.Get()), slice0Attribs);
+    ASSERT_EGL_SUCCESS();
+    ASSERT_NE(imageSlice0B, EGL_NO_IMAGE_KHR);
+
+    EGLImage imageSlice1 =
+        eglCreateImageKHR(display, EGL_NO_CONTEXT, EGL_D3D11_TEXTURE_ANGLE,
+                          static_cast<EGLClientBuffer>(d3d11Texture.Get()), slice1Attribs);
+    ASSERT_EGL_SUCCESS();
+    ASSERT_NE(imageSlice1, EGL_NO_IMAGE_KHR);
+
+    GLTexture texSlice0A;
+    glBindTexture(GL_TEXTURE_2D, texSlice0A);
+    glEGLImageTargetTexture2DOES(GL_TEXTURE_2D, imageSlice0A);
+    ASSERT_GL_NO_ERROR();
+
+    GLTexture texSlice0B;
+    glBindTexture(GL_TEXTURE_2D, texSlice0B);
+    glEGLImageTargetTexture2DOES(GL_TEXTURE_2D, imageSlice0B);
+    ASSERT_GL_NO_ERROR();
+
+    GLTexture texSlice1;
+    glBindTexture(GL_TEXTURE_2D, texSlice1);
+    glEGLImageTargetTexture2DOES(GL_TEXTURE_2D, imageSlice1);
+    ASSERT_GL_NO_ERROR();
+
+    constexpr char kVS[] = R"(#version 300 es
+in vec4 a_position;
+void main()
+{
+    gl_Position = a_position;
+})";
+    constexpr char kFS[] = R"(#version 300 es
+precision mediump float;
+layout(location = 0) out vec4 out0;
+layout(location = 1) out vec4 out1;
+void main()
+{
+    out0 = vec4(1.0, 0.0, 0.0, 1.0);
+    out1 = vec4(0.0, 0.0, 1.0, 1.0);
+})";
+    ANGLE_GL_PROGRAM(mrtProgram, kVS, kFS);
+
+    GLFramebuffer fbo;
+    glBindFramebuffer(GL_FRAMEBUFFER, fbo);
+    const GLenum drawBuffers[2] = {GL_COLOR_ATTACHMENT0, GL_COLOR_ATTACHMENT1};
+    glDrawBuffers(2, drawBuffers);
+    glViewport(0, 0, kSize, kSize);
+
+    // Two attachments referencing slice 0 of the same D3D11 texture array must fail.
+    glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, texSlice0A, 0);
+    glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT1, GL_TEXTURE_2D, texSlice0B, 0);
+    drawQuad(mrtProgram, "a_position", 0.5f);
+    EXPECT_GL_ERROR(GL_INVALID_OPERATION);
+
+    // Replacing attachment 1 with slice 1 makes the attachments disjoint and draw succeeds.
+    glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT1, GL_TEXTURE_2D, texSlice1, 0);
+    ASSERT_GL_FRAMEBUFFER_COMPLETE(GL_FRAMEBUFFER);
+    drawQuad(mrtProgram, "a_position", 0.5f);
+    ASSERT_GL_NO_ERROR();
+
+    glReadBuffer(GL_COLOR_ATTACHMENT0);
+    EXPECT_PIXEL_COLOR_EQ(0, 0, GLColor::red);
+    glReadBuffer(GL_COLOR_ATTACHMENT1);
+    EXPECT_PIXEL_COLOR_EQ(0, 0, GLColor::blue);
+
+    eglDestroyImageKHR(display, imageSlice0A);
+    eglDestroyImageKHR(display, imageSlice0B);
+    eglDestroyImageKHR(display, imageSlice1);
+}
+
+class HardenedD3DTextureTestES3 : public D3DTextureTestES3
+{
+  protected:
+    HardenedD3DTextureTestES3() : D3DTextureTestES3()
+    {
+        setHardenedContextEnabled(true);
+        setContextResetStrategy(EGL_LOSE_CONTEXT_ON_RESET_EXT);
+    }
+};
+
+// Verify that on a hardened context, drawing to aliased D3D11 color attachments loses the context
+// via loseHardenedContextOnBackendError without corrupting the previously bound framebuffer.
+TEST_P(HardenedD3DTextureTestES3, AliasedD3D11TextureAttachmentsLoseContext)
+{
+    ANGLE_SKIP_TEST_IF(!valid() || !IsD3D11());
+
+    EGLWindow *window  = getEGLWindow();
+    EGLDisplay display = window->getDisplay();
+    ANGLE_SKIP_TEST_IF(!EnsureGLExtensionEnabled("GL_EXT_robustness") ||
+                       !IsEGLDisplayExtensionEnabled(display, "EGL_EXT_create_context_robustness"));
+    window->makeCurrent();
+
+    constexpr UINT kSize = 8;
+
+    // Create a victim D3D11 texture, import it, and draw green into it so its RTV is bound on the
+    // D3D11 immediate context.
+    Microsoft::WRL::ComPtr<ID3D11Texture2D> victimD3DTexture;
+    CD3D11_TEXTURE2D_DESC desc(DXGI_FORMAT_R8G8B8A8_UNORM, kSize, kSize, 1, 1,
+                               D3D11_BIND_SHADER_RESOURCE | D3D11_BIND_RENDER_TARGET);
+    ASSERT_TRUE(SUCCEEDED(mD3D11Device->CreateTexture2D(&desc, nullptr, &victimD3DTexture)));
+
+    EGLImage victimImage =
+        eglCreateImageKHR(display, EGL_NO_CONTEXT, EGL_D3D11_TEXTURE_ANGLE,
+                          static_cast<EGLClientBuffer>(victimD3DTexture.Get()), nullptr);
+    ASSERT_EGL_SUCCESS();
+    ASSERT_NE(victimImage, EGL_NO_IMAGE_KHR);
+
+    GLTexture victimTex;
+    glBindTexture(GL_TEXTURE_2D, victimTex);
+    glEGLImageTargetTexture2DOES(GL_TEXTURE_2D, victimImage);
+
+    GLFramebuffer victimFbo;
+    glBindFramebuffer(GL_FRAMEBUFFER, victimFbo);
+    glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, victimTex, 0);
+    ASSERT_GL_FRAMEBUFFER_COMPLETE(GL_FRAMEBUFFER);
+
+    ANGLE_GL_PROGRAM(greenProgram, essl1_shaders::vs::Simple(), essl1_shaders::fs::Green());
+    glViewport(0, 0, kSize, kSize);
+    drawQuad(greenProgram, essl1_shaders::PositionAttrib(), 0.5f);
+    EXPECT_PIXEL_COLOR_EQ(0, 0, GLColor::green);
+
+    // Create an aliased FBO targeting a second D3D11 texture through two distinct EGLImages.
+    Microsoft::WRL::ComPtr<ID3D11Texture2D> sharedD3DTexture;
+    ASSERT_TRUE(SUCCEEDED(mD3D11Device->CreateTexture2D(&desc, nullptr, &sharedD3DTexture)));
+
+    EGLImage image0 =
+        eglCreateImageKHR(display, EGL_NO_CONTEXT, EGL_D3D11_TEXTURE_ANGLE,
+                          static_cast<EGLClientBuffer>(sharedD3DTexture.Get()), nullptr);
+    EGLImage image1 =
+        eglCreateImageKHR(display, EGL_NO_CONTEXT, EGL_D3D11_TEXTURE_ANGLE,
+                          static_cast<EGLClientBuffer>(sharedD3DTexture.Get()), nullptr);
+    ASSERT_EGL_SUCCESS();
+
+    GLTexture tex0;
+    glBindTexture(GL_TEXTURE_2D, tex0);
+    glEGLImageTargetTexture2DOES(GL_TEXTURE_2D, image0);
+    GLTexture tex1;
+    glBindTexture(GL_TEXTURE_2D, tex1);
+    glEGLImageTargetTexture2DOES(GL_TEXTURE_2D, image1);
+    ASSERT_GL_NO_ERROR();
+
+    constexpr char kVS[] = R"(#version 300 es
+in vec4 a_position;
+void main()
+{
+    gl_Position = a_position;
+})";
+    constexpr char kFS[] = R"(#version 300 es
+precision mediump float;
+layout(location = 0) out vec4 out0;
+layout(location = 1) out vec4 out1;
+void main()
+{
+    out0 = vec4(1.0, 0.0, 0.0, 1.0);
+    out1 = vec4(0.0, 0.0, 1.0, 1.0);
+})";
+    ANGLE_GL_PROGRAM(mrtProgram, kVS, kFS);
+
+    GLFramebuffer aliasedFbo;
+    glBindFramebuffer(GL_FRAMEBUFFER, aliasedFbo);
+    glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, tex0, 0);
+    glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT1, GL_TEXTURE_2D, tex1, 0);
+    const GLenum drawBuffers[2] = {GL_COLOR_ATTACHMENT0, GL_COLOR_ATTACHMENT1};
+    glDrawBuffers(2, drawBuffers);
+
+    // Drawing into the aliased FBO must fail with a backend error and lose the hardened context.
+    drawQuad(mrtProgram, "a_position", 0.5f);
+    EXPECT_GL_ERROR(GL_INVALID_OPERATION);
+    EXPECT_GLENUM_EQ(GL_UNKNOWN_CONTEXT_RESET_EXT, glGetGraphicsResetStatusEXT());
+
+    // Subsequent commands on the lost context must be rejected with GL_CONTEXT_LOST.
+    glBindTexture(GL_TEXTURE_2D, 0);
+    EXPECT_GL_ERROR(GL_CONTEXT_LOST);
+
+    // Read back the victim D3D11 texture directly via a staging texture to prove it stayed green.
+    CD3D11_TEXTURE2D_DESC stagingDesc = desc;
+    stagingDesc.BindFlags             = 0;
+    stagingDesc.Usage                 = D3D11_USAGE_STAGING;
+    stagingDesc.CPUAccessFlags        = D3D11_CPU_ACCESS_READ;
+    Microsoft::WRL::ComPtr<ID3D11Texture2D> stagingTexture;
+    ASSERT_TRUE(SUCCEEDED(mD3D11Device->CreateTexture2D(&stagingDesc, nullptr, &stagingTexture)));
+
+    Microsoft::WRL::ComPtr<ID3D11DeviceContext> d3d11Context;
+    mD3D11Device->GetImmediateContext(&d3d11Context);
+    d3d11Context->CopyResource(stagingTexture.Get(), victimD3DTexture.Get());
+
+    D3D11_MAPPED_SUBRESOURCE mapped = {};
+    ASSERT_TRUE(SUCCEEDED(d3d11Context->Map(stagingTexture.Get(), 0, D3D11_MAP_READ, 0, &mapped)));
+    const uint8_t *pixel = static_cast<const uint8_t *>(mapped.pData);
+    EXPECT_EQ(0, pixel[0]);
+    EXPECT_EQ(255, pixel[1]);
+    EXPECT_EQ(0, pixel[2]);
+    EXPECT_EQ(255, pixel[3]);
+    d3d11Context->Unmap(stagingTexture.Get(), 0);
+
+    eglDestroyImageKHR(display, image1);
+    eglDestroyImageKHR(display, image0);
+    eglDestroyImageKHR(display, victimImage);
+}
+
 class D3DTextureYUVTestES3 : public D3DTextureTest
 {
   protected:
@@ -1966,7 +2508,7 @@ class D3DTextureYUVTestES3 : public D3DTextureTest
             EXPECT_EGL_ERROR(EGL_BAD_PARAMETER);
         }
 
-        // Packed YUV is sample-only and cannot back pbuffers.
+        // Packed YUV cannot back pbuffers.
         {
             EGLSurface surface = eglCreatePbufferFromClientBuffer(
                 display, EGL_D3D_TEXTURE_ANGLE, static_cast<EGLClientBuffer>(d3d11Texture.Get()),
@@ -1999,65 +2541,9 @@ class D3DTextureYUVTestES3 : public D3DTextureTest
         }
     }
 
-    void RunPackedYUVNotRenderableTest(DXGI_FORMAT format)
-    {
-        // Y410 is renderable through its R10G10B10A2_UNORM view alias; only Y210 is sample-only.
-        ASSERT(format == DXGI_FORMAT_Y210);
-        UINT formatSupport;
-        ANGLE_SKIP_TEST_IF(!valid() || !IsD3D11() ||
-                           FAILED(mD3D11Device->CheckFormatSupport(format, &formatSupport)));
-        ANGLE_SKIP_TEST_IF(!(formatSupport & D3D11_FORMAT_SUPPORT_TEXTURE2D));
-
-        EGLWindow *window  = getEGLWindow();
-        EGLDisplay display = window->getDisplay();
-
-        window->makeCurrent();
-
-        const UINT bufferSize = 32;
-        EXPECT_TRUE(mD3D11Device != nullptr);
-        Microsoft::WRL::ComPtr<ID3D11Texture2D> d3d11Texture;
-        CD3D11_TEXTURE2D_DESC desc(format, bufferSize, bufferSize, 1, 1,
-                                   D3D11_BIND_SHADER_RESOURCE | D3D11_BIND_RENDER_TARGET);
-        // Some devices reject render-target bind flags for packed YUV; the
-        // renderability check is only observable where creation succeeds.
-        ANGLE_SKIP_TEST_IF(FAILED(mD3D11Device->CreateTexture2D(&desc, nullptr, &d3d11Texture)));
-
-        // Image binding allocates the aliased SRV; apply the same gate.
-        Microsoft::WRL::ComPtr<ID3D11ShaderResourceView> srv;
-        D3D11_SHADER_RESOURCE_VIEW_DESC srvDesc = {};
-        srvDesc.Format                          = DXGI_FORMAT_R16G16B16A16_UNORM;
-        srvDesc.ViewDimension                   = D3D11_SRV_DIMENSION_TEXTURE2D;
-        srvDesc.Texture2D.MipLevels             = 1;
-        ANGLE_SKIP_TEST_IF(
-            FAILED(mD3D11Device->CreateShaderResourceView(d3d11Texture.Get(), &srvDesc, &srv)));
-        const EGLint attribs[] = {EGL_TEXTURE_INTERNAL_FORMAT_ANGLE, GL_RGBA16_EXT, EGL_NONE};
-        EGLImage image =
-            eglCreateImageKHR(display, EGL_NO_CONTEXT, EGL_D3D11_TEXTURE_ANGLE,
-                              static_cast<EGLClientBuffer>(d3d11Texture.Get()), attribs);
-        ASSERT_EGL_SUCCESS();
-        ASSERT_NE(image, EGL_NO_IMAGE_KHR);
-
-        // No renderable view: the image must not be framebuffer-attachable.
-        GLTexture texture;
-        glBindTexture(GL_TEXTURE_2D, texture);
-        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
-        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
-        glEGLImageTargetTexture2DOES(GL_TEXTURE_2D, image);
-        ASSERT_GL_NO_ERROR();
-
-        GLFramebuffer fbo;
-        glBindFramebuffer(GL_FRAMEBUFFER, fbo);
-        glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, texture, 0);
-        EXPECT_EQ(glCheckFramebufferStatus(GL_FRAMEBUFFER),
-                  static_cast<unsigned>(GL_FRAMEBUFFER_INCOMPLETE_ATTACHMENT));
-        ASSERT_GL_NO_ERROR();
-
-        eglDestroyImageKHR(display, image);
-    }
-
     void RunPackedYUVRenderTest(DXGI_FORMAT format)
     {
-        // Only Y410 has a renderable view alias; Y210 keeps rtvFormat unset.
+        // Y210 is covered by the Y210TextureImage* tests, which use a texel pattern.
         ASSERT(format == DXGI_FORMAT_Y410);
         UINT formatSupport;
         ANGLE_SKIP_TEST_IF(!valid() || !IsD3D11() ||
@@ -2168,25 +2654,29 @@ class D3DTextureYUVTestES3 : public D3DTextureTest
         eglDestroyImageKHR(display, image);
     }
 
-    // Creates a renderable |size|x|size| Y410 texture and binds it to |texture| through an EGL
-    // image. Skips the test if the device can't create one.
-    void CreateRenderableY410Image(UINT size,
-                                   Microsoft::WRL::ComPtr<ID3D11Texture2D> *d3d11Texture,
-                                   EGLImage *image,
-                                   GLuint texture)
+    // Creates a renderable |size|x|size| Y410 or Y210 texture and binds it to |texture| through an
+    // EGL image. Skips the test if the device can't create one.
+    void CreateRenderablePackedYUVImage(DXGI_FORMAT format,
+                                        UINT size,
+                                        Microsoft::WRL::ComPtr<ID3D11Texture2D> *d3d11Texture,
+                                        EGLImage *image,
+                                        GLuint texture)
     {
+        ASSERT(format == DXGI_FORMAT_Y410 || format == DXGI_FORMAT_Y210);
         UINT formatSupport;
-        ANGLE_SKIP_TEST_IF(
-            !valid() || !IsD3D11() ||
-            FAILED(mD3D11Device->CheckFormatSupport(DXGI_FORMAT_Y410, &formatSupport)));
+        ANGLE_SKIP_TEST_IF(!valid() || !IsD3D11() ||
+                           FAILED(mD3D11Device->CheckFormatSupport(format, &formatSupport)));
         ANGLE_SKIP_TEST_IF(!(formatSupport & D3D11_FORMAT_SUPPORT_TEXTURE2D));
 
-        CD3D11_TEXTURE2D_DESC desc(DXGI_FORMAT_Y410, size, size, 1, 1,
+        CD3D11_TEXTURE2D_DESC desc(format, size, size, 1, 1,
                                    D3D11_BIND_SHADER_RESOURCE | D3D11_BIND_RENDER_TARGET);
         ANGLE_SKIP_TEST_IF(FAILED(
             mD3D11Device->CreateTexture2D(&desc, nullptr, d3d11Texture->ReleaseAndGetAddressOf())));
 
-        const EGLint attribs[] = {EGL_TEXTURE_INTERNAL_FORMAT_ANGLE, GL_RGB10_A2, EGL_NONE};
+        const EGLint attribs[] = {
+            EGL_TEXTURE_INTERNAL_FORMAT_ANGLE,
+            static_cast<EGLint>(format == DXGI_FORMAT_Y410 ? GL_RGB10_A2 : GL_RGBA16_EXT),
+            EGL_NONE};
         *image =
             eglCreateImageKHR(getEGLWindow()->getDisplay(), EGL_NO_CONTEXT, EGL_D3D11_TEXTURE_ANGLE,
                               static_cast<EGLClientBuffer>(d3d11Texture->Get()), attribs);
@@ -2198,6 +2688,25 @@ class D3DTextureYUVTestES3 : public D3DTextureTest
         glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
         glEGLImageTargetTexture2DOES(GL_TEXTURE_2D, *image);
         ASSERT_GL_NO_ERROR();
+    }
+
+    void CreateRenderableY410Image(UINT size,
+                                   Microsoft::WRL::ComPtr<ID3D11Texture2D> *d3d11Texture,
+                                   EGLImage *image,
+                                   GLuint texture)
+    {
+        CreateRenderablePackedYUVImage(DXGI_FORMAT_Y410, size, d3d11Texture, image, texture);
+    }
+
+    // Y210 is bound as a half-width RGBA16 image: one texel holds the Y0, U, Y1 and V words of two
+    // adjacent pixels.
+    void CreateRenderableY210Image(UINT size,
+                                   Microsoft::WRL::ComPtr<ID3D11Texture2D> *d3d11Texture,
+                                   EGLImage *image,
+                                   GLuint texture)
+    {
+        ANGLE_SKIP_TEST_IF(!IsGLExtensionEnabled("GL_EXT_texture_norm16"));
+        CreateRenderablePackedYUVImage(DXGI_FORMAT_Y210, size, d3d11Texture, image, texture);
     }
 
     // Returns the 32-bit word at (|x|, |y|) of a single-level Y410 |texture|, read through D3D11
@@ -2238,6 +2747,204 @@ class D3DTextureYUVTestES3 : public D3DTextureTest
     {
         glClearColor(r / 1023.0f, g / 1023.0f, b / 1023.0f, a / 3.0f);
         glClear(GL_COLOR_BUFFER_BIT);
+    }
+
+    // The Y210 images below are kY210Size pixels wide, so their half-width RGBA16 views are
+    // kY210Width texels wide: one texel holds the Y0, U, Y1 and V words of two adjacent pixels.
+    static constexpr UINT kY210Size  = 32;
+    static constexpr UINT kY210Width = kY210Size / 2;
+
+    // A texel value that differs in every channel of every texel, so that a wrong coordinate or
+    // width anywhere in a Y210 image shows up. Matches the shader in DrawY210Pattern().
+    static std::array<uint16_t, 4> Y210Pattern(UINT x, UINT y)
+    {
+        return {static_cast<uint16_t>(0x0800 * x + 0x0123),
+                static_cast<uint16_t>(0x0400 * y + 0x0345),
+                static_cast<uint16_t>(0x8000 + 0x0200 * x + 0x0040 * y),
+                static_cast<uint16_t>(0x4000 + 0x0101 * (x + y))};
+    }
+
+    // Returns Y210Pattern for the |width| x |height| texels starting at (|x0|, |y0|), row by row.
+    static std::vector<uint16_t> Y210PatternRect(UINT x0, UINT y0, UINT width, UINT height)
+    {
+        std::vector<uint16_t> data;
+        for (UINT y = 0; y < height; ++y)
+        {
+            for (UINT x = 0; x < width; ++x)
+            {
+                const std::array<uint16_t, 4> texel = Y210Pattern(x0 + x, y0 + y);
+                data.insert(data.end(), texel.begin(), texel.end());
+            }
+        }
+        return data;
+    }
+
+    // Expects |actual|, the |width| x |height| RGBA16 texels at (|x0|, |y0|), to hold Y210Pattern,
+    // within |tolerance| for float conversions. Reports the first mismatch only.
+    void ExpectY210Pattern(const std::vector<uint16_t> &actual,
+                           UINT x0,
+                           UINT y0,
+                           UINT width,
+                           UINT height,
+                           int tolerance)
+    {
+        const std::vector<uint16_t> expected = Y210PatternRect(x0, y0, width, height);
+        ASSERT_EQ(actual.size(), expected.size());
+        for (size_t i = 0; i < expected.size(); ++i)
+        {
+            if (std::abs(static_cast<int>(actual[i]) - static_cast<int>(expected[i])) > tolerance)
+            {
+                const size_t texel = i / 4;
+                ADD_FAILURE() << "texel (" << x0 + texel % width << ", " << y0 + texel / width
+                              << ") channel " << i % 4 << " is 0x" << std::hex << actual[i]
+                              << ", expected 0x" << expected[i];
+                return;
+            }
+        }
+    }
+
+    // Expects the |width| x |height| rectangle at (|x0|, |y0|) of the bound read framebuffer, an
+    // RGBA16 one, to hold Y210Pattern.
+    void ExpectFramebufferY210Pattern(UINT x0, UINT y0, UINT width, UINT height, int tolerance)
+    {
+        std::vector<uint16_t> pixels(width * height * 4);
+        glReadPixels(x0, y0, width, height, GL_RGBA, GL_UNSIGNED_SHORT, pixels.data());
+        ASSERT_GL_NO_ERROR();
+        ExpectY210Pattern(pixels, x0, y0, width, height, tolerance);
+    }
+
+    // Writes Y210Pattern to the whole Y210 |texture| through D3D11, independent of ANGLE.
+    void WriteY210Pattern(ID3D11Texture2D *texture)
+    {
+        const std::vector<uint16_t> data = Y210PatternRect(0, 0, kY210Width, kY210Size);
+        Microsoft::WRL::ComPtr<ID3D11DeviceContext> context;
+        mD3D11Device->GetImmediateContext(&context);
+        context->UpdateSubresource(texture, 0, nullptr, data.data(),
+                                   kY210Width * 4 * sizeof(uint16_t), 0);
+    }
+
+    // Reads the whole single-level Y210 |texture| through D3D11 as kY210Width x kY210Size RGBA16
+    // texels, so that it doesn't depend on ANGLE's readback path.
+    std::vector<uint16_t> ReadY210Texels(ID3D11Texture2D *texture)
+    {
+        D3D11_TEXTURE2D_DESC stagingDesc;
+        texture->GetDesc(&stagingDesc);
+        stagingDesc.BindFlags      = 0;
+        stagingDesc.MiscFlags      = 0;
+        stagingDesc.Usage          = D3D11_USAGE_STAGING;
+        stagingDesc.CPUAccessFlags = D3D11_CPU_ACCESS_READ;
+        Microsoft::WRL::ComPtr<ID3D11Texture2D> stagingTexture;
+        EXPECT_TRUE(
+            SUCCEEDED(mD3D11Device->CreateTexture2D(&stagingDesc, nullptr, &stagingTexture)));
+
+        Microsoft::WRL::ComPtr<ID3D11DeviceContext> context;
+        mD3D11Device->GetImmediateContext(&context);
+        context->CopyResource(stagingTexture.Get(), texture);
+
+        D3D11_MAPPED_SUBRESOURCE mapped = {};
+        EXPECT_TRUE(SUCCEEDED(context->Map(stagingTexture.Get(), 0, D3D11_MAP_READ, 0, &mapped)));
+        const uint8_t *pixels = reinterpret_cast<const uint8_t *>(mapped.pData);
+        const size_t rowSize  = kY210Width * 4 * sizeof(uint16_t);
+        std::vector<uint16_t> texels(kY210Width * kY210Size * 4);
+        for (UINT y = 0; y < kY210Size; ++y)
+        {
+            memcpy(reinterpret_cast<uint8_t *>(texels.data()) + y * rowSize,
+                   pixels + mapped.RowPitch * y, rowSize);
+        }
+        context->Unmap(stagingTexture.Get(), 0);
+        return texels;
+    }
+
+    // Draws Y210Pattern over the whole bound draw framebuffer, a kY210Width x kY210Size one.
+    void DrawY210Pattern()
+    {
+        constexpr char kVS[] =
+            R"(precision highp float;
+            attribute vec4 position;
+
+            void main()
+            {
+                gl_Position = position;
+            })";
+
+        constexpr char kFS[] =
+            R"(precision highp float;
+
+            void main()
+            {
+                float x = floor(gl_FragCoord.x);
+                float y = floor(gl_FragCoord.y);
+                gl_FragColor = vec4(2048.0 * x + 291.0, 1024.0 * y + 837.0,
+                                    32768.0 + 512.0 * x + 64.0 * y,
+                                    16384.0 + 257.0 * (x + y)) / 65535.0;
+            })";
+
+        ANGLE_GL_PROGRAM(program, kVS, kFS);
+        glViewport(0, 0, kY210Width, kY210Size);
+        drawQuad(program, "position", 0.5f);
+        ASSERT_GL_NO_ERROR();
+    }
+
+    // Creates a kY210Width x kY210Size RGBA16 texture holding Y210Pattern.
+    void CreateRGBA16PatternTexture(GLTexture *texture)
+    {
+        glBindTexture(GL_TEXTURE_2D, *texture);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
+        const std::vector<uint16_t> data = Y210PatternRect(0, 0, kY210Width, kY210Size);
+        glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA16_EXT, kY210Width, kY210Size, 0, GL_RGBA,
+                     GL_UNSIGNED_SHORT, data.data());
+        ASSERT_GL_NO_ERROR();
+    }
+
+    // Creates an empty kY210Width x kY210Size texture of |internalFormat| and a framebuffer
+    // rendering to it, cleared to zero.
+    void CreateTextureTarget(GLenum internalFormat, GLTexture *texture, GLFramebuffer *fbo)
+    {
+        glBindTexture(GL_TEXTURE_2D, *texture);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
+        glTexStorage2D(GL_TEXTURE_2D, 1, internalFormat, kY210Width, kY210Size);
+        glBindFramebuffer(GL_FRAMEBUFFER, *fbo);
+        glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, *texture, 0);
+        ASSERT_GL_FRAMEBUFFER_COMPLETE(GL_FRAMEBUFFER);
+        glClearColor(0, 0, 0, 0);
+        glClear(GL_COLOR_BUFFER_BIT);
+    }
+
+    // Binds |texture|, an image of a Y210 texture, to |fbo| as its color attachment.
+    void AttachY210(GLFramebuffer *fbo, GLuint texture)
+    {
+        glBindFramebuffer(GL_FRAMEBUFFER, *fbo);
+        glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, texture, 0);
+        ASSERT_GL_FRAMEBUFFER_COMPLETE(GL_FRAMEBUFFER);
+    }
+
+    // Checks that glTexSubImage2D into a Y210 texture fails without modifying anything.
+    void RunY210TexSubImageRejectedTest()
+    {
+        Microsoft::WRL::ComPtr<ID3D11Texture2D> d3d11Texture;
+        EGLImage image = EGL_NO_IMAGE_KHR;
+        GLTexture texture;
+        CreateRenderableY210Image(kY210Size, &d3d11Texture, &image, texture);
+        if (IsSkipped() || HasFatalFailure())
+        {
+            return;
+        }
+        WriteY210Pattern(d3d11Texture.Get());
+
+        glBindTexture(GL_TEXTURE_2D, texture);
+        const std::vector<uint16_t> data(5 * 2 * 4, 0);
+        glTexSubImage2D(GL_TEXTURE_2D, 0, 3, 2, 5, 2, GL_RGBA, GL_UNSIGNED_SHORT, data.data());
+        EXPECT_GL_ERROR(GL_INVALID_OPERATION);
+
+        // Nothing was written, and the texture is still usable.
+        ExpectY210Pattern(ReadY210Texels(d3d11Texture.Get()), 0, 0, kY210Width, kY210Size, 0);
+        GLFramebuffer fbo;
+        AttachY210(&fbo, texture);
+        ExpectFramebufferY210Pattern(0, 0, kY210Width, kY210Size, 0);
+
+        eglDestroyImageKHR(getEGLWindow()->getDisplay(), image);
     }
 
     void RunYUVRenderTest(DXGI_FORMAT format)
@@ -3164,11 +3871,489 @@ TEST_P(D3DTextureYUVTestES3, Y410TextureImageCopyTexImageToIncompleteLevel)
     eglDestroyImageKHR(getEGLWindow()->getDisplay(), image);
 }
 
-// Test that Y210, which has no renderable view alias, is not
-// framebuffer-attachable even when the D3D texture claims render-target usage.
-TEST_P(D3DTextureYUVTestES3, Y210TextureImageNotRenderable)
+// Test that a Y210 D3D11 texture can be rendered into through its half-width aliased
+// R16G16B16A16_UNORM view, and that every texel lands where it should.
+TEST_P(D3DTextureYUVTestES3, Y210TextureImageRender)
 {
-    RunPackedYUVNotRenderableTest(DXGI_FORMAT_Y210);
+    Microsoft::WRL::ComPtr<ID3D11Texture2D> d3d11Texture;
+    EGLImage image = EGL_NO_IMAGE_KHR;
+    GLTexture texture;
+    CreateRenderableY210Image(kY210Size, &d3d11Texture, &image, texture);
+    if (IsSkipped() || HasFatalFailure())
+    {
+        return;
+    }
+
+    GLFramebuffer fbo;
+    AttachY210(&fbo, texture);
+    DrawY210Pattern();
+
+    ExpectY210Pattern(ReadY210Texels(d3d11Texture.Get()), 0, 0, kY210Width, kY210Size, 1);
+
+    eglDestroyImageKHR(getEGLWindow()->getDisplay(), image);
+}
+
+// Test that glReadPixels from a Y210 framebuffer returns its texels as RGBA16 data, for the whole
+// image and for rectangles away from the origin. Y210 is read back in pixels, not in texels.
+TEST_P(D3DTextureYUVTestES3, Y210TextureImageReadPixels)
+{
+    Microsoft::WRL::ComPtr<ID3D11Texture2D> d3d11Texture;
+    EGLImage image = EGL_NO_IMAGE_KHR;
+    GLTexture texture;
+    CreateRenderableY210Image(kY210Size, &d3d11Texture, &image, texture);
+    if (IsSkipped() || HasFatalFailure())
+    {
+        return;
+    }
+    WriteY210Pattern(d3d11Texture.Get());
+
+    GLFramebuffer fbo;
+    AttachY210(&fbo, texture);
+    ExpectFramebufferY210Pattern(0, 0, kY210Width, kY210Size, 0);
+    // A single texel, and rectangles that start away from the origin or end at the last texel.
+    ExpectFramebufferY210Pattern(kY210Width / 2, kY210Size / 2, 1, 1, 0);
+    ExpectFramebufferY210Pattern(3, 2, 5, 2, 0);
+    ExpectFramebufferY210Pattern(kY210Width - 4, kY210Size - 3, 4, 3, 0);
+
+    eglDestroyImageKHR(getEGLWindow()->getDisplay(), image);
+}
+
+// Test that glReadPixels from a Y210 framebuffer into a pixel pack buffer returns its texels as
+// RGBA16 data. That is a different path than reading into client memory.
+TEST_P(D3DTextureYUVTestES3, Y210TextureImageReadPixelsToBuffer)
+{
+    Microsoft::WRL::ComPtr<ID3D11Texture2D> d3d11Texture;
+    EGLImage image = EGL_NO_IMAGE_KHR;
+    GLTexture texture;
+    CreateRenderableY210Image(kY210Size, &d3d11Texture, &image, texture);
+    if (IsSkipped() || HasFatalFailure())
+    {
+        return;
+    }
+    WriteY210Pattern(d3d11Texture.Get());
+
+    GLFramebuffer fbo;
+    AttachY210(&fbo, texture);
+
+    GLBuffer buffer;
+    glBindBuffer(GL_PIXEL_PACK_BUFFER, buffer);
+    glBufferData(GL_PIXEL_PACK_BUFFER, kY210Width * kY210Size * 4 * sizeof(uint16_t), nullptr,
+                 GL_STREAM_READ);
+    ASSERT_GL_NO_ERROR();
+
+    // Reads the |width| x |height| texels at (|x0|, |y0|) into the buffer and expects them to hold
+    // Y210Pattern.
+    auto expectRect = [&](UINT x0, UINT y0, UINT width, UINT height) {
+        glReadPixels(x0, y0, width, height, GL_RGBA, GL_UNSIGNED_SHORT, nullptr);
+        ASSERT_GL_NO_ERROR();
+        const size_t count   = width * height * 4;
+        const uint16_t *data = static_cast<const uint16_t *>(
+            glMapBufferRange(GL_PIXEL_PACK_BUFFER, 0, count * sizeof(uint16_t), GL_MAP_READ_BIT));
+        ASSERT_GL_NO_ERROR();
+        ASSERT_NE(data, nullptr);
+        ExpectY210Pattern(std::vector<uint16_t>(data, data + count), x0, y0, width, height, 0);
+        glUnmapBuffer(GL_PIXEL_PACK_BUFFER);
+    };
+    expectRect(0, 0, kY210Width, kY210Size);
+    // A single texel, and rectangles that start away from the origin or end at the last texel.
+    expectRect(kY210Width / 2, kY210Size / 2, 1, 1);
+    expectRect(3, 2, 5, 2);
+    expectRect(kY210Width - 4, kY210Size - 3, 4, 3);
+
+    eglDestroyImageKHR(getEGLWindow()->getDisplay(), image);
+}
+
+// Test that glTexSubImage2D into a Y210 texture is rejected instead of silently dropped. D3D11
+// updates it in Y210 pixels, not in texels of the view alias, which isn't supported.
+TEST_P(D3DTextureYUVTestES3, Y210TextureImageTexSubImageRejected)
+{
+    RunY210TexSubImageRejectedTest();
+}
+
+// Runs with the setDataFasterThanImageUpload feature disabled.
+class D3DTextureYUVTestES3NoSetData : public D3DTextureYUVTestES3
+{};
+
+// Test that glTexSubImage2D into a Y210 texture is rejected without TextureStorage11::setData(),
+// where it loads the data into an image first, which must not happen either.
+TEST_P(D3DTextureYUVTestES3NoSetData, Y210TextureImageTexSubImageRejected)
+{
+    RunY210TexSubImageRejectedTest();
+}
+
+// Test that glTexSubImage2D updates a Y410 texture, where a texel is a pixel.
+TEST_P(D3DTextureYUVTestES3, Y410TextureImageTexSubImage)
+{
+    constexpr UINT kSize = 32;
+    Microsoft::WRL::ComPtr<ID3D11Texture2D> d3d11Texture;
+    EGLImage image = EGL_NO_IMAGE_KHR;
+    GLTexture texture;
+    CreateRenderableY410Image(kSize, &d3d11Texture, &image, texture);
+    if (IsSkipped() || HasFatalFailure())
+    {
+        return;
+    }
+
+    GLFramebuffer fbo;
+    glBindFramebuffer(GL_FRAMEBUFFER, fbo);
+    glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, texture, 0);
+    ASSERT_GL_FRAMEBUFFER_COMPLETE(GL_FRAMEBUFFER);
+    ClearRGB10A2(0, 0, 0, 0);
+
+    const uint32_t word = PackRGB10A2(0x234, 0x123, 0x345, 3);
+    const std::vector<uint32_t> data(5 * 2, word);
+    glBindTexture(GL_TEXTURE_2D, texture);
+    glTexSubImage2D(GL_TEXTURE_2D, 0, 3, 2, 5, 2, GL_RGBA, GL_UNSIGNED_INT_2_10_10_10_REV,
+                    data.data());
+    ASSERT_GL_NO_ERROR();
+
+    // The 5x2 block at (3, 2) holds the word, and the texels around it are untouched.
+    for (UINT y = 0; y < 6; ++y)
+    {
+        for (UINT x = 0; x < 10; ++x)
+        {
+            const bool inside = x >= 3 && x < 8 && y >= 2 && y < 4;
+            ASSERT_EQ(ReadY410Word(d3d11Texture.Get(), x, y), inside ? word : 0u)
+                << "texel (" << x << ", " << y << ")";
+        }
+    }
+
+    eglDestroyImageKHR(getEGLWindow()->getDisplay(), image);
+}
+
+// Test that glBlitFramebuffer copies between Y210 and RGBA16 framebuffers in both directions. They
+// share a format ID, but CopySubresourceRegion can't copy between their DXGI formats.
+TEST_P(D3DTextureYUVTestES3, Y210TextureImageBlitFramebuffer)
+{
+    Microsoft::WRL::ComPtr<ID3D11Texture2D> d3d11Texture;
+    EGLImage image = EGL_NO_IMAGE_KHR;
+    GLTexture y210Texture;
+    CreateRenderableY210Image(kY210Size, &d3d11Texture, &image, y210Texture);
+    if (IsSkipped() || HasFatalFailure())
+    {
+        return;
+    }
+    WriteY210Pattern(d3d11Texture.Get());
+
+    GLFramebuffer y210Fbo;
+    AttachY210(&y210Fbo, y210Texture);
+    GLTexture rgbTexture;
+    GLFramebuffer rgbFbo;
+    CreateTextureTarget(GL_RGBA16_EXT, &rgbTexture, &rgbFbo);
+
+    // Y210 to RGBA16, the whole image.
+    glBindFramebuffer(GL_READ_FRAMEBUFFER, y210Fbo);
+    glBindFramebuffer(GL_DRAW_FRAMEBUFFER, rgbFbo);
+    glBlitFramebuffer(0, 0, kY210Width, kY210Size, 0, 0, kY210Width, kY210Size, GL_COLOR_BUFFER_BIT,
+                      GL_NEAREST);
+    ASSERT_GL_NO_ERROR();
+    glBindFramebuffer(GL_READ_FRAMEBUFFER, rgbFbo);
+    ExpectFramebufferY210Pattern(0, 0, kY210Width, kY210Size, 0);
+
+    // Y210 to RGBA16, a rectangle away from the origin: nothing outside of it is written.
+    glBindFramebuffer(GL_FRAMEBUFFER, rgbFbo);
+    glClear(GL_COLOR_BUFFER_BIT);
+    glBindFramebuffer(GL_READ_FRAMEBUFFER, y210Fbo);
+    glBindFramebuffer(GL_DRAW_FRAMEBUFFER, rgbFbo);
+    glBlitFramebuffer(2, 3, 14, 23, 2, 3, 14, 23, GL_COLOR_BUFFER_BIT, GL_NEAREST);
+    ASSERT_GL_NO_ERROR();
+    glBindFramebuffer(GL_READ_FRAMEBUFFER, rgbFbo);
+    ExpectFramebufferY210Pattern(2, 3, 12, 20, 0);
+    uint16_t outside[4] = {1, 1, 1, 1};
+    glReadPixels(1, 3, 1, 1, GL_RGBA, GL_UNSIGNED_SHORT, outside);
+    ASSERT_GL_NO_ERROR();
+    EXPECT_EQ(outside[0] | outside[1] | outside[2] | outside[3], 0);
+
+    // RGBA16 to Y210, the whole image.
+    GLTexture patternTexture;
+    GLFramebuffer patternFbo;
+    CreateRGBA16PatternTexture(&patternTexture);
+    glBindFramebuffer(GL_FRAMEBUFFER, patternFbo);
+    glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, patternTexture, 0);
+    ASSERT_GL_FRAMEBUFFER_COMPLETE(GL_FRAMEBUFFER);
+    glBindFramebuffer(GL_FRAMEBUFFER, y210Fbo);
+    glClear(GL_COLOR_BUFFER_BIT);
+    glBindFramebuffer(GL_READ_FRAMEBUFFER, patternFbo);
+    glBindFramebuffer(GL_DRAW_FRAMEBUFFER, y210Fbo);
+    glBlitFramebuffer(0, 0, kY210Width, kY210Size, 0, 0, kY210Width, kY210Size, GL_COLOR_BUFFER_BIT,
+                      GL_NEAREST);
+    ASSERT_GL_NO_ERROR();
+    ExpectY210Pattern(ReadY210Texels(d3d11Texture.Get()), 0, 0, kY210Width, kY210Size, 0);
+
+    eglDestroyImageKHR(getEGLWindow()->getDisplay(), image);
+}
+
+// Test that glBlitFramebuffer resolves a multisampled RGBA16 framebuffer into a Y210 one.
+// ResolveSubresource can't resolve into the Y210 texture.
+TEST_P(D3DTextureYUVTestES3, Y210TextureImageBlitFramebufferResolve)
+{
+    Microsoft::WRL::ComPtr<ID3D11Texture2D> d3d11Texture;
+    EGLImage image = EGL_NO_IMAGE_KHR;
+    GLTexture y210Texture;
+    CreateRenderableY210Image(kY210Size, &d3d11Texture, &image, y210Texture);
+    if (IsSkipped() || HasFatalFailure())
+    {
+        return;
+    }
+
+    GLint maxSamples = 0;
+    glGetInternalformativ(GL_RENDERBUFFER, GL_RGBA16_EXT, GL_SAMPLES, 1, &maxSamples);
+    ANGLE_SKIP_TEST_IF(maxSamples < 4);
+
+    GLFramebuffer y210Fbo;
+    AttachY210(&y210Fbo, y210Texture);
+    glClearColor(0, 0, 0, 0);
+    glClear(GL_COLOR_BUFFER_BIT);
+
+    GLRenderbuffer msRenderbuffer;
+    glBindRenderbuffer(GL_RENDERBUFFER, msRenderbuffer);
+    glRenderbufferStorageMultisample(GL_RENDERBUFFER, 4, GL_RGBA16_EXT, kY210Width, kY210Size);
+    GLFramebuffer msFbo;
+    glBindFramebuffer(GL_FRAMEBUFFER, msFbo);
+    glFramebufferRenderbuffer(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_RENDERBUFFER,
+                              msRenderbuffer);
+    ASSERT_GL_FRAMEBUFFER_COMPLETE(GL_FRAMEBUFFER);
+    DrawY210Pattern();
+
+    glBindFramebuffer(GL_DRAW_FRAMEBUFFER, y210Fbo);
+    glBlitFramebuffer(0, 0, kY210Width, kY210Size, 0, 0, kY210Width, kY210Size, GL_COLOR_BUFFER_BIT,
+                      GL_NEAREST);
+    ASSERT_GL_NO_ERROR();
+    ExpectY210Pattern(ReadY210Texels(d3d11Texture.Get()), 0, 0, kY210Width, kY210Size, 1);
+
+    eglDestroyImageKHR(getEGLWindow()->getDisplay(), image);
+}
+
+// Test that glCopySubTextureCHROMIUM copies from a Y210 texture, whole or in part. RGBA16, and
+// thus Y210, isn't a valid destination of that extension, so it copies to RGBA32F instead.
+TEST_P(D3DTextureYUVTestES3, Y210TextureImageCopySubTexture)
+{
+    ANGLE_SKIP_TEST_IF(!IsGLExtensionEnabled("GL_CHROMIUM_copy_texture") ||
+                       !IsGLExtensionEnabled("GL_EXT_color_buffer_float"));
+
+    Microsoft::WRL::ComPtr<ID3D11Texture2D> d3d11Texture;
+    EGLImage image = EGL_NO_IMAGE_KHR;
+    GLTexture y210Texture;
+    CreateRenderableY210Image(kY210Size, &d3d11Texture, &image, y210Texture);
+    if (IsSkipped() || HasFatalFailure())
+    {
+        return;
+    }
+    WriteY210Pattern(d3d11Texture.Get());
+
+    GLTexture floatTexture;
+    GLFramebuffer floatFbo;
+    CreateTextureTarget(GL_RGBA32F, &floatTexture, &floatFbo);
+
+    // Expects the texel at (x, y) of the RGBA32F |texels| to hold Y210Pattern(px, py).
+    auto readFloatTexels = [&]() {
+        std::vector<float> texels(kY210Width * kY210Size * 4);
+        glReadPixels(0, 0, kY210Width, kY210Size, GL_RGBA, GL_FLOAT, texels.data());
+        EXPECT_GL_NO_ERROR();
+        return texels;
+    };
+    auto expectTexel = [&](const std::vector<float> &texels, UINT x, UINT y, UINT px, UINT py) {
+        const std::array<uint16_t, 4> expected = Y210Pattern(px, py);
+        for (UINT c = 0; c < 4; ++c)
+        {
+            EXPECT_NEAR(texels[(y * kY210Width + x) * 4 + c], expected[c] / 65535.0f, 1e-4f)
+                << "texel (" << x << ", " << y << ") channel " << c;
+        }
+    };
+
+    // A rectangle from (2, 3) to (5, 1): nothing outside of it is written.
+    glCopySubTextureCHROMIUM(y210Texture, 0, GL_TEXTURE_2D, floatTexture, 0, 5, 1, 2, 3, 6, 7,
+                             GL_FALSE, GL_FALSE, GL_FALSE);
+    ASSERT_GL_NO_ERROR();
+    std::vector<float> texels = readFloatTexels();
+    for (UINT y = 0; y < 7; ++y)
+    {
+        for (UINT x = 0; x < 6; ++x)
+        {
+            expectTexel(texels, 5 + x, 1 + y, 2 + x, 3 + y);
+        }
+    }
+    EXPECT_EQ(texels[(1 * kY210Width + 4) * 4 + 0], 0.0f);
+
+    // The whole image, including its last texel.
+    glCopySubTextureCHROMIUM(y210Texture, 0, GL_TEXTURE_2D, floatTexture, 0, 0, 0, 0, 0, kY210Width,
+                             kY210Size, GL_FALSE, GL_FALSE, GL_FALSE);
+    ASSERT_GL_NO_ERROR();
+    texels = readFloatTexels();
+    for (UINT y = 0; y < kY210Size; ++y)
+    {
+        for (UINT x = 0; x < kY210Width; ++x)
+        {
+            expectTexel(texels, x, y, x, y);
+        }
+    }
+
+    eglDestroyImageKHR(getEGLWindow()->getDisplay(), image);
+}
+
+// Test that glCopyTexSubImage2D copies between Y210 and RGBA16 textures in both directions.
+TEST_P(D3DTextureYUVTestES3, Y210TextureImageCopyTexSubImage)
+{
+    Microsoft::WRL::ComPtr<ID3D11Texture2D> d3d11Texture;
+    EGLImage image = EGL_NO_IMAGE_KHR;
+    GLTexture y210Texture;
+    CreateRenderableY210Image(kY210Size, &d3d11Texture, &image, y210Texture);
+    if (IsSkipped() || HasFatalFailure())
+    {
+        return;
+    }
+    WriteY210Pattern(d3d11Texture.Get());
+
+    GLFramebuffer y210Fbo;
+    AttachY210(&y210Fbo, y210Texture);
+    GLTexture rgbTexture;
+    GLFramebuffer rgbFbo;
+    CreateTextureTarget(GL_RGBA16_EXT, &rgbTexture, &rgbFbo);
+
+    // Y210 to RGBA16, the whole image.
+    glBindFramebuffer(GL_READ_FRAMEBUFFER, y210Fbo);
+    glBindTexture(GL_TEXTURE_2D, rgbTexture);
+    glCopyTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, 0, 0, kY210Width, kY210Size);
+    ASSERT_GL_NO_ERROR();
+    glBindFramebuffer(GL_READ_FRAMEBUFFER, rgbFbo);
+    ExpectFramebufferY210Pattern(0, 0, kY210Width, kY210Size, 0);
+
+    // Y210 to RGBA16, a rectangle from (3, 2) to (1, 1).
+    glBindFramebuffer(GL_FRAMEBUFFER, rgbFbo);
+    glClear(GL_COLOR_BUFFER_BIT);
+    glBindFramebuffer(GL_READ_FRAMEBUFFER, y210Fbo);
+    glCopyTexSubImage2D(GL_TEXTURE_2D, 0, 1, 1, 3, 2, 5, 2);
+    ASSERT_GL_NO_ERROR();
+    glBindFramebuffer(GL_READ_FRAMEBUFFER, rgbFbo);
+    std::vector<uint16_t> pixels(5 * 2 * 4);
+    glReadPixels(1, 1, 5, 2, GL_RGBA, GL_UNSIGNED_SHORT, pixels.data());
+    ASSERT_GL_NO_ERROR();
+    ExpectY210Pattern(pixels, 3, 2, 5, 2, 0);
+    uint16_t outside[4] = {1, 1, 1, 1};
+    glReadPixels(0, 1, 1, 1, GL_RGBA, GL_UNSIGNED_SHORT, outside);
+    ASSERT_GL_NO_ERROR();
+    EXPECT_EQ(outside[0] | outside[1] | outside[2] | outside[3], 0);
+
+    // RGBA16 to Y210, the whole image.
+    GLTexture patternTexture;
+    GLFramebuffer patternFbo;
+    CreateRGBA16PatternTexture(&patternTexture);
+    glBindFramebuffer(GL_FRAMEBUFFER, patternFbo);
+    glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, patternTexture, 0);
+    ASSERT_GL_FRAMEBUFFER_COMPLETE(GL_FRAMEBUFFER);
+    glBindFramebuffer(GL_FRAMEBUFFER, y210Fbo);
+    glClear(GL_COLOR_BUFFER_BIT);
+    glBindFramebuffer(GL_READ_FRAMEBUFFER, patternFbo);
+    glBindTexture(GL_TEXTURE_2D, y210Texture);
+    glCopyTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, 0, 0, kY210Width, kY210Size);
+    ASSERT_GL_NO_ERROR();
+    ExpectY210Pattern(ReadY210Texels(d3d11Texture.Get()), 0, 0, kY210Width, kY210Size, 0);
+
+    // RGBA16 to Y210, a rectangle from (1, 2) to (3, 1): nothing outside of it is written.
+    glBindFramebuffer(GL_FRAMEBUFFER, y210Fbo);
+    glClear(GL_COLOR_BUFFER_BIT);
+    glBindFramebuffer(GL_READ_FRAMEBUFFER, patternFbo);
+    glCopyTexSubImage2D(GL_TEXTURE_2D, 0, 3, 1, 1, 2, 5, 2);
+    ASSERT_GL_NO_ERROR();
+    const std::vector<uint16_t> texels = ReadY210Texels(d3d11Texture.Get());
+    std::vector<uint16_t> copied;
+    for (UINT y = 1; y < 3; ++y)
+    {
+        copied.insert(copied.end(), texels.begin() + (y * kY210Width + 3) * 4,
+                      texels.begin() + (y * kY210Width + 8) * 4);
+    }
+    ExpectY210Pattern(copied, 1, 2, 5, 2, 0);
+    EXPECT_EQ(texels[(1 * kY210Width + 2) * 4 + 0], 0);
+
+    eglDestroyImageKHR(getEGLWindow()->getDisplay(), image);
+}
+
+// Test that glCopyTexImage2D copies from a Y210 framebuffer into a texture level that isn't
+// complete yet. That copy goes to the level's staging image instead of a render target, and
+// CopySubresourceRegion can't copy from the Y210 texture into it.
+TEST_P(D3DTextureYUVTestES3, Y210TextureImageCopyTexImageToIncompleteLevel)
+{
+    Microsoft::WRL::ComPtr<ID3D11Texture2D> d3d11Texture;
+    EGLImage image = EGL_NO_IMAGE_KHR;
+    GLTexture y210Texture;
+    CreateRenderableY210Image(kY210Size, &d3d11Texture, &image, y210Texture);
+    if (IsSkipped() || HasFatalFailure())
+    {
+        return;
+    }
+    WriteY210Pattern(d3d11Texture.Get());
+
+    GLFramebuffer y210Fbo;
+    AttachY210(&y210Fbo, y210Texture);
+
+    // Level 1 is incomplete while the base level is undefined.
+    GLTexture rgbTexture;
+    glBindTexture(GL_TEXTURE_2D, rgbTexture);
+    glCopyTexImage2D(GL_TEXTURE_2D, 1, GL_RGBA16_EXT, 0, 0, kY210Width, kY210Size, 0);
+    ASSERT_GL_NO_ERROR();
+
+    // Make level 1 the base level to read it back.
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_BASE_LEVEL, 1);
+    GLFramebuffer rgbFbo;
+    glBindFramebuffer(GL_FRAMEBUFFER, rgbFbo);
+    glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, rgbTexture, 1);
+    ASSERT_GL_FRAMEBUFFER_COMPLETE(GL_FRAMEBUFFER);
+    ExpectFramebufferY210Pattern(0, 0, kY210Width, kY210Size, 0);
+
+    eglDestroyImageKHR(getEGLWindow()->getDisplay(), image);
+}
+
+// Test that a Y210 texture that was rendered to through its RGBA16 view can be sampled through
+// the same view afterwards, and that every texel survives the round trip.
+TEST_P(D3DTextureYUVTestES3, Y210TextureImageRenderThenSample)
+{
+    Microsoft::WRL::ComPtr<ID3D11Texture2D> d3d11Texture;
+    EGLImage image = EGL_NO_IMAGE_KHR;
+    GLTexture y210Texture;
+    CreateRenderableY210Image(kY210Size, &d3d11Texture, &image, y210Texture);
+    if (IsSkipped() || HasFatalFailure())
+    {
+        return;
+    }
+
+    GLFramebuffer y210Fbo;
+    AttachY210(&y210Fbo, y210Texture);
+    DrawY210Pattern();
+
+    GLTexture rgbTexture;
+    GLFramebuffer rgbFbo;
+    CreateTextureTarget(GL_RGBA16_EXT, &rgbTexture, &rgbFbo);
+
+    constexpr char kVS[] =
+        R"(precision highp float;
+        attribute vec4 position;
+
+        void main()
+        {
+            gl_Position = position;
+        })";
+
+    constexpr char kFS[] =
+        R"(precision highp float;
+        uniform sampler2D tex;
+
+        void main()
+        {
+            gl_FragColor = texture2D(tex, gl_FragCoord.xy / vec2(16.0, 32.0));
+        })";
+
+    ANGLE_GL_PROGRAM(program, kVS, kFS);
+    glUseProgram(program);
+    glActiveTexture(GL_TEXTURE0);
+    glBindTexture(GL_TEXTURE_2D, y210Texture);
+    glUniform1i(glGetUniformLocation(program, "tex"), 0);
+    glViewport(0, 0, kY210Width, kY210Size);
+    drawQuad(program, "position", 0.5f);
+    ASSERT_GL_NO_ERROR();
+
+    ExpectFramebufferY210Pattern(0, 0, kY210Width, kY210Size, 1);
+
+    eglDestroyImageKHR(getEGLWindow()->getDisplay(), image);
 }
 
 // Use this to select which configurations (e.g. which renderer, which GLES major version) these
@@ -3176,7 +4361,11 @@ TEST_P(D3DTextureYUVTestES3, Y210TextureImageNotRenderable)
 ANGLE_INSTANTIATE_TEST_ES2(D3DTextureTest);
 ANGLE_INSTANTIATE_TEST_ES3(D3DTextureClearTestES3);
 ANGLE_INSTANTIATE_TEST_ES3(D3DTextureYUVTestES3);
+ANGLE_INSTANTIATE_TEST(D3DTextureYUVTestES3NoSetData,
+                       ES3_D3D11().disable(Feature::SetDataFasterThanImageUpload));
 ANGLE_INSTANTIATE_TEST_ES3(D3DTextureTestES3);
+GTEST_ALLOW_UNINSTANTIATED_PARAMETERIZED_TEST(HardenedD3DTextureTestES3);
+ANGLE_INSTANTIATE_TEST(HardenedD3DTextureTestES3, ES3_D3D11());
 // D3D Debug device reports an error. http://anglebug.com/40096593
 // ANGLE_INSTANTIATE_TEST(D3DTextureTestMS, ES2_D3D11());
 GTEST_ALLOW_UNINSTANTIATED_PARAMETERIZED_TEST(D3DTextureTestMS);

@@ -815,7 +815,6 @@ void GL_APIENTRY GL_BlobCacheCallbacksANGLE(GLSETBLOBPROCANGLE set,
 
     if (ANGLE_LIKELY(context != nullptr))
     {
-        SCOPED_SHARE_CONTEXT_LOCK(context);
         bool isCallValid = context->skipValidation();
         if (!isCallValid)
         {
@@ -825,9 +824,10 @@ void GL_APIENTRY GL_BlobCacheCallbacksANGLE(GLSETBLOBPROCANGLE set,
                 const uint32_t errorCount = context->getPushedErrorCount();
 #endif
                 isCallValid = ValidateBlobCacheCallbacksANGLE(
-                    context, angle::EntryPoint::GLBlobCacheCallbacksANGLE, set, get, userParam);
+                    context->getPrivateState(), context->getMutableErrorSetForValidation(),
+                    angle::EntryPoint::GLBlobCacheCallbacksANGLE, set, get, userParam);
 #if defined(ANGLE_ENABLE_ASSERTS)
-                ASSERT(context->getPushedErrorCount() - errorCount == (isCallValid ? 0 : 1));
+                ASSERT(isCallValid || context->getPushedErrorCount() != errorCount);
 #endif
             }
             else
@@ -837,7 +837,9 @@ void GL_APIENTRY GL_BlobCacheCallbacksANGLE(GLSETBLOBPROCANGLE set,
         }
         if (ANGLE_LIKELY(isCallValid))
         {
-            context->blobCacheCallbacks(set, get, userParam);
+            ContextPrivateBlobCacheCallbacks(context->getMutablePrivateState(),
+                                             context->getMutablePrivateStateCache(), set, get,
+                                             userParam);
         }
         ANGLE_CAPTURE_GL(BlobCacheCallbacksANGLE, isCallValid, context, set, get, userParam);
     }
@@ -5888,6 +5890,63 @@ void GL_APIENTRY GL_TexStorage2DMultisampleANGLE(GLenum target,
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
 
+void GL_APIENTRY GL_TexStorage3DMultisampleANGLE(GLenum target,
+                                                 GLsizei samples,
+                                                 GLenum internalformat,
+                                                 GLsizei width,
+                                                 GLsizei height,
+                                                 GLsizei depth,
+                                                 GLboolean fixedsamplelocations)
+{
+    ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
+    Context *context = GetValidGlobalContext();
+    EVENT(context, GLTexStorage3DMultisampleANGLE,
+          "context = %d, target = %s, samples = %d, internalformat = %s, width = %d, height = %d, "
+          "depth = %d, fixedsamplelocations = %s",
+          CID(context), GLenumToString(GLESEnum::AllEnums, target), samples,
+          GLenumToString(GLESEnum::AllEnums, internalformat), width, height, depth,
+          GLbooleanToString(fixedsamplelocations));
+
+    if (ANGLE_LIKELY(context != nullptr))
+    {
+        TextureType targetPacked = PackParam<TextureType>(target);
+        SCOPED_SHARE_CONTEXT_LOCK(context);
+        bool isCallValid = context->skipValidation();
+        if (!isCallValid)
+        {
+            if (ANGLE_LIKELY(context->getExtensions().textureMultisampleANGLE))
+            {
+#if defined(ANGLE_ENABLE_ASSERTS)
+                const uint32_t errorCount = context->getPushedErrorCount();
+#endif
+                isCallValid = ValidateTexStorage3DMultisampleANGLE(
+                    context, angle::EntryPoint::GLTexStorage3DMultisampleANGLE, targetPacked,
+                    samples, internalformat, width, height, depth, fixedsamplelocations);
+#if defined(ANGLE_ENABLE_ASSERTS)
+                ASSERT(context->getPushedErrorCount() - errorCount == (isCallValid ? 0 : 1));
+#endif
+            }
+            else
+            {
+                RecordVersionErrorESEXT(context, angle::EntryPoint::GLTexStorage3DMultisampleANGLE);
+            }
+        }
+        if (ANGLE_LIKELY(isCallValid))
+        {
+            context->texStorage3DMultisample(targetPacked, samples, internalformat, width, height,
+                                             depth, fixedsamplelocations);
+        }
+        ANGLE_CAPTURE_GL(TexStorage3DMultisampleANGLE, isCallValid, context, targetPacked, samples,
+                         internalformat, width, height, depth, fixedsamplelocations);
+    }
+    else
+    {
+        GenerateContextLostErrorOnCurrentGlobalContext(
+            angle::EntryPoint::GLTexStorage3DMultisampleANGLE);
+    }
+    ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
+}
+
 void GL_APIENTRY GL_GetMultisamplefvANGLE(GLenum pname, GLuint index, GLfloat *val)
 {
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
@@ -6529,8 +6588,10 @@ void GL_APIENTRY GL_EGLImageTargetTexStorageEXT(GLenum target,
 
     if (ANGLE_LIKELY(context != nullptr))
     {
-        egl::ImageID imagePacked = PackParam<egl::ImageID>(image);
-        SCOPED_EGL_IMAGE_SHARE_CONTEXT_LOCK(context, imagePacked);
+        egl::ImageID imagePacked           = PackParam<egl::ImageID>(image);
+        egl::ScopedImageRef imagePackedRef = context->getDisplay()->getImageRef(imagePacked);
+        egl::Image *imagePackedObject      = imagePackedRef.get();
+        SCOPED_EGL_IMAGE_SHARE_CONTEXT_LOCK(context, imagePackedObject);
         bool isCallValid = context->skipValidation();
         if (!isCallValid)
         {
@@ -6540,8 +6601,8 @@ void GL_APIENTRY GL_EGLImageTargetTexStorageEXT(GLenum target,
                 const uint32_t errorCount = context->getPushedErrorCount();
 #endif
                 isCallValid = ValidateEGLImageTargetTexStorageEXT(
-                    context, angle::EntryPoint::GLEGLImageTargetTexStorageEXT, target, imagePacked,
-                    attrib_list);
+                    context, angle::EntryPoint::GLEGLImageTargetTexStorageEXT, target,
+                    imagePackedObject, attrib_list);
 #if defined(ANGLE_ENABLE_ASSERTS)
                 ASSERT(context->getPushedErrorCount() - errorCount == (isCallValid ? 0 : 1));
 #endif
@@ -6553,7 +6614,7 @@ void GL_APIENTRY GL_EGLImageTargetTexStorageEXT(GLenum target,
         }
         if (ANGLE_LIKELY(isCallValid))
         {
-            context->eGLImageTargetTexStorage(target, imagePacked, attrib_list);
+            context->eGLImageTargetTexStorage(target, imagePackedObject, attrib_list);
         }
         ANGLE_CAPTURE_GL(EGLImageTargetTexStorageEXT, isCallValid, context, target, imagePacked,
                          attrib_list);
@@ -15452,8 +15513,10 @@ void GL_APIENTRY GL_EGLImageTargetRenderbufferStorageOES(GLenum target, GLeglIma
 
     if (ANGLE_LIKELY(context != nullptr))
     {
-        egl::ImageID imagePacked = PackParam<egl::ImageID>(image);
-        SCOPED_EGL_IMAGE_SHARE_CONTEXT_LOCK(context, imagePacked);
+        egl::ImageID imagePacked           = PackParam<egl::ImageID>(image);
+        egl::ScopedImageRef imagePackedRef = context->getDisplay()->getImageRef(imagePacked);
+        egl::Image *imagePackedObject      = imagePackedRef.get();
+        SCOPED_EGL_IMAGE_SHARE_CONTEXT_LOCK(context, imagePackedObject);
         bool isCallValid = context->skipValidation();
         if (!isCallValid)
         {
@@ -15464,7 +15527,7 @@ void GL_APIENTRY GL_EGLImageTargetRenderbufferStorageOES(GLenum target, GLeglIma
 #endif
                 isCallValid = ValidateEGLImageTargetRenderbufferStorageOES(
                     context, angle::EntryPoint::GLEGLImageTargetRenderbufferStorageOES, target,
-                    imagePacked);
+                    imagePackedObject);
 #if defined(ANGLE_ENABLE_ASSERTS)
                 ASSERT(context->getPushedErrorCount() - errorCount == (isCallValid ? 0 : 1));
 #endif
@@ -15477,7 +15540,7 @@ void GL_APIENTRY GL_EGLImageTargetRenderbufferStorageOES(GLenum target, GLeglIma
         }
         if (ANGLE_LIKELY(isCallValid))
         {
-            context->eGLImageTargetRenderbufferStorage(target, imagePacked);
+            context->eGLImageTargetRenderbufferStorage(target, imagePackedObject);
         }
         ANGLE_CAPTURE_GL(EGLImageTargetRenderbufferStorageOES, isCallValid, context, target,
                          imagePacked);
@@ -15500,9 +15563,11 @@ void GL_APIENTRY GL_EGLImageTargetTexture2DOES(GLenum target, GLeglImageOES imag
 
     if (ANGLE_LIKELY(context != nullptr))
     {
-        TextureType targetPacked = PackParam<TextureType>(target);
-        egl::ImageID imagePacked = PackParam<egl::ImageID>(image);
-        SCOPED_EGL_IMAGE_SHARE_CONTEXT_LOCK(context, imagePacked);
+        TextureType targetPacked           = PackParam<TextureType>(target);
+        egl::ImageID imagePacked           = PackParam<egl::ImageID>(image);
+        egl::ScopedImageRef imagePackedRef = context->getDisplay()->getImageRef(imagePacked);
+        egl::Image *imagePackedObject      = imagePackedRef.get();
+        SCOPED_EGL_IMAGE_SHARE_CONTEXT_LOCK(context, imagePackedObject);
         bool isCallValid = context->skipValidation();
         if (!isCallValid)
         {
@@ -15514,7 +15579,7 @@ void GL_APIENTRY GL_EGLImageTargetTexture2DOES(GLenum target, GLeglImageOES imag
 #endif
                 isCallValid = ValidateEGLImageTargetTexture2DOES(
                     context, angle::EntryPoint::GLEGLImageTargetTexture2DOES, targetPacked,
-                    imagePacked);
+                    imagePackedObject);
 #if defined(ANGLE_ENABLE_ASSERTS)
                 ASSERT(context->getPushedErrorCount() - errorCount == (isCallValid ? 0 : 1));
 #endif
@@ -15526,7 +15591,7 @@ void GL_APIENTRY GL_EGLImageTargetTexture2DOES(GLenum target, GLeglImageOES imag
         }
         if (ANGLE_LIKELY(isCallValid))
         {
-            context->eGLImageTargetTexture2D(targetPacked, imagePacked);
+            context->eGLImageTargetTexture2D(targetPacked, imagePackedObject);
         }
         ANGLE_CAPTURE_GL(EGLImageTargetTexture2DOES, isCallValid, context, targetPacked,
                          imagePacked);

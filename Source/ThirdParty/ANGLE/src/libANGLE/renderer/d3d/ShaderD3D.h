@@ -61,6 +61,7 @@ struct CompiledShaderStateD3D : angle::NonCopyable
     // using dot (.) operator.
     unsigned int getUniformRegister(const std::string &uniformName) const;
 
+    bool hasUniformBlock(const std::string &blockName) const;
     unsigned int getUniformBlockRegister(const std::string &blockName) const;
     bool shouldUniformBlockUseStructuredBuffer(const std::string &blockName) const;
     bool useImage2DFunction(const std::string &functionName) const;

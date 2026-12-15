@@ -85,7 +85,7 @@
     /* GL_EXT_EGL_image_array */                                                                   \
     /* GL_EXT_EGL_image_external_wrap_modes */                                                     \
     /* GL_EXT_EGL_image_storage */                                                                 \
-    void eGLImageTargetTexStorage(GLenum target, egl::ImageID imagePacked,                         \
+    void eGLImageTargetTexStorage(GLenum target, egl::Image *imagePacked,                          \
                                   const GLint *attrib_list);                                       \
     /* GL_EXT_EGL_image_storage_compression */                                                     \
     /* GL_EXT_YUV_target */                                                                        \
@@ -298,8 +298,8 @@
     /* GL_NV_robustness_video_memory_purge */                                                      \
     /* GL_NV_shader_noperspective_interpolation */                                                 \
     /* GL_OES_EGL_image */                                                                         \
-    void eGLImageTargetRenderbufferStorage(GLenum target, egl::ImageID imagePacked);               \
-    void eGLImageTargetTexture2D(TextureType targetPacked, egl::ImageID imagePacked);              \
+    void eGLImageTargetRenderbufferStorage(GLenum target, egl::Image *imagePacked);                \
+    void eGLImageTargetTexture2D(TextureType targetPacked, egl::Image *imagePacked);               \
     /* GL_OES_EGL_image_external */                                                                \
     /* GL_OES_EGL_image_external_essl3 */                                                          \
     /* GL_OES_EGL_sync */                                                                          \
@@ -391,8 +391,6 @@
         const GLuint *baseInstances, GLsizei drawcount);                                           \
     /* GL_ANGLE_base_vertex_base_instance_shader_builtin */                                        \
     /* GL_ANGLE_blob_cache */                                                                      \
-    void blobCacheCallbacks(GLSETBLOBPROCANGLE set, GLGETBLOBPROCANGLE get,                        \
-                            const void *userParam);                                                \
     /* GL_ANGLE_client_arrays */                                                                   \
     /* GL_ANGLE_clip_cull_distance */                                                              \
     /* GL_ANGLE_compressed_texture_etc */                                                          \

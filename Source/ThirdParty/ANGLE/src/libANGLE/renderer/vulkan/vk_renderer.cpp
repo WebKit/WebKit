@@ -24,6 +24,7 @@
 #include "anglebase/no_destructor.h"
 #include "common/debug.h"
 #include "common/platform.h"
+#include "common/span.h"
 #include "common/system_utils.h"
 #include "common/vulkan/libvulkan_loader.h"
 #include "common/vulkan/vulkan_icd.h"
@@ -343,8 +344,6 @@ constexpr const char *kSkippedMessages[] = {
     "VUID-vkCmdDrawIndexed-None-09003",
     // https://anglebug.com/42266764
     "VUID-VkDescriptorImageInfo-imageView-07796",
-    // https://issuetracker.google.com/303441816
-    "VUID-VkRenderPassBeginInfo-renderPass-00904",
     // https://anglebug.com/573315711
     "VUID-VkRenderPassCreateInfo2-None-10916",
     // http://anglebug.com/42266888
@@ -1263,20 +1262,12 @@ class CacheDataHeader
         mChunkCRC = chunkCRC;
     }
 
-    void getData(uint32_t *versionOut,
-                 uint32_t *compressedDataCRCOut,
-                 uint32_t *cacheDataSizeOut,
-                 size_t *numChunksOut,
-                 size_t *chunkIndexOut,
-                 uint32_t *chunkCRCOut) const
-    {
-        *versionOut           = mVersion;
-        *compressedDataCRCOut = mCompressedDataCRC;
-        *cacheDataSizeOut     = mCacheDataSize;
-        *numChunksOut         = static_cast<size_t>(mNumChunks);
-        *chunkIndexOut        = static_cast<size_t>(mChunkIndex);
-        *chunkCRCOut          = mChunkCRC;
-    }
+    uint32_t getVersion() const { return mVersion; }
+    uint32_t getCompressedDataCRC() const { return mCompressedDataCRC; }
+    uint32_t getCacheDataSize() const { return mCacheDataSize; }
+    size_t getNumChunks() const { return mNumChunks; }
+    size_t getChunkIndex() const { return mChunkIndex; }
+    uint32_t getChunkCRC() const { return mChunkCRC; }
 
   private:
     // For pipeline cache, the values stored in key data has the following order:
@@ -1299,30 +1290,6 @@ class CacheDataHeader
 };
 
 ANGLE_DISABLE_STRUCT_PADDING_WARNINGS
-
-// Pack header data for the pipeline cache key data.
-void PackHeaderDataForPipelineCache(uint32_t compressedDataCRC,
-                                    uint32_t cacheDataSize,
-                                    size_t numChunks,
-                                    size_t chunkIndex,
-                                    uint32_t chunkCRC,
-                                    CacheDataHeader *dataOut)
-{
-    dataOut->setData(compressedDataCRC, cacheDataSize, numChunks, chunkIndex, chunkCRC);
-}
-
-// Unpack header data from the pipeline cache key data.
-void UnpackHeaderDataForPipelineCache(CacheDataHeader *data,
-                                      uint32_t *versionOut,
-                                      uint32_t *compressedDataCRCOut,
-                                      uint32_t *cacheDataSizeOut,
-                                      size_t *numChunksOut,
-                                      size_t *chunkIndexOut,
-                                      uint32_t *chunkCRCOut)
-{
-    data->getData(versionOut, compressedDataCRCOut, cacheDataSizeOut, numChunksOut, chunkIndexOut,
-                  chunkCRCOut);
-}
 
 void ComputePipelineCacheVkChunkKey(const VkPhysicalDeviceProperties &physicalDeviceProperties,
                                     const size_t slotIndex,
@@ -1565,9 +1532,9 @@ size_t StorePipelineCacheVkChunks(vk::GlobalOps *globalOps,
             --chunkIndex;
             const PipelineCacheVkChunkInfo &chunkInfo = chunkInfos[chunkIndex];
 
-            angle::BlobCacheValue value;
-            if (globalOps->getBlob(chunkInfo.cacheHash, &value) &&
-                value.size() == sizeof(CacheDataHeader) + chunkInfo.dataSize)
+            size_t blobSize = 0;
+            if (globalOps->getBlobSize(chunkInfo.cacheHash, &blobSize) &&
+                blobSize == sizeof(CacheDataHeader) + chunkInfo.dataSize)
             {
                 if (renderer->getFeatures().hasBlobCacheThatEvictsOldItemsFirst.enabled)
                 {
@@ -1625,8 +1592,8 @@ size_t StorePipelineCacheVkChunks(vk::GlobalOps *globalOps,
         // Add the header data, followed by the compressed data.
         ASSERT(cacheDataSize <= UINT32_MAX);
         CacheDataHeader headerData = {};
-        PackHeaderDataForPipelineCache(compressedDataCRC, static_cast<uint32_t>(cacheDataSize),
-                                       chunkInfos.size(), chunkIndex, chunkInfo.crc, &headerData);
+        headerData.setData(compressedDataCRC, static_cast<uint32_t>(cacheDataSize),
+                           chunkInfos.size(), chunkIndex, chunkInfo.crc);
         keyData.setSize(sizeof(CacheDataHeader) + chunkInfo.dataSize);
         memcpy(keyData.data(), &headerData, sizeof(CacheDataHeader));
         memcpy(keyData.data() + sizeof(CacheDataHeader), chunkInfo.data, chunkInfo.dataSize);
@@ -1734,25 +1701,19 @@ angle::Result GetAndDecompressPipelineCacheVk(vk::ErrorContext *context,
     }
 
     // Get the number of chunks and other values from the header for data validation.
-    uint32_t cacheVersion;
-    uint32_t compressedDataCRC;
-    uint32_t uncompressedCacheDataSize;
-    size_t numChunks;
-    size_t chunkIndex0;
-    uint32_t chunkCRC;
-
     CacheDataHeader headerData = {};
     memcpy(&headerData, keyData.data(), sizeof(CacheDataHeader));
-    UnpackHeaderDataForPipelineCache(&headerData, &cacheVersion, &compressedDataCRC,
-                                     &uncompressedCacheDataSize, &numChunks, &chunkIndex0,
-                                     &chunkCRC);
+    const uint32_t cacheVersion              = headerData.getVersion();
+    const uint32_t compressedDataCRC         = headerData.getCompressedDataCRC();
+    const uint32_t uncompressedCacheDataSize = headerData.getCacheDataSize();
+    const size_t numChunks                   = headerData.getNumChunks();
     if (cacheVersion == kPipelineCacheVersion)
     {
         // The data must not contain corruption.
-        if (chunkIndex0 != 0 || numChunks == 0 || uncompressedCacheDataSize == 0)
+        if (headerData.getChunkIndex() != 0 || numChunks == 0 || uncompressedCacheDataSize == 0)
         {
             FATAL() << "Unexpected values while unpacking chunk index 0: " << "cacheVersion = "
-                    << cacheVersion << ", chunkIndex = " << chunkIndex0
+                    << cacheVersion << ", chunkIndex = " << headerData.getChunkIndex()
                     << ", numChunks = " << numChunks
                     << ", uncompressedCacheDataSize = " << uncompressedCacheDataSize;
         }
@@ -1767,17 +1728,24 @@ angle::Result GetAndDecompressPipelineCacheVk(vk::ErrorContext *context,
 
     renderer->updatePipelineCacheChunkCount(numChunks);
 
-    size_t chunkSize      = keyData.size() - sizeof(CacheDataHeader);
-    size_t compressedSize = 0;
+    // Chunk 0 is the largest chunk: CompressAndStorePipelineCacheVk() splits the compressed data
+    // into chunks of ceil(compressedSize / numChunks) bytes, so only the last one can be smaller.
+    const size_t maxChunkSize = keyData.size() - sizeof(CacheDataHeader);
 
     uint32_t computedChunkCRC = kEnableCRCForPipelineCache ? angle::InitCRC32() : 0;
 
-    // Allocate enough memory.
-    angle::MemoryBuffer compressedData;
-    ANGLE_VK_CHECK(context, compressedData.resize(chunkSize * numChunks),
-                   VK_ERROR_INITIALIZATION_FAILED);
+    // As each chunk is fetched, inflate it into the decompressor's own output buffer instead of
+    // first concatenating the compressed chunks into an intermediate buffer.  finish() then moves
+    // that buffer into |uncompressedData| without copying.
+    angle::StreamingBlobDecompressor decompressor;
+    if (!decompressor.init(uncompressedCacheDataSize))
+    {
+        WARN() << "Failed to initialize pipeline cache decompressor for size "
+               << uncompressedCacheDataSize;
+        return angle::Result::Continue;
+    }
 
-    // To combine the parts of the pipelineCache data.
+    // Validate and stream-decompress each part of the pipelineCache data.
     for (size_t chunkIndex = 0; chunkIndex < numChunks; ++chunkIndex)
     {
         // Avoid processing 0 chunk again.
@@ -1796,47 +1764,43 @@ angle::Result GetAndDecompressPipelineCacheVk(vk::ErrorContext *context,
                 return angle::Result::Continue;
             }
 
-            // Validate the header values and ensure there is enough space to store.
-            uint32_t checkCacheVersion;
-            uint32_t checkCompressedDataCRC;
-            uint32_t checkUncompressedCacheDataSize;
-            size_t checkNumChunks;
-            size_t checkChunkIndex;
-
+            // Validate the header values and ensure the chunk is no larger than chunk 0.
             memcpy(&headerData, keyData.data(), sizeof(CacheDataHeader));
-            UnpackHeaderDataForPipelineCache(
-                &headerData, &checkCacheVersion, &checkCompressedDataCRC,
-                &checkUncompressedCacheDataSize, &checkNumChunks, &checkChunkIndex, &chunkCRC);
 
-            chunkSize = keyData.size() - sizeof(CacheDataHeader);
+            const size_t chunkSize = keyData.size() - sizeof(CacheDataHeader);
             bool isHeaderDataCorrupted =
-                (checkCacheVersion != cacheVersion) || (checkNumChunks != numChunks) ||
-                (checkUncompressedCacheDataSize != uncompressedCacheDataSize) ||
-                (checkCompressedDataCRC != compressedDataCRC) || (checkChunkIndex != chunkIndex) ||
-                (compressedData.size() < compressedSize + chunkSize);
+                (headerData.getVersion() != cacheVersion) ||
+                (headerData.getNumChunks() != numChunks) ||
+                (headerData.getCacheDataSize() != uncompressedCacheDataSize) ||
+                (headerData.getCompressedDataCRC() != compressedDataCRC) ||
+                (headerData.getChunkIndex() != chunkIndex) || (chunkSize > maxChunkSize);
             if (isHeaderDataCorrupted)
             {
                 WARN() << "Pipeline cache chunk header corrupted or old chunk: "
-                       << "checkCacheVersion = " << checkCacheVersion
+                       << "checkCacheVersion = " << headerData.getVersion()
                        << ", cacheVersion = " << cacheVersion
-                       << ", checkNumChunks = " << checkNumChunks << ", numChunks = " << numChunks
-                       << ", checkUncompressedCacheDataSize = " << checkUncompressedCacheDataSize
+                       << ", checkNumChunks = " << headerData.getNumChunks()
+                       << ", numChunks = " << numChunks
+                       << ", checkUncompressedCacheDataSize = " << headerData.getCacheDataSize()
                        << ", uncompressedCacheDataSize = " << uncompressedCacheDataSize
-                       << ", checkCompressedDataCRC = " << checkCompressedDataCRC
+                       << ", checkCompressedDataCRC = " << headerData.getCompressedDataCRC()
                        << ", compressedDataCRC = " << compressedDataCRC
-                       << ", checkChunkIndex = " << checkChunkIndex
-                       << ", chunkIndex = " << chunkIndex
-                       << ", compressedData.size() = " << compressedData.size()
-                       << ", (compressedSize + chunkSize) = " << (compressedSize + chunkSize);
+                       << ", checkChunkIndex = " << headerData.getChunkIndex()
+                       << ", chunkIndex = " << chunkIndex << ", maxChunkSize = " << maxChunkSize
+                       << ", chunkSize = " << chunkSize;
                 return angle::Result::Continue;
             }
         }
 
+        const angle::Span<const uint8_t> chunkData =
+            angle::Span(keyData).subspan(sizeof(CacheDataHeader));
+
         // CRC of the chunk should match the values in the header.
         if (kEnableCRCForPipelineCache)
         {
-            computedChunkCRC = angle::UpdateCRC32(
-                computedChunkCRC, keyData.data() + sizeof(CacheDataHeader), chunkSize);
+            const uint32_t chunkCRC = headerData.getChunkCRC();
+            computedChunkCRC =
+                angle::UpdateCRC32(computedChunkCRC, chunkData.data(), chunkData.size());
             if (computedChunkCRC != chunkCRC)
             {
                 if (chunkCRC == 0)
@@ -1863,9 +1827,15 @@ angle::Result GetAndDecompressPipelineCacheVk(vk::ErrorContext *context,
             }
         }
 
-        memcpy(compressedData.data() + compressedSize, keyData.data() + sizeof(CacheDataHeader),
-               chunkSize);
-        compressedSize += chunkSize;
+        if (!decompressor.decompressChunk(chunkData))
+        {
+            // Undecodable data means a stale or corrupt cache entry.  The pipeline cache is only
+            // an optimization and is rewritten on the next sync, so treat this as a cache miss
+            // rather than a device error.
+            WARN() << "Failed to decompress pipeline cache chunk " << chunkIndex << " of "
+                   << numChunks;
+            return angle::Result::Continue;
+        }
     }
 
     // CRC for compressed data and size for decompressed data should match the values in the header.
@@ -1879,10 +1849,11 @@ angle::Result GetAndDecompressPipelineCacheVk(vk::ErrorContext *context,
         ASSERT(computedCompressedDataCRC == compressedDataCRC);
     }
 
-    ANGLE_VK_CHECK(context,
-                   angle::DecompressBlob(compressedData.data(), compressedSize,
-                                         uncompressedCacheDataSize, uncompressedData),
-                   VK_ERROR_INITIALIZATION_FAILED);
+    if (!decompressor.finish(uncompressedData))
+    {
+        WARN() << "Failed to finish decompressing pipeline cache data";
+        return angle::Result::Continue;
+    }
 
     if (uncompressedData->size() != uncompressedCacheDataSize)
     {
@@ -2968,6 +2939,11 @@ angle::Result Renderer::initialize(vk::ErrorContext *context,
     mPlaceHolderDescriptorSetLayout = vk::DescriptorSetLayoutPtr::MakeShared(context->getDevice());
     ANGLE_VK_TRY(context, mPlaceHolderDescriptorSetLayout->init(context->getDevice(), createInfo));
     ASSERT(mPlaceHolderDescriptorSetLayout->valid());
+
+    if (mFeatures.preferPipelineBinaries.enabled)
+    {
+        ANGLE_TRY(mPipelineBinariesCache.init(context));
+    }
 
     return angle::Result::Continue;
 }
@@ -5227,7 +5203,8 @@ angle::Result Renderer::createDeviceAndQueue(vk::ErrorContext *context,
     mMemoryAllocationTracker.onDeviceInit();
 
     // Synchronize the Vulkan pipeline cache to the blob cache every frame
-    if (mFeatures.syncPipelineCacheToBlobCacheEveryFrame.enabled)
+    if (mFeatures.syncPipelineCacheToBlobCacheEveryFrame.enabled &&
+        !mFeatures.preferPipelineBinaries.enabled)
     {
         mPipelineCacheVkUpdateTimeout = 1;
     }
@@ -7094,6 +7071,22 @@ void Renderer::initFeatures(const vk::ExtensionNameList &deviceExtensionNames,
                             mFeatures.supportsPipelineBinary.enabled &&
                                 mFeatures.allowPipelineBinariesForTesting.enabled);
 
+    // A pipeline linked from graphics pipeline libraries is created from the libraries, which are
+    // themselves created from stored binaries.  Whether the linked pipeline's own binaries are
+    // worth storing too varies by vendor:
+    //
+    // - Some drivers give no binaries for linked pipelines.
+    // - Some give a linked pipeline the key of the shaders library it links, so its lookup finds
+    //   the library's entry, and reads it a second time.
+    // - Some give every linked pipeline the same placeholder key.
+    // - Qualcomm does much of its compiling when linking, and gives linked pipelines binaries of
+    //   their own.  Creating a linked pipeline without them is far slower than with them.
+    //
+    // So only on Qualcomm are linked pipelines looked up and stored.  Elsewhere they are linked
+    // from the libraries directly.
+    ANGLE_FEATURE_CONDITION(&mFeatures, cachePipelineBinariesForLinkedPipelines,
+                            isQualcommProprietary);
+
     // To avoid memory bloating due to using pipeline caches per program, the pipeline cache in the
     // renderer can be used.
     // Also explicitly prefer the global cache (otherwise, it will be used implicitly):
@@ -7141,6 +7134,8 @@ void Renderer::initFeatures(const vk::ExtensionNameList &deviceExtensionNames,
     //   each program is individually retrieved and stored in the blob cache already.
     // - VK_EXT_graphics_pipeline_library is supported, but monolithic pipelines are still
     //   preferred, and the cost of syncing the large cache is acceptable.
+    // - preferPipelineBinaries is not enabled.  With it, each pipeline's binaries are stored in the
+    //   blob cache under its own key, so syncing a large monolithic blob is redundant.
     //
     // Otherwise global pipeline cache is recreated on every run.
     const bool canSyncLargeMonolithicCache =
@@ -7149,6 +7144,7 @@ void Renderer::initFeatures(const vk::ExtensionNameList &deviceExtensionNames,
         (!IsAndroid() || mFeatures.enableAsyncPipelineCacheCompression.enabled);
     ANGLE_FEATURE_CONDITION(&mFeatures, syncGlobalPipelineCacheToBlobCache,
                             !mFeatures.skipPipelineCacheSerialization.enabled &&
+                                !mFeatures.preferPipelineBinaries.enabled &&
                                 (!allowProgramPipelineCache() || canSyncLargeMonolithicCache));
 
     // Enable the feature on Samsung by default, because it has big blob cache.
@@ -7656,7 +7652,8 @@ angle::Result Renderer::initPipelineCache(vk::ErrorContext *context,
                                           bool *success)
 {
     angle::MemoryBuffer initialData;
-    if (!mFeatures.disablePipelineCacheLoadForTesting.enabled)
+    if (!mFeatures.disablePipelineCacheLoadForTesting.enabled &&
+        !mFeatures.preferPipelineBinaries.enabled)
     {
         ANGLE_TRY(GetAndDecompressPipelineCacheVk(context, mGlobalOps, &initialData, success));
     }
@@ -7733,7 +7730,7 @@ angle::Result Renderer::getPipelineCache(vk::ErrorContext *context,
             ? &mPipelineCacheMutex
             : nullptr;
 
-    pipelineCacheOut->init(&mPipelineCache, pipelineCacheMutex);
+    pipelineCacheOut->init(&mPipelineCache, &mPipelineBinariesCache, pipelineCacheMutex);
     return angle::Result::Continue;
 }
 
@@ -7824,7 +7821,7 @@ angle::Result Renderer::getLockedPipelineCacheDataIfNew(vk::ErrorContext *contex
     mPipelineCacheMutex.assertLocked();
 
     vk::PipelineCacheAccess globalCache;
-    globalCache.init(&mPipelineCache, nullptr);
+    globalCache.init(&mPipelineCache, &mPipelineBinariesCache, nullptr);
 
     ANGLE_VK_TRY(context, globalCache.getCacheData(context, pipelineCacheSizeOut, nullptr));
 
@@ -8602,26 +8599,55 @@ const char *Renderer::GetVulkanObjectTypeName(VkObjectType type)
     return GetVkObjectTypeName(type);
 }
 
+// class MemoryPoolArray implementation
+void MemoryPoolArray::destroy(const Allocator &allocator)
+{
+    std::unique_lock<angle::SimpleMutex> lock(mMutex);
+    mInitializedMask.store(0, std::memory_order_relaxed);
+    for (Pool &pool : mPools)
+    {
+        pool.destroy(allocator);
+    }
+}
+
+VkResult MemoryPoolArray::getPool(const Allocator &allocator,
+                                  uint32_t memoryTypeIndex,
+                                  size_t maxBlockCount,
+                                  VkDeviceSize blockSize,
+                                  VmaPool *poolOut)
+{
+    ASSERT(memoryTypeIndex < VK_MAX_MEMORY_TYPES);
+    const uint32_t memoryTypeBit = angle::Bit<uint32_t>(memoryTypeIndex);
+
+    // Fast path: once initialized, the pool handle is immutable until destroy().
+    if (ANGLE_LIKELY((mInitializedMask.load(std::memory_order_acquire) & memoryTypeBit) != 0))
+    {
+        ASSERT(mPools[memoryTypeIndex].valid());
+        *poolOut = mPools[memoryTypeIndex].getHandle();
+        return VK_SUCCESS;
+    }
+
+    std::unique_lock<angle::SimpleMutex> lock(mMutex);
+    Pool &pool = mPools[memoryTypeIndex];
+    if (!pool.valid())
+    {
+        VK_RESULT_TRY(pool.init(allocator, memoryTypeIndex, maxBlockCount, blockSize));
+        mInitializedMask.fetch_or(memoryTypeBit, std::memory_order_release);
+    }
+
+    *poolOut = pool.getHandle();
+    return VK_SUCCESS;
+}
+
+// class ImageMemorySuballocator implementation
 ImageMemorySuballocator::ImageMemorySuballocator() {}
 ImageMemorySuballocator::~ImageMemorySuballocator() {}
 
 void ImageMemorySuballocator::destroy(Renderer *renderer)
 {
     const Allocator &allocator = renderer->getAllocator();
-    for (auto &pool : mInitMemoryPools)
-    {
-        if (pool.valid())
-        {
-            pool.destroy(allocator);
-        }
-    }
-    for (auto &pool : mDefaultMemoryPools)
-    {
-        if (pool.valid())
-        {
-            pool.destroy(allocator);
-        }
-    }
+    mInitMemoryPools.destroy(allocator);
+    mDefaultMemoryPools.destroy(allocator);
 }
 
 VkResult ImageMemorySuballocator::allocateAndBindMemory(
@@ -8690,14 +8716,14 @@ VkResult ImageMemorySuballocator::allocateAndBindMemory(
         // Try allocating on the initial pools that would allocate a smaller block size (unless the
         // allocation is too large for it). If the allocation was unsuccessful, retry on the default
         // pools with the default block size.
-        Pool *selectedPool;
+        VmaPool selectedPool = VK_NULL_HANDLE;
         if (memoryRequirements->size <= getInitialPoolBlockSize(renderer, poolMemoryTypeIndex))
         {
             VK_RESULT_TRY(getInitMemoryPool(renderer, poolMemoryTypeIndex, &selectedPool));
-            ASSERT(selectedPool != nullptr);
+            ASSERT(selectedPool != VK_NULL_HANDLE);
             result = vma::AllocateAndBindMemoryForImageFromPool(
-                allocator.getHandle(), &image->mHandle, selectedPool->getHandle(),
-                &allocationOut->mHandle, memoryTypeIndexOut, sizeOut);
+                allocator.getHandle(), &image->mHandle, selectedPool, &allocationOut->mHandle,
+                memoryTypeIndexOut, sizeOut);
         }
         else
         {
@@ -8707,10 +8733,10 @@ VkResult ImageMemorySuballocator::allocateAndBindMemory(
         if (result != VK_SUCCESS)
         {
             VK_RESULT_TRY(getDefaultMemoryPool(renderer, poolMemoryTypeIndex, &selectedPool));
-            ASSERT(selectedPool != nullptr);
+            ASSERT(selectedPool != VK_NULL_HANDLE);
             result = vma::AllocateAndBindMemoryForImageFromPool(
-                allocator.getHandle(), &image->mHandle, selectedPool->getHandle(),
-                &allocationOut->mHandle, memoryTypeIndexOut, sizeOut);
+                allocator.getHandle(), &image->mHandle, selectedPool, &allocationOut->mHandle,
+                memoryTypeIndexOut, sizeOut);
         }
 
         // In case allocation fails due to running out of device memory, but the device-local bit
@@ -8722,10 +8748,10 @@ VkResult ImageMemorySuballocator::allocateAndBindMemory(
                 allocator.getHandle(), imageCreateInfo, requiredFlags, requiredFlags,
                 memoryTypeBits, allocateDedicatedMemory, &poolMemoryTypeIndex));
             VK_RESULT_TRY(getDefaultMemoryPool(renderer, poolMemoryTypeIndex, &selectedPool));
-            ASSERT(selectedPool != nullptr);
+            ASSERT(selectedPool != VK_NULL_HANDLE);
             result = vma::AllocateAndBindMemoryForImageFromPool(
-                allocator.getHandle(), &image->mHandle, selectedPool->getHandle(),
-                &allocationOut->mHandle, memoryTypeIndexOut, sizeOut);
+                allocator.getHandle(), &image->mHandle, selectedPool, &allocationOut->mHandle,
+                memoryTypeIndexOut, sizeOut);
         }
     }
 
@@ -8769,40 +8795,21 @@ VkResult ImageMemorySuballocator::mapMemoryAndInitWithNonZeroValue(Renderer *ren
     return VK_SUCCESS;
 }
 
-VkResult ImageMemorySuballocator::getMemoryPoolImpl(
-    Renderer *renderer,
-    std::array<Pool, VK_MAX_MEMORY_TYPES> &poolGroup,
-    size_t maxBlockCount,
-    VkDeviceSize blockSize,
-    uint32_t poolMemoryTypeIndex,
-    Pool **poolOut)
-{
-    Pool &pool = poolGroup[poolMemoryTypeIndex];
-    if (!pool.valid())
-    {
-        VK_RESULT_TRY(
-            pool.init(renderer->getAllocator(), poolMemoryTypeIndex, maxBlockCount, blockSize));
-    }
-
-    *poolOut = &pool;
-    return VK_SUCCESS;
-}
-
 VkResult ImageMemorySuballocator::getInitMemoryPool(Renderer *renderer,
                                                     uint32_t poolMemoryTypeIndex,
-                                                    Pool **poolOut)
+                                                    VmaPool *poolOut)
 {
-    return getMemoryPoolImpl(renderer, mInitMemoryPools, 1,
-                             getInitialPoolBlockSize(renderer, poolMemoryTypeIndex),
-                             poolMemoryTypeIndex, poolOut);
+    return mInitMemoryPools.getPool(renderer->getAllocator(), poolMemoryTypeIndex, 1,
+                                    getInitialPoolBlockSize(renderer, poolMemoryTypeIndex),
+                                    poolOut);
 }
 
 VkResult ImageMemorySuballocator::getDefaultMemoryPool(Renderer *renderer,
                                                        uint32_t poolMemoryTypeIndex,
-                                                       Pool **poolOut)
+                                                       VmaPool *poolOut)
 {
-    return getMemoryPoolImpl(renderer, mDefaultMemoryPools, SIZE_MAX,
-                             getDefaultPoolBlockSize(renderer), poolMemoryTypeIndex, poolOut);
+    return mDefaultMemoryPools.getPool(renderer->getAllocator(), poolMemoryTypeIndex, SIZE_MAX,
+                                       getDefaultPoolBlockSize(renderer), poolOut);
 }
 
 bool ImageMemorySuballocator::needsDedicatedMemory(Renderer *renderer, VkDeviceSize size) const

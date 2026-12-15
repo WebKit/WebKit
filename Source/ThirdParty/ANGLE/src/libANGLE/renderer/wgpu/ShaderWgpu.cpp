@@ -13,6 +13,7 @@
 #include "libANGLE/Context.h"
 #include "libANGLE/renderer/ContextImpl.h"
 #include "libANGLE/trace.h"
+#include "platform/autogen/FrontendFeatures_autogen.h"
 
 namespace rx
 {

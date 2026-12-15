@@ -145,6 +145,9 @@
 42266214 MAC APPLE WGPU : dEQP-GLES2.functional.texture.mipmap.2d.projected.linear_nearest_repeat = FAIL
 42266214 MAC APPLE WGPU : dEQP-GLES2.functional.texture.mipmap.2d.projected.nearest_linear_repeat = FAIL
 42266214 MAC APPLE WGPU : dEQP-GLES2.functional.texture.mipmap.2d.projected.nearest_nearest_mirror = FAIL
+42266214 MAC APPLE WGPU : dEQP-GLES2.functional.texture.mipmap.cube.projected.linear_linear = FAIL
+42266214 MAC APPLE WGPU : dEQP-GLES2.functional.texture.mipmap.cube.projected.linear_nearest = FAIL
+42266214 MAC APPLE WGPU : dEQP-GLES2.functional.texture.mipmap.cube.projected.nearest_linear = FAIL
 
 // D3D11 AMD already covered by Line 148
 42261921 D3D11 INTEL : dEQP-GLES2.functional.texture.mipmap.cube.basic.linear_nearest = FAIL
@@ -310,7 +313,6 @@
 42267100 WGPU : dEQP-GLES2.functional.attribute_location.bind_max_attributes.mat* = FAIL
 // Tests that fail because uniforms aren't yet implemented in the WGSL translator
 42267100 WGPU : dEQP-GLES2.functional.negative_api.shader.uniform* = FAIL
-42267100 WGPU : dEQP-GLES2.functional.state_query.shader.program_active_uniform_* = FAIL
 42267100 WGPU : dEQP-GLES2.functional.attribute_location.bind_aliasing.* = FAIL
 // These tests crash because redeclarations of gl_ variables as invariant are not yet supported in the WGSL translator.
 42267100 WGPU : dEQP-GLES2.functional.shaders.invariance.* = SKIP
@@ -326,7 +328,6 @@
 356399840 WGPU : dEQP-GLES2.functional.draw.* = FAIL
 356399840 WGPU : dEQP-GLES2.functional.fbo.completeness.renderable.texture.stencil.stencil_index8 = FAIL
 356399840 WGPU : dEQP-GLES2.functional.fbo.render.stencil.* = FAIL
-356399840 WGPU : dEQP-GLES2.functional.fbo.render.color.* = FAIL
 356399840 WGPU : dEQP-GLES2.functional.fbo.render.shared_colorbuffer.* = FAIL
 356399840 WGPU : dEQP-GLES2.functional.fbo.render.resize.*_stencil_index8 = FAIL
 356399840 WGPU : dEQP-GLES2.functional.fbo.render.recreate_*_stencil_index8 = FAIL
@@ -344,58 +345,65 @@
 356399840 WGPU : dEQP-GLES2.functional.rasterization.culling.*both_triangle* = FAIL
 356399840 WGPU : dEQP-GLES2.functional.rasterization.interpolation.*triangle_fan* = FAIL
 356399840 WGPU : dEQP-GLES2.functional.shaders.builtin_variable.depth_range* = FAIL
-356399840 WGPU : dEQP-GLES2.functional.shaders.builtin_variable.fragcoord_xyz = FAIL
+356399840 AST WGPU : dEQP-GLES2.functional.shaders.builtin_variable.fragcoord_xyz = FAIL
 356399840 AST WGPU : dEQP-GLES2.functional.shaders.builtin_variable.pointcoord = FAIL
 356399840 WGPU : dEQP-GLES2.functional.shaders.conversions.* = FAIL
-356399840 WGPU : dEQP-GLES2.functional.shaders.discard.* = FAIL
 356399840 WGPU : dEQP-GLES2.functional.shaders.fragdata.* = FAIL
 356399840 WGPU : dEQP-GLES2.functional.shaders.function.* = FAIL
 356399840 WGPU : dEQP-GLES2.functional.shaders.functions.array_arguments.* = FAIL
-356399840 WGPU : dEQP-GLES2.functional.shaders.functions.control_flow.* = FAIL
 356399840 WGPU : dEQP-GLES2.functional.shaders.functions.datatypes.* = FAIL
-356399840 WGPU : dEQP-GLES2.functional.shaders.functions.misc.* = FAIL
+356399840 AST WGPU : dEQP-GLES2.functional.shaders.functions.misc.* = FAIL
 356399840 WGPU : dEQP-GLES2.functional.shaders.functions.qualifiers.* = FAIL
 356399840 WGPU : dEQP-GLES2.functional.shaders.indexing.* = FAIL
 356399840 WGPU : dEQP-GLES2.functional.shaders.linkage.* = FAIL
 // This variation times out
 356399840 WGPU MAC AMD : dEQP-GLES2.functional.shaders.loops.for_constant_iterations.mixed_break_continue_* = SKIP
 356399840 WGPU : dEQP-GLES2.functional.shaders.loops.* = FAIL
-356399840 WGPU : dEQP-GLES2.functional.shaders.matrix.* = FAIL
+356399840 AST WGPU : dEQP-GLES2.functional.shaders.matrix.* = FAIL
 356399840 WGPU : dEQP-GLES2.functional.shaders.misc.compound_assignment.* = FAIL
 356399840 WGPU : dEQP-GLES2.functional.shaders.operator.* = FAIL
 356399840 WGPU : dEQP-GLES2.functional.shaders.qualification_order.parameters.valid.* = FAIL
-356399840 WGPU : dEQP-GLES2.functional.shaders.random.comparison_ops.* = FAIL
-356399840 WGPU : dEQP-GLES2.functional.shaders.random.conditionals.* = FAIL
-356399840 WGPU : dEQP-GLES2.functional.shaders.random.texture.vertex.* = FAIL
-356399840 WGPU : dEQP-GLES2.functional.shaders.random.all_features.* = FAIL
+356399840 AST WGPU : dEQP-GLES2.functional.shaders.random.comparison_ops.* = FAIL
+356399840 AST WGPU : dEQP-GLES2.functional.shaders.random.conditionals.* = FAIL
+356399840 AST WGPU : dEQP-GLES2.functional.shaders.random.texture.vertex.* = FAIL
+356399840 AST WGPU : dEQP-GLES2.functional.shaders.random.all_features.* = FAIL
 356399840 AST WGPU : dEQP-GLES2.functional.shaders.scoping.valid.* = FAIL
-356399840 WGPU : dEQP-GLES2.functional.shaders.struct.* = FAIL
-356399840 WGPU : dEQP-GLES2.functional.shaders.swizzles.* = FAIL
-356399840 WGPU : dEQP-GLES2.functional.shaders.texture_functions.vertex.* = FAIL
-356399840 WGPU : dEQP-GLES2.functional.state_query.shader.uniform_value_* = FAIL
+356399840 AST WGPU : dEQP-GLES2.functional.shaders.struct.* = FAIL
+42267100 IR WGPU : dEQP-GLES2.functional.shaders.struct.local.parameter_inout_* = FAIL
+42267100 IR WGPU : dEQP-GLES2.functional.shaders.struct.local.parameter_out_* = FAIL
+42267100 IR WGPU : dEQP-GLES2.functional.shaders.struct.uniform.sampler_array_* = FAIL
+42267100 IR WGPU : dEQP-GLES2.functional.shaders.struct.uniform.sampler_in_array_function_arg_* = FAIL
+356399840 AST WGPU : dEQP-GLES2.functional.shaders.texture_functions.vertex.* = FAIL
+// Luminance format doesn't work
+389145696 WGPU : dEQP-GLES2.functional.texture.filtering.cube.*_l8* = SKIP
+389145696 WGPU : dEQP-GLES2.functional.texture.filtering.2d.*_l8* = FAIL
+389145696 WGPU : dEQP-GLES2.functional.texture.wrap.*_l8* = FAIL
 // Unfortunately Intel and AMD GPUs on Mac fail texture filtering tests.
 389145696 WGPU MAC INTEL : dEQP-GLES2.functional.texture.filtering.2d.* = FAIL
 389145696 WGPU MAC AMD : dEQP-GLES2.functional.texture.filtering.2d.* = FAIL
+389145696 WGPU MAC INTEL : dEQP-GLES2.functional.texture.filtering.cube.* = FAIL
+389145696 WGPU MAC AMD : dEQP-GLES2.functional.texture.filtering.cube.* = FAIL
+389145696 WGPU MAC INTEL : dEQP-GLES2.functional.texture.vertex.* = FAIL
+389145696 WGPU MAC AMD : dEQP-GLES2.functional.texture.vertex.* = FAIL
 389145696 WGPU MAC AMD : dEQP-GLES2.functional.texture.mipmap.2d.* = SKIP
-// 2D filtering tests pass but cube textures do not work yet.
-389145696 WGPU : dEQP-GLES2.functional.texture.filtering.cube.* = SKIP
-// Except luminance format doesn't work
-389145696 WGPU : dEQP-GLES2.functional.texture.filtering.2d.*_l8* = FAIL
-389145696 WGPU : dEQP-GLES2.functional.texture.wrap.*_l8* = FAIL
-// Cube textures not yet supported
-389145696 WGPU : dEQP-GLES2.functional.texture.mipmap.cube.* = SKIP
+// Cube texture mipmap generation not yet supported
+389145696 WGPU : dEQP-GLES2.functional.texture.mipmap.cube.generate.* = SKIP
 // Mipmap generation not supported for luma textures
 389145696 WGPU : dEQP-GLES2.functional.texture.mipmap.2d.generate.a8* = SKIP
 389145696 WGPU : dEQP-GLES2.functional.texture.mipmap.2d.generate.l8* = SKIP
 389145696 WGPU : dEQP-GLES2.functional.texture.mipmap.2d.generate.la88* = SKIP
-389145696 WGPU : dEQP-GLES2.functional.texture.format.* = SKIP
-389145696 WGPU : dEQP-GLES2.functional.texture.size.* = SKIP
+// Alpha, luminance and luminance-alpha formats don't work
+389145696 WGPU : dEQP-GLES2.functional.texture.format.a8_* = SKIP
+389145696 WGPU : dEQP-GLES2.functional.texture.format.l8_* = SKIP
+389145696 WGPU : dEQP-GLES2.functional.texture.format.la88_* = SKIP
+389145696 WGPU : dEQP-GLES2.functional.texture.size.*_l8* = SKIP
 389145696 WGPU : dEQP-GLES2.functional.texture.specification.basic_copytex* = FAIL
 389145696 WGPU : dEQP-GLES2.functional.texture.specification.random_teximage2d.* = FAIL
 389145696 WGPU : dEQP-GLES2.functional.texture.specification.*.*a8* = FAIL
 389145696 WGPU : dEQP-GLES2.functional.texture.specification.*.*l8* = FAIL
-389145696 WGPU : dEQP-GLES2.functional.texture.completeness.* = SKIP
-389145696 WGPU : dEQP-GLES2.functional.texture.vertex.* = SKIP
+389145696 WGPU : dEQP-GLES2.functional.texture.completeness.*repeat* = SKIP
+389145696 WGPU : dEQP-GLES2.functional.texture.completeness.*npot_size_level_1* = SKIP
+389145696 WGPU : dEQP-GLES2.functional.texture.completeness.2d.npot_size = SKIP
 356399840 WGPU : dEQP-GLES2.functional.uniform_api.* = FAIL
 356399840 WGPU : dEQP-GLES2.functional.uniform_api.*.bool_* = FAIL
 356399840 WGPU : dEQP-GLES2.functional.uniform_api.value.*.render.* = FAIL
@@ -410,44 +418,8 @@
 349994211 IR PIXEL10 GLES : dEQP-GLES2.functional.shaders.random.* = SKIP
 
 // IR WGSL translator failures (not yet implemented)
-// Depth/stencil clear and depth test operations not yet implemented
-42267100 IR WGPU : dEQP-GLES2.functional.depth_stencil_clear.* = FAIL
-42267100 IR WGPU : dEQP-GLES2.functional.fragment_ops.depth.* = FAIL
-// gl_DepthRange driver uniforms not yet implemented
-42267100 IR WGPU : dEQP-GLES2.functional.depth_range.* = FAIL
-// Uniform bools and mixed-type math not yet implemented
-42267100 IR WGPU : dEQP-GLES2.functional.shaders.random.basic_expression.* = FAIL
-42267100 IR WGPU : dEQP-GLES2.functional.shaders.random.exponential.* = FAIL
-42267100 IR WGPU : dEQP-GLES2.functional.shaders.random.scalar_conversion.* = FAIL
-42267100 IR WGPU : dEQP-GLES2.functional.shaders.random.swizzle.* = FAIL
-42267100 IR WGPU : dEQP-GLES2.functional.shaders.random.trigonometric.* = FAIL
-42267100 IR WGPU : dEQP-GLES2.functional.shaders.random.vector_conversion.* = FAIL
-// Texture sampling not yet implemented
-42267100 IR WGPU : dEQP-GLES2.functional.fbo.render.color_clear.* = FAIL
-42267100 IR WGPU : dEQP-GLES2.functional.fbo.render.depth.* = FAIL
-42267100 IR WGPU : dEQP-GLES2.functional.fbo.render.recreate_colorbuffer.* = FAIL
-42267100 IR WGPU : dEQP-GLES2.functional.fbo.render.recreate_depthbuffer.* = FAIL
-42267100 IR WGPU : dEQP-GLES2.functional.fbo.render.repeated_clear.* = FAIL
-42267100 IR WGPU : dEQP-GLES2.functional.fbo.render.resize.* = FAIL
-42267100 IR WGPU : dEQP-GLES2.functional.fbo.render.shared_colorbuffer_clear.* = FAIL
-42267100 IR WGPU : dEQP-GLES2.functional.fbo.render.shared_depthbuffer.* = FAIL
-42267100 IR WGPU : dEQP-GLES2.functional.fbo.render.stencil_clear.* = FAIL
-42267100 IR WGPU : dEQP-GLES2.functional.fbo.render.texsubimage.* = FAIL
-42267100 IR WGPU : dEQP-GLES2.functional.texture.filtering.2d.linear_* = FAIL
-42267100 IR WGPU : dEQP-GLES2.functional.texture.filtering.2d.nearest_* = FAIL
-42267100 IR WGPU : dEQP-GLES2.functional.texture.mipmap.2d.affine.* = FAIL
-42267100 IR WGPU : dEQP-GLES2.functional.texture.mipmap.2d.basic.* = FAIL
-42267100 IR WGPU : dEQP-GLES2.functional.texture.mipmap.2d.bias.* = FAIL
-42267100 IR WGPU : dEQP-GLES2.functional.texture.mipmap.2d.generate.* = FAIL
-42267100 IR WGPU : dEQP-GLES2.functional.texture.mipmap.2d.projected.* = FAIL
-42267100 IR WGPU : dEQP-GLES2.functional.texture.specification.*.*rgb565* = FAIL
-42267100 IR WGPU : dEQP-GLES2.functional.texture.specification.*.*rgb888* = FAIL
-42267100 IR WGPU : dEQP-GLES2.functional.texture.specification.*.*rgba4444* = FAIL
-42267100 IR WGPU : dEQP-GLES2.functional.texture.specification.*.*rgba5551* = FAIL
-42267100 IR WGPU : dEQP-GLES2.functional.texture.wrap.* = FAIL
-42267100 IR WGPU : dEQP-GLES2.functional.texture.units.* = FAIL
-42267100 IR WGPU : dEQP-GLES2.functional.shaders.texture_functions.fragment.* = FAIL
-42267100 IR WGPU : dEQP-GLES2.functional.shaders.random.texture.fragment.* = FAIL
+// Matrix shader I/O not yet implemented
+42267100 IR WGPU : dEQP-GLES2.functional.shaders.matrix.*.dynamic_* = FAIL
 
 // Fail on the iOS simulator and on iOS devices.
 0 IOS : dEQP-GLES2.functional.shaders.indexing.tmp_array.float_const_write_dynamic_loop_read_fragment = SKIP

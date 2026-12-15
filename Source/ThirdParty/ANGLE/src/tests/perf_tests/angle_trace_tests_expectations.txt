@@ -165,6 +165,7 @@
 444333530 LINUX INTEL VULKAN : odin_valhalla_rising = SKIP
 445419190 LINUX INTEL VULKAN : lineage_2m = SKIP
 448468885 LINUX INTEL VULKAN : raising_a_goblin = SKIP
+591574122 LINUX INTEL VULKAN : ensemble_stars_music = SKIP
 
 42265065 WIN INTEL : cod_mobile = SKIP
 42264813 WIN INTEL : sakura_school_simulator = SKIP

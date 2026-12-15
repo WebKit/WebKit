@@ -351,7 +351,7 @@ angle::Result UpdateFullTexturesDescriptorSet(vk::ErrorContext *context,
 void UpdateBufferWithSharedCacheKey(const gl::OffsetBindingPointer<gl::Buffer> &bufferBinding,
                                     const vk::SharedDescriptorSetCacheKey &sharedCacheKey)
 {
-    if (bufferBinding.get() != nullptr)
+    if (bufferBinding.get() != nullptr && vk::GetImpl(bufferBinding.get())->isBufferValid())
     {
         // For simplicity, we do not check if uniform is active or duplicate. The worst case is
         // we unnecessarily delete the cache entry when buffer bound to inactive uniform is
@@ -644,6 +644,8 @@ angle::Result ProgramInfo::initProgram(vk::ErrorContext *context,
     gl::ShaderMap<angle::spirv::Blob> transformedSpirvBlobs;
     angle::spirv::Blob &transformedSpirvBlob = transformedSpirvBlobs[shaderType];
 
+    const bool isFragmentShader = shaderType == gl::ShaderType::Fragment;
+
     SpvTransformOptions options;
     options.shaderType               = shaderType;
     options.isLastPreFragmentStage   = isLastPreFragmentStage;
@@ -651,17 +653,15 @@ angle::Result ProgramInfo::initProgram(vk::ErrorContext *context,
                                        !optionBits.removeTransformFeedbackEmulation;
     options.isTransformFeedbackEmulated = context->getFeatures().emulateTransformFeedback.enabled;
     options.isMultisampledFramebufferFetch =
-        optionBits.multiSampleFramebufferFetch && shaderType == gl::ShaderType::Fragment;
+        optionBits.multiSampleFramebufferFetch && isFragmentShader;
     options.enableSampleShading = optionBits.enableSampleShading;
-    options.removeDepthInput =
-        optionBits.removeDepthInput && shaderType == gl::ShaderType::Fragment;
-    options.removeStencilInput =
-        optionBits.removeStencilInput && shaderType == gl::ShaderType::Fragment;
+    options.removeDepthInput    = optionBits.removeDepthInput && isFragmentShader;
+    options.removeStencilInput  = optionBits.removeStencilInput && isFragmentShader;
 
     options.useSpirvVaryingPrecisionFixer =
         context->getFeatures().varyingsRequireMatchingPrecisionInSpirv.enabled;
 
-    options.ditherControl = (shaderType == gl::ShaderType::Fragment) ? optionBits.ditherControl : 0;
+    options.ditherControl             = isFragmentShader ? optionBits.ditherControl : 0;
     options.roundOutputAfterDithering = context->getFeatures().roundOutputAfterDithering.enabled;
 
     ANGLE_TRY(
@@ -1108,7 +1108,8 @@ angle::Result ProgramExecutableVk::warmUpComputePipelineCache(
     if (mProgramPipelineCache.valid())
     {
         // No synchronization necessary since mProgramPipelineCache is internally synchronized.
-        pipelineCache.init(&mProgramPipelineCache, nullptr);
+        pipelineCache.init(&mProgramPipelineCache,
+                           context->getRenderer()->getPipelineBinariesCache(), nullptr);
     }
     else
     {
@@ -1145,7 +1146,8 @@ angle::Result ProgramExecutableVk::warmUpGraphicsPipelineCache(
     if (mProgramPipelineCache.valid())
     {
         // No synchronization necessary since mProgramPipelineCache is internally synchronized.
-        pipelineCache.init(&mProgramPipelineCache, nullptr);
+        pipelineCache.init(&mProgramPipelineCache,
+                           context->getRenderer()->getPipelineBinariesCache(), nullptr);
     }
     else
     {
@@ -1705,7 +1707,8 @@ angle::Result ProgramExecutableVk::createGraphicsPipeline(
         (pipelineSubset == vk::GraphicsPipelineSubset::Shaders ||
          !contextVk->getFeatures().supportsGraphicsPipelineLibrary.enabled))
     {
-        perProgramPipelineCache.init(&mProgramPipelineCache, nullptr);
+        perProgramPipelineCache.init(&mProgramPipelineCache,
+                                     contextVk->getRenderer()->getPipelineBinariesCache(), nullptr);
         pipelineCache = &perProgramPipelineCache;
     }
 
@@ -1740,7 +1743,8 @@ angle::Result ProgramExecutableVk::createLinkedGraphicsPipeline(
         !contextVk->getFeatures().mergeProgramPipelineCachesToGlobalCache.enabled)
     {
         // No synchronization necessary since mProgramPipelineCache is internally synchronized.
-        programPipelineCache.init(&mProgramPipelineCache, nullptr);
+        programPipelineCache.init(&mProgramPipelineCache,
+                                  contextVk->getRenderer()->getPipelineBinariesCache(), nullptr);
         linkPipelineCache = &programPipelineCache;
     }
 
@@ -2277,9 +2281,10 @@ void ProgramExecutableVk::updateShaderResourcesWithSharedCacheKey(
     }
 }
 
+template <typename CommandBufferHelperT>
 angle::Result ProgramExecutableVk::updateShaderResourcesDescInfo(
     ContextVk *contextVk,
-    vk::CommandBufferHelperCommon *commandBufferHelper,
+    CommandBufferHelperT *commandBufferHelper,
     const FramebufferVk *framebufferVk,
     const gl::BufferVector &shaderStorageBufferBindings,
     const gl::BufferVector &atomicCounterBufferBindings,
@@ -2362,6 +2367,34 @@ angle::Result ProgramExecutableVk::updateShaderResourcesDescInfo(
 
     return angle::Result::Continue;
 }
+
+template angle::Result ProgramExecutableVk::updateShaderResourcesDescInfo<
+    vk::RenderPassCommandBufferHelper>(ContextVk *contextVk,
+                                       vk::RenderPassCommandBufferHelper *commandBufferHelper,
+                                       const FramebufferVk *framebufferVk,
+                                       const gl::BufferVector &shaderStorageBufferBindings,
+                                       const gl::BufferVector &atomicCounterBufferBindings,
+                                       const VkPhysicalDeviceLimits &limits,
+                                       const vk::BufferHelper &emptyBuffer,
+                                       const GLbitfield memoryBarrierBits,
+                                       const gl::ActiveTextureArray<TextureVk *> &activeImages,
+                                       const std::vector<gl::ImageUnit> &imageUnits,
+                                       uint32_t currentFrameCount,
+                                       UpdateDescriptorSetsBuilder *updateBuilder);
+template angle::Result
+ProgramExecutableVk::updateShaderResourcesDescInfo<vk::OutsideRenderPassCommandBufferHelper>(
+    ContextVk *contextVk,
+    vk::OutsideRenderPassCommandBufferHelper *commandBufferHelper,
+    const FramebufferVk *framebufferVk,
+    const gl::BufferVector &shaderStorageBufferBindings,
+    const gl::BufferVector &atomicCounterBufferBindings,
+    const VkPhysicalDeviceLimits &limits,
+    const vk::BufferHelper &emptyBuffer,
+    const GLbitfield memoryBarrierBits,
+    const gl::ActiveTextureArray<TextureVk *> &activeImages,
+    const std::vector<gl::ImageUnit> &imageUnits,
+    uint32_t currentFrameCount,
+    UpdateDescriptorSetsBuilder *updateBuilder);
 
 template <typename CommandBufferT>
 angle::Result ProgramExecutableVk::bindDescriptorSets(

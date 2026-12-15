@@ -337,15 +337,17 @@ const angle::Format &RenderTargetVk::getImageIntendedFormat() const
 gl::Extents RenderTargetVk::getExtents() const
 {
     ASSERT(mImage && mImage->valid());
-    vk::LevelIndex levelVk = mImage->toVkLevel(mLevelIndexGL);
-    return mImage->getLevelExtents2D(levelVk);
+    vk::ImageHelper *image = getOwnerOfData();
+    vk::LevelIndex levelVk = image->toVkLevel(mLevelIndexGL);
+    return image->getLevelExtents2D(levelVk);
 }
 
 gl::Extents RenderTargetVk::getRotatedExtents() const
 {
     ASSERT(mImage && mImage->valid());
-    vk::LevelIndex levelVk = mImage->toVkLevel(mLevelIndexGL);
-    return mImage->getRotatedLevelExtents2D(levelVk);
+    vk::ImageHelper *image = getOwnerOfData();
+    vk::LevelIndex levelVk = image->toVkLevel(mLevelIndexGL);
+    return image->getRotatedLevelExtents2D(levelVk);
 }
 
 gl::OwnerLevel RenderTargetVk::getLevelIndexForImage(const vk::ImageHelper &image) const

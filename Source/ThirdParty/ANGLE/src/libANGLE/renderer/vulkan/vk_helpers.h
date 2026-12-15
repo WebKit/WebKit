@@ -995,7 +995,6 @@ class BufferHelper : public ReadWriteResource
     void recordWriteEvent(Context *context,
                           VkAccessFlags writeAccessType,
                           VkPipelineStageFlags writePipelineStageFlags,
-                          const QueueSerial &writeQueueSerial,
                           PipelineStage writeStage,
                           RefCountedEventArray *refCountedEventArray);
 
@@ -1650,6 +1649,16 @@ class OutsideRenderPassCommandBufferHelper final : public CommandBufferHelperCom
     void markClosed() { mCommandBuffer.close(); }
 #endif
 
+    // Similar to bufferWrite, except the buffer is already used by an open render pass whose
+    // QueueSerial is larger than this command buffer's QueueSerial. Records barriers and write
+    // event without updating the buffer's mUse QueueSerial backwards, while still updating
+    // mWriteUse if needed.
+    void bufferWriteWhileUsedInRenderPass(Context *context,
+                                          VkAccessFlags writeAccessType,
+                                          const gl::ShaderBitSet &writeShaderStages,
+                                          BufferHelper *buffer,
+                                          const GLbitfield memoryBarrierBits);
+
     void imageRead(Context *context,
                    VkImageAspectFlags aspectFlags,
                    ImageAccess imageAccess,
@@ -2064,14 +2073,16 @@ class RenderPassCommandBufferHelper final : public CommandBufferHelperCommon
     bool hasDepthWriteOrClear() const
     {
         return mDepthAttachment.hasWriteAccess() ||
-               mAttachmentOps[mDepthStencilAttachmentIndex].loadOp == VK_ATTACHMENT_LOAD_OP_CLEAR;
+               static_cast<RenderPassLoadOp>(mAttachmentOps[mDepthStencilAttachmentIndex].loadOp) ==
+                   RenderPassLoadOp::Clear;
     }
 
     bool hasStencilWriteOrClear() const
     {
         return mStencilAttachment.hasWriteAccess() ||
-               mAttachmentOps[mDepthStencilAttachmentIndex].stencilLoadOp ==
-                   VK_ATTACHMENT_LOAD_OP_CLEAR;
+               static_cast<RenderPassLoadOp>(
+                   mAttachmentOps[mDepthStencilAttachmentIndex].stencilLoadOp) ==
+                   RenderPassLoadOp::Clear;
     }
 
     const RenderPassDesc &getRenderPassDesc() const { return mRenderPassDesc; }
@@ -2273,6 +2284,12 @@ enum class ImageFormatReinterpretability
     None,
     ColorspaceOverrides,
     Full,
+};
+
+enum class ImageUpdateOrder
+{
+    Prepend,
+    Append,
 };
 
 constexpr VkImageAspectFlagBits IMAGE_ASPECT_DEPTH_STENCIL =
@@ -2705,7 +2722,8 @@ class ImageHelper final : public Resource, public angle::Subject
                                          const gl::Offset &destOffset,
                                          const gl::Extents &glExtents,
                                          const VkImageType srcImageType,
-                                         const VkImageType dstImageType);
+                                         const VkImageType dstImageType,
+                                         ImageUpdateOrder updateOrder);
 
     // Takes an image and stages a subresource update for each level of it, including its full
     // extent and all its layers, at the specified GL level.
@@ -3039,6 +3057,10 @@ class ImageHelper final : public Resource, public angle::Subject
 
     size_t getLevelUpdateCount(gl::OwnerLevel level) const;
 
+    void pruneSupersededUpdatesForLevelWithThreshold(ContextVk *contextVk,
+                                                     const gl::OwnerLevel level,
+                                                     int updateCountThreshold);
+
     // Create event if needed and record the event in ImageHelper::mCurrentEvent.
     void setCurrentRefCountedEvent(Context *context, RefCountedEventArray *refCountedEventArray);
     void releaseCurrentRefCountedEvent(Context *context)
@@ -3217,8 +3239,12 @@ class ImageHelper final : public Resource, public angle::Subject
 
     // Called from flushStagedUpdates, removes updates that are later superseded by another.  This
     // cannot be done at the time the updates were staged, as the image is not created (and thus the
-    // extents are not known).
-    void removeSupersededUpdates(ContextVk *contextVk, const gl::TexLevelMask skipLevels);
+    // extents are not known).  It is also only done for levels that are being flushed.  The levels
+    // outside the area being flushed are not necessarily tracked in skipLevels.
+    void removeSupersededUpdates(ContextVk *contextVk,
+                                 gl::OwnerLevel levelGLStart,
+                                 gl::OwnerLevel levelGLEnd,
+                                 const gl::TexLevelMask skipLevels);
 
     void initImageMemoryBarrierStruct(Renderer *renderer,
                                       VkImageAspectFlags aspectMask,

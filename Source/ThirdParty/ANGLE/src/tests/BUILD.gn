@@ -145,6 +145,7 @@ template("angle_common_test_utils") {
       "$angle_root:angle_common",
       "$angle_root:angle_gpu_info_util",
       "$angle_root/util:${invoker.angle_util}",
+      "$angle_root/util:angle_test_blob_cache",
       "//testing/gmock",
       "//testing/gtest",
       "//third_party/googletest:gmock",
@@ -242,13 +243,7 @@ angle_test("angle_unittests") {
   }
 
   if (angle_enable_vulkan) {
-    sources += [ "compiler_tests/Precise_test.cpp" ]
-    deps += [
-      "$angle_root/src/common/spirv:angle_spirv_base",
-      "$angle_root/src/common/spirv:angle_spirv_headers",
-      "$angle_root/src/common/spirv:angle_spirv_parser",
-      "${angle_spirv_headers_dir}:spv_headers",
-    ]
+    sources += angle_unittests_vulkan_sources
   }
 
   if (!is_android && !is_fuchsia && !is_ios) {
@@ -267,6 +262,22 @@ angle_test("angle_unittests") {
 
   if (angle_ir) {
     configs += [ "${angle_root}:angle_translator_ir" ]
+  }
+}
+
+if (angle_enable_vulkan) {
+  angle_source_set("angle_spirv_test_utils") {
+    testonly = true
+    sources = [
+      "test_utils/spirv_test_utils.cpp",
+      "test_utils/spirv_test_utils.h",
+    ]
+    include_dirs = [ "." ]
+    deps = [ "$angle_root:angle_common" ]
+    public_deps = [
+      "$angle_spirv_tools_dir:spvtools",
+      "//third_party/googletest:gtest",
+    ]
   }
 }
 
@@ -356,7 +367,10 @@ if (is_win || is_linux || is_chromeos || is_android || is_fuchsia || is_apple) {
         "test_utils/VulkanHelper.cpp",
         "test_utils/VulkanHelper.h",
       ]
-      deps += [ "$angle_root/src/common/vulkan" ]
+      deps += [
+        ":angle_spirv_test_utils",
+        "$angle_root/src/common/vulkan",
+      ]
     }
 
     if (angle_test_enable_system_egl) {

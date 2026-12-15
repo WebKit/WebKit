@@ -1431,8 +1431,6 @@ void ContextVk::onDestroy(const gl::Context *context)
     mRenderer->recycleOutsideRenderPassCommandBufferHelper(&mOutsideRenderPassCommands);
     mRenderer->recycleRenderPassCommandBufferHelper(&mRenderPassCommands);
 
-    mInterfacePipelinesCache.destroy(device);
-
     mUtils.destroy(this);
 
     mRenderPassCache.destroy(this);
@@ -2203,7 +2201,7 @@ bool ContextVk::renderPassUsesStorageResources() const
         const gl::OffsetBindingPointer<gl::Buffer> &bufferBinding =
             mState.getIndexedShaderStorageBuffer(binding);
 
-        if (bufferBinding.get() == nullptr)
+        if (bufferBinding.get() == nullptr || !vk::GetImpl(bufferBinding.get())->isBufferValid())
         {
             continue;
         }
@@ -2224,7 +2222,7 @@ bool ContextVk::renderPassUsesStorageResources() const
         const gl::OffsetBindingPointer<gl::Buffer> &bufferBinding =
             mState.getIndexedAtomicCounterBuffer(binding);
 
-        if (bufferBinding.get() == nullptr)
+        if (bufferBinding.get() == nullptr || !vk::GetImpl(bufferBinding.get())->isBufferValid())
         {
             continue;
         }
@@ -2720,13 +2718,10 @@ angle::Result ContextVk::handleDirtyGraphicsColorAccess(DirtyBits::Iterator *dir
     vk::PackedAttachmentIndex colorIndexVk(0);
     for (size_t colorIndexGL : framebufferState.getColorAttachmentsMask())
     {
-        if (framebufferState.getEnabledDrawBuffers().test(colorIndexGL))
-        {
-            vk::ResourceAccess colorAccess = GetColorAccess(
-                mState, framebufferState, drawFramebufferVk->getEmulatedAlphaAttachmentMask(),
-                executable, colorIndexGL);
-            mRenderPassCommands->onColorAccess(colorIndexVk, colorAccess);
-        }
+        vk::ResourceAccess colorAccess = GetColorAccess(
+            mState, framebufferState, drawFramebufferVk->getEmulatedAlphaAttachmentMask(),
+            executable, colorIndexGL);
+        mRenderPassCommands->onColorAccess(colorIndexVk, colorAccess);
         ++colorIndexVk;
     }
 
