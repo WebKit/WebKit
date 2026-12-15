@@ -1,0 +1,6 @@
+round: (30,30) in event region: true, expected true - PASS
+notch: (30,30) in event region: false, expected false - PASS
+scoop: event region rects no more than round - PASS
+superellipse(-2): event region rects no more than round - PASS
+squircle: event region rects no more than round - PASS
+scoop (400px radius): event region rects no more than round (400px radius) - PASS

@@ -54,6 +54,10 @@ class RenderElement;
 class RenderObject;
 enum class TrackingType : uint8_t;
 
+namespace Paint {
+class BorderShapePainter;
+}
+
 namespace Style {
 class ComputedStyle;
 }
@@ -69,6 +73,7 @@ public:
 
     enum class ContributeToInteractionRegions : bool { No, Yes };
     WEBCORE_EXPORT void unite(const FloatRoundedRect&, const RenderObject&, const Style::ComputedStyle&, bool overrideUserModifyIsEditable = false, ContributeToInteractionRegions = ContributeToInteractionRegions::Yes);
+    WEBCORE_EXPORT void unite(const Paint::BorderShapePainter&, float deviceScaleFactor, const RenderObject&, const Style::ComputedStyle&, bool overrideUserModifyIsEditable = false, ContributeToInteractionRegions = ContributeToInteractionRegions::Yes);
     bool contains(const IntRect&) const;
     // True if unite() with any rect inside this one is a no-op. Callers must inflate for LayoutUnit
     // precision.
@@ -93,6 +98,7 @@ public:
 
 private:
     Region transformAndClip(Region&&) const;
+    void uniteRegionForRect(Region&&, const FloatRect&, const RenderObject&, const Style::ComputedStyle&, bool overrideUserModifyIsEditable, ContributeToInteractionRegions);
 
     EventRegion& m_eventRegion;
 

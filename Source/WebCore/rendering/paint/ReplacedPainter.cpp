@@ -144,7 +144,7 @@ void ReplacedPainter::paintBox(const DisplayIterator::Box& box, const RenderRepl
             auto contributeToInteractionRegions = (svgRootHasChildrenOrFilters && !isSkippedContentRoot(replaced))
                 ? EventRegionContext::ContributeToInteractionRegions::No
                 : EventRegionContext::ContributeToInteractionRegions::Yes;
-            protect(paintInfo.eventRegionContext())->unite(borderShape.deprecatedPixelSnappedRoundedRect(replaced.documentState().deviceScaleFactor), replaced, protect(replaced.style()), false, contributeToInteractionRegions);
+            protect(paintInfo.eventRegionContext())->unite(borderShape, replaced.documentState().deviceScaleFactor, replaced, protect(replaced.style()), false, contributeToInteractionRegions);
         }
 
         if (svgRootHasChildrenOrFilters && !isSkippedContentRoot(replaced))
