@@ -26,6 +26,7 @@
 #pragma once
 
 #include <WebCore/EventTarget.h>
+#include "Node.h"
 #include <wtf/Box.h>
 #include <wtf/RefCounted.h>
 #include <wtf/TZoneMalloc.h>
@@ -37,7 +38,6 @@
 
 namespace WebCore {
 
-class Node;
 enum class ReferrerPolicy : uint8_t;
 
 // https://wicg.github.io/nav-speculation/speculation-rules.html
