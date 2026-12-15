@@ -1,0 +1,61 @@
+<!DOCTYPE HTML><!-- webkit-test-runner [ IsAccessibilityIsolatedTreeEnabled=true runSingly=true ] -->
+<html>
+<head>
+<script src="../../resources/accessibility-helper.js"></script>
+<script src="../../resources/js-test.js"></script>
+</head>
+<body>
+
+<div id="container"></div>
+
+<script>
+var output = "This test ensures we don't crash when computing text runs triggers a style update that destroys the line layout being iterated.\n\n";
+
+function setUpIteration(i) {
+    const container = document.getElementById("container");
+    container.insertAdjacentHTML("beforeend", `
+        <p id="paragraph${i}">Hello <b id="bold${i}">world</b> again</p>
+        <canvas id="canvas${i}" width="10" height="10"></canvas>
+        <div id="labelled${i}" role="group">Group</div>`);
+}
+
+function runIteration(i) {
+    // Relaying out the paragraph queues an isolated tree text runs update and a layout-complete notification.
+    document.getElementById(`paragraph${i}`).firstChild.data = "Hello there ";
+    document.body.offsetHeight;
+
+    // Leave style dirty such that resolving it removes a renderer from the paragraph.
+    document.getElementById(`bold${i}`).style.display = "none";
+
+    // Dirty relations, pointing at canvas fallback content that has no accessibility object yet.
+    const label = document.createElement("span");
+    label.id = `canvas-label${i}`;
+    label.textContent = "Canvas label";
+    document.getElementById(`canvas${i}`).appendChild(label);
+    document.getElementById(`labelled${i}`).setAttribute("aria-labelledby", `canvas-label${i}`);
+}
+
+const iterations = 12;
+if (window.accessibilityController) {
+    window.jsTestIsAsync = true;
+
+    for (let i = 0; i < iterations; i++)
+        setUpIteration(i);
+    touchAccessibilityTree(accessibilityController.rootElement);
+
+    let i = 0;
+    (function step() {
+        if (i == iterations) {
+            output += "PASS: No crash.\n";
+            document.getElementById("container").style.display = "none";
+            debug(output);
+            finishJSTest();
+            return;
+        }
+        runIteration(i++);
+        setTimeout(step, 30);
+    })();
+}
+</script>
+</body>
+</html>

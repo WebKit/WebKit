@@ -1,0 +1,8 @@
+This test ensures we don't crash when computing text runs triggers a style update that destroys the line layout being iterated.
+
+PASS: No crash.
+
+PASS successfullyParsed is true
+
+TEST COMPLETE
+
