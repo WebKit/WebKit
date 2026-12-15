@@ -26,6 +26,7 @@ import Foundation
 private import TestWebKitAPILibrary
 import Testing
 import WebKit
+private import WebKit_Private.WKNavigationDelegatePrivate
 private import WebKit_Private.WKProcessPoolPrivate
 private import WebKit_Private.WKWebViewPrivate
 private import WebKit_Private.WKWebViewPrivateForTesting
@@ -848,6 +849,471 @@ struct ProcessSwapBackForwardTests {
         task.didReceive(URLResponse(url: url, mimeType: "image/png", expectedContentLength: 0, textEncodingName: nil))
         task.didFinish()
         try await webView.callJavaScript { "await window.imageLoaded" }
+    }
+
+    #if hasAttribute(diagnose)
+    @diagnose(DeprecatedDeclaration, as: ignored, reason: "Intentionally uses a custom process pool")
+    #endif
+    @Test(arguments: [false, true], [false, true])
+    func navigateBackAndForwardAskingForNewProcessDoesNotUseBackForwardCache(siteIsolationEnabled: Bool, crossSite: Bool) async throws {
+        var server = try Self.serverWithPagesAAndB()
+
+        try await server.run { serverConfiguration in
+            let (webView, navigationDelegate) = Self.processSwappingWebViewAndDelegate(
+                server: serverConfiguration,
+                processPool: .processSwapping(),
+                siteIsolationEnabled: siteIsolationEnabled
+            )
+
+            webView.load(URLRequest(url: try #require(URL(string: "https://example.com/a"))))
+            try await navigationDelegate.waitForDidFinishNavigation()
+            let firstProcessIdentifier = webView._webProcessIdentifier
+            try await webView.callJavaScript { "window.marker = 'a'" }
+
+            let secondHost = crossSite ? "apple.com" : "example.com"
+            webView.load(URLRequest(url: try #require(URL(string: "https://\(secondHost)/b"))))
+            try await navigationDelegate.waitForDidFinishNavigation()
+            let secondProcessIdentifier = webView._webProcessIdentifier
+            #expect((secondProcessIdentifier != firstProcessIdentifier) == crossSite)
+            try await webView.callJavaScript { "window.marker = 'b'" }
+            try #require(await !webView._topDocumentURLsInBackForwardCacheAtIndex(forTesting: -1).isEmpty)
+
+            let backForwardNavigationCount = Self.askForNewProcess(for: navigationDelegate)
+            webView.goBack()
+            try await navigationDelegate.waitForDidFinishNavigation()
+            #expect(backForwardNavigationCount() == 1)
+            let processIdentifierAfterGoingBack = webView._webProcessIdentifier
+            #expect(processIdentifierAfterGoingBack != secondProcessIdentifier)
+            #expect(processIdentifierAfterGoingBack != 0)
+            #expect(webView._committedURL?.absoluteString == "https://example.com/a")
+            let documentAfterGoingBack = try await Self.markerAndPersisted(in: webView)
+            #expect(documentAfterGoingBack == "undefined false")
+            #expect(await webView._topDocumentURLsInBackForwardCacheAtIndex(forTesting: 0).isEmpty)
+            try #require(await !webView._topDocumentURLsInBackForwardCacheAtIndex(forTesting: 1).isEmpty)
+
+            webView.goForward()
+            try await navigationDelegate.waitForDidFinishNavigation()
+            #expect(backForwardNavigationCount() == 2)
+            #expect(webView._webProcessIdentifier != processIdentifierAfterGoingBack)
+            #expect(webView._webProcessIdentifier != 0)
+            #expect(webView._committedURL?.absoluteString == "https://\(secondHost)/b")
+            let documentAfterGoingForward = try await Self.markerAndPersisted(in: webView)
+            #expect(documentAfterGoingForward == "undefined false")
+        }
+    }
+
+    #if hasAttribute(diagnose)
+    @diagnose(DeprecatedDeclaration, as: ignored, reason: "Intentionally uses a custom process pool")
+    #endif
+    @Test
+    func navigateBackWithCrossSiteIframeAskingForNewProcessDoesNotUseBackForwardCache() async throws {
+        let pageshowScript = "<script>addEventListener('pageshow', event => { window.persisted = event.persisted })</script>"
+        var server = try HTTPServer(protocol: .httpsProxy) {
+            Route("/a") {
+                pageshowScript + "<iframe src='https://apple.com/frame'></iframe>a"
+            }
+
+            Route("/b") {
+                pageshowScript + "b"
+            }
+
+            Route("/frame") {
+                "frame"
+            }
+        }
+
+        try await server.run { serverConfiguration in
+            let (webView, navigationDelegate) = Self.processSwappingWebViewAndDelegate(
+                server: serverConfiguration,
+                processPool: .processSwapping(),
+                siteIsolationEnabled: true
+            )
+
+            webView.load(URLRequest(url: try #require(URL(string: "https://example.com/a"))))
+            try await navigationDelegate.waitForDidFinishNavigation()
+            let firstProcessIdentifier = webView._webProcessIdentifier
+            let firstIframeProcessIdentifier = await webView.frameTreesInProcesses().processIdentifier(hosting: "https://apple.com")
+            try #require(firstIframeProcessIdentifier != nil)
+            try #require(firstIframeProcessIdentifier != firstProcessIdentifier)
+            try await webView.callJavaScript { "window.marker = 'a'" }
+
+            webView.load(URLRequest(url: try #require(URL(string: "https://example.com/b"))))
+            try await navigationDelegate.waitForDidFinishNavigation()
+            #expect(webView._webProcessIdentifier == firstProcessIdentifier)
+            try #require(await !webView._topDocumentURLsInBackForwardCacheAtIndex(forTesting: -1).isEmpty)
+
+            let backForwardNavigationCount = Self.askForNewProcess(for: navigationDelegate)
+            webView.goBack()
+            try await navigationDelegate.waitForDidFinishNavigation()
+            #expect(backForwardNavigationCount() == 1)
+            #expect(webView._committedURL?.absoluteString == "https://example.com/a")
+            #expect(webView._webProcessIdentifier != firstProcessIdentifier)
+            #expect(webView._webProcessIdentifier != 0)
+            let documentAfterGoingBack = try await Self.markerAndPersisted(in: webView)
+            #expect(documentAfterGoingBack == "undefined false")
+            #expect(await webView._topDocumentURLsInBackForwardCacheAtIndex(forTesting: 0).isEmpty)
+            let iframeProcessIdentifier = await webView.frameTreesInProcesses()
+                .processIdentifier(hosting: "https://apple.com")
+            #expect(iframeProcessIdentifier != nil)
+            #expect(iframeProcessIdentifier != webView._webProcessIdentifier)
+        }
+    }
+
+    #if hasAttribute(diagnose)
+    @diagnose(DeprecatedDeclaration, as: ignored, reason: "Intentionally uses a custom process pool")
+    #endif
+    @Test(arguments: [false, true])
+    func navigateBackTwoEntriesAcrossSitesToSameProcessCachedPage(askForNewProcess: Bool) async throws {
+        let pageshowScript = "<script>addEventListener('pageshow', event => { window.persisted = event.persisted })</script>"
+        var server = try HTTPServer(protocol: .httpsProxy) {
+            Route("/a") {
+                pageshowScript + "a"
+            }
+
+            Route("/b") {
+                pageshowScript + "b"
+            }
+
+            Route("/c") {
+                pageshowScript + "c"
+            }
+        }
+
+        try await server.run { serverConfiguration in
+            let (webView, navigationDelegate) = Self.processSwappingWebViewAndDelegate(
+                server: serverConfiguration,
+                processPool: .processSwapping(),
+                siteIsolationEnabled: true
+            )
+
+            webView.load(URLRequest(url: try #require(URL(string: "https://example.com/a"))))
+            try await navigationDelegate.waitForDidFinishNavigation()
+            let firstProcessIdentifier = webView._webProcessIdentifier
+            try await webView.callJavaScript { "window.marker = 'a'" }
+
+            webView.load(URLRequest(url: try #require(URL(string: "https://example.com/b"))))
+            try await navigationDelegate.waitForDidFinishNavigation()
+            #expect(webView._webProcessIdentifier == firstProcessIdentifier)
+            try await webView.callJavaScript { "window.marker = 'b'" }
+            try #require(await !webView._topDocumentURLsInBackForwardCacheAtIndex(forTesting: -1).isEmpty)
+
+            webView.load(URLRequest(url: try #require(URL(string: "https://apple.com/c"))))
+            try await navigationDelegate.waitForDidFinishNavigation()
+            let crossSiteProcessIdentifier = webView._webProcessIdentifier
+            #expect(crossSiteProcessIdentifier != firstProcessIdentifier)
+            try #require(await !webView._topDocumentURLsInBackForwardCacheAtIndex(forTesting: -1).isEmpty)
+            try #require(await !webView._topDocumentURLsInBackForwardCacheAtIndex(forTesting: -2).isEmpty)
+
+            if askForNewProcess {
+                let backForwardNavigationCount = Self.askForNewProcess(for: navigationDelegate)
+                webView.startEvaluatingJavaScript("history.go(-2)", withUserGesture: false)
+                try await navigationDelegate.waitForDidFinishNavigation()
+                #expect(backForwardNavigationCount() == 1)
+                #expect(webView._committedURL?.absoluteString == "https://example.com/a")
+                #expect(webView._webProcessIdentifier != crossSiteProcessIdentifier)
+                #expect(webView._webProcessIdentifier != 0)
+                let documentAfterGoingBack = try await Self.markerAndPersisted(in: webView)
+                #expect(documentAfterGoingBack == "undefined false")
+                #expect(await webView._topDocumentURLsInBackForwardCacheAtIndex(forTesting: 0).isEmpty)
+            } else {
+                webView.startEvaluatingJavaScript("history.go(-2)", withUserGesture: false)
+                try await navigationDelegate.waitForDidFinishNavigation()
+                #expect(webView._committedURL?.absoluteString == "https://example.com/a")
+                #expect(webView._webProcessIdentifier == firstProcessIdentifier)
+                let documentAfterGoingBack = try await Self.markerAndPersisted(in: webView)
+                #expect(documentAfterGoingBack == "a true")
+                #expect(await webView._topDocumentURLsInBackForwardCacheAtIndex(forTesting: 0).isEmpty)
+                try #require(await !webView._topDocumentURLsInBackForwardCacheAtIndex(forTesting: 1).isEmpty)
+
+                webView.goForward()
+                try await navigationDelegate.waitForDidFinishNavigation()
+                #expect(webView._committedURL?.absoluteString == "https://example.com/b")
+                #expect(webView._webProcessIdentifier == firstProcessIdentifier)
+                let documentAfterGoingForward = try await Self.markerAndPersisted(in: webView)
+                #expect(documentAfterGoingForward == "b true")
+            }
+        }
+    }
+
+    // A cross-site client redirect closes the previous process's WebPage without suspending it, leaving a stale
+    // in-process back/forward cache entry with cached cross-site iframes while the process enters the process cache.
+    // Going back swaps to that process and must discard the stale entry instead of preparing those iframes in the
+    // outgoing page's browsing context group (which would fail and trigger a reload).
+    #if hasAttribute(diagnose)
+    @diagnose(DeprecatedDeclaration, as: ignored, reason: "Intentionally uses a custom process pool")
+    #endif
+    @Test
+    func navigateBackWithCrossSiteIframeAfterCrossSiteClientRedirectDoesNotReload() async throws {
+        let pageshowScript = "<script>addEventListener('pageshow', event => { window.persisted = event.persisted })</script>"
+        var server = try HTTPServer(protocol: .httpsProxy) {
+            Route("/a") {
+                pageshowScript + "<iframe src='https://webkit.org/frame'></iframe>a"
+            }
+
+            Route("/b") {
+                pageshowScript + "b"
+            }
+
+            Route("/other") {
+                pageshowScript + "other"
+            }
+
+            Route("/frame") {
+                "frame"
+            }
+        }
+
+        try await server.run { serverConfiguration in
+            let processPool = WKProcessPool.processSwapping()
+            let (webView, navigationDelegate) = Self.processSwappingWebViewAndDelegate(
+                server: serverConfiguration,
+                processPool: processPool,
+                siteIsolationEnabled: true
+            )
+
+            webView.load(URLRequest(url: try #require(URL(string: "https://example.com/a"))))
+            try await navigationDelegate.waitForDidFinishNavigation()
+            let firstProcessIdentifier = webView._webProcessIdentifier
+            let firstIframeProcessIdentifier = await webView.frameTreesInProcesses().processIdentifier(hosting: "https://webkit.org")
+            try #require(firstIframeProcessIdentifier != nil)
+            try #require(firstIframeProcessIdentifier != firstProcessIdentifier)
+            try await webView.callJavaScript { "window.marker = 'a'" }
+
+            webView.load(URLRequest(url: try #require(URL(string: "https://example.com/b"))))
+            try await navigationDelegate.waitForDidFinishNavigation()
+            #expect(webView._webProcessIdentifier == firstProcessIdentifier)
+            try #require(await !webView._topDocumentURLsInBackForwardCacheAtIndex(forTesting: -1).isEmpty)
+
+            webView.startEvaluatingJavaScript("location.replace('https://apple.com/other')", withUserGesture: false)
+            try await navigationDelegate.waitForDidFinishNavigation()
+            #expect(webView._webProcessIdentifier != firstProcessIdentifier)
+
+            try? await waitForCondition("the first process to enter the process cache", timeout: .seconds(10)) {
+                processPool._processCacheSize() > 0
+            }
+            #expect(processPool._processCacheSize() == 1)
+
+            var reloadNavigationCount = 0
+            navigationDelegate.decidePolicyForNavigationAction = { navigationAction, decisionHandler in
+                if navigationAction.navigationType == .reload {
+                    reloadNavigationCount += 1
+                }
+                decisionHandler(.allow)
+            }
+
+            webView.goBack()
+            try await navigationDelegate.waitForDidFinishNavigation()
+            #expect(reloadNavigationCount == 0)
+            #expect(webView._committedURL?.absoluteString == "https://example.com/a")
+            #expect(webView._webProcessIdentifier == firstProcessIdentifier)
+            let documentAfterGoingBack = try await Self.markerAndPersisted(in: webView)
+            #expect(documentAfterGoingBack == "undefined false")
+            #expect(await webView._topDocumentURLsInBackForwardCacheAtIndex(forTesting: 0).isEmpty)
+            let iframeProcessIdentifier = await webView.frameTreesInProcesses()
+                .processIdentifier(hosting: "https://webkit.org")
+            #expect(iframeProcessIdentifier != nil)
+            #expect(iframeProcessIdentifier != webView._webProcessIdentifier)
+        }
+    }
+
+    #if hasAttribute(diagnose)
+    @diagnose(DeprecatedDeclaration, as: ignored, reason: "Intentionally uses a custom process pool")
+    #endif
+    @Test(arguments: [false, true])
+    func navigateBackAskingForNewProcessWithoutBackForwardCacheUsesNewProcess(siteIsolationEnabled: Bool) async throws {
+        var server = try Self.serverWithPagesAAndB()
+
+        try await server.run { serverConfiguration in
+            let (webView, navigationDelegate) = Self.processSwappingWebViewAndDelegate(
+                server: serverConfiguration,
+                processPool: .processSwapping(backForwardCacheEnabled: false),
+                siteIsolationEnabled: siteIsolationEnabled
+            )
+
+            webView.load(URLRequest(url: try #require(URL(string: "https://example.com/a"))))
+            try await navigationDelegate.waitForDidFinishNavigation()
+            let processIdentifier = webView._webProcessIdentifier
+            try await webView.callJavaScript { "window.marker = 'a'" }
+
+            webView.load(URLRequest(url: try #require(URL(string: "https://example.com/b"))))
+            try await navigationDelegate.waitForDidFinishNavigation()
+            #expect(webView._webProcessIdentifier == processIdentifier)
+
+            let backForwardNavigationCount = Self.askForNewProcess(for: navigationDelegate)
+            webView.goBack()
+            try await navigationDelegate.waitForDidFinishNavigation()
+            #expect(backForwardNavigationCount() == 1)
+            #expect(webView._committedURL?.absoluteString == "https://example.com/a")
+            #expect(webView._webProcessIdentifier != processIdentifier)
+            #expect(webView._webProcessIdentifier != 0)
+            #expect(try await webView.callJavaScript(returning: String.self) { "return typeof window.marker" } == "undefined")
+        }
+    }
+
+    #if hasAttribute(diagnose)
+    @diagnose(DeprecatedDeclaration, as: ignored, reason: "Intentionally uses a custom process pool")
+    #endif
+    @Test(arguments: [false, true])
+    func navigateBackAcrossSitesAskingForNewProcessWithoutBackForwardCacheUsesNewProcess(siteIsolationEnabled: Bool) async throws {
+        var server = try Self.serverWithPagesAAndB()
+
+        try await server.run { serverConfiguration in
+            let (webView, navigationDelegate) = Self.processSwappingWebViewAndDelegate(
+                server: serverConfiguration,
+                processPool: .processSwapping(backForwardCacheEnabled: false, webProcessCacheEnabled: false),
+                siteIsolationEnabled: siteIsolationEnabled
+            )
+            let openedWebViews = OpenedWebViewRecorder(siteIsolationEnabled: siteIsolationEnabled)
+            webView.uiDelegate = openedWebViews
+
+            webView.load(URLRequest(url: try #require(URL(string: "https://example.com/a"))))
+            try await navigationDelegate.waitForDidFinishNavigation()
+            let processIdentifier = webView._webProcessIdentifier
+            try await webView.callJavaScript { "window.open('https://example.com/b'); return undefined" }
+            let popup = try await openedWebViews.nextOpenedWebView()
+            defer { extendLifetime(popup) }
+            #expect(popup.webView._webProcessIdentifier == processIdentifier)
+
+            webView.load(URLRequest(url: try #require(URL(string: "https://apple.com/b"))))
+            try await navigationDelegate.waitForDidFinishNavigation()
+            let crossSiteProcessIdentifier = webView._webProcessIdentifier
+            #expect(crossSiteProcessIdentifier != processIdentifier)
+
+            let backForwardNavigationCount = Self.askForNewProcess(for: navigationDelegate)
+            webView.goBack()
+            try await navigationDelegate.waitForDidFinishNavigation()
+            #expect(backForwardNavigationCount() == 1)
+            #expect(webView._committedURL?.absoluteString == "https://example.com/a")
+            #expect(webView._webProcessIdentifier != processIdentifier)
+            #expect(webView._webProcessIdentifier != crossSiteProcessIdentifier)
+            #expect(webView._webProcessIdentifier != 0)
+            #expect(popup.webView._webProcessIdentifier == processIdentifier)
+
+            if siteIsolationEnabled {
+                navigationDelegate.decidePolicyForNavigationAction = nil
+                webView.goForward()
+                try await navigationDelegate.waitForDidFinishNavigation()
+                webView.goBack()
+                try await navigationDelegate.waitForDidFinishNavigation()
+                #expect(webView._committedURL?.absoluteString == "https://example.com/a")
+                #expect(webView._webProcessIdentifier != processIdentifier)
+            }
+        }
+    }
+
+    #if hasAttribute(diagnose)
+    @diagnose(DeprecatedDeclaration, as: ignored, reason: "Intentionally uses a custom process pool")
+    #endif
+    @Test(arguments: [false, true])
+    func navigateBackToOtherWebsiteDataStoreAskingForNewProcessUsesNewProcess(siteIsolationEnabled: Bool) async throws {
+        var server = try Self.serverWithPagesAAndB()
+
+        try await server.run { serverConfiguration in
+            let (webView, navigationDelegate) = Self.processSwappingWebViewAndDelegate(
+                server: serverConfiguration,
+                processPool: .processSwapping(),
+                siteIsolationEnabled: siteIsolationEnabled
+            )
+
+            webView.load(URLRequest(url: try #require(URL(string: "https://example.com/a"))))
+            try await navigationDelegate.waitForDidFinishNavigation()
+            let processIdentifier = webView._webProcessIdentifier
+            try await webView.callJavaScript { "window.marker = 'a'" }
+
+            webView.load(URLRequest(url: try #require(URL(string: "https://example.com/b"))))
+            try await navigationDelegate.waitForDidFinishNavigation()
+            #expect(webView._webProcessIdentifier == processIdentifier)
+
+            let otherWebsiteDataStore = WKWebViewConfiguration(httpsProxyFor: serverConfiguration).websiteDataStore
+            var backForwardNavigationCount = 0
+            navigationDelegate.decidePolicyForNavigationActionWithPreferences = { navigationAction, preferences, decisionHandler in
+                if navigationAction.navigationType == .backForward {
+                    backForwardNavigationCount += 1
+                    preferences._websiteDataStore = otherWebsiteDataStore
+                }
+                decisionHandler(_WKNavigationActionPolicyAllowInNewProcess, preferences)
+            }
+            webView.goBack()
+            try await navigationDelegate.waitForDidFinishNavigation()
+            #expect(backForwardNavigationCount == 1)
+            #expect(webView._committedURL?.absoluteString == "https://example.com/a")
+            #expect(webView._webProcessIdentifier != processIdentifier)
+            #expect(webView._webProcessIdentifier != 0)
+            #expect(try await webView.callJavaScript(returning: String.self) { "return typeof window.marker" } == "undefined")
+            #expect(try await webView.callJavaScript(returning: String.self) { "return document.body.textContent" } == "a")
+        }
+    }
+
+    #if hasAttribute(diagnose)
+    @diagnose(DeprecatedDeclaration, as: ignored, reason: "Intentionally uses a custom process pool")
+    #endif
+    @Test(arguments: [false, true])
+    func sameSiteNavigationAskingForNewProcessUsesNewProcess(siteIsolationEnabled: Bool) async throws {
+        var server = try Self.serverWithPagesAAndB()
+
+        try await server.run { serverConfiguration in
+            let (webView, navigationDelegate) = Self.processSwappingWebViewAndDelegate(
+                server: serverConfiguration,
+                processPool: .processSwapping(),
+                siteIsolationEnabled: siteIsolationEnabled
+            )
+
+            webView.load(URLRequest(url: try #require(URL(string: "https://example.com/a"))))
+            try await navigationDelegate.waitForDidFinishNavigation()
+            let firstProcessIdentifier = webView._webProcessIdentifier
+
+            let backForwardNavigationCount = Self.askForNewProcess(for: navigationDelegate)
+            webView.load(URLRequest(url: try #require(URL(string: "https://example.com/b"))))
+            try await navigationDelegate.waitForDidFinishNavigation()
+            #expect(backForwardNavigationCount() == 0)
+            #expect(webView._webProcessIdentifier != firstProcessIdentifier)
+            #expect(webView._webProcessIdentifier != 0)
+        }
+    }
+
+    private static func serverWithPagesAAndB() throws -> HTTPServer {
+        let pageshowScript = "<script>addEventListener('pageshow', event => { window.persisted = event.persisted })</script>"
+        return try HTTPServer(protocol: .httpsProxy) {
+            Route("/a") {
+                pageshowScript + "a"
+            }
+
+            Route("/b") {
+                pageshowScript + "b"
+            }
+        }
+    }
+
+    #if hasAttribute(diagnose)
+    @diagnose(DeprecatedDeclaration, as: ignored, reason: "Intentionally uses a custom process pool")
+    #endif
+    private static func processSwappingWebViewAndDelegate(
+        server: HTTPServer.Configuration,
+        processPool: WKProcessPool,
+        siteIsolationEnabled: Bool
+    ) -> (webView: TestWKWebView, navigationDelegate: TestNavigationDelegate) {
+        let configuration = WKWebViewConfiguration(httpsProxyFor: server)
+        configuration.processPool = processPool
+        return webViewAndDelegate(
+            configuration: configuration,
+            frame: CGRect(x: 0, y: 0, width: 800, height: 600),
+            siteIsolationEnabled: siteIsolationEnabled
+        )
+    }
+
+    private static func askForNewProcess(for navigationDelegate: TestNavigationDelegate) -> () -> Int {
+        var backForwardNavigationCount = 0
+        navigationDelegate.decidePolicyForNavigationAction = { navigationAction, decisionHandler in
+            if navigationAction.navigationType == .backForward && navigationAction.targetFrame?.isMainFrame == true {
+                backForwardNavigationCount += 1
+            }
+            decisionHandler(_WKNavigationActionPolicyAllowInNewProcess)
+        }
+        return { backForwardNavigationCount }
+    }
+
+    private static func markerAndPersisted(in webView: WKWebView) async throws -> String {
+        try await webView.callJavaScript(returning: String.self) { "return `${window.marker} ${window.persisted}`" }
     }
 
     private static let crossOriginIsolation = [

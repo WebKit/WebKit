@@ -4230,7 +4230,7 @@ private:
     void beginEnhancedSecurityLinkCheck(const URL&, API::Navigation&, WebFramePolicyListenerProxy&);
 
     enum class IsEnhancedSecurityExplicitlySet : bool { No, Yes };
-    Ref<WebsiteDataStore> websiteDataStoreForNavigation(const API::WebsitePolicies*, ProcessSwapRequestedByClient&);
+    Ref<WebsiteDataStore> websiteDataStoreForNavigation(const API::WebsitePolicies*);
     LockdownMode lockdownModeForNavigation(const API::WebsitePolicies*) const;
     EnhancedSecurity requestedEnhancedSecurityForNavigation(const API::WebsitePolicies*, WebFrameProxy* securityRestrictionsSourceFrame) const;
     IsEnhancedSecurityExplicitlySet isEnhancedSecurityExplicitlySetForNavigation(const API::WebsitePolicies*) const;

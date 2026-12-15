@@ -2568,7 +2568,7 @@ void WebProcessPool::processForNavigation(WebPageProxy& page, WebFrameProxy& fra
     bool isMainFrameNavigation = frame.isMainFrame();
     Ref sourceProcess = frame.process();
 
-    if (siteIsolationEnabled) {
+    if (siteIsolationEnabled && processSwapRequestedByClient == ProcessSwapRequestedByClient::No) {
         // Only allow the target back/forward item to influence process selection when the navigation is within the same site.
         // Compare two Sites rather than using Site::matches(): matches() derives the registrable domain from
         // URL::host(), which is empty for a blob URL, so a blob-URL item would not even match itself.
@@ -2757,6 +2757,12 @@ std::tuple<Ref<WebProcessProxy>, RefPtr<SuspendedPageProxy>, ASCIILiteral> WebPr
         }
         return std::nullopt;
     };
+
+    if (sourceProcess->websiteDataStore() != dataStore.ptr()) {
+        if (auto targetBackForwardItemProcess = processForTargetBackForwardItem())
+            return WTF::move(*targetBackForwardItemProcess);
+        return { createNewProcess(), nullptr, "Process swap due to website data store change"_s };
+    }
 
     // Responses decide whether navigations leave a process for documents with a Document-Isolation-Policy, but substitute data has none.
     if (sourceProcess->crossOriginMode() != crossOriginMode && (!sourceProcess->isDocumentIsolationPolicyProcess() || navigation.substituteData())) {
