@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
 """Collect successful Ninja outputs into a new cache snapshot.
 
-The active build directory is strictly read-only. This collector inspects the
-Ninja graph, success log, failed edges, and dry-run dirty state, then copies only
-eligible outputs and required build metadata into a NEW staging directory. It
-never deletes, renames, touches, or rewrites anything in the active build tree.
-The optional WKC manifest is written outside that tree.
+The snapshot collector inspects the Ninja graph, success log, failed edges,
+and dry-run dirty state, then copies only eligible outputs and required build
+metadata into a NEW staging directory without modifying the active build tree.
+The separate restamp mode advances timestamps only for restored successful
+objects whose recorded source and dependency contents still match.
 """
 
 from __future__ import annotations
@@ -42,7 +42,7 @@ def parse_args() -> argparse.Namespace:
         action="store_true",
         help="validate outputs and write --object-manifest without copying a cache snapshot",
     )
-    parser.add_argument("--log", required=True, help="Ninja output log containing FAILED lines")
+    parser.add_argument("--log", help="Ninja output log containing FAILED lines")
     parser.add_argument(
         "--require-failures",
         action="store_true",
@@ -61,11 +61,24 @@ def parse_args() -> argparse.Namespace:
         action="store_true",
         help="fail the cache snapshot if Ninja still schedules CMake regeneration after explicit full-profile configure",
     )
+    parser.add_argument(
+        "--restamp-unchanged-objects",
+        action="store_true",
+        help="advance mtimes of restored successful objects only when their recorded source/dependency contents still match",
+    )
     args = parser.parse_args()
-    if not args.manifest_only and not args.destination:
-        parser.error("--destination is required unless --manifest-only is used")
-    if args.manifest_only and not args.object_manifest:
-        parser.error("--manifest-only requires --object-manifest")
+    if args.restamp_unchanged_objects:
+        if not args.previous_cache:
+            parser.error("--restamp-unchanged-objects requires --previous-cache")
+        if args.destination or args.manifest_only or args.object_manifest or args.trusted_object_manifest:
+            parser.error("--restamp-unchanged-objects cannot be combined with snapshot/manifest output options")
+    else:
+        if not args.log:
+            parser.error("--log is required when collecting a cache snapshot")
+        if not args.manifest_only and not args.destination:
+            parser.error("--destination is required unless --manifest-only is used")
+        if args.manifest_only and not args.object_manifest:
+            parser.error("--manifest-only requires --object-manifest")
     return args
 
 
@@ -1055,12 +1068,101 @@ def copy_untracked_previous_cache_files(
     return carried
 
 
+def restamp_unchanged_cached_objects(
+    build_dir: Path,
+    workspace: Path,
+    previous_cache: Path,
+) -> tuple[int, int, int]:
+    """Restamp only cached compiler objects whose saved inputs still match."""
+    manifest_path = previous_cache / ".wkc-cache-manifest.json"
+    if not manifest_path.is_file():
+        print(
+            "No content manifest found in the restored full-profile cache; "
+            "leaving cached object timestamps unchanged so Ninja rebuilds safely."
+        )
+        return 0, 0, 0
+
+    try:
+        previous_manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError) as error:
+        raise ValueError(f"Could not read restored cache content manifest: {error}") from error
+
+    previous_files = previous_manifest.get("files")
+    if not isinstance(previous_files, dict):
+        previous_files = previous_manifest.get("objects", {})
+    if not isinstance(previous_files, dict):
+        raise ValueError("Restored cache content manifest has no valid files map.")
+
+    inventory = read_object_inventory(build_dir, workspace)
+    restamped = 0
+    changed = 0
+    unverified = 0
+
+    for relative_output, record in previous_files.items():
+        if record.get("kind") != "object" and Path(relative_output).suffix not in (".obj", ".o"):
+            continue
+
+        output = Path(os.path.abspath(build_dir / relative_output))
+        current = inventory.get(output)
+        if current is None or not output.is_file():
+            continue
+
+        previous_inputs = record.get("input_hashes") or {}
+        if not previous_inputs:
+            unverified += 1
+            continue
+
+        unchanged = False
+        if record.get("dependency_complete") and current.get("dependency_complete"):
+            unchanged = current.get("input_hashes", {}) == previous_inputs
+        else:
+            # If either depfile is incomplete, compare every previously recorded
+            # dependency directly. The source hash also detects newly added includes.
+            unchanged = True
+            for relative_input, previous_hash in previous_inputs.items():
+                current_input = workspace / relative_input
+                try:
+                    if not current_input.is_file() or sha256_file(current_input) != previous_hash:
+                        unchanged = False
+                        break
+                except OSError:
+                    unchanged = False
+                    break
+
+            previous_source_hash = record.get("source_sha256")
+            current_source_hash = current.get("source_sha256")
+            if (
+                not previous_source_hash
+                or not current_source_hash
+                or previous_source_hash != current_source_hash
+            ):
+                unchanged = False
+
+        if not unchanged:
+            changed += 1
+            continue
+
+        # The OCI layer digest protects the restored cache bytes. Only advance
+        # timestamps here; never rewrite or recompile a cached object.
+        os.utime(output, None)
+        depfile = Path(f"{output}.d")
+        if depfile.is_file():
+            os.utime(depfile, None)
+        restamped += 1
+
+    print(
+        f"Restamped {restamped} unchanged successful cached WebKit objects; "
+        f"left {changed} changed and {unverified} unverified objects untouched for Ninja."
+    )
+    return restamped, changed, unverified
+
+
 def main() -> int:
     args = parse_args()
     workspace = Path.cwd().resolve()
     build_dir = workspace_path(args.build_dir, workspace)
     destination = workspace_path(args.destination, workspace) if args.destination else None
-    log_path = workspace_path(args.log, workspace)
+    log_path = workspace_path(args.log, workspace) if args.log else None
     manifest_path = workspace_path(args.object_manifest, workspace) if args.object_manifest else None
     trusted_manifest_path = (
         workspace_path(args.trusted_object_manifest, workspace)
@@ -1097,6 +1199,16 @@ def main() -> int:
         if previous_cache.is_symlink():
             print(f"Refusing a symlink previous cache directory: {previous_cache}", file=sys.stderr)
             return 2
+        if args.restamp_unchanged_objects:
+            if not previous_cache.is_dir():
+                print(f"Restored cache directory is missing: {previous_cache}; leaving Ninja outputs untouched.")
+                return 0
+            try:
+                restamp_unchanged_cached_objects(build_dir, workspace, previous_cache)
+            except (OSError, ValueError) as error:
+                print(f"Could not safely restamp restored WebKit objects: {error}", file=sys.stderr)
+                return 2
+            return 0
         if destination is not None and (
             previous_cache == destination
             or previous_cache.is_relative_to(destination)
