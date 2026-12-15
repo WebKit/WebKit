@@ -626,8 +626,12 @@ void StyleChangeInvalidation::updateSpatialPortal(const Style::ComputedStyle* ol
         if (!element)
             return;
         auto oldSpatial = oldStyle ? oldStyle->spatial() : SpatialType::None;
-        if (oldSpatial != newStyle->spatial())
+        if (oldSpatial != newStyle->spatial()) {
+            // An element that starts establishing a portal gets its properties pushed with its new controller, see
+            // updateSpatialPortalController(), and the properties only go to a controller.
             spatialPortalStyleDidChange(*element);
+            return;
+        }
 
         if (newStyle->spatial() != SpatialType::Portal)
             return;
