@@ -1,0 +1,22 @@
+<!DOCTYPE html>
+<p>Cross-origin parent frame with same-process child iframes for Network initiator stack tests.</p>
+<iframe id="nested-same-origin-frame" name="nested-same-origin-frame" src="same-process-initiator-child.html?nested"></iframe>
+<iframe id="nested-static-blank-frame" name="nested-static-blank-frame"></iframe>
+<script>
+function triggerEvalFetchInNewAboutBlankIFrame(token) {
+    eval(`
+        let iframe = document.createElement("iframe");
+        document.body.appendChild(iframe);
+        iframe.contentWindow.fetch("/site-isolation/inspector/network/resources/data.json?cross-new-about-blank-${token}");
+        //# sourceURL=cross-new-about-blank-eval.js
+    `);
+}
+
+function triggerEvalFetchInNestedBlankOwnEval(token) {
+    document.getElementById("nested-static-blank-frame").contentWindow.eval(`fetch("/site-isolation/inspector/network/resources/data.json?cross-static-blank-own-eval-${token}"); //# sourceURL=cross-static-blank-own-eval.js`);
+}
+
+function triggerEvalFetchInNestedSameOriginIFrame(token) {
+    eval(`document.getElementById("nested-same-origin-frame").contentWindow.fetch("/site-isolation/inspector/network/resources/data.json?cross-eval-to-nested-${token}"); //# sourceURL=cross-eval-to-nested.js`);
+}
+</script>

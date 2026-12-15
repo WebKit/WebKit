@@ -813,6 +813,7 @@ WI.NetworkManager = class NetworkManager extends WI.Object
         }
 
         // This is a new request, make a new resource and add it to the right frame.
+        let initiatorStackTrace = this._initiatorStackTraceFromPayload(initiator, frameIdentifier, targetId);
         resource = this._addNewResourceToFrameOrTarget(request.url, frameIdentifier, {
             type,
             loaderIdentifier,
@@ -825,8 +826,8 @@ WI.NetworkManager = class NetworkManager extends WI.Object
             requestSentWalltime: walltime,
             referrerPolicy: request.referrerPolicy,
             integrity: request.integrity,
-            initiatorStackTrace: this._initiatorStackTraceFromPayload(initiator, frameIdentifier),
-            initiatorSourceCodeLocation: this._initiatorSourceCodeLocationFromPayload(initiator),
+            initiatorStackTrace,
+            initiatorSourceCodeLocation: this._initiatorSourceCodeLocationFromPayload(initiator, initiatorStackTrace, frameIdentifier, targetId),
             initiatorNode: this._initiatorNodeFromPayload(initiator),
         });
 
@@ -949,14 +950,15 @@ WI.NetworkManager = class NetworkManager extends WI.Object
         let response = cachedResourcePayload.response;
         const responseSource = InspectorBackend.Enum.Network.ResponseSource.MemoryCache;
 
+        let initiatorStackTrace = this._initiatorStackTraceFromPayload(initiator, frameIdentifier);
         let resource = this._addNewResourceToFrameOrTarget(cachedResourcePayload.url, frameIdentifier, {
             type: cachedResourcePayload.type,
             loaderIdentifier,
             requestIdentifier,
             requestMethod: WI.HTTPUtilities.RequestMethod.GET,
             requestSentTimestamp: elapsedTime,
-            initiatorStackTrace: this._initiatorStackTraceFromPayload(initiator, frameIdentifier),
-            initiatorSourceCodeLocation: this._initiatorSourceCodeLocationFromPayload(initiator),
+            initiatorStackTrace,
+            initiatorSourceCodeLocation: this._initiatorSourceCodeLocationFromPayload(initiator, initiatorStackTrace, frameIdentifier),
             initiatorNode: this._initiatorNodeFromPayload(initiator),
         });
         resource.updateForResponse(cachedResourcePayload.url, response.mimeType, cachedResourcePayload.type, response.headers, response.status, response.statusText, elapsedTime, response.timing, responseSource, response.security);
@@ -1490,7 +1492,28 @@ WI.NetworkManager = class NetworkManager extends WI.Object
         target.addResource(resource);
     }
 
-    _initiatorStackTraceFromPayload(initiatorPayload, frameIdentifier)
+    _initiatorTargetForFrame(frameIdentifier, targetId)
+    {
+        if (targetId) {
+            let target = WI.targetManager.targetForIdentifier(targetId);
+            if (target)
+                return target;
+        }
+
+        if (frameIdentifier) {
+            let frameTarget = WI.targetManager.frameTargetForFrameIdentifier(frameIdentifier);
+            if (frameTarget)
+                return frameTarget;
+
+            let frame = this.frameForIdentifier(frameIdentifier);
+            if (frame?.pageExecutionContext?.target)
+                return frame.pageExecutionContext.target;
+        }
+
+        return WI.assumingMainTarget();
+    }
+
+    _initiatorStackTraceFromPayload(initiatorPayload, frameIdentifier, targetId)
     {
         if (!initiatorPayload)
             return null;
@@ -1503,54 +1526,46 @@ WI.NetworkManager = class NetworkManager extends WI.Object
         if (Array.isArray(stackTrace))
             stackTrace = {callFrames: stackTrace};
 
-        // FIXME: <https://webkit.org/b/333935> Some frames still resolve against the wrong target.
-        let target = this.frameForIdentifier(frameIdentifier)?.pageExecutionContext?.target || WI.assumingMainTarget();
-        return WI.StackTrace.fromPayload(target, stackTrace);
+        let target = this._initiatorTargetForFrame(frameIdentifier, targetId);
+        let options = target instanceof WI.FrameTarget ? {sameProcess: true} : {};
+        return WI.StackTrace.fromPayload(target, stackTrace, options);
     }
 
-    _initiatorSourceCodeLocationFromPayload(initiatorPayload)
+    _initiatorSourceCodeLocationFromPayload(initiatorPayload, initiatorStackTrace, frameIdentifier, targetId)
     {
         if (!initiatorPayload)
             return null;
 
-        var url = null;
-        var lineNumber = NaN;
-        var columnNumber = 0;
-
         // COMPATIBILITY (macOS 13.0, iOS 16.0): `stackTrace` was an array of `Console.CallFrame`.
         let callFramesPayload = Array.isArray(initiatorPayload.stackTrace) ? initiatorPayload.stackTrace : initiatorPayload.stackTrace?.callFrames;
         if (callFramesPayload?.length) {
-            for (let callFramePayload of callFramesPayload) {
-                if (!callFramePayload.url || callFramePayload.url === "[native code]")
-                    continue;
-
-                url = callFramePayload.url;
-
-                // The lineNumber is 1-based, but we expect 0-based.
-                lineNumber = callFramePayload.lineNumber - 1;
-
-                columnNumber = callFramePayload.columnNumber;
-
-                break;
+            if (initiatorStackTrace) {
+                let callFrame = initiatorStackTrace.callFrames.find((frame) => frame.sourceCodeLocation && !(frame.sourceCodeLocation.sourceCode instanceof WI.Script && frame.sourceCodeLocation.sourceCode.anonymous))
+                    || initiatorStackTrace.callFrames.find((frame) => frame.sourceCodeLocation);
+                if (callFrame)
+                    return callFrame.sourceCodeLocation;
             }
-        } else if (initiatorPayload.url) {
-            url = initiatorPayload.url;
-
-            // The lineNumber is 1-based, but we expect 0-based.
-            lineNumber = initiatorPayload.lineNumber - 1;
+            return null;
         }
 
-        if (!url || isNaN(lineNumber) || lineNumber < 0)
+        if (!initiatorPayload.url)
+            return null;
+
+        let url = initiatorPayload.url;
+
+        // The lineNumber is 1-based, but we expect 0-based.
+        let lineNumber = initiatorPayload.lineNumber - 1;
+        if (isNaN(lineNumber) || lineNumber < 0)
             return null;
 
         let sourceCode = WI.networkManager.resourcesForURL(url).firstValue;
         if (!sourceCode)
-            sourceCode = WI.debuggerManager.scriptsForURL(url, WI.mainTarget)[0];
+            sourceCode = WI.debuggerManager.scriptsForURL(url, this._initiatorTargetForFrame(frameIdentifier, targetId))[0];
 
         if (!sourceCode)
             return null;
 
-        return sourceCode.createSourceCodeLocation(lineNumber, columnNumber);
+        return sourceCode.createSourceCodeLocation(lineNumber, 0);
     }
 
     _initiatorNodeFromPayload(initiatorPayload)
