@@ -10385,3 +10385,4 @@ webkit.org/b/332874 imported/w3c/web-platform-tests/css/CSS2/floats-clear/margin
 webkit.org/b/332874 imported/w3c/web-platform-tests/css/CSS2/floats-clear/margin-collapse-027.xht [ ImageOnlyFailure ]
 http/tests/navigation/page-setting-change-during-cross-site-provisional-load.html [ Skip ]
 http/tests/navigation/page-setting-change-during-cross-site-provisional-load-site-isolation.html [ Skip ]
+webkit.org/b/336144 imported/w3c/web-platform-tests/content-security-policy/svg/svg-policy-with-resource.html [ Pass Failure ]
