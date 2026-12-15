@@ -228,6 +228,7 @@ public:
     void registerAnchor(const RenderBoxModelObject&);
     void unregisterAnchor(const RenderBoxModelObject&);
     const SingleThreadWeakHashSet<const RenderBoxModelObject>& anchors() const LIFETIME_BOUND { return m_anchors; }
+    SingleThreadWeakHashSet<const RenderBoxModelObject> takeNewlyRegisteredAnchors();
 
     void registerPositionTryBox(const RenderBox&);
     void unregisterPositionTryBox(const RenderBox&);
@@ -310,6 +311,7 @@ private:
     SingleThreadWeakHashSet<const RenderBox> m_containerQueryBoxes;
     SingleThreadWeakHashSet<const RenderBox> m_scrollStateQueryBoxes;
     SingleThreadWeakHashSet<const RenderBoxModelObject> m_anchors;
+    SingleThreadWeakHashSet<const RenderBoxModelObject> m_newlyRegisteredAnchors;
     SingleThreadWeakHashSet<const RenderBox> m_positionTryBoxes;
 
     SingleThreadWeakPtr<RenderBlockFlow> m_viewTransitionContainingBlock;

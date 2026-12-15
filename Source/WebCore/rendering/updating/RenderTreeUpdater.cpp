@@ -150,6 +150,8 @@ void RenderTreeUpdater::commit(std::unique_ptr<Style::Update> styleUpdate)
 
     m_builder.updateAfterDescendants(protect(renderView()));
 
+    updateAnimationsForNewlyRegisteredAnchors();
+
     m_styleUpdate = nullptr;
 }
 
@@ -171,6 +173,19 @@ void RenderTreeUpdater::updateNonRenderedElementsRequiringStyle()
     for (auto& element : dependentElements) {
         if (CheckedPtr renderer = element->renderer())
             ElementState::update(element, *renderer);
+    }
+}
+
+void RenderTreeUpdater::updateAnimationsForNewlyRegisteredAnchors()
+{
+    // Anchors are registered as their style is set, which for a new renderer happens before it is attached.
+    // Now that the tree is updated and the containers of new anchors are known, let animations targeting
+    // them know they may now affect the geometry of an anchor and thus no longer be suitable for acceleration.
+    for (CheckedRef anchor : protect(renderView())->takeNewlyRegisteredAnchors()) {
+        for (CheckedPtr<const RenderElement> renderer = anchor.ptr(); renderer; renderer = renderer->container()) {
+            if (auto styleable = Styleable::fromRenderer(*renderer))
+                styleable->anchorsDidChange();
+        }
     }
 }
 

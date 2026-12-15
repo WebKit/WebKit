@@ -191,6 +191,7 @@ public:
 
     void lastStyleChangeEventStyleDidChange(const Style::ComputedStyle* previousStyle, const Style::ComputedStyle* currentStyle);
     void acceleratedPropertiesOverriddenByCascadeDidChange();
+    void anchorsDidChange();
 
     static String CSSPropertyIDToIDLAttributeName(CSSPropertyID);
 

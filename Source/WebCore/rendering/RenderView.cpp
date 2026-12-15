@@ -1008,12 +1008,19 @@ void RenderView::unregisterScrollStateQueryBox(const RenderBox& box)
 
 void RenderView::registerAnchor(const RenderBoxModelObject& renderer)
 {
-    m_anchors.add(renderer);
+    if (m_anchors.add(renderer).isNewEntry)
+        m_newlyRegisteredAnchors.add(renderer);
 }
 
 void RenderView::unregisterAnchor(const RenderBoxModelObject& renderer)
 {
     m_anchors.remove(renderer);
+    m_newlyRegisteredAnchors.remove(renderer);
+}
+
+SingleThreadWeakHashSet<const RenderBoxModelObject> RenderView::takeNewlyRegisteredAnchors()
+{
+    return std::exchange(m_newlyRegisteredAnchors, { });
 }
 
 void RenderView::registerPositionTryBox(const RenderBox& box)

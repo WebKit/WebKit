@@ -3241,6 +3241,12 @@ void KeyframeEffect::acceleratedPropertiesOverriddenByCascadeDidChange()
     computeHasAcceleratedPropertyOverriddenByCascadeProperty();
 }
 
+void KeyframeEffect::anchorsDidChange()
+{
+    CanBeAcceleratedMutationScope mutationScope(this);
+    computeAnimationIsAcceleratedAndAffectsAnchorGeometry();
+}
+
 KeyframeEffect::CanBeAcceleratedMutationScope::CanBeAcceleratedMutationScope(KeyframeEffect* effect)
     : m_effect(effect)
 {

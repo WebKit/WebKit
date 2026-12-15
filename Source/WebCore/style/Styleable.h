@@ -197,6 +197,7 @@ struct Styleable {
     void elementWasRemoved() const;
 
     void willChangeRenderer() const;
+    void anchorsDidChange() const;
     void cancelStyleOriginatedAnimations() const;
     void cancelStyleOriginatedAnimations(const WeakStyleOriginatedAnimations&) const;
 

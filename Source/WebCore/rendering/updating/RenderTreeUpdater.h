@@ -121,6 +121,7 @@ private:
 
     void updateRebuildRoots();
     void updateNonRenderedElementsRequiringStyle();
+    void updateAnimationsForNewlyRegisteredAnchors();
 
     NODELETE RenderView& renderView();
 
