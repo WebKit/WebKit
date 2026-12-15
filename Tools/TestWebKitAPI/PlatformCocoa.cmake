@@ -805,9 +805,9 @@ webkit_target_add_swift_options(TestWebKitAPILibrary
     "-import-objc-header ${TESTWEBKITAPI_DIR}/Runner/TestWebKitAPI-Bridging-Header.h"
 )
 
-foreach (_target IN ITEMS TestWTF TestWebKit TestWebKitAPILibrary)
-    WEBKIT_RAISE_SWIFT_NINJA_PRIORITY(${_target} 6)
-endforeach ()
+WEBKIT_RAISE_SWIFT_NINJA_PRIORITY(TestWTF 6)
+WEBKIT_RAISE_SWIFT_NINJA_PRIORITY(TestWebKitAPILibrary)
+WEBKIT_RAISE_SWIFT_NINJA_PRIORITY(TestWebKit)
 # TestWebKit's compile steps are the slowest of any target nothing depends on so start them before the others.
 WEBKIT_RAISE_CXX_NINJA_PRIORITY(TestWebKit 4)
 
