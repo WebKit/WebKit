@@ -1580,19 +1580,14 @@ private:
         if (m_inlineStackTop->m_exitProfile.hasExitSite(m_currentIndex, NegativeZero))
             node->mergeFlags(NodeMayNegZeroInDFG);
         
-        // The main slow case counter for op_div in the old JIT counts only when
-        // the operands are not numbers. We don't care about that since we already
-        // have speculations in place that take care of that separately. We only
-        // care about when the outcome of the division is not an integer, which
-        // is what the special fast case counter tells us.
-        
-        if (!m_inlineStackTop->m_profiledBlock->couldTakeSpecialArithFastCase(m_currentIndex))
-            return node;
-        
-        // FIXME: It might be possible to make this more granular.
-        node->mergeFlags(NodeMayOverflowInt32InBaseline | NodeMayNegZeroInBaseline);
-
         BinaryArithProfile* arithProfile = m_inlineStackTop->m_profiledBlock->binaryArithProfileForBytecodeIndex(m_currentIndex);
+        if (!arithProfile)
+            return node;
+
+        if (arithProfile->didObserveInt32Overflow() || arithProfile->didObserveDouble()) {
+            // FIXME: It might be possible to make this more granular.
+            node->mergeFlags(NodeMayOverflowInt32InBaseline | NodeMayNegZeroInBaseline);
+        }
 
         if (arithProfile->didObserveHeapBigInt())
             node->mergeFlags(NodeMayHaveHeapBigIntResult);

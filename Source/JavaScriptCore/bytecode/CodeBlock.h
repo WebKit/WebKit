@@ -451,8 +451,6 @@ public:
     NODELETE BinaryArithProfile* binaryArithProfileForPC(const JSInstruction*);
     NODELETE UnaryArithProfile* unaryArithProfileForPC(const JSInstruction*);
 
-    NODELETE bool couldTakeSpecialArithFastCase(BytecodeIndex bytecodeOffset);
-
     NODELETE ArrayProfile* getArrayProfile(BytecodeIndex);
 
     // Exception handling support

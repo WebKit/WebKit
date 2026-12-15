@@ -3662,16 +3662,6 @@ UnaryArithProfile* CodeBlock::unaryArithProfileForPC(const JSInstruction* pc)
     }
 }
 
-bool CodeBlock::couldTakeSpecialArithFastCase(BytecodeIndex bytecodeIndex)
-{
-    if (!hasBaselineJITProfiling())
-        return false;
-    BinaryArithProfile* profile = binaryArithProfileForBytecodeIndex(bytecodeIndex);
-    if (!profile)
-        return false;
-    return profile->tookSpecialFastPath();
-}
-
 #if ENABLE(JIT)
 DFG::CapabilityLevel CodeBlock::capabilityLevel()
 {
