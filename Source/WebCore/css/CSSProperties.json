@@ -2075,6 +2075,30 @@
                 "url": "https://drafts.csswg.org/css-text-4/#propdef-text-autospace"
             }
         },
+        "text-autospace-size": {
+            "animation-type": "not animatable",
+            "inherited": true,
+            "initial": "0.125",
+            "codegen-properties": {
+                "settings-flag": "cssTextAutospaceSizeEnabled",
+                "builder": {
+                    "skip": true
+                },
+                "computed": {
+                    "skip": true
+                },
+                "extractor": {
+                    "skip": true
+                },
+                "parser": {
+                    "grammar": "<number [0,inf]>"
+                }
+            },
+            "specification": {
+                "category": "css-text",
+                "url": "https://github.com/w3c/csswg-drafts/issues/8510#issuecomment-6438888621"
+            }
+        },
         "writing-mode": {
             "animation-type": "not animatable",
             "inherited": true,
