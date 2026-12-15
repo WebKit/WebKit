@@ -26,6 +26,7 @@
 # (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF
 # THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
+import contextlib
 import optparse
 import subprocess
 import sys
@@ -33,6 +34,7 @@ import time
 
 from webkitpy.common.host import Host
 from webkitpy.layout_tests.servers import web_platform_test_server
+from webkitpy.layout_tests.servers.server_lock import ServerLock
 from webkitpy.layout_tests.run_webkit_tests import EXCEPTIONAL_EXIT_STATUS
 from webkitpy.port import platform_options
 
@@ -75,27 +77,47 @@ def run_server_with_log_file(host, options, stdout, stderr, log_file):
         print(str(e), file=stderr)
         return EXCEPTIONAL_EXIT_STATUS
 
-    if options.web_platform_test_server:
-        port.start_web_platform_test_server()  # We must start the server to get the correct hostnames.
-        urls = web_platform_test_server.base_url_list(port)
-        print("Started web-platform-tests server on: {}".format(", ".join(urls)))
-        # WebKit specific tests always run against localhost for now
-        print("WebKit http/wpt tests are accessible at: {}".format(", ".join(url + "WebKit/" for url in urls if "localhost" in url)))
-        if port.supports_localhost_aliases:
-            print("NOTE: This port runs tests on web-platform.test which will not work outside of WebKit tests without host configuration.")
-            print("      See here for details: https://web-platform-tests.org/running-tests/from-local-system.html#hosts-file-setup")
+    # Held only while starting: holding them for the servers' lifetime would make every later run-webkit-tests wait instead of reusing the servers.
+    # Taken in the order run-webkit-tests takes them.
+    def report_wait(message):
+        print(message, file=stdout, flush=True)
 
+    startup_locks = []
     if options.httpd_server:
-        # FIXME(154294): somehow retrieve the actual ports and interfaces bound by the httpd server
-        http_port = options.http_port if options.http_port is not None else "8000"
-        if options.http_all_interfaces is not None:
-            print("Starting httpd on port %s (all interfaces)" % http_port)
-        else:
-            print("Starting httpd on <http://127.0.0.1:%s>" % http_port)
+        startup_locks.append(ServerLock(port, ServerLock.HTTP, report=report_wait))
+    if options.web_platform_test_server:
+        startup_locks.append(ServerLock(port, ServerLock.WPT, report=report_wait))
+    held_locks = contextlib.ExitStack()
+    try:
+        for startup_lock in startup_locks:
+            startup_lock.acquire()
+            held_locks.callback(startup_lock.release)
+    except KeyboardInterrupt:
+        held_locks.close()
+        return
 
-        additionalDirs = {additional_dir[0]: additional_dir[1] for additional_dir in options.additional_dirs}
-        port.start_http_server(additionalDirs)
-        port.start_websocket_server()
+    with held_locks:
+        if options.web_platform_test_server:
+            port.start_web_platform_test_server()  # We must start the server to get the correct hostnames.
+            urls = web_platform_test_server.base_url_list(port)
+            print("Started web-platform-tests server on: {}".format(", ".join(urls)))
+            # WebKit specific tests always run against localhost for now
+            print("WebKit http/wpt tests are accessible at: {}".format(", ".join(url + "WebKit/" for url in urls if "localhost" in url)))
+            if port.supports_localhost_aliases:
+                print("NOTE: This port runs tests on web-platform.test which will not work outside of WebKit tests without host configuration.")
+                print("      See here for details: https://web-platform-tests.org/running-tests/from-local-system.html#hosts-file-setup")
+
+        if options.httpd_server:
+            # FIXME(154294): somehow retrieve the actual ports and interfaces bound by the httpd server
+            http_port = options.http_port if options.http_port is not None else "8000"
+            if options.http_all_interfaces is not None:
+                print("Starting httpd on port %s (all interfaces)" % http_port)
+            else:
+                print("Starting httpd on <http://127.0.0.1:%s>" % http_port)
+
+            additionalDirs = {additional_dir[0]: additional_dir[1] for additional_dir in options.additional_dirs}
+            port.start_http_server(additionalDirs)
+            port.start_websocket_server()
 
     if options.url:
         print("Opening %s" % options.url)

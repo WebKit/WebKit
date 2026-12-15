@@ -54,8 +54,8 @@ class MockSystemHost(object):
     def copy_current_environment(self):
         return Environment({"MOCK_ENVIRON_COPY": '1'})
 
-    def make_file_lock(self, path):
-        return mocks.FileLock(path)
+    def make_file_lock(self, path, timeout=20):
+        return mocks.FileLock(path, timeout=timeout)
 
     def symbolicate_crash_log_if_needed(self, path):
         return self.filesystem.read_text_file(path)

@@ -44,6 +44,17 @@ class ServerError(Exception):
     pass
 
 
+def runtime_directory(port_obj):
+    # We need a non-checkout-dependent place to put lock files, etc. We
+    # don't use the Python default on the Mac because it defaults to a
+    # randomly-generated directory under /var/folders and no one would ever
+    # look there.
+    tmpdir = tempfile.gettempdir()
+    if port_obj.host.platform.is_mac():
+        tmpdir = '/tmp'
+    return port_obj._filesystem.join(tmpdir, "WebKit")
+
+
 class HttpServerBase(object):
     """A skeleton class for starting and stopping servers used by the layout tests."""
 
@@ -61,15 +72,7 @@ class HttpServerBase(object):
         self._port_obj = port_obj
         self.tests_dir = self._port_obj.layout_tests_dir()
 
-        # We need a non-checkout-dependent place to put lock files, etc. We
-        # don't use the Python default on the Mac because it defaults to a
-        # randomly-generated directory under /var/folders and no one would ever
-        # look there.
-        tmpdir = tempfile.gettempdir()
-        if port_obj.host.platform.is_mac():
-            tmpdir = '/tmp'
-
-        self._runtime_path = self._filesystem.join(tmpdir, "WebKit")
+        self._runtime_path = runtime_directory(port_obj)
         self._filesystem.maybe_make_directory(self._runtime_path)
 
     def ports_to_forward(self):
