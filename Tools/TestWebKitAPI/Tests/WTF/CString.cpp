@@ -594,7 +594,7 @@ TEST(WTF, SafePrintfStrings)
     SAFE_SPRINTF(std::span { buffer }, "%s|%s|", RefPtr<StringImpl>(), static_cast<StringImpl*>(nullptr));
     EXPECT_STREQ("||", buffer.data());
 
-    SAFE_SPRINTF(std::span { buffer }, "%s|%s|", URL { String { u8"https://example.com/café"_span } }, URL { });
+    SAFE_SPRINTF(std::span { buffer }, "%s|%s|", URL { String { u8"https://example.com/café"_span }.releaseImpl() }, URL { });
     EXPECT_STREQ("https://example.com/caf%C3%A9||", buffer.data());
 
     // As with makeUTF8CString(), a null string is empty.

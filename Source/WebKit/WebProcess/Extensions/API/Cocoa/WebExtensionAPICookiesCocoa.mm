@@ -157,7 +157,7 @@ std::optional<WebExtensionAPICookies::ParsedDetails> WebExtensionAPICookies::par
             return std::nullopt;
         }
 
-        url = URL { urlString };
+        url = URL { StringImpl::create(urlString) };
         if (!url.isValid()) {
             *outExceptionString = toErrorString(nullString(), urlKey, makeString("'"_s, String(urlString), "' is not a valid URL"_s)).createNSString().autorelease();
             return std::nullopt;

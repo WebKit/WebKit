@@ -1941,7 +1941,7 @@ bool InspectorStyleSheet::resourceStyleSheetText(String* result) const
 
     String error;
     bool base64Encoded;
-    ResourceUtilities::resourceContent(error, protect(ownerDocument->frame()).get(), URL({ }, m_pageStyleSheet->href()), result, &base64Encoded);
+    ResourceUtilities::resourceContent(error, protect(ownerDocument->frame()).get(), URL({ }, m_pageStyleSheet->href().impl()), result, &base64Encoded);
     return error.isEmpty() && !base64Encoded;
 }
 

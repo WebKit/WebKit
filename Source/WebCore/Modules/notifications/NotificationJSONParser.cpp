@@ -117,7 +117,7 @@ ExceptionOr<NotificationPayload> NotificationJSONParser::parseNotificationPayloa
         if (value->type() != JSON::Value::Type::String)
             return Exception { ExceptionCode::SyntaxError, makeString("Push message with Notification disposition: '"_s, navigationURLKey, "' member is specified but is not a string"_s) };
 
-        navigationURL = URL { value->asString() };
+        navigationURL = URL { value->asString().impl() };
     }
 
     if (!navigationURL.isValid())
@@ -209,7 +209,7 @@ ExceptionOr<NotificationOptionsPayload> NotificationJSONParser::parseNotificatio
         if (value->type() != JSON::Value::Type::String)
             return Exception { ExceptionCode::SyntaxError, makeString('\'', iconKey, "' member is specified but is not a string"_s) };
 
-        iconURL = URL { value->asString() };
+        iconURL = URL { value->asString().impl() };
         if (!iconURL.isValid())
             return Exception { ExceptionCode::SyntaxError, makeString('\'', iconKey, "' member is specified but does not represent a valid URL"_s) };
     }

@@ -1052,7 +1052,7 @@ void WebPageProxy::didReleaseAllTouchPoints()
 void WebPageProxy::autofillLoginCredentials(std::optional<WebCore::FrameIdentifier> frameID, const String& username, const String& password)
 {
 #if HAVE(WEB_AUTHN_AS_MODERN)
-    protect(m_webAuthnCredentialsMessenger)->recordAutofill(username, URL { currentURL() });
+    protect(m_webAuthnCredentialsMessenger)->recordAutofill(username, URL { currentURL().impl() });
 #endif
     sendToProcessContainingFrame(frameID, Messages::WebPage::AutofillLoginCredentials(username, password));
 }

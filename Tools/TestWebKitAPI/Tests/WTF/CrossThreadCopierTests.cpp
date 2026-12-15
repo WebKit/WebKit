@@ -152,7 +152,7 @@ TEST(WTF_CrossThreadCopier, Variant)
     EXPECT_EQ(std::get<String>(copy).impl(), impl);
 
     // URL::isolatedCopy() still copies its string.
-    variant = URL { "bar"_str };
+    variant = URL { "bar"_s };
     impl = std::get<URL>(variant).string();
     copy = crossThreadCopy(variant);
     ASSERT_EQ(copy, variant);
@@ -164,10 +164,10 @@ TEST(WTF_CrossThreadCopier, Variant)
     ASSERT_EQ(std::get<String>(copy), "foo"_str);
     EXPECT_EQ(std::get<String>(copy).impl(), impl);
 
-    variant = URL { "bar"_str };
+    variant = URL { "bar"_s };
     impl = std::get<URL>(variant).string();
     copy = crossThreadCopy(WTF::move(variant));
-    ASSERT_EQ(std::get<URL>(copy), URL { "bar"_str });
+    ASSERT_EQ(std::get<URL>(copy), URL { "bar"_s });
     EXPECT_EQ(std::get<URL>(copy).string(), impl);
 }
 
@@ -248,12 +248,12 @@ TEST(WTF_CrossThreadCopier, ListHashSet)
     // URL::isolatedCopy() still copies its string.
     static_assert(CrossThreadCopier<ListHashSet<URL>>::IsNeeded);
     HashMap<UTF8CString, StringImpl*> urlImpls;
-    Vector<URL> expectedURLs { URL { "https://example.com/foo"_str }, URL { "https://example.com/bar"_str }, URL { "https://example.com/baz"_str } };
+    Vector<URL> expectedURLs { URL { "https://example.com/foo"_s }, URL { "https://example.com/bar"_s }, URL { "https://example.com/baz"_s } };
 
     ListHashSet<URL> urlSet;
-    urlSet.add(URL { "https://example.com/foo"_str });
-    urlSet.add(URL { "https://example.com/bar"_str });
-    urlSet.add(URL { "https://example.com/baz"_str });
+    urlSet.add(URL { "https://example.com/foo"_s });
+    urlSet.add(URL { "https://example.com/bar"_s });
+    urlSet.add(URL { "https://example.com/baz"_s });
     for (auto& item : urlSet)
         urlImpls.add(makeUTF8CString(item.string()), item.string());
 

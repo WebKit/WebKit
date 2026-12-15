@@ -152,7 +152,7 @@ ScriptExecutionContext::ScriptExecutionContext(Type type, std::optional<ScriptEx
 
 std::unique_ptr<ContentSecurityPolicy> ScriptExecutionContext::makeEmptyContentSecurityPolicy()
 {
-    return makeUnique<ContentSecurityPolicy>(URL { emptyString() }, *this);
+    return makeUnique<ContentSecurityPolicy>(URL { emptyString().impl() }, *this);
 }
 
 void ScriptExecutionContext::regenerateIdentifier()
@@ -382,7 +382,7 @@ URL ScriptExecutionContext::currentSourceURL(CallStackPosition position) const
         if (urlString.isEmpty())
             return IterationStatus::Continue;
 
-        auto newSourceURL = URL { WTF::move(urlString) };
+        auto newSourceURL = URL { WTF::move(urlString).releaseImpl() };
         if (!newSourceURL.isValid())
             return IterationStatus::Continue;
 

@@ -2179,7 +2179,7 @@ void NetworkProcess::fetchWebsiteData(PAL::SessionID sessionID, OptionSet<Websit
         session->privateClickMeasurement().fetchRegistrableDomains([callbackAggregator](auto&& domains) mutable {
             for (auto& domain : borrow(domains)) {
                 WebsiteData::Entry entry {
-                    WebCore::SecurityOriginData::fromURL(URL { makeString("https://"_s, domain.string()) }),
+                    WebCore::SecurityOriginData::fromURL(URL { makeString("https://"_s, domain.string()).releaseImpl() }),
                     WebsiteDataType::PrivateClickMeasurements,
                     0
                 };
@@ -2337,13 +2337,13 @@ static void deleteCacheRecordsForOrigin(NetworkCache::Cache& cache, const Client
     // registered again.
     auto deletionTime = WallTime::now();
     for (auto& key : cache.compressionDictionaryKeys(cachePartition)) {
-        if (matches(URL { key.identifier() }))
+        if (matches(URL { key.identifier().impl() }))
             cacheKeysToDelete.append(key);
     }
     // Likewise, a resource stored moments ago may still be waiting to be written.
     if (recordsToDelete == CacheRecordsToDelete::AllTypes) {
         for (auto& key : cache.pendingKeys({ NetworkCache::RecordType::Resource }, cachePartition)) {
-            if (matches(URL { key.identifier() }))
+            if (matches(URL { key.identifier().impl() }))
                 cacheKeysToDelete.append(key);
         }
     }

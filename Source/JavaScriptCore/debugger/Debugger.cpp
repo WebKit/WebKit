@@ -447,7 +447,7 @@ void Debugger::sourceParsed(JSGlobalObject* globalObject, JSWebAssemblyModule* m
     if (url.isEmpty()) {
         static std::atomic<uint64_t> nextWasmURLIdentifier { 0 };
         auto identifier = ++nextWasmURLIdentifier;
-        URL resolvedURL(baseURL, makeString(identifier, ".wasm"_s));
+        URL resolvedURL(baseURL, makeString(identifier, ".wasm"_s).releaseImpl());
         if (resolvedURL.isValid())
             url = resolvedURL.string();
         else

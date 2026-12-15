@@ -496,7 +496,7 @@ RetainPtr<NSMenuItem> WebContextMenuProxyMac::createShareMenuItem(ShareMenuItemT
     auto items = adoptNS([[NSMutableArray alloc] init]);
 
     if (!hitTestData.absoluteLinkURL.isEmpty()) {
-        auto absoluteLinkURL = URL({ }, hitTestData.absoluteLinkURL);
+        auto absoluteLinkURL = URL({ }, hitTestData.absoluteLinkURL.impl());
         if (!absoluteLinkURL.isEmpty()) {
             if (RetainPtr url = absoluteLinkURL.createNSURL())
                 [items addObject:url.get()];
@@ -504,7 +504,7 @@ RetainPtr<NSMenuItem> WebContextMenuProxyMac::createShareMenuItem(ShareMenuItemT
     }
 
     if (hitTestData.isDownloadableMedia && !hitTestData.absoluteMediaURL.isEmpty()) {
-        auto downloadableMediaURL = URL({ }, hitTestData.absoluteMediaURL);
+        auto downloadableMediaURL = URL({ }, hitTestData.absoluteMediaURL.impl());
         if (!downloadableMediaURL.isEmpty()) {
             if (RetainPtr url = downloadableMediaURL.createNSURL())
                 [items addObject:url.get()];
@@ -879,7 +879,7 @@ void WebContextMenuProxyMac::getContextMenuFromItems(const Vector<WebContextMenu
     ASSERT(m_context.webHitTestResultData());
     auto hitTestData = m_context.webHitTestResultData().value();
     
-    auto imageURL = URL { hitTestData.absoluteImageURL };
+    auto imageURL = URL { hitTestData.absoluteImageURL.impl() };
     auto imageBitmap = hitTestData.imageBitmap;
 
     RetainPtr sparseMenuItems = [NSPointerArray strongObjectsPointerArray];

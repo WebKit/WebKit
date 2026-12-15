@@ -242,7 +242,7 @@ void WebSocket::failAsynchronously()
 ExceptionOr<void> WebSocket::connect(const String& url, const Vector<String>& protocols)
 {
     LOG_WITH_STREAM(Network, stream << "WebSocket "_s << this << " connect() url='"_s << url << "'"_s);
-    m_url = URL { url };
+    m_url = URL { url.impl() };
 
     Ref context = *scriptExecutionContext();
 

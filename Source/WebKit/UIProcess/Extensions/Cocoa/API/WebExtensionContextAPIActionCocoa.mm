@@ -209,7 +209,7 @@ void WebExtensionContext::actionGetPopup(std::optional<WebExtensionWindowIdentif
         return;
     }
 
-    completionHandler(URL { baseURL(), popupPath }.string());
+    completionHandler(URL { baseURL(), popupPath.impl() }.string());
 }
 
 void WebExtensionContext::actionSetPopup(std::optional<WebExtensionWindowIdentifier> windowIdentifier, std::optional<WebExtensionTabIdentifier> tabIdentifier, const String& popupPath, CompletionHandler<void(std::expected<void, WebExtensionError>&&)>&& completionHandler)
@@ -222,7 +222,7 @@ void WebExtensionContext::actionSetPopup(std::optional<WebExtensionWindowIdentif
         return;
     }
 
-    if (!popupPath.isEmpty() && !isURLForThisExtension(URL { baseURL(), popupPath })) {
+    if (!popupPath.isEmpty() && !isURLForThisExtension(URL { baseURL(), popupPath.impl() })) {
         completionHandler(toWebExtensionError(apiName, @"popup", @"it must be a resource within the extension"));
         return;
     }

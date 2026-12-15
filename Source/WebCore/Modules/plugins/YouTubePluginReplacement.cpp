@@ -117,7 +117,7 @@ static URL createYouTubeURL(StringView videoID, StringView timeID)
 {
     ASSERT(!videoID.isEmpty());
     ASSERT(videoID != "/"_s);
-    return URL(URL(), makeString("youtube:"_s, videoID, timeID.isEmpty() ? ""_s : "t="_s, timeID));
+    return URL(URL(), makeString("youtube:"_s, videoID, timeID.isEmpty() ? ""_s : "t="_s, timeID).releaseImpl());
 }
 
 static HashMap<String, String> queryKeysAndValues(StringView queryString)

@@ -227,7 +227,7 @@ void ResourceError::platformLazyInit()
 
     RetainPtr userInfo = [m_platformError userInfo];
     if (RetainPtr failingURLString = dynamic_objc_cast<NSString>([userInfo valueForKey:@"NSErrorFailingURLStringKey"]))
-        m_failingURL = URL { failingURLString.get() };
+        m_failingURL = URL { StringImpl::create(failingURLString.get()) };
     else if (RetainPtr failingURL = dynamic_objc_cast<NSURL>([userInfo valueForKey:NSURLErrorFailingURLErrorKey]))
         m_failingURL = URL { failingURL.get() };
     // Workaround for <rdar://problem/6554067>

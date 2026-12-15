@@ -171,7 +171,7 @@ ResourceRequest ResourceRequestBase::redirectedRequest(const ResourceResponse& r
     auto location = redirectResponse.httpHeaderField(HTTPHeaderName::Location);
 
     // https://fetch.spec.whatwg.org/#concept-response-location-url
-    auto url = location.isEmpty() ? URL { } : URL { redirectResponse.url(), location };
+    auto url = location.isEmpty() ? URL { } : URL { redirectResponse.url(), location.impl() };
     if (shouldSetHash == ShouldSetHash::Yes && url.fragmentIdentifier().isEmpty() && !redirectResponse.url().fragmentIdentifier().isEmpty())
         url.setFragmentIdentifier(redirectResponse.url().fragmentIdentifier());
 
@@ -463,7 +463,7 @@ void ResourceRequestBase::setHTTPReferrer(const String& httpReferrer)
     constexpr size_t maxLength = 4096;
     if (httpReferrer.length() > maxLength) {
         RELEASE_LOG(Loading, "Truncating HTTP referer");
-        String origin = URL(SecurityOrigin::create(URL { httpReferrer })->toString()).string();
+        String origin = URL((SecurityOrigin::create(URL { httpReferrer.impl() })->toString()).impl()).string();
         if (origin.length() <= maxLength)
             setHTTPHeaderField(HTTPHeaderName::Referer, origin);
     } else
@@ -475,7 +475,7 @@ void ResourceRequestBase::setExistingHTTPReferrerToOriginString()
     if (!hasHTTPReferrer())
         return;
 
-    setHTTPHeaderField(HTTPHeaderName::Referer, SecurityPolicy::referrerToOriginString(URL { httpReferrer() }));
+    setHTTPHeaderField(HTTPHeaderName::Referer, SecurityPolicy::referrerToOriginString(URL { httpReferrer().impl() }));
 }
     
 void ResourceRequestBase::clearHTTPReferrer()

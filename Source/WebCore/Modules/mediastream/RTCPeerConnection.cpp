@@ -601,7 +601,7 @@ ExceptionOr<Vector<MediaEndpointConfiguration::IceServerInfo>> RTCPeerConnection
         });
 
         urls.removeAllMatching([&](auto& urlString) {
-            URL url { URL { }, urlString };
+            URL url { URL { }, urlString.impl() };
             if (url.path().endsWithIgnoringASCIICase(".local"_s) || !portAllowed(url) || isIPAddressDisallowed(url)) {
                 queueTaskToDispatchEvent(*this, TaskSource::MediaElement, RTCPeerConnectionIceErrorEvent::create(Event::CanBubble::No, Event::IsCancelable::No, { }, { }, WTF::move(urlString), 701, "URL is not allowed"_s));
                 return true;
@@ -613,7 +613,7 @@ ExceptionOr<Vector<MediaEndpointConfiguration::IceServerInfo>> RTCPeerConnection
             return Exception { ExceptionCode::SyntaxError, "Empty ICE servers list"_s };
 
         auto serverURLs = WTF::map(urls, [](auto& url) -> URL {
-            return { URL { }, url };
+            return { URL { }, url.impl() };
         });
         server.urls = WTF::move(urls);
 

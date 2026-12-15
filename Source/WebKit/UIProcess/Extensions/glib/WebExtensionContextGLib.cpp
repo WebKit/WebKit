@@ -79,7 +79,7 @@ static gboolean onDidFailNavigation(WebKitWebView *webView, WebKitLoadEvent load
     ASSERT(context);
     ASSERT(error);
 
-    context->didFailNavigation(webView, API::Error::create({ String::fromUTF8(g_quark_to_string(error->domain)), error->code, URL { String::fromUTF8(failingURI) }, String::fromUTF8(error->message) }));
+    context->didFailNavigation(webView, API::Error::create({ String::fromUTF8(g_quark_to_string(error->domain)), error->code, URL { String::fromUTF8(failingURI).releaseImpl() }, String::fromUTF8(error->message) }));
 
     return TRUE;
 }
@@ -97,7 +97,7 @@ WebExtensionContext::WebExtensionContext(WebKitWebExtensionContext* contextObjec
     : WebExtensionContext()
 {
     m_extension = webkitWebExtensionToImpl(webkit_web_extension_context_get_web_extension(contextObject)).get();
-    m_baseURL = URL { makeString("webkit-extension://"_s, uniqueIdentifier(), '/') };
+    m_baseURL = URL { makeString("webkit-extension://"_s, uniqueIdentifier(), '/').releaseImpl() };
     m_delegate.reset(contextObject);
 }
 
@@ -152,7 +152,7 @@ bool WebExtensionContext::readLastBaseURLFromState(const String& filePath, URL& 
 
     GUniquePtr<char> baseURL(g_key_file_get_string(state.get(), groupNameStateKey, lastSeenBaseURLStateKey, nullptr));
     if (baseURL)
-        outLastBaseURL = URL { String::fromUTF8(baseURL.get()) };
+        outLastBaseURL = URL { String::fromUTF8(baseURL.get()).releaseImpl() };
 
     return outLastBaseURL.isValid();
 }
@@ -518,7 +518,7 @@ bool WebExtensionContext::decidePolicyForNavigationAction(WebKitWebView *webView
     WebKitNavigationAction* action = webkit_navigation_policy_decision_get_navigation_action(navigationPolicy);
     RefPtr navigationAction = webkitNavigationActionGetAction(action);
 
-    auto url = URL { String::fromUTF8(webkit_uri_request_get_uri(webkit_navigation_action_get_request(action))) };
+    auto url = URL { String::fromUTF8(webkit_uri_request_get_uri(webkit_navigation_action_get_request(action))).releaseImpl() };
     auto targetFrame = navigationAction->targetFrame();
     if ((targetFrame && !targetFrame->isMainFrame()) || isURLForThisExtension(url))
         return true;

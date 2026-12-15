@@ -106,7 +106,7 @@ String WasmDebuggerDebuggable::url() const
         auto urlString = page->currentURL();
         if (urlString.isEmpty())
             continue;
-        auto host = URL { urlString }.host().toString();
+        auto host = URL { urlString.impl() }.host().toString();
         if (host.isEmpty() || !seenHosts.add(host).isNewEntry)
             continue;
         if (!result.isEmpty())

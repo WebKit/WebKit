@@ -1155,7 +1155,7 @@ bool decodeLegacySessionState(std::span<const uint8_t> data, SessionState& sessi
     }
 
     if (RetainPtr provisionalURLString = dynamic_cf_cast<CFStringRef>(CFDictionaryGetValue(sessionStateDictionary.get(), provisionalURLKey))) {
-        sessionState.provisionalURL = URL { provisionalURLString.get() };
+        sessionState.provisionalURL = URL { StringImpl::create(provisionalURLString.get()) };
         if (!sessionState.provisionalURL.isValid())
             return false;
     }

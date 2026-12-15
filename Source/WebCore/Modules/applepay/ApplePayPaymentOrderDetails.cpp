@@ -36,7 +36,7 @@ namespace WebCore {
 
 ExceptionOr<ApplePayPaymentOrderDetails> convertAndValidate(ApplePayPaymentOrderDetails&& orderDetails)
 {
-    if (auto& webServiceURL = orderDetails.webServiceURL; !URL { webServiceURL }.isValid())
+    if (auto& webServiceURL = orderDetails.webServiceURL; !URL { webServiceURL.impl() }.isValid())
         return Exception(ExceptionCode::TypeError, makeString('"', webServiceURL, "\" is not a valid URL."_s));
 
     return WTF::move(orderDetails);

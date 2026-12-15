@@ -53,10 +53,10 @@ public:
     WTF_EXPORT_PRIVATE static bool allValuesEqual(const URL&, const URL&);
     NODELETE WTF_EXPORT_PRIVATE static bool internalValuesConsistent(const URL&);
     
-    using URLEncodedForm = Vector<KeyValuePair<String, String>>;
+    using URLEncodedForm = Vector<KeyValuePair<RefPtr<StringImpl>, RefPtr<StringImpl>>>;
     WTF_EXPORT_PRIVATE static URLEncodedForm parseURLEncodedForm(StringView);
-    WTF_EXPORT_PRIVATE static std::optional<KeyValuePair<String, String>> parseQueryNameAndValue(StringView);
-    WTF_EXPORT_PRIVATE static String serialize(const URLEncodedForm&);
+    WTF_EXPORT_PRIVATE static std::optional<KeyValuePair<RefPtr<StringImpl>, RefPtr<StringImpl>>> parseQueryNameAndValue(StringView);
+    WTF_EXPORT_PRIVATE static RefPtr<StringImpl> serialize(const URLEncodedForm&);
 
     NODELETE WTF_EXPORT_PRIVATE static bool isSpecialScheme(StringView);
     WTF_EXPORT_PRIVATE static std::optional<RefPtr<StringImpl>> maybeCanonicalizeScheme(StringView scheme);

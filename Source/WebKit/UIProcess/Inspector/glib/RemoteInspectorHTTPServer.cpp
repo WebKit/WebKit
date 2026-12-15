@@ -59,7 +59,7 @@ static bool isTrustedRequest(SoupServerMessage* message)
     if (!origin)
         return true;
 
-    return protocolHostAndPortAreEqual(URL { String::fromLatin1(origin) }, URL { requestURI });
+    return protocolHostAndPortAreEqual(URL { String::fromLatin1(origin).releaseImpl() }, URL { requestURI });
 }
 
 bool RemoteInspectorHTTPServer::start(GRefPtr<GSocketAddress>&& socketAddress, unsigned inspectorPort)

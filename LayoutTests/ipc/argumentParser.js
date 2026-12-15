@@ -132,7 +132,7 @@ ArgumentParser.parse = function(buf, args, pos, results) {
         pos = ArgumentParser.parse(buf, subArgs, pos, results);
         if(pos==-1) return -1;
         return ArgumentParser.parse(buf, args, pos, results);
-    } else if ( t == "String" || t == "URL" ) {
+    } else if ( t == "String" || t == "URL" || t == "RefPtr<WTF::StringImpl>" ) {
         pos = align(pos, 4);
         let view = new DataView(buf.buffer, pos);
         let strLen = view.getUint32(0, true);

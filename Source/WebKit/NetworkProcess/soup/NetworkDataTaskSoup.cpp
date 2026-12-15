@@ -851,7 +851,7 @@ void NetworkDataTaskSoup::continueHTTPRedirection()
     m_networkLoadMetrics.redirectCount = m_currentRequest.redirectCount();
 
     ResourceRequest request = m_currentRequest;
-    URL redirectedURL = URL(m_response.url(), m_response.httpHeaderField(HTTPHeaderName::Location));
+    URL redirectedURL = URL(m_response.url(), m_response.httpHeaderField(HTTPHeaderName::Location).impl());
     if (!redirectedURL.hasFragmentIdentifier() && request.url().hasFragmentIdentifier())
         redirectedURL.setFragmentIdentifier(request.url().fragmentIdentifier());
     request.setURL(WTF::move(redirectedURL));

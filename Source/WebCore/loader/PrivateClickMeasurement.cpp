@@ -161,7 +161,7 @@ std::expected<PCM::AttributionTriggerData, String> PrivateClickMeasurement::pars
     RegistrableDomain sourceDomain;
     for (auto& parameter : borrow(parameters)) {
         if (parameter.key == "attributionSource"_s) {
-            if (parameter.value.isEmpty())
+            if (isEmpty(parameter.value))
                 return makeUnexpected("[Private Click Measurement] Triggering event was not accepted because the URL's attributionSource query parameter had no value."_s);
             if (!sourceDomain.isEmpty())
                 return makeUnexpected("[Private Click Measurement] Triggering event was not accepted because the URL had multiple attributionSource query parameters."_s);
@@ -174,12 +174,12 @@ std::expected<PCM::AttributionTriggerData, String> PrivateClickMeasurement::pars
             if (sourceDomain.isEmpty())
                 return makeUnexpected("[Private Click Measurement] Triggering event was not accepted because the URL's attributionSource query parameter had no registrable domain."_s);
         } else if (parameter.key == "attributionDestinationNonce"_s) {
-            if (parameter.value.isEmpty())
+            if (isEmpty(parameter.value))
                 return makeUnexpected("[Private Click Measurement] Triggering event was not accepted because the URL's attributionDestinationNonce query parameter had no value."_s);
             if (!destinationNonce.nonce.isEmpty())
                 return makeUnexpected("[Private Click Measurement] Triggering event was not accepted because the URL had multiple attributionDestinationNonce query parameters."_s);
 
-            destinationNonce.nonce = parameter.value;
+            destinationNonce.nonce = parameter.value.get();
         } else
             return makeUnexpected("[Private Click Measurement] Triggering event was not accepted because the URL's query string contained unsupported parameters."_s);
     }
@@ -282,7 +282,7 @@ bool PrivateClickMeasurement::hasHigherPriorityThan(const PrivateClickMeasuremen
 
 static URL makeValidURL(const RegistrableDomain& domain, ASCIILiteral path)
 {
-    URL validURL { makeString("https://"_s, domain.string(), path) };
+    URL validURL { makeString("https://"_s, domain.string(), path).releaseImpl() };
     return validURL.isValid() ? validURL : URL { };
 }
 

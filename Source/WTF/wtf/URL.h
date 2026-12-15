@@ -63,13 +63,17 @@ public:
     // Resolves the relative URL with the given base URL. If provided, the
     // URLTextEncoding is used to encode non-ASCII characters. The base URL can be
     // null or empty, in which case the relative URL will be interpreted as absolute.
-    WTF_EXPORT_PRIVATE URL(const URL& base, const String& relative, const URLTextEncoding* = nullptr);
+    WTF_EXPORT_PRIVATE URL(const URL& base, StringImpl* relative, const URLTextEncoding* = nullptr);
+    URL(const URL& base, ASCIILiteral relative, const URLTextEncoding* encoding = nullptr)
+        : URL(base, StringImpl::create(relative).ptr(), encoding)
+    {
+    }
 
     // Parses the input string as an absolute URL. If you need to parse a relative URL, call the constructor above
     // taking a base URL and a relative URL string.
-    WTF_EXPORT_PRIVATE explicit URL(String&& absoluteURL, const URLTextEncoding* = nullptr);
-    explicit URL(const String& absoluteURL, const URLTextEncoding* encoding = nullptr)
-        : URL(String { absoluteURL }, encoding)
+    WTF_EXPORT_PRIVATE explicit URL(RefPtr<StringImpl>&& absoluteURL, const URLTextEncoding* = nullptr);
+    explicit URL(StringImpl* absoluteURL, const URLTextEncoding* encoding = nullptr)
+        : URL(RefPtr<StringImpl> { absoluteURL }, encoding)
     {
     }
 
@@ -144,7 +148,7 @@ public:
     StringImpl* string() const & LIFETIME_BOUND { return m_string.get(); }
     RefPtr<StringImpl> string() && { m_isValid = false; return WTF::move(m_string); }
     // FIXME: (rdar://193738426) Remove once Swift can call string(), which returns a reference, without unsafe.
-    String stringCopy() const { return m_string.get(); }
+    RefPtr<StringImpl> stringCopy() const { return m_string; }
     WTF_EXPORT_PRIVATE RefPtr<StringImpl> stringCenterEllipsizedToLength(unsigned length = 1024) const;
 
     // Unlike user() and password(), encodedUser() and encodedPassword() don't decode escape sequences.
@@ -295,17 +299,17 @@ private:
 static_assert(sizeof(URL) == sizeof(RefPtr<StringImpl>) + 8 * sizeof(unsigned), "URL should stay small");
 
 bool operator==(const URL&, const URL&);
-bool operator==(const URL&, const String&);
+bool operator==(const URL&, StringImpl*);
 
 NODELETE WTF_EXPORT_PRIVATE bool equalIgnoringFragmentIdentifier(const URL&, const URL&);
 WTF_EXPORT_PRIVATE bool protocolHostAndPortAreEqual(const URL&, const URL&);
-WTF_EXPORT_PRIVATE Vector<KeyValuePair<String, String>> differingQueryParameters(const URL&, const URL&);
-WTF_EXPORT_PRIVATE Vector<KeyValuePair<String, String>> queryParameters(const URL&);
+WTF_EXPORT_PRIVATE Vector<KeyValuePair<RefPtr<StringImpl>, RefPtr<StringImpl>>> differingQueryParameters(const URL&, const URL&);
+WTF_EXPORT_PRIVATE Vector<KeyValuePair<RefPtr<StringImpl>, RefPtr<StringImpl>>> queryParameters(const URL&);
 NODELETE WTF_EXPORT_PRIVATE bool isEqualIgnoringQueryAndFragments(const URL&, const URL&);
 
 // Returns the parameters that were removed (including duplicates), in the order that they appear in the URL.
-WTF_EXPORT_PRIVATE Vector<String> removeQueryParameters(URL&, const HashSet<String>&);
-WTF_EXPORT_PRIVATE Vector<String> removeQueryParameters(URL&, NOESCAPE const Function<bool(const String&, const String&)>&);
+WTF_EXPORT_PRIVATE Vector<RefPtr<StringImpl>> removeQueryParameters(URL&, const HashSet<RefPtr<StringImpl>>&);
+WTF_EXPORT_PRIVATE Vector<RefPtr<StringImpl>> removeQueryParameters(URL&, NOESCAPE const Function<bool(StringImpl*, StringImpl*)>&);
 
 NODELETE WTF_EXPORT_PRIVATE const URL& aboutBlankURL();
 NODELETE WTF_EXPORT_PRIVATE const URL& aboutSrcDocURL();
@@ -349,9 +353,9 @@ inline bool operator==(const URL& a, const URL& b)
     return equal(a.string(), b.string());
 }
 
-inline bool operator==(const URL& a, const String& b)
+inline bool operator==(const URL& a, StringImpl* b)
 {
-    return equal(a.string(), b.impl());
+    return equal(a.string(), b);
 }
 
 // The conversion that printf-style logging and formatting macros apply to a URL. See wtf/Assertions.h.

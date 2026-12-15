@@ -101,7 +101,7 @@ void RemoteInspectorProtocolHandler::userContentManagerDestroyed(RemoteInspector
 
 void RemoteInspectorProtocolHandler::handleRequest(WebKitURISchemeRequest* request)
 {
-    URL requestURL = URL(String::fromLatin1(webkit_uri_scheme_request_get_uri(request)));
+    URL requestURL = URL(String::fromLatin1(webkit_uri_scheme_request_get_uri(request)).releaseImpl());
     if (!requestURL.port()) {
         GUniquePtr<GError> error(g_error_new_literal(WEBKIT_POLICY_ERROR, WEBKIT_POLICY_ERROR_CANNOT_SHOW_URI, "Cannot show inspector URL: no port provided"));
         webkit_uri_scheme_request_finish_error(request, error.get());
@@ -113,7 +113,7 @@ void RemoteInspectorProtocolHandler::handleRequest(WebKitURISchemeRequest* reque
     auto webViewResult = m_webViews.add(webView, nullptr);
     if (webViewResult.isNewEntry) {
         g_signal_connect(webView, "notify::uri", G_CALLBACK(+[](WebKitWebView* webView, GParamSpec*, RemoteInspectorProtocolHandler* handler) {
-            URL webViewURL = URL(String::fromUTF8(webkit_web_view_get_uri(webView)));
+            URL webViewURL = URL(String::fromUTF8(webkit_web_view_get_uri(webView)).releaseImpl());
             if (!webViewURL.protocolIs("inspector"_s) || !handler->m_inspectorClients.contains(webViewURL.hostAndPort())) {
                 g_signal_handlers_disconnect_by_data(webView, handler);
                 g_object_weak_unref(G_OBJECT(webView), reinterpret_cast<GWeakNotify>(webViewDestroyed), handler);

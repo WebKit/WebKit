@@ -165,7 +165,7 @@ static void completeURLs(DocumentFragment* fragment, const String& baseURL)
 {
     Vector<AttributeChange> changes;
 
-    URL parsedBaseURL({ }, baseURL);
+    URL parsedBaseURL({ }, baseURL.impl());
 
     for (Ref element : descendantsOfType<Element>(*fragment)) {
         if (!element->hasAttributes())
@@ -213,7 +213,7 @@ void removeSubresourceURLAttributes(Ref<DocumentFragment>&& fragment, Function<b
         for (auto& attribute : element->attributes()) {
             // FIXME: This won't work for srcset.
             if (element->attributeContainsURL(attribute) && !attribute.value().isEmpty()) {
-                if (shouldRemoveURL(URL { attribute.value() }))
+                if (shouldRemoveURL(URL { attribute.value().impl() }))
                     attributesToRemove.append({ element.copyRef(), attribute.name() });
             }
         }
@@ -1445,7 +1445,7 @@ Ref<DocumentFragment> createFragmentFromMarkup(Document& document, const String&
 
     fragment->parseHTML(markup, fakeBody, parserContentPolicy);
     restoreAttachmentElementsInFragment(fragment);
-    if (!baseURL.isEmpty() && baseURL != aboutBlankURL() && baseURL != document.baseURL())
+    if (!baseURL.isEmpty() && baseURL.impl() != aboutBlankURL() && baseURL.impl() != document.baseURL())
         completeURLs(fragment.ptr(), baseURL);
 
     return fragment;

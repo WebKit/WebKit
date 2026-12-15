@@ -372,23 +372,23 @@ TEST(URLExtras, URLExtras_ParsingError)
     RetainPtr encodedHostName = WTF::encodeHostName(@"http://.com");
     EXPECT_TRUE(encodedHostName.get() == nil);
 
-    WTF::URL url2 { utf16String(u"http://\u2267\u222E\uFE63\u0661\u06F1") };
+    WTF::URL url2 { utf16String(u"http://\u2267\u222E\uFE63\u0661\u06F1").impl() };
     EXPECT_NULL([url2.createNSURL() absoluteString]);
 
     std::array<char16_t, 2> utf16 { 0xC2, 0xB6 };
-    WTF::URL url3 { String(utf16) };
+    WTF::URL url3 { String(utf16).releaseImpl() };
     EXPECT_FALSE(is8Bit(url3.string()));
     EXPECT_FALSE(url3.isValid());
     EXPECT_NULL([url3.createNSURL() absoluteString]);
     
     std::array<Latin1Character, 2> latin1 { 0xC2, 0xB6 };
-    WTF::URL url4 { String(latin1) };
+    WTF::URL url4 { String(latin1).releaseImpl() };
     EXPECT_FALSE(url4.isValid());
     EXPECT_TRUE(is8Bit(url4.string()));
     EXPECT_NULL([url4.createNSURL() absoluteString]);
 
     std::array<char, 100> buffer = { };
-    WTF::URL url5 { "file:///A%C3%A7%C3%A3o.html"_str };
+    WTF::URL url5 { "file:///A%C3%A7%C3%A3o.html"_s };
     CFURLGetFileSystemRepresentation(url5.createCFURL().get(), false, byteCast<UInt8>(buffer.data()), buffer.size());
     EXPECT_STREQ(buffer.data(), "/Ação.html");
 }
@@ -404,7 +404,7 @@ TEST(URLExtras, URLExtras_Nil)
 
 TEST(URLExtras, CreateNSArray)
 {
-    Vector<URL> urls { URL { "https://webkit.org/"_str } };
+    Vector<URL> urls { URL { "https://webkit.org/"_s } };
     auto array = createNSArray(urls);
     EXPECT_TRUE([array.get()[0] isKindOfClass:NSURL.class]);
 }

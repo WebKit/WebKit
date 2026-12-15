@@ -291,7 +291,7 @@ void WebExtensionControllerProxy::addBindingsToWebPageFrameIfNecessary(WebFrame&
     if (domGlobalObject && !domGlobalObject->hasScriptErrorCallbacks()) {
         for (Ref extensionContext : m_extensionContexts) {
             domGlobalObject->addScriptErrorCallback([extensionContext = extensionContext.copyRef()](const String& message, const String& sourceURL, unsigned lineNumber, unsigned columnNumber) {
-                if (!extensionContext->isURLForThisExtension(URL(URL(), sourceURL)))
+                if (!extensionContext->isURLForThisExtension(URL(URL(), sourceURL.impl())))
                     return;
 
                 extensionContext->didEncounterScriptError(message, sourceURL, lineNumber, columnNumber, WebExtensionContentWorldType::Main);

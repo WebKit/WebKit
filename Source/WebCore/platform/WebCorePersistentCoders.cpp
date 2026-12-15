@@ -309,7 +309,7 @@ std::optional<WebCore::ResourceRequest> Coder<WebCore::ResourceRequest>::decodeF
     WebCore::ResourceRequest request;
     request.setURL(WTF::move(*url));
     request.setTimeoutInterval(WTF::move(*timeoutInterval));
-    request.setFirstPartyForCookies(URL({ }, *firstPartyForCookies));
+    request.setFirstPartyForCookies(URL({ }, firstPartyForCookies->impl()));
     request.setHTTPMethod(WTF::move(*httpMethod));
     request.setHTTPHeaderFields(WTF::move(*fields));
     request.setResponseContentDispositionEncodingFallbackArray(WTF::move(*array));

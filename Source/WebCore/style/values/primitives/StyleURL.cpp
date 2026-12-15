@@ -109,7 +109,7 @@ auto CSSValueConversion<URL>::operator()(BuilderState& state, const CSSValue& va
 {
     if (RefPtr url = requiredDowncast<CSSURLValue>(state, value))
         return toStyle(url->url(), state);
-    return { .resolved = WTF::URL { emptyString() }, .modifiers = { } };
+    return { .resolved = WTF::URL { emptyString().impl() }, .modifiers = { } };
 }
 
 Ref<DeprecatedCSSOMValue> DeprecatedCSSOMValueCreation<URL>::operator()(CSSValuePool& pool, const Style::ComputedStyle& style, CSSStyleDeclaration& owner, const URL& value)

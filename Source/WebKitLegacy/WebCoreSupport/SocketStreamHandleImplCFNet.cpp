@@ -88,7 +88,7 @@ SocketStreamHandleImpl::SocketStreamHandleImpl(const URL& url, SocketStreamHandl
 
     ASSERT(url.protocolIs("ws"_s) || url.protocolIs("wss"_s));
 
-    URL httpsURL { makeString("https://"_s, m_url.host()) };
+    URL httpsURL { makeString("https://"_s, m_url.host()).releaseImpl() };
     lazyInitialize(m_httpsURL, httpsURL.createCFURL());
 
     // Don't check for HSTS violation for ephemeral sessions since

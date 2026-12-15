@@ -186,7 +186,7 @@ URL WebExtensionAPIRuntime::getURL(const String& resourcePath, String& outExcept
 {
     // Documentation: https://developer.mozilla.org/docs/Mozilla/Add-ons/WebExtensions/API/runtime/getURL
 
-    return URL { extensionContext().baseURL(), resourcePath };
+    return URL { extensionContext().baseURL(), resourcePath.impl() };
 }
 
 String WebExtensionAPIRuntime::getVersion()

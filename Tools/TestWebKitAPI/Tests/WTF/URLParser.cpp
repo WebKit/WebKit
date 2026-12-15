@@ -91,7 +91,7 @@ const TestTabs testTabsValueForSurrogatePairs = TestTabs::No;
 
 static void checkURL(StringView urlString, const ExpectedParts& parts, TestTabs testTabs = TestTabs::Yes)
 {
-    URL url { urlString.toString() };
+    URL url { urlString.toString().releaseImpl() };
     
     EXPECT_TRUE(eq(parts.protocol, url.protocol()));
     EXPECT_TRUE(eq(parts.user, url.user()));
@@ -119,7 +119,7 @@ static void checkURL(StringView urlString, const ExpectedParts& parts, TestTabs 
 static void checkRelativeURL(StringView urlString, StringView baseURL, const ExpectedParts& parts, TestTabs testTabs = TestTabs::Yes)
 {
     auto baseURLString = baseURL.toString();
-    auto url = URL(URL(baseURLString), urlString.toString());
+    auto url = URL(URL(baseURLString.impl()), urlString.toString().releaseImpl());
     
     EXPECT_TRUE(eq(parts.protocol, url.protocol()));
     EXPECT_TRUE(eq(parts.user, url.user()));
@@ -147,7 +147,7 @@ static void checkRelativeURL(StringView urlString, StringView baseURL, const Exp
 
 static void checkURLDifferences(StringView urlString, const ExpectedParts& parts, TestTabs testTabs = TestTabs::Yes)
 {
-    URL url { urlString.toString() };
+    URL url { urlString.toString().releaseImpl() };
     
     EXPECT_TRUE(eq(parts.protocol, url.protocol()));
     EXPECT_TRUE(eq(parts.user, url.user()));
@@ -174,7 +174,7 @@ static void checkURLDifferences(StringView urlString, const ExpectedParts& parts
 
 static void checkRelativeURLDifferences(StringView urlString, StringView baseURLString, const ExpectedParts& parts, TestTabs testTabs = TestTabs::Yes)
 {
-    auto url = URL(URL(baseURLString.toString()), urlString.toString());
+    auto url = URL(URL(baseURLString.toString().releaseImpl()), urlString.toString().releaseImpl());
     
     EXPECT_TRUE(eq(parts.protocol, url.protocol()));
     EXPECT_TRUE(eq(parts.user, url.user()));
@@ -483,8 +483,8 @@ TEST_F(WTF_URLParser, Basic)
 
 static void testUserPassword(StringView value, StringView decoded, StringView encoded)
 {
-    URL userURL { makeString("http://"_s, value, "@example.com/"_s) };
-    URL passURL { makeString("http://user:"_s, value, "@example.com/"_s) };
+    URL userURL { makeString("http://"_s, value, "@example.com/"_s).releaseImpl() };
+    URL passURL { makeString("http://user:"_s, value, "@example.com/"_s).releaseImpl() };
     EXPECT_EQ(encoded, userURL.encodedUser());
     EXPECT_EQ(encoded, passURL.encodedPassword());
     EXPECT_EQ(decoded, userURL.user());

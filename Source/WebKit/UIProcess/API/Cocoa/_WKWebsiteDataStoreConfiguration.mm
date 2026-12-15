@@ -590,7 +590,7 @@ NODELETE static WebKit::UnifiedOriginStorageLevel toUnifiedOriginStorageLevel(_W
 {
     Vector<WebCore::SecurityOriginData> origins(ReserveCapacityTag { }, originStrings.count);
     for (NSString *originString in originStrings) {
-        auto origin = WebCore::SecurityOriginData::fromURL(URL { String { originString } });
+        auto origin = WebCore::SecurityOriginData::fromURL(URL { String { originString }.releaseImpl() });
         if (origin.isNull() || origin.isOpaque())
             continue;
 

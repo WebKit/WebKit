@@ -248,7 +248,7 @@ void PingLoader::sendViolationReport(LocalFrame& frame, URL&& violationReportURL
     auto outgoingReferrerURL = frame.loader().outgoingReferrerURL();
     if (outgoingReferrerURL.isEmpty()) {
         if (RefPtr documentLoader = frame.loader().provisionalDocumentLoader())
-            outgoingReferrerURL = URL { documentLoader->request().httpReferrer() };
+            outgoingReferrerURL = URL { documentLoader->request().httpReferrer().impl() };
     }
     auto referrer = SecurityPolicy::generateReferrerHeader(document->referrerPolicy(), reportURL, outgoingReferrerURL, OriginAccessPatternsForWebProcess::singleton());
     if (!referrer.isEmpty())

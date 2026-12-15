@@ -188,7 +188,7 @@
 
 - (NSURL *)securityOrigin
 {
-    return URL { _coreData.originString }.createNSURL().autorelease();
+    return URL { _coreData.originString.impl() }.createNSURL().autorelease();
 }
 
 - (void)setServiceWorkerRegistrationURL:(NSURL *)serviceWorkerRegistrationURL

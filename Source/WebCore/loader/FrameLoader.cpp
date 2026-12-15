@@ -442,7 +442,7 @@ LocalFrame& FrameLoader::frame() const
 void FrameLoader::init()
 {
     // This somewhat odd set of steps gives the frame an initial empty document.
-    setPolicyDocumentLoader(m_client->createDocumentLoader(ResourceRequest(URL({ }, emptyString())), SubstituteData()));
+    setPolicyDocumentLoader(m_client->createDocumentLoader(ResourceRequest(URL({ }, emptyString().impl())), SubstituteData()));
     setProvisionalDocumentLoader(m_policyDocumentLoader.copyRef());
     protect(m_provisionalDocumentLoader)->startLoadingMainResource();
     setPolicyDocumentLoader(nullptr);
@@ -462,7 +462,7 @@ void FrameLoader::initForSynthesizedDocument(const URL&)
 
     Ref frame = m_frame.get();
     {
-        Ref loader = m_client->createDocumentLoader(ResourceRequest(URL({ }, emptyString())), SubstituteData());
+        Ref loader = m_client->createDocumentLoader(ResourceRequest(URL({ }, emptyString().impl())), SubstituteData());
         loader->attachToFrame(frame);
         loader->setResponse(ResourceResponse(URL(), String { textHTMLContentTypeAtom() }, 0, String()));
         loader->setCommitted(true);
@@ -1302,12 +1302,12 @@ URL FrameLoader::outgoingReferrerURL()
 {
     RefPtr localFrame = nonSrcdocFrame();
     if (!localFrame)
-        return URL { emptyString() };
+        return URL { emptyString().impl() };
     auto& loader = localFrame->loader();
 
     if (loader.m_outgoingReferrerURL.isValid())
         return loader.m_outgoingReferrerURL;
-    URL result { loader.m_outgoingReferrer };
+    URL result { loader.m_outgoingReferrer.impl() };
     loader.m_outgoingReferrerURL = result;
     return result;
 }
@@ -1626,7 +1626,7 @@ void FrameLoader::loadFrameRequest(FrameLoadRequest&& request, Event* event, Ref
     if (argsReferrerString.isEmpty())
         argsReferrer = outgoingReferrerURL();
     else
-        argsReferrer = URL { argsReferrerString };
+        argsReferrer = URL { argsReferrerString.impl() };
 
     auto referrerPolicy = resolveEmptyReferrerPolicy(request.referrerPolicy(), frame->document()->referrerPolicy());
     String referrer = SecurityPolicy::generateReferrerHeader(referrerPolicy, url, argsReferrer, OriginAccessPatternsForWebProcess::singleton());

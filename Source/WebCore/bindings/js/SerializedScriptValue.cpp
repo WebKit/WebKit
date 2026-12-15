@@ -2199,7 +2199,7 @@ private:
         if (!m_canCreateDOMObject)
             return true;
 
-        file = File::deserialize(protect(executionContext(m_lexicalGlobalObject)).get(), filePath, URL { url->string() }, type->string(), name->string(), optionalLastModified);
+        file = File::deserialize(protect(executionContext(m_lexicalGlobalObject)).get(), filePath, URL { url->string().impl() }, type->string(), name->string(), optionalLastModified);
         return true;
     }
 
@@ -3548,7 +3548,7 @@ public:
                 return JSValue();
             if (!m_canCreateDOMObject)
                 return jsNull();
-            return getJSValue(Blob::deserialize(protect(executionContext(m_lexicalGlobalObject)).get(), URL { url->string() }, type->string(), size, memoryCost, blobFilePathForBlobURL(url->string())).get());
+            return getJSValue(Blob::deserialize(protect(executionContext(m_lexicalGlobalObject)).get(), URL { url->string().impl() }, type->string(), size, memoryCost, blobFilePathForBlobURL(url->string())).get());
         }
         case MessagePortReferenceTag: {
             uint32_t index;

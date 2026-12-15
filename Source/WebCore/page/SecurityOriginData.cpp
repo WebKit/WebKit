@@ -61,7 +61,7 @@ String SecurityOriginData::toString() const
 
 URL SecurityOriginData::toURL() const
 {
-    return URL { toString() };
+    return URL { toString().impl() };
 }
 
 SecurityOriginData SecurityOriginData::fromLocalFrame(LocalFrame* frame)

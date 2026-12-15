@@ -182,7 +182,7 @@ void WebMessagePortChannelProvider::postMessageToRemote(MessageWithMessagePorts&
     Vector<URL> blobURLs;
     if (auto& serializedScriptValue = message.message) {
         blobURLs = serializedScriptValue->blobURLs().map([](auto& blobURL) {
-            return URL { blobURL };
+            return URL { blobURL.impl() };
         });
         if (serializedScriptValue->sharedBufferContentsArray() && !serializedScriptValue->sharedBufferContentsArray()->isEmpty()) {
             auto identifier = WebCore::NonSerializedDataIdentifier::generate();

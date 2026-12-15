@@ -48,7 +48,7 @@ static Vector<String> filePathsFromFileURLs(const API::Array& fileURLs)
     for (size_t i = 0; i < size; ++i) {
         RefPtr apiURL = fileURLs.at<API::URL>(i);
         if (apiURL)
-            filePaths.append(URL { apiURL->string() }.fileSystemPath());
+            filePaths.append(URL { apiURL->string().impl() }.fileSystemPath());
     }
 
     return filePaths;

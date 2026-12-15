@@ -5821,7 +5821,7 @@ URL Page::applyLinkDecorationFiltering(const URL& url, LinkDecorationFilteringTr
 
 String Page::applyLinkDecorationFiltering(const String& urlString, LinkDecorationFilteringTrigger trigger) const
 {
-    if (auto url = URL { urlString }; url.isValid()) {
+    if (auto url = URL { urlString.impl() }; url.isValid()) {
         if (auto sanitizedURL = applyLinkDecorationFiltering(WTF::move(url), trigger); sanitizedURL != url)
             return sanitizedURL.string();
     }

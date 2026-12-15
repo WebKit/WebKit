@@ -103,7 +103,7 @@ std::expected<URL, String> ImportMap::resolveImportMatch(const AtomString& norma
                 return makeUnexpected("specifier is blocked"_s);
             auto afterPrefix = normalizedSpecifier.string().substring(length);
             ASSERT(endsWith(matched->string(), '/'));
-            URL url { matched.value(), afterPrefix };
+            URL url { matched.value(), afterPrefix.impl() };
             if (!url.isValid())
                 return makeUnexpected("specifier is blocked"_s);
             if (!startsWith(url.string(), matched->string()))
@@ -120,9 +120,9 @@ static URL parseURLLikeModuleSpecifier(const String& specifier, const URL& baseU
     // https://html.spec.whatwg.org/C#resolving-a-url-like-module-specifier
 
     if (specifier.startsWith('/') || specifier.startsWith("./"_s) || specifier.startsWith("../"_s))
-        return URL(baseURL, specifier);
+        return URL(baseURL, specifier.impl());
 
-    return URL { specifier };
+    return URL { specifier.impl() };
 }
 
 URL ImportMap::resolve(const String& specifier, const URL& baseURL)
@@ -254,7 +254,7 @@ std::optional<Ref<ImportMap>> ImportMap::parseImportMapString(const SourceCode& 
                 reporter.reportError("scopes' value is not a map"_s);
                 return std::nullopt;
             }
-            URL scopePrefixURL { baseURL, key }; // Do not use parseURLLikeModuleSpecifier since we should accept non relative path.
+            URL scopePrefixURL { baseURL, key.impl() }; // Do not use parseURLLikeModuleSpecifier since we should accept non relative path.
             dataLogLnIf(ImportMapInternal::verbose, "scope key ", key, " and URL ", scopePrefixURL);
             if (!scopePrefixURL.isValid()) [[unlikely]] {
                 reporter.reportWarning(makeString("scope key"_s, key, " was not parsable"_s));

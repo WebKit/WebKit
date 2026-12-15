@@ -209,7 +209,7 @@ RefPtr<DOMFormData> FetchBodyConsumer::packageFormData(ScriptExecutionContext* c
     } else if (mimeType && mimeType->essence() == "application/x-www-form-urlencoded"_s) {
         auto dataString = String::fromUTF8(data);
         for (auto& pair : WTF::URLParser::parseURLEncodedForm(dataString))
-            form->append(pair.key, pair.value);
+            form->append(pair.key.get(), pair.value.get());
     } else
         return nullptr;
 

@@ -84,7 +84,7 @@ bool HTTPServer::listen(const std::optional<String>& host, unsigned port)
         auto* requestBody = soup_server_message_get_request_body(message);
 
         if (httpServer.m_visibleHost.isEmpty()) {
-            URL visibleURL { makeString("http://"_s, hostHeader) };
+            URL visibleURL { makeString("http://"_s, hostHeader).releaseImpl() };
             httpServer.m_visibleHost = visibleURL.isValid() ? visibleURL.host().toString() : "localhost"_s;
         }
 

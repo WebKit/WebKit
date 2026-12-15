@@ -102,7 +102,7 @@ WebKitProtocolHandler::WebKitProtocolHandler(WebKitWebContext* context)
 
 void WebKitProtocolHandler::handleRequest(WebKitURISchemeRequest* request)
 {
-    URL requestURL = URL(String::fromLatin1(webkit_uri_scheme_request_get_uri(request)));
+    URL requestURL = URL(String::fromLatin1(webkit_uri_scheme_request_get_uri(request)).releaseImpl());
     if (requestURL.host() == "gpu"_s) {
         auto& page = webkitURISchemeRequestGetWebPage(request);
         protect(page.legacyMainFrameProcess())->sendWithAsyncReply(Messages::WebPage::GetRenderProcessInfo(), [this, request = GRefPtr<WebKitURISchemeRequest>(request)](RenderProcessInfo&& info) {
@@ -536,15 +536,15 @@ static unsigned refreshParameter(const URL& url)
 {
     auto parameters = queryParameters(url);
     for (const auto& parameter : parameters) {
-        if (parameter.key == "refresh"_s)
-            return parseInteger<unsigned>(parameter.value).value_or(0);
+        if (equal(parameter.key, "refresh"_s))
+            return parseInteger<unsigned>(parameter.value.get()).value_or(0);
     }
     return 0;
 }
 
 void WebKitProtocolHandler::handleGPU(WebKitURISchemeRequest* request, RenderProcessInfo&& info)
 {
-    URL requestURL = URL(String::fromLatin1(webkit_uri_scheme_request_get_uri(request)));
+    URL requestURL = URL(String::fromLatin1(webkit_uri_scheme_request_get_uri(request)).releaseImpl());
 
     StringBuilder htmlBuilder;
     htmlBuilder.append("<html><head><title>GPU information</title>"

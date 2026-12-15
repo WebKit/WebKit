@@ -143,7 +143,7 @@ static Ref<FormData> toFormData(const HTTPBody& httpBody)
         }, [&] (const HTTPBody::Element::FileData& data) {
             formData->appendFileRange(data.filePath, data.fileStart, data.fileLength.value_or(BlobDataItem::toEndOfFile), data.expectedFileModificationTime);
         }, [&] (const String& blobURLString) {
-            formData->appendBlob(URL { blobURLString });
+            formData->appendBlob(URL { blobURLString.impl() });
         });
     }
 

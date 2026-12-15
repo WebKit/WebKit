@@ -37,7 +37,7 @@ namespace WebDriver {
 
 bool isLoopbackURL(const String& string)
 {
-    URL url { string };
+    URL url { string.impl() };
     if (!url.isValid())
         return false;
 

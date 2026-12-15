@@ -382,7 +382,7 @@ static void dumpFrameState(const FrameState& frameState, size_t indent, bool isC
             builder.append(' ');
     }
 
-    URL url { frameState.urlString };
+    URL url { frameState.urlString.impl() };
     if (url.protocolIsFile()) {
         size_t start = find(url.string(), directoryName);
         if (start == notFound)
@@ -433,7 +433,7 @@ String WebPageProxyTesting::dumpBackForwardList(const String& directory)
         return protect(item->mainFrameItem())->copyFrameStateWithChildren();
     };
 
-    if (RefPtr frameState = frameStateAtIndex(begin); frameState && URL { frameState->urlString } == aboutBlankURL())
+    if (RefPtr frameState = frameStateAtIndex(begin); frameState && URL { frameState->urlString.impl() } == aboutBlankURL())
         ++begin;
 
     StringBuilder builder;

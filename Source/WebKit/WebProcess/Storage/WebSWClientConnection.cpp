@@ -148,7 +148,7 @@ void WebSWClientConnection::postMessageToServiceWorker(ServiceWorkerIdentifier d
     Vector<URL> blobURLs;
     if (auto& serializedScriptValue = message.message) {
         blobURLs = serializedScriptValue->blobURLs().map([](auto& blobURL) {
-            return URL { blobURL };
+            return URL { blobURL.impl() };
         });
     }
 

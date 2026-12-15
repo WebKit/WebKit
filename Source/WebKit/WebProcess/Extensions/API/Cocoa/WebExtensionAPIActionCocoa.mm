@@ -424,7 +424,7 @@ NSString *WebExtensionAPIAction::parseIconPath(NSString *path, const URL& baseUR
     // Resolve paths as relative against the base URL, unless it is a data or symbol URL.
     if ([path hasPrefix:@"data:"] || [path hasPrefix:@"symbol:"])
         return path;
-    return URL { baseURL, path }.path().createNSString().autorelease();
+    return URL { baseURL, StringImpl::create(path).get() }.path().createNSString().autorelease();
 }
 
 NSMutableDictionary *WebExtensionAPIAction::parseIconPathsDictionary(NSDictionary *input, const URL& baseURL, bool forVariants, NSString *inputKey, NSString **outExceptionString)

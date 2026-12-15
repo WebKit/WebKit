@@ -163,12 +163,12 @@ bool HistoryItem::hasCachedPageExpired() const
 
 URL HistoryItem::url() const
 {
-    return URL({ }, m_urlString);
+    return URL({ }, m_urlString.impl());
 }
 
 URL HistoryItem::originalURL() const
 {
-    return URL({ }, m_originalURLString);
+    return URL({ }, m_originalURLString.impl());
 }
 
 const String& HistoryItem::referrer() const

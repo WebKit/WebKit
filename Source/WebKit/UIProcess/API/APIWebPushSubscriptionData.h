@@ -40,7 +40,7 @@ public:
     explicit WebPushSubscriptionData(WebCore::PushSubscriptionData&& data)
         : m_data(WTF::move(data)) { }
 
-    WTF::URL endpoint() const { return WTF::URL { m_data.endpoint }; }
+    WTF::URL endpoint() const { return WTF::URL { m_data.endpoint.impl() }; }
     Vector<uint8_t> applicationServerKey() const { return m_data.serverVAPIDPublicKey; }
     Vector<uint8_t> clientECDHPublicKey() const { return m_data.clientECDHPublicKey; }
     Vector<uint8_t> sharedAuthenticationSecret() const { return m_data.sharedAuthenticationSecret; }

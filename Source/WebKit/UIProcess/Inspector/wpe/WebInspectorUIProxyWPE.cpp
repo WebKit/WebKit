@@ -258,7 +258,7 @@ void WebInspectorUIProxy::platformSave(WebCore::InspectorFrontendClient::SaveMod
     // Some inspector views (Audits for instance) use a custom URI scheme, such
     // as web-inspector. So we can't rely on the URL being a valid file:/// URL
     // unfortunately.
-    URL url { saveDatas[0].url };
+    URL url { saveDatas[0].url.impl() };
     auto filename = makeUTF8CString(url.path().substring(1));
 
     const gchar* downloadsDir = g_get_user_special_dir(G_USER_DIRECTORY_DOWNLOAD);

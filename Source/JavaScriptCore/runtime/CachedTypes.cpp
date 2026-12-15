@@ -1584,7 +1584,7 @@ public:
 
     SourceOrigin decode(Decoder& decoder) const
     {
-        return SourceOrigin { URL({ }, m_string.decode(decoder)) };
+        return SourceOrigin { URL({ }, m_string.decode(decoder).impl()) };
     }
 
 private:

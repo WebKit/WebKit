@@ -40,7 +40,7 @@ NSURL *URLFromHitTestResultString(const String& urlString)
     // existing %XX sequences. CFURLCreateAbsoluteURLWithBytes preserves them.
     if (urlString.isEmpty())
         return nil;
-    return WTF::URL { urlString }.createNSURL().autorelease();
+    return WTF::URL { urlString.impl() }.createNSURL().autorelease();
 }
 
 }

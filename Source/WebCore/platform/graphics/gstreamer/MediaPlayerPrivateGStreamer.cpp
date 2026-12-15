@@ -354,7 +354,7 @@ void MediaPlayerPrivateGStreamer::mediaPlayerWillBeDestroyed()
 
 void MediaPlayerPrivateGStreamer::load(const String& urlString)
 {
-    URL url { urlString };
+    URL url { urlString.impl() };
     if (url.protocolIsAbout()) {
         loadingFailed(MediaPlayer::NetworkState::FormatError, MediaPlayer::ReadyState::HaveNothing, true);
         return;
@@ -1283,7 +1283,7 @@ void MediaPlayerPrivateGStreamer::setPlaybinURL(const URL& url)
     if (url.protocolIsFile())
         cleanURLString = cleanURLString.left(url.pathEnd());
 
-    m_url = URL { cleanURLString };
+    m_url = URL { cleanURLString.impl() };
     GST_INFO_OBJECT(pipeline(), "Load %s", m_url.string());
     g_object_set(m_pipeline.get(), "uri", makeUTF8CString(m_url.string()).legacyCStringPointer(), nullptr);
 }
@@ -2480,7 +2480,7 @@ void MediaPlayerPrivateGStreamer::handleMessage(GstMessage* message)
         if (gst_structure_has_name(structure, "http-headers")) {
             GST_DEBUG_OBJECT(pipeline(), "Processing HTTP headers: %" GST_PTR_FORMAT, structure);
             if (auto uri = gstStructureGetString(structure, "uri"_s)) {
-                URL url { uri.span() };
+                URL url { StringImpl::create(uri.span()) };
 
                 if (url != m_url) {
                     GST_DEBUG_OBJECT(pipeline(), "Ignoring HTTP response headers for non-main URI.");
@@ -3383,11 +3383,11 @@ bool MediaPlayerPrivateGStreamer::loadNextLocation()
         // though. We need to take the base of the current url and
         // append the value of new-location to it.
         URL baseURL = gst_uri_is_valid(newLocation.utf8()) ? URL() : m_url;
-        URL newURL = URL(baseURL, newLocation.span());
+        URL newURL = URL(baseURL, StringImpl::create(newLocation.span()).get());
 
         GUniqueOutPtr<gchar> playbinURLStr;
         g_object_get(m_pipeline.get(), "current-uri", &playbinURLStr.outPtr(), nullptr);
-        URL playbinURL { String(byteCast<char8_t>(unsafeSpan(playbinURLStr.get()))) };
+        URL playbinURL { String(byteCast<char8_t>(unsafeSpan(playbinURLStr.get()))).releaseImpl() };
 
         if (playbinURL == newURL) {
             GST_DEBUG_OBJECT(pipeline(), "Playbin already handled redirection.");

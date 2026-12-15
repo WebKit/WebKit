@@ -4162,7 +4162,7 @@ ALLOW_DEPRECATED_DECLARATIONS_END
 - (BOOL)shouldAllowHighlightLinkCreation
 {
     Ref page = *_page;
-    URL url { page->currentURL() };
+    URL url { page->currentURL().impl() };
     if (!url.isValid() || !url.protocolIsInHTTPFamily() || [_webView.get() _isDisplayingPDF])
         return NO;
 
@@ -9204,7 +9204,7 @@ static String fallbackLabelTextForUnlabeledInputFieldInZoomedFormControls(WebCor
 {
     if (!_page)
         return nil;
-    return URL { protect(_page)->currentURL() }.createNSURL().autorelease();
+    return URL { protect(_page)->currentURL().impl() }.createNSURL().autorelease();
 }
 
 - (BOOL)actionSheetAssistant:(WKActionSheetAssistant *)assistant showCustomSheetForElement:(_WKActivatedElementInfo *)element

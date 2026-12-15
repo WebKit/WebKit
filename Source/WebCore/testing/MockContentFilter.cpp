@@ -94,7 +94,7 @@ void MockContentFilter::willSendRequest(ResourceRequest& request, const Resource
     if (modifiedRequestURLString.isEmpty())
         return;
 
-    URL modifiedRequestURL { request.url(), modifiedRequestURLString };
+    URL modifiedRequestURL { request.url(), modifiedRequestURLString.impl() };
     if (!modifiedRequestURL.isValid()) {
         LOG_WITH_STREAM(ContentFiltering, stream << "MockContentFilter failed to convert "_s << modifiedRequestURL.string() << " to a  URL."_s);
         return;

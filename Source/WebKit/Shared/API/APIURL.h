@@ -43,7 +43,7 @@ public:
     {
         ASSERT(baseURL);
         baseURL->parseURLIfNecessary();
-        auto absoluteURL = makeUnique<WTF::URL>(*baseURL->m_parsedURL.get(), relativeURL);
+        auto absoluteURL = makeUnique<WTF::URL>(*baseURL->m_parsedURL.get(), relativeURL.impl());
         const WTF::String& absoluteURLString = absoluteURL->string();
 
         return adoptRef(*new API::URL(WTF::move(absoluteURL), absoluteURLString));
@@ -105,7 +105,7 @@ private:
     {
         if (m_parsedURL)
             return;
-        m_parsedURL = makeUnique<WTF::URL>(m_string);
+        m_parsedURL = makeUnique<WTF::URL>(m_string.impl());
     }
 
     WTF::String m_string;

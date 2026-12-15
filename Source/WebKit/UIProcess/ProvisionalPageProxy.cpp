@@ -443,7 +443,7 @@ void ProvisionalPageProxy::goToBackForwardItem(API::Navigation& navigation, WebB
         websitePoliciesData = websitePolicies->dataForProcess(process);
 
     SandboxExtension::Handle sandboxExtensionHandle;
-    URL itemURL { item.url() };
+    URL itemURL { item.url().impl() };
     Ref frameState = copyFrameStateForBackForwardNavigation(navigation, item);
     std::optional<ResourceRequest> redirectedRequest;
     if (navigation.currentRequestIsRedirect())
@@ -522,7 +522,7 @@ void ProvisionalPageProxy::didStartProvisionalLoadForFrame(FrameIdentifier frame
     RefPtr navigation = page ? page->navigationState().navigation(m_navigationID) : nullptr;
     if (navigation) {
         RefPtr targetItem = navigation->targetItem();
-        MESSAGE_CHECK(url == navigation->currentRequest().url() || (targetItem && url == targetItem->url()));
+        MESSAGE_CHECK(url == navigation->currentRequest().url() || (targetItem && url == targetItem->url().impl()));
     }
 
     m_provisionalLoadURL = url;

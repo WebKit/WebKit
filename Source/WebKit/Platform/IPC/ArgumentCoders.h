@@ -894,6 +894,24 @@ template<> struct ArgumentCoder<String> {
     static std::optional<String> decode(Decoder&);
 };
 
+// Encoded like String: a null string is a length of UINT_MAX, with no "is engaged" bool in front.
+template<> struct ArgumentCoder<RefPtr<StringImpl>> {
+    template<typename Encoder>
+    static void encode(Encoder& encoder, StringImpl* string)
+    {
+        ArgumentCoder<String>::encode(encoder, String { string });
+    }
+
+    template<typename Decoder>
+    static std::optional<RefPtr<StringImpl>> decode(Decoder& decoder)
+    {
+        auto string = ArgumentCoder<String>::decode(decoder);
+        if (!string)
+            return std::nullopt;
+        return WTF::move(*string).releaseImpl();
+    }
+};
+
 template<> struct ArgumentCoder<StringView> {
     template<typename Encoder>
     static void encode(Encoder&, StringView);

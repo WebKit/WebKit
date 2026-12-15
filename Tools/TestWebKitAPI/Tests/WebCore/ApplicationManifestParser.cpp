@@ -165,7 +165,7 @@ public:
 
     void testManifestURL(const String& expectedValue)
     {
-        testManifestURL(URL { expectedValue });
+        testManifestURL(URL { expectedValue.impl() });
     }
 
     void testManifestURL(const URL& expectedValue)
@@ -177,7 +177,7 @@ public:
 
     void testStartURL(const String& rawJSON, const String& expectedValue)
     {
-        testStartURL(rawJSON, { { }, expectedValue });
+        testStartURL(rawJSON, { { }, expectedValue.impl() });
     }
 
     void testStartURL(const String& rawJSON, const URL& expectedValue)

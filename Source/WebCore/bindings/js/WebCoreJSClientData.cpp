@@ -286,7 +286,7 @@ String JSVMClientData::overrideSourceURL(const JSC::StackFrame& frame, const Str
     if (!document)
         return nullString();
 
-    return document->maskedURLForBindingsIfNeeded(URL(originalSourceURL)).string();
+    return document->maskedURLForBindingsIfNeeded(URL(originalSourceURL.impl())).string();
 }
 
 } // namespace WebCore

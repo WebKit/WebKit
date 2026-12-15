@@ -89,7 +89,7 @@ protected:
         auto regexTest = regexPattern->test(String(url), String());
         ASSERT_FALSE(regexTest.hasException());
 
-        EXPECT_EQ(withoutRegExpPattern->testWithoutRegExp(WTF::URL { String(url) }), regexTest.returnValue());
+        EXPECT_EQ(withoutRegExpPattern->testWithoutRegExp(WTF::URL { String(url).releaseImpl() }), regexTest.returnValue());
     }
 };
 
@@ -281,15 +281,15 @@ TEST_F(URLPatternTest, WithoutRegExpMatchesExactURL)
     auto pattern = makePatternWithoutRegExp("https://example.com/foo/:id"_s);
     ASSERT_NE(pattern, nullptr);
     EXPECT_FALSE(pattern->hasRegExpGroups());
-    EXPECT_TRUE(pattern->testWithoutRegExp(WTF::URL { "https://example.com/foo/bar"_str }));
+    EXPECT_TRUE(pattern->testWithoutRegExp(WTF::URL { "https://example.com/foo/bar"_s }));
 }
 
 TEST_F(URLPatternTest, WithoutRegExpNoMatchDifferentHostOrProtocol)
 {
     auto pattern = makePatternWithoutRegExp("https://example.com/foo/:id"_s);
     ASSERT_NE(pattern, nullptr);
-    EXPECT_FALSE(pattern->testWithoutRegExp(WTF::URL { "https://other.com/foo/bar"_str }));
-    EXPECT_FALSE(pattern->testWithoutRegExp(WTF::URL { "http://example.com/foo/bar"_str }));
+    EXPECT_FALSE(pattern->testWithoutRegExp(WTF::URL { "https://other.com/foo/bar"_s }));
+    EXPECT_FALSE(pattern->testWithoutRegExp(WTF::URL { "http://example.com/foo/bar"_s }));
 }
 
 TEST_F(URLPatternTest, WithoutRegExpNamedSegmentDoesNotCrossDelimiter)
@@ -297,75 +297,75 @@ TEST_F(URLPatternTest, WithoutRegExpNamedSegmentDoesNotCrossDelimiter)
     // ":id" is a segment wildcard: it must match a single path segment, not one containing "/".
     auto pattern = makePatternWithoutRegExp("https://example.com/foo/:id"_s);
     ASSERT_NE(pattern, nullptr);
-    EXPECT_TRUE(pattern->testWithoutRegExp(WTF::URL { "https://example.com/foo/bar"_str }));
-    EXPECT_FALSE(pattern->testWithoutRegExp(WTF::URL { "https://example.com/foo/bar/baz"_str }));
+    EXPECT_TRUE(pattern->testWithoutRegExp(WTF::URL { "https://example.com/foo/bar"_s }));
+    EXPECT_FALSE(pattern->testWithoutRegExp(WTF::URL { "https://example.com/foo/bar/baz"_s }));
 }
 
 TEST_F(URLPatternTest, WithoutRegExpFullWildcardCrossesDelimiter)
 {
     auto pattern = makePatternWithoutRegExp("https://example.com/foo/*"_s);
     ASSERT_NE(pattern, nullptr);
-    EXPECT_TRUE(pattern->testWithoutRegExp(WTF::URL { "https://example.com/foo/bar"_str }));
-    EXPECT_TRUE(pattern->testWithoutRegExp(WTF::URL { "https://example.com/foo/bar/baz"_str }));
-    EXPECT_FALSE(pattern->testWithoutRegExp(WTF::URL { "https://example.com/other/bar"_str }));
+    EXPECT_TRUE(pattern->testWithoutRegExp(WTF::URL { "https://example.com/foo/bar"_s }));
+    EXPECT_TRUE(pattern->testWithoutRegExp(WTF::URL { "https://example.com/foo/bar/baz"_s }));
+    EXPECT_FALSE(pattern->testWithoutRegExp(WTF::URL { "https://example.com/other/bar"_s }));
 }
 
 TEST_F(URLPatternTest, WithoutRegExpPrefixSuffixLiterals)
 {
     auto pattern = makePatternWithoutRegExp("https://example.com/data/:name.json"_s);
     ASSERT_NE(pattern, nullptr);
-    EXPECT_TRUE(pattern->testWithoutRegExp(WTF::URL { "https://example.com/data/report.json"_str }));
-    EXPECT_FALSE(pattern->testWithoutRegExp(WTF::URL { "https://example.com/data/report.csv"_str }));
+    EXPECT_TRUE(pattern->testWithoutRegExp(WTF::URL { "https://example.com/data/report.json"_s }));
+    EXPECT_FALSE(pattern->testWithoutRegExp(WTF::URL { "https://example.com/data/report.csv"_s }));
 }
 
 TEST_F(URLPatternTest, WithoutRegExpBaseURLRelativePattern)
 {
     auto pattern = makePatternWithoutRegExp("/foo/*"_s, "https://example.com"_s);
     ASSERT_NE(pattern, nullptr);
-    EXPECT_TRUE(pattern->testWithoutRegExp(WTF::URL { "https://example.com/foo/bar"_str }));
-    EXPECT_FALSE(pattern->testWithoutRegExp(WTF::URL { "https://example.com/bar"_str }));
+    EXPECT_TRUE(pattern->testWithoutRegExp(WTF::URL { "https://example.com/foo/bar"_s }));
+    EXPECT_FALSE(pattern->testWithoutRegExp(WTF::URL { "https://example.com/bar"_s }));
 }
 
 TEST_F(URLPatternTest, WithoutRegExpSearchAndHash)
 {
     auto pattern = makePatternWithoutRegExp("https://example.com/foo?bar#section"_s);
     ASSERT_NE(pattern, nullptr);
-    EXPECT_TRUE(pattern->testWithoutRegExp(WTF::URL { "https://example.com/foo?bar#section"_str }));
-    EXPECT_FALSE(pattern->testWithoutRegExp(WTF::URL { "https://example.com/foo?baz#section"_str }));
-    EXPECT_FALSE(pattern->testWithoutRegExp(WTF::URL { "https://example.com/foo?bar#other"_str }));
-    EXPECT_FALSE(pattern->testWithoutRegExp(WTF::URL { "https://example.com/foo?bar"_str }));
-    EXPECT_FALSE(pattern->testWithoutRegExp(WTF::URL { "https://example.com/foo#section"_str }));
+    EXPECT_TRUE(pattern->testWithoutRegExp(WTF::URL { "https://example.com/foo?bar#section"_s }));
+    EXPECT_FALSE(pattern->testWithoutRegExp(WTF::URL { "https://example.com/foo?baz#section"_s }));
+    EXPECT_FALSE(pattern->testWithoutRegExp(WTF::URL { "https://example.com/foo?bar#other"_s }));
+    EXPECT_FALSE(pattern->testWithoutRegExp(WTF::URL { "https://example.com/foo?bar"_s }));
+    EXPECT_FALSE(pattern->testWithoutRegExp(WTF::URL { "https://example.com/foo#section"_s }));
 }
 
 TEST_F(URLPatternTest, WithoutRegExpWildcardSearchAndHash)
 {
     auto pattern = makePatternWithoutRegExp("https://example.com/foo?*#*"_s);
     ASSERT_NE(pattern, nullptr);
-    EXPECT_TRUE(pattern->testWithoutRegExp(WTF::URL { "https://example.com/foo"_str }));
-    EXPECT_TRUE(pattern->testWithoutRegExp(WTF::URL { "https://example.com/foo?bar"_str }));
-    EXPECT_TRUE(pattern->testWithoutRegExp(WTF::URL { "https://example.com/foo?bar#section"_str }));
-    EXPECT_FALSE(pattern->testWithoutRegExp(WTF::URL { "https://example.com/other?bar#section"_str }));
+    EXPECT_TRUE(pattern->testWithoutRegExp(WTF::URL { "https://example.com/foo"_s }));
+    EXPECT_TRUE(pattern->testWithoutRegExp(WTF::URL { "https://example.com/foo?bar"_s }));
+    EXPECT_TRUE(pattern->testWithoutRegExp(WTF::URL { "https://example.com/foo?bar#section"_s }));
+    EXPECT_FALSE(pattern->testWithoutRegExp(WTF::URL { "https://example.com/other?bar#section"_s }));
 }
 
 TEST_F(URLPatternTest, WithoutRegExpZeroOrMoreGroup)
 {
     auto pattern = makePatternWithoutRegExp("https://example.com/foo{/bar}*"_s);
     ASSERT_NE(pattern, nullptr);
-    EXPECT_TRUE(pattern->testWithoutRegExp(WTF::URL { "https://example.com/foo"_str }));
-    EXPECT_TRUE(pattern->testWithoutRegExp(WTF::URL { "https://example.com/foo/bar"_str }));
-    EXPECT_TRUE(pattern->testWithoutRegExp(WTF::URL { "https://example.com/foo/bar/bar"_str }));
-    EXPECT_FALSE(pattern->testWithoutRegExp(WTF::URL { "https://example.com/foo/baz"_str }));
-    EXPECT_FALSE(pattern->testWithoutRegExp(WTF::URL { "https://example.com/foo/bar/baz"_str }));
+    EXPECT_TRUE(pattern->testWithoutRegExp(WTF::URL { "https://example.com/foo"_s }));
+    EXPECT_TRUE(pattern->testWithoutRegExp(WTF::URL { "https://example.com/foo/bar"_s }));
+    EXPECT_TRUE(pattern->testWithoutRegExp(WTF::URL { "https://example.com/foo/bar/bar"_s }));
+    EXPECT_FALSE(pattern->testWithoutRegExp(WTF::URL { "https://example.com/foo/baz"_s }));
+    EXPECT_FALSE(pattern->testWithoutRegExp(WTF::URL { "https://example.com/foo/bar/baz"_s }));
 }
 
 TEST_F(URLPatternTest, WithoutRegExpOneOrMoreGroup)
 {
     auto pattern = makePatternWithoutRegExp("https://example.com/foo{/bar}+"_s);
     ASSERT_NE(pattern, nullptr);
-    EXPECT_FALSE(pattern->testWithoutRegExp(WTF::URL { "https://example.com/foo"_str }));
-    EXPECT_TRUE(pattern->testWithoutRegExp(WTF::URL { "https://example.com/foo/bar"_str }));
-    EXPECT_TRUE(pattern->testWithoutRegExp(WTF::URL { "https://example.com/foo/bar/bar"_str }));
-    EXPECT_FALSE(pattern->testWithoutRegExp(WTF::URL { "https://example.com/foo/baz"_str }));
+    EXPECT_FALSE(pattern->testWithoutRegExp(WTF::URL { "https://example.com/foo"_s }));
+    EXPECT_TRUE(pattern->testWithoutRegExp(WTF::URL { "https://example.com/foo/bar"_s }));
+    EXPECT_TRUE(pattern->testWithoutRegExp(WTF::URL { "https://example.com/foo/bar/bar"_s }));
+    EXPECT_FALSE(pattern->testWithoutRegExp(WTF::URL { "https://example.com/foo/baz"_s }));
 }
 
 TEST_F(URLPatternTest, WithoutRegExpIgnoreCase)
@@ -374,7 +374,7 @@ TEST_F(URLPatternTest, WithoutRegExpIgnoreCase)
     options.ignoreCase = true;
     auto pattern = makePatternWithoutRegExp("https://example.com/Foo/*"_s, { }, WTF::move(options));
     ASSERT_NE(pattern, nullptr);
-    EXPECT_TRUE(pattern->testWithoutRegExp(WTF::URL { "https://example.com/foo/bar"_str }));
+    EXPECT_TRUE(pattern->testWithoutRegExp(WTF::URL { "https://example.com/foo/bar"_s }));
 }
 
 TEST_F(URLPatternTest, WithoutRegExpIgnoreCaseIsOnlyWhenRequested)
@@ -382,13 +382,13 @@ TEST_F(URLPatternTest, WithoutRegExpIgnoreCaseIsOnlyWhenRequested)
     // A mixed-case literal only matches a differently-cased URL when ignoreCase is set.
     auto caseSensitive = makePatternWithoutRegExp("https://example.com/Foo/:id"_s);
     ASSERT_NE(caseSensitive, nullptr);
-    EXPECT_FALSE(caseSensitive->testWithoutRegExp(WTF::URL { "https://example.com/foo/bar"_str }));
+    EXPECT_FALSE(caseSensitive->testWithoutRegExp(WTF::URL { "https://example.com/foo/bar"_s }));
 
     WebCore::URLPatternOptions options;
     options.ignoreCase = true;
     auto caseInsensitive = makePatternWithoutRegExp("https://example.com/Foo/:id"_s, { }, WTF::move(options));
     ASSERT_NE(caseInsensitive, nullptr);
-    EXPECT_TRUE(caseInsensitive->testWithoutRegExp(WTF::URL { "https://example.com/foo/bar"_str }));
+    EXPECT_TRUE(caseInsensitive->testWithoutRegExp(WTF::URL { "https://example.com/foo/bar"_s }));
 }
 
 TEST_F(URLPatternTest, WithoutRegExpIgnoreCaseAgreesWithRegExpPath)
@@ -434,7 +434,7 @@ TEST_F(URLPatternTest, WithoutRegExpIgnoreCaseUnicodeAgreesWithRegExpPath)
 
         auto regexTest = regexResult.releaseReturnValue()->test(String { url }, String());
         ASSERT_FALSE(regexTest.hasException());
-        EXPECT_EQ(withoutRegExpResult.releaseReturnValue()->testWithoutRegExp(WTF::URL { String { url } }), regexTest.returnValue());
+        EXPECT_EQ(withoutRegExpResult.releaseReturnValue()->testWithoutRegExp(WTF::URL { String { url }.releaseImpl() }), regexTest.returnValue());
     }
 }
 

@@ -156,7 +156,7 @@ Inspector::Protocol::ErrorStringOr<Ref<PartitionKey>> InspectorStorageAgent::mak
     // All-optional builder: create() returns a Builder, release() yields the Ref.
     auto partitionKey = PartitionKey::create().release();
 
-    URL pageURL { protect(m_inspectedPage)->currentURL() };
+    URL pageURL { protect(m_inspectedPage)->currentURL().impl() };
     if (pageURL.isValid())
         partitionKey->setSourceOrigin(WebCore::SecurityOriginData::fromURL(pageURL).toString());
 

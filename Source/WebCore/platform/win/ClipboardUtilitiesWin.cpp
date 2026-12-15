@@ -259,7 +259,7 @@ void markupToCFHTML(const String& markup, const String& srcURL, Vector<char>& re
     const char* startMarkup = "<HTML>\n<BODY>\n<!--StartFragment-->\n";
     const char* endMarkup = "\n<!--EndFragment-->\n</BODY>\n</HTML>";
 
-    auto sourceURLUTF8 = srcURL == aboutBlankURL() ? ""_s : makeUTF8CString(srcURL);
+    auto sourceURLUTF8 = srcURL.impl() == aboutBlankURL() ? ""_s : makeUTF8CString(srcURL);
     auto markupUTF8 = makeUTF8CString(markup);
 
     // calculate offsets

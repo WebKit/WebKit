@@ -744,7 +744,7 @@ void BidiBrowsingContextAgent::navigate(const BrowsingContext& browsingContext, 
     ASYNC_FAIL_WITH_PREDEFINED_ERROR_IF(!webPageProxy, FrameNotFound);
 
     // The URL is parsed against the navigable's active document.
-    URL baseURL { webPageProxy->currentURL() };
+    URL baseURL { webPageProxy->currentURL().impl() };
     if (!frameHandle.isEmpty()) {
         bool frameNotFound = false;
         auto frameID = session->webFrameIDForHandle(frameHandle, frameNotFound);
@@ -752,7 +752,7 @@ void BidiBrowsingContextAgent::navigate(const BrowsingContext& browsingContext, 
         ASYNC_FAIL_WITH_PREDEFINED_ERROR_IF(!frame, FrameNotFound);
         baseURL = frame->url();
     }
-    URL urlRecord { baseURL, url };
+    URL urlRecord { baseURL, url.impl() };
     ASYNC_FAIL_WITH_PREDEFINED_ERROR_IF(!urlRecord.isValid(), InvalidParameter);
 
     // `wait` is modeled as an optional string so we can reject invalid provided values (e.g. "" per WPT).

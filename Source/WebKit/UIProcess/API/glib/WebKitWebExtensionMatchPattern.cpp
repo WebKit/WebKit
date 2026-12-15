@@ -383,7 +383,7 @@ gboolean webkit_web_extension_match_pattern_matches_url(WebKitWebExtensionMatchP
         g_warning("Invalid parameter: WEBKIT_WEB_EXTENSION_MATCH_PATTERN_OPTIONS_MATCH_BIDIRECTIONALLY is not valid when matching a URL");
 
 
-    return matchPattern->matchPattern->matchesURL(URL(String::fromUTF8(url)), toImpl(options));
+    return matchPattern->matchPattern->matchesURL(URL(String::fromUTF8(url).releaseImpl()), toImpl(options));
 }
 
 /**

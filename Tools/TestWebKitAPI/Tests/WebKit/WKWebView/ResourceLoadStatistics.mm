@@ -2112,7 +2112,7 @@ TEST(ResourceLoadStatistics, StorageAccessSupportMultipleSubFrameDomains)
         while (true) {
             auto request = co_await connection.awaitableReceiveHTTPRequest();
 
-            URL url { HTTPServer::parsePath(request) };
+            URL url { HTTPServer::parsePath(request).impl() };
 
             if (equal(url.string(), "/"_s)) {
                 co_await connection.awaitableSend(HTTPResponse("<body></body>"_s).serialize());
@@ -2248,7 +2248,7 @@ TEST(ResourceLoadStatistics, StorageAccessGrantMultipleSubFrameDomains)
         while (true) {
             auto request = co_await connection.awaitableReceiveHTTPRequest();
 
-            URL url { HTTPServer::parsePath(request) };
+            URL url { HTTPServer::parsePath(request).impl() };
 
             if (equal(url.string(), "/set-cookie"_s)) {
                 co_await connection.awaitableSend(HTTPResponse({ { { "Set-Cookie"_s, "exists=1"_s } }, "<body></body>"_s }).serialize());

@@ -219,7 +219,7 @@ WebCore::PaymentCoordinator& WebPaymentCoordinator::paymentCoordinator() const
 
 void WebPaymentCoordinator::validateMerchant(const String& validationURLString)
 {
-    protect(paymentCoordinator())->validateMerchant(URL { validationURLString });
+    protect(paymentCoordinator())->validateMerchant(URL { validationURLString.impl() });
 }
 
 void WebPaymentCoordinator::didAuthorizePayment(const WebCore::Payment& payment)

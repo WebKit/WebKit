@@ -144,7 +144,7 @@ MemoryCompactRobinHoodHashMap<String, String> ReportingScope::parseReportingEndp
         auto* endpointURLString = std::get_if<String>(bareItem);
         if (!endpointURLString)
             continue;
-        URL endpointURL(baseURL, *endpointURLString);
+        URL endpointURL(baseURL, endpointURLString->impl());
         if (!endpointURL.isValid())
             continue;
         if (!shouldTreatAsPotentiallyTrustworthy(endpointURL))

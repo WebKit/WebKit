@@ -101,7 +101,7 @@ void ViewSnapshotStore::recordSnapshot(WebPageProxy& webPageProxy, WebBackForwar
     snapshot->setDeviceScaleFactor(webPageProxy.deviceScaleFactor());
     snapshot->setBackgroundColor(webPageProxy.pageExtendedBackgroundColor());
     snapshot->setViewScrollPosition(WebCore::roundedIntPoint(webPageProxy.viewScrollPosition()));
-    snapshot->setOrigin(WebCore::SecurityOriginData::fromURL(URL(item.url())));
+    snapshot->setOrigin(WebCore::SecurityOriginData::fromURL(URL(item.url().impl())));
 
     item.setSnapshot(WTF::move(snapshot));
 }

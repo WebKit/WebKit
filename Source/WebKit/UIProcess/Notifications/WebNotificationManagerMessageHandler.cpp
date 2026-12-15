@@ -56,7 +56,7 @@ void WebNotificationManagerMessageHandler::showNotification(IPC::Connection& con
 {
     RELEASE_LOG(Push, "WebNotificationManagerMessageHandler showNotification called");
 
-    if (auto failure = ProcessSpeaksForDomain { connection }.checkUntrusted(WebCore::SecurityOriginData::fromURL(URL { data.originString }))) {
+    if (auto failure = ProcessSpeaksForDomain { connection }.checkUntrusted(WebCore::SecurityOriginData::fromURL(URL { data.originString.impl() }))) {
         MESSAGE_CHECK_COMPLETION_BASE(*failure == IPC::ValidationFailure::Ignore, connection, callback());
         callback();
         return;

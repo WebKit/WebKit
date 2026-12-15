@@ -45,7 +45,7 @@ WTF_MAKE_TZONE_ALLOCATED_IMPL(UserScript);
 static WTF::URL generateUserScriptUniqueURL()
 {
     static uint64_t identifier;
-    return { { }, makeString("user-script:"_s, ++identifier) };
+    return { { }, makeString("user-script:"_s, ++identifier).releaseImpl() };
 }
 
 #if PLATFORM(COCOA)

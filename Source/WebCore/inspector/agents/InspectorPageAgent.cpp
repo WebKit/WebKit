@@ -566,7 +566,7 @@ Inspector::Protocol::ErrorStringOr<void> InspectorPageAgent::setCookie(Ref<JSON:
 
 Inspector::Protocol::ErrorStringOr<void> InspectorPageAgent::deleteCookie(const String& cookieName, const String& url)
 {
-    URL parsedURL({ }, url);
+    URL parsedURL({ }, url.impl());
     for (RefPtr frame = &m_inspectedPage->mainFrame(); frame; frame = frame->tree().traverseNext()) {
         RefPtr localFrame = dynamicDowncast<LocalFrame>(frame);
         if (!localFrame)
@@ -614,7 +614,7 @@ void InspectorPageAgent::getResourceContent(const Inspector::Protocol::Network::
     // success with that empty content (the frontend tolerates empty content on this path).
     // Only the return mechanism changed (sync tuple -> async callback) for the Page.json
     // "async" flip required by ProxyingPageAgent's cross-process implementation.
-    ResourceUtilities::resourceContent(errorString, frame.get(), URL({ }, url), &content, &base64Encoded);
+    ResourceUtilities::resourceContent(errorString, frame.get(), URL({ }, url.impl()), &content, &base64Encoded);
 
     callback->sendSuccess(content, base64Encoded);
 }
@@ -656,15 +656,15 @@ void InspectorPageAgent::searchInResource(const Inspector::Protocol::Network::Fr
         return;
     }
 
-    URL kurl({ }, url);
+    URL parsedURL({ }, url.impl());
 
     String content;
     bool success = false;
-    if (equalIgnoringFragmentIdentifier(kurl, loader->url()))
+    if (equalIgnoringFragmentIdentifier(parsedURL, loader->url()))
         success = ResourceUtilities::mainResourceContent(frame.get(), false, &content);
 
     if (!success) {
-        if (RefPtr resource = ResourceUtilities::cachedResource(frame.get(), kurl)) {
+        if (RefPtr resource = ResourceUtilities::cachedResource(frame.get(), parsedURL)) {
             if (auto textContent = ResourceUtilities::textContentForCachedResource(*resource)) {
                 content = *textContent;
                 success = true;
@@ -871,7 +871,7 @@ void InspectorPageAgent::didClearWindowObjectInWorld(LocalFrame& frame, DOMWrapp
 
 void InspectorPageAgent::evaluateBootstrapScript(LocalFrame& frame, const String& source)
 {
-    protect(frame.script())->evaluateIgnoringException(ScriptSourceCode(source, JSC::SourceTaintedOrigin::Untainted, URL { "web-inspector://bootstrap.js"_str }));
+    protect(frame.script())->evaluateIgnoringException(ScriptSourceCode(source, JSC::SourceTaintedOrigin::Untainted, URL { "web-inspector://bootstrap.js"_s }));
 }
 
 void InspectorPageAgent::didPaint(RenderObject& renderer, const LayoutRect& rect)

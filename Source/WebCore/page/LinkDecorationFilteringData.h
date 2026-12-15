@@ -42,7 +42,7 @@ struct LinkDecorationFilteringData {
     }
 
     LinkDecorationFilteringData(String&& domain, String&& path, String&& linkDecoration)
-        : LinkDecorationFilteringData(RegistrableDomain { URL { WTF::move(domain) } }, WTF::move(path), WTF::move(linkDecoration))
+        : LinkDecorationFilteringData(RegistrableDomain { URL { WTF::move(domain).releaseImpl() } }, WTF::move(path), WTF::move(linkDecoration))
     {
     }
 };

@@ -214,7 +214,7 @@ NSURL *URLWithUserTypedString(NSString *string, NSURL *)
         return nil;
 
     // Let's check whether the URL is bogus.
-    URL url { URL { }, String { mappedString.get() } };
+    URL url { URL { }, mappedString.get() };
     if (!url.createCFURL())
         return nil;
 

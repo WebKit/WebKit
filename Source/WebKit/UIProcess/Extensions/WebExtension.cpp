@@ -538,7 +538,7 @@ URL WebExtension::resourceFileURLForPath(const String& originalPath)
     if (!path.length() || m_resourceBaseURL.isEmpty())
         return { };
 
-    URL result { m_resourceBaseURL, path };
+    URL result { m_resourceBaseURL, path.impl() };
     if (!FileSystem::fileExists(result.fileSystemPath().get()))
         return { };
 
@@ -556,7 +556,7 @@ URL WebExtension::resourceFileURLForPath(const String& originalPath)
 String WebExtension::resourceKeyForPath(const String& originalPath)
 {
     // Read the path as a URL, like resourceFileURLForPath(), so a query or fragment is dropped and percent-encoding is decoded.
-    String path = URL { URL { "file:///"_s }, originalPath }.fileSystemPath();
+    String path = URL { URL { "file:///"_s }, originalPath.impl() }.fileSystemPath();
 
     // A path such as "data:" or "javascript:" has no file system path.
     if (path.isNull())

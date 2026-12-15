@@ -235,7 +235,7 @@ WebExtensionContext::WebExtensionContext(Ref<WebExtension>&& extension)
     : WebExtensionContext()
 {
     m_extension = extension.ptr();
-    m_baseURL = URL { makeString("webkit-extension://"_s, uniqueIdentifier(), '/') };
+    m_baseURL = URL { makeString("webkit-extension://"_s, uniqueIdentifier(), '/').releaseImpl() };
     lazyInitialize(m_delegate, adoptNS([[_WKWebExtensionContextDelegate alloc] initWithWebExtensionContext:*this]));
     lazyInitialize(m_tabDelegateToIdentifierMap, retainPtr([NSMapTable weakToStrongObjectsMapTable]));
 }
@@ -296,7 +296,7 @@ std::expected<bool, RefPtr<API::Error>> WebExtensionContext::load(WebExtensionCo
 
     readStateFromStorage();
 
-    auto lastSeenBaseURL = URL { objectForKey<NSString>(m_state, lastSeenBaseURLStateKey) };
+    auto lastSeenBaseURL = URL { StringImpl::create(objectForKey<NSString>(m_state, lastSeenBaseURLStateKey)) };
     [m_state setObject:createNSString(m_baseURL.string()).get() forKey:lastSeenBaseURLStateKey];
 
     if (RetainPtr displayName = protect(m_extension)->displayName().createNSString())
@@ -472,7 +472,7 @@ bool WebExtensionContext::readLastBaseURLFromState(const String& filePath, URL& 
     auto *state = readStateFromPath(filePath);
 
     if (auto *baseURL = objectForKey<NSString>(state, lastSeenBaseURLStateKey))
-        outLastBaseURL = URL { baseURL };
+        outLastBaseURL = URL { StringImpl::create(baseURL) };
 
     return outLastBaseURL.isValid();
 }
@@ -2397,11 +2397,11 @@ void WebExtensionContext::addItemsToContextMenu(WebPageProxy& page, const Contex
 
     if (!hitTestData.absoluteImageURL.isEmpty()) {
         contextParameters.types.add(WebExtensionMenuItemContextType::Image);
-        contextParameters.sourceURL = URL { hitTestData.absoluteImageURL };
+        contextParameters.sourceURL = URL { hitTestData.absoluteImageURL.impl() };
     }
 
     if (!hitTestData.absoluteMediaURL.isEmpty() && hitTestData.elementType != WebHitTestResultData::ElementType::None) {
-        contextParameters.sourceURL = URL { hitTestData.absoluteMediaURL };
+        contextParameters.sourceURL = URL { hitTestData.absoluteMediaURL.impl() };
 
         switch (hitTestData.elementType) {
         case WebHitTestResultData::ElementType::None:
@@ -2434,7 +2434,7 @@ void WebExtensionContext::addItemsToContextMenu(WebPageProxy& page, const Contex
         contextParameters.types.remove(WebExtensionMenuItemContextType::Selection);
 
         contextParameters.types.add(WebExtensionMenuItemContextType::Link);
-        contextParameters.linkURL = URL { hitTestData.absoluteLinkURL };
+        contextParameters.linkURL = URL { hitTestData.absoluteLinkURL.impl() };
         contextParameters.linkText = hitTestData.linkLabel;
     }
 

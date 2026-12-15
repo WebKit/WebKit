@@ -200,7 +200,7 @@ void DropTarget::accept(GdkDrop* drop, std::optional<WebCore::IntPoint> position
                 auto urlData = span(data);
                 if (urlData.size()) {
                     Vector<String> tokens = String::fromUTF8(urlData).split('\n');
-                    URL url({ }, tokens[0]);
+                    URL url({ }, tokens[0].impl());
                     if (url.isValid())
                         m_selectionData->setURL(url, tokens.size() > 1 ? tokens[1] : String());
                 }
@@ -216,7 +216,7 @@ void DropTarget::accept(GdkDrop* drop, std::optional<WebCore::IntPoint> position
                             continue;
 
                         // If we have file transfers from the portal, ignore file:// URIs.
-                        URL url { line };
+                        URL url { line.impl() };
                         if (transferredFilesFromPortal && url.isValid()) {
                             GUniqueOutPtr<GError> error;
                             GUniquePtr<gchar> filename(g_filename_from_uri(makeUTF8CString(line).legacyCStringPointer(), 0, &error.outPtr()));

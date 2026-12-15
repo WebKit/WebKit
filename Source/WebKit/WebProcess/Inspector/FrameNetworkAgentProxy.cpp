@@ -346,7 +346,7 @@ void FrameNetworkAgentProxy::didFinishLoading(ResourceLoaderIdentifier resourceI
     // that served this load is still alive. The resource is found by URL because this path has no
     // ResourceLoader to ask for it.
     if (auto* resourceData = m_resourcesData->data(resourceID); resourceData && resourceData->receivedNoContent()) {
-        if (RefPtr cachedResource = ResourceUtilities::cachedResource(frame.get(), URL { resourceData->url() })) {
+        if (RefPtr cachedResource = ResourceUtilities::cachedResource(frame.get(), URL { resourceData->url().impl() })) {
             String content;
             bool base64Encoded;
             if (ResourceUtilities::cachedResourceContent(*cachedResource, &content, &base64Encoded))

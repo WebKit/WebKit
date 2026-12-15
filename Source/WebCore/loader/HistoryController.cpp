@@ -1123,7 +1123,7 @@ void HistoryController::pushState(RefPtr<SerializedScriptValue>&& stateObject, c
     if (!canRecordHistoryForFrame(frame))
         return;
 
-    addVisitedLink(*page, URL({ }, urlString));
+    addVisitedLink(*page, URL({ }, urlString.impl()));
     protect(frame->loader().client())->updateGlobalHistory();
 }
 
@@ -1165,7 +1165,7 @@ void HistoryController::replaceState(RefPtr<SerializedScriptValue>&& stateObject
     if (!canRecordHistoryForFrame(frame))
         return;
 
-    addVisitedLink(*page, URL({ }, urlString));
+    addVisitedLink(*page, URL({ }, urlString.impl()));
     protect(frame->loader().client())->updateGlobalHistory();
 }
 

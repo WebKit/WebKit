@@ -837,7 +837,7 @@ void InspectorFrontendHost::didNavigateExtensionTab(const String& extensionID, c
     if (!client)
         return;
     
-    client->didNavigateExtensionTab(extensionID, extensionTabID, URL { newURLString });
+    client->didNavigateExtensionTab(extensionID, extensionTabID, URL { newURLString.impl() });
 }
 
 void InspectorFrontendHost::inspectedPageDidNavigate(const String& newURLString)
@@ -846,7 +846,7 @@ void InspectorFrontendHost::inspectedPageDidNavigate(const String& newURLString)
     if (!client)
         return;
     
-    client->inspectedPageDidNavigate(URL { newURLString });
+    client->inspectedPageDidNavigate(URL { newURLString.impl() });
 }
 
 ExceptionOr<JSC::JSValue> InspectorFrontendHost::evaluateScriptInExtensionTab(HTMLIFrameElement& extensionFrameElement, const String& scriptSource)

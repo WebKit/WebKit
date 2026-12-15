@@ -137,7 +137,7 @@ void LinkLoader::loadLinksFromHeader(const String& headerValue, const URL& baseU
         }
 
         LinkRelAttribute relAttribute(document, header.rel());
-        URL url(baseURL, header.url());
+        URL url(baseURL, header.url().impl());
         // Sanity check to avoid re-entrancy here.
         if (equalIgnoringFragmentIdentifier(url, baseURL))
             continue;
@@ -164,7 +164,7 @@ void LinkLoader::loadCompressionDictionariesFromHeader(const String& headerValue
         if (!relAttribute.isCompressionDictionary)
             continue;
 
-        URL url(baseURL, header.url());
+        URL url(baseURL, header.url().impl());
         // Sanity check to avoid re-entrancy here.
         if (equalIgnoringFragmentIdentifier(url, baseURL))
             continue;
@@ -407,7 +407,7 @@ RefPtr<LinkPreloadResourceClient> LinkLoader::preloadIfNeeded(const LinkLoadPara
     if (type == CachedResource::Type::ImageResource && !params.imageSrcSet.isEmpty()) {
         auto sourceSize = SizesAttributeParser(params.imageSizes, document).effectiveSize();
         auto candidate = bestFitSourceForImageAttributes(document.deviceScaleFactor(), params.href.string(), params.imageSrcSet, sourceSize);
-        url = document.encodingParseURL(URL({ }, candidate.string.toString()).string());
+        url = document.encodingParseURL(URL({ }, candidate.string.toString().impl()).string());
     } else
         url = document.encodingParseURL(params.href.string());
 

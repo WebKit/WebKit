@@ -1384,12 +1384,12 @@ std::pair<URL, DidFilterLinkDecoration> WebPage::applyLinkDecorationFilteringWit
         bool isCrossSiteNavigation = !sourceDomain.isEmpty() && !sourceDomain.matches(url);
         auto consistencyLevel = document->quirks().consistentQueryParameterFilteringLevel(document->url(), url);
         if (isCrossSiteNavigation && consistencyLevel == ConsistentQueryParameterFilteringLevel::High) {
-            auto removedParameters = WTF::removeQueryParameters(sanitizedURL, [](auto&, auto&) {
+            const Vector removedParameters = WTF::removeQueryParameters(sanitizedURL, [](StringImpl*, StringImpl*) {
                 return true;
             });
             if (!removedParameters.isEmpty()) {
                 send(Messages::WebPageProxy::DidApplyLinkDecorationFiltering(url, sanitizedURL));
-                auto removedParametersString = makeStringByJoining(borrow(removedParameters).get(), ", "_s);
+                auto removedParametersString = makeStringByJoining(borrow(removedParameters).get(), ", "_si);
                 WEBPAGE_RELEASE_LOG(ResourceLoadStatistics, "applyLinkDecorationFilteringWithResult: Removed all query parameters after cross-site navigation: %s", removedParametersString);
             }
             return { sanitizedURL, removedParameters.isEmpty() ? DidFilterLinkDecoration::No : DidFilterLinkDecoration::Yes };
@@ -1399,14 +1399,14 @@ std::pair<URL, DidFilterLinkDecoration> WebPage::applyLinkDecorationFilteringWit
     }
 
     bool allowLowEntropyException = !(hasOptedInToLinkDecorationFiltering || needsConsistentQueryParameterFiltering);
-    const Vector removedParameters = WTF::removeQueryParameters(sanitizedURL, [&](auto& key, auto& value) {
+    const Vector removedParameters = WTF::removeQueryParameters(sanitizedURL, [&](StringImpl* key, StringImpl* value) {
         Borrow linkDecorationFilteringData { m_internals->linkDecorationFilteringData };
         auto it = linkDecorationFilteringData->find(key);
         if (it == linkDecorationFilteringData->end())
             return false;
 
         constexpr auto base = 10;
-        if (value.length() == 3 && allowLowEntropyException && WTF::parseInteger<uint8_t>(value, base, WTF::ParseIntegerWhitespacePolicy::Disallow))
+        if (length(value) == 3 && allowLowEntropyException && WTF::parseInteger<uint8_t>(value, base, WTF::ParseIntegerWhitespacePolicy::Disallow))
             return false;
 
         const auto& conditionals = it->value;
@@ -1425,7 +1425,7 @@ std::pair<URL, DidFilterLinkDecoration> WebPage::applyLinkDecorationFilteringWit
     if (trigger != LinkDecorationFilteringTrigger::Unspecified) {
         if (trigger == LinkDecorationFilteringTrigger::Navigation)
             send(Messages::WebPageProxy::DidApplyLinkDecorationFiltering(url, sanitizedURL));
-        auto removedParametersString = makeStringByJoining(removedParameters, ", "_s);
+        auto removedParametersString = makeStringByJoining(removedParameters, ", "_si);
         WEBPAGE_RELEASE_LOG(ResourceLoadStatistics, "applyLinkDecorationFilteringWithResult: Blocked known tracking query parameters: %s", removedParametersString);
     }
 
@@ -1586,7 +1586,7 @@ URL WebPage::adjustedLinkComponentsParametersForAdvancedPrivacyProtections(const
 
     if (url.hasQuery()) {
         // A parameter is hidden if it isn't allowed, or if a query rule names it.
-        WTF::removeQueryParameters(sanitizedURL, [&](auto& key, auto& value) {
+        WTF::removeQueryParameters(sanitizedURL, [&](StringImpl* key, StringImpl* value) {
             if (hasAllowedQueryParameters && !allowedParameters.contains(key))
                 return true;
 

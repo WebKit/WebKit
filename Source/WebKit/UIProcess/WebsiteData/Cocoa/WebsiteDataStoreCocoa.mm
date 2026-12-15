@@ -181,9 +181,9 @@ void WebsiteDataStore::platformSetNetworkParameters(WebsiteDataStoreParameters& 
     }
 
     if (RetainPtr manualPrevalentResource = [defaults stringForKey:@"ITPManualPrevalentResource"]) {
-        URL url { { }, manualPrevalentResource.get() };
+        URL url { { }, StringImpl::create(manualPrevalentResource.get()).get() };
         if (!url.isValid())
-            url = { { }, makeString("http://"_s, manualPrevalentResource.get()) };
+            url = { { }, makeString("http://"_s, manualPrevalentResource.get()).impl() };
         if (url.isValid())
             resourceLoadStatisticsManualPrevalentResource = WebCore::RegistrableDomain { url };
     }
@@ -206,9 +206,9 @@ void WebsiteDataStore::platformSetNetworkParameters(WebsiteDataStoreParameters& 
 #endif
     // FIXME: Remove these once Safari adopts _WKWebsiteDataStoreConfiguration.httpProxy and .httpsProxy.
     if (!httpProxy.isValid() && (isSafari || isMiniBrowser))
-        httpProxy = URL { [defaults stringForKey:WebKit2HTTPProxyDefaultsKey] };
+        httpProxy = URL { StringImpl::create([defaults stringForKey:WebKit2HTTPProxyDefaultsKey]) };
     if (!httpsProxy.isValid() && (isSafari || isMiniBrowser))
-        httpsProxy = URL { [defaults stringForKey:WebKit2HTTPSProxyDefaultsKey] };
+        httpsProxy = URL { StringImpl::create([defaults stringForKey:WebKit2HTTPSProxyDefaultsKey]) };
 
     auto& directories = resolvedDirectories();
 #if HAVE(ALTERNATIVE_SERVICE)
@@ -662,7 +662,7 @@ void WebsiteDataStore::initializeAppBoundDomains(ForceReinitialization forceRein
                     }
                 }
 
-                URL url { data };
+                URL url { StringImpl::create(data) };
                 if (url.protocol().isEmpty())
                     url.setProtocol("https"_s);
                 if (!url.isValid())
@@ -855,7 +855,7 @@ void WebsiteDataStore::initializeManagedDomains(ForceReinitialization forceReini
                 if (managedDomains().size() >= maxManagedDomainCount)
                     break;
 
-                URL url { data };
+                URL url { StringImpl::create(data) };
                 if (url.protocol().isEmpty())
                     url.setProtocol("https"_s);
                 if (!url.isValid())

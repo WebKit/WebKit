@@ -62,7 +62,7 @@ static ProtectionSpace protectionSpaceFromSoupAuthAndURL(SoupAuth* soupAuth, con
     else
         scheme = ProtectionSpace::AuthenticationScheme::Unknown;
 
-    URL authURL({ }, makeString("http://"_s, unsafeSpan(soup_auth_get_authority(soupAuth))));
+    URL authURL({ }, makeString("http://"_s, unsafeSpan(soup_auth_get_authority(soupAuth))).impl());
     auto host = authURL.host();
     auto port = authURL.port();
 

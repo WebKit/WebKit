@@ -80,7 +80,7 @@ namespace WebCore {
 
 ExceptionOr<Ref<WebTransport>> WebTransport::create(ScriptExecutionContext& context, String&& url, WebTransportOptions&& options)
 {
-    URL parsedURL(WTF::move(url));
+    URL parsedURL(WTF::move(url).releaseImpl());
     if (!parsedURL.isValid() || !parsedURL.protocolIs("https"_s) || parsedURL.hasFragmentIdentifier())
         return Exception { ExceptionCode::SyntaxError };
 

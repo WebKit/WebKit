@@ -200,7 +200,7 @@ ExceptionOr<Ref<FetchLaterResult>> WindowOrWorkerGlobalScopeFetch::fetchLater(DO
         auto requestedReferrer = request->referrer();
         URL referrerURL = requestedReferrer.isNull() || requestedReferrer == "about:client"_s
             ? frame->loader().outgoingReferrerURL()
-            : URL { requestedReferrer };
+            : URL { requestedReferrer.impl() };
         auto referrer = SecurityPolicy::generateReferrerHeader(referrerPolicy, resourceRequest.url(), referrerURL, OriginAccessPatternsForWebProcess::singleton());
         if (!referrer.isEmpty())
             resourceRequest.setHTTPReferrer(referrer);

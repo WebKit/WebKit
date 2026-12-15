@@ -131,7 +131,7 @@ URL WorkletGlobalScope::parseURL(const String& url) const
 {
     if (url.isNull())
         return URL();
-    return URL(this->url(), url);
+    return URL(this->url(), url.impl());
 }
 
 void WorkletGlobalScope::logExceptionToConsole(const String& errorMessage, const String& sourceURL, int lineNumber, int columnNumber, RefPtr<ScriptCallStack>&& stack)

@@ -279,7 +279,7 @@ void WorkerOrWorkletScriptController::evaluateInspectorBootstrapScript(const Str
     JSC::VM& vm = this->vm();
     JSC::JSLockHolder lock { vm };
     NakedPtr<JSC::Exception> exception;
-    evaluate(ScriptSourceCode(source, JSC::SourceTaintedOrigin::Untainted, URL { "web-inspector://bootstrap.js"_str }), exception, nullptr, ExceptionVisibility::InspectorOnly);
+    evaluate(ScriptSourceCode(source, JSC::SourceTaintedOrigin::Untainted, URL { "web-inspector://bootstrap.js"_s }), exception, nullptr, ExceptionVisibility::InspectorOnly);
     if (!exception || isExecutionForbidden())
         return;
 

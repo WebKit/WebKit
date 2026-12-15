@@ -744,7 +744,7 @@ std::expected<void, String> SubresourceLoader::checkRedirectionCrossOriginAccess
     if (options().mode == FetchOptions::Mode::Cors) {
         if (newCrossOriginFlag) {
             auto locationString = redirectResponse.httpHeaderField(HTTPHeaderName::Location);
-            String errorMessage = validateCrossOriginRedirectionURL(URL(redirectResponse.url(), locationString));
+            String errorMessage = validateCrossOriginRedirectionURL(URL(redirectResponse.url(), locationString.impl()));
             if (!errorMessage.isNull())
                 return makeUnexpected(WTF::move(errorMessage));
         }
@@ -790,7 +790,7 @@ std::expected<void, String> SubresourceLoader::checkRedirectionCrossOriginAccess
         updateRequestForAccessControl(newRequest, *protect(m_origin), options().storedCredentialsPolicy);
     }
 
-    updateRequestReferrer(newRequest, referrerPolicy(), URL { previousRequest.httpReferrer() }, OriginAccessPatternsForWebProcess::singleton());
+    updateRequestReferrer(newRequest, referrerPolicy(), URL { previousRequest.httpReferrer().impl() }, OriginAccessPatternsForWebProcess::singleton());
 
     FrameLoader::addHTTPOriginIfNeeded(newRequest, m_origin ? protect(m_origin)->toString() : String());
 

@@ -541,7 +541,7 @@ static void tryInterceptNavigation(Ref<API::NavigationAction>&& navigationAction
         request.setExistingHTTPReferrerToOriginString();
         auto referrerString = request.httpReferrer();
         if (!referrerString.isEmpty())
-            referrerURL = URL { referrerString }.createNSURL();
+            referrerURL = URL { referrerString.impl() }.createNSURL();
 
         auto* localCompletionHandler = new WTF::Function<void (bool)>([navigationAction = WTF::move(navigationAction), weakPage = WeakPtr { page }, completionHandler = WTF::move(completionHandler)] (bool success) mutable {
             RELEASE_ASSERT(RunLoop::isMain());
@@ -924,7 +924,7 @@ void NavigationState::NavigationClient::willPerformClientRedirect(WebPageProxy& 
     if (!navigationDelegate)
         return;
 
-    URL url { WTF::move(urlString) };
+    URL url { WTF::move(urlString).releaseImpl() };
 
     [static_cast<id<WKNavigationDelegatePrivate>>(navigationDelegate) _webView:navigationState->webView().get() willPerformClientRedirectToURL:url.createNSURL().get() delay:delay];
 }
@@ -942,8 +942,8 @@ void NavigationState::NavigationClient::didPerformClientRedirect(WebPageProxy& p
     if (!navigationDelegate)
         return;
 
-    URL sourceURL { sourceURLString };
-    URL destinationURL { destinationURLString };
+    URL sourceURL { sourceURLString.impl() };
+    URL destinationURL { destinationURLString.impl() };
 
     [static_cast<id<WKNavigationDelegatePrivate>>(navigationDelegate) _webView:navigationState->webView().get() didPerformClientRedirectFromURL:sourceURL.createNSURL().get() toURL:destinationURL.createNSURL().get()];
 }

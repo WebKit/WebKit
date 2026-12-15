@@ -69,13 +69,13 @@ public:
     Iterator createIterator(ScriptExecutionContext*) { return Iterator { *this }; }
 
 private:
-    const Vector<KeyValuePair<String, String>>& pairs() const LIFETIME_BOUND { return m_pairs; }
+    const Vector<KeyValuePair<RefPtr<StringImpl>, RefPtr<StringImpl>>>& pairs() const LIFETIME_BOUND { return m_pairs; }
     URLSearchParams(const String&, DOMURL*);
     URLSearchParams(const Vector<KeyValuePair<String, String>>&);
     void updateURL();
 
     WeakPtr<DOMURL> m_associatedURL;
-    using PairType = KeyValuePair<String, String>;
+    using PairType = KeyValuePair<RefPtr<StringImpl>, RefPtr<StringImpl>>;
     Vector<PairType> m_pairs;
 };
 

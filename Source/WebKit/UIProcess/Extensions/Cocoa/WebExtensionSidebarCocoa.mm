@@ -543,7 +543,7 @@ void WebExtensionSidebar::reloadWebView()
     if (!context)
         return;
 
-    auto url = URL { context->baseURL(), sidebarPath() };
+    auto url = URL { context->baseURL(), sidebarPath().impl() };
     [m_webView loadRequest:[NSURLRequest requestWithURL:url.createNSURL().get()]];
 }
 

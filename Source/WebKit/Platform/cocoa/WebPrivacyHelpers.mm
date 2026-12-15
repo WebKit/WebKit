@@ -168,7 +168,7 @@ void LinkDecorationFilteringController::updateList(CompletionHandler<void()>&& c
         else {
             RetainPtr rules = [data rules];
             for (WPLinkFilteringRule *rule : rules.get()) {
-                auto domain = WebCore::RegistrableDomain { URL { makeString("http://"_s, String { rule.domain }) } };
+                auto domain = WebCore::RegistrableDomain { URL { makeString("http://"_s, String { rule.domain }).releaseImpl() } };
                 result.append(WebCore::LinkDecorationFilteringData { WTF::move(domain), [rule respondsToSelector:@selector(path)] ? rule.path : @"", rule.queryParameter });
             }
             setCachedListData(WTF::move(result));
@@ -236,7 +236,7 @@ Vector<WebCore::DocumentURLMutationData> parseDocumentURLMutationData(StringView
         if (isExplicitlyEmpty(domain))
             return "empty domain."_s;
         if (!domain.isEmpty()) {
-            WebCore::RegistrableDomain registrableDomain { URL { makeString("http://"_s, domain) } };
+            WebCore::RegistrableDomain registrableDomain { URL { makeString("http://"_s, domain).releaseImpl() } };
             if (registrableDomain.isEmpty())
                 return "invalid domain."_s;
             constraints.domain = WTF::move(registrableDomain);
@@ -400,7 +400,7 @@ void AllowedLinkDecorationFilteringController::updateList(CompletionHandler<void
             Vector<WebCore::LinkDecorationFilteringData> result;
             RetainPtr rules = [data rules];
             for (WPLinkFilteringRule *rule : rules.get()) {
-                auto domain = WebCore::RegistrableDomain { URL { makeString("http://"_s, String { rule.domain }) } };
+                auto domain = WebCore::RegistrableDomain { URL { makeString("http://"_s, String { rule.domain }).releaseImpl() } };
                 result.append(WebCore::LinkDecorationFilteringData { WTF::move(domain), { }, rule.queryParameter });
             }
             setCachedListData(WTF::move(result));
@@ -440,7 +440,7 @@ static Vector<URL> quirkPagesArrayToVector(NSArray<NSString *> *triggerPages)
     Vector<URL> triggers;
     for (NSString *page : triggerPages) {
         if (![page isEqualToString:@"*"])
-            triggers.append(URL { page });
+            triggers.append(URL { StringImpl::create(page) });
     }
     return triggers;
 }
@@ -1113,7 +1113,7 @@ void configureForAdvancedPrivacyProtections(NSURLSession *session)
         }
 
         if (auto host = hostname(endpoint)) {
-            auto domain = WebCore::RegistrableDomain { URL { makeString("http://"_s, String::fromLatin1(*host)) } };
+            auto domain = WebCore::RegistrableDomain { URL { makeString("http://"_s, String::fromLatin1(*host)).releaseImpl() } };
             TrackerDomainLookupInfo::find(domain.string(), [&](auto& info) {
                 lastOwner.get() = info.owner();
                 *owner = lastOwner.get().legacyCStringPointer();
@@ -1134,7 +1134,7 @@ bool isKnownTrackerAddressOrDomain(StringView host)
             return true;
     }
 
-    auto domain = WebCore::RegistrableDomain { URL { makeString("http://"_s, host) } };
+    auto domain = WebCore::RegistrableDomain { URL { makeString("http://"_s, host).releaseImpl() } };
     return TrackerDomainLookupInfo::contains(domain.string());
 }
 

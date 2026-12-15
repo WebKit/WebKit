@@ -90,7 +90,7 @@ void JSAPIGlobalObject::reportUncaughtExceptionAtEventLoop(JSGlobalObject* globa
 
 static std::expected<URL, String> computeValidImportSpecifier(const URL& base, const String& specifier)
 {
-    URL absoluteURL(specifier);
+    URL absoluteURL(specifier.impl());
     if (absoluteURL.isValid())
         return absoluteURL;
 
@@ -98,7 +98,7 @@ static std::expected<URL, String> computeValidImportSpecifier(const URL& base, c
         return makeUnexpected(makeString("Module specifier: "_s, specifier, " does not start with \"/\", \"./\", or \"../\". Referenced from: "_s, protect(base.string())));
 
     if (specifier.startsWith('/')) {
-        absoluteURL = URL(URL("file://"_s), specifier);
+        absoluteURL = URL(URL("file://"_s), specifier.impl());
         if (absoluteURL.isValid())
             return absoluteURL;
     }
@@ -109,7 +109,7 @@ static std::expected<URL, String> computeValidImportSpecifier(const URL& base, c
     if (!base.isValid())
         return makeUnexpected(makeString("Referrering script's url is not valid: "_s, protect(base.string())));
 
-    absoluteURL = URL(base, specifier);
+    absoluteURL = URL(base, specifier.impl());
     if (absoluteURL.isValid())
         return absoluteURL;
     return makeUnexpected(makeString("Could not form valid URL from identifier and base. Tried:"_s, protect(absoluteURL.string())));
@@ -130,7 +130,7 @@ Identifier JSAPIGlobalObject::moduleLoaderResolve(JSGlobalObject* globalObject, 
         RETURN_IF_EXCEPTION(scope, { });
         // It can be invalid URL because dynamic-import will be resolved with caller's source origin (this becomes referrer), and it can be non valid URL.
         // But this is handled well in computeValidImportSpecifier.
-        base = URL { { }, value };
+        base = URL { { }, value.impl() };
     }
 
     auto result = computeValidImportSpecifier(base, name);

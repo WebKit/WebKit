@@ -432,7 +432,7 @@ URL WebExtensionStorageSQLiteStore::databaseURL()
 
     ASSERT(!directory().isEmpty());
 
-    return URL(URL { makeString(directory().string(), "/"_s) }, databaseName);
+    return URL(URL { makeString(directory().string(), "/"_s).releaseImpl() }, databaseName.impl());
 }
 
 #endif // ENABLE(WK_WEB_EXTENSIONS)

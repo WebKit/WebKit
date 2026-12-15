@@ -113,7 +113,7 @@ static xmlDocPtr docLoaderFunc(const xmlChar* uri,
     case XSLT_LOAD_DOCUMENT: {
         xsltTransformContextPtr context = (xsltTransformContextPtr)ctxt;
         xmlChar* base = xmlNodeGetBase(context->document->doc, context->node);
-        URL url(URL({ }, String::fromLatin1(byteCast<char>(base))), String::fromLatin1(byteCast<char>(uri)));
+        URL url(URL({ }, String::fromLatin1(byteCast<char>(base)).releaseImpl()), String::fromLatin1(byteCast<char>(uri)).releaseImpl());
         xmlFree(base);
         ResourceError error;
         ResourceResponse response;

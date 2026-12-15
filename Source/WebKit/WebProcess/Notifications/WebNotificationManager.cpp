@@ -161,7 +161,7 @@ NotificationClient::Permission WebNotificationManager::policyForOrigin(const Str
 #if ENABLE(WEB_PUSH_NOTIFICATIONS) && ENABLE(NOTIFICATIONS)
     if (DeprecatedGlobalSettings::builtInNotificationsEnabled()) {
         Ref connection = WebProcess::singleton().ensureNetworkProcessConnection().connection();
-        auto origin = SecurityOriginData::fromURL(URL { originString });
+        auto origin = SecurityOriginData::fromURL(URL { originString.impl() });
         auto result = connection->sendSync(Messages::NotificationManagerMessageHandler::GetPermissionStateSync(WTF::move(origin)), WebProcess::singleton().sessionID().toUInt64());
         if (!result.succeeded())
             RELEASE_LOG_ERROR(Notifications, "Could not look up notification permission for origin %" SENSITIVE_LOG_STRING": %u", originString, static_cast<unsigned>(result.error()));
@@ -240,7 +240,7 @@ void WebNotificationManager::cancel(NotificationData&& notification, WebPage* pa
     auto identifier = notification.notificationID;
     ASSERT(notification.isPersistent() || m_nonPersistentNotificationsContexts.contains(identifier));
 
-    auto origin = WebCore::SecurityOriginData::fromURL(URL { notification.originString });
+    auto origin = WebCore::SecurityOriginData::fromURL(URL { notification.originString.impl() });
     if (!sendNotificationMessage(Messages::NotificationManagerMessageHandler::CancelNotification(WTF::move(origin), identifier), page))
         return;
 #else

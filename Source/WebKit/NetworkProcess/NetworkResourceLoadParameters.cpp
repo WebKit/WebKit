@@ -71,7 +71,7 @@ SecurityOriginData NetworkResourceLoadParameters::topOriginForServiceWorkers(con
 {
     if (isMainFrameNavigation) {
         auto& requestURL = request.url();
-        auto url = requestURL.protocolIsBlob() ? URL { requestURL.path().toString() } : requestURL;
+        auto url = requestURL.protocolIsBlob() ? URL { requestURL.path().toString().impl() } : requestURL;
         return SecurityOriginData::fromURLWithoutStrictOpaqueness(url);
     }
 

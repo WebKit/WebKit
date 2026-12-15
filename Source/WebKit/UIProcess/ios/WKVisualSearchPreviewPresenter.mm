@@ -131,7 +131,7 @@
         if (_visualSearchPreviewImageURL)
             [previewOptions setObject:_visualSearchPreviewImageURL.get() forKey:@"imageURL"];
         RefPtr page = [_contentView.get() page];
-        if (auto pageURL = page ? URL { page->currentURL() } : URL { }; !pageURL.isEmpty())
+        if (auto pageURL = page ? URL { page->currentURL().impl() } : URL { }; !pageURL.isEmpty())
             [previewOptions setObject:pageURL.createNSURL().get() forKey:@"pageURL"];
         if ([previewOptions count])
             [item setPreviewOptions:previewOptions.get()];

@@ -267,7 +267,7 @@ static bool validateBytecodeCachePath(NSURL* cachePath, NSError** error)
 
     TextPosition startPosition { };
     String filename = String { [[self sourceURL] absoluteString] };
-    URL url = URL({ }, filename);
+    URL url = URL({ }, filename.impl());
     auto type = m_type == kJSScriptTypeModule ? JSC::SourceProviderSourceType::Module : JSC::SourceProviderSourceType::Program;
     JSC::SourceOrigin origin(url);
     Ref<JSScriptSourceProvider> sourceProvider = JSScriptSourceProvider::create(self, origin, WTF::move(filename), String(), JSC::SourceTaintedOrigin::Untainted, startPosition, type);

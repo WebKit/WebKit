@@ -82,7 +82,7 @@ void ResourceLoader::loadGResource()
             return;
 
         auto* task = G_TASK(result);
-        URL url({ }, String::fromUTF8(static_cast<const char*>(g_task_get_task_data(task))));
+        URL url({ }, String::fromUTF8(static_cast<const char*>(g_task_get_task_data(task))).impl());
 
         GUniqueOutPtr<GError> error;
         GRefPtr<GBytes> bytes = adoptGRef(static_cast<GBytes*>(g_task_propagate_pointer(task, &error.outPtr())));
@@ -113,7 +113,7 @@ void ResourceLoader::loadGResource()
     g_task_set_priority(task.get(), RunLoopSourcePriority::AsyncIONetwork);
     g_task_set_task_data(task.get(), gStrdup(makeUTF8CString(m_request.url().string())), g_free);
     g_task_run_in_thread(task.get(), [](GTask* task, gpointer, gpointer taskData, GCancellable*) {
-        URL url({ }, String::fromUTF8(static_cast<const char*>(taskData)));
+        URL url({ }, String::fromUTF8(static_cast<const char*>(taskData)).impl());
         GError* error = nullptr;
         GBytes* bytes = g_resources_lookup_data(url.protocolIs("webkit-pdfjs-viewer"_s) ? makeUTF8CString(makeString("/org/webkit/pdfjs"_s, url.path())).legacyCStringPointer() : makeUTF8CString(url.path()).legacyCStringPointer(),
             G_RESOURCE_LOOKUP_FLAGS_NONE, &error);

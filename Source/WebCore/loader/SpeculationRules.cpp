@@ -225,7 +225,7 @@ static std::optional<SpeculationRules::Rule> parseSingleRule(const JSON::Object&
             if (urlValue->type() != JSON::Value::Type::String)
                 return std::nullopt;
             String urlString = urlValue->asString();
-            URL parsedURL(currentBaseURL, urlString);
+            URL parsedURL(currentBaseURL, urlString.impl());
             if (parsedURL.isValid() && (parsedURL.protocolIs("http"_s) || parsedURL.protocolIs("https"_s)))
                 rule.urls.append(parsedURL);
         }

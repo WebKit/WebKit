@@ -125,7 +125,7 @@ Vector<Ref<API::Error>> WebExtensionContext::errors()
 
 void WebExtensionContext::didEncounterScriptError(const String& message, const String& sourceURL, uint32_t lineNumber, uint32_t columnNumber, WebExtensionContentWorldType)
 {
-    auto path = sourceURL.isEmpty() ? String() : URL(sourceURL).path().toString();
+    auto path = sourceURL.isEmpty() ? String() : URL(sourceURL.impl()).path().toString();
     if (path.startsWith('/'))
         path = path.substring(1);
     auto location = !path.isEmpty() ? (columnNumber ? makeString(path, ':', lineNumber, ':', columnNumber) : makeString(path, ':', lineNumber)) : String();
@@ -163,7 +163,7 @@ bool WebExtensionContext::isURLForThisExtension(const URL& url) const
 
 bool WebExtensionContext::hasResource(const String& path) const
 {
-    URL url { baseURL(), path };
+    URL url { baseURL(), path.impl() };
     if (!isURLForThisExtension(url))
         return false;
 
@@ -256,7 +256,7 @@ URL WebExtensionContext::optionsPageURL() const
     RefPtr extension = m_extension;
     if (!extension->hasOptionsPage())
         return { };
-    return { m_baseURL, extension->optionsPagePath() };
+    return { m_baseURL, extension->optionsPagePath().impl() };
 }
 
 URL WebExtensionContext::overrideNewTabPageURL() const
@@ -264,7 +264,7 @@ URL WebExtensionContext::overrideNewTabPageURL() const
     RefPtr extension = m_extension;
     if (!extension->hasOverrideNewTabPage())
         return { };
-    return { m_baseURL, extension->overrideNewTabPagePath() };
+    return { m_baseURL, extension->overrideNewTabPagePath().impl() };
 }
 
 void WebExtensionContext::setHasAccessToPrivateData(bool hasAccess)
@@ -1459,7 +1459,7 @@ void WebExtensionContext::addInjectedContent(const InjectedContentVector& inject
 
             auto scriptString = scriptStringResult.value();
 
-            Ref userScript = API::UserScript::create(WebCore::UserScript { WTF::move(scriptString), URL { m_baseURL, scriptPath }, Vector { includeMatchPatterns }, Vector { excludeMatchPatterns }, injectionTime, injectedFrames, matchParentFrame }, executionWorld, page.get());
+            Ref userScript = API::UserScript::create(WebCore::UserScript { WTF::move(scriptString), URL { m_baseURL, scriptPath.impl() }, Vector { includeMatchPatterns }, Vector { excludeMatchPatterns }, injectionTime, injectedFrames, matchParentFrame }, executionWorld, page.get());
             originInjectedScripts.append(userScript);
 
             // Content for an activeTab grant is tagged with the page ID, so WebCore injects it only into that page even if the controller is shared.
@@ -1497,7 +1497,7 @@ void WebExtensionContext::addInjectedContent(const InjectedContentVector& inject
             // A style sheet for an activeTab grant belongs to one page, and has to be reapplied to that page's later documents, like after a reload.
             bool persistsAcrossDocuments = !!page;
 
-            Ref userStyleSheet = API::UserStyleSheet::create(WebCore::UserStyleSheet { WTF::move(styleSheetString), URL { m_baseURL, styleSheetPath }, Vector { includeMatchPatterns }, Vector { excludeMatchPatterns }, injectedFrames, matchParentFrame, styleLevel, std::nullopt, persistsAcrossDocuments }, executionWorld, page.get());
+            Ref userStyleSheet = API::UserStyleSheet::create(WebCore::UserStyleSheet { WTF::move(styleSheetString), URL { m_baseURL, styleSheetPath.impl() }, Vector { includeMatchPatterns }, Vector { excludeMatchPatterns }, injectedFrames, matchParentFrame, styleLevel, std::nullopt, persistsAcrossDocuments }, executionWorld, page.get());
             originInjectedStyleSheets.append(userStyleSheet);
 
             if (page)
@@ -1686,7 +1686,7 @@ void WebExtensionContext::removeInjectedContent(WebUserContentControllerProxy& u
 void WebExtensionContext::handleContentRuleListMatchedRule(WebExtensionTab& tab, WebCore::ContentRuleListMatchedRule& matchedRule)
 {
     // FIXME: <158147119> Figure out the permissions story for onRuleMatchedDebug
-    if (!(hasPermission(WebExtensionPermission::declarativeNetRequestFeedback()) && hasPermission(WebExtensionPermission::declarativeNetRequest()) && hasPermission(URL { matchedRule.request.url }, &tab)))
+    if (!(hasPermission(WebExtensionPermission::declarativeNetRequestFeedback()) && hasPermission(WebExtensionPermission::declarativeNetRequest()) && hasPermission(URL { matchedRule.request.url.impl() }, &tab)))
         return;
 
     wakeUpBackgroundContentIfNecessaryToFireEvents({ WebExtensionEventListenerType::DeclarativeNetRequestOnRuleMatchedDebug }, [=, this, protectedThis = Ref { *this }] {
@@ -1903,7 +1903,7 @@ URL WebExtensionContext::backgroundContentURL()
     RefPtr extension = m_extension;
     if (!extension->hasBackgroundContent())
         return { };
-    return { m_baseURL, extension->backgroundContentPath() };
+    return { m_baseURL, extension->backgroundContentPath().impl() };
 }
 
 void WebExtensionContext::loadBackgroundContent(CompletionHandler<void(RefPtr<API::Error>)>&& completionHandler)
@@ -2053,7 +2053,7 @@ URL WebExtensionContext::inspectorBackgroundPageURL() const
     RefPtr extension = m_extension;
     if (!extension->hasInspectorBackgroundPage())
         return { };
-    return { m_baseURL, extension->inspectorBackgroundPagePath() };
+    return { m_baseURL, extension->inspectorBackgroundPagePath().impl() };
 }
 
 RefPtr<WebInspectorUIProxy> WebExtensionContext::inspector(const API::InspectorExtension& inspectorExtension) const

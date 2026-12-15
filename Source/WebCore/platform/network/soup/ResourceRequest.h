@@ -45,7 +45,7 @@ using ResourceRequestData = Variant<ResourceRequestBase::RequestData, ResourceRe
 class ResourceRequest : public ResourceRequestBase {
 public:
     explicit ResourceRequest(String&& url)
-        : ResourceRequestBase(URL({ }, WTF::move(url)), ResourceRequestCachePolicy::UseProtocolCachePolicy)
+        : ResourceRequestBase(URL({ }, url.impl()), ResourceRequestCachePolicy::UseProtocolCachePolicy)
     {
     }
 

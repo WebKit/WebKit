@@ -69,7 +69,7 @@ static inline URL toURL(const WebCore::Cookie& cookie)
     if (domain.contains(':'))
         domain = makeString('[', domain, ']');
 
-    return URL { makeString(cookie.secure ? "https"_s : "http"_s, "://"_s, domain, cookie.path) };
+    return URL { makeString(cookie.secure ? "https"_s : "http"_s, "://"_s, domain, cookie.path).releaseImpl() };
 }
 
 bool WebExtensionContext::isCookiesMessageAllowed(IPC::Decoder& message)

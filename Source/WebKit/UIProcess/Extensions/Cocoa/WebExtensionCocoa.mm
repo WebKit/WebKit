@@ -228,7 +228,7 @@ std::expected<Ref<API::Data>, RefPtr<API::Error>> WebExtension::resourceDataForP
 
     if (allowInlineResourceURLs == AllowInlineResourceURLs::Yes) {
         if ([cocoaPath hasPrefix:@"data:"]) {
-            if (auto decodedURL = WebCore::DataURLDecoder::decode(URL { path }))
+            if (auto decodedURL = WebCore::DataURLDecoder::decode(URL { path.impl() }))
                 return API::Data::create(decodedURL.value().data);
 
             ASSERT([cocoaPath isEqualToString:@"data:"]);

@@ -61,14 +61,14 @@ void URL::invalidate()
     m_queryEnd = 0;
 }
 
-URL::URL(const URL& base, const String& relative, const URLTextEncoding* encoding)
+URL::URL(const URL& base, StringImpl* relative, const URLTextEncoding* encoding)
 {
-    *this = URLParser(relative.impl(), base, encoding).result();
+    *this = URLParser(relative, base, encoding).result();
 }
 
-URL::URL(String&& absoluteURL, const URLTextEncoding* encoding)
+URL::URL(RefPtr<StringImpl>&& absoluteURL, const URLTextEncoding* encoding)
 {
-    *this = URLParser(WTF::move(absoluteURL).releaseImpl(), URL(), encoding).result();
+    *this = URLParser(WTF::move(absoluteURL), URL(), encoding).result();
 }
 
 NODELETE static bool shouldTrimFromURL(char16_t character)
@@ -948,7 +948,7 @@ RefPtr<StringImpl> URL::strippedForUseAsReport() const
 
 bool isValidJavaScriptURL(StringView string)
 {
-    return URL(string.toStringWithoutCopying()).protocolIsJavaScript();
+    return URL(string.toStringWithoutCopying().releaseImpl()).protocolIsJavaScript();
 }
 
 bool protocolIsInHTTPFamily(StringView url)
@@ -964,17 +964,15 @@ bool protocolIsInHTTPFamily(StringView url)
 }
 
 
-static StaticStringImpl aboutBlankString { "about:blank" };
 SUPPRESS_NODELETE const URL& aboutBlankURL()
 {
-    static NeverDestroyed<URL> staticBlankURL { &aboutBlankString };
+    static NeverDestroyed<URL> staticBlankURL { "about:blank"_si };
     return staticBlankURL;
 }
 
-static StaticStringImpl aboutSrcDocString { "about:srcdoc" };
 SUPPRESS_NODELETE const URL& aboutSrcDocURL()
 {
-    static NeverDestroyed<URL> staticSrcDocURL { &aboutSrcDocString };
+    static NeverDestroyed<URL> staticSrcDocURL { "about:srcdoc"_si };
     return staticSrcDocURL;
 }
 
@@ -1120,7 +1118,7 @@ RefPtr<StringImpl> URL::stringCenterEllipsizedToLength(unsigned length) const
 
 URL URL::fakeURLWithRelativePart(StringView relativePart)
 {
-    return URL(makeString("webkit-fake-url://"_s, UUID::createVersion4(), '/', relativePart));
+    return URL(makeString("webkit-fake-url://"_s, UUID::createVersion4(), '/', relativePart).releaseImpl());
 }
 
 URL URL::fileURLWithFileSystemPath(StringView path)
@@ -1129,7 +1127,7 @@ URL URL::fileURLWithFileSystemPath(StringView path)
         "file://"_s,
         path.startsWith('/') ? ""_s : "/"_s,
         escapePathWithoutCopying(path)
-    ));
+    ).releaseImpl());
 }
 
 StringView URL::queryWithLeadingQuestionMark() const LIFETIME_BOUND
@@ -1251,12 +1249,12 @@ bool URL::hostIsIPAddress(StringView host)
 
 #endif
 
-Vector<KeyValuePair<String, String>> queryParameters(const URL& url)
+Vector<KeyValuePair<RefPtr<StringImpl>, RefPtr<StringImpl>>> queryParameters(const URL& url)
 {
     return URLParser::parseURLEncodedForm(url.query());
 }
 
-Vector<KeyValuePair<String, String>> differingQueryParameters(const URL& firstURL, const URL& secondURL)
+Vector<KeyValuePair<RefPtr<StringImpl>, RefPtr<StringImpl>>> differingQueryParameters(const URL& firstURL, const URL& secondURL)
 {
     auto firstQueryParameters = URLParser::parseURLEncodedForm(firstURL.query());
     auto secondQueryParameters = URLParser::parseURLEncodedForm(secondURL.query());
@@ -1267,13 +1265,13 @@ Vector<KeyValuePair<String, String>> differingQueryParameters(const URL& firstUR
     if (secondQueryParameters.isEmpty())
         return firstQueryParameters;
     
-    auto compare = [] (const KeyValuePair<String, String>& a, const KeyValuePair<String, String>& b) {
+    auto compare = [](const KeyValuePair<RefPtr<StringImpl>, RefPtr<StringImpl>>& a, const KeyValuePair<RefPtr<StringImpl>, RefPtr<StringImpl>>& b) {
         if (auto result = codePointCompare(a.key, b.key); is_neq(result))
             return result;
         return codePointCompare(a.value, b.value);
         
     };
-    auto comparesLessThan = [compare] (const KeyValuePair<String, String>& a, const KeyValuePair<String, String>& b) {
+    auto comparesLessThan = [compare](const KeyValuePair<RefPtr<StringImpl>, RefPtr<StringImpl>>& a, const KeyValuePair<RefPtr<StringImpl>, RefPtr<StringImpl>>& b) {
         return compare(a, b) < 0;
     };
     
@@ -1283,7 +1281,7 @@ Vector<KeyValuePair<String, String>> differingQueryParameters(const URL& firstUR
     size_t totalSecondQueryParameters = secondQueryParameters.size();
     size_t indexInFirstQueryParameters = 0;
     size_t indexInSecondQueryParameters = 0;
-    Vector<KeyValuePair<String, String>> differingQueryParameters;
+    Vector<KeyValuePair<RefPtr<StringImpl>, RefPtr<StringImpl>>> differingQueryParameters;
     while (indexInFirstQueryParameters < totalFirstQueryParameters && indexInSecondQueryParameters < totalSecondQueryParameters) {
         auto comparison = compare(firstQueryParameters[indexInFirstQueryParameters], secondQueryParameters[indexInSecondQueryParameters]);
         if (is_lt(comparison)) {
@@ -1324,22 +1322,22 @@ bool isEqualIgnoringQueryAndFragments(const URL& a, const URL& b)
     return substringIgnoringQueryAndFragments(a) == substringIgnoringQueryAndFragments(b);
 }
 
-Vector<String> removeQueryParameters(URL& url, const HashSet<String>& keysToRemove)
+Vector<RefPtr<StringImpl>> removeQueryParameters(URL& url, const HashSet<RefPtr<StringImpl>>& keysToRemove)
 {
     if (keysToRemove.isEmpty())
         return { };
 
-    return removeQueryParameters(url, [&](auto& key, auto&) {
+    return removeQueryParameters(url, [&](StringImpl* key, StringImpl*) {
         return keysToRemove.contains(key);
     });
 }
 
-Vector<String> removeQueryParameters(URL& url, NOESCAPE const Function<bool(const String&, const String&)>& shouldRemove)
+Vector<RefPtr<StringImpl>> removeQueryParameters(URL& url, NOESCAPE const Function<bool(StringImpl*, StringImpl*)>& shouldRemove)
 {
     if (!url.hasQuery())
         return { };
 
-    Vector<String> removedParameters;
+    Vector<RefPtr<StringImpl>> removedParameters;
     StringBuilder queryWithoutRemovalKeys;
     for (auto bytes : url.query().split('&')) {
         auto nameAndValue = URLParser::parseQueryNameAndValue(bytes);
@@ -1347,7 +1345,7 @@ Vector<String> removeQueryParameters(URL& url, NOESCAPE const Function<bool(cons
             continue;
 
         auto& key = nameAndValue->key;
-        if (key.isEmpty())
+        if (isEmpty(key))
             continue;
 
         if (shouldRemove(key, nameAndValue->value)) {

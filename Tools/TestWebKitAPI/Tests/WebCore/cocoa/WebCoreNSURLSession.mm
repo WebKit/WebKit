@@ -287,7 +287,7 @@ TEST_F(WebCoreNSURLSessionTest, RangeResponseDeliversLastByteAtChunkBoundary)
         TestWebKitAPI::Util::spinRunLoop();
 
     RefPtr resource = rangeLoader->lastResource;
-    URL url { "https://example.com/test-range.mp4"_str };
+    URL url { "https://example.com/test-range.mp4"_s };
     ResourceResponse response(URL { url }, "video/mp4"_s, totalLength, String { });
     response.setHTTPStatusCode(200);
 

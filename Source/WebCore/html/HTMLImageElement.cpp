@@ -786,7 +786,7 @@ String HTMLImageElement::completeURLsInAttributeValue(const URL& base, const Att
             for (const auto& candidate : imageCandidates) {
                 auto urlString = candidate.string.toString();
                 Ref document = this->document();
-                auto completeURL = base.isNull() ? document->encodingParseURL(urlString) : URL(base, urlString);
+                auto completeURL = base.isNull() ? document->encodingParseURL(urlString) : URL(base, urlString.impl());
                 if (document->shouldMaskURLForBindings(completeURL)) {
                     needsToResolveURLs = true;
                     break;
@@ -904,7 +904,7 @@ void HTMLImageElement::addCandidateSubresourceURLs(OrderedHashSet<URL>& urls) co
 {
     auto src = attributeWithoutSynchronization(srcAttr);
     if (!src.isEmpty()) {
-        URL url { resolveURLStringIfNeeded(src) };
+        URL url { resolveURLStringIfNeeded(src).impl() };
         if (!url.isNull())
             urls.add(url);
     }

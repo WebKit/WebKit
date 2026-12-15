@@ -47,7 +47,7 @@ bool WebContentReader::readFilePath(const String& path, PresentationSize, const 
     if (path.isEmpty() || !frame().document())
         return false;
 
-    auto markup = urlToMarkup(URL({ }, path), path);
+    auto markup = urlToMarkup(URL({ }, path.impl()), path);
     addFragment(createFragmentFromMarkup(*protect(frame().document()), markup, "file://"_s, { }));
 
     return true;

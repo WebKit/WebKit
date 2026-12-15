@@ -126,7 +126,7 @@ void Pasteboard::writeString(const String& type, const String& data)
     switch (selectionDataTypeFromHTMLClipboardType(type)) {
     case ClipboardDataTypeURIList:
     case ClipboardDataTypeURL:
-        if (URL { data }.protocolIsFile())
+        if (URL { data.impl() }.protocolIsFile())
             break;
         m_selectionData->setURIList(data);
         break;
@@ -520,7 +520,7 @@ void Pasteboard::writeCustomData(const Vector<PasteboardCustomData>& data, Paste
 
     auto sanitizedData = data;
     for (auto& customData : sanitizedData) {
-        if (URL { customData.readString("text/uri-list"_s) }.protocolIsFile())
+        if (URL { customData.readString("text/uri-list"_s).releaseImpl() }.protocolIsFile())
             customData.clear("text/uri-list"_s);
     }
 

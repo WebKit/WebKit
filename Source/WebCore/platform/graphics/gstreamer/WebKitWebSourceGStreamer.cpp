@@ -626,7 +626,7 @@ static void webKitWebSrcMakeRequest(WebKitWebSrc* src, DataMutexLocker<WebKitWeb
     ASSERT(members->requestedPosition != members->stopPosition);
 
     GST_DEBUG_OBJECT(src, "Posting task to request R%u %s requestedPosition=%" G_GUINT64_FORMAT " stopPosition=%" G_GUINT64_FORMAT, members->requestNumber, priv->originalURI, members->requestedPosition, members->stopPosition);
-    URL url { String(priv->originalURI.span()) };
+    URL url { String(priv->originalURI.span()).releaseImpl() };
 
     ResourceRequest request(WTF::move(url));
     request.setAllowCookies(true);
@@ -910,7 +910,7 @@ const gchar* const* webKitWebSrcGetProtocols(GType)
 
 static URL convertPlaybinURI(String&& uriString)
 {
-    return URL { WTF::move(uriString) };
+    return URL { WTF::move(uriString).releaseImpl() };
 }
 
 static gchar* webKitWebSrcGetUri(GstURIHandler* handler)

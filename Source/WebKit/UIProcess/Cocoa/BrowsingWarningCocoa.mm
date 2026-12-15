@@ -110,12 +110,12 @@ static void addLinkAndReplace(NSMutableAttributedString *string, NSString *toRep
 
 static RetainPtr<NSURL> reportAnErrorURL(const URL& url, SSBServiceLookupResult *result)
 {
-    return URL({ }, makeString(reportAnErrorBase(result), "&url="_s, encodeWithURLEscapeSequences(protect(url.string())), "&hl="_s, defaultLanguage())).createNSURL();
+    return URL({ }, makeString(reportAnErrorBase(result), "&url="_s, encodeWithURLEscapeSequences(protect(url.string())), "&hl="_s, defaultLanguage()).releaseImpl()).createNSURL();
 }
 
 static RetainPtr<NSURL> malwareDetailsURL(const URL& url, SSBServiceLookupResult *result)
 {
-    return URL({ }, makeString(malwareDetailsBase(result), "&site="_s, url.host(), "&hl="_s, defaultLanguage())).createNSURL();
+    return URL({ }, makeString(malwareDetailsBase(result), "&site="_s, url.host(), "&hl="_s, defaultLanguage()).releaseImpl()).createNSURL();
 }
 
 static NSString *browsingWarningTitleText(SSBServiceLookupResult *result)

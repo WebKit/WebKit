@@ -89,10 +89,10 @@ Ref<DeprecatedCSSOMValue> DeprecatedCSSOMValueCreation<URL>::operator()(CSSValue
 static URL completeURL(const WTF::String& string, const WTF::URL& baseURL)
 {
     if (string.isEmpty() || string.startsWith('#'))
-        return URL { .specified = string, .resolved = WTF::URL { string }, .modifiers = { } };
+        return URL { .specified = string, .resolved = WTF::URL { string.impl() }, .modifiers = { } };
     if (baseURL.isNull() || baseURL.isAboutBlank())
         return URL { .specified = string, .resolved = WTF::URL { }, .modifiers = { } };
-    return URL { .specified = string, .resolved = WTF::URL { baseURL, string }, .modifiers = { } };
+    return URL { .specified = string, .resolved = WTF::URL { baseURL, string.impl() }, .modifiers = { } };
 }
 
 std::optional<URL> completeURL(const WTF::String& string, const CSSParserContext& context)
@@ -119,7 +119,7 @@ std::optional<URL> completeURL(const WTF::String& string, const Document& docume
 URL resolve(URL&& url)
 {
     if (url.resolved.isNull())
-        url.resolved = WTF::URL { url.specified };
+        url.resolved = WTF::URL { url.specified.impl() };
     return url;
 }
 

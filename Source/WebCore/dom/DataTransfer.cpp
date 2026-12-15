@@ -330,7 +330,7 @@ void DataTransfer::setDataFromItemList(Document& document, const String& type, c
     if (type == "text/html"_s)
         sanitizedData = sanitizeMarkup(data, &document);
     else if (type == "text/uri-list"_s) {
-        auto url = URL({ }, data);
+        auto url = URL({ }, data.impl());
         if (url.isValid())
             sanitizedData = url.string();
     } else if (type == textPlainContentTypeAtom())

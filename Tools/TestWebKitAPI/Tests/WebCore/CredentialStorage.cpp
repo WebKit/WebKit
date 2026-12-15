@@ -42,7 +42,7 @@ TEST(CredentialStorage, RemoveCredentialsWithHTTPSOriginDefaultPort)
 {
     WebCore::CredentialStorage storage;
     WebCore::ProtectionSpace protectionSpace { "example.com"_s, 443, WebCore::ProtectionSpace::ServerType::HTTPS, "realm"_s, WebCore::ProtectionSpace::AuthenticationScheme::Default };
-    storage.set(emptyString(), testCredential(), protectionSpace, URL { "https://example.com/index.html"_str });
+    storage.set(emptyString(), testCredential(), protectionSpace, URL { "https://example.com/index.html"_s });
 
     EXPECT_FALSE(storage.get(emptyString(), protectionSpace).isEmpty());
 
@@ -58,7 +58,7 @@ TEST(CredentialStorage, RemoveCredentialsWithHTTPOriginDefaultPort)
 {
     WebCore::CredentialStorage storage;
     WebCore::ProtectionSpace protectionSpace { "example.com"_s, 80, WebCore::ProtectionSpace::ServerType::HTTP, "realm"_s, WebCore::ProtectionSpace::AuthenticationScheme::Default };
-    storage.set(emptyString(), testCredential(), protectionSpace, URL { "http://example.com/index.html"_str });
+    storage.set(emptyString(), testCredential(), protectionSpace, URL { "http://example.com/index.html"_s });
 
     EXPECT_FALSE(storage.get(emptyString(), protectionSpace).isEmpty());
 
@@ -72,7 +72,7 @@ TEST(CredentialStorage, RemoveCredentialsWithExplicitPort)
 {
     WebCore::CredentialStorage storage;
     WebCore::ProtectionSpace protectionSpace { "example.com"_s, 8443, WebCore::ProtectionSpace::ServerType::HTTPS, "realm"_s, WebCore::ProtectionSpace::AuthenticationScheme::Default };
-    storage.set(emptyString(), testCredential(), protectionSpace, URL { "https://example.com:8443/index.html"_str });
+    storage.set(emptyString(), testCredential(), protectionSpace, URL { "https://example.com:8443/index.html"_s });
 
     EXPECT_FALSE(storage.get(emptyString(), protectionSpace).isEmpty());
 
@@ -86,7 +86,7 @@ TEST(CredentialStorage, RemoveCredentialsWithOriginDoesNotAffectOtherScheme)
 {
     WebCore::CredentialStorage storage;
     WebCore::ProtectionSpace httpsSpace { "example.com"_s, 443, WebCore::ProtectionSpace::ServerType::HTTPS, "realm"_s, WebCore::ProtectionSpace::AuthenticationScheme::Default };
-    storage.set(emptyString(), testCredential(), httpsSpace, URL { "https://example.com/index.html"_str });
+    storage.set(emptyString(), testCredential(), httpsSpace, URL { "https://example.com/index.html"_s });
 
     // Removing the http origin must not purge the https credential.
     WebCore::SecurityOriginData httpOrigin { "http"_s, "example.com"_s, std::nullopt };

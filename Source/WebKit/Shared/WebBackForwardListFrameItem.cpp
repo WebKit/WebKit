@@ -97,7 +97,7 @@ static std::optional<Site> hostingSiteForFrameState(const FrameState& frameState
     }
 
     // A shared process hosts several sites. Take the one of the document the state describes, if the process hosts it.
-    Site site { URL { frameState.urlString } };
+    Site site { URL { frameState.urlString.impl() } };
     if (site.isEmpty() || !processHostsSite(process, browsingContextGroup, site))
         return std::nullopt;
     return site;
@@ -266,7 +266,7 @@ Ref<FrameState> WebBackForwardListFrameItem::copyFrameStateWithChildren()
 
 Ref<FrameState> WebBackForwardListFrameItem::copyFrameStateForReplacingDocument(const URL& url)
 {
-    if (SecurityOrigin::create(URL { m_frameState->urlString })->isSameOriginAs(SecurityOrigin::create(url)))
+    if (SecurityOrigin::create(URL { m_frameState->urlString.impl() })->isSameOriginAs(SecurityOrigin::create(url)))
         return copyFrameState();
     Ref frameState = FrameState::create();
     frameState->itemID = m_frameState->itemID;

@@ -128,7 +128,7 @@ template<> struct Coder<WTF::URL> {
         decoder >> string;
         if (!string)
             return std::nullopt;
-        return { WTF::URL(WTF::move(*string)) };
+        return { WTF::URL(WTF::move(*string).releaseImpl()) };
     }
 };
 

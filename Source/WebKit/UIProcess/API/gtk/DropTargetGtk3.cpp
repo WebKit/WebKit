@@ -204,7 +204,7 @@ void DropTarget::dataReceived(IntPoint&& position, GtkSelectionData* data, unsig
         const auto* urlData = gtk_selection_data_get_data_with_length(data, &length);
         if (length > 0) {
             Vector<String> tokens = String::fromUTF8(unsafeMakeSpan(urlData, length)).split('\n');
-            URL url({ }, tokens[0]);
+            URL url({ }, tokens[0].impl());
             if (url.isValid())
                 m_selectionData->setURL(url, tokens.size() > 1 ? tokens[1] : String());
         }

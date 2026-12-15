@@ -239,7 +239,7 @@ bool WebExtensionAPITabs::parseTabUpdateOptions(NSDictionary *options, WebExtens
         return false;
 
     if (NSString *url = objectForKey<NSString>(options, urlKey)) {
-        parameters.url = URL { extensionContext().baseURL(), url };
+        parameters.url = URL { extensionContext().baseURL(), StringImpl::create(url).get() };
 
         if (!parameters.url.value().isValid()) {
             *outExceptionString = toErrorString(nullString(), urlKey, makeString("'"_s, String(url), "' is not a valid URL"_s)).createNSString().autorelease();

@@ -130,7 +130,7 @@ void WKPageConfigurationSetPortsForUpgradingInsecureSchemeForTesting(WKPageConfi
 void WKPageConfigurationSetApplicationManifest(WKPageConfigurationRef configuration, WKStringRef json, WKURLRef manifestURL, WKURLRef documentURL)
 {
 #if ENABLE(APPLICATION_MANIFEST)
-    auto manifest = WebCore::ApplicationManifestParser::parse(toWTFString(json), URL(toWTFString(manifestURL)), URL(toWTFString(documentURL)));
+    auto manifest = WebCore::ApplicationManifestParser::parse(toWTFString(json), URL(toWTFString(manifestURL).impl()), URL(toWTFString(documentURL).impl()));
     protect(toImpl(configuration))->setApplicationManifest(API::ApplicationManifest::create(manifest));
 #else
     UNUSED_PARAM(configuration);

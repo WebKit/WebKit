@@ -736,7 +736,7 @@ CommandResult<void> ProxyingNetworkAgent::interceptWithRequest(const Protocol::N
 
     NetworkInterceptionResolution resolution;
     if (!!url)
-        resolution.url = URL({ }, url);
+        resolution.url = URL({ }, url.impl());
     if (!!method)
         resolution.method = method;
     if (headers)

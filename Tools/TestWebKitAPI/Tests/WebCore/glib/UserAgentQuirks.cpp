@@ -34,7 +34,7 @@ namespace TestWebKitAPI {
 
 static void assertUserAgentForURLHasChromeBrowserQuirk(const char* url, UserAgentType type = UserAgentType::Default)
 {
-    String uaString = WebCore::standardUserAgentForURL(URL(String::fromLatin1(url)), type);
+    String uaString = WebCore::standardUserAgentForURL(URL(String::fromLatin1(url).releaseImpl()), type);
 
     EXPECT_TRUE(uaString.contains("Chrome"_s));
     EXPECT_TRUE(uaString.contains("Safari"_s));
@@ -45,7 +45,7 @@ static void assertUserAgentForURLHasChromeBrowserQuirk(const char* url, UserAgen
 
 static void assertUserAgentForURLHasFirefoxBrowserQuirk(const char* url, UserAgentType type = UserAgentType::Default)
 {
-    String uaString = WebCore::standardUserAgentForURL(URL(String::fromLatin1(url)), type);
+    String uaString = WebCore::standardUserAgentForURL(URL(String::fromLatin1(url).releaseImpl()), type);
 
     EXPECT_FALSE(uaString.contains("Chrome"_s));
     EXPECT_FALSE(uaString.contains("Safari"_s));
@@ -56,7 +56,7 @@ static void assertUserAgentForURLHasFirefoxBrowserQuirk(const char* url, UserAge
 
 static void assertUserAgentForURLHasMacPlatformQuirk(const char* url, UserAgentType type = UserAgentType::Default)
 {
-    String uaString = WebCore::standardUserAgentForURL(URL(String::fromLatin1(url)), type);
+    String uaString = WebCore::standardUserAgentForURL(URL(String::fromLatin1(url).releaseImpl()), type);
 
     EXPECT_TRUE(uaString.contains("Macintosh"_s));
     EXPECT_TRUE(uaString.contains("Mac OS X"_s));
@@ -69,7 +69,7 @@ static void assertUserAgentForURLHasMacPlatformQuirk(const char* url, UserAgentT
 #if ENABLE(WEBXR) && PLATFORM(WPE)
 static void assertUserAgentForURLHasAndroidQuirk(const char* url, UserAgentType type = UserAgentType::Default)
 {
-    String uaString = WebCore::standardUserAgentForURL(URL(String::fromLatin1(url)), type);
+    String uaString = WebCore::standardUserAgentForURL(URL(String::fromLatin1(url).releaseImpl()), type);
 
     EXPECT_FALSE(uaString.contains("Macintosh"_s));
     EXPECT_FALSE(uaString.contains("Mac OS X"_s));
@@ -87,14 +87,14 @@ static void assertUserAgentForURLHasAndroidQuirk(const char* url, UserAgentType 
 // that the standard user agent should be used.)
 static void assertUserAgentForURLHasEmptyQuirk(const char* url, UserAgentType type = UserAgentType::Default)
 {
-    String uaString = WebCore::standardUserAgentForURL(URL(String::fromLatin1(url)), type);
+    String uaString = WebCore::standardUserAgentForURL(URL(String::fromLatin1(url).releaseImpl()), type);
     EXPECT_FALSE(uaString.isNull());
 }
 
 static void assertUserAgentForURLHasNoQuirk(const char* url, UserAgentType type = UserAgentType::Default)
 {
     // A site with no quirks should return a null String.
-    String uaString = WebCore::standardUserAgentForURL(URL(String::fromLatin1(url)), type);
+    String uaString = WebCore::standardUserAgentForURL(URL(String::fromLatin1(url).releaseImpl()), type);
     EXPECT_TRUE(uaString.isNull());
 }
 

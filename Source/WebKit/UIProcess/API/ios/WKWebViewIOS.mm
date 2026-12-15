@@ -1046,7 +1046,7 @@ static UIRectEdge edgesWithinSafeArea(const WebCore::ViewportFitEdges& edges)
 #endif
 
 #if ENABLE(PAGE_LOAD_OBSERVER)
-    URL url { _page->currentURL() };
+    URL url { _page->currentURL().impl() };
     if (url.isValid() && url.protocolIsInHTTPFamily()) {
         _pendingPageLoadObserverHost = createNSString(url.hostAndPort());
         [self _updatePageLoadObserverState];
@@ -4790,7 +4790,7 @@ static bool isLockdownModeWarningNeeded()
     if (!attribution)
         return nil;
 
-    URL destinationURL { makeString("https://"_s, attribution->destinationDomain) };
+    URL destinationURL { makeString("https://"_s, attribution->destinationDomain).releaseImpl() };
     return adoptNS([[UIEventAttribution alloc] initWithSourceIdentifier:attribution->sourceID destinationURL:destinationURL.createNSURL().get() sourceDescription:attribution->sourceDescription.createNSString().get() purchaser:attribution->purchaser.createNSString().get()]).autorelease();
 #else
     return nil;

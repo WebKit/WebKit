@@ -324,7 +324,7 @@ URL PageSerializer::urlForBlankFrame(LocalFrame* frame)
 {
     if (auto url = m_blankFrameURLs.getOptional(frame))
         return *url;
-    URL fakeURL { makeString("wyciwyg://frame/"_s, m_blankFrameCounter++) };
+    URL fakeURL { makeString("wyciwyg://frame/"_s, m_blankFrameCounter++).releaseImpl() };
     m_blankFrameURLs.add(frame, fakeURL);
     return fakeURL;
 }

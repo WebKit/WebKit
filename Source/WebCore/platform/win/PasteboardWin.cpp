@@ -467,7 +467,7 @@ void Pasteboard::writeString(const String& type, const String& data)
     ClipboardDataType winType = clipboardTypeFromMIMEType(type);
 
     if (winType == ClipboardDataTypeURL) {
-        WebCore::writeURL(m_writableDataObject.get(), URL { data }, String(), false, true);
+        WebCore::writeURL(m_writableDataObject.get(), URL { data.impl() }, String(), false, true);
         return;
     }
 
@@ -629,7 +629,7 @@ static String fileSystemPathFromURLOrTitle(const String& urlString, const String
     }
 
     if (!wcslen(wcharFrom(fsPathBuffer.data()))) {
-        URL url { urlString };
+        URL url { urlString.impl() };
         usedURL = true;
         // The filename for any content based drag or file url should be the last element of 
         // the path. If we can't find it, or we're coming up with the name for a link

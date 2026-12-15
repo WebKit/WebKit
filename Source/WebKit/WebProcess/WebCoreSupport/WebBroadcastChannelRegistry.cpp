@@ -98,7 +98,7 @@ void WebBroadcastChannelRegistry::postMessage(const WebCore::PartitionedSecurity
     Ref message = WTF::move(messageMoveIn);
     auto callbackAggregator = CallbackAggregator::create(WTF::move(completionHandler));
     auto blobURLs = message->blobURLs().map([](auto& blobURL) {
-        return URL { blobURL };
+        return URL { blobURL.impl() };
     });
     // Send IPC first. postMessageLocally() consumes the SerializedScriptValue in the message, possibly on a different thread, so sending IPC afterward would be unsafe.
     if (auto clientOrigin = toClientOrigin(origin))

@@ -72,7 +72,7 @@ ExceptionOr<Ref<Origin>> Origin::from(ScriptExecutionContext& context, JSC::JSVa
 {
     if (value.isString()) {
         auto url = value.getString(context.globalObject());
-        auto parsedURL = URL { url };
+        auto parsedURL = URL { url.impl() };
         if (!parsedURL.isValid())
             return Exception { ExceptionCode::TypeError, makeString('"', url, "\" cannot be parsed as a URL."_s) };
         return create(SecurityOrigin::create(parsedURL));

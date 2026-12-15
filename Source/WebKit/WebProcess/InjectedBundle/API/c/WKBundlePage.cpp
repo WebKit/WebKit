@@ -387,7 +387,7 @@ void WKBundlePageSetFooterBanner(WKBundlePageRef pageRef, WKBundlePageBannerRef 
 bool WKBundlePageHasLocalDataForURL(WKBundlePageRef pageRef, WKURLRef urlRef)
 {
     RefPtr page = WebKit::toImpl(pageRef)->corePage();
-    return page && page->hasLocalDataForURL(URL { WebKit::toWTFString(urlRef) });
+    return page && page->hasLocalDataForURL(URL { WebKit::toWTFString(urlRef).impl() });
 }
 
 bool WKBundlePageCanHandleRequest(WKURLRequestRef requestRef)

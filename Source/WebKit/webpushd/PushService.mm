@@ -762,7 +762,7 @@ void PushService::getAllPushSubscriptionOrigins(CompletionHandler<void(Vector<We
 {
     m_database->getAllPushSubscriptionOrigins([handler = WTF::move(handler)](Vector<String>&& originStrings) mutable {
         auto origins = WTF::compactMap(WTF::move(originStrings), [](String&& originString) -> std::optional<WebCore::SecurityOriginData> {
-            auto origin = WebCore::SecurityOriginData::fromURL(URL { WTF::move(originString) });
+            auto origin = WebCore::SecurityOriginData::fromURL(URL { WTF::move(originString).releaseImpl() });
             if (origin.isNull() || origin.isOpaque())
                 return std::nullopt;
             return origin;
@@ -965,7 +965,7 @@ void PushService::didReceivePushMessage(NSString* topic, NSDictionary* userInfo,
         auto record = WTF::move(*recordResult);
 
         if (message.encoding == ContentEncoding::Empty) {
-            protectedThis->m_incomingPushMessageHandler(record.subscriptionSetIdentifier, WebKit::WebPushMessage { { }, record.subscriptionSetIdentifier.pushPartition, URL { record.scope }, { } });
+            protectedThis->m_incomingPushMessageHandler(record.subscriptionSetIdentifier, WebKit::WebPushMessage { { }, record.subscriptionSetIdentifier.pushPartition, URL { record.scope.impl() }, { } });
             completionHandler();
             return;
         }
@@ -990,7 +990,7 @@ void PushService::didReceivePushMessage(NSString* topic, NSDictionary* userInfo,
 
         RELEASE_LOG(Push, "Decoded incoming push message for %{public}s %{sensitive}s", record.subscriptionSetIdentifier.debugDescription(), record.scope);
 
-        protectedThis->m_incomingPushMessageHandler(record.subscriptionSetIdentifier, WebKit::WebPushMessage { WTF::move(*decryptedPayload), record.subscriptionSetIdentifier.pushPartition, URL { record.scope }, { } });
+        protectedThis->m_incomingPushMessageHandler(record.subscriptionSetIdentifier, WebKit::WebPushMessage { WTF::move(*decryptedPayload), record.subscriptionSetIdentifier.pushPartition, URL { record.scope.impl() }, { } });
         completionHandler();
     });
 }

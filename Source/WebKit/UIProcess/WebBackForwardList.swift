@@ -1076,8 +1076,8 @@ final class WebBackForwardList {
 
         // 'nil' works around rdar://162310543
         // Safety: it's OK to pass a null pointer to these two functions; in fact it's the default
-        let itemURL = unsafe WTF.URL(frameState.ptr().urlString, nil)
-        let itemOriginalURL = unsafe WTF.URL(frameState.ptr().originalURLString, nil)
+        let itemURL = unsafe WTF.URL(frameState.ptr().urlString.impl(), nil)
+        let itemOriginalURL = unsafe WTF.URL(frameState.ptr().originalURLString.impl(), nil)
 
         #if WTF_PLATFORM_COCOA
         #if WTF_PLATFORM_MAC

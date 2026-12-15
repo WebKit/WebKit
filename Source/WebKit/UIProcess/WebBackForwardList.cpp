@@ -786,8 +786,8 @@ static bool messageCheckItemURLs(Ref<FrameState>& frameState, Ref<WebProcessProx
 {
     MESSAGE_CHECK_WITH_RETURN_VALUE(process, depth < maxFrameStateDepthForMessageCheck, false);
 
-    URL itemURL { frameState->urlString };
-    URL itemOriginalURL { frameState->originalURLString };
+    URL itemURL { frameState->urlString.impl() };
+    URL itemOriginalURL { frameState->originalURLString.impl() };
 #if PLATFORM(COCOA)
     if (linkedOnOrAfterSDKWithBehavior(SDKAlignedBehavior::PushStateFilePathRestriction)
 #if PLATFORM(MAC)

@@ -2956,13 +2956,13 @@ auto URLParser::parseURLEncodedForm(StringView input) -> URLEncodedForm
     return output;
 }
 
-std::optional<KeyValuePair<String, String>> URLParser::parseQueryNameAndValue(StringView bytes)
+std::optional<KeyValuePair<RefPtr<StringImpl>, RefPtr<StringImpl>>> URLParser::parseQueryNameAndValue(StringView bytes)
 {
     auto equalIndex = bytes.find('=');
     if (equalIndex == notFound) {
         auto name = formURLDecode(makeStringByReplacingAll(bytes, '+', ' '));
         if (name)
-            return { { WTF::move(*name), emptyString() } };
+            return { { WTF::move(*name), StringImpl::empty() } };
     } else {
         auto name = formURLDecode(makeStringByReplacingAll(bytes.left(equalIndex), '+', ' '));
         auto value = formURLDecode(makeStringByReplacingAll(bytes.substring(equalIndex + 1), '+', ' '));
@@ -2972,7 +2972,7 @@ std::optional<KeyValuePair<String, String>> URLParser::parseQueryNameAndValue(St
     return std::nullopt;
 }
 
-static void serializeURLEncodedForm(const String& input, Vector<Latin1Character>& output)
+static void serializeURLEncodedForm(StringImpl* input, Vector<Latin1Character>& output)
 {
     auto utf8 = makeUTF8CString(input, ConversionMode::Strict);
     for (char byte : utf8.span()) {
@@ -2991,7 +2991,7 @@ static void serializeURLEncodedForm(const String& input, Vector<Latin1Character>
     }
 }
     
-String URLParser::serialize(const URLEncodedForm& tuples)
+RefPtr<StringImpl> URLParser::serialize(const URLEncodedForm& tuples)
 {
     if (tuples.isEmpty())
         return { };
@@ -3000,11 +3000,11 @@ String URLParser::serialize(const URLEncodedForm& tuples)
     for (auto& tuple : tuples) {
         if (!output.isEmpty())
             output.append('&');
-        serializeURLEncodedForm(tuple.key, output);
+        serializeURLEncodedForm(protect(tuple.key), output);
         output.append('=');
-        serializeURLEncodedForm(tuple.value, output);
+        serializeURLEncodedForm(protect(tuple.value), output);
     }
-    return String::adopt(WTF::move(output));
+    return StringImpl::adopt(WTF::move(output));
 }
 
 const UIDNA& URLParser::internationalDomainNameTranscoder()

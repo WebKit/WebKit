@@ -659,7 +659,7 @@ void WebAuthenticatorCoordinatorProxy::performRequest(WebAuthenticationRequestDa
             if (!protect(webPageProxy->preferences())->webAuthenticationCrossDeviceFallbackURLEnabled())
                 requestOptions->extensions->crossDeviceFallbackURL = nullString();
             else {
-                URL fallbackURL { requestOptions->extensions->crossDeviceFallbackURL };
+                URL fallbackURL { requestOptions->extensions->crossDeviceFallbackURL.impl() };
                 if (auto error = WebCore::validateCrossDeviceFallbackURL(fallbackURL)) {
                     RELEASE_LOG_ERROR(WebAuthn, "%" PUBLIC_LOG_STRING, *error);
                     handler({ }, AuthenticatorAttachment::Platform, ExceptionData { ExceptionCode::SecurityError, String { *error } });

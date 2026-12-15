@@ -345,7 +345,7 @@ Inspector::Protocol::ErrorStringOr<BidiStoragePartition> BidiStorageAgent::resol
 
     String sourceOriginHost;
     if (!sourceOrigin.isNull()) {
-        URL sourceOriginURL { sourceOrigin };
+        URL sourceOriginURL { sourceOrigin.impl() };
         SYNC_FAIL_WITH_PREDEFINED_ERROR_AND_DETAILS_IF(!sourceOriginURL.isValid() || sourceOriginURL.host().isEmpty(), InvalidParameter, "sourceOrigin is not a valid origin"_s);
         sourceOriginHost = sourceOriginURL.host().toString();
         // The key holds the serialization of the parsed origin, not the string as given.

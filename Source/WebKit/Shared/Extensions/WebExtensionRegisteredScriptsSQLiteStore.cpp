@@ -308,7 +308,7 @@ URL WebExtensionRegisteredScriptsSQLiteStore::databaseURL()
         return WebExtensionSQLiteDatabase::inMemoryDatabaseURL();
 
     ASSERT(!directory().isEmpty());
-    return URL(URL { makeString(directory().string(), "/"_s) }, "RegisteredContentScripts.db"_s);
+    return URL(URL { makeString(directory().string(), "/"_s).releaseImpl() }, "RegisteredContentScripts.db"_s);
 }
 
 #endif // ENABLE(WK_WEB_EXTENSIONS)

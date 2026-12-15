@@ -49,7 +49,7 @@ inline DOMURL::DOMURL(URL&& completeURL)
 ExceptionOr<Ref<DOMURL>> DOMURL::create(const String& url, const URL& base)
 {
     ASSERT(base.isValid() || base.isNull());
-    URL completeURL { base, url };
+    URL completeURL { base, url.impl() };
     if (!completeURL.isValid())
         return Exception { ExceptionCode::TypeError, makeString('"', url, "\" cannot be parsed as a URL."_s) };
     return adoptRef(*new DOMURL(WTF::move(completeURL)));
@@ -57,7 +57,7 @@ ExceptionOr<Ref<DOMURL>> DOMURL::create(const String& url, const URL& base)
 
 ExceptionOr<Ref<DOMURL>> DOMURL::create(const String& url, const String& base)
 {
-    URL baseURL { base };
+    URL baseURL { base.impl() };
     if (!base.isNull() && !baseURL.isValid())
         return Exception { ExceptionCode::TypeError, makeString('"', url, "\" cannot be parsed as a URL against \""_s, base, "\"."_s) };
     return create(url, baseURL);
@@ -67,10 +67,10 @@ DOMURL::~DOMURL() = default;
 
 static URL parseInternal(const String& url, const String& base)
 {
-    URL baseURL { base };
+    URL baseURL { base.impl() };
     if (!base.isNull() && !baseURL.isValid())
         return { };
-    return { baseURL, url };
+    return { baseURL, url.impl() };
 }
 
 RefPtr<DOMURL> DOMURL::parse(const String& url, const String& base)
@@ -88,7 +88,7 @@ bool DOMURL::canParse(const String& url, const String& base)
 
 ExceptionOr<void> DOMURL::setHref(const String& url)
 {
-    URL completeURL { url };
+    URL completeURL { url.impl() };
     if (!completeURL.isValid())
         return Exception { ExceptionCode::TypeError };
     m_url = WTF::move(completeURL);
@@ -122,7 +122,7 @@ URLSearchParams& DOMURL::searchParams()
 
 void DOMURL::revokeObjectURL(ScriptExecutionContext& scriptExecutionContext, const String& urlString)
 {
-    URL url { urlString };
+    URL url { urlString.impl() };
     ResourceRequest request(WTF::move(url));
     request.setShouldBlockThirdPartyStorage(scriptExecutionContext.shouldBlockThirdPartyStorage());
 

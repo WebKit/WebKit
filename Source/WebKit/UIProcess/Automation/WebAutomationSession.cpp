@@ -1322,7 +1322,7 @@ void WebAutomationSession::navigateBrowsingContext(const Inspector::Protocol::Au
     // A fragment navigation stays in the current document, and WebCore reports it with that document's
     // navigation rather than the new one, so only navigations to another document are awaited. WebCore tells
     // the two apart by the committed document's URL, not by the URL of a load that is still in flight.
-    URL targetURL { url };
+    URL targetURL { url.impl() };
     Ref pageLoadState = page->pageLoadState();
     bool isFragmentNavigation = targetURL.hasFragmentIdentifier() && equalIgnoringFragmentIdentifier(targetURL, pageLoadState->url());
 
@@ -1570,7 +1570,7 @@ void WebAutomationSession::navigateBrowsingContextForBidi(const Inspector::Proto
     RefPtr page = frame->page();
     ASYNC_FAIL_WITH_PREDEFINED_ERROR_IF(!page, FrameNotFound);
 
-    URL targetURL { url };
+    URL targetURL { url.impl() };
 
     // A main frame's command is tracked by page, because a cross-site navigation can swap the main frame for one
     // with another identifier in a new process, and its failure is reported for that frame.

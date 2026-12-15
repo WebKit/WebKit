@@ -60,7 +60,7 @@ std::expected<void, String> HTTPRequestHandler::validateRequestHeaders(const Str
 
     // WebDriver clients don't send an Origin header, but browsers do for any cross-site POST request.
     if (!originHeader.isNull()) {
-        URL origin { originHeader };
+        URL origin { originHeader.impl() };
         bool isAllowedOrigin = origin.isValid() && std::ranges::any_of(m_allowedOrigins, [&](auto& allowedOrigin) {
             return protocolHostAndPortAreEqual(allowedOrigin, origin);
         });

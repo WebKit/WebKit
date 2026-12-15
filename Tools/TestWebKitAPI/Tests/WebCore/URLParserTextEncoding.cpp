@@ -94,7 +94,7 @@ const TestTabs testTabsValueForSurrogatePairs = TestTabs::No;
 
 static void checkURL(const String& urlString, const PAL::TextEncoding* encoding, const ExpectedParts& parts, TestTabs testTabs = TestTabs::Yes)
 {
-    auto url = URL({ }, urlString, encoding);
+    auto url = URL({ }, urlString.impl(), encoding);
     EXPECT_TRUE(eq(parts.protocol, url.protocol()));
     EXPECT_TRUE(eq(parts.user, url.user()));
     EXPECT_TRUE(eq(parts.password, url.password()));
@@ -118,7 +118,7 @@ static void checkURL(const String& urlString, const PAL::TextEncoding* encoding,
 
 static void checkURL(const String& urlString, const String& baseURLString, const PAL::TextEncoding* encoding, const ExpectedParts& parts, TestTabs testTabs = TestTabs::Yes)
 {
-    auto url = URL(URL({ }, baseURLString), urlString, encoding);
+    auto url = URL(URL({ }, baseURLString.impl()), urlString.impl(), encoding);
     EXPECT_TRUE(eq(parts.protocol, url.protocol()));
     EXPECT_TRUE(eq(parts.user, url.user()));
     EXPECT_TRUE(eq(parts.password, url.password()));

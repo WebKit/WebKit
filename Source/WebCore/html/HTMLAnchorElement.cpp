@@ -353,7 +353,7 @@ bool HTMLAnchorElement::isSystemPreviewLink()
 
 std::optional<URL> HTMLAnchorElement::attributionDestinationURLForPCM() const
 {
-    URL destinationURL { attributeWithoutSynchronization(attributiondestinationAttr) };
+    URL destinationURL { attributeWithoutSynchronization(attributiondestinationAttr).impl() };
     if (destinationURL.isValid() && destinationURL.protocolIsInHTTPFamily())
         return destinationURL;
 
@@ -469,7 +469,7 @@ std::optional<PrivateClickMeasurement> HTMLAnchorElement::parsePrivateClickMeasu
         return std::nullopt;
     }
 
-    URL destinationURL { attributionDestinationAttr };
+    URL destinationURL { attributionDestinationAttr.impl() };
     if (!destinationURL.isValid() || !destinationURL.protocolIsInHTTPFamily()) {
         protect(document())->addConsoleMessage(MessageSource::PrivateClickMeasurement, MessageLevel::Warning, "attributiondestination could not be converted to a valid HTTP-family URL."_s);
         return std::nullopt;

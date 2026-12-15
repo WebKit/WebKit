@@ -511,7 +511,7 @@ static void* openFunc(const char* uri)
     RefPtr document = cachedResourceLoader->document();
     // Same logic as Document::completeURL(). Keep them in sync.
     auto* encoding = (document && document->decoder()) ? protect(document->decoder())->encodingForURLParsing() : nullptr;
-    URL url(document ? document->fallbackBaseURL() : URL(), String::fromLatin1(uri), encoding);
+    URL url(document ? document->fallbackBaseURL() : URL(), String::fromLatin1(uri).releaseImpl(), encoding);
 
     if (!shouldAllowExternalLoad(url))
         return &globalDescriptor;
@@ -585,7 +585,7 @@ static xmlExternalEntityLoader defaultEntityLoader { nullptr };
 
 xmlParserInputPtr externalEntityLoader(const char* url, const char* id, xmlParserCtxtPtr context)
 {
-    if (!shouldAllowExternalLoad(URL(String::fromUTF8(url))))
+    if (!shouldAllowExternalLoad(URL(String::fromUTF8(url).releaseImpl())))
         return nullptr;
     RELEASE_ASSERT_WITH_MESSAGE(!!defaultEntityLoader, "Missing call to initializeXMLParser()");
     return defaultEntityLoader(url, id, context);

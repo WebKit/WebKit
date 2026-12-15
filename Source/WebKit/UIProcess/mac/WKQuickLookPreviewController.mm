@@ -54,7 +54,7 @@
         auto previewOptions = adoptNS([[NSMutableDictionary alloc] initWithCapacity:2]);
         if (imageURL)
             [previewOptions setObject:imageURL forKey:@"imageURL"];
-        if (RetainPtr pageURL = URL { page.currentURL() }.createNSURL())
+        if (RetainPtr pageURL = URL { page.currentURL().impl() }.createNSURL())
             [previewOptions setObject:pageURL.get() forKey:@"pageURL"];
         [_item setPreviewOptions:previewOptions.get()];
     }

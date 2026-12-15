@@ -458,7 +458,7 @@ bool Quirks::shouldOpenAsAboutBlank(const String& stringToOpen) const
     if (!m_document->frame() || !protect(m_document->frame()->loader())->userAgent(openerURL).contains("Macintosh"_s))
         return false;
 
-    URL urlToOpen { URL { }, stringToOpen };
+    URL urlToOpen { URL { }, stringToOpen.impl() };
     if (!urlToOpen.protocolIsAbout())
         return false;
 
@@ -603,7 +603,7 @@ static HashSet<RegistrableDomain> singleOwnerLoginDomains(const QuirksData& quir
     for (const auto& behavior : quirksData.behaviorsMatching(QuirkBehaviorID::NeedsSingleOwnerLoginStorageAccessQuirk)) {
         for (const auto& pattern : borrow(behavior.secondaryURL)) {
             if (!pattern.host().isEmpty())
-                domains.add(RegistrableDomain { URL { makeString("https://"_s, pattern.host(), '/') } });
+                domains.add(RegistrableDomain { URL { makeString("https://"_s, pattern.host(), '/').releaseImpl() } });
         }
     }
     return domains;
@@ -680,7 +680,7 @@ Quirks::StorageAccessResult Quirks::triggerOptionalStorageAccessQuirk(Element& e
 
     RegistrableDomain domain { protect(m_document)->url() };
 
-    static NeverDestroyed kinjaURL = URL { "https://kinja.com"_str };
+    static NeverDestroyed kinjaURL = URL { "https://kinja.com"_s };
     static NeverDestroyed<RegistrableDomain> kinjaDomain { kinjaURL };
 
     static NeverDestroyed<RegistrableDomain> youTubeDomain = RegistrableDomain::uncheckedCreateFromRegistrableDomainString("youtube.com"_s);
@@ -912,7 +912,7 @@ Vector<String> Quirks::cnameCloakingCookieCapExemptTargetPatterns(const URL& fir
 bool Quirks::anyPatternMatchesCNAMETarget(const Vector<String>& patterns, const String& cnameHostName)
 {
     auto hostName = cnameHostName.endsWith('.') ? cnameHostName.left(cnameHostName.length() - 1) : cnameHostName;
-    URLMatchContext context { URL { makeString("https://"_s, hostName, '/') } };
+    URLMatchContext context { URL { makeString("https://"_s, hostName, '/').releaseImpl() } };
     return patterns.containsIf([&](const String& patternString) {
         auto pattern = QuirkMatchPattern::parse(patternString);
         return pattern && pattern->matches(context);
@@ -921,8 +921,8 @@ bool Quirks::anyPatternMatchesCNAMETarget(const Vector<String>& patterns, const 
 
 bool Quirks::isSingleOwnerLoginDomainPair(const RegistrableDomain& topFrameDomain, const RegistrableDomain& subResourceDomain)
 {
-    URL topFrameURL { makeString("https://"_s, topFrameDomain.string(), '/') };
-    URL subResourceURL { makeString("https://"_s, subResourceDomain.string(), '/') };
+    URL topFrameURL { makeString("https://"_s, topFrameDomain.string(), '/').releaseImpl() };
+    URL subResourceURL { makeString("https://"_s, subResourceDomain.string(), '/').releaseImpl() };
     return resolveTopURLQuirks(topFrameURL).behaviorAppliesToURL(QuirkBehaviorID::NeedsSingleOwnerLoginStorageAccessQuirk, subResourceURL);
 }
 
@@ -966,7 +966,7 @@ static ConsistentQueryParameterFilteringLevel consistentQueryParameterFilteringL
 
     if (equalLettersIgnoringASCIICase(sourceURL.host(), "bundle-file"_s) || equalLettersIgnoringASCIICase(destinationURL.host(), "bundle-file"_s)) {
         auto defaultBundleFileLevel =
-            queryParameters(destinationURL).contains(makeKeyValuePair("level"_str, "high"_str))
+            queryParameters(destinationURL).containsIf([](auto& parameter) { return equal(parameter.key, "level"_s) && equal(parameter.value, "high"_s); })
             ? ConsistentQueryParameterFilteringLevel::High
             : ConsistentQueryParameterFilteringLevel::Low;
         level = std::max(level, defaultBundleFileLevel);

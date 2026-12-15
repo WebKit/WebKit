@@ -39,7 +39,7 @@ WKTypeID WKURLRequestGetTypeID()
 
 WKURLRequestRef WKURLRequestCreateWithWKURL(WKURLRef url)
 {
-    return WebKit::toAPILeakingRef(API::URLRequest::create(URL { WebKit::toImpl(url)->string() }));
+    return WebKit::toAPILeakingRef(API::URLRequest::create(URL { WebKit::toImpl(url)->string().impl() }));
 }
 
 WKURLRef WKURLRequestCopyURL(WKURLRequestRef requestRef)

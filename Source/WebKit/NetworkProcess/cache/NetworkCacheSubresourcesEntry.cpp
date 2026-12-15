@@ -43,7 +43,7 @@ WTF_MAKE_TZONE_ALLOCATED_IMPL(SubresourcesEntry);
 bool SubresourceInfo::isFirstParty() const
 {
     WebCore::RegistrableDomain firstPartyDomain { m_firstPartyForCookies };
-    return firstPartyDomain.matches(URL(URL(), key().identifier()));
+    return firstPartyDomain.matches(URL(URL(), key().identifier().impl()));
 }
 
 Storage::Record SubresourcesEntry::encodeAsStorageRecord() const

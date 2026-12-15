@@ -60,7 +60,7 @@ void WebExtensionAPIDevToolsInspectedWindow::eval(WebPageProxyIdentifier webPage
 
     std::optional<WTF::URL> frameURL;
     if (NSString *url = options[frameURLKey]) {
-        frameURL = URL { url };
+        frameURL = URL { StringImpl::create(url) };
 
         if (!frameURL.value().isValid()) {
             *outExceptionString = toErrorString(nullString(), frameURLKey, makeString("'"_s, String(url), "' is not a valid URL"_s)).createNSString().autorelease();

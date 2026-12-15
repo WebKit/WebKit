@@ -614,7 +614,7 @@ void WebPushDaemon::updateSubscriptionSetState()
 
 void WebPushDaemon::setPushAndNotificationsEnabledForOrigin(PushClientConnection& connection, const String& originString, bool enabled, CompletionHandler<void()>&& replySender)
 {
-    auto maybeIdentifier = connection.subscriptionSetIdentifierForOrigin(SecurityOriginData::fromURL(URL { originString }));
+    auto maybeIdentifier = connection.subscriptionSetIdentifierForOrigin(SecurityOriginData::fromURL(URL { originString.impl() }));
     if (!maybeIdentifier) {
         WEBPUSHDAEMON_RELEASE_LOG_ERROR(Push, "No web clip associated with origin %{sensitive}s", originString);
         return replySender();
@@ -923,7 +923,7 @@ void WebPushDaemon::silentPushTimerFired()
         if (it->expirationTime > now)
             break;
 
-        auto origin = WebCore::SecurityOriginData::fromURL(URL { it->scope });
+        auto origin = WebCore::SecurityOriginData::fromURL(URL { it->scope.impl() });
         auto originString = origin.toString();
         if (m_inspectedServiceWorkerOrigins.contains(origin))
             RELEASE_LOG(Push, "showNotification not called in time for %{public}s (origin = %{sensitive}s), but not incrementing silent push count since it is being inspected", it->identifier.debugDescription(), originString);
@@ -1217,7 +1217,7 @@ void WebPushDaemon::setPublicTokenForTesting(PushClientConnection& connection, c
 
 void WebPushDaemon::showNotification(PushClientConnection& connection, const WebCore::NotificationData& notificationData, RefPtr<WebCore::NotificationResources> resources, CompletionHandler<void()>&& completionHandler)
 {
-    auto origin = SecurityOriginData::fromURL(URL { notificationData.originString });
+    auto origin = SecurityOriginData::fromURL(URL { notificationData.originString.impl() });
     std::optional<WebCore::PushSubscriptionSetIdentifier> maybeIdentifier = connection.subscriptionSetIdentifierForOrigin(origin);
     if (!maybeIdentifier) {
         WEBPUSHDAEMON_RELEASE_LOG_ERROR(Push, "No web clip associated with origin %{sensitive}s", origin.toString());
@@ -1236,7 +1236,7 @@ void WebPushDaemon::showNotification(PushClientConnection& connection, const Web
 
 void WebPushDaemon::showNotificationOnWebCenter(PushClientConnection* connection, const PushSubscriptionSetIdentifier& identifier, const WebCore::NotificationData& notificationData, CompletionHandler<void()>&& completionHandler)
 {
-    auto origin = SecurityOriginData::fromURL(URL { notificationData.originString });
+    auto origin = SecurityOriginData::fromURL(URL { notificationData.originString.impl() });
 
     if (connection && connection->subscriptionSetIdentifierForOrigin(origin) != identifier) {
         RELEASE_LOG_ERROR(Push, "Not showing notification for %{public}s: the subscription set doesn't belong to connection %{public}s", identifier.debugDescription(), connection->debugDescription());
@@ -1404,7 +1404,7 @@ ALLOW_DEPRECATED_DECLARATIONS_END
     }
 
     // The notification has to be on the center its host app and origin map to.
-    if (webCenterIdentifier(bundleIdentifier, SecurityOriginData::fromURL(URL { notificationData->originString })) != centerIdentifier) {
+    if (webCenterIdentifier(bundleIdentifier, SecurityOriginData::fromURL(URL { notificationData->originString.impl() })) != centerIdentifier) {
         RELEASE_LOG_ERROR(Push, "Ignoring activation of a web center notification that doesn't match web center %{sensitive}s", centerIdentifier);
         return false;
     }

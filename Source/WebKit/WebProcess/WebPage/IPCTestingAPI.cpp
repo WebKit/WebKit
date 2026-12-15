@@ -2407,7 +2407,7 @@ static bool encodeArgument(IPC::Encoder& encoder, JSContextRef context, JSValueR
         auto string = jsValue.toWTFString(globalObject);
         if (scope.exception())
             return false;
-        encoder << URL { string };
+        encoder << URL { string.impl() };
         return true;
     }
 
@@ -2419,7 +2419,7 @@ static bool encodeArgument(IPC::Encoder& encoder, JSContextRef context, JSValueR
         auto string = jsValue.toWTFString(globalObject);
         if (scope.exception())
             return false;
-        encoder << WebCore::RegistrableDomain { URL { string } };
+        encoder << WebCore::RegistrableDomain { URL { string.impl() } };
         return true;
     }
 

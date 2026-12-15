@@ -154,7 +154,7 @@ bool TestController::platformResetStateToConsistentValues(const TestOptions&)
 
 static bool shouldEnableAsyncOverflowScrolling(const std::string& pathOrURL)
 {
-    return isWebPlatformTestURL({ { }, String::fromUTF8(pathOrURL.c_str()) });
+    return isWebPlatformTestURL({ { }, String::fromUTF8(pathOrURL.c_str()).impl() });
 }
 
 TestFeatures TestController::platformSpecificFeatureDefaultsForTest(const TestCommand& command) const

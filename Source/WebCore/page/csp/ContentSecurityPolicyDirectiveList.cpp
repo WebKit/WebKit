@@ -105,7 +105,7 @@ static inline bool checkNonce(ContentSecurityPolicySourceListDirective* directiv
 // by anyone. See <https://github.com/w3c/webappsec/issues/311> for more details.
 static inline URL urlFromOrigin(const SecurityOrigin& origin)
 {
-    return { URL { }, origin.toString() };
+    return { URL { }, origin.toString().impl() };
 }
 
 static inline bool checkFrameAncestors(ContentSecurityPolicySourceListDirective* directive, const LocalFrame& frame)

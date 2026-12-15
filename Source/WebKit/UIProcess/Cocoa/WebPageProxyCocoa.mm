@@ -1520,7 +1520,7 @@ void WebPageProxy::resetMediaCapability()
     if (!protect(preferences())->mediaCapabilityGrantsEnabled())
         return;
 
-    URL currentURL { this->currentURL() };
+    URL currentURL { this->currentURL().impl() };
 
     if (!hasRunningProcess() || !currentURL.isValid()) {
         setMediaCapability(nullptr);
@@ -1614,7 +1614,7 @@ void WebPageProxy::resetDisplayCaptureCapability()
     if (!protect(preferences())->mediaCapabilityGrantsEnabled())
         return;
 
-    URL currentURL { this->currentURL() };
+    URL currentURL { this->currentURL().impl() };
 
     if (!hasRunningProcess() || !currentURL.isValid()) {
         setDisplayCaptureCapability(nullptr);

@@ -642,7 +642,7 @@ bool CookieJarDB::deleteCookie(const String& url, const String& name)
     if (urlCopied.startsWith('.'))
         urlCopied = urlCopied.substring(1);
 
-    URL urlObj({ }, urlCopied);
+    URL urlObj({ }, urlCopied.impl());
     if (urlObj.isValid()) {
         String hostStr(urlObj.host().toString());
         String pathStr(urlObj.path().toString());

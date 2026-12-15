@@ -443,7 +443,7 @@ void WebProcessProxy::resetAccessibilityModeForTesting()
 void WebProcessProxy::forWebPagesWithOrigin(PAL::SessionID sessionID, const SecurityOriginData& origin, NOESCAPE const Function<void(WebPageProxy&)>& callback)
 {
     for (Ref page : globalPages()) {
-        if (page->sessionID() != sessionID || SecurityOriginData::fromURLWithoutStrictOpaqueness(URL { page->currentURL() }) != origin)
+        if (page->sessionID() != sessionID || SecurityOriginData::fromURLWithoutStrictOpaqueness(URL { page->currentURL().impl() }) != origin)
             continue;
         callback(page);
     }
@@ -966,7 +966,7 @@ bool WebProcessProxy::shouldSendPendingMessage(const IPC::Encoder& encoder)
         };
         if (RefPtr page = WebProcessProxy::webPage(*pageID)) {
             if (RefPtr item = WebBackForwardListItem::itemForID(*frameState->itemID))
-                page->maybeInitializeSandboxExtensionHandle(*this, URL { item->url() }, item->resourceDirectoryURL(), true, WTF::move(completionHandler));
+                page->maybeInitializeSandboxExtensionHandle(*this, URL { item->url().impl() }, item->resourceDirectoryURL(), true, WTF::move(completionHandler));
         } else
             completionHandler(std::nullopt);
         return false;
@@ -1429,7 +1429,7 @@ static bool networkProcessWillCheckBlobFileAccess()
 
 void WebProcessProxy::assumeReadAccessToBaseURL(WebPageProxy& page, const String& urlString, CompletionHandler<void()>&& completionHandler, CreateSandboxExtensionForNetworkingProcess createSandboxExtension)
 {
-    URL url { urlString };
+    URL url { urlString.impl() };
     if (!url.protocolIsFile())
         return completionHandler();
 
@@ -1482,7 +1482,7 @@ void WebProcessProxy::assumeReadAccessToBaseURLs(WebPageProxy& page, const Vecto
         return completionHandler();
     Vector<String> paths;
     for (auto& urlString : borrow(urls)) {
-        URL url { urlString };
+        URL url { urlString.impl() };
         if (!url.protocolIsFile())
             continue;
 
@@ -1549,7 +1549,7 @@ bool WebProcessProxy::hasAssumedReadAccessToURL(const URL& url) const
 
 bool WebProcessProxy::checkURLReceivedFromWebProcess(const String& urlString, CheckBackForwardList checkBackForwardList)
 {
-    return checkURLReceivedFromWebProcess(URL(URL(), urlString), checkBackForwardList);
+    return checkURLReceivedFromWebProcess(URL(URL(), urlString.impl()), checkBackForwardList);
 }
 
 bool WebProcessProxy::checkURLReceivedFromWebProcess(const URL& url, CheckBackForwardList checkBackForwardList)
@@ -1576,10 +1576,10 @@ bool WebProcessProxy::checkURLReceivedFromWebProcess(const URL& url, CheckBackFo
         for (auto& item : borrow(WebBackForwardListItem::allItems()).values()) {
             if (!m_pageMap.contains(item->pageID()))
                 continue;
-            URL itemURL { item->url() };
+            URL itemURL { item->url().impl() };
             if (itemURL.protocolIsFile() && equal(itemURL.fileSystemPath(), path.impl()))
                 return true;
-            URL itemOriginalURL { item->originalURL() };
+            URL itemOriginalURL { item->originalURL().impl() };
             if (itemOriginalURL.protocolIsFile() && equal(itemOriginalURL.fileSystemPath(), path.impl()))
                 return true;
         }
@@ -2006,7 +2006,7 @@ void WebProcessProxy::processDidTerminateOrFailedToLaunch(ProcessTerminationReas
     // FIXME: Perhaps this should consider ProcessTerminationReasons ExceededMemoryLimit, ExceededCPULimit, Unresponsive as well.
     if (pages.size() == 1 && (reason == ProcessTerminationReason::Crash || reason == ProcessTerminationReason::InvalidMessageToUIProcess)) {
         auto& page = pages[0];
-        auto domain = PublicSuffixStore::singleton().topPrivatelyControlledDomain(URL({ }, page->currentURL()).host());
+        auto domain = PublicSuffixStore::singleton().topPrivatelyControlledDomain(URL({ }, page->currentURL().impl()).host());
         if (!domain.isEmpty())
             page->logDiagnosticMessageWithEnhancedPrivacy(WebCore::DiagnosticLoggingKeys::domainCausingCrashKey(), domain, WebCore::ShouldSample::No);
     }
@@ -2204,10 +2204,10 @@ void WebProcessProxy::addPreviouslyApprovedFileURL(const URL& url)
 
 void WebProcessProxy::addPreviouslyApprovedFileURLsFromFrameStateTree(const FrameState& frameState)
 {
-    URL url { frameState.urlString };
+    URL url { frameState.urlString.impl() };
     if (url.protocolIsFile())
         addPreviouslyApprovedFileURL(url);
-    URL originalURL { frameState.originalURLString };
+    URL originalURL { frameState.originalURLString.impl() };
     if (originalURL.protocolIsFile())
         addPreviouslyApprovedFileURL(originalURL);
     for (auto& child : borrow(frameState.children))
@@ -2909,7 +2909,7 @@ void WebProcessProxy::didExceedMemoryFootprintThreshold(uint64_t footprint)
     bool hasAllowedToRunInTheBackgroundActivity = false;
 
     for (Ref page : this->pages()) {
-        auto pageDomain = PublicSuffixStore::singleton().topPrivatelyControlledDomain(URL({ }, page->currentURL()).host());
+        auto pageDomain = PublicSuffixStore::singleton().topPrivatelyControlledDomain(URL({ }, page->currentURL().impl()).host());
         if (domain.isEmpty())
             domain = WTF::move(pageDomain);
         else if (domain != pageDomain)
@@ -3828,7 +3828,7 @@ void WebProcessProxy::processPermissionChanged(WebCore::PermissionName permissio
 #if ENABLE(MEDIA_STREAM)
     if (permissionName == WebCore::PermissionName::Camera || permissionName == WebCore::PermissionName::Microphone) {
         for (auto& page : borrow(m_pageMap).values()) {
-            if (SecurityOriginData::fromURLWithoutStrictOpaqueness(URL { page->currentURL() }) == topOrigin)
+            if (SecurityOriginData::fromURLWithoutStrictOpaqueness(URL { page->currentURL().impl() }) == topOrigin)
                 page->clearUserMediaPermissionRequestHistory(permissionName);
         }
     }

@@ -167,10 +167,10 @@ static ExceptionOr<ApplePayRecurringPaymentRequest> convertAndValidate(ApplePayR
             return Exception(ExceptionCode::TypeError, makeString('"', trialBilling->amount, "\" is not a valid amount."_s));
     }
 
-    if (auto& managementURL = recurringPaymentRequest.managementURL; !URL { managementURL }.isValid())
+    if (auto& managementURL = recurringPaymentRequest.managementURL; !URL { managementURL.impl() }.isValid())
         return Exception(ExceptionCode::TypeError, makeString('"', managementURL, "\" is not a valid URL."_s));
 
-    if (auto& tokenNotificationURL = recurringPaymentRequest.tokenNotificationURL; !tokenNotificationURL.isNull() && !URL { tokenNotificationURL }.isValid())
+    if (auto& tokenNotificationURL = recurringPaymentRequest.tokenNotificationURL; !tokenNotificationURL.isNull() && !URL { tokenNotificationURL.impl() }.isValid())
         return Exception(ExceptionCode::TypeError, makeString('"', tokenNotificationURL, "\" is not a valid URL."_s));
 
     return WTF::move(recurringPaymentRequest);
@@ -192,10 +192,10 @@ static ExceptionOr<ApplePayAutomaticReloadPaymentRequest> convertAndValidate(App
     if (!isValidDecimalMonetaryValue(automaticReloadBilling.automaticReloadPaymentThresholdAmount))
         return Exception(ExceptionCode::TypeError, makeString('"', automaticReloadBilling.automaticReloadPaymentThresholdAmount, "\" is not a valid automaticReloadPaymentThresholdAmount."_s));
 
-    if (auto& managementURL = automaticReloadPaymentRequest.managementURL; !URL { managementURL }.isValid())
+    if (auto& managementURL = automaticReloadPaymentRequest.managementURL; !URL { managementURL.impl() }.isValid())
         return Exception(ExceptionCode::TypeError, makeString('"', managementURL, "\" is not a valid URL."_s));
 
-    if (auto& tokenNotificationURL = automaticReloadPaymentRequest.tokenNotificationURL; !tokenNotificationURL.isNull() && !URL { tokenNotificationURL }.isValid())
+    if (auto& tokenNotificationURL = automaticReloadPaymentRequest.tokenNotificationURL; !tokenNotificationURL.isNull() && !URL { tokenNotificationURL.impl() }.isValid())
         return Exception(ExceptionCode::TypeError, makeString('"', tokenNotificationURL, "\" is not a valid URL."_s));
 
     return WTF::move(automaticReloadPaymentRequest);
@@ -240,7 +240,7 @@ ExceptionOr<void> ApplePayDeferredPaymentRequest::validate() const
     if (!isValidDecimalMonetaryValue(deferredBilling.amount) && deferredBilling.type != ApplePayLineItem::Type::Pending)
         return Exception(ExceptionCode::TypeError, makeString('"', deferredBilling.amount, "\" is not a valid amount."_s));
 
-    if (!URL { managementURL }.isValid())
+    if (!URL { managementURL.impl() }.isValid())
         return Exception(ExceptionCode::TypeError, makeString('"', managementURL, "\" is not a valid URL."_s));
 
     if (freeCancellationDate.isNaN()) {
@@ -254,7 +254,7 @@ ExceptionOr<void> ApplePayDeferredPaymentRequest::validate() const
     if (paymentDescription.isEmpty())
         return Exception(ExceptionCode::TypeError, "Missing 'paymentDescription'."_s);
 
-    if (!tokenNotificationURL.isNull() && !URL { tokenNotificationURL }.isValid())
+    if (!tokenNotificationURL.isNull() && !URL { tokenNotificationURL.impl() }.isValid())
         return Exception(ExceptionCode::TypeError, makeString('"', tokenNotificationURL, "\" is not a valid URL."_s));
 
     return { };

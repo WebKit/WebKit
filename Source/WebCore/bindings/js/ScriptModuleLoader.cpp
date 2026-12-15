@@ -116,9 +116,9 @@ static URL parseURLLikeModuleSpecifier(const String& specifier, const URL& baseU
     // https://html.spec.whatwg.org/C#resolving-a-url-like-module-specifier
 
     if (specifier.startsWith('/') || specifier.startsWith("./"_s) || specifier.startsWith("../"_s))
-        return URL(baseURL, specifier);
+        return URL(baseURL, specifier.impl());
 
-    return URL { specifier };
+    return URL { specifier.impl() };
 }
 
 JSC::Identifier ScriptModuleLoader::resolve(JSC::JSGlobalObject* jsGlobalObject, JSC::JSModuleLoader*, JSC::JSValue moduleNameValue, JSC::JSValue importerModuleKey, RefPtr<JSC::ScriptFetcher>, bool useImportMap)
@@ -212,7 +212,7 @@ JSC::JSPromise* ScriptModuleLoader::fetch(JSC::JSGlobalObject* jsGlobalObject, J
 
     // https://html.spec.whatwg.org/multipage/webappapis.html#fetch-a-single-module-script
 
-    URL completedURL { asString(moduleKeyValue)->value(jsGlobalObject) };
+    URL completedURL { asString(moduleKeyValue)->value(jsGlobalObject)->impl() };
     if (!completedURL.isValid()) {
         rejectWithFetchError(m_context, WTF::move(deferred), ExceptionCode::TypeError, "Module key is a valid URL."_s);
         return jsPromise;
@@ -256,7 +256,7 @@ URL ScriptModuleLoader::moduleURL(JSC::JSGlobalObject& jsGlobalObject, JSC::JSVa
         return m_context->url();
 
     ASSERT(moduleKeyValue.isString());
-    return URL { asString(moduleKeyValue)->value(&jsGlobalObject) };
+    return URL { asString(moduleKeyValue)->value(&jsGlobalObject)->impl() };
 }
 
 URL ScriptModuleLoader::responseURLFromRequestURL(JSC::JSGlobalObject& jsGlobalObject, JSC::JSValue moduleKeyValue)
@@ -283,11 +283,11 @@ URL ScriptModuleLoader::baseURLForScriptWithoutURL()
 
 URL ScriptModuleLoader::responseURLFromRequestURL(const String& requestURL)
 {
-    ASSERT_WITH_MESSAGE(URL(requestURL).isValid(), "Invalid module referrer never starts importing dependent modules.");
+    ASSERT_WITH_MESSAGE(URL(requestURL.impl()).isValid(), "Invalid module referrer never starts importing dependent modules.");
 
     auto result = m_requestURLToResponseURLMap.getOptional(requestURL);
     if (!result)
-        return URL { requestURL }; // dynamic-import().
+        return URL { requestURL.impl() }; // dynamic-import().
     ASSERT(result->isValid());
     return WTF::move(*result);
 }
@@ -387,7 +387,7 @@ JSC::JSPromise* ScriptModuleLoader::importModule(JSC::JSGlobalObject* jsGlobalOb
             scriptFetcher = WorkerScriptFetcher::create(*parameters, FetchOptions::Credentials::SameOrigin, destination, ReferrerPolicy::EmptyString);
         }
     } else {
-        baseURL = URL { sourceOrigin.string() };
+        baseURL = URL { protect(sourceOrigin.string()) };
         if (!baseURL.isValid()) {
             scope.release();
             return rejectPromise(m_context, globalObject, ExceptionCode::TypeError, "Importer module key is not a Symbol or a String."_s);

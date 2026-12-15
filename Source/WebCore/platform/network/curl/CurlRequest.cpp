@@ -324,7 +324,7 @@ size_t CurlRequest::didReceiveHeader(String&& header)
         m_response.expectedContentLength = *length;
 
     if (auto proxyURL = m_curlHandle->getProxyUrl())
-        m_response.proxyUrl = URL { *proxyURL };
+        m_response.proxyUrl = URL { proxyURL->impl() };
 
     if (auto auth = m_curlHandle->getHttpAuthAvail())
         m_response.availableHttpAuth = *auth;

@@ -78,7 +78,7 @@ void SelectionData::setURIList(const String& uriListString)
         if (line[0] == '#')
             continue;
 
-        URL url { line };
+        URL url { line.impl() };
         if (url.isValid()) {
             if (!setURL) {
                 m_url = url;

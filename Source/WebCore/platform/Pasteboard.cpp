@@ -44,7 +44,7 @@ bool Pasteboard::isSafeTypeForDOMToReadAndWrite(const String& type)
 
 bool Pasteboard::canExposeURLToDOMWhenPasteboardContainsFiles(const String& urlString)
 {
-    URL url({ }, urlString);
+    URL url({ }, urlString.impl());
     return url.protocolIsInHTTPFamilyOrBlob() || url.protocolIsData();
 }
 

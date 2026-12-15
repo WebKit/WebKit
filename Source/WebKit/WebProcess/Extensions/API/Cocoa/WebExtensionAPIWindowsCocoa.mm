@@ -284,7 +284,7 @@ bool WebExtensionAPIWindows::parseWindowCreateOptions(NSDictionary *options, Web
 
     if (NSString *url = objectForKey<NSString>(options, urlKey, true)) {
         WebExtensionTabParameters tabParameters;
-        tabParameters.url = URL { extensionContext().baseURL(), url };
+        tabParameters.url = URL { extensionContext().baseURL(), StringImpl::create(url).get() };
 
         if (!tabParameters.url.value().isValid()) {
             *outExceptionString = toErrorString(nullString(), urlKey, makeString("'"_s, String(url), "' is not a valid URL"_s)).createNSString().autorelease();
@@ -297,7 +297,7 @@ bool WebExtensionAPIWindows::parseWindowCreateOptions(NSDictionary *options, Web
 
         for (NSString *url in urls) {
             WebExtensionTabParameters tabParameters;
-            tabParameters.url = URL { extensionContext().baseURL(), url };
+            tabParameters.url = URL { extensionContext().baseURL(), StringImpl::create(url).get() };
 
             if (!tabParameters.url.value().isValid()) {
                 *outExceptionString = toErrorString(nullString(), urlKey, makeString("'"_s, String(url), "' is not a valid URL"_s)).createNSString().autorelease();

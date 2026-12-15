@@ -1948,7 +1948,7 @@ void UIDelegate::UIClient::requestWebAuthenticationConditonalMediationRegistrati
 
     if (uiDelegate->m_delegateMethods.webViewRequestWebAuthenticationConditionalMediationRegistrationForUserRelatedOriginsCompletionHandler) {
         auto nsOrigins = createNSArray(relatedOrigins, [](const String& origin) -> RetainPtr<WKSecurityOrigin> {
-            URL url { origin };
+            URL url { origin.impl() };
             if (!url.isValid())
                 return nil;
             return wrapper(API::SecurityOrigin::create(WebCore::SecurityOriginData::fromURL(url)));

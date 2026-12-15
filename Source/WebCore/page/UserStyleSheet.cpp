@@ -45,7 +45,7 @@ WTF_MAKE_TZONE_ALLOCATED_IMPL(UserStyleSheet);
 static WTF::URL generateUserStyleUniqueURL()
 {
     static uint64_t identifier;
-    return { { }, makeString("user-style:"_s, ++identifier) };
+    return { { }, makeString("user-style:"_s, ++identifier).releaseImpl() };
 }
 
 #if PLATFORM(COCOA)
