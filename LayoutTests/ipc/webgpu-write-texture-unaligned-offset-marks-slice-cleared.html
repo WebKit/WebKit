@@ -20,7 +20,7 @@ async function run()
     if (!window.IPC)
         return 'PASS';
 
-    const { CoreIPC, ArgumentSerializer } = await import('./coreipc.js');
+    const { CoreIPC, ArgumentSerializer, sRGBColorSpace } = await import('./coreipc.js');
     CoreIPC.default_timeout = 10;
 
     // The GPU process only exposes WebGPU once the page has negotiated an adapter.
@@ -137,7 +137,7 @@ async function run()
     });
     iface('RemoteCompositorIntegration', compositorIntegration).RecreateRenderBuffers({
         width: SIZE, height: SIZE,
-        destinationColorSpace: { serializableColorSpace: { alias: { optionalValue: { m_cgColorSpace: { alias: { variantIndex: 0, variant: 19 /* ColorSpace::SRGB */ } } } } } },
+        destinationColorSpace: sRGBColorSpace(),
         alphaMode: 0, // AlphaPremultiplication::Premultiplied
         textureFormat: 21, // TextureFormat::Rgba8unorm
         deviceIdentifier: device,

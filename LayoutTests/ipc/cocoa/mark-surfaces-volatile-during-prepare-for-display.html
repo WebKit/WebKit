@@ -14,7 +14,7 @@ async function runTest() {
         return;
     }
 
-    const { CoreIPC } = await import('../coreipc.js');
+    const { CoreIPC, sRGBColorSpace } = await import('../coreipc.js');
 
     const streamConnection = CoreIPC.newStreamConnection();
     const renderingBackendIdentifier = randomIPCID();
@@ -41,20 +41,7 @@ async function runTest() {
         configuration: {
             logicalSize: { width: 128, height: 128 },
             resolutionScale: 1.0,
-            colorSpace: {
-                serializableColorSpace: {
-                    alias: {
-                        optionalValue: {
-                            m_cgColorSpace: {
-                                alias: {
-                                    variantType: 'WebCore::ColorSpaceName',
-                                    variant: 19
-                                }
-                            }
-                        }
-                    }
-                }
-            },
+            colorSpace: sRGBColorSpace(),
             contentsFormat: 1,
             bufferFormat: { pixelFormat: 3, useLosslessCompression: 0 },
             renderingMode: 1,

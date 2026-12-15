@@ -9,7 +9,7 @@ window.setTimeout(async () => {
     if (!window.IPC)
         return window.testRunner?.notifyDone();
 
-    const { CoreIPC } = await import('./coreipc.js');
+    const { CoreIPC, enumValue } = await import('./coreipc.js');
 
     const streamConnection = CoreIPC.newStreamConnection();
 
@@ -27,7 +27,7 @@ window.setTimeout(async () => {
         renderingMode : 0,
         renderingPurpose : 7,
         resolutionScale : 3.650556716916852e+32,
-        colorSpace : { serializableColorSpace : { alias : { optionalValue : { m_cgColorSpace : { alias : { variantType : 'WebCore::ColorSpaceName', variant : 17 } } } } } },
+        colorSpace : { serializableColorSpace : { alias : { optionalValue : { m_cgColorSpace : { alias : { variantType : 'WebCore::ColorSpaceName', variant : enumValue('WebCore::ColorSpaceName', 'ProPhotoRGB') } } } } } },
         bufferFormat : { pixelFormat : 4, useLosslessCompression : 0 },
         identifier: imageBufferIdentifier,
         contextIdentifier: contextIdentifier
