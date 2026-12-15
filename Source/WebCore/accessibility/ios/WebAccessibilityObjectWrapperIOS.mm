@@ -112,6 +112,25 @@
 using namespace WebCore;
 using namespace HTMLNames;
 
+// True if |object| has a descendant other than the containers of a frame (such as an <object> showing an SVG).
+static bool hasNonFrameContent(AXCoreObject& object)
+{
+    return Accessibility::findUnignoredDescendant(object, /* includeSelf */ false, [](auto& descendant) {
+        switch (descendant.role()) {
+        case AccessibilityRole::Generic:
+        case AccessibilityRole::Group:
+            return !descendant.descriptionAttributeValue().isEmpty();
+        case AccessibilityRole::FrameHost:
+        case AccessibilityRole::LocalFrame:
+        case AccessibilityRole::ScrollArea:
+        case AccessibilityRole::WebArea:
+            return false;
+        default:
+            return true;
+        }
+    });
+}
+
 static AccessibilityObjectWrapper* AccessibilityUnignoredAncestor(AccessibilityObjectWrapper *wrapper)
 {
     RetainPtr currentWrapper = wrapper;
@@ -1068,7 +1087,7 @@ static AccessibilityObjectWrapper *ancestorWithRole(const AXCoreObject& descenda
     case AccessibilityRole::Link:
         // Links can sometimes be elements (when they only contain static text or don't contain anything).
         // They should not be elements when containing text and other types.
-        return [self containsUnnaturallySegmentedChildren] || ![self accessibilityElementCount];
+        return [self containsUnnaturallySegmentedChildren] || ![self accessibilityElementCount] || !hasNonFrameContent(*backingObject);
     case AccessibilityRole::Group:
         if ([self isSVGGroupElement])
             return true;

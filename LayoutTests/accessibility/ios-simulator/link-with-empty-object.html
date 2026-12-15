@@ -1,0 +1,28 @@
+<!DOCTYPE HTML>
+<html>
+<head>
+<script src="../../resources/accessibility-helper.js"></script>
+<script src="../../resources/js-test.js"></script>
+</head>
+<body>
+
+<p><a id="plain-link" href="#1">Plain link</a></p>
+<p><a id="object-link" href="#2"><object type="image/svg+xml" data="../resources/svg-circle.svg">Fallback text</object></a></p>
+<p><a id="labeled-object-link" href="#3"><object type="image/svg+xml" data="../resources/svg-circle.svg" aria-label="Labeled object"></object></a></p>
+
+<script>
+var output = "This test ensures a link whose only content is an object showing an image is an accessibility element on iOS.\n\n";
+
+if (window.accessibilityController) {
+    window.jsTestIsAsync = true;
+    window.onload = function() {
+        output += expect("accessibilityController.accessibleElementById('plain-link').isIgnored", "true");
+        output += expect("accessibilityController.accessibleElementById('object-link').isIgnored", "false");
+        output += expect("accessibilityController.accessibleElementById('labeled-object-link').isIgnored", "true");
+        debug(output);
+        finishJSTest();
+    };
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,14 @@
+This test ensures a link whose only content is an object showing an image is an accessibility element on iOS.
+
+PASS: accessibilityController.accessibleElementById('plain-link').isIgnored === true
+PASS: accessibilityController.accessibleElementById('object-link').isIgnored === false
+PASS: accessibilityController.accessibleElementById('labeled-object-link').isIgnored === true
+
+PASS successfullyParsed is true
+
+TEST COMPLETE
+Plain link
+
+
+
+
