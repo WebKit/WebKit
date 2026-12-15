@@ -1035,6 +1035,10 @@ static AccessibilityObjectWrapper *ancestorWithRole(const AXCoreObject& descenda
         return false;
 #endif
 
+    // Empty cells of a data table are still cells a user should be able to navigate to.
+    if (backingObject->isExposedTableCell() && ![self accessibilityElementCount])
+        return true;
+
     switch (backingObject->role()) {
     case AccessibilityRole::TextField:
     case AccessibilityRole::TextArea:

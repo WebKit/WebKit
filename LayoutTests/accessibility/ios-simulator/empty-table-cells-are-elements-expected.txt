@@ -1,0 +1,18 @@
+This test ensures empty cells of a data table are accessibility elements on iOS.
+
+PASS: emptyCell.isIgnored === false
+PASS: emptyCell.columnIndexRange() === '{1, 1}'
+PASS: spaceCell.isIgnored === false
+PASS: emptyCell2.isIgnored === false
+PASS: emptyCell2.rowIndexRange() === '{2, 1}'
+PASS: filledCell.isIgnored === true
+PASS: accessibilityController.accessibleElementById('layout-cell') === null
+
+PASS successfullyParsed is true
+
+TEST COMPLETE
+Scores
+Name	Mon	Tue
+Ann		5
+Bob		
+Layout

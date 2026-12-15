@@ -1,0 +1,40 @@
+<!DOCTYPE HTML>
+<html>
+<head>
+<script src="../../resources/accessibility-helper.js"></script>
+<script src="../../resources/js-test.js"></script>
+</head>
+<body>
+
+<table>
+<caption>Scores</caption>
+<tr><th scope="col">Name</th><th scope="col">Mon</th><th scope="col">Tue</th></tr>
+<tr><th scope="row">Ann</th><td id="empty-cell"></td><td id="filled-cell">5</td></tr>
+<tr><th scope="row">Bob</th><td id="space-cell"> </td><td id="empty-cell-2"></td></tr>
+</table>
+
+<table role="presentation">
+<tr><td id="layout-cell"></td><td>Layout</td></tr>
+</table>
+
+<script>
+var output = "This test ensures empty cells of a data table are accessibility elements on iOS.\n\n";
+
+if (window.accessibilityController) {
+    var emptyCell = accessibilityController.accessibleElementById("empty-cell");
+    output += expect("emptyCell.isIgnored", "false");
+    output += expect("emptyCell.columnIndexRange()", "'{1, 1}'");
+    var spaceCell = accessibilityController.accessibleElementById("space-cell");
+    output += expect("spaceCell.isIgnored", "false");
+    var emptyCell2 = accessibilityController.accessibleElementById("empty-cell-2");
+    output += expect("emptyCell2.isIgnored", "false");
+    output += expect("emptyCell2.rowIndexRange()", "'{2, 1}'");
+    // A cell with content stays a container, and its text is the element.
+    var filledCell = accessibilityController.accessibleElementById("filled-cell");
+    output += expect("filledCell.isIgnored", "true");
+    output += expect("accessibilityController.accessibleElementById('layout-cell')", "null");
+    debug(output);
+}
+</script>
+</body>
+</html>
