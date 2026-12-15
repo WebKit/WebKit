@@ -4553,6 +4553,194 @@ struct WKWebExtensionAPIDeclarativeNetRequestTests {
     }
 
     @Test
+    func matchAllRegexFilterWithRequestDomains() throws {
+        let matchAllRegexFilters = [
+            ".*", "^.*", "^.*$", ".+", "^.+$", "(.*)", "^(.*)$", ".*?",
+            "^https?://.*", "^https?://.*$", "^https?://", "^https?:", "https?://", "^https?://.+", "^https?://.*?",
+            "^(https?)://.*", "^(?:https?)://.*", "^http[s]?://.*",
+            "^[^:]+://.*", "^.*://.*", "^.*://",
+        ]
+
+        for regexFilter in matchAllRegexFilters {
+            let rule: [String: Any] = [
+                "id": 1,
+                "action": ["type": "block"],
+                "condition": [
+                    "regexFilter": regexFilter,
+                    "requestDomains": ["apple.com", "facebook.com"],
+                    "resourceTypes": ["font"],
+                ],
+            ]
+
+            let validatedRule = unsafe _WKWebExtensionDeclarativeNetRequestRule(
+                dictionary: rule,
+                rulesetID: "Test Ruleset",
+                errorString: nil
+            )
+            let convertedRules = try #require(validatedRule?.ruleInWebKitFormat)
+            #expect(convertedRules.count == 2, "regexFilter \(regexFilter)")
+
+            let appleRuleConversion = withDebugIdentifiers([
+                "action": [
+                    "type": "block"
+                ],
+                "trigger": [
+                    "resource-type": ["font"],
+                    "url-filter": "^[^:]+://+([^:/]+\\.)?apple\\.com",
+                ],
+            ])
+            #expect(convertedRules.first as? NSDictionary == appleRuleConversion as NSDictionary, "regexFilter \(regexFilter)")
+
+            let facebookRuleConversion = withDebugIdentifiers([
+                "action": [
+                    "type": "block"
+                ],
+                "trigger": [
+                    "resource-type": ["font"],
+                    "url-filter": "^[^:]+://+([^:/]+\\.)?facebook\\.com",
+                ],
+            ])
+            #expect(convertedRules.last as? NSDictionary == facebookRuleConversion as NSDictionary, "regexFilter \(regexFilter)")
+        }
+    }
+
+    @Test
+    func matchAllRegexFilterWithBothDomainLists() throws {
+        let rule: [String: Any] = [
+            "id": 1,
+            "action": ["type": "block"],
+            "condition": [
+                "regexFilter": "^https?://.*",
+                "requestDomains": ["apple.com"],
+                "excludedRequestDomains": ["support.apple.com"],
+                "resourceTypes": ["font"],
+            ],
+        ]
+
+        let validatedRule = unsafe _WKWebExtensionDeclarativeNetRequestRule(dictionary: rule, rulesetID: "Test Ruleset", errorString: nil)
+        let convertedRules = try #require(validatedRule?.ruleInWebKitFormat)
+        #expect(convertedRules.count == 2)
+
+        let passRuleConversion = withDebugIdentifiers([
+            "action": [
+                "type": "ignore-following-rules"
+            ],
+            "trigger": [
+                "resource-type": ["font"],
+                "url-filter": "support\\.apple\\.com",
+            ],
+        ])
+        #expect(convertedRules[0] as NSDictionary == passRuleConversion as NSDictionary)
+
+        let blockRuleConversion = withDebugIdentifiers([
+            "action": [
+                "type": "block"
+            ],
+            "trigger": [
+                "resource-type": ["font"],
+                "url-filter": "^[^:]+://+([^:/]+\\.)?apple\\.com",
+            ],
+        ])
+        #expect(convertedRules[1] as NSDictionary == blockRuleConversion as NSDictionary)
+    }
+
+    @Test
+    func matchAllRegexFilterWithRequestDomainsAndMethods() throws {
+        let rule: [String: Any] = [
+            "id": 1,
+            "action": ["type": "block"],
+            "condition": [
+                "regexFilter": "^https?://.*",
+                "requestDomains": ["apple.com"],
+                "requestMethods": ["get", "post"],
+                "resourceTypes": ["font"],
+            ],
+        ]
+
+        let validatedRule = unsafe _WKWebExtensionDeclarativeNetRequestRule(dictionary: rule, rulesetID: "Test Ruleset", errorString: nil)
+        let convertedRules = try #require(validatedRule?.ruleInWebKitFormat)
+        #expect(convertedRules.count == 2)
+
+        for (convertedRule, requestMethod) in zip(convertedRules, ["get", "post"]) {
+            let ruleConversion = withDebugIdentifiers([
+                "action": [
+                    "type": "block"
+                ],
+                "trigger": [
+                    "resource-type": ["font"],
+                    "request-method": requestMethod,
+                    "url-filter": "^[^:]+://+([^:/]+\\.)?apple\\.com",
+                ],
+            ])
+            #expect(convertedRule as NSDictionary == ruleConversion as NSDictionary)
+        }
+    }
+
+    @Test
+    func regexSubstitutionKeepsMatchAllRegexFilter() throws {
+        let rule: [String: Any] = [
+            "id": 1,
+            "action": [
+                "type": "redirect",
+                "redirect": ["regexSubstitution": "https://mirror.example/\\0"],
+            ],
+            "condition": [
+                "regexFilter": "^https?://.*",
+                "requestDomains": ["apple.com"],
+                "resourceTypes": ["font"],
+            ],
+        ]
+
+        let validatedRule = unsafe _WKWebExtensionDeclarativeNetRequestRule(dictionary: rule, rulesetID: "Test Ruleset", errorString: nil)
+        let convertedRules = try #require(validatedRule?.ruleInWebKitFormat)
+        #expect(convertedRules.count == 1)
+
+        let trigger = try #require(convertedRules.first?["trigger"] as? [String: Any])
+        #expect(trigger["url-filter"] as? String == "^https?://.*")
+    }
+
+    @Test
+    func specificRegexFilterWithRequestDomains() throws {
+        // Content blocker regular expressions cannot be intersected with a domain, so only a regexFilter that
+        // matches every URL can be replaced by the request domains.
+        let specificRegexFilters = [
+            "^https?://.*\\.js", "^https?://ads\\..*", "https?://.*/track", "^.*apple", "ads", "\\.*", "^https?://\\.*", "foo\\.*",
+            "^$", "^https?://$", "^https?:$", "^https://.*", "^http://.*", "^[a-z]+://.*",
+        ]
+
+        for regexFilter in specificRegexFilters {
+            let rule: [String: Any] = [
+                "id": 1,
+                "action": ["type": "block"],
+                "condition": [
+                    "regexFilter": regexFilter,
+                    "requestDomains": ["apple.com"],
+                    "resourceTypes": ["font"],
+                ],
+            ]
+
+            let validatedRule = unsafe _WKWebExtensionDeclarativeNetRequestRule(
+                dictionary: rule,
+                rulesetID: "Test Ruleset",
+                errorString: nil
+            )
+            let convertedRules = try #require(validatedRule?.ruleInWebKitFormat)
+            #expect(convertedRules.count == 1, "regexFilter \(regexFilter)")
+
+            let ruleConversion = withDebugIdentifiers([
+                "action": [
+                    "type": "block"
+                ],
+                "trigger": [
+                    "resource-type": ["font"],
+                    "url-filter": regexFilter,
+                ],
+            ])
+            #expect(convertedRules.first as? NSDictionary == ruleConversion as NSDictionary, "regexFilter \(regexFilter)")
+        }
+    }
+
+    @Test
     func ruleConversionWithInitiatorDomains() throws {
         let rule: [String: Any] = [
             "id": 1,

@@ -655,6 +655,44 @@ static BOOL isArrayOfExcludedDomainsValid(NSArray<NSString *> *excludedDomains)
     return YES;
 }
 
+// A regexFilter that accepts every URL, or every http(s) URL, does not narrow a rule. The content blocker parser has no
+// alternation, so a short list of spellings covers them.
+static BOOL isRegexFilterUnrestrictive(NSString *regexFilter)
+{
+    static NSArray<NSString *> *schemePrefixes = @[ @"https?://", @"https?:", @"[^:]+://", @".*://", @"(https?)://", @"(?:https?)://", @"http[s]?://" ];
+    static NSArray<NSString *> *anyTextPatterns = @[ @".*", @".+", @"(.*)", @".*?" ];
+
+    NSString *pattern = regexFilter;
+
+    BOOL hasStartAnchor = [pattern hasPrefix:@"^"];
+    if (hasStartAnchor)
+        pattern = [pattern substringFromIndex:1];
+
+    BOOL hasEndAnchor = [pattern hasSuffix:@"$"];
+    if (hasEndAnchor)
+        pattern = [pattern substringToIndex:pattern.length - 1];
+
+    // ^$ matches only the empty string.
+    if (!pattern.length)
+        return !hasStartAnchor || !hasEndAnchor;
+
+    if ([anyTextPatterns containsObject:pattern])
+        return YES;
+
+    for (NSString *schemePrefix in schemePrefixes) {
+        if (![pattern hasPrefix:schemePrefix])
+            continue;
+
+        // A scheme with an end anchor and nothing after it, such as ^https?://$, matches only that text.
+        NSString *remainder = [pattern substringFromIndex:schemePrefix.length];
+        BOOL matchesEveryURL = remainder.length ? [anyTextPatterns containsObject:remainder] : !hasEndAnchor;
+        if (matchesEveryURL)
+            return YES;
+    }
+
+    return NO;
+}
+
 static NSSet<NSString *> *validRequestMethods(void)
 {
     static NSSet<NSString *> *validRequestMethods = [NSSet setWithObjects:@"get", @"head", @"options", @"trace", @"put", @"delete", @"post", @"patch", @"connect", nil];
@@ -752,8 +790,11 @@ static BOOL isArrayOfRequestMethodsValid(NSArray<NSString *> *requestMethods)
             [convertedRules addObjectsFromArray:[self _convertRulesWithModifiedCondition:createModifiedConditionsForRequestMethod(_condition, excludedRequestMethod) webKitActionType:@"ignore-following-rules" chromeActionType:chromeActionType includeIdentifier:NO]];
     }
 
-    // ... and we also have to create one rule per request domain (unless we have a regex filter) and request method.
-    if (requestDomains && !_condition[declarativeNetRequestRuleConditionRegexFilterKey]) {
+    // ... and also one rule per request domain and request method. A regex filter can't be combined with a request domain,
+    // so a regex filter that narrows the rule, or that a regexSubstitution needs, still drops the request domains.
+    NSString *regexFilter = _condition[declarativeNetRequestRuleConditionRegexFilterKey];
+    BOOL regexFilterIsNeeded = regexFilter && (!isRegexFilterUnrestrictive(regexFilter) || _action[declarativeNetRequestRuleActionRedirect][declarativeNetRequestRuleRedirectRegexSubstitution]);
+    if (requestDomains && !regexFilterIsNeeded) {
         for (NSString *requestDomain in requestDomains) {
             NSString *combinedRequestDomainAndURLFilter = [self _combineRequestDomain:requestDomain withURLFilter:checked_objc_cast<NSString>(_condition[declarativeNetRequestRuleConditionURLFilterKey])];
             NSDictionary *modifiedConditionsForURLFilter = createModifiedConditionsForURLFilter(_condition, combinedRequestDomainAndURLFilter);
