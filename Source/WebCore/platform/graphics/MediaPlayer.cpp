@@ -709,6 +709,7 @@ void MediaPlayer::loadWithNextMediaEngine(const MediaPlayerFactory* current)
             if (m_pageIsVisible)
                 playerPrivate->setPageIsVisible(m_pageIsVisible);
             playerPrivate->setViewportVisibility(m_viewportVisibility);
+            playerPrivate->isInFullscreenOrPictureInPictureChanged(m_isInFullscreenOrPictureInPicture);
             if (m_isGatheringVideoFrameMetadata)
                 playerPrivate->startVideoFrameMetadataGathering();
             if (m_processIdentity)
