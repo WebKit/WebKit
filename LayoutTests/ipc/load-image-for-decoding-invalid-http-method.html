@@ -18,8 +18,8 @@ function requestWithMethod(method)
         getRequestDataToSerialize: {
             variantType: 'WebCore::ResourceRequest::RequestData',
             variant: {
-                m_url: { string: 'http://127.0.0.1:18080/image.png' },
-                m_firstPartyForCookies: { string: '' },
+                m_url: { stringCopy: 'http://127.0.0.1:18080/image.png' },
+                m_firstPartyForCookies: { stringCopy: '' },
                 m_timeoutInterval: 60.0,
                 m_httpMethod: method,
                 m_httpHeaderFields: { commonHeaders: [], uncommonHeaders: [] },
