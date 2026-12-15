@@ -548,7 +548,7 @@ String WebAutomationSession::effectiveHandleForWebFrameProxy(const WebFrameProxy
 // document with an empty URL, so PageLoadState::url() is empty for it. WebDriver clients
 // need to see "about:blank" instead, which is also what Document::urlForBindings() reports to
 // script for the same state.
-static URL activeOrInitialURL(WebPageProxy& page)
+static URL activeOrInitialURL(const WebPageProxy& page)
 {
     if (auto& unreachableURL = page.pageLoadState().committedUnreachableURL(); !unreachableURL.isEmpty())
         return unreachableURL;
@@ -2397,9 +2397,7 @@ void WebAutomationSession::contextCreatedForFrame(const WebFrameProxy& frame)
 void WebAutomationSession::contextDestroyedForPage(const WebPageProxy& page)
 {
     auto contextHandle = handleForWebPageProxy(page);
-    auto url = page.currentURL();
-    if (url.isEmpty())
-        url = aboutBlankURL().string();
+    String url = activeOrInitialURL(page).string();
     // The original opener may have closed already.
     auto originalOpener = handleOrNull(m_originalOpenerHandlesOfReportedPages.take(page.identifier()));
     auto [clientWindow, userContext] = getClientWindowAndUserContext(page);

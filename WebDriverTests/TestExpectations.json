@@ -2371,6 +2371,12 @@
             },
             "test_subscribe_to_one_context": {
                 "expected": {"all": {"status": ["PASS"]}}
+            },
+            "test_close_while_navigating[about:blank]": {
+                "expected": { "mac": { "status": ["PASS"]}, "glib": { "status": ["SKIP"], "bug": "webkit.org/b/288336"}}
+            },
+            "test_close_while_navigating[inline]": {
+                "expected": { "mac": { "status": ["PASS"]}, "glib": { "status": ["SKIP"], "bug": "webkit.org/b/288336"}}
             }
         },
         "expected": { "all": { "status": ["FAIL"], "bug": "webkit.org/b/288336"}}
