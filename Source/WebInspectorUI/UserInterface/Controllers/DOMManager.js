@@ -560,6 +560,19 @@ WI.DOMManager = class DOMManager extends WI.Object
         return data ? data.document : null;
     }
 
+    frameTargetForFrameIdentifier(frameIdentifier)
+    {
+        if (!frameIdentifier)
+            return null;
+
+        let frameKey = DOMManager.frameKeyForFrameIdentifier(frameIdentifier);
+        for (let [target, data] of this._frameTargetDOMData) {
+            if (data.document?.frameIdentifier && DOMManager.frameKeyForFrameIdentifier(data.document.frameIdentifier) === frameKey)
+                return target;
+        }
+        return null;
+    }
+
     isNodeInFrameTargetDocument(node, target)
     {
         let frameDocument = this.frameTargetDocumentForTarget(target);

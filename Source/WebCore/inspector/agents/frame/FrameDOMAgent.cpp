@@ -288,6 +288,10 @@ void FrameDOMAgent::unbind(Node& node)
             unbind(*before);
         if (RefPtr after = element->afterPseudoElement())
             unbind(*after);
+        if (RefPtr templateElement = dynamicDowncast<HTMLTemplateElement>(*element)) {
+            if (RefPtr content = templateElement->contentIfAvailable())
+                unbind(*content);
+        }
     }
 
     if (m_childrenRequested.remove(id)) {

@@ -33,6 +33,7 @@
 namespace WebCore {
 
 class Element;
+class HTMLFrameOwnerElement;
 class LocalFrame;
 class Node;
 class WeakPtrImplWithEventTargetData;
@@ -49,13 +50,21 @@ public:
     Inspector::Protocol::ErrorStringOr<void> removeDOMBreakpoint(Inspector::Protocol::DOM::NodeId, Inspector::Protocol::DOMDebugger::DOMBreakpointType) final;
 
     // InspectorInstrumentation
-    void frameDocumentUpdated();
-    void willInsertDOMNode(Node& parent);
-    void willRemoveDOMNode(Node&);
-    void didRemoveDOMNode(Node&);
-    void willModifyDOMAttr(Element&);
+    static void frameDocumentUpdated(LocalFrame&);
+    static void frameDetached(LocalFrame&);
+    static void frameOwnerContentFrameChanged(LocalFrame& parentFrame, HTMLFrameOwnerElement&);
+    static void willInsertDOMNode(LocalFrame&, Node& parent);
+    static void willRemoveDOMNode(LocalFrame&, Node&);
+    static void didRemoveDOMNode(LocalFrame&, Node&);
+    static void willModifyDOMAttr(LocalFrame&, Element&);
 
 private:
+    struct DOMBreakpointMatch {
+        Ref<Node> owner;
+        Ref<JSC::Breakpoint> breakpoint;
+        size_t distance { 0 };
+    };
+
     void enable() final;
     void disable() final;
 
@@ -63,7 +72,12 @@ private:
     using DOMBreakpointMap = WeakHashMap<Node, Ref<JSC::Breakpoint>, WeakPtrImplWithEventTargetData>;
     DOMBreakpointMap& domBreakpoints(Inspector::Protocol::DOMDebugger::DOMBreakpointType) LIFETIME_BOUND;
     void clearDOMBreakpoints();
-    bool canPauseRunningScript();
+    bool isNodeInInspectedFrameTree(Node&) const;
+    std::optional<DOMBreakpointMatch> findSubtreeModifiedBreakpoint(Node& startNode) const;
+    std::optional<DOMBreakpointMatch> findNodeRemovedBreakpoint(Node& removedNode) const;
+    void removeDOMBreakpointsInSubtree(Node&);
+    void removeStaleDOMBreakpoints();
+    void removeDOMBreakpointsInFrameSubtree(LocalFrame&);
     void breakOnDOMBreakpoint(Inspector::Protocol::DOMDebugger::DOMBreakpointType, Node& breakpointOwner, Ref<JSC::Breakpoint>&&, Node* targetNode = nullptr, bool insertion = false);
 
     WeakRef<LocalFrame> m_inspectedFrame;

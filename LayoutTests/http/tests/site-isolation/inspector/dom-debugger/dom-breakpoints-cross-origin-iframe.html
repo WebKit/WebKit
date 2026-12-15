@@ -208,12 +208,30 @@ function test() {
 
     addDOMBreakpointTestCase(suite, {
         name: "SiteIsolation.DOMDebugger.DOMBreakpoint.TemplateContent",
-        description: "Nodes of template contents have no frame, so their mutations never reach the frame's agent. A DOM breakpoint on them should be refused, not listed.",
+        description: "A DOM breakpoint on a node inside template contents should be listed and pause when mutated.",
         async test() {
-            let node = await nodeForExpression(crossOriginTarget, `document.getElementById("template").content.firstElementChild`);
+            let node = await nodeForExpression(crossOriginTarget, `templateTarget()`);
             InspectorTest.expectThat(node?.owningTarget === crossOriginTarget, "Template content node should be in the cross-origin frame target's tree.");
+            InspectorTest.expectTrue(WI.domDebuggerManager.supportsDOMBreakpointsForNode(node), "Template content node should support DOM breakpoints.");
 
             InspectorTest.log(`Adding "attribute-modified" DOM Breakpoint on the template content node...`);
+            let breakpoint = addDOMBreakpointForNode(node, WI.DOMBreakpoint.Type.AttributeModified);
+            await evaluateInFrameTarget(crossOriginTarget, "0");
+            InspectorTest.expectThat(WI.domDebuggerManager.domBreakpointsForNode(node).includes(breakpoint), "Breakpoint should be listed for the node.");
+
+            await expectDOMBreakpointPause("modifyTemplateAttribute()", breakpoint, {functionName: "modifyTemplateAttribute"});
+        }
+    });
+
+    addDOMBreakpointTestCase(suite, {
+        name: "SiteIsolation.DOMDebugger.DOMBreakpoint.DetachedDocument",
+        description: "Nodes of a detached document have no frame, so a DOM breakpoint on them should be refused, not listed.",
+        async test() {
+            let node = await nodeForExpression(crossOriginTarget, `detachedNode()`);
+            InspectorTest.expectThat(node?.owningTarget === crossOriginTarget, "Detached document node should belong to the cross-origin frame target.");
+            InspectorTest.expectFalse(WI.domDebuggerManager.supportsDOMBreakpointsForNode(node), "Detached document node should not support DOM breakpoints.");
+
+            InspectorTest.log(`Adding "attribute-modified" DOM Breakpoint on the detached document node...`);
             let breakpoint = new WI.DOMBreakpoint(node, WI.DOMBreakpoint.Type.AttributeModified);
             WI.domDebuggerManager.addDOMBreakpoint(breakpoint);
             let listed = WI.domDebuggerManager.domBreakpointsForNode(node).includes(breakpoint);
@@ -221,7 +239,7 @@ function test() {
             if (listed)
                 trackDOMBreakpoint(breakpoint);
 
-            InspectorTest.log(`Setting a "subtree-modified" DOM Breakpoint on the template content node directly...`);
+            InspectorTest.log(`Setting a "subtree-modified" DOM Breakpoint on the detached document node directly...`);
             await InspectorTest.expectException(async () => {
                 await crossOriginTarget.DOMDebuggerAgent.setDOMBreakpoint.invoke({nodeId: node.backendNodeId, type: WI.DOMBreakpoint.Type.SubtreeModified});
             });

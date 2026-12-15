@@ -195,6 +195,15 @@ int InspectorInstrumentation::identifierForNodeImpl(InstrumentingAgents& instrum
     return 0;
 }
 
+static RefPtr<LocalFrame> frameForDocument(Document& document)
+{
+    if (RefPtr frame = document.frame())
+        return frame;
+    if (auto* templateHost = document.templateDocumentHost(); templateHost && !templateHost->isInDestructor())
+        return templateHost->frame();
+    return nullptr;
+}
+
 void InspectorInstrumentation::addEventListenersToNodeImpl(InstrumentingAgents& instrumentingAgents, Node& node)
 {
     if (CheckedPtr domAgent = instrumentingAgents.persistentDOMAgent())
@@ -209,15 +218,13 @@ void InspectorInstrumentation::willInsertDOMNodeImpl(InstrumentingAgents& instru
 {
     if (CheckedPtr pageDOMDebuggerAgent = instrumentingAgents.enabledPageDOMDebuggerAgent())
         pageDOMDebuggerAgent->willInsertDOMNode(parent);
-    if (RefPtr frame = parent.document().frame()) {
-        if (CheckedPtr frameDOMDebuggerAgent = frame->inspectorController().instrumentingAgents().enabledFrameDOMDebuggerAgent())
-            frameDOMDebuggerAgent->willInsertDOMNode(parent);
-    }
+    if (RefPtr frame = frameForDocument(parent.document()))
+        FrameDOMDebuggerAgent::willInsertDOMNode(*frame, parent);
 }
 
 void InspectorInstrumentation::didInsertDOMNodeImpl(InstrumentingAgents& instrumentingAgents, Node& node)
 {
-    if (RefPtr frame = node.document().frame()) {
+    if (RefPtr frame = frameForDocument(node.document())) {
         if (CheckedPtr frameDOMAgent = frame->inspectorController().instrumentingAgents().persistentFrameDOMAgent())
             frameDOMAgent->didInsertDOMNode(node);
         if (CheckedPtr frameCSSAgent = frame->inspectorController().instrumentingAgents().enabledFrameCSSAgent())
@@ -233,17 +240,14 @@ void InspectorInstrumentation::willRemoveDOMNodeImpl(InstrumentingAgents& instru
 {
     if (CheckedPtr pageDOMDebuggerAgent = instrumentingAgents.enabledPageDOMDebuggerAgent())
         pageDOMDebuggerAgent->willRemoveDOMNode(node);
-    if (RefPtr frame = node.document().frame()) {
-        if (CheckedPtr frameDOMDebuggerAgent = frame->inspectorController().instrumentingAgents().enabledFrameDOMDebuggerAgent())
-            frameDOMDebuggerAgent->willRemoveDOMNode(node);
-    }
+    if (RefPtr frame = frameForDocument(node.document()))
+        FrameDOMDebuggerAgent::willRemoveDOMNode(*frame, node);
 }
 
 void InspectorInstrumentation::didRemoveDOMNodeImpl(InstrumentingAgents& instrumentingAgents, Node& node)
 {
-    if (RefPtr frame = node.document().frame()) {
-        if (CheckedPtr frameDOMDebuggerAgent = frame->inspectorController().instrumentingAgents().enabledFrameDOMDebuggerAgent())
-            frameDOMDebuggerAgent->didRemoveDOMNode(node);
+    if (RefPtr frame = frameForDocument(node.document())) {
+        FrameDOMDebuggerAgent::didRemoveDOMNode(*frame, node);
         if (CheckedPtr frameDOMAgent = frame->inspectorController().instrumentingAgents().persistentFrameDOMAgent())
             frameDOMAgent->didRemoveDOMNode(node);
         if (CheckedPtr frameCSSAgent = frame->inspectorController().instrumentingAgents().enabledFrameCSSAgent())
@@ -259,7 +263,7 @@ void InspectorInstrumentation::didRemoveDOMNodeImpl(InstrumentingAgents& instrum
 
 void InspectorInstrumentation::willDestroyDOMNodeImpl(InstrumentingAgents& instrumentingAgents, Node& node)
 {
-    if (RefPtr frame = node.document().frame()) {
+    if (RefPtr frame = frameForDocument(node.document())) {
         if (CheckedPtr frameDOMAgent = frame->inspectorController().instrumentingAgents().persistentFrameDOMAgent())
             frameDOMAgent->willDestroyDOMNode(node);
         if (CheckedPtr frameCSSAgent = frame->inspectorController().instrumentingAgents().enabledFrameCSSAgent())
@@ -317,9 +321,8 @@ void InspectorInstrumentation::willModifyDOMAttrImpl(InstrumentingAgents& instru
 {
     if (CheckedPtr pageDOMDebuggerAgent = instrumentingAgents.enabledPageDOMDebuggerAgent())
         pageDOMDebuggerAgent->willModifyDOMAttr(element);
-    if (RefPtr frame = element.document().frame()) {
-        if (CheckedPtr frameDOMDebuggerAgent = frame->inspectorController().instrumentingAgents().enabledFrameDOMDebuggerAgent())
-            frameDOMDebuggerAgent->willModifyDOMAttr(element);
+    if (RefPtr frame = frameForDocument(element.document())) {
+        FrameDOMDebuggerAgent::willModifyDOMAttr(*frame, element);
         if (CheckedPtr frameDOMAgent = frame->inspectorController().instrumentingAgents().persistentFrameDOMAgent())
             frameDOMAgent->willModifyDOMAttr(element, oldValue, newValue);
     }
@@ -329,7 +332,7 @@ void InspectorInstrumentation::willModifyDOMAttrImpl(InstrumentingAgents& instru
 
 void InspectorInstrumentation::didModifyDOMAttrImpl(InstrumentingAgents& instrumentingAgents, Element& element, const AtomString& name, const AtomString& value)
 {
-    if (RefPtr frame = element.document().frame()) {
+    if (RefPtr frame = frameForDocument(element.document())) {
         if (CheckedPtr frameDOMAgent = frame->inspectorController().instrumentingAgents().persistentFrameDOMAgent())
             frameDOMAgent->didModifyDOMAttr(element, name, value);
         if (CheckedPtr frameCSSAgent = frame->inspectorController().instrumentingAgents().enabledFrameCSSAgent())
@@ -343,7 +346,7 @@ void InspectorInstrumentation::didModifyDOMAttrImpl(InstrumentingAgents& instrum
 
 void InspectorInstrumentation::didRemoveDOMAttrImpl(InstrumentingAgents& instrumentingAgents, Element& element, const AtomString& name)
 {
-    if (RefPtr frame = element.document().frame()) {
+    if (RefPtr frame = frameForDocument(element.document())) {
         if (CheckedPtr frameDOMAgent = frame->inspectorController().instrumentingAgents().persistentFrameDOMAgent())
             frameDOMAgent->didRemoveDOMAttr(element, name);
         if (CheckedPtr frameCSSAgent = frame->inspectorController().instrumentingAgents().enabledFrameCSSAgent())
@@ -359,15 +362,13 @@ void InspectorInstrumentation::willInvalidateStyleAttrImpl(InstrumentingAgents& 
 {
     if (CheckedPtr pageDOMDebuggerAgent = instrumentingAgents.enabledPageDOMDebuggerAgent())
         pageDOMDebuggerAgent->willModifyDOMAttr(element);
-    if (RefPtr frame = element.document().frame()) {
-        if (CheckedPtr frameDOMDebuggerAgent = frame->inspectorController().instrumentingAgents().enabledFrameDOMDebuggerAgent())
-            frameDOMDebuggerAgent->willModifyDOMAttr(element);
-    }
+    if (RefPtr frame = frameForDocument(element.document()))
+        FrameDOMDebuggerAgent::willModifyDOMAttr(*frame, element);
 }
 
 void InspectorInstrumentation::didInvalidateStyleAttrImpl(InstrumentingAgents& instrumentingAgents, Element& element)
 {
-    if (RefPtr frame = element.document().frame()) {
+    if (RefPtr frame = frameForDocument(element.document())) {
         if (CheckedPtr frameDOMAgent = frame->inspectorController().instrumentingAgents().persistentFrameDOMAgent())
             frameDOMAgent->didInvalidateStyleAttr(element);
         if (CheckedPtr frameCSSAgent = frame->inspectorController().instrumentingAgents().enabledFrameCSSAgent())
@@ -456,7 +457,7 @@ void InspectorInstrumentation::didMutateStyleSheetImpl(CSSStyleSheet& styleSheet
 
 void InspectorInstrumentation::didPushShadowRootImpl(InstrumentingAgents& instrumentingAgents, Element& host, ShadowRoot& root)
 {
-    if (RefPtr frame = host.document().frame()) {
+    if (RefPtr frame = frameForDocument(host.document())) {
         if (CheckedPtr frameDOMAgent = frame->inspectorController().instrumentingAgents().persistentFrameDOMAgent())
             frameDOMAgent->didPushShadowRoot(host, root);
     }
@@ -466,7 +467,7 @@ void InspectorInstrumentation::didPushShadowRootImpl(InstrumentingAgents& instru
 
 void InspectorInstrumentation::willPopShadowRootImpl(InstrumentingAgents& instrumentingAgents, Element& host, ShadowRoot& root)
 {
-    if (RefPtr frame = host.document().frame()) {
+    if (RefPtr frame = frameForDocument(host.document())) {
         if (CheckedPtr frameDOMAgent = frame->inspectorController().instrumentingAgents().persistentFrameDOMAgent())
             frameDOMAgent->willPopShadowRoot(host, root);
     }
@@ -618,7 +619,7 @@ bool InspectorInstrumentation::forcePseudoStateImpl(InstrumentingAgents& instrum
 
 void InspectorInstrumentation::characterDataModifiedImpl(InstrumentingAgents& instrumentingAgents, CharacterData& characterData)
 {
-    if (RefPtr frame = characterData.document().frame()) {
+    if (RefPtr frame = frameForDocument(characterData.document())) {
         if (CheckedPtr frameDOMAgent = frame->inspectorController().instrumentingAgents().persistentFrameDOMAgent())
             frameDOMAgent->characterDataModified(characterData);
         if (CheckedPtr frameCSSAgent = frame->inspectorController().instrumentingAgents().enabledFrameCSSAgent())
@@ -1153,6 +1154,8 @@ void InspectorInstrumentation::frameAttachedImpl(InstrumentingAgents& instrument
 
 void InspectorInstrumentation::frameDetachedFromParentImpl(InstrumentingAgents& instrumentingAgents, LocalFrame& frame)
 {
+    FrameDOMDebuggerAgent::frameDetached(frame);
+
     if (CheckedPtr pageAgent = instrumentingAgents.enabledPageAgent())
         pageAgent->frameDetached(frame);
 
@@ -1247,7 +1250,8 @@ void InspectorInstrumentation::didCommitLoadImpl(InstrumentingAgents& instrument
 
     if (RefPtr document = frame.document()) {
         if (RefPtr frameOwner = document->ownerElement()) {
-            if (RefPtr parentFrame = frameOwner->document().frame()) {
+            if (RefPtr parentFrame = frameForDocument(frameOwner->document())) {
+                FrameDOMDebuggerAgent::frameOwnerContentFrameChanged(*parentFrame, *frameOwner);
                 if (CheckedPtr frameDOMAgent = parentFrame->inspectorController().instrumentingAgents().persistentFrameDOMAgent())
                     frameDOMAgent->frameOwnerContentFrameChanged(*frameOwner);
             }
@@ -1265,7 +1269,8 @@ void InspectorInstrumentation::frameOwnerContentFrameChangedImpl(InstrumentingAg
     if (!instrumentingAgents.developerExtrasEnabled()) [[likely]]
         return;
 
-    if (RefPtr frame = frameOwner.document().frame()) {
+    if (RefPtr frame = frameForDocument(frameOwner.document())) {
+        FrameDOMDebuggerAgent::frameOwnerContentFrameChanged(*frame, frameOwner);
         if (CheckedPtr frameDOMAgent = frame->inspectorController().instrumentingAgents().persistentFrameDOMAgent())
             frameDOMAgent->frameOwnerContentFrameChanged(frameOwner);
     }
@@ -1290,8 +1295,7 @@ void InspectorInstrumentation::frameDocumentUpdatedImpl(InstrumentingAgents& ins
     if (CheckedPtr pageDOMDebuggerAgent = instrumentingAgents.enabledPageDOMDebuggerAgent())
         pageDOMDebuggerAgent->frameDocumentUpdated(frame);
 
-    if (CheckedPtr frameDOMDebuggerAgent = instrumentingAgents.enabledFrameDOMDebuggerAgent())
-        frameDOMDebuggerAgent->frameDocumentUpdated();
+    FrameDOMDebuggerAgent::frameDocumentUpdated(frame);
 }
 
 void InspectorInstrumentation::loaderDetachedFromFrameImpl(InstrumentingAgents& instrumentingAgents, DocumentLoader& loader)

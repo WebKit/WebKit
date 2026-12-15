@@ -196,11 +196,28 @@ PASS: Should not pause for a removed breakpoint.
 
 -- Running test case: SiteIsolation.DOMDebugger.DOMBreakpoint.TemplateContent
 PASS: Template content node should be in the cross-origin frame target's tree.
+PASS: Template content node should support DOM breakpoints.
 Adding "attribute-modified" DOM Breakpoint on the template content node...
+PASS: Breakpoint should be listed for the node.
+PASS: Should pause exactly once.
+PASS: Should pause in the cross-origin frame target.
+PASS: Pause reason should be DOM.
+PASS: Pause type should be "attribute-modified".
+PASS: Pause nodeId should be the breakpoint node, in the frame target's id space.
+PASS: Pause should have no targetNodeId.
+PASS: Pause should not be for an insertion.
+PASS: Top call frame should be "modifyTemplateAttribute".
+PASS: Pause data should lead to the breakpoint.
+-- Running test teardown.
+
+-- Running test case: SiteIsolation.DOMDebugger.DOMBreakpoint.DetachedDocument
+PASS: Detached document node should belong to the cross-origin frame target.
+PASS: Detached document node should not support DOM breakpoints.
+Adding "attribute-modified" DOM Breakpoint on the detached document node...
 PASS: Breakpoint should not be listed for the node.
-Setting a "subtree-modified" DOM Breakpoint on the template content node directly...
+Setting a "subtree-modified" DOM Breakpoint on the detached document node directly...
 PASS: Should produce an exception.
-Error: Not supported for nodes outside the frame's document
+Error: Not supported for nodes outside the frame's tree
 -- Running test teardown.
 
 -- Running test case: SiteIsolation.DOMDebugger.DOMBreakpoint.FrameTargetWithoutDOMBreakpoints

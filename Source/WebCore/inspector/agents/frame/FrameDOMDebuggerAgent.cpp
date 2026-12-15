@@ -30,12 +30,20 @@
 #include "Document.h"
 #include "Element.h"
 #include "FrameDOMAgent.h"
+#include "FrameDebuggerAgent.h"
 #include "FrameDestructionObserverInlines.h"
+#include "FrameInlines.h"
 #include "FrameInspectorController.h"
+#include "HTMLFrameOwnerElement.h"
 #include "InspectorDOMAgent.h"
+#include "InspectorIdentifierRegistry.h"
 #include "InstrumentingAgents.h"
+#include "JSDOMWindowBase.h"
+#include "JSWindowProxy.h"
 #include "LocalFrame.h"
+#include "LocalFrameInlines.h"
 #include "NodeDocument.h"
+#include "WindowProxy.h"
 #include <JavaScriptCore/CallFrameInlines.h>
 #include <JavaScriptCore/CodeBlock.h>
 #include <JavaScriptCore/Debugger.h>
@@ -50,6 +58,102 @@ namespace WebCore {
 using namespace Inspector;
 
 WTF_MAKE_TZONE_ALLOCATED_IMPL(FrameDOMDebuggerAgent);
+
+NODELETE static Document* hostDocumentForNode(Node& node)
+{
+    auto& document = node.document();
+    if (auto* templateHost = document.templateDocumentHost())
+        return templateHost->isInDestructor() ? nullptr : templateHost;
+    return document.isInDestructor() ? nullptr : &document;
+}
+
+static RefPtr<LocalFrame> hostFrameForNode(Node& node)
+{
+    if (auto* document = hostDocumentForNode(node))
+        return document->frame();
+    return nullptr;
+}
+
+NODELETE static bool isInInnerSubtree(Node& root, Node& candidate)
+{
+    for (CheckedPtr current = &candidate; current; current = InspectorDOMAgent::innerParentNode(current.get())) {
+        if (current == &root)
+            return true;
+    }
+    return false;
+}
+
+static bool isInLocalFrameSubtree(LocalFrame& frame, LocalFrame& root)
+{
+    for (RefPtr current = &frame; current; current = dynamicDowncast<LocalFrame>(current->tree().parent())) {
+        if (current == &root)
+            return true;
+    }
+    return false;
+}
+
+template<typename Callback>
+static void forEachLocalAncestorFrame(LocalFrame& startFrame, NOESCAPE const Callback& callback)
+{
+    for (RefPtr frame = &startFrame; frame; frame = dynamicDowncast<LocalFrame>(frame->tree().parent())) {
+        if (callback(*frame) == IterationStatus::Done)
+            return;
+    }
+}
+
+template<typename Callback>
+static void forEachLocalDescendantFrame(LocalFrame& rootFrame, NOESCAPE const Callback& callback)
+{
+    Vector<Ref<LocalFrame>> stack;
+    for (RefPtr child = rootFrame.tree().firstChild(); child; child = child->tree().nextSibling()) {
+        if (RefPtr localChild = dynamicDowncast<LocalFrame>(child))
+            stack.append(localChild.releaseNonNull());
+    }
+
+    while (!stack.isEmpty()) {
+        Ref frame = stack.takeLast();
+        callback(frame.get());
+        for (RefPtr child = frame->tree().firstChild(); child; child = child->tree().nextSibling()) {
+            if (RefPtr localChild = dynamicDowncast<LocalFrame>(child))
+                stack.append(localChild.releaseNonNull());
+        }
+    }
+}
+
+// The debugger pauses on the top call frame and shows the first frame with script.
+// Script of another same-process frame can mutate this frame's nodes directly (leaving its own frame
+// on top) or via a DOM method in the node's realm (leaving its script below the native frame).
+// Pause on the FrameDebuggerAgent attached to the top call frame so debugger assertions and
+// InjectedScript ownership hold, provided the running script also has an attached debugger.
+static CheckedPtr<FrameDebuggerAgent> pausingDebuggerAgentForRunningScript(JSC::VM& vm)
+{
+    auto* topCallFrame = vm.topCallFrame;
+    if (!topCallFrame)
+        return nullptr;
+
+    auto* topGlobalObject = topCallFrame->lexicalGlobalObject(vm);
+    auto* window = dynamicDowncast<JSDOMWindowBase>(topGlobalObject);
+    RefPtr topFrame = window ? dynamicDowncast<LocalFrame>(protect(window->proxy().wrapped())->frame()) : nullptr;
+    if (!topFrame)
+        return nullptr;
+
+    auto* topDebugger = topFrame->inspectorController().debugger();
+    if (!topDebugger || !topDebugger->isAttached(topGlobalObject))
+        return nullptr;
+
+    bool scriptHasAttachedDebugger = false;
+    JSC::StackVisitor::visit(topCallFrame, vm, [&](auto& visitor) {
+        if (!visitor->codeBlock())
+            return IterationStatus::Continue;
+        auto* scriptGlobalObject = visitor->codeBlock()->globalObject();
+        scriptHasAttachedDebugger = scriptGlobalObject && scriptGlobalObject->debugger();
+        return IterationStatus::Done;
+    });
+    if (!scriptHasAttachedDebugger)
+        return nullptr;
+
+    return topFrame->inspectorController().instrumentingAgents().enabledFrameDebuggerAgent();
+}
 
 FrameDOMDebuggerAgent::FrameDOMDebuggerAgent(FrameAgentContext& context, InspectorDebuggerAgent* debuggerAgent)
     : InspectorDOMDebuggerAgent(context, debuggerAgent)
@@ -96,6 +200,19 @@ void FrameDOMDebuggerAgent::clearDOMBreakpoints()
     m_nodeRemovedBreakpoints.clear();
 }
 
+bool FrameDOMDebuggerAgent::isNodeInInspectedFrameTree(Node& node) const
+{
+    auto* document = hostDocumentForNode(node);
+    if (!document)
+        return false;
+
+    RefPtr frame = document->frame();
+    if (!frame || frame->document() != document)
+        return false;
+
+    return isInLocalFrameSubtree(*frame, m_inspectedFrame.get());
+}
+
 Inspector::Protocol::ErrorStringOr<void> FrameDOMDebuggerAgent::setDOMBreakpoint(Inspector::Protocol::DOM::NodeId nodeId, Inspector::Protocol::DOMDebugger::DOMBreakpointType type, RefPtr<JSON::Object>&& options)
 {
     CheckedPtr domAgent = protect(m_instrumentingAgents)->persistentFrameDOMAgent();
@@ -107,9 +224,8 @@ Inspector::Protocol::ErrorStringOr<void> FrameDOMDebuggerAgent::setDOMBreakpoint
     if (!node)
         return makeUnexpected(errorString);
 
-    // FIXME: <https://webkit.org/b/328682> Mutation hooks only reach the agent of the node's own frame, so nodes of nested frames and of template contents could never pause.
-    if (node->document().frame() != m_inspectedFrame.ptr())
-        return makeUnexpected("Not supported for nodes outside the frame's document"_s);
+    if (!isNodeInInspectedFrameTree(*node))
+        return makeUnexpected("Not supported for nodes outside the frame's tree"_s);
 
     auto breakpoint = InspectorDebuggerAgent::debuggerBreakpointFromPayload(errorString, WTF::move(options));
     if (!breakpoint)
@@ -136,129 +252,247 @@ Inspector::Protocol::ErrorStringOr<void> FrameDOMDebuggerAgent::removeDOMBreakpo
     return { };
 }
 
-void FrameDOMDebuggerAgent::frameDocumentUpdated()
+void FrameDOMDebuggerAgent::frameDocumentUpdated(LocalFrame& frame)
 {
-    clearDOMBreakpoints();
+    forEachLocalAncestorFrame(frame, [&](LocalFrame& currentFrame) {
+        if (CheckedPtr agent = currentFrame.inspectorController().instrumentingAgents().enabledFrameDOMDebuggerAgent()) {
+            if (&currentFrame == &frame)
+                agent->clearDOMBreakpoints();
+            else
+                agent->removeStaleDOMBreakpoints();
+        }
+        return IterationStatus::Continue;
+    });
+}
+
+void FrameDOMDebuggerAgent::frameDetached(LocalFrame& frame)
+{
+    forEachLocalAncestorFrame(frame, [&](LocalFrame& currentFrame) {
+        if (CheckedPtr agent = currentFrame.inspectorController().instrumentingAgents().enabledFrameDOMDebuggerAgent()) {
+            if (&currentFrame == &frame)
+                agent->clearDOMBreakpoints();
+            else
+                agent->removeDOMBreakpointsInFrameSubtree(frame);
+        }
+        return IterationStatus::Continue;
+    });
+}
+
+void FrameDOMDebuggerAgent::frameOwnerContentFrameChanged(LocalFrame& parentFrame, HTMLFrameOwnerElement& frameOwner)
+{
+    forEachLocalAncestorFrame(parentFrame, [&](LocalFrame& currentFrame) {
+        if (CheckedPtr agent = currentFrame.inspectorController().instrumentingAgents().enabledFrameDOMDebuggerAgent())
+            agent->removeDOMBreakpointsInSubtree(frameOwner);
+        return IterationStatus::Continue;
+    });
 }
 
 // Matching follows PageDOMDebuggerAgent: the breakpoint owner closest to the mutated node wins.
 
-void FrameDOMDebuggerAgent::willInsertDOMNode(Node& parent)
+auto FrameDOMDebuggerAgent::findSubtreeModifiedBreakpoint(Node& startNode) const -> std::optional<DOMBreakpointMatch>
 {
     if (m_subtreeModifiedBreakpoints.isEmptyIgnoringNullReferences())
-        return;
+        return std::nullopt;
 
-    for (RefPtr owner = &parent; owner; owner = InspectorDOMAgent::innerParentNode(owner.get())) {
-        if (RefPtr breakpoint = m_subtreeModifiedBreakpoints.get(*owner)) {
-            breakOnDOMBreakpoint(Inspector::Protocol::DOMDebugger::DOMBreakpointType::SubtreeModified, *owner, breakpoint.releaseNonNull(), nullptr, true);
-            return;
-        }
+    size_t distance = 0;
+    for (RefPtr owner = &startNode; owner; owner = InspectorDOMAgent::innerParentNode(owner.get()), ++distance) {
+        if (RefPtr breakpoint = m_subtreeModifiedBreakpoints.get(*owner))
+            return DOMBreakpointMatch { owner.releaseNonNull(), breakpoint.releaseNonNull(), distance };
     }
+    return std::nullopt;
 }
 
-void FrameDOMDebuggerAgent::willRemoveDOMNode(Node& node)
+auto FrameDOMDebuggerAgent::findNodeRemovedBreakpoint(Node& removedNode) const -> std::optional<DOMBreakpointMatch>
 {
-    RefPtr<Node> closestOwner;
-    RefPtr<JSC::Breakpoint> closestBreakpoint;
-    std::optional<size_t> closestDistance;
+    if (m_nodeRemovedBreakpoints.isEmptyIgnoringNullReferences())
+        return std::nullopt;
+
+    std::optional<DOMBreakpointMatch> closestMatch;
     for (auto entry : m_nodeRemovedBreakpoints) {
         size_t distance = 0;
         RefPtr current = &entry.key;
-        while (current && current != &node) {
+        while (current && current != &removedNode) {
             ++distance;
             current = InspectorDOMAgent::innerParentNode(current.get());
         }
         if (!current)
             continue;
 
-        if (!closestDistance || distance < *closestDistance) {
-            closestDistance = distance;
-            closestOwner = &entry.key;
-            closestBreakpoint = entry.value.ptr();
-        }
+        if (!closestMatch || distance < closestMatch->distance)
+            closestMatch = DOMBreakpointMatch { Ref { entry.key }, entry.value.copyRef(), distance };
     }
-
-    if (closestBreakpoint) {
-        breakOnDOMBreakpoint(Inspector::Protocol::DOMDebugger::DOMBreakpointType::NodeRemoved, *closestOwner, closestBreakpoint.releaseNonNull(), &node);
-        return;
-    }
-
-    if (m_subtreeModifiedBreakpoints.isEmptyIgnoringNullReferences())
-        return;
-
-    for (RefPtr owner = &node; owner; owner = InspectorDOMAgent::innerParentNode(owner.get())) {
-        if (RefPtr breakpoint = m_subtreeModifiedBreakpoints.get(*owner)) {
-            breakOnDOMBreakpoint(Inspector::Protocol::DOMDebugger::DOMBreakpointType::SubtreeModified, *owner, breakpoint.releaseNonNull(), &node);
-            return;
-        }
-    }
+    return closestMatch;
 }
 
-void FrameDOMDebuggerAgent::didRemoveDOMNode(Node& node)
+void FrameDOMDebuggerAgent::willInsertDOMNode(LocalFrame& frame, Node& parent)
+{
+    CheckedPtr<FrameDOMDebuggerAgent> closestAgent;
+    std::optional<DOMBreakpointMatch> closestMatch;
+
+    forEachLocalAncestorFrame(frame, [&](LocalFrame& currentFrame) {
+        CheckedPtr agent = currentFrame.inspectorController().instrumentingAgents().enabledFrameDOMDebuggerAgent();
+        if (!agent)
+            return IterationStatus::Continue;
+
+        if (auto match = agent->findSubtreeModifiedBreakpoint(parent)) {
+            if (!closestMatch || match->distance < closestMatch->distance) {
+                closestAgent = agent;
+                closestMatch = WTF::move(match);
+            }
+        }
+        return IterationStatus::Continue;
+    });
+
+    if (closestAgent && closestMatch)
+        closestAgent->breakOnDOMBreakpoint(Inspector::Protocol::DOMDebugger::DOMBreakpointType::SubtreeModified, closestMatch->owner, WTF::move(closestMatch->breakpoint), nullptr, true);
+}
+
+void FrameDOMDebuggerAgent::willRemoveDOMNode(LocalFrame& frame, Node& node)
+{
+    CheckedPtr<FrameDOMDebuggerAgent> closestAgent;
+    std::optional<DOMBreakpointMatch> closestMatch;
+
+    auto considerNodeRemoved = [&](LocalFrame& currentFrame) {
+        CheckedPtr agent = currentFrame.inspectorController().instrumentingAgents().enabledFrameDOMDebuggerAgent();
+        if (!agent)
+            return;
+
+        if (auto match = agent->findNodeRemovedBreakpoint(node)) {
+            if (!closestMatch || match->distance < closestMatch->distance) {
+                closestAgent = agent;
+                closestMatch = WTF::move(match);
+            }
+        }
+    };
+
+    forEachLocalAncestorFrame(frame, [&](LocalFrame& currentFrame) {
+        considerNodeRemoved(currentFrame);
+        return IterationStatus::Continue;
+    });
+    forEachLocalDescendantFrame(frame, considerNodeRemoved);
+
+    if (closestAgent && closestMatch) {
+        closestAgent->breakOnDOMBreakpoint(Inspector::Protocol::DOMDebugger::DOMBreakpointType::NodeRemoved, closestMatch->owner, WTF::move(closestMatch->breakpoint), &node);
+        return;
+    }
+
+    forEachLocalAncestorFrame(frame, [&](LocalFrame& currentFrame) {
+        CheckedPtr agent = currentFrame.inspectorController().instrumentingAgents().enabledFrameDOMDebuggerAgent();
+        if (!agent)
+            return IterationStatus::Continue;
+
+        if (auto match = agent->findSubtreeModifiedBreakpoint(node)) {
+            if (!closestMatch || match->distance < closestMatch->distance) {
+                closestAgent = agent;
+                closestMatch = WTF::move(match);
+            }
+        }
+        return IterationStatus::Continue;
+    });
+
+    if (closestAgent && closestMatch)
+        closestAgent->breakOnDOMBreakpoint(Inspector::Protocol::DOMDebugger::DOMBreakpointType::SubtreeModified, closestMatch->owner, WTF::move(closestMatch->breakpoint), &node);
+}
+
+void FrameDOMDebuggerAgent::didRemoveDOMNode(LocalFrame& frame, Node& node)
+{
+    auto removeInAgent = [&](LocalFrame& currentFrame) {
+        if (CheckedPtr agent = currentFrame.inspectorController().instrumentingAgents().enabledFrameDOMDebuggerAgent())
+            agent->removeDOMBreakpointsInSubtree(node);
+    };
+
+    forEachLocalAncestorFrame(frame, [&](LocalFrame& currentFrame) {
+        removeInAgent(currentFrame);
+        return IterationStatus::Continue;
+    });
+    forEachLocalDescendantFrame(frame, removeInAgent);
+}
+
+void FrameDOMDebuggerAgent::removeDOMBreakpointsInSubtree(Node& node)
 {
     auto isInRemovedSubtree = [node = Ref { node }](auto& entry) {
-        return node->contains(entry.key);
+        return isInInnerSubtree(node.get(), entry.key);
     };
     m_subtreeModifiedBreakpoints.removeIf(isInRemovedSubtree);
     m_attributeModifiedBreakpoints.removeIf(isInRemovedSubtree);
     m_nodeRemovedBreakpoints.removeIf(isInRemovedSubtree);
 }
 
-void FrameDOMDebuggerAgent::willModifyDOMAttr(Element& element)
+void FrameDOMDebuggerAgent::removeStaleDOMBreakpoints()
 {
-    if (m_attributeModifiedBreakpoints.isEmptyIgnoringNullReferences())
-        return;
-
-    if (RefPtr breakpoint = m_attributeModifiedBreakpoints.get(element))
-        breakOnDOMBreakpoint(Inspector::Protocol::DOMDebugger::DOMBreakpointType::AttributeModified, element, breakpoint.releaseNonNull());
+    auto isStale = [this](auto& entry) {
+        return !isNodeInInspectedFrameTree(entry.key);
+    };
+    m_subtreeModifiedBreakpoints.removeIf(isStale);
+    m_attributeModifiedBreakpoints.removeIf(isStale);
+    m_nodeRemovedBreakpoints.removeIf(isStale);
 }
 
-// The debugger pauses on the top call frame, and shows the first frame with script. A DOM method called by script of another
-// frame runs in the realm of the node's frame, with the other frame's script below it.
-bool FrameDOMDebuggerAgent::canPauseRunningScript()
+void FrameDOMDebuggerAgent::removeDOMBreakpointsInFrameSubtree(LocalFrame& detachedFrame)
 {
-    auto* debugger = protect(m_inspectedFrame)->inspectorController().debugger();
-    auto& vm = commonVM();
-    auto* topCallFrame = vm.topCallFrame;
-    if (!debugger || !topCallFrame || !debugger->isAttached(topCallFrame->lexicalGlobalObject(vm)))
-        return false;
+    auto isInDetachedSubtree = [detachedFrame = Ref { detachedFrame }](auto& entry) {
+        RefPtr nodeFrame = hostFrameForNode(entry.key);
+        return !nodeFrame || isInLocalFrameSubtree(*nodeFrame, detachedFrame.get());
+    };
+    m_subtreeModifiedBreakpoints.removeIf(isInDetachedSubtree);
+    m_attributeModifiedBreakpoints.removeIf(isInDetachedSubtree);
+    m_nodeRemovedBreakpoints.removeIf(isInDetachedSubtree);
+}
 
-    bool attached = false;
-    JSC::StackVisitor::visit(topCallFrame, vm, [&](auto& visitor) {
-        if (!visitor->codeBlock())
+void FrameDOMDebuggerAgent::willModifyDOMAttr(LocalFrame& frame, Element& element)
+{
+    forEachLocalAncestorFrame(frame, [&](LocalFrame& currentFrame) {
+        CheckedPtr agent = currentFrame.inspectorController().instrumentingAgents().enabledFrameDOMDebuggerAgent();
+        if (!agent)
             return IterationStatus::Continue;
-        attached = debugger->isAttached(visitor->codeBlock()->globalObject());
-        return IterationStatus::Done;
+
+        if (RefPtr breakpoint = agent->m_attributeModifiedBreakpoints.get(element)) {
+            agent->breakOnDOMBreakpoint(Inspector::Protocol::DOMDebugger::DOMBreakpointType::AttributeModified, element, breakpoint.releaseNonNull());
+            return IterationStatus::Done;
+        }
+        return IterationStatus::Continue;
     });
-    return attached;
 }
 
 void FrameDOMDebuggerAgent::breakOnDOMBreakpoint(Inspector::Protocol::DOMDebugger::DOMBreakpointType type, Node& breakpointOwner, Ref<JSC::Breakpoint>&& breakpoint, Node* targetNode, bool insertion)
 {
-    CheckedPtr debuggerAgent = m_debuggerAgent;
-    if (!debuggerAgent || !debuggerAgent->breakpointsActive())
+    CheckedPtr ownerDebuggerAgent = m_debuggerAgent;
+    if (!ownerDebuggerAgent || !ownerDebuggerAgent->breakpointsActive())
         return;
 
-    // FIXME: <https://webkit.org/b/328682> Script of another frame in this process can also mutate this frame's nodes, but
-    // this frame's debugger cannot pause it.
-    if (!canPauseRunningScript())
+    CheckedPtr pausingDebuggerAgent = pausingDebuggerAgentForRunningScript(commonVM());
+    if (!pausingDebuggerAgent || !pausingDebuggerAgent->breakpointsActive())
         return;
 
     auto pauseData = JSON::Object::create();
     pauseData->setString("type"_s, Inspector::Protocol::Helpers::getEnumConstantValue(type));
     pauseData->setBoolean("frameTarget"_s, true);
+    Ref inspectedFrame = m_inspectedFrame;
+    pauseData->setString("frameId"_s, IdentifierRegistry::protocolFrameId(inspectedFrame));
+
     if (CheckedPtr domAgent = protect(m_instrumentingAgents)->persistentFrameDOMAgent()) {
         if (auto nodeId = domAgent->pushNodePathToFrontend(&breakpointOwner))
             pauseData->setInteger("nodeId"_s, nodeId);
         if (targetNode && targetNode != &breakpointOwner) {
-            if (auto targetNodeId = domAgent->pushNodePathToFrontend(targetNode))
+            Inspector::Protocol::DOM::NodeId targetNodeId = 0;
+            RefPtr targetFrame = hostFrameForNode(*targetNode);
+            if (targetFrame && targetFrame != inspectedFrame.ptr() && targetFrame != hostFrameForNode(breakpointOwner)) {
+                if (CheckedPtr targetDOMAgent = targetFrame->inspectorController().instrumentingAgents().persistentFrameDOMAgent()) {
+                    targetNodeId = targetDOMAgent->pushNodePathToFrontend(targetNode);
+                    if (targetNodeId)
+                        pauseData->setString("targetFrameId"_s, IdentifierRegistry::protocolFrameId(*targetFrame));
+                }
+            }
+            if (!targetNodeId)
+                targetNodeId = domAgent->pushNodePathToFrontend(targetNode);
+            if (targetNodeId)
                 pauseData->setInteger("targetNodeId"_s, targetNodeId);
         }
     }
     if (insertion)
         pauseData->setBoolean("insertion"_s, true);
 
-    debuggerAgent->breakProgram(Inspector::DebuggerFrontendDispatcher::Reason::DOM, WTF::move(pauseData), WTF::move(breakpoint));
+    pausingDebuggerAgent->breakProgram(Inspector::DebuggerFrontendDispatcher::Reason::DOM, WTF::move(pauseData), WTF::move(breakpoint));
 }
 
 } // namespace WebCore
