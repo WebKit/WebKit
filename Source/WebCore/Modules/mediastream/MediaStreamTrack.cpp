@@ -689,8 +689,12 @@ bool MediaStreamTrack::wantsToCaptureAudio() const
 
 bool MediaStreamTrack::isListeningToVoiceActivity() const
 {
+#if ENABLE(MEDIA_SESSION)
     RefPtr document = dynamicDowncast<Document>(scriptExecutionContext());
     return document && document->shouldListenToVoiceActivity();
+#else
+    return false;
+#endif
 }
 
 UniqueRef<MediaStreamTrackDataHolder> MediaStreamTrack::detach()
