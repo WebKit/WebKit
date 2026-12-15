@@ -1690,96 +1690,6 @@ void WKPreferencesSetRestrictedHTTPResponseAccess(WKPreferencesRef, bool)
 {
 }
 
-void WKPreferencesSetPluginsEnabled(WKPreferencesRef, bool)
-{
-}
-
-bool WKPreferencesGetPluginsEnabled(WKPreferencesRef)
-{
-    return false;
-}
-
-void WKPreferencesSetPageCacheSupportsPlugins(WKPreferencesRef, bool)
-{
-}
-
-bool WKPreferencesGetPageCacheSupportsPlugins(WKPreferencesRef)
-{
-    return false;
-}
-
-void WKPreferencesSetAsynchronousPluginInitializationEnabled(WKPreferencesRef, bool)
-{
-}
-
-bool WKPreferencesGetAsynchronousPluginInitializationEnabled(WKPreferencesRef)
-{
-    return false;
-}
-
-void WKPreferencesSetAsynchronousPluginInitializationEnabledForAllPlugins(WKPreferencesRef, bool)
-{
-}
-
-bool WKPreferencesGetAsynchronousPluginInitializationEnabledForAllPlugins(WKPreferencesRef)
-{
-    return false;
-}
-
-void WKPreferencesSetArtificialPluginInitializationDelayEnabled(WKPreferencesRef, bool)
-{
-}
-
-bool WKPreferencesGetArtificialPluginInitializationDelayEnabled(WKPreferencesRef)
-{
-    return false;
-}
-
-void WKPreferencesSetPlugInSnapshottingEnabled(WKPreferencesRef, bool)
-{
-}
-
-bool WKPreferencesGetPlugInSnapshottingEnabled(WKPreferencesRef)
-{
-    return false;
-}
-
-void WKPreferencesSetPluginSandboxProfilesEnabledForAllPlugins(WKPreferencesRef, bool)
-{
-}
-
-bool WKPreferencesGetPluginSandboxProfilesEnabledForAllPlugins(WKPreferencesRef)
-{
-    return false;
-}
-
-void WKPreferencesSetSnapshotAllPlugIns(WKPreferencesRef, bool)
-{
-}
-
-bool WKPreferencesGetSnapshotAllPlugIns(WKPreferencesRef)
-{
-    return false;
-}
-
-void WKPreferencesSetAutostartOriginPlugInSnapshottingEnabled(WKPreferencesRef, bool)
-{
-}
-
-bool WKPreferencesGetAutostartOriginPlugInSnapshottingEnabled(WKPreferencesRef)
-{
-    return false;
-}
-
-void WKPreferencesSetPrimaryPlugInSnapshotDetectionEnabled(WKPreferencesRef, bool)
-{
-}
-
-bool WKPreferencesGetPrimaryPlugInSnapshotDetectionEnabled(WKPreferencesRef)
-{
-    return false;
-}
-
 void WKPreferencesSetPaintTimingEnabled(WKPreferencesRef, bool)
 {
 }
@@ -1886,14 +1796,6 @@ void WKPreferencesSetWebSQLDisabled(WKPreferencesRef, bool)
 bool WKPreferencesGetWebSQLDisabled(WKPreferencesRef)
 {
     return true;
-}
-void WKPreferencesSetJavaEnabled(WKPreferencesRef, bool)
-{
-}
-
-bool WKPreferencesGetJavaEnabled(WKPreferencesRef)
-{
-    return false;
 }
 
 void WKPreferencesSetReferrerPolicyAttributeEnabled(WKPreferencesRef, bool)
