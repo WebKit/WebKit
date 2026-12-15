@@ -337,6 +337,18 @@ void PlaybackSessionManager::clearPlaybackControlsManager()
     page->send(Messages::PlaybackSessionManagerProxy::ClearPlaybackControlsManager());
 }
 
+void PlaybackSessionManager::didRestoreFromBackForwardCache()
+{
+    // After a process swap back to this page, the UI process has a new proxy with none of this state.
+    for (auto& [contextId, modelAndInterface] : copyToVector(m_contextMap)) {
+        Ref model = std::get<0>(modelAndInterface);
+#if !RELEASE_LOG_DISABLED
+        m_page->send(Messages::PlaybackSessionManagerProxy::SetLogIdentifier(contextId, static_cast<PlaybackSessionModel&>(model.get()).logIdentifier()));
+#endif
+        model->updateAll();
+    }
+}
+
 void PlaybackSessionManager::mediaEngineChanged(HTMLMediaElement& mediaElement)
 {
 #if ENABLE(LINEAR_MEDIA_PLAYER)

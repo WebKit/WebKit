@@ -172,6 +172,8 @@ WK_CLASS_AVAILABLE(macos(WK_MAC_TBA))
 // Highest end time of the seekable ranges the playback controls manager knows about, NaN when it
 // has none. An empty range here is what leaves the fullscreen scrubber disabled.
 @property (nonatomic, readonly) double _maximumSeekableTime;
+@property (nonatomic, readonly) double _playbackControlsManagerDuration;
+@property (nonatomic, readonly) double _playbackControlsManagerVolume;
 
 @property (nonatomic, readonly) CGRect _lastVideoPresentationSetupRectForTesting;
 

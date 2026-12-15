@@ -7810,6 +7810,80 @@ TEST(ProcessSwap, PassSandboxExtension)
 
 #if PLATFORM(MAC)
 
+static bool playbackSessionDidEnterPiP;
+
+@interface PlaybackSessionPiPUIDelegate : NSObject <WKUIDelegate>
+@end
+
+@implementation PlaybackSessionPiPUIDelegate
+
+- (void)_webView:(WKWebView *)webView hasVideoInPictureInPictureDidChange:(BOOL)value
+{
+    if (value)
+        playbackSessionDidEnterPiP = true;
+}
+
+@end
+
+TEST(ProcessSwap, PlaybackSessionStateAfterBackForwardCacheRestore)
+{
+    auto processPoolConfiguration = psonProcessPoolConfiguration();
+    RetainPtr processPool = adoptNS([[WKProcessPool alloc] _initWithConfiguration:processPoolConfiguration.get()]);
+    EXPECT_GT([processPool _maximumSuspendedPageCount], 0U);
+
+    RetainPtr configuration = adoptNS([[WKWebViewConfiguration alloc] init]);
+    configuration.get().mediaTypesRequiringUserActionForPlayback = WKAudiovisualMediaTypeNone;
+    [configuration preferences]._allowsPictureInPictureMediaPlayback = YES;
+    [configuration setProcessPool:processPool.get()];
+    RetainPtr handler = adoptNS([[PSONScheme alloc] init]);
+    [configuration setURLSchemeHandler:handler.get() forURLScheme:@"PSON"];
+
+    RetainPtr webView = adoptNS([[TestWKWebView alloc] initWithFrame:NSMakeRect(0, 0, 800, 600) configuration:configuration.get()]);
+    RetainPtr navigationDelegate = adoptNS([[PSONNavigationDelegate alloc] init]);
+    [webView setNavigationDelegate:navigationDelegate.get()];
+    RetainPtr uiDelegate = adoptNS([[PlaybackSessionPiPUIDelegate alloc] init]);
+    [webView setUIDelegate:uiDelegate.get()];
+
+    NSURL *file = [NSBundle.test_resourcesBundle URLForResource:@"large-video-with-audio" withExtension:@"html"];
+    [webView loadFileURL:file allowingReadAccessToURL:file.URLByDeletingLastPathComponent];
+    TestWebKitAPI::Util::run(&done);
+    done = false;
+
+    TestWebKitAPI::Util::waitForConditionWithLogging([&] {
+        return [webView _hasActiveVideoForControlsManager] && [webView _playbackControlsManagerDuration] > 0;
+    }, 10, @"Timed out waiting for the video controls manager before navigating away");
+    auto videoPagePID = [webView _webProcessIdentifier];
+
+    [webView objectByEvaluatingJavaScript:@"document.querySelector('video').volume = 0.5"];
+    TestWebKitAPI::Util::waitForConditionWithLogging([&] {
+        return [webView _playbackControlsManagerVolume] == 0.5;
+    }, 10, @"Timed out waiting for the volume change before navigating away");
+
+    playbackSessionDidEnterPiP = false;
+    [webView evaluateJavaScript:@"document.querySelector('video').webkitSetPresentationMode('picture-in-picture')" completionHandler:nil];
+    TestWebKitAPI::Util::run(&playbackSessionDidEnterPiP);
+
+    [webView loadRequest:[NSURLRequest requestWithURL:[NSURL URLWithString:@"pson://www.webkit.org/main.html"]]];
+    TestWebKitAPI::Util::run(&done);
+    done = false;
+    EXPECT_NE(videoPagePID, [webView _webProcessIdentifier]);
+
+    [webView goBack];
+    TestWebKitAPI::Util::run(&done);
+    done = false;
+    EXPECT_EQ(videoPagePID, [webView _webProcessIdentifier]);
+
+    // Restored playback does not reschedule the controls manager update once the player starts, so restart it.
+    EXPECT_TRUE([[webView objectByCallingAsyncFunction:@"const video = document.querySelector('video'); video.pause(); await video.play(); return true;" withArguments:nil] boolValue]);
+
+    TestWebKitAPI::Util::waitForConditionWithLogging([&] {
+        return !![webView _hasActiveVideoForControlsManager];
+    }, 10, @"Timed out waiting for the video controls manager after restoring from the back/forward cache");
+    EXPECT_TRUE([webView _hasActiveVideoForControlsManager]);
+    EXPECT_EQ([webView _playbackControlsManagerDuration], 10.0);
+    EXPECT_EQ([webView _playbackControlsManagerVolume], 0.5);
+}
+
 static constexpr auto pageThatOpensBytes = R"PSONRESOURCE(
 <a id="testLink" target="_blank" href="pson://www.webkit.org/window.html">Open</a>
 )PSONRESOURCE"_s;

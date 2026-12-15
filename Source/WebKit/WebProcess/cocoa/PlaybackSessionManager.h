@@ -139,6 +139,7 @@ public:
     void setUpPlaybackControlsManager(WebCore::HTMLMediaElement&);
     void clearPlaybackControlsManager();
     void mediaEngineChanged(WebCore::HTMLMediaElement&);
+    void didRestoreFromBackForwardCache();
     WebCore::HTMLMediaElementIdentifier contextIdForMediaElement(WebCore::HTMLMediaElement&);
 
     NODELETE WebCore::HTMLMediaElement* mediaElementWithContextId(WebCore::HTMLMediaElementIdentifier) const;

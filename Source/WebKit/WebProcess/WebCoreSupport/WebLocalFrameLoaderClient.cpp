@@ -124,6 +124,10 @@
 #include <WebCore/DocumentFullscreen.h>
 #endif
 
+#if ENABLE(VIDEO_PRESENTATION_MODE)
+#include "PlaybackSessionManager.h"
+#endif
+
 #if ENABLE(WK_WEB_EXTENSIONS) && PLATFORM(COCOA)
 #include "WebExtensionControllerProxy.h"
 #endif
@@ -1877,9 +1881,17 @@ void WebLocalFrameLoaderClient::didRestoreFromBackForwardCache()
 {
     m_frameCameFromBackForwardCache = true;
 
+    RefPtr webPage = m_frame->page();
+    if (!webPage)
+        return;
+
     // Schedule a full editor state update in case the secure input state needs to be updated.
-    if (RefPtr webPage = m_frame->page())
-        webPage->scheduleFullEditorStateUpdate();
+    webPage->scheduleFullEditorStateUpdate();
+
+#if ENABLE(VIDEO_PRESENTATION_MODE)
+    if (m_frame->isRootFrame())
+        protect(webPage->playbackSessionManager())->didRestoreFromBackForwardCache();
+#endif
 }
 
 void WebLocalFrameLoaderClient::didCacheBackForwardItem(BackForwardItemIdentifier itemID, BackForwardFrameItemIdentifier frameItemID)

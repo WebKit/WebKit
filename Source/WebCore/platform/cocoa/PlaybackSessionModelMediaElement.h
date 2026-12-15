@@ -166,7 +166,7 @@ private:
     void updateSeekableRanges();
 
 #if !RELEASE_LOG_DISABLED
-    uint64_t logIdentifier() const final;
+    WEBCORE_EXPORT uint64_t logIdentifier() const final;
     const Logger* loggerPtr() const final;
     ASCIILiteral logClassName() const { return "PlaybackSessionModelMediaElement"_s; }
     NODELETE WTFLogChannel& logChannel() const;

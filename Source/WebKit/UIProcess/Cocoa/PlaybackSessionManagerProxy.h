@@ -278,6 +278,7 @@ public:
     // For testing.
     bool wirelessVideoPlaybackDisabled();
     WebCore::PlatformTimeRanges seekableRanges();
+    RefPtr<PlaybackSessionModelContext> controlsManagerModel();
 
 private:
     friend class PlaybackSessionModelContext;

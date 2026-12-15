@@ -1197,6 +1197,19 @@ WebCore::PlatformTimeRanges PlaybackSessionManagerProxy::seekableRanges()
     return protect(std::get<0>(it->value))->seekableRanges();
 }
 
+RefPtr<PlaybackSessionModelContext> PlaybackSessionManagerProxy::controlsManagerModel()
+{
+    if (!m_controlsManagerContextId)
+        return nullptr;
+
+    Borrow contextMap { m_contextMap };
+    auto it = contextMap->find(*m_controlsManagerContextId);
+    if (it == contextMap->end())
+        return nullptr;
+
+    return std::get<0>(it->value).ptr();
+}
+
 void PlaybackSessionManagerProxy::requestControlledElementID()
 {
     if (RefPtr page = m_page.get(); page && m_controlsManagerContextId)
