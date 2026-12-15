@@ -60,6 +60,10 @@ class RenderViewTransitionCapture;
 class ViewTransitionTypeSet;
 template<typename> class ExceptionOr;
 
+namespace Style {
+class RuleSet;
+}
+
 enum class ViewTransitionPhase : uint8_t {
     PendingCapture,
     CapturingOldState, // Not part of the spec.
@@ -144,6 +148,13 @@ public:
 
     NODELETE Document* document() const;
 
+    void reinstallDynamicStyles();
+
+    // UA rules generated for this transition's pseudo-elements; matched only when
+    // resolving pseudos hosted on this transition's root, so concurrent transitions
+    // with equal participant names stay independent.
+    NODELETE Style::RuleSet* dynamicStyleRules() const;
+
     NODELETE bool documentElementIsCaptured() const;
 
     const ViewTransitionTypeSet& types() const LIFETIME_BOUND { return m_types; }
@@ -200,6 +211,11 @@ private:
     float m_initialPageZoom { 1 };
 
     const RefPtr<ViewTransitionUpdateCallback> m_updateCallback;
+
+    Ref<Style::RuleSet> ensureDynamicStyleRules();
+    AtomString groupKeyframesName(const AtomString&) const;
+
+    RefPtr<Style::RuleSet> m_dynamicStyleRules;
     bool m_isCrossDocument { false };
 
     EventLoopTimerHandle m_pendingCapturesTimeout;

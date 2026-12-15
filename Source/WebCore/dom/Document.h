@@ -1950,6 +1950,7 @@ public:
     RefPtr<ViewTransition> startViewTransition(StartViewTransitionCallbackOptions&&);
 #endif
     NODELETE WEBCORE_EXPORT ViewTransition* activeViewTransition() const;
+    void reinstallActiveViewTransitionStyles();
     bool activeViewTransitionCapturedDocumentElement() const;
     void setActiveViewTransition(RefPtr<ViewTransition>&&);
 

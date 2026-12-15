@@ -59,6 +59,7 @@
 #include "RenderView.h"
 #include "RenderViewTransitionCapture.h"
 #include "RenderWidget.h"
+#include "RuleSet.h"
 #include "StyleComputedStyle+GettersInlines.h"
 #include "StyleDocumentScope.h"
 #include "StyleExtractor.h"
@@ -764,7 +765,7 @@ bool ViewTransition::updatePropertiesForGroupPseudo(CapturedElement& capturedEle
         // group styles rule
         if (!capturedElement.groupStyleProperties) {
             capturedElement.groupStyleProperties = properties;
-            protect(protect(document()->styleScope())->resolver())->setViewTransitionStyles(CSSSelector::PseudoElement::ViewTransitionGroup, name, *properties);
+            protect(protect(document()->styleScope())->resolverForViewTransition())->setViewTransitionStyles(CSSSelector::PseudoElement::ViewTransitionGroup, name, *properties, ensureDynamicStyleRules());
             return true;
         }
         return protect(*capturedElement.groupStyleProperties)->mergeAndOverrideOnConflict(*properties);
@@ -817,7 +818,7 @@ void ViewTransition::setupDynamicStyleSheet(const AtomString& name, const Captur
 {
     Ref document = *this->document();
     CheckedRef styleScope = document->styleScope();
-    Ref resolver = styleScope->resolver();
+    Ref resolver = styleScope->resolverForViewTransition();
 
     // image animation name rule
     if (capturedElement.oldImage) {
@@ -829,7 +830,7 @@ void ViewTransition::setupDynamicStyleSheet(const AtomString& name, const Captur
         Ref props = MutableStyleProperties::create();
         props->setProperty(CSSPropertyID::AnimationName, WTF::move(valueList));
 
-        resolver->setViewTransitionStyles(CSSSelector::PseudoElement::ViewTransitionOld, name, props);
+        resolver->setViewTransitionStyles(CSSSelector::PseudoElement::ViewTransitionOld, name, props, ensureDynamicStyleRules());
     }
 
     if (capturedElement.newElement) {
@@ -841,7 +842,7 @@ void ViewTransition::setupDynamicStyleSheet(const AtomString& name, const Captur
         Ref props = MutableStyleProperties::create();
         props->setProperty(CSSPropertyID::AnimationName, WTF::move(valueList));
 
-        resolver->setViewTransitionStyles(CSSSelector::PseudoElement::ViewTransitionNew, name, props);
+        resolver->setViewTransitionStyles(CSSSelector::PseudoElement::ViewTransitionNew, name, props, ensureDynamicStyleRules());
     }
 
     if (!capturedElement.oldImage || !capturedElement.newElement)
@@ -849,11 +850,11 @@ void ViewTransition::setupDynamicStyleSheet(const AtomString& name, const Captur
 
     // group animation name rule
     {
-        Ref list = CSSValueList::createCommaSeparated(CSSCustomIdentValue::create(CSS::CustomIdent { makeAtomString("-ua-view-transition-group-anim-"_s, name) }));
+        Ref list = CSSValueList::createCommaSeparated(CSSCustomIdentValue::create(CSS::CustomIdent { groupKeyframesName(name) }));
         Ref props = MutableStyleProperties::create();
         props->setProperty(CSSPropertyID::AnimationName, WTF::move(list));
 
-        resolver->setViewTransitionStyles(CSSSelector::PseudoElement::ViewTransitionGroup, name, props);
+        resolver->setViewTransitionStyles(CSSSelector::PseudoElement::ViewTransitionGroup, name, props, ensureDynamicStyleRules());
     }
 
     // image pair isolation rule
@@ -861,7 +862,7 @@ void ViewTransition::setupDynamicStyleSheet(const AtomString& name, const Captur
         Ref props = MutableStyleProperties::create();
         props->setProperty(CSSPropertyID::Isolation, CSSKeywordValue::create(CSSValueID::Isolate));
 
-        resolver->setViewTransitionStyles(CSSSelector::PseudoElement::ViewTransitionImagePair, name, props);
+        resolver->setViewTransitionStyles(CSSSelector::PseudoElement::ViewTransitionImagePair, name, props, ensureDynamicStyleRules());
     }
 
     if (!capturedElement.oldState.properties)
@@ -877,10 +878,10 @@ void ViewTransition::setupDynamicStyleSheet(const AtomString& name, const Captur
     Ref keyframe = StyleRuleKeyframe::create(protect(capturedElement.oldState.properties)->copyProperties(keyframeProperties));
     keyframe->setKeyText("from"_s);
 
-    Ref keyframes = StyleRuleKeyframes::create(AtomString(makeString("-ua-view-transition-group-anim-"_s, name)));
+    Ref keyframes = StyleRuleKeyframes::create(groupKeyframesName(name));
     keyframes->wrapperAppendKeyframe(WTF::move(keyframe));
 
-    // Register through the document scope so the keyframes are re-established if the resolver
+    // Register through the style scope so the keyframes are re-established if the resolver
     // is recreated (e.g. by a stylesheet mutation) during the transition. The keyframes are
     // discarded when the transition ends and the view transition styles are cleared.
     styleScope->addViewTransitionKeyframes(WTF::move(keyframes));
@@ -893,6 +894,24 @@ void ViewTransition::setupTransitionPseudoElements()
 
     for (auto& [name, capturedElement] : m_namedElements)
         setupDynamicStyleSheet(name, capturedElement);
+}
+
+// Re-adds this transition's keyframes and rules after the style scope's view
+// transition styles were cleared because a concurrent transition ended.
+void ViewTransition::reinstallDynamicStyles()
+{
+    RefPtr document = this->document();
+    if (!document)
+        return;
+
+    m_dynamicStyleRules = nullptr;
+
+    Ref resolver = protect(document->styleScope())->resolverForViewTransition();
+    for (auto& [name, capturedElement] : m_namedElements) {
+        setupDynamicStyleSheet(name, capturedElement);
+        if (RefPtr groupStyleProperties = capturedElement->groupStyleProperties)
+            resolver->setViewTransitionStyles(CSSSelector::PseudoElement::ViewTransitionGroup, name, *groupStyleProperties, ensureDynamicStyleRules());
+    }
 }
 
 ExceptionOr<void> ViewTransition::checkForViewportSizeChange()
@@ -1097,6 +1116,7 @@ void ViewTransition::clearViewTransition()
 
     document->setHasViewTransitionPseudoElementTree(false);
     document->styleScope().clearViewTransitionStyles();
+    document->reinstallActiveViewTransitionStyles();
     document->setActiveViewTransition(nullptr);
 
     if (RefPtr documentElement = document->documentElement())
@@ -1354,6 +1374,23 @@ void ViewTransition::runOutboundPostCaptureSteps()
 Document* ViewTransition::document() const
 {
     return downcast<Document>(scriptExecutionContext());
+}
+
+Style::RuleSet* ViewTransition::dynamicStyleRules() const
+{
+    return m_dynamicStyleRules.get();
+}
+
+Ref<Style::RuleSet> ViewTransition::ensureDynamicStyleRules()
+{
+    if (!m_dynamicStyleRules)
+        m_dynamicStyleRules = Style::RuleSet::create();
+    return *m_dynamicStyleRules;
+}
+
+AtomString ViewTransition::groupKeyframesName(const AtomString& name) const
+{
+    return makeAtomString("-ua-view-transition-group-anim-"_s, name);
 }
 
 bool ViewTransition::documentElementIsCaptured() const
