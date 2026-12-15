@@ -30,6 +30,7 @@
 
 namespace WebCore {
 
+class ContainerNode;
 class Element;
 
 namespace Style {
@@ -41,7 +42,7 @@ struct Relation {
         AffectedByEmpty,
         AffectedByPreviousSibling,
         DescendantsAffectedByPreviousSibling,
-        // For AffectsNextSibling 'value' tells how many element siblings to mark starting with 'element'.
+        // For AffectsNextSibling 'value' tells how many element siblings to mark starting with 'node'.
         AffectsNextSibling,
         ChildrenAffectedByForwardPositionalRules,
         DescendantsAffectedByForwardPositionalRules,
@@ -55,12 +56,12 @@ struct Relation {
         AffectedByHasWithAdjacentSiblingRelationship,
     };
     // Raw because the CSS selector JIT stores into this field directly (see SelectorCompiler.cpp).
-    SUPPRESS_UNCHECKED_MEMBER SUPPRESS_UNCOUNTED_MEMBER const Element* element;
+    SUPPRESS_UNCHECKED_MEMBER SUPPRESS_UNCOUNTED_MEMBER const ContainerNode* node;
     Type type;
     unsigned value;
 
-    Relation(const Element& element, Type type, unsigned value = 1)
-        : element(&element)
+    Relation(const ContainerNode& node, Type type, unsigned value = 1)
+        : node(&node)
         , type(type)
         , value(value)
     { }

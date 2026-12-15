@@ -333,8 +333,8 @@ void BuilderState::setUsesTreeCountingFunctions()
 {
     m_usesTreeCountingFunctions = true;
 
-    auto* parent = element()->parentElement();
-    if (!parent)
+    auto* parent = element()->parentNode();
+    if (!parent || !parent->isElementOrShadowRoot())
         return;
 
     // FIXME: This should mark through Style::Relations.

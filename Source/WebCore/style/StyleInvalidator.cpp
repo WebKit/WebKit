@@ -135,7 +135,7 @@ Invalidator::RuleInformation Invalidator::collectRuleInformation()
     return information;
 }
 
-static void invalidateAssignedElements(HTMLSlotElement& slot)
+void Invalidator::invalidateAssignedElements(HTMLSlotElement& slot)
 {
     auto* assignedNodes = slot.assignedNodes();
     if (!assignedNodes)
