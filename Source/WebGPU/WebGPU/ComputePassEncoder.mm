@@ -467,6 +467,8 @@ id<MTLBuffer> ComputePassEncoder::runPredispatchIndirectCallValidation(const Buf
     [computeCommandEncoder() setBuffer:dispatchCallBuffer offset:0 atIndex:1];
     [computeCommandEncoder() setBytes:&maxLinearWorkgroups length:sizeof(maxLinearWorkgroups) atIndex:2];
     [computeCommandEncoder() dispatchThreads:MTLSizeMake(3, 1, 1) threadsPerThreadgroup:MTLSizeMake(3, 1, 1)];
+    m_priorComputeDynamicOffsets.shrink(0);
+    m_immediatesDirty = true;
     return dispatchCallBuffer;
 }
 

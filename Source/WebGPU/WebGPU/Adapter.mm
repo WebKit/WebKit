@@ -133,6 +133,11 @@ void Adapter::requestDevice(const WebGPU::DeviceDescriptor& descriptor, Completi
             return;
         }
 
+        if (anyLimitIsBetterThan(defaultLimits(), limits)) {
+            callback(makeUnexpected("Requested limits are worse than the WebGPU default limits"_s));
+            return;
+        }
+
         if (anyLimitIsBetterThan(limits, m_capabilities.limits)) {
             callback(makeUnexpected("Device does not support requested limits"_s));
             return;

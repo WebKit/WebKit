@@ -683,6 +683,8 @@ bool anyLimitIsBetterThan(const Limits& target, const Limits& reference)
         return true;
     if (target.maxBindGroups > reference.maxBindGroups)
         return true;
+    if (target.maxBindGroupsPlusVertexBuffers > reference.maxBindGroupsPlusVertexBuffers)
+        return true;
     if (target.maxBindingsPerBindGroup > reference.maxBindingsPerBindGroup)
         return true;
     if (target.maxDynamicUniformBuffersPerPipelineLayout > reference.maxDynamicUniformBuffersPerPipelineLayout)

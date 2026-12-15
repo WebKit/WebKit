@@ -1,0 +1,165 @@
+<!DOCTYPE html><!-- webkit-test-runner [ IPCTestingAPIEnabled=true WebGPUEnabled=true ] -->
+<body>
+<p>This test passes if RemoteAdapter::RequestDevice() rejects requiredLimits that are worse than WebGPU defaultLimits() (such as maxBindGroups = 1).</p>
+<pre id="log"></pre>
+<script>
+testRunner?.dumpAsText();
+testRunner?.waitUntilDone();
+
+function log(s)
+{
+    document.getElementById('log').textContent += s + '\n';
+}
+
+function makeDefaultLimits()
+{
+    return {
+        maxTextureDimension1D: 8192,
+        maxTextureDimension2D: 8192,
+        maxTextureDimension3D: 2048,
+        maxTextureArrayLayers: 256,
+        maxBindGroups: 4,
+        maxBindGroupsPlusVertexBuffers: 24,
+        maxBindingsPerBindGroup: 1000,
+        maxDynamicUniformBuffersPerPipelineLayout: 8,
+        maxDynamicStorageBuffersPerPipelineLayout: 4,
+        maxSampledTexturesPerShaderStage: 16,
+        maxSamplersPerShaderStage: 16,
+        maxStorageBuffersPerShaderStage: 8,
+        maxStorageTexturesPerShaderStage: 4,
+        maxUniformBuffersPerShaderStage: 12,
+        maxUniformBufferBindingSize: 65536,
+        maxStorageBufferBindingSize: 134217728,
+        minUniformBufferOffsetAlignment: 256,
+        minStorageBufferOffsetAlignment: 256,
+        maxVertexBuffers: 8,
+        maxBufferSize: 268435456,
+        maxVertexAttributes: 16,
+        maxVertexBufferArrayStride: 2048,
+        maxInterStageShaderVariables: 16,
+        maxColorAttachments: 8,
+        maxColorAttachmentBytesPerSample: 32,
+        maxComputeWorkgroupStorageSize: 16384,
+        maxComputeInvocationsPerWorkgroup: 256,
+        maxComputeWorkgroupSizeX: 256,
+        maxComputeWorkgroupSizeY: 256,
+        maxComputeWorkgroupSizeZ: 64,
+        maxComputeWorkgroupsPerDimension: 65535,
+        maxStorageBuffersInFragmentStage: 8,
+        maxStorageTexturesInFragmentStage: 4,
+        maxStorageBuffersInVertexStage: 8,
+        maxStorageTexturesInVertexStage: 4,
+        maxImmediateSize: 64,
+    };
+}
+
+async function run()
+{
+    if (!window.IPC)
+        return 'PASS';
+
+    const { CoreIPC } = await import('./coreipc.js');
+    CoreIPC.default_timeout = 10;
+
+    if (!await navigator.gpu?.requestAdapter())
+        return 'PASS';
+
+    let nextId = (Math.floor(Math.random() * 100000) + 1) * 100000;
+    const freshId = () => ++nextId;
+    const alias = (type, value) => (CoreIPC.typeInfo[type]?.length === 1 && CoreIPC.typeInfo[type][0].name === 'alias') ? { alias: value } : value;
+
+    const renderingBackend = freshId();
+    const renderingBackendStream = CoreIPC.newStreamConnection();
+    CoreIPC.GPU.GPUConnectionToWebProcess.CreateRenderingBackend(0, {
+        renderingBackendIdentifier: renderingBackend,
+        connectionHandle: renderingBackendStream,
+    });
+    if (IPC.messages.RemoteRenderingBackendProxy_DidInitialize) {
+        const didInitialize = renderingBackendStream.connection.waitForMessage(renderingBackend, IPC.messages.RemoteRenderingBackendProxy_DidInitialize.name, 5);
+        if (!didInitialize)
+            return 'FAIL: no RemoteRenderingBackendProxy::DidInitialize';
+        renderingBackendStream.connection.setSemaphores(didInitialize[0].value, didInitialize[1].value);
+    }
+
+    const gpu = freshId();
+    const gpuStream = CoreIPC.newStreamConnection();
+    CoreIPC.GPU.GPUConnectionToWebProcess.CreateGPU(0, {
+        identifier: gpu,
+        renderingBackendIdentifier: renderingBackend,
+        serverConnection: gpuStream,
+    });
+    const wasCreated = gpuStream.connection.waitForMessage(gpu, IPC.messages.RemoteGPUProxy_WasCreated.name, 5);
+    if (!wasCreated?.[0]?.value)
+        return 'FAIL: RemoteGPUProxy::WasCreated did not report success';
+    if (wasCreated.length >= 3)
+        gpuStream.connection.setSemaphores(wasCreated[1].value, wasCreated[2].value);
+
+    const remoteGPU = gpuStream.newInterface('RemoteGPU', gpu);
+
+    function requestDeviceWithLimits(requiredLimits)
+    {
+        const adapter = freshId();
+        let gotAdapter = false;
+        remoteGPU.RequestAdapter({
+            options: alias('WebKit::WebGPU::RequestAdapterOptions', { powerPreference: {}, forceFallbackAdapter: false, xrCompatible: false }),
+            identifier: adapter,
+        }, () => { gotAdapter = true; });
+        if (!gotAdapter)
+            throw new Error('RequestAdapter failed');
+
+        const device = freshId();
+        let reply = null;
+        gpuStream.newInterface('RemoteAdapter', adapter).RequestDevice({
+            deviceDescriptor: {
+                label: '',
+                requiredFeatures: [],
+                requiredLimits: requiredLimits ? { optionalValue: alias('WebKit::WebGPU::SupportedLimits', requiredLimits) } : {},
+            },
+            identifier: device,
+            queueIdentifier: freshId(),
+        }, (r) => { reply = r; });
+
+        let isValid = null;
+        remoteGPU.IsValid({ identifier: device }, (r) => { isValid = r; });
+        return { reply, exists: !!isValid?.exists, valid: !!isValid?.isValid };
+    }
+
+    const lowBindGroups = makeDefaultLimits();
+    lowBindGroups.maxBindGroups = 1;
+    const lowBindGroupsRes = requestDeviceWithLimits(lowBindGroups);
+    if (!lowBindGroupsRes.reply?.error || lowBindGroupsRes.exists)
+        return `FAIL: maxBindGroups=1 should be rejected, got ${JSON.stringify(lowBindGroupsRes)}`;
+
+    const lowBindGroupsPlusVB = makeDefaultLimits();
+    lowBindGroupsPlusVB.maxBindGroupsPlusVertexBuffers = 1;
+    const lowBindGroupsPlusVBRes = requestDeviceWithLimits(lowBindGroupsPlusVB);
+    if (!lowBindGroupsPlusVBRes.reply?.error || lowBindGroupsPlusVBRes.exists)
+        return `FAIL: maxBindGroupsPlusVertexBuffers=1 should be rejected, got ${JSON.stringify(lowBindGroupsPlusVBRes)}`;
+
+    const highBindGroupsPlusVB = makeDefaultLimits();
+    highBindGroupsPlusVB.maxBindGroupsPlusVertexBuffers = 0xFFFFFFFF;
+    const highBindGroupsPlusVBRes = requestDeviceWithLimits(highBindGroupsPlusVB);
+    if (!highBindGroupsPlusVBRes.reply?.error || highBindGroupsPlusVBRes.exists)
+        return `FAIL: maxBindGroupsPlusVertexBuffers=UINT32_MAX should be rejected, got ${JSON.stringify(highBindGroupsPlusVBRes)}`;
+
+    const worseAlignment = makeDefaultLimits();
+    worseAlignment.minUniformBufferOffsetAlignment = 512;
+    const worseAlignmentRes = requestDeviceWithLimits(worseAlignment);
+    if (!worseAlignmentRes.reply?.error || worseAlignmentRes.exists)
+        return `FAIL: minUniformBufferOffsetAlignment=512 should be rejected, got ${JSON.stringify(worseAlignmentRes)}`;
+
+    const defaultRes = requestDeviceWithLimits(makeDefaultLimits());
+    if (defaultRes.reply?.error || !defaultRes.exists || !defaultRes.valid)
+        return `FAIL: default limits should succeed, got ${JSON.stringify(defaultRes)}`;
+
+    const omittedRes = requestDeviceWithLimits(null);
+    if (omittedRes.reply?.error || !omittedRes.exists || !omittedRes.valid)
+        return `FAIL: omitted limits should succeed, got ${JSON.stringify(omittedRes)}`;
+
+    return 'PASS';
+}
+
+run().then(log, (error) => log(`FAIL: ${error}`)).then(() => testRunner?.notifyDone());
+</script>
+</body>
+</html>

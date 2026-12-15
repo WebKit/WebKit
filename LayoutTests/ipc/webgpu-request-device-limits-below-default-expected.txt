@@ -1,0 +1,4 @@
+This test passes if RemoteAdapter::RequestDevice() rejects requiredLimits that are worse than WebGPU defaultLimits() (such as maxBindGroups = 1).
+
+PASS
+

@@ -1,0 +1,13 @@
+Tests that ComputePassEncoder.dispatchWorkgroupsIndirect() re-uploads dynamic offsets after running its indirect clamp kernel, even when the offsets are identical to the preceding dispatch.
+
+On success, you will see a series of "PASS" messages, followed by "TEST COMPLETE".
+
+
+PASS validationError is null
+PASS primingResult is "0xa0000001"
+PASS indirectSameOffsetsResult is "0xa0000001"
+PASS indirectNewOffsetsResult is "0xa0000002"
+PASS successfullyParsed is true
+
+TEST COMPLETE
+
