@@ -1448,6 +1448,55 @@ function(WEBKIT_COPY_MODULE_MAPS _target _modules_dir)
     _WEBKIT_ADD_BUNDLE_CODE_SIGN_INPUTS("${_modules_dir}" ${_outputs})
 endfunction()
 
+function(WEBKIT_GENERATE_PRIVATE_MODULE_MAPS _framework)
+    set(options STAMP)
+    set(oneValueArgs MODULES_DIR PUBLIC PRIVATE_INPUT INTERNAL_OUTPUT)
+    set(multiValueArgs PRIVATE_HEADERS)
+    cmake_parse_arguments(opt "${options}" "${oneValueArgs}" "${multiValueArgs}" ${ARGN})
+
+    set(_header_names ${opt_PRIVATE_HEADERS})
+    list(TRANSFORM _header_names REPLACE "^.*/" "")
+    list(FILTER _header_names INCLUDE REGEX "\\.h$")
+    list(REMOVE_DUPLICATES _header_names)
+    list(SORT _header_names)
+    list(JOIN _header_names "\n" _headers_content)
+    set(_headers_list "${CMAKE_CURRENT_BINARY_DIR}/${_framework}-private-headers.txt")
+    file(CONFIGURE OUTPUT "${_headers_list}" @ONLY CONTENT "${_headers_content}\n")
+
+    set(_generator "${WTF_DIR}/Scripts/generate-private-modulemap.py")
+    set(_spi_modulemap "${CMAKE_CURRENT_BINARY_DIR}/${_framework}.module.private.modulemap")
+
+    add_custom_command(
+        OUTPUT
+            "${_spi_modulemap}"
+            "${opt_INTERNAL_OUTPUT}"
+        COMMAND ${Python_EXECUTABLE} "${_generator}"
+            --input "${opt_PRIVATE_INPUT}"
+            --spi-output "${_spi_modulemap}"
+            --internal-output "${opt_INTERNAL_OUTPUT}"
+            --internal-module "${_framework}_Internal"
+            --from-list "${_headers_list}"
+        DEPENDS
+            "${_generator}"
+            "${opt_PRIVATE_INPUT}"
+            "${_headers_list}"
+        COMMENT "Generating ${_framework} private and internal module maps"
+        VERBATIM
+    )
+
+    set(_stamp_arg)
+    if (opt_STAMP)
+        set(_stamp_arg STAMP)
+    endif ()
+    WEBKIT_COPY_MODULE_MAPS(${_framework}_CopyModules
+        "${opt_MODULES_DIR}"
+        PUBLIC "${opt_PUBLIC}"
+        PRIVATE "${_spi_modulemap}"
+        ${_stamp_arg})
+    add_dependencies(${_framework} ${_framework}_CopyModules)
+    WEBKIT_ADD_CODE_SIGN_INPUTS(${_framework} "${opt_INTERNAL_OUTPUT}")
+endfunction()
+
 # WEBKIT_ADD_UMBRELLA_INVALIDATION_HEADER(<copy-target> DESTINATION <dir> FILES <headers>...)
 #
 # Works around rdar://173516139: when a header is removed from a directory that a module map names

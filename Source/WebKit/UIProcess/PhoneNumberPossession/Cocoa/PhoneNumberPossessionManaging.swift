@@ -24,7 +24,7 @@
 #if ENABLE_PHONE_NUMBER_POSSESSION
 
 import Foundation
-import JavaScriptCore_Private.Cxx.ArrayBuffer
+import JavaScriptCore_Internal.ArrayBuffer
 import WebCore_Private
 import WebKit_Internal
 import wtf

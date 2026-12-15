@@ -3425,6 +3425,7 @@ if (SWIFT_REQUIRED AND APPLE)
 
     webkit_target_add_swift_options(WebCore
         "-library-level spi"
+        "-Xcc -fmodule-map-file=${JavaScriptCore_INTERNAL_MODULEMAP}"
     )
 
     # C++ sources that include WebCoreSwift-Generated.h.

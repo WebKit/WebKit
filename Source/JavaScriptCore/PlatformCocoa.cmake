@@ -249,9 +249,6 @@ if (WEBKIT_SDK_IS_IOS_FAMILY)
         inspector/scripts/codegen/objc_generator.py
         inspector/scripts/codegen/objc_generator_templates.py
     )
-
-    configure_file(${JAVASCRIPTCORE_DIR}/JavaScriptCore.modulemap ${CMAKE_BINARY_DIR}/JavaScriptCore/Modules/module.modulemap COPYONLY)
-    configure_file("${JAVASCRIPTCORE_DIR}/JavaScriptCore_Private.modulemap" ${CMAKE_BINARY_DIR}/JavaScriptCore/Modules/module.private.modulemap COPYONLY)
 endif ()
 
 WEBKIT_COPY_FILES(JavaScriptCore_CopyFrameworkSandboxProfile
@@ -294,11 +291,13 @@ list(REMOVE_ITEM JavaScriptCore_PRIVATE_FRAMEWORK_HEADERS ${JavaScriptCore_PRIVA
 # Stage the module maps into the framework bundle so the Swift Clang importer
 # finds JavaScriptCore / JavaScriptCore_Private as modules via -F. Otherwise
 # <JavaScriptCore/*.h> is parsed textually and collides with other importers.
-WEBKIT_COPY_MODULE_MAPS(JavaScriptCore_CopyModules
-    "${CMAKE_LIBRARY_OUTPUT_DIRECTORY}/JavaScriptCore.framework/${WEBKIT_FRAMEWORK_VERSION_PATH}Modules"
+WEBKIT_GENERATE_PRIVATE_MODULE_MAPS(JavaScriptCore
+    MODULES_DIR "${CMAKE_LIBRARY_OUTPUT_DIRECTORY}/JavaScriptCore.framework/${WEBKIT_FRAMEWORK_VERSION_PATH}Modules"
     PUBLIC "${JAVASCRIPTCORE_DIR}/JavaScriptCore.modulemap"
-    PRIVATE "${JAVASCRIPTCORE_DIR}/JavaScriptCore_Private.modulemap")
-add_dependencies(JavaScriptCore JavaScriptCore_CopyModules)
+    PRIVATE_INPUT "${JAVASCRIPTCORE_DIR}/JavaScriptCore_Private.modulemap.in"
+    INTERNAL_OUTPUT "${JavaScriptCore_INTERNAL_MODULEMAP}"
+    PRIVATE_HEADERS ${JavaScriptCore_PRIVATE_FRAMEWORK_HEADERS}
+)
 
 if (SWIFT_REQUIRED)
     target_sources(JavaScriptCore PRIVATE ${JAVASCRIPTCORE_DIR}/JavaScriptCore.swift)

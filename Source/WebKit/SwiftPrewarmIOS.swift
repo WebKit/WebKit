@@ -3,6 +3,7 @@ import CoreGraphics
 import CoreTransferable
 import Foundation
 import JavaScriptCore
+import JavaScriptCore_Internal
 import JavaScriptCore_Private
 import Network
 import Observation

@@ -2036,7 +2036,6 @@
 		DD4BEC1229CB950A00398E35 /* WasmEntryPlan.h in Headers */ = {isa = PBXBuildFile; fileRef = 14AB0C94231747B7000250BC /* WasmEntryPlan.h */; };
 		DD546FEC29CD2A5D00A5173B /* AirTmpWidthInlines.h in Headers */ = {isa = PBXBuildFile; fileRef = 0FEC858F2BDACDC70080FF74 /* AirTmpWidthInlines.h */; };
 		DDB04F41278E569A008D3678 /* libWTF.a in Product Dependencies */ = {isa = PBXBuildFile; fileRef = 1498CAD3214656C400710879 /* libWTF.a */; };
-		DDE7487B2F7B3595008013AB /* WorkAround173516139.h in Headers */ = {isa = PBXBuildFile; fileRef = DDE7487A2F7B356F008013AB /* WorkAround173516139.h */; settings = {ATTRIBUTES = (Private, ); }; };
 		DDE99312278D089000F60D26 /* libWebKitAdditions.a in Product Dependencies */ = {isa = PBXBuildFile; fileRef = DDE9930E278D086600F60D26 /* libWebKitAdditions.a */; };
 		DE26E9031CB5DD0500D2BE82 /* BuiltinExecutableCreator.h in Headers */ = {isa = PBXBuildFile; fileRef = DE26E9021CB5DD0500D2BE82 /* BuiltinExecutableCreator.h */; };
 		DEA7E2451BBC677F00D78440 /* JSTypedArrayViewPrototype.h in Headers */ = {isa = PBXBuildFile; fileRef = 53917E7C1B791106000EBD33 /* JSTypedArrayViewPrototype.h */; };
@@ -2563,20 +2562,6 @@
 			);
 			script = "exec \"${SRCROOT}/Scripts/postprocess-header-rule\"\n";
 		};
-		DDE7487C2F7B35DC008013AB /* PBXBuildRule */ = {
-			isa = PBXBuildRule;
-			compilerSpec = com.apple.compilers.proxy.script;
-			filePatterns = "*/WorkAround173516139.h";
-			fileType = pattern.proxy;
-			inputFiles = (
-				"$(WK_HEADERS_VFS_FILE)",
-			);
-			isEditable = 1;
-			outputFiles = (
-				"$(HEADER_OUTPUT_DIR)/$(INPUT_FILE_NAME)",
-			);
-			script = "cp \"${INPUT_FILE_PATH}\" \"${SCRIPT_OUTPUT_FILE_0}\"\n";
-		};
 /* End PBXBuildRule section */
 
 /* Begin PBXContainerItemProxy section */
@@ -3023,7 +3008,7 @@
 		071D163B2FD290A800249B59 /* testapi.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = testapi.swift; path = API/tests/testapi.swift; sourceTree = "<group>"; };
 		077B972F2FD2BBE10042BC77 /* JavaScriptCore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = JavaScriptCore.swift; sourceTree = "<group>"; };
 		077BB36D2FD3AD620042BC77 /* SwiftTestingHarness.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = SwiftTestingHarness.swift; path = API/tests/SwiftTestingHarness.swift; sourceTree = "<group>"; };
-		07A564652E6250D900DEC7C4 /* JavaScriptCore_Private.modulemap */ = {isa = PBXFileReference; lastKnownFileType = "sourcecode.module-map"; path = JavaScriptCore_Private.modulemap; sourceTree = "<group>"; };
+		07A564652E6250D900DEC7C4 /* JavaScriptCore_Private.modulemap.in */ = {isa = PBXFileReference; lastKnownFileType = text; path = JavaScriptCore_Private.modulemap.in; sourceTree = "<group>"; };
 		07CEB6A12EF90E37008DCDEC /* TargetAssemblerDefinitions.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = TargetAssemblerDefinitions.h; sourceTree = "<group>"; };
 		0F0123301944EA1B00843A0C /* DFGValueStrength.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; name = DFGValueStrength.cpp; path = dfg/DFGValueStrength.cpp; sourceTree = "<group>"; };
 		0F0123311944EA1B00843A0C /* DFGValueStrength.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; name = DFGValueStrength.h; path = dfg/DFGValueStrength.h; sourceTree = "<group>"; };
@@ -6144,7 +6129,6 @@
 		DD7181302E21D3B700A096B7 /* AllowedSPI-legacy.toml */ = {isa = PBXFileReference; lastKnownFileType = text; path = "AllowedSPI-legacy.toml"; sourceTree = "<group>"; };
 		DD8A31502F17A00000000001 /* LLIntExtractor.xcconfig */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text.xcconfig; path = LLIntExtractor.xcconfig; sourceTree = "<group>"; };
 		DDA35E4D29CACFDE006C1018 /* ExtraSymbolsForTAPI.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = ExtraSymbolsForTAPI.h; sourceTree = "<group>"; };
-		DDE7487A2F7B356F008013AB /* WorkAround173516139.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = WorkAround173516139.h; sourceTree = "<group>"; };
 		DDE9930E278D086600F60D26 /* libWebKitAdditions.a */ = {isa = PBXFileReference; lastKnownFileType = archive.ar; path = libWebKitAdditions.a; sourceTree = BUILT_PRODUCTS_DIR; };
 		DE26E9021CB5DD0500D2BE82 /* BuiltinExecutableCreator.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = BuiltinExecutableCreator.h; sourceTree = "<group>"; };
 		DE26E9061CB5DD9600D2BE82 /* BuiltinExecutableCreator.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; path = BuiltinExecutableCreator.cpp; sourceTree = "<group>"; };
@@ -7165,7 +7149,7 @@
 				937B63CC09E766D200A671DD /* DerivedSources.make */,
 				0F93275A1C20BCDF00CF6564 /* dynbench.cpp */,
 				532631B3218777A5007B8191 /* JavaScriptCore.modulemap */,
-				07A564652E6250D900DEC7C4 /* JavaScriptCore_Private.modulemap */,
+				07A564652E6250D900DEC7C4 /* JavaScriptCore_Private.modulemap.in */,
 				44F93E0D2AE71F9F00FFA37C /* JavaScriptCoreFramework.cpp */,
 				F5C290E60284F98E018635CA /* JavaScriptCorePrefix.h */,
 				45E12D8806A49B0F00E9DF84 /* jsc.cpp */,
@@ -8271,7 +8255,6 @@
 				2BDF4F6E29E9E8BB0056BF50 /* PASReportCrashPrivate.cpp */,
 				2BDF4F6F29E9E8BB0056BF50 /* PASReportCrashPrivate.h */,
 				5DE3D0F40DD8DDFB00468714 /* WebKitAvailability.h */,
-				DDE7487A2F7B356F008013AB /* WorkAround173516139.h */,
 			);
 			path = API;
 			sourceTree = "<group>";
@@ -13376,7 +13359,6 @@
 				BC18C47A0E16F5CD00B34460 /* WebKitAvailability.h in Headers */,
 				4B1F22F62900BFC700CB5E66 /* Width.h in Headers */,
 				99DA00A61BD5993100F4575C /* wkbuiltins.py in Headers */,
-				DDE7487B2F7B3595008013AB /* WorkAround173516139.h in Headers */,
 				8CCBF05D2C804E7E00EEC20B /* WrapForValidIteratorPrototype.h in Headers */,
 				8CCBF05F2C804E8500EEC20B /* WrapForValidIteratorPrototypeInlines.h in Headers */,
 				A7DCB97312E5193F00911940 /* WriteBarrier.h in Headers */,
@@ -13639,8 +13621,10 @@
 			buildPhases = (
 				A53F1ABF18C90F8B0072EB6D /* Resources */,
 				932F5B3F0822A1C700736975 /* Headers */,
+				A1B2C3D42F91000400DEC7C4 /* Generate Private Module Map */,
 				932F5B910822A1C700736975 /* Sources */,
 				932F5BD20822A1C700736975 /* Frameworks */,
+				A1B2C3D42F91000700DEC7C4 /* Verify Internal Module */,
 				5D29D8BE0E9860B400C3D2D0 /* Check For Weak VTables and Externals */,
 				3713F014142905240036387F /* Check For Inappropriate Objective-C Class Names */,
 				A55DEAA416703DF7003DB841 /* Check For Inappropriate Macros in External Headers */,
@@ -13651,7 +13635,6 @@
 				DDA8F1542A15BEEA00BE8D11 /* Work around 109484516 */,
 			);
 			buildRules = (
-				DDE7487C2F7B35DC008013AB /* PBXBuildRule */,
 				DD559E612BE5BD4700C2D03E /* PBXBuildRule */,
 			);
 			dependencies = (
@@ -14195,6 +14178,50 @@
 			runOnlyForDeploymentPostprocessing = 0;
 			shellPath = /bin/sh;
 			shellScript = "rm -vf \"${OBJROOT}/EagerLinkingTBDs/${CONFIGURATION}${EFFECTIVE_PLATFORM_NAME}/${CONTENTS_FOLDER_PATH}/${EXECUTABLE_PREFIX}${PRODUCT_NAME}${EXECUTABLE_VARIANT_SUFFIX}.tbd\" &&\ntouch \"${SCRIPT_OUTPUT_FILE_0}\"\n";
+		};
+		A1B2C3D42F91000400DEC7C4 /* Generate Private Module Map */ = {
+			isa = PBXShellScriptBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			inputFileListPaths = (
+			);
+			inputPaths = (
+				"$(WTF_BUILD_SCRIPTS_DIR)/generate-private-modulemap.py",
+				"$(SRCROOT)/JavaScriptCore_Private.modulemap.in",
+				"$(WK_HEADERS_VFS_FILE)",
+			);
+			name = "Generate Private Module Map";
+			outputFileListPaths = (
+			);
+			outputPaths = (
+				"$(TARGET_BUILD_DIR)/$(CONTENTS_FOLDER_PATH)/Modules/module.private.modulemap",
+				"$(TARGET_BUILD_DIR)/$(PRIVATE_HEADERS_FOLDER_PATH)/JavaScriptCore_Internal.modulemap",
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+			shellPath = /bin/sh;
+			shellScript = "set -e\n\nif [ \"${WK_HAS_VALID_JSC_PRIVATE_MODULE}\" != \"YES\" ]; then\n    rm -f \"${SCRIPT_OUTPUT_FILE_0}\"\n    mkdir -p \"$(dirname \"${SCRIPT_OUTPUT_FILE_1}\")\"\n    : > \"${SCRIPT_OUTPUT_FILE_1}\"\n    exit 0\nfi\n\n\"${SCRIPT_INPUT_FILE_0}\" \\\n    --input \"${SCRIPT_INPUT_FILE_1}\" \\\n    --spi-output \"${SCRIPT_OUTPUT_FILE_0}\" \\\n    --internal-output \"${SCRIPT_OUTPUT_FILE_1}\" \\\n    --internal-module JavaScriptCore_Internal \\\n    --from-vfs \"${WK_HEADERS_VFS_FILE}\" \\\n    --from-dir \"${TARGET_BUILD_DIR}/${PRIVATE_HEADERS_FOLDER_PATH}\"\n";
+		};
+		A1B2C3D42F91000700DEC7C4 /* Verify Internal Module */ = {
+			isa = PBXShellScriptBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			inputFileListPaths = (
+			);
+			inputPaths = (
+				"$(TARGET_BUILD_DIR)/$(PRIVATE_HEADERS_FOLDER_PATH)/JavaScriptCore_Internal.modulemap",
+				"$(TARGET_BUILD_DIR)/$(CONTENTS_FOLDER_PATH)/Modules/module.private.modulemap",
+			);
+			name = "Verify Internal Module";
+			outputFileListPaths = (
+			);
+			outputPaths = (
+				"$(DERIVED_FILE_DIR)/verify-internal-module.timestamp",
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+			shellPath = /bin/sh;
+			shellScript = "set -e\n\nif [ \"${WK_ENABLE_SLOW_BUILD_VERIFICATION}\" != \"YES\" ] || [ \"${WK_HAS_VALID_JSC_PRIVATE_MODULE}\" != \"YES\" ] || [ \"${ACTION}\" = \"installhdrs\" ] || [ \"${ACTION}\" = \"installapi\" ]; then\n    touch \"${SCRIPT_OUTPUT_FILE_0}\"\n    exit 0\nfi\n\neval \"set -- ${OTHER_MODULE_VERIFIER_FLAGS#-- }\"\nfor dir in ${SYSTEM_FRAMEWORK_SEARCH_PATHS}; do\n    set -- \"$@\" -iframework \"${dir}\"\ndone\nfor dir in ${SYSTEM_HEADER_SEARCH_PATHS}; do\n    set -- \"$@\" -isystem \"${dir}\"\ndone\n\ncache_dir=\"${DERIVED_FILE_DIR}/VerifyInternalModule/cache\"\n\nfor arch in $(printf '%s\\n' ${ARCHS} | sed 's/\\..*//' | sort -u); do\n    printf '@import JavaScriptCore_Internal;\\n' | xcrun clang \\\n        -x objective-c++ \\\n        -std=c++23 \\\n        -fobjc-arc \\\n        -fmodules \\\n        -fcxx-modules \\\n        -Wnon-modular-include-in-framework-module \\\n        -Werror=non-modular-include-in-framework-module \\\n        -target \"${arch}-apple-${LLVM_TARGET_TRIPLE_OS_VERSION}${LLVM_TARGET_TRIPLE_SUFFIX}\" \\\n        -isysroot \"${SDKROOT}\" \\\n        -F\"${TARGET_BUILD_DIR}\" \\\n        -F\"${BUILT_PRODUCTS_DIR}\" \\\n        -fmodule-map-file=\"${SCRIPT_INPUT_FILE_0}\" \\\n        -fmodules-cache-path=\"${cache_dir}\" \\\n        \"$@\" \\\n        -isystem \"${SDKROOT}/usr/local/include\" \\\n        -fsyntax-only -\ndone\n\ntouch \"${SCRIPT_OUTPUT_FILE_0}\"\n";
 		};
 		DDFA47232AA93E1D00C7C788 /* Check For Inappropriate Files In Framework */ = {
 			isa = PBXShellScriptBuildPhase;

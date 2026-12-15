@@ -16,6 +16,7 @@
 		07E5C1B22F43000100A1B2C3 /* WTFString+Extras.swift in Sources */ = {isa = PBXBuildFile; fileRef = 07E5C1B12F43000100A1B2C3 /* WTFString+Extras.swift */; };
 		07E5C1B42F43000100A1B2C3 /* rdar150228472.swift in Sources */ = {isa = PBXBuildFile; fileRef = 07E5C1B32F43000100A1B2C3 /* rdar150228472.swift */; };
 		07F5EA6F2EE8A7630085B185 /* generate-tapi-filelist.py in Headers */ = {isa = PBXBuildFile; fileRef = DD28DF2329D368BD00BBB459 /* generate-tapi-filelist.py */; settings = {ATTRIBUTES = (Private, ); }; };
+		A1B2C3D42F9100020085B185 /* generate-private-modulemap.py in Headers */ = {isa = PBXBuildFile; fileRef = A1B2C3D42F9100010085B185 /* generate-private-modulemap.py */; settings = {ATTRIBUTES = (Private, ); }; };
 		07F5EA702EE8A7660085B185 /* GenerateModuleVerifierInputsTask.py in Headers */ = {isa = PBXBuildFile; fileRef = 076382182EE550F300DB47BC /* GenerateModuleVerifierInputsTask.py */; settings = {ATTRIBUTES = (Private, ); }; };
 		07F5EA712EE8A76A0085B185 /* library-modules-verifier.py in Headers */ = {isa = PBXBuildFile; fileRef = 077FEABB2EE007FF0071F92D /* library-modules-verifier.py */; settings = {ATTRIBUTES = (Private, ); }; };
 		07F5EA722EE8A76D0085B185 /* ModuleVerifierLanguage.py in Headers */ = {isa = PBXBuildFile; fileRef = 076382192EE5512300DB47BC /* ModuleVerifierLanguage.py */; settings = {ATTRIBUTES = (Private, ); }; };
@@ -1840,6 +1841,7 @@
 		DCEE22041CEB9869000C2396 /* BackwardsGraph.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = BackwardsGraph.h; sourceTree = "<group>"; };
 		DD284687292442F30009A61D /* UnifiedWebPreferences.yaml */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text.yaml; path = UnifiedWebPreferences.yaml; sourceTree = "<group>"; };
 		DD284689292442F30009A61D /* SecurityFlags.yaml */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text.yaml; path = SecurityFlags.yaml; sourceTree = "<group>"; };
+		A1B2C3D42F9100010085B185 /* generate-private-modulemap.py */ = {isa = PBXFileReference; lastKnownFileType = text.script.python; path = "generate-private-modulemap.py"; sourceTree = "<group>"; };
 		DD28DF2329D368BD00BBB459 /* generate-tapi-filelist.py */ = {isa = PBXFileReference; lastKnownFileType = text.script.python; path = "generate-tapi-filelist.py"; sourceTree = "<group>"; };
 		DD3DC9A127A5C0F0007E5B61 /* ReducedResolutionSeconds.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = ReducedResolutionSeconds.h; sourceTree = "<group>"; };
 		DD3DCA0627A4E176007E5B61 /* GeneratePreferences.rb */ = {isa = PBXFileReference; lastKnownFileType = text.script.ruby; path = GeneratePreferences.rb; sourceTree = "<group>"; };
@@ -3173,6 +3175,7 @@
 				DD3DCA0027A4E176007E5B61 /* Preferences */,
 				DD725EC92D8A442900E72544 /* audit-spi-if-needed.sh */,
 				DDBF3D852EE23C2400F32872 /* check-ccache-compilation-caching.sh */,
+				A1B2C3D42F9100010085B185 /* generate-private-modulemap.py */,
 				DD28DF2329D368BD00BBB459 /* generate-tapi-filelist.py */,
 				DDE7455D2F731D80008013AB /* generate-unified-source-bundles.py */,
 				E3A70D032F0C000100A1B2C3 /* GenerateAtomStrings.rb */,
@@ -3747,6 +3750,7 @@
 				FEC26BF3289DBBD300639A59 /* FunctionPtr.h in Headers */,
 				DD3DC94E27A4BF8E007E5B61 /* FunctionTraits.h in Headers */,
 				DD5697C72DC0511900050321 /* generate-platform-args in Headers */,
+				A1B2C3D42F9100020085B185 /* generate-private-modulemap.py in Headers */,
 				4A5C7E422FE1A00100C0FFEE /* generate-swift-availability-macros in Headers */,
 				07F5EA6F2EE8A7630085B185 /* generate-tapi-filelist.py in Headers */,
 				DDE7455F2F731DBA008013AB /* generate-unified-source-bundles.py in Headers */,

@@ -2935,6 +2935,11 @@ add_custom_command(
 add_custom_target(WebKit_CopyModules DEPENDS ${_webkit_module_maps})
 # WebKit's own Swift compile loads the private module map from the framework.
 list(APPEND WebKit_DEPENDENCIES WebKit_CopyModules)
+if (SWIFT_REQUIRED)
+    webkit_target_add_swift_options(WebKit
+        "-Xcc -fmodule-map-file=${JavaScriptCore_INTERNAL_MODULEMAP}"
+    )
+endif ()
 WEBKIT_ADD_CODE_SIGN_INPUTS(WebKit ${_webkit_module_maps})
 
 # Stage WebKit's Swift module via a tracked add_custom_command so ninja replays

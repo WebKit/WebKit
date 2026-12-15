@@ -125,4 +125,6 @@ if (APPLE)
     # The code generators sit alongside the private headers, which is where
     # clients above WebKit look for them.
     set(JavaScriptCore_SCRIPTS_DIR         "${JavaScriptCore_PRIVATE_HEADERS_DIR}")
+
+    set(JavaScriptCore_INTERNAL_MODULEMAP  "${JavaScriptCore_PRIVATE_HEADERS_DIR}/JavaScriptCore_Internal.modulemap")
 endif ()
