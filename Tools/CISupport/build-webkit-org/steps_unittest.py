@@ -711,6 +711,118 @@ class TestShowIdentifier(BuildStepMixinAdditions, unittest.TestCase):
         self.expect_outcome(result=FAILURE, state_string='Failed to find identifier')
         return self.run_step()
 
+    @defer.inlineCallbacks
+    def test_branch_identifier(self):
+        self.setup_step(ShowIdentifier())
+        self.setProperty('got_revision', 'd3f2b739b65eda1eeb651991a3554dfaeebdfe0b')
+        self.expectRemoteCommands(
+            ExpectShell(workdir='wkdir',
+                        timeout=600,
+                        log_environ=False,
+                        command=['python3', 'Tools/Scripts/git-webkit', 'find', 'd3f2b739b65eda1eeb651991a3554dfaeebdfe0b'])
+            .log('stdio', stdout='Identifier: 305877.1210@webkitglib/2.52\r\n')
+            .exit(0),
+        )
+        self.expect_outcome(result=SUCCESS, state_string='Identifier: 305877.1210@webkitglib/2.52')
+        rc = yield self.run_step()
+        self.expect_property('archive_revision', '305877.1210@webkitglib/2.52')
+        defer.returnValue(rc)
+
+    @defer.inlineCallbacks
+    def test_invalid_identifier(self):
+        self.setup_step(ShowIdentifier())
+        self.setProperty('got_revision', 'd3f2b739b65eda1eeb651991a3554dfaeebdfe0b')
+        self.expectRemoteCommands(
+            ExpectShell(workdir='wkdir',
+                        timeout=600,
+                        log_environ=False,
+                        command=['python3', 'Tools/Scripts/git-webkit', 'find', 'd3f2b739b65eda1eeb651991a3554dfaeebdfe0b'])
+            .log('stdio', stdout='Identifier: v (29012)/rce\n')
+            .exit(0),
+        )
+        self.expect_outcome(result=SUCCESS, state_string='Invalid identifier')
+        rc = yield self.run_step()
+        self.expect_property('archive_revision', 'd3f2b739b65eda1eeb651991a3554dfaeebdfe0b')
+        defer.returnValue(rc)
+
+    def test_invalid_identifier_and_revision(self):
+        self.setup_step(ShowIdentifier())
+        self.setProperty('got_revision', '../../passwords.json')
+        self.expectRemoteCommands(
+            ExpectShell(workdir='wkdir',
+                        timeout=600,
+                        log_environ=False,
+                        command=['python3', 'Tools/Scripts/git-webkit', 'find', '../../passwords.json'])
+            .log('stdio', stdout='Identifier: 1@main/../..\n')
+            .exit(0),
+        )
+        self.expect_outcome(result=FAILURE, state_string='Failed to find identifier')
+        return self.run_step()
+
+
+class TestArchiveRevisionValidation(unittest.TestCase):
+    def test_valid(self):
+        for revision in ('233939@main', '305877.1210@webkitglib/2.52', '290000.12@safari-7621-branch', 'd3f2b739b65eda1eeb651991a3554dfaeebdfe0b', 'd3f2b73'):
+            self.assertTrue(is_valid_revision(revision), revision)
+
+    def test_invalid(self):
+        for revision in (None, '', 'v', 'v (29012)/rce', '1@main/../..', '1@..', '1@./main', '1@main/', '1@/main', '1@main//x', '../escaped', '1@main\n', 'D3F2B739'):
+            self.assertFalse(is_valid_revision(revision), repr(revision))
+
+
+class TestIsInsideResultsRoot(unittest.TestCase):
+    def setUp(self):
+        self._temp_directory = tempfile.mkdtemp()
+        os.chdir(self._temp_directory)
+        os.makedirs(os.path.join(RESULTS_ROOT, 'builder', 'v (1)'))
+        os.makedirs('outside')
+        os.symlink(os.path.abspath('outside'), os.path.join(RESULTS_ROOT, 'builder', 'v (1)', 'rce (2)'))
+        os.symlink(os.path.abspath(os.path.join(RESULTS_ROOT, 'builder')), os.path.join(RESULTS_ROOT, 'builder', 'v (1)', 'inside (3)'))
+
+    def tearDown(self):
+        os.chdir(tempfile.gettempdir())
+        shutil.rmtree(self._temp_directory)
+
+    def test_inside(self):
+        self.assertTrue(is_inside_results_root(f'{RESULTS_ROOT}/builder/v (1)'))
+        self.assertTrue(is_inside_results_root(f'{RESULTS_ROOT}/builder/233939@main (5)'))
+        self.assertTrue(is_inside_results_root(f'{RESULTS_ROOT}/builder/305877.1210@webkitglib/2.52 (160)'))
+
+    def test_outside(self):
+        self.assertFalse(is_inside_results_root(''))
+        self.assertFalse(is_inside_results_root(RESULTS_ROOT))
+        self.assertFalse(is_inside_results_root(f'{RESULTS_ROOT}/../passwords.json'))
+        self.assertFalse(is_inside_results_root(f'{RESULTS_ROOT}/builder/v (1)/rce (2)'))
+        self.assertFalse(is_inside_results_root(f'{RESULTS_ROOT}/builder/v (1)/rce (2)/file'))
+
+    def test_symlink_inside(self):
+        # The final component being a symlink is always refused, since chmod and unzip -d would follow it.
+        self.assertFalse(is_inside_results_root(f'{RESULTS_ROOT}/builder/v (1)/inside (3)'))
+        self.assertTrue(is_inside_results_root(f'{RESULTS_ROOT}/builder/v (1)/inside (3)/x (4)'))
+
+
+class TestExtractTestResults(BuildStepMixinAdditions, unittest.TestCase):
+    def setUp(self):
+        self.longMessage = True
+        return self.setup_test_build_step()
+
+    def tearDown(self):
+        return self.tear_down_test_build_step()
+
+    def test_refuses_symlinked_directory(self):
+        os.makedirs(os.path.join(RESULTS_ROOT, 'builder', 'v (1)'))
+        os.makedirs('outside')
+        os.symlink(os.path.abspath('outside'), os.path.join(RESULTS_ROOT, 'builder', 'v (1)', 'rce (2)'))
+
+        self.setup_step(ExtractTestResults())
+        self.setProperty('buildername', 'builder')
+        self.setProperty('buildnumber', '2')
+        self.setProperty('archive_revision', 'v (1)/rce')
+        self.expect_outcome(result=FAILURE, state_string='Extracted test results (failure)')
+        rc = self.run_step()
+        self.expect_no_property('result_directory')
+        return rc
+
 
 class TestRunWebKitPerlTests(BuildStepMixinAdditions, unittest.TestCase):
     def setUp(self):
@@ -1637,6 +1749,26 @@ class TestSetPermissions(BuildStepMixinAdditions, unittest.TestCase):
             .exit(1),
         )
         self.expect_outcome(result=FAILURE, state_string='failed (1) (failure)')
+        return self.run_step()
+
+    def test_refuses_symlink(self):
+        os.makedirs(os.path.join(RESULTS_ROOT, 'builder'))
+        with open('passwords.json', 'w') as f:
+            f.write('{}')
+        os.chmod('passwords.json', 0o600)
+        os.symlink(os.path.abspath('passwords.json'), os.path.join(RESULTS_ROOT, 'builder', 'pw (3)'))
+
+        self.setup_step(SetPermissions())
+        self.setProperty('result_directory', f'{RESULTS_ROOT}/builder/pw (3)')
+        self._expected_uploaded_files = ['passwords.json', f'{RESULTS_ROOT}/builder/pw (3)']
+        self.expect_outcome(result=FAILURE, state_string='Ran (failure)')
+        rc = self.run_step()
+        self.assertEqual(os.stat('passwords.json').st_mode & 0o777, 0o600)
+        return rc
+
+    def test_refuses_missing_property(self):
+        self.setup_step(SetPermissions())
+        self.expect_outcome(result=FAILURE, state_string='Ran (failure)')
         return self.run_step()
 
 

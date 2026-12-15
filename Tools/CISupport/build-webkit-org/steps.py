@@ -65,6 +65,28 @@ HASH_LENGTH_TO_DISPLAY = 8
 SCAN_BUILD_OUTPUT_DIR = 'scan-build-output'
 SAFER_CPP_ARCHIVE_DIR = 'smart-pointer-result-archive'
 SWIFT_DIR = 'swift-project/swift'
+RESULTS_ROOT = 'public_html/results'
+
+IDENTIFIER_RE = re.compile(r'\d+(?:\.\d+)?@[A-Za-z0-9_.-]+(?:/[A-Za-z0-9_.-]+)*')
+GIT_HASH_RE = re.compile(r'[0-9a-f]{7,40}')
+
+
+def is_valid_revision(revision):
+    if not isinstance(revision, str):
+        return False
+    if GIT_HASH_RE.fullmatch(revision):
+        return True
+    if not IDENTIFIER_RE.fullmatch(revision):
+        return False
+    return not any(component in ('.', '..') for component in revision.split('@', 1)[1].split('/'))
+
+
+def is_inside_results_root(path):
+    if not path or os.path.islink(path):
+        return False
+    root = os.path.realpath(RESULTS_ROOT)
+    resolved = os.path.realpath(path)
+    return resolved != root and os.path.commonpath([root, resolved]) == root
 
 DNS_NAME = CURRENT_HOSTNAME
 if DNS_NAME in BUILD_WEBKIT_HOSTNAMES:
@@ -2170,7 +2192,7 @@ class TransferToS3(master.MasterShellCommand):
         return CURRENT_HOSTNAME in BUILD_WEBKIT_HOSTNAMES
 
 
-class ExtractTestResults(master.MasterShellCommand):
+class ExtractTestResults(master.MasterShellCommand, AddToLogMixin):
     name = 'extract-test-results'
     descriptionDone = ['Extracted test results']
     renderables = ['resultDirectory', 'zipFile']
@@ -2178,13 +2200,12 @@ class ExtractTestResults(master.MasterShellCommand):
     def __init__(self, **kwargs):
         kwargs['command'] = ""
         kwargs['logEnviron'] = False
-        self.zipFile = Interpolate('public_html/results/%(prop:buildername)s/%(prop:archive_revision)s (%(prop:buildnumber)s).zip')
-        self.resultDirectory = Interpolate('public_html/results/%(prop:buildername)s/%(prop:archive_revision)s (%(prop:buildnumber)s)')
+        self.zipFile = Interpolate(f'{RESULTS_ROOT}/%(prop:buildername)s/%(prop:archive_revision)s (%(prop:buildnumber)s).zip')
+        self.resultDirectory = Interpolate(f'{RESULTS_ROOT}/%(prop:buildername)s/%(prop:archive_revision)s (%(prop:buildnumber)s)')
         kwargs['command'] = ['unzip', '-q', '-o', self.zipFile, '-d', self.resultDirectory]
         super().__init__(**kwargs)
 
     def resultDirectoryURL(self):
-        self.setProperty('result_directory', self.resultDirectory)
         return self.resultDirectory.replace('public_html/', '/') + '/'
 
     def resultDownloadURL(self):
@@ -2196,7 +2217,14 @@ class ExtractTestResults(master.MasterShellCommand):
 
     @defer.inlineCallbacks
     def run(self):
+        if not is_inside_results_root(self.zipFile) or not is_inside_results_root(self.resultDirectory):
+            yield self._addToLog('stdio', f'Refusing to extract {self.zipFile} into {self.resultDirectory}, path is outside of {RESULTS_ROOT}\n')
+            return defer.returnValue(FAILURE)
+
         rc = yield super().run()
+        # SetPermissions acts on result_directory, so only provide it when extraction actually succeeded.
+        if rc in (SUCCESS, WARNINGS):
+            self.setProperty('result_directory', self.resultDirectory)
         self.addCustomURLs()
         defer.returnValue(rc)
 
@@ -2282,17 +2310,27 @@ class PrintConfiguration(steps.ShellSequence, ShellMixin):
         return {'step': configuration}
 
 
-class SetPermissions(master.MasterShellCommand):
+class SetPermissions(master.MasterShellCommand, AddToLogMixin):
     name = 'set-permissions'
+    renderables = ['resultDirectory']
 
     def __init__(self, **kwargs):
-        resultDirectory = Interpolate('%(prop:result_directory)s')
-        kwargs['command'] = ['chmod', 'a+rx', resultDirectory]
+        self.resultDirectory = Interpolate('%(prop:result_directory)s')
+        kwargs['command'] = ['chmod', 'a+rx', self.resultDirectory]
         kwargs['logEnviron'] = False
         super().__init__(**kwargs)
 
+    @defer.inlineCallbacks
+    def run(self):
+        # chmod follows symlinks, so make sure we're changing a real directory inside the results root.
+        if not os.path.isdir(self.resultDirectory) or not is_inside_results_root(self.resultDirectory):
+            yield self._addToLog('stdio', f'Refusing to change permissions of {self.resultDirectory!r}, not a directory inside {RESULTS_ROOT}\n')
+            return defer.returnValue(FAILURE)
+        rc = yield super().run()
+        return defer.returnValue(rc)
 
-class ShowIdentifier(shell.ShellCommand):
+
+class ShowIdentifier(shell.ShellCommand, AddToLogMixin):
     name = 'show-identifier'
     identifier_re = '^Identifier: (.*)$'
     flunkOnFailure = False
@@ -2314,10 +2352,8 @@ class ShowIdentifier(shell.ShellCommand):
 
         log_text = self.log_observer.getStdout()
         match = re.search(self.identifier_re, log_text, re.MULTILINE)
-        if match:
-            identifier = match.group(1)
-            if identifier:
-                identifier = identifier.replace('trunk', 'main')
+        identifier = match.group(1).strip().replace('trunk', 'main') if match else None
+        if identifier and is_valid_revision(identifier):
             self.setProperty('identifier', identifier)
             self.setProperty('archive_revision', identifier)
 
@@ -2330,9 +2366,19 @@ class ShowIdentifier(shell.ShellCommand):
                 step = self
             step.addURL(f'Updated to {identifier}', self.url_for_identifier(identifier))
             self.descriptionDone = f'Identifier: {identifier}'
+            return defer.returnValue(rc)
+
+        if identifier:
+            yield self._addToLog('stdio', f'\nIgnoring invalid identifier {identifier!r}\n')
+            self.descriptionDone = 'Invalid identifier'
         else:
             self.descriptionDone = 'Failed to find identifier'
-            self.setProperty('archive_revision', self.getProperty('got_revision'))
+
+        got_revision = self.getProperty('got_revision')
+        if not is_valid_revision(got_revision):
+            yield self._addToLog('stdio', f'Refusing to use invalid revision {got_revision!r} as archive_revision\n')
+            return defer.returnValue(FAILURE)
+        self.setProperty('archive_revision', got_revision)
         return defer.returnValue(rc)
 
     def getLastBuildStepByName(self, name):
