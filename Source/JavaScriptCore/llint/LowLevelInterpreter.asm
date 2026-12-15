@@ -670,6 +670,8 @@ const CallSiteIndex = ArgumentCountIncludingThis + HighWordOffset
 const isRopeInPointer = constexpr JSString::isRopeInPointer
 const HashFlags8BitBuffer = constexpr StringImpl::s_hashFlag8BitBuffer
 
+const RopeLengthOffset = JSRopeString::m_compactFibers + JSRopeString::CompactFibers::m_length
+
 # Copied from PropertyOffset.h
 const firstOutOfLineOffset = constexpr firstOutOfLineOffset
 const knownPolyProtoOffset = constexpr knownPolyProtoOffset

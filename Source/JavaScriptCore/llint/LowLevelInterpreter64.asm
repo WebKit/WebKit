@@ -1788,7 +1788,21 @@ llintOpWithMetadata(op_get_length, OpGetLength, macro (size, get, dispatch, meta
     loadConstantOrVariableCell(size, t0, t3, .opGetLengthSlow)
     metadata(t2, t1)
     arrayProfile(OpGetLength::Metadata::m_arrayProfile, t3, t2, t5)
+    bbeq JSCell::m_type[t3], StringType, .opGetLengthString
     performGetByIDHelper(OpGetLength, m_modeMetadata, m_valueProfile, .opGetLengthSlow, size, return)
+
+.opGetLengthString:
+    loadp JSString::m_fiber[t3], t0
+    btpnz t0, isRopeInPointer, .opGetLengthRope
+    loadi StringImpl::m_length[t0], t0
+.opGetLengthStringReady:
+    orq numberTag, t0
+    valueProfile(size, OpGetLength, m_valueProfile, t0, t2)
+    return(t0)
+
+.opGetLengthRope:
+    loadi RopeLengthOffset[t3], t0
+    jmp .opGetLengthStringReady
 
 .opGetLengthSlow:
     callSlowPath(_llint_slow_path_get_length)
@@ -2607,7 +2621,7 @@ llintOpWithJump(op_switch_char, OpSwitchChar, macro (size, get, jump, dispatch)
     dispatchIndirect(t1)
 
 .opSwitchOnRope:
-    bineq JSRopeString::m_compactFibers + JSRopeString::CompactFibers::m_length[t1], 1, .opSwitchCharFallThrough
+    bineq RopeLengthOffset[t1], 1, .opSwitchCharFallThrough
 
 .opSwitchSlow:
     callSlowPath(_llint_slow_path_switch_char)
