@@ -54,23 +54,8 @@ symbols = [
 
 [[legacy]]
 classes = [
-    "SecKeyProxy",
     ]
 selectors = [
-    { name = "createIdentityFromEndpoint:error:", class = "?" },
-    { name = "initWithIdentity:", class = "?" },
     ]
 symbols = [
-    "SecAccessControlCopyData",
-    "SecAccessControlCreateFromData",
-    "SecCodeCopySigningInformation",
-    "SecStaticCodeCreateWithPath",
-    "SecTaskCopySigningIdentifier",
-    "SecTaskGetCodeSignStatus",
-    "SecTaskCopyValueForEntitlement",
-    "SecTaskCreateFromSelf",
-    "SecTaskCreateWithAuditToken",
-    "SecTrustDeserialize",
-    "SecTrustSerialize",
-    "SecTrustSetClientAuditToken",
 ]

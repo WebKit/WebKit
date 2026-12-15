@@ -53,8 +53,4 @@ classes = [
 selectors = [
 ]
 symbols = [
-    "SecCertificateGetSignatureHashAlgorithm",
-    "SecTrustDeserialize",
-    "SecTrustSerialize",
-    "SecTrustSetClientAuditToken",
 ]
