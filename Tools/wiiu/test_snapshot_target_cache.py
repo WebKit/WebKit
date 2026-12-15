@@ -176,9 +176,9 @@ class CachedDependencyTimestampAlignmentTests(unittest.TestCase):
             shared_header = source_root / "shared.h"
             safe_source = source_root / "safe.cpp"
             changed_source = source_root / "changed.cpp"
-            shared_header.write_text("#define SHARED 1\\n", encoding="utf-8")
-            safe_source.write_text("int safe() { return 1; }\\n", encoding="utf-8")
-            changed_source.write_text("int changed() { return 2; }\\n", encoding="utf-8")
+            shared_header.write_text("#define SHARED 1\n", encoding="utf-8")
+            safe_source.write_text("int safe() { return 1; }\n", encoding="utf-8")
+            changed_source.write_text("int changed() { return 2; }\n", encoding="utf-8")
 
             safe_output = object_root / "safe.obj"
             changed_output = object_root / "changed.obj"
@@ -257,18 +257,18 @@ class CachedDependencyTimestampAlignmentTests(unittest.TestCase):
 
             def fake_git(command, **kwargs):
                 if command[:2] == ["git", "rev-parse"]:
-                    return SimpleNamespace(returncode=0, stdout="current\\n", stderr="")
+                    return SimpleNamespace(returncode=0, stdout="current\n", stderr="")
                 if command[:3] == ["git", "cat-file", "-e"]:
                     return SimpleNamespace(returncode=0, stdout="", stderr="")
                 if command[:3] == ["git", "ls-files", "-z"]:
                     return SimpleNamespace(
                         returncode=0,
-                        stdout="Source/shared.h\\0Source/safe.cpp\\0Source/changed.cpp\\0",
+                        stdout="Source/shared.h\0Source/safe.cpp\0Source/changed.cpp\0",
                         stderr="",
                     )
                 if command[:3] == ["git", "diff", "--name-only"]:
                     return SimpleNamespace(
-                        returncode=0, stdout="Source/changed.cpp\\0", stderr=""
+                        returncode=0, stdout="Source/changed.cpp\0", stderr=""
                     )
                 raise AssertionError(f"Unexpected Git command: {command}")
 
