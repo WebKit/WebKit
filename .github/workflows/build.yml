@@ -505,7 +505,15 @@ jobs:
         run: |
           PTH=/opt/devkitpro/devkitPPC/powerpc-eabi/include/pthread.h
           SCH=/opt/devkitpro/devkitPPC/powerpc-eabi/include/sched.h
+          SHIM_BACKUP_DIR="$(mktemp -d "${RUNNER_TEMP:-/tmp}/wkc-shim-mtime.XXXXXX")"
+          trap 'rm -rf "$SHIM_BACKUP_DIR"' EXIT
+
+          # These toolchain headers are patched in every fresh job container.
+          # Preserve each original SDK timestamp after appending the exact same
+          # declarations. Otherwise Ninja sees the patched header as newer than
+          # every restored WebKit object and rebuilds the entire target.
           if [ -f "$PTH" ] && ! grep -q 'WKC pthread scheduling shims' "$PTH"; then
+            cp -p "$PTH" "$SHIM_BACKUP_DIR/pthread.h"
             {
               echo ''
               echo '/* --- WKC pthread scheduling shims (implemented in PthreadSchedCompatWKC.cpp) --- */'
@@ -520,9 +528,11 @@ jobs:
               echo '}'
               echo '#endif'
             } >> "$PTH"
-            echo "Declared pthread_setschedparam/attr scheduling setters in $PTH"
+            touch -r "$SHIM_BACKUP_DIR/pthread.h" "$PTH"
+            echo "Declared pthread scheduling shims in $PTH (original SDK timestamp preserved)"
           fi
           if [ -f "$SCH" ] && ! grep -q 'WKC sched shims' "$SCH"; then
+            cp -p "$SCH" "$SHIM_BACKUP_DIR/sched.h"
             {
               echo ''
               echo '/* --- WKC sched shims (implemented in PthreadSchedCompatWKC.cpp) --- */'
@@ -535,7 +545,8 @@ jobs:
               echo '}'
               echo '#endif'
             } >> "$SCH"
-            echo "Declared sched_get_priority_min/max in $SCH"
+            touch -r "$SHIM_BACKUP_DIR/sched.h" "$SCH"
+            echo "Declared sched_get_priority_min/max in $SCH (original SDK timestamp preserved)"
           fi
 
       # Probe whether the devkitPPC/WUT toolchain declares the pthread functions
