@@ -77,6 +77,7 @@ template<typename> class ExceptionOr;
 struct StickyActivationCarryOverTarget {
     bool documentWasCreatedViaCrossOriginRedirects { false };
     bool isReload { false };
+    RefPtr<SecurityOrigin> initiatorOrigin;
 };
 
 class LocalDOMWindowObserver : public AbstractRefCountedAndCanMakeWeakPtr<LocalDOMWindowObserver> {
