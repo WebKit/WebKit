@@ -102,8 +102,8 @@ ViewTransition::ViewTransition(Document& document, Vector<AtomString>&& initialA
     , m_finished(createPromiseAndWrapper(document))
     , m_types(ViewTransitionTypeSet::create(document, WTF::move(initialActiveTypes)))
 {
+    document.registerForVisibilityStateChangedCallbacks(*this);
 }
-
 
 ViewTransition::~ViewTransition() = default;
 

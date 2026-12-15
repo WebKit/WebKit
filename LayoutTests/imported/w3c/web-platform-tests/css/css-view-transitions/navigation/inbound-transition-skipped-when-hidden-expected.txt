@@ -1,0 +1,3 @@
+
+PASS An inbound cross-document view transition should be skipped when the document becomes hidden
+
