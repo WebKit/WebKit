@@ -35,7 +35,6 @@
 #include "NetworkCacheData.h"
 #include "NetworkCacheFileSystem.h"
 #include "WebCompiledContentRuleList.h"
-#include <WebCore/CommonAtomStrings.h>
 #include <WebCore/ContentExtensionCompiler.h>
 #include <WebCore/ContentExtensionError.h>
 #include <WebCore/ContentExtensionParser.h>
@@ -627,7 +626,6 @@ void ContentRuleListStore::compileContentRuleListFile(WTF::String&& filePath, WT
 {
     ASSERT(RunLoop::isMain());
 
-    WebCore::initializeCommonAtomStrings();
     WebCore::QualifiedName::init();
 
     std::expected<Vector<WebCore::ContentExtensions::ContentExtensionRule>, std::error_code> parsedRules;

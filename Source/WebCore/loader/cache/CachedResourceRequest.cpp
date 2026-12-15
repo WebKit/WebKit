@@ -30,6 +30,7 @@
 #include "CachePolicy.h"
 #include "CachedResourceLoader.h"
 #include "CachedResourceRequestInitiatorTypes.h"
+#include "CommonAtomStrings.h"
 #include "ContentExtensionsBackend.h"
 #include "CrossOriginAccessControl.h"
 #include "Document.h"
@@ -95,8 +96,7 @@ const AtomString& CachedResourceRequest::initiatorType() const
     if (!m_initiatorType.isEmpty())
         return m_initiatorType;
 
-    static MainThreadNeverDestroyed<const AtomString> defaultName("other"_s);
-    return defaultName;
+    return otherAtom();
 }
 
 void CachedResourceRequest::updateForAccessControl(Document& document)

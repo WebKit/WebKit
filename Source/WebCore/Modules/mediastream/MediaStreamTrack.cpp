@@ -160,9 +160,9 @@ static AtomString contentHintToAtomString(MediaStreamTrackHintValue hint)
     case MediaStreamTrackHintValue::Motion:
         return "motion"_s;
     case MediaStreamTrackHintValue::Detail:
-        return "detail"_s;
+        return detailAtom();
     case MediaStreamTrackHintValue::Text:
-        return "text"_s;
+        return textAtom();
     default:
         return emptyAtom();
     }

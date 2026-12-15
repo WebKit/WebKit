@@ -747,7 +747,7 @@ static NSArray * processDataDetectorScannerResults(DDScannerRef scanner, OptionS
 
             Ref anchorElement = HTMLAnchorElement::create(document);
             anchorElement->setAttributeWithoutSynchronization(hrefAttr, correspondingURL.get());
-            anchorElement->setAttributeWithoutSynchronization(dirAttr, "ltr"_s);
+            anchorElement->setAttributeWithoutSynchronization(dirAttr, ltrAtom());
 
             if (shouldUseLightLinks) {
                 document->updateStyleIfNeeded();

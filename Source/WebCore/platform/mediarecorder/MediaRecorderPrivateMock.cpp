@@ -28,6 +28,7 @@
 
 #if ENABLE(MEDIA_RECORDER)
 
+#include "CommonAtomStrings.h"
 #include "MediaStreamTrackPrivate.h"
 #include "SharedBuffer.h"
 #include "Timer.h"
@@ -108,8 +109,7 @@ void MediaRecorderPrivateMock::fetchData(FetchDataCallback&& completionHandler)
 
 String MediaRecorderPrivateMock::mimeType() const
 {
-    static NeverDestroyed<const String> textPlainMimeType(MAKE_STATIC_STRING_IMPL("text/plain"));
-    return textPlainMimeType;
+    return textPlainContentTypeAtom();
 }
 
 } // namespace WebCore

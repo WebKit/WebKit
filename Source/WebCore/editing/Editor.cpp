@@ -2282,7 +2282,7 @@ void Editor::setBaseWritingDirection(WritingDirection direction)
         if (direction == WritingDirection::Natural)
             return;
 
-        auto directionValue = direction == WritingDirection::LeftToRight ? "ltr"_s : "rtl"_s;
+        auto& directionValue = direction == WritingDirection::LeftToRight ? ltrAtom() : rtlAtom();
         auto writingDirectionInputTypeName = inputTypeNameForEditingAction(EditAction::SetBlockWritingDirection);
         if (!dispatchBeforeInputEvent(*focusedElement, writingDirectionInputTypeName, IsInputMethodComposing::No, directionValue))
             return;

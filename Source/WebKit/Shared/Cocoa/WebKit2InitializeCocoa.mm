@@ -28,7 +28,6 @@
 
 #import "SecurityFlagsController.h"
 #import <JavaScriptCore/InitializeThreading.h>
-#import <WebCore/CommonAtomStrings.h>
 #import <WebCore/WebCoreJITOperations.h>
 #import <mutex>
 #import <wtf/MainThread.h>
@@ -62,7 +61,6 @@ static void runInitializationCode(void* = nullptr)
 
     WTF::initializeMainThread();
     JSC::initialize();
-    WebCore::initializeCommonAtomStrings();
 #if PLATFORM(IOS_FAMILY)
     InitWebCoreThreadSystemInterface();
 #endif

@@ -26,6 +26,7 @@
 #include "config.h"
 #include "SpatialImageControls.h"
 
+#include "CommonAtomStrings.h"
 #include "ContainerNodeInlines.h"
 #include "DiagnosticLoggingClient.h"
 #include "DocumentEventLoop.h"
@@ -158,7 +159,7 @@ void ensureSpatialControls(HTMLImageElement& imageElement)
         Ref controlLayer = HTMLDivElement::create(document.get());
         controlLayer->setIdAttribute(spatialImageControlsElementIdentifier());
         controlLayer->setAttributeWithoutSynchronization(HTMLNames::contenteditableAttr, falseAtom());
-        controlLayer->setAttributeWithoutSynchronization(HTMLNames::dirAttr, isRTL ? "rtl"_s : "ltr"_s);
+        controlLayer->setAttributeWithoutSynchronization(HTMLNames::dirAttr, isRTL ? rtlAtom() : ltrAtom());
         controlLayer->setInlineStyleProperty(CSSPropertyID::Display, "flex"_s);
         controlLayer->setInlineStyleProperty(CSSPropertyID::FlexDirection, "column"_s);
         controlLayer->setInlineStyleProperty(CSSPropertyID::JustifyContent, "space-between"_s);

@@ -36,6 +36,7 @@
 #include "Chrome.h"
 #include "ChromeClient.h"
 #include "ClassChangeInvalidation.h"
+#include "CommonAtomStrings.h"
 #include "ComposedTreeAncestorIterator.h"
 #include "ComposedTreeIterator.h"
 #include "ComputedStylePropertyMapReadOnly.h"
@@ -6988,16 +6989,13 @@ const AtomString& Element::ariaAtomic() const
     const AtomString& value = getAttribute(aria_atomicAttr);
 
     if (document().settings().enumeratedARIAAttributeReflectionEnabled()) {
-        static MainThreadNeverDestroyed<const AtomString> trueValue("true"_s);
-        static MainThreadNeverDestroyed<const AtomString> falseValue("false"_s);
-
         if (value.isNull())
             return nullAtom();
         if (equalLettersIgnoringASCIICase(value, "true"_s))
-            return trueValue.get();
+            return trueAtom();
         if (equalLettersIgnoringASCIICase(value, "false"_s))
-            return falseValue.get();
-        return falseValue.get();
+            return falseAtom();
+        return falseAtom();
     }
 
     return value.isNull() ? nullAtom() : value;
@@ -7011,10 +7009,9 @@ const AtomString& Element::ariaAutoComplete() const
         static MainThreadNeverDestroyed<const AtomString> inlineValue("inline"_s);
         static MainThreadNeverDestroyed<const AtomString> listValue("list"_s);
         static MainThreadNeverDestroyed<const AtomString> bothValue("both"_s);
-        static MainThreadNeverDestroyed<const AtomString> noneValue("none"_s);
 
         if (value.isNull())
-            return noneValue.get();
+            return noneAtom();
         if (equalLettersIgnoringASCIICase(value, "inline"_s))
             return inlineValue.get();
         if (equalLettersIgnoringASCIICase(value, "list"_s))
@@ -7022,8 +7019,8 @@ const AtomString& Element::ariaAutoComplete() const
         if (equalLettersIgnoringASCIICase(value, "both"_s))
             return bothValue.get();
         if (equalLettersIgnoringASCIICase(value, "none"_s))
-            return noneValue.get();
-        return noneValue.get();
+            return noneAtom();
+        return noneAtom();
     }
 
     return value.isNull() ? nullAtom() : value;
@@ -7034,16 +7031,13 @@ const AtomString& Element::ariaBusy() const
     const AtomString& value = getAttribute(aria_busyAttr);
 
     if (document().settings().enumeratedARIAAttributeReflectionEnabled()) {
-        static MainThreadNeverDestroyed<const AtomString> trueValue("true"_s);
-        static MainThreadNeverDestroyed<const AtomString> falseValue("false"_s);
-
         if (value.isNull())
-            return falseValue.get();
+            return falseAtom();
         if (equalLettersIgnoringASCIICase(value, "true"_s))
-            return trueValue.get();
+            return trueAtom();
         if (equalLettersIgnoringASCIICase(value, "false"_s))
-            return falseValue.get();
-        return falseValue.get();
+            return falseAtom();
+        return falseAtom();
     }
 
     return value.isNull() ? nullAtom() : value;
@@ -7054,18 +7048,14 @@ const AtomString& Element::ariaChecked() const
     const AtomString& value = getAttribute(aria_checkedAttr);
 
     if (document().settings().enumeratedARIAAttributeReflectionEnabled()) {
-        static MainThreadNeverDestroyed<const AtomString> trueValue("true"_s);
-        static MainThreadNeverDestroyed<const AtomString> falseValue("false"_s);
-        static MainThreadNeverDestroyed<const AtomString> mixedValue("mixed"_s);
-
         if (value.isNull())
             return nullAtom();
         if (equalLettersIgnoringASCIICase(value, "true"_s))
-            return trueValue.get();
+            return trueAtom();
         if (equalLettersIgnoringASCIICase(value, "false"_s))
-            return falseValue.get();
+            return falseAtom();
         if (equalLettersIgnoringASCIICase(value, "mixed"_s))
-            return mixedValue.get();
+            return mixedAtom();
         return nullAtom();
     }
 
@@ -7080,13 +7070,9 @@ const AtomString& Element::ariaCurrent() const
         static MainThreadNeverDestroyed<const AtomString> pageValue("page"_s);
         static MainThreadNeverDestroyed<const AtomString> stepValue("step"_s);
         static MainThreadNeverDestroyed<const AtomString> locationValue("location"_s);
-        static MainThreadNeverDestroyed<const AtomString> dateValue("date"_s);
-        static MainThreadNeverDestroyed<const AtomString> timeValue("time"_s);
-        static MainThreadNeverDestroyed<const AtomString> trueValue("true"_s);
-        static MainThreadNeverDestroyed<const AtomString> falseValue("false"_s);
 
         if (value.isNull())
-            return falseValue.get();
+            return falseAtom();
         if (equalLettersIgnoringASCIICase(value, "page"_s))
             return pageValue.get();
         if (equalLettersIgnoringASCIICase(value, "step"_s))
@@ -7094,14 +7080,14 @@ const AtomString& Element::ariaCurrent() const
         if (equalLettersIgnoringASCIICase(value, "location"_s))
             return locationValue.get();
         if (equalLettersIgnoringASCIICase(value, "date"_s))
-            return dateValue.get();
+            return dateAtom();
         if (equalLettersIgnoringASCIICase(value, "time"_s))
-            return timeValue.get();
+            return timeAtom();
         if (equalLettersIgnoringASCIICase(value, "true"_s))
-            return trueValue.get();
+            return trueAtom();
         if (equalLettersIgnoringASCIICase(value, "false"_s) || value.isEmpty())
-            return falseValue.get();
-        return trueValue.get();
+            return falseAtom();
+        return trueAtom();
     }
 
     return value.isNull() ? nullAtom() : value;
@@ -7112,16 +7098,13 @@ const AtomString& Element::ariaDisabled() const
     const AtomString& value = getAttribute(aria_disabledAttr);
 
     if (document().settings().enumeratedARIAAttributeReflectionEnabled()) {
-        static MainThreadNeverDestroyed<const AtomString> trueValue("true"_s);
-        static MainThreadNeverDestroyed<const AtomString> falseValue("false"_s);
-
         if (value.isNull())
-            return falseValue.get();
+            return falseAtom();
         if (equalLettersIgnoringASCIICase(value, "true"_s))
-            return trueValue.get();
+            return trueAtom();
         if (equalLettersIgnoringASCIICase(value, "false"_s))
-            return falseValue.get();
-        return falseValue.get();
+            return falseAtom();
+        return falseAtom();
     }
 
     return value.isNull() ? nullAtom() : value;
@@ -7132,15 +7115,12 @@ const AtomString& Element::ariaExpanded() const
     const AtomString& value = getAttribute(aria_expandedAttr);
 
     if (document().settings().enumeratedARIAAttributeReflectionEnabled()) {
-        static MainThreadNeverDestroyed<const AtomString> trueValue("true"_s);
-        static MainThreadNeverDestroyed<const AtomString> falseValue("false"_s);
-
         if (value.isNull())
             return nullAtom();
         if (equalLettersIgnoringASCIICase(value, "true"_s))
-            return trueValue.get();
+            return trueAtom();
         if (equalLettersIgnoringASCIICase(value, "false"_s))
-            return falseValue.get();
+            return falseAtom();
         return nullAtom();
     }
 
@@ -7152,8 +7132,6 @@ const AtomString& Element::ariaHasPopup() const
     const AtomString& value = getAttribute(aria_haspopupAttr);
 
     if (document().settings().enumeratedARIAAttributeReflectionEnabled()) {
-        static MainThreadNeverDestroyed<const AtomString> trueValue("true"_s);
-        static MainThreadNeverDestroyed<const AtomString> falseValue("false"_s);
         static MainThreadNeverDestroyed<const AtomString> menuValue("menu"_s);
         static MainThreadNeverDestroyed<const AtomString> dialogValue("dialog"_s);
         static MainThreadNeverDestroyed<const AtomString> listboxValue("listbox"_s);
@@ -7163,9 +7141,9 @@ const AtomString& Element::ariaHasPopup() const
         if (value.isNull())
             return nullAtom();
         if (equalLettersIgnoringASCIICase(value, "true"_s))
-            return trueValue.get();
+            return trueAtom();
         if (equalLettersIgnoringASCIICase(value, "false"_s))
-            return falseValue.get();
+            return falseAtom();
         if (equalLettersIgnoringASCIICase(value, "menu"_s))
             return menuValue.get();
         if (equalLettersIgnoringASCIICase(value, "dialog"_s))
@@ -7176,7 +7154,7 @@ const AtomString& Element::ariaHasPopup() const
             return treeValue.get();
         if (equalLettersIgnoringASCIICase(value, "grid"_s))
             return gridValue.get();
-        return falseValue.get();
+        return falseAtom();
     }
 
     return value.isNull() ? nullAtom() : value;
@@ -7187,16 +7165,13 @@ const AtomString& Element::ariaHidden() const
     const AtomString& value = getAttribute(aria_hiddenAttr);
 
     if (document().settings().enumeratedARIAAttributeReflectionEnabled()) {
-        static MainThreadNeverDestroyed<const AtomString> trueValue("true"_s);
-        static MainThreadNeverDestroyed<const AtomString> falseValue("false"_s);
-
         if (value.isNull())
-            return falseValue.get();
+            return falseAtom();
         if (equalLettersIgnoringASCIICase(value, "true"_s))
-            return trueValue.get();
+            return trueAtom();
         if (equalLettersIgnoringASCIICase(value, "false"_s))
-            return falseValue.get();
-        return falseValue.get();
+            return falseAtom();
+        return falseAtom();
     }
 
     return value.isNull() ? nullAtom() : value;
@@ -7209,20 +7184,18 @@ const AtomString& Element::ariaInvalid() const
     if (document().settings().enumeratedARIAAttributeReflectionEnabled()) {
         static MainThreadNeverDestroyed<const AtomString> grammarValue("grammar"_s);
         static MainThreadNeverDestroyed<const AtomString> spellingValue("spelling"_s);
-        static MainThreadNeverDestroyed<const AtomString> trueValue("true"_s);
-        static MainThreadNeverDestroyed<const AtomString> falseValue("false"_s);
 
         if (value.isNull())
-            return falseValue.get();
+            return falseAtom();
         if (equalLettersIgnoringASCIICase(value, "grammar"_s))
             return grammarValue.get();
         if (equalLettersIgnoringASCIICase(value, "spelling"_s))
             return spellingValue.get();
         if (equalLettersIgnoringASCIICase(value, "true"_s))
-            return trueValue.get();
+            return trueAtom();
         if (equalLettersIgnoringASCIICase(value, "false"_s) || value.isEmpty())
-            return falseValue.get();
-        return trueValue.get();
+            return falseAtom();
+        return trueAtom();
     }
 
     return value.isNull() ? nullAtom() : value;
@@ -7235,17 +7208,16 @@ const AtomString& Element::ariaLive() const
     if (document().settings().enumeratedARIAAttributeReflectionEnabled()) {
         static MainThreadNeverDestroyed<const AtomString> politeValue("polite"_s);
         static MainThreadNeverDestroyed<const AtomString> assertiveValue("assertive"_s);
-        static MainThreadNeverDestroyed<const AtomString> offValue("off"_s);
 
         if (value.isNull())
-            return offValue.get();
+            return offAtom();
         if (equalLettersIgnoringASCIICase(value, "polite"_s))
             return politeValue.get();
         if (equalLettersIgnoringASCIICase(value, "assertive"_s))
             return assertiveValue.get();
         if (equalLettersIgnoringASCIICase(value, "off"_s))
-            return offValue.get();
-        return offValue.get();
+            return offAtom();
+        return offAtom();
     }
 
     return value.isNull() ? nullAtom() : value;
@@ -7256,16 +7228,13 @@ const AtomString& Element::ariaModal() const
     const AtomString& value = getAttribute(aria_modalAttr);
 
     if (document().settings().enumeratedARIAAttributeReflectionEnabled()) {
-        static MainThreadNeverDestroyed<const AtomString> trueValue("true"_s);
-        static MainThreadNeverDestroyed<const AtomString> falseValue("false"_s);
-
         if (value.isNull())
-            return falseValue.get();
+            return falseAtom();
         if (equalLettersIgnoringASCIICase(value, "true"_s))
-            return trueValue.get();
+            return trueAtom();
         if (equalLettersIgnoringASCIICase(value, "false"_s))
-            return falseValue.get();
-        return falseValue.get();
+            return falseAtom();
+        return falseAtom();
     }
 
     return value.isNull() ? nullAtom() : value;
@@ -7276,16 +7245,13 @@ const AtomString& Element::ariaMultiLine() const
     const AtomString& value = getAttribute(aria_multilineAttr);
 
     if (document().settings().enumeratedARIAAttributeReflectionEnabled()) {
-        static MainThreadNeverDestroyed<const AtomString> trueValue("true"_s);
-        static MainThreadNeverDestroyed<const AtomString> falseValue("false"_s);
-
         if (value.isNull())
-            return falseValue.get();
+            return falseAtom();
         if (equalLettersIgnoringASCIICase(value, "true"_s))
-            return trueValue.get();
+            return trueAtom();
         if (equalLettersIgnoringASCIICase(value, "false"_s))
-            return falseValue.get();
-        return falseValue.get();
+            return falseAtom();
+        return falseAtom();
     }
 
     return value.isNull() ? nullAtom() : value;
@@ -7296,16 +7262,13 @@ const AtomString& Element::ariaMultiSelectable() const
     const AtomString& value = getAttribute(aria_multiselectableAttr);
 
     if (document().settings().enumeratedARIAAttributeReflectionEnabled()) {
-        static MainThreadNeverDestroyed<const AtomString> trueValue("true"_s);
-        static MainThreadNeverDestroyed<const AtomString> falseValue("false"_s);
-
         if (value.isNull())
-            return falseValue.get();
+            return falseAtom();
         if (equalLettersIgnoringASCIICase(value, "true"_s))
-            return trueValue.get();
+            return trueAtom();
         if (equalLettersIgnoringASCIICase(value, "false"_s))
-            return falseValue.get();
-        return falseValue.get();
+            return falseAtom();
+        return falseAtom();
     }
 
     return value.isNull() ? nullAtom() : value;
@@ -7336,18 +7299,14 @@ const AtomString& Element::ariaPressed() const
     const AtomString& value = getAttribute(aria_pressedAttr);
 
     if (document().settings().enumeratedARIAAttributeReflectionEnabled()) {
-        static MainThreadNeverDestroyed<const AtomString> trueValue("true"_s);
-        static MainThreadNeverDestroyed<const AtomString> falseValue("false"_s);
-        static MainThreadNeverDestroyed<const AtomString> mixedValue("mixed"_s);
-
         if (value.isNull())
             return nullAtom();
         if (equalLettersIgnoringASCIICase(value, "true"_s))
-            return trueValue.get();
+            return trueAtom();
         if (equalLettersIgnoringASCIICase(value, "false"_s))
-            return falseValue.get();
+            return falseAtom();
         if (equalLettersIgnoringASCIICase(value, "mixed"_s))
-            return mixedValue.get();
+            return mixedAtom();
         return nullAtom();
     }
 
@@ -7359,16 +7318,13 @@ const AtomString& Element::ariaReadOnly() const
     const AtomString& value = getAttribute(aria_readonlyAttr);
 
     if (document().settings().enumeratedARIAAttributeReflectionEnabled()) {
-        static MainThreadNeverDestroyed<const AtomString> trueValue("true"_s);
-        static MainThreadNeverDestroyed<const AtomString> falseValue("false"_s);
-
         if (value.isNull())
-            return falseValue.get();
+            return falseAtom();
         if (equalLettersIgnoringASCIICase(value, "true"_s))
-            return trueValue.get();
+            return trueAtom();
         if (equalLettersIgnoringASCIICase(value, "false"_s))
-            return falseValue.get();
-        return falseValue.get();
+            return falseAtom();
+        return falseAtom();
     }
 
     return value.isNull() ? nullAtom() : value;
@@ -7379,16 +7335,13 @@ const AtomString& Element::ariaRequired() const
     const AtomString& value = getAttribute(aria_requiredAttr);
 
     if (document().settings().enumeratedARIAAttributeReflectionEnabled()) {
-        static MainThreadNeverDestroyed<const AtomString> trueValue("true"_s);
-        static MainThreadNeverDestroyed<const AtomString> falseValue("false"_s);
-
         if (value.isNull())
-            return falseValue.get();
+            return falseAtom();
         if (equalLettersIgnoringASCIICase(value, "true"_s))
-            return trueValue.get();
+            return trueAtom();
         if (equalLettersIgnoringASCIICase(value, "false"_s))
-            return falseValue.get();
-        return falseValue.get();
+            return falseAtom();
+        return falseAtom();
     }
 
     return value.isNull() ? nullAtom() : value;
@@ -7399,15 +7352,12 @@ const AtomString& Element::ariaSelected() const
     const AtomString& value = getAttribute(aria_selectedAttr);
 
     if (document().settings().enumeratedARIAAttributeReflectionEnabled()) {
-        static MainThreadNeverDestroyed<const AtomString> trueValue("true"_s);
-        static MainThreadNeverDestroyed<const AtomString> falseValue("false"_s);
-
         if (value.isNull())
             return nullAtom();
         if (equalLettersIgnoringASCIICase(value, "true"_s))
-            return trueValue.get();
+            return trueAtom();
         if (equalLettersIgnoringASCIICase(value, "false"_s))
-            return falseValue.get();
+            return falseAtom();
         return nullAtom();
     }
 
@@ -7421,20 +7371,18 @@ const AtomString& Element::ariaSort() const
     if (document().settings().enumeratedARIAAttributeReflectionEnabled()) {
         static MainThreadNeverDestroyed<const AtomString> ascendingValue("ascending"_s);
         static MainThreadNeverDestroyed<const AtomString> descendingValue("descending"_s);
-        static MainThreadNeverDestroyed<const AtomString> otherValue("other"_s);
-        static MainThreadNeverDestroyed<const AtomString> noneValue("none"_s);
 
         if (value.isNull())
-            return noneValue.get();
+            return noneAtom();
         if (equalLettersIgnoringASCIICase(value, "ascending"_s))
             return ascendingValue.get();
         if (equalLettersIgnoringASCIICase(value, "descending"_s))
             return descendingValue.get();
         if (equalLettersIgnoringASCIICase(value, "other"_s))
-            return otherValue.get();
+            return otherAtom();
         if (equalLettersIgnoringASCIICase(value, "none"_s))
-            return noneValue.get();
-        return noneValue.get();
+            return noneAtom();
+        return noneAtom();
     }
 
     return value.isNull() ? nullAtom() : value;

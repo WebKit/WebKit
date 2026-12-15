@@ -26,7 +26,6 @@
 #include "config.h"
 
 #include "Helpers/Test.h"
-#include <WebCore/CommonAtomStrings.h>
 #include <WebCore/FontShadow.h>
 #include <wtf/text/AtomString.h>
 
@@ -34,15 +33,7 @@ using namespace WebCore;
 
 namespace TestWebKitAPI {
 
-class FontShadowTest : public testing::Test {
-public:
-    void SetUp() override
-    {
-        WebCore::initializeCommonAtomStrings();
-    }
-};
-
-TEST_F(FontShadowTest, InvalidColor)
+TEST(FontShadowTest, InvalidColor)
 {
     FontShadow fontShadow;
     fontShadow.offset = { 1.1, 2.2 };
@@ -52,7 +43,7 @@ TEST_F(FontShadowTest, InvalidColor)
     EXPECT_EQ(serializationForCSS(fontShadow), "none"_s);
 }
 
-TEST_F(FontShadowTest, NoOffsetOrBlurRadius)
+TEST(FontShadowTest, NoOffsetOrBlurRadius)
 {
     FontShadow fontShadow;
     fontShadow.color = Color::red;
@@ -63,7 +54,7 @@ TEST_F(FontShadowTest, NoOffsetOrBlurRadius)
     EXPECT_EQ(serializationForCSS(fontShadow), "none"_s);
 }
 
-TEST_F(FontShadowTest, NoOffset)
+TEST(FontShadowTest, NoOffset)
 {
     FontShadow fontShadow;
     fontShadow.color = Color::red;
@@ -73,7 +64,7 @@ TEST_F(FontShadowTest, NoOffset)
     EXPECT_EQ(serializationForCSS(fontShadow), "0px 0px rgb(255, 0, 0) 3.3px"_s);
 }
 
-TEST_F(FontShadowTest, NegativeOffset)
+TEST(FontShadowTest, NegativeOffset)
 {
     FontShadow fontShadow;
     fontShadow.color = Color::red;
@@ -82,7 +73,7 @@ TEST_F(FontShadowTest, NegativeOffset)
     EXPECT_EQ(serializationForCSS(fontShadow), "-1.1px -2.2px rgb(255, 0, 0) 3.3px"_s);
 }
 
-TEST_F(FontShadowTest, NoBlurRadius)
+TEST(FontShadowTest, NoBlurRadius)
 {
     FontShadow fontShadow;
     fontShadow.color = Color::red;
@@ -92,7 +83,7 @@ TEST_F(FontShadowTest, NoBlurRadius)
     EXPECT_EQ(serializationForCSS(fontShadow), "1.1px 2.2px rgb(255, 0, 0)"_s);
 }
 
-TEST_F(FontShadowTest, NegativeBlurRadius)
+TEST(FontShadowTest, NegativeBlurRadius)
 {
     FontShadow fontShadow;
     fontShadow.color = Color::red;
@@ -101,7 +92,7 @@ TEST_F(FontShadowTest, NegativeBlurRadius)
     EXPECT_EQ(serializationForCSS(fontShadow), "1.1px 2.2px rgb(255, 0, 0) -3.3px"_s);
 }
 
-TEST_F(FontShadowTest, AllNegative)
+TEST(FontShadowTest, AllNegative)
 {
     FontShadow fontShadow;
     fontShadow.color = Color::red;

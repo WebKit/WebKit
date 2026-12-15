@@ -254,7 +254,10 @@ RefPtr<AtomStringImpl> AtomStringImpl::add(std::span<const Latin1Character> char
     return addToStringTable<Latin1Buffer, Latin1BufferTranslator>(buffer);
 }
 
-Ref<AtomStringImpl> AtomStringImpl::addLiteral(std::span<const Latin1Character> characters)
+// This may create the atom table and rehash it, but no iterator into the table can outlive its lock: the table is
+// private and every function that accesses it returns a reference to the string, never an iterator. Entries are raw
+// pointers, so a rehash only frees the table's own buffer, and evicting a dying entry only unlinks it. Nothing is destroyed.
+SUPPRESS_NODELETE Ref<AtomStringImpl> AtomStringImpl::addLiteral(std::span<const Latin1Character> characters)
 {
     ASSERT(characters.data());
     ASSERT(!characters.empty());

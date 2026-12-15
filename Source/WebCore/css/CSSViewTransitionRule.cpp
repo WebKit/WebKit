@@ -34,6 +34,7 @@
 #include "CSSTokenizer.h"
 #include "CSSValueList.h"
 #include "CSSValuePair.h"
+#include "CommonAtomStrings.h"
 #include "MutableStyleProperties.h"
 #include "StyleProperties.h"
 #include "StylePropertiesInlines.h"
@@ -133,8 +134,8 @@ AtomString CSSViewTransitionRule::navigation() const
     if (!m_viewTransitionRule->navigation())
         return emptyAtom();
     if (*m_viewTransitionRule->navigation() == ViewTransitionNavigation::Auto)
-        return "auto"_s;
-    return "none"_s;
+        return autoAtom();
+    return noneAtom();
 }
 
 void CSSViewTransitionRule::reattach(StyleRuleBase& rule)

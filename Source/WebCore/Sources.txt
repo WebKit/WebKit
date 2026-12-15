@@ -2508,7 +2508,6 @@ platform/AudioDecoder.cpp
 platform/AudioEncoder.cpp
 platform/BoxExtents.cpp
 platform/CaretAnimator.cpp
-platform/CommonAtomStrings.cpp
 platform/ContextMenu.cpp
 platform/ContextMenuItem.cpp
 platform/Cursor.cpp

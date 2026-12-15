@@ -31,7 +31,6 @@
 #include <JavaScriptCore/InitializeThreading.h>
 #include <WebCore/CSSParserContext.h>
 #include <WebCore/CombinedURLFilters.h>
-#include <WebCore/CommonAtomStrings.h>
 #include <WebCore/ContentExtensionActions.h>
 #include <WebCore/ContentExtensionCompiler.h>
 #include <WebCore/ContentExtensionError.h>
@@ -215,7 +214,6 @@ static ResourceLoadInfo requestInTopAndFrameURLs(ASCIILiteral url, ASCIILiteral 
 
 ContentExtensions::ContentExtensionsBackend makeBackend(String&& json)
 {
-    WebCore::initializeCommonAtomStrings();
     auto extension = InMemoryCompiledContentExtension::create(WTF::move(json));
     ContentExtensions::ContentExtensionsBackend backend;
     backend.addContentExtension("testFilter"_s, WTF::move(extension), { });

@@ -74,7 +74,7 @@ private:
 
     ALWAYS_INLINE static Ref<AtomStringImpl> add(StringImpl&);
     ALWAYS_INLINE static Ref<AtomStringImpl> add(Ref<StringImpl>&&);
-    WTF_EXPORT_PRIVATE static Ref<AtomStringImpl> addLiteral(std::span<const Latin1Character>);
+    NODELETE WTF_EXPORT_PRIVATE static Ref<AtomStringImpl> addLiteral(std::span<const Latin1Character>);
 
     WTF_EXPORT_PRIVATE static Ref<AtomStringImpl> addSlowCase(StringImpl&);
     WTF_EXPORT_PRIVATE static Ref<AtomStringImpl> addSlowCase(Ref<StringImpl>&&);

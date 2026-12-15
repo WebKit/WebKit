@@ -30,7 +30,6 @@
 #include "BackgroundFetchManager.h"
 #include "BackgroundFetchUpdateUIEvent.h"
 #include "CacheStorageProvider.h"
-#include "CommonAtomStrings.h"
 #include "ContentSecurityPolicyResponseHeaders.h"
 #include "EventNames.h"
 #include "ExtendableMessageEvent.h"
@@ -159,7 +158,6 @@ ServiceWorkerThread::ServiceWorkerThread(ServiceWorkerContextData&& contextData,
     , m_notificationClient(WTF::move(notificationClient))
 {
     ASSERT(isMainThread());
-    initializeCommonAtomStrings();
 }
 
 ServiceWorkerThread::~ServiceWorkerThread() = default;

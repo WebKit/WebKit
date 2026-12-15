@@ -27,6 +27,7 @@
 
 #include <wtf/NeverDestroyed.h>
 #include <wtf/text/AtomString.h>
+#include <wtf/text/AtomStrings.h>
 
 namespace WebCore {
 
@@ -41,21 +42,23 @@ namespace WebCore {
     macro(closerequest, "closerequest") \
     macro(commentary, "commentary") \
     macro(cssContentType, "text/css") \
+    macro(date, "date") \
     macro(email, "email") \
-    macro(false, "false") \
     macro(hint, "hint") \
     macro(imageSVGContentType, "image/svg+xml") \
+    macro(ltr, "ltr") \
     macro(manual, "manual") \
+    macro(mixed, "mixed") \
     macro(none, "none") \
     macro(off, "off") \
     macro(on, "on") \
+    macro(other, "other") \
     macro(pickerSelect, "picker(select)") \
     macro(plaintextOnly, "plaintext-only") \
     macro(print, "print") \
     macro(reset, "reset") \
+    macro(rtl, "rtl") \
     macro(screen, "screen") \
-    macro(search, "search") \
-    macro(star, "*") \
     macro(submit, "submit") \
     macro(subtitles, "subtitles") \
     macro(tel, "tel") \
@@ -63,20 +66,30 @@ namespace WebCore {
     macro(textHTMLContentType, "text/html") \
     macro(textPlainContentType, "text/plain") \
     macro(textXMLContentType, "text/xml") \
-    macro(true, "true") \
-    macro(url, "url") \
     macro(xml, "xml") \
     macro(xmlns, "xmlns")
 
 
-#define DECLARE_COMMON_ATOM(atomName, atomValue) \
-    extern MainThreadLazyNeverDestroyed<const AtomString> atomName ## AtomData; \
-    inline const AtomString& atomName ## Atom() { return atomName ## AtomData.get(); }
+#define DEFINE_COMMON_ATOM(atomName, atomValue) \
+    NODELETE inline const AtomString& atomName ## Atom() \
+    { \
+        static NeverDestroyed<const AtomString> atom(ASCIILiteral { atomValue }); \
+        return atom; \
+    }
 
-WEBCORE_COMMON_ATOM_STRINGS_FOR_EACH_KEYWORD(DECLARE_COMMON_ATOM)
+WEBCORE_COMMON_ATOM_STRINGS_FOR_EACH_KEYWORD(DEFINE_COMMON_ATOM)
 
-#undef DECLARE_COMMON_ATOM
+#undef DEFINE_COMMON_ATOM
 
-WEBCORE_EXPORT void initializeCommonAtomStrings();
+inline const AtomString& detailAtom() { return WTF::AtomStrings::detailAtom(); }
+inline const AtomString& falseAtom() { return WTF::AtomStrings::falseAtom(); }
+inline const AtomString& monthAtom() { return WTF::AtomStrings::monthAtom(); }
+inline const AtomString& numberAtom() { return WTF::AtomStrings::numberAtom(); }
+inline const AtomString& searchAtom() { return WTF::AtomStrings::searchAtom(); }
+inline const AtomString& starAtom() { return WTF::AtomStrings::singleCharacterAtom('*'); }
+inline const AtomString& timeAtom() { return WTF::AtomStrings::timeAtom(); }
+inline const AtomString& trueAtom() { return WTF::AtomStrings::trueAtom(); }
+inline const AtomString& urlAtom() { return WTF::AtomStrings::urlAtom(); }
+inline const AtomString& weekAtom() { return WTF::AtomStrings::weekAtom(); }
 
 } // namespace WebCore

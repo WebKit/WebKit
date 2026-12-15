@@ -50,8 +50,7 @@ const AtomString& color()
 
 const AtomString& date()
 {
-    static MainThreadNeverDestroyed<const AtomString> name("date"_s);
-    return name;
+    return dateAtom();
 }
 
 const AtomString& datetimelocal()
@@ -85,14 +84,12 @@ const AtomString& image()
 
 const AtomString& month()
 {
-    static MainThreadNeverDestroyed<const AtomString> name("month"_s);
-    return name;
+    return monthAtom();
 }
 
 const AtomString& number()
 {
-    static MainThreadNeverDestroyed<const AtomString> name("number"_s);
-    return name;
+    return numberAtom();
 }
 
 const AtomString& password()
@@ -140,8 +137,7 @@ const AtomString& text()
 
 const AtomString& time()
 {
-    static MainThreadNeverDestroyed<const AtomString> name("time"_s);
-    return name;
+    return timeAtom();
 }
 
 const AtomString& url()
@@ -151,8 +147,7 @@ const AtomString& url()
 
 const AtomString& week()
 {
-    static MainThreadNeverDestroyed<const AtomString> name("week"_s);
-    return name;
+    return weekAtom();
 }
 
 } // namespace WebCore::InputTypeNames

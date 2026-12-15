@@ -34,6 +34,7 @@
 #include "CaptionUserPreferences.h"
 #include "Chrome.h"
 #include "ChromeClient.h"
+#include "CommonAtomStrings.h"
 #include "ContextMenu.h"
 #include "ContextMenuController.h"
 #include "ContextMenuItem.h"
@@ -105,12 +106,6 @@ const AtomString& MediaControlsHost::forcedOnlyKeyword()
 static const AtomString& alwaysOnKeyword()
 {
     static MainThreadNeverDestroyed<const AtomString> alwaysOn("always-on"_s);
-    return alwaysOn;
-}
-
-static const AtomString& manualKeyword()
-{
-    static MainThreadNeverDestroyed<const AtomString> alwaysOn("manual"_s);
     return alwaysOn;
 }
 
@@ -224,7 +219,7 @@ AtomString MediaControlsHost::captionDisplayMode() const
     case CaptionUserPreferences::CaptionDisplayMode::AlwaysOn:
         return alwaysOnKeyword();
     case CaptionUserPreferences::CaptionDisplayMode::Manual:
-        return manualKeyword();
+        return manualAtom();
     default:
         ASSERT_NOT_REACHED();
         return emptyAtom();

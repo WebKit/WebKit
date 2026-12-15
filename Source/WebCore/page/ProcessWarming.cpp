@@ -26,7 +26,6 @@
 #include "config.h"
 #include "ProcessWarming.h"
 
-#include "CommonAtomStrings.h"
 #include "CommonVM.h"
 #include "Font.h"
 #include "FontCache.h"
@@ -51,7 +50,6 @@ WTF_MAKE_STRUCT_TZONE_ALLOCATED_IMPL(PrewarmInformation);
 
 void ProcessWarming::initializeNames()
 {
-    initializeCommonAtomStrings();
     HTMLNames::init();
     QualifiedName::init();
     SVGNames::init();

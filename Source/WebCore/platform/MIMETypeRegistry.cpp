@@ -27,6 +27,7 @@
 #include "config.h"
 #include "MIMETypeRegistry.h"
 
+#include "CommonAtomStrings.h"
 #include "DeprecatedGlobalSettings.h"
 #include "HTTPParsers.h"
 #include "MIMEType.h"
@@ -667,8 +668,7 @@ bool MIMETypeRegistry::canShowMIMEType(const String& mimeType)
 
 const String& defaultMIMEType()
 {
-    static NeverDestroyed<const String> defaultMIMEType(MAKE_STATIC_STRING_IMPL("application/octet-stream"));
-    return defaultMIMEType;
+    return applicationOctetStreamAtom().string();
 }
 
 constexpr SortedArraySet usdMIMETypeSet { WTF::toArray<ComparableLettersLiteral>({

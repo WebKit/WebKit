@@ -36,6 +36,7 @@
 #import <PDFKit/PDFKit.h>
 #import <WebCore/CSSPrimitiveValue.h>
 #import <WebCore/CSSPropertyNames.h>
+#import <WebCore/CommonAtomStrings.h>
 #import <WebCore/DocumentEventLoop.h>
 #import <WebCore/DocumentView.h>
 #import <WebCore/ElementInlines.h>
@@ -77,7 +78,7 @@ void PDFPluginAnnotation::attach(Element* parent)
 
     if (!element->hasClass())
         element->setAttributeWithoutSynchronization(classAttr, "annotation"_s);
-    element->setAttributeWithoutSynchronization(x_apple_pdf_annotationAttr, "true"_s);
+    element->setAttributeWithoutSynchronization(x_apple_pdf_annotationAttr, trueAtom());
     element->addEventListener(eventNames().changeEvent, *m_eventListener);
     element->addEventListener(eventNames().blurEvent, *m_eventListener);
 
