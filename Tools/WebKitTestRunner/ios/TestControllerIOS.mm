@@ -213,7 +213,10 @@ void TestController::notifyDone()
 {
     // FIXME: Do we still require this workaround?
 #if !HAVE(UI_TEXT_SELECTION_DISPLAY_INTERACTION)
-    UIView *contentView = mainWebView()->platformView().contentView;
+    auto webView = mainWebView();
+    if (!webView)
+        return;
+    UIView *contentView = webView->platformView().contentView;
     UIView *selectionView = [contentView valueForKeyPath:@"interactionAssistant.selectionView"];
     [selectionView _removeAllAnimations:YES];
 #endif
