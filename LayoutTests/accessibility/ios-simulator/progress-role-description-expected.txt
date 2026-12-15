@@ -1,0 +1,11 @@
+This test ensures progress indicators expose a role description on iOS.
+
+PASS: ariaProgress.roleDescription === 'AXRoleDescription: progress indicator'
+PASS: nativeProgress.roleDescription === 'AXRoleDescription: progress indicator'
+PASS: customProgress.roleDescription === 'AXRoleDescription: meter thing'
+
+PASS successfullyParsed is true
+
+TEST COMPLETE
+
+

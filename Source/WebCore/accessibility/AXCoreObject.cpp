@@ -1598,6 +1598,11 @@ String AXCoreObject::roleDescription()
     if (role() == AccessibilityRole::Suggestion)
         return AXSuggestionRoleDescriptionText();
 
+#if PLATFORM(IOS_FAMILY)
+    if (role() == AccessibilityRole::ProgressIndicator)
+        return AXProgressIndicatorRoleDescriptionText();
+#endif
+
     return { };
 }
 

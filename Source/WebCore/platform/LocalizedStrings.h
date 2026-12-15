@@ -245,6 +245,7 @@ namespace WebCore {
     String AXFileUploadButtonText();
     String AXSearchFieldCancelButtonText();
     String AXAttachmentRoleText();
+    String AXProgressIndicatorRoleDescriptionText();
     String AXDetailsText();
     String AXSummaryText();
     String AXFeedText();

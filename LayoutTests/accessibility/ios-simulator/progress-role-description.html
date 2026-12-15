@@ -1,0 +1,27 @@
+<!DOCTYPE HTML>
+<html>
+<head>
+<script src="../../resources/accessibility-helper.js"></script>
+<script src="../../resources/js-test.js"></script>
+</head>
+<body>
+
+<div id="aria-progress" role="progressbar" aria-label="Loading" aria-valuenow="50" aria-valuemin="0" aria-valuemax="100"></div>
+<progress id="native-progress" aria-label="Download" max="100" value="30"></progress>
+<div id="custom-progress" role="progressbar" aria-label="Upload" aria-roledescription="meter thing" aria-valuenow="10"></div>
+
+<script>
+var output = "This test ensures progress indicators expose a role description on iOS.\n\n";
+
+if (window.accessibilityController) {
+    var ariaProgress = accessibilityController.accessibleElementById("aria-progress");
+    output += expect("ariaProgress.roleDescription", "'AXRoleDescription: progress indicator'");
+    var nativeProgress = accessibilityController.accessibleElementById("native-progress");
+    output += expect("nativeProgress.roleDescription", "'AXRoleDescription: progress indicator'");
+    var customProgress = accessibilityController.accessibleElementById("custom-progress");
+    output += expect("customProgress.roleDescription", "'AXRoleDescription: meter thing'");
+    debug(output);
+}
+</script>
+</body>
+</html>

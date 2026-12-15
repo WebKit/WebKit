@@ -622,6 +622,11 @@ String AXAttachmentRoleText()
     return WEB_UI_STRING("attachment", "accessibility role description for an attachment element");
 }
 
+String AXProgressIndicatorRoleDescriptionText()
+{
+    return WEB_UI_STRING("progress indicator", "accessibility role description for a progress indicator");
+}
+
 String AXSearchFieldCancelButtonText()
 {
     return WEB_UI_STRING("cancel", "accessibility description for a search field cancel button");

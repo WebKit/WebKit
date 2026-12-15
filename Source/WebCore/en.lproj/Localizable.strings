@@ -2158,6 +2158,9 @@
 /* Verb stating the action that will occur when a button is pressed, as used by accessibility */
 "press" = "press";
 
+/* accessibility role description for a progress indicator */
+"progress indicator" = "progress indicator";
+
 /* Validation message for input form controls with value higher than allowed maximum */
 "range overflow" = "range overflow";
 
