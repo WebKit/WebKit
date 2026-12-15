@@ -6908,6 +6908,12 @@ public:
         return Jump(m_assembler.jCC(x86Condition(cond)));
     }
 
+    Jump branchTest64(ResultCondition cond, Address address, TrustedImm64 mask)
+    {
+        move(mask, scratchRegister());
+        return branchTest64(cond, address, scratchRegister());
+    }
+
     Jump branchTest64(ResultCondition cond, Address address, RegisterID reg)
     {
         m_assembler.testq_rm(reg, address.offset, address.base);

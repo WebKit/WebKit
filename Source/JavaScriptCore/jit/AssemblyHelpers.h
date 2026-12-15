@@ -325,7 +325,9 @@ public:
     void emitMaterializeTagCheckRegisters()
     {
         move(MacroAssembler::TrustedImm64(JSValue::NumberTag), GPRInfo::numberTagRegister);
+#if !CPU(ARM64)
         or64(MacroAssembler::TrustedImm32(static_cast<int32_t>(JSValue::NotCellMask - JSValue::NumberTag)), GPRInfo::numberTagRegister, GPRInfo::notCellMaskRegister);
+#endif
     }
 
 #if CPU(X86_64)
@@ -517,16 +519,24 @@ public:
     template<typename T>
     Jump branchIfNotCell(T maybeCell, TagRegistersMode mode = HaveTagRegisters)
     {
+#if CPU(ARM64)
+        UNUSED_PARAM(mode);
+#else
         if (mode == HaveTagRegisters)
             return branchTest64(NonZero, maybeCell, GPRInfo::notCellMaskRegister);
+#endif
         return branchTest64(NonZero, maybeCell, TrustedImm64(JSValue::NotCellMask));
     }
 
     template<typename T>
     Jump branchIfCell(T maybeCell, TagRegistersMode mode = HaveTagRegisters)
     {
+#if CPU(ARM64)
+        UNUSED_PARAM(mode);
+#else
         if (mode == HaveTagRegisters)
             return branchTest64(Zero, maybeCell, GPRInfo::notCellMaskRegister);
+#endif
         return branchTest64(Zero, maybeCell, TrustedImm64(JSValue::NotCellMask));
     }
     
@@ -558,23 +568,44 @@ public:
 
     Jump branchIfNumber(GPRReg gpr, TagRegistersMode mode = HaveTagRegisters)
     {
+#if CPU(ARM64)
+        UNUSED_PARAM(mode);
+#else
         if (mode == HaveTagRegisters)
             return branchTest64(NonZero, gpr, GPRInfo::numberTagRegister);
+#endif
         return branchTest64(NonZero, gpr, TrustedImm64(JSValue::NumberTag));
     }
 
     Jump branchIfNotNumber(GPRReg gpr, TagRegistersMode mode = HaveTagRegisters)
     {
+#if CPU(ARM64)
+        UNUSED_PARAM(mode);
+#else
         if (mode == HaveTagRegisters)
             return branchTest64(Zero, gpr, GPRInfo::numberTagRegister);
+#endif
         return branchTest64(Zero, gpr, TrustedImm64(JSValue::NumberTag));
     }
 
     Jump branchIfNotDoubleKnownNotInt32(GPRReg valueGPR, TagRegistersMode mode = HaveTagRegisters)
     {
+#if CPU(ARM64)
+        UNUSED_PARAM(mode);
+#else
         if (mode == HaveTagRegisters)
             return branchTest64(Zero, valueGPR, GPRInfo::numberTagRegister);
+#endif
         return branchTest64(Zero, valueGPR, TrustedImm64(JSValue::NumberTag));
+    }
+
+    void testIsNumber(GPRReg gpr, GPRReg dest)
+    {
+#if CPU(ARM64)
+        test64(NonZero, gpr, TrustedImm64(JSValue::NumberTag), dest);
+#else
+        test64(NonZero, gpr, GPRInfo::numberTagRegister, dest);
+#endif
     }
 
     Jump branchIfBoolean(GPRReg gpr, GPRReg tempGPR)
@@ -1135,7 +1166,7 @@ public:
         
         isInt32.link(this);
         zeroExtend32ToWord(source, target);
-        or64(GPRInfo::numberTagRegister, target);
+        boxInt32(target, target);
         
         done.link(this);
     }
@@ -1192,10 +1223,15 @@ public:
 
     void boxInt32(GPRReg intGPR, GPRReg boxedGPR, TagRegistersMode mode = HaveTagRegisters)
     {
-        if (mode == DoNotHaveTagRegisters)
-            or64(TrustedImm64(JSValue::NumberTag), intGPR, boxedGPR);
-        else
+#if CPU(ARM64)
+        UNUSED_PARAM(mode);
+#else
+        if (mode == HaveTagRegisters) {
             or64(GPRInfo::numberTagRegister, intGPR, boxedGPR);
+            return;
+        }
+#endif
+        or64(TrustedImm64(JSValue::NumberTag), intGPR, boxedGPR);
     }
 
     void boxNativeCallee(GPRReg calleeGPR, GPRReg boxedGPR)

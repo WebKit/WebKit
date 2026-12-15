@@ -104,7 +104,7 @@ GPRReg SpeculativeJIT::fillJSValue(Edge edge)
             switch (spillFormat) {
             case DataFormatInt32: {
                 load32(addressFor(virtualRegister), gpr);
-                or64(GPRInfo::numberTagRegister, gpr);
+                boxInt32(gpr, gpr);
                 spillFormat = DataFormatJSInt32;
                 break;
             }
@@ -125,11 +125,11 @@ GPRReg SpeculativeJIT::fillJSValue(Edge edge)
         // If not, we'll zero extend in place, so mark on the info that this is now type DataFormatInt32, not DataFormatJSInt32.
         if (m_gprs.isLocked(gpr)) {
             GPRReg result = allocate();
-            or64(GPRInfo::numberTagRegister, gpr, result);
+            boxInt32(gpr, result);
             return result;
         }
         m_gprs.lock(gpr);
-        or64(GPRInfo::numberTagRegister, gpr);
+        boxInt32(gpr, gpr);
         info.fillJSValue(m_stream, gpr, DataFormatJSInt32);
         return gpr;
     }
@@ -4493,7 +4493,7 @@ void SpeculativeJIT::compile(Node* node)
             move(valueGPR, resultGPR);
             Jump done = jump();
             isBoolean.link(this);
-            or64(GPRInfo::numberTagRegister, resultGPR);
+            boxInt32(resultGPR, resultGPR);
             done.link(this);
             
             jsValueResult(resultGPR, node);
@@ -5368,7 +5368,7 @@ void SpeculativeJIT::compile(Node* node)
         JSValueOperand value(this, node->child1());
         GPRTemporary result(this, Reuse, value);
         
-        test64(NonZero, value.gpr(), GPRInfo::numberTagRegister, result.gpr());
+        testIsNumber(value.gpr(), result.gpr());
         or32(TrustedImm32(JSValue::ValueFalse), result.gpr());
         jsValueResult(result.gpr(), node, DataFormatJSBoolean);
         break;

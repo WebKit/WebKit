@@ -1157,7 +1157,7 @@ macro preOp(opcodeName, opcodeStruct, integerOperation)
         # srcDst in t1
         bqb t1, numberTag, .slow
         integerOperation(t1, .slow)
-        orq numberTag, t1
+        orq numberTagMask, t1
         storeq t1, [cfr, t0, 8]
         updateUnaryArithProfile(size, opcodeStruct, ArithProfileInt, t5, t3)
         dispatch()
@@ -1173,7 +1173,7 @@ llintOpWithReturn(op_to_number, OpToNumber, macro (size, get, dispatch, return)
     get(m_operand, t0)
     loadConstantOrVariable(size, t0, t2)
     bqaeq t2, numberTag, .opToNumberIsInt
-    btqz t2, numberTag, .opToNumberSlow
+    btqz t2, numberTagMask, .opToNumberSlow
     updateUnaryArithProfile(size, OpToNumber, ArithProfileNumber, t5, t3)
 .opToNumberIsInt:
     return(t2)
@@ -1186,7 +1186,7 @@ llintOpWithReturn(op_to_numeric, OpToNumeric, macro (size, get, dispatch, return
     get(m_operand, t0)
     loadConstantOrVariable(size, t0, t2)
     bqaeq t2, numberTag, .opToNumericIsInt
-    btqz t2, numberTag, .opToNumericSlow
+    btqz t2, numberTagMask, .opToNumericSlow
     updateUnaryArithProfile(size, OpToNumber, ArithProfileNumber, t5, t3)
 .opToNumericIsInt:
     return(t2)
@@ -1229,11 +1229,11 @@ llintOpWithMetadata(op_negate, OpNegate, macro (size, get, dispatch, metadata, r
     bqb t3, numberTag, .opNegateNotInt
     btiz t3, 0x7fffffff, .opNegateSlow
     negi t3
-    orq numberTag, t3
+    orq numberTagMask, t3
     updateUnaryArithProfile(size, OpNegate, ArithProfileInt, t1, t2)
     return(t3)
 .opNegateNotInt:
-    btqz t3, numberTag, .opNegateSlow
+    btqz t3, numberTagMask, .opNegateSlow
     xorq 0x8000000000000000, t3
     updateUnaryArithProfile(size, OpNegate, ArithProfileNumber, t1, t2)
     return(t3)
@@ -1260,9 +1260,9 @@ macro binaryOpCustomStore(opcodeName, opcodeStruct, integerOperationAndStore, do
 
     .op1NotInt:
         # First operand is definitely not an int, the second operand could be anything.
-        btqz t0, numberTag, .slow
+        btqz t0, numberTagMask, .slow
         bqaeq t1, numberTag, .op1NotIntOp2Int
-        btqz t1, numberTag, .slow
+        btqz t1, numberTagMask, .slow
         addq numberTag, t1
         fq2d t1, ft1
         updateBinaryArithProfile(size, opcodeStruct, ArithProfileNumberNumber, t5, t2)
@@ -1282,7 +1282,7 @@ macro binaryOpCustomStore(opcodeName, opcodeStruct, integerOperationAndStore, do
 
     .op2NotInt:
         # First operand is definitely an int, the second is definitely not.
-        btqz t1, numberTag, .slow
+        btqz t1, numberTagMask, .slow
         updateBinaryArithProfile(size, opcodeStruct, ArithProfileIntNumber, t5, t2)
         get(m_dst, t2)
         ci2ds t0, ft0
@@ -1315,7 +1315,7 @@ if X86_64
             cdqi
             idivi t3
             btinz t1, slow
-            orq numberTag, t0
+            orq numberTagMask, t0
             storeq t0, [cfr, index, 8]
         end,
         macro (lhs, rhs) divd rhs, lhs end)
@@ -1333,7 +1333,7 @@ binaryOpCustomStore(mul, OpMul,
         bilt rhs, 0, slow
         bilt lhs, 0, slow
     .done:
-        orq numberTag, t3
+        orq numberTagMask, t3
         storeq t3, [cfr, index, 8]
     end,
     macro (lhs, rhs) muld rhs, lhs end)
@@ -1343,7 +1343,7 @@ macro binaryOp(opcodeName, opcodeStruct, integerOperation, doubleOperation)
     binaryOpCustomStore(opcodeName, opcodeStruct,
         macro (lhs, rhs, slow, index)
             integerOperation(lhs, rhs, slow)
-            orq numberTag, lhs
+            orq numberTagMask, lhs
             storeq lhs, [cfr, index, 8]
         end,
         doubleOperation)
@@ -1375,13 +1375,13 @@ if X86_64
         bilt t0, 0, .needsNegZeroCheck
         cdqi
         idivi t3
-        orq numberTag, r1
+        orq numberTagMask, r1
         return(r1)
     .needsNegZeroCheck:
         cdqi
         idivi t3
         btiz r1, .slow
-        orq numberTag, r1
+        orq numberTagMask, r1
         return(r1)
 
     .slow:
@@ -1405,7 +1405,7 @@ llintOpWithReturn(op_pow, OpPow, macro (size, get, dispatch, return)
     ci2ds t0, ft0
     jmp .lhsReady
 .lhsNotInt:
-    btqz t0, numberTag, .slow
+    btqz t0, numberTagMask, .slow
     addq numberTag, t0
     fq2d t0, ft0
 .lhsReady:
@@ -1456,7 +1456,7 @@ macro truncateToInt32(value, fpScratch, slow)
     if C_LOOP
         jmp slow
     else
-        btqz value, numberTag, slow
+        btqz value, numberTagMask, slow
         addq numberTag, value
         fq2d value, fpScratch
         branchIfTooLargeToTruncate(value, slow)
@@ -1475,7 +1475,7 @@ macro commonBitOp(opKind, opcodeName, opcodeStruct, updateProfile, operation)
         bqb t3, numberTag, .rhsNotInt
     .operandsReady:
         operation(t0, t3)
-        orq numberTag, t0
+        orq numberTagMask, t0
         return(t0)
 
     .lhsNotInt:
@@ -1529,7 +1529,7 @@ llintOpWithReturn(op_bitnot, OpBitnot, macro (size, get, dispatch, return)
     get(m_operand, t0)
     loadConstantOrVariableInt32(size, t0, t3, .opBitNotSlow)
     noti t3
-    orq numberTag, t3
+    orq numberTagMask, t3
     return(t3)
 .opBitNotSlow:
     callSlowPath(_slow_path_bitnot)
@@ -1624,7 +1624,7 @@ end)
 llintOpWithReturn(op_is_number, OpIsNumber, macro (size, get, dispatch, return)
     get(m_operand, t1)
     loadConstantOrVariable(size, t1, t0)
-    tqnz t0, numberTag, t1
+    tqnz t0, numberTagMask, t1
     orq ValueFalse, t1
     return(t1)
 end)
@@ -1753,7 +1753,7 @@ macro performGetByIDHelper(opcodeStruct, modeMetadataName, valueProfileName, slo
     loadCagedJSValue(JSObjectWithButterfly::m_butterfly[t3], t0, t1)
     loadi -sizeof IndexingHeader + IndexingHeader::u.lengths.publicLength[t0], t0
     bilt t0, 0, slowLabel
-    orq numberTag, t0
+    orq numberTagMask, t0
     valueProfile(size, opcodeStruct, valueProfileName, t0, t2)
     return(t0)
 
@@ -1921,7 +1921,7 @@ llintOpWithMetadata(op_get_by_val, OpGetByVal, macro (size, get, dispatch, metad
     end
 
     macro finishIntGetByVal(result, scratch)
-        orq numberTag, result
+        orq numberTagMask, result
         finishGetByVal(result, scratch)
     end
 
@@ -2409,12 +2409,12 @@ macro compareJumpOp(opcodeName, opcodeStruct, integerCompare, doubleCompare)
         dispatch()
 
     .op1NotInt:
-        btqz t0, numberTag, .slow
+        btqz t0, numberTagMask, .slow
         bqb t1, numberTag, .op1NotIntOp2NotInt
         ci2ds t1, ft1
         jmp .op1NotIntReady
     .op1NotIntOp2NotInt:
-        btqz t1, numberTag, .slow
+        btqz t1, numberTagMask, .slow
         addq numberTag, t1
         fq2d t1, ft1
     .op1NotIntReady:
@@ -2425,7 +2425,7 @@ macro compareJumpOp(opcodeName, opcodeStruct, integerCompare, doubleCompare)
 
     .op2NotInt:
         ci2ds t0, ft0
-        btqz t1, numberTag, .slow
+        btqz t1, numberTagMask, .slow
         addq numberTag, t1
         fq2d t1, ft1
         doubleCompare(ft0, ft1, .jumpTarget)
@@ -2497,13 +2497,13 @@ macro compareOp(opcodeName, opcodeStruct, integerCompareAndSet, doubleCompareAnd
         return(t0)
 
     .op1NotInt:
-        btqz t0, numberTag, .slow
+        btqz t0, numberTagMask, .slow
         bqb t1, numberTag, .op1NotIntOp2NotInt
         ci2ds t1, ft1
         jmp .op1NotIntReady
 
     .op1NotIntOp2NotInt:
-        btqz t1, numberTag, .slow
+        btqz t1, numberTagMask, .slow
         addq numberTag, t1
         fq2d t1, ft1
 
@@ -2516,7 +2516,7 @@ macro compareOp(opcodeName, opcodeStruct, integerCompareAndSet, doubleCompareAnd
 
     .op2NotInt:
         ci2ds t0, ft0
-        btqz t1, numberTag, .slow
+        btqz t1, numberTagMask, .slow
         addq numberTag, t1
         fq2d t1, ft1
         doubleCompareAndSet(ft0, ft1, t0)
@@ -2569,7 +2569,7 @@ llintOpWithJump(op_switch_imm, OpSwitchImm, macro (size, get, jump, dispatch)
     dispatchIndirect(t1)
 
 .opSwitchImmNotInt:
-    btqnz t1, numberTag, .opSwitchImmSlow   # Go slow if it's a double.
+    btqnz t1, numberTagMask, .opSwitchImmSlow   # Go slow if it's a double.
 .opSwitchImmFallThrough:
     loadis UnlinkedSimpleJumpTable::m_defaultOffset[t2], t1
     dispatchIndirect(t1)
@@ -2812,7 +2812,7 @@ llintOpWithReturn(op_to_property_key_or_number, OpToPropertyKeyOrNumber, macro (
     get(m_src, t2)
     loadConstantOrVariable(size, t2, t0)
 
-    btqnz t0, numberTag, .done
+    btqnz t0, numberTagMask, .done
     btqnz t0, notCellMask, .opToPropertyKeyOrNumberSlow
     bbeq JSCell::m_type[t0], SymbolType, .done
     bbneq JSCell::m_type[t0], StringType, .opToPropertyKeyOrNumberSlow
@@ -3556,7 +3556,7 @@ llintOpWithMetadata(op_iterator_next, OpIteratorNext, macro (size, get, dispatch
     move ValueFalse, t1
     storeVariable(get, m_done, t1, t0)
     addi 1, t3
-    orq numberTag, t3
+    orq numberTagMask, t3
     storeVariable(get, m_next, t3, t0)
     dispatch()
 
@@ -3596,7 +3596,7 @@ llintOpWithMetadata(op_iterator_next, OpIteratorNext, macro (size, get, dispatch
     move ValueFalse, t1
     storeVariable(get, m_done, t1, t0)
     addi 1, t3
-    orq numberTag, t3
+    orq numberTagMask, t3
     storeVariable(get, m_next, t3, t0)
     dispatch()
 

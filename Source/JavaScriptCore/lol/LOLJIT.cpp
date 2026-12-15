@@ -1976,7 +1976,7 @@ void LOLJIT::emit_op_is_number(const JSInstruction* currentInstruction)
     auto [ operandGPR ] = allocations.uses;
     auto [ dstGPR ] = allocations.defs;
 
-    test64(NonZero, operandGPR, numberTagRegister, dstGPR);
+    testIsNumber(operandGPR, dstGPR);
 
     boxBoolean(dstGPR, dstGPR);
 

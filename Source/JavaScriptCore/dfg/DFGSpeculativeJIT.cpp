@@ -917,7 +917,7 @@ void SpeculativeJIT::silentFillImpl(const SilentRegisterSavePlan& plan)
         break;
     case Load32PayloadBoxInt:
         load32(lowWordFor(plan.node()->virtualRegister()), plan.gpr());
-        or64(GPRInfo::numberTagRegister, plan.gpr());
+        boxInt32(plan.gpr(), plan.gpr());
         break;
     case Load32Payload:
         load32(lowWordFor(plan.node()->virtualRegister()), plan.gpr());
@@ -2298,7 +2298,7 @@ void SpeculativeJIT::checkArgumentTypes()
             break;
         }
         case FlushedCell: {
-            speculationCheck(BadType, valueSource, node, branchTest64(NonZero, addressFor(virtualRegister), GPRInfo::notCellMaskRegister));
+            speculationCheck(BadType, valueSource, node, branchIfNotCell(addressFor(virtualRegister)));
             break;
         }
         default:
@@ -3412,7 +3412,7 @@ bool SpeculativeJIT::getIntTypedArrayStoreOperand(
                 fixed.append(branchTruncateDoubleToInt32(
                     fpr, gpr, BranchIfTruncateSuccessful));
 
-                or64(GPRInfo::numberTagRegister, property);
+                boxInt32(property, property);
                 boxDouble(fpr, gpr);
                 slowPathCases.append(jump());
 

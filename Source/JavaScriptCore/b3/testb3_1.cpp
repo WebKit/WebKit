@@ -1036,6 +1036,7 @@ void run(const TestConfig* config)
     RUN(testSelectInt64WithZeroElse());
     RUN(testSelectInt32ImmWithZeroElse());
     RUN(testSelectTestWithZeroElse());
+    RUN(testSelectTest64WithLogicalImm());
     RUN(testCheckSelect());
     RUN(testCheckSelectCheckSelect());
     RUN(testCheckSelectAndCSE());

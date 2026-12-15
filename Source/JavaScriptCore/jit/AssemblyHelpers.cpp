@@ -168,7 +168,7 @@ void AssemblyHelpers::jitAssertIsJSNumber(GPRReg gpr)
     if (!Options::useJITAsserts())
         return;
     JIT_COMMENT(*this, "ASSERT is JS boxed number");
-    Jump checkJSNumber = branchTest64(MacroAssembler::NonZero, gpr, GPRInfo::numberTagRegister);
+    Jump checkJSNumber = branchIfNumber(gpr);
     abortWithReason(AHIsNotJSNumber);
     checkJSNumber.link(this);
 }
@@ -190,7 +190,7 @@ void AssemblyHelpers::jitAssertIsCell(GPRReg gpr)
     if (!Options::useJITAsserts())
         return;
     JIT_COMMENT(*this, "ASSERT is JSCell");
-    Jump checkCell = branchTest64(MacroAssembler::Zero, gpr, GPRInfo::notCellMaskRegister);
+    Jump checkCell = branchIfCell(gpr);
     abortWithReason(AHIsNotCell);
     checkCell.link(this);
 }
@@ -204,9 +204,11 @@ void AssemblyHelpers::jitAssertTagsInPlace()
     breakpoint();
     ok.link(this);
 
+#if !CPU(ARM64)
     ok = branch64(Equal, GPRInfo::notCellMaskRegister, TrustedImm64(JSValue::NotCellMask));
     abortWithReason(AHNotCellMaskNotInPlace);
     ok.link(this);
+#endif
 }
 
 void AssemblyHelpers::jitAssertHasValidCallFrame()

@@ -1497,6 +1497,7 @@ Test32 U:G:32, U:G:32, U:G:32, ZD:G:32
 
 64: Test64 U:G:32, U:G:64, U:G:64, ZD:G:32
     x86_64: ResCond, Tmp, Imm, Tmp
+    arm64: ResCond, Tmp, BitImm64, Tmp
     ResCond, Tmp, Tmp, Tmp
 
 CompareDouble U:G:32, U:F:64, U:F:64, ZD:G:32
@@ -1722,11 +1723,14 @@ BranchNeg32 U:G:32, UZD:G:32 /branch
 64: MoveConditionallyTest64 U:G:32, U:G:64, U:G:64, U:G:Ptr, UD:G:Ptr
     ResCond, Tmp, Tmp, Tmp, Tmp
     x86_64: ResCond, Tmp, Imm, Tmp, Tmp
+    arm64: ResCond, Tmp, BitImm64, Tmp, Tmp
 
 64: MoveConditionallyTest64 U:G:32, U:G:64, U:G:64, U:G:Ptr, U:G:Ptr, D:G:Ptr
     ResCond, Tmp, Tmp, Tmp, Tmp, Tmp
     x86_64: ResCond, Tmp, Imm, Tmp, Tmp, Tmp
+    arm64: ResCond, Tmp, BitImm64, Tmp, Tmp, Tmp
     arm64: ResCond, Tmp, Tmp, Tmp, ZeroReg, Tmp
+    arm64: ResCond, Tmp, BitImm64, Tmp, ZeroReg, Tmp
 
 64: MoveConditionallyDouble U:G:32, U:F:64, U:F:64, U:G:Ptr, U:G:Ptr, D:G:Ptr
     DoubleCond, Tmp, Tmp, Tmp, Tmp, Tmp
@@ -1778,6 +1782,7 @@ arm64: MoveConditionallyFloatWithZero U:G:32, U:F:32, U:G:Ptr, UD:G:Ptr
 # MoveDoubleConditionallyTest32 in most cases where you use an immediate.
 64: MoveDoubleConditionallyTest64 U:G:32, U:G:64, U:G:64, U:F:64, U:F:64, D:F:64
     ResCond, Tmp, Tmp, Tmp, Tmp, Tmp
+    arm64: ResCond, Tmp, BitImm64, Tmp, Tmp, Tmp
     x86_64: ResCond, Tmp, Imm, Tmp, Tmp, Tmp
     x86_64: ResCond, Addr, Imm, Tmp, Tmp, Tmp
     x86_64: ResCond, Addr, Tmp, Tmp, Tmp, Tmp

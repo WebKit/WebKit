@@ -686,6 +686,7 @@ void testSelectInt32WithZeroElse();
 void testSelectInt64WithZeroElse();
 void testSelectInt32ImmWithZeroElse();
 void testSelectTestWithZeroElse();
+void testSelectTest64WithLogicalImm();
 void testSelectInvert();
 void testCheckSelect();
 void testCheckSelectCheckSelect();

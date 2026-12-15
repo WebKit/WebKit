@@ -209,7 +209,7 @@ void JIT::emit_op_is_number(const JSInstruction* currentInstruction)
     VirtualRegister value = bytecode.m_operand;
 
     emitGetVirtualRegister(value, regT0);
-    test64(NonZero, regT0, numberTagRegister, regT0);
+    testIsNumber(regT0, regT0);
 
     boxBoolean(regT0, regT0);
     emitPutVirtualRegister(dst, regT0);

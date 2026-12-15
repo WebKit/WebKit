@@ -616,6 +616,157 @@ static void testBranchTest64WithImm32Mask()
         }
     }
 }
+
+static void testBranchTest64WithImm64Mask()
+{
+    static constexpr int64_t masks[] = {
+        static_cast<int64_t>(0xfffe000000000003ULL),
+        static_cast<int64_t>(0xfffe000000000000ULL),
+        static_cast<int64_t>(0x123456789abcdef0ULL),
+        -1,
+        0,
+        1,
+    };
+    static constexpr int64_t values[] = {
+        0,
+        1,
+        2,
+        3,
+        0x100000000LL,
+        static_cast<int64_t>(0x0001000000000000ULL),
+        static_cast<int64_t>(0xfffe000000000000ULL),
+        static_cast<int64_t>(0x00007fff12345678ULL),
+        static_cast<int64_t>(0x8000000000000000ULL),
+        -1,
+    };
+    static constexpr CCallHelpers::ResultCondition conditions[] = { CCallHelpers::Zero, CCallHelpers::NonZero, CCallHelpers::Signed, CCallHelpers::PositiveOrZero };
+
+    auto expectedResult = [](CCallHelpers::ResultCondition cond, int64_t value, int64_t mask) -> int {
+        int64_t result = value & mask;
+        switch (cond) {
+        case CCallHelpers::Zero:
+            return !result;
+        case CCallHelpers::NonZero:
+            return !!result;
+        case CCallHelpers::Signed:
+            return result < 0;
+        case CCallHelpers::PositiveOrZero:
+            return result >= 0;
+        default:
+            RELEASE_ASSERT_NOT_REACHED();
+        }
+        return 0;
+    };
+
+    for (int64_t mask : masks) {
+        for (auto cond : conditions) {
+            auto emitResult = [](CCallHelpers& jit, CCallHelpers::Jump taken) {
+                jit.move(CCallHelpers::TrustedImm32(0), GPRInfo::returnValueGPR);
+                auto done = jit.jump();
+                taken.link(&jit);
+                jit.move(CCallHelpers::TrustedImm32(1), GPRInfo::returnValueGPR);
+                done.link(&jit);
+                emitFunctionEpilogue(jit);
+                jit.ret();
+            };
+            auto testRegister = compile([=](CCallHelpers& jit) {
+                emitFunctionPrologue(jit);
+                emitResult(jit, jit.branchTest64(cond, GPRInfo::argumentGPR0, CCallHelpers::TrustedImm64(mask)));
+            });
+            auto testAddress = compile([=](CCallHelpers& jit) {
+                emitFunctionPrologue(jit);
+                emitResult(jit, jit.branchTest64(cond, CCallHelpers::Address(GPRInfo::argumentGPR0, 8), CCallHelpers::TrustedImm64(mask)));
+            });
+
+            for (int64_t value : values) {
+                int expected = expectedResult(cond, value, mask);
+                int64_t memory[2] = { 0, value };
+                CHECK_EQ(invoke<int>(testRegister, value), expected);
+                CHECK_EQ(invoke<int>(testAddress, memory), expected);
+            }
+        }
+    }
+}
+#endif
+
+#if CPU(ARM64)
+static void testTest64AndMoveConditionallyTest64WithImm64Mask()
+{
+    static constexpr int64_t masks[] = {
+        static_cast<int64_t>(0xfffe000000000003ULL),
+        static_cast<int64_t>(0xfffe000000000000ULL),
+        static_cast<int64_t>(0x123456789abcdef0ULL),
+        -1,
+        0,
+    };
+    static constexpr int64_t values[] = {
+        0,
+        1,
+        2,
+        static_cast<int64_t>(0x0001000000000000ULL),
+        static_cast<int64_t>(0xfffe000000000000ULL),
+        static_cast<int64_t>(0x00007fff12345678ULL),
+        static_cast<int64_t>(0x8000000000000000ULL),
+        -1,
+    };
+    static constexpr CCallHelpers::ResultCondition conditions[] = { CCallHelpers::Zero, CCallHelpers::NonZero, CCallHelpers::Signed, CCallHelpers::PositiveOrZero };
+
+    auto expectedResult = [](CCallHelpers::ResultCondition cond, int64_t value, int64_t mask) -> bool {
+        int64_t result = value & mask;
+        switch (cond) {
+        case CCallHelpers::Zero:
+            return !result;
+        case CCallHelpers::NonZero:
+            return !!result;
+        case CCallHelpers::Signed:
+            return result < 0;
+        case CCallHelpers::PositiveOrZero:
+            return result >= 0;
+        default:
+            RELEASE_ASSERT_NOT_REACHED();
+        }
+        return false;
+    };
+
+    for (int64_t mask : masks) {
+        for (auto cond : conditions) {
+            auto testFn = compile([=](CCallHelpers& jit) {
+                emitFunctionPrologue(jit);
+                jit.test64(cond, GPRInfo::argumentGPR0, CCallHelpers::TrustedImm64(mask), GPRInfo::returnValueGPR);
+                emitFunctionEpilogue(jit);
+                jit.ret();
+            });
+            auto move5Fn = compile([=](CCallHelpers& jit) {
+                emitFunctionPrologue(jit);
+                jit.move(GPRInfo::argumentGPR0, GPRInfo::argumentGPR3);
+                jit.move(GPRInfo::argumentGPR2, GPRInfo::returnValueGPR);
+                jit.moveConditionallyTest64(cond, GPRInfo::argumentGPR3, CCallHelpers::TrustedImm64(mask), GPRInfo::argumentGPR1, GPRInfo::returnValueGPR);
+                emitFunctionEpilogue(jit);
+                jit.ret();
+            });
+            auto move6Fn = compile([=](CCallHelpers& jit) {
+                emitFunctionPrologue(jit);
+                jit.moveConditionallyTest64(cond, GPRInfo::argumentGPR0, CCallHelpers::TrustedImm64(mask), GPRInfo::argumentGPR1, GPRInfo::argumentGPR2, GPRInfo::returnValueGPR);
+                emitFunctionEpilogue(jit);
+                jit.ret();
+            });
+            auto moveDoubleFn = compile([=](CCallHelpers& jit) {
+                emitFunctionPrologue(jit);
+                jit.moveDoubleConditionallyTest64(cond, GPRInfo::argumentGPR0, CCallHelpers::TrustedImm64(mask), FPRInfo::argumentFPR0, FPRInfo::argumentFPR1, FPRInfo::returnValueFPR);
+                emitFunctionEpilogue(jit);
+                jit.ret();
+            });
+
+            for (int64_t value : values) {
+                bool expected = expectedResult(cond, value, mask);
+                CHECK_EQ(invoke<int>(testFn, value), expected ? 1 : 0);
+                CHECK_EQ(invoke<int64_t>(move5Fn, value, static_cast<int64_t>(11), static_cast<int64_t>(22)), expected ? 11 : 22);
+                CHECK_EQ(invoke<int64_t>(move6Fn, value, static_cast<int64_t>(33), static_cast<int64_t>(44)), expected ? 33 : 44);
+                CHECK_EQ(invoke<double>(moveDoubleFn, value, 1.5, 2.5), expected ? 1.5 : 2.5);
+            }
+        }
+    }
+}
 #endif
 
 #if CPU(X86_64) || CPU(ARM64)
@@ -10911,6 +11062,7 @@ void run(const char* filter) WTF_IGNORES_THREAD_SAFETY_ANALYSIS
     RUN(testCompare64WithImm32());
     RUN(testBranchAddSub64WithImm32());
     RUN(testBranchTest64WithImm32Mask());
+    RUN(testBranchTest64WithImm64Mask());
     RUN(testBranchTest32WithNarrowMask());
     RUN(testAddSubPtrWithImm32());
     RUN(testBranch64AbsoluteAddressWithStackPointer());
@@ -11082,6 +11234,7 @@ void run(const char* filter) WTF_IGNORES_THREAD_SAFETY_ANALYSIS
     RUN(testTestBitBranchCompaction());
     RUN(testConditionalBranchCompactionAtDirectRangeBoundary());
     RUN(testProbePCIsFirstInstructionAfterProbe());
+    RUN(testTest64AndMoveConditionallyTest64WithImm64Mask());
 #endif
 
 #if CPU(X86_64) || CPU(ARM64) || CPU(RISCV64)

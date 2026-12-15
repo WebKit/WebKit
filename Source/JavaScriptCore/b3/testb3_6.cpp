@@ -782,6 +782,99 @@ void testSelectTestWithZeroElse()
     CHECK_EQ(invoke<int32_t>(*code, 0xff, 7), 7);
 }
 
+void testSelectTest64WithLogicalImm()
+{
+    constexpr int64_t notCellMask = static_cast<int64_t>(0xfffe000000000003ULL);
+    constexpr int64_t numberTag = static_cast<int64_t>(0xfffe000000000000ULL);
+    constexpr int64_t cellValue = 0x0000000123456780LL;
+    constexpr int64_t int32Value = static_cast<int64_t>(0xfffe00000000002aULL);
+    constexpr int64_t doubleValue = 0x0002000000000000LL;
+    constexpr int64_t falseValue = 0x6;
+
+    {
+        Procedure proc;
+        BasicBlock* root = proc.addBlock();
+        auto arguments = cCallArgumentValues<int64_t, int64_t, int64_t>(proc, root);
+        root->clearSuccessors();
+        root->appendNew<Value>(proc, Return, Origin(), root->appendNew<Value>(
+            proc, Select, Origin(),
+            root->appendNew<Value>(
+                proc, BitAnd, Origin(),
+                arguments[0],
+                root->appendNew<Const64Value>(proc, Origin(), notCellMask)),
+            arguments[1],
+            arguments[2]));
+
+        auto code = compileProc(proc);
+        CHECK_EQ(invoke<int64_t>(*code, cellValue, 11, 22), 22);
+        CHECK_EQ(invoke<int64_t>(*code, int32Value, 11, 22), 11);
+        CHECK_EQ(invoke<int64_t>(*code, falseValue, 11, 22), 11);
+        CHECK_EQ(invoke<int64_t>(*code, 0, 11, 22), 22);
+    }
+
+    {
+        Procedure proc;
+        BasicBlock* root = proc.addBlock();
+        auto arguments = cCallArgumentValues<int64_t, int64_t>(proc, root);
+        root->clearSuccessors();
+        root->appendNew<Value>(proc, Return, Origin(), root->appendNew<Value>(
+            proc, Select, Origin(),
+            root->appendNew<Value>(
+                proc, BitAnd, Origin(),
+                arguments[0],
+                root->appendNew<Const64Value>(proc, Origin(), notCellMask)),
+            arguments[1],
+            root->appendNew<Const64Value>(proc, Origin(), 0)));
+
+        auto code = compileProc(proc);
+        CHECK_EQ(invoke<int64_t>(*code, cellValue, 99), 0);
+        CHECK_EQ(invoke<int64_t>(*code, int32Value, 99), 99);
+        CHECK_EQ(invoke<int64_t>(*code, falseValue, 99), 99);
+        CHECK_EQ(invoke<int64_t>(*code, 0, 99), 0);
+    }
+
+    {
+        Procedure proc;
+        BasicBlock* root = proc.addBlock();
+        auto arguments = cCallArgumentValues<int64_t, double, double>(proc, root);
+        root->clearSuccessors();
+        root->appendNew<Value>(proc, Return, Origin(), root->appendNew<Value>(
+            proc, Select, Origin(),
+            root->appendNew<Value>(
+                proc, BitAnd, Origin(),
+                arguments[0],
+                root->appendNew<Const64Value>(proc, Origin(), numberTag)),
+            arguments[1],
+            arguments[2]));
+
+        auto code = compileProc(proc);
+        CHECK_EQ(invoke<double>(*code, cellValue, 1.5, 2.5), 2.5);
+        CHECK_EQ(invoke<double>(*code, int32Value, 1.5, 2.5), 1.5);
+        CHECK_EQ(invoke<double>(*code, doubleValue, 1.5, 2.5), 1.5);
+        CHECK_EQ(invoke<double>(*code, falseValue, 1.5, 2.5), 2.5);
+    }
+
+    {
+        Procedure proc;
+        BasicBlock* root = proc.addBlock();
+        auto arguments = cCallArgumentValues<int64_t>(proc, root);
+        root->clearSuccessors();
+        root->appendNew<Value>(proc, Return, Origin(), root->appendNew<Value>(
+            proc, NotEqual, Origin(),
+            root->appendNew<Value>(
+                proc, BitAnd, Origin(),
+                arguments[0],
+                root->appendNew<Const64Value>(proc, Origin(), numberTag)),
+            root->appendNew<Const64Value>(proc, Origin(), 0)));
+
+        auto code = compileProc(proc);
+        CHECK_EQ(invoke<int32_t>(*code, cellValue), 0);
+        CHECK_EQ(invoke<int32_t>(*code, int32Value), 1);
+        CHECK_EQ(invoke<int32_t>(*code, doubleValue), 1);
+        CHECK_EQ(invoke<int32_t>(*code, falseValue), 0);
+    }
+}
+
 void testSelectFold(intptr_t value)
 {
     Procedure proc;
