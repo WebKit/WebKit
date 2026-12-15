@@ -1076,6 +1076,10 @@ void RenderElement::clearViewRegistrations()
     if (style->pageName().isCustomIdent())
         renderView->frameView().layoutContext().decrementRenderersWithNamedPage();
 
+    // Unlike the box registrations below, anchors include inline boxes, as in StyleChangeInvalidation::updateRegistrations().
+    if (CheckedPtr boxModelObject = dynamicDowncast<RenderBoxModelObject>(*this); boxModelObject && Style::AnchorPositionEvaluator::isAnchor(style))
+        renderView->unregisterAnchor(*boxModelObject);
+
     CheckedPtr box = dynamicDowncast<RenderBox>(*this);
     if (!box)
         return;
@@ -1085,8 +1089,6 @@ void RenderElement::clearViewRegistrations()
         renderView->unregisterContainerQueryBox(*box);
     if (style->containerType().hasScrollState())
         renderView->unregisterScrollStateQueryBox(*box);
-    if (!style->anchorNames().isNone())
-        renderView->unregisterAnchor(*box);
     if (!style->positionTryFallbacks().isNone())
         renderView->unregisterPositionTryBox(*box);
     if (Style::AnchorPositionEvaluator::isAnchorPositioned(style))
