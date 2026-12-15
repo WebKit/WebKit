@@ -39,6 +39,7 @@
 #include "Editor.h"
 #include "EditorClient.h"
 #include "Element.h"
+#include "ElementAncestorIteratorInlines.h"
 #include "ElementInlines.h"
 #include "EnvironmentMapLoader.h"
 #include "Event.h"
@@ -710,6 +711,79 @@ void SpatialPortalController::setPortalAction(PortalActionKind kind)
 
     if (RefPtr player = m_modelPlayer)
         player->setPortalAction(m_portalAction);
+}
+
+static PortalActionKind portalActionKind(PortalActionType portalAction)
+{
+    switch (portalAction) {
+    case PortalActionType::None:
+        return PortalActionKind::None;
+    case PortalActionType::Orbit:
+        return PortalActionKind::Orbit;
+    }
+    RELEASE_ASSERT_NOT_REACHED();
+}
+
+// `portal-action: orbit` requires `auto` to be part of the `portal-transform`.
+static PortalActionKind usedPortalActionKind(PortalActionKind portalAction, const Style::PortalTransform& portalTransform)
+{
+    if (!portalTransform.hasAuto())
+        return PortalActionKind::None;
+    return portalAction;
+}
+
+void SpatialPortalController::updatePortalTransformAndAction(const RenderBox& box)
+{
+    auto& style = box.style();
+    updatePortalTransform(box);
+    setPortalAction(usedPortalActionKind(portalActionKind(style.portalAction()), style.portalTransform()));
+}
+
+static bool isNestedInsideSpatialPortal(const Element& element)
+{
+    for (Ref ancestor : ancestorsOfType<Element>(element)) {
+        if (ancestor->establishesSpatialPortal())
+            return true;
+    }
+    return false;
+}
+
+static void updateSpatialPortalController(Element& element)
+{
+    bool hadController = element.establishesSpatialPortal();
+
+    CheckedPtr box = dynamicDowncast<RenderBox>(element.renderer());
+    if (box && box->style().spatial() == SpatialType::Portal && !isNestedInsideSpatialPortal(element))
+        element.ensureSpatialPortalController();
+    else
+        element.clearSpatialPortalController();
+
+    if (box && hadController != element.establishesSpatialPortal()) {
+        if (CheckedPtr controller = element.spatialPortalController()) {
+            controller->updatePortalTransformAndAction(*box);
+#if ENABLE(MODEL_ELEMENT_ENVIRONMENT_MAP)
+            controller->environmentMapStyleDidChange();
+#endif
+        }
+
+        if (CheckedPtr layer = box->layer()) {
+            layer->setNeedsCompositingConfigurationUpdate();
+            layer->setDescendantsNeedCompositingRequirementsTraversal();
+        }
+    }
+}
+
+void SpatialPortalController::spatialStyleDidChange(Element& element)
+{
+    updateSpatialPortalController(element);
+
+    for (Ref descendant : descendantsOfType<Element>(element)) {
+        if (CheckedPtr box = dynamicDowncast<RenderBox>(descendant->renderer()); box && box->style().spatial() == SpatialType::Portal)
+            updateSpatialPortalController(descendant);
+    }
+
+    for (Ref model : descendantsOfType<HTMLModelElement>(element))
+        model->spatialPortalContextDidChange();
 }
 
 void SpatialPortalController::updatePromotedChildren(Vector<PortalPromotedChild>&& children)

@@ -142,10 +142,7 @@
 #include <wtf/ZippedRange.h>
 
 #if ENABLE(SPATIAL_PORTAL)
-#include "ElementAncestorIteratorInlines.h"
 #include "SpatialPortalController.h"
-#include "StylePortalTransform.h"
-#include "TypedElementDescendantIteratorInlines.h"
 #endif
 
 namespace WebCore {
@@ -615,89 +612,6 @@ void StyleChangeInvalidation::invalidateTextAfterChange(RenderText& text, Style:
         textAncestor->setNeedsLayout();
 }
 
-#if ENABLE(SPATIAL_PORTAL)
-static bool isNestedInsideSpatialPortal(const Element& element)
-{
-    for (Ref ancestor : ancestorsOfType<Element>(element)) {
-        if (ancestor->establishesSpatialPortal())
-            return true;
-    }
-    return false;
-}
-
-static PortalActionKind portalActionKind(PortalActionType portalAction)
-{
-    switch (portalAction) {
-    case PortalActionType::None:
-        return PortalActionKind::None;
-    case PortalActionType::Orbit:
-        return PortalActionKind::Orbit;
-    }
-    RELEASE_ASSERT_NOT_REACHED();
-}
-
-// `portal-action: orbit` requires `auto` to be part of the `portal-transform`.
-static PortalActionKind usedPortalActionKind(PortalActionKind portalAction, const Style::PortalTransform& portalTransform)
-{
-    if (!portalTransform.hasAuto())
-        return PortalActionKind::None;
-    return portalAction;
-}
-
-static void pushSpatialPortalProperties(Element& element, const RenderBox& box)
-{
-    auto& style = box.style();
-    if (CheckedPtr controller = element.spatialPortalController()) {
-        controller->updatePortalTransform(box);
-        controller->setPortalAction(usedPortalActionKind(portalActionKind(style.portalAction()), style.portalTransform()));
-    }
-}
-
-#if ENABLE(MODEL_ELEMENT_ENVIRONMENT_MAP)
-static void notifyEnvironmentMapStyleDidChange(Element& element)
-{
-    if (CheckedPtr controller = element.spatialPortalController())
-        controller->environmentMapStyleDidChange();
-}
-#endif
-
-static void updateSpatialPortalController(Element& element)
-{
-    bool hadController = element.establishesSpatialPortal();
-
-    CheckedPtr box = dynamicDowncast<RenderBox>(element.renderer());
-    if (box && box->style().spatial() == SpatialType::Portal && !isNestedInsideSpatialPortal(element))
-        element.ensureSpatialPortalController();
-    else
-        element.clearSpatialPortalController();
-
-    if (box && hadController != element.establishesSpatialPortal()) {
-        pushSpatialPortalProperties(element, *box);
-#if ENABLE(MODEL_ELEMENT_ENVIRONMENT_MAP)
-        notifyEnvironmentMapStyleDidChange(element);
-#endif
-
-        if (CheckedPtr layer = box->layer()) {
-            layer->setNeedsCompositingConfigurationUpdate();
-            layer->setDescendantsNeedCompositingRequirementsTraversal();
-        }
-    }
-}
-
-static void spatialPortalStyleDidChange(Element& element)
-{
-    updateSpatialPortalController(element);
-
-    for (Ref descendant : descendantsOfType<Element>(element)) {
-        if (CheckedPtr box = dynamicDowncast<RenderBox>(descendant->renderer()); box && box->style().spatial() == SpatialType::Portal)
-            updateSpatialPortalController(descendant);
-    }
-
-    for (Ref model : descendantsOfType<HTMLModelElement>(element))
-        model->spatialPortalContextDidChange();
-}
-#endif
-
 static bool effectiveVisibilityOrZIndexChanged(const Style::ComputedStyle& oldStyle, const Style::ComputedStyle& newStyle)
 {
     return Style::effectiveVisibility(oldStyle) != Style::effectiveVisibility(newStyle) || oldStyle.usedZIndex() != newStyle.usedZIndex();
@@ -926,17 +840,20 @@ void StyleChangeInvalidation::notifySpatialPortal(const Style::ComputedStyle* ol
     auto oldSpatial = oldStyle ? oldStyle->spatial() : SpatialType::None;
     if (oldSpatial != newStyle->spatial()) {
         // An element that starts establishing a portal gets its properties pushed with its new controller, see
-        // updateSpatialPortalController(), and the properties only go to a controller.
-        spatialPortalStyleDidChange(*element);
+        // SpatialPortalController::spatialStyleDidChange(), and the properties only go to a controller.
+        SpatialPortalController::spatialStyleDidChange(*element);
         return;
     }
 
     if (newStyle->spatial() != SpatialType::Portal)
         return;
-    pushSpatialPortalProperties(*element, *box);
+    CheckedPtr controller = element->spatialPortalController();
+    if (!controller)
+        return;
+    controller->updatePortalTransformAndAction(*box);
 #if ENABLE(MODEL_ELEMENT_ENVIRONMENT_MAP)
     if (!oldStyle || oldStyle->environmentMap() != newStyle->environmentMap())
-        notifyEnvironmentMapStyleDidChange(*element);
+        controller->environmentMapStyleDidChange();
 #endif
 }
 #endif

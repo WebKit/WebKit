@@ -120,8 +120,13 @@ public:
     static bool isNodeInSpatialPortal(const Node&);
     void sizeMayHaveChanged();
 
+    // Creates or clears the controllers of the element and of its descendants with `spatial: portal`, after the element's
+    // `spatial` changed.
+    static void spatialStyleDidChange(Element&);
+
     void updatePortalTransform(const RenderBox&);
     void updatePortalTransform();
+    void updatePortalTransformAndAction(const RenderBox&);
     const std::optional<TransformationMatrix>& resolvedPortalTransform() const LIFETIME_BOUND { return m_resolvedPortalTransform; }
 
     void setPortalAction(PortalActionKind);
