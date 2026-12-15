@@ -1516,11 +1516,6 @@ framework module WebKit_Private [system] {
     export *
   }
 
-  explicit module WKPageGroup {
-    header "WKPageGroup.h"
-    export *
-  }
-
   explicit module WKPageInjectedBundleClient {
     header "WKPageInjectedBundleClient.h"
     export *

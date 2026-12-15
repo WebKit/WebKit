@@ -86,7 +86,6 @@
 #include <WebKit/WKNavigationResponseRef.h>
 #include <WebKit/WKPage.h>
 #include <WebKit/WKPageConfigurationRef.h>
-#include <WebKit/WKPageGroup.h>
 #include <WebKit/WKPreferencesRef.h>
 #include <WebKit/WKSessionStateRef.h>
 #include <WebKit/WKUserContentControllerRef.h>

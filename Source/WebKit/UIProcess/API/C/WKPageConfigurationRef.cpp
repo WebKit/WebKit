@@ -62,15 +62,6 @@ void WKPageConfigurationSetContext(WKPageConfigurationRef configuration, WKConte
     protect(toImpl(configuration))->setProcessPool(protect(toImpl(context)));
 }
 
-WKPageGroupRef WKPageConfigurationGetPageGroup(WKPageConfigurationRef)
-{
-    return nullptr;
-}
-
-void WKPageConfigurationSetPageGroup(WKPageConfigurationRef, WKPageGroupRef)
-{
-}
-
 WKUserContentControllerRef WKPageConfigurationGetUserContentController(WKPageConfigurationRef configuration)
 {
     return toAPI(protect(protect(toImpl(configuration))->userContentController()).get());

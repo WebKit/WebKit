@@ -210,11 +210,6 @@ WKContextRef WKPageGetContext(WKPageRef pageRef)
     return toAPI(protect(protect(toImpl(pageRef)->configuration())->processPool()).ptr());
 }
 
-WKPageGroupRef WKPageGetPageGroup(WKPageRef pageRef)
-{
-    return nullptr;
-}
-
 WKPageConfigurationRef WKPageCopyPageConfiguration(WKPageRef pageRef)
 {
     return toAPILeakingRef(protect(toImpl(pageRef)->configuration())->copy());
