@@ -25,6 +25,7 @@
 
 #pragma once
 
+#include "GridSizeTypes.h"
 #include "GridTypeAliases.h"
 #include "LayoutUnit.h"
 #include "StyleSelfAlignmentData.h"
@@ -67,6 +68,11 @@ struct GridItemBaseline {
 struct GridItemBaselines {
     GridItemBaseline first;
     GridItemBaseline last;
+};
+
+struct GridItemBaselineMeasurement {
+    GridItemBaselines baselines;
+    BorderBoxSize borderBoxSize;
 };
 
 // https://drafts.csswg.org/css-align-3/#baseline-sharing-group
