@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<title>CSS Box Alignment: unsafe align-content after appending text to overflowing content</title>
+<link rel="help" href="https://drafts.csswg.org/css-align-3/#distribution-block">
+<link rel="match" href="align-content-block-append-text-005-ref.html">
+<meta name="assert" content="Appending text to an aligned block container whose content overflows it keeps unsafe alignment at the same offset.">
+<style>
+.container {
+  width: 100px;
+  height: 100px;
+  margin-bottom: 40px;
+  font: 20px/20px monospace;
+  white-space: pre;
+  margin-top: 40px;
+}
+</style>
+<div class="container" style="align-content: unsafe center">X
+X
+X
+X
+X
+X</div>
+<div class="container" style="align-content: unsafe end">X
+X
+X
+X
+X
+X</div>
+<script>
+const containers = document.querySelectorAll(".container");
+document.body.offsetHeight;
+for (const container of containers)
+  container.firstChild.appendData("X");
+document.body.offsetHeight;
+for (const container of containers)
+  container.firstChild.appendData("X");
+</script>

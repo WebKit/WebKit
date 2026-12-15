@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<title>CSS Box Alignment: align-content after removing text</title>
+<link rel="help" href="https://drafts.csswg.org/css-align-3/#distribution-block">
+<link rel="match" href="align-content-block-remove-text-001-ref.html">
+<meta name="assert" content="Removing lines of text from an aligned block container aligns its remaining lines for the new content height.">
+<style>
+.container {
+  width: 100px;
+  height: 100px;
+  margin-bottom: 40px;
+  font: 20px/20px monospace;
+  white-space: pre;
+}
+</style>
+<div class="container" style="align-content: center">X
+X
+X
+X</div>
+<div class="container" style="align-content: end">X
+X
+X
+X</div>
+<script>
+const containers = document.querySelectorAll(".container");
+document.body.offsetHeight;
+for (const container of containers)
+  container.firstChild.deleteData(container.firstChild.length - 2, 2);
+document.body.offsetHeight;
+for (const container of containers)
+  container.firstChild.deleteData(container.firstChild.length - 2, 2);
+</script>

@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<title>CSS Box Alignment: align-content after appending a line of text</title>
+<link rel="help" href="https://drafts.csswg.org/css-align-3/#distribution-block">
+<link rel="match" href="align-content-block-append-text-002-ref.html">
+<meta name="assert" content="Appending a line of text to an aligned block container aligns all of its lines for the new content height.">
+<style>
+.container {
+  width: 100px;
+  height: 100px;
+  margin-bottom: 40px;
+  font: 20px/20px monospace;
+  white-space: pre;
+}
+</style>
+<div class="container" style="align-content: center">X
+X
+X</div>
+<div class="container" style="align-content: end">X
+X
+X</div>
+<script>
+const containers = document.querySelectorAll(".container");
+document.body.offsetHeight;
+for (const container of containers)
+  container.firstChild.appendData("\nX");
+document.body.offsetHeight;
+for (const container of containers)
+  container.firstChild.appendData("X");
+</script>
