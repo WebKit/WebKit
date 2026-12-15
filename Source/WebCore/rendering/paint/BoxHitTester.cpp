@@ -52,14 +52,15 @@
 namespace WebCore {
 namespace Paint {
 
-bool BoxHitTester::hitTest(const RenderBox& box, const HitTestRequest& request, HitTestResult& result, const HitTestLocation& locationInContainer, const LayoutPoint& origin, HitTestAction action)
+bool BoxHitTester::hitTest(const DisplayIterator::Box& box, const HitTestRequest& request, HitTestResult& result, const HitTestLocation& locationInContainer, const LayoutPoint& origin, HitTestAction action)
 {
-    ASSERT(!is<RenderBlock>(box));
+    CheckedRef renderer = box.renderer();
+    ASSERT(!is<RenderBlock>(renderer));
 
     // Check kids first.
-    for (auto child = DisplayIterator::lastChildFor(box); child; child.traversePreviousSibling()) {
+    for (auto child = DisplayIterator::lastChildFor(renderer); child; child.traversePreviousSibling()) {
         if (!child->renderer().hasLayer() && Paint::hitTest(*child, request, result, locationInContainer, origin + child->offsetInParent(), action)) {
-            box.updateHitTestResult(result, locationInContainer.point() - toLayoutSize(origin));
+            renderer->updateHitTestResult(result, locationInContainer.point() - toLayoutSize(origin));
             return true;
         }
     }
@@ -68,30 +69,32 @@ bool BoxHitTester::hitTest(const RenderBox& box, const HitTestRequest& request, 
     // foreground phase (which is true for replaced elements like images).
     LayoutRect boundsRect = box.borderBoxRect();
     boundsRect.moveBy(origin);
-    if (box.visibleToHitTesting(request) && action == HitTestAction::Foreground && locationInContainer.intersects(boundsRect)) {
+    if (renderer->visibleToHitTesting(request) && action == HitTestAction::Foreground && locationInContainer.intersects(boundsRect)) {
         if (!hitTestVisualOverflow(box, locationInContainer, origin))
             return false;
 
-        if (!hitTestClipPath(box, locationInContainer, origin))
+        if (!hitTestClipPath(renderer, locationInContainer, origin))
             return false;
 
-        if (!hitTestBorderContour(box, locationInContainer, origin))
+        if (!hitTestBorderContour(renderer, locationInContainer, origin))
             return false;
 
-        box.updateHitTestResult(result, locationInContainer.point() - toLayoutSize(origin));
-        if (result.addNodeToListBasedTestResult(protect(box.nodeForHitTest()).get(), request, locationInContainer, boundsRect) == HitTestProgress::Stop)
+        renderer->updateHitTestResult(result, locationInContainer.point() - toLayoutSize(origin));
+        if (result.addNodeToListBasedTestResult(protect(renderer->nodeForHitTest()).get(), request, locationInContainer, boundsRect) == HitTestProgress::Stop)
             return true;
     }
 
     return false;
 }
 
-bool BoxHitTester::hitTestVisualOverflow(const RenderBox& box, const HitTestLocation& hitTestLocation, const LayoutPoint& origin)
+bool BoxHitTester::hitTestVisualOverflow(const DisplayIterator::Box& box, const HitTestLocation& hitTestLocation, const LayoutPoint& origin)
 {
-    if (box.isRenderView())
+    if (box.renderer().isRenderView())
         return true;
 
-    return hitTestLocation.intersects(physicalVisualOverflowRect(box, origin));
+    auto overflowRect = box.visualOverflowRect();
+    overflowRect.moveBy(origin);
+    return hitTestLocation.intersects(overflowRect);
 }
 
 bool BoxHitTester::hitTestClipPath(const RenderBox& box, const HitTestLocation& hitTestLocation, const LayoutPoint& origin)

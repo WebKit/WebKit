@@ -25,6 +25,7 @@
 
 #pragma once
 
+#include "DisplayIteratorBox.h"
 #include "LayoutPoint.h"
 #include "PaintPhase.h"
 #include "RenderBlock.h"
@@ -43,23 +44,19 @@ namespace LayoutIntegration {
 class LineLayout;
 }
 
-namespace DisplayIterator {
-class Box;
-}
-
 namespace Paint {
 
 // The static functions paint one block. paint() walks the block's subtree with PaintOrderIterator
 // when the subtree can be iterated, using a BlockPainter instance for the walk.
 class BlockPainter {
 public:
-    static void paintAtOrigin(const RenderBlock&, PaintInfo&, const LayoutPoint& origin);
+    static void paintAtOrigin(const DisplayIterator::Box&, PaintInfo&, const LayoutPoint& origin);
     static void paint(const RenderBlock&, PaintInfo&, const LayoutPoint& paintOffset);
 
     enum class ContentsAction : uint8_t { Paint, Skip, Stop };
     // The block's parts of a phase before and after its contents.
-    static ContentsAction paintBeforeContents(const RenderBlock&, PaintInfo&, const LayoutPoint& paintOffset);
-    static void paintAfterContents(const RenderBlock&, PaintInfo&, const LayoutPoint& paintOffset);
+    static ContentsAction paintBeforeContents(const DisplayIterator::Box&, const RenderBlock&, PaintInfo&, const LayoutPoint& paintOffset);
+    static void paintAfterContents(const DisplayIterator::Box&, const RenderBlock&, PaintInfo&, const LayoutPoint& paintOffset);
 
     static void paintInlineChildren(const RenderBlock&, PaintInfo&, const LayoutPoint& scrolledOffset);
     static void paintChildren(const RenderBlock&, PaintInfo&, const LayoutPoint& scrolledOffset, PaintInfo& paintInfoForChildren);
@@ -77,18 +74,18 @@ public:
     static bool isExcludedFromNormalFlowPainting(const RenderBox&);
 
     static bool isNonPaintingTraversalPhase(PaintPhase);
-    static bool isVisualContentClippedOut(const RenderBlock&, const PaintInfo&, const LayoutPoint& adjustedPaintOffset);
+    static bool isVisualContentClippedOut(const DisplayIterator::Box&, const RenderBlock&, const PaintInfo&, const LayoutPoint& adjustedPaintOffset);
     static void paintOverflowControls(const RenderBlock&, const PaintInfo&, PaintPhase, const LayoutPoint& adjustedPaintOffset);
 
 private:
-    BlockPainter(const RenderBlock& root, PaintInfo&, const LayoutPoint& origin);
+    BlockPainter(const DisplayIterator::Box& root, PaintInfo&, const LayoutPoint& origin);
 
     void paintSubtree();
 
     // Paints the block's part of the current phase: before contents, contents, after contents.
-    static void paintContentsAndDecorations(const RenderBlock&, PaintInfo&, const LayoutPoint& paintOffset);
+    static void paintContentsAndDecorations(const DisplayIterator::Box&, const RenderBlock&, PaintInfo&, const LayoutPoint& paintOffset);
 
-    static void paintView(const RenderView&, PaintInfo&, const LayoutPoint& paintOffset);
+    static void paintView(const DisplayIterator::Box&, const RenderView&, PaintInfo&, const LayoutPoint& paintOffset);
 
     static LayoutPoint scrolledPaintOffset(const RenderBlock&, const LayoutPoint& paintOffset);
     static void paintContents(const RenderBlock&, PaintInfo&, const LayoutPoint& scrolledOffset);
@@ -129,6 +126,7 @@ private:
     bool beginStackingContainer(const RenderBlock&, const RenderBlock& enclosingBlock, const LayoutPoint& paintOffset, size_t depth);
     void endStackingContainer();
 
+    const DisplayIterator::Box m_rootBox;
     const CheckedRef<const RenderBlock> m_root;
     PaintInfo& m_paintInfo;
     const LayoutPoint m_origin;

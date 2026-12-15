@@ -76,6 +76,19 @@ LayoutSize Box::offsetInParent() const
     return toLayoutSize(parent->blockStartRelativeToPhysicalForChild(renderer, renderer->location()));
 }
 
+LayoutSize Box::borderBoxSize() const
+{
+    return m_renderer->borderBoxSize();
+}
+
+LayoutRect Box::visualOverflowRect() const
+{
+    CheckedRef renderer = *m_renderer;
+    auto rect = renderer->visualOverflowRect();
+    renderer->blockStartRelativeToPhysical(rect);
+    return rect;
+}
+
 BoxIterator::BoxIterator(const RenderBox& parent)
 {
     m_box.m_parent = &parent;

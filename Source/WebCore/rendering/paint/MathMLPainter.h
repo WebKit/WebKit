@@ -42,17 +42,21 @@ class RenderMathMLRoot;
 class RenderMathMLToken;
 struct PaintInfo;
 
+namespace DisplayIterator {
+class Box;
+}
+
 namespace Paint {
 
 // Paints the MathML renderers that draw more than their block content: fraction bars, enclosures, operators,
 // radicals and math variant glyphs.
 class MathMLPainter {
 public:
-    static void paintFraction(const RenderMathMLFraction&, PaintInfo&, const LayoutPoint& origin);
-    static void paintMenclose(const RenderMathMLMenclose&, PaintInfo&, const LayoutPoint& origin);
-    static void paintOperator(const RenderMathMLOperator&, PaintInfo&, const LayoutPoint& origin);
-    static void paintRoot(const RenderMathMLRoot&, PaintInfo&, const LayoutPoint& origin);
-    static void paintToken(const RenderMathMLToken&, PaintInfo&, const LayoutPoint& origin);
+    static void paintFraction(const DisplayIterator::Box&, const RenderMathMLFraction&, PaintInfo&, const LayoutPoint& origin);
+    static void paintMenclose(const DisplayIterator::Box&, const RenderMathMLMenclose&, PaintInfo&, const LayoutPoint& origin);
+    static void paintOperator(const DisplayIterator::Box&, const RenderMathMLOperator&, PaintInfo&, const LayoutPoint& origin);
+    static void paintRoot(const DisplayIterator::Box&, const RenderMathMLRoot&, PaintInfo&, const LayoutPoint& origin);
+    static void paintToken(const DisplayIterator::Box&, const RenderMathMLToken&, PaintInfo&, const LayoutPoint& origin);
 };
 
 } // namespace Paint

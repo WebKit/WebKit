@@ -67,9 +67,9 @@ static void drawLine(PaintInfo& info, const LayoutUnit& xStart, const LayoutUnit
     info.context().strokePath(line);
 }
 
-void MathMLPainter::paintFraction(const RenderMathMLFraction& fraction, PaintInfo& info, const LayoutPoint& origin)
+void MathMLPainter::paintFraction(const DisplayIterator::Box& box, const RenderMathMLFraction& fraction, PaintInfo& info, const LayoutPoint& origin)
 {
-    BlockPainter::paintAtOrigin(fraction, info, origin);
+    BlockPainter::paintAtOrigin(box, info, origin);
     LayoutUnit thickness = fraction.lineThickness();
     if (info.context().paintingDisabled() || info.phase != PaintPhase::Foreground || fraction.usedStyle().visibility() != UsedVisibility::Visible || !fraction.isValid() || !thickness)
         return;
@@ -89,9 +89,9 @@ void MathMLPainter::paintFraction(const RenderMathMLFraction& fraction, PaintInf
     info.context().fillRect({ barOrigin, barEnd });
 }
 
-void MathMLPainter::paintMenclose(const RenderMathMLMenclose& menclose, PaintInfo& info, const LayoutPoint& origin)
+void MathMLPainter::paintMenclose(const DisplayIterator::Box& box, const RenderMathMLMenclose& menclose, PaintInfo& info, const LayoutPoint& origin)
 {
-    BlockPainter::paintAtOrigin(menclose, info, origin);
+    BlockPainter::paintAtOrigin(box, info, origin);
 
     if (info.context().paintingDisabled() || info.phase != PaintPhase::Foreground || menclose.usedStyle().visibility() != UsedVisibility::Visible)
         return;
@@ -230,9 +230,9 @@ void MathMLPainter::paintMenclose(const RenderMathMLMenclose& menclose, PaintInf
     }
 }
 
-void MathMLPainter::paintOperator(const RenderMathMLOperator& mathOperator, PaintInfo& info, const LayoutPoint& origin)
+void MathMLPainter::paintOperator(const DisplayIterator::Box& box, const RenderMathMLOperator& mathOperator, PaintInfo& info, const LayoutPoint& origin)
 {
-    paintToken(mathOperator, info, origin);
+    paintToken(box, mathOperator, info, origin);
     if (!mathOperator.useMathOperator())
         return;
 
@@ -242,9 +242,9 @@ void MathMLPainter::paintOperator(const RenderMathMLOperator& mathOperator, Pain
     mathOperator.m_mathOperator.paint(mathOperator.usedStyle(), info, operatorTopLeft, mathOperator.documentState().deviceScaleFactor);
 }
 
-void MathMLPainter::paintRoot(const RenderMathMLRoot& root, PaintInfo& info, const LayoutPoint& origin)
+void MathMLPainter::paintRoot(const DisplayIterator::Box& box, const RenderMathMLRoot& root, PaintInfo& info, const LayoutPoint& origin)
 {
-    BlockPainter::paintAtOrigin(root, info, origin);
+    BlockPainter::paintAtOrigin(box, info, origin);
 
     if (info.context().paintingDisabled() || info.phase != PaintPhase::Foreground || root.usedStyle().visibility() != UsedVisibility::Visible || !root.isValid())
         return;
@@ -279,9 +279,9 @@ void MathMLPainter::paintRoot(const RenderMathMLRoot& root, PaintInfo& info, con
     info.context().drawLine(ruleOffsetFrom, ruleOffsetTo);
 }
 
-void MathMLPainter::paintToken(const RenderMathMLToken& token, PaintInfo& info, const LayoutPoint& origin)
+void MathMLPainter::paintToken(const DisplayIterator::Box& box, const RenderMathMLToken& token, PaintInfo& info, const LayoutPoint& origin)
 {
-    BlockPainter::paintAtOrigin(token, info, origin);
+    BlockPainter::paintAtOrigin(box, info, origin);
 
     // FIXME: Instead of using DrawGlyph, we may consider using the more general TextPainter so that we can apply mathvariant to strings with an arbitrary number of characters and preserve advanced CSS effects (text-shadow, etc).
     if (info.context().paintingDisabled() || info.phase != PaintPhase::Foreground || token.usedStyle().visibility() != UsedVisibility::Visible || !token.m_mathVariantCodePoint)

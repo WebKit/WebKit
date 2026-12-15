@@ -28,6 +28,7 @@
 #include "BorderShapePainter.h"
 #include "BoxDecorationPainter.h"
 #include "BoxHitTester.h"
+#include "DisplayIteratorBox.h"
 #include "GraphicsContext.h"
 #include "HitTestResult.h"
 #include "LayoutRepainter.h"
@@ -376,7 +377,7 @@ void RenderSVGRoot::paintContentsAndDecorations(PaintInfo& paintInfo, const Layo
 {
     if ((paintInfo.phase == PaintPhase::BlockBackground || paintInfo.phase == PaintPhase::ChildBlockBackground) && usedStyle().visibility() == UsedVisibility::Visible) {
         if (hasVisibleBoxDecorations())
-            Paint::BoxDecorationPainter { *this, paintInfo, paintOffset }.paintBoxDecorations();
+            Paint::BoxDecorationPainter { *DisplayIterator::rootBoxFor(*this), paintInfo, paintOffset }.paintBoxDecorations();
     }
 
     if (paintInfo.phase == PaintPhase::Mask && usedStyle().visibility() == UsedVisibility::Visible) {

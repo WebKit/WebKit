@@ -30,6 +30,7 @@
 #include "AccessibilityRegionContext.h"
 #include "BorderShapePainter.h"
 #include "BoxDecorationPainter.h"
+#include "DisplayIteratorBox.h"
 #include "DocumentMarkerController.h"
 #include "ElementInlines.h"
 #include "EventRegion.h"
@@ -84,22 +85,23 @@ inline static bool contentContainsReplacedElement(const Vector<WeakPtr<RenderedD
     return false;
 }
 
-void ReplacedPainter::paint(const RenderReplaced& replaced, PaintInfo& paintInfo, const LayoutPoint& origin)
+void ReplacedPainter::paint(const DisplayIterator::Box& box, PaintInfo& paintInfo, const LayoutPoint& origin)
 {
+    CheckedRef replaced = downcast<RenderReplaced>(box.renderer());
     if (CheckedPtr embeddedObject = dynamicDowncast<RenderEmbeddedObject>(replaced)) {
-        paintEmbeddedObject(*embeddedObject, paintInfo, origin);
+        paintEmbeddedObject(box, *embeddedObject, paintInfo, origin);
         return;
     }
     if (CheckedPtr widget = dynamicDowncast<RenderWidget>(replaced)) {
-        paintWidget(*widget, paintInfo, origin);
+        paintWidget(box, *widget, paintInfo, origin);
         return;
     }
-    paintBox(replaced, paintInfo, origin);
+    paintBox(box, replaced, paintInfo, origin);
     if (CheckedPtr image = dynamicDowncast<RenderImage>(replaced); image && paintInfo.phase == PaintPhase::Outline)
         image->paintAreaElementFocusRing(paintInfo, origin);
 }
 
-void ReplacedPainter::paintEmbeddedObject(const RenderEmbeddedObject& embeddedObject, PaintInfo& paintInfo, const LayoutPoint& origin)
+void ReplacedPainter::paintEmbeddedObject(const DisplayIterator::Box& box, const RenderEmbeddedObject& embeddedObject, PaintInfo& paintInfo, const LayoutPoint& origin)
 {
     // The relevant repainted object heuristic is not tuned for plugin documents.
     bool countsTowardsRelevantObjects = !embeddedObject.documentState().isPluginDocument() && paintInfo.phase == PaintPhase::Foreground;
@@ -107,17 +109,17 @@ void ReplacedPainter::paintEmbeddedObject(const RenderEmbeddedObject& embeddedOb
     if (embeddedObject.isPluginUnavailable()) {
         if (countsTowardsRelevantObjects)
             protect(embeddedObject.page())->addRelevantUnpaintedObject(embeddedObject, embeddedObject.visualOverflowRect());
-        paintBox(embeddedObject, paintInfo, origin);
+        paintBox(box, embeddedObject, paintInfo, origin);
         return;
     }
 
     if (countsTowardsRelevantObjects)
         protect(embeddedObject.page())->addRelevantRepaintedObject(embeddedObject, embeddedObject.visualOverflowRect());
 
-    paintWidget(embeddedObject, paintInfo, origin);
+    paintWidget(box, embeddedObject, paintInfo, origin);
 }
 
-void ReplacedPainter::paintBox(const RenderReplaced& replaced, PaintInfo& paintInfo, const LayoutPoint& origin)
+void ReplacedPainter::paintBox(const DisplayIterator::Box& box, const RenderReplaced& replaced, PaintInfo& paintInfo, const LayoutPoint& origin)
 {
     // The outline phases only paint this renderer's own outline (see below), so skip shouldPaint()
     // and the document marker lookups when its style has none.
@@ -137,7 +139,7 @@ void ReplacedPainter::paintBox(const RenderReplaced& replaced, PaintInfo& paintI
         // contribution so the SVG root's border rect doesn't change the interaction-region
         // shape. The children still register their precise bounds via paintReplaced.
         if (replaced.visibleToHitTesting()) {
-            auto borderRect = LayoutRect(origin, replaced.borderBoxSize());
+            auto borderRect = LayoutRect(origin, box.borderBoxSize());
             auto borderShape = BorderShapePainter::shapeForBorderRect(replaced.usedStyle(), borderRect);
             auto contributeToInteractionRegions = (svgRootHasChildrenOrFilters && !isSkippedContentRoot(replaced))
                 ? EventRegionContext::ContributeToInteractionRegions::No
@@ -157,12 +159,12 @@ void ReplacedPainter::paintBox(const RenderReplaced& replaced, PaintInfo& paintI
 
 #if ENABLE(ADAPTIVE_DARK_MODE)
     if (paintInfo.phase == PaintPhase::AXCustomColorCollectBackgrounds) {
-        protect(paintInfo.axCustomColorBackdropContext())->recordBackdrop(replaced, FloatRect { LayoutRect(origin, replaced.borderBoxSize()) }, paintInfo.paintBehavior);
+        protect(paintInfo.axCustomColorBackdropContext())->recordBackdrop(replaced, FloatRect { LayoutRect(origin, box.borderBoxSize()) }, paintInfo.paintBehavior);
         return;
     }
 
     if (paintInfo.phase == PaintPhase::AXCustomColorComputeBackdrops)
-        protect(paintInfo.axCustomColorBackdropContext())->updateImageBackdrop(replaced, FloatRect { LayoutRect(origin, replaced.borderBoxSize()) });
+        protect(paintInfo.axCustomColorBackdropContext())->updateImageBackdrop(replaced, FloatRect { LayoutRect(origin, box.borderBoxSize()) });
 #endif
 
     RenderObject::SetLayoutNeededForbiddenScope scope(replaced);
@@ -186,7 +188,7 @@ void ReplacedPainter::paintBox(const RenderReplaced& replaced, PaintInfo& paintI
 
     auto boxDecorationPhase = paintsBoxDecorationsInBlockBackgroundPhase(replaced) ? PaintPhase::BlockBackground : PaintPhase::Foreground;
     if (replaced.hasVisibleBoxDecorations() && paintInfo.phase == boxDecorationPhase)
-        BoxDecorationPainter { replaced, paintInfo, origin }.paintBoxDecorations();
+        BoxDecorationPainter { box, paintInfo, origin }.paintBoxDecorations();
 
     if (paintInfo.phase == PaintPhase::Mask) {
         MaskPainter { replaced, paintInfo, origin }.paintMask();
@@ -198,7 +200,7 @@ void ReplacedPainter::paintBox(const RenderReplaced& replaced, PaintInfo& paintI
         return;
     }
 
-    LayoutRect paintRect = LayoutRect(origin, replaced.borderBoxSize());
+    LayoutRect paintRect = LayoutRect(origin, box.borderBoxSize());
     if (paintInfo.phase == PaintPhase::Outline || paintInfo.phase == PaintPhase::SelfOutline) {
         if (protect(replaced.style())->hasOutline())
             OutlinePainter { paintInfo }.paintOutline(replaced, paintRect);
@@ -224,7 +226,7 @@ void ReplacedPainter::paintBox(const RenderReplaced& replaced, PaintInfo& paintI
 
     bool completelyClippedOut = false;
     if (replaced.usedStyle().hasBorderRadiusOrBorderShape()) {
-        completelyClippedOut = replaced.borderBoxSize().isEmpty();
+        completelyClippedOut = box.borderBoxSize().isEmpty();
         if (!completelyClippedOut) {
             // Push a clip if we have a border radius, since we want to round the foreground content that gets painted.
             paintInfo.context().save();
@@ -255,7 +257,7 @@ void ReplacedPainter::paintBox(const RenderReplaced& replaced, PaintInfo& paintI
     }
 }
 
-void ReplacedPainter::paintWidget(const RenderWidget& widget, PaintInfo& paintInfo, const LayoutPoint& origin)
+void ReplacedPainter::paintWidget(const DisplayIterator::Box& box, const RenderWidget& widget, PaintInfo& paintInfo, const LayoutPoint& origin)
 {
     if (!shouldPaint(widget, paintInfo, origin))
         return;
@@ -264,7 +266,7 @@ void ReplacedPainter::paintWidget(const RenderWidget& widget, PaintInfo& paintIn
         return;
 
     if (widget.hasVisibleBoxDecorations() && (paintInfo.phase == PaintPhase::Foreground || paintInfo.phase == PaintPhase::Selection))
-        BoxDecorationPainter { widget, paintInfo, origin }.paintBoxDecorations();
+        BoxDecorationPainter { box, paintInfo, origin }.paintBoxDecorations();
 
     if (paintInfo.phase == PaintPhase::Mask) {
         MaskPainter { widget, paintInfo, origin }.paintMask();
@@ -272,7 +274,7 @@ void ReplacedPainter::paintWidget(const RenderWidget& widget, PaintInfo& paintIn
     }
 
     if ((paintInfo.phase == PaintPhase::Outline || paintInfo.phase == PaintPhase::SelfOutline) && widget.hasOutline())
-        OutlinePainter { paintInfo }.paintOutline(widget, LayoutRect(origin, widget.borderBoxSize()));
+        OutlinePainter { paintInfo }.paintOutline(widget, LayoutRect(origin, box.borderBoxSize()));
 
     // FIXME: Shouldn't check if the frame view needs layout during event region painting. This is a workaround
     // for the fact that non-composited frames depend on their enclosing compositing layer to perform an event
@@ -283,7 +285,7 @@ void ReplacedPainter::paintWidget(const RenderWidget& widget, PaintInfo& paintIn
         return;
 
     if (widget.usedStyle().hasBorderRadiusOrBorderShape()) {
-        LayoutRect borderRect = LayoutRect(origin, widget.borderBoxSize());
+        LayoutRect borderRect = LayoutRect(origin, box.borderBoxSize());
 
         if (borderRect.isEmpty())
             return;

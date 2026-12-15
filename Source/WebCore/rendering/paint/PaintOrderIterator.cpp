@@ -54,12 +54,13 @@ bool PaintOrderIterator::canIterate(const RenderBlock& block)
     return isIterableBlockType(block);
 }
 
-PaintOrderIterator::PaintOrderIterator(const RenderBlock& root, const LayoutPoint& origin, Direction direction, FloatOrder floatOrder)
+PaintOrderIterator::PaintOrderIterator(const DisplayIterator::Box& root, const LayoutPoint& origin, Direction direction, FloatOrder floatOrder)
     : m_direction(direction)
     , m_floatOrder(floatOrder)
 {
-    ASSERT(canIterate(root));
-    m_parentStack.append({ root, origin });
+    CheckedRef block = downcast<RenderBlock>(root.renderer());
+    ASSERT(canIterate(block));
+    m_parentStack.append({ root, block, origin });
 }
 
 LayoutPoint PaintOrderIterator::scrolledOffset() const
@@ -190,7 +191,7 @@ void PaintOrderIterator::visitChild()
     // Floats and grid and flex items paint all their phases at once.
     bool isStackingContainer = renderer->isFloating() || !is<RenderBlockFlow>(parent().block);
     // May reallocate the parent stack.
-    m_parentStack.append({ *childBlock, childPaintOffset });
+    m_parentStack.append({ *child, *childBlock, childPaintOffset });
     parent().isStackingContainer = isStackingContainer;
 }
 
@@ -252,7 +253,7 @@ PaintOrderIterator& PaintOrderIterator::traverseNext()
     case Event::LeaveBlock:
         if (parent().skip == Skip::Reenter) {
             auto& reentered = parent();
-            reentered = { reentered.block, reentered.paintOffset };
+            reentered = { reentered.box, reentered.block, reentered.paintOffset };
             reentered.isStackingContainer = true;
             break;
         }

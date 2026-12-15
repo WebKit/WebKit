@@ -42,6 +42,10 @@ class RenderTableRow;
 class RenderTableSection;
 struct PaintInfo;
 
+namespace DisplayIterator {
+class Box;
+}
+
 namespace Paint {
 
 // Paints the structure of tables: the table, its sections and rows, the backgrounds behind cells and the
@@ -49,7 +53,7 @@ namespace Paint {
 class TablePainter {
 public:
     // The table and section painters take the box's border box origin.
-    static void paint(const RenderTable&, PaintInfo&, const LayoutPoint& origin);
+    static void paint(const DisplayIterator::Box&, const RenderTable&, PaintInfo&, const LayoutPoint& origin);
 
     static void paint(const RenderTableSection&, PaintInfo&, const LayoutPoint& origin);
 
@@ -60,7 +64,7 @@ public:
 
 private:
     // Paints the table's part of the current phase: its decorations, then the sections and captions.
-    static void paintContentsAndDecorations(const RenderTable&, PaintInfo&, const LayoutPoint& origin);
+    static void paintContentsAndDecorations(const DisplayIterator::Box&, const RenderTable&, PaintInfo&, const LayoutPoint& origin);
 
     // The collapsed borders are painted in one pass per border style, in precedence order.
     template<typename Function> static void paintCollapsedBorderPasses(const RenderTable&, const PaintInfo&, NOESCAPE const Function& paintPass);

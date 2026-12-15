@@ -40,15 +40,19 @@ class HitTestResult;
 class LayoutPoint;
 class RenderBox;
 
+namespace DisplayIterator {
+class Box;
+}
+
 namespace Paint {
 
 // Hit tests a box that isn't a block: its children without layers, then its border box in the foreground phase.
 class BoxHitTester {
 public:
-    static bool hitTest(const RenderBox&, const HitTestRequest&, HitTestResult&, const HitTestLocation& locationInContainer, const LayoutPoint& origin, HitTestAction);
+    static bool hitTest(const DisplayIterator::Box&, const HitTestRequest&, HitTestResult&, const HitTestLocation& locationInContainer, const LayoutPoint& origin, HitTestAction);
 
     // Checks the location against the box's visual overflow, clip-path and border radius.
-    static bool hitTestVisualOverflow(const RenderBox&, const HitTestLocation&, const LayoutPoint& origin);
+    static bool hitTestVisualOverflow(const DisplayIterator::Box&, const HitTestLocation&, const LayoutPoint& origin);
     static bool hitTestClipPath(const RenderBox&, const HitTestLocation&, const LayoutPoint& origin);
     static bool hitTestBorderContour(const RenderBox&, const HitTestLocation&, const LayoutPoint& origin);
 };

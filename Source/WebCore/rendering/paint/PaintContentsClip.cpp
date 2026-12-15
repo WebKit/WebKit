@@ -70,14 +70,6 @@ LayoutRect contentsClipRect(const RenderBox& box, const LayoutPoint& origin, Con
     return box.overflowClipRect(origin, relevancy, phase);
 }
 
-LayoutRect physicalVisualOverflowRect(const RenderBox& box, const LayoutPoint& origin)
-{
-    auto rect = box.visualOverflowRect();
-    box.blockStartRelativeToPhysical(rect);
-    rect.moveBy(origin);
-    return rect;
-}
-
 static ContentsClipUse contentsClipUse(PaintPhase phase)
 {
     return phase == PaintPhase::EventRegion ? ContentsClipUse::EventRegion : ContentsClipUse::Painting;

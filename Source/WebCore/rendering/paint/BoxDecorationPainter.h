@@ -29,6 +29,7 @@
 
 #pragma once
 
+#include "DisplayIteratorBox.h"
 #include "RenderBoxModelObject.h"
 
 namespace WebCore {
@@ -44,7 +45,7 @@ namespace Paint {
 
 class BoxDecorationPainter {
 public:
-    BoxDecorationPainter(const RenderBox&, PaintInfo&, const LayoutPoint& paintOffset);
+    BoxDecorationPainter(const DisplayIterator::Box&, PaintInfo&, const LayoutPoint& paintOffset);
 
     void paintBoxDecorations();
 
@@ -56,6 +57,7 @@ private:
     BleedAvoidance determineBleedAvoidance() const;
     bool backgroundHasOpaqueTopLayer() const;
 
+    const DisplayIterator::Box m_box;
     const CheckedRef<const RenderBox> m_renderer;
     PaintInfo& m_paintInfo;
     const LayoutPoint m_paintOffset;

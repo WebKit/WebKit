@@ -25,7 +25,7 @@
 
 #pragma once
 
-#include "LayoutSize.h"
+#include "LayoutRect.h"
 #include <wtf/CheckedPtr.h>
 
 namespace WebCore {
@@ -57,6 +57,11 @@ public:
 
     // Offset from the parent's border box. Doesn't include scrolling or relative, sticky and transform offsets.
     LayoutSize offsetInParent() const;
+
+    LayoutSize borderBoxSize() const;
+    LayoutRect borderBoxRect() const { return { { }, borderBoxSize() }; }
+    // Physical, relative to the border box origin.
+    LayoutRect visualOverflowRect() const;
 
 private:
     friend class BoxIterator;

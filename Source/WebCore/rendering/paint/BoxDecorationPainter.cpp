@@ -60,8 +60,9 @@
 
 namespace WebCore {
 namespace Paint {
-BoxDecorationPainter::BoxDecorationPainter(const RenderBox& renderer, PaintInfo& paintInfo, const LayoutPoint& paintOffset)
-    : m_renderer(renderer)
+BoxDecorationPainter::BoxDecorationPainter(const DisplayIterator::Box& box, PaintInfo& paintInfo, const LayoutPoint& paintOffset)
+    : m_box(box)
+    , m_renderer(box.renderer())
     , m_paintInfo(paintInfo)
     , m_paintOffset(paintOffset)
 {
@@ -85,7 +86,7 @@ void BoxDecorationPainter::paintBoxDecorations()
         return;
     }
 
-    LayoutRect paintRect = m_renderer->borderBoxRect();
+    LayoutRect paintRect = m_box.borderBoxRect();
     paintRect.moveBy(m_paintOffset);
     m_renderer->adjustBorderBoxRectForPainting(paintRect);
 
@@ -209,7 +210,7 @@ void BoxDecorationPainter::paintBoxDecorations()
 
 void BoxDecorationPainter::paintTableDecorations(const RenderTable& table)
 {
-    LayoutRect rect(m_paintOffset, table.borderBoxSize());
+    LayoutRect rect(m_paintOffset, m_box.borderBoxSize());
     m_renderer->adjustBorderBoxRectForPainting(rect);
 
     BackgroundPainter backgroundPainter { table, m_paintInfo };
@@ -246,7 +247,7 @@ void BoxDecorationPainter::paintTableCellDecorations(const RenderTableCell& cell
 
     CheckedPtr table = cell.table();
 
-    LayoutRect paintRect = LayoutRect(m_paintOffset, cell.borderBoxSize());
+    LayoutRect paintRect = LayoutRect(m_paintOffset, m_box.borderBoxSize());
     m_renderer->adjustBorderBoxRectForPainting(paintRect);
 
     BackgroundPainter backgroundPainter { cell, m_paintInfo };

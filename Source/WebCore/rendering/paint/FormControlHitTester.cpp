@@ -46,9 +46,9 @@
 namespace WebCore {
 namespace Paint {
 
-bool FormControlHitTester::hitTestListBox(const RenderListBox& listBox, const HitTestRequest& request, HitTestResult& result, const HitTestLocation& locationInContainer, const LayoutPoint& origin, HitTestAction hitTestAction)
+bool FormControlHitTester::hitTestListBox(const DisplayIterator::Box& box, const RenderListBox& listBox, const HitTestRequest& request, HitTestResult& result, const HitTestLocation& locationInContainer, const LayoutPoint& origin, HitTestAction hitTestAction)
 {
-    if (!BlockHitTester::hitTestAtOrigin(listBox, request, result, locationInContainer, origin, hitTestAction))
+    if (!BlockHitTester::hitTestAtOrigin(box, request, result, locationInContainer, origin, hitTestAction))
         return false;
     ASSERT(listBox.selectStateIsCurrent());
     auto& items = listBox.selectState().items;
@@ -69,9 +69,9 @@ bool FormControlHitTester::hitTestListBox(const RenderListBox& listBox, const Hi
     return true;
 }
 
-bool FormControlHitTester::hitTestTextControlMultiLine(const RenderTextControlMultiLine& textControl, const HitTestRequest& request, HitTestResult& result, const HitTestLocation& locationInContainer, const LayoutPoint& origin, HitTestAction hitTestAction)
+bool FormControlHitTester::hitTestTextControlMultiLine(const DisplayIterator::Box& box, const RenderTextControlMultiLine& textControl, const HitTestRequest& request, HitTestResult& result, const HitTestLocation& locationInContainer, const LayoutPoint& origin, HitTestAction hitTestAction)
 {
-    if (!BlockHitTester::hitTestAtOrigin(textControl, request, result, locationInContainer, origin, hitTestAction))
+    if (!BlockHitTester::hitTestAtOrigin(box, request, result, locationInContainer, origin, hitTestAction))
         return false;
 
     if (BlockHitTester::isPointInOverflowControl(textControl, result, locationInContainer.point(), origin))
@@ -83,9 +83,9 @@ bool FormControlHitTester::hitTestTextControlMultiLine(const RenderTextControlMu
     return true;
 }
 
-bool FormControlHitTester::hitTestTextControlSingleLine(const RenderTextControlSingleLine& textControl, const HitTestRequest& request, HitTestResult& result, const HitTestLocation& locationInContainer, const LayoutPoint& origin, HitTestAction hitTestAction)
+bool FormControlHitTester::hitTestTextControlSingleLine(const DisplayIterator::Box& box, const RenderTextControlSingleLine& textControl, const HitTestRequest& request, HitTestResult& result, const HitTestLocation& locationInContainer, const LayoutPoint& origin, HitTestAction hitTestAction)
 {
-    if (!BlockHitTester::hitTestAtOrigin(textControl, request, result, locationInContainer, origin, hitTestAction))
+    if (!BlockHitTester::hitTestAtOrigin(box, request, result, locationInContainer, origin, hitTestAction))
         return false;
 
     // Say that we hit the inner text element if

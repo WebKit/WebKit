@@ -76,7 +76,7 @@ void TablePainter::paintCollapsedBorderPasses(const RenderTable& table, const Pa
         paintPass(borderPaintInfo, border);
 }
 
-void TablePainter::paint(const RenderTable& table, PaintInfo& paintInfo, const LayoutPoint& origin)
+void TablePainter::paint(const DisplayIterator::Box& box, const RenderTable& table, PaintInfo& paintInfo, const LayoutPoint& origin)
 {
     auto isSkippedContent = [&] {
         if (table.style().usedContentVisibility() == ContentVisibility::Visible)
@@ -89,19 +89,23 @@ void TablePainter::paint(const RenderTable& table, PaintInfo& paintInfo, const L
     if (isSkippedContent())
         return;
 
-    if (!table.isDocumentElementRenderer() && !physicalVisualOverflowRect(table, origin).intersects(paintInfo.rect))
-        return;
+    if (!table.isDocumentElementRenderer()) {
+        auto overflowRect = box.visualOverflowRect();
+        overflowRect.moveBy(origin);
+        if (!overflowRect.intersects(paintInfo.rect))
+            return;
+    }
 
     paintWithContentsClip(table, paintInfo, origin, [&](PaintInfo& paintInfo) {
-        paintContentsAndDecorations(table, paintInfo, origin);
+        paintContentsAndDecorations(box, table, paintInfo, origin);
     });
 }
 
-void TablePainter::paintContentsAndDecorations(const RenderTable& table, PaintInfo& paintInfo, const LayoutPoint& origin)
+void TablePainter::paintContentsAndDecorations(const DisplayIterator::Box& box, const RenderTable& table, PaintInfo& paintInfo, const LayoutPoint& origin)
 {
     PaintPhase paintPhase = paintInfo.phase;
     if ((paintPhase == PaintPhase::BlockBackground || paintPhase == PaintPhase::ChildBlockBackground) && table.hasVisibleBoxDecorations() && table.usedStyle().visibility() == UsedVisibility::Visible)
-        BoxDecorationPainter { table, paintInfo, origin }.paintBoxDecorations();
+        BoxDecorationPainter { box, paintInfo, origin }.paintBoxDecorations();
 
     if (paintPhase == PaintPhase::Mask) {
         MaskPainter { table, paintInfo, origin }.paintMask();
