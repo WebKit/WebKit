@@ -57,6 +57,10 @@ ADD_WK2_TEST(TestWebKitAccessibility ${TOOLS_DIR}/TestWebKitAPI/Tests/WebKit/WKW
 ADD_WK2_TEST(TestWebKitVersion ${TOOLS_DIR}/TestWebKitAPI/Tests/WebKit/WKWebView/gtk/TestWebKitVersion.cpp)
 ADD_WK2_TEST(TestWebViewEditor ${TOOLS_DIR}/TestWebKitAPI/Tests/WebKit/WKWebView/gtk/TestWebViewEditor.cpp)
 
+if (USE_GTK4)
+    ADD_WK2_TEST(TestInputMethodContextGtk ${TOOLS_DIR}/TestWebKitAPI/Tests/WebKit/WKWebView/gtk/TestInputMethodContextGtk.cpp)
+endif ()
+
 if (NOT USE_GTK4)
     ADD_WK2_TEST(TestContextMenu ${TOOLS_DIR}/TestWebKitAPI/Tests/WebKit/WKWebView/gtk/TestContextMenu.cpp)
 endif ()

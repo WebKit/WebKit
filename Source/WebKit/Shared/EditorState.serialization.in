@@ -55,6 +55,10 @@ struct WebKit::EditorState {
     bool triggeredBySelectionGeometryChange;
     bool isInPlugin;
     uint64_t selectionChangeIdentifier;
+#if PLATFORM(GTK) || PLATFORM(WPE)
+    WebKit::InputMethodEditIdentifier inputMethodEditID;
+    std::optional<WebKit::InputMethodEditIdentifier> inputMethodEditBeingApplied;
+#endif
 #if PLATFORM(MAC)
     bool canEnableAutomaticSpellingCorrection;
     bool inputMethodUsesCorrectKeyEventOrder;
@@ -111,6 +115,8 @@ using WebCore::ScrollOffset = WebCore::IntPoint;
     String surroundingContext;
     uint64_t surroundingContextCursorPosition;
     uint64_t surroundingContextSelectionPosition;
+    bool surroundingContextIsClippedBefore;
+    bool surroundingContextIsClippedAfter;
 #endif
     bool canCut;
     bool canCopy;

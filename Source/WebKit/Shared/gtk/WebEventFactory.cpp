@@ -330,6 +330,7 @@ WebKeyboardEventInit WebEventFactory::createWebKeyboardEvent(const GdkEvent* eve
             .handledByInputMethod = handledByInputMethod,
             .preeditUnderlines = WTF::move(preeditUnderlines),
             .preeditSelectionRange = WTF::move(preeditSelectionRange),
+            .inputMethodEditID = std::nullopt,
             .commands = WTF::move(commands),
             .isAutoRepeat = isAutoRepeat,
             .isKeypad = isGdkKeyCodeFromKeyPad(keyval),

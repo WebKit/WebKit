@@ -83,6 +83,7 @@ enum class WebKit::WebEventType : uint32_t {
 #if PLATFORM(GTK) || USE(LIBWPE) || ENABLE(WPE_PLATFORM)
     std::optional<Vector<WebCore::CompositionUnderline>> preeditUnderlines;
     std::optional<WebKit::EditingRange> preeditSelectionRange;
+    std::optional<WebKit::InputMethodEditIdentifier> inputMethodEditID;
 #endif
 #if USE(APPKIT)
     Vector<WebCore::KeypressCommand> commands;

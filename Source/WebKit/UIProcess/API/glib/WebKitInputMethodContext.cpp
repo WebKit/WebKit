@@ -24,7 +24,9 @@
 #include "WebKitInitialize.h"
 #include "WebKitInputMethodContextPrivate.h"
 #include "WebKitWebView.h"
+#include <gio/gio.h>
 #include <glib/gi18n-lib.h>
+#include <wtf/glib/GUniquePtr.h>
 #include <wtf/glib/WTFGType.h>
 
 using namespace WebCore;
@@ -65,6 +67,11 @@ enum {
     COMMITTED,
 
     DELETE_SURROUNDING,
+    SET_SELECTION,
+    DELETE_SURROUNDING_CODE_POINTS,
+    DELETE_SURROUNDING_BYTES,
+    SET_SELECTION_CODE_POINTS,
+    SET_SELECTION_BYTES,
 
     LAST_SIGNAL
 };
@@ -86,8 +93,8 @@ const CompositionUnderline& webkitInputMethodUnderlineGetCompositionUnderline(We
 
 /**
  * webkit_input_method_underline_new:
- * @start_offset: the start offset in preedit string
- * @end_offset: the end offset in preedit string
+ * @start_offset: the start offset in preedit string, in Unicode code points
+ * @end_offset: the end offset in preedit string, in Unicode code points
  *
  * Create a new #WebKitInputMethodUnderline for the given range in preedit string
  *
@@ -142,6 +149,7 @@ struct _WebKitInputMethodContextPrivate {
     WebKitInputPurpose purpose;
     WebKitInputHints hints;
     WebKitInputEnterKeyHint enterKeyHint;
+    Function<void(GRefPtr<GTask>&&)> surroundingRequestHandler;
 };
 
 static std::array<unsigned, LAST_SIGNAL> signals;
@@ -364,6 +372,9 @@ static void webkit_input_method_context_class_init(WebKitInputMethodContextClass
      * Both @offset and @n_chars are counted in UTF-16 code units, not in characters:
      * a character outside the Basic Multilingual Plane, like most emoji, counts as 2.
      * Note that the indexes passed to webkit_input_method_context_notify_surrounding() are in bytes instead.
+     * An input method that counts in Unicode code points or in UTF-8 bytes should emit
+     * #WebKitInputMethodContext::delete-surrounding-code-points or
+     * #WebKitInputMethodContext::delete-surrounding-bytes instead of converting the values itself.
      *
      * Since: 2.28
      */
@@ -377,6 +388,162 @@ static void webkit_input_method_context_class_init(WebKitInputMethodContextClass
         G_TYPE_NONE, 2,
         G_TYPE_INT,
         G_TYPE_UINT);
+
+    /**
+     * WebKitInputMethodContext::set-selection:
+     * @context: the #WebKitInputMethodContext on which the signal is emitted
+     * @start: the offset of the start of the new selection from the start of the current one, in UTF-16 code units
+     * @end: the offset of the end of the new selection from the start of the current one, in UTF-16 code units
+     *
+     * Emitted when the input method wants to move the cursor or to select text.
+     * Both @start and @end are counted from the start of the current selection, or from
+     * the cursor if there is no selection, like the offset of #WebKitInputMethodContext::delete-surrounding:
+     * a negative value means a position before it. If @start and @end are equal the
+     * cursor is moved there and nothing is selected. If @end is before @start, the text
+     * between them is selected just the same.
+     *
+     * If there is a preedit string, it is removed first and the offsets are counted
+     * from the position where it started; the input method has to emit
+     * #WebKitInputMethodContext::preedit-changed again to keep it.
+     *
+     * A position before the start of the editable text is not valid and the signal is
+     * ignored. A position after its end is moved to the end.
+     *
+     * The change is made in order with the text committed and deleted, and with the
+     * key events not handled by the input method: what the input method does next
+     * applies to the new selection.
+     *
+     * Both @start and @end are counted in UTF-16 code units, not in characters:
+     * a character outside the Basic Multilingual Plane, like most emoji, counts as 2.
+     * Note that the indexes passed to webkit_input_method_context_notify_surrounding() are in bytes instead.
+     * An input method that counts in Unicode code points or in UTF-8 bytes should emit
+     * #WebKitInputMethodContext::set-selection-code-points or
+     * #WebKitInputMethodContext::set-selection-bytes instead of converting the values itself.
+     *
+     * Since: 2.56
+     */
+    signals[SET_SELECTION] = g_signal_new(
+        "set-selection",
+        G_TYPE_FROM_CLASS(klass),
+        G_SIGNAL_RUN_LAST,
+        G_STRUCT_OFFSET(WebKitInputMethodContextClass, set_selection),
+        nullptr, nullptr,
+        g_cclosure_marshal_generic,
+        G_TYPE_NONE, 2,
+        G_TYPE_INT,
+        G_TYPE_INT);
+
+    /**
+     * WebKitInputMethodContext::delete-surrounding-code-points:
+     * @context: the #WebKitInputMethodContext on which the signal is emitted
+     * @offset: the offset of the text to be deleted from the start of the selection, in Unicode code points
+     * @n_code_points: the number of Unicode code points to be deleted
+     *
+     * Emitted when the input method wants to delete the context surrounding the cursor.
+     * This is the same as #WebKitInputMethodContext::delete-surrounding, but @offset and
+     * @n_code_points are counted in Unicode code points, as #GtkIMContext does: a character
+     * outside the Basic Multilingual Plane, like most emoji, counts as 1.
+     *
+     * The values are converted when the deletion is made, using the text the page has
+     * then, so they stay right when the text passed to
+     * webkit_input_method_context_notify_surrounding() is not up to date.
+     *
+     * Since: 2.56
+     */
+    signals[DELETE_SURROUNDING_CODE_POINTS] = g_signal_new(
+        "delete-surrounding-code-points",
+        G_TYPE_FROM_CLASS(klass),
+        G_SIGNAL_RUN_LAST,
+        G_STRUCT_OFFSET(WebKitInputMethodContextClass, delete_surrounding_code_points),
+        nullptr, nullptr,
+        g_cclosure_marshal_generic,
+        G_TYPE_NONE, 2,
+        G_TYPE_INT,
+        G_TYPE_UINT);
+
+    /**
+     * WebKitInputMethodContext::delete-surrounding-bytes:
+     * @context: the #WebKitInputMethodContext on which the signal is emitted
+     * @offset: the offset of the text to be deleted from the start of the selection, in bytes of UTF-8
+     * @n_bytes: the number of bytes of UTF-8 to be deleted
+     *
+     * Emitted when the input method wants to delete the context surrounding the cursor.
+     * This is the same as #WebKitInputMethodContext::delete-surrounding, but @offset and
+     * @n_bytes are counted in bytes of the text encoded as UTF-8, like the indexes passed to
+     * webkit_input_method_context_notify_surrounding() and the lengths of the Wayland
+     * text input protocols.
+     *
+     * The values are converted when the deletion is made, using the text the page has
+     * then, so they stay right when the text passed to
+     * webkit_input_method_context_notify_surrounding() is not up to date.
+     * If the text to be deleted starts or ends inside a character, the whole character is deleted.
+     *
+     * Since: 2.56
+     */
+    signals[DELETE_SURROUNDING_BYTES] = g_signal_new(
+        "delete-surrounding-bytes",
+        G_TYPE_FROM_CLASS(klass),
+        G_SIGNAL_RUN_LAST,
+        G_STRUCT_OFFSET(WebKitInputMethodContextClass, delete_surrounding_bytes),
+        nullptr, nullptr,
+        g_cclosure_marshal_generic,
+        G_TYPE_NONE, 2,
+        G_TYPE_INT,
+        G_TYPE_UINT);
+
+    /**
+     * WebKitInputMethodContext::set-selection-code-points:
+     * @context: the #WebKitInputMethodContext on which the signal is emitted
+     * @start: the offset of the start of the new selection from the start of the current one, in Unicode code points
+     * @end: the offset of the end of the new selection from the start of the current one, in Unicode code points
+     *
+     * Emitted when the input method wants to move the cursor or to select text.
+     * This is the same as #WebKitInputMethodContext::set-selection, but @start and @end
+     * are counted in Unicode code points: a character outside the Basic Multilingual Plane,
+     * like most emoji, counts as 1.
+     *
+     * The values are converted when the selection is set, using the text the page has then.
+     *
+     * Since: 2.56
+     */
+    signals[SET_SELECTION_CODE_POINTS] = g_signal_new(
+        "set-selection-code-points",
+        G_TYPE_FROM_CLASS(klass),
+        G_SIGNAL_RUN_LAST,
+        G_STRUCT_OFFSET(WebKitInputMethodContextClass, set_selection_code_points),
+        nullptr, nullptr,
+        g_cclosure_marshal_generic,
+        G_TYPE_NONE, 2,
+        G_TYPE_INT,
+        G_TYPE_INT);
+
+    /**
+     * WebKitInputMethodContext::set-selection-bytes:
+     * @context: the #WebKitInputMethodContext on which the signal is emitted
+     * @start: the offset of the start of the new selection from the start of the current one, in bytes of UTF-8
+     * @end: the offset of the end of the new selection from the start of the current one, in bytes of UTF-8
+     *
+     * Emitted when the input method wants to move the cursor or to select text.
+     * This is the same as #WebKitInputMethodContext::set-selection, but @start and @end
+     * are counted in bytes of the text encoded as UTF-8, like the indexes passed to
+     * webkit_input_method_context_notify_surrounding().
+     *
+     * The values are converted when the selection is set, using the text the page has then.
+     * If the selection starts or ends inside a character, it includes the whole character;
+     * a cursor placed inside a character is moved after it.
+     *
+     * Since: 2.56
+     */
+    signals[SET_SELECTION_BYTES] = g_signal_new(
+        "set-selection-bytes",
+        G_TYPE_FROM_CLASS(klass),
+        G_SIGNAL_RUN_LAST,
+        G_STRUCT_OFFSET(WebKitInputMethodContextClass, set_selection_bytes),
+        nullptr, nullptr,
+        g_cclosure_marshal_generic,
+        G_TYPE_NONE, 2,
+        G_TYPE_INT,
+        G_TYPE_INT);
 }
 
 void webkitInputMethodContextSetWebView(WebKitInputMethodContext* context, WebKitWebView* webView)
@@ -387,6 +554,25 @@ void webkitInputMethodContextSetWebView(WebKitInputMethodContext* context, WebKi
 WebKitWebView* webkitInputMethodContextGetWebView(WebKitInputMethodContext* context)
 {
     return context->priv->webView;
+}
+
+void webkitInputMethodContextSetSurroundingRequestHandler(WebKitInputMethodContext* context, Function<void(GRefPtr<GTask>&&)>&& handler)
+{
+    context->priv->surroundingRequestHandler = WTF::move(handler);
+}
+
+struct SurroundingRequestResult {
+    GUniquePtr<char> text;
+    unsigned cursorIndex { 0 };
+    unsigned selectionIndex { 0 };
+};
+
+void webkitInputMethodContextSurroundingRequestSucceeded(GTask* task, std::span<const char> text, unsigned cursorIndex, unsigned selectionIndex)
+{
+    auto* result = new SurroundingRequestResult { GUniquePtr<char>(g_strndup(text.data(), text.size())), cursorIndex, selectionIndex };
+    g_task_return_pointer(task, result, [](gpointer data) {
+        delete static_cast<SurroundingRequestResult*>(data);
+    });
 }
 
 /**
@@ -412,7 +598,7 @@ void webkit_input_method_context_set_enable_preedit(WebKitInputMethodContext* co
  * @context: a #WebKitInputMethodContext
  * @text: (out) (transfer full) (nullable): location to store the preedit string
  * @underlines: (out) (transfer full) (nullable) (element-type WebKitInputMethodUnderline): location to store the underlines as a #GList of #WebKitInputMethodUnderline
- * @cursor_offset: (out) (nullable): location to store the position of cursor in preedit string
+ * @cursor_offset: (out) (nullable): location to store the position of cursor in preedit string, in Unicode code points
  *
  * Get the pre-edit string and a list of WebKitInputMethodUnderline.
  *
@@ -527,12 +713,96 @@ void webkit_input_method_context_notify_surrounding(WebKitInputMethodContext* co
 }
 
 /**
+ * webkit_input_method_context_request_surrounding:
+ * @context: a #WebKitInputMethodContext
+ * @cancellable: (nullable): a #GCancellable or %NULL to ignore
+ * @callback: (scope async) (nullable): a #GAsyncReadyCallback to call when the request ends
+ * @user_data: the data to pass to the callback function
+ *
+ * Asynchronously request the text surrounding the cursor, as the web view has it
+ * after everything the input method did before this call.
+ *
+ * The request takes its place in order with the text committed and deleted, the
+ * selections set and the key events not handled by the input method: the answer is
+ * what the editable element contains once all of them were applied. That can differ
+ * from the text passed to webkit_input_method_context_notify_surrounding() in the
+ * meantime, which assumes that the web page takes every change as it is; a web page
+ * can reject or rewrite what the input method does. Changes made after this call may
+ * or may not be included in the answer.
+ *
+ * The request always ends, and @callback is called exactly once: with the surrounding
+ * text, or with an error. It fails with %G_IO_ERROR_NOT_FOUND if no editable element
+ * has the focus, if the element loses the focus before the answer arrives, or if
+ * @context is not the input method context of a web view; with %G_IO_ERROR_FAILED if
+ * the web process exits before answering; and with %G_IO_ERROR_CANCELLED if
+ * @cancellable is cancelled.
+ *
+ * When the request ends, @callback is called. You can then call
+ * webkit_input_method_context_request_surrounding_finish() to get the result.
+ *
+ * Since: 2.56
+ */
+void webkit_input_method_context_request_surrounding(WebKitInputMethodContext* context, GCancellable* cancellable, GAsyncReadyCallback callback, gpointer userData)
+{
+    g_return_if_fail(WEBKIT_IS_INPUT_METHOD_CONTEXT(context));
+
+    GRefPtr<GTask> task = adoptGRef(g_task_new(context, cancellable, callback, userData));
+    if (!context->priv->surroundingRequestHandler) {
+        g_task_return_new_error(task.get(), G_IO_ERROR, G_IO_ERROR_NOT_FOUND, "%s", _("The input method context is not used by a web view"));
+        return;
+    }
+
+    context->priv->surroundingRequestHandler(WTF::move(task));
+}
+
+/**
+ * webkit_input_method_context_request_surrounding_finish:
+ * @context: a #WebKitInputMethodContext
+ * @result: a #GAsyncResult
+ * @text: (out) (transfer full): location to store the text surrounding the insertion point
+ * @cursor_index: (out) (optional): location to store the byte index of the insertion cursor within @text
+ * @selection_index: (out) (optional): location to store the byte index of the selection cursor within @text
+ * @error: return location for error or %NULL to ignore
+ *
+ * Finish an asynchronous operation started with webkit_input_method_context_request_surrounding().
+ *
+ * The values are the ones webkit_input_method_context_notify_surrounding() passes:
+ * @text doesn't include the preedit string, and if there's no selection
+ * @selection_index is the same as @cursor_index.
+ *
+ * Returns: %TRUE if the surrounding text was returned, or %FALSE in case of error.
+ *
+ * Since: 2.56
+ */
+gboolean webkit_input_method_context_request_surrounding_finish(WebKitInputMethodContext* context, GAsyncResult* result, char** text, guint* cursorIndex, guint* selectionIndex, GError** error)
+{
+    g_return_val_if_fail(WEBKIT_IS_INPUT_METHOD_CONTEXT(context), FALSE);
+    g_return_val_if_fail(g_task_is_valid(result, context), FALSE);
+    g_return_val_if_fail(text, FALSE);
+
+    std::unique_ptr<SurroundingRequestResult> surrounding(static_cast<SurroundingRequestResult*>(g_task_propagate_pointer(G_TASK(result), error)));
+    if (!surrounding)
+        return FALSE;
+
+    *text = surrounding->text.release();
+    if (cursorIndex)
+        *cursorIndex = surrounding->cursorIndex;
+    if (selectionIndex)
+        *selectionIndex = surrounding->selectionIndex;
+    return TRUE;
+}
+
+/**
  * webkit_input_method_context_reset:
  * @context: a #WebKitInputMethodContext
  *
  * Reset the @context.
  *
- * This will typically cause the input to clear the preedit state.
+ * This ends any composition in progress: the input method drops its preedit. The context may do
+ * this without emitting #WebKitInputMethodContext::preedit-changed or the other preedit signals, so the
+ * caller should drop its own copy of the preedit. Where the protocol's reset doesn't make the input
+ * method drop its preedit, as with text-input-v3, the context moves the input focus out and back
+ * in while a preedit is shown.
  *
  * Since: 2.28
  */
