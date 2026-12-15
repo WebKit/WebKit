@@ -623,6 +623,7 @@ class JSONCSSPropertiesChecker(JSONChecker):
             'extractor': self.validate_extractor,
             'font': self.validate_font,
             'internal-only': self.validate_boolean,
+            'optional-in-shorthand-serialization': self.validate_boolean,
             'parser': self.validate_parser,
             'runtime-flag': self.validate_string,
             'separator': self.validate_string,

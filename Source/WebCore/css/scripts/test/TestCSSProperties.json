@@ -241,6 +241,7 @@
                     }
                 },
                 "settings-flag": "cssSettingsOneEnabled",
+                "optional-in-shorthand-serialization": true,
                 "parser": "<number>"
             }
         },

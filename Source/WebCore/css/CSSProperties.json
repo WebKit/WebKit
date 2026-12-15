@@ -7146,6 +7146,7 @@
                 "comment": "Z-axis inset from the back of a spatial container's containing volume.",
                 "enable-if": "ENABLE_SPATIAL_PORTAL",
                 "settings-flag": "spatialPortalEnabled",
+                "optional-in-shorthand-serialization": true,
                 "computed": {
                     "value": {
                         "path": ["m_nonInheritedData", "rareData"],
@@ -7221,6 +7222,7 @@
                 "comment": "Z-axis inset from the front of a spatial container's containing volume.",
                 "enable-if": "ENABLE_SPATIAL_PORTAL",
                 "settings-flag": "spatialPortalEnabled",
+                "optional-in-shorthand-serialization": true,
                 "computed": {
                     "value": {
                         "path": ["m_nonInheritedData", "rareData"],

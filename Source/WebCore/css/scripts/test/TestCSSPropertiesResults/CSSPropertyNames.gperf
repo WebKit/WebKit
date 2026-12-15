@@ -697,6 +697,16 @@ bool CSSProperty::allowsNumberOrIntegerInput(CSSPropertyID id)
     }
 }
 
+bool CSSProperty::isOptionalInShorthandSerialization(CSSPropertyID id)
+{
+    switch (id) {
+    case CSSPropertyID::TestSettingsOne:
+        return true;
+    default:
+        return false;
+    }
+}
+
 bool CSSProperty::disablesNativeAppearance(CSSPropertyID id)
 {
     switch (id) {

@@ -1151,6 +1151,7 @@ class StylePropertyCodeGenProperties:
         Schema.Entry("extractor", allowed_types=[dict, list]),
         Schema.Entry("font", allowed_types=[bool, dict, list]),
         Schema.Entry("internal-only", allowed_types=[bool], default_value=False),
+        Schema.Entry("optional-in-shorthand-serialization", allowed_types=[bool], default_value=False),
         Schema.Entry("parser", allowed_types=[str, dict, list]),
         Schema.Entry("separator", allowed_types=[str]),
         Schema.Entry("settings-flag", allowed_types=[str]),
@@ -1212,6 +1213,11 @@ class StylePropertyCodeGenProperties:
             if json_value.get("cascade-alias") == name:
                 raise Exception(f"{key_path} can't have itself as a cascade alias property.")
 
+        # Only a longhand that script can't set while its setting is off may be missing from a declaration
+        # without blocking shorthand serialization. Requiring the flag means removing the flag removes this too.
+        if json_value.get("optional-in-shorthand-serialization") and "settings-flag" not in json_value:
+            raise Exception(f"{key_path} can't specify 'optional-in-shorthand-serialization' without a 'settings-flag'.")
+
         return cls(property_name, **json_value)
 
 class StyleProperty:
@@ -1258,7 +1264,7 @@ class StyleProperty:
         if longhands:
             if codegen_properties.parser.shorthand is None:
                 codegen_properties.parser.shorthand = f"{codegen_properties.property_name.id_without_prefix_with_lowercase_first_letter}Shorthand"
-            for incompatible_name, incompatible in [("codegen-properties.builder.priority.top", codegen_properties.builder.priority.top), ("codegen-properties.builder.priority.high", codegen_properties.builder.priority.high), ("codegen-properties.builder.priority.medium", codegen_properties.builder.priority.medium), ("codegen-properties.builder.priority.sink", codegen_properties.builder.priority.sink), ("codegen-properties.cascade-alias", codegen_properties.cascade_alias), ("codegen-properties.extractor.initial-value-if", codegen_properties.extractor.initial_value_if)]:
+            for incompatible_name, incompatible in [("codegen-properties.optional-in-shorthand-serialization", codegen_properties.optional_in_shorthand_serialization), ("codegen-properties.builder.priority.top", codegen_properties.builder.priority.top), ("codegen-properties.builder.priority.high", codegen_properties.builder.priority.high), ("codegen-properties.builder.priority.medium", codegen_properties.builder.priority.medium), ("codegen-properties.builder.priority.sink", codegen_properties.builder.priority.sink), ("codegen-properties.cascade-alias", codegen_properties.cascade_alias), ("codegen-properties.extractor.initial-value-if", codegen_properties.extractor.initial_value_if)]:
                 if incompatible:
                     raise Exception(f"{key_path}.{name} is a shorthand, so can't specify '{incompatible_name}'.")
 
@@ -4611,6 +4617,12 @@ class GenerateCSSPropertyNames:
                 to=writer,
                 signature="bool CSSProperty::allowsNumberOrIntegerInput(CSSPropertyID id)",
                 iterable=(p for p in self.properties_and_descriptors.style_properties.all if self._property_matches_number_or_integer(p))
+            )
+
+            self.generation_context.generate_property_id_switch_function_bool(
+                to=writer,
+                signature="bool CSSProperty::isOptionalInShorthandSerialization(CSSPropertyID id)",
+                iterable=(p for p in self.properties_and_descriptors.style_properties.all if p.codegen_properties.optional_in_shorthand_serialization)
             )
 
             self.generation_context.generate_property_id_switch_function_bool(

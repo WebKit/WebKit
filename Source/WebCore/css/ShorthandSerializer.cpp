@@ -260,8 +260,9 @@ bool ShorthandSerializer::commonSerializationChecks(const StyleProperties& prope
             // Internal-only longhands can never be set (or removed) independently through the
             // CSSOM, so a shorthand containing one should never fail to serialize purely because
             // it happens to be absent from the property set — treat it as if it were present and
-            // set to its initial value instead.
-            if (isInternal(longhand)) {
+            // set to its initial value instead. The same goes for longhands marked
+            // optional-in-shorthand-serialization, which can't be set while their setting is off.
+            if (isInternal(longhand) || CSSProperty::isOptionalInShorthandSerialization(longhand)) {
                 if (m_shorthand.id() != CSSPropertyID::All)
                     m_longhandValues[i] = initialCSSValueForLonghand(longhand);
                 continue;

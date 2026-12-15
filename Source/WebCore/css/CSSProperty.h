@@ -149,6 +149,7 @@ public:
     static bool isSizingProperty(CSSPropertyID);
 
     static bool disablesNativeAppearance(CSSPropertyID);
+    static bool isOptionalInShorthandSerialization(CSSPropertyID);
 
     // Properties that apply to the highlight pseudo-elements.
     // https://drafts.csswg.org/css-pseudo-4/#highlight-styling
