@@ -109,7 +109,12 @@ public:
         
         T& operator*() { return m_buffer[m_index]; }
         T operator*() const { return m_buffer[m_index]; }
-        bool operator==(const iterator& other) const { ASSERT(m_buffer.data() == other.m_buffer.data()); return m_index == other.m_index; }
+        bool operator==(const iterator& other) const
+        {
+            ASSERT(m_buffer.data() == other.m_buffer.data());
+            ASSERT(m_buffer.size() == other.m_buffer.size());
+            return m_index == other.m_index;
+        }
 
     private:
         template<typename U, typename H, typename TR, unsigned S> friend class WTF::SmallSet;
@@ -129,18 +134,18 @@ public:
         if (isSmall()) {
             if constexpr (canCompareAllInlineSlots) {
                 if (unsigned matches = inlineSlotsMatching(value))
-                    return { iterator { static_cast<unsigned>(std::countr_zero(matches)), std::span { m_inline.smallStorage } }, false };
+                    return { iterator { static_cast<unsigned>(std::countr_zero(matches)), iterationBuffer() }, false };
             } else {
                 for (unsigned i = 0; i < m_size; i++) {
                     if (equal(m_inline.smallStorage[i], value))
-                        return { iterator { i, std::span { m_inline.smallStorage } }, false };
+                        return { iterator { i, iterationBuffer() }, false };
                 }
             }
 
             if (m_size < SmallArraySize) {
                 m_inline.smallStorage[m_size] = value;
                 ++m_size;
-                return { iterator { m_size - 1, std::span { m_inline.smallStorage } }, true };
+                return { iterator { m_size - 1, iterationBuffer() }, true };
             }
 
             grow(std::max(64u, SmallArraySize * 2));
@@ -184,7 +189,7 @@ public:
     {
         iterator it;
         it.m_index = std::numeric_limits<unsigned>::max();
-        it.m_buffer = spanConstCast<T>(buffer());
+        it.m_buffer = iterationBuffer();
 
         ++it;
         return it;
@@ -193,8 +198,8 @@ public:
     iterator end() const LIFETIME_BOUND
     {
         iterator it;
-        it.m_index = m_capacity;
-        it.m_buffer = spanConstCast<T>(buffer());
+        it.m_buffer = iterationBuffer();
+        it.m_index = it.m_buffer.size();
         return it;
     }
 
@@ -314,6 +319,13 @@ private:
 
     std::span<T> buffer() { return isSmall() ? std::span<T> { m_inline.smallStorage } : unsafeMakeSpan(m_inline.buffer, m_capacity); }
     std::span<const T> buffer() const { return isSmall() ? std::span<const T> { m_inline.smallStorage } : unsafeMakeSpan(m_inline.buffer, m_capacity); }
+    // The inline slots hold their entries contiguously from the first one, so iterating them stops at m_size.
+    std::span<T> iterationBuffer() const
+    {
+        if (isSmall())
+            return spanConstCast<T>(std::span { m_inline.smallStorage }.first(m_size));
+        return unsafeMakeSpan(m_inline.buffer, m_capacity);
+    }
 
     unsigned m_size;
     unsigned m_capacity;

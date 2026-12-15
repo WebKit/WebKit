@@ -232,6 +232,49 @@ TEST(WTF_SmallSet, PointersInlineMove) { testSmallSetOfPointersInlineMove<WTF::P
 TEST(WTF_SmallSet, PointersInlineMoveCustomHash) { testSmallSetOfPointersInlineMove<IdentityPtrHash, 8>(); }
 TEST(WTF_SmallSet, PointersInlineMoveInlineSize32) { testSmallSetOfPointersInlineMove<WTF::PtrHashBase<int*, false>, 32>(); }
 
+template<typename Hash, unsigned inlineSize>
+void testSmallSetOfPointersIteration()
+{
+    PointerSmallSet<Hash, inlineSize> set;
+    std::array<int, inlineSize + 2> array { };
+    EXPECT_TRUE(set.begin() == set.end());
+
+    for (unsigned size = 1; size <= array.size(); ++size) {
+        auto result = set.add(&array[size - 1]);
+        EXPECT_TRUE(result.isNewEntry);
+        if (size <= inlineSize) {
+            auto next = result.entry;
+            ++next;
+            EXPECT_TRUE(next == set.end());
+            for (unsigned i = 0; i < size; ++i) {
+                auto existing = set.add(&array[i]);
+                EXPECT_FALSE(existing.isNewEntry);
+                auto it = existing.entry;
+                for (unsigned step = i; step < size; ++step) {
+                    EXPECT_FALSE(it == set.end());
+                    ++it;
+                }
+                EXPECT_TRUE(it == set.end());
+            }
+        }
+
+        Vector<int*> visited;
+        for (int* pointer : set)
+            visited.append(pointer);
+        EXPECT_EQ(visited.size(), size);
+        for (unsigned i = 0; i < size; ++i) {
+            if (size <= inlineSize)
+                EXPECT_EQ(visited[i], &array[i]);
+            else
+                EXPECT_TRUE(visited.contains(&array[i]));
+        }
+    }
+}
+
+TEST(WTF_SmallSet, PointersIteration) { testSmallSetOfPointersIteration<WTF::PtrHashBase<int*, false>, 8>(); }
+TEST(WTF_SmallSet, PointersIterationCustomHash) { testSmallSetOfPointersIteration<IdentityPtrHash, 8>(); }
+TEST(WTF_SmallSet, PointersIterationInlineSize32) { testSmallSetOfPointersIteration<WTF::PtrHashBase<int*, false>, 32>(); }
+
 TEST(WTF_SmallSet, VectorUint16) { testVectorsOfSmallSetsOfUnsigned<uint16_t>(); }
 TEST(WTF_SmallSet, VectorUint32) { testVectorsOfSmallSetsOfUnsigned<uint32_t>(); }
 TEST(WTF_SmallSet, VectorUint64) { testVectorsOfSmallSetsOfUnsigned<uint64_t>(); }
