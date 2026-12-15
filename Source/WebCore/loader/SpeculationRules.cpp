@@ -26,7 +26,7 @@
 #include "config.h"
 #include "SpeculationRules.h"
 
-#include "Node.h"
+#include <WebCore/dom/Node.h>
 #include "ReferrerPolicy.h"
 #include <algorithm>
 #include <wtf/HashSet.h>
