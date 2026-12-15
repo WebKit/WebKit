@@ -48,6 +48,7 @@
 #include "DisplayCaptureSourceCocoa.h"
 #include "MockAudioCaptureUnit.h"
 #include "MockRealtimeVideoSourceCocoa.h"
+#include "MockScreenCaptureKit.h"
 #include "ScreenCaptureKitCaptureSource.h"
 #include "ScreenCaptureKitSharingSessionManager.h"
 #endif
@@ -484,6 +485,9 @@ void MockRealtimeMediaSourceCenter::triggerMockCaptureConfigurationChange(bool f
     if (forDisplay) {
         if (RefPtr capturer = MockRealtimeDisplaySourceFactory::singleton().latestCapturer())
             capturer->triggerMockCaptureConfigurationChange();
+#if HAVE(SCREEN_CAPTURE_KIT) && HAVE(WINDOW_CAPTURE)
+        resizeLatestMockSCContent();
+#endif
     }
 #elif USE(GSTREAMER)
     if (forMicrophone) {

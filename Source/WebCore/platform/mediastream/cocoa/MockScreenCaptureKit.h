@@ -40,6 +40,9 @@ class CaptureDevice;
 RetainPtr<SCContentFilter> createMockSCContentFilter(uint32_t windowID, const CaptureDevice&);
 RetainPtr<SCStream> createMockSCStream(SCContentFilter*, SCStreamConfiguration*);
 
+// Mimicks a capture window resize by resizing the content of the content filter of the latest mock stream.
+void resizeLatestMockSCContent();
+
 } // namespace WebCore
 
 #endif // HAVE(SCREEN_CAPTURE_KIT) && HAVE(WINDOW_CAPTURE)
