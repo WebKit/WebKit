@@ -89,7 +89,7 @@ public:
     bool insertedIntoTree(RenderObject& child);
     bool removedFromTree(RenderObject& child);
     bool updateTextContent(RenderText&, std::optional<size_t> offset, size_t oldLength);
-    bool rootStyleWillChange(const RenderBlockFlow&, const Style::ComputedStyle& newStyle);
+    bool rootStyleWillChange(const RenderBlockFlow&, const Style::ComputedStyle& newStyle, Style::Difference);
     bool styleWillChange(const RenderElement&, const Style::ComputedStyle& newStyle, Style::Difference);
     bool boxContentWillChange(const RenderBox&);
 

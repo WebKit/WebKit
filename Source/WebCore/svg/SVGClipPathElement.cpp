@@ -79,7 +79,7 @@ void SVGClipPathElement::svgAttributeChanged(const QualifiedName& attrName)
 
         if (document().settings().layerBasedSVGEngineEnabled()) {
             if (CheckedPtr renderer = this->renderer())
-                renderer->repaintClientsOfReferencedSVGResources();
+                renderer->repaintClientsOfEnclosingSVGResourceContainer();
             return;
         }
 
@@ -99,7 +99,7 @@ void SVGClipPathElement::childrenChanged(const ChildChange& change)
 
     if (document().settings().layerBasedSVGEngineEnabled()) {
         if (CheckedPtr renderer = this->renderer())
-            renderer->repaintClientsOfReferencedSVGResources();
+            renderer->repaintClientsOfEnclosingSVGResourceContainer();
         return;
     }
 

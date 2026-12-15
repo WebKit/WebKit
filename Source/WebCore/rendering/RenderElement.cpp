@@ -599,11 +599,14 @@ void RenderElement::initializeStyle()
     Style::loadPendingResources(protect(style()), protect(document()), protect(element()).get());
 
     StyleChangeInvalidation styleChangeInvalidation { *this, Style::DifferenceResult::NewStyle };
-    styleChangeInvalidation.invalidateBeforeChange(protect(style()));
     m_hasInitializedStyle = true;
     updateFromStyle();
     LayoutIntegration::BoxTreeUpdater::updateFirstLineStyleState(*this);
-    styleChangeInvalidation.invalidateAfterChange(nullptr);
+    // Not in the constructor: adding the client calls imageChanged() right away for a decoded image, and subclasses such as
+    // RenderVideo override it.
+    if (CheckedPtr image = dynamicDowncast<RenderImage>(*this))
+        image->initializeLoadedImage(protect(image->styleImage()));
+    styleChangeInvalidation.updateForInitialStyle();
 
     // We shouldn't have any text children that would need StyleChangeInvalidation::invalidateTextAfterChange() at this point.
     ASSERT(!childrenOfType<RenderText>(*this).first());
@@ -633,7 +636,7 @@ UniqueRef<Style::ComputedStyle> RenderElement::setStyle(UniqueRef<Style::Compute
 {
     // FIXME: Should change RenderView so it can use initializeStyle too.
     // If we do that, we can assert m_hasInitializedStyle unconditionally,
-    // and remove the check of m_hasInitializedStyle below too.
+    // and remove the checks of m_hasInitializedStyle below too.
     ASSERT(m_hasInitializedStyle || isRenderView());
     ASSERT(settings().shouldAllowUserInstalledFonts() || style->fontDescription().shouldAllowUserInstalledFonts() == AllowUserInstalledFonts::No);
 
@@ -652,7 +655,9 @@ UniqueRef<Style::ComputedStyle> RenderElement::setStyle(UniqueRef<Style::Compute
 
     auto didRepaint = repaintBeforeStyleChange(diff, protect(this->style()), style);
     StyleChangeInvalidation styleChangeInvalidation { *this, diff };
-    styleChangeInvalidation.invalidateBeforeChange(style);
+    // Like the difference above, this is skipped for RenderView, whose style is never initialized.
+    if (m_hasInitializedStyle)
+        styleChangeInvalidation.invalidateBeforeChange(style);
     auto oldStyle = mutableStyle().replace(WTF::move(style));
     updateFromStyle();
     bool detachedFromParent = !parent();
@@ -668,7 +673,7 @@ UniqueRef<Style::ComputedStyle> RenderElement::setStyle(UniqueRef<Style::Compute
 
     adjustFragmentedFlowStateOnContainingBlockChangeIfNeeded(oldStyle, protect(this->style()));
 
-    styleChangeInvalidation.invalidateAfterChange(oldStyle.ptr());
+    styleChangeInvalidation.invalidateAfterChange(oldStyle);
 
     if (hasTextChildren) {
         // The old style has the old inherited values of the text.
@@ -676,17 +681,14 @@ UniqueRef<Style::ComputedStyle> RenderElement::setStyle(UniqueRef<Style::Compute
         for (CheckedRef child : childrenOfType<RenderText>(*this)) {
             if (child->inheritsStyleFromDisplayContentsParent())
                 continue;
-            StyleChangeInvalidation::invalidateTextAfterChange(child, diff, &oldStyle);
+            StyleChangeInvalidation::invalidateTextAfterChange(child, diff, oldStyle);
             // Accessibility reads the non-inherited properties of text from the parent.
             if (cache)
                 cache->onStyleChange(child, diff, &oldStyle, protect(this->style()));
         }
     }
 
-    // FIXME: |this| might be destroyed here. This can currently happen for a RenderTextFragment when
-    // its first-letter block gets an update in StyleChangeInvalidation::invalidateTextAfterChange(). For RenderTextFragment(s),
-    // we will safely bail out with the detachedFromParent flag. We might want to broaden this condition
-    // in the future as we move renderer changes out of layout and into style changes.
+    // A renderer that is not in the tree has nothing to lay out or repaint yet.
     if (detachedFromParent)
         return oldStyle;
 
@@ -694,7 +696,8 @@ UniqueRef<Style::ComputedStyle> RenderElement::setStyle(UniqueRef<Style::Compute
     // check whether we should layout now, and decide if we need to repaint.
     auto updatedDiff = adjustStyleDifference(diff);
 
-    if (diff <= Style::DifferenceResult::LayoutOutOfFlowMovementOnly)
+    // StyleChangeInvalidation::invalidateAfterChange() already marked the renderer for the difference itself.
+    if (diff <= Style::DifferenceResult::LayoutOutOfFlowMovementOnly && updatedDiff != diff)
         setNeedsLayoutForStyleDifference(updatedDiff, &oldStyle);
 
     if (!didRepaint && (updatedDiff.result == Style::DifferenceResult::RepaintLayer || shouldRepaintForStyleDifference(updatedDiff))) {
@@ -709,7 +712,7 @@ UniqueRef<Style::ComputedStyle> RenderElement::setStyle(UniqueRef<Style::Compute
 void RenderElement::didAttachChild(RenderObject& child, RenderObject*)
 {
     if (CheckedPtr textRenderer = dynamicDowncast<RenderText>(child))
-        StyleChangeInvalidation::invalidateTextAfterChange(*textRenderer, Style::DifferenceResult::Equal, nullptr);
+        StyleChangeInvalidation::updateTextForInitialStyle(*textRenderer);
 
     // The following only applies to the legacy SVG engine -- LBSE always creates layers
     // independent of the position in the render tree, see comment in layerCreationAllowedForSubtree().
@@ -991,7 +994,7 @@ void RenderElement::insertedIntoTree()
         dirtyEnclosingLayerSVGChildrenIfNeeded();
 
     // The root and body backgrounds propagate to the canvas only once they are in the tree. For their style changes, see
-    // StyleChangeInvalidation::notifyViewOfRootOrBodyStyleChange().
+    // StyleChangeInvalidation::invalidateViewAfterChange().
     if (isDocumentElementRenderer() || isBody()) {
         CheckedRef view = this->view();
         Ref frameView = view->frameView();
@@ -1076,7 +1079,7 @@ void RenderElement::clearViewRegistrations()
     if (style->pageName().isCustomIdent())
         renderView->frameView().layoutContext().decrementRenderersWithNamedPage();
 
-    // Unlike the box registrations below, anchors include inline boxes, as in StyleChangeInvalidation::updateRegistrations().
+    // Unlike the box registrations below, anchors include inline boxes, as in StyleChangeInvalidation::updateViewRegistrations().
     if (CheckedPtr boxModelObject = dynamicDowncast<RenderBoxModelObject>(*this); boxModelObject && Style::AnchorPositionEvaluator::isAnchor(style))
         renderView->unregisterAnchor(*boxModelObject);
 
@@ -2226,8 +2229,8 @@ void RenderElement::adjustFragmentedFlowStateOnContainingBlockChangeIfNeeded(con
     if (fragmentedFlowState() == FragmentedFlowState::NotInsideFlow)
         return;
 
-    // Make sure we invalidate the containing block cache for flows when the contianing block context changes
-    // so that StyleChangeInvalidation::invalidateAfterChange() can safely use RenderBlock::locateEnclosingFragmentedFlow()
+    // Make sure we invalidate the containing block cache for flows when the containing block context changes, before
+    // StyleChangeInvalidation::invalidateAfterChange() runs.
     // FIXME: Share some code with RenderElement::canContain*.
     auto mayNotBeContainingBlockForDescendantsAnymore = oldStyle.position() != style().position()
         || oldStyle.hasTransformRelatedProperty() != style().hasTransformRelatedProperty()
@@ -2335,7 +2338,6 @@ void RenderElement::clearReferencedSVGResources()
     ensureRareData().referencedSVGResources = nullptr;
 }
 
-// This needs to run when the entire render tree has been constructed, so can't be called from styleDidChange.
 void RenderElement::updateReferencedSVGResources()
 {
     auto referencedElementIDs = ReferencedSVGResources::referencedSVGResourceIDs(protect(style()), protect(document()));
@@ -2362,7 +2364,7 @@ void RenderElement::repaintRendererOrClientsOfReferencedSVGResources() const
     enclosingResourceContainer->repaintAllClients();
 }
 
-void RenderElement::repaintClientsOfReferencedSVGResources()
+void RenderElement::repaintClientsOfEnclosingSVGResourceContainer()
 {
     if (!pageSettings().layerBasedSVGEngineEnabled)
         return;
@@ -2638,7 +2640,7 @@ void RenderElement::markRendererDirtyAfterTopLayerChange(RenderElement* renderer
     if (containingBlockBeforeStyleResolution == newContainingBlock.get())
         return;
 
-    // Let's carry out the same set of tasks we would normally do when containing block changes for out-of-flow content in StyleChangeInvalidation::invalidateBeforeChange().
+    // Let's carry out the same set of tasks we would normally do when containing block changes for out-of-flow content in StyleChangeInvalidation::invalidateAsContainingBlockBeforeChange().
     if (!renderBox->isOutOfFlowPositioned())
         return;
 

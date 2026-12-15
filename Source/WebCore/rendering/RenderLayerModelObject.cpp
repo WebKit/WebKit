@@ -754,7 +754,7 @@ void RenderLayerModelObject::updateTransformAndRepaintForSVGAfterAttributeChange
     // refresh its cached transform and repaint. setNeedsLayout() also defers the flush's position
     // update, which would otherwise run with the new transform but pre-relayout metrics.
     if (markSVGTextForRelayoutIfScaleChanged(previousTransform, currentTransform)) {
-        repaintClientsOfReferencedSVGResources();
+        repaintClientsOfEnclosingSVGResourceContainer();
         return;
     }
 
@@ -785,7 +785,7 @@ void RenderLayerModelObject::updateTransformAndRepaintForSVGAfterAttributeChange
 
     // Renderers inside <clipPath>/<mask>/<pattern>/etc. don't paint directly - a transform
     // change is only visible by repainting the resource's clients.
-    repaintClientsOfReferencedSVGResources();
+    repaintClientsOfEnclosingSVGResourceContainer();
 }
 
 bool RenderLayerModelObject::markSVGTextForRelayoutIfScaleChanged(const AffineTransform& previousTransform, const AffineTransform& currentTransform)

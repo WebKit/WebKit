@@ -360,8 +360,12 @@ void LineLayout::updateFormattingContextGeometries(LayoutUnit availableLogicalWi
     m_boxGeometryUpdater.setFormattingContextContentGeometry(m_inlineContentConstraints->horizontal().logicalWidth, { });
 }
 
-bool LineLayout::rootStyleWillChange(const RenderBlockFlow& root, const Style::ComputedStyle& newStyle)
+bool LineLayout::rootStyleWillChange(const RenderBlockFlow& root, const Style::ComputedStyle& newStyle, Style::Difference diff)
 {
+    // Line layout doesn't depend on what a change below a repaint affects.
+    if (diff < Style::DifferenceResult::Repaint)
+        return true;
+
     if (!m_inlineContent) {
         // Inline items built for intrinsic sizing are measured with the old style.
         if (Layout::InlineInvalidation::rootStyleChangeInvalidatesInlineItemsWithoutLines(m_lineDamage.get(), inlineItemsForInvalidation(), protect(root.layoutBox()), newStyle))
@@ -374,6 +378,10 @@ bool LineLayout::rootStyleWillChange(const RenderBlockFlow& root, const Style::C
 
 bool LineLayout::styleWillChange(const RenderElement& renderer, const Style::ComputedStyle& newStyle, Style::Difference diff)
 {
+    // Line layout doesn't depend on what a change below a repaint affects.
+    if (diff < Style::DifferenceResult::Repaint)
+        return true;
+
     if (!m_inlineContent) {
         if (Layout::InlineInvalidation::styleChangeInvalidatesInlineItemsWithoutLines(m_lineDamage.get(), inlineItemsForInvalidation(), protect(renderer.layoutBox()), newStyle))
             Layout::InlineInvalidation::inlineItemListWillChange(ensureLineDamage());

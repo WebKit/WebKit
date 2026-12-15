@@ -542,7 +542,7 @@ void RenderText::displayContentsParentStyleDidChange(const Style::ComputedStyle&
     repaint();
     if (diff == Style::DifferenceResult::Overflow)
         protect(parent())->setNeedsLayoutForOverflowChange();
-    StyleChangeInvalidation::invalidateTextAfterChange(*this, diff, &oldStyle);
+    StyleChangeInvalidation::invalidateTextAfterChange(*this, diff, oldStyle);
     // Accessibility reads the properties of display: contents text from its own style, see AccessibilityObject::style().
     if (CheckedPtr cache = document().existingAXObjectCache())
         cache->onStyleChange(*this, diff, &oldStyle, protect(style()));

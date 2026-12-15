@@ -108,7 +108,7 @@ void CSSSVGResourceElementClient::resourceChanged(SVGElement& element)
     if (m_clientRenderer->needsLayout())
         return;
 
-    m_clientRenderer->repaintClientsOfReferencedSVGResources();
+    m_clientRenderer->repaintClientsOfEnclosingSVGResourceContainer();
 
     CheckedPtr clientLayerModelObject = dynamicDowncast<RenderLayerModelObject>(m_clientRenderer);
 

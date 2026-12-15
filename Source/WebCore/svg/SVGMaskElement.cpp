@@ -116,7 +116,7 @@ void SVGMaskElement::svgAttributeChanged(const QualifiedName& attrName)
     if (PropertyRegistry::isKnownAttribute(attrName)) {
         if (document().settings().layerBasedSVGEngineEnabled()) {
             if (CheckedPtr maskRenderer = dynamicDowncast<RenderSVGResourceMasker>(renderer())) {
-                maskRenderer->repaintClientsOfReferencedSVGResources();
+                maskRenderer->repaintClientsOfEnclosingSVGResourceContainer();
                 return;
             }
         }
@@ -137,7 +137,7 @@ void SVGMaskElement::childrenChanged(const ChildChange& change)
 
     if (document().settings().layerBasedSVGEngineEnabled()) {
         if (CheckedPtr maskRenderer = dynamicDowncast<RenderSVGResourceMasker>(renderer())) {
-            maskRenderer->repaintClientsOfReferencedSVGResources();
+            maskRenderer->repaintClientsOfEnclosingSVGResourceContainer();
         }
     }
 

@@ -311,17 +311,15 @@ NODELETE static bool hasEquivalentGridPositioningStyle(const Style::ComputedStyl
         && (oldStyle.gridTemplateRows().subgrid == style.gridTemplateRows().subgrid || style.gridTemplateRows().orderedNamedLines.map.isEmpty());
 }
 
-void RenderBox::updateGridPositionAfterStyleChange(const Style::ComputedStyle& style, const Style::ComputedStyle* oldStyle)
+void RenderBox::updateGridPositionAfterStyleChange(const Style::ComputedStyle& style, const Style::ComputedStyle& oldStyle)
 {
-    if (!oldStyle)
-        return;
     CheckedPtr parentGrid = dynamicDowncast<RenderGrid>(parent());
     if (!parentGrid)
         return;
 
     // Positioned items don't participate on the layout of the grid,
     // so we don't need to mark the grid as dirty if they change positions.
-    if ((oldStyle->hasOutOfFlowPosition() && style.hasOutOfFlowPosition()) || hasEquivalentGridPositioningStyle(style, *oldStyle))
+    if ((oldStyle.hasOutOfFlowPosition() && style.hasOutOfFlowPosition()) || hasEquivalentGridPositioningStyle(style, oldStyle))
         return;
 
     // It should be possible to not dirty the grid in some cases (like moving an

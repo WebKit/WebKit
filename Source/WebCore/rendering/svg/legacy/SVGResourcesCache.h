@@ -60,7 +60,7 @@ public:
     // Called from all SVG renderers layout() methods.
     static void clientLayoutChanged(RenderElement&);
 
-    // Called from StyleChangeInvalidation::invalidateSVGResources().
+    // Called from StyleChangeInvalidation::updateReferencedResourcesAfterChange().
     static void clientStyleChanged(RenderElement&, Style::Difference, const Style::ComputedStyle* oldStyle, const Style::ComputedStyle& newStyle);
 
     // Called from LegacyRenderSVGResourceContainer::willBeDestroyed().

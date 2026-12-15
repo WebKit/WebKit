@@ -119,7 +119,7 @@ public:
     Style::ComputedStyle& mutableStyle() LIFETIME_BOUND { return Layout::ElementBox::mutableStyle(); }
 
     void initializeStyle();
-    // Undoes StyleChangeInvalidation::updateRegistrations() right before the renderer is destroyed, see RenderObject::destroy().
+    // Undoes StyleChangeInvalidation::updateViewRegistrations() right before the renderer is destroyed, see RenderObject::destroy().
     void clearViewRegistrations();
 
     // Calling with minimalStyleDifference > Style::DifferenceResult::Equal indicates that
@@ -217,7 +217,7 @@ public:
     bool repaintAfterLayoutIfNeeded(SingleThreadWeakPtr<const RenderLayerModelObject>&& repaintContainer, RequiresFullRepaint, const RepaintRects& oldRects, const RepaintRects& newRects);
 
     void updateReferencedSVGResources();
-    void repaintClientsOfReferencedSVGResources();
+    void repaintClientsOfEnclosingSVGResourceContainer();
     void repaintRendererOrClientsOfReferencedSVGResources() const;
     void repaintOldAndNewPositionsForSVGRenderer() const;
 

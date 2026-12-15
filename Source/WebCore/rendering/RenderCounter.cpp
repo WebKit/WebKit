@@ -532,6 +532,14 @@ void RenderCounter::destroyCounterNode(RenderElement& owner, const AtomString& i
     // will be called.
 }
 
+void RenderCounter::rendererStyleChanged(RenderElement& renderer, const Style::ComputedStyle& oldStyle, const Style::ComputedStyle& newStyle)
+{
+    if (oldStyle.usedCounterDirectives().map.isEmpty() && newStyle.usedCounterDirectives().map.isEmpty())
+        return;
+
+    rendererStyleChangedSlowCase(renderer, &oldStyle, newStyle);
+}
+
 void RenderCounter::rendererStyleChangedSlowCase(RenderElement& renderer, const Style::ComputedStyle* oldStyle, const Style::ComputedStyle& newStyle)
 {
     RefPtr element = renderer.generatingElement();

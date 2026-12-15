@@ -26,7 +26,6 @@
 #pragma once
 
 #include "StyleDifference.h"
-#include <wtf/CheckedPtr.h>
 #include <wtf/CheckedRef.h>
 
 namespace WebCore {
@@ -37,79 +36,108 @@ class RenderText;
 namespace Style {
 class ComputedStyle;
 class Image;
-struct ShapeOutside;
 }
 
 class StyleChangeInvalidation {
 public:
     StyleChangeInvalidation(RenderElement&, Style::Difference);
 
-    void invalidateBeforeChange(const Style::ComputedStyle& newStyle);
-    void invalidateAfterChange(const Style::ComputedStyle* oldStyle);
+    void updateForInitialStyle();
 
-    static void invalidateTextAfterChange(RenderText&, Style::Difference, const Style::ComputedStyle* oldStyle);
+    void invalidateBeforeChange(const Style::ComputedStyle& newStyle);
+    void invalidateAfterChange(const Style::ComputedStyle& oldStyle);
+
+    static void updateTextForInitialStyle(RenderText&);
+    static void invalidateTextAfterChange(RenderText&, Style::Difference, const Style::ComputedStyle& oldStyle);
 
 private:
-    void invalidateCanvasBackground(const Style::ComputedStyle& newStyle);
-    void invalidateLineLayout(const Style::ComputedStyle& newStyle);
+    void invalidateAsOutOfFlowOrFloatingBoxBeforeChange(const Style::ComputedStyle& oldStyle, const Style::ComputedStyle& newStyle);
+    void invalidateAsFlexItemBeforeChange(const Style::ComputedStyle& oldStyle, const Style::ComputedStyle& newStyle);
+    void invalidateAsInlineLevelBoxBeforeChange(const Style::ComputedStyle& newStyle);
+    void invalidateAsBlockLevelBoxBeforeChange(const Style::ComputedStyle& newStyle);
+    void notifyLineLayout(const Style::ComputedStyle& newStyle);
+    void invalidateAsInlineFormattingContextRootBeforeChange(const Style::ComputedStyle& newStyle);
     void invalidateContainingBlockForPositionChange(const Style::ComputedStyle& oldStyle, const Style::ComputedStyle& newStyle);
-    void invalidateOutOfFlowDescendants(const Style::ComputedStyle& oldStyle, const Style::ComputedStyle& newStyle);
-    void clearClipRects(const Style::ComputedStyle& oldStyle, const Style::ComputedStyle& newStyle);
-    void dirtyVisibleContentStatus(const Style::ComputedStyle& oldStyle, const Style::ComputedStyle& newStyle);
-    void invalidateEventRegion(const Style::ComputedStyle& oldStyle, const Style::ComputedStyle& newStyle);
+    void invalidateAsContainingBlockBeforeChange(const Style::ComputedStyle& oldStyle, const Style::ComputedStyle& newStyle);
+    void invalidateLayersBeforeChange(const Style::ComputedStyle& oldStyle, const Style::ComputedStyle& newStyle);
     void invalidateEnclosingFragmentedFlowInfo(const Style::ComputedStyle& oldStyle, const Style::ComputedStyle& newStyle);
 
-    void updateRenderer(const Style::ComputedStyle* oldStyle);
-    void updateChildren(const Style::ComputedStyle* oldStyle);
-    void invalidateDependents(const Style::ComputedStyle* oldStyle);
+    void invalidateEnclosingScrollContainerAfterChange(const Style::ComputedStyle& oldStyle);
+    void invalidateCountersAndQuotesAfterChange(const Style::ComputedStyle& oldStyle);
+    void invalidateViewAfterChange(const Style::ComputedStyle& oldStyle);
+    void updateReferencedResourcesAfterChange(const Style::ComputedStyle& oldStyle);
+    void notifyObserversAfterChange(const Style::ComputedStyle& oldStyle);
+    void invalidateNaturalSize(const Style::ComputedStyle& oldStyle, bool objectViewBoxChanged);
 
-    void initializeLoadedImage(const Style::ComputedStyle* oldStyle);
-    void invalidateLayoutForStyleDifference(const Style::ComputedStyle* oldStyle);
-    void updateLayer(const Style::ComputedStyle* oldStyle);
-    void updateOutlineAuto(const Style::ComputedStyle* oldStyle);
-    void removePercentHeightDescendantAndMarkStaticPosition(const Style::ComputedStyle* oldStyle);
-    void invalidateSVGCachedGeometry(const Style::ComputedStyle* oldStyle);
-    void updateControlPart();
+    void updateLayerForInitialStyle();
+    void invalidateLayersAfterChange(const Style::ComputedStyle& oldStyle);
+    void updateOutlineAutoAfterChange(const Style::ComputedStyle& oldStyle);
+    void removePercentHeightDescendantAndMarkStaticPositionAfterChange(const Style::ComputedStyle& oldStyle);
+    void invalidateAsSVGRendererAfterChange(const Style::ComputedStyle& oldStyle);
+    void invalidateCachedSVGTransformOrigin(const Style::ComputedStyle& oldStyle);
+    void markLegacySVGGeometryForLayout(const Style::ComputedStyle& oldStyle);
+    void updateLegacySVGRootBoxDecorations();
+    void markSVGShapeForUpdate();
+    void repaintForSVGVisualOverflowChange(const Style::ComputedStyle& oldStyle);
+    void invalidateNativeAppearance();
 #if ENABLE(SMART_IMAGE_RESIZER)
     void invalidateSmartImageResizer(const Style::ComputedStyle* oldStyle);
 #endif
     void updateShapeOutside(const Style::ComputedStyle* oldStyle);
 #if ENABLE(SPATIAL_PORTAL)
-    void updateSpatialPortal(const Style::ComputedStyle* oldStyle);
+    void scheduleSpatialPortalAnchorUpdate(const Style::ComputedStyle& oldStyle);
+    void notifySpatialPortal(const Style::ComputedStyle* oldStyle);
 #endif
-    void updateImageAltTextSize();
     void updateTableLayout(const Style::ComputedStyle* oldStyle);
     void updateMenuListOptionsWidth(const Style::ComputedStyle* oldStyle);
     void updateListBoxOptionsWidth(const Style::ComputedStyle* oldStyle);
-    void updateViewForWritingModeChange(const Style::ComputedStyle* oldStyle);
+    void invalidateAsInitialContainingBlockAfterChange(const Style::ComputedStyle& oldStyle);
+
+    void invalidateFormControlInnerContentAfterChange(const Style::ComputedStyle& oldStyle);
+    void updateTextControlInnerElements();
+    void restyleAnonymousChildrenAfterChange(const Style::ComputedStyle& oldStyle);
+
+    void invalidateEnclosingScrollSnapContainer(const Style::ComputedStyle& oldStyle);
+    void invalidateReplacedContentAfterChange(const Style::ComputedStyle& oldStyle);
+    void invalidateNaturalSizeForZoomChange(const Style::ComputedStyle* oldStyle);
 #if ENABLE(MATHML)
-    void invalidateMathMLGlyphs(const Style::ComputedStyle* oldStyle);
+    void invalidateMathMLContent(const Style::ComputedStyle* oldStyle);
 #endif
-
-    void invalidateTextControlInnerRenderers();
-    void restyleAnonymousChildren(const Style::ComputedStyle* oldStyle);
-
-    void invalidateLayout(const Style::ComputedStyle* oldStyle);
-    void updateRegistrations(const Style::ComputedStyle* oldStyle);
-    void invalidateSVGResources(const Style::ComputedStyle* oldStyle);
-    void updateScrollbars(const Style::ComputedStyle* oldStyle);
-    void notifyViewOfRootOrBodyStyleChange(const Style::ComputedStyle* oldStyle);
-    void updateWidget(const Style::ComputedStyle* oldStyle);
+    void invalidateAsOutOfFlowOrFloatingBoxAfterChange(const Style::ComputedStyle& oldStyle);
+    void invalidateAsFlexItemAfterChange(const Style::ComputedStyle& oldStyle);
+    void invalidateAsGridItemAfterChange(const Style::ComputedStyle& oldStyle);
+    void invalidateAsTablePartAfterChange(const Style::ComputedStyle& oldStyle);
+    void invalidateAsBlockLevelBoxAfterChange(const Style::ComputedStyle& oldStyle);
+    void invalidateAsContainingBlockAfterChange(const Style::ComputedStyle& oldStyle);
+    void invalidateAsInlineFormattingContextRootAfterChange();
+    void invalidateAsFlexFormattingContextRootAfterChange(const Style::ComputedStyle& oldStyle);
+    void invalidateAsTableFormattingContextRootAfterChange(const Style::ComputedStyle& oldStyle);
+    void invalidateFloatsIfFloatPropagationWasLost(const Style::ComputedStyle& oldStyle);
+    void invalidateAsGridFormattingContextRootAfterChange(const Style::ComputedStyle& oldStyle);
+    void markTableCellsForCollapsedBorderChange(const Style::ComputedStyle& oldStyle);
+    void invalidateAsListItemAfterChange(const Style::ComputedStyle& oldStyle);
+    void updateContentVisibilityDocumentState(const Style::ComputedStyle* oldStyle);
+    void updateViewRegistrations(const Style::ComputedStyle* oldStyle);
+    void invalidateSVGResourceDependents(const Style::ComputedStyle* oldStyle);
+    void invalidateAsScrollContainerAfterChange(const Style::ComputedStyle& oldStyle);
+    void invalidateAsScrollbarPartAfterChange();
+    void updateWidget(const Style::ComputedStyle& oldStyle);
     void notifyElement(const Style::ComputedStyle* oldStyle);
-    void invalidateQuotesAndCounters(const Style::ComputedStyle* oldStyle);
-    void invalidateScrollAnchoring(const Style::ComputedStyle* oldStyle);
-    void invalidateAncestorBackgroundObscuration();
-    void notifyAccessibilityOfInertOrVisibilityChange(const Style::ComputedStyle* oldStyle);
+    void notifyFilterPrimitiveElement(const Style::ComputedStyle& oldStyle);
+    void invalidateScrollAnchoring(const Style::ComputedStyle& oldStyle);
+    void invalidateAncestorBackgroundObscurationAfterChange();
+    void notifyAccessibilityOfInertOrVisibilityChange(const Style::ComputedStyle& oldStyle);
     void notifyTextManipulationController();
+#if ENABLE(IOS_TOUCH_EVENTS) || PLATFORM(IOS_FAMILY)
     void invalidateRenderingDependentRegions(const Style::ComputedStyle* oldStyle);
+#endif
 #if !PLATFORM(IOS_FAMILY)
-    void scheduleCursorUpdate(const Style::ComputedStyle* oldStyle);
+    void scheduleCursorUpdate(const Style::ComputedStyle& oldStyle);
 #endif
     void updateImageClients(const Style::ComputedStyle* oldStyle);
 
     template<typename FillLayers> void updateFillImages(const FillLayers* oldLayers, const FillLayers* newLayers);
     void updateImage(Style::Image* oldImage, Style::Image* newImage);
-    void updateShapeImage(const Style::ShapeOutside* oldShapeValue, const Style::ShapeOutside* newShapeValue);
 
     const CheckedRef<RenderElement> m_renderer;
     const Style::Difference m_diff;

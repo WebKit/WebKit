@@ -308,7 +308,7 @@ void RenderSVGImage::imageChanged(const Style::Image& image, const IntRect* rect
     if (renderTreeBeingDestroyed() || !parent())
         return;
 
-    repaintClientsOfReferencedSVGResources();
+    repaintClientsOfEnclosingSVGResourceContainer();
 
     if (hasVisibleBoxDecorations() || hasMask() || hasShapeOutside())
         RenderSVGModelObject::imageChanged(image, rect);
