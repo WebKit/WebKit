@@ -1216,13 +1216,32 @@ bool InputType::hasTouchEventHandler() const
 #if ENABLE(IOS_TOUCH_EVENTS)
     if (isSwitch()) {
         ASSERT(element());
-        return !protect(element())->isDisabledFormControl();
+        Ref element = *this->element();
+#if ENABLE(CONTROL_TRACKING_REGIONS)
+        if (element->document().settings().controlTouchTrackingEnabled())
+            return false;
+#endif
+        return !element->isDisabledFormControl();
     }
 #else
     if (isRangeControl())
         return true;
 #endif
     return false;
+}
+#endif
+
+#if ENABLE(CONTROL_TRACKING_REGIONS)
+void InputType::controlTrackingDidBegin(LayoutPoint)
+{
+}
+
+void InputType::controlTrackingDidUpdate(LayoutPoint)
+{
+}
+
+void InputType::controlTrackingDidEnd(LayoutPoint, ControlTrackingCommitted)
+{
 }
 #endif
 

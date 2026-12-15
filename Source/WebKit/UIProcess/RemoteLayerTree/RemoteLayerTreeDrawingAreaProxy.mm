@@ -435,6 +435,15 @@ void RemoteLayerTreeDrawingAreaProxy::commitLayerTree(IPC::Connection& connectio
         if (auto& textIndicator = transaction.first->findControllerTextIndicator(); textIndicator && textIndicator->rootContentsLayerID)
             MESSAGE_CHECK_BASE(textIndicator->rootContentsLayerID->processIdentifier() == WebProcessProxy::fromConnection(connection)->coreProcessIdentifier(), connection);
 #endif
+#if ENABLE(CONTROL_TRACKING_REGIONS)
+        auto processIdentifier = WebProcessProxy::fromConnection(connection)->coreProcessIdentifier();
+        for (auto& [layerID, properties] : transaction.first->changedLayerProperties()) {
+            if (!properties->changedProperties.contains(LayerChange::EventRegionChanged))
+                continue;
+            for (auto& controlTrackingRegion : properties->eventRegion.controlTrackingRegions())
+                MESSAGE_CHECK_BASE(layerID.processIdentifier() == processIdentifier && controlTrackingRegion.target.processIdentifier == processIdentifier, connection);
+        }
+#endif
     }
 
     // The `sendRights` vector must have __block scope to be captured by

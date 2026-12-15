@@ -71,6 +71,14 @@ private:
 #if ENABLE(IOS_TOUCH_EVENTS)
     void handleTouchEvent(TouchEvent&) final;
 #endif
+#if ENABLE(CONTROL_TRACKING_REGIONS)
+    NODELETE bool contributesControlTrackingRegion() const final;
+    void controlTrackingDidTap() final;
+    void controlTrackingDidBegin(LayoutPoint) final;
+    void controlTrackingDidUpdate(LayoutPoint) final;
+    void controlTrackingDidEnd(LayoutPoint, ControlTrackingCommitted) final;
+    void detach() final;
+#endif
     void willDispatchClick(InputElementClickState&) final;
     void didDispatchClick(Event&, const InputElementClickState&) final;
     bool matchesIndeterminatePseudoClass() const final;

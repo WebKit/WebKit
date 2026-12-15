@@ -52,6 +52,10 @@
 #include "TouchEvent.h"
 #endif
 
+#if ENABLE(CONTROL_TRACKING_REGIONS)
+#include "EventRegion.h"
+#endif
+
 namespace WebCore {
 
 WTF_MAKE_TZONE_ALLOCATED_IMPL(CheckboxSwitch);
@@ -204,6 +208,50 @@ bool CheckboxSwitch::handleTouchEvent(TouchEvent& event)
         return true;
     }
     return false;
+}
+#endif
+
+#if ENABLE(CONTROL_TRACKING_REGIONS)
+void CheckboxSwitch::controlTrackingDidBegin(LayoutPoint absoluteLocation)
+{
+    ASSERT(element());
+    Ref element = *this->element();
+    if (element->isDisabledFormControl() || !element->renderer())
+        return;
+
+    startSwitchPointerTracking(absoluteLocation);
+    setIsSwitchHeld(true);
+}
+
+void CheckboxSwitch::controlTrackingDidUpdate(LayoutPoint absoluteLocation)
+{
+    if (!isSwitchPointerTracking())
+        return;
+
+    ASSERT(element());
+    if (!element()->renderer()) {
+        stopSwitchPointerTracking();
+        return;
+    }
+
+    updateIsSwitchVisuallyOnFromAbsoluteLocation(absoluteLocation);
+}
+
+ShouldDispatchClick CheckboxSwitch::controlTrackingDidEnd(LayoutPoint absoluteLocation, ControlTrackingCommitted committed)
+{
+    ASSERT(element());
+    Ref element = *this->element();
+    if (std::exchange(m_isSwitchHeld, false))
+        performSwitchAnimation(SwitchAnimationType::Held);
+
+    bool thumbReachedOtherEnd = isSwitchPointerTracking() && m_hasSwitchVisuallyOnChanged;
+    if (committed == ControlTrackingCommitted::Yes && !hasSwitchThumbReturned() && (thumbReachedOtherEnd || switchContainsAbsoluteLocation(element, absoluteLocation)))
+        return ShouldDispatchClick::Yes;
+
+    stopSwitchPointerTracking();
+    if (CheckedPtr renderer = element->renderer())
+        renderer->repaint();
+    return ShouldDispatchClick::No;
 }
 #endif
 

@@ -233,6 +233,7 @@ enum class IPAddressSpace : uint8_t;
 enum class BoxSide : uint8_t;
 enum class BrowsingContextGroupSwitchDecision : uint8_t;
 enum class CaretAnimatorType : uint8_t;
+enum class ControlTrackingCommitted : bool;
 enum class CreateNewGroupForHighlight : bool;
 enum class DOMPasteAccessCategory : uint8_t;
 enum class DOMPasteAccessResponse : uint8_t;
@@ -338,6 +339,7 @@ struct ContactInfo;
 struct ContactsRequestData;
 struct ContentRuleListMatchedRule;
 struct ContentRuleListResults;
+struct ControlTrackingTarget;
 struct CryptoKeyData;
 struct DataDetectorElementInfo;
 struct DataListSuggestionInformation;
@@ -1491,6 +1493,13 @@ public:
     void didConcludeDrop();
 #endif
 #endif // PLATFORM(IOS_FAMILY)
+
+#if ENABLE(CONTROL_TRACKING_REGIONS)
+    void controlTrackingDidTap(const WebCore::ControlTrackingTarget&);
+    void controlTrackingDidBegin(const WebCore::ControlTrackingTarget&, WebCore::IntPoint);
+    void controlTrackingDidUpdate(const WebCore::ControlTrackingTarget&, WebCore::IntPoint);
+    void controlTrackingDidEnd(const WebCore::ControlTrackingTarget&, WebCore::IntPoint, WebCore::ControlTrackingCommitted);
+#endif
 
 #if ENABLE(MODEL_PROCESS)
     void requestInteractiveModelElementAtPoint(WebCore::IntPoint);

@@ -1,0 +1,25 @@
+
+A slow touch event listener should not change whether a touch on a switch clicks it.
+
+On success, you will see a series of "PASS" messages, followed by "TEST COMPLETE".
+
+
+A slow touchend listener, then a tap:
+PASS input.checked is true
+PASS clicks is 1
+A slow touchend listener, then a hold and a release:
+PASS input.checked is true
+PASS clicks is 1
+A slow touchstart listener, then a tap:
+PASS input.checked is true
+PASS clicks is 1
+A slow touchstart listener and a canceled touchend, then a tap:
+PASS input.checked is false
+PASS clicks is 0
+A slow touchstart listener and a canceled touchend, then a hold and a release:
+PASS input.checked is false
+PASS clicks is 0
+PASS successfullyParsed is true
+
+TEST COMPLETE
+

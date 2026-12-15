@@ -1,0 +1,81 @@
+<!doctype html>
+<html>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script src="../../../../resources/js-test.js"></script>
+<script src="../../../../resources/ui-helper.js"></script>
+<script src="resources/switch-touch.js"></script>
+<p><input type=checkbox switch id=input></p>
+<div id="console"></div>
+<script>
+description("A slow touch event listener should not change whether a touch on a switch clicks it.");
+jsTestIsAsync = true;
+
+const input = document.getElementById("input");
+let clicks = 0;
+input.addEventListener("click", () => ++clicks);
+
+function busyWait(milliseconds)
+{
+    const end = performance.now() + milliseconds;
+    while (performance.now() < end) { }
+}
+
+const listeners = {
+    slowTouchStart: ["touchstart", () => busyWait(300)],
+    slowTouchEnd: ["touchend", () => busyWait(300)],
+    cancelTouchEnd: ["touchend", event => event.preventDefault()],
+};
+
+async function reset(...names)
+{
+    input.checked = false;
+    for (const [type, listener] of Object.values(listeners))
+        document.removeEventListener(type, listener);
+    for (const name of names)
+        document.addEventListener(...listeners[name], { passive: false });
+    await UIHelper.ensurePresentationUpdate();
+    await UIHelper.ensurePresentationUpdate();
+    clicks = 0;
+}
+
+(async () => {
+    if (!UIHelper.isIOSFamily()) {
+        testPassed("Not applicable outside iOS.");
+        finishJSTest();
+        return;
+    }
+
+    debug("A slow touchend listener, then a tap:");
+    await reset("slowTouchEnd");
+    await touch(input, [{ wait: 0.05 }]);
+    shouldBeTrue("input.checked");
+    shouldBe("clicks", "1");
+
+    debug("A slow touchend listener, then a hold and a release:");
+    await reset("slowTouchEnd");
+    await touch(input, [{ wait: 0.3 }]);
+    shouldBeTrue("input.checked");
+    shouldBe("clicks", "1");
+
+    debug("A slow touchstart listener, then a tap:");
+    await reset("slowTouchStart");
+    await touch(input, [{ wait: 0.05 }]);
+    shouldBeTrue("input.checked");
+    shouldBe("clicks", "1");
+
+    debug("A slow touchstart listener and a canceled touchend, then a tap:");
+    await reset("slowTouchStart", "cancelTouchEnd");
+    await touch(input, [{ wait: 0.05 }]);
+    shouldBeFalse("input.checked");
+    shouldBe("clicks", "0");
+
+    debug("A slow touchstart listener and a canceled touchend, then a hold and a release:");
+    await reset("slowTouchStart", "cancelTouchEnd");
+    await touch(input, [{ wait: 0.3 }]);
+    shouldBeFalse("input.checked");
+    shouldBe("clicks", "0");
+
+    finishJSTest();
+})();
+</script>
+</html>

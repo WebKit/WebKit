@@ -56,6 +56,7 @@ class HTMLElement;
 class HTMLFormElement;
 class Icon;
 class KeyboardEvent;
+class LayoutPoint;
 class MouseEvent;
 class Node;
 class StepRange;
@@ -65,6 +66,7 @@ class TouchEvent;
 struct InputElementClickState;
 
 enum class AnyStepHandling : bool;
+enum class ControlTrackingCommitted : bool;
 enum class RangeLimitations : bool;
 enum class StepDirection : bool { Up, Down };
 enum class DateComponentsType : uint8_t;
@@ -219,6 +221,14 @@ public:
 
 #if ENABLE(TOUCH_EVENTS)
     bool hasTouchEventHandler() const;
+#endif
+
+#if ENABLE(CONTROL_TRACKING_REGIONS)
+    NODELETE virtual bool contributesControlTrackingRegion() const { return false; }
+    virtual void controlTrackingDidTap() { }
+    virtual void controlTrackingDidBegin(LayoutPoint);
+    virtual void controlTrackingDidUpdate(LayoutPoint);
+    virtual void controlTrackingDidEnd(LayoutPoint, ControlTrackingCommitted);
 #endif
 
     // Form value functions.

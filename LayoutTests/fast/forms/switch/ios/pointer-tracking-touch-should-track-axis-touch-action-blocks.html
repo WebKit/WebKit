@@ -1,0 +1,60 @@
+<!doctype html>
+<html>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script src="../../../../resources/js-test.js"></script>
+<script src="../../../../resources/ui-helper.js"></script>
+<script src="resources/switch-touch.js"></script>
+<p style="margin-top: 100px"><input type=checkbox switch id=input></p>
+<div id="console"></div>
+<div style="height: 300vh"></div>
+<script>
+description("A touch on a switch that moves along an axis that touch-action keeps from scrolling should drag the switch.");
+jsTestIsAsync = true;
+
+const input = document.getElementById("input");
+let clicks = 0;
+input.addEventListener("click", () => ++clicks);
+
+async function reset(touchAction)
+{
+    scrollTo(0, 0);
+    input.checked = false;
+    input.style.touchAction = touchAction;
+    await settle();
+    clicks = 0;
+}
+
+(async () => {
+    if (!UIHelper.isIOSFamily()) {
+        testPassed("Not applicable outside iOS.");
+        finishJSTest();
+        return;
+    }
+
+    const dragUpThenSideways = [{ move: [0, -40] }, { move: [2 * input.offsetWidth, -40] }];
+
+    debug("touch-action: none, then a drag up and sideways:");
+    await reset("none");
+    await touch(input, dragUpThenSideways);
+    shouldBeTrue("input.checked");
+    shouldBe("clicks", "1");
+    shouldBe("Math.round(scrollY)", "0");
+
+    debug("touch-action: pan-x, then a drag up and sideways:");
+    await reset("pan-x");
+    await touch(input, dragUpThenSideways);
+    shouldBeTrue("input.checked");
+    shouldBe("clicks", "1");
+    shouldBe("Math.round(scrollY)", "0");
+
+    debug("touch-action: pan-y, then a drag up and sideways:");
+    await reset("pan-y");
+    await touch(input, dragUpThenSideways);
+    shouldBeFalse("input.checked");
+    shouldBe("clicks", "0");
+    shouldBeTrue("scrollY > 0");
+
+    finishJSTest();
+})();
+</script>
+</html>
