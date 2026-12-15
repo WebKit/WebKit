@@ -1309,7 +1309,11 @@ def align_unchanged_cached_dependency_mtimes(
 
         if changed_inputs:
             changed += 1
-            unsafe_inputs.update(all_inputs)
+            # Keep only the inputs that actually changed or could not be
+            # verified newer. Other shared dependencies have already passed
+            # their own Git and content-hash checks, so a changed object must
+            # not prevent those unchanged inputs from being aligned for the
+            # remaining reusable objects.
             unsafe_inputs.update(changed_inputs)
             continue
 
