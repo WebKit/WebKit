@@ -4297,6 +4297,29 @@ Vector<AXStitchGroup> AccessibilityNodeObject::stitchGroups() const
             appendToCurrentGroup(object->objectID());
     }
 
+    Vector<Ref<Node>> outOfFlowNodes;
+    for (CheckedPtr<const RenderObject> descendant = renderBlockFlow->firstChild(); descendant;) {
+        if (descendant->isOutOfFlowPositioned()) {
+            if (RefPtr node = descendant->node())
+                outOfFlowNodes.append(node.releaseNonNull());
+            descendant = descendant->nextInPreOrderAfterChildren(renderBlockFlow.get());
+        } else if (descendant->isInlineBox())
+            descendant = descendant->nextInPreOrder(renderBlockFlow.get());
+        else
+            descendant = descendant->nextInPreOrderAfterChildren(renderBlockFlow.get());
+    }
+    auto isSeparatedByOutOfFlowContent = [&](const RenderObject& renderer) {
+        if (outOfFlowNodes.isEmpty() || !context.lastRenderer)
+            return false;
+        RefPtr previousNode = context.lastRenderer->node();
+        RefPtr node = renderer.node();
+        if (!previousNode || !node)
+            return false;
+        return std::ranges::any_of(outOfFlowNodes, [&](auto& outOfFlowNode) {
+            return is_lt(treeOrder<ComposedTree>(*previousNode, outOfFlowNode)) && is_lt(treeOrder<ComposedTree>(outOfFlowNode, *node));
+        });
+    };
+
     for (auto lineBox = inlineLayout->firstLineBox(); lineBox; lineBox.traverseNext()) {
         for (auto box = lineBox->logicalLeftmostLeafBox(); box; box.traverseLogicalRightwardOnLine()) {
             auto updateLastRenderer = makeScopeExit([&] {
@@ -4323,6 +4346,8 @@ Vector<AXStitchGroup> AccessibilityNodeObject::stitchGroups() const
                 AXID axID = object->objectID();
 
                 auto action = stitchActionFor(renderer, *object, context);
+                if (action == StitchAction::Continue && isSeparatedByOutOfFlowContent(renderer))
+                    action = StitchAction::BreakAndAdd;
                 if (action != StitchAction::Continue) {
                     finalizeCurrentGroup();
                     if (action == StitchAction::BreakAndSkip)

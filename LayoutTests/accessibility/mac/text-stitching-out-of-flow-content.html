@@ -1,0 +1,46 @@
+<!DOCTYPE HTML><!-- webkit-test-runner [ AccessibilityTextStitchingEnabled=true ] -->
+<html>
+<head>
+<script src="../../resources/accessibility-helper.js"></script>
+<script src="../../resources/js-test.js"></script>
+<style>
+.visually-hidden {
+    border: 0;
+    clip: rect(0 0 0 0);
+    clip-path: inset(50%);
+    height: 1px;
+    margin: -1px;
+    overflow: hidden;
+    padding: 0;
+    position: absolute;
+    width: 1px;
+    white-space: nowrap;
+}
+</style>
+</head>
+<body>
+
+<p id="paragraph">Visible start <span class="visually-hidden">hidden middle</span> visible end.</p>
+<h2 id="heading">Price <span class="visually-hidden">was</span> $10</h2>
+<p id="positioned">Before <span style="position: absolute; left: 0; top: 0">positioned</span> after.</p>
+<p id="inline">Before <span>inline</span> after.</p>
+
+<script>
+let output = "This test ensures text is not stitched across out-of-flow content, so text is exposed in DOM order.\n\n";
+
+function childTexts(id) {
+    let texts = [];
+    const element = accessibilityController.accessibleElementById(id);
+    for (let i = 0; i < element.childrenCount; i++)
+        texts.push(`'${platformStaticTextValue(element.childAtIndex(i))}'`);
+    return texts.join(", ");
+}
+
+if (window.accessibilityController) {
+    for (const id of ["paragraph", "heading", "positioned", "inline"])
+        output += `${id}: ${childTexts(id)}\n`;
+    debug(output);
+}
+</script>
+</body>
+</html>

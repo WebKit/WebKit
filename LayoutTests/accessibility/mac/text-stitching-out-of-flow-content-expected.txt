@@ -1,0 +1,17 @@
+This test ensures text is not stitched across out-of-flow content, so text is exposed in DOM order.
+
+paragraph: 'AXValue: Visible start ', 'AXValue: hidden middle', 'AXValue: visible end.'
+heading: 'AXValue: Price ', 'AXValue: was', 'AXValue: $10'
+positioned: 'AXValue: Before ', 'AXValue: positioned', 'AXValue: after.'
+inline: 'AXValue: Before inline after.'
+
+PASS successfullyParsed is true
+
+TEST COMPLETE
+Visible start hidden middle visible end.
+
+Price was $10
+
+Before positioned after.
+
+Before inline after.
