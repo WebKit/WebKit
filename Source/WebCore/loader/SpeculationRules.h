@@ -108,14 +108,14 @@ public:
     // https://html.spec.whatwg.org/multipage/webappapis.html#unregister-speculation-rules
     Vector<URL> unregisterSpeculationRules(Node& sourceNode);
 
-    const WeakHashMap<Node, Vector<Rule>, WeakPtrImplWithEventTargetData>& prefetchRules() const LIFETIME_BOUND { return m_prefetchRulesByNode; }
+    const WeakHashMap<EventTarget, Vector<Rule>, WeakPtrImplWithEventTargetData>& prefetchRules() const LIFETIME_BOUND { return m_prefetchRulesByNode; }
 
     bool LEGACY_NODELETE hasNonConservativePrefetchRules() const;
 
 private:
     SpeculationRules() = default;
 
-    WeakHashMap<Node, Vector<Rule>, WeakPtrImplWithEventTargetData> m_prefetchRulesByNode;
+    WeakHashMap<EventTarget, Vector<Rule>, WeakPtrImplWithEventTargetData> m_prefetchRulesByNode;
 };
 
 } // namespace WebCore
