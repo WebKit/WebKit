@@ -7130,6 +7130,7 @@ UseGPUProcessForWebGLEnabled:
   excludeFrom: [ WebKitLegacy, WebCore ]
   defaultValue:
     "USE(GRAPHICS_LAYER_WC)": true
+    "PLATFORM(GTK) || PLATFORM(WPE)": true
     default: false
   sharedPreferenceForWebProcess: true
 

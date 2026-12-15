@@ -157,7 +157,7 @@ const TestFeatures& TestOptions::defaults()
 #if ENABLE(GPU_PROCESS) && !PLATFORM(COCOA)
             { "UseGPUProcessForDOMRenderingEnabled", false },
 #endif
-#if ENABLE(GPU_PROCESS) && ENABLE(WEBGL) && !PLATFORM(WIN) && !PLATFORM(COCOA)
+#if ENABLE(GPU_PROCESS) && ENABLE(WEBGL) && !PLATFORM(WIN) && !PLATFORM(COCOA) && !PLATFORM(GTK) && !PLATFORM(WPE)
             { "UseGPUProcessForWebGLEnabled", false },
 #endif
         };

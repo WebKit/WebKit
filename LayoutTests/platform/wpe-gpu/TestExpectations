@@ -21,8 +21,15 @@ fast/canvas/canvas-strokePath-gradient-shadow.html [ Pass ]
 fast/canvas/canvas-strokeRect-alpha-shadow.html [ Pass ]
 fast/canvas/canvas-strokeRect-gradient-shadow.html [ Pass ]
 
+webgl/1.0.x/conformance/offscreencanvas/context-creation-worker.html [ Pass ]
+webgl/1.0.x/conformance/offscreencanvas/methods-worker.html [ Pass ]
+webgl/1.0.x/conformance/offscreencanvas/offscreencanvas-timer-query.html [ Pass ]
+webgl/1.0.x/conformance/offscreencanvas/offscreencanvas-transfer-image-bitmap.html [ Pass ]
 webgl/1.0.x/conformance/textures/misc/texture-size-limit.html [ Pass ]
+webgl/2.0.y/conformance/offscreencanvas/context-creation-worker.html [ Pass ]
+webgl/2.0.y/conformance/offscreencanvas/methods-worker.html [ Pass ]
 webgl/2.0.y/conformance/textures/misc/texture-size-limit.html [ Pass ]
+webgl/2.0.y/conformance2/offscreencanvas/context-creation-worker.html [ Pass ]
 webgl/2.0.y/conformance2/query/occlusion-query-scissor.html [ Pass ]
 webgl/2.0.y/conformance2/rendering/blitframebuffer-filter-outofbounds.html [ Pass ]
 
@@ -36,6 +43,8 @@ webgl/2.0.y/conformance2/rendering/blitframebuffer-filter-outofbounds.html [ Pas
 
 # Attachments 1 to 7 read back the colour of attachment 0.
 webkit.org/b/334196 webgl/1.0.x/conformance/extensions/webgl-draw-buffers.html [ Failure ]
+
+webkit.org/b/335592 fast/canvas/webgl/simulated-vertexAttrib0-invalid-indicies.html [ Failure ]
 
 # Playback never finishes, the test does not call notifyDone.
 webkit.org/b/334196 media/video-with-alpha-10bit.html [ Timeout ]
