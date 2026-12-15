@@ -806,7 +806,9 @@ Vector<FloatRect, Font::inlineGlyphRunCapacity> Font::platformBoundsForGlyphs(co
 
 Path Font::platformPathForGlyph(Glyph glyph) const
 {
-    auto result = adoptCF(CTFontCreatePathForGlyph(protect(ctFont()).get(), glyph, nullptr));
+    // Core Text returns paths with y pointing up, but callers expect y to be pointing down.
+    auto flipY = CGAffineTransformMakeScale(1, -1);
+    RetainPtr result = adoptCF(CTFontCreatePathForGlyph(protect(ctFont()).get(), glyph, &flipY));
     if (!result)
         return { };
 

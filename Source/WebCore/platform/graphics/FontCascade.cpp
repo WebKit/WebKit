@@ -1591,9 +1591,6 @@ public:
         , m_fontData(glyphBuffer.fontAt(m_index))
         , m_translation(AffineTransform::makeTranslation(toFloatSize(textOrigin)))
     {
-#if USE(CG)
-        m_translation.flipY();
-#endif
     }
 
     NODELETE bool containsMorePaths() { return m_index != m_glyphBuffer.size(); }
