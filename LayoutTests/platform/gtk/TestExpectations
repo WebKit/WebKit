@@ -1252,7 +1252,7 @@ webkit.org/b/319058 [ Debug ] media/media-h264-webm-error.html [ Failure ]
 webkit.org/b/319059 [ Debug ] media/vp9.html [ Failure ]
 webkit.org/b/319060 [ Debug ] media/auto-play-video-in-about-blank-iframe.html [ Failure ]
 webkit.org/b/319061 [ Debug ] media/muted-video-is-playing-audio.html [ Timeout ]
-webkit.org/b/319062 [ Debug ] inspector/dom/getMediaStats.html [ Failure ]
+webkit.org/b/319062 inspector/dom/getMediaStats.html [ Failure Pass ]
 webkit.org/b/319063 [ Debug ] fullscreen/full-screen-enter-while-exiting.html [ Timeout ]
 webkit.org/b/319064 [ Debug ] fullscreen/video-inside-flex-item.html [ Failure ]
 webkit.org/b/319065 [ Debug ] imported/w3c/web-platform-tests/pointerevents/pointerevent_setpointercapture_relatedtarget.html [ Failure ]
@@ -1336,3 +1336,5 @@ webkit.org/b/324374 webgl/2.0.y/conformance/textures/misc/texture-size-limit.htm
 
 # Pass on WPE; still skipped here.
 webkit.org/b/330280 fast/events/touch/tap-with-prevented-touchmove-within-threshold-clicks.html [ Failure ]
+
+webkit.org/b/329973 fullscreen/full-screen-enter-while-exiting-mid-completion-handler.html [ Crash Pass ]
