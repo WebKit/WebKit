@@ -71,7 +71,7 @@ using URLLinkParameterList = SpaceSeparatedVector<ParamFunction>;
 // <request-url-modifier> = <cross-origin-modifier> | <integrity-modifier> | <referrer-policy-modifier>
 // https://drafts.csswg.org/css-values-5/#typedef-request-url-modifier
 //
-// <param()> = param( <param-spec> , <declaration-value>? )
+// <param()> = param( <param-spec> : <declaration-value>? )
 // https://drafts.csswg.org/css-link-params/#funcdef-param
 struct URLModifiers {
     std::optional<URLCrossOriginFunction> crossOrigin { };

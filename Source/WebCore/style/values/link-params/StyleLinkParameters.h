@@ -65,8 +65,8 @@ template<size_t I> const auto& get(const ParamSpec::Custom& custom LIFETIME_BOUN
         return custom.type;
 }
 
-// The arguments of param(): a spec and the value it sets, serialized comma separated.
-// The comma is always present, so the value is not coalesced away when it is empty.
+// The arguments of param(): a spec and the value it sets, serialized colon separated.
+// The colon is always present, so the value is not coalesced away when it is empty.
 struct LinkParameter {
     // https://drafts.csswg.org/css-link-params/#param
     // "Other values will be left unresolved without a type, so the specified value is
@@ -99,7 +99,7 @@ template<size_t I> const auto& get(const LinkParameter& parameter LIFETIME_BOUND
         return parameter.value;
 }
 
-// <param()> = param( <param-spec> , <declaration-value>? )
+// <param()> = param( <param-spec> : <declaration-value>? )
 // https://drafts.csswg.org/css-link-params/#funcdef-param
 using ParamFunction = FunctionNotation<CSSValueID::Param, LinkParameter>;
 
@@ -131,5 +131,5 @@ template<> struct CSSValueCreation<LinkParameter> {
 
 DEFINE_SPACE_SEPARATED_TUPLE_LIKE_CONFORMANCE(WebCore::Style::ParamSpec::Custom, 2)
 DEFINE_VARIANT_LIKE_CONFORMANCE(WebCore::Style::ParamSpec)
-DEFINE_COMMA_SEPARATED_TUPLE_LIKE_CONFORMANCE(WebCore::Style::LinkParameter, 2)
+DEFINE_COLON_SEPARATED_TUPLE_LIKE_CONFORMANCE(WebCore::Style::LinkParameter, 2)
 DEFINE_VARIANT_LIKE_CONFORMANCE(WebCore::Style::LinkParameters)

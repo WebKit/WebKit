@@ -54,7 +54,7 @@ namespace WebCore::CSSPropertyParserHelpers {
 // <cross-origin-modifier> = cross-origin( anonymous | use-credentials )
 // <integrity-modifier> = integrity( <string> )
 // <referrer-policy-modifier> = referrer-policy( no-referrer | no-referrer-when-downgrade | same-origin | origin | strict-origin | origin-when-cross-origin | strict-origin-when-cross-origin | unsafe-url)
-// <param()> = param( <dashed-ident> , <declaration-value>? )
+// <param()> = param( <param-spec> : <declaration-value>? )
 
 std::optional<CSS::URL> consumeURLRaw(CSSParserTokenRange& range, CSS::PropertyParserState& state, OptionSet<AllowedURLModifiers> allowedURLModifiers)
 {

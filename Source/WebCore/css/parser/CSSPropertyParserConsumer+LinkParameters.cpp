@@ -41,7 +41,7 @@
 
 namespace WebCore::CSSPropertyParserHelpers {
 
-// <param()>    = param( <param-spec> , <declaration-value>? )
+// <param()>    = param( <param-spec> : <declaration-value>? )
 // <param-spec> = color | accent-color | [ <dashed-ident> <css-type>? ]
 // https://drafts.csswg.org/css-link-params/#funcdef-param
 static std::optional<CSS::ParamSpec> consumeParamSpec(CSSParserTokenRange& range, CSS::PropertyParserState& state)
@@ -62,7 +62,7 @@ static std::optional<CSS::ParamSpec> consumeParamSpec(CSSParserTokenRange& range
         return { };
 
     std::optional<CSS::TypeSpecifier> type;
-    if (!range.atEnd() && range.peek().type() != CommaToken) {
+    if (!range.atEnd() && range.peek().type() != ColonToken) {
         auto syntax = CSSCustomPropertySyntax::consumeType(range);
         if (!syntax)
             return { };
@@ -83,10 +83,10 @@ std::optional<CSS::ParamFunction> consumeParamFunctionRaw(CSSParserTokenRange& r
     if (!spec)
         return { };
 
-    // The value may be empty but the comma is required.
-    // https://github.com/w3c/csswg-drafts/issues/13767
-    if (!consumeCommaIncludingWhitespace(arguments))
+    // The value may be empty but the colon is required.
+    if (arguments.peek().type() != ColonToken)
         return { };
+    arguments.consumeIncludingWhitespace();
 
     // A value containing substitutions cannot be resolved until computed-value time, so
     // fail here and let the declaration be stored unresolved instead. The longhand parser

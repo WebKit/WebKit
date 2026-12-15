@@ -32,7 +32,7 @@ namespace WebCore {
 
 class CSSVariableData;
 
-// <param()> = param( <dashed-ident> , <declaration-value>? )
+// <param()> = param( <param-spec> : <declaration-value>? )
 // https://drafts.csswg.org/css-link-params/#funcdef-param
 class CSSParamValue final : public CSSValue {
 public:

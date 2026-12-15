@@ -40,7 +40,7 @@ struct PropertyParserState;
 
 namespace CSSPropertyParserHelpers {
 
-// <param()> = param( <param-spec> , <declaration-value>? )
+// <param()> = param( <param-spec> : <declaration-value>? )
 // https://drafts.csswg.org/css-link-params/#funcdef-param
 std::optional<CSS::ParamFunction> consumeParamFunctionRaw(CSSParserTokenRange&, CSS::PropertyParserState&);
 RefPtr<CSSValue> consumeParamFunction(CSSParserTokenRange&, CSS::PropertyParserState&);

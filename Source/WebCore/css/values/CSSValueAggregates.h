@@ -44,7 +44,7 @@
 
 namespace WebCore {
 
-enum class SerializationSeparatorType : uint8_t { None, Space, Comma, Slash, Semicolon };
+enum class SerializationSeparatorType : uint8_t { None, Space, Comma, Slash, Semicolon, Colon };
 enum class SerializationCoalescingType : uint8_t { None, Minimal };
 
 // Types that specialize TreatAsTupleLike or TreatAsRangeLike can specialize this to
@@ -56,6 +56,7 @@ template<> inline constexpr ASCIILiteral SerializationSeparatorStringForType<Ser
 template<> inline constexpr ASCIILiteral SerializationSeparatorStringForType<SerializationSeparatorType::Comma> = ", "_s;
 template<> inline constexpr ASCIILiteral SerializationSeparatorStringForType<SerializationSeparatorType::Slash> = " / "_s;
 template<> inline constexpr ASCIILiteral SerializationSeparatorStringForType<SerializationSeparatorType::Semicolon> = "; "_s;
+template<> inline constexpr ASCIILiteral SerializationSeparatorStringForType<SerializationSeparatorType::Colon> = ": "_s;
 
 template<typename T> inline constexpr ASCIILiteral SerializationSeparatorString = SerializationSeparatorStringForType<SerializationSeparator<T>>;
 
@@ -145,6 +146,11 @@ template<typename> inline constexpr SerializationCoalescingType SerializationCoa
     static_assert(numberOfArguments == 2 || numberOfArguments == 4); \
     DEFINE_SLASH_SEPARATED_TUPLE_LIKE_CONFORMANCE(t, numberOfArguments) \
     template<> inline constexpr WebCore::SerializationCoalescingType WebCore::SerializationCoalescing<t> = WebCore::SerializationCoalescingType::Minimal;
+
+// Helper to define a tuple-like conformance and that the type should be serialized as colon separated.
+#define DEFINE_COLON_SEPARATED_TUPLE_LIKE_CONFORMANCE(t, numberOfArguments) \
+    DEFINE_TUPLE_LIKE_CONFORMANCE(t, numberOfArguments) \
+    template<> inline constexpr WebCore::SerializationSeparatorType WebCore::SerializationSeparator<t> = WebCore::SerializationSeparatorType::Colon;
 
 // Helper to define a tuple-like conformance based on the type being extended.
 #define DEFINE_TUPLE_LIKE_CONFORMANCE_FOR_TYPE_EXTENDER(t) \

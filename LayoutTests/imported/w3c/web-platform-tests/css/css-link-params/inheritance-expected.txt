@@ -1,4 +1,4 @@
 
 PASS Property link-parameters has initial value none
-FAIL Property link-parameters does not inherit assert_equals: expected "param(--a: b)" but got "none"
+PASS Property link-parameters does not inherit
 
