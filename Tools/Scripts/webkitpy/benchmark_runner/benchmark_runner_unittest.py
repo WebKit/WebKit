@@ -248,9 +248,16 @@ class ShowIterationResultsTest(unittest.TestCase):
         runner = FakeBenchmarkRunner([], show_iteration_subtests=True)
         with self.assertLogs('webkitpy.benchmark_runner.benchmark_runner', level='INFO') as logs:
             runner._show_iteration_results(1, iteration_result_with_score(0))
+        # Python 3.14 made math error messages more specific:
+        # Before: 'math domain error'. After: 'expected a positive input'.
+        try:
+            import math
+            math.log(0)
+        except ValueError as error:
+            expected_error_message = error.args[0]
         self.assertEqual(
             [record.getMessage() for record in logs.records],
-            ['Cannot format the results of the iteration 1: math domain error',
+            [f'Cannot format the results of the iteration 1: {expected_error_message}',
              'Subtest results of the iteration 1:\nSpeedometer/SubTest1:Score: [0]\nSpeedometer/SubTest2:Score: [0]\n'])
 
     def test_malformed_subtest_results_are_reported_but_not_raised(self):
