@@ -77,11 +77,11 @@ static bool canBeLineClampContainer(const RenderBlock& blockContainer)
         return !blockFlow->multiColumnFlow();
     }
     // "max-lines applies to block containers" (https://drafts.csswg.org/css-overflow-4/#max-lines), and a flex container is none.
-    // A button is, though, unless its display is flex or grid: it is expected to "behave as 'inline-block'" or "'flow-root'"
-    // (https://html.spec.whatwg.org/multipage/rendering.html#button-layout). RenderButton is a flex box that lays out the content
-    // of a button that way. <button> only gets a RenderButton when its display is not flex or grid, but <input type=button> (and
-    // submit and reset) always does, so the display has to be checked.
-    return is<RenderButton>(blockContainer) && !blockContainer.style().display().isFlexibleOrGridFormattingContextBox();
+    // A button is, though: it is expected to "behave as 'inline-block'" or "'flow-root'" unless its display is flex or grid
+    // (https://html.spec.whatwg.org/multipage/rendering.html#button-layout), and an <input> button's inner display type is always
+    // flow-root (https://html.spec.whatwg.org/multipage/rendering.html#form-controls). RenderButton is a flex box that lays out the
+    // content of a button that way. <button> only gets a RenderButton when its display is not flex or grid.
+    return is<RenderButton>(blockContainer);
 }
 
 bool LineClampUpdater::shouldDiscardOverflow(const RenderBlock& blockContainer)
