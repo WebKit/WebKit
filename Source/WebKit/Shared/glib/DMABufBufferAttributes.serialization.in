@@ -24,8 +24,8 @@
 
 header: <WebCore/DMABufBufferAttributes.h>
 [RValue, CustomHeader] class WebCore::DMABufBufferAttributes {
-    WebCore::IntSize size;
-    WebCore::FourCC fourcc;
+    [Validator='!size->isEmpty()'] WebCore::IntSize size;
+    [Validator='fourcc->value'] WebCore::FourCC fourcc;
     [Validator='!fds->isEmpty() && fds->size() <= WebCore::DMABufBufferAttributes::maxPlaneCountForEGLImage'] Vector<UnixFileDescriptor> fds;
     [Validator='offsets->size() == fds->size()'] Vector<uint32_t> offsets;
     [Validator='strides->size() == fds->size()'] Vector<uint32_t> strides;
