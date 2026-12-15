@@ -1,0 +1,134 @@
+<!DOCTYPE html><!-- webkit-test-runner [ CSSVerticalAlignShorthandEnabled=true ] -->
+<html>
+<head>
+<script src="../../resources/js-test.js"></script>
+</head>
+<body>
+<script>
+description("With 'vertical-align' as the CSS Inline 3 shorthand, the subscript and superscript commands should write 'vertical-align' and read sub and super back from 'baseline-shift'.");
+
+var testContainer = document.createElement("div");
+testContainer.contentEditable = true;
+document.body.appendChild(testContainer);
+
+function runCommand(markup, command, styleWithCSS)
+{
+    document.execCommand("styleWithCSS", false, styleWithCSS ? "true" : "false");
+    testContainer.innerHTML = markup;
+    window.getSelection().selectAllChildren(testContainer);
+    document.execCommand(command, false, null);
+    return testContainer.innerHTML;
+}
+
+function stateAfter(command, markup)
+{
+    testContainer.innerHTML = markup;
+    window.getSelection().selectAllChildren(testContainer);
+    return document.queryCommandState(command);
+}
+
+// With styleWithCSS, the commands write the 'vertical-align' shorthand.
+shouldBeEqualToString("runCommand('test', 'subscript', true)", '<span style="vertical-align: sub;">test</span>');
+shouldBeEqualToString("runCommand('test', 'superscript', true)", '<span style="vertical-align: super;">test</span>');
+
+// The states are read back from 'baseline-shift', both for markup written by the commands and for author CSS.
+shouldBe("stateAfter('subscript', '<span style=\"vertical-align: sub;\">test</span>')", "true");
+shouldBe("stateAfter('superscript', '<span style=\"vertical-align: super;\">test</span>')", "true");
+shouldBe("stateAfter('subscript', '<sub>test</sub>')", "true");
+shouldBe("stateAfter('superscript', '<sup>test</sup>')", "true");
+shouldBe("stateAfter('subscript', 'test')", "false");
+shouldBe("stateAfter('superscript', 'test')", "false");
+shouldBe("stateAfter('subscript', '<sup>test</sup>')", "false");
+shouldBe("stateAfter('superscript', '<sub>test</sub>')", "false");
+
+// Toggling twice removes the style.
+shouldBeEqualToString("runCommand(runCommand('test', 'subscript', true), 'subscript', true)", 'test');
+shouldBeEqualToString("runCommand(runCommand('test', 'superscript', true), 'superscript', true)", 'test');
+
+// Toggling removes <sub> and <sup> elements.
+shouldBeEqualToString("runCommand('<sub>test</sub>', 'subscript', true)", 'test');
+shouldBeEqualToString("runCommand('<sup>test</sup>', 'superscript', true)", 'test');
+
+// ('unscript' is only supported from menus and key bindings, so it cannot be exercised here;
+// its write of 'baseline' goes through the same code as toggling off, tested above.)
+
+// Without styleWithCSS, the commands use <sub> and <sup> elements.
+shouldBeEqualToString("runCommand('test', 'subscript', false)", '<sub>test</sub>');
+shouldBeEqualToString("runCommand('test', 'superscript', false)", '<sup>test</sup>');
+
+// Toggling twice removes the elements.
+shouldBeEqualToString("runCommand(runCommand('test', 'subscript', false), 'subscript', false)", 'test');
+shouldBeEqualToString("runCommand(runCommand('test', 'superscript', false), 'superscript', false)", 'test');
+
+// Author CSS written through the CSSOM also resolves to the shorthand.
+testContainer.innerHTML = 'test';
+var span = document.createElement('span');
+span.style.verticalAlign = 'sub';
+span.textContent = 'test';
+testContainer.innerHTML = '';
+testContainer.appendChild(span);
+shouldBeEqualToString("span.style.verticalAlign", 'sub');
+shouldBeEqualToString("getComputedStyle(span).verticalAlign", 'sub');
+shouldBe("stateAfter('subscript', testContainer.innerHTML)", "true");
+
+// The typing style keeps the shorthand marker when commands are merged into it, so inserted text
+// comes out as 'vertical-align', not as lone longhands like 'baseline-shift'.
+function typingStyleScenario()
+{
+    document.execCommand("styleWithCSS", false, "true");
+    testContainer.innerHTML = "xy";
+    window.getSelection().setPosition(testContainer.firstChild, 1);
+    document.execCommand("bold", false, null);
+    document.execCommand("subscript", false, null);
+    document.execCommand("insertText", false, "Z");
+    return testContainer.innerHTML;
+}
+shouldBeEqualToString("typingStyleScenario()", 'x<span style="font-weight: bold; vertical-align: sub;">Z</span>y');
+
+// Pushing down a conflicting inline 'vertical-align' keeps the shorthand marker, so the extracted
+// markup says 'vertical-align', not lone longhands like 'baseline-shift'. The nested <b> keeps the
+// span from being split with its attribute, so the super style is extracted through the style push-down.
+function pushDownScenario()
+{
+    document.execCommand("styleWithCSS", false, "true");
+    testContainer.innerHTML = '<span style="vertical-align: super;">a<b>x</b></span>';
+    var range = document.createRange();
+    range.selectNodeContents(testContainer.firstChild.lastChild.firstChild);
+    window.getSelection().removeAllRanges();
+    window.getSelection().addRange(range);
+    document.execCommand("subscript", false, null);
+    return testContainer.innerHTML;
+}
+shouldBeEqualToString("pushDownScenario()", '<span style="vertical-align: super;">a</span><b style="vertical-align: sub;">x</b>');
+
+// Copying an author 'vertical-align' keeps the shorthand marker, so the copied markup says
+// 'vertical-align', which other engines understand, rather than 'baseline-shift', which they ignore.
+if (window.testRunner) {
+    jsTestIsAsync = true;
+    var copySource = document.createElement("div");
+    copySource.innerHTML = '<span style="vertical-align: sub;">test</span> <span style="vertical-align: super;">more</span>';
+    document.body.appendChild(copySource);
+    window.getSelection().selectAllChildren(copySource);
+    document.execCommand("copy");
+
+    var pasteDestination = document.createElement("div");
+    pasteDestination.contentEditable = true;
+    document.body.appendChild(pasteDestination);
+    pasteDestination.addEventListener("paste", function(event) {
+        copiedHTML = event.clipboardData.getData("text/html");
+        setTimeout(function() {
+            shouldBeTrue("copiedHTML.includes('vertical-align: sub')");
+            shouldBeFalse("copiedHTML.includes('baseline-shift')");
+            shouldBeEqualToString("pasteDestination.innerHTML", '<span style="vertical-align: sub;">test</span>&nbsp;<span style="vertical-align: super;">more</span>');
+            document.body.removeChild(testContainer);
+            document.body.removeChild(copySource);
+            document.body.removeChild(pasteDestination);
+            finishJSTest();
+        }, 0);
+    });
+    pasteDestination.focus();
+    document.execCommand("paste");
+}
+</script>
+</body>
+</html>

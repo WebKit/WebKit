@@ -41,6 +41,7 @@ struct RenderTreePageSettings {
     bool cssAlignmentBaselineOnInlineBoxesEnabled { false };
     bool cssMarkerContentEnabled { false };
     bool cssScrollAnchoringEnabled { false };
+    bool cssVerticalAlignShorthandEnabled { false };
     bool fixedBackgroundsPaintRelativeToDocument { false };
     bool formControlRefreshEnabled { false };
     bool gridFormattingContextIntegrationEnabled { false };

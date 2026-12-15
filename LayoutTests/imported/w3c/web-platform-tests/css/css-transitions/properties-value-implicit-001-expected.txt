@@ -60,6 +60,6 @@ PASS outline-offset length-em(em) / events
 PASS outline-width length-em(em) / values
 PASS outline-width length-em(em) / events
 PASS vertical-align length-em(em) / values
-PASS vertical-align length-em(em) / events
+FAIL vertical-align length-em(em) / events assert_equals: Expected TransitionEnd events triggered on .transition expected "vertical-align:2s" but got "baseline-shift:2s"
 Text sample
 

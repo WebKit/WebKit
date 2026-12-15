@@ -62,6 +62,7 @@ void LayoutState::setPageSettings(const RenderTreePageSettings& settings)
 {
     m_isTextShapingAcrossInlineBoxesEnabled = settings.textShapingAcrossInlineBoxes;
     m_isAlignmentBaselineOnInlineBoxesEnabled = settings.cssAlignmentBaselineOnInlineBoxesEnabled;
+    m_isVerticalAlignShorthandEnabled = settings.cssVerticalAlignShorthandEnabled;
 }
 
 void LayoutState::setCompatibilityMode(DocumentCompatibilityMode compatibilityMode)

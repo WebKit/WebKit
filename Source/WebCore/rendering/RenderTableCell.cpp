@@ -234,7 +234,8 @@ bool RenderTableCell::computeIntrinsicPadding(LayoutUnit heightConstraint)
     auto borderBoxLogicalHeightWithoutIntrinsicPadding = borderBoxLogicalHeight - (oldIntrinsicPaddingBefore + oldIntrinsicPaddingAfter);
 
     auto intrinsicPaddingBefore = oldIntrinsicPaddingBefore;
-    auto alignment = style().verticalAlign();
+    CheckedRef cellStyle = style();
+    auto alignment = verticalAlignForTableCell(cellStyle, pageSettings().cssVerticalAlignShorthandEnabled);
     if (auto alignContent = style().alignContent(); !alignContent.isNormal()) {
         auto resolveAlignedContent = alignContent.resolve();
         // align-content overrides vertical-align
@@ -1311,14 +1312,15 @@ void RenderTableCell::scrollbarsChanged(bool horizontalScrollbarChanged, bool ve
     LayoutUnit scrollbarHeight = scrollbarLogicalHeight();
     if (!scrollbarHeight)
         return; // Not sure if we should be doing something when a scrollbar goes away or not.
-    
+
     // We only care if the scrollbar that affects our intrinsic padding has been added.
     if ((isHorizontalWritingMode() && !horizontalScrollbarChanged) ||
         (!isHorizontalWritingMode() && !verticalScrollbarChanged))
         return;
 
     // Shrink our intrinsic padding as much as possible to accommodate the scrollbar.
-    if ((WTF::holdsAlternative<CSS::Keyword::Middle>(style().verticalAlign()) && style().alignContent().isNormal())
+    CheckedRef cellStyle = style();
+    if ((WTF::holdsAlternative<CSS::Keyword::Middle>(verticalAlignForTableCell(cellStyle, pageSettings().cssVerticalAlignShorthandEnabled)) && style().alignContent().isNormal())
         || style().alignContent().resolve().isCentered()) {
         LayoutUnit totalHeight = logicalHeight();
         LayoutUnit heightWithoutIntrinsicPadding = totalHeight - intrinsicPaddingBefore() - intrinsicPaddingAfter();

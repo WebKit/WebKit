@@ -45,10 +45,11 @@ namespace WebCore::Style {
 
 WTF_MAKE_TZONE_ALLOCATED_IMPL(PropertyCascade);
 
-PropertyCascade::PropertyCascade(const MatchResult& matchResult, IncludedProperties&& includedProperties, const HashMap<AnimatableCSSProperty, EnumSet<AnimationSource>>* animatedProperties, const StyleProperties* positionTryFallbackProperties)
+PropertyCascade::PropertyCascade(const MatchResult& matchResult, IncludedProperties&& includedProperties, const HashMap<AnimatableCSSProperty, EnumSet<AnimationSource>>* animatedProperties, const StyleProperties* positionTryFallbackProperties, bool verticalAlignShorthandEnabled)
     : m_matchResult(matchResult)
     , m_includedProperties(WTF::move(includedProperties))
     , m_maximumOrigin(PropertyCascade::Origin::Quirk)
+    , m_verticalAlignShorthandEnabled(verticalAlignShorthandEnabled)
     , m_animationLayer(animatedProperties ? std::optional { AnimationLayer { *animatedProperties } } : std::nullopt)
 {
     ASSERT(!m_includedProperties.isEmpty());
@@ -75,6 +76,7 @@ PropertyCascade::PropertyCascade(const PropertyCascade& parent, Origin maximumOr
     , m_maximumOrigin(maximumOrigin)
     , m_rollbackScope(rollbackScope)
     , m_maximumCascadeLayerPriorityForRollback(maximumCascadeLayerPriorityForRollback)
+    , m_verticalAlignShorthandEnabled(parent.m_verticalAlignShorthandEnabled)
     , m_animationLayer(parent.m_animationLayer)
     , m_positionTryFallbackProperties(parent.m_positionTryFallbackProperties)
 {
@@ -88,6 +90,7 @@ PropertyCascade::PropertyCascade(const PropertyCascade& parent, RevertRuleTag)
     , m_maximumOrigin(parent.m_maximumOrigin)
     , m_rollbackScope(parent.m_rollbackScope)
     , m_maximumCascadeLayerPriorityForRollback(parent.m_maximumCascadeLayerPriorityForRollback)
+    , m_verticalAlignShorthandEnabled(parent.m_verticalAlignShorthandEnabled)
     , m_ruleRollbackDepth(parent.m_ruleRollbackDepth + 1) // Increment rollback depth.
     , m_animationLayer(parent.m_animationLayer)
     , m_positionTryFallbackProperties(parent.m_positionTryFallbackProperties)
@@ -345,10 +348,17 @@ bool PropertyCascade::addMatch(const MatchedProperties& matchedProperties, Origi
             if (propertyAllowlist == PropertyAllowlist::Highlight && !isValidHighlightStyleProperty(propertyID))
                 return false;
 
-            if (propertyAllowlist == PropertyAllowlist::FirstLetter && !isValidFirstLetterStyleProperty(propertyID))
+            // Both allow 'vertical-align', and so declarations set through the CSS Inline 3 'vertical-align' shorthand,
+            // which can only exist when it is enabled. While it is that shorthand, its longhands set on their own are
+            // allowed in its place as well.
+            auto isAllowedVerticalAlignShorthandLonghand = [&] {
+                return m_verticalAlignShorthandEnabled && isVerticalAlignShorthandLonghand(propertyID);
+            };
+
+            if (propertyAllowlist == PropertyAllowlist::FirstLetter && !isValidFirstLetterStyleProperty(propertyID) && !isSetThroughVerticalAlignShorthand(current.shorthandID()) && !isAllowedVerticalAlignShorthandLonghand())
                 return false;
 
-            if (propertyAllowlist == PropertyAllowlist::FirstLine && !isValidFirstLineStyleProperty(propertyID))
+            if (propertyAllowlist == PropertyAllowlist::FirstLine && !isValidFirstLineStyleProperty(propertyID) && !isSetThroughVerticalAlignShorthand(current.shorthandID()) && !isAllowedVerticalAlignShorthandLonghand())
                 return false;
 
             if (m_includedProperties.types.containsAll(normalPropertyTypes()))

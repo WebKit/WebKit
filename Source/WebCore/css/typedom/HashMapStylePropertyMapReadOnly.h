@@ -38,7 +38,7 @@ public:
 
     Type type() const final { return Type::HashMap; }
     RefPtr<CSSValue> propertyValue(CSSPropertyID) const final;
-    NODELETE String shorthandPropertySerialization(CSSPropertyID) const final;
+    String shorthandPropertySerialization(CSSPropertyID) const final;
     NODELETE RefPtr<CSSValue> customPropertyValue(const AtomString& property) const final;
     NODELETE unsigned size() const final;
     Vector<StylePropertyMapEntry> entries(ScriptExecutionContext*) const final;

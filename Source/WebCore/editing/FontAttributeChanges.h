@@ -86,7 +86,10 @@ public:
     void setUnderline(bool underline) { m_underline = underline; }
     void setFontChanges(const FontChanges& fontChanges) { m_fontChanges = fontChanges; }
 
-    WEBCORE_EXPORT Ref<EditingStyle> createEditingStyle() const;
+    // cssVerticalAlignShorthandEnabled tells whether 'vertical-align' is the CSS Inline 3 shorthand in the
+    // document the style is applied to, in which case the shorthand is written so that the markup comes out
+    // as 'vertical-align'.
+    WEBCORE_EXPORT Ref<EditingStyle> createEditingStyle(bool cssVerticalAlignShorthandEnabled = false) const;
     NODELETE WEBCORE_EXPORT EditAction editAction() const;
 
 private:

@@ -1,0 +1,20 @@
+<!DOCTYPE html><!-- webkit-test-runner [ CSSVerticalAlignShorthandEnabled=true ] -->
+<style>
+div {
+    font: 40px/40px sans-serif;
+    margin: 10px 0;
+    width: 120px;
+}
+/* With 'vertical-align' as the CSS Inline 3 shorthand, its longhands set on their own apply to
+   ::first-letter in place of the 'vertical-align' it allows. */
+.first-letter-baseline-shift::first-letter {
+    baseline-shift: 6px;
+}
+.first-letter-alignment-baseline::first-letter {
+    alignment-baseline: middle;
+}
+</style>
+<body>
+<div class="first-letter-baseline-shift">Test</div>
+<div class="first-letter-alignment-baseline">Test</div>
+</body>
