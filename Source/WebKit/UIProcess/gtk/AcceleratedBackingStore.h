@@ -146,6 +146,7 @@ private:
         Buffer(WebPageProxy&, RendererBufferIdentifier, uint64_t surfaceID, const WebCore::IntSize&, RendererBufferFormat::Usage);
 
         WeakPtr<WebPageProxy> m_webPage;
+        WeakPtr<WebProcessProxy> m_legacyMainFrameProcess;
         RendererBufferIdentifier m_id;
         uint64_t m_surfaceID { 0 };
         WebCore::IntSize m_size;

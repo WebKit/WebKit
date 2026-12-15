@@ -48,6 +48,7 @@
 #include <WebCore/SharedMemory.h>
 #include <epoxy/egl.h>
 #include <gtk/gtk.h>
+#include <wtf/MainThread.h>
 #include <wtf/TZoneMallocInlines.h>
 #include <wtf/glib/GUniquePtr.h>
 #include <wtf/glib/WTFGType.h>
@@ -248,6 +249,14 @@ void AcceleratedBackingStore::queuePendingDamageDraw()
 
 AcceleratedBackingStore::~AcceleratedBackingStore()
 {
+    // Buffers hold their texture and the texture holds the buffer until GTK disposes it; releasing breaks the cycle.
+    if (auto buffer = std::exchange(m_committedBuffer, nullptr))
+        buffer->release();
+#if USE(GTK4) && ASSERT_ENABLED
+    for (auto& buffer : m_buffers.values())
+        ASSERT(!buffer->texture());
+#endif
+
     if (m_surfaceID) {
         if (RefPtr legacyMainFrameProcess = m_legacyMainFrameProcess.get())
             legacyMainFrameProcess->removeMessageReceiver(Messages::AcceleratedBackingStore::messageReceiverName(), m_surfaceID);
@@ -259,6 +268,7 @@ AcceleratedBackingStore::~AcceleratedBackingStore()
 
 AcceleratedBackingStore::Buffer::Buffer(WebPageProxy& webPage, RendererBufferIdentifier id, uint64_t surfaceID, const IntSize& size, RendererBufferFormat::Usage usage)
     : m_webPage(webPage)
+    , m_legacyMainFrameProcess(webPage.legacyMainFrameProcess())
     , m_id(id)
     , m_surfaceID(surfaceID)
     , m_size(size)
@@ -331,8 +341,8 @@ void AcceleratedBackingStore::Buffer::didRelease() const
     if (!m_surfaceID)
         return;
 
-    if (RefPtr webPage = m_webPage)
-        webPage->legacyMainFrameProcess().send(Messages::AcceleratedSurface::ReleaseBuffer(m_id, { }), m_surfaceID);
+    if (RefPtr legacyMainFrameProcess = m_legacyMainFrameProcess)
+        legacyMainFrameProcess->send(Messages::AcceleratedSurface::ReleaseBuffer(m_id, { }), m_surfaceID);
 }
 
 void AcceleratedBackingStore::Buffer::discard() const
@@ -340,8 +350,8 @@ void AcceleratedBackingStore::Buffer::discard() const
     if (!m_surfaceID)
         return;
 
-    if (RefPtr webPage = m_webPage)
-        webPage->legacyMainFrameProcess().send(Messages::AcceleratedSurface::DiscardBuffer(m_id), m_surfaceID);
+    if (RefPtr legacyMainFrameProcess = m_legacyMainFrameProcess)
+        legacyMainFrameProcess->send(Messages::AcceleratedSurface::DiscardBuffer(m_id), m_surfaceID);
 }
 
 #if USE(GTK4)
@@ -400,15 +410,28 @@ bool AcceleratedBackingStore::BufferDMABuf::didUpdateContents(Buffer* previousBu
         gdk_dmabuf_texture_builder_set_update_region(m_builder.get(), region.get());
     }
 
+    ref();
     GUniqueOutPtr<GError> error;
-    m_texture = adoptGRef(gdk_dmabuf_texture_builder_build(m_builder.get(), nullptr, nullptr, &error.outPtr()));
-    if (error)
-        WTFLogAlways("Failed to create DMA-BUF texture of size %dx%d: %s", m_size.width(), m_size.height(), error->message);
+    m_texture = adoptGRef(gdk_dmabuf_texture_builder_build(m_builder.get(), +[](gpointer userData) {
+        ensureOnMainThread([userData] {
+            Ref buffer = adoptRef(*static_cast<BufferDMABuf*>(userData));
+            buffer->didRelease();
+        });
+    }, this, &error.outPtr()));
 
     gdk_dmabuf_texture_builder_set_update_texture(m_builder.get(), nullptr);
     gdk_dmabuf_texture_builder_set_update_region(m_builder.get(), nullptr);
 
-    return !!m_texture;
+    if (!m_texture) {
+        WTFLogAlways("Failed to create DMA-BUF texture of size %dx%d: %s", m_size.width(), m_size.height(), error ? error->message : "unknown error"); // NOLINT
+
+        // When gdk_dmabuf_texture_builder_build fails the destroy notify isn't called, so we need to manually deref.
+        deref();
+
+        return false;
+    }
+
+    return true;
 }
 
 RendererBufferDescription AcceleratedBackingStore::BufferDMABuf::description() const
@@ -423,8 +446,8 @@ RefPtr<NativeImage> AcceleratedBackingStore::BufferDMABuf::asNativeImageForTesti
 
 void AcceleratedBackingStore::BufferDMABuf::release()
 {
+    // didRelease will be called by the texture destroy notify when GTK no longer needs it.
     m_texture = nullptr;
-    didRelease();
 }
 #endif
 
