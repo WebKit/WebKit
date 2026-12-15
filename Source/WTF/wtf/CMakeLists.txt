@@ -389,6 +389,7 @@ set(WTF_PUBLIC_HEADERS
     TranslatedProcess.h
     TriState.h
     TypeCasts.h
+    TypeSwitch.h
     TypeTraits.h
     URL.h
     URLHelpers.h

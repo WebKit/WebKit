@@ -184,6 +184,7 @@ set(TestWTF_SOURCES
     Tests/WTF/Time.cpp
     Tests/WTF/TinyLRUCache.cpp
     Tests/WTF/TruncateFloat.cpp
+    Tests/WTF/TypeSwitch.cpp
     Tests/WTF/URL.cpp
     Tests/WTF/URLParser.cpp
     Tests/WTF/UTF8CStringView.cpp
