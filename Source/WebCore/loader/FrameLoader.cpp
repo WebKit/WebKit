@@ -5132,12 +5132,15 @@ RefPtr<DocumentLoader> FrameLoader::loaderForWebsitePolicies(CanIncludeCurrentDo
 
 void FrameLoader::prefetchDNSIfNeeded(const URL& url)
 {
-#if ENABLE(CONTENT_EXTENSIONS)
     Ref frame { m_frame.get() };
     RefPtr page = frame->page();
     if (!page)
         return;
 
+    if (!page->allowsLoadFromURL(url, MainFrameMainResource::No))
+        return;
+
+#if ENABLE(CONTENT_EXTENSIONS)
     RefPtr documentLoader = m_documentLoader;
     if (!documentLoader)
         return;
