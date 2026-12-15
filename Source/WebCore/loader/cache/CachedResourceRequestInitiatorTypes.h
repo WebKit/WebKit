@@ -25,15 +25,12 @@
 
 #pragma once
 
-#include "LoaderMalloc.h"
-#include "ThreadGlobalData.h"
+#include <wtf/NeverDestroyed.h>
 #include <wtf/text/AtomString.h>
 
 namespace WebCore {
 
 struct CachedResourceRequestInitiatorTypes {
-    CachedResourceRequestInitiatorTypes();
-
     const AtomString css;
     const AtomString eventsource;
     const AtomString fetch;
@@ -42,14 +39,11 @@ struct CachedResourceRequestInitiatorTypes {
     const AtomString ping;
     const AtomString xmlhttprequest;
     WTF_MAKE_NONCOPYABLE(CachedResourceRequestInitiatorTypes);
-    WTF_DEPRECATED_MAKE_STRUCT_FAST_ALLOCATED_WITH_HEAP_IDENTIFIER(CachedResourceRequestInitiatorTypes, Loader);
 private:
-    friend class ThreadGlobalData;
+    friend class NeverDestroyed<CachedResourceRequestInitiatorTypes>;
+    CachedResourceRequestInitiatorTypes();
 };
 
-inline const CachedResourceRequestInitiatorTypes& cachedResourceRequestInitiatorTypes()
-{
-    return threadGlobalDataSingleton().cachedResourceRequestInitiatorTypes();
-}
+const CachedResourceRequestInitiatorTypes& cachedResourceRequestInitiatorTypes();
 
 } // namespace WebCore

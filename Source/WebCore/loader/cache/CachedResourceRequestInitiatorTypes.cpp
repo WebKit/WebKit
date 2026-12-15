@@ -39,4 +39,10 @@ CachedResourceRequestInitiatorTypes::CachedResourceRequestInitiatorTypes()
 {
 }
 
+const CachedResourceRequestInitiatorTypes& cachedResourceRequestInitiatorTypes()
+{
+    static NeverDestroyed<CachedResourceRequestInitiatorTypes> initiatorTypes;
+    return initiatorTypes;
+}
+
 } // namespace WebCore

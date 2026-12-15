@@ -42,7 +42,6 @@ class FontCache;
 class QualifiedNameCache;
 class ThreadTimers;
 
-struct CachedResourceRequestInitiatorTypes;
 struct EventNames;
 
 class ThreadGlobalData : public PAL::ThreadGlobalData {
@@ -53,13 +52,6 @@ public:
     WEBCORE_EXPORT ~ThreadGlobalData();
     void destroy(); // called on workers to clean up the ThreadGlobalData before the thread exits.
 
-    const CachedResourceRequestInitiatorTypes& cachedResourceRequestInitiatorTypes() LIFETIME_BOUND
-    {
-        ASSERT(!m_destroyed);
-        if (!m_cachedResourceRequestInitiatorTypes) [[unlikely]]
-            initializeCachedResourceRequestInitiatorTypes();
-        return *m_cachedResourceRequestInitiatorTypes;
-    }
     EventNames& eventNames() LIFETIME_BOUND
     {
         ASSERT(!m_destroyed);
@@ -101,12 +93,10 @@ public:
 private:
     bool m_destroyed { false };
 
-    WEBCORE_EXPORT void initializeCachedResourceRequestInitiatorTypes();
     WEBCORE_EXPORT void initializeEventNames();
     WEBCORE_EXPORT void initializeQualifiedNameCache();
     WEBCORE_EXPORT void initializeFontCache();
 
-    const std::unique_ptr<CachedResourceRequestInitiatorTypes> m_cachedResourceRequestInitiatorTypes;
     const std::unique_ptr<EventNames> m_eventNames;
     const UniqueRef<ThreadTimers> m_threadTimers;
     const std::unique_ptr<QualifiedNameCache> m_qualifiedNameCache;
