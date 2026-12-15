@@ -110,7 +110,7 @@ TileGridIdentifier TileController::primaryGridIdentifier() const
 std::optional<TileGridIdentifier> TileController::secondaryGridIdentifier() const
 {
     if (m_zoomedOutTileGrid)
-        m_zoomedOutTileGrid->identifier();
+        return m_zoomedOutTileGrid->identifier();
 
     return { };
 }
@@ -191,7 +191,7 @@ void TileController::setContentsScale(float contentsScale)
         return;
     }
 
-    if (m_zoomedOutContentsScale && m_zoomedOutContentsScale == tileGrid().scale() && tileGrid().scale() != scale && !m_hasTilesWithTemporaryScaleFactor) {
+    if (canUseZoomedOutTileGrid() && m_zoomedOutContentsScale == tileGrid().scale() && tileGrid().scale() != scale && !m_hasTilesWithTemporaryScaleFactor) {
         if (m_zoomedOutTileGrid) {
             if (RefPtr client = m_client.get())
                 client->willRemoveGrid(*this, m_zoomedOutTileGrid->identifier());
@@ -299,6 +299,9 @@ void TileController::setTilesOpaque(bool opaque)
 
     m_tilesAreOpaque = opaque;
     protect(tileGrid())->updateTileLayerProperties();
+
+    if (m_zoomedOutTileGrid && !canUseZoomedOutTileGrid())
+        clearZoomedOutTileGrid();
 }
 
 void TileController::setVisibleRect(const FloatRect& rect)
@@ -863,6 +866,12 @@ IntSize TileController::computeTileSize()
 
     m_tileSizeLocked = true;
     return tileSize;
+}
+
+bool TileController::canUseZoomedOutTileGrid() const
+{
+    // The zoomed-out grid is composited beneath the primary grid, so it's only hidden if the primary tiles are opaque.
+    return m_zoomedOutContentsScale && m_tilesAreOpaque;
 }
 
 void TileController::clearZoomedOutTileGrid()

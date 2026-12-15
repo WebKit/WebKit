@@ -17,6 +17,7 @@
       (tile size 512 x 512)
       (top left tile 3, 4 tiles grid 3 x 2)
       (in window 1)
+      (has zoomed-out tile grid 1)
     )
   )
 )

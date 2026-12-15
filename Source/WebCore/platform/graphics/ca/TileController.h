@@ -221,6 +221,7 @@ private:
     float tilingScaleFactor() const final;
 
     void updateMargins();
+    bool canUseZoomedOutTileGrid() const;
     void clearZoomedOutTileGrid();
     void tileGridsChanged();
 

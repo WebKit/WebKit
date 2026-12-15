@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta name="viewport" content="width=device-width, initial-scale=1, minimum-scale=1">
+<script src="../../../resources/js-test.js"></script>
+<script src="../../../resources/ui-helper.js"></script>
+<style>
+html, body {
+    background: white;
+}
+p {
+    font-size: 28px;
+}
+</style>
+</head>
+<body>
+<p>The quick brown fox jumps over the lazy dog.</p>
+<script>
+description("Tests that an opaque view keeps a zoomed-out tile grid after zooming in from the minimum scale.");
+jsTestIsAsync = true;
+
+addEventListener("load", async () => {
+    if (!window.internals || !window.testRunner?.runUIScript) {
+        finishJSTest();
+        return;
+    }
+
+    await UIHelper.ensurePresentationUpdate();
+
+    await UIHelper.zoomToScale(3);
+    await UIHelper.ensurePresentationUpdate();
+
+    layerTree = internals.layerTreeAsText(document, internals.LAYER_TREE_INCLUDES_TILE_CACHES);
+    shouldBeTrue("layerTree.includes('(tile cache coverage')");
+    shouldBeTrue("layerTree.includes('(contentsOpaque 1)')");
+    shouldBeTrue("layerTree.includes('(has zoomed-out tile grid 1)')");
+    finishJSTest();
+});
+</script>
+</body>
+</html>

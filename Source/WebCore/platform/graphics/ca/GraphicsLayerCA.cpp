@@ -5178,6 +5178,9 @@ void GraphicsLayerCA::dumpAdditionalProperties(TextStream& textStream, OptionSet
         textStream << indent << "(top left tile " << gridExtent.x() << ", " << gridExtent.y() << " tiles grid " << gridExtent.width() << " x " << gridExtent.height() << ")\n";
 
         textStream << indent << "(in window " << tiledBacking->isInWindow() << ")\n";
+
+        if (tiledBacking->secondaryGridIdentifier())
+            textStream << indent << "(has zoomed-out tile grid 1)\n";
     }
 
     if (options & LayerTreeAsTextOptions::IncludeDeviceScale)

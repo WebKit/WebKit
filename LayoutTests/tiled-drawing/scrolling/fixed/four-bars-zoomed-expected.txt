@@ -60,6 +60,7 @@
       (tile size 785 x 512)
       (top left tile 0, 0 tiles grid 1 x 2)
       (in window 1)
+      (has zoomed-out tile grid 1)
       (children 4
         (GraphicsLayer
           (offsetFromRenderer width=-14 height=-14)

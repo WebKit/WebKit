@@ -1,0 +1,12 @@
+Tests that an opaque view keeps a zoomed-out tile grid after zooming in from the minimum scale.
+
+On success, you will see a series of "PASS" messages, followed by "TEST COMPLETE".
+
+
+PASS layerTree.includes('(tile cache coverage') is true
+PASS layerTree.includes('(contentsOpaque 1)') is true
+PASS layerTree.includes('(has zoomed-out tile grid 1)') is true
+PASS successfullyParsed is true
+
+TEST COMPLETE
+The quick brown fox jumps over the lazy dog.
