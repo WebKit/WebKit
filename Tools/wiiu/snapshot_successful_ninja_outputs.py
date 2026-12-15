@@ -1265,11 +1265,35 @@ def align_unchanged_cached_dependency_mtimes(
                 unsafe_inputs.add(current_source)
             continue
 
-        changed_inputs = {
-            path for path in all_inputs
-            if path not in tracked_paths or path in changed_paths
-            or not (workspace / path).is_file()
-        }
+        # Tracked inputs are safe only when the source revision proves they
+        # did not change AND their cached/current content hashes agree. Generated
+        # inputs are often intentionally untracked, so do not classify them as
+        # changed merely because Git does not list them; require an exact hash
+        # match against the previous cache manifest instead.
+        previous_input_hashes = record.get("input_hashes") or {}
+        current_input_hashes = current.get("input_hashes") or {}
+        changed_inputs = set()
+        for path in all_inputs:
+            dependency_exists = (workspace / path).is_file()
+            previous_hash = previous_input_hashes.get(path)
+            current_hash = current_input_hashes.get(path)
+
+            if path in tracked_paths:
+                if path in changed_paths or not dependency_exists:
+                    changed_inputs.add(path)
+                    continue
+            elif not dependency_exists:
+                changed_inputs.add(path)
+                continue
+
+            # A dependency absent from either manifest, or whose bytes changed,
+            # is not proven reusable regardless of whether Git tracks it.
+            if (
+                not previous_hash
+                or not current_hash
+                or previous_hash != current_hash
+            ):
+                changed_inputs.add(path)
         if previous_source and previous_source != current_source:
             changed_inputs.add(previous_source)
             if current_source:
