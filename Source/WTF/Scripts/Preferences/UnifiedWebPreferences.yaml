@@ -1414,11 +1414,11 @@ CSSSymbolsFunctionEnabled:
 
 CSSTextAutospaceSizeEnabled:
   type: bool
-  status: testable
+  status: stable
   category: css
   humanReadableName: "CSS text-autospace-size property"
   humanReadableDescription: "Enable the text-autospace-size property, which controls the width of the space inserted by text-autospace"
-  defaultValue: false
+  defaultValue: true
 
 CSSTextDecorationInsetEnabled:
   type: bool

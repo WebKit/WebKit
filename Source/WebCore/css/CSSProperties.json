@@ -2088,6 +2088,9 @@
                         "sink": true
                     }
                 },
+                "animation-wrapper": {
+                    "requires-setter": "setTextAutospaceSizeFromAnimation"
+                },
                 "computed": {
                     "initial": {
                         "constexpr": true

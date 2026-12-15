@@ -243,6 +243,7 @@ inline void BuilderState::setFontDescriptionTextAutospaceSize(TextAutospaceSize 
         return;
 
     m_style->setTextAutospaceSize(WTF::move(textAutospaceSize));
+    m_fontDirty = true;
 }
 
 inline void BuilderState::setFontDescriptionTextRenderingMode(TextRenderingMode textRenderingMode)
