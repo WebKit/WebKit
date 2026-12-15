@@ -1,0 +1,8 @@
+
+Harness Error (TIMEOUT), message = null
+
+TIMEOUT Direct `eval` is allowed but reported by both checks. Test timed out
+NOTRUN Indirect `eval` is allowed but reported by both checks.
+NOTRUN `new Function` is allowed but reported by both checks.
+NOTRUN `setTimeout` is allowed but reported by both checks.
+

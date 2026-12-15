@@ -1,0 +1,7 @@
+
+Harness Error (TIMEOUT), message = null
+
+TIMEOUT DedicatedWorker: a JSON module import is reported on the creator. Test timed out
+NOTRUN SharedWorker: a JSON module import is reported on the creator.
+NOTRUN AudioWorklet: a JSON module import is reported on the creator.
+

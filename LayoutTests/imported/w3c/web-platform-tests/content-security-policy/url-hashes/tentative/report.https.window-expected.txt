@@ -1,0 +1,10 @@
+
+FAIL violation report should contain the url hash of a script blocked in a document assert_equals: expected (string) "url-sha256-k+e47203XmuXGnYclvEJad1CqOLmgqAGIpu4xOE4MEg=" but got (undefined) undefined
+FAIL violation report should contain the url hash of a script blocked in a dedicated worker assert_equals: expected (string) "url-sha256-k+e47203XmuXGnYclvEJad1CqOLmgqAGIpu4xOE4MEg=" but got (undefined) undefined
+FAIL violation report should contain the url hash of a script blocked in a shared worker assert_equals: expected (string) "url-sha256-k+e47203XmuXGnYclvEJad1CqOLmgqAGIpu4xOE4MEg=" but got (undefined) undefined
+FAIL violation report should contain the url hash of a script blocked in a service worker assert_equals: expected (string) "url-sha256-k+e47203XmuXGnYclvEJad1CqOLmgqAGIpu4xOE4MEg=" but got (undefined) undefined
+FAIL violation report should contain the url hash of the relative URL string of a blocked script assert_equals: expected (string) "url-sha256-idUt1lkA7P9ehz7Yz1P5USBar6neNbzkUPH+WQoM52A=" but got (undefined) undefined
+FAIL violation report should contain the url hash of the URL string of a script blocked after a redirect assert_equals: expected (string) "url-sha256-vIZcxvWnGOEGgvxLjGNpvJG4+3147xOu4lE9Jgc8NGo=" but got (undefined) undefined
+FAIL violation report should contain the url hash of the module specifier of a blocked import assert_equals: expected (string) "url-sha256-QnZp9i3UgG8gpQ1BGtWTJ013xuYf1puslpqA//6vwMA=" but got (undefined) undefined
+FAIL violation report should contain the url hash of the bare specifier of a blocked import assert_equals: expected (string) "url-sha256-I7DRKrEwJaRwMxGwBHSft7jfguBfxUaW+2Br0UoN940=" but got (undefined) undefined
+

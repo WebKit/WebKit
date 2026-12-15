@@ -12,14 +12,18 @@ Properties requiring vendor prefixes:
 None
 ------------------------------------------------------------------------
 List of files:
+/LayoutTests/imported/w3c/web-platform-tests/content-security-policy/inheritance/about-blank-from-javascript-url-inherits-csp-from-initiator.sub.html
 /LayoutTests/imported/w3c/web-platform-tests/content-security-policy/inheritance/auxiliary-blank-document.html
 /LayoutTests/imported/w3c/web-platform-tests/content-security-policy/inheritance/blob-inherits-from-meta-http-equiv-with-invalid-characters.html
 /LayoutTests/imported/w3c/web-platform-tests/content-security-policy/inheritance/blob-url-in-child-frame-self-navigate-inherits.sub.html
 /LayoutTests/imported/w3c/web-platform-tests/content-security-policy/inheritance/blob-url-in-main-window-self-navigate-inherits.sub.html
 /LayoutTests/imported/w3c/web-platform-tests/content-security-policy/inheritance/blob-url-inherits-from-initiator.sub.html
 /LayoutTests/imported/w3c/web-platform-tests/content-security-policy/inheritance/document-write-iframe.html
+/LayoutTests/imported/w3c/web-platform-tests/content-security-policy/inheritance/encoded-path-inheritance.sub.html
+/LayoutTests/imported/w3c/web-platform-tests/content-security-policy/inheritance/encoded-path-inheritance.sub.html.sub.headers
 /LayoutTests/imported/w3c/web-platform-tests/content-security-policy/inheritance/frame-src-javascript-url.html
 /LayoutTests/imported/w3c/web-platform-tests/content-security-policy/inheritance/history-iframe.sub.html
+/LayoutTests/imported/w3c/web-platform-tests/content-security-policy/inheritance/history-multi-frame-navigation.html
 /LayoutTests/imported/w3c/web-platform-tests/content-security-policy/inheritance/history.sub.html
 /LayoutTests/imported/w3c/web-platform-tests/content-security-policy/inheritance/iframe-all-local-schemes-inherit-self.sub.html
 /LayoutTests/imported/w3c/web-platform-tests/content-security-policy/inheritance/iframe-all-local-schemes.sub.html

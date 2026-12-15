@@ -1,0 +1,5 @@
+primer text
+
+
+FAIL font-src "none" is enforced even when the stylesheet is already in the MemoryCache assert_equals: Strict iframe: font must be blocked by CSP. expected "error" but got "loaded"
+

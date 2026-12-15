@@ -1,0 +1,4 @@
+
+PASS setTimeout() string handler runs after a policy blocking eval is added
+PASS setInterval() string handler keeps running after a policy blocking eval is added
+

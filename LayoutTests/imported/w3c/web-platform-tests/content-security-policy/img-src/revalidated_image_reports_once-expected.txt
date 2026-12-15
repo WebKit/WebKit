@@ -1,0 +1,3 @@
+
+PASS Revalidating a cached image from another document reports the violation once
+

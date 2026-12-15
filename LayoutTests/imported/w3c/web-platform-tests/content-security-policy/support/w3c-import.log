@@ -24,9 +24,14 @@ List of files:
 /LayoutTests/imported/w3c/web-platform-tests/content-security-policy/support/fail.png
 /LayoutTests/imported/w3c/web-platform-tests/content-security-policy/support/file-prefetch-allowed.html
 /LayoutTests/imported/w3c/web-platform-tests/content-security-policy/support/fonts.css
+/LayoutTests/imported/w3c/web-platform-tests/content-security-policy/support/img_no_cache.py
+/LayoutTests/imported/w3c/web-platform-tests/content-security-policy/support/img_revalidate_subframe.html
+/LayoutTests/imported/w3c/web-platform-tests/content-security-policy/support/img_revalidate_subframe.html.headers
 /LayoutTests/imported/w3c/web-platform-tests/content-security-policy/support/import-scripts.js
+/LayoutTests/imported/w3c/web-platform-tests/content-security-policy/support/incremental-pdf.py
 /LayoutTests/imported/w3c/web-platform-tests/content-security-policy/support/inject-image.js
 /LayoutTests/imported/w3c/web-platform-tests/content-security-policy/support/inject-image.sub.js
+/LayoutTests/imported/w3c/web-platform-tests/content-security-policy/support/linearized.pdf
 /LayoutTests/imported/w3c/web-platform-tests/content-security-policy/support/logTest.sub.js
 /LayoutTests/imported/w3c/web-platform-tests/content-security-policy/support/manifest.json
 /LayoutTests/imported/w3c/web-platform-tests/content-security-policy/support/nonce-should-be-blocked.js

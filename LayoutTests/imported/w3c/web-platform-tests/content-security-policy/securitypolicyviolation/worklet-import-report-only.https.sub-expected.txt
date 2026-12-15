@@ -1,0 +1,3 @@
+
+FAIL A CSP violation under report-only policy for a worklet's top-level module script dispatches one securitypolicyviolation event assert_equals: expected 1 but got 0
+

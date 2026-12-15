@@ -1,0 +1,8 @@
+
+PASS Direct `eval` of a string is blocked by Trusted Types despite `trusted-types-eval`.
+PASS Indirect `eval` of a string is blocked by Trusted Types despite `trusted-types-eval`.
+PASS `new Function` with a string is blocked by Trusted Types despite `trusted-types-eval`.
+PASS `setTimeout` with a string is blocked by Trusted Types despite `trusted-types-eval`.
+PASS `eval` of a TrustedScript is allowed with `trusted-types-eval`.
+PASS `setTimeout` with a TrustedScript is allowed with `trusted-types-eval`.
+

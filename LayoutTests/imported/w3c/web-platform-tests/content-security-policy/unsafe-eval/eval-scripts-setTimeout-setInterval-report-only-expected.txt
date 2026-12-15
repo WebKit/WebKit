@@ -1,0 +1,6 @@
+
+PASS setTimeout() reports a violation for a string handler even if the timer is cleared right away
+PASS setTimeout() reports a violation for a string handler and runs it
+PASS setInterval() reports a violation for a string handler even if the timer is cleared right away
+PASS setInterval() reports a violation for a string handler and runs it
+

@@ -1282,6 +1282,7 @@ imported/w3c/web-platform-tests/html/dom/elements/global-attributes/dir-shadow-3
 
 # csp tests which fail stress test mode.
 imported/w3c/web-platform-tests/content-security-policy/font-src/font-match-allowed.sub.html [ Failure Pass ]
+imported/w3c/web-platform-tests/content-security-policy/font-src/shared-stylesheet-font-cache-bypass-strict-first.html [ Failure Pass ]
 
 [ Debug ] imported/w3c/web-platform-tests/service-workers/service-worker/getregistrations.https.html [ Slow ]
 [ Debug ] imported/w3c/web-platform-tests/service-workers/service-worker/multiple-update.https.html [ Slow ]
@@ -1391,11 +1392,10 @@ imported/w3c/web-platform-tests/content-security-policy/reporting-api/dedicated-
 # Skip Content Security Policy tests that time out
 imported/w3c/web-platform-tests/content-security-policy/sandbox/autoplay-disabled-by-csp.html [ Skip ]
 imported/w3c/web-platform-tests/content-security-policy/script-src/script-src-trusted_types_eval_DedicatedWorker.html [ Skip ]
-imported/w3c/web-platform-tests/content-security-policy/script-src/tentative/script-url-blocked-report-contains-hash-dedicated-worker.https.html [ Skip ]
-imported/w3c/web-platform-tests/content-security-policy/script-src/tentative/script-url-blocked-report-contains-hash-service-worker.https.html [ Skip ]
-imported/w3c/web-platform-tests/content-security-policy/script-src/tentative/script-url-blocked-report-contains-hash-shared-worker.https.html [ Skip ]
-imported/w3c/web-platform-tests/content-security-policy/script-src/tentative/script-url-blocked-report-contains-hash.https.html [ Skip ]
+imported/w3c/web-platform-tests/content-security-policy/script-src/script-src-trusted_types_eval_report_only_policies.window.html [ Skip ]
+imported/w3c/web-platform-tests/content-security-policy/script-src/script-src-trusted_types_eval_report_only_policies_without_default_policy.window.html [ Skip ]
 imported/w3c/web-platform-tests/content-security-policy/child-src/child-src-cross-origin-load.sub.html [ Skip ]
+imported/w3c/web-platform-tests/content-security-policy/connect-src/connect-src-json-import-in-worker-and-worklet-blocked.https.html [ Skip ]
 imported/w3c/web-platform-tests/content-security-policy/connect-src/connect-src-webtransport-allowed.sub.https.html [ Skip ]
 imported/w3c/web-platform-tests/content-security-policy/connect-src/connect-src-webtransport-hashes.sub.https.html [ Skip ]
 imported/w3c/web-platform-tests/content-security-policy/frame-ancestors/frame-ancestors-nested-cross-in-cross-none-block.html [ Skip ]
@@ -1454,10 +1454,12 @@ imported/w3c/web-platform-tests/content-security-policy/navigation/to-javascript
 imported/w3c/web-platform-tests/content-security-policy/resource-hints/prefetch-ignores-prefetch-src.sub.html [ Skip ]
 imported/w3c/web-platform-tests/content-security-policy/securitypolicyviolation/img-src-redirect-upgrade-reporting.https.html [ Skip ]
 imported/w3c/web-platform-tests/content-security-policy/securitypolicyviolation/inside-dedicated-worker.html [ Skip ]
+imported/w3c/web-platform-tests/content-security-policy/securitypolicyviolation/inside-nested-dedicated-worker.html [ Skip ]
 webkit.org/b/246442 imported/w3c/web-platform-tests/content-security-policy/securitypolicyviolation/inside-service-worker.https.html [ Skip ]
 imported/w3c/web-platform-tests/content-security-policy/securitypolicyviolation/script-sample-no-opt-in.html [ Skip ]
 imported/w3c/web-platform-tests/content-security-policy/securitypolicyviolation/securitypolicyviolation-block-cross-origin-image-from-script.sub.html [ Skip ]
-imported/w3c/web-platform-tests/content-security-policy/securitypolicyviolation/targeting.html [ Skip ]
+imported/w3c/web-platform-tests/content-security-policy/securitypolicyviolation/targeting-for-inline-handler-in-markup-then-disconnected.html [ Skip ]
+imported/w3c/web-platform-tests/content-security-policy/securitypolicyviolation/targeting-for-inline-handler-in-markup.html [ Skip ]
 imported/w3c/web-platform-tests/content-security-policy/securitypolicyviolation/upgrade-insecure-requests-reporting.https.html [ Skip ]
 imported/w3c/web-platform-tests/content-security-policy/reporting/post-redirect-stacktrace.https.html [ Skip ]
 imported/w3c/web-platform-tests/content-security-policy/reporting/report-original-url.sub.html [ Skip ]

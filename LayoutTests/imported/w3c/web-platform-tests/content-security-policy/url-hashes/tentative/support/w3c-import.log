@@ -1,0 +1,40 @@
+The tests in this directory were imported from the W3C repository.
+Do NOT modify these tests directly in WebKit.
+Instead, create a pull request on the WPT github:
+	https://github.com/web-platform-tests/wpt
+
+Then run the Tools/Scripts/import-w3c-tests in WebKit to reimport
+
+Do NOT modify or remove this file.
+
+------------------------------------------------------------------------
+Properties requiring vendor prefixes:
+None
+------------------------------------------------------------------------
+List of files:
+/LayoutTests/imported/w3c/web-platform-tests/content-security-policy/url-hashes/tentative/support/add_dynamic_script.js
+/LayoutTests/imported/w3c/web-platform-tests/content-security-policy/url-hashes/tentative/support/create_worker.js
+/LayoutTests/imported/w3c/web-platform-tests/content-security-policy/url-hashes/tentative/support/document.py
+/LayoutTests/imported/w3c/web-platform-tests/content-security-policy/url-hashes/tentative/support/dynamic_import.sub.js
+/LayoutTests/imported/w3c/web-platform-tests/content-security-policy/url-hashes/tentative/support/early_hints.html
+/LayoutTests/imported/w3c/web-platform-tests/content-security-policy/url-hashes/tentative/support/early_hints_loader.h2.py
+/LayoutTests/imported/w3c/web-platform-tests/content-security-policy/url-hashes/tentative/support/early_hints_script.js
+/LayoutTests/imported/w3c/web-platform-tests/content-security-policy/url-hashes/tentative/support/externalScript.js
+/LayoutTests/imported/w3c/web-platform-tests/content-security-policy/url-hashes/tentative/support/frame.js
+/LayoutTests/imported/w3c/web-platform-tests/content-security-policy/url-hashes/tentative/support/iframe.sub.html
+/LayoutTests/imported/w3c/web-platform-tests/content-security-policy/url-hashes/tentative/support/iframe_inline_script.sub.html
+/LayoutTests/imported/w3c/web-platform-tests/content-security-policy/url-hashes/tentative/support/iframe_meta_multiple.html
+/LayoutTests/imported/w3c/web-platform-tests/content-security-policy/url-hashes/tentative/support/iframe_svg.sub.html
+/LayoutTests/imported/w3c/web-platform-tests/content-security-policy/url-hashes/tentative/support/iframe_svg_both.sub.html
+/LayoutTests/imported/w3c/web-platform-tests/content-security-policy/url-hashes/tentative/support/iframe_svg_xlink.sub.html
+/LayoutTests/imported/w3c/web-platform-tests/content-security-policy/url-hashes/tentative/support/import_scripts_worker.js
+/LayoutTests/imported/w3c/web-platform-tests/content-security-policy/url-hashes/tentative/support/link_header_preload.html
+/LayoutTests/imported/w3c/web-platform-tests/content-security-policy/url-hashes/tentative/support/link_header_script.js
+/LayoutTests/imported/w3c/web-platform-tests/content-security-policy/url-hashes/tentative/support/preload.sub.html
+/LayoutTests/imported/w3c/web-platform-tests/content-security-policy/url-hashes/tentative/support/static_import.sub.js
+/LayoutTests/imported/w3c/web-platform-tests/content-security-policy/url-hashes/tentative/support/util.js
+/LayoutTests/imported/w3c/web-platform-tests/content-security-policy/url-hashes/tentative/support/worker-report.js
+/LayoutTests/imported/w3c/web-platform-tests/content-security-policy/url-hashes/tentative/support/worker.sub.html
+/LayoutTests/imported/w3c/web-platform-tests/content-security-policy/url-hashes/tentative/support/workerScript.js
+/LayoutTests/imported/w3c/web-platform-tests/content-security-policy/url-hashes/tentative/support/worklet.sub.html
+/LayoutTests/imported/w3c/web-platform-tests/content-security-policy/url-hashes/tentative/support/worklet_module.js

@@ -1,0 +1,3 @@
+
+FAIL script-specific violation report contains correct urlHash in dedicated worker assert_equals: expected (string) "url-sha256-p+Sd+y9eY+5umD/tipmJrmPOfXKVH/gbFzlokfwKodg=" but got (undefined) undefined
+

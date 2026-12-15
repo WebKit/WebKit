@@ -1,0 +1,3 @@
+
+FAIL targeting-for-inline-handler-in-shadow-dom assert_equals: expected 10 but got 12
+

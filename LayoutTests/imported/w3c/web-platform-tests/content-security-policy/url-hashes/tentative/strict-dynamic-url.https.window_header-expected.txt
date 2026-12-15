@@ -1,0 +1,3 @@
+
+FAIL strict-dynamic-url should allow script dynamically inserted by a script allowed by its url hash assert_equals: expected "SCRIPT_RAN" but got "CSP_VIOLATION script-src-elem https://web-platform.test:9443/content-security-policy/url-hashes/tentative/support/add_dynamic_script.js"
+

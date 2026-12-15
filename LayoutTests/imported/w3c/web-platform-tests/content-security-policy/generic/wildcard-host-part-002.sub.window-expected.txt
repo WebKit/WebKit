@@ -1,0 +1,7 @@
+
+PASS Host wildcard allows arbitrary hosts (default host).
+PASS Host wildcard allows arbitrary hosts (www1).
+PASS Host wildcard allows arbitrary hosts (www2).
+PASS Host wildcard doesn't affect port matching (port 8801).
+PASS Host wildcard doesn't affect path matching.
+

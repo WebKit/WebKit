@@ -1,0 +1,6 @@
+
+FAIL `eval` is allowed but reported by a report-only policy without `trusted-types-eval`. promise_test: Unhandled rejection with value: object "EvalError: Refused to evaluate a string as JavaScript because 'unsafe-eval' or 'trusted-types-eval' is not an allowed source of script in the following Content Security Policy directive: "script-src 'self' 'trusted-types-eval'".
+"
+FAIL `new Function` is allowed but reported by a report-only policy without `trusted-types-eval`. promise_test: Unhandled rejection with value: object "EvalError: Refused to evaluate a string as JavaScript because 'unsafe-eval' or 'trusted-types-eval' is not an allowed source of script in the following Content Security Policy directive: "script-src 'self' 'trusted-types-eval'".
+"
+

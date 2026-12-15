@@ -1,5 +1,4 @@
 
-
 PASS CSP: "img-src 'none'\x01" should allow rendering (Invalid directive ignored).
 PASS CSP: "img-src 'none' http:\x01" should allow rendering (Invalid directive ignored).
 PASS CSP: "img-src 'self'\x01" should allow rendering (Invalid directive ignored).

@@ -17,3 +17,5 @@ List of files:
 /LayoutTests/imported/w3c/web-platform-tests/content-security-policy/font-src/font-none-blocked.sub.html
 /LayoutTests/imported/w3c/web-platform-tests/content-security-policy/font-src/font-self-allowed.html
 /LayoutTests/imported/w3c/web-platform-tests/content-security-policy/font-src/font-stylesheet-font-blocked.sub.html
+/LayoutTests/imported/w3c/web-platform-tests/content-security-policy/font-src/shared-stylesheet-font-cache-bypass-strict-first.html
+/LayoutTests/imported/w3c/web-platform-tests/content-security-policy/font-src/shared-stylesheet-font-cache-bypass.html

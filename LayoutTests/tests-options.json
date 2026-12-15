@@ -668,6 +668,9 @@
     "imported/w3c/web-platform-tests/content-security-policy/embedded-enforcement/required_csp-header.html": [
         "slow"
     ],
+    "imported/w3c/web-platform-tests/content-security-policy/frame-ancestors/frame-ancestors-from-serviceworker-cross-site.https.sub.html": [
+        "slow"
+    ],
     "imported/w3c/web-platform-tests/content-security-policy/frame-ancestors/frame-ancestors-nested-cross-in-same-star-allow.html": [
         "slow"
     ],
@@ -1461,6 +1464,12 @@
         "slow"
     ],
     "imported/w3c/web-platform-tests/content-security-policy/inheritance/history-iframe.sub.html": [
+        "slow"
+    ],
+    "imported/w3c/web-platform-tests/content-security-policy/inheritance/sandboxed-data-scheme.html": [
+        "slow"
+    ],
+    "imported/w3c/web-platform-tests/content-security-policy/parsing/invalid-bytes.html": [
         "slow"
     ],
     "imported/w3c/web-platform-tests/content-security-policy/report-hash/multiple-policies.https.sub.html": [

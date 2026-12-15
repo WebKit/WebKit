@@ -1,0 +1,7 @@
+
+PASS targeting-for-inline-style
+PASS assert_equals(e.blockedURI, "inline")
+PASS assert_equals(e.lineNumber, 20)
+PASS assert_in_array(e.columnNumber, [1, 20])
+PASS assert_equals(e.target, document.getElementById("target"))
+

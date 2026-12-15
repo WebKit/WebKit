@@ -23,4 +23,6 @@ List of files:
 /LayoutTests/imported/w3c/web-platform-tests/content-security-policy/frame-ancestors/support/frame-ancestors.sub.html.sub.headers
 /LayoutTests/imported/w3c/web-platform-tests/content-security-policy/frame-ancestors/support/frame-in-frame.sub.html
 /LayoutTests/imported/w3c/web-platform-tests/content-security-policy/frame-ancestors/support/frame-in-frame.sub.html.sub.headers
+/LayoutTests/imported/w3c/web-platform-tests/content-security-policy/frame-ancestors/support/service-worker-frame-ancestors.js
+/LayoutTests/imported/w3c/web-platform-tests/content-security-policy/frame-ancestors/support/service-worker-frame-helper.html
 /LayoutTests/imported/w3c/web-platform-tests/content-security-policy/frame-ancestors/support/service-worker.js

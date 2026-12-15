@@ -1,0 +1,9 @@
+
+FAIL Direct `eval` is allowed when every policy allows it. promise_test: Unhandled rejection with value: object "EvalError: Refused to evaluate a string as JavaScript because 'unsafe-eval' or 'trusted-types-eval' is not an allowed source of script in the following Content Security Policy directive: "script-src 'self' 'trusted-types-eval'".
+"
+FAIL Indirect `eval` is allowed when every policy allows it. promise_test: Unhandled rejection with value: object "EvalError: Refused to evaluate a string as JavaScript because 'unsafe-eval' or 'trusted-types-eval' is not an allowed source of script in the following Content Security Policy directive: "script-src 'self' 'trusted-types-eval'".
+"
+FAIL `new Function` is allowed when every policy allows it. promise_test: Unhandled rejection with value: object "EvalError: Refused to evaluate a string as JavaScript because 'unsafe-eval' or 'trusted-types-eval' is not an allowed source of script in the following Content Security Policy directive: "script-src 'self' 'trusted-types-eval'".
+"
+FAIL `setTimeout` is allowed when every policy allows it. assert_unreached: No CSP violation should fire. Reached unreachable code
+

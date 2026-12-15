@@ -1,0 +1,11 @@
+
+PASS targeting-for-inline-style-in-shadow-dom
+PASS assert_equals(e.blockedURI, "inline")
+PASS assert_equals(e.lineNumber, 12)
+PASS assert_in_array(e.columnNumber, [12, 23])
+PASS assert_equals(e.target, style)
+PASS assert_equals(e.blockedURI, "inline") 1
+PASS assert_equals(e.lineNumber, 12) 1
+PASS assert_in_array(e.columnNumber, [12, 23]) 1
+PASS assert_equals(e.target, document.getElementById("target"))
+

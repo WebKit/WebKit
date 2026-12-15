@@ -1,0 +1,17 @@
+
+FAIL url hashes should allow script by its URL string with sha384 assert_equals: expected "SCRIPT_RAN" but got "CSP_VIOLATION script-src-elem https://web-platform.test:9443/content-security-policy/url-hashes/tentative/support/externalScript.js"
+FAIL url hashes should allow script by its URL string with sha512 assert_equals: expected "SCRIPT_RAN" but got "CSP_VIOLATION script-src-elem https://web-platform.test:9443/content-security-policy/url-hashes/tentative/support/externalScript.js"
+FAIL url hashes should allow script by its URL string in base64 assert_equals: expected "SCRIPT_RAN" but got "CSP_VIOLATION script-src-elem https://web-platform.test:9443/content-security-policy/url-hashes/tentative/support/externalScript.js?q=0"
+FAIL url hashes should allow script by its URL string in base64url assert_equals: expected "SCRIPT_RAN" but got "CSP_VIOLATION script-src-elem https://web-platform.test:9443/content-security-policy/url-hashes/tentative/support/externalScript.js?q=0"
+FAIL url hashes should allow script by its URL string in uppercase assert_equals: expected "SCRIPT_RAN" but got "CSP_VIOLATION script-src-elem https://web-platform.test:9443/content-security-policy/url-hashes/tentative/support/externalScript.js"
+PASS url hashes should not allow script with a data: URL string by its URL string
+PASS url hashes should not allow script with a blob: URL string by its URL string
+PASS an expression with an invalid character should not be a url hash
+PASS an expression with an unknown algorithm should not be a url hash
+PASS an expression with no hash should not be a url hash
+FAIL an expression with a hash of the wrong length should be a url hash assert_equals: expected "CSP_VIOLATION script-src-elem <the script being tested>" but got "SCRIPT_RAN"
+FAIL url hashes should allow parser-inserted script despite 'strict-dynamic' assert_equals: expected "SCRIPT_RAN" but got "CSP_VIOLATION script-src-elem https://web-platform.test:9443/content-security-policy/url-hashes/tentative/support/externalScript.js"
+PASS hashes should not allow script by its URL string
+PASS hashes should allow an inline script by its content
+PASS url hashes should not allow an inline script by its content
+

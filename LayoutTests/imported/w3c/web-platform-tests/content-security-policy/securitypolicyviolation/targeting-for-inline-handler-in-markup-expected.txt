@@ -1,0 +1,7 @@
+Click me
+
+Harness Error (TIMEOUT), message = null
+
+TIMEOUT targeting-for-inline-handler-in-markup Test timed out
+NOTRUN targeting-for-inline-handler-in-markup 1
+

@@ -1,0 +1,3 @@
+
+FAIL strict-dynamic-url should allow script dynamically inserted by an inline script allowed by its hash assert_equals: expected "SCRIPT_RAN" but got "CSP_VIOLATION"
+

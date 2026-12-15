@@ -1,0 +1,7 @@
+
+PASS DOMParser.parseFromString()
+PASS DOMParser.parseFromString() with body onload
+PASS template.innerHTML
+PASS setAttribute() in template contents
+PASS setAttribute() in a document created by createHTMLDocument()
+

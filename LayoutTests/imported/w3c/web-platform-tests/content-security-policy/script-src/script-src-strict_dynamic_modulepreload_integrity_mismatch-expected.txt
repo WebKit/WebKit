@@ -1,0 +1,10 @@
+A modulepreloaded parser-inserted module script with mismatched integrity is not allowed with `strict-dynamic`.
+
+
+PASS Parser-inserted external module script with unverified integrity hitting a `modulepreload` entry is blocked with `strict-dynamic`.
+PASS Parser-inserted external module script with policy hash hitting a `modulepreload` entry with dummy integrity is blocked with `strict-dynamic`.
+PASS Parser-inserted external module script with dummy integrity hitting a `modulepreload` entry with dummy integrity is blocked with `strict-dynamic`.
+PASS Parser-inserted external module script hitting a `modulepreload` entry with a dummy sha256 integrity hash fails to load.
+PASS Parser-inserted data: module script with unverified integrity hitting a `modulepreload` entry is blocked with `strict-dynamic`.
+PASS Parser-inserted external module script with matching verified integrity hitting a `modulepreload` entry is allowed with `strict-dynamic`.
+

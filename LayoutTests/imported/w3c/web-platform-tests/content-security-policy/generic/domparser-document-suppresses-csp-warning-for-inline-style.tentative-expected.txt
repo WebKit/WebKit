@@ -1,0 +1,3 @@
+
+FAIL DOMParser-parsed inline styles remain blocked by the calling page's CSP; only the console warning is suppressed assert_equals: <style> elements must still be blocked by the calling document's CSP inside a DOMParser document, for the same reason. expected null but got object "[object CSSStyleSheet]"
+

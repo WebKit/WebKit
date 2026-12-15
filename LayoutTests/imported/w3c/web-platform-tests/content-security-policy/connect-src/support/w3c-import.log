@@ -12,6 +12,7 @@ Properties requiring vendor prefixes:
 None
 ------------------------------------------------------------------------
 List of files:
+/LayoutTests/imported/w3c/web-platform-tests/content-security-policy/connect-src/support/import-json-module.js
 /LayoutTests/imported/w3c/web-platform-tests/content-security-policy/connect-src/support/shared-worker-make-xhr-allowed.sub.js
 /LayoutTests/imported/w3c/web-platform-tests/content-security-policy/connect-src/support/shared-worker-make-xhr-blocked.sub.js
 /LayoutTests/imported/w3c/web-platform-tests/content-security-policy/connect-src/support/shared-worker-make-xhr-blocked.sub.js.sub.headers

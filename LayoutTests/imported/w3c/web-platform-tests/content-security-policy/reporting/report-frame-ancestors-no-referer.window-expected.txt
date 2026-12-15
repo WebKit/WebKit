@@ -1,0 +1,5 @@
+
+FAIL Same-origin frame-ancestors violation report has no Referer header or referrer field assert_equals: frame-ancestors violation report body must have an empty referrer. expected "" but got "http://web-platform.test:8800/common/blank.html"
+FAIL Cross-origin frame-ancestors violation report to embedder origin has no Referer header or referrer field assert_equals: frame-ancestors violation report body must have an empty referrer. expected "" but got "http://web-platform.test:8800/common/blank.html"
+FAIL Cross-origin frame-ancestors violation report to embedded origin has no Referer header or referrer field assert_equals: frame-ancestors violation report body must have an empty referrer. expected "" but got "http://web-platform.test:8800/common/blank.html"
+

@@ -1,0 +1,4 @@
+
+FAIL A blocked static import in an AudioWorklet is reported on the creator document. promise_test: Unhandled rejection with value: object "Error: No report received"
+FAIL Violation report status OK. undefined is not an object (evaluating 'data[0]["body"]')
+

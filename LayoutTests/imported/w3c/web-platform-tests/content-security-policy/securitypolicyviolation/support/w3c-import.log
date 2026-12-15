@@ -12,6 +12,9 @@ Properties requiring vendor prefixes:
 None
 ------------------------------------------------------------------------
 List of files:
+/LayoutTests/imported/w3c/web-platform-tests/content-security-policy/securitypolicyviolation/support/inside-nested-worker-inner.sub.js
+/LayoutTests/imported/w3c/web-platform-tests/content-security-policy/securitypolicyviolation/support/inside-nested-worker-outer.sub.js
+/LayoutTests/imported/w3c/web-platform-tests/content-security-policy/securitypolicyviolation/support/inside-nested-worker-outer.sub.js.headers
 /LayoutTests/imported/w3c/web-platform-tests/content-security-policy/securitypolicyviolation/support/inside-worker.sub.js
 /LayoutTests/imported/w3c/web-platform-tests/content-security-policy/securitypolicyviolation/support/inside-worker.sub.js.headers
 /LayoutTests/imported/w3c/web-platform-tests/content-security-policy/securitypolicyviolation/support/testharness-helper.sub.js

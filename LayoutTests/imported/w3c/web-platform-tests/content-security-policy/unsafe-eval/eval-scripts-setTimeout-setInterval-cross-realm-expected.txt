@@ -1,0 +1,9 @@
+
+
+PASS setTimeout() on a global whose policy blocks eval returns 0
+PASS setTimeout() from another realm on a global whose policy blocks eval returns 0
+PASS setTimeout() from a realm whose policy blocks eval on a global whose policy doesn't returns an ID and runs
+PASS setInterval() on a global whose policy blocks eval returns 0
+PASS setInterval() from another realm on a global whose policy blocks eval returns 0
+PASS setInterval() from a realm whose policy blocks eval on a global whose policy doesn't returns an ID and runs
+

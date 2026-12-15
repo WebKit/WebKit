@@ -14,3 +14,4 @@ None
 List of files:
 /LayoutTests/imported/w3c/web-platform-tests/content-security-policy/parsing/invalid-bytes.html
 /LayoutTests/imported/w3c/web-platform-tests/content-security-policy/parsing/invalid-directive.html
+/LayoutTests/imported/w3c/web-platform-tests/content-security-policy/parsing/keyword-source-with-trailing-characters.html

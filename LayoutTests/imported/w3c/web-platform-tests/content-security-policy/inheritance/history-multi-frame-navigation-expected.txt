@@ -1,0 +1,4 @@
+
+FAIL Same-document navigation in child frame during pending parent history navigation preserves CSP assert_equals: expected "img blocked" but got "img loaded"
+FAIL Same-document navigation in parent frame during pending history navigation preserves child FrameNavigationEntry assert_equals: expected "img blocked" but got "img loaded"
+

@@ -1,0 +1,6 @@
+
+FAIL Direct `eval` is blocked by a second policy without `trusted-types-eval`. assert_equals: expected "script-src 'self'" but got "script-src 'self' 'trusted-types-eval'; require-trusted-types-for 'script'"
+PASS Indirect `eval` is blocked by a second policy without `trusted-types-eval`.
+FAIL `new Function` is blocked by a second policy without `trusted-types-eval`. assert_equals: expected "script-src 'self'" but got "script-src 'self' 'trusted-types-eval'; require-trusted-types-for 'script'"
+PASS `setTimeout` is blocked by a second policy without `trusted-types-eval`.
+

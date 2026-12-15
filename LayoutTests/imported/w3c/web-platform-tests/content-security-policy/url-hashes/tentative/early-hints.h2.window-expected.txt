@@ -1,0 +1,7 @@
+
+FAIL url hashes should allow script preloaded by Early Hints with an absolute URL string by its URL string assert_equals: expected "PRELOADED" but got "NOT_PRELOADED"
+FAIL url hashes should allow script preloaded by Early Hints with a relative URL string by its URL string assert_equals: expected "PRELOADED" but got "NOT_PRELOADED"
+FAIL url hashes should allow script preloaded by Early Hints with a single-dot segment in its URL string by its URL string assert_equals: expected "PRELOADED" but got "NOT_PRELOADED"
+PASS url hashes should not allow script preloaded by Early Hints with a relative URL string by its absolute URL
+PASS url hashes should not allow script preloaded by Early Hints by another URL string
+

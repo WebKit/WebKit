@@ -1,0 +1,29 @@
+The tests in this directory were imported from the W3C repository.
+Do NOT modify these tests directly in WebKit.
+Instead, create a pull request on the WPT github:
+	https://github.com/web-platform-tests/wpt
+
+Then run the Tools/Scripts/import-w3c-tests in WebKit to reimport
+
+Do NOT modify or remove this file.
+
+------------------------------------------------------------------------
+Properties requiring vendor prefixes:
+None
+------------------------------------------------------------------------
+List of files:
+/LayoutTests/imported/w3c/web-platform-tests/content-security-policy/url-hashes/tentative/README.md
+/LayoutTests/imported/w3c/web-platform-tests/content-security-policy/url-hashes/tentative/base.https.window.js
+/LayoutTests/imported/w3c/web-platform-tests/content-security-policy/url-hashes/tentative/early-hints.h2.window.js
+/LayoutTests/imported/w3c/web-platform-tests/content-security-policy/url-hashes/tentative/header-and-meta.https.window.js
+/LayoutTests/imported/w3c/web-platform-tests/content-security-policy/url-hashes/tentative/import-maps.https.window.js
+/LayoutTests/imported/w3c/web-platform-tests/content-security-policy/url-hashes/tentative/modules.https.window.js
+/LayoutTests/imported/w3c/web-platform-tests/content-security-policy/url-hashes/tentative/policy.https.window.js
+/LayoutTests/imported/w3c/web-platform-tests/content-security-policy/url-hashes/tentative/preload.https.window.js
+/LayoutTests/imported/w3c/web-platform-tests/content-security-policy/url-hashes/tentative/report.https.window.js
+/LayoutTests/imported/w3c/web-platform-tests/content-security-policy/url-hashes/tentative/source-expressions.https.window.js
+/LayoutTests/imported/w3c/web-platform-tests/content-security-policy/url-hashes/tentative/strict-dynamic-url.https.window.js
+/LayoutTests/imported/w3c/web-platform-tests/content-security-policy/url-hashes/tentative/svg.https.window.js
+/LayoutTests/imported/w3c/web-platform-tests/content-security-policy/url-hashes/tentative/url-strings.https.window.js
+/LayoutTests/imported/w3c/web-platform-tests/content-security-policy/url-hashes/tentative/workers.https.window.js
+/LayoutTests/imported/w3c/web-platform-tests/content-security-policy/url-hashes/tentative/worklets.https.window.js

@@ -17,6 +17,9 @@ List of files:
 /LayoutTests/imported/w3c/web-platform-tests/content-security-policy/generic/cspro-not-enforced-in-worker.html
 /LayoutTests/imported/w3c/web-platform-tests/content-security-policy/generic/cspro-not-enforced-in-worker.html.sub.headers
 /LayoutTests/imported/w3c/web-platform-tests/content-security-policy/generic/directive-name-case-insensitive.sub.html
+/LayoutTests/imported/w3c/web-platform-tests/content-security-policy/generic/domparser-document-report-only-inline-style.html
+/LayoutTests/imported/w3c/web-platform-tests/content-security-policy/generic/domparser-document-report-only-inline-style.html.headers
+/LayoutTests/imported/w3c/web-platform-tests/content-security-policy/generic/domparser-document-suppresses-csp-warning-for-inline-style.tentative.html
 /LayoutTests/imported/w3c/web-platform-tests/content-security-policy/generic/duplicate-directive.sub.html
 /LayoutTests/imported/w3c/web-platform-tests/content-security-policy/generic/eval-typecheck-callout-order.html
 /LayoutTests/imported/w3c/web-platform-tests/content-security-policy/generic/eval-typecheck-callout-order.html.headers
@@ -52,6 +55,7 @@ List of files:
 /LayoutTests/imported/w3c/web-platform-tests/content-security-policy/generic/src-trailing-dot.sub.any.js.sub.headers
 /LayoutTests/imported/w3c/web-platform-tests/content-security-policy/generic/test-case.sub.js
 /LayoutTests/imported/w3c/web-platform-tests/content-security-policy/generic/unreached.js
+/LayoutTests/imported/w3c/web-platform-tests/content-security-policy/generic/wildcard-host-part-002.sub.window.js
 /LayoutTests/imported/w3c/web-platform-tests/content-security-policy/generic/wildcard-host-part.sub.window.js
 /LayoutTests/imported/w3c/web-platform-tests/content-security-policy/generic/wildcardHostTest.js
 /LayoutTests/imported/w3c/web-platform-tests/content-security-policy/generic/wildcardHostTestFailure.js
