@@ -20,7 +20,6 @@ jit/JIT.h
 jit/JITCode.h
 parser/Parser.h
 parser/ParserArena.h
-runtime/ArrayConstructor.cpp
 runtime/ClassInfo.h
 runtime/ClonedArguments.cpp
 runtime/DOMAnnotation.h

@@ -344,7 +344,7 @@ void JSModuleLoader::provideFetch(JSGlobalObject* globalObject, const Identifier
         entry->provideFetch(globalObject, moduleData); // can throw
 }
 
-JSPromise* JSModuleLoader::loadModule(JSGlobalObject* globalObject, const Identifier& specifier, RefPtr<ScriptFetchParameters> parameters, RefPtr<ScriptFetcher> scriptFetcher, OptionSet<ModuleLoadFlag> flags, const String& referrer)
+JSPromise* JSModuleLoader::loadModule(JSGlobalObject* globalObject, const Identifier& specifier, RefPtr<ScriptFetchParameters> parameters, RefPtr<ScriptFetcher> scriptFetcher, OptionSet<ModuleLoadFlag> flags, const String& referrer, ModulePhase phase)
 {
     VM& vm = globalObject->vm();
     auto scope = DECLARE_THROW_SCOPE(vm);
@@ -357,6 +357,10 @@ JSPromise* JSModuleLoader::loadModule(JSGlobalObject* globalObject, const Identi
         if (entry->fetchError())
             removeFailedFetchEntry(entry);
         else {
+            // The source phase comes before linking and evaluation, so errors from these do not matter to it once the module has a record.
+            if (phase == ModulePhase::Source && entry->record())
+                RELEASE_AND_RETURN(scope, entry->ensureModulePromise(globalObject));
+
             JSValue error = entry->error(globalObject);
             RETURN_IF_EXCEPTION(scope, nullptr);
             if (error)
@@ -372,7 +376,7 @@ JSPromise* JSModuleLoader::loadModule(JSGlobalObject* globalObject, const Identi
         RETURN_IF_EXCEPTION(scope, nullptr);
     }
 
-    AbstractModuleRecord::ModuleRequest request { specifier, ScriptFetchParameters::create(type) };
+    AbstractModuleRecord::ModuleRequest request { specifier, ScriptFetchParameters::create(type), phase };
     auto* context = ModuleLoadingContext::create(vm, request, WTF::move(scriptFetcher), flags);
 
     JSPromise* intermediatePromise = JSPromise::create(vm, globalObject->promiseStructure());
@@ -440,7 +444,7 @@ static String moduleReferrer(const Identifier& referrerKey)
     return referrerKey.string();
 }
 
-JSPromise* JSModuleLoader::requestImportModule(JSGlobalObject* globalObject, const Identifier& moduleName, const Identifier& referrer, RefPtr<ScriptFetchParameters> parameters, RefPtr<ScriptFetcher> scriptFetcher, bool deferred)
+JSPromise* JSModuleLoader::requestImportModule(JSGlobalObject* globalObject, const Identifier& moduleName, const Identifier& referrer, RefPtr<ScriptFetchParameters> parameters, RefPtr<ScriptFetcher> scriptFetcher, ModulePhase phase)
 {
     VM& vm = globalObject->vm();
     auto scope = DECLARE_THROW_SCOPE(vm);
@@ -449,15 +453,13 @@ JSPromise* JSModuleLoader::requestImportModule(JSGlobalObject* globalObject, con
     RETURN_IF_EXCEPTION(scope, nullptr);
 
     OptionSet<ModuleLoadFlag> flags { ModuleLoadFlag::Evaluate, ModuleLoadFlag::Dynamic };
-    if (deferred)
-        flags.add(ModuleLoadFlag::Deferred);
     // Per "fetch an import() module script graph", the referring script's base URL is the fetch's referrer.
-    JSPromise* promise = loadModule(globalObject, resolved, WTF::move(parameters), WTF::move(scriptFetcher), flags, moduleReferrer(referrer));
+    JSPromise* promise = loadModule(globalObject, resolved, WTF::move(parameters), WTF::move(scriptFetcher), flags, moduleReferrer(referrer), phase);
     RETURN_IF_EXCEPTION(scope, nullptr);
 
     JSPromise* resultPromise = JSPromise::create(vm, globalObject->promiseStructure());
     resultPromise->markAsHandled();
-    promise->performPromiseThenWithInternalMicrotask(vm, InternalMicrotask::ImportModuleNamespace, resultPromise, jsUndefined());
+    promise->performPromiseThenWithInternalMicrotask(vm, phase == ModulePhase::Source ? InternalMicrotask::ImportModuleSource : InternalMicrotask::ImportModuleNamespace, resultPromise, jsUndefined());
 
     return resultPromise;
 }
@@ -481,7 +483,7 @@ static bool moduleTypeIsAllowed(JSGlobalObject* globalObject, ScriptFetchParamet
     };
 }
 
-JSPromise* JSModuleLoader::importModule(JSGlobalObject* globalObject, JSString* moduleName, JSValue parameters, const SourceOrigin& referrer, bool deferred)
+JSPromise* JSModuleLoader::importModule(JSGlobalObject* globalObject, JSString* moduleName, JSValue parameters, const SourceOrigin& referrer, ModulePhase phase)
 {
     dataLogLnIf(Options::dumpModuleLoadingState(), "Loader [import] ", printableModuleKey(globalObject, moduleName));
 
@@ -505,7 +507,7 @@ JSPromise* JSModuleLoader::importModule(JSGlobalObject* globalObject, JSString* 
         fetchParams = ScriptFetchParameters::create(type.value());
 
     if (globalObject->globalObjectMethodTable()->moduleLoaderImportModule)
-        RELEASE_AND_RETURN(scope, globalObject->globalObjectMethodTable()->moduleLoaderImportModule(globalObject, this, moduleName, WTF::move(fetchParams), referrer, deferred));
+        RELEASE_AND_RETURN(scope, globalObject->globalObjectMethodTable()->moduleLoaderImportModule(globalObject, this, moduleName, WTF::move(fetchParams), referrer, phase));
 
     auto* promise = JSPromise::create(vm, globalObject->promiseStructure());
     auto moduleNameString = moduleName->value(globalObject);
@@ -660,9 +662,8 @@ JSPromise* JSModuleLoader::hostLoadImportedModule(JSGlobalObject* globalObject, 
     // FinishLoadingImportedModule populates it, and innerModuleLoading consults it,
     // but top-level loadModule (dynamic import) reaches here without checking.
     // Consult it now so we can skip the host resolve() hook for repeat imports.
-    {
-        auto& loadedModules = record ? record->loadedModules() : m_loadedModules;
-        if (auto iter = loadedModules.find(moduleMapKey); iter != loadedModules.end()) {
+    if (!record) {
+        if (auto iter = m_loadedModules.find(moduleMapKey); iter != m_loadedModules.end()) {
             AbstractModuleRecord* loaded = iter->value.m_module.get();
             ModuleRegistryEntry* loadedEntry = getRegisteredMayBeNull(loaded->moduleKey(), type);
             ASSERT(loadedEntry);
@@ -737,22 +738,6 @@ JSPromise* JSModuleLoader::hostLoadImportedModule(JSGlobalObject* globalObject, 
             RETURN_IF_EXCEPTION(scope, nullptr);
             return JSPromise::rejectedPromise(globalObject, fetchError);
         }
-
-        JSPromise* promise = mapEntry->loadPromise();
-        if (promise) {
-            if (mapEntry->record()) {
-                finishLoadingImportedModule(globalObject, referrer, moduleRequest, payload, mapEntry->record(), scriptFetcher);
-                RETURN_IF_EXCEPTION(scope, nullptr);
-            } else {
-                auto* context = ModuleLoadingContext::create(vm, ModuleLoadingContext::Step::Cached, referrer, moduleRequest, payload, mapEntry, scriptFetcher);
-                JSPromise* resultPromise = JSPromise::create(vm, globalObject->promiseStructure());
-                resultPromise->markAsHandled();
-                promise->performPromiseThenWithInternalMicrotask(vm, InternalMicrotask::ModuleLoadStep, resultPromise, context);
-                promise = resultPromise;
-            }
-
-            return promise;
-        }
     } else {
         mapEntry = ModuleRegistryEntry::create(vm, resolved, type, scriptFetcher);
         Locker locker { cellLock() };
@@ -770,6 +755,23 @@ JSPromise* JSModuleLoader::hostLoadImportedModule(JSGlobalObject* globalObject, 
 
     JSPromise* modulePromise = mapEntry->ensureModulePromise(globalObject);
     RETURN_IF_EXCEPTION(scope, nullptr);
+
+    // InnerModuleLoading loads the dependencies of a module requested by another module, so it only has to be parsed.
+    // The root of a graph is linked and evaluated once loadPromise settles, so its dependencies have to be loaded too.
+    ASSERT(record || moduleRequest.m_phase != ModulePhase::Source);
+    if (JSPromise* promise = record ? modulePromise : mapEntry->loadPromise()) {
+        if (mapEntry->record()) {
+            finishLoadingImportedModule(globalObject, referrer, moduleRequest, payload, mapEntry->record(), scriptFetcher);
+            RETURN_IF_EXCEPTION(scope, nullptr);
+            return promise;
+        }
+
+        auto* context = ModuleLoadingContext::create(vm, ModuleLoadingContext::Step::Finish, referrer, moduleRequest, payload, mapEntry, scriptFetcher);
+        JSPromise* resultPromise = JSPromise::create(vm, globalObject->promiseStructure());
+        resultPromise->markAsHandled();
+        promise->performPromiseThenWithInternalMicrotask(vm, InternalMicrotask::ModuleLoadStep, resultPromise, context);
+        return resultPromise;
+    }
 
     auto* context = ModuleLoadingContext::create(vm, ModuleLoadingContext::Step::Main, referrer, moduleRequest, payload, mapEntry, scriptFetcher);
     JSPromise* loadPromise = JSPromise::create(vm, globalObject->promiseStructure());
@@ -809,10 +811,11 @@ static void checkSafeToRecurse(JSGlobalObject* globalObject, ThrowScope& scope)
         throwRangeError(globalObject, scope, "Maximum call stack size exceeded"_s);
 }
 
-void JSModuleLoader::innerModuleLoading(JSGlobalObject* globalObject, ModuleGraphLoadingState *state, AbstractModuleRecord* module)
+void JSModuleLoader::innerModuleLoading(JSGlobalObject* globalObject, ModuleGraphLoadingState *state, AbstractModuleRecord* module, ModuleLoadType loadType)
 {
-    // InnerModuleLoading(state, module)
+    // InnerModuleLoading(state, module, loadType)
     // https://tc39.es/ecma262/#sec-InnerModuleLoading
+    // https://tc39.es/proposal-source-phase-imports/#sec-InnerModuleLoading
 
     VM& vm = globalObject->vm();
     auto scope = DECLARE_THROW_SCOPE(vm);
@@ -822,8 +825,8 @@ void JSModuleLoader::innerModuleLoading(JSGlobalObject* globalObject, ModuleGrap
 
     // 1. Assert: state.[[IsLoading]] is true.
     ASSERT(state->isLoading());
-    // 2. If module is a Cyclic Module Record, module.[[Status]] is NEW, and state.[[Visited]] does not contain module, then
-    if (auto* cyclic = dynamicDowncast<CyclicModuleRecord>(module); cyclic && cyclic->status() == CyclicModuleRecord::Status::New && !state->containsVisited(cyclic)) {
+    // 2. If loadType is RECURSIVE-LOAD, module is a Cyclic Module Record, module.[[Status]] is NEW, and state.[[Visited]] does not contain module, then
+    if (auto* cyclic = dynamicDowncast<CyclicModuleRecord>(module); loadType == ModuleLoadType::Recursive && cyclic && cyclic->status() == CyclicModuleRecord::Status::New && !state->containsVisited(cyclic)) {
         // 2.a. Append module to state.[[Visited]].
         state->appendVisited(vm, cyclic);
         // 2.b. Let requestedModulesCount be the number of elements in module.[[RequestedModules]].
@@ -838,8 +841,10 @@ void JSModuleLoader::innerModuleLoading(JSGlobalObject* globalObject, ModuleGrap
             // (Not possible.)
             // 2.d.ii. Else if module.[[LoadedModules]] contains a LoadedModuleRequest Record record such that ModuleRequestsEqual(record, request) is true, then
             if (auto iter = module->loadedModules().find(ModuleMapKey { request.m_specifier.impl(), request.type() }); iter != module->loadedModules().end()) {
-                // 2.d.ii.1. Perform InnerModuleLoading(state, record.[[Module]]).
-                innerModuleLoading(globalObject, state, iter->value.m_module.get());
+                // 2.d.ii.1. If request.[[Phase]] is SOURCE, let innerLoadType be SINGLE; else let innerLoadType be RECURSIVE-LOAD.
+                auto innerLoadType = request.m_phase == ModulePhase::Source ? ModuleLoadType::Single : ModuleLoadType::Recursive;
+                // 2.d.ii.2. Perform InnerModuleLoading(state, record.[[Module]], innerLoadType).
+                innerModuleLoading(globalObject, state, iter->value.m_module.get(), innerLoadType);
                 RETURN_IF_EXCEPTION(scope, void());
                 // 2.d.iii. Else,
             } else {
@@ -926,14 +931,16 @@ void JSModuleLoader::finishLoadingImportedModule(JSGlobalObject* globalObject, c
 
     // 2. If payload is a GraphLoadingState Record, then
     if (auto* state = dynamicDowncast<ModuleGraphLoadingState>(payload)) {
-        // 2.a. Perform ContinueModuleLoading(payload, result).
-        continueModuleLoading(globalObject, state, result);
+        // 2.a. Perform ContinueModuleLoading(payload, moduleRequest.[[Phase]], result).
+        continueModuleLoading(globalObject, state, moduleRequest.m_phase, result);
         RETURN_IF_EXCEPTION(scope, void());
     // 3. Else,
     } else {
-        // 3.a. Perform ContinueDynamicImport(payload, result).
+        // 3.a. Perform ContinueDynamicImport(payload, moduleRequest.[[Phase]], result).
+        // (Dynamic source phase imports do not come here. They are handled by the ImportModuleSource microtask.)
+        ASSERT(moduleRequest.m_phase != ModulePhase::Source);
         auto* dynamicPayload = uncheckedDowncast<ModuleLoaderPayload>(payload);
-        continueDynamicImport(globalObject, dynamicPayload->promise(), result, WTF::move(scriptFetcher), dynamicPayload->deferred());
+        continueDynamicImport(globalObject, dynamicPayload->promise(), moduleRequest.m_phase, result, WTF::move(scriptFetcher));
         RETURN_IF_EXCEPTION(scope, void());
     }
 
@@ -941,10 +948,11 @@ void JSModuleLoader::finishLoadingImportedModule(JSGlobalObject* globalObject, c
     scope.release();
 }
 
-void JSModuleLoader::continueModuleLoading(JSGlobalObject* globalObject, ModuleGraphLoadingState *state, ModuleCompletion moduleCompletion)
+void JSModuleLoader::continueModuleLoading(JSGlobalObject* globalObject, ModuleGraphLoadingState *state, ModulePhase phase, ModuleCompletion moduleCompletion)
 {
-    // ContinueModuleLoading(state, moduleCompletion)
+    // ContinueModuleLoading(state, phase, moduleCompletion)
     // https://tc39.es/ecma262/#sec-ContinueModuleLoading
+    // https://tc39.es/proposal-source-phase-imports/#sec-ContinueModuleLoading
 
     VM& vm = globalObject->vm();
     auto scope = DECLARE_THROW_SCOPE(vm);
@@ -954,8 +962,10 @@ void JSModuleLoader::continueModuleLoading(JSGlobalObject* globalObject, ModuleG
         RELEASE_AND_RETURN(scope, void());
     // 2. If moduleCompletion is a normal completion, then
     if (auto* module = std::get_if<AbstractModuleRecord*>(&moduleCompletion)) {
-        // 2.a. Perform InnerModuleLoading(state, moduleCompletion.[[Value]]).
-        innerModuleLoading(globalObject, state, *module);
+        // 2.a. If phase is SOURCE, let loadType be SINGLE; else let loadType be RECURSIVE-LOAD.
+        auto loadType = phase == ModulePhase::Source ? ModuleLoadType::Single : ModuleLoadType::Recursive;
+        // 2.b. Perform InnerModuleLoading(state, moduleCompletion.[[Value]], loadType).
+        innerModuleLoading(globalObject, state, *module, loadType);
         RETURN_IF_EXCEPTION(scope, void());
     // 3. Else,
     } else {
@@ -968,9 +978,9 @@ void JSModuleLoader::continueModuleLoading(JSGlobalObject* globalObject, ModuleG
     scope.release();
 }
 
-void JSModuleLoader::continueDynamicImport(JSGlobalObject* globalObject, JSPromise* promise, ModuleCompletion completion, RefPtr<ScriptFetcher> scriptFetcher, bool deferred)
+void JSModuleLoader::continueDynamicImport(JSGlobalObject* globalObject, JSPromise* promise, ModulePhase phase, ModuleCompletion completion, RefPtr<ScriptFetcher> scriptFetcher)
 {
-    // ContinueDynamicImport(promiseCapability, moduleCompletion)
+    // ContinueDynamicImport(promiseCapability, phase, moduleCompletion)
     // https://tc39.es/ecma262/#sec-ContinueDynamicImport
 
     VM& vm = globalObject->vm();
@@ -990,7 +1000,7 @@ void JSModuleLoader::continueDynamicImport(JSGlobalObject* globalObject, JSPromi
     JSPromise* loadPromise = loadRequestedModules(globalObject, module, WTF::move(scriptFetcher));
     RETURN_IF_EXCEPTION(scope, void());
     // 4-8. Link and evaluate using microtask dispatch instead of closures.
-    loadPromise->performPromiseThenWithInternalMicrotask(vm, deferred ? InternalMicrotask::DynamicImportDeferLoadSettled : InternalMicrotask::DynamicImportLoadSettled, promise, module);
+    loadPromise->performPromiseThenWithInternalMicrotask(vm, phase == ModulePhase::Defer ? InternalMicrotask::DynamicImportDeferLoadSettled : InternalMicrotask::DynamicImportLoadSettled, promise, module);
     // 9. Return UNUSED.
     scope.release();
 }
@@ -1010,8 +1020,8 @@ JSPromise* JSModuleLoader::loadRequestedModules(JSGlobalObject* globalObject, Ab
     // 3. Let state be the GraphLoadingState Record { [[IsLoading]]: true, [[PendingModulesCount]]: 1, [[Visited]]: « », [[PromiseCapability]]: pc, [[HostDefined]]: hostDefined }.
     auto state = ModuleGraphLoadingState::create(vm, pc, WTF::move(scriptFetcher));
     RETURN_IF_EXCEPTION(scope, nullptr);
-    // 4. Perform InnerModuleLoading(state, module).
-    innerModuleLoading(globalObject, state, module);
+    // 4. Perform InnerModuleLoading(state, module, RECURSIVE-LOAD).
+    innerModuleLoading(globalObject, state, module, ModuleLoadType::Recursive);
     RETURN_IF_EXCEPTION(scope, nullptr);
     // 5. Return pc.[[Promise]].
     return pc;
