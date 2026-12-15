@@ -959,10 +959,12 @@ void StyleChangeInvalidation::updateLayer(const Style::ComputedStyle* oldStyle)
 void StyleChangeInvalidation::updateOutlineAuto(const Style::ComputedStyle* oldStyle)
 {
     CheckedRef renderer = m_renderer;
-    if (!renderer->parent())
+    // A new renderer has no children to flag and has not painted. Children attached later take the flag from their parent,
+    // see RenderTreeBuilder::attachToRenderElementInternal().
+    if (!oldStyle || !renderer->parent())
         return;
 
-    bool hadOutlineAuto = oldStyle && oldStyle->outlineStyle() == OutlineStyle::Auto;
+    bool hadOutlineAuto = oldStyle->outlineStyle() == OutlineStyle::Auto;
     bool hasOutlineAuto = renderer->style().outlineStyle() == OutlineStyle::Auto;
     if (hasOutlineAuto == hadOutlineAuto)
         return;
