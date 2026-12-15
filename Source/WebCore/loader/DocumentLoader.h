@@ -525,7 +525,7 @@ public:
     void setAllowFragmentNavigationToCurrentURL(AllowFragmentNavigationToCurrentURL allow) { m_allowFragmentNavigationToCurrentURL = allow; }
 
     bool loadStartedDuringSwipeAnimation() const { return m_loadStartedDuringSwipeAnimation; }
-    void setLoadStartedDuringSwipeAnimation() { m_loadStartedDuringSwipeAnimation = true; }
+    void setLoadStartedDuringSwipeAnimation(bool loadStartedDuringSwipeAnimation) { m_loadStartedDuringSwipeAnimation = loadStartedDuringSwipeAnimation; }
 
     bool isHandledByAboutSchemeHandler() const { return m_isHandledByAboutSchemeHandler; }
     void setIsHandledByAboutSchemeHandler(bool isHandledByAboutSchemeHandler) { m_isHandledByAboutSchemeHandler = isHandledByAboutSchemeHandler; }
