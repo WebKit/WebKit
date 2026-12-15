@@ -61,6 +61,7 @@ private:
     Lock m_imageLock;
     RefPtr<NativeImage> m_image WTF_GUARDED_BY_LOCK(m_imageLock);
     std::unique_ptr<GLFence> m_fence WTF_GUARDED_BY_LOCK(m_imageLock);
+    std::unique_ptr<GLFence> m_releaseFence WTF_GUARDED_BY_LOCK(m_imageLock);
     bool m_didSinkImage WTF_GUARDED_BY_LOCK(m_imageLock) { false };
     GrDirectContext* m_imageContext { nullptr };
     ThreadSafeWeakPtr<RunLoop> m_runLoop;

@@ -88,7 +88,11 @@ SkiaSerializedImageBuffer::~SkiaSerializedImageBuffer()
         return;
 
     if (auto runLoop = m_runLoop.get(); runLoop && runLoop.get() != &RunLoop::currentSingleton()) {
-        runLoop->dispatch([image = WTF::move(m_image)] mutable {
+        runLoop->dispatch([image = WTF::move(m_image), fence = WTF::move(m_releaseFence)] mutable {
+            if (fence) {
+                PlatformDisplay::makeSkiaGLContextCurrentIfExists();
+                fence->serverWait();
+            }
             image = nullptr;
         });
     }
@@ -121,8 +125,9 @@ RefPtr<ImageBuffer> SkiaSerializedImageBuffer::sinkIntoImageBuffer()
     FloatRect source = destination;
     source.scale(m_resolutionScale);
     copiedImageBuffer->context().drawNativeImage(*m_image, destination, source, { CompositeOperator::Copy });
-    // Flush the context to ensure all operations are done before the source image buffer is destroyed.
     copiedImageBuffer->flushDrawingContext();
+    // The fence makes the thread that owns the source image wait for these operations before it releases the image.
+    m_releaseFence = GLFence::create(PlatformDisplay::sharedDisplay().glDisplay());
     return copiedImageBuffer;
 }
 
