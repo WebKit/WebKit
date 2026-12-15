@@ -1,0 +1,29 @@
+This test ensures a list item with an author-provided name and only text content is one accessibility element with that name, and its text is not exposed separately.
+
+PASS: labelledByItem.isIgnored === false
+PASS: labelledByItem.description === 'AXLabel: Updated Primary'
+PASS: labelledByItem.rowIndexRange() === '{0, 4}'
+PASS: labelItem.isIgnored === false
+PASS: labelItem.description === 'AXLabel: Removed coffee shop'
+PASS: labelItem.rowIndexRange() === '{1, 4}'
+PASS: labelItem.childAtIndex(0).isIgnored === true
+PASS: accessibilityController.accessibleElementById('plain-item').isIgnored === true
+PASS: accessibilityController.accessibleElementById('plain-item').childAtIndex(0).isIgnored === false
+PASS: accessibilityController.accessibleElementById('control-item').isIgnored === true
+PASS: nativeItem.isIgnored === false
+PASS: nativeItem.description === 'AXLabel: Native named item'
+PASS: nativeItem.rowIndexRange() === '{0, 2}'
+PASS: nativeItem.stringValue === 'AXValue: '
+PASS: nativeItem.childAtIndex(0).isIgnored === true
+
+PASS successfullyParsed is true
+
+TEST COMPLETE
+Restaurant PRIMARY
+Coffee shop
+Bakery
+Order
+Tea
+Juice
+Updated
+Primary
