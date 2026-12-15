@@ -163,6 +163,18 @@ bool HTMLMetaCharsetParser::checkForMetaCharset(std::span<const uint8_t> data)
         bool isEnd = token->type() == HTMLToken::Type::EndTag;
         if (isEnd || token->type() == HTMLToken::Type::StartTag) {
             auto knownTagName = AtomString::lookUp(token->name().span());
+            // "Markup declaration open state" switches to the CDATA section state only when the
+            // adjusted current node is not in the HTML namespace, so a <meta> inside a CDATA
+            // section in svg or math is text and must not change the encoding.
+            // https://html.spec.whatwg.org/multipage/parsing.html#markup-declaration-open-state
+            if (knownTagName == "svg"_s || knownTagName == "math"_s) {
+                if (isEnd) {
+                    if (m_foreignContentDepth)
+                        --m_foreignContentDepth;
+                } else if (!token->selfClosing())
+                    ++m_foreignContentDepth;
+                m_tokenizer.setShouldAllowCDATA(m_foreignContentDepth);
+            }
             if (!isEnd) {
                 m_tokenizer.updateStateFor(knownTagName);
                 if (metaTag->hasLocalName(knownTagName) && processMeta(*token)) {
