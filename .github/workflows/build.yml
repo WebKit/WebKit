@@ -1379,6 +1379,8 @@ jobs:
       - name: Build full WebKit page engine (Wii U PPC)
         id: build-full-engine
         shell: bash
+        env:
+          FULL_PROFILE_CACHE: ${{ steps.use_cmake_cache.outputs.full_profile_cache }}
         run: |
           set -euo pipefail
           echo "compile_started=false" >> "$GITHUB_OUTPUT"
@@ -1408,6 +1410,16 @@ jobs:
             -DWKC_ENABLE_WEBRTC_API=OFF \
             -DCMAKE_SUPPRESS_REGENERATION:BOOL=ON \
             > build-full-configure.log 2>&1
+
+          # Checkout refreshes source mtimes on every run. Re-stamp only cached
+          # objects whose saved dependency hashes still match this checkout;
+          # changed translation units/headers remain stale and Ninja rebuilds them.
+          if [ "$FULL_PROFILE_CACHE" = "true" ]; then
+            python3 Tools/wiiu/snapshot_successful_ninja_outputs.py \
+              --build-dir build \
+              --previous-cache .cmake-build-cache \
+              --restamp-unchanged-objects
+          fi
 
           echo "compile_started=true" >> "$GITHUB_OUTPUT"
           echo "Building the full WebKit page engine incrementally from the restored cache."
