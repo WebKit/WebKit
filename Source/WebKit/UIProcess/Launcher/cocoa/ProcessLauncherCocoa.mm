@@ -176,10 +176,13 @@ static void launchWithExtensionKit(ProcessLauncher& processLauncher, ProcessLaun
 #if PLATFORM(MAC)
 static bool shouldLaunchWithExtensionKit()
 {
-    if (!AuxiliaryProcess::isSystemWebKit())
-        return false;
+    static bool shouldLaunch = [] {
+        if (!AuxiliaryProcess::isSystemWebKit())
+            return false;
 
-    return NSClassFromString(@"BEWebContentProcess");
+        return !!NSClassFromString(@"BEWebContentProcess");
+    }();
+    return shouldLaunch;
 }
 #endif
 #endif // USE(EXTENSIONKIT)
