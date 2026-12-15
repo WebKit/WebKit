@@ -62,16 +62,16 @@ def parse_args() -> argparse.Namespace:
         help="fail the cache snapshot if Ninja still schedules CMake regeneration after explicit full-profile configure",
     )
     parser.add_argument(
-        "--restamp-unchanged-objects",
+        "--align-unchanged-dependency-mtimes",
         action="store_true",
-        help="advance mtimes of restored successful objects only when their recorded source/dependency contents still match",
+        help="backdate content-identical inputs without touching cached objects or invalidating Ninja's deps log",
     )
     args = parser.parse_args()
-    if args.restamp_unchanged_objects:
+    if args.align_unchanged_dependency_mtimes:
         if not args.previous_cache:
-            parser.error("--restamp-unchanged-objects requires --previous-cache")
+            parser.error("--align-unchanged-dependency-mtimes requires --previous-cache")
         if args.destination or args.manifest_only or args.object_manifest or args.trusted_object_manifest:
-            parser.error("--restamp-unchanged-objects cannot be combined with snapshot/manifest output options")
+            parser.error("--align-unchanged-dependency-mtimes cannot be combined with snapshot/manifest output options")
     else:
         if not args.log:
             parser.error("--log is required when collecting a cache snapshot")
@@ -1068,17 +1068,25 @@ def copy_untracked_previous_cache_files(
     return carried
 
 
-def restamp_unchanged_cached_objects(
+def align_unchanged_cached_dependency_mtimes(
     build_dir: Path,
     workspace: Path,
     previous_cache: Path,
 ) -> tuple[int, int, int]:
-    """Restamp only cached compiler objects whose saved inputs still match."""
+    """Align unchanged in-workspace inputs without changing cached output mtimes.
+
+    Ninja's GCC deps log stores each object's output mtime. Touching a restored
+    object makes that record invalid and forces the compile edge to rebuild.
+    Instead, only dependencies whose content hashes still match the saved
+    manifest are moved just behind the unchanged cached objects that use them.
+    Changed or unverified inputs are left untouched so Ninja still rebuilds
+    every object that may actually be stale.
+    """
     manifest_path = previous_cache / ".wkc-cache-manifest.json"
     if not manifest_path.is_file():
         print(
             "No content manifest found in the restored full-profile cache; "
-            "leaving cached object timestamps unchanged so Ninja rebuilds safely."
+            "cached output timestamps will remain untouched."
         )
         return 0, 0, 0
 
@@ -1094,9 +1102,11 @@ def restamp_unchanged_cached_objects(
         raise ValueError("Restored cache content manifest has no valid files map.")
 
     inventory = read_object_inventory(build_dir, workspace)
-    restamped = 0
+    unchanged_objects = 0
     changed = 0
     unverified = 0
+    unsafe_inputs: set[str] = set()
+    input_mtime_limits: dict[str, int] = {}
 
     for relative_output, record in previous_files.items():
         if record.get("kind") != "object" and Path(relative_output).suffix not in (".obj", ".o"):
@@ -1108,53 +1118,86 @@ def restamp_unchanged_cached_objects(
             continue
 
         previous_inputs = record.get("input_hashes") or {}
+        current_inputs = current.get("input_hashes") or {}
         if not previous_inputs:
             unverified += 1
+            unsafe_inputs.update(current_inputs)
             continue
 
-        unchanged = False
-        if record.get("dependency_complete") and current.get("dependency_complete"):
-            unchanged = current.get("input_hashes", {}) == previous_inputs
-        else:
-            # If either depfile is incomplete, compare every previously recorded
-            # dependency directly. The source hash also detects newly added includes.
-            unchanged = True
-            for relative_input, previous_hash in previous_inputs.items():
-                current_input = workspace / relative_input
-                try:
-                    if not current_input.is_file() or sha256_file(current_input) != previous_hash:
-                        unchanged = False
-                        break
-                except OSError:
-                    unchanged = False
-                    break
+        mismatched_inputs = {
+            path for path, previous_hash in previous_inputs.items()
+            if current_inputs.get(path) != previous_hash
+        }
+        mismatched_inputs.update(
+            path for path, current_hash in current_inputs.items()
+            if previous_inputs.get(path) != current_hash
+        )
 
-            previous_source_hash = record.get("source_sha256")
-            current_source_hash = current.get("source_sha256")
-            if (
-                not previous_source_hash
-                or not current_source_hash
-                or previous_source_hash != current_source_hash
-            ):
-                unchanged = False
+        previous_source_hash = record.get("source_sha256")
+        current_source_hash = current.get("source_sha256")
+        source_verified = bool(
+            previous_source_hash
+            and current_source_hash
+            and previous_source_hash == current_source_hash
+        )
+        unchanged = not mismatched_inputs and source_verified
 
         if not unchanged:
             changed += 1
+            if mismatched_inputs:
+                unsafe_inputs.update(mismatched_inputs)
+            else:
+                # Missing source/dependency metadata is not proof of equality.
+                unsafe_inputs.update(previous_inputs)
+                unsafe_inputs.update(current_inputs)
+            previous_source = record.get("source")
+            current_source = current.get("source")
+            if previous_source:
+                unsafe_inputs.add(previous_source)
+            if current_source:
+                unsafe_inputs.add(current_source)
             continue
 
-        # The OCI layer digest protects the restored cache bytes. Only advance
-        # timestamps here; never rewrite or recompile a cached object.
-        os.utime(output, None)
-        depfile = Path(f"{output}.d")
-        if depfile.is_file():
-            os.utime(depfile, None)
-        restamped += 1
+        output_mtime_ns = output.stat().st_mtime_ns
+        if output_mtime_ns <= 1:
+            unverified += 1
+            unsafe_inputs.update(previous_inputs)
+            continue
+
+        unchanged_objects += 1
+        # Leave a small margin below the cached object's original mtime. When
+        # several objects share a header, use the oldest dependent output time.
+        safe_limit = output_mtime_ns - 1_000_000
+        for relative_input in previous_inputs:
+            dependency = (workspace / relative_input).resolve()
+            if not dependency.is_file() or dependency.is_relative_to(build_dir):
+                continue
+            existing_limit = input_mtime_limits.get(relative_input)
+            input_mtime_limits[relative_input] = (
+                safe_limit if existing_limit is None else min(existing_limit, safe_limit)
+            )
+
+    aligned_inputs = 0
+    for relative_input, target_mtime_ns in input_mtime_limits.items():
+        if relative_input in unsafe_inputs:
+            continue
+        dependency = (workspace / relative_input).resolve()
+        if not dependency.is_file() or dependency.is_relative_to(build_dir):
+            continue
+        try:
+            stat = dependency.stat()
+            if stat.st_mtime_ns > target_mtime_ns:
+                os.utime(dependency, ns=(stat.st_atime_ns, target_mtime_ns))
+                aligned_inputs += 1
+        except OSError as error:
+            print(f"::warning::Could not align unchanged dependency timestamp for {relative_input}: {error}")
 
     print(
-        f"Restamped {restamped} unchanged successful cached WebKit objects; "
-        f"left {changed} changed and {unverified} unverified objects untouched for Ninja."
+        f"Left {unchanged_objects} unchanged successful cached WebKit objects untouched; "
+        f"aligned {aligned_inputs} unchanged source/dependency timestamps; "
+        f"left {changed} changed and {unverified} unverified objects for Ninja."
     )
-    return restamped, changed, unverified
+    return unchanged_objects, changed, unverified
 
 
 def main() -> int:
@@ -1199,12 +1242,12 @@ def main() -> int:
         if previous_cache.is_symlink():
             print(f"Refusing a symlink previous cache directory: {previous_cache}", file=sys.stderr)
             return 2
-        if args.restamp_unchanged_objects:
+        if args.align_unchanged_dependency_mtimes:
             if not previous_cache.is_dir():
                 print(f"Restored cache directory is missing: {previous_cache}; leaving Ninja outputs untouched.")
                 return 0
             try:
-                restamp_unchanged_cached_objects(build_dir, workspace, previous_cache)
+                align_unchanged_cached_dependency_mtimes(build_dir, workspace, previous_cache)
             except (OSError, ValueError) as error:
                 print(f"Could not safely restamp restored WebKit objects: {error}", file=sys.stderr)
                 return 2
