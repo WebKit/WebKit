@@ -226,6 +226,27 @@ RunLoop::CycleResult RunLoop::cycle(RunLoopMode)
     return CycleResult::Continue;
 }
 
+bool RunLoop::runUntil(NOESCAPE const Function<bool()>& condition, Seconds timeout)
+{
+    auto& runLoop = RunLoop::currentSingleton();
+    auto deadline = timeout < 0_s ? MonotonicTime::infinity() : MonotonicTime::timePointFromNow(timeout);
+    while (!condition()) {
+        auto remaining = deadline - MonotonicTime::now();
+        if (remaining <= 0_s)
+            return false;
+
+        // Sleep until a message is posted, the next timer is due or the timeout passes.
+        DWORD wait = runLoop.msTillNextTimer();
+        if (remaining.milliseconds() < wait)
+            wait = static_cast<DWORD>(std::ceil(remaining.milliseconds()));
+        if (wait)
+            ::MsgWaitForMultipleObjectsEx(0, nullptr, wait, QS_ALLINPUT, MWMO_INPUTAVAILABLE);
+
+        cycle();
+    }
+    return true;
+}
+
 void RunLoop::dispatchMessage(MSG& message)
 {
     if (m_windowsMessageHandler && m_windowsMessageHandler(message))

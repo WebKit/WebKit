@@ -4881,9 +4881,6 @@ imported/w3c/web-platform-tests/largest-contentful-paint/same-origin-redirects.h
 imported/w3c/web-platform-tests/largest-contentful-paint/video-poster.html [ Pass Failure ]
 webgl/2.0.y/conformance/rendering/triangle.html [ Pass Failure ]
 
-# New failures on Win-Tests-EWS, 2026-10-21
-webkit.org/b/328271 fast/events/suspend-timers.html [ Skip ] # Timeout
-
 # Cookie blocking for an empty firstPartyForCookies domain is only implemented for Cocoa.
 webkit.org/b/331011 http/tests/security/cookies-from-empty-origin-and-detached-opener-fetch.html [ Failure ]
 webkit.org/b/331011 http/tests/security/cookies-from-empty-origin-and-detached-opener-javascript.html [ Failure ]
