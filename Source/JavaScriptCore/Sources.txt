@@ -642,6 +642,7 @@ jit/CallFrameShuffler.cpp
 jit/CallFrameShuffler64.cpp
 jit/ExecutableAllocationFuzz.cpp
 jit/ExecutableAllocator.cpp
+jit/ExecutableAllocatorJITAvailability.cpp
 jit/ExecutableMemoryHandle.cpp
 jit/GCAwareJITStubRoutine.cpp
 jit/GdbJIT.cpp
