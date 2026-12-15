@@ -1442,17 +1442,57 @@ llintOpWithReturn(op_unsigned, OpUnsigned, macro (size, get, dispatch, return)
 end)
 
 
-macro commonBitOp(opKind, opcodeName, opcodeStruct, operation)
+# The result of truncated2qs depends on the CPU for NaN and values outside the int64 range.
+macro branchIfTooLargeToTruncate(doubleBits, target)
+    const MantissaBits = 52
+    const ExponentMask = 0x7ff
+    const ExponentBias = 1023
+    urshiftq MantissaBits, doubleBits
+    andi ExponentMask, doubleBits
+    biaeq doubleBits, ExponentBias + 63, target
+end
+
+macro truncateToInt32(value, fpScratch, slow)
+    if C_LOOP
+        jmp slow
+    else
+        btqz value, numberTag, slow
+        addq numberTag, value
+        fq2d value, fpScratch
+        branchIfTooLargeToTruncate(value, slow)
+        truncated2qs fpScratch, value
+        zxi2q value, value
+    end
+end
+
+macro commonBitOp(opKind, opcodeName, opcodeStruct, updateProfile, operation)
     opKind(op_%opcodeName%, opcodeStruct, macro (size, get, dispatch, return)
         get(m_rhs, t0)
         get(m_lhs, t2)
-        loadConstantOrVariable(size, t0, t1)
+        loadConstantOrVariable(size, t0, t3)
         loadConstantOrVariable(size, t2, t0)
-        bqb t0, numberTag, .slow
-        bqb t1, numberTag, .slow
-        operation(t0, t1)
+        bqb t0, numberTag, .lhsNotInt
+        bqb t3, numberTag, .rhsNotInt
+    .operandsReady:
+        operation(t0, t3)
         orq numberTag, t0
         return(t0)
+
+    .lhsNotInt:
+        truncateToInt32(t0, ft0, .slow)
+        bqb t3, numberTag, .bothNotInt
+        updateProfile(size, opcodeStruct, ArithProfileNumberInt, t5, t2)
+        jmp .operandsReady
+
+    .rhsNotInt:
+        truncateToInt32(t3, ft0, .slow)
+        updateProfile(size, opcodeStruct, ArithProfileIntNumber, t5, t2)
+        jmp .operandsReady
+
+    .bothNotInt:
+        truncateToInt32(t3, ft0, .slow)
+        updateProfile(size, opcodeStruct, ArithProfileNumberNumber, t5, t2)
+        jmp .operandsReady
 
     .slow:
         callSlowPath(_slow_path_%opcodeName%)
@@ -1461,7 +1501,10 @@ macro commonBitOp(opKind, opcodeName, opcodeStruct, operation)
 end
 
 macro bitOp(opcodeName, opcodeStruct, operation)
-    commonBitOp(llintOpWithReturn, opcodeName, opcodeStruct, operation)
+    commonBitOp(llintOpWithReturn, opcodeName, opcodeStruct, updateBinaryArithProfile, operation)
+end
+
+macro noArithProfile(size, opcodeStruct, type, scratch1, scratch2)
 end
 
 bitOp(lshift, OpLshift,
@@ -1470,7 +1513,7 @@ bitOp(lshift, OpLshift,
 bitOp(rshift, OpRshift,
     macro (lhs, rhs) rshifti rhs, lhs end)
 
-bitOp(urshift, OpUrshift,
+commonBitOp(llintOpWithReturn, urshift, OpUrshift, noArithProfile,
     macro (lhs, rhs) urshifti rhs, lhs end)
 
 bitOp(bitand, OpBitand,
