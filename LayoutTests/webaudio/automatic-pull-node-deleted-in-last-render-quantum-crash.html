@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html>
+<body>
+<script src="../resources/js-test.js"></script>
+<script src="../resources/gc.js"></script>
+<script>
+description("Tests that an automatic pull node that is unregistered after the last render quantum is not left dangling in the context's rendering automatic pull node list when the context is torn down.");
+jsTestIsAsync = true;
+
+const frameSource = `
+<script>
+const sampleRate = 44100;
+const renderQuantumSize = 128;
+
+const context = new OfflineAudioContext(1, renderQuantumSize * 100, sampleRate);
+const source = context.createConstantSource();
+const gain = context.createGain();
+window.analyser = context.createAnalyser();
+
+// An AnalyserNode that has an input connection but no output connection is registered as an
+// automatic pull node so that it is processed on every render quantum.
+source.connect(window.analyser);
+source.start();
+
+// Suspend rendering after a few render quanta. By then the audio thread has copied the analyser
+// into the context's rendering automatic pull node list, and while suspended no further render
+// quantum runs to reconcile that list.
+const suspended = context.suspend((renderQuantumSize * 4) / sampleRate);
+context.startRendering();
+
+suspended.then(() => {
+    // Connecting the analyser's output unregisters it as an automatic pull node. Rendering is
+    // suspended, so nothing will reconcile the rendering automatic pull node list, which keeps
+    // pointing at the analyser.
+    window.analyser.connect(gain);
+
+    // Drop the analyser's last connection reference. The analyser requires tail processing, so the
+    // context's tail processing list now holds the only remaining reference to it.
+    source.disconnect();
+
+    // Drop the JS wrapper so the tail processing list really is the last reference. The context
+    // releases that list while tearing down, which deletes the analyser.
+    window.analyser = null;
+    parent.postMessage("ready", "*");
+});
+<\/script>`;
+
+const frame = document.createElement("iframe");
+frame.srcdoc = frameSource;
+document.body.appendChild(frame);
+
+window.onmessage = () => {
+    gc();
+    // Tearing down the frame stops the audio context, which uninitializes it. Uninitializing
+    // deletes the analyser and then walks the rendering automatic pull node list.
+    frame.remove();
+    testPassed("Tore down the audio context without crashing.");
+    finishJSTest();
+};
+</script>
+</body>
+</html>
