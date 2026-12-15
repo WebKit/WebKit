@@ -3578,7 +3578,7 @@ static constexpr Seconds mediaUserInteractionCarryForwardWindow = 10_s;
 
 void Page::noteMediaUserInteractionToCarryForwardAcrossNavigation(const SecurityOriginData& origin)
 {
-    RELEASE_LOG(Media, "%p - Page::noteMediaUserInteractionToCarryForwardAcrossNavigation: arming for %" PUBLIC_LOG_STRING, this, origin.toString());
+    RELEASE_LOG_IF(isAlwaysOnLoggingAllowed(), Media, "%p - Page::noteMediaUserInteractionToCarryForwardAcrossNavigation: arming for %" SENSITIVE_LOG_STRING, this, origin.toString());
     m_mediaUserInteractionOriginToCarryForward = origin;
     m_lastPlaybackTimeOfMediaUserInteractedWith = MonotonicTime::now();
 }
@@ -3587,7 +3587,7 @@ void Page::clearMediaUserInteractionToCarryForwardAcrossNavigation()
 {
     if (!m_mediaUserInteractionOriginToCarryForward)
         return;
-    RELEASE_LOG(Media, "%p - Page::clearMediaUserInteractionToCarryForwardAcrossNavigation: revoking", this);
+    RELEASE_LOG_IF(isAlwaysOnLoggingAllowed(), Media, "%p - Page::clearMediaUserInteractionToCarryForwardAcrossNavigation: revoking", this);
     m_mediaUserInteractionOriginToCarryForward = std::nullopt;
     m_playingMediaStateOfCarryForwardOrigin = { };
 }
