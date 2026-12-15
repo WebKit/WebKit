@@ -128,6 +128,7 @@ WorkerGlobalScope::WorkerGlobalScope(WorkerThreadType type, const WorkerParamete
     , m_workerType(params.workerType)
     , m_credentials(params.credentials)
     , m_agentClusterID(params.agentClusterID)
+    , m_canBeCrossOriginIsolated(params.canBeCrossOriginIsolated)
 {
     {
         Locker locker { allWorkerGlobalScopeIdentifiersLock };
@@ -744,7 +745,7 @@ void WorkerGlobalScope::clearDecodedScriptData()
 
 bool WorkerGlobalScope::crossOriginIsolated() const
 {
-    return crossOriginEmbedderPolicy().value == CrossOriginEmbedderPolicyValue::RequireCORP;
+    return m_canBeCrossOriginIsolated == CanBeCrossOriginIsolated::Yes && crossOriginEmbedderPolicy().value == CrossOriginEmbedderPolicyValue::RequireCORP;
 }
 
 void WorkerGlobalScope::updateSourceProviderBuffers(const ScriptBuffer& mainScript, const HashMap<URL, ScriptBuffer>& importedScripts)

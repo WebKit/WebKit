@@ -1,0 +1,3 @@
+
+PASS Dedicated worker with Cross-Origin-Embedder-Policy: require-corp
+
