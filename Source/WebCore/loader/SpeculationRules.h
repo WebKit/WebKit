@@ -26,7 +26,7 @@
 #pragma once
 
 #include <WebCore/EventTarget.h>
-#include "Node.h"
+#include <WebCore/dom/Node.h>
 #include <wtf/Box.h>
 #include <wtf/RefCounted.h>
 #include <wtf/TZoneMalloc.h>
