@@ -86,36 +86,36 @@ jobs:
       - name: Install ICU headers
         run: |
           mkdir -p /tmp/icu-headers
-          cp -r /usr/include/unicode /tmp/icu-headers/
+          cp -a /usr/include/unicode /tmp/icu-headers/
           # OpenSSL API headers so the WKC TLS/certificate backend (X509 etc.)
           # compiles. Only headers are needed here; the actual crypto library
           # links later against a Wii U OpenSSL port at wave-browser build time.
           mkdir -p /tmp/ssl-headers
-          cp -r /usr/include/openssl /tmp/ssl-headers/
+          cp -a /usr/include/openssl /tmp/ssl-headers/
           # opensslconf.h (and bn_conf/opensslv) live in the multiarch dir on Debian
-          for d in /usr/include/*-linux-gnu/openssl; do cp -rn "$d/." /tmp/ssl-headers/openssl/ 2>/dev/null || true; done
+          for d in /usr/include/*-linux-gnu/openssl; do cp -an "$d/." /tmp/ssl-headers/openssl/ 2>/dev/null || true; done
           # libcurl API headers. Both the (legacy) WKC network layer and the upstream
           # curl port compile against <curl/curl.h>; the actual libcurl links later
           # against a Wii U curl port at wave-browser build time.
           mkdir -p /tmp/curl-headers/curl
-          cp -rn /usr/include/curl/. /tmp/curl-headers/curl/ 2>/dev/null || true
+          cp -an /usr/include/curl/. /tmp/curl-headers/curl/ 2>/dev/null || true
           # On Debian/Ubuntu libcurl4-openssl-dev ships headers in the multiarch dir
-          for d in /usr/include/*-linux-gnu/curl; do cp -rn "$d/." /tmp/curl-headers/curl/ 2>/dev/null || true; done
+          for d in /usr/include/*-linux-gnu/curl; do cp -an "$d/." /tmp/curl-headers/curl/ 2>/dev/null || true; done
           # SQLite API headers for the curl port's CookieJarDB (SQLite-backed cookie
           # store). Links later against the Wii U SQLite (the WKC SQLite VFS).
           mkdir -p /tmp/sqlite-headers
-          cp -n /usr/include/sqlite3.h /usr/include/sqlite3ext.h /tmp/sqlite-headers/ 2>/dev/null || true
-          for d in /usr/include/*-linux-gnu; do cp -n "$d"/sqlite3*.h /tmp/sqlite-headers/ 2>/dev/null || true; done
+          cp -an /usr/include/sqlite3.h /usr/include/sqlite3ext.h /tmp/sqlite-headers/ 2>/dev/null || true
+          for d in /usr/include/*-linux-gnu; do cp -an "$d"/sqlite3*.h /tmp/sqlite-headers/ 2>/dev/null || true; done
           # libpsl API header for the curl port's PublicSuffixStoreCurl.
           mkdir -p /tmp/psl-headers
-          cp -n /usr/include/libpsl.h /tmp/psl-headers/ 2>/dev/null || true
-          for d in /usr/include/*-linux-gnu; do cp -n "$d"/libpsl.h /tmp/psl-headers/ 2>/dev/null || true; done
+          cp -an /usr/include/libpsl.h /tmp/psl-headers/ 2>/dev/null || true
+          for d in /usr/include/*-linux-gnu; do cp -an "$d"/libpsl.h /tmp/psl-headers/ 2>/dev/null || true; done
           # XMLDocumentParser.h and WebCore's XML parser include <libxml/...>.
           # /tmp/curl-headers is already on every WebKitWKC compile command, so
           # stage libxml2 beneath that existing include root. Do not add a new
           # global include flag: that would invalidate every restored object.
           mkdir -p /tmp/curl-headers/libxml
-          cp -rn /usr/include/libxml2/libxml/. /tmp/curl-headers/libxml/
+          cp -an /usr/include/libxml2/libxml/. /tmp/curl-headers/libxml/
           test -s /tmp/curl-headers/libxml/parser.h
 
       - name: Generate embedded CA bundle for Wii U HTTPS
@@ -124,6 +124,9 @@ jobs:
             --input /etc/ssl/certs/ca-certificates.crt \
             --output /tmp/ssl-headers/WKCCACertBundle.h
           grep -q -- "BEGIN CERTIFICATE" /tmp/ssl-headers/WKCCACertBundle.h
+          # Keep this generated dependency's timestamp tied to its stable input,
+          # not to the current workflow run.
+          touch -r /etc/ssl/certs/ca-certificates.crt /tmp/ssl-headers/WKCCACertBundle.h
 
       - name: Restore generated WebCore cache
         id: cache-generated
