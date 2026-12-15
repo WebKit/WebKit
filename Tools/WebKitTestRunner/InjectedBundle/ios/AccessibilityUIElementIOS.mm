@@ -162,6 +162,10 @@ typedef void (*AXPostedNotificationCallback)(id element, NSString* notification,
 - (id)accessibilityObjectForTextMarker:(id)marker;
 - (id)lineStartMarkerForMarker:(id)marker;
 - (id)lineEndMarkerForMarker:(id)marker;
+- (id)paragraphStartMarkerForMarker:(id)marker;
+- (id)paragraphEndMarkerForMarker:(id)marker;
+- (id)sentenceStartMarkerForMarker:(id)marker;
+- (id)sentenceEndMarkerForMarker:(id)marker;
 - (NSArray *)misspellingTextMarkerRange:(NSArray *)startTextMarkerRange forward:(BOOL)forward;
 - (NSArray *)textMarkerRangeFromMarkers:(NSArray *)markers withText:(NSString *)text;
 - (NSAttributedString *)_attributedStringForTextMarkerRangeForTesting:(NSArray *)markers;
@@ -1701,32 +1705,82 @@ RefPtr<AccessibilityTextMarker> AccessibilityUIElementIOS::nextWordEndTextMarker
 
 RefPtr<AccessibilityTextMarkerRange> AccessibilityUIElementIOS::paragraphTextMarkerRangeForTextMarker(AccessibilityTextMarker* textMarker)
 {
-    return nullptr;
+    if (!textMarker)
+        return nullptr;
+
+    // The start method moves off a paragraph start, so step in first to keep a marker at the start of a paragraph in that paragraph.
+    id marker = textMarker->platformTextMarker();
+    id startTextMarker = [m_element paragraphStartMarkerForMarker:[m_element nextMarkerForMarker:marker] ?: marker];
+    if (!startTextMarker)
+        return nullptr;
+    id endTextMarker = [m_element paragraphEndMarkerForMarker:startTextMarker];
+    if (!endTextMarker)
+        return nullptr;
+
+    id textMarkerRange = [m_element textMarkerRangeForMarkers:@[startTextMarker, endTextMarker]];
+    return AccessibilityTextMarkerRange::create(textMarkerRange);
 }
 
 RefPtr<AccessibilityTextMarker> AccessibilityUIElementIOS::nextParagraphEndTextMarkerForTextMarker(AccessibilityTextMarker* textMarker)
 {
-    return nullptr;
+    if (!textMarker)
+        return nullptr;
+
+    id endTextMarker = [m_element paragraphEndMarkerForMarker:textMarker->platformTextMarker()];
+    if (!endTextMarker)
+        return nullptr;
+    return AccessibilityTextMarker::create(endTextMarker);
 }
 
 RefPtr<AccessibilityTextMarker> AccessibilityUIElementIOS::previousParagraphStartTextMarkerForTextMarker(AccessibilityTextMarker* textMarker)
 {
-    return nullptr;
+    if (!textMarker)
+        return nullptr;
+
+    id startTextMarker = [m_element paragraphStartMarkerForMarker:textMarker->platformTextMarker()];
+    if (!startTextMarker)
+        return nullptr;
+    return AccessibilityTextMarker::create(startTextMarker);
 }
 
 RefPtr<AccessibilityTextMarkerRange> AccessibilityUIElementIOS::sentenceTextMarkerRangeForTextMarker(AccessibilityTextMarker* textMarker)
 {
-    return nullptr;
+    if (!textMarker)
+        return nullptr;
+
+    // The start method moves off a sentence start, so step in first to keep a marker at the start of a sentence in that sentence.
+    id marker = textMarker->platformTextMarker();
+    id startTextMarker = [m_element sentenceStartMarkerForMarker:[m_element nextMarkerForMarker:marker] ?: marker];
+    if (!startTextMarker)
+        return nullptr;
+    id endTextMarker = [m_element sentenceEndMarkerForMarker:startTextMarker];
+    if (!endTextMarker)
+        return nullptr;
+
+    id textMarkerRange = [m_element textMarkerRangeForMarkers:@[startTextMarker, endTextMarker]];
+    return AccessibilityTextMarkerRange::create(textMarkerRange);
 }
 
 RefPtr<AccessibilityTextMarker> AccessibilityUIElementIOS::nextSentenceEndTextMarkerForTextMarker(AccessibilityTextMarker* textMarker)
 {
-    return nullptr;
+    if (!textMarker)
+        return nullptr;
+
+    id endTextMarker = [m_element sentenceEndMarkerForMarker:textMarker->platformTextMarker()];
+    if (!endTextMarker)
+        return nullptr;
+    return AccessibilityTextMarker::create(endTextMarker);
 }
 
 RefPtr<AccessibilityTextMarker> AccessibilityUIElementIOS::previousSentenceStartTextMarkerForTextMarker(AccessibilityTextMarker* textMarker)
 {
-    return nullptr;
+    if (!textMarker)
+        return nullptr;
+
+    id startTextMarker = [m_element sentenceStartMarkerForMarker:textMarker->platformTextMarker()];
+    if (!startTextMarker)
+        return nullptr;
+    return AccessibilityTextMarker::create(startTextMarker);
 }
 
 RefPtr<AccessibilityTextMarkerRange> AccessibilityUIElementIOS::textMarkerRangeMatchesTextNearMarkers(JSStringRef text, AccessibilityTextMarker* startMarker, AccessibilityTextMarker* endMarker)

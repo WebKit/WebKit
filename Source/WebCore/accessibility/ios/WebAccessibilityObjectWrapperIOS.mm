@@ -2858,6 +2858,42 @@ static RenderObject* rendererForView(WAKView* view)
     return [WebAccessibilityTextMarker textMarkerWithVisiblePosition:lineStart cache:protect(self.axBackingObject->axObjectCache())];
 }
 
+- (WebAccessibilityTextMarker *)textMarkerForMarker:(WebAccessibilityTextMarker *)marker usingCacheFunction:(CharacterOffset (AXObjectCache::*)(const CharacterOffset&))cacheFunction
+{
+    if (![self _prepareAccessibilityCall])
+        return nil;
+
+    if (!marker)
+        return nil;
+
+    CheckedPtr cache = self.axBackingObject->axObjectCache();
+    if (!cache)
+        return nil;
+
+    CharacterOffset characterOffset = ((*cache).*cacheFunction)([marker characterOffset]);
+    return [WebAccessibilityTextMarker textMarkerWithCharacterOffset:characterOffset cache:cache.get()];
+}
+
+- (WebAccessibilityTextMarker *)paragraphEndMarkerForMarker:(WebAccessibilityTextMarker *)marker
+{
+    return [self textMarkerForMarker:marker usingCacheFunction:&AXObjectCache::nextParagraphEndCharacterOffset];
+}
+
+- (WebAccessibilityTextMarker *)paragraphStartMarkerForMarker:(WebAccessibilityTextMarker *)marker
+{
+    return [self textMarkerForMarker:marker usingCacheFunction:&AXObjectCache::previousParagraphStartCharacterOffset];
+}
+
+- (WebAccessibilityTextMarker *)sentenceEndMarkerForMarker:(WebAccessibilityTextMarker *)marker
+{
+    return [self textMarkerForMarker:marker usingCacheFunction:&AXObjectCache::nextSentenceEndCharacterOffset];
+}
+
+- (WebAccessibilityTextMarker *)sentenceStartMarkerForMarker:(WebAccessibilityTextMarker *)marker
+{
+    return [self textMarkerForMarker:marker usingCacheFunction:&AXObjectCache::previousSentenceStartCharacterOffset];
+}
+
 - (NSArray *)misspellingTextMarkerRange:(NSArray *)startMarkers forward:(BOOL)forward
 {
     AXTRACE("misspellingTextMarkerRange:forward:"_s);

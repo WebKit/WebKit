@@ -1,0 +1,49 @@
+<!DOCTYPE HTML PUBLIC "-//IETF//DTD HTML//EN">
+<html>
+<head>
+<script src="../../resources/js-test.js"></script>
+<script src="../../resources/accessibility-helper.js"></script>
+</head>
+<body>
+
+<p id="paragraph1">Text before <a id="link1" href="#">link</a> and <b>bold</b> text after.</p>
+<p id="paragraph2">A second plain paragraph.</p>
+<p id="paragraph3">This is one sentence with a <a id="link2" href="#">link</a> in it. This <b>second</b> sentence follows.</p>
+
+<script>
+var output = "This tests that iOS paragraph and sentence text markers span links and style changes.\n\n";
+
+function markerRangeString(element, startMarker, endMarker) {
+    return element.stringForTextMarkerRange(element.textMarkerRangeForMarkers(startMarker, endMarker)).trim();
+}
+
+if (window.accessibilityController) {
+    var link = accessibilityController.accessibleElementById("link1");
+    var linkStart = link.startTextMarkerForTextMarkerRange(link.textMarkerRangeForElement(link));
+
+    var paragraphStart = link.previousParagraphStartTextMarkerForTextMarker(linkStart);
+    var paragraphEnd = link.nextParagraphEndTextMarkerForTextMarker(linkStart);
+    output += expect("markerRangeString(link, paragraphStart, paragraphEnd)", "'Text before link and bold text after.'");
+    output += expect("link.stringForTextMarkerRange(link.paragraphTextMarkerRangeForTextMarker(linkStart)).trim()", "'Text before link and bold text after.'");
+
+    var secondParagraphEnd = link.nextParagraphEndTextMarkerForTextMarker(paragraphEnd);
+    var secondParagraphStart = link.previousParagraphStartTextMarkerForTextMarker(secondParagraphEnd);
+    output += expect("markerRangeString(link, secondParagraphStart, secondParagraphEnd)", "'A second plain paragraph.'");
+
+    var firstParagraphStart = link.previousParagraphStartTextMarkerForTextMarker(secondParagraphStart);
+    output += expect("markerRangeString(link, firstParagraphStart, paragraphEnd)", "'Text before link and bold text after.'");
+
+    var link2 = accessibilityController.accessibleElementById("link2");
+    var link2Start = link2.startTextMarkerForTextMarkerRange(link2.textMarkerRangeForElement(link2));
+    var sentenceStart = link2.previousSentenceStartTextMarkerForTextMarker(link2Start);
+    var sentenceEnd = link2.nextSentenceEndTextMarkerForTextMarker(link2Start);
+    output += expect("markerRangeString(link2, sentenceStart, sentenceEnd)", "'This is one sentence with a link in it.'");
+
+    var secondSentenceEnd = link2.nextSentenceEndTextMarkerForTextMarker(sentenceEnd);
+    output += expect("markerRangeString(link2, sentenceEnd, secondSentenceEnd)", "'This second sentence follows.'");
+
+    debug(output);
+}
+</script>
+</body>
+</html>
