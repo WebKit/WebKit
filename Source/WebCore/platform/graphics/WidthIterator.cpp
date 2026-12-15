@@ -428,14 +428,10 @@ inline void WidthIterator::advanceInternal(TextIterator& textIterator, GlyphBuff
             advanceInternalState.currentCharacterIndex = textIterator.currentIndex();
         };
 
-#if USE(FREETYPE)
-        // Freetype based ports only override the characters with Default_Ignorable unicode property when the font
-        // doesn't support the code point. We should ignore them at this point to ensure they are not displayed.
-        if (isDefaultIgnorable) {
+        if (isDefaultIgnorable && TextRenderingPolicies::skipsDefaultIgnorableCharacters()) {
             textIterator.advance(advanceLength);
             continue;
         }
-#endif
         auto glyphData = m_fontCascade.glyphDataForCharacter(character, false, FontVariant::Normal);
 
         RefPtr halfWidthFont = applyTextSpacingTrimIfNeeded(glyphData, character, fontDescription.textSpacingTrim());

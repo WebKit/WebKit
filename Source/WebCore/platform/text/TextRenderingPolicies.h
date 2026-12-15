@@ -47,6 +47,15 @@ inline bool isInvisibleReplacementObjectCharacter(char32_t character)
 #endif
 }
 
+constexpr bool skipsDefaultIgnorableCharacters()
+{
+#if USE(FREETYPE)
+    return true;
+#else
+    return false;
+#endif
+}
+
 inline bool treatAsSpace(char32_t c)
 {
     return c == space || c == tabCharacter || c == newlineCharacter || c == noBreakSpace;
