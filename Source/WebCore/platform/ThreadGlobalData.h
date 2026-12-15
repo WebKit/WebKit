@@ -44,7 +44,6 @@ class ThreadTimers;
 
 struct CachedResourceRequestInitiatorTypes;
 struct EventNames;
-struct MIMETypeRegistryThreadGlobalData;
 
 class ThreadGlobalData : public PAL::ThreadGlobalData {
     WTF_MAKE_TZONE_ALLOCATED_EXPORT(ThreadGlobalData, WEBCORE_EXPORT);
@@ -74,13 +73,6 @@ public:
         if (!m_qualifiedNameCache) [[unlikely]]
             initializeQualifiedNameCache();
         return *m_qualifiedNameCache;
-    }
-    const MIMETypeRegistryThreadGlobalData& mimeTypeRegistryThreadGlobalData() LIFETIME_BOUND
-    {
-        ASSERT(!m_destroyed);
-        if (!m_mimeTypeRegistryThreadGlobalData) [[unlikely]]
-            initializeMimeTypeRegistryThreadGlobalData();
-        return *m_mimeTypeRegistryThreadGlobalData;
     }
 
     ThreadTimers& threadTimers() LIFETIME_BOUND { return m_threadTimers; }
@@ -112,7 +104,6 @@ private:
     WEBCORE_EXPORT void initializeCachedResourceRequestInitiatorTypes();
     WEBCORE_EXPORT void initializeEventNames();
     WEBCORE_EXPORT void initializeQualifiedNameCache();
-    WEBCORE_EXPORT void initializeMimeTypeRegistryThreadGlobalData();
     WEBCORE_EXPORT void initializeFontCache();
 
     const std::unique_ptr<CachedResourceRequestInitiatorTypes> m_cachedResourceRequestInitiatorTypes;
@@ -120,7 +111,6 @@ private:
     const UniqueRef<ThreadTimers> m_threadTimers;
     const std::unique_ptr<QualifiedNameCache> m_qualifiedNameCache;
     JSC::JSGlobalObject* m_currentState { nullptr };
-    const std::unique_ptr<MIMETypeRegistryThreadGlobalData> m_mimeTypeRegistryThreadGlobalData;
     std::unique_ptr<FontCache> m_fontCache;
 
 #ifndef NDEBUG

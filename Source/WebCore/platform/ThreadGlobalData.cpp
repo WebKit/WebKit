@@ -30,7 +30,6 @@
 #include "CachedResourceRequestInitiatorTypes.h"
 #include "EventNames.h"
 #include "FontCache.h"
-#include "MIMETypeRegistry.h"
 #include "QualifiedNameCache.h"
 #include "SharedTimer.h"
 #include "ThreadTimers.h"
@@ -131,12 +130,6 @@ void ThreadGlobalData::initializeQualifiedNameCache()
 {
     ASSERT(!m_qualifiedNameCache);
     lazyInitialize(m_qualifiedNameCache, makeUnique<QualifiedNameCache>());
-}
-
-void ThreadGlobalData::initializeMimeTypeRegistryThreadGlobalData()
-{
-    ASSERT(!m_mimeTypeRegistryThreadGlobalData);
-    lazyInitialize(m_mimeTypeRegistryThreadGlobalData, MIMETypeRegistry::createMIMETypeRegistryThreadGlobalData());
 }
 
 void ThreadGlobalData::initializeFontCache()
