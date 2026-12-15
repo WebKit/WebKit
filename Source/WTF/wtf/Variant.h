@@ -1557,7 +1557,6 @@ IGNORE_GCC_WARNINGS_END
 
       template <typename Rhs>
       inline static void generic_construct(base &lhs, Rhs &&rhs) {
-        lhs.destroy();
         if (!rhs.valueless_by_exception()) {
           visitation::alt::visit_alt_at(rhs.index_,
               [&lhs](auto &&rhs_alt) {
@@ -1722,6 +1721,7 @@ IGNORE_GCC_WARNINGS_END
           if (lhs->move_nothrow() && !rhs->move_nothrow())
             std::swap(lhs, rhs);
           impl_smf tmp(lib::move(*rhs));
+          rhs->destroy();
 #ifdef MPARK_EXCEPTIONS
           try {
             this->generic_construct(*rhs, lib::move(*lhs));
@@ -1733,6 +1733,7 @@ IGNORE_GCC_WARNINGS_END
 #else
           this->generic_construct(*rhs, lib::move(*lhs));
 #endif
+          lhs->destroy();
           this->generic_construct(*lhs, lib::move(tmp));
         }
       }
