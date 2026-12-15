@@ -1357,7 +1357,7 @@ if WEBASSEMBLY and (ARM64 or ARM64E or X86_64)
 .ipint_exit:
     restoreIPIntRegisters()
     restoreCallerPCAndCFR()
-    if ARM64E
+    if ARM64E and JIT_CAGE and not JIT_CAGE_RELAXATION
         leap _g_config, ws0
         jmp JSCConfigGateMapOffset + (constexpr Gate::returnFromLLInt) * PtrSize[ws0], NativeToJITGatePtrTag
     else
@@ -1790,7 +1790,7 @@ _enterWebAssemblySuspendingFunction:
     move r0, sp
     move 0, r0
     functionEpilogue()
-if ARM64E
+if ARM64E and JIT_CAGE and not JIT_CAGE_RELAXATION
     leap _g_config, ws0
     jmp JSCConfigGateMapOffset + (constexpr Gate::returnFromLLInt) * PtrSize[ws0], NativeToJITGatePtrTag
 else
@@ -1916,7 +1916,7 @@ end
     checkStackPointerAlignment(ws1, 0xbad0fff2)
     functionEpilogue()
     # return into Wasm Frame 0
-if ARM64E
+if ARM64E and JIT_CAGE and not JIT_CAGE_RELAXATION
     leap _g_config, ws0
     jmp JSCConfigGateMapOffset + (constexpr Gate::returnFromLLInt) * PtrSize[ws0], NativeToJITGatePtrTag
 else

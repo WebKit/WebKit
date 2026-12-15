@@ -1643,7 +1643,7 @@ end
 macro doReturn()
     restoreCalleeSavesUsedByLLInt()
     restoreCallerPCAndCFR()
-    if ARM64E
+    if ARM64E and JIT_CAGE and not JIT_CAGE_RELAXATION
         leap _g_config, a2
         jmp JSCConfigGateMapOffset + (constexpr Gate::returnFromLLInt) * PtrSize[a2], NativeToJITGatePtrTag
     else
@@ -2075,9 +2075,11 @@ if ARM64E
     _exceptionHandlerTrampoline:
         jmp a0, ExceptionHandlerPtrTag
 
-    global _returnFromLLIntTrampoline
-    _returnFromLLIntTrampoline:
-        ret
+    if JIT_CAGE and not JIT_CAGE_RELAXATION
+        global _returnFromLLIntTrampoline
+        _returnFromLLIntTrampoline:
+            ret
+    end
 
     global _jsTrampolineProgramPrologue
     _jsTrampolineProgramPrologue:

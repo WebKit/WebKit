@@ -513,6 +513,7 @@ MacroAssemblerCodeRef<NativeToJITGatePtrTag> exceptionHandlerGateThunk()
     return codeRef;
 }
 
+#if ENABLE(JIT_CAGE) && !ENABLE(JIT_CAGE_RELAXATION)
 MacroAssemblerCodeRef<NativeToJITGatePtrTag> returnFromLLIntGateThunk()
 {
     static NeverDestroyed<MacroAssemblerCodeRef<NativeToJITGatePtrTag>> codeRef = [] {
@@ -525,6 +526,7 @@ MacroAssemblerCodeRef<NativeToJITGatePtrTag> returnFromLLIntGateThunk()
     }();
     return codeRef;
 }
+#endif
 
 static void tagLR(CCallHelpers& jit, void* pointer, GPRReg scratch)
 {
