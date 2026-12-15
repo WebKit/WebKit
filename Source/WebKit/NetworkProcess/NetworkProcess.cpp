@@ -443,7 +443,7 @@ void NetworkProcess::createNetworkConnectionToWebProcess(ProcessIdentifier ident
     m_pagesWithRelaxedThirdPartyCookieBlocking.addAll(parameters.pagesWithRelaxedThirdPartyCookieBlocking);
 
     for (auto pageID : parameters.allowedWebPageProxyIdentifiers)
-        addAllowedWebPageProxyIdentifier(identifier, pageID);
+        addAllowedWebPageProxyIdentifier(identifier, pageID, [] { });
 
     // Apply CORS-disabling patterns supplied by the UIProcess at connection-creation time. This covers the case
     // where _corsDisablingPatterns was set on a WebPageProxy before the NetworkProcess was launched, so no
@@ -580,7 +580,7 @@ bool NetworkProcess::allowsFirstPartySite(WebCore::ProcessIdentifier processIden
     return iterator->value.sites.contains(site);
 }
 
-void NetworkProcess::addAllowedWebPageProxyIdentifier(WebCore::ProcessIdentifier processIdentifier, WebPageProxyIdentifier pageID)
+void NetworkProcess::addAllowedWebPageProxyIdentifier(WebCore::ProcessIdentifier processIdentifier, WebPageProxyIdentifier pageID, CompletionHandler<void()>&& completionHandler)
 {
     if (!HashSet<WebPageProxyIdentifier>::isValidValue(pageID)) {
         ASSERT_NOT_REACHED();
@@ -589,6 +589,7 @@ void NetworkProcess::addAllowedWebPageProxyIdentifier(WebCore::ProcessIdentifier
     m_allowedWebPageProxyIdentifiers.ensure(processIdentifier, [] {
         return HashSet<WebPageProxyIdentifier> { };
     }).iterator->value.add(pageID);
+    completionHandler();
 }
 
 bool NetworkProcess::allowsWebPageProxyIdentifier(WebCore::ProcessIdentifier processIdentifier, std::optional<WebPageProxyIdentifier> pageID) const

@@ -1,0 +1,4 @@
+PASS: Registration succeeded
+PASS: Service worker is activated
+PASS: Imported script replied with 'imported'
+
