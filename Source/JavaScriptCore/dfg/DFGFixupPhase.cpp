@@ -1289,8 +1289,8 @@ private:
                             arrayMode,
                         });
                         node->convertToMultiGetByVal(data);
-                        if (flags == NodeResultDouble)
-                            node->setResult(NodeResultDouble);
+                        if (flags != NodeResultJS)
+                            node->setResult(flags);
                         break;
                     }
                 }
@@ -4785,7 +4785,7 @@ private:
         } }
     }
 
-    static std::optional<std::tuple<ArrayModes, NodeFlags>> refineArrayModesForMultiGetByVal(Node* node, ArrayModes arrayModes)
+    std::optional<std::tuple<ArrayModes, NodeFlags>> refineArrayModesForMultiGetByVal(Node* node, ArrayModes arrayModes)
     {
         constexpr ArrayModes supportedArrays = 0
             | asArrayModesIgnoringTypedArrays(ArrayWithInt32)
@@ -4814,6 +4814,21 @@ private:
             | Float16ArrayMode
             | Float32ArrayMode
             | Float64ArrayMode;
+
+        // Element values of these always fit in an int32.
+        constexpr ArrayModes preferInt32Result = 0
+            | asArrayModesIgnoringTypedArrays(ArrayWithInt32)
+            | Int8ArrayMode
+            | Int16ArrayMode
+            | Int32ArrayMode
+            | Uint8ArrayMode
+            | Uint8ClampedArrayMode
+            | Uint16ArrayMode;
+
+        // Element values of these are integers or, for ArrayWithDouble, checked to be Int52 at the load.
+        constexpr ArrayModes preferInt52Result = preferInt32Result
+            | asArrayModesIgnoringTypedArrays(ArrayWithDouble)
+            | Uint32ArrayMode;
 
         if (!arrayModes)
             return { };
@@ -4847,6 +4862,13 @@ private:
         if (!node->arrayMode().isOutOfBounds()) {
             if (!(arrayModes & ~preferDoubleResult))
                 flags = NodeResultDouble;
+            else if (!m_graph.m_plan.isFTL() && !node->arrayMode().isInBoundsSaneChain()) {
+                // FTL picks unboxed results in ValueRepReduction from the actual uses; DFG has only the prediction.
+                if (!(arrayModes & ~preferInt32Result) && node->shouldSpeculateInt32())
+                    flags = NodeResultInt32;
+                else if (!(arrayModes & ~preferInt52Result) && isIntAnyFormat(node->prediction()) && !m_graph.hasExitSite(node->origin.semantic, Int52Overflow))
+                    flags = NodeResultInt52;
+            }
         }
 
         return std::tuple { arrayModes, flags };
@@ -5763,7 +5785,7 @@ private:
             case ValueToInt32:
                 if (node->child1().useKind() == DoubleRepUse
                     && !node->child1()->hasDoubleResult()) {
-                    node->child1().setUseKind(NumberUse);
+                    node->child1().setUseKind(node->child1()->hasInt52Result() ? Int52RepUse : NumberUse);
                     break;
                 }
                 break;

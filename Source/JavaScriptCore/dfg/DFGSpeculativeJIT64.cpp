@@ -9371,13 +9371,8 @@ static TypedArrayType arrayModeToTypedArrayType(ArrayModes oneArrayMode)
 
 void SpeculativeJIT::compileMultiGetByVal(Node* node)
 {
-    // Mostly similar to FTL MultiGetByVal handling but there are two differences.
-    //     1. Int32Result is not set
-    //     2. Int52Result is not set.
-    // Thus it is always Double or JSValue results because they are attached in ValueRep phase.
-    //
-    // FIXME: We can extend it to support them based on profiling result,
-    // like what GetByOffset's DoubleResult (In FTL, they are attached in ValueRep as well).
+    // Mostly similar to FTL MultiGetByVal handling. FTL picks Int32 / Int52 results in ValueRepReduction from the
+    // uses; here FixupPhase picks them from the prediction and the array modes.
 
     constexpr ArrayModes arrayModesForJSArray = ALL_ARRAY_ARRAY_MODES;
     constexpr ArrayModes arrayModesForTypedArrays = ALL_TYPED_ARRAY_MODES;
@@ -9419,6 +9414,13 @@ void SpeculativeJIT::compileMultiGetByVal(Node* node)
         move64ToDouble(TrustedImm64(std::bit_cast<uint64_t>(PNaN)), pNaNFPR);
     }
 
+    std::optional<FPRTemporary> int52ScratchFPRTemp;
+    FPRReg int52ScratchFPR = InvalidFPRReg;
+    if (node->hasInt52Result() && (arrayModes & asArrayModesIgnoringTypedArrays(ArrayWithDouble))) {
+        int52ScratchFPRTemp.emplace(this);
+        int52ScratchFPR = int52ScratchFPRTemp->fpr();
+    }
+
     JumpList doneCases;
     JumpList bailoutCases;
     JumpList jsArraySlowCases;
@@ -9439,6 +9441,7 @@ void SpeculativeJIT::compileMultiGetByVal(Node* node)
                 if (expectedType == ArrayWithDouble) {
                     loadDouble(BaseIndex(scratch2GPR, indexGPR, TimesEight), resultFPR);
                     if (arrayMode.isInBoundsSaneChain()) {
+                        ASSERT(!node->hasInt52Result() && !node->hasInt32Result());
                         if (node->hasDoubleResult())
                             moveDoubleConditionallyDouble(DoubleNotEqualOrUnordered, resultFPR, resultFPR, pNaNFPR, resultFPR, resultFPR);
                         else {
@@ -9448,22 +9451,40 @@ void SpeculativeJIT::compileMultiGetByVal(Node* node)
                         }
                     } else {
                         speculationCheck(LoadFromHole, JSValueSource(baseGPR), nullptr, branchIfNaN(resultFPR));
-                        if (!node->hasDoubleResult())
-                            boxDouble(resultFPR, resultGPR);
+                        if (node->hasInt52Result()) {
+                            // CSE can give this result to the uses of another load of the same element, and those may observe -0.
+                            constexpr bool canIgnoreNegativeZero = false;
+                            JumpList failureCases;
+                            branchConvertDoubleToInt52(resultFPR, resultGPR, failureCases, scratch1GPR, int52ScratchFPR, canIgnoreNegativeZero);
+                            speculationCheck(Int52Overflow, JSValueSource(baseGPR), nullptr, failureCases);
+                        } else {
+                            RELEASE_ASSERT(!node->hasInt32Result());
+                            if (!node->hasDoubleResult())
+                                boxDouble(resultFPR, resultGPR);
+                        }
                     }
                 } else {
                     load64(BaseIndex(scratch2GPR, indexGPR, TimesEight), resultGPR);
                     if (arrayMode.isInBoundsSaneChain()) {
+                        ASSERT(!node->hasInt52Result() && !node->hasInt32Result());
                         move(TrustedImm64(JSValue::encode(jsUndefined())), scratch1GPR);
                         moveConditionally64(Equal, resultGPR, TrustedImm32(0), scratch1GPR, resultGPR, resultGPR);
-                    } else
+                    } else {
                         speculationCheck(LoadFromHole, JSValueSource(baseGPR), nullptr, branchIfEmpty(resultGPR));
+                        if (node->hasInt52Result()) {
+                            ASSERT(expectedType == ArrayWithInt32);
+                            signExtend32ToPtr(resultGPR, resultGPR);
+                        } else if (node->hasInt32Result()) {
+                            ASSERT(expectedType == ArrayWithInt32);
+                            zeroExtend32ToWord(resultGPR, resultGPR);
+                        }
+                    }
                 }
                 doneCases.append(jump());
                 return;
             }
 
-            ASSERT(!node->hasDoubleResult());
+            ASSERT(!node->hasDoubleResult() && !node->hasInt52Result() && !node->hasInt32Result());
             JumpList& slowJumps = arrayMode.isOutOfBoundsSaneChain() ? jsArrayUndefinedCases : jsArraySlowCases;
             slowJumps.append(outOfBounds);
 
@@ -9525,7 +9546,7 @@ void SpeculativeJIT::compileMultiGetByVal(Node* node)
 #endif
 
         if (arrayMode.isOutOfBounds()) {
-            ASSERT(!node->hasDoubleResult());
+            ASSERT(!node->hasDoubleResult() && !node->hasInt52Result() && !node->hasInt32Result());
             typedArrayUndefinedCases.append(typedArrayOutOfBounds);
         } else
             speculationCheck(OutOfBounds, JSValueSource(baseGPR), nullptr, typedArrayOutOfBounds);
@@ -9537,6 +9558,20 @@ void SpeculativeJIT::compileMultiGetByVal(Node* node)
             if (isInt(type)) {
                 ASSERT(!node->hasDoubleResult());
                 loadFromIntTypedArray(scratch2GPR, indexGPR, scratch1GPR, type);
+                if (node->hasInt52Result()) {
+                    if (JSC::isSigned(type))
+                        signExtend32ToPtr(scratch1GPR, resultGPR);
+                    else
+                        zeroExtend32ToWord(scratch1GPR, resultGPR);
+                    doneCases.append(jump());
+                    return;
+                }
+                if (node->hasInt32Result()) {
+                    ASSERT(elementSize(type) < 4 || JSC::isSigned(type));
+                    zeroExtend32ToWord(scratch1GPR, resultGPR);
+                    doneCases.append(jump());
+                    return;
+                }
                 if (elementSize(type) < 4 || JSC::isSigned(type))
                     boxInt32(scratch1GPR, resultGPR);
                 else if (node->shouldSpeculateInt32()) {
@@ -9551,6 +9586,7 @@ void SpeculativeJIT::compileMultiGetByVal(Node* node)
             }
 
             ASSERT(isFloat(type));
+            ASSERT(!node->hasInt52Result() && !node->hasInt32Result());
             switch (type) {
             case TypeFloat32:
                 loadFloat(BaseIndex(scratch2GPR, indexGPR, TimesFour), resultFPR);
@@ -9609,6 +9645,10 @@ void SpeculativeJIT::compileMultiGetByVal(Node* node)
 
     if (node->hasDoubleResult())
         doubleResult(resultFPR, node);
+    else if (node->hasInt52Result())
+        strictInt52Result(resultGPR, node);
+    else if (node->hasInt32Result())
+        strictInt32Result(resultGPR, node);
     else
         jsValueResult(resultGPR, node);
 }
