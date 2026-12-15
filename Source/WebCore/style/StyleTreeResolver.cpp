@@ -237,7 +237,7 @@ ResolvedStyle TreeResolver::styleForStyleable(const Styleable& styleable, Resolu
 
     // Fully custom styles in UA shadow trees that don't originate from selector matching don't need adjusting.
     if (unadjustedStyle.matchResult) {
-        Adjuster adjuster(m_document, *resolutionContext.parentStyle, resolutionContext.parentBoxStyle.get(), element.ptr());
+        Adjuster adjuster(m_document, protect(*resolutionContext.parentStyle), resolutionContext.parentBoxStyle.get(), element.ptr());
         adjuster.adjust(*style);
     }
 
@@ -966,7 +966,7 @@ ElementUpdate TreeResolver::createAnimatedElementUpdate(ResolvedStyle&& resolved
             styleable.updateCSSViewTimelines(oldStyle, protect(*resolvedStyle.style));
 
         if ((oldStyle && !oldStyle->timelineTriggers().isInitial()) || !resolvedStyle.style->timelineTriggers().isInitial())
-            styleable.updateCSSTimelineTriggers(oldStyle, *resolvedStyle.style);
+            styleable.updateCSSTimelineTriggers(oldStyle, protect(*resolvedStyle.style));
 
         if ((oldStyle && oldStyle->timelineScope().type != NameScope::Type::None) || resolvedStyle.style->timelineScope().type != NameScope::Type::None) {
             CheckedRef styleOriginatedTimelinesController = protect(element->document())->ensureStyleOriginatedTimelinesController();
@@ -1025,7 +1025,7 @@ ElementUpdate TreeResolver::createAnimatedElementUpdate(ResolvedStyle&& resolved
             styleable.setHasPropertiesOverridenAfterAnimation(!overriddenAnimatedProperties.isEmpty());
         }
 
-        Adjuster adjuster(document.get(), *resolutionContext.parentStyle, resolutionContext.parentBoxStyle.get(), !styleable.pseudoElementIdentifier ? styleable.element.ptr() : nullptr);
+        Adjuster adjuster(document.get(), protect(*resolutionContext.parentStyle), resolutionContext.parentBoxStyle.get(), !styleable.pseudoElementIdentifier ? styleable.element.ptr() : nullptr);
         adjuster.adjustAnimatedStyle(*animatedStyle, animationImpact);
 
         return { WTF::move(animatedStyle), animationImpact };
@@ -1932,7 +1932,7 @@ std::unique_ptr<Style::ComputedStyle> TreeResolver::generatePositionOption(const
         .tactics = fallback.ruleAndTactics.tactics->value,
     };
 
-    return resolveAgainInDifferentContext(resolvedStyle, styleable, *resolutionContext.parentStyle, PropertyCascade::normalPropertyTypes(), WTF::move(builderFallback), resolutionContext);
+    return resolveAgainInDifferentContext(resolvedStyle, styleable, protect(*resolutionContext.parentStyle), PropertyCascade::normalPropertyTypes(), WTF::move(builderFallback), resolutionContext);
 }
 
 std::unique_ptr<Style::ComputedStyle> TreeResolver::PositionOptions::currentOption() const
