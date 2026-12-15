@@ -44,6 +44,13 @@ WTF_MAKE_TZONE_ALLOCATED_IMPL(FindIndicator);
 
 bool FindIndicator::update(WebCore::LocalFrame* selectedFrame, bool isShowingOverlay, bool shouldAnimate)
 {
+    // The match's position depends on frames in other processes that the pending reveals are still scrolling.
+    if (m_pendingRevealCount) {
+        hide();
+        m_deferredUpdate = DeferredUpdate { selectedFrame, isShowingOverlay, shouldAnimate };
+        return true;
+    }
+
     OptionSet<TextIndicatorOption> textIndicatorOptions { TextIndicatorOption::IncludeMarginIfRangeMatchesSelection };
     auto presentationTransition = shouldAnimate ? TextIndicatorPresentationTransition::Bounce : TextIndicatorPresentationTransition::None;
 
@@ -83,6 +90,7 @@ bool FindIndicator::update(WebCore::LocalFrame* selectedFrame, bool isShowingOve
 
 void FindIndicator::hide()
 {
+    cancelDeferredUpdate();
     if (!m_isShowingFindIndicator)
         return;
 
@@ -96,9 +104,28 @@ void FindIndicator::didFindString(WebCore::LocalFrame* selectedFrame)
         return;
 
     CheckedRef selection = selectedFrame->selection();
-    selection->revealSelection();
+    ++m_pendingRevealCount;
+    protect(m_webPage)->scrollAndCallAfterRemoteParentScrolls([&selection] {
+        selection->revealSelection();
+    }, [weakThis = WeakPtr { *this }] {
+        if (CheckedPtr findIndicator = weakThis)
+            findIndicator->revealDidFinish();
+    });
     if (RefPtr anchorNode = selection->selection().start().anchorNode())
         revealClosedDetailsAndHiddenUntilFoundAncestors(*anchorNode);
+}
+
+void FindIndicator::revealDidFinish()
+{
+    if (--m_pendingRevealCount)
+        return;
+
+    auto deferredUpdate { std::exchange(m_deferredUpdate, std::nullopt) };
+    if (!deferredUpdate)
+        return;
+
+    RefPtr selectedFrame { deferredUpdate->selectedFrame };
+    update(selectedFrame, deferredUpdate->isShowingOverlay, deferredUpdate->shouldAnimate);
 }
 
 }

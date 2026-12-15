@@ -1564,6 +1564,13 @@ void WebPage::broadcastFrameGeometryUpdatesIfNeeded()
         send(Messages::WebPageProxy::HandleFrameGeometryUpdates(updates));
 }
 
+void WebPage::scrollAndCallAfterRemoteParentScrolls(NOESCAPE const Function<void()>& scroll, CompletionHandler<void()>&& completionHandler)
+{
+    Ref callbackAggregator { CallbackAggregator::create(WTF::move(completionHandler)) };
+    SetForScope scope { m_remoteParentScrollCallbackAggregator, callbackAggregator.copyRef() };
+    scroll();
+}
+
 void WebPage::setFixedContainerEdgeSamplingSides(FrameIdentifier frameID, RectEdges<bool> sides)
 {
     RefPtr webFrame = WebProcess::singleton().webFrame(frameID);
@@ -1685,8 +1692,8 @@ void WebPage::updateChildFrameVisibleRectsFromParentRemoteFrame(WebCore::RemoteF
 
             // FIXME: if this frame has a remote descendant, then we have to propagate this frame's
             // windowClipRect to it via broadcastFrameGeometryUpdatesIfNeeded(), and that currently only
-            // happens in updateRendering. We should see if we can figure out a more efficient way
-            // of doing this.
+            // happens in updateRendering and before a reply to ScrollRectToVisibleContinuingFromFrameAndNotifyWhenScrolled.
+            // We should see if we can figure out a more efficient way of doing this.
             if (!needsRenderingUpdate && localChild->tree().hasRemoteFrameDescendant())
                 needsRenderingUpdate = true;
         }

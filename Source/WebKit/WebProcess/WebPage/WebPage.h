@@ -950,6 +950,8 @@ public:
     void allFrameTreeSyncDataChangedInAnotherProcess(WebCore::FrameIdentifier, Ref<WebCore::FrameTreeSyncData>&&);
 
     void broadcastFrameGeometryUpdatesIfNeeded();
+    void scrollAndCallAfterRemoteParentScrolls(NOESCAPE const Function<void()>& scroll, CompletionHandler<void()>&&);
+    CallbackAggregator* remoteParentScrollCallbackAggregator() const LIFETIME_BOUND { return m_remoteParentScrollCallbackAggregator.get(); }
 
     // Updates visible rect state (e.g. windowClipRect and exposedContentRect) in this process using
     // clipping rects from a parent frame process.
@@ -3408,6 +3410,7 @@ private:
         std::optional<WebCore::FrameViewportInfo> viewportInfo;
     };
     WeakHashMap<WebCore::Frame, LastSentFrameGeometry> m_lastSentFrameGeometry;
+    RefPtr<CallbackAggregator> m_remoteParentScrollCallbackAggregator;
 
     WebCore::DevicePostureType m_devicePostureType { WebCore::DevicePostureType::Continuous };
 

@@ -40,8 +40,9 @@ class TextIndicator;
 
 namespace WebKit {
 
-class FindIndicator {
+class FindIndicator : public CanMakeWeakPtr<FindIndicator>, public CanMakeCheckedPtr<FindIndicator> {
     WTF_MAKE_TZONE_ALLOCATED(FindIndicator);
+    WTF_OVERRIDE_DELETE_FOR_CHECKED_PTR(FindIndicator);
 public:
     explicit FindIndicator(WebPage* webPage)
         : m_webPage(webPage) { };
@@ -55,17 +56,29 @@ public:
 #endif
     bool isShowing() const { return m_isShowingFindIndicator; }
     WebCore::IntRect rect() const { return m_findIndicatorRect; }
+    void cancelDeferredUpdate() { m_deferredUpdate = std::nullopt; }
 protected:
     // Whether the UI process is showing the find indicator. Note that this can be true even if
     // the find indicator isn't showing, but it will never be false when it is showing.
     bool m_isShowingFindIndicator { false };
     WebCore::IntRect m_findIndicatorRect;
     const WeakPtr<WebPage> m_webPage;
+private:
+    void revealDidFinish();
+
+    struct DeferredUpdate {
+        WeakPtr<WebCore::LocalFrame> selectedFrame;
+        bool isShowingOverlay { false };
+        bool shouldAnimate { true };
+    };
+    unsigned m_pendingRevealCount { 0 };
+    std::optional<DeferredUpdate> m_deferredUpdate;
 };
 
 #if PLATFORM(IOS_FAMILY)
 class FindIndicatorIOS final : public FindIndicator {
     WTF_MAKE_TZONE_ALLOCATED(FindIndicatorIOS);
+    WTF_OVERRIDE_DELETE_FOR_CHECKED_PTR(FindIndicatorIOS);
 public:
     explicit FindIndicatorIOS(WebPage* webPage)
         : FindIndicator(webPage) { };

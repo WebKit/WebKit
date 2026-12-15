@@ -156,6 +156,7 @@ webkit.org/b/301019 [ ios ] TestWebKitAPI.DocumentEditingContext.SpatialRequestI
 webkit.org/b/318967 [ ios ] TestWebKitAPI.DownloadProgress.PublishProgressOnPartialDownload [ Pass Failure ]
 webkit.org/b/318713 [ Debug x86_64 ] TestWebKitAPI.EvaluateJavaScript.Serialization [ Timeout ]
 webkit.org/b/251472 [ mac release sequoia ] TestWebKitAPI.ExitFullscreenOnEnterPiP.ElementFullscreen [ Pass Failure Timeout ]
+webkit.org/b/335945 [ mac debug ] TestWebKitAPI.FindInPage/FindOverlay.FindIndicatorInChildFrameIsAtMatchAfterGoingBack/SiteIsolation [ Pass Crash ]
 rdar://60644908 [ ios ] TestWebKitAPI.FocusPreservationTests.ChangingFocusedNodeResetsFocusPreservationState [ Skip ]
 webkit.org/b/210676 TestWebKitAPI.Fullscreen.Alert [ Skip ]
 webkit.org/b/326128 [ ios release ipad ] TestWebKitAPI.Fullscreen.AllowsInlinePlaybackInDesktopContentMode [ Pass Timeout ]

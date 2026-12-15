@@ -1942,6 +1942,16 @@ void WebFrame::findFocusableElementContinuingFromFrame(WebCore::FocusDirection d
 
 void WebFrame::scrollRectToVisibleContinuingFromFrame(WebCore::FrameIdentifier childFrameID, const WebCore::IntRect& rectInChildFrameView, const WebCore::ScrollRectToVisibleOptions& options)
 {
+    scrollRectToVisibleContinuingFromFrameInternal(childFrameID, rectInChildFrameView, options, { });
+}
+
+void WebFrame::scrollRectToVisibleContinuingFromFrameAndNotifyWhenScrolled(WebCore::FrameIdentifier childFrameID, const WebCore::IntRect& rectInChildFrameView, const WebCore::ScrollRectToVisibleOptions& options, CompletionHandler<void()>&& completionHandler)
+{
+    scrollRectToVisibleContinuingFromFrameInternal(childFrameID, rectInChildFrameView, options, WTF::move(completionHandler));
+}
+
+void WebFrame::scrollRectToVisibleContinuingFromFrameInternal(WebCore::FrameIdentifier childFrameID, const WebCore::IntRect& rectInChildFrameView, const WebCore::ScrollRectToVisibleOptions& options, CompletionHandlerCallingScope&& didScroll)
+{
     RefPtr localFrame = coreLocalFrame();
     if (!localFrame)
         return;
@@ -1951,8 +1961,29 @@ void WebFrame::scrollRectToVisibleContinuingFromFrame(WebCore::FrameIdentifier c
     if (!childFrame)
         return;
 
-    if (RefPtr view = localFrame->view())
+    RefPtr view { localFrame->view() };
+    if (!view)
+        return;
+
+    if (!didScroll) {
         view->scrollRectToVisibleContinuingFromChildFrame(*childFrame, rectInChildFrameView, options);
+        return;
+    }
+
+    RefPtr webPage { page() };
+    if (!webPage)
+        return;
+
+    webPage->scrollAndCallAfterRemoteParentScrolls([&view, &childFrame, &rectInChildFrameView, &options] {
+        view->scrollRectToVisibleContinuingFromChildFrame(*childFrame, rectInChildFrameView, options);
+    }, [weakWebPage = WeakPtr { *webPage }, didScroll = WTF::move(didScroll)] mutable {
+        // The child frame's process uses this frame geometry as soon as the reply arrives, before this process's next rendering update.
+        if (RefPtr webPage = weakWebPage; webPage && webPage->corePage()) {
+            webPage->layoutIfNeeded();
+            webPage->broadcastFrameGeometryUpdatesIfNeeded();
+        }
+        didScroll.release()();
+    });
 }
 
 static RefPtr<Node> nodeFromJSHandleIdentifier(JSHandleIdentifier identifier)

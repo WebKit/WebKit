@@ -405,6 +405,47 @@ TEST(SiteIsolation, SetMarkedTextInCrossOriginIframe)
     EXPECT_WK_STREQ("hello", [webView stringByEvaluatingJavaScript:@"input.value" inFrame:childFrameInfo.get()]);
 }
 
+TEST(SiteIsolation, TypingInCrossOriginIframeScrollsMainFrameToCaret)
+{
+    HTTPServer server({
+        { "/mainframe"_s, { "<body style='margin: 0; height: 3000px'><iframe id='iframe' style='position: absolute; left: 0; top: 1500px; width: 400px; height: 300px; border: none' src='https://b.com/field'></iframe></body>"_s } },
+        { "/mainframeWithGrandchild"_s, { "<body style='margin: 0; height: 3000px'><iframe id='iframe' style='position: absolute; left: 0; top: 1500px; width: 400px; height: 300px; border: none' src='https://b.com/child'></iframe></body>"_s } },
+        { "/child"_s, { "<body style='margin: 0'><iframe style='position: absolute; left: 0; top: 0; width: 300px; height: 150px; border: none' src='https://c.com/field'></iframe></body>"_s } },
+        { "/field"_s, { "<body style='margin: 0'><input id='input' style='position: absolute; left: 0; top: 0'></body>"_s } },
+    }, HTTPServer::Protocol::HttpsProxy);
+
+    for (bool isFieldInGrandchildFrame : { false, true }) {
+        SCOPED_TRACE(isFieldInGrandchildFrame ? "field in a cross-site grandchild frame" : "field in a cross-site child frame");
+        auto [webView, navigationDelegate] = siteIsolatedViewAndDelegate(server, CGRectMake(0, 0, 800, 600));
+        [webView loadRequest:[NSURLRequest requestWithURL:[NSURL URLWithString:isFieldInGrandchildFrame ? @"https://a.com/mainframeWithGrandchild" : @"https://a.com/mainframe"]]];
+        [navigationDelegate waitForDidFinishNavigation];
+
+        auto fieldFrameInfo { [&webView, isFieldInGrandchildFrame] {
+            RetainPtr childFrame { [webView mainFrame].childFrames.firstObject };
+            return isFieldInGrandchildFrame ? [childFrame childFrames].firstObject.info : [childFrame info];
+        } };
+        RetainPtr frame { fieldFrameInfo() };
+        ASSERT_TRUE(frame);
+        [webView objectByEvaluatingJavaScriptWithUserGesture:@"input.focus({ preventScroll: true })" inFrame:frame];
+        ASSERT_TRUE(Util::waitFor([&] {
+            return static_cast<bool>([fieldFrameInfo() _isFocused]);
+        }));
+        [webView objectByEvaluatingJavaScript:@"scrollTo(0, 0); true"];
+        [webView waitForNextPresentationUpdate];
+        EXPECT_EQ(0, [[webView objectByEvaluatingJavaScript:@"scrollY"] doubleValue]);
+
+        [webView typeCharacter:'a'];
+        EXPECT_TRUE(Util::waitFor([&] {
+            return static_cast<bool>([[webView stringByEvaluatingJavaScript:@"input.value" inFrame:frame] isEqualToString:@"a"]);
+        }));
+        double fieldBottom { [[webView objectByEvaluatingJavaScript:@"input.getBoundingClientRect().bottom" inFrame:frame] doubleValue] };
+        RetainPtr fieldIntersectsViewportScript { [NSString stringWithFormat:@"(() => { const top = iframe.getBoundingClientRect().top; return scrollY > 0 && top + %f > 0 && top < innerHeight; })()", fieldBottom] };
+        EXPECT_TRUE(Util::waitFor([&] {
+            return static_cast<bool>([[webView objectByEvaluatingJavaScript:fieldIntersectsViewportScript] boolValue]);
+        }));
+    }
+}
+
 static void checkFirstRectForCharacterRangeInCrossOriginIframe(const String& mainframeHTML, const String& subframeHTML, void (^prepareBeforeFocusing)(TestWKWebView *, WKFrameInfo *) = nil)
 {
     HTTPServer server({
@@ -1037,7 +1078,7 @@ TEST(SiteIsolation, FindStringIndicatorPositionWithObscuredContentInsets)
     auto rect = findIndicatorRectInIsolatedIframe(0, 100);
 
     EXPECT_NEAR(CGRectGetMinX(rect), 150, 5);
-    EXPECT_NEAR(CGRectGetMinY(rect), 650, 5);
+    EXPECT_NEAR(CGRectGetMinY(rect), 340, 5);
 }
 
 TEST(SiteIsolation, FindStringIndicatorPositionWithObscuredContentInsetsChangedAfterLoad)
@@ -1045,7 +1086,7 @@ TEST(SiteIsolation, FindStringIndicatorPositionWithObscuredContentInsetsChangedA
     auto rect = findIndicatorRectInIsolatedIframe(0, 100, true);
 
     EXPECT_NEAR(CGRectGetMinX(rect), 150, 5);
-    EXPECT_NEAR(CGRectGetMinY(rect), 650, 5);
+    EXPECT_NEAR(CGRectGetMinY(rect), 340, 5);
 }
 
 } // namespace TestWebKitAPI

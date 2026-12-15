@@ -345,6 +345,11 @@ void WebRemoteFrameClient::findFocusableElementContinuingFromFrame(WebCore::Focu
 
 void WebRemoteFrameClient::scrollRectToVisibleContinuingFromFrame(WebCore::FrameIdentifier childFrameID, const WebCore::IntRect& rectInChildFrameView, const WebCore::ScrollRectToVisibleOptions& options)
 {
+    RefPtr page { m_frame->page() };
+    if (RefPtr callbackAggregator = page ? page->remoteParentScrollCallbackAggregator() : nullptr) {
+        m_frame->sendWithAsyncReply(Messages::WebFrameProxy::ScrollRectToVisibleContinuingFromFrameAndNotifyWhenScrolled(childFrameID, rectInChildFrameView, options), [callbackAggregator = WTF::move(callbackAggregator)] { });
+        return;
+    }
     m_frame->send(Messages::WebFrameProxy::ScrollRectToVisibleContinuingFromFrame(childFrameID, rectInChildFrameView, options));
 }
 

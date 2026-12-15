@@ -588,6 +588,9 @@ void FindController::selectLastFoundRange(const String& string, OptionSet<FindOp
 
 void FindController::findString(const String& string, OptionSet<FindOptions> options, unsigned maxMatchCount, ShouldReuseLastFoundRange shouldReuseLastFoundRange, CompletionHandler<void(std::optional<FrameIdentifier>, Vector<IntRect>&&, uint32_t, int32_t, bool)>&& completionHandler)
 {
+    // Don't hide: another process may already show this find's indicator.
+    m_findIndicator->cancelDeferredUpdate();
+
     if (m_previousFindString != string) {
         m_foundStringMatchIndex = std::nullopt;
         m_lastFoundRange = std::nullopt;
@@ -743,6 +746,8 @@ void FindController::findString(const String& string, OptionSet<FindOptions> opt
 
 void FindController::findStringMatches(const String& string, OptionSet<FindOptions> options, unsigned maxMatchCount, CompletionHandler<void(Vector<std::pair<WebCore::FrameIdentifier, Vector<Vector<WebCore::IntRect>>>>&&, std::optional<WebCore::FindSelectionInFrame>)>&& completionHandler)
 {
+    m_findIndicator->cancelDeferredUpdate();
+
     RefPtr webPage { m_webPage.get() };
     auto result = protect(webPage->corePage())->findTextMatches(string, core(options), maxMatchCount);
     m_findMatches = WTF::move(result.ranges);
@@ -971,6 +976,9 @@ bool FindController::findIndicatorIsStale(LocalFrame& selectedFrame)
 
 void FindController::didScrollAffectingFindIndicatorPosition()
 {
+    if (!m_findIndicator->isShowing())
+        return;
+
     if (m_findIndicator->shouldHideOnScroll())
         m_findIndicator->hide();
     else

@@ -951,6 +951,7 @@ protected:
     void checkDocumentOverlayIsNotDimmed(DocumentOverlayInstallOrder);
     enum class ElementSelectionPress : bool { MainFrame, ChildFrame };
     void checkMouseDownForElementSelectionKeepsOverlay(ElementSelectionPress, bool usesUIProcessFindOverlay);
+    void checkFindIndicatorIsAtMatchAfterReveal(const Vector<unsigned>& matchFramePath, bool usesUIProcessFindOverlay);
 };
 
 INSTANTIATE_TEST_SUITE_P(FindInPage, FindOverlay, testing::Values(SiteIsolation::Off, SiteIsolation::On), [](auto& info) {
@@ -4443,6 +4444,101 @@ TEST_P(FindOverlay, FindIndicatorInChildFrameHidesAfterScroll)
             if (usesUIProcessFindOverlay)
                 EXPECT_TRUE(isShownWithoutFade(findOverlayOpacitySample(webView)));
         }
+    }
+}
+
+static FrameSpec matchInChildFrameBelowFold()
+{
+    auto root { FindTestFixtures::mainAndChildFrame("nothing"_s, "hello"_s) };
+    root.body = makeString(root.body, "<div style='height: 3000px'></div>"_s);
+    root.children[0].iframeAttributes = "style='position: absolute; left: 100px; top: 1000px; width: 400px; height: 300px; border: none'"_s;
+    return root;
+}
+
+static FrameSpec matchInGrandchildFrameBelowFold(const String& grandchildFrameHost)
+{
+    auto root { matchInChildFrameBelowFold() };
+    root.children[0].body = makeString(FindTestFixtures::matchStyle, "<p style='left: 20px; top: 20px'>nothing</p>"_s);
+    root.children[0].children = { {
+        .host = grandchildFrameHost,
+        .body = makeString(FindTestFixtures::matchStyle, "<p style='left: 20px; top: 20px'>hello</p>"_s),
+        .iframeAttributes = "style='position: absolute; left: 20px; top: 600px; width: 300px; height: 150px; border: none'"_s,
+    } };
+    return root;
+}
+
+void FindOverlay::checkFindIndicatorIsAtMatchAfterReveal(const Vector<unsigned>& matchFramePath, bool usesUIProcessFindOverlay)
+{
+    Vector<RetainPtr<WKFrameInfo>> framesFromMainFrameToMatch;
+    for (size_t depth = 0; depth <= matchFramePath.size(); ++depth)
+        framesFromMainFrameToMatch.append(frameInfo(webView, Vector<unsigned> { matchFramePath.span().first(depth) }));
+    auto waitForRenderingUpdatesFromMainFrameToMatch { [this, &framesFromMainFrameToMatch] {
+        // Each frame's process gets the reply only after the process of its parent frame replies.
+        for (auto& frame : framesFromMainFrameToMatch)
+            [webView objectByCallingAsyncFunction:@"await new Promise(resolve => requestAnimationFrame(() => setTimeout(resolve)))" withArguments:nil inFrame:frame inContentWorld:WKContentWorld.pageWorld];
+        [webView waitForNextPresentationUpdate];
+    } };
+
+    [webView _findString:@"hello" options:safariFindOptions maxCount:1000];
+    ASSERT_TRUE(waitForFindCallbacks(findDelegate, 1));
+    if (usesUIProcessFindOverlay)
+        ASSERT_TRUE(waitForFindOverlayToFadeIn(webView));
+    ASSERT_TRUE(Util::waitFor([&] {
+        return scrollY(webView, { }) > 0;
+    }));
+    waitForRenderingUpdatesFromMainFrameToMatch();
+
+    CGRect indicatorRect { installedTextIndicatorRect(webView) };
+    ASSERT_FALSE(CGRectIsNull(indicatorRect));
+    CGRect matchRect { textRectInView(webView, matchFramePath, @"hello", 0) };
+    EXPECT_NEAR(CGRectGetMidX(indicatorRect), CGRectGetMidX(matchRect), 1);
+    EXPECT_NEAR(CGRectGetMidY(indicatorRect), CGRectGetMidY(matchRect), 1);
+
+    // A short scroll hides the moved find indicator only when the UI process draws the find overlay.
+    if (!usesUIProcessFindOverlay)
+        return;
+    [webView objectByEvaluatingJavaScript:@"scrollBy(0, 50); true"];
+    waitForRenderingUpdatesFromMainFrameToMatch();
+    EXPECT_TRUE(CGRectIsNull(installedTextIndicatorRect(webView)));
+}
+
+TEST_P(FindOverlay, FindIndicatorInChildFrameIsAtMatchAfterReveal)
+{
+    struct Variant {
+        ASCIILiteral name;
+        FrameSpec root;
+        Vector<unsigned> matchFramePath;
+    };
+    Vector<Variant> variants {
+        { "match in a cross-site child frame"_s, matchInChildFrameBelowFold(), { 0 } },
+        { "match in a cross-site grandchild frame"_s, matchInGrandchildFrameBelowFold("c.com"_s), { 0, 0 } },
+        { "match in a grandchild frame on the main frame's site"_s, matchInGrandchildFrameBelowFold("a.com"_s), { 0, 0 } },
+    };
+    for (auto& [name, root, matchFramePath] : variants) {
+        SCOPED_TRACE(name.characters());
+        for (bool usesUIProcessFindOverlay : { false, true }) {
+            SCOPED_TRACE(usesUIProcessFindOverlay ? "find overlay in the UI process" : "find overlay in the web process");
+            RetainPtr configuration { adoptNS([WKWebViewConfiguration new]) };
+            setFindOverlayInUIProcessEnabled(configuration, usesUIProcessFindOverlay);
+            loadPage(root, configuration);
+            checkFindIndicatorIsAtMatchAfterReveal(matchFramePath, usesUIProcessFindOverlay);
+        }
+    }
+}
+
+TEST_P(FindOverlay, FindIndicatorInChildFrameIsAtMatchAfterGoingBack)
+{
+    for (bool usesUIProcessFindOverlay : { false, true }) {
+        SCOPED_TRACE(usesUIProcessFindOverlay ? "find overlay in the UI process" : "find overlay in the web process");
+        RetainPtr configuration { adoptNS([WKWebViewConfiguration new]) };
+        setFindOverlayInUIProcessEnabled(configuration, usesUIProcessFindOverlay);
+        loadPage(matchInChildFrameBelowFold(), configuration, htmlResources({ { "/next"_s, makeString(FindTestFixtures::matchStyle, "<p>next</p>"_s) } }));
+        RetainPtr navigationDelegate { navigationDelegateAllowingAnyCertificate(webView) };
+        [webView evaluateJavaScript:@"location.href = 'https://c.com/next'" completionHandler:nil];
+        [navigationDelegate waitForDidFinishNavigation];
+        [webView goBack];
+        [navigationDelegate waitForDidFinishNavigation];
+        checkFindIndicatorIsAtMatchAfterReveal({ 0 }, usesUIProcessFindOverlay);
     }
 }
 
