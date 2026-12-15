@@ -161,6 +161,130 @@ class TargetObjectCacheTests(unittest.TestCase):
             cache.read_target_object_outputs(self.build, self.workspace)
 
 
+class CachedDependencyTimestampAlignmentTests(unittest.TestCase):
+    def test_changed_object_does_not_block_shared_unchanged_header_alignment(self) -> None:
+        with tempfile.TemporaryDirectory() as temporary:
+            workspace = Path(temporary) / "workspace"
+            build = workspace / "build"
+            previous_cache = workspace / ".cmake-build-cache"
+            object_root = build / "CMakeFiles" / "WebKitWKC.dir"
+            source_root = workspace / "Source"
+            object_root.mkdir(parents=True)
+            previous_cache.mkdir(parents=True)
+            source_root.mkdir()
+
+            shared_header = source_root / "shared.h"
+            safe_source = source_root / "safe.cpp"
+            changed_source = source_root / "changed.cpp"
+            shared_header.write_text("#define SHARED 1\\n", encoding="utf-8")
+            safe_source.write_text("int safe() { return 1; }\\n", encoding="utf-8")
+            changed_source.write_text("int changed() { return 2; }\\n", encoding="utf-8")
+
+            safe_output = object_root / "safe.obj"
+            changed_output = object_root / "changed.obj"
+            safe_output.write_bytes(b"safe object")
+            changed_output.write_bytes(b"changed object")
+            for output, timestamp in ((safe_output, 5_000_000_000), (changed_output, 7_000_000_000)):
+                os.utime(output, ns=(timestamp, timestamp))
+
+            # Checkout gives every input a newer timestamp than the restored
+            # objects. The shared header's bytes are unchanged; changed.cpp is
+            # the sole source input that changed since the saved revision.
+            input_timestamp = 10_000_000_000
+            for path in (shared_header, safe_source, changed_source):
+                os.utime(path, ns=(input_timestamp, input_timestamp))
+
+            def digest(path: Path) -> str:
+                return cache.sha256_file(path)
+
+            shared_hash = digest(shared_header)
+            safe_hash = digest(safe_source)
+            changed_hash = digest(changed_source)
+            safe_relative = "CMakeFiles/WebKitWKC.dir/safe.obj"
+            changed_relative = "CMakeFiles/WebKitWKC.dir/changed.obj"
+
+            previous_manifest = {
+                "source_revision": "previous",
+                "files": {
+                    safe_relative: {
+                        "kind": "object",
+                        "source": "Source/safe.cpp",
+                        "input_hashes": {
+                            "Source/shared.h": shared_hash,
+                            "Source/safe.cpp": safe_hash,
+                        },
+                        "dependency_complete": True,
+                        "source_sha256": safe_hash,
+                    },
+                    changed_relative: {
+                        "kind": "object",
+                        "source": "Source/changed.cpp",
+                        "input_hashes": {
+                            "Source/shared.h": shared_hash,
+                            "Source/changed.cpp": "0" * 64,
+                        },
+                        "dependency_complete": True,
+                        "source_sha256": changed_hash,
+                    },
+                },
+            }
+            (previous_cache / ".wkc-cache-manifest.json").write_text(
+                json.dumps(previous_manifest), encoding="utf-8"
+            )
+
+            inventory = {
+                safe_output: {
+                    "source": "Source/safe.cpp",
+                    "workspace_dependencies": {"Source/shared.h", "Source/safe.cpp"},
+                    "input_hashes": {
+                        "Source/shared.h": shared_hash,
+                        "Source/safe.cpp": safe_hash,
+                    },
+                    "dependency_complete": True,
+                    "source_sha256": safe_hash,
+                },
+                changed_output: {
+                    "source": "Source/changed.cpp",
+                    "workspace_dependencies": {"Source/shared.h", "Source/changed.cpp"},
+                    "input_hashes": {
+                        "Source/shared.h": shared_hash,
+                        "Source/changed.cpp": changed_hash,
+                    },
+                    "dependency_complete": True,
+                    "source_sha256": changed_hash,
+                },
+            }
+
+            def fake_git(command, **kwargs):
+                if command[:2] == ["git", "rev-parse"]:
+                    return SimpleNamespace(returncode=0, stdout="current\\n", stderr="")
+                if command[:3] == ["git", "cat-file", "-e"]:
+                    return SimpleNamespace(returncode=0, stdout="", stderr="")
+                if command[:3] == ["git", "ls-files", "-z"]:
+                    return SimpleNamespace(
+                        returncode=0,
+                        stdout="Source/shared.h\\0Source/safe.cpp\\0Source/changed.cpp\\0",
+                        stderr="",
+                    )
+                if command[:3] == ["git", "diff", "--name-only"]:
+                    return SimpleNamespace(
+                        returncode=0, stdout="Source/changed.cpp\\0", stderr=""
+                    )
+                raise AssertionError(f"Unexpected Git command: {command}")
+
+            original_shared_mtime = shared_header.stat().st_mtime_ns
+            original_changed_source_mtime = changed_source.stat().st_mtime_ns
+            with patch.object(cache, "read_object_inventory", return_value=inventory):
+                with patch.object(cache.subprocess, "run", side_effect=fake_git):
+                    cache.align_unchanged_cached_dependency_mtimes(
+                        build, workspace, previous_cache
+                    )
+
+            self.assertLess(shared_header.stat().st_mtime_ns, safe_output.stat().st_mtime_ns)
+            self.assertEqual(changed_source.stat().st_mtime_ns, original_changed_source_mtime)
+            self.assertLess(shared_header.stat().st_mtime_ns, original_shared_mtime)
+
+
 class ExternalInputFingerprintTests(unittest.TestCase):
     def setUp(self) -> None:
         self.temporary = tempfile.TemporaryDirectory()
