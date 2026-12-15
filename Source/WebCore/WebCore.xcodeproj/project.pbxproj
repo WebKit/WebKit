@@ -21159,6 +21159,7 @@
 		BFD548E1DACEDB63C7EA23AF /* UnifiedSource30-header-RenderStyleGetters.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; path = "UnifiedSource30-header-RenderStyleGetters.cpp"; sourceTree = "<group>"; };
 		C029AAD880833E8D745FD969 /* Overflow.svg */ = {isa = PBXFileReference; lastKnownFileType = text; path = Overflow.svg; sourceTree = "<group>"; };
 		C046E1AB1208A9FE00BA2CF7 /* LocalizedStrings.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; path = LocalizedStrings.cpp; sourceTree = "<group>"; };
+		A7C3E1D2B4F5960817A3C5E9 /* LocalizedStringsBase.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; path = LocalizedStringsBase.cpp; sourceTree = "<group>"; };
 		C0493EB7244699E4009AAC80 /* AXLogger.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = AXLogger.h; sourceTree = "<group>"; };
 		C05F94852AB8E1A70028AA39 /* AXCoreObject.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; path = AXCoreObject.cpp; sourceTree = "<group>"; };
 		C078376023DF253E00C9C5C8 /* AXIsolatedObjectMac.mm */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.objcpp; name = AXIsolatedObjectMac.mm; path = mac/AXIsolatedObjectMac.mm; sourceTree = "<group>"; };
@@ -40231,6 +40232,7 @@
 				F4063DDB2D7141D700F3FE6E /* LLVMProfiling.h */,
 				C046E1AB1208A9FE00BA2CF7 /* LocalizedStrings.cpp */,
 				935207BD09BD410A00F2038D /* LocalizedStrings.h */,
+				A7C3E1D2B4F5960817A3C5E9 /* LocalizedStringsBase.cpp */,
 				E3C788ED2D035C9500D6C13D /* LogClient.h */,
 				A8239DFE09B3CF8A00B60641 /* Logging.cpp */,
 				A8239DFF09B3CF8A00B60641 /* Logging.h */,

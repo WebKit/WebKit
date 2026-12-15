@@ -381,6 +381,7 @@ list(APPEND WebCore_SOURCES
     platform/CPUMonitor.cpp
     platform/DictationCaretAnimator.cpp
     platform/LocalizedStrings.cpp
+    platform/LocalizedStringsBase.cpp
     platform/OpacityCaretAnimator.cpp
     platform/ScrollableArea.cpp
 

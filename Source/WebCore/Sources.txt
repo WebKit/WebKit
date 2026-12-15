@@ -2529,6 +2529,7 @@ platform/LLVMProfiling.cpp
 platform/LayoutUnit.cpp
 platform/LegacySchemeRegistry.cpp
 platform/LocalizedStrings.cpp
+platform/LocalizedStringsBase.cpp
 platform/LogInitialization.cpp
 platform/Logging.cpp
 platform/LowPowerModeNotifier.cpp

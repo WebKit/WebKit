@@ -47,6 +47,7 @@ list(APPEND WebCore_SOURCES
 
     platform/Cursor.cpp
     platform/LocalizedStrings.cpp
+    platform/LocalizedStringsBase.cpp
     platform/StaticPasteboard.cpp
 
     platform/audio/PlatformMediaSessionManager.cpp
