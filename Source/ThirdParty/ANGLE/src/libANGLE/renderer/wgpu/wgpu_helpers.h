@@ -445,7 +445,7 @@ class BufferHelper : public angle::NonCopyable
 
     // The mapped range of size bytes at offset.
     angle::Span<uint8_t> getMapWritePointer(size_t offset, size_t size) const;
-    const uint8_t *getMapReadPointer(size_t offset, size_t size) const;
+    angle::Span<const uint8_t> getMapReadPointer(size_t offset, size_t size) const;
 
     const std::optional<BufferMapState> &getMappedState() const;
 
@@ -501,7 +501,7 @@ struct BufferReadback
     BufferHelper buffer;
     // The zeros that a readback of a range past the end of the buffer reads.
     std::vector<uint8_t> zeros;
-    const uint8_t *data = nullptr;
+    angle::Span<const uint8_t> data;
 };
 
 }  // namespace webgpu

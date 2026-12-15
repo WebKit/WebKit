@@ -254,12 +254,9 @@ angle::Result BufferWgpu::initShadowData(ContextWgpu *contextWgpu)
     webgpu::BufferReadback readback;
     ANGLE_TRY(mBuffer.readDataImmediate(contextWgpu, 0, size,
                                         webgpu::RenderPassClosureReason::BufferUpdate, &readback));
-    // SAFETY: readDataImmediate() reads size bytes to readback.data.
-    angle::Span<const uint8_t> contents =
-        ANGLE_UNSAFE_BUFFERS(angle::Span<const uint8_t>(readback.data, size));
     // The contents replace all of the copy, so it is not filled.
     ANGLE_TRY(contextWgpu->resizeMemoryBuffer(&mShadowData, size));
-    mShadowData.span().copy_from(contents);
+    mShadowData.span().copy_from(readback.data);
 
     return angle::Result::Continue;
 }
@@ -329,7 +326,7 @@ angle::Result BufferWgpu::getIndexRange(const gl::Context *context,
     ANGLE_TRY(mBuffer.readDataImmediate(contextWgpu, offset, count * typeBytes,
                                         webgpu::RenderPassClosureReason::IndexRangeReadback,
                                         &readback));
-    *outRange = gl::ComputeIndexRange(type, readback.data, count, primitiveRestartEnabled);
+    *outRange = gl::ComputeIndexRange(type, readback.data.data(), count, primitiveRestartEnabled);
 
     return angle::Result::Continue;
 }
