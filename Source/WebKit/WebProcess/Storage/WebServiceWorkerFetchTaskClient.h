@@ -66,6 +66,7 @@ private:
     void setCancelledCallback(Function<void()>&&) final;
     void usePreload() final;
     void contextIsStopping() final;
+    void setFetchEventDispatched() final;
 
     void didReceiveDataInternal(const WebCore::SharedBuffer&) WTF_REQUIRES_LOCK(m_connectionLock);
     void didReceiveFormDataAndFinishInternal(Ref<WebCore::FormData>&&) WTF_REQUIRES_LOCK(m_connectionLock);
@@ -113,7 +114,7 @@ private:
     WebCore::NetworkLoadMetrics m_networkLoadMetrics WTF_GUARDED_BY_LOCK(m_connectionLock);
     bool m_didFinish WTF_GUARDED_BY_LOCK(m_connectionLock) { false };
     bool m_isDownload WTF_GUARDED_BY_LOCK(m_connectionLock) { false };
-    bool m_didSendResponse WTF_GUARDED_BY_LOCK(m_connectionLock) { false };
+    bool m_wasFetchEventDispatched WTF_GUARDED_BY_LOCK(m_connectionLock) { false };
     Function<void()> m_cancelledCallback;
 };
 
