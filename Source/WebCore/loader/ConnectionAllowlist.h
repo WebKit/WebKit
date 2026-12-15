@@ -25,12 +25,14 @@
 
 #pragma once
 
+#include <wtf/Ref.h>
 #include <wtf/Vector.h>
 #include <wtf/text/WTFString.h>
 
 namespace WebCore {
 
 class ResourceResponse;
+class URLPattern;
 
 // https://w3c.github.io/connection-allowlists/#connection-allowlists
 struct ConnectionAllowlist {
@@ -41,13 +43,16 @@ public:
     enum class RedirectHandling : bool { Allow, Block };
     enum class WebRTCHandling : bool { Allow, Block };
 
-    // Serialized URL pattern strings. The `response-origin` token is resolved to the
-    // response's origin while parsing, so patterns here are always strings.
-    Vector<String> patterns;
+    // Patterns are built while parsing; the `response-origin` token is resolved to the
+    // response's origin first, and serialized patterns that fail to build are dropped.
+    Vector<Ref<URLPattern>> patterns;
     String reportTo;
     Disposition disposition { Disposition::Enforce };
     RedirectHandling redirects { RedirectHandling::Block };
     WebRTCHandling webrtc { WebRTCHandling::Block };
+
+    // https://wicg.github.io/connection-allowlists/#abstract-opdef-match-a-url-to-a-connection-allowlist
+    WEBCORE_EXPORT bool matchesURL(const URL&) const;
 };
 
 // https://w3c.github.io/connection-allowlists/#abstract-opdef-parse-a-responses-connection-allowlists

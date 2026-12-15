@@ -30,9 +30,19 @@
 #include "RFC8941.h"
 #include "ResourceResponse.h"
 #include "SecurityOrigin.h"
+#include "URLPattern.h"
+#include "URLPatternOptions.h"
 #include <wtf/Borrow.h>
 
 namespace WebCore {
+
+static RefPtr<URLPattern> buildPattern(String&& serializedPattern)
+{
+    auto maybePattern = URLPattern::createWithoutRegExpSupport(URLPattern::URLPatternInput { WTF::move(serializedPattern) }, String { }, URLPatternOptions { });
+    if (maybePattern.hasException())
+        return nullptr;
+    return maybePattern.releaseReturnValue();
+}
 
 // https://w3c.github.io/connection-allowlists/#abstract-opdef-parse-a-responses-connection-allowlists
 std::unique_ptr<ConnectionAllowlist> parseConnectionAllowlist(const ResourceResponse& response, ConnectionAllowlist::Disposition disposition)
@@ -56,18 +66,19 @@ std::unique_ptr<ConnectionAllowlist> parseConnectionAllowlist(const ResourceResp
     if (!innerList)
         return nullptr;
 
-    Vector<String> patterns;
+    Vector<Ref<URLPattern>> patterns;
     for (const auto& [item, itemParameters] : borrow(*innerList)) {
+        String serializedPattern;
         if (const auto* token = std::get_if<RFC8941::Token>(&item)) {
             if (token->string() == "response-origin"_s)
-                patterns.append(SecurityOrigin::create(response.url())->toString());
+                serializedPattern = SecurityOrigin::create(response.url())->toString();
+        } else if (const auto* pattern = std::get_if<String>(&item))
+            serializedPattern = *pattern;
+        // Unexpected values, and serialized patterns that fail to build, are ignored.
+        if (serializedPattern.isNull())
             continue;
-        }
-        if (const auto* pattern = std::get_if<String>(&item)) {
-            patterns.append(*pattern);
-            continue;
-        }
-        // Unexpected values are ignored.
+        if (RefPtr pattern = buildPattern(WTF::move(serializedPattern)))
+            patterns.append(pattern.releaseNonNull());
     }
 
     // All parameters other than these three are ignored, and a parameter whose value is not
@@ -86,6 +97,19 @@ std::unique_ptr<ConnectionAllowlist> parseConnectionAllowlist(const ResourceResp
         webrtc = webrtcToken->string() == "block"_s ? ConnectionAllowlist::WebRTCHandling::Block : ConnectionAllowlist::WebRTCHandling::Allow;
 
     return makeUnique<ConnectionAllowlist>(ConnectionAllowlist { WTF::move(patterns), WTF::move(reportTo), disposition, redirects, webrtc });
+}
+
+bool ConnectionAllowlist::matchesURL(const URL& url) const
+{
+    // "If url is local, return success." Local schemes per Fetch are about, blob and data.
+    if (url.protocolIsAbout() || url.protocolIsBlob() || url.protocolIsData())
+        return true;
+
+    for (auto& pattern : patterns) {
+        if (pattern->testWithoutRegExp(url))
+            return true;
+    }
+    return false;
 }
 
 } // namespace WebCore

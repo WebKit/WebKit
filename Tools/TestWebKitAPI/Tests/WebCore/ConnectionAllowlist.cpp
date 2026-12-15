@@ -26,9 +26,11 @@
 #include "config.h"
 
 #include "Helpers/Test.h"
+#include <JavaScriptCore/InitializeThreading.h>
 #include <WebCore/ConnectionAllowlist.h>
 #include <WebCore/HTTPHeaderNames.h>
 #include <WebCore/ResourceResponse.h>
+#include <WebCore/URLPattern.h>
 
 namespace TestWebKitAPI {
 using namespace WebCore;
@@ -45,6 +47,9 @@ static std::unique_ptr<ConnectionAllowlist> parse(const String& headerValue, Con
 
 TEST(ConnectionAllowlist, Parsing)
 {
+    JSC::initialize();
+    WTF::initializeMainThread();
+
     // No header.
     EXPECT_NULL(parse(""_s));
 
@@ -54,11 +59,13 @@ TEST(ConnectionAllowlist, Parsing)
 
     // Pattern strings; redirects and webrtc are blocked by default.
     {
-        auto allowlist = parse("(\"https://a.example\" \"https://b.example/*\")"_s);
+        auto allowlist = parse("(\"https://a.example\" \"https://b.example/api/*\")"_s);
         ASSERT_NOT_NULL(allowlist);
         EXPECT_EQ(allowlist->patterns.size(), 2u);
-        EXPECT_EQ(allowlist->patterns[0], "https://a.example"_s);
-        EXPECT_EQ(allowlist->patterns[1], "https://b.example/*"_s);
+        EXPECT_TRUE(allowlist->matchesURL(URL { "https://a.example/"_str }));
+        EXPECT_TRUE(allowlist->matchesURL(URL { "https://b.example/api/data"_str }));
+        EXPECT_FALSE(allowlist->matchesURL(URL { "https://b.example/other"_str }));
+        EXPECT_FALSE(allowlist->matchesURL(URL { "https://c.example/"_str }));
         EXPECT_EQ(allowlist->redirects, ConnectionAllowlist::RedirectHandling::Block);
         EXPECT_EQ(allowlist->webrtc, ConnectionAllowlist::WebRTCHandling::Block);
     }
@@ -68,15 +75,16 @@ TEST(ConnectionAllowlist, Parsing)
         auto allowlist = parse("(response-origin)"_s);
         ASSERT_NOT_NULL(allowlist);
         EXPECT_EQ(allowlist->patterns.size(), 1u);
-        EXPECT_EQ(allowlist->patterns[0], "https://example.com"_s);
+        EXPECT_TRUE(allowlist->matchesURL(URL { "https://example.com/anything"_str }));
+        EXPECT_FALSE(allowlist->matchesURL(URL { "https://other.example/"_str }));
     }
 
-    // Unexpected values are ignored.
+    // Unexpected values, and serialized patterns that fail to build, are ignored.
     {
-        auto allowlist = parse("(\"https://a.example\" 42 ?1 unknown-token)"_s);
+        auto allowlist = parse("(\"https://a.example\" 42 ?1 unknown-token \"h(ttps://bad\")"_s);
         ASSERT_NOT_NULL(allowlist);
         EXPECT_EQ(allowlist->patterns.size(), 1u);
-        EXPECT_EQ(allowlist->patterns[0], "https://a.example"_s);
+        EXPECT_TRUE(allowlist->matchesURL(URL { "https://a.example/"_str }));
     }
 
     // Only the first list item is used.
@@ -84,7 +92,18 @@ TEST(ConnectionAllowlist, Parsing)
         auto allowlist = parse("(\"https://a.example\"), (\"https://b.example\")"_s);
         ASSERT_NOT_NULL(allowlist);
         EXPECT_EQ(allowlist->patterns.size(), 1u);
-        EXPECT_EQ(allowlist->patterns[0], "https://a.example"_s);
+        EXPECT_FALSE(allowlist->matchesURL(URL { "https://b.example/"_str }));
+    }
+
+    // Local URLs always match, even against an empty allowlist.
+    {
+        auto allowlist = parse("(\"h(ttps://bad\")"_s);
+        ASSERT_NOT_NULL(allowlist);
+        EXPECT_EQ(allowlist->patterns.size(), 0u);
+        EXPECT_TRUE(allowlist->matchesURL(URL { "data:text/plain,x"_str }));
+        EXPECT_TRUE(allowlist->matchesURL(URL { "blob:https://example.com/0"_str }));
+        EXPECT_TRUE(allowlist->matchesURL(URL { "about:blank"_str }));
+        EXPECT_FALSE(allowlist->matchesURL(URL { "https://a.example/"_str }));
     }
 
     // Parameters.
