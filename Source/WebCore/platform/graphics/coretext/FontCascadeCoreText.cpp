@@ -56,12 +56,6 @@ FontCascade::FontCascade(const FontPlatformData& fontData, FontSmoothingMode fon
     m_fontDescription.setWeight((CTFontGetSymbolicTraits(ctFont.get()) & kCTFontTraitBold) ? boldWeightValue() : normalWeightValue());
 }
 
-bool FontCascade::primaryFontIsSystemFont() const
-{
-    Ref fontData = primaryFont();
-    return isSystemFont(RetainPtr { fontData->ctFont() }.get());
-}
-
 static RefPtr<const Font> fontForOrientation(const Font& font, char32_t character, Glyph glyph, NonCJKGlyphOrientation nonCJKGlyphOrientation)
 {
     if (font.platformData().orientation() != FontOrientation::Vertical)

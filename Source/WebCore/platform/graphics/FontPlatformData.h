@@ -375,6 +375,10 @@ public:
 
 #if PLATFORM(COCOA)
     bool isSystemFont() const { return m_isSystemFont; }
+    // Internal fonts on macOS and iOS have an invalid entry in the table for avgCharWidth.
+    bool hasValidAverageCharWidth() const { return !isSystemFont(); }
+#else
+    bool hasValidAverageCharWidth() const { return true; }
 #endif
 
     bool isFixedPitch() const;

@@ -540,11 +540,8 @@ bool FontCascade::hasValidAverageCharWidth() const
     if (family.isEmpty())
         return false;
 
-#if PLATFORM(COCOA)
-    // Internal fonts on macOS and iOS also have an invalid entry in the table for avgCharWidth.
-    if (primaryFontIsSystemFont())
+    if (!primaryFont().platformData().hasValidAverageCharWidth())
         return false;
-#endif
 
     static constexpr SortedArraySet set { WTF::toArray<ComparableASCIILiteral>({
         "#GungSeo"_s,
