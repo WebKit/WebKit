@@ -312,10 +312,12 @@ div#attachment-save-area {
     grid-area: 1 / 2 / 4;
     align-self: center;
     margin-inline-start: 10px;
+    display: flex;
+    justify-content: flex-end;
 }
 
 /* The save button takes no space while it's hidden, so that the title can use the full width.
-   When it appears, the title rewraps at once, while the button animates in. */
+   When it appears or disappears, the title rewraps at once, while the button animates in or out. */
 div#attachment-container:not(.attachment-can-save) div#attachment-save-area {
     width: 0;
     margin-inline-start: 0;

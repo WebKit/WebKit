@@ -36,6 +36,7 @@ save removed
 PASS containerClasses() is "attachment-complete attachment-was-indeterminate"
 PASS attachment.saveButtonClientRect is null
 PASS saveAreaWidth() is 0
+PASS saveButtonEnd() is saveAreaEnd()
 
 progress="0", then progress="0.25"
 PASS containerClasses() is "attachment-idle"
