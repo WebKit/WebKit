@@ -241,7 +241,7 @@ bool ModelPlayer::hostsPortalPromotedChild(NodeIdentifier) const
     return false;
 }
 
-void ModelPlayer::setPromotedChildAnchor(NodeIdentifier, std::optional<NodeIdentifier>, const String&)
+void ModelPlayer::setPromotedChildAnchor(NodeIdentifier, std::optional<NodeIdentifier>, const String&, PositionContextType)
 {
 }
 

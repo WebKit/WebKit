@@ -2338,7 +2338,7 @@ static RetainPtr<CALayer> makeAnchoredPortalChildGroupLayer()
     return layer;
 }
 
-void ModelProcessModelPlayerProxy::setPromotedChildAnchor(WebCore::NodeIdentifier rootNodeID, std::optional<WebCore::NodeIdentifier> anchorNode, const String& placement)
+void ModelProcessModelPlayerProxy::setPromotedChildAnchor(WebCore::NodeIdentifier rootNodeID, std::optional<WebCore::NodeIdentifier> anchorNode, const String& placement, WebCore::PositionContextType positionContext)
 {
     MESSAGE_CHECK_BASE(m_anchoredPortalChildren.size() < WebCore::maximumPortalHostedLayers || m_anchoredPortalChildren.contains(rootNodeID), m_webProcessConnection.get());
 
@@ -2346,11 +2346,18 @@ void ModelProcessModelPlayerProxy::setPromotedChildAnchor(WebCore::NodeIdentifie
         return;
 
     auto& child = m_anchoredPortalChildren.add(rootNodeID, AnchoredPortalChild { }).iterator->value;
-    if (child.anchorNode == anchorNode && child.placement == placement)
+    if (child.anchorNode == anchorNode && child.placement == placement && child.positionContext == positionContext)
         return;
+
+    if (child.positionContext != positionContext) {
+        [child.groupLayer removeFromSuperlayer];
+        child.groupLayer = nil;
+        child.groupEntity = nil;
+    }
 
     child.anchorNode = anchorNode;
     child.placement = placement;
+    child.positionContext = positionContext;
     child.isAttached = false;
 
     updatePortalChildAnchoring();
@@ -2399,16 +2406,24 @@ void ModelProcessModelPlayerProxy::updatePortalChildAnchoring()
                 RELEASE_LOG_ERROR(ModelElement, "%p - ModelProcessModelPlayerProxy::updatePortalChildAnchoring: the anchor's asset has no entity named '%s', anchoring to its root instead. nodeID=%" PRIu64, this, placementName.legacyCStringPointer(), rootNodeID.toUInt64()); // NOLINT
         }
 
-        if (child.isAttached && REEntityGetParent([child.groupEntity coreEntity]) == placementEntity)
-            continue;
+        if (child.positionContext == WebCore::PositionContextType::Anchor) {
+            if (child.isAttached && REEntityGetParent([child.groupEntity coreEntity]) == placementEntity)
+                continue;
 
-        RetainPtr placementInAnchor = adoptNS([allocWKRKEntityInstance() initWithCoreEntity:placementEntity]);
-        [placementInAnchor setReferenceEntity:anchorEntity.get()];
-        child.correction = simd_inverse([placementInAnchor transform].rotation);
+            RetainPtr placementInAnchor = adoptNS([allocWKRKEntityInstance() initWithCoreEntity:placementEntity]);
+            [placementInAnchor setReferenceEntity:anchorEntity.get()];
+            child.correction = simd_inverse([placementInAnchor transform].rotation);
 
-        child.placementEntity = adoptNS([allocWKRKEntityInstance() initWithCoreEntity:placementEntity]);
-        [child.groupEntity setParentCoreEntity:placementEntity preservingWorldTransform:NO];
-        [child.groupEntity setReferenceEntity:child.placementEntity.get()];
+            child.placementEntity = adoptNS([allocWKRKEntityInstance() initWithCoreEntity:placementEntity]);
+            [child.groupEntity setParentCoreEntity:placementEntity preservingWorldTransform:NO];
+            [child.groupEntity setReferenceEntity:child.placementEntity.get()];
+        } else {
+            if (child.isAttached && child.placementEntity && [child.placementEntity coreEntity] == placementEntity)
+                continue;
+
+            child.correction = simd_quaternion(0.0f, simd_make_float3(1, 0, 0));
+            child.placementEntity = adoptNS([allocWKRKEntityInstance() initWithCoreEntity:placementEntity]);
+        }
         child.isAttached = true;
     }
 
@@ -2469,7 +2484,7 @@ void ModelProcessModelPlayerProxy::updatePortalSceneLayerHierarchy()
 
 #if HAVE(CORE_RE)
     for (auto& child : m_anchoredPortalChildren.values()) {
-        if (child.isAttached && child.groupEntity && child.placementEntity)
+        if (child.isAttached && child.positionContext == WebCore::PositionContextType::Anchor && child.groupEntity && child.placementEntity)
             [child.groupEntity setParentCoreEntity:[child.placementEntity coreEntity] preservingWorldTransform:NO];
     }
 
@@ -2495,6 +2510,13 @@ void ModelProcessModelPlayerProxy::updateAnchoredPortalChildTransforms()
     float height = m_layoutSize.height().toFloat();
     float pointsPerMeter = effectivePointsPerMeter(m_layer.get());
 
+    simd_quatf containerRotation = m_transformSRT.rotation;
+    WebCore::TransformationMatrix::Decomposed4Type afterAutoDecomposition;
+    if (m_portalTransform.transformAfterAuto.decompose4(afterAutoDecomposition)) {
+        auto& q = afterAutoDecomposition.quaternion;
+        containerRotation = simd_mul(containerRotation, simd_quaternion(static_cast<float>(q.x), static_cast<float>(q.y), static_cast<float>(q.z), static_cast<float>(q.w)));
+    }
+
     Vector<std::pair<WebCore::NodeIdentifier, WebCore::TransformationMatrix>> transforms;
     for (auto& [rootNodeID, child] : m_anchoredPortalChildren) {
         if (!child.isAttached || !glass)
@@ -2502,14 +2524,27 @@ void ModelProcessModelPlayerProxy::updateAnchoredPortalChildTransforms()
 
         RetainPtr placementInGlass = adoptNS([allocWKRKEntityInstance() initWithCoreEntity:[child.placementEntity coreEntity]]);
         [placementInGlass setReferenceEntity:glass.get()];
-        simd_float3 placementScale = [placementInGlass transform].scale;
-        if (simd_reduce_min(simd_abs(placementScale)) <= std::numeric_limits<float>::epsilon())
-            placementScale = simd_make_float3(1, 1, 1);
-        [child.groupEntity setTransform:WKEntityTransform({
-            .scale = simd_make_float3(1, 1, 1) / placementScale,
-            .rotation = child.correction,
-            .translation = simd_make_float3(0, 0, 0)
-        })];
+        auto placementTransformInGlass = [placementInGlass transform];
+        if (child.positionContext == WebCore::PositionContextType::Anchor) {
+            auto* anchor = child.anchorNode ? trackedModel(*child.anchorNode) : nullptr;
+            simd_float3 entityScale = anchor ? anchor->originalEntityScale : simd_make_float3(1, 1, 1);
+            if (simd_reduce_min(simd_abs(entityScale)) <= std::numeric_limits<float>::epsilon())
+                entityScale = simd_make_float3(1, 1, 1);
+            float pixelScale = pointsPerMeter / kCSSPixelsPerMeter;
+            [child.groupEntity setReferenceEntity:child.placementEntity.get()];
+            [child.groupEntity setTransform:WKEntityTransform({
+                .scale = simd_make_float3(pixelScale, pixelScale, pixelScale) / entityScale,
+                .rotation = child.correction,
+                .translation = simd_make_float3(0, 0, 0)
+            })];
+        } else {
+            [child.groupEntity setReferenceEntity:glass.get()];
+            [child.groupEntity setTransform:WKEntityTransform({
+                .scale = simd_make_float3(1, 1, 1),
+                .rotation = containerRotation,
+                .translation = placementTransformInGlass.translation
+            })];
+        }
 
         auto rootLayerIndex = m_portalSceneLayers.findIf([&](auto& sceneLayer) {
             return sceneLayer.hostedLayer.rootNodeID == rootNodeID;

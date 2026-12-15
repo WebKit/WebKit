@@ -1,0 +1,5 @@
+
+PASS position-context: container anchors a promoted HTML child to the model's position without inheriting its rotation
+PASS switching position-context between anchor and container toggles transform inheritance
+PASS position-context: container with a non-model anchor name leaves portal anchoring inactive
+

@@ -1,0 +1,88 @@
+<!DOCTYPE html> <!-- webkit-test-runner [ SpatialPortalEnabled=true ModelElementEnabled=true allowTestOnlyIPC=true ] -->
+<html>
+<script src="../resources/testharness.js"></script>
+<script src="../resources/testharnessreport.js"></script>
+<script src="../model-element/resources/model-utils.js"></script>
+<script src="resources/spatial-portal-utils.js"></script>
+<style>
+    body {
+        margin: 0;
+    }
+    .portal {
+        spatial: portal;
+        transform-style: preserve-3d;
+        position: relative;
+        width: 400px;
+        height: 300px;
+    }
+    .label {
+        position: absolute;
+        left: 10px;
+        top: 10px;
+        width: 120px;
+        height: 30px;
+        background-color: rgb(70, 70, 140);
+        transform: translateZ(-1px);
+    }
+</style>
+<body>
+<script>
+'use strict';
+
+window.internals?.disableModelLoadDelaysForTesting();
+
+const createRotatedAnchoredLabel = async (test, positionContext) => {
+    const portal = createPortal(test);
+    const host = appendModel(portal, "2x2x2-center.usdz");
+    host.id = "host";
+    host.style.anchorName = "--host";
+    host.style.rotate = "0 0 1 90deg";
+    portal.insertAdjacentHTML("beforeend", `<div id="label" class="label" style="position-anchor: --host; position-context: ${positionContext}"></div>`);
+
+    await host.ready;
+    await waitForHostedPromotedChildren(portal, 1);
+    return { portal, host, label: portal.querySelector("#label") };
+};
+
+promise_test(async t => {
+    const { portal, host, label } = await createRotatedAnchoredLabel(t, "container");
+    await waitFor(() => internals.spatialPortalAnchorForPromotedChild(label) === host, "the label resolves to the host in container mode");
+
+    const portalRect = portal.getBoundingClientRect();
+    await waitFor(() => document.elementFromPoint(portalRect.left + portalRect.width / 2, portalRect.top + portalRect.height / 2) === label, "the label is hit at the anchor's position");
+
+    const rect = label.getBoundingClientRect();
+    assert_greater_than(rect.width, rect.height, "position-context: container does not inherit the host's 90deg rotation");
+}, "position-context: container anchors a promoted HTML child to the model's position without inheriting its rotation");
+
+promise_test(async t => {
+    const { portal, host, label } = await createRotatedAnchoredLabel(t, "anchor");
+    await waitFor(() => internals.spatialPortalAnchorForPromotedChild(label) === host, "the label resolves to the host in anchor mode");
+
+    await waitFor(() => {
+        const rect = label.getBoundingClientRect();
+        return rect.height > rect.width && rect.height < 100;
+    }, "position-context: anchor inherits the host's 90deg rotation and scale");
+
+    label.style.positionContext = "container";
+    await waitFor(() => {
+        const rect = label.getBoundingClientRect();
+        return rect.width > rect.height && rect.width > 100;
+    }, "switching to position-context: container drops the host's rotation and scale");
+}, "switching position-context between anchor and container toggles transform inheritance");
+
+promise_test(async t => {
+    const portal = createPortal(t);
+    const host = appendModel(portal, "2x2x2-center.usdz");
+    host.style.anchorName = "--host";
+    portal.insertAdjacentHTML("beforeend", `<div id="label" class="label" style="position-anchor: --other; position-context: container"></div>`);
+
+    await host.ready;
+    await waitForHostedPromotedChildren(portal, 1);
+
+    const label = portal.querySelector("#label");
+    assert_equals(internals.spatialPortalAnchorForPromotedChild(label), null, "an unmatched anchor name stays unanchored in container mode");
+}, "position-context: container with a non-model anchor name leaves portal anchoring inactive");
+</script>
+</body>
+</html>

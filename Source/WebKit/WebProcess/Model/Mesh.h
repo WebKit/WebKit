@@ -51,6 +51,7 @@
 #include <WebCore/MediaPlayerIdentifier.h>
 #endif
 #include <WebCore/PortalTransform.h>
+#include <WebCore/RenderStyleConstants.h>
 #include <WebCore/TransformationMatrix.h>
 #endif
 
@@ -91,7 +92,10 @@ struct PortalChildQuad {
     bool isOpaque { false };
     WebCore::FloatRect quadRectInChildSpace;
     WebCore::FloatPoint childOriginInPortal;
+    WebCore::FloatSize childSize;
     WebCore::TransformationMatrix transform;
+    std::optional<WebCore::TransformationMatrix> anchorStageTransform;
+    WebCore::PositionContextType anchorPositionContext { WebCore::PositionContextType::Container };
 
     bool operator==(const PortalChildQuad&) const = default;
 };
@@ -171,6 +175,7 @@ public:
     virtual std::optional<WebModel::Float4x4> entityTransform() const = 0;
 #if ENABLE(SPATIAL_PORTAL)
     virtual std::optional<WebModel::Float4x4> resolvedPortalTransform() const = 0;
+    virtual std::optional<WebCore::TransformationMatrix> anchoredPortalChildTransform(WebCore::NodeIdentifier) const { return std::nullopt; }
 #endif
     virtual Vector<MachSendRight> ioSurfaceHandles() { return { }; }
     // A copy of the contents of the render buffer, as the render buffer is drawn to again.

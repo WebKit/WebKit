@@ -49,6 +49,7 @@
 #if ENABLE(SPATIAL_PORTAL)
 #include <WebCore/PortalAction.h>
 #include <WebCore/PortalTransform.h>
+#include <WebCore/RenderStyleConstants.h>
 #endif
 
 #if HAVE(SUPPORT_HDR_DISPLAY) && ENABLE(PIXEL_FORMAT_RGBA16F)
@@ -183,7 +184,7 @@ public:
     virtual void setPortalPromotedChildren(const Vector<PortalPromotedChild>&);
     virtual void portalPromotedChildDidPaint();
     virtual bool hostsPortalPromotedChild(NodeIdentifier) const;
-    virtual void setPromotedChildAnchor(NodeIdentifier rootNodeID, std::optional<NodeIdentifier> anchorNode, const String& placement);
+    virtual void setPromotedChildAnchor(NodeIdentifier rootNodeID, std::optional<NodeIdentifier> anchorNode, const String& placement, PositionContextType);
     virtual std::optional<TransformationMatrix> anchoredPromotedChildTransform(NodeIdentifier rootNodeID) const;
 #endif
 

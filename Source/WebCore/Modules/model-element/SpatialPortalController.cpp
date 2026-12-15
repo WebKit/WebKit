@@ -2102,15 +2102,16 @@ SpatialPortalController::AnchorResolution SpatialPortalController::resolvedAncho
     if (!anchorName)
         return { };
 
-    if (style.positionContextOutOfLine() != PositionContextType::Anchor) {
-        if (!is<HTMLModelElement>(element))
-            return { };
+    auto positionContext = style.positionContextOutOfLine();
+    if (is<HTMLModelElement>(element) && positionContext != PositionContextType::Anchor)
         return { { }, "position-anchor on a <model> inside a spatial portal has no effect without position-context: anchor."_s };
-    }
 
     auto anchorNode = anchorNodeForName(element, *anchorName, anchorsByName);
-    if (!anchorNode)
+    if (!anchorNode) {
+        if (!is<HTMLModelElement>(element) && positionContext != PositionContextType::Anchor)
+            return { };
         return { { }, makeString("No other <model> in this spatial portal has anchor-name: "_s, anchorName->name, '.') };
+    }
 
     if (anchorChainReaches(*anchorNode, element.nodeIdentifier(), anchorsByName))
         return { { }, makeString("Ignoring position-anchor: "_s, anchorName->name, " because it would create a cycle between anchored models."_s) };
@@ -2135,7 +2136,7 @@ auto SpatialPortalController::resolvedAnchor(const Element& element, const Style
             placement = attachment->value;
     }
 
-    return { resolution.node, WTF::move(placement) };
+    return { resolution.node, WTF::move(placement), style.positionContextOutOfLine() };
 }
 
 void SpatialPortalController::updateAnchorForChild(const HTMLModelElement& model, HostedModel& hostedModel, const Style::ComputedStyle& style, const AnchorsByName& anchorsByName)
@@ -2170,19 +2171,20 @@ void SpatialPortalController::updatePromotedChildAnchors(const AnchorsByName& an
 
         auto& state = m_promotedChildAnchors.add(rootNodeID, PromotedChildAnchor { }).iterator->value;
         auto anchor = resolvedAnchor(*element, renderer->style(), anchorsByName, state.anchorWarningIssued);
-        if (state.anchorNode == anchor.node && state.anchorPlacement == anchor.placement)
+        if (state.anchorNode == anchor.node && state.anchorPlacement == anchor.placement && state.positionContext == anchor.positionContext)
             continue;
 
         state.anchorNode = anchor.node;
         state.anchorPlacement = WTF::move(anchor.placement);
-        player->setPromotedChildAnchor(rootNodeID, state.anchorNode, state.anchorPlacement);
+        state.positionContext = anchor.positionContext;
+        player->setPromotedChildAnchor(rootNodeID, state.anchorNode, state.anchorPlacement, state.positionContext);
     }
 
     m_promotedChildAnchors.removeIf([&](auto& entry) {
         if (roots.contains(entry.key))
             return false;
         if (entry.value.anchorNode)
-            player->setPromotedChildAnchor(entry.key, std::nullopt, { });
+            player->setPromotedChildAnchor(entry.key, std::nullopt, { }, PositionContextType::Container);
         return true;
     });
 }
