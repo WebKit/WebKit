@@ -252,9 +252,18 @@ private:
     static std::optional<PortalLayerBacking> portalLayerBacking(WebCore::GraphicsLayer*);
     void notifyPortalTransformUpdated();
     void setAnchor(WebCore::NodeIdentifier, std::optional<WebCore::NodeIdentifier> anchorNode, const String& placement) final;
+    void setPromotedChildAnchor(WebCore::NodeIdentifier rootNodeID, std::optional<WebCore::NodeIdentifier> anchorNode, const String& placement, WebCore::PositionContextType) final;
+    std::optional<WebCore::TransformationMatrix> anchoredPromotedChildTransform(WebCore::NodeIdentifier rootNodeID) const final;
     bool isAnchoredTo(const HostedModel&, WebCore::NodeIdentifier ancestorNode) const;
+    WebCore::TransformationMatrix hostedModelStageTransform(WebCore::NodeIdentifier) const;
     void pushPortalChildTransform(WebCore::NodeIdentifier);
     void pushAnchoredPortalChildTransforms(WebCore::NodeIdentifier anchorNode);
+    struct PromotedChildAnchor {
+        std::optional<WebCore::NodeIdentifier> anchorNode;
+        String placement;
+        WebCore::PositionContextType positionContext { WebCore::PositionContextType::Container };
+    };
+    std::optional<WebCore::TransformationMatrix> promotedChildAnchorStageTransform(const PromotedChildAnchor&) const;
 #else
     bool hasPromotedDOMContent() const { return false; }
 #endif
@@ -299,6 +308,7 @@ private:
     WebCore::PortalActionKind m_portalAction { WebCore::PortalActionKind::None };
     Vector<WebCore::PortalPromotedChild> m_portalPromotedChildren;
     Vector<PortalChildQuad> m_portalChildQuads;
+    HashMap<WebCore::NodeIdentifier, PromotedChildAnchor> m_promotedChildAnchors;
     Vector<WebCore::NodeIdentifier> m_displayedPortalChildren;
     Vector<WebCore::NodeIdentifier> m_inFlightPortalChildren;
     WeakPtr<WebCore::GraphicsLayer> m_portalSelectionLayer;

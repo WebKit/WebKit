@@ -188,7 +188,7 @@ public:
     void setPortalHostedLayerContents(WebCore::NodeIdentifier, WebCore::PortalHostedLayerKind, MachSendRight&&);
     void setPortalHostedLayerSelections(Vector<WebCore::PortalHostedLayerSelection>&&);
     void setPortalInteractionRegionContexts(Vector<std::pair<WebCore::NodeIdentifier, LayerHostingContextID>>&&);
-    void setPromotedChildAnchor(WebCore::NodeIdentifier rootNodeID, std::optional<WebCore::NodeIdentifier> anchorNode, const String& placement);
+    void setPromotedChildAnchor(WebCore::NodeIdentifier rootNodeID, std::optional<WebCore::NodeIdentifier> anchorNode, const String& placement, WebCore::PositionContextType);
 #endif
     void setStageMode(WebCore::StageModeOperation) final;
     void beginStageModeTransform(const WebCore::TransformationMatrix&) final;
@@ -395,6 +395,7 @@ private:
     struct AnchoredPortalChild {
         std::optional<WebCore::NodeIdentifier> anchorNode;
         String placement;
+        WebCore::PositionContextType positionContext { WebCore::PositionContextType::Container };
         RetainPtr<CALayer> groupLayer;
         RetainPtr<WKRKEntity> groupEntity;
         RetainPtr<WKRKEntity> placementEntity;

@@ -71,10 +71,19 @@ promise_test(async t => {
 }, "Clearing position-anchor puts a promoted child back where layout places it");
 
 promise_test(async t => {
-    const { portal, label } = await anchoredLabel(t, "position-anchor: --host; position-context: container");
+    const { portal, host, label } = await anchoredLabel(t, "position-anchor: --host; position-context: container");
+    await waitFor(() => internals.spatialPortalAnchorForPromotedChild(label) === host, "the label resolves to the host");
+    await waitForSceneGraph(portal, entities => parentOfElement(entities, "#label")?.name === hostedLayerContainer, "the label's layer stays under the portal hosted layer container instead of inheriting the host's entity transform");
+
+    const rect = portal.getBoundingClientRect();
+    await waitFor(() => document.elementFromPoint(rect.left + rect.width / 2, rect.top + rect.height / 2) === label, "the container-anchored label is hit on its anchor");
+}, "A promoted child with position-anchor and position-context: container anchors to the model without reparenting under its entity");
+
+promise_test(async t => {
+    const { portal, label } = await anchoredLabel(t, "position-anchor: --not-a-model; position-context: container");
     await waitForSceneGraph(portal, entities => parentOfElement(entities, "#label")?.name === hostedLayerContainer, "the label's layer stays beside the models");
-    assert_equals(internals.spatialPortalAnchorForPromotedChild(label), null, "the label isn't anchored");
-}, "position-anchor alone doesn't anchor a promoted child, as it is also CSS anchor positioning");
+    assert_equals(internals.spatialPortalAnchorForPromotedChild(label), null, "the label isn't anchored to a model");
+}, "position-anchor with position-context: container targeting a non-model anchor leaves portal anchoring unused");
 
 promise_test(async t => {
     const { portal, host, label } = await anchoredLabel(t);

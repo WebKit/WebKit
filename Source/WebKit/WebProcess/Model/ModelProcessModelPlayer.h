@@ -165,7 +165,7 @@ private:
     void setPortalPromotedChildren(const Vector<WebCore::PortalPromotedChild>&) final;
     void portalPromotedChildDidPaint() final;
     bool hostsPortalPromotedChild(WebCore::NodeIdentifier) const final;
-    void setPromotedChildAnchor(WebCore::NodeIdentifier rootNodeID, std::optional<WebCore::NodeIdentifier> anchorNode, const String& placement) final;
+    void setPromotedChildAnchor(WebCore::NodeIdentifier rootNodeID, std::optional<WebCore::NodeIdentifier> anchorNode, const String& placement, WebCore::PositionContextType) final;
     std::optional<WebCore::TransformationMatrix> anchoredPromotedChildTransform(WebCore::NodeIdentifier rootNodeID) const final;
 
     // The model process draws each hosted layer of a promoted child from that layer's front buffer.

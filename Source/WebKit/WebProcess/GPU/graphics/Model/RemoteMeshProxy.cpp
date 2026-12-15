@@ -760,6 +760,73 @@ void RemoteMeshProxy::updateSelectionOcclusionMaskBuffers(unsigned width, unsign
 }
 
 #if ENABLE(GPU_PROCESS_MODEL)
+static simd_float4x4 normalizedRotationBasis(const simd_float4x4& matrix)
+{
+    auto normalizeOr = [](simd_float3 vector, simd_float3 fallback) {
+        float length = simd_length(vector);
+        return std::isfinite(length) && length > FLT_EPSILON ? (vector / length) : fallback;
+    };
+    return simd_matrix(
+        simd_make_float4(normalizeOr(simd_make_float3(matrix.columns[0]), simd_make_float3(1.f, 0.f, 0.f)), 0.f),
+        simd_make_float4(normalizeOr(simd_make_float3(matrix.columns[1]), simd_make_float3(0.f, 1.f, 0.f)), 0.f),
+        simd_make_float4(normalizeOr(simd_make_float3(matrix.columns[2]), simd_make_float3(0.f, 0.f, 1.f)), 0.f),
+        simd_make_float4(0.f, 0.f, 0.f, 1.f));
+}
+
+simd_float4x4 RemoteMeshProxy::portalBoxSpaceTransform() const
+{
+    constexpr float metersPerPixel = 1.f / kCSSPixelsPerMeter;
+
+    simd_float4x4 orbitRotation = m_transform ? normalizedRotationBasis(*m_transform) : matrix_identity_float4x4;
+    simd_float4x4 afterAuto = static_cast<simd_float4x4>(m_portalTransform->transformAfterAuto);
+    afterAuto.columns[3] = simd_make_float4(simd_make_float3(afterAuto.columns[3]) * metersPerPixel, afterAuto.columns[3].w);
+
+    return simd_mul(orbitRotation, afterAuto);
+}
+
+simd_float4x4 RemoteMeshProxy::anchoredPortalChildFrameInWorld(const PortalChildQuad& quad, const simd_float4x4& entityTransform, const simd_float4x4& boxSpace) const
+{
+    simd_float4x4 anchorInStage = static_cast<simd_float4x4>(*quad.anchorStageTransform);
+    anchorInStage.columns[3] = simd_make_float4(simd_make_float3(anchorInStage.columns[3]) / kCSSPixelsPerMeter, 1.f);
+    simd_float4x4 anchorInWorld = simd_mul(entityTransform, anchorInStage);
+
+    if (quad.anchorPositionContext == WebCore::PositionContextType::Anchor)
+        return anchorInWorld;
+
+    simd_float4x4 frameInWorld = normalizedRotationBasis(boxSpace);
+    frameInWorld.columns[3] = anchorInWorld.columns[3];
+    return frameInWorld;
+}
+
+std::optional<WebCore::TransformationMatrix> RemoteMeshProxy::anchoredPortalChildTransform(WebCore::NodeIdentifier rootNodeID) const
+{
+    if (!m_portalTransform || !m_sentEntityTransform || m_viewportWidth <= 0 || m_viewportHeight <= 0)
+        return std::nullopt;
+
+    auto index = m_portalChildQuads.findIf([&](auto& quad) {
+        return quad.rootNodeID == rootNodeID && quad.anchorStageTransform;
+    });
+    if (index == notFound)
+        return std::nullopt;
+
+    auto& quad = m_portalChildQuads[index];
+    simd_float4x4 entityTransform = *m_sentEntityTransform;
+    simd_float4x4 boxSpace = portalBoxSpaceTransform();
+    simd_float4x4 frameInWorld = anchoredPortalChildFrameInWorld(quad, entityTransform, boxSpace);
+
+    constexpr float metersPerPixel = 1.f / kCSSPixelsPerMeter;
+    simd_float4x4 worldToPortal = simd_matrix(
+        simd_make_float4(kCSSPixelsPerMeter, 0.f, 0.f, 0.f),
+        simd_make_float4(0.f, -kCSSPixelsPerMeter, 0.f, 0.f),
+        simd_make_float4(0.f, 0.f, kCSSPixelsPerMeter, 0.f),
+        simd_make_float4(m_viewportWidth / 2.f, m_viewportHeight / 2.f, 0.f, 1.f));
+    simd_float4x4 cssToMeters = simd_diagonal_matrix(simd_make_float4(metersPerPixel, -metersPerPixel, metersPerPixel, 1.f));
+    simd_float4x4 centerChild = matrix_identity_float4x4;
+    centerChild.columns[3] = simd_make_float4(-quad.childSize.width() / 2.f, -quad.childSize.height() / 2.f, 0.f, 1.f);
+
+    return WebCore::TransformationMatrix { simd_mul(worldToPortal, simd_mul(frameInWorld, simd_mul(cssToMeters, centerChild))) };
+}
+
 std::optional<WebModel::Float4x4> RemoteMeshProxy::portalChildQuadTransform(const PortalChildQuad& quad) const
 {
     if (!m_portalTransform || !m_sentEntityTransform || quad.quadRectInChildSpace.isEmpty() || m_viewportWidth <= 0 || m_viewportHeight <= 0)
@@ -778,33 +845,28 @@ std::optional<WebModel::Float4x4> RemoteMeshProxy::portalChildQuadTransform(cons
         simd_make_float4(quadCenter.x(), quadCenter.y(), 0.f, 1.f));
 
     simd_float4x4 childTransform = static_cast<simd_float4x4>(quad.transform);
-
-    simd_float4x4 childToPortalContent = matrix_identity_float4x4;
-    childToPortalContent.columns[3] = simd_make_float4(quad.childOriginInPortal.x(), quad.childOriginInPortal.y(), 0.f, 1.f);
-
     constexpr float metersPerPixel = 1.f / kCSSPixelsPerMeter;
+    simd_float4x4 boxSpace = portalBoxSpaceTransform();
 
-    simd_float4x4 portalContentToWorld = simd_matrix(
-        simd_make_float4(metersPerPixel, 0.f, 0.f, 0.f),
-        simd_make_float4(0.f, -metersPerPixel, 0.f, 0.f),
-        simd_make_float4(0.f, 0.f, metersPerPixel, 0.f),
-        simd_make_float4(-m_viewportWidth * metersPerPixel / 2.f, m_viewportHeight * metersPerPixel / 2.f, 0.f, 1.f));
+    simd_float4x4 quadToWorld;
+    if (quad.anchorStageTransform) {
+        simd_float4x4 frameInWorld = anchoredPortalChildFrameInWorld(quad, entityTransform, boxSpace);
+        simd_float4x4 cssToMeters = simd_diagonal_matrix(simd_make_float4(metersPerPixel, -metersPerPixel, metersPerPixel, 1.f));
+        simd_float4x4 centerChild = matrix_identity_float4x4;
+        centerChild.columns[3] = simd_make_float4(-quad.childSize.width() / 2.f, -quad.childSize.height() / 2.f, 0.f, 1.f);
+        quadToWorld = simd_mul(frameInWorld, simd_mul(cssToMeters, simd_mul(centerChild, simd_mul(childTransform, quadToChild))));
+    } else {
+        simd_float4x4 childToPortalContent = matrix_identity_float4x4;
+        childToPortalContent.columns[3] = simd_make_float4(quad.childOriginInPortal.x(), quad.childOriginInPortal.y(), 0.f, 1.f);
 
-    simd_float4x4 orbitRotation = matrix_identity_float4x4;
-    if (m_transform) {
-        simd_float4x4 orbit = *m_transform;
-        orbitRotation = simd_matrix(
-            simd_make_float4(simd_normalize(simd_make_float3(orbit.columns[0])), 0.f),
-            simd_make_float4(simd_normalize(simd_make_float3(orbit.columns[1])), 0.f),
-            simd_make_float4(simd_normalize(simd_make_float3(orbit.columns[2])), 0.f),
-            simd_make_float4(0.f, 0.f, 0.f, 1.f));
+        simd_float4x4 portalContentToWorld = simd_matrix(
+            simd_make_float4(metersPerPixel, 0.f, 0.f, 0.f),
+            simd_make_float4(0.f, -metersPerPixel, 0.f, 0.f),
+            simd_make_float4(0.f, 0.f, metersPerPixel, 0.f),
+            simd_make_float4(-m_viewportWidth * metersPerPixel / 2.f, m_viewportHeight * metersPerPixel / 2.f, 0.f, 1.f));
+
+        quadToWorld = simd_mul(boxSpace, simd_mul(portalContentToWorld, simd_mul(childToPortalContent, simd_mul(childTransform, quadToChild))));
     }
-
-    simd_float4x4 afterAuto = static_cast<simd_float4x4>(m_portalTransform->transformAfterAuto);
-    afterAuto.columns[3] = simd_make_float4(simd_make_float3(afterAuto.columns[3]) * metersPerPixel, afterAuto.columns[3].w);
-
-    simd_float4x4 boxSpace = simd_mul(orbitRotation, afterAuto);
-    simd_float4x4 quadToWorld = simd_mul(boxSpace, simd_mul(portalContentToWorld, simd_mul(childToPortalContent, simd_mul(childTransform, quadToChild))));
 
     return WebModel::Float4x4 { simd_mul(simd_inverse(entityTransform), quadToWorld) };
 }

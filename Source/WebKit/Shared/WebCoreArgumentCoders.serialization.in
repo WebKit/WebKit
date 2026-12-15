@@ -7557,6 +7557,9 @@ header: <WebCore/PortalTransform.h>
 
 header: <WebCore/PortalAction.h>
 enum class WebCore::PortalActionKind : bool;
+
+header: <WebCore/RenderStyleConstants.h>
+enum class WebCore::PositionContextType : bool;
 #endif
 
 header: <WebCore/FixedContainerEdges.h>

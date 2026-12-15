@@ -190,11 +190,13 @@ private:
     struct ResolvedAnchor {
         std::optional<NodeIdentifier> node;
         String placement;
+        PositionContextType positionContext { PositionContextType::Container };
     };
 
     struct PromotedChildAnchor {
         std::optional<NodeIdentifier> anchorNode;
         String anchorPlacement;
+        PositionContextType positionContext { PositionContextType::Container };
         bool anchorWarningIssued { false };
     };
 
