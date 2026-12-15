@@ -27,7 +27,6 @@
 #include "config.h"
 #include "ThreadGlobalData.h"
 
-#include "EventNames.h"
 #include "FontCache.h"
 #include "QualifiedNameCache.h"
 #include "SharedTimer.h"
@@ -112,12 +111,6 @@ ThreadGlobalData& threadGlobalDataSlow()
 }
 
 #endif
-
-void ThreadGlobalData::initializeEventNames()
-{
-    ASSERT(!m_eventNames);
-    lazyInitialize(m_eventNames, EventNames::create());
-}
 
 void ThreadGlobalData::initializeQualifiedNameCache()
 {

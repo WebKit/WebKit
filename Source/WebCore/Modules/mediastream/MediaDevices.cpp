@@ -72,7 +72,6 @@ WTF_MAKE_TZONE_ALLOCATED_IMPL(MediaDevices);
 inline MediaDevices::MediaDevices(Document& document)
     : ActiveDOMObject(document)
     , m_scheduledEventTimer(RunLoop::mainSingleton(), "MediaDevices::ScheduledEventTimer"_s, this, &MediaDevices::scheduledEventTimerFired)
-    , m_eventNames(eventNames())
 {
     static_assert(static_cast<size_t>(MediaDevices::DisplayCaptureSurfaceType::Monitor) == static_cast<size_t>(DisplaySurfaceType::Monitor), "MediaDevices::DisplayCaptureSurfaceType::Monitor is not equal to DisplaySurfaceType::Monitor as expected");
     static_assert(static_cast<size_t>(MediaDevices::DisplayCaptureSurfaceType::Window) == static_cast<size_t>(DisplaySurfaceType::Window), "MediaDevices::DisplayCaptureSurfaceType::Window is not DisplaySurfaceType::Window as expected");
@@ -477,7 +476,7 @@ void MediaDevices::scheduledEventTimerFired()
 
 bool MediaDevices::virtualHasPendingActivity() const
 {
-    return hasEventListeners(m_eventNames.devicechangeEvent);
+    return hasEventListeners(eventNames().devicechangeEvent);
 }
 
 ScriptExecutionContext* MediaDevices::scriptExecutionContext() const

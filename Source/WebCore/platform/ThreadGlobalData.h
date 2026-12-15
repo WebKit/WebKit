@@ -42,8 +42,6 @@ class FontCache;
 class QualifiedNameCache;
 class ThreadTimers;
 
-struct EventNames;
-
 class ThreadGlobalData : public PAL::ThreadGlobalData {
     WTF_MAKE_TZONE_ALLOCATED_EXPORT(ThreadGlobalData, WEBCORE_EXPORT);
     WTF_MAKE_NONCOPYABLE(ThreadGlobalData);
@@ -52,13 +50,6 @@ public:
     WEBCORE_EXPORT ~ThreadGlobalData();
     void destroy(); // called on workers to clean up the ThreadGlobalData before the thread exits.
 
-    EventNames& eventNames() LIFETIME_BOUND
-    {
-        ASSERT(!m_destroyed);
-        if (!m_eventNames) [[unlikely]]
-            initializeEventNames();
-        return *m_eventNames;
-    }
     QualifiedNameCache& qualifiedNameCache() LIFETIME_BOUND
     {
         ASSERT(!m_destroyed);
@@ -93,11 +84,9 @@ public:
 private:
     bool m_destroyed { false };
 
-    WEBCORE_EXPORT void initializeEventNames();
     WEBCORE_EXPORT void initializeQualifiedNameCache();
     WEBCORE_EXPORT void initializeFontCache();
 
-    const std::unique_ptr<EventNames> m_eventNames;
     const UniqueRef<ThreadTimers> m_threadTimers;
     const std::unique_ptr<QualifiedNameCache> m_qualifiedNameCache;
     JSC::JSGlobalObject* m_currentState { nullptr };

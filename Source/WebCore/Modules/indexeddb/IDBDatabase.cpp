@@ -71,7 +71,6 @@ IDBDatabase::IDBDatabase(ScriptExecutionContext& context, IDBClient::IDBConnecti
     , m_connectionProxy(connectionProxy)
     , m_info(resultData.databaseInfo())
     , m_databaseConnectionIdentifier(resultData.databaseConnectionIdentifier())
-    , m_eventNames(eventNames())
 {
     LOG_WITH_STREAM(IndexedDB, stream << "IDBDatabase::IDBDatabase - Creating database "_s << m_info.name() << " with version "_s << m_info.version() << " connection "_s << m_databaseConnectionIdentifier.toUInt64() << " ("_s << this << ")"_s);
     m_connectionProxy->registerDatabaseConnection(*this, context.identifier());
@@ -97,7 +96,8 @@ bool IDBDatabase::virtualHasPendingActivity() const
     if (!m_activeTransactions.isEmpty() || !m_committingTransactions.isEmpty() || !m_abortingTransactions.isEmpty())
         return true;
 
-    return hasEventListeners(m_eventNames.abortEvent) || hasEventListeners(m_eventNames.errorEvent) || hasEventListeners(m_eventNames.versionchangeEvent);
+    auto& eventNames = WebCore::eventNames();
+    return hasEventListeners(eventNames.abortEvent) || hasEventListeners(eventNames.errorEvent) || hasEventListeners(eventNames.versionchangeEvent);
 }
 
 const String IDBDatabase::name() const
@@ -283,13 +283,13 @@ void IDBDatabase::connectionToServerLost(const IDBError& error)
     for (auto& transaction : copyToVector(m_committingTransactions.values()))
         transaction->connectionClosedFromServer(error);
 
-    auto errorEvent = Event::create(m_eventNames.errorEvent, Event::CanBubble::Yes, Event::IsCancelable::No);
+    auto errorEvent = Event::create(eventNames().errorEvent, Event::CanBubble::Yes, Event::IsCancelable::No);
     errorEvent->setTarget(Ref { * this });
 
     if (scriptExecutionContext())
         queueTaskToDispatchEvent(*this, TaskSource::DatabaseAccess, WTF::move(errorEvent));
 
-    auto closeEvent = Event::create(m_eventNames.closeEvent, Event::CanBubble::Yes, Event::IsCancelable::No);
+    auto closeEvent = Event::create(eventNames().closeEvent, Event::CanBubble::Yes, Event::IsCancelable::No);
     closeEvent->setTarget(Ref { * this });
 
     if (scriptExecutionContext())
@@ -477,7 +477,7 @@ void IDBDatabase::fireVersionChangeEvent(const IDBResourceIdentifier& requestIde
         return;
     }
     
-    Ref<Event> event = IDBVersionChangeEvent::create(requestIdentifier, currentVersion, requestedVersion, m_eventNames.versionchangeEvent);
+    Ref event = IDBVersionChangeEvent::create(requestIdentifier, currentVersion, requestedVersion, eventNames().versionchangeEvent);
     queueTaskToDispatchEvent(*this, TaskSource::DatabaseAccess, WTF::move(event));
 }
 
@@ -491,7 +491,7 @@ void IDBDatabase::dispatchEvent(Event& event)
     EventTarget::dispatchEvent(event);
 
     if (auto* versionChangeEvent = dynamicDowncast<IDBVersionChangeEvent>(event)) {
-        if (versionChangeEvent->type() == m_eventNames.versionchangeEvent)
+        if (versionChangeEvent->type() == eventNames().versionchangeEvent)
             m_connectionProxy->didFireVersionChangeEvent(m_databaseConnectionIdentifier, *versionChangeEvent->requestIdentifier());
     }
 }

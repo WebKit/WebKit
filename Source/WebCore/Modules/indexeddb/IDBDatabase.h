@@ -45,7 +45,6 @@ class IDBResultData;
 class IDBTransaction;
 class IDBTransactionInfo;
 
-struct EventNames;
 
 class IDBDatabase final : public ThreadSafeRefCountedAndCanMakeThreadSafeWeakPtr<IDBDatabase>, public EventTarget, public IDBActiveDOMObject {
     WTF_MAKE_TZONE_ALLOCATED(IDBDatabase);
@@ -138,7 +137,6 @@ private:
     HashMap<IDBResourceIdentifier, Ref<IDBTransaction>> m_committingTransactions;
     HashMap<IDBResourceIdentifier, Ref<IDBTransaction>> m_abortingTransactions;
     
-    const EventNames& m_eventNames; // Need to cache this so we can use it from GC threads.
     std::atomic<bool> m_isContextSuspended { false };
 };
 

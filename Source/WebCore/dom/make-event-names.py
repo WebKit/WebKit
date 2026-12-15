@@ -69,10 +69,11 @@ def main():
 
 #pragma once
 
-#include <WebCore/ThreadGlobalData.h>
+#include <WebCore/PlatformExportMacros.h>
 #include <array>
 #include <functional>
 #include <wtf/HashSet.h>
+#include <wtf/NeverDestroyed.h>
 #include <wtf/OptionSet.h>
 #include <wtf/RobinHoodHashMap.h>
 #include <wtf/text/AtomString.h>
@@ -147,12 +148,6 @@ public:''')
 
         writeln('''
     EventTypeInfo typeInfoForEvent(const AtomString&) const;
-
-    template<class... Args>
-    static std::unique_ptr<EventNames> create(Args&&... args)
-    {
-        return std::unique_ptr<EventNames>(new EventNames(std::forward<Args>(args)...));
-    }
 ''')
         writeln(f'    std::array<const AtomString, {len(event_names_input)}> allEventNames() const;')
         writeln(f'')
@@ -168,20 +163,16 @@ public:''')
         writeln(f'    const AtomString& eventNameFromEventType(EventType) const;')
         writeln('''
 private:
+    friend class NeverDestroyed<EventNames>;
     EventNames();
 
     MemoryCompactLookupOnlyRobinHoodHashMap<AtomString, EventTypeInfo> m_typeInfoMap;
 };
 
-const EventNames& eventNames();
+WEBCORE_EXPORT const EventNames& eventNames();
 
-// Unlike eventNames(), this is thread-safe: it matches by content rather than by AtomString identity.
+// Matches by content rather than by AtomString identity.
 bool isEventHandlerAttributeName(StringView);
-
-inline const EventNames& eventNames()
-{
-    return threadGlobalDataSingleton().eventNames();
-}
 
 inline EventTypeInfo EventNames::typeInfoForEvent(const AtomString& eventType) const
 {
@@ -293,6 +284,12 @@ namespace WebCore {
             if conditional:
                 writeln(f'#endif')
         writeln('}) };')
+        writeln('')
+        writeln('const EventNames& eventNames()')
+        writeln('{')
+        writeln('    static NeverDestroyed<EventNames> names;')
+        writeln('    return names;')
+        writeln('}')
         writeln('')
         writeln('bool isEventHandlerAttributeName(StringView name)')
         writeln('{')

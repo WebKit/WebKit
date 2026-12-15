@@ -136,7 +136,6 @@ private:
 
     RunLoop::Timer m_scheduledEventTimer;
     Markable<UserMediaClient::DeviceChangeObserverToken> m_deviceChangeToken;
-    const EventNames& m_eventNames; // Need to cache this so we can use it from GC threads.
     bool m_listeningForDeviceChanges { false };
 
     OptionSet<GestureAllowedRequest> m_requestTypesForCurrentGesture;
