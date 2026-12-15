@@ -129,6 +129,7 @@
 #include <WebCore/RemoteFrame.h>
 #include <WebCore/RemoteFrameView.h>
 #include <WebCore/RemoteUserInputEventData.h>
+#include <WebCore/RenderElementInlines.h>
 #include <WebCore/RenderLayer.h>
 #include <WebCore/RenderLayerCompositor.h>
 #include <WebCore/RenderTreeAsText.h>
@@ -2279,6 +2280,69 @@ void WebFrame::requestContainerJSHandleForSearchTexts(Vector<String>&& searchTex
         return completion({ });
 
     completion({ WTF::move(handleAndInfo->second) });
+}
+
+static CheckedPtr<RenderLayer> nextLayerInPreOrder(RenderLayer& layer, const RenderLayer& rootLayer)
+{
+    if (CheckedPtr firstChild = layer.firstChild())
+        return firstChild;
+
+    for (CheckedPtr current = &layer; current && current != &rootLayer; current = current->parent()) {
+        if (CheckedPtr nextSibling = current->nextSibling())
+            return nextSibling;
+    }
+    return { };
+}
+
+static Vector<Ref<Element>> outOfFlowElements(const RenderView& renderView)
+{
+    Vector<Ref<Element>> elements;
+    CheckedPtr rootLayer = renderView.layer();
+    if (!rootLayer)
+        return elements;
+
+    for (CheckedPtr layer = rootLayer; layer; layer = nextLayerInPreOrder(*layer, *rootLayer)) {
+        CheckedRef renderer = layer->renderer();
+        if (!renderer->isOutOfFlowPositioned() && !renderer->isStickilyPositioned())
+            continue;
+
+        if (RefPtr element = renderer->element(); element && !element->isPseudoElement())
+            elements.append(element.releaseNonNull());
+    }
+    return elements;
+}
+
+void WebFrame::requestJSHandlesForOutOfFlowElements(const ContentWorldData& worldData, CompletionHandler<void(Vector<JSHandleInfo>&&)>&& completion)
+{
+    RefPtr frame = coreLocalFrame();
+    if (!frame)
+        return completion({ });
+
+    RefPtr page = this->page();
+    if (!page)
+        return completion({ });
+
+    RefPtr world = page->scriptWorldForContentWorld(worldData);
+    if (!world)
+        return completion({ });
+
+    RefPtr document = frame->document();
+    if (!document)
+        return completion({ });
+
+    document->updateStyleIfNeeded();
+
+    CheckedPtr renderView = document->renderView();
+    if (!renderView)
+        return completion({ });
+
+    auto elements = outOfFlowElements(*renderView);
+    completion(WTF::compactMap(elements, [&](const Ref<Element>& element) -> std::optional<JSHandleInfo> {
+        auto handleAndInfo = createAndPrepareToSendJSHandle(element.get(), *world);
+        if (!handleAndInfo)
+            return std::nullopt;
+        return WTF::move(handleAndInfo->second);
+    }));
 }
 
 void WebFrame::requestContentFrameIdentifierForNode(NodeIdentifier nodeIdentifier, CompletionHandler<void(std::optional<WebCore::FrameIdentifier>&&)>&& completion)

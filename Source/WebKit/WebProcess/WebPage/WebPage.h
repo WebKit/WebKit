@@ -2002,6 +2002,7 @@ public:
     NODELETE void updateCurrentModifierState(OptionSet<WebCore::PlatformEventModifier> modifiers);
 
     inline UserContentControllerIdentifier userContentControllerIdentifier() const;
+    RefPtr<InjectedBundleScriptWorld> scriptWorldForContentWorld(const ContentWorldData&);
 
 #if ENABLE(WK_WEB_EXTENSIONS)
     WebExtensionControllerProxy* webExtensionControllerProxy() const

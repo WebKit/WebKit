@@ -26,6 +26,7 @@
 #include "config.h"
 #include "WebFrameProxy.h"
 
+#include "APIContentWorld.h"
 #include "APINavigation.h"
 #include "APIUIClient.h"
 #include "BrowsingContextGroup.h"
@@ -1433,6 +1434,14 @@ void WebFrameProxy::requestContentFrameIdentifierForNode(NodeIdentifier nodeIden
         return completion({ });
 
     sendWithAsyncReply(Messages::WebFrame::RequestContentFrameIdentifierForNode(nodeIdentifier), WTF::move(completion));
+}
+
+void WebFrameProxy::requestJSHandlesForOutOfFlowElements(API::ContentWorld& world, CompletionHandler<void(Vector<JSHandleInfo>&&)>&& completion)
+{
+    if (RefPtr page = m_page; !page || !page->hasRunningProcess())
+        return completion({ });
+
+    sendWithAsyncReply(Messages::WebFrame::RequestJSHandlesForOutOfFlowElements(world.worldDataForProcess(protect(process()))), WTF::move(completion));
 }
 
 void WebFrameProxy::findFirstConnectedNode(Vector<NodeIdentifier>&& candidates, CompletionHandler<void(std::optional<NodeIdentifier>)>&& completion)

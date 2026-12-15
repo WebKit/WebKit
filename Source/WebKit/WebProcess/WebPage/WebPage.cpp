@@ -11803,6 +11803,12 @@ void WebPage::contentsToMainFrameViewRect(FrameIdentifier frameID, FloatRect rec
     completionHandler(view->contentsToMainFrameView(rect));
 }
 
+RefPtr<InjectedBundleScriptWorld> WebPage::scriptWorldForContentWorld(const ContentWorldData& worldData)
+{
+    m_userContentController->addContentWorldIfNecessary(worldData);
+    return m_userContentController->worldForIdentifier(worldData.identifier);
+}
+
 void WebPage::hitTestAtPoint(WebCore::FrameIdentifier frameID, WebCore::FloatPoint point, const ContentWorldData& worldData, CompletionHandler<void(NodeHitTestResult)>&& completionHandler)
 {
     RefPtr frame = WebFrame::webFrame(frameID);

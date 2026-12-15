@@ -5140,6 +5140,19 @@ static RetainPtr<NSArray> wkTextManipulationErrors(NSArray<_WKTextManipulationIt
     });
 }
 
+- (void)_requestHandlesForOutOfFlowElementsInFrame:(WKFrameInfo *)frameInfo inContentWorld:(WKContentWorld *)contentWorld completionHandler:(void (^)(NSArray<WKJSHandle *> *))completionHandler
+{
+    RefPtr frame = frameInfo ? WebKit::WebFrameProxy::webFrame(frameInfo->_frameInfo->frameInfoData().frameID) : _page->mainFrame();
+    if (!frame)
+        return completionHandler(@[ ]);
+
+    frame->requestJSHandlesForOutOfFlowElements(protect(*contentWorld->_contentWorld), [completionHandler = makeBlockPtr(completionHandler)](Vector<WebKit::JSHandleInfo>&& handleInfos) {
+        completionHandler(createNSArray(WTF::move(handleInfos), [](WebKit::JSHandleInfo&& info) {
+            return wrapper(API::JSHandle::create(WTF::move(info)));
+        }).get());
+    });
+}
+
 - (void)_setStatusBarIsVisible:(BOOL)visible
 {
     UNUSED_PARAM(visible);

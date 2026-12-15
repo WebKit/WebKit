@@ -213,3 +213,39 @@ struct WKWebViewHitTestTests {
         _ = try? await busyLoop.value
     }
 }
+
+@MainActor
+struct WKWebViewOutOfFlowElementTests {
+    @Test
+    func handlesForOutOfFlowElements() async throws {
+        let webView = TestWKWebView(frame: CGRect(x: 0, y: 0, width: 400, height: 400))
+        try await webView.load(
+            html: """
+                <body>
+                    <div id="static">static</div>
+                    <div id="relative" style="position: relative">
+                        <span id="absolute" style="position: absolute; top: 0">absolute</span>
+                    </div>
+                    <header id="sticky" style="position: sticky; top: 0">sticky</header>
+                    <div id="fixed" style="position: fixed; bottom: 0">
+                        <div id="nestedFixed" style="position: fixed; top: 0">nested fixed</div>
+                    </div>
+                    <div id="notRendered" style="position: fixed; display: none">not rendered</div>
+                    <style>#withPseudo::before { content: "before"; position: fixed; }</style>
+                    <div id="withPseudo"></div>
+                </body>
+                """
+        )
+
+        let world = WKContentWorld.world(name: "WKWebViewOutOfFlowElementTests")
+        let handles = try #require(await webView._requestHandlesForOutOfFlowElements(inFrame: nil, inContentWorld: world))
+        #expect(handles.allSatisfy { $0.contentWorld === world })
+
+        var elementIDs: Set<String> = []
+        for handle in handles {
+            elementIDs.insert(try await webView.elementID(for: handle, contentWorld: world))
+        }
+        #expect(elementIDs == ["absolute", "sticky", "fixed", "nestedFixed"])
+        #expect(handles.count == elementIDs.count)
+    }
+}
