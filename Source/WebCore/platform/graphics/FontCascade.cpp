@@ -400,7 +400,7 @@ NEVER_INLINE float FontCascade::widthForSimpleTextSlow(StringView text, TextDire
         auto addGlyphsFromText = [&](GlyphBuffer& glyphBuffer, const Font& font, auto characters) {
             for (size_t i = 0; i < characters.size(); ++i) {
                 char32_t character = characters[i];
-                auto glyph = font.glyphForCharacter(textDirection == TextDirection::RTL ? mirrorCharacterIfNeeded(character) : character);
+                auto glyph = font.glyphForCharacter(textDirection == TextDirection::RTL ? TextRenderingPolicies::mirrorCharacterIfNeeded(character) : character);
                 glyphBuffer.add(glyph, font, font.widthForGlyph(glyph), i);
             }
         };

@@ -118,16 +118,6 @@ inline const FontMetrics& FontCascade::metricsOfPrimaryFont() const
     return primaryFont().fontMetrics();
 }
 
-inline char32_t mirrorCharacterIfNeeded(char32_t character)
-{
-#if HAVE(CORE_TEXT_BIDI_MIRRORING)
-    // CTFontShapeGlyphs applies Bidi_Mirroring_Glyph automatically when shaping with kCTFontShapeRightToLeft.
-    return character;
-#else
-    return u_charMirror(character);
-#endif
-}
-
 inline float FontCascade::widthOfSpaceString() const
 {
     return width(StringView(WTF::span(space)));

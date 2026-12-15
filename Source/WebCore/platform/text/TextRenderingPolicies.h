@@ -25,6 +25,7 @@
 
 #pragma once
 
+#include <unicode/uchar.h>
 #include <wtf/Forward.h>
 #include <wtf/text/CharacterProperties.h>
 #include <wtf/unicode/CharacterNames.h>
@@ -103,6 +104,16 @@ inline char16_t normalizeSpaces(char16_t character)
         return zeroWidthSpace;
 
     return character;
+}
+
+inline char32_t mirrorCharacterIfNeeded(char32_t character)
+{
+#if HAVE(CORE_TEXT_BIDI_MIRRORING)
+    // CTFontShapeGlyphs applies Bidi_Mirroring_Glyph automatically when shaping with kCTFontShapeRightToLeft.
+    return character;
+#else
+    return u_charMirror(character);
+#endif
 }
 
 String normalizeSpaces(std::span<const Latin1Character>);
