@@ -1,0 +1,4 @@
+
+
+PASS Pausing the only audible video while in the foreground must not deactivate AudioSession
+

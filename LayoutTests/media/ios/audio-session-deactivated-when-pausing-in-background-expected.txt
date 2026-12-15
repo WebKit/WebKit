@@ -1,0 +1,3 @@
+
+PASS Pausing the only audible element while in the background must deactivate AudioSession
+

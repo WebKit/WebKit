@@ -161,7 +161,7 @@ void MediaSessionManageriOS::sessionWillEndPlayback(PlatformMediaSessionInterfac
     MediaSessionManagerCocoa::sessionWillEndPlayback(session, delayCallingUpdateNowPlaying);
 
 #if USE(AUDIO_SESSION)
-    if (isApplicationInBackground())
+    if (!isApplicationInBackground())
         return;
 
     if (!anyOfSessions([] (auto& session) {

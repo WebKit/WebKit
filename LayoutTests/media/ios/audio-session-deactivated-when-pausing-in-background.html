@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<script src="../../resources/testharness.js"></script>
+<script src="../../resources/testharnessreport.js"></script>
+<script src="../media-file.js"></script>
+</head>
+<body>
+<audio muted loop></audio>
+<script>
+promise_test(async (test) => {
+    assert_true(!!window.internals, "Test requires window.internals");
+    internals.settings.setShouldDeactivateAudioSession(true);
+    test.add_cleanup(() => internals.applicationWillEnterForeground());
+
+    const audio = document.querySelector("audio");
+    audio.src = findMediaFile("audio", "../content/test");
+    await audio.play();
+
+    // Unmuting while playing makes the session audible, which activates the AudioSession on its behalf.
+    audio.muted = false;
+    assert_true(internals.audioSessionActive(), "AudioSession is active once the playing audio is unmuted");
+
+    // Audio elements are allowed to keep playing in the background.
+    internals.applicationDidEnterBackground();
+    assert_false(audio.paused, "Audio keeps playing in the background");
+
+    const paused = new Promise(resolve => audio.onpause = resolve);
+    audio.pause();
+    await paused;
+
+    assert_false(internals.audioSessionActive(), "AudioSession is deactivated after pausing in the background");
+}, "Pausing the only audible element while in the background must deactivate AudioSession");
+</script>
+</body>
+</html>
