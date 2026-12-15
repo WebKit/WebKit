@@ -23,6 +23,7 @@ The bar for changing this file is high. Entries state rules, invariants and dire
 - Gate disabled features at parse time (`CSSParserContext`, `MediaQueryParser::schemaForFeatureName()`) so they are undetectable from script.
 - `CSSParserContext` is part of global cache keys (`StyleSheetContentsCache` keys on the sheet text and the context). The same context and string must always parse to the same result. Only fields that affect the parse result belong in it. Per-parse state goes in parser state such as `CSS::PropertyParserState`.
 - Keep grammars as generic as the spec. Don't vary a grammar by name or by setting when the spec defines one.
+- Parse each grammar term with the consumer for exactly that production. A property's consumer often wraps an inner production in keywords such as `none` or `auto`. When a grammar names the inner production, call its consumer, not the property's consumer followed by a check that rejects the keywords.
 - When a generic mechanism replaces a legacy grammar, delete the legacy one. Property grammars are tried before substitution, so a leftover legacy grammar shadows the generic path.
 - Derive predicates about substitution functions from their dispatch, not from separately maintained lists.
 
