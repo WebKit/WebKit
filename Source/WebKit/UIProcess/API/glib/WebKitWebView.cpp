@@ -3692,8 +3692,7 @@ void webkit_web_view_load_html(WebKitWebView* webView, const gchar* content, con
     g_return_if_fail(WEBKIT_IS_WEB_VIEW(webView));
     g_return_if_fail(content);
 
-    auto contentData = spanReinterpretCast<const uint8_t>(UTF8CStringView::unsafeFromUTF8(content).span());
-    getPage(webView).loadData(WebCore::SharedBuffer::create(WTF::move(contentData)), "text/html"_s, "UTF-8"_s, String::fromUTF8(baseURI));
+    getPage(webView).loadData(WebCore::SharedBuffer::create(spanReinterpretCast<const uint8_t>(unsafeSpan(content))), "text/html"_s, "UTF-8"_s, String::fromUTF8(baseURI).releaseImpl());
 }
 
 /**
@@ -3716,8 +3715,7 @@ void webkit_web_view_load_alternate_html(WebKitWebView* webView, const gchar* co
     g_return_if_fail(content);
     g_return_if_fail(contentURI);
 
-    Vector contentData(spanReinterpretCast<const uint8_t>(UTF8CStringView::unsafeFromUTF8(content).span()));
-    getPage(webView).loadAlternateHTML(WebCore::DataSegment::create(WTF::move(contentData)), "UTF-8"_s, URL { String::fromUTF8(baseURI).releaseImpl() }, URL { String::fromUTF8(contentURI).releaseImpl() }, nullptr);
+    getPage(webView).loadAlternateHTML(WebCore::DataSegment::create(spanReinterpretCast<const uint8_t>(unsafeSpan(content))), "UTF-8"_s, URL { String::fromUTF8(baseURI).releaseImpl() }, URL { String::fromUTF8(contentURI).releaseImpl() }, nullptr);
 }
 
 /**
