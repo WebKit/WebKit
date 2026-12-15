@@ -843,6 +843,7 @@ list(APPEND TestWebKit_SOURCES
     Tests/WebKit/WKWebView/IDBDeleteRecovery.swift
     Tests/WebKit/WKWebView/ImageServicesMenuTests.swift
     Tests/WebKit/WKWebView/IndexedDBFileName.swift
+    Tests/WebKit/WKWebView/IndexedDBSuspendImminentlyTests.swift
     Tests/WebKit/WKWebView/IndexedDBTempFileSize.swift
     Tests/WebKit/WKWebView/LayoutModeTests.swift
     Tests/WebKit/WKWebView/NavigationResponseProcessSwapTests.swift
