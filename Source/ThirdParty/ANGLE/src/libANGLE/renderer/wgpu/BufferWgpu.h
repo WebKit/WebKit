@@ -85,18 +85,19 @@ class BufferWgpu : public BufferImpl
                                      size_t size,
                                      const webgpu::BufferSlice &dest);
 
-  private:
     // Writes |source| at |offset|, after the commands recorded so far, as glBufferSubData.
     angle::Result writeData(ContextWgpu *contextWgpu,
                             size_t offset,
                             angle::Span<const uint8_t> source,
                             BufferFeedback *feedback);
 
+  private:
     // Whether mShadowData is a copy of all of the buffer, as opposed to empty or a copy of the
     // mapped range only (see mShadowData).
     bool hasFullShadow() const;
     // Makes mShadowData the contents of the whole buffer: zeros when mContentsAreZero, otherwise
-    // read back from the buffer. Leaves mShadowData empty when the buffer cannot be copied from.
+    // read back from the buffer, with a copy or a mapping. Leaves mShadowData empty when the buffer
+    // can be neither copied from nor mapped for reading.
     angle::Result initShadowData(ContextWgpu *contextWgpu);
     // Replaces mBuffer with a new buffer that has the contents of the full mShadowData.
     angle::Result replaceWithShadowData(ContextWgpu *contextWgpu, BufferFeedback *feedback);

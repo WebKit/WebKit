@@ -435,17 +435,6 @@ angle::Result FramebufferWgpu::readPixels(const gl::Context *context,
                                           gl::Buffer *packBuffer,
                                           void *ptrOrOffset)
 {
-    // Get the pointer to write to from the argument or the pack buffer
-    GLubyte *pixels = nullptr;
-    if (packBuffer != nullptr)
-    {
-        UNREACHABLE();
-    }
-    else
-    {
-        pixels = reinterpret_cast<GLubyte *>(ptrOrOffset);
-    }
-
     // Clip read area to framebuffer.
     const gl::Extents fbSize = getState().getReadPixelsAttachment(format)->getSize();
     const gl::Rectangle fbRect(0, 0, fbSize.width, fbSize.height);
@@ -482,10 +471,43 @@ angle::Result FramebufferWgpu::readPixels(const gl::Context *context,
     ANGLE_TRY(getResolvedReadRenderTarget(contextWgpu, &readRT));
 
     webgpu::ImageHelper *sourceImageHelper = readRT->getImage();
-    ANGLE_UNSAFE_TODO(ANGLE_TRY(
-        sourceImageHelper->readPixels(contextWgpu, flippedArea, params, readRT->getLevelIndex(),
-                                      layer, static_cast<uint8_t *>(pixels) + outputSkipBytes)));
+    if (packBuffer == nullptr)
+    {
+        ANGLE_UNSAFE_TODO(ANGLE_TRY(sourceImageHelper->readPixels(
+            contextWgpu, flippedArea, params, readRT->getLevelIndex(), layer,
+            static_cast<uint8_t *>(ptrOrOffset) + outputSkipBytes)));
+        return angle::Result::Continue;
+    }
 
+    // The OpenGL ES 3.0 specification, section 4.3.1: with a pixel pack buffer bound,
+    // `ptrOrOffset` is the offset in the buffer where the pixels are written. The pixels are packed
+    // in memory, and written to the buffer after the commands issued so far, as glBufferSubData.
+    // The packed rows are GL_PACK_ROW_LENGTH apart, and the bytes between them keep their
+    // contents, which are read first.
+    BufferWgpu *bufferWgpu                          = GetImplAs<BufferWgpu>(packBuffer);
+    angle::CheckedNumeric<size_t> checkedDataOffset = reinterpret_cast<uintptr_t>(ptrOrOffset);
+    checkedDataOffset += outputSkipBytes;
+    const size_t rowBytes = static_cast<size_t>(params.area.width) * params.destFormat->pixelBytes;
+    angle::CheckedNumeric<size_t> checkedDataSize = params.area.height - 1;
+    checkedDataSize *= params.outputPitch;
+    checkedDataSize += rowBytes;
+    size_t dataOffset = 0;
+    size_t dataSize   = 0;
+    ANGLE_CHECK_GL_MATH(contextWgpu, checkedDataOffset.AssignIfValid(&dataOffset) &&
+                                         checkedDataSize.AssignIfValid(&dataSize));
+
+    angle::MemoryBuffer data;
+    ANGLE_TRY(contextWgpu->resizeMemoryBuffer(&data, dataSize));
+    if (params.area.height > 1 && params.outputPitch > rowBytes)
+    {
+        ANGLE_TRY(bufferWgpu->readData(contextWgpu, dataOffset, data.span()));
+    }
+    ANGLE_TRY(sourceImageHelper->readPixels(contextWgpu, flippedArea, params,
+                                            readRT->getLevelIndex(), layer, data.data()));
+
+    BufferFeedback feedback;
+    ANGLE_TRY(bufferWgpu->writeData(contextWgpu, dataOffset, data.span(), &feedback));
+    packBuffer->applyImplFeedback(context, feedback);
     return angle::Result::Continue;
 }
 
