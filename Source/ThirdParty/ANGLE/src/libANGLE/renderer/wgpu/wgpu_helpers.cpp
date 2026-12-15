@@ -54,18 +54,6 @@ size_t GetSafeBufferMapSize(size_t offset, size_t size)
     return roundUpPow2(size + offsetChange, kBufferMapSizeAlignment);
 }
 
-uint8_t *AdjustMapPointerForOffset(uint8_t *mapPtr, size_t offset)
-{
-    // Fix up a map pointer that has been adjusted for alignment
-    size_t offsetChange = offset % kBufferMapOffsetAlignment;
-    return ANGLE_UNSAFE_TODO(mapPtr + offsetChange);
-}
-
-const uint8_t *AdjustMapPointerForOffset(const uint8_t *mapPtr, size_t offset)
-{
-    return AdjustMapPointerForOffset(const_cast<uint8_t *>(mapPtr), offset);
-}
-
 angle::Result GetCheckedAllocationSizeAndRowPitch(uint32_t rowBytes,
                                                   uint32_t width,
                                                   uint32_t height,
@@ -1020,8 +1008,8 @@ angle::Result ImageHelper::readPixels(rx::ContextWgpu *contextWgpu,
     ANGLE_TRY(contextWgpu->flush(webgpu::RenderPassClosureReason::GLReadPixels));
 
     ANGLE_TRY(bufferHelper.mapImmediate(contextWgpu, WGPUMapMode_Read, 0, allocationSize));
-    const uint8_t *readPixelBuffer = bufferHelper.getMapReadPointer(0, allocationSize);
-    PackPixels(packPixelsParams, actualFormat, textureBytesPerRow, readPixelBuffer,
+    angle::Span<const uint8_t> readPixelBuffer = bufferHelper.getMapReadPointer(0, allocationSize);
+    PackPixels(packPixelsParams, actualFormat, textureBytesPerRow, readPixelBuffer.data(),
                static_cast<uint8_t *>(pixels));
     return angle::Result::Continue;
 }
@@ -1330,20 +1318,24 @@ angle::Span<uint8_t> BufferHelper::getMapWritePointer(size_t offset, size_t size
     return mappedRange.subspan(offset - safeOffset, size);
 }
 
-const uint8_t *BufferHelper::getMapReadPointer(size_t offset, size_t size) const
+angle::Span<const uint8_t> BufferHelper::getMapReadPointer(size_t offset, size_t size) const
 {
     ASSERT(mProcTable->bufferGetMapState(mBuffer.get()) == WGPUBufferMapState_Mapped);
     ASSERT(mMappedState.has_value());
     ASSERT(mMappedState->offset <= offset);
     ASSERT(mMappedState->offset + mMappedState->size >= offset + size);
 
+    size_t safeOffset = GetSafeBufferMapOffset(offset);
+    size_t safeSize   = GetSafeBufferMapSize(offset, size);
     // wgpuBufferGetConstMappedRange is used for reads whereas wgpuBufferGetMappedRange is only used
     // for writes.
-    const void *mapPtr = mProcTable->bufferGetConstMappedRange(
-        mBuffer.get(), GetSafeBufferMapOffset(offset), GetSafeBufferMapSize(offset, size));
+    const void *mapPtr = mProcTable->bufferGetConstMappedRange(mBuffer.get(), safeOffset, safeSize);
     ASSERT(mapPtr);
 
-    return AdjustMapPointerForOffset(static_cast<const uint8_t *>(mapPtr), offset);
+    // SAFETY: wgpuBufferGetConstMappedRange() returns the range of safeSize bytes at safeOffset.
+    angle::Span<const uint8_t> mappedRange = ANGLE_UNSAFE_BUFFERS(
+        angle::Span<const uint8_t>(static_cast<const uint8_t *>(mapPtr), safeSize));
+    return mappedRange.subspan(offset - safeOffset, size);
 }
 
 const std::optional<BufferMapState> &BufferHelper::getMappedState() const
@@ -1410,7 +1402,7 @@ angle::Result BufferHelper::readDataImmediate(ContextWgpu *context,
     if (!valid() || safeCopyOffset >= slice().size())
     {
         result->zeros.assign(size, 0);
-        result->data = result->zeros.data();
+        result->data = result->zeros;
         return angle::Result::Continue;
     }
 

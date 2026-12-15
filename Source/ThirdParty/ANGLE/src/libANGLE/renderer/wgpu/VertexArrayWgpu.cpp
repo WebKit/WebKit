@@ -321,7 +321,7 @@ angle::Result VertexArrayWgpu::syncClientArrays(
             static_cast<size_t>(count) *
                 gl::GetDrawElementsTypeSize(sourceDrawElementsTypeOrInvalid),
             webgpu::RenderPassClosureReason::IndexRangeReadback, &indexReadback));
-        srcIndexData = indexReadback.data;
+        srcIndexData = indexReadback.data.data();
     }
     uint32_t adjustedCount = calculateAdjustedIndexCount(
         mode, primitiveRestartEnabled, sourceDrawElementsTypeOrInvalid, count, srcIndexData);
@@ -452,8 +452,8 @@ angle::Result VertexArrayWgpu::syncClientArrays(
             ANGLE_TRY(srcBuffer.readDataImmediate(
                 contextWgpu, 0, reinterpret_cast<uintptr_t>(attrib.pointer) + sourceVertexDataSize,
                 webgpu::RenderPassClosureReason::IndexRangeReadback, &readbackBuffer));
-            inputPointer = ANGLE_UNSAFE_TODO(readbackBuffer.data +
-                                             reinterpret_cast<uintptr_t>(attrib.pointer));
+            inputPointer =
+                readbackBuffer.data.subspan(reinterpret_cast<uintptr_t>(attrib.pointer)).data();
         }
 
         const webgpu::Format &vertexFormat =
@@ -915,7 +915,7 @@ angle::Result VertexArrayWgpu::streamIndicesDefault(
         ANGLE_TRY(srcBuffer.readDataImmediate(contextWgpu, srcIndexOffset, count * srcIndexTypeSize,
                                               webgpu::RenderPassClosureReason::IndexRangeReadback,
                                               &readbackBuffer));
-        srcIndexData = readbackBuffer.data;
+        srcIndexData = readbackBuffer.data.data();
     }
 
     CopyIndexFunction indexCopyFunction = GetCopyIndexFunction(
