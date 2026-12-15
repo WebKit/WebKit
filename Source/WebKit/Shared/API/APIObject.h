@@ -236,7 +236,7 @@ public:
         new (&wrapper._apiObject) T(std::forward<Args>(args)...);
     }
 
-    id wrapper() const { return (__bridge id)m_wrapper; }
+    id CLANG_POINTER_CONVERSION wrapper() const { return (__bridge id)m_wrapper; }
 #endif
 
     void ref() const;
@@ -265,7 +265,7 @@ private:
     // Derived classes must override operator new and call newObject().
     void* operator new(size_t) = delete;
 
-    CFTypeRef m_wrapper;
+    const CFTypeRef m_wrapper;
 #endif // DELEGATE_REF_COUNTING_TO_COCOA
 #if ENABLE(SWIFT_BASE_CLASS_ANNOTATIONS) && DELEGATE_REF_COUNTING_TO_COCOA
 } SWIFT_SHARED_REFERENCE(.ref, .deref) SWIFT_RETURNED_AS_UNRETAINED_BY_DEFAULT;
