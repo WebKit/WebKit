@@ -1,0 +1,12 @@
+
+Harness Error (TIMEOUT), message = null
+
+PASS WebTransport.draining should be a Promise and not resolve immediately
+PASS WebTransport.draining should return the same promise
+PASS WebTransport.draining should be accessible before connection is ready
+PASS WebTransport.draining should resolve when server initiates draining
+TIMEOUT WebTransport should allow opening streams after server-initiated draining Test timed out
+NOTRUN draining does not settle closed
+NOTRUN streams remain usable after draining
+NOTRUN draining stays pending when the session closes without draining
+

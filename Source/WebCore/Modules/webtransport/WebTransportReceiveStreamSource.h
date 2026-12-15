@@ -37,7 +37,7 @@ class WebTransportReceiveStream;
 
 struct WebTransportStreamIdentifierType;
 
-using WebTransportStreamIdentifier = ObjectIdentifier<WebTransportStreamIdentifierType>;
+using WebTransportStreamIdentifier = AtomicObjectIdentifier<WebTransportStreamIdentifierType>;
 
 class WebTransportReceiveStreamSource : public RefCountedReadableStreamSource {
 public:

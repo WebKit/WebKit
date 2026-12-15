@@ -41,7 +41,7 @@ struct WebTransportStreamIdentifierType;
 
 class WebTransportWriter;
 
-using WebTransportStreamIdentifier = ObjectIdentifier<WebTransportStreamIdentifierType>;
+using WebTransportStreamIdentifier = AtomicObjectIdentifier<WebTransportStreamIdentifierType>;
 
 class WebTransportSendStream : public WritableStream {
 public:

@@ -36,7 +36,7 @@ class ScriptExecutionContext;
 class WebTransport;
 
 struct WebTransportSendGroupIdentifierType;
-using WebTransportSendGroupIdentifier = ObjectIdentifier<WebTransportSendGroupIdentifierType>;
+using WebTransportSendGroupIdentifier = AtomicObjectIdentifier<WebTransportSendGroupIdentifierType>;
 
 class WebTransportSendGroup : public RefCounted<WebTransportSendGroup> {
 public:

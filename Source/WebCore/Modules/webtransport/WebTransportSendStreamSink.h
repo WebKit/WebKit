@@ -33,7 +33,7 @@
 namespace WebCore {
 
 struct WebTransportStreamIdentifierType;
-using WebTransportStreamIdentifier = ObjectIdentifier<WebTransportStreamIdentifierType>;
+using WebTransportStreamIdentifier = AtomicObjectIdentifier<WebTransportStreamIdentifierType>;
 
 class AbortSignal;
 class WebTransport;

@@ -419,6 +419,8 @@ def atomic_object_identifier(type):
         'WebCore::ServiceWorkerJobIdentifier',
         'WebCore::ServiceWorkerRegistrationIdentifier',
         'WebCore::WebSocketIdentifier',
+        'WebCore::WebTransportSendGroupIdentifier',
+        'WebCore::WebTransportStreamIdentifier',
         'WebKit::WebModelIdentifier',
         'WebKit::GPUProcessConnectionIdentifier',
         'WebKit::LibWebRTCResolverIdentifier',

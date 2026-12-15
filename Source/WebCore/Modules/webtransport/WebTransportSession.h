@@ -51,8 +51,8 @@ struct WebTransportSendGroupIdentifierType;
 struct WebTransportSendStreamStats;
 struct WebTransportStreamIdentifierType;
 
-using WebTransportSendGroupIdentifier = ObjectIdentifier<WebTransportSendGroupIdentifierType>;
-using WebTransportStreamIdentifier = ObjectIdentifier<WebTransportStreamIdentifierType>;
+using WebTransportSendGroupIdentifier = AtomicObjectIdentifier<WebTransportSendGroupIdentifierType>;
+using WebTransportStreamIdentifier = AtomicObjectIdentifier<WebTransportStreamIdentifierType>;
 using WebTransportSessionInitializationPromise = NativePromise<WebTransportConnectionInfo, void>;
 using WebTransportStreamPromise = NativePromise<WebTransportStreamIdentifier, void>;
 using WebTransportSendPromise = NativePromise<std::optional<Exception>, void>;

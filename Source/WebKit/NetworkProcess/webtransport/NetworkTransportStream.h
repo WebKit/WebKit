@@ -44,7 +44,7 @@ struct WebTransportStreamIdentifierType;
 struct WebTransportSendStreamStats;
 struct WebTransportReceiveStreamStats;
 
-using WebTransportStreamIdentifier = ObjectIdentifier<WebTransportStreamIdentifierType>;
+using WebTransportStreamIdentifier = AtomicObjectIdentifier<WebTransportStreamIdentifierType>;
 using WebTransportStreamErrorCode = uint64_t;
 }
 

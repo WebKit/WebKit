@@ -49,8 +49,8 @@ struct WebTransportReceiveStreamStats;
 struct WebTransportSendGroupIdentifierType;
 struct WebTransportSendStreamStats;
 struct WebTransportStreamIdentifierType;
-using WebTransportSendGroupIdentifier = ObjectIdentifier<WebTransportSendGroupIdentifierType>;
-using WebTransportStreamIdentifier = ObjectIdentifier<WebTransportStreamIdentifierType>;
+using WebTransportSendGroupIdentifier = AtomicObjectIdentifier<WebTransportSendGroupIdentifierType>;
+using WebTransportStreamIdentifier = AtomicObjectIdentifier<WebTransportStreamIdentifierType>;
 using WebTransportSessionErrorCode = uint32_t;
 using WebTransportStreamErrorCode = uint64_t;
 }

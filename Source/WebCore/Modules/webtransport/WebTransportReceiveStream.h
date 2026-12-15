@@ -36,7 +36,7 @@ class WebTransportSession;
 struct WebTransportReceiveStreamStats;
 struct WebTransportStreamIdentifierType;
 
-using WebTransportStreamIdentifier = ObjectIdentifier<WebTransportStreamIdentifierType>;
+using WebTransportStreamIdentifier = AtomicObjectIdentifier<WebTransportStreamIdentifierType>;
 
 class WebTransportReceiveStream final : public ReadableStream {
 public:

@@ -36,7 +36,7 @@ class WebTransportReceiveStreamSource;
 
 struct WebTransportStreamIdentifierType;
 
-using WebTransportStreamIdentifier = ObjectIdentifier<WebTransportStreamIdentifierType>;
+using WebTransportStreamIdentifier = AtomicObjectIdentifier<WebTransportStreamIdentifierType>;
 
 class WebTransportSessionClient : public ThreadSafeRefCountedAndCanMakeThreadSafeWeakPtr<WebTransportSessionClient> {
 public:
