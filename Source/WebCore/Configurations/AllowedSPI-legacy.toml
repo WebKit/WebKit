@@ -57,16 +57,12 @@ requires = ["!HAVE_LINK_PRESENTATION_CHANGE_FOR_RADAR_115801517"]
 [[legacy]]
 classes = [
     "LSBundleProxy",
-    "UITextEffectsWindow",
 ]
 selectors = [
     { name = "_htmlDocumentFragmentString:documentAttributes:subresources:", class = "?" },
     { name = "bundleProxyWithAuditToken:error:", class = "?" },
-    { name = "setAllowsHitTesting:", class = "?" },
-    { name = "sharedTextEffectsWindowForWindowScene:", class = "?" },
 ]
 symbols = [
-    "CGContextDrawPDFPageWithAnnotations",
     "CTFontCreateForCharactersWithLanguageAndOption",
     "CTFontDescriptorCreateForCSSFamily",
     "CTFontDescriptorCreateWithAttributesAndOptions",
