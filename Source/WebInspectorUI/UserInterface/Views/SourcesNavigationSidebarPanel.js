@@ -1988,11 +1988,14 @@ WI.SourcesNavigationSidebarPanel = class SourcesNavigationSidebarPanel extends W
                 if (!nodeId)
                     return;
 
-                // The target node id is in the same id space as the breakpoint node's.
-                let node = domNode.owningTarget ? WI.domManager.nodeForIdInFrameTarget(nodeId, domNode.owningTarget) : WI.domManager.nodeForId(nodeId);
+                // The target node id is in the breakpoint node's id space unless the removed node belongs to another frame target.
+                let nodeTarget = pauseData.targetFrameId ? WI.domManager.frameTargetForFrameIdentifier(pauseData.targetFrameId) : domNode.owningTarget;
+                let node = nodeTarget ? WI.domManager.nodeForIdInFrameTarget(nodeId, nodeTarget) : WI.domManager.nodeForId(nodeId);
                 console.assert(node, nodeId);
                 if (!node)
                     return;
+
+                console.assert(node !== domNode, node, domBreakpoint);
 
                 let fragment = document.createDocumentFragment();
 
@@ -2016,7 +2019,6 @@ WI.SourcesNavigationSidebarPanel = class SourcesNavigationSidebarPanel extends W
 
             if (pauseData.targetNodeId) {
                 console.assert(domBreakpoint.type === WI.DOMBreakpoint.Type.SubtreeModified || domBreakpoint.type === WI.DOMBreakpoint.Type.NodeRemoved);
-                console.assert(pauseData.targetNodeId !== domNode.backendNodeId, pauseData.targetNodeId, domBreakpoint);
                 updateTargetDescription(pauseData.targetNodeId);
             } else if (pauseData.targetNode) { // COMPATIBILITY (iOS 13): `targetNode` was renamed to `targetNodeId` and was changed from a `Runtime.RemoteObject` to a `DOM.NodeId`.
                 console.assert(domBreakpoint.type === WI.DOMBreakpoint.Type.SubtreeModified);
