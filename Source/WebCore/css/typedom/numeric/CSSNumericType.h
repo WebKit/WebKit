@@ -64,8 +64,7 @@ public:
         // https://drafts.css-houdini.org/css-typed-om/#cssnumericvalue-match
         return (type == CSSNumericBaseType::Percent || !percentHint)
             && nonZeroEntryCount() == 1
-            && valueForType(type)
-            && *valueForType(type);
+            && valueForType(type) == 1;
     }
 
     bool matchesNumber() const
