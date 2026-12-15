@@ -1390,26 +1390,52 @@ jobs:
             CMAKE_LAUNCHER_FLAGS+=("-DCMAKE_C_COMPILER_LAUNCHER=ccache" "-DCMAKE_CXX_COMPILER_LAUNCHER=ccache")
           fi
 
-          # Refresh the full-profile graph, preserving successful objects from the
-          # restored CMake/Ninja cache. Ninja then compiles only outputs it needs.
-          cmake -S "$GITHUB_WORKSPACE/Source/WebKit/WKC" -B build \
-            -G Ninja \
-            -DCMAKE_TOOLCHAIN_FILE="$GITHUB_WORKSPACE/Source/WebKit/WKC/cmake/WiiUToolchain.cmake" \
-            -DCMAKE_BUILD_TYPE=Release \
-            "${CMAKE_LAUNCHER_FLAGS[@]}" \
-            -DCMAKE_EXPORT_COMPILE_COMMANDS=ON \
-            -DWKC_ENABLE_FULL_WEBCORE=ON \
-            -DWKC_ENABLE_WEBASSEMBLY=OFF \
-            -DWKC_ENABLE_WEB_AUDIO=OFF \
-            -DWKC_ENABLE_INDEXED_DATABASE=ON \
-            -DWKC_ENABLE_GAMEPAD=ON \
-            -DWKC_ENABLE_NOTIFICATIONS=ON \
-            -DWKC_ENABLE_WEB_INSPECTOR=ON \
-            -DWKC_ENABLE_WEBGL=ON \
-            -DWKC_ENABLE_WEBGPU=OFF \
-            -DWKC_ENABLE_WEBRTC_API=OFF \
-            -DCMAKE_SUPPRESS_REGENERATION:BOOL=ON \
-            > build-full-configure.log 2>&1
+          # A complete GHCR cache already contains its full-profile CMakeCache,
+          # build.ninja and compile database. Re-running CMake here rewrites the
+          # Ninja command graph and can invalidate every cached object. Reuse the
+          # saved graph verbatim unless a CMake input or this workflow's configure
+          # options changed since the cache snapshot was created.
+          REUSE_CACHED_GRAPH=false
+          if [ "$FULL_PROFILE_CACHE" = "true" ] &&
+             [ -s build/build.ninja ] &&
+             [ -s build/compile_commands.json ] &&
+             [ -s build/.wkc-cache-manifest.json ]; then
+            CACHE_REVISION="$(python3 -c 'import json; print(json.load(open("build/.wkc-cache-manifest.json")).get("source_revision", ""))')"
+            if [ -n "$CACHE_REVISION" ] && ! git cat-file -e "$CACHE_REVISION^{commit}" 2>/dev/null; then
+              git fetch --quiet --no-tags --depth=1 origin "$CACHE_REVISION" || true
+            fi
+            if [ -n "$CACHE_REVISION" ] && git cat-file -e "$CACHE_REVISION^{commit}" 2>/dev/null &&
+               git diff --quiet "$CACHE_REVISION" "$GITHUB_SHA" -- \
+                 ':(glob)**/CMakeLists.txt' ':(glob)**/*.cmake' .github/workflows/build.yml; then
+              REUSE_CACHED_GRAPH=true
+              echo "CMake inputs unchanged: reusing the exact build.ninja graph restored from the GHCR image."
+            else
+              echo "CMake inputs changed or cache revision unavailable: regenerating the full-profile Ninja graph."
+            fi
+          fi
+
+          if [ "$REUSE_CACHED_GRAPH" != "true" ]; then
+            cmake -S "$GITHUB_WORKSPACE/Source/WebKit/WKC" -B build \
+              -G Ninja \
+              -DCMAKE_TOOLCHAIN_FILE="$GITHUB_WORKSPACE/Source/WebKit/WKC/cmake/WiiUToolchain.cmake" \
+              -DCMAKE_BUILD_TYPE=Release \
+              "${CMAKE_LAUNCHER_FLAGS[@]}" \
+              -DCMAKE_EXPORT_COMPILE_COMMANDS=ON \
+              -DWKC_ENABLE_FULL_WEBCORE=ON \
+              -DWKC_ENABLE_WEBASSEMBLY=OFF \
+              -DWKC_ENABLE_WEB_AUDIO=OFF \
+              -DWKC_ENABLE_INDEXED_DATABASE=ON \
+              -DWKC_ENABLE_GAMEPAD=ON \
+              -DWKC_ENABLE_NOTIFICATIONS=ON \
+              -DWKC_ENABLE_WEB_INSPECTOR=ON \
+              -DWKC_ENABLE_WEBGL=ON \
+              -DWKC_ENABLE_WEBGPU=OFF \
+              -DWKC_ENABLE_WEBRTC_API=OFF \
+              -DCMAKE_SUPPRESS_REGENERATION:BOOL=ON \
+              > build-full-configure.log 2>&1
+          else
+            printf '%s\\n' "Reusing the saved full-profile CMake/Ninja configuration from GHCR." > build-full-configure.log
+          fi
 
           # Checkout refreshes source mtimes on every run. Re-stamp only cached
           # objects whose saved dependency hashes still match this checkout;
@@ -1421,11 +1447,18 @@ jobs:
               --restamp-unchanged-objects
           fi
 
+          # Log Ninja's incremental decision before compiling. A cache hit should
+          # schedule only new/changed outputs, not the whole 6,556-object target.
+          ninja -C build -n -d explain WebKitWKC > "$RUNNER_TEMP/webkit-page-cache-dry-run.log" 2>&1
+          PENDING_COMMANDS="$(grep -cE '^\\[[0-9]+/[0-9]+\\]' "$RUNNER_TEMP/webkit-page-cache-dry-run.log" || true)"
+          echo "Ninja incremental dry-run scheduled commands: ${PENDING_COMMANDS:-0}"
+          grep -m 12 '^ninja explain:' "$RUNNER_TEMP/webkit-page-cache-dry-run.log" || true
+
           echo "compile_started=true" >> "$GITHUB_OUTPUT"
           echo "Building the full WebKit page engine incrementally from the restored cache."
           set +e
           set -o pipefail
-          cmake --build build --target WebKitWKC --parallel 1 -- -k 1 2>&1 | tee build-full.log
+          cmake --build build --target WebKitWKC --parallel 1 -- -d explain -k 1 2>&1 | tee build-full.log
           PIPELINE_STATUS=("${PIPESTATUS[@]}")
           BUILD_STATUS="${PIPELINE_STATUS[0]}"
           if [ "${PIPELINE_STATUS[1]:-0}" -ne 0 ]; then
