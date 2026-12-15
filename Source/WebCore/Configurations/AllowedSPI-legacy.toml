@@ -40,13 +40,6 @@ oY6V/ODyNFzbMOIJct2IHbiUf4aaoI6Khm30OcKovDlA+lame0EUE7Zns7XmZOi2JQoglzlV7YOl
 jq3mNhQIq6z+Js/yoLwjxBvSKKROIDHQ4RpOJ+Ryzzyn1Dupiq3Khx2ypYrL6g==
 '''
 
-[[legacy]]
-selectors = [
-    { name = "_setTitle:", class = "?" },
-    { name = "_title", class = "?" },
-]
-requires = ["!HAVE_LINK_PRESENTATION_CHANGE_FOR_RADAR_115801517"]
-
 # ------------------------------------------------------------------------
 # Below are uncategorized and unconditionally used SPI introduced in older
 # releases.
@@ -58,12 +51,10 @@ requires = ["!HAVE_LINK_PRESENTATION_CHANGE_FOR_RADAR_115801517"]
 classes = [
 ]
 selectors = [
-    { name = "_htmlDocumentFragmentString:documentAttributes:subresources:", class = "?" },
 ]
 symbols = [
     "SecCertificateGetSignatureHashAlgorithm",
     "SecTrustDeserialize",
     "SecTrustSerialize",
     "SecTrustSetClientAuditToken",
-    "CFStringGetRangeOfCharacterClusterAtIndex",
 ]

@@ -123,3 +123,11 @@ symbols = [
     "CGContextSetBaseCTM",
     "MGGetBoolAnswer",
 ]
+
+# Used for grapheme cluster boundaries (caret movement, font fallback) and
+# Backspace boundaries. Other engines implement these themselves with ICU
+# grapheme breaking and their own Backspace rules (e.g. Blink's
+# BackspaceStateMachine).
+[[not-web-essential]]
+request = "rdar://194857647"
+symbols = ["CFStringGetRangeOfCharacterClusterAtIndex"]

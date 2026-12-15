@@ -26,10 +26,15 @@ symbols = [
     "BOMCopierNew",
 ]
 
-# Used for a legacy canonicalization of navigator.language. Other browsers can
-# use public CFLocaleCreateCanonicalLanguageIdentifierFromString.
+# Used for a legacy canonicalization of navigator.language and to minimize the
+# language tags reported to the web. Other browsers can use public
+# CFLocaleCreateCanonicalLanguageIdentifierFromString and
+# Locale.Language.minimalIdentifier.
 [[equivalent-api]]
 request = "rdar://194568183"
+selectors = [
+    { name = "minimizedLanguagesFromLanguages:", class = "?" },
+]
 symbols = [
     "CFBundleCopyLocalizationForLocalizationInfo",
     "CFBundleGetLocalizationInfoForLocalization",
@@ -78,3 +83,11 @@ symbols = ["dyld_get_program_sdk_version"]
 # In internal builds, usage may be dead-stripped depending on WebKitAdditions
 # code in RuntimeApplicationChecks.
 allow-unused = true
+
+# Used for grapheme cluster boundaries (caret movement, font fallback) and
+# Backspace boundaries. Other engines implement these themselves with ICU
+# grapheme breaking and their own Backspace rules (e.g. Blink's
+# BackspaceStateMachine).
+[[not-web-essential]]
+request = "rdar://194857647"
+symbols = ["CFStringGetRangeOfCharacterClusterAtIndex"]
