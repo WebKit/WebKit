@@ -248,10 +248,13 @@ class ShowIterationResultsTest(unittest.TestCase):
         runner = FakeBenchmarkRunner([], show_iteration_subtests=True)
         with self.assertLogs('webkitpy.benchmark_runner.benchmark_runner', level='INFO') as logs:
             runner._show_iteration_results(1, iteration_result_with_score(0))
+        messages = [record.getMessage() for record in logs.records]
+        self.assertEqual(len(messages), 2)
+        # The text of the math domain error changed in Python 3.14.
+        self.assertTrue(messages[0].startswith('Cannot format the results of the iteration 1: '))
         self.assertEqual(
-            [record.getMessage() for record in logs.records],
-            ['Cannot format the results of the iteration 1: math domain error',
-             'Subtest results of the iteration 1:\nSpeedometer/SubTest1:Score: [0]\nSpeedometer/SubTest2:Score: [0]\n'])
+            messages[1],
+            'Subtest results of the iteration 1:\nSpeedometer/SubTest1:Score: [0]\nSpeedometer/SubTest2:Score: [0]\n')
 
     def test_malformed_subtest_results_are_reported_but_not_raised(self):
         runner = FakeBenchmarkRunner([], show_iteration_subtests=True)
