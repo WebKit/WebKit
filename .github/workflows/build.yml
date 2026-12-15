@@ -1406,7 +1406,7 @@ jobs:
             fi
             if [ -n "$CACHE_REVISION" ] && git cat-file -e "$CACHE_REVISION^{commit}" 2>/dev/null &&
                git diff --quiet "$CACHE_REVISION" "$GITHUB_SHA" -- \
-                 ':(glob)**/CMakeLists.txt' ':(glob)**/*.cmake' .github/workflows/build.yml; then
+                 ':(glob)**/CMakeLists.txt' ':(glob)**/*.cmake'; then
               REUSE_CACHED_GRAPH=true
               echo "CMake inputs unchanged: reusing the exact build.ninja graph restored from the GHCR image."
             else
