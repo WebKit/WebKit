@@ -7291,6 +7291,12 @@ imported/w3c/web-platform-tests/html/user-activation/traverse-to-crossorigin.htm
 imported/w3c/web-platform-tests/html/user-activation/traverse-to-entry-initiated-by-crossorigin.https.html?no-store [ Skip ]
 imported/w3c/web-platform-tests/html/user-activation/traverse-to-entry-initiated-by-crossorigin.https.html?store [ Skip ]
 imported/w3c/web-platform-tests/html/user-activation/traverse-to-pushed-entry.https.html?store [ Skip ]
+imported/w3c/web-platform-tests/html/user-activation/navigation-api-entry-points.html?go-zero [ Skip ]
+imported/w3c/web-platform-tests/html/user-activation/navigation-api-entry-points.html?reload [ Skip ]
+imported/w3c/web-platform-tests/html/user-activation/reload-of-crossorigin-initiated-entry.html?history-go-zero [ Skip ]
+imported/w3c/web-platform-tests/html/user-activation/reload-of-crossorigin-initiated-entry.html?location-reload [ Skip ]
+imported/w3c/web-platform-tests/html/user-activation/reload-of-crossorigin-redirected-entry.html [ Skip ]
+imported/w3c/web-platform-tests/html/user-activation/reload-sameorigin.html [ Skip ]
 
 # WebGL in OffscreenCanvas requires the GPUP.
 imported/w3c/web-platform-tests/html/canvas/offscreen/manual/the-offscreen-canvas/offscreencanvas.getcontext.worker.html [ Skip ]

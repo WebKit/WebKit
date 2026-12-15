@@ -240,6 +240,11 @@ bool isBackForwardLoadType(FrameLoadType type)
     return false;
 }
 
+bool isReloadNavigation(FrameLoadType loadType, const DocumentLoader& documentLoader)
+{
+    return isReload(loadType) || documentLoader.triggeringAction().navigationAPIType() == NavigationNavigationType::Reload;
+}
+
 bool isReload(FrameLoadType type)
 {
     switch (type) {

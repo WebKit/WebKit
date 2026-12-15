@@ -62,6 +62,7 @@ class CloseWatcherManager;
 class DocumentPictureInPicture;
 #endif
 class JSDOMGlobalObject;
+class SecurityOrigin;
 class SecurityOriginData;
 class Viewport;
 struct ScrollToOptions;
@@ -72,6 +73,11 @@ struct WindowPostMessageOptions;
 enum class PlatformEventModifier : uint8_t;
 
 template<typename> class ExceptionOr;
+
+struct StickyActivationCarryOverTarget {
+    bool documentWasCreatedViaCrossOriginRedirects { false };
+    bool isReload { false };
+};
 
 class LocalDOMWindowObserver : public AbstractRefCountedAndCanMakeWeakPtr<LocalDOMWindowObserver> {
 public:
@@ -160,6 +166,7 @@ public:
     void notifyActivated(UserGestureToken&);
     WEBCORE_EXPORT bool hasTransientActivation() const;
     NODELETE bool hasStickyActivation() const;
+    void carryOverStickyActivationFromPreviousWindow(const LocalDOMWindow& previousWindow, const SecurityOrigin& previousOrigin, const StickyActivationCarryOverTarget&);
     WEBCORE_EXPORT bool consumeTransientActivation();
     NODELETE WEBCORE_EXPORT bool hasHistoryActionActivation() const;
     NODELETE WEBCORE_EXPORT bool consumeHistoryActionUserActivation();
