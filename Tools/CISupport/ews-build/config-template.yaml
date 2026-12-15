@@ -523,7 +523,20 @@ builders:
     platform: mac-sequoia
     configuration: release
     triggered_by: [macos-sequoia-release-build-ews]
-    additionalArguments: ['-2', '-1']
+    additionalArguments:
+      - '-2'
+      - '-1'
+      - webgl
+      - media
+      - compositing
+      - fast/canvas
+      - fast/webgpu
+      - http/tests/webgpu
+      - http/wpt/webcodecs
+      - imported/w3c/web-platform-tests/html/canvas
+      - imported/w3c/web-platform-tests/html/semantics/forms/the-select-element/customizable-select
+      - imported/w3c/web-platform-tests/wasm
+      - imported/w3c/web-platform-tests/webcodecs
     workernames: {$map: {$eval: "range(0, 5)"}, each(i): {$eval: "pop(workers, \"tag == 'sequoia-macpro-intel'\").name"}}
   - name: macOS-Release-WK2-Stress-Tests-EWS
     shortname: mac-wk2-stress
