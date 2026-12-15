@@ -49,6 +49,7 @@ namespace WebCore {
 class Document;
 class IntRect;
 class LocalFrame;
+class Node;
 class StringCallback;
 
 class WEBCORE_EXPORT FrameConsoleClient final : public JSC::ConsoleClient {
@@ -95,7 +96,7 @@ private:
     void screenshot(JSC::JSGlobalObject*, Ref<Inspector::ScriptArguments>&&) override;
 
     bool reportMessageOutsideInspector(const std::unique_ptr<Inspector::ConsoleMessage>&);
-    void addScreenshotMessageForClientToSend(std::unique_ptr<Inspector::ConsoleMessage>&&, const std::optional<IntRect>&);
+    void addScreenshotMessageForClientToSend(std::unique_ptr<Inspector::ConsoleMessage>&&, const std::optional<IntRect>&, Node*);
 
     WeakRef<LocalFrame> m_frame;
 };

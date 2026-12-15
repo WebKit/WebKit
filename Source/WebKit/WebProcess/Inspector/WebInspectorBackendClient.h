@@ -36,6 +36,7 @@ class GraphicsContext;
 class GraphicsLayer;
 class IntRect;
 class LocalFrame;
+class Node;
 class PageOverlay;
 }
 
@@ -79,6 +80,9 @@ private:
 #if PLATFORM(COCOA)
     bool canTakeConsoleScreenshot() const override;
     void takeConsoleScreenshot(WebCore::FrameIdentifier, const std::optional<WebCore::IntRect>&, const String& message) override;
+#if ENABLE(GPU_PROCESS)
+    void takeConsoleScreenshotOfNode(WebCore::FrameIdentifier, WebCore::Node&, const String& message) override;
+#endif
 #endif
 
     bool overridesShowPaintRects() const override { return true; }

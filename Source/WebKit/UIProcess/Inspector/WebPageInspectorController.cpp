@@ -31,6 +31,7 @@
 #include "DebuggerPauseCoordinator.h"
 #include "FrameInspectorTarget.h"
 #include "FrameInspectorTargetProxy.h"
+#include "GPUProcessProxy.h"
 #include "ImageOptions.h"
 #include "InspectorBrowserAgent.h"
 #include "InspectorStorageAgent.h"
@@ -54,6 +55,7 @@
 #include <JavaScriptCore/InspectorTargetAgent.h>
 #include <WebCore/ImageBuffer.h>
 #include <WebCore/ImageUtilities.h>
+#include <WebCore/ShareableBitmap.h>
 #include <wtf/Assertions.h>
 #include <wtf/Borrow.h>
 #include <wtf/CheckedPtr.h>
@@ -869,6 +871,45 @@ void WebPageInspectorController::takeConsoleScreenshot(WebCore::FrameIdentifier 
         page->inspectorController().sendConsoleScreenshotMessage(targetId, WTF::move(messageObject), image ? WebCore::encodeDataURL(image, "image/png"_s) : String());
     });
 }
+
+#if ENABLE(GPU_PROCESS)
+// The node's process already recorded the node into snapshotIdentifier, rooted at rootFrameID.
+// Collect the completed bitmap from the GPU process (with frames of other processes drawn in) and
+// send the message to the frontend on behalf of the calling frame's target.
+void WebPageInspectorController::completeConsoleScreenshotOfNode(WebCore::FrameIdentifier frameID, WebCore::ProcessIdentifier processID, WebCore::FrameIdentifier rootFrameID, RemoteSnapshotIdentifier snapshotIdentifier, const String& message)
+{
+    RefPtr gpuProcess = GPUProcessProxy::singletonIfCreated();
+    RefPtr messageValue = JSON::Value::parseJSON(message);
+    RefPtr messageObject = messageValue ? messageValue->asObject() : nullptr;
+    if (!messageObject) {
+        if (gpuProcess)
+            gpuProcess->releaseSnapshot(snapshotIdentifier);
+        return;
+    }
+
+    auto targetId = FrameInspectorTarget::toTargetID(frameID, processID);
+    if (!gpuProcess) {
+        sendConsoleScreenshotMessage(targetId, messageObject.releaseNonNull(), { });
+        return;
+    }
+
+    Ref inspectedPage = m_inspectedPage;
+    gpuProcess->sinkCompletedSnapshotToBitmap(snapshotIdentifier, rootFrameID, [weakPage = WeakPtr { inspectedPage }, targetId = WTF::move(targetId), messageObject = messageObject.releaseNonNull()](std::optional<WebCore::ShareableBitmap::Handle>&& handle) mutable {
+        RefPtr page = weakPage;
+        if (!page)
+            return;
+
+        String imageData;
+        if (handle) {
+            if (RefPtr bitmap = WebCore::ShareableBitmap::create(WTF::move(*handle), WebCore::SharedMemory::Protection::ReadOnly)) {
+                if (RetainPtr image = bitmap->createPlatformImage(WebCore::DontCopyBackingStore))
+                    imageData = WebCore::encodeDataURL(image.get(), "image/png"_s);
+            }
+        }
+        page->inspectorController().sendConsoleScreenshotMessage(targetId, WTF::move(messageObject), imageData);
+    });
+}
+#endif
 
 void WebPageInspectorController::sendConsoleScreenshotMessage(const String& targetId, Ref<JSON::Object>&& messageObject, const String& imageData)
 {

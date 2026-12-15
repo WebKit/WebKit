@@ -27,6 +27,7 @@
 
 #include "InspectorTargetProxy.h"
 #include "ProvisionalPageProxy.h"
+#include "RemoteSnapshotIdentifier.h"
 #include "UIProcess/WebFrameProxy.h"
 #include <JavaScriptCore/InspectorAgentRegistry.h>
 #include <JavaScriptCore/InspectorTargetAgent.h>
@@ -130,6 +131,9 @@ public:
     void takeTimelineScreenshot(const WebCore::IntRect&, double timestamp, CompletionHandler<void()>&&);
 #if PLATFORM(COCOA)
     void takeConsoleScreenshot(WebCore::FrameIdentifier, WebCore::ProcessIdentifier, std::optional<WebCore::IntRect>&&, const String& message);
+#if ENABLE(GPU_PROCESS)
+    void completeConsoleScreenshotOfNode(WebCore::FrameIdentifier, WebCore::ProcessIdentifier, WebCore::FrameIdentifier rootFrameID, RemoteSnapshotIdentifier, const String& message);
+#endif
 #endif
 
     void disconnectFrameTargetForTesting(WebCore::FrameIdentifier);

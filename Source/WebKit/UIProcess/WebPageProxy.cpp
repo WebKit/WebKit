@@ -3738,6 +3738,36 @@ void WebPageProxy::takeConsoleScreenshot(IPC::Connection& connection, WebCore::F
 
     m_inspectorController->takeConsoleScreenshot(frameID, process->coreProcessIdentifier(), WTF::move(rect), message);
 }
+
+#if ENABLE(GPU_PROCESS)
+void WebPageProxy::completeConsoleScreenshotOfNode(IPC::Connection& connection, WebCore::FrameIdentifier frameID, WebCore::FrameIdentifier rootFrameID, RemoteSnapshotIdentifier snapshotIdentifier, const String& message)
+{
+    Ref process = WebProcessProxy::fromConnection(connection);
+    // Otherwise a compromised process could read a snapshot minted by another process.
+    MESSAGE_CHECK_BASE(snapshotIdentifier.processIdentifier() == process->coreProcessIdentifier(), connection);
+
+    auto releaseSnapshot = [&] {
+        if (RefPtr gpuProcess = GPUProcessProxy::singletonIfCreated())
+            gpuProcess->releaseSnapshot(snapshotIdentifier);
+    };
+
+    if (m_isClosed || !protect(preferences())->siteIsolationEnabled() || !m_inspectorController->hasFrontends()) {
+        releaseSnapshot();
+        return;
+    }
+
+    // A request can arrive after a frame is removed or leaves the sender's process. The sender can send messages
+    // only as the targets of its own frames, and only completes snapshots rooted at its own frames.
+    RefPtr frame = WebFrameProxy::webFrame(frameID);
+    RefPtr rootFrame = WebFrameProxy::webFrame(rootFrameID);
+    if (!frame || !rootFrame || frame->page() != this || rootFrame->page() != this || &frame->process() != process.ptr() || &rootFrame->process() != process.ptr()) {
+        releaseSnapshot();
+        return;
+    }
+
+    m_inspectorController->completeConsoleScreenshotOfNode(frameID, process->coreProcessIdentifier(), rootFrameID, snapshotIdentifier, message);
+}
+#endif
 #endif
 
 void WebPageProxy::frameDidPauseForDebugger(IPC::Connection& connection, WebCore::FrameIdentifier frameID)

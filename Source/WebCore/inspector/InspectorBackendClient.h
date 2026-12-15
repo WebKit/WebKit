@@ -42,6 +42,7 @@ namespace WebCore {
 class FloatRect;
 class IntRect;
 class LocalFrame;
+class Node;
 class Page;
 class PageInspectorController;
 
@@ -112,6 +113,8 @@ public:
     // of the frame logged, to the frontend on behalf of the frame, with the image as its text.
     virtual bool canTakeConsoleScreenshot() const { return false; }
     virtual void takeConsoleScreenshot(FrameIdentifier, const std::optional<IntRect>&, const String& /* message */) { }
+    // The same for the image of a node that contains frames of other processes.
+    virtual void takeConsoleScreenshotOfNode(FrameIdentifier, Node&, const String& /* message */) { }
 
     using DeveloperPreference = InspectorBackendClientDeveloperPreference;
     virtual void setDeveloperPreferenceOverride(DeveloperPreference, std::optional<bool>) { }

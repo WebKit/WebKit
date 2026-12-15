@@ -1,9 +1,14 @@
 CONSOLE MESSAGE: Viewport
 CONSOLE MESSAGE: [object DOMRect]
 CONSOLE MESSAGE: [object DOMRect]
+CONSOLE MESSAGE: [object HTMLDivElement]
+CONSOLE MESSAGE: [object HTMLDivElement]
+CONSOLE MESSAGE: [object HTMLDivElement]
+CONSOLE MESSAGE: [object HTMLDivElement]
 CONSOLE MESSAGE: Viewport
 CONSOLE MESSAGE: [object DOMRect]
 CONSOLE MESSAGE: [object HTMLDivElement]
+CONSOLE MESSAGE: [object HTMLIFrameElement]
 CONSOLE MESSAGE: Viewport
 CONSOLE MESSAGE: [object DOMRect]
 CONSOLE MESSAGE: [object HTMLDivElement]
@@ -12,6 +17,7 @@ CONSOLE MESSAGE: [object HTMLDivElement]
 == Running test suite: SiteIsolation.Console.ScreenshotCrossOriginIFrame
 -- Running test case: SiteIsolation.Console.ScreenshotCrossOriginIFrame.Setup
 PASS: The iframe should have rendered #testNode.
+PASS: The slotted iframe should have rendered #testNode.
 PASS: The nested same-site frame should have rendered #testNode.
 
 -- Running test case: SiteIsolation.Console.ScreenshotCrossOriginIFrame.MainFrame.Viewport
@@ -31,6 +37,35 @@ PASS: The rect should contain the cross-origin iframe's #testNode.
 PASS: The right of the rect should contain the cross-origin iframe's body.
 
 -- Running test case: SiteIsolation.Console.ScreenshotCrossOriginIFrame.MainFrame.EmptyDOMRect
+PASS: The message should come from the frame that took the screenshot.
+PASS: The added message should be an image.
+PASS: The message should be an error.
+PASS: The error text should match.
+
+-- Running test case: SiteIsolation.Console.ScreenshotCrossOriginIFrame.MainFrame.NodeContainingCrossOriginIFrame
+PASS: The message should come from the frame that took the screenshot.
+PASS: The added message should be an image.
+PASS: The message should not be an error.
+PASS: The image should contain the main frame's box.
+PASS: The image should contain the cross-origin iframe's #testNode.
+PASS: The image should contain the cross-origin iframe's body.
+
+-- Running test case: SiteIsolation.Console.ScreenshotCrossOriginIFrame.MainFrame.NodeContainingCrossOriginIFrame.MutatedImmediately
+PASS: The message should come from the frame that took the screenshot.
+PASS: The added message should be an image.
+PASS: The message should not be an error.
+PASS: The image should contain the main frame's box before the mutation.
+PASS: The image should contain the cross-origin iframe's #testNode.
+PASS: The image should contain the cross-origin iframe's body.
+
+-- Running test case: SiteIsolation.Console.ScreenshotCrossOriginIFrame.MainFrame.SlottedNodeContainingCrossOriginIFrame
+PASS: The message should come from the frame that took the screenshot.
+PASS: The added message should be an image.
+PASS: The message should not be an error.
+PASS: The image should contain the slotted iframe's #testNode.
+PASS: The image should contain the slotted iframe's body.
+
+-- Running test case: SiteIsolation.Console.ScreenshotCrossOriginIFrame.MainFrame.HiddenNodeContainingCrossOriginIFrame
 PASS: The message should come from the frame that took the screenshot.
 PASS: The added message should be an image.
 PASS: The message should be an error.
@@ -57,6 +92,13 @@ PASS: The message should come from the frame that took the screenshot.
 PASS: The added message should be an image.
 PASS: The message should not be an error.
 PASS: The image should contain #testNode.
+
+-- Running test case: SiteIsolation.Console.ScreenshotCrossOriginIFrame.NodeContainingSameSiteFrame
+PASS: The message should come from the frame that took the screenshot.
+PASS: The added message should be an image.
+PASS: The message should not be an error.
+PASS: The image should contain the nested same-site frame's #testNode.
+PASS: The image should contain the nested same-site frame's body.
 
 -- Running test case: SiteIsolation.Console.ScreenshotCrossOriginIFrame.NestedSameSiteFrame.Viewport
 PASS: The message should come from the frame that took the screenshot.

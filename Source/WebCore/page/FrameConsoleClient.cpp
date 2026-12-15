@@ -33,6 +33,7 @@
 #include "CanvasRenderingContext2D.h"
 #include "Chrome.h"
 #include "ChromeClient.h"
+#include "ComposedTreeAncestorIterator.h"
 #include "DefaultSizing.h"
 #include "Document.h"
 #include "DocumentPage.h"
@@ -70,6 +71,7 @@
 #include "Node.h"
 #include "PageInspectorController.h"
 #include "RemoteFrame.h"
+#include "RenderObject.h"
 #include "ScriptableDocumentParser.h"
 #include "Settings.h"
 #include "StringCallback.h"
@@ -408,7 +410,63 @@ static bool shouldTakeScreenshotInClient(const LocalFrame& frame)
     return false;
 }
 
-void FrameConsoleClient::addScreenshotMessageForClientToSend(std::unique_ptr<Inspector::ConsoleMessage>&& consoleMessage, const std::optional<IntRect>& rect)
+// Whether the node has frames of other processes inside it, which this process cannot paint.
+static bool containsFramesInOtherProcesses(const Node& node)
+{
+    if (!node.isConnected())
+        return false;
+
+    RefPtr nodeFrame = node.document().frame();
+    if (!nodeFrame)
+        return false;
+
+    for (RefPtr frame = nodeFrame->tree().traverseNext(nodeFrame.get()); frame; frame = frame->tree().traverseNext(nodeFrame.get())) {
+        // The frames below a frame of another process are not in this process's documents. That frame is enough.
+        if (!is<RemoteFrame>(*frame) || !is<LocalFrame>(frame->tree().parent()))
+            continue;
+
+        // Find the frame's owner, or the owner of a frame that contains it, in the node's document.
+        RefPtr<Element> owner = frame->ownerElement();
+        while (owner && &owner->document() != &node.document())
+            owner = owner->document().ownerElement();
+        if (!owner)
+            continue;
+
+        if (is<Document>(node) || owner.get() == &node)
+            return true;
+
+        for (auto& ancestor : composedTreeAncestors(*owner)) {
+            if (&ancestor == &node)
+                return true;
+        }
+    }
+    return false;
+}
+
+static bool canSnapshotNodeInClient(Node& node)
+{
+    RefPtr nodeFrame = node.document().frame();
+    RefPtr page = nodeFrame ? nodeFrame->page() : nullptr;
+    RefPtr frameView = nodeFrame ? nodeFrame->view() : nullptr;
+    if (!page || !frameView)
+        return false;
+
+    frameView->updateLayoutAndStyleIfNeededRecursive();
+
+    IntRect paintingRect;
+    if (CheckedPtr renderer = node.renderer()) {
+        LayoutRect elementRect;
+        paintingRect = snappedIntRect(renderer->subtreePaintRootRect(elementRect, RenderObject::RespectTransforms::Yes));
+    }
+    if (paintingRect.isEmpty())
+        return false;
+
+    float scaleFactor = page->deviceScaleFactor() * (page->delegatesScaling() ? page->pageScaleFactor() : 1);
+    auto bitmapSize = calculateImageBufferBackendSize(paintingRect.size(), scaleFactor);
+    return !bitmapSize.isEmpty() && !ImageBuffer::sizeNeedsClamping(FloatSize { bitmapSize });
+}
+
+void FrameConsoleClient::addScreenshotMessageForClientToSend(std::unique_ptr<Inspector::ConsoleMessage>&& consoleMessage, const std::optional<IntRect>& rect, Node* node)
 {
     Ref frame = m_frame;
     if (!reportMessageOutsideInspector(consoleMessage))
@@ -423,13 +481,15 @@ void FrameConsoleClient::addScreenshotMessageForClientToSend(std::unique_ptr<Ins
     if (!client)
         return;
 
-    client->takeConsoleScreenshot(frame->frameID(), rect, message);
+    if (node)
+        client->takeConsoleScreenshotOfNode(frame->frameID(), *node, message);
+    else
+        client->takeConsoleScreenshot(frame->frameID(), rect, message);
 }
 
 // A DOMRect is in the page's coordinates, that is the main frame's document coordinates, from any frame.
 // Without frames of other processes, the main frame is the frame's local root, which paints the snapshot.
-// Otherwise the client takes viewport and DOMRect screenshots.
-// FIXME: <https://webkit.org/b/332050> For a node that contains frames of other processes, those frames still stay blank.
+// Otherwise the client takes it, and also takes the snapshot of a node with frames of other processes inside it.
 void FrameConsoleClient::screenshot(JSC::JSGlobalObject* lexicalGlobalObject, Ref<ScriptArguments>&& arguments)
 {
     JSC::VM& vm = lexicalGlobalObject->vm();
@@ -443,6 +503,7 @@ void FrameConsoleClient::screenshot(JSC::JSGlobalObject* lexicalGlobalObject, Re
         canTakeScreenshotInClient = shouldTakeScreenshotInClient(protect(m_frame));
     bool takesScreenshotInClient = false;
     std::optional<IntRect> clientScreenshotRect;
+    RefPtr<Node> clientScreenshotNode;
 
     if (arguments->argumentCount()) {
         auto possibleTarget = arguments->argumentAt(0);
@@ -489,7 +550,12 @@ void FrameConsoleClient::screenshot(JSC::JSGlobalObject* lexicalGlobalObject, Re
                     }
                 }
 
-                if (dataURL.isEmpty()) {
+                if (dataURL.isEmpty() && !snapshot && canTakeScreenshotInClient && containsFramesInOtherProcesses(*node)) {
+                    if (canSnapshotNodeInClient(*node)) {
+                        takesScreenshotInClient = true;
+                        clientScreenshotNode = node;
+                    }
+                } else if (dataURL.isEmpty()) {
                     if (!snapshot) {
                         if (RefPtr nodeFrame = node->document().frame()) {
                             Ref rootFrame = nodeFrame->rootFrame();
@@ -572,7 +638,7 @@ void FrameConsoleClient::screenshot(JSC::JSGlobalObject* lexicalGlobalObject, Re
     auto message = makeUnique<Inspector::ConsoleMessage>(MessageSource::ConsoleAPI, MessageType::Image, MessageLevel::Log, dataURL, ScriptArguments::create(lexicalGlobalObject, WTF::move(adjustedArguments)), lexicalGlobalObject, /* requestIdentifier */ 0, timestamp);
     if (takesScreenshotInClient) {
         // The client adds the image, as the message's text, and sends the message.
-        addScreenshotMessageForClientToSend(WTF::move(message), clientScreenshotRect);
+        addScreenshotMessageForClientToSend(WTF::move(message), clientScreenshotRect, clientScreenshotNode.get());
         return;
     }
     addMessage(WTF::move(message));

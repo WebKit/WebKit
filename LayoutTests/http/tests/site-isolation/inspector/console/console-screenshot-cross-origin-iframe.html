@@ -6,7 +6,7 @@
 body {
     margin: 0;
 }
-#container, #box, iframe {
+#container, #box, #shadowHost, iframe {
     position: absolute;
     border: none;
 }
@@ -25,6 +25,18 @@ body {
 }
 #frame {
     left: 50px;
+    top: 0;
+    width: 100px;
+    height: 100px;
+}
+#shadowHost {
+    left: 200px;
+    top: 0;
+    width: 100px;
+    height: 100px;
+}
+#slottedFrame {
+    left: 0;
     top: 0;
     width: 100px;
     height: 100px;
@@ -97,21 +109,31 @@ function test() {
 
     let mainFrameTarget = null;
     let frameTarget = null;
+    let slottedFrameTarget = null;
+    let nestedHostFrameTarget = null;
     let nestedFrameTarget = null;
     let viewportWidth = 0;
 
     suite.addTestCase({
         name: "SiteIsolation.Console.ScreenshotCrossOriginIFrame.Setup",
-        description: "Find the frame targets of the main frame, of the cross-origin iframe and of the same-site frame inside another cross-origin iframe.",
+        description: "Find the frame targets of the main frame, of the cross-origin iframes and of the same-site frame inside another cross-origin iframe.",
         async test() {
             mainFrameTarget = await waitForFrameTargetForURLContaining("console-screenshot-cross-origin-iframe.html");
             InspectorTest.assert(mainFrameTarget, "Should have a frame target for the main frame.");
             viewportWidth = await waitForExpressionInTarget(mainFrameTarget, `window.innerWidth`);
 
-            frameTarget = await waitForFrameTargetForURLContaining("localhost:8000/site-isolation/inspector/console/resources/console-screenshot-frame.html");
+            frameTarget = await waitForFrameTargetForURLContaining("console-screenshot-frame.html?primary");
             InspectorTest.assert(frameTarget, "Should have a frame target for the cross-origin iframe.");
             let hasTestNode = await waitForExpressionInTarget(frameTarget, `!!document.getElementById("testNode")`);
             InspectorTest.expectThat(hasTestNode, "The iframe should have rendered #testNode.");
+
+            slottedFrameTarget = await waitForFrameTargetForURLContaining("console-screenshot-frame.html?slotted");
+            InspectorTest.assert(slottedFrameTarget, "Should have a frame target for the slotted cross-origin iframe.");
+            hasTestNode = await waitForExpressionInTarget(slottedFrameTarget, `!!document.getElementById("testNode")`);
+            InspectorTest.expectThat(hasTestNode, "The slotted iframe should have rendered #testNode.");
+
+            nestedHostFrameTarget = await waitForFrameTargetForURLContaining("console-screenshot-nested-host-frame.html");
+            InspectorTest.assert(nestedHostFrameTarget, "Should have a frame target for the cross-origin iframe that contains the nested same-site frame.");
 
             nestedFrameTarget = await waitForFrameTargetForURLContaining("console-screenshot-frame.html?nested");
             InspectorTest.assert(nestedFrameTarget, "Should have a frame target for the nested same-site frame.");
@@ -178,8 +200,78 @@ function test() {
         },
     });
 
+    suite.addTestCase({
+        name: "SiteIsolation.Console.ScreenshotCrossOriginIFrame.MainFrame.NodeContainingCrossOriginIFrame",
+        description: "console.screenshot(node) of a node that contains a cross-origin iframe should capture the iframe too.",
+        async test() {
+            let message = await screenshotInFrame(mainFrameTarget, `console.screenshot(document.getElementById("container"))`);
+            if (!message)
+                return;
+            let [box, testNode, frame] = await colorsInImage(message.messageText, 150, [{x: 25, y: 25}, {x: 55, y: 5}, {x: 100, y: 50}]);
+            InspectorTest.expectEqual(box, "blue", "The image should contain the main frame's box.");
+            InspectorTest.expectEqual(testNode, "red", "The image should contain the cross-origin iframe's #testNode.");
+            InspectorTest.expectEqual(frame, "green", "The image should contain the cross-origin iframe's body.");
+        },
+    });
+
+    suite.addTestCase({
+        name: "SiteIsolation.Console.ScreenshotCrossOriginIFrame.MainFrame.NodeContainingCrossOriginIFrame.MutatedImmediately",
+        description: "console.screenshot(node) should capture the node synchronously before subsequent script mutations.",
+        async test() {
+            let message = await screenshotInFrame(mainFrameTarget, `(() => {
+                let container = document.getElementById("container");
+                let box = document.getElementById("box");
+                console.screenshot(container);
+                box.style.backgroundColor = "rgb(255, 255, 0)";
+            })()`);
+            await mainFrameTarget.RuntimeAgent.evaluate.invoke({expression: `document.getElementById("box").style.backgroundColor = ""`, objectGroup: "test", returnByValue: true});
+            if (!message)
+                return;
+            let [box, testNode, frame] = await colorsInImage(message.messageText, 150, [{x: 25, y: 25}, {x: 55, y: 5}, {x: 100, y: 50}]);
+            InspectorTest.expectEqual(box, "blue", "The image should contain the main frame's box before the mutation.");
+            InspectorTest.expectEqual(testNode, "red", "The image should contain the cross-origin iframe's #testNode.");
+            InspectorTest.expectEqual(frame, "green", "The image should contain the cross-origin iframe's body.");
+        },
+    });
+
+    suite.addTestCase({
+        name: "SiteIsolation.Console.ScreenshotCrossOriginIFrame.MainFrame.SlottedNodeContainingCrossOriginIFrame",
+        description: "console.screenshot(node) of a shadow DOM element slotting a cross-origin iframe should capture the iframe too.",
+        async test() {
+            let message = await screenshotInFrame(mainFrameTarget, `console.screenshot(document.getElementById("shadowHost").shadowRoot.getElementById("shadowWrapper"))`);
+            if (!message)
+                return;
+            let [testNode, body] = await colorsInImage(message.messageText, 100, [{x: 10, y: 10}, {x: 50, y: 50}]);
+            InspectorTest.expectEqual(testNode, "red", "The image should contain the slotted iframe's #testNode.");
+            InspectorTest.expectEqual(body, "green", "The image should contain the slotted iframe's body.");
+        },
+    });
+
+    suite.addTestCase({
+        name: "SiteIsolation.Console.ScreenshotCrossOriginIFrame.MainFrame.HiddenNodeContainingCrossOriginIFrame",
+        description: "console.screenshot(node) of a display:none node containing a cross-origin iframe should report an error.",
+        async test() {
+            let message = await evaluateScreenshot(mainFrameTarget, `console.screenshot(document.getElementById("hiddenContainer"))`);
+            InspectorTest.expectEqual(message.level, WI.ConsoleMessage.MessageLevel.Error, "The message should be an error.");
+            InspectorTest.expectEqual(message.messageText, "Could not capture screenshot", "The error text should match.");
+        },
+    });
+
     addScreenshotTestCases("SiteIsolation.Console.ScreenshotCrossOriginIFrame", "a cross-origin iframe", () => frameTarget);
     addNodeTestCase("SiteIsolation.Console.ScreenshotCrossOriginIFrame", "a cross-origin iframe", () => frameTarget);
+
+    suite.addTestCase({
+        name: "SiteIsolation.Console.ScreenshotCrossOriginIFrame.NodeContainingSameSiteFrame",
+        description: "console.screenshot(node) in a cross-origin iframe of its iframe element should capture the frame of the main frame's process inside it.",
+        async test() {
+            let message = await screenshotInFrame(nestedHostFrameTarget, `console.screenshot(document.querySelector("iframe"))`);
+            if (!message)
+                return;
+            let [testNode, body] = await colorsInImage(message.messageText, 100, [{x: 10, y: 10}, {x: 50, y: 50}]);
+            InspectorTest.expectEqual(testNode, "red", "The image should contain the nested same-site frame's #testNode.");
+            InspectorTest.expectEqual(body, "green", "The image should contain the nested same-site frame's body.");
+        },
+    });
 
     // The frame is in the main frame's process, but the cross-origin iframe between them is not.
     addScreenshotTestCases("SiteIsolation.Console.ScreenshotCrossOriginIFrame.NestedSameSiteFrame", "a same-site frame inside a cross-origin iframe", () => nestedFrameTarget);
@@ -194,7 +286,14 @@ window.addEventListener("load", runTest);
 <body>
 <div id="container">
 <div id="box"></div>
-<iframe id="frame" src="http://localhost:8000/site-isolation/inspector/console/resources/console-screenshot-frame.html"></iframe>
+<iframe id="frame" src="http://localhost:8000/site-isolation/inspector/console/resources/console-screenshot-frame.html?primary"></iframe>
+</div>
+<div id="shadowHost">
+<template shadowrootmode="open"><div id="shadowWrapper" style="width: 100px; height: 100px;"><slot></slot></div></template>
+<iframe id="slottedFrame" src="http://localhost:8000/site-isolation/inspector/console/resources/console-screenshot-frame.html?slotted"></iframe>
+</div>
+<div id="hiddenContainer" style="display: none;">
+<iframe src="http://localhost:8000/site-isolation/inspector/console/resources/console-screenshot-frame.html?hidden"></iframe>
 </div>
 <iframe id="nestedHostFrame" src="http://localhost:8000/site-isolation/inspector/console/resources/console-screenshot-nested-host-frame.html"></iframe>
 </body>
