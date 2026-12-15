@@ -609,7 +609,7 @@ void RenderThemeIOS::paintMenuListButtonDecorations(const RenderBox& box, const 
     Path glyphPath;
     FloatSize glyphSize;
 
-    if (box.isRenderMenuList() && downcast<HTMLSelectElement>(box.element())->multiple()) {
+    if (CheckedPtr menuList = dynamicDowncast<RenderMenuList>(box); menuList && menuList->isMultiple()) {
         constexpr int length = 18;
         constexpr int count = 3;
         constexpr int padding = 12;

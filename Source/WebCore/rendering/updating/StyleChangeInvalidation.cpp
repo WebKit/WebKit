@@ -720,7 +720,7 @@ void StyleChangeInvalidation::updateMenuListOptionsWidth(const Style::ComputedSt
     CheckedPtr menuList = dynamicDowncast<RenderMenuList>(m_renderer);
     if (!menuList)
         return;
-    if (oldStyle && oldStyle->fontCascadeEqual(protect(menuList->style())))
+    if (oldStyle && oldStyle->fontCascadeEqual(protect(menuList->style())) && oldStyle->textTransform() == menuList->style().textTransform())
         return;
     menuList->updateOptionsWidth();
     menuList->setOptionsChanged(false);

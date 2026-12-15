@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<script src="../../resources/testharness.js"></script>
+<script src="../../resources/testharnessreport.js"></script>
+<style>
+body { margin: 0; }
+select { font: 16px sans-serif; }
+</style>
+<select id="select"><option id="option">a</option></select>
+<select id="transformed"><option>aaaaaaaaaaaaaaaaaaaa</option></select>
+<select id="with-button"><button id="button"><span id="button-text">b</span><selectedcontent></selectedcontent></button><option>c</option></select>
+<select id="multiple" multiple size="1"><option>d</option></select>
+<select id="toggled" size="1"><option>e</option></select>
+<select id="toggled-reference" multiple size="1"><option>e</option></select>
+<script>
+function widthAfter(element, mutate)
+{
+    const before = element.offsetWidth;
+    mutate();
+    return [before, element.offsetWidth];
+}
+
+test(() => {
+    const select = document.getElementById("select");
+    const option = document.getElementById("option");
+    const [before, after] = widthAfter(select, () => option.textContent = "aaaaaaaaaaaaaaaaaaaa");
+    assert_greater_than(after, before);
+    option.textContent = "a";
+    assert_equals(select.offsetWidth, before);
+}, "option text change updates the width");
+
+test(() => {
+    const select = document.getElementById("transformed");
+    const [before, after] = widthAfter(select, () => select.style.textTransform = "uppercase");
+    assert_greater_than(after, before);
+    select.style.textTransform = "";
+    assert_equals(select.offsetWidth, before);
+}, "text-transform change updates the width");
+
+test(() => {
+    const select = document.getElementById("with-button");
+    const text = document.getElementById("button-text");
+    const [before, after] = widthAfter(select, () => text.textContent = "bbbbbbbbbbbbbbbbbbbb");
+    assert_greater_than(after, before);
+    text.textContent = "b";
+    assert_equals(select.offsetWidth, before);
+}, "button text change updates the width");
+
+test(() => {
+    const select = document.getElementById("multiple");
+    const [before, after] = widthAfter(select, () => {
+        for (let i = 0; i < 20; ++i)
+            select.append(new Option("d"));
+    });
+    assert_greater_than_equal(after, before);
+}, "adding options to a multiple select doesn't shrink the width");
+
+test(() => {
+    const select = document.getElementById("toggled");
+    const reference = document.getElementById("toggled-reference");
+    const [before, after] = widthAfter(select, () => select.multiple = true);
+    assert_equals(after, reference.offsetWidth);
+    select.multiple = false;
+    assert_equals(select.offsetWidth, before);
+}, "toggling multiple updates the width");
+</script>

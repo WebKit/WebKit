@@ -35,6 +35,7 @@ class RenderElement;
 class HTMLSelectElement;
 class RenderImage;
 class RenderListBox;
+class RenderMenuList;
 class RenderMathMLFraction;
 class RenderMathMLMenclose;
 class RenderMathMLPadded;
@@ -59,11 +60,13 @@ public:
 #if ASSERT_ENABLED
     // Whether the list box state matches the <select>, unless an update is pending.
     static bool listBoxSelectStateIsCurrent(const RenderListBox&);
+    static bool menuListSelectStateIsCurrent(const RenderMenuList&);
 #endif
 
 private:
     static void updateTextArea(const Element&, RenderTextControlMultiLine&);
     static void updateListBox(const Element&, RenderListBox&);
+    static void updateMenuList(const Element&, RenderMenuList&);
 #if ENABLE(MATHML)
     static void updateMathMLSpace(const Element&, RenderMathMLSpace&);
     static void updateMathMLPadded(const Element&, RenderMathMLPadded&);

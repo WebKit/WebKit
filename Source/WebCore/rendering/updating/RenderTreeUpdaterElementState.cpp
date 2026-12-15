@@ -38,12 +38,16 @@
 #include "HTMLOptionElement.h"
 #include "HTMLProgressElement.h"
 #include "HTMLSelectElement.h"
+#include "HTMLSelectedContentElement.h"
 #include "HTMLTableCellElement.h"
 #include "HTMLTableColElement.h"
 #include "HTMLTextAreaElement.h"
 #include "ImageMap.h"
+#include "LocalizedStrings.h"
+#include "NodeTraversal.h"
 #include "RenderImage.h"
 #include "RenderListBox.h"
+#include "RenderMenuList.h"
 #include "RenderMeter.h"
 #include "RenderObjectDocument.h"
 #include "RenderProgress.h"
@@ -98,6 +102,10 @@ void RenderTreeUpdater::ElementState::update(const Element& element, RenderEleme
     }
     if (CheckedPtr listBox = dynamicDowncast<RenderListBox>(renderer)) {
         updateListBox(element, *listBox);
+        return;
+    }
+    if (CheckedPtr menuList = dynamicDowncast<RenderMenuList>(renderer)) {
+        updateMenuList(element, *menuList);
         return;
     }
 #if ENABLE(MATHML)
@@ -211,12 +219,72 @@ void RenderTreeUpdater::ElementState::updateListBox(const Element& element, Rend
     listBox.setSelectState(listBoxSelectState(downcast<HTMLSelectElement>(element)));
 }
 
+static bool hasSelectedContent(const ContainerNode& button)
+{
+    for (RefPtr node = button.firstChild(); node; node = NodeTraversal::next(*node, &button)) {
+        if (is<HTMLSelectedContentElement>(*node))
+            return true;
+    }
+    return false;
+}
+
+static RenderMenuList::SelectState menuListSelectState(const HTMLSelectElement& select)
+{
+    RenderMenuList::SelectState state;
+    state.isMultiple = select.multiple();
+
+    // A button shows the label of the selected option in place of its selectedcontent elements.
+    RefPtr button = select.buttonElement();
+    bool appendsOptionLabels = !button || hasSelectedContent(*button);
+    if (button)
+        state.labels.append(select.buttonLabelText(""_s));
+    if (appendsOptionLabels) {
+        for (auto& item : select.listItems()) {
+            RefPtr option = dynamicDowncast<HTMLOptionElement>(item);
+            if (!option)
+                continue;
+            auto label = option->textIndentedToRespectGroupLabel();
+            state.labels.append(button ? select.buttonLabelText(label) : WTF::move(label));
+        }
+    }
+
+    // https://html.spec.whatwg.org/#width-of-the-select's-labels
+    if (state.isMultiple) {
+        // A button shows the count in place of its selectedcontent elements, see HTMLSelectElement::buttonText().
+        bool countReplacesSelectedContent = select.buttonElement() && select.updatesSelectedContent();
+        auto countLabel = [&](unsigned count) {
+            auto label = htmlSelectMultipleItems(count);
+            if (countReplacesSelectedContent)
+                return select.buttonLabelText(label);
+            return label;
+        };
+        state.labelWithoutOptions = countLabel(0);
+        // One selected option shows its own label, and with proportional digits any other count can be the widest.
+        unsigned optionCount = select.length();
+        for (unsigned count = 2; count <= optionCount; ++count)
+            state.labels.append(countLabel(count));
+    }
+    return state;
+}
+
+void RenderTreeUpdater::ElementState::updateMenuList(const Element& element, RenderMenuList& menuList)
+{
+    menuList.setSelectState(menuListSelectState(downcast<HTMLSelectElement>(element)));
+}
+
 #if ASSERT_ENABLED
 bool RenderTreeUpdater::ElementState::listBoxSelectStateIsCurrent(const RenderListBox& listBox)
 {
     if (listBox.document().needsStyleRecalc())
         return true;
     return listBox.selectState() == listBoxSelectState(listBox.selectElement());
+}
+
+bool RenderTreeUpdater::ElementState::menuListSelectStateIsCurrent(const RenderMenuList& menuList)
+{
+    if (menuList.document().needsStyleRecalc())
+        return true;
+    return menuList.m_selectState == menuListSelectState(menuList.selectElement());
 }
 #endif
 

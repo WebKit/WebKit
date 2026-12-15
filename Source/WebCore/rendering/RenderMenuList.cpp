@@ -26,17 +26,12 @@
 #include "RenderMenuList.h"
 
 #include "CSSFontSelector.h"
-#include "ColorBlending.h"
 #include "DocumentInlines.h"
 #include "DocumentPage.h"
 #include "ElementInlines.h"
-#include "HTMLOptionElement.h"
 #include "HTMLSelectElement.h"
-#include "HTMLSelectedContentElement.h"
 #include "LayoutIntegrationLineLayout.h"
-#include "LocalizedStrings.h"
 #include "NodeRenderStyle.h"
-#include "NodeTraversal.h"
 #include "PlatformRenderTheme.h"
 #include "RenderBoxInlines.h"
 #include "RenderBoxModelObjectInlines.h"
@@ -45,6 +40,7 @@
 #include "RenderObjectInlines.h"
 #include "RenderText.h"
 #include "RenderTheme.h"
+#include "RenderTreeUpdaterElementState.h"
 #include "StyleComputedStyle+SettersInlines.h"
 #include "TextRun.h"
 #include <math.h>
@@ -69,66 +65,41 @@ NODELETE HTMLSelectElement& RenderMenuList::selectElement() const
     return downcast<HTMLSelectElement>(nodeForNonAnonymous());
 }
 
-static bool hasSelectedContent(ContainerNode& button)
+void RenderMenuList::setSelectState(SelectState&& state)
 {
-    for (Node* node = button.firstChild(); node; node = NodeTraversal::next(*node, &button)) {
-        if (is<HTMLSelectedContentElement>(*node))
-            return true;
-    }
-    return false;
+    if (m_selectState == state)
+        return;
+    m_selectState = WTF::move(state);
+    m_needsOptionsWidthUpdate = true;
+    // Before the menu list is attached, HTMLFormControlElement::didAttachRenderers() calls updateFromElement().
+    if (!parent())
+        return;
+    updateOptionsWidth();
+    m_needsOptionsWidthUpdate = false;
 }
+
+#if ASSERT_ENABLED
+bool RenderMenuList::selectStateIsCurrent() const
+{
+    return RenderTreeUpdater::ElementState::menuListSelectStateIsCurrent(*this);
+}
+#endif
 
 void RenderMenuList::updateOptionsWidth()
 {
-    float maxOptionWidth = 0;
-    float widthWithoutOptions = 0;
-    Ref select = selectElement();
-
     CheckedRef style = this->style();
-    auto measure = [&](const String& text) {
-        auto transformed = applyTextTransform(style, text);
+    auto labelWidth = [&](const String& label) -> float {
+        auto transformed = applyTextTransform(style, label);
         if (transformed.isEmpty())
-            return;
-        auto& font = style->fontCascade();
+            return 0;
         auto run = RenderBlock::constructTextRun(transformed, style);
-        maxOptionWidth = std::max(maxOptionWidth, font.width(run));
+        return style->fontCascade().width(run);
     };
 
-    if (RefPtr button = select->buttonElement()) {
-        measure(select->buttonLabelText(""_s));
-        if (hasSelectedContent(*button)) {
-            for (auto& item : select->listItems()) {
-                if (RefPtr option = dynamicDowncast<HTMLOptionElement>(item.get()))
-                    measure(select->buttonLabelText(option->textIndentedToRespectGroupLabel()));
-            }
-        }
-    } else {
-        for (auto& item : select->listItems()) {
-            if (RefPtr option = dynamicDowncast<HTMLOptionElement>(item.get()))
-                measure(option->textIndentedToRespectGroupLabel());
-        }
-    }
-
-    // https://html.spec.whatwg.org/#width-of-the-select's-labels
-    if (select->multiple()) {
-        auto& font = style->fontCascade();
-        // A button shows the count in place of its selectedcontent elements, see HTMLSelectElement::buttonText().
-        bool countReplacesSelectedContent = select->buttonElement() && select->updatesSelectedContent();
-        auto countTextWidth = [&](unsigned count) {
-            auto text = htmlSelectMultipleItems(count);
-            if (countReplacesSelectedContent)
-                text = select->buttonLabelText(text);
-            auto transformed = applyTextTransform(style, text);
-            auto run = RenderBlock::constructTextRun(transformed, style);
-            return font.width(run);
-        };
-        widthWithoutOptions = countTextWidth(0);
-        maxOptionWidth = std::max(maxOptionWidth, widthWithoutOptions);
-        // One selected option shows its own label, and with proportional digits any other count can be the widest.
-        unsigned optionCount = select->length();
-        for (unsigned count = 2; count <= optionCount; ++count)
-            maxOptionWidth = std::max(maxOptionWidth, countTextWidth(count));
-    }
+    float widthWithoutOptions = m_selectState.labelWithoutOptions.isNull() ? 0 : labelWidth(m_selectState.labelWithoutOptions);
+    float maxOptionWidth = widthWithoutOptions;
+    for (auto& label : borrow(m_selectState.labels))
+        maxOptionWidth = std::max(maxOptionWidth, labelWidth(label));
 
     int width = static_cast<int>(ceilf(maxOptionWidth));
     int roundedWidthWithoutOptions = static_cast<int>(ceilf(widthWithoutOptions));
@@ -181,6 +152,8 @@ LayoutRect RenderMenuList::controlClipRect(const LayoutPoint& additionalOffset) 
 
 std::pair<LayoutUnit, LayoutUnit> RenderMenuList::computeIntrinsicLogicalWidths() const
 {
+    ASSERT(selectStateIsCurrent());
+
     if (style().fieldSizing() == FieldSizing::Content)
         return RenderFlexibleBox::computeIntrinsicLogicalWidths();
 
@@ -230,39 +203,6 @@ std::pair<LayoutUnit, LayoutUnit> RenderMenuList::computeIntrinsicLogicalWidthCo
     return { minContentLogicalWidth, maxContentLogicalWidth };
 }
 
-
-void RenderMenuList::getItemBackgroundColor(unsigned listIndex, Color& itemBackgroundColor, bool& itemHasCustomBackgroundColor) const
-{
-    Ref select = selectElement();
-    const auto& listItems = select->listItems();
-    if (listIndex >= listItems.size()) {
-        itemBackgroundColor = protect(style())->visitedDependentUsedBackgroundColorApplyingColorFilter();
-        itemHasCustomBackgroundColor = false;
-        return;
-    }
-    RefPtr element = listItems[listIndex].get();
-
-    Color backgroundColor;
-    if (CheckedPtr style = element->computedStyleForEditability())
-        backgroundColor = style->visitedDependentUsedBackgroundColorApplyingColorFilter();
-
-    itemHasCustomBackgroundColor = backgroundColor.isValid() && backgroundColor.isVisible();
-    // If the item has an opaque background color, return that.
-    if (backgroundColor.isOpaque()) {
-        itemBackgroundColor = backgroundColor;
-        return;
-    }
-
-    // Otherwise, the item's background is overlayed on top of the menu background.
-    backgroundColor = blendSourceOver(protect(style())->visitedDependentUsedBackgroundColorApplyingColorFilter(), backgroundColor);
-    if (backgroundColor.isOpaque()) {
-        itemBackgroundColor = backgroundColor;
-        return;
-    }
-
-    // If the menu background is not opaque, then add an opaque white background behind.
-    itemBackgroundColor = blendSourceOver(Color::white, backgroundColor);
-}
 
 #if PLATFORM(WIN)
 const int endOfLinePadding = 2;

@@ -3444,7 +3444,8 @@ bool RenderThemeCocoa::paintMenuListButtonDecorationsForVectorBasedControls(cons
     FloatSize glyphSize;
 
 #if PLATFORM(IOS_FAMILY)
-    bool paintsEllipsis = box.isRenderMenuList() && downcast<HTMLSelectElement>(element)->multiple();
+    CheckedPtr menuList = dynamicDowncast<RenderMenuList>(box);
+    bool paintsEllipsis = menuList && menuList->isMultiple();
 #else
     bool paintsEllipsis = false;
 #endif

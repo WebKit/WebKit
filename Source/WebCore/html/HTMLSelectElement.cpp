@@ -31,6 +31,7 @@
 #include "AXObjectCache.h"
 #include "Chrome.h"
 #include "ChromeClient.h"
+#include "ColorBlending.h"
 #include "CommonAtomStrings.h"
 #include "ContainerNodeInlines.h"
 #include "CSSFontSelector.h"
@@ -327,10 +328,6 @@ void HTMLSelectElement::closePickerIfNoLongerBaseAppearance()
 
 void HTMLSelectElement::didRecalcStyle(OptionSet<Style::Change> styleChange)
 {
-    // Recompute the width of a menu list, the style change may have included a change in zoom level. A list box does
-    // it when its font changes.
-    if (CheckedPtr renderMenuList = dynamicDowncast<RenderMenuList>(renderer()))
-        renderMenuList->setOptionsChanged(true);
     updatePopupIfVisible();
 
     // When the select's style changes, invalidate the fallback button's style since it depends on
@@ -720,6 +717,8 @@ void HTMLSelectElement::setSizeAndMultiple(unsigned size, bool multiple)
         m_size = size;
         m_multiple = multiple;
     }
+    // A menu list shows the number of selected options of a multiple select.
+    invalidateRendererState();
     updateValidity();
     if (pickerIsShowing && supportsPicker && !willSupportPicker)
         queuePickerClose(PickerCloseReason::PickerSupport);
@@ -1576,9 +1575,8 @@ void HTMLSelectElement::scrollToSelection()
 
 void HTMLSelectElement::setOptionsChangedOnRenderer()
 {
-    if (CheckedPtr renderMenuList = dynamicDowncast<RenderMenuList>(renderer()))
-        renderMenuList->setOptionsChanged(true);
-    invalidateListBoxRendererState();
+    // RenderTreeUpdater transfers the list items to a list box and their labels to a menu list.
+    invalidateRendererState();
     updatePopupIfVisible();
 }
 
@@ -3043,14 +3041,26 @@ PopupMenuStyle HTMLSelectElement::itemStyle(unsigned listIndex) const
         listIndex = 0;
     RefPtr element = listItems[listIndex].get();
 
-    Color itemBackgroundColor;
-    bool itemHasCustomBackgroundColor = false;
-    if (CheckedPtr menuList = dynamicDowncast<RenderMenuList>(renderer()))
-        menuList->getItemBackgroundColor(listIndex, itemBackgroundColor, itemHasCustomBackgroundColor);
-
     CheckedPtr style = element->computedStyleForEditability();
     if (!style)
         return menuStyle();
+
+    Color itemBackgroundColor;
+    bool itemHasCustomBackgroundColor = false;
+    if (CheckedPtr menuList = dynamicDowncast<RenderMenuList>(renderer())) {
+        auto backgroundColor = style->visitedDependentUsedBackgroundColorApplyingColorFilter();
+        itemHasCustomBackgroundColor = backgroundColor.isValid() && backgroundColor.isVisible();
+        itemBackgroundColor = [&] {
+            if (backgroundColor.isOpaque())
+                return backgroundColor;
+            // Otherwise, the item's background is overlayed on top of the menu background.
+            auto overlaidColor = blendSourceOver(protect(menuList->style())->visitedDependentUsedBackgroundColorApplyingColorFilter(), backgroundColor);
+            if (overlaidColor.isOpaque())
+                return overlaidColor;
+            // If the menu background is not opaque, then add an opaque white background behind.
+            return blendSourceOver(Color::white, overlaidColor);
+        }();
+    }
 
     return PopupMenuStyle(
         style->visitedDependentColorApplyingColorFilter(),

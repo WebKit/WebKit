@@ -33,8 +33,20 @@ class HTMLSelectElement;
 class RenderMenuList final : public RenderFlexibleBox {
     WTF_MAKE_TZONE_ALLOCATED(RenderMenuList);
     WTF_OVERRIDE_DELETE_FOR_CHECKED_PTR(RenderMenuList);
+    friend class RenderTreeUpdater;
     friend class StyleChangeInvalidation;
 public:
+    // The state of the <select> that the menu list shows. RenderTreeUpdater transfers it.
+    struct SelectState {
+        // The labels the button can show, which determine its width.
+        Vector<String> labels;
+        // The label of a multiple select without a selection, which size containment uses.
+        String labelWithoutOptions;
+        bool isMultiple { false };
+
+        bool operator==(const SelectState&) const = default;
+    };
+
     RenderMenuList(HTMLSelectElement&, UniqueRef<Style::ComputedStyle>&&);
     virtual ~RenderMenuList();
 
@@ -47,9 +59,15 @@ public:
     void decrementCheckedPtrCount() const { RenderFlexibleBox::decrementCheckedPtrCount(); }
     void setDidBeginCheckedPtrDeletion() { RenderFlexibleBox::setDidBeginCheckedPtrDeletion(); }
 
-    void setOptionsChanged(bool changed) { m_needsOptionsWidthUpdate = changed; }
-
-    void getItemBackgroundColor(unsigned listIndex, Color&, bool& itemHasCustomBackgroundColor) const;
+    bool isMultiple() const
+    {
+        ASSERT(selectStateIsCurrent());
+        return m_selectState.isMultiple;
+    }
+#if ASSERT_ENABLED
+    // Whether the state matches the <select>, unless an update is pending.
+    bool selectStateIsCurrent() const;
+#endif
 
 #if PLATFORM(WIN)
     LayoutUnit clientPaddingLeft() const;
@@ -75,10 +93,13 @@ private:
 
     std::optional<LayoutUnit> firstLineBaseline() const override { return RenderBlock::firstLineBaseline(); }
 
+    void setSelectState(SelectState&&);
+    void setOptionsChanged(bool changed) { m_needsOptionsWidthUpdate = changed; }
     void updateOptionsWidth();
 
     bool isFlexibleBoxImpl() const override { return true; }
 
+    SelectState m_selectState;
     bool m_needsOptionsWidthUpdate;
     int m_optionsWidth;
     int m_widthWithoutOptions { 0 };

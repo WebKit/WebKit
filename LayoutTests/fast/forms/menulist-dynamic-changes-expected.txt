@@ -1,0 +1,8 @@
+
+
+PASS option text change updates the width
+PASS text-transform change updates the width
+PASS button text change updates the width
+PASS adding options to a multiple select doesn't shrink the width
+PASS toggling multiple updates the width
+
