@@ -1238,7 +1238,6 @@ webkit.org/b/333080 [ arm64 ] imported/w3c/web-platform-tests/custom-elements/ps
 webkit.org/b/334134 [ arm64 ] fast/scrolling/scroll-anchoring/heuristic-disabled-above-threshold.html [ Failure Pass ]
 webkit.org/b/334139 [ arm64 ] imported/w3c/web-platform-tests/custom-elements/perform-microtask-checkpoint-before-construction.html [ Failure Pass Timeout ]
 
-imported/w3c/web-platform-tests/css/css-borders/border-radius-clip-002.htm [ ImageOnlyFailure ]
 imported/w3c/web-platform-tests/css/css-borders/border-shape-absolute-coords-shape.tentative.html [ ImageOnlyFailure ]
 imported/w3c/web-platform-tests/css/css-contain/content-visibility/content-visibility-anchor-positioning-006.html [ Failure Pass ]
 imported/w3c/web-platform-tests/screen-orientation/orientation-reading.html [ Crash Pass ]

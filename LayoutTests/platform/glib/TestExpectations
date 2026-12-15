@@ -443,6 +443,9 @@ imported/w3c/web-platform-tests/css/css-transforms/transforms-skewY.html [ Pass 
 imported/w3c/web-platform-tests/css/css-view-transitions/massive-element-right-of-viewport-partially-onscreen-new.html [ Pass ]
 imported/w3c/web-platform-tests/css/selectors/selectors-4/lang-020.html [ Pass ]
 imported/w3c/web-platform-tests/css/css-overflow/text-overflow-028.html [ Pass ]
+imported/w3c/web-platform-tests/css/css-overflow/line-clamp/line-clamp-form-button-001.tentative.html [ Pass ]
+imported/w3c/web-platform-tests/css/css-transforms/backface-visibility-hidden-background-blend-mode.html [ Pass ]
+imported/w3c/web-platform-tests/css/css-typed-om/background-image-gradient.html [ Pass ]
 
 # css-values passing for us.
 imported/w3c/web-platform-tests/css/css-values/ch-unit-003.html [ Pass ]
@@ -3394,6 +3397,10 @@ ipc/restrictedendpoints/allow-access-testOnlyIPC.html [ Skip ]
 
 # ENABLE_WEBGPU is off for the GLIB ports.
 ipc/webgpu-write-texture-unaligned-offset-marks-slice-cleared.html [ Skip ]
+http/tests/ipc/null-port-on-sharedmemoryhandle-creation.html [ Skip ]
+ipc/restrictedendpoints/allow-access-webGPU.html [ Skip ]
+ipc/webgpu-command-encoder-cross-thread-destruction-race.html [ Skip ]
+ipc/webgpu-instance-cross-thread-destruction-race.html [ Skip ]
 
 ### FAILING TESTS
 
@@ -5369,7 +5376,6 @@ webkit.org/b/334137 webrtc/disable-encryption.html [ Pass Timeout ]
 webkit.org/b/334136 webrtc/h264-high.html [ Skip ]
 webkit.org/b/334136 webrtc/h264-baseline.html [ Skip ]
 
-http/tests/inspector/animation/tracking-iframes.html [ Failure ]
 [ Debug ] http/tests/ipc/provisional-page-forged-provisional-url-message-check.html [ Failure ]
 mathml/presentation/fraction-scripts-underover-dynamic-attributes.html [ Failure ]
 [ Debug ] inspector/formatting/source-map-html-5.html [ Pass Timeout ]
