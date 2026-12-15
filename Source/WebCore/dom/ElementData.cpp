@@ -135,8 +135,10 @@ UniqueElementData::UniqueElementData(const UniqueElementData& other)
 {
     if (other.m_inlineStyle)
         m_inlineStyle = protect(other.m_inlineStyle)->immutableCopyIfNeeded();
+    // Rebuild the presentational hint style instead of copying it. A copied style would become mutable when the copy's
+    // attributes are notified as changed, which stops it from being shared and fully cached.
     if (other.m_presentationalHintStyle)
-        m_presentationalHintStyle = protect(other.m_presentationalHintStyle)->immutableCopyIfNeeded();
+        setPresentationalHintStyleIsDirty(true);
 }
 
 UniqueElementData::UniqueElementData(const ShareableElementData& other)
