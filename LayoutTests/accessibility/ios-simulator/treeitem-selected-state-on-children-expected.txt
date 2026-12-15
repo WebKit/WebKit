@@ -1,0 +1,20 @@
+This test ensures that the selected state of a treeitem is exposed on its non-control children, but not on the children of its child treeitems.
+
+PASS: selectedText.isSelected === true
+PASS: accessibilityController.accessibleElementById('unselected-item').childAtIndex(0).isSelected === false
+PASS: accessibilityController.accessibleElementById('selected-parent').childAtIndex(0).isSelected === true
+PASS: accessibilityController.accessibleElementById('selected-child').childAtIndex(0).isSelected === true
+PASS: accessibilityController.accessibleElementById('unselected-child').childAtIndex(0).isSelected === false
+PASS: accessibilityController.accessibleElementById('checkbox').isSelected === false
+PASS: selectedText.isSelected === false
+PASS: accessibilityController.accessibleElementById('unselected-item').childAtIndex(0).isSelected === true
+
+PASS successfullyParsed is true
+
+TEST COMPLETE
+Selected item
+Unselected item
+Selected parent
+Selected child
+Unselected child
+ Item with control

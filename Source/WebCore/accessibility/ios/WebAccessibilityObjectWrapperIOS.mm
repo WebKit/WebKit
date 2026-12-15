@@ -966,6 +966,8 @@ static AccessibilityObjectWrapper *ancestorWithRole(const AXCoreObject& descenda
 
     if (backingObject->isSelected())
         traits |= [self _axSelectedTrait];
+    else if (RefPtr treeItem = [self treeItemParentForObject:backingObject.get()]; treeItem && !backingObject->isControl() && treeItem->isSelected())
+        traits |= [self _axSelectedTrait];
 
     if (!backingObject->isEnabled())
         traits |= [self _axNotEnabledTrait];

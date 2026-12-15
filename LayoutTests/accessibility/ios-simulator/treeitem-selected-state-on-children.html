@@ -1,0 +1,47 @@
+<!DOCTYPE HTML PUBLIC "-//IETF//DTD HTML//EN">
+<html>
+<head>
+<script src="../../resources/accessibility-helper.js"></script>
+<script src="../../resources/js-test.js"></script>
+</head>
+<body>
+
+<ul role="tree" aria-label="Files" aria-multiselectable="true">
+<li id="selected-item" role="treeitem" aria-selected="true" tabindex="0">Selected item</li>
+<li id="unselected-item" role="treeitem" aria-selected="false" tabindex="-1">Unselected item</li>
+<li id="selected-parent" role="treeitem" aria-expanded="true" aria-selected="true" tabindex="-1">Selected parent
+    <ul role="group">
+        <li id="selected-child" role="treeitem" aria-selected="true" tabindex="-1">Selected child</li>
+        <li id="unselected-child" role="treeitem" aria-selected="false" tabindex="-1">Unselected child</li>
+    </ul>
+</li>
+<li role="treeitem" aria-selected="true" tabindex="-1"><input id="checkbox" type="checkbox" aria-label="Include"> Item with control</li>
+</ul>
+
+<script>
+var output = "This test ensures that the selected state of a treeitem is exposed on its non-control children, but not on the children of its child treeitems.\n\n";
+
+if (window.accessibilityController) {
+    window.jsTestIsAsync = true;
+
+    var selectedText = accessibilityController.accessibleElementById("selected-item").childAtIndex(0);
+    output += expect("selectedText.isSelected", "true");
+    output += expect("accessibilityController.accessibleElementById('unselected-item').childAtIndex(0).isSelected", "false");
+    output += expect("accessibilityController.accessibleElementById('selected-parent').childAtIndex(0).isSelected", "true");
+    output += expect("accessibilityController.accessibleElementById('selected-child').childAtIndex(0).isSelected", "true");
+    output += expect("accessibilityController.accessibleElementById('unselected-child').childAtIndex(0).isSelected", "false");
+    output += expect("accessibilityController.accessibleElementById('checkbox').isSelected", "false");
+
+    document.getElementById("selected-item").setAttribute("aria-selected", "false");
+    document.getElementById("unselected-item").setAttribute("aria-selected", "true");
+    setTimeout(async function() {
+        output += await expectAsync("selectedText.isSelected", "false");
+        output += await expectAsync("accessibilityController.accessibleElementById('unselected-item').childAtIndex(0).isSelected", "true");
+
+        debug(output);
+        finishJSTest();
+    }, 0);
+}
+</script>
+</body>
+</html>
