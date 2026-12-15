@@ -1,0 +1,131 @@
+<!DOCTYPE html>
+<html>
+<head>
+<script src="/js-test-resources/js-test.js"></script>
+</head>
+<body>
+<script>
+description("Test that resetting a composited OffscreenCanvas does not leak a stale tainted placeholder buffer.");
+window.jsTestIsAsync = true;
+
+function nextAnimationFrame() {
+    return new Promise(resolve => requestAnimationFrame(resolve));
+}
+
+async function decodeDataURLPixel(dataURL, x, y) {
+    const img = new Image();
+    img.src = dataURL;
+    await img.decode();
+    const reader = document.createElement("canvas");
+    reader.width = img.width;
+    reader.height = img.height;
+    const readerCtx = reader.getContext("2d");
+    readerCtx.drawImage(img, 0, 0);
+    return Array.from(readerCtx.getImageData(x, y, 1, 1).data);
+}
+
+async function waitUntilTainted(canvas) {
+    for (let attempt = 0; attempt < 120; ++attempt) {
+        try {
+            canvas.toDataURL();
+        } catch (e) {
+            if (e.name === "SecurityError")
+                return true;
+        }
+        await nextAnimationFrame();
+    }
+    return false;
+}
+
+async function prepareTaintedThenResetCompositedPlaceholder(crossOriginImage, warmNativeImageCache) {
+    const canvas = document.createElement("canvas");
+    canvas.width = 64;
+    canvas.height = 64;
+
+    const offscreen = canvas.transferControlToOffscreen();
+    const ctx = offscreen.getContext("2d");
+    ctx.drawImage(crossOriginImage, 0, 0, 64, 64);
+
+    if (await waitUntilTainted(canvas))
+        testPassed("Placeholder threw SecurityError after tainted commit");
+    else
+        testFailed("Placeholder should throw SecurityError before reset");
+
+    if (warmNativeImageCache) {
+        const scratch = document.createElement("canvas");
+        scratch.width = 64;
+        scratch.height = 64;
+        scratch.getContext("2d").drawImage(canvas, 0, 0);
+    }
+
+    document.body.appendChild(canvas);
+    await nextAnimationFrame();
+    await nextAnimationFrame();
+    await nextAnimationFrame();
+
+    ctx.reset();
+    ctx.fillStyle = "rgb(0, 255, 0)";
+    ctx.fillRect(0, 0, 1, 1);
+
+    return canvas;
+}
+
+(async () => {
+    const image = new Image();
+    image.src = "http://localhost:8000/security/resources/red200x100.png";
+    await image.decode();
+
+    const canvas1 = await prepareTaintedThenResetCompositedPlaceholder(image, false);
+    let dataURL = null;
+    for (let attempt = 0; attempt < 120 && !dataURL; ++attempt) {
+        try {
+            dataURL = canvas1.toDataURL();
+        } catch (e) {
+            await nextAnimationFrame();
+        }
+    }
+    if (!dataURL) {
+        testFailed("Placeholder never became origin-clean after reset");
+    } else {
+        const pixel1 = await decodeDataURLPixel(dataURL, 32, 32);
+        if (pixel1.join(",") === "0,0,0,0")
+            testPassed("toDataURL did not leak stale cross-origin pixels");
+        else
+            testFailed("toDataURL leaked pixel [" + pixel1.join(",") + "]");
+
+        let caughtUpPixel = null;
+        for (let attempt = 0; attempt < 120; ++attempt) {
+            caughtUpPixel = await decodeDataURLPixel(canvas1.toDataURL(), 0, 0);
+            if (caughtUpPixel.join(",") === "0,255,0,255")
+                break;
+            await nextAnimationFrame();
+        }
+        if (caughtUpPixel && caughtUpPixel.join(",") === "0,255,0,255")
+            testPassed("Placeholder caught up to the post-reset frame");
+        else
+            testFailed("Placeholder did not catch up, got [" + (caughtUpPixel ? caughtUpPixel.join(",") : "null") + "]");
+    }
+
+    const canvas2 = await prepareTaintedThenResetCompositedPlaceholder(image, true);
+    await nextAnimationFrame();
+    await nextAnimationFrame();
+    await nextAnimationFrame();
+
+    const reader = document.createElement("canvas");
+    reader.width = 64;
+    reader.height = 64;
+    const readerCtx = reader.getContext("2d");
+    readerCtx.drawImage(canvas2, 0, 0);
+    const pixel2 = Array.from(readerCtx.getImageData(32, 32, 1, 1).data);
+    if (pixel2.join(",") === "0,0,0,0")
+        testPassed("drawImage did not leak stale cross-origin pixels");
+    else
+        testFailed("drawImage leaked pixel [" + pixel2.join(",") + "]");
+
+    canvas1.remove();
+    canvas2.remove();
+    finishJSTest();
+})();
+</script>
+</body>
+</html>

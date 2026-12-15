@@ -1,0 +1,14 @@
+Test that resetting a composited OffscreenCanvas does not leak a stale tainted placeholder buffer.
+
+On success, you will see a series of "PASS" messages, followed by "TEST COMPLETE".
+
+
+PASS Placeholder threw SecurityError after tainted commit
+PASS toDataURL did not leak stale cross-origin pixels
+PASS Placeholder caught up to the post-reset frame
+PASS Placeholder threw SecurityError after tainted commit
+PASS drawImage did not leak stale cross-origin pixels
+PASS successfullyParsed is true
+
+TEST COMPLETE
+

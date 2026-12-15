@@ -374,6 +374,9 @@ void PlaceholderRenderingContext::setPlaceholderFrameWithoutBuffer(const IntSize
     m_frame = frame;
     protect(canvas())->willUpdateContents(FloatRect { { }, size }, ShouldApplyPostProcessingToDirtyRect::No);
     m_opaque = opaque;
+    updateMemoryCost(0);
+    m_buffer = nullptr;
+    m_bufferNativeImage = nullptr;
     m_bufferIsStale = true;
     updateCanvasForFrame(size, originClean);
 }
@@ -408,19 +411,23 @@ RefPtr<ImageBuffer> PlaceholderRenderingContext::surfaceBufferToImageBuffer(Surf
         // Transparent black bitmaps are not cached.
         return protect(canvas())->createTransparentBlackImageBuffer();
     }
+    ASSERT(!m_bufferIsStale);
     return m_buffer;
 }
 
 RefPtr<NativeImage> PlaceholderRenderingContext::surfaceBufferToNativeImage(SurfaceBuffer)
 {
     requestFrameBuffersIfStale();
-    if (m_bufferNativeImage)
+    if (m_bufferNativeImage) {
+        ASSERT(!m_bufferIsStale);
         return m_bufferNativeImage;
+    }
     RefPtr buffer = m_buffer;
     if (!buffer) {
         // No frame has been committed yet, so the placeholder reads as transparent black.
         return ImageBuffer::sinkIntoNativeImage(protect(canvas())->createTransparentBlackImageBuffer());
     }
+    ASSERT(!m_bufferIsStale);
     m_bufferNativeImage = buffer->copyNativeImage();
     return m_bufferNativeImage;
 }
