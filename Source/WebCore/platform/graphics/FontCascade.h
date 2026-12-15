@@ -142,6 +142,7 @@ public:
 
     inline const FontMetrics& metricsOfPrimaryFont() const; // Defined in FontCascadeInlines.h
     WEBCORE_EXPORT std::optional<float> zeroWidth() const;
+    std::optional<float> ideogramWidth() const;
     float tabWidth(const Font&, const TabSize&, float) const;
     bool hasValidAverageCharWidth() const;
     bool fastAverageCharWidthIfAvailable(float &width) const; // returns true on success

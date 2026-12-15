@@ -148,14 +148,12 @@ void Font::platformGlyphInit()
 
     // Use the width of the CJK water ideogram (U+6C34) as the
     // approximated width of ideograms in the font, as mentioned in
-    // https://www.w3.org/TR/css-values-4/#ic. This is currently only used
-    // to support the ic unit. If the width is not available, falls back to
-    // 1em as specified.
-    if (RefPtr page = glyphPage(GlyphPage::pageNumberForCodePoint(cjkWater))) {
-        auto glyph = page->glyphDataForCharacter(cjkWater).glyph;
-        m_fontMetrics.setIdeogramWidth(widthForGlyph(glyph));
-    } else
-        m_fontMetrics.setIdeogramWidth(platformData().size());
+    // https://www.w3.org/TR/css-values-4/#ic.
+    Glyph ideogramGlyph = 0;
+    if (RefPtr page = glyphPage(GlyphPage::pageNumberForCodePoint(cjkWater)))
+        ideogramGlyph = page->glyphDataForCharacter(cjkWater).glyph;
+    if (ideogramGlyph)
+        m_fontMetrics.setIdeogramWidth(widthForGlyph(ideogramGlyph));
 
     m_spaceWidth = widthForGlyph(m_spaceGlyph);
     auto amountToAdjustLineGap = std::min(m_fontMetrics.lineGap(), 0.0f);

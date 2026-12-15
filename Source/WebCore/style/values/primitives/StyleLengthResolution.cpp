@@ -117,11 +117,12 @@ static double resolveCh(const FontCascade& fontCascadeForUnit)
 // https://drafts.csswg.org/css-values-4/#ric
 static double resolveIc(const FontCascade& fontCascadeForUnit)
 {
-    auto& fontDescription = fontCascadeForUnit.fontDescription();
-    auto ideogramWidth = fontCascadeForUnit.metricsOfPrimaryFont().ideogramWidth();
-    if (!ideogramWidth)
-        return fontDescription.unzoomedUsedSize();
-    return unzoomFontMetric(ideogramWidth.value(), fontDescription);
+    if (auto ideogramWidth = fontCascadeForUnit.ideogramWidth())
+        return unzoomFontMetric(*ideogramWidth, fontCascadeForUnit.fontDescription());
+
+    // "In the cases where it is impossible or impractical to determine the ideographic advance measure,
+    //  it must be assumed to be 1em."
+    return resolveEm(fontCascadeForUnit);
 }
 
 // Resolve the "lh" and "rlh" units.

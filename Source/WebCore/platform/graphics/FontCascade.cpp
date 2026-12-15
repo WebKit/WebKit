@@ -457,6 +457,11 @@ std::optional<float> FontCascade::zeroWidth() const
     return glyphData.font->fontMetrics().zeroWidth();
 }
 
+std::optional<float> FontCascade::ideogramWidth() const
+{
+    return protect(m_fonts)->ideogramWidth(m_fontDescription, protect(fontSelector()).get());
+}
+
 GlyphData FontCascade::glyphDataForCharacter(char32_t c, bool mirror, FontVariant variant, std::optional<ResolvedEmojiPolicy> resolvedEmojiPolicy) const
 {
     if (variant == FontVariant::Auto) {

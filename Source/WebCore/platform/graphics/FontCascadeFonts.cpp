@@ -152,6 +152,32 @@ void FontCascadeFonts::determineCanTakeFixedPitchFastContentMeasuring(const Font
         m_canTakeFixedPitchFastContentMeasuring = TriState::False;
 }
 
+std::optional<float> FontCascadeFonts::ideogramWidth(const FontCascadeDescription& description, FontSelector* fontSelector)
+{
+    if (m_hasCachedIdeogramWidth)
+        return m_cachedIdeogramWidth;
+
+    // System fallback fonts aren't searched, so that ic falls back to 1em when no font in the font-family list has U+6C34.
+    for (unsigned fallbackIndex = 0; ; ++fallbackIndex) {
+        auto& fontRanges = realizeFallbackRangesAt(description, fontSelector, fallbackIndex);
+        if (fontRanges.isNull())
+            break;
+
+        auto glyphData = fontRanges.glyphDataForCharacter(cjkWater, ExternalResourceDownloadPolicy::Allow);
+        if (!glyphData.isValid() || !glyphData.glyph)
+            continue;
+
+        if (glyphData.font->isInterstitial())
+            return std::nullopt;
+
+        m_cachedIdeogramWidth = glyphData.font->fontMetrics().ideogramWidth();
+        break;
+    }
+
+    m_hasCachedIdeogramWidth = true;
+    return m_cachedIdeogramWidth;
+}
+
 bool FontCascadeFonts::isLoadingCustomFonts() const
 {
     for (auto& fontRanges : m_realizedFallbackRanges) {

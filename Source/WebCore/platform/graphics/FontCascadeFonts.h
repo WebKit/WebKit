@@ -175,6 +175,8 @@ public:
 
     const Font& primaryFont(const FontCascadeDescription&, FontSelector*);
     NODELETE const Font* cachedPrimaryFont() const { return m_cachedPrimaryFont.get(); }
+
+    std::optional<float> ideogramWidth(const FontCascadeDescription&, FontSelector*);
     WEBCORE_EXPORT const FontRanges& realizeFallbackRangesAt(const FontCascadeDescription&, FontSelector*, unsigned fallbackIndex);
 
     void pruneSystemFallbacks();
@@ -229,6 +231,9 @@ private:
     HashSet<Ref<Font>> m_systemFallbackFontSet;
 
     SingleThreadWeakPtr<const Font> m_cachedPrimaryFont;
+    // The width stays unset when no font in the font-family list has U+6C34, so the flag records that it was computed.
+    Markable<float> m_cachedIdeogramWidth;
+    bool m_hasCachedIdeogramWidth { false };
 
     GlyphGeometryCache m_glyphGeometryCache;
     ShapedTextCache m_shapedTextCache;

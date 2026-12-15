@@ -56,7 +56,8 @@ struct FontSizeAdjust {
         // FIXME: Are ic-height and ic-width the same? Gecko treats them the same.
         case FontSizeAdjust::Metric::IcWidth:
         case FontSizeAdjust::Metric::IcHeight:
-            metricValue = fontMetrics.ideogramWidth();
+            // Like the ic unit, use 1em (the computed size) when the font has no U+6C34 glyph to measure.
+            metricValue = fontMetrics.ideogramWidth().value_or(computedSize);
             break;
         case FontSizeAdjust::Metric::ExHeight:
         default:

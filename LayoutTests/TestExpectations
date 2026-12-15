@@ -4606,7 +4606,6 @@ webkit.org/b/324038 imported/w3c/web-platform-tests/css/css-transitions/crashtes
 # The "Shared between elements within a property - shorthand" subtest compares two random() draws in
 # a margin shorthand for inequality and does not always get distinct ones.
 imported/w3c/web-platform-tests/css/css-values/random-computed.tentative.html [ Failure Pass ]
-webkit.org/b/259025 imported/w3c/web-platform-tests/css/css-values/ic-unit-015.html [ ImageOnlyFailure ]
 webkit.org/b/277995 imported/w3c/web-platform-tests/css/css-values/viewport-units-scrollbars-auto-vhw-001.html [ ImageOnlyFailure ]
 webkit.org/b/277995 imported/w3c/web-platform-tests/css/css-values/viewport-units-scrollbars-scroll-vhw-001.html [ ImageOnlyFailure ]
 imported/w3c/web-platform-tests/css/css-values/calc-min-height-block-1.html [ ImageOnlyFailure ]
