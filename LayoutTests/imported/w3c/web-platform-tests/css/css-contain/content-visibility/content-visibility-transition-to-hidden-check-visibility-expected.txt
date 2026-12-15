@@ -1,0 +1,3 @@
+
+PASS Contents of an element transitioning content-visibility to hidden are visible until the transition ends
+

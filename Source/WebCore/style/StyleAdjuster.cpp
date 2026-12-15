@@ -950,6 +950,8 @@ void Adjuster::adjust(Style::ComputedStyle& style) const
             adjustForTextAutosizing(style, protect(*m_element));
     }
 
+    // Animated styles are cloned from the base style, so reset to the inherited value.
+    style.setUsedContentVisibility(m_parentStyle->usedContentVisibility());
     if (m_parentStyle->contentVisibility() != ContentVisibility::Hidden && m_element && ContainmentChecker { style, *m_element }.isSkippedContentRoot())
         style.setUsedContentVisibility(style.contentVisibility());
 
