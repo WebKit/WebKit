@@ -194,10 +194,10 @@ def restore_ninja_output_mtimes(build_cache: Path) -> int:
     restored = 0
     with log_path.open("r", encoding="utf-8", errors="replace") as log:
         for raw_line in log:
-            line = raw_line.rstrip("\\r\\n")
+            line = raw_line.rstrip("\r\n")
             if not line or line.startswith("#"):
                 continue
-            fields = line.split("\\t")
+            fields = line.split("\t")
             if len(fields) < 5:
                 continue
             try:
