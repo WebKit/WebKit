@@ -78,6 +78,9 @@
 		410B38F3292CBFF10003E515 /* data.h in Headers */ = {isa = PBXBuildFile; fileRef = 1C4FACF928FC714500FFE212 /* data.h */; settings = {ATTRIBUTES = (Private, ); }; };
 		410B38F4292CC0150003E515 /* headers.h in Headers */ = {isa = PBXBuildFile; fileRef = 1C4FACFA28FC714500FFE212 /* headers.h */; settings = {ATTRIBUTES = (Private, ); }; };
 		410B38F5292CC02C0003E515 /* version.h in Headers */ = {isa = PBXBuildFile; fileRef = 1C4FAE4628FC77AF00FFE212 /* version.h */; settings = {ATTRIBUTES = (Private, ); }; };
+		414E606E30CA9C4E00FF9358 /* lf_mask.h in Headers */ = {isa = PBXBuildFile; fileRef = 414E606D30CA9C4E00FF9358 /* lf_mask.h */; };
+		414E607130CA9CC700FF9358 /* lf_mask.h in Headers */ = {isa = PBXBuildFile; fileRef = 414E606F30CA9CC700FF9358 /* lf_mask.h */; };
+		414E607430CA9D4900FF9358 /* lf_mask.S in Sources */ = {isa = PBXBuildFile; fileRef = 414E607330CA9D4900FF9358 /* lf_mask.S */; };
 		41679AA32FFE7F53001D4EA4 /* pal.c in Sources */ = {isa = PBXBuildFile; fileRef = 41679AA22FFE7F53001D4EA4 /* pal.c */; };
 		41679AA42FFE7F53001D4EA4 /* ctx.c in Sources */ = {isa = PBXBuildFile; fileRef = 41679AA12FFE7F53001D4EA4 /* ctx.c */; };
 		444A6F1B2AEB1D4E005FE121 /* alloc_fail.c in Sources */ = {isa = PBXBuildFile; fileRef = 1C4FADE628FC721A00FFE212 /* alloc_fail.c */; };
@@ -423,6 +426,10 @@
 		1C4FAE5D28FC7CF500FFE212 /* libdav1d_bitdepth_16.a */ = {isa = PBXFileReference; explicitFileType = archive.ar; includeInIndex = 0; path = libdav1d_bitdepth_16.a; sourceTree = BUILT_PRODUCTS_DIR; };
 		1C4FAE6228FC7D1100FFE212 /* bitdepth_8.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = bitdepth_8.xcconfig; sourceTree = "<group>"; };
 		1C4FAE6328FC7D1D00FFE212 /* bitdepth_16.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = bitdepth_16.xcconfig; sourceTree = "<group>"; };
+		414E606D30CA9C4E00FF9358 /* lf_mask.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = lf_mask.h; sourceTree = "<group>"; };
+		414E606F30CA9CC700FF9358 /* lf_mask.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = lf_mask.h; sourceTree = "<group>"; };
+		414E607030CA9CC700FF9358 /* lf_mask.asm */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.asm.asm; path = lf_mask.asm; sourceTree = "<group>"; };
+		414E607330CA9D4900FF9358 /* lf_mask.S */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.asm; path = lf_mask.S; sourceTree = "<group>"; };
 		41679AA12FFE7F53001D4EA4 /* ctx.c */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.c; path = ctx.c; sourceTree = "<group>"; };
 		41679AA22FFE7F53001D4EA4 /* pal.c */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.c; path = pal.c; sourceTree = "<group>"; };
 		444A6F112AEB1D1C005FE121 /* dav1d_fuzzer */ = {isa = PBXFileReference; explicitFileType = "compiled.mach-o.executable"; includeInIndex = 0; path = dav1d_fuzzer; sourceTree = BUILT_PRODUCTS_DIR; };
@@ -767,6 +774,8 @@
 				1C4FAD4F28FC71B900FFE212 /* itx_avx512.asm */,
 				1C4FAD7428FC71B900FFE212 /* itx_init_tmpl.c */,
 				1C4FAD5A28FC71B900FFE212 /* itx_sse.asm */,
+				414E607030CA9CC700FF9358 /* lf_mask.asm */,
+				414E606F30CA9CC700FF9358 /* lf_mask.h */,
 				1C4FAD5828FC71B900FFE212 /* loopfilter16_avx2.asm */,
 				1C4FAD6D28FC71B900FFE212 /* loopfilter16_sse.asm */,
 				1C4FAD4D28FC71B900FFE212 /* loopfilter_avx2.asm */,
@@ -805,6 +814,7 @@
 				1C4FADA628FC71B900FFE212 /* asm.S */,
 				1C4FADA428FC71B900FFE212 /* cpu.c */,
 				1C4FADBD28FC71B900FFE212 /* cpu.h */,
+				414E606D30CA9C4E00FF9358 /* lf_mask.h */,
 				1C4FADC428FC71B900FFE212 /* msac.h */,
 			);
 			path = arm;
@@ -849,6 +859,7 @@
 				1C4FADBA28FC71B900FFE212 /* ipred16.S */,
 				1C4FADAC28FC71B900FFE212 /* itx.S */,
 				1C4FADB128FC71B900FFE212 /* itx16.S */,
+				414E607330CA9D4900FF9358 /* lf_mask.S */,
 				1C4FADB928FC71B900FFE212 /* loopfilter.S */,
 				1C4FADB428FC71B900FFE212 /* loopfilter16.S */,
 				1C4FADB628FC71B900FFE212 /* looprestoration.S */,
@@ -1033,6 +1044,8 @@
 				410B38F2292CBFEC0003E515 /* common.h in Headers */,
 				410B38F3292CBFF10003E515 /* data.h in Headers */,
 				410B38F4292CC0150003E515 /* headers.h in Headers */,
+				414E607130CA9CC700FF9358 /* lf_mask.h in Headers */,
+				414E606E30CA9C4E00FF9358 /* lf_mask.h in Headers */,
 				410B38F1292CBFE30003E515 /* picture.h in Headers */,
 				410B38F5292CC02C0003E515 /* version.h in Headers */,
 			);
@@ -1197,6 +1210,7 @@
 				DA71D0000000000000000015 /* itx16.S in Sources */,
 				1C4FAE2C28FC751500FFE212 /* itx_1d.c in Sources */,
 				1C4FAE3528FC751500FFE212 /* lf_mask.c in Sources */,
+				414E607430CA9D4900FF9358 /* lf_mask.S in Sources */,
 				1C4FAE3328FC751500FFE212 /* lib.c in Sources */,
 				1C4FAE2628FC751500FFE212 /* log.c in Sources */,
 				DA71D0000000000000000008 /* loopfilter.S in Sources */,

@@ -362,6 +362,7 @@ list(APPEND webrtc_SOURCES
     Source/webrtc/api/video_codecs/vp9_profile.cc
     Source/webrtc/api/voip/voip_engine_factory.cc
     Source/webrtc/api/webrtc_sdp.cc
+    Source/webrtc/api/webrtc_sdp_planb.cc
     Source/webrtc/audio/audio_level.cc
     Source/webrtc/audio/audio_receive_stream.cc
     Source/webrtc/audio/audio_send_stream.cc
@@ -961,6 +962,7 @@ list(APPEND webrtc_SOURCES
     Source/webrtc/modules/rtp_rtcp/source/video_rtp_depacketizer_vp9.cc
     Source/webrtc/modules/sframe/sframe_context_factory.cc
     Source/webrtc/modules/sframe/sframe_decrypt_error_reporter.cc
+    Source/webrtc/modules/sframe/sframe_decryptor_handle.cc
     Source/webrtc/modules/sframe/sframe_decryptor.cc
     Source/webrtc/modules/sframe/sframe_encryptor.cc
     Source/webrtc/modules/sframe/synchronized_sframe_encryptor.cc
@@ -1000,7 +1002,6 @@ list(APPEND webrtc_SOURCES
     Source/webrtc/modules/video_coding/histogram.cc
     Source/webrtc/modules/video_coding/include/video_codec_interface.cc
     Source/webrtc/modules/video_coding/include/video_error_codes_utils.cc
-    Source/webrtc/modules/video_coding/loss_notification_controller.cc
     Source/webrtc/modules/video_coding/media_opt_util.cc
     Source/webrtc/modules/video_coding/nack_requester.cc
     Source/webrtc/modules/video_coding/packet_buffer.cc
@@ -1247,6 +1248,7 @@ list(APPEND webrtc_SOURCES
     Source/webrtc/rtc_base/experiments/quality_scaling_experiment.cc
     Source/webrtc/rtc_base/experiments/rate_control_settings.cc
     Source/webrtc/rtc_base/experiments/retransmit_flushed_packets_settings.cc
+    Source/webrtc/rtc_base/experiments/rfc8888_congestion_control_feedback_experiment.cc
     Source/webrtc/rtc_base/experiments/struct_parameters_parser.cc
     Source/webrtc/rtc_base/fake_clock.cc
     Source/webrtc/rtc_base/fake_ssl_identity.cc
@@ -1498,7 +1500,6 @@ if (APPLE)
         Source/third_party/boringssl/src/crypto/rand/windows.cc
         Source/third_party/boringssl/src/crypto/rsa/rsa_extra.cc
         Source/third_party/boringssl/src/crypto/rsa/rsa_print.cc
-        Source/third_party/boringssl/src/crypto/slhdsa/slhdsa.cc
         Source/third_party/boringssl/src/crypto/trust_token/pmbtoken.cc
         Source/third_party/boringssl/src/crypto/trust_token/trust_token.cc
         Source/third_party/boringssl/src/crypto/trust_token/voprf.cc
@@ -1818,6 +1819,7 @@ list(APPEND webrtc_SOURCES
     Source/third_party/boringssl/src/crypto/evp/p_mldsa.cc
     Source/third_party/boringssl/src/crypto/evp/p_mlkem.cc
     Source/third_party/boringssl/src/crypto/evp/p_rsa.cc
+    Source/third_party/boringssl/src/crypto/evp/p_slhdsa.cc
     Source/third_party/boringssl/src/crypto/evp/p_x25519.cc
     Source/third_party/boringssl/src/crypto/evp/p_xwing.cc
     Source/third_party/boringssl/src/crypto/evp/scrypt.cc
@@ -2559,6 +2561,7 @@ if (APPLE)
         Source/third_party/boringssl/src/crypto/dsa/dsa_asn1.cc
         Source/third_party/boringssl/src/crypto/ecdsa/ecdsa_asn1.cc
         Source/third_party/boringssl/src/crypto/evp/p_mlkem.cc
+        Source/third_party/boringssl/src/crypto/evp/p_slhdsa.cc
         Source/third_party/boringssl/src/crypto/pkcs8/pkcs8_x509.cc
         Source/third_party/boringssl/src/ssl/handshake_server.cc
         Source/third_party/boringssl/src/ssl/tls13_server.cc
@@ -4032,7 +4035,6 @@ if (ENABLE_AV1 AND APPLE)
         Source/third_party/libaom/source/libaom/common/av1_config.c
         Source/third_party/libaom/source/libaom/common/ivfdec.c
         Source/third_party/libaom/source/libaom/common/ivfenc.c
-        Source/third_party/libaom/source/libaom/third_party/vector/vector.c
     )
 
     set(aom_INCLUDE_DIRECTORIES

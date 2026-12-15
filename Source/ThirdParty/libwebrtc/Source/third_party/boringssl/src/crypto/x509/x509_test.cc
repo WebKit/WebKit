@@ -3123,6 +3123,30 @@ TEST(X509Test, SignCertificate) {
   }
 }
 
+TEST(X509Test, SetUnsigned) {
+  UniquePtr<X509> cert(X509_new());
+  ASSERT_TRUE(cert);
+  ASSERT_TRUE(X509_set_unsigned(cert.get()));
+  EXPECT_EQ(X509_get_signature_nid(cert.get()), NID_alg_unsigned);
+  EXPECT_EQ(X509_NAME_get_index_by_NID(X509_get_issuer_name(cert.get()),
+                                       NID_rdna_unsigned, -1),
+            0);
+  const ASN1_BIT_STRING *sig = nullptr;
+  X509_get0_signature(&sig, nullptr, cert.get());
+  EXPECT_EQ(ASN1_STRING_get_length(sig), 0u);
+
+  cert = CertFromPEM(kLeafPEM);
+  ASSERT_TRUE(cert);
+  UniquePtr<X509_NAME> issuer(X509_NAME_dup(X509_get_issuer_name(cert.get())));
+  ASSERT_TRUE(issuer);
+  ASSERT_TRUE(X509_set_unsigned(cert.get()));
+
+  X509_get0_signature(&sig, nullptr, cert.get());
+  EXPECT_EQ(ASN1_STRING_get_length(sig), 0u);
+  EXPECT_EQ(X509_get_signature_nid(cert.get()), NID_alg_unsigned);
+  EXPECT_EQ(X509_NAME_cmp(X509_get_issuer_name(cert.get()), issuer.get()), 0);
+}
+
 // Test the APIs for signing a CRL, particularly whether they correctly handle
 // the TBSCertList cache.
 TEST(X509Test, SignCRL) {
@@ -4586,6 +4610,93 @@ TEST_P(X509VerifyTest, AKIDAndSKIDMatch) {
                    }));
 }
 
+TEST_P(X509VerifyTest, SHA1Signatures) {
+  // This is currently enabled by default, so we disable it to test the
+  // rejection cases.
+  auto disallow_sha1 = [](X509_STORE_CTX *ctx) {
+    X509_VERIFY_PARAM_clear_flags(X509_STORE_CTX_get0_param(ctx),
+                                  X509_V_FLAG_ALLOW_SHA1);
+  };
+
+  for (const char *key_pem : {kP256Key, kRSAKey}) {
+    SCOPED_TRACE(key_pem == kP256Key ? "P-256" : "RSA");
+    UniquePtr<EVP_PKEY> key = PrivateKeyFromPEM(key_pem);
+    ASSERT_TRUE(key);
+
+    auto make_cert = [&](const char *issuer, const char *subject, bool is_ca,
+                         const EVP_MD *md) -> UniquePtr<X509> {
+      UniquePtr<X509> cert = MakeTestCert(issuer, subject, key.get(), is_ca);
+      if (cert == nullptr || !X509_sign(cert.get(), key.get(), md)) {
+        return nullptr;
+      }
+      return cert;
+    };
+
+    UniquePtr<X509> root = make_cert("Root", "Root", true, EVP_sha256());
+    UniquePtr<X509> root_sha1 = make_cert("Root", "Root", true, EVP_sha1());
+    UniquePtr<X509> intermediate =
+        make_cert("Root", "Intermediate", true, EVP_sha256());
+    UniquePtr<X509> intermediate_sha1 =
+        make_cert("Root", "Intermediate", true, EVP_sha1());
+    UniquePtr<X509> leaf =
+        make_cert("Intermediate", "Leaf", false, EVP_sha256());
+    UniquePtr<X509> leaf_sha1 =
+        make_cert("Intermediate", "Leaf", false, EVP_sha1());
+
+    ASSERT_THAT(root, testing::NotNull());
+    ASSERT_THAT(root_sha1, testing::NotNull());
+    ASSERT_THAT(intermediate, testing::NotNull());
+    ASSERT_THAT(intermediate_sha1, testing::NotNull());
+    ASSERT_THAT(leaf, testing::NotNull());
+    ASSERT_THAT(leaf_sha1, testing::NotNull());
+
+    // Control: an all-SHA-256 chain is unaffected by the flag.
+    EXPECT_EQ(X509_V_OK,
+              Verify(leaf.get(), {root.get()}, {intermediate.get()}, {}));
+    EXPECT_EQ(X509_V_OK, Verify(leaf.get(), {root.get()}, {intermediate.get()},
+                                {}, /*flags=*/0, disallow_sha1));
+
+    // By default, SHA-1 signatures are currently still accepted.
+    // TODO(crbug.com/461736992): Flip these when the default changes.
+    EXPECT_EQ(X509_V_OK,
+              Verify(leaf_sha1.get(), {root.get()}, {intermediate.get()}, {}));
+    EXPECT_EQ(X509_V_OK,
+              Verify(leaf.get(), {root.get()}, {intermediate_sha1.get()}, {}));
+
+    // Setting the flag explicitly accepts SHA-1.
+    EXPECT_EQ(X509_V_OK,
+              Verify(leaf_sha1.get(), {root.get()}, {intermediate.get()}, {},
+                     X509_V_FLAG_ALLOW_SHA1));
+
+    // Without the flag, SHA-1 in the leaf or intermediate is rejected.
+    EXPECT_EQ(X509_V_ERR_CERT_SIGNATURE_FAILURE,
+              Verify(leaf_sha1.get(), {root.get()}, {intermediate.get()}, {},
+                     /*flags=*/0, disallow_sha1));
+    EXPECT_EQ(X509_V_ERR_CERT_SIGNATURE_FAILURE,
+              Verify(leaf.get(), {root.get()}, {intermediate_sha1.get()}, {},
+                     /*flags=*/0, disallow_sha1));
+
+    // The self-signature on a trust anchor is never checked, so a SHA-1
+    // self-signed root is still accepted.
+    EXPECT_EQ(X509_V_OK,
+              Verify(leaf.get(), {root_sha1.get()}, {intermediate.get()}, {},
+                     /*flags=*/0, disallow_sha1));
+
+    // CRLs signed with SHA-1 follow the same rule.
+    UniquePtr<X509_CRL> crl_sha1 = MakeTestCRL("Intermediate", -1, 1);
+    ASSERT_THAT(crl_sha1, testing::NotNull());
+    crl_sha1 = SignAndReencodeCRL(crl_sha1.get(), key.get(), EVP_sha1());
+    ASSERT_THAT(crl_sha1, testing::NotNull());
+    EXPECT_EQ(
+        X509_V_OK,
+        Verify(leaf.get(), {root.get()}, {intermediate.get()}, {crl_sha1.get()},
+               X509_V_FLAG_CRL_CHECK | X509_V_FLAG_ALLOW_SHA1));
+    EXPECT_EQ(X509_V_ERR_CRL_SIGNATURE_FAILURE,
+              Verify(leaf.get(), {root.get()}, {intermediate.get()},
+                     {crl_sha1.get()}, X509_V_FLAG_CRL_CHECK, disallow_sha1));
+  }
+}
+
 // kExplicitDefaultVersionPEM is an X.509v1 certificate with the version number
 // encoded explicitly, rather than omitted as required by DER.
 const char kExplicitDefaultVersionPEM[] = R"(
@@ -5061,6 +5172,42 @@ TEST(X509Test, AlgorithmParameters) {
       ErrorEquals(ERR_get_error(), ERR_LIB_X509, X509_R_INVALID_PARAMETER));
 }
 
+namespace {
+
+// ExpectTotalOrder checks that `cmp` is a three-way comparison consistent with
+// a total order. `a` and `b` must hold the same pairwise-distinct values,
+// parsed separately, so equality is not checked by pointer.
+template <typename T, typename Cmp>
+void ExpectTotalOrder(const std::vector<T> &a, const std::vector<T> &b,
+                      Cmp cmp) {
+  ASSERT_EQ(a.size(), b.size());
+  auto sign = [](int v) { return (v > 0) - (v < 0); };
+  for (size_t i = 0; i < a.size(); i++) {
+    SCOPED_TRACE(i);
+    for (size_t j = 0; j < a.size(); j++) {
+      SCOPED_TRACE(j);
+      int ij = cmp(a[i], b[j]);
+      if (i == j) {
+        EXPECT_EQ(ij, 0);
+      } else {
+        EXPECT_NE(ij, 0);
+      }
+      EXPECT_EQ(sign(ij), -sign(cmp(b[j], a[i])));
+      if (ij >= 0) {
+        continue;
+      }
+      for (size_t k = 0; k < a.size(); k++) {
+        if (cmp(b[j], a[k]) < 0) {
+          SCOPED_TRACE(k);
+          EXPECT_LT(cmp(a[i], b[k]), 0);
+        }
+      }
+    }
+  }
+}
+
+}  // namespace
+
 #if !defined(BORINGSSL_SHARED_LIBRARY)
 TEST(X509Test, GeneralName) {
   const std::vector<uint8_t> kNames[] = {
@@ -5249,8 +5396,61 @@ TEST(X509Test, GeneralName) {
       }
     }
   }
+
+  auto fill_names = [&](std::vector<UniquePtr<GENERAL_NAME>> &names) {
+    for (const auto &der : kNames) {
+      const uint8_t *ptr = der.data();
+      names.emplace_back(d2i_GENERAL_NAME(nullptr, &ptr, der.size()));
+      ASSERT_TRUE(names.back());
+    }
+  };
+  std::vector<UniquePtr<GENERAL_NAME>> a, b;
+  ASSERT_NO_FATAL_FAILURE(fill_names(a));
+  ASSERT_NO_FATAL_FAILURE(fill_names(b));
+  ExpectTotalOrder(a, b, [](const auto &x, const auto &y) {
+    return GENERAL_NAME_cmp(x.get(), y.get());
+  });
 }
+
 #endif  // !BORINGSSL_SHARED_LIBRARY
+
+TEST(X509Test, AlgorCmpTotalOrder) {
+  const std::vector<uint8_t> kAlgors[] = {
+      // SEQUENCE { sha256WithRSAEncryption }
+      {0x30, 0x0b, 0x06, 0x09, OBJ_ENC_sha256WithRSAEncryption},
+      // SEQUENCE { sha256WithRSAEncryption, NULL }
+      {0x30, 0x0d, 0x06, 0x09, OBJ_ENC_sha256WithRSAEncryption, 0x05, 0x00},
+      // SEQUENCE { sha256WithRSAEncryption, OCTET STRING {} }
+      {0x30, 0x0d, 0x06, 0x09, OBJ_ENC_sha256WithRSAEncryption, 0x04, 0x00},
+      // SEQUENCE { sha384WithRSAEncryption, NULL }
+      {0x30, 0x0d, 0x06, 0x09, OBJ_ENC_sha384WithRSAEncryption, 0x05, 0x00},
+      // SEQUENCE { id-ecPublicKey, prime256v1 }
+      {0x30, 0x13, 0x06, 0x07, OBJ_ENC_X9_62_id_ecPublicKey, 0x06, 0x08,
+       OBJ_ENC_X9_62_prime256v1},
+      // SEQUENCE { id-ecPublicKey, secp384r1 }
+      {0x30, 0x10, 0x06, 0x07, OBJ_ENC_X9_62_id_ecPublicKey, 0x06, 0x05,
+       OBJ_ENC_secp384r1},
+      // SEQUENCE { ecdsa-with-SHA256 }
+      {0x30, 0x0a, 0x06, 0x08, OBJ_ENC_ecdsa_with_SHA256},
+  };
+
+  auto parse_all = [&](std::vector<UniquePtr<X509_ALGOR>> &out) {
+    for (const auto &der : kAlgors) {
+      SCOPED_TRACE(Bytes(der));
+      const uint8_t *ptr = der.data();
+      UniquePtr<X509_ALGOR> algor(d2i_X509_ALGOR(nullptr, &ptr, der.size()));
+      ASSERT_TRUE(algor);
+      ASSERT_EQ(ptr, der.data() + der.size());
+      out.push_back(std::move(algor));
+    }
+  };
+  std::vector<UniquePtr<X509_ALGOR>> a, b;
+  ASSERT_NO_FATAL_FAILURE(parse_all(a));
+  ASSERT_NO_FATAL_FAILURE(parse_all(b));
+  ExpectTotalOrder(a, b, [](const auto &x, const auto &y) {
+    return X509_ALGOR_cmp(x.get(), y.get());
+  });
+}
 
 // Test that extracting fields of an `X509_ALGOR` works correctly.
 TEST(X509Test, X509AlgorExtract) {
@@ -11768,6 +11968,105 @@ TEST_P(X509VerifyTest, PathLenConstraint) {
                           {/*self_issued=*/true, /*pathlen=*/1},
                           {/*self_issued=*/false, /*pathlen=*/1},
                           {/*self_issued=*/true, /*pathlen=*/1}}));
+}
+
+// Non-DER UTCTimes with timezone offsets are rejected in CRLs.
+TEST(X509Test, CRLWithTimezoneOffset) {
+  UniquePtr<EVP_PKEY> key = PrivateKeyFromPEM(kP256Key);
+  ASSERT_TRUE(key);
+
+  auto make_crl_with_time =
+      [&](std::string_view last_update) -> UniquePtr<X509_CRL> {
+    UniquePtr<X509_CRL> crl = MakeTestCRL("CA", -1, 1);
+    UniquePtr<ASN1_UTCTIME> t(ASN1_UTCTIME_new());
+    if (crl == nullptr || t == nullptr ||
+        !ASN1_STRING_set(t.get(), last_update.data(), last_update.size()) ||
+        !X509_CRL_set1_lastUpdate(crl.get(), t.get()) ||
+        !X509_CRL_sign(crl.get(), key.get(), EVP_sha256())) {
+      return nullptr;
+    }
+    return crl;
+  };
+
+  static constexpr std::string_view kValid = "160926000000Z";
+  UniquePtr<X509_CRL> crl = make_crl_with_time(kValid);
+  ASSERT_TRUE(crl);
+  UniquePtr<X509_CRL> parsed = ReencodeCRL(crl.get());
+  ASSERT_TRUE(parsed);
+  EXPECT_EQ(ASN1_STRING_type(X509_CRL_get0_lastUpdate(parsed.get())),
+            V_ASN1_UTCTIME);
+  EXPECT_EQ(ASN1StringAsView(X509_CRL_get0_lastUpdate(parsed.get())), kValid);
+
+  // UTCTime values with timezone offsets are invalid.
+  for (std::string_view tz_time : {"160926010000+0100", "160926010000-0400"}) {
+    SCOPED_TRACE(tz_time);
+    crl = make_crl_with_time(tz_time);
+    ASSERT_TRUE(crl);
+    EXPECT_FALSE(ReencodeCRL(crl.get()));
+    EXPECT_TRUE(ErrorsAreAndClear({{ERR_LIB_ASN1, ASN1_R_DECODE_ERROR}}));
+  }
+}
+
+TEST_P(X509VerifyTest, CRLScopeLargeDistributionPoints) {
+  UniquePtr<EVP_PKEY> key = PrivateKeyFromPEM(kP256Key);
+  ASSERT_THAT(key, testing::NotNull());
+  UniquePtr<X509> ca = MakeTestCert("CA", "CA", key.get(), /*is_ca=*/true);
+  ASSERT_THAT(ca, testing::NotNull());
+  ASSERT_TRUE(X509_sign(ca.get(), key.get(), EVP_sha256()));
+
+  constexpr int kNumURIs = 50000;
+  std::vector<std::string> cert_storage, crl_storage;
+  cert_storage.reserve(kNumURIs);
+  crl_storage.reserve(kNumURIs);
+  for (int i = 0; i < kNumURIs; ++i) {
+    cert_storage.push_back("http://crl.example.com/cert-only-" +
+                           std::to_string(i));
+    crl_storage.push_back("http://crl.example.com/crl-only-" +
+                          std::to_string(i));
+  }
+  std::vector<std::string_view> cert_uris(cert_storage.begin(),
+                                          cert_storage.end());
+  std::vector<std::string_view> crl_uris_mismatch(crl_storage.begin(),
+                                                  crl_storage.end());
+  std::vector<std::string_view> crl_uris_match = crl_uris_mismatch;
+  cert_uris.push_back("http://crl.example.com/match");
+  crl_uris_match.push_back("http://crl.example.com/match");
+
+  // Create the leaf certificate with 10 Distribution Point names.
+  UniquePtr<X509> leaf = MakeTestCert("CA", "Leaf", key.get(), /*is_ca=*/false);
+  ASSERT_THAT(leaf, testing::NotNull());
+  {
+    UniquePtr<DIST_POINT> dps[] = {
+        MakeDistributionPoint(MakeFullDistPointName(cert_uris))};
+    ASSERT_TRUE(AddCRLDistributionPoints(leaf.get(), dps));
+  }
+  ASSERT_TRUE(X509_sign(leaf.get(), key.get(), EVP_sha256()));
+
+  // Create a CRL that shares exactly one URI with the certificate.
+  UniquePtr<X509_CRL> crl_match = MakeTestCRL("CA", -1, 1);
+  ASSERT_THAT(crl_match, testing::NotNull());
+  ASSERT_TRUE(AddIssuingDistributionPoint(
+      crl_match.get(), MakeFullDistPointName(crl_uris_match)));
+  crl_match = SignAndReencodeCRL(crl_match.get(), key.get(), EVP_sha256());
+  ASSERT_THAT(crl_match, testing::NotNull());
+
+  // Create a CRL that shares zero URIs with the certificate.
+  UniquePtr<X509_CRL> crl_mismatch = MakeTestCRL("CA", -1, 1);
+  ASSERT_THAT(crl_mismatch, testing::NotNull());
+  ASSERT_TRUE(AddIssuingDistributionPoint(
+      crl_mismatch.get(), MakeFullDistPointName(crl_uris_mismatch)));
+  crl_mismatch =
+      SignAndReencodeCRL(crl_mismatch.get(), key.get(), EVP_sha256());
+  ASSERT_THAT(crl_mismatch, testing::NotNull());
+
+  // The matching CRL should safely pass verification via binary search.
+  EXPECT_EQ(X509_V_OK, Verify(leaf.get(), {ca.get()}, /*intermediates=*/{},
+                              {crl_match.get()}, X509_V_FLAG_CRL_CHECK));
+
+  // The mismatching CRL should correctly exhaust the binary search and fail.
+  EXPECT_EQ(X509_V_ERR_DIFFERENT_CRL_SCOPE,
+            Verify(leaf.get(), {ca.get()}, /*intermediates=*/{},
+                   {crl_mismatch.get()}, X509_V_FLAG_CRL_CHECK));
 }
 
 #if !defined(BORINGSSL_SHARED_LIBRARY)

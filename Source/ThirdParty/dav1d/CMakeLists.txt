@@ -62,6 +62,7 @@ if (WTF_CPU_ARM64)
         src/arm/64/ipred16.S
         src/arm/64/itx.S
         src/arm/64/itx16.S
+        src/arm/64/lf_mask.S
         src/arm/64/loopfilter.S
         src/arm/64/loopfilter16.S
         src/arm/64/looprestoration.S
