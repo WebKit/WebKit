@@ -209,6 +209,7 @@ class TestSuite
     std::string mFilterFile;
     std::string mResultsDirectory;
     std::string mResultsFile;
+    std::string mMetalShaderCacheDir;
     std::string mGTestOutput;
     std::string mHistogramJsonFile;
     int mShardCount;
