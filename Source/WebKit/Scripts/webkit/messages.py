@@ -1993,6 +1993,7 @@ def headers_for_type(type, for_implementation_file=False):
         'WebKit::IPCTesterVariant': ['"IPCTesterPayload.h"'],
         'WebKit::InputType': ['"FocusedElementInformation.h"'],
         'WebKit::JSObjectID': ['"JavaScriptEvaluationResult.h"'],
+        'WebKit::SelectionInSnapshot': ['"ImageOptions.h"'],
         'WebKit::SnapshotOption': ['"ImageOptions.h"'],
         'WebKit::LastNavigationWasAppInitiated': ['"AppPrivacyReport.h"'],
         'WebKit::LayerHostingContextID': ['"LayerHostingContext.h"'],

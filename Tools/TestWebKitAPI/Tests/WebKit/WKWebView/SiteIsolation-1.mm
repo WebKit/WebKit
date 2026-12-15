@@ -57,6 +57,7 @@
 #import <WebKit/WKPage.h>
 #import <WebKit/WKPageFindMatchesClient.h>
 #import <WebKit/WKProcessPoolPrivate.h>
+#import <WebKit/WKSnapshotConfigurationPrivate.h>
 #import <WebKit/WKStringCF.h>
 #import <WebKit/WKUIDelegatePrivate.h>
 #import <WebKit/WKURL.h>
@@ -2026,6 +2027,58 @@ TEST(SiteIsolation, RemoteSnapshotIncludesCrossSiteFrameScrollbars)
 
     // Put anything that observed the swizzled style back on the real one.
     [NSNotificationCenter.defaultCenter postNotificationName:NSPreferredScrollerStyleDidChangeNotification object:nil];
+}
+
+// A cross-site frame paints itself into remote snapshots in its own process, so its process has to leave
+// out its selection when the snapshot is taken without selection highlighting.
+TEST(SiteIsolation, RemoteSnapshotExcludesSelectionInCrossSiteFrame)
+{
+    HTTPServer server({
+        { "/mainframe"_s, { "<body style='margin: 0; background-color: rgb(0, 0, 255)'><iframe style='display: block; width: 300px; height: 200px; border: none;' src='https://webkit.org/iframe'></iframe></body>"_s } },
+        { "/iframe"_s, { "<style>::selection { background-color: rgb(255, 0, 0); }</style><body style='margin: 0; background-color: rgb(0, 255, 0)'><div id='target' style='font-size: 100px; line-height: 100px; white-space: pre'>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</div></body>"_s } }
+    }, HTTPServer::Protocol::HttpsProxy);
+
+    RetainPtr configuration = server.httpsProxyConfiguration();
+    setFeatureEnabled(configuration.get(), @"RemoteSnapshottingEnabled", true);
+    setFeatureEnabled(configuration.get(), @"UseGPUProcessForDOMRenderingEnabled", true);
+    CGFloat viewSize = 400;
+    auto [webView, navigationDelegate] = siteIsolatedViewAndDelegate(configuration, CGRectMake(0, 0, viewSize, viewSize));
+    [webView loadRequest:[NSURLRequest requestWithURL:[NSURL URLWithString:@"https://example.com/mainframe"]]];
+    [navigationDelegate waitForDidFinishNavigationAndLoadInSubframe];
+    RetainPtr childFrame = [webView firstChildFrame];
+
+    [webView objectByEvaluatingJavaScript:@"getSelection().selectAllChildren(document.getElementById('target'))" inFrame:childFrame.get()];
+    EXPECT_WK_STREQ("range", [webView stringByEvaluatingJavaScript:@"getSelection().type.toLowerCase()" inFrame:childFrame.get()]);
+
+    auto takeSnapshot = [&](BOOL includesSelectionHighlighting) {
+        RetainPtr snapshotConfiguration = adoptNS([[WKSnapshotConfiguration alloc] init]);
+        [snapshotConfiguration setRect:NSMakeRect(0, 0, viewSize, viewSize)];
+        [snapshotConfiguration setSnapshotWidth:@(viewSize)];
+        [snapshotConfiguration _setIncludesSelectionHighlighting:includesSelectionHighlighting];
+
+        __block RetainPtr<CGImageRef> image;
+        __block bool done = false;
+        [webView takeSnapshotWithConfiguration:snapshotConfiguration.get() completionHandler:^(NSImage *snapshotImage, NSError *error) {
+            EXPECT_NULL(error);
+            image = Util::convertToCGImage(snapshotImage);
+            done = true;
+        }];
+        Util::run(&done);
+        return image;
+    };
+
+    // The selection covers the start of the frame, which is otherwise green, and the main frame is blue around it.
+    // A snapshot that excludes selection highlighting must show the frame's green background under the selection.
+    RetainPtr imageWithoutSelection = takeSnapshot(NO);
+    ASSERT_NOT_NULL(imageWithoutSelection.get());
+    CGImagePixelReader readerWithoutSelection { imageWithoutSelection.get() };
+    unsigned scale = readerWithoutSelection.width() / viewSize;
+    EXPECT_WK_STREQ("rgb(0, 255, 0)", readerWithoutSelection.cssColorAt(20 * scale, 50 * scale));
+    EXPECT_WK_STREQ("rgb(0, 255, 0)", readerWithoutSelection.cssColorAt(20 * scale, 150 * scale));
+    EXPECT_WK_STREQ("rgb(0, 0, 255)", readerWithoutSelection.cssColorAt(350 * scale, 50 * scale));
+
+    // Taking the snapshot leaves the selection in place.
+    EXPECT_WK_STREQ("range", [webView stringByEvaluatingJavaScript:@"getSelection().type.toLowerCase()" inFrame:childFrame.get()]);
 }
 
 TEST(SiteIsolation, OverlayScrollbarStyleChangeUpdatesCrossOriginIframe)

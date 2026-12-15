@@ -59,6 +59,9 @@ enum class SnapshotOption : uint16_t {
 
 using SnapshotOptions = OptionSet<SnapshotOption>;
 
+// Frames hosted in other processes paint their own selection, so they are told whether to include it.
+enum class SelectionInSnapshot : bool { Include, Exclude };
+
 inline ImageOptions snapshotOptionsToImageOptions(SnapshotOptions snapshotOptions)
 {
     if (snapshotOptions.contains(SnapshotOption::Shareable))

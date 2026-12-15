@@ -38,3 +38,5 @@ header: "ImageOptions.h"
     Accelerated,
     AllowHDR,
 };
+
+enum class WebKit::SelectionInSnapshot : bool
