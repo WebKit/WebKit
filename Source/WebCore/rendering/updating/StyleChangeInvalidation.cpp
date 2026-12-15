@@ -670,6 +670,9 @@ void StyleChangeInvalidation::updateShapeOutside(const Style::ComputedStyle* old
     if (!box)
         return;
     CheckedRef newStyle = box->style();
+    // shape-outside only applies to floats.
+    if (!isOutOfFlowOrFloatingBoxWithStyle(*box, newStyle) && !(oldStyle && isOutOfFlowOrFloatingBoxWithStyle(*box, *oldStyle)))
+        return;
     if ((oldStyle && !oldStyle->shapeOutside().isNone()) || !newStyle->shapeOutside().isNone())
         box->updateShapeOutsideInfoAfterStyleChange(newStyle, oldStyle, m_diff);
 }
