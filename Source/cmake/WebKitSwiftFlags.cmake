@@ -153,6 +153,8 @@ set(WEBKIT_SWIFT_FATAL_DIAGNOSTIC_FLAGS
     "-Werror NoUsage"
     "-Werror NoUseUnstructuredThrowingTask"
     "-Werror OptionObsoletedByModuleSelectors"
+    "-Werror ResultBuilderMethods"
+    "-Werror StringInterpolationConformance"
     "-Werror UnnecessaryEffectMarker"
     "-Werror UselessAvailabilityCheck"
     "-Werror UselessConditionalStatement"
