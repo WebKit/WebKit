@@ -38,6 +38,7 @@ struct RemoteAudioSessionConfiguration {
     uint64_t numberOfOutputChannels { 0 };
     uint64_t maximumNumberOfOutputChannels { 0 };
     uint64_t preferredBufferSize { 0 };
+    uint64_t defaultBufferSize { 0 };
     uint64_t outputLatency { 0 };
     bool isMuted { false };
     String sceneIdentifier;

@@ -67,6 +67,7 @@ private:
     RouteSharingPolicy routeSharingPolicy() const final;
     String routingContextUID() const final;
     size_t preferredBufferSize() const final;
+    size_t defaultBufferSize() const final;
     void setPreferredBufferSize(size_t) final;
     size_t outputLatency() const final;
     bool isMuted() const final;
@@ -81,6 +82,7 @@ private:
     SoundStageSize soundStageSize() const final { return m_soundStageSize; }
 
     mutable std::optional<size_t> m_preferredBufferSize;
+    mutable std::optional<size_t> m_defaultBufferSize;
 
     String m_lastSetPreferredMicrophoneID;
     const RetainPtr<WebInterruptionObserverHelper> m_interruptionObserverHelper;

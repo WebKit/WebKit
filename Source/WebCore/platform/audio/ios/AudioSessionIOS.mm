@@ -397,8 +397,18 @@ size_t AudioSessionIOS::preferredBufferSize() const
     return *m_preferredBufferSize;
 }
 
+size_t AudioSessionIOS::defaultBufferSize() const
+{
+    if (!m_defaultBufferSize)
+        m_defaultBufferSize = preferredBufferSize();
+    return *m_defaultBufferSize;
+}
+
 void AudioSessionIOS::setPreferredBufferSize(size_t bufferSize)
 {
+    if (!bufferSize)
+        bufferSize = defaultBufferSize();
+
     if (m_preferredBufferSize == bufferSize)
         return;
     ALWAYS_LOG(LOGIDENTIFIER, bufferSize);

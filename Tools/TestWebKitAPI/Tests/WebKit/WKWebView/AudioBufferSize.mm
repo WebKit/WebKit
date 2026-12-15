@@ -80,11 +80,15 @@ TEST(WebKit, AudioBufferSize)
 
     [webView synchronouslyLoadTestPageNamed:@"audio-buffer-size"];
 
+    auto bufferSizeBeforePlaying = [webView stringByEvaluatingJavaScript:@"window.internals.currentAudioBufferSize()"].doubleValue;
+
     __block bool gotMessage = false;
+    // Audible playback leaves the size to the default, so play the video muted to get the low power size.
+    [webView stringByEvaluatingJavaScript:@"document.getElementsByTagName('video')[0].muted = true"];
     [webView performAfterReceivingMessage:@"playing" action:^{ gotMessage = true; }];
     [webView evaluateJavaScript:@"playVideo()" completionHandler:nil];
     TestWebKitAPI::Util::run(&gotMessage);
-    auto bufferSizePlayingAudio = [webView stringByEvaluatingJavaScript:@"window.internals.currentAudioBufferSize()"].doubleValue;
+    auto bufferSizePlayingAudio = waitForBufferSizeChange(webView.get(), bufferSizeBeforePlaying);
 
     [webView evaluateJavaScript:@"startCapture()" completionHandler:nil];
     [delegate waitUntilPrompted];
