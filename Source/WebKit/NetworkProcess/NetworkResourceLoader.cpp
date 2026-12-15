@@ -3314,7 +3314,7 @@ void NetworkResourceLoader::reportNetworkUsageToAllServiceWorkerClients(WebCore:
 void NetworkResourceLoader::removeQuickLookTemporaryFilesIfNeeded(const String& path)
 {
     uint64_t totalSize = 0;
-    FileSystem::traverseDirectory(path, [&](const String& fileName, FileSystem::FileType fileType) {
+    FileSystem::traverseDirectory(path.impl(), [&](const String& fileName, FileSystem::FileType fileType) {
         if (fileType == FileSystem::FileType::Directory && fileName.startsWith("QuickLook"_s)) {
             auto size = FileSystem::directorySize(FileSystem::pathByAppendingComponent(path, fileName));
             if (size)
@@ -3327,13 +3327,13 @@ void NetworkResourceLoader::removeQuickLookTemporaryFilesIfNeeded(const String& 
     if (totalSize < maxDirectorySize)
         return;
 
-    FileSystem::traverseDirectory(path, [&](const String& fileName, FileSystem::FileType fileType) {
+    FileSystem::traverseDirectory(path.impl(), [&](const String& fileName, FileSystem::FileType fileType) {
         if (fileType == FileSystem::FileType::Directory && fileName.startsWith("QuickLook"_s)) {
             String tempQuickLookDirectory = FileSystem::pathByAppendingComponent(path, fileName);
-            FileSystem::traverseDirectory(tempQuickLookDirectory, [&](const String& fileName, FileSystem::FileType fileType) {
+            FileSystem::traverseDirectory(tempQuickLookDirectory.impl(), [&](const String& fileName, FileSystem::FileType fileType) {
                 FileSystem::deleteFile(FileSystem::pathByAppendingComponent(tempQuickLookDirectory, fileName));
             });
-            FileSystem::deleteEmptyDirectory(tempQuickLookDirectory);
+            FileSystem::deleteEmptyDirectory(tempQuickLookDirectory.impl());
         }
     });
 }
@@ -3353,16 +3353,16 @@ void NetworkResourceLoader::writeTemporaryQuickLookData(const WebCore::Fragmente
 {
     if (isMainResource() && PreviewConverter::supportsMIMEType(m_response.mimeType())) {
         if (m_temporaryQuickLookFilename.isEmpty()) {
-            String uniqueTemporaryDirectory = FileSystem::createTemporaryDirectory("QuickLook"_s);
-            removeQuickLookTemporaryFilesIfNeeded(FileSystem::parentPath(uniqueTemporaryDirectory));
+            String uniqueTemporaryDirectory = FileSystem::createTemporaryDirectory("QuickLook"_si);
+            removeQuickLookTemporaryFilesIfNeeded(FileSystem::parentPath(uniqueTemporaryDirectory.impl()));
             m_temporaryQuickLookFilename = FileSystem::pathByAppendingComponent(uniqueTemporaryDirectory, m_response.url().lastPathComponent().toString());
-            m_temporaryQuickLookFileHandle = FileSystem::openFile(m_temporaryQuickLookFilename, FileSystem::FileOpenMode::ReadWrite, FileSystem::FileAccessPermission::User);
+            m_temporaryQuickLookFileHandle = FileSystem::openFile(m_temporaryQuickLookFilename.impl(), FileSystem::FileOpenMode::ReadWrite, FileSystem::FileAccessPermission::User);
         }
         constexpr uint64_t maxFileSize = 1024 * 1024 * 1024;
-        auto currentSize = FileSystem::fileSize(m_temporaryQuickLookFilename);
+        auto currentSize = FileSystem::fileSize(m_temporaryQuickLookFilename.impl());
         if (currentSize && *currentSize > maxFileSize) {
             m_temporaryQuickLookFileHandle = { };
-            FileSystem::deleteFile(m_temporaryQuickLookFilename);
+            FileSystem::deleteFile(m_temporaryQuickLookFilename.impl());
         } else
             buffer.forEachSegment([&](auto span) { m_temporaryQuickLookFileHandle.write(span); });
     }

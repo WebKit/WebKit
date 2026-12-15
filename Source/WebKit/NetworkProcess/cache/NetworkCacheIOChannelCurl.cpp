@@ -47,7 +47,7 @@ IOChannel::IOChannel(const String& filePath, Type type, std::optional<WorkQueue:
     }
 
     Locker locker { m_lock };
-    m_fileDescriptor = FileSystem::openFile(filePath, mode);
+    m_fileDescriptor = FileSystem::openFile(filePath.impl(), mode);
 }
 
 IOChannel::~IOChannel()

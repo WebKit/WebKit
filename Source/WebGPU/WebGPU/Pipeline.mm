@@ -1174,7 +1174,7 @@ static void printToFileForPsoRepro()
     }
 
     outputURL = [outputURL URLByAppendingPathComponent:@"psoRepro.mm"];
-    if (FileSystem::overwriteEntireFile(outputURL.path, byteCast<uint8_t>(psoReproStringBuilder().span<Latin1Character>())))
+    if (FileSystem::overwriteEntireFile(StringImpl::create(outputURL.path).get(), byteCast<uint8_t>(psoReproStringBuilder().span<Latin1Character>())))
         WTFLogAlways("Sucessfully saved repro to %@", outputURL); // NOLINT
     else
         WTFLogAlways("Error saving repro to %@ - %@", outputURL, error); // NOLINT

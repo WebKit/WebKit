@@ -2093,7 +2093,7 @@ TEST(ServiceWorkers, ServiceWorkerAndCacheStorageSpecificDirectories)
     [webView loadRequest:server.request("/second.html"_s)];
     TestWebKitAPI::Util::run(&done);
     done = false;
-    RetainPtr tempDirectoryInUse = FileSystem::realPath(tempDirectory).createNSString();
+    RetainPtr tempDirectoryInUse = createNSString(FileSystem::realPath(StringImpl::create(tempDirectory).get()));
     String expectedString = [NSString stringWithFormat:@"\"path\": \"%@\"", tempDirectoryInUse.get()];
     EXPECT_TRUE(retrievedString.contains(expectedString));
 

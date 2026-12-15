@@ -197,7 +197,7 @@ static std::expected<UniqueRef<SQLiteDatabase>, ShouldDeleteAndRetry> openAndMig
 {
     ASSERT(!RunLoop::isMain());
 
-    if (path != ":memory:"_s && !FileSystem::fileExists(path) && !FileSystem::makeAllDirectories(FileSystem::parentPath(path))) {
+    if (path != ":memory:"_s && !FileSystem::fileExists(path.impl()) && !FileSystem::makeAllDirectories(FileSystem::parentPath(path.impl()))) {
         RELEASE_LOG_ERROR(Push, "Couldn't create PushDatabase parent directories for path %s", path);
         return makeUnexpected(ShouldDeleteAndRetry::No);
     }
@@ -226,7 +226,7 @@ static std::expected<UniqueRef<SQLiteDatabase>, ShouldDeleteAndRetry> openAndMig
     }
 
     if (version < currentPushDatabaseVersion) {
-        FileSystem::setExcludedFromBackup(FileSystem::parentPath(path), true);
+        FileSystem::setExcludedFromBackup(FileSystem::parentPath(path.impl()), true);
 
         SQLiteTransaction transaction(db);
         transaction.begin();

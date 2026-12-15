@@ -1052,7 +1052,7 @@ void WebProcess::initializeSandbox(const AuxiliaryProcessInitializationParameter
 #elif ENABLE(SIMULATOR_SANDBOX)
     auto webKitBundle = [NSBundle bundleForClass:NSClassFromString(@"WKWebView")];
     String path = makeString(String([webKitBundle bundlePath]), "/com.apple.WebKit.WebContent.simulator"_s);
-    auto handle = FileSystem::openFile(path, FileSystem::FileOpenMode::Read, FileSystem::FileAccessPermission::All, { FileSystem::FileLockMode::Exclusive, FileSystem::FileLockMode::Nonblocking });
+    auto handle = FileSystem::openFile(path.impl(), FileSystem::FileOpenMode::Read, FileSystem::FileAccessPermission::All, { FileSystem::FileLockMode::Exclusive, FileSystem::FileLockMode::Nonblocking });
     if (auto data = handle.readAll()) {
         int rv = sandbox_apply_bytecode(data->mutableSpan().data(), data->size(), nullptr);
         RELEASE_ASSERT(!rv);

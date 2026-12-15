@@ -2333,7 +2333,7 @@ public:
     WebPushDBuiltInWebCentersTest()
         : WebPushDTest(LaunchOnlyOnce::Yes, htmlSource, InstallDataStoreDelegate::Yes, BuiltInNotificationsEnabled::Yes, BuiltInWebCenters::Yes)
     {
-        FileSystem::deleteNonEmptyDirectory(webCenterBundlesDirectory());
+        FileSystem::deleteNonEmptyDirectory(webCenterBundlesDirectory().impl());
     }
 
     String webCenterBundlesDirectory()
@@ -2366,7 +2366,7 @@ public:
 
     String webCenterBundle(const String& centerIdentifier)
     {
-        RetainPtr infoPlistPath = FileSystem::pathByAppendingComponents(webCenterBundlesDirectory(), std::initializer_list<StringView>({ centerIdentifier, "Contents"_s, "Info.plist"_s })).createNSString();
+        RetainPtr infoPlistPath = createNSString(FileSystem::pathByAppendingComponents(webCenterBundlesDirectory(), std::initializer_list<StringView>({ centerIdentifier, "Contents"_s, "Info.plist"_s })));
         RetainPtr<NSDictionary> info = [NSDictionary dictionaryWithContentsOfFile:infoPlistPath.get()];
         if (!info)
             return { };

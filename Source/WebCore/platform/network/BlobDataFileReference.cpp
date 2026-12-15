@@ -41,7 +41,7 @@ BlobDataFileReference::BlobDataFileReference(const String& path, const String& r
 BlobDataFileReference::~BlobDataFileReference()
 {
     if (!m_replacementPath.isNull())
-        FileSystem::deleteFile(m_replacementPath);
+        FileSystem::deleteFile(m_replacementPath.impl());
 }
 
 const String& BlobDataFileReference::path()
@@ -88,7 +88,7 @@ void BlobDataFileReference::startTrackingModifications()
 #endif
 
     // FIXME: Some platforms provide better ways to listen for file system object changes, consider using these.
-    auto modificationTime = FileSystem::fileModificationTime(m_path);
+    auto modificationTime = FileSystem::fileModificationTime(m_path.impl());
     if (!modificationTime)
         return;
 
@@ -100,7 +100,7 @@ void BlobDataFileReference::startTrackingModifications()
 #endif
 
     // This is a registered blob with a replacement file. Get the size of the replacement file.
-    auto fileSize = FileSystem::fileSize(m_replacementPath.isNull() ? m_path : m_replacementPath);
+    auto fileSize = FileSystem::fileSize((m_replacementPath.isNull() ? m_path : m_replacementPath).impl());
     if (!fileSize)
         return;
 

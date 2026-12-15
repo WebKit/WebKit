@@ -58,10 +58,10 @@ IconDatabase::IconDatabase(const String& path, AllowDatabaseWrite allowDatabaseW
     // We initialize the database synchronously, it's hopefully fast enough because it makes
     // the implementation a lot simpler.
     m_workQueue->dispatchSync([&] {
-        if (allowDatabaseWrite == AllowDatabaseWrite::No && (path.isNull() || !FileSystem::fileExists(path)))
+        if (allowDatabaseWrite == AllowDatabaseWrite::No && (path.isNull() || !FileSystem::fileExists(path.impl())))
             return;
 
-        auto databaseDirectory = FileSystem::parentPath(path);
+        auto databaseDirectory = FileSystem::parentPath(path.impl());
         FileSystem::makeAllDirectories(databaseDirectory);
         if (!m_db->open(path)) {
             RELEASE_LOG_ERROR(IconDatabase, "Unable to open favicon database '%s' (%i) - %s", path, m_db->lastError(), m_db->lastErrorMsg());

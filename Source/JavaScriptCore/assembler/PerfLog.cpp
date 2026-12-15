@@ -230,11 +230,11 @@ void PerfLog::log(const UTF8CString& name, MacroAssemblerCodeRef<LinkBufferPtrTa
             auto& irDumpDir = logger.m_irDumpDirectory;
             if (irDumpDir.isNull()) {
                 auto result = FileSystem::openTemporaryFile(baseName, ".txt"_s);
-                filePath = result.first;
+                filePath = WTF::move(result.first);
                 handle = WTF::move(result.second);
             } else {
                 filePath = makeString(irDumpDir, FileSystem::pathSeparator, baseName, ".txt"_s);
-                handle = FileSystem::openFile(filePath, FileSystem::FileOpenMode::Truncate);
+                handle = FileSystem::openFile(filePath.impl(), FileSystem::FileOpenMode::Truncate);
             }
 
             if (handle) {
@@ -248,7 +248,7 @@ void PerfLog::log(const UTF8CString& name, MacroAssemblerCodeRef<LinkBufferPtrTa
                     handle.write(asByteSpan(line.span()));
                 }
                 handle.flush();
-                irFilePath = FileSystem::fileSystemRepresentation(filePath);
+                irFilePath = FileSystem::fileSystemRepresentation(filePath.impl());
 
                 // Convert code entries to (codeOffset, 1-based lineNumber) pairs.
                 for (auto& codeEntry : irDebugInfo->codeEntries)

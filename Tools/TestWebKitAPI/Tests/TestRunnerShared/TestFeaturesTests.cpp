@@ -72,13 +72,13 @@ protected:
     void TearDown() override
     {
         if (!m_testFilePath.isNull())
-            FileSystem::deleteFile(m_testFilePath);
+            FileSystem::deleteFile(m_testFilePath.impl());
     }
 
     WTR::TestHeader testHeaderForTestFileWithFirstLine(std::string_view firstLine)
     {
         auto [path, handle] = FileSystem::openTemporaryFile("TestHeaderForTest"_s, ".html"_s);
-        m_testFilePath = path;
+        m_testFilePath = path.get();
         EXPECT_TRUE(!!handle);
         EXPECT_TRUE(!!handle.write(byteCast<uint8_t>(std::span { firstLine })));
         handle = { };

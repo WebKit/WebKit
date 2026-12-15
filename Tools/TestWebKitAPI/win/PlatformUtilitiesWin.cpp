@@ -40,7 +40,7 @@ static String moduleDirectory()
     wchar_t filename[bufferLength];
     auto len = GetModuleFileName(nullptr, filename, bufferLength);
     ASSERT(len > 0);
-    return FileSystem::parentPath(String(filename, len));
+    return FileSystem::parentPath(String(filename, len).impl());
 }
 
 WKStringRef createInjectedBundlePath()

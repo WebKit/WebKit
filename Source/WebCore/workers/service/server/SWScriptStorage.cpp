@@ -47,7 +47,7 @@ static bool shouldUseFileMapping(uint64_t fileSize)
 
 SWScriptStorage::SWScriptStorage(const String& directory)
     : m_directory(directory)
-    , m_salt(valueOrDefault(FileSystem::readOrMakeSalt(saltPath())))
+    , m_salt(valueOrDefault(FileSystem::readOrMakeSalt(saltPath().impl())))
 {
     ASSERT(!isMainThread());
 }
@@ -86,7 +86,7 @@ ScriptBuffer SWScriptStorage::store(const ServiceWorkerRegistrationKey& registra
     assertIsCurrent(m_ownerQueue);
 
     auto scriptPath = this->scriptPath(registrationKey, scriptURL);
-    FileSystem::makeAllDirectories(FileSystem::parentPath(scriptPath));
+    FileSystem::makeAllDirectories(FileSystem::parentPath(scriptPath.impl()));
 
     size_t size = script.size();
 
@@ -97,10 +97,10 @@ ScriptBuffer SWScriptStorage::store(const ServiceWorkerRegistrationKey& registra
     };
 
     // Make sure we delete the file before writing as there may be code using a mmap'd version of this file.
-    FileSystem::deleteFile(scriptPath);
+    FileSystem::deleteFile(scriptPath.impl());
 
     if (!shouldUseFileMapping(size)) {
-        auto handle = FileSystem::openFile(scriptPath, FileSystem::FileOpenMode::Truncate);
+        auto handle = FileSystem::openFile(scriptPath.impl(), FileSystem::FileOpenMode::Truncate);
         if (!handle) {
             RELEASE_LOG_ERROR(ServiceWorker, "SWScriptStorage::store: Failure to store %s, FileSystem::openFile() failed", scriptPath);
             return { };
@@ -114,7 +114,7 @@ ScriptBuffer SWScriptStorage::store(const ServiceWorkerRegistrationKey& registra
         return script;
     }
 
-    auto mappedFile = FileSystem::mapToFile(scriptPath, size, WTF::move(iterateOverBufferAndWriteData));
+    auto mappedFile = FileSystem::mapToFile(scriptPath.impl(), size, WTF::move(iterateOverBufferAndWriteData));
     if (!mappedFile) {
         RELEASE_LOG_ERROR(ServiceWorker, "SWScriptStorage::store: Failure to store %s, FileSystem::mapToFile() failed", scriptPath);
         return { };
@@ -127,7 +127,7 @@ ScriptBuffer SWScriptStorage::retrieve(const ServiceWorkerRegistrationKey& regis
     assertIsCurrent(m_ownerQueue);
 
     auto scriptPath = this->scriptPath(registrationKey, scriptURL);
-    auto fileSize = FileSystem::fileSize(scriptPath);
+    auto fileSize = FileSystem::fileSize(scriptPath.impl());
     if (!fileSize) {
         RELEASE_LOG_ERROR(ServiceWorker, "SWScriptStorage::retrieve: Failure to retrieve %s, FileSystem::fileSize() failed", scriptPath);
         return { };
@@ -143,7 +143,7 @@ ScriptBuffer SWScriptStorage::retrieve(const ServiceWorkerRegistrationKey& regis
 void SWScriptStorage::clear(const ServiceWorkerRegistrationKey& registrationKey)
 {
     auto registrationDirectory = this->registrationDirectory(registrationKey);
-    bool result = FileSystem::deleteNonEmptyDirectory(registrationDirectory);
+    bool result = FileSystem::deleteNonEmptyDirectory(registrationDirectory.impl());
     RELEASE_LOG_ERROR_IF(!result, ServiceWorker, "SWScriptStorage::clear: Failure to clear scripts for registration %s", registrationKey.toDatabaseKey());
 }
 

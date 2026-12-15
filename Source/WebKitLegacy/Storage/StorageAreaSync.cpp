@@ -240,7 +240,7 @@ void StorageAreaSync::openDatabase(OpenDatabaseParamType openingStrategy)
 
     String databaseFilename = m_syncManager->fullDatabaseFilename(m_databaseIdentifier);
 
-    if (!FileSystem::fileExists(databaseFilename) && openingStrategy == SkipIfNonExistent)
+    if (!FileSystem::fileExists(databaseFilename.impl()) && openingStrategy == SkipIfNonExistent)
         return;
 
     if (databaseFilename.isEmpty()) {
@@ -523,7 +523,7 @@ void StorageAreaSync::deleteEmptyDatabase()
         });
     } else {
         String databaseFilename = m_syncManager->fullDatabaseFilename(m_databaseIdentifier);
-        if (!FileSystem::deleteFile(databaseFilename))
+        if (!FileSystem::deleteFile(databaseFilename.impl()))
             LOG_ERROR("Failed to delete database file %s\n", databaseFilename);
     }
 }

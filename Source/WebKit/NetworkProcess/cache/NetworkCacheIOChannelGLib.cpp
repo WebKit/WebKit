@@ -39,7 +39,7 @@ namespace NetworkCache {
 
 IOChannel::IOChannel(const String& filePath, Type type, std::optional<WorkQueue::QOS> qos)
 {
-    auto path = FileSystem::fileSystemRepresentation(filePath);
+    auto path = FileSystem::fileSystemRepresentation(filePath.impl());
     GRefPtr<GFile> file = gFileNewForPath(path);
 
     Locker locker { m_lock };

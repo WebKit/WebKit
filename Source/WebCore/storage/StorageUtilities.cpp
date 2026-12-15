@@ -46,10 +46,10 @@ std::optional<ClientOrigin> readOriginFromFile(const String& filePath)
 {
     ASSERT(!RunLoop::isMain());
 
-    if (filePath.isEmpty() || !FileSystem::fileExists(filePath))
+    if (filePath.isEmpty() || !FileSystem::fileExists(filePath.impl()))
         return std::nullopt;
 
-    auto originContent = FileSystem::readEntireFile(filePath);
+    auto originContent = FileSystem::readEntireFile(filePath.impl());
     if (!originContent)
         return std::nullopt;
 
@@ -62,11 +62,11 @@ std::optional<ClientOrigin> readOriginFromFile(const String& filePath)
 
 bool writeOriginToFile(const String& filePath, const ClientOrigin& origin)
 {
-    if (filePath.isEmpty() || FileSystem::fileExists(filePath))
+    if (filePath.isEmpty() || FileSystem::fileExists(filePath.impl()))
         return false;
 
-    FileSystem::makeAllDirectories(FileSystem::parentPath(filePath));
-    auto originFileHandle = FileSystem::openFile(filePath, FileSystem::FileOpenMode::ReadWrite);
+    FileSystem::makeAllDirectories(FileSystem::parentPath(filePath.impl()));
+    auto originFileHandle = FileSystem::openFile(filePath.impl(), FileSystem::FileOpenMode::ReadWrite);
 
     if (!originFileHandle) {
         LOG_ERROR("writeOriginToFile: Failed to open origin file '%s'", filePath);

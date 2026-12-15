@@ -667,7 +667,7 @@ static HashMap<Ref<CSSStyleSheet>, String> addSubresourcesForCSSStyleSheetsIfNec
                     return subresource->url() == url;
                 });
                 if (index != notFound) {
-                    auto fileName = FileSystem::lastComponentOfPathIgnoringTrailingSlash(borrow(subresources)[index]->relativeFilePath());
+                    String fileName = FileSystem::lastComponentOfPathIgnoringTrailingSlash(borrow(subresources)[index]->relativeFilePath().impl());
                     uniqueFileNames.remove(fileName);
                     uniqueSubresources.remove(url.string());
                     subresources.removeAt(index);
@@ -686,7 +686,7 @@ static HashMap<Ref<CSSStyleSheet>, String> addSubresourcesForCSSStyleSheetsIfNec
     auto frameName = frame.tree().uniqueName();
     for (auto& [urlString, path] : borrow(uniqueSubresources)) {
         // The style sheet files are stored in the same directory as other subresources.
-        serializationContext.replacementURLStrings.add(urlString, FileSystem::lastComponentOfPathIgnoringTrailingSlash(path));
+        serializationContext.replacementURLStrings.add(urlString, FileSystem::lastComponentOfPathIgnoringTrailingSlash(path.impl()));
     }
 
     for (auto& [cssStyleSheet, path]  : borrow(uniqueCSSStyleSheets)) {
@@ -746,7 +746,7 @@ RefPtr<LegacyWebArchive> LegacyWebArchive::createInternal(const String& markupSt
             if (options.shouldArchiveSubframes == ShouldArchiveSubframes::No) {
                 if (!subresourcesDirectoryName.isNull() && (!localChildFrame || hasResponseURLForSaving(*localChildFrame))) {
                     auto subframeMainResourceRelativePath = subframeMainResourceFilePath(subresourcesDirectoryName, childFrame->frameID());
-                    uniqueSubresources.add(makeString(childFrame->frameID().toUInt64()), frame.isMainFrame() ? subframeMainResourceRelativePath : FileSystem::lastComponentOfPathIgnoringTrailingSlash(subframeMainResourceRelativePath));
+                    uniqueSubresources.add(makeString(childFrame->frameID().toUInt64()), frame.isMainFrame() ? subframeMainResourceRelativePath : FileSystem::lastComponentOfPathIgnoringTrailingSlash(subframeMainResourceRelativePath.impl()));
                 }
                 subframeIdentifiers.append(childFrame->frameID());
                 continue;
@@ -759,7 +759,7 @@ RefPtr<LegacyWebArchive> LegacyWebArchive::createInternal(const String& markupSt
                 RefPtr subframeMainResource = subframeArchive->mainResource();
                 auto subframeMainResourceURL = subframeMainResource ? subframeMainResource->url() : URL { };
                 if (!subframeMainResourceURL.isEmpty()) {
-                    auto subframeMainResourceRelativePath = frame.isMainFrame() ? subframeMainResource->relativeFilePath() : FileSystem::lastComponentOfPathIgnoringTrailingSlash(subframeMainResource->relativeFilePath());
+                    auto subframeMainResourceRelativePath = frame.isMainFrame() ? subframeMainResource->relativeFilePath() : FileSystem::lastComponentOfPathIgnoringTrailingSlash(subframeMainResource->relativeFilePath().impl());
                     uniqueSubresources.add(makeString(childFrame->frameID().toUInt64()), subframeMainResourceRelativePath);
                 }
                 subframeArchives.append(subframeArchive.releaseNonNull());

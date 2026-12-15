@@ -1941,7 +1941,7 @@ RefPtr<WebCore::LegacyPreviewLoaderClient> WebFrameLoaderClient::createPreviewLo
 
         ~QuickLookDocumentWriter()
         {
-            FileSystem::deleteFile(m_filePath.get());
+            FileSystem::deleteFile(StringImpl::create(m_filePath.get()).get());
         }
 
     private:

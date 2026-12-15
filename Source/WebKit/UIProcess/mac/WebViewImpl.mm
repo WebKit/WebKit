@@ -5157,7 +5157,7 @@ void WebViewImpl::writeToURLForFilePromiseProvider(NSFilePromiseProvider *provid
             NSError *error = nil;
             if ([data writeToURL:fileURL options:NSDataWritingAtomic error:&error]) {
                 if (!imageURLString.isEmpty())
-                    FileSystem::setMetadataURL(fileURL.path, imageURLString);
+                    FileSystem::setMetadataURL(StringImpl::create(fileURL.path).get(), imageURLString.impl());
                 completionHandler(nil);
             } else
                 completionHandler(error);
@@ -5643,7 +5643,7 @@ NSArray *WebViewImpl::namesOfPromisedFilesDroppedAtDestination(NSURL *dropDestin
         LOG_ERROR("Failed to create image file via -[NSFileWrapper writeToURL:options:originalContentsURL:error:]");
 
     if (!m_promisedImageDragData->url.isEmpty())
-        FileSystem::setMetadataURL(path.get(), m_promisedImageDragData->url);
+        FileSystem::setMetadataURL(StringImpl::create(path.get()).get(), m_promisedImageDragData->url.impl());
 
     return @[[path lastPathComponent]];
 }

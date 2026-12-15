@@ -68,7 +68,7 @@ public:
         
         // create temp file
         auto result = FileSystem::openTemporaryFile("tempTestFile"_s);
-        m_tempFilePath = result.first;
+        m_tempFilePath = WTF::move(result.first);
         auto handle = WTF::move(result.second);
         ASSERT_TRUE(!!handle);
 
@@ -78,7 +78,7 @@ public:
     
     void TearDown() override
     {
-        FileSystem::deleteFile(m_tempFilePath);
+        FileSystem::deleteFile(m_tempFilePath.impl());
         resetTestState();
     }
     
@@ -107,7 +107,7 @@ static String createCommand(const String& path, const String& payload)
 
 static String readContentsOfFile(const String& path)
 {
-    auto buffer = FileSystem::readEntireFile(path);
+    auto buffer = FileSystem::readEntireFile(path.impl());
     if (!buffer)
         return emptyString();
 
@@ -120,7 +120,7 @@ static String readContentsOfFile(const String& path)
 
 TEST_F(FileMonitorTest, DetectChange)
 {
-    EXPECT_TRUE(FileSystem::fileExists(tempFilePath()));
+    EXPECT_TRUE(FileSystem::fileExists(tempFilePath().impl()));
 
     WTF::initializeMainThread();
 
@@ -160,7 +160,7 @@ TEST_F(FileMonitorTest, DetectChange)
 
 TEST_F(FileMonitorTest, DetectMultipleChanges)
 {
-    EXPECT_TRUE(FileSystem::fileExists(tempFilePath()));
+    EXPECT_TRUE(FileSystem::fileExists(tempFilePath().impl()));
 
     WTF::initializeMainThread();
 
@@ -218,7 +218,7 @@ TEST_F(FileMonitorTest, DetectMultipleChanges)
 
 TEST_F(FileMonitorTest, DetectDeletion)
 {
-    EXPECT_TRUE(FileSystem::fileExists(tempFilePath()));
+    EXPECT_TRUE(FileSystem::fileExists(tempFilePath().impl()));
 
     WTF::initializeMainThread();
 
@@ -251,7 +251,7 @@ TEST_F(FileMonitorTest, DetectDeletion)
 
 TEST_F(FileMonitorTest, DetectChangeAndThenDelete)
 {
-    EXPECT_TRUE(FileSystem::fileExists(tempFilePath()));
+    EXPECT_TRUE(FileSystem::fileExists(tempFilePath().impl()));
 
     WTF::initializeMainThread();
 
@@ -302,7 +302,7 @@ TEST_F(FileMonitorTest, DetectChangeAndThenDelete)
 
 TEST_F(FileMonitorTest, DetectDeleteButNotSubsequentChange)
 {
-    EXPECT_TRUE(FileSystem::fileExists(tempFilePath()));
+    EXPECT_TRUE(FileSystem::fileExists(tempFilePath().impl()));
 
     WTF::initializeMainThread();
 
@@ -335,9 +335,9 @@ TEST_F(FileMonitorTest, DetectDeleteButNotSubsequentChange)
     resetTestState();
 
     testQueue->dispatch([this] () mutable {
-        EXPECT_FALSE(FileSystem::fileExists(tempFilePath()));
+        EXPECT_FALSE(FileSystem::fileExists(tempFilePath().impl()));
 
-        auto handle = FileSystem::openFile(tempFilePath(), FileSystem::FileOpenMode::Truncate);
+        auto handle = FileSystem::openFile(tempFilePath().impl(), FileSystem::FileOpenMode::Truncate);
         ASSERT_FALSE(!handle);
 
         auto rc = handle.write(utf8Bytes(FileMonitorTestData));

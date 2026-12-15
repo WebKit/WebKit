@@ -93,7 +93,7 @@ NetworkStorageSession::NetworkStorageSession(PAL::SessionID sessionID, const Str
     , m_cookieDatabase(makeUniqueRef<CookieJarDB>(sessionID.isEphemeral() ? ":memory:"_s : defaultCookieJarPath()))
 {
     if (!alternativeServicesDirectory.isEmpty()) {
-        FileSystem::makeAllDirectories(alternativeServicesDirectory);
+        FileSystem::makeAllDirectories(alternativeServicesDirectory.impl());
         CurlContext::singleton().setAlternativeServicesStorageFile(alternativeServicesStorageFile(alternativeServicesDirectory));
     }
 }

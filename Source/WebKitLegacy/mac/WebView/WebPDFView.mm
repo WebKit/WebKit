@@ -1288,14 +1288,14 @@ ALLOW_DEPRECATED_DECLARATIONS_END
     
     path = [temporaryPDFDirectoryPath stringByAppendingPathComponent:filename.get()];
     if ([manager fileExistsAtPath:protect(path)]) {
-        auto [fileHandle, temporaryFilePath] = FileSystem::createTemporaryFileInDirectory(temporaryPDFDirectoryPath, makeString('-', filename.get()));
+        auto [fileHandle, temporaryFilePath] = FileSystem::createTemporaryFileInDirectory(StringImpl::create(temporaryPDFDirectoryPath).get(), makeString('-', filename.get()).impl());
         if (!fileHandle) {
             // Couldn't create a temporary file! Should never happen; if it does we'll fail silently on non-debug builds.
             ASSERT_NOT_REACHED();
             path = nil;
         } else {
             fileHandle = { };
-            path = temporaryFilePath.createNSString();
+            path = createNSString(temporaryFilePath);
         }
     }
     

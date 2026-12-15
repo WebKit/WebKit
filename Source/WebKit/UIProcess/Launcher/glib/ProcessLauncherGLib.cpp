@@ -163,7 +163,7 @@ void ProcessLauncher::launchProcess()
         return;
     }
 
-    realExecutablePath = FileSystem::fileSystemRepresentation(executablePath);
+    realExecutablePath = FileSystem::fileSystemRepresentation(executablePath.impl());
     unsigned nargs = 4; // size of the argv array for g_spawn_async()
 
 #if ENABLE(DEVELOPER_MODE)

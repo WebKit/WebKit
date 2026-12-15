@@ -86,7 +86,7 @@ static void dumpWasmSource(const Vector<uint8_t>& source)
     const char8_t* file = Options::dumpWasmSourceFileName();
     if (!file)
         return;
-    auto fileHandle = FileSystem::openFile(WTF::makeString(unsafeSpan(file), (count++), ".wasm"_s),
+    auto fileHandle = FileSystem::openFile(WTF::makeString(unsafeSpan(file), (count++), ".wasm"_s).impl(),
         FileSystem::FileOpenMode::Truncate,
         FileSystem::FileAccessPermission::All,
         { },

@@ -363,7 +363,7 @@ ALLOW_DEPRECATED_DECLARATIONS_END
     }();
 
     auto result = FileSystem::openTemporaryFile("SystemPreview"_s, fileExtension);
-    _filePath = result.first;
+    _filePath = WTF::move(result.first);
     _fileHandle = WTF::move(result.second);
     ASSERT(_fileHandle);
 

@@ -106,7 +106,7 @@ bool EnhancedSecuritySitesPersistence::openDatabase(const String& directoryPath)
     assertIsCurrent(m_ownerQueue);
     ASSERT(!directoryPath.isEmpty());
 
-    FileSystem::makeAllDirectories(directoryPath);
+    FileSystem::makeAllDirectories(directoryPath.impl());
 
     m_sqliteDB = makeUnique<WebCore::SQLiteDatabase>();
 

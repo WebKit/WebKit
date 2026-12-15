@@ -227,7 +227,7 @@ struct PermissionRequest {
     _sites = nil;
 
     dispatch_async(_diskDispatchQueue.get(), ^{
-        FileSystem::deleteFile([self _siteFile]);
+        FileSystem::deleteFile(StringImpl::create([self _siteFile]).get());
     });
 }
 

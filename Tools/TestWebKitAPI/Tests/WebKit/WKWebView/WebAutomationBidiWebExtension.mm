@@ -241,7 +241,7 @@ public:
 
     NSString *createTemporaryZipArchiveForExtensionDirectory(NSString *directory)
     {
-        String archivePath = FileSystem::createTemporaryZipArchive(directory);
+        String archivePath = FileSystem::createTemporaryZipArchive(StringImpl::create(directory).get());
         EXPECT_FALSE(archivePath.isNull());
         NSString *nsArchivePath = archivePath.createNSString().autorelease();
         [m_temporaryPaths addObject:nsArchivePath];

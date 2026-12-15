@@ -97,7 +97,7 @@ bool ResourceMonitorPersistence::openDatabase(String&& directoryPath)
 {
     assertIsCurrent(m_ownerQueue);
 
-    FileSystem::makeAllDirectories(directoryPath);
+    FileSystem::makeAllDirectories(directoryPath.impl());
 
     m_sqliteDB = makeUnique<SQLiteDatabase>();
     // This database is accessed from serial queue ResourceMonitorThrottlerHolder::sharedWorkQueueSingleton().

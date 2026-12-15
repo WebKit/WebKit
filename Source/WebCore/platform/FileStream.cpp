@@ -46,7 +46,7 @@ FileStream::~FileStream() = default;
 long long FileStream::getSize(const String& path, std::optional<WallTime> expectedModificationTime)
 {
     // Check the modification time for the possible file change.
-    auto modificationTime = FileSystem::fileModificationTime(path);
+    auto modificationTime = FileSystem::fileModificationTime(path.impl());
     if (!modificationTime)
         return -1;
     if (expectedModificationTime) {
@@ -55,7 +55,7 @@ long long FileStream::getSize(const String& path, std::optional<WallTime> expect
     }
 
     // Now get the file size.
-    auto length = FileSystem::fileSize(path);
+    auto length = FileSystem::fileSize(path.impl());
     if (!length)
         return -1;
 
@@ -68,7 +68,7 @@ bool FileStream::openForRead(const String& path, long long offset, long long len
         return true;
 
     // Open the file.
-    m_handle = FileSystem::openFile(path, FileSystem::FileOpenMode::Read);
+    m_handle = FileSystem::openFile(path.impl(), FileSystem::FileOpenMode::Read);
     if (!m_handle)
         return false;
 

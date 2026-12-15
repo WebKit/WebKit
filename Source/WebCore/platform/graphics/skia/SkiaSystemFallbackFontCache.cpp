@@ -130,7 +130,7 @@ private:
                     continue;
 
                 auto filepath = filePathFromPattern(pattern);
-                if (filepath.isEmpty() || !FileSystem::fileExists(filepath))
+                if (filepath.isEmpty() || !FileSystem::fileExists(filepath.impl()))
                     continue;
 
                 int ttcIndex;

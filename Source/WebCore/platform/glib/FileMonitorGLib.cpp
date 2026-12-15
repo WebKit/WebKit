@@ -41,7 +41,7 @@ FileMonitor::FileMonitor(const String& path, Ref<WorkQueue>&& handlerQueue, Func
         return;
 
     Function<void ()> createPlatformMonitor = [&] {
-        GRefPtr file = gFileNewForPath(FileSystem::fileSystemRepresentation(path));
+        GRefPtr file = gFileNewForPath(FileSystem::fileSystemRepresentation(path.impl()));
         GUniqueOutPtr<GError> error;
         m_platformMonitor = adoptGRef(g_file_monitor(file.get(), G_FILE_MONITOR_NONE, nullptr, &error.outPtr()));
         if (m_platformMonitor)

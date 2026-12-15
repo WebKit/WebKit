@@ -63,7 +63,7 @@ Vector<SecurityOriginData> WebMediaKeyStorageManager::getMediaKeyOrigins()
     if (m_mediaKeyStorageDirectory.isEmpty())
         return results;
 
-    for (auto& identifier : FileSystem::listDirectory(m_mediaKeyStorageDirectory)) {
+    for (auto& identifier : FileSystem::listDirectory(m_mediaKeyStorageDirectory.impl())) {
         if (auto securityOrigin = SecurityOriginData::fromDatabaseIdentifier(identifier))
             results.append(*securityOrigin);
     }
@@ -73,26 +73,26 @@ Vector<SecurityOriginData> WebMediaKeyStorageManager::getMediaKeyOrigins()
 
 static void removeAllMediaKeyStorageForOriginPath(const String& originPath, WallTime startDate, WallTime endDate)
 {
-    const Vector mediaKeyNames = FileSystem::listDirectory(originPath);
+    const Vector mediaKeyNames = FileSystem::listDirectory(originPath.impl());
 
     for (const auto& mediaKeyName : mediaKeyNames) {
         auto mediaKeyPath = FileSystem::pathByAppendingComponent(originPath, mediaKeyName);
         String mediaKeyFile = FileSystem::pathByAppendingComponent(mediaKeyPath, "SecureStop.plist"_s);
 
-        if (!FileSystem::fileExists(mediaKeyFile))
+        if (!FileSystem::fileExists(mediaKeyFile.impl()))
             continue;
 
-        auto modificationTime = FileSystem::fileModificationTime(mediaKeyFile);
+        auto modificationTime = FileSystem::fileModificationTime(mediaKeyFile.impl());
         if (!modificationTime)
             continue;
         if (modificationTime.value() < startDate || modificationTime.value() > endDate)
             continue;
 
-        FileSystem::deleteFile(mediaKeyFile);
+        FileSystem::deleteFile(mediaKeyFile.impl());
         FileSystem::deleteEmptyDirectory(mediaKeyPath);
     }
     
-    FileSystem::deleteEmptyDirectory(originPath);
+    FileSystem::deleteEmptyDirectory(originPath.impl());
 }
 
 void WebMediaKeyStorageManager::deleteMediaKeyEntriesForOrigin(const SecurityOriginData& originData)
@@ -109,7 +109,7 @@ void WebMediaKeyStorageManager::deleteMediaKeyEntriesModifiedBetweenDates(WallTi
     if (m_mediaKeyStorageDirectory.isEmpty())
         return;
 
-    const Vector originNames = FileSystem::listDirectory(m_mediaKeyStorageDirectory);
+    const Vector originNames = FileSystem::listDirectory(m_mediaKeyStorageDirectory.impl());
     for (auto& originName : originNames)
         removeAllMediaKeyStorageForOriginPath(FileSystem::pathByAppendingComponent(m_mediaKeyStorageDirectory, originName), startDate, endDate);
 }
@@ -119,7 +119,7 @@ void WebMediaKeyStorageManager::deleteAllMediaKeyEntries()
     if (m_mediaKeyStorageDirectory.isEmpty())
         return;
 
-    const Vector originNames = FileSystem::listDirectory(m_mediaKeyStorageDirectory);
+    const Vector originNames = FileSystem::listDirectory(m_mediaKeyStorageDirectory.impl());
     for (auto& originName : originNames)
         removeAllMediaKeyStorageForOriginPath(FileSystem::pathByAppendingComponent(m_mediaKeyStorageDirectory, originName), -WallTime::infinity(), WallTime::infinity());
 }

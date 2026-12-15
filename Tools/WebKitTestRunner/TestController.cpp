@@ -1192,7 +1192,7 @@ WKRetainPtr<WKPageConfigurationRef> TestController::generatePageConfiguration(co
     // Cocoa sets the application manifest in platformCreateWebView() via _WKApplicationManifest SPI instead.
     auto applicationManifestPath = options.applicationManifest();
     if (!applicationManifestPath.empty()) {
-        if (auto fileContents = FileSystem::readEntireFile(String::fromUTF8(applicationManifestPath.c_str())))
+        if (auto fileContents = FileSystem::readEntireFile(String::fromUTF8(applicationManifestPath.c_str()).impl()))
             WKPageConfigurationSetApplicationManifest(pageConfiguration.get(), toWK(String::fromUTF8(fileContents->span())).get(), nullptr, nullptr);
     }
 #endif
@@ -2228,7 +2228,7 @@ WKURLRef TestController::createTestURL(std::span<const char> pathOrURL)
         auto url = adoptWK(WKURLCreateWithUTF8String(pathOrURL.data(), pathOrURL.size()));
         auto path = testPath(url.get());
         auto pathString = String::fromUTF8(std::span { path });
-        if (!m_usingServerMode && !WTF::FileSystemImpl::fileExists(pathString)) {
+        if (!m_usingServerMode && !WTF::FileSystemImpl::fileExists(pathString.impl())) {
             SAFE_PRINTF("Failed: File for URL ‘%s’ was not found or is inaccessible\n", pathString);
             return nullptr;
         }
@@ -2236,11 +2236,11 @@ WKURLRef TestController::createTestURL(std::span<const char> pathOrURL)
     }
 
     // Creating from filesytem path.
-    auto urlString = makeUTF8CString(makeString("file://"_s, FileSystem::realPath(String::fromUTF8(pathOrURL))));
+    auto urlString = makeUTF8CString(makeString("file://"_s, FileSystem::realPath(String::fromUTF8(pathOrURL).impl())));
     auto url = toWKURL(urlString);
     auto path = testPath(url.get());
     auto pathString = String::fromUTF8(std::span { path });
-    if (!m_usingServerMode && !FileSystem::fileExists(pathString)) {
+    if (!m_usingServerMode && !FileSystem::fileExists(pathString.impl())) {
         SAFE_PRINTF("Failed: File ‘%s’ was not found or is inaccessible\n", pathString);
         return nullptr;
     }
@@ -2665,7 +2665,7 @@ void TestController::didReceiveScriptMessage(WKScriptMessageRef message, WKCompl
 static WKRetainPtr<WKURLRef> makeOpenPanelURL(WKURLRef baseURL, const String& filePath)
 {
 #if OS(WINDOWS)
-    auto cFilePath = FileSystem::fileSystemRepresentation(filePath);
+    auto cFilePath = FileSystem::fileSystemRepresentation(filePath.impl());
     if (!PathIsRelativeA(cFilePath.legacyCStringPointer())) {
         char fileURI[INTERNET_MAX_PATH_LENGTH];
         DWORD fileURILength = INTERNET_MAX_PATH_LENGTH;
@@ -4339,8 +4339,8 @@ WKStringRef TestController::decideDestinationWithSuggestedFilename(WKDownloadRef
     auto destination = makeString(temporaryFolder, pathSeparator, suggestedFilename);
     if (auto downloadIndex = m_downloadIndex++)
         destination = makeString(destination, downloadIndex);
-    if (FileSystem::fileExists(destination))
-        FileSystem::deleteFile(destination);
+    if (FileSystem::fileExists(destination.impl()))
+        FileSystem::deleteFile(destination.impl());
 
     return toWK(destination).leakRef();
 }

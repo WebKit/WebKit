@@ -1001,7 +1001,7 @@ static NSDictionary<NSString *, id> *extractResolutionReport(NSError *error)
     CheckedRef downloadManager = protect(WebKit::NetworkProcess::singleton())->downloadManager();
     Ref download = WebKit::Download::create(downloadManager, downloadID, downloadTask, *sessionCocoa, networkDataTask->suggestedFilename(), networkDataTask->advancedPrivacyProtections());
     networkDataTask->transferSandboxExtensionToDownload(download);
-    ASSERT(FileSystem::fileExists(networkDataTask->pendingDownloadLocation()));
+    ASSERT(FileSystem::fileExists(networkDataTask->pendingDownloadLocation().impl()));
     download->didCreateDestination(networkDataTask->pendingDownloadLocation());
     downloadManager->dataTaskBecameDownloadTask(downloadID, WTF::move(download));
 

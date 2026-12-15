@@ -407,7 +407,7 @@ NSString *privacyPreservingDescription(NSError *error)
 NSURL *ensureDirectoryExists(NSURL *directory)
 {
     ASSERT(directory.isFileURL);
-    if (!FileSystem::makeAllDirectories(directory.path)) {
+    if (!FileSystem::makeAllDirectories(StringImpl::create(directory.path).get())) {
         RELEASE_LOG_ERROR(Extensions, "Failed to create directory: %{private}@", directory.absoluteString);
         return nil;
     }

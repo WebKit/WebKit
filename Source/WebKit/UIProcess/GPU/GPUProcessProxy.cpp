@@ -164,7 +164,7 @@ static String gpuProcessCachesDirectory()
 
     String path = WebsiteDataStore::cacheDirectoryInContainerOrHomeDirectory(cacheDirectory);
 
-    FileSystem::makeAllDirectories(path);
+    FileSystem::makeAllDirectories(path.impl());
     
     return path;
 }

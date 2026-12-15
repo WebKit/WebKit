@@ -1071,7 +1071,7 @@ void ResourceLoadStatisticsStore::openAndUpdateSchemaIfNecessary()
     if (!vectorEqualsArray<String, ASCIILiteral, 13>(columns, currentSchemaColumns)) {
         close();
         ITP_RELEASE_LOG_ERROR("openAndUpdateSchemaIfNecessary: failed at scheme check, will create new database");
-        FileSystem::deleteFile(m_storageFilePath);
+        FileSystem::deleteFile(m_storageFilePath.impl());
         openITPDatabase();
         return;
     }

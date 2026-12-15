@@ -621,8 +621,8 @@ uint64_t DatabaseTracker::usage(const SecurityOriginData& origin)
 {
     String originPath = this->originPath(origin);
     uint64_t diskUsage = 0;
-    for (auto& fileName : FileSystem::listDirectory(originPath)) {
-        if (fileName.endsWith(".db"_s))
+    for (auto& fileName : FileSystem::listDirectory(originPath.impl())) {
+        if (endsWith(fileName, ".db"_s))
             diskUsage += SQLiteFileSystem::databaseFileSize(FileSystem::pathByAppendingComponent(originPath, fileName));
     }
     return diskUsage;
@@ -755,8 +755,8 @@ void DatabaseTracker::deleteDatabasesModifiedSince(WallTime time)
             // If the file doesn't exist, we previously deleted it but failed to remove the information
             // from the tracker database. We want to delete all of the information associated with this
             // database from the tracker database, so still add its name to databaseNamesToDelete.
-            if (FileSystem::fileExists(fullPath)) {
-                auto modificationTime = FileSystem::fileModificationTime(fullPath);
+            if (FileSystem::fileExists(fullPath.impl())) {
+                auto modificationTime = FileSystem::fileModificationTime(fullPath.impl());
                 if (!modificationTime)
                     continue;
 
@@ -807,7 +807,7 @@ bool DatabaseTracker::deleteOrigin(const SecurityOriginData& origin, DeletionMod
     // We drop the lock here because holding locks during a call to deleteDatabaseFile will deadlock.
     bool failedToDeleteAnyDatabaseFile = false;
     for (auto& name : borrow(databaseNames)) {
-        if (FileSystem::fileExists(fullPathForDatabase(origin, name, false)) && !deleteDatabaseFile(origin, name, deletionMode)) {
+        if (FileSystem::fileExists(fullPathForDatabase(origin, name, false).impl()) && !deleteDatabaseFile(origin, name, deletionMode)) {
             // Even if the file can't be deleted, we want to try and delete the rest, don't return early here.
             LOG_ERROR("Unable to delete file for database %s in origin %s", name, origin.databaseIdentifier());
             failedToDeleteAnyDatabaseFile = true;
@@ -823,7 +823,7 @@ bool DatabaseTracker::deleteOrigin(const SecurityOriginData& origin, DeletionMod
         RELEASE_LOG_ERROR(DatabaseTracker, "Unable to retrieve list of database names for origin");
 #endif
         auto originPath = this->originPath(origin);
-        for (const auto& fileName : FileSystem::listDirectory(originPath)) {
+        for (const auto& fileName : FileSystem::listDirectory(originPath.impl())) {
             if (!FileSystem::deleteFile(FileSystem::pathByAppendingComponent(originPath, fileName)))
                 failedToDeleteAnyDatabaseFile = true;
         }
@@ -1035,7 +1035,7 @@ bool DatabaseTracker::deleteDatabase(const SecurityOriginData& origin, const Str
     }
 
     // We drop the lock here because holding locks during a call to deleteDatabaseFile will deadlock.
-    if (FileSystem::fileExists(fullPathForDatabase(origin, name, false)) && !deleteDatabaseFile(origin, name, DeletionMode::Default)) {
+    if (FileSystem::fileExists(fullPathForDatabase(origin, name, false).impl()) && !deleteDatabaseFile(origin, name, DeletionMode::Default)) {
         LOG_ERROR("Unable to delete file for database %s in origin %s", name, origin.databaseIdentifier());
         Locker lockDatabase { m_databaseGuard };
         doneDeletingDatabase(origin, name);
@@ -1174,7 +1174,7 @@ void DatabaseTracker::removeDeletedOpenedDatabases() WTF_IGNORES_THREAD_SAFETY_A
                         continue;
 
                     // If this database has been deleted or if its database file no longer matches the current version, this database is no longer valid and it should be marked as deleted.
-                    if (databaseFileName.isNull() || databaseFileName != FileSystem::pathFileName(db->fileNameIsolatedCopy())) {
+                    if (databaseFileName.isNull() || !equal(databaseFileName.impl(), FileSystem::pathFileName(db->fileNameIsolatedCopy().impl()))) {
                         deletedDatabases.append(db);
                         foundDeletedDatabase = true;
                     }
@@ -1204,7 +1204,7 @@ void DatabaseTracker::removeDeletedOpenedDatabases() WTF_IGNORES_THREAD_SAFETY_A
     
 static bool isZeroByteFile(const String& path)
 {
-    auto size = FileSystem::fileSize(path);
+    auto size = FileSystem::fileSize(path.impl());
     return size && !*size;
 }
     

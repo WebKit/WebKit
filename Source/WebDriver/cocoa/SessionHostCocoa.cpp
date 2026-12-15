@@ -94,7 +94,7 @@ static std::optional<String> buildDirectory()
     std::array<char, PATH_MAX> resolvedPath;
     if (!realpath(executablePath.data(), resolvedPath.data()))
         return std::nullopt;
-    return FileSystem::parentPath(String::fromUTF8(unsafeSpan(resolvedPath.data())));
+    return FileSystem::parentPath(String::fromUTF8(unsafeSpan(resolvedPath.data())).impl());
 }
 
 static void terminateProcess(pid_t processID)
@@ -135,7 +135,7 @@ SessionHost::~SessionHost()
     terminateBrowser();
 
     if (!m_defaultDownloadsDirectory.isNull())
-        FileSystem::deleteNonEmptyDirectory(m_defaultDownloadsDirectory);
+        FileSystem::deleteNonEmptyDirectory(m_defaultDownloadsDirectory.impl());
 }
 
 bool SessionHost::isConnected() const

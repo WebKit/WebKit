@@ -43,7 +43,7 @@ static String dllDirectory()
         return emptyString();
 
     String path(buffer, length);
-    return FileSystem::parentPath(path);
+    return FileSystem::parentPath(path.impl());
 }
 
 String webKitBundlePath()

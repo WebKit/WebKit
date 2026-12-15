@@ -190,7 +190,7 @@ static BOOL removeItemAtPath(id self, SEL cmd, NSString* path, NSError **error)
         String filePath = String::fromUTF8(path.fileSystemRepresentation);
         Locker locker(temporaryFileDataLock);
         temporaryFileData().removeIf([&](auto& keyAndValue) {
-            return filePath == keyAndValue.key || FileSystem::isAncestor(filePath, keyAndValue.key);
+            return filePath == keyAndValue.key || FileSystem::isAncestor(filePath.impl(), keyAndValue.key.impl());
         });
         return YES;
     }
@@ -203,7 +203,7 @@ static BOOL removeItemAtURL(id self, SEL cmd, NSURL* url, NSError **error)
     if (filePath.containsIgnoringASCIICase(quickLookPathSubstring)) {
         Locker locker(temporaryFileDataLock);
         temporaryFileData().removeIf([&](auto& keyAndValue) {
-            return filePath == keyAndValue.key || FileSystem::isAncestor(filePath, keyAndValue.key);
+            return filePath == keyAndValue.key || FileSystem::isAncestor(filePath.impl(), keyAndValue.key.impl());
         });
         return YES;
     }

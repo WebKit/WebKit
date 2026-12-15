@@ -40,7 +40,7 @@ namespace TestWebKitAPI {
 
 constexpr auto FileSystemTestData = "This is a test"_s;
 
-static void createTestFile(const String& path)
+static void createTestFile(StringImpl* path)
 {
     auto written = FileSystem::overwriteEntireFile(path, byteCast<uint8_t>(FileSystemTestData.span()));
     EXPECT_TRUE(written);
@@ -62,17 +62,17 @@ public:
         handle = { };
 
         m_tempFileSymlinkPath = FileSystem::createTemporaryFile("tempTestFile-symlink"_s);
-        FileSystem::deleteFile(m_tempFileSymlinkPath);
-        FileSystem::createSymbolicLink(m_tempFilePath, m_tempFileSymlinkPath);
+        FileSystem::deleteFile(protect(m_tempFileSymlinkPath));
+        FileSystem::createSymbolicLink(protect(m_tempFilePath), protect(m_tempFileSymlinkPath));
 
         // Create temp directory.
         m_tempEmptyFolderPath = FileSystem::createTemporaryFile("tempEmptyFolder"_s);
-        FileSystem::deleteFile(m_tempEmptyFolderPath);
-        FileSystem::makeAllDirectories(m_tempEmptyFolderPath);
+        FileSystem::deleteFile(protect(m_tempEmptyFolderPath));
+        FileSystem::makeAllDirectories(protect(m_tempEmptyFolderPath));
 
         m_tempEmptyFolderSymlinkPath = FileSystem::createTemporaryFile("tempEmptyFolder-symlink"_s);
-        FileSystem::deleteFile(m_tempEmptyFolderSymlinkPath);
-        FileSystem::createSymbolicLink(m_tempEmptyFolderPath, m_tempEmptyFolderSymlinkPath);
+        FileSystem::deleteFile(protect(m_tempEmptyFolderSymlinkPath));
+        FileSystem::createSymbolicLink(protect(m_tempEmptyFolderPath), protect(m_tempEmptyFolderSymlinkPath));
 
         m_tempEmptyFilePath = FileSystem::createTemporaryFile("tempEmptyTestFile"_s);
         m_spaceContainingFilePath = FileSystem::createTemporaryFile("temp Empty Test File"_s);
@@ -82,45 +82,45 @@ public:
 
     void TearDown() override
     {
-        FileSystem::deleteFile(m_tempFilePath);
-        FileSystem::deleteFile(m_tempFileSymlinkPath);
-        FileSystem::deleteNonEmptyDirectory(m_tempEmptyFolderPath);
-        FileSystem::deleteFile(m_tempEmptyFolderSymlinkPath);
-        FileSystem::deleteFile(m_tempEmptyFilePath);
-        FileSystem::deleteFile(m_spaceContainingFilePath);
-        FileSystem::deleteFile(m_bangContainingFilePath);
-        FileSystem::deleteFile(m_quoteContainingFilePath);
+        FileSystem::deleteFile(protect(m_tempFilePath));
+        FileSystem::deleteFile(protect(m_tempFileSymlinkPath));
+        FileSystem::deleteNonEmptyDirectory(protect(m_tempEmptyFolderPath));
+        FileSystem::deleteFile(protect(m_tempEmptyFolderSymlinkPath));
+        FileSystem::deleteFile(protect(m_tempEmptyFilePath));
+        FileSystem::deleteFile(protect(m_spaceContainingFilePath));
+        FileSystem::deleteFile(protect(m_bangContainingFilePath));
+        FileSystem::deleteFile(protect(m_quoteContainingFilePath));
     }
 
-    const String& tempFilePath() const { return m_tempFilePath; }
-    const String& tempFileSymlinkPath() const { return m_tempFileSymlinkPath; }
-    const String& tempEmptyFolderPath() const { return m_tempEmptyFolderPath; }
-    const String& tempEmptyFolderSymlinkPath() const { return m_tempEmptyFolderSymlinkPath; }
-    const String& tempEmptyFilePath() const { return m_tempEmptyFilePath; }
-    const String& spaceContainingFilePath() const { return m_spaceContainingFilePath; }
-    const String& bangContainingFilePath() const { return m_bangContainingFilePath; }
-    const String& quoteContainingFilePath() const { return m_quoteContainingFilePath; }
+    StringImpl* tempFilePath() const LIFETIME_BOUND { return m_tempFilePath.get(); }
+    StringImpl* tempFileSymlinkPath() const LIFETIME_BOUND { return m_tempFileSymlinkPath.get(); }
+    StringImpl* tempEmptyFolderPath() const LIFETIME_BOUND { return m_tempEmptyFolderPath.get(); }
+    StringImpl* tempEmptyFolderSymlinkPath() const LIFETIME_BOUND { return m_tempEmptyFolderSymlinkPath.get(); }
+    StringImpl* tempEmptyFilePath() const LIFETIME_BOUND { return m_tempEmptyFilePath.get(); }
+    StringImpl* spaceContainingFilePath() const LIFETIME_BOUND { return m_spaceContainingFilePath.get(); }
+    StringImpl* bangContainingFilePath() const LIFETIME_BOUND { return m_bangContainingFilePath.get(); }
+    StringImpl* quoteContainingFilePath() const LIFETIME_BOUND { return m_quoteContainingFilePath.get(); }
 
 private:
-    String m_tempFilePath;
-    String m_tempFileSymlinkPath;
-    String m_tempEmptyFolderPath;
-    String m_tempEmptyFolderSymlinkPath;
-    String m_tempEmptyFilePath;
-    String m_spaceContainingFilePath;
-    String m_bangContainingFilePath;
-    String m_quoteContainingFilePath;
+    RefPtr<StringImpl> m_tempFilePath;
+    RefPtr<StringImpl> m_tempFileSymlinkPath;
+    RefPtr<StringImpl> m_tempEmptyFolderPath;
+    RefPtr<StringImpl> m_tempEmptyFolderSymlinkPath;
+    RefPtr<StringImpl> m_tempEmptyFilePath;
+    RefPtr<StringImpl> m_spaceContainingFilePath;
+    RefPtr<StringImpl> m_bangContainingFilePath;
+    RefPtr<StringImpl> m_quoteContainingFilePath;
 };
 
 TEST_F(FileSystemTest, MappingMissingFile)
 {
-    auto mappedFileData = FileSystem::mapFile(String("not_existing_file"_s), FileSystem::MappedFileMode::Shared);
+    auto mappedFileData = FileSystem::mapFile("not_existing_file"_si, FileSystem::MappedFileMode::Shared);
     EXPECT_FALSE(!!mappedFileData);
 }
 
 TEST_F(FileSystemTest, MappingExistingFile)
 {
-    auto mappedFileData = FileSystem::mapFile(tempFilePath(), FileSystem::MappedFileMode::Shared);
+    auto mappedFileData = FileSystem::mapFile(protect(tempFilePath()), FileSystem::MappedFileMode::Shared);
     EXPECT_TRUE(!!mappedFileData);
     EXPECT_TRUE(mappedFileData->size() == strlen(FileSystemTestData));
     EXPECT_TRUE(contains(FileSystemTestData.span(), mappedFileData->span()));
@@ -128,7 +128,7 @@ TEST_F(FileSystemTest, MappingExistingFile)
 
 TEST_F(FileSystemTest, MappingExistingEmptyFile)
 {
-    auto mappedFileData = FileSystem::mapFile(tempEmptyFilePath(), FileSystem::MappedFileMode::Shared);
+    auto mappedFileData = FileSystem::mapFile(protect(tempEmptyFilePath()), FileSystem::MappedFileMode::Shared);
     EXPECT_TRUE(!!mappedFileData);
     EXPECT_TRUE(!!*mappedFileData);
     EXPECT_EQ(mappedFileData->size(), 0u);
@@ -136,9 +136,9 @@ TEST_F(FileSystemTest, MappingExistingEmptyFile)
 
 TEST_F(FileSystemTest, FilesHaveSameVolume)
 {
-    EXPECT_TRUE(FileSystem::filesHaveSameVolume(tempFilePath(), spaceContainingFilePath()));
-    EXPECT_TRUE(FileSystem::filesHaveSameVolume(spaceContainingFilePath(), bangContainingFilePath()));
-    EXPECT_TRUE(FileSystem::filesHaveSameVolume(bangContainingFilePath(), quoteContainingFilePath()));
+    EXPECT_TRUE(FileSystem::filesHaveSameVolume(protect(tempFilePath()), protect(spaceContainingFilePath())));
+    EXPECT_TRUE(FileSystem::filesHaveSameVolume(protect(spaceContainingFilePath()), protect(bangContainingFilePath())));
+    EXPECT_TRUE(FileSystem::filesHaveSameVolume(protect(bangContainingFilePath()), protect(quoteContainingFilePath())));
 }
 
 TEST_F(FileSystemTest, fileType)
@@ -146,29 +146,29 @@ TEST_F(FileSystemTest, fileType)
     auto doesNotExistPath = FileSystem::pathByAppendingComponent(tempEmptyFolderPath(), "does-not-exist"_s);
     EXPECT_FALSE(FileSystem::fileType(doesNotExistPath));
 
-    EXPECT_EQ(FileSystem::fileType(tempFilePath()), FileSystem::FileType::Regular);
-    EXPECT_EQ(FileSystem::fileType(tempFileSymlinkPath()), FileSystem::FileType::SymbolicLink);
-    EXPECT_EQ(FileSystem::fileType(tempEmptyFolderSymlinkPath()), FileSystem::FileType::SymbolicLink);
-    EXPECT_EQ(FileSystem::fileType(tempEmptyFolderPath()), FileSystem::FileType::Directory);
+    EXPECT_EQ(FileSystem::fileType(protect(tempFilePath())), FileSystem::FileType::Regular);
+    EXPECT_EQ(FileSystem::fileType(protect(tempFileSymlinkPath())), FileSystem::FileType::SymbolicLink);
+    EXPECT_EQ(FileSystem::fileType(protect(tempEmptyFolderSymlinkPath())), FileSystem::FileType::SymbolicLink);
+    EXPECT_EQ(FileSystem::fileType(protect(tempEmptyFolderPath())), FileSystem::FileType::Directory);
 
     // Symlink to file symlink case.
     auto symlinkToFileSymlinkPath = FileSystem::pathByAppendingComponent(tempEmptyFolderPath(), "symlinkToSymlink"_s);
-    EXPECT_TRUE(FileSystem::createSymbolicLink(tempFileSymlinkPath(), symlinkToFileSymlinkPath));
+    EXPECT_TRUE(FileSystem::createSymbolicLink(protect(tempFileSymlinkPath()), symlinkToFileSymlinkPath));
     EXPECT_EQ(FileSystem::fileType(symlinkToFileSymlinkPath), FileSystem::FileType::SymbolicLink);
 
     // Symlink to directory symlink case.
     auto symlinkToDirectorySymlinkPath = FileSystem::createTemporaryFile("tempTestFile-symlink"_s);
     FileSystem::deleteFile(symlinkToDirectorySymlinkPath);
-    EXPECT_TRUE(FileSystem::createSymbolicLink(tempEmptyFolderSymlinkPath(), symlinkToDirectorySymlinkPath));
+    EXPECT_TRUE(FileSystem::createSymbolicLink(protect(tempEmptyFolderSymlinkPath()), symlinkToDirectorySymlinkPath));
     EXPECT_EQ(FileSystem::fileType(symlinkToDirectorySymlinkPath), FileSystem::FileType::SymbolicLink);
 
     // Broken file symlink case.
-    EXPECT_TRUE(FileSystem::deleteFile(tempFilePath()));
-    EXPECT_EQ(FileSystem::fileType(tempFileSymlinkPath()), FileSystem::FileType::SymbolicLink);
+    EXPECT_TRUE(FileSystem::deleteFile(protect(tempFilePath())));
+    EXPECT_EQ(FileSystem::fileType(protect(tempFileSymlinkPath())), FileSystem::FileType::SymbolicLink);
 
     // Broken directory symlink case.
-    EXPECT_TRUE(FileSystem::deleteNonEmptyDirectory(tempEmptyFolderPath()));
-    EXPECT_EQ(FileSystem::fileType(tempEmptyFolderSymlinkPath()), FileSystem::FileType::SymbolicLink);
+    EXPECT_TRUE(FileSystem::deleteNonEmptyDirectory(protect(tempEmptyFolderPath())));
+    EXPECT_EQ(FileSystem::fileType(protect(tempEmptyFolderSymlinkPath())), FileSystem::FileType::SymbolicLink);
 }
 
 #if OS(UNIX)
@@ -178,29 +178,29 @@ TEST_F(FileSystemTest, fileTypeFollowingSymlinks)
     auto doesNotExistPath = FileSystem::pathByAppendingComponent(tempEmptyFolderPath(), "does-not-exist"_s);
     EXPECT_FALSE(FileSystem::fileTypeFollowingSymlinks(doesNotExistPath));
 
-    EXPECT_EQ(FileSystem::fileTypeFollowingSymlinks(tempFilePath()), FileSystem::FileType::Regular);
-    EXPECT_EQ(FileSystem::fileTypeFollowingSymlinks(tempFileSymlinkPath()), FileSystem::FileType::Regular);
-    EXPECT_EQ(FileSystem::fileTypeFollowingSymlinks(tempEmptyFolderSymlinkPath()), FileSystem::FileType::Directory);
-    EXPECT_EQ(FileSystem::fileTypeFollowingSymlinks(tempEmptyFolderPath()), FileSystem::FileType::Directory);
+    EXPECT_EQ(FileSystem::fileTypeFollowingSymlinks(protect(tempFilePath())), FileSystem::FileType::Regular);
+    EXPECT_EQ(FileSystem::fileTypeFollowingSymlinks(protect(tempFileSymlinkPath())), FileSystem::FileType::Regular);
+    EXPECT_EQ(FileSystem::fileTypeFollowingSymlinks(protect(tempEmptyFolderSymlinkPath())), FileSystem::FileType::Directory);
+    EXPECT_EQ(FileSystem::fileTypeFollowingSymlinks(protect(tempEmptyFolderPath())), FileSystem::FileType::Directory);
 
     // Symlink to file symlink case.
     auto symlinkToFileSymlinkPath = FileSystem::pathByAppendingComponent(tempEmptyFolderPath(), "symlinkToSymlink"_s);
-    EXPECT_TRUE(FileSystem::createSymbolicLink(tempFileSymlinkPath(), symlinkToFileSymlinkPath));
+    EXPECT_TRUE(FileSystem::createSymbolicLink(protect(tempFileSymlinkPath()), symlinkToFileSymlinkPath));
     EXPECT_EQ(FileSystem::fileTypeFollowingSymlinks(symlinkToFileSymlinkPath), FileSystem::FileType::Regular);
 
     // Symlink to directory symlink case.
     auto symlinkToDirectorySymlinkPath = FileSystem::createTemporaryFile("tempTestFile-symlink"_s);
     FileSystem::deleteFile(symlinkToDirectorySymlinkPath);
-    EXPECT_TRUE(FileSystem::createSymbolicLink(tempEmptyFolderSymlinkPath(), symlinkToDirectorySymlinkPath));
+    EXPECT_TRUE(FileSystem::createSymbolicLink(protect(tempEmptyFolderSymlinkPath()), symlinkToDirectorySymlinkPath));
     EXPECT_EQ(FileSystem::fileTypeFollowingSymlinks(symlinkToDirectorySymlinkPath), FileSystem::FileType::Directory);
 
     // Broken file symlink case.
-    EXPECT_TRUE(FileSystem::deleteFile(tempFilePath()));
-    EXPECT_FALSE(FileSystem::fileTypeFollowingSymlinks(tempFileSymlinkPath()));
+    EXPECT_TRUE(FileSystem::deleteFile(protect(tempFilePath())));
+    EXPECT_FALSE(FileSystem::fileTypeFollowingSymlinks(protect(tempFileSymlinkPath())));
 
     // Broken directory symlink case.
-    EXPECT_TRUE(FileSystem::deleteNonEmptyDirectory(tempEmptyFolderPath()));
-    EXPECT_FALSE(FileSystem::fileTypeFollowingSymlinks(tempEmptyFolderSymlinkPath()));
+    EXPECT_TRUE(FileSystem::deleteNonEmptyDirectory(protect(tempEmptyFolderPath())));
+    EXPECT_FALSE(FileSystem::fileTypeFollowingSymlinks(protect(tempEmptyFolderSymlinkPath())));
 }
 
 TEST_F(FileSystemTest, isHiddenFile)
@@ -208,16 +208,16 @@ TEST_F(FileSystemTest, isHiddenFile)
     auto hiddenFilePath = FileSystem::pathByAppendingComponent(tempEmptyFolderPath(), ".hiddenFile"_s);
     EXPECT_TRUE(FileSystem::isHiddenFile(hiddenFilePath));
 
-    EXPECT_FALSE(FileSystem::isHiddenFile(tempFilePath()));
+    EXPECT_FALSE(FileSystem::isHiddenFile(protect(tempFilePath())));
 }
 #endif
 
 TEST_F(FileSystemTest, UnicodeDirectoryName)
 {
-    String path = String::fromUTF8("/test/a\u0308lo/test.txt");
-    String directoryName = FileSystem::parentPath(path);
-    String expectedDirectoryName = String::fromUTF8("/test/a\u0308lo");
-    EXPECT_TRUE(expectedDirectoryName == directoryName);
+    RefPtr path = StringImpl::fromUTF8("/test/a\u0308lo/test.txt");
+    RefPtr directoryName = FileSystem::parentPath(path);
+    RefPtr expectedDirectoryName = StringImpl::fromUTF8("/test/a\u0308lo");
+    EXPECT_TRUE(equal(expectedDirectoryName, directoryName));
 }
 
 // ===========================================================
@@ -231,50 +231,50 @@ TEST_F(FileSystemTest, UnicodeDirectoryName)
 // --------------------- Truncate ----------------------------
 TEST_F(FileSystemTest, openExistingFileTruncate)
 {
-    auto handle = FileSystem::openFile(tempFilePath(), FileSystem::FileOpenMode::Truncate, FileSystem::FileAccessPermission::All, { }, false);
+    auto handle = FileSystem::openFile(protect(tempFilePath()), FileSystem::FileOpenMode::Truncate, FileSystem::FileAccessPermission::All, { }, false);
     EXPECT_TRUE(!!handle);
     // Check the existing file WAS truncated when the operation succeded.
-    EXPECT_EQ(FileSystem::fileSize(tempFilePath()), 0);
+    EXPECT_EQ(FileSystem::fileSize(protect(tempFilePath())), 0);
     // Write data to it and check the file size grows.
     handle.write(byteCast<uint8_t>(FileSystemTestData.span()));
-    EXPECT_EQ(FileSystem::fileSize(tempFilePath()), strlen(FileSystemTestData));
+    EXPECT_EQ(FileSystem::fileSize(protect(tempFilePath())), strlen(FileSystemTestData));
 }
 
 TEST_F(FileSystemTest, openExistingFileTruncateFailIfFileExists)
 {
-    auto handle = FileSystem::openFile(tempFilePath(), FileSystem::FileOpenMode::Truncate, FileSystem::FileAccessPermission::All, { }, true);
+    auto handle = FileSystem::openFile(protect(tempFilePath()), FileSystem::FileOpenMode::Truncate, FileSystem::FileAccessPermission::All, { }, true);
     EXPECT_TRUE(!handle);
     // Check the existing file wasn't truncated when the operation failed.
-    EXPECT_EQ(FileSystem::fileSize(tempFilePath()), strlen(FileSystemTestData));
+    EXPECT_EQ(FileSystem::fileSize(protect(tempFilePath())), strlen(FileSystemTestData));
 }
 
 // -------------------- ReadWrite ----------------------------
 TEST_F(FileSystemTest, openExistingFileReadWrite)
 {
-    auto handle = FileSystem::openFile(tempFilePath(), FileSystem::FileOpenMode::ReadWrite, FileSystem::FileAccessPermission::All, { }, false);
+    auto handle = FileSystem::openFile(protect(tempFilePath()), FileSystem::FileOpenMode::ReadWrite, FileSystem::FileAccessPermission::All, { }, false);
     EXPECT_TRUE(!!handle);
     // ReadWrite mode shouldn't truncate the contents of the file.
-    EXPECT_EQ(FileSystem::fileSize(tempFilePath()), strlen(FileSystemTestData));
+    EXPECT_EQ(FileSystem::fileSize(protect(tempFilePath())), strlen(FileSystemTestData));
     // Write data to it and check the file size grows.
     handle.write(byteCast<uint8_t>(FileSystemTestData.span()));
     handle.write(byteCast<uint8_t>(FileSystemTestData.span()));
-    EXPECT_EQ(FileSystem::fileSize(tempFilePath()), strlen(FileSystemTestData) * 2);
+    EXPECT_EQ(FileSystem::fileSize(protect(tempFilePath())), strlen(FileSystemTestData) * 2);
 }
 
 TEST_F(FileSystemTest, openExistingFileReadWriteFailIfFileExists)
 {
-    auto handle = FileSystem::openFile(tempFilePath(), FileSystem::FileOpenMode::ReadWrite, FileSystem::FileAccessPermission::All, { }, true);
+    auto handle = FileSystem::openFile(protect(tempFilePath()), FileSystem::FileOpenMode::ReadWrite, FileSystem::FileAccessPermission::All, { }, true);
     EXPECT_TRUE(!handle);
     // Check the existing file wasn't truncated when the operation failed.
-    EXPECT_EQ(FileSystem::fileSize(tempFilePath()), strlen(FileSystemTestData));
+    EXPECT_EQ(FileSystem::fileSize(protect(tempFilePath())), strlen(FileSystemTestData));
 }
 
 // --------------------- ReadOnly ----------------------------
 TEST_F(FileSystemTest, openExistingFileReadOnly)
 {
-    auto handle = FileSystem::openFile(tempFilePath(), FileSystem::FileOpenMode::Read, FileSystem::FileAccessPermission::All);
+    auto handle = FileSystem::openFile(protect(tempFilePath()), FileSystem::FileOpenMode::Read, FileSystem::FileAccessPermission::All);
     EXPECT_TRUE(!!handle);
-    EXPECT_EQ(FileSystem::fileSize(tempFilePath()), strlen(FileSystemTestData));
+    EXPECT_EQ(FileSystem::fileSize(protect(tempFilePath())), strlen(FileSystemTestData));
 }
 
 // ================== NonExistingFile ========================
@@ -364,10 +364,10 @@ TEST_F(FileSystemTest, deleteNonEmptyDirectory)
 
 TEST_F(FileSystemTest, fileExists)
 {
-    EXPECT_TRUE(FileSystem::fileExists(tempFilePath()));
-    EXPECT_TRUE(FileSystem::fileExists(tempFileSymlinkPath()));
-    EXPECT_TRUE(FileSystem::fileExists(tempEmptyFilePath()));
-    EXPECT_TRUE(FileSystem::fileExists(tempEmptyFolderPath()));
+    EXPECT_TRUE(FileSystem::fileExists(protect(tempFilePath())));
+    EXPECT_TRUE(FileSystem::fileExists(protect(tempFileSymlinkPath())));
+    EXPECT_TRUE(FileSystem::fileExists(protect(tempEmptyFilePath())));
+    EXPECT_TRUE(FileSystem::fileExists(protect(tempEmptyFolderPath())));
     EXPECT_FALSE(FileSystem::fileExists(FileSystem::pathByAppendingComponent(tempEmptyFolderPath(), "does-not-exist"_s)));
 }
 
@@ -386,22 +386,22 @@ TEST_F(FileSystemTest, fileExistsSymlinkToSymlink)
 {
     // Create a valid symlink to a symlink to a regular file.
     auto symlinkPath = FileSystem::pathByAppendingComponent(tempEmptyFolderPath(), "symlink"_s);
-    EXPECT_TRUE(FileSystem::createSymbolicLink(tempFileSymlinkPath(), symlinkPath));
+    EXPECT_TRUE(FileSystem::createSymbolicLink(protect(tempFileSymlinkPath()), symlinkPath));
     EXPECT_TRUE(FileSystem::fileExists(symlinkPath));
     EXPECT_EQ(FileSystem::fileType(symlinkPath), FileSystem::FileType::SymbolicLink);
     EXPECT_EQ(FileSystem::fileTypeFollowingSymlinks(symlinkPath), FileSystem::FileType::Regular);
 
     // Break the symlink by deleting the target.
-    EXPECT_TRUE(FileSystem::deleteFile(tempFilePath()));
+    EXPECT_TRUE(FileSystem::deleteFile(protect(tempFilePath())));
 
-    EXPECT_FALSE(FileSystem::fileExists(tempFilePath()));
-    EXPECT_FALSE(FileSystem::fileExists(tempFileSymlinkPath())); // fileExists() follows symlinks.
+    EXPECT_FALSE(FileSystem::fileExists(protect(tempFilePath())));
+    EXPECT_FALSE(FileSystem::fileExists(protect(tempFileSymlinkPath()))); // fileExists() follows symlinks.
     EXPECT_FALSE(FileSystem::fileExists(symlinkPath)); // fileExists() follows symlinks.
 
     EXPECT_EQ(FileSystem::fileType(symlinkPath), FileSystem::FileType::SymbolicLink);
-    EXPECT_EQ(FileSystem::fileType(tempFileSymlinkPath()), FileSystem::FileType::SymbolicLink);
+    EXPECT_EQ(FileSystem::fileType(protect(tempFileSymlinkPath())), FileSystem::FileType::SymbolicLink);
 
-    EXPECT_FALSE(FileSystem::fileTypeFollowingSymlinks(tempFileSymlinkPath()));
+    EXPECT_FALSE(FileSystem::fileTypeFollowingSymlinks(protect(tempFileSymlinkPath())));
     EXPECT_FALSE(FileSystem::fileTypeFollowingSymlinks(symlinkPath));
 
     EXPECT_TRUE(FileSystem::deleteFile(symlinkPath));
@@ -409,43 +409,43 @@ TEST_F(FileSystemTest, fileExistsSymlinkToSymlink)
 
 TEST_F(FileSystemTest, deleteSymlink)
 {
-    EXPECT_TRUE(FileSystem::fileExists(tempFilePath()));
-    EXPECT_TRUE(FileSystem::fileExists(tempFileSymlinkPath()));
+    EXPECT_TRUE(FileSystem::fileExists(protect(tempFilePath())));
+    EXPECT_TRUE(FileSystem::fileExists(protect(tempFileSymlinkPath())));
 
-    EXPECT_TRUE(FileSystem::deleteFile(tempFileSymlinkPath()));
+    EXPECT_TRUE(FileSystem::deleteFile(protect(tempFileSymlinkPath())));
 
     // Should have deleted the symlink but not the target file.
-    EXPECT_TRUE(FileSystem::fileExists(tempFilePath()));
-    EXPECT_FALSE(FileSystem::fileExists(tempFileSymlinkPath()));
+    EXPECT_TRUE(FileSystem::fileExists(protect(tempFilePath())));
+    EXPECT_FALSE(FileSystem::fileExists(protect(tempFileSymlinkPath())));
 }
 
 TEST_F(FileSystemTest, deleteFile)
 {
-    EXPECT_TRUE(FileSystem::fileExists(tempFilePath()));
-    EXPECT_TRUE(FileSystem::deleteFile(tempFilePath()));
-    EXPECT_FALSE(FileSystem::fileExists(tempFilePath()));
-    EXPECT_FALSE(FileSystem::deleteFile(tempFilePath()));
+    EXPECT_TRUE(FileSystem::fileExists(protect(tempFilePath())));
+    EXPECT_TRUE(FileSystem::deleteFile(protect(tempFilePath())));
+    EXPECT_FALSE(FileSystem::fileExists(protect(tempFilePath())));
+    EXPECT_FALSE(FileSystem::deleteFile(protect(tempFilePath())));
 }
 
 TEST_F(FileSystemTest, deleteFileOnEmptyDirectory)
 {
-    EXPECT_TRUE(FileSystem::fileExists(tempEmptyFolderPath()));
-    EXPECT_FALSE(FileSystem::deleteFile(tempEmptyFolderPath()));
-    EXPECT_TRUE(FileSystem::fileExists(tempEmptyFolderPath()));
+    EXPECT_TRUE(FileSystem::fileExists(protect(tempEmptyFolderPath())));
+    EXPECT_FALSE(FileSystem::deleteFile(protect(tempEmptyFolderPath())));
+    EXPECT_TRUE(FileSystem::fileExists(protect(tempEmptyFolderPath())));
 }
 
 TEST_F(FileSystemTest, deleteEmptyDirectory)
 {
-    EXPECT_TRUE(FileSystem::fileExists(tempEmptyFolderPath()));
-    EXPECT_TRUE(FileSystem::deleteEmptyDirectory(tempEmptyFolderPath()));
-    EXPECT_FALSE(FileSystem::fileExists(tempEmptyFolderPath()));
-    EXPECT_FALSE(FileSystem::deleteEmptyDirectory(tempEmptyFolderPath()));
+    EXPECT_TRUE(FileSystem::fileExists(protect(tempEmptyFolderPath())));
+    EXPECT_TRUE(FileSystem::deleteEmptyDirectory(protect(tempEmptyFolderPath())));
+    EXPECT_FALSE(FileSystem::fileExists(protect(tempEmptyFolderPath())));
+    EXPECT_FALSE(FileSystem::deleteEmptyDirectory(protect(tempEmptyFolderPath())));
 }
 
 #if PLATFORM(MAC)
 TEST_F(FileSystemTest, deleteEmptyDirectoryContainingDSStoreFile)
 {
-    EXPECT_TRUE(FileSystem::fileExists(tempEmptyFolderPath()));
+    EXPECT_TRUE(FileSystem::fileExists(protect(tempEmptyFolderPath())));
 
     // Create .DSStore file.
     auto dsStorePath = FileSystem::pathByAppendingComponent(tempEmptyFolderPath(), ".DS_Store"_s);
@@ -454,14 +454,14 @@ TEST_F(FileSystemTest, deleteEmptyDirectoryContainingDSStoreFile)
     dsStoreHandle = { };
     EXPECT_TRUE(FileSystem::fileExists(dsStorePath));
 
-    EXPECT_TRUE(FileSystem::deleteEmptyDirectory(tempEmptyFolderPath()));
-    EXPECT_FALSE(FileSystem::fileExists(tempEmptyFolderPath()));
+    EXPECT_TRUE(FileSystem::deleteEmptyDirectory(protect(tempEmptyFolderPath())));
+    EXPECT_FALSE(FileSystem::fileExists(protect(tempEmptyFolderPath())));
 }
 #endif
 
 TEST_F(FileSystemTest, deleteEmptyDirectoryOnNonEmptyDirectory)
 {
-    EXPECT_TRUE(FileSystem::fileExists(tempEmptyFolderPath()));
+    EXPECT_TRUE(FileSystem::fileExists(protect(tempEmptyFolderPath())));
 
     // Create .DSStore file.
     auto dsStorePath = FileSystem::pathByAppendingComponent(tempEmptyFolderPath(), ".DS_Store"_s);
@@ -477,20 +477,20 @@ TEST_F(FileSystemTest, deleteEmptyDirectoryOnNonEmptyDirectory)
     dummyFileHandle = { };
     EXPECT_TRUE(FileSystem::fileExists(dummyFilePath));
 
-    EXPECT_FALSE(FileSystem::deleteEmptyDirectory(tempEmptyFolderPath()));
-    EXPECT_TRUE(FileSystem::fileExists(tempEmptyFolderPath()));
+    EXPECT_FALSE(FileSystem::deleteEmptyDirectory(protect(tempEmptyFolderPath())));
+    EXPECT_TRUE(FileSystem::fileExists(protect(tempEmptyFolderPath())));
     EXPECT_TRUE(FileSystem::fileExists(dsStorePath));
     EXPECT_TRUE(FileSystem::fileExists(dummyFilePath));
 
-    EXPECT_TRUE(FileSystem::deleteNonEmptyDirectory(tempEmptyFolderPath()));
-    EXPECT_FALSE(FileSystem::fileExists(tempEmptyFolderPath()));
+    EXPECT_TRUE(FileSystem::deleteNonEmptyDirectory(protect(tempEmptyFolderPath())));
+    EXPECT_FALSE(FileSystem::fileExists(protect(tempEmptyFolderPath())));
 }
 
 TEST_F(FileSystemTest, deleteEmptyDirectoryOnARegularFile)
 {
-    EXPECT_TRUE(FileSystem::fileExists(tempFilePath()));
-    EXPECT_FALSE(FileSystem::deleteEmptyDirectory(tempFilePath()));
-    EXPECT_TRUE(FileSystem::fileExists(tempFilePath()));
+    EXPECT_TRUE(FileSystem::fileExists(protect(tempFilePath())));
+    EXPECT_FALSE(FileSystem::deleteEmptyDirectory(protect(tempFilePath())));
+    EXPECT_TRUE(FileSystem::fileExists(protect(tempFilePath())));
 }
 
 TEST_F(FileSystemTest, deleteEmptyDirectoryDoesNotExist)
@@ -503,32 +503,32 @@ TEST_F(FileSystemTest, deleteEmptyDirectoryDoesNotExist)
 TEST_F(FileSystemTest, moveFile)
 {
     auto destination = FileSystem::pathByAppendingComponent(tempEmptyFolderPath(), "tempFile-moved"_s);
-    EXPECT_TRUE(FileSystem::fileExists(tempFilePath()));
+    EXPECT_TRUE(FileSystem::fileExists(protect(tempFilePath())));
     EXPECT_FALSE(FileSystem::fileExists(destination));
-    EXPECT_TRUE(FileSystem::moveFile(tempFilePath(), destination));
-    EXPECT_FALSE(FileSystem::fileExists(tempFilePath()));
+    EXPECT_TRUE(FileSystem::moveFile(protect(tempFilePath()), destination));
+    EXPECT_FALSE(FileSystem::fileExists(protect(tempFilePath())));
     EXPECT_TRUE(FileSystem::fileExists(destination));
-    EXPECT_FALSE(FileSystem::moveFile(tempFilePath(), destination));
+    EXPECT_FALSE(FileSystem::moveFile(protect(tempFilePath()), destination));
 }
 
 TEST_F(FileSystemTest, moveFileOverwritesDestination)
 {
-    EXPECT_TRUE(FileSystem::fileExists(tempFilePath()));
-    EXPECT_TRUE(FileSystem::fileExists(tempEmptyFilePath()));
+    EXPECT_TRUE(FileSystem::fileExists(protect(tempFilePath())));
+    EXPECT_TRUE(FileSystem::fileExists(protect(tempEmptyFilePath())));
 
-    auto fileSize = FileSystem::fileSize(tempFilePath());
+    auto fileSize = FileSystem::fileSize(protect(tempFilePath()));
     ASSERT_TRUE(fileSize);
     EXPECT_GT(*fileSize, 0U);
 
-    fileSize = FileSystem::fileSize(tempEmptyFilePath());
+    fileSize = FileSystem::fileSize(protect(tempEmptyFilePath()));
     ASSERT_TRUE(fileSize);
     EXPECT_EQ(*fileSize, 0U);
 
-    EXPECT_TRUE(FileSystem::moveFile(tempFilePath(), tempEmptyFilePath()));
-    EXPECT_FALSE(FileSystem::fileExists(tempFilePath()));
-    EXPECT_TRUE(FileSystem::fileExists(tempEmptyFilePath()));
+    EXPECT_TRUE(FileSystem::moveFile(protect(tempFilePath()), protect(tempEmptyFilePath())));
+    EXPECT_FALSE(FileSystem::fileExists(protect(tempFilePath())));
+    EXPECT_TRUE(FileSystem::fileExists(protect(tempEmptyFilePath())));
 
-    fileSize = FileSystem::fileSize(tempEmptyFilePath());
+    fileSize = FileSystem::fileSize(protect(tempEmptyFilePath()));
     ASSERT_TRUE(fileSize);
     EXPECT_GT(*fileSize, 0U);
 }
@@ -559,46 +559,46 @@ TEST_F(FileSystemTest, moveDirectory)
 
 TEST_F(FileSystemTest, fileSize)
 {
-    EXPECT_TRUE(FileSystem::fileExists(tempFilePath()));
-    EXPECT_TRUE(FileSystem::fileExists(tempEmptyFilePath()));
+    EXPECT_TRUE(FileSystem::fileExists(protect(tempFilePath())));
+    EXPECT_TRUE(FileSystem::fileExists(protect(tempEmptyFilePath())));
 
-    auto fileSize = FileSystem::fileSize(tempFilePath());
+    auto fileSize = FileSystem::fileSize(protect(tempFilePath()));
     ASSERT_TRUE(fileSize);
     EXPECT_GT(*fileSize, 0U);
 
-    fileSize = FileSystem::fileSize(tempEmptyFilePath());
+    fileSize = FileSystem::fileSize(protect(tempEmptyFilePath()));
     ASSERT_TRUE(fileSize);
     EXPECT_EQ(*fileSize, 0U);
 
-    String fileThatDoesNotExist = FileSystem::pathByAppendingComponent(tempEmptyFolderPath(), "does-not-exist"_s);
+    RefPtr fileThatDoesNotExist = FileSystem::pathByAppendingComponent(tempEmptyFolderPath(), "does-not-exist"_s);
     fileSize = FileSystem::fileSize(fileThatDoesNotExist);
     EXPECT_TRUE(!fileSize);
 }
 
 TEST_F(FileSystemTest, makeAllDirectories)
 {
-    EXPECT_TRUE(FileSystem::fileExists(tempEmptyFolderPath()));
-    EXPECT_EQ(FileSystem::fileType(tempEmptyFolderPath()), FileSystem::FileType::Directory);
-    EXPECT_TRUE(FileSystem::makeAllDirectories(tempEmptyFolderPath()));
-    String subFolderPath = FileSystem::pathByAppendingComponents(tempEmptyFolderPath(), std::initializer_list<StringView>({ "subFolder1"_s, "subFolder2"_s, "subFolder3"_s }));
+    EXPECT_TRUE(FileSystem::fileExists(protect(tempEmptyFolderPath())));
+    EXPECT_EQ(FileSystem::fileType(protect(tempEmptyFolderPath())), FileSystem::FileType::Directory);
+    EXPECT_TRUE(FileSystem::makeAllDirectories(protect(tempEmptyFolderPath())));
+    RefPtr subFolderPath = FileSystem::pathByAppendingComponents(tempEmptyFolderPath(), std::initializer_list<StringView>({ "subFolder1"_s, "subFolder2"_s, "subFolder3"_s }));
     EXPECT_FALSE(FileSystem::fileExists(subFolderPath));
     EXPECT_TRUE(FileSystem::makeAllDirectories(subFolderPath));
     EXPECT_TRUE(FileSystem::fileExists(subFolderPath));
     EXPECT_EQ(FileSystem::fileType(subFolderPath), FileSystem::FileType::Directory);
-    EXPECT_TRUE(FileSystem::deleteNonEmptyDirectory(tempEmptyFolderPath()));
+    EXPECT_TRUE(FileSystem::deleteNonEmptyDirectory(protect(tempEmptyFolderPath())));
     EXPECT_FALSE(FileSystem::fileExists(subFolderPath));
-    String invalidFolderPath = makeString('\0', 'a');
+    RefPtr invalidFolderPath = makeString('\0', 'a').releaseImpl();
     EXPECT_FALSE(FileSystem::makeAllDirectories(invalidFolderPath));
-    EXPECT_FALSE(FileSystem::makeAllDirectories(emptyString()));
+    EXPECT_FALSE(FileSystem::makeAllDirectories(emptyString().impl()));
 }
 
 TEST_F(FileSystemTest, volumeFreeSpace)
 {
-    auto freeSpace = FileSystem::volumeFreeSpace(tempFilePath());
+    auto freeSpace = FileSystem::volumeFreeSpace(protect(tempFilePath()));
     ASSERT_TRUE(freeSpace);
     EXPECT_GT(*freeSpace, 0U);
 
-    String fileThatDoesNotExist = FileSystem::pathByAppendingComponent(tempEmptyFolderPath(), "does-not-exist"_s);
+    RefPtr fileThatDoesNotExist = FileSystem::pathByAppendingComponent(tempEmptyFolderPath(), "does-not-exist"_s);
     EXPECT_FALSE(FileSystem::volumeFreeSpace(fileThatDoesNotExist));
 }
 
@@ -606,37 +606,37 @@ TEST_F(FileSystemTest, createSymbolicLink)
 {
     auto symlinkPath = FileSystem::pathByAppendingComponent(tempEmptyFolderPath(), "tempFile-symlink"_s);
     EXPECT_FALSE(FileSystem::fileExists(symlinkPath));
-    EXPECT_TRUE(FileSystem::createSymbolicLink(tempFilePath(), symlinkPath));
+    EXPECT_TRUE(FileSystem::createSymbolicLink(protect(tempFilePath()), symlinkPath));
     EXPECT_TRUE(FileSystem::fileExists(symlinkPath));
 
     EXPECT_EQ(FileSystem::fileType(symlinkPath), FileSystem::FileType::SymbolicLink);
 
     EXPECT_TRUE(FileSystem::deleteFile(symlinkPath));
     EXPECT_FALSE(FileSystem::fileExists(symlinkPath));
-    EXPECT_TRUE(FileSystem::fileExists(tempFilePath()));
+    EXPECT_TRUE(FileSystem::fileExists(protect(tempFilePath())));
 }
 
 #if OS(UNIX)
 // FIXME: https://webkit.org/b/283603 Test crashes on Windows
 TEST_F(FileSystemTest, createSymbolicLinkFolder)
 {
-    auto symlinkPath = tempEmptyFolderSymlinkPath();
+    RefPtr symlinkPath = tempEmptyFolderSymlinkPath();
     EXPECT_TRUE(FileSystem::deleteFile(symlinkPath));
     EXPECT_FALSE(FileSystem::fileExists(symlinkPath));
-    EXPECT_TRUE(FileSystem::createSymbolicLink(tempEmptyFolderPath(), symlinkPath));
+    EXPECT_TRUE(FileSystem::createSymbolicLink(protect(tempEmptyFolderPath()), symlinkPath));
     EXPECT_TRUE(FileSystem::fileExists(symlinkPath));
 
     EXPECT_EQ(FileSystem::fileType(symlinkPath), FileSystem::FileType::SymbolicLink);
 
     EXPECT_TRUE(FileSystem::deleteFile(symlinkPath));
     EXPECT_FALSE(FileSystem::fileExists(symlinkPath));
-    EXPECT_TRUE(FileSystem::fileExists(tempEmptyFolderPath()));
+    EXPECT_TRUE(FileSystem::fileExists(protect(tempEmptyFolderPath())));
 }
 #endif
 
 TEST_F(FileSystemTest, createSymbolicLinkFileDoesNotExist)
 {
-    String fileThatDoesNotExist = FileSystem::pathByAppendingComponent(tempEmptyFolderPath(), "does-not-exist"_s);
+    RefPtr fileThatDoesNotExist = FileSystem::pathByAppendingComponent(tempEmptyFolderPath(), "does-not-exist"_s);
     EXPECT_FALSE(FileSystem::fileExists(fileThatDoesNotExist));
 
     auto symlinkPath = FileSystem::pathByAppendingComponent(tempEmptyFolderPath(), "does-not-exist-symlink"_s);
@@ -650,11 +650,11 @@ TEST_F(FileSystemTest, createHardLink)
     auto hardlinkPath = FileSystem::pathByAppendingComponent(tempEmptyFolderPath(), "tempFile-hardlink"_s);
     EXPECT_FALSE(FileSystem::fileExists(hardlinkPath));
 
-    auto fileSize = FileSystem::fileSize(tempFilePath());
+    auto fileSize = FileSystem::fileSize(protect(tempFilePath()));
     ASSERT_TRUE(fileSize);
     EXPECT_GT(*fileSize, 0U);
 
-    EXPECT_TRUE(FileSystem::hardLink(tempFilePath(), hardlinkPath));
+    EXPECT_TRUE(FileSystem::hardLink(protect(tempFilePath()), hardlinkPath));
 
     EXPECT_TRUE(FileSystem::fileExists(hardlinkPath));
 
@@ -664,8 +664,8 @@ TEST_F(FileSystemTest, createHardLink)
 
     EXPECT_EQ(FileSystem::fileType(hardlinkPath), FileSystem::FileType::Regular);
 
-    EXPECT_TRUE(FileSystem::deleteFile(tempFilePath()));
-    EXPECT_FALSE(FileSystem::fileExists(tempFilePath()));
+    EXPECT_TRUE(FileSystem::deleteFile(protect(tempFilePath())));
+    EXPECT_FALSE(FileSystem::fileExists(protect(tempFilePath())));
     EXPECT_TRUE(FileSystem::fileExists(hardlinkPath));
 
     linkFileSize = FileSystem::fileSize(hardlinkPath);
@@ -678,11 +678,11 @@ TEST_F(FileSystemTest, createHardLinkOrCopyFile)
     auto hardlinkPath = FileSystem::pathByAppendingComponent(tempEmptyFolderPath(), "tempFile-hardlink"_s);
     EXPECT_FALSE(FileSystem::fileExists(hardlinkPath));
 
-    auto fileSize = FileSystem::fileSize(tempFilePath());
+    auto fileSize = FileSystem::fileSize(protect(tempFilePath()));
     ASSERT_TRUE(fileSize);
     EXPECT_GT(*fileSize, 0U);
 
-    EXPECT_TRUE(FileSystem::hardLinkOrCopyFile(tempFilePath(), hardlinkPath));
+    EXPECT_TRUE(FileSystem::hardLinkOrCopyFile(protect(tempFilePath()), hardlinkPath));
 
     EXPECT_TRUE(FileSystem::fileExists(hardlinkPath));
 
@@ -692,8 +692,8 @@ TEST_F(FileSystemTest, createHardLinkOrCopyFile)
 
     EXPECT_EQ(FileSystem::fileType(hardlinkPath), FileSystem::FileType::Regular);
 
-    EXPECT_TRUE(FileSystem::deleteFile(tempFilePath()));
-    EXPECT_FALSE(FileSystem::fileExists(tempFilePath()));
+    EXPECT_TRUE(FileSystem::deleteFile(protect(tempFilePath())));
+    EXPECT_FALSE(FileSystem::fileExists(protect(tempFilePath())));
     EXPECT_TRUE(FileSystem::fileExists(hardlinkPath));
 
     linkFileSize = FileSystem::fileSize(hardlinkPath);
@@ -703,38 +703,38 @@ TEST_F(FileSystemTest, createHardLinkOrCopyFile)
 
 TEST_F(FileSystemTest, hardLinkCount)
 {
-    auto linkCount = FileSystem::hardLinkCount(tempFilePath());
+    auto linkCount = FileSystem::hardLinkCount(protect(tempFilePath()));
     ASSERT_TRUE(!!linkCount);
     EXPECT_EQ(*linkCount, 1U);
 
     auto hardlink1Path = FileSystem::pathByAppendingComponent(tempEmptyFolderPath(), "tempFile-hardlink1"_s);
-    EXPECT_TRUE(FileSystem::hardLink(tempFilePath(), hardlink1Path));
-    linkCount = FileSystem::hardLinkCount(tempFilePath());
+    EXPECT_TRUE(FileSystem::hardLink(protect(tempFilePath()), hardlink1Path));
+    linkCount = FileSystem::hardLinkCount(protect(tempFilePath()));
     ASSERT_TRUE(!!linkCount);
     EXPECT_EQ(*linkCount, 2U);
 
     auto hardlink2Path = FileSystem::pathByAppendingComponent(tempEmptyFolderPath(), "tempFile-hardlink2"_s);
-    EXPECT_TRUE(FileSystem::hardLink(tempFilePath(), hardlink2Path));
-    linkCount = FileSystem::hardLinkCount(tempFilePath());
+    EXPECT_TRUE(FileSystem::hardLink(protect(tempFilePath()), hardlink2Path));
+    linkCount = FileSystem::hardLinkCount(protect(tempFilePath()));
     ASSERT_TRUE(!!linkCount);
     EXPECT_EQ(*linkCount, 3U);
 
     EXPECT_TRUE(FileSystem::deleteFile(hardlink1Path));
-    linkCount = FileSystem::hardLinkCount(tempFilePath());
+    linkCount = FileSystem::hardLinkCount(protect(tempFilePath()));
     ASSERT_TRUE(!!linkCount);
     EXPECT_EQ(*linkCount, 2U);
 
     EXPECT_TRUE(FileSystem::deleteFile(hardlink2Path));
-    linkCount = FileSystem::hardLinkCount(tempFilePath());
+    linkCount = FileSystem::hardLinkCount(protect(tempFilePath()));
     ASSERT_TRUE(!!linkCount);
     EXPECT_EQ(*linkCount, 1U);
 
-    EXPECT_TRUE(FileSystem::deleteFile(tempFilePath()));
-    linkCount = FileSystem::hardLinkCount(tempFilePath());
+    EXPECT_TRUE(FileSystem::deleteFile(protect(tempFilePath())));
+    linkCount = FileSystem::hardLinkCount(protect(tempFilePath()));
     EXPECT_TRUE(!linkCount);
 }
 
-static void runGetFileModificationTimeTest(const String& path, Function<std::optional<WallTime>(const String&)>&& fileModificationTime)
+static void runGetFileModificationTimeTest(StringImpl* path, Function<std::optional<WallTime>(StringImpl*)>&& fileModificationTime)
 {
     auto modificationTime = fileModificationTime(path);
     EXPECT_TRUE(!!modificationTime);
@@ -767,14 +767,14 @@ static void runGetFileModificationTimeTest(const String& path, Function<std::opt
 
 TEST_F(FileSystemTest, fileModificationTime)
 {
-    runGetFileModificationTimeTest(tempFilePath(), [](const String& path) {
+    runGetFileModificationTimeTest(protect(tempFilePath()), [](StringImpl* path) {
         return FileSystem::fileModificationTime(path);
     });
 }
 
 TEST_F(FileSystemTest, updateFileModificationTime)
 {
-    auto modificationTime = FileSystem::fileModificationTime(tempFilePath());
+    auto modificationTime = FileSystem::fileModificationTime(protect(tempFilePath()));
     ASSERT_TRUE(!!modificationTime);
 
     unsigned timeout = 0;
@@ -784,8 +784,8 @@ TEST_F(FileSystemTest, updateFileModificationTime)
 
     TestWebKitAPI::Util::runFor(1_s);
 
-    EXPECT_TRUE(FileSystem::updateFileModificationTime(tempFilePath()));
-    auto newModificationTime = FileSystem::fileModificationTime(tempFilePath());
+    EXPECT_TRUE(FileSystem::updateFileModificationTime(protect(tempFilePath())));
+    auto newModificationTime = FileSystem::fileModificationTime(protect(tempFilePath()));
     ASSERT_TRUE(!!newModificationTime);
     EXPECT_GT(newModificationTime->secondsSinceEpoch().value(), modificationTime->secondsSinceEpoch().value());
 
@@ -815,19 +815,19 @@ TEST_F(FileSystemTest, pathFileName)
     EXPECT_EQ("filename.txt"_s, FileSystem::pathFileName(testPath));
 
 #if OS(UNIX)
-    EXPECT_EQ("."_s, FileSystem::pathFileName("."_s));
-    EXPECT_EQ(".."_s, FileSystem::pathFileName(".."_s));
-    EXPECT_EQ(""_s, FileSystem::pathFileName("/"_s));
-    EXPECT_EQ("."_s, FileSystem::pathFileName("/foo/."_s));
-    EXPECT_EQ(".."_s, FileSystem::pathFileName("/foo/.."_s));
-    EXPECT_EQ(""_s, FileSystem::pathFileName("/foo/"_s));
-    EXPECT_EQ("host"_s, FileSystem::pathFileName("//host"_s));
+    EXPECT_EQ("."_s, FileSystem::pathFileName("."_si));
+    EXPECT_EQ(".."_s, FileSystem::pathFileName(".."_si));
+    EXPECT_EQ(""_s, FileSystem::pathFileName("/"_si));
+    EXPECT_EQ("."_s, FileSystem::pathFileName("/foo/."_si));
+    EXPECT_EQ(".."_s, FileSystem::pathFileName("/foo/.."_si));
+    EXPECT_EQ(""_s, FileSystem::pathFileName("/foo/"_si));
+    EXPECT_EQ("host"_s, FileSystem::pathFileName("//host"_si));
 #endif
 #if OS(WINDOWS)
-    EXPECT_EQ(""_s, FileSystem::pathFileName("C:\\"_s));
-    EXPECT_EQ("foo"_s, FileSystem::pathFileName("C:\\foo"_s));
-    EXPECT_EQ(""_s, FileSystem::pathFileName("C:\\foo\\"_s));
-    EXPECT_EQ("bar.txt"_s, FileSystem::pathFileName("C:\\foo\\bar.txt"_s));
+    EXPECT_EQ(""_s, FileSystem::pathFileName("C:\\"_si));
+    EXPECT_EQ("foo"_s, FileSystem::pathFileName("C:\\foo"_si));
+    EXPECT_EQ(""_s, FileSystem::pathFileName("C:\\foo\\"_si));
+    EXPECT_EQ("bar.txt"_s, FileSystem::pathFileName("C:\\foo\\bar.txt"_si));
 #endif
 }
 
@@ -836,14 +836,14 @@ TEST_F(FileSystemTest, parentPath)
     auto testPath = FileSystem::pathByAppendingComponents(tempEmptyFolderPath(), std::initializer_list<StringView>({ "subfolder"_s, "filename.txt"_s }));
     EXPECT_EQ(FileSystem::pathByAppendingComponent(tempEmptyFolderPath(), "subfolder"_s), FileSystem::parentPath(testPath));
 #if OS(UNIX)
-    EXPECT_EQ("/var/tmp"_s, FileSystem::parentPath("/var/tmp/example.txt"_s));
-    EXPECT_EQ("/var/tmp"_s, FileSystem::parentPath("/var/tmp/"_s));
-    EXPECT_EQ("/var/tmp"_s, FileSystem::parentPath("/var/tmp/."_s));
-    EXPECT_EQ("/"_s, FileSystem::parentPath("/"_s));
+    EXPECT_EQ("/var/tmp"_s, FileSystem::parentPath("/var/tmp/example.txt"_si));
+    EXPECT_EQ("/var/tmp"_s, FileSystem::parentPath("/var/tmp/"_si));
+    EXPECT_EQ("/var/tmp"_s, FileSystem::parentPath("/var/tmp/."_si));
+    EXPECT_EQ("/"_s, FileSystem::parentPath("/"_si));
 #endif
 #if OS(WINDOWS)
-    EXPECT_EQ("C:\\foo"_s, FileSystem::parentPath("C:\\foo\\example.txt"_s));
-    EXPECT_EQ("C:\\"_s, FileSystem::parentPath("C:\\"_s));
+    EXPECT_EQ("C:\\foo"_s, FileSystem::parentPath("C:\\foo\\example.txt"_si));
+    EXPECT_EQ("C:\\"_s, FileSystem::parentPath("C:\\"_si));
 #endif
 }
 
@@ -893,7 +893,7 @@ TEST_F(FileSystemTest, listDirectory)
     createTestFile(FileSystem::pathByAppendingComponents(tempEmptyFolderPath(), std::initializer_list<StringView>({ "subfolder"_s, "c.txt"_s })));
     createTestFile(FileSystem::pathByAppendingComponents(tempEmptyFolderPath(), std::initializer_list<StringView>({ "subfolder"_s, "d.txt"_s })));
 
-    auto matches = FileSystem::listDirectory(tempEmptyFolderPath());
+    auto matches = FileSystem::listDirectory(protect(tempEmptyFolderPath()));
     ASSERT_EQ(matches.size(), 5U);
     std::ranges::sort(matches, WTF::codePointCompareLessThan);
     EXPECT_EQ(matches[0], "a.txt"_s);
@@ -914,7 +914,7 @@ TEST_F(FileSystemTest, listDirectory)
     matches = FileSystem::listDirectory(FileSystem::pathByAppendingComponent(tempEmptyFolderPath(), "a.txt"_s));
     ASSERT_EQ(matches.size(), 0U);
 
-    EXPECT_TRUE(FileSystem::deleteNonEmptyDirectory(tempEmptyFolderPath()));
+    EXPECT_TRUE(FileSystem::deleteNonEmptyDirectory(protect(tempEmptyFolderPath())));
 }
 
 #if OS(UNIX)
@@ -924,17 +924,17 @@ TEST_F(FileSystemTest, realPath)
     auto doesNotExistPath = FileSystem::pathByAppendingComponent(tempEmptyFolderPath(), "does-not-exist"_s);
     EXPECT_EQ(FileSystem::realPath(doesNotExistPath), doesNotExistPath);
 
-    auto resolvedTempFilePath = FileSystem::realPath(tempFilePath());
+    auto resolvedTempFilePath = FileSystem::realPath(protect(tempFilePath()));
     EXPECT_EQ(FileSystem::realPath(resolvedTempFilePath), resolvedTempFilePath);
-    EXPECT_EQ(FileSystem::realPath(tempFileSymlinkPath()), resolvedTempFilePath); // Should resolve file symlink.
+    EXPECT_EQ(FileSystem::realPath(protect(tempFileSymlinkPath())), resolvedTempFilePath); // Should resolve file symlink.
 
-    auto resolvedTempEmptyFolderPath = FileSystem::realPath(tempEmptyFolderPath());
+    auto resolvedTempEmptyFolderPath = FileSystem::realPath(protect(tempEmptyFolderPath()));
     EXPECT_EQ(FileSystem::realPath(resolvedTempEmptyFolderPath), resolvedTempEmptyFolderPath);
-    EXPECT_EQ(FileSystem::realPath(tempEmptyFolderSymlinkPath()), resolvedTempEmptyFolderPath); // Should resolve directory symlink.
+    EXPECT_EQ(FileSystem::realPath(protect(tempEmptyFolderSymlinkPath())), resolvedTempEmptyFolderPath); // Should resolve directory symlink.
 
     // Symlink to symlink case.
     auto symlinkToSymlinkPath = FileSystem::pathByAppendingComponent(tempEmptyFolderPath(), "symlinkToSymlink"_s);
-    EXPECT_TRUE(FileSystem::createSymbolicLink(tempFileSymlinkPath(), symlinkToSymlinkPath));
+    EXPECT_TRUE(FileSystem::createSymbolicLink(protect(tempFileSymlinkPath()), symlinkToSymlinkPath));
     EXPECT_EQ(FileSystem::realPath(symlinkToSymlinkPath), resolvedTempFilePath); // Should resolve all symlinks.
 
     auto subFolderPath = FileSystem::pathByAppendingComponent(tempEmptyFolderPath(), "subfolder"_s);
@@ -950,11 +950,11 @@ TEST_F(FileSystemTest, readEntireFile)
 {
     FileSystem::FileHandle fileHandle;
     EXPECT_FALSE(fileHandle.readAll());
-    EXPECT_FALSE(FileSystem::readEntireFile(emptyString()));
+    EXPECT_FALSE(FileSystem::readEntireFile(emptyString().impl()));
     EXPECT_FALSE(FileSystem::readEntireFile(FileSystem::pathByAppendingComponent(tempEmptyFolderPath(), "does-not-exist"_s)));
-    EXPECT_FALSE(FileSystem::readEntireFile(tempEmptyFilePath()));
+    EXPECT_FALSE(FileSystem::readEntireFile(protect(tempEmptyFilePath())));
 
-    auto buffer = FileSystem::readEntireFile(tempFilePath());
+    auto buffer = FileSystem::readEntireFile(protect(tempFilePath()));
     EXPECT_TRUE(buffer);
     auto contents = makeUTF8CString(byteCast<Latin1Character>(buffer.value().span()));
     EXPECT_EQ(contents, FileSystemTestData);
@@ -962,8 +962,8 @@ TEST_F(FileSystemTest, readEntireFile)
 
 TEST_F(FileSystemTest, makeSafeToUseMemoryMapForPath)
 {
-    EXPECT_TRUE(FileSystem::makeSafeToUseMemoryMapForPath(tempFilePath()));
-    auto result = FileSystem::makeSafeToUseMemoryMapForPath("Thisisnotarealfile"_str);
+    EXPECT_TRUE(FileSystem::makeSafeToUseMemoryMapForPath(protect(tempFilePath())));
+    auto result = FileSystem::makeSafeToUseMemoryMapForPath("Thisisnotarealfile"_si);
 #if PLATFORM(IOS_FAMILY) && !PLATFORM(IOS_FAMILY_SIMULATOR)
     // NSFileProtectionKey only actually means anything on-device.
     EXPECT_FALSE(result);
@@ -989,11 +989,13 @@ TEST_F(FileSystemTest, isAncestor)
         { { "/a/b/c"_s, "a/b/c/"_s }, false }
     };
     std::ranges::for_each(narrowString, [](auto input) {
+        Ref first = StringImpl::create(input.first.first);
+        Ref second = StringImpl::create(input.first.second);
         EXPECT_EQ(
             input.second,
                 FileSystem::isAncestor(
-                    input.first.first,
-                    input.first.second
+                    first.ptr(),
+                    second.ptr()
                 )
             );
         }
@@ -1017,8 +1019,8 @@ TEST_F(FileSystemTest, isAncestor)
         EXPECT_EQ(
             input.second,
                 FileSystem::isAncestor(
-                    std::span<const char16_t> { static_cast<const char16_t *>(input.first.first), std::char_traits<char16_t>::length(input.first.first) },
-                    std::span<const char16_t> { static_cast<const char16_t*>(input.first.second), std::char_traits<char16_t>::length(input.first.second) }
+                    StringImpl::create(std::span<const char16_t> { static_cast<const char16_t *>(input.first.first), std::char_traits<char16_t>::length(input.first.first) }).ptr(),
+                    StringImpl::create(std::span<const char16_t> { static_cast<const char16_t*>(input.first.second), std::char_traits<char16_t>::length(input.first.second) }).ptr()
                 )
             );
         }
@@ -1053,23 +1055,23 @@ TEST_F(FileSystemTest, pathIsSameOrDescendantOf)
 // The third parameter to WTF::openTemporaryFile() is ignored on Windows.
 TEST_F(FileSystemTest, createTemporaryFileInDirectory)
 {
-    auto [filePath, fileHandle] = FileSystem::openTemporaryFile("tempTestFile"_s, { }, tempEmptyFolderPath());
+    auto [filePath, fileHandle] = FileSystem::openTemporaryFile("tempTestFile"_s, { }, protect(tempEmptyFolderPath()));
     EXPECT_TRUE(!!fileHandle);
     EXPECT_TRUE(FileSystem::fileType(filePath) == FileSystem::FileType::Regular);
-    EXPECT_TRUE(FileSystem::isAncestor(tempEmptyFolderPath(), filePath));
-    EXPECT_TRUE(FileSystem::parentPath(filePath) == tempEmptyFolderPath());
+    EXPECT_TRUE(FileSystem::isAncestor(protect(tempEmptyFolderPath()), filePath));
+    EXPECT_TRUE(equal(FileSystem::parentPath(filePath), tempEmptyFolderPath()));
 }
 
 #if !PLATFORM(PLAYSTATION)
 // The WTF::openTemporaryFile() implementation on Windows and Playstation asserts that the suffix is empty.
 TEST_F(FileSystemTest, createTemporaryFileInDirectoryWithSuffix)
 {
-    auto [filePath, fileHandle] = FileSystem::openTemporaryFile("tempTestFile"_s, ".html"_s, tempEmptyFolderPath());
+    auto [filePath, fileHandle] = FileSystem::openTemporaryFile("tempTestFile"_s, ".html"_s, protect(tempEmptyFolderPath()));
     EXPECT_TRUE(!!fileHandle);
     EXPECT_TRUE(FileSystem::fileType(filePath) == FileSystem::FileType::Regular);
-    EXPECT_TRUE(FileSystem::isAncestor(tempEmptyFolderPath(), filePath));
-    EXPECT_TRUE(FileSystem::parentPath(filePath) == tempEmptyFolderPath());
-    EXPECT_TRUE(filePath.endsWith(".html"_s));
+    EXPECT_TRUE(FileSystem::isAncestor(protect(tempEmptyFolderPath()), filePath));
+    EXPECT_TRUE(equal(FileSystem::parentPath(filePath), tempEmptyFolderPath()));
+    EXPECT_TRUE(endsWith(filePath, ".html"_s));
 }
 #endif // !PLATFORM(PLAYSTATION)
 #endif // !OS(WINDOWS)

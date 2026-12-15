@@ -75,8 +75,8 @@ Vector<WebCore::SecurityOriginData> LocalStorageManager::originsOfLocalStorageDa
     if (path.isEmpty())
         return origins;
 
-    for (auto& fileName : FileSystem::listDirectory(path)) {
-        if (auto origin = fileNameToOrigin(fileName))
+    for (auto& fileName : FileSystem::listDirectory(path.impl())) {
+        if (auto origin = fileNameToOrigin(fileName.get()))
             origins.append(*origin);
     }
 

@@ -6852,7 +6852,7 @@ String Internals::createTemporaryFile(const String& name, const String& contents
         return nullString();
 
     file.write(utf8Bytes(contents));
-    return path;
+    return path.get();
 }
 
 String Internals::documentIPAddressSpace() const

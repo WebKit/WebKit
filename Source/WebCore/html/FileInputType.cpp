@@ -410,7 +410,7 @@ void FileInputType::filesChosen(const Vector<FileChooserFileInfo>& paths, const 
     if (!allowsDirectories()) {
         auto files = paths.map([document](auto& fileInfo) {
             std::optional<FileSystem::PlatformFileID> fileID;
-            if (auto handle = FileSystem::openFile(fileInfo.path, FileSystem::FileOpenMode::Read); handle)
+            if (auto handle = FileSystem::openFile(fileInfo.path.impl(), FileSystem::FileOpenMode::Read); handle)
                 fileID = handle.id();
             return File::create(document.get(), fileInfo.path, fileInfo.replacementPath, fileInfo.displayName, fileID);
         });

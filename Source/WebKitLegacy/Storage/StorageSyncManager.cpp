@@ -56,7 +56,7 @@ StorageSyncManager::~StorageSyncManager()
 // Called on a background thread.
 String StorageSyncManager::fullDatabaseFilename(const String& databaseIdentifier)
 {
-    if (!FileSystem::makeAllDirectories(m_path)) {
+    if (!FileSystem::makeAllDirectories(m_path.impl())) {
         LOG_ERROR("Unabled to create LocalStorage database path %s", m_path);
         return String();
     }

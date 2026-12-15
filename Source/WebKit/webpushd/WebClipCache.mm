@@ -86,7 +86,7 @@ static String webClipIdentifierForOrigin(const String& bundleIdentifier, const W
             if (!path)
                 continue;
 
-            auto maybeCreationTime = FileSystem::fileCreationTime(path);
+            auto maybeCreationTime = FileSystem::fileCreationTime(StringImpl::create(path).get());
             if (!maybeCreationTime)
                 continue;
             auto creationTime = *maybeCreationTime;

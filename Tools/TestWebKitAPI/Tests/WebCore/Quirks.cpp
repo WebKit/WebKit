@@ -230,9 +230,9 @@ static String shippedQuirkTableJSON()
         return { };
     String path = adoptCF(CFURLCopyFileSystemPath(url.get(), kCFURLPOSIXPathStyle)).get();
 #else
-    auto path = FileSystem::pathByAppendingComponents(StringView::fromLatin1(WEBKIT_SRC_DIR), std::array<StringView, 4> { "Source"_s, "WebCore"_s, "page"_s, "QuirkTable.json"_s });
+    String path = FileSystem::pathByAppendingComponents(StringView::fromLatin1(WEBKIT_SRC_DIR), std::array<StringView, 4> { "Source"_s, "WebCore"_s, "page"_s, "QuirkTable.json"_s });
 #endif
-    auto contents = FileSystem::readEntireFile(path);
+    auto contents = FileSystem::readEntireFile(path.impl());
     if (!contents)
         return { };
     return String::fromUTF8(contents->span());

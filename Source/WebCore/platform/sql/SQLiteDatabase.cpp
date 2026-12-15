@@ -158,7 +158,7 @@ bool SQLiteDatabase::open(const String& filename, OpenMode openMode, OptionSet<O
         int result = SQLITE_OK;
         {
             SQLiteTransactionInProgressAutoCounter transactionCounter;
-            result = sqliteOpen(FileSystem::fileSystemRepresentation(filename), &m_db, flags);
+            result = sqliteOpen(FileSystem::fileSystemRepresentation(filename.impl()), &m_db, flags);
 #if PLATFORM(COCOA)
             if (result == SQLITE_OK && options.contains(OpenOptions::CanSuspendWhileLocked))
                 SQLiteFileSystem::setCanSuspendLockedFileAttribute(filename);
@@ -193,9 +193,9 @@ bool SQLiteDatabase::open(const String& filename, OpenMode openMode, OptionSet<O
             return false;
 
         auto shmFileName = makeString(filename, "-shm"_s);
-        if (FileSystem::fileExists(shmFileName) && !FileSystem::isSafeToUseMemoryMapForPath(shmFileName)) {
+        if (FileSystem::fileExists(shmFileName.impl()) && !FileSystem::isSafeToUseMemoryMapForPath(shmFileName.impl())) {
             RELEASE_LOG_FAULT(SQLDatabase, "Opened an SQLite database with a Class A -shm file. This may trigger a crash when the user locks the device. (%s)", shmFileName);
-            if (!FileSystem::makeSafeToUseMemoryMapForPath(shmFileName))
+            if (!FileSystem::makeSafeToUseMemoryMapForPath(shmFileName.impl()))
                 return false;
         }
     }

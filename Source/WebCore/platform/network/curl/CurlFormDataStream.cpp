@@ -135,7 +135,7 @@ std::optional<size_t> CurlFormDataStream::read(char* buffer, size_t size)
 std::optional<size_t> CurlFormDataStream::readFromFile(const FormDataElement::EncodedFileData& fileData, char* buffer, size_t size)
 {
     if (!m_fileHandle)
-        m_fileHandle = FileSystem::openFile(fileData.filename, FileSystem::FileOpenMode::Read);
+        m_fileHandle = FileSystem::openFile(fileData.filename.impl(), FileSystem::FileOpenMode::Read);
 
     if (!m_fileHandle) {
         LOG_WITH_STREAM(Network, stream << "Curl - Failed while trying to open "_s << fileData.filename << " for upload"_s);

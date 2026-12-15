@@ -86,7 +86,7 @@ const AtomString& recordTypeName(RecordType recordType)
 
 static size_t computeCapacity(CacheModel cacheModel, const String& cachePath)
 {
-    if (auto diskFreeSize = FileSystem::volumeFreeSpace(cachePath)) {
+    if (auto diskFreeSize = FileSystem::volumeFreeSpace(cachePath.impl())) {
         // As a fudge factor, use 1000 instead of 1024, in case the reported byte
         // count doesn't align exactly to a megabyte boundary.
         *diskFreeSize /= KB * 1000;
@@ -97,7 +97,7 @@ static size_t computeCapacity(CacheModel cacheModel, const String& cachePath)
 
 RefPtr<Cache> Cache::open(const String& cachePath, OptionSet<CacheOption> options, PAL::SessionID sessionID)
 {
-    if (!FileSystem::makeAllDirectories(cachePath))
+    if (!FileSystem::makeAllDirectories(cachePath.impl()))
         return nullptr;
 
     auto cacheModel = NetworkProcess::singleton().cacheModel();
@@ -947,7 +947,7 @@ String Cache::dumpFilePath() const
 
 void Cache::dumpContentsToFile()
 {
-    auto fileHandle = openFile(dumpFilePath(), FileOpenMode::Truncate);
+    auto fileHandle = openFile(dumpFilePath().impl(), FileOpenMode::Truncate);
     if (!fileHandle)
         return;
 
@@ -1004,7 +1004,7 @@ void Cache::dumpContentsToFile()
 void Cache::deleteDumpFile()
 {
     WorkQueue::create("com.apple.WebKit.Cache.delete"_s)->dispatch([path = dumpFilePath().isolatedCopy()] {
-        deleteFile(path);
+        deleteFile(path.impl());
     });
 }
 

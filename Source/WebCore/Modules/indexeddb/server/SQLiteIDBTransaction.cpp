@@ -101,10 +101,10 @@ void SQLiteIDBTransaction::moveBlobFilesIfNecessary()
 
     String databaseDirectory = m_backingStore->databaseDirectory();
     for (auto& entry : borrow(m_blobTemporaryAndStoredFilenames)) {
-        if (!FileSystem::hardLinkOrCopyFile(entry.first, FileSystem::pathByAppendingComponent(databaseDirectory, entry.second)))
+        if (!FileSystem::hardLinkOrCopyFile(entry.first.impl(), FileSystem::pathByAppendingComponent(databaseDirectory, entry.second)))
             LOG_ERROR("Failed to link/copy temporary blob file '%s' to location '%s'", entry.first, FileSystem::pathByAppendingComponent(databaseDirectory, entry.second));
 
-        FileSystem::deleteFile(entry.first);
+        FileSystem::deleteFile(entry.first.impl());
     }
 
     m_blobTemporaryAndStoredFilenames.clear();
@@ -121,7 +121,7 @@ void SQLiteIDBTransaction::deleteBlobFilesIfNecessary()
     for (auto& entry : m_blobRemovedFilenames) {
         String fullPath = FileSystem::pathByAppendingComponent(databaseDirectory, entry);
 
-        FileSystem::deleteFile(fullPath);
+        FileSystem::deleteFile(fullPath.impl());
     }
 
     m_blobRemovedFilenames.clear();
@@ -135,7 +135,7 @@ IDBError SQLiteIDBTransaction::abort()
     }
 
     for (auto& entry : borrow(m_blobTemporaryAndStoredFilenames))
-        FileSystem::deleteFile(entry.first);
+        FileSystem::deleteFile(entry.first.impl());
 
     m_blobTemporaryAndStoredFilenames.clear();
 

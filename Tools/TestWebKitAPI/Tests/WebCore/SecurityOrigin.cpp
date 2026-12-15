@@ -52,10 +52,10 @@ public:
 
     void TearDown() override
     {
-        FileSystem::deleteFile(m_tempFilePath);
-        FileSystem::deleteFile(m_spaceContainingFilePath);
-        FileSystem::deleteFile(m_bangContainingFilePath);
-        FileSystem::deleteFile(m_quoteContainingFilePath);
+        FileSystem::deleteFile(m_tempFilePath.impl());
+        FileSystem::deleteFile(m_spaceContainingFilePath.impl());
+        FileSystem::deleteFile(m_bangContainingFilePath.impl());
+        FileSystem::deleteFile(m_quoteContainingFilePath.impl());
     }
     
     const String& tempFilePath() { return m_tempFilePath; }

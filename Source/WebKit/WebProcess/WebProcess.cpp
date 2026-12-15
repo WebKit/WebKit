@@ -1290,7 +1290,7 @@ void WebProcess::getUnhandledMessagesForTesting(CompletionHandler<void(std::opti
 void WebProcess::didClose(IPC::Connection& connection)
 {
 #if ENABLE(VIDEO)
-    FileSystem::markPurgeable(WebCore::HTMLMediaElement::mediaCacheDirectory());
+    FileSystem::markPurgeable(WebCore::HTMLMediaElement::mediaCacheDirectory().impl());
 #endif
     AuxiliaryProcess::didClose(connection);
 }

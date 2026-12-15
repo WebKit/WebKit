@@ -174,7 +174,7 @@ std::expected<bool, RefPtr<API::Error>> WebExtensionController::load(WebExtensio
     });
 
     auto extensionDirectory = storageDirectory(extensionContext);
-    if (!!extensionDirectory && !FileSystem::makeAllDirectories(extensionDirectory))
+    if (!!extensionDirectory && !FileSystem::makeAllDirectories(extensionDirectory.impl()))
         RELEASE_LOG_ERROR(Extensions, "Failed to create directory: %" PRIVATE_LOG_STRING, extensionDirectory);
 
     auto loadResult = extensionContext.load(*this, WTF::move(extensionDirectory));
@@ -474,11 +474,11 @@ HashSet<String> WebExtensionController::activeExtensionURLs() const
         origins.add(convertToASCIILowercase(context->baseURL().protocolHostAndPort()));
 
     if (m_configuration->storageIsPersistent()) {
-        for (auto& uniqueIdentifier : FileSystem::listDirectory(m_configuration->storageDirectory())) {
+        for (auto& uniqueIdentifier : FileSystem::listDirectory(m_configuration->storageDirectory().impl())) {
             if (uniqueIdentifier == "StaleExtensionOriginsCleared"_s)
                 continue;
             URL lastSeenBaseURL;
-            if (WebExtensionContext::readLastBaseURLFromState(stateFilePath(uniqueIdentifier), lastSeenBaseURL))
+            if (WebExtensionContext::readLastBaseURLFromState(stateFilePath(uniqueIdentifier.get()), lastSeenBaseURL))
                 origins.add(convertToASCIILowercase(lastSeenBaseURL.protocolHostAndPort()));
         }
     }
@@ -494,7 +494,7 @@ RefPtr<WebExtensionStorageSQLiteStore> WebExtensionController::sqliteStore(const
         return nullptr;
     }
 
-    auto uniqueIdentifier = FileSystem::lastComponentOfPathIgnoringTrailingSlash(storageDirectory);
+    String uniqueIdentifier = FileSystem::lastComponentOfPathIgnoringTrailingSlash(storageDirectory.impl());
     return WebExtensionStorageSQLiteStore::create(uniqueIdentifier, type, storageDirectory, WebExtensionStorageSQLiteStore::UsesInMemoryDatabase::No);
 }
 

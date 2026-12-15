@@ -475,10 +475,10 @@ RetainPtr<AVContentKeySession> CDMSessionAVContentKeySession::contentKeySession(
     String storagePath = this->storagePath();
     NSURL *storageURL = nil;
     if (!storagePath.isEmpty()) {
-        String storageDirectory = FileSystem::parentPath(storagePath);
+        String storageDirectory = FileSystem::parentPath(storagePath.impl());
 
-        if (!FileSystem::fileExists(storageDirectory)) {
-            if (!FileSystem::makeAllDirectories(storageDirectory))
+        if (!FileSystem::fileExists(storageDirectory.impl())) {
+            if (!FileSystem::makeAllDirectories(storageDirectory.impl()))
                 return nil;
         }
 

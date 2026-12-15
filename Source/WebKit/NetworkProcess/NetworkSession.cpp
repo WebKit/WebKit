@@ -415,7 +415,7 @@ void NetworkSession::invalidateAndCancel()
     if (m_cache) {
         auto networkCacheDirectory = m_cache->storageDirectory();
         m_cache = nullptr;
-        FileSystem::markPurgeable(networkCacheDirectory);
+        FileSystem::markPurgeable(networkCacheDirectory.impl());
     }
 
     if (auto server = std::exchange(m_swServer, { }))

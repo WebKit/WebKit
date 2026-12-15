@@ -83,12 +83,12 @@ std::expected<std::pair<WebCore::FileSystemHandleGlobalIdentifier, WebCore::File
     if (path.isEmpty())
         return makeUnexpected(FileSystemStorageError::Unknown);
 
-    auto fileExists = FileSystem::fileExists(path);
+    auto fileExists = FileSystem::fileExists(path.impl());
     if (!createIfNecessary && !fileExists)
         return makeUnexpected(FileSystemStorageError::FileNotFound);
 
     if (fileExists) {
-        auto existingFileType = FileSystem::fileType(path);
+        auto existingFileType = FileSystem::fileType(path.impl());
         if (!existingFileType)
             return makeUnexpected(FileSystemStorageError::Unknown);
 

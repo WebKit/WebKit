@@ -85,7 +85,7 @@ void Download::resume(std::span<const uint8_t> resumeData, const String& path, S
 #if HAVE(MODERN_DOWNLOADPROGRESS)
     if (RetainPtr<NSData> placeholderURLBookmark = [dictionary objectForKey:@"ResumePlaceholderURLBookmarkData"]) {
         RetainPtr nsActivityAccessToken = toNSData(activityAccessToken);
-        RetainPtr pathString = WTF::FileSystemImpl::fileSystemRepresentation(path).createNSString();
+        RetainPtr pathString = WTF::FileSystemImpl::fileSystemRepresentation(path.impl()).createNSString();
         RetainPtr destinationURL = adoptNS([[NSURL alloc] initFileURLWithPath:pathString.get() isDirectory:NO]);
 
         BOOL bookmarkDataIsStale = NO;

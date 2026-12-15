@@ -41,17 +41,17 @@ namespace TestWebKitAPI {
 
 TEST(DatabaseTracker, DeleteDatabaseFileIfEmpty)
 {
-    auto databaseFilePath = FileSystem::createTemporaryFile("tempEmptyDatabase"_s);
-    auto fileSize = FileSystem::fileSize(databaseFilePath).value_or(0);
+    String databaseFilePath = FileSystem::createTemporaryFile("tempEmptyDatabase"_s);
+    auto fileSize = FileSystem::fileSize(databaseFilePath.impl()).value_or(0);
     EXPECT_EQ(0U, fileSize);
 
     EXPECT_TRUE(DatabaseTracker::deleteDatabaseFileIfEmpty(databaseFilePath));
 
-    bool fileStillExists = FileSystem::fileExists(databaseFilePath);
+    bool fileStillExists = FileSystem::fileExists(databaseFilePath.impl());
     EXPECT_FALSE(fileStillExists);
 
     if (fileStillExists)
-        FileSystem::deleteFile(databaseFilePath);
+        FileSystem::deleteFile(databaseFilePath.impl());
 }
 
 #endif // PLATFORM(IOS_FAMILY)
@@ -75,19 +75,19 @@ static void addToDatabasesTable(const String& databasePath, const SecurityOrigin
 
 static void removeDirectoryAndAllContents(const String& directoryPath)
 {
-    for (auto& fileName : FileSystem::listDirectory(directoryPath))
+    for (auto& fileName : FileSystem::listDirectory(directoryPath.impl()))
         EXPECT_TRUE(FileSystem::deleteFile(FileSystem::pathByAppendingComponent(directoryPath, fileName)));
 
-    if (FileSystem::fileExists(directoryPath))
-        EXPECT_TRUE(FileSystem::deleteEmptyDirectory(directoryPath));
+    if (FileSystem::fileExists(directoryPath.impl()))
+        EXPECT_TRUE(FileSystem::deleteEmptyDirectory(directoryPath.impl()));
 }
 
 static void createFileAtPath(const String& path)
 {
-    auto fileHandle = FileSystem::openFile(path, FileSystem::FileOpenMode::Truncate);
+    auto fileHandle = FileSystem::openFile(path.impl(), FileSystem::FileOpenMode::Truncate);
     EXPECT_FALSE(!fileHandle);
     fileHandle = { };
-    EXPECT_TRUE(FileSystem::fileExists(path));
+    EXPECT_TRUE(FileSystem::fileExists(path.impl()));
 }
 
 TEST(DatabaseTracker, DeleteOrigin)
@@ -106,15 +106,15 @@ TEST(DatabaseTracker, DeleteOrigin)
     EXPECT_EQ((unsigned)1, databaseTracker->origins().size());
 
     String databasePath = FileSystem::pathByAppendingComponent(databaseDirectoryPath, "Databases.db"_s);
-    EXPECT_TRUE(FileSystem::fileExists(databasePath));
+    EXPECT_TRUE(FileSystem::fileExists(databasePath.impl()));
 
     String webDatabaseName = "database_name"_s;
     addToDatabasesTable(databasePath, origin, webDatabaseName, "database.db"_s);
     EXPECT_EQ((unsigned)1, databaseTracker->databaseNames(origin).size());
 
     String originPath = FileSystem::pathByAppendingComponent(databaseDirectoryPath, origin.databaseIdentifier());
-    EXPECT_TRUE(FileSystem::makeAllDirectories(originPath));
-    EXPECT_TRUE(FileSystem::fileExists(originPath));
+    EXPECT_TRUE(FileSystem::makeAllDirectories(originPath.impl()));
+    EXPECT_TRUE(FileSystem::fileExists(originPath.impl()));
 
     String fullWebDatabasePath = databaseTracker->fullPathForDatabase(origin, webDatabaseName, false);
     createFileAtPath(fullWebDatabasePath);
@@ -125,15 +125,15 @@ TEST(DatabaseTracker, DeleteOrigin)
 
 #if PLATFORM(IOS_FAMILY)
     EXPECT_TRUE(DatabaseTracker::deleteDatabaseFileIfEmpty(fullWebDatabasePath));
-    EXPECT_TRUE(FileSystem::deleteEmptyDirectory(originPath));
+    EXPECT_TRUE(FileSystem::deleteEmptyDirectory(originPath.impl()));
 #else
-    EXPECT_FALSE(FileSystem::fileExists(fullWebDatabasePath));
-    EXPECT_FALSE(FileSystem::fileExists(originPath));
+    EXPECT_FALSE(FileSystem::fileExists(fullWebDatabasePath.impl()));
+    EXPECT_FALSE(FileSystem::fileExists(originPath.impl()));
 #endif
 
     databaseTracker = nullptr;
     removeDirectoryAndAllContents(databaseDirectoryPath);
-    EXPECT_FALSE(FileSystem::fileExists(databaseDirectoryPath));
+    EXPECT_FALSE(FileSystem::fileExists(databaseDirectoryPath.impl()));
 }
 
 TEST(DatabaseTracker, DeleteOriginWhenDatabaseDoesNotExist)
@@ -151,14 +151,14 @@ TEST(DatabaseTracker, DeleteOriginWhenDatabaseDoesNotExist)
     EXPECT_EQ((unsigned)1, databaseTracker->origins().size());
 
     String databasePath = FileSystem::pathByAppendingComponent(databaseDirectoryPath, "Databases.db"_s);
-    EXPECT_TRUE(FileSystem::fileExists(databasePath));
+    EXPECT_TRUE(FileSystem::fileExists(databasePath.impl()));
 
     String webDatabaseName = "database_name"_s;
     addToDatabasesTable(databasePath, origin, webDatabaseName, "database.db"_s);
     EXPECT_EQ((unsigned)1, databaseTracker->databaseNames(origin).size());
 
     String webDatabaseFullPath = databaseTracker->fullPathForDatabase(origin, webDatabaseName, false);
-    EXPECT_FALSE(FileSystem::fileExists(webDatabaseFullPath));
+    EXPECT_FALSE(FileSystem::fileExists(webDatabaseFullPath.impl()));
 
     EXPECT_TRUE(databaseTracker->deleteOrigin(origin));
 
@@ -167,7 +167,7 @@ TEST(DatabaseTracker, DeleteOriginWhenDatabaseDoesNotExist)
 
     databaseTracker = nullptr;
     removeDirectoryAndAllContents(databaseDirectoryPath);
-    EXPECT_FALSE(FileSystem::fileExists(databaseDirectoryPath));
+    EXPECT_FALSE(FileSystem::fileExists(databaseDirectoryPath.impl()));
 }
 
 TEST(DatabaseTracker, DeleteOriginWhenDeletingADatabaseFails)
@@ -187,15 +187,15 @@ TEST(DatabaseTracker, DeleteOriginWhenDeletingADatabaseFails)
     EXPECT_EQ((unsigned)1, databaseTracker->origins().size());
 
     String databasePath = FileSystem::pathByAppendingComponent(databaseDirectoryPath, "Databases.db"_s);
-    EXPECT_TRUE(FileSystem::fileExists(databasePath));
+    EXPECT_TRUE(FileSystem::fileExists(databasePath.impl()));
 
     String webDatabaseName = "database_name"_s;
     addToDatabasesTable(databasePath, origin, webDatabaseName, "database.db"_s);
     EXPECT_EQ((unsigned)1, databaseTracker->databaseNames(origin).size());
 
     String originPath = FileSystem::pathByAppendingComponent(databaseDirectoryPath, origin.databaseIdentifier());
-    EXPECT_TRUE(FileSystem::makeAllDirectories(originPath));
-    EXPECT_TRUE(FileSystem::fileExists(originPath));
+    EXPECT_TRUE(FileSystem::makeAllDirectories(originPath.impl()));
+    EXPECT_TRUE(FileSystem::fileExists(originPath.impl()));
 
     String fullWebDatabasePath = databaseTracker->fullPathForDatabase(origin, webDatabaseName, false);
     createFileAtPath(fullWebDatabasePath);
@@ -208,8 +208,8 @@ TEST(DatabaseTracker, DeleteOriginWhenDeletingADatabaseFails)
 
     EXPECT_FALSE(databaseTracker->deleteOrigin(origin));
 
-    EXPECT_TRUE(FileSystem::fileExists(fullWebDatabasePath));
-    EXPECT_TRUE(FileSystem::fileExists(originPath));
+    EXPECT_TRUE(FileSystem::fileExists(fullWebDatabasePath.impl()));
+    EXPECT_TRUE(FileSystem::fileExists(originPath.impl()));
 
     EXPECT_EQ((unsigned)1, databaseTracker->origins().size());
     EXPECT_EQ((unsigned)1, databaseTracker->databaseNames(origin).size());
@@ -220,12 +220,12 @@ TEST(DatabaseTracker, DeleteOriginWhenDeletingADatabaseFails)
     posixChflags(makeUTF8CString(fullWebDatabasePath), 0);
 #endif
 
-    EXPECT_TRUE(FileSystem::deleteFile(fullWebDatabasePath));
-    EXPECT_TRUE(FileSystem::deleteEmptyDirectory(originPath));
+    EXPECT_TRUE(FileSystem::deleteFile(fullWebDatabasePath.impl()));
+    EXPECT_TRUE(FileSystem::deleteEmptyDirectory(originPath.impl()));
 
     databaseTracker = nullptr;
     removeDirectoryAndAllContents(databaseDirectoryPath);
-    EXPECT_FALSE(FileSystem::fileExists(databaseDirectoryPath));
+    EXPECT_FALSE(FileSystem::fileExists(databaseDirectoryPath.impl()));
 }
 
 TEST(DatabaseTracker, DeleteOriginWithMissingEntryInDatabasesTable)
@@ -244,28 +244,28 @@ TEST(DatabaseTracker, DeleteOriginWithMissingEntryInDatabasesTable)
     EXPECT_EQ((unsigned)1, databaseTracker->origins().size());
 
     String databasePath = FileSystem::pathByAppendingComponent(databaseDirectoryPath, "Databases.db"_s);
-    EXPECT_TRUE(FileSystem::fileExists(databasePath));
+    EXPECT_TRUE(FileSystem::fileExists(databasePath.impl()));
 
     EXPECT_TRUE(databaseTracker->databaseNames(origin).isEmpty());
 
     String originPath = FileSystem::pathByAppendingComponent(databaseDirectoryPath, origin.databaseIdentifier());
-    EXPECT_TRUE(FileSystem::makeAllDirectories(originPath));
-    EXPECT_TRUE(FileSystem::fileExists(originPath));
+    EXPECT_TRUE(FileSystem::makeAllDirectories(originPath.impl()));
+    EXPECT_TRUE(FileSystem::fileExists(originPath.impl()));
 
     String webDatabasePath = FileSystem::pathByAppendingComponent(originPath, "database.db"_s);
     createFileAtPath(webDatabasePath);
 
     EXPECT_TRUE(databaseTracker->deleteOrigin(origin));
 
-    EXPECT_FALSE(FileSystem::fileExists(webDatabasePath));
-    EXPECT_FALSE(FileSystem::fileExists(originPath));
+    EXPECT_FALSE(FileSystem::fileExists(webDatabasePath.impl()));
+    EXPECT_FALSE(FileSystem::fileExists(originPath.impl()));
 
     EXPECT_TRUE(databaseTracker->origins().isEmpty());
     EXPECT_TRUE(databaseTracker->databaseNames(origin).isEmpty());
 
     databaseTracker = nullptr;
     removeDirectoryAndAllContents(databaseDirectoryPath);
-    EXPECT_FALSE(FileSystem::fileExists(databaseDirectoryPath));
+    EXPECT_FALSE(FileSystem::fileExists(databaseDirectoryPath.impl()));
 }
 
 TEST(DatabaseTracker, DeleteDatabase)
@@ -283,15 +283,15 @@ TEST(DatabaseTracker, DeleteDatabase)
     EXPECT_EQ((unsigned)1, databaseTracker->origins().size());
 
     String databasePath = FileSystem::pathByAppendingComponent(databaseDirectoryPath, "Databases.db"_s);
-    EXPECT_TRUE(FileSystem::fileExists(databasePath));
+    EXPECT_TRUE(FileSystem::fileExists(databasePath.impl()));
 
     String webDatabaseName = "database_name"_s;
     addToDatabasesTable(databasePath, origin, webDatabaseName, "database.db"_s);
     EXPECT_EQ((unsigned)1, databaseTracker->databaseNames(origin).size());
 
     String originPath = FileSystem::pathByAppendingComponent(databaseDirectoryPath, origin.databaseIdentifier());
-    EXPECT_TRUE(FileSystem::makeAllDirectories(originPath));
-    EXPECT_TRUE(FileSystem::fileExists(originPath));
+    EXPECT_TRUE(FileSystem::makeAllDirectories(originPath.impl()));
+    EXPECT_TRUE(FileSystem::fileExists(originPath.impl()));
 
     String fullWebDatabasePath = databaseTracker->fullPathForDatabase(origin, webDatabaseName, false);
     createFileAtPath(fullWebDatabasePath);
@@ -302,15 +302,15 @@ TEST(DatabaseTracker, DeleteDatabase)
 #if PLATFORM(IOS_FAMILY)
     EXPECT_TRUE(DatabaseTracker::deleteDatabaseFileIfEmpty(fullWebDatabasePath));
 #else
-    EXPECT_FALSE(FileSystem::fileExists(fullWebDatabasePath));
+    EXPECT_FALSE(FileSystem::fileExists(fullWebDatabasePath.impl()));
 #endif
 
     EXPECT_EQ((unsigned)1, databaseTracker->origins().size());
-    EXPECT_TRUE(FileSystem::deleteEmptyDirectory(originPath));
+    EXPECT_TRUE(FileSystem::deleteEmptyDirectory(originPath.impl()));
 
     databaseTracker = nullptr;
     removeDirectoryAndAllContents(databaseDirectoryPath);
-    EXPECT_FALSE(FileSystem::fileExists(databaseDirectoryPath));
+    EXPECT_FALSE(FileSystem::fileExists(databaseDirectoryPath.impl()));
 }
 
 TEST(DatabaseTracker, DeleteDatabaseWhenDatabaseDoesNotExist)
@@ -327,21 +327,21 @@ TEST(DatabaseTracker, DeleteDatabaseWhenDatabaseDoesNotExist)
     EXPECT_EQ((unsigned)1, databaseTracker->origins().size());
 
     String databasePath = FileSystem::pathByAppendingComponent(databaseDirectoryPath, "Databases.db"_s);
-    EXPECT_TRUE(FileSystem::fileExists(databasePath));
+    EXPECT_TRUE(FileSystem::fileExists(databasePath.impl()));
 
     String webDatabaseName = "database_name"_s;
     addToDatabasesTable(databasePath, origin, webDatabaseName, "database.db"_s);
     EXPECT_EQ((unsigned)1, databaseTracker->databaseNames(origin).size());
 
     String webDatabaseFullPath = databaseTracker->fullPathForDatabase(origin, webDatabaseName, false);
-    EXPECT_FALSE(FileSystem::fileExists(webDatabaseFullPath));
+    EXPECT_FALSE(FileSystem::fileExists(webDatabaseFullPath.impl()));
 
     EXPECT_TRUE(databaseTracker->deleteDatabase(origin, webDatabaseName));
     EXPECT_TRUE(databaseTracker->databaseNames(origin).isEmpty());
 
     databaseTracker = nullptr;
     removeDirectoryAndAllContents(databaseDirectoryPath);
-    EXPECT_FALSE(FileSystem::fileExists(databaseDirectoryPath));
+    EXPECT_FALSE(FileSystem::fileExists(databaseDirectoryPath.impl()));
 }
 
 #endif // PLATFORM(COCOA)

@@ -72,7 +72,7 @@ inline String file(const String& filePath)
     auto cfFilePath = filePath.createCFString();
     EXPECT_TRUE(cfFilePath);
     auto path = [shadersPath stringByAppendingPathComponent:(__bridge NSString *)cfFilePath.get()];
-    auto readResult = FileSystem::readEntireFile(path);
+    auto readResult = FileSystem::readEntireFile(StringImpl::create(path).get());
     EXPECT_TRUE(readResult.has_value());
     return String::fromUTF8WithLatin1Fallback(readResult->span());
 }

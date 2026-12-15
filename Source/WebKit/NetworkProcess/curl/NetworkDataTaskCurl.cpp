@@ -307,7 +307,7 @@ void NetworkDataTaskCurl::invokeDidReceiveResponse()
             invalidateAndCancel();
             break;
         case PolicyAction::Download: {
-            m_downloadDestinationFile = FileSystem::openFile(m_pendingDownloadLocation, FileSystem::FileOpenMode::Truncate, FileSystem::FileAccessPermission::All, { }, !m_allowOverwriteDownload);
+            m_downloadDestinationFile = FileSystem::openFile(m_pendingDownloadLocation.impl(), FileSystem::FileOpenMode::Truncate, FileSystem::FileAccessPermission::All, { }, !m_allowOverwriteDownload);
             if (!m_downloadDestinationFile) {
                 if (m_client)
                     m_client->didCompleteWithError(ResourceError(CURLE_WRITE_ERROR, m_response.url()));
@@ -627,7 +627,7 @@ void NetworkDataTaskCurl::deleteDownloadFile()
 {
     if (m_downloadDestinationFile) {
         m_downloadDestinationFile = { };
-        FileSystem::deleteFile(m_pendingDownloadLocation);
+        FileSystem::deleteFile(m_pendingDownloadLocation.impl());
     }
 }
 

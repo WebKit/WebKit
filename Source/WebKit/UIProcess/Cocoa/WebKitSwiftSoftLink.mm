@@ -47,7 +47,7 @@ void* WebKitSwiftLibrary(bool isOptional)
             auto dliPath = String::fromUTF8(info.dli_fname);
             if (dliPath.isNull())
                 return library;
-            auto webkitFrameworkDirectory = WTF::FileSystemImpl::parentPath(dliPath);
+            auto webkitFrameworkDirectory = WTF::FileSystemImpl::parentPath(dliPath.impl());
             auto dylibPath = WTF::FileSystemImpl::pathByAppendingComponent(webkitFrameworkDirectory, "Frameworks/libWebKitSwift.dylib"_s);
             if ((library = posixDlopen(makeUTF8CString(dylibPath), RTLD_NOW)))
                 return library;

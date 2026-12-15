@@ -386,7 +386,7 @@ bool SecurityOrigin::canDisplay(const URL& url, const OriginAccessPatterns& patt
         return true;
 
 #if !PLATFORM(IOS_FAMILY) && !ENABLE(BUBBLEWRAP_SANDBOX)
-    if (m_data.protocol() == "file"_s && url.protocolIsFile() && !FileSystem::filesHaveSameVolume(m_filePath, url.fileSystemPath()))
+    if (m_data.protocol() == "file"_s && url.protocolIsFile() && !FileSystem::filesHaveSameVolume(m_filePath.impl(), url.fileSystemPath().get()))
         return false;
 #endif
 

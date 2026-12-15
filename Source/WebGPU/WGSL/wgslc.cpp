@@ -139,7 +139,7 @@ static int runWGSL(const CommandLine& options)
     };
 
     String fileName = String::fromLatin1(options.file());
-    auto readResult = FileSystem::readEntireFile(fileName);
+    auto readResult = FileSystem::readEntireFile(fileName.impl());
     if (!readResult) {
         dataLogLn("Failed to open ", fileName);
         return EXIT_FAILURE;

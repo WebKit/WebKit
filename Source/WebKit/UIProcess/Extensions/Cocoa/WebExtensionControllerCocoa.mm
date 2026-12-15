@@ -129,22 +129,22 @@ void WebExtensionController::getDataRecords(OptionSet<WebExtensionDataType> data
         completionHandler(records);
     });
 
-    const Vector uniqueIdentifiers = FileSystem::listDirectory(m_configuration->storageDirectory());
+    const Vector uniqueIdentifiers = FileSystem::listDirectory(m_configuration->storageDirectory().impl());
     for (auto& uniqueIdentifier : uniqueIdentifiers) {
         String displayName;
-        if (!WebExtensionContext::readDisplayNameFromState(stateFilePath(uniqueIdentifier), displayName)) {
-            RELEASE_LOG_ERROR(Extensions, "Failed to read extension display name from State.plist for extension: %{private}@", uniqueIdentifier.createNSString().get());
+        if (!WebExtensionContext::readDisplayNameFromState(stateFilePath(uniqueIdentifier.get()), displayName)) {
+            RELEASE_LOG_ERROR(Extensions, "Failed to read extension display name from State.plist for extension: %{private}@", createNSString(uniqueIdentifier).get());
             continue;
         }
 
         for (auto dataType : dataTypes) {
-            Ref record = recordHolder->recordsMap.ensure(uniqueIdentifier, [&] {
-                return WebExtensionDataRecord::create(displayName, uniqueIdentifier);
+            Ref record = recordHolder->recordsMap.ensure(uniqueIdentifier.get(), [&] {
+                return WebExtensionDataRecord::create(displayName, uniqueIdentifier.get());
             }).iterator->value;
 
-            RefPtr storage = sqliteStore(storageDirectory(uniqueIdentifier), dataType, this->extensionContext(uniqueIdentifier));
+            RefPtr storage = sqliteStore(storageDirectory(uniqueIdentifier.get()), dataType, this->extensionContext(uniqueIdentifier.get()));
             if (!storage) {
-                RELEASE_LOG_ERROR(Extensions, "Failed to create sqlite store for extension: %{private}@", uniqueIdentifier.createNSString().get());
+                RELEASE_LOG_ERROR(Extensions, "Failed to create sqlite store for extension: %{private}@", createNSString(uniqueIdentifier).get());
                 record->addError(@"Unable to calculate extension storage", dataType);
                 continue;
             }
@@ -169,10 +169,10 @@ void WebExtensionController::getDataRecord(OptionSet<WebExtensionDataType> dataT
     String matchingUniqueIdentifier;
     String displayName;
 
-    const Vector uniqueIdentifiers = FileSystem::listDirectory(m_configuration->storageDirectory());
+    const Vector uniqueIdentifiers = FileSystem::listDirectory(m_configuration->storageDirectory().impl());
     for (auto& uniqueIdentifier : uniqueIdentifiers) {
-        if (uniqueIdentifier == extensionContext.uniqueIdentifier() && WebExtensionContext::readDisplayNameFromState(stateFilePath(uniqueIdentifier), displayName)) {
-            matchingUniqueIdentifier = uniqueIdentifier;
+        if (equal(uniqueIdentifier, extensionContext.uniqueIdentifier().impl()) && WebExtensionContext::readDisplayNameFromState(stateFilePath(uniqueIdentifier.get()), displayName)) {
+            matchingUniqueIdentifier = uniqueIdentifier.get();
             break;
         }
     }

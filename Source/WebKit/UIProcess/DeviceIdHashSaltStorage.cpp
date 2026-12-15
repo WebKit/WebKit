@@ -115,11 +115,11 @@ void DeviceIdHashSaltStorage::loadStorageFromDisk(CompletionHandler<void(HashMap
     m_queue->dispatch([this, protectedThis = Ref { *this }, completionHandler = WTF::move(completionHandler)]() mutable {
         assertIsCurrent(m_queue);
 
-        FileSystem::makeAllDirectories(m_deviceIdHashSaltStorageDirectory);
+        FileSystem::makeAllDirectories(m_deviceIdHashSaltStorageDirectory.impl());
 
         HashMap<String, std::unique_ptr<HashSaltForOrigin>> deviceIdHashSaltForOrigins;
-        for (auto& origin : FileSystem::listDirectory(m_deviceIdHashSaltStorageDirectory)) {
-            auto originPath = FileSystem::pathByAppendingComponent(m_deviceIdHashSaltStorageDirectory, origin);
+        for (auto& origin : FileSystem::listDirectory(m_deviceIdHashSaltStorageDirectory.impl())) {
+            String originPath = FileSystem::pathByAppendingComponent(m_deviceIdHashSaltStorageDirectory, origin);
             auto deviceIdHashSalt = URL::fileURLWithFileSystemPath(originPath).lastPathComponent().toString();
 
             if (hashSaltSize != deviceIdHashSalt.length()) {
@@ -127,7 +127,7 @@ void DeviceIdHashSaltStorage::loadStorageFromDisk(CompletionHandler<void(HashMap
                 continue;
             }
 
-            if (!FileSystem::fileSize(originPath)) {
+            if (!FileSystem::fileSize(originPath.impl())) {
                 RELEASE_LOG_ERROR(DiskPersistency, "DeviceIdHashSaltStorage: Impossible to get the file size of: '%s'", originPath);
                 continue;
             }
@@ -258,7 +258,7 @@ void DeviceIdHashSaltStorage::deleteHashSaltFromDisk(const HashSaltForOrigin& ha
         assertIsCurrent(m_queue);
 
         String fileFullPath = FileSystem::pathByAppendingComponent(m_deviceIdHashSaltStorageDirectory, deviceIdHashSalt);
-        FileSystem::deleteFile(fileFullPath);
+        FileSystem::deleteFile(fileFullPath.impl());
     });
 }
 

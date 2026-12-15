@@ -88,8 +88,8 @@ auto DatabaseUtilities::openDatabaseAndCreateSchemaIfNecessary() -> CreatedNewFi
 {
     assertIsCurrent(m_queue);
     CreatedNewFile createdNewFile = CreatedNewFile::No;
-    if (!FileSystem::fileExists(m_storageFilePath)) {
-        if (!FileSystem::makeAllDirectories(FileSystem::parentPath(m_storageFilePath))) {
+    if (!FileSystem::fileExists(m_storageFilePath.impl())) {
+        if (!FileSystem::makeAllDirectories(FileSystem::parentPath(m_storageFilePath.impl()))) {
             RELEASE_LOG_ERROR(PrivateClickMeasurement, "%p - DatabaseUtilities::open failed, error message: Failed to create directory database path: %" PUBLIC_LOG_STRING, this, m_storageFilePath);
             return createdNewFile;
         }

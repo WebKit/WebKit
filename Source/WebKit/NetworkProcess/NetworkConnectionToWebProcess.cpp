@@ -1434,13 +1434,13 @@ void NetworkConnectionToWebProcess::cookieEnabledStateMayHaveChanged()
 
 bool NetworkConnectionToWebProcess::isFilePathAllowed(const String& inputPath)
 {
-    auto path = FileSystem::lexicallyNormal(inputPath);
-    auto parentPath = FileSystem::parentPath(path);
+    String path = FileSystem::lexicallyNormal(inputPath.impl());
+    String parentPath = FileSystem::parentPath(path.impl());
     while (parentPath != path) {
         if (m_allowedFilePaths.contains(path))
             return true;
         path = parentPath;
-        parentPath = FileSystem::parentPath(path);
+        parentPath = FileSystem::parentPath(path.impl());
     }
     return false;
 }
@@ -1662,7 +1662,7 @@ void NetworkConnectionToWebProcess::generalStoragePathForTesting(CompletionHandl
 
 void NetworkConnectionToWebProcess::allowAccessToFile(const String& path)
 {
-    m_allowedFilePaths.add(FileSystem::lexicallyNormal(path));
+    m_allowedFilePaths.add(FileSystem::lexicallyNormal(path.impl()));
 }
 
 void NetworkConnectionToWebProcess::setCaptureExtraNetworkLoadMetricsEnabled(bool enabled)

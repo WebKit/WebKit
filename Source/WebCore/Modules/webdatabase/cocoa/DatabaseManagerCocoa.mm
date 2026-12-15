@@ -39,12 +39,12 @@ void DatabaseManager::platformInitialize(const String& databasePath)
         return;
 
     // The path needs to exist so that we can resolve it via realPath().
-    if (!FileSystem::fileExists(databasePath))
-        FileSystem::makeAllDirectories(databasePath);
+    if (!FileSystem::fileExists(databasePath.impl()))
+        FileSystem::makeAllDirectories(databasePath.impl());
 
     // Disable vnode-guard related simulated crashes for WebSQL (rdar://problem/40674034). We do not overwrite the value here as it may have already been set by WKTR / DRT.
     int overwrite = 0;
-    setenv("SQLITE_EXEMPT_PATH_FROM_VNODE_GUARDS", makeUTF8CString(FileSystem::realPath(databasePath)).legacyCStringPointer(), overwrite);
+    setenv("SQLITE_EXEMPT_PATH_FROM_VNODE_GUARDS", makeUTF8CString(FileSystem::realPath(databasePath.impl())).legacyCStringPointer(), overwrite);
 }
 
 } // namespace WebCore

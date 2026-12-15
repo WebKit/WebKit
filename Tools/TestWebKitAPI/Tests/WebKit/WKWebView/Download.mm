@@ -137,7 +137,7 @@ IGNORE_WARNINGS_END
     EXPECT_EQ(expectedUserInitiatedState, download.wasUserInitiated);
     EXPECT_TRUE(_expectedContentLength == NSURLResponseUnknownLength || static_cast<uint64_t>(_expectedContentLength) == _receivedContentLength);
     EXPECT_TRUE([[NSFileManager defaultManager] contentsEqualAtPath:_destinationPath.createNSString().get() andPath:[sourceURL path]]);
-    FileSystem::deleteFile(_destinationPath);
+    FileSystem::deleteFile(_destinationPath.impl());
     isDone = true;
 }
 
@@ -443,7 +443,7 @@ IGNORE_WARNINGS_END
     NSString* expectedContent = @"{\"x\":42,\"s\":\"hello, world\"}";
     NSData* expectedData = [expectedContent dataUsingEncoding:NSUTF8StringEncoding];
     EXPECT_TRUE([[[NSFileManager defaultManager] contentsAtPath:_destinationPath.createNSString().get()] isEqualToData:expectedData]);
-    FileSystem::deleteFile(_destinationPath);
+    FileSystem::deleteFile(_destinationPath.impl());
     isDone = true;
 }
 
@@ -514,7 +514,7 @@ IGNORE_WARNINGS_END
     if (redirectChain.count > 2)
         EXPECT_STREQ("http://pass/", [redirectChain[2].absoluteString UTF8String]);
 
-    FileSystem::deleteFile(_destinationPath);
+    FileSystem::deleteFile(_destinationPath.impl());
     isDone = true;
 }
 
@@ -694,7 +694,7 @@ TEST(_WKDownload, DownloadCanceledWhileDecidingDestination)
 
 - (void)_downloadDidFinish:(_WKDownload *)download
 {
-    FileSystem::deleteFile(_destinationPath);
+    FileSystem::deleteFile(_destinationPath.impl());
     isDone = true;
 }
 
@@ -1131,9 +1131,9 @@ TEST(WebKit, DownloadNavigationResponseFromMemoryCache)
 
 - (void)download:(WKDownload *)download decideDestinationUsingResponse:(NSURLResponse *)response suggestedFilename:(NSString *)suggestedFilename completionHandler:(void (^)(NSURL *destination))completionHandler
 {
-    _path = FileSystem::createTemporaryFile("TestWebKitAPI"_s).createNSString().get();
+    _path = createNSString(FileSystem::createTemporaryFile("TestWebKitAPI"_s)).get();
     EXPECT_TRUE(_path && [_path.get() length]);
-    FileSystem::deleteFile(String(_path.get()));
+    FileSystem::deleteFile(String(_path.get()).impl());
 
     _observer = adoptNS([DownloadObserver new]);
     _observer.get().progressChangeCallback = ^(int64_t bytesWritten, int64_t totalByteCount) {

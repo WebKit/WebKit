@@ -124,7 +124,7 @@ void WebMemorySampler::stop()
 void WebMemorySampler::initializeTempLogFile()
 {
     auto result = FileSystem::openTemporaryFile(processName());
-    m_sampleLogFilePath = result.first;
+    m_sampleLogFilePath = WTF::move(result.first);
     m_sampleLogFile = WTF::move(result.second);
     writeHeaders();
 }
@@ -135,7 +135,7 @@ void WebMemorySampler::initializeSandboxedLogFile(SandboxExtension::Handle&& sam
     if (RefPtr extension = m_sampleLogSandboxExtension)
         extension->consume();
     m_sampleLogFilePath = sampleLogFilePath;
-    m_sampleLogFile = FileSystem::openFile(m_sampleLogFilePath, FileSystem::FileOpenMode::Truncate);
+    m_sampleLogFile = FileSystem::openFile(m_sampleLogFilePath.impl(), FileSystem::FileOpenMode::Truncate);
     writeHeaders();
 }
 

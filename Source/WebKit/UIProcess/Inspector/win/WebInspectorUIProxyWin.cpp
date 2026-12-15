@@ -105,7 +105,7 @@ void WebInspectorUIProxy::showSavePanelForSingleFile(HWND parentWindow, Vector<W
     ofn.Flags = OFN_PATHMUSTEXIST | OFN_OVERWRITEPROMPT;
 
     if (GetSaveFileName(&ofn)) {
-        auto fileHandle = FileSystem::openFile(filePath.span().data(), FileSystem::FileOpenMode::ReadWrite);
+        auto fileHandle = FileSystem::openFile(StringImpl::create(filePath.span().data()).get(), FileSystem::FileOpenMode::ReadWrite);
         if (!fileHandle)
             return;
 

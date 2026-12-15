@@ -55,19 +55,19 @@ struct ListedChild {
 
 static std::optional<FileSystem::FileType> fileTypeIgnoringHiddenFiles(const String& fullPath)
 {
-    if (FileSystem::isHiddenFile(fullPath))
+    if (FileSystem::isHiddenFile(fullPath.impl()))
         return std::nullopt;
-    return FileSystem::fileType(fullPath);
+    return FileSystem::fileType(fullPath.impl());
 }
 
 static ExceptionOr<Vector<ListedChild>> listDirectoryWithMetadata(const String& fullPath)
 {
     ASSERT(!isMainThread());
-    if (FileSystem::fileType(fullPath) != FileSystem::FileType::Directory)
+    if (FileSystem::fileType(fullPath.impl()) != FileSystem::FileType::Directory)
         return Exception { ExceptionCode::NotFoundError, "Path no longer exists or is no longer a directory"_s };
 
     Vector<ListedChild> result;
-    FileSystem::traverseDirectory(fullPath, [&](const String& childName, FileSystem::FileType type) {
+    FileSystem::traverseDirectory(fullPath.impl(), [&](const String& childName, FileSystem::FileType type) {
         auto childPath = FileSystem::pathByAppendingComponent(fullPath, childName);
         if (!FileSystem::isHiddenFile(childPath))
             result.append(ListedChild { childName, type });
@@ -151,7 +151,7 @@ static bool isValidVirtualPath(StringView virtualPath)
 DOMFileSystem::DOMFileSystem(Ref<File>&& file)
     : m_name(createVersion4UUIDString())
     , m_file(WTF::move(file))
-    , m_rootPath(FileSystem::parentPath(m_file->path()))
+    , m_rootPath(FileSystem::parentPath(m_file->path().impl()))
     , m_workQueue(WorkQueue::create("DOMFileSystem work queue"_s))
 {
     ASSERT(!m_rootPath.endsWith('/'));

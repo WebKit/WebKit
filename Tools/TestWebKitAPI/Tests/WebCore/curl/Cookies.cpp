@@ -53,7 +53,7 @@ public:
     {
         m_cookieJar = nullptr;
 
-        FileSystem::deleteNonEmptyDirectory(m_cookieDirectory);
+        FileSystem::deleteNonEmptyDirectory(m_cookieDirectory.impl());
         m_cookieDirectory = String();
     }
 

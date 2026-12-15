@@ -46,7 +46,7 @@ WTF_MAKE_TZONE_ALLOCATED_IMPL(FileSystemEntry);
 FileSystemEntry::FileSystemEntry(ScriptExecutionContext& context, DOMFileSystem& filesystem, const String& virtualPath)
     : ActiveDOMObject(&context)
     , m_filesystem(filesystem)
-    , m_name(FileSystem::pathFileName(virtualPath))
+    , m_name(FileSystem::pathFileName(virtualPath.impl()))
     , m_virtualPath(virtualPath)
 {
 }

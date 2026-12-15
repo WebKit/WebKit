@@ -515,11 +515,11 @@ SharedBuffer::SharedBuffer(GstMappedOwnedBuffer& mappedBuffer)
 RefPtr<SharedBuffer> SharedBuffer::createWithContentsOfFile(const String& filePath, FileSystem::MappedFileMode mappedFileMode, MayUseFileMapping mayUseFileMapping)
 {
     if (mayUseFileMapping == MayUseFileMapping::Yes) {
-        if (auto mappedFileData = FileSystem::mapFile(filePath, mappedFileMode))
+        if (auto mappedFileData = FileSystem::mapFile(filePath.impl(), mappedFileMode))
             return adoptRef(new SharedBuffer(WTF::move(*mappedFileData)));
     }
 
-    auto buffer = FileSystem::readEntireFile(filePath);
+    auto buffer = FileSystem::readEntireFile(filePath.impl());
     if (!buffer)
         return nullptr;
 

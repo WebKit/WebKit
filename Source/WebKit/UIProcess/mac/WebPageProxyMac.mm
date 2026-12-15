@@ -343,7 +343,7 @@ void WebPageProxy::setPromisedDataForImage(IPC::Connection& connection, const St
     Ref process = WebProcessProxy::fromConnection(connection);
     MESSAGE_CHECK_URL(url);
     MESSAGE_CHECK_URL(visibleURL);
-    MESSAGE_CHECK(extension == FileSystem::lastComponentOfPathIgnoringTrailingSlash(extension), connection);
+    MESSAGE_CHECK(equal(extension.impl(), FileSystem::lastComponentOfPathIgnoringTrailingSlash(extension.impl())), connection);
     MESSAGE_CHECK(isPromisedImageDragExtension(extension), connection);
     MESSAGE_CHECK(imageUTI.isEmpty() || [[UTType typeWithIdentifier:imageUTI.createNSString().get()] conformsToType:UTTypeImage], connection);
 
@@ -704,14 +704,14 @@ static RetainPtr<NSString> pathToPDFOnDisk(const String& suggestedFilename)
 
     RetainPtr fileManager = [NSFileManager defaultManager];
     if ([fileManager fileExistsAtPath:path.get()]) {
-        auto [fileHandle, temporaryFilePath] = FileSystem::createTemporaryFileInDirectory(pdfDirectoryPath.get(), makeString('-', suggestedFilename));
+        auto [fileHandle, temporaryFilePath] = FileSystem::createTemporaryFileInDirectory(StringImpl::create(pdfDirectoryPath.get()).get(), makeString('-', suggestedFilename).impl());
         if (!fileHandle) {
             SAFE_WTFLOGALWAYS("Cannot create PDF file in the temporary directory (%s).", suggestedFilename);
             return nil;
         }
 
         fileHandle = { };
-        path = temporaryFilePath.createNSString();
+        path = createNSString(temporaryFilePath);
     }
 
     // Reject any path that resolves outside the temporary PDF directory.
@@ -740,7 +740,7 @@ void WebPageProxy::savePDFToTemporaryFolderAndOpenWithNativeApplication(const St
         return;
     }
 
-    if (sanitizedFilename != FileSystem::lastComponentOfPathIgnoringTrailingSlash(sanitizedFilename)) {
+    if (!equal(sanitizedFilename.impl(), FileSystem::lastComponentOfPathIgnoringTrailingSlash(sanitizedFilename.impl()))) {
         RELEASE_LOG(PDF, "Cannot save PDF whose sanitized filename is not a single path component.");
         return;
     }
@@ -760,7 +760,7 @@ void WebPageProxy::savePDFToTemporaryFolderAndOpenWithNativeApplication(const St
     }
     RefPtr originatingFrame = WebFrameProxy::webFrame(frameInfo.frameID);
     auto originatingURLString = originatingFrame ? originatingFrame->url().string() : String { };
-    FileSystem::setMetadataURL(nsPath.get(), originatingURLString);
+    FileSystem::setMetadataURL(StringImpl::create(nsPath.get()).get(), originatingURLString.impl());
 
     auto pdfFileURL = URL::fileURLWithFileSystemPath(String(nsPath.get()));
     m_uiClient->confirmPDFOpening(*this, pdfFileURL, WTF::move(frameInfo), [pdfFileURL] (bool allowed) {

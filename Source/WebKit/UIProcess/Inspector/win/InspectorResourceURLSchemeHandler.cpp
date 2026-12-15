@@ -48,7 +48,7 @@ void InspectorResourceURLSchemeHandler::platformStartTask(WebPageProxy&, WebURLS
     if (requestPath.startsWith("\\"_s))
         requestPath = requestPath.substring(1);
     auto path = WebCore::webKitBundlePath({ "WebInspectorUI"_s, requestPath });
-    auto file = FileSystem::mapFile(path, FileSystem::MappedFileMode::Private);
+    auto file = FileSystem::mapFile(path.impl(), FileSystem::MappedFileMode::Private);
     if (!file) {
         task.didComplete(WebCore::ResourceError(CURLE_READ_ERROR, requestURL));
         return;

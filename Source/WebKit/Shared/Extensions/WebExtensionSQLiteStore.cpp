@@ -112,7 +112,7 @@ String WebExtensionSQLiteStore::openDatabase(const URL& databaseURL, WebExtensio
     bool usingDatabaseFile = !m_useInMemoryDatabase;
 
     if (usingDatabaseFile) {
-        if (!FileSystem::makeAllDirectories(m_directory.fileSystemPath()) || FileSystem::fileType(m_directory.fileSystemPath()) != FileSystem::FileType::Directory) {
+        if (!FileSystem::makeAllDirectories(m_directory.fileSystemPath().get()) || FileSystem::fileType(m_directory.fileSystemPath().get()) != FileSystem::FileType::Directory) {
             RELEASE_LOG_ERROR(Extensions, "Failed to create extension storage directory for extension %s", m_uniqueIdentifier);
             return "Failed to create extension storage directory."_s;
         }
@@ -181,9 +181,9 @@ String WebExtensionSQLiteStore::deleteDatabaseFileAtURL(const URL& databaseURL, 
 
     // -shm and -wal files may not exist, so don't report errors for those.
     for (auto& suffix : databaseFileSuffixes)
-        FileSystem::deleteFile(makeString(databaseFilePath, suffix));
+        FileSystem::deleteFile(makeString(databaseFilePath, suffix).impl());
 
-    if (FileSystem::fileExists(databaseFilePath) && !FileSystem::deleteFile(databaseFilePath)) {
+    if (FileSystem::fileExists(databaseFilePath.impl()) && !FileSystem::deleteFile(databaseFilePath.impl())) {
         RELEASE_LOG_ERROR(Extensions, "Failed to delete database for extension %s", m_uniqueIdentifier);
         return "Failed to delete extension storage database file."_s;
     }

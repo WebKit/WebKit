@@ -45,7 +45,7 @@ public:
 
     void TearDown() final
     {
-        FileSystem::deleteNonEmptyDirectory(m_cookieStorageDirectory);
+        FileSystem::deleteNonEmptyDirectory(m_cookieStorageDirectory.impl());
     }
 
     String m_cookieStorageDirectory;
@@ -59,7 +59,7 @@ static void didFinishNavigation(WKPageRef page, WKNavigationRef, WKTypeRef userD
 TEST_F(CookieStorageFile, CustomPath)
 {
     bool didFinishLoad;
-    auto cookieStorageFile = FileSystem::pathByAppendingComponent(m_cookieStorageDirectory, "cookie.jar.db"_s);
+    String cookieStorageFile = FileSystem::pathByAppendingComponent(m_cookieStorageDirectory, "cookie.jar.db"_s);
 
     auto context = adoptWK(WKContextCreateWithConfiguration(nullptr));
 
@@ -83,7 +83,7 @@ TEST_F(CookieStorageFile, CustomPath)
 
     WKPageSetPageNavigationClient(webView.page(), &loaderClient.base);
 
-    ASSERT_FALSE(FileSystem::fileExists(cookieStorageFile));
+    ASSERT_FALSE(FileSystem::fileExists(cookieStorageFile.impl()));
 
     auto url = adoptWK(Util::createURLForResource("simple", "html"));
     WKPageLoadURL(webView.page(), url.get());
@@ -91,7 +91,7 @@ TEST_F(CookieStorageFile, CustomPath)
     didFinishLoad = false;
     Util::run(&didFinishLoad);
 
-    ASSERT_TRUE(FileSystem::fileExists(cookieStorageFile));
+    ASSERT_TRUE(FileSystem::fileExists(cookieStorageFile.impl()));
 }
 
 } // namespace TestWebKitAPI

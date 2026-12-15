@@ -368,7 +368,7 @@ const gchar* const* webkit_file_chooser_request_get_selected_files(WebKitFileCho
         RefPtr webFileName = downcast<API::String>(selectedFileNames->at(i));
         if (webFileName->stringView().isEmpty())
             continue;
-        auto filename = FileSystem::fileSystemRepresentation(webFileName->string());
+        auto filename = FileSystem::fileSystemRepresentation(webFileName->string().impl());
         g_ptr_array_add(request->priv->selectedFiles.get(), gStrdup(filename));
     }
     g_ptr_array_add(request->priv->selectedFiles.get(), 0);

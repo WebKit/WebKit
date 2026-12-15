@@ -39,7 +39,7 @@ public:
             return;
 
         String path(buffer, length);
-        m_root = FileSystem::pathByAppendingComponent(FileSystem::parentPath(path), "WebKit.resources"_s);
+        m_root = FileSystem::pathByAppendingComponent(FileSystem::parentPath(path.impl()), "WebKit.resources"_s);
     }
 
 protected:
@@ -55,14 +55,14 @@ TEST_F(WebCoreBundleTest, BundleRootPath)
 TEST_F(WebCoreBundleTest, BundlePathFromPath)
 {
     auto actual = WebCore::webKitBundlePath("WebInspectorUI\\Protocol\\InspectorBackendCommands.js"_s);
-    auto expected = FileSystem::pathByAppendingComponents(m_root, std::initializer_list<StringView>({ "WebInspectorUI"_s, "Protocol"_s, "InspectorBackendCommands.js"_s }));
+    String expected = FileSystem::pathByAppendingComponents(m_root, std::initializer_list<StringView>({ "WebInspectorUI"_s, "Protocol"_s, "InspectorBackendCommands.js"_s }));
     EXPECT_EQ(expected, actual);
 }
 
 TEST_F(WebCoreBundleTest, BundlePathFromNameTypeDirectory)
 {
     auto actual = WebCore::webKitBundlePath("InspectorBackendCommands"_s, "js"_s, "WebInspectorUI\\Protocol"_s);
-    auto expected = FileSystem::pathByAppendingComponents(m_root, std::initializer_list<StringView>({ "WebInspectorUI"_s, "Protocol"_s, "InspectorBackendCommands.js"_s }));
+    String expected = FileSystem::pathByAppendingComponents(m_root, std::initializer_list<StringView>({ "WebInspectorUI"_s, "Protocol"_s, "InspectorBackendCommands.js"_s }));
     EXPECT_EQ(expected, actual);
 
     actual = WebCore::webKitBundlePath("file-does-not"_s, "exist"_s, "file"_s);
@@ -73,7 +73,7 @@ TEST_F(WebCoreBundleTest, BundlePathFromNameTypeDirectory)
 TEST_F(WebCoreBundleTest, BundlePathFromComponents)
 {
     auto actual = WebCore::webKitBundlePath({ "WebInspectorUI"_s, "Protocol"_s, "InspectorBackendCommands.js"_s });
-    auto expected = FileSystem::pathByAppendingComponents(m_root, std::initializer_list<StringView>({ "WebInspectorUI"_s, "Protocol"_s, "InspectorBackendCommands.js"_s }));
+    String expected = FileSystem::pathByAppendingComponents(m_root, std::initializer_list<StringView>({ "WebInspectorUI"_s, "Protocol"_s, "InspectorBackendCommands.js"_s }));
     EXPECT_EQ(expected, actual);
 }
 

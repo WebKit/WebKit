@@ -174,7 +174,7 @@ static std::expected<UniqueRef<WebCore::SQLiteDatabase>, int> createAndOpenDatab
 {
     auto database = makeUniqueRef<WebCore::SQLiteDatabase>();
     if (shouldCreateParentDirectory == ShouldCreateParentDirectory::Yes)
-        FileSystem::makeAllDirectories(FileSystem::parentPath(path));
+        FileSystem::makeAllDirectories(FileSystem::parentPath(path.impl()));
     bool opened = database->open(path, WebCore::SQLiteDatabase::OpenMode::ReadWriteCreate, WebCore::SQLiteDatabase::OpenOptions::CanSuspendWhileLocked);
     if (!opened)
         return makeUnexpected(database->lastError());
@@ -188,7 +188,7 @@ bool SQLiteStorageArea::prepareDatabase(ShouldCreateIfNotExists shouldCreateIfNo
         return true;
 
     m_database = nullptr;
-    bool databaseExists = FileSystem::fileExists(m_path);
+    bool databaseExists = FileSystem::fileExists(m_path.impl());
     if (shouldCreateIfNotExists == ShouldCreateIfNotExists::No && !databaseExists)
         return true;
 

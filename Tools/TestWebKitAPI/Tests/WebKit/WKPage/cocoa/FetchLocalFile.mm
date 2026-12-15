@@ -58,7 +58,7 @@ TEST(WebKit, FetchLocalFile)
 
     auto webView = adoptNS([[TestWKWebView alloc] initWithFrame:NSMakeRect(0, 0, 300, 300) configuration:configuration.get() addToWindow:YES]);
 
-    auto [tempFileHandle, tempFilePath] = FileSystem::createTemporaryFileInDirectory("/tmp"_s, ".html"_s);
+    auto [tempFileHandle, tempFilePath] = FileSystem::createTemporaryFileInDirectory("/tmp"_si, ".html"_si);
     ASCIILiteral fileData = "Testdata"_s;
     auto fileDataSpan = fileData.span8();
     tempFileHandle.write(byteCast<uint8_t>(fileDataSpan));
@@ -104,22 +104,22 @@ TEST(WebKit, FetchLocalFileInParentDirectory)
 
     RetainPtr networkProcessTempDirectory = [NSTemporaryDirectory() stringByAppendingPathComponent:@"com.apple.WebKit.Networking+com.apple.WebKit.TestWebKitAPI"];
 
-    auto [tempFileHandle, tempFilePath] = FileSystem::createTemporaryFileInDirectory(NSTemporaryDirectory(), ".html"_s);
+    auto [tempFileHandle, tempFilePath] = FileSystem::createTemporaryFileInDirectory(StringImpl::create(protect(NSTemporaryDirectory()).get()).get(), ".html"_si);
     ASCIILiteral fileData = "Testdata"_s;
     auto fileDataSpan = fileData.span8();
     tempFileHandle.write(byteCast<uint8_t>(fileDataSpan));
     tempFileHandle = { };
 
-    RetainPtr tempFileName = FileSystem::pathFileName(tempFilePath).createNSString();
+    RetainPtr tempFileName = createNSString(FileSystem::pathFileName(tempFilePath));
 
     RetainPtr tempDirectory = [networkProcessTempDirectory stringByAppendingPathComponent:@"FetchLocalFileInParentDirectory"];
-    FileSystem::makeAllDirectories(tempDirectory.get());
+    FileSystem::makeAllDirectories(StringImpl::create(tempDirectory.get()).get());
     RetainPtr parentFilePath = [tempDirectory stringByAppendingPathComponent:@"../.."];
     parentFilePath = [parentFilePath stringByAppendingPathComponent:tempFileName];
 
     RetainPtr payload = adoptNS([[NSString alloc] initWithFormat:HTML_FORMAT_STRING, parentFilePath.get()]);
 
-    auto [fetchFileHandle, fetchFilePath] = FileSystem::createTemporaryFileInDirectory(tempDirectory.get(), ".html"_s);
+    auto [fetchFileHandle, fetchFilePath] = FileSystem::createTemporaryFileInDirectory(StringImpl::create(tempDirectory.get()).get(), ".html"_si);
     fetchFileHandle.write(byteCast<uint8_t>(String(payload.get()).span8()));
     fetchFileHandle = { };
     URL fetchFileURL = URL::fileURLWithFileSystemPath(fetchFilePath);
@@ -143,7 +143,7 @@ TEST(WebKit, FetchLocalFileInParentDirectory)
 
     FileSystem::deleteFile(tempFilePath);
     FileSystem::deleteFile(fetchFilePath);
-    FileSystem::deleteEmptyDirectory(tempDirectory.get());
+    FileSystem::deleteEmptyDirectory(StringImpl::create(tempDirectory.get()).get());
 }
 #endif // ENABLE(BLOCKING_OF_LOCAL_FILE_LOADS_WITHOUT_SANDBOX_EXTENSION) && !PLATFORM(IOS_SIMULATOR)
 

@@ -264,12 +264,12 @@ bool SWRegistrationDatabase::prepareDatabase(ShouldCreateIfNotExists shouldCreat
         return false;
 
     auto databasePath = databaseFilePath(m_directory);
-    bool databaseExists = FileSystem::fileExists(databasePath);
+    bool databaseExists = FileSystem::fileExists(databasePath.impl());
     if (shouldCreateIfNotExists == ShouldCreateIfNotExists::No && !databaseExists)
         return true;
 
     m_database = makeUnique<SQLiteDatabase>();
-    FileSystem::makeAllDirectories(m_directory);
+    FileSystem::makeAllDirectories(m_directory.impl());
     auto openResult  = protect(m_database)->open(databasePath, SQLiteDatabase::OpenMode::ReadWriteCreate, SQLiteDatabase::OpenOptions::CanSuspendWhileLocked);
     if (!openResult) {
         auto lastError = protect(m_database)->lastError();
@@ -733,8 +733,8 @@ void SWRegistrationDatabase::deleteAllFiles()
 {
     close();
     SQLiteFileSystem::deleteDatabaseFile(databaseFilePath(m_directory));
-    FileSystem::deleteNonEmptyDirectory(scriptDirectoryPath(m_directory));
-    FileSystem::deleteEmptyDirectory(m_directory);
+    FileSystem::deleteNonEmptyDirectory(scriptDirectoryPath(m_directory).impl());
+    FileSystem::deleteEmptyDirectory(m_directory.impl());
 }
 
 std::optional<ServiceWorkerScripts> SWRegistrationDatabase::retrieveWorkerScripts(ServiceWorkerIdentifier identifier, const ServiceWorkerRegistrationKey& registrationKey, const URL& mainScriptURL, const Vector<URL>& importedScriptURLs)

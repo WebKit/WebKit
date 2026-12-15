@@ -241,14 +241,14 @@ void WebsiteDataStore::platformSetNetworkParameters(WebsiteDataStoreParameters& 
     auto cookieFile = directories.cookieStorageFile;
 #if PLATFORM(MAC)
     if (cookieFile.isEmpty())
-        parameters.cookieStoragePath = FileSystem::parentPath(defaultCookieStorageFile(libraryRootDirectory()));
+        parameters.cookieStoragePath = FileSystem::parentPath(defaultCookieStorageFile(libraryRootDirectory()).impl());
     else
-        parameters.cookieStoragePath = FileSystem::parentPath(cookieFile);
+        parameters.cookieStoragePath = FileSystem::parentPath(cookieFile.impl());
 #else
     parameters.cookieStoragePath = resolvedCookieStorageDirectory();
 #endif
 
-    createHandleFromResolvedPathIfPossible(FileSystem::parentPath(cookieFile), parameters.cookieStoragePathExtensionHandle);
+    createHandleFromResolvedPathIfPossible(FileSystem::parentPath(cookieFile.impl()), parameters.cookieStoragePathExtensionHandle);
 
     if (m_uiProcessCookieStorageIdentifier.isEmpty()) {
         auto utf8File = makeUTF8CString(cookieFile);
@@ -296,7 +296,7 @@ void WebsiteDataStore::fetchAllDataStoreIdentifiers(CompletionHandler<void(Vecto
     ASSERT(isMainRunLoop());
 
     websiteDataStoreIOQueueSingleton().dispatch([completionHandler = WTF::move(completionHandler), directory = defaultWebsiteDataStoreRootDirectory().isolatedCopy()]() mutable {
-        auto identifiers = WTF::compactMap(FileSystem::listDirectory(directory), [](auto&& identifierString) {
+        auto identifiers = WTF::compactMap(FileSystem::listDirectory(directory.impl()), [](auto&& identifierString) {
             return WTF::UUID::parse(identifierString);
         });
         RunLoop::mainSingleton().dispatch([completionHandler = WTF::move(completionHandler), identifiers = crossThreadCopy(WTF::move(identifiers))]() mutable {
@@ -315,7 +315,7 @@ void WebsiteDataStore::removeDataStoreWithIdentifierImpl(const WTF::UUID& identi
                 [nsCredentialStorage removeCredential:credential forProtectionSpace:space];
         }
 
-        bool deleted = FileSystem::deleteNonEmptyDirectory(directory);
+        bool deleted = FileSystem::deleteNonEmptyDirectory(directory.impl());
         RunLoop::mainSingleton().dispatch([completionHandler = WTF::move(completionHandler), deleted]() mutable {
             if (!deleted)
                 return completionHandler("Failed to delete files on disk"_s);

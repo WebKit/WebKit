@@ -1183,7 +1183,7 @@ void WebInspectorUIProxy::platformSave(InspectorFrontendClient::SaveMode mode, V
 
 void WebInspectorUIProxy::platformLoad(const String& path, CompletionHandler<void(const String&)>&& completionHandler)
 {
-    if (const auto contents = FileSystem::readEntireFile(path))
+    if (const auto contents = FileSystem::readEntireFile(path.impl()))
         completionHandler(String::fromUTF8ReplacingInvalidSequences(byteCast<Latin1Character>(contents->span())));
     else
         completionHandler(nullString());

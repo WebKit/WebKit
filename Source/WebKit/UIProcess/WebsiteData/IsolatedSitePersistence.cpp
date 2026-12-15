@@ -106,7 +106,7 @@ IsolatedSitePersistence::OpenResult IsolatedSitePersistence::openDatabase(const 
     assertIsCurrent(m_ownerQueue);
     ASSERT(!directoryPath.isEmpty());
 
-    FileSystem::makeAllDirectories(directoryPath);
+    FileSystem::makeAllDirectories(directoryPath.impl());
 
     auto path = isolatedSitesDatabasePath(directoryPath);
     auto result = openDatabaseAtPath(path);

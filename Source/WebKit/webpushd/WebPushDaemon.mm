@@ -276,10 +276,10 @@ static String webCenterBundleInfoPlistPath(const String& bundlesDirectory, const
 static void ensureWebCenterBundle(const String& bundlesDirectory, const String& centerIdentifier, const String& displayName)
 {
     auto infoPlistPath = webCenterBundleInfoPlistPath(bundlesDirectory, centerIdentifier);
-    if (FileSystem::fileExists(infoPlistPath))
+    if (FileSystem::fileExists(infoPlistPath.impl()))
         return;
 
-    if (!FileSystem::makeAllDirectories(FileSystem::parentPath(infoPlistPath))) {
+    if (!FileSystem::makeAllDirectories(FileSystem::parentPath(infoPlistPath.impl()))) {
         RELEASE_LOG_ERROR(Push, "Failed to create web center bundle directory for %{sensitive}s", centerIdentifier);
         return;
     }

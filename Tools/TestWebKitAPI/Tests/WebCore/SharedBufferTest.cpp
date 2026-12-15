@@ -38,7 +38,7 @@ void FragmentedSharedBufferTest::SetUp()
 
     // create temp file
     auto result = FileSystem::openTemporaryFile("tempTestFile"_s);
-    m_tempFilePath = result.first;
+    m_tempFilePath = WTF::move(result.first);
     result.second.write(byteCast<uint8_t>(testData().span()));
     result.second = { };
 
@@ -47,8 +47,8 @@ void FragmentedSharedBufferTest::SetUp()
 
 void FragmentedSharedBufferTest::TearDown()
 {
-    FileSystem::deleteFile(m_tempFilePath);
-    FileSystem::deleteFile(m_tempEmptyFilePath);
+    FileSystem::deleteFile(m_tempFilePath.impl());
+    FileSystem::deleteFile(m_tempEmptyFilePath.impl());
 }
 
 } // namespace TestWebKitAPI

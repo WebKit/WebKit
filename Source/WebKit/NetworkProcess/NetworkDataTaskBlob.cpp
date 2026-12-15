@@ -185,8 +185,8 @@ void NetworkDataTaskBlob::setPendingDownloadLocation(const String& filename, San
     if (RefPtr extension = m_sandboxExtension)
         extension->consume();
 
-    if (allowOverwrite && FileSystem::fileExists(m_pendingDownloadLocation))
-        FileSystem::deleteFile(m_pendingDownloadLocation);
+    if (allowOverwrite && FileSystem::fileExists(m_pendingDownloadLocation.impl()))
+        FileSystem::deleteFile(m_pendingDownloadLocation.impl());
 }
 
 String NetworkDataTaskBlob::suggestedFilename() const
@@ -202,7 +202,7 @@ void NetworkDataTaskBlob::download()
 
     LOG_WITH_STREAM(NetworkSession, stream << this << " - NetworkDataTaskBlob::download to "_s << m_pendingDownloadLocation);
 
-    m_downloadFile = FileSystem::openFile(m_pendingDownloadLocation, FileSystem::FileOpenMode::Truncate);
+    m_downloadFile = FileSystem::openFile(m_pendingDownloadLocation.impl(), FileSystem::FileOpenMode::Truncate);
     if (!m_downloadFile) {
         didFailDownload(cancelledError(m_firstRequest));
         return;
@@ -238,7 +238,7 @@ bool NetworkDataTaskBlob::writeDownload(std::span<const uint8_t> data)
 void NetworkDataTaskBlob::cleanDownloadFiles()
 {
     m_downloadFile = { };
-    FileSystem::deleteFile(m_pendingDownloadLocation);
+    FileSystem::deleteFile(m_pendingDownloadLocation.impl());
 }
 
 void NetworkDataTaskBlob::didFailDownload(const ResourceError& error)

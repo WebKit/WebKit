@@ -59,7 +59,7 @@ Data Data::mapToFile(const String& path) const
     auto applyData = [&](NOESCAPE const Function<bool(std::span<const uint8_t>)>& applier) {
         apply(applier);
     };
-    auto mappedFile = FileSystem::mapToFile(path, size(), WTF::move(applyData), &handle);
+    auto mappedFile = FileSystem::mapToFile(path.impl(), size(), WTF::move(applyData), &handle);
     if (!mappedFile)
         return { };
     return Data::adoptMap(WTF::move(mappedFile), WTF::move(handle));
@@ -67,7 +67,7 @@ Data Data::mapToFile(const String& path) const
 
 Data mapFile(const String& path)
 {
-    auto handle = FileSystem::openFile(path, FileSystem::FileOpenMode::Read);
+    auto handle = FileSystem::openFile(path.impl(), FileSystem::FileOpenMode::Read);
     if (!handle)
         return { };
 

@@ -505,7 +505,7 @@ void IDBServer::openDBRequestCancelled(const IDBOpenRequestData& requestData)
 
 static void getDatabaseNameAndVersionFromOriginDirectory(const String& directory, HashSet<String>& excludedDatabasePaths, Vector<IDBDatabaseNameAndVersion>& result)
 {
-    Vector<String> databaseDirectoryNames = FileSystem::listDirectory(directory);
+    auto databaseDirectoryNames = FileSystem::listDirectory(directory.impl());
     for (auto& databaseDirectoryName : borrow(databaseDirectoryNames)) {
         auto fullDatabasePath = SQLiteIDBBackingStore::fullDatabasePathForDirectory(FileSystem::pathByAppendingComponent(directory, databaseDirectoryName));
         if (excludedDatabasePaths.contains(fullDatabasePath))
@@ -550,7 +550,7 @@ void IDBServer::getAllDatabaseNamesAndVersions(IDBConnectionIdentifier serverCon
 
 static void collectOriginsForVersion(const String& versionPath, HashSet<WebCore::SecurityOriginData>& securityOrigins)
 {
-    for (auto& databaseIdentifier : FileSystem::listDirectory(versionPath)) {
+    for (auto& databaseIdentifier : FileSystem::listDirectory(versionPath.impl())) {
         if (auto securityOrigin = SecurityOriginData::fromDatabaseIdentifier(databaseIdentifier)) {
             securityOrigins.add(WTF::move(*securityOrigin));
         
@@ -632,13 +632,13 @@ void IDBServer::closeAndDeleteDatabasesForOrigins(const Vector<SecurityOriginDat
 static void removeAllDatabasesForFullOriginPath(const String& originPath, WallTime modifiedSince)
 {
     LOG_WITH_STREAM(IndexedDB, stream << "removeAllDatabasesForOriginPath with originPath "_s << originPath);
-    Vector<String> databaseNames = FileSystem::listDirectory(originPath);
+    auto databaseNames = FileSystem::listDirectory(originPath.impl());
 
     for (auto& databaseName : borrow(databaseNames)) {
         auto databasePath = FileSystem::pathByAppendingComponent(originPath, databaseName);
         String databaseFile = FileSystem::pathByAppendingComponent(databasePath, "IndexedDB.sqlite3"_s);
-        if (modifiedSince > -WallTime::infinity() && FileSystem::fileExists(databaseFile)) {
-            auto modificationTime = FileSystem::fileModificationTime(databaseFile);
+        if (modifiedSince > -WallTime::infinity() && FileSystem::fileExists(databaseFile.impl())) {
+            auto modificationTime = FileSystem::fileModificationTime(databaseFile.impl());
             if (!modificationTime)
                 continue;
 
@@ -657,15 +657,15 @@ static void removeAllDatabasesForFullOriginPath(const String& originPath, WallTi
         for (auto& fileName : FileSystem::listDirectory(databasePath)) {
             // IndexedDB blob files are named "N.blob" where N is a decimal integer,
             // so those are the only blob files we should be trying to delete.
-            auto fileNameLength = fileName.length();
+            auto fileNameLength = length(fileName);
             if (fileNameLength < 6)
                 continue;
-            if (!fileName.endsWith(".blob"_s))
+            if (!endsWith(fileName, ".blob"_s))
                 continue;
 
             bool validFileName = true;
             for (unsigned i = 0; i < fileNameLength - 5; ++i) {
-                if (!isASCIIDigit(fileName[i])) {
+                if (!isASCIIDigit(codeUnitAt(fileName, i))) {
                     validFileName = false;
                     break;
                 }
@@ -683,16 +683,16 @@ static void removeAllDatabasesForFullOriginPath(const String& originPath, WallTi
     }
 
     // If no databases remain for this origin, we can delete the origin directory as well.
-    FileSystem::deleteEmptyDirectory(originPath);
+    FileSystem::deleteEmptyDirectory(originPath.impl());
 }
 
 static void removeAllDatabasesForOriginPath(const String& originPath, WallTime modifiedSince)
 {
-    String databaseIdentifier = FileSystem::lastComponentOfPathIgnoringTrailingSlash(originPath);
+    String databaseIdentifier = FileSystem::lastComponentOfPathIgnoringTrailingSlash(originPath.impl());
     if (!SecurityOriginData::fromDatabaseIdentifier(databaseIdentifier))
         return;
     
-    auto directoryNames = FileSystem::listDirectory(originPath);
+    auto directoryNames = FileSystem::listDirectory(originPath.impl());
     for (auto& databaseIdentifier : borrow(directoryNames)) {
         if (auto securityOrigin = SecurityOriginData::fromDatabaseIdentifier(databaseIdentifier))
             removeAllDatabasesForFullOriginPath(FileSystem::pathByAppendingComponent(originPath, databaseIdentifier), modifiedSince);
@@ -704,7 +704,7 @@ static void removeAllDatabasesForOriginPath(const String& originPath, WallTime m
 void IDBServer::removeDatabasesModifiedSinceForVersion(WallTime modifiedSince, const String& version)
 {
     String versionPath = FileSystem::pathByAppendingComponent(m_databaseDirectoryPath, version);
-    for (auto& databaseIdentifier : FileSystem::listDirectory(versionPath)) {
+    for (auto& databaseIdentifier : FileSystem::listDirectory(versionPath.impl())) {
         if (auto securityOrigin = SecurityOriginData::fromDatabaseIdentifier(databaseIdentifier))
             removeAllDatabasesForOriginPath(FileSystem::pathByAppendingComponent(versionPath, databaseIdentifier), modifiedSince);
     }
@@ -717,7 +717,7 @@ void IDBServer::removeDatabasesWithOriginsForVersion(const Vector<SecurityOrigin
         String originPath = FileSystem::pathByAppendingComponent(versionPath, origin.databaseIdentifier());
         removeAllDatabasesForOriginPath(originPath, -WallTime::infinity());
         
-        for (auto& topOrigin : FileSystem::listDirectory(versionPath)) {
+        for (auto& topOrigin : FileSystem::listDirectory(versionPath.impl())) {
             auto topOriginPath = FileSystem::pathByAppendingComponent(versionPath, topOrigin);
             originPath = FileSystem::pathByAppendingComponent(topOriginPath, origin.databaseIdentifier());
             removeAllDatabasesForOriginPath(originPath, -WallTime::infinity());
@@ -759,12 +759,12 @@ uint64_t IDBServer::diskUsage(const String& rootDirectory, const ClientOrigin& o
 
 void IDBServer::upgradeFilesIfNecessary()
 {
-    if (m_databaseDirectoryPath.isEmpty() || !FileSystem::fileExists(m_databaseDirectoryPath))
+    if (m_databaseDirectoryPath.isEmpty() || !FileSystem::fileExists(m_databaseDirectoryPath.impl()))
         return;
 
     String newVersionDirectory = FileSystem::pathByAppendingComponent(m_databaseDirectoryPath, "v1"_s);
-    if (!FileSystem::fileExists(newVersionDirectory))
-        FileSystem::makeAllDirectories(newVersionDirectory);
+    if (!FileSystem::fileExists(newVersionDirectory.impl()))
+        FileSystem::makeAllDirectories(newVersionDirectory.impl());
 }
 
 String IDBServer::upgradedDatabaseDirectory(const WebCore::IDBDatabaseIdentifier& identifier)
@@ -774,11 +774,11 @@ String IDBServer::upgradedDatabaseDirectory(const WebCore::IDBDatabaseIdentifier
     String newOriginDirectory = identifier.databaseDirectoryRelativeToRoot(m_databaseDirectoryPath, "v1"_s);
     String fileNameHash = SQLiteFileSystem::computeHashForFileName(identifier.databaseName());
     String newDatabaseDirectory = FileSystem::pathByAppendingComponent(newOriginDirectory, fileNameHash);
-    FileSystem::makeAllDirectories(newDatabaseDirectory);
+    FileSystem::makeAllDirectories(newDatabaseDirectory.impl());
 
-    if (FileSystem::fileExists(oldDatabaseDirectory)) {
-        FileSystem::moveFile(oldDatabaseDirectory, newDatabaseDirectory);
-        FileSystem::deleteEmptyDirectory(oldOriginDirectory);
+    if (FileSystem::fileExists(oldDatabaseDirectory.impl())) {
+        FileSystem::moveFile(oldDatabaseDirectory.impl(), newDatabaseDirectory.impl());
+        FileSystem::deleteEmptyDirectory(oldOriginDirectory.impl());
     }
 
     return newDatabaseDirectory;

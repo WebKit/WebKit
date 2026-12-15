@@ -159,7 +159,7 @@ static String originFilePath(const String& directory)
 
 static bool isEmptyOriginDirectory(const String& directory)
 {
-    auto children = FileSystem::listDirectory(directory);
+    auto children = FileSystem::listDirectory(directory.impl());
     if (children.isEmpty())
         return true;
 
@@ -173,7 +173,7 @@ static bool isEmptyOriginDirectory(const String& directory)
 #endif
     };
     return std::ranges::all_of(children, [&](auto& child) {
-        return invalidFileNames.contains(child);
+        return invalidFileNames.contains(child.get());
     });
 }
 
@@ -183,10 +183,10 @@ static void deleteEmptyOriginDirectory(const String& directory)
         return;
 
     if (isEmptyOriginDirectory(directory))
-        FileSystem::deleteNonEmptyDirectory(directory);
+        FileSystem::deleteNonEmptyDirectory(directory.impl());
 
-    FileSystem::deleteEmptyDirectory(directory);
-    FileSystem::deleteEmptyDirectory(FileSystem::parentPath(directory));
+    FileSystem::deleteEmptyDirectory(directory.impl());
+    FileSystem::deleteEmptyDirectory(FileSystem::parentPath(directory.impl()));
 }
 
 WTF_MAKE_TZONE_ALLOCATED_IMPL(NetworkStorageManager);
@@ -229,8 +229,8 @@ NetworkStorageManager::NetworkStorageManager(NetworkProcess& process, PAL::Sessi
                 addResult.iterator->value = *this;
         }
     }
-    m_pathNormalizedMainThread = FileSystem::lexicallyNormal(path);
-    m_customIDBStoragePathNormalizedMainThread = FileSystem::lexicallyNormal(customIDBStoragePath);
+    m_pathNormalizedMainThread = FileSystem::lexicallyNormal(path.impl());
+    m_customIDBStoragePathNormalizedMainThread = FileSystem::lexicallyNormal(customIDBStoragePath.impl());
 
     workQueue().dispatch([weakThis = ThreadSafeWeakPtr { *this }, path = path.isolatedCopy(), customLocalStoragePath = crossThreadCopy(customLocalStoragePath), customIDBStoragePath = crossThreadCopy(customIDBStoragePath), customCacheStoragePath = crossThreadCopy(customCacheStoragePath), customServiceWorkerStoragePath = crossThreadCopy(customServiceWorkerStoragePath), defaultOriginQuota, originQuotaRatio, totalQuotaRatio, standardVolumeCapacity, volumeCapacityOverride, level, storageSiteValidationEnabled, timeBasedEvictionMode, timeBasedEvictionThreshold, lastModificationTimeUpdateIntervalOverride, timeBasedEvictionIntervalOverride]() mutable {
         RefPtr protectedThis = weakThis;
@@ -269,8 +269,8 @@ NetworkStorageManager::NetworkStorageManager(NetworkProcess& process, PAL::Sessi
 #if PLATFORM(IOS_FAMILY)
         // Exclude LocalStorage directory to reduce backup traffic. See https://webkit.org/b/168388.
         if (protectedThis->m_unifiedOriginStorageLevel == UnifiedOriginStorageLevel::None  && !protectedThis->m_customLocalStoragePath.isEmpty()) {
-            FileSystem::makeAllDirectories(protectedThis->m_customLocalStoragePath);
-            FileSystem::setExcludedFromBackup(protectedThis->m_customLocalStoragePath, true);
+            FileSystem::makeAllDirectories(protectedThis->m_customLocalStoragePath.impl());
+            FileSystem::setExcludedFromBackup(protectedThis->m_customLocalStoragePath.impl(), true);
         }
 #endif
 
@@ -414,7 +414,7 @@ void NetworkStorageManager::includeOriginInBackupIfNecessary(OriginStorageManage
     if (WallTime::now() - originFileCreationTimestamp.value() < m_backupExclusionPeriod)
         return;
     
-    FileSystem::setExcludedFromBackup(manager.path(), false);
+    FileSystem::setExcludedFromBackup(manager.path().impl(), false);
     manager.markIncludedInBackup();
 }
 
@@ -448,13 +448,13 @@ void NetworkStorageManager::writeOriginToFileIfNecessary(const WebCore::ClientOr
 
     auto originFile = originFilePath(originDirectory);
     bool didWrite = WebCore::StorageUtilities::writeOriginToFile(originFile, origin);
-    auto timestamp = FileSystem::fileCreationTime(originFile);
+    auto timestamp = FileSystem::fileCreationTime(originFile.impl());
     manager->setOriginFileCreationTimestamp(timestamp);
     if (!didWrite && shouldUpdateOriginAccessTime == ShouldUpdateOriginAccessTime::Yes)
         updateLastModificationTimeForOrigin(origin);
 #if PLATFORM(IOS_FAMILY)
     if (didWrite)
-        FileSystem::setExcludedFromBackup(originDirectory, true);
+        FileSystem::setExcludedFromBackup(originDirectory.impl(), true);
     else
         includeOriginInBackupIfNecessary(*manager);
 #else
@@ -474,7 +474,7 @@ void NetworkStorageManager::spaceGrantedForOrigin(const WebCore::ClientOrigin& o
         std::optional<uint64_t> volumeCapacity;
         if (m_volumeCapacityOverride)
             volumeCapacity = m_volumeCapacityOverride;
-        else if (auto capacity = FileSystem::volumeCapacity(m_path))
+        else if (auto capacity = FileSystem::volumeCapacity(m_path.impl()))
             volumeCapacity = WTF::roundUpToMultipleOf(defaultVolumeCapacityUnit, *capacity);
         if (volumeCapacity)
             m_totalQuota = *m_totalQuotaRatio * *volumeCapacity;
@@ -530,22 +530,22 @@ WallTime NetworkStorageManager::lastModificationTimeForOrigin(const WebCore::Cli
     switch (m_unifiedOriginStorageLevel) {
     case UnifiedOriginStorageLevel::None: {
         auto localStoragePath = LocalStorageManager::localStorageFilePath(m_customLocalStoragePath, origin);
-        auto localStorageModificationTime = valueOrDefault(FileSystem::fileModificationTime(localStoragePath));
+        auto localStorageModificationTime = valueOrDefault(FileSystem::fileModificationTime(localStoragePath.impl()));
         lastModificationTime = std::max(localStorageModificationTime, lastModificationTime);
         auto idbStoragePath = IDBStorageManager::idbStorageOriginDirectory(m_customIDBStoragePath, origin);
-        auto idbStorageModificationTime = valueOrDefault(FileSystem::fileModificationTime(idbStoragePath));
+        auto idbStorageModificationTime = valueOrDefault(FileSystem::fileModificationTime(idbStoragePath.impl()));
         lastModificationTime = std::max(idbStorageModificationTime, lastModificationTime);
         [[fallthrough]];
     }
     case UnifiedOriginStorageLevel::Basic: {
         auto cacheStoragePath = CacheStorageManager::cacheStorageOriginDirectory(m_customCacheStoragePath, origin);
-        auto cacheStorageModificationTime = valueOrDefault(FileSystem::fileModificationTime(cacheStoragePath));
+        auto cacheStorageModificationTime = valueOrDefault(FileSystem::fileModificationTime(cacheStoragePath.impl()));
         lastModificationTime = std::max(cacheStorageModificationTime, lastModificationTime);
         [[fallthrough]];
     }
     case UnifiedOriginStorageLevel::Standard: {
         auto originFile = originFilePath(manager.path());
-        auto originFileModificationTime = valueOrDefault(FileSystem::fileModificationTime(originFile));
+        auto originFileModificationTime = valueOrDefault(FileSystem::fileModificationTime(originFile.impl()));
         lastModificationTime = std::max(originFileModificationTime, lastModificationTime);
     }
     }
@@ -780,7 +780,7 @@ OriginQuotaManager::Parameters NetworkStorageManager::originQuotaManagerParamete
         std::optional<uint64_t> volumeCapacity;
         if (m_volumeCapacityOverride)
             volumeCapacity = m_volumeCapacityOverride;
-        else if (auto capacity = FileSystem::volumeCapacity(m_path))
+        else if (auto capacity = FileSystem::volumeCapacity(m_path.impl()))
             volumeCapacity = WTF::roundUpToMultipleOf(defaultVolumeCapacityUnit, *capacity);
         if (volumeCapacity) {
             quota = m_originQuotaRatio.value() * volumeCapacity.value();
@@ -868,11 +868,11 @@ void NetworkStorageManager::updateLastModificationTimeForOrigin(const WebCore::C
     if (!originDirectory)
         return;
 
-    FileSystem::updateFileModificationTime(originFilePath(originDirectory));
+    FileSystem::updateFileModificationTime(originFilePath(originDirectory).impl());
     if (m_unifiedOriginStorageLevel <= UnifiedOriginStorageLevel::Basic)
-        FileSystem::updateFileModificationTime(manager->resolvedPath(WebsiteDataType::DOMCache));
+        FileSystem::updateFileModificationTime(manager->resolvedPath(WebsiteDataType::DOMCache).impl());
     if (m_unifiedOriginStorageLevel == UnifiedOriginStorageLevel::None)
-        FileSystem::updateFileModificationTime(manager->resolvedPath(WebsiteDataType::IndexedDBDatabases));
+        FileSystem::updateFileModificationTime(manager->resolvedPath(WebsiteDataType::IndexedDBDatabases).impl());
 }
 
 bool NetworkStorageManager::persistedInternal(const WebCore::ClientOrigin& origin)
@@ -881,7 +881,7 @@ bool NetworkStorageManager::persistedInternal(const WebCore::ClientOrigin& origi
     if (persistedFile.isEmpty())
         return false;
 
-    return FileSystem::fileExists(persistedFile);
+    return FileSystem::fileExists(persistedFile.impl());
 }
 
 void NetworkStorageManager::persisted(IPC::Connection& connection, IPC::Untrusted<WebCore::ClientOrigin>&& untrustedOrigin, CompletionHandler<void(bool)>&& completionHandler)
@@ -933,11 +933,11 @@ bool NetworkStorageManager::persistOrigin(const WebCore::ClientOrigin& origin)
     if (!m_domainsExemptFromEviction->contains(origin.clientRegistrableDomain())) {
         auto persistedFile = persistedFilePath(origin);
         if (!persistedFile.isEmpty())
-            FileSystem::deleteFile(persistedFile);
+            FileSystem::deleteFile(persistedFile.impl());
         return false;
     }
 
-    return !!FileSystem::overwriteEntireFile(persistedFilePath(origin), std::span<uint8_t> { });
+    return !!FileSystem::overwriteEntireFile(persistedFilePath(origin).impl(), std::span<uint8_t> { });
 }
 
 void NetworkStorageManager::persist(IPC::Connection& connection, IPC::Untrusted<WebCore::ClientOrigin>&& untrustedOrigin, CompletionHandler<void(bool)>&& completionHandler)
@@ -979,7 +979,7 @@ void NetworkStorageManager::resetStoragePersistedState(CompletionHandler<void()>
         for (auto& origin : getAllOrigins()) {
             auto persistedFile = persistedFilePath(origin);
             if (!persistedFile.isEmpty())
-                FileSystem::deleteFile(persistedFile);
+                FileSystem::deleteFile(persistedFile.impl());
         }
 
         RunLoop::mainSingleton().dispatch([protectedThis = WTF::move(protectedThis), completionHandler = WTF::move(completionHandler)]() mutable {
@@ -1211,7 +1211,7 @@ void NetworkStorageManager::getFile(IPC::Connection& connection, WebCore::FileSy
 
     MESSAGE_CHECK_COMPLETION(canConnectionAccessFileSystemHandle(connection.uniqueID(), *handle), connection, completionHandler(makeUnexpected(FileSystemStorageError::Unknown)));
 
-    if (!FileSystem::fileExists(handle->path()))
+    if (!FileSystem::fileExists(handle->path().impl()))
         return completionHandler(makeUnexpected(FileSystemStorageError::FileNotFound));
 
     RunLoop::mainSingleton().dispatch([protectedThis = Ref { *this }, connection = Ref { connection }, path = crossThreadCopy(handle->path()), completionHandler = WTF::move(completionHandler)] mutable {
@@ -1376,18 +1376,18 @@ void NetworkStorageManager::forEachClientOriginDirectoryUnderTopOrigin(const Str
     }
 
     for (auto& openingOrigin : openingOrigins) {
-        if (openingOrigin.startsWith('.'))
+        if (startsWith(openingOrigin, '.'))
             continue;
 
-        auto openingOriginDirectory = FileSystem::pathByAppendingComponent(topOriginDirectory, openingOrigin);
+        String openingOriginDirectory = FileSystem::pathByAppendingComponent(topOriginDirectory, openingOrigin);
         apply(openingOriginDirectory);
     }
 }
 
 void NetworkStorageManager::forEachOriginDirectory(NOESCAPE const Function<void(const String&)>& apply)
 {
-    for (auto& topOrigin : FileSystem::listDirectory(m_path))
-        forEachClientOriginDirectoryUnderTopOrigin(topOrigin, apply);
+    for (auto& topOrigin : FileSystem::listDirectory(m_path.impl()))
+        forEachClientOriginDirectoryUnderTopOrigin(topOrigin.get(), apply);
 }
 
 HashSet<WebCore::ClientOrigin> NetworkStorageManager::getAllOrigins()
@@ -1488,7 +1488,7 @@ HashSet<WebCore::ClientOrigin> NetworkStorageManager::deleteDataOnDisk(OptionSet
         if (types.containsAll(allManagedTypes())) {
             auto persistedFile = persistedFilePath(origin);
             if (!persistedFile.isEmpty())
-                FileSystem::deleteFile(persistedFile);
+                FileSystem::deleteFile(persistedFile.impl());
         }
 
         removeOriginStorageManagerIfPossible(origin);
@@ -1598,7 +1598,7 @@ void NetworkStorageManager::moveData(OptionSet<WebsiteDataType> types, WebCore::
         }
 
         if (auto persistedFile = persistedFilePath(sourceOrigin); !persistedFile.isEmpty())
-            FileSystem::deleteFile(persistedFile);
+            FileSystem::deleteFile(persistedFile.impl());
 
         removeOriginStorageManagerIfPossible(targetOrigin);
         removeOriginStorageManagerIfPossible(sourceOrigin);
@@ -2718,7 +2718,7 @@ void NetworkStorageManager::importServiceWorkerOriginList(CompletionHandler<void
                 if (!origin)
                     return;
                 auto swStoragePath = originStorageManager(*origin)->resolvedPath(WebsiteDataType::ServiceWorkerRegistrations);
-                if (!swStoragePath.isEmpty() && FileSystem::fileExists(WebCore::SWRegistrationDatabase::databaseFilePath(swStoragePath)))
+                if (!swStoragePath.isEmpty() && FileSystem::fileExists(WebCore::SWRegistrationDatabase::databaseFilePath(swStoragePath).impl()))
                     origins.add(*origin);
                 removeOriginStorageManagerIfPossible(*origin);
             });

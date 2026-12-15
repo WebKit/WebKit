@@ -40,13 +40,13 @@ void BlobDataFileReference::generateReplacementFile()
 
     prepareForFileAccess();
 
-    auto generatedFile = FileSystem::createTemporaryZipArchive(m_path);
+    String generatedFile = FileSystem::createTemporaryZipArchive(m_path.impl());
     if (!generatedFile.isNull())
         m_replacementPath = WTF::move(generatedFile);
 
     m_replacementShouldBeGenerated = false;
     if (!m_replacementPath.isNull()) {
-        if (auto fileSize = FileSystem::fileSize(m_replacementPath))
+        if (auto fileSize = FileSystem::fileSize(m_replacementPath.impl()))
             m_size = *fileSize;
     }
 

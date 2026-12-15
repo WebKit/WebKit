@@ -48,8 +48,8 @@ static Vector<String>& subPathsBlockedForSandboxExtension()
 void addPathsBlockedForSandboxExtension(Vector<String>&& paths)
 {
     for (auto& path : borrow(paths)) {
-        String normalizedPath = FileSystem::realPath(path);
-        path = FileSystem::lexicallyNormal(normalizedPath);
+        String normalizedPath = FileSystem::realPath(path.impl());
+        path = FileSystem::lexicallyNormal(normalizedPath.impl());
     }
     pathsBlockedForSandboxExtension().appendVector(WTF::move(paths));
 }
@@ -57,16 +57,16 @@ void addPathsBlockedForSandboxExtension(Vector<String>&& paths)
 void addSubPathsBlockedForSandboxExtension(Vector<String>&& paths)
 {
     for (auto& path : borrow(paths)) {
-        String normalizedPath = FileSystem::realPath(path);
-        path = FileSystem::lexicallyNormal(normalizedPath);
+        String normalizedPath = FileSystem::realPath(path.impl());
+        path = FileSystem::lexicallyNormal(normalizedPath.impl());
     }
     subPathsBlockedForSandboxExtension().appendVector(WTF::move(paths));
 }
 
 bool pathIsBlockedForSandboxExtensions(const String& path)
 {
-    String normalizedPath = FileSystem::realPath(path);
-    normalizedPath = FileSystem::lexicallyNormal(normalizedPath);
+    String normalizedPath = FileSystem::realPath(path.impl());
+    normalizedPath = FileSystem::lexicallyNormal(normalizedPath.impl());
 
     for (auto& pathBlocked : pathsBlockedForSandboxExtension()) {
         if (pathBlocked == normalizedPath)
@@ -74,7 +74,7 @@ bool pathIsBlockedForSandboxExtensions(const String& path)
     }
 
     for (auto& pathBlocked : borrow(subPathsBlockedForSandboxExtension())) {
-        if (FileSystem::isAncestor(pathBlocked, normalizedPath))
+        if (FileSystem::isAncestor(pathBlocked.impl(), normalizedPath.impl()))
             return true;
     }
 

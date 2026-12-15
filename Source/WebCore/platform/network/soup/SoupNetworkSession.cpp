@@ -182,12 +182,12 @@ void SoupNetworkSession::setHSTSPersistentStorage(const String& directory)
     if (m_sessionID.isEphemeral())
         return;
 
-    if (!FileSystem::makeAllDirectories(directory)) {
+    if (!FileSystem::makeAllDirectories(directory.impl())) {
         RELEASE_LOG_ERROR(Network, "Unable to create the HSTS storage directory \"%s\". Using a memory enforcer instead.", directory);
         return;
     }
 
-    auto storagePath = FileSystem::fileSystemRepresentation(directory);
+    auto storagePath = FileSystem::fileSystemRepresentation(directory.impl());
     auto dbFilename = gBuildFilename(storagePath, "hsts-storage.sqlite");
     GRefPtr<SoupHSTSEnforcer> enforcer = adoptGRef(soup_hsts_enforcer_db_new(dbFilename.utf8()));
     soup_session_remove_feature_by_type(m_soupSession.get(), SOUP_TYPE_HSTS_ENFORCER);
@@ -243,7 +243,7 @@ static inline bool stringIsNumeric(const std::string_view& str)
 // Old versions of WebKit created this cache.
 void SoupNetworkSession::clearOldSoupCache(const String& cacheDirectory)
 {
-    auto cachePath = FileSystem::fileSystemRepresentation(cacheDirectory);
+    auto cachePath = FileSystem::fileSystemRepresentation(cacheDirectory.impl());
     auto cacheFile = gBuildFilename(cachePath, "soup.cache2");
     if (!g_file_test(cacheFile.utf8(), G_FILE_TEST_IS_REGULAR))
         return;

@@ -63,7 +63,7 @@ bool SQLiteFileSystem::ensureDatabaseDirectoryExists(const String& path)
 {
     if (path.isEmpty())
         return false;
-    return FileSystem::makeAllDirectories(path);
+    return FileSystem::makeAllDirectories(path.impl());
 }
 
 bool SQLiteFileSystem::ensureDatabaseFileExists(const String& fileName, bool checkPathOnly)
@@ -72,16 +72,16 @@ bool SQLiteFileSystem::ensureDatabaseFileExists(const String& fileName, bool che
         return false;
 
     if (checkPathOnly) {
-        String dir = FileSystem::parentPath(fileName);
+        String dir = FileSystem::parentPath(fileName.impl());
         return ensureDatabaseDirectoryExists(dir);
     }
 
-    return FileSystem::fileExists(fileName);
+    return FileSystem::fileExists(fileName.impl());
 }
 
 bool SQLiteFileSystem::deleteEmptyDatabaseDirectory(const String& path)
 {
-    return FileSystem::deleteEmptyDirectory(path);
+    return FileSystem::deleteEmptyDirectory(path.impl());
 }
 
 bool SQLiteFileSystem::deleteDatabaseFile(const String& filePath)
@@ -89,8 +89,8 @@ bool SQLiteFileSystem::deleteDatabaseFile(const String& filePath)
     bool fileExists = false;
     for (auto suffix : databaseFileSuffixes) {
         auto path = makeString(filePath, suffix);
-        FileSystem::deleteFile(path);
-        fileExists |= FileSystem::fileExists(path);
+        FileSystem::deleteFile(path.impl());
+        fileExists |= FileSystem::fileExists(path.impl());
     }
 
     return !fileExists;
@@ -102,7 +102,7 @@ void SQLiteFileSystem::setCanSuspendLockedFileAttribute(const String& filePath)
     for (auto suffix : databaseFileSuffixes) {
         auto path = makeString(filePath, suffix);
         char excluded = 0xff;
-        auto result = setxattr(FileSystem::fileSystemRepresentation(path).legacyCStringPointer(), "com.apple.runningboard.can-suspend-locked", &excluded, sizeof(excluded), 0, 0);
+        auto result = setxattr(FileSystem::fileSystemRepresentation(path.impl()).legacyCStringPointer(), "com.apple.runningboard.can-suspend-locked", &excluded, sizeof(excluded), 0, 0);
         if (result < 0 && suffix == ""_s)
             RELEASE_LOG_ERROR(SQLDatabase, "SQLiteFileSystem::setCanSuspendLockedFileAttribute: setxattr failed: %" PUBLIC_LOG_STRING, strerror(errno));
     }
@@ -113,7 +113,7 @@ bool SQLiteFileSystem::moveDatabaseFile(const String& oldFilePath, const String&
 {
     bool allMoved = true;
     for (auto suffix : databaseFileSuffixes)
-        allMoved &= FileSystem::moveFile(makeString(oldFilePath, suffix), makeString(newFilePath, suffix));
+        allMoved &= FileSystem::moveFile(makeString(oldFilePath, suffix).impl(), makeString(newFilePath, suffix).impl());
 
     return allMoved;
 }
@@ -129,7 +129,7 @@ uint64_t SQLiteFileSystem::databaseFileSize(const String& filePath)
 {
     uint64_t totalSize = 0;
     for (auto suffix : databaseFileSuffixes) {
-        if (auto fileSize = FileSystem::fileSize(makeString(filePath, suffix)))
+        if (auto fileSize = FileSystem::fileSize(makeString(filePath, suffix).impl()))
             totalSize += *fileSize;
     }
 
@@ -138,12 +138,12 @@ uint64_t SQLiteFileSystem::databaseFileSize(const String& filePath)
 
 std::optional<WallTime> SQLiteFileSystem::databaseCreationTime(const String& fileName)
 {
-    return FileSystem::fileCreationTime(fileName);
+    return FileSystem::fileCreationTime(fileName.impl());
 }
 
 std::optional<WallTime> SQLiteFileSystem::databaseModificationTime(const String& fileName)
 {
-    return FileSystem::fileModificationTime(fileName);
+    return FileSystem::fileModificationTime(fileName.impl());
 }
     
 String SQLiteFileSystem::computeHashForFileName(StringView fileName)

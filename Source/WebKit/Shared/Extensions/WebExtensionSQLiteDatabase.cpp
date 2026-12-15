@@ -171,7 +171,7 @@ bool WebExtensionSQLiteDatabase::openWithAccessType(AccessType accessType, RefPt
         databasePath = m_url.fileSystemPath();
 
         String directory = m_url.truncatedForUseAsBase().fileSystemPath();
-        if (!FileSystem::makeAllDirectories(directory) || FileSystem::fileType(directory) != FileSystem::FileType::Directory) {
+        if (!FileSystem::makeAllDirectories(directory.impl()) || FileSystem::fileType(directory.impl()) != FileSystem::FileType::Directory) {
             RELEASE_LOG_ERROR(Extensions, "Unable to create parent folder for database at path: %s", m_url.fileSystemPath());
             outError = errorWithSQLiteErrorCode(SQLITE_CANTOPEN);
             return false;
@@ -179,7 +179,7 @@ bool WebExtensionSQLiteDatabase::openWithAccessType(AccessType accessType, RefPt
     }
 
     auto vfsUTF8 = vfs.isEmpty() ? UTF8CString { } : makeUTF8CString(vfs);
-    int result = WebCore::sqliteOpen(FileSystem::fileSystemRepresentation(databasePath), &m_db, flags, vfsUTF8);
+    int result = WebCore::sqliteOpen(FileSystem::fileSystemRepresentation(databasePath.impl()), &m_db, flags, vfsUTF8);
     if (result == SQLITE_OK)
         return true;
 

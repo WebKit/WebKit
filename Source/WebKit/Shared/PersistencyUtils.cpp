@@ -40,7 +40,7 @@ std::unique_ptr<KeyedDecoder> createForFile(const String& path)
 {
     ASSERT(!RunLoop::isMain());
 
-    const auto buffer = FileSystem::readEntireFile(path);
+    const auto buffer = FileSystem::readEntireFile(path.impl());
     if (!buffer)
         return nullptr;
 
@@ -55,7 +55,7 @@ void writeToDisk(std::unique_ptr<KeyedEncoder>&& encoder, String&& path)
     if (!rawData)
         return;
 
-    auto handle = FileSystem::openFile(path, FileSystem::FileOpenMode::Truncate, FileSystem::FileAccessPermission::All, { FileSystem::FileLockMode::Exclusive });
+    auto handle = FileSystem::openFile(path.impl(), FileSystem::FileOpenMode::Truncate, FileSystem::FileAccessPermission::All, { FileSystem::FileLockMode::Exclusive });
     if (!handle)
         return;
 

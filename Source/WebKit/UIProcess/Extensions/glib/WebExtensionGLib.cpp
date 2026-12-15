@@ -104,7 +104,7 @@ std::expected<Ref<API::Data>, RefPtr<API::Error>> WebExtension::resourceDataForP
         return makeUnexpected(nullptr);
     }
 
-    auto rawData = FileSystem::readEntireFile(resourceURL.fileSystemPath());
+    auto rawData = FileSystem::readEntireFile(resourceURL.fileSystemPath().get());
     if (!rawData.has_value()) {
         if (suppressErrors == SuppressNotFoundErrors::No)
             return makeUnexpected(createError(Error::ResourceNotFound, WEB_UI_FORMAT_STRING("Unable to find “%s” in the extension’s resources.", "WKWebExtensionErrorResourceNotFound description with file name", makeUTF8CString(path))));

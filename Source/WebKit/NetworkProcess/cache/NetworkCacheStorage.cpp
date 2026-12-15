@@ -343,21 +343,21 @@ RefPtr<Storage> Storage::open(const String& baseCachePath, Mode mode, size_t cap
     auto cachePath = makeCachePath(baseCachePath);
     bool hasMarkedExcludedFromBackup = false;
     if (cachePath != baseCachePath) {
-        if (!FileSystem::makeAllDirectories(cachePath))
+        if (!FileSystem::makeAllDirectories(cachePath.impl()))
             return nullptr;
 
-        FileSystem::setExcludedFromBackup(cachePath, true);
+        FileSystem::setExcludedFromBackup(cachePath.impl(), true);
         hasMarkedExcludedFromBackup = true;
     }
 
     auto versionedDirectoryPath = makeVersionedDirectoryPath(cachePath);
-    if (!FileSystem::makeAllDirectories(versionedDirectoryPath))
+    if (!FileSystem::makeAllDirectories(versionedDirectoryPath.impl()))
         return nullptr;
 
     if (!hasMarkedExcludedFromBackup)
-        FileSystem::setExcludedFromBackup(versionedDirectoryPath, true);
+        FileSystem::setExcludedFromBackup(versionedDirectoryPath.impl(), true);
 
-    auto salt = FileSystem::readOrMakeSalt(makeSaltFilePath(cachePath));
+    auto salt = FileSystem::readOrMakeSalt(makeSaltFilePath(cachePath).impl());
     if (!salt)
         return nullptr;
 
@@ -476,7 +476,7 @@ uint32_t Storage::volumeBlockSize() const
     ASSERT(!RunLoop::isMain());
 
     if (!m_volumeBlockSize)
-        m_volumeBlockSize = FileSystem::volumeFileBlockSize(m_basePath).value_or(4 * KB);
+        m_volumeBlockSize = FileSystem::volumeFileBlockSize(m_basePath.impl()).value_or(4 * KB);
 
     return *m_volumeBlockSize;
 }
@@ -886,7 +886,7 @@ void Storage::deleteFiles(const Key& key)
 {
     ASSERT(!RunLoop::isMain());
 
-    FileSystem::deleteFile(recordPathForKey(key));
+    FileSystem::deleteFile(recordPathForKey(key).impl());
     m_blobStorage.remove(blobPathForKey(key));
 }
 
@@ -922,7 +922,7 @@ void Storage::dispatchReadOperation(std::unique_ptr<ReadOperation> readOperation
     }
 
     ioQueue().dispatch([this, protectedThis = Ref { *this }, identifier, recordPath = crossThreadCopy(WTF::move(recordPath)), blobPath = crossThreadCopy(WTF::move(blobPath))]() mutable {
-        readRecordFromData(identifier, MonotonicTime::now(), FileSystem::readEntireFile(recordPath));
+        readRecordFromData(identifier, MonotonicTime::now(), FileSystem::readEntireFile(recordPath.impl()));
         readBlobIfNecessary(identifier, blobPath);
     });
 }
@@ -1075,7 +1075,7 @@ void Storage::dispatchWriteOperation(std::unique_ptr<WriteOperation> writeOperat
     backgroundIOQueue().dispatch([this, protectedThis = Ref { *this }, identifier, record = crossThreadCopy(WTF::move(record)), storeBlobInMemoryCache = writeOperation.storeBlobInMemoryCache()]() mutable {
         auto recordDirectoryPath = recordDirectoryPathForKey(record.key);
         auto recordPath = recordPathForKey(record.key);
-        FileSystem::makeAllDirectories(recordDirectoryPath);
+        FileSystem::makeAllDirectories(recordDirectoryPath.impl());
 
         addWriteOperationActivity(identifier);
 
@@ -1084,7 +1084,7 @@ void Storage::dispatchWriteOperation(std::unique_ptr<WriteOperation> writeOperat
         auto recordData = encodeRecord(record, blob);
         auto recordSize = recordData.size();
 
-        if (!FileSystem::overwriteEntireFile(recordPath, recordData.span()))
+        if (!FileSystem::overwriteEntireFile(recordPath.impl(), recordData.span()))
             RELEASE_LOG_ERROR(NetworkCacheStorage, "Failed to write %zu bytes of network cache record data to %" PUBLIC_LOG_STRING, recordSize, recordPath);
 
         RunLoop::mainSingleton().dispatch([this, protectedThis = Ref { *this }, identifier, recordSize]() mutable {
@@ -1182,11 +1182,11 @@ void Storage::traverseInternal(const String& partitionName, const String& type, 
             if (isBlob)
                 return;
 
-            auto recordPath = FileSystem::pathByAppendingComponent(recordDirectoryPath, fileName);
+            String recordPath = FileSystem::pathByAppendingComponent(recordDirectoryPath, fileName);
 
             if (flags & TraverseFlag::LastAccessedRecordPerPartition) {
                 ASSERT(!flags.containsAny({ TraverseFlag::ComputeWorth, TraverseFlag::ShareCount }));
-                auto mtime = FileSystem::fileModificationTime(recordPath);
+                auto mtime = FileSystem::fileModificationTime(recordPath.impl());
                 auto addResult = traverseOperation->ensurePartitionMap().ensure(recordDirectoryPath, [&] {
                     return TraverseOperation::PartitionEntry { recordPath, mtime.value_or(WallTime { }) };
                 });
@@ -1313,13 +1313,13 @@ void Storage::clear(String&& type, WallTime modifiedSinceTime, CompletionHandler
     ioQueue().dispatch([this, protectedThis = Ref { *this }, modifiedSinceTime, completionHandler = WTF::move(completionHandler), type = WTF::move(type).isolatedCopy()] () mutable {
         auto recordsPath = this->recordsPathIsolatedCopy();
         traverseRecordsFiles(recordsPath, type, [modifiedSinceTime](const String& fileName, const String& hashString, const String& type, bool isBlob, const String& recordDirectoryPath) {
-            auto filePath = FileSystem::pathByAppendingComponent(recordDirectoryPath, fileName);
+            String filePath = FileSystem::pathByAppendingComponent(recordDirectoryPath, fileName);
             if (modifiedSinceTime > -WallTime::infinity()) {
                 auto times = fileTimes(filePath);
                 if (times.modification < modifiedSinceTime)
                     return;
             }
-            FileSystem::deleteFile(filePath);
+            FileSystem::deleteFile(filePath.impl());
         });
 
         deleteEmptyRecordsDirectories(recordsPath);
@@ -1393,7 +1393,7 @@ void Storage::shrink()
             if (isBlob)
                 return;
 
-            auto recordPath = FileSystem::pathByAppendingComponent(recordDirectoryPath, fileName);
+            String recordPath = FileSystem::pathByAppendingComponent(recordDirectoryPath, fileName);
             auto blobPath = blobPathForRecordPath(recordPath);
 
             auto times = fileTimes(recordPath);
@@ -1405,7 +1405,7 @@ void Storage::shrink()
             LOG(NetworkCacheStorage, "Deletion probability=%f bodyLinkCount=%d shouldDelete=%d", probability, bodyShareCount, shouldDelete);
 
             if (shouldDelete) {
-                FileSystem::deleteFile(recordPath);
+                FileSystem::deleteFile(recordPath.impl());
                 m_blobStorage.remove(blobPath);
             }
         });

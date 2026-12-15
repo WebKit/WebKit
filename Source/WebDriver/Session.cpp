@@ -2289,7 +2289,7 @@ void Session::setInputFileUploadFiles(const String& elementID, const String& tex
 
     auto filenames = JSON::Array::create();
     for (const auto& file : files) {
-        if (!FileSystem::fileExists(file)) {
+        if (!FileSystem::fileExists(file.impl())) {
             completionHandler(CommandResult::fail(CommandResult::ErrorCode::InvalidArgument));
             return;
         }

@@ -162,9 +162,9 @@ void SearchPopupMenuDB::deleteAllDatabaseFiles()
 {
     closeDatabase();
 
-    FileSystem::deleteFile(m_databaseFilename);
-    FileSystem::deleteFile(makeString(m_databaseFilename, "-shm"_s));
-    FileSystem::deleteFile(makeString(m_databaseFilename, "-wal"_s));
+    FileSystem::deleteFile(m_databaseFilename.impl());
+    FileSystem::deleteFile(makeString(m_databaseFilename, "-shm"_s).impl());
+    FileSystem::deleteFile(makeString(m_databaseFilename, "-wal"_s).impl());
 }
 
 bool SearchPopupMenuDB::openDatabase()
@@ -188,7 +188,7 @@ bool SearchPopupMenuDB::openDatabase()
     }
 
     if (!existsDatabaseFile) {
-        if (!FileSystem::makeAllDirectories(FileSystem::parentPath(m_databaseFilename)))
+        if (!FileSystem::makeAllDirectories(FileSystem::parentPath(m_databaseFilename.impl())))
             LOG_ERROR("Failed to create the search autosave database path %s", m_databaseFilename);
 
         m_database.open(m_databaseFilename);

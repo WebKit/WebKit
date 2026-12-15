@@ -34,7 +34,7 @@ namespace WebCore {
 
 RefPtr<SharedBuffer> loadPlatformResource(StringView name, StringView extension)
 {
-    auto data = FileSystem::readEntireFile(webKitBundlePath(name, extension, "icons"_s));
+    auto data = FileSystem::readEntireFile(webKitBundlePath(name, extension, "icons"_s).impl());
     if (!data)
         return nullptr;
     return SharedBuffer::create(WTF::move(*data));

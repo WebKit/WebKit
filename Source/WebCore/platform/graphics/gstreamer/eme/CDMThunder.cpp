@@ -305,7 +305,7 @@ void CDMInstanceThunder::setServerCertificate(Ref<SharedBuffer>&& certificate,  
 
 void CDMInstanceThunder::setStorageDirectory(const String& storageDirectory)
 {
-    FileSystem::makeAllDirectories(storageDirectory);
+    FileSystem::makeAllDirectories(storageDirectory.impl());
 }
 
 CDMInstanceSessionThunder::CDMInstanceSessionThunder(CDMInstanceThunder& instance)

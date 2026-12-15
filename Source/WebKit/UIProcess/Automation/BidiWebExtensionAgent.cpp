@@ -109,14 +109,14 @@ void BidiWebExtensionAgent::install(Ref<JSON::Object>&& extensionData, CommandCa
     String base64Resource;
     switch (*type) {
     case ExtensionDataType::Path: {
-        ASYNC_FAIL_WITH_PREDEFINED_ERROR_AND_DETAILS_IF(resource.isEmpty() || !FileSystem::fileExists(resource), InternalError, "Extension path does not exist."_s);
-        ASYNC_FAIL_WITH_PREDEFINED_ERROR_AND_DETAILS_IF(FileSystem::fileTypeFollowingSymlinks(resource) != FileSystem::FileType::Directory, InvalidWebExtension, "Extension path is not a directory."_s);
+        ASYNC_FAIL_WITH_PREDEFINED_ERROR_AND_DETAILS_IF(resource.isEmpty() || !FileSystem::fileExists(resource.impl()), InternalError, "Extension path does not exist."_s);
+        ASYNC_FAIL_WITH_PREDEFINED_ERROR_AND_DETAILS_IF(FileSystem::fileTypeFollowingSymlinks(resource.impl()) != FileSystem::FileType::Directory, InvalidWebExtension, "Extension path is not a directory."_s);
 
-        auto temporaryArchivePath = FileSystem::createTemporaryZipArchive(resource);
-        ASYNC_FAIL_WITH_PREDEFINED_ERROR_AND_DETAILS_IF(temporaryArchivePath.isEmpty(), InternalError, "Failed to archive extension directory."_s);
+        auto temporaryArchivePath = FileSystem::createTemporaryZipArchive(resource.impl());
+        ASYNC_FAIL_WITH_PREDEFINED_ERROR_AND_DETAILS_IF(isEmpty(temporaryArchivePath), InternalError, "Failed to archive extension directory."_s);
 
-        const auto archiveData = FileSystem::readEntireFile(temporaryArchivePath);
-        FileSystem::deleteFile(temporaryArchivePath);
+        const auto archiveData = FileSystem::readEntireFile(temporaryArchivePath.get());
+        FileSystem::deleteFile(temporaryArchivePath.get());
         ASYNC_FAIL_WITH_PREDEFINED_ERROR_AND_DETAILS_IF(!archiveData, InternalError, "Failed to read archived extension directory."_s);
         ASYNC_FAIL_WITH_PREDEFINED_ERROR_AND_DETAILS_IF(archiveData->isEmpty(), InvalidWebExtension, "Archived extension directory is empty."_s);
 
@@ -124,10 +124,10 @@ void BidiWebExtensionAgent::install(Ref<JSON::Object>&& extensionData, CommandCa
         break;
     }
     case ExtensionDataType::ArchivePath: {
-        ASYNC_FAIL_WITH_PREDEFINED_ERROR_AND_DETAILS_IF(resource.isEmpty() || !FileSystem::fileExists(resource), InternalError, "Extension archive path does not exist."_s);
-        ASYNC_FAIL_WITH_PREDEFINED_ERROR_AND_DETAILS_IF(FileSystem::fileTypeFollowingSymlinks(resource) == FileSystem::FileType::Directory, InvalidWebExtension, "Extension archive path is a directory."_s);
+        ASYNC_FAIL_WITH_PREDEFINED_ERROR_AND_DETAILS_IF(resource.isEmpty() || !FileSystem::fileExists(resource.impl()), InternalError, "Extension archive path does not exist."_s);
+        ASYNC_FAIL_WITH_PREDEFINED_ERROR_AND_DETAILS_IF(FileSystem::fileTypeFollowingSymlinks(resource.impl()) == FileSystem::FileType::Directory, InvalidWebExtension, "Extension archive path is a directory."_s);
 
-        const auto archiveData = FileSystem::readEntireFile(resource);
+        const auto archiveData = FileSystem::readEntireFile(resource.impl());
         ASYNC_FAIL_WITH_PREDEFINED_ERROR_AND_DETAILS_IF(!archiveData, InternalError, "Failed to read extension archive."_s);
         ASYNC_FAIL_WITH_PREDEFINED_ERROR_AND_DETAILS_IF(archiveData->isEmpty(), InvalidWebExtension, "Extension archive is empty."_s);
 

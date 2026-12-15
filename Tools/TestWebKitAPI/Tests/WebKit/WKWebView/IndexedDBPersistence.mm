@@ -77,7 +77,7 @@ static RetainPtr<NSString> selectedFilePath;
     auto [path, handle] = FileSystem::openTemporaryFile("IndexedDBPersistence"_s);
     handle.write(byteCast<uint8_t>(TestFileData.span()));
     handle = { };
-    selectedFilePath = path.createNSString();
+    selectedFilePath = createNSString(path);
     completionHandler(@[ [NSURL fileURLWithPath:selectedFilePath.get()] ]);
 }
 

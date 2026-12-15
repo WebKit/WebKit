@@ -255,7 +255,7 @@ auto SandboxExtension::createHandleForTemporaryFile(StringView prefix, Type type
     if (pathString.isNull())
         return std::nullopt;
     
-    handle.m_sandboxExtension = SandboxExtensionImpl::create(FileSystem::fileSystemRepresentation(pathString), type);
+    handle.m_sandboxExtension = SandboxExtensionImpl::create(FileSystem::fileSystemRepresentation(pathString.impl()), type);
 
     if (!handle.m_sandboxExtension) {
         SAFE_WTFLOGALWAYS("Could not create a sandbox extension for temporary file '%s'", pathString);

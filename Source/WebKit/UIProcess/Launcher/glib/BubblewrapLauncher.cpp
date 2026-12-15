@@ -189,7 +189,7 @@ enum class BindFlags {
 
 static void bindSymlinksRealPath(Vector<UTF8CString>& args, const String& path, const ASCIILiteral bindOption = "--ro-bind"_s)
 {
-    auto realPath = FileSystem::realPath(path);
+    String realPath = FileSystem::realPath(path.impl());
     if (path != realPath) {
         auto rpath = makeUTF8CString(realPath);
         args.appendList<UTF8CString>({ bindOption, rpath, rpath });
@@ -491,7 +491,7 @@ static void bindV4l(Vector<UTF8CString>& args)
         "--dev-bind-try"_s, "/dev/v4l"_s, "/dev/v4l"_s,
     });
 
-    for (StringView fileName : FileSystem::listDirectory("/dev"_s)) {
+    for (StringView fileName : FileSystem::listDirectory("/dev"_si)) {
         bool isV4LNode = [&] () {
             static constexpr std::array<ASCIILiteral, 3> nodeNames = { "video"_s, "media"_s, "v4l-subdev"_s };
             for (const auto& nodeName : nodeNames) {

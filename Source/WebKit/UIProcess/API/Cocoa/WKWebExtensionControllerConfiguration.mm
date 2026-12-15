@@ -113,7 +113,7 @@ WK_OBJECT_DEALLOC_IMPL_ON_MAIN_THREAD(WKWebExtensionControllerConfiguration, Web
         API::Object::constructInWrapper<WebKit::WebExtensionControllerConfiguration>(self, TemporaryTag::Temporary, temporaryDirectory);
 
         // Remake the directories if needed, since they might have been cleaned up since this was last used.
-        FileSystem::makeAllDirectories(temporaryDirectory);
+        FileSystem::makeAllDirectories(StringImpl::create(temporaryDirectory).get());
 
         self.webViewConfiguration = [coder decodeObjectOfClass:WKWebViewConfiguration.class forKey:webViewConfigurationCodingKey];
         self.defaultWebsiteDataStore = [coder decodeObjectOfClass:WKWebsiteDataStore.class forKey:defaultWebsiteDataStoreCodingKey];

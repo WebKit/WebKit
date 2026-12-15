@@ -67,7 +67,7 @@ std::expected<Vector<String>, ArchiveError> Archive::saveResourcesToDisk(const S
     auto cleanup = makeScopeExit([&] {
         if (hasError) {
             for (auto filePath : filePaths)
-                FileSystem::deleteFile(filePath);
+                FileSystem::deleteFile(filePath.impl());
         }
     });
 

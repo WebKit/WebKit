@@ -37,13 +37,13 @@ WebProcessExtensionManager& WebProcessExtensionManager::singleton()
 
 void WebProcessExtensionManager::scanModules(const String& webProcessExtensionsDirectory, Vector<String>& modules)
 {
-    auto moduleNames = FileSystem::listDirectory(webProcessExtensionsDirectory);
+    auto moduleNames = FileSystem::listDirectory(webProcessExtensionsDirectory.impl());
     for (auto& moduleName : moduleNames) {
-        if (!moduleName.endsWith(".so"_s))
+        if (!endsWith(moduleName, ".so"_s))
             continue;
 
-        auto modulePath = FileSystem::pathByAppendingComponent(webProcessExtensionsDirectory, moduleName);
-        if (FileSystem::fileExists(modulePath))
+        String modulePath = FileSystem::pathByAppendingComponent(webProcessExtensionsDirectory, moduleName);
+        if (FileSystem::fileExists(modulePath.impl()))
             modules.append(modulePath);
     }
 }

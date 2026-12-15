@@ -89,8 +89,8 @@ static void releaseWorkQueueForPath(const WTF::String& path)
 
 static WTF::String resolvedStorePath(const WTF::String& storePath)
 {
-    makeAllDirectories(storePath);
-    return realPath(storePath);
+    makeAllDirectories(storePath.impl());
+    return realPath(storePath.impl());
 }
 
 ContentRuleListStore& ContentRuleListStore::defaultStoreSingleton()
@@ -125,7 +125,7 @@ static constexpr auto constructedPathPrefix { "ContentRuleList-"_s };
 static WTF::String constructedPath(const WTF::String& base, const WTF::String& identifier)
 {
     RELEASE_ASSERT(!base.isEmpty());
-    return pathByAppendingComponent(base, makeString(constructedPathPrefix, encodeForFileName(identifier)));
+    return pathByAppendingComponent(base, makeString(constructedPathPrefix, encodeForFileName(identifier.impl())));
 }
 
 // The size and offset of the densely packed bytes in the file, not sizeof and offsetof, which would
@@ -284,7 +284,7 @@ static bool validateContentRuleListActionsMatchingEverything(const WTF::String& 
 
 static std::optional<MappedData> openAndMapContentRuleList(const WTF::String& path)
 {
-    if (!FileSystem::makeSafeToUseMemoryMapForPath(path))
+    if (!FileSystem::makeSafeToUseMemoryMapForPath(path.impl()))
         return std::nullopt;
     auto fileData = mapFile(path);
     if (fileData.isNull())
@@ -426,7 +426,7 @@ static std::expected<MappedData, std::error_code> compiledToFile(WTF::String&& j
         bool m_hadFileError { false };
     };
 
-    auto [temporaryFilePath, temporaryFileHandle] = openTemporaryFile("ContentRuleList"_s, { }, parentPath(finalFilePath));
+    auto [temporaryFilePath, temporaryFileHandle] = openTemporaryFile("ContentRuleList"_s, { }, parentPath(finalFilePath.impl()));
     if (!temporaryFileHandle) {
         RELEASE_LOG_ERROR(ContentRuleLists, "Content Rule List compiling failed: Opening temporary file failed.");
         return makeUnexpected(ContentRuleListStore::Error::CompileFailed);
@@ -456,14 +456,14 @@ static std::expected<MappedData, std::error_code> compiledToFile(WTF::String&& j
 
     // Try and delete any files at the destination instead of overwriting them
     // in case there is already a file there and it is mmapped.
-    deleteFile(finalFilePath);
+    deleteFile(finalFilePath.impl());
 
-    if (!moveFile(temporaryFilePath, finalFilePath)) {
+    if (!moveFile(temporaryFilePath, finalFilePath.impl())) {
         RELEASE_LOG_ERROR(ContentRuleLists, "Content Rule List compiling failed: Moving file failed.");
         return makeUnexpected(ContentRuleListStore::Error::CompileFailed);
     }
 
-    if (!FileSystem::makeSafeToUseMemoryMapForPath(finalFilePath)) {
+    if (!FileSystem::makeSafeToUseMemoryMapForPath(finalFilePath.impl())) {
         RELEASE_LOG_ERROR(ContentRuleLists, "Content Rule List compiling failed: makeSafeToUseMemoryMapForPath failed.");
         return makeUnexpected(ContentRuleListStore::Error::CompileFailed);
     }
@@ -606,9 +606,9 @@ void ContentRuleListStore::getAvailableContentRuleListIdentifiers(CompletionHand
 
     m_workQueue->dispatch([protectedThis = Ref { *this }, storePath = m_storePath.isolatedCopy(), completionHandler = WTF::move(completionHandler)]() mutable {
         Vector<WTF::String> identifiers;
-        for (auto& fileName : listDirectory(storePath)) {
-            if (fileName.startsWith(constructedPathPrefix))
-                identifiers.append(decodeFromFilename(fileName.substring(constructedPathPrefix.length())));
+        for (auto& fileName : listDirectory(storePath.impl())) {
+            if (startsWith(fileName, constructedPathPrefix))
+                identifiers.append(decodeFromFilename(substring(fileName, constructedPathPrefix.length()).get()));
         }
 
         RunLoop::mainSingleton().dispatch([protectedThis = WTF::move(protectedThis), completionHandler = WTF::move(completionHandler), identifiers = WTF::move(identifiers)]() mutable {
@@ -683,7 +683,7 @@ void ContentRuleListStore::removeContentRuleListFile(WTF::String&& filePath, Com
             });
         };
 
-        if (!deleteFile(filePath))
+        if (!deleteFile(filePath.impl()))
             return complete(Error::RemoveFailed);
         complete({ });
     });
@@ -691,13 +691,13 @@ void ContentRuleListStore::removeContentRuleListFile(WTF::String&& filePath, Com
 
 void ContentRuleListStore::synchronousRemoveAllContentRuleLists()
 {
-    for (const auto& fileName : listDirectory(m_storePath))
+    for (const auto& fileName : listDirectory(m_storePath.impl()))
         deleteFile(FileSystem::pathByAppendingComponent(m_storePath, fileName));
 }
 
 void ContentRuleListStore::invalidateContentRuleListVersion(const WTF::String& identifier)
 {
-    auto fileHandle = openFile(constructedPath(m_storePath, identifier), FileOpenMode::ReadWrite);
+    auto fileHandle = openFile(constructedPath(m_storePath, identifier).impl(), FileOpenMode::ReadWrite);
     if (!fileHandle)
         return;
 
@@ -718,7 +718,7 @@ void ContentRuleListStore::invalidateContentRuleListVersion(const WTF::String& i
 
 void ContentRuleListStore::corruptContentRuleListHeader(const WTF::String& identifier, bool usingCurrentVersion)
 {
-    auto fileHandle = openFile(constructedPath(m_storePath, identifier), FileOpenMode::ReadWrite);
+    auto fileHandle = openFile(constructedPath(m_storePath, identifier).impl(), FileOpenMode::ReadWrite);
     if (!fileHandle)
         return;
 
@@ -735,7 +735,7 @@ void ContentRuleListStore::corruptContentRuleListHeader(const WTF::String& ident
 void ContentRuleListStore::corruptContentRuleListActionsMatchingEverything(const WTF::String& identifier)
 {
     auto path = constructedPath(m_storePath, identifier);
-    if (!FileSystem::makeSafeToUseMemoryMapForPath(path))
+    if (!FileSystem::makeSafeToUseMemoryMapForPath(path.impl()))
         return;
     auto fileData = mapFile(path);
     if (fileData.isNull())
@@ -744,7 +744,7 @@ void ContentRuleListStore::corruptContentRuleListActionsMatchingEverything(const
     if (!metaData)
         return;
 
-    auto fileHandle = openFile(constructedPath(m_storePath, identifier), FileOpenMode::ReadWrite);
+    auto fileHandle = openFile(constructedPath(m_storePath, identifier).impl(), FileOpenMode::ReadWrite);
     if (!fileHandle)
         return;
 
@@ -764,7 +764,7 @@ void ContentRuleListStore::corruptContentRuleListActionsMatchingEverything(const
 
 void ContentRuleListStore::invalidateContentRuleListHeader(const WTF::String& identifier)
 {
-    auto fileHandle = openFile(constructedPath(m_storePath, identifier), FileOpenMode::ReadWrite);
+    auto fileHandle = openFile(constructedPath(m_storePath, identifier).impl(), FileOpenMode::ReadWrite);
     if (!fileHandle)
         return;
 

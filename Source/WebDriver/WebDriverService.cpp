@@ -243,7 +243,7 @@ int WebDriverService::run(int argc, char** argv)
     WTF::initializeMainThread();
 
     auto hostStr = host && !host->isNull() ? makeUTF8CString(*host) : "local"_s;
-    auto programName = FileSystem::lastComponentOfPathIgnoringTrailingSlash(String::fromLatin1(argv[0]));
+    String programName = FileSystem::lastComponentOfPathIgnoringTrailingSlash(String::fromLatin1(argv[0]).impl());
     if (programName.isEmpty())
         programName = "WebDriver"_s;
     auto programNameStr = makeUTF8CString(programName);

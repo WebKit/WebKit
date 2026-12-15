@@ -64,7 +64,7 @@ BackgroundFetchStoreManager::BackgroundFetchStoreManager(const String& path, Ref
     , m_quotaCheckFunction(WTF::move(quotaCheckFunction))
 {
     m_ioQueue->dispatch([directoryPath = m_path.isolatedCopy()]() mutable {
-        FileSystem::makeAllDirectories(directoryPath);
+        FileSystem::makeAllDirectories(directoryPath.impl());
     });
 }
 
@@ -81,12 +81,12 @@ void BackgroundFetchStoreManager::initializeFetches(InitializeCallback&& callbac
 
     m_ioQueue->dispatch([queue = Ref { m_taskQueue }, directoryPath = m_path.isolatedCopy(), callback = WTF::move(callback)]() mutable {
         Vector<std::pair<RefPtr<WebCore::SharedBuffer>, String>> fetches;
-        for (auto& fileName : FileSystem::listDirectory(directoryPath)) {
-            if (!fileName.endsWith(fetchSuffix))
+        for (auto& fileName : FileSystem::listDirectory(directoryPath.impl())) {
+            if (!endsWith(fileName, fetchSuffix))
                 continue;
 
-            auto fetchPath = FileSystem::pathByAppendingComponent(directoryPath, fileName);
-            auto fileSize = FileSystem::fileSize(fetchPath);
+            String fetchPath = FileSystem::pathByAppendingComponent(directoryPath, fileName);
+            auto fileSize = FileSystem::fileSize(fetchPath.impl());
             if (!fileSize)
                 continue;
 
@@ -112,8 +112,8 @@ void BackgroundFetchStoreManager::clearFetch(const String& identifier, Completio
 
     auto filePath = FileSystem::pathByAppendingComponents(m_path, std::initializer_list<StringView>({ identifier }));
     m_ioQueue->dispatch([queue = Ref { m_taskQueue }, directoryPath = m_path.isolatedCopy(), identifier = identifier.isolatedCopy(), callback = WTF::move(callback)]() mutable {
-        for (auto& fileName : FileSystem::listDirectory(directoryPath)) {
-            if (fileName.startsWith(identifier))
+        for (auto& fileName : FileSystem::listDirectory(directoryPath.impl())) {
+            if (startsWith(fileName, identifier))
                 FileSystem::deleteFile(FileSystem::pathByAppendingComponent(directoryPath, fileName));
         }
         queue->dispatch(WTF::move(callback));
@@ -136,13 +136,13 @@ void BackgroundFetchStoreManager::clearAllFetches(const Vector<String>& identifi
     });
     m_ioQueue->dispatch([queue = Ref { m_taskQueue }, filePaths = crossThreadCopy(WTF::move(filePaths)), callback = WTF::move(callback)]() mutable {
         for (auto& filePath : borrow(filePaths)) {
-            FileSystem::deleteFile(filePath);
+            FileSystem::deleteFile(filePath.impl());
 
             size_t index = 0;
             String bodyPath;
             do {
                 bodyPath = makeString(filePath, '-', index++);
-            } while (FileSystem::deleteFile(bodyPath));
+            } while (FileSystem::deleteFile(bodyPath.impl()));
         }
         queue->dispatch(WTF::move(callback));
     });
@@ -183,13 +183,13 @@ void BackgroundFetchStoreManager::storeFetchAfterQuotaCheck(const String& identi
         return;
     }
 
-    auto filePath = FileSystem::pathByAppendingComponents(m_path, std::initializer_list<StringView>({ identifier }));
+    String filePath = FileSystem::pathByAppendingComponents(m_path, std::initializer_list<StringView>({ identifier }));
     m_ioQueue->dispatch([queue = Ref { m_taskQueue }, filePath = WTF::move(filePath).isolatedCopy(), responseBodyIndexToClear, data = WTF::move(data), callback = WTF::move(callback)]() mutable {
         // FIXME: Cover the case of partial write.
-        auto writtenSize = FileSystem::overwriteEntireFile(filePath, borrow(data)->span());
+        auto writtenSize = FileSystem::overwriteEntireFile(filePath.impl(), borrow(data)->span());
         auto result = writtenSize == data.size() ? StoreResult::OK : StoreResult::InternalError;
         if (result == StoreResult::OK && responseBodyIndexToClear)
-            FileSystem::deleteFile(makeString(filePath, '-', *responseBodyIndexToClear));
+            FileSystem::deleteFile(makeString(filePath, '-', *responseBodyIndexToClear).impl());
         RELEASE_LOG_ERROR_IF(result == StoreResult::InternalError, ServiceWorker, "BackgroundFetchStoreManager::storeFetch failed writing");
         queue->dispatch([result, callback = WTF::move(callback)]() mutable {
             callback(result);
@@ -220,10 +220,10 @@ void BackgroundFetchStoreManager::storeFetchResponseBodyChunk(const String& iden
         return;
     }
 
-    auto filePath = FileSystem::pathByAppendingComponent(m_path, createFetchResponseBodyFile(identifier, index));
+    String filePath = FileSystem::pathByAppendingComponent(m_path, createFetchResponseBodyFile(identifier, index));
     m_ioQueue->dispatch([queue = Ref { m_taskQueue }, filePath = WTF::move(filePath).isolatedCopy(), data = Ref { data }, callback = WTF::move(callback)]() mutable {
         auto result = StoreResult::InternalError;
-        if (auto handle = FileSystem::openFile(filePath, FileSystem::FileOpenMode::ReadWrite); handle) {
+        if (auto handle = FileSystem::openFile(filePath.impl(), FileSystem::FileOpenMode::ReadWrite); handle) {
             // FIXME: Cover the case of partial write.
             auto writtenSize = handle.write(data->span());
             if (writtenSize == data->size())
@@ -253,10 +253,10 @@ void BackgroundFetchStoreManager::retrieveResponseBody(const String& identifier,
         return;
     }
 
-    auto filePath = FileSystem::pathByAppendingComponent(m_path, createFetchResponseBodyFile(identifier, index));
+    String filePath = FileSystem::pathByAppendingComponent(m_path, createFetchResponseBodyFile(identifier, index));
     m_ioQueue->dispatch([queue = Ref { m_taskQueue }, filePath = WTF::move(filePath).isolatedCopy(), callback = WTF::move(callback)]() mutable {
         RefPtr<SharedBuffer> buffer;
-        auto fileSize = FileSystem::fileSize(filePath);
+        auto fileSize = FileSystem::fileSize(filePath.impl());
         if (fileSize)
             buffer = SharedBuffer::createWithContentsOfFile(filePath, FileSystem::MappedFileMode::Private, shouldUseFileMapping(*fileSize) ? SharedBuffer::MayUseFileMapping::Yes : SharedBuffer::MayUseFileMapping::No);
 

@@ -2558,7 +2558,7 @@ void WebAutomationSession::willClosePage(const WebPageProxy& page)
 
 static bool fileCanBeAcceptedForUpload(const String& filename, const HashSet<String>& allowedMIMETypes, const HashSet<String>& allowedFileExtensions)
 {
-    if (!FileSystem::fileExists(filename))
+    if (!FileSystem::fileExists(filename.impl()))
         return false;
 
     if (allowedMIMETypes.isEmpty() && allowedFileExtensions.isEmpty())
@@ -3075,9 +3075,9 @@ void WebAutomationSession::setFilesForInputFileUpload(const Inspector::Protocol:
     for (size_t i = 0; i < filenames->length(); ++i) {
         auto filename = filenames->get(i)->asString();
         ASYNC_FAIL_WITH_PREDEFINED_ERROR_AND_DETAILS_IF(!filename, InternalError, "The parameter 'filenames' contains a non-string value."_s);
-        ASYNC_FAIL_WITH_PREDEFINED_ERROR_AND_DETAILS_IF(!FileSystem::fileExists(filename), InvalidParameter, "The parameter 'filenames' contains a file that doesn't exist."_s);
+        ASYNC_FAIL_WITH_PREDEFINED_ERROR_AND_DETAILS_IF(!FileSystem::fileExists(filename.impl()), InvalidParameter, "The parameter 'filenames' contains a file that doesn't exist."_s);
 
-        newFileList.append(FileSystem::realPath(filename));
+        newFileList.append(FileSystem::realPath(filename.impl()));
     }
 
     Ref process = page->processContainingFrame(frameID);
@@ -3122,11 +3122,11 @@ void WebAutomationSession::setFilesForBidi(const String& pageHandle, const Strin
         // https://w3c.github.io/webdriver-bidi/#command-input-setFiles
         Vector<String> resolvedPaths(ReserveCapacityTag { }, paths.size());
         for (auto& path : borrow(paths)) {
-            if (!FileSystem::fileExists(path)) {
+            if (!FileSystem::fileExists(path.impl())) {
                 callback(AUTOMATION_COMMAND_ERROR_WITH_NAME_AND_MESSAGE(NotImplemented, "'files' contains a file that doesn't exist"_s));
                 return;
             }
-            resolvedPaths.append(FileSystem::realPath(path));
+            resolvedPaths.append(FileSystem::realPath(path.impl()));
         }
 
         RefPtr page = weakPage;

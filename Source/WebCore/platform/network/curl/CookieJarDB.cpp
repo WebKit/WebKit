@@ -140,7 +140,7 @@ std::expected<void, CookieJarDB::DatabaseError> CookieJarDB::tryOpenDatabase()
     if (!isOnMemory())
         existsDatabaseFile = SQLiteFileSystem::ensureDatabaseFileExists(m_databasePath, false);
 
-    if (!existsDatabaseFile && !isOnMemory() && !FileSystem::makeAllDirectories(FileSystem::parentPath(m_databasePath))) {
+    if (!existsDatabaseFile && !isOnMemory() && !FileSystem::makeAllDirectories(FileSystem::parentPath(m_databasePath.impl()))) {
         LOG_ERROR("Unable to create the Cookie Database path %s", m_databasePath);
         return makeUnexpected(DatabaseError::Unavailable);
     }
@@ -273,12 +273,12 @@ void CookieJarDB::flagDatabaseCorruption()
     if (isOnMemory())
         return;
 
-    auto handle = FileSystem::openFile(getCorruptionMarkerPath(), FileSystem::FileOpenMode::Truncate);
+    auto handle = FileSystem::openFile(getCorruptionMarkerPath().impl(), FileSystem::FileOpenMode::Truncate);
 }
 
 bool CookieJarDB::checkDatabaseCorruptionAndRemoveIfNeeded()
 {
-    if (!isOnMemory() && FileSystem::fileExists(getCorruptionMarkerPath())) {
+    if (!isOnMemory() && FileSystem::fileExists(getCorruptionMarkerPath().impl())) {
         LOG_ERROR("Detected cookie database corruption, attempting to recreate the database");
         deleteAllDatabaseFiles();
         return true;
@@ -341,10 +341,10 @@ void CookieJarDB::deleteAllDatabaseFiles()
     if (isOnMemory())
         return;
 
-    FileSystem::deleteFile(m_databasePath);
-    FileSystem::deleteFile(getCorruptionMarkerPath());
-    FileSystem::deleteFile(makeString(m_databasePath, "-shm"_s));
-    FileSystem::deleteFile(makeString(m_databasePath, "-wal"_s));
+    FileSystem::deleteFile(m_databasePath.impl());
+    FileSystem::deleteFile(getCorruptionMarkerPath().impl());
+    FileSystem::deleteFile(makeString(m_databasePath, "-shm"_s).impl());
+    FileSystem::deleteFile(makeString(m_databasePath, "-wal"_s).impl());
 }
 
 bool CookieJarDB::isEnabled() const

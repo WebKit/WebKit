@@ -490,7 +490,7 @@ void WebFullScreenManagerProxy::prepareQuickLookImageURL(CompletionHandler<void(
         fileHandle = { };
 
         RunLoop::mainSingleton().dispatch([filePath, completionHandler = WTF::move(completionHandler)]() mutable {
-            completionHandler(URL::fileURLWithFileSystemPath(filePath));
+            completionHandler(URL::fileURLWithFileSystemPath(filePath.get()));
         });
     });
 }

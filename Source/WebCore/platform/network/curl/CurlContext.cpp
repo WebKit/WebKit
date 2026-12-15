@@ -172,7 +172,7 @@ CurlStreamScheduler& CurlContext::streamScheduler()
 void CurlContext::clearAlternativeServicesStorageFile()
 {
     if (!m_alternativeServicesStorageFile.isEmpty())
-        FileSystem::deleteFile(m_alternativeServicesStorageFile);
+        FileSystem::deleteFile(m_alternativeServicesStorageFile.impl());
 }
 
 // CurlShareHandle --------------------------------------------

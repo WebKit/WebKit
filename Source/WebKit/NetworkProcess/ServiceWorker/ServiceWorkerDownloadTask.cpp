@@ -151,14 +151,14 @@ void ServiceWorkerDownloadTask::setPendingDownloadLocation(const WTF::String& fi
         sandboxExtension->consume();
 
     serviceWorkerDownloadTaskQueueSingleton().dispatch([this, protectedThis = Ref { *this }, allowOverwrite, filename = filename.isolatedCopy()]() mutable {
-        if (allowOverwrite && FileSystem::fileExists(filename)) {
-            if (!FileSystem::deleteFile(filename)) {
+        if (allowOverwrite && FileSystem::fileExists(filename.impl())) {
+            if (!FileSystem::deleteFile(filename.impl())) {
                 didFailDownload();
                 return;
             }
         }
 
-        m_downloadFile = FileSystem::openFile(m_pendingDownloadLocation, FileSystem::FileOpenMode::Truncate);
+        m_downloadFile = FileSystem::openFile(m_pendingDownloadLocation.impl(), FileSystem::FileOpenMode::Truncate);
         if (!m_downloadFile)
             didFailDownload();
     });

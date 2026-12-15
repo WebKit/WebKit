@@ -151,7 +151,7 @@ void CVPixelBufferDumpToFile(CVPixelBufferRef pixelBuffer, const String& name)
         localName = builder.toString();
     }
 
-    auto fileHandle = FileSystem::openFile(localName, FileSystem::FileOpenMode::Truncate);
+    auto fileHandle = FileSystem::openFile(localName.impl(), FileSystem::FileOpenMode::Truncate);
     if (!fileHandle)
         return;
 

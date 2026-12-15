@@ -37,7 +37,7 @@ String loadQuirkTableJSON()
     if (path.isNull())
         return { };
 
-    auto contents = FileSystem::readEntireFile(path);
+    auto contents = FileSystem::readEntireFile(path.impl());
     if (!contents)
         return { };
 

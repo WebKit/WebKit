@@ -259,7 +259,7 @@ String RemoteInspector::backendCommands() const
     if (m_backendCommandsPath.isEmpty())
         return { };
 
-    auto contents = FileSystem::readEntireFile(m_backendCommandsPath);
+    auto contents = FileSystem::readEntireFile(m_backendCommandsPath.impl());
 
     return contents ? String { byteCast<Latin1Character>(contents->span()) } : emptyString();
 }

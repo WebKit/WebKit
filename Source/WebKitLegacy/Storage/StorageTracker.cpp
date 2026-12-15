@@ -116,9 +116,9 @@ String StorageTracker::trackerDatabasePath()
 static bool ensureDatabaseFileExists(const String& fileName, bool createIfDoesNotExist)
 {
     if (createIfDoesNotExist)
-        return FileSystem::makeAllDirectories(FileSystem::parentPath(fileName));
+        return FileSystem::makeAllDirectories(FileSystem::parentPath(fileName.impl()));
 
-    return FileSystem::fileExists(fileName);
+    return FileSystem::fileExists(fileName.impl());
 }
 
 void StorageTracker::openTrackerDatabase(bool createIfDoesNotExist)
@@ -236,10 +236,10 @@ void StorageTracker::syncFileSystemAndTrackerDatabase()
 
     ASSERT(m_isActive);
 
-    Vector<String> fileNames;
+    Vector<RefPtr<StringImpl>> fileNames;
     {
         Locker locker { m_databaseMutex };
-        fileNames = FileSystem::listDirectory(m_storageDirectoryPath);
+        fileNames = FileSystem::listDirectory(m_storageDirectoryPath.impl());
     }
 
     // Use a copy of m_originSet to find expired entries and to schedule their
@@ -256,11 +256,11 @@ void StorageTracker::syncFileSystemAndTrackerDatabase()
     String fileExtension = ".localstorage"_s;
 
     for (auto& fileName : borrow(fileNames)) {
-        if (fileName.length() <= fileExtension.length() || !fileName.endsWith(fileExtension))
+        if (length(fileName) <= fileExtension.length() || !endsWith(fileName, fileExtension))
             continue;
 
-        auto filePath = FileSystem::pathByAppendingComponent(m_storageDirectoryPath, fileName);
-        String originIdentifier = fileName.left(fileName.length() - fileExtension.length());
+        String filePath = FileSystem::pathByAppendingComponent(m_storageDirectoryPath, fileName);
+        String originIdentifier = left(fileName, length(fileName) - fileExtension.length());
         if (!originSetCopy.contains(originIdentifier))
             syncSetOriginDetails(originIdentifier, filePath);
 
@@ -413,7 +413,7 @@ void StorageTracker::syncDeleteAllOrigins()
         if (!canDeleteOrigin(statement->columnText(0)))
             continue;
 
-        FileSystem::deleteFile(statement->columnText(1));
+        FileSystem::deleteFile(statement->columnText(1).impl());
 
         {
             Locker locker { m_clientMutex };
@@ -433,7 +433,7 @@ void StorageTracker::syncDeleteAllOrigins()
     }
 
 #if !PLATFORM(IOS_FAMILY)
-    if (!FileSystem::deleteFile(trackerDatabasePath())) {
+    if (!FileSystem::deleteFile(trackerDatabasePath().impl())) {
         // In the case where it is not possible to delete the database file (e.g some other program
         // like a virus scanner is accessing it), make sure to remove all entries.
         openTrackerDatabase(false);
@@ -449,7 +449,7 @@ void StorageTracker::syncDeleteAllOrigins()
             return;
         }
     }
-    FileSystem::deleteEmptyDirectory(m_storageDirectoryPath);
+    FileSystem::deleteEmptyDirectory(m_storageDirectoryPath.impl());
 #endif
 }
 
@@ -529,7 +529,7 @@ void StorageTracker::syncDeleteOrigin(const String& originIdentifier)
         }
     }
 
-    FileSystem::deleteFile(path);
+    FileSystem::deleteFile(path.impl());
     
     bool shouldDeleteTrackerFiles = false;
     {
@@ -544,8 +544,8 @@ void StorageTracker::syncDeleteOrigin(const String& originIdentifier)
 #endif
         m_database.close();
 #if !PLATFORM(IOS_FAMILY)
-        FileSystem::deleteFile(trackerDatabasePath());
-        FileSystem::deleteEmptyDirectory(m_storageDirectoryPath);
+        FileSystem::deleteFile(trackerDatabasePath().impl());
+        FileSystem::deleteEmptyDirectory(m_storageDirectoryPath.impl());
 #endif
     }
 
@@ -628,7 +628,7 @@ uint64_t StorageTracker::diskUsageForOrigin(SecurityOrigin* origin)
     if (path.isEmpty())
         return 0;
 
-    return FileSystem::fileSize(path).value_or(0);
+    return FileSystem::fileSize(path.impl()).value_or(0);
 }
 
 } // namespace WebCore

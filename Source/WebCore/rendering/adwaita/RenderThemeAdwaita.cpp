@@ -233,7 +233,7 @@ RefPtr<FragmentedSharedBuffer> RenderThemeAdwaita::mediaControlsImageDataForIcon
     return SharedBuffer::create(span(data));
 #elif PLATFORM(WIN)
     auto path = webKitBundlePath(iconName, iconType, "media-controls"_s);
-    auto data = FileSystem::readEntireFile(path);
+    auto data = FileSystem::readEntireFile(path.impl());
     if (!data)
         return nullptr;
     return SharedBuffer::create(WTF::move(*data));
@@ -252,7 +252,7 @@ String RenderThemeAdwaita::mediaControlsBase64StringForIconNameAndType(const Str
     return base64EncodeToString(span(data));
 #elif PLATFORM(WIN)
     auto path = webKitBundlePath(iconName, iconType, "media-controls"_s);
-    auto data = FileSystem::readEntireFile(path);
+    auto data = FileSystem::readEntireFile(path.impl());
     if (!data)
         return { };
     return base64EncodeToString(data->span());

@@ -109,7 +109,7 @@ static void applySandbox()
 #endif
     NSBundle *bundle = [NSBundle bundleForClass:NSClassFromString(@"WKWebView")];
     auto profilePath = makeString(String([bundle resourcePath]), profileName);
-    if (FileSystem::fileExists(profilePath)) {
+    if (FileSystem::fileExists(profilePath.impl())) {
         AuxiliaryProcess::applySandboxProfileForDaemon(profilePath, userDirectorySuffix);
         return;
     }
@@ -137,8 +137,8 @@ static String getWebPushDirectoryPathWithMigrationIfNecessary()
 
     String oldDatabasePath = FileSystem::pathByAppendingComponent(oldPath, "PushDatabase.db"_s);
     String newDatabasePath = FileSystem::pathByAppendingComponent(newPath, "PushDatabase.db"_s);
-    if (FileSystem::fileExists(oldDatabasePath) && !FileSystem::fileExists(newDatabasePath)) {
-        FileSystem::makeAllDirectories(newPath);
+    if (FileSystem::fileExists(oldDatabasePath.impl()) && !FileSystem::fileExists(newDatabasePath.impl())) {
+        FileSystem::makeAllDirectories(newPath.impl());
         bool migrated = WebCore::SQLiteFileSystem::moveDatabaseFile(oldDatabasePath, newDatabasePath);
         RELEASE_LOG(Push, "Moved push database to new container path %" PUBLIC_LOG_STRING " with result: %d", newDatabasePath, migrated);
     }

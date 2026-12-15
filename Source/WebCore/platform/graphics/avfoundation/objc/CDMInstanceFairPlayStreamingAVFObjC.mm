@@ -408,22 +408,22 @@ void CDMInstanceFairPlayStreamingAVFObjC::setStorageDirectory(const String& stor
         return;
     }
 
-    auto storagePath = FileSystem::pathByAppendingComponent(storageDirectory, "SecureStop.plist"_s);
+    String storagePath = FileSystem::pathByAppendingComponent(storageDirectory, "SecureStop.plist"_s);
 
-    auto fileType = FileSystem::fileTypeFollowingSymlinks(storageDirectory);
+    auto fileType = FileSystem::fileTypeFollowingSymlinks(storageDirectory.impl());
     if (!fileType) {
-        if (!FileSystem::makeAllDirectories(storageDirectory))
+        if (!FileSystem::makeAllDirectories(storageDirectory.impl()))
             return;
     } else if (*fileType != FileSystem::FileType::Directory) {
         String tempDirectory = FileSystem::createTemporaryDirectory(@"MediaKeys");
         if (tempDirectory.isNull())
             return;
 
-        auto tempStoragePath = FileSystem::pathByAppendingComponent(tempDirectory, FileSystem::pathFileName(storagePath));
-        if (!FileSystem::moveFile(storageDirectory, tempStoragePath))
+        auto tempStoragePath = FileSystem::pathByAppendingComponent(tempDirectory, FileSystem::pathFileName(storagePath.impl()));
+        if (!FileSystem::moveFile(storageDirectory.impl(), tempStoragePath))
             return;
 
-        if (!FileSystem::moveFile(tempDirectory, storageDirectory))
+        if (!FileSystem::moveFile(tempDirectory.impl(), storageDirectory.impl()))
             return;
     }
 

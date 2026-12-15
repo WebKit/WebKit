@@ -205,7 +205,7 @@ WebExtension::WebExtension(Resources&& resources)
 WebExtension::~WebExtension()
 {
     if (m_resourcesAreTemporary && !m_resourceBaseURL.isEmpty())
-        FileSystem::deleteNonEmptyDirectory(m_resourceBaseURL.fileSystemPath());
+        FileSystem::deleteNonEmptyDirectory(m_resourceBaseURL.fileSystemPath().get());
 }
 
 static String convertChromeExtensionToTemporaryZipFile(const String& inputFilePath)
@@ -214,7 +214,7 @@ static String convertChromeExtensionToTemporaryZipFile(const String& inputFilePa
     // and copying the contents starting from the ZIP signature ('PK\x03\x04'). Returns a null string if the signatures
     // are not found or any file operations fail.
 
-    auto inputFileHandle = FileSystem::openFile(inputFilePath, FileSystem::FileOpenMode::Read);
+    auto inputFileHandle = FileSystem::openFile(inputFilePath.impl(), FileSystem::FileOpenMode::Read);
     if (!inputFileHandle)
         return nullString();
 
@@ -274,7 +274,7 @@ static String convertChromeExtensionToTemporaryZipFile(const String& inputFilePa
             return nullString();
     }
 
-    return temporaryFilePath;
+    return temporaryFilePath.get();
 }
 
 String WebExtension::processFileAndExtractZipArchive(const String& path)
@@ -282,13 +282,13 @@ String WebExtension::processFileAndExtractZipArchive(const String& path)
     // Check if the file is a Chrome extension archive and extract it.
     auto temporaryZipFilePath = convertChromeExtensionToTemporaryZipFile(path);
     if (!temporaryZipFilePath.isNull()) {
-        auto temporaryDirectory = FileSystem::extractTemporaryZipArchive(temporaryZipFilePath);
-        FileSystem::deleteFile(temporaryZipFilePath);
+        auto temporaryDirectory = FileSystem::extractTemporaryZipArchive(temporaryZipFilePath.impl());
+        FileSystem::deleteFile(temporaryZipFilePath.impl());
         return temporaryDirectory;
     }
 
     // Assume the file is already a ZIP archive and try to extract it.
-    return FileSystem::extractTemporaryZipArchive(path);
+    return FileSystem::extractTemporaryZipArchive(path.impl());
 }
 
 bool WebExtension::parseManifest(StringView manifestString)
@@ -539,12 +539,12 @@ URL WebExtension::resourceFileURLForPath(const String& originalPath)
         return { };
 
     URL result { m_resourceBaseURL, path };
-    if (!FileSystem::fileExists(result.fileSystemPath()))
+    if (!FileSystem::fileExists(result.fileSystemPath().get()))
         return { };
 
     // Don't allow escaping the base URL with "../".
-    auto basePath = FileSystem::realPath(m_resourceBaseURL.fileSystemPath());
-    auto resourcePath = FileSystem::realPath(result.fileSystemPath());
+    String basePath = FileSystem::realPath(m_resourceBaseURL.fileSystemPath().get());
+    String resourcePath = FileSystem::realPath(result.fileSystemPath().get());
     if (!resourcePath.startsWith(basePath)) {
         RELEASE_LOG_ERROR(Extensions, "Resource URL path escape attempt: %s", resourcePath);
         return { };
@@ -863,7 +863,9 @@ const Vector<String>& WebExtension::supportedLocales() LIFETIME_BOUND
     auto localesString = "_locales/"_s;
     String localeDirectoryPath = resourceFileURLForPath(localesString).fileSystemPath();
     if (!localeDirectoryPath.isEmpty()) {
-        m_supportedLocales = FileSystem::listDirectory(localeDirectoryPath);
+        m_supportedLocales = WTF::map(FileSystem::listDirectory(localeDirectoryPath.impl()), [](auto&& locale) -> String {
+            return WTF::move(locale);
+        });
         return m_supportedLocales;
     }
 

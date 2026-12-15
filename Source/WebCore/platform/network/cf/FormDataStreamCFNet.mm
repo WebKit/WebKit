@@ -155,7 +155,7 @@ static bool advanceCurrentStream(FormStreamFields* form)
                 return false;
 
             const String& path = fileData.filename;
-            form->currentStream = adoptCF(CFReadStreamCreateWithFile(0, FileSystem::pathAsURL(path).get()));
+            form->currentStream = adoptCF(CFReadStreamCreateWithFile(0, FileSystem::pathAsURL(path.impl()).get()));
             if (!form->currentStream) {
                 // The file must have been removed or become unreadable.
                 return false;

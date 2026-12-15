@@ -37,7 +37,7 @@ SearchPopupMenuMac::SearchPopupMenuMac(WebCore::PopupMenuClient* client)
     : m_popup(adoptRef(new PopupMenuMac(client)))
     , m_directory(defaultSearchFieldRecentSearchesStorageDirectory())
 {
-    FileSystem::makeAllDirectories(m_directory);
+    FileSystem::makeAllDirectories(m_directory.impl());
 }
 
 SearchPopupMenuMac::~SearchPopupMenuMac() = default;

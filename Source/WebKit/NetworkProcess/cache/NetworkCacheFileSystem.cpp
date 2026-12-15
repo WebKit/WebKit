@@ -56,7 +56,7 @@ namespace NetworkCache {
 
 void traverseDirectory(const String& path, NOESCAPE const Function<void (const String&, DirectoryEntryType)>& function)
 {
-    FileSystem::traverseDirectory(path, [&](const String& fileName, FileSystem::FileType type) {
+    FileSystem::traverseDirectory(path.impl(), [&](const String& fileName, FileSystem::FileType type) {
         function(fileName, type == FileSystem::FileType::Directory ? DirectoryEntryType::Directory : DirectoryEntryType::File);
     });
 }
@@ -65,12 +65,12 @@ FileTimes fileTimes(const String& path)
 {
 #if HAVE(STAT_BIRTHTIME)
     struct stat fileInfo;
-    if (FileSystem::statFile(FileSystem::fileSystemRepresentation(path).spanIncludingNullTerminator(), fileInfo))
+    if (FileSystem::statFile(FileSystem::fileSystemRepresentation(path.impl()).spanIncludingNullTerminator(), fileInfo))
         return { };
     return { WallTime::fromRawSeconds(fileInfo.st_birthtime), WallTime::fromRawSeconds(fileInfo.st_mtime) };
 #elif USE(SOUP)
     // There's no st_birthtime in some operating systems like Linux, so we use xattrs to set/get the creation time.
-    GRefPtr<GFile> file = gFileNewForPath(FileSystem::fileSystemRepresentation(path));
+    GRefPtr<GFile> file = gFileNewForPath(FileSystem::fileSystemRepresentation(path.impl()));
     GRefPtr<GFileInfo> fileInfo = adoptGRef(g_file_query_info(file.get(), "xattr::birthtime,time::modified", G_FILE_QUERY_INFO_NONE, nullptr, nullptr));
     if (!fileInfo)
         return { };
@@ -80,8 +80,8 @@ FileTimes fileTimes(const String& path)
     return { WallTime::fromRawSeconds(g_ascii_strtoull(birthtimeString, nullptr, 10)),
         WallTime::fromRawSeconds(g_file_info_get_attribute_uint64(fileInfo.get(), "time::modified")) };
 #elif OS(WINDOWS)
-    auto createTime = FileSystem::fileCreationTime(path);
-    auto modifyTime = FileSystem::fileModificationTime(path);
+    auto createTime = FileSystem::fileCreationTime(path.impl());
+    auto modifyTime = FileSystem::fileModificationTime(path.impl());
     return { valueOrDefault(createTime), valueOrDefault(modifyTime) };
 #endif
 }
@@ -94,7 +94,7 @@ void updateFileModificationTimeIfNeeded(const String& path)
         if (WallTime::now() - times.modification < 1_h)
             return;
     }
-    FileSystem::updateFileModificationTime(path);
+    FileSystem::updateFileModificationTime(path.impl());
 }
 
 }

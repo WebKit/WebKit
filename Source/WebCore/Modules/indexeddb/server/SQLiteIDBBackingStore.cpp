@@ -920,7 +920,7 @@ String SQLiteIDBBackingStore::encodeDatabaseName(const String& databaseName)
     if (databaseName.isEmpty())
         return "%00"_s;
 
-    return makeStringByReplacingAll(FileSystem::encodeForFileName(databaseName), '.', "%2E"_s);
+    return makeStringByReplacingAll(FileSystem::encodeForFileName(databaseName.impl()), '.', "%2E"_s);
 }
 
 String SQLiteIDBBackingStore::decodeDatabaseName(const String& encodedName)
@@ -928,7 +928,7 @@ String SQLiteIDBBackingStore::decodeDatabaseName(const String& encodedName)
     if (encodedName == "%00"_s)
         return emptyString();
 
-    return FileSystem::decodeFromFilename(makeStringByReplacingAll(encodedName, "%2E"_s, "."_s));
+    return FileSystem::decodeFromFilename(makeStringByReplacingAll(encodedName, "%2E"_s, "."_s).impl());
 }
 
 String SQLiteIDBBackingStore::fullDatabasePathForDirectory(const String& fullDatabaseDirectory)
@@ -985,7 +985,7 @@ IDBError SQLiteIDBBackingStore::getOrEstablishDatabaseInfo(IDBDatabaseInfo& info
     }
 
     String databasePath = fullDatabasePath();
-    FileSystem::makeAllDirectories(FileSystem::parentPath(databasePath));
+    FileSystem::makeAllDirectories(FileSystem::parentPath(databasePath.impl()));
     m_sqliteDB = makeUnique<SQLiteDatabase>();
     if (CheckedPtr sqliteDB = m_sqliteDB.get(); !sqliteDB->open(databasePath, SQLiteDatabase::OpenMode::ReadWriteCreate, SQLiteDatabase::OpenOptions::CanSuspendWhileLocked)) {
         RELEASE_LOG_ERROR(IndexedDB, "%p - SQLiteIDBBackingStore::getOrEstablishDatabaseInfo: Failed to open database at path '%" PUBLIC_LOG_STRING "' (%d) - %" PUBLIC_LOG_STRING, this, databasePath, sqliteDB->lastError(), sqliteDB->lastErrorMsg());
@@ -1068,7 +1068,7 @@ uint64_t SQLiteIDBBackingStore::databaseVersion()
         return m_databaseInfo->version();
 
     String dbFilename = fullDatabasePath();
-    if (!FileSystem::fileExists(dbFilename))
+    if (!FileSystem::fileExists(dbFilename.impl()))
         return 0;
 
     auto databaseNameAndVersion = databaseNameAndVersionFromFile(dbFilename);
@@ -1078,10 +1078,10 @@ uint64_t SQLiteIDBBackingStore::databaseVersion()
 uint64_t SQLiteIDBBackingStore::databasesSizeForDirectory(const String& directory)
 {
     uint64_t diskUsage = 0;
-    for (auto& dbDirectoryName : FileSystem::listDirectory(directory)) {
+    for (auto& dbDirectoryName : FileSystem::listDirectory(directory.impl())) {
         auto dbDirectoryPath = FileSystem::pathByAppendingComponent(directory, dbDirectoryName);
         for (auto& fileName : FileSystem::listDirectory(dbDirectoryPath)) {
-            if (fileName.endsWith(".sqlite3"_s))
+            if (endsWith(fileName, ".sqlite3"_s))
                 diskUsage += SQLiteFileSystem::databaseFileSize(FileSystem::pathByAppendingComponent(dbDirectoryPath, fileName));
         }
     }
@@ -2986,7 +2986,7 @@ void SQLiteIDBBackingStore::deleteBackingStore()
 
     LOG_WITH_STREAM(IndexedDB, stream << "SQLiteIDBBackingStore::deleteBackingStore deleting file '"_s << databasePath << "' on disk"_s);
 
-    if (FileSystem::fileExists(databasePath) && !m_sqliteDB) {
+    if (FileSystem::fileExists(databasePath.impl()) && !m_sqliteDB) {
         m_sqliteDB = makeUnique<SQLiteDatabase>();
         if (!CheckedRef { *m_sqliteDB }->open(databasePath))
             closeSQLiteDB();
@@ -3012,7 +3012,7 @@ void SQLiteIDBBackingStore::deleteBackingStore()
 
         for (auto& file : borrow(blobFiles)) {
             String blobPath = FileSystem::pathByAppendingComponent(m_databaseDirectory, file);
-            if (!FileSystem::deleteFile(blobPath))
+            if (!FileSystem::deleteFile(blobPath.impl()))
                 LOG_ERROR("Error deleting blob file '%s'", blobPath);
         }
 

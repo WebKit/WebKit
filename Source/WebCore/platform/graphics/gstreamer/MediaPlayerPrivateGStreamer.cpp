@@ -3017,7 +3017,7 @@ void MediaPlayerPrivateGStreamer::downloadBufferFileCreatedCallback(MediaPlayerP
     g_object_get(player->m_downloadBuffer.get(), "temp-location", &downloadFileChars.outPtr(), nullptr);
     auto downloadFile = GMallocString::unsafeAdoptFromUTF8(WTF::move(downloadFileChars));
 
-    if (!FileSystem::deleteFile(String(downloadFile.span()))) [[unlikely]] {
+    if (!FileSystem::deleteFile(String(downloadFile.span()).impl())) [[unlikely]] {
         GST_WARNING("Couldn't unlink media temporary file %s after creation", downloadFile.utf8());
         return;
     }
@@ -3030,10 +3030,10 @@ void MediaPlayerPrivateGStreamer::purgeOldDownloadFiles(const String& downloadFi
     if (downloadFilePrefixPath.isEmpty())
         return;
 
-    auto templateDirectory = FileSystem::parentPath(downloadFilePrefixPath);
-    auto templatePrefix = FileSystem::pathFileName(downloadFilePrefixPath);
+    auto templateDirectory = FileSystem::parentPath(downloadFilePrefixPath.impl());
+    auto templatePrefix = FileSystem::pathFileName(downloadFilePrefixPath.impl());
     for (auto& fileName : FileSystem::listDirectory(templateDirectory)) {
-        if (!fileName.startsWith(templatePrefix))
+        if (!startsWith(fileName, templatePrefix))
             continue;
 
         auto filePath = FileSystem::pathByAppendingComponent(templateDirectory, fileName);

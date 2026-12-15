@@ -148,7 +148,7 @@ WTF_ALLOW_UNSAFE_BUFFER_USAGE_END
 
 void LibraryPathDiagnosticsLogger::logExecutablePath(void)
 {
-    logString(std::initializer_list<String> { "Path"_s }, FileSystem::realPath(NSBundle.mainBundle.executablePath));
+    logString(std::initializer_list<String> { "Path"_s }, FileSystem::realPath(StringImpl::create(NSBundle.mainBundle.executablePath).get()));
 }
 
 void LibraryPathDiagnosticsLogger::logDYLDSharedCacheInfo(void)
@@ -157,7 +157,7 @@ void LibraryPathDiagnosticsLogger::logDYLDSharedCacheInfo(void)
     _dyld_get_shared_cache_uuid(uuid);
 
     auto sharedCacheInfo = JSON::Object::create();
-    sharedCacheInfo->setString("Path"_s, FileSystem::realPath(String::fromUTF8(dyld_shared_cache_file_path())));
+    sharedCacheInfo->setString("Path"_s, FileSystem::realPath(String::fromUTF8(dyld_shared_cache_file_path()).impl()));
     sharedCacheInfo->setString("UUID"_s, uuidToString(uuid));
 
     logObject(std::initializer_list<String> { "SharedCache"_s }, WTF::move(sharedCacheInfo));
@@ -203,7 +203,7 @@ void LibraryPathDiagnosticsLogger::logDynamicLibraryInfo(const String& installNa
 
     auto libraryObject = JSON::Object::create();
 
-    libraryObject->setString("Path"_s, FileSystem::realPath(String::fromUTF8(info.dli_fname)));
+    libraryObject->setString("Path"_s, FileSystem::realPath(String::fromUTF8(info.dli_fname).impl()));
     libraryObject->setString("UUID"_s, uuidToString(uuid));
 
 #if HAVE(SHARED_REGION_SPI)
@@ -234,7 +234,7 @@ void LibraryPathDiagnosticsLogger::logBundleInfo(const String& bundleIdentifier)
 
     auto bundleCFURL = adoptCF(CFBundleCopyBundleURL(bundle.get()));
     auto bundleURL = URL(bundleCFURL.get());
-    bundleInfo->setString("Path"_s, FileSystem::realPath(bundleURL.fileSystemPath()));
+    bundleInfo->setString("Path"_s, FileSystem::realPath(bundleURL.fileSystemPath().get()));
 
     if (RetainPtr version = dynamic_cf_cast<CFStringRef>(CFBundleGetValueForInfoDictionaryKey(bundle.get(), kCFBundleVersionKey)))
         bundleInfo->setString("Version"_s, String(version.get()));
