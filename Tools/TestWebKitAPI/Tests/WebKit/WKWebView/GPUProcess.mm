@@ -450,6 +450,85 @@ TEST(GPUProcess, ExitWhilePaintingLayer)
     EXPECT_EQ(webViewPID, [webView _webProcessIdentifier]);
 }
 
+#if ENABLE(MEDIA_STREAM)
+static NSString *mediaStreamVideosPage = @R"HTML(
+<canvas id='canvas' width='320' height='240'></canvas>
+<video id='video1' muted autoplay playsinline width='320' height='240'></video>
+<video id='video2' muted autoplay playsinline width='320' height='240'></video>
+<script>
+const context = canvas.getContext('2d');
+let hue = 0;
+function draw()
+{
+    context.fillStyle = `hsl(${hue++ % 360}, 100%, 50%)`;
+    context.fillRect(0, 0, 320, 240);
+    requestAnimationFrame(draw);
+}
+draw();
+
+function playStream(video)
+{
+    return new Promise(resolve => {
+        video.addEventListener('loadeddata', () => resolve(true), { once: true });
+        video.srcObject = canvas.captureStream();
+    });
+}
+</script>
+)HTML";
+
+TEST(GPUProcess, ExitWhileCreatingMediaStreamLayer)
+{
+    RetainPtr configuration = adoptNS([[WKWebViewConfiguration alloc] init]);
+    auto preferences = (__bridge WKPreferencesRef)[configuration preferences];
+    WKPreferencesSetBoolValueForKeyForTesting(preferences, true, WKStringCreateWithUTF8CString("UseGPUProcessForMediaEnabled"));
+    WKPreferencesSetBoolValueForKeyForTesting(preferences, false, WKStringCreateWithUTF8CString("UseGPUProcessForCanvasRenderingEnabled"));
+    WKPreferencesSetBoolValueForKeyForTesting(preferences, false, WKStringCreateWithUTF8CString("UseGPUProcessForDOMRenderingEnabled"));
+    [configuration setMediaTypesRequiringUserActionForPlayback:WKAudiovisualMediaTypeNone];
+#if PLATFORM(IOS_FAMILY)
+    [configuration setAllowsInlineMediaPlayback:YES];
+#endif
+
+    RetainPtr webView = adoptNS([[TestWKWebView alloc] initWithFrame:CGRectMake(0, 0, 800, 600) configuration:configuration.get()]);
+    [webView synchronouslyLoadHTMLString:mediaStreamVideosPage];
+
+    auto playStream = [&](NSString *script) {
+        __block bool done = false;
+        [webView callAsyncJavaScript:script arguments:nil inFrame:nil inContentWorld:WKContentWorld.pageWorld completionHandler:^(id result, NSError *error) {
+            EXPECT_NULL(error);
+            EXPECT_TRUE([result boolValue]);
+            done = true;
+        }];
+        Util::run(&done);
+    };
+
+    playStream(@"return playStream(video1)");
+
+    auto webViewPID = [webView _webProcessIdentifier];
+    auto* processPool = configuration.get().processPool;
+    unsigned timeout = 0;
+    while (![processPool _gpuProcessIdentifier] && timeout++ < 100)
+        Util::runFor(0.1_s);
+    auto gpuProcessPID = [processPool _gpuProcessIdentifier];
+    EXPECT_NE(gpuProcessPID, 0);
+    if (!gpuProcessPID)
+        return;
+
+    // The stopped GPU process never replies to the second video's layer creation, so the reply is still pending when the process exits.
+    kill(gpuProcessPID, SIGSTOP);
+    playStream(@"video1.srcObject = null; return playStream(video2)");
+    kill(gpuProcessPID, SIGKILL);
+
+    timeout = 0;
+    while ((![processPool _gpuProcessIdentifier] || [processPool _gpuProcessIdentifier] == gpuProcessPID) && timeout++ < 100)
+        Util::runFor(0.1_s);
+    EXPECT_NE([processPool _gpuProcessIdentifier], 0);
+    EXPECT_NE([processPool _gpuProcessIdentifier], gpuProcessPID);
+
+    EXPECT_EQ([[webView objectByEvaluatingJavaScript:@"video2.videoWidth"] intValue], 320);
+    EXPECT_EQ(webViewPID, [webView _webProcessIdentifier]);
+}
+#endif // ENABLE(MEDIA_STREAM)
+
 TEST(GPUProcess, CanvasBasicCrashHandling)
 {
     RetainPtr configuration = adoptNS([[WKWebViewConfiguration alloc] init]);

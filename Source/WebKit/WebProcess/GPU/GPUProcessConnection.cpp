@@ -193,6 +193,9 @@ void GPUProcessConnection::didClose(IPC::Connection&)
     if (webProcess->existingGPUProcessConnection() != this)
         return;
     invalidate();
+    // Cancelled replies can re-enter ensureGPUProcessConnection(), which closes this connection and replaces it.
+    if (webProcess->existingGPUProcessConnection() != this)
+        return;
     webProcess->gpuProcessConnectionClosed();
 
 #if ENABLE(ROUTING_ARBITRATION)
