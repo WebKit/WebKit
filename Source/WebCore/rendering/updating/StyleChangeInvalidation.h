@@ -67,6 +67,7 @@ private:
     void invalidateLayoutForStyleDifference(const Style::ComputedStyle* oldStyle);
     void updateLayer(const Style::ComputedStyle* oldStyle);
     void updateOutlineAuto(const Style::ComputedStyle* oldStyle);
+    void removePercentHeightDescendantAndMarkStaticPosition(const Style::ComputedStyle* oldStyle);
     void invalidateSVGCachedGeometry(const Style::ComputedStyle* oldStyle);
     void updateControlPart();
 #if ENABLE(SMART_IMAGE_RESIZER)

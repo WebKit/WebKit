@@ -187,6 +187,11 @@ void StyleChangeInvalidation::updateRenderer(const Style::ComputedStyle* oldStyl
     invalidateLayoutForStyleDifference(oldStyle);
     updateLayer(oldStyle);
     updateOutlineAuto(oldStyle);
+
+    // This reads whether the box needs layout, so it runs before anything below marks the box for other reasons, as
+    // RenderBox::styleDidChange() did before its subclasses' styleDidChange().
+    removePercentHeightDescendantAndMarkStaticPosition(oldStyle);
+
     invalidateSVGCachedGeometry(oldStyle);
     updateControlPart();
 #if ENABLE(SMART_IMAGE_RESIZER)
@@ -972,6 +977,22 @@ void StyleChangeInvalidation::updateOutlineAuto(const Style::ComputedStyle* oldS
     renderer->issueRepaintForOutlineAuto(hasOutlineAuto ? renderer->usedStyle().outlineSize() : Style::effectiveOutlineSize(*oldStyle, oldStyle->usedZoomForLength(), renderer->documentState().deviceScaleFactor));
 }
 
+void StyleChangeInvalidation::removePercentHeightDescendantAndMarkStaticPosition(const Style::ComputedStyle* oldStyle)
+{
+    CheckedPtr box = dynamicDowncast<RenderBox>(m_renderer);
+    if (!oldStyle || !box || !box->needsLayout())
+        return;
+    RenderBlock::removePercentHeightDescendant(*box);
+
+    // Normally we can do optimized positioning layout for absolute/fixed positioned objects. There is one special case, however, which is
+    // when the positioned object's margin-before is changed. In this case the parent has to get a layout in order to run margin collapsing
+    // to determine the new static position.
+    CheckedRef newStyle = box->style();
+    if (box->isOutOfFlowPositioned() && newStyle->hasStaticBlockPosition(box->isHorizontalWritingMode()) && oldStyle->marginBefore() != newStyle->marginBefore()
+        && box->parent() && !box->parent()->normalChildNeedsLayout())
+        protect(box->parent())->setChildNeedsLayout();
+}
+
 void StyleChangeInvalidation::invalidateSVGCachedGeometry(const Style::ComputedStyle* oldStyle)
 {
     CheckedRef renderer = m_renderer;
@@ -1104,20 +1125,6 @@ void StyleChangeInvalidation::invalidateLayout(const Style::ComputedStyle* oldSt
 
     if (block && block->isLegend() && oldStyle->floating() == Float::None && newStyle->floating() != Float::None)
         block->setIsExcludedFromNormalLayout(false);
-
-    auto invalidatePercentHeightDescendantsAndStaticPosition = [&] {
-        if (!box->needsLayout())
-            return;
-        RenderBlock::removePercentHeightDescendant(*box);
-
-        // Normally we can do optimized positioning layout for absolute/fixed positioned objects. There is one special case, however, which is
-        // when the positioned object's margin-before is changed. In this case the parent has to get a layout in order to run margin collapsing
-        // to determine the new static position.
-        if (box->isOutOfFlowPositioned() && newStyle->hasStaticBlockPosition(box->isHorizontalWritingMode()) && oldStyle->marginBefore() != newStyle->marginBefore()
-            && box->parent() && !box->parent()->normalChildNeedsLayout())
-            protect(box->parent())->setChildNeedsLayout();
-    };
-    invalidatePercentHeightDescendantsAndStaticPosition();
 
     if (RenderBlock::hasPercentHeightContainerMap() && box->firstChild() && oldStyle->writingMode().isHorizontal() != newStyle->writingMode().isHorizontal())
         RenderBlock::clearPercentHeightDescendantsFrom(*box);
