@@ -30,10 +30,10 @@
 #include "config.h"
 #include "FontCascadeCache.h"
 
+#include "DisplayableGlyphs.h"
 #include "FontCache.h"
 #include "FontCascadeDescription.h"
 #include "FontSelector.h"
-#include "TextShapingResultAndDisplayList.h"
 #include <wtf/Borrow.h>
 #include <wtf/RefPtr.h>
 #include <wtf/TZoneMallocInlines.h>

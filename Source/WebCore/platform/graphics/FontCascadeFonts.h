@@ -59,7 +59,7 @@ class GraphicsContext;
 class IntRect;
 class MixedFontGlyphPage;
 
-struct TextShapingResultAndDisplayList;
+struct DisplayableGlyphs;
 
 struct GlyphOverflow {
     // FIXME: May need clearer&safer storage and names. See webkit.org/b/307002
@@ -77,7 +77,7 @@ struct GlyphGeometryCacheEntry {
 };
 
 namespace ShapedTextCacheDefaults {
-// This is tuned for Canvas text operations (fillText, strokeText)
+// Shared by DOM text (FontCascade::layoutText, GlyphDisplayListCache) and canvas text (fillText, strokeText).
 static constexpr int initialInterval = -3; // Cache immediately, no countdown
 static constexpr int minInterval = -3; // After a hit, cache the next 3 attempts
 static constexpr int maxInterval = -3; // Never ramp up sampling, stay aggressive
@@ -137,9 +137,9 @@ public:
     GlyphGeometryCache& glyphGeometryCache() LIFETIME_BOUND { return m_glyphGeometryCache; }
     const GlyphGeometryCache& glyphGeometryCache() const LIFETIME_BOUND { return m_glyphGeometryCache; }
 
-    using CachedTextShapingResultAndDisplayList = std::unique_ptr<TextShapingResultAndDisplayList>;
+    using CachedDisplayableGlyphs = std::unique_ptr<DisplayableGlyphs>;
     using ShapedTextCache = TextMeasurementCache<
-        CachedTextShapingResultAndDisplayList,
+        CachedDisplayableGlyphs,
         ShapedTextCacheDefaults::initialInterval,
         ShapedTextCacheDefaults::minInterval,
         ShapedTextCacheDefaults::maxInterval,
@@ -150,7 +150,7 @@ public:
     ShapedTextCache& shapedTextCache() LIFETIME_BOUND { return m_shapedTextCache; }
     const ShapedTextCache& shapedTextCache() const LIFETIME_BOUND { return m_shapedTextCache; }
 
-    TextShapingResultAndDisplayList* getOrCreateCachedShapedText(const TextRun&, const FontCascade&, unsigned from, std::optional<unsigned> to, ForTextEmphasis);
+    DisplayableGlyphs* getOrCreateCachedShapedText(const TextRun&, const FontCascade&, unsigned from, std::optional<unsigned> to, ForTextEmphasis);
 
     const Font& primaryFont(const FontCascadeDescription&, FontSelector*);
     NODELETE const Font* cachedPrimaryFont() const { return m_cachedPrimaryFont.get(); }

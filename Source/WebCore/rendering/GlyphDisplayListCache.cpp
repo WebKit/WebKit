@@ -27,6 +27,7 @@
 #include "GlyphDisplayListCache.h"
 
 #include "DisplayListItems.h"
+#include "FontCascadeCache.h"
 #include "InlineDisplayBox.h"
 #include "PaintInfo.h"
 #include "RenderLayer.h"
@@ -41,21 +42,19 @@ WTF_MAKE_TZONE_ALLOCATED_IMPL(GlyphDisplayListCache);
 struct GlyphDisplayListCacheKey {
     GlyphDisplayListCacheKey(const TextRun& textRun, const FontCascade& font, const GraphicsContext& context)
         : textRun(textRun)
-        , scaleFactor(context.scaleFactor())
         , fontCascadeGeneration(font.generation())
-        , shouldSubpixelQuantizeFonts(context.shouldSubpixelQuantizeFonts())
+        , parameters(font.glyphDisplayListParameters(context))
     {
     }
 
     const TextRun& textRun;
-    const FloatSize scaleFactor;
     const unsigned fontCascadeGeneration;
-    const bool shouldSubpixelQuantizeFonts;
+    const GlyphDisplayListParameters parameters;
 };
 
 NODELETE static void add(Hasher& hasher, const GlyphDisplayListCacheKey& key)
 {
-    add(hasher, key.textRun, key.scaleFactor.width(), key.scaleFactor.height(), key.fontCascadeGeneration, key.shouldSubpixelQuantizeFonts);
+    add(hasher, key.textRun, key.fontCascadeGeneration, key.parameters);
 }
 
 struct GlyphDisplayListCacheKeyTranslator {
@@ -70,9 +69,8 @@ struct GlyphDisplayListCacheKeyTranslator {
             return false;
         auto& entry = *entryRef;
         return entry.m_textRun == key.textRun
-            && entry.m_scaleFactor == key.scaleFactor
             && entry.m_fontCascadeGeneration == key.fontCascadeGeneration
-            && entry.m_shouldSubpixelQuantizeFont == key.shouldSubpixelQuantizeFonts;
+            && entry.m_parameters == key.parameters;
     }
 };
 
@@ -86,6 +84,7 @@ void GlyphDisplayListCache::clear()
 {
     m_entriesForBox.clear();
     m_entries.clear();
+    FontCascadeCache::forCurrentThread().clearShapedTextCaches();
 }
 
 unsigned GlyphDisplayListCache::size() const
@@ -131,7 +130,7 @@ RefPtr<const DisplayList::DisplayList> GlyphDisplayListCache::get(const InlineDi
         }
     }
 
-    if (RefPtr displayList = font.displayListForTextRun(context, textRun)) {
+    if (RefPtr displayList = font.displayListForTextRunReusingShapedText(context, textRun)) {
         Ref entry = GlyphDisplayListCacheEntry::create(displayList.releaseNonNull(), textRun, font, context);
         Ref result = entry->displayList();
         if (canShareDisplayList(result)) {

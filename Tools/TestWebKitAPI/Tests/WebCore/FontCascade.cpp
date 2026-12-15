@@ -25,13 +25,13 @@
  */
 
 #include "config.h"
+#include <WebCore/DisplayableGlyphs.h>
 #include <WebCore/Font.h>
 #include <WebCore/FontCache.h>
 #include <WebCore/FontCascade.h>
 #include <WebCore/FontCascadeFonts.h>
 #include <WebCore/FontCascadeInlines.h>
 #include <WebCore/TextRun.h>
-#include <WebCore/TextShapingResultAndDisplayList.h>
 #include <wtf/WeakHashSet.h>
 
 namespace TestWebKitAPI {
@@ -176,7 +176,7 @@ TEST(FontCascadeTest, PurgeInactiveFontDataClearsShapedTextCache)
     RefPtr fonts = font.fonts();
     ASSERT_TRUE(fonts);
 
-    fonts->shapedTextCache().add("hello world"_str, makeUnique<TextShapingResultAndDisplayList>());
+    fonts->shapedTextCache().add("hello world"_str, makeUnique<DisplayableGlyphs>());
     EXPECT_FALSE(fonts->shapedTextCache().isEmpty());
 
     FontCache::forCurrentThread().purgeInactiveFontData();

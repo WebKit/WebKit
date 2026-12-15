@@ -63,6 +63,7 @@
 #include "ColorSerialization.h"
 #include "DOMMatrix.h"
 #include "DOMMatrix2DInit.h"
+#include "DisplayableGlyphs.h"
 #include "Document.h"
 #include "DocumentPage.h"
 #include "DocumentQuirks.h"
@@ -108,7 +109,6 @@
 #include "StyleShadow.h"
 #include "TextMetrics.h"
 #include "TextRun.h"
-#include "TextShapingResultAndDisplayList.h"
 #include "TextUtil.h"
 #include "WebCodecsVideoFrame.h"
 #include <JavaScriptCore/ConsoleTypes.h>
@@ -3599,6 +3599,8 @@ String CanvasRenderingContext2DBase::normalizeSpaces(const String& text)
 static bool canUseCachedShapedText(const TextRun& textRun)
 {
 #if PLATFORM(COCOA)
+    // Unlike a text box's, a canvas TextRun is the whole string, before bidi reordering. drawBidiText() reorders it,
+    // but the cached shaped text is a single run, so it's only right for text that needs no reordering.
     return textRun.ltr() && !Layout::TextUtil::containsStrongDirectionalityText(textRun.text());
 #else
     UNUSED_PARAM(textRun);
@@ -3614,7 +3616,7 @@ void CanvasRenderingContext2DBase::drawTextUnchecked(const TextRun& textRun, dou
     RefPtr fontProxy = this->fontProxy();
     auto& fontCascade = fontProxy->fontCascade();
 
-    auto* cachedShapedText = [&]() -> TextShapingResultAndDisplayList* {
+    auto* cachedShapedText = [&] -> DisplayableGlyphs* {
         if (!canUseCachedShapedText(textRun))
             return nullptr;
 
@@ -3647,34 +3649,32 @@ void CanvasRenderingContext2DBase::drawTextUnchecked(const TextRun& textRun, dou
 
     auto* c = effectiveDrawingContext();
 
-    bool cachedDisplayListNeedsStateSave = false;
     // Any shadow could add display list items to draw glyphs a 2nd time with different context attributes.
-    if (cachedShapedText && !cachedShapedText->displayList && !cachedShapedText->textShapingResult.glyphBuffer.isEmpty() && !c->dropShadow()) {
-        cachedShapedText->displayList = fontCascade.displayListForGlyphBuffer(*c, cachedShapedText->textShapingResult.glyphBuffer, FontCascade::CustomFontNotReadyAction::UseFallbackIfFontNotReady);
-
-        if (cachedShapedText->displayList) {
-            for (auto& item : cachedShapedText->displayList->items()) {
-                if (std::holds_alternative<DisplayList::SetInlineFillColor>(item)
-                    || std::holds_alternative<DisplayList::SetInlineStroke>(item)) {
-                    cachedDisplayListNeedsStateSave = true;
-                    break;
-                }
-            }
+    if (cachedShapedText && !cachedShapedText->textShapingResult.glyphBuffer.isEmpty() && !c->dropShadow()) {
+        auto parameters = fontCascade.glyphDisplayListParameters(*c);
+        if (!cachedShapedText->canvasDisplayList || cachedShapedText->canvasDisplayListParameters != parameters) {
+            cachedShapedText->canvasDisplayList = fontCascade.displayListForGlyphBuffer(*c, cachedShapedText->textShapingResult.glyphBuffer, FontCascade::CustomFontNotReadyAction::UseFallbackIfFontNotReady);
+            cachedShapedText->canvasDisplayListParameters = parameters;
         }
     }
+
+    bool cachedDisplayListNeedsStateSave = cachedShapedText && cachedShapedText->canvasDisplayList
+        && std::ranges::any_of(cachedShapedText->canvasDisplayList->items(), [](auto& item) {
+            return std::holds_alternative<DisplayList::SetInlineFillColor>(item) || std::holds_alternative<DisplayList::SetInlineStroke>(item);
+        });
 
     auto drawText = [&](GraphicsContext& context, const FloatPoint& point) {
         if (cachedShapedText) {
             const auto& glyphBuffer = cachedShapedText->textShapingResult.glyphBuffer;
             if (!cachedShapedText->textShapingResult.glyphBuffer.isEmpty()) {
-                if (cachedShapedText->displayList && !context.hasDropShadow()) {
+                if (cachedShapedText->canvasDisplayList && !context.hasDropShadow() && cachedShapedText->canvasDisplayListParameters == fontCascade.glyphDisplayListParameters(context)) {
                     if (cachedDisplayListNeedsStateSave) {
                         GraphicsContextStateSaver stateSaver(context);
                         context.translate(point);
-                        context.drawDisplayList(protect(*cachedShapedText->displayList));
+                        context.drawDisplayList(protect(*cachedShapedText->canvasDisplayList));
                     } else {
                         context.translate(point);
-                        context.drawDisplayList(protect(*cachedShapedText->displayList));
+                        context.drawDisplayList(protect(*cachedShapedText->canvasDisplayList));
                         context.translate(-point);
                     }
                 } else {

@@ -2463,6 +2463,7 @@ set(WebCore_PRIVATE_FRAMEWORK_HEADERS
     platform/graphics/DisplayRefreshMonitorFactory.h
     platform/graphics/DisplayRefreshMonitorManager.h
     platform/graphics/DisplayUpdate.h
+    platform/graphics/DisplayableGlyphs.h
     platform/graphics/DoublePoint.h
     platform/graphics/DoubleRect.h
     platform/graphics/DoubleSize.h
@@ -2675,7 +2676,6 @@ set(WebCore_PRIVATE_FRAMEWORK_HEADERS
     platform/graphics/TextMeasurementCache.h
     platform/graphics/TextRun.h
     platform/graphics/TextShapingResult.h
-    platform/graphics/TextShapingResultAndDisplayList.h
     platform/graphics/TextTrackRepresentation.h
     platform/graphics/TileGridIdentifier.h
     platform/graphics/TiledBacking.h

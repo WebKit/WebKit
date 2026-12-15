@@ -27,6 +27,7 @@
 #include "ComplexTextController.h"
 #include "DisplayList.h"
 #include "DisplayListRecorderImpl.h"
+#include "DisplayableGlyphs.h"
 #include "FloatRect.h"
 #include "FontCache.h"
 #include "FontCascadeInlines.h"
@@ -35,7 +36,6 @@
 #include "GraphicsContext.h"
 #include "LayoutRect.h"
 #include "TextRun.h"
-#include "TextShapingResultAndDisplayList.h"
 #include "WidthIterator.h"
 #include <ranges>
 #include <wtf/MainThread.h>
@@ -242,6 +242,73 @@ RefPtr<const DisplayList::DisplayList> FontCascade::displayListForTextRun(Graphi
     glyphBuffer.flatten();
 
     return displayListForGlyphBuffer(context, glyphBuffer, customFontNotReadyAction);
+}
+
+RefPtr<const DisplayList::DisplayList> FontCascade::displayListForTextRunReusingShapedText(GraphicsContext& context, const TextRun& run) const
+{
+    // layoutText() already looks up whole runs in the shaped-text cache, so this doesn't shape or cache any text
+    // that displayListForTextRun() wouldn't.
+    RefPtr fonts = this->fonts();
+    ASSERT(fonts);
+    if (auto* shapedText = fonts->getOrCreateCachedShapedText(run, *this, 0, run.length(), ForTextEmphasis::No))
+        return displayListForShapedText(context, *shapedText);
+    return displayListForTextRun(context, run);
+}
+
+GlyphDisplayListParameters FontCascade::glyphDisplayListParameters(const GraphicsContext& context) const
+{
+    return {
+        .scaleFactor = context.scaleFactor(),
+        .fontSmoothing = m_fontDescription.usedFontSmoothing(),
+        .shouldSubpixelQuantizeFonts = context.shouldSubpixelQuantizeFonts(),
+    };
+}
+
+static bool canCacheDisplayListForShapedText(const DisplayList::DisplayList& displayList, const GlyphBuffer& glyphBuffer)
+{
+#if USE(SKIA)
+    UNUSED_PARAM(displayList);
+    UNUSED_PARAM(glyphBuffer);
+    return false;
+#else
+    if (displayList.items().empty())
+        return false;
+
+    for (auto& font : glyphBuffer.fonts()) {
+        // An interstitial font stands in for a web font that is still loading. Whether its glyphs get painted
+        // depends on its visibility and on the CustomFontNotReadyAction, and the cached list isn't keyed on either.
+        if (font->isInterstitial())
+            return false;
+
+        // A COLR layer whose palette color matches the recording context's fill records as plain DrawGlyphs, and
+        // would replay in the wrong color in a text box of another color (see glyph-display-list-sharing-colr.html).
+        if (font->platformData().isColorBitmapFont())
+            return false;
+    }
+
+    // Keep only plain glyph drawing, which replays in any text color. This excludes emoji, which record as images.
+    return std::ranges::all_of(displayList.items(), [](auto& item) {
+        return std::holds_alternative<DisplayList::DrawGlyphs>(item);
+    });
+#endif
+}
+
+RefPtr<const DisplayList::DisplayList> FontCascade::displayListForShapedText(GraphicsContext& context, DisplayableGlyphs& shapedText) const
+{
+    // Unlike GlyphDisplayListCache, this doesn't need generation() to tell fonts apart, since the list lives in the
+    // shaped-text cache of a single FontCascadeFonts. Every FontCascade with the same FontCascadeCacheKey shares that
+    // FontCascadeFonts, and the key leaves out the font smoothing that DrawGlyphs records, so the parameters include it.
+    auto parameters = glyphDisplayListParameters(context);
+    if (shapedText.textBoxDisplayList && shapedText.textBoxDisplayListParameters == parameters)
+        return shapedText.textBoxDisplayList;
+
+    const auto& glyphBuffer = shapedText.textShapingResult.glyphBuffer;
+    RefPtr displayList = displayListForGlyphBuffer(context, glyphBuffer, CustomFontNotReadyAction::DoNotPaintIfFontNotReady);
+    if (displayList && canCacheDisplayListForShapedText(*displayList, glyphBuffer)) {
+        shapedText.textBoxDisplayList = displayList;
+        shapedText.textBoxDisplayListParameters = parameters;
+    }
+    return displayList;
 }
 
 RefPtr<const DisplayList::DisplayList> FontCascade::displayListForGlyphBuffer(GraphicsContext& context, const GlyphBuffer& glyphBuffer,  CustomFontNotReadyAction customFontNotReadyAction) const
