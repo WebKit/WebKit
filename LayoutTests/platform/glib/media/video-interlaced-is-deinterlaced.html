@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html>
+<head>
+<script src="../../../media/video-test.js"></script>
+<script>
+    // Each frame of the video has one white field and one black field.
+    function meanRowDifference() {
+        const canvas = document.createElement('canvas');
+        canvas.width = video.videoWidth;
+        canvas.height = video.videoHeight;
+        const context = canvas.getContext('2d');
+        context.drawImage(video, 0, 0);
+        const pixels = context.getImageData(0, 0, canvas.width, canvas.height).data;
+        let sum = 0;
+        let count = 0;
+        for (let y = 8; y < canvas.height - 9; y++) {
+            for (let x = 8; x < canvas.width - 8; x++) {
+                sum += Math.abs(pixels[(y * canvas.width + x) * 4] - pixels[((y + 1) * canvas.width + x) * 4]);
+                count++;
+            }
+        }
+        return Math.round(sum / count);
+    }
+
+    async function start() {
+        findMediaElement();
+        waitForEventAndFail('error');
+        run("video.src = '../../../media/content/video-interlaced.mp4'");
+        await waitFor(video, 'loadeddata');
+        run("video.currentTime = 0.5");
+        await waitFor(video, 'seeked');
+        testExpected("meanRowDifference()", 32, "<");
+        endTest();
+    }
+</script>
+</head>
+<body onload="start()">
+<video muted></video>
+</body>
+</html>
