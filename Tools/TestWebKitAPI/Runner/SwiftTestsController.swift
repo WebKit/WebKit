@@ -71,10 +71,10 @@ actor SwiftTestsController: TestRunner {
         }
 
         switch eventRecord.kind {
-        case .testEnded where events.contains { $0.kind == .issueRecorded }:
+        case .testEnded where events.contains(where: \.recordsFailure):
             let failureDescriptions = events
                 .lazy
-                .filter { $0.kind == .issueRecorded }
+                .filter(\.recordsFailure)
                 .flatMap(\.messages)
                 .map { message in
                     "\(message.symbol.canonicalizedRepresentation) \(message.text)"
@@ -151,6 +151,24 @@ extension SwiftTestingABI.EncodedTest.ID {
         let rawValue = stringValue
         let indexOfLastDelimiter = rawValue.lastIndex(of: "/") ?? rawValue.endIndex
         return rawValue[..<indexOfLastDelimiter]
+    }
+}
+
+extension SwiftTestingABI.EncodedEvent {
+    /// Whether this event records a failing issue, matching Swift Testing's `Issue.isFailure`.
+    ///
+    /// Falls back to `!isKnown && severity != .warning` if an older ABI omits `isFailure`, and treats an
+    /// `.issueRecorded` event without an `issue` payload as a failure.
+    fileprivate var recordsFailure: Bool {
+        guard kind == .issueRecorded else {
+            return false
+        }
+
+        guard let issue else {
+            return true
+        }
+
+        return issue.isFailure ?? (!issue.isKnown && issue.severity != .warning)
     }
 }
 
