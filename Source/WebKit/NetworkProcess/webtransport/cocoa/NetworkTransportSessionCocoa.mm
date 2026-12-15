@@ -33,6 +33,7 @@
 #import "MessageSenderInlines.h"
 #import "NetworkConnectionToWebProcess.h"
 #import "NetworkProcess.h"
+#import "NetworkRTCUtilitiesCocoa.h"
 #import "NetworkSessionCocoa.h"
 #import "NetworkTransportStream.h"
 #import "WebTransportSessionMessages.h"
@@ -43,6 +44,7 @@
 #import <WebCore/ExceptionCode.h>
 #import <WebCore/HTTPParsers.h>
 #import <WebCore/RFC8941.h>
+#import <WebCore/RegistrableDomain.h>
 #import <WebCore/WebTransportConnectionInfo.h>
 #import <WebCore/WebTransportConnectionStats.h>
 #import <WebCore/WebTransportReceiveStreamStats.h>
@@ -218,6 +220,9 @@ static RetainPtr<nw_parameters_t> createParameters(NetworkConnectionToWebProcess
         MAYBE_SOFT_LINK(nw_webtransport_options_add_connect_request_header)(options, "wt-available-protocols", protocols.utf8().legacyCStringPointer());
     };
 
+    bool isTracker = isKnownTracker(WebCore::RegistrableDomain { url });
+    bool isFirstParty = WebCore::RegistrableDomain { clientOrigin.clientOrigin } == WebCore::RegistrableDomain { clientOrigin.topOrigin };
+
     auto configureTLS = [
         weakConnection = WeakPtr { connectionToWebProcess },
         url = WTF::move(url),
@@ -261,6 +266,17 @@ static RetainPtr<nw_parameters_t> createParameters(NetworkConnectionToWebProcess
         sessionCocoa->applyProxyConfigurationToNWParametersForWebTransport(parameters.get());
 #endif
 
+#if PLATFORM(IOS_FAMILY)
+    bool isSafari = WTF::IOSApplication::isMobileSafari() || WTF::IOSApplication::isSafariViewService() || WTF::IOSApplication::isAppleWebApp();
+#elif PLATFORM(MAC)
+    bool isSafari = WTF::MacApplication::isSafari();
+#else
+    bool isSafari = false;
+#endif
+    if (isSafari)
+        setNWParametersApplicationIdentifiers(parameters.get(), NetworkProcess::singleton().uiProcessBundleIdentifier().utf8().legacyCStringPointer(), NetworkProcess::singleton().sourceApplicationAuditToken(), emptyString());
+
+    setNWParametersTrackerOptions(parameters.get(), false, isFirstParty, isTracker, IsRTC::No);
     return parameters;
 }
 
