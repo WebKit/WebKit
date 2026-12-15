@@ -43,6 +43,7 @@ from .utils import load_password, get_custom_suffix
 
 import abc
 import collections
+import fnmatch
 import json
 import os
 import re
@@ -616,6 +617,14 @@ class LayoutTestResultsDBVerdicts(NamedTuple):
         return self.flakiness.unknown
 
 
+def layout_test_matches_pattern(test, pattern):
+    """Exact match, or glob match confined to the same directory unless the pattern's directory contains '*'."""
+    if '*' in pattern:
+        dirname = pattern.rpartition('/')[0]
+        return ('*' in dirname or test.rpartition('/')[0] == dirname) and fnmatch.fnmatchcase(test, pattern)
+    return test == pattern
+
+
 class ResultsDBReportMixin(abc.ABC):
     """
     Reports test results to the results database. Hosts supply AddToLogMixin, a `suite`, and
@@ -846,6 +855,15 @@ class ResultsDBReportMixin(abc.ABC):
             changed.add(test[len(prefix):] if test.startswith(prefix) else test)
         return changed
 
+    @staticmethod
+    def is_modified_test(test, modified_names):
+        # A failing test may carry a WPT ?variant or #fragment, and modified_names can contain a glob
+        # for tests that only the checkout knows (as run-webkit-tests accepts them).
+        base = test.split('?', 1)[0].split('#', 1)[0]
+        if test in modified_names or base in modified_names:
+            return True
+        return any(layout_test_matches_pattern(base, name) for name in modified_names if '*' in name)
+
     @defer.inlineCallbacks
     def filter_failures_using_results_db(self, failing_tests):
         """
@@ -875,8 +893,13 @@ class ResultsDBReportMixin(abc.ABC):
 
         # The database only knows the test without this change, so it cannot vouch for one it modifies.
         modified = self.modified_test_names()
-        tests_modified_by_change = [test for test in failing_tests if test in modified]
-        candidates = [test for test in failing_tests if test not in modified]
+        tests_modified_by_change = []
+        candidates = []
+        for test in failing_tests:
+            if self.is_modified_test(test, modified):
+                tests_modified_by_change.append(test)
+            else:
+                candidates.append(test)
         if tests_modified_by_change:
             yield self._addToLog(
                 self.results_db_log_name,
@@ -1927,20 +1950,45 @@ class FindModifiedLayoutTests(shell.ShellCommand, AnalyzeChange):
     name = 'find-modified-layout-tests'
     description = 'find-modified-layout tests running'
     descriptionDone = 'Found modified layout tests'
-    RE_LAYOUT_TEST = br'^(\+\+\+).*(LayoutTests.*\.html|LayoutTests.*\.svg|LayoutTests.*\.xml)'
+    # Matches supported_test_extensions and is_test_file() in
+    # Tools/Scripts/webkitpy/layout_tests/controllers/layout_test_finder.py.
+    TEST_EXTENSIONS = ('html', 'shtml', 'xhtml', 'xht', 'htm', 'svg', 'xml', 'mht', 'php', 'pl', 'py')
+    RE_CHANGED_FILE = re.compile(br'^\+\+\+ (?P<path>LayoutTests/.+)$')
+    # Expectation lines look like "path/to/test.html  ['PASS']", with a variant after the extension if any.
+    RE_TEST_IN_EXPECTATIONS = re.compile(r'^\+(?P<test_name>.+?\.(?:{}))(?=[?#\s]|$)'.format('|'.join(TEST_EXTENSIONS)), re.MULTILINE)
     DIRECTORIES_TO_IGNORE = ['reference', 'reftest', 'resources', 'support', 'script-tests', 'tools']
-    SUFFIXES_TO_IGNORE = ['-expected', '-expected-mismatch', '-ref', '-notref']
+    PREFIXES_TO_IGNORE = ('ref-', 'notref-')
+    SUFFIXES_TO_IGNORE = ('-expected', '-expected-mismatch', '-ref', '-notref')
+    IGNORED_BASENAMES = ('boot.xml', 'root.xml')
+    IMPORTED_W3C_PREFIX = 'LayoutTests/imported/w3c/'
+    # Web platform tests written in JavaScript run through the HTML files checked in beside them.
+    # A window or worker test maps to its one wrapper, and an any test (which can have several)
+    # to a glob that FILTER_TESTS_TO_RUN_SCRIPT expands against new-expectations.txt (or that
+    # run-webkit-tests resolves in the checkout if new-expectations.txt cannot be read).
+    # Outside the web platform tests, such as the WebGPU conformance tests, these names are worker scripts.
+    WPT_DIRECTORIES = ('LayoutTests/imported/w3c/web-platform-tests/', 'LayoutTests/http/wpt/')
+    WPT_JS_TESTS = (('.any.js', '.any.*html'), ('.window.js', '.window.html'), ('.worker.js', '.worker.html'))
     MAX_MODIFIED_TESTS = 100
     LAYOUT_TESTS_PREFIX = 'LayoutTests/'
     EXPECTATIONS_FILE = 'new-expectations.txt'
     # Keep each stdin payload well below Twisted PB's 640 KB message limit.
     MAX_STDIN_BYTES = 256 * 1024
-    # Reads candidate test paths (one per line, relative to LayoutTests/) from stdin and prints the
-    # ones that appear under a "Tests to run" section of new-expectations.txt. Exits non-zero if
-    # the file is missing or has no "Tests to run" section, so the caller can fall back.
+    # Reads candidate test paths or globs (one per line, relative to LayoutTests/) from stdin and
+    # prints the concrete tests that appear under a "Tests to run" section of new-expectations.txt.
+    # Exits non-zero if the file is missing or has no "Tests to run" section, so the caller can fall back.
     FILTER_TESTS_TO_RUN_SCRIPT = '\n'.join([
-        'import sys',
-        'candidates = {line.strip() for line in sys.stdin if line.strip()}',
+        'import fnmatch, sys',
+        'candidates = [line.strip() for line in sys.stdin if line.strip()]',
+        'exact = {c for c in candidates if "*" not in c}',
+        'globs_by_dir = {}',
+        'other_globs = []',
+        'for c in candidates:',
+        '    if "*" in c:',
+        '        dirname = c.rpartition("/")[0]',
+        '        if "*" in dirname:',
+        '            other_globs.append(c)',
+        '        else:',
+        '            globs_by_dir.setdefault(dirname, []).append(c)',
         'in_tests_to_run = False',
         'saw_tests_to_run = False',
         'matched = set()',
@@ -1957,7 +2005,7 @@ class FindModifiedLayoutTests(shell.ShellCommand, AnalyzeChange):
         '                in_tests_to_run = False',
         '            elif in_tests_to_run:',
         '                test = stripped.split()[0].split("?", 1)[0].split("#", 1)[0]',
-        '                if test in candidates:',
+        '                if test in exact or any(fnmatch.fnmatchcase(test, p) for p in globs_by_dir.get(test.rpartition("/")[0], ())) or (other_globs and any(fnmatch.fnmatchcase(test, p) for p in other_globs)):',
         '                    matched.add(test)',
         'except OSError:',
         '    sys.exit(2)',
@@ -1976,6 +2024,12 @@ class FindModifiedLayoutTests(shell.ShellCommand, AnalyzeChange):
     @classmethod
     def _strip_layout_tests_prefix(cls, test):
         return test[len(cls.LAYOUT_TESTS_PREFIX):] if test.startswith(cls.LAYOUT_TESTS_PREFIX) else test
+
+    @staticmethod
+    def _candidate_matched(candidate, runnable_tests):
+        if '*' in candidate:
+            return any(layout_test_matches_pattern(test, candidate) for test in runnable_tests)
+        return candidate in runnable_tests
 
     @classmethod
     def _chunk_lines(cls, lines, max_bytes=None):
@@ -1997,8 +2051,9 @@ class FindModifiedLayoutTests(shell.ShellCommand, AnalyzeChange):
     @defer.inlineCallbacks
     def _filter_tests_in_expectations(self, tests):
         """
-        Returns the subset of `tests` (each a LayoutTests/... path) that appear under a "Tests to run"
-        section of new-expectations.txt on the worker, or None if the file cannot be used.
+        Returns the concrete tests (each a LayoutTests/... path) matching `tests` (which may include
+        globs) that appear under a "Tests to run" section of new-expectations.txt on the worker, or
+        None if the file cannot be used.
         """
         relative_paths = sorted({self._strip_layout_tests_prefix(test) for test in tests})
         matched = set()
@@ -2012,7 +2067,7 @@ class FindModifiedLayoutTests(shell.ShellCommand, AnalyzeChange):
             if command.results() != SUCCESS:
                 defer.returnValue(None)
             matched.update(line.strip() for line in command.stdout.splitlines() if line.strip())
-        defer.returnValue([test for test in tests if self._strip_layout_tests_prefix(test) in matched])
+        defer.returnValue([f'{self.LAYOUT_TESTS_PREFIX}{test}' for test in sorted(matched)])
 
     @defer.inlineCallbacks
     def run(self):
@@ -2021,7 +2076,7 @@ class FindModifiedLayoutTests(shell.ShellCommand, AnalyzeChange):
         rc = yield super().run()
         modified_tests = set()
         log_text = self.log_observer.getStdout()
-        match = re.findall(r'\+(.*\.html)', log_text) + re.findall(r'\+(.*\.svg)', log_text) + re.findall(r'\+(.*\.xml)', log_text)
+        match = self.RE_TEST_IN_EXPECTATIONS.findall(log_text)
         yield self._addToLog('stdio', '\nLooking for test expectation changes...\n')
         for test in match:
             yield self._addToLog('stdio', f'    LayoutTests/{test}\n')
@@ -2047,7 +2102,7 @@ class FindModifiedLayoutTests(shell.ShellCommand, AnalyzeChange):
                 yield self._addToLog('stdio', f'\nCould not read runnable tests from {self.EXPECTATIONS_FILE}; keeping all modified layout tests.\n')
             else:
                 runnable_set = set(runnable_tests)
-                tests_not_run = [test for test in tests_from_changed_files if test not in runnable_set]
+                tests_not_run = [test for test in tests_from_changed_files if not self._candidate_matched(test, runnable_set)]
                 if tests_not_run:
                     yield self._addToLog('stdio', '\nIgnoring {} modified layout test(s) that this queue does not run: {}\n'.format(len(tests_not_run), tests_not_run[:self.MAX_MODIFIED_TESTS]))
                 tests_from_changed_files = runnable_tests
@@ -2076,17 +2131,33 @@ class FindModifiedLayoutTests(shell.ShellCommand, AnalyzeChange):
         return defer.returnValue(self.results)
 
     def find_test_names_from_changed_files(self, changed_files):
-        tests = []
+        tests = set()
         for line in changed_files.splitlines():
-            match = re.search(self.RE_LAYOUT_TEST, line, re.IGNORECASE)
-            if match:
-                test_name = match.group(2).decode('utf-8')
-                if test_name.rsplit('.', 1)[0].endswith(tuple(self.SUFFIXES_TO_IGNORE)):
-                    continue
-                if any(directory in test_name.split('/') for directory in self.DIRECTORIES_TO_IGNORE):
-                    continue
-                tests.append(test_name)
-        return list(set(tests))
+            match = self.RE_CHANGED_FILE.search(line)
+            if not match:
+                continue
+            test_name = self.test_name_for_path(match.group('path').decode('utf-8'))
+            if test_name:
+                tests.add(test_name)
+        return list(tests)
+
+    def test_name_for_path(self, path):
+        """What run-webkit-tests is to run when this file changes, if anything."""
+        if any(directory in path.split('/') for directory in self.DIRECTORIES_TO_IGNORE):
+            return None
+        if path.startswith(self.WPT_DIRECTORIES):
+            for source_suffix, test_suffix in self.WPT_JS_TESTS:
+                if path.endswith(source_suffix):
+                    return path[:-len(source_suffix)] + test_suffix
+        basename = path.rpartition('/')[2]
+        if basename in self.IGNORED_BASENAMES or basename.endswith('_wsh.py'):
+            return None
+        if path.startswith(self.IMPORTED_W3C_PREFIX) and basename.endswith('.py'):
+            return None
+        stem, _, extension = path.rpartition('.')
+        if extension in self.TEST_EXTENSIONS and not stem.endswith(self.SUFFIXES_TO_IGNORE) and not basename.startswith(self.PREFIXES_TO_IGNORE):
+            return path
+        return None
 
     def getResultSummary(self):
         if self.results == WARNINGS:
