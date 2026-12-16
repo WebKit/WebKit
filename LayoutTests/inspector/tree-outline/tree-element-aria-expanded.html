@@ -1,0 +1,184 @@
+<!DOCTYPE html>
+<html>
+<head>
+<script src="../../http/tests/inspector/resources/inspector-test.js"></script>
+<script>
+function test()
+{
+    InspectorTest.redirectRequestAnimationFrame();
+
+    let suite = InspectorTest.createSyncSuite("TreeElement.AriaExpanded");
+
+    function expectAriaExpanded(treeElement, expected, message) {
+        let listItem = treeElement.listItemElement;
+        if (expected === null)
+            InspectorTest.expectFalse(listItem.hasAttribute("aria-expanded"), message);
+        else
+            InspectorTest.expectEqual(listItem.getAttribute("aria-expanded"), expected, message);
+
+        if (treeElement._childrenListNode)
+            InspectorTest.expectFalse(treeElement._childrenListNode.hasAttribute("aria-expanded"), `Children group for "${treeElement.title}" should not have aria-expanded.`);
+    }
+
+    suite.addTestCase({
+        name: "TreeElement.AriaExpanded.InitialState",
+        description: "Collapsed rows with children should have aria-expanded='false' on attach; leaves should not have aria-expanded.",
+        test() {
+            let treeOutline = new WI.TreeOutline;
+            let parent = new WI.TreeElement("Parent", {title: "Parent"}, {hasChildren: true});
+            let leaf = new WI.TreeElement("Leaf", {title: "Leaf"});
+
+            treeOutline.appendChild(parent);
+            treeOutline.appendChild(leaf);
+
+            expectAriaExpanded(parent, "false", "Collapsed parent should have aria-expanded='false' on attach.");
+            expectAriaExpanded(leaf, null, "Leaf should not have aria-expanded on attach.");
+
+            leaf.collapse();
+            expectAriaExpanded(leaf, null, "Collapsing a leaf should not add aria-expanded.");
+        }
+    });
+
+    suite.addTestCase({
+        name: "TreeElement.AriaExpanded.ExpandAndCollapse",
+        description: "Expanding and collapsing updates aria-expanded on the treeitem only, not on the group.",
+        test() {
+            let treeOutline = new WI.TreeOutline;
+            let parent = new WI.TreeElement("Parent", {title: "Parent"});
+            let child = new WI.TreeElement("Child", {title: "Child"});
+
+            treeOutline.appendChild(parent);
+            parent.appendChild(child);
+
+            expectAriaExpanded(parent, "false", "Parent with appended child should start with aria-expanded='false'.");
+
+            parent.expand();
+            expectAriaExpanded(parent, "true", "Expanded parent should have aria-expanded='true'.");
+
+            parent.collapse();
+            expectAriaExpanded(parent, "false", "Collapsed parent should have aria-expanded='false'.");
+        }
+    });
+
+    suite.addTestCase({
+        name: "TreeElement.AriaExpanded.HasChildrenChanges",
+        description: "Changing hasChildren adds or removes aria-expanded.",
+        test() {
+            let treeOutline = new WI.TreeOutline;
+            let item = new WI.TreeElement("Item", {title: "Item"});
+            let child = new WI.TreeElement("Child", {title: "Child"});
+
+            treeOutline.appendChild(item);
+            expectAriaExpanded(item, null, "Leaf should not have aria-expanded.");
+
+            item.hasChildren = true;
+            expectAriaExpanded(item, "false", "Setting hasChildren=true should set aria-expanded='false'.");
+
+            item.hasChildren = false;
+            expectAriaExpanded(item, null, "Setting hasChildren=false should remove aria-expanded.");
+
+            item.appendChild(child);
+            item.expand();
+            expectAriaExpanded(item, "true", "Expanded parent should have aria-expanded='true'.");
+
+            item.removeChild(child);
+            expectAriaExpanded(item, null, "Removing the last child should remove aria-expanded.");
+        }
+    });
+
+    suite.addTestCase({
+        name: "TreeElement.AriaExpanded.ExpandEmptiedRowThenAppendChild",
+        description: "Calling expand() on an emptied row and appending a child should keep aria-expanded in sync with the expanded class.",
+        test() {
+            let treeOutline = new WI.TreeOutline;
+            let parent = new WI.TreeElement("Parent", {title: "Parent"});
+            let child1 = new WI.TreeElement("Child 1", {title: "Child 1"});
+            let child2 = new WI.TreeElement("Child 2", {title: "Child 2"});
+
+            treeOutline.appendChild(parent);
+            parent.appendChild(child1);
+            parent.expand();
+            expectAriaExpanded(parent, "true", "Expanded parent should have aria-expanded='true'.");
+
+            parent.removeChild(child1);
+            expectAriaExpanded(parent, null, "Emptied parent should not have aria-expanded.");
+
+            parent.expand();
+            expectAriaExpanded(parent, null, "Calling expand() on an empty row should not add aria-expanded.");
+
+            parent.appendChild(child2);
+            InspectorTest.expectFalse(parent.listItemElement.classList.contains("expanded"), "Parent row should remain drawn collapsed.");
+            expectAriaExpanded(parent, "false", "Parent drawn collapsed should have aria-expanded='false'.");
+
+            parent.collapse();
+            parent.expand();
+            InspectorTest.expectThat(parent.listItemElement.classList.contains("expanded"), "Parent row should now be drawn expanded.");
+            expectAriaExpanded(parent, "true", "Re-expanded parent should have aria-expanded='true'.");
+        }
+    });
+
+    suite.addTestCase({
+        name: "TreeElement.AriaExpanded.ExpandEmptyRowThenPopulate",
+        description: "Calling expand() on a never-expanded empty row then setting hasChildren or appending a child should stay in sync.",
+        test() {
+            let treeOutline = new WI.TreeOutline;
+            let item = new WI.TreeElement("Item", {title: "Item"});
+            let child = new WI.TreeElement("Child", {title: "Child"});
+
+            treeOutline.appendChild(item);
+            item.expand();
+            expectAriaExpanded(item, null, "Empty row after expand() should not have aria-expanded.");
+
+            item.hasChildren = true;
+            InspectorTest.expectFalse(item.listItemElement.classList.contains("expanded"), "Row should remain drawn collapsed when only hasChildren changes.");
+            expectAriaExpanded(item, "false", "Collapsed row should have aria-expanded='false'.");
+
+            item.appendChild(child);
+            InspectorTest.expectThat(item.listItemElement.classList.contains("expanded"), "Row should expand when first child is appended.");
+            expectAriaExpanded(item, "true", "Expanded row should have aria-expanded='true'.");
+        }
+    });
+
+    suite.addTestCase({
+        name: "TreeElement.AriaExpanded.AttachedWhileExpanded",
+        description: "Rows marked expanded before attach should match their drawn state.",
+        test() {
+            let treeOutline = new WI.TreeOutline;
+
+            let preExpandedParent = new WI.TreeElement("PreExpandedParent", {title: "PreExpandedParent"}, {hasChildren: true});
+            preExpandedParent.expanded = true;
+            treeOutline.appendChild(preExpandedParent);
+            InspectorTest.expectThat(preExpandedParent.listItemElement.classList.contains("expanded"), "Pre-expanded parent should have expanded class.");
+            expectAriaExpanded(preExpandedParent, "true", "Pre-expanded parent should have aria-expanded='true'.");
+
+            let preExpandedEmpty = new WI.TreeElement("PreExpandedEmpty", {title: "PreExpandedEmpty"});
+            preExpandedEmpty.expanded = true;
+            treeOutline.appendChild(preExpandedEmpty);
+            InspectorTest.expectFalse(preExpandedEmpty.listItemElement.classList.contains("expanded"), "Pre-expanded empty row should not have expanded class.");
+            expectAriaExpanded(preExpandedEmpty, null, "Pre-expanded empty row should not have aria-expanded.");
+
+            preExpandedEmpty.hasChildren = true;
+            InspectorTest.expectFalse(preExpandedEmpty.listItemElement.classList.contains("expanded"), "Row should stay collapsed when hasChildren becomes true.");
+            expectAriaExpanded(preExpandedEmpty, "false", "Row should have aria-expanded='false' when hasChildren becomes true.");
+
+            let outer = new WI.TreeElement("Outer", {title: "Outer"}, {hasChildren: true});
+            let inner = new WI.TreeElement("Inner", {title: "Inner"}, {hasChildren: true});
+            let leaf = new WI.TreeElement("Leaf", {title: "Leaf"});
+            treeOutline.appendChild(outer);
+            outer.appendChild(inner);
+            inner.appendChild(leaf);
+            inner.expand();
+            outer.expand();
+            InspectorTest.expectThat(inner.listItemElement.classList.contains("expanded"), "Nested child expanded before parent should have expanded class.");
+            expectAriaExpanded(inner, "true", "Nested child expanded before parent should have aria-expanded='true'.");
+        }
+    });
+
+    suite.runTestCasesAndFinish();
+}
+</script>
+</head>
+<body onload="runTest()">
+    <p>Tests for WI.TreeElement aria-expanded state.</p>
+</body>
+</html>
