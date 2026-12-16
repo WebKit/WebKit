@@ -3288,6 +3288,22 @@ FloatRect AccessibilityRenderObject::localRect() const
     return renderText ? renderText->linesBoundingBox() : FloatRect();
 }
 
+FloatRect AccessibilityRenderObject::initialRelativeFrame() const
+{
+    CheckedPtr renderer = this->renderer();
+    if (!renderer)
+        return { };
+
+    // Unlike boundingBoxRect(), only map this renderer's own boxes (not absoluteFocusRingQuads), so we don't walk its descendants.
+    Vector<FloatQuad> quads;
+    renderer->absoluteQuads(quads);
+    auto rect = boundingBoxForQuads(renderer.get(), quads);
+#if !ENABLE(ACCESSIBILITY_LOCAL_FRAME)
+    rect.moveBy(remoteFrameOffset());
+#endif
+    return convertFrameToSpace(rect, AccessibilityConversionSpace::Page);
+}
+
 #if ENABLE(MATHML)
 bool AccessibilityRenderObject::isIgnoredElementWithinMathTree() const
 {

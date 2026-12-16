@@ -69,6 +69,7 @@ public:
     }
 
     FloatRect localRect() const final;
+    FloatRect initialRelativeFrame() const final;
     bool isNonLayerSVGObject() const final;
 
     bool isAttachment() const final;

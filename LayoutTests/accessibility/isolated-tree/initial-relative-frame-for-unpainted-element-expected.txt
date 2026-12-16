@@ -1,0 +1,11 @@
+This test ensures an element that appears offscreen, and so hasn't been painted, is exposed at its real position.
+
+button x: 200
+button y: 3000
+button width: 250
+button height: 44
+
+PASS successfullyParsed is true
+
+TEST COMPLETE
+Continue
