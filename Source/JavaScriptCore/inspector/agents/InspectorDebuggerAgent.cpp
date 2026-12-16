@@ -57,14 +57,34 @@
 #include <wtf/CheckedRef.h>
 #include <wtf/Function.h>
 #include <wtf/JSONValues.h>
+#include <wtf/NeverDestroyed.h>
 #include <wtf/Stopwatch.h>
 #include <wtf/TZoneMallocInlines.h>
+#include <wtf/ThreadSpecific.h>
 #include <wtf/TypeCasts.h>
 #include <wtf/text/MakeString.h>
 #include <wtf/text/StringToIntegerConversion.h>
 #include <wtf/text/WTFString.h>
 
 namespace Inspector {
+
+// A callback can run in a different frame than the one whose agent recorded its async call, and each frame of a process has its own agent,
+// so the async calls being dispatched are shared by all agents of a thread.
+static Vector<Ref<AsyncStackTrace>>& activeAsyncCalls()
+{
+    static NeverDestroyed<ThreadSpecific<Vector<Ref<AsyncStackTrace>>>> s_activeAsyncCalls;
+    return *s_activeAsyncCalls.get();
+}
+
+static void removeActiveAsyncCall(const AsyncStackTrace& asyncStackTrace)
+{
+    auto& activeCalls = activeAsyncCalls();
+    auto index = activeCalls.reverseFindIf([&](const Ref<AsyncStackTrace>& call) {
+        return call.ptr() == &asyncStackTrace;
+    });
+    if (index != notFound)
+        activeCalls.removeAt(index);
+}
 
 class SpecialBreakpoint final : public JSC::Breakpoint {
     WTF_MAKE_TZONE_ALLOCATED_INLINE(SpecialBreakpoint);
@@ -312,7 +332,10 @@ InspectorDebuggerAgent::InspectorDebuggerAgent(AgentContext& context)
     clearPauseDetails();
 }
 
-InspectorDebuggerAgent::~InspectorDebuggerAgent() = default;
+InspectorDebuggerAgent::~InspectorDebuggerAgent()
+{
+    removeActiveAsyncCalls();
+}
 
 void InspectorDebuggerAgent::didCreateFrontendAndBackend()
 {
@@ -542,6 +565,7 @@ void InspectorDebuggerAgent::willDispatchAsyncCall(AsyncCallType asyncCallType, 
 
     asyncStackTrace->willDispatchAsyncCall(m_asyncStackTraceDepth);
 
+    activeAsyncCalls().append(Ref { *asyncStackTrace });
     m_currentAsyncCallIdentifierStack.append(WTF::move(identifier));
 }
 
@@ -557,6 +581,7 @@ void InspectorDebuggerAgent::didDispatchAsyncCall(AsyncCallType asyncCallType, u
 
     asyncStackTrace->didDispatchAsyncCall();
 
+    removeActiveAsyncCall(*asyncStackTrace);
     m_currentAsyncCallIdentifierStack.removeLast(identifier);
 
     if (asyncStackTrace->isPending() || m_currentAsyncCallIdentifierStack.contains(identifier))
@@ -567,11 +592,14 @@ void InspectorDebuggerAgent::didDispatchAsyncCall(AsyncCallType asyncCallType, u
 
 AsyncStackTrace* InspectorDebuggerAgent::currentParentStackTrace() const
 {
-    if (m_currentAsyncCallIdentifierStack.isEmpty())
+    if (!m_asyncStackTraceDepth)
         return nullptr;
 
-    auto identifier = m_currentAsyncCallIdentifierStack.last();
-    return m_pendingAsyncCalls.get(identifier);
+    auto& activeCalls = activeAsyncCalls();
+    if (activeCalls.isEmpty())
+        return nullptr;
+
+    return activeCalls.last().ptr();
 }
 
 static Ref<Protocol::Debugger::Location> buildDebuggerLocation(const JSC::Breakpoint& debuggerBreakpoint)
@@ -2300,8 +2328,17 @@ void InspectorDebuggerAgent::clearExceptionValue()
     }
 }
 
+void InspectorDebuggerAgent::removeActiveAsyncCalls()
+{
+    for (auto& identifier : m_currentAsyncCallIdentifierStack) {
+        if (auto asyncStackTrace = m_pendingAsyncCalls.get(identifier))
+            removeActiveAsyncCall(*asyncStackTrace);
+    }
+}
+
 void InspectorDebuggerAgent::clearAsyncStackTraceData()
 {
+    removeActiveAsyncCalls();
     m_pendingAsyncCalls.clear();
     m_currentAsyncCallIdentifierStack.clear();
 

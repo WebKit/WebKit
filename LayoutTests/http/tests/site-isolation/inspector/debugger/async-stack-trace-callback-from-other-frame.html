@@ -1,0 +1,101 @@
+<!-- webkit-test-runner [ SiteIsolationEnabled=true ] -->
+<script src="../../../inspector/resources/inspector-test.js"></script>
+<script src="resources/site-isolation-debugger-test-utilities.js"></script>
+<script>
+function test() {
+    let suite = InspectorTest.createAsyncSuite("SiteIsolation.Debugger.AsyncStackTrace.CallbackFromOtherFrame");
+
+    let frameTarget;
+
+    function logStackTrace() {
+        let stackTrace = WI.debuggerManager.dataForTarget(frameTarget).stackTrace;
+        let depth = 0;
+        while (stackTrace) {
+            let names = stackTrace.callFrames.map((callFrame) => callFrame.functionName || "(anonymous)");
+            InspectorTest.log(`${depth ? "async " + depth : "sync"}: ${names.join(", ")}`);
+            stackTrace = stackTrace.parentStackTrace;
+            ++depth;
+        }
+    }
+
+    async function pauseAndLog(expression, {runIn = frameTarget} = {}) {
+        let paused = WI.debuggerManager.awaitEvent(WI.DebuggerManager.Event.Paused);
+        runIn.RuntimeAgent.evaluate.invoke({expression, objectGroup: "test"});
+        await paused;
+
+        InspectorTest.expectEqual(WI.debuggerManager.activeCallFrame.target, frameTarget, "The pause should be reported on the iframe's target.");
+        logStackTrace();
+
+        await WI.debuggerManager.resume();
+    }
+
+    suite.addTestCase({
+        name: "SiteIsolation.Debugger.AsyncStackTrace.CallbackFromOtherFrame.Setup",
+        async test() {
+            frameTarget = await waitForFrameTargetForURLContaining("async-stack-callback-frame.html");
+            InspectorTest.expectNotNull(frameTarget, "Should find the frame target.");
+        }
+    });
+
+    suite.addTestCase({
+        name: "SiteIsolation.Debugger.AsyncStackTrace.CallbackFromOtherFrame.Timer",
+        description: "The async parent of a callback that the iframe passes to the parent's setTimeout should be the iframe's call.",
+        async test() {
+            await pauseAndLog("scheduleTimerOnParent()");
+        }
+    });
+
+    suite.addTestCase({
+        name: "SiteIsolation.Debugger.AsyncStackTrace.CallbackFromOtherFrame.AnimationFrame",
+        description: "The async parent of a callback that the iframe passes to the parent's requestAnimationFrame should be the iframe's call.",
+        async test() {
+            await pauseAndLog("scheduleAnimationFrameOnParent()");
+        }
+    });
+
+    suite.addTestCase({
+        name: "SiteIsolation.Debugger.AsyncStackTrace.CallbackFromOtherFrame.EventListener",
+        description: "The async parent of a listener that the iframe adds to the parent's body should be the iframe's call.",
+        async test() {
+            await frameTarget.RuntimeAgent.evaluate.invoke({expression: "addListenerOnParent()", objectGroup: "test"});
+            await pauseAndLog("document.body.dispatchEvent(new Event('callback-test-event'))", {runIn: await InspectorTest.awaitMainFrameTarget()});
+        }
+    });
+
+    suite.addTestCase({
+        name: "SiteIsolation.Debugger.AsyncStackTrace.CallbackFromOtherFrame.EventListenerOnSelf",
+        async test() {
+            await frameTarget.RuntimeAgent.evaluate.invoke({expression: "addListenerOnSelf()", objectGroup: "test"});
+            await pauseAndLog("document.body.dispatchEvent(new Event('callback-test-event'))");
+        }
+    });
+
+    suite.addTestCase({
+        name: "SiteIsolation.Debugger.AsyncStackTrace.CallbackFromOtherFrame.Nested",
+        description: "A timer that the iframe schedules from inside a callback of the parent's timer should have both async parents.",
+        async test() {
+            await pauseAndLog("scheduleNestedOnParent()");
+        }
+    });
+
+    suite.addTestCase({
+        name: "SiteIsolation.Debugger.AsyncStackTrace.CallbackFromOtherFrame.AsyncStackTracesDisabledInReportingFrame",
+        description: "A pause that is reported by a frame with async stack traces disabled should not include the async call of another frame.",
+        async test() {
+            await frameTarget.DebuggerAgent.setAsyncStackTraceDepth(0);
+            try {
+                await pauseAndLog("scheduleTimerOnParent()");
+            } finally {
+                await frameTarget.DebuggerAgent.setAsyncStackTraceDepth(WI.debuggerManager.asyncStackTraceDepth);
+            }
+        }
+    });
+
+    suite.runTestCasesAndFinish();
+}
+</script>
+
+<body onload="runTest()">
+<p>Test that the async stack trace of a callback includes the call that scheduled it when the callback and the async call belong to different same-process frames.</p>
+<iframe src="resources/async-stack-callback-frame.html"></iframe>
+</body>

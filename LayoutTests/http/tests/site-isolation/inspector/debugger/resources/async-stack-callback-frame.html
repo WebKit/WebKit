@@ -1,0 +1,48 @@
+<script>
+function scheduleTimerOnParent()
+{
+    parent.setTimeout(function onParentTimer() {
+        debugger;
+    }, 0);
+}
+
+function scheduleAnimationFrameOnParent()
+{
+    parent.requestAnimationFrame(function onParentAnimationFrame() {
+        debugger;
+    });
+}
+
+function addListenerOnParent()
+{
+    let body = parent.document.body;
+    body.addEventListener("callback-test-event", function onParentEvent() {
+        body.removeEventListener("callback-test-event", onParentEvent);
+        debugger;
+    });
+}
+
+function addListenerOnSelf()
+{
+    let body = document.body;
+    body.addEventListener("callback-test-event", function onSelfEvent() {
+        body.removeEventListener("callback-test-event", onSelfEvent);
+        debugger;
+    });
+}
+
+function scheduleNestedOnParent()
+{
+    parent.setTimeout(function onParentTimerThatSchedules() {
+        scheduleTimerOnSelf();
+    }, 0);
+}
+
+function scheduleTimerOnSelf()
+{
+    setTimeout(function onSelfTimer() {
+        debugger;
+    }, 0);
+}
+</script>
+<p>Frame whose callbacks run on timers, animation frames and events that belong to the parent window.</p>

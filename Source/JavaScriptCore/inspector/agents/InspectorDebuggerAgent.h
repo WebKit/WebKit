@@ -239,6 +239,7 @@ private:
     void clearPauseDetails();
     void clearExceptionValue();
     void clearAsyncStackTraceData();
+    void removeActiveAsyncCalls();
 
     enum class ShouldDispatchResumed { No, WhenIdle, WhenContinued };
     void registerIdleHandler();

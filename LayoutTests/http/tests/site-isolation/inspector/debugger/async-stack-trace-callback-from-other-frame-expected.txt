@@ -1,0 +1,38 @@
+Test that the async stack trace of a callback includes the call that scheduled it when the callback and the async call belong to different same-process frames.
+
+
+
+== Running test suite: SiteIsolation.Debugger.AsyncStackTrace.CallbackFromOtherFrame
+-- Running test case: SiteIsolation.Debugger.AsyncStackTrace.CallbackFromOtherFrame.Setup
+PASS: Should find the frame target.
+
+-- Running test case: SiteIsolation.Debugger.AsyncStackTrace.CallbackFromOtherFrame.Timer
+PASS: The pause should be reported on the iframe's target.
+sync: onParentTimer
+async 1: setTimeout, scheduleTimerOnParent, Global Code
+
+-- Running test case: SiteIsolation.Debugger.AsyncStackTrace.CallbackFromOtherFrame.AnimationFrame
+PASS: The pause should be reported on the iframe's target.
+sync: onParentAnimationFrame
+async 1: requestAnimationFrame, scheduleAnimationFrameOnParent, Global Code
+
+-- Running test case: SiteIsolation.Debugger.AsyncStackTrace.CallbackFromOtherFrame.EventListener
+PASS: The pause should be reported on the iframe's target.
+sync: onParentEvent, Global Code
+async 1: addEventListener, addListenerOnParent, Global Code
+
+-- Running test case: SiteIsolation.Debugger.AsyncStackTrace.CallbackFromOtherFrame.EventListenerOnSelf
+PASS: The pause should be reported on the iframe's target.
+sync: onSelfEvent, Global Code
+async 1: addEventListener, addListenerOnSelf, Global Code
+
+-- Running test case: SiteIsolation.Debugger.AsyncStackTrace.CallbackFromOtherFrame.Nested
+PASS: The pause should be reported on the iframe's target.
+sync: onSelfTimer
+async 1: setTimeout, scheduleTimerOnSelf, onParentTimerThatSchedules
+async 2: setTimeout, scheduleNestedOnParent, Global Code
+
+-- Running test case: SiteIsolation.Debugger.AsyncStackTrace.CallbackFromOtherFrame.AsyncStackTracesDisabledInReportingFrame
+PASS: The pause should be reported on the iframe's target.
+sync: onParentTimer
+
