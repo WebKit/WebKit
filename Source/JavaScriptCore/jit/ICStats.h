@@ -179,6 +179,7 @@ static constexpr bool traceHandlerChains = false;
     macro(GetByValLoadPolyProtoHandler) \
     macro(GetByValMissPolyProtoHandler) \
     macro(GetByValGetterPolyProtoHandler) \
+    macro(GetByValIndexedNoIndexingMissHandler) \
     /* PutByVal handlers */ \
     macro(PutByValReplaceHandler) \
     macro(PutByValTransitionHandler) \
@@ -198,6 +199,7 @@ static constexpr bool traceHandlerChains = false;
     macro(InByValIndexedMegamorphicInHandler) \
     macro(InByValHitPolyProtoHandler) \
     macro(InByValMissPolyProtoHandler) \
+    macro(InByValIndexedNoIndexingInMissHandler) \
     /* DeleteByVal handlers */ \
     macro(DeleteByValDeleteHandler) \
     macro(DeleteByValMissHandler) \

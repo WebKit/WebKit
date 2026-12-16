@@ -256,6 +256,8 @@ class NativeExecutable;
     macro(InByValWithStringMissPolyProtoHandler, inByValWithStringMissPolyProtoHandler) \
     macro(InByValWithSymbolHitPolyProtoHandler, inByValWithSymbolHitPolyProtoHandler) \
     macro(InByValWithSymbolMissPolyProtoHandler, inByValWithSymbolMissPolyProtoHandler) \
+    macro(GetByValIndexedNoIndexingMissHandler, getByValIndexedNoIndexingMissHandler) \
+    macro(InByValIndexedNoIndexingInMissHandler, inByValIndexedNoIndexingInMissHandler) \
     macro(InByIdProxyObjectInHandler, inByIdProxyObjectInHandler) \
     macro(PutByIdProxyObjectStrictStoreHandler, putByIdProxyObjectStrictStoreHandler) \
     macro(PutByIdProxyObjectSloppyStoreHandler, putByIdProxyObjectSloppyStoreHandler) \
@@ -277,6 +279,7 @@ class NativeExecutable;
     macro(GetByValWithThisWithSymbolMissHandler, getByValWithThisWithSymbolMissHandler) \
     macro(GetByValWithThisWithStringGetterHandler, getByValWithThisWithStringGetterHandler) \
     macro(GetByValWithThisWithSymbolGetterHandler, getByValWithThisWithSymbolGetterHandler) \
+    macro(GetByValWithThisIndexedNoIndexingMissHandler, getByValWithThisIndexedNoIndexingMissHandler) \
     macro(GetByValArrayLengthHandler, getByValArrayLengthHandler) \
     macro(GetByValStringLengthHandler, getByValStringLengthHandler) \
     macro(GetByValDirectArgumentsLengthHandler, getByValDirectArgumentsLengthHandler) \

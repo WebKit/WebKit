@@ -7946,6 +7946,49 @@ MacroAssemblerCodeRef<JITThunkPtrTag> inByValWithSymbolMissPolyProtoHandler()
     return inByValInHandlerImpl<hit, isSymbol, usesPolyProto>();
 }
 
+template<bool isIn, bool withThis = false>
+static MacroAssemblerCodeRef<JITThunkPtrTag> indexedNoIndexingMissHandlerImpl()
+{
+    CCallHelpers jit;
+
+    static_assert(!(isIn && withThis));
+    using Regs = GetByRegisters<true, withThis>;
+    static_assert(BaselineJITRegisters::InByVal::baseGPR == BaselineJITRegisters::GetByVal::baseGPR);
+    static_assert(BaselineJITRegisters::InByVal::propertyGPR == BaselineJITRegisters::GetByVal::propertyGPR);
+    static_assert(BaselineJITRegisters::InByVal::propertyCacheGPR == BaselineJITRegisters::GetByVal::propertyCacheGPR);
+    static_assert(BaselineJITRegisters::InByVal::scratch1GPR == BaselineJITRegisters::GetByVal::scratch1GPR);
+    static_assert(BaselineJITRegisters::InByVal::resultGPR == BaselineJITRegisters::GetByVal::resultGPR);
+
+    InlineCacheCompiler::emitICStubPrologue(jit);
+    traceHandler(jit, isIn ? ICEvent::InByValIndexedNoIndexingInMissHandler : ICEvent::GetByValIndexedNoIndexingMissHandler);
+
+    CCallHelpers::JumpList fallThrough;
+
+    fallThrough.append(jit.branchIfNotInt32(Regs::propertyGPR));
+    fallThrough.append(InlineCacheCompiler::emitDataICCheckStructure(jit, Regs::baseGPR, Regs::scratch1GPR));
+    auto failAndIgnore = jit.branch32(CCallHelpers::LessThan, Regs::propertyGPR, CCallHelpers::TrustedImm32(0));
+
+    if constexpr (isIn)
+        jit.boxBoolean(false, Regs::resultGPR);
+    else
+        jit.moveTrustedValue(jsUndefined(), Regs::resultGPR);
+    InlineCacheCompiler::emitICStubEpilogue(jit);
+    jit.ret();
+
+    failAndIgnore.link(&jit);
+    jit.add8(CCallHelpers::TrustedImm32(1), CCallHelpers::Address(Regs::propertyCacheGPR, PropertyInlineCache::offsetOfCountdown()));
+
+    fallThrough.link(&jit);
+    InlineCacheCompiler::emitDataICJumpNextHandler(jit);
+
+    LinkBuffer patchBuffer(jit, GLOBAL_THUNK_ID, LinkBuffer::Profile::InlineCache);
+    return FINALIZE_THUNK(patchBuffer, JITThunkPtrTag, "IndexedNoIndexing miss handler"_s, "IndexedNoIndexing miss handler");
+}
+
+MacroAssemblerCodeRef<JITThunkPtrTag> getByValIndexedNoIndexingMissHandler() { return indexedNoIndexingMissHandlerImpl<false, false>(); }
+MacroAssemblerCodeRef<JITThunkPtrTag> getByValWithThisIndexedNoIndexingMissHandler() { return indexedNoIndexingMissHandlerImpl<false, true>(); }
+MacroAssemblerCodeRef<JITThunkPtrTag> inByValIndexedNoIndexingInMissHandler() { return indexedNoIndexingMissHandlerImpl<true, false>(); }
+
 template<bool isSymbol>
 static MacroAssemblerCodeRef<JITThunkPtrTag> deleteByValDeleteHandlerImpl()
 {
@@ -9961,6 +10004,14 @@ AccessGenerationResult InlineCacheCompiler::compileOneAccessCaseHandler(const Ve
                     auto code = vm.getCTIStub(accessCase.uid()->isSymbol() ? CommonJITThunkID::GetByValWithThisWithSymbolGetterHandler : CommonJITThunkID::GetByValWithThisWithStringGetterHandler).retagged<JITStubRoutinePtrTag>();
                     return finishPreCompiledCodeGeneration(WTF::move(code), WTF::move(watchedConditions), WTF::move(additionalWatchpointSets));
                 }
+                case AccessCase::IndexedNoIndexingMiss: {
+                    ASSERT(!accessCase.viaGlobalProxy());
+                    collectConditions(accessCase, watchedConditions, checkingConditions);
+                    if (!checkingConditions.isEmpty())
+                        break;
+                    auto code = vm.getCTIStub(CommonJITThunkID::GetByValWithThisIndexedNoIndexingMissHandler).retagged<JITStubRoutinePtrTag>();
+                    return finishPreCompiledCodeGeneration(WTF::move(code), WTF::move(watchedConditions), WTF::move(additionalWatchpointSets));
+                }
                 default:
                     break;
                 }
@@ -10285,6 +10336,15 @@ AccessGenerationResult InlineCacheCompiler::compileOneAccessCaseHandler(const Ve
                     }
                     break;
                 }
+                case AccessCase::IndexedNoIndexingMiss: {
+                    ASSERT(!accessCase.viaGlobalProxy());
+                    collectConditions(accessCase, watchedConditions, checkingConditions);
+                    if (checkingConditions.isEmpty()) {
+                        auto code = vm.getCTIStub(CommonJITThunkID::GetByValIndexedNoIndexingMissHandler).retagged<JITStubRoutinePtrTag>();
+                        return finishPreCompiledCodeGeneration(WTF::move(code), WTF::move(watchedConditions), WTF::move(additionalWatchpointSets));
+                    }
+                    break;
+                }
                 default:
                     break;
                 }
@@ -10440,6 +10500,15 @@ AccessGenerationResult InlineCacheCompiler::compileOneAccessCaseHandler(const Ve
                             code = vm.getCTIStub(accessCase.m_type == AccessCase::InHit ? CommonJITThunkID::InByValWithSymbolHitHandler : CommonJITThunkID::InByValWithSymbolMissHandler).retagged<JITStubRoutinePtrTag>();
                         else
                             code = vm.getCTIStub(accessCase.m_type == AccessCase::InHit ? CommonJITThunkID::InByValWithStringHitHandler : CommonJITThunkID::InByValWithStringMissHandler).retagged<JITStubRoutinePtrTag>();
+                        return finishPreCompiledCodeGeneration(WTF::move(code), WTF::move(watchedConditions), WTF::move(additionalWatchpointSets));
+                    }
+                    break;
+                }
+                case AccessCase::IndexedNoIndexingInMiss: {
+                    ASSERT(!accessCase.viaGlobalProxy());
+                    collectConditions(accessCase, watchedConditions, checkingConditions);
+                    if (checkingConditions.isEmpty()) {
+                        auto code = vm.getCTIStub(CommonJITThunkID::InByValIndexedNoIndexingInMissHandler).retagged<JITStubRoutinePtrTag>();
                         return finishPreCompiledCodeGeneration(WTF::move(code), WTF::move(watchedConditions), WTF::move(additionalWatchpointSets));
                     }
                     break;
