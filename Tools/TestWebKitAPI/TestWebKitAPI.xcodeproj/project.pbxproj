@@ -911,6 +911,7 @@
 				WebCore/cocoa/PlanarImageConverterCVTests.mm,
 				WebCore/cocoa/PlatformScreenTests.mm,
 				WebCore/cocoa/PrivateClickMeasurementCocoa.mm,
+				WebCore/cocoa/ProcessIdentityTests.cpp,
 				WebCore/cocoa/ResourceMonitor.mm,
 				WebCore/cocoa/ScrollbarWidthCrash.mm,
 				WebCore/cocoa/SerializedCryptoKeyWrap.mm,
