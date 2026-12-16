@@ -43,9 +43,9 @@ public:
 
     // Returns true if the native object is new to this set.
     ALWAYS_INLINE bool addReference(JSCell*, T*);
-    
-    void sweep(VM&, CollectionScope);
-    
+
+    void sweepInParallel(VM&, CollectionScope, NOESCAPE const Invocable<bool(T*)> auto& destroyInParallel);
+
     size_t size() const { return m_bytes; };
     
 private:

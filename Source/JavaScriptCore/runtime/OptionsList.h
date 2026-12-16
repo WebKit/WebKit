@@ -250,6 +250,7 @@ bool hasCapacityToUseLargeGigacage();
     v(Bool, dumpSizeClasses, false, Normal, nullptr) \
     v(Bool, stealEmptyBlocksFromOtherAllocators, true, Normal, nullptr) \
     v(Unsigned, weakBlockPoolDivisor, 16, Normal, "MarkedBlocks per empty WeakBlock the Heap keeps pooled for reuse. 0 pools nothing.") \
+    v(Unsigned, parallelArrayBufferSweepThreshold, 8192, Normal, "how many ArrayBuffers a collection must sweep before the marking helpers share the sweep"_s) \
     v(Bool, eagerlyUpdateTopCallFrame, false, Normal, nullptr) \
     v(Bool, dumpZappedCellCrashData, false, Normal, nullptr) \
     \

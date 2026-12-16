@@ -542,7 +542,10 @@ public:
     // sweep running finalizeDeadHandles() off the mutator must finish before the next collection
     // reaps. clearConcurrently() must run on a GC aware thread, one that stop-the-world pauses
     // halt, so it never runs while the world is stopped, which is when marking and reaping walk the
-    // weak blocks. Never hold it across a finalizer, since clearing a handle may take it.
+    // weak blocks. The marking helpers may still clear() with the world stopped, between the end of
+    // marking and the conductor's reaping, when nothing walks the weak blocks; this lock serializes
+    // the block releases those clears trigger.
+    // Never hold it across a finalizer, since clearing a handle may take it.
     Lock& weakBlockLock() WTF_RETURNS_LOCK(m_weakBlockLock) { return m_weakBlockLock; }
 
 #if ENABLE(RESOURCE_USAGE)
@@ -746,13 +749,13 @@ private:
     void reconcileCodeBlockOwnDataInParallel() WTF_REQUIRES_CAPABILITY(conductorWithWorldStoppedRole);
     void reconcileWeakReferencesInParallel() WTF_REQUIRES_CAPABILITY(conductorWithWorldStoppedRole);
     void destroyRetainedStringsInParallel() WTF_REQUIRES_CAPABILITY(conductorWithWorldStoppedRole);
+    void sweepArrayBuffersInParallel() WTF_REQUIRES_CAPABILITY(conductorWithWorldStoppedRole);
     void pruneDeadReferences() WTF_REQUIRES_CAPABILITY(conductorWithWorldStoppedRole);
     void prepareForAllocation() WTF_REQUIRES_CAPABILITY(conductorWithWorldStoppedRole);
 
     void cancelDeferredWorkIfNeeded() WTF_REQUIRES_CAPABILITY(conductorWithWorldStoppedRole);
     void reapWeakHandles() WTF_REQUIRES_CAPABILITY(conductorWithWorldStoppedRole);
     void reconcileWeakGCHashTables() WTF_REQUIRES_CAPABILITY(conductorWithWorldStoppedRole);
-    void sweepArrayBuffers() WTF_REQUIRES_CAPABILITY(conductorWithWorldStoppedRole);
     void snapshotUnswept() WTF_REQUIRES_CAPABILITY(conductorWithWorldStoppedRole);
     void pruneUnusedSourceProviderCaches() WTF_REQUIRES_SHARED_CAPABILITY(m_accessHolderRole);
 

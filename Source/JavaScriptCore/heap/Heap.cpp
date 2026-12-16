@@ -1048,7 +1048,6 @@ void Heap::pruneDeadReferences()
     cancelDeferredWorkIfNeeded();
     reapWeakHandles();
     reconcileWeakGCHashTables();
-    sweepArrayBuffers();
     snapshotUnswept();
     reconcileWeakReferencesAtGCEnd();
     removeDeadCompilerWorklistEntries();
@@ -1934,9 +1933,18 @@ void Heap::reconcileWeakGCHashTables()
     });
 }
 
-void Heap::sweepArrayBuffers()
+void Heap::sweepArrayBuffersInParallel()
 {
-    m_arrayBuffers.sweep(vm(), collectionScope().value_or(CollectionScope::Full));
+    m_arrayBuffers.sweepInParallel(
+        vm(),
+        collectionScope().value_or(CollectionScope::Full),
+        [](ArrayBuffer* buffer) {
+            if (!buffer->canBeDeletedOnAnotherThread())
+                return false;
+            ASSERT(!buffer->refCount());
+            delete buffer;
+            return true;
+        });
 }
 
 void Heap::snapshotUnswept()

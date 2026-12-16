@@ -158,7 +158,10 @@ public:
 
     ~ArrayBufferContents()
     {
-        if (RefPtr destructor = m_destructor) {
+        if (m_usesPrimitiveGigacageDestructor) {
+            ASSERT(!m_destructor);
+            Gigacage::free(Gigacage::Primitive, m_data.getUnsafe());
+        } else if (RefPtr destructor = m_destructor) {
             // FIXME: We shouldn't use getUnsafe here: https://bugs.webkit.org/show_bug.cgi?id=197698
             destructor->run(m_data.getUnsafe());
         }
@@ -203,6 +206,7 @@ public:
         swap(m_sizeInBytes, other.m_sizeInBytes);
         swap(m_maxByteLength, other.m_maxByteLength);
         swap(m_hasMaxByteLength, other.m_hasMaxByteLength);
+        swap(m_usesPrimitiveGigacageDestructor, other.m_usesPrimitiveGigacageDestructor);
     }
 
     ArrayBufferContents detach()
@@ -215,6 +219,9 @@ public:
     JS_EXPORT_PRIVATE void shareWith(ArrayBufferContents&) const;
 
 private:
+    enum class PrimitiveGigacageTag : uint8_t { Tag };
+    ArrayBufferContents(void* data, size_t sizeInBytes, PrimitiveGigacageTag);
+
     void reset()
     {
         m_data = nullptr;
@@ -224,6 +231,7 @@ private:
         m_sizeInBytes = 0;
         m_maxByteLength = 0;
         m_hasMaxByteLength = false;
+        m_usesPrimitiveGigacageDestructor = false;
     }
 
     friend class ArrayBuffer;
@@ -246,6 +254,9 @@ private:
     size_t m_sizeInBytes { 0 };
     size_t m_maxByteLength { 0 };
     bool m_hasMaxByteLength { false };
+    // Freed with Gigacage::free(Gigacage::Primitive) directly, so freeing does not touch the shared
+    // primitiveGigacageDestructor() refcount. Implies !m_destructor and !m_shared.
+    bool m_usesPrimitiveGigacageDestructor { false };
 };
 
 class ArrayBuffer final : public GCIncomingRefCounted<ArrayBuffer> {
@@ -337,6 +348,15 @@ public:
     JS_EXPORT_PRIVATE ~ArrayBuffer();
 
     JS_EXPORT_PRIVATE static Ref<SharedTask<void(void*)>> primitiveGigacageDestructor();
+
+    bool canBeDeletedOnAnotherThread() const
+    {
+        if (m_detachingWatchpointSet.inflatedSetConcurrently())
+            return false;
+        if (m_contents.m_shared || m_contents.m_memoryHandle)
+            return false;
+        return !m_contents.m_destructor;
+    }
 
     std::expected<int64_t, GrowFailReason> grow(VM&, size_t newByteLength);
     std::expected<int64_t, GrowFailReason> resize(VM&, size_t newByteLength);

@@ -110,17 +110,22 @@ static JSManagedValueHandleOwner& managedValueHandleOwner()
 
 - (void)dealloc
 {
-    JSVirtualMachine *virtualMachine = [[[self value] context] virtualMachine];
-    if (virtualMachine) {
-        auto copy = adoptNS([m_owners copy]);
-        for (id owner in [copy keyEnumerator]) {
-            size_t count = reinterpret_cast<size_t>(NSMapGet(m_owners.get(), (__bridge void*)owner));
-            while (count--)
-                [virtualMachine removeManagedReference:self withOwner:owner];
+    if (RefPtr lock = m_lock) {
+        // Clearing a Weak<> requires heap access. Holding the lock across the whole body nests the acquisitions in
+        // -value and -removeManagedReference:withOwner:, so the lock is released, and microtasks drained, only once.
+        WTF::Locker<JSC::JSLock> locker(lock.get());
+        JSVirtualMachine *virtualMachine = [[[self value] context] virtualMachine];
+        if (virtualMachine) {
+            RetainPtr<NSMapTable> copy = adoptNS([m_owners copy]);
+            for (id owner in [copy keyEnumerator]) {
+                size_t count = reinterpret_cast<size_t>(NSMapGet(m_owners.get(), (__bridge void*)owner));
+                while (count--)
+                    [virtualMachine removeManagedReference:self withOwner:owner];
+            }
         }
-    }
-
-    [self disconnectValue];
+        [self disconnectValue];
+    } else
+        [self disconnectValue];
     [super dealloc];
 }
 
