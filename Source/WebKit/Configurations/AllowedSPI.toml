@@ -2654,3 +2654,16 @@ symbols = [
     "SecCodeCopySigningInformation",
     "SecStaticCodeCreateWithPath",
 ]
+
+# Lets WKWebView name the origin of the content that it donates.
+[[not-web-essential]]
+request = "rdar://194851838"
+requires = ["HAVE_UIINTELLIGENCESUPPORT_FRAMEWORK"]
+swift-decls = [
+    { name = "UIIntelligenceSupport.IntelligenceElement.Content.webContent", type_kinds = { "Content" = "enum", "IntelligenceElement" = "struct" } },
+    { name = "UIIntelligenceSupport.IntelligenceElement.WebContent", type_kinds = { "IntelligenceElement" = "struct", "WebContent" = "struct" } },
+    { name = "UIIntelligenceSupport.IntelligenceElement.WebContent.init(origin:)", type_kinds = { "IntelligenceElement" = "struct", "WebContent" = "struct" } },
+    { name = "UIIntelligenceSupport.IntelligenceElement.WebContent.Origin", type_kinds = { "IntelligenceElement" = "struct", "Origin" = "struct", "WebContent" = "struct" } },
+    { name = "UIIntelligenceSupport.IntelligenceElement.WebContent.Origin.init(scheme:host:port:)", type_kinds = { "IntelligenceElement" = "struct", "Origin" = "struct", "WebContent" = "struct" } },
+]
+allow-unused = true
