@@ -28,15 +28,19 @@
 #if USE(QUICK_LOOK)
 
 #import "Helpers/DeprecatedGlobalValues.h"
+#import "Helpers/cocoa/HTTPServer.h"
 #import "Helpers/cocoa/PDFTestHelpers.h"
 #import "Helpers/PlatformUtilities.h"
 #import "Helpers/Test.h"
+#import "Helpers/cocoa/SiteIsolationTestUtilities.h"
+#import "Helpers/cocoa/TestNavigationDelegate.h"
 #import "Helpers/cocoa/TestProtocol.h"
 #import "Helpers/cocoa/TestWKWebView.h"
 #import <CoreServices/CoreServices.h>
 #import <WebCore/WebCoreThread.h>
 #import <WebKit/WKNavigationDelegatePrivate.h>
 #import <WebKit/WKProcessPoolPrivate.h>
+#import <WebKit/WKSecurityOrigin.h>
 #import <WebKit/WKWebViewConfigurationPrivate.h>
 #import <WebKit/WKWebViewPrivateForTesting.h>
 #import <WebKit/WebDataSourcePrivate.h>
@@ -46,6 +50,7 @@
 #import <WebKit/WebViewPrivate.h>
 #import <WebKit/_WKDownload.h>
 #import <WebKit/_WKDownloadDelegate.h>
+#import <WebKit/_WKFrameTreeNode.h>
 #import <wtf/NeverDestroyed.h>
 #import <wtf/cocoa/TypeCastsCocoa.h>
 #import <wtf/darwin/DispatchExtras.h>
@@ -578,5 +583,69 @@ TEST(QuickLook, LoadPasswordProtectedPagesDocument)
 }
 
 #endif
+
+// With site isolation, a QuickLook preview must commit and keep its frame's URL and origin.
+static bool loadWithoutWebContentTermination(TestWKWebView *webView, TestNavigationDelegate *delegate, NSString *urlString)
+{
+    __block bool done = false;
+    __block bool terminated = false;
+    delegate.didFinishNavigation = ^(WKWebView *, WKNavigation *) {
+        done = true;
+    };
+    delegate.webContentProcessDidTerminate = ^(WKWebView *, _WKProcessTerminationReason) {
+        terminated = true;
+        done = true;
+    };
+    [webView loadRequest:[NSURLRequest requestWithURL:[NSURL URLWithString:urlString]]];
+    TestWebKitAPI::Util::run(&done);
+    delegate.didFinishNavigation = nil;
+    delegate.webContentProcessDidTerminate = nil;
+    return !terminated;
+}
+
+static RetainPtr<_WKFrameTreeNode> quickLookFrameTree(WKWebView *webView)
+{
+    __block RetainPtr<_WKFrameTreeNode> result;
+    __block bool done = false;
+    [webView _frames:^(_WKFrameTreeNode *node) {
+        result = node;
+        done = true;
+    }];
+    TestWebKitAPI::Util::run(&done);
+    return result;
+}
+
+TEST(QuickLook, SiteIsolatedPreviewInMainFrame)
+{
+    RetainPtr data = [NSData dataWithContentsOfURL:pagesDocumentURL().get()];
+    HTTPServer server({ { "/doc.pages"_s, { { { "Content-Type"_s, "application/x-iwork-pages-sffpages"_s } }, data.get() } } }, HTTPServer::Protocol::HttpsProxy);
+    auto [webView, delegate] = siteIsolatedViewAndDelegate(server);
+    EXPECT_TRUE(loadWithoutWebContentTermination(webView.get(), delegate.get(), @"https://example.com/doc.pages"));
+    RetainPtr tree = quickLookFrameTree(webView.get());
+    EXPECT_WK_STREQ(tree.get().info.request.URL.absoluteString, @"https://example.com/doc.pages");
+    EXPECT_WK_STREQ(tree.get().info.securityOrigin.protocol, @"https");
+    EXPECT_WK_STREQ(tree.get().info.securityOrigin.host, @"example.com");
+}
+
+TEST(QuickLook, SiteIsolatedPreviewInCrossSiteIframe)
+{
+    RetainPtr data = [NSData dataWithContentsOfURL:pagesDocumentURL().get()];
+    HTTPServer server({
+        { "/main"_s, { "<iframe src='https://webkit.org/doc.pages'></iframe>"_s } },
+        { "/doc.pages"_s, { { { "Content-Type"_s, "application/x-iwork-pages-sffpages"_s } }, data.get() } },
+    }, HTTPServer::Protocol::HttpsProxy);
+    auto [webView, delegate] = siteIsolatedViewAndDelegate(server);
+    EXPECT_TRUE(loadWithoutWebContentTermination(webView.get(), delegate.get(), @"https://example.com/main"));
+
+    // The subframe's preview can commit after the main frame finishes loading.
+    EXPECT_TRUE(TestWebKitAPI::Util::waitFor([&] {
+        RetainPtr tree = quickLookFrameTree(webView.get());
+        return tree.get().childFrames.count == 1 && [tree.get().childFrames.firstObject.info.securityOrigin.host isEqualToString:@"webkit.org"];
+    }));
+    RetainPtr tree = quickLookFrameTree(webView.get());
+    WKFrameInfo *child = tree.get().childFrames.firstObject.info;
+    EXPECT_WK_STREQ(child.request.URL.absoluteString, @"https://webkit.org/doc.pages");
+    EXPECT_WK_STREQ(child.securityOrigin.protocol, @"https");
+}
 
 #endif // USE(QUICK_LOOK)

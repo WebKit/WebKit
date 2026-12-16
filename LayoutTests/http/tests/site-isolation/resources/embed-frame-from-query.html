@@ -1,0 +1,7 @@
+<body>
+<script>
+const frame = document.createElement("iframe");
+frame.src = new URLSearchParams(location.search).get("src");
+document.body.appendChild(frame);
+</script>
+</body>

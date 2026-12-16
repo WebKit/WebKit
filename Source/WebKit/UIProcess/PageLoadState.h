@@ -39,6 +39,7 @@ enum class ResourceResponseSource : uint8_t;
 namespace WebKit {
 
 class WebPageProxy;
+enum class ProvisionalURLIsRejected : bool;
 enum class ShouldClearProvisionalURL : bool;
 enum class Source;
 
@@ -185,7 +186,7 @@ public:
     void didReceiveServerRedirectForProvisionalLoad(const Transaction::Token&, const URL&);
     void didFailProvisionalLoad(const Transaction::Token&);
 
-    void didCommitLoad(const Transaction::Token&, const WebCore::CertificateInfo&, bool hasInsecureContent, bool usedLegacyTLS, bool privateRelayed, const String& proxyName, const WebCore::ResourceResponseSource, const WebCore::SecurityOriginData&);
+    void didCommitLoad(const Transaction::Token&, const WebCore::CertificateInfo&, bool hasInsecureContent, bool usedLegacyTLS, bool privateRelayed, const String& proxyName, const WebCore::ResourceResponseSource, const WebCore::SecurityOriginData&, ProvisionalURLIsRejected);
 
     void receivedQualifiedServerTrust(const Transaction::Token&, WebCore::CertificateInfo&&, WebCore::CertificateInfo&&);
 

@@ -1,0 +1,54 @@
+<!DOCTYPE html><!-- webkit-test-runner [ SiteIsolationEnabled=true ] -->
+<html>
+<body>
+<script>
+const summary = "Tests that a subframe load that is server-redirected across sites still commits, in either direction.";
+
+// Each arm's landing page is on localhost and reports to this page, so this page sees the origin its frame committed.
+const arms = [
+    { name: "cross-site to same-site as the parent", parent: "http://localhost:8000", from: "http://127.0.0.1:8000", to: "http://localhost:8000" },
+    { name: "same-site as the parent to cross-site", from: "http://127.0.0.1:8000", to: "http://localhost:8000" },
+];
+
+let origins = {};
+let finished = false;
+
+if (window.testRunner) {
+    testRunner.dumpAsText();
+    testRunner.waitUntilDone();
+}
+
+function finish(result) {
+    if (finished)
+        return;
+    finished = true;
+    document.body.innerText = summary + "\n" + result;
+    if (window.testRunner)
+        testRunner.notifyDone();
+}
+
+addEventListener("message", (event) => {
+    origins[event.data] = event.origin;
+    if (Object.keys(origins).length < arms.length)
+        return;
+    for (const [index, arm] of arms.entries()) {
+        if (origins[index] !== arm.to) {
+            finish("FAIL: no load committed for " + arm.to + " (" + arm.name + "). Got " + JSON.stringify(origins) + ".");
+            return;
+        }
+    }
+    finish("PASS");
+});
+
+for (const [index, arm] of arms.entries()) {
+    const landingURL = arm.to + "/site-isolation/resources/report-arm-to-top.html?arm=" + index;
+    const redirectURL = arm.from + "/resources/redirect.py?url=" + encodeURIComponent(landingURL);
+    const frame = document.createElement("iframe");
+    frame.src = arm.parent ? arm.parent + "/site-isolation/resources/embed-frame-from-query.html?src=" + encodeURIComponent(redirectURL) : redirectURL;
+    document.body.appendChild(frame);
+}
+
+setTimeout(() => finish("FAIL: timed out. Got " + JSON.stringify(origins) + "."), 15000);
+</script>
+</body>
+</html>

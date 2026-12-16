@@ -1,0 +1,16 @@
+<!DOCTYPE html><!-- webkit-test-runner [ SiteIsolationEnabled=true IPCTestingAPIEnabled=true IgnoreInvalidMessageWhenIPCTestingAPIEnabled=true ] -->
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<script src="resources/ipc-validation-helpers.js"></script>
+<script src="resources/post-message-forged-frame-commit-helpers.js"></script>
+<body>
+<script>
+promise_test(async (t) => {
+    if (!window.IPC)
+        return;
+    const { origins, invalidMessage } = await replayChildLoad(t, "provisional URL change");
+    assert_array_equals(origins, [], "origins of the messages delivered from the child");
+    assert_equals(invalidMessage, "", "rejected message");
+}, "A process cannot change a frame's provisional URL to a site it does not host, commit, and then post as that site");
+</script>
+</body>

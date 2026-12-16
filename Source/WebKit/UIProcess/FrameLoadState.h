@@ -25,6 +25,7 @@
 
 #pragma once
 
+#include <WebCore/ProcessIdentifier.h>
 #include <wtf/AbstractRefCountedAndCanMakeWeakPtr.h>
 #include <wtf/URL.h>
 #include <wtf/WeakHashSet.h>
@@ -32,6 +33,7 @@
 namespace WebKit {
 
 enum class IsMainFrame : bool;
+enum class ProvisionalURLIsRejected : bool { No, Yes };
 enum class ShouldClearProvisionalURL : bool { No, Yes };
 
 class FrameLoadStateObserver : public AbstractRefCountedAndCanMakeWeakPtr<FrameLoadStateObserver> {
@@ -64,7 +66,7 @@ public:
     void addObserver(FrameLoadStateObserver&);
     void removeObserver(FrameLoadStateObserver&);
 
-    void didStartProvisionalLoad(URL&&);
+    void didStartProvisionalLoad(URL&&, ProvisionalURLIsRejected = ProvisionalURLIsRejected::No);
     void didExplicitOpen(URL&&, ShouldClearProvisionalURL);
     void didReceiveServerRedirectForProvisionalLoad(URL&&);
     void didFailProvisionalLoad();
@@ -80,6 +82,14 @@ public:
     const URL& url() const LIFETIME_BOUND { return m_url; }
     void setURL(URL&&);
     const URL& provisionalURL() const LIFETIME_BOUND { return m_provisionalURL; }
+    ProvisionalURLIsRejected provisionalURLIsRejected() const { return m_provisionalURLIsRejected; }
+    void setProvisionalURLIsRejected() { m_provisionalURLIsRejected = ProvisionalURLIsRejected::Yes; }
+
+    // FIXME: Remove once WebFrameProxy::loadData places its load in a process for its base URL's site
+    // (https://bugs.webkit.org/show_bug.cgi?id=334938). Until then, the process it was sent to may adopt exactly this
+    // URL, even on a site it does not host.
+    void setLoadDataURLExemptUntilCommit(const URL& url, WebCore::ProcessIdentifier process) { m_loadDataURLExemption = LoadDataURLExemption { url, process }; }
+    bool isLoadDataURLExemptUntilCommit(const URL& url, WebCore::ProcessIdentifier process) const { return m_loadDataURLExemption && m_loadDataURLExemption->url == url && m_loadDataURLExemption->process == process; }
 
     void setUnreachableURL(const URL&);
     const URL& unreachableURL() const LIFETIME_BOUND { return m_unreachableURL; }
@@ -95,6 +105,12 @@ private:
     URL m_provisionalURL;
     URL m_unreachableURL;
     URL m_lastUnreachableURL;
+    ProvisionalURLIsRejected m_provisionalURLIsRejected { ProvisionalURLIsRejected::No };
+    struct LoadDataURLExemption {
+        URL url;
+        WebCore::ProcessIdentifier process;
+    };
+    std::optional<LoadDataURLExemption> m_loadDataURLExemption;
     WeakHashSet<FrameLoadStateObserver> m_observers;
 };
 

@@ -1,0 +1,2 @@
+Tests that a subframe load that is server-redirected across sites still commits, in either direction.
+PASS
