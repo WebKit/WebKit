@@ -1,0 +1,5 @@
+
+PASS A spatial portal starting at 0x0 loads its child <model> after being resized
+PASS A spatial portal starting at 0x0 hosts its promoted DOM child after being resized
+PASS A loaded spatial portal survives resizing to 0x0 and back to a new size
+

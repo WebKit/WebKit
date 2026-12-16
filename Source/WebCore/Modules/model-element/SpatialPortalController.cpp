@@ -345,6 +345,7 @@ void SpatialPortalController::prepareForRemoval()
 #endif
 
     m_portalAction = PortalActionKind::None;
+    m_savedPortalOrbitRotation = std::nullopt;
     updateGestureHandling();
 
     if (!isTearingDown)
@@ -482,7 +483,13 @@ void SpatialPortalController::loadChildModelIfReady(HTMLModelElement& model)
         return;
     }
 
-    if (!isPortalVisible())
+    auto contentSize = portalContentSize();
+#if ENABLE(CONNECTED_VOLUMETRIC_SCENE)
+    bool hasEmptyContentSize = contentSize.isEmpty() && m_presentationMode == ModelPresentationMode::Inline;
+#else
+    bool hasEmptyContentSize = contentSize.isEmpty();
+#endif
+    if (!isPortalVisible() || hasEmptyContentSize)
         return;
 
     auto it = m_hostedModels.find(nodeID);
@@ -502,7 +509,7 @@ void SpatialPortalController::loadChildModelIfReady(HTMLModelElement& model)
         auto animationState = placeholder->currentAnimationState(nodeID);
         auto transformState = placeholder->currentTransformState(nodeID);
         if (animationState && transformState) {
-            player->reload(nodeID, *modelData, portalContentSize(), *animationState, WTF::move(*transformState));
+            player->reload(nodeID, *modelData, contentSize, *animationState, WTF::move(*transformState));
             return;
         }
     }
@@ -510,7 +517,7 @@ void SpatialPortalController::loadChildModelIfReady(HTMLModelElement& model)
 #if ENABLE(MODEL_ELEMENT_ANIMATIONS_CONTROL)
     model.applyInitialAnimationState(*player);
 #endif
-    player->load(nodeID, *modelData, portalContentSize(), false);
+    player->load(nodeID, *modelData, contentSize, false);
 }
 
 bool SpatialPortalController::childIsLoaded(NodeIdentifier nodeID) const
@@ -654,6 +661,8 @@ ModelPlayer* SpatialPortalController::ensureModelPlayer()
 
     m_modelPlayer->setPortalTransform(m_portalTransform);
     m_modelPlayer->setPortalAction(m_portalAction);
+    if (m_portalAction == PortalActionKind::Orbit && m_savedPortalOrbitRotation)
+        m_modelPlayer->setPortalOrbitRotation(*m_savedPortalOrbitRotation);
 
 #if ENABLE(MODEL_ELEMENT_ENVIRONMENT_MAP)
     pushEnvironmentMapToPlayer(*m_modelPlayer);
@@ -706,6 +715,8 @@ void SpatialPortalController::setPortalAction(PortalActionKind kind)
         return;
 
     m_portalAction = kind;
+    if (m_portalAction == PortalActionKind::None)
+        m_savedPortalOrbitRotation = std::nullopt;
 
     updateGestureHandling();
 
@@ -1876,6 +1887,8 @@ void SpatialPortalController::deleteModelPlayer()
 {
     bool hadModelPlayer = !!m_modelPlayer;
     if (RefPtr player = std::exchange(m_modelPlayer, nullptr)) {
+        if (!m_isBeingDestroyed && m_portalAction == PortalActionKind::Orbit)
+            m_savedPortalOrbitRotation = player->portalOrbitRotation();
         cancelGesture();
         if (RefPtr provider = m_modelPlayerProvider.get())
             provider->deleteModelPlayer(*player);
@@ -2014,11 +2027,14 @@ void SpatialPortalController::sizeMayHaveChanged()
 {
     updatePortalTransform();
 
+    auto size = portalContentSize();
+    if (!size.isEmpty())
+        loadChildModelsIfReady();
+
     RefPtr player = m_modelPlayer;
     if (!player)
         return;
 
-    auto size = portalContentSize();
     if (m_lastPushedContentSize == size)
         return;
 

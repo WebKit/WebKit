@@ -1,0 +1,94 @@
+<!DOCTYPE html> <!-- webkit-test-runner [ SpatialPortalEnabled=true ModelElementEnabled=true allowTestOnlyIPC=true ] -->
+<html>
+<meta charset="utf-8">
+<title>Spatial portal starting at 0x0 then resized</title>
+<script src="../resources/testharness.js"></script>
+<script src="../resources/testharnessreport.js"></script>
+<script src="../resources/ui-helper.js"></script>
+<script src="../model-element/resources/model-utils.js"></script>
+<script src="resources/spatial-portal-utils.js"></script>
+<style>
+    .portal {
+        spatial: portal;
+        transform-style: preserve-3d;
+        width: 0px;
+        height: 0px;
+    }
+    .child {
+        width: 100px;
+        height: 50px;
+        background-color: green;
+        transform: translateZ(-10px);
+    }
+</style>
+<body>
+<script>
+'use strict';
+
+window.internals?.disableModelLoadDelaysForTesting();
+
+promise_test(async t => {
+    const portal = createPortal(t);
+    const model = appendModel(portal, "cube.usdz");
+
+    let readyResolved = false;
+    let loadFired = false;
+    model.addEventListener("load", () => loadFired = true, { once: true });
+    model.ready.then(() => readyResolved = true);
+
+    await UIHelper.ensureStablePresentationUpdate();
+    await sleepForSeconds(0.1);
+    assert_false(readyResolved, "child model ready should not resolve while the portal is 0x0");
+
+    portal.style.width = "300px";
+    portal.style.height = "150px";
+
+    await model.ready;
+    assert_true(loadFired, "load event fired on the child model after resizing the portal from 0x0");
+    assert_equals(internals.numberOfHostedModelsInSpatialPortal(portal), 1, "the portal hosts the nested model");
+    await waitForPortalTransform(portal, portalTransformIsResolved, "resolved portal transform after resize from 0x0");
+}, "A spatial portal starting at 0x0 loads its child <model> after being resized");
+
+promise_test(async t => {
+    const portal = createPortal(t);
+    portal.innerHTML = `<div class="child"></div>`;
+
+    await UIHelper.ensureStablePresentationUpdate();
+    await sleepForSeconds(0.1);
+
+    portal.style.width = "300px";
+    portal.style.height = "200px";
+
+    await waitForHostedPromotedChildren(portal, 1);
+}, "A spatial portal starting at 0x0 hosts its promoted DOM child after being resized");
+
+promise_test(async t => {
+    const portal = createPortal(t, { width: "300px", height: "50px" });
+    const model = appendModel(portal, "flat-rectangle.usdz");
+
+    const referencePortal = createPortal(t, { width: "300px", height: "300px" });
+    const referenceModel = appendModel(referencePortal, "flat-rectangle.usdz");
+
+    await Promise.all([model.ready, referenceModel.ready]);
+    const initialTransform = await waitForPortalTransform(portal, portalTransformIsResolved, "initial portal transform");
+    const referenceTransform = await waitForPortalTransform(referencePortal, portalTransformIsResolved, "reference portal transform");
+    assert_false(portalTransformsApproxEqual(initialTransform, referenceTransform), "initial 300x50 transform differs from 300x300 reference");
+
+    portal.style.width = "0px";
+    portal.style.height = "0px";
+    await UIHelper.ensureStablePresentationUpdate();
+
+    portal.style.width = "300px";
+    portal.style.height = "300px";
+    const resizedTransform = await waitForPortalTransform(
+        portal,
+        transform => portalTransformsApproxEqual(transform, referenceTransform),
+        "portal transform to match 300x300 reference after resizing through 0x0"
+    );
+    assert_equals(internals.numberOfHostedModelsInSpatialPortal(portal), 1, "the portal still hosts its child model");
+    assert_3d_matrix_approx_equals(resizedTransform, referenceTransform);
+}, "A loaded spatial portal survives resizing to 0x0 and back to a new size");
+
+</script>
+</body>
+</html>

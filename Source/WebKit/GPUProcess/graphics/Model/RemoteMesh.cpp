@@ -62,6 +62,18 @@ namespace WebKit {
 
 WTF_MAKE_TZONE_ALLOCATED_IMPL(RemoteMesh);
 
+static bool isValidRenderBufferSize(unsigned width, unsigned height)
+{
+    if (!width || !height)
+        return false;
+#if HAVE(IOSURFACE)
+    auto maximumSize = WebCore::IOSurface::maximumSize();
+    return !maximumSize.isEmpty() && width <= static_cast<unsigned>(maximumSize.width()) && height <= static_cast<unsigned>(maximumSize.height());
+#else
+    return true;
+#endif
+}
+
 RemoteMesh::RemoteMesh(GPUConnectionToWebProcess& gpuConnectionToWebProcess, RemoteGPU& gpu, WebKit::Mesh& mesh, ModelObjectHeap& objectHeap, Ref<IPC::StreamServerConnection>&& streamConnection, WebModelIdentifier identifier, bool standardDynamicRange)
     : m_backing(mesh)
     , m_objectHeap(objectHeap)
@@ -496,15 +508,7 @@ void RemoteMesh::setSelectedPortalContentTextures(Vector<WebModel::TypedResource
 
 void RemoteMesh::updateSelectionOcclusionMaskBuffers(unsigned width, unsigned height, CompletionHandler<void(Vector<MachSendRight>&&)>&& completionHandler)
 {
-#if HAVE(IOSURFACE)
-    auto maximumSize = WebCore::IOSurface::maximumSize();
-    MESSAGE_CHECK_COMPLETION_BASE(width > 0 && height > 0
-        && maximumSize.width() > 0 && maximumSize.height() > 0
-        && width <= static_cast<unsigned>(maximumSize.width())
-        && height <= static_cast<unsigned>(maximumSize.height()), m_streamConnection, completionHandler({ }));
-#else
-    MESSAGE_CHECK_COMPLETION_BASE(width > 0 && height > 0, m_streamConnection, completionHandler({ }));
-#endif
+    MESSAGE_CHECK_COMPLETION_BASE(isValidRenderBufferSize(width, height), m_streamConnection, completionHandler({ }));
 
     auto gpuProcessConnection = m_gpuConnectionToWebProcess.get();
     if (!gpuProcessConnection) {
@@ -717,6 +721,8 @@ void RemoteMesh::updateContentsHeadroom(float headroom)
 
 void RemoteMesh::updateRenderBuffers(unsigned width, unsigned height, CompletionHandler<void(Vector<MachSendRight>&&)>&& completionHandler)
 {
+    MESSAGE_CHECK_COMPLETION_BASE(isValidRenderBufferSize(width, height), m_streamConnection, completionHandler({ }));
+
     auto gpuProcessConnection = m_gpuConnectionToWebProcess.get();
     if (!gpuProcessConnection) {
         completionHandler({ });

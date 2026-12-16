@@ -1,0 +1,102 @@
+<!DOCTYPE html> <!-- webkit-test-runner [ ModelElementEnabled=true allowTestOnlyIPC=true ] -->
+<meta charset="utf-8">
+<title>&lt;model> starting at 0x0 then resized</title>
+<script src="../resources/testharness.js"></script>
+<script src="../resources/testharnessreport.js"></script>
+<script src="../resources/ui-helper.js"></script>
+<script src="resources/model-element-test-utils.js"></script>
+<script src="resources/model-utils.js"></script>
+<body>
+<script>
+'use strict';
+
+window.internals?.disableModelLoadDelaysForTesting();
+
+promise_test(async t => {
+    const model = document.createElement("model");
+    model.style.width = "0px";
+    model.style.height = "0px";
+    document.body.appendChild(model);
+    t.add_cleanup(() => model.remove());
+
+    let readyResolved = false;
+    let loadFired = false;
+    model.addEventListener("load", () => loadFired = true, { once: true });
+    model.appendChild(makeSource("resources/cube.usdz"));
+    model.ready.then(() => readyResolved = true);
+
+    await UIHelper.ensureStablePresentationUpdate();
+    await sleepForSeconds(0.1);
+    assert_false(readyResolved, "ready should not resolve while the <model> is 0x0");
+
+    model.style.width = "300px";
+    model.style.height = "150px";
+
+    await model.ready;
+    assert_true(loadFired, "load event fired after resizing from 0x0");
+    const transform = await waitForEntityTransform(model);
+    assert_3d_matrix_is_identity(transform, false);
+    assert_greater_than(model.boundingBoxExtents.x, 0, "bounding box extents are populated");
+}, "A standalone <model> starting at 0x0 loads and resolves ready after being resized");
+
+promise_test(async t => {
+    const model = document.createElement("model");
+    model.style.width = "300px";
+    model.style.height = "0px";
+    document.body.appendChild(model);
+    t.add_cleanup(() => model.remove());
+
+    let readyResolved = false;
+    model.appendChild(makeSource("resources/cube.usdz"));
+    model.ready.then(() => readyResolved = true);
+
+    await UIHelper.ensureStablePresentationUpdate();
+    await sleepForSeconds(0.1);
+    assert_false(readyResolved, "ready should not resolve while height is 0");
+
+    model.style.height = "150px";
+
+    await model.ready;
+    const transform = await waitForEntityTransform(model);
+    assert_3d_matrix_is_identity(transform, false);
+}, "A standalone <model> starting with zero height loads after being resized");
+
+promise_test(async t => {
+    const model = document.createElement("model");
+    model.setAttribute("stagemode", "none");
+    model.style.width = "300px";
+    model.style.height = "50px";
+    document.body.appendChild(model);
+    t.add_cleanup(() => model.remove());
+    model.appendChild(makeSource("resources/flat-rectangle.usdz"));
+
+    const reference = document.createElement("model");
+    reference.setAttribute("stagemode", "none");
+    reference.style.width = "300px";
+    reference.style.height = "300px";
+    document.body.appendChild(reference);
+    t.add_cleanup(() => reference.remove());
+    reference.appendChild(makeSource("resources/flat-rectangle.usdz"));
+
+    await Promise.all([model.ready, reference.ready]);
+    const initialTransform = model.entityTransform;
+    assert_3d_matrix_not_equals(initialTransform, reference.entityTransform);
+
+    model.style.width = "0px";
+    model.style.height = "0px";
+    await UIHelper.ensureStablePresentationUpdate();
+
+    model.style.width = "300px";
+    model.style.height = "300px";
+    await waitFor(() => {
+        const a = model.entityTransform.toFloat64Array();
+        const b = reference.entityTransform.toFloat64Array();
+        return a.every((v, i) => Math.abs(v - b[i]) <= epsilon);
+    }, "entityTransform to match the 300x300 reference after resizing through 0x0");
+
+    assert_3d_matrix_approx_equals(model.entityTransform, reference.entityTransform);
+    assert_3d_matrix_not_equals(model.entityTransform, initialTransform);
+}, "A loaded standalone <model> survives resizing to 0x0 and back to a new size");
+
+</script>
+</body>

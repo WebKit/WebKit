@@ -224,6 +224,15 @@ void ModelPlayer::setPortalAction(PortalActionKind)
 {
 }
 
+std::optional<FloatPoint> ModelPlayer::portalOrbitRotation() const
+{
+    return std::nullopt;
+}
+
+void ModelPlayer::setPortalOrbitRotation(FloatPoint)
+{
+}
+
 void ModelPlayer::setAnchor(NodeIdentifier, std::optional<NodeIdentifier>, const String&)
 {
 }
