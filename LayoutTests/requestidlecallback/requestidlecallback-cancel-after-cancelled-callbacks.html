@@ -1,0 +1,45 @@
+<!DOCTYPE html><!-- webkit-test-runner [ RequestIdleCallbackEnabled=true ] -->
+<html>
+<body>
+<script src="../resources/js-test.js"></script>
+<script>
+
+description('This tests that cancelIdleCallback() and idle callback timeouts find the right request when earlier requests were cancelled or have already run.');
+
+jsTestIsAsync = true;
+
+let ran = [];
+let ranSorted;
+let first, a, b, c, d, e;
+
+function record(name) {
+    ran.push(name);
+    if (ran.includes('b') && ran.includes('e'))
+        setTimeout(finish, 100);
+}
+
+function finish() {
+    ranSorted = ran.slice().sort().join(',');
+    shouldBeEqualToString('ranSorted', 'b,e,first');
+    finishJSTest();
+}
+
+first = requestIdleCallback(() => {
+    ran.push('first');
+    // "first" has been taken off the front of the queue; cancelled "a" is now at the front.
+    cancelIdleCallback(c);
+    cancelIdleCallback(first);
+    cancelIdleCallback(0);
+    cancelIdleCallback(0xFFFFFFFF);
+    cancelIdleCallback(d);
+});
+a = requestIdleCallback(() => record('a'));
+b = requestIdleCallback(() => record('b'));
+c = requestIdleCallback(() => record('c'));
+d = requestIdleCallback(() => record('d'));
+e = requestIdleCallback(() => record('e'), { timeout: 1 });
+cancelIdleCallback(a);
+
+</script>
+</body>
+</html>

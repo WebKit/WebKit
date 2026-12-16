@@ -1,0 +1,10 @@
+This tests that cancelIdleCallback() and idle callback timeouts find the right request when earlier requests were cancelled or have already run.
+
+On success, you will see a series of "PASS" messages, followed by "TEST COMPLETE".
+
+
+PASS ranSorted is "b,e,first"
+PASS successfullyParsed is true
+
+TEST COMPLETE
+
