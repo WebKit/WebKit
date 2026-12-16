@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<title>CSS Reference</title>
+<style>
+.cb {
+    position: relative;
+    width: 200px;
+    height: 24px;
+    padding: 0 10px;
+    border: 1px solid black;
+    margin-bottom: 10px;
+}
+.grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    height: 20px;
+    margin: 0 10px;
+    padding: 0 5px;
+    border: 1px solid black;
+}
+.test .grid {
+    justify-items: center;
+}
+.grid > div {
+    position: absolute;
+    height: 10px;
+    background: teal;
+}
+.fits {
+    width: 100px;
+}
+.overflows {
+    width: 220px;
+}
+.rtl {
+    direction: rtl;
+}
+</style>
+<body>
+<!--
+    The grid's content box spans 168px (180px border box minus 1px borders and 5px padding)
+    and starts 26px from the containing block's padding edge (10px padding + 10px margin
+    + 1px border + 5px padding).
+-->
+<div class="cb"><div class="grid"><div class="fits" style="left: 60px"></div></div></div>
+<div class="cb"><div class="grid"><div class="fits" style="left: 60px"></div></div></div>
+<div class="cb"><div class="grid"><div class="fits" style="left: 26px"></div></div></div>
+<div class="cb"><div class="grid"><div class="fits" style="left: 94px"></div></div></div>
+<div class="cb"><div class="grid"><div class="fits" style="left: 26px"></div></div></div>
+<div class="cb"><div class="grid"><div class="fits" style="left: 60px"></div></div></div>
+<div class="cb"><div class="grid"><div class="overflows" style="left: 0px"></div></div></div>
+<div class="cb"><div class="grid"><div class="overflows" style="left: 0px"></div></div></div>
+<div class="cb"><div class="grid"><div class="overflows" style="left: 26px"></div></div></div>
+<div class="cb"><div class="grid"><div class="overflows" style="left: -26px"></div></div></div>
+<div class="cb rtl"><div class="grid"><div class="fits" style="left: 60px"></div></div></div>
+<div class="cb rtl"><div class="grid"><div class="fits" style="left: 94px"></div></div></div>
+<div class="cb rtl"><div class="grid"><div class="fits" style="left: 26px"></div></div></div>
+<div class="cb rtl"><div class="grid"><div class="overflows" style="left: 0px"></div></div></div>
+<div class="cb rtl"><div class="grid"><div class="overflows" style="left: -26px"></div></div></div>
+<div class="cb rtl"><div class="grid"><div class="overflows" style="left: 26px"></div></div></div>
+</body>

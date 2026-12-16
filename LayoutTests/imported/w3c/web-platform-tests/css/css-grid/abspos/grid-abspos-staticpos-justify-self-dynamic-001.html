@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<title>CSS Grid: an abspos child of a grid aligned by justify-self at its static position follows a change of the grid's content box</title>
+<link rel="help" href="https://drafts.csswg.org/css-grid/#static-position">
+<link rel="help" href="https://drafts.csswg.org/css-align/#justify-abspos">
+<link rel="match" href="grid-abspos-staticpos-justify-self-dynamic-001-ref.html">
+<meta name="assert" content="When the content box of a grid container changes size after layout while the static position stays, an end or center aligned abspos child whose containing block is an ancestor of the grid moves with the grid's content box.">
+<style>
+.containing-block {
+    position: relative;
+    width: 300px;
+    height: 20px;
+    margin-bottom: 10px;
+}
+.grid {
+    display: grid;
+    width: 100px;
+    height: 20px;
+    margin-left: 50px;
+}
+.border-box {
+    box-sizing: border-box;
+    width: 200px;
+}
+.box {
+    position: absolute;
+    top: 0;
+    width: 100px;
+    height: 20px;
+    background: green;
+}
+.wide {
+    width: 200px;
+}
+</style>
+<div class="containing-block"><div class="grid width"><div class="box" style="justify-self: end"></div></div></div>
+<div class="containing-block"><div class="grid width" style="justify-items: center"><div class="box"></div></div></div>
+<div class="containing-block"><div class="grid border-box padding"><div class="box wide" style="justify-self: end"></div></div></div>
+<script>
+document.body.offsetHeight;
+for (const grid of document.querySelectorAll(".width"))
+    grid.style.width = "200px";
+for (const grid of document.querySelectorAll(".padding"))
+    grid.style.paddingRight = "50px";
+</script>

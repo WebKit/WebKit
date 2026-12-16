@@ -1,0 +1,34 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<title>CSS Reference</title>
+<style>
+.containing-block {
+    position: relative;
+    width: 300px;
+    height: 20px;
+    margin-bottom: 10px;
+}
+.grid {
+    display: grid;
+    width: 100px;
+    height: 20px;
+    margin-left: 50px;
+}
+.border-box {
+    box-sizing: border-box;
+    width: 200px;
+}
+.box {
+    position: absolute;
+    top: 0;
+    width: 100px;
+    height: 20px;
+    background: green;
+}
+.wide {
+    width: 200px;
+}
+</style>
+<div class="containing-block"><div class="box" style="left: 150px"></div></div>
+<div class="containing-block"><div class="box" style="left: 100px"></div></div>
+<div class="containing-block"><div class="box wide" style="left: 0"></div></div>
