@@ -103,7 +103,7 @@ public:
     void paint(PaintInfo&, const LayoutPoint& paintOffset, const RenderBoxModelObject* layerRenderer = nullptr) const;
     bool hitTest(const HitTestRequest&, HitTestResult&, const HitTestLocation&, const LayoutPoint& accumulatedOffset, HitTestAction, const RenderBoxModelObject* layerRenderer = nullptr) const;
     void adjustForPagination();
-    void shiftLinesByInBlockDirection(LayoutUnit blockShift);
+    LayoutUnit applyAlignContent(LayoutUnit contentBoxLogicalHeight, LayoutUnit contentLogicalHeight);
 
     void collectOverflow();
     LayoutRect inkOverflowBoundingBoxRectFor(const RenderBoxModelObject&) const;

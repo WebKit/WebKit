@@ -32,11 +32,16 @@
 
 namespace WebCore::Layout {
 
+class ElementBox;
+class PlacedFloats;
+
 class InlineContentAligner {
 public:
     static InlineLayoutUnit applyTextAlignJustify(LineRunList&, InlineLayoutUnit spaceToDistribute, size_t hangingTrailingWhitespaceLength);
 
     static InlineLayoutUnit applyRubyAlign(RubyAlign, std::span<LineRun>, InlineLayoutUnit spaceToDistribute);
+
+    static LayoutUnit applyAlignContent(const ElementBox& rootBox, LayoutUnit contentBoxLogicalHeight, LayoutUnit contentLogicalHeight, InlineDisplay::Content&, PlacedFloats&);
 
     enum class AdjustContentOnlyInsideRubyBase : bool { No, Yes };
     static void adjustRubyBaseContentWithAlignmentOffset(std::span<InlineDisplay::Box>, const HashMap<const Box*, InlineLayoutUnit>& alignmentOffsetList, InlineFormattingContext&);
