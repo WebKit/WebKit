@@ -1336,11 +1336,6 @@ framework module WebKit_Private [system] {
     export *
   }
 
-  explicit module WKKeyValueStorageManager {
-    header "WKKeyValueStorageManager.h"
-    export *
-  }
-
   explicit module WKLayoutMode {
     header "WKLayoutMode.h"
     export *

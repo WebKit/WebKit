@@ -409,11 +409,6 @@ WKIconDatabaseRef WKContextGetIconDatabase(WKContextRef)
     return nullptr;
 }
 
-WKKeyValueStorageManagerRef WKContextGetKeyValueStorageManager(WKContextRef context)
-{
-    return reinterpret_cast<WKKeyValueStorageManagerRef>(WKWebsiteDataStoreGetDefaultDataStore());
-}
-
 WKNotificationManagerRef WKContextGetNotificationManager(WKContextRef contextRef)
 {
     return WebKit::toAPI(protect(protect(WebKit::toImpl(contextRef))->supplement<WebKit::WebNotificationManagerProxy>()).get());

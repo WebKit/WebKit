@@ -140,7 +140,6 @@ public:
 #if ENABLE(INSPECTOR_EXTENSIONS)
         InspectorExtension,
 #endif
-        KeyValueStorageManager,
         MessageListener,
         Navigation,
         NavigationAction,
