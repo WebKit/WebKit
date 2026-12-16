@@ -123,6 +123,8 @@ A line can declare several budgets, one for each result, such as `[ Flaky:Failur
 
 Budgets are kept apart from a line's expected results, so `is_flaky()` is false for a line with only budgets and `--skip-failing-tests` still runs its test. A runner that honors budgets reads them with `Expectation.flake_budget(result)`.
 
+With `--retry-failures`, as on EWS, run-api-tests retries a budgeted result once, serially, like any other failure, and a pass makes the test flaky. Without a retry, as on post-commit bots or with `--test-parallel-safety`, it counts as expected, and `--report` still uploads the failure and its log to results.webkit.org. A test that failed unexpectedly on every attempt of a run that ran it more than once, or that `--test-parallel-safety` checks, is an unexpected failure despite its budgets.
+
 ### Bug Identifiers
 
 - `webkit.org/b/12345` - WebKit bug tracker
