@@ -96,7 +96,9 @@ void PrivateClickMeasurementManager::storeUnattributed(PrivateClickMeasurement&&
     if (measurement.ephemeralSourceNonce()) {
         auto measurementCopy = measurement;
         // This is guaranteed to be close in time to the navigational click which makes it likely to be personally identifiable.
-        getTokenPublicKey(WTF::move(measurementCopy), WebCore::PCM::AttributionReportEndpoint::Source, PrivateClickMeasurement::PcmDataCarried::PersonallyIdentifiable, [weakThis = WeakPtr { *this }] (PrivateClickMeasurement&& measurement, const String& publicKeyBase64URL) {
+
+        auto pcmDataCarried = pcmDataPersonallyIdentifiableMode();
+        getTokenPublicKey(WTF::move(measurementCopy), WebCore::PCM::AttributionReportEndpoint::Source, pcmDataCarried, [weakThis = WeakPtr { *this }] (PrivateClickMeasurement&& measurement, const String& publicKeyBase64URL) {
             RefPtr protectedThis = weakThis.get();
             if (!protectedThis)
                 return;
@@ -148,8 +150,13 @@ void PrivateClickMeasurementManager::getTokenPublicKey(PrivateClickMeasurement&&
     if (tokenPublicKeyURL.isEmpty() || !tokenPublicKeyURL.isValid())
         return;
 
+<<<<<<< HEAD
     if (shouldBypassPrivateRelay())
         pcmDataCarried = PrivateClickMeasurement::PcmDataCarried::PersonallyIdentifiable;
+=======
+    if (debugModeEnabled())
+        pcmDataCarried = pcmDataPersonallyIdentifiableMode();
+>>>>>>> fd9809f9b80d (PCM fraud-prevention requests fail open to the page-declared site)
 
     RELEASE_LOG_INFO(PrivateClickMeasurement, "About to fire a token public key request.");
     m_client->broadcastConsoleMessage(MessageLevel::Log, "[Private Click Measurement] About to fire a token public key request."_s);
@@ -197,8 +204,13 @@ void PrivateClickMeasurementManager::getTokenPublicKey(AttributionTriggerData&& 
     if (tokenPublicKeyURL.isEmpty() || !tokenPublicKeyURL.isValid())
         return;
 
+<<<<<<< HEAD
     if (shouldBypassPrivateRelay())
         pcmDataCarried = PrivateClickMeasurement::PcmDataCarried::PersonallyIdentifiable;
+=======
+    if (debugModeEnabled())
+        pcmDataCarried = pcmDataPersonallyIdentifiableMode();
+>>>>>>> fd9809f9b80d (PCM fraud-prevention requests fail open to the page-declared site)
 
     RELEASE_LOG_INFO(PrivateClickMeasurement, "About to fire a token public key request.");
     m_client->broadcastConsoleMessage(MessageLevel::Log, "[Private Click Measurement] About to fire a token public key request."_s);
@@ -227,7 +239,7 @@ void PrivateClickMeasurementManager::getTokenPublicKey(AttributionTriggerData&& 
 void PrivateClickMeasurementManager::configureForTokenSigning(PrivateClickMeasurement::PcmDataCarried& pcmDataCarried, URL& tokenSignatureURL, std::optional<URL> givenTokenSignatureURL)
 {
     // This is guaranteed to be close in time to a page load which can identify the user, either the source or the destination.
-    pcmDataCarried = PrivateClickMeasurement::PcmDataCarried::PersonallyIdentifiable;
+    pcmDataCarried = pcmDataPersonallyIdentifiableMode();
     if (m_tokenSignatureURLForTesting) {
         tokenSignatureURL = *m_tokenSignatureURLForTesting;
         // FIXME(225364)
@@ -407,7 +419,8 @@ void PrivateClickMeasurementManager::handleAttribution(AttributionTriggerData&& 
     if (attributionTriggerData.ephemeralDestinationNonce) {
         auto attributionTriggerDataCopy = attributionTriggerData;
         // This is guaranteed to be close in time to the triggering event which makes it likely to be personally identifiable.
-        getTokenPublicKey(WTF::move(attributionTriggerDataCopy), WebCore::PCM::AttributionReportEndpoint::Destination, PrivateClickMeasurement::PcmDataCarried::PersonallyIdentifiable, [weakThis = WeakPtr { *this }, sourceSite = SourceSite { WTF::move(sourceDomain) }, destinationSite = AttributionDestinationSite { firstPartyURL }, applicationBundleIdentifier = applicationBundleIdentifier.isolatedCopy()] (AttributionTriggerData&& attributionTriggerData, const String& publicKeyBase64URL) mutable {
+        auto pcmDataCarried = pcmDataPersonallyIdentifiableMode();
+        getTokenPublicKey(WTF::move(attributionTriggerDataCopy), WebCore::PCM::AttributionReportEndpoint::Destination, pcmDataCarried, [weakThis = WeakPtr { *this }, sourceSite = SourceSite { WTF::move(sourceDomain) }, destinationSite = AttributionDestinationSite { firstPartyURL }, applicationBundleIdentifier = applicationBundleIdentifier.isolatedCopy()] (AttributionTriggerData&& attributionTriggerData, const String& publicKeyBase64URL) mutable {
             RefPtr protectedThis = weakThis;
             if (!protectedThis)
                 return;
@@ -782,9 +795,15 @@ bool PrivateClickMeasurementManager::debugModeEnabled() const
     return m_client->debugModeEnabled();
 }
 
+<<<<<<< HEAD
 bool PrivateClickMeasurementManager::shouldBypassPrivateRelay() const
 {
     return debugModeEnabled() && !m_client->privateRelayEnforcementEnabled();
+=======
+PrivateClickMeasurement::PcmDataCarried PrivateClickMeasurementManager::pcmDataPersonallyIdentifiableMode() const
+{
+    return debugModeEnabled() ? PrivateClickMeasurement::PcmDataCarried::PersonallyIdentifiable : PrivateClickMeasurement::PcmDataCarried::PersonallyIdentifiableEnforcingPrivacyProxy;
+>>>>>>> fd9809f9b80d (PCM fraud-prevention requests fail open to the page-declared site)
 }
 
 void PrivateClickMeasurementManager::markAttributedPrivateClickMeasurementsAsExpiredForTesting(CompletionHandler<void()>&& completionHandler)
