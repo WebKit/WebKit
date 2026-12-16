@@ -3344,12 +3344,14 @@ TEST(WKDownload, BlobResponseNoFilename)
 TEST(WKDownload, BlobDownload)
 {
     NSString *html = @"<html><script>"
-    "function createBlob() {"
+    "async function createBlob() {"
     "    var b = new Blob([1,2,3]);"
-    "    return URL.createObjectURL(b);"
+    "    var url = URL.createObjectURL(b);"
+    "    await fetch(url);"
+    "    return url;"
     "}"
     "</script></html>";
-    auto *script = @"createBlob()";
+    auto *script = @"return createBlob()";
     RetainPtr expectedDownloadFile = tempFileThatDoesNotExist();
 
     RetainPtr webView = adoptNS([TestWKWebView new]);
@@ -3363,7 +3365,7 @@ TEST(WKDownload, BlobDownload)
 
     __block bool doneEvaluatingJavaScript = false;
     __block RetainPtr<NSURL> blobURL;
-    [webView evaluateJavaScript:script completionHandler:^(id value, NSError *error) {
+    [webView callAsyncJavaScript:script arguments:nil inFrame:nil inContentWorld:WKContentWorld.pageWorld completionHandler:^(id value, NSError *error) {
         EXPECT_NULL(error);
         EXPECT_WK_STREQ(@"", [error.userInfo objectForKey:_WKJavaScriptExceptionMessageErrorKey]);
         EXPECT_WK_STREQ(@"", error.domain);
@@ -3389,6 +3391,10 @@ TEST(WKDownload, BlobDownload)
         download.delegate = delegate.get();
         delegate.get().downloadDidFinish = ^(WKDownload *download) {
             done = download == blobDownload;
+        };
+        delegate.get().didFailWithError = ^(WKDownload *, NSError *error, NSData *) {
+            ADD_FAILURE() << "Blob download failed: " << error.description.UTF8String;
+            done = true;
         };
     }];
     Util::run(&done);
