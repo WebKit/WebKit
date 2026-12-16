@@ -1197,7 +1197,7 @@ jobs:
             set -o pipefail
             BUILD_JOBS="$(nproc)"
             if [ "$BUILD_JOBS" -gt 4 ]; then BUILD_JOBS=4; fi
-            ninja -C build -j "$BUILD_JOBS" -k 1 "${BOOTSTRAP_TARGETS[@]}" 2>&1 |
+            ninja -C build -d keepdepfile -j "$BUILD_JOBS" -k 1 "${BOOTSTRAP_TARGETS[@]}" 2>&1 |
               python3 "$GITHUB_WORKSPACE/Tools/wiiu/webkit_source_progress.py" \
                 --build-dir build \
                 --inventory build/.wkc-build-progress-objects.json \
@@ -1494,7 +1494,7 @@ jobs:
           echo "Building the full WebKit page engine incrementally from the restored cache."
           set +e
           set -o pipefail
-          cmake --build build --target WebKitWKC --parallel 1 -- -d explain -k 1 2>&1 | tee build-full.log
+          cmake --build build --target WebKitWKC --parallel 1 -- -d keepdepfile -d explain -k 1 2>&1 | tee build-full.log
           PIPELINE_STATUS=("${PIPESTATUS[@]}")
           BUILD_STATUS="${PIPELINE_STATUS[0]}"
           if [ "${PIPELINE_STATUS[1]:-0}" -ne 0 ]; then
