@@ -258,6 +258,14 @@ public:
         m_networkLoadInformationByID.add(identifier, makeUnique<WebCore::NetworkLoadInformation>(WTF::move(information)));
     }
 
+    void addNetworkLoadRedirectResponse(WebCore::ResourceLoaderIdentifier identifier, const WebCore::ResourceResponse& redirectResponse)
+    {
+        // The web process only receives a sanitized redirect response, so Web Inspector reads this one back instead.
+        m_networkLoadInformationByID.ensure(identifier, [] {
+            return makeUnique<WebCore::NetworkLoadInformation>();
+        }).iterator->value->response = redirectResponse;
+    }
+
     void addNetworkLoadInformationMetrics(WebCore::ResourceLoaderIdentifier identifier, const WebCore::NetworkLoadMetrics& metrics)
     {
         // The web process may already have taken the information, for instance when Web Inspector

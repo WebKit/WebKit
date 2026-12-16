@@ -1,4 +1,4 @@
-Tests that a resource request's headers have correct information after a redirect.
+Tests that a resource request's and redirect response's headers have correct information after a redirect, including a cached redirect.
 
 
 == Running test suite: Resource.Redirect.RequestHeaders
@@ -11,4 +11,24 @@ PASS: Redirected request method should be `POST`
 PASS: Redirected request status code should be `302`.
 PASS: Redirected request status text should be `Found`.
 PASS: Redirected request response should have a location header of `redirect.py`
+
+-- Running test case: Resource.Redirect.ResponseHeaders
+PASS: Resource should have two redirects.
+PASS: First redirect status code should be `302`.
+PASS: First redirect should have a `Server-Timing` header.
+PASS: First redirect should have a custom `X-Probe` header of `hop-1`.
+PASS: Second redirect status code should be `302`.
+PASS: Second redirect should have a `Server-Timing` header.
+PASS: Second redirect should have a custom `X-Probe` header of `hop-2`.
+PASS: Final response should not have an `X-Probe` header.
+
+-- Running test setup.
+-- Running test case: Resource.Redirect.CachedRedirectNetworkLoad
+PASS: Resource should have one redirect.
+PASS: Resource final status code should be `200`.
+
+-- Running test case: Resource.Redirect.CachedRedirectDiskCache
+PASS: Resource should have one redirect.
+PASS: Resource final status code should be `200`.
+PASS: responseSource should be Symbol(disk-cache)
 
