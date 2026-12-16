@@ -360,6 +360,12 @@ void WebRemoteFrameClient::dispatchCrossOriginBeforeUnloadCheck(const WebCore::S
         page->send(Messages::WebPageProxy::DispatchCrossOriginBeforeUnloadCheckForFrame(m_frame->frameID(), navigatingFrameOrigin));
 }
 
+void WebRemoteFrameClient::dispatchEnqueueHistoryTraversalDelta(int delta)
+{
+    if (RefPtr page = m_frame->page())
+        page->send(Messages::WebPageProxy::EnqueueHistoryTraversalDelta(delta));
+}
+
 void WebRemoteFrameClient::stopAllLoaders(WebCore::ClearProvisionalItem clearProvisionalItem)
 {
     m_frame->send(Messages::WebFrameProxy::StopAllLoadersFromParentFrame(clearProvisionalItem));

@@ -3442,6 +3442,158 @@ TEST(SiteIsolation, CrossProcessSameDocumentHistoryTraversalDoesNotStall)
     EXPECT_WK_STREQ(@"https://example.com/page", [[webView URL] absoluteString]);
 }
 
+TEST(SiteIsolation, HistoryForwardThenPushStateInCrossSiteIframe)
+{
+    HTTPServer server({
+        { "/main"_s, { "<iframe src='https://webkit.org/frame'></iframe>"_s } },
+        { "/frame"_s, { "<script>alert('frame loaded')</script>"_s } },
+    }, HTTPServer::Protocol::HttpsProxy);
+    auto [webView, navigationDelegate] = siteIsolatedViewAndDelegate(server);
+    [webView loadRequest:[NSURLRequest requestWithURL:[NSURL URLWithString:@"https://example.com/main"]]];
+    EXPECT_WK_STREQ([webView _test_waitForAlert], "frame loaded");
+
+    [webView objectByEvaluatingJavaScript:@"history.pushState(null, '', '/a'); history.pushState(null, '', '/b')"];
+    EXPECT_WK_STREQ([webView URL].path, "/b");
+    [webView objectByEvaluatingJavaScript:@"history.back()"];
+    EXPECT_TRUE(Util::waitFor([&] {
+        return [[webView URL].path isEqualToString:@"/a"];
+    }));
+
+    RetainPtr<_WKFrameTreeNode> iframe = [webView mainFrame].childFrames[0];
+    [webView objectByEvaluatingJavaScript:@"history.forward(); history.pushState(null, '', '?p');" inFrame:[iframe info]];
+
+    EXPECT_WK_STREQ([webView objectByEvaluatingJavaScript:@"location.pathname"], "/a");
+    EXPECT_WK_STREQ([webView URL].path, "/a");
+}
+
+TEST(SiteIsolation, HistoryBackTwiceInCrossSiteIframeFiresPopstateForEachStep)
+{
+    HTTPServer server({
+        { "/page"_s, { "<script>"
+            "let states = [];"
+            "let timer;"
+            "onpopstate = (event) => {"
+            "    states.push(event.state);"
+            "    if (states.length == 1) {"
+            "        timer = setTimeout(() => alert(JSON.stringify(states)), 1000);"
+            "        return;"
+            "    }"
+            "    clearTimeout(timer);"
+            "    alert(JSON.stringify(states));"
+            "};"
+            "</script><iframe src='https://webkit.org/child'></iframe>"_s } },
+        { "/child"_s, { "child"_s } },
+    }, HTTPServer::Protocol::HttpsProxy);
+
+    auto [webView, navigationDelegate] = siteIsolatedViewAndDelegate(server);
+    [webView loadRequest:[NSURLRequest requestWithURL:[NSURL URLWithString:@"https://example.com/page"]]];
+    [navigationDelegate waitForDidFinishNavigationAndLoadInSubframe];
+
+    [webView objectByEvaluatingJavaScript:@"history.pushState('a', '', '/a'); history.pushState('b', '', '/b')"];
+
+    RetainPtr<_WKFrameTreeNode> iframe = [webView mainFrame].childFrames[0];
+    [webView objectByEvaluatingJavaScript:@"history.back(); history.back();" inFrame:[iframe info]];
+    EXPECT_WK_STREQ("[\"a\",null]", [webView _test_waitForAlert]);
+}
+
+TEST(SiteIsolation, HistoryBackThenForwardInCrossSiteIframeFiresPopstateForEachStep)
+{
+    HTTPServer server({
+        { "/page"_s, { "<script>"
+            "let states = [];"
+            "let timer;"
+            "onpopstate = (event) => {"
+            "    states.push(event.state);"
+            "    if (states.length == 1) {"
+            "        timer = setTimeout(() => alert(JSON.stringify(states)), 1000);"
+            "        return;"
+            "    }"
+            "    clearTimeout(timer);"
+            "    alert(JSON.stringify(states));"
+            "};"
+            "</script><iframe src='https://webkit.org/child'></iframe>"_s } },
+        { "/child"_s, { "child"_s } },
+    }, HTTPServer::Protocol::HttpsProxy);
+
+    auto [webView, navigationDelegate] = siteIsolatedViewAndDelegate(server);
+    [webView loadRequest:[NSURLRequest requestWithURL:[NSURL URLWithString:@"https://example.com/page"]]];
+    [navigationDelegate waitForDidFinishNavigationAndLoadInSubframe];
+
+    [webView objectByEvaluatingJavaScript:@"history.pushState('a', '', '/a'); history.pushState('b', '', '/b')"];
+
+    // The two traversals cancel out, but each one should still run and fire popstate.
+    RetainPtr<_WKFrameTreeNode> iframe = [webView mainFrame].childFrames[0];
+    [webView objectByEvaluatingJavaScript:@"history.back(); history.forward();" inFrame:[iframe info]];
+    [webView objectByEvaluatingJavaScript:@"setTimeout(() => { if (!states.length) alert('[]'); }, 2000)"];
+    EXPECT_WK_STREQ("[\"a\",\"b\"]", [webView _test_waitForAlert]);
+    EXPECT_WK_STREQ([webView URL].path, "/b");
+}
+
+TEST(SiteIsolation, HistoryForwardThenBackAtNewestEntryInCrossSiteIframe)
+{
+    HTTPServer server({
+        { "/main"_s, { "<iframe src='https://webkit.org/frame'></iframe>"_s } },
+        { "/frame"_s, { "<script>alert('frame loaded')</script>"_s } },
+    }, HTTPServer::Protocol::HttpsProxy);
+    auto [webView, navigationDelegate] = siteIsolatedViewAndDelegate(server);
+    [webView loadRequest:[NSURLRequest requestWithURL:[NSURL URLWithString:@"https://example.com/main"]]];
+    EXPECT_WK_STREQ([webView _test_waitForAlert], "frame loaded");
+
+    [webView objectByEvaluatingJavaScript:@"history.pushState(null, '', '/a'); history.pushState(null, '', '/b')"];
+    EXPECT_WK_STREQ([webView URL].path, "/b");
+
+    RetainPtr<_WKFrameTreeNode> iframe = [webView mainFrame].childFrames[0];
+    [webView objectByEvaluatingJavaScript:@"history.forward(); history.back();" inFrame:[iframe info]];
+    EXPECT_TRUE(Util::waitFor([&] {
+        return [[webView URL].path isEqualToString:@"/a"];
+    }));
+}
+
+TEST(SiteIsolation, HistoryBackThenPushStateInSameSiteChildOfCrossSiteIframe)
+{
+    HTTPServer server({
+        { "/main"_s, { "<iframe src='https://webkit.org/frame'></iframe>"_s } },
+        { "/a"_s, { "a"_s } },
+        { "/b"_s, { "b"_s } },
+        { "/frame"_s, { "<iframe src='/child'></iframe>"_s } },
+        { "/child"_s, { "<script>alert('child loaded')</script>"_s } },
+    }, HTTPServer::Protocol::HttpsProxy);
+    auto [webView, navigationDelegate] = siteIsolatedViewAndDelegate(server);
+    [webView loadRequest:[NSURLRequest requestWithURL:[NSURL URLWithString:@"https://example.com/main"]]];
+    EXPECT_WK_STREQ([webView _test_waitForAlert], "child loaded");
+
+    [webView objectByEvaluatingJavaScript:@"history.pushState(null, '', '/a'); history.pushState(null, '', '/b')"];
+    EXPECT_WK_STREQ([webView URL].path, "/b");
+
+    // The child's new entry goes after /b, so the back traversal has to step over it to reach /a.
+    RetainPtr<_WKFrameTreeNode> iframe = [webView mainFrame].childFrames[0];
+    [webView objectByEvaluatingJavaScript:@"history.back(); frames[0].history.pushState(null, '', '?p');" inFrame:[iframe info]];
+    EXPECT_TRUE(Util::waitFor([&] {
+        return [[webView URL].path isEqualToString:@"/a"];
+    }));
+}
+
+TEST(SiteIsolation, HistoryBackFromChildOfCrossSiteIframeThenRemoveChild)
+{
+    HTTPServer server({
+        { "/main"_s, { "<iframe src='https://webkit.org/frame'></iframe>"_s } },
+        { "/frame"_s, { "<iframe src='/child'></iframe>"_s } },
+        { "/child"_s, { "<script>alert('child loaded')</script>"_s } },
+    }, HTTPServer::Protocol::HttpsProxy);
+    auto [webView, navigationDelegate] = siteIsolatedViewAndDelegate(server);
+    [webView loadRequest:[NSURLRequest requestWithURL:[NSURL URLWithString:@"https://example.com/main"]]];
+    EXPECT_WK_STREQ([webView _test_waitForAlert], "child loaded");
+
+    [webView objectByEvaluatingJavaScript:@"history.pushState(null, '', '/a'); history.pushState(null, '', '/b')"];
+    EXPECT_WK_STREQ([webView URL].path, "/b");
+
+    RetainPtr<_WKFrameTreeNode> iframe = [webView mainFrame].childFrames[0];
+    [webView objectByEvaluatingJavaScript:@"frames[0].history.back(); document.querySelector('iframe').remove();" inFrame:[iframe info]];
+    EXPECT_TRUE(Util::waitFor([&] {
+        return [[webView URL].path isEqualToString:@"/a"];
+    }));
+}
+
 TEST(SiteIsolation, RestoredPageIsRenderedAfterCrossSiteBFCacheRoundTrip)
 {
     HTTPServer server({

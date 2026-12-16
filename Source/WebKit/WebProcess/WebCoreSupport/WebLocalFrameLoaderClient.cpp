@@ -1606,15 +1606,6 @@ void WebLocalFrameLoaderClient::dispatchGoToBackForwardItemAtIndex(int steps)
     webPage->send(Messages::WebPageProxy::GoToBackForwardItemAtIndex(steps));
 }
 
-void WebLocalFrameLoaderClient::dispatchEnqueueHistoryTraversalDelta(int delta)
-{
-    RefPtr webPage = m_frame->page();
-    if (!webPage)
-        return;
-
-    webPage->send(Messages::WebPageProxy::EnqueueHistoryTraversalDelta(delta));
-}
-
 void WebLocalFrameLoaderClient::dispatchEnqueueHistoryTraversalToItem(BackForwardFrameItemIdentifier frameItemID, CompletionHandler<void(bool)>&& completionHandler)
 {
     RefPtr webPage = m_frame->page();

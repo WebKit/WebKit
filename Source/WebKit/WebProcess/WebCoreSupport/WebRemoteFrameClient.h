@@ -75,6 +75,7 @@ private:
     void scrollRectToVisibleContinuingFromFrame(WebCore::FrameIdentifier, const WebCore::IntRect&, const WebCore::ScrollRectToVisibleOptions&) final;
     void dispatchCrossOriginBeforeUnloadCheck(const WebCore::SecurityOriginData& navigatingFrameOrigin) final;
     void stopAllLoaders(WebCore::ClearProvisionalItem) final;
+    void dispatchEnqueueHistoryTraversalDelta(int delta) final;
 
     void broadcastFrameTreeSyncDataToOtherProcesses(WebCore::FrameTreeSyncSerializationData&&) final;
 

@@ -164,7 +164,6 @@ private:
     void shouldGoToHistoryItemAsync(WebCore::HistoryItem&, CompletionHandler<void(WebCore::ShouldGoToHistoryItem)>&&) const final;
 
     void dispatchGoToBackForwardItemAtIndex(int steps) final;
-    void dispatchEnqueueHistoryTraversalDelta(int delta) final;
     void dispatchEnqueueHistoryTraversalToItem(WebCore::BackForwardFrameItemIdentifier, CompletionHandler<void(bool)>&&) final;
 
     void loadStorageAccessQuirksIfNeeded() final { }

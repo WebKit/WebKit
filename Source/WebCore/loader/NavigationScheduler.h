@@ -37,6 +37,7 @@
 #include <wtf/CanMakeWeakPtr.h>
 #include <wtf/CompletionHandler.h>
 #include <wtf/Forward.h>
+#include <wtf/Vector.h>
 #include <wtf/WeakRef.h>
 
 namespace WebCore {
@@ -89,6 +90,9 @@ private:
     void scheduleHistoryNavigation(Frame& originatingFrame, int steps);
 
     void timerFired();
+    void enqueueHistoryTraversalForRemoteTop(int steps);
+    void dispatchPendingHistoryTraversalsForRemoteTop();
+    bool adjustPendingHistoryTraversalsForRemoteTop();
     void schedule(std::unique_ptr<ScheduledNavigation>);
 
     static LockBackForwardList mustLockBackForwardList(Frame& targetFrame);
@@ -96,6 +100,8 @@ private:
     WeakRef<Frame> m_frame;
     Timer m_timer;
     std::unique_ptr<ScheduledNavigation> m_redirect;
+    Timer m_historyTraversalTimerForRemoteTop;
+    Vector<int> m_pendingHistoryTraversalDeltasForRemoteTop;
 };
 
 } // namespace WebCore

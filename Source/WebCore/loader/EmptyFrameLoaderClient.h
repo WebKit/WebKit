@@ -165,7 +165,6 @@ private:
     NODELETE bool supportsAsyncShouldGoToHistoryItem() const final;
     NODELETE void shouldGoToHistoryItemAsync(HistoryItem&, CompletionHandler<void(ShouldGoToHistoryItem)>&&) const final;
     NODELETE void dispatchGoToBackForwardItemAtIndex(int steps) final;
-    NODELETE void dispatchEnqueueHistoryTraversalDelta(int delta) final;
     void dispatchEnqueueHistoryTraversalToItem(BackForwardFrameItemIdentifier, CompletionHandler<void(bool)>&&) final;
 
     NODELETE void saveViewStateToItem(HistoryItem&) final;

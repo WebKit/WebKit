@@ -58,6 +58,8 @@
 #include "NavigationDisabler.h"
 #include "NodeDocument.h"
 #include "PolicyChecker.h"
+#include "RemoteFrame.h"
+#include "RemoteFrameClient.h"
 #include "ScriptController.h"
 #include "Settings.h"
 #include "URLKeepingBlobAlive.h"
@@ -651,6 +653,7 @@ private:
 NavigationScheduler::NavigationScheduler(Frame& frame)
     : m_frame(frame)
     , m_timer(*this, &NavigationScheduler::timerFired)
+    , m_historyTraversalTimerForRemoteTop(*this, &NavigationScheduler::dispatchPendingHistoryTraversalsForRemoteTop)
 {
 }
 
@@ -893,10 +896,7 @@ void NavigationScheduler::scheduleHistoryNavigation(Frame& originatingFrame, int
                 protect(localTop->navigationScheduler())->scheduleHistoryNavigation(originatingFrame, steps);
                 return;
             }
-            ASSERT(localOriginating);
-            if (!localOriginating)
-                return;
-            localOriginating->loader().client().dispatchEnqueueHistoryTraversalDelta(steps);
+            protect(top->navigationScheduler())->enqueueHistoryTraversalForRemoteTop(steps);
             return;
         }
     }
@@ -1023,6 +1023,37 @@ void NavigationScheduler::startTimer()
     m_redirect->didStartTimer(frame, m_timer); // m_redirect may be null on return (e.g. the client canceled the load)
 }
 
+void NavigationScheduler::enqueueHistoryTraversalForRemoteTop(int steps)
+{
+    ASSERT(is<RemoteFrame>(m_frame));
+    m_pendingHistoryTraversalDeltasForRemoteTop.append(steps);
+
+    if (!m_historyTraversalTimerForRemoteTop.isActive())
+        m_historyTraversalTimerForRemoteTop.startOneShot(0_s);
+}
+
+void NavigationScheduler::dispatchPendingHistoryTraversalsForRemoteTop()
+{
+    auto deltas = std::exchange(m_pendingHistoryTraversalDeltasForRemoteTop, { });
+    RefPtr remoteFrame = dynamicDowncast<RemoteFrame>(m_frame);
+    if (!remoteFrame || !remoteFrame->page())
+        return;
+    for (int delta : deltas)
+        remoteFrame->client().dispatchEnqueueHistoryTraversalDelta(delta);
+}
+
+bool NavigationScheduler::adjustPendingHistoryTraversalsForRemoteTop()
+{
+    if (m_pendingHistoryTraversalDeltasForRemoteTop.isEmpty())
+        return false;
+    // A new back/forward entry was added, so if the first delta goes back, it goes back one more step to hop
+    // over the new entry. A forward delta needs no change, because the new entry clears the forward history.
+    auto& first = m_pendingHistoryTraversalDeltasForRemoteTop.first();
+    if (first < 0)
+        first--;
+    return true;
+}
+
 void NavigationScheduler::adjustPendingHistoryNavigationForNewBackForwardEntry()
 {
     if (Ref top = m_frame->tree().top(); top.ptr() != m_frame.ptr()) {
@@ -1032,6 +1063,9 @@ void NavigationScheduler::adjustPendingHistoryNavigationForNewBackForwardEntry()
             protect(localTop->navigationScheduler())->adjustPendingHistoryNavigationForNewBackForwardEntry();
             return;
         }
+
+        if (protect(top->navigationScheduler())->adjustPendingHistoryTraversalsForRemoteTop())
+            return;
     }
     if (!m_redirect)
         return;

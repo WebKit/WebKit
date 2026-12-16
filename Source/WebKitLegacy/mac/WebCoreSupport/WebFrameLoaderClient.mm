@@ -1140,10 +1140,6 @@ void WebFrameLoaderClient::dispatchGoToBackForwardItemAtIndex(int)
 {
 }
 
-void WebFrameLoaderClient::dispatchEnqueueHistoryTraversalDelta(int)
-{
-}
-
 void WebFrameLoaderClient::dispatchEnqueueHistoryTraversalToItem(WebCore::BackForwardFrameItemIdentifier, CompletionHandler<void(bool)>&& completionHandler)
 {
     completionHandler(false);
