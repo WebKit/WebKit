@@ -770,6 +770,7 @@ bool MediaPlayerPrivateGStreamer::prepareSeek(const SeekTarget& target)
         if (m_isEndReached && (!player->isLooping() || !isSeamlessSeekingEnabled())) {
             GST_DEBUG_OBJECT(pipeline(), "[Seek] reset pipeline");
             m_shouldResetPipeline = true;
+            m_didResetPipelineForSeek = true;
             if (changePipelineState(GST_STATE_PAUSED) == ChangePipelineStateResult::Failed) {
                 loadingFailed(MediaPlayer::NetworkState::Empty);
                 return false;
@@ -3263,15 +3264,24 @@ void MediaPlayerPrivateGStreamer::updateStates()
         if (player && m_isSeekPending) {
             GST_DEBUG_OBJECT(pipeline(), "[Seek] committing pending seek to %s", toString(m_seekTarget.time));
             m_isSeekPending = false;
-            m_isSeeking = doSeek(m_seekTarget, player->rate());
-            bool wasLoopRestart = std::exchange(m_isLoopRestartSeekPending, false);
-            if (!m_isSeeking) {
-                invalidateCachedPosition();
-                GST_DEBUG_OBJECT(pipeline(), "[Seek] seeking to %s failed", toString(m_seekTarget.time));
-            } else if (wasLoopRestart) {
-                // A non-flushing segment seek has no async re-preroll to complete it, so finish the
-                // seek now; otherwise its promise and the "seeked" event would never fire.
+            if (std::exchange(m_didResetPipelineForSeek, false) && m_seekTarget.time == MediaTime::zeroTime() && player->rate() >= 0) {
+                // The reset pipeline is already at the start, where demuxers that can't seek in push mode would refuse to seek.
+                GST_DEBUG_OBJECT(pipeline(), "[Seek] pipeline was reset, already at the start");
+                m_isLoopRestartSeekPending = false;
                 finishSeek();
+            } else {
+                m_isSeeking = doSeek(m_seekTarget, player->rate());
+                bool wasLoopRestart = std::exchange(m_isLoopRestartSeekPending, false);
+                if (!m_isSeeking) {
+                    invalidateCachedPosition();
+                    GST_DEBUG_OBJECT(pipeline(), "[Seek] seeking to %s failed", toString(m_seekTarget.time));
+                    if (auto seekPromise = std::exchange(m_seekPromise, std::nullopt))
+                        seekPromise->reject(PlatformMediaError::InvalidState);
+                } else if (wasLoopRestart) {
+                    // A non-flushing segment seek has no async re-preroll to complete it, so finish the
+                    // seek now; otherwise its promise and the "seeked" event would never fire.
+                    finishSeek();
+                }
             }
         } else if (m_isSeeking && !(state == GST_STATE_PLAYING && pending == GST_STATE_PAUSED))
             finishSeek();
