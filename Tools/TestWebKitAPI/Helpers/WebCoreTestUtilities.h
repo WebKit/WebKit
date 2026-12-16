@@ -35,6 +35,8 @@
 #include <WebCore/FloatSegment.h>
 #include <WebCore/FloatSize.h>
 #include <WebCore/IntRect.h>
+#include <WebCore/ProcessQualified.h>
+#include <wtf/ObjectIdentifier.h>
 #include <wtf/RuntimeApplicationChecks.h>
 #include <wtf/text/TextStream.h>
 
@@ -60,7 +62,23 @@ private:
 
 }
 
+namespace WTF {
+
+template<typename T, typename ThreadSafety>
+inline std::ostream& operator<<(std::ostream& os, const ObjectIdentifierGeneric<T, ThreadSafety>& value)
+{
+    return os << value.toUInt64();
+}
+
+}
+
 namespace WebCore {
+
+template<typename T>
+inline std::ostream& operator<<(std::ostream& os, const ProcessQualified<T>& value)
+{
+    return os << "ProcessQualified(" << value.object() << ", " << value.processIdentifier() << ')';
+}
 
 inline std::ostream& operator<<(std::ostream& os, const WebCore::Color& value)
 {
