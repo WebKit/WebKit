@@ -187,6 +187,9 @@ public:
 #endif
     WEBCORE_EXPORT void setContentsToVideoElement(HTMLVideoElement&, ContentsLayerPurpose) override;
     WEBCORE_EXPORT void setContentsDisplayDelegate(RefPtr<GraphicsLayerContentsDisplayDelegate>&&, ContentsLayerPurpose) override;
+#if ENABLE(MODEL_CONTEXT)
+    WEBCORE_EXPORT void setContentsDisplayDelegateForModel(RefPtr<GraphicsLayerContentsDisplayDelegate>&&, Ref<ModelContext>&&) override;
+#endif
     WEBCORE_EXPORT PlatformLayerIdentifier setContentsToAsyncDisplayDelegate(RefPtr<GraphicsLayerContentsDisplayDelegate>, ContentsLayerPurpose);
 
     WEBCORE_EXPORT void setContentsToSolidColor(const Color&) override;

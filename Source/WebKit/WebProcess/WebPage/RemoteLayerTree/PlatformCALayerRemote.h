@@ -300,6 +300,11 @@ public:
     void updateChildrenPropertyIfNeeded();
     bool sendsPropertiesToUIProcess() const;
 
+#if ENABLE(MODEL_CONTEXT)
+    WebCore::ModelContext* modelContext() const override { return m_modelContextForContents.get(); }
+    void setModelContext(RefPtr<WebCore::ModelContext>&&) override;
+#endif
+
 protected:
     PlatformCALayerRemote(WebCore::PlatformCALayer::LayerType, WebCore::PlatformCALayerClient* owner, RemoteLayerTreeContext&);
     PlatformCALayerRemote(const PlatformCALayerRemote&, WebCore::PlatformCALayerClient*, RemoteLayerTreeContext&);
@@ -330,6 +335,9 @@ private:
 
 #if ENABLE(MACH_PORT_LAYER_HOSTING)
     std::optional<WTF::MachSendRightAnnotated> m_sendRightAnnotated;
+#endif
+#if ENABLE(MODEL_CONTEXT)
+    RefPtr<WebCore::ModelContext> m_modelContextForContents;
 #endif
 };
 

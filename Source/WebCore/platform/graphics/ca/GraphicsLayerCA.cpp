@@ -1673,6 +1673,25 @@ void GraphicsLayerCA::setContentsDisplayDelegate(RefPtr<GraphicsLayerContentsDis
     noteLayerPropertyChanged(ContentsPlatformLayerChanged);
 }
 
+#if ENABLE(MODEL_CONTEXT)
+void GraphicsLayerCA::setContentsDisplayDelegateForModel(RefPtr<GraphicsLayerContentsDisplayDelegate>&& delegate, Ref<ModelContext>&& modelContext)
+{
+    if (RefPtr contentsLayer = m_contentsLayer; contentsLayer && delegate && delegate == m_contentsDisplayDelegate) {
+        RefPtr currentModelContext = contentsLayer->modelContext();
+        if (currentModelContext
+            && currentModelContext->renderingStrategy() == modelContext->renderingStrategy()
+            && currentModelContext->modelContentsLayerHostingContextIdentifier() == modelContext->modelContentsLayerHostingContextIdentifier()
+            && currentModelContext->disablePortal() == modelContext->disablePortal())
+            return;
+    }
+
+    setContentsDisplayDelegate(nullptr, ContentsLayerPurpose::Canvas);
+    setContentsDisplayDelegate(WTF::move(delegate), ContentsLayerPurpose::Canvas);
+    if (RefPtr contentsLayer = m_contentsDisplayDelegate ? m_contentsLayer : nullptr)
+        contentsLayer->setModelContext(WTF::move(modelContext));
+}
+#endif
+
 PlatformLayerIdentifier GraphicsLayerCA::setContentsToAsyncDisplayDelegate(RefPtr<GraphicsLayerContentsDisplayDelegate> delegate, ContentsLayerPurpose purpose)
 {
     setContentsDisplayDelegate(WTF::move(delegate), purpose);

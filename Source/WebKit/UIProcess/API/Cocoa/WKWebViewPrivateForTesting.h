@@ -352,6 +352,10 @@ WK_CLASS_AVAILABLE(macos(WK_MAC_TBA))
 - (bool)_receivedLogsDuringLaunchForTesting;
 
 - (void)_modelProcessModelPlayerCountForTesting:(void(^)(NSUInteger))completionHandler;
+@property (nonatomic, nullable, copy, setter=_setModelRenderingStrategyForTesting:) NSString *_modelRenderingStrategyForTesting;
+- (void)_addModelRenderingStrategyObserverForTesting:(id)observer;
+- (void)_removeModelRenderingStrategyObserverForTesting:(id)observer;
+@property (nonatomic, readonly) NSArray<NSDictionary<NSString *, id> *> *_modelPresentationsForTesting;
 
 - (NSString *)_webContentProcessVariantForFrame:(nullable _WKFrameHandle *)frameHandle;
 

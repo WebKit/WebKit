@@ -115,6 +115,7 @@ Tests/WebKit/WKWebView/CloseWebViewAfterEnterFullscreen.mm @nonARC
 Tests/WebKit/WKWebView/CloseWebViewDuringEnterFullscreen.mm @nonARC
 Tests/WebKit/WKWebView/CocoaHelpersTests.mm @nonARC
 Tests/WebKit/WKWebView/CommandBackForward.mm @nonARC
+Tests/WebKit/WKWebView/CompositedPortalPresentation.mm @nonARC
 Tests/WebKit/WKWebView/Configuration.mm @nonARC
 Tests/WebKit/WKWebView/ContentFiltering.mm @nonARC
 Tests/WebKit/WKWebView/ContentRuleListNotification.mm @nonARC
@@ -270,6 +271,7 @@ Tests/WebKit/WKWebView/PermissionsAPI.mm @nonARC
 Tests/WebKit/WKWebView/PictureInPictureDelegate.mm @nonARC
 Tests/WebKit/WKWebView/PitchShiftAudioUnitTests.cpp
 Tests/WebKit/WKWebView/PlaybackSessionSeekableRanges.mm @nonARC
+Tests/WebKit/WKWebView/PortalPresentationManager.mm @nonARC
 Tests/WebKit/WKWebView/Preconnect.mm @nonARC
 Tests/WebKit/WKWebView/Preferences.mm @nonARC
 Tests/WebKit/WKWebView/PreferredAudioBufferSize.mm @nonARC
