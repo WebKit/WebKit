@@ -1,0 +1,7 @@
+
+PASS The clone of a removed option should not be selected when the selection changes before the options are cloned again
+PASS The clone of an option appended to another select should not be selected when the selection of its old select changes
+PASS The clone of an option moved to another select should not be selected when the selection of its old select changes
+PASS The clone of an option removed from a select with the multiple attribute should not be selected when the selection changes
+PASS Moving the selected option within its select should reorder the clones in a microtask
+

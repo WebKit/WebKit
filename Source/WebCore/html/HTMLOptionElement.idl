@@ -28,6 +28,7 @@
     [ImplementedAs=formForBindings] readonly attribute HTMLFormElement? form;
     [CEReactions=NotNeeded, ReflectSetter] attribute [AtomString] DOMString label;
     [CEReactions=Needed, Reflect="selected"] attribute boolean defaultSelected;
+    // FIXME: Drop CEReactions once HTMLEnhancedSelectAlwaysCloneOptionsIntoSelectedContent is removed; only disabling it makes this setter clone option contents.
     [CEReactions=Needed, ImplementedAs=selectedForBindings] attribute boolean selected;
     [CEReactions=NotNeeded, ReflectSetter] attribute [AtomString] DOMString value;
 

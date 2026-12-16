@@ -43,6 +43,7 @@
     [CEReactions=Needed] setter undefined (unsigned long index, HTMLOptionElement? option);
 
     [SameObject] readonly attribute HTMLCollection selectedOptions;
+    // FIXME: Drop CEReactions once HTMLEnhancedSelectAlwaysCloneOptionsIntoSelectedContent is removed; only disabling it makes these setters clone option contents.
     [CEReactions=Needed, ImplementedAs=selectedIndexForBindings] attribute long selectedIndex;
     [CEReactions=Needed] attribute DOMString value;
 

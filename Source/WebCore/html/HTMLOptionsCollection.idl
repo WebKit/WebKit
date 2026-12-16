@@ -29,6 +29,7 @@
     [CEReactions=Needed] undefined add((HTMLOptionElement or HTMLOptGroupElement) element, optional (HTMLElement or long)? before = null);
     [CEReactions=Needed] undefined remove(long index);
 
+    // FIXME: Drop CEReactions once HTMLEnhancedSelectAlwaysCloneOptionsIntoSelectedContent is removed; only disabling it makes this setter clone option contents.
     [CEReactions=Needed] attribute long selectedIndex;
 
     // FIXME: Can these just be inherited from HTMLCollection like in the spec?

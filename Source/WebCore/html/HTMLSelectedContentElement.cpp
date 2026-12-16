@@ -60,7 +60,7 @@ auto HTMLSelectedContentElement::insertionSteps(InsertionType insertionType, Con
     ASSERT(document().settings().htmlEnhancedSelectEnabled());
     ASSERT(!document().settings().mutationEventsEnabled());
 
-    RefPtr select = recalculateDisabledness();
+    RefPtr select = updateOwningSelect();
 
     if (insertionType.connectedToDocument) {
         if (!m_isDisabled && select)
@@ -80,7 +80,10 @@ void HTMLSelectedContentElement::removingSteps(RemovalType removalType, Containe
 {
     HTMLElement::removingSteps(removalType, oldParentOfRemovedTree);
 
-    recalculateDisabledness();
+    bool wasDisabled = m_isDisabled;
+    RefPtr select = updateOwningSelect();
+    if (wasDisabled && !m_isDisabled && select)
+        select->queueSelectedContentUpdate();
 }
 
 void HTMLSelectedContentElement::movingSteps(MovingType movingType, ContainerNode& oldParent)
@@ -89,7 +92,7 @@ void HTMLSelectedContentElement::movingSteps(MovingType movingType, ContainerNod
 
     RefPtr oldSelect = m_owningSelect;
     bool wasDisabled = m_isDisabled;
-    RefPtr select = recalculateDisabledness();
+    RefPtr select = updateOwningSelect();
     if (m_isDisabled || !select || !select->updatesSelectedContent())
         return;
 
@@ -123,12 +126,12 @@ void HTMLSelectedContentElement::updateClonedOptionSelectedStates()
 
     for (Ref clone : childrenOfType<HTMLOptionElement>(*this)) {
         if (RefPtr option = clone->selectedContentSource())
-            clone->setSelectedState(option->selected());
+            clone->setSelectedState(option->ownerSelectElement() == m_owningSelect.get() && option->selected());
     }
 }
 
-// https://html.spec.whatwg.org/#recalculate-a-selectedcontent-element's-disabledness
-RefPtr<HTMLSelectElement> HTMLSelectedContentElement::recalculateDisabledness()
+// https://html.spec.whatwg.org/#update-a-selectedcontent-element's-select
+RefPtr<HTMLSelectElement> HTMLSelectedContentElement::updateOwningSelect()
 {
     RefPtr<HTMLSelectElement> nearestAncestorSelect;
     m_isDisabled = false;

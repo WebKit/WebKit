@@ -1,0 +1,3 @@
+
+PASS Removing a nested select from its ancestor select enables its selectedcontent element
+

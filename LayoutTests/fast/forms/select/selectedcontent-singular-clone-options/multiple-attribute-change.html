@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<!-- Stands in for https://github.com/web-platform-tests/wpt/pull/66434 until it can be imported. -->
+<title>Adding or removing the multiple attribute only updates the selectedness of the clones</title>
+<script src="../../../../resources/testharness.js"></script>
+<script src="../../../../resources/testharnessreport.js"></script>
+<div id=log></div>
+
+<script>
+function createSelect(t, attributes) {
+  const select = document.createElement("select");
+  select.innerHTML = "<button><selectedcontent></selectedcontent></button><option>one</option><option selected>two</option>";
+  for (const attribute of attributes)
+    select.setAttribute(attribute, "");
+  document.body.append(select);
+  t.add_cleanup(() => select.remove());
+  return select;
+}
+
+function checkedClones(select) {
+  return [...select.querySelectorAll("selectedcontent > option:checked")].map(clone => clone.textContent);
+}
+
+promise_test(async t => {
+  const select = createSelect(t, []);
+  const clones = [...select.querySelector("selectedcontent").children];
+  select.multiple = true;
+  assert_array_equals([...select.querySelector("selectedcontent").children], clones, "The clones aren't replaced");
+  assert_array_equals(checkedClones(select), ["two"]);
+  await Promise.resolve();
+  assert_array_equals([...select.querySelector("selectedcontent").children], clones, "The clones aren't replaced in a microtask either");
+}, "Adding the multiple attribute");
+
+promise_test(async t => {
+  const select = createSelect(t, ["multiple"]);
+  select.options[0].selected = true;
+  const clones = [...select.querySelector("selectedcontent").children];
+  select.multiple = false;
+  assert_array_equals([...select.querySelector("selectedcontent").children], clones, "The clones aren't replaced");
+  assert_array_equals(checkedClones(select), ["one"], "Only the first selected option stays selected");
+  await Promise.resolve();
+  assert_array_equals([...select.querySelector("selectedcontent").children], clones, "The clones aren't replaced in a microtask either");
+}, "Removing the multiple attribute");
+</script>

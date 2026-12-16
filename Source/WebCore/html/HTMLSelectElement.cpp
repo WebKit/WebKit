@@ -1957,6 +1957,7 @@ void HTMLSelectElement::parseMultipleAttribute(const AtomString& value)
 {
     auto oldBoxType = boxType();
     bool oldMultiple = m_multiple;
+    bool clonedOptions = shouldCloneOptionsToSelectedContent();
     bool couldHaveBaseAppearance = canHaveBaseAppearance();
     int oldSelectedIndex = selectedIndex();
     setSizeAndMultiple(m_size, !value.isNull());
@@ -1972,7 +1973,7 @@ void HTMLSelectElement::parseMultipleAttribute(const AtomString& value)
             invalidateButtonText();
             updateSelectedContentIfEnabled();
         }
-        if (shouldCloneOptionsToSelectedContent())
+        if (!clonedOptions && shouldCloneOptionsToSelectedContent())
             cloneOptionsIntoSelectedContent();
     }
 }
