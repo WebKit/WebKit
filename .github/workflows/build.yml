@@ -1486,7 +1486,7 @@ jobs:
           # Ninja's dry-run count is only the work pending in this run. Keep it
           # separate from the fixed total number of WebKit translation units.
           ninja -C build -n -d explain WebKitWKC > "$RUNNER_TEMP/webkit-page-cache-dry-run.log" 2>&1
-          PENDING_COMMANDS="$(grep -cE '^\\[[0-9]+/[0-9]+\\]' "$RUNNER_TEMP/webkit-page-cache-dry-run.log" || true)"
+          PENDING_COMMANDS="$(grep -cE '^\[[0-9]+/[0-9]+\]' "$RUNNER_TEMP/webkit-page-cache-dry-run.log" || true)"
           echo "Ninja commands scheduled for this incremental build: ${PENDING_COMMANDS:-0}"
           grep -m 12 '^ninja explain:' "$RUNNER_TEMP/webkit-page-cache-dry-run.log" || true
 
