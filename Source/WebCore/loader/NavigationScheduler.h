@@ -82,6 +82,12 @@ public:
 
     NODELETE bool hasQueuedNavigation() const;
 
+    // A navigation that the frame requested and that hasn't started its policy check: a queued one, or a history
+    // traversal that waits for the client's decision to go to its item (see HistoryController::goToItemShared()).
+    bool hasNavigationBeforePolicyCheck() const;
+    void historyTraversalWillAwaitDecision();
+    void historyTraversalDidReceiveDecision();
+
 private:
     NODELETE bool shouldScheduleNavigation() const;
     bool shouldScheduleNavigation(const URL&) const;
@@ -93,9 +99,13 @@ private:
 
     static LockBackForwardList mustLockBackForwardList(Frame& targetFrame);
 
+    class NavigationBeforePolicyCheckChange;
+
     WeakRef<Frame> m_frame;
     Timer m_timer;
     std::unique_ptr<ScheduledNavigation> m_redirect;
+    unsigned m_navigationBeforePolicyCheckChangeDepth { 0 };
+    unsigned m_historyTraversalsAwaitingDecision { 0 };
 };
 
 } // namespace WebCore
