@@ -203,6 +203,11 @@ void GPUProcessConnection::didClose(IPC::Connection&)
         arbitrator->leaveRoutingArbitration();
 #endif
 
+#if PLATFORM(COCOA) && ENABLE(MEDIA_STREAM)
+    if (m_sampleBufferDisplayLayerManager)
+        m_sampleBufferDisplayLayerManager->gpuProcessConnectionDidClose();
+#endif
+
     m_clients.forEach([protectedThis = Ref { *this }] (auto& client) {
         client.gpuProcessConnectionDidClose(protectedThis);
     });
@@ -217,8 +222,18 @@ void GPUProcessConnection::didReceiveInvalidMessage(IPC::Connection&, IPC::Messa
 SampleBufferDisplayLayerManager& GPUProcessConnection::sampleBufferDisplayLayerManager()
 {
     if (!m_sampleBufferDisplayLayerManager)
-        lazyInitialize(m_sampleBufferDisplayLayerManager, makeUniqueWithoutRefCountedCheck<SampleBufferDisplayLayerManager>(*this));
+        lazyInitialize(m_sampleBufferDisplayLayerManager, makeUnique<SampleBufferDisplayLayerManager>());
     return *m_sampleBufferDisplayLayerManager;
+}
+
+void GPUProcessConnection::addSampleBufferDisplayLayer(SampleBufferDisplayLayer& layer)
+{
+    sampleBufferDisplayLayerManager().addLayer(layer);
+}
+
+void GPUProcessConnection::removeSampleBufferDisplayLayer(SampleBufferDisplayLayer& layer)
+{
+    sampleBufferDisplayLayerManager().removeLayer(layer);
 }
 
 void GPUProcessConnection::resetAudioMediaStreamTrackRendererInternalUnit(AudioMediaStreamTrackRendererInternalUnitIdentifier identifier)
@@ -272,7 +287,7 @@ bool GPUProcessConnection::dispatchMessage(IPC::Connection& connection, IPC::Dec
     }
 
     if (decoder.messageReceiverName() == Messages::SampleBufferDisplayLayer::messageReceiverName()) {
-        protect(sampleBufferDisplayLayerManager())->didReceiveLayerMessage(connection, decoder);
+        sampleBufferDisplayLayerManager().didReceiveLayerMessage(connection, decoder);
         return true;
     }
 #endif // PLATFORM(COCOA) && ENABLE(MEDIA_STREAM)

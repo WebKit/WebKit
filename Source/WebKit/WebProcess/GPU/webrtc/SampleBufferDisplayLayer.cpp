@@ -35,32 +35,27 @@
 #include "RemoteSampleBufferDisplayLayerManagerMessages.h"
 #include "RemoteSampleBufferDisplayLayerMessages.h"
 #include "RemoteVideoFrameProxy.h"
-#include "SampleBufferDisplayLayerManager.h"
-#include "WebProcess.h"
 
 namespace WebKit {
 using namespace WebCore;
 
-Ref<SampleBufferDisplayLayer> SampleBufferDisplayLayer::create(SampleBufferDisplayLayerManager& manager, WebCore::SampleBufferDisplayLayerClient& client)
+Ref<SampleBufferDisplayLayer> SampleBufferDisplayLayer::create(GPUProcessConnection& gpuProcessConnection, WebCore::SampleBufferDisplayLayerClient& client)
 {
-    return adoptRef(*new SampleBufferDisplayLayer(manager, client));
+    return adoptRef(*new SampleBufferDisplayLayer(gpuProcessConnection, client));
 }
 
-SampleBufferDisplayLayer::SampleBufferDisplayLayer(SampleBufferDisplayLayerManager& manager, WebCore::SampleBufferDisplayLayerClient& client)
+SampleBufferDisplayLayer::SampleBufferDisplayLayer(GPUProcessConnection& gpuProcessConnection, WebCore::SampleBufferDisplayLayerClient& client)
     : WebCore::SampleBufferDisplayLayer(client)
-    , m_gpuProcessConnection(&WebProcess::singleton().ensureGPUProcessConnection())
-    , m_manager(manager)
-    , m_connection(m_gpuProcessConnection.get()->connection())
+    , m_gpuProcessConnection(gpuProcessConnection)
+    , m_connection(gpuProcessConnection.connection())
 {
-    manager.addLayer(*this);
-    auto gpuProcessConnection = m_gpuProcessConnection.get();
-    gpuProcessConnection->addClient(*this);
+    gpuProcessConnection.addSampleBufferDisplayLayer(*this);
 }
 
 void SampleBufferDisplayLayer::initialize(bool hideRootLayer, IntSize size, bool shouldMaintainAspectRatio, CompletionHandler<void(bool)>&& callback)
 {
-    m_connection->sendWithAsyncReply(Messages::RemoteSampleBufferDisplayLayerManager::CreateLayer { identifier(), hideRootLayer, size, shouldMaintainAspectRatio, canShowWhileLocked() }, [weakThis = WeakPtr { *this }, callback = WTF::move(callback)](auto context) mutable {
-        RefPtr protectedThis = weakThis.get();
+    m_connection->sendWithAsyncReply(Messages::RemoteSampleBufferDisplayLayerManager::CreateLayer { identifier(), hideRootLayer, size, shouldMaintainAspectRatio, canShowWhileLocked() }, [weakThis = ThreadSafeWeakPtr { *this }, callback = WTF::move(callback)](auto context) mutable {
+        RefPtr protectedThis = weakThis;
         if (!protectedThis)
             return callback(false);
         protectedThis->m_hostingContext = context;
@@ -79,8 +74,8 @@ void SampleBufferDisplayLayer::setLogIdentifier(uint64_t logIdentifier)
 SampleBufferDisplayLayer::~SampleBufferDisplayLayer()
 {
     m_connection->send(Messages::RemoteSampleBufferDisplayLayerManager::ReleaseLayer { identifier() }, 0);
-    if (RefPtr manager = m_manager.get())
-        manager->removeLayer(*this);
+    if (RefPtr gpuProcessConnection = m_gpuProcessConnection)
+        gpuProcessConnection->removeSampleBufferDisplayLayer(*this);
 }
 
 bool SampleBufferDisplayLayer::didFail() const
@@ -169,7 +164,7 @@ void SampleBufferDisplayLayer::updateVideoFrameCounters(uint64_t totalVideoFrame
         client->updateVideoFrameCounters(totalVideoFrames, droppedVideoFrames);
 }
 
-void SampleBufferDisplayLayer::gpuProcessConnectionDidClose(GPUProcessConnection&)
+void SampleBufferDisplayLayer::gpuProcessConnectionDidClose()
 {
     m_sharedVideoFrameWriter.disable();
     setDidFail(true);

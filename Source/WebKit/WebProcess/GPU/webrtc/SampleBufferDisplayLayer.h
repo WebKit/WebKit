@@ -41,21 +41,21 @@ enum class VideoFrameRotation : uint16_t;
 
 namespace WebKit {
 
-class SampleBufferDisplayLayerManager;
-
-class SampleBufferDisplayLayer final : public WebCore::SampleBufferDisplayLayer, public IPC::MessageReceiver, public GPUProcessConnection::Client, public Identified<SampleBufferDisplayLayerIdentifier> {
+class SampleBufferDisplayLayer final : public WebCore::SampleBufferDisplayLayer, public IPC::MessageReceiver, public Identified<SampleBufferDisplayLayerIdentifier> {
 public:
-    static Ref<SampleBufferDisplayLayer> create(SampleBufferDisplayLayerManager&, WebCore::SampleBufferDisplayLayerClient&);
+    static Ref<SampleBufferDisplayLayer> create(GPUProcessConnection&, WebCore::SampleBufferDisplayLayerClient&);
     ~SampleBufferDisplayLayer();
 
     void didReceiveMessage(IPC::Connection&, IPC::Decoder&) final;
 
     WebCore::HostingContext hostingContext() const final { return m_hostingContext.value_or(WebCore::HostingContext()); }
+    void gpuProcessConnectionDidClose();
 
-    WTF_ABSTRACT_THREAD_SAFE_REF_COUNTED_AND_CAN_MAKE_WEAK_PTR_IMPL;
+    void ref() const final { WebCore::SampleBufferDisplayLayer::ref(); }
+    void deref() const final { WebCore::SampleBufferDisplayLayer::deref(); }
 
 private:
-    SampleBufferDisplayLayer(SampleBufferDisplayLayerManager&, WebCore::SampleBufferDisplayLayerClient&);
+    SampleBufferDisplayLayer(GPUProcessConnection&, WebCore::SampleBufferDisplayLayerClient&);
 
     // WebCore::SampleBufferDisplayLayer
     void initialize(bool hideRootLayer, WebCore::IntSize, bool shouldMaintainAspectRatio, CompletionHandler<void(bool)>&&) final;
@@ -75,14 +75,10 @@ private:
     PlatformLayer* rootLayer() final;
     void setShouldMaintainAspectRatio(bool) final;
 
-    // GPUProcessConnection::Client
-    void gpuProcessConnectionDidClose(GPUProcessConnection&) final;
-
     void setDidFail(bool);
     void updateVideoFrameCounters(uint64_t, uint64_t);
 
-    ThreadSafeWeakPtr<GPUProcessConnection> m_gpuProcessConnection;
-    WeakPtr<SampleBufferDisplayLayerManager> m_manager;
+    const ThreadSafeWeakPtr<GPUProcessConnection> m_gpuProcessConnection;
     const Ref<IPC::Connection> m_connection;
 
     PlatformLayerContainer m_videoLayer;

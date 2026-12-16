@@ -34,25 +34,19 @@
 
 namespace WebKit {
 
-class GPUProcessConnection;
-
-class SampleBufferDisplayLayerManager : public CanMakeWeakPtr<SampleBufferDisplayLayerManager> {
+class SampleBufferDisplayLayerManager {
     WTF_MAKE_TZONE_ALLOCATED(SampleBufferDisplayLayerManager);
 public:
-    SampleBufferDisplayLayerManager(GPUProcessConnection&);
-
-    void ref() const;
-    void deref() const;
+    SampleBufferDisplayLayerManager() = default;
 
     void addLayer(SampleBufferDisplayLayer&);
     void removeLayer(SampleBufferDisplayLayer&);
 
+    void gpuProcessConnectionDidClose();
     void didReceiveLayerMessage(IPC::Connection&, IPC::Decoder&);
-    RefPtr<WebCore::SampleBufferDisplayLayer> createLayer(WebCore::SampleBufferDisplayLayerClient&);
 
 private:
-    ThreadSafeWeakPtr<GPUProcessConnection> m_gpuProcessConnection;
-    HashMap<SampleBufferDisplayLayerIdentifier, WeakPtr<SampleBufferDisplayLayer>> m_layers;
+    HashMap<SampleBufferDisplayLayerIdentifier, ThreadSafeWeakPtr<SampleBufferDisplayLayer>> m_layers;
 };
 
 }
