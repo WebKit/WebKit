@@ -344,6 +344,34 @@ TEST_F(StreamConnectionTest, OpenConnections)
     clientConnection->invalidate();
 }
 
+// close() closes the connection as if the server had closed it, from any thread. The client gets didClose().
+TEST_F(StreamConnectionTest, CloseFromOtherThreadDeliversDidClose)
+{
+    auto connectionPair = IPC::StreamClientConnection::create(defaultBufferSizeLog2, defaultTimeout);
+    ASSERT_TRUE(!!connectionPair);
+    auto [clientConnection, serverConnectionHandle] = WTF::move(*connectionPair);
+    auto serverConnection = IPC::StreamServerConnection::tryCreate(WTF::move(serverConnectionHandle), { }).releaseNonNull();
+    // The server receiver must outlive the invalidate() of the server connection, which the barrier of cleanup waits for.
+    Ref mockServerReceiver = MockStreamServerConnectionClient::create();
+    auto cleanup = localReferenceBarrier();
+    Ref mockClientReceiver = MockStreamClientConnectionClient::create();
+    clientConnection->open(mockClientReceiver);
+    serverQueue().dispatch([this, serverConnection, mockServerReceiver] {
+        assertIsCurrent(serverQueue());
+        serverConnection->open(mockServerReceiver, serverQueue());
+    });
+    Thread::create("CloseFromOtherThread"_s, [clientConnection = Ref { clientConnection }] {
+        clientConnection->close();
+        EXPECT_FALSE(clientConnection->connectionForTesting().isValid());
+    })->waitForCompletion();
+    EXPECT_TRUE(mockClientReceiver->gotDidClose() || mockClientReceiver->waitForDidClose(defaultTimeout));
+    clientConnection->invalidate();
+    serverQueue().dispatch([this, serverConnection] {
+        assertIsCurrent(serverQueue());
+        serverConnection->invalidate();
+    });
+}
+
 TEST_F(StreamConnectionTest, InvalidateUnopened)
 {
     auto connectionPair = IPC::StreamClientConnection::create(defaultBufferSizeLog2, defaultTimeout);

@@ -77,7 +77,11 @@ public:
     void open(Connection::Client&, SerialFunctionDispatcher& = RunLoop::currentSingleton());
     // Ensures that all sent messages are receiveable by the receiver.
     Error flushSentMessages();
+    // Marks connection invalid, no client references after returns.
     void invalidate();
+    // Closes the connection as if the peer had closed it. Marks it invalid,
+    // delivers Connection::Client::didClose(). No client references after Connection::Client::didClose() returns.
+    void close();
 
     template<typename T, typename U, typename V>
     Error send(T&& message, ObjectIdentifierGeneric<U, V> destinationID);
