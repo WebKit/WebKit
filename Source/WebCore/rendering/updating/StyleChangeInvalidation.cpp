@@ -266,6 +266,7 @@ static bool isRenderedByLegacySVGEngine(const RenderElement& renderer)
 
 void StyleChangeInvalidation::updateForInitialStyle()
 {
+    // Not for work on a newly created renderer, which goes in RenderTreeUpdater::Observers::didCreateRenderer().
     ASSERT(m_diff.result == Style::DifferenceResult::NewStyle);
 
     updateLayerForInitialStyle();
@@ -285,10 +286,10 @@ void StyleChangeInvalidation::updateForInitialStyle()
     else if (isMathMLBox(m_renderer))
         invalidateMathMLContent(nullptr);
 #endif
+    // A new text control updates its placeholder visibility from RenderTreeUpdater::Observers::didCreateRenderer().
     if (isFormControl(m_renderer)) {
         updateMenuListOptionsWidth(nullptr);
         updateListBoxOptionsWidth(nullptr);
-        updateTextControlInnerElements();
     }
 
     // As invalidateViewAfterChange().
@@ -300,18 +301,13 @@ void StyleChangeInvalidation::updateForInitialStyle()
     invalidateRenderingDependentRegions(nullptr);
 #endif
 
-    invalidateSVGResourceDependents(nullptr);
+    // As invalidateSVGResourceDependentsAfterChange(). A new stop invalidates its gradient from
+    // RenderTreeUpdater::Observers::didCreateRenderer().
+    SVGRenderSupport::styleChanged(m_renderer, nullptr);
     // As updateReferencedResourcesAfterChange(). The legacy SVG resources cache registers a new renderer when it is
     // inserted, see RenderTreeBuilder::SVG::attach().
     m_renderer->updateReferencedSVGResources();
     updateImageClients(nullptr);
-    // As notifyObserversAfterChange().
-#if ENABLE(SPATIAL_PORTAL)
-    notifySpatialPortal(nullptr);
-#endif
-    updateContentVisibilityDocumentState(nullptr);
-    notifyElement(nullptr);
-    notifyTextManipulationController();
 }
 
 void StyleChangeInvalidation::invalidateBeforeChange(const Style::ComputedStyle& newStyle)
@@ -405,7 +401,7 @@ void StyleChangeInvalidation::invalidateAfterChange(const Style::ComputedStyle& 
     invalidateViewAfterChange(oldStyle);
     // The SVG resource clients read needsLayout() (CSSSVGResourceElementClient::resourceChanged()), so this comes after the
     // steps above, which can mark the enclosing scroll container, counters and anchor-positioned boxes for layout.
-    invalidateSVGResourceDependents(&oldStyle);
+    invalidateSVGResourceDependentsAfterChange(oldStyle);
     updateReferencedResourcesAfterChange(oldStyle);
     notifyObserversAfterChange(oldStyle);
 }
@@ -503,12 +499,12 @@ void StyleChangeInvalidation::notifyObserversAfterChange(const Style::ComputedSt
 {
 #if ENABLE(SPATIAL_PORTAL)
     scheduleSpatialPortalAnchorUpdate(oldStyle);
-    notifySpatialPortal(&oldStyle);
+    notifySpatialPortal(oldStyle);
 #endif
     if (m_diff != Style::DifferenceResult::Equal)
         notifyFilterPrimitiveElement(oldStyle);
-    updateContentVisibilityDocumentState(&oldStyle);
-    notifyElement(&oldStyle);
+    updateContentVisibilityDocumentState(oldStyle);
+    notifyElement(oldStyle);
     notifyAccessibilityOfInertOrVisibilityChange(oldStyle);
     notifyTextManipulationController();
 #if !PLATFORM(IOS_FAMILY)
@@ -830,15 +826,14 @@ void StyleChangeInvalidation::scheduleSpatialPortalAnchorUpdate(const Style::Com
         controller->scheduleAnchorUpdate();
 }
 
-void StyleChangeInvalidation::notifySpatialPortal(const Style::ComputedStyle* oldStyle)
+void StyleChangeInvalidation::notifySpatialPortal(const Style::ComputedStyle& oldStyle)
 {
     CheckedPtr box = dynamicDowncast<RenderBox>(m_renderer);
     RefPtr element = box ? box->element() : nullptr;
     if (!element)
         return;
     CheckedRef newStyle = box->style();
-    auto oldSpatial = oldStyle ? oldStyle->spatial() : SpatialType::None;
-    if (oldSpatial != newStyle->spatial()) {
+    if (oldStyle.spatial() != newStyle->spatial()) {
         // An element that starts establishing a portal gets its properties pushed with its new controller, see
         // SpatialPortalController::spatialStyleDidChange(), and the properties only go to a controller.
         SpatialPortalController::spatialStyleDidChange(*element);
@@ -852,7 +847,7 @@ void StyleChangeInvalidation::notifySpatialPortal(const Style::ComputedStyle* ol
         return;
     controller->updatePortalTransformAndAction(*box);
 #if ENABLE(MODEL_ELEMENT_ENVIRONMENT_MAP)
-    if (!oldStyle || oldStyle->environmentMap() != newStyle->environmentMap())
+    if (oldStyle.environmentMap() != newStyle->environmentMap())
         controller->environmentMapStyleDidChange();
 #endif
 }
@@ -1792,21 +1787,20 @@ void StyleChangeInvalidation::markTableCellsForCollapsedBorderChange(const Style
     markCellDirtyWhenCollapsedBorderChanges(protect(table->cellAfter(cell.get())));
 }
 
-void StyleChangeInvalidation::updateContentVisibilityDocumentState(const Style::ComputedStyle* oldStyle)
+void StyleChangeInvalidation::updateContentVisibilityDocumentState(const Style::ComputedStyle& oldStyle)
 {
     RefPtr element = m_renderer->element();
     if (!element)
         return;
     CheckedRef newStyle = m_renderer->style();
-    bool contentVisibilityChanged = oldStyle && oldStyle->contentVisibility() != newStyle->contentVisibility();
-    if (contentVisibilityChanged) {
-        if (oldStyle->contentVisibility() == ContentVisibility::Auto)
-            ContentVisibilityDocumentState::unobserve(*element);
-        auto wasSkippedContent = oldStyle->contentVisibility() == ContentVisibility::Hidden ? IsSkippedContent::Yes : IsSkippedContent::No;
-        auto isSkippedContent = newStyle->contentVisibility() == ContentVisibility::Hidden ? IsSkippedContent::Yes : IsSkippedContent::No;
-        ContentVisibilityDocumentState::updateAnimations(*element, wasSkippedContent, isSkippedContent);
-    }
-    if ((contentVisibilityChanged || !oldStyle) && newStyle->contentVisibility() == ContentVisibility::Auto)
+    if (oldStyle.contentVisibility() == newStyle->contentVisibility())
+        return;
+    if (oldStyle.contentVisibility() == ContentVisibility::Auto)
+        ContentVisibilityDocumentState::unobserve(*element);
+    auto wasSkippedContent = oldStyle.contentVisibility() == ContentVisibility::Hidden ? IsSkippedContent::Yes : IsSkippedContent::No;
+    auto isSkippedContent = newStyle->contentVisibility() == ContentVisibility::Hidden ? IsSkippedContent::Yes : IsSkippedContent::No;
+    ContentVisibilityDocumentState::updateAnimations(*element, wasSkippedContent, isSkippedContent);
+    if (newStyle->contentVisibility() == ContentVisibility::Auto)
         ContentVisibilityDocumentState::observe(*element);
 }
 
@@ -1942,30 +1936,14 @@ void StyleChangeInvalidation::updateViewRegistrations(const Style::ComputedStyle
     updateBoxRegistrations();
 }
 
-void StyleChangeInvalidation::invalidateSVGResourceDependents(const Style::ComputedStyle* oldStyle)
+void StyleChangeInvalidation::invalidateSVGResourceDependentsAfterChange(const Style::ComputedStyle& oldStyle)
 {
-    auto invalidateGradientForStopChange = [&] {
-        CheckedPtr stop = dynamicDowncast<RenderSVGGradientStop>(m_renderer);
-        if (!stop)
-            return;
-        // <stop> elements should only be allowed to make renderers under gradient elements
-        // but I can imagine a few cases we might not be catching, so let's not crash if our parent isn't a gradient.
-        RefPtr gradient = stop->gradientElement();
-        CheckedPtr gradientRenderer = gradient ? gradient->renderer() : nullptr;
-        if (!gradientRenderer)
-            return;
-        if (CheckedPtr resourceGradient = dynamicDowncast<RenderSVGResourceGradient>(*gradientRenderer)) {
-            resourceGradient->invalidateGradient();
-            return;
-        }
-        downcast<LegacyRenderSVGResourceContainer>(*gradientRenderer).removeAllClientsFromCacheAndMarkForInvalidation();
-    };
-    if (m_diff != Style::DifferenceResult::Equal)
-        invalidateGradientForStopChange();
+    if (CheckedPtr stop = dynamicDowncast<RenderSVGGradientStop>(m_renderer); stop && m_diff != Style::DifferenceResult::Equal)
+        stop->invalidateGradient();
 
-    SVGRenderSupport::styleChanged(m_renderer, oldStyle);
+    SVGRenderSupport::styleChanged(m_renderer, &oldStyle);
 
-    if (oldStyle && m_diff >= Style::DifferenceResult::Repaint && m_diff <= Style::DifferenceResult::RepaintLayer)
+    if (m_diff >= Style::DifferenceResult::Repaint && m_diff <= Style::DifferenceResult::RepaintLayer)
         m_renderer->repaintClientsOfEnclosingSVGResourceContainer();
 }
 
@@ -2123,7 +2101,7 @@ void StyleChangeInvalidation::updateWidget(const Style::ComputedStyle& oldStyle)
     }
 }
 
-void StyleChangeInvalidation::notifyElement(const Style::ComputedStyle* oldStyle)
+void StyleChangeInvalidation::notifyElement(const Style::ComputedStyle& oldStyle)
 {
     CheckedRef newStyle = m_renderer->style();
 
@@ -2133,11 +2111,11 @@ void StyleChangeInvalidation::notifyElement(const Style::ComputedStyle* oldStyle
         if (!media)
             return;
         Ref mediaElement = media->mediaElement();
-        if (!oldStyle || visibilityOrForceHiddenChanged(*oldStyle, newStyle))
+        if (visibilityOrForceHiddenChanged(oldStyle, newStyle))
             mediaElement->visibilityDidChange();
-        if (!oldStyle || newStyle->dynamicRangeLimit() != oldStyle->dynamicRangeLimit())
+        if (newStyle->dynamicRangeLimit() != oldStyle.dynamicRangeLimit())
             mediaElement->dynamicRangeLimitDidChange(newStyle->dynamicRangeLimit().toPlatformDynamicRangeLimit());
-        if (oldStyle && newStyle->transform() != oldStyle->transform())
+        if (newStyle->transform() != oldStyle.transform())
             mediaElement->layoutSizeChanged();
     };
     notifyMediaElement();
@@ -2149,11 +2127,11 @@ void StyleChangeInvalidation::notifyElement(const Style::ComputedStyle* oldStyle
         if (!model)
             return;
 #if HAVE(SUPPORT_HDR_DISPLAY) && ENABLE(PIXEL_FORMAT_RGBA16F)
-        if (!oldStyle || newStyle->dynamicRangeLimit() != oldStyle->dynamicRangeLimit())
+        if (newStyle->dynamicRangeLimit() != oldStyle.dynamicRangeLimit())
             protect(model->modelElement())->dynamicRangeLimitDidChange(newStyle->dynamicRangeLimit().toPlatformDynamicRangeLimit());
 #endif
 #if ENABLE(SPATIAL_PORTAL) && ENABLE(MODEL_ELEMENT_ENVIRONMENT_MAP)
-        if (!oldStyle || newStyle->environmentMap() != oldStyle->environmentMap())
+        if (newStyle->environmentMap() != oldStyle.environmentMap())
             protect(model->modelElement())->environmentMapStyleDidChange();
 #endif
     };
@@ -2163,7 +2141,7 @@ void StyleChangeInvalidation::notifyElement(const Style::ComputedStyle* oldStyle
     auto notifySVGPathElement = [&] {
         if (!is<RenderSVGPath>(m_renderer) && !is<LegacyRenderSVGPath>(m_renderer))
             return;
-        if (oldStyle && newStyle->d() == oldStyle->d())
+        if (newStyle->d() == oldStyle.d())
             return;
         if (RefPtr pathElement = dynamicDowncast<SVGPathElement>(m_renderer->element()))
             pathElement->pathDidChange();

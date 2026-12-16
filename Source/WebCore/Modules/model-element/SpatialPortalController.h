@@ -121,7 +121,7 @@ public:
     void sizeMayHaveChanged();
 
     // Creates or clears the controllers of the element and of its descendants with `spatial: portal`, after the element's
-    // `spatial` changed.
+    // `spatial` changed or it got a renderer.
     static void spatialStyleDidChange(Element&);
 
     void updatePortalTransform(const RenderBox&);

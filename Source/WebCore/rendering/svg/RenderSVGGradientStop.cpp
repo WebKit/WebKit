@@ -58,4 +58,19 @@ SVGGradientElement* RenderSVGGradientStop::gradientElement()
     return dynamicDowncast<SVGGradientElement>(element().parentElement());
 }
 
+void RenderSVGGradientStop::invalidateGradient()
+{
+    // <stop> elements should only be allowed to make renderers under gradient elements
+    // but I can imagine a few cases we might not be catching, so let's not crash if our parent isn't a gradient.
+    RefPtr gradient = gradientElement();
+    CheckedPtr gradientRenderer = gradient ? gradient->renderer() : nullptr;
+    if (!gradientRenderer)
+        return;
+    if (CheckedPtr resourceGradient = dynamicDowncast<RenderSVGResourceGradient>(*gradientRenderer)) {
+        resourceGradient->invalidateGradient();
+        return;
+    }
+    downcast<LegacyRenderSVGResourceContainer>(*gradientRenderer).removeAllClientsFromCacheAndMarkForInvalidation();
+}
+
 }

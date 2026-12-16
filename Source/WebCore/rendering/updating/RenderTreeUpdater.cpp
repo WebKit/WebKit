@@ -54,6 +54,7 @@
 #include "RenderText.h"
 #include "RenderTreeUpdaterElementState.h"
 #include "RenderTreeUpdaterGeneratedContent.h"
+#include "RenderTreeUpdaterObservers.h"
 #include "RenderTreeUpdaterViewTransition.h"
 #include "RenderView.h"
 #include "SVGElement.h"
@@ -615,12 +616,7 @@ void RenderTreeUpdater::createRenderer(Element& element, UniqueRef<Style::Comput
 
     m_builder.attach(insertionPosition.parent(), WTF::move(newRenderer), protect(insertionPosition.nextSibling()));
 
-    CheckedPtr textManipulationController = m_document->textManipulationControllerIfExists();
-    if (textManipulationController) [[unlikely]]
-        textManipulationController->didAddOrCreateRendererForNode(element);
-
-    if (CheckedPtr cache = m_document->axObjectCache())
-        cache->onRendererCreated(element);
+    Observers::didCreateRenderer(element);
 }
 
 bool RenderTreeUpdater::textRendererIsNeeded(const Text& textNode)

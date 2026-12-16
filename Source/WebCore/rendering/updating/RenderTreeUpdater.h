@@ -66,6 +66,7 @@ public:
     static void tearDownRenderer(Text&);
 
 private:
+    class Observers;
     class ViewTransition;
 
     void updateRenderTree(ContainerNode& root);

@@ -32,10 +32,12 @@ class SVGStopElement;
 class RenderSVGGradientStop final : public RenderElement {
     WTF_MAKE_TZONE_ALLOCATED(RenderSVGGradientStop);
     WTF_OVERRIDE_DELETE_FOR_CHECKED_PTR(RenderSVGGradientStop);
-    friend class StyleChangeInvalidation;
 public:
     RenderSVGGradientStop(SVGStopElement&, UniqueRef<Style::ComputedStyle>&&);
     virtual ~RenderSVGGradientStop();
+
+    // The gradient builds its stops from the styles of the stop renderers.
+    void invalidateGradient();
 
     inline SVGStopElement& element() const;
 

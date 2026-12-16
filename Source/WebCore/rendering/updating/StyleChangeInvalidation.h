@@ -86,7 +86,7 @@ private:
     void updateShapeOutside(const Style::ComputedStyle* oldStyle);
 #if ENABLE(SPATIAL_PORTAL)
     void scheduleSpatialPortalAnchorUpdate(const Style::ComputedStyle& oldStyle);
-    void notifySpatialPortal(const Style::ComputedStyle* oldStyle);
+    void notifySpatialPortal(const Style::ComputedStyle& oldStyle);
 #endif
     void updateTableLayout(const Style::ComputedStyle* oldStyle);
     void updateMenuListOptionsWidth(const Style::ComputedStyle* oldStyle);
@@ -116,13 +116,13 @@ private:
     void invalidateAsGridFormattingContextRootAfterChange(const Style::ComputedStyle& oldStyle);
     void markTableCellsForCollapsedBorderChange(const Style::ComputedStyle& oldStyle);
     void invalidateAsListItemAfterChange(const Style::ComputedStyle& oldStyle);
-    void updateContentVisibilityDocumentState(const Style::ComputedStyle* oldStyle);
+    void updateContentVisibilityDocumentState(const Style::ComputedStyle& oldStyle);
     void updateViewRegistrations(const Style::ComputedStyle* oldStyle);
-    void invalidateSVGResourceDependents(const Style::ComputedStyle* oldStyle);
+    void invalidateSVGResourceDependentsAfterChange(const Style::ComputedStyle& oldStyle);
     void invalidateAsScrollContainerAfterChange(const Style::ComputedStyle& oldStyle);
     void invalidateAsScrollbarPartAfterChange();
     void updateWidget(const Style::ComputedStyle& oldStyle);
-    void notifyElement(const Style::ComputedStyle* oldStyle);
+    void notifyElement(const Style::ComputedStyle& oldStyle);
     void notifyFilterPrimitiveElement(const Style::ComputedStyle& oldStyle);
     void invalidateScrollAnchoring(const Style::ComputedStyle& oldStyle);
     void invalidateAncestorBackgroundObscurationAfterChange();
