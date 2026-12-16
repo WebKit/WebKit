@@ -150,12 +150,14 @@ static constexpr bool traceHandlerChains = false;
     macro(PutByIdTransitionPolyProtoHandler) \
     macro(PutByIdStrictSetterPolyProtoHandler) \
     macro(PutByIdSloppySetterPolyProtoHandler) \
+    macro(PutByIdProxyObjectStoreHandler) \
     /* InById handlers */ \
     macro(InByIdHitHandler) \
     macro(InByIdMissHandler) \
     macro(InByIdMegamorphicHandler) \
     macro(InByIdHitPolyProtoHandler) \
     macro(InByIdMissPolyProtoHandler) \
+    macro(InByIdProxyObjectInHandler) \
     /* DeleteById handlers */ \
     macro(DeleteByIdDeleteHandler) \
     macro(DeleteByIdMissHandler) \

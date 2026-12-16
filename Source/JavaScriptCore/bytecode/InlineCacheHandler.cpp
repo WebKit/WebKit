@@ -142,7 +142,9 @@ Ref<InlineCacheHandler> InlineCacheHandler::createPreCompiled(Ref<InlineCacheHan
             result->u.s1.m_holder = holder;
         break;
     }
-    case AccessCase::ProxyObjectLoad: {
+    case AccessCase::ProxyObjectLoad:
+    case AccessCase::ProxyObjectIn:
+    case AccessCase::ProxyObjectStore: {
         result->u.s1.m_holder = accessCase.identifier().cell();
         break;
     }

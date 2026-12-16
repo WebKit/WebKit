@@ -6083,17 +6083,31 @@ MacroAssemblerCodeRef<JITThunkPtrTag> getByIdMegamorphicGetterHandler(VM& vm)
     return FINALIZE_THUNK(patchBuffer, JITThunkPtrTag, "GetById Megamorphic Getter handler"_s, "GetById Megamorphic Getter handler");
 }
 
-MacroAssemblerCodeRef<JITThunkPtrTag> getByIdProxyObjectLoadHandler()
+template<AccessCase::AccessType accessType, bool isStrict, bool withThis = false>
+static MacroAssemblerCodeRef<JITThunkPtrTag> byIdProxyObjectHandlerImpl()
 {
     CCallHelpers jit;
 
-    using BaselineJITRegisters::GetById::baseGPR;
-    using BaselineJITRegisters::GetById::propertyCacheGPR;
-    using BaselineJITRegisters::GetById::scratch1GPR;
-    using BaselineJITRegisters::GetById::resultGPR;
+    constexpr bool isStore = accessType == AccessCase::ProxyObjectStore;
+    constexpr bool isIn = accessType == AccessCase::ProxyObjectIn;
+    static_assert(!withThis || accessType == AccessCase::ProxyObjectLoad);
+    constexpr GPRReg baseGPR = isStore ? BaselineJITRegisters::PutById::baseGPR : (withThis ? BaselineJITRegisters::GetByIdWithThis::baseGPR : BaselineJITRegisters::GetById::baseGPR);
+    constexpr GPRReg thisGPR = withThis ? BaselineJITRegisters::GetByIdWithThis::thisGPR : baseGPR;
+    constexpr GPRReg propertyCacheGPR = isStore ? BaselineJITRegisters::PutById::propertyCacheGPR : (withThis ? BaselineJITRegisters::GetByIdWithThis::propertyCacheGPR : BaselineJITRegisters::GetById::propertyCacheGPR);
+    constexpr GPRReg scratch1GPR = isStore ? BaselineJITRegisters::PutById::scratch1GPR : (withThis ? BaselineJITRegisters::GetByIdWithThis::scratch1GPR : BaselineJITRegisters::GetById::scratch1GPR);
+    static_assert(BaselineJITRegisters::InById::baseGPR == BaselineJITRegisters::GetById::baseGPR);
+    static_assert(BaselineJITRegisters::InById::propertyCacheGPR == BaselineJITRegisters::GetById::propertyCacheGPR);
+    static_assert(BaselineJITRegisters::InById::scratch1GPR == BaselineJITRegisters::GetById::scratch1GPR);
+    static_assert(BaselineJITRegisters::InById::resultGPR == BaselineJITRegisters::GetById::resultGPR);
+    static_assert(BaselineJITRegisters::GetByIdWithThis::resultGPR == BaselineJITRegisters::GetById::resultGPR);
 
     InlineCacheCompiler::emitICStubPrologue(jit);
-    traceHandler(jit, ICEvent::GetByIdProxyObjectLoadHandler);
+    if constexpr (isStore)
+        traceHandler(jit, ICEvent::PutByIdProxyObjectStoreHandler);
+    else if constexpr (isIn)
+        traceHandler(jit, ICEvent::InByIdProxyObjectInHandler);
+    else
+        traceHandler(jit, ICEvent::GetByIdProxyObjectLoadHandler);
 
     CCallHelpers::JumpList fallThrough;
 
@@ -6116,8 +6130,7 @@ MacroAssemblerCodeRef<JITThunkPtrTag> getByIdProxyObjectLoadHandler()
     // Therefore, we temporarily grow the stack for the purpose of the call and then
     // shrink it after.
 
-    // There are "this", value, and receiver arguments.
-    constexpr unsigned numberOfParameters = 3;
+    constexpr unsigned numberOfParameters = isStore ? 4 : (isIn ? 2 : 3);
     constexpr unsigned numberOfRegsForCall = CallFrame::headerSizeInRegisters + roundArgumentCountToAlignFrame(numberOfParameters);
     static_assert(!(numberOfRegsForCall % stackAlignmentRegisters()));
     constexpr unsigned numberOfBytesForCall = numberOfRegsForCall * sizeof(Register) - sizeof(CallerFrameAndPC);
@@ -6129,9 +6142,17 @@ MacroAssemblerCodeRef<JITThunkPtrTag> getByIdProxyObjectLoadHandler()
     jit.store32(CCallHelpers::TrustedImm32(numberOfParameters), calleeFrame.withOffset(CallFrameSlot::argumentCountIncludingThis * sizeof(Register) + LowWordOffset));
     jit.storeValue(baseGPR, calleeFrame.withOffset(virtualRegisterForArgumentIncludingThis(0).offset() * sizeof(Register)));
     jit.transferPtr(CCallHelpers::Address(GPRInfo::handlerGPR, InlineCacheHandler::offsetOfHolder()), calleeFrame.withOffset(virtualRegisterForArgumentIncludingThis(1).offset() * sizeof(Register)));
-    jit.storeValue(baseGPR, calleeFrame.withOffset(virtualRegisterForArgumentIncludingThis(2).offset() * sizeof(Register)));
+    if constexpr (!isIn)
+        jit.storeValue(thisGPR, calleeFrame.withOffset(virtualRegisterForArgumentIncludingThis(2).offset() * sizeof(Register)));
+    if constexpr (isStore)
+        jit.storeValue(BaselineJITRegisters::PutById::valueGPR, calleeFrame.withOffset(virtualRegisterForArgumentIncludingThis(3).offset() * sizeof(Register)));
     jit.loadPtr(CCallHelpers::Address(propertyCacheGPR, PropertyInlineCache::offsetOfGlobalObject()), scratch1GPR);
-    jit.loadPtr(CCallHelpers::Address(scratch1GPR, JSGlobalObject::offsetOfPerformProxyObjectGetFunction()), scratch1GPR);
+    if constexpr (isStore)
+        jit.loadPtr(CCallHelpers::Address(scratch1GPR, isStrict ? JSGlobalObject::offsetOfPerformProxyObjectSetStrictFunction() : JSGlobalObject::offsetOfPerformProxyObjectSetSloppyFunction()), scratch1GPR);
+    else if constexpr (isIn)
+        jit.loadPtr(CCallHelpers::Address(scratch1GPR, JSGlobalObject::offsetOfPerformProxyObjectHasFunction()), scratch1GPR);
+    else
+        jit.loadPtr(CCallHelpers::Address(scratch1GPR, JSGlobalObject::offsetOfPerformProxyObjectGetFunction()), scratch1GPR);
     jit.storeValue(scratch1GPR, calleeFrame.withOffset(CallFrameSlot::callee * sizeof(Register)));
 
     // handlerGPR can be the same to BaselineJITRegisters::Call::calleeGPR.
@@ -6144,7 +6165,8 @@ MacroAssemblerCodeRef<JITThunkPtrTag> getByIdProxyObjectLoadHandler()
     }
     // FIXME: Maybe this can tail call on ARM64
     CallLinkInfo::emitDataICFastPath(jit);
-    jit.setupResults(resultGPR);
+    if constexpr (!isStore)
+        jit.setupResults(BaselineJITRegisters::GetById::resultGPR);
 
     jit.loadPtr(CCallHelpers::Address(GPRInfo::jitDataRegister, BaselineJITData::offsetOfStackOffset()), scratch1GPR);
     jit.addPtr(CCallHelpers::TrustedImm32(-static_cast<int32_t>(sizeof(CallerFrameAndPC) + maxFrameExtentForSlowPathCall)), scratch1GPR);
@@ -6158,8 +6180,14 @@ MacroAssemblerCodeRef<JITThunkPtrTag> getByIdProxyObjectLoadHandler()
     InlineCacheCompiler::emitDataICJumpNextHandler(jit);
 
     LinkBuffer patchBuffer(jit, GLOBAL_THUNK_ID, LinkBuffer::Profile::InlineCache);
-    return FINALIZE_THUNK(patchBuffer, JITThunkPtrTag, "GetById ProxyObjectLoad handler"_s, "GetById ProxyObjectLoad handler");
+    return FINALIZE_THUNK(patchBuffer, JITThunkPtrTag, "ById ProxyObject handler"_s, "ById ProxyObject handler");
 }
+
+MacroAssemblerCodeRef<JITThunkPtrTag> getByIdProxyObjectLoadHandler() { return byIdProxyObjectHandlerImpl<AccessCase::ProxyObjectLoad, false, false>(); }
+MacroAssemblerCodeRef<JITThunkPtrTag> getByIdWithThisProxyObjectLoadHandler() { return byIdProxyObjectHandlerImpl<AccessCase::ProxyObjectLoad, false, true>(); }
+MacroAssemblerCodeRef<JITThunkPtrTag> inByIdProxyObjectInHandler() { return byIdProxyObjectHandlerImpl<AccessCase::ProxyObjectIn, false, false>(); }
+MacroAssemblerCodeRef<JITThunkPtrTag> putByIdProxyObjectStrictStoreHandler() { return byIdProxyObjectHandlerImpl<AccessCase::ProxyObjectStore, true, false>(); }
+MacroAssemblerCodeRef<JITThunkPtrTag> putByIdProxyObjectSloppyStoreHandler() { return byIdProxyObjectHandlerImpl<AccessCase::ProxyObjectStore, false, false>(); }
 
 MacroAssemblerCodeRef<JITThunkPtrTag> getByIdModuleNamespaceLoadHandler()
 {
@@ -9880,6 +9908,12 @@ AccessGenerationResult InlineCacheCompiler::compileOneAccessCaseHandler(const Ve
                     auto code = vm.getCTIStub(CommonJITThunkID::GetByIdWithThisGetterHandler).retagged<JITStubRoutinePtrTag>();
                     return finishPreCompiledCodeGeneration(WTF::move(code), WTF::move(watchedConditions), WTF::move(additionalWatchpointSets));
                 }
+                case AccessCase::ProxyObjectLoad: {
+                    ASSERT(!accessCase.viaGlobalProxy());
+                    ASSERT(accessCase.conditionSet().isEmpty());
+                    auto code = vm.getCTIStub(CommonJITThunkID::GetByIdWithThisProxyObjectLoadHandler).retagged<JITStubRoutinePtrTag>();
+                    return finishPreCompiledCodeGeneration(WTF::move(code), { }, WTF::move(additionalWatchpointSets));
+                }
                 default:
                     break;
                 }
@@ -10003,6 +10037,12 @@ AccessGenerationResult InlineCacheCompiler::compileOneAccessCaseHandler(const Ve
                     }
                     break;
                 }
+                case AccessCase::ProxyObjectStore: {
+                    ASSERT(!accessCase.viaGlobalProxy());
+                    ASSERT(accessCase.conditionSet().isEmpty());
+                    auto code = vm.getCTIStub(isStrict ? CommonJITThunkID::PutByIdProxyObjectStrictStoreHandler : CommonJITThunkID::PutByIdProxyObjectSloppyStoreHandler).retagged<JITStubRoutinePtrTag>();
+                    return finishPreCompiledCodeGeneration(WTF::move(code), { }, WTF::move(additionalWatchpointSets));
+                }
                 default:
                     break;
                 }
@@ -10021,6 +10061,12 @@ AccessGenerationResult InlineCacheCompiler::compileOneAccessCaseHandler(const Ve
                         return finishPreCompiledCodeGeneration(WTF::move(code), WTF::move(watchedConditions), WTF::move(additionalWatchpointSets), isHit ? CacheType::InByIdSelf : CacheType::Unset);
                     }
                     break;
+                }
+                case AccessCase::ProxyObjectIn: {
+                    ASSERT(!accessCase.viaGlobalProxy());
+                    ASSERT(accessCase.conditionSet().isEmpty());
+                    auto code = vm.getCTIStub(CommonJITThunkID::InByIdProxyObjectInHandler).retagged<JITStubRoutinePtrTag>();
+                    return finishPreCompiledCodeGeneration(WTF::move(code), { }, WTF::move(additionalWatchpointSets));
                 }
                 default:
                     break;

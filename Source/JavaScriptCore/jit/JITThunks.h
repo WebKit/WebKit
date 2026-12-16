@@ -256,10 +256,14 @@ class NativeExecutable;
     macro(InByValWithStringMissPolyProtoHandler, inByValWithStringMissPolyProtoHandler) \
     macro(InByValWithSymbolHitPolyProtoHandler, inByValWithSymbolHitPolyProtoHandler) \
     macro(InByValWithSymbolMissPolyProtoHandler, inByValWithSymbolMissPolyProtoHandler) \
+    macro(InByIdProxyObjectInHandler, inByIdProxyObjectInHandler) \
+    macro(PutByIdProxyObjectStrictStoreHandler, putByIdProxyObjectStrictStoreHandler) \
+    macro(PutByIdProxyObjectSloppyStoreHandler, putByIdProxyObjectSloppyStoreHandler) \
     macro(GetByIdWithThisLoadOwnPropertyHandler, getByIdWithThisLoadOwnPropertyHandler) \
     macro(GetByIdWithThisLoadPrototypePropertyHandler, getByIdWithThisLoadPrototypePropertyHandler) \
     macro(GetByIdWithThisMissHandler, getByIdWithThisMissHandler) \
     macro(GetByIdWithThisGetterHandler, getByIdWithThisGetterHandler) \
+    macro(GetByIdWithThisProxyObjectLoadHandler, getByIdWithThisProxyObjectLoadHandler) \
     macro(GetByIdWithThisLoadPolyProtoHandler, getByIdWithThisLoadPolyProtoHandler) \
     macro(GetByIdWithThisMissPolyProtoHandler, getByIdWithThisMissPolyProtoHandler) \
     macro(GetByIdWithThisGetterPolyProtoHandler, getByIdWithThisGetterPolyProtoHandler) \
