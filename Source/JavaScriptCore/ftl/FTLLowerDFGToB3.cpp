@@ -11965,10 +11965,10 @@ IGNORE_CLANG_WARNINGS_END
         case 2: {
             const ConcatKeyAtomStringCache* cache = nullptr;
             LValue variable = nullptr;
-            if (auto string = m_node->child1()->tryGetString(m_graph); !string.isNull()) {
+            if (auto string = m_node->child1()->tryGetString(); !string.isNull()) {
                 cache = m_graph.tryAddConcatKeyAtomStringCache(string, emptyString(), ConcatKeyAtomStringCache::Mode::Variable1);
                 variable = strings[1];
-            } else if (auto string = m_node->child2()->tryGetString(m_graph); !string.isNull()) {
+            } else if (auto string = m_node->child2()->tryGetString(); !string.isNull()) {
                 cache = m_graph.tryAddConcatKeyAtomStringCache(string, emptyString(), ConcatKeyAtomStringCache::Mode::Variable0);
                 variable = strings[0];
             }
@@ -12011,16 +12011,16 @@ IGNORE_CLANG_WARNINGS_END
         case 3: {
             const ConcatKeyAtomStringCache* cache = nullptr;
             LValue variable = nullptr;
-            if (auto s0 = m_node->child1()->tryGetString(m_graph); !s0.isNull()) {
-                if (auto s1 = m_node->child2()->tryGetString(m_graph); !s1.isNull()) {
+            if (auto s0 = m_node->child1()->tryGetString(); !s0.isNull()) {
+                if (auto s1 = m_node->child2()->tryGetString(); !s1.isNull()) {
                     cache = m_graph.tryAddConcatKeyAtomStringCache(s0, s1, ConcatKeyAtomStringCache::Mode::Variable2);
                     variable = strings[2];
-                } else if (auto s2 = m_node->child3()->tryGetString(m_graph); !s2.isNull()) {
+                } else if (auto s2 = m_node->child3()->tryGetString(); !s2.isNull()) {
                     cache = m_graph.tryAddConcatKeyAtomStringCache(s0, s2, ConcatKeyAtomStringCache::Mode::Variable1);
                     variable = strings[1];
                 }
-            } else if (auto s1 = m_node->child2()->tryGetString(m_graph); !s1.isNull()) {
-                if (auto s2 = m_node->child3()->tryGetString(m_graph); !s2.isNull()) {
+            } else if (auto s1 = m_node->child2()->tryGetString(); !s1.isNull()) {
+                if (auto s2 = m_node->child3()->tryGetString(); !s2.isNull()) {
                     cache = m_graph.tryAddConcatKeyAtomStringCache(s1, s2, ConcatKeyAtomStringCache::Mode::Variable0);
                     variable = strings[0];
                 }
@@ -12647,7 +12647,7 @@ IGNORE_CLANG_WARNINGS_END
     void compileStringIndexOf()
     {
         std::optional<char16_t> character;
-        String searchString = m_node->child2()->tryGetString(m_graph);
+        String searchString = m_node->child2()->tryGetString();
         if (!!searchString && searchString.length() == 1)
             character = searchString.codeUnitAt(0);
 
@@ -12711,7 +12711,7 @@ IGNORE_CLANG_WARNINGS_END
     void compileStringLastIndexOf()
     {
         std::optional<char16_t> character;
-        String searchString = m_node->child2()->tryGetString(m_graph);
+        String searchString = m_node->child2()->tryGetString();
         if (!!searchString && searchString.length() == 1)
             character = searchString.codeUnitAt(0);
 
@@ -12852,7 +12852,7 @@ IGNORE_CLANG_WARNINGS_END
         bool isStartsWith = m_node->op() == StringStartsWith;
 
         if (!m_node->child3()) {
-            String search = m_node->child2()->tryGetString(m_graph);
+            String search = m_node->child2()->tryGetString();
             if (!search.isNull() && search.length() >= 1 && search.length() <= maxConstantSearchLength && search.is8Bit()) {
                 compileStringStartsOrEndsWithConstant(isStartsWith, search.span8());
                 return;
@@ -20842,11 +20842,11 @@ IGNORE_CLANG_WARNINGS_END
 
         if (m_node->child3().useKind() == StringUse) {
             const BoyerMooreHorspoolTable<uint8_t>* tablePointer = nullptr;
-            String searchString = m_node->child2()->tryGetString(m_graph);
+            String searchString = m_node->child2()->tryGetString();
             if (!!searchString)
                 tablePointer = m_graph.tryAddStringSearchTable8(searchString);
 
-            String replacement = m_node->child3()->tryGetString(m_graph);
+            String replacement = m_node->child3()->tryGetString();
             if (!!replacement) {
                 if (!replacement.length()) {
                     LValue string = lowString(m_node->child1());
@@ -23354,8 +23354,8 @@ IGNORE_CLANG_WARNINGS_END
 
     LValue stringsEqual(LValue leftJSString, LValue rightJSString, Edge leftJSStringEdge = Edge(), Edge rightJSStringEdge = Edge())
     {
-        String leftConst = leftJSStringEdge ? leftJSStringEdge->tryGetString(m_graph) : String();
-        String rightConst = rightJSStringEdge ? rightJSStringEdge->tryGetString(m_graph) : String();
+        String leftConst = leftJSStringEdge ? leftJSStringEdge->tryGetString() : String();
+        String rightConst = rightJSStringEdge ? rightJSStringEdge->tryGetString() : String();
         bool leftAtom = !leftConst.isNull() && leftConst.impl()->isAtom();
         bool rightAtom = !rightConst.isNull() && rightConst.impl()->isAtom();
 
@@ -23438,6 +23438,7 @@ IGNORE_CLANG_WARNINGS_END
         LValue byteLength = m_out.phi(Int32, byteLengthIf8Bit, byteLengthIf16Bit);
 
         auto materializeAtomDataPtr = [&](const String& s) {
+            m_graph.identifiers().ensure(uncheckedDowncast<AtomStringImpl>(s.impl()));
             const void* data = s.is8Bit()
                 ? static_cast<const void*>(s.span8().data())
                 : static_cast<const void*>(s.span16().data());
@@ -26941,7 +26942,7 @@ IGNORE_CLANG_WARNINGS_END
             if (value.isCell() && value.asCell()->type() == StringType && !asString(value)->isRope())
                 return false;
         }
-        String value = edge->tryGetString(m_graph);
+        String value = edge->tryGetString();
         if (!value.isNull()) {
             // If this value is LazyValue, it will be converted to JSString, and the result must be non-rope string.
             return false;
@@ -26958,7 +26959,7 @@ IGNORE_CLANG_WARNINGS_END
 
     std::optional<unsigned> tryGetConstantStringLength(Edge edge)
     {
-        String string = edge->tryGetString(m_graph);
+        String string = edge->tryGetString();
         if (!!string)
             return string.length();
         if (JSString* jsString = edge->dynamicCastConstant<JSString*>())

@@ -56,11 +56,6 @@ std::unique_ptr<Segment> Segment::tryCreate(std::optional<I32InitExpr> offset, s
     return makeUnique<Segment>(WTF::move(*bytes), kind, WTF::move(offset), memoryIndex);
 }
 
-String makeString(const Name& characters)
-{
-    return WTF::makeString(characters);
-}
-
 #if ASSERT_ENABLED
 void validateWasmValue(uint64_t wasmValue, Type expectedType)
 {

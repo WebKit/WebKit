@@ -66,7 +66,7 @@ unsigned DesiredIdentifiers::ensure(UniquedStringImpl* rep)
     auto addResult = m_identifierNumberForName.add(rep, numberOfIdentifiers());
     unsigned result = addResult.iterator->value;
     if (addResult.isNewEntry) {
-        m_addedIdentifiers.append(rep);
+        m_addedIdentifiers.append(*rep);
         ASSERT(at(result) == rep);
     }
     return result;
@@ -78,7 +78,7 @@ UniquedStringImpl* DesiredIdentifiers::at(unsigned index) const
     if (index < m_codeBlock->numberOfIdentifiers())
         result = m_codeBlock->identifier(index).impl();
     else
-        result = m_addedIdentifiers[index - m_codeBlock->numberOfIdentifiers()];
+        result = m_addedIdentifiers[index - m_codeBlock->numberOfIdentifiers()].ptr();
     ASSERT(result->hasAtLeastOneRef());
     return result;
 }
@@ -87,9 +87,9 @@ void DesiredIdentifiers::reallyAdd(VM& vm, CommonData* commonData)
 {
     unsigned index = 0;
     FixedVector<Identifier> identifiers(m_addedIdentifiers.size());
-    for (auto rep : m_addedIdentifiers) {
+    for (auto& rep : m_addedIdentifiers) {
         ASSERT(rep->hasAtLeastOneRef());
-        identifiers[index++] = Identifier::fromUid(vm, rep);
+        identifiers[index++] = Identifier::fromUid(vm, rep.ptr());
     }
     if (!identifiers.isEmpty()) {
         ConcurrentJSLocker locker(m_codeBlock->m_lock);

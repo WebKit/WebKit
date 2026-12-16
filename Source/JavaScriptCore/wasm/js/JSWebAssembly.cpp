@@ -296,11 +296,9 @@ static void compileAndInstantiate(VM& vm, JSGlobalObject* globalObject, JSPromis
         dependencies.append(importObject);
     dependencies.append(moduleKeyCell);
     auto weakTicket = vm.deferredWorkTimer->addPendingWork(DeferredWorkTimer::WorkType::ImminentlyScheduled, vm, promise, WTF::move(dependencies));
-    Wasm::Name sourceURL;
-    if (creationMode == Wasm::CreationMode::FromModuleLoader && sourceProvider) {
-        String sourceURLString = sourceProvider->sourceOrigin().url().string();
-        sourceURL = Wasm::Name(makeUTF8CString(sourceURLString).span());
-    }
+    String sourceURL;
+    if (creationMode == Wasm::CreationMode::FromModuleLoader && sourceProvider)
+        sourceURL = sourceProvider->sourceOrigin().url().string();
     auto validationMode = WebAssemblyCompileOptions::validationMode(compileOptions);
     Wasm::Module::validateAsync(vm, WTF::move(source), WTF::move(sourceURL), validationMode, createSharedTask<Wasm::Module::CallbackType>([weakTicket = WTF::move(weakTicket), importObject, sourceProvider = WTF::move(sourceProvider), compileOptions = WTF::move(compileOptions), resolveKind, creationMode, &vm](Wasm::Module::ValidationResult&& result) mutable {
         vm.deferredWorkTimer->scheduleWorkSoonIfActive(weakTicket, [importObject, sourceProvider = WTF::move(sourceProvider), compileOptions = WTF::move(compileOptions), result = WTF::move(result), resolveKind, creationMode, &vm](DeferredWorkTimer::Ticket& ticket) mutable {

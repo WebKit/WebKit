@@ -39,9 +39,9 @@ FrozenValue* FrozenValue::emptySingleton()
     return &empty;
 }
 
-String FrozenValue::tryGetString(Graph& graph)
+String FrozenValue::tryGetString()
 {
-    return LazyJSValue(this).tryGetString(graph);
+    return LazyJSValue(this).tryGetString();
 }
 
 void FrozenValue::dumpInContext(PrintStream& out, DumpContext* context) const

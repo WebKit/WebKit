@@ -242,10 +242,6 @@ using VMIdentifier = AtomicObjectIdentifier<VMIdentifierType>;
 class VM : public ThreadSafeRefCountedWithSuppressingSaferCPPChecking<VM> {
     WTF_DEPRECATED_MAKE_FAST_ALLOCATED_WITH_HEAP_IDENTIFIER(VM, VM);
 public:
-    // WebCore has a one-to-one mapping of threads to VMs;
-    // create() should only be called once
-    // on a thread, this is the 'default' VM (it uses the
-    // thread's default string uniquing table from Thread::currentSingleton()).
     enum class VMType { Default, APIContextGroup };
 
     struct ClientData {
@@ -1008,7 +1004,6 @@ public:
 
     WatchpointSet* ensureWatchpointSetForImpureProperty(UniquedStringImpl*);
     
-    // FIXME: Use AtomString once it got merged with Identifier.
     JS_EXPORT_PRIVATE void addImpureProperty(UniquedStringImpl*);
     
     InlineWatchpointSet& primitiveGigacageEnabled() LIFETIME_BOUND { return m_primitiveGigacageEnabled; }

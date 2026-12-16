@@ -85,7 +85,7 @@ Callee::Callee(Wasm::CompilationMode compilationMode)
 {
 }
 
-Callee::Callee(Wasm::CompilationMode compilationMode, FunctionSpaceIndex index, std::pair<const Name*, RefPtr<NameSection>>&& name)
+Callee::Callee(Wasm::CompilationMode compilationMode, FunctionSpaceIndex index, std::pair<const String*, RefPtr<NameSection>>&& name)
     : NativeCallee(NativeCallee::Category::Wasm, ImplementationVisibility::Public)
     , m_compilationMode(compilationMode)
     , m_index(index)
@@ -267,7 +267,7 @@ JITCallee::JITCallee(Wasm::CompilationMode compilationMode)
 {
 }
 
-JITCallee::JITCallee(Wasm::CompilationMode compilationMode, FunctionSpaceIndex index, std::pair<const Name*, RefPtr<NameSection>>&& name)
+JITCallee::JITCallee(Wasm::CompilationMode compilationMode, FunctionSpaceIndex index, std::pair<const String*, RefPtr<NameSection>>&& name)
     : Callee(compilationMode, index, WTF::move(name))
 {
 }
@@ -323,7 +323,7 @@ RestoreFrameCallee& RestoreFrameCallee::singleton()
     return callee.get().get();
 }
 
-IPIntCallee::IPIntCallee(FunctionCodeIndex functionIndex, FunctionSpaceIndex index, const RTT& signatureRTT, std::pair<const Name*, RefPtr<NameSection>>&& name, std::span<const uint8_t> bytecode)
+IPIntCallee::IPIntCallee(FunctionCodeIndex functionIndex, FunctionSpaceIndex index, const RTT& signatureRTT, std::pair<const String*, RefPtr<NameSection>>&& name, std::span<const uint8_t> bytecode)
     : Callee(Wasm::CompilationMode::IPIntMode, index, WTF::move(name))
     , m_functionIndex(functionIndex)
     , m_bytecodeStart(bytecode.data())
@@ -653,7 +653,7 @@ unsigned OptimizingJITCallee::computeCodeHashImpl() const
     return m_profiledCallee->computeCodeHashImpl();
 }
 
-BBQCallee::BBQCallee(FunctionSpaceIndex index, std::pair<const Name*, RefPtr<NameSection>>&& name, Ref<IPIntCallee>&& profiledCallee)
+BBQCallee::BBQCallee(FunctionSpaceIndex index, std::pair<const String*, RefPtr<NameSection>>&& name, Ref<IPIntCallee>&& profiledCallee)
     : OptimizingJITCallee(Wasm::CompilationMode::BBQMode, index, WTF::move(name), WTF::move(profiledCallee))
     , m_tierUpCounter(this->profiledCallee().bytecodeSize())
 {
@@ -668,7 +668,7 @@ BBQCallee::~BBQCallee()
 
 #endif
 
-WasmBuiltinCallee::WasmBuiltinCallee(const WebAssemblyBuiltin* builtin, std::pair<const Name*, RefPtr<NameSection>>&& name)
+WasmBuiltinCallee::WasmBuiltinCallee(const WebAssemblyBuiltin* builtin, std::pair<const String*, RefPtr<NameSection>>&& name)
     : Callee(Wasm::CompilationMode::WasmBuiltinMode, Wasm::FunctionSpaceIndex(0xDEAD), WTF::move(name))
     , m_builtin(builtin, { })
 {

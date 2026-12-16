@@ -34,7 +34,6 @@ dfg/DFGDesiredIdentifiers.cpp
 dfg/DFGDesiredWatchpoints.cpp
 dfg/DFGFixupPhase.cpp
 dfg/DFGGraph.cpp
-dfg/DFGLazyJSValue.cpp
 dfg/DFGOSREntry.cpp
 dfg/DFGOSRExit.cpp
 dfg/DFGOSRExitCompilerCommon.cpp

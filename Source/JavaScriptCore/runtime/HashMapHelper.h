@@ -121,7 +121,8 @@ ALWAYS_INLINE std::optional<uint32_t> concurrentJSMapHash(JSValue key)
         const StringImpl* impl = string->tryGetValueImpl();
         if (!impl)
             return std::nullopt;
-        return impl->concurrentHash();
+        // StringImpl::hash() updates its cached hash atomically, so calling it from compiler threads is safe.
+        return impl->hash();
     }
 
     if (key.isHeapBigInt())

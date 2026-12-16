@@ -57,7 +57,7 @@ OpaqueJSClass::OpaqueJSClass(const JSClassDefinition* definition, OpaqueJSClass*
 
     if (const JSStaticValue* staticValue = definition->staticValues) {
         while (staticValue->name) {
-            String valueName = String::fromUTF8(staticValue->name);
+            AtomString valueName = AtomString::fromUTF8(staticValue->name);
             if (!valueName.isNull())
                 m_staticValues.add(valueName.impl(), makeUnique<StaticValueEntry>(staticValue->getProperty, staticValue->setProperty, staticValue->attributes, valueName));
             ++staticValue;
@@ -66,7 +66,7 @@ OpaqueJSClass::OpaqueJSClass(const JSClassDefinition* definition, OpaqueJSClass*
 
     if (const JSStaticFunction* staticFunction = definition->staticFunctions) {
         while (staticFunction->name) {
-            String functionName = String::fromUTF8(staticFunction->name);
+            AtomString functionName = AtomString::fromUTF8(staticFunction->name);
             if (!functionName.isNull())
                 m_staticFunctions.add(functionName.impl(), makeUnique<StaticFunctionEntry>(staticFunction->callAsFunction, staticFunction->attributes));
             ++staticFunction;

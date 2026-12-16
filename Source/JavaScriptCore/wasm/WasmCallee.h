@@ -106,7 +106,7 @@ public:
 
 protected:
     JS_EXPORT_PRIVATE Callee(Wasm::CompilationMode);
-    JS_EXPORT_PRIVATE Callee(Wasm::CompilationMode, FunctionSpaceIndex, std::pair<const Name*, RefPtr<NameSection>>&&);
+    JS_EXPORT_PRIVATE Callee(Wasm::CompilationMode, FunctionSpaceIndex, std::pair<const String*, RefPtr<NameSection>>&&);
 
     static const FixedVector<HandlerInfo>& emptyExceptionHandlers();
     const FixedVector<HandlerInfo>& exceptionHandlersImpl() const LIFETIME_BOUND { return emptyExceptionHandlers(); }
@@ -136,7 +136,7 @@ public:
 
 protected:
     JS_EXPORT_PRIVATE JITCallee(Wasm::CompilationMode);
-    JS_EXPORT_PRIVATE JITCallee(Wasm::CompilationMode, FunctionSpaceIndex, std::pair<const Name*, RefPtr<NameSection>>&&);
+    JS_EXPORT_PRIVATE JITCallee(Wasm::CompilationMode, FunctionSpaceIndex, std::pair<const String*, RefPtr<NameSection>>&&);
 
 #if ENABLE(JIT)
     std::tuple<void*, void*> rangeImpl() const
@@ -300,7 +300,7 @@ public:
     unsigned computeCodeHashImpl() const;
 
 protected:
-    OptimizingJITCallee(Wasm::CompilationMode mode, FunctionSpaceIndex index, std::pair<const Name*, RefPtr<NameSection>>&& name, Ref<IPIntCallee>&& profiledCallee)
+    OptimizingJITCallee(Wasm::CompilationMode mode, FunctionSpaceIndex index, std::pair<const String*, RefPtr<NameSection>>&& name, Ref<IPIntCallee>&& profiledCallee)
         : JITCallee(mode, index, WTF::move(name))
         , m_profiledCallee(WTF::move(profiledCallee))
     {
@@ -341,7 +341,7 @@ constexpr int32_t stackCheckNotNeeded = -1;
 class OMGOSREntryCallee final : public OptimizingJITCallee {
     WTF_MAKE_COMPACT_TZONE_ALLOCATED(OMGOSREntryCallee);
 public:
-    static Ref<OMGOSREntryCallee> create(FunctionSpaceIndex index, std::pair<const Name*, RefPtr<NameSection>>&& name, Ref<IPIntCallee>&& profiledCallee, uint32_t loopIndex)
+    static Ref<OMGOSREntryCallee> create(FunctionSpaceIndex index, std::pair<const String*, RefPtr<NameSection>>&& name, Ref<IPIntCallee>&& profiledCallee, uint32_t loopIndex)
     {
         return adoptRef(*new OMGOSREntryCallee(index, WTF::move(name), WTF::move(profiledCallee), loopIndex));
     }
@@ -370,7 +370,7 @@ public:
     }
 
 private:
-    OMGOSREntryCallee(FunctionSpaceIndex index, std::pair<const Name*, RefPtr<NameSection>>&& name, Ref<IPIntCallee>&& profiledCallee, uint32_t loopIndex)
+    OMGOSREntryCallee(FunctionSpaceIndex index, std::pair<const String*, RefPtr<NameSection>>&& name, Ref<IPIntCallee>&& profiledCallee, uint32_t loopIndex)
         : OptimizingJITCallee(CompilationMode::OMGForOSREntryMode, index, WTF::move(name), WTF::move(profiledCallee))
         , m_loopIndex(loopIndex)
     {
@@ -388,7 +388,7 @@ private:
 class OMGCallee final : public OptimizingJITCallee {
     WTF_MAKE_COMPACT_TZONE_ALLOCATED(OMGCallee);
 public:
-    static Ref<OMGCallee> create(FunctionSpaceIndex index, std::pair<const Name*, RefPtr<NameSection>>&& name, Ref<IPIntCallee>&& profiledCallee)
+    static Ref<OMGCallee> create(FunctionSpaceIndex index, std::pair<const String*, RefPtr<NameSection>>&& name, Ref<IPIntCallee>&& profiledCallee)
     {
         return adoptRef(*new OMGCallee(index, WTF::move(name), WTF::move(profiledCallee)));
     }
@@ -396,7 +396,7 @@ public:
     using OptimizingJITCallee::setEntrypoint;
 
 private:
-    OMGCallee(FunctionSpaceIndex index, std::pair<const Name*, RefPtr<NameSection>>&& name, Ref<IPIntCallee>&& profiledCallee)
+    OMGCallee(FunctionSpaceIndex index, std::pair<const String*, RefPtr<NameSection>>&& name, Ref<IPIntCallee>&& profiledCallee)
         : OptimizingJITCallee(Wasm::CompilationMode::OMGMode, index, WTF::move(name), WTF::move(profiledCallee))
     {
     }
@@ -412,7 +412,7 @@ class BBQCallee final : public OptimizingJITCallee {
 public:
     static constexpr unsigned extraOSRValuesForLoopIndex = 1;
 
-    static Ref<BBQCallee> create(FunctionSpaceIndex index, std::pair<const Name*, RefPtr<NameSection>>&& name, Ref<IPIntCallee>&& profiledCallee)
+    static Ref<BBQCallee> create(FunctionSpaceIndex index, std::pair<const String*, RefPtr<NameSection>>&& name, Ref<IPIntCallee>&& profiledCallee)
     {
         return adoptRef(*new BBQCallee(index, WTF::move(name), WTF::move(profiledCallee)));
     }
@@ -463,7 +463,7 @@ public:
     }
 
 private:
-    BBQCallee(FunctionSpaceIndex, std::pair<const Name*, RefPtr<NameSection>>&&, Ref<IPIntCallee>&&);
+    BBQCallee(FunctionSpaceIndex, std::pair<const String*, RefPtr<NameSection>>&&, Ref<IPIntCallee>&&);
 
     RefPtr<OMGOSREntryCallee> m_osrEntryCallee;
     TierUpCount m_tierUpCounter;
@@ -528,7 +528,7 @@ public:
         }
     };
 
-    static Ref<IPIntCallee> create(FunctionCodeIndex functionIndex, FunctionSpaceIndex index, const RTT& signatureRTT, std::pair<const Name*, RefPtr<NameSection>>&& name, std::span<const uint8_t> bytecode)
+    static Ref<IPIntCallee> create(FunctionCodeIndex functionIndex, FunctionSpaceIndex index, const RTT& signatureRTT, std::pair<const String*, RefPtr<NameSection>>&& name, std::span<const uint8_t> bytecode)
     {
         return adoptRef(*new IPIntCallee(functionIndex, index, signatureRTT, WTF::move(name), bytecode));
     }
@@ -551,7 +551,7 @@ public:
     }
     void setEntrypoint(CodePtr<WasmEntryPtrTag>);
     void setEntrypointWithoutRegistration(CodePtr<WasmEntryPtrTag>);
-    void setName(std::pair<const Name*, RefPtr<NameSection>>&& name) { setIndexOrName(IndexOrName(index(), WTF::move(name))); }
+    void setName(std::pair<const String*, RefPtr<NameSection>>&& name) { setIndexOrName(IndexOrName(index(), WTF::move(name))); }
     const uint8_t* bytecodeStart() const { return m_bytecodeStart; }
     const uint8_t* bytecodeEnd() const { return m_bytecodeEnd; }
     const uint8_t* firstOpcode() const { return parsedData().m_firstOpcode; }
@@ -601,7 +601,7 @@ public:
     unsigned computeCodeHashImpl() const;
 
 private:
-    IPIntCallee(FunctionCodeIndex, FunctionSpaceIndex, const RTT& signatureRTT, std::pair<const Name*, RefPtr<NameSection>>&&, std::span<const uint8_t> bytecode);
+    IPIntCallee(FunctionCodeIndex, FunctionSpaceIndex, const RTT& signatureRTT, std::pair<const String*, RefPtr<NameSection>>&&, std::span<const uint8_t> bytecode);
 
     CodePtr<WasmEntryPtrTag> entrypointImpl() const { return m_entrypoint; }
     std::tuple<void*, void*> rangeImpl() const { return { nullptr, nullptr }; };
@@ -635,7 +635,7 @@ class WasmBuiltinCallee final : public Callee {
     friend class Callee;
     friend class JSC::LLIntOffsetsExtractor;
 public:
-    WasmBuiltinCallee(const WebAssemblyBuiltin*, std::pair<const Name*, RefPtr<NameSection>>&&);
+    WasmBuiltinCallee(const WebAssemblyBuiltin*, std::pair<const String*, RefPtr<NameSection>>&&);
 
     const WebAssemblyBuiltin* builtin() LIFETIME_BOUND { return m_builtin.get(); }
     CodePtr<WasmEntryPtrTag> entrypointImpl() const { return m_trampoline; };

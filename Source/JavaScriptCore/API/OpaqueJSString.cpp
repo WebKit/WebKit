@@ -68,6 +68,10 @@ Identifier OpaqueJSString::identifier(VM* vm) const
         return Identifier();
     if (m_string.isEmpty())
         return Identifier(Identifier::EmptyIdentifierFlag::EmptyIdentifier);
+    if (m_string.impl()->isAtom())
+        return Identifier::fromString(*vm, m_string);
+    // Copy via span so non-owning buffers (e.g. JSStringCreateWithCharactersNoCopy)
+    // are not inserted into the global atom table in place.
     if (m_string.is8Bit())
         return Identifier::fromString(*vm, m_string.span8());
     return Identifier::fromString(*vm, m_string.span16());

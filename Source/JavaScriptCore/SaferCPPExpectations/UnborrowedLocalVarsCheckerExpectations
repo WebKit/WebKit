@@ -222,7 +222,6 @@ wasm/WasmFunctionParser.h
 wasm/WasmIPIntGenerator.cpp
 wasm/WasmIPIntPlan.cpp
 wasm/WasmIRGeneratorHelpers.h
-wasm/WasmIndexOrName.cpp
 wasm/WasmInliningDecision.cpp
 wasm/WasmModuleInformation.cpp
 wasm/WasmOMGIRGenerator.cpp

@@ -33,7 +33,6 @@
 #include <JavaScriptCore/MemoryMode.h>
 #include <JavaScriptCore/WasmCallee.h>
 #include <JavaScriptCore/WasmJS.h>
-#include <wtf/CrossThreadCopier.h>
 #include <wtf/FixedBitVector.h>
 #include <wtf/FixedVector.h>
 #include <wtf/Lock.h>
@@ -126,18 +125,16 @@ public:
     void waitUntilFinished();
     void compileAsync(VM&, AsyncCompilationCallback&&);
 
-    bool compilationFinished()
+    bool compilationFinished() const
     {
         return m_compilationFinished.load();
     }
-    bool runnable() { return compilationFinished() && !m_errorMessage; }
+    bool runnable() const { return compilationFinished() && !m_errorMessage; }
 
-    // Note, we do this copy to ensure it's thread safe to have this
-    // called from multiple threads simultaneously.
-    String errorMessage()
+    String errorMessage() const
     {
         ASSERT(!runnable());
-        return crossThreadCopy(m_errorMessage);
+        return m_errorMessage;
     }
 
     unsigned functionImportCount() const { return m_wasmToWasmExitStubs.size(); }

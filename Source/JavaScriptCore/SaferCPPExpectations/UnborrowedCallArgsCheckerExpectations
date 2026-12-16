@@ -130,9 +130,7 @@ wasm/WasmEntryPlan.cpp
 wasm/WasmFunctionParser.h
 wasm/WasmIPIntGenerator.cpp
 [ macOS ] wasm/WasmIPIntSlowPaths.cpp
-wasm/WasmIndexOrName.cpp
 wasm/WasmMergedProfile.h
-[ macOS ] wasm/WasmModuleInformation.cpp
 wasm/WasmNameSectionParser.cpp
 wasm/WasmOMGIRGenerator.cpp
 wasm/WasmOMGPlan.cpp

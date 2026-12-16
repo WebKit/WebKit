@@ -786,19 +786,18 @@ JSObjectRef JSObjectCallAsConstructor(JSContextRef ctx, JSObjectRef object, size
     return result;
 }
 
-struct OpaqueJSPropertyNameArray {
+struct OpaqueJSPropertyNameArray : public ThreadSafeRefCounted<OpaqueJSPropertyNameArray> {
     WTF_DEPRECATED_MAKE_FAST_ALLOCATED(OpaqueJSPropertyNameArray);
 public:
-    // FIXME: Why not inherit from RefCounted?
-    OpaqueJSPropertyNameArray(VM* vm)
-        : refCount(0)
-        , vm(vm)
+    static Ref<OpaqueJSPropertyNameArray> create()
     {
+        return adoptRef(*new OpaqueJSPropertyNameArray);
     }
-    
-    unsigned refCount;
-    VM* vm;
+
     Vector<Ref<OpaqueJSString>> array;
+
+private:
+    OpaqueJSPropertyNameArray() = default;
 };
 
 JSPropertyNameArrayRef JSObjectCopyPropertyNames(JSContextRef ctx, JSObjectRef object)
@@ -813,7 +812,7 @@ JSPropertyNameArrayRef JSObjectCopyPropertyNames(JSContextRef ctx, JSObjectRef o
     VM& vm = globalObject->vm();
 
     JSObject* jsObject = toJS(object);
-    JSPropertyNameArrayRef propertyNames = new OpaqueJSPropertyNameArray(&vm);
+    auto propertyNames = OpaqueJSPropertyNameArray::create();
     PropertyNameArrayBuilder arrayBuilder(vm, PropertyNameMode::Strings, PrivateSymbolMode::Exclude);
     jsObject->getPropertyNames(globalObject, arrayBuilder, DontEnumPropertiesMode::Exclude);
 
@@ -821,21 +820,18 @@ JSPropertyNameArrayRef JSObjectCopyPropertyNames(JSContextRef ctx, JSObjectRef o
         return OpaqueJSString::tryCreate(item.string()).releaseNonNull();
     });
 
-    return JSPropertyNameArrayRetain(propertyNames);
+    return &propertyNames.leakRef();
 }
 
 JSPropertyNameArrayRef JSPropertyNameArrayRetain(JSPropertyNameArrayRef array)
 {
-    ++array->refCount;
+    array->ref();
     return array;
 }
 
 void JSPropertyNameArrayRelease(JSPropertyNameArrayRef array)
 {
-    if (--array->refCount == 0) {
-        JSLockHolder locker(array->vm);
-        delete array;
-    }
+    array->deref();
 }
 
 size_t JSPropertyNameArrayGetCount(JSPropertyNameArrayRef array)
