@@ -380,6 +380,7 @@ struct MediaUsageInfo;
 struct MessageWithMessagePorts;
 struct NavigationIdentifierType;
 struct NowPlayingInfo;
+struct NowPlayingSelectionState;
 struct PlatformMediaSessionRemoteCommandArgument;
 struct DocumentSyncSerializationData;
 struct PromisedAttachmentInfo;
@@ -2862,7 +2863,7 @@ private:
     void performHitTestForModifierFlagsChangeOnMouseEvent(WebCore::FrameIdentifier, Ref<WebMouseEvent>&&, CompletionHandler<void(Variant<WebHitTestResultData, WebCore::RemoteUserInputEventData>&&, OptionSet<WebEventModifier>)>&&);
 
 #if PLATFORM(COCOA)
-    void requestActiveNowPlayingSessionInfo(CompletionHandler<void(bool, WebCore::NowPlayingInfo&&)>&&);
+    void requestActiveNowPlayingSessionInfo(CompletionHandler<void(bool, std::optional<WebCore::NowPlayingInfo>&&, WebCore::NowPlayingSelectionState&&)>&&);
     RetainPtr<NSData> accessibilityRemoteTokenData() const;
     RetainPtr<NSData> accessibilityRemoteTokenDataForFrame(WebCore::FrameIdentifier) const;
     void accessibilityTransferRemoteToken(RetainPtr<NSData>);

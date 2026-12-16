@@ -1304,9 +1304,94 @@ bool WebPageProxy::canHandleContextMenuWritingTools() const
 
 #endif // ENABLE(CONTEXT_MENUS)
 
+namespace {
+
+struct NowPlayingSessionReply {
+    bool registeredAsNowPlayingApplication { false };
+    std::optional<WebCore::NowPlayingInfo> nowPlayingInfo;
+    WebCore::NowPlayingSelectionState selectionState;
+    bool isInMainFrameProcess { false };
+};
+
+}
+
+// The same rule as PlatformMediaSessionManager::bestEligibleSessionForRemoteControls() and
+// HTMLMediaElement::selectBestMediaSession(), applied across processes. The page-wide choice is always
+// one process's own choice, or none, so the chosen process's cached info is the answer.
+static NowPlayingSessionReply* chooseNowPlayingReply(Vector<NowPlayingSessionReply>& replies)
+{
+    bool hasEligibleAudioVideoSession = std::ranges::any_of(replies, [](auto& reply) {
+        return reply.selectionState.hasEligibleAudioVideoSession;
+    });
+
+    if (hasEligibleAudioVideoSession) {
+        NowPlayingSessionReply* bestReply = nullptr;
+        for (auto& reply : replies) {
+            auto& candidate = reply.selectionState.bestAudioVideoCandidate;
+            if (!candidate)
+                continue;
+            if (!bestReply) {
+                bestReply = &reply;
+                continue;
+            }
+            auto& bestCandidate = *bestReply->selectionState.bestAudioVideoCandidate;
+            if (candidate->isLargeEnoughForMainContent != bestCandidate.isLargeEnoughForMainContent) {
+                if (candidate->isLargeEnoughForMainContent)
+                    bestReply = &reply;
+                continue;
+            }
+            auto interactionTime = candidate->mostRecentUserInteractionTime.value_or(MonotonicTime { });
+            auto bestInteractionTime = bestCandidate.mostRecentUserInteractionTime.value_or(MonotonicTime { });
+            if (interactionTime > bestInteractionTime || (interactionTime == bestInteractionTime && reply.isInMainFrameProcess))
+                bestReply = &reply;
+        }
+        if (!bestReply)
+            return nullptr;
+
+        // Media playing audio in any frame vetoes a hidden, silent choice that it could be confused with.
+        auto& bestCandidate = *bestReply->selectionState.bestAudioVideoCandidate;
+        bool mayBeConfusedWithMainContent = std::ranges::any_of(replies, [](auto& reply) {
+            return reply.selectionState.hasNonCandidateThatMayBeConfusedWithMainContent;
+        });
+        if (!bestCandidate.isVisibleInViewportOrFullscreen && !bestCandidate.isPlayingAudio && mayBeConfusedWithMainContent)
+            return nullptr;
+        return bestReply;
+    }
+
+    // Web Audio: a playing session first. A single process takes the first session it registered, which
+    // processes can't reproduce, so ties go to the main frame's process.
+    NowPlayingSessionReply* bestReply = nullptr;
+    auto rank = [](const NowPlayingSessionReply& reply) {
+        return std::pair { reply.selectionState.hasPlayingWebAudioSession, reply.isInMainFrameProcess };
+    };
+    for (auto& reply : replies) {
+        if (reply.nowPlayingInfo && (!bestReply || rank(reply) > rank(*bestReply)))
+            bestReply = &reply;
+    }
+    return bestReply;
+}
+
 void WebPageProxy::requestActiveNowPlayingSessionInfo(CompletionHandler<void(bool, WebCore::NowPlayingInfo&&)>&& callback)
 {
-    protect(legacyMainFrameProcess())->sendWithAsyncReply(Messages::WebPage::RequestActiveNowPlayingSessionInfo(), WTF::move(callback), webPageIDInMainFrameProcess());
+    if (!hasRunningProcess()) {
+        callback(false, { });
+        return;
+    }
+
+    // Each process only knows about the media in its own frames, so ask them all and pick the reply a single process would have chosen.
+    auto replies = Box<Vector<NowPlayingSessionReply>>::create();
+    Ref aggregator = CallbackAggregator::create([replies, callback = WTF::move(callback)] mutable {
+        auto* chosenReply = chooseNowPlayingReply(*replies);
+        if (!chosenReply || !chosenReply->nowPlayingInfo)
+            return callback(false, { });
+        callback(chosenReply->registeredAsNowPlayingApplication, WTF::move(*chosenReply->nowPlayingInfo));
+    });
+    forEachWebContentProcess([&](auto& process, auto pageID) {
+        bool isInMainFrameProcess = &process == &legacyMainFrameProcess();
+        process.sendWithAsyncReply(Messages::WebPage::RequestActiveNowPlayingSessionInfo(), [aggregator, replies, isInMainFrameProcess](bool registeredAsNowPlayingApplication, std::optional<WebCore::NowPlayingInfo>&& nowPlayingInfo, WebCore::NowPlayingSelectionState&& selectionState) {
+            replies->append({ registeredAsNowPlayingApplication, WTF::move(nowPlayingInfo), WTF::move(selectionState), isInMainFrameProcess });
+        }, pageID);
+    });
 }
 
 void WebPageProxy::setLastNavigationWasAppInitiated(ResourceRequest& request)

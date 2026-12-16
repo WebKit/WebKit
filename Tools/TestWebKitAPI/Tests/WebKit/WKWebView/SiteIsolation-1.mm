@@ -56,6 +56,7 @@
 #import <WebKit/WKNavigationActionPrivate.h>
 #import <WebKit/WKPage.h>
 #import <WebKit/WKPageFindMatchesClient.h>
+#import <WebKit/WKPreferencesPrivate.h>
 #import <WebKit/WKProcessPoolPrivate.h>
 #import <WebKit/WKSnapshotConfigurationPrivate.h>
 #import <WebKit/WKStringCF.h>
@@ -5124,6 +5125,127 @@ TEST(SiteIsolation, TargetedElementInfoOfCrossOriginIframeIncludesAudibleMedia)
 
     RetainPtr target = targetedElementInfoForIframe(webView.get());
     EXPECT_TRUE([target hasAudibleMedia]);
+}
+
+static RetainPtr<NSString> activeNowPlayingSessionTitle(TestWKWebView *webView)
+{
+    __block bool done = false;
+    __block RetainPtr<NSString> title;
+    [webView _requestActiveNowPlayingSessionInfo:^(BOOL, BOOL, NSString *sessionTitle, double, double, NSInteger, NSUInteger) {
+        title = sessionTitle;
+        done = true;
+    }];
+    Util::run(&done);
+    return title;
+}
+
+// Loads the page with a cross-site iframe, starts the main frame's media with the given script, plays the iframe's
+// video, then waits for the expected title. Site isolation must not change which session is reported.
+static void expectActiveNowPlayingSessionTitle(const HTTPServer& server, bool siteIsolation, NSString *mainFrameScript, NSString *expectedTitle)
+{
+    RetainPtr configuration = server.httpsProxyConfiguration();
+    [configuration setMediaTypesRequiringUserActionForPlayback:WKAudiovisualMediaTypeNone];
+    // The proxy configuration is non-persistent, which otherwise blanks the session's metadata.
+    [configuration preferences]._allowPrivacySensitiveOperationsInNonPersistentDataStores = YES;
+    // Site isolation can be on by default, so turn it off explicitly too.
+    setFeatureEnabled(configuration.get(), @"SiteIsolationEnabled", siteIsolation);
+    auto [webView, navigationDelegate] = siteIsolatedViewAndDelegate(configuration, CGRectMake(0, 0, 800, 600), siteIsolation);
+    [webView loadRequest:[NSURLRequest requestWithURL:[NSURL URLWithString:@"https://example.com/mainframe"]]];
+    [navigationDelegate waitForDidFinishNavigation];
+    RetainPtr iframe = waitForFrameText(webView, { 0 }, @"iframe with video");
+    EXPECT_EQ([webView firstChildFrame]._processIdentifier != [webView mainFrame].info._processIdentifier, siteIsolation);
+
+    if (mainFrameScript) {
+        __block bool done = false;
+        [webView callAsyncJavaScript:mainFrameScript arguments:nil inFrame:nil inContentWorld:WKContentWorld.pageWorld completionHandler:^(id, NSError *error) {
+            EXPECT_NULL(error);
+            done = true;
+        }];
+        Util::run(&done);
+        EXPECT_TRUE(Util::waitFor([&] {
+            return [webView _isPlayingAudio];
+        }));
+    }
+
+    // Quiet, not muted: muted media can't be Now Playing.
+    [webView stringByEvaluatingJavaScript:@"document.querySelector('video').volume = 0.1" inFrame:[iframe info]];
+    playVideoAndWaitForAudio(webView, iframe.get());
+
+    RetainPtr<NSString> title;
+    EXPECT_TRUE(Util::waitFor([&] {
+        title = activeNowPlayingSessionTitle(webView);
+        return [title isEqualToString:expectedTitle];
+    })) << "site isolation " << (siteIsolation ? "on" : "off") << ", title: " << [title UTF8String];
+}
+
+TEST(SiteIsolation, ActiveNowPlayingSessionInfoIncludesCrossOriginIframe)
+{
+    RetainPtr<NSData> videoData = [NSData dataWithContentsOfFile:[NSBundle.test_resourcesBundle pathForResource:@"video-with-audio" ofType:@"mp4"] options:0 error:NULL];
+    HTTPServer server({
+        { "/mainframe"_s, { "<p>main frame text</p><iframe id='frame' src='https://webkit.org/iframe'></iframe>"_s } },
+        { "/iframe"_s, { "<p>iframe with video</p><video title='Iframe Title' src='/video-with-audio.mp4' webkit-playsinline loop></video>"_s } },
+        { "/video-with-audio.mp4"_s, { videoData.get() } },
+        { "/favicon.ico"_s, { ""_s } }
+    }, HTTPServer::Protocol::HttpsProxy);
+
+    // The main frame has no media, so the title can only come from the iframe.
+    for (bool siteIsolation : { false, true })
+        expectActiveNowPlayingSessionTitle(server, siteIsolation, nil, @"Iframe Title");
+}
+
+TEST(SiteIsolation, ActiveNowPlayingSessionInfoPrefersMainContentSizedVideoInCrossOriginIframe)
+{
+    RetainPtr<NSData> videoData = [NSData dataWithContentsOfFile:[NSBundle.test_resourcesBundle pathForResource:@"video-with-audio" ofType:@"mp4"] options:0 error:NULL];
+    HTTPServer server({
+        { "/mainframe"_s, { "<p>main frame text</p><video title='Main Frame Title' src='/video-with-audio.mp4' style='width: 160px; height: 90px' webkit-playsinline loop></video><iframe id='frame' src='https://webkit.org/iframe' style='width: 680px; height: 420px'></iframe>"_s } },
+        { "/iframe"_s, { "<p>iframe with video</p><video title='Iframe Title' src='/video-with-audio.mp4' style='width: 640px; height: 360px' webkit-playsinline loop></video>"_s } },
+        { "/video-with-audio.mp4"_s, { videoData.get() } },
+        { "/favicon.ico"_s, { ""_s } }
+    }, HTTPServer::Protocol::HttpsProxy);
+
+    // Both videos play. Only the iframe's is large enough to be main content, which outranks being in the main frame.
+    for (bool siteIsolation : { false, true })
+        expectActiveNowPlayingSessionTitle(server, siteIsolation, @"const video = document.querySelector('video'); video.volume = 0.1; await video.play();", @"Iframe Title");
+}
+
+TEST(SiteIsolation, ActiveNowPlayingSessionInfoPrefersMainContentSizedVideoInMainFrame)
+{
+    RetainPtr<NSData> videoData = [NSData dataWithContentsOfFile:[NSBundle.test_resourcesBundle pathForResource:@"video-with-audio" ofType:@"mp4"] options:0 error:NULL];
+    HTTPServer server({
+        { "/mainframe"_s, { "<p>main frame text</p><video title='Main Frame Title' src='/video-with-audio.mp4' style='width: 640px; height: 360px' webkit-playsinline loop></video><iframe id='frame' src='https://webkit.org/iframe' style='width: 200px; height: 130px'></iframe>"_s } },
+        { "/iframe"_s, { "<p>iframe with video</p><video title='Iframe Title' src='/video-with-audio.mp4' style='width: 160px; height: 90px' webkit-playsinline loop></video>"_s } },
+        { "/video-with-audio.mp4"_s, { videoData.get() } },
+        { "/favicon.ico"_s, { ""_s } }
+    }, HTTPServer::Protocol::HttpsProxy);
+
+    // Both videos play. Only the main frame's is large enough to be main content, so it wins over the iframe's.
+    for (bool siteIsolation : { false, true })
+        expectActiveNowPlayingSessionTitle(server, siteIsolation, @"const video = document.querySelector('video'); video.volume = 0.1; await video.play();", @"Main Frame Title");
+}
+
+TEST(SiteIsolation, ActiveNowPlayingSessionInfoPrefersCrossOriginIframeVideoOverWebAudio)
+{
+    RetainPtr<NSData> videoData = [NSData dataWithContentsOfFile:[NSBundle.test_resourcesBundle pathForResource:@"video-with-audio" ofType:@"mp4"] options:0 error:NULL];
+    HTTPServer server({
+        { "/mainframe"_s, { "<p>main frame text</p><iframe id='frame' src='https://webkit.org/iframe' style='width: 680px; height: 420px'></iframe>"_s } },
+        { "/iframe"_s, { "<p>iframe with video</p><video title='Iframe Title' src='/video-with-audio.mp4' style='width: 640px; height: 360px' webkit-playsinline loop></video>"_s } },
+        { "/video-with-audio.mp4"_s, { videoData.get() } },
+        { "/favicon.ico"_s, { ""_s } }
+    }, HTTPServer::Protocol::HttpsProxy);
+
+    // Web Audio in the main frame never counts while any frame has eligible audio or video, even though it is
+    // playing and in the main frame. Web Audio is only eligible for Now Playing with a playback audio session.
+    NSString *startWebAudio = @"navigator.audioSession.type = 'playback';"
+        "window.audioContext = new AudioContext();"
+        "const oscillator = audioContext.createOscillator();"
+        "const gain = audioContext.createGain();"
+        "gain.gain.value = 0.1;"
+        "oscillator.connect(gain);"
+        "gain.connect(audioContext.destination);"
+        "oscillator.start();"
+        "await audioContext.resume();";
+    for (bool siteIsolation : { false, true })
+        expectActiveNowPlayingSessionTitle(server, siteIsolation, startWebAudio, @"Iframe Title");
 }
 
 TEST(SiteIsolation, TargetedElementInfoOfCrossOriginIframeHasLargeReplacedDescendant)

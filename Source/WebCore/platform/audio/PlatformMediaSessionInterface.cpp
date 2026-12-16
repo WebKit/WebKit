@@ -59,9 +59,19 @@ PlatformMediaSessionClient& emptyPlatformMediaSessionClient()
 
 PlatformMediaSessionClient::~PlatformMediaSessionClient() = default;
 
+NowPlayingSelectionState PlatformMediaSessionClient::nowPlayingSelectionState(const Vector<WeakPtr<PlatformMediaSessionInterface>>&)
+{
+    return { };
+}
+
 bool PlatformMediaSessionInterface::isLargeEnoughForMainContent() const
 {
     return false;
+}
+
+NowPlayingSelectionState PlatformMediaSessionInterface::nowPlayingSelectionState(const Vector<WeakPtr<PlatformMediaSessionInterface>>&)
+{
+    return { };
 }
 
 Markable<MonotonicTime> PlatformMediaSessionInterface::mostRecentUserInteractionTime() const

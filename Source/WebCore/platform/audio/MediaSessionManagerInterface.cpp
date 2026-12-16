@@ -263,6 +263,37 @@ void MediaSessionManagerInterface::updateAudioSessionCategoryIfNecessary()
     scheduleUpdateSessionState();
 }
 
+// Keep in sync with PlatformMediaSessionManager::bestEligibleSessionForRemoteControls().
+NowPlayingSelectionState MediaSessionManagerInterface::nowPlayingSelectionState()
+{
+    auto selectionScope = beginRemoteControlsSelection();
+
+    Vector<WeakPtr<PlatformMediaSessionInterface>> eligibleAudioVideoSessions;
+    bool hasPlayingWebAudioSession = false;
+
+#if ENABLE(VIDEO) || ENABLE(WEB_AUDIO)
+    forEachMatchingSession([](auto& session) {
+        return session.isNowPlayingEligible();
+    }, [&](auto& session) {
+        if (session.presentationType() == PlatformMediaSessionMediaType::WebAudio)
+            hasPlayingWebAudioSession |= session.isPlaying();
+        else
+            eligibleAudioVideoSessions.append(session);
+    });
+#endif
+
+    // Web Audio counts only when there is no eligible audio or video session.
+    if (eligibleAudioVideoSessions.isEmpty()) {
+        NowPlayingSelectionState state;
+        state.hasPlayingWebAudioSession = hasPlayingWebAudioSession;
+        return state;
+    }
+
+    auto state = protect(eligibleAudioVideoSessions[0].get())->nowPlayingSelectionState(eligibleAudioVideoSessions);
+    state.hasEligibleAudioVideoSession = true;
+    return state;
+}
+
 void MediaSessionManagerInterface::addNowPlayingMetadataObserver(const NowPlayingMetadataObserver& observer)
 {
     ASSERT(!m_nowPlayingMetadataObservers.contains(observer));

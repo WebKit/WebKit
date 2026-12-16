@@ -31,6 +31,7 @@
 #include <WebCore/NativeImage.h>
 #include <WebCore/PageIdentifier.h>
 #include <WebCore/PlatformMediaSessionTypes.h>
+#include <wtf/MonotonicTime.h>
 #include <wtf/URL.h>
 #include <wtf/Vector.h>
 #include <wtf/WallTime.h>
@@ -89,6 +90,22 @@ struct NowPlayingCandidateState {
     bool isPlaying { false };
 
     friend bool operator==(const NowPlayingCandidateState&, const NowPlayingCandidateState&) = default;
+};
+
+struct NowPlayingAudioVideoCandidate {
+    std::optional<MonotonicTime> mostRecentUserInteractionTime;
+    bool isLargeEnoughForMainContent { false };
+    bool isVisibleInViewportOrFullscreen { false };
+    bool isPlayingAudio { false };
+};
+
+// With site isolation each process sees only its own frames' media. This is what the UI process needs from each one
+// to make the same Now Playing choice a single process would make for the whole page.
+struct NowPlayingSelectionState {
+    std::optional<NowPlayingAudioVideoCandidate> bestAudioVideoCandidate;
+    bool hasEligibleAudioVideoSession { false };
+    bool hasNonCandidateThatMayBeConfusedWithMainContent { false };
+    bool hasPlayingWebAudioSession { false };
 };
 
 } // namespace WebCore

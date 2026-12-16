@@ -118,6 +118,7 @@ void PlatformMediaSessionManager::forEachMatchingSession(NOESCAPE const Function
     }
 }
 
+// Keep in sync with MediaSessionManagerInterface::nowPlayingSelectionState(), which site isolation uses to make this choice across processes.
 WeakPtr<PlatformMediaSessionInterface> PlatformMediaSessionManager::bestEligibleSessionForRemoteControls(NOESCAPE const Function<bool(const PlatformMediaSessionInterface&)>& filterFunction, PlatformMediaSession::PlaybackControlsPurpose purpose)
 {
     auto selectionScope = beginRemoteControlsSelection();

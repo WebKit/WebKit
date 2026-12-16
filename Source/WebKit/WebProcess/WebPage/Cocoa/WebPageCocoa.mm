@@ -316,17 +316,14 @@ void WebPage::platformDidReceiveLoadParameters(const LoadParameters& parameters)
     m_dataDetectionReferenceDate = parameters.dataDetectionReferenceDate;
 }
 
-void WebPage::requestActiveNowPlayingSessionInfo(CompletionHandler<void(bool, WebCore::NowPlayingInfo&&)>&& completionHandler)
+void WebPage::requestActiveNowPlayingSessionInfo(CompletionHandler<void(bool, std::optional<WebCore::NowPlayingInfo>&&, WebCore::NowPlayingSelectionState&&)>&& completionHandler)
 {
-    if (RefPtr manager = mediaSessionManagerIfExists()) {
-        if (auto nowPlayingInfo = manager->nowPlayingInfo()) {
-            bool registeredAsNowPlayingApplication = manager->registeredAsNowPlayingApplication();
-            completionHandler(registeredAsNowPlayingApplication, WTF::move(*nowPlayingInfo));
-            return;
-        }
-    }
+    RefPtr manager = mediaSessionManagerIfExists();
+    if (!manager)
+        return completionHandler(false, std::nullopt, { });
 
-    completionHandler(false, { });
+    // Cached info, as without site isolation. Fresh state, so the UI process can rank this reply against other processes.
+    completionHandler(manager->registeredAsNowPlayingApplication(), manager->nowPlayingInfo(), manager->nowPlayingSelectionState());
 }
 
 #if ENABLE(PDF_PLUGIN)

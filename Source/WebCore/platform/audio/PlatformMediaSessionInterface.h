@@ -106,6 +106,7 @@ public:
     virtual bool isNowPlayingEligible() const { return false; }
     virtual std::optional<NowPlayingInfo> nowPlayingInfo() const { return { }; }
     virtual WeakPtr<PlatformMediaSessionInterface> selectBestMediaSession(const Vector<WeakPtr<PlatformMediaSessionInterface>>&, PlatformMediaSessionPlaybackControlsPurpose) { return nullptr; }
+    virtual NowPlayingSelectionState nowPlayingSelectionState(const Vector<WeakPtr<PlatformMediaSessionInterface>>&);
 
     virtual bool isRemoteSessionClientProxy() const;
 
@@ -250,6 +251,7 @@ public:
 
     using PlaybackControlsPurpose = PlatformMediaSessionPlaybackControlsPurpose;
     virtual WeakPtr<PlatformMediaSessionInterface> selectBestMediaSession(const Vector<WeakPtr<PlatformMediaSessionInterface>>&, PlaybackControlsPurpose) = 0;
+    virtual NowPlayingSelectionState nowPlayingSelectionState(const Vector<WeakPtr<PlatformMediaSessionInterface>>&);
 
     virtual void updateMediaUsageIfChanged() { }
 

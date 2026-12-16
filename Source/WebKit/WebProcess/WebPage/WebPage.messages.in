@@ -747,7 +747,7 @@ messages -> WebPage WantsAsyncDispatchMessage {
 #endif
 
 #if PLATFORM(COCOA)
-    RequestActiveNowPlayingSessionInfo() -> (bool registeredAsNowPlayingApplication, struct WebCore::NowPlayingInfo nowPlayingInfo)
+    RequestActiveNowPlayingSessionInfo() -> (bool registeredAsNowPlayingApplication, std::optional<WebCore::NowPlayingInfo> nowPlayingInfo, struct WebCore::NowPlayingSelectionState selectionState)
 #endif
 
     SetShouldDispatchFakeMouseMoveEvents(bool shouldDispatchFakeMouseMoveEvents)

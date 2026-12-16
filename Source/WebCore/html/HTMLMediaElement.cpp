@@ -916,11 +916,13 @@ std::optional<NowPlayingInfo> HTMLMediaElement::nowPlayingInfo() const
     return Ref { *m_mediaSession }->computeNowPlayingInfo();
 }
 
-WeakPtr<PlatformMediaSessionInterface> HTMLMediaElement::selectBestMediaSession(const Vector<WeakPtr<PlatformMediaSessionInterface>>& sessions, PlatformMediaSession::PlaybackControlsPurpose purpose)
-{
-    if (!sessions.size())
-        return nullptr;
+struct StrongestCandidateSession {
+    std::optional<MediaElementSessionInfo> candidate;
+    bool atLeastOneNonCandidateMayBeConfusedForMainContent { false };
+};
 
+static StrongestCandidateSession strongestCandidateSession(const Vector<WeakPtr<PlatformMediaSessionInterface>>& sessions, PlatformMediaSession::PlaybackControlsPurpose purpose)
+{
     Vector<MediaElementSessionInfo> candidateSessions;
     bool atLeastOneNonCandidateMayBeConfusedForMainContent = false;
     for (auto& session : sessions) {
@@ -931,15 +933,45 @@ WeakPtr<PlatformMediaSessionInterface> HTMLMediaElement::selectBestMediaSession(
             atLeastOneNonCandidateMayBeConfusedForMainContent = true;
     }
 
-    if (!candidateSessions.size())
-        return nullptr;
+    if (candidateSessions.isEmpty())
+        return { std::nullopt, atLeastOneNonCandidateMayBeConfusedForMainContent };
 
     std::ranges::sort(candidateSessions, preferMediaControlsForCandidateSessionOverOtherCandidateSession);
-    auto strongestSessionCandidate = candidateSessions.first();
-    if (!strongestSessionCandidate.isVisibleInViewportOrFullscreen && !strongestSessionCandidate.isPlayingAudio && atLeastOneNonCandidateMayBeConfusedForMainContent)
+    return { candidateSessions.first(), atLeastOneNonCandidateMayBeConfusedForMainContent };
+}
+
+WeakPtr<PlatformMediaSessionInterface> HTMLMediaElement::selectBestMediaSession(const Vector<WeakPtr<PlatformMediaSessionInterface>>& sessions, PlatformMediaSession::PlaybackControlsPurpose purpose)
+{
+    if (!sessions.size())
         return nullptr;
 
-    return strongestSessionCandidate.session.get();
+    auto [strongestSessionCandidate, atLeastOneNonCandidateMayBeConfusedForMainContent] = strongestCandidateSession(sessions, purpose);
+    if (!strongestSessionCandidate)
+        return nullptr;
+
+    if (!strongestSessionCandidate->isVisibleInViewportOrFullscreen && !strongestSessionCandidate->isPlayingAudio && atLeastOneNonCandidateMayBeConfusedForMainContent)
+        return nullptr;
+
+    return strongestSessionCandidate->session.get();
+}
+
+NowPlayingSelectionState HTMLMediaElement::nowPlayingSelectionState(const Vector<WeakPtr<PlatformMediaSessionInterface>>& sessions)
+{
+    ASSERT(!sessions.isEmpty());
+
+    auto [strongestSessionCandidate, atLeastOneNonCandidateMayBeConfusedForMainContent] = strongestCandidateSession(sessions, PlatformMediaSession::PlaybackControlsPurpose::NowPlaying);
+
+    NowPlayingSelectionState state;
+    state.hasNonCandidateThatMayBeConfusedWithMainContent = atLeastOneNonCandidateMayBeConfusedForMainContent;
+    if (strongestSessionCandidate) {
+        state.bestAudioVideoCandidate = NowPlayingAudioVideoCandidate {
+            .mostRecentUserInteractionTime = strongestSessionCandidate->timeOfLastUserInteraction.asOptional(),
+            .isLargeEnoughForMainContent = strongestSessionCandidate->isLargeEnoughForMainContent,
+            .isVisibleInViewportOrFullscreen = strongestSessionCandidate->isVisibleInViewportOrFullscreen,
+            .isPlayingAudio = strongestSessionCandidate->isPlayingAudio,
+        };
+    }
+    return state;
 }
 
 void HTMLMediaElement::registerWithDocument(Document& document)

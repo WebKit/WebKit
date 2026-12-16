@@ -6009,6 +6009,22 @@ header: <WebCore/NowPlayingInfo.h>
     bool isPlaying;
 }
 
+header: <WebCore/NowPlayingInfo.h>
+[CustomHeader] struct WebCore::NowPlayingAudioVideoCandidate {
+    std::optional<MonotonicTime> mostRecentUserInteractionTime;
+    bool isLargeEnoughForMainContent;
+    bool isVisibleInViewportOrFullscreen;
+    bool isPlayingAudio;
+}
+
+header: <WebCore/NowPlayingInfo.h>
+[CustomHeader] struct WebCore::NowPlayingSelectionState {
+    std::optional<WebCore::NowPlayingAudioVideoCandidate> bestAudioVideoCandidate;
+    bool hasEligibleAudioVideoSession;
+    bool hasNonCandidateThatMayBeConfusedWithMainContent;
+    bool hasPlayingWebAudioSession;
+}
+
 struct WebCore::PlatformMediaCapabilitiesVideoConfiguration {
     String contentType;
     uint32_t width;

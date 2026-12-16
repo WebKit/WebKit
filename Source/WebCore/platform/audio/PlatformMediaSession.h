@@ -84,6 +84,7 @@ public:
     bool canPlayConcurrently(const PlatformMediaSessionInterface&) const final;
 
     WeakPtr<PlatformMediaSessionInterface> selectBestMediaSession(const Vector<WeakPtr<PlatformMediaSessionInterface>>&, PlaybackControlsPurpose) override;
+    NowPlayingSelectionState nowPlayingSelectionState(const Vector<WeakPtr<PlatformMediaSessionInterface>>&) override;
 
     bool isActiveNowPlayingSession() const final { return m_isActiveNowPlayingSession; }
     void setActiveNowPlayingSession(bool) final;

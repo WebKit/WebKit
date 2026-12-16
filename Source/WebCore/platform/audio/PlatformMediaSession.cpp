@@ -473,6 +473,11 @@ WeakPtr<PlatformMediaSessionInterface> PlatformMediaSession::selectBestMediaSess
     return protect(client())->selectBestMediaSession(sessions, purpose);
 }
 
+NowPlayingSelectionState PlatformMediaSession::nowPlayingSelectionState(const Vector<WeakPtr<PlatformMediaSessionInterface>>& sessions)
+{
+    return protect(client())->nowPlayingSelectionState(sessions);
+}
+
 void PlatformMediaSession::setActiveNowPlayingSession(bool isActiveNowPlayingSession)
 {
     if (isActiveNowPlayingSession == m_isActiveNowPlayingSession)
