@@ -1546,9 +1546,14 @@ jobs:
           # Always snapshot after a build attempt. The collector includes only
           # successful, clean Ninja outputs and carries forward unchanged successes.
           # Failed, incomplete, and dirty outputs are excluded.
+          PREVIOUS_CACHE=.cmake-build-cache-after-wkc
+          if [ ! -d "$PREVIOUS_CACHE" ]; then
+            PREVIOUS_CACHE=.cmake-build-cache
+          fi
+          echo "Using prior successful-output cache snapshot: $PREVIOUS_CACHE"
           python3 "$GITHUB_WORKSPACE/Tools/wiiu/snapshot_successful_ninja_outputs.py" \
             --build-dir build --destination .cmake-build-cache-next --log build-full.log \
-            --previous-cache .cmake-build-cache-after-wkc \
+            --previous-cache "$PREVIOUS_CACHE" \
             --trusted-object-manifest .cache-manifests/wkc-bootstrap-objects \
             --require-no-cmake-regeneration
 
