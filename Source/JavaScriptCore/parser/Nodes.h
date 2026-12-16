@@ -43,6 +43,13 @@
 
 namespace JSC {
 
+// Parser nodes deliberately have non-virtual destructors. They are only ever allocated by
+// ParserArena::makeNode() and only ever destroyed by the arena. When non-trivial, through
+// ParserArenaDeletable's own virtual destructor pointer. The fact that they're non-virtual
+// is what allows us to check for std::is_trivially_destructible. Deleting a node through a
+// base pointer is still an error, due to -Wdelete-non-virtual-dtor at the delete site.
+IGNORE_CLANG_WARNINGS_BEGIN("non-virtual-dtor")
+
     enum OpcodeID : unsigned;
 
     class ArgumentListNode;
@@ -111,29 +118,18 @@ namespace JSC {
     public:
         // ParserArenaFreeable objects are freed when the arena is deleted.
         // Destructors are not called. Clients must not call delete on such objects.
-        void* operator new(size_t, ParserArena&);
+        void* operator new(size_t) = delete;
     };
 
     class ParserArenaDeletable {
     public:
-        virtual ~ParserArenaDeletable() { }
-
         // ParserArenaDeletable objects are deleted when the arena is deleted.
         // Clients must not call delete directly on such objects.
-        template<typename T> void* operator new(size_t, ParserArena&);
+        virtual ~ParserArenaDeletable() { }
+
+        void* operator new(size_t) = delete;
     };
 
-#define JSC_MAKE_PARSER_ARENA_DELETABLE_ALLOCATED_IMPL(__classToNew) \
-        void* operator new(size_t size, ParserArena& parserArena) \
-        { \
-            return ParserArenaDeletable::operator new<__classToNew>(size, parserArena); \
-        }
-
-#define JSC_MAKE_PARSER_ARENA_DELETABLE_ALLOCATED(__classToNew) \
-    public: \
-        JSC_MAKE_PARSER_ARENA_DELETABLE_ALLOCATED_IMPL(__classToNew) \
-    private: \
-        typedef int __thisIsHereToForceASemicolonAfterThisMacro UNUSED_TYPE_ALIAS
 
     DECLARE_ALLOCATOR_WITH_HEAP_IDENTIFIER(ParserArenaRoot);
     class ParserArenaRoot {
@@ -154,7 +150,6 @@ namespace JSC {
         Node(const JSTokenLocation&);
 
     public:
-        virtual ~Node() { }
 
         int firstLine() const { return m_position.line; }
         int startOffset() const { return m_position.offset; }
@@ -272,7 +267,6 @@ namespace JSC {
     };
 
     class VariableEnvironmentNode : public ParserArenaDeletable {
-        JSC_MAKE_PARSER_ARENA_DELETABLE_ALLOCATED(VariableEnvironmentNode);
     public:
         typedef DeclarationStacks::FunctionStack FunctionStack;
 
@@ -1674,7 +1668,6 @@ namespace JSC {
     };
 
     class BlockNode final : public StatementNode, public VariableEnvironmentNode {
-        JSC_MAKE_PARSER_ARENA_DELETABLE_ALLOCATED(BlockNode);
     public:
         BlockNode(const JSTokenLocation&, SourceElements*, VariableEnvironment&&, FunctionStack&&);
 
@@ -1796,7 +1789,6 @@ namespace JSC {
     };
 
     class ForNode final : public StatementNode, public VariableEnvironmentNode {
-        JSC_MAKE_PARSER_ARENA_DELETABLE_ALLOCATED(ForNode);
     public:
         ForNode(const JSTokenLocation&, ExpressionNode* expr1, ExpressionNode* expr2, ExpressionNode* expr3, StatementNode*, VariableEnvironment&&, bool initializerContainsClosure);
 
@@ -1813,7 +1805,6 @@ namespace JSC {
     class DestructuringPatternNode;
     
     class EnumerationNode : public StatementNode, public ThrowableExpressionData, public VariableEnvironmentNode {
-        JSC_MAKE_PARSER_ARENA_DELETABLE_ALLOCATED(EnumerationNode);
     public:
         EnumerationNode(const JSTokenLocation&, ExpressionNode*, ExpressionNode*, StatementNode*, VariableEnvironment&&);
 
@@ -1827,7 +1818,6 @@ namespace JSC {
     };
     
     class ForInNode final : public EnumerationNode {
-        JSC_MAKE_PARSER_ARENA_DELETABLE_ALLOCATED(ForInNode);
     public:
         ForInNode(const JSTokenLocation&, ExpressionNode*, ExpressionNode*, StatementNode*, VariableEnvironment&&);
 
@@ -1839,7 +1829,6 @@ namespace JSC {
     };
     
     class ForOfNode final : public EnumerationNode {
-        JSC_MAKE_PARSER_ARENA_DELETABLE_ALLOCATED(ForOfNode);
     public:
         ForOfNode(bool, const JSTokenLocation&, ExpressionNode*, ExpressionNode*, StatementNode*, VariableEnvironment&&);
         bool isForOfNode() const final { return true; }
@@ -1932,7 +1921,6 @@ namespace JSC {
     };
 
     class TryNode final : public StatementNode, public VariableEnvironmentNode {
-        JSC_MAKE_PARSER_ARENA_DELETABLE_ALLOCATED(TryNode);
     public:
         TryNode(const JSTokenLocation&, StatementNode* tryBlock, DestructuringPatternNode* catchPattern, StatementNode* catchBlock, VariableEnvironment&& catchEnvironment, StatementNode* finallyBlock);
 
@@ -2106,7 +2094,6 @@ namespace JSC {
     };
 
     class ImportSpecifierListNode final : public ParserArenaDeletable {
-        JSC_MAKE_PARSER_ARENA_DELETABLE_ALLOCATED(ImportSpecifierListNode);
     public:
         typedef Vector<ImportSpecifierNode*, 3> Specifiers;
 
@@ -2121,7 +2108,6 @@ namespace JSC {
     };
 
     class ImportAttributesListNode final : public ParserArenaDeletable {
-        JSC_MAKE_PARSER_ARENA_DELETABLE_ALLOCATED(ImportAttributesListNode);
     public:
         using Attributes = Vector<std::tuple<const Identifier*, const Identifier*>, 3>;
 
@@ -2221,7 +2207,6 @@ namespace JSC {
     };
 
     class ExportSpecifierListNode final : public ParserArenaDeletable {
-        JSC_MAKE_PARSER_ARENA_DELETABLE_ALLOCATED(ExportSpecifierListNode);
     public:
         typedef Vector<ExportSpecifierNode*, 3> Specifiers;
 
@@ -2252,7 +2237,6 @@ namespace JSC {
     };
 
     class FunctionMetadataNode final : public ParserArenaDeletable, public Node {
-        JSC_MAKE_PARSER_ARENA_DELETABLE_ALLOCATED(FunctionMetadataNode);
     public:
         FunctionMetadataNode(
             ParserArena&, const JSTokenLocation& start, const JSTokenLocation& end, 
@@ -2456,13 +2440,14 @@ namespace JSC {
 
         bool isDefineFieldNode() const final { return true; }
 
-        Identifier m_ident;
+        // Owned by the UnlinkedFunctionExecutable's ClassElementDefinition list, which
+        // outlives the parser arena holding this node. See generateUnlinkedFunctionCodeBlock().
+        const Identifier& m_ident;
         ExpressionNode* m_assign;
         Type m_type;
     };
 
     class ClassExprNode final : public ExpressionNode, public ThrowableExpressionData, public VariableEnvironmentNode {
-        JSC_MAKE_PARSER_ARENA_DELETABLE_ALLOCATED(ClassExprNode);
     public:
         ClassExprNode(const JSTokenLocation&, const Identifier&, const SourceCode& classSource,
             VariableEnvironment&& classHeadEnvironment, VariableEnvironment&& classEnvironment, ExpressionNode* constructorExpresssion,
@@ -2494,7 +2479,6 @@ namespace JSC {
     public:
         using BaseAndPropertyName = std::pair<RefPtr<RegisterID>, RefPtr<RegisterID>>;
 
-        virtual ~DestructuringPatternNode() { }
         virtual void collectBoundIdentifiers(Vector<Identifier>&) const = 0;
         virtual void bindValue(BytecodeGenerator&, RegisterID* source) const = 0;
         virtual void toString(StringBuilder&) const = 0;
@@ -2512,7 +2496,6 @@ namespace JSC {
     };
 
     class ArrayPatternNode final : public DestructuringPatternNode, public ParserArenaDeletable, public ThrowableExpressionData {
-        JSC_MAKE_PARSER_ARENA_DELETABLE_ALLOCATED(ArrayPatternNode);
     public:
         ArrayPatternNode();
         enum class BindingType : uint8_t {
@@ -2540,7 +2523,6 @@ namespace JSC {
     };
     
     class ObjectPatternNode final : public DestructuringPatternNode, public ParserArenaDeletable, public ThrowableExpressionData {
-        JSC_MAKE_PARSER_ARENA_DELETABLE_ALLOCATED(ObjectPatternNode);
     public:
         ObjectPatternNode();
         enum class BindingType : uint8_t {
@@ -2668,7 +2650,6 @@ namespace JSC {
     };
 
     class FunctionParameters final : public ParserArenaDeletable {
-        JSC_MAKE_PARSER_ARENA_DELETABLE_ALLOCATED(FunctionParameters);
     public:
         FunctionParameters();
         ALWAYS_INLINE unsigned size() const { return m_patterns.size(); }
@@ -2767,7 +2748,6 @@ namespace JSC {
     };
 
     class SwitchNode final : public StatementNode, public VariableEnvironmentNode {
-        JSC_MAKE_PARSER_ARENA_DELETABLE_ALLOCATED(SwitchNode);
     public:
         SwitchNode(const JSTokenLocation&, ExpressionNode*, CaseBlockNode*, VariableEnvironment&&, FunctionStack&&);
 
@@ -2797,5 +2777,7 @@ namespace JSC {
         ClauseListNode* head;
         ClauseListNode* tail;
     };
+
+IGNORE_CLANG_WARNINGS_END
 
 } // namespace JSC
