@@ -26,9 +26,9 @@
 #import "config.h"
 #import "PortalPresentationManagerProxy.h"
 
-#if PLATFORM(IOS_FAMILY) && ENABLE(MODEL_PROCESS)
+#if PLATFORM(COCOA) && ENABLE(MODEL_CONTEXT)
 
-#if HAVE(CORE_RE)
+#if PLATFORM(VISION) && HAVE(CORE_RE)
 
 #import "UIKitSPI.h"
 #import "WKPageHostedPortalView.h"
@@ -361,7 +361,7 @@ PortalPresentationManagerProxy::PortalPresentation& PortalPresentationManagerPro
 
 }
 
-#else // !HAVE(CORE_RE)
+#else // !(PLATFORM(VISION) && HAVE(CORE_RE))
 
 namespace WebKit {
 
@@ -427,6 +427,6 @@ void PortalPresentationManagerProxy::updateVolumetricSceneHitSphere(WebCore::Nod
 
 }
 
-#endif // HAVE(CORE_RE)
+#endif // PLATFORM(VISION) && HAVE(CORE_RE)
 
-#endif // PLATFORM(IOS_FAMILY) && ENABLE(MODEL_PROCESS)
+#endif // PLATFORM(COCOA) && ENABLE(MODEL_CONTEXT)

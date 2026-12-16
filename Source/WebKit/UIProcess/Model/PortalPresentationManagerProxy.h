@@ -25,7 +25,7 @@
 
 #pragma once
 
-#if PLATFORM(IOS_FAMILY) && ENABLE(MODEL_PROCESS)
+#if PLATFORM(COCOA) && ENABLE(MODEL_CONTEXT)
 
 #import <WebCore/ModelContext.h>
 #import <WebCore/PlatformLayerIdentifier.h>
@@ -108,4 +108,4 @@ private:
 
 }
 
-#endif // PLATFORM(IOS_FAMILY) && ENABLE(MODEL_PROCESS)
+#endif // PLATFORM(COCOA) && ENABLE(MODEL_CONTEXT)
