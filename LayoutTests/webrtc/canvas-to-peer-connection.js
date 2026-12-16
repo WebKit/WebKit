@@ -78,12 +78,14 @@ async function drawAndValidate(subcase, canvas, video, counter, stepName)
     assertImageSourceContainsCanvasTestPattern(video, counter, stepName, pixelColorTestError);
 }
 
-async function testCanvasToPeerConnection(t, subcase)
+async function testCanvasToPeerConnection(t, subcase, canvas)
 {
-    const canvas = document.createElement("canvas");
+    if (!canvas) {
+        canvas = document.createElement("canvas");
+        debuge.appendChild(canvas);
+    }
     canvas.width = width;
     canvas.height = height;
-    debuge.appendChild(canvas);
     const localStream = canvas.captureStream();
     const remoteStream = await createLocalPeerConnectionStream(localStream);
 

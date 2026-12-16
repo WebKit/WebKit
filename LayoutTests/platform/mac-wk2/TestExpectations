@@ -2815,7 +2815,6 @@ webkit.org/b/335732 [ Debug ] webaudio/audioworklet-exception-handling.html [ Pa
 webkit.org/b/335732 [ Debug ] webaudio/audioworklet-addmodule-document-stop-crash.html [ Pass Crash ]
 webkit.org/b/335732 [ Debug ] webaudio/crashtest/audioworklet-register-processor-after-gc-crash.html [ Pass Crash Timeout ]
 webkit.org/b/335732 [ Debug ] imported/w3c/web-platform-tests/webaudio/the-audio-api/the-audioworklet-interface/audioworkletprocessor-unconnected-outputs.https.window.html [ Pass Crash Failure ]
-webkit.org/b/336268 [ Debug ] webrtc/canvas-to-peer-connection-vp8.html [ Pass Failure ]
 webkit.org/b/336279 [ Debug ] inspector/formatting/source-map-html-5.html [ Timeout ]
 webkit.org/b/336282 [ Debug ] webaudio/audioparam-collected-while-rendering-crash.html [ Timeout ]
 webkit.org/b/336283 [ Debug ] http/wpt/mediarecorder/MediaRecorder-matroska-AV-audio-video-dataavailable.html [ Pass Crash ]

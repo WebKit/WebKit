@@ -11,14 +11,19 @@ canvas { width: 40px; }
 </style>
 </head>
 <body>
-<div id="debuge"></div>
+<div id="debuge">
+<canvas id=canvas></canvas>
+</div>
 <script>
 function testDescription(subcase) {
     return Object.keys(subcase).map((k) => `${k}: ${typeof subcase[k] === "function" ? subcase[k].name : subcase[k]}`).join(",");
 }
 
 const testcase = {draw: withWebGL};
-promise_test(async t => { await testCanvasToPeerConnection(t, testcase); }, testDescription(testcase));
+promise_test(async t => {
+    canvas.getContext('webgl');
+    await testCanvasToPeerConnection(t, testcase, canvas);
+}, testDescription(testcase));
 </script>
 </body>
 </html>
