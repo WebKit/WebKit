@@ -2167,8 +2167,14 @@ AXCoreObject::AccessibilityChildrenVector AccessibilityNodeObject::cells()
 
     // row * columns may not be exactly correct when considering things
     // like rowspan / colspan, but it should be close enough.
+<<<<<<< HEAD
     AXCoreObject::AccessibilityChildrenVector cells(ReserveCapacityTag { }, rareData->rowCount() * rareData->columnCount());
     for (const auto& row : rareData->tableRows())
+=======
+    cells.reserveInitialCapacity(rareData->rowCount() * rareData->columnCount());
+    auto tableRows = rareData->tableRows();
+    for (const auto& row : tableRows)
+>>>>>>> d0be54bd02c0 (Fix randomly flipped macro)
         cells.appendVector(row->unignoredChildren());
     return cells;
 }
