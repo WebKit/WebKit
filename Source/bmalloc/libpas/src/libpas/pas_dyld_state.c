@@ -29,6 +29,8 @@
 
 #include "pas_dyld_state.h"
 
+#include "pas_static_data_prefix.h"
+
 #if PAS_OS(DARWIN)
 #include <mach/mach_init.h>
 #include <mach/task.h>
@@ -40,7 +42,7 @@
 
    FIXME: Stop doing it this way. Dyld should give us the is_libsystem_initialized API
    somehow. */
-typedef struct {
+typedef struct pas_dyld_all_image_infos_64 {
     uint32_t                version;
     uint32_t                infoArrayCount;
     uint64_t                infoArray;
@@ -50,13 +52,11 @@ typedef struct {
     /* There are more things after this, but we don't care. */
 } dyld_all_image_infos_64;
 
-static dyld_all_image_infos_64* all_image_infos;
-
 bool pas_dyld_is_libsystem_initialized(void)
 {
     dyld_all_image_infos_64* infos;
 
-    infos = all_image_infos;
+    infos = pas_common_sealable_static_data_instance.all_image_infos;
 
     if (!infos) {
         task_dyld_info_data_t task_dyld_info;
@@ -77,7 +77,7 @@ bool pas_dyld_is_libsystem_initialized(void)
 
         pas_fence();
 
-        all_image_infos = infos;
+        pas_common_sealable_static_data_instance.all_image_infos = infos;
     }
 
     return infos->libSystemInitialized;

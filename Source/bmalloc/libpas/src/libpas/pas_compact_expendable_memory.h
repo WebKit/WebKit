@@ -52,33 +52,12 @@ struct pas_compact_expendable_memory {
     void* payload;
 };
 
-PAS_API extern pas_compact_expendable_memory pas_compact_expendable_memory_instance;
 
 PAS_API void* pas_compact_expendable_memory_allocate(size_t size,
                                                      size_t alignment,
                                                      const char* name);
 
 PAS_API bool pas_compact_expendable_memory_commit_if_necessary(void* object, size_t size);
-
-static inline void pas_compact_expendable_memory_note_use(void* object, size_t size)
-{
-    pas_expendable_memory_note_use(
-        &pas_compact_expendable_memory_instance.header.header, pas_compact_expendable_memory_instance.payload, object, size);
-}
-
-static PAS_ALWAYS_INLINE bool pas_compact_expendable_memory_touch(
-    void* object, size_t size, pas_expendable_memory_touch_kind kind)
-{
-    switch (kind) {
-    case pas_expendable_memory_touch_to_note_use:
-        pas_compact_expendable_memory_note_use(object, size);
-        return false;
-    case pas_expendable_memory_touch_to_commit_if_necessary:
-        return pas_compact_expendable_memory_commit_if_necessary(object, size);
-    }
-    PAS_ASSERT_NOT_REACHED();
-    return false;
-}
 
 PAS_API bool pas_compact_expendable_memory_scavenge(pas_expendable_memory_scavenge_kind kind);
 

@@ -166,6 +166,7 @@ PAS_HEAP_CONFIG_SPECIALIZATION_DECLARATIONS(marked_block_heap_config);
         .pgm_enabled = false, \
         .delegate_large_user_allocations = false, \
         .large_map_variant = pas_default_large_map_variant, \
+        .chapter = &pas_chapter_static_data_instance, \
     })
 
 PAS_API extern const pas_heap_config marked_block_heap_config;

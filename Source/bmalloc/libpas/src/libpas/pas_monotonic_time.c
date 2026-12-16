@@ -27,6 +27,8 @@
 
 #include "pas_monotonic_time.h"
 
+#include "pas_static_data_prefix.h"
+
 #if PAS_OS(WINDOWS)
 #include <windows.h>
 #endif
@@ -36,26 +38,33 @@
 #endif
 
 #if PAS_OS(DARWIN)
-pas_monotonic_time_data pas_monotonic_time_data_instance = {
+
+/* This file is built even when libpas is not, and then there is no static data to put this in. */
+#if LIBPAS_ENABLED
+#define PAS_MONOTONIC_TIME_DATA (pas_common_sealable_static_data_instance.monotonic_time)
+#else
+static pas_monotonic_time_data pas_monotonic_time_data_instance = {
     .timebase_info = { 0, 0 },
     .timebase_info_ptr = NULL,
 };
+#define PAS_MONOTONIC_TIME_DATA pas_monotonic_time_data_instance
+#endif
 
 static PAS_NEVER_INLINE mach_timebase_info_data_t* get_timebase_info_slow(void)
 {
     kern_return_t kern_return;
-    kern_return = mach_timebase_info(&pas_monotonic_time_data_instance.timebase_info);
+    kern_return = mach_timebase_info(&PAS_MONOTONIC_TIME_DATA.timebase_info);
     PAS_ASSERT(kern_return == KERN_SUCCESS);
     pas_fence();
-    pas_monotonic_time_data_instance.timebase_info_ptr = &pas_monotonic_time_data_instance.timebase_info;
-    return &pas_monotonic_time_data_instance.timebase_info;
+    PAS_MONOTONIC_TIME_DATA.timebase_info_ptr = &PAS_MONOTONIC_TIME_DATA.timebase_info;
+    return &PAS_MONOTONIC_TIME_DATA.timebase_info;
 }
 
 static mach_timebase_info_data_t* get_timebase_info(void)
 {
     mach_timebase_info_data_t* result;
 
-    result = pas_monotonic_time_data_instance.timebase_info_ptr;
+    result = PAS_MONOTONIC_TIME_DATA.timebase_info_ptr;
     if (PAS_LIKELY(result))
         return result;
 

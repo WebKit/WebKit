@@ -32,6 +32,7 @@
 #include "pas_malloc_stack_logging.h"
 #include "pas_primitive_heap_ref.h"
 #include "pas_probabilistic_guard_malloc_allocator.h"
+#include "pas_segregated_size_directory_select_allocator.h"
 #include "pas_stats.h"
 #include "pas_system_heap.h"
 #include "pas_utils.h"

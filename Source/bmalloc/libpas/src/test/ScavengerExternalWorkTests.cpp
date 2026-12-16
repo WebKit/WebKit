@@ -24,6 +24,7 @@
  */
 
 #include "TestHarness.h"
+#include "pas_static_data_prefix.h"
 
 #include "pas_lock.h"
 #include "pas_scavenger.h"
@@ -51,8 +52,8 @@ inline void testForeignWorkCallbackInstallReleasesLockOnSaturation()
 
     // Probe with try_lock rather than calling try_install_foreign_work_callback again,
     // which would hang forever if the failing install leaked foreign_work.lock.
-    CHECK(pas_lock_try_lock(&pas_scavenger_instance.thread_data->foreign_work.lock));
-    pas_lock_unlock(&pas_scavenger_instance.thread_data->foreign_work.lock);
+    CHECK(pas_lock_try_lock(&PAS_CONGREGATION_CORE_PTR->scavenger.thread_data->foreign_work.lock));
+    pas_lock_unlock(&PAS_CONGREGATION_CORE_PTR->scavenger.thread_data->foreign_work.lock);
 }
 
 inline void testCallbacksAreCalledWhenExpected(int scavenger_on_ms, int scavenger_off_ms)
@@ -84,8 +85,8 @@ void addScavengerExternalWorkTests()
         TestScope frequentScavenging(
             "frequent-scavenging",
             [] () {
-                pas_scavenger_instance.period_in_milliseconds = 1.;
-                pas_scavenger_instance.max_epoch_delta = 0;
+                PAS_CONGREGATION_CORE_PTR->scavenger.period_in_milliseconds = 1.;
+                PAS_CONGREGATION_CORE_PTR->scavenger.max_epoch_delta = 0;
             });
         ADD_TEST(testCallbacksAreCalledWhenExpected(50, 50));
     }

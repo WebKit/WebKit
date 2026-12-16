@@ -51,45 +51,6 @@ PAS_API pas_baseline_allocator*
 pas_segregated_size_directory_select_allocator_slow(
     pas_segregated_size_directory* directory);
 
-static PAS_ALWAYS_INLINE pas_baseline_allocator_result
-pas_segregated_size_directory_select_allocator(
-    pas_segregated_size_directory* directory,
-    size_t size,
-    pas_size_lookup_mode size_lookup_mode,
-    const pas_heap_config* config,
-    unsigned* cached_index)
-{
-    if (pas_segregated_size_directory_has_tlc_allocator(directory)
-        && (pas_thread_local_cache_try_get() || pas_thread_local_cache_can_set())) {
-        return pas_segregated_size_directory_get_allocator_from_tlc(
-            directory, size, size_lookup_mode, config, cached_index);
-    }
-
-    for (;;) {
-        unsigned index;
-        pas_baseline_allocator* allocator;
-
-        index = pas_segregated_size_directory_baseline_allocator_index(directory);
-        if (index >= PAS_NUM_BASELINE_ALLOCATORS)
-            allocator = pas_segregated_size_directory_select_allocator_slow(directory);
-        else {
-            allocator = pas_baseline_allocator_table_instance.table + index;
-            
-            pas_lock_lock(&allocator->lock);
-            
-            if (pas_segregated_size_directory_baseline_allocator_index(directory) != index) {
-                pas_lock_unlock(&allocator->lock);
-                continue;
-            }
-        }
-
-        PAS_ASSERT(pas_segregated_view_get_size_directory(allocator->u.allocator.view) == directory);
-
-        return pas_baseline_allocator_result_create_success(
-            &allocator->u.allocator, &allocator->lock);
-    }
-}
-
 static PAS_ALWAYS_INLINE size_t
 pas_segregated_size_directory_local_allocator_size_for_null_config(void)
 {

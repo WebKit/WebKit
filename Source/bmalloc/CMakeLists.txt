@@ -194,6 +194,7 @@ set(bmalloc_C_SOURCES
     libpas/src/libpas/pas_simple_free_heap_helpers.c
     libpas/src/libpas/pas_simple_large_free_heap.c
     libpas/src/libpas/pas_simple_type.c
+    libpas/src/libpas/pas_static_data.c
     libpas/src/libpas/pas_stats.c
     libpas/src/libpas/pas_status_reporter.c
     libpas/src/libpas/pas_stream.c
@@ -333,6 +334,7 @@ set(bmalloc_PUBLIC_HEADERS
     libpas/src/libpas/pas_compact_bootstrap_free_heap.h
     libpas/src/libpas/pas_compact_cartesian_tree_node_ptr.h
     libpas/src/libpas/pas_compact_expendable_memory.h
+    libpas/src/libpas/pas_compact_expendable_memory_inlines.h
     libpas/src/libpas/pas_compact_heap_ptr.h
     libpas/src/libpas/pas_compact_heap_reservation.h
     libpas/src/libpas/pas_compact_ptr.h
@@ -474,6 +476,7 @@ set(bmalloc_PUBLIC_HEADERS
     libpas/src/libpas/pas_page_header_table.h
     libpas/src/libpas/pas_page_kind.h
     libpas/src/libpas/pas_page_malloc.h
+    libpas/src/libpas/pas_page_malloc_prefix.h
     libpas/src/libpas/pas_page_sharing_mode.h
     libpas/src/libpas/pas_page_sharing_participant.h
     libpas/src/libpas/pas_page_sharing_participant_kind.h
@@ -485,6 +488,7 @@ set(bmalloc_PUBLIC_HEADERS
     libpas/src/libpas/pas_physical_memory_transaction.h
     libpas/src/libpas/pas_platform.h
     libpas/src/libpas/pas_prefault_supply.h
+    libpas/src/libpas/pas_prefault_supply_inlines.h
     libpas/src/libpas/pas_primitive_heap_ref.h
     libpas/src/libpas/pas_probabilistic_guard_malloc_allocator.h
     libpas/src/libpas/pas_process.h
@@ -533,6 +537,7 @@ set(bmalloc_PUBLIC_HEADERS
     libpas/src/libpas/pas_segregated_size_directory_creation_mode.h
     libpas/src/libpas/pas_segregated_size_directory.h
     libpas/src/libpas/pas_segregated_size_directory_inlines.h
+    libpas/src/libpas/pas_segregated_size_directory_select_allocator.h
     libpas/src/libpas/pas_segregated_view_allocator_inlines.h
     libpas/src/libpas/pas_segregated_view.h
     libpas/src/libpas/pas_segregated_view_kind.h
@@ -543,6 +548,8 @@ set(bmalloc_PUBLIC_HEADERS
     libpas/src/libpas/pas_simple_type.h
     libpas/src/libpas/pas_size_lookup_mode.h
     libpas/src/libpas/pas_small_large_map_entry.h
+    libpas/src/libpas/pas_static_data.h
+    libpas/src/libpas/pas_static_data_prefix.h
     libpas/src/libpas/pas_stats.h
     libpas/src/libpas/pas_status_reporter.h
     libpas/src/libpas/pas_stream.h
@@ -556,6 +563,7 @@ set(bmalloc_PUBLIC_HEADERS
     libpas/src/libpas/pas_thread_local_cache_layout_node_kind.h
     libpas/src/libpas/pas_thread_local_cache_node.h
     libpas/src/libpas/pas_tiny_large_map_entry.h
+    libpas/src/libpas/pas_tiny_large_map_entry_inlines.h
     libpas/src/libpas/pas_tree_direction.h
     libpas/src/libpas/pas_tri_state.h
     libpas/src/libpas/pas_try_allocate_array.h

@@ -66,7 +66,6 @@ struct pas_large_map {
     pas_tiny_large_map_second_level_hashtable_in_flux_stash tiny_large_map_second_level_hashtable_in_flux_stash;
 };
 
-PAS_API extern pas_large_map pas_large_maps[PAS_NUM_LARGE_MAP_VARIANTS];
 
 PAS_API pas_large_map_entry pas_large_map_find(uintptr_t begin);
 

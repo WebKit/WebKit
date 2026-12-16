@@ -47,13 +47,12 @@ struct pas_compact_heap_reservation {
 #endif
 };
 
-PAS_API extern pas_compact_heap_reservation pas_compact_heap_reservation_instance;
 
 /* The reservation is allocated from two fronts. Allocations that are at least
    PAS_OVERALIGNED_COMPACT_PTR_ALIGN-aligned come from the top, growing down; everything else comes
    from the bottom, growing up (tracked by bump). This keeps the bottom front within reach of
    PAS_DEFINE_COMPACT_PTR, while PAS_DEFINE_OVERALIGNED_COMPACT_PTR can reach either front. Both
-   bumps (bump and top_bump in pas_compact_heap_reservation_instance) are offsets from base. */
+   bumps (bump and top_bump in the congregation core's compact_heap_reservation) are offsets from base. */
 static inline bool pas_compact_heap_reservation_is_overaligned(size_t alignment)
 {
     return alignment >= PAS_OVERALIGNED_COMPACT_PTR_ALIGN;

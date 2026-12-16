@@ -39,6 +39,7 @@
 #include "pas_scavenger.h"
 #include "pas_segregated_heap.h"
 #include "pas_segregated_view.h"
+#include "pas_static_data.h"
 #include <set>
 #include <thread>
 #include <vector>
@@ -179,7 +180,7 @@ void testTwoBaselinesEvictions(size_t size1, size_t size2, size_t count,
         }
     }
 
-    CHECK_EQUAL(pas_baseline_allocator_table_instance.num_evictions, numEvictions);
+    CHECK_EQUAL(pas_congregation_static_data_instance.baseline_allocator_table.num_evictions, numEvictions);
 
     scavenge();
 

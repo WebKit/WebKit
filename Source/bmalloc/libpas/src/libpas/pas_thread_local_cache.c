@@ -39,6 +39,7 @@
 #include "pas_scavenger.h"
 #include "pas_segregated_deallocation_mode.h"
 #include "pas_segregated_page_inlines.h"
+#include "pas_static_data.h"
 #include "pas_system_heap.h"
 #include "pas_thread_local_cache_layout.h"
 #include "pas_thread_local_cache_node.h"
@@ -68,8 +69,6 @@ __declspec(thread) void* pas_thread_local_cache_pointer = NULL;
 __thread void* pas_thread_local_cache_pointer = NULL;
 #endif
 #endif
-
-pas_fast_tls pas_thread_local_cache_fast_tls = PAS_FAST_TLS_INITIALIZER;
 
 size_t pas_thread_local_cache_size_for_allocator_index_capacity(unsigned allocator_index_capacity)
 {
@@ -295,7 +294,7 @@ pas_thread_local_cache* pas_thread_local_cache_create(void)
     unsigned allocator_index_upper_bound;
     pas_thread_local_cache_layout_node layout_node;
 
-    allocator_index_upper_bound = pas_thread_local_cache_layout_data_instance.next_allocator_index;
+    allocator_index_upper_bound = pas_congregation_static_data_instance.thread_local_cache_layout.next_allocator_index;
     
     thread_local_cache = allocate_cache(allocator_index_upper_bound);
     
@@ -351,7 +350,7 @@ pas_thread_local_cache* pas_thread_local_cache_get_slow(const pas_heap_config* c
     pas_heap_lock_lock_conditionally(heap_lock_hold_mode);
 
     PAS_FAST_TLS_CONSTRUCT_IF_NECESSARY(
-        PAS_THREAD_LOCAL_KEY, &pas_thread_local_cache_fast_tls, destructor);
+        PAS_THREAD_LOCAL_KEY, &pas_common_sealable_static_data_instance.thread_local_cache_fast_tls, destructor);
 
     /* This is allowed to set up a particular TLC layout that every TLC has to obey. So, it has to
        happen before any TLCs are allocated. */
@@ -392,9 +391,9 @@ pas_local_allocator_result pas_thread_local_cache_get_local_allocator_slow(
     scavenger_lock = &thread_local_cache->node->scavenger_lock;
     pas_lock_lock(scavenger_lock);
 
-    PAS_ASSERT(desired_allocator_index < pas_thread_local_cache_layout_data_instance.next_allocator_index);
+    PAS_ASSERT(desired_allocator_index < pas_congregation_static_data_instance.thread_local_cache_layout.next_allocator_index);
 
-    desired_index_upper_bound = pas_thread_local_cache_layout_data_instance.next_allocator_index;
+    desired_index_upper_bound = pas_congregation_static_data_instance.thread_local_cache_layout.next_allocator_index;
     if (desired_index_upper_bound <= thread_local_cache->allocator_index_capacity)
         new_thread_local_cache = thread_local_cache;
     else {
@@ -1033,11 +1032,11 @@ static void stop_allocator(pas_thread_local_cache* cache,
         }
 
         should_stop_count = scavenger_data->should_stop_count;
-        if (should_stop_count < pas_local_allocator_should_stop_count_for_suspend) {
+        if (should_stop_count < pas_congregation_static_data_instance.local_allocator_should_stop_count_for_suspend) {
             scavenger_data->should_stop_count = ++should_stop_count;
                         
             PAS_ASSERT(should_stop_count
-                       <= pas_local_allocator_should_stop_count_for_suspend);
+                       <= pas_congregation_static_data_instance.local_allocator_should_stop_count_for_suspend);
                         
             pas_bitvector_set(cache->should_stop_bitvector, allocator_index, true);
             cache->should_stop_some = true;
@@ -1051,7 +1050,7 @@ static void stop_allocator(pas_thread_local_cache* cache,
         }
                     
         PAS_ASSERT(should_stop_count
-                   == pas_local_allocator_should_stop_count_for_suspend);
+                   == pas_congregation_static_data_instance.local_allocator_should_stop_count_for_suspend);
     } else {
         if (verbose)
             pas_log("Doing actual stop.\n");
@@ -1127,7 +1126,7 @@ bool pas_thread_local_cache_for_all(pas_allocator_scavenge_action allocator_acti
          C) you hold the heap lock and you have checked that the is_in_use bit is not set. */
     pas_heap_lock_lock();
     
-    for (node = pas_thread_local_cache_node_first; node; node = node->next) {
+    for (node = pas_congregation_static_data_instance.thread_local_cache_node_first; node; node = node->next) {
         pas_thread_local_cache* cache;
         
         cache = node->cache;
@@ -1172,7 +1171,7 @@ bool pas_thread_local_cache_for_all(pas_allocator_scavenge_action allocator_acti
 
             begin_segment = NULL;
             begin_node_index = 0;
-            segment = pas_thread_local_cache_layout_data_instance.first_segment;
+            segment = pas_congregation_static_data_instance.thread_local_cache_layout.first_segment;
             node_index = 0;
             for (PAS_THREAD_LOCAL_CACHE_LAYOUT_EACH_ALLOCATOR_WITH_SEGMENT_AND_INDEX(layout_node, segment, node_index)) {
                 pas_allocator_index allocator_index;

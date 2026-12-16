@@ -202,21 +202,8 @@ struct pas_prefault_supply {
     pas_prefault_supply_active_fault_in_count num_active_fault_ins;
 };
 
-PAS_API extern pas_prefault_supply pas_prefault_supply_instance;
 
 PAS_API void pas_prefault_supply_cancel_fault_in_slow(void* allocation);
-
-/* Withdraws the fault-in of allocation. Once this returns, the thread is not touching the
-   allocation and never will. Takes no lock unless the thread is faulting in a chunk of it, and then
-   waits for that chunk. The thread takes no other lock while finishing a chunk, so this may be called
-   with the heap lock held, at the cost of holding it through the wait. */
-static inline void pas_prefault_supply_cancel_fault_in(void* allocation)
-{
-    /* Pairs with the release decrement the thread makes once a chunk is done, so that seeing
-       nothing active also means seeing the thread's last chunk as finished. */
-    if (__atomic_load_n(&pas_prefault_supply_instance.num_active_fault_ins.value, __ATOMIC_ACQUIRE))
-        pas_prefault_supply_cancel_fault_in_slow(allocation);
-}
 
 /* Queues a fault-in of [base, base + size), which need not be a heap allocation. The caller cancels
    it with pas_prefault_supply_cancel_fault_in before unmapping the memory. */

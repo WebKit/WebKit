@@ -32,6 +32,7 @@
 bool pas_heap_config_activate(const pas_heap_config* config)
 {
     pas_heap_lock_assert_held();
+    PAS_ASSERT(config->chapter);
     
     if (!pas_heap_config_kind_set_active(config->kind))
         return false;

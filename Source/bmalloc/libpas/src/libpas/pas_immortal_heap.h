@@ -45,7 +45,6 @@ struct pas_immortal_heap {
     size_t allocation_granule;
 };
 
-PAS_API extern pas_immortal_heap pas_immortal_heap_instance;
 
 PAS_API void* pas_immortal_heap_allocate_with_manual_alignment(size_t size,
                                                                size_t alignment,

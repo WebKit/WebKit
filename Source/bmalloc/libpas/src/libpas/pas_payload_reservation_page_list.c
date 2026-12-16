@@ -29,11 +29,11 @@
 
 #include "pas_payload_reservation_page_list.h"
 
-pas_enumerable_range_list pas_payload_reservation_page_list;
+#include "pas_static_data.h"
 
 void pas_payload_reservation_page_list_append(pas_range range)
 {
-    pas_enumerable_range_list_append(&pas_payload_reservation_page_list, range);
+    pas_enumerable_range_list_append(&pas_chapter_static_data_instance.payload_reservation_page_list, range);
 }
 
 #endif /* LIBPAS_ENABLED */

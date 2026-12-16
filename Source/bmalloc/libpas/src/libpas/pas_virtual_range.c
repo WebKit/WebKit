@@ -29,6 +29,4 @@
 
 #include "pas_virtual_range.h"
 
-pas_lock pas_virtual_range_common_lock = PAS_LOCK_INITIALIZER;
-
 #endif /* LIBPAS_ENABLED */

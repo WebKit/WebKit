@@ -41,6 +41,7 @@
 #include "pas_probabilistic_guard_malloc_allocator.h"
 #include "pas_report_crash_pgm_report.h"
 #include "pas_scavenger.h"
+#include "pas_static_data.h"
 #include "pas_thread_local_cache_layout.h"
 #include "pas_thread_local_cache_node.h"
 
@@ -87,18 +88,18 @@ void pas_root_construct(pas_root* root)
     pas_heap_config_kind config_kind;
 
     root->magic = PAS_ROOT_MAGIC;
-    root->compact_heap_reservation_base = &pas_compact_heap_reservation_instance.base;
-    root->compact_heap_reservation_size = &pas_compact_heap_reservation_instance.size;
-    root->compact_heap_reservation_guard_size = &pas_compact_heap_reservation_instance.guard_size;
-    root->compact_heap_reservation_available_size = &pas_compact_heap_reservation_instance.available_size;
-    root->compact_heap_reservation_bump = &pas_compact_heap_reservation_instance.bump;
-    root->enumerable_page_malloc_page_list = &pas_enumerable_page_malloc_page_list;
+    root->compact_heap_reservation_base = &PAS_CONGREGATION_CORE_PTR->compact_heap_reservation.base;
+    root->compact_heap_reservation_size = &PAS_CONGREGATION_CORE_PTR->compact_heap_reservation.size;
+    root->compact_heap_reservation_guard_size = &PAS_CONGREGATION_CORE_PTR->compact_heap_reservation.guard_size;
+    root->compact_heap_reservation_available_size = &PAS_CONGREGATION_CORE_PTR->compact_heap_reservation.available_size;
+    root->compact_heap_reservation_bump = &PAS_CONGREGATION_CORE_PTR->compact_heap_reservation.bump;
+    root->enumerable_page_malloc_page_list = &pas_congregation_static_data_instance.enumerable_page_malloc_page_list;
     root->large_heap_physical_page_sharing_cache_page_list =
-        &pas_large_heap_physical_page_sharing_cache_page_list;
-    root->payload_reservation_page_list = &pas_payload_reservation_page_list;
-    root->thread_local_cache_node_first = &pas_thread_local_cache_node_first;
-    root->thread_local_cache_layout_first_segment = &pas_thread_local_cache_layout_data_instance.first_segment;
-    root->all_heaps_first_heap = &pas_all_heaps_instance.first_heap;
+        &pas_congregation_static_data_instance.large_heap_physical_page_sharing_cache_page_list;
+    root->payload_reservation_page_list = &pas_chapter_static_data_instance.payload_reservation_page_list;
+    root->thread_local_cache_node_first = &pas_congregation_static_data_instance.thread_local_cache_node_first;
+    root->thread_local_cache_layout_first_segment = &pas_congregation_static_data_instance.thread_local_cache_layout.first_segment;
+    root->all_heaps_first_heap = &PAS_CONGREGATION_CORE_PTR->all_heaps.first_heap;
     
     root->num_static_heaps = 0;
     pas_all_heaps_for_each_static_heap(count_static_heaps_callback, &root->num_static_heaps);
@@ -116,11 +117,11 @@ void pas_root_construct(pas_root* root)
     for (index = root->num_static_heaps; index--;)
         PAS_ASSERT(root->static_heaps[index]);
 
-    root->large_maps = pas_large_maps;
+    root->large_maps = pas_chapter_static_data_instance.large_maps;
     root->num_large_map_variants = PAS_NUM_LARGE_MAP_VARIANTS;
 
     root->probabilistic_guard_malloc_has_been_used = &pas_probabilistic_guard_malloc_data_instance.has_been_used;
-    root->compact_heap_reservation_top_bump = &pas_compact_heap_reservation_instance.top_bump;
+    root->compact_heap_reservation_top_bump = &PAS_CONGREGATION_CORE_PTR->compact_heap_reservation.top_bump;
 
     root->pas_pgm_hash_map_instance = &pas_probabilistic_guard_malloc_data_instance.hash_map;
     root->pas_pgm_hash_map_instance_in_flux_stash = &pas_probabilistic_guard_malloc_data_instance.hash_map_in_flux_stash;
@@ -133,12 +134,12 @@ void pas_root_construct(pas_root* root)
         root->heap_configs[config_kind] = pas_heap_config_kind_get_config(config_kind);
     root->num_heap_configs = pas_heap_config_kind_num_kinds;
 
-    root->large_sharing_tree = &pas_large_sharing_pool_instance.tree;
-    root->large_sharing_tree_jettisoned_nodes = &pas_large_sharing_pool_instance.tree_jettisoned_nodes;
+    root->large_sharing_tree = &pas_congregation_static_data_instance.large_sharing_pool.tree;
+    root->large_sharing_tree_jettisoned_nodes = &pas_congregation_static_data_instance.large_sharing_pool.tree_jettisoned_nodes;
 
     root->page_malloc_alignment = pas_page_malloc_alignment();
 
-    root->baseline_allocator_table = &pas_baseline_allocator_table_instance.table;
+    root->baseline_allocator_table = &pas_congregation_static_data_instance.baseline_allocator_table.table;
     root->num_baseline_allocators = PAS_NUM_BASELINE_ALLOCATORS;
 #ifdef __APPLE__
     root->pas_crash_report_version = pas_crash_report_version;
@@ -357,8 +358,6 @@ static size_t malloc_introspect_size(malloc_zone_t* zone, const void* ptr)
     return 0;
 }
 
-pas_root* pas_root_for_libmalloc_enumeration;
-
 pas_root* pas_root_ensure_for_libmalloc_enumeration(void)
 {
     malloc_zone_t* zone;
@@ -366,8 +365,8 @@ pas_root* pas_root_ensure_for_libmalloc_enumeration(void)
 
     pas_heap_lock_assert_held();
 
-    if (pas_root_for_libmalloc_enumeration)
-        return pas_root_for_libmalloc_enumeration;
+    if (pas_common_sealable_static_data_instance.root_for_libmalloc_enumeration)
+        return pas_common_sealable_static_data_instance.root_for_libmalloc_enumeration;
 
     zone = (malloc_zone_t*)pas_immortal_heap_allocate(
         sizeof(malloc_zone_t) + sizeof(pas_root),
@@ -387,7 +386,7 @@ pas_root* pas_root_ensure_for_libmalloc_enumeration(void)
     
     malloc_zone_register(zone);
 
-    pas_root_for_libmalloc_enumeration = root;
+    pas_common_sealable_static_data_instance.root_for_libmalloc_enumeration = root;
 
     return root;
 }

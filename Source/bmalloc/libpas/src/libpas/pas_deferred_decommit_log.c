@@ -33,6 +33,7 @@
 #include "pas_log.h"
 #include "pas_page_malloc.h"
 #include "pas_physical_memory_transaction.h"
+#include "pas_static_data.h"
 #include <stdio.h>
 
 static const bool verbose = false;
@@ -102,7 +103,7 @@ bool pas_deferred_decommit_log_lock_for_adding(pas_deferred_decommit_log* log,
     if (verbose)
         pas_log("Adding range with lock %p to %p\n", lock_ptr, log);
     
-    if (lock_ptr == &pas_virtual_range_common_lock
+    if (lock_ptr == &pas_congregation_static_data_instance.virtual_range_common_lock
         && log->common_lock_hold_count)
         log->common_lock_hold_count++;
     else {
@@ -120,7 +121,7 @@ bool pas_deferred_decommit_log_lock_for_adding(pas_deferred_decommit_log* log,
             }
         }
         
-        if (lock_ptr == &pas_virtual_range_common_lock)
+        if (lock_ptr == &pas_congregation_static_data_instance.virtual_range_common_lock)
             log->common_lock_hold_count++;
     }
 
@@ -186,7 +187,7 @@ void pas_deferred_decommit_log_unlock_after_aborted_add(pas_deferred_decommit_lo
     /* We could support using this with the common lock - but it so happens that nobody would need
        that functionality right now. So we save ourselves the trouble and just assert it won't
        happen. */
-    PAS_ASSERT(lock_ptr != &pas_virtual_range_common_lock);
+    PAS_ASSERT(lock_ptr != &pas_congregation_static_data_instance.virtual_range_common_lock);
 
     pas_lock_unlock(lock_ptr);
 }
@@ -261,7 +262,7 @@ static void decommit_all(pas_deferred_decommit_log* log,
         if (verbose)
             pas_log("Unlocking range with lock %p to %p\n", lock_ptr, log);
         
-        if (lock_ptr == &pas_virtual_range_common_lock) {
+        if (lock_ptr == &pas_congregation_static_data_instance.virtual_range_common_lock) {
             PAS_ASSERT(log->common_lock_hold_count);
             if (--log->common_lock_hold_count)
                 continue;

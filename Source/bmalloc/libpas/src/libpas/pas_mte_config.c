@@ -45,6 +45,7 @@
 #include "pas_mte.h"
 #include "pas_scavenger.h"
 #include "pas_segregated_heap.h"
+#include "pas_static_data_prefix.h"
 #include "pas_system_heap.h"
 #include "pas_utility_heap_config.h"
 #include "pas_utils.h"
@@ -368,7 +369,7 @@ static void pas_report_config(void)
         "\n\tMTE (Enabled/Lockdown/Hardened/ATE/RoS/ZTA): (%u, %u, %u, %u, %u, %u)",
         progname, pid, (int)threadno,
         (size_t)PAS_DEALLOCATION_LOG_SIZE, (size_t)PAS_DEALLOCATION_LOG_MAX_BYTES,
-        pas_scavenger_instance.period_in_milliseconds, pas_scavenger_instance.deep_sleep_timeout_in_milliseconds, pas_scavenger_instance.max_epoch_delta,
+        PAS_CONGREGATION_CORE_PTR->scavenger.period_in_milliseconds, PAS_CONGREGATION_CORE_PTR->scavenger.deep_sleep_timeout_in_milliseconds, PAS_CONGREGATION_CORE_PTR->scavenger.max_epoch_delta,
         pas_mte_is_mte_enabled_unchecked(), config->is_lockdown_mode, config->is_hardened,
         config->mode_bits.adjacent_tag_exclusion, config->mode_bits.retag_on_scavenge, config->mode_bits.zero_tag_all);
 

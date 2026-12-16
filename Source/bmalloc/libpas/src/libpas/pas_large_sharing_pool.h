@@ -163,7 +163,6 @@ struct pas_large_sharing_pool {
     pas_large_sharing_pool_epoch_update_mode epoch_update_mode_setting;
 };
 
-PAS_API extern pas_large_sharing_pool pas_large_sharing_pool_instance;
 
 /* Registers the range as free in the tracker and bumps the epoch. The range MUST be
    page-aligned at both ends - the splat needs to carve it into whole-page nodes, and the

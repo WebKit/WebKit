@@ -90,8 +90,12 @@ PAS_BEGIN_EXTERN_C;
     \
     PAS_UNUSED static inline void name##_construct(name* min_heap) \
     { \
-        *min_heap = PAS_MIN_HEAP_INITIALIZER(name); \
+        /* Not PAS_MIN_HEAP_INITIALIZER: this is also compiled as C++, which warns about the */ \
+        /* designated initializer's missing inline_array. */ \
+        min_heap->size = 0; \
         pas_zero_memory(min_heap->inline_array, sizeof(type) * (inline_capacity)); \
+        min_heap->outline_array = NULL; \
+        min_heap->outline_capacity = 0; \
     } \
     \
     PAS_UNUSED static inline void name##_destruct( \

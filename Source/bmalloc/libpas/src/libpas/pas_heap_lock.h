@@ -27,12 +27,17 @@
 #define PAS_HEAP_LOCK_H
 
 #include "pas_lock.h"
+#include "pas_static_data_prefix.h"
+
+#if LIBPAS_ENABLED
 
 PAS_BEGIN_EXTERN_C;
 
-PAS_DECLARE_LOCK(pas_heap);
+PAS_DECLARE_LOCK_FUNCTIONS(pas_heap_lock, PAS_CONGREGATION_CORE_PTR->heap_lock);
 
 PAS_END_EXTERN_C;
+
+#endif /* LIBPAS_ENABLED */
 
 #endif /* PAS_HEAP_LOCK_H */
 

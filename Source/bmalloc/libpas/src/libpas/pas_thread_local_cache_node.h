@@ -55,8 +55,6 @@ struct pas_thread_local_cache_node {
     pas_thread_local_cache* cache;
 };
 
-PAS_API extern pas_thread_local_cache_node* pas_thread_local_cache_node_first_free;
-PAS_API extern pas_thread_local_cache_node* pas_thread_local_cache_node_first;
 
 /* These functions assume that the heap lock is held. */
 PAS_API pas_thread_local_cache_node* pas_thread_local_cache_node_allocate(void);

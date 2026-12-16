@@ -143,7 +143,8 @@ static inline void pas_utility_heap_destroy_page_header(
         .memory_flavor = pas_memory_flavor_plain, \
         .root_data = NULL, \
         .prepare_to_enumerate = NULL, \
-        PAS_HEAP_CONFIG_SPECIALIZATIONS(pas_utility_heap_config) \
+        PAS_HEAP_CONFIG_SPECIALIZATIONS(pas_utility_heap_config), \
+        .chapter = &pas_chapter_static_data_instance \
     })
 
 PAS_API extern const pas_heap_config pas_utility_heap_config;

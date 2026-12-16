@@ -35,6 +35,7 @@
 #include "pas_page_malloc.h"
 #include "pas_page_sharing_pool.h"
 #include "pas_simple_large_free_heap.h"
+#include "pas_static_data.h"
 #include "pas_zero_mode.h"
 #include <set>
 #include <vector>
@@ -470,8 +471,8 @@ void testGiveBackGuardOnAllocationFailure(bool talksToLargeSharingPool)
     size_t numAllocatedObjectBytesPeak = 0;
 
     pas_large_utility_free_heap_talks_to_large_sharing_pool = talksToLargeSharingPool;
-    pas_physical_page_sharing_pool_instance.balancing_enabled = true;
-    pas_physical_page_sharing_pool_instance.balance = 0;
+    pas_congregation_static_data_instance.physical_page_sharing_pool.balancing_enabled = true;
+    pas_congregation_static_data_instance.physical_page_sharing_pool.balance = 0;
 
     pas_heap_lock_lock();
     void* result = pas_large_free_heap_helpers_try_allocate_with_alignment(
@@ -486,7 +487,7 @@ void testGiveBackGuardOnAllocationFailure(bool talksToLargeSharingPool)
     // and give_back adds it back. When it is false, take_later is skipped, so
     // give_back must be skipped too -- otherwise the balance drifts upward by
     // aligned_size on every failed allocation.
-    CHECK_EQUAL(pas_physical_page_sharing_pool_instance.balance, static_cast<intptr_t>(0));
+    CHECK_EQUAL(pas_congregation_static_data_instance.physical_page_sharing_pool.balance, static_cast<intptr_t>(0));
 }
 
 void testMergeZeroModeOnCoalesce(pas_zero_mode leftMode, pas_zero_mode rightMode,

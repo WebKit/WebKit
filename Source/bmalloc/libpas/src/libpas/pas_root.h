@@ -130,7 +130,6 @@ PAS_API kern_return_t pas_root_enumerate_for_libmalloc_with_root_after_zone(
     memory_reader_t reader,
     vm_range_recorder_t recorder);
 
-PAS_API extern pas_root* pas_root_for_libmalloc_enumeration;
 
 /* This creates the root used for libmalloc enumeration, if there wasn't one already. Clients of
    libpas can choose not to call this, for example because they want to set up enumeration manually. */

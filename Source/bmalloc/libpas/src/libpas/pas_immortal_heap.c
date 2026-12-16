@@ -32,16 +32,7 @@
 #include "pas_allocation_callbacks.h"
 #include "pas_compact_heap_reservation.h"
 #include "pas_heap_lock.h"
-
-pas_immortal_heap pas_immortal_heap_instance = {
-    .current = 0,
-    .end = 0,
-    .overaligned_current = 0,
-    .overaligned_end = 0,
-    .allocated_external = 0,
-    .allocated_internal = 0,
-    .allocation_granule = 65536,
-};
+#include "pas_static_data.h"
 
 static bool bump_is_ok(uintptr_t bump,
                        size_t size,
@@ -70,11 +61,11 @@ void* pas_immortal_heap_allocate_with_manual_alignment(size_t size,
     /* Overaligned allocations have to come from the top front of the compact heap reservation and
        everything else has to come from the bottom front, so we have a chunk for each. */
     if (pas_compact_heap_reservation_is_overaligned(alignment)) {
-        current = &pas_immortal_heap_instance.overaligned_current;
-        end = &pas_immortal_heap_instance.overaligned_end;
+        current = &pas_chapter_static_data_instance.immortal_heap.overaligned_current;
+        end = &pas_chapter_static_data_instance.immortal_heap.overaligned_end;
     } else {
-        current = &pas_immortal_heap_instance.current;
-        end = &pas_immortal_heap_instance.end;
+        current = &pas_chapter_static_data_instance.immortal_heap.current;
+        end = &pas_chapter_static_data_instance.immortal_heap.end;
     }
     
     aligned_bump = pas_round_up_to_power_of_2(*current, alignment);
@@ -82,7 +73,7 @@ void* pas_immortal_heap_allocate_with_manual_alignment(size_t size,
         size_t allocation_size;
         pas_aligned_allocation_result allocation_result;
 
-        allocation_size = size + pas_immortal_heap_instance.allocation_granule;
+        allocation_size = size + pas_chapter_static_data_instance.immortal_heap.allocation_granule;
 
         allocation_result = pas_compact_heap_reservation_try_allocate(allocation_size, alignment);
         if (!allocation_result.result)
@@ -92,7 +83,7 @@ void* pas_immortal_heap_allocate_with_manual_alignment(size_t size,
         *current = (uintptr_t)allocation_result.result;
         *end = *current + allocation_size;
 
-        pas_immortal_heap_instance.allocated_external +=
+        pas_chapter_static_data_instance.immortal_heap.allocated_external +=
             allocation_size + allocation_result.left_padding_size + allocation_result.right_padding_size;
 
         aligned_bump = *current;
@@ -104,13 +95,13 @@ void* pas_immortal_heap_allocate_with_manual_alignment(size_t size,
     *current = aligned_bump + size;
 
     pas_did_allocate((void*)aligned_bump, size, pas_immortal_heap_kind, name, allocation_kind);
-    pas_immortal_heap_instance.allocated_internal += size;
+    pas_chapter_static_data_instance.immortal_heap.allocated_internal += size;
 
     if (verbose) {
         pas_log("pas_immortal_heap allocated %zu for %s at %p.\n", size, name, (void*)aligned_bump);
         if (verbose && verbosity >= 2) {
-            pas_log("immortal heap internal size: %zu.\n", pas_immortal_heap_instance.allocated_internal);
-            pas_log("immortal heap external size: %zu.\n", pas_immortal_heap_instance.allocated_external);
+            pas_log("immortal heap internal size: %zu.\n", pas_chapter_static_data_instance.immortal_heap.allocated_internal);
+            pas_log("immortal heap external size: %zu.\n", pas_chapter_static_data_instance.immortal_heap.allocated_external);
         }
     }
 

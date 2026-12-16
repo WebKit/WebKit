@@ -30,7 +30,6 @@
 
 PAS_BEGIN_EXTERN_C;
 
-PAS_API extern pas_enumerable_range_list pas_payload_reservation_page_list;
 
 /* In cases where we would do a reservation for object payloads that isn't tracked by the large sharing
    pool or segregated/bitfit, we add it here. This is used to exclude that memory from being tracked as

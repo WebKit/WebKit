@@ -36,6 +36,7 @@
 #include "pas_local_allocator_result.h"
 #include "pas_malloc_stack_logging.h"
 #include "pas_segregated_page_config_kind.h"
+#include "pas_static_data_prefix.h"
 #include "pas_utils.h"
 
 #include "pas_thread.h"
@@ -80,7 +81,6 @@ struct pas_thread_local_cache {
     uint64_t local_allocators[1]; /* This is variable-length. */
 };
 
-PAS_API extern pas_fast_tls pas_thread_local_cache_fast_tls;
 
 #if PAS_HAVE_PTHREAD_MACHDEP_H
 #define PAS_THREAD_LOCAL_KEY __PTK_FRAMEWORK_JAVASCRIPTCORE_KEY4
@@ -97,7 +97,7 @@ PAS_API extern __thread void* pas_thread_local_cache_pointer;
 
 static PAS_ALWAYS_INLINE pas_thread_local_cache* pas_thread_local_cache_try_get_impl(void)
 {
-    return (pas_thread_local_cache*)PAS_FAST_TLS_GET(PAS_THREAD_LOCAL_KEY, &pas_thread_local_cache_fast_tls);
+    return (pas_thread_local_cache*)PAS_FAST_TLS_GET(PAS_THREAD_LOCAL_KEY, &pas_common_sealable_static_data_instance.thread_local_cache_fast_tls);
 }
 
 static inline pas_thread_local_cache* pas_thread_local_cache_try_get(void)
@@ -121,7 +121,7 @@ static inline bool pas_thread_local_cache_can_set(void)
 
 static inline void pas_thread_local_cache_set_impl(pas_thread_local_cache* thread_local_cache)
 {
-    PAS_FAST_TLS_SET(PAS_THREAD_LOCAL_KEY, &pas_thread_local_cache_fast_tls, thread_local_cache);
+    PAS_FAST_TLS_SET(PAS_THREAD_LOCAL_KEY, &pas_common_sealable_static_data_instance.thread_local_cache_fast_tls, thread_local_cache);
 }
 
 static inline void pas_thread_local_cache_set(pas_thread_local_cache* thread_local_cache)

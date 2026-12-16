@@ -33,7 +33,6 @@
 
 PAS_BEGIN_EXTERN_C;
 
-PAS_API extern pas_enumerable_range_list pas_enumerable_page_malloc_page_list;
 
 /* It's assumed that whatever is returned from this is never deallocated, but may be decommitted. */
 PAS_API pas_aligned_allocation_result

@@ -24,6 +24,7 @@
  */
 
 #include "pas_lock.h"
+#include "pas_static_data.h"
 #include "pas_status_reporter.h"
 #include "pas_utils.h"
 #include "iso_heap.h"
@@ -367,7 +368,7 @@ int main(int argc, char** argv)
     if (!enableSegregated)
         iso_intrinsic_runtime_config.base.max_segregated_object_size = 0;
 
-    pas_status_reporter_instance.enabled = enableStatusReporter;
+    pas_congregation_static_data_instance.status_reporter.enabled = enableStatusReporter;
 
 #define REPORT_ARG(type, name, initialValue, format) \
     printf("%s = " format "\n", #name, name);

@@ -29,6 +29,8 @@
 #include "pas_aligned_allocation_result.h"
 #include "pas_alignment.h"
 #include "pas_memory_flavor.h"
+#include "pas_page_malloc_prefix.h"
+#include "pas_static_data_prefix.h"
 #include "pas_thread.h"
 #include "pas_utils.h"
 
@@ -46,36 +48,6 @@
 
 PAS_BEGIN_EXTERN_C;
 
-struct pas_page_malloc_data;
-typedef struct pas_page_malloc_data pas_page_malloc_data;
-
-struct pas_page_malloc_data {
-    size_t num_allocated_bytes;
-    size_t cached_alignment;
-    size_t cached_alignment_shift;
-#if PAS_OS(DARWIN)
-    bool decommit_zero_fill;
-#endif /* PAS_OS(DARWIN) */
-};
-
-PAS_API extern pas_page_malloc_data pas_page_malloc_data_instance;
-
-/* What the running kernel turned out to support, for system calls that may be defined at build time
-   but rejected at run time. Each is probed once, on first use. */
-struct pas_syscall_support_data;
-typedef struct pas_syscall_support_data pas_syscall_support_data;
-
-struct pas_syscall_support_data {
-    /* It is possible that MADV_ZERO is defined but still not supported by the running OS. In this
-       case, we check once to see if we get ENOTSUP, and if so we thereafter short-circuit to the
-       fallback (mmap), thus avoiding the extra overhead of calling into madvise(MADV_ZERO) every
-       time. Only used where pas_page_malloc.c can use MADV_ZERO at all. */
-    pthread_once_t madv_zero_once_control;
-    bool madv_zero_supported;
-};
-
-PAS_API extern pas_syscall_support_data pas_syscall_support_data_instance;
-
 /* Writes one byte per page so that the physical memory is in place before anyone reads or writes
    the range for real. */
 PAS_API void pas_page_malloc_populate(void* base, size_t size);
@@ -91,18 +63,18 @@ PAS_API PAS_NEVER_INLINE size_t pas_page_malloc_alignment_slow(void);
 
 static inline size_t pas_page_malloc_alignment(void)
 {
-    if (!pas_page_malloc_data_instance.cached_alignment)
-        pas_page_malloc_data_instance.cached_alignment = pas_page_malloc_alignment_slow();
-    return pas_page_malloc_data_instance.cached_alignment;
+    if (!PAS_CONGREGATION_CORE_PTR->page_malloc.cached_alignment)
+        PAS_CONGREGATION_CORE_PTR->page_malloc.cached_alignment = pas_page_malloc_alignment_slow();
+    return PAS_CONGREGATION_CORE_PTR->page_malloc.cached_alignment;
 }
 
 PAS_API PAS_NEVER_INLINE size_t pas_page_malloc_alignment_shift_slow(void);
 
 static inline size_t pas_page_malloc_alignment_shift(void)
 {
-    if (!pas_page_malloc_data_instance.cached_alignment_shift)
-        pas_page_malloc_data_instance.cached_alignment_shift = pas_page_malloc_alignment_shift_slow();
-    return pas_page_malloc_data_instance.cached_alignment_shift;
+    if (!PAS_CONGREGATION_CORE_PTR->page_malloc.cached_alignment_shift)
+        PAS_CONGREGATION_CORE_PTR->page_malloc.cached_alignment_shift = pas_page_malloc_alignment_shift_slow();
+    return PAS_CONGREGATION_CORE_PTR->page_malloc.cached_alignment_shift;
 }
 
 PAS_API pas_aligned_allocation_result

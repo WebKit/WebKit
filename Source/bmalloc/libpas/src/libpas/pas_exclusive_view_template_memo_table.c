@@ -29,6 +29,4 @@
 
 #include "pas_exclusive_view_template_memo_table.h"
 
-pas_exclusive_view_template_memo_table pas_exclusive_view_template_memo_table_instance = PAS_HASHTABLE_INITIALIZER;
-
 #endif /* LIBPAS_ENABLED */

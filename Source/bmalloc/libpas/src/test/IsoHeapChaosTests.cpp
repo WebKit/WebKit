@@ -58,6 +58,7 @@
 #include "pas_page_malloc.h"
 #include "pas_root.h"
 #include "pas_segregated_page.h"
+#include "pas_static_data.h"
 #include "pas_thread_local_cache.h"
 #include "pas_utility_heap.h"
 #include <set>
@@ -515,7 +516,7 @@ void testAllocationChaos(unsigned numThreads, unsigned numIsolatedHeaps,
                          unsigned (*chooseSize)(),
                          unsigned maxTotalSize, bool testEnumerator)
 {
-    PAS_ASSERT(!pas_epoch_data_instance.is_counter); // We don't want to run these tests in the fake scavenger mode.
+    PAS_ASSERT(!pas_common_sealable_static_data_instance.epoch.is_counter); // We don't want to run these tests in the fake scavenger mode.
 
     // A single huge allocation must not use too much of the heap budget.
     PAS_ASSERT(maxTotalSize / 4 > vaZeroThreshold);
@@ -594,8 +595,8 @@ void testAllocationChaos(unsigned numThreads, unsigned numIsolatedHeaps,
 
     vector<OptionalObject> optionalObjects;
     if (testEnumerator) {
-        pas_scavenger_instance.did_start_callback = scavengerDidStart;
-        pas_scavenger_instance.will_shut_down_callback = scavengerWillShutDown;
+        PAS_CONGREGATION_CORE_PTR->scavenger.did_start_callback = scavengerDidStart;
+        PAS_CONGREGATION_CORE_PTR->scavenger.will_shut_down_callback = scavengerWillShutDown;
         
         for (unsigned threadIndex = numThreads; threadIndex--;)
             optionalObjects.push_back(OptionalObject());
@@ -930,12 +931,12 @@ void testAllocationChaos(unsigned numThreads, unsigned numIsolatedHeaps,
 
             addPageRange(
                 pas_range_create(
-                    pas_compact_heap_reservation_instance.base + pas_compact_heap_reservation_instance.guard_size,
-                    pas_compact_heap_reservation_instance.base + pas_compact_heap_reservation_instance.guard_size
-                    + pas_compact_heap_reservation_instance.size));
+                    PAS_CONGREGATION_CORE_PTR->compact_heap_reservation.base + PAS_CONGREGATION_CORE_PTR->compact_heap_reservation.guard_size,
+                    PAS_CONGREGATION_CORE_PTR->compact_heap_reservation.base + PAS_CONGREGATION_CORE_PTR->compact_heap_reservation.guard_size
+                    + PAS_CONGREGATION_CORE_PTR->compact_heap_reservation.size));
 
             bool enumerateResult = pas_enumerable_range_list_iterate(
-                &pas_enumerable_page_malloc_page_list, addPageRangeCallback, nullptr);
+                &pas_congregation_static_data_instance.enumerable_page_malloc_page_list, addPageRangeCallback, nullptr);
             PAS_ASSERT(enumerateResult);
             
             for (PageRange range : pageRanges) {
@@ -1336,8 +1337,8 @@ void addIsoTests()
             TestScope frequentScavenging(
                 "frequent-scavenging",
                 [] () {
-                    pas_scavenger_instance.period_in_milliseconds = 1.;
-                    pas_scavenger_instance.max_epoch_delta = 0;
+                    PAS_CONGREGATION_CORE_PTR->scavenger.period_in_milliseconds = 1.;
+                    PAS_CONGREGATION_CORE_PTR->scavenger.max_epoch_delta = 0;
                 });
 
             addSpotTests(false);
@@ -1430,8 +1431,8 @@ void addAllTests()
             TestScope frequentScavenging(
                 "frequent-scavenging",
                 [] () {
-                    pas_scavenger_instance.period_in_milliseconds = 1.;
-                    pas_scavenger_instance.max_epoch_delta = 0;
+                    PAS_CONGREGATION_CORE_PTR->scavenger.period_in_milliseconds = 1.;
+                    PAS_CONGREGATION_CORE_PTR->scavenger.max_epoch_delta = 0;
                 });
 
             addSpotTests(false);
@@ -1470,8 +1471,8 @@ void addAllTests()
             TestScope frequentScavenging(
                 "frequent-scavenging",
                 [] () {
-                    pas_scavenger_instance.period_in_milliseconds = 1.;
-                    pas_scavenger_instance.max_epoch_delta = 0;
+                    PAS_CONGREGATION_CORE_PTR->scavenger.period_in_milliseconds = 1.;
+                    PAS_CONGREGATION_CORE_PTR->scavenger.max_epoch_delta = 0;
                 });
 
             addSpotTests(false);

@@ -35,8 +35,6 @@ PAS_BEGIN_EXTERN_C;
 #define PAS_LOG_MAX_BYTES 1024
 #define PAS_LOG_DEFAULT_FD 1
 
-/* If this is set to non-NULL, then all pthread_log calls from other threads wait. */
-extern PAS_API pthread_t pas_thread_that_is_crash_logging;
 
 /* Logging functions that don't require any allocation. You cannot log more than
    PAS_LOG_MAX_BYTES at a time. */

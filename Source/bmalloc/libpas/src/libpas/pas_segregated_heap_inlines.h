@@ -27,6 +27,7 @@
 #define PAS_SEGREGATED_HEAP_INLINES_H
 
 #include "pas_compact_expendable_memory.h"
+#include "pas_compact_expendable_memory_inlines.h"
 #include "pas_large_expendable_memory.h"
 #include "pas_segregated_heap.h"
 #include "pas_segregated_size_directory.h"

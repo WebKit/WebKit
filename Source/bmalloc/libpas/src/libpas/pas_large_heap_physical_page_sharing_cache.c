@@ -34,10 +34,9 @@
 #include "pas_large_sharing_pool.h"
 #include "pas_page_malloc.h"
 #include "pas_page_sharing_pool.h"
+#include "pas_static_data.h"
 #include "pas_zero_memory.h"
 #include <stdio.h>
-
-pas_enumerable_range_list pas_large_heap_physical_page_sharing_cache_page_list;
 
 typedef struct {
     pas_large_heap_physical_page_sharing_cache* cache;
@@ -116,7 +115,7 @@ static pas_aligned_allocation_result large_aligned_allocator(size_t size,
     }
 
     pas_enumerable_range_list_append(
-        &pas_large_heap_physical_page_sharing_cache_page_list,
+        &pas_congregation_static_data_instance.large_heap_physical_page_sharing_cache_page_list,
         pas_range_create(allocation_result.begin, allocation_result.begin + aligned_size));
 
     if (verbose) {

@@ -29,6 +29,6 @@
 
 #include "pas_thread_suspend_lock.h"
 
-PAS_DEFINE_LOCK(pas_thread_suspend);
+/* The lock itself is in pas_congregation_core (see pas_static_data.c). */
 
 #endif /* LIBPAS_ENABLED */

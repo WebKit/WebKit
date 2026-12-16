@@ -33,16 +33,12 @@
 #include "pas_large_utility_free_heap.h"
 #include "pas_redundant_local_allocator_node.h"
 #include "pas_utility_heap.h"
+#include "pas_static_data.h"
 #include "pas_utils.h"
 
-pas_thread_local_cache_layout_data pas_thread_local_cache_layout_data_instance = {
-    .first_segment = NULL,
-    .last_segment = NULL,
-    .last_segment_size = 0,
-    .next_allocator_index = PAS_LOCAL_ALLOCATOR_UNSELECTED_NUM_INDICES,
-    .hashtable = PAS_HASHTABLE_INITIALIZER,
-    .hashtable_lock = PAS_LOCK_INITIALIZER,
-};
+/* Lock used internally for accessing the hashtable. */
+PAS_DECLARE_LOCK_FUNCTIONS(pas_thread_local_cache_layout_hashtable_lock,
+                           pas_congregation_static_data_instance.thread_local_cache_layout.hashtable_lock);
 
 pas_allocator_index pas_thread_local_cache_layout_add_node(pas_thread_local_cache_layout_node node)
 {
@@ -66,7 +62,7 @@ pas_allocator_index pas_thread_local_cache_layout_add_node(pas_thread_local_cach
         break;
     }
 
-    result = pas_thread_local_cache_layout_data_instance.next_allocator_index;
+    result = pas_congregation_static_data_instance.thread_local_cache_layout.next_allocator_index;
 
     PAS_ASSERT(result < (pas_allocator_index)UINT_MAX);
     pas_thread_local_cache_layout_node_set_allocator_index(node, result);
@@ -78,41 +74,41 @@ pas_allocator_index pas_thread_local_cache_layout_add_node(pas_thread_local_cach
     }
 
     did_overflow = __builtin_add_overflow(
-        pas_thread_local_cache_layout_data_instance.next_allocator_index,
+        pas_congregation_static_data_instance.thread_local_cache_layout.next_allocator_index,
         pas_thread_local_cache_layout_node_num_allocator_indices(node),
-        &pas_thread_local_cache_layout_data_instance.next_allocator_index);
+        &pas_congregation_static_data_instance.thread_local_cache_layout.next_allocator_index);
     PAS_ASSERT(!did_overflow);
 
-    if (!pas_thread_local_cache_layout_data_instance.last_segment || pas_thread_local_cache_layout_data_instance.last_segment_size == PAS_THREAD_LOCAL_CACHE_LAYOUT_SEGMENT_SIZE) {
+    if (!pas_congregation_static_data_instance.thread_local_cache_layout.last_segment || pas_congregation_static_data_instance.thread_local_cache_layout.last_segment_size == PAS_THREAD_LOCAL_CACHE_LAYOUT_SEGMENT_SIZE) {
         pas_thread_local_cache_layout_segment* segment;
 
         segment = (pas_thread_local_cache_layout_segment*)pas_utility_heap_allocate(sizeof(pas_thread_local_cache_layout_segment), "pas_thread_local_cache_layout_segment");
         pas_zero_memory(segment, sizeof(pas_thread_local_cache_layout_segment));
 
         pas_compact_atomic_thread_local_cache_layout_node_store(&segment->nodes[0], node);
-        pas_thread_local_cache_layout_data_instance.last_segment_size = 1;
+        pas_congregation_static_data_instance.thread_local_cache_layout.last_segment_size = 1;
 
         pas_fence();
-        if (!pas_thread_local_cache_layout_data_instance.last_segment) {
-            PAS_ASSERT(!pas_thread_local_cache_layout_data_instance.first_segment);
+        if (!pas_congregation_static_data_instance.thread_local_cache_layout.last_segment) {
+            PAS_ASSERT(!pas_congregation_static_data_instance.thread_local_cache_layout.first_segment);
             PAS_ASSERT(result == PAS_LOCAL_ALLOCATOR_UNSELECTED_NUM_INDICES);
-            pas_thread_local_cache_layout_data_instance.first_segment = segment;
-            pas_thread_local_cache_layout_data_instance.last_segment = segment;
+            pas_congregation_static_data_instance.thread_local_cache_layout.first_segment = segment;
+            pas_congregation_static_data_instance.thread_local_cache_layout.last_segment = segment;
         } else {
-            pas_thread_local_cache_layout_data_instance.last_segment->next = segment;
-            pas_thread_local_cache_layout_data_instance.last_segment = segment;
+            pas_congregation_static_data_instance.thread_local_cache_layout.last_segment->next = segment;
+            pas_congregation_static_data_instance.thread_local_cache_layout.last_segment = segment;
         }
     } else {
-        PAS_ASSERT(pas_thread_local_cache_layout_data_instance.last_segment);
+        PAS_ASSERT(pas_congregation_static_data_instance.thread_local_cache_layout.last_segment);
         PAS_ASSERT(result > PAS_LOCAL_ALLOCATOR_UNSELECTED_NUM_INDICES);
         pas_fence();
-        pas_compact_atomic_thread_local_cache_layout_node_store(&pas_thread_local_cache_layout_data_instance.last_segment->nodes[pas_thread_local_cache_layout_data_instance.last_segment_size++], node);
+        pas_compact_atomic_thread_local_cache_layout_node_store(&pas_congregation_static_data_instance.thread_local_cache_layout.last_segment->nodes[pas_congregation_static_data_instance.thread_local_cache_layout.last_segment_size++], node);
     }
 
     pas_thread_local_cache_layout_hashtable_lock_lock();
     pas_compact_thread_local_cache_layout_node_store(&compact_node, node);
     pas_thread_local_cache_layout_hashtable_add_new(
-        &pas_thread_local_cache_layout_data_instance.hashtable, compact_node,
+        &pas_congregation_static_data_instance.thread_local_cache_layout.hashtable, compact_node,
         NULL, &pas_large_utility_free_heap_allocation_config);
     pas_thread_local_cache_layout_hashtable_lock_unlock();
     
@@ -157,7 +153,7 @@ pas_thread_local_cache_layout_node pas_thread_local_cache_layout_get_node_for_in
 
     pas_thread_local_cache_layout_hashtable_lock_lock();
     compact_node = pas_thread_local_cache_layout_hashtable_get(
-        &pas_thread_local_cache_layout_data_instance.hashtable, index);
+        &pas_congregation_static_data_instance.thread_local_cache_layout.hashtable, index);
     pas_thread_local_cache_layout_hashtable_lock_unlock();
 
     return pas_compact_thread_local_cache_layout_node_load(&compact_node);
@@ -166,10 +162,10 @@ pas_thread_local_cache_layout_node pas_thread_local_cache_layout_get_node_for_in
 pas_thread_local_cache_layout_node pas_thread_local_cache_layout_get_last_node(void)
 {
     pas_heap_lock_assert_held();
-    if (!pas_thread_local_cache_layout_data_instance.last_segment)
+    if (!pas_congregation_static_data_instance.thread_local_cache_layout.last_segment)
         return NULL;
-    PAS_ASSERT(pas_thread_local_cache_layout_data_instance.last_segment_size);
-    return pas_thread_local_cache_layout_segment_get_node(pas_thread_local_cache_layout_data_instance.last_segment, pas_thread_local_cache_layout_data_instance.last_segment_size - 1);
+    PAS_ASSERT(pas_congregation_static_data_instance.thread_local_cache_layout.last_segment_size);
+    return pas_thread_local_cache_layout_segment_get_node(pas_congregation_static_data_instance.thread_local_cache_layout.last_segment, pas_congregation_static_data_instance.thread_local_cache_layout.last_segment_size - 1);
 }
 
 #endif /* LIBPAS_ENABLED */

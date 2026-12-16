@@ -36,7 +36,6 @@ PAS_BEGIN_EXTERN_C;
 struct pas_virtual_range;
 typedef struct pas_virtual_range pas_virtual_range;
 
-PAS_API extern pas_lock pas_virtual_range_common_lock;
 
 struct pas_virtual_range {
     uintptr_t begin;

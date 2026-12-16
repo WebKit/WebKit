@@ -38,6 +38,7 @@
 #include "pas_prefault_supply.h"
 #include "pas_probabilistic_guard_malloc_allocator.h"
 #include "pas_scavenger.h"
+#include "pas_static_data.h"
 #include "pas_thread_local_cache.h"
 #include "pas_mte_config.h"
 #endif
@@ -233,12 +234,12 @@ void enableMiniMode(bool forceMiniMode)
         return;
 
     // Speed up the scavenger.
-    pas_scavenger_instance.period_in_milliseconds = 5.;
-    pas_scavenger_instance.max_epoch_delta = 5ll * 1000ll * 1000ll;
+    PAS_CONGREGATION_CORE_PTR->scavenger.period_in_milliseconds = 5.;
+    PAS_CONGREGATION_CORE_PTR->scavenger.max_epoch_delta = 5ll * 1000ll * 1000ll;
 
     // Do eager scavenging anytime pages are allocated or committed.
-    pas_physical_page_sharing_pool_instance.balancing_enabled = true;
-    pas_physical_page_sharing_pool_instance.balancing_enabled_for_utility = true;
+    pas_congregation_static_data_instance.physical_page_sharing_pool.balancing_enabled = true;
+    pas_congregation_static_data_instance.physical_page_sharing_pool.balancing_enabled_for_utility = true;
 
     pas_bmalloc_force_allocations_into_bitfit_heaps_where_available();
 #else

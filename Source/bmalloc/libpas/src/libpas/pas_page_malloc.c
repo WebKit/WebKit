@@ -48,23 +48,10 @@
 #include "pas_internal_config.h"
 #include "pas_log.h"
 #include "pas_mte.h"
+#include "pas_static_data_prefix.h"
 #include "pas_stats.h"
 #include "pas_utils.h"
 #include "pas_zero_memory.h"
-
-pas_page_malloc_data pas_page_malloc_data_instance = {
-    .num_allocated_bytes = 0,
-    .cached_alignment = 0,
-    .cached_alignment_shift = 0,
-#if PAS_OS(DARWIN)
-    .decommit_zero_fill = false,
-#endif /* PAS_OS(DARWIN) */
-};
-
-pas_syscall_support_data pas_syscall_support_data_instance = {
-    .madv_zero_once_control = PTHREAD_ONCE_INIT,
-    .madv_zero_supported = false,
-};
 
 #if defined(MADV_ZERO) && PAS_OS(DARWIN)
 #define PAS_USE_MADV_ZERO 1
@@ -375,7 +362,7 @@ pas_page_malloc_try_allocate_without_deallocating_padding(
     
     PAS_ASSERT(pas_alignment_is_ptr_aligned(alignment, (uintptr_t)aligned));
     
-    pas_page_malloc_data_instance.num_allocated_bytes += mapped_size;
+    PAS_CONGREGATION_CORE_PTR->page_malloc.num_allocated_bytes += mapped_size;
     
     result.result = aligned;
     result.result_size = size;
@@ -402,7 +389,7 @@ static bool should_try_madv_zero(void)
 static void pas_page_malloc_zero_fill_latch_if_madv_zero_is_supported(void)
 {
     if (!should_try_madv_zero()) {
-        pas_syscall_support_data_instance.madv_zero_supported = false;
+        pas_common_sealable_static_data_instance.syscall_support.madv_zero_supported = false;
         return;
     }
 
@@ -422,9 +409,9 @@ static void pas_page_malloc_zero_fill_latch_if_madv_zero_is_supported(void)
 
     int rc = madvise(base, size, MADV_ZERO);
     if (rc)
-        pas_syscall_support_data_instance.madv_zero_supported = (errno != ENOTSUP);
+        pas_common_sealable_static_data_instance.syscall_support.madv_zero_supported = (errno != ENOTSUP);
     else
-        pas_syscall_support_data_instance.madv_zero_supported = true;
+        pas_common_sealable_static_data_instance.syscall_support.madv_zero_supported = true;
     munmap(base, size);
 }
 #endif
@@ -478,8 +465,8 @@ void pas_page_malloc_zero_fill(void* base, size_t size, pas_memory_flavor flavor
     int tag = PAS_VM_TAG;
 
 #if PAS_USE_MADV_ZERO
-    pthread_once(&pas_syscall_support_data_instance.madv_zero_once_control, pas_page_malloc_zero_fill_latch_if_madv_zero_is_supported);
-    if (pas_syscall_support_data_instance.madv_zero_supported) {
+    pthread_once(&pas_common_sealable_static_data_instance.syscall_support.madv_zero_once_control, pas_page_malloc_zero_fill_latch_if_madv_zero_is_supported);
+    if (pas_common_sealable_static_data_instance.syscall_support.madv_zero_supported) {
         int rc = madvise(base, size, MADV_ZERO);
         if (rc != -1)
             return;
@@ -612,7 +599,7 @@ static void decommit_impl(void* ptr, size_t size,
 
 #if PAS_OS(DARWIN)
     PAS_ASSERT(!is_symmetric);
-    if (pas_page_malloc_data_instance.decommit_zero_fill && !client_owns_permissions)
+    if (PAS_CONGREGATION_CORE_PTR->page_malloc.decommit_zero_fill && !client_owns_permissions)
         pas_page_malloc_zero_fill(ptr, size, flavor);
     else
         PAS_SYSCALL(madvise(ptr, size, MADV_FREE_REUSABLE));
@@ -719,7 +706,7 @@ void pas_page_malloc_deallocate(void* ptr, size_t size)
     munmap(ptr, size);
 #endif
 
-    pas_page_malloc_data_instance.num_allocated_bytes -= size;
+    PAS_CONGREGATION_CORE_PTR->page_malloc.num_allocated_bytes -= size;
 }
 
 #endif /* LIBPAS_ENABLED */

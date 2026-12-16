@@ -32,9 +32,7 @@
 #include "pas_heap_lock.h"
 #include "pas_immortal_heap.h"
 #include "pas_log.h"
-
-pas_thread_local_cache_node* pas_thread_local_cache_node_first_free;
-pas_thread_local_cache_node* pas_thread_local_cache_node_first;
+#include "pas_static_data.h"
 
 static unsigned num_nodes;
 
@@ -46,7 +44,7 @@ pas_thread_local_cache_node* pas_thread_local_cache_node_allocate(void)
     
     pas_heap_lock_assert_held();
 
-    result = pas_thread_local_cache_node_first_free;
+    result = pas_congregation_static_data_instance.thread_local_cache_node_first_free;
     if (!result) {
         const size_t interference_padding = 64;
         
@@ -66,7 +64,7 @@ pas_thread_local_cache_node* pas_thread_local_cache_node_allocate(void)
         
         result->next_free = NULL;
         
-        result->next = pas_thread_local_cache_node_first;
+        result->next = pas_congregation_static_data_instance.thread_local_cache_node_first;
 
         pas_lock_construct(&result->page_lock);
         pas_lock_construct(&result->scavenger_lock);
@@ -78,14 +76,14 @@ pas_thread_local_cache_node* pas_thread_local_cache_node_allocate(void)
 
         pas_fence(); /* This means we can iterate the list of caches without holding locks. */
         
-        pas_thread_local_cache_node_first = result;
+        pas_congregation_static_data_instance.thread_local_cache_node_first = result;
 
         if (verbose)
             pas_log("Allocated new node %p (num live = %u)\n", result, ++num_nodes);
         return result;
     }
     
-    pas_thread_local_cache_node_first_free = result->next_free;
+    pas_congregation_static_data_instance.thread_local_cache_node_first_free = result->next_free;
     result->next_free = NULL;
     result->cache = NULL;
     if (verbose)
@@ -107,8 +105,8 @@ void pas_thread_local_cache_node_deallocate(pas_thread_local_cache_node* node)
     node->cache = NULL;
     pas_compiler_fence();
     
-    node->next_free = pas_thread_local_cache_node_first_free;
-    pas_thread_local_cache_node_first_free = node;
+    node->next_free = pas_congregation_static_data_instance.thread_local_cache_node_first_free;
+    pas_congregation_static_data_instance.thread_local_cache_node_first_free = node;
 }
 
 #endif /* LIBPAS_ENABLED */

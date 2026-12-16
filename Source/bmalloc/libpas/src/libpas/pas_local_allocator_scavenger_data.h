@@ -50,7 +50,6 @@ struct pas_local_allocator_scavenger_data {
          .kind = (passed_kind) \
      })
 
-PAS_API extern uint8_t pas_local_allocator_should_stop_count_for_suspend;
 
 static inline void pas_local_allocator_scavenger_data_construct(pas_local_allocator_scavenger_data* data,
                                                                 pas_local_allocator_kind kind)

@@ -47,7 +47,6 @@ struct pas_monotonic_time_data {
     mach_timebase_info_data_t* timebase_info_ptr;
 };
 
-PAS_API extern pas_monotonic_time_data pas_monotonic_time_data_instance;
 #endif /* PAS_OS(DARWIN) */
 
 PAS_API uint64_t pas_get_current_monotonic_time_nanoseconds(void);

@@ -40,6 +40,7 @@ PAS_BEGIN_EXTERN_C;
 struct pas_deferred_decommit_log;
 struct pas_page_base;
 struct pas_page_base_config;
+struct pas_page_sharing_participant_epoch_offsets;
 struct pas_page_sharing_participant_opaque;
 struct pas_page_sharing_participant_payload;
 struct pas_page_sharing_participant_payload_with_use_epoch;
@@ -47,6 +48,7 @@ struct pas_page_sharing_pool;
 typedef struct pas_deferred_decommit_log pas_deferred_decommit_log;
 typedef struct pas_page_base pas_page_base;
 typedef struct pas_page_base_config pas_page_base_config;
+typedef struct pas_page_sharing_participant_epoch_offsets pas_page_sharing_participant_epoch_offsets;
 typedef struct pas_page_sharing_participant_opaque* pas_page_sharing_participant;
 typedef struct pas_page_sharing_participant_payload pas_page_sharing_participant_payload;
 typedef struct pas_page_sharing_participant_payload_with_use_epoch pas_page_sharing_participant_payload_with_use_epoch;
@@ -120,11 +122,13 @@ PAS_API void pas_page_sharing_participant_payload_with_use_epoch_construct(
     pas_page_sharing_participant_payload_with_use_epoch* payload);
 
 /* How much longer participant's pages should be allowed to stay committed after becoming free,
-   relative to the baseline pas_scavenger_instance.max_epoch_delta; measured in epoch units.
+   relative to the baseline core.scavenger.max_epoch_delta; measured in epoch units.
    These values must be set before any participants are registered with the sharing pool. */
-PAS_API extern uint64_t pas_segregated_participant_epoch_offsets[PAS_NUM_SEGREGATED_PAGE_CONFIG_VARIANTS];
-PAS_API extern uint64_t pas_bitfit_participant_epoch_offsets[PAS_NUM_BITFIT_PAGE_CONFIG_VARIANTS];
-PAS_API extern uint64_t pas_page_sharing_participant_large_sharing_pool_epoch_offset;
+struct pas_page_sharing_participant_epoch_offsets {
+    uint64_t segregated[PAS_NUM_SEGREGATED_PAGE_CONFIG_VARIANTS];
+    uint64_t bitfit[PAS_NUM_BITFIT_PAGE_CONFIG_VARIANTS];
+    uint64_t large_sharing_pool;
+};
 
 /* Returns the epoch at which the participant's oldest free memory expires, or PAS_EPOCH_INVALID if
  * it has none. This is the use epoch plus the participant's offset. */

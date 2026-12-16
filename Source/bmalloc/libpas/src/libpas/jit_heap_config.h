@@ -209,6 +209,7 @@ PAS_HEAP_CONFIG_SPECIALIZATION_DECLARATIONS(jit_heap_config);
         .prepare_to_enumerate = jit_prepare_to_enumerate, \
         PAS_HEAP_CONFIG_SPECIALIZATIONS(jit_heap_config), \
         .large_map_variant = pas_sequestered_large_map_variant, \
+        .chapter = &pas_chapter_static_data_instance, \
     })
 
 PAS_API extern const pas_heap_config jit_heap_config;

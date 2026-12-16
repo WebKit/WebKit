@@ -32,14 +32,13 @@
 #include "pas_allocation_callbacks.h"
 #include "pas_heap_lock.h"
 #include "pas_page_malloc.h"
-
-pas_expendable_memory_state_version pas_expendable_memory_version_counter = 1;
+#include "pas_static_data.h"
 
 pas_expendable_memory_state_version pas_expendable_memory_state_version_next(void)
 {
     pas_expendable_memory_state_version result;
     pas_heap_lock_assert_held();
-    result = ++pas_expendable_memory_version_counter;
+    result = ++pas_congregation_static_data_instance.expendable_memory_version_counter;
     PAS_ASSERT(result > 1);
     return result;
 }

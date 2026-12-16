@@ -28,6 +28,7 @@
 
 #include "pas_compact_heap_reservation.h"
 #include "pas_enumerator.h"
+#include "pas_static_data_prefix.h"
 #include "pas_utils.h"
 
 PAS_BEGIN_EXTERN_C;
@@ -55,8 +56,8 @@ PAS_BEGIN_EXTERN_C;
         if (!value) \
             return 0; \
         ptr = (uintptr_t)value; \
-        offset = ptr - pas_compact_heap_reservation_instance.base; \
-        PAS_ASSERT(offset < pas_compact_heap_reservation_instance.size); \
+        offset = ptr - PAS_CONGREGATION_CORE_PTR->compact_heap_reservation.base; \
+        PAS_ASSERT(offset < PAS_CONGREGATION_CORE_PTR->compact_heap_reservation.size); \
         index = offset >> (align_shift); \
         PAS_ASSERT((index << (align_shift)) == offset); \
         PAS_ASSERT(index); \
@@ -68,13 +69,13 @@ PAS_BEGIN_EXTERN_C;
     { \
         if (!index) \
             return NULL; \
-        return (type*)((index << (align_shift)) + pas_compact_heap_reservation_instance.base); \
+        return (type*)((index << (align_shift)) + PAS_CONGREGATION_CORE_PTR->compact_heap_reservation.base); \
     } \
     \
     static inline type* name ## _ptr_for_index_non_null(uintptr_t index) \
     { \
         PAS_TESTING_ASSERT(index); \
-        return (type*)((index << (align_shift)) + pas_compact_heap_reservation_instance.base); \
+        return (type*)((index << (align_shift)) + PAS_CONGREGATION_CORE_PTR->compact_heap_reservation.base); \
     } \
     \
     static inline type* name ## _ptr_for_remote_index(pas_enumerator* enumerator, uintptr_t index) \

@@ -156,7 +156,6 @@ struct pas_segregated_heap_rare_data {
     unsigned medium_directories_capacity;
 };
 
-PAS_API extern unsigned pas_segregated_heap_num_size_lookup_rematerializations;
 
 /* NOTE: it's possible to construct a pas_segregated_heap outside a pas_heap. Such a
    segregated_heap will assume type_size == 1. */
