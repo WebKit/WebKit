@@ -31,6 +31,7 @@
 #include "IntSize.h"
 
 typedef struct __IOSurface *IOSurfaceRef;
+@protocol MTLDevice;
 @protocol MTLSharedEvent;
 @protocol MTLRasterizationRateMap;
 
@@ -40,6 +41,9 @@ namespace WebCore {
 void* createPbufferAndAttachIOSurface(GCGLDisplay, GCGLConfig, GCGLenum target, GCGLint usageHint, GCGLenum internalFormat, GCGLsizei width, GCGLsizei height, GCGLenum type, IOSurfaceRef, GCGLuint plane);
 
 void destroyPbufferAndDetachIOSurface(GCGLDisplay, void* handle);
+
+// The Metal device of the display.
+RetainPtr<id<MTLDevice>> metalDevice(GCGLDisplay);
 
 RetainPtr<id<MTLRasterizationRateMap>> newRasterizationRateMap(GCGLDisplay, IntSize, IntSize, IntSize, std::span<const float>, std::span<const float>, std::span<const float>);
 

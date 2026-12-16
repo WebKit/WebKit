@@ -3942,7 +3942,11 @@ bool ValidateCreateImage(const ValidationContext *val,
                 break;
 
             case EGL_YUV_COLOR_SPACE_HINT_EXT:
-                if (!displayExtensions.imageDmaBufImportEXT)
+                // EGL_ANGLE_metal_texture_client_buffer: the YUV images of Metal textures take
+                // the YUV hints of EGL_EXT_image_dma_buf_import.
+                if (!displayExtensions.imageDmaBufImportEXT &&
+                    !(target == EGL_METAL_TEXTURE_ANGLE &&
+                      displayExtensions.mtlTextureClientBuffer))
                 {
                     val->setError(EGL_BAD_PARAMETER,
                                   "Parameter cannot be used without "
@@ -3957,6 +3961,15 @@ bool ValidateCreateImage(const ValidationContext *val,
                     case EGL_ITU_REC2020_EXT:
                         break;
 
+                    case EGL_SMPTE_240M_ANGLE:
+                        if (target == EGL_METAL_TEXTURE_ANGLE)
+                        {
+                            break;
+                        }
+                        val->setError(EGL_BAD_ATTRIBUTE,
+                                      "Invalid value for EGL_YUV_COLOR_SPACE_HINT_EXT.");
+                        return false;
+
                     default:
                         val->setError(EGL_BAD_ATTRIBUTE,
                                       "Invalid value for EGL_YUV_COLOR_SPACE_HINT_EXT.");
@@ -3965,7 +3978,9 @@ bool ValidateCreateImage(const ValidationContext *val,
                 break;
 
             case EGL_SAMPLE_RANGE_HINT_EXT:
-                if (!displayExtensions.imageDmaBufImportEXT)
+                if (!displayExtensions.imageDmaBufImportEXT &&
+                    !(target == EGL_METAL_TEXTURE_ANGLE &&
+                      displayExtensions.mtlTextureClientBuffer))
                 {
                     val->setError(EGL_BAD_PARAMETER,
                                   "Parameter cannot be used without "
@@ -3983,6 +3998,26 @@ bool ValidateCreateImage(const ValidationContext *val,
                         val->setError(EGL_BAD_ATTRIBUTE,
                                       "Invalid value for EGL_SAMPLE_RANGE_HINT_EXT.");
                         return false;
+                }
+                break;
+
+            case EGL_IOSURFACE_ORIENTATION_ANGLE:
+                // EGL_ANGLE_metal_texture_client_buffer: the YUV images of Metal textures take
+                // the orientation of the YUV pbuffers of EGL_ANGLE_iosurface_client_buffer.
+                if (target != EGL_METAL_TEXTURE_ANGLE || !displayExtensions.mtlTextureClientBuffer)
+                {
+                    val->setError(EGL_BAD_PARAMETER,
+                                  "EGL_IOSURFACE_ORIENTATION_ANGLE cannot be used without "
+                                  "EGL_ANGLE_metal_texture_client_buffer support.");
+                    return false;
+                }
+                if ((value & ~(EGL_IOSURFACE_ORIENTATION_INVERT_X_ANGLE |
+                               EGL_IOSURFACE_ORIENTATION_INVERT_Y_ANGLE |
+                               EGL_IOSURFACE_ORIENTATION_SWAP_XY_ANGLE)) != 0)
+                {
+                    val->setError(EGL_BAD_ATTRIBUTE,
+                                  "Invalid value for EGL_IOSURFACE_ORIENTATION_ANGLE.");
+                    return false;
                 }
                 break;
 

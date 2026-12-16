@@ -312,8 +312,15 @@ class TextureMtl : public TextureImpl
                                     bool unpackUnmultiplyAlpha,
                                     const mtl::TextureRef &sourceTexture);
 
+    // Makes the texture a multiplanar NV12 copy source, for a YUV pbuffer or a YUV EGLImage.
+    void bindYUVSource(const gl::Context *context,
+                       const mtl::TextureRef &luma,
+                       const mtl::TextureRef &chroma,
+                       const std::array<float, 12> &yuvToRGBMatrix,
+                       EGLint orientation);
+
     // Copies from a multiplanar NV12 source, converting it to RGB using the conversion and
-    // orientation captured at bind time.  Used when the copy source is a YUV IOSurface.
+    // orientation captured at bind time.  Used when the copy source is a YUV pbuffer or EGLImage.
     angle::Result copySubTextureYUV(const gl::Context *context,
                                     const gl::ImageIndex &index,
                                     const gl::Offset &destOffset,
@@ -375,10 +382,10 @@ class TextureMtl : public TextureImpl
     // still the one the texture got at the bind: their initialization only initializes the alpha.
     TextureImageSiblingMtl *mEmulatedAlphaImageSource = nullptr;
     angle::BitSet8<gl::kCubeFaceCount> mEmulatedAlphaInitFaces;
-    // Set when bound to a multiplanar YUV IOSurface: chroma plane, YCbCr->RGB matrix and
-    // EGL_IOSURFACE_ORIENTATION_ANGLE bits captured from the surface, consumed by
-    // copySubTextureWithDrawYUV.
-    bool mBoundToYUVSurface = false;
+    // Set when bound to a multiplanar YUV pbuffer or EGLImage (bindYUVSource()): chroma plane,
+    // YCbCr->RGB matrix and EGL_IOSURFACE_ORIENTATION_ANGLE bits captured from the source,
+    // consumed by copySubTextureWithDrawYUV. Reset by deallocateNativeStorage().
+    bool mBoundToYUVSource = false;
     mtl::TextureRef mYUVChromaTexture;
     std::array<float, 12> mYUVColorMatrix{};
     EGLint mYUVOrientation = 0;

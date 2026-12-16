@@ -22,7 +22,7 @@ Status
     Draft
 
 Version
-    Version 4, Dec 7, 2026
+    Version 6, Dec 10, 2026
 
 Number
 
@@ -34,6 +34,10 @@ Dependencies
     Specification.
 
     References the EGL_ANGLE_iosurface_client_buffer extension.
+
+    EGL_EXT_image_dma_buf_import, EGL_ANGLE_iosurface_client_buffer,
+    ANGLE_yuv_internal_format and GL_CHROMIUM_copy_texture affect the
+    definition of this extension.
 
 Overview
 
@@ -90,6 +94,16 @@ Additions to Chapter 2 of the EGL 1.2 Specification (EGL Operation)
       | EGL_TEXTURE_INTERNAL_FORMAT_ANGLE   | Override the intended   | EGL_METAL_TEXTURE_ANGLE | GL_NONE       |
       |                                     | internal format         |                         |               |
       +-------------------------------------+-------------------------+-------------------------+---------------+
+      | EGL_YUV_COLOR_SPACE_HINT_EXT        | YCbCr to RGB conversion | EGL_METAL_TEXTURE_ANGLE | EGL_ITU_      |
+      |                                     | of a YUV image          |                         | REC601_EXT    |
+      +-------------------------------------+-------------------------+-------------------------+---------------+
+      | EGL_SAMPLE_RANGE_HINT_EXT           | Sample range of a YUV   | EGL_METAL_TEXTURE_ANGLE | EGL_YUV_      |
+      |                                     | image                   |                         | NARROW_RANGE_ |
+      |                                     |                         |                         | EXT           |
+      +-------------------------------------+-------------------------+-------------------------+---------------+
+      | EGL_IOSURFACE_ORIENTATION_ANGLE     | Orientation of a YUV    | EGL_METAL_TEXTURE_ANGLE | 0             |
+      |                                     | image                   |                         |               |
+      +-------------------------------------+-------------------------+-------------------------+---------------+
        Table bbb.  Legal attributes for eglCreateImageKHR <attrib_list> parameter
 
     If <target> is EGL_METAL_TEXTURE_ANGLE, <dpy> must be a valid display, <ctx>
@@ -105,19 +119,55 @@ Additions to Chapter 2 of the EGL 1.2 Specification (EGL Operation)
     is generated. In case the target MTLTexture textureType property is not
     MTLTextureType2DArray, value other than 0 generates EGL_BAD_ATTRIBUTE.
 
+    The image is level 0 of <buffer>, or of the array slice of <buffer>.
+    The other levels of <buffer> are not part of the image, and the
+    implementation doesn't modify them.
+
     If EGL_TEXTURE_INTERNAL_FORMAT_ANGLE is specified, it is used to interpret
     <buffer> according to the provided internal format. If the MTLPixelFormat for
     the internal format is incompatible with that of the texture <buffer>, an
     EGL_BAD_PARAMETER error is generated.
+
+    An unsized internal format has the sized internal format that OpenGL
+    ES 3.0 gives to it with the type of the components of <buffer>
+    (OpenGL ES 3.0 section 3.8.3, table 3.3) or the extension that
+    defines it, such as GL_RGB8 for GL_RGB with a
+    MTLPixelFormatBGRA8Unorm texture. Table ccc lists the components of
+    a pixel of <buffer> in memory order for the internal formats with
+    8-bit unsigned normalized components. GL_RGB8 and GL_SRGB8 don't
+    define an order of their components in memory: with a
+    MTLPixelFormatBGRA8Unorm or MTLPixelFormatBGRA8Unorm_sRGB texture,
+    the image uses the B, G, R order of <buffer>, and with other
+    textures the R, G, B order. Other internal formats reinterpret
+    <buffer> in the order of their own components, whatever the pixel
+    format of <buffer> is. X is a byte that is not a component of the
+    image: the image reads alpha as 1.0, as other textures without alpha
+    do (OpenGL ES 3.0 section 3.9.2.1, table 3.24).
+
+    ---------------------------------------------------------------------------
+    Internal Format             Pixel Format of <buffer>        Pixel of
+                                                                <buffer>
+    ---------------------------------------------------------------------------
+    GL_RGB8, GL_SRGB8           MTLPixelFormatBGRA8Unorm,       B, G, R, X
+                                MTLPixelFormatBGRA8Unorm_sRGB
+    GL_RGB8, GL_SRGB8           other                           R, G, B, X
+    GL_RGBX8_ANGLE              any                             R, G, B, X
+    GL_RGBA8, GL_SRGB8_ALPHA8   any                             R, G, B, A
+    GL_BGRA8_EXT                any                             B, G, R, A
+    ---------------------------------------------------------------------------
+    Table ccc - Components of the pixels of <buffer> for the sized internal
+    formats with 8-bit unsigned normalized components.
+    ---------------------------------------------------------------------------
 
     If the EGL_ANGLE_device_metal extension is present, the provided Metal texture
     object must have been created by the same Metal device queried from the
     display. If these requirements are not met, an EGL_BAD_PARAMETER error is
     generated.
 
-    The usage of <buffer> must include MTLTextureUsageRenderTarget, whatever
-    the internal format of the image, even if the application only samples
-    the image. Otherwise, an EGL_BAD_PARAMETER error is generated. The
+    Unless the internal format of the image is
+    GL_G8_B8R8_2PLANE_420_UNORM_ANGLE (see below), the usage of <buffer>
+    must include MTLTextureUsageRenderTarget, even if the application only
+    samples the image. Otherwise, an EGL_BAD_PARAMETER error is generated. The
     implementation may render to <buffer> for any client API command that
     writes the image, and it chooses how to perform the command by the format
     of the image, not by the usage of <buffer>. Besides clears of and draws to
@@ -129,12 +179,57 @@ Additions to Chapter 2 of the EGL 1.2 Specification (EGL Operation)
 
     If the internal format of the image has no alpha component but the
     MTLPixelFormat in which the implementation stores it has one, such as for
-    EGL_TEXTURE_INTERNAL_FORMAT_ANGLE GL_RGB with a MTLPixelFormatRGBA8Unorm
-    texture, reading and sampling the image return an alpha of 1, and the
+    the internal formats whose pixels of <buffer> have a byte X in table ccc,
+    reading and sampling the image return an alpha of 1, and the
     implementation sets the alpha channel of <buffer> to 1 no later than the
     first use of the image through a target. Rendering to the image doesn't
     write the alpha channel of <buffer>. The other components of <buffer> are
-    not modified until the image is written."
+    not modified until the image is written.
+
+    If EGL_TEXTURE_INTERNAL_FORMAT_ANGLE is GL_G8_B8R8_2PLANE_420_UNORM_ANGLE,
+    the image is a YUV image of an IOSurface with an 8-bit Y plane and an
+    8-bit CbCr plane, as a pbuffer of <buftype> EGL_IOSURFACE_ANGLE with that
+    internal format is (EGL_ANGLE_iosurface_client_buffer). <buffer> must be
+    an MTLTextureType2D texture of MTLPixelFormatR8Unorm with one sample,
+    created from plane 0 of an IOSurface, and with the width and height of
+    plane 0, and its usage must include MTLTextureUsageShaderRead.
+    MTLTextureUsageRenderTarget is not required. The IOSurface of <buffer>
+    must have the planes that such a pbuffer requires: at least two planes,
+    the first holding 8-bit Y samples and the second holding 8-bit Cb and Cr
+    samples at half the width and height of the first, rounded up. Otherwise,
+    an EGL_BAD_PARAMETER error is generated. The implementation reads the Cb
+    and Cr samples from plane 1 of the IOSurface of <buffer>.
+    EGL_METAL_TEXTURE_ARRAY_SLICE_ANGLE must be 0, otherwise an
+    EGL_BAD_ATTRIBUTE error is generated.
+
+    The attributes EGL_YUV_COLOR_SPACE_HINT_EXT, EGL_SAMPLE_RANGE_HINT_EXT
+    and EGL_IOSURFACE_ORIENTATION_ANGLE have the values, the defaults and
+    the meaning that EGL_ANGLE_iosurface_client_buffer gives them for such a
+    pbuffer: EGL_YUV_COLOR_SPACE_HINT_EXT is one of EGL_ITU_REC601_EXT,
+    EGL_ITU_REC709_EXT, EGL_ITU_REC2020_EXT or EGL_SMPTE_240M_ANGLE,
+    EGL_SAMPLE_RANGE_HINT_EXT is one of EGL_YUV_NARROW_RANGE_EXT or
+    EGL_YUV_FULL_RANGE_EXT, and EGL_IOSURFACE_ORIENTATION_ANGLE is a
+    combination of the bits EGL_IOSURFACE_ORIENTATION_INVERT_X_ANGLE,
+    EGL_IOSURFACE_ORIENTATION_INVERT_Y_ANGLE and
+    EGL_IOSURFACE_ORIENTATION_SWAP_XY_ANGLE. Other values generate
+    EGL_BAD_ATTRIBUTE. Specifying either hint, or a non-zero orientation,
+    for an image of another internal format generates EGL_BAD_ATTRIBUTE.
+    The width and height of the image are the width and height of <buffer>,
+    swapped if EGL_IOSURFACE_ORIENTATION_ANGLE contains
+    EGL_IOSURFACE_ORIENTATION_SWAP_XY_ANGLE, and the texture image of a
+    target of the image is the oriented RGB conversion of the IOSurface,
+    as the texture image of a texture bound to such a pbuffer is.
+
+    A YUV image is not renderable. It can be the target of
+    glEGLImageTargetTexture2DOES with GL_TEXTURE_2D, and such a texture can
+    only be used as the source of glCopyTextureCHROMIUM and
+    glCopySubTextureCHROMIUM, which copy the texture image defined above, as
+    for a texture bound to such a pbuffer. Such a texture is not complete
+    (OpenGL ES 3.0 section 3.8.13), so sampling it returns (0, 0, 0, 1)
+    (OpenGL ES 3.0 section 3.9.2.1), unless ANGLE_yuv_internal_format is
+    supported. The implementation never writes a YUV image, and its
+    contents are always initialized, also with
+    EGL_ANGLE_robust_resource_initialization."
 
 Revision History
 
@@ -144,4 +239,13 @@ Revision History
     Version 4, 2026-12-07 - Require MTLTextureUsageRenderTarget, and describe the
                             alpha channel of images whose internal format has
                             no alpha
+    Version 5, 2026-12-10 - Keep the B, G, R order of MTLPixelFormatBGRA8Unorm
+                            and MTLPixelFormatBGRA8Unorm_sRGB textures for the
+                            RGB internal formats, list the components of the
+                            pixels of <buffer>, and specify that the image is
+                            level 0 of <buffer>
+    Version 6, 2026-12-10 - Add YUV images of internal format
+                            GL_G8_B8R8_2PLANE_420_UNORM_ANGLE, with the YUV
+                            hints and the orientation of the YUV pbuffers of
+                            EGL_ANGLE_iosurface_client_buffer
 
