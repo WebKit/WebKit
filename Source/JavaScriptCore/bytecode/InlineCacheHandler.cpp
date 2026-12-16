@@ -135,6 +135,8 @@ Ref<InlineCacheHandler> InlineCacheHandler::createPreCompiled(Ref<InlineCacheHan
     case AccessCase::IndexedNullKeyLoad:
     case AccessCase::IndexedTrueKeyLoad:
     case AccessCase::IndexedFalseKeyLoad: {
+        if (accessCase.polyProtoAccessChain())
+            break;
         result->u.s1.m_holder = nullptr;
         if (auto* holder = accessCase.tryGetAlternateBase())
             result->u.s1.m_holder = holder;
@@ -209,6 +211,12 @@ Ref<InlineCacheHandler> InlineCacheHandler::createPreCompiled(Ref<InlineCacheHan
     }
     default:
         break;
+    }
+
+    if (auto* polyProtoAccessChain = accessCase.polyProtoAccessChain()) {
+        auto chain = polyProtoAccessChain->chain().span();
+        result->u.s2.m_polyProtoAccessChainEnd = std::to_address(chain.end());
+        result->u.s2.m_polyProtoAccessChainLength = chain.size();
     }
 
     return result;

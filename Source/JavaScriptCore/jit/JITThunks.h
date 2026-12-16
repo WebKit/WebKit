@@ -239,6 +239,23 @@ class NativeExecutable;
     macro(PutByValIndexedProxyObjectStrictStoreHandler, putByValIndexedProxyObjectStrictStoreHandler) \
     macro(PutByValIndexedProxyObjectSloppyStoreHandler, putByValIndexedProxyObjectSloppyStoreHandler) \
     macro(InstanceOfMegamorphicHandler, instanceOfMegamorphicHandler) \
+    macro(GetByIdLoadPolyProtoHandler, getByIdLoadPolyProtoHandler) \
+    macro(GetByIdMissPolyProtoHandler, getByIdMissPolyProtoHandler) \
+    macro(GetByIdGetterPolyProtoHandler, getByIdGetterPolyProtoHandler) \
+    macro(PutByIdStrictSetterPolyProtoHandler, putByIdStrictSetterPolyProtoHandler) \
+    macro(PutByIdSloppySetterPolyProtoHandler, putByIdSloppySetterPolyProtoHandler) \
+    macro(InByIdHitPolyProtoHandler, inByIdHitPolyProtoHandler) \
+    macro(InByIdMissPolyProtoHandler, inByIdMissPolyProtoHandler) \
+    macro(GetByValWithStringLoadPolyProtoHandler, getByValWithStringLoadPolyProtoHandler) \
+    macro(GetByValWithStringMissPolyProtoHandler, getByValWithStringMissPolyProtoHandler) \
+    macro(GetByValWithStringGetterPolyProtoHandler, getByValWithStringGetterPolyProtoHandler) \
+    macro(GetByValWithSymbolLoadPolyProtoHandler, getByValWithSymbolLoadPolyProtoHandler) \
+    macro(GetByValWithSymbolMissPolyProtoHandler, getByValWithSymbolMissPolyProtoHandler) \
+    macro(GetByValWithSymbolGetterPolyProtoHandler, getByValWithSymbolGetterPolyProtoHandler) \
+    macro(InByValWithStringHitPolyProtoHandler, inByValWithStringHitPolyProtoHandler) \
+    macro(InByValWithStringMissPolyProtoHandler, inByValWithStringMissPolyProtoHandler) \
+    macro(InByValWithSymbolHitPolyProtoHandler, inByValWithSymbolHitPolyProtoHandler) \
+    macro(InByValWithSymbolMissPolyProtoHandler, inByValWithSymbolMissPolyProtoHandler) \
     macro(GetByIdIntrinsicTypedArrayLengthHandler, getByIdIntrinsicTypedArrayLengthHandler) \
     macro(GetByIdIntrinsicTypedArrayByteLengthShift1Handler, getByIdIntrinsicTypedArrayByteLengthShift1Handler) \
     macro(GetByIdIntrinsicTypedArrayByteLengthShift2Handler, getByIdIntrinsicTypedArrayByteLengthShift2Handler) \
@@ -257,8 +274,11 @@ class NativeExecutable;
     macro(PutByIdStrictSetterViaGlobalProxyHandler, putByIdStrictSetterViaGlobalProxyHandler) \
     macro(PutByIdSloppySetterViaGlobalProxyHandler, putByIdSloppySetterViaGlobalProxyHandler) \
     macro(PutByIdTransitionNonAllocatingHandler, putByIdTransitionNonAllocatingHandler) \
+    macro(PutByIdTransitionNonAllocatingPolyProtoHandler, putByIdTransitionNonAllocatingPolyProtoHandler) \
     macro(PutByValWithStringTransitionNonAllocatingHandler, putByValWithStringTransitionNonAllocatingHandler) \
     macro(PutByValWithSymbolTransitionNonAllocatingHandler, putByValWithSymbolTransitionNonAllocatingHandler) \
+    macro(PutByValWithStringTransitionNonAllocatingPolyProtoHandler, putByValWithStringTransitionNonAllocatingPolyProtoHandler) \
+    macro(PutByValWithSymbolTransitionNonAllocatingPolyProtoHandler, putByValWithSymbolTransitionNonAllocatingPolyProtoHandler) \
     macro(PutByValWithUndefinedKeyTransitionNonAllocatingHandler, putByValWithUndefinedKeyTransitionNonAllocatingHandler) \
     macro(PutByValWithNullKeyTransitionNonAllocatingHandler, putByValWithNullKeyTransitionNonAllocatingHandler) \
     macro(PutByValWithTrueKeyTransitionNonAllocatingHandler, putByValWithTrueKeyTransitionNonAllocatingHandler) \
@@ -336,8 +356,17 @@ class NativeExecutable;
     macro(GetPrivateNameIndexedMegamorphicLoadHandler, getPrivateNameIndexedMegamorphicLoadHandler) \
     macro(InByValIndexedMegamorphicInHandler, inByValIndexedMegamorphicInHandler) \
     macro(PutByValIndexedMegamorphicStoreHandler, putByValIndexedMegamorphicStoreHandler) \
+    macro(PutByIdTransitionNewlyAllocatingPolyProtoHandler, putByIdTransitionNewlyAllocatingPolyProtoHandler) \
+    macro(PutByIdTransitionReallocatingPolyProtoHandler, putByIdTransitionReallocatingPolyProtoHandler) \
+    macro(PutByIdTransitionReallocatingOutOfLinePolyProtoHandler, putByIdTransitionReallocatingOutOfLinePolyProtoHandler) \
     macro(GetByIdIntrinsicTypedArrayBufferHandler, getByIdIntrinsicTypedArrayBufferHandler) \
     macro(PutByIdReplaceViaGlobalProxyHandler, putByIdReplaceViaGlobalProxyHandler) \
+    macro(PutByValWithStringTransitionNewlyAllocatingPolyProtoHandler, putByValWithStringTransitionNewlyAllocatingPolyProtoHandler) \
+    macro(PutByValWithStringTransitionReallocatingPolyProtoHandler, putByValWithStringTransitionReallocatingPolyProtoHandler) \
+    macro(PutByValWithStringTransitionReallocatingOutOfLinePolyProtoHandler, putByValWithStringTransitionReallocatingOutOfLinePolyProtoHandler) \
+    macro(PutByValWithSymbolTransitionNewlyAllocatingPolyProtoHandler, putByValWithSymbolTransitionNewlyAllocatingPolyProtoHandler) \
+    macro(PutByValWithSymbolTransitionReallocatingPolyProtoHandler, putByValWithSymbolTransitionReallocatingPolyProtoHandler) \
+    macro(PutByValWithSymbolTransitionReallocatingOutOfLinePolyProtoHandler, putByValWithSymbolTransitionReallocatingOutOfLinePolyProtoHandler) \
 
 #define JSC_FOR_EACH_VM_DEPENDENT_COMMON_THUNK(macro) \
     JSC_FOR_EACH_VM_DEPENDENT_EAGER_COMMON_THUNK(macro) \

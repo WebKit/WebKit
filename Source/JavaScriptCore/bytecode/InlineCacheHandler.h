@@ -114,6 +114,8 @@ public:
     static constexpr ptrdiff_t offsetOfNewStructureID() { return OBJECT_OFFSETOF(InlineCacheHandler, u.s2.m_newStructureID); }
     static constexpr ptrdiff_t offsetOfNewSize() { return OBJECT_OFFSETOF(InlineCacheHandler, u.s2.m_newSize); }
     static constexpr ptrdiff_t offsetOfOldSize() { return OBJECT_OFFSETOF(InlineCacheHandler, u.s2.m_oldSize); }
+    static constexpr ptrdiff_t offsetOfPolyProtoAccessChainEnd() { return OBJECT_OFFSETOF(InlineCacheHandler, u.s2.m_polyProtoAccessChainEnd); }
+    static constexpr ptrdiff_t offsetOfPolyProtoAccessChainLength() { return OBJECT_OFFSETOF(InlineCacheHandler, u.s2.m_polyProtoAccessChainLength); }
     static constexpr ptrdiff_t offsetOfHolder() { return OBJECT_OFFSETOF(InlineCacheHandler, u.s1.m_holder); }
     static constexpr ptrdiff_t offsetOfGlobalObject() { return OBJECT_OFFSETOF(InlineCacheHandler, u.s1.m_globalObject); }
     static constexpr ptrdiff_t offsetOfCustomAccessor() { return OBJECT_OFFSETOF(InlineCacheHandler, u.s1.m_customAccessor); }
@@ -162,6 +164,8 @@ protected:
             StructureID m_newStructureID { };
             unsigned m_newSize { };
             unsigned m_oldSize { };
+            unsigned m_polyProtoAccessChainLength { };
+            const StructureID* m_polyProtoAccessChainEnd { };
         } s2 { };
         struct {
             JSCell* m_holder;
