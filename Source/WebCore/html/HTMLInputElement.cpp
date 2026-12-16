@@ -907,13 +907,16 @@ void HTMLInputElement::attributeChanged(const QualifiedName& name, const AtomStr
     case AttributeNames::stepAttr:
         updateValidity();
         break;
-    case AttributeNames::listAttr:
+    case AttributeNames::listAttr: {
+        bool hadNonEmptyList = m_hasNonEmptyList;
         m_hasNonEmptyList = !newValue.isEmpty();
-        if (m_hasNonEmptyList) {
-            resetListAttributeTargetObserver();
-            dataListMayHaveChanged();
-        }
+        if (!hadNonEmptyList && !m_hasNonEmptyList)
+            break;
+        resetListAttributeTargetObserver();
+        dataListMayHaveChanged();
+        invalidateStyleForSubtree();
         break;
+    }
     case AttributeNames::switchAttr:
         if (document().settings().switchControlEnabled()) {
             auto hasSwitchAttribute = !newValue.isNull();
