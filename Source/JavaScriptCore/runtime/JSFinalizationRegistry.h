@@ -111,10 +111,13 @@ private:
     using LiveRegistrations = Vector<Registration>;
     // We don't need the target anymore since we know it's dead.
     using DeadRegistrations = Vector<WriteBarrier<Unknown>>;
+    // Nearly every unregister token guards a single registration, so keep it inline rather than in a separate allocation.
+    using LiveRegistrationsForToken = Vector<Registration, 1>;
+    using DeadRegistrationsForToken = Vector<WriteBarrier<Unknown>, 1>;
 
     // Note that we don't bother putting a write barrier on the key or target because they are weakly referenced.
-    HashMap<JSCell*, LiveRegistrations> m_liveRegistrations;
-    HashMap<JSCell*, DeadRegistrations> m_deadRegistrations;
+    HashMap<JSCell*, LiveRegistrationsForToken> m_liveRegistrations;
+    HashMap<JSCell*, DeadRegistrationsForToken> m_deadRegistrations;
     // We use a separate list for no unregister values instead of a special key in the tables above because the HashMap has a tendency to reallocate under us when iterating...
     LiveRegistrations m_noUnregistrationLive;
     DeadRegistrations m_noUnregistrationDead;
