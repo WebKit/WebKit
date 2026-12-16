@@ -1,0 +1,46 @@
+<!DOCTYPE html><!-- webkit-test-runner [ IsAccessibilityIsolatedTreeEnabled=true ] -->
+<html>
+<head>
+<script src="../../resources/accessibility-helper.js"></script>
+<script src="../../resources/js-test.js"></script>
+</head>
+<body>
+
+<div id="content">
+<div id="listbox" role="listbox" aria-label="People">
+    <div role="option" id="option1" aria-selected="true">Ann <button id="button1">Remove Ann</button></div>
+    <div role="option" id="option2" aria-selected="false">Bob <button id="button2">Remove Bob</button></div>
+    <div role="option" id="option3" aria-selected="false">Cat <b>Smith</b></div>
+</div>
+</div>
+
+<script>
+var output = "This tests that a focusable descendant of an ARIA option is exposed, while an option with only text stays a leaf.\n\n";
+
+if (window.accessibilityController) {
+    window.jsTestIsAsync = true;
+
+    var option1 = accessibilityController.accessibleElementById("option1");
+    output += expect("option1.role", "'AXRole: AXStaticText'");
+    output += expect("option1.isSelected", "true");
+    output += `option1: ${option1.title}\n`;
+    var button1 = accessibilityController.accessibleElementById("button1");
+    output += expect("!!button1", "true");
+    if (button1) {
+        output += expect("button1.role", "'AXRole: AXButton'");
+        output += expect("button1.parentElement().isEqual(option1)", "true");
+    }
+    output += expect("accessibilityController.accessibleElementById('option3').childrenCount", "0");
+
+    document.getElementById("button2").focus();
+    setTimeout(async () => {
+        output += await expectAsync("accessibilityController.focusedElement.domIdentifier", "'button2'");
+        output += expect("accessibilityController.focusedElement.parentElement().domIdentifier", "'option2'");
+        document.getElementById("content").style.visibility = "hidden";
+        debug(output);
+        finishJSTest();
+    }, 0);
+}
+</script>
+</body>
+</html>

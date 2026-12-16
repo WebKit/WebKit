@@ -69,9 +69,11 @@
 #include "FrameLoader.h"
 #include "FrameSelection.h"
 #include "GeometryUtilities.h"
+#include "HTMLAnchorElement.h"
 #include "HTMLAreaElement.h"
 #include "HTMLBRElement.h"
 #include "HTMLBodyElement.h"
+#include "HTMLButtonElement.h"
 #include "HTMLDataListElement.h"
 #include "HTMLDetailsElement.h"
 #include "HTMLFormControlElement.h"
@@ -123,6 +125,7 @@
 #include "TextCheckingHelper.h"
 #include "TextControlInnerElements.h"
 #include "TextIterator.h"
+#include "TypedElementDescendantIteratorInlines.h"
 #include "UserGestureIndicator.h"
 #include "VisibleUnits.h"
 #include <numeric>
@@ -4866,6 +4869,34 @@ bool AccessibilityObject::shouldFocusActiveDescendant() const
     default:
         return false;
     }
+}
+
+static bool isInteractiveContent(const Element& element)
+{
+    if (RefPtr input = dynamicDowncast<HTMLInputElement>(element))
+        return !input->isInputTypeHidden();
+    if (is<HTMLButtonElement>(element) || is<HTMLSelectElement>(element) || is<HTMLTextAreaElement>(element))
+        return true;
+    if (is<HTMLAnchorElement>(element) && element.hasAttributeWithoutSynchronization(hrefAttr))
+        return true;
+    auto tabIndex = element.tabIndexSetExplicitly();
+    return tabIndex && *tabIndex >= 0;
+}
+
+bool AccessibilityObject::exposesInteractiveDescendants() const
+{
+    if (role() != AccessibilityRole::ListBoxOption)
+        return false;
+
+    RefPtr element = this->element();
+    if (!element || is<HTMLOptionElement>(*element))
+        return false;
+
+    for (Ref descendant : descendantsOfType<Element>(*element)) {
+        if (isInteractiveContent(descendant))
+            return true;
+    }
+    return false;
 }
 
 bool AccessibilityObject::ariaRoleHasPresentationalChildren() const

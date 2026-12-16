@@ -938,6 +938,9 @@ bool AccessibilityNodeObject::canHaveChildren() const
     // doesn't have a node - there are some renderers that don't have associated
     // nodes, like scroll areas and css-generated text.
 
+    if (exposesInteractiveDescendants())
+        return true;
+
     // Elements that should not have children.
     switch (role()) {
     case AccessibilityRole::Button:

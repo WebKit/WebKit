@@ -1,0 +1,16 @@
+This tests that a focusable descendant of an ARIA option is exposed, while an option with only text stays a leaf.
+
+PASS: option1.role === 'AXRole: AXStaticText'
+PASS: option1.isSelected === true
+option1: AXTitle: Ann
+PASS: !!button1 === true
+PASS: button1.role === 'AXRole: AXButton'
+PASS: button1.parentElement().isEqual(option1) === true
+PASS: accessibilityController.accessibleElementById('option3').childrenCount === 0
+PASS: accessibilityController.focusedElement.domIdentifier === 'button2'
+PASS: accessibilityController.focusedElement.parentElement().domIdentifier === 'option2'
+
+PASS successfullyParsed is true
+
+TEST COMPLETE
+
