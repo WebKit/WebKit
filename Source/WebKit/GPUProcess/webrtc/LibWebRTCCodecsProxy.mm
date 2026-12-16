@@ -227,7 +227,7 @@ void LibWebRTCCodecsProxy::createDecoder(VideoDecoderIdentifier identifier, WebC
         });
     }
 
-    bool isNewEntry = m_decoders.add(identifier,  Decoder { WTF::move(decoder), WTF::move(frameRateMonitor), { } }).isNewEntry;
+    bool isNewEntry = m_decoders.add(identifier,  Decoder { WTF::move(decoder), WTF::move(frameRateMonitor), { }, WebCore::toFourCC(codecType) }).isNewEntry;
     ASSERT_UNUSED(isNewEntry, isNewEntry || IPC::isTestingIPC());
     m_hasEncodersOrDecoders = true;
     callback(true);
@@ -266,6 +266,8 @@ void LibWebRTCCodecsProxy::setDecoderVideoInfo(VideoDecoderIdentifier identifier
         callback(false);
         return;
     }
+
+    MESSAGE_CHECK_COMPLETION(videoInfo->codecName() == iterator->value.codecName, callback(false));
 
     callback(iterator->value.webrtcDecoder->setVideoInfo(WTF::move(videoInfo)));
 }

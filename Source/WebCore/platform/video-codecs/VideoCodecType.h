@@ -25,6 +25,8 @@
 
 #pragma once
 
+#include <WebCore/FourCC.h>
+
 namespace WebCore {
 
 enum class VideoCodecType : uint8_t {
@@ -33,5 +35,21 @@ enum class VideoCodecType : uint8_t {
     VP9,
     AV1
 };
+
+constexpr FourCC toFourCC(VideoCodecType codecType)
+{
+    switch (codecType) {
+    case VideoCodecType::H264:
+        return { "avc1" };
+    case VideoCodecType::H265:
+        return { "hvc1" };
+    case VideoCodecType::VP9:
+        return { "vp09" };
+    case VideoCodecType::AV1:
+        return { "av01" };
+    }
+    ASSERT_NOT_REACHED_UNDER_CONSTEXPR_CONTEXT();
+    return { };
+}
 
 } // namespace WebCore

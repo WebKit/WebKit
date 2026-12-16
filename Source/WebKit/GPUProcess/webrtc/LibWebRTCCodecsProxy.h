@@ -112,6 +112,7 @@ private:
         std::unique_ptr<WebCore::GPUVideoDecoder> webrtcDecoder;
         std::unique_ptr<WebCore::FrameRateMonitor> frameRateMonitor;
         Deque<CompletionHandler<void(bool)>> decodingCallbacks;
+        WebCore::FourCC codecName;
     };
     void doDecoderTask(VideoDecoderIdentifier, NOESCAPE const Function<void(Decoder&)>&);
 
