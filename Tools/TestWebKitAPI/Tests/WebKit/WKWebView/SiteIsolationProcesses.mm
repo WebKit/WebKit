@@ -4481,8 +4481,223 @@ TEST(SiteIsolation, DeferredCrashReloadHappensAfterFragmentNavigation)
 
     [webView loadRequest:[NSURLRequest requestWithURL:[NSURL URLWithString:@"https://example.com/example#fragment"]]];
     [webView addToTestWindow];
-    while (exampleRequests < 2)
+    [navigationDelegate waitForDidFinishNavigation];
+    EXPECT_EQ(exampleRequests, 2u);
+}
+
+enum class NavigationAwaitingPolicy : uint8_t { FragmentFromAPI, FragmentFromWebProcess, CancelledByClient, DownloadedByClient };
+static void runCrashReloadAfterNavigationPolicyDecisionTest(KillIframeProcess killIframeProcess, NavigationAwaitingPolicy navigationAwaitingPolicy)
+{
+    size_t exampleRequests { 0 };
+    HTTPServer server(HTTPServer::UseCoroutines::Yes, [&](Connection connection) -> ConnectionTask {
+        while (1) {
+            auto request = co_await connection.awaitableReceiveHTTPRequest();
+            auto path = HTTPServer::parsePath(request);
+            if (path == "/example"_s) {
+                ++exampleRequests;
+                co_await connection.awaitableSend(HTTPResponse("<!DOCTYPE html><iframe src='https://webkit.org/webkit'></iframe>"_s).serialize());
+                continue;
+            }
+            if (path == "/webkit"_s) {
+                co_await connection.awaitableSend(HTTPResponse("webkit"_s).serialize());
+                continue;
+            }
+            if (path == "/download"_s) {
+                co_await connection.awaitableSend(HTTPResponse("download"_s).serialize());
+                continue;
+            }
+            EXPECT_FALSE(true);
+        }
+    }, HTTPServer::Protocol::HttpsProxy);
+    auto [webView, navigationDelegate] = siteIsolatedWebViewWithoutCrashHandler(server);
+    bool downloadStarted = false;
+    bool* downloadStartedPtr = &downloadStarted;
+    navigationDelegate.get().navigationActionDidBecomeDownload = ^(WKNavigationAction *, WKDownload *download) {
+        *downloadStartedPtr = true;
+        [download cancel:nil];
+    };
+    __block BlockPtr<void(WKNavigationActionPolicy)> delayedNavigationDecisionHandler;
+    navigationDelegate.get().decidePolicyForNavigationAction = ^(WKNavigationAction *action, void (^decisionHandler)(WKNavigationActionPolicy)) {
+        if (([action.request.URL.path isEqualToString:@"/delayed"] || [action.request.URL.path isEqualToString:@"/download"] || [action.request.URL.fragment isEqualToString:@"fragment"]) && !delayedNavigationDecisionHandler) {
+            delayedNavigationDecisionHandler = makeBlockPtr(decisionHandler);
+            return;
+        }
+        decisionHandler(WKNavigationActionPolicyAllow);
+    };
+    [webView loadRequest:[NSURLRequest requestWithURL:[NSURL URLWithString:@"https://example.com/example"]]];
+    [navigationDelegate waitForDidFinishNavigation];
+    EXPECT_EQ(exampleRequests, 1u);
+
+    if (killIframeProcess == KillIframeProcess::WhileHiddenBeforeNavigation) {
+        [webView removeFromSuperview];
+        killIframeProcessForMemoryLimit(webView.get());
+        runFunctionsDispatchedToMainRunLoop();
+        EXPECT_FALSE([webView isLoading]);
+        EXPECT_EQ(exampleRequests, 1u);
+    }
+
+    switch (navigationAwaitingPolicy) {
+    case NavigationAwaitingPolicy::FragmentFromAPI:
+        [webView loadRequest:[NSURLRequest requestWithURL:[NSURL URLWithString:@"https://example.com/example#fragment"]]];
+        break;
+    case NavigationAwaitingPolicy::FragmentFromWebProcess:
+        [webView evaluateJavaScript:@"location.href = '#fragment'" completionHandler:nil];
+        break;
+    case NavigationAwaitingPolicy::CancelledByClient:
+        [webView evaluateJavaScript:@"location.href = '/delayed'" completionHandler:nil];
+        break;
+    case NavigationAwaitingPolicy::DownloadedByClient:
+        [webView loadRequest:[NSURLRequest requestWithURL:[NSURL URLWithString:@"https://example.com/download"]]];
+        break;
+    }
+    while (!delayedNavigationDecisionHandler)
         Util::spinRunLoop();
+
+    bool isFragmentNavigation = navigationAwaitingPolicy == NavigationAwaitingPolicy::FragmentFromAPI || navigationAwaitingPolicy == NavigationAwaitingPolicy::FragmentFromWebProcess;
+    if (killIframeProcess == KillIframeProcess::WhileHiddenBeforeNavigation)
+        [webView addToTestWindow];
+    else {
+        killIframeProcessForMemoryLimit(webView.get());
+        runFunctionsDispatchedToMainRunLoop();
+    }
+
+    if (isFragmentNavigation) {
+        // Fragment navigations do not supersede a crash reload, so the reload starts immediately without waiting for the policy decision.
+        EXPECT_TRUE(Util::waitFor([&] {
+            return [navigationDelegate didFinishNavigationCount] > 1;
+        }));
+        EXPECT_EQ(exampleRequests, 2u);
+        EXPECT_EQ([navigationDelegate crashCount], 0u);
+        delayedNavigationDecisionHandler(WKNavigationActionPolicyAllow);
+        runFunctionsDispatchedToMainRunLoop();
+        return;
+    }
+
+    // A cross-document navigation awaiting policy supersedes the crash reload when the reload comes due,
+    // even if the client later cancels or downloads it.
+    runFunctionsDispatchedToMainRunLoop();
+    EXPECT_EQ(exampleRequests, 1u);
+
+    delayedNavigationDecisionHandler(navigationAwaitingPolicy == NavigationAwaitingPolicy::DownloadedByClient ? WKNavigationActionPolicyDownload : WKNavigationActionPolicyCancel);
+    if (navigationAwaitingPolicy == NavigationAwaitingPolicy::DownloadedByClient)
+        Util::run(&downloadStarted);
+    runFunctionsDispatchedToMainRunLoop();
+    if (navigationAwaitingPolicy != NavigationAwaitingPolicy::DownloadedByClient)
+        EXPECT_FALSE([webView isLoading]);
+    EXPECT_EQ(exampleRequests, 1u);
+    EXPECT_EQ([navigationDelegate didStartProvisionalNavigationCount], 1u);
+
+    [webView removeFromSuperview];
+    runFunctionsDispatchedToMainRunLoop();
+    [webView addToTestWindow];
+    runFunctionsDispatchedToMainRunLoop();
+    if (navigationAwaitingPolicy != NavigationAwaitingPolicy::DownloadedByClient)
+        EXPECT_FALSE([webView isLoading]);
+    EXPECT_EQ(exampleRequests, 1u);
+    EXPECT_EQ([navigationDelegate didStartProvisionalNavigationCount], 1u);
+    EXPECT_EQ([navigationDelegate crashCount], 0u);
+}
+
+TEST(SiteIsolation, DeferredCrashReloadHappensAfterFragmentNavigationAwaitingPolicy)
+{
+    runCrashReloadAfterNavigationPolicyDecisionTest(KillIframeProcess::WhileHiddenBeforeNavigation, NavigationAwaitingPolicy::FragmentFromAPI);
+}
+
+TEST(SiteIsolation, SubframeCrashWhileFragmentNavigationAwaitsPolicyReloads)
+{
+    runCrashReloadAfterNavigationPolicyDecisionTest(KillIframeProcess::DuringNavigation, NavigationAwaitingPolicy::FragmentFromWebProcess);
+}
+
+TEST(SiteIsolation, DeferredCrashReloadCanceledWhenViewShownBeforeClientCancelsNavigation)
+{
+    runCrashReloadAfterNavigationPolicyDecisionTest(KillIframeProcess::WhileHiddenBeforeNavigation, NavigationAwaitingPolicy::CancelledByClient);
+}
+
+TEST(SiteIsolation, DeferredCrashReloadCanceledWhenViewShownBeforeClientDownloadsNavigation)
+{
+    runCrashReloadAfterNavigationPolicyDecisionTest(KillIframeProcess::WhileHiddenBeforeNavigation, NavigationAwaitingPolicy::DownloadedByClient);
+}
+
+TEST(SiteIsolation, SubframeCrashWhileMainFrameNavigationAwaitsPolicyDoesNotReloadAfterCancel)
+{
+    runCrashReloadAfterNavigationPolicyDecisionTest(KillIframeProcess::DuringNavigation, NavigationAwaitingPolicy::CancelledByClient);
+}
+
+static void runPostToCurrentURLWithFragmentSupersedesCrashReloadTest(KillIframeProcess killIframeProcess)
+{
+    size_t exampleGetRequests { 0 };
+    size_t examplePostRequests { 0 };
+    HTTPServer server(HTTPServer::UseCoroutines::Yes, [&](Connection connection) -> ConnectionTask {
+        while (1) {
+            auto request = co_await connection.awaitableReceiveHTTPRequest();
+            auto path = HTTPServer::parsePath(request);
+            if (path == "/example"_s) {
+                if (spanHasPrefix(request.span(), "POST "_span)) {
+                    ++examplePostRequests;
+                    co_await connection.awaitableSend(HTTPResponse("posted"_s).serialize());
+                    continue;
+                }
+                ++exampleGetRequests;
+                co_await connection.awaitableSend(HTTPResponse("<!DOCTYPE html><form method='post'><input name='field' value='value'></form><iframe src='https://webkit.org/webkit'></iframe>"_s).serialize());
+                continue;
+            }
+            if (path == "/webkit"_s) {
+                co_await connection.awaitableSend(HTTPResponse("webkit"_s).serialize());
+                continue;
+            }
+            EXPECT_FALSE(true);
+        }
+    }, HTTPServer::Protocol::HttpsProxy);
+    auto [webView, navigationDelegate] = siteIsolatedWebViewWithoutCrashHandler(server);
+    __block BlockPtr<void(WKNavigationActionPolicy)> delayedNavigationDecisionHandler;
+    navigationDelegate.get().decidePolicyForNavigationAction = ^(WKNavigationAction *action, void (^decisionHandler)(WKNavigationActionPolicy)) {
+        if ([action.request.HTTPMethod isEqualToString:@"POST"]) {
+            delayedNavigationDecisionHandler = makeBlockPtr(decisionHandler);
+            return;
+        }
+        decisionHandler(WKNavigationActionPolicyAllow);
+    };
+    [webView loadRequest:[NSURLRequest requestWithURL:[NSURL URLWithString:@"https://example.com/example#section"]]];
+    [navigationDelegate waitForDidFinishNavigation];
+    EXPECT_EQ(exampleGetRequests, 1u);
+
+    if (killIframeProcess == KillIframeProcess::WhileHiddenBeforeNavigation) {
+        [webView removeFromSuperview];
+        killIframeProcessForMemoryLimit(webView.get());
+        runFunctionsDispatchedToMainRunLoop();
+        EXPECT_FALSE([webView isLoading]);
+    }
+
+    // A form without an action posts to the document URL, fragment included. This replaces the document,
+    // so it supersedes the crash reload even though the URL only differs from the current one in the fragment.
+    [webView evaluateJavaScript:@"document.forms[0].submit()" completionHandler:nil];
+    while (!delayedNavigationDecisionHandler)
+        Util::spinRunLoop();
+
+    if (killIframeProcess == KillIframeProcess::WhileHiddenBeforeNavigation)
+        [webView addToTestWindow];
+    else
+        killIframeProcessForMemoryLimit(webView.get());
+    runFunctionsDispatchedToMainRunLoop();
+    runFunctionsDispatchedToMainRunLoop();
+    EXPECT_FALSE([webView isLoading]);
+    EXPECT_EQ(exampleGetRequests, 1u);
+
+    delayedNavigationDecisionHandler(WKNavigationActionPolicyAllow);
+    [navigationDelegate waitForDidFinishNavigation];
+    EXPECT_EQ(examplePostRequests, 1u);
+    EXPECT_EQ(exampleGetRequests, 1u);
+    EXPECT_EQ([navigationDelegate didStartProvisionalNavigationCount], 2u);
+}
+
+TEST(SiteIsolation, DeferredCrashReloadCanceledWhenViewShownWhilePostToCurrentURLWithFragmentAwaitsPolicy)
+{
+    runPostToCurrentURLWithFragmentSupersedesCrashReloadTest(KillIframeProcess::WhileHiddenBeforeNavigation);
+}
+
+TEST(SiteIsolation, SubframeCrashWhilePostToCurrentURLWithFragmentAwaitsPolicyDoesNotReload)
+{
+    runPostToCurrentURLWithFragmentSupersedesCrashReloadTest(KillIframeProcess::DuringNavigation);
 }
 
 static bool hasProcessExited(pid_t pid)

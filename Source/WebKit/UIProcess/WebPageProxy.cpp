@@ -6866,16 +6866,31 @@ static bool isChildFrameOfDocumentMainFrameNavigatedAwayFrom(WebFrameProxy& fram
     return !frame.isMainFrame() && frame.mainFrame() != mainFrame;
 }
 
-static bool isFragmentOnlyNavigation(const WebFrameProxy& frame, const URL& requestURL, WebCore::NavigationType navigationType)
+// Mirrors FrameLoader::shouldPerformFragmentNavigation(): a back/forward traversal, a reload, or a non-GET
+// request loads a new document even if the URL only differs in its fragment.
+static bool isFragmentOnlyNavigation(const WebFrameProxy& frame, const ResourceRequest& request, WebCore::NavigationType navigationType)
 {
-    if (navigationType == WebCore::NavigationType::BackForward)
+    switch (navigationType) {
+    case WebCore::NavigationType::BackForward:
+    case WebCore::NavigationType::Reload:
+    case WebCore::NavigationType::FormResubmitted:
         return false;
-    return requestURL.hasFragmentIdentifier() && equalIgnoringFragmentIdentifier(requestURL, frame.url());
+    case WebCore::NavigationType::FormSubmitted:
+    case WebCore::NavigationType::LinkClicked:
+    case WebCore::NavigationType::Other:
+        break;
+    }
+
+    if (!equalLettersIgnoringASCIICase(request.httpMethod(), "get"_s))
+        return false;
+
+    auto& url = request.url();
+    return url.hasFragmentIdentifier() && equalIgnoringFragmentIdentifier(url, frame.url());
 }
 
-static bool clientLoadNavigatesToAnotherDocument(const WebFrameProxy* mainFrame, const API::Navigation& navigation)
+static bool navigatesToAnotherDocument(const WebFrameProxy* mainFrame, const API::Navigation& navigation)
 {
-    // If there is no current main frame, the client load will load a document into a new main frame.
+    // If there is no current main frame, the load will load a document into a new main frame.
     if (!mainFrame)
         return true;
 
@@ -6883,7 +6898,8 @@ static bool clientLoadNavigatesToAnotherDocument(const WebFrameProxy* mainFrame,
     if (navigation.reloadItem() || navigation.substituteData() || navigation.targetItem())
         return true;
 
-    return !isFragmentOnlyNavigation(*mainFrame, navigation.currentRequest().url(), WebCore::NavigationType::Other);
+    auto navigationType = navigation.lastNavigationAction() ? navigation.lastNavigationAction()->navigationType : WebCore::NavigationType::Other;
+    return !isFragmentOnlyNavigation(*mainFrame, navigation.currentRequest(), navigationType);
 }
 
 void WebPageProxy::receivedNavigationActionPolicyDecision(WebProcessProxy& processInitiatingNavigation, PolicyAction policyAction, API::Navigation& navigation, Ref<API::NavigationAction>&& navigationAction, ProcessSwapRequestedByClient processSwapRequestedByClient, WebFrameProxy& frame, const FrameInfoData& frameInfo, WasNavigationIntercepted wasNavigationIntercepted, std::optional<PolicyDecisionConsoleMessage>&& message, CompletionHandler<void(PolicyDecision&&)>&& completionHandler)
@@ -7048,7 +7064,7 @@ void WebPageProxy::receivedNavigationActionPolicyDecision(WebProcessProxy& proce
         emptyDocumentSwitchDecision = browsingContextGroupSwitchDecisionForEmptyDocument(*mainFrame, navigation);
     navigation.setBrowsingContextGroupSwitchDecisionForEmptyDocument(emptyDocumentSwitchDecision);
 
-    bool isFragmentOnlyMainFrameNavigation = frame.isMainFrame() && isFragmentOnlyNavigation(frame, navigation.currentRequest().url(), navigationAction->navigationType());
+    bool isFragmentOnlyMainFrameNavigation = frame.isMainFrame() && isFragmentOnlyNavigation(frame, navigation.currentRequest(), navigationAction->navigationType());
 
     if (frame.isMainFrame() && !isFragmentOnlyMainFrameNavigation) {
         m_shouldReloadDueToCrashWhenVisible = false;
@@ -13330,7 +13346,7 @@ void WebPageProxy::decidePolicyForNavigationAction(Ref<WebProcessProxy>&& proces
         }
         completionHandlerWrapper(policyAction);
 
-    }, ShouldExpectSafeBrowsingResult::No, shouldExpectAppBoundDomainResult, shouldWaitForInitialLinkDecorationFilteringData, shouldWaitForSiteHasStorageCheck, shouldWaitForEnhancedSecurityLink, navigationAction->shouldPerformDownload() && !navigationAction->isRedirect() ? WebFrameProxy::NavigatesThisFrame::No : WebFrameProxy::NavigatesThisFrame::Yes);
+    }, ShouldExpectSafeBrowsingResult::No, shouldExpectAppBoundDomainResult, shouldWaitForInitialLinkDecorationFilteringData, shouldWaitForSiteHasStorageCheck, shouldWaitForEnhancedSecurityLink, navigationAction->shouldPerformDownload() && !navigationAction->isRedirect() ? WebFrameProxy::NavigatesThisFrame::No : WebFrameProxy::NavigatesThisFrame::Yes, navigation.get());
     if (shouldExpectSafeBrowsingResult == ShouldExpectSafeBrowsingResult::Yes)
         beginSafeBrowsingCheck(request.url(), *navigation, frame.isMainFrame());
     if (shouldWaitForInitialLinkDecorationFilteringData == ShouldWaitForInitialLinkDecorationFilteringData::Yes)
@@ -13693,7 +13709,7 @@ void WebPageProxy::decidePolicyForResponseShared(Ref<WebProcessProxy>&& processM
         }
 #endif
         completionHandlerWrapper(policyAction);
-    }, expectSafeBrowsing , ShouldExpectAppBoundDomainResult::No, ShouldWaitForInitialLinkDecorationFilteringData::No, ShouldWaitForSiteHasStorageCheck::No, ShouldWaitForEnhancedSecurityLinkCheck::No, WebFrameProxy::NavigatesThisFrame::Yes);
+    }, expectSafeBrowsing , ShouldExpectAppBoundDomainResult::No, ShouldWaitForInitialLinkDecorationFilteringData::No, ShouldWaitForSiteHasStorageCheck::No, ShouldWaitForEnhancedSecurityLinkCheck::No, WebFrameProxy::NavigatesThisFrame::Yes, navigation.get());
     if (expectSafeBrowsing == ShouldExpectSafeBrowsingResult::Yes && navigation) {
         navigation->whenSafeBrowsingCheckCompletes([listener] mutable {
             listener->didReceiveSafeBrowsingResults();
@@ -18024,6 +18040,7 @@ void WebPageProxy::notifyClientOfProcessTermination(ProcessID processID, Process
     if (!handledByClient && shouldReloadAfterProcessTermination(reason)) {
         if (hasMainFrameNavigationInFlight()) {
             WEBPAGEPROXY_RELEASE_LOG_ERROR(Loading, "notifyClientOfProcessTermination: Not reloading the page because a main frame navigation is in progress");
+            internals().subframeTerminationEvent = std::nullopt;
             return;
         }
 
@@ -18049,12 +18066,18 @@ void WebPageProxy::maybeReloadAfterCrashWhenVisible()
         if (!protectedThis || !protectedThis->m_shouldReloadDueToCrashWhenVisible)
             return;
 
-        // Defer while a main frame navigation is in flight (e.g. an API load that hasn't requested policy yet).
         RefPtr pageClient = protectedThis->pageClient();
-        if (!pageClient || !pageClient->isMainViewVisible() || protectedThis->hasMainFrameNavigationInFlight())
+        if (!pageClient || !pageClient->isMainViewVisible())
             return;
 
         protectedThis->m_shouldReloadDueToCrashWhenVisible = false;
+        // FIXME: Keep m_shouldReloadDueToCrashWhenVisible until the main frame commits and retry
+        // maybeReloadAfterCrashWhenVisible() if the in-flight navigation ends without committing.
+        if (protectedThis->hasMainFrameNavigationInFlight()) {
+            protectedThis->internals().subframeTerminationEvent = std::nullopt;
+            return;
+        }
+
         WEBPAGEPROXY_RELEASE_LOG_WITH_THIS(ViewState, protectedThis, "maybeReloadAfterCrashWhenVisible: view is visible after a crash, attempt a reload");
         protectedThis->tryReloadAfterProcessTermination();
     });
@@ -18067,8 +18090,11 @@ bool WebPageProxy::hasMainFrameNavigationInFlight() const
     if (m_provisionalPage || pageLoadState().hasUncommittedProvisionalLoad())
         return true;
 
-    if (m_mainFrame && m_mainFrame->hasActiveNavigationPolicyListener())
-        return true;
+    RefPtr mainFrame = m_mainFrame;
+    if (mainFrame) {
+        if (RefPtr navigation = mainFrame->activeNavigationPolicyListenerNavigation(); navigation && navigatesToAnotherDocument(mainFrame.get(), *navigation))
+            return true;
+    }
 
     // pendingAPIRequest is not cleared when a load becomes a download, so also check m_navigationState.
     auto navigationID = pageLoadState().uncommittedPendingAPIRequest().navigationID;
@@ -18077,8 +18103,7 @@ bool WebPageProxy::hasMainFrameNavigationInFlight() const
     RefPtr navigation = m_navigationState->navigation(*navigationID);
     if (!navigation)
         return false;
-    RefPtr mainFrame = m_mainFrame;
-    return clientLoadNavigatesToAnotherDocument(mainFrame.get(), *navigation);
+    return navigatesToAnotherDocument(mainFrame.get(), *navigation);
 }
 
 void WebPageProxy::tryReloadAfterProcessTermination()
