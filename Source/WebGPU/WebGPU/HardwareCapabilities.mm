@@ -601,18 +601,19 @@ static HardwareCapabilities::BaseCapabilities mergeBaseCapabilities(const Hardwa
     };
 }
 
-static bool isSupportedEnvironment()
+static bool isSupportedEnvironment(id<MTLDevice> device)
 {
 #if PLATFORM(IOS_FAMILY_SIMULATOR) && !CPU(ARM64)
+    UNUSED_PARAM(device);
     return false;
 #else
-    static bool result = [] {
+    static bool result = [device] {
         uint32_t isVM = 0;
         size_t size = sizeof(isVM);
         if (!sysctlbyname("kern.hv_vmm_present", &isVM, &size, NULL, 0)) {
             if (isVM) {
                 id value = [[NSUserDefaults standardUserDefaults] objectForKey:@"WebKitAllowWebGPUOnVMs"];
-                return value ? static_cast<bool>([value boolValue]) : true;
+                return value ? static_cast<bool>([value boolValue]) : !isShaderValidationEnabled(device);
             }
             return true;
         }
@@ -624,7 +625,7 @@ static bool isSupportedEnvironment()
 
 static std::optional<HardwareCapabilities> rawHardwareCapabilities(id<MTLDevice> device)
 {
-    if (!isSupportedEnvironment())
+    if (!isSupportedEnvironment(device))
         return std::nullopt;
 
     std::optional<HardwareCapabilities> result;
