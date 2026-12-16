@@ -297,9 +297,7 @@ void StyleChangeInvalidation::updateForInitialStyle()
     invalidateSmartImageResizer(nullptr);
 #endif
     updateViewRegistrations(nullptr);
-#if ENABLE(IOS_TOUCH_EVENTS) || PLATFORM(IOS_FAMILY)
-    invalidateRenderingDependentRegions(nullptr);
-#endif
+    // The layout that inserting the renderer causes invalidates the rendering dependent regions, see LocalFrameView::didLayout().
 
     // As invalidateSVGResourceDependentsAfterChange(). A new stop invalidates its gradient from
     // RenderTreeUpdater::Observers::didCreateRenderer().
@@ -460,7 +458,7 @@ void StyleChangeInvalidation::invalidateViewAfterChange(const Style::ComputedSty
     };
     invalidateCanvasBackground();
 #if ENABLE(IOS_TOUCH_EVENTS) || PLATFORM(IOS_FAMILY)
-    invalidateRenderingDependentRegions(&oldStyle);
+    invalidateRenderingDependentRegions(oldStyle);
 #endif
 }
 
@@ -2257,10 +2255,10 @@ void StyleChangeInvalidation::notifyTextManipulationController()
 
 // Document::invalidateRenderingDependentRegions() only updates the touch event and event tracking regions of iOS.
 #if ENABLE(IOS_TOUCH_EVENTS) || PLATFORM(IOS_FAMILY)
-void StyleChangeInvalidation::invalidateRenderingDependentRegions(const Style::ComputedStyle* oldStyle)
+void StyleChangeInvalidation::invalidateRenderingDependentRegions(const Style::ComputedStyle& oldStyle)
 {
     auto regionsMayHaveChanged = [&] {
-        if (oldStyle && effectiveVisibilityOrZIndexChanged(*oldStyle, protect(m_renderer->style())))
+        if (effectiveVisibilityOrZIndexChanged(oldStyle, protect(m_renderer->style())))
             return true;
 #if ENABLE(IOS_TOUCH_EVENTS)
         // The layer may have moved.

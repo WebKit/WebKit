@@ -129,7 +129,7 @@ private:
     void notifyAccessibilityOfInertOrVisibilityChange(const Style::ComputedStyle& oldStyle);
     void notifyTextManipulationController();
 #if ENABLE(IOS_TOUCH_EVENTS) || PLATFORM(IOS_FAMILY)
-    void invalidateRenderingDependentRegions(const Style::ComputedStyle* oldStyle);
+    void invalidateRenderingDependentRegions(const Style::ComputedStyle& oldStyle);
 #endif
 #if !PLATFORM(IOS_FAMILY)
     void scheduleCursorUpdate(const Style::ComputedStyle& oldStyle);
