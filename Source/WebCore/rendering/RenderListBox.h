@@ -123,6 +123,8 @@ public:
     bool listIndexIsVisible(int index);
 
     int scrollToward(const IntPoint&); // Returns the new index or -1 if no scroll occurred
+    // Scrolls toward the mouse position while pan scrolling. Returns the new index or -1 if no scroll occurred.
+    int panScrollToward(const IntPoint& panStartMousePosition);
 
     unsigned size() const;
 
@@ -144,7 +146,6 @@ private:
 
     ASCIILiteral renderName() const override { return "RenderListBox"_s; }
 
-    void updateFromElement() override;
     bool hasControlClip() const override { return true; }
     LayoutRect controlClipRect(const LayoutPoint&) const override;
 
@@ -156,13 +157,9 @@ private:
     LogicalExtentComputedValues computeLogicalHeight(LayoutUnit logicalHeight, LayoutUnit logicalTop) const override;
 
     void layout() override;
+    void insertedIntoTree() final;
 
     bool canBeProgramaticallyScrolled() const override { return true; }
-    void autoscroll(const IntPoint&) override;
-    void stopAutoscroll() override;
-
-    void panScroll(const IntPoint&) override;
-
     int verticalScrollbarWidth() const override;
     int horizontalScrollbarHeight() const override;
     int scrollLeft() const override;
@@ -254,12 +251,11 @@ private:
 
     int indexOffset() const;
 
-    void setOptionsChanged() { m_optionsChanged = true; }
+    void updateOptionsWidth();
 
     SelectState m_selectState;
-    bool m_optionsChanged { true };
+    bool m_needsOptionsWidthUpdate { true };
     bool m_scrollToRevealSelectionAfterLayout { false };
-    bool m_inAutoscroll { false };
     int m_optionsLogicalWidth { 0 };
 
     RefPtr<Scrollbar> m_scrollbar;

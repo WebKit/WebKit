@@ -74,7 +74,9 @@ public:
     LayoutUnit clientPaddingRight() const;
 #endif
 
+#if PLATFORM(IOS_FAMILY)
     void updateFromElement() final;
+#endif
 
 private:
     void element() const = delete;
@@ -94,13 +96,11 @@ private:
     std::optional<LayoutUnit> firstLineBaseline() const override { return RenderBlock::firstLineBaseline(); }
 
     void setSelectState(SelectState&&);
-    void setOptionsChanged(bool changed) { m_needsOptionsWidthUpdate = changed; }
     void updateOptionsWidth();
 
     bool isFlexibleBoxImpl() const override { return true; }
 
     SelectState m_selectState;
-    bool m_needsOptionsWidthUpdate;
     int m_optionsWidth;
     int m_widthWithoutOptions { 0 };
 };

@@ -275,8 +275,7 @@ public:
     bool canAutoscroll() const;
     IntSize calculateAutoscrollDirection(const IntPoint& windowPoint) const;
     static RenderBox* findAutoscrollable(RenderObject*);
-    virtual void stopAutoscroll() { }
-    virtual void panScroll(const IntPoint&);
+    void panScroll(const IntPoint&);
 
     bool usesCompositedScrolling() const;
 

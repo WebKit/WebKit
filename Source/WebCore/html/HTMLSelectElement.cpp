@@ -91,6 +91,7 @@
 #include "UnicodeBidi.h"
 #include "UserAgentParts.h"
 #include <JavaScriptCore/ConsoleTypes.h>
+#include <wtf/SetForScope.h>
 #include <wtf/TZoneMallocInlines.h>
 #include <wtf/text/MakeString.h>
 #include <wtf/text/StringBuilder.h>
@@ -1546,6 +1547,40 @@ void HTMLSelectElement::handleListBoxMouseRelease()
     listBoxOnChange();
 }
 
+void HTMLSelectElement::autoscrollListBox()
+{
+    CheckedPtr listBox = dynamicDowncast<RenderListBox>(renderer());
+    RefPtr frame = document().frame();
+    if (!listBox || !frame)
+        return;
+
+    auto mousePosition = flooredIntPoint(protect(frame->view())->windowToContents(frame->eventHandler().lastKnownMousePosition()));
+    int endIndex = listBox->scrollToward(mousePosition);
+    if (endIndex < 0 || isDisabledFormControl())
+        return;
+
+    SetForScope isAutoscrollingListBox { m_isAutoscrollingListBox, true };
+    updateListBoxSelectionForDrag(endIndex);
+}
+
+void HTMLSelectElement::panScrollListBox(const IntPoint& panStartMousePosition)
+{
+    CheckedPtr listBox = dynamicDowncast<RenderListBox>(renderer());
+    if (!listBox || listBox->panScrollToward(panStartMousePosition) < 0)
+        return;
+
+    SetForScope isAutoscrollingListBox { m_isAutoscrollingListBox, true };
+    updateListBoxSelection(!multiple());
+}
+
+void HTMLSelectElement::stopListBoxAutoscroll()
+{
+    if (isDisabledFormControl())
+        return;
+
+    handleListBoxMouseRelease();
+}
+
 void HTMLSelectElement::dispatchChangeEventForMenuList()
 {
     ASSERT(isSingleSelectDropdownBox());
@@ -1563,6 +1598,10 @@ void HTMLSelectElement::scrollToSelection()
 {
 #if !PLATFORM(IOS_FAMILY)
     if (usesMenuList())
+        return;
+
+    // Autoscrolling has already scrolled to the selection.
+    if (m_isAutoscrollingListBox)
         return;
 
     if (CheckedPtr renderer = dynamicDowncast<RenderListBox>(this->renderer()))

@@ -912,7 +912,6 @@ void StyleChangeInvalidation::updateMenuListOptionsWidth(const Style::ComputedSt
     if (oldStyle && oldStyle->fontCascadeEqual(protect(menuList->style())) && oldStyle->textTransform() == menuList->style().textTransform())
         return;
     menuList->updateOptionsWidth();
-    menuList->setOptionsChanged(false);
 }
 
 void StyleChangeInvalidation::updateListBoxOptionsWidth(const Style::ComputedStyle* oldStyle)
@@ -922,10 +921,7 @@ void StyleChangeInvalidation::updateListBoxOptionsWidth(const Style::ComputedSty
         return;
     if (oldStyle && oldStyle->fontCascadeEqual(protect(listBox->style())) && oldStyle->textTransform() == listBox->style().textTransform())
         return;
-    listBox->setOptionsChanged();
-    // Before the list box is attached, HTMLFormControlElement::didAttachRenderers() calls updateFromElement().
-    if (listBox->parent())
-        listBox->updateFromElement();
+    listBox->updateOptionsWidth();
 }
 
 void StyleChangeInvalidation::invalidateAsInitialContainingBlockAfterChange(const Style::ComputedStyle& oldStyle)

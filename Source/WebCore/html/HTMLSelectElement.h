@@ -202,6 +202,9 @@ public:
     void updateListBoxSelection(bool deselectOtherOptions);
     bool updateListBoxSelectionForDrag(int listIndex);
     void handleListBoxMouseRelease();
+    void autoscrollListBox();
+    void panScrollListBox(const IntPoint& panStartMousePosition);
+    void stopListBoxAutoscroll();
 
     // For use in the implementation of HTMLOptionElement.
     void optionSelectionStateChanged(HTMLOptionElement&, bool optionIsSelected);
@@ -393,6 +396,7 @@ private:
     bool m_activeSelectionState;
     bool m_allowsNonContiguousSelection;
     bool m_isCapturingMouseEvents { false };
+    bool m_isAutoscrollingListBox { false };
     mutable bool m_shouldRecalcListItems;
     unsigned m_selectedContentDescendantCount { 0 };
     bool m_hasQueuedSelectedContentUpdate { false };

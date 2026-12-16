@@ -52,7 +52,6 @@ WTF_MAKE_TZONE_ALLOCATED_IMPL(RenderMenuList);
 
 RenderMenuList::RenderMenuList(HTMLSelectElement& element, UniqueRef<Style::ComputedStyle>&& style)
     : RenderFlexibleBox(Type::MenuList, element, WTF::move(style))
-    , m_needsOptionsWidthUpdate(true)
     , m_optionsWidth(0)
 {
     ASSERT(isRenderMenuList());
@@ -70,12 +69,7 @@ void RenderMenuList::setSelectState(SelectState&& state)
     if (m_selectState == state)
         return;
     m_selectState = WTF::move(state);
-    m_needsOptionsWidthUpdate = true;
-    // Before the menu list is attached, HTMLFormControlElement::didAttachRenderers() calls updateFromElement().
-    if (!parent())
-        return;
     updateOptionsWidth();
-    m_needsOptionsWidthUpdate = false;
 }
 
 #if ASSERT_ENABLED
@@ -112,17 +106,13 @@ void RenderMenuList::updateOptionsWidth()
         setNeedsLayoutAndInvalidateContentLogicalWidths();
 }
 
+#if PLATFORM(IOS_FAMILY)
 void RenderMenuList::updateFromElement()
 {
-    if (m_needsOptionsWidthUpdate) {
-        updateOptionsWidth();
-        m_needsOptionsWidthUpdate = false;
-    }
-#if PLATFORM(IOS_FAMILY)
     // iOS border-radius hack.
     setNeedsLayout();
-#endif
 }
+#endif
 
 LayoutRect RenderMenuList::controlClipRect(const LayoutPoint& additionalOffset) const
 {
