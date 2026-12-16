@@ -25,7 +25,6 @@
 
 #import "config.h"
 
-#import "Helpers/DeprecatedGlobalValues.h"
 #import "Helpers/cocoa/HTTPServer.h"
 #import "Helpers/PlatformUtilities.h"
 #import "Helpers/Test.h"
@@ -41,9 +40,12 @@
 static int provisionalLoadCount;
 
 @interface LoadAlternateHTMLStringFromProvisionalLoadErrorController : NSObject <WKNavigationDelegate>
+- (void)waitForDidFinishNavigation;
 @end
 
-@implementation LoadAlternateHTMLStringFromProvisionalLoadErrorController
+@implementation LoadAlternateHTMLStringFromProvisionalLoadErrorController {
+    bool _didFinishNavigation;
+}
 
 - (void)webView:(WKWebView *)webView didFailProvisionalNavigation:(WKNavigation *)navigation withError:(NSError *)error
 {
@@ -53,12 +55,19 @@ static int provisionalLoadCount;
 
 - (void)webView:(WKWebView *)webView didFinishNavigation:(WKNavigation *)navigation
 {
-    isDone = true;
+    _didFinishNavigation = true;
 }
 
 - (void)webView:(WKWebView *)webView didStartProvisionalNavigation:(WKNavigation *)navigation
 {
     provisionalLoadCount++;
+}
+
+- (void)waitForDidFinishNavigation
+{
+    EXPECT_FALSE(_didFinishNavigation);
+    TestWebKitAPI::Util::run(&_didFinishNavigation);
+    _didFinishNavigation = false;
 }
 
 @end
@@ -73,16 +82,13 @@ TEST(WKWebView, LoadAlternateHTMLStringFromProvisionalLoadError)
     [webView setNavigationDelegate:controller.get()];
 
     [webView loadRequest:[NSURLRequest requestWithURL:[NSURL URLWithString:unloadableURL]]];
-    TestWebKitAPI::Util::run(&isDone);
-    isDone = false;
+    [controller waitForDidFinishNavigation];
 
     [webView loadRequest:[NSURLRequest requestWithURL:[NSURL URLWithString:loadableURL]]];
-    TestWebKitAPI::Util::run(&isDone);
-    isDone = false;
+    [controller waitForDidFinishNavigation];
 
     [webView goBack];
-    TestWebKitAPI::Util::run(&isDone);
-    isDone = false;
+    [controller waitForDidFinishNavigation];
 
     WKBackForwardList *list = [webView backForwardList];
     EXPECT_EQ((NSUInteger)0, list.backList.count);
@@ -95,8 +101,7 @@ TEST(WKWebView, LoadAlternateHTMLStringFromProvisionalLoadError)
         return;
 
     [webView goForward];
-    TestWebKitAPI::Util::run(&isDone);
-    isDone = false;
+    [controller waitForDidFinishNavigation];
 
     EXPECT_EQ((NSUInteger)1, list.backList.count);
     EXPECT_EQ((NSUInteger)0, list.forwardList.count);
@@ -117,8 +122,7 @@ TEST(WKWebView, LoadAlternateHTMLStringFromProvisionalLoadErrorBackToBack)
         [webView loadRequest:[NSURLRequest requestWithURL:targetURL]];
         [webView loadRequest:[NSURLRequest requestWithURL:targetURL]];
 
-        isDone = false;
-        TestWebKitAPI::Util::run(&isDone);
+        [delegate waitForDidFinishNavigation];
         // We should only start 1 provisional load for the _loadAlternateHTMLString.
         EXPECT_EQ(1, provisionalLoadCount);
     }
@@ -140,7 +144,7 @@ TEST(WKWebView, LoadNilAlternateHTMLStringDoesNotCrash)
     [webView _loadAlternateHTMLString:nil baseURL:nil forUnreachableURL:[NSURL URLWithString:@"https://www.example.com"]];
     IGNORE_NULL_CHECK_WARNINGS_END
 
-    TestWebKitAPI::Util::run(&isDone);
+    [controller waitForDidFinishNavigation];
 }
 
 TEST(WKWebView, LoadAlternateHTMLStringFromProvisionalLoadErrorReload)
@@ -151,20 +155,16 @@ TEST(WKWebView, LoadAlternateHTMLStringFromProvisionalLoadErrorReload)
 
     NSURL *invalidURL = [NSURL URLWithString:@"https://www.example.com%3C%3E/"];
     [webView loadRequest:[NSURLRequest requestWithURL:invalidURL]];
-    TestWebKitAPI::Util::run(&isDone);
-    isDone = false;
+    [controller waitForDidFinishNavigation];
 
     [webView reload];
-    TestWebKitAPI::Util::run(&isDone);
-    isDone = false;
+    [controller waitForDidFinishNavigation];
 
     [webView reloadFromOrigin];
-    TestWebKitAPI::Util::run(&isDone);
-    isDone = false;
+    [controller waitForDidFinishNavigation];
 
     [webView _reloadExpiredOnly];
-    TestWebKitAPI::Util::run(&isDone);
-    isDone = false;
+    [controller waitForDidFinishNavigation];
 
     WKBackForwardList *list = [webView backForwardList];
     EXPECT_EQ((NSUInteger)0, list.backList.count);
