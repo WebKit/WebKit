@@ -50,7 +50,7 @@ except ImportError:
         "See https://github.com/WebKit/WebKit/tree/main/Tools/Scripts/libraries/webkitcorepy"
     )
 
-version = Version(7, 2, 3)
+version = Version(7, 3, 0)
 
 AutoInstall.register(Package('fasteners', Version(0, 15, 0)))
 AutoInstall.register(Package('markupsafe', Version(3, 0, 3), pypi_name='MarkupSafe', wheel=True))
@@ -69,6 +69,7 @@ else:
 from webkitscmpy.contributor import Contributor
 from webkitscmpy.commit import Commit
 from webkitscmpy.commit_classifier import CommitClassifier
+from webkitscmpy.pickable_exceptions import PickableExceptions
 from webkitscmpy.pull_request import PullRequest
 from webkitscmpy.scm_base import ScmBase
 
@@ -82,6 +83,7 @@ __all__ = [
     'CommitClassifier',
     'Contributor',
     'Package',
+    'PickableExceptions',
     'PullRequest',
     'ScmBase',
     'Version',
