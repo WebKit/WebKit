@@ -1820,7 +1820,8 @@ GTEST_ALLOW_UNINSTANTIATED_PARAMETERIZED_TEST(TextureUploadFormatCombinationTest
 ANGLE_INSTANTIATE_TEST_COMBINE_1(TextureUploadFormatCombinationTest,
                                  UploadCombinationTestPrint,
                                  testing::ValuesIn(AllUploadVariants()),
-                                 ANGLE_ALL_TEST_PLATFORMS_ES3);
+                                 ANGLE_ALL_TEST_PLATFORMS_ES3,
+                                 ES3_WEBGPU());
 
 namespace
 {

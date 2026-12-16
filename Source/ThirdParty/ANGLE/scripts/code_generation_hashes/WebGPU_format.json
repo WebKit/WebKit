@@ -6,7 +6,7 @@
   "src/libANGLE/renderer/wgpu/gen_wgpu_format_table.py":
     "2bfcc8355154c904c9c3e2739402e39f",
   "src/libANGLE/renderer/wgpu/wgpu_format_map.json":
-    "404e8006bb2ee6ed9dfa9607ce5a7c9f",
+    "5285038204a1afcac5e0e33737207922",
   "src/libANGLE/renderer/wgpu/wgpu_format_table_autogen.cpp":
-    "b33e7560f499718f0940060d6e6c7f39"
+    "1690a466e5c120d490f3775cc028a7e0"
 }
