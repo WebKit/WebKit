@@ -483,11 +483,27 @@ auto IntersectionObserver::computeIntersectionState(const IntersectionObserverRe
 
     auto localTargetBounds = targetRenderer->localBoundsForIntersection();
 
+    auto& scrollMargin = scrollMarginBox();
+    auto expandedByScrollMargin = [&](const LayoutRect& clipRect) {
+        auto adjustedClipRect = clipRect;
+        adjustedClipRect.expand(LayoutBoxExtent {
+            Style::evaluate<LayoutUnit>(scrollMargin.top(), clipRect.height(), Style::ZoomFactor::none()),
+            Style::evaluate<LayoutUnit>(scrollMargin.right(), clipRect.width(), Style::ZoomFactor::none()),
+            Style::evaluate<LayoutUnit>(scrollMargin.bottom(), clipRect.height(), Style::ZoomFactor::none()),
+            Style::evaluate<LayoutUnit>(scrollMargin.left(), clipRect.width(), Style::ZoomFactor::none())
+        });
+        return adjustedClipRect;
+    };
+
     auto rootRelativeTargetRect = [&]() -> std::optional<LayoutRect> {
         if (targetRenderer->isSkippedContent())
             return std::nullopt;
 
         if (root()) {
+            auto applyScrollMargin = [&](const Frame&, const LayoutRect& clipRect) -> std::optional<LayoutRect> {
+                return expandedByScrollMargin(clipRect);
+            };
+            ClipRectAdjuster scrollMarginAdjuster { applyScrollMargin };
             auto result = targetRenderer->computeVisibleRectsInContainer(
                 { localTargetBounds },
                 rootRenderer,
@@ -497,6 +513,7 @@ auto IntersectionObserver::computeIntersectionState(const IntersectionObserverRe
                         VisibleRectContext::Option::ApplyCompositedClips,
                         VisibleRectContext::Option::ApplyCompositedContainerScrolls
                     },
+                    .scrollContainerClipRectAdjuster = &scrollMarginAdjuster,
                 },
                 { }
             );
@@ -510,7 +527,6 @@ auto IntersectionObserver::computeIntersectionState(const IntersectionObserverRe
         // then scroll margin is applied to same-origin frame 1/2 but not to cross-origin and main frames.
         // Clips are visited from the target's frame outwards, so stop applying scroll margin once we see a cross-origin frame.
         Ref targetSecurityOrigin = protect(target.document())->securityOrigin();
-        auto& scrollMargin = scrollMarginBox();
         bool hasSeenCrossOriginFrame = false;
         auto applyScrollMargin = [&](const Frame& frame, const LayoutRect& clipRect) -> std::optional<LayoutRect> {
             if (!hasSeenCrossOriginFrame) {
@@ -520,14 +536,7 @@ auto IntersectionObserver::computeIntersectionState(const IntersectionObserverRe
             if (hasSeenCrossOriginFrame)
                 return std::nullopt;
 
-            auto adjustedClipRect = clipRect;
-            adjustedClipRect.expand(LayoutBoxExtent {
-                Style::evaluate<LayoutUnit>(scrollMargin.top(), clipRect.height(), Style::ZoomFactor::none()),
-                Style::evaluate<LayoutUnit>(scrollMargin.right(), clipRect.width(), Style::ZoomFactor::none()),
-                Style::evaluate<LayoutUnit>(scrollMargin.bottom(), clipRect.height(), Style::ZoomFactor::none()),
-                Style::evaluate<LayoutUnit>(scrollMargin.left(), clipRect.width(), Style::ZoomFactor::none())
-            });
-            return adjustedClipRect;
+            return expandedByScrollMargin(clipRect);
         };
 
         return targetRenderer->computeClippedRectInMainFrameContentCoordinates(localTargetBounds, applyScrollMargin);
