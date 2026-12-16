@@ -677,6 +677,7 @@
 				WebKit/WKWebView/WKWebExtensionAPILocalization.mm = "-fobjc-arc";
 			};
 			membershipExceptions = (
+				JavaScriptCore/BytecodeIndex.cpp,
 				JavaScriptCore/DisallowVMEntry.cpp,
 				JavaScriptCore/InspectorConsoleMessage.cpp,
 				JavaScriptCore/JSRunLoopTimer.mm,
