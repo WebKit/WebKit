@@ -132,6 +132,7 @@ static constexpr bool traceHandlerChains = false;
     macro(GetByIdDirectArgumentsLengthHandler) \
     macro(GetByIdScopedArgumentsLengthHandler) \
     macro(GetByIdRegExpLastIndexLoadHandler) \
+    macro(GetByIdIntrinsicGetterHandler) \
     /* PutById handlers */ \
     macro(PutByIdReplaceHandler) \
     macro(PutByIdTransitionHandler) \

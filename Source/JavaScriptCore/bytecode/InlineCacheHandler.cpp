@@ -33,12 +33,14 @@
 #include "GetterSetterAccessCase.h"
 #include "InlineCacheCompiler.h"
 #include "InstanceOfAccessCase.h"
+#include "IntrinsicGetterAccessCase.h"
 #include "JSModuleEnvironment.h"
 #include "JSModuleNamespaceObject.h"
 #include "ModuleNamespaceAccessCase.h"
 #include "PropertyInlineCache.h"
 #include "PropertyInlineCacheClearingWatchpoint.h"
 #include "SharedJITStubSet.h"
+#include "YarrFlags.h"
 #include <wtf/TZoneMallocInlines.h>
 
 namespace JSC {
@@ -180,6 +182,26 @@ Ref<InlineCacheHandler> InlineCacheHandler::createPreCompiled(Ref<InlineCacheHan
         auto& derived = accessCase.as<ModuleNamespaceAccessCase>();
         result->u.s3.m_moduleNamespaceObject = derived.moduleNamespaceObject();
         result->u.s3.m_moduleVariableSlot = &derived.moduleEnvironment()->variableAt(derived.scopeOffset());
+        break;
+    }
+    case AccessCase::IntrinsicGetter: {
+        Ref derived = accessCase.as<IntrinsicGetterAccessCase>();
+        result->u.s4.m_holder = accessCase.tryGetAlternateBase();
+        result->u.s4.m_intrinsicFunction = derived->intrinsicFunction();
+        switch (derived->intrinsic()) {
+        case TypedArrayBufferIntrinsic:
+            result->u.s4.m_globalObject = accessCase.structure()->realm();
+            break;
+#define JSC_CASE_REGEXP_FLAG(key, name, lowerCaseName, index) \
+        case RegExp##name##Intrinsic: \
+            result->u.s4.m_intrinsicData = static_cast<uint16_t>(Yarr::Flags::name); \
+            break;
+            JSC_REGEXP_FLAGS(JSC_CASE_REGEXP_FLAG)
+#undef JSC_CASE_REGEXP_FLAG
+        default:
+            result->u.s4.m_intrinsicData = 0;
+            break;
+        }
         break;
     }
     case AccessCase::CheckPrivateBrand: {

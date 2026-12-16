@@ -239,6 +239,17 @@ class NativeExecutable;
     macro(PutByValIndexedProxyObjectStrictStoreHandler, putByValIndexedProxyObjectStrictStoreHandler) \
     macro(PutByValIndexedProxyObjectSloppyStoreHandler, putByValIndexedProxyObjectSloppyStoreHandler) \
     macro(InstanceOfMegamorphicHandler, instanceOfMegamorphicHandler) \
+    macro(GetByIdIntrinsicTypedArrayLengthHandler, getByIdIntrinsicTypedArrayLengthHandler) \
+    macro(GetByIdIntrinsicTypedArrayByteLengthShift1Handler, getByIdIntrinsicTypedArrayByteLengthShift1Handler) \
+    macro(GetByIdIntrinsicTypedArrayByteLengthShift2Handler, getByIdIntrinsicTypedArrayByteLengthShift2Handler) \
+    macro(GetByIdIntrinsicTypedArrayByteLengthShift3Handler, getByIdIntrinsicTypedArrayByteLengthShift3Handler) \
+    macro(GetByIdIntrinsicDataViewByteLengthHandler, getByIdIntrinsicDataViewByteLengthHandler) \
+    macro(GetByIdIntrinsicTypedArrayByteOffsetHandler, getByIdIntrinsicTypedArrayByteOffsetHandler) \
+    macro(GetByIdIntrinsicUnderscoreProtoHandler, getByIdIntrinsicUnderscoreProtoHandler) \
+    macro(GetByIdIntrinsicSpeciesGetterHandler, getByIdIntrinsicSpeciesGetterHandler) \
+    macro(GetByIdIntrinsicWebAssemblyInstanceExportsHandler, getByIdIntrinsicWebAssemblyInstanceExportsHandler) \
+    macro(GetByIdIntrinsicOrderedHashTableSizeHandler, getByIdIntrinsicOrderedHashTableSizeHandler) \
+    macro(GetByIdIntrinsicRegExpFlagHandler, getByIdIntrinsicRegExpFlagHandler) \
     macro(GetByIdLoadOwnPropertyViaGlobalProxyHandler, getByIdLoadOwnPropertyViaGlobalProxyHandler) \
     macro(GetByIdLoadPrototypePropertyViaGlobalProxyHandler, getByIdLoadPrototypePropertyViaGlobalProxyHandler) \
     macro(GetByIdMissViaGlobalProxyHandler, getByIdMissViaGlobalProxyHandler) \
@@ -325,6 +336,7 @@ class NativeExecutable;
     macro(GetPrivateNameIndexedMegamorphicLoadHandler, getPrivateNameIndexedMegamorphicLoadHandler) \
     macro(InByValIndexedMegamorphicInHandler, inByValIndexedMegamorphicInHandler) \
     macro(PutByValIndexedMegamorphicStoreHandler, putByValIndexedMegamorphicStoreHandler) \
+    macro(GetByIdIntrinsicTypedArrayBufferHandler, getByIdIntrinsicTypedArrayBufferHandler) \
     macro(PutByIdReplaceViaGlobalProxyHandler, putByIdReplaceViaGlobalProxyHandler) \
 
 #define JSC_FOR_EACH_VM_DEPENDENT_COMMON_THUNK(macro) \
