@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html>
+<head>
+<title>Suspending the data flow of a paused video through its buffering policy</title>
+<script src="media-file.js"></script>
+<script src="video-test.js"></script>
+<script>
+var pausedTime;
+
+async function createPausedVideo()
+{
+    video = document.createElement('video');
+    video.muted = true;
+    document.body.appendChild(video);
+    video.src = findMediaFile('video', 'content/test');
+    await waitFor(video, 'canplaythrough', true);
+}
+
+async function waitForCurrentTime(time)
+{
+    while (video.currentTime < time)
+        await waitFor(video, 'timeupdate', true);
+}
+
+async function runTest()
+{
+    if (!window.internals) {
+        failTest('This test requires window.internals.');
+        return;
+    }
+
+    consoleWrite('Seek while the data flow is suspended.');
+    await createPausedVideo();
+    run('internals.setMediaElementBufferingPolicy(video, "MakeResourcesPurgeable")');
+    run('video.currentTime = 1');
+    await waitFor(video, 'seeked');
+    testExpectedEqualWithTolerance('video.currentTime', 1, 0.1);
+    run('video.remove()');
+
+    consoleWrite('Play while the data flow is suspended.');
+    await createPausedVideo();
+    run('video.currentTime = 1');
+    await waitFor(video, 'seeked');
+    run('internals.setMediaElementBufferingPolicy(video, "MakeResourcesPurgeable")');
+    run('video.play()');
+    await waitForCurrentTime(1.5);
+    testExpected('video.paused', false);
+    run('video.pause()');
+    run('video.remove()');
+
+    consoleWrite('Play after removing a paused video from the document.');
+    await createPausedVideo();
+    run('video.remove()');
+    await sleepFor(300);
+    run('video.play()');
+    await waitForCurrentTime(0.5);
+    testExpected('video.paused', false);
+    run('video.pause()');
+
+    consoleWrite('Play after removing a playing video from the document.');
+    await createPausedVideo();
+    run('video.play()');
+    await waitForCurrentTime(0.3);
+    run('video.remove()');
+    await waitFor(video, 'pause');
+    await sleepFor(300);
+    pausedTime = video.currentTime;
+    run('video.play()');
+    await waitForCurrentTime(pausedTime + 0.5);
+    testExpected('video.currentTime > pausedTime', true);
+    run('video.pause()');
+
+    endTest();
+}
+
+window.addEventListener('load', runTest);
+</script>
+</head>
+<body>
+</body>
+</html>

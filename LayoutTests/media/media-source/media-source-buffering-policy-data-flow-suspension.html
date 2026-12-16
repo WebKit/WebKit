@@ -1,0 +1,109 @@
+<!DOCTYPE html>
+<html>
+<head>
+<title>Suspending the data flow of a paused MSE video through its buffering policy</title>
+<script src="media-source-loader.js"></script>
+<script src="../video-test.js"></script>
+<script>
+var loader;
+var source;
+var sourceBuffer;
+var pausedTime;
+
+function loaderPromise(loader)
+{
+    return new Promise((resolve, reject) => {
+        loader.onload = resolve;
+        loader.onerror = reject;
+    });
+}
+
+async function createPausedVideo()
+{
+    video = document.createElement('video');
+    video.muted = true;
+    document.body.appendChild(video);
+    const canPlayThrough = waitFor(video, 'canplaythrough', true);
+    waitFor(video, 'error', true).then(() => failTest('Media element error'));
+
+    source = new MediaSource();
+    video.src = URL.createObjectURL(source);
+    await waitFor(source, 'sourceopen', true);
+
+    sourceBuffer = source.addSourceBuffer(loader.type());
+    sourceBuffer.appendBuffer(loader.initSegment());
+    await waitFor(sourceBuffer, 'update', true);
+    for (let i = 0; i < loader.mediaSegmentsLength(); i++) {
+        sourceBuffer.appendBuffer(loader.mediaSegment(i));
+        await waitFor(sourceBuffer, 'update', true);
+    }
+    source.endOfStream();
+    await canPlayThrough;
+}
+
+async function waitForCurrentTime(time)
+{
+    while (video.currentTime < time)
+        await waitFor(video, 'timeupdate', true);
+}
+
+async function runTest()
+{
+    if (!window.internals) {
+        failTest('This test requires window.internals.');
+        return;
+    }
+
+    loader = new MediaSourceLoader('content/test-fragmented-manifest.json');
+    await loaderPromise(loader);
+
+    consoleWrite('Seek while the data flow is suspended.');
+    await createPausedVideo();
+    run('internals.setMediaElementBufferingPolicy(video, "MakeResourcesPurgeable")');
+    run('video.currentTime = 2');
+    await waitFor(video, 'seeked');
+    testExpectedEqualWithTolerance('video.currentTime', 2, 0.1);
+    run('video.remove()');
+
+    consoleWrite('Play while the data flow is suspended.');
+    await createPausedVideo();
+    run('video.currentTime = 2');
+    await waitFor(video, 'seeked');
+    run('internals.setMediaElementBufferingPolicy(video, "MakeResourcesPurgeable")');
+    run('video.play()');
+    await waitForCurrentTime(2.5);
+    testExpected('video.paused', false);
+    run('video.pause()');
+    run('video.remove()');
+
+    consoleWrite('Play after removing a paused video from the document.');
+    await createPausedVideo();
+    run('video.remove()');
+    await sleepFor(300);
+    run('video.play()');
+    await waitForCurrentTime(0.5);
+    testExpected('video.paused', false);
+    run('video.pause()');
+
+    consoleWrite('Play after removing a playing video from the document.');
+    await createPausedVideo();
+    run('video.play()');
+    await waitForCurrentTime(0.3);
+    run('video.remove()');
+    await waitFor(video, 'pause');
+    await sleepFor(300);
+    pausedTime = video.currentTime;
+    run('video.play()');
+    await waitForCurrentTime(pausedTime + 0.5);
+    testExpected('video.currentTime > pausedTime', true);
+    run('video.pause()');
+
+    endTest();
+}
+
+window.addEventListener('load', runTest);
+</script>
+</head>
+<body>
+</body>
+</html>

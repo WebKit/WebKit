@@ -2779,6 +2779,9 @@ webkit.org/b/335185 http/tests/site-isolation/inspector/network/cross-origin-ifr
 [ Debug ] fast/history/page-cache-suspended-audiocontext.html [ Pass Crash ]
 [ Debug ] fast/history/multiple-classes-visited.html [ Pass Crash ]
 
+# New WebKitGTK test that timeouts on mac-wk2, but might be considered WebKitGTK specific (webkit.org/b/332430)
+webkit.org/b/332430 media/video-buffering-policy-data-flow-suspension.html [ Skip ]
+
 # Site Isolation enabled by default (webkit.org/b/335051)
 webkit.org/b/335546 imported/w3c/web-platform-tests/html/browsers/origin/inheritance/about-blank-popup-navigated-by-non-opener.window.html?cross-site&1-4 [ Skip ]
 webkit.org/b/335546 imported/w3c/web-platform-tests/html/browsers/origin/inheritance/about-blank-popup-navigated-by-non-opener.window.html?cross-site&5-last [ Skip ]

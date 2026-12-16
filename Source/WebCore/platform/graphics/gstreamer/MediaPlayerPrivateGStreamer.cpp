@@ -278,6 +278,7 @@ void MediaPlayerPrivateGStreamer::tearDown(bool clearMediaPlayer)
         g_signal_handlers_disconnect_matched(m_pipeline.get(), G_SIGNAL_MATCH_DATA, 0, 0, nullptr, nullptr, this);
 
         m_source = nullptr;
+        resetDataFlowSuspension();
 
         uninstallVideoSinkStatsProbe();
         m_videoSink = nullptr;
@@ -416,6 +417,7 @@ void MediaPlayerPrivateGStreamer::load(const String& urlString)
     m_isSeeking = false;
     m_isSeekPending = false;
     m_seekTarget = { };
+    resetDataFlowSuspension();
 
 #if ENABLE(ENCRYPTED_MEDIA)
     if (m_cdmContext)
@@ -486,6 +488,7 @@ bool MediaPlayerPrivateGStreamer::isPipelineWaitingPreroll() const
 void MediaPlayerPrivateGStreamer::play()
 {
     GST_DEBUG_OBJECT(pipeline(), "Processing playback request");
+    m_isPausedByClient = false;
     if (isMediaStreamPlayer()) {
         m_pausedTime.reset();
         if (m_startTime.isInvalid())
@@ -531,6 +534,7 @@ void MediaPlayerPrivateGStreamer::pause()
     if (isMediaStreamPlayer())
         m_pausedTime = currentTime();
 
+    m_isPausedByClient = true;
     m_playbackRatePausedState = PlaybackRatePausedState::ManuallyPaused;
     GstState currentState, pendingState;
     gst_element_get_state(m_pipeline.get(), &currentState, &pendingState, 0);
@@ -544,8 +548,14 @@ void MediaPlayerPrivateGStreamer::pause()
 #if ENABLE(MEDIA_TELEMETRY)
         MediaTelemetryReport::singleton().reportPlaybackState(MediaTelemetryReport::AVPipelineState::Pause);
 #endif
-    } else if (result == ChangePipelineStateResult::Failed)
+    } else if (result == ChangePipelineStateResult::Failed) {
         loadingFailed(MediaPlayer::NetworkState::Empty);
+        return;
+    }
+
+    // The buffering policy can change before pause() is called, e.g. when a playing element is removed from
+    // the document. If the pipeline was already paused (buffering), no state change will reach updateStates().
+    suspendDataFlowIfNeeded();
 }
 
 bool MediaPlayerPrivateGStreamer::paused() const
@@ -591,6 +601,33 @@ bool MediaPlayerPrivateGStreamer::paused() const
 
     GST_DEBUG_OBJECT(pipeline(), "paused %s", boolForPrinting(!m_isPipelinePlaying));
     return !m_isPipelinePlaying;
+}
+
+static bool isPurgeableBufferingPolicy(MediaPlayer::BufferingPolicy policy)
+{
+    return policy == MediaPlayer::BufferingPolicy::MakeResourcesPurgeable || policy == MediaPlayer::BufferingPolicy::PurgeResources;
+}
+
+void MediaPlayerPrivateGStreamer::setBufferingPolicy(MediaPlayer::BufferingPolicy bufferingPolicy)
+{
+    bool wasPurgeable = isPurgeableBufferingPolicy(m_bufferingPolicy);
+    m_bufferingPolicy = bufferingPolicy;
+
+    bool isPurgeable = isPurgeableBufferingPolicy(bufferingPolicy);
+    if (isPurgeable == wasPurgeable || isMediaStreamPlayer())
+        return;
+
+    GST_DEBUG_OBJECT(pipeline(), "Buffering policy changed to %s", makeUTF8CString(convertEnumerationToString(bufferingPolicy)));
+    if (isPurgeable) {
+        // The policy can arrive while the pipeline is still playing, seeking or prerolling. In that case the
+        // suspension is deferred until pause(), the end of the seek or the next state change.
+        m_isDataFlowSuspensionPending = true;
+        suspendDataFlowIfNeeded();
+    } else {
+        m_isDataFlowSuspensionPending = false;
+        resumeDataFlow(RestorePosition::Yes);
+    }
+
 }
 
 bool MediaPlayerPrivateGStreamer::doSeek(const SeekTarget& target, float rate, bool isSegment)
@@ -689,8 +726,13 @@ Ref<MediaTimePromise> MediaPlayerPrivateGStreamer::seekToTarget(const SeekTarget
 
     GST_INFO_OBJECT(pipeline(), "[Seek] seek attempt to %s", toString(inTarget.time));
 
-    // Avoid useless seeking.
-    if (inTarget.time == currentTime()) {
+    // The seek requested by the client restores the position, so resuming only needs to stop flushing the source.
+    bool wasDataFlowSuspended = m_dataFlowSuspended;
+    if (wasDataFlowSuspended)
+        resumeDataFlow(RestorePosition::No);
+
+    // Avoid useless seeking. After a data flow suspension, the flushing seek is needed even to the same position.
+    if (inTarget.time == currentTime() && !wasDataFlowSuspended) {
         GST_DEBUG_OBJECT(pipeline(), "[Seek] Already at requested position. Aborting.");
         return MediaTimePromise::createAndResolve(inTarget.time);
     }
@@ -731,7 +773,7 @@ Ref<MediaTimePromise> MediaPlayerPrivateGStreamer::seekToTarget(const SeekTarget
         }
     }
 
-    if (!prepareSeek(target)) {
+    if (!prepareSeek(target, wasDataFlowSuspended ? IsResumingDataFlow::Yes : IsResumingDataFlow::No)) {
         // prepareSeek() may have completed the seek by reaching EOS (Ogg seek-to-duration handled in
         // doSeek()), in which case didEnd() -> finishSeek() already resolved and cleared m_seekPromise.
         // Otherwise the pipeline genuinely couldn't perform the seek: reject with a real error rather
@@ -744,7 +786,7 @@ Ref<MediaTimePromise> MediaPlayerPrivateGStreamer::seekToTarget(const SeekTarget
     return promise;
 }
 
-bool MediaPlayerPrivateGStreamer::prepareSeek(const SeekTarget& target)
+bool MediaPlayerPrivateGStreamer::prepareSeek(const SeekTarget& target, IsResumingDataFlow isResumingDataFlow)
 {
     RefPtr player = m_player.get();
     if (!player) {
@@ -765,7 +807,11 @@ bool MediaPlayerPrivateGStreamer::prepareSeek(const SeekTarget& target)
     m_isSeeking = true;
     m_seekTarget = target;
 
-    if (getStateResult == GST_STATE_CHANGE_ASYNC || state < GST_STATE_PAUSED || m_isEndReached) {
+    // When resuming from a data flow suspension, the sinks lost their preroll in the flush, so the state change is ASYNC.
+    // The pipeline had prerolled before being suspended and can be seeked right away. Waiting for a new preroll instead
+    // would never end when the demuxer pulls from the source, because FLUSH_STOP doesn't restart the demuxer's task.
+    bool shouldWaitForPreroll = getStateResult == GST_STATE_CHANGE_ASYNC && isResumingDataFlow == IsResumingDataFlow::No;
+    if (shouldWaitForPreroll || state < GST_STATE_PAUSED || m_isEndReached) {
         m_isSeekPending = true;
         if (m_isEndReached && (!player->isLooping() || !isSeamlessSeekingEnabled())) {
             GST_DEBUG_OBJECT(pipeline(), "[Seek] reset pipeline");
@@ -1147,6 +1193,13 @@ void MediaPlayerPrivateGStreamer::sourceSetup(GstElement* sourceElement)
     GST_DEBUG_OBJECT(pipeline(), "Source element set-up for %s", GST_ELEMENT_NAME(sourceElement));
 
     m_source = sourceElement;
+
+    // The new source replaces the one that was flushed to suspend the data flow, for instance after the READY -> PAUSED
+    // cycle of managePlayerSuspend(), and that cycle also reactivated the pads. Nothing is suspended anymore.
+    if (m_dataFlowSuspended) {
+        GST_DEBUG_OBJECT(pipeline(), "Source replaced while data flow was suspended");
+        resetDataFlowSuspension();
+    }
 
     if (WEBKIT_IS_WEB_SRC(m_source.get())) {
 
@@ -3029,6 +3082,9 @@ void MediaPlayerPrivateGStreamer::finishSeek()
     m_canFallBackToLastFinishedSeekPosition = true;
     if (auto seekPromise = std::exchange(m_seekPromise, std::nullopt))
         seekPromise->resolve(m_seekTarget.time);
+
+    // Complete a data flow suspension that was deferred because of this seek.
+    suspendDataFlowIfNeeded();
 }
 
 void MediaPlayerPrivateGStreamer::didPreroll()
@@ -3285,6 +3341,9 @@ void MediaPlayerPrivateGStreamer::updateStates()
             doSeek(SeekTarget { resumedPosition }, m_playbackRate);
         }
     }
+
+    // Complete a data flow suspension that was deferred until the pipeline was paused and prerolled.
+    suspendDataFlowIfNeeded();
 }
 
 void MediaPlayerPrivateGStreamer::mediaLocationChanged(GstMessage* message)
@@ -5145,6 +5204,93 @@ String MediaPlayerPrivateGStreamer::codecForStreamId(TrackID streamId)
         return emptyString();
 
     return m_codecs.get(streamId);
+}
+
+void MediaPlayerPrivateGStreamer::resetDataFlowSuspension()
+{
+    // The pipeline or its source starts from scratch, so nothing is flushed anymore. If the buffering policy
+    // still asks to purge resources, suspend again once that's possible.
+    m_dataFlowSuspended = false;
+    m_dataFlowSuspendedCurrentTime = MediaTime::invalidTime();
+    m_dataFlowSuspendedSource = nullptr;
+    m_isDataFlowSuspensionPending = isPurgeableBufferingPolicy(m_bufferingPolicy);
+}
+
+void MediaPlayerPrivateGStreamer::suspendDataFlowIfNeeded()
+{
+    if (!m_isDataFlowSuspensionPending || m_dataFlowSuspended || !canSuspendDataFlow())
+        return;
+
+    m_isDataFlowSuspensionPending = false;
+    suspendDataFlow();
+}
+
+bool MediaPlayerPrivateGStreamer::isPipelineReadyForDataFlowSuspension() const
+{
+    // Only suspend once the pipeline has prerolled and no seek is in flight. A flush in the middle of a state
+    // change or a seek would race with it. Live pipelines (NO_PREROLL) have no position to restore and are
+    // never suspended.
+    if (!m_pipeline || m_didErrorOccur || m_isSeeking || m_isSeekPending || m_isEndReached)
+        return false;
+
+    GstState currentState, pendingState;
+    if (gst_element_get_state(m_pipeline.get(), &currentState, &pendingState, 0) != GST_STATE_CHANGE_SUCCESS)
+        return false;
+    return currentState == GST_STATE_PAUSED && pendingState == GST_STATE_VOID_PENDING;
+}
+
+bool MediaPlayerPrivateGStreamer::canSuspendDataFlow() const
+{
+    // Only suspend a player that its client paused: a pipeline paused for buffering or a zero rate is
+    // still playing for the client. The data flow is stopped and restarted by sending FLUSH_START and
+    // FLUSH_STOP to the source with gst_element_send_event(), which only GstBaseSrc handles that way.
+    // That also leaves out MediaStream sources, which can't restore a position anyway.
+    if (!m_isPausedByClient || isMediaStreamPlayer() || !m_source || !GST_IS_BASE_SRC(m_source.get()))
+        return false;
+    return isPipelineReadyForDataFlowSuspension();
+}
+
+void MediaPlayerPrivateGStreamer::suspendDataFlow()
+{
+    ASSERT(m_source && GST_IS_BASE_SRC(m_source.get()));
+
+    // Save the position now, while the pipeline is prerolled. Position queries fail after the flush.
+    m_dataFlowSuspendedCurrentTime = currentTime();
+    GST_INFO_OBJECT(pipeline(), "Suspending data flow at %s", makeUTF8CString(toString(m_dataFlowSuspendedCurrentTime)));
+
+    // FIXME: When a downloadbuffer or a ring-buffer queue2 feeds the demuxer in pull mode (the default for
+    // http(s) with a known length and for blob URLs when preload is auto), they don't forward FLUSH_START,
+    // so the decoders and sinks keep their buffers and no memory is released.
+    m_dataFlowSuspendedSource = m_source;
+    gst_element_send_event(m_source.get(), gst_event_new_flush_start());
+    m_dataFlowSuspended = true;
+}
+
+void MediaPlayerPrivateGStreamer::resumeDataFlow(RestorePosition restorePosition)
+{
+    if (!m_dataFlowSuspended)
+        return;
+
+    m_dataFlowSuspended = false;
+    auto position = std::exchange(m_dataFlowSuspendedCurrentTime, MediaTime::invalidTime());
+    auto suspendedSource = std::exchange(m_dataFlowSuspendedSource, nullptr);
+
+    // Only send FLUSH_STOP to the source that got FLUSH_START, and only while it's still flushing. An unmatched
+    // FLUSH_STOP makes GstBaseSrc take the stream lock, which its running streaming thread can be holding.
+    if (suspendedSource && suspendedSource.get() == m_source.get() && GST_PAD_IS_FLUSHING(GST_BASE_SRC_PAD(suspendedSource.get()))) {
+        GST_INFO_OBJECT(pipeline(), "Resuming data flow");
+        gst_element_send_event(suspendedSource.get(), gst_event_new_flush_stop(false));
+    }
+
+    if (restorePosition == RestorePosition::No || !position.isValid())
+        return;
+
+    // The flush dropped everything downstream of the source, and the source would carry on from its read
+    // position, so restore the playback position with a flushing seek. It has to come after the FLUSH_STOP:
+    // a seek is dropped at the first pad that is still flushing.
+    GST_INFO_OBJECT(pipeline(), "Restoring position %s after resuming data flow", makeUTF8CString(toString(position)));
+    if (!doSeek(SeekTarget { position }, m_playbackRate))
+        GST_WARNING_OBJECT(pipeline(), "Failed to restore position %s after resuming data flow", makeUTF8CString(toString(position)));
 }
 
 #if ENABLE(MEDIA_TELEMETRY)

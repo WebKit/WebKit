@@ -146,6 +146,7 @@ public:
     void pause() override;
     bool paused() const final;
     bool ended() const final;
+    void setBufferingPolicy(MediaPlayer::BufferingPolicy) override;
     Ref<MediaTimePromise> seekToTarget(const SeekTarget&) override;
     void setRate(float) override;
     double rate() const final;
@@ -372,7 +373,8 @@ protected:
 
     virtual bool doSeek(const SeekTarget&, float rate, bool isSegment = false);
     void invalidateCachedPosition() const;
-    bool prepareSeek(const SeekTarget&);
+    enum class IsResumingDataFlow : bool { No, Yes };
+    bool prepareSeek(const SeekTarget&, IsResumingDataFlow = IsResumingDataFlow::No);
 
     static void sourceSetupCallback(MediaPlayerPrivateGStreamer*, GstElement*);
 
@@ -388,6 +390,18 @@ protected:
     virtual void didEnd();
     void tearDown(bool clearMediaPlayer);
     virtual void willSetPipelineToNull() { }
+
+    // Data flow suspension, driven by setBufferingPolicy(). When the policy becomes purgeable, the pipeline
+    // is flushed and its data flow stopped, as soon as the client has paused it, it has prerolled and no
+    // seek is in flight. Data flow is resumed with a flushing seek when the policy goes back to non-purgeable
+    // (e.g. before play()) or when the client seeks.
+    enum class RestorePosition : bool { No, Yes };
+    void suspendDataFlowIfNeeded();
+    bool isPipelineReadyForDataFlowSuspension() const;
+    virtual bool canSuspendDataFlow() const;
+    virtual void suspendDataFlow();
+    // RestorePosition::No is only for seekToTarget(), where the seek requested by the client restores the position.
+    virtual void resumeDataFlow(RestorePosition);
 
     URL m_url;
     const Ref<MainThreadNotifier<MainThreadNotification>> m_notifier;
@@ -479,6 +493,9 @@ protected:
 #endif
 
     std::optional<GstVideoDecoderPlatform> m_videoDecoderPlatform;
+
+    bool m_dataFlowSuspended { false };
+    MediaTime m_dataFlowSuspendedCurrentTime { MediaTime::invalidTime() };
 
     TrackIDHashMap<Ref<AudioTrackPrivateGStreamer>> m_audioTracks;
     TrackIDHashMap<Ref<VideoTrackPrivateGStreamer>> m_videoTracks;
@@ -744,6 +761,16 @@ private:
     ContainerType m_containerType { ContainerType::Other };
 
     GRefPtr<GstElement> m_urisourceBin;
+
+    void resetDataFlowSuspension();
+
+    MediaPlayer::BufferingPolicy m_bufferingPolicy { MediaPlayer::BufferingPolicy::Default };
+    bool m_isDataFlowSuspensionPending { false };
+    // Whether the client paused this player (pause()) or never started it, as opposed to playback paused
+    // for buffering or a zero rate. m_isPaused doesn't track this in this class (see its FIXME).
+    bool m_isPausedByClient { true };
+    // The source that got FLUSH_START when suspending the data flow.
+    GRefPtr<GstElement> m_dataFlowSuspendedSource;
 };
 
 } // namespace WebCore

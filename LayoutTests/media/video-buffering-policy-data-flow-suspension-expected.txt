@@ -1,0 +1,28 @@
+Seek while the data flow is suspended.
+RUN(internals.setMediaElementBufferingPolicy(video, "MakeResourcesPurgeable"))
+RUN(video.currentTime = 1)
+EVENT(seeked)
+EXPECTED (video.currentTime == '1') OK
+RUN(video.remove())
+Play while the data flow is suspended.
+RUN(video.currentTime = 1)
+EVENT(seeked)
+RUN(internals.setMediaElementBufferingPolicy(video, "MakeResourcesPurgeable"))
+RUN(video.play())
+EXPECTED (video.paused == 'false') OK
+RUN(video.pause())
+RUN(video.remove())
+Play after removing a paused video from the document.
+RUN(video.remove())
+RUN(video.play())
+EXPECTED (video.paused == 'false') OK
+RUN(video.pause())
+Play after removing a playing video from the document.
+RUN(video.play())
+RUN(video.remove())
+EVENT(pause)
+RUN(video.play())
+EXPECTED (video.currentTime > pausedTime == 'true') OK
+RUN(video.pause())
+END OF TEST
+
