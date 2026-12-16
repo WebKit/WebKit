@@ -1255,13 +1255,22 @@ void AudioVideoRendererAVFObjC::syncTextTrackBounds()
 
 Ref<GenericPromise> AudioVideoRendererAVFObjC::setVideoTarget(const PlatformVideoTarget& videoTarget)
 {
-#if !ENABLE(LINEAR_MEDIA_PLAYER)
+#if !ENABLE(VIDEO_TARGET)
     UNUSED_PARAM(videoTarget);
     return GenericPromise::createAndReject();
 #else
     if (m_isShutdown)
         return GenericPromise::createAndReject();
+#if ENABLE(LINEAR_MEDIA_PLAYER)
     m_videoTarget = videoTarget;
+#else
+    bool targetChanged = m_videoTarget.get() != videoTarget.get();
+    if (targetChanged && m_videoTarget)
+        m_videoTarget->detach();
+    m_videoTarget = videoTarget;
+    if (targetChanged && m_videoTarget && m_sampleBufferVideoRenderer)
+        m_videoTarget->attach(m_sampleBufferVideoRenderer.get());
+#endif
     return updateDisplayLayerIfNeeded();
 #endif
 }
@@ -1519,7 +1528,7 @@ bool AudioVideoRendererAVFObjC::shouldEnsureLayerOrVideoRenderer() const
 
 WebSampleBufferVideoRendering *AudioVideoRendererAVFObjC::layerOrVideoRenderer() const
 {
-#if ENABLE(LINEAR_MEDIA_PLAYER)
+#if ENABLE(VIDEO_TARGET)
     switch (acceleratedVideoMode()) {
     case AcceleratedVideoMode::Layer:
         return m_sampleBufferDisplayLayer.get();
@@ -1607,7 +1616,7 @@ void AudioVideoRendererAVFObjC::destroyLayer()
 
 void AudioVideoRendererAVFObjC::ensureVideoRenderer()
 {
-#if ENABLE(LINEAR_MEDIA_PLAYER)
+#if ENABLE(VIDEO_TARGET)
     destroyExpiringVideoRenderersIfNeeded();
 
     if (m_sampleBufferVideoRenderer)
@@ -1627,12 +1636,12 @@ void AudioVideoRendererAVFObjC::ensureVideoRenderer()
         m_videoTarget->attach(m_sampleBufferVideoRenderer.get());
 
     configureLayerOrVideoRenderer(m_sampleBufferVideoRenderer.get());
-#endif // ENABLE(LINEAR_MEDIA_PLAYER)
+#endif // ENABLE(VIDEO_TARGET)
 }
 
 void AudioVideoRendererAVFObjC::destroyVideoRenderer()
 {
-#if ENABLE(LINEAR_MEDIA_PLAYER)
+#if ENABLE(VIDEO_TARGET)
     if (!m_sampleBufferVideoRenderer)
         return;
 
@@ -1640,10 +1649,15 @@ void AudioVideoRendererAVFObjC::destroyVideoRenderer()
 
     removeRendererFromSynchronizerIfNeeded(m_sampleBufferVideoRenderer.get());
 
+#if ENABLE(LINEAR_MEDIA_PLAYER)
     if ([m_sampleBufferVideoRenderer respondsToSelector:@selector(removeAllVideoTargets)])
         [m_sampleBufferVideoRenderer removeAllVideoTargets];
+#else
+    if (m_videoTarget)
+        m_videoTarget->detach();
+#endif
     m_sampleBufferVideoRenderer = nullptr;
-#endif // ENABLE(LINEAR_MEDIA_PLAYER)
+#endif // ENABLE(VIDEO_TARGET)
 }
 
 void AudioVideoRendererAVFObjC::destroyExpiringVideoRenderersIfNeeded()
@@ -1651,6 +1665,9 @@ void AudioVideoRendererAVFObjC::destroyExpiringVideoRenderersIfNeeded()
 #if ENABLE(LINEAR_MEDIA_PLAYER)
     for (RetainPtr renderer : std::exchange(m_expiringSampleBufferVideoRenderers, { }))
         [renderer removeAllVideoTargets];
+#elif ENABLE(VIDEO_TARGET)
+    // setVideoTarget() has already detached the target from these renderers.
+    m_expiringSampleBufferVideoRenderers.clear();
 #endif
 }
 
@@ -1913,10 +1930,10 @@ void AudioVideoRendererAVFObjC::removeRendererFromSynchronizerIfNeeded(id render
 
 AudioVideoRendererAVFObjC::AcceleratedVideoMode AudioVideoRendererAVFObjC::acceleratedVideoMode() const
 {
-#if ENABLE(LINEAR_MEDIA_PLAYER)
+#if ENABLE(VIDEO_TARGET)
     if (m_videoTarget)
         return AcceleratedVideoMode::VideoRenderer;
-#endif // ENABLE(LINEAR_MEDIA_PLAYER)
+#endif // ENABLE(VIDEO_TARGET)
 
     return AcceleratedVideoMode::Layer;
 }

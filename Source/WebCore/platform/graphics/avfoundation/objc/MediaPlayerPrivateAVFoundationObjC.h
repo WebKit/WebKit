@@ -421,7 +421,7 @@ private:
     bool m_haveCheckedPlayability { false };
     bool m_createAssetPending { false };
 
-#if ENABLE(LINEAR_MEDIA_PLAYER)
+#if ENABLE(VIDEO_TARGET)
     PlatformVideoTarget m_videoTarget;
 #endif
 

@@ -3341,6 +3341,15 @@ list(APPEND WebCore_SOURCES ${WebCore_DERIVED_SOURCES_DIR}/NodeName.cpp)
 GENERATE_DOM_NAME_ENUM(Namespace)
 list(APPEND WebCore_SOURCES ${WebCore_DERIVED_SOURCES_DIR}/Namespace.cpp)
 
+if (SWIFT_REQUIRED AND APPLE)
+    # C++ sources that include WebCoreSwift-Generated.h. They build in WebCore_SwiftInterop, so keep them out of WebCore's own sources.
+    set(WebCore_SWIFT_INTEROP_SOURCES SwiftStubInterop.cpp platform/graphics/cocoa/VideoTargetCocoa.mm)
+    foreach (_f IN LISTS WebCore_SWIFT_INTEROP_SOURCES)
+        cmake_path(GET _f FILENAME _fn)
+        list(APPEND WebCore_UNIFIED_SOURCE_EXCLUDES "(^|[/\\\\])${_fn}( |$)")
+    endforeach ()
+endif ()
+
 WEBKIT_COMPUTE_SOURCES(WebCore)
 
 WEBKIT_DEFINE_SUBTARGET_WITH_PREFIX(WebCore WebCoreJSBindings
@@ -3421,14 +3430,14 @@ endif ()
 
 if (SWIFT_REQUIRED AND APPLE)
     # FIXME: Remove SwiftStub.swift once WebCore has real Swift sources.
-    target_sources(WebCore PRIVATE ${WEBCORE_DIR}/SwiftStub.swift)
+    target_sources(WebCore PRIVATE
+        ${WEBCORE_DIR}/SwiftStub.swift
+        ${WEBCORE_DIR}/platform/graphics/cocoa/MediaTargetWrapper.swift
+    )
 
     webkit_target_add_swift_options(WebCore
         "-library-level spi"
     )
-
-    # C++ sources that include WebCoreSwift-Generated.h.
-    set(WebCore_SWIFT_INTEROP_SOURCES SwiftStubInterop.cpp)
 
     WEBKIT_SETUP_SWIFT_AND_GENERATE_SWIFT_CPP_INTEROP_HEADER(WebCore WebCore
         "${WebCore_PRIVATE_HEADERS_DIR}"

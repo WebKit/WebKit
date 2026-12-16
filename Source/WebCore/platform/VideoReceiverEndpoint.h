@@ -25,7 +25,7 @@
 
 #pragma once
 
-#if ENABLE(LINEAR_MEDIA_PLAYER)
+#if ENABLE(VIDEO_TARGET)
 #include <wtf/ObjectIdentifier.h>
 #include <wtf/darwin/XPCObjectPtr.h>
 #include <xpc/xpc.h>
@@ -36,7 +36,7 @@ namespace WebCore {
 struct VideoReceiverEndpointIdentifierType;
 using VideoReceiverEndpointIdentifier = ObjectIdentifier<VideoReceiverEndpointIdentifierType>;
 
-#if ENABLE(LINEAR_MEDIA_PLAYER)
+#if ENABLE(VIDEO_TARGET)
 using VideoReceiverEndpoint = OSObjectPtr<xpc_object_t>;
 #else
 using VideoReceiverEndpoint = void*;

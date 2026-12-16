@@ -50,7 +50,7 @@ static void handleLaunchServiceDatabaseMessage(xpc_object_t message)
 }
 #endif
 
-#if ENABLE(LINEAR_MEDIA_PLAYER)
+#if ENABLE(VIDEO_TARGET)
 static void handleVideoReceiverEndpointMessage(xpc_object_t message)
 {
     RELEASE_ASSERT(isMainRunLoop());
@@ -90,7 +90,7 @@ void handleXPCEndpointMessage(xpc_object_t message, const String& messageName)
     }
 #endif
 
-#if ENABLE(LINEAR_MEDIA_PLAYER)
+#if ENABLE(VIDEO_TARGET)
     if (messageName == VideoReceiverEndpointMessage::messageName()) {
         RunLoop::mainSingleton().dispatch([message = OSObjectPtr(message)] {
             handleVideoReceiverEndpointMessage(message.get());

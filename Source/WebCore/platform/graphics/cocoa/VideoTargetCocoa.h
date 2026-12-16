@@ -25,22 +25,29 @@
 
 #pragma once
 
-#if ENABLE(LINEAR_MEDIA_PLAYER)
+#if ENABLE(VIDEO_TARGET) && PLATFORM(COCOA)
 
+#include <memory>
 #include <wtf/RefPtr.h>
-#include <wtf/RetainPtr.h>
 #include <wtf/TZoneMalloc.h>
 #include <wtf/ThreadSafeRefCounted.h>
 #include <wtf/ThreadSafeWeakPtr.h>
-#include <wtf/WeakObjCPtr.h>
 #include <xpc/xpc.h>
 
+#if ENABLE(LINEAR_MEDIA_PLAYER)
+#include <wtf/RetainPtr.h>
+#include <wtf/WeakObjCPtr.h>
 typedef struct OpaqueFigVideoTarget *FigVideoTargetRef;
+#endif
 
 OBJC_CLASS AVPlayer;
 OBJC_CLASS AVSampleBufferVideoRenderer;
 
 namespace WebCore {
+
+#if HAVE(SWIFT_MEDIA_FRAMEWORK)
+class MediaTargetWrapper;
+#endif
 
 class VideoTargetCocoa : public ThreadSafeRefCountedAndCanMakeThreadSafeWeakPtr<VideoTargetCocoa, WTF::DestructionThread::Main> {
     WTF_MAKE_TZONE_ALLOCATED_EXPORT(VideoTargetCocoa, WEBCORE_EXPORT);
@@ -57,13 +64,19 @@ public:
     WEBCORE_EXPORT bool hasEnded() const;
 
 private:
+#if ENABLE(LINEAR_MEDIA_PLAYER)
     explicit VideoTargetCocoa(RetainPtr<FigVideoTargetRef>&&);
 
     RetainPtr<FigVideoTargetRef> m_target;
     WeakObjCPtr<AVPlayer> m_player;
     WeakObjCPtr<AVSampleBufferVideoRenderer> m_renderer;
+#elif HAVE(SWIFT_MEDIA_FRAMEWORK)
+    explicit VideoTargetCocoa(std::unique_ptr<MediaTargetWrapper>&&);
+
+    std::unique_ptr<MediaTargetWrapper> m_wrapper;
+#endif
 };
 
 } // namespace WebCore
 
-#endif // ENABLE(LINEAR_MEDIA_PLAYER)
+#endif // ENABLE(VIDEO_TARGET) && PLATFORM(COCOA)
