@@ -155,6 +155,7 @@ set(WEBKIT_SWIFT_FATAL_DIAGNOSTIC_FLAGS
     "-Werror OptionObsoletedByModuleSelectors"
     "-Werror ResultBuilderMethods"
     "-Werror StringInterpolationConformance"
+    "-Werror UnavailableSendableConformance"
     "-Werror UnnecessaryEffectMarker"
     "-Werror UselessAvailabilityCheck"
     "-Werror UselessConditionalStatement"
