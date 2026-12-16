@@ -1,0 +1,21 @@
+This test ensures a summary whose text is split across inline elements is a single accessibility element.
+
+PASS: segmented.isIgnored === false
+PASS: segmented.description === 'AXLabel: Shipping information'
+PASS: segmented.isExpanded === false
+PASS: segmented.childAtIndex(0).isIgnored === true
+PASS: segmentedOpen.isIgnored === false
+PASS: segmentedOpen.description === 'AXLabel: Returns policy'
+PASS: segmentedOpen.isExpanded === true
+PASS: plain.isIgnored === true
+PASS: plain.childAtIndex(0).isIgnored === false
+
+PASS successfullyParsed is true
+
+TEST COMPLETE
+Shipping information
+Returns policy
+30 days
+
+Warranty
+

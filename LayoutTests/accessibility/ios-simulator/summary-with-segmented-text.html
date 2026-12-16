@@ -1,0 +1,40 @@
+<!DOCTYPE HTML><!-- webkit-test-runner [ AccessibilityTextStitchingEnabled=true ] -->
+<html>
+<head>
+<script src="../../resources/accessibility-helper.js"></script>
+<script src="../../resources/js-test.js"></script>
+<style>
+.visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+</style>
+</head>
+<body>
+
+<details><summary id="segmented">Shipping <span class="visually-hidden">information</span></summary><p>Ships in 3 days</p></details>
+<details open><summary id="segmented-open">Returns <span class="visually-hidden">policy</span></summary><p>30 days</p></details>
+<details><summary id="plain">Warranty</summary><p>One year</p></details>
+
+<script>
+var output = "This test ensures a summary whose text is split across inline elements is a single accessibility element.\n\n";
+
+if (window.accessibilityController) {
+    var segmented = accessibilityController.accessibleElementById("segmented");
+    output += expect("segmented.isIgnored", "false");
+    output += expect("segmented.description", "'AXLabel: Shipping information'");
+    output += expect("segmented.isExpanded", "false");
+    output += expect("segmented.childAtIndex(0).isIgnored", "true");
+
+    var segmentedOpen = accessibilityController.accessibleElementById("segmented-open");
+    output += expect("segmentedOpen.isIgnored", "false");
+    output += expect("segmentedOpen.description", "'AXLabel: Returns policy'");
+    output += expect("segmentedOpen.isExpanded", "true");
+
+    // A summary with a single text child keeps exposing that text.
+    var plain = accessibilityController.accessibleElementById("plain");
+    output += expect("plain.isIgnored", "true");
+    output += expect("plain.childAtIndex(0).isIgnored", "false");
+
+    debug(output);
+}
+</script>
+</body>
+</html>

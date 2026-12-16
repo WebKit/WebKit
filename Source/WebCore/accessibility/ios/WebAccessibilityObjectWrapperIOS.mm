@@ -1109,6 +1109,10 @@ static AccessibilityObjectWrapper *ancestorWithRole(const AXCoreObject& descenda
         // Links can sometimes be elements (when they only contain static text or don't contain anything).
         // They should not be elements when containing text and other types.
         return [self containsUnnaturallySegmentedChildren] || ![self accessibilityElementCount] || !hasNonFrameContent(*backingObject);
+    case AccessibilityRole::Summary:
+        if ([self containsUnnaturallySegmentedChildren])
+            return true;
+        [[fallthrough]];
     case AccessibilityRole::Group:
         if ([self isSVGGroupElement])
             return true;
@@ -1190,7 +1194,6 @@ static AccessibilityObjectWrapper *ancestorWithRole(const AXCoreObject& descenda
     case AccessibilityRole::Subscript:
     case AccessibilityRole::Suggestion:
     case AccessibilityRole::Superscript:
-    case AccessibilityRole::Summary:
     case AccessibilityRole::SVGRoot:
     case AccessibilityRole::SVGTextPath:
     case AccessibilityRole::SVGText:
@@ -1396,7 +1399,8 @@ static void appendStringToResult(NSMutableString *result, NSString *string)
     if ([self stringValueShouldBeUsedInLabel]) {
         RetainPtr valueLabel = backingObject->stringValue().createNSString();
         valueLabel = [valueLabel stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceCharacterSet]];
-        appendStringToResult(result, valueLabel.get());
+        if (![valueLabel isEqualToString:title.createNSString().get()])
+            appendStringToResult(result, valueLabel.get());
     }
     appendStringToResult(result, landmarkDescription.get());
     appendStringToResult(result, interactiveVideoDescription.get());
@@ -1984,14 +1988,14 @@ static void appendStringToResult(NSMutableString *result, NSString *string)
     return [self convertRectToSpace:rect space:AccessibilityConversionSpace::Screen];
 }
 
-// Checks whether a link contains only static text and images (and has been divided unnaturally by <spans> and other nefarious mechanisms).
+// Checks whether a link or summary contains only static text and images (and has been divided unnaturally by <spans> and other nefarious mechanisms).
 - (BOOL)containsUnnaturallySegmentedChildren
 {
     if (!self.axBackingObject)
         return NO;
 
     AccessibilityRole role = self.axBackingObject->role();
-    if (role != AccessibilityRole::Link)
+    if (role != AccessibilityRole::Link && role != AccessibilityRole::Summary)
         return NO;
 
     const auto& children = protect(self.axBackingObject)->stitchedUnignoredChildren();
