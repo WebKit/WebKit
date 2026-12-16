@@ -260,11 +260,14 @@ static RetainPtr<nw_parameters_t> createParameters(NetworkConnectionToWebProcess
     auto configureTCP = options.requireUnreliable ? NW_PARAMETERS_DISABLE_PROTOCOL : NW_PARAMETERS_DEFAULT_CONFIGURATION;
 
     RetainPtr parameters = adoptNS(MAYBE_SOFT_LINK(nw_parameters_create_webtransport_http)(configureWebTransport, configureTLS, configureQUIC, configureTCP));
+    String bundleIdentifier = NetworkProcess::singleton().uiProcessBundleIdentifier();
 
+    if (CheckedPtr sessionCocoa = downcast<NetworkSessionCocoa>(NetworkProcess::singleton().networkSession(connectionToWebProcess.sessionID()))) {
 #if HAVE(NW_PROXY_CONFIG)
-    if (CheckedPtr sessionCocoa = downcast<NetworkSessionCocoa>(connectionToWebProcess.networkProcess().networkSession(connectionToWebProcess.sessionID())))
         sessionCocoa->applyProxyConfigurationToNWParametersForWebTransport(parameters.get());
 #endif
+        bundleIdentifier = sessionCocoa->sourceApplicationBundleIdentifier();
+    }
 
 #if PLATFORM(IOS_FAMILY)
     bool isSafari = WTF::IOSApplication::isMobileSafari() || WTF::IOSApplication::isSafariViewService() || WTF::IOSApplication::isAppleWebApp();
@@ -274,7 +277,7 @@ static RetainPtr<nw_parameters_t> createParameters(NetworkConnectionToWebProcess
     bool isSafari = false;
 #endif
     if (isSafari)
-        setNWParametersApplicationIdentifiers(parameters.get(), NetworkProcess::singleton().uiProcessBundleIdentifier().utf8().legacyCStringPointer(), NetworkProcess::singleton().sourceApplicationAuditToken(), emptyString());
+        setNWParametersApplicationIdentifiers(parameters.get(), bundleIdentifier.utf8().legacyCStringPointer(), NetworkProcess::singleton().sourceApplicationAuditToken(), emptyString());
 
     setNWParametersTrackerOptions(parameters.get(), false, isFirstParty, isTracker, IsRTC::No);
     return parameters;
