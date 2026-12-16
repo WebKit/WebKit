@@ -1348,3 +1348,5 @@ webkit.org/b/336248 [ Release ] imported/w3c/web-platform-tests/html/semantics/f
 
 webkit.org/b/329532 imported/w3c/web-platform-tests/html/canvas/element/manual/draw-element-image/broken-image.tentative.html [ ImageOnlyFailure ]
 imported/w3c/web-platform-tests/html/canvas/element/manual/draw-element-image/privacy/selection-alone-with-decorations-painted.tentative.html [ Pass ]
+
+webkit.org/b/336027 [ Debug ] svg/custom/pattern-nested-reference.html [ Timeout ]
