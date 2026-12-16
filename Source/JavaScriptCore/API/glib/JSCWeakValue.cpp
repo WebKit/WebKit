@@ -124,8 +124,12 @@ static void jscWeakValueDispose(GObject* object)
     if (weakValue->priv->lock) {
         WTF::Locker<JSC::JSLock> locker(weakValue->priv->lock.get());
         jscWeakValueClear(weakValue);
+<<<<<<< HEAD
     } else
         jscWeakValueClear(weakValue);
+=======
+    }
+>>>>>>> 31f80fdcb343 (Public API weak containers should take the API lock when clearing)
 
     G_OBJECT_CLASS(jsc_weak_value_parent_class)->dispose(object);
 }

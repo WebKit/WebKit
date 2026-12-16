@@ -123,9 +123,18 @@ static JSManagedValueHandleOwner& managedValueHandleOwner()
                     [virtualMachine removeManagedReference:self withOwner:owner];
             }
         }
+<<<<<<< HEAD
         [self disconnectValue];
     } else
         [self disconnectValue];
+=======
+    }
+
+    if (m_lock) {
+        WTF::Locker<JSC::JSLock> locker(m_lock.get());
+        [self disconnectValue];
+    }
+>>>>>>> 31f80fdcb343 (Public API weak containers should take the API lock when clearing)
     [super dealloc];
 }
 
