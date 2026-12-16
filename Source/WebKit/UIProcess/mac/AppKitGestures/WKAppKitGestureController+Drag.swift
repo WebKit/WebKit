@@ -210,6 +210,12 @@ extension WKAppKitGestureController {
         }
 
         let controller = NSDragContextMenuController(view: webView)
+
+        // FIXME: Remove this selector check once rdar://188886125 is in all builds.
+        guard controller.responds(to: #selector(setter: NSDragContextMenuController.contextMenuProvider)) else {
+            return
+        }
+
         controller.contextMenuProvider = { [weak self, weak webView] completionHandler in
             guard let self, let page = webView?._protectedPage().get() else {
                 completionHandler(nil)
