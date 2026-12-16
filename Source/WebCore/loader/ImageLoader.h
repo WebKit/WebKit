@@ -104,6 +104,8 @@ public:
 
     void loadDeferredImage();
 
+    // True while a lazy image has not yet been asked to load; it must not expose data from a shared resource loaded on behalf of another element.
+    bool isAwaitingLazyLoad() const { return m_lazyImageLoadState == LazyImageLoadState::Deferred; }
     bool isDeferred() const { return m_lazyImageLoadState == LazyImageLoadState::Deferred || m_lazyImageLoadState == LazyImageLoadState::LoadImmediately; }
 
     Document& document() { return m_element->document(); }

@@ -1,6 +1,11 @@
 
-FAIL src = /images/green.png assert_unreached: load: should never try to load Reached unreachable code
-FAIL src = /images/not-found assert_unreached: error: should never try to load Reached unreachable code
-FAIL srcset = /images/green.png assert_unreached: load: should never try to load Reached unreachable code
-FAIL srcset = /images/not-found assert_unreached: error: should never try to load Reached unreachable code
+
+PASS src = /images/green.png, display-none
+PASS src = /images/green.png, below-viewport
+PASS src = /images/not-found, display-none
+PASS src = /images/not-found, below-viewport
+PASS srcset = /images/green.png, display-none
+PASS srcset = /images/green.png, below-viewport
+PASS srcset = /images/not-found, display-none
+PASS srcset = /images/not-found, below-viewport
 

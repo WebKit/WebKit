@@ -133,7 +133,7 @@ NODELETE static inline bool pageIsBeingDismissed(Document& document)
 static bool canReuseFromListOfAvailableImages(const CachedResourceRequest& request, Document& document)
 {
     RefPtr resource = MemoryCache::singleton().resourceForRequest(request.resourceRequest(), document.page()->sessionID());
-    if (!resource || resource->stillNeedsLoad() || resource->isPreloaded())
+    if (!resource || resource->isLoading() || resource->stillNeedsLoad() || resource->isPreloaded())
         return false;
 
     if (resource->options().mode == FetchOptions::Mode::Cors && !protect(document.securityOrigin())->isSameOriginAs(*protect(resource->origin())))
@@ -475,6 +475,12 @@ void ImageLoader::notifyFinished(CachedResource& resource, const NetworkLoadMetr
     ASSERT(m_failedLoadURL.isEmpty());
     ASSERT_UNUSED(resource, &resource == m_image.get());
 
+    // The resource was loaded on behalf of another element sharing the same CachedImage. A lazy image
+    // that has not yet been asked to load must not observe that; loadDeferredImage() will pick up the
+    // finished resource once the element becomes visible.
+    if (m_lazyImageLoadState == LazyImageLoadState::Deferred)
+        return;
+
     m_pendingURL = { };
 
     if (isDeferred()) {
@@ -789,6 +795,11 @@ void ImageLoader::loadDeferredImage()
         return;
     m_lazyImageLoadState = LazyImageLoadState::LoadImmediately;
     updateFromElement(RelevantMutation::No);
+
+    // If the shared resource finished loading (for another element) while we were deferred, we
+    // suppressed its notification, so deliver it now.
+    if (RefPtr image = m_image; image && m_lazyImageLoadState == LazyImageLoadState::LoadImmediately && !image->isLoading() && !image->stillNeedsLoad() && !m_imageComplete)
+        notifyFinished(*image, NetworkLoadMetrics::emptyMetrics());
 }
 
 void ImageLoader::resetLazyImageLoading(Document& document)

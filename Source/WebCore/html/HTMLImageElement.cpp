@@ -478,10 +478,15 @@ void HTMLImageElement::attributeChanged(const QualifiedName& name, const AtomStr
     case AttributeNames::loadingAttr:
         if (!LazyLoading::hasLazyAttributeValue(newValue))
             loadDeferredImage();
-        else if (!isConnected() && !m_imageLoader->image()) {
+        else if (!isConnected()) {
             // An eager-to-lazy transition before the element is connected may need to defer a
             // pending error queued for an empty/whitespace source. Re-run to re-evaluate deferral.
-            m_imageLoader->updateFromElementIgnoringPreviousError();
+            // It may also have already started an eager load by setting src before loading=lazy;
+            // re-run so the element defers and ignores that load's completion.
+            if (RefPtr image = m_imageLoader->image(); !image)
+                m_imageLoader->updateFromElementIgnoringPreviousError();
+            else if (!m_imageLoader->isDeferred() && (image->isLoading() || image->stillNeedsLoad()))
+                m_imageLoader->updateFromElementIgnoringPreviousError(RelevantMutation::Yes);
         }
         break;
     case AttributeNames::referrerpolicyAttr: {
@@ -699,7 +704,7 @@ LayoutSize HTMLImageElement::densityCorrectedNaturalSize() const
     // https://html.spec.whatwg.org/multipage/images.html#density-corrected-intrinsic-width-and-height
 
     RefPtr image = m_imageLoader->image();
-    if (!image || !image->hasImage())
+    if (!image || !image->hasImage() || m_imageLoader->isAwaitingLazyLoad())
         return { };
 
     auto naturalDimensions = image->naturalDimensions(ImageOrientation::Orientation::FromImage);
