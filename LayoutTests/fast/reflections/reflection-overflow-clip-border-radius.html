@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<style>
+.clipper {
+    width: 160px;
+    height: 160px;
+    overflow: hidden;
+    border-radius: 20px;
+}
+.red {
+    position: absolute;
+    z-index: -1;
+    width: 100px;
+    height: 100px;
+    margin: 30px;
+    background-color: red;
+}
+.reflected {
+    width: 100px;
+    height: 50px;
+    margin: 20px;
+    padding: 10px;
+    overflow: hidden;
+    border-radius: 10px;
+    -webkit-box-reflect: below -20px;
+}
+.content {
+    height: 50px;
+    background-color: green;
+}
+</style>
+<p>Test passes if there is a filled green square and <strong>no red</strong>.</p>
+<div class="clipper">
+    <div class="red"></div>
+    <div class="reflected">
+        <div class="content"></div>
+    </div>
+</div>

@@ -3569,6 +3569,12 @@ NODELETE static inline bool shouldDoSoftwarePaint(const RenderLayer* layer, bool
     return paintingReflection && !layer->has3DTransform();
 }
 
+// A reflection is not clipped by the rounded corners of the box it reflects.
+NODELETE static inline BorderRadiusClippingRule parentBorderRadiusClippingRule(const RenderLayer& layer)
+{
+    return layer.isReflection() ? DoNotIncludeSelfForBorderRadius : IncludeSelfForBorderRadius;
+}
+
 NODELETE static inline bool shouldSuppressPaintingLayer(RenderLayer* layer)
 {
     // Avoid painting all layers if the document is in a state where visual updates aren't allowed.
@@ -3734,7 +3740,7 @@ void RenderLayer::paintLayerWithEffects(GraphicsContext& context, const LayerPai
                 paintBehavior.add(PaintBehavior::CompositedOverflowScrollContent);
 
             // Push the parent coordinate space's clip.
-            protect(parent())->clipToRect(context, stateSaver, regionContextStateSaver, paintingInfo, paintBehavior, clipRect);
+            protect(parent())->clipToRect(context, stateSaver, regionContextStateSaver, paintingInfo, paintBehavior, clipRect, parentBorderRadiusClippingRule(*this));
         }
 
         paintLayerByApplyingTransform(context, paintingInfo, paintFlags);
@@ -4594,7 +4600,7 @@ void RenderLayer::paintTransformedLayerIntoFragments(GraphicsContext& context, c
         GraphicsContextStateSaver stateSaver(context, false);
         RegionContextStateSaver regionContextStateSaver(paintingInfo.regionContext);
 
-        protect(parent())->clipToRect(context, stateSaver, regionContextStateSaver, paintingInfo, paintBehavior, clipRect);
+        protect(parent())->clipToRect(context, stateSaver, regionContextStateSaver, paintingInfo, paintBehavior, clipRect, parentBorderRadiusClippingRule(*this));
         paintLayerByApplyingTransform(context, paintingInfo, paintFlags, fragment.paginationOffset);
     }
 }
@@ -5883,6 +5889,10 @@ NODELETE static inline ClipRect backgroundClipRectForPosition(const ClipRects& p
 ClipRect RenderLayer::backgroundClipRect(const ClipRectsContext& clipRectsContext) const
 {
     ASSERT(parent());
+    // A reflection paints outside the box it reflects, so it is clipped like that box and not by that box's own clip.
+    if (isReflection())
+        return protect(parent())->backgroundClipRect(clipRectsContext);
+
     ClipRect backgroundClipRect;
     auto parentRects = parentClipRects(clipRectsContext);
     if (!parentRects) {
