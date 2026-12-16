@@ -6,13 +6,15 @@
     color-scheme: dark light;
     --clickable-link-color: blue;
     --item-highlight-color: red;
+    --item-highlight-background-color: #bddde7;
     --button-background-color: white;
     --panel-background-color: rgba(255, 255, 255, 0.9);
 }
 
 @media (prefers-color-scheme: dark) {
     :root {
-        --item-highlight-color: #F8490A;
+        --item-highlight-color: #FF9F7C;
+        --item-highlight-background-color: #3c3249;
         --button-background-color: #666;
         --panel-background-color: rgba(50, 50, 50, 0.9);
         --clickable-link-color: #9e9eff;
@@ -133,6 +135,7 @@ sup > a {
 
 .current {
     color: var(--item-highlight-color);
+    background-color: var(--item-highlight-background-color);
 }
 
 .current .expand-button {
@@ -151,6 +154,33 @@ tbody .flag {
 
 tbody.flagged .flag {
     display: inline;
+}
+
+.copy {
+    margin-left: 5px;
+    cursor: pointer;
+    text-decoration: none;
+}
+
+.copy::before {
+    content: "\29c9";
+}
+
+.copy-popup {
+    background-color: #fffbd6;
+    border: 1px solid black;
+    box-shadow: 2px 2px 2px gray;
+    color: black;
+    padding: 5px;
+    position: absolute;
+    opacity: 0;
+    animation: copy-popup-fade 3s linear;
+}
+
+@keyframes copy-popup-fade {
+    from { opacity: 1; }
+    66.6% { opacity: 1; }
+    to { opacity: 0; }
 }
 
 .stopped-running-early-message {
@@ -913,7 +943,10 @@ class TestResultsController
 
     testLink(testResult)
     {
-        return '<a class=test-link onclick="checkServerIsRunningForElement(event)" href="' + this.layoutTestURL(testResult) + '">' + testResult.name + '</a><span class=flag onclick="unflagForElement(this)"> \u2691</span>';
+        const htmlTestName = '<a class=test-link onclick="checkServerIsRunningForElement(event)" href="' + this.layoutTestURL(testResult) + '">' + testResult.name + '</a>';
+        const htmlCopy = `<a class=copy href="" title="Copy to clipboard" onclick="event.preventDefault(); copyToClipboard(event.pageY, '${testResult.name}');"></a>`;
+        const htmlFlag = '<span class=flag onclick="unflagForElement(this)"> \u2691</span>';
+        return `${htmlTestName}${htmlCopy}${htmlFlag}`;
     }
     
     expandButtonSpan()
@@ -1890,6 +1923,24 @@ class OptionWriter {
     }
 };
 
+async function copyToClipboard(popupSpawnY, text) {
+    let message = `<b>Copied to clipboard:</b> ${text}`;
+    try {
+        await navigator.clipboard.writeText(text);
+    } catch (error) {
+        message = `Copy to clipboard <b>failed</b>: ${error.message}`;
+    }
+    const popup = document.createElement("div");
+    popup.classList.add("copy-popup");
+    popup.style.left = "20px";
+    popup.style.top = `${popupSpawnY + 10}px`;
+    popup.innerHTML = message;
+    popup.addEventListener("animationend", () => {
+        document.body.removeChild(popup);
+    });
+    document.body.appendChild(popup);
+}
+
 let resultsByVariant = {};
 
 function ADD_RESULTS(arg1, arg2)
@@ -1954,6 +2005,9 @@ class TestNavigator
             case 't':
                 this._toggleCurrentTest();
                 break;
+            case 'y':
+                this._copyCurrentTest();
+                break;
             case 'f':
                 this._toggleCurrentTestFlagged();
                 break;
@@ -2013,6 +2067,16 @@ class TestNavigator
     _toggleCurrentTest()
     {
         controller.toggleExpectations(this._currentTestExpandLink());
+    }
+
+    _copyCurrentTest()
+    {
+        let links = controller.visibleTests();
+        if (this.currentTestIndex < 0 || this.currentTestIndex >= links.length)
+            return;
+        const tbody = links[this.currentTestIndex];
+        const testName = tbody.firstChild.getAttribute('data-test-name');
+        copyToClipboard(tbody.getBoundingClientRect().bottom, testName);
     }
 
     _toggleCurrentTestFlagged()
@@ -2221,7 +2285,7 @@ window.addEventListener('load', generatePage, false);
     
     <div class="content-container">
         <div id="toolbar" class="floating-panel">
-        <div class="note">Use the i, j, k and l keys to navigate, e, c to expand and collapse, and f to flag</div>
+        <div class="note">Use the i, j, k and l keys to navigate, e, c to expand and collapse, y to copy to clipboard, and f to flag</div>
         <a class="clickable" onclick="controller.expandAllExpectations()">expand all</a>
         <a class="clickable" onclick="controller.collapseAllExpectations()">collapse all</a>
         <a class="clickable" id=options-link onclick="controller.toggleOptionsMenu()">options</a>
