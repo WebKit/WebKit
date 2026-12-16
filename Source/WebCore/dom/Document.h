@@ -2040,7 +2040,7 @@ public:
     WEBCORE_EXPORT bool hasProgressBasedScrollDrivenAnimation() const;
     StyleOriginatedTimelinesController* styleOriginatedTimelinesController() LIFETIME_BOUND { return m_styleOriginatedTimelinesController.get(); }
     StyleOriginatedTimelinesController& ensureStyleOriginatedTimelinesController();
-    AnimationTriggersController* animationTriggersController() { return m_animationTriggersController.get(); }
+    AnimationTriggersController* animationTriggersController() LIFETIME_BOUND { return m_animationTriggersController.get(); }
     AnimationTriggersController& ensureAnimationTriggersController();
     void keyframesRuleDidChange(const String& name);
 
