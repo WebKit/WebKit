@@ -1,0 +1,52 @@
+<!DOCTYPE HTML>
+<html>
+<head>
+<script src="../../resources/accessibility-helper.js"></script>
+<script src="../../resources/js-test.js"></script>
+</head>
+<body>
+
+<button id="unfocused">Edit</button>
+<button id="save">Save</button>
+<div role="button" tabindex="0" id="labeled" aria-label="Play">&#9654;</div>
+
+<script>
+var output = "This test ensures that on iOS a change to the accessible name of the focused element is announced, and a change on an unfocused element is not.\n\n";
+var announcements = [];
+var focusNotificationCount = 0;
+
+function notificationCallback(object, notification, userInfo) {
+    if (notification == "AXFocusChanged")
+        focusNotificationCount++;
+    else if (notification == "AXAnnouncementRequested")
+        announcements.push(`${userInfo["AXAnnouncementRequested"]}`);
+}
+
+if (window.accessibilityController) {
+    window.jsTestIsAsync = true;
+    accessibilityController.addNotificationListener(notificationCallback);
+
+    setTimeout(async function() {
+        await waitForFocus("save");
+        await waitFor(() => focusNotificationCount == 1);
+        document.getElementById("unfocused").textContent = "Editing";
+        document.getElementById("save").textContent = "Saved";
+        await waitFor(() => announcements.length >= 1);
+
+        await waitForFocus("labeled");
+        await waitFor(() => focusNotificationCount == 2);
+        document.getElementById("labeled").setAttribute("aria-label", "Play");
+        document.getElementById("labeled").setAttribute("aria-label", "Pause");
+        await waitFor(() => announcements.length >= 2);
+        await sleep(100);
+
+        for (const announcement of announcements)
+            output += `Announcement: ${announcement}\n`;
+        accessibilityController.removeNotificationListener();
+        debug(output);
+        finishJSTest();
+    }, 0);
+}
+</script>
+</body>
+</html>

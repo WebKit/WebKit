@@ -1,0 +1,10 @@
+This test ensures that on iOS a change to the accessible name of the focused element is announced, and a change on an unfocused element is not.
+
+Announcement: Saved
+Announcement: Pause
+
+PASS successfullyParsed is true
+
+TEST COMPLETE
+Editing Saved
+▶

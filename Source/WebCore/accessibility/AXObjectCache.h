@@ -827,6 +827,7 @@ public:
 
 #if PLATFORM(IOS_FAMILY)
     void relayNotification(String&&, RetainPtr<NSData>&&);
+    void announceFocusedElementNameChangeIfNeeded(AccessibilityObject&);
 
     void setWillPresentDatePopover(bool willPresent) { m_willPresentDatePopover = willPresent; }
     bool willPresentDatePopover() const { return m_willPresentDatePopover; }
@@ -1245,6 +1246,8 @@ private:
 
 #if PLATFORM(IOS_FAMILY)
     bool m_willPresentDatePopover;
+    Markable<AXID> m_focusedObjectIDForNameChanges;
+    String m_focusedObjectName;
 #endif
 
     // Relationships between objects.
