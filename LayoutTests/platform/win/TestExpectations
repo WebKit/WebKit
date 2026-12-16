@@ -36,8 +36,6 @@ fast/dom/Window/window-properties-device-orientation.html [ Skip ]
 # Unexpected suggested file name.
 fast/dom/HTMLAnchorElement/anchor-download-user-triggered-synthetic-click.html [ Failure ]
 fast/dom/HTMLAnchorElement/anchor-download.html [ Failure ]
-fast/dom/HTMLAnchorElement/anchor-file-blob-convert-to-download-async-delegate.html [ Failure ]
-fast/dom/HTMLAnchorElement/anchor-file-blob-convert-to-download.html [ Failure ]
 fast/dom/HTMLAnchorElement/anchor-file-blob-download-includes-backslash.html [ Failure ]
 fast/dom/HTMLAnchorElement/anchor-file-blob-download-includes-doublequote.html [ Failure ]
 fast/dom/HTMLAnchorElement/anchor-file-blob-download-includes-slashes.html [ Failure ]
@@ -58,13 +56,7 @@ fast/events/webkit-media-key-events-constructor.html [ Skip ]
 media/encrypted-media [ Skip ]
 
 # LINK_PREFETCH is disabled
-fast/dom/HTMLLinkElement/link-and-subresource-test-nonexistent.html [ Skip ]
-fast/dom/HTMLLinkElement/link-and-subresource-test.html [ Skip ]
 fast/dom/HTMLLinkElement/prefetch-detached.html [ Skip ]
-fast/dom/HTMLLinkElement/prefetch-onerror.html [ Skip ]
-fast/dom/HTMLLinkElement/prefetch-onload.html [ Skip ]
-fast/dom/HTMLLinkElement/prefetch.html [ Skip ]
-fast/dom/HTMLLinkElement/subresource.html [ Skip ]
 fast/dom/HTMLLinkElement/prefetch-too-many-clients.html [ Skip ]
 
 http/wpt/mediasession [ Skip ]
@@ -77,6 +69,7 @@ webkit.org/b/64731 fast/history/page-cache-removed-source-buffer.html [ Skip ]
 fast/dom/collection-iterators.html [ Skip ]
 webkit.org/b/161906 imported/w3c/web-platform-tests/media-source [ Skip ]
 media/media-source [ Skip ]
+http/wpt/media/media-vp9-profile1-profile3.html [ Skip ]
 
 # MEDIA_STREAM is disabled
 fast/mediastream [ Skip ]
@@ -115,7 +108,6 @@ fast/canvas/canvas-drawImage-video-frame-composite.html [ Skip ]
 fast/canvas/canvas-drawImage-video-frame-noninvertible-transform.html [ Skip ]
 
 # WebGPU is disabled
-http/tests/webgpu [ Skip ]
 fast/webgpu [ Skip ]
 fast/webcodecs/videoframe-copyto-webgpu.html [ Skip ]
 
@@ -138,7 +130,6 @@ fast/webcodecs/videoframe-copyto-imagebitmap.html [ Skip ]
 fast/webcodecs/videoframe-copyto-media-stream-track-display-p3-rgb-format.html [ Skip ]
 fast/webcodecs/videoframe-copyto-media-stream-track.html [ Skip ]
 fast/webcodecs/videoframe-copyto-video-decoder-h264-422-444.html [ Skip ]
-fast/webcodecs/videoframe-copyto-video-decoder-hevc-12bit.html [ Skip ]
 fast/webcodecs/videoframe-copyto-video-decoder-hevc-alpha.html [ Skip ]
 fast/webcodecs/videoframe-copyto-video-decoder-p3d65.html [ Skip ]
 fast/webcodecs/videoframe-copyto-video-decoder-smpte240m.html [ Skip ]
@@ -185,8 +176,6 @@ storage/storageinfo-query-usage.html [ Skip ]
 storage/storageinfo-request-quota.html [ Skip ]
 storage/storagequota-query-usage.html [ Skip ]
 storage/storagequota-request-quota.html [ Skip ]
-
-storage/websql [ Skip ]
 
 # SPEECH_SYNTHESIS is disabled
 fast/speechsynthesis [ Skip ]
@@ -318,7 +307,6 @@ fast/events/drag-and-drop-link-containing-block.html [ Skip ]
 fast/events/drag-and-drop-link-fast-multiple-times-does-not-crash.html [ Skip ]
 fast/events/drag-and-drop-link-into-focused-contenteditable.html [ Skip ]
 fast/events/drag-and-drop-link.html [ Skip ]
-fast/events/drag-and-drop-move-not-copy.html [ Skip ]
 fast/events/drag-and-drop-subframe-dataTransfer.html [ Skip ]
 fast/events/drag-and-drop.html [ Skip ]
 fast/events/drag-customData.html [ Skip ]
@@ -328,22 +316,16 @@ fast/events/drag-parent-node.html [ Skip ]
 fast/events/drag-relatedTarget.html [ Skip ]
 fast/events/drag-select-when-zoomed-with-header.html [ Skip ]
 fast/events/drag-select-when-zoomed.html [ Skip ]
-fast/events/drag-to-navigate.html [ Skip ]
 fast/events/draggable-div-customdata.html [ Skip ]
 fast/events/draggable-div-nodata.html [ Skip ]
 fast/events/dragging-mouse-moves.html [ Skip ]
-fast/events/drop-handler-should-not-stop-navigate.html [ Skip ]
-fast/events/drop-with-file-paths.html [ Skip ]
 fast/events/dropzone-001.html [ Skip ]
 fast/events/dropzone-002.html [ Skip ]
 fast/events/dropzone-003.html [ Skip ]
-fast/events/dropzone-004.html [ Skip ]
 fast/events/dropzone-005.html [ Skip ]
 fast/events/input-events-drag-and-drop.html [ Skip ]
 fast/events/input-events-insert-by-drop.html [ Skip ]
 fast/events/ondragenter.html [ Skip ]
-fast/events/ondrop-text-html.html [ Skip ]
-fast/events/only-valid-drop-targets-receive-file-drop.html [ Skip ]
 fast/events/remove-target-with-shadow-in-drag.html [ Skip ]
 fast/events/selectstart-by-drag.html [ Skip ]
 fast/events/setDragImage-in-document-element-crash.html [ Skip ]
@@ -423,7 +405,7 @@ fast/text/hidpi-text-selection-gap-between-words.html [ Skip ]
 webkit.org/b/281333 fast/text/text-spacing-trim-width-cache.html [ Failure ]
 
 # This test relies on iOS-specific font fallback.
-fast/text/arabic-blocked-fonts.html [ Pass ImageOnlyFailure ]
+fast/text/arabic-blocked-fonts.html [ ImageOnlyFailure ]
 
 # Tests glyph metrics of Apple Emoji font
 webkit.org/b/159755 fast/text/emoji-num-glyphs.html [ Skip ]
@@ -513,6 +495,7 @@ fast/text/font-face/font-cascade-fallback-walk-prune-crash.html [ Skip ]
 fast/canvas/canvas-lang-direction-state.html [ Skip ]
 fast/canvas/canvas-letterSpacing-wordSpacing-parsing.html [ Skip ]
 fast/canvas/offscreen-canvas-placeholder-over-accelerated-image-buffer-limit.html [ Skip ]
+http/tests/security/offscreen-canvas-placeholder-reset-does-not-leak-tainted-buffer.html [ Skip ] # Timeout
 fast/canvas/offscreen-canvas-worker-calc-font-race-crash.html [ Skip ]
 fast/canvas/offscreen-canvas2d-measuretext-font-metrics-uaf.html [ Skip ]
 fast/canvas/offscreen-canvas2d-measuretext-null-deref.html [ Skip ]
@@ -525,6 +508,7 @@ webgl/videoframe-clone-rotation-software-upload.html [ Skip ]
 webgl/worker-internals-dedicated-worker.html [ Skip ]
 webgl/worker-internals-shared-worker-separate-process.html [ Skip ]
 webgl/worker-internals-shared-worker.html [ Skip ]
+webgl/offscreencanvas-in-shared-worker-without-page.html [ Skip ] # Timeout
 
 # Accelerated canvas isn't supported yet
 fast/canvas/canvas-will-read-frequently.html [ Skip ]
@@ -579,12 +563,6 @@ fast/text/fontface-setstatus-crash.html [ Skip ]
 # testRunner.dumpPolicyDelegateCallbacks is not a function
 loader/navigation-policy/should-open-external-urls [ Skip ]
 
-# TestRunner::closeIdleLocalStorageDatabases(double) not implemented
-storage/domstorage/localstorage/close-idle-localstorage-databases-immediately.html [ Skip ]
-
-# TestRunner::setStorageDatabaseIdleInterval(double) not implemented
-storage/domstorage/storage-close-database-on-idle.html [ Skip ]
-
 # testRunner.setStatisticsShouldDowngradeReferrer() is not supported
 http/tests/security/referrer-policy-header-empty.html [ Skip ]
 http/tests/security/referrer-policy-header-invalid.html [ Skip ]
@@ -606,11 +584,6 @@ compositing/repaint/copy-forward-dirty-region-purged-backbuffer.html [ Skip ]
 compositing/repaint/copy-forward-dirty-region-purged.html [ Skip ]
 compositing/repaint/copy-forward-dirty-region.html [ Skip ]
 fast/repaint/iframe-from-display-none-repaint.html [ Skip ]
-
-# testRunner.pathToLocalResource
-fast/loader/local-CSS-from-local.html [ Failure ]
-fast/loader/local-JavaScript-from-local.html [ Failure ]
-fast/loader/local-image-from-local.html [ Failure ]
 
 # EventSender::dumpFilenameBeingDragged not implemented.
 webkit.org/b/61829 fast/events/drag-image-filename.html [ Skip ]
@@ -678,6 +651,7 @@ fast/clip/overflow-hidden-with-border-radius-overflow-clipping-parent.html [ Ima
 fast/css/cascade/box-shadow-and-webkit-box-shadow-cascade-order.html [ ImageOnlyFailure ]
 fast/css/ignore-empty-focus-ring-rects.html [ ImageOnlyFailure ]
 fast/text/font-antialiasing-save-restore.html [ ImageOnlyFailure ]
+fast/text/locale-shaping-3.html [ ImageOnlyFailure ]
 fast/text/international/synthesized-italic-vertical.html [ ImageOnlyFailure ]
 
 
@@ -712,15 +686,11 @@ webkit.org/b/221445 fast/text/international/system-language/jp-circled.html [ Sk
 
 # Tests explicitly enabled.
 imported/w3c/web-platform-tests/WebCryptoAPI/import_export/ec_importKey.https.any.html [ Pass ]
-crypto/subtle/derive-bits-malformed-parameters.html [ Pass ]
-crypto/subtle/derive-key-malformed-parameters.html [ Pass ]
 crypto/subtle/ecdh-import-pkcs8-key-p256-validate-ecprivatekey-parameters-publickey.html [ Pass ]
 crypto/subtle/ecdh-import-pkcs8-key-p384-validate-ecprivatekey-parameters-publickey.html [ Pass ]
-crypto/subtle/ecdh-import-pkcs8-key-p521-validate-ecprivatekey-parameters-publickey.html [ Pass ]
 crypto/subtle/ecdh-import-spki-key-ecdh-identifier.html [ Pass ]
 crypto/subtle/ecdsa-import-pkcs8-key-p256-validate-ecprivatekey-parameters-publickey.html [ Pass ]
 crypto/subtle/ecdsa-import-pkcs8-key-p384-validate-ecprivatekey-parameters-publickey.html [ Pass ]
-crypto/subtle/ecdsa-import-pkcs8-key-p521-validate-ecprivatekey-parameters-publickey.html [ Pass ]
 crypto/subtle/rsa-pss-generate-export-key-jwk-sha1.html [ Pass ]
 crypto/subtle/rsa-pss-generate-export-key-jwk-sha256.html [ Pass ]
 crypto/subtle/rsa-pss-generate-export-key-jwk-sha384.html [ Pass ]
@@ -740,7 +710,7 @@ crypto/subtle/rsa-pss-import-pkcs8-key.html [ Pass ]
 crypto/subtle/rsa-pss-import-spki-key.html [ Pass ]
 crypto/subtle/rsa-pss-import-spki-key-empty-usages.html [ Pass ]
 
-# Large salt should be supported.
+# OpenSSL accepts salt lengths larger than the hash size, as WebCrypto allows; the test expects CommonCrypto's rejection. Same as platform/glib.
 crypto/subtle/rsa-pss-import-key-sign-large-salt.html [ Failure ]
 
 # https://bugs.webkit.org/show_bug.cgi?id=221569
@@ -761,8 +731,6 @@ js/dom/modules/import-mjs-module.html [ Failure ]
 
 # ReferenceError: Can't find variable: RTCPeerConnection
 js/dom/missing-exception-check-in-convertNumbers.html [ Skip ]
-
-js/dom/Promise-reject-large-string.html [ DumpJSConsoleLogInStdErr ]
 
 # "Out of memory" only on buildbot
 [ Debug ] js/large-expressions.html [ Failure Pass ]
@@ -800,8 +768,8 @@ http/tests/cache/partitioned-cache-iframe.html [ Failure ]
 http/tests/cache/partitioned-cache.html [ Failure ]
 
 # Timeout on Buildbot
-http/tests/cache/memory-cache-pruning.html [ Pass Timeout ]
-http/tests/cache/disk-cache/disk-cache-media-small.html [ Pass Timeout ]
+http/tests/cache/memory-cache-pruning.html [ Timeout ]
+http/tests/cache/disk-cache/disk-cache-media-small.html [ Timeout ]
 
 # Crash
 http/tests/cache/cached-main-resource.html [ Skip ]
@@ -818,12 +786,9 @@ http/wpt/clear-site-data/partitioning.html [ Skip ] # Not supported yet. This te
 http/tests/contentdispositionattachmentsandbox [ Skip ]
 http/tests/contentfiltering [ Skip ]
 
-http/tests/cookies/double-quoted-value-with-semi-colon.html [ Failure ]
 
-http/tests/dom/document-attributes-null-handling.html [ Failure ]
 
 http/tests/eventsource [ Skip ]
-http/tests/events/touch/ios [ Skip ]
 http/tests/fileapi [ Skip ]
 http/tests/frame-throttling [ Skip ]
 http/tests/fullscreen [ Skip ]
@@ -831,14 +796,11 @@ http/tests/fullscreen [ Skip ]
 http/tests/gamepad [ Skip ]
 http/tests/geolocation [ Skip ]
   
-http/tests/globalhistory/history-delegate-basic-refresh-redirect.html [ Failure ]
-http/tests/globalhistory/history-delegate-basic-visited-links.html [ Failure ]
-
 http/tests/images/hidpi-srcset-copy.html [ Failure ]
 http/tests/images/image-supports-video.html [ Failure ]
 http/tests/images/mp4-partial-load.html [ Failure ]
 
-webkit.org/b/219225 http/tests/inspector/dom/disconnect-dom-tree-after-main-frame-navigation.html [ Pass Failure ]
+webkit.org/b/219225 http/tests/inspector/dom/disconnect-dom-tree-after-main-frame-navigation.html [ Failure ]
 
 # fullscreen isn't supported yet
 http/tests/inspector/dom/didFireEvent.html [ Skip ]
@@ -846,12 +808,16 @@ http/tests/inspector/dom/didFireEvent.html [ Skip ]
 # Libwebrtc log test
 http/tests/inspector/gatherWebInspectorRTCLogs.html [ Skip ]
 
+# New test; times out in the harness on Mac too.
+webkit.org/b/334043 http/tests/inspector/animation/tracking-iframes.html [ Failure ]
+
 http/tests/inspector/network/eventsource-type.html [ Failure ]
 http/tests/inspector/network/fetch-response-body.html [ Failure ]
 http/tests/inspector/network/har/har-page-aggressive-gc.html [ Failure ]
 http/tests/inspector/network/har/har-page.html [ Failure ]
-http/tests/inspector/network/intercept-request-properties.html [ Failure ]
-http/tests/inspector/network/intercept-request-subresource.html [ Failure ]
+http/tests/inspector/network/intercept-request-fragment.html [ Failure ]
+http/tests/inspector/network/intercept-request-properties.html [ Timeout ]
+http/tests/inspector/network/intercept-request-subresource.html [ Timeout ]
 http/tests/inspector/network/intercept-request-with-response.html [ Failure ]
 http/tests/inspector/network/local-resource-override-basic.html [ Failure ]
 http/tests/inspector/network/resource-initiatorNode.html [ Failure ]
@@ -866,7 +832,6 @@ http/tests/inspector/network/intercept-request-main-resource.html [ Skip ] # Tim
 http/tests/inspector/network/cross-origin-iframe-get-response-body-subresources.html [ Skip ]
 
 http/tests/loading/hidpi-preload-picture-sizes.html [ Failure ]
-http/tests/loading/oauth.html [ Failure ]
 http/tests/loading/post-in-iframe-with-back-navigation.html [ Failure ]
 http/tests/loading/promote-img-preload-priority.html [ Failure ]
 
@@ -885,9 +850,6 @@ http/tests/mime/html-with-nosniff-html.html [ Skip ]
 http/tests/misc/authentication-redirect-3/authentication-sent-to-redirect-same-origin-with-location-credentials.html [ Failure ]
 http/tests/misc/link-rel-icon-beforeload.html [ Pass ]
 http/tests/misc/timer-vs-loading.html [ Skip ]
-http/tests/misc/willCacheResponse-delegate-callback.html [ Failure ]
-
-http/tests/model [ Skip ]
 
 http/tests/navigation/page-cache-getUserMedia-pending-promise.html [ Skip ] # Failure
 http/tests/navigation/page-cache-mediakeysession.html [ Skip ] # Failure
@@ -904,13 +866,11 @@ http/tests/navigation/page-cache-mediastream.html [ Skip ] # Timeout
 
 http/tests/notifications [ Skip ]
 http/tests/pasteboard/copy-image-from-context-menu.html [ Skip ] # Need pasteboard support in Windows' UIScriptController
-http/tests/paymentrequest [ Skip ]
 http/tests/pointer-lock [ Skip ]
 http/tests/preconnect [ Skip ]
 http/tests/preload [ Skip ]
 http/tests/privateClickMeasurement [ Skip ]
 http/tests/push-api [ Skip ]
-http/tests/quicklook [ Skip ]
 http/tests/referrer-policy-iframe [ Skip ]
 http/tests/referrer-policy-script [ Skip ]
 
@@ -930,24 +890,14 @@ http/tests/resourceLoadStatistics/switch-session-on-navigation-to-prevalent-with
 # mac-wk2 and ios skip this flaky test
 http/tests/resourceLoadStatistics/user-interaction-only-reported-once-within-short-period-of-time.html [ Skip ] # Pass Failure
 
-http/tests/resourceLoadStatistics/website-data-removal-for-site-navigated-to-with-filtered-link-decoration-after-long-deletion.html [ Failure ]
 http/tests/resourceLoadStatistics/website-data-removal-for-site-navigated-to-with-link-decoration-js-cookie-checking.html [ Failure ]
-http/tests/resourceLoadStatistics/website-data-removal-for-site-navigated-to-with-unfiltered-link-decoration-after-short-deletion.html [ Failure ]
-http/tests/resourceLoadStatistics/website-data-removal-for-site-navigated-to-without-link-decoration.html [ Failure ]
 
 http/tests/resourceLoadStatistics/website-data-removal-for-site-without-user-interaction-js-cookie-checking.html [ Failure ]
-http/tests/resourceLoadStatistics/website-data-removal-for-site-without-user-interaction.html [ Failure ]
 
 http/tests/resourceLoadStatistics/only-accept-first-party-cookies-with-third-party-cookie-blocking.html [ Skip ] 
-http/tests/resourceLoadStatistics/only-partitioned-third-party-cookies.https.html [ Skip ]
-http/tests/resourceLoadStatistics/only-partitioned-cookies-after-redirect.https.html [ Skip ]
-http/tests/resourceLoadStatistics/only-partitioned-cookies-after-redirect-fetch.https.html [ Skip ]
 
 http/tests/resourceLoadStatistics/log-cross-site-load-with-filtered-link-decoration-and-fragment.html [ Skip ]
 http/tests/resourceLoadStatistics/log-cross-site-load-with-filtered-link-decoration.html [ Skip ]
-
-http/tests/cookies/multiple-cookies-iframes.https.html [ Skip ]
-http/tests/cookies/multiple-cookies.https.html [ Skip ]
 
 http/tests/security/XFrameOptions/x-frame-options-deny.html [ Skip ] # Failure
 http/tests/security/XFrameOptions/x-frame-options-multiple-headers-conflict.html [ Skip ] # Failure
@@ -1047,15 +997,12 @@ webkit.org/b/255748 [ Debug ] http/tests/security/showModalDialog-sync-cross-ori
 
 http/tests/ssl/media-stream [ Skip ]
 
-[ Debug ] http/tests/storage/callbacks-are-called-in-correct-context.html [ Skip ]
-
 http/tests/subresource-integrity [ Skip ]
 http/tests/webarchive [ Skip ]
 http/tests/webcodecs [ Skip ]
 
 http/tests/webshare [ Skip ]
 
-http/tests/websocket/tests/hybi/contentextensions [ Skip ]
 http/tests/websocket/tests/hybi/multiple-connections-limit.html [ Skip ] # Timeout
 
 http/tests/websocket/tests/hybi/frame-lengths.html [ Slow ]
@@ -1068,10 +1015,6 @@ http/tests/websocket/tests/hybi/websocket-blocked-sending-cookie-as-third-party.
 http/tests/webxr [ Skip ]
 
 http/tests/workers/service/basic-install-event-waitUntil-reject.html [ Skip ] # Timeout Pass
-
-# Needs curl download support
-http/tests/workers/service/service-worker-download-async-delegates.https.html [ Failure ]
-http/tests/workers/service/service-worker-download.https.html [ Failure ]
 
 http/tests/workers/service/service-worker-download-octet-stream-nosniff.https.html [ Failure ]
 
@@ -1106,8 +1049,6 @@ http/tests/xmlhttprequest/simple-cross-origin-denied-events-post.html [ Failure 
 http/tests/xmlviewer [ Skip ]
 
 webkit.org/b/192406 http/tests/inspector/network/resource-security-connection.html [ Skip ]
-webkit.org/b/191498 http/tests/inspector/network/resource-security-certificate.html [ Pass ]
-webkit.org/b/191498 http/tests/inspector/network/getSerializedCertificate.html [ Pass ]
 
 http/wpt/service-workers/mac [ Skip ]
 
@@ -1134,17 +1075,13 @@ webkit.org/b/295047 imported/w3c/web-platform-tests/fetch/local-network-access/w
 webkit.org/b/295047 imported/w3c/web-platform-tests/fetch/local-network-access/webtransport.tentative.https.html [ Skip ]
 
 
-http/tests/lists/list-new-parent-no-sibling-append.html [ Failure ]
 
 
 
 http/tests/local/link-stylesheet-load-order-preload.html [ Failure ]
 http/tests/local/link-stylesheet-load-order.html [ Failure ]
 http/tests/workers/service/openwindow-from-notification-click.html [ Failure ]
-http/tests/workers/service/service-worker-download-body.https.html [ Failure ]
-http/tests/workers/service/service-worker-download-stream.https.html [ Failure ]
 
-http/wpt/service-workers/fetch-service-worker-preload-download.https.html [ Failure ]
 http/wpt/service-workers/fetch-service-worker-preload-download-through-direct-preload.https.html [ Failure ]
 http/wpt/service-workers/fetch-service-worker-preload-use-download-and-clone.https.html [ Failure ]
 http/wpt/service-workers/fetch-service-worker-preload-use-download.https.html [ Failure ]
@@ -1172,7 +1109,7 @@ http/wpt/site-isolation/navigation-api/preventdefault-cancels-cross-site-swap-na
 # above). Without it the test crashes the GPU process, so skip it.
 fast/events/site-isolation [ Skip ]
 
-webkit.org/b/68278  http/tests/history/back-with-fragment-change.py [ Failure Pass ]
+webkit.org/b/68278  http/tests/history/back-with-fragment-change.py [ Failure ]
 
 #//////////////////////////////////////////////////////////////////////////////////////////
 # Animation
@@ -1182,8 +1119,6 @@ webkit.org/b/49182 animations/stop-animation-on-suspend.html [ Pass Failure ]
 
 webkit.org/b/263926 fast/animation/request-animation-frame-throttling-detached-iframe.html [ Skip ] # Makes a subsequent test timeout
 
-webkit.org/b/48997 animations/animation-iteration-event-destroy-renderer.html [ Pass Timeout ]
-
 webkit.org/b/229764 animations/background-position.html [ Pass ImageOnlyFailure ]
 
 animations/cross-fade-background-image.html [ ImageOnlyFailure ]
@@ -1192,14 +1127,10 @@ animations/cross-fade-background-image.html [ ImageOnlyFailure ]
 animations/font-variations/font-stretch.html [ Skip ]
 animations/font-variations/font-style.html [ Skip ]
 
-webkit.org/b/229584 animations/fill-mode-forwards.html [ Failure Pass Timeout ]
-
 # TODO Uses showModalDialog
 webkit.org/b/53675 fast/animation/request-animation-frame-during-modal.html [ Skip ]
 
 webkit.org/b/191584 fast/animation/css-animation-resuming-when-visible-with-style-change.html [ Pass Timeout ]
-
-imported/w3c/web-platform-tests/scroll-animations/scroll-timelines/layout-changes-on-percentage-based-timeline.html [ Pass ]
 
 
 imported/w3c/web-platform-tests/scroll-animations/css/scroll-timeline-paused-animations.html [ Skip ] # Timeout
@@ -1234,8 +1165,8 @@ compositing/text-on-scaled-layer.html [ ImageOnlyFailure ]
 compositing/text-on-scaled-surface.html [ ImageOnlyFailure ]
 compositing/transforms/perspective-with-scrolling.html [ ImageOnlyFailure ]
 
-# ImageOnlyFailure only on local PC. Depends on the graphis driver?
-compositing/overlap-blending/reflection-opacity-huge.html [ ImageOnlyFailure Pass ]
+# Image failure in every run on Windows-64-bit-Release-Tests (max diff 8 over a huge surface)
+compositing/overlap-blending/reflection-opacity-huge.html [ ImageOnlyFailure ]
 
 # Requires layer tiling
 compositing/repaint/scroller-repaints-once.html [ Failure ]
@@ -1256,12 +1187,9 @@ compositing/shared-backing/top-layer/backing-sharing-split-by-fullscreen.html [ 
 
 css3/background/background-repeat-space-border.html [ ImageOnlyFailure ]
 
-fast/css/absolute-child-with-percent-height-inside-relative-parent.html [ Failure ]
 fast/css/draggable-region-parser.html [ Failure ]
 fast/css/font-face-multiple-ranges-for-unicode-range.html [ Failure ]
-fast/css/font-face-woff.html [ Failure ]
 fast/css/line-height-font-order.html [ Failure ]
-fast/css/min-width-with-spanned-cell-fixed.html [ Failure ]
 fast/css/visibility-hit-test.html [ Failure ]
 
 # https://bugs.webkit.org/show_bug.cgi?id=138025
@@ -1283,7 +1211,6 @@ css2.1/20110323/abspos-replaced-width-margin-000-ref.htm [ Failure ]
 
 css3/flexbox/button.html [ Failure ]
 
-webkit.org/b/84679 css3/zoom-coords.xhtml [ Failure ]
 
 css3/escape-dom-api.html [ Skip ]
 
@@ -1303,7 +1230,6 @@ webkit.org/b/149771 css3/font-variant-font-face-override.html [ Skip ]
 webkit.org/b/149774 css3/font-variant-petite-caps-synthesis.html [ Skip ]
 webkit.org/b/149774 css3/font-variant-small-caps-synthesis.html [ Skip ]
 
-fast/css/apple-system-colors.html [ Failure ]
 fast/css/paint-order-shadow.html [ ImageOnlyFailure ]
 
 # color-filters are off by default
@@ -1349,21 +1275,11 @@ fast/css/caret-color.html [ ImageOnlyFailure ]
 # GPU process hangs. Makes the subsequent test Timeout
 fast/css/repeating-conic-gradient-small-range.html [ Skip ]
 
-http/tests/css/css-image-loading.html [ Failure Pass ]
+http/tests/css/css-image-loading.html [ Failure ]
 
 imported/w3c/web-platform-tests/css/CSS2/floats/overflow-scroll-float-paint-order.html [ Pass ]
 
 webkit.org/b/143153 imported/w3c/web-platform-tests/css/css-text/text-transform/text-transform-multiple-001.html [ Skip ]
-
-imported/w3c/web-platform-tests/css/css-anchor-position/anchor-invalid-fallback.html [ Pass ]
-imported/w3c/web-platform-tests/css/css-anchor-position/anchor-position-borders-001.html [ Pass ]
-imported/w3c/web-platform-tests/css/css-anchor-position/anchor-position-borders-002.html [ Pass ]
-imported/w3c/web-platform-tests/css/css-anchor-position/anchor-position-dynamic-001.html [ Pass ]
-imported/w3c/web-platform-tests/css/css-anchor-position/anchor-scroll-position-try-007.html [ Pass ]
-imported/w3c/web-platform-tests/css/css-anchor-position/anchor-scroll-position-try-008.html [ Pass ]
-imported/w3c/web-platform-tests/css/css-anchor-position/anchor-scroll-position-try-010.html [ Pass ]
-imported/w3c/web-platform-tests/css/css-anchor-position/anchor-scroll-to-sticky-003.html [ Pass ]
-imported/w3c/web-platform-tests/css/css-anchor-position/anchor-scroll-to-sticky-004.html [ Pass ]
 
 # fullscreen isn't supported yet
 imported/w3c/web-platform-tests/css/selectors/invalidation/fullscreen-pseudo-class-in-has.html [ Skip ] # Failure
@@ -1379,9 +1295,6 @@ css3/blending/blend-mode-clip-accelerated-blending-with-siblings.html [ Skip ] #
 css3/blending/blend-mode-clip-accelerated-transformed-blending.html [ Skip ] # ImageOnlyFailure
 css3/blending/blend-mode-clip-rect-accelerated-blending.html [ Skip ] # ImageOnlyFailure
 
-imported/w3c/web-platform-tests/css/css-anchor-position/anchor-scroll-composited-scrolling-006.html [ Pass ]
-imported/w3c/web-platform-tests/css/css-anchor-position/anchor-scroll-to-sticky-001.html [ Pass ]
-
 
 #//////////////////////////////////////////////////////////////////////////////////////////
 # DOM
@@ -1396,7 +1309,7 @@ webkit.org/b/124566 fast/dom/SelectorAPI/resig-SelectorsAPI-test.xhtml [ Skip ] 
 
 fast/dom/HTMLLinkElement/preconnect-support.html [ Failure ]
 
-fast/dom/Window/mozilla-focus-blur.html [ Pass Failure ]
+fast/dom/Window/mozilla-focus-blur.html [ Failure ]
 
 # Neither this port nor the mac port support detecting slow unload handlers.
 fast/dom/Window/slow-unload-handler.html [ Skip ]
@@ -1473,15 +1386,10 @@ editing/async-clipboard/clipboard-write-text-requires-user-gesture.html [ Pass ]
 editing/smart-lists/ [ Skip ]
 
 ###### Selection
-editing/selection/context-menu-text-selection-lookup.html [ Failure ]
 editing/selection/extend-selection-word.html [ Failure ]
 editing/selection/move-left-right.html [ Failure ]
 
-editing/selection/caret-after-tap-in-editable-selection.html [ Skip ]
 editing/selection/caret-at-bidi-boundary.html [ Skip ]
-editing/selection/character-granularity-rect.html [ Skip ]
-editing/selection/character-granularity-select-text-with-click-handler.html [ Skip ]
-editing/selection/character-granularity-selected-range-after-dismissing-selection.html [ Skip ]
 editing/selection/extend-by-character-007.html [ Skip ]
 editing/selection/regional-indicators.html [ Skip ]
 [ Debug ] editing/selection/doubleclick-beside-cr-span.html [ Skip ]
@@ -1502,7 +1410,9 @@ editing/inserting/typing-space-to-trigger-smart-link.html [ Failure ]
 editing/inserting/smart-quote-with-all-configurations.html [ Failure ]
 fast/events/input-event-insert-link.html [ Failure ]
 
-editing/inserting/caret-position.html [ Failure ]
+# WebKitTestRunner doesn't implement textInputController.firstRectForCharacterRange (skipped in platform/wk2 too).
+editing/inserting/caret-position.html [ Skip ]
+
 
 ###### Text Iterator
 # Plain text controller currently in Mac DumpRenderTree only.
@@ -1519,7 +1429,7 @@ editing/deleting/delete-ligature-002.html [ Failure ]
 
 webkit.org/b/179613 editing/execCommand/underline-selection-containing-image.html [ Failure ]
 
-webkit.org/b/150684 editing/input/reveal-caret-of-multiline-contenteditable.html [ Pass Failure ]
+webkit.org/b/150684 editing/input/reveal-caret-of-multiline-contenteditable.html [ Failure ]
 
 webkit.org/b/173281 editing/style/set-foreColor-with-color-filter.html [ Skip ]
 webkit.org/b/173281 editing/style/set-backColor-with-color-filter.html [ Skip ]
@@ -1530,19 +1440,13 @@ editing/input/press-tab-during-ime-composition.html [ Failure ]
 editing/selection/shift-click-live-range.html [ Failure ]
 
 editing/deleting/delete-ligature-003.html [ Failure ]
-editing/deleting/smart-delete-paragraph-001.html [ Failure ]
-editing/deleting/smart-delete-paragraph-002.html [ Failure ]
-editing/deleting/smart-delete-paragraph-004.html [ Failure ]
-editing/deleting/smart-delete-paragraph-005.html [ Failure ]
 editing/editability/user-modify-read-only-in-editable-view.html [ Failure ]
 editing/editability/user-select-all-in-editable-view.html [ Failure ]
 editing/selection/4895428-1.html [ Failure ]
 editing/selection/4895428-4.html [ Failure ]
 editing/selection/after-line-break.html [ Failure ]
-editing/selection/select-out-of-editable.html [ Failure ]
 editing/selection/shift-click-includes-existing-selection.html [ Failure ]
 editing/selection/user-select-all-with-shift.html [ Failure ]
-editing/style/preserve-selection-direction.html [ Failure ]
 
 #//////////////////////////////////////////////////////////////////////////////////////////
 # html
@@ -1816,10 +1720,8 @@ storage/indexeddb/cursor-request-cycle-private.html [ Skip ] # Slow
 storage/indexeddb/cursor-request-cycle.html [ Skip ] # Slow
 
 storage/indexeddb/shared-memory-structured-clone.html [ Skip ] # Timeout
-storage/indexeddb/structured-clone-image-data-display-p3.html [ Failure ]
 
 # WPT diff failures that need more investigation
-imported/w3c/web-platform-tests/cookies/domain/domain-attribute-host-with-leading-period.sub.https.html [ Failure ]
 imported/w3c/web-platform-tests/cookies/encoding/charset.html [ Failure ]
 imported/w3c/web-platform-tests/cookies/name/name-ctl.html [ Failure ]
 imported/w3c/web-platform-tests/cookies/secure/set-from-dom.sub.html [ Failure ]
@@ -1827,12 +1729,6 @@ imported/w3c/web-platform-tests/cookies/secure/set-from-http.sub.html [ Failure 
 imported/w3c/web-platform-tests/cookies/secure/set-from-ws.sub.html [ Failure ]
 imported/w3c/web-platform-tests/cookies/value/value-ctl.html [ Failure ]
 imported/w3c/web-platform-tests/cookies/value/value.html [ Failure ]
-
-# Skip WPT tests that timeout
-imported/w3c/web-platform-tests/cookies/samesite/form-get-blank-reload.https.html [ Skip ]
-imported/w3c/web-platform-tests/cookies/samesite/form-get-blank.https.html [ Skip ]
-imported/w3c/web-platform-tests/cookies/samesite/form-post-blank-reload.https.html [ Skip ]
-imported/w3c/web-platform-tests/cookies/samesite/form-post-blank.https.html [ Skip ]
 
 #//////////////////////////////////////////////////////////////////////////////////////////
 # WebGL
@@ -1903,18 +1799,16 @@ fast/canvas/webgl/texImage2D-mse-flipY-false.html [ Skip ] # Timeout
 fast/canvas/webgl/texImage2D-mse-flipY-true.html [ Skip ] # Timeout
 fast/canvas/webgl/texImage2D-mse-in-dom-flipY-false.html [ Skip ] # Timeout
 fast/canvas/webgl/texImage2D-mse-in-dom-flipY-true.html [ Skip ] # Timeout
-fast/canvas/webgl/webgl-depth-texture.html [ Failure ]
 
 webgl/2.0.y/conformance/glsl/bugs/loop-if-loop-gradient.html [ Skip ] # Flaky timeout if it runs with other tests
 webgl/2.0.y/conformance/glsl/bugs/qualcomm-crash.html [ Skip ] # Flaky timeout if it runs with other tests
 webgl/2.0.y/conformance/glsl/bugs/qualcomm-loop-with-continue-crash.html [ Skip ] # Flaky timeout if it runs with other tests
 webgl/2.0.y/conformance/glsl/bugs/sketchfab-lighting-shader-crash.html [ Skip ] # Flaky timeout if it runs with other tests
-webgl/2.0.y/conformance/textures/misc/texture-mips.html [ Failure Pass Crash ]
 webgl/2.0.y/conformance/textures/misc/texture-upload-size.html [ Skip ] # Timeout
 webgl/2.0.y/conformance/uniforms/out-of-bounds-uniform-array-access.html [ Skip ] # Timeout
 webgl/2.0.y/conformance2/attribs/gl-vertexattribipointer.html [ Skip ] # Timeout
 webgl/2.0.y/conformance2/glsl3/tricky-loop-conditions.html [ Failure ]
-webgl/2.0.y/conformance2/rendering/blitframebuffer-filter-srgb.html [ Pass Failure ]
+webgl/2.0.y/conformance2/rendering/blitframebuffer-filter-srgb.html [ Failure ]
 webgl/2.0.y/conformance2/state/gl-object-get-calls.html [ Skip ] # Timeout Failure Pass
 webgl/2.0.y/conformance2/textures/misc/tex-image-with-bad-args-from-dom-elements.html [ Skip ] # Timeout
 webgl/2.0.y/conformance2/transform_feedback/transform_feedback.html [ Skip ] # Timeout and flaky
@@ -1927,7 +1821,7 @@ webgl/2.0.y/conformance/canvas/rapid-resizing.html [ Skip ] # Timeout
 webgl/1.0.x/conformance/extensions/webgl-multi-draw.html [ Skip ] # Timeout
 webgl/2.0.y/conformance/extensions/webgl-multi-draw.html [ Skip ] # Timeout
 
-fast/canvas/webgl/colorspaces-test.html [ Failure Pass ]
+fast/canvas/webgl/colorspaces-test.html [ Failure ]
 fast/canvas/webgl/context-lost-restored-p3.html [ Failure ]
 
 fast/canvas/webgl/move-canvas-in-document-while-clean.html [ ImageOnlyFailure ]
@@ -1956,14 +1850,6 @@ webgl/webgl-modify-after-drawimage.html [ Skip ]
 # Unknown category
 #//////////////////////////////////////////////////////////////////////////////////////////
 
-# Passes on Win10, fails on Win11
-webkit.org/b/159755 fast/text/emoji-gender-3.html [ Pass ImageOnlyFailure ]
-webkit.org/b/159755 fast/text/emoji-gender-4.html [ Pass ImageOnlyFailure ]
-webkit.org/b/159755 fast/text/emoji-gender-5.html [ Pass ImageOnlyFailure ]
-webkit.org/b/159755 fast/text/emoji-gender-6.html [ Pass ImageOnlyFailure ]
-webkit.org/b/159755 fast/text/emoji-gender-8.html [ Pass ImageOnlyFailure ]
-webkit.org/b/159755 fast/text/emoji-gender-9.html [ Pass ImageOnlyFailure ]
-
 webkit.org/b/199186 fonts/use-typo-metrics-1.html [ Skip ]
 
 # content-visibility:auto is flaky
@@ -1985,7 +1871,6 @@ streams/readable-stream-byob-request-worker.html [ Skip ]
 
 # The Cookie Store API is not fully implemented on the Windows port yet.
 imported/w3c/web-platform-tests/cookiestore [ Skip ]
-imported/w3c/web-platform-tests/cookies/partitioned-cookies/partitioned-cookies.tentative.https.html [ Skip ]
 http/tests/cookies/cookie-store-set-secure.https.html [ Skip ]
 http/tests/cookies/cookie-store-change-event-with-unicode-characters.https.html [ Skip ] # Timeout
 http/tests/cookies/cookie-store-delete-with-unicode-name.https.html [ Skip ] # Timeout
@@ -2055,8 +1940,6 @@ webkit.org/b/271223 fast/events/wheel/wheel-event-listeners-on-document-made-pas
 webkit.org/b/271223 fast/events/wheel/wheel-event-listeners-on-window-left-active.html [ Skip ] # Timeout
 webkit.org/b/271223 fast/events/wheel/wheel-event-listeners-on-window-made-passive.html [ Skip ] # Timeout
 webkit.org/b/271223 fast/events/wheel/wheel-events-become-non-cancelable.html [ Skip ] # Timeout
-
-webkit.org/b/208022 http/tests/history/back-to-post.py [ Pass Failure Timeout ]
 
 webkit.org/b/177687 http/tests/inspector/network/resource-sizes-memory-cache.html [ Pass Failure ]
 
@@ -2167,7 +2050,6 @@ fast/images/imagemap-focus-ring-zoom-style.html [ ImageOnlyFailure ]
 fast/inline [ Skip ]
 fast/invalid [ Skip ]
 fast/layers [ Skip ]
-fast/layoutformattingcontext [ Skip ]
 fast/lists [ Skip ]
 fast/loader [ Skip ]
 fast/media [ Skip ]
@@ -2316,7 +2198,6 @@ imported/w3c/web-platform-tests/css/selectors/open-pseudo.html [ Skip ] # Timeou
 imported/w3c/web-platform-tests/css/selectors/invalidation/open-pseudo-class-in-has.html [ Skip ] # Timeout
 
 imported/w3c/web-platform-tests/css/support [ Skip ]
-imported/w3c/web-platform-tests/css/WOFF2 [ Skip ]
 
 imported/w3c/web-platform-tests/close-watcher [ Skip ]
 imported/w3c/web-platform-tests/custom-elements [ Skip ]
@@ -2330,7 +2211,6 @@ imported/w3c/web-platform-tests/encrypted-media [ Skip ]
 imported/w3c/web-platform-tests/entries-api [ Skip ]
 imported/w3c/web-platform-tests/eventsource [ Skip ]
 imported/w3c/web-platform-tests/fetch [ Skip ]
-imported/w3c/web-platform-tests/fonts [ Skip ]
 imported/w3c/web-platform-tests/fullscreen [ Skip ]
 imported/w3c/web-platform-tests/geolocation [ Skip ]
 imported/w3c/web-platform-tests/hr-time [ Skip ]
@@ -2426,7 +2306,6 @@ imported/w3c/web-platform-tests/quirks [ Skip ]
 imported/w3c/web-platform-tests/referrer-policy [ Skip ]
 imported/w3c/web-platform-tests/remote-playback [ Skip ]
 imported/w3c/web-platform-tests/reporting [ Skip ]
-imported/w3c/web-platform-tests/requestidlecallback [ Skip ]
 imported/w3c/web-platform-tests/resize-observer [ Skip ]
 imported/w3c/web-platform-tests/resource-timing [ Skip ]
 imported/w3c/web-platform-tests/screen-orientation [ Skip ]
@@ -2437,7 +2316,6 @@ imported/w3c/web-platform-tests/server-timing [ Skip ]
 imported/w3c/web-platform-tests/service-workers/cache-storage [ Skip ]
 imported/w3c/web-platform-tests/service-workers/service-worker [ Skip ]
 imported/w3c/web-platform-tests/shadow-dom [ Skip ]
-imported/w3c/web-platform-tests/speech-api [ Skip ]
 imported/w3c/web-platform-tests/storage [ Skip ]
 imported/w3c/web-platform-tests/streams [ Skip ]
 imported/w3c/web-platform-tests/subresource-integrity [ Skip ]
@@ -2450,7 +2328,6 @@ imported/w3c/web-platform-tests/wasm/jsapi [ Skip ]
 imported/w3c/web-platform-tests/wasm/webapi [ Skip ]
 imported/w3c/web-platform-tests/web-animations [ Skip ]
 imported/w3c/web-platform-tests/web-locks [ Skip ]
-imported/w3c/web-platform-tests/web-share [ Skip ]
 imported/w3c/web-platform-tests/webaudio [ Skip ]
 imported/w3c/web-platform-tests/webcodecs [ Skip ]
 imported/w3c/web-platform-tests/webmessaging [ Skip ]
@@ -2474,12 +2351,10 @@ media/mediacapabilities [ Skip ]
 media/picture-in-picture [ Skip ]
 media/track [ Skip ]
 pageoverlay [ Skip ]
-pdf [ Skip ]
 perf [ Skip ]
 pointerevents [ Skip ]
 printing [ Skip ]
 scrollbars [ Skip ]
-scrollingcoordinator [ Skip ]
 security [ Skip ]
 svg [ Skip ]
 tables [ Skip ]
@@ -2493,8 +2368,8 @@ webxr [ Skip ]
 webkit.org/b/268988 fast/events/key-events-in-input-button.html [ Failure ]
 
 animations/shadow-host-child-change.html [ Skip ]
-css1/font_properties/font_family.html [ Failure Pass ]
-css2.1/t1503-c522-font-family-00-b.html [ Failure Pass ]
+css1/font_properties/font_family.html [ Failure ]
+css2.1/t1503-c522-font-family-00-b.html [ Failure ]
 css3/font-feature-settings-stylistic-set.html [ ImageOnlyFailure ]
 editing/selection/move-by-word-visually-across-object-element-1.html [ Failure ]
 editing/selection/move-by-word-visually-across-object-element-2.html [ Failure ]
@@ -2504,8 +2379,8 @@ fast/animation/request-animation-frame-throttling-aggressiveThermalMitigation.ht
 fast/animation/request-animation-frame-throttling-lowPowerMode.html [ Skip ] # Timeout
 fast/canvas/canvas-blend-image.html [ Failure ]
 fast/canvas/canvas-blend-solid.html [ Failure ]
-fast/canvas/canvas-color-space-display-p3-ImageData.html [ Failure ]
 fast/canvas/canvas-color-space-display-p3.html [ ImageOnlyFailure ]
+fast/canvas/canvas-filter-antialiasing.html [ ImageOnlyFailure ]
 fast/canvas/font-family-system-ui-canvas.html [ Skip ] # ImageOnlyFailure
 
 fast/dom/call-a-constructor-as-a-function.html [ Failure ]
@@ -2514,8 +2389,6 @@ fast/events/attempt-scroll-with-no-scrollbars.html [ Failure ]
 fast/events/autoscroll-when-input-is-offscreen.html [ Skip ] # UIScript
 fast/events/autoscroll-with-software-keyboard.html [ Skip ] # UIScript
 fast/events/before-input-prevent-insert-replacement.html [ Skip ] # UIScript
-fast/events/click-focus-control.html [ Failure ]
-fast/events/clientXY-in-zoom-and-scroll.html [ Failure ]
 fast/events/context-activated-by-key-event.html [ Failure ]
 fast/events/dblclick-event-getModifierState.html [ Failure ]
 fast/events/domactivate-sets-underlying-click-event-as-handled.html [ Skip ] # File Upload Test
@@ -2523,15 +2396,12 @@ fast/events/fire-mousedown-while-pressing-mouse-button.html [ Failure ]
 fast/events/ime-composition-events-001.html [ Failure ]
 fast/events/ime-compositionend-on-selection-change.html [ Failure ]
 fast/events/input-event-insert-replacement.html [ Skip ] # UIScript
-fast/events/keyboardevent-code.html [ Failure ]
 fast/events/keydown-numpad-keys.html [ Failure ]
 fast/events/mouseover-button.html [ Failure ]
-fast/events/mouseup-from-button2.html [ Failure ]
 fast/events/option-tab.html [ Failure ]
 fast/events/popup-blocking-timers3.html [ Skip ] # Crash
 fast/events/scroll-in-scaled-page-with-overflow-hidden.html [ Skip ] # Timeout
 fast/events/shadow-event-path-2.html [ Failure ]
-fast/events/shadow-event-path.html [ Failure ]
 fast/events/special-key-events-in-input-text.html [ Failure ]
 fast/events/wheel/continuous-platform-wheelevent-in-scrolling-div.html [ Failure ]
 fast/events/wheel/wheelevent-basic.html [ Failure ]
@@ -2547,11 +2417,9 @@ fast/text/emoji-overlap.html [ ImageOnlyFailure ]
 fast/text/emoji-style.html [ ImageOnlyFailure ]
 fast/text/emoji-variation-selector.html [ ImageOnlyFailure ]
 fast/text/emoji-with-joiner.html [ Failure ]
-fast/text/emphasis-overlap.html [ Failure ]
 fast/text/fallback-language-han-2.html [ ImageOnlyFailure ]
 fast/text/font-variations-feature-detection.html [ ImageOnlyFailure ]
 fast/text/hyphenate-avoid-orphaned-word.html [ Failure ]
-fast/text/international/cjk-segmentation.html [ Failure ]
 fast/text/international/system-language/declarative-language.html [ Failure ]
 fast/text/international/system-language/han-quotes.html [ ImageOnlyFailure ]
 fast/text/international/vertical-text-glyph-test.html [ Failure ]
@@ -2560,7 +2428,6 @@ fast/text/international/wrap-CJK-001.html [ Failure ]
 fast/text/justify-ideograph-complex.html [ Failure ]
 fast/text/justify-ideograph-simple.html [ Failure ]
 fast/text/justify-ideograph-vertical.html [ Failure ]
-fast/text/justify-nbsp.html [ Failure ]
 fast/text/line-break-with-locale.html [ ImageOnlyFailure ]
 fast/text/mark-matches-broken-line-rendering.html [ ImageOnlyFailure ]
 fast/text/mark-matches-overflow-clip.html [ Failure ]
@@ -2581,8 +2448,6 @@ fast/text/trak-optimizeLegibility.html [ ImageOnlyFailure ]
 fast/text/updateNewFont.html [ Failure ]
 fast/text/user-installed-fonts/disable.html [ ImageOnlyFailure ]
 fast/text/user-installed-fonts/system-ui.html [ ImageOnlyFailure ]
-fast/text/whitespace/023.html [ Failure ]
-fast/text/whitespace/029.html [ Failure ]
 fast/text/whitespace/tab-character-basics.html [ Failure ]
 fast/url/data-url-mediatype.html [ Failure ]
 fast/visual-viewport/rubberbanding-viewport-rects-extended-background.html [ Failure ]
@@ -2592,9 +2457,7 @@ loader/stateobjects/pushstate-size-iframe.html [ Skip ] # Timeout
 loader/stateobjects/pushstate-size.html [ Skip ] # Timeout
 workers/bomb.html [ Skip ] # Timeout
 
-webkit.org/b/162830 fast/events/tabindex-focus-blur-all.html [ Pass Timeout ]
-
-fast/events/recorded-keydown-event.html [ Pass Timeout ]
+webkit.org/b/162830 fast/events/tabindex-focus-blur-all.html [ Timeout ]
 
 fast/masking/clip-path-selection.html [ Failure ]
 
@@ -2602,7 +2465,6 @@ editing/execCommand/indent-input-in-image-crash.html [ Failure ]
 
 fast/box-shadow/hidpi-box-shadow-inset-on-subpixel-position.html [ ImageOnlyFailure ]
 
-fast/js-promise/js-promise-invalid-context-access.html [ Failure ]
 
 # Fails on Win10, Passes on Win11
 
@@ -2612,10 +2474,9 @@ fast/css3-text/font-synthesis.html [ ImageOnlyFailure ]
 
 fast/css3-text/css3-text-decoration/text-underline-position/underline-visual-overflow-with-subpixel-position.html [ Failure ]
 
-fast/dynamic/float-from-empty-line.html [ Failure ]
 
 imported/w3c/web-platform-tests/resource-timing/cross-origin-start-end-time-with-redirects.html [ Pass ]
-webkit.org/b/197473 imported/w3c/web-platform-tests/resource-timing/resource-timing-level1.sub.html [ Pass Failure ]
+webkit.org/b/197473 imported/w3c/web-platform-tests/resource-timing/resource-timing-level1.sub.html [ Failure ]
 
 
 #//////////////////////////////////////////////////////////////////////////////////////////
@@ -4396,8 +4257,6 @@ css3/filters/filtered-compositing-descendant.html [ Skip ]
 # Needs triage
 #//////////////////////////////////////////////////////////////////////////////////////////
 
-fast/transforms/rotated-transform-affects-scrolling-1.html [ Failure ]
-fast/transforms/rotated-transform-affects-scrolling-2.html [ Failure ]
 
 fast/workers/worker-multi-startup.html [ Skip ] # Timeout
 
@@ -4439,35 +4298,35 @@ webkit.org/b/301856 fast/events/contextmenu-items-match-node-receiving-contextme
 
 
 # Tests depend on the system timezone.
-storage/indexeddb/modern/date-basic-private.html [ Failure Pass ]
-storage/indexeddb/modern/date-basic.html [ Failure Pass ]
-storage/indexeddb/modern/get-keyrange-private.html [ Failure Pass ]
-storage/indexeddb/modern/get-keyrange.html [ Failure Pass ]
-storage/indexeddb/modern/idbobjectstore-delete-1-private.html [ Failure Pass ]
-storage/indexeddb/modern/idbobjectstore-delete-1.html [ Failure Pass ]
+storage/indexeddb/modern/date-basic-private.html [ Failure ]
+storage/indexeddb/modern/date-basic.html [ Failure ]
+storage/indexeddb/modern/get-keyrange-private.html [ Failure ]
+storage/indexeddb/modern/get-keyrange.html [ Failure ]
+storage/indexeddb/modern/idbobjectstore-delete-1-private.html [ Failure ]
+storage/indexeddb/modern/idbobjectstore-delete-1.html [ Failure ]
 
 storage/indexeddb/abort-while-committing-crash.html [ Skip ]
 
 editing/style/unbold-in-bold.html [ Failure ]
 
-fast/html/body-color-legacy-parsing-3.html [ Pass ImageOnlyFailure ]
+fast/html/body-color-legacy-parsing-3.html [ ImageOnlyFailure ]
 
-fast/text/backslash-to-yen-sign.html [ Pass Failure ]
+fast/text/backslash-to-yen-sign.html [ Failure ]
 
 fast/text/all-small-caps-whitespace.html [ ImageOnlyFailure ]
 
 # Depends on the system fonts
-fast/css/css2-system-fonts.html [ Failure Pass ]
-fast/css/font-face-multiple-faces.html [ Failure Pass ]
-fast/text/backslash-to-yen-sign-euc.html [ Failure Pass ]
-fast/text/international/plane2.html [ Failure Pass ]
-fast/text/khmer-lao-font.html [ Failure Pass ]
-fonts/fantasy.html [ Failure Pass ]
+fast/css/css2-system-fonts.html [ Failure ]
+fast/css/font-face-multiple-faces.html [ Failure ]
+fast/text/backslash-to-yen-sign-euc.html [ Failure ]
+fast/text/international/plane2.html [ Failure ]
+fast/text/khmer-lao-font.html [ Failure ]
+fonts/fantasy.html [ Failure ]
 
 # Failing on Windows Debug tester
-fast/text/atsui-multiple-renderers.html [ Failure Pass ]
-fast/text/international/thai-baht-space.html [ Failure Pass ]
-fast/text/international/thai-line-breaks.html [ Failure Pass ]
+fast/text/atsui-multiple-renderers.html [ Failure ]
+fast/text/international/thai-baht-space.html [ Failure ]
+fast/text/international/thai-line-breaks.html [ Failure ]
 
 # Doesn't support variable fonts
 fast/text/variations [ Skip ]
@@ -4484,10 +4343,6 @@ http/tests/inspector/target/pause-on-inline-debugger-statement.html [ Skip ]
 
 fast/canvas/image-buffer-backend-variants.html [ Skip ]
 
-fast/box-shadow/box-shadow-radius.html [ Failure ]
-fast/box-shadow/scaled-box-shadow.html [ Failure ]
-fast/reflections/reflection-masks-opacity.html [ Failure ]
-fast/reflections/reflection-masks.html [ Failure ]
 fast/text/ja-sans-serif.html [ ImageOnlyFailure ]
 fast/text/simple-line-hyphens-with-word-letter-spacing.html [ ImageOnlyFailure ]
 
@@ -4501,18 +4356,15 @@ imported/w3c/web-platform-tests/html/browsers/browsing-the-web/overlapping-navig
 imported/w3c/web-platform-tests/cookies/attributes/domain.sub.html [ Skip ]
 imported/w3c/web-platform-tests/cookies/ordering/ordering.sub.html [ Skip ]
 
-http/tests/navigation/keyboard-events-during-provisional-navigation.html [ Failure Pass ]
+http/tests/navigation/keyboard-events-during-provisional-navigation.html [ Failure ]
 
 # waitForCompositorReady().then(takeScreenshot) times out on the internal Buildbot
 imported/w3c/web-platform-tests/scroll-animations/css/animation-range-visual-test.html [ Skip ] # Pass ImageOnlyFailure Timeout
 imported/w3c/web-platform-tests/scroll-animations/scroll-timelines/custom-property.html [ Skip ] # Pass Timeout
 [ Debug ] imported/w3c/web-platform-tests/scroll-animations/css/animation-inactive-outside-range-test.html [ Skip ] # Timeout
 
-imported/w3c/web-platform-tests/css/selectors/selectors-4/lang-020.html [ Pass ]
-
 fast/css/bidi-override-in-anonymous-block.html [ Failure ]
 
-fonts/font-cache-memory-pressure-crash.html [ Failure ]
 
 fast/text/simple-line-hyphens-with-text-align.html [ ImageOnlyFailure ]
 fast/text/simple-line-layout-hyphen-limit-after.html [ ImageOnlyFailure ]
@@ -4521,8 +4373,8 @@ fast/text/simple-line-layout-hyphen-limit-lines.html [ ImageOnlyFailure ]
 fast/text/simple-line-layout-hyphenation-constrains.html [ ImageOnlyFailure ]
 
 # Failure only on Buildbot
-fast/text/justify-ideograph-leading-expansion.html [ Pass Failure ]
-fast/text/tatechuyoko.html [ Pass Failure ]
+fast/text/justify-ideograph-leading-expansion.html [ Failure ]
+fast/text/tatechuyoko.html [ Failure ]
 
 http/tests/workers/service/indexeddb-cryptokey-put-get.https.html [ Skip ] # Timeout
 
@@ -4535,8 +4387,6 @@ webkit.org/b/282475 http/wpt/navigation-api [ Skip ]
 http/tests/navigation/keyboard-events-during-provisional-subframe-navigation.html [ Failure ]
 
 css3/filters/backdrop-filter-page-scale.html [ ImageOnlyFailure ]
-
-imported/w3c/web-platform-tests/trusted-types/trusted-types-navigation.html [ Failure Pass ]
 
 # Windows port doesn't create accelerated ImageBuffer backends.
 fast/canvas/image-buffer-resource-limits.html [ Skip ]
@@ -4577,18 +4427,8 @@ fast/text/midword-break-before-surrogate-pair.html [ Failure ]
 # Failures in new tests introduced by a re-sync of imported wasm tests: https://bugs.webkit.org/show_bug.cgi?id=292629
 # We believe they are benign and caused by one of the two things:
 # 1) the difference in the URLs appearing in the expected and actual output
-imported/w3c/web-platform-tests/wasm/core/float_exprs.wast.js.html [ Skip ] # timeout
 # 2) tests timing out on wimpy Windows test machines
-imported/w3c/web-platform-tests/wasm/core/f32.wast.js.html [ Timeout Pass ]
-imported/w3c/web-platform-tests/wasm/core/f32_cmp.wast.js.html [ Timeout Pass ]
-imported/w3c/web-platform-tests/wasm/core/f64.wast.js.html [ Timeout Pass ]
-imported/w3c/web-platform-tests/wasm/core/f64_cmp.wast.js.html [ Timeout Pass ]
-imported/w3c/web-platform-tests/wasm/core/simd/simd_f32x4_arith.wast.js.html [ Timeout Pass ]
-imported/w3c/web-platform-tests/wasm/core/simd/simd_f32x4_cmp.wast.js.html [ Timeout Pass ]
-imported/w3c/web-platform-tests/wasm/core/simd/simd_f32x4_pmin_pmax.wast.js.html [ Timeout Pass ]
-imported/w3c/web-platform-tests/wasm/core/simd/simd_f64x2_arith.wast.js.html [ Timeout Pass ]
-imported/w3c/web-platform-tests/wasm/core/simd/simd_f64x2_cmp.wast.js.html [ Timeout Pass ]
-imported/w3c/web-platform-tests/wasm/core/simd/simd_f64x2_pmin_pmax.wast.js.html [ Timeout Pass ]
+imported/w3c/web-platform-tests/wasm/core/float_exprs.wast.js.html [ Skip ] # timeout
 
 http/tests/iframe-memory-monitor/media-video-autoplay-in-frames.html [ Skip ]
 
@@ -4751,8 +4591,6 @@ compositing/geometry/composited-bounds-single-axis-clip-taller-than-document.htm
 compositing/geometry/composited-bounds-with-single-axis-clip.html [ Failure ]
 editing/input/compositionend-after-clicking-outside-editable.html [ Failure ]
 editing/input/compositionend-data-after-aborting-composition.html [ Failure ]
-fast/dom/navigator-detached-no-crash.html [ Failure ]
-fast/quirks/active-quirks-by-domain.html [ Failure ]
 imported/w3c/web-platform-tests/css/selectors/invalidation/media-loading-pseudo-classes-in-has.sub.html [ Failure ]
 
 # Consistent timeouts, in every run
@@ -4768,18 +4606,13 @@ http/wpt/web-locks/lock-name-length-restriction.https.html [ Skip ] # Flaky Cras
 
 # Consistent text failures, in every run
 compositing/layer-creation/no-compositing-for-overlapping-negative-z-siblings.html [ Failure ]
-fast/forms/select/base/select-multiple-picker-keyboard.html [ Failure ]
 http/tests/resourceLoadStatistics/operating-dates-all-but-cookies-removed-short-frequency-with-user-interaction-7-days-ago.html [ Failure ]
 http/tests/resourceLoadStatistics/operating-dates-all-but-cookies-removed-with-user-interaction-30-days-ago.html [ Failure ]
 http/tests/resourceLoadStatistics/script-written-storage-removed-short-frequency-with-filter-link-decoration-enabled.html [ Failure ]
 http/wpt/fetch/local-network-access/address-space-overrides-apply-to-both-host-forms.html [ Failure ]
 http/wpt/fetch/local-network-access/document-address-space.html [ Failure ]
-imported/w3c/web-platform-tests/audio-session/audiosession-default-values.https.html [ Failure ]
-imported/w3c/web-platform-tests/audio-session/audiosession-type-setter.https.html [ Failure ]
-imported/w3c/web-platform-tests/audio-session/idlharness.window.html [ Failure ]
 imported/w3c/web-platform-tests/cookies/attributes/expires.html [ Failure ]
 imported/w3c/web-platform-tests/cookies/attributes/httponly-overwrite.https.window.html [ Failure ]
-imported/w3c/web-platform-tests/cookies/path/match-percent-encoded.https.window.html [ Failure ]
 imported/w3c/web-platform-tests/cookies/prefix/__host.explicit-path.https.window.html [ Failure ]
 imported/w3c/web-platform-tests/input-events/input-events-delete-selection.html [ Failure ]
 imported/w3c/web-platform-tests/input-events/input-events-get-target-ranges-backspace.tentative.html [ Failure ]
@@ -4787,7 +4620,6 @@ imported/w3c/web-platform-tests/input-events/input-events-get-target-ranges-dele
 imported/w3c/web-platform-tests/input-events/input-events-get-target-ranges-deleting-in-list-items.tentative.html?Backspace,ul [ Failure ]
 imported/w3c/web-platform-tests/input-events/input-events-get-target-ranges-deleting-in-list-items.tentative.html?Delete,ol [ Failure ]
 imported/w3c/web-platform-tests/input-events/input-events-get-target-ranges-deleting-in-list-items.tentative.html?Delete,ul [ Failure ]
-imported/w3c/web-platform-tests/input-events/input-events-get-target-ranges-deleting-range-across-editing-host-boundaries.tentative.html [ Failure ]
 imported/w3c/web-platform-tests/input-events/input-events-get-target-ranges-during-and-after-dispatch.tentative.html [ Failure ]
 imported/w3c/web-platform-tests/input-events/input-events-get-target-ranges-forwarddelete.tentative.html [ Failure ]
 imported/w3c/web-platform-tests/input-events/input-events-get-target-ranges-joining-dl-element-and-another-list.tentative.html?Backspace [ Failure ]
@@ -4798,7 +4630,6 @@ imported/w3c/web-platform-tests/input-events/input-events-get-target-ranges-non-
 imported/w3c/web-platform-tests/input-events/input-events-get-target-ranges-non-collapsed-selection.tentative.html?Delete [ Failure ]
 imported/w3c/web-platform-tests/input-events/input-events-get-target-ranges-non-collapsed-selection.tentative.html?TypingA [ Failure ]
 imported/w3c/web-platform-tests/input-events/input-events-typing.html [ Failure ]
-imported/w3c/web-platform-tests/xml/xml-bom.html [ Failure ]
 
 # Consistent text failure, in every run since build 101688
 compositing/backing/backing-store-attachment-animating-pseudo-element-outside-viewport.html [ Failure ]
@@ -4828,7 +4659,6 @@ imported/w3c/web-platform-tests/css/selectors/active-observable.html [ Skip ] # 
 
 # Flaky
 fast/css/content-visibility-zoom.html [ Pass Failure ]
-http/tests/inspector/network/cross-origin-iframe-get-response-body-binary.html [ Pass Failure ]
 imported/w3c/web-platform-tests/css/CSS2/floats/crashtests/firefox-bug-1904409.html [ Skip ] # Flaky Crash
 js/dom/promise-stack-overflow.html [ Pass Failure ]
 webgl/2.0.y/conformance2/query/occlusion-query-scissor.html [ Pass Timeout ]
@@ -4853,10 +4683,12 @@ imported/w3c/web-platform-tests/largest-contentful-paint/image-not-fully-visible
 # Windows Server 2025 (win-bot-006) only
 css3/filters/backdrop/add-remove-add-backdrop-filter.html [ Pass ImageOnlyFailure ]
 css3/filters/backdrop/backdrop-filter-with-clip-path.html [ Pass ImageOnlyFailure ]
-css3/filters/backdrop/effect-hw.html [ Pass ImageOnlyFailure ]
 css3/filters/effect-blur-hw.html [ Pass ImageOnlyFailure ]
-imported/w3c/web-platform-tests/css/css-anchor-position/anchor-scroll-nested.html [ Pass ImageOnlyFailure ]
 imported/w3c/web-platform-tests/largest-contentful-paint/observe-svg-data-uri-image.html [ Pass Failure ]
+
+# Consistent image failures, in every run
+css3/filters/backdrop/effect-hw.html [ ImageOnlyFailure ]
+imported/w3c/web-platform-tests/css/css-anchor-position/anchor-scroll-nested.html [ ImageOnlyFailure ]
 
 # Pre-existing failures on Win-Tests-EWS, 2026-10-03
 
@@ -4923,7 +4755,10 @@ http/tests/broadcastchannel/postmessage-encodedvideochunks-to-worker.html [ Skip
 fast/gpup/gpu-process-terminate-varied-timing.html [ Skip ] # Crash
 
 # Cache and prefetch behaviour of the curl network stack
+http/tests/cache/disk-cache/disk-cache-redirect-dropping-credentials-credentialless.py [ Failure ]
 http/tests/cache/disk-cache/speculative-validation/credentialless.html [ Failure ]
+http/tests/misc/webtiming-one-redirect.py [ Pass Failure ]
+http/tests/misc/webtiming-two-redirects.py [ Pass Failure ]
 imported/w3c/web-platform-tests/speculation-rules/prefetch/prefetch-uses-cache.sub.https.html?cross-site [ Failure ]
 imported/w3c/web-platform-tests/speculation-rules/prefetch/prefetch-uses-cache.sub.https.html?same-site [ Pass Failure ]
 
@@ -4957,14 +4792,15 @@ webgl/2.0.y/conformance2/textures/misc/immutable-tex-render-feedback.html [ Fail
 webkit.org/b/251514 webgl/1.0.x/conformance/extensions/khr-parallel-shader-compile.html [ Skip ]
 webkit.org/b/251514 webgl/2.0.y/conformance/extensions/khr-parallel-shader-compile.html [ Skip ]
 webkit.org/b/313392 webgl/2.0.y/conformance2/textures/misc/tex-image-10bpc.html [ Skip ]
-webkit.org/b/292182 webgl/1.0.x/conformance/textures/misc/copytexsubimage2d-large-partial-copy-corruption.html [ Failure Pass Crash ]
-webkit.org/b/292182 webgl/2.0.y/conformance/textures/misc/copytexsubimage2d-large-partial-copy-corruption.html [ Failure Pass Crash ]
-webkit.org/b/292182 webgl/2.0.y/conformance2/rendering/clipping-wide-points.html [ Failure Pass Crash ]
 webkit.org/b/320901 webgl/1.0.x/conformance/glsl/misc/shader-with-double-underscore.html [ Failure Crash ]
 webkit.org/b/320901 webgl/1.0.x/conformance/textures/misc/tex-image-svg-image-no-natural-width-and-height.html [ Failure Crash ]
 webkit.org/b/320901 webgl/2.0.y/conformance/glsl/misc/shader-with-double-underscore.html [ Failure Crash ]
 webkit.org/b/320901 webgl/2.0.y/conformance/textures/misc/tex-image-svg-image-no-natural-width-and-height.html [ Failure Crash ]
 webkit.org/b/320901 webgl/2.0.y/conformance2/rendering/blitframebuffer-test.html [ Failure Crash ]
+
+# The 16384x16384 DEPTH24_STENCIL8 drawing buffer exceeds ANGLE's texture size limit, and the context is lost; restated from LayoutTests/TestExpectations.
+webkit.org/b/336146 webgl/1.0.x/conformance/rendering/rendering-stencil-large-viewport.html [ Failure Crash ]
+webkit.org/b/336146 webgl/2.0.y/conformance/rendering/rendering-stencil-large-viewport.html [ Failure Crash ]
 
 # Rendering to a layer of a TEXTURE_3D with a depth renderbuffer attached reports FRAMEBUFFER_UNSUPPORTED on the D3D11 ANGLE backend.
 webgl/2.0.y/conformance2/rendering/framebuffer-render-to-layer.html [ Failure Crash ]
