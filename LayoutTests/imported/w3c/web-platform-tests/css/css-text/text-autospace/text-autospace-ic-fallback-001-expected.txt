@@ -1,0 +1,4 @@
+水A 水A
+
+PASS Spacing between an ideograph and a letter is 0.125ic of the font that renders U+6C34
+

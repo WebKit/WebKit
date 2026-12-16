@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<title>CSS Text Test: text-autospace spacing uses the ic of the font that renders U+6C34</title>
+<link rel="author" title="Tim Nguyen" href="https://github.com/nt1m">
+<link rel="help" href="https://drafts.csswg.org/css-text-4/#text-autospace-property">
+<link rel="help" href="https://drafts.csswg.org/css-values-4/#ic">
+<meta name="assert" content="The autospace amount is 0.125ic, where ic is measured on the font used to render U+6C34, not on the first available font or on the font of the adjacent letter.">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<style>
+@font-face {
+  font-family: ASCIIonly;
+  src: local(Ahem), url("/fonts/Ahem.ttf");
+  unicode-range: U+0000-007F;
+}
+@font-face {
+  font-family: IcTestHalfWidth;
+  src: url("/css/css-values/resources/IcTestHalfWidth.woff2");
+}
+.test {
+  display: inline-block;
+  font: 80px ASCIIonly, IcTestHalfWidth;
+  text-autospace: normal;
+}
+.no-autospace {
+  text-autospace: no-autospace;
+}
+</style>
+<!-- Only IcTestHalfWidth has U+6C34, which is 0.5em wide, so 1ic = 40px and the spacing is 5px. -->
+<span class="test" id="test">水A</span>
+<span class="test no-autospace" id="ref">水A</span>
+<script>
+const expectedSpacing = 0.125 * 40;
+const width = id => document.getElementById(id).getBoundingClientRect().width;
+
+promise_test(async () => {
+    await document.fonts.load("80px ASCIIonly", "A");
+    await document.fonts.load("80px IcTestHalfWidth", "水");
+    assert_approx_equals(width("test") - width("ref"), expectedSpacing, 0.1);
+}, "Spacing between an ideograph and a letter is 0.125ic of the font that renders U+6C34");
+</script>

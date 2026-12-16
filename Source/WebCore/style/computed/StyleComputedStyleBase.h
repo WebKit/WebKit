@@ -450,6 +450,7 @@ using ScrollMarginBox = MinimallySerializingSpaceSeparatedRectEdges<ScrollMargin
 using ScrollPaddingBox = MinimallySerializingSpaceSeparatedRectEdges<ScrollPaddingEdge>;
 using ScrollTimelines = CoordinatedValueList<ScrollTimeline>;
 using ShapeImageThreshold = Number<CSS::ClosedUnitRangeClampBoth, float>;
+using TextAutospaceSize = Number<CSS::Nonnegative, float>;
 using TextShadows = Shadows<TextShadow>;
 using TimelineTriggers = CoordinatedValueList<TimelineTrigger>;
 using TransformOriginX = PositionX;
@@ -682,11 +683,13 @@ public:
 
     void setLetterSpacingFromAnimation(LetterSpacing&&);
     void setWordSpacingFromAnimation(WordSpacing&&);
+    void setTextAutospaceSizeFromAnimation(TextAutospaceSize);
 
     void synchronizeLetterSpacingWithFontCascade();
     void synchronizeLetterSpacingWithFontCascadeWithoutUpdate();
     void synchronizeWordSpacingWithFontCascade();
     void synchronizeWordSpacingWithFontCascadeWithoutUpdate();
+    void synchronizeTextAutospaceWithFontCascade();
 
     inline float usedLetterSpacing() const;
     inline float usedWordSpacing() const;

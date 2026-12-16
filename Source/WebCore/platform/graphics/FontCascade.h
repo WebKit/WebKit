@@ -121,6 +121,8 @@ public:
     float wordSpacing() const { return m_spacing.word; }
     void setLetterSpacing(float spacing) { m_spacing.letter = spacing; }
     void setWordSpacing(float spacing) { m_spacing.word = spacing; }
+    float textAutospaceWidth() const { return m_spacing.textAutospace; }
+    void setTextAutospaceWidth(float width) { m_spacing.textAutospace = width; }
     TextSpacingTrim textSpacingTrim() const { return m_fontDescription.textSpacingTrim(); }
     TextAutospace textAutospace() const { return m_fontDescription.textAutospace(); }
     inline bool isFixedPitch() const; // Defined in FontCascadeInlines.h
@@ -281,6 +283,7 @@ private:
     struct Spacing {
         float letter { 0 };
         float word { 0 };
+        float textAutospace { 0 };
         constexpr bool operator==(const Spacing&) const = default;
     };
 

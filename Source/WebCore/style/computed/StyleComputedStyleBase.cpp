@@ -27,13 +27,17 @@
 #include "StyleComputedStyleBase+SettersInlines.h"
 
 #include "AutosizeStatus.h"
+#include "CSSPrimitiveNumericUnits.h"
+#include "CSSPropertyNames.h"
 #include "FontCascadeInlines.h"
 #include "FontSelector.h"
+#include "LayoutUnit.h"
 #include "Logging.h"
 #include "StyleComputedStyle+GettersInlines.h"
 #include "StyleComputedStyle+DifferenceLogging.h"
 #include "StyleCustomProperty.h"
 #include "StyleKeyword+Logging.h"
+#include "StyleLengthResolution.h"
 #include "StylePrimitiveNumericTypes+Evaluation.h"
 #include "StyleTextDecorationLine.h"
 #include "StyleTextTransform.h"
@@ -220,6 +224,7 @@ void ComputedStyleBase::setFontDescription(FontCascadeDescription&& description)
     auto newCascade = FontCascade { WTF::move(description), existingFontCascade };
     newCascade.update(WTF::move(fontSelector));
     setFontCascade(WTF::move(newCascade));
+    synchronizeTextAutospaceWithFontCascade();
 }
 
 bool ComputedStyleBase::setFontDescriptionWithoutUpdate(FontCascadeDescription&& description)
@@ -307,6 +312,15 @@ void ComputedStyleBase::setWordSpacingFromAnimation(WordSpacing&& value)
     }
 }
 
+void ComputedStyleBase::setTextAutospaceSizeFromAnimation(TextAutospaceSize value)
+{
+    if (value != m_inheritedData->fontData->textAutospaceSize) {
+        m_inheritedData.access().fontData.access().textAutospaceSize = value;
+
+        synchronizeTextAutospaceWithFontCascade();
+    }
+}
+
 void ComputedStyleBase::setZoomFromAnimation(Zoom value)
 {
     // Match StyleBuilderCustom::applyValueZoom: treat zoom: 0 as 1.
@@ -375,6 +389,19 @@ void ComputedStyleBase::synchronizeWordSpacingWithFontCascade()
 void ComputedStyleBase::synchronizeWordSpacingWithFontCascadeWithoutUpdate()
 {
     synchronizeWordSpacingWithFontCascade();
+}
+
+void ComputedStyleBase::synchronizeTextAutospaceWithFontCascade()
+{
+    float newWidth = 0;
+    // Measuring ic can load fonts, so only do it when autospacing applies.
+    if (!fontDescription().textAutospace().isNoAutospace() && fontCascade().fonts()) {
+        auto width = resolveLength(m_inheritedData->fontData->textAutospaceSize.value, CSS::LengthUnit::Ic, CSSPropertyID::TextAutospaceSize, fontCascade(), fontCascade(), nullptr) * usedZoomForLength().value;
+        newWidth = clampTo<float>(width, 0, LayoutUnit::max().toFloat());
+    }
+
+    if (newWidth != fontCascade().textAutospaceWidth())
+        mutableFontCascadeWithoutUpdate().setTextAutospaceWidth(newWidth);
 }
 
 // MARK: - Used Counter Directives

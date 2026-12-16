@@ -197,6 +197,7 @@ void BuilderState::updateFont()
     updateFontForSizeChange();
 
     m_style->fontCascade().update(fontSelector.ptr());
+    m_style->synchronizeTextAutospaceWithFontCascade();
 
     m_fontDirty = false;
 }
