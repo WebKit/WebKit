@@ -29,6 +29,7 @@
 #include "IntRect.h"
 #include "NotImplemented.h"
 #include "ShareableBitmap.h"
+#include <cmath>
 #include <wtf/Assertions.h>
 #include <wtf/NeverDestroyed.h>
 #include <wtf/TZoneMallocInlines.h>
@@ -152,20 +153,36 @@ Cursor::Cursor(RefPtr<NativeImage>&& image, const IntPoint& hotSpot)
     : m_type(Type::Custom)
     , m_image(WTF::move(image))
 {
-    if (RefPtr image = m_image)
+    if (RefPtr image = m_image) {
         m_hotSpot = determineHotSpot(image->size(), hotSpot);
+#if ENABLE(MOUSE_CURSOR_SCALE)
+        m_size = image->size();
+#endif
+    }
 }
 
 #if ENABLE(MOUSE_CURSOR_SCALE)
-Cursor::Cursor(RefPtr<NativeImage>&& image, const IntPoint& hotSpot, float scale)
+Cursor::Cursor(RefPtr<NativeImage>&& image, const FloatSize& size, const IntPoint& hotSpot)
     : m_type(Type::Custom)
     , m_image(WTF::move(image))
-    , m_imageScaleFactor(scale)
+    , m_size(size)
 {
     if (RefPtr image = m_image)
         m_hotSpot = determineHotSpot(image->size(), hotSpot);
 }
 #endif
+
+bool Cursor::isValidCustomCursorSize(const FloatSize& size, const IntSize& imageSize)
+{
+    if (size.isEmpty() || imageSize.isEmpty())
+        return false;
+
+    if (!(size.width() <= maximumCustomCursorSize.width() && size.height() <= maximumCustomCursorSize.height()))
+        return false;
+
+    auto scale = FloatSize { imageSize } / size;
+    return std::isfinite(scale.width()) && std::isfinite(scale.height());
+}
 
 std::optional<Cursor> Cursor::fromIPCData(IPCData&& ipcData)
 {
@@ -183,7 +200,7 @@ std::optional<Cursor> Cursor::fromIPCData(IPCData&& ipcData)
         Ref bitmap = imageData->image;
         RefPtr image = NativeImage::create(bitmap->createPlatformImage());
 #if ENABLE(MOUSE_CURSOR_SCALE)
-        return Cursor(WTF::move(image), imageData->hotSpot, imageData->scaleFactor);
+        return Cursor(WTF::move(image), imageData->size, imageData->hotSpot);
 #else
         return Cursor(WTF::move(image), imageData->hotSpot);
 #endif
@@ -203,7 +220,7 @@ auto Cursor::ipcData() const -> IPCData
         bitmap.releaseNonNull()
         , m_hotSpot
 #if ENABLE(MOUSE_CURSOR_SCALE)
-        , m_imageScaleFactor
+        , m_size
 #endif
     };
 }

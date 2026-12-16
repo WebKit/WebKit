@@ -42,7 +42,6 @@ public:
     }
 
     static constexpr FloatSize uaDefinedDefaultCursorSize { 32, 32 };
-    static constexpr FloatSize maximumCursorSize { 128, 128 };
 
 private:
     ObjectSizeNegotiation::SpecifiedSize specifiedSize() const final { return ObjectSizeNegotiation::SpecifiedSize::none(); }

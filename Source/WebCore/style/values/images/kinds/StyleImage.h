@@ -138,7 +138,8 @@ public:
     virtual ImageDrawResult drawTiled(GraphicsContext&, const RenderElement&, const ImageDrawDescriptor&, const FloatRect& destination, const FloatPoint& phase, const FloatSize& tileSize, const FloatSize& spacing, bool isForFirstLine = false) const;
     virtual ImageDrawResult drawNinePiece(GraphicsContext&, const RenderElement&, const ImageDrawDescriptor&, const NinePieceGeometry&) const;
     // Rasterizes the image at its concrete object size, with resolutionScale pixels per unit rounded up to whole pixels.
-    // A bitmap is its own pixels, whatever size it is asked for.
+    // A bitmap whose pixels already have the right aspect ratio and orientation is returned as is, at whatever resolution
+    // it has. Callers have to compute the scale from the size of the result.
     virtual RefPtr<NativeImage> nativeImage(const RenderElement&, const ImageDrawDescriptor&, float resolutionScale) const;
 
     // Drawing options

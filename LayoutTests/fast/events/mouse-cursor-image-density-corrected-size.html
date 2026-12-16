@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html>
+<head>
+<script src="../../resources/js-test.js"></script>
+<script src="../../resources/image-preload-helper.js"></script>
+</head>
+<body>
+<div id="test-container">
+    <div id="density-corrected" style="cursor: url(resources/cursor-32x512-exif-density-32x32.jpg), pointer">32x512 image with EXIF resolution metadata giving a 32x32 density-corrected size</div>
+    <div id="no-metadata" style="cursor: url(resources/cursor-32x512.jpg), pointer">32x512 image without resolution metadata</div>
+</div>
+<div id="console"></div>
+<script>
+description("Tests that a custom cursor whose image has a density-corrected size never covers more than 128x128 UI pixels.");
+jsTestIsAsync = true;
+
+const maximumCursorSize = 128;
+let cursorInfo;
+
+async function moveMouseOver(id)
+{
+    const element = document.getElementById(id);
+    const rect = element.getBoundingClientRect();
+    await eventSender.asyncMouseMoveTo(rect.left + 3, rect.top + 3);
+    cursorInfo = internals.getCurrentCursorInfo();
+}
+
+function cursorSizeInUIPixels(info)
+{
+    // The size is only included when it differs from the size of the image.
+    const size = /size=([\d.]+)x([\d.]+)/.exec(info) ?? /image=(\d+)x(\d+)/.exec(info);
+    if (!size)
+        return null;
+    return { width: parseFloat(size[1]), height: parseFloat(size[2]) };
+}
+
+async function runTest()
+{
+    if (!window.eventSender || !window.internals) {
+        testFailed("This test requires eventSender and internals.");
+        finishJSTest();
+        return;
+    }
+
+    debug("Image with a 32x32 density-corrected size:");
+    await moveMouseOver("density-corrected");
+    const size = cursorSizeInUIPixels(cursorInfo);
+    if (!size)
+        testPassed("Image was not used as the cursor.");
+    else if (size.width <= maximumCursorSize && size.height <= maximumCursorSize)
+        testPassed("Custom cursor is within " + maximumCursorSize + "x" + maximumCursorSize + " UI pixels.");
+    else
+        testFailed("Custom cursor is " + size.width + "x" + size.height + " UI pixels (" + cursorInfo + ").");
+
+    debug("");
+    debug("Same image without resolution metadata:");
+    await moveMouseOver("no-metadata");
+    shouldBeEqualToString("cursorInfo", "type=Hand hotSpot=0,0");
+
+    document.getElementById("test-container").style.display = "none";
+    finishJSTest();
+}
+
+preloadImagesFromStyle(document.getElementById("test-container"), 2, runTest);
+</script>
+</body>
+</html>

@@ -3743,11 +3743,11 @@ void WKPageSetCursorDidChangeCallbackForTesting(WKPageRef page, WKPageCursorDidC
         if (cursor.image()) {
             auto size = cursor.image()->size();
             info.append(" image="_s, static_cast<int>(size.width()), 'x', static_cast<int>(size.height()));
-        }
 #if ENABLE(MOUSE_CURSOR_SCALE)
-        if (cursor.imageScaleFactor() != 1)
-            info.append(" scale="_s, cursor.imageScaleFactor());
+            if (cursor.size() != WebCore::FloatSize { size })
+                info.append(" size="_s, cursor.size().width(), 'x', cursor.size().height());
 #endif
+        }
         callback(toAPI(info.toString()), clientInfo);
     });
 }

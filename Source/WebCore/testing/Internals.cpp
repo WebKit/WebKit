@@ -5199,11 +5199,11 @@ ExceptionOr<String> Internals::getCurrentCursorInfo()
     if (cursor.image()) {
         FloatSize size = cursor.image()->size();
         result.append(" image="_s, size.width(), 'x', size.height());
-    }
 #if ENABLE(MOUSE_CURSOR_SCALE)
-    if (cursor.imageScaleFactor() != 1)
-        result.append(" scale="_s, cursor.imageScaleFactor());
+        if (cursor.size() != size)
+            result.append(" size="_s, cursor.size().width(), 'x', cursor.size().height());
 #endif
+    }
     return String { result.toString() };
 #else
     return "FAIL: Cursor details not available on this platform."_str;

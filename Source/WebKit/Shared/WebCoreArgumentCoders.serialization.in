@@ -6511,7 +6511,7 @@ header: <WebCore/AppleVisualEffect.h>
     Ref<WebCore::ShareableBitmap> image;
     [Validator='WebCore::IntRect({ }, (*image)->size()).contains(*hotSpot)'] WebCore::IntPoint hotSpot;
 #if ENABLE(MOUSE_CURSOR_SCALE)
-    float scaleFactor;
+    [Validator='WebCore::Cursor::isValidCustomCursorSize(*size, (*image)->size())'] WebCore::FloatSize size;
 #endif
 };
 

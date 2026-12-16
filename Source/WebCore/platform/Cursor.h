@@ -25,6 +25,7 @@
 
 #pragma once
 
+#include <WebCore/FloatSize.h>
 #include <WebCore/IntPoint.h>
 #include <WebCore/NativeImage.h>
 #include <wtf/Assertions.h>
@@ -129,11 +130,16 @@ class Cursor {
 public:
     using Type = PlatformCursorType;
 
+    // The largest size, in logical (UI) pixels, of a custom cursor. Keeps them from being used to cover UI elements in chrome.
+    static constexpr FloatSize maximumCustomCursorSize { 128, 128 };
+
+    NODELETE WEBCORE_EXPORT static bool isValidCustomCursorSize(const FloatSize&, const IntSize& imageSize);
+
     struct CustomCursorIPCData {
         Ref<ShareableBitmap> image;
         IntPoint hotSpot;
 #if ENABLE(MOUSE_CURSOR_SCALE)
-        float scaleFactor { 0 };
+        FloatSize size;
 #endif
     };
     using IPCData = Variant<Type /* Non custom type */, std::optional<CustomCursorIPCData>>;
@@ -146,8 +152,8 @@ public:
     WEBCORE_EXPORT Cursor(RefPtr<NativeImage>&&, const IntPoint& hotSpot);
 
 #if ENABLE(MOUSE_CURSOR_SCALE)
-    // Hot spot is in image pixels.
-    WEBCORE_EXPORT Cursor(RefPtr<NativeImage>&&, const IntPoint& hotSpot, float imageScaleFactor);
+    // The size is in logical (UI) pixels. The hot spot is in image pixels.
+    WEBCORE_EXPORT Cursor(RefPtr<NativeImage>&&, const FloatSize&, const IntPoint& hotSpot);
 #endif
 
     NODELETE explicit Cursor(Type);
@@ -159,8 +165,8 @@ public:
     const IntPoint& hotSpot() const LIFETIME_BOUND { return m_hotSpot; }
 
 #if ENABLE(MOUSE_CURSOR_SCALE)
-    // Image scale in image pixels per logical (UI) pixel.
-    float imageScaleFactor() const { return m_imageScaleFactor; }
+    // Size in logical (UI) pixels.
+    const FloatSize& size() const LIFETIME_BOUND { return m_size; }
 #endif
 
     WEBCORE_EXPORT PlatformCursor platformCursor() const;
@@ -175,7 +181,7 @@ private:
     IntPoint m_hotSpot;
 
 #if ENABLE(MOUSE_CURSOR_SCALE)
-    float m_imageScaleFactor { 1 };
+    FloatSize m_size;
 #endif
 
 #if !HAVE(NSCURSOR)

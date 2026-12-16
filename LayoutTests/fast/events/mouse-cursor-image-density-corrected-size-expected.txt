@@ -1,0 +1,14 @@
+Tests that a custom cursor whose image has a density-corrected size never covers more than 128x128 UI pixels.
+
+On success, you will see a series of "PASS" messages, followed by "TEST COMPLETE".
+
+
+Image with a 32x32 density-corrected size:
+PASS Custom cursor is within 128x128 UI pixels.
+
+Same image without resolution metadata:
+PASS cursorInfo is "type=Hand hotSpot=0,0"
+PASS successfullyParsed is true
+
+TEST COMPLETE
+

@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<script src="../../resources/testharness.js"></script>
+<script src="../../resources/testharnessreport.js"></script>
+<style>
+#target { width: 50px; height: 50px; }
+</style>
+<div id="target"></div>
+<script>
+const wpt = "../../imported/w3c/web-platform-tests";
+
+// Each image is 100x50 pixels.
+const cases = [
+    {
+        name: "An orientation is applied",
+        url: `${wpt}/css/css-images/support/exif-orientation-6-ru.jpg`,
+        expected: "type=Custom hotSpot=0,0 image=50x100",
+    },
+    {
+        name: "An orientation is applied, with a hot spot",
+        url: `${wpt}/css/css-images/support/exif-orientation-6-ru.jpg`,
+        hotSpot: "5 10",
+        expected: "type=Custom hotSpot=5,10 image=50x100",
+    },
+    {
+        name: "An orientation is ignored with image-orientation: none",
+        url: `${wpt}/css/css-images/support/exif-orientation-6-ru.jpg`,
+        imageOrientation: "none",
+        expected: "type=Custom hotSpot=0,0 image=100x50",
+    },
+];
+
+for (const { name, url, hotSpot = "", imageOrientation = "", expected } of cases) {
+    promise_test(async () => {
+        const image = new Image;
+        image.src = url;
+        await image.decode();
+
+        target.style.imageOrientation = imageOrientation;
+        target.style.cursor = `url(${url}) ${hotSpot}, pointer`;
+        const rect = target.getBoundingClientRect();
+        await eventSender.asyncMouseMoveTo(rect.right + 10, rect.bottom + 10);
+        await eventSender.asyncMouseMoveTo(rect.left + 20, rect.top + 20);
+        assert_equals(internals.getCurrentCursorInfo(), expected);
+    }, name);
+}
+</script>

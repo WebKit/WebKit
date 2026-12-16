@@ -1,0 +1,5 @@
+
+PASS An orientation is applied
+PASS An orientation is applied, with a hot spot
+PASS An orientation is ignored with image-orientation: none
+

@@ -582,7 +582,7 @@ bool CachedImage::canDrawAtSize(const RenderElement& renderer, const FloatSize& 
 RefPtr<NativeImage> CachedImage::nativeImage(const RenderElement& renderer, const ImageDrawDescriptor& descriptor, float resolutionScale) const
 {
     if (!referencedSVGResource(renderer)) {
-        if (RefPtr bitmapImage = dynamicDowncast<BitmapImage>(resolvedImage()))
+        if (RefPtr bitmapImage = dynamicDowncast<BitmapImage>(resolvedImage()); bitmapImage && bitmapImage->canUseNativeImageAsIs(usedOrientation(descriptor.orientation)))
             return bitmapImage->nativeImage();
     }
     return Image::nativeImage(renderer, descriptor, resolutionScale);

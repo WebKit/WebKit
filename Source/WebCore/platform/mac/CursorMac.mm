@@ -136,7 +136,7 @@ static RetainPtr<NSCursor> cursor(ASCIILiteral)
 
 #if ENABLE(CUSTOM_CURSOR_SUPPORT)
 #if ENABLE(MOUSE_CURSOR_SCALE)
-static RetainPtr<NSCursor> createCustomCursor(NativeImage& image, const IntPoint& hotSpot, float scale)
+static RetainPtr<NSCursor> createCustomCursor(NativeImage& image, const FloatSize& size, const IntPoint& hotSpot)
 #else
 static RetainPtr<NSCursor> createCustomCursor(NativeImage& image, const IntPoint& hotSpot)
 #endif
@@ -150,21 +150,20 @@ static RetainPtr<NSCursor> createCustomCursor(NativeImage& image, const IntPoint
     RetainPtr nsImage = adoptNS([[NSImage alloc] initWithCGImage:platformImage.get() size:NSZeroSize]);
 
 #if ENABLE(MOUSE_CURSOR_SCALE)
-    NSPoint hotSpotInPoints = NSMakePoint(hotSpot.x() / scale, hotSpot.y() / scale);
+    auto imageSize = image.size();
+    NSPoint hotSpotInPoints = NSMakePoint(hotSpot.x() * size.width() / imageSize.width(), hotSpot.y() * size.height() / imageSize.height());
 #else
     NSPoint hotSpotInPoints = hotSpot;
 #endif
 
 #if ENABLE(MOUSE_CURSOR_SCALE)
-    auto cursorSize = image.size();
-    NSSize size = NSMakeSize(cursorSize.width() / scale, cursorSize.height() / scale);
-    NSSize expandedSize = NSMakeSize(ceil(size.width), ceil(size.height));
+    NSSize expandedSize = NSMakeSize(ceil(size.width()), ceil(size.height()));
 
     // Pad the image with transparent pixels so it has an integer boundary.
-    if (size.width != expandedSize.width || size.height != expandedSize.height) {
+    if (size.width() != expandedSize.width || size.height() != expandedSize.height) {
         RetainPtr<NSImage> expandedImage = adoptNS([[NSImage alloc] initWithSize:expandedSize]);
-        NSRect toRect = NSMakeRect(0, expandedSize.height - size.height, size.width, size.height);
-        NSRect fromRect = NSMakeRect(0, 0, cursorSize.width(), cursorSize.height());
+        NSRect toRect = NSMakeRect(0, expandedSize.height - size.height(), size.width(), size.height());
+        NSRect fromRect = NSMakeRect(0, 0, imageSize.width(), imageSize.height());
 
         [expandedImage lockFocus];
         [nsImage drawInRect:toRect fromRect:fromRect operation:NSCompositingOperationSourceOver fraction:1];
@@ -343,7 +342,7 @@ void Cursor::ensurePlatformCursor() const
 #if ENABLE(CUSTOM_CURSOR_SUPPORT)
         if (RefPtr image = m_image) {
 #if ENABLE(MOUSE_CURSOR_SCALE)
-            m_platformCursor = createCustomCursor(*image, m_hotSpot, m_imageScaleFactor);
+            m_platformCursor = createCustomCursor(*image, m_size, m_hotSpot);
 #else
             m_platformCursor = createCustomCursor(*image, m_hotSpot);
 #endif // ENABLE(MOUSE_CURSOR_SCALE)

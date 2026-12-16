@@ -1,0 +1,4 @@
+
+PASS A uniform density keeps the image's pixels and sets the size
+PASS A non-uniform density resizes the image to its natural size
+

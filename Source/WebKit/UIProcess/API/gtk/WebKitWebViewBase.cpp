@@ -3817,7 +3817,7 @@ static const char* cursorName(const Cursor& cursor)
 struct SetCursorCallbackData {
     GRefPtr<GdkTexture> texture;
     IntPoint hotSpot;
-    float scale { 1 };
+    IntSize size;
 };
 WEBKIT_DEFINE_ASYNC_DATA_STRUCT(SetCursorCallbackData)
 #endif
@@ -3858,12 +3858,13 @@ void webkitWebViewBaseSetCursor(WebKitWebViewBase* webViewBase, const Cursor& cu
     if (!nativeImage)
         return;
 
-    auto cursorScale = cursor.imageScaleFactor();
-    IntPoint effectiveHotSpot = cursor.hotSpot().scaled(1 / cursorScale);
+    auto cursorScale = FloatSize { nativeImage->size() } / cursor.size();
+    IntPoint effectiveHotSpot = cursor.hotSpot().scaled(1 / cursorScale.width(), 1 / cursorScale.height());
     auto platformImage = nativeImage->platformImage();
 
 #if USE(GTK4)
-    if (cursorScale != 1) {
+    if (cursor.size() != FloatSize { nativeImage->size() }) {
+        auto scaledSize = expandedIntSize(cursor.size());
 #if GTK_CHECK_VERSION(4, 22, 0)
         auto texture = skiaImageToGdkTexture(*platformImage.get());
         if (!texture)
@@ -3872,12 +3873,12 @@ void webkitWebViewBaseSetCursor(WebKitWebViewBase* webViewBase, const Cursor& cu
         auto* data = createSetCursorCallbackData();
         data->texture = WTF::move(texture);
         data->hotSpot = effectiveHotSpot;
-        data->scale = cursorScale;
+        data->size = scaledSize;
 
         GRefPtr<GdkCursor> newCursor = adoptGRef(gdk_cursor_new_from_callback(+[](GdkCursor*, int, double, int* width, int* height, int* x, int* y, gpointer userData) -> GdkTexture* {
             auto* data = static_cast<SetCursorCallbackData*>(userData);
-            *width = gdk_texture_get_width(data->texture.get()) / data->scale;
-            *height = gdk_texture_get_height(data->texture.get()) / data->scale;
+            *width = data->size.width();
+            *height = data->size.height();
             *x = data->hotSpot.x();
             *y = data->hotSpot.y();
             return GDK_TEXTURE(g_object_ref(data->texture.get()));
@@ -3885,7 +3886,6 @@ void webkitWebViewBaseSetCursor(WebKitWebViewBase* webViewBase, const Cursor& cu
         gtk_widget_set_cursor(GTK_WIDGET(webViewBase), newCursor.get());
         return;
 #else
-        auto scaledSize = expandedIntSize(FloatSize(nativeImage->size()).scaled(1 / cursorScale));
         platformImage = SkiaUtilities::scaleImagePixels(platformImage, scaledSize);
         if (!platformImage)
             return;
@@ -3903,7 +3903,7 @@ void webkitWebViewBaseSetCursor(WebKitWebViewBase* webViewBase, const Cursor& cu
     if (!surface)
         return;
 
-    cairo_surface_set_device_scale(surface.get(), cursorScale, cursorScale);
+    cairo_surface_set_device_scale(surface.get(), cursorScale.width(), cursorScale.height());
     GRefPtr<GdkCursor> newCursor = adoptGRef(gdk_cursor_new_from_surface(gtk_widget_get_display(GTK_WIDGET(webViewBase)), surface.get(), effectiveHotSpot.x(), effectiveHotSpot.y()));
     gdk_window_set_cursor(window, newCursor.get());
 #endif // USE(GTK4)

@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<script src="../../resources/testharness.js"></script>
+<script src="../../resources/testharnessreport.js"></script>
+<style>
+#target { width: 50px; height: 50px; }
+</style>
+<div id="target"></div>
+<script>
+const wpt = "../../imported/w3c/web-platform-tests";
+
+// Each image is 100x50 pixels.
+const cases = [
+    {
+        name: "A uniform density keeps the image's pixels and sets the size",
+        url: `${wpt}/density-size-correction/resources/exif-resolution-valid-hires.jpg`,
+        expected: "type=Custom hotSpot=0,0 image=100x50 size=50x25",
+    },
+    {
+        name: "A non-uniform density resizes the image to its natural size",
+        url: `${wpt}/density-size-correction/resources/exif-resolution-valid-non-uniform.jpg`,
+        expected: "type=Custom hotSpot=0,0 image=50x100",
+    },
+];
+
+for (const { name, url, expected } of cases) {
+    promise_test(async () => {
+        const image = new Image;
+        image.src = url;
+        await image.decode();
+
+        target.style.cursor = `url(${url}), pointer`;
+        const rect = target.getBoundingClientRect();
+        await eventSender.asyncMouseMoveTo(rect.right + 10, rect.bottom + 10);
+        await eventSender.asyncMouseMoveTo(rect.left + 20, rect.top + 20);
+        assert_equals(internals.getCurrentCursorInfo(), expected);
+    }, name);
+}
+</script>

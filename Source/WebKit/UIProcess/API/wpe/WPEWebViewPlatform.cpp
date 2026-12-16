@@ -757,18 +757,18 @@ void ViewPlatform::setCursor(const WebCore::Cursor& cursor)
 
     auto platformImage = nativeImage->platformImage();
 
-    auto cursorScale = cursor.imageScaleFactor();
+    WebCore::FloatSize imageSize { nativeImage->size() };
+    auto cursorScale = std::max(imageSize.width() / cursor.size().width(), imageSize.height() / cursor.size().height());
     WebCore::IntPoint hotspot = cursor.hotSpot();
-    if (cursorScale != 1) {
+    if (cursor.size() != imageSize) {
         auto* viewClass = WPE_VIEW_GET_CLASS(m_wpeView.get());
         // If the view supports cursors but not scale, re-scale the cursor and set scale = 1.
         if (viewClass->set_cursor_from_bytes && !viewClass->set_cursor_from_bytes_with_scale) {
-            auto scaledSize = expandedIntSize(WebCore::FloatSize(nativeImage->size()).scaled(1 / cursorScale));
-            platformImage = WebCore::SkiaUtilities::scaleImagePixels(platformImage, scaledSize);
+            platformImage = WebCore::SkiaUtilities::scaleImagePixels(platformImage, expandedIntSize(cursor.size()));
             if (!platformImage)
                 return;
 
-            hotspot.scale(1 / cursorScale);
+            hotspot.scale(cursor.size().width() / imageSize.width(), cursor.size().height() / imageSize.height());
             cursorScale = 1.;
         }
     }
