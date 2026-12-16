@@ -58,8 +58,7 @@ class BuildToolReporter(Reporter):
     def __init__(self, args: program.Options):
         super().__init__(args)
         self.emit_errors = args.errors
-        self.suggested_allowlists = [path for path in (args.allowlists or ())
-                                     if 'legacy' not in path.name]
+        self.suggested_allowlists = list(args.allowlists or ())
 
     def format_diagnostic(self, diag: Diagnostic) -> str:
         severity = 'error' if self.emit_errors else 'warning'

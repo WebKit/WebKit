@@ -406,8 +406,9 @@ class TestSDKDB(TestCase):
         self.reconnect()
 
         other_allowlist = AllowList.from_dict(
-            {'legacy': [{'selectors': [{'name': 'initWithData:',
-                                        'class': '?'}]}]})
+            {'not-web-essential': [{'request': 'rdar://1',
+                                    'selectors': [{'name': 'initWithData:',
+                                                   'class': '?'}]}]})
         other_file = Path('/allowed2.toml')
         with self.sdkdb:
             self.sdkdb._cache_hit_preparing_to_insert(other_file, 34567890)
@@ -421,8 +422,9 @@ class TestSDKDB(TestCase):
         self.add_library()
 
         other_allowlist = AllowList.from_dict(
-            {'legacy': [{'selectors': [{'name': 'initWithData:',
-                                                'class': '?'}]}]})
+            {'not-web-essential': [{'request': 'rdar://1',
+                                    'selectors': [{'name': 'initWithData:',
+                                                   'class': '?'}]}]})
         other_file = Path('/allowed2.toml')
         with self.sdkdb:
             self.sdkdb._cache_hit_preparing_to_insert(other_file, 34567890)
@@ -441,8 +443,9 @@ class TestSDKDB(TestCase):
         self.add_library()
 
         other_allowlist = AllowList.from_dict(
-            {'legacy': [{'selectors': [{'name': 'initWithData:',
-                                                'class': '?'}]}]})
+            {'not-web-essential': [{'request': 'rdar://1',
+                                    'selectors': [{'name': 'initWithData:',
+                                                   'class': '?'}]}]})
         other_file = Path('/allowed2.toml')
         with self.sdkdb:
             self.sdkdb._cache_hit_preparing_to_insert(other_file, 34567890)
