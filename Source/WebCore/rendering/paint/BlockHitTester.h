@@ -45,20 +45,20 @@ namespace Paint {
 // PaintOrderIterator when the subtree can be iterated, using a BlockHitTester instance for the walk.
 class BlockHitTester {
 public:
-    static bool hitTestAtOrigin(const DisplayIterator::Box&, const HitTestRequest&, HitTestResult&, const HitTestLocation& locationInContainer, const LayoutPoint& origin, HitTestAction);
+    static bool hitTestAtOrigin(const DisplayIterator::BlockBox&, const HitTestRequest&, HitTestResult&, const HitTestLocation& locationInContainer, const LayoutPoint& origin, HitTestAction);
     static bool hitTest(const RenderBlock&, const HitTestRequest&, HitTestResult&, const HitTestLocation& locationInContainer, const LayoutPoint& accumulatedOffset, HitTestAction);
 
     // Hit tests the block's scrollbars and scroll corner.
     static bool isPointInOverflowControl(const RenderBlock&, HitTestResult&, const LayoutPoint& locationInContainer, const LayoutPoint& origin);
 
 private:
-    BlockHitTester(const DisplayIterator::Box&, const HitTestRequest&, HitTestResult&, const HitTestLocation& locationInContainer, const LayoutPoint& origin, HitTestAction);
+    BlockHitTester(const DisplayIterator::BlockBox&, const HitTestRequest&, HitTestResult&, const HitTestLocation& locationInContainer, const LayoutPoint& origin, HitTestAction);
 
     bool hitTestSubtree();
 
-    static bool hitTestBlockOrSubtree(const DisplayIterator::Box&, const HitTestRequest&, HitTestResult&, const HitTestLocation&, const LayoutPoint& origin, HitTestAction);
+    static bool hitTestBlockOrSubtree(const DisplayIterator::BlockBox&, const HitTestRequest&, HitTestResult&, const HitTestLocation&, const LayoutPoint& origin, HitTestAction);
 
-    static bool hitTestBlock(const DisplayIterator::Box&, const RenderBlock&, const HitTestRequest&, HitTestResult&, const HitTestLocation&, const LayoutPoint& origin, HitTestAction);
+    static bool hitTestBlock(const DisplayIterator::BlockBox&, const HitTestRequest&, HitTestResult&, const HitTestLocation&, const LayoutPoint& origin, HitTestAction);
     static bool hitTestChildren(const RenderBlock&, const HitTestRequest&, HitTestResult&, const HitTestLocation&, const LayoutPoint& adjustedLocation, HitTestAction);
     static bool hitTestContents(const RenderBlock&, const HitTestRequest&, HitTestResult&, const HitTestLocation&, const LayoutPoint& scrolledOffset, HitTestAction);
     static bool hitTestInlineChildren(const RenderBlock&, const HitTestRequest&, HitTestResult&, const HitTestLocation&, const LayoutPoint& scrolledOffset, HitTestAction);
@@ -88,7 +88,7 @@ private:
     void popParent() { m_parentStack.removeLast(); }
     const Parent& parent() const LIFETIME_BOUND { return m_parentStack.last(); }
 
-    const DisplayIterator::Box m_box;
+    const DisplayIterator::BlockBox m_box;
     const CheckedRef<const RenderBlock> m_block;
     const HitTestRequest& m_request;
     HitTestResult& m_result;

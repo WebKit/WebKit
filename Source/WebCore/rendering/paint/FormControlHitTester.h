@@ -50,9 +50,9 @@ namespace Paint {
 // text element of text fields and text areas.
 class FormControlHitTester {
 public:
-    static bool hitTestListBox(const DisplayIterator::Box&, const RenderListBox&, const HitTestRequest&, HitTestResult&, const HitTestLocation& locationInContainer, const LayoutPoint& origin, HitTestAction);
-    static bool hitTestTextControlMultiLine(const DisplayIterator::Box&, const RenderTextControlMultiLine&, const HitTestRequest&, HitTestResult&, const HitTestLocation& locationInContainer, const LayoutPoint& origin, HitTestAction);
-    static bool hitTestTextControlSingleLine(const DisplayIterator::Box&, const RenderTextControlSingleLine&, const HitTestRequest&, HitTestResult&, const HitTestLocation& locationInContainer, const LayoutPoint& origin, HitTestAction);
+    static bool hitTestListBox(const DisplayIterator::Box&, const HitTestRequest&, HitTestResult&, const HitTestLocation& locationInContainer, const LayoutPoint& origin, HitTestAction);
+    static bool hitTestTextControlMultiLine(const DisplayIterator::Box&, const HitTestRequest&, HitTestResult&, const HitTestLocation& locationInContainer, const LayoutPoint& origin, HitTestAction);
+    static bool hitTestTextControlSingleLine(const DisplayIterator::Box&, const HitTestRequest&, HitTestResult&, const HitTestLocation& locationInContainer, const LayoutPoint& origin, HitTestAction);
 
     static bool isPointInListBoxScrollbar(const RenderListBox&, HitTestResult&, const LayoutPoint& locationInContainer, const LayoutPoint& accumulatedOffset);
 };

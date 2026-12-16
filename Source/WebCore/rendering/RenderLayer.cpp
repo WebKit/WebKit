@@ -5316,7 +5316,7 @@ RenderLayer::HitLayer RenderLayer::hitTestLayer(RenderLayer* rootLayer, RenderLa
 
     auto offsetFromRoot = offsetFromAncestor(rootLayer);
     // FIXME: We need to correctly hit test the clip-path when we have an inline box too.
-    if (CheckedPtr rendererBox = this->renderBox(); rendererBox && !Paint::BoxHitTester::hitTestClipPath(*rendererBox, hitTestLocation, toLayoutPoint(offsetFromRoot)))
+    if (CheckedPtr rendererBox = this->renderBox(); rendererBox && !Paint::BoxHitTester::hitTestClipPath(*DisplayIterator::rootBoxFor(*rendererBox), hitTestLocation, toLayoutPoint(offsetFromRoot)))
         return { };
 
     // Collect the fragments. This will compute the clip rectangles for each layer fragment.

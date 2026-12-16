@@ -46,16 +46,17 @@
 namespace WebCore {
 namespace Paint {
 
-bool FormControlHitTester::hitTestListBox(const DisplayIterator::Box& box, const RenderListBox& listBox, const HitTestRequest& request, HitTestResult& result, const HitTestLocation& locationInContainer, const LayoutPoint& origin, HitTestAction hitTestAction)
+bool FormControlHitTester::hitTestListBox(const DisplayIterator::Box& box, const HitTestRequest& request, HitTestResult& result, const HitTestLocation& locationInContainer, const LayoutPoint& origin, HitTestAction hitTestAction)
 {
-    if (!BlockHitTester::hitTestAtOrigin(box, request, result, locationInContainer, origin, hitTestAction))
+    CheckedRef listBox = downcast<RenderListBox>(box.renderer());
+    if (!BlockHitTester::hitTestAtOrigin(downcast<DisplayIterator::BlockBox>(box), request, result, locationInContainer, origin, hitTestAction))
         return false;
-    ASSERT(listBox.selectStateIsCurrent());
-    auto& items = listBox.selectState().items;
-    int size = listBox.numItems();
+    ASSERT(listBox->selectStateIsCurrent());
+    auto& items = listBox->selectState().items;
+    int size = listBox->numItems();
 
     for (int i = 0; i < size; ++i) {
-        if (!listBox.itemBoundingBoxRect(origin, i).contains(locationInContainer.point()))
+        if (!listBox->itemBoundingBoxRect(origin, i).contains(locationInContainer.point()))
             continue;
         if (RefPtr node = items[i].element) {
             result.setInnerNode(node.get());
@@ -69,39 +70,41 @@ bool FormControlHitTester::hitTestListBox(const DisplayIterator::Box& box, const
     return true;
 }
 
-bool FormControlHitTester::hitTestTextControlMultiLine(const DisplayIterator::Box& box, const RenderTextControlMultiLine& textControl, const HitTestRequest& request, HitTestResult& result, const HitTestLocation& locationInContainer, const LayoutPoint& origin, HitTestAction hitTestAction)
+bool FormControlHitTester::hitTestTextControlMultiLine(const DisplayIterator::Box& box, const HitTestRequest& request, HitTestResult& result, const HitTestLocation& locationInContainer, const LayoutPoint& origin, HitTestAction hitTestAction)
 {
-    if (!BlockHitTester::hitTestAtOrigin(box, request, result, locationInContainer, origin, hitTestAction))
+    CheckedRef textControl = downcast<RenderTextControlMultiLine>(box.renderer());
+    if (!BlockHitTester::hitTestAtOrigin(downcast<DisplayIterator::BlockBox>(box), request, result, locationInContainer, origin, hitTestAction))
         return false;
 
     if (BlockHitTester::isPointInOverflowControl(textControl, result, locationInContainer.point(), origin))
         return true;
 
-    if (result.innerNode() == &textControl.textAreaElement() || result.innerNode() == textControl.innerTextElement())
-        textControl.hitInnerTextElement(result, locationInContainer.point(), origin);
+    if (result.innerNode() == &textControl->textAreaElement() || result.innerNode() == textControl->innerTextElement())
+        textControl->hitInnerTextElement(result, locationInContainer.point(), origin);
 
     return true;
 }
 
-bool FormControlHitTester::hitTestTextControlSingleLine(const DisplayIterator::Box& box, const RenderTextControlSingleLine& textControl, const HitTestRequest& request, HitTestResult& result, const HitTestLocation& locationInContainer, const LayoutPoint& origin, HitTestAction hitTestAction)
+bool FormControlHitTester::hitTestTextControlSingleLine(const DisplayIterator::Box& box, const HitTestRequest& request, HitTestResult& result, const HitTestLocation& locationInContainer, const LayoutPoint& origin, HitTestAction hitTestAction)
 {
-    if (!BlockHitTester::hitTestAtOrigin(box, request, result, locationInContainer, origin, hitTestAction))
+    CheckedRef textControl = downcast<RenderTextControlSingleLine>(box.renderer());
+    if (!BlockHitTester::hitTestAtOrigin(downcast<DisplayIterator::BlockBox>(box), request, result, locationInContainer, origin, hitTestAction))
         return false;
 
     // Say that we hit the inner text element if
     //  - we hit a node inside the inner text element,
     //  - we hit the <input> element (e.g. we're over the border or padding), or
     //  - we hit regions not in any decoration buttons.
-    RefPtr container = textControl.containerElement();
-    if (result.innerNode()->isDescendantOf(textControl.innerTextElement().get()) || result.innerNode() == &textControl.inputElement() || (container && container == result.innerNode())) {
+    RefPtr container = textControl->containerElement();
+    if (result.innerNode()->isDescendantOf(textControl->innerTextElement().get()) || result.innerNode() == &textControl->inputElement() || (container && container == result.innerNode())) {
         LayoutPoint pointInParent = locationInContainer.point();
-        if (container && textControl.innerBlockElement()) {
-            if (textControl.innerBlockElement()->renderBox())
-                pointInParent -= toLayoutSize(textControl.innerBlockElement()->renderBox()->location());
+        if (container && textControl->innerBlockElement()) {
+            if (textControl->innerBlockElement()->renderBox())
+                pointInParent -= toLayoutSize(textControl->innerBlockElement()->renderBox()->location());
             if (container->renderBox())
                 pointInParent -= toLayoutSize(container->renderBox()->location());
         }
-        textControl.hitInnerTextElement(result, pointInParent, origin);
+        textControl->hitInnerTextElement(result, pointInParent, origin);
     }
     return true;
 }

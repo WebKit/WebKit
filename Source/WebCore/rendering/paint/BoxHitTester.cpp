@@ -73,10 +73,10 @@ bool BoxHitTester::hitTest(const DisplayIterator::Box& box, const HitTestRequest
         if (!hitTestVisualOverflow(box, locationInContainer, origin))
             return false;
 
-        if (!hitTestClipPath(renderer, locationInContainer, origin))
+        if (!hitTestClipPath(box, locationInContainer, origin))
             return false;
 
-        if (!hitTestBorderContour(renderer, locationInContainer, origin))
+        if (!hitTestBorderContour(box, locationInContainer, origin))
             return false;
 
         renderer->updateHitTestResult(result, locationInContainer.point() - toLayoutSize(origin));
@@ -97,8 +97,9 @@ bool BoxHitTester::hitTestVisualOverflow(const DisplayIterator::Box& box, const 
     return hitTestLocation.intersects(overflowRect);
 }
 
-bool BoxHitTester::hitTestClipPath(const RenderBox& box, const HitTestLocation& hitTestLocation, const LayoutPoint& origin)
+bool BoxHitTester::hitTestClipPath(const DisplayIterator::Box& box, const HitTestLocation& hitTestLocation, const LayoutPoint& origin)
 {
+    CheckedRef renderer = box.renderer();
     auto hitTestLocationInLocalCoordinates = hitTestLocation.point() - toLayoutSize(origin);
 
     auto hitsClipContent = [&](Element& element) -> bool {
@@ -108,12 +109,12 @@ bool BoxHitTester::hitTestClipPath(const RenderBox& box, const HitTestLocation& 
         return clipper->hitTestClipContent( FloatRect { box.borderBoxRect() }, FloatPoint { hitTestLocationInLocalCoordinates });
     };
 
-    return WTF::switchOn(box.style().clipPath(),
+    return WTF::switchOn(renderer->style().clipPath(),
         [&](const Style::BasicShapePath& clipPath) {
-            return Style::path(clipPath.shape(), box.referenceBoxRect(clipPath.referenceBox()), box.style().usedZoomForLength()).contains(hitTestLocationInLocalCoordinates, Style::windRule(clipPath.shape()));
+            return Style::path(clipPath.shape(), renderer->referenceBoxRect(clipPath.referenceBox()), renderer->style().usedZoomForLength()).contains(hitTestLocationInLocalCoordinates, Style::windRule(clipPath.shape()));
         },
         [&](const Style::ReferencePath& clipPath) {
-            RefPtr element = protect(box.document())->getElementById(clipPath.fragment());
+            RefPtr element = protect(renderer->document())->getElementById(clipPath.fragment());
             return !is<SVGClipPathElement>(element) || !element->renderer() || hitsClipContent(*element);
         },
         [&](const Style::BoxPath&) {
@@ -125,16 +126,17 @@ bool BoxHitTester::hitTestClipPath(const RenderBox& box, const HitTestLocation& 
     );
 }
 
-bool BoxHitTester::hitTestBorderContour(const RenderBox& box, const HitTestLocation& hitTestLocation, const LayoutPoint& origin)
+bool BoxHitTester::hitTestBorderContour(const DisplayIterator::Box& box, const HitTestLocation& hitTestLocation, const LayoutPoint& origin)
 {
-    if (box.isRenderView() || !box.usedStyle().hasBorderRadiusOrBorderShape())
+    CheckedRef renderer = box.renderer();
+    if (renderer->isRenderView() || !renderer->usedStyle().hasBorderRadiusOrBorderShape())
         return true;
 
     LayoutRect borderRect = box.borderBoxRect();
     borderRect.moveBy(origin);
 
-    auto borderShape = BorderShapePainter::shapeForBorderRect(box.usedStyle(), borderRect);
-    return borderShape.shapeIntersectsHitTestLocation(hitTestLocation, box.documentState().deviceScaleFactor);
+    auto borderShape = BorderShapePainter::shapeForBorderRect(renderer->usedStyle(), borderRect);
+    return borderShape.shapeIntersectsHitTestLocation(hitTestLocation, renderer->documentState().deviceScaleFactor);
 }
 
 } // namespace Paint

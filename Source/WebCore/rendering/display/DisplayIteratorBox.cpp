@@ -33,6 +33,11 @@
 #include "RenderBoxInlines.h"
 #include "RenderFlexibleBox.h"
 #include "RenderGrid.h"
+#include "RenderReplaced.h"
+#include "RenderTable.h"
+#include "RenderTableCell.h"
+#include "RenderTableRow.h"
+#include "RenderTableSection.h"
 #include <wtf/CheckedRef.h>
 
 namespace WebCore {
@@ -74,6 +79,66 @@ LayoutSize Box::offsetInParent() const
     }
     // In the block axis, a box's location is measured from the parent's block-start edge.
     return toLayoutSize(parent->blockStartRelativeToPhysicalForChild(renderer, renderer->location()));
+}
+
+bool Box::isBlockBox() const
+{
+    return is<RenderBlock>(*m_renderer);
+}
+
+bool Box::isReplacedBox() const
+{
+    return is<RenderReplaced>(*m_renderer);
+}
+
+bool Box::isTableBox() const
+{
+    return is<RenderTable>(*m_renderer);
+}
+
+bool Box::isTableSectionBox() const
+{
+    return is<RenderTableSection>(*m_renderer);
+}
+
+bool Box::isTableRowBox() const
+{
+    return is<RenderTableRow>(*m_renderer);
+}
+
+bool Box::isTableCellBox() const
+{
+    return is<RenderTableCell>(*m_renderer);
+}
+
+const RenderBlock& BlockBox::renderer() const
+{
+    return downcast<RenderBlock>(Box::renderer());
+}
+
+const RenderReplaced& ReplacedBox::renderer() const
+{
+    return downcast<RenderReplaced>(Box::renderer());
+}
+
+const RenderTable& TableBox::renderer() const
+{
+    return downcast<RenderTable>(Box::renderer());
+}
+
+const RenderTableSection& TableSectionBox::renderer() const
+{
+    return downcast<RenderTableSection>(Box::renderer());
+}
+
+const RenderTableRow& TableRowBox::renderer() const
+{
+    return downcast<RenderTableRow>(Box::renderer());
+}
+
+const RenderTableCell& TableCellBox::renderer() const
+{
+    return downcast<RenderTableCell>(Box::renderer());
 }
 
 LayoutSize Box::borderBoxSize() const
@@ -178,6 +243,36 @@ BoxIterator boxFor(const RenderBox& box)
     return iterator;
 }
 
+TypedBoxIterator<BlockBox> boxFor(const RenderBlock& box)
+{
+    return boxFor(static_cast<const RenderBox&>(box));
+}
+
+TypedBoxIterator<ReplacedBox> boxFor(const RenderReplaced& box)
+{
+    return boxFor(static_cast<const RenderBox&>(box));
+}
+
+TypedBoxIterator<TableBox> boxFor(const RenderTable& box)
+{
+    return boxFor(static_cast<const RenderBox&>(box));
+}
+
+TypedBoxIterator<TableSectionBox> boxFor(const RenderTableSection& box)
+{
+    return boxFor(static_cast<const RenderBox&>(box));
+}
+
+TypedBoxIterator<TableRowBox> boxFor(const RenderTableRow& box)
+{
+    return boxFor(static_cast<const RenderBox&>(box));
+}
+
+TypedBoxIterator<TableCellBox> boxFor(const RenderTableCell& box)
+{
+    return boxFor(static_cast<const RenderBox&>(box));
+}
+
 BoxIterator boxFor(const LayoutIntegration::InlineContent& inlineContent, const InlineDisplay::Box& inlineBox)
 {
     ASSERT(inlineBox.isAtomicInlineBox() || inlineBox.isBlockLevelBox());
@@ -202,6 +297,36 @@ BoxIterator rootBoxFor(const RenderBox& box)
     iterator.m_box.m_renderer = &box;
     iterator.m_siblingOrder = BoxIterator::SiblingOrder::None;
     return iterator;
+}
+
+TypedBoxIterator<BlockBox> rootBoxFor(const RenderBlock& box)
+{
+    return rootBoxFor(static_cast<const RenderBox&>(box));
+}
+
+TypedBoxIterator<ReplacedBox> rootBoxFor(const RenderReplaced& box)
+{
+    return rootBoxFor(static_cast<const RenderBox&>(box));
+}
+
+TypedBoxIterator<TableBox> rootBoxFor(const RenderTable& box)
+{
+    return rootBoxFor(static_cast<const RenderBox&>(box));
+}
+
+TypedBoxIterator<TableSectionBox> rootBoxFor(const RenderTableSection& box)
+{
+    return rootBoxFor(static_cast<const RenderBox&>(box));
+}
+
+TypedBoxIterator<TableRowBox> rootBoxFor(const RenderTableRow& box)
+{
+    return rootBoxFor(static_cast<const RenderBox&>(box));
+}
+
+TypedBoxIterator<TableCellBox> rootBoxFor(const RenderTableCell& box)
+{
+    return rootBoxFor(static_cast<const RenderBox&>(box));
 }
 
 BoxIterator& BoxIterator::traverseNextSibling()

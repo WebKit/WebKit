@@ -27,11 +27,18 @@
 
 #include "LayoutRect.h"
 #include <wtf/CheckedPtr.h>
+#include <wtf/TypeCasts.h>
 
 namespace WebCore {
 
+class RenderBlock;
 class RenderBlockFlow;
 class RenderBox;
+class RenderReplaced;
+class RenderTable;
+class RenderTableCell;
+class RenderTableRow;
+class RenderTableSection;
 
 namespace InlineDisplay {
 struct Box;
@@ -58,6 +65,13 @@ public:
     // Offset from the parent's border box. Doesn't include scrolling or relative, sticky and transform offsets.
     LayoutSize offsetInParent() const;
 
+    bool isBlockBox() const;
+    bool isReplacedBox() const;
+    bool isTableBox() const;
+    bool isTableSectionBox() const;
+    bool isTableRowBox() const;
+    bool isTableCellBox() const;
+
     LayoutSize borderBoxSize() const;
     LayoutRect borderBoxRect() const { return { { }, borderBoxSize() }; }
     // Physical, relative to the border box origin.
@@ -78,6 +92,36 @@ private:
     CheckedPtr<const RenderBox> m_renderer;
     CheckedPtr<const LayoutIntegration::InlineContent> m_inlineContent;
     size_t m_inlineBoxIndex { 0 };
+};
+
+class BlockBox : public Box {
+public:
+    const RenderBlock& renderer() const;
+};
+
+class ReplacedBox : public Box {
+public:
+    const RenderReplaced& renderer() const;
+};
+
+class TableBox : public Box {
+public:
+    const RenderTable& renderer() const;
+};
+
+class TableSectionBox : public Box {
+public:
+    const RenderTableSection& renderer() const;
+};
+
+class TableRowBox : public Box {
+public:
+    const RenderTableRow& renderer() const;
+};
+
+class TableCellBox : public Box {
+public:
+    const RenderTableCell& renderer() const;
 };
 
 // Iterates sibling boxes in layout order. For grid and flex containers that's order-modified document order, and only
@@ -119,17 +163,66 @@ private:
     size_t m_gridOrFlexItemIndex { 0 };
 };
 
+// A BoxIterator whose boxes are of a narrower type.
+template<typename BoxType>
+class TypedBoxIterator : public BoxIterator {
+public:
+    TypedBoxIterator(BoxIterator&& iterator)
+        : BoxIterator(WTF::move(iterator))
+    {
+    }
+
+    const BoxType& operator*() const LIFETIME_BOUND { return downcast<BoxType>(BoxIterator::operator*()); }
+    const BoxType* operator->() const LIFETIME_BOUND { return &**this; }
+};
+
 BoxIterator firstChildFor(const RenderBox&);
 BoxIterator lastChildFor(const RenderBox&);
 // A box as a child of its parent. At end if the parent isn't a box. A child of a grid or flex container that isn't an
 // item, and a box in inline content, have no siblings. Not for out-of-flow boxes.
 BoxIterator boxFor(const RenderBox&);
+TypedBoxIterator<BlockBox> boxFor(const RenderBlock&);
+TypedBoxIterator<ReplacedBox> boxFor(const RenderReplaced&);
+TypedBoxIterator<TableBox> boxFor(const RenderTable&);
+TypedBoxIterator<TableSectionBox> boxFor(const RenderTableSection&);
+TypedBoxIterator<TableRowBox> boxFor(const RenderTableRow&);
+TypedBoxIterator<TableCellBox> boxFor(const RenderTableCell&);
 // The box an atomic inline-level or block-level inline display box is for.
 BoxIterator boxFor(const LayoutIntegration::InlineContent&, const InlineDisplay::Box&);
 // A box in the root's inline content that has no inline display box, like a float.
 BoxIterator boxInFormattingContextFor(const RenderBlockFlow& root, const RenderBox&);
 // A box that isn't reached through its parent, like the box of a layer. It has no offset in a parent and no siblings.
 BoxIterator rootBoxFor(const RenderBox&);
+TypedBoxIterator<BlockBox> rootBoxFor(const RenderBlock&);
+TypedBoxIterator<ReplacedBox> rootBoxFor(const RenderReplaced&);
+TypedBoxIterator<TableBox> rootBoxFor(const RenderTable&);
+TypedBoxIterator<TableSectionBox> rootBoxFor(const RenderTableSection&);
+TypedBoxIterator<TableRowBox> rootBoxFor(const RenderTableRow&);
+TypedBoxIterator<TableCellBox> rootBoxFor(const RenderTableCell&);
 
 } // namespace DisplayIterator
 } // namespace WebCore
+
+SPECIALIZE_TYPE_TRAITS_BEGIN(WebCore::DisplayIterator::BlockBox)
+static bool isType(const WebCore::DisplayIterator::Box& box) { return box.isBlockBox(); }
+SPECIALIZE_TYPE_TRAITS_END()
+
+SPECIALIZE_TYPE_TRAITS_BEGIN(WebCore::DisplayIterator::ReplacedBox)
+static bool isType(const WebCore::DisplayIterator::Box& box) { return box.isReplacedBox(); }
+SPECIALIZE_TYPE_TRAITS_END()
+
+SPECIALIZE_TYPE_TRAITS_BEGIN(WebCore::DisplayIterator::TableBox)
+static bool isType(const WebCore::DisplayIterator::Box& box) { return box.isTableBox(); }
+SPECIALIZE_TYPE_TRAITS_END()
+
+SPECIALIZE_TYPE_TRAITS_BEGIN(WebCore::DisplayIterator::TableSectionBox)
+static bool isType(const WebCore::DisplayIterator::Box& box) { return box.isTableSectionBox(); }
+SPECIALIZE_TYPE_TRAITS_END()
+
+SPECIALIZE_TYPE_TRAITS_BEGIN(WebCore::DisplayIterator::TableRowBox)
+static bool isType(const WebCore::DisplayIterator::Box& box) { return box.isTableRowBox(); }
+SPECIALIZE_TYPE_TRAITS_END()
+
+SPECIALIZE_TYPE_TRAITS_BEGIN(WebCore::DisplayIterator::TableCellBox)
+static bool isType(const WebCore::DisplayIterator::Box& box) { return box.isTableCellBox(); }
+SPECIALIZE_TYPE_TRAITS_END()

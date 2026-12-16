@@ -35,6 +35,7 @@ struct PaintInfo;
 
 namespace DisplayIterator {
 class Box;
+class ReplacedBox;
 }
 
 namespace Paint {
@@ -43,12 +44,12 @@ namespace Paint {
 // renderer's paintReplaced() paints the content itself.
 class ReplacedPainter {
 public:
-    static void paint(const DisplayIterator::Box&, PaintInfo&, const LayoutPoint& origin);
+    static void paint(const DisplayIterator::ReplacedBox&, PaintInfo&, const LayoutPoint& origin);
 
 private:
-    static void paintBox(const DisplayIterator::Box&, const RenderReplaced&, PaintInfo&, const LayoutPoint& origin);
-    static void paintWidget(const DisplayIterator::Box&, const RenderWidget&, PaintInfo&, const LayoutPoint& origin);
-    static void paintEmbeddedObject(const DisplayIterator::Box&, const RenderEmbeddedObject&, PaintInfo&, const LayoutPoint& origin);
+    static void paintBox(const DisplayIterator::ReplacedBox&, PaintInfo&, const LayoutPoint& origin);
+    static void paintWidget(const DisplayIterator::ReplacedBox&, PaintInfo&, const LayoutPoint& origin);
+    static void paintEmbeddedObject(const DisplayIterator::ReplacedBox&, PaintInfo&, const LayoutPoint& origin);
     static bool shouldPaint(const RenderReplaced&, PaintInfo&, const LayoutPoint& origin);
 };
 

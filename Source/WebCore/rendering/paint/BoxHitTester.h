@@ -53,8 +53,8 @@ public:
 
     // Checks the location against the box's visual overflow, clip-path and border radius.
     static bool hitTestVisualOverflow(const DisplayIterator::Box&, const HitTestLocation&, const LayoutPoint& origin);
-    static bool hitTestClipPath(const RenderBox&, const HitTestLocation&, const LayoutPoint& origin);
-    static bool hitTestBorderContour(const RenderBox&, const HitTestLocation&, const LayoutPoint& origin);
+    static bool hitTestClipPath(const DisplayIterator::Box&, const HitTestLocation&, const LayoutPoint& origin);
+    static bool hitTestBorderContour(const DisplayIterator::Box&, const HitTestLocation&, const LayoutPoint& origin);
 };
 
 } // namespace Paint

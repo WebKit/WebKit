@@ -67,36 +67,38 @@ static void drawLine(PaintInfo& info, const LayoutUnit& xStart, const LayoutUnit
     info.context().strokePath(line);
 }
 
-void MathMLPainter::paintFraction(const DisplayIterator::Box& box, const RenderMathMLFraction& fraction, PaintInfo& info, const LayoutPoint& origin)
+void MathMLPainter::paintFraction(const DisplayIterator::Box& box, PaintInfo& info, const LayoutPoint& origin)
 {
-    BlockPainter::paintAtOrigin(box, info, origin);
-    LayoutUnit thickness = fraction.lineThickness();
-    if (info.context().paintingDisabled() || info.phase != PaintPhase::Foreground || fraction.usedStyle().visibility() != UsedVisibility::Visible || !fraction.isValid() || !thickness)
+    CheckedRef fraction = downcast<RenderMathMLFraction>(box.renderer());
+    BlockPainter::paintAtOrigin(downcast<DisplayIterator::BlockBox>(box), info, origin);
+    LayoutUnit thickness = fraction->lineThickness();
+    if (info.context().paintingDisabled() || info.phase != PaintPhase::Foreground || fraction->usedStyle().visibility() != UsedVisibility::Visible || !fraction->isValid() || !thickness)
         return;
 
-    LayoutUnit borderAndPaddingLeft = fraction.writingMode().isBidiLTR() ? fraction.borderAndPaddingStart() : fraction.borderAndPaddingEnd();
+    LayoutUnit borderAndPaddingLeft = fraction->writingMode().isBidiLTR() ? fraction->borderAndPaddingStart() : fraction->borderAndPaddingEnd();
     LayoutUnit barX = borderAndPaddingLeft;
-    LayoutUnit barY = fraction.borderAndPaddingBefore() + fraction.fractionAscent() - fraction.mathAxisHeight() - thickness / 2;
-    LayoutUnit barWidth = fraction.logicalWidth() - fraction.borderAndPaddingLogicalWidth();
+    LayoutUnit barY = fraction->borderAndPaddingBefore() + fraction->fractionAscent() - fraction->mathAxisHeight() - thickness / 2;
+    LayoutUnit barWidth = fraction->logicalWidth() - fraction->borderAndPaddingLogicalWidth();
 
-    auto barOrigin = roundPointToDevicePixels(origin + LayoutPoint(barX, barY), fraction.documentState().deviceScaleFactor);
-    auto barEnd = roundPointToDevicePixels(origin + LayoutPoint(barX + barWidth, barY + thickness), fraction.documentState().deviceScaleFactor);
+    auto barOrigin = roundPointToDevicePixels(origin + LayoutPoint(barX, barY), fraction->documentState().deviceScaleFactor);
+    auto barEnd = roundPointToDevicePixels(origin + LayoutPoint(barX + barWidth, barY + thickness), fraction->documentState().deviceScaleFactor);
 
     GraphicsContextStateSaver stateSaver(info.context());
 
     // MathML Core says the fraction bar takes the full width of the content box.
-    info.context().setFillColor(protect(fraction.style())->visitedDependentColorApplyingColorFilter());
+    info.context().setFillColor(protect(fraction->style())->visitedDependentColorApplyingColorFilter());
     info.context().fillRect({ barOrigin, barEnd });
 }
 
-void MathMLPainter::paintMenclose(const DisplayIterator::Box& box, const RenderMathMLMenclose& menclose, PaintInfo& info, const LayoutPoint& origin)
+void MathMLPainter::paintMenclose(const DisplayIterator::Box& box, PaintInfo& info, const LayoutPoint& origin)
 {
-    BlockPainter::paintAtOrigin(box, info, origin);
+    CheckedRef menclose = downcast<RenderMathMLMenclose>(box.renderer());
+    BlockPainter::paintAtOrigin(downcast<DisplayIterator::BlockBox>(box), info, origin);
 
-    if (info.context().paintingDisabled() || info.phase != PaintPhase::Foreground || menclose.usedStyle().visibility() != UsedVisibility::Visible)
+    if (info.context().paintingDisabled() || info.phase != PaintPhase::Foreground || menclose->usedStyle().visibility() != UsedVisibility::Visible)
         return;
 
-    LayoutUnit thickness = menclose.ruleThickness();
+    LayoutUnit thickness = menclose->ruleThickness();
 
     // Make a copy of the PaintInfo because applyTransform will modify its rect.
     PaintInfo paintInfo(info);
@@ -104,7 +106,7 @@ void MathMLPainter::paintMenclose(const DisplayIterator::Box& box, const RenderM
 
     paintInfo.context().setStrokeThickness(thickness);
     paintInfo.context().setStrokeStyle(StrokeStyle::SolidStroke);
-    paintInfo.context().setStrokeColor(protect(menclose.style())->visitedDependentColorApplyingColorFilter());
+    paintInfo.context().setStrokeColor(protect(menclose->style())->visitedDependentColorApplyingColorFilter());
     paintInfo.context().setFillColor(Color::transparentBlack);
     paintInfo.applyTransform(AffineTransform().translate(origin));
 
@@ -112,10 +114,10 @@ void MathMLPainter::paintMenclose(const DisplayIterator::Box& box, const RenderM
     // - center of the left vertical bar is at 3\xi_8 padding + \xi_8 border/2 = 7\xi_8/2
     // - top space is Overbar Vertical Gap + Overbar Rule Thickness = 3\xi_8 + \xi_8 = 4\xi_8
     // - bottom space is Underbar Vertical Gap + Underbar Rule Thickness = 3\xi_8 + \xi_8 = 4\xi_8
-    if (menclose.hasNotation(MathMLMencloseElement::Left)) {
-        LayoutUnit x = menclose.m_contentRect.x() - 7 * thickness / 2;
-        LayoutUnit yStart = menclose.m_contentRect.y() - 4 * thickness;
-        LayoutUnit yEnd = menclose.m_contentRect.maxY() + 4 * thickness;
+    if (menclose->hasNotation(MathMLMencloseElement::Left)) {
+        LayoutUnit x = menclose->m_contentRect.x() - 7 * thickness / 2;
+        LayoutUnit yStart = menclose->m_contentRect.y() - 4 * thickness;
+        LayoutUnit yEnd = menclose->m_contentRect.maxY() + 4 * thickness;
         drawLine(info, x, yStart, x, yEnd);
     }
 
@@ -123,65 +125,65 @@ void MathMLPainter::paintMenclose(const DisplayIterator::Box& box, const RenderM
     // - center of the right vertical bar is at 3\xi_8 padding + \xi_8 border/2 = 7\xi_8/2
     // - top space is Overbar Vertical Gap + Overbar Rule Thickness = 3\xi_8 + \xi_8 = 4\xi_8
     // - bottom space is Underbar Vertical Gap + Underbar Rule Thickness = 3\xi_8 + \xi_8 = 4\xi_8
-    if (menclose.hasNotation(MathMLMencloseElement::Right)) {
-        LayoutUnit x = menclose.m_contentRect.maxX() + 7 * thickness / 2;
-        LayoutUnit yStart = menclose.m_contentRect.y() - 4 * thickness;
-        LayoutUnit yEnd = menclose.m_contentRect.maxY() + 4 * thickness;
+    if (menclose->hasNotation(MathMLMencloseElement::Right)) {
+        LayoutUnit x = menclose->m_contentRect.maxX() + 7 * thickness / 2;
+        LayoutUnit yStart = menclose->m_contentRect.y() - 4 * thickness;
+        LayoutUnit yEnd = menclose->m_contentRect.maxY() + 4 * thickness;
         drawLine(info, x, yStart, x, yEnd);
     }
 
     // In the MathML in HTML5 implementation note, the "vertical" notation is horizontally centered.
-    if (menclose.hasNotation(MathMLMencloseElement::VerticalStrike)) {
-        LayoutUnit x = menclose.m_contentRect.x() + (menclose.m_contentRect.width() - thickness) / 2;
-        LayoutUnit yStart = menclose.m_contentRect.y();
-        LayoutUnit yEnd = menclose.m_contentRect.maxY();
+    if (menclose->hasNotation(MathMLMencloseElement::VerticalStrike)) {
+        LayoutUnit x = menclose->m_contentRect.x() + (menclose->m_contentRect.width() - thickness) / 2;
+        LayoutUnit yStart = menclose->m_contentRect.y();
+        LayoutUnit yEnd = menclose->m_contentRect.maxY();
         drawLine(info, x, yStart, x, yEnd);
     }
 
     // In the MathML in HTML5 implementation note, the "top" notation is described as follows:
     // - middle of the top horizontal bar is at Vertical Gap + Rule Thickness / 2 = 7\xi_8/2
     // - left and right spaces have size 4\xi_8
-    if (menclose.hasNotation(MathMLMencloseElement::Top)) {
-        LayoutUnit y = menclose.m_contentRect.y() - 7 * thickness / 2;
-        LayoutUnit xStart = menclose.m_contentRect.x() - 4 * thickness;
-        LayoutUnit xEnd = menclose.m_contentRect.maxX() + 4 * thickness;
+    if (menclose->hasNotation(MathMLMencloseElement::Top)) {
+        LayoutUnit y = menclose->m_contentRect.y() - 7 * thickness / 2;
+        LayoutUnit xStart = menclose->m_contentRect.x() - 4 * thickness;
+        LayoutUnit xEnd = menclose->m_contentRect.maxX() + 4 * thickness;
         drawLine(info, xStart, y, xEnd, y);
     }
 
     // In the MathML in HTML5 implementation note, the "bottom" notation is described as follows:
     // - middle of the bottom horizontal bar is at Vertical Gap + Rule Thickness / 2 = 7\xi_8/2
     // - left and right spaces have size 4\xi_8
-    if (menclose.hasNotation(MathMLMencloseElement::Bottom)) {
-        LayoutUnit y = menclose.m_contentRect.maxY() + 7 * thickness / 2;
-        LayoutUnit xStart = menclose.m_contentRect.x() - 4 * thickness;
-        LayoutUnit xEnd = menclose.m_contentRect.maxX() + 4 * thickness;
+    if (menclose->hasNotation(MathMLMencloseElement::Bottom)) {
+        LayoutUnit y = menclose->m_contentRect.maxY() + 7 * thickness / 2;
+        LayoutUnit xStart = menclose->m_contentRect.x() - 4 * thickness;
+        LayoutUnit xEnd = menclose->m_contentRect.maxX() + 4 * thickness;
         drawLine(info, xStart, y, xEnd, y);
     }
 
     // In the MathML in HTML5 implementation note, the "vertical" notation is vertically centered.
-    if (menclose.hasNotation(MathMLMencloseElement::HorizontalStrike)) {
-        LayoutUnit y = menclose.m_contentRect.y() + (menclose.m_contentRect.height() - thickness) / 2;
-        LayoutUnit xStart = menclose.m_contentRect.x();
-        LayoutUnit xEnd = menclose.m_contentRect.maxX();
+    if (menclose->hasNotation(MathMLMencloseElement::HorizontalStrike)) {
+        LayoutUnit y = menclose->m_contentRect.y() + (menclose->m_contentRect.height() - thickness) / 2;
+        LayoutUnit xStart = menclose->m_contentRect.x();
+        LayoutUnit xEnd = menclose->m_contentRect.maxX();
         drawLine(info, xStart, y, xEnd, y);
     }
 
     // In the MathML in HTML5 implementation note, the "updiagonalstrike" goes from the bottom left corner
     // to the top right corner.
-    if (menclose.hasNotation(MathMLMencloseElement::UpDiagonalStrike))
-        drawLine(info, menclose.m_contentRect.x(), menclose.m_contentRect.maxY(), menclose.m_contentRect.maxX(), menclose.m_contentRect.y());
+    if (menclose->hasNotation(MathMLMencloseElement::UpDiagonalStrike))
+        drawLine(info, menclose->m_contentRect.x(), menclose->m_contentRect.maxY(), menclose->m_contentRect.maxX(), menclose->m_contentRect.y());
 
     // In the MathML in HTML5 implementation note, the "downdiagonalstrike" goes from the top left corner
     // to the bottom right corner.
-    if (menclose.hasNotation(MathMLMencloseElement::DownDiagonalStrike))
-        drawLine(info, menclose.m_contentRect.x(), menclose.m_contentRect.y(), menclose.m_contentRect.maxX(), menclose.m_contentRect.maxY());
+    if (menclose->hasNotation(MathMLMencloseElement::DownDiagonalStrike))
+        drawLine(info, menclose->m_contentRect.x(), menclose->m_contentRect.y(), menclose->m_contentRect.maxX(), menclose->m_contentRect.maxY());
 
     // In the MathML in HTML5 implementation note, the "roundedbox" has radii size 3\xi_8 and is obtained
     // by inflating the content box by 3\xi_8 + \xi_8/2 = 7\xi_8/2
-    if (menclose.hasNotation(MathMLMencloseElement::RoundedBox)) {
+    if (menclose->hasNotation(MathMLMencloseElement::RoundedBox)) {
         LayoutSize radiiSize(3 * thickness, 3 * thickness);
         LayoutRoundedRect::Radii radii(radiiSize, radiiSize, radiiSize, radiiSize);
-        LayoutRoundedRect roundedRect(menclose.m_contentRect, radii);
+        LayoutRoundedRect roundedRect(menclose->m_contentRect, radii);
         roundedRect.inflate(7 * thickness / 2);
         Path path;
         path.addRoundedRect(roundedRect);
@@ -200,11 +202,11 @@ void MathMLPainter::paintMenclose(const DisplayIterator::Box& box, const RenderM
     //   "bottom" and positioned at horizontal offset "left".
     // - In order to force the curvature of the left part, we use a middle point that is vertically
     //   centered and shifted towards the right by RenderMathMLMenclose::longDivLeftSpace * \xi_8
-    if (menclose.hasNotation(MathMLMencloseElement::LongDiv)) {
-        LayoutUnit top = menclose.m_contentRect.y() - 7 * thickness / 2;
-        LayoutUnit bottom = menclose.m_contentRect.maxY() + 7 * thickness / 2;
-        LayoutUnit left = menclose.m_contentRect.x() - RenderMathMLMenclose::longDivLeftSpace * thickness + thickness / 2;
-        LayoutUnit right = menclose.m_contentRect.maxX() + 4 * thickness;
+    if (menclose->hasNotation(MathMLMencloseElement::LongDiv)) {
+        LayoutUnit top = menclose->m_contentRect.y() - 7 * thickness / 2;
+        LayoutUnit bottom = menclose->m_contentRect.maxY() + 7 * thickness / 2;
+        LayoutUnit left = menclose->m_contentRect.x() - RenderMathMLMenclose::longDivLeftSpace * thickness + thickness / 2;
+        LayoutUnit right = menclose->m_contentRect.maxX() + 4 * thickness;
         LayoutUnit midX = left + RenderMathMLMenclose::longDivLeftSpace * thickness;
         LayoutUnit midY = (top + bottom) / 2;
         Path path;
@@ -218,92 +220,95 @@ void MathMLPainter::paintMenclose(const DisplayIterator::Box& box, const RenderM
     // - The center and axes are the same as the content bounding box.
     // - The width of the bounding box is \xi_8/2 + contentWidth * \sqrt{2} + \xi_8/2
     // - The height is \xi_8/2 + contentHeight * \sqrt{2} + \xi_8/2
-    if (menclose.hasNotation(MathMLMencloseElement::Circle)) {
+    if (menclose->hasNotation(MathMLMencloseElement::Circle)) {
         LayoutRect ellipseRect;
-        ellipseRect.setWidth(menclose.m_contentRect.width() * std::numbers::sqrt2_v<float> + thickness);
-        ellipseRect.setHeight(menclose.m_contentRect.height() * std::numbers::sqrt2_v<float> + thickness);
-        ellipseRect.setX(menclose.m_contentRect.x() - (ellipseRect.width() - menclose.m_contentRect.width()) / 2);
-        ellipseRect.setY(menclose.m_contentRect.y() - (ellipseRect.height() - menclose.m_contentRect.height()) / 2);
+        ellipseRect.setWidth(menclose->m_contentRect.width() * std::numbers::sqrt2_v<float> + thickness);
+        ellipseRect.setHeight(menclose->m_contentRect.height() * std::numbers::sqrt2_v<float> + thickness);
+        ellipseRect.setX(menclose->m_contentRect.x() - (ellipseRect.width() - menclose->m_contentRect.width()) / 2);
+        ellipseRect.setY(menclose->m_contentRect.y() - (ellipseRect.height() - menclose->m_contentRect.height()) / 2);
         Path path;
         path.addEllipseInRect(ellipseRect);
         paintInfo.context().strokePath(path);
     }
 }
 
-void MathMLPainter::paintOperator(const DisplayIterator::Box& box, const RenderMathMLOperator& mathOperator, PaintInfo& info, const LayoutPoint& origin)
+void MathMLPainter::paintOperator(const DisplayIterator::Box& box, PaintInfo& info, const LayoutPoint& origin)
 {
-    paintToken(box, mathOperator, info, origin);
-    if (!mathOperator.useMathOperator())
+    CheckedRef mathOperator = downcast<RenderMathMLOperator>(box.renderer());
+    paintToken(box, info, origin);
+    if (!mathOperator->useMathOperator())
         return;
 
     auto operatorTopLeft = origin;
-    operatorTopLeft.move((mathOperator.writingMode().isBidiLTR() ? mathOperator.leadingSpace() : mathOperator.trailingSpace()) + mathOperator.borderLeft() + mathOperator.paddingLeft(), mathOperator.borderAndPaddingBefore());
+    operatorTopLeft.move((mathOperator->writingMode().isBidiLTR() ? mathOperator->leadingSpace() : mathOperator->trailingSpace()) + mathOperator->borderLeft() + mathOperator->paddingLeft(), mathOperator->borderAndPaddingBefore());
 
-    mathOperator.m_mathOperator.paint(mathOperator.usedStyle(), info, operatorTopLeft, mathOperator.documentState().deviceScaleFactor);
+    mathOperator->m_mathOperator.paint(mathOperator->usedStyle(), info, operatorTopLeft, mathOperator->documentState().deviceScaleFactor);
 }
 
-void MathMLPainter::paintRoot(const DisplayIterator::Box& box, const RenderMathMLRoot& root, PaintInfo& info, const LayoutPoint& origin)
+void MathMLPainter::paintRoot(const DisplayIterator::Box& box, PaintInfo& info, const LayoutPoint& origin)
 {
-    BlockPainter::paintAtOrigin(box, info, origin);
+    CheckedRef root = downcast<RenderMathMLRoot>(box.renderer());
+    BlockPainter::paintAtOrigin(downcast<DisplayIterator::BlockBox>(box), info, origin);
 
-    if (info.context().paintingDisabled() || info.phase != PaintPhase::Foreground || root.usedStyle().visibility() != UsedVisibility::Visible || !root.isValid())
+    if (info.context().paintingDisabled() || info.phase != PaintPhase::Foreground || root->usedStyle().visibility() != UsedVisibility::Visible || !root->isValid())
         return;
 
     // We draw the radical operator.
     LayoutPoint radicalOperatorTopLeft = origin;
-    LayoutUnit horizontalOffset = root.borderAndPaddingStart();
-    if (root.rootType() == RootType::RootWithIndex) {
-        CheckedRef index = root.getIndex();
+    LayoutUnit horizontalOffset = root->borderAndPaddingStart();
+    if (root->rootType() == RootType::RootWithIndex) {
+        CheckedRef index = root->getIndex();
         LayoutUnit indexWidth = index->logicalWidth() + index->marginLogicalWidth();
-        auto horizontal = root.horizontalParameters(indexWidth);
+        auto horizontal = root->horizontalParameters(indexWidth);
         horizontalOffset += horizontal.kernBeforeDegree + indexWidth + horizontal.kernAfterDegree;
     }
-    radicalOperatorTopLeft.move(root.mirrorIfNeeded(horizontalOffset, root.m_radicalOperator.width()), root.m_radicalOperatorTop + root.borderAndPaddingBefore());
-    root.m_radicalOperator.paint(root.usedStyle(), info, radicalOperatorTopLeft, root.documentState().deviceScaleFactor);
+    radicalOperatorTopLeft.move(root->mirrorIfNeeded(horizontalOffset, root->m_radicalOperator.width()), root->m_radicalOperatorTop + root->borderAndPaddingBefore());
+    root->m_radicalOperator.paint(root->usedStyle(), info, radicalOperatorTopLeft, root->documentState().deviceScaleFactor);
 
     // We draw the radical line.
-    LayoutUnit ruleThickness = root.verticalParameters().ruleThickness;
+    LayoutUnit ruleThickness = root->verticalParameters().ruleThickness;
     if (!ruleThickness)
         return;
     GraphicsContextStateSaver stateSaver(info.context());
 
     info.context().setStrokeThickness(ruleThickness);
     info.context().setStrokeStyle(StrokeStyle::SolidStroke);
-    info.context().setStrokeColor(protect(root.style())->visitedDependentColorApplyingColorFilter());
-    LayoutPoint ruleOffsetFrom = origin + LayoutPoint(0_lu, root.m_radicalOperatorTop + root.borderAndPaddingBefore() + ruleThickness / 2);
+    info.context().setStrokeColor(protect(root->style())->visitedDependentColorApplyingColorFilter());
+    LayoutPoint ruleOffsetFrom = origin + LayoutPoint(0_lu, root->m_radicalOperatorTop + root->borderAndPaddingBefore() + ruleThickness / 2);
     LayoutPoint ruleOffsetTo = ruleOffsetFrom;
-    horizontalOffset += root.m_radicalOperator.width();
-    ruleOffsetFrom.move(root.mirrorIfNeeded(horizontalOffset), 0_lu);
-    horizontalOffset += root.m_baseWidth;
-    ruleOffsetTo.move(root.mirrorIfNeeded(horizontalOffset), 0_lu);
+    horizontalOffset += root->m_radicalOperator.width();
+    ruleOffsetFrom.move(root->mirrorIfNeeded(horizontalOffset), 0_lu);
+    horizontalOffset += root->m_baseWidth;
+    ruleOffsetTo.move(root->mirrorIfNeeded(horizontalOffset), 0_lu);
     info.context().drawLine(ruleOffsetFrom, ruleOffsetTo);
 }
 
-void MathMLPainter::paintToken(const DisplayIterator::Box& box, const RenderMathMLToken& token, PaintInfo& info, const LayoutPoint& origin)
+void MathMLPainter::paintToken(const DisplayIterator::Box& box, PaintInfo& info, const LayoutPoint& origin)
 {
-    BlockPainter::paintAtOrigin(box, info, origin);
+    CheckedRef token = downcast<RenderMathMLToken>(box.renderer());
+    BlockPainter::paintAtOrigin(downcast<DisplayIterator::BlockBox>(box), info, origin);
 
     // FIXME: Instead of using DrawGlyph, we may consider using the more general TextPainter so that we can apply mathvariant to strings with an arbitrary number of characters and preserve advanced CSS effects (text-shadow, etc).
-    if (info.context().paintingDisabled() || info.phase != PaintPhase::Foreground || token.usedStyle().visibility() != UsedVisibility::Visible || !token.m_mathVariantCodePoint)
+    if (info.context().paintingDisabled() || info.phase != PaintPhase::Foreground || token->usedStyle().visibility() != UsedVisibility::Visible || !token->m_mathVariantCodePoint)
         return;
 
-    auto mathVariantGlyph = token.style().fontCascade().glyphDataForCharacter(token.m_mathVariantCodePoint.value(), token.m_mathVariantIsMirrored);
+    auto mathVariantGlyph = token->style().fontCascade().glyphDataForCharacter(token->m_mathVariantCodePoint.value(), token->m_mathVariantIsMirrored);
     if (!mathVariantGlyph.font)
         return;
 
     GraphicsContextStateSaver stateSaver(info.context());
-    info.context().setFillColor(protect(token.style())->visitedDependentTextFillColorApplyingColorFilter());
+    info.context().setFillColor(protect(token->style())->visitedDependentTextFillColorApplyingColorFilter());
 
     auto glyphAscent = -protect(mathVariantGlyph.font)->boundsForGlyph(mathVariantGlyph.glyph).y();
     // FIXME: If we're just drawing a single glyph, why do we need to compute an advance?
     auto advance = makeGlyphBufferAdvance(protect(mathVariantGlyph.font)->widthForGlyph(mathVariantGlyph.glyph));
-    auto location = origin + LayoutPoint { token.borderLeft() + token.paddingLeft(), glyphAscent + token.borderAndPaddingBefore() };
-    if (token.style().writingMode().isHorizontal())
-        location.setY(roundToDevicePixel(LayoutUnit { location.y() }, token.documentState().deviceScaleFactor));
+    auto location = origin + LayoutPoint { token->borderLeft() + token->paddingLeft(), glyphAscent + token->borderAndPaddingBefore() };
+    if (token->style().writingMode().isHorizontal())
+        location.setY(roundToDevicePixel(LayoutUnit { location.y() }, token->documentState().deviceScaleFactor));
     else
-        location.setX(roundToDevicePixel(LayoutUnit { location.x() }, token.documentState().deviceScaleFactor));
+        location.setX(roundToDevicePixel(LayoutUnit { location.x() }, token->documentState().deviceScaleFactor));
 
-    info.context().drawGlyphs(protect(*mathVariantGlyph.font), singleElementSpan(mathVariantGlyph.glyph), singleElementSpan(advance), location, token.style().fontCascade().fontDescription().usedFontSmoothing());
+    info.context().drawGlyphs(protect(*mathVariantGlyph.font), singleElementSpan(mathVariantGlyph.glyph), singleElementSpan(advance), location, token->style().fontCascade().fontDescription().usedFontSmoothing());
 }
 
 } // namespace Paint

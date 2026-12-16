@@ -26,6 +26,7 @@
 #include "LegacyRenderSVGRoot.h"
 
 #include "BoxHitTester.h"
+#include "DisplayIteratorBox.h"
 #include "GraphicsContext.h"
 #include "HitTestResult.h"
 #include "LayoutRepainter.h"
@@ -583,7 +584,7 @@ bool LegacyRenderSVGRoot::nodeAtPoint(const HitTestRequest& request, HitTestResu
         // to be able to detect hits on the background of a <div> element. If we'd return true here in the 'Foreground' phase, we are not able
         // to detect these hits anymore.
         LayoutRect boundsRect(accumulatedOffset + location(), borderBoxSize());
-        if (locationInContainer.intersects(boundsRect) && Paint::BoxHitTester::hitTestBorderContour(*this, locationInContainer, boundsRect.location())) {
+        if (locationInContainer.intersects(boundsRect) && Paint::BoxHitTester::hitTestBorderContour(*DisplayIterator::rootBoxFor(*this), locationInContainer, boundsRect.location())) {
             updateHitTestResult(result, pointInBorderBox);
             if (result.addNodeToListBasedTestResult(protect(nodeForHitTest()).get(), request, locationInContainer, boundsRect) == HitTestProgress::Stop)
                 return true;

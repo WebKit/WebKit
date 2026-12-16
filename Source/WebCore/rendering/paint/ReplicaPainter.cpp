@@ -36,18 +36,19 @@
 namespace WebCore {
 namespace Paint {
 
-void ReplicaPainter::paint(const DisplayIterator::Box& box, const RenderReplica& replica, PaintInfo& paintInfo, const LayoutPoint& origin)
+void ReplicaPainter::paint(const DisplayIterator::Box& box, PaintInfo& paintInfo, const LayoutPoint& origin)
 {
+    CheckedRef replica = downcast<RenderReplica>(box.renderer());
     if (paintInfo.phase != PaintPhase::Foreground && paintInfo.phase != PaintPhase::Mask)
         return;
 
     if (paintInfo.phase == PaintPhase::Foreground) {
         // Turn around and paint the parent layer. Use temporary clipRects, so that the layer doesn't end up caching clip rects
         // computing using the wrong rootLayer
-        CheckedPtr rootPaintingLayer = replica.layer()->transform() ? replica.layer()->parent() : replica.layer()->enclosingTransformedAncestor();
+        CheckedPtr rootPaintingLayer = replica->layer()->transform() ? replica->layer()->parent() : replica->layer()->enclosingTransformedAncestor();
         RenderLayer::LayerPaintingInfo paintingInfo(rootPaintingLayer.get(), paintInfo.rect, PaintBehavior::Normal, LayoutSize(), 0);
         OptionSet<RenderLayer::PaintLayerFlag> flags { RenderLayer::PaintLayerFlag::HaveTransparency, RenderLayer::PaintLayerFlag::AppliedTransform, RenderLayer::PaintLayerFlag::TemporaryClipRects, RenderLayer::PaintLayerFlag::PaintingReflection };
-        protect(replica.layer()->parent())->paintLayer(paintInfo.context(), paintingInfo, flags);
+        protect(replica->layer()->parent())->paintLayer(paintInfo.context(), paintingInfo, flags);
     } else if (paintInfo.phase == PaintPhase::Mask)
         MaskPainter { box, paintInfo, origin }.paintMask();
 }

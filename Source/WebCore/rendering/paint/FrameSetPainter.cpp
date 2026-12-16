@@ -42,18 +42,19 @@ static constexpr auto borderStartEdgeColor = SRGBA<uint8_t> { 170, 170, 170 };
 static constexpr auto borderEndEdgeColor = Color::black;
 static constexpr auto borderFillColor = SRGBA<uint8_t> { 208, 208, 208 };
 
-void FrameSetPainter::paint(const DisplayIterator::Box& box, const RenderFrameSet& frameSet, PaintInfo& paintInfo, const LayoutPoint& origin)
+void FrameSetPainter::paint(const DisplayIterator::Box& box, PaintInfo& paintInfo, const LayoutPoint& origin)
 {
+    CheckedRef frameSet = downcast<RenderFrameSet>(box.renderer());
     if (paintInfo.phase != PaintPhase::Foreground)
         return;
 
-    CheckedPtr child = frameSet.firstChild();
+    CheckedPtr child = frameSet->firstChild();
     if (!child)
         return;
 
-    size_t rows = frameSet.m_rows.m_sizes.size();
-    size_t cols = frameSet.m_cols.m_sizes.size();
-    LayoutUnit borderThickness = frameSet.frameSetElement().border();
+    size_t rows = frameSet->m_rows.m_sizes.size();
+    size_t cols = frameSet->m_cols.m_sizes.size();
+    LayoutUnit borderThickness = frameSet->frameSetElement().border();
     auto size = box.borderBoxSize();
 
     LayoutUnit yPos;
@@ -62,8 +63,8 @@ void FrameSetPainter::paint(const DisplayIterator::Box& box, const RenderFrameSe
         for (size_t c = 0; c < cols; c++) {
             auto childBox = DisplayIterator::boxFor(downcast<RenderBox>(*child));
             Paint::paint(*childBox, paintInfo, origin + childBox->offsetInParent());
-            xPos += frameSet.m_cols.m_sizes[c];
-            if (borderThickness && frameSet.m_cols.m_allowBorder[c + 1]) {
+            xPos += frameSet->m_cols.m_sizes[c];
+            if (borderThickness && frameSet->m_cols.m_allowBorder[c + 1]) {
                 paintColumnBorder(frameSet, size, paintInfo, snappedIntRect(LayoutRect(origin.x() + xPos, origin.y() + yPos, borderThickness, size.height())));
                 xPos += borderThickness;
             }
@@ -71,8 +72,8 @@ void FrameSetPainter::paint(const DisplayIterator::Box& box, const RenderFrameSe
             if (!child)
                 return;
         }
-        yPos += frameSet.m_rows.m_sizes[r];
-        if (borderThickness && frameSet.m_rows.m_allowBorder[r + 1]) {
+        yPos += frameSet->m_rows.m_sizes[r];
+        if (borderThickness && frameSet->m_rows.m_allowBorder[r + 1]) {
             paintRowBorder(frameSet, size, paintInfo, snappedIntRect(LayoutRect(origin.x(), origin.y() + yPos, size.width(), borderThickness)));
             yPos += borderThickness;
         }

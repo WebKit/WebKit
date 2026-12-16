@@ -75,14 +75,14 @@ public:
 
     static bool canIterate(const RenderBlock&);
 
-    PaintOrderIterator(const DisplayIterator::Box& root, const LayoutPoint& origin, Direction = Direction::Forward, FloatOrder = FloatOrder::TreeOrder);
+    PaintOrderIterator(const DisplayIterator::BlockBox& root, const LayoutPoint& origin, Direction = Direction::Forward, FloatOrder = FloatOrder::TreeOrder);
 
     bool atEnd() const { return m_parentStack.isEmpty(); }
     Event event() const { return parent().event; }
 
     // The current block and its paint offset (including its location).
     const RenderBlock& block() const { return parent().block; }
-    const DisplayIterator::Box& blockBox() const LIFETIME_BOUND { return parent().box; }
+    const DisplayIterator::BlockBox& blockBox() const LIFETIME_BOUND { return downcast<DisplayIterator::BlockBox>(parent().box); }
     LayoutPoint paintOffset() const { return parent().paintOffset; }
     LayoutPoint scrolledOffset() const;
     // The block whose contents the current block is part of, or null for the root.

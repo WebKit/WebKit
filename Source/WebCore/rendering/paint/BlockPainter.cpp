@@ -115,13 +115,14 @@ void BlockPainter::adjustPaintInfoForBlockChildren(const RenderBlock& block, Pai
         paintInfo.paintBehavior.add(PaintBehavior::EventRegionIncludeBackground);
 }
 
-bool BlockPainter::isVisualContentClippedOut(const DisplayIterator::Box& box, const RenderBlock& block, const PaintInfo& paintInfo, const LayoutPoint& adjustedPaintOffset)
+bool BlockPainter::isVisualContentClippedOut(const DisplayIterator::BlockBox& box, const PaintInfo& paintInfo, const LayoutPoint& adjustedPaintOffset)
 {
+    CheckedRef block = box.renderer();
     // FIXME: Could eliminate the isDocumentElementRenderer() check if we fix background painting so that the RenderView paints the root's background.
-    if (block.isDocumentElementRenderer())
+    if (block->isDocumentElementRenderer())
         return false;
 
-    if (paintInfo.paintBehavior.contains(PaintBehavior::CompositedOverflowScrollContent) && block.hasLayer() && block.layer()->usesCompositedScrolling())
+    if (paintInfo.paintBehavior.contains(PaintBehavior::CompositedOverflowScrollContent) && block->hasLayer() && block->layer()->usesCompositedScrolling())
         return false;
 
     auto overflowRect = box.visualOverflowRect();
@@ -143,9 +144,9 @@ void BlockPainter::paintOverflowControls(const RenderBlock& block, const PaintIn
     }
 }
 
-BlockPainter::BlockPainter(const DisplayIterator::Box& root, PaintInfo& paintInfo, const LayoutPoint& origin)
+BlockPainter::BlockPainter(const DisplayIterator::BlockBox& root, PaintInfo& paintInfo, const LayoutPoint& origin)
     : m_rootBox(root)
-    , m_root(downcast<RenderBlock>(root.renderer()))
+    , m_root(root.renderer())
     , m_paintInfo(paintInfo)
     , m_origin(origin)
 {
@@ -267,7 +268,7 @@ void BlockPainter::paintSubtree()
                 pushParent(nullptr);
             } else
                 pushParent(enclosingBlock.get());
-            if (isVisualContentClippedOut(iterator.blockBox(), block, paintInfo, paintOffset)) {
+            if (isVisualContentClippedOut(iterator.blockBox(), paintInfo, paintOffset)) {
                 popParent();
                 // Every walk would be clipped out the same way.
                 if (iterator.isStackingContainer())
@@ -275,14 +276,14 @@ void BlockPainter::paintSubtree()
                 iterator.skipBlock();
                 continue;
             }
-            if (hasContentsClip(block, paintInfo.phase)) {
+            if (hasContentsClip(iterator.blockBox(), paintInfo.phase)) {
                 auto phases = contentsClipPhases(paintInfo.phase);
                 if (phases.unclippedBefore) {
                     paintInfo.phase = *phases.unclippedBefore;
-                    paintContentsAndDecorations(iterator.blockBox(), block, paintInfo, paintOffset);
+                    paintContentsAndDecorations(iterator.blockBox(), paintInfo, paintOffset);
                 }
                 paintInfo.phase = phases.clipped;
-                pushContentsClip(block, paintInfo, paintOffset);
+                pushContentsClip(iterator.blockBox(), paintInfo, paintOffset);
                 parent().pushedClip = true;
             }
             continue;
@@ -295,7 +296,7 @@ void BlockPainter::paintSubtree()
             ASSERT_NOT_REACHED();
             break;
         case Event::BeforeContents:
-            switch (paintBeforeContents(iterator.blockBox(), block, paintInfo, paintOffset)) {
+            switch (paintBeforeContents(iterator.blockBox(), paintInfo, paintOffset)) {
             case ContentsAction::Paint:
                 break;
             case ContentsAction::Skip:
@@ -317,14 +318,14 @@ void BlockPainter::paintSubtree()
             break;
         }
         case Event::AfterContents:
-            paintAfterContents(iterator.blockBox(), block, paintInfo, paintOffset);
+            paintAfterContents(iterator.blockBox(), paintInfo, paintOffset);
             break;
         case Event::LeaveBlock:
             if (parent().pushedClip) {
-                popContentsClip(block, paintInfo);
+                popContentsClip(iterator.blockBox(), paintInfo);
                 if (auto unclippedAfter = contentsClipPhases(parent().phase).unclippedAfter) {
                     paintInfo.phase = *unclippedAfter;
-                    paintContentsAndDecorations(iterator.blockBox(), block, paintInfo, paintOffset);
+                    paintContentsAndDecorations(iterator.blockBox(), paintInfo, paintOffset);
                 }
                 paintInfo.phase = parent().phase;
             }
@@ -353,12 +354,12 @@ void BlockPainter::paint(const RenderBlock& block, PaintInfo& paintInfo, const L
     paintAtOrigin(*DisplayIterator::rootBoxFor(block), paintInfo, paintOffset + toLayoutSize(block.location()));
 }
 
-void BlockPainter::paintAtOrigin(const DisplayIterator::Box& box, PaintInfo& paintInfo, const LayoutPoint& origin)
+void BlockPainter::paintAtOrigin(const DisplayIterator::BlockBox& box, PaintInfo& paintInfo, const LayoutPoint& origin)
 {
-    CheckedRef block = downcast<RenderBlock>(box.renderer());
+    CheckedRef block = box.renderer();
     if (CheckedPtr view = dynamicDowncast<RenderView>(block)) {
         ASSERT(view->location().isZero());
-        paintView(box, *view, paintInfo, origin);
+        paintView(box, paintInfo, origin);
         return;
     }
 
@@ -370,32 +371,33 @@ void BlockPainter::paintAtOrigin(const DisplayIterator::Box& box, PaintInfo& pai
         return;
     }
 
-    if (isVisualContentClippedOut(box, block, paintInfo, origin))
+    if (isVisualContentClippedOut(box, paintInfo, origin))
         return;
 
-    paintWithContentsClip(block, paintInfo, origin, [&](PaintInfo& paintInfo) {
-        paintContentsAndDecorations(box, block, paintInfo, origin);
+    paintWithContentsClip(box, paintInfo, origin, [&](PaintInfo& paintInfo) {
+        paintContentsAndDecorations(box, paintInfo, origin);
     });
 
     paintOverflowControls(block, paintInfo, paintInfo.phase, origin);
 }
 
-void BlockPainter::paintView(const DisplayIterator::Box& box, const RenderView& view, PaintInfo& paintInfo, const LayoutPoint& paintOffset)
+void BlockPainter::paintView(const DisplayIterator::BlockBox& box, PaintInfo& paintInfo, const LayoutPoint& paintOffset)
 {
+    CheckedRef view = downcast<RenderView>(box.renderer());
     // If we ever require layout but receive a paint anyway, something has gone horribly wrong.
-    ASSERT(!view.needsLayout());
+    ASSERT(!view->needsLayout());
     // RenderViews should never be called to paint with an offset not on device pixels. Where the page scale joins
     // the layer rather than the layout, the backing store grid is the device scale times the page scale, so
     // snapping an integral position to it can land a fraction of a CSS pixel.
     ASSERT(LayoutPoint(IntPoint(paintOffset.x(), paintOffset.y())) == paintOffset
-        || (view.documentState().pixelSnappingScaleFactor != view.documentState().deviceScaleFactor && paintOffset.x().abs() < 1 && paintOffset.y().abs() < 1));
+        || (view->documentState().pixelSnappingScaleFactor != view->documentState().deviceScaleFactor && paintOffset.x().abs() < 1 && paintOffset.y().abs() < 1));
 
     // This avoids painting garbage between columns if there is a column gap.
-    Ref frameView = view.frameView();
+    Ref frameView = view->frameView();
     if (frameView->pagination().mode != Pagination::Mode::Unpaginated && paintInfo.shouldPaintWithinRoot(view))
         paintInfo.context().fillRect(paintInfo.rect, frameView->baseBackgroundColor());
 
-    paintContentsAndDecorations(box, view, paintInfo, paintOffset);
+    paintContentsAndDecorations(box, paintInfo, paintOffset);
 }
 
 PaintInfo BlockPainter::paintInfoForBlockChildren(const RenderBlock& block, const PaintInfo& paintInfo)
@@ -539,17 +541,18 @@ static void paintDebugBoxShadowIfApplicable(const RenderBlock& block, GraphicsCo
     context.fillRect(shadowRect, Color::black);
 }
 
-void BlockPainter::paintContentsAndDecorations(const DisplayIterator::Box& box, const RenderBlock& block, PaintInfo& paintInfo, const LayoutPoint& paintOffset)
+void BlockPainter::paintContentsAndDecorations(const DisplayIterator::BlockBox& box, PaintInfo& paintInfo, const LayoutPoint& paintOffset)
 {
+    CheckedRef block = box.renderer();
     bool paintsFormControlParts = FormControlPainter::paintsPartsAroundBlock(block);
     if (paintsFormControlParts && !FormControlPainter::paintBeforeBlock(block, paintInfo, paintOffset))
         return;
 
-    auto action = paintBeforeContents(box, block, paintInfo, paintOffset);
+    auto action = paintBeforeContents(box, paintInfo, paintOffset);
     if (action != ContentsAction::Stop) {
         if (action == ContentsAction::Paint)
             paintContents(block, paintInfo, scrolledPaintOffset(block, paintOffset));
-        paintAfterContents(box, block, paintInfo, paintOffset);
+        paintAfterContents(box, paintInfo, paintOffset);
     }
 
     if (paintsFormControlParts)
@@ -575,16 +578,17 @@ static void paintOutsideListMarker(const RenderBlock& block, PaintInfo& paintInf
     Paint::paintAsStackingContainer(*markerBox, paintInfo, paintOffset + markerBox->offsetInParent());
 }
 
-BlockPainter::ContentsAction BlockPainter::paintBeforeContents(const DisplayIterator::Box& box, const RenderBlock& block, PaintInfo& paintInfo, const LayoutPoint& paintOffset)
+BlockPainter::ContentsAction BlockPainter::paintBeforeContents(const DisplayIterator::BlockBox& box, PaintInfo& paintInfo, const LayoutPoint& paintOffset)
 {
+    CheckedRef block = box.renderer();
     paintOutsideListMarker(block, paintInfo, paintOffset);
 
     PaintPhase paintPhase = paintInfo.phase;
     auto shouldPaintContent = !isSkippedContentRoot(block);
 
     // 1. paint background, borders etc
-    if ((paintPhase == PaintPhase::BlockBackground || paintPhase == PaintPhase::ChildBlockBackground) && block.usedStyle().visibility() == UsedVisibility::Visible) {
-        if (block.hasVisibleBoxDecorations())
+    if ((paintPhase == PaintPhase::BlockBackground || paintPhase == PaintPhase::ChildBlockBackground) && block->usedStyle().visibility() == UsedVisibility::Visible) {
+        if (block->hasVisibleBoxDecorations())
             BoxDecorationPainter { box, paintInfo, paintOffset }.paintBoxDecorations();
         paintDebugBoxShadowIfApplicable(block, paintInfo.context(), { paintOffset, box.borderBoxSize() });
     }
@@ -593,12 +597,12 @@ BlockPainter::ContentsAction BlockPainter::paintBeforeContents(const DisplayIter
     if (shouldPaintContent && (paintPhase == PaintPhase::BlockBackground || paintPhase == PaintPhase::ChildBlockBackground || paintPhase == PaintPhase::Selection))
         paintExcludedChildrenInBorder(block, paintInfo, paintOffset);
 
-    if (paintPhase == PaintPhase::Mask && block.usedStyle().visibility() == UsedVisibility::Visible) {
+    if (paintPhase == PaintPhase::Mask && block->usedStyle().visibility() == UsedVisibility::Visible) {
         MaskPainter { box, paintInfo, paintOffset }.paintMask();
         return ContentsAction::Stop;
     }
 
-    if (paintPhase == PaintPhase::ClippingMask && block.usedStyle().visibility() == UsedVisibility::Visible) {
+    if (paintPhase == PaintPhase::ClippingMask && block->usedStyle().visibility() == UsedVisibility::Visible) {
         MaskPainter { box, paintInfo, paintOffset }.paintClippingMask();
         return ContentsAction::Stop;
     }
@@ -618,21 +622,21 @@ BlockPainter::ContentsAction BlockPainter::paintBeforeContents(const DisplayIter
     if (paintPhase == PaintPhase::EventRegion) {
         auto borderRect = LayoutRect(paintOffset, box.borderBoxSize());
 
-        Ref document = block.document();
+        Ref document = block->document();
         CheckedPtr eventRegionContext = paintInfo.eventRegionContext();
-        if (paintInfo.paintBehavior.contains(PaintBehavior::EventRegionIncludeBackground) && block.visibleToHitTesting()) {
-            auto borderShape = BorderShapePainter::shapeForBorderRect(block.usedStyle(), borderRect);
-            LOG_WITH_STREAM(EventRegions, stream << "RenderBlock " << block << " uniting region " << borderShape.deprecatedRoundedRect() << " event listener types " << block.style().eventListenerRegionTypes());
-            bool overrideUserModifyIsEditable = block.isRenderTextControl() && protect(downcast<RenderTextControl>(block).textFormControlElement())->isInnerTextElementEditable();
-            eventRegionContext->unite(borderShape.deprecatedPixelSnappedRoundedRect(block.documentState().deviceScaleFactor), block, protect(block.style()), overrideUserModifyIsEditable);
+        if (paintInfo.paintBehavior.contains(PaintBehavior::EventRegionIncludeBackground) && block->visibleToHitTesting()) {
+            auto borderShape = BorderShapePainter::shapeForBorderRect(block->usedStyle(), borderRect);
+            LOG_WITH_STREAM(EventRegions, stream << "RenderBlock " << block << " uniting region " << borderShape.deprecatedRoundedRect() << " event listener types " << block->style().eventListenerRegionTypes());
+            bool overrideUserModifyIsEditable = block->isRenderTextControl() && protect(downcast<RenderTextControl>(block).textFormControlElement())->isInnerTextElementEditable();
+            eventRegionContext->unite(borderShape.deprecatedPixelSnappedRoundedRect(block->documentState().deviceScaleFactor), block, protect(block->style()), overrideUserModifyIsEditable);
         }
 
         if (!paintInfo.paintBehavior.contains(PaintBehavior::EventRegionIncludeForeground))
             return ContentsAction::Stop;
 
-        bool needsTraverseDescendants = block.hasVisualOverflow() || block.containsFloats() || !eventRegionContext->contains(enclosingIntRect(borderRect)) || block.view().needsEventRegionUpdateForNonCompositedFrame();
-        LOG_WITH_STREAM(EventRegions, stream << "RenderBlock " << block << " needsTraverseDescendants for event region: hasVisualOverflow: " << block.hasVisualOverflow() << " containsFloats: "
-            << block.containsFloats() <<  " border box is outside current region: " << !eventRegionContext->contains(enclosingIntRect(borderRect)) << " needsEventRegionUpdateForNonCompositedFrame:" << block.view().needsEventRegionUpdateForNonCompositedFrame());
+        bool needsTraverseDescendants = block->hasVisualOverflow() || block->containsFloats() || !eventRegionContext->contains(enclosingIntRect(borderRect)) || block->view().needsEventRegionUpdateForNonCompositedFrame();
+        LOG_WITH_STREAM(EventRegions, stream << "RenderBlock " << block << " needsTraverseDescendants for event region: hasVisualOverflow: " << block->hasVisualOverflow() << " containsFloats: "
+            << block->containsFloats() <<  " border box is outside current region: " << !eventRegionContext->contains(enclosingIntRect(borderRect)) << " needsEventRegionUpdateForNonCompositedFrame:" << block->view().needsEventRegionUpdateForNonCompositedFrame());
 #if ENABLE(TOUCH_ACTION_REGIONS)
         needsTraverseDescendants |= document->mayHaveElementsWithNonAutoTouchAction();
         LOG_WITH_STREAM(EventRegions, stream << "  may have touch-action elements: " << document->mayHaveElementsWithNonAutoTouchAction());
@@ -646,18 +650,18 @@ BlockPainter::ContentsAction BlockPainter::paintBeforeContents(const DisplayIter
         // We treat the entire text control as editable to match users' expectation even
         // though it's actually the inner text element of the control that is editable.
         // So, no need to traverse to find the inner text element in this case.
-        if (!block.isRenderTextControl()) {
-            needsTraverseDescendants |= document->mayHaveEditableElements() && protect(block.page())->shouldBuildEditableRegion();
-            LOG_WITH_STREAM(EventRegions, stream << "  needs editable event region: " << (document->mayHaveEditableElements() && block.page().shouldBuildEditableRegion()));
+        if (!block->isRenderTextControl()) {
+            needsTraverseDescendants |= document->mayHaveEditableElements() && protect(block->page())->shouldBuildEditableRegion();
+            LOG_WITH_STREAM(EventRegions, stream << "  needs editable event region: " << (document->mayHaveEditableElements() && block->page().shouldBuildEditableRegion()));
         }
 #endif
 
 #if ENABLE(INTERACTION_REGIONS_IN_EVENT_REGION)
-        needsTraverseDescendants |= block.page().shouldBuildInteractionRegions();
+        needsTraverseDescendants |= block->page().shouldBuildInteractionRegions();
 #endif
 
 #if ENABLE(TOUCH_EVENT_REGIONS)
-        ASSERT_IMPLIES(!needsTraverseDescendants, !block.hasVisualOverflow() && !block.containsFloats());
+        ASSERT_IMPLIES(!needsTraverseDescendants, !block->hasVisualOverflow() && !block->containsFloats());
 
         // Skip traversing descendants of this block when building event regions if:
         //
@@ -671,7 +675,7 @@ BlockPainter::ContentsAction BlockPainter::paintBeforeContents(const DisplayIter
         //    traverse descendants to discover their touch rects.
         if (!needsTraverseDescendants && document->shouldUseTouchEventRegions() && document->hasTouchEventHandlers()) {
             needsTraverseDescendants = eventRegionContext->mayHaveDescendantTouchEventTargets(block)
-                || !eventRegionContext->touchEventListenerRegionsContain(enclosingIntRect(borderRect), block.style().eventListenerRegionTypes());
+                || !eventRegionContext->touchEventListenerRegionsContain(enclosingIntRect(borderRect), block->style().eventListenerRegionTypes());
             LOG_WITH_STREAM(EventRegions, stream << "  needs to traverse descendants for touch event listeners: " << needsTraverseDescendants);
         }
 #endif
@@ -685,7 +689,7 @@ BlockPainter::ContentsAction BlockPainter::paintBeforeContents(const DisplayIter
     // Column rules need to account for scrolling and clipping.
     // FIXME: Clipping of column rules does not work. We will need a separate paint phase for column rules I suspect in order to get
     // clipping correct (since it has to paint as background but is still considered "contents").
-    if ((paintPhase == PaintPhase::BlockBackground || paintPhase == PaintPhase::ChildBlockBackground) && block.usedStyle().visibility() == UsedVisibility::Visible)
+    if ((paintPhase == PaintPhase::BlockBackground || paintPhase == PaintPhase::ChildBlockBackground) && block->usedStyle().visibility() == UsedVisibility::Visible)
         paintColumnRules(block, paintInfo, scrolledOffset);
 
     // Done with backgrounds, borders and column rules.
@@ -697,20 +701,21 @@ BlockPainter::ContentsAction BlockPainter::paintBeforeContents(const DisplayIter
     return ContentsAction::Paint;
 }
 
-void BlockPainter::paintAfterContents(const DisplayIterator::Box& box, const RenderBlock& block, PaintInfo& paintInfo, const LayoutPoint& paintOffset)
+void BlockPainter::paintAfterContents(const DisplayIterator::BlockBox& box, PaintInfo& paintInfo, const LayoutPoint& paintOffset)
 {
+    CheckedRef block = box.renderer();
     PaintPhase paintPhase = paintInfo.phase;
     auto shouldPaintContent = !isSkippedContentRoot(block);
     auto scrolledOffset = scrolledPaintOffset(block, paintOffset);
 
     // 3. paint selection
-    if (!block.documentState().printing) {
+    if (!block->documentState().printing) {
         // Fill in gaps in selection on lines, between blocks and "empty space" when content is skipped.
-        block.paintSelection(paintInfo, scrolledOffset);
+        block->paintSelection(paintInfo, scrolledOffset);
     }
 
     // 5. paint outline.
-    if ((paintPhase == PaintPhase::Outline || paintPhase == PaintPhase::SelfOutline) && block.hasOutline() && block.usedStyle().visibility() == UsedVisibility::Visible)
+    if ((paintPhase == PaintPhase::Outline || paintPhase == PaintPhase::SelfOutline) && block->hasOutline() && block->usedStyle().visibility() == UsedVisibility::Visible)
         OutlinePainter { paintInfo }.paintOutline(block, LayoutRect(paintOffset, box.borderBoxSize()));
 
     // 7. paint caret.

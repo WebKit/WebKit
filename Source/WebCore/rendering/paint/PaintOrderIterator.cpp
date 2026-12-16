@@ -54,11 +54,11 @@ bool PaintOrderIterator::canIterate(const RenderBlock& block)
     return isIterableBlockType(block);
 }
 
-PaintOrderIterator::PaintOrderIterator(const DisplayIterator::Box& root, const LayoutPoint& origin, Direction direction, FloatOrder floatOrder)
+PaintOrderIterator::PaintOrderIterator(const DisplayIterator::BlockBox& root, const LayoutPoint& origin, Direction direction, FloatOrder floatOrder)
     : m_direction(direction)
     , m_floatOrder(floatOrder)
 {
-    CheckedRef block = downcast<RenderBlock>(root.renderer());
+    CheckedRef block = root.renderer();
     ASSERT(canIterate(block));
     m_parentStack.append({ root, block, origin });
 }

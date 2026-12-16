@@ -78,33 +78,33 @@ static void paintAtOrigin(const DisplayIterator::Box& box, PaintInfo& paintInfo,
     switchOnType(renderer.get(),
         [&](const RenderTableCell&) {
             ASSERT(paintInfo.phase != PaintPhase::CollapsedTableBorders);
-            BlockPainter::paintAtOrigin(box, paintInfo, origin);
+            BlockPainter::paintAtOrigin(downcast<DisplayIterator::BlockBox>(box), paintInfo, origin);
         },
-        [&](const RenderTable& table) {
-            TablePainter::paint(box, table, paintInfo, origin);
+        [&](const RenderTable&) {
+            TablePainter::paintTable(downcast<DisplayIterator::TableBox>(box), paintInfo, origin);
         },
-        [&](const RenderTableSection& section) {
-            TablePainter::paint(box, section, paintInfo, origin);
+        [&](const RenderTableSection&) {
+            TablePainter::paintSection(downcast<DisplayIterator::TableSectionBox>(box), paintInfo, origin);
         },
-        [&](const RenderTableRow& row) {
-            TablePainter::paint(box, row, paintInfo, origin);
+        [&](const RenderTableRow&) {
+            TablePainter::paintRow(downcast<DisplayIterator::TableRowBox>(box), paintInfo, origin);
         },
         [](const RenderMultiColumnSet&) { },
 #if ENABLE(MATHML)
-        [&](const RenderMathMLOperator& mathOperator) {
-            MathMLPainter::paintOperator(box, mathOperator, paintInfo, origin);
+        [&](const RenderMathMLOperator&) {
+            MathMLPainter::paintOperator(box, paintInfo, origin);
         },
-        [&](const RenderMathMLToken& token) {
-            MathMLPainter::paintToken(box, token, paintInfo, origin);
+        [&](const RenderMathMLToken&) {
+            MathMLPainter::paintToken(box, paintInfo, origin);
         },
-        [&](const RenderMathMLFraction& fraction) {
-            MathMLPainter::paintFraction(box, fraction, paintInfo, origin);
+        [&](const RenderMathMLFraction&) {
+            MathMLPainter::paintFraction(box, paintInfo, origin);
         },
-        [&](const RenderMathMLMenclose& menclose) {
-            MathMLPainter::paintMenclose(box, menclose, paintInfo, origin);
+        [&](const RenderMathMLMenclose&) {
+            MathMLPainter::paintMenclose(box, paintInfo, origin);
         },
-        [&](const RenderMathMLRoot& root) {
-            MathMLPainter::paintRoot(box, root, paintInfo, origin);
+        [&](const RenderMathMLRoot&) {
+            MathMLPainter::paintRoot(box, paintInfo, origin);
         },
 #endif
         [&](const RenderSVGText& text) {
@@ -122,19 +122,19 @@ static void paintAtOrigin(const DisplayIterator::Box& box, PaintInfo& paintInfo,
             return;
         },
         [&](const RenderBlock&) {
-            BlockPainter::paintAtOrigin(box, paintInfo, origin);
+            BlockPainter::paintAtOrigin(downcast<DisplayIterator::BlockBox>(box), paintInfo, origin);
         },
         [&](const RenderSVGRoot& root) {
             protect(mutableSVGRenderer(root))->paint(paintInfo, paintOffset);
         },
         [&](const RenderReplaced&) {
-            ReplacedPainter::paint(box, paintInfo, origin);
+            ReplacedPainter::paint(downcast<DisplayIterator::ReplacedBox>(box), paintInfo, origin);
         },
-        [&](const RenderFrameSet& frameSet) {
-            FrameSetPainter::paint(box, frameSet, paintInfo, origin);
+        [&](const RenderFrameSet&) {
+            FrameSetPainter::paint(box, paintInfo, origin);
         },
-        [&](const RenderReplica& replica) {
-            ReplicaPainter::paint(box, replica, paintInfo, origin);
+        [&](const RenderReplica&) {
+            ReplicaPainter::paint(box, paintInfo, origin);
         },
         [](const RenderMultiColumnSpannerPlaceholder&) { },
         [](const RenderTableCol&) { }
@@ -224,23 +224,23 @@ static bool hitTestAtOrigin(const DisplayIterator::Box& box, const HitTestReques
     CheckedRef renderer = box.renderer();
     auto accumulatedOffset = origin - toLayoutSize(renderer->location());
     return switchOnType(renderer.get(),
-        [&](const RenderTable& table) {
-            return TableHitTester::hitTest(table, request, result, locationInContainer, origin, action);
+        [&](const RenderTable&) {
+            return TableHitTester::hitTestTable(downcast<DisplayIterator::TableBox>(box), request, result, locationInContainer, origin, action);
         },
-        [&](const RenderTableSection& section) {
-            return TableHitTester::hitTest(section, request, result, locationInContainer, origin, action);
+        [&](const RenderTableSection&) {
+            return TableHitTester::hitTestSection(downcast<DisplayIterator::TableSectionBox>(box), request, result, locationInContainer, origin, action);
         },
-        [&](const RenderTableRow& row) {
-            return TableHitTester::hitTest(row, request, result, locationInContainer, origin, action);
+        [&](const RenderTableRow&) {
+            return TableHitTester::hitTestRow(downcast<DisplayIterator::TableRowBox>(box), request, result, locationInContainer, origin, action);
         },
-        [&](const RenderListBox& listBox) {
-            return FormControlHitTester::hitTestListBox(box, listBox, request, result, locationInContainer, origin, action);
+        [&](const RenderListBox&) {
+            return FormControlHitTester::hitTestListBox(box, request, result, locationInContainer, origin, action);
         },
-        [&](const RenderTextControlMultiLine& textControl) {
-            return FormControlHitTester::hitTestTextControlMultiLine(box, textControl, request, result, locationInContainer, origin, action);
+        [&](const RenderTextControlMultiLine&) {
+            return FormControlHitTester::hitTestTextControlMultiLine(box, request, result, locationInContainer, origin, action);
         },
-        [&](const RenderTextControlSingleLine& textControl) {
-            return FormControlHitTester::hitTestTextControlSingleLine(box, textControl, request, result, locationInContainer, origin, action);
+        [&](const RenderTextControlSingleLine&) {
+            return FormControlHitTester::hitTestTextControlSingleLine(box, request, result, locationInContainer, origin, action);
         },
         [&](const RenderSVGText& text) {
             // SVG text is normally below an SVG root but an SVG text document element gets a renderer.
@@ -257,7 +257,7 @@ static bool hitTestAtOrigin(const DisplayIterator::Box& box, const HitTestReques
             return false;
         },
         [&](const RenderBlock&) {
-            return BlockHitTester::hitTestAtOrigin(box, request, result, locationInContainer, origin, action);
+            return BlockHitTester::hitTestAtOrigin(downcast<DisplayIterator::BlockBox>(box), request, result, locationInContainer, origin, action);
         },
         [&](const RenderSVGRoot& root) {
             return protect(mutableSVGRenderer(root))->nodeAtPoint(request, result, locationInContainer, accumulatedOffset, action);
@@ -266,7 +266,7 @@ static bool hitTestAtOrigin(const DisplayIterator::Box& box, const HitTestReques
             return protect(mutableSVGRenderer(root))->nodeAtPoint(request, result, locationInContainer, accumulatedOffset, action);
         },
         [&](const RenderReplaced&) {
-            return ReplacedHitTester::hitTest(box, request, result, locationInContainer, origin, action);
+            return ReplacedHitTester::hitTest(downcast<DisplayIterator::ReplacedBox>(box), request, result, locationInContainer, origin, action);
         },
         [&](const RenderFrameSet&) {
             return BoxHitTester::hitTest(box, request, result, locationInContainer, origin, action);
