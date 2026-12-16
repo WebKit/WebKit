@@ -2745,13 +2745,6 @@
             }
         }
     },
-    "imported/w3c/webdriver/tests/bidi/browsing_context/load/document_open.py": {
-        "subtests": {
-            "test_window_open_reopened": {
-                "expected": {"wpe": {"status": ["FAIL"], "bug": "webkit.org/b/333358"}}
-            }
-        }
-    },
     "imported/w3c/webdriver/tests/bidi/browsing_context/load/load.py": {
         "subtests": {
             "test_early_same_document_navigation": {
@@ -3104,7 +3097,7 @@
                 "expected": {"all": {"status": ["PASS"]}}
             },
             "test_window_open_with_url": {
-                "expected": {"mac": {"status": ["PASS"]}, "wpe": {"status": ["TIMEOUT"], "bug": "webkit.org/b/287934"}, "gtk": {"status": ["PASS"]}}
+                "expected": {"mac": {"status": ["PASS"]}, "glib": {"status": ["PASS"]}}
             },
             "test_document_write[None]": {
                 "expected": {"mac": {"status": ["PASS"]}, "glib": {"status": ["PASS"]}}
@@ -3159,7 +3152,7 @@
                 "expected": {"all": {"status": ["PASS"]}}
             },
             "test_window_open_with_url": {
-                "expected": {"mac": {"status": ["PASS"]}, "wpe": { "status": ["TIMEOUT"], "bug": "webkit.org/b/287934"}, "gtk": {"status": ["PASS"]}}
+                "expected": {"mac": {"status": ["PASS"]}, "glib": {"status": ["PASS"]}}
             },
             "test_subscribe": {
                 "expected": {"mac": {"status": ["PASS"]}, "glib": {"status": ["PASS"]}}
@@ -4205,22 +4198,22 @@
                 "expected": { "all": { "status": ["PASS"]}}
             },
             "test_preload_script_properties_available_immediately[popup-current_context_with_url]": {
-                "expected": { "mac": { "status": ["PASS"]}, "gtk": { "status": ["FAIL"], "note": "Popups opened by script miss preloads on their initial document"}, "all": { "status": ["TIMEOUT"], "note": "The popup preload test timed out"}}
+                "expected": { "mac": { "status": ["PASS"]}, "wpe": {"status": ["PASS"]}, "gtk": { "status": ["FAIL"], "note": "Popups opened by script miss preloads on their initial document"}, "all": { "status": ["TIMEOUT"], "note": "The popup preload test timed out"}}
             },
             "test_preload_script_properties_available_immediately[popup-current_context_without_url]": {
-                "expected": { "mac": { "status": ["PASS"]}, "gtk": { "status": ["FAIL"], "note": "Popups opened by script miss preloads on their initial document"}, "all": { "status": ["TIMEOUT"], "note": "The popup preload test timed out"}}
+                "expected": { "mac": { "status": ["PASS"]}, "wpe": {"status": ["PASS"]}, "gtk": { "status": ["FAIL"], "note": "Popups opened by script miss preloads on their initial document"}, "all": { "status": ["TIMEOUT"], "note": "The popup preload test timed out"}}
             },
             "test_preload_script_properties_available_immediately[popup-opener_context_with_url]": {
-                "expected": { "mac": { "status": ["PASS"]}, "gtk": { "status": ["FAIL"], "note": "Popups opened by script miss preloads on their initial document"}, "all": { "status": ["TIMEOUT"], "note": "The popup preload test timed out"}}
+                "expected": { "mac": { "status": ["PASS"]}, "wpe": {"status": ["PASS"]}, "gtk": { "status": ["FAIL"], "note": "Popups opened by script miss preloads on their initial document"}, "all": { "status": ["TIMEOUT"], "note": "The popup preload test timed out"}}
             },
             "test_preload_script_properties_available_immediately[popup-opener_context_without_url]": {
-                "expected": { "mac": { "status": ["PASS"]}, "gtk": { "status": ["FAIL"], "note": "Popups opened by script miss preloads on their initial document"}, "all": { "status": ["TIMEOUT"], "note": "The popup preload test timed out"}}
+                "expected": { "mac": { "status": ["PASS"]}, "wpe": {"status": ["PASS"]}, "gtk": { "status": ["FAIL"], "note": "Popups opened by script miss preloads on their initial document"}, "all": { "status": ["TIMEOUT"], "note": "The popup preload test timed out"}}
             },
             "test_preload_script_properties_available_immediately[popup-current_context_with_non_blank_url]": {
-                "expected": {"mac": { "status": ["PASS"]}}
+                "expected": {"mac": { "status": ["PASS"]}, "wpe": {"status": ["PASS"]}}
             },
             "test_preload_script_properties_available_immediately[popup-inline_script]": {
-                "expected": {"mac": { "status": ["PASS"]}}
+                "expected": {"mac": { "status": ["PASS"]}, "wpe": {"status": ["PASS"]}}
             }
         }
     },
@@ -4489,13 +4482,6 @@
     "imported/w3c/webdriver/tests/bidi/script/call_function/this.py": {
         "expected": { "all": { "status": ["PASS"] }}
     },
-    "imported/w3c/webdriver/tests/bidi/script/call_function/user_activation.py": {
-        "subtests": {
-            "test_userActivation[False]": {
-                "expected": {"wpe": {"status": ["FAIL"], "bug": "webkit.org/b/333358"}}
-            }
-        }
-    },
     "imported/w3c/webdriver/tests/bidi/script/disown/target.py": {
         "subtests": {
             "test_context_and_realm": {
@@ -4575,20 +4561,6 @@
             },
             "test_exception_details[False]": {
                 "expected": { "all": { "status": ["PASS"] } }
-            }
-        }
-    },
-    "imported/w3c/webdriver/tests/bidi/script/evaluate/user_activation.py": {
-        "subtests": {
-            "test_userActivation[False]": {
-                "expected": {"wpe": {"status": ["FAIL"], "bug": "webkit.org/b/333358"}}
-            }
-        }
-    },
-    "imported/w3c/webdriver/tests/bidi/script/evaluate/window_proxy.py": {
-        "subtests": {
-            "test_popup_window": {
-                "expected": {"wpe": {"status": ["FAIL"], "bug": "webkit.org/b/333358"}}
             }
         }
     },
@@ -5979,22 +5951,13 @@
     "imported/w3c/webdriver/tests/bidi/script/realm_created/window_open.py": {
         "subtests": {
             "test_event_order[]": {
-                "expected": {"glib": {"status": ["FAIL"], "bug": "webkit.org/b/331469"}}
+                "expected": {"gtk": {"status": ["FAIL"], "bug": "webkit.org/b/331469"}}
             },
             "test_event_order[about:blank]": {
-                "expected": {"glib": {"status": ["FAIL"], "bug": "webkit.org/b/331469"}}
+                "expected": {"gtk": {"status": ["FAIL"], "bug": "webkit.org/b/331469"}}
             },
             "test_event_order[inline]": {
-                "expected": {"glib": {"status": ["FAIL"], "bug": "webkit.org/b/331469"}}
-            },
-            "test_window_open[]": {
-                "expected": {"wpe": {"status": ["FAIL"], "bug": "webkit.org/b/331469"}}
-            },
-            "test_window_open[about:blank]": {
-                "expected": {"wpe": {"status": ["FAIL"], "bug": "webkit.org/b/331469"}}
-            },
-            "test_window_open[inline]": {
-                "expected": {"wpe": {"status": ["FAIL"], "bug": "webkit.org/b/331469"}}
+                "expected": {"gtk": {"status": ["FAIL"], "bug": "webkit.org/b/331469"}}
             }
         }
     },
@@ -6351,10 +6314,7 @@
     "imported/w3c/webdriver/tests/classic/get_window_handles/popup.py": {
         "subtests": {
             "test_popup_with_opener[cross_origin]": {
-                "expected": {"glib": {"status": ["FAIL"], "bug": "webkit.org/b/331469"}}
-            },
-            "test_popup_with_opener[same_origin]": {
-                "expected": {"wpe": {"status": ["FAIL"], "bug": "webkit.org/b/331469"}}
+                "expected": {"gtk": {"status": ["FAIL"], "bug": "webkit.org/b/331469"}}
             }
         }
     },

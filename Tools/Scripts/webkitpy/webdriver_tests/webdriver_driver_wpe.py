@@ -38,7 +38,7 @@ class WebDriverWPE(WebDriver):
         return self._port._build_path('bin', 'MiniBrowser')
 
     def browser_args(self):
-        args = ['--automation']
+        args = ['--automation', '--features=+JavaScriptCanOpenWindowsAutomatically']
         if self._port._display_server == 'headless':
             args.append('--headless')
         return args
