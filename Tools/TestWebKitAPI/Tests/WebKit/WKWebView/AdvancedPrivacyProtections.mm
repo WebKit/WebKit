@@ -446,6 +446,44 @@ TEST(AdvancedPrivacyProtections, RemoveTrackingQueryParametersWhenCopyingURL)
     EXPECT_WK_STREQ("http://example.com/?hello=world", copiedString);
 }
 
+#if PLATFORM(MAC)
+
+TEST(AdvancedPrivacyProtections, RemoveTrackingQueryParametersWhenCopyingSelectionContainingLink)
+{
+    auto pasteboard = NSPasteboard.generalPasteboard;
+    [pasteboard clearContents];
+
+    QueryParameterRequestSwizzler swizzler { @[ @"foo", @"bar", @"baz" ], @[ @"", @"", @"" ], @[ @"", @"", @"" ] };
+
+    auto webView = createWebViewWithAdvancedPrivacyProtections();
+    [webView synchronouslyLoadHTMLString:@"<body>before <a href='https://webkit.org/path?foo=123&hello=world#frag'>decorated</a> middle <a href='https://webkit.org/clean?hello=world'>clean</a> after</body>"];
+    [webView selectAll:nil];
+    [webView copy:nil];
+    [webView waitForNextPresentationUpdate];
+
+    RetainPtr html = [pasteboard stringForType:NSPasteboardTypeHTML];
+    EXPECT_TRUE([html containsString:@"href=\"https://webkit.org/path?hello=world#frag\""]);
+    EXPECT_TRUE([html containsString:@"href=\"https://webkit.org/clean?hello=world\""]);
+    EXPECT_FALSE([html containsString:@"foo="]);
+
+    RetainPtr rtfData = [pasteboard dataForType:NSPasteboardTypeRTF];
+    ASSERT_NOT_NULL(rtfData.get());
+    RetainPtr attributedString = adoptNS([[NSAttributedString alloc] initWithRTF:rtfData.get() documentAttributes:nil]);
+    auto linkAtSubstring = [&](NSString *substring) -> RetainPtr<NSString> {
+        auto range = [[attributedString string] rangeOfString:substring];
+        if (range.location == NSNotFound)
+            return nil;
+        id link = [attributedString attribute:NSLinkAttributeName atIndex:range.location effectiveRange:nullptr];
+        if (auto *url = dynamic_objc_cast<NSURL>(link))
+            return url.absoluteString;
+        return dynamic_objc_cast<NSString>(link);
+    };
+    EXPECT_WK_STREQ("https://webkit.org/path?hello=world#frag", linkAtSubstring(@"decorated").get());
+    EXPECT_WK_STREQ("https://webkit.org/clean?hello=world", linkAtSubstring(@"clean").get());
+}
+
+#endif // PLATFORM(MAC)
+
 static void copyURLWithQueryParameters()
 {
     auto stringToCopy = @"https://webkit.org/?foo=20&garply=hello";
