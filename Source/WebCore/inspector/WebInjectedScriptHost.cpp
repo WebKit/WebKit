@@ -33,10 +33,8 @@
 #include "JSEventTarget.h"
 #include "JSHTMLAllCollection.h"
 #include "JSHTMLCollection.h"
-// Resolve WebCore's generated DOM wrappers explicitly. JavaScriptCore has headers
-// with the same basenames, and its include directories precede WebCore's.
-#include "../WebCore/JSNode.h"
-#include "../WebCore/JSNodeList.h"
+#include "JSNode.h"
+#include "JSNodeList.h"
 #include "JSWorker.h"
 #include "Worker.h"
 #include <JavaScriptCore/JSGlobalObjectInlines.h>
