@@ -7114,20 +7114,12 @@
                 "top",
                 "right",
                 "bottom",
-                "left",
-                {
-                    "value": "inset-back",
-                    "enable-if": "ENABLE_SPATIAL_PORTAL"
-                },
-                {
-                    "value": "inset-front",
-                    "enable-if": "ENABLE_SPATIAL_PORTAL"
-                }
+                "left"
             ],
             "codegen-properties": {
+                "shorthand-pattern": "CoalescingQuad",
                 "parser": {
-                    "function": "consumeInsetShorthand",
-                    "grammar-unused": "<'top'>{1,4} [ / <'inset-back'> <'inset-front'>? ]?",
+                    "grammar-unused": "<'top'>{1,4}",
                     "grammar-unused-reason": "Needs support for shorthand grammars."
                 }
             },
