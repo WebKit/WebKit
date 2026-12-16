@@ -4950,8 +4950,15 @@ void WebPageProxy::propagateDragAndDrop(DragEventForwardingData&& forwardingData
     Ref targetProcess = frame->process();
     auto filenames = dragData.fileNames();
     if (!filenames.isEmpty()) {
+<<<<<<< HEAD
         for (auto& filename : borrow(filenames))
             targetProcess->addPreviouslyApprovedFileURL(URL::fileURLWithFileSystemPath(filename));
+=======
+#ifndef RC_REMOVE_SEC_ACCEL_4
+        for (auto& filename : filenames)
+            targetProcess->addPreviouslyApprovedFileURL(URL::fileURLWithFileSystemPath(filename));
+#endif
+>>>>>>> 871511ae2a01 (The WebContent process can obtain read access to images via the TranscodeChosenFiles message)
         Vector<SandboxExtension::Handle> freshUploadHandles;
         createSandboxExtensionsForUpload(targetProcess, filenames, freshUploadHandles);
         forwardingData.sandboxExtensionsForUpload = WTF::move(freshUploadHandles);
@@ -17021,6 +17028,7 @@ void WebPageProxy::transcodeChosenFiles(IPC::Connection& connection, Vector<Stri
 #if PLATFORM(MAC)
     WEBPAGEPROXY_RELEASE_LOG(DragAndDrop, "WebPageProxy::transcodeChosenFiles");
     Ref process = WebProcessProxy::fromConnection(connection);
+<<<<<<< HEAD
 
     for (auto& path : borrow(transcodingPaths)) {
         if (path.isEmpty())
@@ -17030,6 +17038,19 @@ void WebPageProxy::transcodeChosenFiles(IPC::Connection& connection, Vector<Stri
 
     MESSAGE_CHECK_COMPLETION(process, !destinationExtension.contains('/') && destinationExtension != ".."_s, completionHandler({ }));
 
+=======
+#ifndef RC_REMOVE_SEC_ACCEL_4
+    if (SecurityFlags::radar185707009()) {
+        for (auto& path : transcodingPaths) {
+            if (path.isNull())
+                continue;
+            auto resolvedPath = path.isEmpty() ? path : FileSystem::realPath(path);
+            MESSAGE_CHECK_COMPLETION(process, !resolvedPath.isEmpty() && process->hasGrantedSandboxExtensionForFile(URL::fileURLWithFileSystemPath(resolvedPath)), completionHandler({ }));
+            path = WTF::move(resolvedPath);
+        }
+    }
+#endif // !RC_REMOVE_SEC_ACCEL_4
+>>>>>>> 871511ae2a01 (The WebContent process can obtain read access to images via the TranscodeChosenFiles message)
     transcodeImagesInBackgroundQueue(WTF::move(transcodingPaths), WTF::move(destinationUTI), WTF::move(destinationExtension), [this, protectedThis = Ref { *this }, process = WTF::move(process), completionHandler = WTF::move(completionHandler)](auto&& replacementPaths) mutable {
         const Vector transcodedPaths = [&] {
             Vector<String> transcodedPaths;

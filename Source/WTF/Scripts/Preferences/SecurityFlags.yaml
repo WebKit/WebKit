@@ -17,3 +17,6 @@ radar183491061:
 
 radar184485266:
   humanReadableDescription: "No security fix behind this one: it is the radar for the disable switch itself, and exists to validate the mechanism end to end before anything in production depends on it"
+
+radar185707009:
+  humanReadableDescription: "Check that paths provided in WebPageProxy::transcodeChosenFiles were previously allowed"

@@ -117,8 +117,14 @@
 #include <pal/system/Sound.h>
 #include <ranges>
 #include <stdio.h>
+<<<<<<< HEAD
 #include <wtf/Borrow.h>
 #include <wtf/FileSystem.h>
+=======
+#ifndef RC_REMOVE_SEC_ACCEL_4
+#include <wtf/FileSystem.h>
+#endif
+>>>>>>> 871511ae2a01 (The WebContent process can obtain read access to images via the TranscodeChosenFiles message)
 #include <wtf/NeverDestroyed.h>
 #include <wtf/ProcessPrivilege.h>
 #include <wtf/RunLoop.h>
@@ -2242,9 +2248,22 @@ auto WebProcessProxy::visiblePageToken() const -> VisibleWebPageToken
 void WebProcessProxy::addPreviouslyApprovedFileURL(const URL& url)
 {
     ASSERT(url.protocolIsFile());
+<<<<<<< HEAD
     String fileSystemPath = url.fileSystemPath();
+=======
+    auto fileSystemPath = url.fileSystemPath();
+#ifdef RC_REMOVE_SEC_ACCEL_4
+>>>>>>> 871511ae2a01 (The WebContent process can obtain read access to images via the TranscodeChosenFiles message)
     if (!fileSystemPath.isEmpty())
         m_previouslyApprovedFilePaths.add(fileSystemPath);
+#else
+    if (fileSystemPath.isEmpty())
+        return;
+    m_previouslyApprovedFilePaths.add(fileSystemPath);
+    auto resolvedPath = FileSystem::realPath(fileSystemPath);
+    if (!resolvedPath.isEmpty() && resolvedPath != fileSystemPath)
+        m_previouslyApprovedFilePaths.add(resolvedPath);
+#endif
 }
 
 void WebProcessProxy::addPreviouslyApprovedFileURLsFromFrameStateTree(const FrameState& frameState)
