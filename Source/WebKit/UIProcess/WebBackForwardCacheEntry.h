@@ -39,6 +39,10 @@
 #include <wtf/TZoneMalloc.h>
 #include <wtf/Vector.h>
 
+namespace API {
+class WebsitePolicies;
+}
+
 namespace WebKit {
 
 class FrameProcess;
@@ -73,6 +77,12 @@ public:
     bool isCachedInPlace() const { return !!m_mainFrameProcess; }
     void setMainFrameProcess(FrameProcess&);
 
+    API::WebsitePolicies* websitePolicies() const LIFETIME_BOUND { return m_websitePolicies.get(); }
+    void setWebsitePolicies(RefPtr<API::WebsitePolicies>&&);
+
+    bool contentExtensionsDisabledByReload() const { return m_contentExtensionsDisabledByReload; }
+    void setContentExtensionsDisabledByReload(bool disabled) { m_contentExtensionsDisabledByReload = disabled; }
+
     std::pair<Vector<Ref<WebFrameProxy>>, Vector<Ref<WebProcessProxy>>> takeForRestoration();
 
     bool referencesIframeProcess(WebCore::ProcessIdentifier) const;
@@ -94,6 +104,8 @@ private:
     RefPtr<FrameProcess> m_mainFrameProcess;
     Vector<Ref<WebFrameProxy>> m_cachedChildren;
     RunLoop::Timer m_expirationTimer;
+    RefPtr<API::WebsitePolicies> m_websitePolicies;
+    bool m_contentExtensionsDisabledByReload { false };
 } DERIVED_CLASS_SWIFT_SHARED_REFERENCE(refWebBackForwardCacheEntry, derefWebBackForwardCacheEntry);
 
 } // namespace WebKit

@@ -26,6 +26,7 @@
 #include "config.h"
 #include "WebBackForwardCacheEntry.h"
 
+#include "APIWebsitePolicies.h"
 #include "FrameProcess.h"
 #include "Logging.h"
 #include "SuspendedPageProxy.h"
@@ -129,6 +130,11 @@ void WebBackForwardCacheEntry::setMainFrameProcess(FrameProcess& frameProcess)
     ASSERT(!m_suspendedPage);
     ASSERT(frameProcess.process().coreProcessIdentifier() == m_processIdentifier);
     m_mainFrameProcess = frameProcess;
+}
+
+void WebBackForwardCacheEntry::setWebsitePolicies(RefPtr<API::WebsitePolicies>&& websitePolicies)
+{
+    m_websitePolicies = WTF::move(websitePolicies);
 }
 
 void WebBackForwardCacheEntry::setCachedChildren(Vector<Ref<WebFrameProxy>>&& children)

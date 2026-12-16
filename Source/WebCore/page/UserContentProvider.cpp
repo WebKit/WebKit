@@ -39,6 +39,7 @@
 #include "ContentExtensionCompiler.h"
 #include "ContentExtensionsBackend.h"
 #include "ContentRuleListResults.h"
+#include "RemoteFrame.h"
 #endif
 
 namespace WebCore {
@@ -92,42 +93,24 @@ void UserContentProvider::invalidateInjectedStyleSheetCacheInAllFramesInAllPages
 }
 
 #if ENABLE(CONTENT_EXTENSIONS)
-NODELETE static DocumentLoader* mainDocumentLoader(DocumentLoader& loader)
+static ContentExtensions::ContentExtensionsBackend::RuleListFilter ruleListFilter(const ContentExtensionEnablement* enablement)
 {
-    if (auto frame = loader.frame()) {
-        if (frame->isMainFrame())
-            return &loader;
-
-        auto* localFrame = dynamicDowncast<LocalFrame>(frame->mainFrame());
-        if (localFrame)
-            return localFrame->loader().documentLoader();
-    }
-    return nullptr;
-}
-
-static ContentExtensions::ContentExtensionsBackend::RuleListFilter ruleListFilter(DocumentLoader& documentLoader)
-{
-    RefPtr mainLoader = mainDocumentLoader(documentLoader);
-    if (!mainLoader) {
+    if (!enablement) {
         return [](const String&) {
             return ContentExtensions::ContentExtensionsBackend::ShouldSkipRuleList::No;
         };
     }
 
-    RefPtr policySourceLoader = mainLoader;
-    if (!mainLoader->request().url().hasSpecialScheme() && documentLoader.request().url().protocolIsInHTTPFamily())
-        policySourceLoader = documentLoader;
-
-    auto& exceptions = policySourceLoader->contentExtensionEnablement().second;
-    switch (policySourceLoader->contentExtensionEnablement().first) {
+    const auto& exceptions = enablement->second;
+    switch (enablement->first) {
     case ContentExtensionDefaultEnablement::Disabled:
-        return [&](auto& identifier) {
+        return [&exceptions](const String& identifier) {
             return exceptions.contains(identifier)
                 ? ContentExtensions::ContentExtensionsBackend::ShouldSkipRuleList::No
                 : ContentExtensions::ContentExtensionsBackend::ShouldSkipRuleList::Yes;
         };
     case ContentExtensionDefaultEnablement::Enabled:
-        return [&](auto& identifier) {
+        return [&exceptions](const String& identifier) {
             return exceptions.contains(identifier)
                 ? ContentExtensions::ContentExtensionsBackend::ShouldSkipRuleList::Yes
                 : ContentExtensions::ContentExtensionsBackend::ShouldSkipRuleList::No;
@@ -146,9 +129,42 @@ static void applyLinkDecorationFilteringIfNeeded(ContentRuleListResults& results
         results.summary.redirectActions.append({ { ContentExtensions::RedirectAction::URLAction { adjustedURL.string() } }, adjustedURL });
 }
 
+static bool shouldUseInitiatingDocumentPolicy(const URL& mainFrameURL, const URL& initiatingURL)
+{
+    return !mainFrameURL.hasSpecialScheme() && initiatingURL.protocolIsInHTTPFamily();
+}
+
 ContentRuleListResults UserContentProvider::processContentRuleListsForLoad(Page& page, const URL& url, OptionSet<ContentExtensions::ResourceType> resourceType, DocumentLoader& initiatingDocumentLoader, const URL& redirectFrom) const
 {
-    auto results = userContentExtensionBackend().processContentRuleListsForLoad(page, url, resourceType, initiatingDocumentLoader, redirectFrom, ruleListFilter(initiatingDocumentLoader));
+    RefPtr<DocumentLoader> policyDocumentLoader;
+    RefPtr<RemoteFrame> policyRemoteFrame;
+
+    if (RefPtr frame = initiatingDocumentLoader.frame()) {
+        if (frame->isMainFrame())
+            policyDocumentLoader = &initiatingDocumentLoader;
+        else {
+            Ref mainFrame = frame->mainFrame();
+            if (RefPtr localMainFrame = dynamicDowncast<LocalFrame>(mainFrame)) {
+                if (RefPtr mainDocumentLoader = localMainFrame->loader().documentLoader()) {
+                    if (shouldUseInitiatingDocumentPolicy(mainDocumentLoader->request().url(), initiatingDocumentLoader.request().url()))
+                        policyDocumentLoader = &initiatingDocumentLoader;
+                    else
+                        policyDocumentLoader = WTF::move(mainDocumentLoader);
+                }
+            } else if (page.mainFrameURL().isValid() && shouldUseInitiatingDocumentPolicy(page.mainFrameURL(), initiatingDocumentLoader.request().url()))
+                policyDocumentLoader = &initiatingDocumentLoader;
+            else
+                policyRemoteFrame = downcast<RemoteFrame>(WTF::move(mainFrame));
+        }
+    }
+
+    const ContentExtensionEnablement* enablement = nullptr;
+    if (policyDocumentLoader)
+        enablement = &policyDocumentLoader->contentExtensionEnablement();
+    else if (policyRemoteFrame)
+        enablement = &policyRemoteFrame->contentExtensionEnablement();
+
+    auto results = userContentExtensionBackend().processContentRuleListsForLoad(page, url, resourceType, initiatingDocumentLoader, redirectFrom, ruleListFilter(enablement));
 
     if (resourceType.containsAny({ ContentExtensions::ResourceType::TopDocument, ContentExtensions::ResourceType::ChildDocument }))
         applyLinkDecorationFilteringIfNeeded(results, page, url, initiatingDocumentLoader);

@@ -136,9 +136,8 @@ void WebsitePoliciesData::applyToDocumentLoader(WebsitePoliciesData&& websitePol
         documentLoader.setDeviceOrientationAndMotionAccessState(*state);
 #endif
 
-    // Only disable content blockers if it hasn't already been disabled by reloading without content blockers.
-    auto& [defaultEnablement, exceptions] = documentLoader.contentExtensionEnablement();
-    if (defaultEnablement == WebCore::ContentExtensionDefaultEnablement::Enabled && exceptions.isEmpty())
+    // Only update content extension enablement if the load did not come from a reload without content blockers.
+    if (!documentLoader.contentExtensionsDisabledByReload())
         documentLoader.setContentExtensionEnablement(WTF::move(websitePolicies.contentExtensionEnablement));
 
     documentLoader.setActiveContentRuleListActionPatterns(websitePolicies.activeContentRuleListActionPatterns);

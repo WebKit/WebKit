@@ -579,6 +579,27 @@ static constexpr Seconds resetRecentCrashCountDelay = 30_s;
 static constexpr unsigned maximumWebProcessRelaunchAttempts = 1;
 static constexpr Seconds tryCloseTimeoutDelay = 50_ms;
 
+static RefPtr<API::Navigation> navigationForClient(API::Navigation* navigation)
+{
+    return navigation && !navigation->isAlternateHTMLLoad() ? navigation : nullptr;
+}
+
+static std::optional<WebCore::NavigationIdentifier> navigationIDForClient(std::optional<WebCore::NavigationIdentifier> navigationID, const API::Navigation* navigation)
+{
+    return navigation && navigation->isAlternateHTMLLoad() ? std::nullopt : navigationID;
+}
+
+static RefPtr<API::WebsitePolicies> websitePoliciesWithReloadContentExtensionEnablement(const API::WebsitePolicies* policies, bool contentExtensionsDisabledByReload)
+{
+    RefPtr protectedPolicies = policies;
+    if (contentExtensionsDisabledByReload) {
+        Ref updatedPolicies = protectedPolicies ? protectedPolicies->copy() : API::WebsitePolicies::create();
+        updatedPolicies->setContentExtensionEnablement({ ContentExtensionDefaultEnablement::Disabled, { } });
+        return updatedPolicies;
+    }
+    return protectedPolicies ? RefPtr { protectedPolicies->copy() } : nullptr;
+}
+
 NODELETE static WeakListHashSet<WebPageProxy>& leastRecentlyVisiblePages()
 {
     RELEASE_ASSERT(RunLoop::isMain());
@@ -1614,6 +1635,8 @@ bool WebPageProxy::suspendCurrentPageIfPossible(API::Navigation& navigation, con
     LOG_WITH_STREAM(ProcessSwapping, stream << "WebPageProxy "_s << identifier().toUInt64() << " created suspended page "_s << suspendedPage->loggingString() << " for process pid "_s << m_legacyMainFrameProcess->processID() << ", back/forward item "_s << (fromItem ? fromItem->identifier().toString() : "0"_s));
 
     protect(backForwardCache())->addEntry(*fromItem, WTF::move(suspendedPage));
+    if (RefPtr entry = fromItem->backForwardCacheEntry())
+        saveMainFrameWebsitePoliciesToBackForwardCacheEntry(*entry);
 
     return true;
 }
@@ -1690,6 +1713,7 @@ std::optional<BackForwardItemIdentifiers> WebPageProxy::cacheOutgoingDocumentInP
     if (!entry)
         return std::nullopt;
     entry->setMainFrameProcess(previousMainFrameProcess);
+    saveMainFrameWebsitePoliciesToBackForwardCacheEntry(*entry);
 
     // Frames in the previous main frame process are cached along with the main frame there.
     Vector<Ref<WebProcessProxy>> iframeProcesses;
@@ -2642,6 +2666,7 @@ void WebPageProxy::loadRequestWithNavigationShared(Ref<WebProcessProxy>&& proces
 
     loadParameters.shouldConsiderEnhancedSecurityForInsecureResponse = shouldUseEnhancedSecurityHeuristics(protect(preferences()))
         && internals().enhancedSecurityTracker.shouldEnableForInsecureResponse(navigation, hasOpenedPage());
+    loadParameters.contentExtensionsDisabledByReload = !navigation.userContentExtensionsEnabled();
 
 #if ENABLE(CONTENT_EXTENSIONS)
     if (protect(preferences())->iFrameResourceMonitoringEnabled())
@@ -2941,12 +2966,12 @@ void WebPageProxy::loadAlternateHTML(Ref<WebCore::DataSegment>&& htmlDataMoveIn,
     if (!hasRunningProcess())
         launchProcess(Site { baseURL }, ProcessLaunchReason::InitialProcess);
 
-    Ref navigation = API::Navigation::create(legacyMainFrameProcess().coreProcessIdentifier(), makeUnique<API::SubstituteData>(Vector(htmlData->span()), "text/html"_s, encoding, baseURL.string(), nullptr));
+    Ref navigation = m_navigationState->createLoadDataNavigation(legacyMainFrameProcess().coreProcessIdentifier(), makeUnique<API::SubstituteData>(Vector(htmlData->span()), "text/html"_s, encoding, baseURL.string(), nullptr));
     if (!m_failingProvisionalLoadURL.isEmpty())
         m_alternateHTMLNavigationIDForFailingProvisionalLoad = navigation->navigationID();
     navigation->setCurrentRequest(ResourceRequest { URL { baseURL.isEmpty() ? aboutBlankURL() : baseURL } });
     navigation->markAsAlternateHTMLLoad(unreachableURL, m_failingProvisionalLoadURL);
-    navigation->setWebsitePolicies(WTF::move(policies));
+    navigation->setWebsitePolicies(policies ? RefPtr { policies->copy() } : nullptr);
 
     // WebCore handles this as a reload of the failed back/forward item, which a frame that didn't start that load lacks.
     if (RefPtr failedNavigation = m_failingProvisionalLoadNavigation; failedNavigation && unreachableURL == m_failingProvisionalLoadURL.impl()) {
@@ -2982,6 +3007,8 @@ void WebPageProxy::cancelPendingAlternateHTMLLoad()
     WEBPAGEPROXY_RELEASE_LOG(Loading, "cancelPendingAlternateHTMLLoad:");
     if (m_alternateHTMLNavigationIDForFailingProvisionalLoad == navigation->navigationID())
         m_alternateHTMLNavigationIDForFailingProvisionalLoad = std::nullopt;
+
+    m_navigationState->didDestroyNavigation(navigation->processID(), navigation->navigationID());
 
     if (m_isClosed)
         return;
@@ -3027,7 +3054,7 @@ void WebPageProxy::loadAlternateHTMLWithNavigationShared(Ref<WebProcessProxy>&& 
         mainFrame->setUnreachableURL(unreachableURL);
 
     LoadParameters loadParameters;
-    loadParameters.navigationID = std::nullopt;
+    loadParameters.navigationID = navigation.navigationID();
     loadParameters.MIMEType = substituteData.MIMEType;
     loadParameters.encodingName = substituteData.encoding;
     loadParameters.baseURLString = substituteData.baseURL;
@@ -6994,7 +7021,8 @@ void WebPageProxy::receivedNavigationActionPolicyDecision(WebProcessProxy& proce
             WEBPAGEPROXY_RELEASE_LOG_ERROR(Loading, "receivedNavigationActionPolicyDecision: Failing navigation because decision was intercepted and policy action is Ignore.");
             auto error = WebKit::cancelledError(URL { navigation.currentRequest().url() });
             error.setType(WebCore::ResourceError::Type::Cancellation);
-            m_navigationClient->didFailProvisionalNavigationWithError(*this, FrameInfoData { frameInfo }, &navigation, navigation.currentRequest().url(), error, nullptr);
+            RefPtr clientNavigation = navigationForClient(&navigation);
+            m_navigationClient->didFailProvisionalNavigationWithError(*this, FrameInfoData { frameInfo }, clientNavigation.get(), navigation.currentRequest().url(), error, nullptr);
             return;
         }
 #else
@@ -7012,7 +7040,8 @@ void WebPageProxy::receivedNavigationActionPolicyDecision(WebProcessProxy& proce
     if (&this->websiteDataStore() == websiteDataStore.ptr()) {
         auto result = dataStoreForWebArchiveLoad(frame, policyAction, navigationAction->navigationType(), navigation);
         if (!result) {
-            m_navigationClient->didFailProvisionalNavigationWithError(*this, FrameInfoData { frameInfo }, &navigation, navigation.currentRequest().url(), result.error(), nullptr);
+            RefPtr clientNavigation = navigationForClient(&navigation);
+            m_navigationClient->didFailProvisionalNavigationWithError(*this, FrameInfoData { frameInfo }, clientNavigation.get(), navigation.currentRequest().url(), result.error(), nullptr);
             receivedPolicyDecision(processInitiatingNavigation, PolicyAction::Ignore, &navigation, std::nullopt, WTF::move(navigationAction), WillContinueLoadInNewProcess::No, std::nullopt, WTF::move(message), WTF::move(completionHandler));
             return;
         }
@@ -7186,7 +7215,13 @@ void WebPageProxy::receivedNavigationActionPolicyDecision(WebProcessProxy& proce
             Ref protectedBackForwardCache = backForwardCache();
 
             ASSERT(!destinationSuspendedPage || navigation->targetItem());
-            RefPtr suspendedPage = destinationSuspendedPage ? RefPtr { protectedBackForwardCache->takeSuspendedPage(*protect(navigation->targetItem())) } : nullptr;
+            RefPtr targetItem = navigation->targetItem();
+            if (RefPtr entry = destinationSuspendedPage && targetItem ? targetItem->backForwardCacheEntry() : nullptr) {
+                RefPtr cachedPolicies = entry->websitePolicies();
+                navigation->setCachedWebsitePolicies(cachedPolicies ? RefPtr { cachedPolicies->copy() } : nullptr);
+                navigation->setCachedContentExtensionsDisabledByReload(entry->contentExtensionsDisabledByReload());
+            }
+            RefPtr suspendedPage = destinationSuspendedPage ? RefPtr { protectedBackForwardCache->takeSuspendedPage(*targetItem) } : nullptr;
 
             if (!destinationSuspendedPage && frame->isMainFrame())
                 removeSuspendedPagesBeforeNavigation(processNavigatingTo);
@@ -7287,6 +7322,7 @@ void WebPageProxy::receivedNavigationActionPolicyDecision(WebProcessProxy& proce
             loadParameters.unpartitionedStorageSite = navigation->unpartitionedStorageSite();
             updateAgentClusterAssignmentForContinuingLoad(navigation, browsingContextGroup, frame->isMainFrame());
             loadParameters.agentClusterAssignment = navigation->agentClusterAssignment();
+            loadParameters.contentExtensionsDisabledByReload = frame->isMainFrame() && !navigation->userContentExtensionsEnabled();
 
             processNavigatingTo->send(Messages::WebPage::LoadRequest(WTF::move(loadParameters)), webPageIDInProcess(processNavigatingTo));
         }
@@ -7479,6 +7515,8 @@ void WebPageProxy::loadAlternateHTMLInProcessForNavigation(WebFrameProxy& mainFr
             WEBPAGEPROXY_RELEASE_LOG(Loading, "loadAlternateHTMLInProcessForNavigation: Not loading because another load started");
             if (m_pendingAlternateHTMLNavigation == navigation.ptr())
                 cancelPendingAlternateHTMLLoad();
+            else
+                m_navigationState->didDestroyNavigation(navigation->processID(), navigation->navigationID());
             return;
         }
         m_pendingAlternateHTMLNavigation = nullptr;
@@ -7816,8 +7854,8 @@ void WebPageProxy::commitProvisionalPage(IPC::Connection& connection, FrameIdent
     auto preventProcessShutdownScope = protect(legacyMainFrameProcess())->shutdownPreventingScope();
     protect(legacyMainFrameProcess())->removeWebPage(*this, &websiteDataStore() == provisionalPage->process().websiteDataStore() ? WebProcessProxy::EndsUsingDataStore::No : WebProcessProxy::EndsUsingDataStore::Yes);
 
-    if (RefPtr mainFrameWebsitePolicies = provisionalPage->mainFrameWebsitePolicies())
-        m_mainFrameWebsitePolicies = mainFrameWebsitePolicies->copy();
+    RefPtr provisionalPolicies = provisionalPage->mainFrameWebsitePolicies();
+    updateMainFrameWebsitePoliciesForCommit(navigation.get(), provisionalPolicies.get(), restoredFromBackForwardCache);
 
     // There is no way we'll be able to return to the page in the previous page so close it.
     bool closedPreviousPage = !didSuspendPreviousPage && shouldClosePreviousPage(*provisionalPage);
@@ -7859,10 +7897,15 @@ void WebPageProxy::commitProvisionalPage(IPC::Connection& connection, FrameIdent
     }();
     swapToProvisionalPage(provisionalPage.releaseNonNull(), isBrowsingContextGroupSwitch, historyItemToUpdate.get());
 
+    sendMainFrameWebsitePoliciesToRemotePages();
+
     if (deferredTopDocumentSyncData)
         applyDeferredTopDocumentSyncDataFromCommittedProcess(deferredTopDocumentSyncData.releaseNonNull());
 
-    didCommitLoadForFrame(connection, frameID, WTF::move(frameInfo), WTF::move(untrustedReportedOrigin), WTF::move(request), navigationID, WTF::move(mimeType), frameHasCustomContentProvider, frameLoadType, hasCertificateInfo, usedLegacyTLS, privateRelayed, WTF::move(proxyName), source, containsPluginDocument, hasInsecureContent, mouseEventPolicy, WTF::move(documentSecurityPolicy), IPC::Untrusted<HashSet<WebCore::SecurityOriginData>> { WTF::move(cspOriginsThatUpgradeInsecureNavigations) }, userData, restoredFromBackForwardCache, WTF::move(redirectReplaceFrameState));
+    {
+        SetForScope isCommittingProvisionalPage(internals().isCommittingProvisionalPage, true);
+        didCommitLoadForFrame(connection, frameID, WTF::move(frameInfo), WTF::move(untrustedReportedOrigin), WTF::move(request), navigationID, WTF::move(mimeType), frameHasCustomContentProvider, frameLoadType, hasCertificateInfo, usedLegacyTLS, privateRelayed, WTF::move(proxyName), source, containsPluginDocument, hasInsecureContent, mouseEventPolicy, WTF::move(documentSecurityPolicy), IPC::Untrusted<HashSet<WebCore::SecurityOriginData>> { WTF::move(cspOriginsThatUpgradeInsecureNavigations) }, userData, restoredFromBackForwardCache, WTF::move(redirectReplaceFrameState));
+    }
 
     m_inspectorController->didCommitProvisionalPage(oldMainFrameID, oldProcessID, oldWebPageID, m_webPageID, closedPreviousPage ? ShouldNotifyWebProcess::No : ShouldNotifyWebProcess::Yes);
 }
@@ -8029,6 +8072,7 @@ void WebPageProxy::continueNavigationInNewProcess(API::Navigation& navigation, W
         loadParameters.unpartitionedStorageSite = navigation.unpartitionedStorageSite();
         loadParameters.agentClusterAssignment = navigation.agentClusterAssignment();
         loadParameters.existingNetworkResourceLoadIdentifierToResume = existingNetworkResourceLoadIdentifierToResume;
+        loadParameters.contentExtensionsDisabledByReload = frame.isMainFrame() && !navigation.userContentExtensionsEnabled();
 
         if (isPendingInitialHistoryItem && frame.parentFrame())
             frame.setIsPendingInitialHistoryItem(true);
@@ -10724,9 +10768,11 @@ void WebPageProxy::didDestroyNavigationShared(Ref<WebProcessProxy>&& process, We
 {
     RefPtr protectedPageClient { pageClient() };
 
-    if (m_controlledByAutomation) {
-        // A navigation that ends this way reported nothing, e.g. because its policy check was cancelled by another load.
-        if (RefPtr navigation = m_navigationState->navigation(navigationID); navigation && navigation->processID() == process->coreProcessIdentifier()) {
+    if (RefPtr navigation = m_navigationState->navigation(navigationID); navigation && navigation->processID() == process->coreProcessIdentifier()) {
+        if (RefPtr targetItem = navigation->targetItem())
+            internals().pendingRestoredBackForwardWebsitePolicies.remove(targetItem->identifier());
+        if (m_controlledByAutomation && !navigation->isAlternateHTMLLoad()) {
+            // A navigation that ends this way reported nothing, e.g. because its policy check was cancelled by another load.
             if (RefPtr automationSession = process->processPool().automationSession())
                 automationSession->navigationDestroyed(*this, *navigation);
         }
@@ -10874,15 +10920,16 @@ void WebPageProxy::didStartProvisionalLoadForFrameShared(Ref<WebProcessProxy>&& 
 
 #if ENABLE(WEBDRIVER_BIDI)
     if (RefPtr automationSession = activeAutomationSession())
-        automationSession->navigationStartedForFrame(*frame, navigationID);
+        automationSession->navigationStartedForFrame(*frame, navigationIDForClient(navigationID, navigation.get()));
 #endif
 
     pageLoadState->commitChanges();
+    RefPtr clientNavigation = navigationForClient(navigation.get());
     if (m_loaderClient)
-        m_loaderClient->didStartProvisionalLoadForFrame(*this, *frame, navigation.get(), process->transformHandlesToObjects(protect(userData.object()).get()).get());
+        m_loaderClient->didStartProvisionalLoadForFrame(*this, *frame, clientNavigation.get(), process->transformHandlesToObjects(protect(userData.object()).get()).get());
     else {
         if (frame->isMainFrame())
-            m_navigationClient->didStartProvisionalNavigation(*this, request, navigation.get(), process->transformHandlesToObjects(protect(userData.object()).get()).get());
+            m_navigationClient->didStartProvisionalNavigation(*this, request, clientNavigation.get(), process->transformHandlesToObjects(protect(userData.object()).get()).get());
         m_navigationClient->didStartProvisionalLoadForFrame(*this, WTF::move(request), WTF::move(frameInfo));
     }
 
@@ -11004,10 +11051,11 @@ void WebPageProxy::didReceiveServerRedirectForProvisionalLoadForFrameShared(Ref<
     frame->didReceiveServerRedirectForProvisionalLoad(WTF::move(requestURL));
 
     pageLoadState->commitChanges();
+    RefPtr clientNavigation = navigationForClient(navigation.get());
     if (m_loaderClient)
-        m_loaderClient->didReceiveServerRedirectForProvisionalLoadForFrame(*this, *frame, frame->isMainFrame() ? navigation.get() : nullptr, process->transformHandlesToObjects(protect(userData.object()).get()).get());
+        m_loaderClient->didReceiveServerRedirectForProvisionalLoadForFrame(*this, *frame, frame->isMainFrame() ? clientNavigation.get() : nullptr, process->transformHandlesToObjects(protect(userData.object()).get()).get());
     else if (frame->isMainFrame())
-        m_navigationClient->didReceiveServerRedirectForProvisionalNavigation(*this, navigation.get(), process->transformHandlesToObjects(protect(userData.object()).get()).get());
+        m_navigationClient->didReceiveServerRedirectForProvisionalNavigation(*this, clientNavigation.get(), process->transformHandlesToObjects(protect(userData.object()).get()).get());
 }
 
 void WebPageProxy::willPerformClientRedirectForFrame(IPC::Connection& connection, FrameIdentifier frameID, String&& url, double delay, LockBackForwardList)
@@ -11131,8 +11179,11 @@ void WebPageProxy::didFailProvisionalLoadForFrameShared(Ref<WebProcessProxy>&& p
             internals().siteIsolationPageLoadTelemetryTimer.stop();
             protectedPageLoadState->didFailProvisionalLoad(transaction);
             protectedPageClient->didFailProvisionalLoadForMainFrame();
-            if (navigation)
+            if (navigation) {
                 navigation->setClientNavigationActivity({ });
+                if (RefPtr targetItem = navigation->targetItem())
+                    internals().pendingRestoredBackForwardWebsitePolicies.remove(targetItem->identifier());
+            }
 
             callLoadCompletionHandlersIfNecessary(false);
 
@@ -11150,14 +11201,16 @@ void WebPageProxy::didFailProvisionalLoadForFrameShared(Ref<WebProcessProxy>&& p
 #if ENABLE(WEBDRIVER_BIDI)
     if (willInternallyHandleFailure == WillInternallyHandleFailure::No) {
         if (RefPtr automationSession = activeAutomationSession())
-            automationSession->navigationFailedForFrame(frame, navigationID);
+            automationSession->navigationFailedForFrame(frame, navigationIDForClient(navigationID, navigation.get()));
     }
 #endif
+
+    RefPtr clientNavigation = navigationForClient(navigation.get());
 
     // Emit browsingContext.navigationFailed before completing a pending navigation command (see didFinishLoadForFrame).
     if (m_controlledByAutomation && willInternallyHandleFailure == WillInternallyHandleFailure::No) {
         if (RefPtr automationSession = process->processPool().automationSession())
-            automationSession->navigationOccurredForFrame(frame, navigation.get());
+            automationSession->navigationOccurredForFrame(frame, clientNavigation.get());
     }
 
     ASSERT(!m_failingProvisionalLoadURL);
@@ -11174,11 +11227,11 @@ void WebPageProxy::didFailProvisionalLoadForFrameShared(Ref<WebProcessProxy>&& p
 
     auto alternateHTMLNavigationIDBeforeClientNotification = m_alternateHTMLNavigationIDForFailingProvisionalLoad;
     if (willInternallyHandleFailure == WillInternallyHandleFailure::No) {
-        auto callClientFunctions = [this, protectedThis = Ref { *this }, frame = protect(frame), navigation, error, process, request = WTF::move(request), frameInfo = WTF::move(frameInfo), protectedObject = protect(userData.object())]() mutable {
+        auto callClientFunctions = [this, protectedThis = Ref { *this }, frame = protect(frame), clientNavigation = WTF::move(clientNavigation), error, process, request = WTF::move(request), frameInfo = WTF::move(frameInfo), protectedObject = protect(userData.object())] mutable {
             if (m_loaderClient)
-                m_loaderClient->didFailProvisionalLoadWithErrorForFrame(*this, frame, navigation.get(), error, process->transformHandlesToObjects(protectedObject.get()).get());
+                m_loaderClient->didFailProvisionalLoadWithErrorForFrame(*this, frame, clientNavigation.get(), error, process->transformHandlesToObjects(protectedObject.get()).get());
             else {
-                m_navigationClient->didFailProvisionalNavigationWithError(*this, FrameInfoData { frameInfo }, navigation.get(), request.url(), error, process->transformHandlesToObjects(protectedObject.get()).get());
+                m_navigationClient->didFailProvisionalNavigationWithError(*this, FrameInfoData { frameInfo }, clientNavigation.get(), request.url(), error, process->transformHandlesToObjects(protectedObject.get()).get());
                 m_navigationClient->didFailProvisionalLoadWithErrorForFrame(*this, WTF::move(request), error, WTF::move(frameInfo));
             }
         };
@@ -11417,13 +11470,17 @@ void WebPageProxy::didCommitLoadForFrame(IPC::Connection& connection, FrameIdent
                 protect(websiteDataStore->networkProcess())->didCommitCrossSiteLoadWithDataTransfer(websiteDataStore->sessionID(), RegistrableDomain { requesterURL }, currentDomain, navigationDataTransfer, identifier(), request.didFilterLinkDecoration() ? DidFilterKnownLinkDecoration::Yes : DidFilterKnownLinkDecoration::No);
             }
         }
-        if (RefPtr websitePolicies = navigation->websitePolicies(); websitePolicies && !m_provisionalPage)
-            m_mainFrameWebsitePolicies = websitePolicies->copy();
-
         // A reload commits a document of the page's group over the item it reloads, which a loadAlternateHTML() error page
         // can have left in another group.
         if (RefPtr reloadItem = navigation->reloadItem(); reloadItem && isReload(frameLoadType) && !leavesHistoryItemGroupAlone(*navigation) && reloadItem == backForwardList().currentItem())
             reloadItem->setBrowsingContextGroup(protect(browsingContextGroup()));
+    }
+
+    if (!internals().isCommittingProvisionalPage && frame->isMainFrame() && frame == m_mainFrame && &frame->process() == WebProcessProxy::fromConnection(connection).ptr()) {
+        if (navigation || restoredFromBackForwardCache == RestoredFromBackForwardCache::Yes) {
+            updateMainFrameWebsitePoliciesForCommit(navigation.get(), nullptr, restoredFromBackForwardCache);
+            sendMainFrameWebsitePoliciesToRemotePages();
+        }
     }
 
     if (frame->isMainFrame()) {
@@ -11687,13 +11744,14 @@ void WebPageProxy::didCommitLoadForFrame(IPC::Connection& connection, FrameIdent
     protectedPageLoadState->commitChanges();
 #if ENABLE(WEBDRIVER_BIDI)
     if (RefPtr automationSession = activeAutomationSession())
-        automationSession->navigationCommittedForFrame(*frame, navigationID);
+        automationSession->navigationCommittedForFrame(*frame, navigationIDForClient(navigationID, navigation.get()));
 #endif
+    RefPtr clientNavigation = navigationForClient(navigation.get());
     if (m_loaderClient)
-        m_loaderClient->didCommitLoadForFrame(*this, *frame, navigation, process->transformHandlesToObjects(protect(userData.object()).get()).get());
+        m_loaderClient->didCommitLoadForFrame(*this, *frame, clientNavigation.get(), process->transformHandlesToObjects(protect(userData.object()).get()).get());
     else {
         if (frame->isMainFrame())
-            m_navigationClient->didCommitNavigation(*this, navigation, process->transformHandlesToObjects(protect(userData.object()).get()).get());
+            m_navigationClient->didCommitNavigation(*this, clientNavigation.get(), process->transformHandlesToObjects(protect(userData.object()).get()).get());
         m_navigationClient->didCommitLoadForFrame(*this, WTF::move(request), WTF::move(frameInfo));
     }
     if (frame->isMainFrame()) {
@@ -11772,17 +11830,18 @@ void WebPageProxy::didFinishDocumentLoadForFrame(IPC::Connection& connection, Fr
 
     WEBPAGEPROXY_RELEASE_LOG(Loading, "didFinishDocumentLoadForFrame: frameID=%" PRIu64 ", isMainFrame=%d", frameID.toUInt64(), frame->isMainFrame());
 
-    if (RefPtr automationSession = activeAutomationSession())
-        automationSession->documentLoadedForFrame(*frame, navigationID, timestamp);
-
     // FIXME: We should message check that navigationID is not zero here, but it's currently zero for some navigations through the back/forward cache.
     RefPtr<API::Navigation> navigation;
     if (frame->isMainFrame() && navigationID)
         navigation = m_navigationState->navigation(*navigationID);
 
+    if (RefPtr automationSession = activeAutomationSession())
+        automationSession->documentLoadedForFrame(*frame, navigationIDForClient(navigationID, navigation.get()), timestamp);
+
     if (frame->isMainFrame()) {
         Ref process = WebProcessProxy::fromConnection(connection);
-        m_navigationClient->didFinishDocumentLoad(*this, navigation, process->transformHandlesToObjects(protect(userData.object()).get()).get());
+        RefPtr clientNavigation = navigationForClient(navigation.get());
+        m_navigationClient->didFinishDocumentLoad(*this, clientNavigation.get(), process->transformHandlesToObjects(protect(userData.object()).get()).get());
         internals().didFinishDocumentLoadForMainFrameTimestamp = MonotonicTime::now();
     }
 }
@@ -12360,6 +12419,7 @@ void WebPageProxy::didFinishLoadForFrame(IPC::Connection& connection, FrameIdent
     if (frame->isMainFrame() && navigationID && m_navigationState->hasNavigation(*navigationID))
         navigation = m_navigationState->navigation(*navigationID);
 
+    RefPtr clientNavigation = navigationForClient(navigation.get());
     bool isMainFrame = frame->isMainFrame();
     if (!isMainFrame || !navigationID || navigation) {
         Ref protectedPageLoadState = pageLoadState();
@@ -12371,8 +12431,8 @@ void WebPageProxy::didFinishLoadForFrame(IPC::Connection& connection, FrameIdent
         if (RefPtr automationSession = activeAutomationSession()) {
             // Emit browsingContext.load before completing a pending navigate/reload command, which must not
             // return to the client ahead of the event it waited for.
-            automationSession->loadCompletedForFrame(*frame, navigationID, WallTime::now());
-            automationSession->navigationOccurredForFrame(*frame, navigation.get());
+            automationSession->loadCompletedForFrame(*frame, navigationIDForClient(navigationID, navigation.get()), WallTime::now());
+            automationSession->navigationOccurredForFrame(*frame, clientNavigation.get());
         }
 
         frame->didFinishLoad();
@@ -12390,16 +12450,16 @@ void WebPageProxy::didFinishLoadForFrame(IPC::Connection& connection, FrameIdent
         m_alternateHTMLNavigationIDForFailingProvisionalLoad = std::nullopt;
 
     if (m_loaderClient)
-        m_loaderClient->didFinishLoadForFrame(*this, *frame, navigation.get(), process->transformHandlesToObjects(protect(userData.object()).get()).get());
+        m_loaderClient->didFinishLoadForFrame(*this, *frame, clientNavigation.get(), process->transformHandlesToObjects(protect(userData.object()).get()).get());
     else {
         if (frame->isMainFrame())
-            m_navigationClient->didFinishNavigation(*this, navigation.get(), process->transformHandlesToObjects(protect(userData.object()).get()).get());
+            m_navigationClient->didFinishNavigation(*this, clientNavigation.get(), process->transformHandlesToObjects(protect(userData.object()).get()).get());
         m_navigationClient->didFinishLoadForFrame(*this, WTF::move(request), WTF::move(frameInfo));
     }
 
     if (isMainFrame) {
         scheduleSiteIsolationPageLoadTelemetry(*frame);
-        protectedPageClient->didFinishNavigation(navigation.get());
+        protectedPageClient->didFinishNavigation(clientNavigation.get());
 
         if (navigation)
             navigation->setClientNavigationActivity({ });
@@ -12461,26 +12521,27 @@ void WebPageProxy::didFailLoadForFrame(IPC::Connection& connection, FrameIdentif
     protectedPageLoadState->commitChanges();
 #if ENABLE(WEBDRIVER_BIDI)
     if (RefPtr automationSession = activeAutomationSession())
-        automationSession->navigationFailedForFrame(*frame, navigationID);
+        automationSession->navigationFailedForFrame(*frame, navigationIDForClient(navigationID, navigation.get()));
 #endif
 
+    RefPtr clientNavigation = navigationForClient(navigation.get());
     // Emit browsingContext.navigationFailed before completing a pending navigation command (see didFinishLoadForFrame).
     if (m_controlledByAutomation) {
         if (RefPtr automationSession = m_configuration->processPool().automationSession())
-            automationSession->navigationOccurredForFrame(*frame, navigation.get());
+            automationSession->navigationOccurredForFrame(*frame, clientNavigation.get());
     }
 
     if (m_loaderClient)
-        m_loaderClient->didFailLoadWithErrorForFrame(*this, *frame, navigation.get(), error, process->transformHandlesToObjects(protect(userData.object()).get()).get());
+        m_loaderClient->didFailLoadWithErrorForFrame(*this, *frame, clientNavigation.get(), error, process->transformHandlesToObjects(protect(userData.object()).get()).get());
     else {
         if (frame->isMainFrame())
-            m_navigationClient->didFailNavigationWithError(*this, frameInfo, navigation.get(), request.url(), error, process->transformHandlesToObjects(protect(userData.object()).get()).get());
+            m_navigationClient->didFailNavigationWithError(*this, frameInfo, clientNavigation.get(), request.url(), error, process->transformHandlesToObjects(protect(userData.object()).get()).get());
         m_navigationClient->didFailLoadWithErrorForFrame(*this, WTF::move(request), error, WTF::move(frameInfo));
     }
 
     if (isMainFrame) {
         internals().siteIsolationPageLoadTelemetryTimer.stop();
-        protectedPageClient->didFailNavigation(navigation.get());
+        protectedPageClient->didFailNavigation(clientNavigation.get());
         if (navigation)
             navigation->setClientNavigationActivity({ });
 
@@ -12540,7 +12601,7 @@ void WebPageProxy::didSameDocumentNavigationForFrame(IPC::Connection& connection
     bool shouldCompleteAutomationNavigationCommands = true;
 #if ENABLE(WEBDRIVER_BIDI)
     if (automationSession)
-        shouldCompleteAutomationNavigationCommands = automationSession->sameDocumentNavigationOccurredForFrame(*frame, navigationType, navigationID, previousURL, WebCore::IsNavigationToCurrentFragment::No);
+        shouldCompleteAutomationNavigationCommands = automationSession->sameDocumentNavigationOccurredForFrame(*frame, navigationType, navigationIDForClient(navigationID, navigation.get()), previousURL, WebCore::IsNavigationToCurrentFragment::No);
 #endif
 
     // Emit browsingContext.fragmentNavigated before completing a pending navigation command (see didFinishLoadForFrame).
@@ -12552,8 +12613,10 @@ void WebPageProxy::didSameDocumentNavigationForFrame(IPC::Connection& connection
             automationSession->navigationOccurredForFrame(*frame, nullptr, WebAutomationSession::NavigationNotification::SameDocumentNavigation);
     }
 
-    if (isMainFrame)
-        m_navigationClient->didSameDocumentNavigation(*this, navigation.get(), navigationType, process->transformHandlesToObjects(protect(userData.object()).get()).get());
+    if (isMainFrame) {
+        RefPtr clientNavigation = navigationForClient(navigation.get());
+        m_navigationClient->didSameDocumentNavigation(*this, clientNavigation.get(), navigationType, process->transformHandlesToObjects(protect(userData.object()).get()).get());
+    }
 
     if (isMainFrame)
         protectedPageClient->didSameDocumentNavigationForMainFrame(navigationType);
@@ -13044,7 +13107,8 @@ void WebPageProxy::decidePolicyForNavigationAction(Ref<WebProcessProxy>&& proces
 #if PLATFORM(COCOA)
         if (WTF::linkedOnOrAfterSDKWithBehavior(SDKAlignedBehavior::DidFailProvisionalNavigationWithErrorForFileURLNavigation)) {
             WebCore::ResourceError error { errorDomainWebKitInternal, 0, { }, "Ignoring request to load this main resource because it is outside the sandbox"_s };
-            m_navigationClient->didFailProvisionalNavigationWithError(*this, FrameInfoData { frameInfo }, navigation.get(), request.url(), error, nullptr);
+            RefPtr clientNavigation = navigationForClient(navigation.get());
+            m_navigationClient->didFailProvisionalNavigationWithError(*this, FrameInfoData { frameInfo }, clientNavigation.get(), request.url(), error, nullptr);
         }
 #endif
         return completionHandler(PolicyDecision { isNavigatingToAppBoundDomain() });
@@ -13076,7 +13140,7 @@ void WebPageProxy::decidePolicyForNavigationAction(Ref<WebProcessProxy>&& proces
     if (navigationActionData.originatorAdvancedPrivacyProtections)
         navigation->setOriginatorAdvancedPrivacyProtections(*navigationActionData.originatorAdvancedPrivacyProtections);
 
-    RefPtr mainFrameNavigation = frame.isMainFrame() ? navigation.get() : nullptr;
+    RefPtr mainFrameNavigation = frame.isMainFrame() ? navigationForClient(navigation.get()) : nullptr;
     RefPtr sourceFrameInfo = navigation->originatingFrameInfo();
     RefPtr originatingFrame = WebFrameProxy::webFrame(sourceFrameInfo->frameInfoData().frameID);
 
@@ -13211,7 +13275,8 @@ void WebPageProxy::decidePolicyForNavigationAction(Ref<WebProcessProxy>&& proces
         if (policyAction != PolicyAction::Ignore) {
             if (!setIsNavigatingToAppBoundDomainAndCheckIfPermitted(frame->isMainFrame(), navigation->currentRequest().url(), isAppBoundDomain)) {
                 auto error = errorForUnpermittedAppBoundDomainNavigation(navigation->currentRequest().url());
-                m_navigationClient->didFailProvisionalNavigationWithError(*this, FrameInfoData { frameInfo }, navigation.get(), navigation->currentRequest().url(), error, nullptr);
+                RefPtr clientNavigation = navigationForClient(navigation.get());
+                m_navigationClient->didFailProvisionalNavigationWithError(*this, FrameInfoData { frameInfo }, clientNavigation.get(), navigation->currentRequest().url(), error, nullptr);
                 WEBPAGEPROXY_RELEASE_LOG_ERROR(Loading, "Ignoring request to load this main resource because it is attempting to navigate away from an app-bound domain or navigate after using restricted APIs");
                 completionHandlerWrapper(PolicyAction::Ignore);
                 return;
@@ -13245,7 +13310,8 @@ void WebPageProxy::decidePolicyForNavigationAction(Ref<WebProcessProxy>&& proces
                     navigation->setSafeBrowsingWarning(nullptr);
                     if (!frame->isMainFrame()) {
                         auto error = interruptedForPolicyChangeError(navigation->currentRequest());
-                        m_navigationClient->didFailProvisionalNavigationWithError(*this, FrameInfoData { frameInfo }, navigation.get(), navigation->currentRequest().url(), error, nullptr);
+                        RefPtr clientNavigation = navigationForClient(navigation.get());
+                        m_navigationClient->didFailProvisionalNavigationWithError(*this, FrameInfoData { frameInfo }, clientNavigation.get(), navigation->currentRequest().url(), error, nullptr);
                         WEBPAGEPROXY_RELEASE_LOG(Loading, "decidePolicyForNavigationAction: Ignoring download because Safe Browsing found a match.");
                         completionHandlerWrapper(PolicyAction::Ignore);
                         return;
@@ -13296,7 +13362,8 @@ void WebPageProxy::decidePolicyForNavigationAction(Ref<WebProcessProxy>&& proces
 
             auto failProvisionalNavigation = [&] {
                 auto error = interruptedForPolicyChangeError(navigation->currentRequest());
-                m_navigationClient->didFailProvisionalNavigationWithError(*this, FrameInfoData { frameInfo }, navigation.get(), navigation->currentRequest().url(), error, nullptr);
+                RefPtr clientNavigation = navigationForClient(navigation.get());
+                m_navigationClient->didFailProvisionalNavigationWithError(*this, FrameInfoData { frameInfo }, clientNavigation.get(), navigation->currentRequest().url(), error, nullptr);
                 completionHandlerWrapper(PolicyAction::Ignore);
             };
 
@@ -13556,8 +13623,9 @@ void WebPageProxy::decidePolicyForResponseShared(Ref<WebProcessProxy>&& processM
     MESSAGE_CHECK_URL_COMPLETION(process, request.url(), completionHandler({ }));
     MESSAGE_CHECK_URL_COMPLETION(process, response.url(), completionHandler({ }));
     RefPtr navigation = navigationID ? m_navigationState->navigation(*navigationID) : nullptr;
+    RefPtr clientNavigation = navigationForClient(navigation.get());
 
-    Ref navigationResponse = API::NavigationResponse::create(API::FrameInfo::create(FrameInfoData { frameInfo }).get(), request, response, canShowMIMEType, WTF::move(downloadAttribute), navigation.get());
+    Ref navigationResponse = API::NavigationResponse::create(API::FrameInfo::create(FrameInfoData { frameInfo }).get(), request, response, canShowMIMEType, WTF::move(downloadAttribute), clientNavigation.get());
 
     auto expectSafeBrowsing = ShouldExpectSafeBrowsingResult::No;
     MonotonicTime requestStart;
@@ -13622,7 +13690,8 @@ void WebPageProxy::decidePolicyForResponseShared(Ref<WebProcessProxy>&& processM
                 if (RefPtr safeBrowsingWarning = navigation->safeBrowsingWarning()) {
                     if (!frame->isMainFrame()) {
                         auto error = interruptedForPolicyChangeError(navigation->currentRequest());
-                        m_navigationClient->didFailProvisionalNavigationWithError(*this, FrameInfoData { frameInfo }, navigation.get(), request.url(), error, nullptr);
+                        RefPtr clientNavigation = navigationForClient(navigation.get());
+                        m_navigationClient->didFailProvisionalNavigationWithError(*this, FrameInfoData { frameInfo }, clientNavigation.get(), request.url(), error, nullptr);
                         completionHandlerWrapper(PolicyAction::Ignore);
                         return;
                     }
@@ -13660,7 +13729,8 @@ void WebPageProxy::decidePolicyForResponseShared(Ref<WebProcessProxy>&& processM
 
             if (!frame->isMainFrame()) {
                 auto error = interruptedForPolicyChangeError(navigation->currentRequest());
-                m_navigationClient->didFailProvisionalNavigationWithError(*this, FrameInfoData { frameInfo }, navigation.get(), request.url(), error, nullptr);
+                RefPtr clientNavigation = navigationForClient(navigation.get());
+                m_navigationClient->didFailProvisionalNavigationWithError(*this, FrameInfoData { frameInfo }, clientNavigation.get(), request.url(), error, nullptr);
                 WEBPAGEPROXY_RELEASE_LOG(Loading, "decidePolicyForResponseShared: Ignoring request to load subframe resource because Safe Browsing found a match.");
                 completionHandlerWrapper(PolicyAction::Ignore);
                 return;
@@ -17814,6 +17884,7 @@ void WebPageProxy::resetStateAfterProcessTermination(ProcessTerminationReason re
         m_sessionHistoryTraversalQueue->cancel();
 
         internals().pendingBackForwardCachedChildren.clear();
+        internals().pendingRestoredBackForwardWebsitePolicies.clear();
         auto pendingIframeRestores = std::exchange(internals().pendingBackForwardIframeRestores, { });
         for (auto& pendingRestore : borrow(pendingIframeRestores).values())
             restoreOrCancelPendingBackForwardIframes(*pendingRestore, RestoredFromBackForwardCache::No);
@@ -17842,6 +17913,8 @@ void WebPageProxy::provisionalLoadWasCancelledBeforeStarting(WebCore::Navigation
     if (m_alternateHTMLNavigationIDForFailingProvisionalLoad == navigationID)
         m_alternateHTMLNavigationIDForFailingProvisionalLoad = std::nullopt;
     m_sessionHistoryTraversalQueue->mainFrameLoadDidFinish(navigationID);
+    if (RefPtr navigation = m_navigationState->navigation(navigationID); navigation && navigation->isAlternateHTMLLoad())
+        m_navigationState->didDestroyNavigation(navigation->processID(), navigationID);
 }
 
 NODELETE static bool shouldReloadAfterProcessTermination(ProcessTerminationReason reason)
@@ -18178,7 +18251,8 @@ void WebPageProxy::resetState(ResetStateReason resetStateReason)
     internals().findOverlayGeneration.increment();
 
     if (resetStateReason != ResetStateReason::NavigationSwap) {
-        m_pendingAlternateHTMLNavigation = nullptr;
+        if (RefPtr pendingAlternateHTMLNavigation = std::exchange(m_pendingAlternateHTMLNavigation, nullptr))
+            m_navigationState->didDestroyNavigation(pendingAlternateHTMLNavigation->processID(), pendingAlternateHTMLNavigation->navigationID());
         m_alternateHTMLNavigationIDForFailingProvisionalLoad = std::nullopt;
     }
 
@@ -20277,8 +20351,68 @@ bool WebPageProxy::willHandleHorizontalScrollEvents() const
 
 void WebPageProxy::updateWebsitePolicies(const API::WebsitePolicies& policies)
 {
-    forEachWebContentProcess([&] (auto& process, auto pageID) {
-        process.send(Messages::WebPage::UpdateWebsitePolicies(policies.dataForProcess(process)), pageID);
+    Ref updatedPolicies = API::WebsitePolicies::createByUpdatingPolicies(protect(m_mainFrameWebsitePolicies).get(), policies);
+    if (internals().mainFrameContentExtensionsDisabledByReload)
+        updatedPolicies->setContentExtensionEnablement({ ContentExtensionDefaultEnablement::Disabled, { } });
+    m_mainFrameWebsitePolicies = updatedPolicies.copyRef();
+
+    Ref mainProcess = legacyMainFrameProcess();
+    mainProcess->send(Messages::WebPage::UpdateWebsitePolicies(updatedPolicies->dataForProcess(mainProcess)), webPageIDInMainFrameProcess());
+
+    sendMainFrameWebsitePoliciesToRemotePages();
+}
+
+WebsitePoliciesData WebPageProxy::remotePageWebsitePoliciesForBackForwardCacheRestore(API::Navigation& navigation)
+{
+    RefPtr sourcePolicies = navigation.websitePolicies() ? navigation.websitePolicies() : navigation.cachedWebsitePolicies();
+    RefPtr effectivePolicies = websitePoliciesWithReloadContentExtensionEnablement(sourcePolicies.get(), navigation.cachedContentExtensionsDisabledByReload());
+    return effectivePolicies ? effectivePolicies->dataForRemotePage() : WebsitePoliciesData { };
+}
+
+void WebPageProxy::saveMainFrameWebsitePoliciesToBackForwardCacheEntry(WebBackForwardCacheEntry& entry) const
+{
+    RefPtr mainFrameWebsitePolicies = m_mainFrameWebsitePolicies;
+    entry.setWebsitePolicies(mainFrameWebsitePolicies ? RefPtr { mainFrameWebsitePolicies->copy() } : nullptr);
+    entry.setContentExtensionsDisabledByReload(internals().mainFrameContentExtensionsDisabledByReload);
+}
+
+void WebPageProxy::updateMainFrameWebsitePoliciesForCommit(API::Navigation* navigation, API::WebsitePolicies* fallbackPolicies, RestoredFromBackForwardCache restoredFromBackForwardCache)
+{
+    RefPtr<WebBackForwardListItem> targetItem = navigation ? navigation->targetItem() : nullptr;
+    if (!targetItem && restoredFromBackForwardCache == RestoredFromBackForwardCache::Yes)
+        targetItem = backForwardList().currentItem();
+    auto pendingRestored = targetItem ? internals().pendingRestoredBackForwardWebsitePolicies.takeOptional(targetItem->identifier()) : std::nullopt;
+    internals().pendingRestoredBackForwardWebsitePolicies.clear();
+
+    bool contentExtensionsDisabledByReload = false;
+    RefPtr<API::WebsitePolicies> sourcePolicies;
+    if (restoredFromBackForwardCache == RestoredFromBackForwardCache::Yes) {
+        contentExtensionsDisabledByReload = (pendingRestored && pendingRestored->contentExtensionsDisabledByReload)
+            || (navigation && navigation->cachedContentExtensionsDisabledByReload());
+        if (navigation && navigation->websitePolicies())
+            sourcePolicies = navigation->websitePolicies();
+        else if (pendingRestored && pendingRestored->websitePolicies)
+            sourcePolicies = pendingRestored->websitePolicies;
+        else if (navigation && navigation->cachedWebsitePolicies())
+            sourcePolicies = navigation->cachedWebsitePolicies();
+        else
+            sourcePolicies = fallbackPolicies;
+    } else {
+        contentExtensionsDisabledByReload = navigation ? !navigation->userContentExtensionsEnabled() : false;
+        sourcePolicies = navigation && navigation->websitePolicies() ? navigation->websitePolicies() : fallbackPolicies;
+    }
+
+    m_mainFrameWebsitePolicies = websitePoliciesWithReloadContentExtensionEnablement(sourcePolicies.get(), contentExtensionsDisabledByReload);
+    internals().mainFrameContentExtensionsDisabledByReload = contentExtensionsDisabledByReload;
+}
+
+void WebPageProxy::sendMainFrameWebsitePoliciesToRemotePages()
+{
+    RefPtr websitePolicies = m_mainFrameWebsitePolicies;
+    auto remotePageData = websitePolicies ? websitePolicies->dataForRemotePage() : WebsitePoliciesData { };
+    protect(browsingContextGroup())->forEachRemotePage(*this, [&](auto& remotePage) {
+        Ref process = remotePage.process();
+        process->send(Messages::WebPage::UpdateWebsitePolicies(remotePageData), remotePage.pageID());
     });
 }
 
@@ -24884,6 +25018,7 @@ void WebPageProxy::didCacheBackForwardItem(BackForwardItemIdentifier itemID, Com
     // They are stored in the cache entry, reattached in didCommitLoadForFrame when the page is restored,
     // and released when the entry is discarded.
     entry->setCachedChildren(mainFrame->takeChildFrames());
+    saveMainFrameWebsitePoliciesToBackForwardCacheEntry(*entry);
 
     suspendIframeProcessesForBackForwardCache(*item, WTF::move(iframeProcesses), WTF::move(completionHandler));
 }
@@ -24897,6 +25032,10 @@ void WebPageProxy::takeBackForwardCacheEntryForAllowedNavigation(API::Navigation
     RefPtr entry = item ? item->backForwardCacheEntry() : nullptr;
     if (!entry || item->suspendedPage() || entry->processIdentifier() != mainFrameProcess.coreProcessIdentifier())
         return;
+
+    RefPtr cachedPolicies = entry->websitePolicies();
+    navigation.setCachedWebsitePolicies(cachedPolicies ? RefPtr { cachedPolicies->copy() } : nullptr);
+    navigation.setCachedContentExtensionsDisabledByReload(entry->contentExtensionsDisabledByReload());
 
     auto [cachedChildren, iframeProcesses] = entry->takeForRestoration();
     auto itemID = item->identifier();
@@ -25003,6 +25142,11 @@ void WebPageProxy::didTakeBackForwardItemForRestoration(BackForwardItemIdentifie
     }
 
     Ref entry = *item->backForwardCacheEntry();
+    RefPtr cachedPolicies = entry->websitePolicies();
+    internals().pendingRestoredBackForwardWebsitePolicies.set(itemID, Internals::PendingRestoredBackForwardWebsitePolicies {
+        cachedPolicies ? RefPtr { cachedPolicies->copy() } : nullptr,
+        entry->contentExtensionsDisabledByReload()
+    });
     if (entry->hasCachedChildren()) {
         auto [cachedChildren, _] = entry->takeForRestoration();
         internals().pendingBackForwardCachedChildren.set(itemID, WTF::move(cachedChildren));
