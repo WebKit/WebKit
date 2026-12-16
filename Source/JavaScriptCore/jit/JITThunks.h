@@ -239,6 +239,12 @@ class NativeExecutable;
     macro(PutByValIndexedProxyObjectStrictStoreHandler, putByValIndexedProxyObjectStrictStoreHandler) \
     macro(PutByValIndexedProxyObjectSloppyStoreHandler, putByValIndexedProxyObjectSloppyStoreHandler) \
     macro(InstanceOfMegamorphicHandler, instanceOfMegamorphicHandler) \
+    macro(GetByIdLoadOwnPropertyViaGlobalProxyHandler, getByIdLoadOwnPropertyViaGlobalProxyHandler) \
+    macro(GetByIdLoadPrototypePropertyViaGlobalProxyHandler, getByIdLoadPrototypePropertyViaGlobalProxyHandler) \
+    macro(GetByIdMissViaGlobalProxyHandler, getByIdMissViaGlobalProxyHandler) \
+    macro(GetByIdGetterViaGlobalProxyHandler, getByIdGetterViaGlobalProxyHandler) \
+    macro(PutByIdStrictSetterViaGlobalProxyHandler, putByIdStrictSetterViaGlobalProxyHandler) \
+    macro(PutByIdSloppySetterViaGlobalProxyHandler, putByIdSloppySetterViaGlobalProxyHandler) \
     macro(PutByIdTransitionNonAllocatingHandler, putByIdTransitionNonAllocatingHandler) \
     macro(PutByValWithStringTransitionNonAllocatingHandler, putByValWithStringTransitionNonAllocatingHandler) \
     macro(PutByValWithSymbolTransitionNonAllocatingHandler, putByValWithSymbolTransitionNonAllocatingHandler) \
@@ -319,6 +325,7 @@ class NativeExecutable;
     macro(GetPrivateNameIndexedMegamorphicLoadHandler, getPrivateNameIndexedMegamorphicLoadHandler) \
     macro(InByValIndexedMegamorphicInHandler, inByValIndexedMegamorphicInHandler) \
     macro(PutByValIndexedMegamorphicStoreHandler, putByValIndexedMegamorphicStoreHandler) \
+    macro(PutByIdReplaceViaGlobalProxyHandler, putByIdReplaceViaGlobalProxyHandler) \
 
 #define JSC_FOR_EACH_VM_DEPENDENT_COMMON_THUNK(macro) \
     JSC_FOR_EACH_VM_DEPENDENT_EAGER_COMMON_THUNK(macro) \
