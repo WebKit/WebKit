@@ -150,12 +150,17 @@ void executeScript(const SourcePairs& scriptPairs, WKWebView *webView, API::Cont
     }).get()];
 }
 
-void injectStyleSheets(const SourcePairs& styleSheetPairs, WKWebView *webView, API::ContentWorld& executionWorld, WebCore::UserStyleLevel styleLevel, WebCore::UserContentInjectedFrames injectedFrames, WebExtensionContext& context)
+void injectStyleSheets(const SourcePairs& styleSheetPairs, WKWebView *webView, API::ContentWorld& executionWorld, WebCore::UserStyleLevel styleLevel, WebCore::UserContentInjectedFrames injectedFrames, WebExtensionTab& tab, WebExtensionContext& context)
 {
     Ref page = *webView._page;
 
+    // Scope the style sheet to the frames the extension has host access to, mirroring the per-frame
+    // hasPermission(frameURL, tab) check on the executeScript() path.
+    auto allowList = copyToVector(context.grantedHostMatchPatternStrings(&tab));
+    auto blockList = copyToVector(context.deniedHostMatchPatternStrings());
+
     for (auto& styleSheet : borrow(styleSheetPairs)) {
-        auto userStyleSheet = API::UserStyleSheet::create(WebCore::UserStyleSheet { styleSheet.first, styleSheet.second, { }, { }, injectedFrames, WebCore::UserContentMatchParentFrame::Never, styleLevel, std::nullopt }, executionWorld, page.ptr());
+        auto userStyleSheet = API::UserStyleSheet::create(WebCore::UserStyleSheet { styleSheet.first, styleSheet.second, Vector { allowList }, Vector { blockList }, injectedFrames, WebCore::UserContentMatchParentFrame::Never, styleLevel, std::nullopt }, executionWorld, page.ptr());
 
         Ref controller = page->userContentController();
         controller->addUserStyleSheet(userStyleSheet);

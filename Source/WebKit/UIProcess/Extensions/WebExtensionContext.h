@@ -458,6 +458,14 @@ public:
     const PermissionMatchPatternsMap& deniedPermissionMatchPatterns() LIFETIME_BOUND;
     void setDeniedPermissionMatchPatterns(PermissionMatchPatternsMap&&, EqualityOnly = EqualityOnly::Yes);
 
+    // Revoked host patterns expanded to match-pattern strings for injected-content block lists, skipping
+    // "all hosts" revocations since a granted specific host wins over those. limitToPattern narrows the result.
+    HashSet<String> deniedHostMatchPatternStrings(const WebExtensionMatchPattern* limitToPattern = nullptr);
+
+    // Granted host patterns expanded to match-pattern strings for injected-content allow lists, including the
+    // extension's own origin and, when a tab is given, its activeTab grant.
+    HashSet<String> grantedHostMatchPatternStrings(WebExtensionTab* = nullptr);
+
     bool requestedOptionalAccessToAllHosts() const { return m_requestedOptionalAccessToAllHosts; }
     void setRequestedOptionalAccessToAllHosts(bool requested) { m_requestedOptionalAccessToAllHosts = requested; }
 

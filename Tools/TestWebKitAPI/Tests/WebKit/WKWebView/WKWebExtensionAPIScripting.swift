@@ -29,6 +29,7 @@ private import TestWebKitAPILibrary.Helpers.cocoa.TestNavigationDelegate
 private import TestWebKitAPILibrary.Helpers.cocoa.WebExtensionUtilities
 import Testing
 import WebKit
+private import WebKit_Private._WKFrameTreeNode
 private import WebKit_Private._WKWebExtensionContext
 private import WebKit_Private.WKProcessPoolPrivate
 private import WebKit_Private.WKUserContentControllerPrivate
@@ -1116,6 +1117,93 @@ struct WKWebExtensionAPIScriptingTests {
             webView.load(URLRequest(url: url))
 
             try await manager.run()
+        }
+    }
+
+    // The main frame is on a granted origin and embeds a subframe on an origin the extension is explicitly denied.
+    @Test
+    func insertCSSDoesNotReachDeniedCrossSiteFrame() async throws {
+        let manifest: [String: Any] = [
+            "manifest_version": 3,
+
+            "name": "Scripting Test",
+            "description": "Scripting Test",
+            "version": "1",
+
+            "permissions": ["scripting"],
+            "host_permissions": ["*://localhost/*"],
+
+            "background": [
+                "scripts": ["background.js"],
+                "type": "module",
+                "persistent": false,
+            ],
+        ]
+
+        var server = try HTTPServer(protocol: .http) {
+            Route("/", headerFields: ["Content-Type": "text/html"]) {
+                "<body><script>document.write(\"<iframe src='http://127.0.0.1:\" + location.port + \"/frame.html'></iframe>\")</script></body>"
+            }
+            Route("/frame.html", headerFields: ["Content-Type": "text/html"]) {
+                "<body style='background-color: blue'></body>"
+            }
+        }
+
+        let backgroundScript = """
+            const pinkValue = 'rgb(255, 192, 203)'
+
+            function getBackgroundColor() { return window.getComputedStyle(document.body).getPropertyValue('background-color') }
+
+            browser.tabs.onUpdated.addListener(async (tabId, changeInfo, tab) => {
+              if (tab.status !== 'complete')
+                return
+
+              let results = await browser.scripting.executeScript({ target: { tabId, allFrames: true }, func: getBackgroundColor })
+              browser.test.assertEq(results.length, 2, 'Both frames should be present')
+
+              // The extension has no host permission for the subframe, so executeScript is blocked there.
+              const deniedFrame = results.find((result) => result.error)
+              browser.test.assertTrue(!!deniedFrame, 'executeScript should be blocked in the denied cross-site frame')
+              browser.test.assertTrue((deniedFrame?.error || '').includes('does not have access to this frame'), 'executeScript reports a per-frame access error for the denied frame')
+
+              await browser.scripting.insertCSS({ target: { tabId, allFrames: true }, css: 'body { background-color: pink !important }' })
+
+              results = await browser.scripting.executeScript({ target: { tabId }, func: getBackgroundColor })
+              browser.test.assertEq(results[0].result, pinkValue, 'insertCSS should style the granted main frame')
+
+              browser.test.sendMessage('Did Insert CSS')
+            })
+
+            browser.test.sendMessage('Load Tab')
+            """
+
+        try await server.run { configuration in
+            let manager = try loadWebExtension(manifest: manifest, resources: ["background.js": backgroundScript])
+            let context = try requireNonNil(manager.context)
+
+            let grantedURL = configuration.localhostAddress
+            let grantedPattern = try requireNonNil(WKWebExtension.MatchPattern.cachedPattern(matchingAllPathsOf: grantedURL))
+            context.setPermissionStatus(.grantedExplicitly, for: grantedPattern)
+
+            let deniedPattern = try requireNonNil(WKWebExtension.MatchPattern.cachedPattern(matchingAllPathsOf: configuration.address))
+            context.setPermissionStatus(.deniedExplicitly, for: deniedPattern)
+
+            try await manager.waitForTestMessage("Load Tab")
+
+            let webView = try requireNonNil(manager.defaultTab?.webView)
+            webView.load(URLRequest(url: configuration.localhostAddress))
+
+            try await manager.waitForTestMessage("Did Insert CSS")
+
+            // Read the denied subframe's style from the host, which is not subject to the extension's host
+            // permissions. It must remain its original blue rather than the injected pink.
+            let mainFrame = try requireNonNil(await webView._frames())
+            let deniedFrame = try requireNonNil(mainFrame.childFrames.first { $0.info.request.url?.host == "127.0.0.1" })
+
+            let script = "window.getComputedStyle(document.body).getPropertyValue('background-color')"
+            let backgroundColor = try await webView.evaluateJavaScript(script, in: deniedFrame.info, contentWorld: .page) as? String
+
+            expectEqual(backgroundColor, "rgb(0, 0, 255)")
         }
     }
 
