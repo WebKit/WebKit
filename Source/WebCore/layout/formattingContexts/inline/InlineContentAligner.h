@@ -41,7 +41,8 @@ public:
 
     static InlineLayoutUnit applyRubyAlign(RubyAlign, std::span<LineRun>, InlineLayoutUnit spaceToDistribute);
 
-    static LayoutUnit applyAlignContent(const ElementBox& rootBox, LayoutUnit contentBoxLogicalHeight, LayoutUnit contentLogicalHeight, InlineDisplay::Content&, PlacedFloats&);
+    static std::optional<LayoutUnit> alignContentOffset(const ElementBox& rootBox, LayoutUnit contentBoxLogicalHeight, LayoutUnit contentLogicalHeight);
+    static void moveContentInBlockDirection(const ElementBox& rootBox, LayoutUnit offset, InlineDisplay::Content&, PlacedFloats&);
 
     enum class AdjustContentOnlyInsideRubyBase : bool { No, Yes };
     static void adjustRubyBaseContentWithAlignmentOffset(std::span<InlineDisplay::Box>, const HashMap<const Box*, InlineLayoutUnit>& alignmentOffsetList, InlineFormattingContext&);
