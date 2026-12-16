@@ -1375,15 +1375,15 @@ RefPtr<GraphicsContextGL> WebChromeClient::createGraphicsContextGL(const Graphic
 #if HAVE(WEBGPU_IMPLEMENTATION)
 RefPtr<WebCore::WebGPUIntegration> WebChromeClient::createGPUForWebGPU() const
 {
-#if ENABLE(GPU_PROCESS)
-    RefPtr page = m_page.get();
+    RefPtr page = m_page;
     if (!page)
         return nullptr;
+#if ENABLE(GPU_PROCESS)
     return RemoteGPUProxy::create(ModelDowncastConvertToBackingContext::create(), page.releaseNonNull());
 #else
     return WebCore::createWebGPUIntegration([](Function<void()>&& workItem) {
         callOnMainRunLoop(WTF::move(workItem));
-    }, nullptr);
+    }, nullptr, page->corePage()->settings().webGPUSwiftWGSLEnabled() ? ::WebGPU::WGSLCompiler::Swift : ::WebGPU::WGSLCompiler::Cxx);
 #endif
 }
 #endif

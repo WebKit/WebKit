@@ -699,6 +699,76 @@ if (ENABLE_WEBGPU)
         DESTINATION "${TESTWEBKITAPI_RUNTIME_OUTPUT_DIRECTORY}/shaders"
     )
     add_dependencies(TestWGSL TestWGSLShaders)
+
+    if (ENABLE_WEBGPU_SWIFT)
+        list(APPEND TestWGSL_SOURCES
+            Tests/WGSL/ASTStringDumperTests.swift
+            Tests/WGSL/AliasAnalysisTests.swift
+            Tests/WGSL/AttributeValidatorTests.swift
+            Tests/WGSL/BinaryEmissionTests.swift
+            Tests/WGSL/BoundsCheckTests.swift
+            Tests/WGSL/BuildConfigurationTests.swift
+            Tests/WGSL/ByteSizeTests.swift
+            Tests/WGSL/CallGraphTests.swift
+            Tests/WGSL/CodeUnitTests.swift
+            Tests/WGSL/ConstEvalArithmeticTests.swift
+            Tests/WGSL/ConstLiteralTests.swift
+            Tests/WGSL/ConstantFunctionsTests.swift
+            Tests/WGSL/ConstantTableTests.swift
+            Tests/WGSL/ConstantValueTests.swift
+            Tests/WGSL/ContainersTests.swift
+            Tests/WGSL/EntryPointRewriterTests.swift
+            Tests/WGSL/EvaluateTests.swift
+            Tests/WGSL/EvaluationOrderRewriterTests.swift
+            Tests/WGSL/GlobalSortingTests.swift
+            Tests/WGSL/GlobalVariableRewriterInitializationTests.swift
+            Tests/WGSL/GlobalVariableRewriterTests.swift
+            Tests/WGSL/HalfTests.swift
+            Tests/WGSL/IOValidatorTests.swift
+            Tests/WGSL/IRStorageTests.swift
+            Tests/WGSL/LexerTests.swift
+            Tests/WGSL/MSLWriterTests.swift
+            Tests/WGSL/MangleNamesTests.swift
+            Tests/WGSL/MetalCompilationTests.swift
+            Tests/WGSL/MetalFunctionWriterStatementsTests.swift
+            Tests/WGSL/MetalFunctionWriterTests.swift
+            Tests/WGSL/MetalFunctionWriterTypesTests.swift
+            Tests/WGSL/MetalGenerationTests.swift
+            Tests/WGSL/MinBindingSizeWriteBackTests.swift
+            Tests/WGSL/NumberFormatTests.swift
+            Tests/WGSL/NumberParsingTests.swift
+            Tests/WGSL/OverloadTests.swift
+            Tests/WGSL/ParserTests.swift
+            Tests/WGSL/ParserTokenStreamTests.swift
+            Tests/WGSL/PipelineConstantsTests.swift
+            Tests/WGSL/PointerRewriterTests.swift
+            Tests/WGSL/RecursionBudgetTests.swift
+            Tests/WGSL/ReflectionTests.swift
+            Tests/WGSL/ReplaceSiteTests.swift
+            Tests/WGSL/RollbackTests.swift
+            Tests/WGSL/ScopedVisitorTests.swift
+            Tests/WGSL/SymbolTableTests.swift
+            Tests/WGSL/TestWGSLAPI.swift
+            Tests/WGSL/TraversalOrderTests.swift
+            Tests/WGSL/TypeCheckingTests.swift
+            Tests/WGSL/TypeQueryTests.swift
+            Tests/WGSL/TypeStoreTests.swift
+            Tests/WGSL/UniformityAnalysisTests.swift
+            Tests/WGSL/WGSLDump.swift
+            Tests/WGSL/WGSLEnumsTests.swift
+            Tests/WGSL/WGSLGoldenTests.swift
+            Tests/WGSL/WTFHashTests.swift
+            Tests/WGSL/WorkaroundGoldenTests.swift
+        )
+        # Whole archive, since the linker otherwise drops the members that hold only types and conformances.
+        list(APPEND TestWGSL_LIBRARIES "$<LINK_LIBRARY:WHOLE_ARCHIVE,WGSL>")
+        webkit_target_add_swift_options(TestWGSL "-I$<TARGET_PROPERTY:WGSL,BINARY_DIR>")
+        WEBKIT_COPY_DIRECTORY(TestWGSLGoldens
+            SOURCE "${TESTWEBKITAPI_DIR}/Tests/WGSL/goldens"
+            DESTINATION "${TESTWEBKITAPI_RUNTIME_OUTPUT_DIRECTORY}/goldens"
+        )
+        add_dependencies(TestWGSL TestWGSLGoldens)
+    endif ()
 endif ()
 
 # Common framework header directories needed by config.h (<wtf/Platform.h>, <WebKit/WebKit2_C.h>, etc.)

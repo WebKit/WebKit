@@ -191,6 +191,7 @@ public:
     RefPtr<WebGPU::Instance> instance() const final;
     // The Metal instance, for the callers that need what only it has.
     ThreadSafeWeakPtr<Instance> weakInstance() const { return m_instance; }
+    WebGPU::WGSLCompiler wgslCompiler() const { return m_wgslCompiler; }
     Adapter& adapter() const final { return m_adapter; }
 #if PLATFORM(IOS_FAMILY_SIMULATOR) && CPU(ARM64)
     // MTLSimDevice reports hasUnifiedMemory = NO, even though MTLStorageModeShared is the only
@@ -483,6 +484,7 @@ private:
     const Ref<Adapter> m_adapter;
     const ThreadSafeWeakPtr<Instance> m_instance;
     const Ref<BufferMemoryTracker> m_bufferMemoryTracker;
+    const WebGPU::WGSLCompiler m_wgslCompiler { WebGPU::WGSLCompiler::Swift };
 #if HAVE(COREVIDEO_METAL_SUPPORT)
     RetainPtr<CVMetalTextureCacheRef> m_coreVideoTextureCache;
     mutable RetainPtr<CFTypeRef> m_pixelTransferSession;

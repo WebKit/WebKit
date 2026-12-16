@@ -120,6 +120,7 @@ public:
     NODELETE const std::optional<const MachSendRight>& webProcessID() const;
     id<MTLDevice> device() const;
     Ref<BufferMemoryTracker> bufferMemoryTracker() const { return m_bufferMemoryTracker; }
+    WebGPU::WGSLCompiler wgslCompiler() const { return m_wgslCompiler; }
 
     // Every asynchronous compile signals the semaphore once its Metal completion handler no longer
     // holds the instance. See callOnWebGPUThread().
@@ -130,7 +131,7 @@ public:
     }
 
 private:
-    Instance(Function<void(WorkItem&&)>&& scheduleWork, const WTF::MachSendRight* webProcessResourceOwner);
+    Instance(Function<void(WorkItem&&)>&& scheduleWork, const WTF::MachSendRight* webProcessResourceOwner, WebGPU::WGSLCompiler);
     explicit Instance();
 
     using CommandBufferContainer = Vector<WeakObjCPtr<id<MTLCommandBuffer>>>;
@@ -140,6 +141,7 @@ private:
     const Ref<BufferMemoryTracker> m_bufferMemoryTracker;
     // Null when the work runs on the thread that schedules it.
     const Function<void(WorkItem&&)> m_scheduleWork;
+    const WebGPU::WGSLCompiler m_wgslCompiler { WebGPU::WGSLCompiler::Swift };
     const Box<Semaphore> m_asyncCompileCompletions { Box<Semaphore>::create(0) };
     // The asynchronous compiles started since destroy() last waited for them.
     uint64_t m_startedAsyncCompileCount { 0 };

@@ -38,7 +38,7 @@ class ProcessIdentity;
 
 // Runs a work item on the thread that the WebGPU objects call back on.
 using WebGPUScheduleWorkFunction = Function<void(Function<void()>&&)>;
-WEBCORE_EXPORT RefPtr<WebGPUIntegration> createWebGPUIntegration(WebGPUScheduleWorkFunction&&, const ProcessIdentity*);
+WEBCORE_EXPORT RefPtr<WebGPUIntegration> createWebGPUIntegration(WebGPUScheduleWorkFunction&&, const ProcessIdentity*, ::WebGPU::WGSLCompiler);
 
 } // namespace WebCore
 
