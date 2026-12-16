@@ -1245,7 +1245,7 @@ void WebAutomationSessionProxy::locateNodesForBidi(WebCore::PageIdentifier pageI
     if (exception || !JSValueIsString(context, result))
         return completionHandler({ }, Inspector::Protocol::AutomationHelpers::getEnumConstantValue(Inspector::Protocol::Automation::ErrorMessage::InternalError));
 
-    completionHandler(adoptRef(JSValueToStringCopy(context, result, nullptr))->string(), { });
+    completionHandler(String { adoptRef(JSValueToStringCopy(context, result, nullptr))->string() }, { });
 }
 
 #if ENABLE(WEBDRIVER_BIDI)

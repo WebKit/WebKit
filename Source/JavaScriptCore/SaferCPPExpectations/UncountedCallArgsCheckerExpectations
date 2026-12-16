@@ -1,9 +1,7 @@
 API/APICallbackFunction.h
 API/JSCallbackConstructor.cpp
 API/JSCallbackObject.h
-API/JSCallbackObjectFunctions.h
 API/JSClassRef.cpp
-API/JSObjectRef.cpp
 API/JSScript.mm
 API/JSTypedArray.cpp
 API/JSWrapperMap.mm

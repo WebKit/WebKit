@@ -643,7 +643,7 @@ TEST_F(WTF_URL, IsolatedCopy)
     auto* originalStringImpl = url1.string();
     URL url1Copy = url1.isolatedCopy();
     EXPECT_EQ(url1Copy, url1);
-    EXPECT_NE(url1Copy.string(), originalStringImpl); // Should have done a deep copy of the String.
+    EXPECT_EQ(url1Copy.string(), originalStringImpl); // Strings can be shared across threads, so the copy shares the StringImpl.
 
     // Tests optimization for URL::isolatedCopy() on a r-value reference.
     URL url2 { "https://www.webkit.org"_s };

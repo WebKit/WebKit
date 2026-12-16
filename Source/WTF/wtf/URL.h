@@ -131,11 +131,9 @@ public:
     // Similar to strippedForUseAsReferrer except we also remove the query component.
     WTF_EXPORT_PRIVATE RefPtr<StringImpl> strippedForUseAsReport() const;
 
-    // Makes a deep copy. Helpful only if you need to use a URL on another
-    // thread. Since the underlying StringImpl objects are immutable, there's
-    // no other reason to ever prefer isolatedCopy() over plain old assignment.
-    WTF_EXPORT_PRIVATE URL isolatedCopy() const &;
-    WTF_EXPORT_PRIVATE URL isolatedCopy() &&;
+    // URLs can be shared across threads, so this is the same as a copy.
+    URL isolatedCopy() const & { return *this; }
+    URL isolatedCopy() && { return WTF::move(*this); }
 
     bool isNull() const;
     bool isEmpty() const;

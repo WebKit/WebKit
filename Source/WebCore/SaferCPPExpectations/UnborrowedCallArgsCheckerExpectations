@@ -212,7 +212,6 @@ platform/network/FormData.cpp
 platform/network/FormDataBuilder.cpp
 platform/network/HTTPHeaderMap.h
 platform/network/HTTPParsers.cpp
-platform/network/ResourceRequestBase.cpp
 platform/network/cf/FormDataStreamCFNet.mm
 platform/sql/SQLiteStatement.h
 platform/text/PlatformLocale.cpp

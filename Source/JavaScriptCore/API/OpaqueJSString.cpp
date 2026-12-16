@@ -62,12 +62,6 @@ OpaqueJSString::~OpaqueJSString()
     fastFree(characters);
 }
 
-String OpaqueJSString::string() const
-{
-    // Return a copy of the wrapped string, because the caller may make it an Identifier.
-    return m_string.isolatedCopy();
-}
-
 Identifier OpaqueJSString::identifier(VM* vm) const
 {
     if (m_string.isNull())

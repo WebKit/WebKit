@@ -522,10 +522,9 @@ TEST(WTF_StringImplFunctions, IsolatedCopy)
     EXPECT_EQ(atomIdentity, movedAtom.get());
     EXPECT_TRUE(movedAtom->isAtom());
 
-    // The const& version copies.
+    // The const& version shares the string too.
     auto copied = isolatedCopy(moved);
-    EXPECT_NE(moved.get(), copied.get());
-    EXPECT_TRUE(equal(moved, copied));
+    EXPECT_EQ(moved.get(), copied.get());
 
     // The sample strings.
     auto samples = sampleStrings();
@@ -591,7 +590,7 @@ TEST(WTF_StringImplFunctions, Equality)
         for (size_t bIndex = 0; bIndex < samples.size(); ++bIndex) {
             SCOPED_TRACE(bIndex);
             RefPtr<StringImpl> aPointer = samples[aIndex];
-            RefPtr<StringImpl> bPointer = isolatedCopy(samples[bIndex]);
+            RefPtr<StringImpl> bPointer = samples[bIndex] ? RefPtr { samples[bIndex]->isolatedCopy() } : nullptr;
             EXPECT_EQ(expectedRelation(expected.equal, bIndex), equal(aPointer, bPointer));
             EXPECT_EQ(expectedRelation(expected.equal, bIndex), equal(aPointer.get(), bPointer));
             EXPECT_EQ(expectedRelation(expected.equal, bIndex), equal(aPointer, bPointer.get()));

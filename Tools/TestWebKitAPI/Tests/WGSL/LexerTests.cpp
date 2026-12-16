@@ -584,7 +584,6 @@ TEST(WGSLLexerTests, IdentifierOwnsStorage)
         auto isolatedAddr = reinterpret_cast<uintptr_t>(isolatedIdent8.span8().data());
         EXPECT_FALSE(identAddr >= sourceBegin && identAddr < sourceEnd);
         EXPECT_FALSE(isolatedAddr >= sourceBegin && isolatedAddr < sourceEnd);
-        EXPECT_NE(identAddr, isolatedAddr);
     }
     EXPECT_EQ(ident8, "vertexEntryPoint"_s);
     EXPECT_EQ(isolatedIdent8, "vertexEntryPoint"_s);
@@ -608,7 +607,6 @@ TEST(WGSLLexerTests, IdentifierOwnsStorage)
         auto isolatedAddr = reinterpret_cast<uintptr_t>(isolatedIdent16.span16().data());
         EXPECT_FALSE(identAddr >= sourceBegin && identAddr < sourceEnd);
         EXPECT_FALSE(isolatedAddr >= sourceBegin && isolatedAddr < sourceEnd);
-        EXPECT_NE(identAddr, isolatedAddr);
     }
     EXPECT_EQ(ident16, String::fromUTF8("vertexEntryPoint_\xCF\x80"));
     EXPECT_EQ(isolatedIdent16, String::fromUTF8("vertexEntryPoint_\xCF\x80"));

@@ -281,6 +281,14 @@ TEST(WTF, StringIsolatedCopy)
     EXPECT_FALSE(original.impl() == copy.impl());
 }
 
+TEST(WTF, StringIsolatedCopySharesString)
+{
+    String original = String::number(1234);
+    auto copy = original.isolatedCopy();
+    EXPECT_EQ(copy, original);
+    EXPECT_EQ(copy.impl(), original.impl());
+}
+
 TEST(WTF, StringToDouble)
 {
     bool ok = false;

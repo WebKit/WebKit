@@ -77,20 +77,6 @@ NODELETE static bool shouldTrimFromURL(char16_t character)
     return character <= ' ';
 }
 
-URL URL::isolatedCopy() const &
-{
-    URL result = *this;
-    result.m_string = WTF::isolatedCopy(result.m_string);
-    return result;
-}
-
-URL URL::isolatedCopy() &&
-{
-    URL result { WTF::move(*this) };
-    result.m_string = WTF::isolatedCopy(WTF::move(result.m_string));
-    return result;
-}
-
 StringView URL::lastPathComponent() const LIFETIME_BOUND
 {
     if (!hasPath())

@@ -617,12 +617,10 @@ template<StringImplPointerLike T> inline float toFloat(const T& string, bool* ok
     return Detail::toFloat(impl, ok);
 }
 
+// Strings can be shared across threads, so there is no need to copy.
 template<StringImplPointerLike T> [[nodiscard]] inline RefPtr<StringImpl> isolatedCopy(const T& string)
 {
-    auto* impl = toStringImplPointer(string);
-    if (!impl)
-        return nullptr;
-    return impl->isolatedCopy();
+    return toStringImplPointer(string);
 }
 
 // Strings can be shared across threads, so there is no need to copy a temporary.

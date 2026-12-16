@@ -271,18 +271,6 @@ float String::toFloat(bool* ok) const
     SUPPRESS_UNCOUNTED_ARG return m_impl->toFloat(ok);
 }
 
-String String::isolatedCopy() const &
-{
-    // FIXME: Should this function, and the many others like it, be inlined?
-    SUPPRESS_UNCOUNTED_ARG return m_impl ? m_impl->isolatedCopy() : String { };
-}
-
-String String::isolatedCopy() &&
-{
-    // Strings can be shared across threads, so there is no need to copy a temporary.
-    return { WTF::move(*this) };
-}
-
 template<bool allowEmptyEntries>
 inline Vector<String> String::splitInternal(StringView separator) const
 {

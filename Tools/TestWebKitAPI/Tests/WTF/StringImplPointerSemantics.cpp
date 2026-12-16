@@ -482,16 +482,10 @@ TEST(WTF_StringImplPointerSemantics, PrintingShowsContents)
     EXPECT_EQ("contents|contents||ref"sv, ostream.str());
 }
 
-TEST(WTF_StringImplPointerSemantics, IsolatedCopiesAreDistinct)
+TEST(WTF_StringImplPointerSemantics, IsolatedCopiesShareStrings)
 {
     RefPtr<StringImpl> string = create("shared"_s);
-    RefPtr<StringImpl> otherReference = string;
-    ASSERT_FALSE(string->hasOneRef());
-
-    auto copy = isolatedCopy(string);
-    EXPECT_NE(string.get(), copy.get());
-    EXPECT_TRUE(copy->hasOneRef());
-    EXPECT_TRUE(equal(string, copy));
+    EXPECT_EQ(string.get(), isolatedCopy(string).get());
 
     EXPECT_NULL(isolatedCopy(RefPtr<StringImpl> { }));
 }
@@ -523,18 +517,14 @@ TEST(WTF_StringImplPointerSemantics, CrossThreadCopiesShareStrings)
 TEST(WTF_StringImplPointerSemantics, StaticStringLiterals)
 {
     // "x"_si strings are immortal statics shared by all uses of the literal, so they never have one reference, and
-    // isolated copies are new strings that share the immortal characters.
+    // isolated and cross-thread copies are the literal itself.
     RefPtr<StringImpl> literal = "static"_si;
     EXPECT_TRUE(literal->isStatic());
     EXPECT_FALSE(literal->hasOneRef());
     RefPtr<StringImpl> again = "static"_si;
     EXPECT_EQ(literal.get(), again.get());
     RefPtr<StringImpl> copy = isolatedCopy(literal);
-    EXPECT_NE(literal.get(), copy.get());
-    EXPECT_FALSE(copy->isStatic());
-    EXPECT_TRUE(copy->hasOneRef());
-    EXPECT_EQ(literal->span8().data(), copy->span8().data());
-    EXPECT_TRUE(equal(copy, literal));
+    EXPECT_EQ(literal.get(), copy.get());
     RefPtr<StringImpl> moved = isolatedCopy(RefPtr { literal });
     EXPECT_EQ(literal.get(), moved.get());
     RefPtr<StringImpl> crossThread = crossThreadCopy(literal);
