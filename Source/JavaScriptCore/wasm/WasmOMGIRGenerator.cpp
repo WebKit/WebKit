@@ -1116,7 +1116,9 @@ private:
         return m_mode == MemoryMode::Signaling;
     }
 
-    std::expected<Vector<ValueResults>, ErrorType> tryInliningPolymorphicCalls(unsigned callProfileIndex, Value* calleeInstance, Value* calleeCallee, const RTT& signature, const ArgumentList&, CallType, bool isTailCallRootCaller, BasicBlock* continuation);
+    using InlinedCallResults = std::expected<Vector<ValueResults>, ErrorType>;
+    InlinedCallResults tryInliningPolymorphicCalls(unsigned callProfileIndex, Value* calleeInstance, Value* calleeCallee, const RTT& signature, const ArgumentList&, CallType, bool isTailCallRootCaller, BasicBlock* continuation);
+    InlinedCallResults tryInliningPolymorphicCallsByFixedTableSlot(unsigned callProfileIndex, unsigned tableIndex, Value* calleeIndex, const RTT& signature, const ArgumentList&, CallType, bool isTailCallRootCaller, BasicBlock* continuation, bool& didInline);
 
     template<typename... Args>
     void traceValue(Type, Value*, Args&&... info);
@@ -6739,6 +6741,74 @@ auto OMGIRGenerator::tryInliningPolymorphicCalls(unsigned callProfileIndex, Valu
     return fastValuesList;
 }
 
+// Like tryInliningPolymorphicCalls(), but when every profiled callee sits in a fixed slot, compare the index
+// itself and do the table loads only on the slow path.
+auto OMGIRGenerator::tryInliningPolymorphicCallsByFixedTableSlot(unsigned callProfileIndex, unsigned tableIndex, Value* calleeIndex, const RTT& signature, const ArgumentList& args, CallType callType, bool isTailCallRootCaller, BasicBlock* continuation, bool& didInline) -> InlinedCallResults
+{
+    didInline = false;
+    if (tableIndex || callProfileIndex >= m_inlining->callSites().size())
+        return { };
+
+    auto& callSite = m_inlining->callSites()[callProfileIndex];
+    if (callSite.isEmpty())
+        return { };
+
+    m_module.ensureFixedTable0Slots();
+    Vector<uint32_t, 4> slots;
+    for (auto* inlining : callSite) {
+        auto slot = inlining->callee().fixedTable0Slot();
+        if (!slot)
+            return { };
+        ASSERT(inlining->callee().signatureRTT().isSubRTT(signature));
+        slots.append(*slot);
+    }
+    didInline = true;
+
+    Vector<ValueResults> fastValuesList;
+    BasicBlock* slowCase = m_proc.addBlock();
+    BasicBlock* checkSlots = m_proc.addBlock();
+    // Any write to an initial slot of table 0 sets this per-instance flag.
+    auto* mutated = m_currentBlock->appendNew<MemoryValue>(m_proc, Load8Z, Int32, origin(), instanceValue(), safeCast<int32_t>(JSWebAssemblyInstance::offsetOfTable0InitialSlotsMutated()));
+    m_heaps.decorateMemory(&m_heaps.JSWebAssemblyInstance_table0InitialSlotsMutated, mutated);
+    m_currentBlock->appendNew<Value>(m_proc, Branch, origin(), mutated);
+    m_currentBlock->setSuccessors(FrequentedBlock(slowCase, FrequencyClass::Rare), FrequentedBlock(checkSlots));
+    m_currentBlock = checkSlots;
+    for (unsigned i = 0; i < callSite.size(); ++i) {
+        auto& callee = callSite[i]->callee();
+
+        BasicBlock* nextCase = slowCase;
+        if ((i + 1) != callSite.size())
+            nextCase = m_proc.addBlock();
+        BasicBlock* directCall = m_proc.addBlock();
+
+        Value* isSlot = m_currentBlock->appendNew<Value>(m_proc, Equal, origin(), calleeIndex, constant(calleeIndex->type(), slots[i]));
+        m_currentBlock->setSuccessors(
+            FrequentedBlock(directCall),
+            FrequentedBlock(nextCase, nextCase == slowCase ? FrequencyClass::Rare : FrequencyClass::Normal));
+        m_currentBlock->appendNew<Value>(m_proc, Branch, origin(), isSlot);
+
+        m_currentBlock = directCall;
+        ValueResults fastValues;
+        auto result = emitDirectCall(callProfileIndex, callee.index(), signature, args, fastValues, callType);
+        if (!result.has_value()) [[unlikely]]
+            return makeUnexpected(result.error());
+
+        if (!isTailCallRootCaller) {
+            for (Value*& value : fastValues) {
+                auto* input = value;
+                value = m_currentBlock->appendNew<UpsilonValue>(m_proc, origin(), input);
+            }
+            m_currentBlock->setSuccessors(continuation);
+            m_currentBlock->appendNew<Value>(m_proc, Jump, origin());
+        }
+
+        m_currentBlock = nextCase;
+        fastValuesList.append(WTF::move(fastValues));
+    }
+
+    return fastValuesList;
+}
+
 
 auto OMGIRGenerator::addCallIndirect(unsigned callProfileIndex, unsigned tableIndex, const RTT& signature, ArgumentList& args, ResultList& results, CallType callType) -> PartialResult
 {
@@ -6754,6 +6824,13 @@ auto OMGIRGenerator::addCallIndirect(unsigned callProfileIndex, unsigned tableIn
     // WebAssemblyWrapperFunction is like calling into the js, we conservatively assume all call indirects
     // can be to the js for our stack check calculation.
     m_maxNumJSCallArguments = std::max(m_maxNumJSCallArguments, static_cast<uint32_t>(args.size()));
+
+    BasicBlock* continuation = m_proc.addBlock();
+    bool inlinedByFixedSlot = false;
+    auto fixedSlotResult = tryInliningPolymorphicCallsByFixedTableSlot(callProfileIndex, tableIndex, calleeIndex, signature, args, callType, isTailCallRootCaller, continuation, inlinedByFixedSlot);
+    if (!fixedSlotResult.has_value()) [[unlikely]]
+        return makeUnexpected(WTF::move(fixedSlotResult.error()));
+    auto fastValuesList = WTF::move(fixedSlotResult.value());
 
     Value* callableFunctionBuffer = nullptr;
     Value* callableFunctionBufferLength;
@@ -6826,8 +6903,6 @@ auto OMGIRGenerator::addCallIndirect(unsigned callProfileIndex, unsigned tableIn
     if (!isTable64)
         calleeIndex = pointerOfInt32(calleeIndex);
 
-    BasicBlock* continuation = m_proc.addBlock();
-
     Value* callableFunction = m_currentBlock->appendNew<Value>(m_proc, Add, origin(), callableFunctionBuffer, m_currentBlock->appendNew<Value>(m_proc, Mul, origin(), calleeIndex, constant(pointerType(), sizeof(FuncRefTable::Function))));
 
     // Check that the WasmToWasmImportableFunction is initialized. We trap if it isn't. A null `rtt` indicates it's not initialized.
@@ -6840,11 +6915,12 @@ auto OMGIRGenerator::addCallIndirect(unsigned callProfileIndex, unsigned tableIn
     Value* calleeInstance = m_currentBlock->appendNew<MemoryValue>(m_proc, Load, pointerType(), origin(), callableFunction, safeCast<int32_t>(FuncRefTable::Function::offsetOfTargetInstance()));
     m_heaps.decorateMemory(&m_heaps.WasmFuncRefTableFunction_targetInstance, calleeInstance);
 
-    auto inliningResult = tryInliningPolymorphicCalls(callProfileIndex, calleeInstance, calleeCallee, signature, args, callType, isTailCallRootCaller, continuation);
-    if (!inliningResult.has_value()) [[unlikely]]
-        return makeUnexpected(WTF::move(inliningResult.error()));
-
-    auto fastValuesList = WTF::move(inliningResult.value());
+    if (!inlinedByFixedSlot) {
+        auto inliningResult = tryInliningPolymorphicCalls(callProfileIndex, calleeInstance, calleeCallee, signature, args, callType, isTailCallRootCaller, continuation);
+        if (!inliningResult.has_value()) [[unlikely]]
+            return makeUnexpected(WTF::move(inliningResult.error()));
+        fastValuesList = WTF::move(inliningResult.value());
+    }
 
     Value* calleeCode = m_currentBlock->appendNew<MemoryValue>(m_proc, Load, pointerType(), origin(), callableFunction, safeCast<int32_t>(FuncRefTable::Function::offsetOfEntrypoint()));
     m_heaps.decorateMemory(&m_heaps.WasmFuncRefTableFunction_entrypoint, calleeCode);

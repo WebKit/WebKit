@@ -110,6 +110,11 @@ struct ModuleInformation final : public ThreadSafeRefCounted<ModuleInformation> 
     FunctionCodeIndex toCodeIndex(FunctionSpaceIndex index) const { ASSERT(importFunctionCount() <= index && index < functionIndexSpaceSize()); return FunctionCodeIndex(index - importFunctionCount()); }
     FunctionSpaceIndex toSpaceIndex(FunctionCodeIndex index) const { ASSERT(index < internalFunctionCount()); return FunctionSpaceIndex(index + importFunctionCount()); }
 
+    // The function index in each slot of table 0 after active element segments run, or emptyTable0Slot. Every
+    // instance starts with these contents when the module defines table 0; std::nullopt when they are not static.
+    std::optional<Vector<uint32_t>> fixedTable0Contents() const;
+    static constexpr uint32_t emptyTable0Slot = std::numeric_limits<uint32_t>::max();
+
 #if ENABLE(WEBASSEMBLY_DEBUGGER)
     FunctionDebugInfo& ensureFunctionDebugInfo(FunctionCodeIndex) const;
     bool isInstructionStart(uint32_t moduleOffset) const;

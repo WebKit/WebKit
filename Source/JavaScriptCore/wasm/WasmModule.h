@@ -94,6 +94,9 @@ public:
 
     std::unique_ptr<MergedProfile> createMergedProfile(const IPIntCallee&);
 
+    // Only OMG reads IPIntCallee::fixedTable0Slot(), so the slots are filled when it first needs them.
+    void ensureFixedTable0Slots();
+
 private:
     Ref<CalleeGroup> getOrCreateCalleeGroup(VM&, MemoryMode);
 
@@ -104,6 +107,8 @@ private:
     FixedVector<MacroAssemblerCodeRef<WasmEntryPtrTag>> m_wasmToJSExitStubs;
     ThreadSafeWeakHashSet<InstanceAnchor> m_anchors;
     Lock m_lock;
+    Lock m_fixedTable0SlotsLock;
+    Atomic<bool> m_fixedTable0SlotsComputed { false };
 };
 
 } } // namespace JSC::Wasm
