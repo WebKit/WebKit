@@ -1,0 +1,7 @@
+
+FAIL Setting and updating scalabilityMode to a legal value should be accepted promise_test: Unhandled rejection with value: object "OperationError: Attempted to set RtpParameters scalabilityMode to an unsupported value for the current codecs."
+PASS Not setting sendEncodings results in no mode info before negotiation
+PASS Not setting a scalability mode results in no mode set before negotiation
+PASS Setting a scalability mode to nonsense throws an exception
+FAIL L3T3 on VP8 should return something other than L3T3 promise_test: Unhandled rejection with value: object "OperationError: Attempted to set RtpParameters scalabilityMode to an unsupported value for the current codecs."
+

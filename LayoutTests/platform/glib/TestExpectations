@@ -2900,6 +2900,9 @@ webkit.org/b/309435 webrtc/video-mute.html [ Pass Failure ]
 
 webkit.org/b/194611 http/wpt/webrtc/getUserMedia-processSwapping.html [ Failure ]
 
+# Needs scalabilityMode support
+http/wpt/webrtc/vp9-scalabilityMode.html [ Failure ]
+
 # These tests are macOS-specific. In Linux changing the PipeWire capture source on the fly is not supported.
 fast/mediastream/getDisplayMedia-max-constraints4.html [ Skip ]
 fast/mediastream/getDisplayMedia-max-constraints5.html [ Skip ]

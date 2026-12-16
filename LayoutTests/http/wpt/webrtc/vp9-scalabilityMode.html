@@ -1,0 +1,112 @@
+<!doctype html>
+<html>
+    <head>
+        <meta charset="utf-8">
+        <title>RTCRtpSender.setParameters() with a VP9 scalabilityMode</title>
+        <script src="/resources/testharness.js"></script>
+        <script src="/resources/testharnessreport.js"></script>
+    </head>
+    <body>
+        <video id="video" autoplay playsInline width="320" height="240"></video>
+        <script src ="routines.js"></script>
+        <script>
+let localStream;
+let sender;
+
+function hasVP9()
+{
+    return RTCRtpSender.getCapabilities("video").codecs.some(codec => codec.mimeType === "video/VP9");
+}
+
+async function waitForNewFrame(video, testName)
+{
+    await new Promise((resolve, reject) => {
+        const timer = setTimeout(() => reject(testName + ": no new video frame"), 5000);
+        video.requestVideoFrameCallback(() => {
+            clearTimeout(timer);
+            resolve();
+        });
+    });
+}
+
+async function setScalabilityMode(scalabilityMode)
+{
+    const parameters = sender.getParameters();
+    assert_equals(parameters.encodings.length, 1);
+    if (scalabilityMode === undefined)
+        delete parameters.encodings[0].scalabilityMode;
+    else
+        parameters.encodings[0].scalabilityMode = scalabilityMode;
+    await sender.setParameters(parameters);
+}
+
+promise_test(async (test) => {
+    if (!hasVP9())
+        return;
+
+    localStream = await navigator.mediaDevices.getUserMedia({ video: { width: 320, height: 240 } });
+    const track = localStream.getVideoTracks()[0];
+
+    const remoteStream = await new Promise((resolve, reject) => {
+        createConnections((firstConnection) => {
+            const transceiver = firstConnection.addTransceiver(track, {
+                streams: [localStream],
+                sendEncodings: [{ scalabilityMode: "L1T3" }]
+            });
+            transceiver.setCodecPreferences(RTCRtpSender.getCapabilities("video").codecs.filter(codec => codec.mimeType === "video/VP9"));
+            sender = transceiver.sender;
+        }, (secondConnection) => {
+            secondConnection.ontrack = (trackEvent) => resolve(trackEvent.streams[0]);
+        });
+        setTimeout(() => reject("Test timed out"), 5000);
+    });
+
+    video.srcObject = remoteStream;
+    await video.play();
+    await waitForNewFrame(video, "setup");
+
+    const parameters = sender.getParameters();
+    assert_equals(parameters.codecs[0].mimeType, "video/VP9", "negotiated codec");
+    assert_equals(parameters.encodings[0].scalabilityMode, "L1T3");
+}, "Setting up a VP9 sender with L1T3 scalability mode");
+
+promise_test(async (test) => {
+    if (!hasVP9())
+        return;
+
+    await sender.setParameters(sender.getParameters());
+    assert_equals(sender.getParameters().encodings[0].scalabilityMode, "L1T3", "unchanged");
+
+    await setScalabilityMode("L1T2");
+    assert_equals(sender.getParameters().encodings[0].scalabilityMode, "L1T2", "changed");
+    await waitForNewFrame(video, "L1T2");
+}, "setParameters keeping and changing VP9 scalability mode");
+
+promise_test(async (test) => {
+    if (!hasVP9())
+        return;
+
+    const parameters = sender.getParameters();
+    parameters.encodings[0].scalabilityMode = "";
+    await promise_rejects_dom(test, "InvalidModificationError", sender.setParameters(parameters));
+    assert_equals(sender.getParameters().encodings[0].scalabilityMode, "L1T2");
+}, "setParameters with an empty VP9 scalability mode rejects");
+
+promise_test(async (test) => {
+    if (!hasVP9())
+        return;
+
+    await setScalabilityMode(undefined);
+    assert_equals(sender.getParameters().encodings[0].scalabilityMode, undefined);
+    await waitForNewFrame(video, "cleared");
+}, "setParameters removing VP9 scalability mode");
+
+add_completion_callback(() => {
+    if (localStream)
+        localStream.getTracks().forEach(track => track.stop());
+    if (localConnection)
+        closeConnections();
+});
+        </script>
+    </body>
+</html>

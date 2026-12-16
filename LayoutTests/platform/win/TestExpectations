@@ -277,6 +277,7 @@ imported/w3c/web-platform-tests/webrtc-encoded-transform [ Skip ]
 imported/w3c/web-platform-tests/webrtc-extensions [ Skip ]
 imported/w3c/web-platform-tests/webrtc-priority [ Skip ]
 imported/w3c/web-platform-tests/webrtc-stats [ Skip ]
+imported/w3c/web-platform-tests/webrtc-svc [ Skip ]
 
 # WIRELESS_PLAYBACK_TARGET is disabled
 media/airplay-target-availability.html [ Skip ]

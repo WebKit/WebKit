@@ -1,0 +1,7 @@
+
+
+PASS Setting up a VP9 sender with L1T3 scalability mode
+PASS setParameters keeping and changing VP9 scalability mode
+PASS setParameters with an empty VP9 scalability mode rejects
+PASS setParameters removing VP9 scalability mode
+

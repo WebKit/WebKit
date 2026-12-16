@@ -180,7 +180,7 @@ static absl::InlinedVector<ScalabilityMode, kScalabilityModeCount> supportedScal
     }
 
     if (absl::EqualsIgnoreCase(format.name, kVp9CodecName)) {
-        auto vp9Formats = SupportedVP9Codecs();
+        auto vp9Formats = SupportedVP9Codecs(true);
         if (!vp9Formats.empty())
             return vp9Formats[0].scalability_modes;
     }

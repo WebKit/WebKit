@@ -11810,6 +11810,21 @@
     "imported/w3c/web-platform-tests/webrtc-stats/supported-stats.https.html": [
         "slow"
     ],
+    "imported/w3c/web-platform-tests/webrtc-svc/RTCRtpParameters-scalability-av1.html": [
+        "slow"
+    ],
+    "imported/w3c/web-platform-tests/webrtc-svc/RTCRtpParameters-scalability-h264.html": [
+        "slow"
+    ],
+    "imported/w3c/web-platform-tests/webrtc-svc/RTCRtpParameters-scalability-vp8.html": [
+        "slow"
+    ],
+    "imported/w3c/web-platform-tests/webrtc-svc/RTCRtpParameters-scalability-vp9.html": [
+        "slow"
+    ],
+    "imported/w3c/web-platform-tests/webrtc-svc/RTCRtpParameters-scalability.html": [
+        "slow"
+    ],
     "imported/w3c/web-platform-tests/webrtc/RTCConfiguration-iceTransportPolicy.html": [
         "slow"
     ],

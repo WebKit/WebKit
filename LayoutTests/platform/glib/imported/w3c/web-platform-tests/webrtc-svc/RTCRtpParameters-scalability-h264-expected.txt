@@ -1,0 +1,5 @@
+
+FAIL video/H264 - L1T1 should produce valid video content promise_test: Unhandled rejection with value: object "OperationError: Attempted to set RtpParameters scalabilityMode to an unsupported value for the current codecs."
+FAIL video/H264 - L1T2 should produce valid video content promise_test: Unhandled rejection with value: object "OperationError: Attempted to set RtpParameters scalabilityMode to an unsupported value for the current codecs."
+FAIL video/H264 - L1T3 should produce valid video content promise_test: Unhandled rejection with value: object "OperationError: Attempted to set RtpParameters scalabilityMode to an unsupported value for the current codecs."
+
