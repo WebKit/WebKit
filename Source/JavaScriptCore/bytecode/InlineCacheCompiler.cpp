@@ -6078,49 +6078,29 @@ MacroAssemblerCodeRef<JITThunkPtrTag> putByIdReplaceHandler()
 }
 
 // FIXME: We may need to implement it in offline asm eventually to share it with non JIT environment.
-template<bool allocating, bool reallocating>
-static void transitionHandlerImpl(VM& vm, CCallHelpers& jit, CCallHelpers::JumpList& allocationFailure, GPRReg baseGPR, GPRReg valueGPR, GPRReg scratch1GPR, GPRReg scratch2GPR, GPRReg scratch3GPR, GPRReg scratch4GPR)
+static void nonAllocatingTransitionHandlerImpl(CCallHelpers& jit, GPRReg baseGPR, GPRReg valueGPR, GPRReg scratch1GPR, GPRReg scratch2GPR)
 {
-    if constexpr (!allocating) {
-        JIT_COMMENT(jit, "storeProperty");
-        jit.load32SignedExtendTo64(CCallHelpers::Address(GPRInfo::handlerGPR, InlineCacheHandler::offsetOfEncodedOffset()), scratch1GPR);
-        jit.storePropertyWithEncodedOffset(valueGPR, baseGPR, scratch1GPR, scratch2GPR);
-        jit.transfer32(CCallHelpers::Address(GPRInfo::handlerGPR, InlineCacheHandler::offsetOfNewStructureID()), CCallHelpers::Address(baseGPR, JSCell::structureIDOffset()));
-    } else {
-        JIT_COMMENT(jit, "allocating");
-        jit.load32(CCallHelpers::Address(GPRInfo::handlerGPR, InlineCacheHandler::offsetOfNewSize()), scratch1GPR);
-        jit.emitAllocateVariableSized(scratch2GPR, vm.auxiliarySpace(), scratch1GPR, scratch4GPR, scratch3GPR, allocationFailure);
+    JIT_COMMENT(jit, "storeProperty");
+    jit.load32SignedExtendTo64(CCallHelpers::Address(GPRInfo::handlerGPR, InlineCacheHandler::offsetOfEncodedOffset()), scratch1GPR);
+    jit.storePropertyWithEncodedOffset(valueGPR, baseGPR, scratch1GPR, scratch2GPR);
+    jit.transfer32(CCallHelpers::Address(GPRInfo::handlerGPR, InlineCacheHandler::offsetOfNewStructureID()), CCallHelpers::Address(baseGPR, JSCell::structureIDOffset()));
+}
 
-        if constexpr (reallocating) {
-            JIT_COMMENT(jit, "reallocating");
-            // Handle the case where we are reallocating (i.e. the old structure/butterfly
-            // already had out-of-line property storage).
-            jit.load32(CCallHelpers::Address(GPRInfo::handlerGPR, InlineCacheHandler::offsetOfOldSize()), scratch3GPR);
-            jit.sub32(scratch1GPR, scratch3GPR, scratch1GPR);
+template<bool reallocating>
+static void allocatingTransitionHandlerImpl(VM& vm, CCallHelpers& jit, CCallHelpers::JumpList& allocationFailure, GPRReg baseGPR, GPRReg valueGPR, GPRReg scratch1GPR, GPRReg scratch2GPR, GPRReg scratch3GPR, GPRReg scratch4GPR)
+{
+    JIT_COMMENT(jit, "allocating");
+    jit.load32(CCallHelpers::Address(GPRInfo::handlerGPR, InlineCacheHandler::offsetOfNewSize()), scratch1GPR);
+    jit.emitAllocateVariableSized(scratch2GPR, vm.auxiliarySpace(), scratch1GPR, scratch4GPR, scratch3GPR, allocationFailure);
 
-            {
-                auto empty = jit.branchTest32(CCallHelpers::Zero, scratch1GPR);
-                auto loop = jit.label();
-                jit.storeTrustedValue(JSValue(), CCallHelpers::Address(scratch2GPR));
-                jit.addPtr(CCallHelpers::TrustedImm32(sizeof(JSValue)), scratch2GPR);
-                jit.branchSub32(CCallHelpers::NonZero, CCallHelpers::TrustedImm32(sizeof(JSValue)), scratch1GPR).linkTo(loop, &jit);
-                empty.link(&jit);
-            }
+    if constexpr (reallocating) {
+        JIT_COMMENT(jit, "reallocating");
+        // Handle the case where we are reallocating (i.e. the old structure/butterfly
+        // already had out-of-line property storage).
+        jit.load32(CCallHelpers::Address(GPRInfo::handlerGPR, InlineCacheHandler::offsetOfOldSize()), scratch3GPR);
+        jit.sub32(scratch1GPR, scratch3GPR, scratch1GPR);
 
-            jit.loadPtr(CCallHelpers::Address(baseGPR, JSObject::butterflyOffset()), scratch1GPR);
-            jit.subPtr(scratch1GPR, scratch3GPR, scratch1GPR);
-
-            {
-                auto empty = jit.branchTest32(CCallHelpers::Zero, scratch3GPR);
-                auto loop = jit.label();
-                jit.transferPtr(CCallHelpers::Address(scratch1GPR, -static_cast<ptrdiff_t>(sizeof(IndexingHeader))), CCallHelpers::Address(scratch2GPR));
-                jit.addPtr(CCallHelpers::TrustedImm32(sizeof(JSValue)), scratch1GPR);
-                jit.addPtr(CCallHelpers::TrustedImm32(sizeof(JSValue)), scratch2GPR);
-                jit.branchSub32(CCallHelpers::NonZero, CCallHelpers::TrustedImm32(sizeof(JSValue)), scratch3GPR).linkTo(loop, &jit);
-                empty.link(&jit);
-            }
-        } else {
-            JIT_COMMENT(jit, "newlyAllocating");
+        {
             auto empty = jit.branchTest32(CCallHelpers::Zero, scratch1GPR);
             auto loop = jit.label();
             jit.storeTrustedValue(JSValue(), CCallHelpers::Address(scratch2GPR));
@@ -6128,64 +6108,79 @@ static void transitionHandlerImpl(VM& vm, CCallHelpers& jit, CCallHelpers::JumpL
             jit.branchSub32(CCallHelpers::NonZero, CCallHelpers::TrustedImm32(sizeof(JSValue)), scratch1GPR).linkTo(loop, &jit);
             empty.link(&jit);
         }
-        jit.addPtr(CCallHelpers::TrustedImm32(sizeof(IndexingHeader)), scratch2GPR);
 
-        JIT_COMMENT(jit, "updateButterfly");
-        // We set the new butterfly and the structure last. Doing it this way ensures that
-        // whatever we had done up to this point is forgotten if we choose to branch to slow
-        // path.
-        jit.nukeStructureAndStoreButterfly(vm, scratch2GPR, baseGPR);
-        jit.transfer32(CCallHelpers::Address(GPRInfo::handlerGPR, InlineCacheHandler::offsetOfNewStructureID()), CCallHelpers::Address(baseGPR, JSCell::structureIDOffset()));
+        jit.loadPtr(CCallHelpers::Address(baseGPR, JSObject::butterflyOffset()), scratch1GPR);
+        jit.subPtr(scratch1GPR, scratch3GPR, scratch1GPR);
 
-        JIT_COMMENT(jit, "storeProperty");
-        jit.load32SignedExtendTo64(CCallHelpers::Address(GPRInfo::handlerGPR, InlineCacheHandler::offsetOfEncodedOffset()), scratch1GPR);
-        jit.jitAssert([&] {
-            return jit.branch64(CCallHelpers::LessThan, scratch1GPR, CCallHelpers::TrustedImm32(0));
-        });
-        jit.storeValue(valueGPR, CCallHelpers::BaseIndex(scratch2GPR, scratch1GPR, CCallHelpers::TimesEight));
+        {
+            auto empty = jit.branchTest32(CCallHelpers::Zero, scratch3GPR);
+            auto loop = jit.label();
+            jit.transferPtr(CCallHelpers::Address(scratch1GPR, -static_cast<ptrdiff_t>(sizeof(IndexingHeader))), CCallHelpers::Address(scratch2GPR));
+            jit.addPtr(CCallHelpers::TrustedImm32(sizeof(JSValue)), scratch1GPR);
+            jit.addPtr(CCallHelpers::TrustedImm32(sizeof(JSValue)), scratch2GPR);
+            jit.branchSub32(CCallHelpers::NonZero, CCallHelpers::TrustedImm32(sizeof(JSValue)), scratch3GPR).linkTo(loop, &jit);
+            empty.link(&jit);
+        }
+    } else {
+        JIT_COMMENT(jit, "newlyAllocating");
+        auto empty = jit.branchTest32(CCallHelpers::Zero, scratch1GPR);
+        auto loop = jit.label();
+        jit.storeTrustedValue(JSValue(), CCallHelpers::Address(scratch2GPR));
+        jit.addPtr(CCallHelpers::TrustedImm32(sizeof(JSValue)), scratch2GPR);
+        jit.branchSub32(CCallHelpers::NonZero, CCallHelpers::TrustedImm32(sizeof(JSValue)), scratch1GPR).linkTo(loop, &jit);
+        empty.link(&jit);
     }
+    jit.addPtr(CCallHelpers::TrustedImm32(sizeof(IndexingHeader)), scratch2GPR);
+
+    JIT_COMMENT(jit, "updateButterfly");
+    // We set the new butterfly and the structure last. Doing it this way ensures that
+    // whatever we had done up to this point is forgotten if we choose to branch to slow
+    // path.
+    jit.nukeStructureAndStoreButterfly(vm, scratch2GPR, baseGPR);
+    jit.transfer32(CCallHelpers::Address(GPRInfo::handlerGPR, InlineCacheHandler::offsetOfNewStructureID()), CCallHelpers::Address(baseGPR, JSCell::structureIDOffset()));
+
+    JIT_COMMENT(jit, "storeProperty");
+    jit.load32SignedExtendTo64(CCallHelpers::Address(GPRInfo::handlerGPR, InlineCacheHandler::offsetOfEncodedOffset()), scratch1GPR);
+    jit.jitAssert([&] {
+        return jit.branch64(CCallHelpers::LessThan, scratch1GPR, CCallHelpers::TrustedImm32(0));
+    });
+    jit.storeValue(valueGPR, CCallHelpers::BaseIndex(scratch2GPR, scratch1GPR, CCallHelpers::TimesEight));
+}
+
+static void emitTransitionAllocationFailureSlowPath(VM& vm, CCallHelpers& jit, CCallHelpers::JumpList& allocationFailure, GPRReg propertyCacheGPR, GPRReg baseGPR, GPRReg valueGPR)
+{
+    if (allocationFailure.empty())
+        return;
+    allocationFailure.link(&jit);
+    jit.transfer32(CCallHelpers::Address(propertyCacheGPR, PropertyInlineCache::offsetOfCallSiteIndex()), CCallHelpers::highWordFor(CallFrameSlot::argumentCountIncludingThis));
+    InlineCacheCompiler::emitICStubPrepareForCall(jit);
+    jit.makeSpaceOnStackForCCall();
+    jit.setupArguments<decltype(operationReallocateButterflyAndTransition)>(CCallHelpers::TrustedImmPtr(&vm), baseGPR, GPRInfo::handlerGPR, valueGPR);
+    jit.prepareCallOperation(vm);
+    jit.callOperation<OperationPtrTag>(operationReallocateButterflyAndTransition);
+    jit.reclaimSpaceOnStackForCCall();
+    InlineCacheCompiler::emitICStubRestoreAfterCall(jit);
+    InlineCacheCompiler::emitICStubEpilogue(jit);
+    jit.ret();
 }
 
 // FIXME: We may need to implement it in offline asm eventually to share it with non JIT environment.
-template<bool allocating, bool reallocating>
-static MacroAssemblerCodeRef<JITThunkPtrTag> putByIdTransitionHandlerImpl(VM& vm)
+template<typename EmitBody>
+static MacroAssemblerCodeRef<JITThunkPtrTag> putByIdTransitionHandlerCommon(EmitBody&& emitBody)
 {
     CCallHelpers jit;
 
     using BaselineJITRegisters::PutById::baseGPR;
-    using BaselineJITRegisters::PutById::valueGPR;
-    using BaselineJITRegisters::PutById::propertyCacheGPR;
     using BaselineJITRegisters::PutById::scratch1GPR;
-    using BaselineJITRegisters::PutById::scratch2GPR;
-    using BaselineJITRegisters::PutById::scratch3GPR;
-    using BaselineJITRegisters::PutById::scratch4GPR;
 
     InlineCacheCompiler::emitICStubPrologue(jit);
     traceHandler(jit, ICEvent::PutByIdTransitionHandler);
 
     CCallHelpers::JumpList fallThrough;
-    CCallHelpers::JumpList allocationFailure;
 
     fallThrough.append(InlineCacheCompiler::emitDataICCheckStructure(jit, baseGPR, scratch1GPR));
 
-    transitionHandlerImpl<allocating, reallocating>(vm, jit, allocationFailure, baseGPR, valueGPR, scratch1GPR, scratch2GPR, scratch3GPR, scratch4GPR);
-    InlineCacheCompiler::emitICStubEpilogue(jit);
-    jit.ret();
-
-    if (!allocationFailure.empty()) {
-        ASSERT(allocating);
-        allocationFailure.link(&jit);
-        jit.transfer32(CCallHelpers::Address(propertyCacheGPR, PropertyInlineCache::offsetOfCallSiteIndex()), CCallHelpers::highWordFor(CallFrameSlot::argumentCountIncludingThis));
-        InlineCacheCompiler::emitICStubPrepareForCall(jit);
-        jit.makeSpaceOnStackForCCall();
-        jit.setupArguments<decltype(operationReallocateButterflyAndTransition)>(CCallHelpers::TrustedImmPtr(&vm), baseGPR, GPRInfo::handlerGPR, valueGPR);
-        jit.prepareCallOperation(vm);
-        jit.callOperation<OperationPtrTag>(operationReallocateButterflyAndTransition);
-        jit.reclaimSpaceOnStackForCCall();
-        InlineCacheCompiler::emitICStubRestoreAfterCall(jit);
-        InlineCacheCompiler::emitICStubEpilogue(jit);
-        jit.ret();
-    }
+    emitBody(jit);
 
     fallThrough.link(&jit);
     InlineCacheCompiler::emitDataICJumpNextHandler(jit);
@@ -6194,26 +6189,41 @@ static MacroAssemblerCodeRef<JITThunkPtrTag> putByIdTransitionHandlerImpl(VM& vm
     return FINALIZE_THUNK(patchBuffer, JITThunkPtrTag, "PutById Transition handler"_s, "PutById Transition handler");
 }
 
-MacroAssemblerCodeRef<JITThunkPtrTag> putByIdTransitionNonAllocatingHandler(VM& vm)
+static MacroAssemblerCodeRef<JITThunkPtrTag> putByIdNonAllocatingTransitionHandlerImpl()
 {
-    constexpr bool allocating = false;
-    constexpr bool reallocating = false;
-    return putByIdTransitionHandlerImpl<allocating, reallocating>(vm);
+    return putByIdTransitionHandlerCommon([](CCallHelpers& jit) {
+        using BaselineJITRegisters::PutById::baseGPR;
+        using BaselineJITRegisters::PutById::valueGPR;
+        using BaselineJITRegisters::PutById::scratch1GPR;
+        using BaselineJITRegisters::PutById::scratch2GPR;
+        nonAllocatingTransitionHandlerImpl(jit, baseGPR, valueGPR, scratch1GPR, scratch2GPR);
+        InlineCacheCompiler::emitICStubEpilogue(jit);
+        jit.ret();
+    });
 }
 
-MacroAssemblerCodeRef<JITThunkPtrTag> putByIdTransitionNewlyAllocatingHandler(VM& vm)
+template<bool reallocating>
+static MacroAssemblerCodeRef<JITThunkPtrTag> putByIdAllocatingTransitionHandlerImpl(VM& vm)
 {
-    constexpr bool allocating = true;
-    constexpr bool reallocating = false;
-    return putByIdTransitionHandlerImpl<allocating, reallocating>(vm);
+    return putByIdTransitionHandlerCommon([&](CCallHelpers& jit) {
+        using BaselineJITRegisters::PutById::baseGPR;
+        using BaselineJITRegisters::PutById::valueGPR;
+        using BaselineJITRegisters::PutById::propertyCacheGPR;
+        using BaselineJITRegisters::PutById::scratch1GPR;
+        using BaselineJITRegisters::PutById::scratch2GPR;
+        using BaselineJITRegisters::PutById::scratch3GPR;
+        using BaselineJITRegisters::PutById::scratch4GPR;
+        CCallHelpers::JumpList allocationFailure;
+        allocatingTransitionHandlerImpl<reallocating>(vm, jit, allocationFailure, baseGPR, valueGPR, scratch1GPR, scratch2GPR, scratch3GPR, scratch4GPR);
+        InlineCacheCompiler::emitICStubEpilogue(jit);
+        jit.ret();
+        emitTransitionAllocationFailureSlowPath(vm, jit, allocationFailure, propertyCacheGPR, baseGPR, valueGPR);
+    });
 }
 
-MacroAssemblerCodeRef<JITThunkPtrTag> putByIdTransitionReallocatingHandler(VM& vm)
-{
-    constexpr bool allocating = true;
-    constexpr bool reallocating = true;
-    return putByIdTransitionHandlerImpl<allocating, reallocating>(vm);
-}
+MacroAssemblerCodeRef<JITThunkPtrTag> putByIdTransitionNonAllocatingHandler() { return putByIdNonAllocatingTransitionHandlerImpl(); }
+MacroAssemblerCodeRef<JITThunkPtrTag> putByIdTransitionNewlyAllocatingHandler(VM& vm) { return putByIdAllocatingTransitionHandlerImpl<false>(vm); }
+MacroAssemblerCodeRef<JITThunkPtrTag> putByIdTransitionReallocatingHandler(VM& vm) { return putByIdAllocatingTransitionHandlerImpl<true>(vm); }
 
 MacroAssemblerCodeRef<JITThunkPtrTag> putByIdTransitionReallocatingOutOfLineHandler(VM& vm)
 {
@@ -6813,52 +6823,63 @@ static MacroAssemblerCodeRef<JITThunkPtrTag> putByValNonStringPrimitiveKeyReplac
     return FINALIZE_THUNK(patchBuffer, JITThunkPtrTag, "PutByVal NonStringPrimitiveKey Replace handler"_s, "PutByVal NonStringPrimitiveKey Replace handler");
 }
 
-template<bool allocating, bool reallocating, NonStringPrimitiveKeyType keyType>
-static MacroAssemblerCodeRef<JITThunkPtrTag> putByValNonStringPrimitiveKeyTransitionHandlerImpl(VM& vm)
+template<NonStringPrimitiveKeyType keyType, typename EmitBody>
+static MacroAssemblerCodeRef<JITThunkPtrTag> putByValNonStringPrimitiveKeyTransitionHandlerCommon(EmitBody&& emitBody)
 {
     CCallHelpers jit;
 
     using BaselineJITRegisters::PutByVal::baseGPR;
-    using BaselineJITRegisters::PutByVal::valueGPR;
     using BaselineJITRegisters::PutByVal::propertyGPR;
-    using BaselineJITRegisters::PutByVal::propertyCacheGPR;
     using BaselineJITRegisters::PutByVal::scratch1GPR;
-    using BaselineJITRegisters::PutByVal::scratch2GPR;
-    using BaselineJITRegisters::PutByVal::profileGPR;
 
     InlineCacheCompiler::emitICStubPrologue(jit);
     traceHandler(jit, ICEvent::PutByValTransitionHandler, " NonStringPrimitiveKey");
 
     CCallHelpers::JumpList fallThrough;
-    CCallHelpers::JumpList allocationFailure;
 
     fallThrough.append(emitNonStringPrimitiveKeyCheck<keyType>(jit, propertyGPR));
     fallThrough.append(InlineCacheCompiler::emitDataICCheckStructure(jit, baseGPR, scratch1GPR));
 
-    transitionHandlerImpl<allocating, reallocating>(vm, jit, allocationFailure, baseGPR, valueGPR, scratch1GPR, scratch2GPR, propertyGPR, profileGPR);
-    InlineCacheCompiler::emitICStubEpilogue(jit);
-    jit.ret();
-
-    if (!allocationFailure.empty()) {
-        ASSERT(allocating);
-        allocationFailure.link(&jit);
-        jit.transfer32(CCallHelpers::Address(propertyCacheGPR, PropertyInlineCache::offsetOfCallSiteIndex()), CCallHelpers::highWordFor(CallFrameSlot::argumentCountIncludingThis));
-        InlineCacheCompiler::emitICStubPrepareForCall(jit);
-        jit.makeSpaceOnStackForCCall();
-        jit.setupArguments<decltype(operationReallocateButterflyAndTransition)>(CCallHelpers::TrustedImmPtr(&vm), baseGPR, GPRInfo::handlerGPR, valueGPR);
-        jit.prepareCallOperation(vm);
-        jit.callOperation<OperationPtrTag>(operationReallocateButterflyAndTransition);
-        jit.reclaimSpaceOnStackForCCall();
-        InlineCacheCompiler::emitICStubRestoreAfterCall(jit);
-        InlineCacheCompiler::emitICStubEpilogue(jit);
-        jit.ret();
-    }
+    emitBody(jit);
 
     fallThrough.link(&jit);
     InlineCacheCompiler::emitDataICJumpNextHandler(jit);
 
     LinkBuffer patchBuffer(jit, GLOBAL_THUNK_ID, LinkBuffer::Profile::InlineCache);
     return FINALIZE_THUNK(patchBuffer, JITThunkPtrTag, "PutByVal NonStringPrimitiveKey Transition handler"_s, "PutByVal NonStringPrimitiveKey Transition handler");
+}
+
+template<NonStringPrimitiveKeyType keyType>
+static MacroAssemblerCodeRef<JITThunkPtrTag> putByValNonStringPrimitiveKeyNonAllocatingTransitionHandlerImpl()
+{
+    return putByValNonStringPrimitiveKeyTransitionHandlerCommon<keyType>([](CCallHelpers& jit) {
+        using BaselineJITRegisters::PutByVal::baseGPR;
+        using BaselineJITRegisters::PutByVal::valueGPR;
+        using BaselineJITRegisters::PutByVal::scratch1GPR;
+        using BaselineJITRegisters::PutByVal::scratch2GPR;
+        nonAllocatingTransitionHandlerImpl(jit, baseGPR, valueGPR, scratch1GPR, scratch2GPR);
+        InlineCacheCompiler::emitICStubEpilogue(jit);
+        jit.ret();
+    });
+}
+
+template<bool reallocating, NonStringPrimitiveKeyType keyType>
+static MacroAssemblerCodeRef<JITThunkPtrTag> putByValNonStringPrimitiveKeyAllocatingTransitionHandlerImpl(VM& vm)
+{
+    return putByValNonStringPrimitiveKeyTransitionHandlerCommon<keyType>([&](CCallHelpers& jit) {
+        using BaselineJITRegisters::PutByVal::baseGPR;
+        using BaselineJITRegisters::PutByVal::valueGPR;
+        using BaselineJITRegisters::PutByVal::propertyGPR;
+        using BaselineJITRegisters::PutByVal::propertyCacheGPR;
+        using BaselineJITRegisters::PutByVal::scratch1GPR;
+        using BaselineJITRegisters::PutByVal::scratch2GPR;
+        using BaselineJITRegisters::PutByVal::profileGPR;
+        CCallHelpers::JumpList allocationFailure;
+        allocatingTransitionHandlerImpl<reallocating>(vm, jit, allocationFailure, baseGPR, valueGPR, scratch1GPR, scratch2GPR, propertyGPR, profileGPR);
+        InlineCacheCompiler::emitICStubEpilogue(jit);
+        jit.ret();
+        emitTransitionAllocationFailureSlowPath(vm, jit, allocationFailure, propertyCacheGPR, baseGPR, valueGPR);
+    });
 }
 
 template<NonStringPrimitiveKeyType keyType>
@@ -6901,12 +6922,12 @@ static MacroAssemblerCodeRef<JITThunkPtrTag> putByValNonStringPrimitiveKeyTransi
 #define DEFINE_CONSTANT_KEY_PUTBYVAL_HANDLERS(KeyName, keyType) \
     MacroAssemblerCodeRef<JITThunkPtrTag> putByValWith##KeyName##KeyReplaceHandler() \
     { return putByValNonStringPrimitiveKeyReplaceHandlerImpl<NonStringPrimitiveKeyType::keyType>(); } \
-    MacroAssemblerCodeRef<JITThunkPtrTag> putByValWith##KeyName##KeyTransitionNonAllocatingHandler(VM& vm) \
-    { return putByValNonStringPrimitiveKeyTransitionHandlerImpl<false, false, NonStringPrimitiveKeyType::keyType>(vm); } \
+    MacroAssemblerCodeRef<JITThunkPtrTag> putByValWith##KeyName##KeyTransitionNonAllocatingHandler() \
+    { return putByValNonStringPrimitiveKeyNonAllocatingTransitionHandlerImpl<NonStringPrimitiveKeyType::keyType>(); } \
     MacroAssemblerCodeRef<JITThunkPtrTag> putByValWith##KeyName##KeyTransitionNewlyAllocatingHandler(VM& vm) \
-    { return putByValNonStringPrimitiveKeyTransitionHandlerImpl<true, false, NonStringPrimitiveKeyType::keyType>(vm); } \
+    { return putByValNonStringPrimitiveKeyAllocatingTransitionHandlerImpl<false, NonStringPrimitiveKeyType::keyType>(vm); } \
     MacroAssemblerCodeRef<JITThunkPtrTag> putByValWith##KeyName##KeyTransitionReallocatingHandler(VM& vm) \
-    { return putByValNonStringPrimitiveKeyTransitionHandlerImpl<true, true, NonStringPrimitiveKeyType::keyType>(vm); } \
+    { return putByValNonStringPrimitiveKeyAllocatingTransitionHandlerImpl<true, NonStringPrimitiveKeyType::keyType>(vm); } \
     MacroAssemblerCodeRef<JITThunkPtrTag> putByValWith##KeyName##KeyTransitionReallocatingOutOfLineHandler(VM& vm) \
     { return putByValNonStringPrimitiveKeyTransitionOutOfLineHandlerImpl<NonStringPrimitiveKeyType::keyType>(vm); }
 
@@ -7064,48 +7085,24 @@ MacroAssemblerCodeRef<JITThunkPtrTag> putByValWithSymbolReplaceHandler()
     return putByValReplaceHandlerImpl<isSymbol>();
 }
 
-template<bool allocating, bool reallocating, bool isSymbol>
-static MacroAssemblerCodeRef<JITThunkPtrTag> putByValTransitionHandlerImpl(VM& vm)
+template<bool isSymbol, typename EmitBody>
+static MacroAssemblerCodeRef<JITThunkPtrTag> putByValTransitionHandlerCommon(EmitBody&& emitBody)
 {
     CCallHelpers jit;
 
     using BaselineJITRegisters::PutByVal::baseGPR;
-    using BaselineJITRegisters::PutByVal::valueGPR;
     using BaselineJITRegisters::PutByVal::propertyGPR;
-    using BaselineJITRegisters::PutByVal::propertyCacheGPR;
     using BaselineJITRegisters::PutByVal::scratch1GPR;
-    using BaselineJITRegisters::PutByVal::scratch2GPR;
-    using BaselineJITRegisters::PutByVal::profileGPR;
 
     InlineCacheCompiler::emitICStubPrologue(jit);
     traceHandler(jit, ICEvent::PutByValTransitionHandler, isSymbol ? " Symbol" : " String");
 
     CCallHelpers::JumpList fallThrough;
-    CCallHelpers::JumpList allocationFailure;
 
     fallThrough.append(InlineCacheCompiler::emitDataICCheckStructure(jit, baseGPR, scratch1GPR));
     fallThrough.append(InlineCacheCompiler::emitDataICCheckUid(jit, isSymbol, propertyGPR, scratch1GPR));
 
-    // At this point, we will not go to slow path, so clobbering the other registers are fine.
-    // We use propertyGPR and profileGPR for scratch register purpose.
-    transitionHandlerImpl<allocating, reallocating>(vm, jit, allocationFailure, baseGPR, valueGPR, scratch1GPR, scratch2GPR, propertyGPR, profileGPR);
-    InlineCacheCompiler::emitICStubEpilogue(jit);
-    jit.ret();
-
-    if (!allocationFailure.empty()) {
-        ASSERT(allocating);
-        allocationFailure.link(&jit);
-        jit.transfer32(CCallHelpers::Address(propertyCacheGPR, PropertyInlineCache::offsetOfCallSiteIndex()), CCallHelpers::highWordFor(CallFrameSlot::argumentCountIncludingThis));
-        InlineCacheCompiler::emitICStubPrepareForCall(jit);
-        jit.makeSpaceOnStackForCCall();
-        jit.setupArguments<decltype(operationReallocateButterflyAndTransition)>(CCallHelpers::TrustedImmPtr(&vm), baseGPR, GPRInfo::handlerGPR, valueGPR);
-        jit.prepareCallOperation(vm);
-        jit.callOperation<OperationPtrTag>(operationReallocateButterflyAndTransition);
-        jit.reclaimSpaceOnStackForCCall();
-        InlineCacheCompiler::emitICStubRestoreAfterCall(jit);
-        InlineCacheCompiler::emitICStubEpilogue(jit);
-        jit.ret();
-    }
+    emitBody(jit);
 
     fallThrough.link(&jit);
     InlineCacheCompiler::emitDataICJumpNextHandler(jit);
@@ -7114,53 +7111,47 @@ static MacroAssemblerCodeRef<JITThunkPtrTag> putByValTransitionHandlerImpl(VM& v
     return FINALIZE_THUNK(patchBuffer, JITThunkPtrTag, "PutByVal Transition handler"_s, "PutByVal Transition handler");
 }
 
-MacroAssemblerCodeRef<JITThunkPtrTag> putByValWithStringTransitionNonAllocatingHandler(VM& vm)
+template<bool isSymbol>
+static MacroAssemblerCodeRef<JITThunkPtrTag> putByValNonAllocatingTransitionHandlerImpl()
 {
-    constexpr bool allocating = false;
-    constexpr bool reallocating = false;
-    constexpr bool isSymbol = false;
-    return putByValTransitionHandlerImpl<allocating, reallocating, isSymbol>(vm);
+    return putByValTransitionHandlerCommon<isSymbol>([](CCallHelpers& jit) {
+        using BaselineJITRegisters::PutByVal::baseGPR;
+        using BaselineJITRegisters::PutByVal::valueGPR;
+        using BaselineJITRegisters::PutByVal::scratch1GPR;
+        using BaselineJITRegisters::PutByVal::scratch2GPR;
+        nonAllocatingTransitionHandlerImpl(jit, baseGPR, valueGPR, scratch1GPR, scratch2GPR);
+        InlineCacheCompiler::emitICStubEpilogue(jit);
+        jit.ret();
+    });
 }
 
-MacroAssemblerCodeRef<JITThunkPtrTag> putByValWithSymbolTransitionNonAllocatingHandler(VM& vm)
+template<bool reallocating, bool isSymbol>
+static MacroAssemblerCodeRef<JITThunkPtrTag> putByValAllocatingTransitionHandlerImpl(VM& vm)
 {
-    constexpr bool allocating = false;
-    constexpr bool reallocating = false;
-    constexpr bool isSymbol = true;
-    return putByValTransitionHandlerImpl<allocating, reallocating, isSymbol>(vm);
+    return putByValTransitionHandlerCommon<isSymbol>([&](CCallHelpers& jit) {
+        using BaselineJITRegisters::PutByVal::baseGPR;
+        using BaselineJITRegisters::PutByVal::valueGPR;
+        using BaselineJITRegisters::PutByVal::propertyGPR;
+        using BaselineJITRegisters::PutByVal::propertyCacheGPR;
+        using BaselineJITRegisters::PutByVal::scratch1GPR;
+        using BaselineJITRegisters::PutByVal::scratch2GPR;
+        using BaselineJITRegisters::PutByVal::profileGPR;
+        CCallHelpers::JumpList allocationFailure;
+        // At this point, we will not go to slow path, so clobbering the other registers are fine.
+        // We use propertyGPR and profileGPR for scratch register purpose.
+        allocatingTransitionHandlerImpl<reallocating>(vm, jit, allocationFailure, baseGPR, valueGPR, scratch1GPR, scratch2GPR, propertyGPR, profileGPR);
+        InlineCacheCompiler::emitICStubEpilogue(jit);
+        jit.ret();
+        emitTransitionAllocationFailureSlowPath(vm, jit, allocationFailure, propertyCacheGPR, baseGPR, valueGPR);
+    });
 }
 
-MacroAssemblerCodeRef<JITThunkPtrTag> putByValWithStringTransitionNewlyAllocatingHandler(VM& vm)
-{
-    constexpr bool allocating = true;
-    constexpr bool reallocating = false;
-    constexpr bool isSymbol = false;
-    return putByValTransitionHandlerImpl<allocating, reallocating, isSymbol>(vm);
-}
-
-MacroAssemblerCodeRef<JITThunkPtrTag> putByValWithSymbolTransitionNewlyAllocatingHandler(VM& vm)
-{
-    constexpr bool allocating = true;
-    constexpr bool reallocating = false;
-    constexpr bool isSymbol = true;
-    return putByValTransitionHandlerImpl<allocating, reallocating, isSymbol>(vm);
-}
-
-MacroAssemblerCodeRef<JITThunkPtrTag> putByValWithStringTransitionReallocatingHandler(VM& vm)
-{
-    constexpr bool allocating = true;
-    constexpr bool reallocating = true;
-    constexpr bool isSymbol = false;
-    return putByValTransitionHandlerImpl<allocating, reallocating, isSymbol>(vm);
-}
-
-MacroAssemblerCodeRef<JITThunkPtrTag> putByValWithSymbolTransitionReallocatingHandler(VM& vm)
-{
-    constexpr bool allocating = true;
-    constexpr bool reallocating = true;
-    constexpr bool isSymbol = true;
-    return putByValTransitionHandlerImpl<allocating, reallocating, isSymbol>(vm);
-}
+MacroAssemblerCodeRef<JITThunkPtrTag> putByValWithStringTransitionNonAllocatingHandler() { return putByValNonAllocatingTransitionHandlerImpl<false>(); }
+MacroAssemblerCodeRef<JITThunkPtrTag> putByValWithSymbolTransitionNonAllocatingHandler() { return putByValNonAllocatingTransitionHandlerImpl<true>(); }
+MacroAssemblerCodeRef<JITThunkPtrTag> putByValWithStringTransitionNewlyAllocatingHandler(VM& vm) { return putByValAllocatingTransitionHandlerImpl<false, false>(vm); }
+MacroAssemblerCodeRef<JITThunkPtrTag> putByValWithSymbolTransitionNewlyAllocatingHandler(VM& vm) { return putByValAllocatingTransitionHandlerImpl<false, true>(vm); }
+MacroAssemblerCodeRef<JITThunkPtrTag> putByValWithStringTransitionReallocatingHandler(VM& vm) { return putByValAllocatingTransitionHandlerImpl<true, false>(vm); }
+MacroAssemblerCodeRef<JITThunkPtrTag> putByValWithSymbolTransitionReallocatingHandler(VM& vm) { return putByValAllocatingTransitionHandlerImpl<true, true>(vm); }
 
 template<bool isSymbol>
 static MacroAssemblerCodeRef<JITThunkPtrTag> putByValTransitionOutOfLineHandlerImpl(VM& vm)
@@ -8798,6 +8789,19 @@ static std::optional<CommonJITThunkID> commonJITThunkIDForStatelessHandler(Acces
     }
 }
 
+static CommonJITThunkID selectTransitionThunkID(const AccessCase& accessCase, CommonJITThunkID nonAlloc, CommonJITThunkID reallocOOL, CommonJITThunkID newlyAlloc, CommonJITThunkID realloc)
+{
+    bool allocating = accessCase.newStructure()->outOfLineCapacity() != accessCase.structure()->outOfLineCapacity();
+    bool reallocating = allocating && accessCase.structure()->outOfLineCapacity();
+    bool allocatingInline = allocating && !accessCase.structure()->couldHaveIndexingHeader();
+    if (!allocating)
+        return nonAlloc;
+    if (!allocatingInline)
+        return reallocOOL;
+    ASSERT(isOutOfLineOffset(accessCase.offset()));
+    return reallocating ? realloc : newlyAlloc;
+}
+
 AccessGenerationResult InlineCacheCompiler::compileOneAccessCaseHandler(const Vector<AccessCase*, 16>& poly, CodeBlock* codeBlock, AccessCase& accessCase, Vector<WatchpointSet*, 8>&& additionalWatchpointSets)
 {
     ASSERT(useHandlerIC());
@@ -9026,23 +9030,14 @@ AccessGenerationResult InlineCacheCompiler::compileOneAccessCaseHandler(const Ve
                 }
                 case AccessCase::Transition: {
                     ASSERT(!accessCase.viaGlobalProxy());
-                    bool allocating = accessCase.newStructure()->outOfLineCapacity() != accessCase.structure()->outOfLineCapacity();
-                    bool reallocating = allocating && accessCase.structure()->outOfLineCapacity();
-                    bool allocatingInline = allocating && !accessCase.structure()->couldHaveIndexingHeader();
                     collectConditions(accessCase, watchedConditions, checkingConditions);
                     if (checkingConditions.isEmpty()) {
-                        MacroAssemblerCodeRef<JITStubRoutinePtrTag> code;
-                        if (!allocating)
-                            code = vm.getCTIStub(CommonJITThunkID::PutByIdTransitionNonAllocatingHandler).retagged<JITStubRoutinePtrTag>();
-                        else if (!allocatingInline)
-                            code = vm.getCTIStub(CommonJITThunkID::PutByIdTransitionReallocatingOutOfLineHandler).retagged<JITStubRoutinePtrTag>();
-                        else if (!reallocating) {
-                            ASSERT(isOutOfLineOffset(accessCase.offset()));
-                            code = vm.getCTIStub(CommonJITThunkID::PutByIdTransitionNewlyAllocatingHandler).retagged<JITStubRoutinePtrTag>();
-                        } else {
-                            ASSERT(isOutOfLineOffset(accessCase.offset()));
-                            code = vm.getCTIStub(CommonJITThunkID::PutByIdTransitionReallocatingHandler).retagged<JITStubRoutinePtrTag>();
-                        }
+                        auto thunkID = selectTransitionThunkID(accessCase,
+                            CommonJITThunkID::PutByIdTransitionNonAllocatingHandler,
+                            CommonJITThunkID::PutByIdTransitionReallocatingOutOfLineHandler,
+                            CommonJITThunkID::PutByIdTransitionNewlyAllocatingHandler,
+                            CommonJITThunkID::PutByIdTransitionReallocatingHandler);
+                        auto code = vm.getCTIStub(thunkID).retagged<JITStubRoutinePtrTag>();
                         return finishPreCompiledCodeGeneration(WTF::move(code), WTF::move(watchedConditions), WTF::move(additionalWatchpointSets));
                     }
                     break;
@@ -9378,20 +9373,10 @@ AccessGenerationResult InlineCacheCompiler::compileOneAccessCaseHandler(const Ve
                 case AccessCase::IndexedTrueKeyTransition:
                 case AccessCase::IndexedFalseKeyTransition: {
                     ASSERT(!accessCase.viaGlobalProxy());
-                    bool allocating = accessCase.newStructure()->outOfLineCapacity() != accessCase.structure()->outOfLineCapacity();
-                    bool reallocating = allocating && accessCase.structure()->outOfLineCapacity();
-                    bool allocatingInline = allocating && !accessCase.structure()->couldHaveIndexingHeader();
                     collectConditions(accessCase, watchedConditions, checkingConditions);
                     if (checkingConditions.isEmpty()) {
                         auto selectTransitionHandler = [&](CommonJITThunkID nonAlloc, CommonJITThunkID reallocOOL, CommonJITThunkID newlyAlloc, CommonJITThunkID realloc) -> MacroAssemblerCodeRef<JITStubRoutinePtrTag> {
-                            if (!allocating)
-                                return vm.getCTIStub(nonAlloc).retagged<JITStubRoutinePtrTag>();
-                            if (!allocatingInline)
-                                return vm.getCTIStub(reallocOOL).retagged<JITStubRoutinePtrTag>();
-                            ASSERT(isOutOfLineOffset(accessCase.offset()));
-                            if (!reallocating)
-                                return vm.getCTIStub(newlyAlloc).retagged<JITStubRoutinePtrTag>();
-                            return vm.getCTIStub(realloc).retagged<JITStubRoutinePtrTag>();
+                            return vm.getCTIStub(selectTransitionThunkID(accessCase, nonAlloc, reallocOOL, newlyAlloc, realloc)).retagged<JITStubRoutinePtrTag>();
                         };
 
                         MacroAssemblerCodeRef<JITStubRoutinePtrTag> code;
