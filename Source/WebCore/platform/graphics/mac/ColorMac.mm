@@ -40,7 +40,17 @@ namespace WTF {
 
 template<> RetainPtr<NSColor> TinyLRUCachePolicy<WebCore::Color, RetainPtr<NSColor>>::createValueForKey(const WebCore::Color& color)
 {
-    return [NSColor colorWithCGColor:cachedCGColor(color).get()];
+    if (RetainPtr cgColor = WebCore::cachedCGColor(color)) {
+        if (RetainPtr nsColor = [NSColor colorWithCGColor:cgColor.get()])
+            return nsColor;
+    }
+
+    auto [colorSpace, components] = color.colorSpaceAndResolvedColorComponents();
+    components[3] = std::clamp<float>(components[3], 0, 1);
+    auto sRGBAColor = WebCore::callWithColorType(components, colorSpace, [](const auto& underlyingColor) {
+        return WebCore::convertColor<WebCore::ExtendedSRGBA<float>>(underlyingColor);
+    }).resolved();
+    return [NSColor colorWithSRGBRed:sRGBAColor.red green:sRGBAColor.green blue:sRGBAColor.blue alpha:sRGBAColor.alpha];
 }
 
 } // namespace WTF
