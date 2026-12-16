@@ -1882,52 +1882,70 @@ void GridTrackSizingAlgorithm::traverseSubgridTreeForIntrinsicSizing(NOESCAPE co
     }
 }
 
-void GridTrackSizingAlgorithm::aggregateGridItemsForIntrinsicSizing(Vector<GridItemWithSpan>& itemsSortedByIncreasingSpan, Vector<GridItemWithSpan>& itemsCrossingFlexibleTracks, RenderGridLayoutState& gridLayoutState)
-{
-    auto& allTracks = tracks(m_direction);
-
-    traverseSubgridTreeForIntrinsicSizing([&](RenderBox& gridItem, GridSpan gridItemSpan) {
-        bool spansContentSizedTracks = std::ranges::any_of(m_contentSizedTracksIndex, [startLine = gridItemSpan.startLine(), endLine = gridItemSpan.endLine()](auto trackIndex) {
-            return trackIndex >= startLine && trackIndex < endLine;
-        });
-        if (!spansContentSizedTracks)
-            return;
-
-        if (spanningItemCrossesFlexibleSizedTracks(gridItemSpan))
-            itemsCrossingFlexibleTracks.append(GridItemWithSpan(gridItem, gridItemSpan));
-        else if (gridItemSpan.integerSpan() == 1) {
-            auto& track = allTracks[gridItemSpan.startLine()];
-            sizeTrackToFitNonSpanningItem(gridItemSpan, gridItem, track, gridLayoutState);
-        } else
-            itemsSortedByIncreasingSpan.append(GridItemWithSpan(gridItem, gridItemSpan));
-    });
-}
-
-static bool hasAutomaticPositionInParentGrid(const RenderGrid& gridLanesContainer, Style::GridTrackSizingDirection direction, const RenderBox& item)
+static bool hasAutomaticPositionInParentGrid(const RenderGrid& gridContainer, Style::GridTrackSizingDirection direction, const RenderBox& item)
 {
     CheckedRef parentGrid = downcast<RenderGrid>(*item.parent());
-    auto parentDirection = GridLayoutFunctions::flowAwareDirection(gridLanesContainer, parentGrid, direction);
+    auto parentDirection = GridLayoutFunctions::flowAwareDirection(gridContainer, parentGrid, direction);
     return Style::GridPositionsResolver::resolveGridPositionsFromStyle(parentGrid, item, parentDirection).isIndefinite();
 }
 
-// The placement range of a subgrid item is the range of the grid lanes container's tracks the item can end up in, since
-// "Every item is placed into every possible parent grid track that could be spanned by the subgrid, (ignoring any explicit
-// placement of the item)." It is every track when an ancestor subgrid is auto-placed in the grid lanes container. Otherwise
-// it is the tracks of the outermost grid lanes subgrid in which the item or one of its ancestors is auto-placed. An item
-// without such an ancestor has no placement range and keeps its own grid area.
-static std::optional<GridSpan> gridLanesPlacementRangeForGridItem(const RenderGrid& gridLanesContainer, Style::GridTrackSizingDirection direction, unsigned trackCount, const RenderBox& gridItem)
+// The placement range of a grid item is the range of the grid container's tracks the item can end up in. In a grid lanes subgrid,
+// an item with an automatic grid position "is placed into every possible parent grid track that could be spanned by the grid lanes
+// subgrid", and the items inside it keep their place in it, so an auto-placed box moves the range of each item in it along the
+// subgrid's tracks. In a grid lanes container, "Every item is placed into every possible parent grid track that could be spanned by
+// the subgrid, (ignoring any explicit placement of the item)", so the items inside an auto-placed box can be in any of the subgrid's
+// tracks, and every track of the container when an ancestor subgrid is auto-placed in the container. Any other item can only end up
+// in its own tracks.
+static WTF::Range<unsigned> placementRangeForGridItem(const RenderGrid& gridContainer, Style::GridTrackSizingDirection direction, unsigned trackCount, const RenderBox& gridItem, const GridSpan& gridItemSpan)
 {
-    std::optional<GridSpan> placementRange;
+    WTF::Range<unsigned> placementRange { gridItemSpan.startLine(), gridItemSpan.endLine() };
     CheckedPtr<const RenderBox> item = &gridItem;
-    while (item->parent() != &gridLanesContainer) {
+    while (item->parent() != &gridContainer) {
         CheckedRef parentGrid = downcast<RenderGrid>(*item->parent());
-        if (parentGrid->isGridLanes() && hasAutomaticPositionInParentGrid(gridLanesContainer, direction, *item))
-            placementRange = gridLanesContainer.gridSpanForGridItem(parentGrid, direction);
+        if (parentGrid->isGridLanes() && hasAutomaticPositionInParentGrid(gridContainer, direction, *item)) {
+            auto subgridTracks = gridContainer.gridSpanForGridItem(parentGrid, direction);
+            auto boxTracks = gridContainer.gridSpanForGridItem(*item, direction);
+            bool keepsPlaceInBox = !gridContainer.isGridLanes();
+            auto tracksBeforeRange = keepsPlaceInBox ? placementRange.begin() - boxTracks.startLine() : 0;
+            auto tracksAfterRange = keepsPlaceInBox ? boxTracks.endLine() - placementRange.end() : 0;
+            placementRange = { subgridTracks.startLine() + tracksBeforeRange, subgridTracks.endLine() - tracksAfterRange };
+        }
         item = parentGrid.ptr();
     }
-    if (hasAutomaticPositionInParentGrid(gridLanesContainer, direction, *item))
-        return GridSpan::translatedDefiniteGridSpan(0, trackCount);
+    if (gridContainer.isGridLanes() && hasAutomaticPositionInParentGrid(gridContainer, direction, *item))
+        return { 0, trackCount };
+    // An item's tracks are clamped to its subgrid's, so the item fits in its range.
+    ASSERT(placementRange.begin() <= gridItemSpan.startLine() && gridItemSpan.endLine() <= placementRange.end());
     return placementRange;
+}
+
+void GridTrackSizingAlgorithm::aggregateGridItemAtPlacementForIntrinsicSizing(RenderBox& gridItem, const GridSpan& placement, Vector<GridItemWithSpan>& itemsSortedByIncreasingSpan, Vector<GridItemWithSpan>& itemsCrossingFlexibleTracks, RenderGridLayoutState& gridLayoutState)
+{
+    if (!includesContentSizedTrack(placement))
+        return;
+
+    if (spanningItemCrossesFlexibleSizedTracks(placement))
+        itemsCrossingFlexibleTracks.append(GridItemWithSpan(gridItem, placement));
+    else if (placement.integerSpan() == 1) {
+        auto& track = tracks(m_direction)[placement.startLine()];
+        sizeTrackToFitNonSpanningItem(placement, gridItem, track, gridLayoutState);
+    } else
+        itemsSortedByIncreasingSpan.append(GridItemWithSpan(gridItem, placement));
+}
+
+void GridTrackSizingAlgorithm::aggregateGridItemsForIntrinsicSizing(Vector<GridItemWithSpan>& itemsSortedByIncreasingSpan, Vector<GridItemWithSpan>& itemsCrossingFlexibleTracks, RenderGridLayoutState& gridLayoutState)
+{
+    auto trackCount = tracks(m_direction).size();
+
+    traverseSubgridTreeForIntrinsicSizing([&](RenderBox& gridItem, GridSpan gridItemSpan) {
+        // "When sizing the tracks of either a regular grid container or a grid lanes container, a grid lanes subgrid has special
+        // handling of items that have an automatic grid position: Any such item is placed into every possible parent grid track
+        // that could be spanned by the grid lanes subgrid."
+        auto placementRange = placementRangeForGridItem(*m_renderGrid, m_direction, trackCount, gridItem, gridItemSpan);
+        auto spanLength = gridItemSpan.integerSpan();
+        for (auto startLine = placementRange.begin(); startLine + spanLength <= placementRange.end(); ++startLine)
+            aggregateGridItemAtPlacementForIntrinsicSizing(gridItem, GridSpan::translatedDefiniteGridSpan(startLine, startLine + spanLength), itemsSortedByIncreasingSpan, itemsCrossingFlexibleTracks, gridLayoutState);
+    });
 }
 
 bool GridTrackSizingAlgorithm::includesContentSizedTrack(const GridSpan& tracks) const
@@ -1938,24 +1956,28 @@ bool GridTrackSizingAlgorithm::includesContentSizedTrack(const GridSpan& tracks)
 }
 
 // "Every item is placed into every possible parent grid track that could be spanned by the subgrid", keeping the item's own span.
-void GridTrackSizingAlgorithm::addGridLanesItemAtEveryStartLine(RenderBox& gridItem, unsigned spanLength, const GridSpan& placementRange, StdMap<SpanLength, Vector<GridLanesMinMaxTrackSizeWithGridSpan>>& definiteItemSizes, Vector<GridLanesMinMaxTrackSizeWithGridSpan>& definiteItemSizesSpanFlexTrack, RenderGridLayoutState& gridLayoutState)
+void GridTrackSizingAlgorithm::addGridLanesItemAtEveryStartLine(RenderBox& gridItem, unsigned spanLength, WTF::Range<unsigned> placementRange, StdMap<SpanLength, Vector<GridLanesMinMaxTrackSizeWithGridSpan>>& definiteItemSizes, Vector<GridLanesMinMaxTrackSizeWithGridSpan>& definiteItemSizesSpanFlexTrack, RenderGridLayoutState& gridLayoutState)
 {
     auto& allTracks = tracks(m_direction);
-    auto contribution = GridLanesMinMaxTrackSize {
-        m_strategy->minContentContributionForGridItem(gridItem, gridLayoutState),
-        m_strategy->maxContentContributionForGridItem(gridItem, gridLayoutState),
-        m_strategy->minContributionForGridItem(gridItem, gridLayoutState)
-    };
-    for (auto startLine = placementRange.startLine(); startLine + spanLength <= placementRange.endLine(); ++startLine) {
+    // Computing the contribution can lay out the item, so it is computed only once a start line uses it.
+    std::optional<GridLanesMinMaxTrackSize> contribution;
+    for (auto startLine = placementRange.begin(); startLine + spanLength <= placementRange.end(); ++startLine) {
         auto itemSpan = GridSpan::translatedDefiniteGridSpan(startLine, startLine + spanLength);
         if (!includesContentSizedTrack(itemSpan))
             continue;
+        if (!contribution) {
+            contribution = GridLanesMinMaxTrackSize {
+                m_strategy->minContentContributionForGridItem(gridItem, gridLayoutState),
+                m_strategy->maxContentContributionForGridItem(gridItem, gridLayoutState),
+                m_strategy->minContributionForGridItem(gridItem, gridLayoutState)
+            };
+        }
         if (spanningItemCrossesFlexibleSizedTracks(itemSpan))
-            definiteItemSizesSpanFlexTrack.append(GridLanesMinMaxTrackSizeWithGridSpan { contribution, itemSpan });
+            definiteItemSizesSpanFlexTrack.append(GridLanesMinMaxTrackSizeWithGridSpan { *contribution, itemSpan });
         else if (spanLength == 1)
-            sizeTrackToFitSingleSpanGridLanesGroup(itemSpan, contribution, protect(allTracks[startLine].get()));
+            sizeTrackToFitSingleSpanGridLanesGroup(itemSpan, *contribution, protect(allTracks[startLine].get()));
         else
-            definiteItemSizes[spanLength].append(GridLanesMinMaxTrackSizeWithGridSpan { contribution, itemSpan });
+            definiteItemSizes[spanLength].append(GridLanesMinMaxTrackSizeWithGridSpan { *contribution, itemSpan });
     }
 }
 
@@ -1997,26 +2019,12 @@ void GridTrackSizingAlgorithm::computeDefiniteAndIndefiniteItemsForGridLanes(Std
     };
 
     traverseSubgridTreeForIntrinsicSizing([&](RenderBox& gridItem, GridSpan gridItemSpan) {
-        // Determine if this item has an indefinite position in the grid axis.
-        // Check against the item's immediate parent grid, using the direction mapped
-        // into that parent's coordinate space. The parent is always a RenderGrid since
-        // traverseSubgridTreeForIntrinsicSizing only visits children of grid containers.
-        CheckedRef parentGrid = downcast<RenderGrid>(*gridItem.parent());
-        auto parentDirection = GridLayoutFunctions::flowAwareDirection(*m_renderGrid, parentGrid, m_direction);
-        // For display:grid subgrids (not display:grid-lanes) inside a grid-lanes parent,
-        // items have been placed by the grid's auto-placement algorithm, so they should
-        // not be considered indefinite even if their CSS style uses auto placement.
-        // We check isGridLanes() to see if the parent uses grid-lanes display at all,
-        // rather than isStackingAxis() for one specific direction.
-        bool isIndefinite = parentGrid->isGridLanes() && Style::GridPositionsResolver::resolveGridPositionsFromStyle(parentGrid, gridItem, parentDirection).isIndefinite();
-        bool isDirectChildOfGridLanesContainer = parentGrid.ptr() == m_renderGrid;
-
-        if (!isDirectChildOfGridLanesContainer) {
-            if (auto placementRange = gridLanesPlacementRangeForGridItem(*m_renderGrid, m_direction, trackCount, gridItem)) {
-                addGridLanesItemAtEveryStartLine(gridItem, gridItemSpan.integerSpan(), *placementRange, definiteItemSizes, definiteItemSizesSpanFlexTrack, gridLayoutState);
-                return;
-            }
+        if (gridItem.parent() != m_renderGrid.get()) {
+            addGridLanesItemAtEveryStartLine(gridItem, gridItemSpan.integerSpan(), placementRangeForGridItem(*m_renderGrid, m_direction, trackCount, gridItem, gridItemSpan), definiteItemSizes, definiteItemSizesSpanFlexTrack, gridLayoutState);
+            return;
         }
+
+        bool isIndefinite = hasAutomaticPositionInParentGrid(*m_renderGrid, m_direction, gridItem);
 
         // Definite items must overlap at least one content-sized track to contribute.
         // Indefinite items contribute to all content-sized tracks (aggregated by span

@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>CSS Grid Lanes Test: an item placed in an auto-placed subgrid of a grid lanes subgrid sizes only the tracks it can end up in</title>
+<link rel="author" title="Joanne Pan" href="mailto:jopan@apple.com">
+<link rel="help" href="https://drafts.csswg.org/css-grid-3/#track-sizing-subgrid">
+<link rel="match" href="grid-lanes-subgrid-auto-placed-subgrid-item-ref.html">
+<meta name="assert" content="In a regular grid container, a subgrid auto-placed in a grid lanes subgrid is placed into every possible parent grid track that could be spanned by the grid lanes subgrid, and the item placed in its second column moves with it, so the item sizes the second and third columns and not the first.">
+<style>
+.grid {
+  display: grid;
+  grid-template-columns: auto auto auto;
+  width: max-content;
+  background: gray;
+}
+.grid-lanes-subgrid {
+  display: grid-lanes;
+  grid-column: 1 / span 3;
+  grid-template-columns: subgrid;
+}
+.subgrid {
+  display: grid;
+  grid-column: span 2;
+  grid-template-columns: subgrid;
+}
+.item {
+  grid-column: 2;
+  width: 50px;
+  height: 20px;
+  background: green;
+}
+</style>
+</head>
+<body>
+<div class="grid">
+  <div class="grid-lanes-subgrid">
+    <div class="subgrid">
+      <div class="item"></div>
+    </div>
+  </div>
+</div>
+</body>
+</html>
