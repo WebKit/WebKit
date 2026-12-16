@@ -1605,7 +1605,7 @@ bool WebPageProxy::suspendCurrentPageIfPossible(API::Navigation& navigation, con
     suspendedPage->startSuspension(mainFrameItemID);
     // startSuspension() sends async IPCs to subframe processes. Failure is
     // handled by the CallbackAggregator which removes the BFCache entry,
-    // destroying this SuspendedPageProxy and triggering teardown().
+    // destroying this SuspendedPageProxy.
 
     internals().activityTargetsDidChange();
 
