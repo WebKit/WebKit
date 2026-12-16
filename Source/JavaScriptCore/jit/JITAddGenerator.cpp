@@ -116,8 +116,7 @@ bool JITAddGenerator::generateFastPath(CCallHelpers& jit, CCallHelpers::JumpList
 
         jit.unboxDouble(var, m_scratchGPR, m_leftFPR);
 
-        jit.move(CCallHelpers::Imm32(constOpr.asConstInt32()), m_scratchGPR);
-        jit.convertInt32ToDouble(m_scratchGPR, m_rightFPR);
+        jit.convertInt32ToDouble(CCallHelpers::Imm32(constOpr.asConstInt32()), m_rightFPR);
 
         // Fall thru to doubleVar + doubleVar.
 
