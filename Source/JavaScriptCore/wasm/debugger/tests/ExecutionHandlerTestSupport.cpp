@@ -149,6 +149,7 @@ private:
 class TestGlobalObject;
 static JSC_DECLARE_HOST_FUNCTION(functionDollarAgentStart);
 static JSC_DECLARE_HOST_FUNCTION(functionShouldExit);
+static JSC_DECLARE_HOST_FUNCTION(functionHoldDestructionOf);
 
 class TestGlobalObject final : public JSC::JSGlobalObject {
 public:
@@ -186,6 +187,9 @@ private:
         // Add shouldExit() function to $
         JSC::Identifier shouldExitId = JSC::Identifiers::shouldExitAtom();
         dollar->putDirect(vm, shouldExitId, JSC::JSFunction::create(vm, this, 0, "shouldExit"_s, functionShouldExit, JSC::ImplementationVisibility::Public));
+
+        JSC::Identifier holdDestructionOfId = JSC::Identifier::fromString(vm, "holdDestructionOf"_s);
+        dollar->putDirect(vm, holdDestructionOfId, JSC::JSFunction::create(vm, this, 1, "holdDestructionOf"_s, functionHoldDestructionOf, JSC::ImplementationVisibility::Public));
 
         putDirect(vm, JSC::Identifier::fromString(vm, "$"_s), dollar);
     }
@@ -257,6 +261,24 @@ JSC_DEFINE_HOST_FUNCTION(functionDollarAgentStart, (JSC::JSGlobalObject * global
 JSC_DEFINE_HOST_FUNCTION(functionShouldExit, (JSC::JSGlobalObject*, JSC::CallFrame*))
 {
     return JSC::JSValue::encode(JSC::jsBoolean(ExecutionHandlerTest::doneTesting));
+}
+
+// Runs in ~VM()'s heap shutdown, after the VM has left VMManager and before the cell is swept, and blocks there
+// until the test sets releaseVMDestruction.
+static void holdVMDestruction(JSC::JSCell*)
+{
+    ExecutionHandlerTest::vmDestructionIsHeld = true;
+    while (!ExecutionHandlerTest::releaseVMDestruction)
+        WTF::sleep(1_ms);
+    ExecutionHandlerTest::vmDestructionIsHeld = false;
+}
+
+JSC_DEFINE_HOST_FUNCTION(functionHoldDestructionOf, (JSC::JSGlobalObject* globalObject, JSC::CallFrame* callFrame))
+{
+    JSC::JSValue value = callFrame->argument(0);
+    if (value.isCell())
+        globalObject->vm().heap.addFinalizer(value.asCell(), holdVMDestruction);
+    return JSC::JSValue::encode(JSC::jsUndefined());
 }
 
 // ========== Helper functions ==========

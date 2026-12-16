@@ -28,6 +28,7 @@
 
 #if ENABLE(WEBASSEMBLY_DEBUGGER)
 
+#include "ExecutionHandlerTest.h"
 #include <span>
 #include <wtf/NeverDestroyed.h>
 #include <wtf/text/MakeString.h>
@@ -268,6 +269,29 @@ String multiVMMultipleInstancesPerModule()
     return cachedScript;
 }
 
+// The main VM runs func1 in a loop. The worker creates an instance, passes it to $.holdDestructionOf() and
+// returns, so its ~VM() blocks while the instance is still alive.
+String multiVMWorkerDestroyedWithInstance()
+{
+    static NeverDestroyed<String> cachedScript(makeString(R"script(
+            const instance = new WebAssembly.Instance(new WebAssembly.Module(new Uint8Array([)script"_s,
+                wasmBytesToJSArray(wasmMultiFunctionModuleBytes),
+            R"script(])), { });
+
+            $.agent.start(`
+                globalThis.instance = new WebAssembly.Instance(new WebAssembly.Module(new Uint8Array([)script"_s,
+                    wasmBytesToJSArray(wasmMultiFunctionModuleBytes),
+                R"script(])), { });
+                $.holdDestructionOf(globalThis.instance);
+            `);
+
+            while (!$.shouldExit())
+                instance.exports.func1();
+        )script"_s));
+
+    return cachedScript;
+}
+
 // ========== Test Script Registry ==========
 
 static const TestScript allScripts[] = {
@@ -292,6 +316,14 @@ static const TestScript allScripts[] = {
         .expectedVMs = 5,
         .expectedInstances = 9,
         .expectedFunctions = 5
+    }, {
+        .name = "WorkerDestroyedWithInstance"_s,
+        .description = "Main + 1 worker whose ~VM() is held while its instance is still alive"_s,
+        .scriptGenerator = multiVMWorkerDestroyedWithInstance,
+        .expectedVMs = 1,
+        .expectedInstances = 2,
+        .expectedFunctions = 5,
+        .specificTest = ExecutionHandlerTest::testInstanceOfVMBeingDestroyed
     },
 };
 

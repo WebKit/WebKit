@@ -31,6 +31,10 @@
 
 namespace ExecutionHandlerTest {
 extern std::atomic<bool> doneTesting;
+extern std::atomic<bool> vmDestructionIsHeld;
+extern std::atomic<bool> releaseVMDestruction;
+
+void testInstanceOfVMBeingDestroyed();
 }
 
 #endif // ENABLE(WEBASSEMBLY_DEBUGGER)

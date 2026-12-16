@@ -84,6 +84,8 @@ static DebugServer* debugServer = nullptr;
 static ExecutionHandler* executionHandler = nullptr;
 UNUSED_FUNCTION static const TestScript* currentScript = nullptr;
 UNUSED_FUNCTION std::atomic<bool> doneTesting = false;
+UNUSED_FUNCTION std::atomic<bool> vmDestructionIsHeld = false;
+UNUSED_FUNCTION std::atomic<bool> releaseVMDestruction = false;
 
 #define VLOG(...) dataLogLnIf(verboseLogging, __VA_ARGS__)
 #define TEST_LOG(...) dataLogLn(__VA_ARGS__)
@@ -743,6 +745,34 @@ static void cleanupAfterScript(const TestScript& script, RefPtr<Thread>& workerT
     executionHandler->reset();
 }
 
+// A stop while a worker's ~VM() has left VMManager but not yet destroyed its instances must not expose them.
+void testInstanceOfVMBeingDestroyed()
+{
+    TEST_LOG("\n=== Instance Of A VM Being Destroyed ===");
+    uint32_t initialFailures = failuresFound;
+
+    waitForConditionAndCheck("The worker's ~VM() should be held in heap shutdown"_s, [] {
+        return vmDestructionIsHeld.load();
+    });
+    interrupt();
+
+    ModuleManager& moduleManager = debugServer->moduleManager();
+    unsigned liveInstances = 0;
+    for (uint32_t instanceId = 0; instanceId < moduleManager.nextInstanceId(); ++instanceId) {
+        if (moduleManager.jsInstance(instanceId))
+            liveInstances++;
+    }
+    CHECK(liveInstances == 1, "Only the main VM's instance should be live, got ", liveInstances);
+
+    resume();
+    releaseVMDestruction = true;
+    waitForConditionAndCheck("The worker's ~VM() should resume"_s, [] {
+        return !vmDestructionIsHeld.load();
+    });
+    releaseVMDestruction = false;
+    TEST_LOG(failuresFound == initialFailures ? "PASS" : "FAIL");
+}
+
 // ========== MAIN TEST RUNNER ==========
 
 UNUSED_FUNCTION static int runTests()
@@ -775,14 +805,18 @@ UNUSED_FUNCTION static int runTests()
         RefPtr<Thread> workerThread;
         RELEASE_ASSERT(setupScriptAndWaitForVMs(script, workerThread));
 
-        testRapidInterruptResumeCycles();
-        testVMContextSwitching();
-        testBreakpointContinueCycles();
-        testBreakpointSingleStepping();
-        testContinueRunsOnlyContinueThread();
-        testInstanceScopedAddressing();
-        testPatchLifetime();
-        testSharedBytecodeBreakpoints();
+        if (script.specificTest)
+            script.specificTest();
+        else {
+            testRapidInterruptResumeCycles();
+            testVMContextSwitching();
+            testBreakpointContinueCycles();
+            testBreakpointSingleStepping();
+            testContinueRunsOnlyContinueThread();
+            testInstanceScopedAddressing();
+            testPatchLifetime();
+            testSharedBytecodeBreakpoints();
+        }
 
         cleanupAfterScript(script, workerThread);
 
