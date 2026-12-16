@@ -271,6 +271,17 @@ API_TESTS_BUILD = Relevance(exclude=NO_BUILD_INPUTS + GLIB_API_TEST_EXPECTATIONS
 
 GLIB_API_TESTS_BUILD = Relevance(exclude=NO_BUILD_INPUTS + API_TEST_EXPECTATIONS)
 
+# Only CMake builds read these. Xcode projects list a few of them, but in no build phase.
+CMAKE_INPUTS = [
+    re.compile(rb'(^|/)CMakeLists\.txt$', re.IGNORECASE),
+    re.compile(rb'(^|/)CMakePresets\.json$', re.IGNORECASE),
+    re.compile(rb'\.cmake(\.in)?$', re.IGNORECASE),
+    re.compile(rb'^Source/cmake/', re.IGNORECASE),
+]
+
+# For builds with Xcode, like Merge-Queue's. Apple ports also have CMake queues, so PortRelevance can't skip these.
+XCODE_BUILD = Relevance(exclude=BUILD.exclude + CMAKE_INPUTS)
+
 # run-webkit-tests, WebKitTestRunner and DumpRenderTree never read these paths either.
 # PerformanceTests/ is not listed because LayoutTests/fast/harness/perftests loads PerformanceTests/resources/runner.js,
 # and Tools/Scripts/webkitpy/api_tests/ is not listed because webkitpy/port/darwin.py imports it.

@@ -1527,6 +1527,8 @@ class TestMergeQueueRelevance(unittest.TestCase):
         self.assertFalse(rule.is_relevant(b'+++ docs/foo.md'))
         # Merge-Queue runs on macOS, so changes that can't affect Apple ports aren't built or tested either.
         self.assertFalse(rule.is_relevant(b'+++ Source/WebCore/platform/graphics/gstreamer/GStreamerCommon.cpp'))
+        # Merge-Queue builds with Xcode, which doesn't read CMake files.
+        self.assertFalse(rule.is_relevant(b'+++ Source/cmake/WebKitMacros.cmake\n+++ Source/WebCore/PlatformCocoa.cmake'))
         for step_class in (CompileWebKit, CheckStatusOnEWSQueues, RunWebKitTests):
             indexes = self.index_of(step_class)
             self.assertEqual(len(indexes), 1, step_class.__name__)

@@ -540,6 +540,35 @@ class TestBuildOnlyRelevance(RelevanceTestCase):
             self.assertIn(pattern, relevance.NO_BUILD_ONLY_INPUTS)
 
 
+class TestXcodeBuildRelevance(RelevanceTestCase):
+    rule = relevance.XCODE_BUILD
+
+    def test_cmake_only_changes_are_skipped(self):
+        for files in [
+            ('+++ CMakeLists.txt',),
+            ('+++ CMakePresets.json',),
+            ('+++ Source/cmake/WebKitMacros.cmake',),
+            ('+++ Source/cmake/OptionsGTK.cmake', '+++ Source/cmake/OptionsWin.cmake'),
+            ('+++ Source/cmake/process-info-plist', '+++ Source/cmake/write-header-maps.py'),
+            ('+++ Source/WebCore/PlatformCocoa.cmake',),
+            ('+++ Source/WebCore/platform/Skia.cmake', '+++ Tools/TestWebKitAPI/CMakeLists.txt'),
+            ('+++ Source/ThirdParty/gtest/cmake/Config.cmake.in',),
+            ('+++ Source/WebKit/CMakeLists.txt', '+++ docs/Build.md'),
+        ]:
+            self.assertIrrelevant(*files)
+
+    def test_changes_with_xcode_build_inputs_need_a_build(self):
+        for files in [
+            ('+++ Source/WebCore/PlatformCocoa.cmake', '+++ Source/WebCore/dom/Node.cpp'),
+            ('+++ Source/WebKit/CMakeLists.txt', '+++ Source/WebKit/Sources.txt'),
+            ('+++ Source/WebCore/WebCore.xcodeproj/project.pbxproj',),
+            ('+++ Configurations/CommonBase.xcconfig',),
+            ('+++ Source/WebCore/cmake/foo.cpp',),
+            ('+++ LayoutTests/fast/foo.html',),
+        ]:
+            self.assertRelevant(*files)
+
+
 class TestAPITestsRelevance(RelevanceTestCase):
     rule = relevance.API_TESTS
 
