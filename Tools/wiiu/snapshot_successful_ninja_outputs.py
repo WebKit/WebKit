@@ -1605,12 +1605,16 @@ def main() -> int:
             # These files are Ninja's incremental state, not target outputs.
             # Preserve them explicitly with the successful-output snapshot so a
             # later runner can reuse both the compiler outputs and dependency graph.
-            for name in (".ninja_deps", ".ninja_log", ".wkc-cache-base-sha", ".wkc-deps-refresh-v1"):
+            for name in (".ninja_deps", ".ninja_log", ".wkc-cache-base-sha", ".wkc-deps-refresh-v2"):
                 source_item = build_dir / name
                 if source_item.is_file():
                     target_item = destination / name
-                    if not target_item.is_file():
-                        shutil.copy2(source_item, target_item)
+                    # The current build directory is authoritative: Ninja may
+                    # have appended dependency records for newly completed
+                    # objects, and the refresh marker must describe this exact
+                    # dependency database. Never retain an older copy merely
+                    # because the cumulative snapshot already contains it.
+                    shutil.copy2(source_item, target_item)
                     preserved_control_metadata.append(name)
             if trusted_manifest_path is not None:
                 shutil.copy2(trusted_manifest_path, destination / ".wkc-bootstrap-objects")
