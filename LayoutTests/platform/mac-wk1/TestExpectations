@@ -569,5 +569,3 @@ media/media-source/media-source-real-video-layer-size-after-leaving-viewport.htm
 webkit.org/b/158420 http/tests/navigation/redirect-to-fragment2.html [ Failure ]
 
 webkit.org/b/336317 [ Sequoia ] fast/lists/drag-into-marker.html [ Failure ]
-
-webkit.org/b/336323 editing/mac/attributed-string/attributed-string-across-shadow-boundaries-with-style-1.html [ Failure ]
