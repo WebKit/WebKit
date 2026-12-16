@@ -2799,6 +2799,9 @@ RefPtr<AccessibilitySVGObject> AccessibilityRenderObject::remoteSVGRootElement(C
 
 void AccessibilityRenderObject::addRemoteSVGChildren()
 {
+    if (role() != AccessibilityRole::SVGRoot)
+        return;
+
     RefPtr<AccessibilitySVGObject> root = remoteSVGRootElement(CreateIfNecessary::Yes);
     if (!root)
         return;

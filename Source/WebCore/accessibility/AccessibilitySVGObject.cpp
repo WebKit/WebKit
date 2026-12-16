@@ -447,6 +447,9 @@ bool AccessibilitySVGObject::isRootWithAccessibleContent() const
 
     // This SVG hierarchy is accessible if any of its descendants is accessible.
     for (const Ref descendant : descendantsOfType<SVGElement>(*rootElement)) {
+        // The root's own <title> and <desc> name and describe the image; they are not content.
+        if ((is<SVGTitleElement>(descendant) || is<SVGDescElement>(descendant)) && descendant->parentNode() == rootElement.get())
+            continue;
         if (isAccessibleSVGElement(descendant.get()))
             return true;
     }

@@ -1,0 +1,22 @@
+This tests that an img whose SVG source has only a title and unnamed shapes is exposed as an image without children.
+
+alt: AXRole: AXImage, AXDescription: Alt text A
+PASS: accessibilityController.accessibleElementById("alt").role === 'AXRole: AXImage'
+PASS: accessibilityController.accessibleElementById("alt").childrenCount === 0
+no-alt: AXRole: AXImage, AXDescription:
+PASS: accessibilityController.accessibleElementById("no-alt").role === 'AXRole: AXImage'
+PASS: accessibilityController.accessibleElementById("no-alt").childrenCount === 0
+role-img: AXRole: AXImage, AXDescription: Aria label D
+PASS: accessibilityController.accessibleElementById("role-img").role === 'AXRole: AXImage'
+PASS: accessibilityController.accessibleElementById("role-img").childrenCount === 0
+title: AXRole: AXImage, AXDescription: Title E
+PASS: accessibilityController.accessibleElementById("title").role === 'AXRole: AXImage'
+PASS: accessibilityController.accessibleElementById("title").childrenCount === 0
+
+PASS successfullyParsed is true
+
+TEST COMPLETE
+
+
+
+

@@ -1,0 +1,37 @@
+<!DOCTYPE html><!-- webkit-test-runner [ IsAccessibilityIsolatedTreeEnabled=true ] -->
+<html>
+<head>
+<script src="../../resources/accessibility-helper.js"></script>
+<script src="../../resources/js-test.js"></script>
+</head>
+<body>
+
+<div id="content">
+<p><img id="alt" src="../resources/svg-with-title-and-unnamed-shape.svg" alt="Alt text A"> A: img svg with alt</p>
+<p><img id="no-alt" src="../resources/svg-with-title-and-unnamed-shape.svg"> B: img svg no alt</p>
+<p><img id="role-img" src="../resources/svg-with-title-and-unnamed-shape.svg" role="img" aria-label="Aria label D"> D: role=img aria-label</p>
+<p><img id="title" src="../resources/svg-with-title-and-unnamed-shape.svg" title="Title E"> E: title only</p>
+</div>
+
+<script>
+var output = "This tests that an img whose SVG source has only a title and unnamed shapes is exposed as an image without children.\n\n";
+
+window.jsTestIsAsync = true;
+window.addEventListener("load", () => {
+    if (!window.accessibilityController)
+        return;
+    setTimeout(() => {
+        for (const id of ["alt", "no-alt", "role-img", "title"]) {
+            const image = accessibilityController.accessibleElementById(id);
+            output += `${id}: ${image.role}, ${image.description}\n`;
+            output += expect(`accessibilityController.accessibleElementById("${id}").role`, "'AXRole: AXImage'");
+            output += expect(`accessibilityController.accessibleElementById("${id}").childrenCount`, "0");
+        }
+        document.getElementById("content").style.visibility = "hidden";
+        debug(output);
+        finishJSTest();
+    }, 0);
+});
+</script>
+</body>
+</html>
