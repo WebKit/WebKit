@@ -373,6 +373,10 @@ public:
     NODELETE float pageScaleFactor() const override;
     float zoomedOutPageScaleFactor() const override;
     NODELETE bool delegatesScaling() const override;
+
+    // The scale of the pixel grid that layer contents rasterize onto. Layer geometry snaps to it.
+    NODELETE float backingStoreScaleFactor() const;
+
     FloatSize enclosingFrameViewVisibleSize() const override;
     void didChangePlatformLayerForLayer(const GraphicsLayer*) override { }
 

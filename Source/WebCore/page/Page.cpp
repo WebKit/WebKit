@@ -1978,6 +1978,9 @@ void Page::setDelegatesScaling(bool delegatesScaling)
                 layer->setNeedsCompositingConfigurationUpdate();
             compositor->scheduleCompositingLayerUpdate();
         }
+
+        // RenderLayerCompositor::backingStoreScaleFactor() depends on this.
+        rootFrame->deviceOrPageScaleFactorChanged();
     }
 }
 

@@ -899,10 +899,9 @@ void RenderLayerBacking::updateChildrenTransformAndAnchorPoint(const LayoutRect&
         return;
     }
 
-    const auto pixelSnappingScaleFactor = this->pixelSnappingScaleFactor();
     CheckedRef owningLayer = m_owningLayer;
     auto transformOrigin = owningLayer->transformOriginPixelSnappedIfNeeded();
-    auto layerOffset = roundPointToDevicePixels(toLayoutPoint(offsetFromParentGraphicsLayer), pixelSnappingScaleFactor);
+    auto layerOffset = roundPointToDevicePixels(toLayoutPoint(offsetFromParentGraphicsLayer), backingStoreScaleFactor());
     auto anchor = FloatPoint3D {
         primaryGraphicsLayerRect.width() ? ((layerOffset.x() - primaryGraphicsLayerRect.x()) + transformOrigin.x()) / primaryGraphicsLayerRect.width() : 0.5f,
         primaryGraphicsLayerRect.height() ? ((layerOffset.y() - primaryGraphicsLayerRect.y())+ transformOrigin.y()) / primaryGraphicsLayerRect.height() : 0.5f,
@@ -1086,10 +1085,10 @@ void RenderLayerBacking::updateBackdropFiltersGeometry()
         auto borderShape = Paint::BorderShapePainter::shapeForBorderRect(renderBox->usedStyle(), renderBox->borderBoxRect());
         auto roundedBoxRect = borderShape.deprecatedRoundedRect();
         roundedBoxRect.move(contentOffsetInCompositingLayer());
-        backdropFiltersRect = roundedBoxRect.pixelSnappedRoundedRectForPainting(pixelSnappingScaleFactor());
+        backdropFiltersRect = roundedBoxRect.pixelSnappedRoundedRectForPainting(backingStoreScaleFactor());
 
         if (renderBox->style().border().hasNonRoundCornerShape()) {
-            auto shapePath = borderShape.pathForOuterShape(pixelSnappingScaleFactor());
+            auto shapePath = borderShape.pathForOuterShape(backingStoreScaleFactor());
             shapePath.translate(FloatSize { contentOffsetInCompositingLayer() });
             graphicsLayer->setBackdropFiltersShapePath(shapePath);
         } else
@@ -1099,7 +1098,7 @@ void RenderLayerBacking::updateBackdropFiltersGeometry()
         if (renderBox->hasClip())
             boxRect.intersect(renderBox->clipRect({ }));
         boxRect.move(contentOffsetInCompositingLayer());
-        backdropFiltersRect = FloatRoundedRect(snapRectToDevicePixels(boxRect, pixelSnappingScaleFactor()));
+        backdropFiltersRect = FloatRoundedRect(snapRectToDevicePixels(boxRect, backingStoreScaleFactor()));
         graphicsLayer->setBackdropFiltersShapePath({ });
     }
 
@@ -1212,7 +1211,7 @@ void RenderLayerBacking::updateAppleVisualEffect(const Style::ComputedStyle& sty
                 auto borderShape = Paint::BorderShapePainter::shapeForBorderRect(renderBox->usedStyle(), renderBox->borderBoxRect());
                 auto roundedBoxRect = borderShape.deprecatedRoundedRect();
                 roundedBoxRect.move(contentOffsetInCompositingLayer());
-                visualEffectData.borderRect = roundedBoxRect.pixelSnappedRoundedRectForPainting(pixelSnappingScaleFactor());
+                visualEffectData.borderRect = roundedBoxRect.pixelSnappedRoundedRectForPainting(backingStoreScaleFactor());
             }
         }
     }
@@ -1367,7 +1366,7 @@ void RenderLayerBacking::updateAfterWidgetResize()
 
     if (CheckedPtr innerCompositor = RenderLayerCompositor::frameContentsCompositor(*renderWidget)) {
         innerCompositor->frameViewDidChangeSize();
-        auto snappedContentOrigin = roundPointToDevicePixels(contentsBox().location(), pixelSnappingScaleFactor());
+        auto snappedContentOrigin = roundPointToDevicePixels(contentsBox().location(), backingStoreScaleFactor());
         innerCompositor->frameViewDidChangeLocation(snappedContentOrigin);
     }
 
@@ -1495,7 +1494,7 @@ bool RenderLayerBacking::updateConfiguration(const RenderLayer* compositingAnces
         // If it's scrollable, it has to be a box.
         CheckedRef renderBox = downcast<RenderBox>(renderer);
         auto borderShape = Paint::BorderShapePainter::shapeForBorderRect(renderBox->usedStyle(), renderBox->borderBoxRect());
-        FloatRoundedRect contentsClippingRect = borderShape.deprecatedPixelSnappedInnerRoundedRect(pixelSnappingScaleFactor());
+        FloatRoundedRect contentsClippingRect = borderShape.deprecatedPixelSnappedInnerRoundedRect(backingStoreScaleFactor());
         needsDescendantsClippingLayer = contentsClippingRect.hasNonZeroRadii() || renderBox->style().hasBorderShape();
     } else
         needsDescendantsClippingLayer = RenderLayerCompositor::clipsCompositingDescendants(owningLayer);
@@ -1664,10 +1663,10 @@ bool RenderLayerBacking::updateConfiguration(const RenderLayer* compositingAnces
     return layerConfigChanged;
 }
 
-static bool subpixelOffsetFromRendererChanged(const LayoutSize& oldSubpixelOffsetFromRenderer, const LayoutSize& newSubpixelOffsetFromRenderer, float pixelSnappingScaleFactor)
+static bool subpixelOffsetFromRendererChanged(const LayoutSize& oldSubpixelOffsetFromRenderer, const LayoutSize& newSubpixelOffsetFromRenderer, float backingStoreScaleFactor)
 {
-    FloatSize previous = snapSizeToDevicePixel(oldSubpixelOffsetFromRenderer, LayoutPoint(), pixelSnappingScaleFactor);
-    FloatSize current = snapSizeToDevicePixel(newSubpixelOffsetFromRenderer, LayoutPoint(), pixelSnappingScaleFactor);
+    FloatSize previous = snapSizeToDevicePixel(oldSubpixelOffsetFromRenderer, LayoutPoint(), backingStoreScaleFactor);
+    FloatSize current = snapSizeToDevicePixel(newSubpixelOffsetFromRenderer, LayoutPoint(), backingStoreScaleFactor);
     return previous != current;
 }
 
@@ -1686,10 +1685,10 @@ struct OffsetFromRenderer {
     LayoutSize m_subpixelOffset;
 };
 
-static OffsetFromRenderer computeOffsetFromRenderer(const LayoutSize& offset, float pixelSnappingScaleFactor)
+static OffsetFromRenderer computeOffsetFromRenderer(const LayoutSize& offset, float backingStoreScaleFactor)
 {
     OffsetFromRenderer offsetFromRenderer;
-    offsetFromRenderer.m_subpixelOffset = LayoutSize(subpixelForLayerPainting(toLayoutPoint(offset), pixelSnappingScaleFactor));
+    offsetFromRenderer.m_subpixelOffset = LayoutSize(subpixelForLayerPainting(toLayoutPoint(offset), backingStoreScaleFactor));
     offsetFromRenderer.m_devicePixelOffset = offset - offsetFromRenderer.m_subpixelOffset;
     return offsetFromRenderer;
 }
@@ -1699,16 +1698,16 @@ struct SnappedRectInfo {
     LayoutSize m_snapDelta;
 };
 
-static SnappedRectInfo snappedGraphicsLayer(const LayoutSize& offset, const LayoutSize& size, const RenderLayerModelObject& renderer)
+static SnappedRectInfo snappedGraphicsLayer(const LayoutSize& offset, const LayoutSize& size, const RenderLayerModelObject& renderer, float backingStoreScaleFactor)
 {
     SnappedRectInfo snappedGraphicsLayer;
     LayoutRect graphicsLayerRect = LayoutRect(toLayoutPoint(offset), size);
-    snappedGraphicsLayer.m_snappedRect = LayoutRect(snapRectToDevicePixelsIfNeeded(graphicsLayerRect, renderer));
+    snappedGraphicsLayer.m_snappedRect = LayoutRect(snapRectToDevicePixelsIfNeeded(graphicsLayerRect, renderer, backingStoreScaleFactor));
     snappedGraphicsLayer.m_snapDelta = snappedGraphicsLayer.m_snappedRect.location() - toLayoutPoint(offset);
     return snappedGraphicsLayer;
 }
 
-static LayoutSize computeOffsetFromAncestorGraphicsLayer(const RenderLayer* compositedAncestor, const LayoutPoint& location, float pixelSnappingScaleFactor)
+static LayoutSize computeOffsetFromAncestorGraphicsLayer(const RenderLayer* compositedAncestor, const LayoutPoint& location, float backingStoreScaleFactor)
 {
     if (!compositedAncestor)
         return toLayoutSize(location);
@@ -1717,7 +1716,7 @@ static LayoutSize computeOffsetFromAncestorGraphicsLayer(const RenderLayer* comp
     // could be stale when a dynamic composited state change triggers a pre-order updateGeometry() traversal.
     LayoutSize ancestorSubpixelOffsetFromRenderer = compositedAncestor->backing()->subpixelOffsetFromRenderer();
     LayoutRect ancestorCompositedBounds = compositedAncestor->backing()->compositedBounds();
-    LayoutSize floored = toLayoutSize(LayoutPoint(floorPointToDevicePixels(ancestorCompositedBounds.location() - ancestorSubpixelOffsetFromRenderer, pixelSnappingScaleFactor)));
+    LayoutSize floored = toLayoutSize(LayoutPoint(floorPointToDevicePixels(ancestorCompositedBounds.location() - ancestorSubpixelOffsetFromRenderer, backingStoreScaleFactor)));
     LayoutSize ancestorRendererOffsetFromAncestorGraphicsLayer = -(floored + ancestorSubpixelOffsetFromRenderer);
     return ancestorRendererOffsetFromAncestorGraphicsLayer + toLayoutSize(location);
 }
@@ -1730,7 +1729,7 @@ public:
         , m_location(localRect.location())
         , m_parentGraphicsLayerOffset(toLayoutSize(parentGraphicsLayerRect.location()))
         , m_primaryGraphicsLayerOffset(toLayoutSize(primaryGraphicsLayerRect.location()))
-        , m_pixelSnappingScaleFactor(renderLayer.renderer().documentState().pixelSnappingScaleFactor)
+        , m_backingStoreScaleFactor(renderLayer.compositor().backingStoreScaleFactor())
     {
     }
 
@@ -1753,7 +1752,7 @@ private:
     {
         if (!m_fromAncestorGraphicsLayer) {
             LayoutPoint localPointInAncestorRenderLayerCoords = protect(m_renderLayer)->convertToLayerCoords(protect(m_compositingAncestor).get(), m_location, RenderLayer::AdjustForColumns);
-            m_fromAncestorGraphicsLayer = computeOffsetFromAncestorGraphicsLayer(m_compositingAncestor, localPointInAncestorRenderLayerCoords, m_pixelSnappingScaleFactor);
+            m_fromAncestorGraphicsLayer = computeOffsetFromAncestorGraphicsLayer(m_compositingAncestor, localPointInAncestorRenderLayerCoords, m_backingStoreScaleFactor);
         }
         return m_fromAncestorGraphicsLayer.value();
     }
@@ -1768,14 +1767,14 @@ private:
     const LayoutPoint m_location;
     const LayoutSize m_parentGraphicsLayerOffset;
     const LayoutSize m_primaryGraphicsLayerOffset;
-    float m_pixelSnappingScaleFactor;
+    float m_backingStoreScaleFactor;
 };
 
 LayoutRect RenderLayerBacking::computePrimaryGraphicsLayerRect(const RenderLayer* compositedAncestor, const LayoutRect& parentGraphicsLayerRect) const
 {
     ComputedOffsets compositedBoundsOffset(m_owningLayer, compositedAncestor, compositedBounds(), parentGraphicsLayerRect, { });
     return LayoutRect(encloseRectToDevicePixels(LayoutRect(toLayoutPoint(compositedBoundsOffset.fromParentGraphicsLayer()), compositedBounds().size()),
-        pixelSnappingScaleFactor()));
+        backingStoreScaleFactor()));
 }
 
 // FIXME: See if we need this now that updateGeometry() is always called in post-order traversal.
@@ -1800,8 +1799,8 @@ LayoutRect RenderLayerBacking::computeParentGraphicsLayerRect(const RenderLayer*
     if (ancestorBacking->hasClippingLayer()) {
         // If the compositing ancestor has a layer to clip children, we parent in that, and therefore position relative to it.
         LayoutRect clippingBox = clippingLayerBox(*ancestorRenderBox);
-        LayoutSize clippingBoxOffset = computeOffsetFromAncestorGraphicsLayer(compositedAncestor, clippingBox.location(), pixelSnappingScaleFactor());
-        parentGraphicsLayerRect = snappedGraphicsLayer(clippingBoxOffset, clippingBox.size(), protect(renderer())).m_snappedRect;
+        LayoutSize clippingBoxOffset = computeOffsetFromAncestorGraphicsLayer(compositedAncestor, clippingBox.location(), backingStoreScaleFactor());
+        parentGraphicsLayerRect = snappedGraphicsLayer(clippingBoxOffset, clippingBox.size(), protect(renderer()), backingStoreScaleFactor()).m_snappedRect;
     }
 
     if (compositedAncestor->hasCompositedScrollableOverflow()) {
@@ -1814,8 +1813,8 @@ LayoutRect RenderLayerBacking::computeParentGraphicsLayerRect(const RenderLayer*
         auto scrolledContentsLocation = scrollContainerBox.location() - toLayoutSize(ancestorCompositedBounds.location());
         if (!ancestorBacking->hasClippingLayer()) {
             // Match the pixel-snapped position of the ancestor's scroll container layer (see updateGeometry()).
-            auto scrollContainerOffset = computeOffsetFromAncestorGraphicsLayer(compositedAncestor, scrollContainerBox.location(), pixelSnappingScaleFactor());
-            scrolledContentsLocation = snappedGraphicsLayer(scrollContainerOffset, scrollContainerBox.size(), protect(renderer())).m_snappedRect.location();
+            auto scrollContainerOffset = computeOffsetFromAncestorGraphicsLayer(compositedAncestor, scrollContainerBox.location(), backingStoreScaleFactor());
+            scrolledContentsLocation = snappedGraphicsLayer(scrollContainerOffset, scrollContainerBox.size(), protect(renderer()), backingStoreScaleFactor()).m_snappedRect.location();
         }
         parentGraphicsLayerRect = LayoutRect(scrolledContentsLocation - toLayoutSize(scrollOffset), scrollContainerBox.size());
     }
@@ -1830,7 +1829,7 @@ static FloatRoundedRect contentsClippingRectForCornerShape(const FloatRoundedRec
     return clippingRect;
 }
 
-static void setContentsClipShapePath(GraphicsLayer& graphicsLayer, const Style::ComputedStyle& style, const Paint::BorderShapePainter& borderShape, float pixelSnappingScaleFactor, const FloatSize& offset)
+static void setContentsClipShapePath(GraphicsLayer& graphicsLayer, const Style::ComputedStyle& style, const Paint::BorderShapePainter& borderShape, float backingStoreScaleFactor, const FloatSize& offset)
 {
     if (!style.border().hasCornerShapeOutsideRoundedRect() && !style.hasBorderShape()) {
         if (!graphicsLayer.contentsClipShapePath().isEmpty())
@@ -1838,7 +1837,7 @@ static void setContentsClipShapePath(GraphicsLayer& graphicsLayer, const Style::
         return;
     }
 
-    auto shapePath = borderShape.pathForInnerShape(pixelSnappingScaleFactor);
+    auto shapePath = borderShape.pathForInnerShape(backingStoreScaleFactor);
     shapePath.translate(offset);
     graphicsLayer.setContentsClipShapePath(shapePath);
 }
@@ -1868,7 +1867,6 @@ void RenderLayerBacking::updateGeometry(const RenderLayer* compositedAncestor)
     CheckedRef owningLayer = m_owningLayer;
     Ref graphicsLayer = *m_graphicsLayer;
     CheckedRef style = renderer->style();
-    const auto pixelSnappingScaleFactor = this->pixelSnappingScaleFactor();
 
     updateTransform(style);
     updateOpacity(style);
@@ -1898,7 +1896,7 @@ void RenderLayerBacking::updateGeometry(const RenderLayer* compositedAncestor)
         if (RefPtr activeViewTransition = renderer->document().activeViewTransition()) {
             if (CheckedPtr viewTransitionCapture = activeViewTransition->viewTransitionNewPseudoForCapturedElement(renderer)) {
                 ComputedOffsets computedOffsets(m_owningLayer, compositedAncestor, viewTransitionCapture->captureOverflowRect(), { }, { });
-                parentGraphicsLayerRect = LayoutRect(snapRectToDevicePixelsIfNeeded(LayoutRect(toLayoutPoint(computedOffsets.fromParentGraphicsLayer()), viewTransitionCapture->captureOverflowRect().size()), renderer));
+                parentGraphicsLayerRect = LayoutRect(snapRectToDevicePixelsIfNeeded(LayoutRect(toLayoutPoint(computedOffsets.fromParentGraphicsLayer()), viewTransitionCapture->captureOverflowRect().size()), renderer, backingStoreScaleFactor()));
             }
         }
     }
@@ -1975,7 +1973,7 @@ void RenderLayerBacking::updateGeometry(const RenderLayer* compositedAncestor)
     // the same as the ancestor graphics layer.
     OffsetFromRenderer primaryGraphicsLayerOffsetFromRenderer;
     LayoutSize oldSubpixelOffsetFromRenderer = m_subpixelOffsetFromRenderer;
-    primaryGraphicsLayerOffsetFromRenderer = computeOffsetFromRenderer(-rendererOffset.fromPrimaryGraphicsLayer(), pixelSnappingScaleFactor);
+    primaryGraphicsLayerOffsetFromRenderer = computeOffsetFromRenderer(-rendererOffset.fromPrimaryGraphicsLayer(), backingStoreScaleFactor());
     m_subpixelOffsetFromRenderer = primaryGraphicsLayerOffsetFromRenderer.m_subpixelOffset;
     m_hasSubpixelRounding = !m_subpixelOffsetFromRenderer.isZero() || compositedBounds().size() != primaryGraphicsLayerRect.size();
 
@@ -1989,7 +1987,7 @@ void RenderLayerBacking::updateGeometry(const RenderLayer* compositedAncestor)
         clippingBox = clippingLayerBox(renderer);
         // Clipping layer is parented in the primary graphics layer.
         LayoutSize clipBoxOffsetFromGraphicsLayer = toLayoutSize(clippingBox.location()) + rendererOffset.fromPrimaryGraphicsLayer();
-        SnappedRectInfo snappedClippingGraphicsLayer = snappedGraphicsLayer(clipBoxOffsetFromGraphicsLayer, clippingBox.size(), renderer);
+        SnappedRectInfo snappedClippingGraphicsLayer = snappedGraphicsLayer(clipBoxOffsetFromGraphicsLayer, clippingBox.size(), renderer, backingStoreScaleFactor());
         clipLayer->setPosition(snappedClippingGraphicsLayer.m_snappedRect.location());
         clipLayer->setSize(snappedClippingGraphicsLayer.m_snappedRect.size());
         clipLayer->setOffsetFromRenderer(toLayoutSize(clippingBox.location() - snappedClippingGraphicsLayer.m_snapDelta));
@@ -1997,7 +1995,7 @@ void RenderLayerBacking::updateGeometry(const RenderLayer* compositedAncestor)
         auto computeMasksToBoundsRect = [&] {
             if ((renderer->hasClipPath() || renderer->usedStyle().hasBorderRadius())) {
                 auto borderShape = Paint::BorderShapePainter::shapeForBorderRect(renderer->usedStyle(), owningLayer->rendererBorderBoxRect());
-                auto contentsClippingRect = contentsClippingRectForCornerShape(borderShape.deprecatedPixelSnappedInnerRoundedRect(pixelSnappingScaleFactor), style);
+                auto contentsClippingRect = contentsClippingRectForCornerShape(borderShape.deprecatedPixelSnappedInnerRoundedRect(backingStoreScaleFactor()), style);
                 contentsClippingRect.move(LayoutSize(-clipLayer->offsetFromRenderer()));
                 return contentsClippingRect;
             }
@@ -2009,7 +2007,7 @@ void RenderLayerBacking::updateGeometry(const RenderLayer* compositedAncestor)
 
         if (CheckedPtr box = dynamicDowncast<RenderBox>(renderer)) {
             auto borderShape = Paint::BorderShapePainter::shapeForBorderRect(box->usedStyle(), owningLayer->rendererBorderBoxRect());
-            setContentsClipShapePath(*clipLayer, style, borderShape, pixelSnappingScaleFactor, -clipLayer->offsetFromRenderer());
+            setContentsClipShapePath(*clipLayer, style, borderShape, backingStoreScaleFactor(), -clipLayer->offsetFromRenderer());
         }
     }
 
@@ -2042,7 +2040,7 @@ void RenderLayerBacking::updateGeometry(const RenderLayer* compositedAncestor)
             // so that content clipped by this layer and content clipped by those layers agree on the first device pixel row.
             // The scrolled contents must not move along with the clip, so the offset from the renderer absorbs the snap.
             auto scrollContainerOffsetFromGraphicsLayer = toLayoutSize(scrollContainerBox.location()) + rendererOffset.fromPrimaryGraphicsLayer();
-            auto snappedScrollContainerPosition = snappedGraphicsLayer(scrollContainerOffsetFromGraphicsLayer, scrollContainerBox.size(), renderer).m_snappedRect.location();
+            auto snappedScrollContainerPosition = snappedGraphicsLayer(scrollContainerOffsetFromGraphicsLayer, scrollContainerBox.size(), renderer, backingStoreScaleFactor()).m_snappedRect.location();
             scrollContainerSnapOffset = snappedScrollContainerPosition - toLayoutPoint(unsnappedScrollContainerPosition);
         }
         scrollContainerLayer->setPosition(FloatPoint(toLayoutPoint(unsnappedScrollContainerPosition + scrollContainerSnapOffset)));
@@ -2075,7 +2073,7 @@ void RenderLayerBacking::updateGeometry(const RenderLayer* compositedAncestor)
     if (RefPtr overflowControlsContainer = m_overflowControlsContainer) {
         LayoutRect overflowControlsBox = overflowControlsHostLayerRect(downcast<RenderBox>(renderer));
         LayoutSize boxOffsetFromGraphicsLayer = toLayoutSize(overflowControlsBox.location()) + rendererOffset.fromPrimaryGraphicsLayer();
-        SnappedRectInfo snappedBoxInfo = snappedGraphicsLayer(boxOffsetFromGraphicsLayer, overflowControlsBox.size(), renderer);
+        SnappedRectInfo snappedBoxInfo = snappedGraphicsLayer(boxOffsetFromGraphicsLayer, overflowControlsBox.size(), renderer, backingStoreScaleFactor());
 
         overflowControlsContainer->setPosition(snappedBoxInfo.m_snappedRect.location());
         overflowControlsContainer->setSize(snappedBoxInfo.m_snappedRect.size());
@@ -2134,7 +2132,7 @@ void RenderLayerBacking::updateGeometry(const RenderLayer* compositedAncestor)
             portalSelectionMaskLayer->setSize(selectionSize);
             FloatRect maskContentsRect { { }, selectionSize };
             if (CheckedPtr renderBox = dynamicDowncast<RenderBox>(renderer)) {
-                maskContentsRect = snapRectToDevicePixelsIfNeeded(renderBox->paddingBoxRect(), renderer);
+                maskContentsRect = snapRectToDevicePixelsIfNeeded(renderBox->paddingBoxRect(), renderer, backingStoreScaleFactor());
                 maskContentsRect.move(-selectionOffset);
             }
             portalSelectionMaskLayer->setContentsRect(maskContentsRect);
@@ -2181,7 +2179,7 @@ void RenderLayerBacking::updateGeometry(const RenderLayer* compositedAncestor)
 
     positionOverflowControlsLayers();
 
-    if (subpixelOffsetFromRendererChanged(oldSubpixelOffsetFromRenderer, m_subpixelOffsetFromRenderer, pixelSnappingScaleFactor) && canIssueSetNeedsDisplay())
+    if (subpixelOffsetFromRendererChanged(oldSubpixelOffsetFromRenderer, m_subpixelOffsetFromRenderer, backingStoreScaleFactor()) && canIssueSetNeedsDisplay())
         setContentsNeedDisplay();
 
 #if ENABLE(MODEL_ELEMENT)
@@ -2217,7 +2215,7 @@ void RenderLayerBacking::adjustOverflowControlsPositionRelativeToAncestor(const 
     ComputedOffsets rendererOffset(m_owningLayer, &ancestorLayer, { }, parentGraphicsLayerRect, primaryGraphicsLayerRect);
 
     LayoutSize boxOffsetFromGraphicsLayer = toLayoutSize(overflowControlsRect.location()) + rendererOffset.fromParentGraphicsLayer();
-    SnappedRectInfo snappedBoxInfo = snappedGraphicsLayer(boxOffsetFromGraphicsLayer, overflowControlsRect.size(), renderer);
+    SnappedRectInfo snappedBoxInfo = snappedGraphicsLayer(boxOffsetFromGraphicsLayer, overflowControlsRect.size(), renderer, backingStoreScaleFactor());
 
     Ref overflowControlsContainer = *m_overflowControlsContainer;
     overflowControlsContainer->setPosition(snappedBoxInfo.m_snappedRect.location());
@@ -2567,7 +2565,7 @@ void RenderLayerBacking::updateMaskingLayerGeometry()
             // FIXME: Use correct reference box for inlines: https://bugs.webkit.org/show_bug.cgi?id=129047, https://github.com/w3c/csswg-drafts/issues/6383
             CheckedRef owningLayer = m_owningLayer;
             LayoutRect boundingBox = owningLayer->boundingBox(owningLayer.ptr());
-            LayoutRect referenceBoxForClippedInline = LayoutRect(snapRectToDevicePixelsIfNeeded(boundingBox, renderer));
+            LayoutRect referenceBoxForClippedInline = LayoutRect(snapRectToDevicePixelsIfNeeded(boundingBox, renderer, backingStoreScaleFactor()));
             auto [clipPath, windRule] = Paint::ClipPathScope::computeClipPath(renderer, -m_subpixelOffsetFromRenderer, referenceBoxForClippedInline);
 
             FloatSize pathOffset = maskLayer->offsetFromRenderer();
@@ -2708,15 +2706,15 @@ void RenderLayerBacking::updateContentsRects()
     if (CheckedPtr renderVideo = dynamicDowncast<RenderVideo>(renderer); renderVideo && !renderVideo->style().objectViewBox().isNone()) {
         auto croppedContentsRect = renderVideo->croppedVideoBoxForCompositing();
         croppedContentsRect.move(contentOffsetInCompositingLayer());
-        graphicsLayer->setContentsRect(snapRectToDevicePixelsIfNeeded(croppedContentsRect, renderer));
+        graphicsLayer->setContentsRect(snapRectToDevicePixelsIfNeeded(croppedContentsRect, renderer, backingStoreScaleFactor()));
 
 #if HAVE(CORE_ANIMATION_SEPARATED_LAYERS)
         if (RenderLayerCompositor::isSeparated(renderer)) {
             auto borderShape = Paint::BorderShapePainter::shapeForBorderRect(renderVideo->usedStyle(), renderVideo->borderBoxRect());
-            auto contentsClippingRect = contentsClippingRectForCornerShape(borderShape.deprecatedPixelSnappedInnerRoundedRect(pixelSnappingScaleFactor()), renderVideo->style());
+            auto contentsClippingRect = contentsClippingRectForCornerShape(borderShape.deprecatedPixelSnappedInnerRoundedRect(backingStoreScaleFactor()), renderVideo->style());
             contentsClippingRect.move(contentOffsetInCompositingLayer());
             graphicsLayer->setContentsClippingRect(contentsClippingRect);
-            setContentsClipShapePath(graphicsLayer, renderVideo->style(), borderShape, pixelSnappingScaleFactor(), contentOffsetInCompositingLayer());
+            setContentsClipShapePath(graphicsLayer, renderVideo->style(), borderShape, backingStoreScaleFactor(), contentOffsetInCompositingLayer());
             return;
         }
 #endif
@@ -2731,18 +2729,18 @@ void RenderLayerBacking::updateContentsRects()
         } else {
             CheckedRef style = renderVideo->style();
             auto borderShape = renderVideo->borderShapeForContentClipping(renderVideo->borderBoxRect());
-            contentsClippingRect = contentsClippingRectForCornerShape(borderShape.deprecatedPixelSnappedInnerRoundedRect(pixelSnappingScaleFactor()), style);
+            contentsClippingRect = contentsClippingRectForCornerShape(borderShape.deprecatedPixelSnappedInnerRoundedRect(backingStoreScaleFactor()), style);
             // Intersect with the (small) destination rect so the oversized contents layer is clipped to what's actually visible.
             contentsClippingRect = FloatRoundedRect(intersection(contentsClippingRect.rect(), FloatRect(renderVideo->videoBox())), contentsClippingRect.radii());
             contentsClippingRect.move(contentOffsetInCompositingLayer());
-            setContentsClipShapePath(graphicsLayer, style, borderShape, pixelSnappingScaleFactor(), contentOffsetInCompositingLayer());
+            setContentsClipShapePath(graphicsLayer, style, borderShape, backingStoreScaleFactor(), contentOffsetInCompositingLayer());
         }
         graphicsLayer->setContentsClippingRect(contentsClippingRect);
         return;
     }
 #endif
 
-    graphicsLayer->setContentsRect(snapRectToDevicePixelsIfNeeded(contentsBox(), renderer));
+    graphicsLayer->setContentsRect(snapRectToDevicePixelsIfNeeded(contentsBox(), renderer, backingStoreScaleFactor()));
 
 #if HAVE(CORE_ANIMATION_SEPARATED_LAYERS) || ENABLE(SPATIAL_PORTAL)
     bool needsContentsClippingRectUpdate = false;
@@ -2758,10 +2756,10 @@ void RenderLayerBacking::updateContentsRects()
     if (needsContentsClippingRectUpdate) {
         if (CheckedPtr renderBox = dynamicDowncast<RenderBox>(renderer)) {
             auto borderShape = Paint::BorderShapePainter::shapeForBorderRect(renderBox->usedStyle(), renderBox->borderBoxRect());
-            auto contentsClippingRect = contentsClippingRectForCornerShape(borderShape.deprecatedPixelSnappedInnerRoundedRect(pixelSnappingScaleFactor()), renderBox->style());
+            auto contentsClippingRect = contentsClippingRectForCornerShape(borderShape.deprecatedPixelSnappedInnerRoundedRect(backingStoreScaleFactor()), renderBox->style());
             contentsClippingRect.move(contentOffsetInCompositingLayer());
             graphicsLayer->setContentsClippingRect(contentsClippingRect);
-            setContentsClipShapePath(graphicsLayer, renderBox->style(), borderShape, pixelSnappingScaleFactor(), contentOffsetInCompositingLayer());
+            setContentsClipShapePath(graphicsLayer, renderBox->style(), borderShape, backingStoreScaleFactor(), contentOffsetInCompositingLayer());
             return;
         }
     }
@@ -2774,10 +2772,10 @@ void RenderLayerBacking::updateContentsRects()
             // FIXME: Support visible overflow for replaced content.
             CheckedRef style = renderReplaced->style();
             auto borderShape = renderReplaced->borderShapeForContentClipping(renderReplaced->borderBoxRect());
-            auto contentsClippingRect = contentsClippingRectForCornerShape(borderShape.deprecatedPixelSnappedInnerRoundedRect(pixelSnappingScaleFactor()), style);
+            auto contentsClippingRect = contentsClippingRectForCornerShape(borderShape.deprecatedPixelSnappedInnerRoundedRect(backingStoreScaleFactor()), style);
             contentsClippingRect.move(contentOffsetInCompositingLayer());
             graphicsLayer->setContentsClippingRect(contentsClippingRect);
-            setContentsClipShapePath(graphicsLayer, style, borderShape, pixelSnappingScaleFactor(), contentOffsetInCompositingLayer());
+            setContentsClipShapePath(graphicsLayer, style, borderShape, backingStoreScaleFactor(), contentOffsetInCompositingLayer());
         }
     }
 }
@@ -3205,12 +3203,11 @@ void RenderLayerBacking::updateClippingStackLayerGeometry(LayerAncestorClippingS
     auto offsetFromCompositedAncestor = toLayoutSize(protect(m_owningLayer)->convertToLayerCoords(compositedAncestor, { }, RenderLayer::AdjustForColumns));
     LayoutRect lastClipLayerRect = parentGraphicsLayerRect;
 
-    auto pixelSnappingScaleFactor = this->pixelSnappingScaleFactor();
     for (auto& entry : clippingStack.stack()) {
         auto roundedClipRect = entry.clipData.clipRect;
         auto clipRect = roundedClipRect.rect();
-        LayoutSize clippingOffset = computeOffsetFromAncestorGraphicsLayer(compositedAncestor, clipRect.location() + offsetFromCompositedAncestor, pixelSnappingScaleFactor);
-        LayoutRect snappedClippingLayerRect = snappedGraphicsLayer(clippingOffset, clipRect.size(), renderer()).m_snappedRect;
+        LayoutSize clippingOffset = computeOffsetFromAncestorGraphicsLayer(compositedAncestor, clipRect.location() + offsetFromCompositedAncestor, backingStoreScaleFactor());
+        LayoutRect snappedClippingLayerRect = snappedGraphicsLayer(clippingOffset, clipRect.size(), renderer(), backingStoreScaleFactor()).m_snappedRect;
         
         auto clippingLayerPosition = toLayoutPoint(snappedClippingLayerRect.location() - lastClipLayerRect.location());
         Ref clippingGraphicsLayer = *entry.clippingLayer;
@@ -3224,7 +3221,7 @@ void RenderLayerBacking::updateClippingStackLayerGeometry(LayerAncestorClippingS
             clippingGraphicsLayer->setContentsClippingRect(contentsClippingRectForCornerShape(FloatRoundedRect(roundedClipRect), protect(box->style())));
 
             auto borderShape = Paint::BorderShapePainter::shapeForBorderRect(box->usedStyle(), box->borderBoxRect());
-            auto shapePath = borderShape.pathForInnerShape(pixelSnappingScaleFactor);
+            auto shapePath = borderShape.pathForInnerShape(backingStoreScaleFactor());
             // Not overflowClipRect(): it is infinite in the unclipped axis of a single-axis clip.
             auto clipOffsetInBox = protect(m_owningLayer)->convertToLayerCoords(protect(entry.clipData.clippingLayer.get()).get(), entry.clipData.clipRect.rect().location(), RenderLayer::AdjustForColumns);
             shapePath.translate(FloatSize { -clipOffsetInBox.x().toFloat(), -clipOffsetInBox.y().toFloat() });
@@ -3776,7 +3773,7 @@ void RenderLayerBacking::updateSystemPreviewBadgeLayerGeometry()
         return;
 
     auto contentRect = renderModel->replacedContentRect();
-    auto snapped = snapRectToDevicePixels(contentRect, renderModel->documentState().pixelSnappingScaleFactor);
+    auto snapped = snapRectToDevicePixels(contentRect, backingStoreScaleFactor());
     m_systemPreviewBadgeLayer->setPosition(snapped.location());
     m_systemPreviewBadgeLayer->setSize(snapped.size());
     m_systemPreviewBadgeLayer->setNeedsDisplay();
@@ -4785,7 +4782,7 @@ FloatRect RenderLayerBacking::backgroundBoxForSimpleContainerPainting() const
 
     LayoutRect backgroundBox = backgroundRectForBox(*box);
     backgroundBox.move(contentOffsetInCompositingLayer());
-    return snapRectToDevicePixels(backgroundBox, pixelSnappingScaleFactor());
+    return snapRectToDevicePixels(backgroundBox, backingStoreScaleFactor());
 }
 
 GraphicsLayer* RenderLayerBacking::parentForSublayers() const
@@ -4992,7 +4989,7 @@ void RenderLayerBacking::setContentsNeedDisplayInRect(const LayoutRect& r, Graph
         controller->setNeedsTextBackdropUpdate();
 #endif
 
-    FloatRect pixelSnappedRectForPainting = snapRectToDevicePixelsIfNeeded(r, renderer());
+    FloatRect pixelSnappedRectForPainting = snapRectToDevicePixelsIfNeeded(r, renderer(), backingStoreScaleFactor());
     CheckedRef frameView = renderer().view().frameView();
     if (m_isMainFrameRenderViewLayer && frameView->isTrackingRepaints())
         frameView->addTrackedRepaintRect(pixelSnappedRectForPainting);
@@ -5569,9 +5566,9 @@ float RenderLayerBacking::deviceScaleFactor() const
     return compositor().deviceScaleFactor();
 }
 
-float RenderLayerBacking::pixelSnappingScaleFactor() const
+float RenderLayerBacking::backingStoreScaleFactor() const
 {
-    return renderer().documentState().pixelSnappingScaleFactor;
+    return compositor().backingStoreScaleFactor();
 }
 
 float RenderLayerBacking::contentsScaleMultiplierForNewTiles(const GraphicsLayer* layer) const

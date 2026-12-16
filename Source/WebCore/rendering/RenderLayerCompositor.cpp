@@ -5056,6 +5056,18 @@ bool RenderLayerCompositor::delegatesScaling() const
     return page().delegatesScaling();
 }
 
+float RenderLayerCompositor::backingStoreScaleFactor() const
+{
+    float scaleFactor = deviceScaleFactor();
+#if PLATFORM(MAC)
+    // With delegated scaling the page scale is applied to the layers, so they rasterize at the zoomed scale.
+    // iOS snaps to the device scale while zoomed.
+    if (delegatesScaling())
+        scaleFactor *= pageScaleFactor();
+#endif
+    return scaleFactor;
+}
+
 FloatSize RenderLayerCompositor::enclosingFrameViewVisibleSize() const
 {
     const Ref frameView = m_renderView->frameView();
@@ -5880,6 +5892,11 @@ void RenderLayerCompositor::deviceOrPageScaleFactorChanged()
     // needs to be applied at the level of rootGraphicsLayer().
     if (RefPtr rootLayer = rootGraphicsLayer())
         rootLayer->noteDeviceOrPageScaleFactorChangedIncludingDescendants();
+
+    // Layer geometry snaps to backingStoreScaleFactor().
+    Ref frameView = m_renderView->frameView();
+    frameView->setNeedsCompositingGeometryUpdate();
+    frameView->setDescendantsNeedUpdateBackingAndHierarchyTraversal();
 }
 
 void RenderLayerCompositor::removeFromScrollCoordinatedLayers(RenderLayer& layer)
