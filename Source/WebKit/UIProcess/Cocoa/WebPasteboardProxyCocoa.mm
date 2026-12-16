@@ -276,6 +276,20 @@ void WebPasteboardProxy::getPasteboardTypes(IPC::Connection& connection, const S
     });
 }
 
+#ifndef RC_REMOVE_SEC_ACCEL_4
+#if PLATFORM(MAC)
+static Vector<SandboxExtension::Handle> createPasteboardFileReadingExtensions(WebProcessProxy& process, const Vector<String>& pathnames, bool needsExtensions)
+{
+    return pathnames.map([&](auto& filename) {
+        if (!needsExtensions || ![[NSFileManager defaultManager] fileExistsAtPath:filename.createNSString().get()])
+            return SandboxExtension::Handle { };
+        process.addPreviouslyApprovedFileURL(URL::fileURLWithFileSystemPath(filename));
+        return valueOrDefault(SandboxExtension::createHandle(filename, SandboxExtension::Type::ReadOnly));
+    });
+}
+#endif // PLATFORM(MAC)
+#endif // !RC_REMOVE_SEC_ACCEL_4
+
 void WebPasteboardProxy::getPasteboardPathnamesForType(IPC::Connection& connection, const String& pasteboardName, const String& pasteboardType, std::optional<WebPageProxyIdentifier> pageID,
     CompletionHandler<void(Vector<String>&& pathnames, Vector<SandboxExtension::Handle>&& sandboxExtensions)>&& completionHandler)
 {
@@ -311,11 +325,15 @@ void WebPasteboardProxy::getPasteboardPathnamesForType(IPC::Connection& connecti
 
         if (indicesToTranscode.isEmpty()) {
             bool needsExtensions = pasteboardType == String(WebCore::legacyFilenamesPasteboardTypeSingleton());
+#ifdef RC_REMOVE_SEC_ACCEL_4
             auto sandboxExtensions = pathnames.map([needsExtensions](auto& filename) {
                 if (!needsExtensions || ![[NSFileManager defaultManager] fileExistsAtPath:filename.createNSString().get()])
                     return SandboxExtension::Handle { };
                 return valueOrDefault(SandboxExtension::createHandle(filename, SandboxExtension::Type::ReadOnly));
             });
+#else
+            auto sandboxExtensions = createPasteboardFileReadingExtensions(*process, pathnames, needsExtensions);
+#endif
 #if ENABLE(ATTACHMENT_ELEMENT)
             addAllowedAttachmentFilePaths(connection, pageID, pathnames);
 #endif
@@ -355,11 +373,15 @@ void WebPasteboardProxy::getPasteboardPathnamesForType(IPC::Connection& connecti
                     protect(protect(process->websiteDataStore())->networkProcess())->sendWithAsyncReply(Messages::NetworkProcess::AllowFilesAccessFromWebProcess(process->coreProcessIdentifier(), transcodedFilePaths), [] { });
 
                 bool needsExtensions = pasteboardType == String(WebCore::legacyFilenamesPasteboardTypeSingleton());
+#ifdef RC_REMOVE_SEC_ACCEL_4
                 auto sandboxExtensions = pathnames.map([needsExtensions](auto& filename) {
                     if (!needsExtensions || ![[NSFileManager defaultManager] fileExistsAtPath:filename.createNSString().get()])
                         return SandboxExtension::Handle { };
                     return valueOrDefault(SandboxExtension::createHandle(filename, SandboxExtension::Type::ReadOnly));
                 });
+#else
+                auto sandboxExtensions = createPasteboardFileReadingExtensions(*process, pathnames, needsExtensions);
+#endif
 
                 completionHandler(WTF::move(pathnames), WTF::move(sandboxExtensions));
             });
