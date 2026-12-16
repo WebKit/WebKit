@@ -392,3 +392,70 @@ async def test_client_window(bidi_session, wait_for_event, wait_for_future_safe,
         user_context="default",
         client_window=contexts[0]["clientWindow"]
     )
+
+
+@pytest.mark.parametrize("initial_url", ["about:blank", "inline"])
+async def test_close_while_navigating(
+    bidi_session,
+    subscribe_events,
+    wait_for_event,
+    wait_for_future_safe,
+    new_tab,
+    inline,
+    url,
+    initial_url,
+):
+    if initial_url == "inline":
+        expected_url = inline("<div>committed</div>")
+        await bidi_session.browsing_context.navigate(
+            context=new_tab["context"], url=expected_url, wait="complete"
+        )
+    else:
+        expected_url = "about:blank"
+
+    contexts = await bidi_session.browsing_context.get_tree(root=new_tab["context"])
+
+    await subscribe_events([
+        CONTEXT_DESTROYED_EVENT,
+        "browsingContext.navigationStarted",
+        "browsingContext.navigationCommitted",
+    ])
+    committed_urls = []
+
+    async def on_committed(_, data):
+        if data["context"] == new_tab["context"]:
+            committed_urls.append(data["url"])
+
+    remove_listener = bidi_session.add_event_listener(
+        "browsingContext.navigationCommitted", on_committed
+    )
+
+    try:
+        slow_url = url(
+            "/webdriver/tests/bidi/browsing_context/support/empty.html?pipe=trickle(d2)"
+        )
+        on_started = wait_for_event("browsingContext.navigationStarted")
+        on_entry = wait_for_event(CONTEXT_DESTROYED_EVENT)
+        await bidi_session.script.evaluate(
+            expression=f"window.location.href = {slow_url!r}",
+            target=ContextTarget(new_tab["context"]),
+            await_promise=False,
+        )
+        await wait_for_future_safe(on_started)
+        await bidi_session.browsing_context.close(context=new_tab["context"])
+        context_info = await wait_for_future_safe(on_entry)
+    finally:
+        remove_listener()
+
+    if slow_url in committed_urls:
+        expected_url = slow_url
+
+    assert_browsing_context(
+        context_info,
+        new_tab["context"],
+        children=0,
+        url=expected_url,
+        parent=None,
+        user_context="default",
+        client_window=contexts[0]["clientWindow"],
+    )
