@@ -1483,21 +1483,28 @@ jobs:
               --align-unchanged-dependency-mtimes
           fi
 
-          # Log Ninja's incremental decision before compiling. A cache hit should
-          # schedule only new/changed outputs, not the whole 6,556-object target.
+          # Ninja's dry-run count is only the work pending in this run. Keep it
+          # separate from the fixed total number of WebKit translation units.
           ninja -C build -n -d explain WebKitWKC > "$RUNNER_TEMP/webkit-page-cache-dry-run.log" 2>&1
-          PENDING_COMMANDS="$(grep -cE '^\[[0-9]+/[0-9]+\]' "$RUNNER_TEMP/webkit-page-cache-dry-run.log" || true)"
-          echo "Ninja incremental dry-run scheduled commands: ${PENDING_COMMANDS:-0}"
+          PENDING_COMMANDS="$(grep -cE '^\\[[0-9]+/[0-9]+\\]' "$RUNNER_TEMP/webkit-page-cache-dry-run.log" || true)"
+          echo "Ninja commands scheduled for this incremental build: ${PENDING_COMMANDS:-0}"
           grep -m 12 '^ninja explain:' "$RUNNER_TEMP/webkit-page-cache-dry-run.log" || true
 
+          # One complete inventory from the full-profile compile database. It
+          # includes the WKC bootstrap objects and all full WebCore/JSC objects.
+          PROGRESS_INVENTORY="$RUNNER_TEMP/webkit-source-progress-objects.json"
+          PROGRESS_INITIAL_COUNT="$RUNNER_TEMP/webkit-source-progress-initial-count"
+          python3 Tools/wiiu/webkit_source_progress.py --build-dir build --inventory "$PROGRESS_INVENTORY" --prepare-full-target --dry-run-log "$RUNNER_TEMP/webkit-page-cache-dry-run.log" --initial-count-output "$PROGRESS_INITIAL_COUNT"
+          INITIAL_SOURCE_COUNT="$(cat "$PROGRESS_INITIAL_COUNT")"
+
           echo "compile_started=true" >> "$GITHUB_OUTPUT"
-          echo "Building the full WebKit page engine incrementally from the restored cache."
+          echo "Building the full WebKit page engine; progress counts the complete WebKit source inventory, including WKC."
           set +e
           set -o pipefail
-          cmake --build build --target WebKitWKC --parallel 1 -- -d keepdepfile -d explain -k 1 2>&1 | tee build-full.log
+          cmake --build build --target WebKitWKC --parallel 1 -- -d keepdepfile -d explain -k 1 2>&1 | python3 Tools/wiiu/webkit_source_progress.py --build-dir build --inventory "$PROGRESS_INVENTORY" --initial-count "$INITIAL_SOURCE_COUNT" | tee build-full.log
           PIPELINE_STATUS=("${PIPESTATUS[@]}")
           BUILD_STATUS="${PIPELINE_STATUS[0]}"
-          if [ "${PIPELINE_STATUS[1]:-0}" -ne 0 ]; then
+          if [ "${PIPELINE_STATUS[1]:-0}" -ne 0 ] || [ "${PIPELINE_STATUS[2]:-0}" -ne 0 ]; then
             BUILD_STATUS=1
           fi
           set -e
