@@ -470,45 +470,21 @@ Value BBQJIT::instanceValue()
         consume(value);
     } else {
         emitCheckAndPrepareAndMaterializePointerApply(pointer, uoffset, sizeOfStoreOp(storeOp), memoryIndex, [&](auto location) -> void {
-            Location valueLocation;
-            if (value.isConst() && value.isFloat()) {
-                ScratchScope<0, 1> scratches(*this);
-                valueLocation = Location::fromFPR(scratches.fpr(0));
-                emitMoveConst(value, valueLocation);
-            } else if (value.isConst()) {
-                ScratchScope<1, 0> scratches(*this);
-                valueLocation = Location::fromGPR(scratches.gpr(0));
-                emitMoveConst(value, valueLocation);
-            } else
-                valueLocation = loadIfNecessary(value);
+            StorageType type = storageTypeOfStoreOp(storeOp);
+            if (value.isConst()) {
+                // An immediate store needs no register of ours for the value, and on arm64 none at all for zero.
+                consume(value);
+                consume(pointer);
+                emitStoreConst(type, value, location);
+                return;
+            }
+
+            Location valueLocation = loadIfNecessary(value);
             ASSERT(valueLocation.isRegister());
 
             consume(value);
             consume(pointer);
-
-            switch (storeOp) {
-            case StoreOpType::I64Store8:
-            case StoreOpType::I32Store8:
-                m_jit.store8(valueLocation.asGPR(), location);
-                return;
-            case StoreOpType::I64Store16:
-            case StoreOpType::I32Store16:
-                m_jit.store16(valueLocation.asGPR(), location);
-                return;
-            case StoreOpType::I64Store32:
-            case StoreOpType::I32Store:
-                m_jit.store32(valueLocation.asGPR(), location);
-                return;
-            case StoreOpType::I64Store:
-                m_jit.store64(valueLocation.asGPR(), location);
-                return;
-            case StoreOpType::F32Store:
-                m_jit.storeFloat(valueLocation.asFPR(), location);
-                return;
-            case StoreOpType::F64Store:
-                m_jit.storeDouble(valueLocation.asFPR(), location);
-                return;
-            }
+            emitStore(type, valueLocation, location);
         });
     }
 
