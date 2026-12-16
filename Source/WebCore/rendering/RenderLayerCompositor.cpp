@@ -2778,6 +2778,22 @@ RenderLayer* RenderLayerCompositor::enclosingNonStackingClippingLayer(const Rend
     return nullptr;
 }
 
+static LayoutRect stickyBoundsInflatedForScrolling(const RenderLayer& layer, const LocalFrameView& frameView, const LayoutRect& uninflatedBounds)
+{
+    CheckedPtr enclosingClippingLayer = layer.enclosingOverflowClipLayer(ExcludeSelf);
+    if (!enclosingClippingLayer)
+        return frameView.fixedScrollableAreaBoundsInflatedForScrolling(uninflatedBounds);
+
+    CheckedPtr scrollableArea = enclosingClippingLayer->scrollableArea();
+    if (!scrollableArea)
+        return uninflatedBounds;
+
+    auto scrollPosition = scrollableArea->constrainedScrollPosition(scrollableArea->scrollPosition());
+    LayoutSize topLeftExpansion = scrollPosition - scrollableArea->minimumScrollPosition();
+    LayoutSize bottomRightExpansion = scrollableArea->maximumScrollPosition() - scrollPosition;
+    return LayoutRect(uninflatedBounds.location() - topLeftExpansion, uninflatedBounds.size() + topLeftExpansion + bottomRightExpansion);
+}
+
 void RenderLayerCompositor::computeExtent(const LayerOverlapMap& overlapMap, const RenderLayer& layer, OverlapExtent& extent) const
 {
     if (extent.extentComputed)
@@ -2805,7 +2821,7 @@ void RenderLayerCompositor::computeExtent(const LayerOverlapMap& overlapMap, con
     if (renderer.isStickilyPositioned()) {
         // Use rectangle that represents union of all possible sticky element positions,
         // because it could be moved around without re-computing overlap.
-        auto scrollInflated = m_renderView->frameView().fixedScrollableAreaBoundsInflatedForScrolling(extent.bounds);
+        auto scrollInflated = stickyBoundsInflatedForScrolling(layer, m_renderView->frameView(), extent.bounds);
         CheckedRef box = downcast<RenderBoxModelObject>(renderer);
         StickyPositionViewportConstraints constraints;
         auto constrainingRect = box->constrainingRectForStickyPosition();

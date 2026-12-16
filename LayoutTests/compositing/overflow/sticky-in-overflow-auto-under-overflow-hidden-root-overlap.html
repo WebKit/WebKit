@@ -1,0 +1,135 @@
+<!DOCTYPE html> <!-- webkit-test-runner [ AsyncOverflowScrollingEnabled=true ] -->
+<html>
+<head>
+<style>
+    html, body {
+        overflow: hidden;
+        margin: 0;
+        height: 100%;
+    }
+
+    .row {
+        display: flex;
+        gap: 10px;
+    }
+
+    .scroller {
+        overflow-y: auto;
+        position: relative;
+        z-index: 0;
+        width: 240px;
+        height: 250px;
+    }
+
+    #sticky-container-1 {
+        height: 450px;
+    }
+
+    #sticky-top {
+        position: sticky;
+        top: 0;
+        z-index: 2;
+        width: 180px;
+        height: 100px;
+        background: blue;
+    }
+
+    #foreground-card {
+        position: relative;
+        z-index: 10;
+        margin-top: 120px;
+        width: 180px;
+        height: 100px;
+        background: green;
+    }
+
+    #outside-sticky-extent {
+        position: relative;
+        z-index: 10;
+        margin-top: 50px;
+        width: 180px;
+        height: 100px;
+        background: gray;
+    }
+
+    #sticky-container-2 {
+        height: 550px;
+    }
+
+    #above-card {
+        position: relative;
+        z-index: 10;
+        width: 180px;
+        height: 100px;
+        background: green;
+    }
+
+    #sticky-bottom {
+        position: sticky;
+        bottom: 0;
+        z-index: 2;
+        margin-top: 170px;
+        width: 180px;
+        height: 100px;
+        background: blue;
+    }
+</style>
+</head>
+<body>
+<div class="row">
+    <div id="scroller1" class="scroller">
+        <div id="sticky-container-1">
+            <div id="sticky-top"></div>
+            <div id="foreground-card"></div>
+        </div>
+        <div id="outside-sticky-extent"></div>
+        <div style="height: 400px"></div>
+    </div>
+    <div id="scroller2" class="scroller">
+        <div id="sticky-container-2">
+            <div style="height: 180px"></div>
+            <div id="above-card"></div>
+            <div id="sticky-bottom"></div>
+        </div>
+        <div style="height: 450px"></div>
+    </div>
+</div>
+<pre id="log"></pre>
+<script>
+if (window.testRunner) {
+    testRunner.dumpAsText();
+    testRunner.waitUntilDone();
+}
+
+function isComposited(id)
+{
+    if (!window.internals)
+        return false;
+    try {
+        return internals.layerIDForElement(document.getElementById(id)) > 0;
+    } catch {
+        return false;
+    }
+}
+
+const nextFrames = () => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+
+window.addEventListener('load', async () => {
+    document.getElementById('scroller2').scrollTop = 300;
+    await nextFrames();
+
+    const lines = [
+        `sticky-top composited: ${isComposited('sticky-top')}`,
+        `foreground-card composited (within sticky-top downward scroll sweep): ${isComposited('foreground-card')}`,
+        `outside-sticky-extent composited (below sticky containing block): ${isComposited('outside-sticky-extent')}`,
+        `sticky-bottom composited: ${isComposited('sticky-bottom')}`,
+        `above-card composited (within sticky-bottom upward scroll sweep from scrollTop=300): ${isComposited('above-card')}`,
+    ];
+    document.getElementById('log').textContent = lines.join('\n') + '\n';
+
+    if (window.testRunner)
+        testRunner.notifyDone();
+}, false);
+</script>
+</body>
+</html>
