@@ -430,6 +430,68 @@ static void setVideoDecoderBehaviors(OptionSet<VideoDecoderBehavior> videoDecode
     PAL::softLinkVideoToolboxVTRestrictVideoDecoders(flags, allowedCodecTypeList.span().data(), allowedCodecTypeList.size());
 }
 
+#if HAVE(IMAGEIO_CODEC_COMPARISON_TELEMETRY_HANDLER) && defined(CGIMAGESOURCESETCODECCOMPARISONTELEMETRYHANDLER_SUPPORTED)
+using CodecComparisonTelemetryValue = Variant<bool, int64_t, double, String>;
+using CodecComparisonTelemetryPayload = Vector<KeyValuePair<String, CodecComparisonTelemetryValue>>;
+
+static std::optional<CodecComparisonTelemetryValue> codecComparisonTelemetryValue(CFTypeRef value)
+{
+    auto typeID = CFGetTypeID(value);
+    if (typeID == CFBooleanGetTypeID())
+        return CodecComparisonTelemetryValue { static_cast<bool>(CFBooleanGetValue(static_cast<CFBooleanRef>(value))) };
+
+    if (typeID == CFNumberGetTypeID()) {
+        auto number = static_cast<CFNumberRef>(value);
+        if (CFNumberIsFloatType(number)) {
+            double doubleValue = 0;
+            if (!CFNumberGetValue(number, kCFNumberDoubleType, &doubleValue))
+                return std::nullopt;
+            return CodecComparisonTelemetryValue { doubleValue };
+        }
+        int64_t integerValue = 0;
+        if (!CFNumberGetValue(number, kCFNumberSInt64Type, &integerValue))
+            return std::nullopt;
+        return CodecComparisonTelemetryValue { integerValue };
+    }
+
+    if (typeID == CFStringGetTypeID())
+        return CodecComparisonTelemetryValue { String(static_cast<CFStringRef>(value)) };
+
+    return std::nullopt;
+}
+
+// Installs a handler with ImageIO that intercepts and forwards ImageIO's codec comparison telemetry
+// to the Networking process, which sends it to CoreAnalytics.
+static void installImageIOCodecComparisonTelemetryHandler()
+{
+    CGImageSourceSetCodecComparisonTelemetryHandler(^(CFStringRef eventName, CFDictionaryRef payload) {
+        if (!eventName || !payload)
+            return;
+
+        CodecComparisonTelemetryPayload entries;
+        entries.reserveInitialCapacity(static_cast<size_t>(CFDictionaryGetCount(payload)));
+        CFDictionaryApplyFunction(payload, [](const void* key, const void* value, void* context) {
+            if (!key || !value || CFGetTypeID(key) != CFStringGetTypeID())
+                return;
+            if (auto telemetryValue = codecComparisonTelemetryValue(value)) {
+                auto& passedEntries = *static_cast<CodecComparisonTelemetryPayload*>(context);
+                passedEntries.append({ String(static_cast<CFStringRef>(key)), WTF::move(*telemetryValue) });
+            }
+        }, &entries);
+
+        RunLoop::mainSingleton().dispatch([eventName = String(eventName), entries = WTF::move(entries)] mutable {
+            // Telemetry is not worth a synchronous round trip to establish a connection, so drop the event if there isn't one.
+            RefPtr networkProcessConnection = WebProcess::singleton().existingNetworkProcessConnection();
+            if (!networkProcessConnection) {
+                RELEASE_LOG_ERROR(Images, "ImageIO codec comparison telemetry handler: Dropping event %{public}s because there is no Network process connection", eventName);
+                return;
+            }
+            networkProcessConnection->connection().send(Messages::NetworkConnectionToWebProcess::SendImageIOCodecComparisonTelemetry(WTF::move(eventName), WTF::move(entries)), 0);
+        });
+    });
+}
+#endif // HAVE(IMAGEIO_CODEC_COMPARISON_TELEMETRY_HANDLER) && defined(CGIMAGESOURCESETCODECCOMPARISONTELEMETRYHANDLER_SUPPORTED)
+
 void WebProcess::platformInitializeWebProcess(WebProcessCreationParameters& parameters)
 {
 #if ENABLE(SCRIPT_SOURCE_PROFILING)
@@ -538,6 +600,11 @@ void WebProcess::platformInitializeWebProcess(WebProcessCreationParameters& para
         setVideoDecoderBehaviors(videoDecoderBehavior);
     }
 #endif // HAVE(VIDEO_RESTRICTED_DECODING)
+
+#if HAVE(IMAGEIO_CODEC_COMPARISON_TELEMETRY_HANDLER) && defined(CGIMAGESOURCESETCODECCOMPARISONTELEMETRYHANDLER_SUPPORTED)
+    // ImageIO requires this handler to be set before the first decode.
+    installImageIOCodecComparisonTelemetryHandler();
+#endif
 
     // Disable NSURLCache.
     auto urlCache = adoptNS([[NSURLCache alloc] initWithMemoryCapacity:0 diskCapacity:0 diskPath:nil]);

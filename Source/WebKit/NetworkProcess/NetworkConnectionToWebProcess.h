@@ -70,6 +70,7 @@
 #include <wtf/RefCounted.h>
 #include <wtf/SHA1.h>
 #include <wtf/URLHash.h>
+#include <wtf/Variant.h>
 
 #if ENABLE(IPC_TESTING_API)
 #include "IPCTester.h"
@@ -453,6 +454,10 @@ private:
 #if ENABLE(LAUNCHSERVICES_SANDBOX_EXTENSION_BLOCKING)
     void checkInWebProcess(const CoreIPCAuditToken&);
 #endif
+#endif
+
+#if HAVE(IMAGEIO_CODEC_COMPARISON_TELEMETRY_HANDLER)
+    void sendImageIOCodecComparisonTelemetry(String&& eventName, Vector<KeyValuePair<String, Variant<bool, int64_t, double, String>>>&& payload);
 #endif
 
 #if USE(LIBWEBRTC)

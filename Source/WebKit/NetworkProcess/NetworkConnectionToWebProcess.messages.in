@@ -142,6 +142,9 @@ messages -> NetworkConnectionToWebProcess WantsDispatchMessage {
     CheckInWebProcess(struct WebKit::CoreIPCAuditToken auditToken)
 #endif
 #endif
+#if HAVE(IMAGEIO_CODEC_COMPARISON_TELEMETRY_HANDLER)
+    SendImageIOCodecComparisonTelemetry(String eventName, Vector<KeyValuePair<String, Variant<bool, int64_t, double, String>>> payload)
+#endif
     SetResourceLoadSchedulingMode(WebCore::PageIdentifier webPageID, enum:uint8_t WebCore::LoadSchedulingMode mode)
     PrioritizeResourceLoads(Vector<WebCore::ResourceLoaderIdentifier> loadIdentifiers)
 

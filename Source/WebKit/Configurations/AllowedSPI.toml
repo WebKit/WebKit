@@ -2667,3 +2667,14 @@ swift-decls = [
     { name = "UIIntelligenceSupport.IntelligenceElement.WebContent.Origin.init(scheme:host:port:)", type_kinds = { "IntelligenceElement" = "struct", "Origin" = "struct", "WebContent" = "struct" } },
 ]
 allow-unused = true
+
+# The WebContent process sandbox blocks analyticsd, so ImageIO's codec comparison
+# telemetry is routed through the Network process to CoreAnalytics. The ImageIO SPI
+# is only used with HAVE(IMAGEIO_CODEC_COMPARISON_TELEMETRY_HANDLER).
+[[not-web-essential]]
+request = "rdar://193051302"
+symbols = [
+    "CGImageSourceSetCodecComparisonTelemetryHandler",
+    "analytics_send_event_lazy",
+]
+requires = ["HAVE_IMAGEIO_CODEC_COMPARISON_TELEMETRY_HANDLER"]

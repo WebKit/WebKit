@@ -83,6 +83,11 @@ IMAGEIO_EXTERN CGImageRef CGImageCreateFromIOSurface(IOSurfaceRef, CFDictionaryR
 
 IMAGEIO_EXTERN OSStatus CGImageCreatePixelBufferAttributesForHDRTarget(CGImageHDRTarget hdrType, CFDictionaryRef attributes, CFDictionaryRef options, CFDictionaryRef* attributesOut);
 
+#if HAVE(IMAGEIO_CODEC_COMPARISON_TELEMETRY_HANDLER)
+typedef void (^CGImageSourceCodecComparisonTelemetryHandler)(CFStringRef eventName, CFDictionaryRef payload);
+IMAGEIO_EXTERN void CGImageSourceSetCodecComparisonTelemetryHandler(CGImageSourceCodecComparisonTelemetryHandler);
+#endif
+
 WTF_EXTERN_C_END
 
 #endif

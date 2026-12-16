@@ -136,6 +136,15 @@
 #include <WebCore/ExceptionData.h>
 #endif
 
+#if HAVE(IMAGEIO_CODEC_COMPARISON_TELEMETRY_HANDLER)
+#include <wtf/SoftLinking.h>
+#include <wtf/darwin/XPCExtras.h>
+#include <wtf/spi/darwin/XPCSPI.h>
+
+SOFT_LINK_PRIVATE_FRAMEWORK_OPTIONAL(CoreAnalytics)
+SOFT_LINK_OPTIONAL(CoreAnalytics, analytics_send_event_lazy, bool, __cdecl, (const char* eventName, xpc_object_t (^eventPayloadBuilder)(void)))
+#endif
+
 #define CONNECTION_RELEASE_LOG(channel, fmt, ...) RELEASE_LOG(channel, "%p - [webProcessIdentifier=%" PRIu64 "] NetworkConnectionToWebProcess::" fmt, this, this->webProcessIdentifier().toUInt64(), ##__VA_ARGS__)
 #define CONNECTION_RELEASE_LOG_ERROR(channel, fmt, ...) RELEASE_LOG_ERROR(channel, "%p - [webProcessIdentifier=%" PRIu64 "] NetworkConnectionToWebProcess::" fmt, this, this->webProcessIdentifier().toUInt64(), ##__VA_ARGS__)
 
@@ -1102,6 +1111,72 @@ void NetworkConnectionToWebProcess::registerURLSchemesAsCORSEnabled(Vector<Strin
     for (auto&& scheme : borrow(schemes))
         registry->registerURLSchemeAsCORSEnabled(connection(), WTF::move(scheme));
 }
+
+#if HAVE(IMAGEIO_CODEC_COMPARISON_TELEMETRY_HANDLER)
+// WebContent process sandbox blocks analyticsd, so WCP intercepts and forwards ImageIO's codec
+// comparison telemetry here to redirect it to Networking process, which then sends it to CoreAnalytics.
+void NetworkConnectionToWebProcess::sendImageIOCodecComparisonTelemetry(String&& eventName, Vector<KeyValuePair<String, Variant<bool, int64_t, double, String>>>&& payload)
+{
+    if (m_sessionID.isEphemeral())
+        return;
+
+    static constexpr auto eventNamePrefix = "com.apple.imageio.codec-comparison."_s;
+    static constexpr unsigned maximumStringLength = 128;
+    // Strings are passed to C APIs, so an embedded NUL would truncate them (and make distinct keys collide).
+    auto isValidString = [](const String& string) {
+        return string.length() <= maximumStringLength && !string.contains('\0');
+    };
+    if (!eventName.startsWith(eventNamePrefix) || !isValidString(eventName) || !eventName.containsOnlyASCII()) {
+        CONNECTION_RELEASE_LOG_ERROR(IPC, "sendImageIOCodecComparisonTelemetry: Ignoring event with unexpected name");
+        return;
+    }
+
+    static constexpr size_t maximumPayloadSize = 64;
+    if (payload.size() > maximumPayloadSize) {
+        CONNECTION_RELEASE_LOG_ERROR(IPC, "sendImageIOCodecComparisonTelemetry: Ignoring event with %zu payload entries", payload.size());
+        return;
+    }
+
+    for (auto& [key, value] : payload) {
+        bool hasValidKey = !key.isEmpty() && isValidString(key);
+        bool hasValidValue = WTF::switchOn(value, [&](const String& string) {
+            return isValidString(string);
+        }, [&](double doubleValue) {
+            return std::isfinite(doubleValue);
+        }, [](const auto&) {
+            // Nothing to validate for the other types.
+            return true;
+        });
+        if (!hasValidKey || !hasValidValue) {
+            CONNECTION_RELEASE_LOG_ERROR(IPC, "sendImageIOCodecComparisonTelemetry: Ignoring event with invalid payload entry");
+            return;
+        }
+    }
+
+    auto sendEvent = analytics_send_event_lazyPtr();
+    if (!sendEvent)
+        return;
+
+    // analytics_send_event_lazy() calls the builder synchronously, if at all, so it is safe for it to refer to the payload on the stack.
+    auto* payloadPointer = &payload;
+    sendEvent(makeUTF8CString(eventName).legacyCStringPointer(), ^xpc_object_t {
+        xpc_object_t dictionary = xpc_dictionary_create_empty();
+        for (auto& [key, value] : *payloadPointer) {
+            auto keyUTF8 = makeUTF8CString(key);
+            WTF::switchOn(value, [&](bool boolValue) {
+                xpc_dictionary_set_bool(dictionary, keyUTF8.legacyCStringPointer(), boolValue);
+            }, [&](int64_t integerValue) {
+                xpc_dictionary_set_int64(dictionary, keyUTF8.legacyCStringPointer(), integerValue);
+            }, [&](double doubleValue) {
+                xpc_dictionary_set_double(dictionary, keyUTF8.legacyCStringPointer(), doubleValue);
+            }, [&](const String& stringValue) {
+                xpcDictionarySetString(dictionary, keyUTF8, makeUTF8CString(stringValue));
+            });
+        }
+        return dictionary;
+    });
+}
+#endif
 
 static bool shouldTreatAsSameSite(const URL& firstParty, const URL& url)
 {
