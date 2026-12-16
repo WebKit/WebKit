@@ -1875,9 +1875,12 @@ private:
         case StringReplace:
         case StringReplaceAll:
         case StringReplaceRegExp: {
+            // Speculate RegExpObject if the prediction includes it, and String otherwise.
+            bool searchPredictionHasNoRegExpObject = !(node->child2()->prediction() & SpecRegExpObject);
+
             if (op == StringReplace
                 && node->child1()->shouldSpeculateString()
-                && node->child2()->shouldSpeculateString()
+                && searchPredictionHasNoRegExpObject
                 && m_graph.isWatchingStringSymbolReplaceWatchpoint(node->origin.semantic)) {
                 node->setOp(StringReplaceString);
                 fixEdge<StringUse>(node->child1());
@@ -1889,22 +1892,19 @@ private:
                 break;
             }
 
-            if (node->child2()->shouldSpeculateString()) {
+            if (searchPredictionHasNoRegExpObject) {
                 fixEdge<StringUse>(node->child2());
                 break;
             }
 
             if (op == StringReplace || op == StringReplaceAll) {
-                if (node->child2()->shouldSpeculateRegExpObject() && m_graph.isWatchingRegExpPrimordialPropertiesWatchpoint(node))
+                if (m_graph.isWatchingRegExpPrimordialPropertiesWatchpoint(node))
                     addRegExpPrimordialStructureCheck(node->child2().node(), /* speculateLastIndexIsNumber */ true);
                 else
                     m_insertionSet.insertNode(m_indexInBlock, SpecNone, ForceOSRExit, node->origin);
             }
 
-            if (node->child1()->shouldSpeculateString()
-                && node->child2()->shouldSpeculateRegExpObject()
-                && node->child3()->shouldSpeculateString()) {
-
+            if (node->child1()->shouldSpeculateString() && node->child3()->shouldSpeculateString()) {
                 fixEdge<StringUse>(node->child1());
                 fixEdge<RegExpObjectUse>(node->child2());
                 fixEdge<StringUse>(node->child3());
