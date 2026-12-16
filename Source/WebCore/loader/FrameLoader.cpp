@@ -4159,7 +4159,7 @@ void FrameLoader::loadPostRequest(FrameLoadRequest&& request, const String& refe
     });
 }
 
-ResourceLoaderIdentifier FrameLoader::loadResourceSynchronously(const ResourceRequest& request, ClientCredentialPolicy clientCredentialPolicy, const FetchOptions& options, const HTTPHeaderMap& originalRequestHeaders, ResourceError& error, ResourceResponse& response, RefPtr<SharedBuffer>& data)
+ResourceLoaderIdentifier FrameLoader::loadResourceSynchronously(const ResourceRequest& request, ClientCredentialPolicy clientCredentialPolicy, const FetchOptions& options, const HTTPHeaderMap& originalRequestHeaders, ResourceError& error, ResourceResponse& response, RefPtr<SharedBuffer>& data, const String& initiatorType)
 {
     ASSERT(m_frame->document());
     String referrer = SecurityPolicy::generateReferrerHeader(m_frame->document()->referrerPolicy(), request.url(), outgoingReferrerURL(), OriginAccessPatternsForWebProcess::singleton());
@@ -4180,7 +4180,7 @@ ResourceLoaderIdentifier FrameLoader::loadResourceSynchronously(const ResourceRe
 
     URL initialRequestURL = initialRequest.url();
     ResourceRequest newRequest = WTF::move(initialRequest);
-    auto identifier = requestFromDelegate(newRequest, error);
+    auto identifier = requestFromDelegate(newRequest, error, NetworkRequestDetails { options.destination, initiatorType });
 
     Ref frame { m_frame.get() };
 #if ENABLE(CONTENT_EXTENSIONS)
@@ -4856,7 +4856,7 @@ void FrameLoader::continueLoadAfterNewWindowPolicy(ResourceRequest&& request,
     mainFrameLoader->loadWithNavigationAction(WTF::move(request), WTF::move(newAction), FrameLoadType::Standard, WTF::move(formSubmission), allowNavigationToInvalidURL, ShouldTreatAsContinuingLoad::No);
 }
 
-ResourceLoaderIdentifier FrameLoader::requestFromDelegate(ResourceRequest& request, ResourceError& error)
+ResourceLoaderIdentifier FrameLoader::requestFromDelegate(ResourceRequest& request, ResourceError& error, const std::optional<NetworkRequestDetails>& details)
 {
     ASSERT(!request.isNull());
 
@@ -4865,7 +4865,7 @@ ResourceLoaderIdentifier FrameLoader::requestFromDelegate(ResourceRequest& reque
     notifier().assignIdentifierToInitialRequest(identifier, documentLoader.get(), request);
 
     ResourceRequest newRequest(request);
-    notifier().dispatchWillSendRequest(documentLoader.get(), identifier, newRequest, ResourceResponse(), nullptr);
+    notifier().dispatchWillSendRequest(documentLoader.get(), identifier, newRequest, ResourceResponse(), nullptr, nullptr, details);
 
     if (newRequest.isNull())
         error = cancelledError(request);
@@ -4904,7 +4904,7 @@ void FrameLoader::loadedResourceFromMemoryCache(CachedResource& resource, Resour
         return;
     }
 
-    auto identifier = requestFromDelegate(newRequest, error);
+    auto identifier = requestFromDelegate(newRequest, error, NetworkRequestDetails { resource.options().destination, resource.initiatorType() });
     documentloader->didTellClientAboutLoad(resource.url().string());
 
     ResourceResponse response = resource.response();

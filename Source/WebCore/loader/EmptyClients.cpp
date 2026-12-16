@@ -769,7 +769,7 @@ bool EmptyFrameLoaderClient::shouldUseCredentialStorage(DocumentLoader*, Resourc
     return false;
 }
 
-void EmptyFrameLoaderClient::dispatchWillSendRequest(DocumentLoader*, ResourceLoaderIdentifier, ResourceRequest&, const ResourceResponse&)
+void EmptyFrameLoaderClient::dispatchWillSendRequest(DocumentLoader*, ResourceLoaderIdentifier, ResourceRequest&, const ResourceResponse&, const std::optional<NetworkRequestDetails>&)
 {
 }
 

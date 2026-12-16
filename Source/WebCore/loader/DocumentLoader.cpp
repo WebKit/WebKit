@@ -2445,7 +2445,11 @@ void DocumentLoader::loadMainResource(ResourceRequest&& request)
     if (!mainResourceLoader()) {
         m_identifierForLoadWithoutResourceLoader = ResourceLoaderIdentifier::generate();
         frameLoader()->notifier().assignIdentifierToInitialRequest(*m_identifierForLoadWithoutResourceLoader, this, mainResourceRequest.resourceRequest());
-        frameLoader()->notifier().dispatchWillSendRequest(this, *m_identifierForLoadWithoutResourceLoader, mainResourceRequest.resourceRequest(), ResourceResponse(), nullptr);
+        // The main resource may come from the memory cache, which is a real load. Otherwise this is a document made from substitute data.
+        std::optional<NetworkRequestDetails> details;
+        if (CachedResourceHandle mainResource = m_mainResource)
+            details = NetworkRequestDetails { mainResource->options().destination, mainResource->initiatorType() };
+        frameLoader()->notifier().dispatchWillSendRequest(this, *m_identifierForLoadWithoutResourceLoader, mainResourceRequest.resourceRequest(), ResourceResponse(), nullptr, nullptr, details);
     }
 
     becomeMainResourceClient();

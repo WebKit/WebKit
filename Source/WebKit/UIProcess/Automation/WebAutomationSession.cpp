@@ -71,7 +71,10 @@
 #include <WebCore/MIMETypeRegistry.h>
 #include <WebCore/NativeImage.h>
 #include <WebCore/NetworkInterception.h>
+#include <WebCore/NetworkLoadMetrics.h>
 #include <WebCore/PointerEventTypeNames.h>
+#include <WebCore/ResourceError.h>
+#include <WebCore/ResourceResponse.h>
 #include <WebCore/ShareableBitmap.h>
 #include <algorithm>
 #include <cmath>
@@ -2362,6 +2365,7 @@ void WebAutomationSession::willDestroyFrame(const WebFrameProxy& frame)
 void WebAutomationSession::webProcessDidTerminate(WebCore::ProcessIdentifier processIdentifier)
 {
     m_bidiProcessor->scriptAgent().notifyRealmsDestroyedForProcess(processIdentifier);
+    m_bidiProcessor->networkAgent().webProcessDidTerminate(processIdentifier);
 }
 
 void WebAutomationSession::contextCreatedForFrame(const WebFrameProxy& frame)
@@ -2553,6 +2557,7 @@ void WebAutomationSession::willClosePage(const WebPageProxy& page)
 
 #if ENABLE(WEBDRIVER_BIDI)
     m_bidiProcessor->browserAgent().willClosePage(page);
+    m_bidiProcessor->networkAgent().willClosePage(page);
 #endif
 }
 
@@ -4974,6 +4979,8 @@ void WebAutomationSession::didEnsureAutomationSessionProxy(WebProcessProxy& proc
 #if ENABLE(WEBDRIVER_BIDI)
     if (m_logEntriesEnabled)
         process.send(Messages::WebAutomationSessionProxy::SetLogEntriesEnabled(true), 0);
+    if (m_networkEventsEnabled)
+        process.send(Messages::WebAutomationSessionProxy::SetNetworkEventsEnabled(true), 0);
 #else
     UNUSED_PARAM(process);
 #endif
@@ -4982,13 +4989,69 @@ void WebAutomationSession::didEnsureAutomationSessionProxy(WebProcessProxy& proc
 #if ENABLE(WEBDRIVER_BIDI)
 void WebAutomationSession::bidiSubscriptionsDidChange()
 {
+    RefPtr processPool = m_processPool;
+
     bool logEntriesEnabled = m_bidiProcessor->hasSubscriptionToEvent(BidiEventNames::Log::EntryAdded);
-    if (logEntriesEnabled == m_logEntriesEnabled)
+    if (logEntriesEnabled != m_logEntriesEnabled) {
+        m_logEntriesEnabled = logEntriesEnabled;
+        if (processPool)
+            processPool->sendToAllProcesses(Messages::WebAutomationSessionProxy::SetLogEntriesEnabled(logEntriesEnabled));
+    }
+
+    bool networkEventsEnabled = std::ranges::any_of(std::array { BidiEventNames::Network::BeforeRequestSent, BidiEventNames::Network::ResponseStarted, BidiEventNames::Network::ResponseCompleted, BidiEventNames::Network::FetchError }, [&](auto eventName) {
+        return m_bidiProcessor->hasSubscriptionToEvent(eventName);
+    });
+    if (networkEventsEnabled != m_networkEventsEnabled) {
+        m_networkEventsEnabled = networkEventsEnabled;
+        // Processes stop reporting loads, so the loads in flight will never complete.
+        if (!networkEventsEnabled)
+            m_bidiProcessor->networkAgent().forgetRequests();
+        if (processPool)
+            processPool->sendToAllProcesses(Messages::WebAutomationSessionProxy::SetNetworkEventsEnabled(networkEventsEnabled));
+    }
+}
+
+static WebCore::ScopedResourceLoaderIdentifier scopedLoaderIdentifier(IPC::Connection& connection, WebCore::ResourceLoaderIdentifier loaderID)
+{
+    // The process that reports a load is the one that started it, so its identifier qualifies the load's.
+    return WebCore::ScopedResourceLoaderIdentifier { loaderID, WebProcessProxy::fromConnection(connection)->coreProcessIdentifier() };
+}
+
+void WebAutomationSession::networkRequestWillBeSent(IPC::Connection& connection, WebCore::FrameIdentifier frameID, WebCore::ResourceLoaderIdentifier loaderID, WebCore::ResourceRequest&& request, WebCore::ResourceResponse&& redirectResponse, std::optional<uint64_t> bodySize, WebCore::FetchOptionsDestination destination, String&& initiatorType, WallTime timestamp)
+{
+    // A process may report a load before it learns that no subscription includes a network event anymore.
+    if (!m_networkEventsEnabled)
         return;
 
-    m_logEntriesEnabled = logEntriesEnabled;
-    if (RefPtr processPool = m_processPool)
-        processPool->sendToAllProcesses(Messages::WebAutomationSessionProxy::SetLogEntriesEnabled(logEntriesEnabled));
+    RefPtr frame = frameControlledBySession(*this, connection, frameID);
+    if (!frame)
+        return;
+
+    m_bidiProcessor->networkAgent().requestWillBeSent(*frame, scopedLoaderIdentifier(connection, loaderID), request, redirectResponse, bodySize, destination, initiatorType, timestamp);
+}
+
+void WebAutomationSession::networkResponseReceived(IPC::Connection& connection, WebCore::ResourceLoaderIdentifier loaderID, WebCore::ResourceResponse&& response, WallTime timestamp)
+{
+    if (!m_networkEventsEnabled)
+        return;
+
+    m_bidiProcessor->networkAgent().responseReceived(scopedLoaderIdentifier(connection, loaderID), response, timestamp);
+}
+
+void WebAutomationSession::networkLoadFinished(IPC::Connection& connection, WebCore::ResourceLoaderIdentifier loaderID, WebCore::NetworkLoadMetrics&& metrics, WallTime timestamp)
+{
+    if (!m_networkEventsEnabled)
+        return;
+
+    m_bidiProcessor->networkAgent().loadFinished(scopedLoaderIdentifier(connection, loaderID), metrics, timestamp);
+}
+
+void WebAutomationSession::networkLoadFailed(IPC::Connection& connection, WebCore::ResourceLoaderIdentifier loaderID, WebCore::ResourceError&& error, WallTime timestamp)
+{
+    if (!m_networkEventsEnabled)
+        return;
+
+    m_bidiProcessor->networkAgent().loadFailed(scopedLoaderIdentifier(connection, loaderID), error, timestamp);
 }
 
 void WebAutomationSession::scriptRealmCreated(IPC::Connection& connection, WebCore::FrameIdentifier frameID, RealmIdentifier realmIdentifier, IPC::Untrusted<WebCore::SecurityOriginData>&& untrustedOrigin)
