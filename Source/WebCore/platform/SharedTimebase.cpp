@@ -33,8 +33,6 @@
 #include <wtf/SequenceLocked.h>
 #include <wtf/TZoneMallocInlines.h>
 
-#include <new>
-
 namespace WebCore {
 
 namespace {
@@ -63,11 +61,6 @@ std::unique_ptr<SharedTimebase> SharedTimebase::create()
     RefPtr sharedMemory = SharedMemory::allocate(sizeof(SnapshotBuffer));
     if (!sharedMemory || sharedMemory->size() < sizeof(SnapshotBuffer))
         return nullptr;
-
-    // SharedTimebase storage is raw shared memory; construct the synchronization
-    // object before its first use so the WKC atomic-flag lock starts unlocked.
-    new (sharedMemory->mutableSpan().data()) SnapshotBuffer;
-
     auto timebase = makeUnique<SharedTimebase>(sharedMemory.releaseNonNull());
     timebase->storeSnapshot({ });
     return timebase;
