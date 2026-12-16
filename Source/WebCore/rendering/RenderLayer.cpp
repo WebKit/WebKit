@@ -1894,7 +1894,7 @@ void RenderLayer::updateTransformFromStyle(TransformationMatrix& transform, cons
     if (auto canvasTransform = renderer().canvasTransform())
         transform.multiply(*canvasTransform);
 
-    auto referenceBoxRect = snapRectToDevicePixelsIfNeeded(renderer().transformReferenceBoxRect(style), renderer());
+    auto referenceBoxRect = snapRectToDevicePixelsIfNeeded(renderer().transformReferenceBoxRect(style), renderer(), renderer().documentState().deviceScaleFactor);
     renderer().applyTransform(transform, style, referenceBoxRect, options);
 
     makeMatrixRenderable(transform, canRender3DTransforms());
@@ -2492,7 +2492,7 @@ TransformationMatrix RenderLayer::perspectiveTransform() const
     if (style->perspective().isNone())
         return { };
 
-    auto transformReferenceBoxRect = snapRectToDevicePixelsIfNeeded(renderer().transformReferenceBoxRect(style), renderer());
+    auto transformReferenceBoxRect = snapRectToDevicePixelsIfNeeded(renderer().transformReferenceBoxRect(style), renderer(), renderer().documentState().deviceScaleFactor);
 
     TransformationMatrix transform;
     Style::TransformResolver transformResolver { transform, style };

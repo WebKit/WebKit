@@ -997,20 +997,6 @@ bool rendererNeedsPixelSnapping(const RenderLayerModelObject& renderer)
     return true;
 }
 
-FloatRect snapRectToDevicePixelsIfNeeded(const LayoutRect& rect, const RenderLayerModelObject& renderer)
-{
-    if (!rendererNeedsPixelSnapping(renderer))
-        return rect;
-    return snapRectToDevicePixels(rect, renderer.documentState().pixelSnappingScaleFactor);
-}
-
-FloatRect snapRectToDevicePixelsIfNeeded(const FloatRect& rect, const RenderLayerModelObject& renderer)
-{
-    if (!rendererNeedsPixelSnapping(renderer))
-        return rect;
-    return snapRectToDevicePixels(LayoutRect { rect }, renderer.documentState().pixelSnappingScaleFactor);
-}
-
 FloatRect snapRectToDevicePixelsIfNeeded(const LayoutRect& rect, const RenderLayerModelObject& renderer, float scaleFactor)
 {
     if (!rendererNeedsPixelSnapping(renderer))

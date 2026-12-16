@@ -56,7 +56,7 @@ static FloatRoundedRect containingBlockRectForRenderer(const RenderObject& rende
         },
         [&](const auto& offsetPath) -> FloatRoundedRect {
             auto referenceBox = offsetPath.referenceBox();
-            auto snappedRect = snapRectToDevicePixelsIfNeeded(container.referenceBoxRect(referenceBox), downcast<RenderLayerModelObject>(renderer));
+            auto snappedRect = snapRectToDevicePixelsIfNeeded(container.referenceBoxRect(referenceBox), downcast<RenderLayerModelObject>(renderer), container.documentState().deviceScaleFactor);
             return FloatRoundedRect { snappedRect };
         },
         [&](const CSS::Keyword::None&) -> FloatRoundedRect {

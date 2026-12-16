@@ -4369,7 +4369,7 @@ LayoutRect RenderBox::applyVisualEffectOverflow(const LayoutRect& borderBox, Enu
 
     // A border-shape can extend beyond the border box, and its outer shadows and outline follow the shape, so compute those from the shape.
     if (hasBorderShape) {
-        auto deviceScaleFactor = document().pixelSnappingScaleFactor();
+        auto deviceScaleFactor = documentState().deviceScaleFactor;
         auto zoom = style->usedZoomForLength();
         auto shape = Paint::BorderShapePainter::shapeForBorderRect(usedStyle(), borderBox);
 
