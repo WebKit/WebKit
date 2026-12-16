@@ -1,0 +1,52 @@
+<!-- webkit-test-runner [ SiteIsolationEnabled=true UsesBackForwardCache=true ] -->
+<script src="../../../inspector/resources/inspector-test.js"></script>
+<script src="../debugger/resources/site-isolation-debugger-test-utilities.js"></script>
+<script src="resources/back-forward-cache-test-utilities.js"></script>
+
+<script>
+    // A page restored from the back/forward cache does not fire a load event,
+    // so restart the test harness here, the way a load event would.
+    window.addEventListener("pageshow", (event) => {
+        if (!event.persisted)
+            return;
+        console.log(`Restored from back/forward cache ${location.href}`);
+        runTest();
+    });
+
+    function navigateCrossOrigin() {
+        location.hostname = location.hostname === "127.0.0.1" ? "localhost" : "127.0.0.1";
+    }
+
+    function test() {
+        let suite = InspectorTest.createAsyncSuite("SiteIsolation.Target.BackForwardCacheRestoreIframeNavigation");
+
+        suite.addTestCase({
+            name: "SiteIsolation.Target.BackForwardCacheRestoreIframeNavigation.NavigationAfterPageShow",
+            description: "A restored iframe that navigates to another site after its pageshow event should keep a frame target, which commits in the new process.",
+            async test() {
+                InspectorTest.expectEqual(frameTargets().length, 3, "Should have main, middle, and leaf frame targets before navigation.");
+                await logFrameTargetURLs("before navigation");
+
+                await navigateAndWaitForLeafFrame("Navigating cross-origin", "navigateCrossOrigin();");
+
+                let targetsBeforeGoingBack = new Set(frameTargets());
+                InspectorTest.log("Going back...");
+                InspectorTest.deferOutputUntilTestPageIsReloaded();
+                InspectorTest.evaluateInPage(`history.back();`);
+                await InspectorTest.awaitEvent(FrontendTestHarness.Event.TestPageDidLoad);
+
+                InspectorTest.expectThat(await waitForNewFrameTargetWithURL(targetsBeforeGoingBack, "navigated-on-pageshow"), "The restored leaf frame should commit its navigation in a frame target.");
+                InspectorTest.expectEqual(frameTargets().length, 3, "Should have main, middle, and leaf frame targets after going back.");
+                InspectorTest.expectThat(frameTargets().every((target) => !target.isProvisional), "No frame target should stay provisional.");
+                await logFrameTargetURLs("after going back");
+            },
+        });
+
+        suite.runTestCasesAndFinish();
+    }
+</script>
+
+<body onload="runTest()">
+    <p>Test that a frame restored from the back/forward cache keeps a frame target when it navigates to another site after its pageshow event.</p>
+    <iframe src="resources/middle-iframe-with-navigating-leaf.html"></iframe>
+</body>

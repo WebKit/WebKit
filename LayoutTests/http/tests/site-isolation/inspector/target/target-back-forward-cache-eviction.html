@@ -1,0 +1,66 @@
+<!-- webkit-test-runner [ SiteIsolationEnabled=true UsesBackForwardCache=true ] -->
+<script src="../../../inspector/resources/inspector-test.js"></script>
+<script src="../debugger/resources/site-isolation-debugger-test-utilities.js"></script>
+<script src="resources/back-forward-cache-test-utilities.js"></script>
+
+<script>
+    function navigateCrossOrigin() {
+        location.hostname = location.hostname === "127.0.0.1" ? "localhost" : "127.0.0.1";
+    }
+
+    function navigateWithinSite() {
+        location.search = "?navigated";
+    }
+
+    function clearBackForwardList() {
+        testRunner.clearBackForwardList().then(() => {
+            window.didClearBackForwardList = true;
+        });
+    }
+
+    function test() {
+        let suite = InspectorTest.createAsyncSuite("SiteIsolation.Target.BackForwardCacheEviction");
+
+        // The frontend ignores a frameDetached for a frame it does not know, so capture the events at the observer.
+        // The page target also reports the frames of its own process when WebContent destroys the cached document. Only
+        // check what is reported for frame targets, which covers the frames of every process.
+        let detachedFrameIDs = [];
+        let originalFrameDetached = WI.PageObserver.prototype.frameDetached;
+        WI.PageObserver.prototype.frameDetached = function(frameId) {
+            if (this._target.type !== WI.TargetType.Page)
+                detachedFrameIDs.push(frameId);
+            return originalFrameDetached?.apply(this, arguments);
+        };
+
+        function addTestCase(name, navigationLabel, navigationExpression) {
+            suite.addTestCase({
+                name,
+                description: "Evicting a page from the back/forward cache should not send target or frame events for its frames.",
+                async test() {
+                    await navigateAndWaitForLeafFrame(navigationLabel, navigationExpression);
+                    InspectorTest.expectEqual(frameTargets().length, 3, "Should have the new page's main, middle, and leaf frame targets.");
+
+                    detachedFrameIDs = [];
+                    let events = countFrameTargetEvents();
+                    InspectorTest.log("Evicting the previous page from the back/forward cache...");
+                    InspectorTest.evaluateInPage(`clearBackForwardList();`);
+                    InspectorTest.expectThat(await waitForExpressionInTarget(WI.assumingMainTarget(), "window.didClearBackForwardList"), "The back/forward list should be cleared.");
+                    InspectorTest.log(events.stop());
+
+                    InspectorTest.expectEqual(detachedFrameIDs.length, 0, "No frame should be reported as detached.");
+                    InspectorTest.expectEqual(frameTargets().length, 3, "The current page's frame targets should remain.");
+                },
+            });
+        }
+
+        addTestCase("SiteIsolation.Target.BackForwardCacheEviction.CrossSite", "Navigating cross-origin", "navigateCrossOrigin();");
+        addTestCase("SiteIsolation.Target.BackForwardCacheEviction.SameSite", "Navigating within the site", "navigateWithinSite();");
+
+        suite.runTestCasesAndFinish();
+    }
+</script>
+
+<body onload="runTest()">
+    <p>Test that evicting a page from the back/forward cache does not report its frames to the frontend.</p>
+    <iframe src="resources/middle-iframe.html"></iframe>
+</body>

@@ -91,6 +91,7 @@ void ProxyingPageAgent::removeAllRegisteredReceivers()
         webProcess->removeMessageReceiver(Messages::ProxyingPageAgent::messageReceiverName(), pageID);
     }
     m_pinnedInstrumentedProcesses.clear();
+    m_frameRecord.clear();
 }
 
 // MARK: - IPC event handlers
@@ -215,14 +216,14 @@ void ProxyingPageAgent::navigatedWithinDocument(IPC::Connection& connection, Fra
 
 void ProxyingPageAgent::frameDestroyed(FrameIdentifier frameID)
 {
-    // Called from WebFrameProxy's destruction path (via WebPageInspectorController::willDestroyFrame).
-    // A WebFrameProxy outlives process swaps and is destroyed only on genuine removal, so this is
-    // where cross-origin (and same-origin) frame removals are reported to the frontend. The protocol
-    // id is computed while the frame is still in the registry, matching the id used by frameNavigated.
-    if (!m_enabled)
+    m_cachedFrameDocumentInfo.remove(frameID);
+
+    // The frontend does not know a frame that was not registered: it was outside the attached frame tree, or the
+    // agent was disabled.
+    if (!unregisterFrame(frameID, IsProvisionalFrame::No))
         return;
 
-    m_cachedFrameDocumentInfo.remove(frameID);
+    // The protocol ID is computed while the frame is still in the registry, matching the ID used by frameNavigated.
     m_frontendDispatcher->frameDetached(protocolFrameIdForFrameID(frameID));
 }
 
@@ -236,7 +237,7 @@ void ProxyingPageAgent::frameSwappedOutOfProcess(FrameIdentifier frameID, Proces
 
 void ProxyingPageAgent::provisionalFrameDiscarded(FrameIdentifier frameID, ProcessIdentifier processID)
 {
-    if (!m_enabled)
+    if (!unregisterFrame(frameID, IsProvisionalFrame::Yes))
         return;
 
     m_frontendDispatcher->frameDetached(IdentifierRegistry::protocolFrameId(frameID, processID));
@@ -316,9 +317,57 @@ void ProxyingPageAgent::disableInstrumentationForProcess(WebProcessProxy& webPro
         m_pinnedInstrumentedProcesses.remove(processID);
 }
 
+void ProxyingPageAgent::registerFrame(WebFrameProxy& frame)
+{
+    if (!m_enabled)
+        return;
+
+    // A terminated subframe process has no page for the frame.
+    if (auto pageID = frame.webPageIDInCurrentProcess()) {
+        Ref process = frame.process();
+        if (m_frameRecord.add(frame.frameID(), { process->coreProcessIdentifier(), *pageID }, IsProvisionalFrame::No))
+            enableInstrumentationForProcess(process, *pageID);
+    }
+
+    if (RefPtr provisionalFrame = frame.provisionalFrame())
+        registerProvisionalFrame(*provisionalFrame);
+}
+
+void ProxyingPageAgent::registerProvisionalFrame(const ProvisionalFrameProxy& provisionalFrame)
+{
+    if (!m_enabled)
+        return;
+
+    Ref process = provisionalFrame.process();
+    auto pageID = protect(m_inspectedPage)->webPageIDInProcess(process);
+    if (m_frameRecord.add(protect(provisionalFrame.frame())->frameID(), { process->coreProcessIdentifier(), pageID }, IsProvisionalFrame::Yes))
+        enableInstrumentationForProcess(process, pageID);
+}
+
+bool ProxyingPageAgent::unregisterFrame(FrameIdentifier frameID, IsProvisionalFrame isProvisional, std::optional<InstrumentedFrameRecord::Key> closedPage)
+{
+    auto key = m_frameRecord.take(frameID, isProvisional);
+    if (!key)
+        return false;
+
+    // processDidTerminate() already dropped the key and the pin of a terminated process.
+    if (RefPtr process = m_pinnedInstrumentedProcesses.get(key->first))
+        disableInstrumentationForProcess(*process, key->second, closedPage && *key == *closedPage ? WebKit::ShouldNotifyWebProcess::No : WebKit::ShouldNotifyWebProcess::Yes);
+    return true;
+}
+
+void ProxyingPageAgent::didCommitProvisionalFrame(FrameIdentifier frameID)
+{
+    auto provisionalKey = m_frameRecord.take(frameID, IsProvisionalFrame::Yes);
+    unregisterFrame(frameID, IsProvisionalFrame::No);
+    if (provisionalKey)
+        m_frameRecord.add(frameID, *provisionalKey, IsProvisionalFrame::No);
+}
+
 void ProxyingPageAgent::processDidTerminate(WebKit::WebProcessProxy& webProcess)
 {
-    // The frames of a terminated subframe process have no page ID to release their registrations.
+    // The frames of a terminated subframe process have no page ID to release their registrations. Keep their records,
+    // which frameDestroyed() uses to know that the frame was in the attached frame tree.
     auto processID = webProcess.coreProcessIdentifier();
     m_instrumentedProcessPageCounts.removeIf([&](auto& entry) {
         if (entry.key.first != processID)
@@ -353,20 +402,8 @@ CommandResult<void> ProxyingPageAgent::enable()
 
     m_enabled = true;
 
-    // Register once per frame, not once per process: WebPageInspectorController releases one registration per
-    // frame, so a process registered once would be released while it still hosts other frames.
-    for (RefPtr frame = inspectedPage->mainFrame(); frame; frame = frame->traverseNext().frame) {
-        if (auto pageID = frame->webPageIDInCurrentProcess()) {
-            Ref process = frame->process();
-            enableInstrumentationForProcess(process, *pageID);
-        }
-
-        // Released by willDestroyProvisionalFrame, or carried to the new process by didCommitProvisionalFrame.
-        if (RefPtr provisionalFrame = frame->provisionalFrame()) {
-            Ref process = provisionalFrame->process();
-            enableInstrumentationForProcess(process, inspectedPage->webPageIDInProcess(process));
-        }
-    }
+    for (RefPtr frame = inspectedPage->mainFrame(); frame; frame = frame->traverseNext().frame)
+        registerFrame(*frame);
 
     // Processes that host this page's WebPage but no frame (e.g. the process of a popup in the same browsing context group,
     // which holds only a remote page). They were instrumented when enable() registered every process once, so keep doing that.

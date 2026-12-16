@@ -1,0 +1,30 @@
+CONSOLE MESSAGE: Hello from leaf-iframe http://localhost:8000/site-isolation/inspector/target/resources/leaf-iframe.html
+CONSOLE MESSAGE: Hello from leaf-iframe http://localhost:8000/site-isolation/inspector/target/resources/leaf-iframe.html
+CONSOLE MESSAGE: Restored from back/forward cache http://127.0.0.1:8000/site-isolation/inspector/target/target-back-forward-cache-restore-same-site.html
+Test that frame targets are restored when going back, within the site, to a page from the back/forward cache.
+
+
+
+== Running test suite: SiteIsolation.Target.BackForwardCacheRestoreSameSite
+-- Running test case: SiteIsolation.Target.BackForwardCacheRestoreSameSite.FrameTargets
+PASS: Should have main, middle, and leaf frame targets before navigation.
+Frame URLs before navigation:
+http://127.0.0.1:8000/site-isolation/inspector/target/resources/middle-iframe.html
+http://127.0.0.1:8000/site-isolation/inspector/target/target-back-forward-cache-restore-same-site.html
+http://localhost:8000/site-isolation/inspector/target/resources/leaf-iframe.html
+Navigating within the site...
+PASS: The new page's leaf frame should have a frame target.
+PASS: Should have only the new page's main, middle, and leaf frame targets after navigation.
+Frame URLs after navigation:
+http://127.0.0.1:8000/site-isolation/inspector/target/resources/middle-iframe.html
+http://127.0.0.1:8000/site-isolation/inspector/target/target-back-forward-cache-restore-same-site.html?navigated
+http://localhost:8000/site-isolation/inspector/target/resources/leaf-iframe.html
+Going back...
+Frame targets added: 2, committed: 0, removed: 2
+PASS: Should have main, middle, and leaf frame targets after going back.
+Frame URLs after going back:
+http://127.0.0.1:8000/site-isolation/inspector/target/resources/middle-iframe.html
+http://127.0.0.1:8000/site-isolation/inspector/target/target-back-forward-cache-restore-same-site.html
+http://localhost:8000/site-isolation/inspector/target/resources/leaf-iframe.html
+PASS: Frame targets after going back should match the ones before navigation.
+
