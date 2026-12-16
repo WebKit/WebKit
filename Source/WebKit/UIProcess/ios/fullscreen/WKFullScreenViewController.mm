@@ -55,6 +55,7 @@
 
 #if ENABLE(LINEAR_MEDIA_PLAYER)
 #import "FullscreenClient.h"
+#import "PlaybackSessionInterfaceLMK.h"
 #import "WKSLinearMediaPlayer.h"
 #endif
 
@@ -590,7 +591,7 @@ ALLOW_DEPRECATED_DECLARATIONS_END
 
     [self.delegate fullScreenViewController:self bestVideoPresentationInterfaceDidChange:videoPresentationInterface.get()];
 
-    if (RetainPtr mediaPlayer = playbackSessionInterface->linearMediaPlayer(); [mediaPlayer spatialVideoMetadata] || [mediaPlayer isImmersiveVideo]) {
+    if (RetainPtr mediaPlayer = downcast<WebKit::PlaybackSessionInterfaceLMK>(playbackSessionInterface)->linearMediaPlayer(); [mediaPlayer spatialVideoMetadata] || [mediaPlayer isImmersiveVideo]) {
         _isImmersiveVideo = [mediaPlayer isImmersiveVideo];
         [self _setTopButtonLabel:_isImmersiveVideo ? WebCore::fullscreenControllerViewImmersive() : WebCore::fullscreenControllerViewSpatial()];
         if (!_buttonState.contains(FullscreenVideo)) {
