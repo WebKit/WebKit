@@ -28,18 +28,12 @@
 
 #if USE(PDFKIT_FOR_PDFDOCUMENTIMAGE)
 
-#import "GraphicsContextStateSaver.h"
+#import "GraphicsContext.h"
 #import "SharedBuffer.h"
 #import <Quartz/Quartz.h>
 #import <objc/objc-class.h>
 #import <pal/cocoa/PDFKitSoftLink.h>
-#import <pal/spi/cg/CoreGraphicsSPI.h>
 #import <wtf/RetainPtr.h>
-
-extern "C" {
-bool CGContextGetAllowsFontSmoothing(CGContextRef);
-bool CGContextGetAllowsFontSubpixelQuantization(CGContextRef);
-}
 
 namespace WebCore {
 
@@ -63,16 +57,7 @@ unsigned PDFDocumentImage::pageCount() const
 
 void PDFDocumentImage::drawPDFPage(GraphicsContext& context)
 {
-    GraphicsContextStateSaver stateSaver { context };
-
-    // This state can be mutated by PDFKit but is not saved
-    // on the context's state stack. (<rdar://35738181>)
-    RetainPtr cgContext = context.platformContext();
-    bool allowsSubpixelPositioning = CGContextGetAllowsFontSubpixelPositioning(cgContext);
-
-    [[m_document pageAtIndex:0] drawWithBox:kPDFDisplayBoxCropBox toContext:cgContext];
-
-    CGContextSetAllowsFontSubpixelPositioning(cgContext, allowsSubpixelPositioning);
+    [[m_document pageAtIndex:0] drawWithBox:kPDFDisplayBoxCropBox toContext:protect(context.platformContext())];
 }
 
 }
