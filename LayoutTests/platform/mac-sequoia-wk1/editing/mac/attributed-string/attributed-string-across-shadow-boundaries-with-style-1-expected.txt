@@ -31,7 +31,7 @@ Alignment Natural
     NSStrokeWidth: 0
 [world]
     NSColor: #0000ff (sRGB)
-    NSFont: Times-Roman 16.00 pt.
+    NSFont: Times-Bold 16.00 pt.
     NSKern: 0pt
     NSStrokeColor: #0000ff (sRGB)
     NSStrokeWidth: 0
