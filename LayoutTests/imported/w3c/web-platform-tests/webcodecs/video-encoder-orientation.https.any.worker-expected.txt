@@ -1,7 +1,7 @@
 
 PASS Encode video frame with orientation
 PASS Encode video frames with different orientation has non-fatal failures
-PASS Encode video frames with different orientations after reconfigure
+FAIL Encode video frames with different orientations after reconfigure assert_equals: expected "key" but got "delta"
 PASS The decoderConfig of an encoder fed with frames without orientation has no rotation and no flip
 PASS The decoderConfig of an encoder fed with frames with a rotation of 0 and flip false has the rotation and flip
 PASS The decoderConfig of an encoder fed with frames with a rotation of 0 and flip true has the rotation and flip

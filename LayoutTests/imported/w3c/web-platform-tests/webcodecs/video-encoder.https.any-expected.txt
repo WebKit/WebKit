@@ -9,4 +9,6 @@ PASS Verify unconfigured VideoEncoder operations
 PASS Verify encoding closed frames throws.
 PASS Encode video with negative timestamp
 PASS Encode video preserves unset, zero, and duplicate-timestamp durations
+PASS Reconfiguring VideoEncoder with unsupported config blocks subsequent encodes and closes encoder
+FAIL reset() cancels queued configure() error and allows subsequent configuration assert_unreached: Unexpected error after reset() Reached unreachable code
 
