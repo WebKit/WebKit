@@ -30,6 +30,7 @@
 #include "ComposedTreeAncestorIterator.h"
 #include "DocumentPage.h"
 #include "DocumentQuirks.h"
+#include "DocumentView.h"
 #include "Element.h"
 #include "EventHandler.h"
 #include "EventNames.h"
@@ -37,6 +38,7 @@
 #include "FrameDestructionObserverInlines.h"
 #include "FrameInlines.h"
 #include "HitTestResult.h"
+#include "LocalFrameView.h"
 #include "MouseEventTypes.h"
 #include "NodeDocument.h"
 #include "Page.h"
@@ -324,6 +326,9 @@ void PointerCaptureController::dispatchEventForTouchAtIndex(EventTarget& target,
 
     auto pointerEvent = PointerEvent::create(platformTouchEvent, coalescedEvents, predictedEvents, index, isPrimary, view, touchDelta);
 
+    if (pointerEvent->type() == eventNames().pointerdownEvent)
+        touchWithIdentifierWasRemoved(pointerEvent->pointerId());
+
     Ref capturingData = ensureCapturingDataForPointerEvent(pointerEvent);
 
     // Check if the target changed, which would require dispatching boundary events.
@@ -348,12 +353,19 @@ void PointerCaptureController::dispatchEventForTouchAtIndex(EventTarget& target,
         dispatchEnterOrLeaveEvent(eventNames().pointerenterEvent, *currentTarget, platformTouchEvent, index, isPrimary, view, touchDelta);
     }
 
-#if PLATFORM(IOS_FAMILY)
     if (pointerEvent->type() == eventNames().pointercancelEvent) {
-        cancelPointer(pointerEvent->pointerId(), IntPoint(platformTouchEvent.touchLocationInRootViewAtIndex(index)), pointerEvent.ptr());
+#if PLATFORM(IOS_FAMILY)
+        IntPoint touchLocation { platformTouchEvent.touchLocationInRootViewAtIndex(index) };
+#else
+        IntPoint touchLocation = flooredIntPoint(platformTouchEvent.touchPoints().at(index).pos());
+        if (RefPtr localMainFrame = page->localMainFrame()) {
+            if (RefPtr mainFrameView = localMainFrame->view())
+                touchLocation = mainFrameView->windowToContents(touchLocation);
+        }
+#endif
+        cancelPointer(pointerEvent->pointerId(), touchLocation, pointerEvent.ptr());
         return;
     }
-#endif
 
     dispatchEvent(pointerEvent, &target);
 
