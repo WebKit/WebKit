@@ -82,6 +82,29 @@
             ]
         },
         {
+            "name": "setClientWindowState",
+            "description": "Sets the state of a client window, and its position and size when the state is normal.",
+            "spec": "https://w3c.github.io/webdriver-bidi/#command-browser-setClientWindowState",
+            "async": true,
+            "parameters": [
+                { "name": "clientWindow", "$ref": "BidiBrowser.ClientWindow", "description": "Id of the client window." },
+                { "name": "state", "$ref": "BidiBrowser.ClientWindowState", "description": "The state to put the client window in." },
+                { "name": "x", "type": "number", "optional": true, "description": "X coordinate of the client window, in CSS pixels. Only used for the normal state. Declared as a number so that non-integer and unsafe-integer values can be rejected with invalid argument." },
+                { "name": "y", "type": "number", "optional": true, "description": "Y coordinate of the client window, in CSS pixels. Only used for the normal state." },
+                { "name": "width", "type": "number", "optional": true, "description": "Width of the client window, in CSS pixels. Only used for the normal state." },
+                { "name": "height", "type": "number", "optional": true, "description": "Height of the client window, in CSS pixels. Only used for the normal state." }
+            ],
+            "returns": [
+                { "name": "active", "type": "boolean", "description": "Whether the client window can receive keyboard input from the operating system." },
+                { "name": "clientWindow", "$ref": "BidiBrowser.ClientWindow", "description": "Id of the client window." },
+                { "name": "height", "type": "integer", "description": "Height of the client window in CSS pixels." },
+                { "name": "state", "$ref": "BidiBrowser.ClientWindowState", "description": "State of the client window." },
+                { "name": "width", "type": "integer", "description": "Width of the client window in CSS pixels." },
+                { "name": "x", "type": "integer", "description": "X coordinate of the client window, in CSS pixels." },
+                { "name": "y", "type": "integer", "description": "Y coordinate of the client window, in CSS pixels." }
+            ]
+        },
+        {
             "name": "removeUserContext",
             "description": "Closes a user context and all navigables in it without running beforeunload handlers.",
             "spec": "https://w3c.github.io/webdriver-bidi/#command-browser-removeUserContext",

@@ -234,6 +234,8 @@ static String toBidiErrorCode(int errorCode, const String& inspectorInternalMsg)
         return "unable to set file input"_s;
     case Inspector::Protocol::Automation::ErrorMessage::NoSuchHandle:
         return "no such handle"_s;
+    case Inspector::Protocol::Automation::ErrorMessage::NoSuchClientWindow:
+        return "no such client window"_s;
     default:
         return "unknown error"_s;
     }

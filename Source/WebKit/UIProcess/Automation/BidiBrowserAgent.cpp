@@ -37,6 +37,7 @@
 #include "WebProcessPool.h"
 #include "WebProcessProxy.h"
 #include "WebsiteDataStore.h"
+#include <JavaScriptCore/MathCommon.h>
 #include <pal/SessionID.h>
 #include <wtf/Borrow.h>
 #include <wtf/FastMalloc.h>
@@ -86,6 +87,33 @@ ClientWindowState toProtocol(WebAutomationSession::ClientWindowState state)
     return ClientWindowState::Normal;
 }
 
+WebAutomationSession::ClientWindowState fromProtocol(ClientWindowState state)
+{
+    switch (state) {
+    case ClientWindowState::Normal:
+        return WebAutomationSession::ClientWindowState::Normal;
+    case ClientWindowState::Minimized:
+        return WebAutomationSession::ClientWindowState::Minimized;
+    case ClientWindowState::Maximized:
+        return WebAutomationSession::ClientWindowState::Maximized;
+    case ClientWindowState::Fullscreen:
+        return WebAutomationSession::ClientWindowState::Fullscreen;
+    }
+
+    ASSERT_NOT_REACHED();
+    return WebAutomationSession::ClientWindowState::Normal;
+}
+
+int toProtocolCoordinate(float value)
+{
+    return clampTo<int>(std::round(value));
+}
+
+int toProtocolLength(float value)
+{
+    return std::max(0, toProtocolCoordinate(value));
+}
+
 // Gets the info of the client window of pages[index], then of the next page once the window frame has come back.
 void appendClientWindowInfo(WebAutomationSession& session, Vector<Ref<WebPageProxy>>&& pages, size_t index, Ref<JSON::ArrayOf<ClientWindowInfo>>&& clientWindows, CommandCallback<Ref<JSON::ArrayOf<ClientWindowInfo>>>&& callback)
 {
@@ -100,11 +128,11 @@ void appendClientWindowInfo(WebAutomationSession& session, Vector<Ref<WebPagePro
         auto info = ClientWindowInfo::create()
             .setActive(session->isClientWindowActiveForPage(page))
             .setClientWindow(session->clientWindowHandleForPage(page))
-            .setHeight(std::max(0, clampTo<int>(std::round(windowFrame.height()))))
+            .setHeight(toProtocolLength(windowFrame.height()))
             .setState(toProtocol(session->clientWindowStateForPage(page)))
-            .setWidth(std::max(0, clampTo<int>(std::round(windowFrame.width()))))
-            .setX(clampTo<int>(std::round(windowFrame.x())))
-            .setY(clampTo<int>(std::round(windowFrame.y())))
+            .setWidth(toProtocolLength(windowFrame.width()))
+            .setX(toProtocolCoordinate(windowFrame.x()))
+            .setY(toProtocolCoordinate(windowFrame.y()))
             .release();
         clientWindows->addItem(WTF::move(info));
 
@@ -280,6 +308,45 @@ void BidiBrowserAgent::getClientWindows(CommandCallback<Ref<JSON::ArrayOf<Client
     }
 
     appendClientWindowInfo(*session, WTF::move(pages), 0, JSON::ArrayOf<ClientWindowInfo>::create(), WTF::move(callback));
+}
+
+void BidiBrowserAgent::setClientWindowState(const String& clientWindow, ClientWindowState state, std::optional<double>&& optionalX, std::optional<double>&& optionalY, std::optional<double>&& optionalWidth, std::optional<double>&& optionalHeight, CommandCallbackOf<bool, String, int, ClientWindowState, int, int, int>&& callback)
+{
+    // https://w3c.github.io/webdriver-bidi/#command-browser-setClientWindowState
+    RefPtr session = m_session;
+    ASYNC_FAIL_WITH_PREDEFINED_ERROR_IF(!session, InternalError);
+
+    // x and y are js-int, width and height js-uint.
+    auto isIntegerInRange = [](const std::optional<double>& value, double minimum) {
+        return !value || (std::trunc(*value) == *value && *value >= minimum && *value <= JSC::maxSafeInteger());
+    };
+    ASYNC_FAIL_WITH_PREDEFINED_ERROR_IF(!isIntegerInRange(optionalX, JSC::minSafeInteger()) || !isIntegerInRange(optionalY, JSC::minSafeInteger()), InvalidParameter);
+    ASYNC_FAIL_WITH_PREDEFINED_ERROR_IF(!isIntegerInRange(optionalWidth, 0) || !isIntegerInRange(optionalHeight, 0), InvalidParameter);
+
+    // Only windows of pages under automation can be changed, never the user's own windows.
+    RefPtr page = session->webPageProxyForClientWindowHandle(clientWindow);
+    ASYNC_FAIL_WITH_PREDEFINED_ERROR_IF(!page || !page->isControlledByAutomation(), NoSuchClientWindow);
+
+    WebAutomationSession::ClientWindowRect rect { optionalX, optionalY, optionalWidth, optionalHeight };
+    session->setClientWindowStateForPage(*page, fromProtocol(state), rect, [session, page, callback = WTF::move(callback)](CommandResult<void>&& result) mutable {
+        if (!result) {
+            callback(makeUnexpected(result.error()));
+            return;
+        }
+
+        // https://w3c.github.io/webdriver-bidi/#get-the-client-window-info
+        page->getWindowFrameWithCallback([session = WTF::move(session), page, callback = WTF::move(callback)](WebCore::FloatRect windowFrame) mutable {
+            callback({ {
+                session->isClientWindowActiveForPage(*page),
+                session->clientWindowHandleForPage(*page),
+                toProtocolLength(windowFrame.height()),
+                toProtocol(session->clientWindowStateForPage(*page)),
+                toProtocolLength(windowFrame.width()),
+                toProtocolCoordinate(windowFrame.x()),
+                toProtocolCoordinate(windowFrame.y())
+            } });
+        });
+    });
 }
 
 CommandResult<Ref<JSON::ArrayOf<UserContextInfo>>> BidiBrowserAgent::getUserContexts()

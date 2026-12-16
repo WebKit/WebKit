@@ -5372,17 +5372,107 @@
         "expected": { "all": { "status": ["SKIP"], "bug": "webkit.org/b/192978"}}
     },
 
-    "imported/w3c/webdriver/tests/bidi/browser/set_client_window_state/invalid.py": {
-        "expected": { "all": { "status": ["SKIP"], "bug": "webkit.org/b/288109"}}
-    },
     "imported/w3c/webdriver/tests/bidi/browser/set_client_window_state/rect_state.py": {
-        "expected": { "all": { "status": ["SKIP"], "bug": "webkit.org/b/288109"}}
+        "subtests": {
+            "test_partial_input[width]": {
+                "expected": {"wpe": {"status": ["FAIL"], "bug": "webkit.org/b/277945"}}
+            },
+            "test_partial_input[height]": {
+                "expected": {"wpe": {"status": ["FAIL"], "bug": "webkit.org/b/277945"}}
+            },
+            "test_partial_input[x]": {
+                "expected": {"gtk": {"status": ["FAIL"], "note": "GTK 4 can't move windows"}, "wpe": {"status": ["FAIL"], "bug": "webkit.org/b/277945"}}
+            },
+            "test_partial_input[y]": {
+                "expected": {"gtk": {"status": ["FAIL"], "note": "GTK 4 can't move windows"}, "wpe": {"status": ["FAIL"], "bug": "webkit.org/b/277945"}}
+            },
+            "test_partial_input[width_x]": {
+                "expected": {"gtk": {"status": ["FAIL"], "note": "GTK 4 can't move windows"}, "wpe": {"status": ["FAIL"], "bug": "webkit.org/b/277945"}}
+            },
+            "test_partial_input[height_x]": {
+                "expected": {"gtk": {"status": ["FAIL"], "note": "GTK 4 can't move windows"}, "wpe": {"status": ["FAIL"], "bug": "webkit.org/b/277945"}}
+            },
+            "test_partial_input[width_y]": {
+                "expected": {"gtk": {"status": ["FAIL"], "note": "GTK 4 can't move windows"}, "wpe": {"status": ["FAIL"], "bug": "webkit.org/b/277945"}}
+            },
+            "test_partial_input[height_y]": {
+                "expected": {"gtk": {"status": ["FAIL"], "note": "GTK 4 can't move windows"}, "wpe": {"status": ["FAIL"], "bug": "webkit.org/b/277945"}}
+            },
+            "test_set_client_window_state_normal": {
+                "expected": {"mac": {"status": ["FAIL"], "note": "The bot's screen is too short for the requested height, so macOS keeps the window on screen"}, "gtk": {"status": ["FAIL"], "note": "GTK 4 can't move windows"}, "wpe": {"status": ["FAIL"], "bug": "webkit.org/b/277945"}}
+            },
+            "test_move_xy": {
+                "expected": {"gtk": {"status": ["FAIL"], "note": "GTK 4 can't move windows"}, "wpe": {"status": ["FAIL"], "bug": "webkit.org/b/277945"}}
+            },
+            "test_resize_width_height": {
+                "expected": {"wpe": {"status": ["FAIL"], "bug": "webkit.org/b/277945"}}
+            },
+            "test_move_in_special_state[maximized]": {
+                "expected": {"gtk": {"status": ["FAIL"], "note": "Without a window manager, as under Xvfb, maximizing only resizes the window, so its state stays normal"}, "wpe": {"status": ["FAIL"], "bug": "webkit.org/b/277945"}}
+            },
+            "test_move_in_special_state[minimized]": {
+                "expected": {"wpe": {"status": ["FAIL"], "bug": "webkit.org/b/277945"}}
+            }
+        }
     },
     "imported/w3c/webdriver/tests/bidi/browser/set_client_window_state/state.py": {
-        "expected": { "all": { "status": ["SKIP"], "bug": "webkit.org/b/288109"}}
+        "subtests": {
+            "test_set_client_window_state_transitions[fullscreen-to-maximized]": {
+                "expected": {"gtk": {"status": ["FAIL"], "note": "Without a window manager, as under Xvfb, maximizing only resizes the window, so its state stays normal"}, "wpe": {"status": ["FAIL"], "bug": "webkit.org/b/277945"}}
+            },
+            "test_set_client_window_state_transitions[fullscreen-to-minimized]": {
+                "expected": {"wpe": {"status": ["FAIL"], "bug": "webkit.org/b/277945"}}
+            },
+            "test_set_client_window_state_transitions[maximized-to-fullscreen]": {
+                "expected": {"gtk": {"status": ["FAIL"], "note": "Without a window manager, as under Xvfb, maximizing only resizes the window, so its state stays normal"}, "wpe": {"status": ["FAIL"], "bug": "webkit.org/b/277945"}}
+            },
+            "test_set_client_window_state_transitions[maximized-to-normal]": {
+                "expected": {"mac": {"status": ["FAIL"], "note": "Restoring a maximized window doesn't unzoom it in Safari, so it stays maximized"}, "gtk": {"status": ["FAIL"], "note": "Without a window manager, as under Xvfb, maximizing only resizes the window, so its state stays normal"}, "wpe": {"status": ["FAIL"], "bug": "webkit.org/b/277945"}}
+            },
+            "test_set_client_window_state_transitions[maximized-to-minimized]": {
+                "expected": {"gtk": {"status": ["FAIL"], "note": "Without a window manager, as under Xvfb, maximizing only resizes the window, so its state stays normal"}, "wpe": {"status": ["FAIL"], "bug": "webkit.org/b/277945"}}
+            },
+            "test_set_client_window_state_transitions[minimized-to-fullscreen]": {
+                "expected": {"wpe": {"status": ["FAIL"], "bug": "webkit.org/b/277945"}}
+            },
+            "test_set_client_window_state_transitions[minimized-to-maximized]": {
+                "expected": {"gtk": {"status": ["FAIL"], "note": "Without a window manager, as under Xvfb, maximizing only resizes the window, so its state stays normal"}, "wpe": {"status": ["FAIL"], "bug": "webkit.org/b/277945"}}
+            },
+            "test_set_client_window_state_transitions[minimized-to-normal]": {
+                "expected": {"wpe": {"status": ["FAIL"], "bug": "webkit.org/b/277945"}}
+            },
+            "test_set_client_window_state_transitions[normal-to-maximized]": {
+                "expected": {"gtk": {"status": ["FAIL"], "note": "Without a window manager, as under Xvfb, maximizing only resizes the window, so its state stays normal"}, "wpe": {"status": ["FAIL"], "bug": "webkit.org/b/277945"}}
+            },
+            "test_set_client_window_state_transitions[normal-to-minimized]": {
+                "expected": {"wpe": {"status": ["FAIL"], "bug": "webkit.org/b/277945"}}
+            },
+            "test_idempotent_state_change[maximized]": {
+                "expected": {"gtk": {"status": ["FAIL"], "note": "Without a window manager, as under Xvfb, maximizing only resizes the window, so its state stays normal"}, "wpe": {"status": ["FAIL"], "bug": "webkit.org/b/277945"}}
+            },
+            "test_idempotent_state_change[minimized]": {
+                "expected": {"wpe": {"status": ["FAIL"], "bug": "webkit.org/b/277945"}}
+            },
+            "test_set_client_window_state_maximized": {
+                "expected": {"gtk": {"status": ["FAIL"], "note": "Without a window manager, as under Xvfb, maximizing only resizes the window, so its state stays normal"}, "wpe": {"status": ["FAIL"], "bug": "webkit.org/b/277945"}}
+            },
+            "test_set_client_window_state_minimized": {
+                "expected": {"wpe": {"status": ["FAIL"], "bug": "webkit.org/b/277945"}}
+            }
+        }
     },
     "imported/w3c/webdriver/tests/bidi/browser/set_client_window_state/stress.py": {
-        "expected": { "all": { "status": ["SKIP"], "bug": "webkit.org/b/288109"}}
+        "subtests": {
+            "test_maximized_state_transitions": {
+                "expected": {"mac": {"status": ["FAIL"], "note": "Restoring a maximized window doesn't unzoom it in Safari, so it stays maximized"}, "gtk": {"status": ["FAIL"], "note": "Without a window manager, as under Xvfb, maximizing only resizes the window, so its state stays normal"}, "wpe": {"status": ["FAIL"], "bug": "webkit.org/b/277945"}}
+            },
+            "test_minimized_transitions": {
+                "expected": {"gtk": {"status": ["PASS"], "slow": true, "note": "Without a window manager, each restore waits out the one second fallback for the window state change"}, "wpe": {"status": ["FAIL"], "bug": "webkit.org/b/277945"}}
+            },
+            "test_fullscreen_transitions": {
+                "expected": {"gtk": {"status": ["PASS"], "slow": true}}
+            }
+        }
     },
 
     "imported/w3c/webdriver/tests/bidi/emulation/set_screen_settings_override/contexts.py": {
