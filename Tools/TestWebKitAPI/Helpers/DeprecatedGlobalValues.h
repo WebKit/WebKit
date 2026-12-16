@@ -37,7 +37,6 @@ extern bool isDone;
 extern bool done;
 extern bool readyToContinue;
 extern bool didFinishLoad;
-extern bool wasPrompted;
 extern bool didFinishNavigationBoolean;
 extern bool didCreateWebView;
 

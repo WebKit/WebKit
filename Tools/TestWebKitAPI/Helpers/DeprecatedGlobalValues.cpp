@@ -31,6 +31,5 @@ bool isDone { false };
 bool done { false };
 bool readyToContinue { false };
 bool didFinishLoad { false };
-bool wasPrompted { false };
 bool didFinishNavigationBoolean { false };
 bool didCreateWebView { false };
