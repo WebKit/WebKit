@@ -24,38 +24,33 @@
 
 namespace WTF {
 
-// A SequenceLock implements lock-free reads on platforms where 64-bit atomics
-// are always lock-free. The WKC port uses a small spin lock instead, because
-// its 32-bit PowerPC target does not provide always-lock-free 64-bit atomics.
+// A SequenceLock implements lock-free reads. A sequence counter is incremented
+// before and after each write, and readers access the counter before and after
+// accessing the protected data. If the counter is verified to not change during
+// the access, and the sequence counter value was even, then the reader knows
+// that the read was race-free and valid.
 //
 // Works best with types T that are initialized to zeros.
 //
 // The memory reads and writes protected by this lock must use the provided
 // `load()` and `store()` functions.
-// On platforms using the sequence-lock implementation, the protected data is
-// an array of `std::atomic<uint64_t>` to avoid data races under the C++ memory
-// model. See "Can Seqlocks Get Along With Programming Language Memory Models?"
-// [1] by Hans J. Boehm for more details.
+// As an implementation detail, the protected data must be an array of
+// `std::atomic<uint64_t>`. This is to comply with the C++ standard, which
+// considers data races on non-atomic objects to be undefined behavior. See "Can
+// Seqlocks Get Along With Programming Language Memory Models?"[1] by Hans J.
+// Boehm for more details.
 //
 // [1] https://www.hpl.hp.com/techreports/2012/HPL-2012-68.pdf
 template<typename T>
 class SequenceLocked {
 public:
-#if !defined(WTF_PLATFORM_WKC)
     static_assert(std::atomic<uint64_t>::is_always_lock_free);
-#endif
     static_assert(std::is_trivially_copyable_v<T>);
 
     // Copy T from store and return it, protected as a read-side
     // critical section of the sequence lock.
     T load() const
     {
-#if defined(WTF_PLATFORM_WKC)
-        while (m_lock.test_and_set(std::memory_order_acquire)) { }
-        T result = m_storage;
-        m_lock.clear(std::memory_order_release);
-        return result;
-#else
         T result;
         for (;;) {
             // Acquire barrier ensures that no loads are reordered
@@ -72,7 +67,6 @@ public:
                 break;
         }
         return result;
-#endif
     }
 
     // Copy value to store as a write-side critical section
@@ -83,11 +77,6 @@ public:
     // but may proceed concurrently with reads.
     void store(const T& value)
     {
-#if defined(WTF_PLATFORM_WKC)
-        while (m_lock.test_and_set(std::memory_order_acquire)) { }
-        m_storage = value;
-        m_lock.clear(std::memory_order_release);
-#else
         // We can use relaxed instructions to increment the counter since we
         // are extenally synchronized. The std::atomic_thread_fence below
         // ensures that the counter updates don't get interleaved with the
@@ -105,16 +94,9 @@ public:
         // "Release" semantics ensure that none of the writes done by
         // relaxedCopyToAtomic() can be reordered after the following modification.
         m_version.store(version + 2, std::memory_order_release);
-#endif
     }
 
 private:
-#if defined(WTF_PLATFORM_WKC)
-    // WKC shared-memory handles refer to the same allocation in one process,
-    // so an atomic-flag lock safely serializes access to the snapshot.
-    mutable std::atomic_flag m_lock = ATOMIC_FLAG_INIT;
-    T m_storage { };
-#else
     // Perform the equivalent of "memcpy(dst, src, size)", but using relaxed
     // atomics.
     static constexpr size_t storageSize = (sizeof(T) + sizeof(uint64_t) - 1) / sizeof(std::atomic<uint64_t>);
@@ -144,7 +126,6 @@ private:
     std::atomic<uint64_t> m_version { 0 };
     using Storage = std::array<std::atomic<uint64_t>, storageSize>;
     Storage m_storage { };
-#endif
 };
 
 }
