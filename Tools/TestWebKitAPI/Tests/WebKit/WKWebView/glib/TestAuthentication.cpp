@@ -303,7 +303,8 @@ static void testWebViewAuthenticationSuccess(AuthenticationTest* test, gconstpoi
     WebKitCredential* credential = webkit_credential_new(authTestUsername, authTestPassword, WEBKIT_CREDENTIAL_PERSISTENCE_FOR_SESSION);
     webkit_authentication_request_authenticate(request, credential);
     webkit_credential_free(credential);
-    test->waitUntilTitleChanged();
+    test->waitUntilLoadFinished();
+    test->waitUntilTitleChangedTo(authExpectedSuccessTitle);
 
     g_assert_cmpint(test->m_loadEvents.size(), ==, 3);
     g_assert_cmpint(test->m_loadEvents[0], ==, LoadTrackingTest::ProvisionalLoadStarted);
@@ -317,7 +318,7 @@ static void testWebViewAuthenticationSuccess(AuthenticationTest* test, gconstpoi
     test->loadURI(kServer->getURIForPath("/auth-test.html"));
     // There is no authentication challenge.
     test->waitUntilLoadFinished();
-    test->waitUntilTitleChanged();
+    test->waitUntilTitleChangedTo(authExpectedSuccessTitle);
 
     g_assert_cmpint(test->m_loadEvents.size(), ==, 3);
     g_assert_cmpint(test->m_loadEvents[0], ==, LoadTrackingTest::ProvisionalLoadStarted);
