@@ -36,6 +36,7 @@
 #import <WebCore/UIViewControllerUtilities.h>
 #import <algorithm>
 #import <pal/cocoa/SPIConstants.h>
+#import <pal/system/ios/Device.h>
 #import <wtf/BlockObjCExceptions.h>
 #import <wtf/ObjCRuntimeExtras.h>
 #import <wtf/TZoneMallocInlines.h>
@@ -459,7 +460,7 @@ bool ApplicationStateTracker::shouldBeInBackground(SceneState sceneState) const
         return false;
 
 #if ENABLE(ENDOWMENT_BASED_APPLICATION_STATE_TRACKING)
-    if (EndowmentStateTracker::singleton().isVisible())
+    if (PAL::deviceClassIsHomeView() && EndowmentStateTracker::singleton().isVisible())
         return false;
 #endif
 
