@@ -40,6 +40,11 @@
 #import <WebCore/WebCoreThreadSystemInterface.h>
 #endif
 
+#if PLATFORM(IOS)
+#import <wtf/FastMalloc.h>
+#import <wtf/cocoa/Entitlements.h>
+#endif
+
 #if ENABLE(LLVM_PROFILE_GENERATION)
 #if PLATFORM(IOS_FAMILY)
 #import <wtf/LLVMProfilingUtils.h>
@@ -58,6 +63,11 @@ enum class WebKitProfileTag { };
 static void runInitializationCode(void* = nullptr)
 {
     RELEASE_ASSERT_WITH_MESSAGE([NSThread isMainThread], "InitializeWebKit2 should be called on the main thread");
+
+#if PLATFORM(IOS)
+    if (!isInAuxiliaryProcess() && WTF::processHasEntitlement("com.apple.developer.web-browser"_s))
+        WTF::fastEnableMiniMode(true);
+#endif
 
     WTF::initializeMainThread();
     JSC::initialize();
