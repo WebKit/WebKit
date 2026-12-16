@@ -68,9 +68,9 @@
 #include "ICUSearcher.h"
 #include "Image.h"
 #include "ImageOverlay.h"
-#include "JSNode.h"
+#include <WebCore/JSNode.h>
 #include "LocalFrame.h"
-#include "NodeList.h"
+#include <WebCore/dom/NodeList.h>
 #include "NodeTraversal.h"
 #include "Page.h"
 #include "PlatformKeyboardEvent.h"
