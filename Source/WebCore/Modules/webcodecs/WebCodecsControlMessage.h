@@ -57,7 +57,7 @@ public:
     }
 
 private:
-    Ref<ActiveDOMObject::PendingActivity<WebCodecsControlMessageQueue>> m_pendingActivity;
+    ActiveDOMObject::PendingActivity<WebCodecsControlMessageQueue> m_pendingActivity;
     Function<WebCodecsControlMessageOutcome()> m_message;
 };
 

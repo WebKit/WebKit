@@ -157,7 +157,7 @@ AudioContext::AudioContext(Document& document, const AudioContextOptions& contex
     // Lazy initialization starts rendering so we schedule a task here to make sure lazy initialization
     // ends up happening, even if no audio node gets constructed.
     postTask([pendingActivity = makePendingActivity(*this)] {
-        Ref protectedThis = pendingActivity->object();
+        Ref protectedThis = *pendingActivity;
         if (!protectedThis->isStopped())
             protectedThis->lazyInitialize();
     });
@@ -260,9 +260,9 @@ void AudioContext::close(DOMPromiseDeferred<void>&& promise)
     lazyInitialize();
 
     protect(destination())->close([activity = makePendingActivity(*this)] {
-        activity->object().setState(State::Closed);
-        activity->object().uninitialize();
-        activity->object().m_mediaSession->setActive(false);
+        activity->setState(State::Closed);
+        activity->uninitialize();
+        activity->m_mediaSession->setActive(false);
     });
 }
 
@@ -293,7 +293,7 @@ void AudioContext::suspendRendering(DOMPromiseDeferred<void>&& promise)
         GenericPromise::Producer producer;
         Ref result = producer.promise();
         protect(destination())->suspend([activity = makePendingActivity(*this), promise = WTF::move(promise), producer = WTF::move(producer)](std::optional<Exception>&& exception) mutable {
-            activity->object().queueTaskKeepingObjectAlive(activity->object(), TaskSource::InternalAsyncTask, [promise = WTF::move(promise), producer = WTF::move(producer), exception = WTF::move(exception)](auto& context) mutable {
+            queueTaskKeepingObjectAlive(*activity, TaskSource::InternalAsyncTask, [promise = WTF::move(promise), producer = WTF::move(producer), exception = WTF::move(exception)](auto& context) mutable {
                 if (exception) {
                     promise.reject(WTF::move(*exception));
                     producer.resolve();
@@ -355,7 +355,7 @@ void AudioContext::resumeRendering(DOMPromiseDeferred<void>&& promise)
             }
 
             destination->resume([activity = protectedThis->makePendingActivity(*protectedThis), promise = WTF::move(promise), producer = WTF::move(producer)](std::optional<Exception>&& exception) mutable {
-                activity->object().queueTaskKeepingObjectAlive(activity->object(), TaskSource::InternalAsyncTask, [promise = WTF::move(promise), producer = WTF::move(producer), exception = WTF::move(exception)](auto& context) mutable {
+                queueTaskKeepingObjectAlive(*activity, TaskSource::InternalAsyncTask, [promise = WTF::move(promise), producer = WTF::move(producer), exception = WTF::move(exception)](auto& context) mutable {
                     if (exception) {
                         promise.reject(WTF::move(*exception));
                         producer.resolve();
@@ -448,8 +448,7 @@ void AudioContext::applySinkChange(SinkChangeIdentifier identifier, ResolvedSink
     protect(destination())->setSinkId(persistentDeviceId, isSilent, [activity = makePendingActivity(*this), identifier, resolved = WTF::move(resolved), resumeAfterSinkChange](bool success) mutable {
         // The completion may arrive outside of any event loop task, e.g. as a GPU process IPC
         // reply; settle the promise from a queued task so its reactions get normal microtask timing.
-        auto& context = activity->object();
-        context.queueTaskKeepingObjectAlive(context, TaskSource::MediaElement, [identifier, resolved = WTF::move(resolved), resumeAfterSinkChange, success](auto& context) mutable {
+        queueTaskKeepingObjectAlive(*activity, TaskSource::MediaElement, [identifier, resolved = WTF::move(resolved), resumeAfterSinkChange, success](auto& context) mutable {
             context.finishSinkChange(identifier, WTF::move(resolved), resumeAfterSinkChange, success);
         });
     });
@@ -491,11 +490,10 @@ void AudioContext::finishSinkChange(SinkChangeIdentifier identifier, ResolvedSin
         if (!destination->isInitialized())
             return;
         destination->resume([activity = context.makePendingActivity(context)](std::optional<Exception>&& exception) {
-            auto& context = activity->object();
-            if (exception || context.isStopped() || context.isClosed() || context.m_wasSuspendedByScript)
+            if (exception || activity->isStopped() || activity->isClosed() || activity->m_wasSuspendedByScript)
                 return;
-            bool interrupted = context.m_mediaSession->state() == PlatformMediaSession::State::Interrupted;
-            context.setState(interrupted ? State::Interrupted : State::Running);
+            bool interrupted = activity->m_mediaSession->state() == PlatformMediaSession::State::Interrupted;
+            activity->setState(interrupted ? State::Interrupted : State::Running);
         });
     });
 }
@@ -568,19 +566,18 @@ void AudioContext::performSinkChange(SinkChangeIdentifier identifier, ResolvedSi
 
     // A running context suspends around the switch, with a statechange event for each transition.
     protect(destination())->suspend([activity = makePendingActivity(*this), identifier, resolved = WTF::move(resolved)](std::optional<Exception>&& exception) mutable {
-        auto& context = activity->object();
-        if (!context.m_pendingSinkChangePromises.contains(identifier))
+        if (!activity->m_pendingSinkChangePromises.contains(identifier))
             return;
         if (exception) {
-            context.rejectSinkChangePromise(identifier, WTF::move(*exception));
+            activity->rejectSinkChangePromise(identifier, WTF::move(*exception));
             return;
         }
-        if (context.isStopped() || context.isClosed()) {
-            context.rejectSinkChangePromise(identifier, Exception { ExceptionCode::InvalidStateError, "Context is closed"_s });
+        if (activity->isStopped() || activity->isClosed()) {
+            activity->rejectSinkChangePromise(identifier, Exception { ExceptionCode::InvalidStateError, "Context is closed"_s });
             return;
         }
-        context.setState(State::Suspended);
-        context.applySinkChange(identifier, WTF::move(resolved), ResumeAfterSinkChange::Yes);
+        activity->setState(State::Suspended);
+        activity->applySinkChange(identifier, WTF::move(resolved), ResumeAfterSinkChange::Yes);
     });
 }
 

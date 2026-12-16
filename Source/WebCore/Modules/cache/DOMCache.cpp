@@ -438,14 +438,14 @@ void DOMCache::put(RequestInfo&& info, Ref<FetchResponse>&& responseMoveIn, DOMP
         responseRef->consumeBodyReceivedByChunk([promise = WTF::move(promise), request = WTF::move(request), response = WTF::move(response), data = SharedBufferBuilder(), pendingActivity = makePendingActivity(*this)](auto&& result) mutable {
 
             if (result.hasException()) {
-                pendingActivity->object().putWithResponseData(WTF::move(promise), WTF::move(request), WTF::move(response), result.releaseException().isolatedCopy());
+                pendingActivity->putWithResponseData(WTF::move(promise), WTF::move(request), WTF::move(response), result.releaseException().isolatedCopy());
                 return;
             }
 
             if (auto* chunk = result.returnValue())
                 data.append(*chunk);
             else
-                pendingActivity->object().putWithResponseData(WTF::move(promise), WTF::move(request), WTF::move(response), RefPtr<SharedBuffer> { data.takeBufferAsContiguous() });
+                pendingActivity->putWithResponseData(WTF::move(promise), WTF::move(request), WTF::move(response), RefPtr<SharedBuffer> { data.takeBufferAsContiguous() });
         });
         return;
     }
@@ -545,8 +545,8 @@ void DOMCache::queryCache(ResourceRequest&& request, const CacheQueryOptions& op
     RetrieveRecordsOptions retrieveOptions { WTF::move(request), context->crossOriginEmbedderPolicy(), context->documentIsolationPolicy(), *context->securityOrigin(), context->ipAddressSpace(), options.ignoreSearch, options.ignoreMethod, options.ignoreVary, shouldRetrieveResponses == ShouldRetrieveResponses::Yes };
 
     context->enqueueTaskWhenSettled(m_connection->retrieveRecords(m_identifier, WTF::move(retrieveOptions)), TaskSource::DOMManipulation, [pendingActivity = makePendingActivity(*this), callback = WTF::move(callback)] (auto&& result) mutable {
-        RefPtr scriptExecutionContext = pendingActivity->object().scriptExecutionContext();
-        if (pendingActivity->object().m_isStopped) {
+        RefPtr scriptExecutionContext = pendingActivity->scriptExecutionContext();
+        if (pendingActivity->m_isStopped) {
             callback(DOMCacheEngine::convertToExceptionAndLog(scriptExecutionContext.get(), DOMCacheEngine::Error::Stopped));
             return;
         }
@@ -582,8 +582,8 @@ void DOMCache::batchDeleteOperation(const FetchRequest& request, CacheQueryOptio
     }
 
     context->enqueueTaskWhenSettled(m_connection->batchDeleteOperation(m_identifier, request.internalRequest(), WTF::move(options)), TaskSource::DOMManipulation, [pendingActivity = makePendingActivity(*this), callback = WTF::move(callback)] (auto&& result) mutable {
-        RefPtr scriptExecutionContext = pendingActivity->object().scriptExecutionContext();
-        if (pendingActivity->object().m_isStopped) {
+        RefPtr scriptExecutionContext = pendingActivity->scriptExecutionContext();
+        if (pendingActivity->m_isStopped) {
             callback(DOMCacheEngine::convertToExceptionAndLog(scriptExecutionContext.get(), DOMCacheEngine::Error::Stopped));
             return;
         }
@@ -637,8 +637,8 @@ void DOMCache::batchPutOperation(Vector<Record>&& records, CompletionHandler<voi
         return toCrossThreadRecord(WTF::move(record));
     });
     context->enqueueTaskWhenSettled(m_connection->batchPutOperation(m_identifier, WTF::move(crossThreadRecords)), TaskSource::DOMManipulation, [pendingActivity = makePendingActivity(*this), callback = WTF::move(callback)] (auto&& result) mutable {
-        RefPtr scriptExecutionContext = pendingActivity->object().scriptExecutionContext();
-        if (pendingActivity->object().m_isStopped) {
+        RefPtr scriptExecutionContext = pendingActivity->scriptExecutionContext();
+        if (pendingActivity->m_isStopped) {
             callback(DOMCacheEngine::convertToExceptionAndLog(scriptExecutionContext.get(), DOMCacheEngine::Error::Stopped));
             return;
         }

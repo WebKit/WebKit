@@ -163,7 +163,7 @@ private:
 
     struct OngoingJob {
         RefPtr<ServiceWorkerJob> job;
-        RefPtr<PendingActivity<ServiceWorkerContainer>> pendingActivity;
+        PendingActivity<ServiceWorkerContainer> pendingActivity;
     };
     HashMap<ServiceWorkerJobIdentifier, OngoingJob> m_jobMap;
 

@@ -33,6 +33,7 @@
 #include <wtf/Forward.h>
 #include <wtf/Function.h>
 #include <wtf/RefCounted.h>
+#include <wtf/RefPtr.h>
 
 namespace WebCore {
 
@@ -74,31 +75,39 @@ public:
     // It can, however, have a side effect of deleting an ActiveDOMObject.
     virtual void stop();
 
-    template<class T>
-    class PendingActivity : public RefCounted<PendingActivity<T>> {
-    public:
-        explicit PendingActivity(T& thisObject)
-            : m_thisObject(thisObject)
+    template<typename T>
+    struct PendingActivityRefDerefTraits {
+        static ALWAYS_INLINE T* refIfNotNull(T* ptr)
         {
-            ++(m_thisObject->m_pendingActivityInstanceCount);
+            if (ptr) [[likely]]
+                ref(*ptr);
+            return ptr;
         }
 
-        ~PendingActivity()
+        static ALWAYS_INLINE T& ref(T& object)
         {
-            ASSERT(m_thisObject->m_pendingActivityInstanceCount > 0);
-            --(m_thisObject->m_pendingActivityInstanceCount);
+            object.ref();
+            ++object.m_pendingActivityInstanceCount;
+            return object;
         }
 
-        T& object() LIFETIME_BOUND { return m_thisObject.get(); }
-
-    private:
-        const Ref<T> m_thisObject;
+        static ALWAYS_INLINE void derefIfNotNull(T* ptr)
+        {
+            if (ptr) [[likely]] {
+                ASSERT(ptr->m_pendingActivityInstanceCount > 0);
+                --ptr->m_pendingActivityInstanceCount;
+                ptr->deref();
+            }
+        }
     };
 
-    template<class T> Ref<PendingActivity<T>> makePendingActivity(T& thisObject)
+    template<class T>
+    using PendingActivity = RefPtr<T, RawPtrTraits<T>, PendingActivityRefDerefTraits<T>>;
+
+    template<class T> PendingActivity<T> makePendingActivity(T& thisObject)
     {
         ASSERT(&thisObject == this);
-        return adoptRef(*new PendingActivity<T>(thisObject));
+        return PendingActivity<T>(thisObject);
     }
 
     NODELETE bool isContextStopped() const;

@@ -84,7 +84,7 @@ void ApplePayReferenceSession::prepare(Document& document, PreparePromise&& prom
     m_preparePromise = makeUnique<PreparePromise>(WTF::move(promise));
 
     protect(page->paymentCoordinator())->prepareReferenceSession(m_request, PaymentSession::shouldDiscloseApplePayCapability(document), [pendingActivity = makePendingActivity(*this)](std::optional<String>&& token) {
-        auto promise = std::exchange(pendingActivity->object().m_preparePromise, nullptr);
+        auto promise = std::exchange(pendingActivity->m_preparePromise, nullptr);
         if (!promise)
             return;
 

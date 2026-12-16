@@ -117,7 +117,7 @@ private:
 
     struct PaymentHandlerWithPendingActivity {
         Ref<PaymentHandler> paymentHandler;
-        Ref<PendingActivity<PaymentRequest>> pendingActivity;
+        PendingActivity<PaymentRequest> pendingActivity;
     };
 
     PaymentRequest(Document&, PaymentOptions&&, PaymentDetailsInit&&, Vector<String>&& serializedModifierData, Vector<Method>&& serializedMethodData, String&& selectedShippingOption);

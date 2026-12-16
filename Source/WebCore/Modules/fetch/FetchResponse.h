@@ -186,7 +186,7 @@ private:
         NotificationCallback m_responseCallback;
         ConsumeDataByChunkCallback m_consumeDataCallback;
         RefPtr<FetchLoader> m_loader;
-        const Ref<PendingActivity<FetchResponse>> m_pendingActivity;
+        const PendingActivity<FetchResponse> m_pendingActivity;
         FetchOptions::Credentials m_credentials;
         bool m_shouldStartStreaming { false };
         const RefPtr<ReadableStreamToSharedBufferSink> m_pendingUpload;

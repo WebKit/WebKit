@@ -259,10 +259,10 @@ void ImageCapture::grabFrame(DOMPromiseDeferred<IDLInterface<ImageBitmap>>&& pro
 
     if (RefPtr canvasTrack = dynamicDowncast<CanvasCaptureMediaStreamTrack>(m_track.get())) {
         ImageCaptureVideoFrameObserver::Callback callback = [promise = WTF::move(promise), pendingActivity = makePendingActivity(*this)](auto&& result) mutable {
-            if (pendingActivity->object().isContextStopped())
+            if (pendingActivity->isContextStopped())
                 return;
 
-            queueTaskKeepingObjectAlive(pendingActivity->object(), TaskSource::ImageCapture, [promise = WTF::move(promise), result = WTF::move(result)](auto&) mutable {
+            queueTaskKeepingObjectAlive(*pendingActivity, TaskSource::ImageCapture, [promise = WTF::move(promise), result = WTF::move(result)](auto&) mutable {
                 promise.settle(WTF::move(result));
             });
         };
@@ -283,7 +283,7 @@ void ImageCapture::grabFrame(DOMPromiseDeferred<IDLInterface<ImageBitmap>>&& pro
     }
 
     Ref { *m_grabFrameObserver }->add([promise = WTF::move(promise), pendingActivity = makePendingActivity(*this)](auto&& result) mutable {
-        queueTaskKeepingObjectAlive(pendingActivity->object(), TaskSource::ImageCapture, [promise = WTF::move(promise), result = WTF::move(result)](auto&) mutable {
+        queueTaskKeepingObjectAlive(*pendingActivity, TaskSource::ImageCapture, [promise = WTF::move(promise), result = WTF::move(result)](auto&) mutable {
             promise.settle(WTF::move(result));
         });
     });

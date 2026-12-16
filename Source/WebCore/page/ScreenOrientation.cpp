@@ -144,7 +144,7 @@ void ScreenOrientation::lock(LockType lockType, Ref<DeferredPromise>&& promiseMo
     }
     manager->setLockPromise(*this, promise.copyRef());
     manager->lock(lockType, [pendingActivity = makePendingActivity(*this), lockPromise = WTF::move(promise)](std::optional<Exception>&& exception) mutable {
-        queueTaskKeepingObjectAlive(pendingActivity->object(), TaskSource::DOMManipulation, [lockPromise = WTF::move(lockPromise), exception = WTF::move(exception)](auto& orientation) mutable {
+        queueTaskKeepingObjectAlive(*pendingActivity, TaskSource::DOMManipulation, [lockPromise = WTF::move(lockPromise), exception = WTF::move(exception)](auto& orientation) mutable {
             RefPtr manager = orientation.manager();
             if (!manager || manager->lockPromise() != lockPromise.ptr())
                 return;

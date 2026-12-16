@@ -471,7 +471,7 @@ void DocumentTimeline::enqueueAnimationEvent(AnimationEventBase& event)
     // Keep the JS wrapper of the animation, and thus its event listeners, alive until an event targeting it is dispatched.
     // AnimationTimelinesController holds onto pending events until they are all dispatched, so this also covers garbage
     // collection triggered by a listener for an earlier event.
-    RefPtr<ActiveDOMObject::PendingActivity<WebAnimation>> animationPendingActivity;
+    ActiveDOMObject::PendingActivity<WebAnimation> animationPendingActivity;
     if (RefPtr animation = event.animation(); animation && is<AnimationPlaybackEvent>(event))
         animationPendingActivity = animation->makePendingActivity(*animation);
     m_pendingAnimationEvents.append({ event, WTF::move(animationPendingActivity) });

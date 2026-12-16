@@ -461,8 +461,8 @@ void EventSource::resume()
     m_isSuspendedForBackForwardCache = false;
     if (std::exchange(m_shouldReconnectOnResume, false)) {
         protect(scriptExecutionContext())->postTask([pendingActivity = makePendingActivity(*this)](ScriptExecutionContext&) {
-            if (!pendingActivity->object().isContextStopped())
-                pendingActivity->object().scheduleReconnect();
+            if (!pendingActivity->isContextStopped())
+                pendingActivity->scheduleReconnect();
         });
     }
 }

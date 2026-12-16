@@ -358,7 +358,7 @@ void BaseAudioContext::decodeAudioData(Ref<ArrayBuffer>&& audioDataMoveIn, RefPt
 
     auto p = m_audioDecoder->decodeAsync(SharedBuffer::create(WTF::move(audioDataCopy)), sampleRate());
     p->whenSettled(RunLoop::currentSingleton(), [activity = makePendingActivity(*this), successCallback = WTF::move(successCallback), errorCallback = WTF::move(errorCallback), promise = WTF::move(promise)] (DecodingTaskPromise::Result&& result) mutable {
-        activity->object().queueTaskKeepingObjectAlive(activity->object(), TaskSource::MediaElement, [successCallback = WTF::move(successCallback), errorCallback = WTF::move(errorCallback), promise = WTF::move(promise), result = WTF::move(result)](auto&) mutable {
+        queueTaskKeepingObjectAlive(*activity, TaskSource::MediaElement, [successCallback = WTF::move(successCallback), errorCallback = WTF::move(errorCallback), promise = WTF::move(promise), result = WTF::move(result)](auto&) mutable {
 
             if (!result) {
                 Ref exception = DOMException::create(result.error());

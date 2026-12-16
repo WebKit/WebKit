@@ -1101,7 +1101,7 @@ private:
     std::optional<IntRect> m_rect;
     ImageBitmap::ImageBitmapCompletionHandler m_completionHandler;
     RefPtr<ArrayBuffer> m_arrayBufferToProcess;
-    RefPtr<PendingActivity<PendingImageBitmap>> m_pendingActivity;
+    PendingActivity<PendingImageBitmap> m_pendingActivity;
 };
 
 WTF_MAKE_TZONE_ALLOCATED_IMPL(PendingImageBitmap);

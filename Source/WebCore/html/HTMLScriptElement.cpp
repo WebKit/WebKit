@@ -266,7 +266,7 @@ bool HTMLScriptElement::hasSourceAttribute() const
 void HTMLScriptElement::dispatchLoadEvent()
 {
     // Keep the JS wrapper alive until the end of this method.
-    Ref wrapperProtector = makePendingActivity(*this);
+    auto wrapperProtector = makePendingActivity(*this);
 
     ASSERT(!haveFiredLoadEvent());
     setHaveFiredLoadEvent(true);

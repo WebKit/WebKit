@@ -147,7 +147,7 @@ private:
     String m_extensions;
 
     bool m_dispatchedErrorEvent { false };
-    RefPtr<PendingActivity<WebSocket>> m_pendingActivity;
+    PendingActivity<WebSocket> m_pendingActivity;
 };
 
 } // namespace WebCore

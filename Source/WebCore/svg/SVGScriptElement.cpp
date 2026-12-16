@@ -127,7 +127,7 @@ Ref<Element> SVGScriptElement::cloneElementWithoutAttributesAndChildren(Document
 void SVGScriptElement::dispatchLoadEvent()
 {
     // Keep the JS wrapper alive until the end of this method.
-    Ref wrapperProtector = makePendingActivity(*this);
+    auto wrapperProtector = makePendingActivity(*this);
 
     SVGURIReference::dispatchLoadEvent();
 }

@@ -113,10 +113,10 @@ void GamepadHapticActuator::playEffect(EffectType effectType, GamepadEffectParam
 
     currentEffectPromise = WTF::move(promise);
     GamepadProvider::singleton().playEffect(m_gamepad->index(), m_gamepad->id(), effectType, effectParameters, [pendingActivity = makePendingActivity(*this), playingEffectPromise = currentEffectPromise, effectType](bool success) mutable {
-        auto& currentEffectPromise = pendingActivity->object().promiseForEffectType(effectType);
+        auto& currentEffectPromise = pendingActivity->promiseForEffectType(effectType);
         if (playingEffectPromise != currentEffectPromise)
             return; // Was already pre-empted.
-        pendingActivity->object().queueTaskKeepingObjectAlive(pendingActivity->object(), TaskSource::Gamepad, [playingEffectPromise = std::exchange(currentEffectPromise, nullptr), success](auto&) {
+        queueTaskKeepingObjectAlive(*pendingActivity, TaskSource::Gamepad, [playingEffectPromise = std::exchange(currentEffectPromise, nullptr), success](auto&) {
             playingEffectPromise->resolve<IDLEnumeration<Result>>(success ? Result::Complete : Result::Preempted);
         });
     });
@@ -131,7 +131,7 @@ void GamepadHapticActuator::reset(Ref<DeferredPromise>&& promiseMoveIn)
         return;
     }
     stopEffects([pendingActivity = makePendingActivity(*this), promise = WTF::move(promise)]() mutable {
-        pendingActivity->object().queueTaskKeepingObjectAlive(pendingActivity->object(), TaskSource::Gamepad, [promise = WTF::move(promise)](auto&) {
+        queueTaskKeepingObjectAlive(*pendingActivity, TaskSource::Gamepad, [promise = WTF::move(promise)](auto&) {
             promise->resolve<IDLEnumeration<Result>>(Result::Complete);
         });
     });

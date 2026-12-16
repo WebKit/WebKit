@@ -329,7 +329,7 @@ void Blob::loadBlob(FileReaderLoader::ReadType readType, Function<void(BlobLoade
 {
     Ref blobLoader = BlobLoader::create([pendingActivity = makePendingActivity(*this), completionHandler = WTF::move(completionHandler)](BlobLoader& blobLoader) mutable {
         completionHandler(blobLoader);
-        pendingActivity->object().m_blobLoaders.take(&blobLoader);
+        pendingActivity->m_blobLoaders.take(&blobLoader);
     });
 
     blobLoader->start(*this, protect(scriptExecutionContext()).get(), readType);

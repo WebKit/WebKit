@@ -82,8 +82,8 @@ void ApplePaySetup::getSetupFeatures(Document& document, SetupFeaturesPromise&& 
     m_setupFeaturesPromise = makeUnique<SetupFeaturesPromise>(WTF::move(promise));
 
     protect(page->paymentCoordinator())->getSetupFeatures(m_configuration, document.url(), [pendingActivity = makePendingActivity(*this)](Vector<Ref<ApplePaySetupFeature>>&& setupFeatures) {
-        if (pendingActivity->object().m_setupFeaturesPromise)
-            std::exchange(pendingActivity->object().m_setupFeaturesPromise, nullptr)->resolve(WTF::move(setupFeatures));
+        if (pendingActivity->m_setupFeaturesPromise)
+            std::exchange(pendingActivity->m_setupFeaturesPromise, nullptr)->resolve(WTF::move(setupFeatures));
     });
 }
 
@@ -114,8 +114,8 @@ void ApplePaySetup::begin(Document& document, Vector<Ref<ApplePaySetupFeature>>&
     m_beginPromise = makeUnique<BeginPromise>(WTF::move(promise));
 
     protect(page->paymentCoordinator())->beginApplePaySetup(m_configuration, page->mainFrameURL(), WTF::move(features), [pendingActivity = makePendingActivity(*this)](bool result) {
-        if (pendingActivity->object().m_beginPromise)
-            std::exchange(pendingActivity->object().m_beginPromise, nullptr)->resolve(result);
+        if (pendingActivity->m_beginPromise)
+            std::exchange(pendingActivity->m_beginPromise, nullptr)->resolve(result);
     });
 }
 

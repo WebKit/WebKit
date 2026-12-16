@@ -132,7 +132,7 @@ private:
     String m_payerPhone;
     State m_state { State::Created };
     std::unique_ptr<DOMPromiseDeferred<void>> m_retryPromise;
-    RefPtr<PendingActivity<PaymentResponse>> m_pendingActivity;
+    PendingActivity<PaymentResponse> m_pendingActivity;
 };
 
 } // namespace WebCore

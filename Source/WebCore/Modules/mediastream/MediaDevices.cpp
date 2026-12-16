@@ -470,7 +470,7 @@ void MediaDevices::scheduledEventTimerFired()
         return;
 
     document->whenVisible([activity = makePendingActivity(*this)] {
-        activity->object().queueTaskForDeviceChangeEvent(UserActivation::Yes);
+        activity->queueTaskForDeviceChangeEvent(UserActivation::Yes);
     });
 }
 

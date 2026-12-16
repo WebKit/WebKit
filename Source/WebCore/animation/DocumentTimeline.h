@@ -50,7 +50,7 @@ struct CustomAnimationOptions;
 
 struct PendingAnimationEvent {
     Ref<AnimationEventBase> event;
-    RefPtr<ActiveDOMObject::PendingActivity<WebAnimation>> animationPendingActivity;
+    ActiveDOMObject::PendingActivity<WebAnimation> animationPendingActivity;
 };
 
 class DocumentTimeline final : public AnimationTimeline

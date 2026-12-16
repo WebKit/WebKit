@@ -372,9 +372,9 @@ void MessagePort::dispatchMessages()
     auto messagesTakenHandler = [pendingActivity = makePendingActivity(*this)](Vector<MessageWithMessagePorts>&& messages, CompletionHandler<void()>&& completionCallback) mutable {
         auto scopeExit = makeScopeExit(WTF::move(completionCallback));
 
-        LOG_WITH_STREAM(MessagePorts, stream << "MessagePort "_s << pendingActivity->object().m_identifier.logString() << " ("_s << &pendingActivity->object() << ") dispatching "_s << messages.size() << " messages"_s);
+        LOG_WITH_STREAM(MessagePorts, stream << "MessagePort "_s << pendingActivity->m_identifier.logString() << " ("_s << pendingActivity.get() << ") dispatching "_s << messages.size() << " messages"_s);
 
-        RefPtr context = pendingActivity->object().scriptExecutionContext();
+        RefPtr context = pendingActivity->scriptExecutionContext();
         if (!context || !context->globalObject())
             return;
 
@@ -389,9 +389,9 @@ void MessagePort::dispatchMessages()
             if (workerGlobalScope && workerGlobalScope->isClosing())
                 return;
 
-            if (pendingActivity->object().m_messageHandler) {
+            if (pendingActivity->m_messageHandler) {
                 ASSERT(message.transferredPorts.isEmpty());
-                pendingActivity->object().m_messageHandler(*downcast<JSDOMGlobalObject>(globalObject), message.message.releaseNonNull());
+                pendingActivity->m_messageHandler(*downcast<JSDOMGlobalObject>(globalObject), message.message.releaseNonNull());
                 continue;
             }
 
@@ -404,7 +404,7 @@ void MessagePort::dispatchMessages()
             }
 
             // Per specification, each MessagePort object has a task source called the port message queue.
-            queueTaskKeepingObjectAlive(pendingActivity->object(), TaskSource::PostedMessageQueue, [event = WTF::move(event)](auto& port) {
+            queueTaskKeepingObjectAlive(*pendingActivity, TaskSource::PostedMessageQueue, [event = WTF::move(event)](auto& port) {
                 port.dispatchEvent(event.event);
             });
         }

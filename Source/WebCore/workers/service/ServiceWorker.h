@@ -91,7 +91,7 @@ private:
 
     ServiceWorkerData m_data;
     bool m_isStopped { false };
-    RefPtr<PendingActivity<ServiceWorker>> m_pendingActivityForEventDispatch;
+    PendingActivity<ServiceWorker> m_pendingActivityForEventDispatch;
 };
 
 inline ServiceWorker* ScriptExecutionContext::serviceWorker(ServiceWorkerIdentifier identifier)

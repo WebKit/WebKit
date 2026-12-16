@@ -162,9 +162,9 @@ void OfflineAudioContext::startRendering(Ref<DeferredPromise>&& promiseMoveIn)
             return;
         }
 
-        pendingActivity->object().m_pendingRenderingPromise = WTF::move(promise);
-        pendingActivity->object().m_didStartRendering = true;
-        pendingActivity->object().setState(State::Running);
+        pendingActivity->m_pendingRenderingPromise = WTF::move(promise);
+        pendingActivity->m_didStartRendering = true;
+        pendingActivity->setState(State::Running);
     });
 }
 
@@ -224,7 +224,7 @@ void OfflineAudioContext::resumeRendering(Ref<DeferredPromise>&& promiseMoveIn)
             return;
         }
 
-        pendingActivity->object().setState(State::Running);
+        pendingActivity->setState(State::Running);
         promise->resolve();
     });
 }

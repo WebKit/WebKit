@@ -88,19 +88,19 @@ void FileSystemDirectoryReader::readEntries(ScriptExecutionContext& context, Ref
 
     m_isReading = true;
     callOnMainThread([context = Ref { context }, successCallback = WTF::move(successCallback), errorCallback = WTF::move(errorCallback), pendingActivity = makePendingActivity(*this)]() mutable {
-        pendingActivity->object().m_isReading = false;
-        protect(pendingActivity->object().m_directory->filesystem())->listDirectory(context, pendingActivity->object().m_directory, [successCallback = WTF::move(successCallback), errorCallback = WTF::move(errorCallback), pendingActivity = WTF::move(pendingActivity)](ExceptionOr<Vector<Ref<FileSystemEntry>>>&& result) mutable {
-            RefPtr document = pendingActivity->object().document();
+        pendingActivity->m_isReading = false;
+        protect(pendingActivity->m_directory->filesystem())->listDirectory(context, pendingActivity->m_directory, [successCallback = WTF::move(successCallback), errorCallback = WTF::move(errorCallback), pendingActivity = WTF::move(pendingActivity)](ExceptionOr<Vector<Ref<FileSystemEntry>>>&& result) mutable {
+            RefPtr document = pendingActivity->document();
             if (result.hasException()) {
-                pendingActivity->object().m_error = result.releaseException();
+                pendingActivity->m_error = result.releaseException();
                 if (errorCallback && document) {
                     document->queueTask(TaskSource::Networking, [errorCallback = WTF::move(errorCallback), pendingActivity = WTF::move(pendingActivity)] mutable {
-                        errorCallback->invoke(DOMException::create(*pendingActivity->object().m_error));
+                        errorCallback->invoke(DOMException::create(*pendingActivity->m_error));
                     });
                 }
                 return;
             }
-            pendingActivity->object().m_isDone = true;
+            pendingActivity->m_isDone = true;
             if (document) {
                 document->queueTask(TaskSource::Networking, [successCallback = WTF::move(successCallback), pendingActivity = WTF::move(pendingActivity), result = result.releaseReturnValue()] mutable {
                     successCallback->invoke(WTF::move(result));

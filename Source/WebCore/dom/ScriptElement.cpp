@@ -136,7 +136,7 @@ void ScriptElement::handleAsyncAttribute()
 void ScriptElement::dispatchErrorEvent()
 {
     // Keep the JS wrapper alive until the end of this method.
-    Ref wrapperProtector = makePendingActivity(*this);
+    auto wrapperProtector = makePendingActivity(*this);
 
     protect(element())->dispatchEvent(Event::create(eventNames().errorEvent, Event::CanBubble::No, Event::IsCancelable::No));
 }

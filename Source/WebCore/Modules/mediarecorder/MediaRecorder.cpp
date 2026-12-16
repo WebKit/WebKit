@@ -189,12 +189,12 @@ ExceptionOr<void> MediaRecorder::startRecording(std::optional<unsigned> timeSlic
 
     m_private = result.releaseReturnValue();
     protect(m_private)->startRecording([pendingActivity = makePendingActivity(*this)](auto&& mimeTypeOrException, unsigned audioBitsPerSecond, unsigned videoBitsPerSecond) mutable {
-        if (!pendingActivity->object().m_isActive)
+        if (!pendingActivity->m_isActive)
             return;
 
         if (mimeTypeOrException.hasException()) {
-            pendingActivity->object().stopRecordingInternal();
-            queueTaskKeepingObjectAlive(pendingActivity->object(), TaskSource::Networking, [exception = mimeTypeOrException.releaseException()](auto& recorder) mutable {
+            pendingActivity->stopRecordingInternal();
+            queueTaskKeepingObjectAlive(*pendingActivity, TaskSource::Networking, [exception = mimeTypeOrException.releaseException()](auto& recorder) mutable {
                 if (!recorder.m_isActive)
                     return;
                 recorder.dispatchError(WTF::move(exception));
@@ -202,7 +202,7 @@ ExceptionOr<void> MediaRecorder::startRecording(std::optional<unsigned> timeSlic
             return;
         }
 
-        queueTaskKeepingObjectAlive(pendingActivity->object(), TaskSource::Networking, [mimeType = mimeTypeOrException.releaseReturnValue(), audioBitsPerSecond, videoBitsPerSecond](auto& recorder) mutable {
+        queueTaskKeepingObjectAlive(*pendingActivity, TaskSource::Networking, [mimeType = mimeTypeOrException.releaseReturnValue(), audioBitsPerSecond, videoBitsPerSecond](auto& recorder) mutable {
             if (!recorder.m_isActive)
                 return;
             recorder.m_options.mimeType = WTF::move(mimeType);
@@ -307,9 +307,9 @@ ExceptionOr<void> MediaRecorder::pauseRecording()
     }
 
     protect(m_private)->pause([pendingActivity = makePendingActivity(*this)] {
-        if (!pendingActivity->object().m_isActive)
+        if (!pendingActivity->m_isActive)
             return;
-        queueTaskKeepingObjectAlive(pendingActivity->object(), TaskSource::Networking, [](auto& recorder) mutable {
+        queueTaskKeepingObjectAlive(*pendingActivity, TaskSource::Networking, [](auto& recorder) mutable {
             if (!recorder.m_isActive)
                 return;
             recorder.dispatchEvent(Event::create(eventNames().pauseEvent, Event::CanBubble::No, Event::IsCancelable::No));
@@ -334,9 +334,9 @@ ExceptionOr<void> MediaRecorder::resumeRecording()
     }
 
     protect(m_private)->resume([pendingActivity = makePendingActivity(*this)] {
-        if (!pendingActivity->object().m_isActive)
+        if (!pendingActivity->m_isActive)
             return;
-        queueTaskKeepingObjectAlive(pendingActivity->object(), TaskSource::Networking, [](auto& recorder) mutable {
+        queueTaskKeepingObjectAlive(*pendingActivity, TaskSource::Networking, [](auto& recorder) mutable {
             if (!recorder.m_isActive)
                 return;
             recorder.dispatchEvent(Event::create(eventNames().resumeEvent, Event::CanBubble::No, Event::IsCancelable::No));
@@ -360,7 +360,7 @@ void MediaRecorder::fetchData(FetchDataCallback&& callback, TakePrivateRecorder 
     };
 
     privateRecorder->fetchData([pendingActivity = makePendingActivity(*this), callback = WTF::move(fetchDataCallback)](auto&& buffer, auto& mimeType, auto timeCode) mutable {
-        callback(pendingActivity->object(), WTF::move(buffer), mimeType, timeCode);
+        callback(*pendingActivity, WTF::move(buffer), mimeType, timeCode);
     });
 }
 
@@ -392,7 +392,7 @@ void MediaRecorder::handleTrackChange()
             return;
 
         recorder.stopRecordingInternal([pendingActivity = recorder.makePendingActivity(recorder)] {
-            Ref protectedRecorder = pendingActivity->object();
+            Ref protectedRecorder = *pendingActivity;
             queueTaskKeepingObjectAlive(protectedRecorder.get(), TaskSource::Networking, [](auto& recorder) {
                 if (!recorder.m_isActive)
                     return;
@@ -431,7 +431,7 @@ void MediaRecorder::trackEnded(MediaStreamTrackPrivate&)
             return;
 
         recorder.stopRecordingInternal([pendingActivity = recorder.makePendingActivity(recorder)] {
-            queueTaskKeepingObjectAlive(pendingActivity->object(), TaskSource::Networking, [](auto& recorder) {
+            queueTaskKeepingObjectAlive(*pendingActivity, TaskSource::Networking, [](auto& recorder) {
                 if (!recorder.m_isActive)
                     return;
                 recorder.dispatchEvent(createDataAvailableEvent(protect(recorder.scriptExecutionContext()), { }, { }, 0));
