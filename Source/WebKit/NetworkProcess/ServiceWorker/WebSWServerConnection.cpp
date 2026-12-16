@@ -391,6 +391,9 @@ void WebSWServerConnection::startFetch(ServiceWorkerFetchTask& task, SWServerWor
 
 void WebSWServerConnection::postMessageToServiceWorker(ServiceWorkerIdentifier destinationIdentifier, MessageWithMessagePorts&& message, const ServiceWorkerOrClientIdentifier& sourceIdentifier, Vector<URL>&& blobURLs)
 {
+    for (auto& url : borrow(blobURLs))
+        MESSAGE_CHECK(!url.isEmpty());
+
     RefPtr server = this->server();
     if (!server)
         return;
