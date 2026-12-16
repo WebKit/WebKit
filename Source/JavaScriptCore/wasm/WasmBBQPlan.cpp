@@ -137,7 +137,8 @@ void BBQPlan::work()
         deferredFlushes.flush();
         {
             Locker locker { m_profiledCallee->tierUpCounter().m_lock };
-            m_profiledCallee->tierUpCounter().setCompilationStatus(mode(), IPIntTierUpCounter::CompilationStatus::Compiled);
+            ASSERT(m_profiledCallee->tierUpCounter().compilationStatus(mode()) == IPIntTierUpCounter::CompilationStatus::Compiling);
+            m_profiledCallee->tierUpCounter().setCompilationStatus(mode(), IPIntTierUpCounter::CompilationStatus::Idle);
         }
     }
 
@@ -181,7 +182,6 @@ void BBQPlan::fail(String&& errorMessage, CompilationError error)
     {
         Locker locker { m_profiledCallee->tierUpCounter().m_lock };
         m_profiledCallee->tierUpCounter().setCompilationStatus(mode(), IPIntTierUpCounter::CompilationStatus::Failed);
-        m_profiledCallee->tierUpCounter().setCompilationError(mode(), error);
     }
 }
 

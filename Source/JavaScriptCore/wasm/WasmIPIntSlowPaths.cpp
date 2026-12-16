@@ -190,7 +190,7 @@ static inline RefPtr<Wasm::JITCallee> jitCompileAndSetHeuristics(Wasm::IPIntCall
         switch (osrFor) {
         case OSRFor::Prologue: {
             if (!Options::useWasmIPInt() || needsSIMDReplacement) [[unlikely]] {
-                // Deliberately not the lock-free peek used for loops: needsSIMDReplacement means
+                // Deliberately not the lock-free lookup used for loops: needsSIMDReplacement means
                 // IPInt cannot interpret this function at all, so we must find the JIT callee that
                 // IPIntPlan forced to be compiled, whether it is BBQ or OMG. This path is disabled
                 // in the default configuration, so it is not worth optimizing for contention.
@@ -201,11 +201,9 @@ static inline RefPtr<Wasm::JITCallee> jitCompileAndSetHeuristics(Wasm::IPIntCall
         }
         case OSRFor::Epilogue:
         case OSRFor::Loop: {
-            // If there's a retired but not-yet-collected BBQCallee, use it. For both Loop and
-            // Epilogue OSR, it can be the case that such retired BBQCallees still need to be
-            // patched in some callers. Not using it means a new BBQ compilation can be triggered,
-            // which can overwrite the retired BBQCallee, leaving updateCallsitesToCallUs() unable
-            // to patch those callers.
+            // Reuse a retired-but-still-alive BBQCallee rather than compiling a new one:
+            // overwriting it in the CalleeGroup slot would hide its direct calls from
+            // updateCallsitesToCallUs().
             return calleeGroup.tryGetBBQCalleeForLoopOSRConcurrently(instance->vm(), functionIndex);
         }
         }
@@ -224,14 +222,19 @@ static inline RefPtr<Wasm::JITCallee> jitCompileAndSetHeuristics(Wasm::IPIntCall
     {
         Locker locker { tierUpCounter.m_lock };
         switch (tierUpCounter.compilationStatus(memoryMode)) {
-        case Wasm::IPIntTierUpCounter::CompilationStatus::NotCompiled:
+        case Wasm::IPIntTierUpCounter::CompilationStatus::Idle:
+            // Check the BBQ slot under tierUpCounter.m_lock before starting a compile:
+            // getReplacement() above ran unlocked (and is skipped for Prologue OSR), so a
+            // BBQCallee may have been installed and retired since then.
+            if (calleeGroup.hasLiveBBQCalleeConcurrently(functionIndex)) {
+                tierUpCounter.optimizeAfterWarmUp();
+                break;
+            }
             compile = true;
             tierUpCounter.setCompilationStatus(memoryMode, Wasm::IPIntTierUpCounter::CompilationStatus::Compiling);
             break;
         case Wasm::IPIntTierUpCounter::CompilationStatus::Compiling:
             tierUpCounter.optimizeAfterWarmUp();
-            break;
-        case Wasm::IPIntTierUpCounter::CompilationStatus::Compiled:
             break;
         case Wasm::IPIntTierUpCounter::CompilationStatus::Failed:
             return nullptr;

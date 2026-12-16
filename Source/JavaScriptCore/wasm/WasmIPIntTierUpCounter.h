@@ -81,10 +81,24 @@ class IPIntTierUpCounter : public BaselineExecutionCounter {
     WTF_MAKE_NONCOPYABLE(IPIntTierUpCounter);
 
 public:
+    // Per-memory-mode BBQ compilation state for this function.
+    //
+    // Tracks only whether a BBQPlan is in flight or permanently failed; whether a BBQCallee
+    // is currently alive (active or retired-but-uncollected) is queried directly from the
+    // CalleeGroup's BBQ slot under m_lock.
+    //
+    //   Idle --(no live BBQCallee in slot)--> Compiling --(error)--> Failed
+    //     ^                                       |
+    //     +-----------(callee installed)----------+
+    //
+    // While Idle with a live BBQCallee in the slot, IPInt does not start a new compile:
+    // loop OSR reuses the existing callee, and replacing a live retired BBQCallee would
+    // hide it from CalleeGroup::updateCallsitesToCallUs() before its direct calls are repatched.
+    // Once a retired BBQCallee is destroyed, the weak slot becomes empty and Idle allows a
+    // fresh compile without any state transition at retirement time.
     enum class CompilationStatus : uint8_t {
-        NotCompiled = 0,
+        Idle = 0,
         Compiling,
-        Compiled,
         Failed,
     };
 
@@ -98,9 +112,7 @@ public:
         : m_osrEntryData(WTF::move(osrEntryData))
     {
         optimizeAfterWarmUp();
-        m_compilationStatus.fill(CompilationStatus::NotCompiled);
-        m_loopCompilationStatus.fill(CompilationStatus::NotCompiled);
-        m_compilationErrors.fill(CompilationError::Default);
+        m_compilationStatus.fill(CompilationStatus::Idle);
     }
 
     // IPInt->BBQ tier-up charges the counter in proportion to the estimated opcodes executed
@@ -184,30 +196,11 @@ public:
     ALWAYS_INLINE CompilationStatus compilationStatus(MemoryMode mode) WTF_REQUIRES_LOCK(m_lock) { return m_compilationStatus[static_cast<MemoryModeType>(mode)]; }
     ALWAYS_INLINE void setCompilationStatus(MemoryMode mode, CompilationStatus status) WTF_REQUIRES_LOCK(m_lock) { m_compilationStatus[static_cast<MemoryModeType>(mode)] = status; }
 
-    ALWAYS_INLINE CompilationStatus loopCompilationStatus(MemoryMode mode) WTF_REQUIRES_LOCK(m_lock) { return m_loopCompilationStatus[static_cast<MemoryModeType>(mode)]; }
-    ALWAYS_INLINE void setLoopCompilationStatus(MemoryMode mode, CompilationStatus status) WTF_REQUIRES_LOCK(m_lock) { m_loopCompilationStatus[static_cast<MemoryModeType>(mode)] = status; }
-
-    ALWAYS_INLINE CompilationError compilationError(MemoryMode mode) WTF_REQUIRES_LOCK(m_lock) { return m_compilationErrors[static_cast<MemoryModeType>(mode)]; }
-    ALWAYS_INLINE void setCompilationError(MemoryMode mode, CompilationError error) WTF_REQUIRES_LOCK(m_lock) { m_compilationErrors[static_cast<MemoryModeType>(mode)] = error; }
-
-    void resetAndOptimizeSoon(MemoryMode mode)
-    {
-        {
-            Locker locker { m_lock };
-            m_compilationStatus[static_cast<MemoryModeType>(mode)] = CompilationStatus::NotCompiled;
-            m_loopCompilationStatus[static_cast<MemoryModeType>(mode)] = CompilationStatus::NotCompiled;
-            m_compilationErrors[static_cast<MemoryModeType>(mode)] = CompilationError::Default;
-        }
-        optimizeSoon();
-    }
-
     void setOSREntryData(HashMap<IPIntPC, OSREntryData>&& data) { m_osrEntryData = WTF::move(data); }
 
     Lock m_lock;
 private:
     std::array<CompilationStatus, numberOfMemoryModes> m_compilationStatus WTF_GUARDED_BY_LOCK(m_lock);
-    std::array<CompilationStatus, numberOfMemoryModes> m_loopCompilationStatus WTF_GUARDED_BY_LOCK(m_lock);
-    std::array<CompilationError, numberOfMemoryModes> m_compilationErrors WTF_GUARDED_BY_LOCK(m_lock);
     HashMap<IPIntPC, OSREntryData> m_osrEntryData;
 };
 

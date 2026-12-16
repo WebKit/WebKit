@@ -174,12 +174,14 @@ public:
     }
 
 #if ENABLE(WEBASSEMBLY_BBQJIT)
-    // Tier-up peeks that run on execution threads and deliberately skip m_lock, whose critical
+    // Tier-up lookups that run on execution threads and deliberately skip m_lock, whose critical
     // section they would otherwise contend with every compiler thread for. They are sound because a
     // callee is only reachable through m_optimizedCallees once its code is linked, flushed, and
     // published; m_bbqCalleeLock covers the pointer itself. Thread safety analysis cannot express
     // this, hence WTF_IGNORES_THREAD_SAFETY_ANALYSIS.
     RefPtr<BBQCallee> tryGetBBQCalleeForLoopOSRConcurrently(VM&, FunctionCodeIndex) WTF_IGNORES_THREAD_SAFETY_ANALYSIS;
+    // True if a BBQCallee is still alive in the slot, active or retired.
+    bool hasLiveBBQCalleeConcurrently(FunctionCodeIndex) WTF_IGNORES_THREAD_SAFETY_ANALYSIS;
 #endif
 #if ENABLE(WEBASSEMBLY_OMGJIT)
     RefPtr<OMGCallee> tryGetOMGCalleeConcurrently(FunctionCodeIndex) WTF_IGNORES_THREAD_SAFETY_ANALYSIS;

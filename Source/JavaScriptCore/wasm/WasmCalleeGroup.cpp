@@ -262,14 +262,29 @@ RefPtr<BBQCallee> CalleeGroup::tryGetBBQCalleeForLoopOSRConcurrently(VM& vm, Fun
     return bbqCallee;
 }
 
+bool CalleeGroup::hasLiveBBQCalleeConcurrently(FunctionCodeIndex functionIndex)
+{
+    if (m_optimizedCallees.isEmpty())
+        return false;
+
+    // Drop the temporary RefPtr outside m_bbqCalleeLock: if the GC just released the last
+    // other reference to a retired BBQCallee, ~BBQCallee() runs here and acquires other locks.
+    RefPtr<BBQCallee> bbqCallee;
+    {
+        auto& slot = m_optimizedCallees[functionIndex].m_bbqCallee;
+        Locker bbqLocker { slot.lock() };
+        bbqCallee = slot.get();
+    }
+    return !!bbqCallee;
+}
+
 void CalleeGroup::releaseBBQCallee(const AbstractLocker& locker, FunctionCodeIndex functionIndex)
 {
     ASSERT(Options::freeRetiredWasmCode());
 
-    // It's possible there are still a IPIntCallee around even when the BBQCallee
-    // is destroyed. Since this function was clearly hot enough to get to OMG we should
-    // tier it up soon.
-    m_ipintCallees->at(functionIndex)->tierUpCounter().resetAndOptimizeSoon(m_mode);
+    // IPInt frames of this function may still be running. Once the retired BBQCallee is destroyed,
+    // they can tier up again, so lower the threshold since this function already reached OMG.
+    m_ipintCallees->at(functionIndex)->tierUpCounter().optimizeSoon();
 
     // OMG may install without a same-mode BBQCallee (e.g. BoundsChecking BBQ while
     // running Signaling memory). In that case there may be nothing to release.
@@ -357,9 +372,9 @@ bool CalleeGroup::tryReserveCalleeForInstall(const AbstractLocker& locker, Funct
 #endif
 #if ENABLE(WEBASSEMBLY_BBQJIT)
     case CompilationMode::BBQMode: {
-        // The IPInt tier-up counter's compilation status already serializes BBQ plans for a function.
-        // IPInt OSR should never trigger a BBQ compile while there's a retired but still alive
-        // BBQCallee. In those cases, the retired BBQCallee is reused.
+        // IPInt serializes BBQ plans via IPIntTierUpCounter::CompilationStatus and only starts
+        // one when no BBQCallee (active or retired) is alive. Overwriting a live retired BBQCallee
+        // would hide it from updateCallsitesToCallUs(), leaving its direct calls unrepatched.
         auto* slot = optimizedCalleesTuple(locker, functionIndex);
         ASSERT(slot);
         Locker bbqLocker { slot->m_bbqCallee.lock() };
@@ -465,11 +480,10 @@ bool CalleeGroup::installOptimizedCallee(Locker<Lock>& locker, const ModuleInfor
     if (callee->compilationMode() == CompilationMode::BBQMode) {
         auto& bbqCallee = slot->m_bbqCallee;
         Locker bbqLocker { bbqCallee.lock() };
-        // A retired BBQCallee may still be here: releaseBBQCallee re-arms IPInt's tier-up counter, so
-        // a function can be compiled to BBQ again before the previous callee is destroyed. Overwriting
-        // that weak reference is fine, it does not own the callee. Overwriting a strong one would drop
-        // the last reference to code that may still be executing.
-        RELEASE_ASSERT(!bbqCallee.isStrong() || !bbqCallee.get());
+        // The slot may still hold a dead weak reference to a retired BBQCallee, which set() replaces,
+        // but never a live callee (tryReserveCalleeForInstall() verified it was gone, and BBQ plans
+        // are serialized).
+        RELEASE_ASSERT(!bbqCallee.get());
         bbqCallee.set(Ref { uncheckedDowncast<BBQCallee>(callee.get()) });
     }
 #endif
