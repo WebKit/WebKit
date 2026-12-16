@@ -26,7 +26,7 @@
 #include "config.h"
 #include "WebKitNodeSnapshot.h"
 
-#include "Node.h"
+#include <WebCore/dom/Node.h>
 
 namespace WebCore {
 
