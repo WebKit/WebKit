@@ -38,6 +38,7 @@ class RenderTreeBuilder::MultiColumn {
 public:
     NODELETE MultiColumn(RenderTreeBuilder&);
 
+    void createFragmentedFlow(RenderBlockFlow&);
     void updateAfterDescendants(RenderBlockFlow&);
     // Some renderers (column spanners) are moved out of the flow thread to live among column
     // sets. If |child| is such a renderer, resolve it to the placeholder that lives at the original
@@ -49,7 +50,6 @@ public:
     NODELETE static RenderObject* adjustBeforeChildForMultiColumnSpannerIfNeeded(RenderObject& beforeChild);
 
 private:
-    void createFragmentedFlow(RenderBlockFlow&);
     void destroyFragmentedFlow(RenderBlockFlow&);
     CheckedPtr<RenderObject> processPossibleSpannerDescendant(RenderMultiColumnFlow&, RenderObject*& subtreeRoot, RenderObject& descendant);
     void handleSpannerRemoval(RenderMultiColumnFlow&, RenderObject& spanner, RenderTreeBuilder::CanCollapseAnonymousBlock);

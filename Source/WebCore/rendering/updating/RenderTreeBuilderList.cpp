@@ -30,6 +30,8 @@
 #include "RenderImage.h"
 #include "RenderListItem.h"
 #include "RenderMenuList.h"
+#include "RenderMultiColumnFlow.h"
+#include "RenderMultiColumnSpannerPlaceholder.h"
 #include "RenderObjectDocument.h"
 #include "RenderObjectStyle.h"
 #include "RenderTable.h"
@@ -194,7 +196,13 @@ static RenderPtr<RenderText> createMarkerTextRenderer(Document& document)
 
 static CheckedRef<RenderBlock> parentForInlineMarker(RenderListItem& listItemRenderer, const RenderBoxModelObject& marker)
 {
-    if (auto* firstChild = dynamicDowncast<RenderBlock>(firstNonMarkerChild(listItemRenderer)); firstChild && !firstChild->isAnonymous())
+    CheckedPtr firstChild = firstNonMarkerChild(listItemRenderer);
+    // A multicol list item's content is in its multi-column flow, where a column spanner leaves a placeholder.
+    if (CheckedPtr multiColumnFlow = dynamicDowncast<RenderMultiColumnFlow>(firstChild))
+        firstChild = multiColumnFlow->firstChild();
+    if (CheckedPtr placeholder = dynamicDowncast<RenderMultiColumnSpannerPlaceholder>(firstChild))
+        firstChild = placeholder->spanner();
+    if (auto* firstBlock = dynamicDowncast<RenderBlock>(firstChild); firstBlock && !firstBlock->isAnonymous())
         return listItemRenderer;
     auto firstFormattedLineRoot = RenderListItem::firstFormattedLineRootFor(listItemRenderer, marker);
     if (firstFormattedLineRoot.parent)

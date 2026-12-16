@@ -81,6 +81,7 @@
 #include "RenderTreeBuilder.h"
 #include "RenderView.h"
 #include "Settings.h"
+#include "StyleChange.h"
 #include "StylePrimitiveNumericTypes+Evaluation.h"
 #include "StyleSelfAlignmentData.h"
 #include "TextAutoSizing.h"
@@ -91,10 +92,6 @@
 #include <wtf/Scope.h>
 #include <wtf/TZoneMallocInlines.h>
 #include <wtf/unicode/CharacterNames.h>
-
-#if PLATFORM(COCOA)
-#include <wtf/cocoa/RuntimeApplicationChecksCocoa.h>
-#endif
 
 namespace WebCore {
 
@@ -462,9 +459,6 @@ bool RenderBlockFlow::willCreateColumns() const
         return false;
 #endif // ENABLE(MATHML)
 
-    if (!firstChild())
-        return false;
-
     if (style().pseudoElementType())
         return false;
 
@@ -472,26 +466,7 @@ bool RenderBlockFlow::willCreateColumns() const
     if ((style().overflowY() == Overflow::PagedX || style().overflowY() == Overflow::PagedY) && !(isDocumentElementRenderer() || isBody()))
         return true;
 
-    if (!style().specifiesColumns())
-        return false;
-
-    // column-axis with opposite writing direction initiates MultiColumnFlow.
-    if (!style().hasInlineColumnAxis())
-        return true;
-
-    // Non-auto column-width always initiates MultiColumnFlow.
-    if (!style().columnWidth().isAuto())
-        return true;
-    // Non-auto column-count always initiates MultiColumnFlow (except in iBooks, see bug 314330).
-#if PLATFORM(COCOA)
-    if (!style().columnCount().isAuto() && (!WTF::CocoaApplication::isAppleBooks() || style().columnCount().tryValue().value() > 1))
-#else
-    if (!style().columnCount().isAuto())
-#endif
-        return true;
-
-    ASSERT_NOT_REACHED();
-    return false;
+    return Style::columnPropertiesCreateMultiColumnFlow(style());
 }
 
 void RenderBlockFlow::setChildrenInline(bool value)
@@ -4837,7 +4812,7 @@ void RenderBlockFlow::checkForPaginationLogicalHeightChange(RelayoutChildren& re
 
 bool RenderBlockFlow::requiresFragmentedFlow() const
 {
-    return willCreateColumns();
+    return firstChild() && willCreateColumns();
 }
 
 void RenderBlockFlow::setComputedColumnCountAndWidth(int count, LayoutUnit width)

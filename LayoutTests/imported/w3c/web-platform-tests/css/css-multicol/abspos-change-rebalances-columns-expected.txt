@@ -1,0 +1,5 @@
+
+PASS Removing the absolutely positioned box
+PASS Changing the height of the absolutely positioned box
+PASS Inserting the absolutely positioned box
+
