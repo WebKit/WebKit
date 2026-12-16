@@ -84,12 +84,11 @@ using namespace WebCore;
 
 WTF_MAKE_TZONE_ALLOCATED_IMPL(ProvisionalPageProxy);
 
-ProvisionalPageProxy::ProvisionalPageProxy(WebPageProxy& page, Ref<FrameProcess>&& frameProcess, BrowsingContextGroup& group, RefPtr<SuspendedPageProxy>&& suspendedPage, API::Navigation& navigation, bool isServerRedirect, const WebCore::ResourceRequest& request, ProcessSwapRequestedByClient processSwapRequestedByClient, bool isProcessSwappingOnNavigationResponse, API::WebsitePolicies* websitePolicies, WebsiteDataStore* replacedDataStoreForWebArchiveLoad)
+ProvisionalPageProxy::ProvisionalPageProxy(WebPageProxy& page, Ref<FrameProcess>&& frameProcess, BrowsingContextGroup& group, RefPtr<SuspendedPageProxy>&& suspendedPage, API::Navigation& navigation, bool isServerRedirect, const WebCore::ResourceRequest& request, ProcessSwapRequestedByClient processSwapRequestedByClient, bool isProcessSwappingOnNavigationResponse, API::WebsitePolicies* websitePolicies)
     : m_page(page)
     , m_webPageID(suspendedPage ? suspendedPage->webPageID() : PageIdentifier::generate())
     , m_frameProcess(WTF::move(frameProcess))
     , m_browsingContextGroup(group)
-    , m_replacedDataStoreForWebArchiveLoad(replacedDataStoreForWebArchiveLoad)
     , m_navigationID(navigation.navigationID())
     , m_isServerRedirect(isServerRedirect)
     , m_request(request)
@@ -231,8 +230,17 @@ RefPtr<WebCore::DocumentSyncData> ProvisionalPageProxy::takeDeferredTopDocumentS
 void ProvisionalPageProxy::processDidTerminate()
 {
     PROVISIONALPAGEPROXY_RELEASE_LOG_ERROR(ProcessSwapping, "processDidTerminate:");
-    if (RefPtr page = m_page.get())
-        page->provisionalProcessDidTerminate();
+    RefPtr page = m_page;
+    if (!page)
+        return;
+
+    // Clear the Page's main frame's expectedURL, which didStartProvisionalLoadForFrame() updated, as the load will neither commit nor fail.
+    if (!m_provisionalLoadURL.isEmpty() && !protect(page->preferences())->siteIsolationEnabled()) {
+        if (RefPtr pageMainFrame = page->mainFrame())
+            pageMainFrame->didFailProvisionalLoad();
+    }
+
+    page->provisionalProcessDidTerminate();
 }
 
 RefPtr<DrawingAreaProxy> ProvisionalPageProxy::takeDrawingArea()

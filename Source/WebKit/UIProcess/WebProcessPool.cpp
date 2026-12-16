@@ -1710,12 +1710,6 @@ Ref<WebPageProxy> WebProcessPool::createWebPage(PageClient& pageClient, Ref<API:
     auto page = process->createWebPage(pageClient, WTF::move(pageConfiguration));
     Ref pagePreference = page->preferences();
 
-#if ENABLE(WEB_ARCHIVE)
-    // A popup that starts out in its opener's web archive data store leaves it when its opener would.
-    if (RefPtr replacedDataStore = relatedPage && &relatedPage->websiteDataStore() == &page->websiteDataStore() ? relatedPage->replacedDataStoreForWebArchiveLoad() : nullptr)
-        page->setReplacedDataStoreForWebArchiveLoad(replacedDataStore.releaseNonNull());
-#endif
-
     if (!m_remoteWorkerPreferences) {
         m_remoteWorkerPreferences = page->preferencesStore();
         for (Ref workerProcess : remoteWorkerProcesses())

@@ -3580,6 +3580,7 @@ http/tests/webarchive [ WontFix ]
 svg/webarchive [ WontFix ]
 svg/custom/image-with-prefix-in-webarchive.svg [ WontFix ]
 inspector/page/archive.html [ WontFix ]
+ipc/decide-policy-for-navigation-action-web-archive-target-item.html [ WontFix ]
 
 # These drive the mock authenticator, which is not built for the GLib ports.
 http/wpt/webauthn/ [ Skip ]

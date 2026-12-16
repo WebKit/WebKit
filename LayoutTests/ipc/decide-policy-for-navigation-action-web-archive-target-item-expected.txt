@@ -1,0 +1,6 @@
+
+PASS First party checks apply before the navigation
+PASS The page has a current back/forward item
+PASS The navigation continues in another process
+PASS First party checks apply after the navigation
+

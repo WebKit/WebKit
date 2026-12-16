@@ -68,13 +68,16 @@ enum class BrowsingContextGroupUpdate : uint8_t { None, AddProcess, AddProcessAn
 
 class BrowsingContextGroup : public RefCountedAndCanMakeWeakPtr<BrowsingContextGroup> {
 public:
-    static Ref<BrowsingContextGroup> create(WebCore::CrossOriginMode crossOriginMode, WebsiteDataStore& websiteDataStore, WebProcessProxy::LockdownMode lockdownMode, EnhancedSecurity enhancedSecurity) { return adoptRef(*new BrowsingContextGroup(crossOriginMode, websiteDataStore, lockdownMode, enhancedSecurity)); }
+    static Ref<BrowsingContextGroup> create(WebCore::CrossOriginMode crossOriginMode, WebsiteDataStore& websiteDataStore, WebProcessProxy::LockdownMode lockdownMode, EnhancedSecurity enhancedSecurity) { return adoptRef(*new BrowsingContextGroup(crossOriginMode, websiteDataStore, lockdownMode, enhancedSecurity, nullptr)); }
+    static Ref<BrowsingContextGroup> createForWebArchive(WebsiteDataStore& websiteDataStore, WebsiteDataStore& replacedDataStore, WebProcessProxy::LockdownMode lockdownMode, EnhancedSecurity enhancedSecurity) { return adoptRef(*new BrowsingContextGroup(WebCore::CrossOriginMode::Shared, websiteDataStore, lockdownMode, enhancedSecurity, &replacedDataStore)); }
+    Ref<BrowsingContextGroup> createWithSameWebsiteDataStore(WebCore::CrossOriginMode crossOriginMode, WebProcessProxy::LockdownMode lockdownMode, EnhancedSecurity enhancedSecurity) const { return adoptRef(*new BrowsingContextGroup(crossOriginMode, m_websiteDataStore, lockdownMode, enhancedSecurity, m_replacedDataStoreForWebArchiveLoad.get())); }
     ~BrowsingContextGroup();
 
     WebCore::BrowsingContextGroupIdentifier identifier() const { return m_identifier; }
 
     WebCore::CrossOriginMode crossOriginMode() const { return m_crossOriginMode; }
     WebsiteDataStore& websiteDataStore() const LIFETIME_BOUND { return m_websiteDataStore; }
+    WebsiteDataStore* replacedDataStoreForWebArchiveLoad() const LIFETIME_BOUND { return m_replacedDataStoreForWebArchiveLoad.get(); }
     WebProcessProxy::LockdownMode lockdownMode() const { return m_lockdownMode; }
     EnhancedSecurity enhancedSecurity() const { return m_enhancedSecurity; }
     NODELETE bool canUseProcessForCrossOriginIsolation(const WebProcessProxy&) const;
@@ -126,7 +129,7 @@ private:
     void removeAgentClusterKeyingReservation(const AgentClusterKeyingReservation&);
     WebCore::AgentClusterIdentifier agentClusterIdentifier(const WebCore::SecurityOriginData&, WebCore::OriginKeyed, const std::optional<WebCore::SecurityOriginData>& crossOriginIsolationKey);
 
-    BrowsingContextGroup(WebCore::CrossOriginMode, WebsiteDataStore&, WebProcessProxy::LockdownMode, EnhancedSecurity);
+    BrowsingContextGroup(WebCore::CrossOriginMode, WebsiteDataStore&, WebProcessProxy::LockdownMode, EnhancedSecurity, WebsiteDataStore* replacedDataStoreForWebArchiveLoad);
 
     RefPtr<FrameProcess> liveSharedProcess();
     void clearSharedProcess();
@@ -134,6 +137,7 @@ private:
     WebCore::BrowsingContextGroupIdentifier m_identifier { WebCore::BrowsingContextGroupIdentifier::generate() };
     const WebCore::CrossOriginMode m_crossOriginMode;
     const Ref<WebsiteDataStore> m_websiteDataStore;
+    const RefPtr<WebsiteDataStore> m_replacedDataStoreForWebArchiveLoad;
     const WebProcessProxy::LockdownMode m_lockdownMode;
     const EnhancedSecurity m_enhancedSecurity;
 
