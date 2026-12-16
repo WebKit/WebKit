@@ -121,10 +121,11 @@ static inline WidthAndGlyphOverflow nonWhitespaceContentWidth(const auto& inline
     return { width, std::pair<LayoutUnit, LayoutUnit> { std::clamp(glyphOverflow.top, 0_lu, 31_lu), std::clamp(glyphOverflow.bottom, 0_lu, 7_lu) } };
 }
 
-InlineItemsBuilder::InlineItemsBuilder(InlineContentCache& inlineContentCache, const ElementBox& root, const SecurityOrigin& securityOrigin)
+InlineItemsBuilder::InlineItemsBuilder(InlineContentCache& inlineContentCache, const ElementBox& root, const SecurityOrigin& securityOrigin, bool shouldNotForceLineBreakAtLineSeparator)
     : m_inlineContentCache(inlineContentCache)
     , m_root(root)
     , m_securityOrigin(securityOrigin)
+    , m_shouldNotForceLineBreakAtLineSeparator(shouldNotForceLineBreakAtLineSeparator)
 {
 }
 
@@ -1180,7 +1181,7 @@ bool InlineItemsBuilder::buildInlineItemListForTextFromBreakingPositionsCache(co
         }
 
         auto character = text[startPosition];
-        if (character == lineSeparator || character == paragraphSeparator || (character == newlineCharacter && shouldPreserveNewline)) {
+        if (isForcedLineBreak(character, shouldPreserveNewline)) {
             inlineItemList.append(InlineSoftLineBreakItem::createSoftLineBreakItem(inlineTextBox, startPosition));
             continue;
         }
@@ -1217,6 +1218,20 @@ bool InlineItemsBuilder::buildInlineItemListForTextFromBreakingPositionsCache(co
     return true;
 }
 
+bool InlineItemsBuilder::isForcedLineBreak(char16_t character, bool shouldPreserveNewline) const
+{
+    switch (character) {
+    case lineSeparator:
+        return !m_shouldNotForceLineBreakAtLineSeparator;
+    case paragraphSeparator:
+        return true;
+    case newlineCharacter:
+        return shouldPreserveNewline;
+    default:
+        return false;
+    }
+}
+
 void InlineItemsBuilder::handleTextContent(const InlineTextBox& inlineTextBox, InlineItemList& inlineItemList, std::optional<size_t> partialContentOffset)
 {
     auto text = inlineTextBox.content();
@@ -1251,7 +1266,7 @@ void InlineItemsBuilder::handleTextContent(const InlineTextBox& inlineTextBox, I
         // U+2028 LINE SEPARATOR and U+2029 PARAGRAPH SEPARATOR are always forced line breaks (UAX#14 class BK, CSS Text §5.1).
         // U+000A is a forced line break only when white-space preserves newlines.
         auto character = text[currentPosition];
-        if (character != lineSeparator && character != paragraphSeparator && (character != newlineCharacter || !shouldPreserveNewline))
+        if (!isForcedLineBreak(character, shouldPreserveNewline))
             return false;
         inlineItemList.append(InlineSoftLineBreakItem::createSoftLineBreakItem(inlineTextBox, currentPosition++));
         return true;

@@ -1322,6 +1322,12 @@ TEST_F(QuirksTest, BackForwardCacheBypassSitesCarryTheirDocumentSelector)
     EXPECT_TRUE(documentSelectorsFor(vimeo, WebCore::QuirkBehaviorID::ShouldBypassBackForwardCacheForNoStoreQuirk).isEmpty());
 }
 
+TEST_F(QuirksTest, AllThingsSecuredDoesNotForceLineBreakAtLineSeparator)
+{
+    EXPECT_TRUE(resolveQuirksForTopURL("https://www.allthingssecured.com/"_s).isBehaviorEnabled(WebCore::QuirkBehaviorID::ShouldNotForceLineBreakAtLineSeparatorQuirk));
+    EXPECT_FALSE(resolveQuirksForTopURL("https://www.example.com/"_s).isBehaviorEnabled(WebCore::QuirkBehaviorID::ShouldNotForceLineBreakAtLineSeparatorQuirk));
+}
+
 #if PLATFORM(IOS_FAMILY)
 TEST_F(QuirksTest, OnlyRedditScopesScrollAnchoringToADocumentSelector)
 {

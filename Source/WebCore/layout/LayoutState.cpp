@@ -27,12 +27,14 @@
 #include "LayoutState.h"
 
 #include "Document.h"
+#include "DocumentQuirks.h"
 #include "InlineContentCache.h"
 #include "LayoutBox.h"
 #include "LayoutBoxGeometry.h"
 #include "LayoutContainingBlockChainIterator.h"
 #include "LayoutElementBox.h"
 #include "LayoutInitialContainingBlock.h"
+#include "Quirks.h"
 #include "RenderBlockFlow.h"
 #include "RenderBox.h"
 #include "RenderTreePageSettings.h"
@@ -45,6 +47,7 @@ WTF_MAKE_TZONE_ALLOCATED_IMPL(LayoutState);
 
 LayoutState::LayoutState(const Document& document, const ElementBox& rootContainer, Type type, FormattingContextLayoutFunction&& formattingContextLayoutFunction, FormattingContextLogicalWidthFunction&& formattingContextLogicalWidthFunction , FormattingContextLogicalHeightFunction&& formattingContextLogicalHeightFunction, FormattingContextLayoutForBlockInInlineFunction&& formattingContextLayoutForBlockInInlineFunction)
     : m_type(type)
+    , m_shouldNotForceLineBreakAtLineSeparator(document.quirks().shouldNotForceLineBreakAtLineSeparatorQuirk())
     , m_rootContainer(rootContainer)
     , m_securityOrigin(document.securityOrigin())
     , m_formattingContextLayoutFunction(WTF::move(formattingContextLayoutFunction))
