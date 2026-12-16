@@ -55,7 +55,7 @@ public:
     RenderDescendantIterator<T> at(T&);
 
 private:
-    RenderElement& m_root;
+    CheckedRef<RenderElement> m_root;
 };
 
 template <typename T>
@@ -67,7 +67,7 @@ public:
     RenderDescendantConstIterator<T> at(const T&) const;
 
 private:
-    const RenderElement& m_root;
+    CheckedRef<const RenderElement> m_root;
 };
 
 template <typename T>
@@ -95,7 +95,7 @@ public:
     RenderDescendantPostOrderIterator<T> at(T&);
 
 private:
-    RenderElement& m_root;
+    CheckedRef<RenderElement> m_root;
 };
 
 template <typename T>
@@ -107,7 +107,7 @@ public:
     RenderDescendantPostOrderConstIterator<T> at(const T&) const;
 
 private:
-    const RenderElement& m_root;
+    CheckedRef<const RenderElement> m_root;
 };
 
 template <typename T> RenderDescendantIteratorAdapter<T> descendantsOfType(RenderElement&);
@@ -169,7 +169,7 @@ inline RenderDescendantIteratorAdapter<T>::RenderDescendantIteratorAdapter(Rende
 template <typename T>
 inline RenderDescendantIterator<T> RenderDescendantIteratorAdapter<T>::begin()
 {
-    return RenderDescendantIterator<T>(m_root, RenderTraversal::firstWithin<T>(m_root));
+    return RenderDescendantIterator<T>(m_root, RenderTraversal::firstWithin<T>(m_root.get()));
 }
 
 template <typename T>
@@ -195,7 +195,7 @@ inline RenderDescendantConstIteratorAdapter<T>::RenderDescendantConstIteratorAda
 template <typename T>
 inline RenderDescendantConstIterator<T> RenderDescendantConstIteratorAdapter<T>::begin() const
 {
-    return RenderDescendantConstIterator<T>(m_root, RenderTraversal::firstWithin<T>(m_root));
+    return RenderDescendantConstIterator<T>(m_root, RenderTraversal::firstWithin<T>(m_root.get()));
 }
 
 template <typename T>
@@ -262,7 +262,7 @@ inline RenderDescendantPostOrderIteratorAdapter<T>::RenderDescendantPostOrderIte
 template <typename T>
 inline RenderDescendantPostOrderIterator<T> RenderDescendantPostOrderIteratorAdapter<T>::begin()
 {
-    return RenderDescendantPostOrderIterator<T>(m_root, RenderPostOrderTraversal::firstWithin<T>(m_root));
+    return RenderDescendantPostOrderIterator<T>(m_root, RenderPostOrderTraversal::firstWithin<T>(m_root.get()));
 }
 
 template <typename T>
@@ -288,7 +288,7 @@ inline RenderDescendantPostOrderConstIteratorAdapter<T>::RenderDescendantPostOrd
 template <typename T>
 inline RenderDescendantPostOrderConstIterator<T> RenderDescendantPostOrderConstIteratorAdapter<T>::begin() const
 {
-    return RenderDescendantPostOrderConstIterator<T>(m_root, RenderPostOrderTraversal::firstWithin<T>(m_root));
+    return RenderDescendantPostOrderConstIterator<T>(m_root, RenderPostOrderTraversal::firstWithin<T>(m_root.get()));
 }
 
 template <typename T>

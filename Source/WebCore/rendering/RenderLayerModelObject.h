@@ -182,6 +182,7 @@ public:
     bool hasAcceleratedCompositing() const;
 
     bool createLayerIfAllowed();
+    void removeOnlyThisLayer();
     void removeOnlyThisLayerWithRepaint();
 
     std::optional<AffineTransform> nominalTransformBeforeStyleChange(const Style::ComputedStyle& oldStyle) const;

@@ -54,7 +54,7 @@ public:
     T* first();
 
 private:
-    T* m_first;
+    CheckedPtr<T> m_first;
 };
 
 template <typename T>
@@ -66,13 +66,17 @@ public:
     const T* first() const;
 
 private:
-    const T* m_first;
+    CheckedPtr<const T> m_first;
 };
 
 template <typename T> RenderAncestorIteratorAdapter<T> ancestorsOfType(RenderObject&);
 template <typename T> RenderAncestorConstIteratorAdapter<T> ancestorsOfType(const RenderObject&);
 template <typename T> RenderAncestorIteratorAdapter<T> lineageOfType(RenderObject&);
 template <typename T> RenderAncestorConstIteratorAdapter<T> lineageOfType(const RenderObject&);
+template <typename T> T* ancestorOfType(RenderObject&);
+template <typename T> const T* ancestorOfType(const RenderObject&);
+template <typename T> T* selfOrAncestorOfType(RenderObject&);
+template <typename T> const T* selfOrAncestorOfType(const RenderObject&);
 
 // RenderAncestorIterator
 
@@ -198,6 +202,34 @@ inline RenderAncestorConstIteratorAdapter<T> lineageOfType(const RenderObject& f
     if (auto* casted = dynamicDowncast<T>(first))
         return RenderAncestorConstIteratorAdapter<T>(casted);
     return ancestorsOfType<T>(first);
+}
+
+template <typename T>
+inline T* ancestorOfType(RenderObject& descendant)
+{
+    return RenderTraversal::findAncestorOfType<T>(descendant);
+}
+
+template <typename T>
+inline const T* ancestorOfType(const RenderObject& descendant)
+{
+    return RenderTraversal::findAncestorOfType<const T>(descendant);
+}
+
+template <typename T>
+inline T* selfOrAncestorOfType(RenderObject& renderer)
+{
+    if (auto* casted = dynamicDowncast<T>(renderer))
+        return casted;
+    return ancestorOfType<T>(renderer);
+}
+
+template <typename T>
+inline const T* selfOrAncestorOfType(const RenderObject& renderer)
+{
+    if (auto* casted = dynamicDowncast<T>(renderer))
+        return casted;
+    return ancestorOfType<T>(renderer);
 }
 
 } // namespace WebCore

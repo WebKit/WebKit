@@ -258,7 +258,7 @@ bool RenderBlock::childrenPreventSelfCollapsing() const
 {
     // Whether or not we collapse is dependent on whether all our normal flow children
     // are also self-collapsing.
-    for (RenderBox* child = firstChildBox(); child; child = child->nextSiblingBox()) {
+    for (CheckedPtr child = firstChildBox(); child; child = child->nextSiblingBox()) {
         if (child->isFloatingOrOutOfFlowPositioned())
             continue;
         if (!child->isSelfCollapsingBlock())
@@ -500,7 +500,7 @@ void RenderBlock::restoreLayoutBitsAfterInterleavedLayout()
         CheckedRef container = renderBlock;
         container->restoreNeedsLayoutState(*needsLayoutState);
         // The ancestors were laid out during the interleaved layout.
-        container->scheduleLayout(protect(container->markContainingBlocksForLayout()));
+        container->scheduleLayout(container->markContainingBlocksForLayout());
     }
 }
 
@@ -722,9 +722,9 @@ void RenderBlock::simplifiedNormalFlowLayout()
 {
     ASSERT(!childrenInline());
 
-    for (auto& box : childrenOfType<RenderBox>(*this)) {
-        if (!box.isOutOfFlowPositioned())
-            box.layoutIfNeeded();
+    for (CheckedPtr box = RenderTraversal::firstChild<RenderBox>(*this); box; box = RenderTraversal::nextSibling<RenderBox>(*box)) {
+        if (!box->isOutOfFlowPositioned())
+            box->layoutIfNeeded();
     }
 }
 
@@ -1007,7 +1007,8 @@ bool RenderBlock::establishesIndependentFormattingContextIgnoringDisplayType(con
 
 bool RenderBlock::establishesIndependentFormattingContext() const
 {
-    return establishesIndependentFormattingContext(*this, style());
+    // style() returns a member of this renderer, so it lives as long as the renderer.
+    SUPPRESS_UNCHECKED_ARG return establishesIndependentFormattingContext(*this, style());
 }
 
 bool RenderBlock::establishesIndependentFormattingContext(const RenderBlock& block, const Style::ComputedStyle& style)
@@ -1036,7 +1037,8 @@ bool RenderBlock::establishesIndependentFormattingContext(const RenderBlock& blo
 
 bool RenderBlock::createsNewFormattingContext() const
 {
-    return createsNewFormattingContext(*this, style());
+    // style() returns a member of this renderer, so it lives as long as the renderer.
+    SUPPRESS_UNCHECKED_ARG return createsNewFormattingContext(*this, style());
 }
 
 bool RenderBlock::createsNewFormattingContext(const RenderBlock& block, const Style::ComputedStyle& style)
@@ -1481,7 +1483,7 @@ void RenderBlock::clearPercentHeightDescendantsFrom(RenderBox& parent)
     if (!percentHeightContainerMap)
         return;
 
-    for (RenderObject* child = parent.firstChild(); child; child = child->nextInPreOrder(&parent)) {
+    for (CheckedPtr child = parent.firstChild(); child; child = child->nextInPreOrder(&parent)) {
         if (CheckedPtr box = dynamicDowncast<RenderBox>(*child))
             removeFromTrackedRendererMaps(*box);
     }
@@ -1489,7 +1491,7 @@ void RenderBlock::clearPercentHeightDescendantsFrom(RenderBox& parent)
 
 bool RenderBlock::isContainingBlockAncestorFor(RenderObject& renderer) const
 {
-    for (const auto* ancestor = renderer.containingBlock(); ancestor; ancestor = ancestor->containingBlock()) {
+    for (CheckedPtr ancestor = renderer.containingBlock(); ancestor; ancestor = ancestor->containingBlock()) {
         if (ancestor == this)
             return true;
     }
@@ -2255,7 +2257,7 @@ LayoutUnit RenderBlock::offsetFromLogicalTopOfFirstPage() const
     return 0;
 }
 
-RenderFragmentContainer* RenderBlock::fragmentAtBlockOffset(LayoutUnit blockOffset) const
+CheckedPtr<RenderFragmentContainer> RenderBlock::fragmentAtBlockOffset(LayoutUnit blockOffset) const
 {
     if (CheckedPtr fragmentedFlow = enclosingFragmentedFlow(); fragmentedFlow && fragmentedFlow->hasValidFragmentInfo())
         return fragmentedFlow->fragmentAtBlockOffset(this, offsetFromLogicalTopOfFirstPage() + blockOffset, true);
@@ -2998,10 +3000,10 @@ LayoutUnit RenderBlock::layoutOverflowLogicalBottom(const RenderBlock& renderer)
 {
     ASSERT(is<RenderGrid>(renderer) || is<RenderFlexibleBox>(renderer));
     auto maxChildLogicalBottom = LayoutUnit { };
-    for (auto& child : childrenOfType<RenderBox>(renderer)) {
-        if (child.isOutOfFlowPositioned())
+    for (CheckedPtr child = RenderTraversal::firstChild<RenderBox>(renderer); child; child = RenderTraversal::nextSibling<RenderBox>(*child)) {
+        if (child->isOutOfFlowPositioned())
             continue;
-        auto childLogicalBottom = renderer.logicalTopForChild(child) + renderer.logicalHeightForChild(child) + renderer.marginAfterForChild(child);
+        auto childLogicalBottom = renderer.logicalTopForChild(*child) + renderer.logicalHeightForChild(*child) + renderer.marginAfterForChild(*child);
         maxChildLogicalBottom = std::max(maxChildLogicalBottom, childLogicalBottom);
     }
     return std::max(renderer.paddingBoxLogicalBottom(), maxChildLogicalBottom + renderer.paddingAfter());

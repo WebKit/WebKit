@@ -63,15 +63,15 @@ public:
             // Only ever walk up to the anonymous RenderSVGViewportContainer (the first and only child of RenderSVGRoot).
             // Proceeding up to RenderSVGRoot would include border/padding/margin information which shouldn't be included for getCTM() (unlike getScreenCTM()).
             if (!stopAtRenderer) {
-                if (auto* svgRoot = ancestorsOfType<RenderSVGRoot>(*renderer).first())
+                if (auto* svgRoot = ancestorOfType<RenderSVGRoot>(*renderer))
                     ancestorContainer = svgRoot->viewportContainer();
             } else if (stopAtRendererTransform == StopAtRendererTransform::Include) {
-                if (const auto* enclosingLayerRenderer = ancestorsOfType<RenderLayerModelObject>(*stopAtRenderer).first())
+                if (const auto* enclosingLayerRenderer = ancestorOfType<RenderLayerModelObject>(*stopAtRenderer))
                     ancestorContainer = enclosingLayerRenderer;
             } else
                 ancestorContainer = stopAtRenderer;
         } else if (trackingMode == TransformState::TrackSVGScreenCTMMatrix && stopAtRenderer)
-            ancestorContainer = ancestorsOfType<RenderLayerModelObject>(*stopAtRenderer).first();
+            ancestorContainer = ancestorOfType<RenderLayerModelObject>(*stopAtRenderer);
 
         TransformState transformState(TransformState::ApplyTransformDirection, FloatPoint { });
         transformState.setTransformMatrixTracking(trackingMode);
@@ -85,7 +85,7 @@ public:
                 // Continue to accumulate container offsets, excluding transforms, from the container of the current element ('ancestorContainer') up to RenderSVGRoot.
                 // The resulting TransformState is aligned with the 'nominalSVGLayoutLocation()' within the local coordinate system of the 'm_renderer'. (0, 0) in local
                 // coordinates is mapped to the top-left of the 'objectBoundingBoxWithoutTransforms()' of the SVG renderer.
-                if (CheckedPtr svgRoot = lineageOfType<RenderSVGRoot>(*ancestorContainer).first())
+                if (CheckedPtr svgRoot = selfOrAncestorOfType<RenderSVGRoot>(*ancestorContainer))
                     ancestorContainer->mapLocalToContainer(protect(svgRoot->viewportContainer()), transformState, { MapCoordinatesMode::ApplyContainerFlip });
             }
         }
@@ -107,7 +107,7 @@ public:
 
     AffineTransform computeTransformToSVGRoot() const
     {
-        CheckedPtr svgRoot = ancestorsOfType<RenderSVGRoot>(m_renderer.get()).first();
+        CheckedPtr svgRoot = ancestorOfType<RenderSVGRoot>(m_renderer.get());
         if (!svgRoot)
             return { };
 

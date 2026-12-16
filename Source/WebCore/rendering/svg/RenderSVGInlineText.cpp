@@ -216,7 +216,7 @@ void RenderSVGInlineText::updateScaledFont()
 static float computeScalingFactorForRenderer(const RenderObject& renderer)
 {
     if (renderer.pageSettings().layerBasedSVGEngineEnabled) {
-        if (CheckedPtr layerRenderer = lineageOfType<RenderLayerModelObject>(renderer).first())
+        if (CheckedPtr layerRenderer = selfOrAncestorOfType<RenderLayerModelObject>(renderer))
             return SVGTransformComputation(*layerRenderer).calculateScreenFontSizeScalingFactor();
     }
     return SVGRenderingContext::calculateScreenFontSizeScalingFactor(renderer);
@@ -226,7 +226,7 @@ float RenderSVGInlineText::computeNonScalingStrokeScaleForRenderer(const RenderO
 {
     auto transform = [&] -> AffineTransform {
         if (renderer.pageSettings().layerBasedSVGEngineEnabled) {
-            if (CheckedPtr layerRenderer = lineageOfType<RenderLayerModelObject>(renderer).first())
+            if (CheckedPtr layerRenderer = selfOrAncestorOfType<RenderLayerModelObject>(renderer))
                 return SVGTransformComputation(*layerRenderer).computeTransformToSVGRoot();
             return { };
         }

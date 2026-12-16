@@ -226,7 +226,7 @@ public:
     void removeChild(RenderLayer&);
 
     void insertOnlyThisLayer();
-    void removeOnlyThisLayer();
+    [[nodiscard]] bool removeOnlyThisLayer();
 
     bool isNormalFlowOnly() const { return m_isNormalFlowOnly; }
 
@@ -670,14 +670,14 @@ public:
 
     // Gets the nearest enclosing positioned ancestor layer (also includes
     // the <html> layer and the root layer).
-    RenderLayer* enclosingAncestorForPosition(Style::PositionType) const;
+    CheckedPtr<RenderLayer> enclosingAncestorForPosition(Style::PositionType) const;
     
     RenderLayer* enclosingLayerInContainingBlockOrder() const;
     WEBCORE_EXPORT RenderLayer* enclosingContainingBlockLayer(CrossFrameBoundaries) const;
     NODELETE RenderLayer* enclosingFrameRenderLayer() const;
 
     // The layer relative to which clipping rects for this layer are computed.
-    RenderLayer* clippingRootForPainting() const;
+    CheckedPtr<RenderLayer> clippingRootForPainting() const;
 
     NODELETE RenderLayer* enclosingOverflowClipLayer(IncludeSelfOrNot) const;
 
@@ -685,7 +685,7 @@ public:
     NODELETE RenderLayer* enclosingCompositingLayer(IncludeSelfOrNot = IncludeSelf) const;
     struct EnclosingCompositingLayerStatus {
         bool fullRepaintAlreadyScheduled { false };
-        RenderLayer* layer { nullptr };
+        CheckedPtr<RenderLayer> layer;
     };
     EnclosingCompositingLayerStatus enclosingCompositingLayerForRepaint(IncludeSelfOrNot = IncludeSelf) const;
     // Same layer as enclosingCompositingLayerForRepaint().layer, without computing fullRepaintAlreadyScheduled.
@@ -762,7 +762,7 @@ public:
             if (inClipRectsType == RootRelativeClipRects)
                 options.add(ClipRectsOption::IncludeOverlayScrollbarSize);
         }
-        const RenderLayer* rootLayer;
+        CheckedPtr<const RenderLayer> rootLayer;
         ClipRectsType clipRectsType;
         OptionSet<ClipRectsOption> options;
 
@@ -1036,8 +1036,8 @@ public:
             , requireSecurityOriginAccessForWidgets(inRequireSecurityOriginAccessForWidgets)
         { }
 
-        RenderLayer* rootLayer { nullptr };
-        RenderObject* subtreePaintRoot { nullptr }; // Only paint descendants of this object.
+        CheckedPtr<RenderLayer> rootLayer;
+        CheckedPtr<RenderObject> subtreePaintRoot; // Only paint descendants of this object.
         LayoutRect paintDirtyRect; // Relative to rootLayer;
         LayoutSize subpixelOffset;
         OverlapTestRequestMap* overlapTestRequests { nullptr }; // May be null.
@@ -1067,7 +1067,7 @@ private:
     void paintNegativeZOrderChildrenForSVG(GraphicsContext&, const LayerPaintingInfo&, OptionSet<PaintLayerFlag>);
     void paintForegroundChildrenForSVG(GraphicsContext&, const LayerPaintingInfo&, const LayerPaintingInfo& localPaintingInfo, OptionSet<PaintLayerFlag>, const LayerFragments&, OptionSet<PaintBehavior>, RenderObject* subtreePaintRoot, std::optional<WTF::Range<unsigned>> svgPaintOrderItemRange, LayoutSize svgFilterChildLayerCorrection);
     struct HitLayer {
-        RenderLayer* layer { nullptr };
+        CheckedPtr<RenderLayer> layer;
         double zOffset = 0;
     };
     HitLayer hitTestChildrenForSVG(RenderLayer* rootLayer, const HitTestRequest&, HitTestResult&, const LayoutRect& hitTestRect, const HitTestLocation&, const HitTestingTransformState*, double* zOffsetForDescendants);
@@ -1322,7 +1322,7 @@ private:
     void collectAXCustomColorBackdropsForFragments(PaintPhase, const LayerFragments&, GraphicsContext&, const LayerPaintingInfo&, OptionSet<PaintBehavior>);
 #endif
 
-    RenderLayer* transparentPaintingAncestor(const LayerPaintingInfo&);
+    CheckedPtr<RenderLayer> transparentPaintingAncestor(const LayerPaintingInfo&);
     void beginTransparencyLayers(GraphicsContext&, const LayerPaintingInfo&, const LayoutRect& dirtyRect);
     NODELETE bool blendModeAppliesToSVGRootContentsOnly() const;
 

@@ -306,7 +306,7 @@ void RenderView::mapLocalToContainer(const RenderLayerModelObject* ancestorConta
     }
 }
 
-const RenderElement* RenderView::pushMappingToContainer(const RenderLayerModelObject* ancestorToStopAt, RenderGeometryMap& geometryMap) const
+CheckedPtr<const RenderElement> RenderView::pushMappingToContainer(const RenderLayerModelObject* ancestorToStopAt, RenderGeometryMap& geometryMap) const
 {
     // If a container was specified, and was not nullptr or the RenderView,
     // then we should have found it by now.
@@ -351,30 +351,29 @@ void RenderView::computeColumnCountAndWidth()
     setComputedColumnCountAndWidth(1, columnWidth);
 }
 
-RenderElement* RenderView::rendererForRootBackground() const
+CheckedPtr<RenderElement> RenderView::rendererForRootBackground() const
 {
-    auto* firstChild = this->firstChild();
-    if (!firstChild)
+    CheckedPtr documentRenderer = downcast<RenderElement>(this->firstChild());
+    if (!documentRenderer)
         return nullptr;
 
-    auto& documentRenderer = downcast<RenderElement>(*firstChild);
-    if (documentRenderer.hasBackground())
-        return &documentRenderer;
+    if (documentRenderer->hasBackground())
+        return documentRenderer;
 
     // We propagate the background only for HTML content.
-    if (!is<HTMLHtmlElement>(documentRenderer.element()))
-        return &documentRenderer;
+    if (!is<HTMLHtmlElement>(documentRenderer->element()))
+        return documentRenderer;
 
-    if (documentRenderer.shouldApplyAnyContainment())
+    if (documentRenderer->shouldApplyAnyContainment())
         return nullptr;
 
     if (RefPtr body = document().body()) {
-        if (auto* renderer = body->renderer()) {
+        if (CheckedPtr renderer = body->renderer()) {
             if (!renderer->shouldApplyAnyContainment())
                 return renderer;
         }
     }
-    return &documentRenderer;
+    return documentRenderer;
 }
 
 bool RenderView::shouldRepaint(const LayoutRect& rect) const

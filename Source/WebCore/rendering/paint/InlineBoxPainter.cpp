@@ -70,7 +70,7 @@ InlineBoxPainter::~InlineBoxPainter() = default;
 void InlineBoxPainter::paint()
 {
     if (m_paintInfo.phase == PaintPhase::Outline || m_paintInfo.phase == PaintPhase::SelfOutline) {
-        if (renderer().usedStyle().visibility() != UsedVisibility::Visible || !renderer().hasOutline() || m_isRootInlineBox)
+        if (renderer().usedStyle().visibility() != UsedVisibility::Visible || !m_renderer->hasOutline() || m_isRootInlineBox)
             return;
 
         ASSERT(renderer().isInlineBox());
@@ -100,7 +100,7 @@ void InlineBoxPainter::paint()
 #endif
 
     if (m_paintInfo.phase == PaintPhase::Accessibility) {
-        if (m_renderer.isInlineBox()) {
+        if (m_renderer->isInlineBox()) {
             CheckedRef renderer = m_renderer;
             auto linesBoundingBox = enclosingIntRect(renderer->visualOverflowRect());
             linesBoundingBox.moveBy(roundedIntPoint(m_paintOffset));

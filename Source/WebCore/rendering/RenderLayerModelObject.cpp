@@ -132,7 +132,14 @@ void RenderLayerModelObject::removeOnlyThisLayerWithRepaint()
     // Repaint the about-to-be-destroyed self-painting layer when a repaint is pending.
     if (m_layer->isSelfPaintingLayer() && m_layer->repaintStatus() == RepaintStatus::NeedsFullRepaint && m_layer->cachedClippedOverflowRect())
         repaintUsingContainer(containerForRepaint().renderer.get(), *m_layer->cachedClippedOverflowRect());
-    m_layer->removeOnlyThisLayer();
+    removeOnlyThisLayer();
+}
+
+void RenderLayerModelObject::removeOnlyThisLayer()
+{
+    ASSERT(m_layer);
+    if (protect(*m_layer)->removeOnlyThisLayer())
+        destroyLayer();
 }
 
 bool RenderLayerModelObject::hasSelfPaintingLayer() const

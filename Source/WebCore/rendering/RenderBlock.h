@@ -239,7 +239,7 @@ public:
     virtual bool canPerformSimplifiedLayout() const;
 
     LayoutUnit offsetFromLogicalTopOfFirstPage() const override;
-    RenderFragmentContainer* fragmentAtBlockOffset(LayoutUnit) const;
+    CheckedPtr<RenderFragmentContainer> fragmentAtBlockOffset(LayoutUnit) const;
 
     void clearLayoutOverflow();
 

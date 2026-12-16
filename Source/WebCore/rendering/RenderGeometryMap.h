@@ -61,7 +61,8 @@ struct RenderGeometryMapStep {
         , m_hasTransform(hasTransform)
     {
     }
-    const RenderObject* m_renderer;
+    // Steps only live during a geometry map traversal, which cannot destroy renderers.
+    SUPPRESS_UNCHECKED_MEMBER const RenderObject* m_renderer;
     LayoutSize m_offset;
     std::unique_ptr<TransformationMatrix> m_transform; // Includes offset if non-null.
     bool m_accumulatingTransform;

@@ -46,7 +46,7 @@ bool RenderLayerBacking::updateSVGSegmentLayers()
         // RenderSVGForeignObject is an SVG layer but paints its HTML subtree with HTML-style z-order and
         // keeps the foreground-layer path, so it must not also build segments (the two are mutually
         // exclusive, see the assert in updatePaintingPhases).
-        if (!m_owningLayer.isSVGLayer() || m_owningLayer.renderer().isRenderSVGForeignObject())
+        if (!m_owningLayer->isSVGLayer() || m_owningLayer->renderer().isRenderSVGForeignObject())
             return segments;
 
         auto isCompositedChild = [](const SVGPaintOrderLayerItem& item) {
@@ -62,7 +62,7 @@ bool RenderLayerBacking::updateSVGSegmentLayers()
             return layer && layer->paintsInlineInSVGContainer();
         };
 
-        auto& items = protect(m_owningLayer)->childrenInDOMOrderForSVG();
+        auto& items = protect(*m_owningLayer)->childrenInDOMOrderForSVG();
         unsigned segBegin = 0;
         CheckedPtr<RenderLayer> precedingCompositedChild;
         for (unsigned i = 0; i < items.size(); ++i) {
@@ -116,7 +116,7 @@ bool RenderLayerBacking::updateSVGSegmentLayers()
         if (nextReusable < reusableLayers.size())
             layer = WTF::move(reusableLayers[nextReusable++]);
         else {
-            layer = createGraphicsLayer(makeString(protect(m_owningLayer)->name(), " (svg segment "_s, i, ')'));
+            layer = createGraphicsLayer(makeString(protect(*m_owningLayer)->name(), " (svg segment "_s, i, ')'));
             layer->setDrawsContent(true);
             layerChanged = true;
         }
@@ -139,7 +139,7 @@ bool RenderLayerBacking::updateSVGSegmentLayers()
     // updateConfiguration returns true). setNeedsCompositingPaintOrderChildrenUpdate would set a
     // requirements-pass flag that this update has already passed.
     if (segmentsChanged && !layerChanged)
-        m_owningLayer.setNeedsCompositingLayerConnection();
+        m_owningLayer->setNeedsCompositingLayerConnection();
 
     return layerChanged;
 }
@@ -188,10 +188,10 @@ FloatRect RenderLayerBacking::computeSVGSegmentBounds(const SVGPaintOrderSegment
     // top-left when the content does not start at the container origin. Shift non-layer children by that
     // delta so every segment shares one space and the crop lines up.
     FloatRect bounds;
-    CheckedPtr owningLayerRenderer = &m_owningLayer.renderer();
+    CheckedPtr owningLayerRenderer = &m_owningLayer->renderer();
     auto rendererToCompositedBoundsSpace = owningLayerRenderer->repaintRectInLocalCoordinates(RepaintRectCalculation::Fast).location() - FloatPoint(compositedBounds().location());
 
-    CheckedPtr owningLayer = &m_owningLayer;
+    CheckedPtr owningLayer = m_owningLayer.get();
     auto& items = owningLayer->childrenInDOMOrderForSVG();
     for (unsigned i = segment.childIndexRange.begin(); i < segment.childIndexRange.end() && i < items.size(); ++i) {
         CheckedPtr renderer = items[i].renderer.get();
@@ -235,7 +235,7 @@ void RenderLayerBacking::updateSVGSegmentLayerGeometry(FloatSize foregroundLikeS
     // misplaces because the layer's anchor point does not seem to be honoured under the transform.
     // That appears to be the underlying cause and needs a follow-up investigation, so for now the
     // origin is kept foreground-aligned to composite identically.
-    bool canCrop = !m_scrolledContentsLayer && !hasClippingLayer() && !m_owningLayer.isTransformed();
+    bool canCrop = !m_scrolledContentsLayer && !hasClippingLayer() && !m_owningLayer->isTransformed();
     FloatPoint contentOrigin = FloatRect(compositedBounds()).location();
 
     for (auto& segment : m_svgPaintOrderSegments) {
@@ -277,7 +277,7 @@ bool RenderLayerBacking::svgSegmentHasInlineContent(const SVGPaintOrderSegment& 
 {
     // An overlay paints only the children in its segment that paint inline, so it has nothing to draw
     // when its segment holds only composited children that paint through their own GraphicsLayer.
-    auto& items = protect(m_owningLayer)->childrenInDOMOrderForSVG();
+    auto& items = protect(*m_owningLayer)->childrenInDOMOrderForSVG();
     for (unsigned i = segment.childIndexRange.begin(); i < segment.childIndexRange.end() && i < items.size(); ++i) {
         CheckedPtr layer = items[i].layer.get();
         if (layer ? layer->paintsInlineInSVGContainer() : !!items[i].renderer)
