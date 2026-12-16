@@ -31,6 +31,7 @@
 #import <WebCore/AXID.h>
 #import <WebCore/CocoaAccessibilityConstants.h>
 #import <WebCore/FontPlatformData.h>
+#import <wtf/Lock.h>
 #import <wtf/Markable.h>
 #import <wtf/Platform.h>
 #import <wtf/RefPtr.h>
@@ -41,6 +42,8 @@ struct AXImageDataParameters;
 struct AccessibilitySearchCriteria;
 class AccessibilityObject;
 class AXIsolatedObject;
+class AXTextMarker;
+class AXTextMarkerRange;
 class Document;
 class IntRect;
 class FloatPoint;
@@ -79,6 +82,11 @@ RetainPtr<NSAttributedString> attributedStringCreate(Node&, StringView, const Si
     // or invalid IDs)? https://bugs.webkit.org/show_bug.cgi?id=293262
     std::atomic<bool> m_isolatedObjectInitialized;
 #endif
+
+    Lock m_preformattedParagraphsLock;
+    RetainPtr<NSArray> m_preformattedParagraphElements WTF_GUARDED_BY_LOCK(m_preformattedParagraphsLock);
+    Vector<String> m_preformattedParagraphTexts WTF_GUARDED_BY_LOCK(m_preformattedParagraphsLock);
+    std::atomic<bool> m_hasPreformattedParagraphElements;
 }
 
 - (id)initWithAccessibilityObject:(WebCore::AccessibilityObject&)axObject;
@@ -105,6 +113,11 @@ RetainPtr<NSAttributedString> attributedStringCreate(Node&, StringView, const Si
 - (WebCore::AXCoreObject*)axBackingObject;
 
 - (NSArray<NSDictionary *> *)lineRectsAndText;
+
+// Preformatted text with several paragraphs is exposed as one element per paragraph.
+- (NSArray *)preformattedParagraphElements;
+- (id)preformattedParagraphElementForTextMarker:(const WebCore::AXTextMarker&)marker;
+- (id)preformattedParagraphElementAtPoint:(CGPoint)point pointIsInScreenSpace:(BOOL)pointIsInScreenSpace;
 
 // These are pre-fixed with base so that AppKit does not end up calling into these directly (bypassing safety checks).
 - (NSString *)baseAccessibilityHelpText;
@@ -142,6 +155,14 @@ extern std::optional<WebCore::SimpleRange> makeDOMRange(WebCore::Document*, NSRa
 - (id)_accessibilityWebDocumentView;
 #endif
 
+@end
+
+// One paragraph of preformatted text, exposed in place of its static text.
+@interface WebAccessibilityPreformattedParagraph : NSObject
+- (WebAccessibilityObjectWrapperBase *)paragraphContainer;
+- (WebCore::AXTextMarkerRange)textMarkerRange;
+- (NSString *)text;
+- (CGRect)screenFrame;
 @end
 
 namespace WebCore {

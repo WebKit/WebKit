@@ -42,11 +42,17 @@ class Element;
 class Node;
 class RenderImage;
 class RenderObject;
+class RenderText;
 class StyleProperties;
 
 namespace Style {
 class ComputedStyle;
 }
+
+// The [start, end) offsets of the paragraphs of preformatted text, separated by blank lines.
+// Empty unless the text has at least two paragraphs.
+Vector<std::pair<unsigned, unsigned>> preformattedParagraphOffsets(StringView);
+Vector<std::pair<unsigned, unsigned>> preformattedParagraphOffsets(const RenderText&);
 
 bool hasRole(Element&, StringView role);
 bool hasAnyRole(Element&, std::initializer_list<StringView> roles);

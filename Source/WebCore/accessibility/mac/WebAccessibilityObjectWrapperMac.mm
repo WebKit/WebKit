@@ -1212,6 +1212,11 @@ static NSArray *transformSpecialChildrenCases(AXCoreObject& backingObject, const
 
 static NSArray *children(AXCoreObject& backingObject)
 {
+    if (backingObject.isStaticText()) {
+        if (RetainPtr paragraphElements = [protect(backingObject.wrapper()) preformattedParagraphElements])
+            return paragraphElements.autorelease();
+    }
+
     const auto& unignoredChildren = backingObject.crossFrameUnignoredChildren();
     RetainPtr<NSArray> specialChildren = transformSpecialChildrenCases(backingObject, unignoredChildren);
     if ([specialChildren count])
@@ -2830,6 +2835,11 @@ id attributeValueForTesting(const RefPtr<AXCoreObject>& backingObject, NSString 
                 hit = *widgetHitResult.value;
         }
 
+        if (!hit && axObject->isStaticText()) {
+            if (id paragraphElement = [protect(axObject->wrapper()) preformattedParagraphElementAtPoint:point pointIsInScreenSpace:pointIsInScreenSpace])
+                return paragraphElement;
+        }
+
         if (!hit)
             hit = axObject->wrapper();
     } else
@@ -3694,7 +3704,7 @@ struct ParameterizedAttributeHandlerEntry {
 
 // Handler functions for parameterized attributes.
 
-static id handleUIElementsForSearchPredicateAttribute(WebAccessibilityObjectWrapper*, AXCoreObject& backingObject, const ParameterizedAttributeContext& context)
+static id searchForUIElements(AXCoreObject& backingObject, const ParameterizedAttributeContext& context)
 {
     auto criteria = accessibilitySearchCriteriaForSearchPredicate(backingObject, context.dictionary);
 
@@ -3737,6 +3747,67 @@ static id handleUIElementsForSearchPredicateAttribute(WebAccessibilityObjectWrap
     return results.autorelease();
 }
 
+// Preformatted text with several paragraphs is navigated one paragraph at a time.
+static NSArray *expandingPreformattedParagraphs(NSArray *results, bool searchesForward, NSUInteger resultsLimit)
+{
+    RetainPtr expanded = adoptNS([[NSMutableArray alloc] initWithCapacity:[results count]]);
+    for (id result in results) {
+        RetainPtr wrapper = dynamic_objc_cast<WebAccessibilityObjectWrapper>(result);
+        RefPtr object = wrapper ? wrapper.get().axBackingObject : nullptr;
+        RetainPtr paragraphElements = object && object->isStaticText() ? [wrapper preformattedParagraphElements] : nil;
+        if (!paragraphElements) {
+            [expanded addObject:result];
+            continue;
+        }
+        for (id paragraphElement in searchesForward ? [paragraphElements objectEnumerator] : [paragraphElements reverseObjectEnumerator])
+            [expanded addObject:paragraphElement];
+    }
+    if ([expanded count] > resultsLimit)
+        return [expanded subarrayWithRange:NSMakeRange(0, resultsLimit)];
+    return expanded.autorelease();
+}
+
+static id handleUIElementsForSearchPredicateAttribute(WebAccessibilityObjectWrapper*, AXCoreObject& backingObject, const ParameterizedAttributeContext& context)
+{
+    RetainPtr<NSDictionary> dictionary = context.dictionary;
+    if ([[dictionary objectForKey:NSAccessibilitySearchTextKey] length])
+        return searchForUIElements(backingObject, context);
+
+    bool searchesForward = ![[dictionary objectForKey:NSAccessibilitySearchDirectionKey] isEqual:NSAccessibilitySearchDirectionPrevious];
+    RetainPtr<NSNumber> limit = dynamic_objc_cast<NSNumber>([dictionary objectForKey:NSAccessibilitySearchResultsLimitKey]);
+    NSUInteger resultsLimit = limit ? [limit unsignedIntegerValue] : NSUIntegerMax;
+
+    RetainPtr startParagraph = dynamic_objc_cast<WebAccessibilityPreformattedParagraph>([dictionary objectForKey:NSAccessibilitySearchCurrentElementKey]);
+    if (!startParagraph)
+        return expandingPreformattedParagraphs(searchForUIElements(backingObject, context), searchesForward, resultsLimit);
+
+    // Continue with the other paragraphs of the same text, then search on from that text.
+    RetainPtr container = [startParagraph paragraphContainer];
+    RetainPtr<NSArray> siblings = [container preformattedParagraphElements];
+    NSUInteger index = [siblings indexOfObject:startParagraph.get()];
+    RetainPtr results = adoptNS([[NSMutableArray alloc] init]);
+    if (index != NSNotFound) {
+        if (searchesForward) {
+            for (NSUInteger i = index + 1; i < [siblings count] && [results count] < resultsLimit; ++i)
+                [results addObject:[siblings objectAtIndex:i]];
+        } else {
+            for (NSUInteger i = index; i > 0 && [results count] < resultsLimit; --i)
+                [results addObject:[siblings objectAtIndex:i - 1]];
+        }
+    }
+    if ([results count] >= resultsLimit || !container)
+        return results.autorelease();
+
+    RetainPtr updatedDictionary = adoptNS([dictionary mutableCopy]);
+    [updatedDictionary setObject:container.get() forKey:NSAccessibilitySearchCurrentElementKey];
+    if (limit)
+        [updatedDictionary setObject:@(resultsLimit - [results count]) forKey:NSAccessibilitySearchResultsLimitKey];
+    ParameterizedAttributeContext updatedContext = context;
+    updatedContext.dictionary = WTF::move(updatedDictionary);
+    [results addObjectsFromArray:expandingPreformattedParagraphs(searchForUIElements(backingObject, updatedContext), searchesForward, resultsLimit - [results count])];
+    return results.autorelease();
+}
+
 static id handleUIElementForTextMarkerAttribute(WebAccessibilityObjectWrapper*, AXCoreObject&, const ParameterizedAttributeContext& context)
 {
     AXTextMarker marker { context.textMarker };
@@ -3749,6 +3820,11 @@ static id handleUIElementForTextMarkerAttribute(WebAccessibilityObjectWrapper*, 
     RetainPtr wrapper = object->wrapper();
     if (!wrapper)
         return nil;
+
+    if (object->isStaticText()) {
+        if (id paragraphElement = [wrapper preformattedParagraphElementForTextMarker:marker])
+            return paragraphElement;
+    }
 
     if (object->isAttachment()) {
         if (RetainPtr<id> attachmentView = [wrapper attachmentView])
@@ -4489,6 +4565,14 @@ ALLOW_DEPRECATED_IMPLEMENTATIONS_BEGIN
     if (!attribute || !parameter)
         return nil;
 
+    if (RetainPtr paragraphElement = dynamic_objc_cast<WebAccessibilityPreformattedParagraph>(parameter)) {
+        if ([attribute isEqualToString:NSAccessibilityTextMarkerRangeForUIElementAttribute])
+            return [paragraphElement textMarkerRange].platformData().bridgingAutorelease();
+        parameter = [paragraphElement paragraphContainer];
+        if (!parameter)
+            return nil;
+    }
+
     ParameterizedAttributeContext context;
 
     // common parameter type check/casting. Nil checks in handlers catch wrong type case.
@@ -4574,6 +4658,9 @@ ALLOW_DEPRECATED_IMPLEMENTATIONS_END
     if (backingObject->isTree())
         return [super accessibilityIndexOfChild:targetChild];
 
+    if ([targetChild isKindOfClass:[WebAccessibilityPreformattedParagraph class]])
+        return [[self preformattedParagraphElements] indexOfObject:targetChild];
+
     AXCoreObject::AccessibilityChildrenVector computedChildren;
     const AXCoreObject::AccessibilityChildrenVector* childrenPointer = nullptr;
     std::optional hasCrossFrameChild = backingObject->cachedHasCrossFrameChild();
@@ -4628,6 +4715,11 @@ ALLOW_DEPRECATED_DECLARATIONS_BEGIN
         if (backingObject->isTree() || backingObject->isTreeItem() || backingObject->isRemoteFrame())
             return [protect(children(*backingObject)) count];
 
+        if (backingObject->isStaticText()) {
+            if (NSUInteger paragraphCount = [[self preformattedParagraphElements] count])
+                return paragraphCount;
+        }
+
         // FIXME: this is duplicating the logic in children(AXCoreObject&) so it should be reworked.
         size_t childrenSize = backingObject->crossFrameUnignoredChildrenCount();
         if (!childrenSize) {
@@ -4673,6 +4765,14 @@ ALLOW_DEPRECATED_DECLARATIONS_END
         // Tree objects return their rows as their children & tree items return their contents sans rows.
         // We can use the original method in this case.
         return [super accessibilityArrayAttributeValues:NSAccessibilityChildrenAttribute index:index maxCount:maxCount];
+    }
+
+    if (backingObject->isStaticText()) {
+        if (RetainPtr paragraphElements = [self preformattedParagraphElements]) {
+            if (index >= [paragraphElements count])
+                return nil;
+            return [paragraphElements subarrayWithRange:NSMakeRange(index, std::min<NSUInteger>(maxCount, [paragraphElements count] - index))];
+        }
     }
 
     auto childrenInRange = backingObject->crossFrameUnignoredChildrenInRange(index, maxCount);

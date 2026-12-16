@@ -1,0 +1,62 @@
+This test ensures that on macOS preformatted text is exposed as one element per paragraph, split at blank lines, with consistent text markers.
+
+VO-Right order:
+    AXRole: AXStaticText AXValue: Future directions for Autoconf
+    AXRole: AXGroup
+    AXRole: AXStaticText AXValue: Now we've all had a while to recover from the long-awaited Autoconf\n2.70 release.
+    AXRole: AXStaticText AXValue: As a starting point, I wrote up an analysis [
+    AXRole: AXLink
+    AXRole: AXStaticText AXValue: https://example.org/sampler.html
+    AXRole: AXStaticText AXValue: ].\nYou can also read it on my blog.
+    AXRole: AXStaticText AXValue: zw\n----
+    AXRole: AXStaticText AXValue: Autoconf not having made a release in eight years is a symptom of a\ndeeper problem.
+    AXRole: AXGroup
+    Backwards from the last paragraph: zw\n---- | ].\nYou can  | AXLink | As a startin | Now we've al
+
+Text markers:
+    Now we've all had a : text matches true, element for start true, element for end true, index round trip true
+    As a starting point,: text matches true, element for start true, element for end true, index round trip true
+    ].\nYou can also rea: text matches true, element for start true, element for end true, index round trip true
+    zw\n----: text matches true, element for start true, element for end true, index round trip true
+    Autoconf not having : text matches true, element for start true, element for end true, index round trip true
+    Range across a paragraph break: "Now we've all had a while to recover from the long-awaited Autoconf\n2.70 release.\n\nAs a starting point, I wrote up an analysis ["
+
+Hit tests:
+    Now we've all had a : true
+    As a starting point,: true
+    ].\nYou can also rea: true
+    zw\n----: true
+    Autoconf not having : true
+
+Selection "starting point" is in: As a starting point, I wrote u
+
+After editing the text:
+    AXRole: AXStaticText AXValue: Future directions for Autoconf
+    AXRole: AXGroup
+    AXRole: AXStaticText AXValue: Edited first paragraph.
+    AXRole: AXStaticText AXValue: Edited second paragraph.
+    AXRole: AXLink
+    AXRole: AXStaticText AXValue: https://example.org/sampler.html
+    AXRole: AXStaticText AXValue: ].\nYou can also read it on my blog.
+    AXRole: AXStaticText AXValue: zw\n----
+    AXRole: AXStaticText AXValue: Autoconf not having made a release in eight years is a symptom of a\ndeeper problem.
+    AXRole: AXGroup
+    Backwards from the last paragraph: zw\n---- | ].\nYou can  | AXLink | Edited secon | Edited first
+
+PASS successfullyParsed is true
+
+TEST COMPLETE
+Future directions for Autoconf
+
+Edited first paragraph.
+
+Edited second paragraph.
+https://example.org/sampler.html ].
+You can also read it on my blog.
+
+zw
+----
+
+Autoconf not having made a release in eight years is a symptom of a
+deeper problem.
+After the message

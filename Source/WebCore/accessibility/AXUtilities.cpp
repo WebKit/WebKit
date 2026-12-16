@@ -179,6 +179,42 @@ CheckedPtr<RenderImage> toSimpleImage(RenderObject& renderer)
 }
 
 // FIXME: This probably belongs on Element.
+Vector<std::pair<unsigned, unsigned>> preformattedParagraphOffsets(StringView text)
+{
+    unsigned length = text.length();
+    auto isSpaceOrTab = [](char16_t character) {
+        return character == ' ' || character == '\t';
+    };
+    auto isBlankLineAfter = [&](unsigned newlineOffset) {
+        unsigned offset = newlineOffset + 1;
+        while (offset < length && isSpaceOrTab(text[offset]))
+            ++offset;
+        return offset < length && text[offset] == '\n';
+    };
+
+    Vector<std::pair<unsigned, unsigned>> paragraphs;
+    unsigned offset = 0;
+    while (offset < length) {
+        while (offset < length && (isSpaceOrTab(text[offset]) || text[offset] == '\n'))
+            ++offset;
+        if (offset == length)
+            break;
+
+        unsigned start = offset;
+        while (offset < length && !(text[offset] == '\n' && isBlankLineAfter(offset)))
+            ++offset;
+
+        unsigned end = offset;
+        while (end > start && (isSpaceOrTab(text[end - 1]) || text[end - 1] == '\n'))
+            --end;
+        paragraphs.append({ start, end });
+    }
+
+    if (paragraphs.size() < 2)
+        return { };
+    return paragraphs;
+}
+
 bool hasRole(Element& element, StringView role)
 {
     auto roleValue = element.attributeWithDefaultARIA(roleAttr);

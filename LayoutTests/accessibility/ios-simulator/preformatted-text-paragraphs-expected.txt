@@ -1,0 +1,52 @@
+This test ensures that on iOS preformatted text is exposed as one element per paragraph, split at blank lines.
+
+AXLabel: Future directions for Autoconf | has frame: true
+AXLabel: Now we've all had a while to recover from the long-awaited Autoconf\n2.70 release, I'd like to start a conversation about where the\nAutotools in general might be going in the future. | has frame: true
+AXLabel: As a starting point, I wrote up a "strengths, weaknesses,\nopportunities, and threats" analysis for Autotools [ | has frame: true
+AXLabel: https://example.org/sampler.html | has frame: true
+AXLabel: ].\nI'm going to paste the full text of this analysis below, please reply\ninline.  You can also read it on my blog at\n | has frame: true
+AXLabel: https://example.org/autoconf-swot/ | has frame: true
+AXLabel: . | has frame: true
+AXLabel: zw\n---- | has frame: true
+AXLabel: I've been a contributor to GNU projects for many years, notably both\nGCC and GNU libc. | has frame: true
+AXLabel: Autoconf not having made a release in eight years is a symptom of a\ndeeper problem. | has frame: true
+AXLabel: A single paragraph\nspanning two lines. | has frame: true
+AXLabel: After the message | has frame: true
+
+Hit tests:
+Now we've all had a : true
+As a starting point,: true
+https://example.org/: true
+].\nI'm going to pas: true
+https://example.org/: true
+zw\n----: true
+I've been a contribu: true
+Autoconf not having : true
+
+PASS successfullyParsed is true
+
+TEST COMPLETE
+Future directions for Autoconf
+
+Now we've all had a while to recover from the long-awaited Autoconf
+2.70 release, I'd like to start a conversation about where the
+Autotools in general might be going in the future.
+
+As a starting point, I wrote up a "strengths, weaknesses,
+opportunities, and threats" analysis for Autotools [
+https://example.org/sampler.html ].
+I'm going to paste the full text of this analysis below, please reply
+inline.  You can also read it on my blog at
+https://example.org/autoconf-swot/ .
+
+zw
+----
+
+I've been a contributor to GNU projects for many years, notably both
+GCC and GNU libc.
+
+Autoconf not having made a release in eight years is a symptom of a
+deeper problem.
+A single paragraph
+spanning two lines.
+After the message
