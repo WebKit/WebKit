@@ -1,0 +1,51 @@
+<!-- webkit-test-runner [ SiteIsolationEnabled=true IPCTestingAPIEnabled=true IgnoreInvalidMessageWhenIPCTestingAPIEnabled=true ] -->
+<!DOCTYPE html>
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<script src="resources/ipc-validation-helpers.js"></script>
+<style>
+iframe { display: block; width: 150px; height: 50px; border: none; }
+</style>
+<body>
+<div id="senderHost"></div>
+<input id="afterSender">
+<div id="siblingHost"></div>
+<input id="afterSibling">
+<script>
+// The IPC testing API exists only in debug and ASan builds; the subtests that need it pass either way.
+
+const forward = { type: "uint8_t", value: 1 }; // WebCore::FocusDirection::Forward
+// WebCore::FocusEventData: type, keyIdentifier, altKey.
+const focusEventDataArgument = [{ type: "String", value: "" }, { type: "String", value: "" }, { type: "bool", value: 0 }];
+const focusElement = { type: "bool", value: 1 }; // WebCore::ShouldFocusElement::Yes
+
+function continuationArguments(frameID)
+{
+    return [forward, frameIDArgument(frameID), focusEventDataArgument, focusElement];
+}
+
+promise_test(async (t) => {
+    if (!window.IPC)
+        return;
+
+    const sender = await addMessageSenderFrame(t, senderHost);
+    const sibling = await addSameSiteFrame(t, siblingHost);
+    const mainFrameID = IPC.frameID[0];
+
+    let siblingContinuationFocused = false;
+    afterSibling.addEventListener("focus", () => siblingContinuationFocused = true);
+    const senderContinuationFocused = new Promise((resolve) => afterSender.addEventListener("focus", resolve, { once: true }));
+
+    // Naming a sibling frame this process hosts rather than the sending process (disallowed).
+    await sendMessageFromFrame(sender, "WebFrameProxy_FindFocusableElementContinuingFromFrame",
+        continuationArguments(sibling.contentWindow.IPC.frameID[0]), mainFrameID);
+    // Naming the sending frame itself (allowed). Both messages travel over the same connections in
+    // order, so once this one has moved focus, the forged one above has been handled too.
+    await sendMessageFromFrame(sender, "WebFrameProxy_FindFocusableElementContinuingFromFrame",
+        continuationArguments(sender.frameID), mainFrameID);
+    await senderContinuationFocused;
+
+    assert_false(siblingContinuationFocused, "the element after the sibling frame");
+    assert_equals(document.activeElement, afterSender, "the element after the sending frame");
+}, "findFocusableElementContinuingFromFrame ignores a continuation naming a frame the sending process does not host");
+</script>

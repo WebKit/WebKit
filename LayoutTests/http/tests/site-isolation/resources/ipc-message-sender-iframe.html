@@ -11,7 +11,8 @@ addEventListener("message", (event) => {
         return;
     }
 
-    IPC.sendMessage("UI", IPC.pageID, IPC.messages[event.data.name].name, event.data.args);
+    const destinationID = event.data.destinationID !== undefined ? event.data.destinationID : IPC.pageID;
+    IPC.sendMessage("UI", destinationID, IPC.messages[event.data.name].name, event.data.args);
     parent.postMessage("sent", "*");
 });
 

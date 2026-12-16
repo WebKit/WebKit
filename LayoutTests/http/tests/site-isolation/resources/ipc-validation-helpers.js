@@ -19,32 +19,34 @@ function frameIDArgument(frameID)
     return { type: "FrameID", value: [BigInt(frameID)] };
 }
 
-async function addSameSiteFrame(t)
+async function addSameSiteFrame(t, parentElement)
 {
     const frame = document.createElement("iframe");
     t.add_cleanup(() => frame.remove());
     const loaded = new Promise((resolve) => frame.onload = resolve);
     frame.src = "resources/frame-with-text.html";
-    document.body.appendChild(frame);
+    (parentElement || document.body).appendChild(frame);
     await loaded;
     return frame;
 }
 
 // The cross-site iframe sends whichever IPC messages it is asked to send.
-async function addMessageSenderFrame(t)
+async function addMessageSenderFrame(t, parentElement)
 {
     const frame = document.createElement("iframe");
     t.add_cleanup(() => frame.remove());
     frame.src = crossSiteOrigin + "/site-isolation/resources/ipc-message-sender-iframe.html";
-    document.body.appendChild(frame);
+    (parentElement || document.body).appendChild(frame);
     frame.frameID = (await waitForMessage(frame.contentWindow, (data) => data?.loaded !== undefined)).loaded;
     return frame;
 }
 
-async function sendMessageFromFrame(frame, name, args)
+// destinationID defaults to the page in the sending frame's process; pass a frame identifier for
+// messages addressed to a WebFrameProxy.
+async function sendMessageFromFrame(frame, name, args, destinationID)
 {
     const sent = waitForMessage(frame.contentWindow, (data) => data == "sent");
-    frame.contentWindow.postMessage({ name, args }, "*");
+    frame.contentWindow.postMessage({ name, args, destinationID }, "*");
     await sent;
 }
 

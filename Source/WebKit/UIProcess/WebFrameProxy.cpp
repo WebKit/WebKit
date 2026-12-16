@@ -1303,8 +1303,12 @@ void WebFrameProxy::findFocusableElementDescendingIntoRemoteFrame(WebCore::Focus
     });
 }
 
-void WebFrameProxy::findFocusableElementContinuingFromFrame(WebCore::FocusDirection direction, WebCore::FrameIdentifier frameID, const WebCore::FocusEventData& focusEventData, WebCore::ShouldFocusElement shouldFocusElement)
+void WebFrameProxy::findFocusableElementContinuingFromFrame(IPC::Connection& connection, WebCore::FocusDirection direction, WebCore::FrameIdentifier frameID, const WebCore::FocusEventData& focusEventData, WebCore::ShouldFocusElement shouldFocusElement)
 {
+    RefPtr frame = WebFrameProxy::webFrame(frameID);
+    if (!frame || !frame->process().hasConnection(connection))
+        return;
+
     Ref targetProcess = process();
     targetProcess->startResponsivenessTimer();
     if (RefPtr page = m_page)
