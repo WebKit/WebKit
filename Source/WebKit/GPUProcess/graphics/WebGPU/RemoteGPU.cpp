@@ -128,7 +128,7 @@ void RemoteGPU::workQueueInitialize()
     auto gpuProcessConnection = m_gpuConnectionToWebProcess.get();
     auto backing = WebCore::createWebGPUIntegration([protectedThis = protect(*this)](Function<void()>&& workItem) {
         protectedThis->m_workQueue->dispatch(WTF::move(workItem));
-    }, gpuProcessConnection ? &gpuProcessConnection->webProcessIdentity() : nullptr);
+    }, gpuProcessConnection ? &gpuProcessConnection->webProcessIdentity() : nullptr, m_sharedPreferencesForWebProcess.webGPUSwiftWGSLEnabled ? ::WebGPU::WGSLCompiler::Swift : ::WebGPU::WGSLCompiler::Cxx);
 #else
     RefPtr<WebCore::WebGPUIntegration> backing;
 #endif

@@ -37,6 +37,7 @@
 #include <wtf/HashMap.h>
 #include <wtf/HashSet.h>
 #include <wtf/OptionSet.h>
+#include <wtf/SwiftBridging.h>
 #include <wtf/UniqueRef.h>
 #include <wtf/Variant.h>
 #include <wtf/Vector.h>
@@ -164,18 +165,18 @@ struct BindGroupLayoutEntry {
     std::optional<uint32_t> computeArgumentBufferIndex;
     std::optional<uint32_t> computeArgumentBufferSizeIndex;
     std::optional<uint32_t> computeBufferDynamicOffset;
-};
+} SWIFT_SELF_CONTAINED;
 
 struct BindGroupLayout {
     // Metal's [[id(n)]] indices are equal to the index into this vector.
     uint32_t group;
     Vector<BindGroupLayoutEntry> entries;
-};
+} SWIFT_SELF_CONTAINED;
 
 struct PipelineLayout {
     // Metal's [[buffer(n)]] indices are equal to the index into this vector.
     Vector<BindGroupLayout> bindGroupLayouts;
-};
+} SWIFT_SELF_CONTAINED;
 
 namespace Reflection {
 

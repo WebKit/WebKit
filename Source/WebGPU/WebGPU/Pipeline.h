@@ -48,7 +48,8 @@ struct PreparedLibrary {
     String label;
     WGSL::DeviceState deviceState;
     WGSL::Reflection::EntryPointInformation entryPointInformation; // FIXME(PERFORMANCE): This is big. Don't copy this around.
-    HashMap<String, WGSL::ConstantValue> wgslConstantValues;
+    size_t resolvedConstantCount { 0 };
+    std::optional<MTLSize> workgroupSize;
 };
 
 enum class ApplySampleMask : bool { No, Yes };

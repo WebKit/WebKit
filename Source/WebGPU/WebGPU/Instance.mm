@@ -148,13 +148,14 @@ static NSArray<id<MTLDevice>>* getDevices()
 
 Ref<Instance> Instance::create(WebGPU::InstanceDescriptor&& descriptor)
 {
-    return adoptRef(*new Instance(WTF::move(descriptor.scheduleWork), descriptor.webProcessResourceOwner ? &*descriptor.webProcessResourceOwner : nullptr));
+    return adoptRef(*new Instance(WTF::move(descriptor.scheduleWork), descriptor.webProcessResourceOwner ? &*descriptor.webProcessResourceOwner : nullptr, descriptor.wgslCompiler));
 }
 
-Instance::Instance(Function<void(WorkItem&&)>&& scheduleWork, const MachSendRight* webProcessResourceOwner)
+Instance::Instance(Function<void(WorkItem&&)>&& scheduleWork, const MachSendRight* webProcessResourceOwner, WebGPU::WGSLCompiler wgslCompiler)
     : m_webProcessID(webProcessResourceOwner ? std::optional<MachSendRight>(*webProcessResourceOwner) : std::nullopt)
     , m_bufferMemoryTracker(BufferMemoryTracker::forWebProcess(m_webProcessID))
     , m_scheduleWork(WTF::move(scheduleWork))
+    , m_wgslCompiler(wgslCompiler)
 {
 }
 
