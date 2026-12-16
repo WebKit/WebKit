@@ -8002,6 +8002,15 @@ WebRTCPlatformCodecsInGPUProcessEnabled:
       "ENABLE(GPU_PROCESS_BY_DEFAULT)": true
       default: false
 
+WebRTCPostQuantumKeyAgreementEnabled:
+  type: bool
+  status: stable
+  category: media
+  condition: ENABLE(WEB_RTC)
+  humanReadableName: "WebRTC post-quantum DTLS key agreement"
+  humanReadableDescription: "Enable X25519MLKEM768 for WebRTC DTLS key agreement"
+  defaultValue: true
+
 WebRTCRelayBypassDisabled:
   type: bool
   status: testable

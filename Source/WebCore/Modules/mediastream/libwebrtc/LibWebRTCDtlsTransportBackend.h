@@ -46,6 +46,7 @@ private:
     UniqueRef<RTCIceTransportBackend> iceTransportBackend() final;
     void registerClient(RTCDtlsTransportBackendClient&) final;
     void unregisterClient() final;
+    String keyExchangeGroupForTesting() const final;
 
     const Ref<webrtc::DtlsTransportInterface> m_backend;
     const RefPtr<LibWebRTCDtlsTransportBackendObserver> m_observer;

@@ -1,0 +1,18 @@
+<!doctype html><!-- webkit-test-runner [ WebRTCPostQuantumKeyAgreementEnabled=false ] -->
+<meta charset=utf-8>
+<title>DTLS key agreement without post-quantum support</title>
+<script src='../resources/testharness.js'></script>
+<script src='../resources/testharnessreport.js'></script>
+<script src='dtls-key-exchange-group.js'></script>
+<script>
+promise_test(async (test) => {
+    const [pc1, pc2] = await connectWithDataChannel(test);
+
+    if (!window.internals)
+        return;
+
+    // 29 is X25519 as per https://www.iana.org/assignments/tls-parameters#tls-parameters-8
+    assert_equals(internals.dtlsKeyExchangeGroup(pc1.sctp.transport), "29", "pc1");
+    assert_equals(internals.dtlsKeyExchangeGroup(pc2.sctp.transport), "29", "pc2");
+}, "X25519 is negotiated when post-quantum key agreement is disabled");
+</script>

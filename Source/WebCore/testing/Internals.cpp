@@ -392,6 +392,7 @@
 #endif
 
 #if ENABLE(WEB_RTC)
+#include "RTCDtlsTransport.h"
 #include "RTCPeerConnection.h"
 #endif
 
@@ -2280,6 +2281,11 @@ void Internals::setEnableWebRTCEncryption(bool value)
 bool Internals::hasPeerConnectionEnabledServiceClass(const RTCPeerConnection& connection)
 {
     return protect(connection.backend())->shouldEnableServiceClass();
+}
+
+String Internals::dtlsKeyExchangeGroup(const RTCDtlsTransport& transport)
+{
+    return transport.keyExchangeGroupForTesting();
 }
 #endif // ENABLE(WEB_RTC)
 

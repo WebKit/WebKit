@@ -88,6 +88,8 @@ NODELETE static void prepareConfiguration(webrtc::PeerConnectionInterface::RTCCo
 RefPtr<LibWebRTCMediaEndpoint> LibWebRTCMediaEndpoint::create(RTCPeerConnection& peerConnection, LibWebRTCProvider& client, Document& document, webrtc::PeerConnectionInterface::RTCConfiguration&& configuration, bool shouldEnableServiceClass)
 {
     prepareConfiguration(configuration);
+    if (document.settings().webRTCPostQuantumKeyAgreementEnabled())
+        configuration.crypto_options.ephemeral_key_exchange_cipher_groups.AddFirst(webrtc::CryptoOptions::EphemeralKeyExchangeCipherGroups::kX25519_MLKEM768);
 
     client.setUseL4S(document.settings().webRTCL4SEnabled());
     client.setUseWebCoreVideoDecoder(document.settings().webRTCWebCoreVideoDecoderEnabled());
@@ -159,6 +161,7 @@ bool LibWebRTCMediaEndpoint::setConfiguration(webrtc::PeerConnectionInterface::R
 
     auto oldConfiguration = m_backend->GetConfiguration();
     configuration.certificates = oldConfiguration.certificates;
+    configuration.crypto_options.ephemeral_key_exchange_cipher_groups = oldConfiguration.crypto_options.ephemeral_key_exchange_cipher_groups;
     return m_backend->SetConfiguration(WTF::move(configuration)).ok();
 }
 

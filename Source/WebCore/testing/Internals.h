@@ -126,6 +126,7 @@ class MockPaymentCoordinator;
 class NodeList;
 class Page;
 class PushSubscription;
+class RTCDtlsTransport;
 class RTCPeerConnection;
 class ReadableStream;
 class Range;
@@ -911,6 +912,7 @@ public:
 
     NODELETE void setEnableWebRTCEncryption(bool);
     bool hasPeerConnectionEnabledServiceClass(const RTCPeerConnection&);
+    String dtlsKeyExchangeGroup(const RTCDtlsTransport&);
 #endif
 
     String getImageSourceURL(Element&);

@@ -44,7 +44,7 @@ class RTCDtlsTransport final : public RefCounted<RTCDtlsTransport>, public Activ
     WTF_MAKE_TZONE_ALLOCATED(RTCDtlsTransport);
 public:
     static Ref<RTCDtlsTransport> create(ScriptExecutionContext&, UniqueRef<RTCDtlsTransportBackend>&&, Ref<RTCIceTransport>&&);
-    ~RTCDtlsTransport();
+    WEBCORE_EXPORT ~RTCDtlsTransport();
 
     // ContextDestructionObserver.
     void ref() const final { RefCounted::ref(); }
@@ -56,6 +56,7 @@ public:
     Vector<Ref<JSC::ArrayBuffer>> getRemoteCertificates();
 
     const RTCDtlsTransportBackend& backend() const LIFETIME_BOUND { return m_backend.get(); }
+    String keyExchangeGroupForTesting() const { return m_backend->keyExchangeGroupForTesting(); }
 
     void close() { stop(); }
 

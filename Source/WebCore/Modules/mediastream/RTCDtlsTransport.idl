@@ -26,6 +26,7 @@
     ActiveDOMObject,
     Conditional=WEB_RTC,
     EnabledBySetting=PeerConnectionEnabled,
+    ExportMacro=WEBCORE_EXPORT,
     Exposed=(Window),
 ] interface RTCDtlsTransport : EventTarget {
   [SameObject] readonly attribute RTCIceTransport iceTransport;

@@ -29,8 +29,13 @@
 
 #include "LibWebRTCIceTransportBackend.h"
 #include "LibWebRTCProvider.h"
+#include "LibWebRTCUtils.h"
 #include <JavaScriptCore/ArrayBuffer.h>
 #include <wtf/TZoneMallocInlines.h>
+
+WTF_IGNORE_WARNINGS_IN_THIRD_PARTY_CODE_BEGIN
+#include <webrtc/api/crypto/crypto_options.h>
+WTF_IGNORE_WARNINGS_IN_THIRD_PARTY_CODE_END
 
 namespace WebCore {
 
@@ -161,6 +166,15 @@ void LibWebRTCDtlsTransportBackend::unregisterClient()
 {
     ASSERT(m_observer);
     m_observer->stop();
+}
+
+String LibWebRTCDtlsTransportBackend::keyExchangeGroupForTesting() const
+{
+    auto groupId = m_backend->Information().ssl_group_id();
+    if (!groupId)
+        return { };
+
+    return String::number(*groupId);
 }
 
 } // namespace WebCore

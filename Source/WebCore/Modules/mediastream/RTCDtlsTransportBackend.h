@@ -28,6 +28,7 @@
 
 #include "RTCDtlsTransportState.h"
 #include <wtf/AbstractRefCountedAndCanMakeWeakPtr.h>
+#include <wtf/text/WTFString.h>
 
 namespace JSC {
 class ArrayBuffer;
@@ -53,6 +54,8 @@ public:
 
     virtual void registerClient(RTCDtlsTransportBackendClient&) = 0;
     virtual void unregisterClient() = 0;
+
+    virtual String keyExchangeGroupForTesting() const { return { }; }
 };
 
 inline bool operator==(const RTCDtlsTransportBackend& a, const RTCDtlsTransportBackend& b)
