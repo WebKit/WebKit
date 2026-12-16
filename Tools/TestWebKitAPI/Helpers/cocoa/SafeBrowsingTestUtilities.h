@@ -53,3 +53,9 @@ Class testSSBLookupContextClass(void);
 #ifdef __cplusplus
 }
 #endif
+
+#if defined(__cplusplus) && !defined(__swift__)
+#import <WebCore/CocoaView.h>
+
+CocoaView *safeBrowsingWarningBox(CocoaView *warning);
+#endif // defined(__cplusplus) && !defined(__swift__)
