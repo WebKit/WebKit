@@ -1014,6 +1014,8 @@ accessibility/mathml-multiscript-odd-postscripts.html [ Skip ]
 
 # AccessibilityUIElementAtspi doesn't implement mathEncloseNotation.
 accessibility/mathml-menclose-notation.html [ Skip ]
+# ATSPI doesn't move accessibility focus to an aria-activedescendant option of a text field.
+accessibility/combobox-text-field-active-descendant-focus.html [ Skip ]
 
 accessibility/dynamic-expanded-text.html [ Failure ]
 
