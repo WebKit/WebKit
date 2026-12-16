@@ -23,11 +23,12 @@
 */
 
 #include "config.h"
-#include "ComplexTextController.h"
+#include "TextShaper.h"
 
+#include "Font.h"
 #include "FontCache.h"
-#include "FontCascadeInlines.h"
 #include "HWndDC.h"
+#include "TextRenderingPolicies.h"
 #include <usp10.h>
 
 namespace WebCore {
@@ -86,7 +87,8 @@ public:
     {
     }
 
-    BidiRange(Vector<T>& data LIFETIME_BOUND, bool isLTR)
+    template<size_t inlineCapacity>
+    BidiRange(Vector<T, inlineCapacity>& data LIFETIME_BOUND, bool isLTR)
         : m_data(data.data())
         , m_length(data.size())
         , m_isLTR(isLTR)
@@ -130,9 +132,9 @@ private:
     bool m_isLTR;
 };
 
-static Vector<unsigned> stringIndicesFromClusters(const Vector<WORD>& clusters, StringView string, unsigned stringPosition, unsigned numberOfGlyphs, bool isLTR)
+static Vector<unsigned, 64> stringIndicesFromClusters(const Vector<WORD>& clusters, StringView string, unsigned stringPosition, unsigned numberOfGlyphs, bool isLTR)
 {
-    Vector<unsigned> stringIndices(numberOfGlyphs);
+    Vector<unsigned, 64> stringIndices(numberOfGlyphs);
 
     BidiRange<unsigned> stringIndicesRange(stringIndices, isLTR);
     auto glyphIndex = stringIndicesRange.begin();
@@ -168,15 +170,9 @@ static Vector<unsigned> stringIndicesFromClusters(const Vector<WORD>& clusters, 
     return stringIndices;
 }
 
-void ComplexTextController::collectComplexTextRunsForCharacters(std::span<const char16_t> cp, unsigned stringLocation, const Font* font, std::span<const char16_t>, std::span<const unsigned> originalIndices)
+void TextShaper::shape(const Font& font, std::span<const char16_t> cp, bool, std::span<const PrecomposedCluster> precomposedClusters, Client& client) const
 {
-    ASSERT_UNUSED(originalIndices, originalIndices.empty());
-    if (!font) {
-        // Create a run of missing glyphs from the primary font.
-        m_complexTextRuns.append(ComplexTextRun::create(m_fontCascade.primaryFont(), cp, stringLocation, 0, cp.size(), m_run.ltr()));
-        return;
-    }
-
+    ASSERT_UNUSED(precomposedClusters, precomposedClusters.empty());
     Vector<SCRIPT_ITEM> items(6);
     int numItems = 0;
     for (;;) {
@@ -184,9 +180,9 @@ void ComplexTextController::collectComplexTextRunsForCharacters(std::span<const 
         SCRIPT_STATE state { };
         control.fMergeNeutralItems = true;
         // Set up the correct direction for the run.
-        state.uBidiLevel = m_run.rtl();
+        state.uBidiLevel = m_parameters.direction == TextDirection::RTL;
         // Lock the correct directional override.
-        state.fOverrideDirection = m_run.directionalOverride();
+        state.fOverrideDirection = m_parameters.directionalOverride;
 
         // ScriptItemize may write (cMaxItems + 1) SCRIPT_ITEM.
         HRESULT hr = ScriptItemize(wcharFrom(cp.data()), cp.size(), items.size() - 1, &control, &state, items.data(), &numItems);
@@ -216,7 +212,7 @@ void ComplexTextController::collectComplexTextRunsForCharacters(std::span<const 
         glyphs.resize(1.5 * length + 16);
         visualAttributes.resize(glyphs.size());
 
-        if (!shapeByUniscribe(str, length, item, font, glyphs, clusters, visualAttributes))
+        if (!shapeByUniscribe(str, length, item, &font, glyphs, clusters, visualAttributes))
             continue;
 
         // We now have a collection of glyphs.
@@ -224,15 +220,15 @@ void ComplexTextController::collectComplexTextRunsForCharacters(std::span<const 
         Vector<int> advances;
         offsets.resize(glyphs.size());
         advances.resize(glyphs.size());
-        HRESULT placeResult = ScriptPlace(0, font->scriptCache(), glyphs.data(), glyphs.size(), visualAttributes.data(),
+        HRESULT placeResult = ScriptPlace(0, font.scriptCache(), glyphs.data(), glyphs.size(), visualAttributes.data(),
             &item.a, advances.data(), offsets.data(), 0);
         if (placeResult == E_PENDING) {
             // The script cache isn't primed with enough info yet. We need to select our HFONT into
             // a DC and pass the DC in to ScriptPlace.
             HWndDC hdc(0);
-            HFONT hfont = font->platformData().hfont();
+            HFONT hfont = font.platformData().hfont();
             HGDIOBJ oldFont = SelectObject(hdc, hfont);
-            placeResult = ScriptPlace(hdc, font->scriptCache(), glyphs.data(), glyphs.size(), visualAttributes.data(),
+            placeResult = ScriptPlace(hdc, font.scriptCache(), glyphs.data(), glyphs.size(), visualAttributes.data(),
                 &item.a, advances.data(), offsets.data(), 0);
             SelectObject(hdc, oldFont);
         }
@@ -240,13 +236,9 @@ void ComplexTextController::collectComplexTextRunsForCharacters(std::span<const 
         if (FAILED(placeResult) || glyphs.isEmpty())
             continue;
 
-        if (m_fallbackFonts)
-            m_fallbackFonts->add(*font);
-
-        Vector<FloatSize> baseAdvances;
-        Vector<FloatPoint> origins;
-        baseAdvances.reserveCapacity(glyphs.size());
-        origins.reserveCapacity(glyphs.size());
+        auto& run = client.createRun();
+        run.advances.reserveCapacity(glyphs.size());
+        run.origins.reserveCapacity(glyphs.size());
 
         for (size_t k = 0; k < glyphs.size(); k++) {
             const float cLogicalScale = cWindowsFontScaleFactor;
@@ -254,13 +246,18 @@ void ComplexTextController::collectComplexTextRunsForCharacters(std::span<const 
             float offsetX = offsets[k].du / cLogicalScale;
             float offsetY = offsets[k].dv / cLogicalScale;
 
-            baseAdvances.append({ advance, 0 });
-            origins.append({ offsetX, offsetY });
+            run.advances.append({ advance, 0 });
+            run.origins.append({ offsetX, offsetY });
         }
-        bool ltr = !item.a.fRTL;
-        auto stringIndices = stringIndicesFromClusters(clusters, std::span(str, length), item.iCharPos, glyphs.size(), ltr);
-        FloatSize initialAdvance = toFloatSize(origins[0]);
-        m_complexTextRuns.append(ComplexTextRun::create(baseAdvances, origins, glyphs, stringIndices, initialAdvance, *font, cp, stringLocation, item.iCharPos, items[i+1].iCharPos, ltr));
+        run.isLTR = !item.a.fRTL;
+        run.stringIndices = stringIndicesFromClusters(clusters, std::span(str, length), item.iCharPos, glyphs.size(), run.isLTR);
+        run.glyphs = Vector<Glyph, 64>(glyphs.size(), [&](size_t k) -> Glyph {
+            return glyphs[k];
+        });
+        run.initialAdvance = toFloatSize(run.origins[0]);
+        run.stringBegin = item.iCharPos;
+        run.stringEnd = items[i + 1].iCharPos;
+        client.didShapeRun(run, nullptr);
     }
 }
 

@@ -178,11 +178,11 @@ platform/graphics/cocoa/UnrealizedCoreTextFont.cpp
 platform/graphics/cocoa/WebMAudioUtilitiesCocoa.mm
 platform/graphics/coreimage/FEComponentTransferCoreImageApplier.mm
 platform/graphics/coreimage/FEConvolveMatrixCoreImageApplier.mm
-platform/graphics/coretext/ComplexTextControllerCoreText.mm
 platform/graphics/coretext/DrawGlyphsRecorder.cpp
 platform/graphics/coretext/FontCoreText.cpp
 platform/graphics/coretext/FontPlatformDataCoreText.cpp
 platform/graphics/coretext/GlyphPageCoreText.cpp
+platform/graphics/coretext/TextShaperCoreText.mm
 platform/graphics/cv/ImageTransferSessionVT.mm
 platform/graphics/cv/VideoFrameCV.mm
 platform/graphics/displaylists/DisplayListItems.cpp

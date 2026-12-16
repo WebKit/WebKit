@@ -23,15 +23,16 @@
  */
 
 #include "config.h"
-#include "ComplexTextController.h"
+#include "TextShaper.h"
 
-#include "FontCascadeInlines.h"
+#include "Font.h"
+#include "FontDescription.h"
 #include "FontFeatureValues.h"
 #include "FontTaggedSettings.h"
 #include "HbUniquePtr.h"
 #include "SurrogatePairAwareTextIterator.h"
 #include "TextFlags.h"
-#include "TextRun.h"
+#include "TextRenderingPolicies.h"
 #include <hb-icu.h>
 #include <hb-ot.h>
 #include <hb.h>
@@ -43,52 +44,39 @@ static inline float harfBuzzPositionToFloat(hb_position_t value)
     return static_cast<float>(value) / (1 << 16);
 }
 
-ComplexTextController::ComplexTextRun::ComplexTextRun(hb_buffer_t* buffer, const Font& font, std::span<const char16_t> characters, unsigned stringLocation, unsigned indexBegin, unsigned indexEnd)
-    : m_initialAdvance(0, 0)
-    , m_font(font)
-    , m_characters(characters)
-    , m_indexBegin(indexBegin)
-    , m_indexEnd(indexEnd)
-    , m_glyphCount(hb_buffer_get_length(buffer))
-    , m_stringLocation(stringLocation)
-    , m_isLTR(HB_DIRECTION_IS_FORWARD(hb_buffer_get_direction(buffer)))
-    , m_textAutospaceSize(TextAutospace::textAutospaceSize(font))
+static void fillShapedGlyphRun(ShapedGlyphRun& run, hb_buffer_t* buffer, const Font& font, unsigned stringBegin, unsigned stringEnd)
 {
-    if (!m_glyphCount)
+    run.stringBegin = stringBegin;
+    run.stringEnd = stringEnd;
+    run.isLTR = HB_DIRECTION_IS_FORWARD(hb_buffer_get_direction(buffer));
+
+    unsigned glyphCount = hb_buffer_get_length(buffer);
+    if (!glyphCount)
         return;
 
-    m_glyphs.grow(m_glyphCount);
-    m_baseAdvances.grow(m_glyphCount);
-    m_glyphOrigins.grow(m_glyphCount);
-    m_coreTextIndices.grow(m_glyphCount);
+    run.glyphs.grow(glyphCount);
+    run.advances.grow(glyphCount);
+    run.origins.grow(glyphCount);
+    run.stringIndices.grow(glyphCount);
 
     WTF_ALLOW_UNSAFE_BUFFER_USAGE_BEGIN // GLib/Win port
     hb_glyph_info_t* glyphInfos = hb_buffer_get_glyph_infos(buffer, nullptr);
     hb_glyph_position_t* glyphPositions = hb_buffer_get_glyph_positions(buffer, nullptr);
 
     // HarfBuzz returns the shaping result in visual order. We don't need to flip for RTL.
-    for (unsigned i = 0; i < m_glyphCount; ++i) {
-        m_coreTextIndices[i] = glyphInfos[i].cluster;
+    for (unsigned i = 0; i < glyphCount; ++i) {
+        run.stringIndices[i] = glyphInfos[i].cluster;
 
         uint16_t glyph = glyphInfos[i].codepoint;
-        if (m_font->isZeroWidthSpaceGlyph(glyph) || !m_font->platformData().size()) {
-            m_glyphs[i] = glyph;
-            m_baseAdvances[i] = { };
-            m_glyphOrigins[i] = { };
+        run.glyphs[i] = glyph;
+        if (font.isZeroWidthSpaceGlyph(glyph) || !font.platformData().size())
             continue;
-        }
 
-        float offsetX = harfBuzzPositionToFloat(glyphPositions[i].x_offset);
-        float offsetY = harfBuzzPositionToFloat(glyphPositions[i].y_offset);
-        float advanceX = harfBuzzPositionToFloat(glyphPositions[i].x_advance);
-        float advanceY = harfBuzzPositionToFloat(glyphPositions[i].y_advance);
-
-        m_glyphs[i] = glyph;
-        m_baseAdvances[i] = { advanceX, advanceY };
-        m_glyphOrigins[i] = { offsetX, offsetY };
+        run.advances[i] = { harfBuzzPositionToFloat(glyphPositions[i].x_advance), harfBuzzPositionToFloat(glyphPositions[i].y_advance) };
+        run.origins[i] = { harfBuzzPositionToFloat(glyphPositions[i].x_offset), harfBuzzPositionToFloat(glyphPositions[i].y_offset) };
     }
     WTF_ALLOW_UNSAFE_BUFFER_USAGE_END
-    m_initialAdvance = toFloatSize(m_glyphOrigins[0]);
+    run.initialAdvance = toFloatSize(run.origins[0]);
 }
 
 static std::optional<UScriptCode> characterScript(char32_t character)
@@ -204,18 +192,12 @@ static hb_script_t findScriptForVerticalGlyphSubstitution(hb_face_t* face)
     return HB_SCRIPT_INVALID;
 }
 
-void ComplexTextController::collectComplexTextRunsForCharacters(std::span<const char16_t> characters, unsigned stringLocation, const Font* font, std::span<const char16_t>, std::span<const unsigned>)
+void TextShaper::shape(const Font& font, std::span<const char16_t> characters, bool, std::span<const PrecomposedCluster>, Client& client) const
 {
-    // HarfBuzz composes a cluster when it shapes, so the shaping text and indices for a precomposed cluster are not needed.
+    // HarfBuzz composes a cluster when it shapes, so the precomposed clusters are not needed.
     ASSERT(!characters.empty());
 
-    if (!font) {
-        // Create a run of missing glyphs from the primary font.
-        m_complexTextRuns.append(ComplexTextRun::create(m_fontCascade.primaryFont(), characters, stringLocation, 0, characters.size(), m_run.ltr()));
-        return;
-    }
-
-    const auto& fontPlatformData = font->platformData();
+    const auto& fontPlatformData = font.platformData();
     const bool isVertical = fontPlatformData.orientation() == FontOrientation::Vertical;
     auto* hbFont = fontPlatformData.hbFont();
     RELEASE_ASSERT(hbFont);
@@ -227,9 +209,9 @@ void ComplexTextController::collectComplexTextRunsForCharacters(std::span<const 
     // Kerning and vertical text are not handled as font features, so we only need to build a new
     // features vector when kerning is explicitly disabled or the font is vertically oriented.
     Vector<hb_feature_t> extraFeatures;
-    if (!m_fontCascade.enableKerning() || isVertical) {
+    if (!m_parameters.enableKerning || isVertical) {
         extraFeatures.reserveInitialCapacity(featuresSize + 3);
-        if (!m_fontCascade.enableKerning()) {
+        if (!m_parameters.enableKerning) {
             static hb_feature_t kernFeature { HB_TAG('k', 'e', 'r', 'n'), 0, 0, static_cast<unsigned>(-1) };
             extraFeatures.append(kernFeature);
         }
@@ -253,7 +235,7 @@ void ComplexTextController::collectComplexTextRunsForCharacters(std::span<const 
     // The computed "locale" equals the "lang" attribute. The latter must be a valid BCP 47 language tag,
     // according to <https://html.spec.whatwg.org/multipage/dom.html#attr-lang>.
     // This is exactly what hb_language_from_string() expects, so we can pass directly.
-    auto language = hb_language_from_string(makeUTF8CString(m_fontCascade.fontDescription().usedLocale().string()).legacyCStringPointer(), -1);
+    auto language = hb_language_from_string(makeUTF8CString(m_fontDescription.usedLocale().string()).legacyCStringPointer(), -1);
 
     auto shapeFunction = [&](const HBRun& run) {
         hb_buffer_set_cluster_level(buffer.get(), HB_BUFFER_CLUSTER_LEVEL_CHARACTERS);
@@ -264,18 +246,20 @@ void ComplexTextController::collectComplexTextRunsForCharacters(std::span<const 
         else
             hb_buffer_set_script(buffer.get(), hb_icu_script_to_script(run.script));
 
-        if (!m_mayUseNaturalWritingDirection || m_run.directionalOverride())
-            hb_buffer_set_direction(buffer.get(), m_run.rtl() ? HB_DIRECTION_RTL : HB_DIRECTION_LTR);
+        if (!m_parameters.mayUseNaturalWritingDirection || m_parameters.directionalOverride)
+            hb_buffer_set_direction(buffer.get(), m_parameters.direction == TextDirection::RTL ? HB_DIRECTION_RTL : HB_DIRECTION_LTR);
         else
             hb_buffer_set_direction(buffer.get(), hb_script_get_horizontal_direction(hb_icu_script_to_script(run.script)));
 
         hb_buffer_add_utf16(buffer.get(), reinterpret_cast<const uint16_t*>(characters.data()), characters.size(), run.startIndex, run.endIndex - run.startIndex);
 
         hb_shape(hbFont, buffer.get(), featuresData, featuresSize);
-        m_complexTextRuns.append(ComplexTextRun::create(buffer.get(), *font, characters, stringLocation, run.startIndex, run.endIndex));
+        auto& shapedRun = client.createRun();
+        fillShapedGlyphRun(shapedRun, buffer.get(), font, run.startIndex, run.endIndex);
+        client.didShapeRun(shapedRun, nullptr);
         hb_buffer_reset(buffer.get());
     };
-    if (m_run.ltr())
+    if (m_parameters.direction == TextDirection::LTR)
         forEachHBRun<LTR>(characters, WTF::move(shapeFunction));
     else
         forEachHBRun<RTL>(characters, WTF::move(shapeFunction));

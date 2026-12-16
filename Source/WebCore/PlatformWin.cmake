@@ -209,13 +209,13 @@ endif ()
 
 if (USE_CAIRO)
     list(APPEND WebCore_SOURCES
-        platform/graphics/win/ComplexTextControllerUniscribe.cpp
         platform/graphics/win/FontCacheWin.cpp
         platform/graphics/win/FontCustomPlatformDataWin.cpp
         platform/graphics/win/FontDescriptionWin.cpp
         platform/graphics/win/FontPlatformDataWin.cpp
         platform/graphics/win/GlyphPageTreeNodeWin.cpp
         platform/graphics/win/SimpleFontDataWin.cpp
+        platform/graphics/win/TextShaperUniscribe.cpp
 
         platform/graphics/win/cairo/FontCacheWinCairo.cpp
         platform/graphics/win/cairo/FontCustomPlatformDataWinCairo.cpp

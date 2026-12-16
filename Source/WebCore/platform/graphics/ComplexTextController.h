@@ -27,6 +27,7 @@
 #include <WebCore/FloatPoint.h>
 #include <WebCore/GlyphBuffer.h>
 #include <WebCore/TextRun.h>
+#include <WebCore/TextShaper.h>
 #include <WebCore/TextSpacing.h>
 #include <wtf/ForbidHeapAllocation.h>
 #include <wtf/HashSet.h>
@@ -40,10 +41,6 @@
 #include <wtf/text/WTFString.h>
 
 typedef unsigned short CGGlyph;
-
-typedef const struct __CTRun * CTRunRef;
-
-typedef struct hb_buffer_t hb_buffer_t;
 
 namespace WTF {
 class CachedTextBreakIterator;
@@ -88,16 +85,6 @@ public:
 
     class ComplexTextRun : public RefCounted<ComplexTextRun> {
     public:
-        static Ref<ComplexTextRun> create(CTRunRef ctRun, const Font& font, std::span<const char16_t> characters, unsigned stringLocation, unsigned indexBegin, unsigned indexEnd, std::span<const unsigned> originalIndices = { })
-        {
-            return adoptRef(*new ComplexTextRun(ctRun, font, characters, stringLocation, indexBegin, indexEnd, originalIndices));
-        }
-
-        static Ref<ComplexTextRun> create(hb_buffer_t* buffer, const Font& font, std::span<const char16_t> characters, unsigned stringLocation, unsigned indexBegin, unsigned indexEnd)
-        {
-            return adoptRef(*new ComplexTextRun(buffer, font, characters, stringLocation, indexBegin, indexEnd));
-        }
-
         static Ref<ComplexTextRun> create(const Font& font, std::span<const char16_t> characters, unsigned stringLocation, unsigned indexBegin, unsigned indexEnd, bool ltr)
         {
             return adoptRef(*new ComplexTextRun(font, characters, stringLocation, indexBegin, indexEnd, ltr));
@@ -108,49 +95,45 @@ public:
             return adoptRef(*new ComplexTextRun(advances, origins, glyphs, stringIndices, initialAdvance, font, characters, stringLocation, indexBegin, indexEnd, ltr));
         }
 
+        static Ref<ComplexTextRun> createForShaping(const Font& font, std::span<const char16_t> characters, unsigned stringLocation)
+        {
+            return adoptRef(*new ComplexTextRun(font, characters, stringLocation));
+        }
+
+        ShapedGlyphRun& shapedRun() LIFETIME_BOUND { return m_shapedRun; }
+        void finishShaping(const Font&);
+
         unsigned glyphCount() const { return m_glyphCount; }
         const Font& font() const { return m_font; }
         std::span<const char16_t> characters() const { return m_characters; }
         unsigned stringLocation() const { return m_stringLocation; }
         size_t stringLength() const { return m_characters.size(); }
         NODELETE ALWAYS_INLINE unsigned indexAt(unsigned) const;
-        unsigned indexBegin() const { return m_indexBegin; }
-        unsigned indexEnd() const { return m_indexEnd; }
+        unsigned indexBegin() const { return m_shapedRun.stringBegin; }
+        unsigned indexEnd() const { return m_shapedRun.stringEnd; }
         unsigned endOffsetAt(unsigned i) const { ASSERT(!m_isMonotonic); return m_glyphEndOffsets[i]; }
-        std::span<const CGGlyph> glyphs() const LIFETIME_BOUND { return m_glyphs.span(); }
+        std::span<const CGGlyph> glyphs() const LIFETIME_BOUND { return m_shapedRun.glyphs.span(); }
 
-        void growInitialAdvanceHorizontally(float delta) { m_initialAdvance.expand(delta, 0); }
-        FloatSize initialAdvance() const { return m_initialAdvance; }
-        std::span<const FloatSize> baseAdvances() const LIFETIME_BOUND { return m_baseAdvances.span(); }
-        std::span<const FloatPoint> glyphOrigins() const LIFETIME_BOUND { return m_glyphOrigins.size() == glyphCount() ? m_glyphOrigins.span() : std::span<const FloatPoint> { }; }
-        bool isLTR() const { return m_isLTR; }
+        void growInitialAdvanceHorizontally(float delta) { m_shapedRun.initialAdvance.expand(delta, 0); }
+        FloatSize initialAdvance() const { return m_shapedRun.initialAdvance; }
+        std::span<const FloatSize> baseAdvances() const LIFETIME_BOUND { return m_shapedRun.advances.span(); }
+        std::span<const FloatPoint> glyphOrigins() const LIFETIME_BOUND { return m_shapedRun.origins.size() == glyphCount() ? m_shapedRun.origins.span() : std::span<const FloatPoint> { }; }
+        bool isLTR() const { return m_shapedRun.isLTR; }
         bool isMonotonic() const { return m_isMonotonic; }
         void setIsNonMonotonic();
         float textAutospaceSize() const { return m_textAutospaceSize; }
 
     private:
-        ComplexTextRun(CTRunRef, const Font&, std::span<const char16_t> characters, unsigned stringLocation, unsigned indexBegin, unsigned indexEnd, std::span<const unsigned> originalIndices);
-        ComplexTextRun(hb_buffer_t*, const Font&, std::span<const char16_t> characters, unsigned stringLocation, unsigned indexBegin, unsigned indexEnd);
+        ComplexTextRun(const Font&, std::span<const char16_t> characters, unsigned stringLocation);
         ComplexTextRun(const Font&, std::span<const char16_t> characters, unsigned stringLocation, unsigned indexBegin, unsigned indexEnd, bool ltr);
         WEBCORE_EXPORT ComplexTextRun(const Vector<FloatSize>& advances, const Vector<FloatPoint>& origins, const Vector<Glyph>& glyphs, const Vector<unsigned>& stringIndices, FloatSize initialAdvance, const Font&, std::span<const char16_t> characters, unsigned stringLocation, unsigned indexBegin, unsigned indexEnd, bool ltr);
 
-        using BaseAdvancesVector = Vector<FloatSize, 64>;
-        using GlyphVector = Vector<CGGlyph, 64>;
-        using CoreTextIndicesVector = Vector<unsigned, 64>;
-
-        BaseAdvancesVector m_baseAdvances;
-        Vector<FloatPoint, 64> m_glyphOrigins;
-        GlyphVector m_glyphs;
+        ShapedGlyphRun m_shapedRun;
         Vector<unsigned, 64> m_glyphEndOffsets;
-        CoreTextIndicesVector m_coreTextIndices;
-        FloatSize m_initialAdvance;
         SingleThreadWeakRef<const Font> m_font;
         std::span<const char16_t> m_characters;
-        unsigned m_indexBegin;
-        unsigned m_indexEnd;
-        unsigned m_glyphCount;
+        unsigned m_glyphCount { 0 };
         unsigned m_stringLocation;
-        bool m_isLTR;
         bool m_isMonotonic { true };
         float m_textAutospaceSize { 0 };
     };
@@ -165,16 +148,8 @@ private:
 
     void collectComplexTextRuns();
 
-    // A cluster that font selection matched by its canonically equivalent precomposed character, and the character to shape it from.
-    struct PrecomposedCluster {
-        unsigned start;
-        unsigned end;
-        char32_t character;
-    };
-    void collectComplexTextRunsForCharacters(std::span<const char16_t>, unsigned stringLocation, const Font*, Vector<PrecomposedCluster>&);
-
-    // charactersToShape and originalIndices are empty, or the shaping text and the offset in the original characters of each of its code units, plus one entry for the end.
-    void collectComplexTextRunsForCharacters(std::span<const char16_t>, unsigned stringLocation, const Font*, std::span<const char16_t> charactersToShape = { }, std::span<const unsigned> originalIndices = { });
+    void collectComplexTextRunsForCharacters(const TextShaper&, std::span<const char16_t>, unsigned stringLocation, const Font*, Vector<PrecomposedCluster>&);
+    void collectComplexTextRunsForCharacters(const TextShaper&, std::span<const char16_t>, unsigned stringLocation, const Font*, std::span<const PrecomposedCluster> = { });
     void adjustGlyphsAndAdvances();
 
     NODELETE unsigned indexOfCurrentRun(unsigned& leftmostGlyph);

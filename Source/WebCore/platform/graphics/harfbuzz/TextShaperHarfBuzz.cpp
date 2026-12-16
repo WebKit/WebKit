@@ -24,15 +24,17 @@
  */
 
 #include "config.h"
-#include "ComplexTextController.h"
+#include "TextShaper.h"
 
 #include "CairoUtilities.h"
-#include "FontCascadeInlines.h"
+#include "Font.h"
+#include "FontDescription.h"
 #include "FontFeatureValues.h"
 #include "FontTaggedSettings.h"
 #include "HbUniquePtr.h"
 #include "SurrogatePairAwareTextIterator.h"
 #include "TextFlags.h"
+#include "TextRenderingPolicies.h"
 #include <hb-ft.h>
 #include <hb-icu.h>
 #include <hb-ot.h>
@@ -132,53 +134,40 @@ static hb_font_funcs_t* harfBuzzFontFunctions()
     return fontFunctions;
 }
 
-ComplexTextController::ComplexTextRun::ComplexTextRun(hb_buffer_t* buffer, const Font& font, std::span<const char16_t> characters, unsigned stringLocation, unsigned indexBegin, unsigned indexEnd)
-    : m_initialAdvance(0, 0)
-    , m_font(font)
-    , m_characters(characters)
-    , m_indexBegin(indexBegin)
-    , m_indexEnd(indexEnd)
-    , m_glyphCount(hb_buffer_get_length(buffer))
-    , m_stringLocation(stringLocation)
-    , m_isLTR(HB_DIRECTION_IS_FORWARD(hb_buffer_get_direction(buffer)))
-    , m_textAutospaceSize(TextAutospace::textAutospaceSize(font))
+static void fillShapedGlyphRun(ShapedGlyphRun& run, hb_buffer_t* buffer, const Font& font, unsigned stringBegin, unsigned stringEnd)
 {
-    if (!m_glyphCount)
+    run.stringBegin = stringBegin;
+    run.stringEnd = stringEnd;
+    run.isLTR = HB_DIRECTION_IS_FORWARD(hb_buffer_get_direction(buffer));
+
+    unsigned glyphCount = hb_buffer_get_length(buffer);
+    if (!glyphCount)
         return;
 
-    m_glyphs.grow(m_glyphCount);
-    m_baseAdvances.grow(m_glyphCount);
-    m_glyphOrigins.grow(m_glyphCount);
-    m_coreTextIndices.grow(m_glyphCount);
+    run.glyphs.grow(glyphCount);
+    run.advances.grow(glyphCount);
+    run.origins.grow(glyphCount);
+    run.stringIndices.grow(glyphCount);
 
     hb_glyph_info_t* glyphInfos = hb_buffer_get_glyph_infos(buffer, nullptr);
     hb_glyph_position_t* glyphPositions = hb_buffer_get_glyph_positions(buffer, nullptr);
 
     // HarfBuzz returns the shaping result in visual order. We don't need to flip for RTL.
-    for (unsigned i = 0; i < m_glyphCount; ++i) {
-        m_coreTextIndices[i] = glyphInfos[i].cluster;
+    for (unsigned i = 0; i < glyphCount; ++i) {
+        run.stringIndices[i] = glyphInfos[i].cluster;
 
         uint16_t glyph = glyphInfos[i].codepoint;
-        if (m_font->isZeroWidthSpaceGlyph(glyph) || !m_font->platformData().size()) {
-            m_glyphs[i] = glyph;
-            m_baseAdvances[i] = { };
-            m_glyphOrigins[i] = { };
+        run.glyphs[i] = glyph;
+        if (font.isZeroWidthSpaceGlyph(glyph) || !font.platformData().size())
             continue;
-        }
 
-        float offsetX = harfBuzzPositionToFloat(glyphPositions[i].x_offset);
-        float offsetY = harfBuzzPositionToFloat(glyphPositions[i].y_offset);
-        float advanceX = harfBuzzPositionToFloat(glyphPositions[i].x_advance);
-        float advanceY = harfBuzzPositionToFloat(glyphPositions[i].y_advance);
-
-        m_glyphs[i] = glyph;
-        m_baseAdvances[i] = { advanceX, advanceY };
-        m_glyphOrigins[i] = { offsetX, offsetY };
+        run.advances[i] = { harfBuzzPositionToFloat(glyphPositions[i].x_advance), harfBuzzPositionToFloat(glyphPositions[i].y_advance) };
+        run.origins[i] = { harfBuzzPositionToFloat(glyphPositions[i].x_offset), harfBuzzPositionToFloat(glyphPositions[i].y_offset) };
     }
-    m_initialAdvance = toFloatSize(m_glyphOrigins[0]);
+    run.initialAdvance = toFloatSize(run.origins[0]);
 }
 
-static Vector<hb_feature_t, 4> fontFeatures(const FontCascade& font, const FontPlatformData& fontPlatformData)
+static Vector<hb_feature_t, 4> fontFeatures(const FontDescription& description, bool enableKerning, const FontPlatformData& fontPlatformData)
 {
     FeaturesMap featuresToBeApplied;
 
@@ -201,10 +190,10 @@ static Vector<hb_feature_t, 4> fontFeatures(const FontCascade& font, const FontP
 
     // FIXME: pass a proper FontFeatureValues object.
     // https://bugs.webkit.org/show_bug.cgi?id=246121
-    for (auto& feature : computeFeatureSettingsFromVariants(font.fontDescription().variantSettings(), { }))
+    for (auto& feature : computeFeatureSettingsFromVariants(description.variantSettings(), { }))
         featuresToBeApplied.set(feature.key, feature.value);
 
-    featuresToBeApplied.set(fontFeatureTag("kern"), font.enableKerning() ? 1 : 0);
+    featuresToBeApplied.set(fontFeatureTag("kern"), enableKerning ? 1 : 0);
 
     // 4. Feature settings determined by properties other than ‘font-variant’ or ‘font-feature-settings’.
     if (fontPlatformData.orientation() == FontOrientation::Vertical) {
@@ -213,7 +202,7 @@ static Vector<hb_feature_t, 4> fontFeatures(const FontCascade& font, const FontP
     }
 
     // 5. Font features implied by the value of ‘font-feature-settings’ property.
-    for (auto& feature : font.fontDescription().featureSettings())
+    for (auto& feature : description.featureSettings())
         featuresToBeApplied.set(feature.tag(), feature.value());
 
     Vector<hb_feature_t, 4> features(ReserveCapacityTag { }, featuresToBeApplied.size());
@@ -307,15 +296,9 @@ static hb_script_t findScriptForVerticalGlyphSubstitution(hb_face_t* face)
     return HB_SCRIPT_INVALID;
 }
 
-void ComplexTextController::collectComplexTextRunsForCharacters(std::span<const char16_t> characters, unsigned stringLocation, const Font* font, std::span<const char16_t>, std::span<const unsigned> originalIndices)
+void TextShaper::shape(const Font& font, std::span<const char16_t> characters, bool, std::span<const PrecomposedCluster> precomposedClusters, Client& client) const
 {
-    ASSERT_UNUSED(originalIndices, originalIndices.empty());
-    if (!font) {
-        // Create a run of missing glyphs from the primary font.
-        m_complexTextRuns.append(ComplexTextRun::create(m_fontCascade.primaryFont(), characters, stringLocation, 0, characters.size(), m_run.ltr()));
-        return;
-    }
-
+    ASSERT_UNUSED(precomposedClusters, precomposedClusters.empty());
     Vector<HBRun> runList;
     unsigned offset = 0;
     while (offset < characters.size()) {
@@ -330,7 +313,7 @@ void ComplexTextController::collectComplexTextRunsForCharacters(std::span<const 
     if (!runCount)
         return;
 
-    const auto& fontPlatformData = font->platformData();
+    const auto& fontPlatformData = font.platformData();
     auto* scaledFont = fontPlatformData.scaledFont();
     CairoFtFaceLocker cairoFtFaceLocker(scaledFont);
     FT_Face ftFace = cairoFtFaceLocker.ftFace();
@@ -339,7 +322,7 @@ void ComplexTextController::collectComplexTextRunsForCharacters(std::span<const 
 
     HbUniquePtr<hb_face_t> face(hb_ft_face_create_cached(ftFace));
     HbUniquePtr<hb_font_t> harfBuzzFont(hb_font_create(face.get()));
-    hb_font_set_funcs(harfBuzzFont.get(), harfBuzzFontFunctions(), const_cast<Font*>(font), nullptr);
+    hb_font_set_funcs(harfBuzzFont.get(), harfBuzzFontFunctions(), const_cast<Font*>(&font), nullptr);
     const float size = fontPlatformData.size();
     if (floorf(size) == size)
         hb_font_set_ppem(harfBuzzFont.get(), size, size);
@@ -365,18 +348,19 @@ void ComplexTextController::collectComplexTextRunsForCharacters(std::span<const 
 
     hb_font_make_immutable(harfBuzzFont.get());
 
-    auto features = fontFeatures(m_fontCascade, fontPlatformData);
+    auto features = fontFeatures(m_fontDescription, m_parameters.enableKerning, fontPlatformData);
     HbUniquePtr<hb_buffer_t> buffer(hb_buffer_create());
     if (fontPlatformData.orientation() == FontOrientation::Vertical)
         hb_buffer_set_script(buffer.get(), findScriptForVerticalGlyphSubstitution(face.get()));
 
+    bool isRTL = m_parameters.direction == TextDirection::RTL;
     for (unsigned i = 0; i < runCount; ++i) {
-        auto& run = runList[m_run.rtl() ? runCount - i - 1 : i];
+        auto& run = runList[isRTL ? runCount - i - 1 : i];
 
         if (fontPlatformData.orientation() != FontOrientation::Vertical)
             hb_buffer_set_script(buffer.get(), hb_icu_script_to_script(run.script));
-        if (!m_mayUseNaturalWritingDirection || m_run.directionalOverride())
-            hb_buffer_set_direction(buffer.get(), m_run.rtl() ? HB_DIRECTION_RTL : HB_DIRECTION_LTR);
+        if (!m_parameters.mayUseNaturalWritingDirection || m_parameters.directionalOverride)
+            hb_buffer_set_direction(buffer.get(), isRTL ? HB_DIRECTION_RTL : HB_DIRECTION_LTR);
         else {
             // Leaving direction to HarfBuzz to guess is *really* bad, but will do for now.
             hb_buffer_guess_segment_properties(buffer.get());
@@ -384,7 +368,9 @@ void ComplexTextController::collectComplexTextRunsForCharacters(std::span<const 
         hb_buffer_add_utf16(buffer.get(), reinterpret_cast<const uint16_t*>(characters.data()), characters.size(), run.startIndex, run.endIndex - run.startIndex);
 
         hb_shape(harfBuzzFont.get(), buffer.get(), features.isEmpty() ? nullptr : features.span().data(), features.size());
-        m_complexTextRuns.append(ComplexTextRun::create(buffer.get(), *font, characters, stringLocation, run.startIndex, run.endIndex));
+        auto& shapedRun = client.createRun();
+        fillShapedGlyphRun(shapedRun, buffer.get(), font, run.startIndex, run.endIndex);
+        client.didShapeRun(shapedRun, nullptr);
         hb_buffer_reset(buffer.get());
     }
 }

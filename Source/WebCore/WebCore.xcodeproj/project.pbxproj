@@ -4631,6 +4631,7 @@
 		A8239E0109B3CF8A00B60641 /* Logging.h in Headers */ = {isa = PBXBuildFile; fileRef = A8239DFF09B3CF8A00B60641 /* Logging.h */; settings = {ATTRIBUTES = (Private, ); }; };
 		A824B4650E2EF2EA0081A7B7 /* TextRun.h in Headers */ = {isa = PBXBuildFile; fileRef = A824B4640E2EF2EA0081A7B7 /* TextRun.h */; settings = {ATTRIBUTES = (Private, ); }; };
 		C9DF207884CBD8FE956F3E44 /* DebugText.h in Headers */ = {isa = PBXBuildFile; fileRef = 53B7D115B874689DA3D9DD16 /* DebugText.h */; settings = {ATTRIBUTES = (Private, ); }; };
+		48F4D98779CBF395C8B1A1ED /* TextShaper.h in Headers */ = {isa = PBXBuildFile; fileRef = 097FAF72C5375C251BA9D114 /* TextShaper.h */; settings = {ATTRIBUTES = (Private, ); }; };
 		A833C7CA0A2CF06B00D57664 /* SVGNames.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 656581E809D1508D000E61D7 /* SVGNames.cpp */; };
 		A833C7CC0A2CF07400D57664 /* XLinkNames.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 656581EA09D1508D000E61D7 /* XLinkNames.cpp */; };
 		A833C80C0A2CF25600D57664 /* XMLNames.cpp in Sources */ = {isa = PBXBuildFile; fileRef = A833C80A0A2CF25600D57664 /* XMLNames.cpp */; };
@@ -15053,7 +15054,7 @@
 		611A26BC042A43E2813F9B78 /* TextMatrixCoreText.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; path = TextMatrixCoreText.cpp; sourceTree = "<group>"; };
 		CC59973D60F326E13E463774 /* TextMatrixCoreText.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = TextMatrixCoreText.h; sourceTree = "<group>"; };
 		7AFD16CD2C63F3AF00B51D1A /* SimpleFontDataCoreText.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; path = SimpleFontDataCoreText.cpp; sourceTree = "<group>"; };
-		7AFD16CE2C63F49B00B51D1A /* ComplexTextControllerCoreText.mm */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.objcpp; path = ComplexTextControllerCoreText.mm; sourceTree = "<group>"; };
+		7AFD16CE2C63F49B00B51D1A /* TextShaperCoreText.mm */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.objcpp; path = TextShaperCoreText.mm; sourceTree = "<group>"; };
 		7AFD16D02C63F64200B51D1A /* ImageAdapterCocoa.mm */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.objcpp; path = ImageAdapterCocoa.mm; sourceTree = "<group>"; };
 		7AFD16D12C63F6CB00B51D1A /* WebLayer.mm */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.objcpp; path = WebLayer.mm; sourceTree = "<group>"; };
 		7AFD16D22C63F70200B51D1A /* WebLayer.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = WebLayer.h; sourceTree = "<group>"; };
@@ -18171,6 +18172,7 @@
 		A824B4640E2EF2EA0081A7B7 /* TextRun.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = TextRun.h; sourceTree = "<group>"; };
 		53B7D115B874689DA3D9DD16 /* DebugText.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = DebugText.h; sourceTree = "<group>"; };
 		A1C33A58D2F6B1277002B14A /* DebugText.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; path = DebugText.cpp; sourceTree = "<group>"; };
+		097FAF72C5375C251BA9D114 /* TextShaper.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = TextShaper.h; sourceTree = "<group>"; };
 		A82B6DF82CBF6C6F00EE6BD9 /* InternalObserverLast.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = InternalObserverLast.h; sourceTree = "<group>"; };
 		A82B6DF92CBF6C6F00EE6BD9 /* InternalObserverLast.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; path = InternalObserverLast.cpp; sourceTree = "<group>"; };
 		A833C7F60A2CF1D800D57664 /* xmlattrs.in */ = {isa = PBXFileReference; fileEncoding = 30; lastKnownFileType = text; path = xmlattrs.in; sourceTree = "<group>"; };
@@ -26679,7 +26681,6 @@
 		1C6FD920250CCA6400D6E920 /* coretext */ = {
 			isa = PBXGroup;
 			children = (
-				7AFD16CE2C63F49B00B51D1A /* ComplexTextControllerCoreText.mm */,
 				1CAF56DE2530245A0017B472 /* DrawGlyphsRecorder.cpp */,
 				1CAF56D8253014570017B472 /* DrawGlyphsRecorder.h */,
 				1C6FD8AE250A311500D6E920 /* FontCascadeCoreText.cpp */,
@@ -26691,6 +26692,7 @@
 				CD28D6F82F5FC222008D8F59 /* SimpleFontDataCoreText.h */,
 				611A26BC042A43E2813F9B78 /* TextMatrixCoreText.cpp */,
 				CC59973D60F326E13E463774 /* TextMatrixCoreText.h */,
+				7AFD16CE2C63F49B00B51D1A /* TextShaperCoreText.mm */,
 			);
 			path = coretext;
 			sourceTree = "<group>";
@@ -37565,6 +37567,7 @@
 				376DCCE013B4F966002EBEFC /* TextRun.cpp */,
 				A824B4640E2EF2EA0081A7B7 /* TextRun.h */,
 				321111B6283AE4400067D300 /* TextRunHash.h */,
+				097FAF72C5375C251BA9D114 /* TextShaper.h */,
 				C82BFDFCB327B9DFAD02E838 /* TextShapingResult.cpp */,
 				D1A2C3C4AB73C13710C63CAB /* TextShapingResult.h */,
 				74FAB9BF2F7B956700DBDF82 /* TextShapingResultAndDisplayList.h */,
@@ -50553,6 +50556,7 @@
 				93F198F608245E59001E9ABC /* TextResourceDecoder.h in Headers */,
 				A824B4650E2EF2EA0081A7B7 /* TextRun.h in Headers */,
 				321111B7283AE4410067D300 /* TextRunHash.h in Headers */,
+				48F4D98779CBF395C8B1A1ED /* TextShaper.h in Headers */,
 				0E8088AA45CBA3B4132A2DCD /* TextShapingResult.h in Headers */,
 				74FAB9C02F7B956700DBDF82 /* TextShapingResultAndDisplayList.h in Headers */,
 				4C05BAE1297AD12E004FE77D /* TextSpacing.h in Headers */,

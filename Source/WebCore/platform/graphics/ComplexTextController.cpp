@@ -26,11 +26,13 @@
 #include "ComplexTextController.h"
 
 #include "FloatSize.h"
+#include "FontCache.h"
 #include "FontCascade.h"
 #include "FontCascadeInlines.h"
 #include "FontInlines.h"
 #include "GlyphBuffer.h"
 #include "TextRun.h"
+#include "TextShaper.h"
 #include <algorithm>
 #include <unicode/ubrk.h>
 #include <unicode/utf16.h>
@@ -295,6 +297,13 @@ void ComplexTextController::collectComplexTextRuns()
     if (!m_end || !m_fontCascade.size())
         return;
 
+    TextShaper shaper { m_fontCascade.fontDescription(), {
+        .direction = m_run.direction(),
+        .directionalOverride = m_run.directionalOverride(),
+        .mayUseNaturalWritingDirection = m_mayUseNaturalWritingDirection,
+        .enableKerning = m_fontCascade.enableKerning(),
+    } };
+
     // We break up glyph run generation for the string by Font.
 
     std::span<const char16_t> baseOfString = [&] {
@@ -428,11 +437,11 @@ void ComplexTextController::collectComplexTextRuns()
                 unsigned itemStart = indexOfFontTransition;
                 if (synthesizedFont) {
                     if (isSmallCaps)
-                        collectComplexTextRunsForCharacters(m_smallCapsBuffer.subspan(itemStart, itemLength), itemStart, smallSynthesizedFont.get(), precomposedClusters);
+                        collectComplexTextRunsForCharacters(shaper, m_smallCapsBuffer.subspan(itemStart, itemLength), itemStart, smallSynthesizedFont.get(), precomposedClusters);
                     else
-                        collectComplexTextRunsForCharacters(baseOfString.subspan(itemStart, itemLength), itemStart, synthesizedFont.get(), precomposedClusters);
+                        collectComplexTextRunsForCharacters(shaper, baseOfString.subspan(itemStart, itemLength), itemStart, synthesizedFont.get(), precomposedClusters);
                 } else
-                    collectComplexTextRunsForCharacters(baseOfString.subspan(itemStart, itemLength), itemStart, font.get(), precomposedClusters);
+                    collectComplexTextRunsForCharacters(shaper, baseOfString.subspan(itemStart, itemLength), itemStart, font.get(), precomposedClusters);
                 if (nextFont != font) {
                     synthesizedFont = nullptr;
                     smallSynthesizedFont = nullptr;
@@ -452,62 +461,38 @@ void ComplexTextController::collectComplexTextRuns()
         unsigned itemStart = indexOfFontTransition;
         if (synthesizedFont) {
             if (nextIsSmallCaps)
-                collectComplexTextRunsForCharacters(m_smallCapsBuffer.subspan(itemStart, itemLength), itemStart, smallSynthesizedFont.get(), precomposedClusters);
+                collectComplexTextRunsForCharacters(shaper, m_smallCapsBuffer.subspan(itemStart, itemLength), itemStart, smallSynthesizedFont.get(), precomposedClusters);
             else
-                collectComplexTextRunsForCharacters(baseOfString.subspan(itemStart, itemLength), itemStart, synthesizedFont.get(), precomposedClusters);
+                collectComplexTextRunsForCharacters(shaper, baseOfString.subspan(itemStart, itemLength), itemStart, synthesizedFont.get(), precomposedClusters);
         } else
-            collectComplexTextRunsForCharacters(baseOfString.subspan(itemStart, itemLength), itemStart, nextFont.get(), precomposedClusters);
+            collectComplexTextRunsForCharacters(shaper, baseOfString.subspan(itemStart, itemLength), itemStart, nextFont.get(), precomposedClusters);
     }
 
     if (!m_run.ltr())
         m_complexTextRuns.reverse();
 }
 
-void ComplexTextController::collectComplexTextRunsForCharacters(std::span<const char16_t> characters, unsigned stringLocation, const Font* font, Vector<PrecomposedCluster>& precomposedClusters)
+void ComplexTextController::collectComplexTextRunsForCharacters(const TextShaper& shaper, std::span<const char16_t> characters, unsigned stringLocation, const Font* font, Vector<PrecomposedCluster>& precomposedClusters)
 {
     if (precomposedClusters.isEmpty()) {
-        collectComplexTextRunsForCharacters(characters, stringLocation, font);
+        collectComplexTextRunsForCharacters(shaper, characters, stringLocation, font);
         return;
     }
 
     ASSERT(font);
-    Vector<char16_t, 64> charactersToShape;
-    Vector<unsigned, 64> originalIndices;
-    unsigned offset = 0;
-    auto appendUnchanged = [&](unsigned end) {
-        charactersToShape.append(characters.subspan(offset, end - offset));
-        originalIndices.appendUsingFunctor(end - offset, [&](size_t i) {
-            return offset + i;
-        });
-        offset = end;
-    };
-
     for (auto& cluster : precomposedClusters) {
-        unsigned clusterStart = cluster.start - stringLocation;
-        unsigned clusterEnd = cluster.end - stringLocation;
-        appendUnchanged(clusterStart);
-
-        std::array<char16_t, 2> codeUnits;
-        unsigned codeUnitCount = 0;
-        U16_APPEND_UNSAFE(codeUnits, codeUnitCount, cluster.character);
-        charactersToShape.append(std::span { codeUnits }.first(codeUnitCount));
-        originalIndices.appendUsingFunctor(codeUnitCount, [&](size_t) {
-            return clusterStart;
-        });
-        offset = clusterEnd;
+        cluster.start -= stringLocation;
+        cluster.end -= stringLocation;
     }
-    appendUnchanged(characters.size());
-    originalIndices.append(characters.size());
+    collectComplexTextRunsForCharacters(shaper, characters, stringLocation, font, precomposedClusters.span());
     precomposedClusters.clear();
-
-    collectComplexTextRunsForCharacters(characters, stringLocation, font, charactersToShape.span(), originalIndices.span());
 }
 
 unsigned ComplexTextController::ComplexTextRun::indexAt(unsigned i) const
 {
     ASSERT(i < m_glyphCount);
 
-    return m_coreTextIndices[i];
+    return m_shapedRun.stringIndices[i];
 }
 
 void ComplexTextController::ComplexTextRun::setIsNonMonotonic()
@@ -521,7 +506,7 @@ void ComplexTextController::ComplexTextRun::setIsNonMonotonic()
 
     m_glyphEndOffsets.grow(m_glyphCount);
     for (unsigned i = 0; i < m_glyphCount; ++i) {
-        unsigned nextMappedIndex = m_indexEnd;
+        unsigned nextMappedIndex = m_shapedRun.stringEnd;
         for (unsigned j = indexAt(i) + 1; j < stringLength(); ++j) {
             if (mappedIndices[j]) {
                 nextMappedIndex = j;
@@ -952,50 +937,165 @@ void ComplexTextController::adjustGlyphsAndAdvances()
 ComplexTextController::ComplexTextRun::ComplexTextRun(const Font& font, std::span<const char16_t> characters, unsigned stringLocation, unsigned indexBegin, unsigned indexEnd, bool ltr)
     : m_font(font)
     , m_characters(characters)
-    , m_indexBegin(indexBegin)
-    , m_indexEnd(indexEnd)
     , m_stringLocation(stringLocation)
-    , m_isLTR(ltr)
     , m_textAutospaceSize(TextAutospace::textAutospaceSize(font))
 {
-    auto runLengthInCodeUnits = m_indexEnd - m_indexBegin;
-    m_coreTextIndices.reserveInitialCapacity(runLengthInCodeUnits);
-    unsigned r = m_indexBegin;
-    while (r < m_indexEnd) {
+    m_shapedRun.stringBegin = indexBegin;
+    m_shapedRun.stringEnd = indexEnd;
+    m_shapedRun.isLTR = ltr;
+
+    auto& stringIndices = m_shapedRun.stringIndices;
+    stringIndices.reserveInitialCapacity(indexEnd - indexBegin);
+    unsigned r = indexBegin;
+    while (r < indexEnd) {
         auto currentIndex = r;
         char32_t character;
         U16_NEXT(m_characters, r, stringLength(), character);
         // https://drafts.csswg.org/css-text-3/#white-space-processing
         // "Unsupported Default_ignorable characters must be ignored for text rendering."
         if (!TextRenderingPolicies::isCharacterWhoseGlyphsShouldBeDeletedForTextRendering(character))
-            m_coreTextIndices.append(currentIndex);
+            stringIndices.append(currentIndex);
     }
-    m_glyphCount = m_coreTextIndices.size();
+    m_glyphCount = stringIndices.size();
     if (!ltr) {
         for (unsigned r = 0, end = m_glyphCount - 1; r < m_glyphCount / 2; ++r, --end)
-            std::swap(m_coreTextIndices[r], m_coreTextIndices[end]);
+            std::swap(stringIndices[r], stringIndices[end]);
     }
 
     // Synthesize a run of missing glyphs.
-    m_glyphs.fill(0, m_glyphCount);
-    m_baseAdvances.fill(FloatSize(protect(font)->widthForGlyph(0), 0), m_glyphCount);
+    m_shapedRun.glyphs.fill(0, m_glyphCount);
+    m_shapedRun.advances.fill(FloatSize(protect(font)->widthForGlyph(0), 0), m_glyphCount);
+}
+
+void ComplexTextController::collectComplexTextRunsForCharacters(const TextShaper& shaper, std::span<const char16_t> characters, unsigned stringLocation, const Font* font, std::span<const PrecomposedCluster> precomposedClusters)
+{
+    if (!font) {
+        // Create a run of missing glyphs from the primary font.
+        m_complexTextRuns.append(ComplexTextRun::create(protect(m_fontCascade.primaryFont()), characters, stringLocation, 0, characters.size(), m_run.ltr()));
+        return;
+    }
+
+    RefPtr effectiveFont = font;
+    bool isSystemFallback = false;
+
+    Ref fonts = *m_fontCascade.fonts();
+    char32_t baseCharacter = 0;
+    if (effectiveFont->isSystemFontFallbackPlaceholder()) {
+        // Font selection only matches a precomposed character in a real font.
+        ASSERT(precomposedClusters.empty());
+        // FIXME: This code path does not support small caps.
+        isSystemFallback = true;
+
+        U16_GET(characters, 0, 0, characters.size(), baseCharacter);
+        effectiveFont = m_fontCascade.fallbackRangesAt(fonts, 0).fontForCharacter(baseCharacter);
+        if (!effectiveFont)
+            effectiveFont = &m_fontCascade.fallbackRangesAt(fonts, 0).fontForFirstRange();
+    }
+
+    class ShapingClient final : public TextShaper::Client {
+    public:
+        ShapingClient(ComplexTextController& controller, FontCascadeFonts& fonts, const Font& effectiveFont, std::span<const char16_t> characters, unsigned stringLocation, char32_t baseCharacter)
+            : m_controller(controller)
+            , m_fonts(fonts)
+            , m_effectiveFont(effectiveFont)
+            , m_characters(characters)
+            , m_stringLocation(stringLocation)
+            , m_baseCharacter(baseCharacter)
+        {
+        }
+
+        ShapedGlyphRun& createRun() final
+        {
+            m_controller.m_complexTextRuns.append(ComplexTextRun::createForShaping(m_effectiveFont, m_characters, m_stringLocation));
+            return m_controller.m_complexTextRuns.last()->shapedRun();
+        }
+
+        void didShapeRun(ShapedGlyphRun& shapedRun, const TextShaper::SubstitutedFont* substitutedFont) final
+        {
+            ASSERT(&shapedRun == &m_controller.m_complexTextRuns.last()->shapedRun());
+            auto& fontCascade = m_controller.m_fontCascade;
+            auto* fallbackFonts = m_controller.m_fallbackFonts;
+            RefPtr<const Font> runFont = m_effectiveFont.ptr();
+            if (substitutedFont) {
+                // Begin trying to see if runFont matches any of the fonts in the fallback list.
+                runFont = nullptr;
+                for (unsigned fallbackIndex = 0; ; ++fallbackIndex) {
+                    auto& fontRanges = fontCascade.fallbackRangesAt(m_fonts, fallbackIndex);
+                    if (fontRanges.isNull())
+                        break;
+                    runFont = fontRanges.fontForCharacter(m_baseCharacter);
+                    if (!runFont)
+                        continue;
+                    if (substitutedFont->isSameFont(runFont->platformData()))
+                        break;
+                    runFont = nullptr;
+                }
+                if (!runFont) {
+                    if (substitutedFont->isLastResort()) {
+                        m_controller.m_complexTextRuns.last() = ComplexTextRun::create(protect(fontCascade.primaryFont()), m_characters, m_stringLocation, shapedRun.stringBegin, shapedRun.stringEnd, m_controller.m_run.ltr());
+                        return;
+                    }
+                    Ref systemFallbackFont = protect(FontCache::forCurrentThread())->fontForPlatformData(substitutedFont->platformData());
+                    // Keep this system fallback alive. The cached shaped buffer references it only weakly (mirrors glyphDataForSystemFallback()).
+                    m_fonts->addSystemFallbackFont(systemFallbackFont.copyRef());
+                    runFont = systemFallbackFont.ptr();
+                }
+                if (fallbackFonts && runFont != &fontCascade.primaryFont())
+                    fallbackFonts->add(*runFont);
+            }
+#if USE(CORE_TEXT)
+            if (fallbackFonts && runFont != &fontCascade.primaryFont())
+                fallbackFonts->add(m_effectiveFont);
+#elif PLATFORM(WIN) && USE(CAIRO)
+            if (fallbackFonts)
+                fallbackFonts->add(m_effectiveFont);
+#endif
+
+            protect(m_controller.m_complexTextRuns.last())->finishShaping(*runFont);
+        }
+
+    private:
+        ComplexTextController& m_controller;
+        const Ref<FontCascadeFonts> m_fonts;
+        const Ref<const Font> m_effectiveFont;
+        std::span<const char16_t> m_characters;
+        unsigned m_stringLocation;
+        char32_t m_baseCharacter;
+    };
+
+    ShapingClient client { *this, fonts, *effectiveFont, characters, stringLocation, baseCharacter };
+    shaper.shape(*effectiveFont, characters, isSystemFallback, precomposedClusters, client);
+}
+
+ComplexTextController::ComplexTextRun::ComplexTextRun(const Font& font, std::span<const char16_t> characters, unsigned stringLocation)
+    : m_font(font)
+    , m_characters(characters)
+    , m_stringLocation(stringLocation)
+{
+}
+
+void ComplexTextController::ComplexTextRun::finishShaping(const Font& font)
+{
+    m_font = font;
+    m_glyphCount = m_shapedRun.glyphs.size();
+    m_textAutospaceSize = TextAutospace::textAutospaceSize(font);
 }
 
 ComplexTextController::ComplexTextRun::ComplexTextRun(const Vector<FloatSize>& advances, const Vector<FloatPoint>& origins, const Vector<Glyph>& glyphs, const Vector<unsigned>& stringIndices, FloatSize initialAdvance, const Font& font, std::span<const char16_t> characters, unsigned stringLocation, unsigned indexBegin, unsigned indexEnd, bool ltr)
-    : m_baseAdvances(advances)
-    , m_glyphOrigins(origins)
-    , m_glyphs(glyphs)
-    , m_coreTextIndices(stringIndices)
-    , m_initialAdvance(initialAdvance)
-    , m_font(font)
+    : m_font(font)
     , m_characters(characters)
-    , m_indexBegin(indexBegin)
-    , m_indexEnd(indexEnd)
     , m_glyphCount(glyphs.size())
     , m_stringLocation(stringLocation)
-    , m_isLTR(ltr)
     , m_textAutospaceSize(TextAutospace::textAutospaceSize(font))
 {
+    m_shapedRun.initialAdvance = initialAdvance;
+    m_shapedRun.stringBegin = indexBegin;
+    m_shapedRun.stringEnd = indexEnd;
+    m_shapedRun.isLTR = ltr;
+    m_shapedRun.glyphs = glyphs.span();
+    m_shapedRun.advances = advances.span();
+    m_shapedRun.origins = origins.span();
+    m_shapedRun.stringIndices = stringIndices.span();
 }
 
 } // namespace WebCore

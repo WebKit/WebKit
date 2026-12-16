@@ -535,7 +535,6 @@ list(APPEND WebCore_SOURCES
     platform/graphics/cocoa/WebMAudioUtilitiesCocoa.mm
     platform/graphics/cocoa/WebProcessGraphicsContextGLCocoa.mm
 
-    platform/graphics/coretext/ComplexTextControllerCoreText.mm
     platform/graphics/coretext/FontCascadeCoreText.cpp
     platform/graphics/coretext/FontCoreText.cpp
     platform/graphics/coretext/FontCustomPlatformDataCoreText.cpp
@@ -543,6 +542,7 @@ list(APPEND WebCore_SOURCES
     platform/graphics/coretext/GlyphPageCoreText.cpp
     platform/graphics/coretext/SimpleFontDataCoreText.cpp
     platform/graphics/coretext/TextMatrixCoreText.cpp
+    platform/graphics/coretext/TextShaperCoreText.mm
 
     platform/graphics/cv/CVUtilities.mm
     platform/graphics/cv/ImageRotationSessionVT.mm
