@@ -42,6 +42,10 @@ const mapForEach = Map.prototype.forEach;
 const mapGet = Map.prototype.get;
 const mapSet = Map.prototype.set;
 const objectHasOwn = Object.hasOwn;
+const objectPrototypeToString = Object.prototype.toString;
+const promiseConstructor = Promise;
+const promiseReject = Promise.reject;
+const promiseResolve = Promise.resolve;
 const promiseThen = Promise.prototype.then;
 const reflectApply = Reflect.apply;
 const regExpTest = RegExp.prototype.test;
@@ -96,6 +100,33 @@ function safelyReadStringProperty(value, property)
     } catch { }
 
     return undefined;
+}
+
+function exceptionText(error)
+{
+    try {
+        let text = convertToString(error);
+        if (typeof text === "string")
+            return text;
+    } catch { }
+
+    try {
+        let text = reflectApply(objectPrototypeToString, error, []);
+        if (typeof text === "string")
+            return text;
+    } catch { }
+
+    return "";
+}
+
+function resolvePromise(value)
+{
+    return reflectApply(promiseResolve, promiseConstructor, [value]);
+}
+
+function rejectPromise(error)
+{
+    return reflectApply(promiseReject, promiseConstructor, [error]);
 }
 
 function createBidiScriptError(error, name, fallbackMessage)
@@ -452,8 +483,7 @@ let AutomationSessionProxy = class AutomationSessionProxy
 
         let errorProperties = {
             exception: serializedException,
-            name: safelyReadStringProperty(error, "name"),
-            message: safelyReadStringProperty(error, "message"),
+            text: exceptionText(error),
             stack: safelyReadStringProperty(error, "stack")
         };
         return { success: false, error: errorProperties };
@@ -464,7 +494,7 @@ let AutomationSessionProxy = class AutomationSessionProxy
         let timeoutPromise;
         let timeoutIdentifier = 0;
         if (callbackTimeout >= 0) {
-            timeoutPromise = new Promise((resolve, reject) => {
+            timeoutPromise = new promiseConstructor((resolve, reject) => {
                 timeoutIdentifier = setTimeout(() => {
                     reject({ name: "JavaScriptTimeout", message: `script timed out after ${callbackTimeout}ms` });
                 }, callbackTimeout);
@@ -499,32 +529,44 @@ let AutomationSessionProxy = class AutomationSessionProxy
             if (prefix)
                 prefix += "\n";
 
-            let functionValue = evaluate(prefix + "(" + lines.join("\n") + "\n)");
-            if (typeof functionValue !== "function")
-                throw new InvalidArgumentError("Function declaration did not evaluate to a callable value.");
+            let functionValue;
+            try {
+                functionValue = evaluate(`${prefix}(${lines.join("\n")}\n)`);
+            } catch (error) {
+                executionPromise = resolvePromise(this._bidiExceptionResult(error));
+            }
 
-            let result = callFunctionWithUserActivation(userActivation, functionValue, thisValue, ...argumentValues);
+            if (!executionPromise) {
+                if (typeof functionValue !== "function")
+                    throw new InvalidArgumentError("Function declaration did not evaluate to a callable value.");
 
-            if (awaitPromise && isPromise(result))
-                // Await with the built-in then, which ECMAScript Await uses, not one that page script installed.
-                executionPromise = reflectApply(promiseThen, result, [serializeResult, error => this._bidiExceptionResult(error)]);
-            else {
+                let result;
                 try {
-                    executionPromise = Promise.resolve(serializeResult(result));
+                    result = callFunctionWithUserActivation(userActivation, functionValue, thisValue, ...argumentValues);
                 } catch (error) {
-                    executionPromise = Promise.reject(error);
+                    executionPromise = resolvePromise(this._bidiExceptionResult(error));
+                }
+
+                if (!executionPromise) {
+                    if (awaitPromise && isPromise(result))
+                        // Await with the built-in then, which ECMAScript Await uses, not one that page script installed.
+                        executionPromise = reflectApply(promiseThen, result, [serializeResult, error => this._bidiExceptionResult(error)]);
+                    else {
+                        try {
+                            executionPromise = resolvePromise(serializeResult(result));
+                        } catch (error) {
+                            executionPromise = rejectPromise(error);
+                        }
+                    }
                 }
             }
         } catch (error) {
-            if (error instanceof InvalidArgumentError || error instanceof NoSuchHandleError || error instanceof NoSuchNodeError)
-                executionPromise = Promise.reject(error);
-            else
-                executionPromise = Promise.resolve(this._bidiExceptionResult(error));
+            executionPromise = rejectPromise(error);
         }
 
         // Settle with whichever of the call and the timeout settles first. Promise.race() and finally() would
         // look up then on Promise.prototype, which page script can replace.
-        return new Promise((resolve, reject) => {
+        return new promiseConstructor((resolve, reject) => {
             let settleWith = settle => value => {
                 if (timeoutIdentifier)
                     clearTimeout(timeoutIdentifier);

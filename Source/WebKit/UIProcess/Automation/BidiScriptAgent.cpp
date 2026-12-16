@@ -1314,14 +1314,14 @@ Ref<Inspector::Protocol::BidiScript::ExceptionDetails> BidiScriptAgent::buildExc
 {
     using namespace Inspector::Protocol;
 
-    String exceptionMessage = "JavaScript exception occurred"_s;
+    String exceptionText = "JavaScript exception occurred"_s;
     ParsedStackTrace parsedStack { .callFrames = JSON::ArrayOf<BidiScript::StackFrame>::create() };
 
     RefPtr<BidiScript::RemoteValue> exceptionValue;
 
-    String message = exceptionObject.getString("message"_s);
-    if (!message.isNull())
-        exceptionMessage = message;
+    String text = exceptionObject.getString("text"_s);
+    if (!text.isNull())
+        exceptionText = text;
 
     String stack = exceptionObject.getString("stack"_s);
     if (!stack.isNull())
@@ -1333,23 +1333,15 @@ Ref<Inspector::Protocol::BidiScript::ExceptionDetails> BidiScriptAgent::buildExc
     }
 
     if (!exceptionValue) {
-        auto errorObject = JSON::Object::create();
-        String name = exceptionObject.getString("name"_s);
-        errorObject->setString("name"_s, name.isNull() ? "Error"_s : name);
-        errorObject->setString("message"_s, exceptionMessage);
-        if (!stack.isNull())
-            errorObject->setString("stack"_s, stack);
-
         exceptionValue = BidiScript::RemoteValue::create()
             .setType(BidiScript::RemoteValueType::Error)
             .release();
-        exceptionValue->setValue(WTF::move(errorObject));
     }
 
     return BidiScript::ExceptionDetails::create()
         .setLineNumber(parsedStack.topLineNumber)
         .setColumnNumber(parsedStack.topColumnNumber)
-        .setText(exceptionMessage)
+        .setText(exceptionText)
         .setException(exceptionValue.releaseNonNull())
         .setStackTrace(BidiScript::StackTrace::create()
             .setCallFrames(WTF::move(parsedStack.callFrames))
