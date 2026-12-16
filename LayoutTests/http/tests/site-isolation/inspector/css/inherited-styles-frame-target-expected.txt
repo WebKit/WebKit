@@ -13,3 +13,9 @@ PASS: Should find the ::before pseudo element node.
 PASS: ::before node should have inherited styles.
 PASS: The first inherited entry should be the originating element.
 
+-- Running test case: SiteIsolation.CSS.InheritedStyles.FrameTarget.ShadowTreeElementInheritsFromHost
+PASS: Should find the #shadow-host element.
+PASS: Should find the #inner element inside the shadow tree.
+PASS: Shadow tree element should have inherited styles.
+PASS: The first inherited entry should be the shadow host.
+
