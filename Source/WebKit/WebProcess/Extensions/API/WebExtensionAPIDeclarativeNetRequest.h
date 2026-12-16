@@ -49,9 +49,11 @@ public:
 
     void updateDynamicRules(NSDictionary *options, Ref<WebExtensionCallbackHandler>&&, NSString **outExceptionString);
     void getDynamicRules(NSDictionary *filter, Ref<WebExtensionCallbackHandler>&&);
+    void getDynamicRuleIds(Ref<WebExtensionCallbackHandler>&&);
 
     void updateSessionRules(NSDictionary *options, Ref<WebExtensionCallbackHandler>&&, NSString **outExceptionString);
     void getSessionRules(NSDictionary *filter, Ref<WebExtensionCallbackHandler>&&);
+    void getSessionRuleIds(Ref<WebExtensionCallbackHandler>&&);
 
     void getMatchedRules(NSDictionary *filter, Ref<WebExtensionCallbackHandler>&&, NSString **outExceptionString);
 

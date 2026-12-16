@@ -88,8 +88,10 @@ messages -> WebExtensionContext {
     [Validator=isDeclarativeNetRequestMessageAllowed] DeclarativeNetRequestIncrementActionCount(WebKit::WebExtensionTabIdentifier tabIdentifier, double increment) -> (std::expected<void, WebKit::WebExtensionError> result)
     [Validator=isDeclarativeNetRequestMessageAllowed] DeclarativeNetRequestGetMatchedRules(std::optional<WebKit::WebExtensionTabIdentifier> tabIdentifier, std::optional<WallTime> minTimeStamp) -> (std::expected<Vector<WebKit::WebExtensionMatchedRuleParameters>, WebKit::WebExtensionError> result)
     [Validator=isDeclarativeNetRequestMessageAllowed] DeclarativeNetRequestGetDynamicRules(Vector<double> ruleIDs) -> (std::expected<String, WebKit::WebExtensionError> result)
+    [Validator=isDeclarativeNetRequestMessageAllowed] DeclarativeNetRequestGetDynamicRuleIDs() -> (Vector<double> ruleIDs)
     [Validator=isDeclarativeNetRequestMessageAllowed] DeclarativeNetRequestUpdateDynamicRules(String rulesToAddJSON, Vector<double> ruleIdsToRemove) -> (std::expected<void, WebKit::WebExtensionError> result)
     [Validator=isDeclarativeNetRequestMessageAllowed] DeclarativeNetRequestGetSessionRules(Vector<double> ruleIDs) -> (std::expected<String, WebKit::WebExtensionError> result)
+    [Validator=isDeclarativeNetRequestMessageAllowed] DeclarativeNetRequestGetSessionRuleIDs() -> (Vector<double> ruleIDs)
     [Validator=isDeclarativeNetRequestMessageAllowed] DeclarativeNetRequestUpdateSessionRules(String rulesToAddJSON, Vector<double> ruleIdsToRemove) -> (std::expected<void, WebKit::WebExtensionError> result)
 
 #if ENABLE(INSPECTOR_EXTENSIONS)
