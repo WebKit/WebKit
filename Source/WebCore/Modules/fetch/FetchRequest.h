@@ -35,6 +35,7 @@
 #include "FetchOptions.h"
 #include "FetchRequestDestination.h"
 #include "FetchRequestInit.h"
+#include "ResourceLoaderOptions.h"
 #include "ResourceRequest.h"
 #include "URLKeepingBlobAlive.h"
 
@@ -92,6 +93,8 @@ public:
     ResourceRequest resourceRequest() const;
     std::optional<FetchIdentifier> navigationPreloadIdentifier() const { return m_navigationPreloadIdentifier.asOptional(); }
     void setNavigationPreloadIdentifier(std::optional<FetchIdentifier> identifier) { m_navigationPreloadIdentifier = identifier; }
+    const NavigationRequestState& navigationRequestState() const LIFETIME_BOUND { return m_navigationRequestState; }
+    void setNavigationRequestState(NavigationRequestState&& state) { m_navigationRequestState = WTF::move(state); }
 
     RequestPriority priority() const { return m_priority; }
 
@@ -122,6 +125,7 @@ private:
     String m_referrer;
     const Ref<AbortSignal> m_signal;
     Markable<FetchIdentifier> m_navigationPreloadIdentifier;
+    NavigationRequestState m_navigationRequestState;
     bool m_enableContentExtensionsCheck { true };
     IPAddressSpace m_targetAddressSpace { IPAddressSpace::Public };
 };

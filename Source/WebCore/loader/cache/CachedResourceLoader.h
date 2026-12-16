@@ -70,7 +70,6 @@ using ResourceErrorOr = std::expected<T, ResourceError>;
 
 enum class CachePolicy : uint8_t;
 enum class ImageLoading : uint8_t { Immediate, DeferredUntilVisible };
-enum class FetchMetadataSite : uint8_t { None, SameOrigin, SameSite, CrossSite };
 
 const String& convertEnumerationToString(FetchMetadataSite);
 
@@ -179,7 +178,7 @@ public:
 
     Vector<CachedResourceHandle<CachedResource>> visibleResourcesToPrioritize();
 
-    static FetchMetadataSite computeFetchMetadataSite(const ResourceRequest&, CachedResource::Type, FetchOptions::Mode, const LocalFrame&, bool isDirectlyUserInitiatedRequest, const DocumentLoader* = nullptr);
+    static FetchMetadataSite computeFetchMetadataSite(const ResourceRequest&, CachedResource::Type, const ResourceLoaderOptions&, const LocalFrame&, bool isDirectlyUserInitiatedRequest, const DocumentLoader* = nullptr);
     static FetchMetadataSite computeFetchMetadataSiteAfterRedirection(const ResourceRequest&, CachedResource::Type, FetchOptions::Mode, const SecurityOrigin& originalOrigin, FetchMetadataSite originalSite, bool isDirectlyUserInitiatedRequest);
 
 private:

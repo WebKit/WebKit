@@ -218,6 +218,17 @@ void ServiceWorkerFetchTask::contextClosed()
     cannotHandle();
 }
 
+static FetchMetadataSite parseFetchMetadataSite(StringView value)
+{
+    if (value == "none"_s)
+        return FetchMetadataSite::None;
+    if (value == "same-site"_s)
+        return FetchMetadataSite::SameSite;
+    if (value == "cross-site"_s)
+        return FetchMetadataSite::CrossSite;
+    return FetchMetadataSite::SameOrigin;
+}
+
 void ServiceWorkerFetchTask::startFetch()
 {
     ASSERT(m_loader);
@@ -233,6 +244,10 @@ void ServiceWorkerFetchTask::startFetch()
     loader->consumeSandboxExtensionsIfNeeded();
     auto& options = loader->parameters().options;
     auto referrer = m_currentRequest.httpReferrer();
+
+    NavigationRequestState navigationRequestState;
+    if (options.mode == FetchOptions::Mode::Navigate)
+        navigationRequestState.redirectChainSite = parseFetchMetadataSite(m_currentRequest.httpHeaderField(HTTPHeaderName::SecFetchSite));
 
     // We are intercepting fetch calls after going through the HTTP layer, which may add some specific headers.
     auto request = m_currentRequest;
@@ -250,7 +265,7 @@ void ServiceWorkerFetchTask::startFetch()
     RefPtr connection = serviceWorkerConnection();
     ASSERT(connection);
     if (connection)
-        connection->send(Messages::WebSWContextManagerConnection::StartFetch { *m_serverConnectionIdentifier, *m_serviceWorkerIdentifier, m_fetchIdentifier, request, options, IPC::FormDataReference { m_currentRequest.httpBody() }, referrer, m_preloader && m_preloader->isServiceWorkerNavigationPreloadEnabled(), clientIdentifier, resultingClientIdentifier }, 0);
+        connection->send(Messages::WebSWContextManagerConnection::StartFetch { *m_serverConnectionIdentifier, *m_serviceWorkerIdentifier, m_fetchIdentifier, request, options, IPC::FormDataReference { m_currentRequest.httpBody() }, referrer, navigationRequestState, m_preloader && m_preloader->isServiceWorkerNavigationPreloadEnabled(), clientIdentifier, resultingClientIdentifier }, 0);
 
     if (m_preloader && m_preloader->didReceiveResponseOrError())
         sendNavigationPreloadUpdate();

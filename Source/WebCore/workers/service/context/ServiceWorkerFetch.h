@@ -46,6 +46,7 @@ class ResourceRequest;
 class ServiceWorkerGlobalScope;
 class ServiceWorkerGlobalScope;
 class SharedBuffer;
+struct NavigationRequestState;
 
 namespace ServiceWorkerFetch {
 class Client : public ThreadSafeRefCountedAndCanMakeThreadSafeWeakPtr<Client, WTF::DestructionThread::Main> {
@@ -78,7 +79,7 @@ inline void Client::cancel()
     doCancel();
 }
 
-void dispatchFetchEvent(Ref<Client>&&, ServiceWorkerGlobalScope&, ResourceRequest&&, String&& referrer, FetchOptions&&, SWServerConnectionIdentifier, FetchIdentifier, bool isServiceWorkerNavigationPreloadEnabled, String&& clientIdentifier, String&& resultingClientIdentifier);
+void dispatchFetchEvent(Ref<Client>&&, ServiceWorkerGlobalScope&, ResourceRequest&&, String&& referrer, NavigationRequestState&&, FetchOptions&&, SWServerConnectionIdentifier, FetchIdentifier, bool isServiceWorkerNavigationPreloadEnabled, String&& clientIdentifier, String&& resultingClientIdentifier);
 
 WEBCORE_EXPORT ResourceError validateResponse(const ResourceResponse&, FetchOptionsMode, FetchOptionsRedirect);
 };

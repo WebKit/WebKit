@@ -185,6 +185,19 @@ enum class WebCore::ServiceWorkersMode : uint8_t {
     Only
 };
 
+header: <WebCore/ResourceLoaderOptions.h>
+enum class WebCore::FetchMetadataSite : uint8_t {
+    None,
+    SameOrigin,
+    SameSite,
+    CrossSite
+};
+
+header: <WebCore/ResourceLoaderOptions.h>
+[CustomHeader] struct WebCore::NavigationRequestState {
+    WebCore::FetchMetadataSite redirectChainSite;
+};
+
 header: <WebCore/ShouldTreatAsContinuingLoad.h>
 enum class WebCore::ShouldTreatAsContinuingLoad : uint8_t {
     No,
