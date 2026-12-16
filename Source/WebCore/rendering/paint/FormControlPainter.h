@@ -46,6 +46,10 @@ namespace Style {
 class ComputedStyle;
 }
 
+namespace DisplayIterator {
+class BlockBox;
+}
+
 namespace Paint {
 
 // List boxes and file upload controls paint their own parts before and after their block's.
@@ -53,8 +57,8 @@ class FormControlPainter {
 public:
     static bool paintsPartsAroundBlock(const RenderBlock&);
     // Returns false when the control and its block paint nothing.
-    static bool paintBeforeBlock(const RenderBlock&, PaintInfo&, const LayoutPoint& paintOffset);
-    static void paintAfterBlock(const RenderBlock&, PaintInfo&, const LayoutPoint& paintOffset);
+    static bool paintBeforeBlock(const DisplayIterator::BlockBox&, PaintInfo&, const LayoutPoint& paintOffset);
+    static void paintAfterBlock(const DisplayIterator::BlockBox&, PaintInfo&, const LayoutPoint& paintOffset);
 
 private:
     using ListBoxItemPainter = Function<void(PaintInfo&, const LayoutPoint&, int listItemIndex)>;
@@ -63,7 +67,7 @@ private:
     static void paintListBoxItemBackground(const RenderListBox&, PaintInfo&, const LayoutPoint& paintOffset, int listIndex);
     static void paintListBoxScrollbar(const RenderListBox&, PaintInfo&, const LayoutPoint& paintOffset, Scrollbar&);
 
-    static void paintFileUploadControl(const RenderFileUploadControl&, PaintInfo&, const LayoutPoint& paintOffset);
+    static void paintFileUploadControl(const DisplayIterator::BlockBox&, PaintInfo&, const LayoutPoint& paintOffset);
 };
 
 } // namespace Paint

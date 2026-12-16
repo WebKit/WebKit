@@ -74,6 +74,9 @@ public:
 
     LayoutSize borderBoxSize() const;
     LayoutRect borderBoxRect() const { return { { }, borderBoxSize() }; }
+    RectEdges<LayoutUnit> borderWidths() const;
+    // Relative to the border box origin.
+    LayoutRect contentBoxRect() const;
     // Physical, relative to the border box origin.
     LayoutRect visualOverflowRect() const;
 

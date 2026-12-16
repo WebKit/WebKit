@@ -146,6 +146,16 @@ LayoutSize Box::borderBoxSize() const
     return m_renderer->borderBoxSize();
 }
 
+RectEdges<LayoutUnit> Box::borderWidths() const
+{
+    return protect(*m_renderer)->borderWidths();
+}
+
+LayoutRect Box::contentBoxRect() const
+{
+    return protect(*m_renderer)->contentBoxRect();
+}
+
 LayoutRect Box::visualOverflowRect() const
 {
     CheckedRef renderer = *m_renderer;

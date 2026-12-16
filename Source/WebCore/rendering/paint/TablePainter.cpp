@@ -806,8 +806,8 @@ void TablePainter::paintBackgroundsBehindCell(const DisplayIterator::TableCellBo
     if (paintBackgroundObject)
         paintInfo.context().clip({ cellOrigin, cellBox.borderBoxSize() });
     else if (shouldClip) {
-        LayoutRect clipRect(cellOrigin.x() + cell->borderLeft(), cellOrigin.y() + cell->borderTop(),
-            cellBox.borderBoxSize().width() - cell->borderLeft() - cell->borderRight(), cellBox.borderBoxSize().height() - cell->borderTop() - cell->borderBottom());
+        LayoutRect clipRect { cellOrigin, cellBox.borderBoxSize() };
+        clipRect.contract(cellBox.borderWidths());
         paintInfo.context().clip(clipRect);
     }
     LayoutRect fillRect;

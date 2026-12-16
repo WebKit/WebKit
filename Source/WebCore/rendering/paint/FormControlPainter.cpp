@@ -30,6 +30,7 @@
 
 #include "CSSFontSelector.h"
 #include "ContainerNodeInlines.h"
+#include "DisplayIteratorBox.h"
 #include "DocumentInlines.h"
 #include "FileList.h"
 #include "FontCascadeInlines.h"
@@ -99,9 +100,10 @@ bool FormControlPainter::paintsPartsAroundBlock(const RenderBlock& block)
     return is<RenderListBox>(block) || is<RenderFileUploadControl>(block);
 }
 
-bool FormControlPainter::paintBeforeBlock(const RenderBlock& block, PaintInfo& paintInfo, const LayoutPoint& paintOffset)
+bool FormControlPainter::paintBeforeBlock(const DisplayIterator::BlockBox& box, PaintInfo& paintInfo, const LayoutPoint& paintOffset)
 {
-    if (block.usedStyle().visibility() != UsedVisibility::Visible)
+    CheckedRef block = box.renderer();
+    if (block->usedStyle().visibility() != UsedVisibility::Visible)
         return false;
 
     if (CheckedPtr listBox = dynamicDowncast<RenderListBox>(block)) {
@@ -115,13 +117,13 @@ bool FormControlPainter::paintBeforeBlock(const RenderBlock& block, PaintInfo& p
     }
 
     if (!paintInfo.context().paintingDisabled())
-        paintFileUploadControl(downcast<RenderFileUploadControl>(block), paintInfo, paintOffset);
+        paintFileUploadControl(box, paintInfo, paintOffset);
     return true;
 }
 
-void FormControlPainter::paintAfterBlock(const RenderBlock& block, PaintInfo& paintInfo, const LayoutPoint& paintOffset)
+void FormControlPainter::paintAfterBlock(const DisplayIterator::BlockBox& box, PaintInfo& paintInfo, const LayoutPoint& paintOffset)
 {
-    CheckedPtr listBox = dynamicDowncast<RenderListBox>(block);
+    CheckedPtr listBox = dynamicDowncast<RenderListBox>(box.renderer());
     if (!listBox)
         return;
 
@@ -241,53 +243,57 @@ void FormControlPainter::paintListBoxScrollbar(const RenderListBox& listBox, Pai
     scrollbar.paint(paintInfo.context(), snappedIntRect(paintInfo.rect));
 }
 
-void FormControlPainter::paintFileUploadControl(const RenderFileUploadControl& control, PaintInfo& paintInfo, const LayoutPoint& paintOffset)
+void FormControlPainter::paintFileUploadControl(const DisplayIterator::BlockBox& box, PaintInfo& paintInfo, const LayoutPoint& paintOffset)
 {
+    CheckedRef control = downcast<RenderFileUploadControl>(box.renderer());
     // Push a clip.
     GraphicsContextStateSaver stateSaver(paintInfo.context(), false);
     if (paintInfo.phase == PaintPhase::Foreground || paintInfo.phase == PaintPhase::ChildBlockBackgrounds) {
-        auto clipRect = enclosingIntRect(LayoutRect(paintOffset.x() + control.borderLeft(), paintOffset.y() + control.borderTop(), control.borderBoxWidth() - control.borderLeft() - control.borderRight(), control.borderBoxHeight() - control.borderBottom() - control.borderTop() + RenderFileUploadControl::buttonShadowHeight));
+        LayoutRect contentRect { paintOffset, box.borderBoxSize() };
+        contentRect.contract(box.borderWidths());
+        contentRect.setHeight(contentRect.height() + RenderFileUploadControl::buttonShadowHeight);
+        auto clipRect = enclosingIntRect(contentRect);
         if (clipRect.isEmpty())
             return;
         stateSaver.save();
         paintInfo.context().clip(clipRect);
     }
 
-    auto isHorizontalWritingMode = control.writingMode().isHorizontal();
-    auto isBlockFlipped = control.writingMode().isBlockFlipped();
+    auto isHorizontalWritingMode = control->writingMode().isHorizontal();
+    auto isBlockFlipped = control->writingMode().isBlockFlipped();
     auto logicalPaintOffset = isHorizontalWritingMode ? paintOffset : paintOffset.transposedPoint();
 
     if (paintInfo.phase == PaintPhase::Foreground) {
-        const String& displayedFilename = control.fileTextValue();
-        CheckedRef style = control.style();
+        const String& displayedFilename = control->fileTextValue();
+        CheckedRef style = control->style();
         auto& font = style->fontCascade();
         TextRun textRun = RenderBlock::constructTextRun(displayedFilename, style, ExpansionBehavior::allowRightOnly(), RespectDirection | RespectDirectionOverride);
 #if PLATFORM(COCOA)
-        int iconLogicalHeight = RenderFileUploadControl::nodeLogicalHeight(control.uploadButton());
+        int iconLogicalHeight = RenderFileUploadControl::nodeLogicalHeight(control->uploadButton());
         int iconLogicalWidth = iconLogicalHeight;
 #else
         int iconLogicalHeight = RenderFileUploadControl::iconLogicalHeight;
         int iconLogicalWidth = RenderFileUploadControl::iconLogicalWidth;
 #endif
         // Determine where the filename should be placed
-        LayoutUnit contentLogicalLeft = logicalPaintOffset.x() + control.logicalLeftOffsetForContent();
-        if (control.writingMode().isLogicalLeftInlineStart())
-            contentLogicalLeft += control.textIndentOffset();
+        LayoutUnit contentLogicalLeft = logicalPaintOffset.x() + control->logicalLeftOffsetForContent();
+        if (control->writingMode().isLogicalLeftInlineStart())
+            contentLogicalLeft += control->textIndentOffset();
         else
-            contentLogicalLeft -= control.textIndentOffset();
+            contentLogicalLeft -= control->textIndentOffset();
 
-        RefPtr button = control.uploadButton();
+        RefPtr button = control->uploadButton();
         if (!button)
             return;
 
         LayoutUnit buttonLogicalWidth = RenderFileUploadControl::nodeLogicalWidth(button);
         LayoutUnit buttonAndIconLogicalWidth = buttonLogicalWidth + RenderFileUploadControl::afterButtonSpacing
-            + (control.inputElement().icon() ? iconLogicalWidth + RenderFileUploadControl::iconFilenameSpacing : 0);
+            + (control->inputElement().icon() ? iconLogicalWidth + RenderFileUploadControl::iconFilenameSpacing : 0);
         LayoutUnit textLogicalLeft;
-        if (control.writingMode().isLogicalLeftInlineStart())
+        if (control->writingMode().isLogicalLeftInlineStart())
             textLogicalLeft = contentLogicalLeft + buttonAndIconLogicalWidth;
         else
-            textLogicalLeft = contentLogicalLeft + control.contentBoxLogicalWidth() - buttonAndIconLogicalWidth - font.width(textRun);
+            textLogicalLeft = contentLogicalLeft + control->contentBoxLogicalWidth() - buttonAndIconLogicalWidth - font.width(textRun);
 
         // We want to match the button's baseline
         // FIXME: Make &control work with transforms.
@@ -296,8 +302,8 @@ void FormControlPainter::paintFileUploadControl(const RenderFileUploadControl& c
                 if (CheckedPtr buttonTextRenderer = buttonRenderer->textRenderer()) {
                     if (auto textBox = InlineIterator::lineLeftmostTextBoxFor(*buttonTextRenderer)) {
                         auto textVisualRect = textBox->blockStartRelativePhysicalRect();
-                        textVisualRect.setLocation(buttonTextRenderer->localToContainerPoint(textVisualRect.location(), &control));
-                        textVisualRect.moveBy(roundPointToDevicePixels(paintOffset, control.documentState().deviceScaleFactor));
+                        textVisualRect.setLocation(buttonTextRenderer->localToContainerPoint(textVisualRect.location(), control.ptr()));
+                        textVisualRect.moveBy(roundPointToDevicePixels(paintOffset, control->documentState().deviceScaleFactor));
 
                         auto metrics = textBox->style()->fontCascade().metricsOfPrimaryFont();
 
@@ -316,7 +322,7 @@ void FormControlPainter::paintFileUploadControl(const RenderFileUploadControl& c
                 }
             }
             // File upload button is display: none (see ::file-selector-button).
-            return roundToDevicePixel(control.marginBoxLogicalHeight(control.containingBlock()->writingMode()), control.documentState().deviceScaleFactor);
+            return roundToDevicePixel(control->marginBoxLogicalHeight(control->containingBlock()->writingMode()), control->documentState().deviceScaleFactor);
         }();
 
         paintInfo.context().setFillColor(style->visitedDependentColorApplyingColorFilter());
@@ -325,17 +331,17 @@ void FormControlPainter::paintFileUploadControl(const RenderFileUploadControl& c
         {
             GraphicsContextStateSaver stateSaver(paintInfo.context());
 
-            if (control.writingMode().isLineOverLeft()) {
+            if (control->writingMode().isLineOverLeft()) {
                 textLogicalLeft += font.width(textRun);
                 textLogicalTop += font.metricsOfPrimaryFont().ascent();
             }
 
-            auto textOrigin = roundPointToDevicePixels({ textLogicalLeft, textLogicalTop }, control.documentState().deviceScaleFactor);
+            auto textOrigin = roundPointToDevicePixels({ textLogicalLeft, textLogicalTop }, control->documentState().deviceScaleFactor);
             if (!isHorizontalWritingMode) {
                 textOrigin = textOrigin.transposedPoint();
 
                 paintInfo.context().translate(textOrigin);
-                if (control.writingMode().isLineOverLeft())
+                if (control->writingMode().isLineOverLeft())
                     paintInfo.context().rotate(-piOverTwoFloat);
                 else
                     paintInfo.context().rotate(piOverTwoFloat);
@@ -345,19 +351,19 @@ void FormControlPainter::paintFileUploadControl(const RenderFileUploadControl& c
             font.drawBidiText(paintInfo.context(), textRun, textOrigin);
         }
 
-        if (control.inputElement().icon()) {
+        if (control->inputElement().icon()) {
             // Determine where the icon should be placed
-            LayoutUnit borderAndPaddingOffsetForIcon = (!isHorizontalWritingMode && isBlockFlipped) ? control.borderAndPaddingAfter() : control.borderAndPaddingBefore();
-            LayoutUnit iconLogicalTop = logicalPaintOffset.y() + borderAndPaddingOffsetForIcon + (control.contentBoxLogicalHeight() - iconLogicalHeight) / 2;
+            LayoutUnit borderAndPaddingOffsetForIcon = (!isHorizontalWritingMode && isBlockFlipped) ? control->borderAndPaddingAfter() : control->borderAndPaddingBefore();
+            LayoutUnit iconLogicalTop = logicalPaintOffset.y() + borderAndPaddingOffsetForIcon + (control->contentBoxLogicalHeight() - iconLogicalHeight) / 2;
 
-            if (control.writingMode().isLineOverLeft())
-                iconLogicalTop += (control.contentBoxLogicalHeight() - iconLogicalHeight) / 2;
+            if (control->writingMode().isLineOverLeft())
+                iconLogicalTop += (control->contentBoxLogicalHeight() - iconLogicalHeight) / 2;
 
             LayoutUnit iconLogicalLeft;
-            if (control.writingMode().isLogicalLeftInlineStart())
+            if (control->writingMode().isLogicalLeftInlineStart())
                 iconLogicalLeft = contentLogicalLeft + buttonLogicalWidth + RenderFileUploadControl::afterButtonSpacing;
             else
-                iconLogicalLeft = contentLogicalLeft + control.contentBoxLogicalWidth() - buttonLogicalWidth - RenderFileUploadControl::afterButtonSpacing - iconLogicalWidth;
+                iconLogicalLeft = contentLogicalLeft + control->contentBoxLogicalWidth() - buttonLogicalWidth - RenderFileUploadControl::afterButtonSpacing - iconLogicalWidth;
 
             IntRect iconRect(iconLogicalLeft, iconLogicalTop, iconLogicalWidth, iconLogicalHeight);
             if (!isHorizontalWritingMode)
@@ -366,12 +372,12 @@ void FormControlPainter::paintFileUploadControl(const RenderFileUploadControl& c
 #if PLATFORM(COCOA)
             if (CheckedPtr buttonRenderer = downcast<RenderButton>(button->renderer())) {
                 // Draw the file icon and decorations.
-                auto decorationsType = control.inputElement().files()->length() == 1 ? RenderTheme::FileUploadDecorations::SingleFile : RenderTheme::FileUploadDecorations::MultipleFiles;
-                control.theme().paintFileUploadIconDecorations(control, *buttonRenderer, paintInfo, iconRect, protect(control.inputElement().icon()), decorationsType);
+                auto decorationsType = control->inputElement().files()->length() == 1 ? RenderTheme::FileUploadDecorations::SingleFile : RenderTheme::FileUploadDecorations::MultipleFiles;
+                control->theme().paintFileUploadIconDecorations(control, *buttonRenderer, paintInfo, iconRect, protect(control->inputElement().icon()), decorationsType);
             }
 #else
             // Draw the file icon
-            control.inputElement().icon()->paint(paintInfo.context(), iconRect);
+            control->inputElement().icon()->paint(paintInfo.context(), iconRect);
 #endif
         }
     }

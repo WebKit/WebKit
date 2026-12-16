@@ -545,7 +545,7 @@ void BlockPainter::paintContentsAndDecorations(const DisplayIterator::BlockBox& 
 {
     CheckedRef block = box.renderer();
     bool paintsFormControlParts = FormControlPainter::paintsPartsAroundBlock(block);
-    if (paintsFormControlParts && !FormControlPainter::paintBeforeBlock(block, paintInfo, paintOffset))
+    if (paintsFormControlParts && !FormControlPainter::paintBeforeBlock(box, paintInfo, paintOffset))
         return;
 
     auto action = paintBeforeContents(box, paintInfo, paintOffset);
@@ -556,7 +556,7 @@ void BlockPainter::paintContentsAndDecorations(const DisplayIterator::BlockBox& 
     }
 
     if (paintsFormControlParts)
-        FormControlPainter::paintAfterBlock(block, paintInfo, paintOffset);
+        FormControlPainter::paintAfterBlock(box, paintInfo, paintOffset);
 }
 
 LayoutPoint BlockPainter::scrolledPaintOffset(const RenderBlock& block, const LayoutPoint& paintOffset)

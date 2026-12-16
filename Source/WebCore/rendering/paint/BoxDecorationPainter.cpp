@@ -259,7 +259,7 @@ void BoxDecorationPainter::paintTableCellDecorations(const RenderTableCell& cell
     // For collapsed borders, we expand from inner edge to outer edge for inset shadow painting.
     LayoutRect insetShadowRect = paintRect;
     if (table->collapseBorders())
-        insetShadowRect.expand(RectEdges<LayoutUnit> { cell.borderTop(), cell.borderRight(), cell.borderBottom(), cell.borderLeft() });
+        insetShadowRect.expand(m_box.borderWidths());
 
     backgroundPainter.paintBoxShadow(insetShadowRect, cell.usedStyle(), Style::ShadowStyle::Inset);
 

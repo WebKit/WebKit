@@ -96,7 +96,7 @@ bool ReplacedHitTester::hitTestImage(const DisplayIterator::ReplacedBox& box, co
     if (tempResult.innerNode() && image->element()) {
         ASSERT(imageMapIsCurrent(image));
         if (RefPtr imageMap = image->imageMap()) {
-            LayoutRect contentBox = image->contentBoxRect();
+            LayoutRect contentBox = box.contentBoxRect();
             float scaleFactor = 1 / image->style().usedZoom();
             LayoutPoint mapLocation = locationInContainer.point() - toLayoutSize(origin) - toLayoutSize(contentBox.location());
             mapLocation.scale(scaleFactor);
@@ -150,7 +150,7 @@ bool ReplacedHitTester::hitTestWidget(const DisplayIterator::ReplacedBox& box, c
     CheckedRef renderWidget = downcast<RenderWidget>(box.renderer());
     auto shouldHitTestChildFrameContent = request.allowsChildFrameContent() || (request.allowsVisibleChildFrameContent() && renderWidget->visibleToHitTesting(request));
     RefPtr childFrameView = dynamicDowncast<LocalFrameView>(renderWidget->widget());
-    auto visibleWidgetRect = intersection(renderWidget->replacedContentPaintRect(), renderWidget->contentBoxRect());
+    auto visibleWidgetRect = intersection(renderWidget->replacedContentPaintRect(), box.contentBoxRect());
     auto childFrameContentIsVisibleAtLocation = [&] {
         if (request.ignoreClipping())
             return true;
