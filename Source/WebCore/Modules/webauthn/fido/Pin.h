@@ -84,6 +84,19 @@ constexpr int64_t kProtocolVersion = 1;
 // encodeCOSEPublicKey takes a raw ECDH256 public key and returns it as a COSE structure.
 WEBCORE_EXPORT cbor::CBORValue::MapValue encodeCOSEPublicKey(const Vector<uint8_t>& key);
 
+// The shared secret both sides of a PIN/UV auth protocol derive from their key agreement keys.
+// https://fidoalliance.org/specs/fido-v2.1-ps-20210615/fido-client-to-authenticator-protocol-v2.1-ps-20210615.html#pinProto1
+// https://fidoalliance.org/specs/fido-v2.1-ps-20210615/fido-client-to-authenticator-protocol-v2.1-ps-20210615.html#pinProto2
+struct SharedSecret {
+    Ref<WebCore::CryptoKeyAES> aesKey;
+    Ref<WebCore::CryptoKeyHMAC> hmacKey;
+};
+
+WEBCORE_EXPORT std::optional<SharedSecret> deriveSharedSecret(PINUVAuthProtocol, const WebCore::CryptoKeyEC& privateKey, const WebCore::CryptoKeyEC& peerKey);
+WEBCORE_EXPORT Vector<uint8_t> encrypt(PINUVAuthProtocol, const WebCore::CryptoKeyAES&, const Vector<uint8_t>& plaintext);
+WEBCORE_EXPORT Vector<uint8_t> decrypt(PINUVAuthProtocol, const WebCore::CryptoKeyAES&, const Vector<uint8_t>& ciphertext);
+WEBCORE_EXPORT Vector<uint8_t> authenticate(PINUVAuthProtocol, const WebCore::CryptoKeyHMAC&, const Vector<uint8_t>& message);
+
 // validateAndConvertToUTF8 convert the input to a UTF8 CString if it is a syntactically valid PIN.
 WEBCORE_EXPORT std::optional<UTF8CString> validateAndConvertToUTF8(const String& pin);
 

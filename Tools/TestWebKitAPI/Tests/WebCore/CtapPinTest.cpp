@@ -629,6 +629,44 @@ TEST(CtapPinTest, TestHmacSecretResponseInvalidSize)
     EXPECT_FALSE(response);
 }
 
+static void testAuthenticatorSharedSecretMatchesPlatform(PINUVAuthProtocol protocol)
+{
+    auto authenticatorKeyPairResult = CryptoKeyEC::generatePair(CryptoAlgorithmIdentifier::ECDH, "P-256"_s, true, CryptoKeyUsageDeriveBits);
+    ASSERT_FALSE(authenticatorKeyPairResult.hasException());
+    auto authenticatorKeyPair = authenticatorKeyPairResult.releaseReturnValue();
+
+    Vector<uint8_t> salt1(FillWith { }, 32, 0x01);
+    Vector<uint8_t> salt2(FillWith { }, 32, 0x02);
+    auto request = HmacSecretRequest::create(protocol, salt1, salt2, downcast<CryptoKeyEC>(*authenticatorKeyPair.publicKey));
+    ASSERT_TRUE(request);
+
+    auto platformKey = KeyAgreementResponse::parseFromCOSE(request->coseKey());
+    ASSERT_TRUE(platformKey);
+    auto sharedSecret = deriveSharedSecret(protocol, downcast<CryptoKeyEC>(*authenticatorKeyPair.privateKey), platformKey->peerKey);
+    ASSERT_TRUE(sharedSecret);
+
+    EXPECT_EQ(authenticate(protocol, sharedSecret->hmacKey, request->saltEnc()), request->saltAuth());
+
+    auto salts = salt1;
+    salts.appendVector(salt2);
+    EXPECT_EQ(decrypt(protocol, sharedSecret->aesKey, request->saltEnc()), salts);
+
+    Vector<uint8_t> output(FillWith { }, 64, 0x03);
+    auto response = HmacSecretResponse::parse(protocol, request->sharedKey(), encrypt(protocol, sharedSecret->aesKey, output));
+    ASSERT_TRUE(response);
+    EXPECT_EQ(response->output(), output);
+}
+
+TEST(CtapPinTest, TestAuthenticatorSharedSecretMatchesPlatformProtocol1)
+{
+    testAuthenticatorSharedSecretMatchesPlatform(PINUVAuthProtocol::kPinProtocol1);
+}
+
+TEST(CtapPinTest, TestAuthenticatorSharedSecretMatchesPlatformProtocol2)
+{
+    testAuthenticatorSharedSecretMatchesPlatform(PINUVAuthProtocol::kPinProtocol2);
+}
+
 } // namespace TestWebKitAPI
 
 #endif // ENABLE(WEB_AUTHN)
