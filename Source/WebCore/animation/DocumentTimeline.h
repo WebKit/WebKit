@@ -25,6 +25,7 @@
 
 #pragma once
 
+#include "ActiveDOMObject.h"
 #include "AnimationFrameRate.h"
 #include "AnimationTimeline.h"
 #include "DocumentTimelineOptions.h"
@@ -46,6 +47,11 @@ class WeakPtrImplWithEventTargetData;
 class WebAnimation;
 
 struct CustomAnimationOptions;
+
+struct PendingAnimationEvent {
+    Ref<AnimationEventBase> event;
+    RefPtr<ActiveDOMObject::PendingActivity<WebAnimation>> animationPendingActivity;
+};
 
 class DocumentTimeline final : public AnimationTimeline
 {
@@ -72,7 +78,7 @@ public:
     
     ShouldUpdateAnimationsAndSendEvents documentWillUpdateAnimationsAndSendEvents() override;
     void removeReplacedAnimations();
-    AnimationEvents prepareForPendingAnimationEventsDispatch();
+    Vector<PendingAnimationEvent> prepareForPendingAnimationEventsDispatch();
     void documentDidUpdateAnimationsAndSendEvents();
     void styleOriginatedAnimationsWereCreated();
     void pendingStartTimeWasSetOnAnimation();
@@ -113,7 +119,7 @@ private:
 
     Timer m_tickScheduleTimer;
     HashSet<Ref<WebAnimation>> m_acceleratedAnimationsPendingRunningStateChange;
-    AnimationEvents m_pendingAnimationEvents;
+    Vector<PendingAnimationEvent> m_pendingAnimationEvents;
     WeakPtr<Document, WeakPtrImplWithEventTargetData> m_document;
     Seconds m_originTime;
     unsigned m_numberOfAnimationTimelineInvalidationsForTesting { 0 };

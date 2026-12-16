@@ -1,0 +1,106 @@
+<!DOCTYPE html>
+<html>
+<body>
+<style>
+    @keyframes fade { from { opacity: 0 } }
+</style>
+<script src="../resources/testharness.js"></script>
+<script src="../resources/testharnessreport.js"></script>
+<script>
+
+const animationFrame = () => new Promise(requestAnimationFrame);
+
+// WeakRef targets are kept alive until the end of the current task, so collect garbage and inspect WeakRefs in later tasks.
+async function collectGarbage()
+{
+    await animationFrame();
+    GCController.collect();
+    await animationFrame();
+}
+
+promise_test(async () => {
+    const numberOfAnimations = 100;
+    const animationRefs = [];
+    const handlerPayloadRefs = [];
+
+    await Promise.all(Array.from({ length: numberOfAnimations }, () => {
+        const target = document.body.appendChild(document.createElement("div"));
+        const animation = target.animate({ opacity: [0, 1] }, 1);
+        const payload = { };
+        animationRefs.push(new WeakRef(animation));
+        handlerPayloadRefs.push(new WeakRef(payload));
+        return new Promise(resolve => {
+            animation.onfinish = () => {
+                payload.finished = true;
+                target.remove();
+                resolve();
+            };
+        });
+    }));
+
+    await collectGarbage();
+
+    const aliveAnimations = animationRefs.filter(ref => ref.deref()).length;
+    const aliveHandlerPayloads = handlerPayloadRefs.filter(ref => ref.deref()).length;
+    assert_less_than(aliveAnimations, numberOfAnimations / 10, "finished animations are collected");
+    assert_less_than(aliveHandlerPayloads, numberOfAnimations / 10, "objects referenced by the finish handlers of finished animations are collected");
+}, "A finished animation that is no longer referenced is garbage collected along with what its event handlers reference.");
+
+promise_test(async () => {
+    const target = document.body.appendChild(document.createElement("div"));
+    const firstAnimation = target.animate({ opacity: [0, 1] }, 1000);
+    let collectGarbageDuringFirstFinishEvent = false;
+    firstAnimation.onfinish = () => {
+        if (collectGarbageDuringFirstFinishEvent)
+            GCController.collect();
+    };
+
+    let finishEventCount = 0;
+    const finishOtherAnimation = () => {
+        const animation = target.animate({ opacity: [0, 1] }, 1000);
+        animation.onfinish = () => finishEventCount++;
+        animation.finish();
+    };
+
+    // The finish event is now pending dispatch.
+    finishOtherAnimation();
+    GCController.collect();
+    await animationFrame();
+    await animationFrame();
+    assert_equals(finishEventCount, 1, "finish event dispatched after garbage collection while the event was pending");
+
+    // Both finish events are pending dispatch, and the event listener for the first one runs garbage collection.
+    collectGarbageDuringFirstFinishEvent = true;
+    firstAnimation.finish();
+    finishOtherAnimation();
+    await animationFrame();
+    await animationFrame();
+    assert_equals(finishEventCount, 2, "finish event dispatched after garbage collection during the dispatch of an earlier event");
+
+    target.remove();
+}, "An animation is kept alive until its pending events are dispatched.");
+
+promise_test(async () => {
+    const target = document.body.appendChild(document.createElement("div"));
+    target.style.animation = "fade 1ms";
+
+    let cancelEventCount = 0;
+    (() => {
+        const animation = target.getAnimations()[0];
+        animation.oncancel = () => cancelEventCount++;
+    })();
+
+    await new Promise(resolve => target.addEventListener("animationend", resolve, { once: true }));
+    await collectGarbage();
+
+    target.style.animation = "none";
+    await animationFrame();
+    await animationFrame();
+    assert_equals(cancelEventCount, 1, "cancel event dispatched");
+
+    target.remove();
+}, "A finished CSS animation is kept alive while style may still cancel it.");
+
+</script>
+</body>
+</html>

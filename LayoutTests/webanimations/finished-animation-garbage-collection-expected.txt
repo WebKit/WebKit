@@ -1,0 +1,5 @@
+
+PASS A finished animation that is no longer referenced is garbage collected along with what its event handlers reference.
+PASS An animation is kept alive until its pending events are dispatched.
+PASS A finished CSS animation is kept alive while style may still cancel it.
+

@@ -59,7 +59,6 @@ enum class WebAnimationType : uint8_t { CSSAnimation, CSSTransition, WebAnimatio
 
 using WeakStyleOriginatedAnimations = Vector<WeakPtr<StyleOriginatedAnimation, WeakPtrImplWithEventTargetData>>;
 using AnimationCollection = OrderedHashSet<Ref<WebAnimation>>;
-using AnimationEvents = Vector<Ref<AnimationEventBase>>;
 using CSSAnimationCollection = OrderedHashSet<Ref<CSSAnimation>>;
 
 using AnimatableCSSProperty = Variant<CSSPropertyID, AtomString>;

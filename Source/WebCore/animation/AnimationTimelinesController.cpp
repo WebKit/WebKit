@@ -246,11 +246,11 @@ void AnimationTimelinesController::updateAnimationsAndSendEvents(ReducedResoluti
         auto events = documentTimeline->prepareForPendingAnimationEventsDispatch();
 
         // 6. Perform a stable sort of the animation events in events to dispatch as follows.
-        std::ranges::stable_sort(events, compareAnimationEventsByCompositeOrder);
+        std::ranges::stable_sort(events, compareAnimationEventsByCompositeOrder, &PendingAnimationEvent::event);
 
         // 7. Dispatch each of the events in events to dispatch at their corresponding target using the order established in the previous step.
-        for (auto& event : events)
-            protect(event->target())->dispatchEvent(event);
+        for (auto& pendingEvent : events)
+            protect(pendingEvent.event->target())->dispatchEvent(pendingEvent.event);
     }
 
     // This will cancel any scheduled invalidation if we end up removing all animations.

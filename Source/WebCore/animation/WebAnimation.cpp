@@ -1778,9 +1778,26 @@ bool WebAnimation::virtualHasPendingActivity() const
 
     ASSERT(m_timeline->isMonotonic());
 
+    // A trigger can play the animation again without script.
+    if (m_trigger)
+        return true;
+
+    if (pending())
+        return true;
+
     // On a monotonic timeline, a canceled (idle) animation cannot become relevant again unless script holds a reference to it.
-    auto playStateIsIdle = !m_holdTime && !m_startTime && !pending();
-    return !playStateIsIdle;
+    if (!m_holdTime && !m_startTime)
+        return false;
+
+    // Neither can a finished animation whose finish notification steps have run, which is when its finished promise is fulfilled,
+    // since its current time is held. Style can still update the timing of a style-originated animation or cancel it though.
+    if (m_holdTime && m_finishedPromise->isFulfilled()) {
+        if (auto* styleOriginatedAnimation = dynamicDowncast<StyleOriginatedAnimation>(*this))
+            return styleOriginatedAnimation->hasOwningElement();
+        return false;
+    }
+
+    return true;
 }
 
 void WebAnimation::updateRelevance()

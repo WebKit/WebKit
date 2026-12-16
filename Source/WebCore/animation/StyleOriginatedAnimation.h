@@ -51,6 +51,7 @@ public:
     bool isStyleOriginatedAnimation() const final { return true; }
 
     NODELETE const std::optional<const Styleable> owningElement() const;
+    bool hasOwningElement() const { return !!m_owningElement; }
 
     void cancelFromStyle(WebAnimation::Silently = WebAnimation::Silently::No);
 

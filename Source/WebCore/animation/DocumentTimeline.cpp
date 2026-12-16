@@ -27,6 +27,7 @@
 #include "DocumentTimeline.h"
 
 #include "AnimationEventBase.h"
+#include "AnimationPlaybackEvent.h"
 #include "AnimationTimelinesController.h"
 #include "CSSProperty.h"
 #include "CSSTransition.h"
@@ -467,19 +468,25 @@ void DocumentTimeline::applyPendingAcceleratedAnimations()
 
 void DocumentTimeline::enqueueAnimationEvent(AnimationEventBase& event)
 {
-    m_pendingAnimationEvents.append(event);
+    // Keep the JS wrapper of the animation, and thus its event listeners, alive until an event targeting it is dispatched.
+    // AnimationTimelinesController holds onto pending events until they are all dispatched, so this also covers garbage
+    // collection triggered by a listener for an earlier event.
+    RefPtr<ActiveDOMObject::PendingActivity<WebAnimation>> animationPendingActivity;
+    if (RefPtr animation = event.animation(); animation && is<AnimationPlaybackEvent>(event))
+        animationPendingActivity = animation->makePendingActivity(*animation);
+    m_pendingAnimationEvents.append({ event, WTF::move(animationPendingActivity) });
     if (m_shouldScheduleAnimationResolutionForNewPendingEvents)
         scheduleAnimationResolution();
 }
 
 bool DocumentTimeline::hasPendingAnimationEventForAnimation(const WebAnimation& animation) const
 {
-    return m_pendingAnimationEvents.containsIf([&](auto& event) {
-        return event->animation() == &animation;
+    return m_pendingAnimationEvents.containsIf([&](auto& pendingEvent) {
+        return pendingEvent.event->animation() == &animation;
     });
 }
 
-AnimationEvents DocumentTimeline::prepareForPendingAnimationEventsDispatch()
+Vector<PendingAnimationEvent> DocumentTimeline::prepareForPendingAnimationEventsDispatch()
 {
     m_shouldScheduleAnimationResolutionForNewPendingEvents = true;
     return std::exchange(m_pendingAnimationEvents, { });
