@@ -82,7 +82,7 @@
 #include "ImageBuffer.h"
 #include "InspectorInstrumentation.h"
 #include "JSDOMWindow.h"
-#include "JSNode.h"
+#include <WebCore/JSNode.h>
 #include "JSServiceWorkerGlobalScope.h"
 #include "JSWindowProxy.h"
 #include "LocalDOMWindow.h"
