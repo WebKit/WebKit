@@ -4234,9 +4234,6 @@ imported/w3c/web-platform-tests/css/css-overflow/line-clamp/webkit-line-clamp-03
 
 # These tests expect the whole line to be displaced by the block ellipsis, which since https://github.com/w3c/csswg-drafts/issues/14448
 # instead removes characters off the end of the line. They need to be updated upstream.
-# block-ellipsis-025 and block-ellipsis-quirk-001 are updated in https://github.com/web-platform-tests/wpt/pull/66267.
-imported/w3c/web-platform-tests/css/css-overflow/line-clamp/block-ellipsis-025.html [ ImageOnlyFailure ]
-imported/w3c/web-platform-tests/css/css-overflow/line-clamp/block-ellipsis-quirk-001.html [ ImageOnlyFailure ]
 # Updating the strut tests depends on https://github.com/w3c/csswg-drafts/issues/14963.
 imported/w3c/web-platform-tests/css/css-overflow/line-clamp/block-ellipsis-018.html [ ImageOnlyFailure ]
 imported/w3c/web-platform-tests/css/css-overflow/line-clamp/block-ellipsis-036.html [ ImageOnlyFailure ]
