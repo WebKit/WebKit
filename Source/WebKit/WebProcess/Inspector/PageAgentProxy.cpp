@@ -280,20 +280,21 @@ void PageAgentProxy::didPaint(RenderObject& renderer, const LayoutRect& rect)
     if (!view)
         return;
 
-    // Draw in this frame's own contents coordinate space. The overlay's layer lives inside the
-    // scrolled-contents layer that the compositor already offsets by -scrollPosition, so passing
-    // contents coords applies that offset exactly once. Do NOT convert with contentsToRootView()
-    // (double-counts scroll) or remap through the main frame (it is a RemoteFrame here).
-    // FIXME: localToAbsoluteQuad is frame-local, so coords are in the painting frame's own space --
-    // correct only when that frame is its own local root. A same-site child frame nested inside a
-    // local root in the same process, or a local subframe reached through a remote ancestor, is
-    // drawn at the wrong offset. See webkit.org/b/308899.
-    LayoutRect absoluteRect = LayoutRect(renderer.localToAbsoluteQuad(FloatQuad { rect }).boundingBox());
-
     // Scope to this frame's local root: the overlay for that root is attached to its own compositing
     // tree, so sibling local roots in one process each flash independently.
     Ref rootFrame = view->frame().rootFrame();
-    client->showPaintRect(rootFrame.get(), snappedIntRect(absoluteRect));
+    RefPtr rootView = rootFrame->view();
+    if (!rootView)
+        return;
+
+    // Draw in the local root's contents coordinate space. The overlay's layer lives inside the local
+    // root's scrolled-contents layer, which the compositor already offsets by -scrollPosition.
+    // contentsToRootView() maps out of the painting frame through its same-process ancestors and stops
+    // at the local root, so mapping back with the local root's rootViewToContents() applies each frame's
+    // offset and scroll position exactly once. Do NOT remap through the main frame (it is a RemoteFrame here).
+    auto absoluteQuad = renderer.localToAbsoluteQuad(FloatQuad { rect });
+    auto rootContentsQuad = rootView->rootViewToContents(view->contentsToRootView(absoluteQuad));
+    client->showPaintRect(rootFrame.get(), snappedIntRect(LayoutRect(rootContentsQuad.boundingBox())));
 }
 
 void PageAgentProxy::didLayout()

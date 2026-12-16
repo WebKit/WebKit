@@ -1,0 +1,17 @@
+Tests that Page.setShowPaintRects draws a paint in a frame nested inside a cross-site iframe at that frame's offset in the iframe.
+
+
+
+== Running test suite: SiteIsolation.Page.SetShowPaintRectsNestedFrame
+-- Running test case: Setup
+PASS: Should find the cross-site root frame target.
+
+-- Running test case: RootFramePaint
+PASS: The root should draw its #target at 300, 10.
+
+-- Running test case: NestedFramePaint
+PASS: The root should draw the nested #target at 50, 80.
+
+-- Running test case: ScrolledNestedFramePaint
+PASS: The root should draw the doubly nested #target at 120, 120.
+

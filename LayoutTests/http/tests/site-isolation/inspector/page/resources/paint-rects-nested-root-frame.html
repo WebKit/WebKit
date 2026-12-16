@@ -1,0 +1,20 @@
+<!DOCTYPE html>
+<style>
+body { margin: 0; }
+#target { position: absolute; left: 300px; top: 10px; width: 40px; height: 20px; background-color: gainsboro; }
+iframe { position: absolute; left: 40px; top: 60px; width: 200px; height: 120px; border: 0; }
+</style>
+<div id="target"></div>
+<iframe src="paint-rects-nested-inner-frame.html?nest"></iframe>
+<script>
+// The inspector draws each paint rect as a translucent red layer in this local root's document-relative
+// overlay tree, positioned in this local root's contents coordinates.
+function paintRects()
+{
+    let rects = new Set;
+    let pattern = /(?:\(position ([-\d.]+) ([-\d.]+)\)\s*)?\(anchor [^)]*\)\s*\(bounds ([\d.]+) ([\d.]+)\)\s*\(backgroundColor #FF000033\)/g;
+    for (let [, x = 0, y = 0, width, height] of internals.pageOverlayLayerTreeAsText().matchAll(pattern))
+        rects.add([x, y, width, height].map(Number).join());
+    return Array.from(rects).sort();
+}
+</script>

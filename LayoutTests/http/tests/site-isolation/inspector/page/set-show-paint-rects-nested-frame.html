@@ -1,0 +1,88 @@
+<!-- webkit-test-runner [ SiteIsolationEnabled=true ] -->
+<!DOCTYPE html>
+<script src="../../../inspector/resources/inspector-test.js"></script>
+<script src="../debugger/resources/site-isolation-debugger-test-utilities.js"></script>
+<script src="../dom/resources/frame-document-splicing-test-utilities.js"></script>
+<script>
+function test() {
+    let suite = InspectorTest.createAsyncSuite("SiteIsolation.Page.SetShowPaintRectsNestedFrame");
+
+    // The cross-site iframe is a local root in its own process. It nests a same-site frame at 40, 60,
+    // which shares that process without being a local root, and which nests another at 70, 50 in turn.
+    // Every frame has a #target, at 300, 10 in the root and at 10, 20 in each nested frame.
+    let rootTarget = null;
+    let colorIndex = 0;
+
+    function sleep(ms) {
+        return new Promise((resolve) => setTimeout(resolve, ms));
+    }
+
+    async function paintRects() {
+        return JSON.parse(await evaluateInFrameTarget(rootTarget, "JSON.stringify(paintRects())"));
+    }
+
+    // Paint rects fade out, so wait for earlier ones to go before painting. Re-paint on every attempt:
+    // the paint rects toggle reaches the iframe's process asynchronously, and a paint before it is not drawn.
+    async function paintRectsForRepaintOf(targetExpression) {
+        for (let attempt = 0; attempt < 100 && (await paintRects()).length; ++attempt)
+            await sleep(50);
+
+        for (let attempt = 0; attempt < 50; ++attempt) {
+            let color = (++colorIndex % 2) ? "papayawhip" : "rebeccapurple";
+            await evaluateInFrameTarget(rootTarget, `${targetExpression}.style.backgroundColor = "${color}"`);
+            await sleep(50);
+            let rects = await paintRects();
+            if (rects.length)
+                return rects;
+        }
+        return [];
+    }
+
+    suite.addTestCase({
+        name: "Setup",
+        description: "Resolve the cross-site root frame target and enable paint rects.",
+        async test() {
+            rootTarget = await frameTargetForURLContainingWhenReady("paint-rects-nested-root-frame.html");
+            InspectorTest.expectNotNull(rootTarget, "Should find the cross-site root frame target.");
+            await PageAgent.setShowPaintRects(true);
+        }
+    });
+
+    suite.addTestCase({
+        name: "RootFramePaint",
+        description: "A paint in the local root itself should be drawn at its position in the root.",
+        async test() {
+            InspectorTest.expectShallowEqual(await paintRectsForRepaintOf(`document.getElementById("target")`), ["300,10,40,20"], "The root should draw its #target at 300, 10.");
+        }
+    });
+
+    suite.addTestCase({
+        name: "NestedFramePaint",
+        description: "A paint in a frame nested inside the local root should be drawn offset by that frame's position in the root.",
+        async test() {
+            InspectorTest.expectShallowEqual(await paintRectsForRepaintOf(`frames[0].document.getElementById("target")`), ["50,80,50,30"], "The root should draw the nested #target at 50, 80.");
+        }
+    });
+
+    suite.addTestCase({
+        name: "ScrolledNestedFramePaint",
+        description: "A paint in a frame two levels inside the local root should be drawn offset by both frames and by the scroll position between them.",
+        async test() {
+            await evaluateInFrameTarget(rootTarget, `frames[0].scrollTo(0, 10)`);
+            // 40, 60 + 70, 50 - 0, 10 (scroll) + 10, 20.
+            InspectorTest.expectShallowEqual(await paintRectsForRepaintOf(`frames[0].frames[0].document.getElementById("target")`), ["120,120,50,30"], "The root should draw the doubly nested #target at 120, 120.");
+            await PageAgent.setShowPaintRects(false);
+        }
+    });
+
+    suite.runTestCasesAndFinish();
+}
+</script>
+<style>
+body { margin: 0; }
+iframe { position: absolute; left: 0; top: 0; width: 400px; height: 200px; border: 0; }
+</style>
+<body onload="runTest()">
+<p>Tests that Page.setShowPaintRects draws a paint in a frame nested inside a cross-site iframe at that frame's offset in the iframe.</p>
+<iframe src="http://localhost:8000/site-isolation/inspector/page/resources/paint-rects-nested-root-frame.html"></iframe>
+</body>

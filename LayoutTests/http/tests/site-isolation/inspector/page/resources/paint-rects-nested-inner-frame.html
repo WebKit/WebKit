@@ -1,0 +1,14 @@
+<!DOCTYPE html>
+<style>
+body { margin: 0; height: 1000px; }
+#target { position: absolute; left: 10px; top: 20px; width: 50px; height: 30px; background-color: gainsboro; }
+iframe { position: absolute; left: 70px; top: 50px; width: 100px; height: 60px; border: 0; }
+</style>
+<div id="target"></div>
+<script>
+if (location.search === "?nest") {
+    let iframe = document.createElement("iframe");
+    iframe.src = "paint-rects-nested-inner-frame.html";
+    document.body.appendChild(iframe);
+}
+</script>
