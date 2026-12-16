@@ -255,6 +255,90 @@ struct WKWebExtensionAPIWebRequestTests {
     }
 
     @Test
+    func beforeRequestEventForTextModuleImport() async throws {
+        var server = try HTTPServer(protocol: .http) {
+            Route("/", headerFields: ["Content-Type": "text/html"]) {
+                "<script type='module'>import greeting from '/greeting.txt' with { type: 'text' }</script>"
+            }
+
+            Route("/greeting.txt", headerFields: ["Content-Type": "text/plain"]) {
+                "Hello, world!"
+            }
+        }
+
+        let backgroundScript = """
+            browser.webRequest.onBeforeRequest.addListener((details) => {
+              if (!details?.url?.includes('/greeting.txt'))
+                return
+
+              browser.test.assertEq(details?.type, 'other', 'details.type should be')
+              browser.test.assertEq(details?.method, 'GET', 'details.method should be')
+
+              browser.test.notifyPass()
+            })
+
+            browser.test.sendMessage('Load Tab')
+            """
+
+        try await server.run { configuration in
+            let manager = try loadWebExtension(manifest: webRequestManifest, resources: ["background.js": backgroundScript])
+            let context = try requireNonNil(manager.context)
+
+            context.setPermissionStatus(.grantedExplicitly, for: WKWebExtension.Permission.webRequest)
+            context.setPermissionStatus(.grantedExplicitly, for: configuration.localhostAddress)
+
+            try await manager.waitForTestMessage("Load Tab")
+
+            let webView = try requireNonNil(manager.defaultTab?.webView)
+            webView.load(URLRequest(url: configuration.localhostAddress))
+
+            try await manager.run()
+        }
+    }
+
+    @Test
+    func beforeRequestEventForJSONModuleImport() async throws {
+        var server = try HTTPServer(protocol: .http) {
+            Route("/", headerFields: ["Content-Type": "text/html"]) {
+                "<script type='module'>import settings from '/settings.json' with { type: 'json' }</script>"
+            }
+
+            Route("/settings.json", headerFields: ["Content-Type": "application/json"]) {
+                "{ \"greeting\": \"Hello, world!\" }"
+            }
+        }
+
+        let backgroundScript = """
+            browser.webRequest.onBeforeRequest.addListener((details) => {
+              if (!details?.url?.includes('/settings.json'))
+                return
+
+              browser.test.assertEq(details?.type, 'script', 'details.type should be')
+              browser.test.assertEq(details?.method, 'GET', 'details.method should be')
+
+              browser.test.notifyPass()
+            })
+
+            browser.test.sendMessage('Load Tab')
+            """
+
+        try await server.run { configuration in
+            let manager = try loadWebExtension(manifest: webRequestManifest, resources: ["background.js": backgroundScript])
+            let context = try requireNonNil(manager.context)
+
+            context.setPermissionStatus(.grantedExplicitly, for: WKWebExtension.Permission.webRequest)
+            context.setPermissionStatus(.grantedExplicitly, for: configuration.localhostAddress)
+
+            try await manager.waitForTestMessage("Load Tab")
+
+            let webView = try requireNonNil(manager.defaultTab?.webView)
+            webView.load(URLRequest(url: configuration.localhostAddress))
+
+            try await manager.run()
+        }
+    }
+
+    @Test
     func beforeRequestEventForSubframe() async throws {
         var server = try HTTPServer(protocol: .http) {
             Route("/", headerFields: ["Content-Type": "text/html"]) {

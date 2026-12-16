@@ -61,7 +61,6 @@ OptionSet<ResourceType> toResourceType(CachedResource::Type type, ResourceReques
 #endif
         return { ResourceType::StyleSheet };
 
-    case CachedResource::Type::Text:
     case CachedResource::Type::JSON:
     case CachedResource::Type::Script:
         return { ResourceType::Script };
@@ -78,6 +77,7 @@ OptionSet<ResourceType> toResourceType(CachedResource::Type type, ResourceReques
             || requester == ResourceRequestRequester::Fetch)
             return { ResourceType::Fetch };
         [[fallthrough]];
+    case CachedResource::Type::Text:
     case CachedResource::Type::Beacon:
     case CachedResource::Type::Ping:
     case CachedResource::Type::Icon:

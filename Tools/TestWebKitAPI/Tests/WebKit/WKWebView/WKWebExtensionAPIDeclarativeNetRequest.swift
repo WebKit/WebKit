@@ -321,6 +321,118 @@ struct WKWebExtensionAPIDeclarativeNetRequestTests {
         }
     }
 
+    private func moduleImportOutcome(
+        path: String,
+        contentType: String,
+        body: String,
+        importAttributeType: String,
+        rules: String
+    ) async throws -> String {
+        var server = try HTTPServer(protocol: .http) {
+            Route("/", headerFields: ["Content-Type": "text/html"]) {
+                "<body></body>"
+            }
+
+            Route(path, headerFields: ["Content-Type": contentType]) {
+                body
+            }
+        }
+
+        let backgroundScript = """
+            browser.test.sendMessage('Load Tab')
+            """
+
+        let manifest: [String: Any] = [
+            "manifest_version": 3,
+            "permissions": ["declarativeNetRequest"],
+            "background": [
+                "scripts": ["background.js"],
+                "type": "module",
+                "persistent": false,
+            ],
+            "declarative_net_request": [
+                "rule_resources": [
+                    [
+                        "id": "rules",
+                        "enabled": true,
+                        "path": "rules.json",
+                    ]
+                ]
+            ],
+        ]
+
+        return try await server.run { configuration in
+            let manager = try loadWebExtension(manifest: manifest, resources: ["background.js": backgroundScript, "rules.json": rules])
+            let context = try #require(manager.context)
+            context.setPermissionStatus(.grantedExplicitly, for: WKWebExtension.Permission.declarativeNetRequest)
+            try await manager.waitForTestMessage("Load Tab")
+
+            let webView = try #require(manager.defaultTab?.webView)
+            let navigationDelegate = TestNavigationDelegate()
+            webView.navigationDelegate = navigationDelegate
+
+            webView.load(URLRequest(url: configuration.localhostAddress))
+            try await navigationDelegate.waitForDidFinishNavigation()
+
+            let script = """
+                try {
+                  await import('\(path)', { with: { type: '\(importAttributeType)' } })
+                  return 'loaded'
+                } catch {
+                  return 'blocked'
+                }
+                """
+
+            let outcome = try await webView.callAsyncJavaScript(script, contentWorld: .page)
+            return try #require(outcome as? String)
+        }
+    }
+
+    @Test
+    func textModuleImportMatchesOtherResourceType() async throws {
+        let rules =
+            "[{\"id\":1,\"action\":{\"type\":\"block\"},\"condition\":{\"urlFilter\":\"greeting.txt\",\"resourceTypes\":[\"other\"]}}]"
+        let outcome = try await moduleImportOutcome(
+            path: "/greeting.txt",
+            contentType: "text/plain",
+            body: "Hello, world!",
+            importAttributeType: "text",
+            rules: rules
+        )
+
+        #expect(outcome == "blocked")
+    }
+
+    @Test
+    func textModuleImportDoesNotMatchScriptResourceType() async throws {
+        let rules =
+            "[{\"id\":1,\"action\":{\"type\":\"block\"},\"condition\":{\"urlFilter\":\"greeting.txt\",\"resourceTypes\":[\"script\"]}}]"
+        let outcome = try await moduleImportOutcome(
+            path: "/greeting.txt",
+            contentType: "text/plain",
+            body: "Hello, world!",
+            importAttributeType: "text",
+            rules: rules
+        )
+
+        #expect(outcome == "loaded")
+    }
+
+    @Test
+    func jsonModuleImportMatchesScriptResourceType() async throws {
+        let rules =
+            "[{\"id\":1,\"action\":{\"type\":\"block\"},\"condition\":{\"urlFilter\":\"settings.json\",\"resourceTypes\":[\"script\"]}}]"
+        let outcome = try await moduleImportOutcome(
+            path: "/settings.json",
+            contentType: "application/json",
+            body: "{ \"greeting\": \"Hello, world!\" }",
+            importAttributeType: "json",
+            rules: rules
+        )
+
+        #expect(outcome == "blocked")
+    }
+
     @Test
     func getEnabledRulesets() async throws {
         let backgroundScript = """
