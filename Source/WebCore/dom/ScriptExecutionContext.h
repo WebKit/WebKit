@@ -93,6 +93,7 @@ class DeferredPromise;
 class Document;
 class EventQueue;
 class EventLoopTaskGroup;
+class EventLoopTimerHandle;
 class EventTarget;
 class FontLoadRequest;
 class GraphicsClient;
@@ -299,6 +300,9 @@ public:
     // Must be called on the context's thread; use postTask() to reach this context from another thread.
     WEBCORE_EXPORT void queueTask(TaskSource, Function<void()>&&);
     WEBCORE_EXPORT void queueMicrotask(Function<void()>&&);
+
+    [[nodiscard]] EventLoopTimerHandle scheduleTask(Seconds timeout, TaskSource, Function<void()>&&);
+    [[nodiscard]] EventLoopTimerHandle scheduleRepeatingTask(Seconds nextTimeout, Seconds interval, TaskSource, Function<void()>&&);
 
     template<typename... Arguments>
     inline void postCrossThreadTask(Arguments&&...);

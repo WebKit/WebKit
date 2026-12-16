@@ -28,12 +28,12 @@
 #include "XMLHttpRequestProgressEventThrottle.h"
 
 #include "ContextDestructionObserverInlines.h"
-#include "EventLoop.h"
 #include "EventNames.h"
 #include "EventTarget.h"
 #include "EventTargetInlines.h"
 #include "ScriptExecutionContext.h"
 #include "ScriptExecutionContextInlines.h"
+#include "TaskSource.h"
 #include "XMLHttpRequestProgressEvent.h"
 
 namespace WebCore {
@@ -67,7 +67,7 @@ void XMLHttpRequestProgressEventThrottle::updateProgress(bool isAsync, bool leng
         ASSERT(!m_hasPendingThrottledProgressEvent);
 
         dispatchEventWhenPossible(XMLHttpRequestProgressEvent::create(eventNames().progressEvent, lengthComputable, loaded, total));
-        m_dispatchThrottledProgressEventTimer = protect(protect(target->scriptExecutionContext())->eventLoop())->scheduleRepeatingTask(
+        m_dispatchThrottledProgressEventTimer = protect(target->scriptExecutionContext())->scheduleRepeatingTask(
             minimumProgressEventDispatchingInterval, minimumProgressEventDispatchingInterval, TaskSource::Networking, [weakTarget = WeakPtr { m_target.get() }] {
             if (RefPtr protectedTarget = weakTarget.get())
                 protectedTarget->dispatchThrottledProgressEventIfNeeded();

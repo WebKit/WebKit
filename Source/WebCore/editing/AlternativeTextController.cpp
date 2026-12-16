@@ -29,7 +29,6 @@
 
 #include "BoundaryPointInlines.h"
 #include "Document.h"
-#include "DocumentEventLoop.h"
 #include "DocumentFragment.h"
 #include "DocumentMarkerController.h"
 #include "DocumentMarkers.h"
@@ -39,7 +38,6 @@
 #include "Editor.h"
 #include "EditorClient.h"
 #include "Element.h"
-#include "EventLoop.h"
 #include "FloatQuad.h"
 #include "FrameDestructionObserverInlines.h"
 #include "HTMLElement.h"
@@ -50,6 +48,7 @@
 #include "Range.h"
 #include "RenderedDocumentMarker.h"
 #include "SpellingCorrectionCommand.h"
+#include "TaskSource.h"
 #include "TextCheckerClient.h"
 #include "TextCheckingHelper.h"
 #include "TextEvent.h"
@@ -123,7 +122,7 @@ void AlternativeTextController::startAlternativeTextUITimer(AlternativeTextType 
     if (type == AlternativeTextType::Correction)
         m_rangeWithAlternative = std::nullopt;
     m_type = type;
-    m_timer = protect(protect(m_document)->eventLoop())->scheduleTask(correctionPanelTimerInterval, TaskSource::UserInteraction, [weakThis = WeakPtr { *this }] {
+    m_timer = protect(m_document)->scheduleTask(correctionPanelTimerInterval, TaskSource::UserInteraction, [weakThis = WeakPtr { *this }] {
         if (CheckedPtr checkedThis = weakThis.get())
             checkedThis->timerFired();
     });

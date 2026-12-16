@@ -66,6 +66,7 @@
 #include "StyleTransformFunction.h"
 #include "StyleZoomPrimitivesInlines.h"
 #include "Styleable.h"
+#include "TaskSource.h"
 #include "TransformState.h"
 #include "ViewTransitionTypeSet.h"
 #include "WebAnimation.h"
@@ -321,7 +322,7 @@ void ViewTransition::callUpdateCallback()
         protectedThis->skipViewTransition(WTF::move(result));
     });
 
-    m_updateCallbackTimeout = protect(document->eventLoop())->scheduleTask(defaultTimeout, TaskSource::DOMManipulation, [weakThis = WeakPtr { *this }] {
+    m_updateCallbackTimeout = document->scheduleTask(defaultTimeout, TaskSource::DOMManipulation, [weakThis = WeakPtr { *this }] {
         RefPtr protectedThis = weakThis;
         if (!protectedThis || !protectedThis->document())
             return;
@@ -928,7 +929,7 @@ void ViewTransition::whenPendingCapturesComplete(Function<void()>&& then)
     m_whenPendingCapturesComplete = WTF::move(then);
     // Queues a task, as the spec's timeouts do, since a timer runs no microtask checkpoint: the
     // rejection would otherwise reach script only after the navigation it lets proceed.
-    m_pendingCapturesTimeout = protect(protect(document())->eventLoop())->scheduleTask(defaultTimeout, TaskSource::DOMManipulation, [weakThis = WeakPtr { *this }] {
+    m_pendingCapturesTimeout = protect(document())->scheduleTask(defaultTimeout, TaskSource::DOMManipulation, [weakThis = WeakPtr { *this }] {
         RefPtr protectedThis = weakThis;
         if (!protectedThis || !protectedThis->document())
             return;

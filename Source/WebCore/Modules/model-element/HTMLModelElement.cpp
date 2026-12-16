@@ -38,7 +38,6 @@
 #include "DOMPointReadOnly.h"
 #include "DOMPromiseProxy.h"
 #include "DiagnosticLoggingClient.h"
-#include "DocumentEventLoop.h"
 #include "DocumentPage.h"
 #include "DocumentQuirks.h"
 #include "DocumentResourceLoader.h"
@@ -93,6 +92,7 @@
 #include "ScreenProperties.h"
 #include "ScriptController.h"
 #include "Settings.h"
+#include "TaskSource.h"
 #include <JavaScriptCore/ConsoleTypes.h>
 #include <JavaScriptCore/HeapInlines.h>
 #include <WebCore/HTTPStatusCodes.h>
@@ -1156,7 +1156,7 @@ void HTMLModelElement::startLoadModelTimer()
 
     Ref document = this->document();
     Seconds delay = document->page() && document->page()->shouldDisableModelLoadDelaysForTesting() ? 0_s : reloadModelDelay;
-    m_loadModelTimer = protect(document->eventLoop())->scheduleTask(delay, TaskSource::ModelElement, [weakThis = WeakPtr { *this }] {
+    m_loadModelTimer = document->scheduleTask(delay, TaskSource::ModelElement, [weakThis = WeakPtr { *this }] {
         if (RefPtr protectedThis = weakThis)
             protectedThis->loadModelTimerFired();
     });

@@ -920,6 +920,16 @@ void ScriptExecutionContext::queueTask(TaskSource source, Function<void()>&& tas
     protect(eventLoop())->queueTask(source, WTF::move(task));
 }
 
+EventLoopTimerHandle ScriptExecutionContext::scheduleTask(Seconds timeout, TaskSource source, Function<void()>&& task)
+{
+    return protect(eventLoop())->scheduleTask(timeout, source, WTF::move(task));
+}
+
+EventLoopTimerHandle ScriptExecutionContext::scheduleRepeatingTask(Seconds nextTimeout, Seconds interval, TaskSource source, Function<void()>&& task)
+{
+    return protect(eventLoop())->scheduleRepeatingTask(nextTimeout, interval, source, WTF::move(task));
+}
+
 void ScriptExecutionContext::queueMicrotask(Function<void()>&& task)
 {
     protect(eventLoop())->queueMicrotask(protect(vm()), WTF::move(task));
