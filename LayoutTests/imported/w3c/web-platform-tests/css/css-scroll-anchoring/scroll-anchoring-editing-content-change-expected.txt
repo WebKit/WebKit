@@ -1,0 +1,5 @@
+
+PASS contenteditable: scroll anchoring preserves anchor position after typing and content removal above
+PASS textarea: scroll anchoring preserves anchor position after typing and content removal above
+PASS input: scroll anchoring preserves anchor position after typing and content removal above
+

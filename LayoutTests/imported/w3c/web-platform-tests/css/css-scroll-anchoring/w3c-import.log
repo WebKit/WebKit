@@ -10,8 +10,6 @@ Do NOT modify or remove this file.
 ------------------------------------------------------------------------
 Properties requiring vendor prefixes:
 None
-Property values requiring vendor prefixes:
-None
 ------------------------------------------------------------------------
 List of files:
 /LayoutTests/imported/w3c/web-platform-tests/css/css-scroll-anchoring/META.yml
@@ -32,13 +30,16 @@ List of files:
 /LayoutTests/imported/w3c/web-platform-tests/css/css-scroll-anchoring/anchor-inside-iframe.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-scroll-anchoring/anchor-inside-textarea.tentative.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-scroll-anchoring/anchor-updates-after-explicit-scroll.html
+/LayoutTests/imported/w3c/web-platform-tests/css/css-scroll-anchoring/anchor-used-height-change-does-not-suppress.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-scroll-anchoring/anchoring-with-bounds-clamping-div.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-scroll-anchoring/anchoring-with-bounds-clamping.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-scroll-anchoring/anonymous-block-box.html
+/LayoutTests/imported/w3c/web-platform-tests/css/css-scroll-anchoring/anonymous-block-children-crash.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-scroll-anchoring/basic.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-scroll-anchoring/clamp-negative-overflow.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-scroll-anchoring/clipped-scrollers-skipped.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-scroll-anchoring/contain-paint-offscreen-container.html
+/LayoutTests/imported/w3c/web-platform-tests/css/css-scroll-anchoring/content-visibility-hidden-in-size-container.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-scroll-anchoring/contenteditable-insert-line-at-top.tentative.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-scroll-anchoring/contenteditable-near-cursor.tentative.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-scroll-anchoring/descend-into-container-with-float.html
@@ -66,6 +67,7 @@ List of files:
 /LayoutTests/imported/w3c/web-platform-tests/css/css-scroll-anchoring/inline-block-002.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-scroll-anchoring/inline-block.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-scroll-anchoring/multicol-fragmented-anchor.html
+/LayoutTests/imported/w3c/web-platform-tests/css/css-scroll-anchoring/negative-layout-overflow-on-anchor.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-scroll-anchoring/negative-layout-overflow.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-scroll-anchoring/nested-overflow-subtree-layout-expected.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-scroll-anchoring/nested-overflow-subtree-layout-ref.html
@@ -84,10 +86,14 @@ List of files:
 /LayoutTests/imported/w3c/web-platform-tests/css/css-scroll-anchoring/position-change-heuristic-in-nested-scroll-box.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-scroll-anchoring/position-change-heuristic.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-scroll-anchoring/reading-scroll-forces-anchoring.html
+/LayoutTests/imported/w3c/web-platform-tests/css/css-scroll-anchoring/scroll-anchoring-editing-content-change.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-scroll-anchoring/scroll-padding-affects-anchoring.html
+/LayoutTests/imported/w3c/web-platform-tests/css/css-scroll-anchoring/scroll-padding-change.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-scroll-anchoring/shadow-dom-subscroller.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-scroll-anchoring/start-edge-in-block-layout-direction.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-scroll-anchoring/subtree-exclusion.html
+/LayoutTests/imported/w3c/web-platform-tests/css/css-scroll-anchoring/suppress-for-top-change.html
+/LayoutTests/imported/w3c/web-platform-tests/css/css-scroll-anchoring/suppress-for-transform-change.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-scroll-anchoring/table-col-and-dead-row-group-crash.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-scroll-anchoring/table-collapsed-borders-crash.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-scroll-anchoring/text-anchor-in-vertical-rl.html
