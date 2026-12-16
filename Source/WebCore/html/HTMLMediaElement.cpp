@@ -2385,6 +2385,12 @@ bool HTMLMediaElement::ignoreTrackDisplayUpdateRequests() const
 
 void HTMLMediaElement::updateActiveTextTrackCues(const MediaTime& movieTime)
 {
+    Ref protectedThis { *this };
+    updateActiveTextTrackCuesInternal(movieTime);
+}
+
+void HTMLMediaElement::updateActiveTextTrackCuesInternal(const MediaTime& movieTime)
+{
     if (m_seeking)
         return;
 
@@ -2442,6 +2448,16 @@ void HTMLMediaElement::updateActiveTextTrackCues(const MediaTime& movieTime)
     }
 
     m_lastTextTrackUpdateTime = movieTime;
+
+    Vector<Ref<TextTrackCue>> protectedCues;
+    protectedCues.reserveInitialCapacity(currentCues.size() + previousCues.size() + missedCues.size());
+    auto protectCues = [&](const CueList& cues) {
+        for (auto& cue : cues)
+            protectedCues.append(*cue.data());
+    };
+    protectCues(currentCues);
+    protectCues(previousCues);
+    protectCues(missedCues);
 
     // 5 - If the time was reached through the usual monotonic increase of the
     // current playback position during normal playback, and if the user agent
@@ -2608,15 +2624,21 @@ void HTMLMediaElement::updateActiveTextTrackCues(const MediaTime& movieTime)
     // 16 - Set the text track cue active flag of all the cues in the current
     // cues, and unset the text track cue active flag of all the cues in the
     // other cues.
-    for (size_t i = 0; i < currentCuesSize; ++i)
+    CueList stillRegisteredCues;
+    stillRegisteredCues.reserveInitialCapacity(currentCuesSize);
+    for (size_t i = 0; i < currentCuesSize; ++i) {
+        if (!m_cueData->cueTree.contains(currentCues[i]))
+            continue;
         protect(currentCues[i].data())->setIsActive(true);
+        stillRegisteredCues.append(currentCues[i]);
+    }
 
     for (size_t i = 0; i < previousCuesSize; ++i)
         if (!currentCues.contains(previousCues[i]))
             protect(previousCues[i].data())->setIsActive(false);
 
     // Update the current active cues.
-    m_cueData->currentlyActiveCues = currentCues;
+    m_cueData->currentlyActiveCues = WTF::move(stillRegisteredCues);
 
     if (activeSetChanged)
         updateTextTrackDisplay();
