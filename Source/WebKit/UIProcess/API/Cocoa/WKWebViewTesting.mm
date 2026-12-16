@@ -946,6 +946,16 @@ static RetainPtr<NSArray<NSDictionary<NSString *, NSString *> *>> devicesForTest
     _page->setMediaCaptureReportingDelay(Seconds(captureReportingDelay));
 }
 
+- (double)_geolocationUsageRecentIntervalForTesting
+{
+    return _page->geolocationUsageRecentInterval().value();
+}
+
+- (void)_setGeolocationUsageRecentIntervalForTesting:(double)interval
+{
+    _page->setGeolocationUsageRecentInterval(Seconds(interval));
+}
+
 - (BOOL)_wirelessVideoPlaybackDisabled
 {
 #if ENABLE(VIDEO_PRESENTATION_MODE)

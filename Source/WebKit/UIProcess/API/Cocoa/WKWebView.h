@@ -91,6 +91,20 @@ typedef NS_ENUM(NSInteger, WKMediaCaptureState) {
     WKMediaCaptureStateMuted,
 } WK_API_AVAILABLE(macos(12.0), ios(15.0));
 
+/*! @enum WKGeolocationUsageState
+ @abstract Describes how a web page is using geolocation.
+ @constant WKGeolocationUsageStateNone The web page either doesn't have permission to use geolocation, or
+ it has permission but hasn't used it recently.
+ @constant WKGeolocationUsageStateActive The web page has permission to use geolocation, and either has a
+ <code>watchPosition()</code> watch or a pending <code>getCurrentPosition()</code> request.
+ @constant WKGeolocationUsageStateRecent The web page is no longer actively using geolocation but did recently.
+ */
+typedef NS_ENUM(NSInteger, WKGeolocationUsageState) {
+    WKGeolocationUsageStateNone,
+    WKGeolocationUsageStateActive,
+    WKGeolocationUsageStateRecent,
+} WK_API_AVAILABLE(macos(WK_MAC_TBA), ios(WK_IOS_TBA), visionos(WK_XROS_TBA));
+
 typedef NS_ENUM(NSInteger, WKFullscreenState) {
     WKFullscreenStateNotInFullscreen,
     WKFullscreenStateEnteringFullscreen,
@@ -439,6 +453,20 @@ typedef NS_ENUM(NSInteger, WKFullscreenState) {
  for this property.
  */
 @property (nonatomic, readonly) WKMediaCaptureState microphoneCaptureState WK_API_AVAILABLE(macos(12.0), ios(15.0));
+
+/*! @abstract The state of geolocation usage on a web page.
+ @discussion The value is @link WKGeolocationUsageStateActive @/link while any frame in the web view
+ has a <code>watchPosition()</code> watch, or a pending <code>getCurrentPosition()</code> request.
+ Solely being granted permission to use geolocation doesn't make the web page active.
+ A <code>getCurrentPosition()</code> request answered with a cached position makes it briefly active.
+ When the last watch is cleared and the last request is answered, the value becomes
+ @link WKGeolocationUsageStateRecent @/link, then @link WKGeolocationUsageStateNone @/link after a
+ further brief delay unless the web page uses geolocation again first. A navigation that replaces the main
+ frame's document makes the value @link WKGeolocationUsageStateNone @/link right away.
+
+ @link WKWebView @/link is key-value observing (KVO) compliant for this property.
+ */
+@property (nonatomic, readonly) WKGeolocationUsageState geolocationUsageState WK_API_AVAILABLE(macos(WK_MAC_TBA), ios(WK_IOS_TBA), visionos(WK_XROS_TBA));
 
 /*! @abstract Set camera capture state of a WKWebView.
  @param state State to apply for capture.

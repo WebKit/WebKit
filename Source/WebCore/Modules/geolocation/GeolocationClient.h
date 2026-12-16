@@ -35,6 +35,8 @@ class Geolocation;
 class GeolocationPositionData;
 class Page;
 
+enum class HasActiveGeolocationRequests : bool { No, Yes };
+
 class GeolocationClient : public AbstractRefCountedAndCanMakeWeakPtr<GeolocationClient> {
     WTF_DEPRECATED_MAKE_FAST_ALLOCATED(GeolocationClient);
 public:
@@ -53,6 +55,7 @@ public:
 
     virtual void requestPermission(Geolocation&) = 0;
     virtual void cancelPermissionRequest(Geolocation&) = 0;
+    virtual void activeRequestsDidChange(HasActiveGeolocationRequests) { }
 
     void provideGeolocationTo(Page*, GeolocationClient&);
 

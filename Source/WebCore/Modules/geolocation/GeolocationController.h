@@ -52,6 +52,7 @@ public:
 
     void addObserver(Geolocation&, bool enableHighAccuracy);
     void removeObserver(Geolocation&);
+    void didProvideCachedPosition();
 
     void requestPermission(Geolocation&);
     void cancelPermissionRequest(Geolocation&);

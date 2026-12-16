@@ -302,6 +302,16 @@ void PageClientImplCocoa::systemAudioCaptureWillChange()
     [webView() willChangeValueForKey:@"_systemAudioCaptureState"];
 }
 
+void PageClientImplCocoa::geolocationUsageStateWillChange()
+{
+    [webView() willChangeValueForKey:@"geolocationUsageState"];
+}
+
+void PageClientImplCocoa::geolocationUsageStateDidChange()
+{
+    [webView() didChangeValueForKey:@"geolocationUsageState"];
+}
+
 void PageClientImplCocoa::microphoneCaptureChanged()
 {
     [webView() didChangeValueForKey:@"microphoneCaptureState"];

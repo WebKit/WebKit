@@ -122,6 +122,8 @@ public:
 
     void microphoneCaptureWillChange() final;
     void cameraCaptureWillChange() final;
+    void geolocationUsageStateWillChange() final;
+    void geolocationUsageStateDidChange() final;
     void displayCaptureWillChange() final;
     void displayCaptureSurfacesWillChange() final;
     void systemAudioCaptureWillChange() final;

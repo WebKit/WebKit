@@ -69,10 +69,14 @@ GeolocationClient& GeolocationController::client()
 void GeolocationController::addObserver(Geolocation& observer, bool enableHighAccuracy)
 {
     bool highAccuracyWasRequired = needsHighAccuracy();
+    bool hadObservers = !m_observers.isEmpty();
 
     m_observers.add(observer);
     if (enableHighAccuracy)
         m_highAccuracyObservers.add(observer);
+
+    if (!hadObservers)
+        protect(client())->activeRequestsDidChange(HasActiveGeolocationRequests::Yes);
 
     if (m_isUpdating) {
         if (!highAccuracyWasRequired && enableHighAccuracy)
@@ -91,6 +95,9 @@ void GeolocationController::removeObserver(Geolocation& observer)
     m_observers.remove(observer);
     m_highAccuracyObservers.remove(observer);
 
+    if (m_observers.isEmpty())
+        protect(client())->activeRequestsDidChange(HasActiveGeolocationRequests::No);
+
     if (!m_isUpdating)
         return;
 
@@ -98,6 +105,18 @@ void GeolocationController::removeObserver(Geolocation& observer)
         stopUpdatingIfNecessary();
     else if (highAccuracyWasRequired && !needsHighAccuracy())
         protect(client())->setEnableHighAccuracy(false);
+}
+
+void GeolocationController::didProvideCachedPosition()
+{
+    // A request answered from the cached position never becomes an observer, but the page still got a location,
+    // so report a brief use. If a watch started, the page is still using geolocation which was already reported.
+    if (!m_observers.isEmpty())
+        return;
+
+    Ref client = this->client();
+    client->activeRequestsDidChange(HasActiveGeolocationRequests::Yes);
+    client->activeRequestsDidChange(HasActiveGeolocationRequests::No);
 }
 
 void GeolocationController::revokeAuthorizationToken(const String& authorizationToken)

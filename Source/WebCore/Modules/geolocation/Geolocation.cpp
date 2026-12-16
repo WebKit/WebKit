@@ -429,6 +429,7 @@ void Geolocation::makeCachedPositionCallbacks()
     // asynchronously, so we don't need to worry about it being modified from
     // the callbacks.
     RefPtr lastPosition = this->lastPosition();
+    bool providedCachedPosition = lastPosition && !m_requestsAwaitingCachedPosition.isEmpty();
     for (auto& notifier : m_requestsAwaitingCachedPosition) {
         // FIXME: This seems wrong, since makeCachedPositionCallbacks() is called in a branch where
         // lastPosition() is known to be null in Geolocation::setIsAllowed().
@@ -448,6 +449,11 @@ void Geolocation::makeCachedPositionCallbacks()
 
     if (!hasListeners())
         stopUpdating();
+
+    if (providedCachedPosition) {
+        if (RefPtr page = this->page())
+            protect(GeolocationController::from(page))->didProvideCachedPosition();
+    }
 }
 
 void Geolocation::requestTimedOut(GeoNotifier& notifier)
