@@ -256,6 +256,33 @@ class NativeExecutable;
     macro(InByValWithStringMissPolyProtoHandler, inByValWithStringMissPolyProtoHandler) \
     macro(InByValWithSymbolHitPolyProtoHandler, inByValWithSymbolHitPolyProtoHandler) \
     macro(InByValWithSymbolMissPolyProtoHandler, inByValWithSymbolMissPolyProtoHandler) \
+    macro(GetByIdWithThisLoadOwnPropertyHandler, getByIdWithThisLoadOwnPropertyHandler) \
+    macro(GetByIdWithThisLoadPrototypePropertyHandler, getByIdWithThisLoadPrototypePropertyHandler) \
+    macro(GetByIdWithThisMissHandler, getByIdWithThisMissHandler) \
+    macro(GetByIdWithThisGetterHandler, getByIdWithThisGetterHandler) \
+    macro(GetByIdWithThisLoadPolyProtoHandler, getByIdWithThisLoadPolyProtoHandler) \
+    macro(GetByIdWithThisMissPolyProtoHandler, getByIdWithThisMissPolyProtoHandler) \
+    macro(GetByIdWithThisGetterPolyProtoHandler, getByIdWithThisGetterPolyProtoHandler) \
+    macro(GetByIdWithThisArrayLengthHandler, getByIdWithThisArrayLengthHandler) \
+    macro(GetByIdWithThisStringLengthHandler, getByIdWithThisStringLengthHandler) \
+    macro(GetByValWithThisWithStringLoadOwnPropertyHandler, getByValWithThisWithStringLoadOwnPropertyHandler) \
+    macro(GetByValWithThisWithStringLoadPrototypePropertyHandler, getByValWithThisWithStringLoadPrototypePropertyHandler) \
+    macro(GetByValWithThisWithSymbolLoadOwnPropertyHandler, getByValWithThisWithSymbolLoadOwnPropertyHandler) \
+    macro(GetByValWithThisWithSymbolLoadPrototypePropertyHandler, getByValWithThisWithSymbolLoadPrototypePropertyHandler) \
+    macro(GetByValWithThisWithStringMissHandler, getByValWithThisWithStringMissHandler) \
+    macro(GetByValWithThisWithSymbolMissHandler, getByValWithThisWithSymbolMissHandler) \
+    macro(GetByValWithThisWithStringGetterHandler, getByValWithThisWithStringGetterHandler) \
+    macro(GetByValWithThisWithSymbolGetterHandler, getByValWithThisWithSymbolGetterHandler) \
+    macro(GetByValArrayLengthHandler, getByValArrayLengthHandler) \
+    macro(GetByValStringLengthHandler, getByValStringLengthHandler) \
+    macro(GetByValDirectArgumentsLengthHandler, getByValDirectArgumentsLengthHandler) \
+    macro(GetByValScopedArgumentsLengthHandler, getByValScopedArgumentsLengthHandler) \
+    macro(GetByValRegExpLastIndexLoadHandler, getByValRegExpLastIndexLoadHandler) \
+    macro(GetByValWithThisArrayLengthHandler, getByValWithThisArrayLengthHandler) \
+    macro(GetByValWithThisStringLengthHandler, getByValWithThisStringLengthHandler) \
+    macro(GetByValWithThisDirectArgumentsLengthHandler, getByValWithThisDirectArgumentsLengthHandler) \
+    macro(GetByValWithThisScopedArgumentsLengthHandler, getByValWithThisScopedArgumentsLengthHandler) \
+    macro(GetByValWithThisRegExpLastIndexLoadHandler, getByValWithThisRegExpLastIndexLoadHandler) \
     macro(GetByIdIntrinsicTypedArrayLengthHandler, getByIdIntrinsicTypedArrayLengthHandler) \
     macro(GetByIdIntrinsicTypedArrayByteLengthShift1Handler, getByIdIntrinsicTypedArrayByteLengthShift1Handler) \
     macro(GetByIdIntrinsicTypedArrayByteLengthShift2Handler, getByIdIntrinsicTypedArrayByteLengthShift2Handler) \
@@ -359,6 +386,8 @@ class NativeExecutable;
     macro(PutByIdTransitionNewlyAllocatingPolyProtoHandler, putByIdTransitionNewlyAllocatingPolyProtoHandler) \
     macro(PutByIdTransitionReallocatingPolyProtoHandler, putByIdTransitionReallocatingPolyProtoHandler) \
     macro(PutByIdTransitionReallocatingOutOfLinePolyProtoHandler, putByIdTransitionReallocatingOutOfLinePolyProtoHandler) \
+    macro(GetByIdWithThisLoadMegamorphicHandler, getByIdWithThisLoadMegamorphicHandler) \
+    macro(GetByValWithThisIndexedMegamorphicLoadHandler, getByValWithThisIndexedMegamorphicLoadHandler) \
     macro(GetByIdIntrinsicTypedArrayBufferHandler, getByIdIntrinsicTypedArrayBufferHandler) \
     macro(PutByIdReplaceViaGlobalProxyHandler, putByIdReplaceViaGlobalProxyHandler) \
     macro(PutByValWithStringTransitionNewlyAllocatingPolyProtoHandler, putByValWithStringTransitionNewlyAllocatingPolyProtoHandler) \
