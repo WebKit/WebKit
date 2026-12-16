@@ -752,9 +752,9 @@ void WorkerGlobalScope::clearDecodedScriptData()
 
 bool WorkerGlobalScope::crossOriginIsolated() const
 {
-    if (documentIsolationPolicy().value != DocumentIsolationPolicyValue::None || crossOriginEmbedderPolicy().value == CrossOriginEmbedderPolicyValue::Credentialless)
+    if (documentIsolationPolicy().value != DocumentIsolationPolicyValue::None || isCompatibleWithCrossOriginIsolation(crossOriginEmbedderPolicy().value))
         return m_canBeCrossOriginIsolated == CanBeCrossOriginIsolated::Yes;
-    return crossOriginEmbedderPolicy().value == CrossOriginEmbedderPolicyValue::RequireCORP;
+    return false;
 }
 
 void WorkerGlobalScope::updateSourceProviderBuffers(const ScriptBuffer& mainScript, const HashMap<URL, ScriptBuffer>& importedScripts)
