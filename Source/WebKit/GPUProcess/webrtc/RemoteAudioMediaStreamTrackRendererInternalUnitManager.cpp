@@ -265,6 +265,10 @@ void RemoteAudioMediaStreamTrackRendererInternalUnitManagerUnit::start(ConsumerS
 {
     if (m_isPlaying)
         stop();
+
+    if (!m_description)
+        return;
+
     m_ringBuffer = ConsumerSharedCARingBuffer::map(*m_description, WTF::move(handle));
     if (!m_ringBuffer)
         return;
