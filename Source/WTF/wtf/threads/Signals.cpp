@@ -48,9 +48,6 @@ extern "C" {
 #include <mach/thread_status.h>
 #endif
 
-#if OS(DARWIN)
-#endif
-
 #include <wtf/CryptographicallyRandomNumber.h>
 #include <wtf/DataLog.h>
 #include <wtf/NeverDestroyed.h>
