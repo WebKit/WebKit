@@ -196,6 +196,7 @@ enum class WebCore::FetchMetadataSite : uint8_t {
 header: <WebCore/ResourceLoaderOptions.h>
 [CustomHeader] struct WebCore::NavigationRequestState {
     WebCore::FetchMetadataSite redirectChainSite;
+    String origin;
 };
 
 header: <WebCore/ShouldTreatAsContinuingLoad.h>

@@ -54,7 +54,11 @@ enum class FetchMetadataSite : uint8_t { None, SameOrigin, SameSite, CrossSite }
 
 // State of an intercepted navigation, for the service worker to reuse when it passes the request through unmodified.
 struct NavigationRequestState {
+    NavigationRequestState isolatedCopy() const & { return { redirectChainSite, origin.isolatedCopy() }; }
+    NavigationRequestState isolatedCopy() && { return { redirectChainSite, WTF::move(origin).isolatedCopy() }; }
+
     FetchMetadataSite redirectChainSite { FetchMetadataSite::SameOrigin };
+    String origin;
 };
 
 enum class SendCallbackPolicy : uint8_t {

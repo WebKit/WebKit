@@ -246,8 +246,10 @@ void ServiceWorkerFetchTask::startFetch()
     auto referrer = m_currentRequest.httpReferrer();
 
     NavigationRequestState navigationRequestState;
-    if (options.mode == FetchOptions::Mode::Navigate)
+    if (options.mode == FetchOptions::Mode::Navigate) {
         navigationRequestState.redirectChainSite = parseFetchMetadataSite(m_currentRequest.httpHeaderField(HTTPHeaderName::SecFetchSite));
+        navigationRequestState.origin = m_currentRequest.httpOrigin();
+    }
 
     // We are intercepting fetch calls after going through the HTTP layer, which may add some specific headers.
     auto request = m_currentRequest;
