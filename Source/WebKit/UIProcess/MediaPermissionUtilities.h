@@ -39,6 +39,7 @@ OBJC_CLASS NSString;
 #endif
 
 namespace WebCore {
+enum class AccuracyMode : bool;
 class SecurityOrigin;
 }
 
@@ -83,6 +84,12 @@ struct PermissionPromptRequest {
 
 void alertForPermission(WebPageProxy&, PermissionPromptRequest&&, CompletionHandler<void(MediaPermissionPromptResult&&)>&&);
 void alertForPermission(WebPageProxy&, MediaPermissionReason, const WebCore::SecurityOriginData&, CompletionHandler<void(bool)>&&);
+void alertForGeolocationPermission(WebPageProxy&, const WebCore::SecurityOriginData&, WebCore::AccuracyMode requestedAccuracyMode, CompletionHandler<void(std::optional<WebCore::AccuracyMode>)>&&);
+
+#if PLATFORM(IOS_FAMILY)
+bool appHasPreciseLocationPermission();
+RetainPtr<NSString> appDisplayName();
+#endif
 
 void requestAVCaptureAccessForType(MediaPermissionType, CompletionHandler<void(bool authorized)>&&);
 MediaPermissionResult checkAVCaptureAccessForType(MediaPermissionType);

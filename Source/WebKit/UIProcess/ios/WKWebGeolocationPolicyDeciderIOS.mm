@@ -28,27 +28,22 @@
 
 #if PLATFORM(IOS_FAMILY)
 
+#import "MediaPermissionUtilities.h"
 #import "UIKitSPI.h"
 #import "UIKitUtilities.h"
 #import "WKWebViewInternal.h"
 #import "WKWebViewPrivateForTesting.h"
 #import "WebPageProxy.h"
 #import "WebPreferences.h"
-#import <CoreLocation/CoreLocation.h>
 #import <WebCore/LocalizedStrings.h>
 #import <WebCore/SecurityOrigin.h>
 #import <wtf/Deque.h>
 #import <wtf/FileSystem.h>
 #import <wtf/NeverDestroyed.h>
-#import <wtf/SoftLinking.h>
 #import <wtf/WeakObjCPtr.h>
 #import <wtf/cf/NotificationCenterCF.h>
 #import <wtf/darwin/DispatchExtras.h>
 #import <wtf/darwin/DispatchOSObject.h>
-
-SOFT_LINK_FRAMEWORK(CoreLocation)
-
-SOFT_LINK_CLASS(CoreLocation, CLLocationManager)
 
 static const NSInteger kGeolocationChallengeThreshold = 2;
 static constexpr Seconds kGeolocationChallengeTimeout = 24_h;
@@ -61,28 +56,6 @@ static CFStringRef CLAppResetChangedNotification = CFSTR("com.apple.locationd.ap
 static void clearGeolocationCache(CFNotificationCenterRef center, void *observer, CFStringRef name, const void *object, CFDictionaryRef userInfo)
 {
     [(__bridge WKWebGeolocationPolicyDecider *)observer clearCache];
-}
-
-static bool appHasPreciseLocationPermission()
-{
-    auto locationManager = adoptNS([allocCLLocationManagerInstance() init]);
-
-    CLAuthorizationStatus authStatus = [locationManager authorizationStatus];
-    return (authStatus == kCLAuthorizationStatusAuthorizedAlways || authStatus == kCLAuthorizationStatusAuthorizedWhenInUse)
-        && [locationManager accuracyAuthorization] == CLAccuracyAuthorizationFullAccuracy;
-}
-
-static NSString *appDisplayName()
-{
-    auto *bundle = [NSBundle mainBundle];
-    NSString *displayName = [bundle objectForInfoDictionaryKey:@"CFBundleDisplayName"];
-    if (!displayName)
-        displayName = [bundle objectForInfoDictionaryKey:(__bridge NSString *)kCFBundleNameKey];
-    if (!displayName)
-        displayName = [bundle objectForInfoDictionaryKey:(__bridge NSString *)kCFBundleExecutableKey];
-    if (!displayName)
-        displayName = [bundle bundleIdentifier];
-    return displayName;
 }
 
 static RetainPtr<NSString> getToken(const WebCore::SecurityOriginData& securityOrigin, NSURL *requestingURL)
@@ -170,7 +143,7 @@ struct PermissionRequest {
             return;
         }
         bool approximateEnabled = [_activeChallenge->view _page]->preferences().geolocationApproximateEnabled();
-        bool hasPrecisePermission = appHasPreciseLocationPermission();
+        bool hasPrecisePermission = WebKit::appHasPreciseLocationPermission();
         WebCore::AccuracyMode cappedAccuracy = !approximateEnabled ? WebCore::AccuracyMode::Precise : (hasPrecisePermission ? _activeChallenge->requestedAccuracy : WebCore::AccuracyMode::Approximate);
 
         NSInteger challengeCount = [self _getChallengeCountFromHistoryForToken:_activeChallenge->token.get() requestingURL:_activeChallenge->requestingURL.get()];
@@ -190,7 +163,7 @@ struct PermissionRequest {
             return;
         }
 
-        RetainPtr applicationName = appDisplayName();
+        RetainPtr applicationName = WebKit::appDisplayName();
         RetainPtr<NSString> message;
 
     IGNORE_WARNINGS_BEGIN("format-nonliteral")
