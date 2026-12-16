@@ -211,6 +211,7 @@ WI.TimelineOverview = class TimelineOverview extends WI.View
 
         if (this._viewMode !== WI.TimelineOverview.ViewMode.RenderingFrames) {
             let selectionOffset = this.selectionStartTime - this._startTime;
+            this._timelineRuler.zeroTime = x;
             this.selectionStartTime = selectionOffset + x;
         }
 
@@ -1044,6 +1045,7 @@ WI.TimelineOverview = class TimelineOverview extends WI.View
             startTime = this._startTime;
         }
 
+        this._timelineRuler.zeroTime = startTime;
         this.pixelAlignDuration = isRenderingFramesMode;
         this.selectionStartTime = this._currentSettings.selectionStartValueSetting.value + startTime;
         this.selectionDuration = this._currentSettings.selectionDurationSetting.value;
