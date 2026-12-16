@@ -529,6 +529,11 @@ void HTMLOptionElement::setSelected(bool selected)
 
     setSelectedState(selected);
 
+    if (RefPtr source = m_selectedContentSource) {
+        if (RefPtr select = source->ownerSelectElement())
+            select->invalidateClonedOptionSelectedState(*source);
+    }
+
     if (RefPtr select = ownerSelectElement())
         select->optionSelectionStateChanged(*this, selected);
 }
@@ -577,6 +582,9 @@ void HTMLOptionElement::setSelectedState(bool selected, AllowStyleInvalidation a
         emplace(checkedInvalidation, *this, { { CSSSelector::PseudoClass::Checked, selected } });
 
     m_isSelected = selected;
+
+    if (RefPtr select = ownerSelectElement())
+        select->invalidateClonedOptionSelectedState(*this);
 
     // Without style invalidation the select's list items are being recalculated, which invalidates the select.
     if (allowStyleInvalidation == AllowStyleInvalidation::Yes) {

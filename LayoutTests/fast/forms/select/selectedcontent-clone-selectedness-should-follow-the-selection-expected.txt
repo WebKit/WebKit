@@ -1,0 +1,15 @@
+
+PASS Selecting each option of a select with the multiple attribute should select every clone
+PASS Selecting each option of a select without the multiple attribute should leave the last clone selected
+PASS Changing the selection should update the clones in every selectedcontent element
+PASS Changing the selection should reset a clone that was deselected directly
+PASS Setting the selectedness of an option to its current value should reset a clone that was deselected directly
+PASS A clone moved out of its selectedcontent element should not be updated
+PASS A clone moved into the selectedcontent element of another select should be updated by that select
+PASS The clones in a selectedcontent element moved into an option should not be updated
+PASS The clones in a selectedcontent element moved to another select should not be updated by the first select
+PASS Resetting the form should update the clones
+PASS Removing the multiple attribute should update the clones
+PASS An option inserted into a selectedcontent element by the author should keep its selectedness
+PASS Changing the selection after inserting an option should update the existing clones
+

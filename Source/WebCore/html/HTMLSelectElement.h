@@ -32,6 +32,8 @@
 #include <WebCore/TypeAhead.h>
 #include <wtf/CompletionHandler.h>
 #include <wtf/OptionSet.h>
+#include <wtf/WeakHashMap.h>
+#include <wtf/WeakHashSet.h>
 
 #if PLATFORM(COCOA)
 #define POPUP_MENU_PULLS_DOWN 0
@@ -191,6 +193,8 @@ public:
     void selectDefaultOptionIfNeeded(HTMLOptionElement&);
     void selectedOptionAdded(HTMLOptionElement&);
     void selectedOptionRemoved(HTMLOptionElement&);
+    void invalidateClonedOptionSelectedState(HTMLOptionElement&);
+    void invalidateClonedOptionSelectedStates() { m_clonedOptionSelectedStatesAreInvalid = true; }
 
     bool canSelectAll() const { return m_multiple; }
     void selectAll();
@@ -337,6 +341,7 @@ private:
     void baseAppearanceListBoxDefaultEventHandler(Event&);
     Vector<Ref<HTMLSelectedContentElement>> selectedContentElements() const;
     void cloneOptionsIntoSelectedContent();
+    void updateClonedOptionSelectedStates();
     RefPtr<HTMLOptionElement> firstSelectedOption() const;
     String selectedOptionsText(ForAccessibility, HTMLOptionElement* selectedOption, int optionIndex) const;
     void setSizeAndMultiple(unsigned size, bool multiple);
@@ -401,6 +406,7 @@ private:
     unsigned m_selectedContentDescendantCount { 0 };
     bool m_hasQueuedSelectedContentUpdate { false };
     bool m_selectedContentShowsOption { false };
+    bool m_clonedOptionSelectedStatesAreInvalid { false };
     mutable bool m_addedSelectedOptionWasRemoved { false };
 
     std::optional<int> m_lastActiveIndex;
@@ -409,6 +415,8 @@ private:
     WeakPtr<HTMLSlotElement, WeakPtrImplWithEventTargetData> m_listBoxSlot;
     WeakPtr<SelectFallbackButtonElement, WeakPtrImplWithEventTargetData> m_fallbackButton;
     mutable WeakPtr<HTMLOptionElement, WeakPtrImplWithEventTargetData> m_addedSelectedOption;
+    WeakHashMap<HTMLOptionElement, Vector<WeakPtr<HTMLOptionElement, WeakPtrImplWithEventTargetData>>, WeakPtrImplWithEventTargetData> m_selectedContentClones;
+    WeakHashSet<HTMLOptionElement, WeakPtrImplWithEventTargetData> m_optionsWithInvalidClonedSelectedState;
     WeakPtr<SelectPopoverElement, WeakPtrImplWithEventTargetData> m_popover;
 
 #if !PLATFORM(IOS_FAMILY)
