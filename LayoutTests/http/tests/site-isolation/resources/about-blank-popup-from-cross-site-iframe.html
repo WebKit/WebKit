@@ -1,0 +1,20 @@
+<script>
+// Opens an about:blank popup from this cross-site iframe, then creates and fetches a blob URL in the popup's context.
+// The popup inherits this frame's origin, so its top origin is this site rather than the embedder's.
+async function run()
+{
+    const popup = window.open();
+    const report = (result) => {
+        parent.postMessage(result, '*');
+        popup.close();
+    };
+    try {
+        const url = popup.URL.createObjectURL(new popup.Blob(['blob-url-ok']));
+        report(await (await popup.fetch(url)).text());
+    } catch (error) {
+        report(`error: ${error}`);
+    }
+}
+
+run();
+</script>

@@ -84,6 +84,8 @@ enum class UnvalidatedReason : uint8_t {
     RequestTarget,
     // Nothing the privileged process does with it depends on who may speak for it.
     NotSecuritySensitive,
+    // The security flag guarding its validation is disabled, so it is used as before the validation existed.
+    DisabledBySecurityFlag,
 #if ENABLE(IPC_TESTING_API)
     IPCTestingAPIIntrospection,
 #endif

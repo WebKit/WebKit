@@ -1,0 +1,14 @@
+RegisterBlobURL under this page's own top origin: accepted, registered
+RegisterBlobURL under a top origin this process does not own: rejected, not registered
+RegisterBlobURL of a public blob URL without a top origin: rejected, not registered
+RegisterBlobURL of an internal blob URL without a top origin: accepted, registered
+UnregisterBlobURL under a top origin this process does not own: rejected, registered
+UnregisterBlobURL of a public blob URL without a top origin: rejected, registered
+UnregisterBlobURL under this page's own top origin: accepted, not registered
+StartDownload under this page's own top origin: accepted
+StartDownload under a top origin this process does not own: rejected
+StartDownload of a blob URL without a top origin: rejected
+ConvertMainResourceLoadToDownload under this page's own top origin: accepted
+ConvertMainResourceLoadToDownload under a top origin this process does not own: rejected
+ConvertMainResourceLoadToDownload of a blob URL without a load or a top origin: rejected
+

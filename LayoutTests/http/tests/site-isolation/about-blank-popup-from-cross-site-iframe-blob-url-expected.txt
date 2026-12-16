@@ -1,0 +1,10 @@
+An about:blank popup opened by a cross-site iframe can create and fetch a blob URL.
+
+On success, you will see a series of "PASS" messages, followed by "TEST COMPLETE".
+
+
+PASS result is "blob-url-ok"
+PASS successfullyParsed is true
+
+TEST COMPLETE
+

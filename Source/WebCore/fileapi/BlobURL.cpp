@@ -90,11 +90,9 @@ URL BlobURL::createBlobURL(StringView originString)
     return URL({ }, urlString.impl());
 }
 
-#if ASSERT_ENABLED
 bool BlobURL::isInternalURL(const URL& url)
 {
     return startsWith(url.string(), "blob:blobinternal://"_s);
 }
-#endif
 
 } // namespace WebCore

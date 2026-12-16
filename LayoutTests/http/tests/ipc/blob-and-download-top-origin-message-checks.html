@@ -1,0 +1,236 @@
+<!DOCTYPE html><!-- webkit-test-runner [ IPCTestingAPIEnabled=true IgnoreInvalidMessageWhenIPCTestingAPIEnabled=true SiteIsolationEnabled=true ] -->
+<title>Under site isolation, blob registry and download messages must name a top origin the web process may claim</title>
+<pre id="log"></pre>
+<script>
+testRunner?.dumpAsText();
+testRunner?.waitUntilDone();
+</script>
+<script type="module">
+const log = (message) => document.getElementById('log').textContent += message + '\n';
+
+let CoreIPC;
+const networking = () => CoreIPC.Networking.NetworkConnectionToWebProcess;
+
+const firstPartyCheck = 'IPC::valueMayBeLegitimate(checkedTopOriginValidated)';
+const publicBlobURLCheck = 'BlobURL::isInternalURL(url) || checkedTopOrigin';
+const startDownloadCheck = 'checkedTopOrigin || !request.url().protocolIsBlob()';
+const convertDownloadCheck = 'mainResourceLoadIdentifier || checkedTopOrigin || !request.url().protocolIsBlob()';
+
+const policyContainer = {
+    contentSecurityPolicyResponseHeaders: { headers: [], httpStatusCode: 0 },
+    crossOriginEmbedderPolicy: { value: 0, reportOnlyValue: 0, reportingEndpoint: '', reportOnlyReportingEndpoint: '' },
+    crossOriginOpenerPolicy: { value: 0, reportOnlyValue: 0, reportingEndpoint: '', reportOnlyReportingEndpoint: '' },
+    documentIsolationPolicy: { value: 0, reportOnlyValue: 0, reportingEndpoint: '', reportOnlyReportingEndpoint: '' },
+    referrerPolicy: 0,
+    ipAddressSpace: 0,
+};
+
+function topOrigin(protocol, host, port)
+{
+    return {
+        optionalValue: {
+            data: {
+                variantType: 'WebCore::SecurityOriginData::Tuple',
+                variant: { protocol, host, port: port ? { optionalValue: port } : { } },
+            },
+        },
+    };
+}
+
+const noTopOrigin = { };
+const ownTopOrigin = topOrigin(location.protocol.slice(0, -1), location.hostname, Number(location.port));
+// No page in this test loads this site, so it is not one of this process's first parties.
+const unownedTopOrigin = topOrigin('http', 'unowned-top-origin.example', 0);
+
+function request(url)
+{
+    return {
+        getRequestDataToSerialize: {
+            variantType: 'WebCore::ResourceRequest::RequestData',
+            variant: {
+                m_url: { stringCopy: url },
+                m_firstPartyForCookies: { stringCopy: '' },
+                m_timeoutInterval: 0,
+                m_httpMethod: 'GET',
+                m_httpHeaderFields: { commonHeaders: [], uncommonHeaders: [] },
+                m_responseContentDispositionEncodingFallbackArray: [],
+                m_cachePolicy: 0,
+                m_sameSiteDisposition: 0,
+                m_internalPriority: 1,
+                m_requester: 0,
+                m_allowCookies: true,
+                m_isTopSite: true,
+                m_isAppInitiated: true,
+                m_privacyProxyFailClosedForUnreachableNonMainHosts: true,
+                m_useAdvancedPrivacyProtections: true,
+                m_didFilterLinkDecoration: false,
+                m_isPrivateTokenUsageByThirdPartyAllowed: false,
+                m_wasSchemeOptimisticallyUpgraded: false,
+                m_targetAddressSpace: 0,
+                m_latchedThirdPartyCookieBlockingDecision: 0,
+            },
+        },
+        shouldBlockThirdPartyStorage: true,
+        hiddenFromInspector: true,
+    };
+}
+
+// The download messages are checked before their download ID is, so an ID the UI process never authorized still
+// reaches the checks. With it, a message that passes them is then dropped without starting a download.
+const unauthorizedDownloadID = 1234567;
+
+function startDownload(url, claimedTopOrigin)
+{
+    networking().StartDownload(0, {
+        downloadID: unauthorizedDownloadID,
+        request: request(url),
+        topOrigin: claimedTopOrigin,
+        isNavigatingToAppBoundDomain: { },
+        advancedPrivacyProtections: 0,
+        suggestedName: '',
+        fromDownloadAttribute: 0,
+        frameID: { },
+        pageID: { },
+    });
+}
+
+function convertMainResourceLoadToDownload(url, claimedTopOrigin)
+{
+    networking().ConvertMainResourceLoadToDownload(0, {
+        mainResourceLoadIdentifier: { },
+        downloadID: unauthorizedDownloadID,
+        request: request(url),
+        topOrigin: claimedTopOrigin,
+        response: { getResponseData: { } },
+        isNavigatingToAppBoundDomain: { },
+    });
+}
+
+// A real blob, created the normal way. Each forged RegisterBlobURL below asks to give this blob's data a new URL.
+const payload = 'payload';
+const sourceURL = URL.createObjectURL(new Blob([payload]));
+
+function registerBlobURL(blobURL, claimedTopOrigin)
+{
+    networking().RegisterBlobURL(0, { url: { stringCopy: blobURL }, srcURL: { stringCopy: sourceURL }, policyContainer, topOrigin: claimedTopOrigin });
+}
+
+function unregisterBlobURL(blobURL, claimedTopOrigin)
+{
+    networking().UnregisterBlobURL(0, { url: { stringCopy: blobURL }, topOrigin: claimedTopOrigin });
+}
+
+// BlobSize is synchronous and is handled after the messages sent before it on the same connection.
+function isRegistered(blobURL)
+{
+    let size = 0;
+    networking().BlobSize(0, { url: { stringCopy: blobURL } }, (reply) => size = Number(reply.resultSize));
+    return size == payload.length ? 'registered' : 'not registered';
+}
+
+function takeInvalidMessageString()
+{
+    let error = '';
+    networking().TakeInvalidMessageStringForTesting(0, { }, (reply) => error = reply.error);
+    return error;
+}
+
+// Sends a message and reports whether it passed the network process's checks, or which one rejected it.
+function outcome(send, expectedCheck)
+{
+    takeInvalidMessageString();
+    send();
+    const error = takeInvalidMessageString();
+    if (!expectedCheck)
+        return error ? `rejected (${error})` : 'accepted';
+    return error.includes(expectedCheck) ? 'rejected' : `not rejected (${error || 'no message check failed'})`;
+}
+
+const ownOriginURL = `blob:${location.origin}/${crypto.randomUUID()}`;
+const unownedOriginURL = `blob:http://unowned-top-origin.example/${crypto.randomUUID()}`;
+const publicURLWithoutTopOrigin = `blob:${location.origin}/${crypto.randomUUID()}`;
+const internalURL = `blob:blobinternal:///${crypto.randomUUID()}`;
+const httpURL = `${location.origin}/`;
+
+const cases = [
+    {
+        description: "RegisterBlobURL under this page's own top origin",
+        expected: 'accepted, registered',
+        run: () => `${outcome(() => registerBlobURL(ownOriginURL, ownTopOrigin))}, ${isRegistered(ownOriginURL)}`,
+    },
+    {
+        description: 'RegisterBlobURL under a top origin this process does not own',
+        expected: 'rejected, not registered',
+        run: () => `${outcome(() => registerBlobURL(unownedOriginURL, unownedTopOrigin), firstPartyCheck)}, ${isRegistered(unownedOriginURL)}`,
+    },
+    {
+        description: 'RegisterBlobURL of a public blob URL without a top origin',
+        expected: 'rejected, not registered',
+        run: () => `${outcome(() => registerBlobURL(publicURLWithoutTopOrigin, noTopOrigin), publicBlobURLCheck)}, ${isRegistered(publicURLWithoutTopOrigin)}`,
+    },
+    {
+        description: 'RegisterBlobURL of an internal blob URL without a top origin',
+        expected: 'accepted, registered',
+        run: () => `${outcome(() => registerBlobURL(internalURL, noTopOrigin))}, ${isRegistered(internalURL)}`,
+    },
+    {
+        description: 'UnregisterBlobURL under a top origin this process does not own',
+        expected: 'rejected, registered',
+        run: () => `${outcome(() => unregisterBlobURL(ownOriginURL, unownedTopOrigin), firstPartyCheck)}, ${isRegistered(ownOriginURL)}`,
+    },
+    {
+        description: 'UnregisterBlobURL of a public blob URL without a top origin',
+        expected: 'rejected, registered',
+        run: () => `${outcome(() => unregisterBlobURL(ownOriginURL, noTopOrigin), publicBlobURLCheck)}, ${isRegistered(ownOriginURL)}`,
+    },
+    {
+        description: "UnregisterBlobURL under this page's own top origin",
+        expected: 'accepted, not registered',
+        run: () => `${outcome(() => unregisterBlobURL(ownOriginURL, ownTopOrigin))}, ${isRegistered(ownOriginURL)}`,
+    },
+    {
+        description: "StartDownload under this page's own top origin",
+        expected: 'accepted',
+        run: () => outcome(() => startDownload(httpURL, ownTopOrigin)),
+    },
+    {
+        description: 'StartDownload under a top origin this process does not own',
+        expected: 'rejected',
+        run: () => outcome(() => startDownload(httpURL, unownedTopOrigin), firstPartyCheck),
+    },
+    {
+        description: 'StartDownload of a blob URL without a top origin',
+        expected: 'rejected',
+        run: () => outcome(() => startDownload(ownOriginURL, noTopOrigin), startDownloadCheck),
+    },
+    {
+        description: "ConvertMainResourceLoadToDownload under this page's own top origin",
+        expected: 'accepted',
+        run: () => outcome(() => convertMainResourceLoadToDownload(httpURL, ownTopOrigin)),
+    },
+    {
+        description: 'ConvertMainResourceLoadToDownload under a top origin this process does not own',
+        expected: 'rejected',
+        run: () => outcome(() => convertMainResourceLoadToDownload(httpURL, unownedTopOrigin), firstPartyCheck),
+    },
+    {
+        description: 'ConvertMainResourceLoadToDownload of a blob URL without a load or a top origin',
+        expected: 'rejected',
+        run: () => outcome(() => convertMainResourceLoadToDownload(ownOriginURL, noTopOrigin), convertDownloadCheck),
+    },
+];
+
+if (!window.IPC) {
+    // Release builds lack the IPC testing API, so print the expected result.
+    for (const { description, expected } of cases)
+        log(`${description}: ${expected}`);
+} else {
+    ({ CoreIPC } = await import('/ipc/coreipc.js'));
+    for (const { description, run } of cases)
+        log(`${description}: ${run()}`);
+    unregisterBlobURL(internalURL, noTopOrigin);
+    URL.revokeObjectURL(sourceURL);
+}
+
+testRunner?.notifyDone();
+</script>
