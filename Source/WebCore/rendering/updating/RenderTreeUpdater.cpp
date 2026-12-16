@@ -771,7 +771,6 @@ RenderTreeDocumentState RenderTreeUpdater::documentState(const Document& documen
     return {
         .compatibilityMode = document.compatibilityMode(),
         .deviceScaleFactor = document.deviceScaleFactor(),
-        .pixelSnappingScaleFactor = document.pixelSnappingScaleFactor(),
         .printing = document.printing(),
         .paginated = document.paginated(),
         .documentClasses = document.documentClasses(),

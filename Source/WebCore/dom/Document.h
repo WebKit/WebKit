@@ -817,7 +817,6 @@ public:
     // The page's device scale factor, or 1 without a page.
     NODELETE WEBCORE_EXPORT float deviceScaleFactor() const;
     void updateRenderViewState();
-    NODELETE float pixelSnappingScaleFactor() const;
 
     NODELETE WEBCORE_EXPORT bool useElevatedUserInterfaceLevel() const;
     WEBCORE_EXPORT bool useDarkAppearance(const Style::ComputedStyle*) const;

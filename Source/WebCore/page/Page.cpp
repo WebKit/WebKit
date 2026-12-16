@@ -1959,9 +1959,6 @@ void Page::setDelegatesScaling(bool delegatesScaling)
 
     m_delegatesScaling = delegatesScaling;
 
-    // Document::pixelSnappingScaleFactor() depends on this.
-    updateRenderViewStateInAllFrames();
-
     // This is set at didCommitLoad, by which point the layers may already exist, so re-evaluate which one
     // carries the page scale and force a compositing update.
     for (auto& rootFrame : m_rootFrames) {
@@ -2004,6 +2001,7 @@ void Page::setDeviceScaleFactor(float scaleFactor)
 
     m_deviceScaleFactor = scaleFactor;
     setNeedsRecalcStyleInAllFrames();
+    updateRenderViewStateInAllFrames();
     for (auto& rootFrame : m_rootFrames)
         rootFrame->deviceOrPageScaleFactorChanged();
 
