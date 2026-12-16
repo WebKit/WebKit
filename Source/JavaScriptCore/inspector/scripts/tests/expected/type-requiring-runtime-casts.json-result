@@ -817,7 +817,7 @@ void BindingTraits<Protocol::Test::TypeNeedingCast>::assertValueHasExpectedType(
 
 Ref<Protocol::Test::TypeNeedingCast> BindingTraits<Protocol::Test::TypeNeedingCast>::runtimeCast(Ref<JSON::Value>&& value)
 {
-    auto result = value->asObject();
+    auto result = Ref { WTF::move(value) }->asObject();
     BindingTraits<Protocol::Test::TypeNeedingCast>::assertValueHasExpectedType(result.get());
     static_assert(sizeof(Protocol::Test::TypeNeedingCast) == sizeof(JSON::ObjectBase), "type cast problem");
     return unsafeRefDowncast<Protocol::Test::TypeNeedingCast>(upcast<JSON::ObjectBase>(result.releaseNonNull()));

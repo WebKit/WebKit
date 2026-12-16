@@ -386,10 +386,11 @@ class CppBackendDispatcherImplementationGenerator(CppGenerator):
         if len(command.call_parameters) == 0:
             lines.append('void %(domainName)sBackendDispatcher::%(commandName)s(long protocol_requestId, RefPtr<JSON::Object>&&)' % command_args)
         else:
-            lines.append('void %(domainName)sBackendDispatcher::%(commandName)s(long protocol_requestId, RefPtr<JSON::Object>&& protocol_parameters)' % command_args)
+            lines.append('void %(domainName)sBackendDispatcher::%(commandName)s(long protocol_requestId, RefPtr<JSON::Object>&& protocol_parametersMoveIn)' % command_args)
         lines.append('{')
 
         if len(command.call_parameters) > 0:
+            lines.append('    const auto protocol_parameters = WTF::move(protocol_parametersMoveIn);')
             lines.append(Template(CppTemplates.BackendDispatcherImplementationPrepareCommandArguments).substitute(None, **command_args))
 
         if self.model().framework.setting('alternate_dispatchers', False):

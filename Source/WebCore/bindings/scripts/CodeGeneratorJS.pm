@@ -5858,8 +5858,9 @@ static inline void verifyVTable(${implType}* ptr)
 END
 
         AddToImplIncludes("JSDOMWrapperCache.h");
-        push(@implContent, "JSC::JSValue toJSNewlyCreated(JSC::JSGlobalObject* lexicalGlobalObject, JSDOMGlobalObject* globalObject, Ref<$implType>&& impl)\n");
+        push(@implContent, "JSC::JSValue toJSNewlyCreated(JSC::JSGlobalObject* lexicalGlobalObject, JSDOMGlobalObject* globalObject, Ref<$implType>&& implMoveIn)\n");
         push(@implContent, "{\n");
+        push(@implContent, "    auto impl = WTF::move(implMoveIn);\n");
         if ($implType =~ /Document$/) {
             AddToImplIncludes("JSDocumentCustom.h");
             push(@implContent, "    reportMemoryForDocumentIfFrameless(*lexicalGlobalObject, impl.get());\n");
