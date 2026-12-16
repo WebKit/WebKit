@@ -4969,6 +4969,7 @@ void AXObjectCache::handleAttributeChange(Element* element, const QualifiedName&
         if (is<HTMLTableElement>(*element))
             relationsNeedUpdate(true);
         handleTextChanged(axObject.get());
+        postNotification(axObject.get(), AXNotification::LabelChanged);
     } else if (attrName == aria_checkedAttr)
         checkedStateChanged(*element);
     else if (attrName == aria_colcountAttr) {

@@ -1,0 +1,53 @@
+<!DOCTYPE HTML PUBLIC "-//IETF//DTD HTML//EN">
+<html>
+<head>
+<script src="../../resources/accessibility-helper.js"></script>
+<script src="../../resources/js-test.js"></script>
+</head>
+<body>
+
+<div id="t1" hidden>First option text</div>
+<div id="t2" hidden>Second option text</div>
+<div id="app" role="application" tabindex="0" aria-labelledby="t1">Application region</div>
+
+<script>
+var output = "This tests that changing aria-labelledby or aria-label on a focused element posts AXTitleChanged on it, and that its name is already updated when the notification arrives.\n\n";
+
+if (window.accessibilityController) {
+    window.jsTestIsAsync = true;
+
+    var titleChangedCount = 0;
+    var nameAtDelivery = null;
+    function appName() {
+        return accessibilityController.accessibleElementById("app").description;
+    }
+
+    document.getElementById("app").focus();
+    output += expect("appName()", "'AXDescription: First option text'");
+
+    var app = accessibilityController.accessibleElementById("app");
+    app.addNotificationListener(function(notification) {
+        if (notification != "AXTitleChanged")
+            return;
+        titleChangedCount++;
+        nameAtDelivery = appName();
+    });
+
+    setTimeout(async function() {
+        output += evalAndReturn("document.getElementById('app').setAttribute('aria-labelledby', 't2');");
+        output += await expectAsync("titleChangedCount", "1");
+        output += expect("nameAtDelivery", "'AXDescription: Second option text'");
+
+        output += evalAndReturn("document.getElementById('app').removeAttribute('aria-labelledby');");
+        output += evalAndReturn("document.getElementById('app').setAttribute('aria-label', 'Label text');");
+        output += await expectAsync("titleChangedCount >= 2", "true");
+        output += await expectAsync("appName()", "'AXDescription: Label text'");
+
+        app.removeNotificationListener();
+        debug(output);
+        finishJSTest();
+    }, 0);
+}
+</script>
+</body>
+</html>

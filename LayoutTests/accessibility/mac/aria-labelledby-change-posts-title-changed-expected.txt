@@ -1,0 +1,15 @@
+This tests that changing aria-labelledby or aria-label on a focused element posts AXTitleChanged on it, and that its name is already updated when the notification arrives.
+
+PASS: appName() === 'AXDescription: First option text'
+document.getElementById('app').setAttribute('aria-labelledby', 't2');
+PASS: titleChangedCount === 1
+PASS: nameAtDelivery === 'AXDescription: Second option text'
+document.getElementById('app').removeAttribute('aria-labelledby');
+document.getElementById('app').setAttribute('aria-label', 'Label text');
+PASS: titleChangedCount >= 2 === true
+PASS: appName() === 'AXDescription: Label text'
+
+PASS successfullyParsed is true
+
+TEST COMPLETE
+Application region
