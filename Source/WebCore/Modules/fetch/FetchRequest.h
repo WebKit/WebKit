@@ -82,7 +82,11 @@ public:
 
     const FetchOptions& fetchOptions() const LIFETIME_BOUND { return m_options; }
     const ResourceRequest& internalRequest() const LIFETIME_BOUND { return m_request; }
-    const String& internalRequestReferrer() const LIFETIME_BOUND { return m_referrer; }
+    const String& internalRequestReferrer() const LIFETIME_BOUND
+    {
+        ASSERT(!m_referrer.isEmpty());
+        return m_referrer;
+    }
     const URL& url() const LIFETIME_BOUND { return m_request.url(); }
 
     ResourceRequest resourceRequest() const;

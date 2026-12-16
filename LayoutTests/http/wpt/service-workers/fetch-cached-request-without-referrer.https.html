@@ -1,0 +1,34 @@
+<!DOCTYPE html>
+<title>fetch() of a navigation request without a referrer read back from Cache Storage sends no Referer</title>
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<script src="/common/utils.js"></script>
+<script src="/service-workers/service-worker/resources/test-helpers.sub.js"></script>
+<body>
+<script>
+const cacheName = "fetch-cached-request-without-referrer";
+
+promise_test(async test => {
+    // The worker controls the header echo endpoint and puts every request it sees into the cache.
+    const scope = "/fetch/api/resources/inspect-headers.py?headers=referer&" + token();
+    const registration = await service_worker_unregister_and_register(test, "fetch-cached-request-without-referrer-worker.js?pipe=header(Service-Worker-Allowed,/)", scope);
+    test.add_cleanup(() => registration.unregister());
+    await wait_for_state(test, registration.installing, "activated");
+    await caches.delete(cacheName);
+    test.add_cleanup(() => caches.delete(cacheName));
+
+    const frame = document.createElement("iframe");
+    frame.referrerPolicy = "no-referrer";
+    frame.src = scope;
+    test.add_cleanup(() => frame.remove());
+    await new Promise(resolve => {
+        frame.onload = resolve;
+        document.body.appendChild(frame);
+    });
+
+    const [request] = await (await caches.open(cacheName)).keys();
+    assert_equals(request.referrer, "", "cached request referrer");
+    const response = await fetch(request);
+    assert_equals(response.headers.get("x-request-referer"), null, "Referer header");
+}, "fetch() of a cached navigation request without a referrer sends no Referer");
+</script>
