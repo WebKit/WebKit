@@ -223,37 +223,24 @@ void setJSCOptions(xpc_object_t initializerMessage, EnableLockdownMode enableLoc
     if (enhancedSecurity && !enhancedSecurityBaselineJIT)
         disableJIT = true;
 
+    auto preset = JSC::Options::Preset::Default;
     if (lockdownMode) {
         RELEASE_ASSERT(!enhancedSecurity);
+        preset = JSC::Options::Preset::LockdownMode;
         JSC::Options::machExceptionHandlerSandboxPolicy = JSC::Options::SandboxPolicy::Block;
-    }
+    } else if (enhancedSecurity)
+        preset = JSC::Options::Preset::EnhancedSecurity;
 
-    if (!lockdownMode && !disableJIT && !enhancedSecurityBaselineJIT)
+    disableJIT = disableJIT || JSC::Options::presetDisablesJIT(preset);
+    if (preset == JSC::Options::Preset::Default && !disableJIT)
         return;
 
     bool didCustomizeOptions = false;
     JSC::Options::initialize([&] {
         didCustomizeOptions = true;
-        if (lockdownMode) {
+        if (disableJIT)
             JSC::ExecutableAllocator::disableJIT();
-            JSC::Options::useGenerationalGC() = false;
-            JSC::Options::useConcurrentGC() = false;
-            JSC::Options::useLLIntICs() = false;
-            JSC::Options::useWasm() = false;
-            JSC::Options::useZombieMode() = true;
-            JSC::Options::allowDoubleShape() = false;
-            JSC::Options::alwaysHaveABadTime() = true;
-        } else if (disableJIT)
-            JSC::ExecutableAllocator::disableJIT();
-        else if (enhancedSecurityBaselineJIT) {
-            JSC::Options::useDFGJIT() = false;
-            JSC::Options::useFTLJIT() = false;
-            JSC::Options::useLOLJIT() = false;
-            JSC::Options::useRegExpJIT() = false;
-            JSC::Options::useDOMJIT() = false;
-            JSC::Options::useCSSJIT() = false;
-            JSC::Options::useOMGJIT() = false;
-        }
+        JSC::Options::applyPreset(preset);
     });
     RELEASE_ASSERT(didCustomizeOptions);
 }

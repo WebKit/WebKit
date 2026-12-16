@@ -4251,6 +4251,7 @@ static void runInteractive(GlobalObject* globalObject)
     fprintf(stderr, "  --options                  Dumps all JSC VM options and exits\n");
     fprintf(stderr, "  --dumpOptions              Dumps all non-default JSC VM options before continuing\n");
     fprintf(stderr, "  --enable-all-experimental-features  Enables all JSC feature-flag options (off-by-default in-development features)\n");
+    SAFE_FPRINTF(stderr, "  --preset=<name>            Applies a shipping configuration's JSC VM options: enhancedSecurity, lockdownMode, or default (changes nothing). Options after it override the preset's values\n");
     fprintf(stderr, "  --<jsc VM option>=<value>  Sets the specified JSC VM option\n");
 #if USE(LIBPAS)
     fprintf(stderr, "  --crash-vm=<value>         Crash VM on startup due to PGM failure. Options PGMOOBLowerGuardPage, PGMOOBUpperGuardPage, or PGMUAF (For Testing Purposes).\n");
@@ -4463,6 +4464,17 @@ void CommandLine::parseArguments(int argc, char** argv, int start)
             Options::name_() = true;
             FOR_EACH_JSC_EXPERIMENTAL_WEB_PREFERENCE_OPTION(JSC_ENABLE_EXPERIMENTAL_WEB_PREFERENCE_OPTION)
 #undef JSC_ENABLE_EXPERIMENTAL_WEB_PREFERENCE_OPTION
+            continue;
+        }
+
+        constexpr auto presetOption = "--preset="_s;
+        if (StringView::fromLatin1(arg).startsWith(presetOption)) {
+            if (auto preset = JSC::Options::presetFromName(&arg[presetOption.length()]))
+                JSC::Options::applyPreset(*preset);
+            else {
+                hasBadJSCOptions = true;
+                dataLog("ERROR: invalid preset: ", arg, "\n");
+            }
             continue;
         }
 
