@@ -1,0 +1,7 @@
+<!DOCTYPE html>
+<script>
+window.addEventListener("load", () => {
+    const token = new URLSearchParams(location.search).get("token");
+    location = "resource-timing-held-document.py?token=" + token + "&navigation=self";
+});
+</script>

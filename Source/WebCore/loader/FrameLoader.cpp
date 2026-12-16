@@ -2116,7 +2116,7 @@ RefPtr<Frame> FrameLoader::parentFrameForResourceTiming() const
     return nullptr;
 }
 
-void FrameLoader::updateShouldReportResourceTimingToParentFrame(const DocumentLoader& loader, FrameLoadType type)
+void FrameLoader::updateShouldReportResourceTimingToParentFrame(DocumentLoader& loader, FrameLoadType type)
 {
     // A load continuing from another process only knows who initiated the navigation if the other process sent
     // the requester along. Otherwise the triggering action was synthesized from this frame's own document, so
@@ -2124,17 +2124,18 @@ void FrameLoader::updateShouldReportResourceTimingToParentFrame(const DocumentLo
     if (shouldTreatCurrentLoadAsContinuingLoad() && !loader.crossSiteRequester()) {
         if (m_shouldReportResourceTimingToParentFrame && !m_previousURL.isNull() && m_previousURL != aboutBlankURL())
             m_shouldReportResourceTimingToParentFrame = false;
+        loader.setShouldReportResourceTimingToParentFrame(m_shouldReportResourceTimingToParentFrame);
         return;
     }
 
     if (isBackForwardLoadType(type) || isReload(type)) {
-        m_shouldReportResourceTimingToParentFrame = false;
+        loader.setShouldReportResourceTimingToParentFrame(false);
         return;
     }
 
     RefPtr parent = parentFrameForResourceTiming();
     auto& requester = loader.triggeringAction().requester();
-    m_shouldReportResourceTimingToParentFrame = parent && requester && requester->frameID == parent->frameID();
+    loader.setShouldReportResourceTimingToParentFrame(parent && requester && requester->frameID == parent->frameID());
 }
 
 void FrameLoader::loadWithDocumentLoader(DocumentLoader* loader, FrameLoadType type, RefPtr<const FormSubmission>&& formSubmissionMoveIn, AllowNavigationToInvalidURL allowNavigationToInvalidURL, ShouldRestoreFromBackForwardCache shouldRestoreFromBackForwardCache, CompletionHandler<void()>&& completionHandler)

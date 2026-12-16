@@ -27,6 +27,7 @@
 #include "ResourceTimingInformation.h"
 
 #include "CachedResource.h"
+#include "DocumentLoader.h"
 #include "DocumentSecurityOrigin.h"
 #include "DocumentView.h"
 #include "FrameDestructionObserverInlines.h"
@@ -72,7 +73,8 @@ void ResourceTimingInformation::addResourceTiming(CachedResource& resource, Docu
         return;
 
     RefPtr initiatorDocument = &document;
-    if (resource.type() == CachedResource::Type::MainResource && document.frame() && protect(document.frame()->loader())->shouldReportResourceTimingToParentFrame()) {
+    RefPtr documentLoader = document.loader();
+    if (resource.type() == CachedResource::Type::MainResource && document.frame() && documentLoader && documentLoader->shouldReportResourceTimingToParentFrame()) {
         RefPtr parentFrame = dynamicDowncast<LocalFrame>(protect(document.frame()->loader())->parentFrameForResourceTiming());
         initiatorDocument = parentFrame ? parentFrame->document() : nullptr;
         if (initiatorDocument)

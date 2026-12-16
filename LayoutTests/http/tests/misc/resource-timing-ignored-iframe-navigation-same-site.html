@@ -1,0 +1,14 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta http-equiv="Content-Security-Policy" content="frame-src http://127.0.0.1:8080">
+<script src="resources/resource-timing-ignored-iframe-navigation.js"></script>
+</head>
+<body>
+<p>A navigation of a same-site cross-origin child frame that this document's frame-src blocks must not cause the child frame's own navigation to be reported to this document's resource timing buffer.</p>
+<pre id="result"></pre>
+<script>
+runTest("http://127.0.0.1:8080");
+</script>
+</body>
+</html>

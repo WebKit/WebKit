@@ -1,0 +1,6 @@
+CONSOLE MESSAGE: Refused to load http://web-platform.test:8080/misc/resources/success.html because it does not appear in the frame-src directive of the Content Security Policy.
+A navigation of a same-site cross-origin child frame that this document's frame-src blocks must not cause the child frame's own navigation to be reported to this document's resource timing buffer.
+
+PASS: the child frame's own navigation is not in this document's resource timing buffer.
+PASS: the child frame load this document requested is in its resource timing buffer.
+
