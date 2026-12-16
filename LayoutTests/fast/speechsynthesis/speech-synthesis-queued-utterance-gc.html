@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html>
+<head>
+<script src="../../resources/js-test.js"></script>
+</head>
+<body>
+<script>
+description("This tests that queued utterances with event listeners are not garbage collected before they are spoken.");
+window.jsTestIsAsync = true;
+
+if (window.internals)
+    window.internals.enableMockSpeechSynthesizer();
+
+var events = [];
+function queueUtterance(name) {
+    var utterance = new SpeechSynthesisUtterance(name);
+    utterance.onstart = () => events.push(name + " start");
+    utterance.onend = () => {
+        events.push(name + " end");
+        if (name == "third") {
+            shouldBeEqualToString("events.join(', ')", "first start, first end, second start, second end, third start, third end");
+            finishJSTest();
+        }
+    };
+    speechSynthesis.speak(utterance);
+}
+
+queueUtterance("first");
+queueUtterance("second");
+queueUtterance("third");
+gc();
+gc();
+gc();
+</script>
+</body>
+</html>

@@ -169,10 +169,10 @@ void SpeechSynthesis::speak(SpeechSynthesisUtterance& utterance)
         return;
 #endif
 
-    m_utteranceQueue.append(utterance);
+    m_utteranceQueue.append(makeUniqueRef<SpeechSynthesisUtteranceActivity>(utterance));
     // If the queue was empty, speak this immediately and add it to the queue.
     if (m_utteranceQueue.size() == 1)
-        startSpeakingImmediately(m_utteranceQueue.first());
+        startSpeakingImmediately(protect(m_utteranceQueue.first()->utterance()));
 }
 
 void SpeechSynthesis::cancel()
@@ -196,10 +196,11 @@ void SpeechSynthesis::cancel()
 
     // Trigger canceled events for queued utterances
     while (!utteranceQueue.isEmpty()) {
-        const auto utterance = utteranceQueue.takeFirst();
+        auto activity = utteranceQueue.takeFirst();
+        Ref utterance = activity->utterance();
         // Current utterance is handled in platform cancel()
         if (current.get() != utterance.ptr())
-            utterance.get().errorEventOccurred(eventNames().errorEvent, SpeechSynthesisErrorCode::Canceled);
+            utterance->errorEventOccurred(eventNames().errorEvent, SpeechSynthesisErrorCode::Canceled);
     }
 
     current = nullptr;
@@ -244,12 +245,14 @@ void SpeechSynthesis::handleSpeakingCompleted(SpeechSynthesisUtterance& utteranc
         utterance.eventOccurred(eventNames().endEvent, 0, 0, String());
 
     if (m_utteranceQueue.size()) {
-        Ref<SpeechSynthesisUtterance> firstUtterance = m_utteranceQueue.takeFirst();
-        ASSERT(&utterance == firstUtterance.ptr());
+        auto firstUtterance = m_utteranceQueue.takeFirst();
+        ASSERT(&utterance == &firstUtterance->utterance());
 
         // Start the next job if there is one pending.
-        if (!m_utteranceQueue.isEmpty())
-            startSpeakingImmediately(m_utteranceQueue.first());
+        if (!m_utteranceQueue.isEmpty()) {
+            Ref nextUtterance = m_utteranceQueue.first()->utterance();
+            startSpeakingImmediately(nextUtterance.get());
+        }
     }
 }
 
