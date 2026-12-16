@@ -1,0 +1,35 @@
+<!DOCTYPE html> <!-- webkit-test-runner [ injectTestRunner=false ] -->
+<html>
+<head>
+<script src="../../http/tests/inspector/resources/protocol-test.js"></script>
+<script>
+globalThis.ClassWithoutConstructor = eval("//# sourceURL=class-without-constructor.js\n(class ClassWithoutConstructor { })");
+
+function test()
+{
+    let suite = ProtocolTest.createAsyncSuite("Debugger.scriptParsed.ClassWithoutConstructor");
+
+    suite.addTestCase({
+        name: "EnableDebuggerDomainAndCheckClassScript",
+        test(resolve, reject) {
+            let foundClassScript = false;
+            InspectorProtocol.eventHandler["Debugger.scriptParsed"] = function(messageObject) {
+                if (messageObject.params.sourceURL === "class-without-constructor.js")
+                    foundClassScript = true;
+            };
+
+            InspectorProtocol.sendCommand("Debugger.enable", {}, function() {
+                ProtocolTest.expectThat(foundClassScript, "Should find the script that only defines a class without a constructor.");
+                resolve();
+            });
+        }
+    });
+
+    suite.runTestCasesAndFinish();
+}
+</script>
+</head>
+<body onload="runTest()">
+<p>Tests that enabling the Debugger domain reports a script that only defines a class without a constructor.</p>
+</body>
+</html>

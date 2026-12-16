@@ -193,8 +193,11 @@ void Debugger::attach(JSGlobalObject* globalObject)
             if (isJSCellKind(kind)) {
                 auto* cell = static_cast<JSCell*>(heapCell);
                 if (auto* function = dynamicDowncast<JSFunction>(cell)) {
-                    if (function->scope()->realm() == globalObject && function->executable()->isFunctionExecutable() && !function->isHostOrBuiltinFunction())
-                        sourceProviders.add(uncheckedDowncast<FunctionExecutable>(function->executable())->source().provider());
+                    if (function->scope()->realm() == globalObject && function->executable()->isFunctionExecutable() && !function->isHostOrBuiltinFunction()) {
+                        auto* executable = uncheckedDowncast<FunctionExecutable>(function->executable());
+                        bool isDefaultClassConstructor = executable->unlinkedExecutable()->isBuiltinDefaultClassConstructor() && !executable->classSource().isNull();
+                        sourceProviders.add((isDefaultClassConstructor ? executable->classSource() : executable->source()).provider());
+                    }
                 }
 #if ENABLE(WEBASSEMBLY)
                 else if (auto* module = dynamicDowncast<JSWebAssemblyModule>(cell)) {
@@ -1145,13 +1148,34 @@ Debugger::BlackboxFlags Debugger::blackboxFlagsAtPosition(SourceID sourceID, con
     return relevantBlackboxFlags;
 }
 
-static bool isExecutingBuiltinDefaultClassConstructor(CallFrame* callFrame)
+Debugger::BreakpointEvaluation Debugger::evaluateBreakpoint(Breakpoint& breakpoint, JSGlobalObject* globalObject)
 {
-    CodeBlock* codeBlock = callFrame->codeBlock();
-    return codeBlock && codeBlock->unlinkedCodeBlock()->isBuiltinDefaultClassConstructor();
+    // Breakpoint evaluations can potentially stop the debugger, so we need to
+    // check that we still have a current call frame after evaluating them.
+
+    bool shouldPause = breakpoint.shouldPause(*this, globalObject);
+    if (!m_currentCallFrame)
+        return BreakpointEvaluation::Detached;
+    if (!shouldPause)
+        return BreakpointEvaluation::Continue;
+
+    evaluateBreakpointActions(breakpoint, globalObject);
+    if (!m_currentCallFrame)
+        return BreakpointEvaluation::Detached;
+
+    return breakpoint.isAutoContinue() ? BreakpointEvaluation::Continue : BreakpointEvaluation::Pause;
 }
 
-void Debugger::pauseIfNeeded(JSGlobalObject* globalObject)
+void Debugger::disableSteppingIfNothingIsPending()
+{
+    if (m_pauseAtNextOpportunity || m_pauseOnCallFrame || m_specialBreakpoint)
+        return;
+
+    setSteppingMode(SteppingModeDisabled);
+    m_currentCallFrame = nullptr;
+}
+
+void Debugger::pauseIfNeeded(JSGlobalObject* globalObject, RefPtr<Breakpoint>&& breakpointEnteringDefaultClassConstructor)
 {
     VM& vm = m_vm;
     DeferTermination deferScope(vm);
@@ -1173,8 +1197,31 @@ void Debugger::pauseIfNeeded(JSGlobalObject* globalObject)
     if (relevantBlackboxFlags.contains(BlackboxFlag::Ignore))
         return;
 
-    if (isExecutingBuiltinDefaultClassConstructor(m_currentCallFrame))
+    // A builtin default class constructor has no statement to pause at, so only the special breakpoint armed as it was entered gets an opportunity here.
+    bool isEnteringDefaultClassConstructor = !!breakpointEnteringDefaultClassConstructor;
+    if (!isEnteringDefaultClassConstructor && builtinDefaultClassConstructorExecutable(m_currentCallFrame))
         return;
+
+    // This must run before the pending pause state is reset below, which a breakpoint that does not pause may not touch.
+    RefPtr<Breakpoint> decidedBreakpoint;
+    if (isEnteringDefaultClassConstructor && !(m_blackboxBreakpointEvaluations && relevantBlackboxFlags.contains(BlackboxFlag::Defer))) {
+        DebuggerPausedScope debuggerPausedScope(*this);
+        TemporaryPausedState pausedState(*this);
+
+        auto evaluation = evaluateBreakpoint(*breakpointEnteringDefaultClassConstructor, globalObject);
+        if (evaluation == BreakpointEvaluation::Detached)
+            return;
+
+        // A breakpoint that was already deferred is evaluated once, here, rather than again with the deferred ones.
+        bool wasDeferred = m_deferredBreakpoints.remove(*breakpointEnteringDefaultClassConstructor);
+        if (evaluation != BreakpointEvaluation::Pause) {
+            if (wasDeferred)
+                dropPauseDeferredOnlyForBreakpoints();
+            return;
+        }
+
+        decidedBreakpoint = std::exchange(breakpointEnteringDefaultClassConstructor, nullptr);
+    }
 
     bool afterBlackboxedScript = m_afterBlackboxedScript;
     bool deferredPauseIsRequested = m_isDeferredPauseRequested;
@@ -1189,7 +1236,11 @@ void Debugger::pauseIfNeeded(JSGlobalObject* globalObject)
         didPauseForStep = true;
     }
 
-    if (auto breakpoint = didHitBreakpoint(sourceID, position)) {
+    if (isEnteringDefaultClassConstructor) {
+        pauseNow = true;
+        if (breakpointEnteringDefaultClassConstructor)
+            m_deferredBreakpoints.add(breakpointEnteringDefaultClassConstructor.releaseNonNull());
+    } else if (auto breakpoint = didHitBreakpoint(sourceID, position)) {
         pauseNow = true;
         m_deferredBreakpoints.add(breakpoint.releaseNonNull());
     }
@@ -1200,7 +1251,8 @@ void Debugger::pauseIfNeeded(JSGlobalObject* globalObject)
         m_deferredBreakpoints.add(m_specialBreakpoint.releaseNonNull());
     }
 
-    m_lastExecutedLine = position.m_line.zeroBasedInt();
+    if (!isEnteringDefaultClassConstructor)
+        m_lastExecutedLine = position.m_line.zeroBasedInt();
     if (!pauseNow)
         return;
 
@@ -1241,36 +1293,23 @@ void Debugger::pauseIfNeeded(JSGlobalObject* globalObject)
     if (m_blackboxBreakpointEvaluations && shouldDeferPause())
         return;
 
-    bool shouldContinue = true;
-    if (!m_deferredBreakpoints.isEmpty()) {
-        RefPtr<Breakpoint> pausingBreakpoint;
+    bool shouldContinue = !decidedBreakpoint;
+    RefPtr<Breakpoint> pausingBreakpoint = WTF::move(decidedBreakpoint);
+    for (auto&& deferredBreakpoint : std::exchange(m_deferredBreakpoints, { })) {
+        auto evaluation = evaluateBreakpoint(deferredBreakpoint, globalObject);
+        if (evaluation == BreakpointEvaluation::Detached)
+            return;
+        if (evaluation == BreakpointEvaluation::Continue)
+            continue;
 
-        for (auto&& deferredBreakpoint : std::exchange(m_deferredBreakpoints, { })) {
-            // Note that breakpoint evaluations can potentially stop the debugger, so we need to
-            // check that we still have a current call frame after evaluating them.
+        shouldContinue = false;
 
-            bool shouldPause = deferredBreakpoint->shouldPause(*this, globalObject);
-            if (!m_currentCallFrame)
-                return;
-            if (!shouldPause)
-                continue;
-
-            evaluateBreakpointActions(deferredBreakpoint, globalObject);
-            if (!m_currentCallFrame)
-                return;
-
-            if (deferredBreakpoint->isAutoContinue())
-                continue;
-
-            shouldContinue = false;
-
-            if (!pausingBreakpoint || (pausingBreakpoint->isLinked() && !deferredBreakpoint->isLinked()))
-                pausingBreakpoint = deferredBreakpoint.copyRef();
-        }
-
-        if (!shouldContinue)
-            m_pausingBreakpoint = WTF::move(pausingBreakpoint);
+        if (!pausingBreakpoint || (pausingBreakpoint->isLinked() && !deferredBreakpoint->isLinked()))
+            pausingBreakpoint = deferredBreakpoint.copyRef();
     }
+
+    if (!shouldContinue)
+        m_pausingBreakpoint = WTF::move(pausingBreakpoint);
 
     if (shouldContinue && !didPauseForStep && !hasDeferredBreakpointPause) {
         if (hadPauseAtNextOpportunity) {
@@ -1307,10 +1346,7 @@ void Debugger::pauseIfNeeded(JSGlobalObject* globalObject)
 
     m_pausingBreakpoint = nullptr;
 
-    if (!m_pauseAtNextOpportunity && !m_pauseOnCallFrame && !m_specialBreakpoint) {
-        setSteppingMode(SteppingModeDisabled);
-        m_currentCallFrame = nullptr;
-    }
+    disableSteppingIfNothingIsPending();
 }
 
 void Debugger::handlePause(JSGlobalObject* globalObject)
@@ -1495,9 +1531,17 @@ void Debugger::callEvent(CallFrame* callFrame)
     updateCallFrame(lexicalGlobalObjectForCallFrame(m_vm, callFrame), callFrame, NoPause);
 
     if (callFrame) {
+        bool hadSpecialBreakpoint = !!m_specialBreakpoint;
         dispatchFunctionToObservers([&] (Observer& observer) {
             observer.willEnter(callFrame);
         });
+
+        if (!hadSpecialBreakpoint && m_specialBreakpoint && builtinDefaultClassConstructorExecutable(callFrame)) {
+            PauseReasonDeclaration reason(*this, PausedAtStatement);
+            updateCallFrameInternal(callFrame);
+            pauseIfNeeded(lexicalGlobalObjectForCallFrame(m_vm, callFrame), std::exchange(m_specialBreakpoint, nullptr));
+            disableSteppingIfNothingIsPending();
+        }
     }
 }
 

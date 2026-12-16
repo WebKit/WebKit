@@ -1,0 +1,7 @@
+Tests that enabling the Debugger domain reports a script that only defines a class without a constructor.
+
+
+== Running test suite: Debugger.scriptParsed.ClassWithoutConstructor
+-- Running test case: EnableDebuggerDomainAndCheckClassScript
+PASS: Should find the script that only defines a class without a constructor.
+

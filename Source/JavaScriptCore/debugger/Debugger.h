@@ -323,7 +323,10 @@ private:
     enum CallFrameUpdateAction { AttemptPause, NoPause };
     void updateCallFrame(JSC::JSGlobalObject*, JSC::CallFrame*, CallFrameUpdateAction);
     void updateCallFrameInternal(JSC::CallFrame*);
-    void pauseIfNeeded(JSC::JSGlobalObject*);
+    void pauseIfNeeded(JSC::JSGlobalObject*, RefPtr<Breakpoint>&& breakpointEnteringDefaultClassConstructor = nullptr);
+    enum class BreakpointEvaluation { Detached, Continue, Pause };
+    BreakpointEvaluation evaluateBreakpoint(Breakpoint&, JSC::JSGlobalObject*);
+    void disableSteppingIfNothingIsPending();
     BlackboxFlags blackboxFlagsAtPosition(SourceID, const TextPosition&) const;
     void resetImmediatePauseState();
     NODELETE void resetEventualPauseState();
