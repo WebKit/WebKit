@@ -179,7 +179,7 @@ webkit.org/b/298589 http/tests/navigation/ping-attribute [ Skip ]
 
 # Repaint
 
-webkit.org/b/212233 [ Release ] fast/repaint/iframe-on-subpixel-position.html [ Pass Failure ]
+webkit.org/b/212233 fast/repaint/iframe-on-subpixel-position.html [ Pass Failure ]
 
 # WebXR
 
@@ -1082,9 +1082,9 @@ webkit.org/b/318349 [ arm64 ] imported/w3c/web-platform-tests/largest-contentful
 webkit.org/b/318889 [ arm64 ] fast/block/out-of-flow-becomes-in-flow-with-auto-width.html [ Pass Timeout ]
 webkit.org/b/318891 [ arm64 ] imported/w3c/web-platform-tests/webrtc/RTCDataChannel-send-close-string-negotiated.window.html [ Pass Failure ]
 
-webkit.org/b/318757 webgl/1.0.x/conformance/textures/misc/video-rotation.html [ Failure Timeout ]
+webkit.org/b/318757 webgl/1.0.x/conformance/textures/misc/video-rotation.html [ Failure Pass Timeout ]
 webkit.org/b/251107 [ arm64 ] webgl/1.0.x/conformance/textures/misc/texture-corner-case-videos.html [ Failure Pass ]
-webkit.org/b/318757 webgl/2.0.y/conformance/textures/misc/video-rotation.html [ Failure Timeout ]
+webkit.org/b/318757 webgl/2.0.y/conformance/textures/misc/video-rotation.html [ Failure Pass Timeout ]
 
 webkit.org/b/319069 [ arm64 ] imported/w3c/web-platform-tests/wasm/core/simd/simd_f64x2_rounding.wast.js.html [ Pass Timeout ]
 webkit.org/b/319070 [ arm64 ] imported/w3c/web-platform-tests/wasm/core/simd/simd_f32x4_rounding.wast.js.html [ Pass Timeout ]
@@ -1189,7 +1189,7 @@ webkit.org/b/326318 imported/w3c/web-platform-tests/fullscreen/rendering/fullscr
 webkit.org/b/326318 imported/w3c/web-platform-tests/fullscreen/api/document-fullscreen-keyboard-lock-multiple-elements.window.html [ Failure Pass ]
 
 webkit.org/b/304278 [ Release ] inspector/worker/debugger-pause-subworker.html [ Failure Timeout ]
-webkit.org/b/328195 [ Debug ] inspector/dom-debugger/event-animation-frame-breakpoints.html [ Crash Pass ]
+webkit.org/b/328195 [ x86_64 ] inspector/dom-debugger/event-animation-frame-breakpoints.html [ Crash Pass ]
 webkit.org/b/322632 [ Release ] inspector/dom-debugger/dom-breakpoint-attribute-modified.html [ Pass Crash ]
 webkit.org/b/322632 [ Release ] inspector/dom-debugger/dom-breakpoint-node-removed-ancestor.html [ Pass Crash ]
 webkit.org/b/322632 [ Release ] inspector/dom-debugger/dom-breakpoint-node-removed-direct.html [ Pass Crash ]
@@ -1219,7 +1219,7 @@ webkit.org/b/329968 [ arm64 ] media/track/texttrackcue/texttrackcue-adopt-node-d
 webkit.org/b/329972 [ arm64 ] media/modern-media-controls/scrubber-support/scrubber-support-drag.html [ Pass Timeout ]
 
 webkit.org/b/310411 [ arm64 ] fast/events/site-isolation/event-timing-back-forward-cache-duration.html [ Pass Failure ]
-webkit.org/b/330312 [ arm64 ] accessibility/accessible-name-chain-depth-no-crash.html [ Timeout Pass ]
+webkit.org/b/330312 accessibility/accessible-name-chain-depth-no-crash.html [ Timeout Pass ]
 webkit.org/b/330315 imported/w3c/web-platform-tests/webrtc-encoded-transform/script-metadata-transform.https.html [ Crash Pass ]
 
 webkit.org/b/331816 imported/w3c/web-platform-tests/screen-orientation/nested-documents.html [ Pass Failure Crash ]
@@ -1242,3 +1242,7 @@ imported/w3c/web-platform-tests/css/css-borders/border-shape-absolute-coords-sha
 imported/w3c/web-platform-tests/css/css-contain/content-visibility/content-visibility-anchor-positioning-006.html [ Failure Pass ]
 imported/w3c/web-platform-tests/screen-orientation/orientation-reading.html [ Crash Pass ]
 [ arm64 ] svg/text/selection-doubleclick.svg [ Failure ]
+
+webkit.org/b/336423 [ Debug x86_64 ] http/wpt/service-workers/mac/throttleable.https.html [ Failure Pass ]
+webkit.org/b/336424 [ Release x86_64 ] webgl/webgl-modify-after-drawimage.html [ Pass Timeout ]
+webkit.org/b/336425 [ arm64 ] imported/w3c/web-platform-tests/cookies/attributes/expires.html [ Failure Pass ]
