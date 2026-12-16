@@ -28,7 +28,6 @@
 // We can enable the test for old iOS versions after <rdar://problem/63572534> is fixed.
 #if ENABLE(VIDEO_PRESENTATION_MODE) && (PLATFORM(MAC) || PLATFORM(IOS_FAMILY))
 
-#import "Helpers/DeprecatedGlobalValues.h"
 #import "Helpers/PlatformUtilities.h"
 #import "Helpers/Test.h"
 #import "Helpers/cocoa/TestWKWebView.h"
@@ -39,16 +38,35 @@
 #import <wtf/Seconds.h>
 
 @interface ExitPiPOnSuspendVideoElementUIDelegate : NSObject <WKUIDelegate>
+- (BOOL)waitForDidEnterPiP;
+- (BOOL)waitForDidExitPiP;
 @end
 
-@implementation ExitPiPOnSuspendVideoElementUIDelegate
+@implementation ExitPiPOnSuspendVideoElementUIDelegate {
+    bool _didEnterPiP;
+    bool _didExitPiP;
+}
 
 - (void)_webView:(WKWebView *)webView hasVideoInPictureInPictureDidChange:(BOOL)value
 {
     if (value)
-        didEnterPiP = true;
+        _didEnterPiP = true;
     else
-        didExitPiP = true;
+        _didExitPiP = true;
+}
+
+- (BOOL)waitForDidEnterPiP
+{
+    bool result = TestWebKitAPI::Util::runFor(&_didEnterPiP, 10_s);
+    _didEnterPiP = false;
+    return result;
+}
+
+- (BOOL)waitForDidExitPiP
+{
+    bool result = TestWebKitAPI::Util::runFor(&_didExitPiP, 10_s);
+    _didExitPiP = false;
+    return result;
 }
 
 @end
@@ -80,15 +98,13 @@ TEST(PictureInPicture, DISABLED_ExitPiPOnSuspendVideoElement)
         @"WebKit2Logging": @"",
     }];
 
-    didEnterPiP = false;
     [webView evaluateJavaScript:@"document.getElementById('enter-pip').click()" completionHandler: nil];
-    ASSERT_TRUE(TestWebKitAPI::Util::runFor(&didEnterPiP, 10_s));
+    ASSERT_TRUE([handler waitForDidEnterPiP]);
 
     sleep(1_s);
 
-    didExitPiP = false;
     [webView synchronouslyLoadHTMLString:@"<body>Hello world</body>"];
-    ASSERT_TRUE(TestWebKitAPI::Util::runFor(&didExitPiP, 10_s));
+    ASSERT_TRUE([handler waitForDidExitPiP]);
 }
 
 } // namespace TestWebKitAPI
