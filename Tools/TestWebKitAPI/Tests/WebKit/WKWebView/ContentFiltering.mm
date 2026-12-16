@@ -26,7 +26,6 @@
 #import "config.h"
 
 #import "ContentFiltering.h"
-#import "Helpers/DeprecatedGlobalValues.h"
 #import "Helpers/PlatformUtilities.h"
 #import "Helpers/cocoa/HTTPServer.h"
 #import "Helpers/cocoa/TestProtocol.h"
@@ -57,9 +56,12 @@ using Decision = WebCore::MockContentFilterSettings::Decision;
 using DecisionPoint = WebCore::MockContentFilterSettings::DecisionPoint;
 
 @interface LoadAlternateFrameLoadDelegate : NSObject <WebFrameLoadDelegate>
+- (void)waitForDidFinishLoad;
 @end
 
-@implementation LoadAlternateFrameLoadDelegate
+@implementation LoadAlternateFrameLoadDelegate {
+    bool _didFinishLoad;
+}
 
 - (void)webView:(WebView *)sender didFailProvisionalLoadWithError:(NSError *)error forFrame:(WebFrame *)frame
 {
@@ -71,7 +73,13 @@ using DecisionPoint = WebCore::MockContentFilterSettings::DecisionPoint;
 - (void)webView:(WebView *)sender didFinishLoadForFrame:(WebFrame *)frame
 {
     EXPECT_WK_STREQ(@"blocked", frame.DOMDocument.body.innerText);
-    isDone = true;
+    _didFinishLoad = true;
+}
+
+- (void)waitForDidFinishLoad
+{
+    EXPECT_FALSE(_didFinishLoad);
+    TestWebKitAPI::Util::run(&_didFinishLoad);
 }
 
 @end
@@ -91,8 +99,7 @@ static void loadAlternateTestMac(Decision decision, DecisionPoint decisionPoint)
         [webView setFrameLoadDelegate:frameLoadDelegate.get()];
         [[webView mainFrame] loadRequest:[NSURLRequest requestWithURL:[NSURL URLWithString:@"http://redirect/?result"]]];
 
-        isDone = false;
-        TestWebKitAPI::Util::run(&isDone);
+        [frameLoadDelegate waitForDidFinishLoad];
 
         settings.setEnabled(false);
         [TestProtocol unregister];
@@ -170,9 +177,12 @@ static RetainPtr<WKWebViewConfiguration> configurationWithContentFilterSettings(
 }
 
 @interface ServerRedirectNavigationDelegate : NSObject <WKNavigationDelegate>
+- (void)waitForDidCommitNavigation;
 @end
 
-@implementation ServerRedirectNavigationDelegate
+@implementation ServerRedirectNavigationDelegate {
+    bool _didCommitNavigation;
+}
 
 - (void)webView:(WKWebView *)webView didStartProvisionalNavigation:(WKNavigation *)navigation
 {
@@ -186,7 +196,13 @@ static RetainPtr<WKWebViewConfiguration> configurationWithContentFilterSettings(
 
 - (void)webView:(WKWebView *)webView didCommitNavigation:(WKNavigation *)navigation
 {
-    isDone = true;
+    _didCommitNavigation = true;
+}
+
+- (void)waitForDidCommitNavigation
+{
+    EXPECT_FALSE(_didCommitNavigation);
+    TestWebKitAPI::Util::run(&_didCommitNavigation);
 }
 
 @end
@@ -205,16 +221,19 @@ TEST(ContentFiltering, URLAfterServerRedirect)
         RetainPtr navigationDelegate = adoptNS([[ServerRedirectNavigationDelegate alloc] init]);
         [webView setNavigationDelegate:navigationDelegate.get()];
         [webView loadRequest:[NSURLRequest requestWithURL:[NSURL URLWithString:@"https://redirect?pass"]]];
-        TestWebKitAPI::Util::run(&isDone);
+        [navigationDelegate waitForDidCommitNavigation];
 
         [TestProtocol unregister];
     }
 }
 
 @interface BecomeDownloadDelegate : NSObject <WKNavigationDelegate>
+- (void)waitForNavigationToEnd;
 @end
 
-@implementation BecomeDownloadDelegate
+@implementation BecomeDownloadDelegate {
+    bool _navigationEnded;
+}
 
 - (void)webView:(WKWebView *)webView decidePolicyForNavigationResponse:(WKNavigationResponse *)navigationResponse decisionHandler:(void (^)(WKNavigationResponsePolicy))decisionHandler
 {
@@ -223,26 +242,38 @@ TEST(ContentFiltering, URLAfterServerRedirect)
 
 - (void)webView:(WKWebView *)webView didFailProvisionalNavigation:(WKNavigation *)navigation withError:(NSError *)error
 {
-    isDone = true;
+    _navigationEnded = true;
 }
 
 - (void)webView:(WKWebView *)webView didFinishNavigation:(WKNavigation *)navigation
 {
-    isDone = true;
+    _navigationEnded = true;
+}
+
+- (void)waitForNavigationToEnd
+{
+    EXPECT_FALSE(_navigationEnded);
+    TestWebKitAPI::Util::run(&_navigationEnded);
 }
 
 @end
 
-static bool downloadDidStart;
-
 @interface ContentFilteringDownloadDelegate : NSObject <_WKDownloadDelegate>
+@property (nonatomic, readonly) bool downloadDidStart;
+- (void)waitForDownloadDidStart;
 @end
 
 @implementation ContentFilteringDownloadDelegate
 
 - (void)_downloadDidStart:(_WKDownload *)download
 {
-    downloadDidStart = true;
+    _downloadDidStart = true;
+}
+
+- (void)waitForDownloadDidStart
+{
+    EXPECT_FALSE(_downloadDidStart);
+    TestWebKitAPI::Util::run(&_downloadDidStart);
 }
 
 @end
@@ -260,15 +291,13 @@ static void downloadTest(Decision decision, DecisionPoint decisionPoint)
         [webView setNavigationDelegate:navigationDelegate.get()];
         [webView loadRequest:[NSURLRequest requestWithURL:[NSURL URLWithString:@"https://redirect/?download"]]];
 
-        isDone = false;
-        downloadDidStart = false;
         const bool downloadShouldStart = decision == Decision::Allow || decisionPoint > DecisionPoint::AfterResponse;
         if (downloadShouldStart)
-            TestWebKitAPI::Util::run(&downloadDidStart);
+            [downloadDelegate waitForDownloadDidStart];
         else
-            TestWebKitAPI::Util::run(&isDone);
+            [navigationDelegate waitForNavigationToEnd];
 
-        EXPECT_EQ(downloadShouldStart, downloadDidStart);
+        EXPECT_EQ(downloadShouldStart, [downloadDelegate downloadDidStart]);
 
         [TestProtocol unregister];
     }
@@ -335,9 +364,12 @@ TEST(ContentFiltering, BlockDownloadNever)
 }
 
 @interface LoadAlternateNavigationDelegate : NSObject <WKNavigationDelegate>
+- (void)waitForBodyTextCheck;
 @end
 
-@implementation LoadAlternateNavigationDelegate
+@implementation LoadAlternateNavigationDelegate {
+    bool _didCheckBodyText;
+}
 
 - (void)webView:(WKWebView *)webView didFailProvisionalNavigation:(WKNavigation *)navigation withError:(NSError *)error
 {
@@ -351,13 +383,19 @@ TEST(ContentFiltering, BlockDownloadNever)
     [webView evaluateJavaScript:@"document.body.innerText" completionHandler:^ (id result, NSError *error) {
         EXPECT_TRUE([result isKindOfClass:[NSString class]]);
         EXPECT_WK_STREQ(@"blocked", result);
-        isDone = true;
+        _didCheckBodyText = true;
     }];
 }
 
 - (void)webViewWebContentProcessDidTerminate:(WKWebView *)webView
 {
     EXPECT_FALSE(true);
+}
+
+- (void)waitForBodyTextCheck
+{
+    EXPECT_FALSE(_didCheckBodyText);
+    TestWebKitAPI::Util::run(&_didCheckBodyText);
 }
 
 @end
@@ -373,8 +411,7 @@ static void loadAlternateTest(Decision decision, DecisionPoint decisionPoint)
         [webView setNavigationDelegate:navigationDelegate.get()];
         [webView loadRequest:[NSURLRequest requestWithURL:[NSURL URLWithString:@"https://redirect/?result"]]];
 
-        isDone = false;
-        TestWebKitAPI::Util::run(&isDone);
+        [navigationDelegate waitForBodyTextCheck];
 
         [TestProtocol unregister];
     }
@@ -419,11 +456,13 @@ TEST(ContentFiltering, CookieAccessFromReplacementData)
 @interface LazilyLoadPlatformFrameworksController : NSObject <WKNavigationDelegate>
 @property (nonatomic, readonly) WKWebView *webView;
 - (void)expectParentalControlsLoaded:(BOOL)parentalControlsShouldBeLoaded;
+- (void)waitForDidFinishNavigation;
 @end
 
 @implementation LazilyLoadPlatformFrameworksController {
     RetainPtr<WKWebView> _webView;
     RetainPtr<id <ContentFilteringProtocol>> _remoteObjectProxy;
+    bool _didFinishNavigation;
 }
 
 - (instancetype)init
@@ -448,19 +487,26 @@ TEST(ContentFiltering, CookieAccessFromReplacementData)
 
 - (void)expectParentalControlsLoaded:(BOOL)parentalControlsShouldBeLoaded
 {
-    isDone = false;
+    __block bool receivedReply = false;
     [_remoteObjectProxy checkIfPlatformFrameworksAreLoaded:^(BOOL parentalControlsLoaded) {
 #if HAVE(PARENTAL_CONTROLS) && HAVE(WEBCONTENTANALYSIS_FRAMEWORK)
         EXPECT_EQ(static_cast<bool>(parentalControlsShouldBeLoaded), static_cast<bool>(parentalControlsLoaded));
 #endif
-        isDone = true;
+        receivedReply = true;
     }];
-    TestWebKitAPI::Util::run(&isDone);
+    TestWebKitAPI::Util::run(&receivedReply);
 }
 
 - (void)webView:(WKWebView *)webView didFinishNavigation:(WKNavigation *)navigation
 {
-    isDone = true;
+    _didFinishNavigation = true;
+}
+
+- (void)waitForDidFinishNavigation
+{
+    EXPECT_FALSE(_didFinishNavigation);
+    TestWebKitAPI::Util::run(&_didFinishNavigation);
+    _didFinishNavigation = false;
 }
 
 @end
@@ -489,41 +535,35 @@ TEST(ContentFiltering, LazilyLoadPlatformFrameworks)
         RetainPtr controller = adoptNS([[LazilyLoadPlatformFrameworksController alloc] init]);
         [controller expectParentalControlsLoaded:NO];
 
-        isDone = false;
         [[controller webView] loadHTMLString:@"PASS" baseURL:[NSURL URLWithString:@"about:blank"]];
-        TestWebKitAPI::Util::run(&isDone);
+        [controller waitForDidFinishNavigation];
         [controller expectParentalControlsLoaded:NO];
 
-        isDone = false;
         [[controller webView] loadData:[NSData dataWithBytes:"PASS" length:4] MIMEType:@"text/html" characterEncodingName:@"UTF-8" baseURL:[NSURL URLWithString:@"about:blank"]];
-        TestWebKitAPI::Util::run(&isDone);
+        [controller waitForDidFinishNavigation];
         [controller expectParentalControlsLoaded:NO];
 
-        isDone = false;
         NSURL *fileURL = [NSBundle.test_resourcesBundle URLForResource:@"ContentFiltering" withExtension:@"html"];
         [[controller webView] loadFileURL:fileURL allowingReadAccessToURL:fileURL];
-        TestWebKitAPI::Util::run(&isDone);
+        [controller waitForDidFinishNavigation];
         [controller expectParentalControlsLoaded:NO];
 
-        isDone = false;
         [TestProtocol registerWithScheme:@"custom"];
         [[controller webView] loadRequest:[NSURLRequest requestWithURL:[NSURL URLWithString:@"custom://test"]]];
-        TestWebKitAPI::Util::run(&isDone);
+        [controller waitForDidFinishNavigation];
         [controller expectParentalControlsLoaded:NO];
         [TestProtocol unregister];
 
-        isDone = false;
         [TestProtocol registerWithScheme:@"http"];
         [[controller webView] loadRequest:[NSURLRequest requestWithURL:[NSURL URLWithString:@"http://test"]]];
-        TestWebKitAPI::Util::run(&isDone);
+        [controller waitForDidFinishNavigation];
         [controller expectParentalControlsLoaded:NO];
         [TestProtocol unregister];
 
 #if PLATFORM(MAC)
-        isDone = false;
         [TestProtocol registerWithScheme:@"https"];
         [[controller webView] loadRequest:[NSURLRequest requestWithURL:[NSURL URLWithString:@"https://test"]]];
-        TestWebKitAPI::Util::run(&isDone);
+        [controller waitForDidFinishNavigation];
         [controller expectParentalControlsLoaded:NO];
         [TestProtocol unregister];
 #endif
@@ -578,11 +618,11 @@ TEST(ContentFiltering, URLAfterServerRedirectBlocked)
     [WKWebsiteDataStore _allowWebsiteDataRecordsForAllOrigins];
 
     // Start with a clean slate data store
+    __block bool didRemoveData = false;
     [[WKWebsiteDataStore defaultDataStore] removeDataOfTypes:[WKWebsiteDataStore allWebsiteDataTypes] modifiedSince:[NSDate distantPast] completionHandler:^() {
-        done = true;
+        didRemoveData = true;
     }];
-    TestWebKitAPI::Util::run(&done);
-    done = false;
+    TestWebKitAPI::Util::run(&didRemoveData);
 
     @autoreleasepool {
         [TestProtocol registerWithScheme:@"https"];
@@ -599,7 +639,7 @@ TEST(ContentFiltering, URLAfterServerRedirectBlocked)
         [webView loadRequest:server.request()];
 
         // LoadAlternateNavigationDelegate checks expectations here
-        TestWebKitAPI::Util::run(&isDone);
+        [navigationDelegate waitForBodyTextCheck];
 
         [TestProtocol unregister];
     }
