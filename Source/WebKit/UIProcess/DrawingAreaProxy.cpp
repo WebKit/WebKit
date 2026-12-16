@@ -53,7 +53,10 @@ DrawingAreaProxy::DrawingAreaProxy(WebPageProxy& webPageProxy, WebProcessProxy& 
 {
 }
 
-DrawingAreaProxy::~DrawingAreaProxy() = default;
+DrawingAreaProxy::~DrawingAreaProxy()
+{
+    didUpdateSize();
+}
 
 void DrawingAreaProxy::startReceivingMessages(WebProcessProxy& process)
 {
@@ -105,8 +108,13 @@ DelegatedScrollingMode DrawingAreaProxy::delegatedScrollingMode() const
     return DelegatedScrollingMode::NotDelegated;
 }
 
-bool DrawingAreaProxy::setSize(const IntSize& size, const IntSize& scrollDelta)
-{ 
+bool DrawingAreaProxy::setSize(const IntSize& viewSize, const IntSize& scrollDelta)
+{
+    // The views set their own size here whenever it changes. A view size override on the page wins over that.
+    auto size = viewSize;
+    if (RefPtr page = m_webPageProxy; page && page->viewSizeOverride())
+        size = page->viewSize();
+
     if (m_size == size && scrollDelta.isZero())
         return false;
 
@@ -114,6 +122,20 @@ bool DrawingAreaProxy::setSize(const IntSize& size, const IntSize& scrollDelta)
     m_scrollOffset += scrollDelta;
     sizeDidChange();
     return true;
+}
+
+void DrawingAreaProxy::waitForSizeUpdate(CompletionHandler<void()>&& completionHandler)
+{
+    if (!isWaitingForSizeUpdate())
+        return completionHandler();
+
+    m_sizeUpdateCallbacks.append(WTF::move(completionHandler));
+}
+
+void DrawingAreaProxy::didUpdateSize()
+{
+    for (auto& callback : std::exchange(m_sizeUpdateCallbacks, { }))
+        callback();
 }
 
 WebPageProxy* DrawingAreaProxy::page() const

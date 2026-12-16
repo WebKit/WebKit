@@ -32,12 +32,15 @@
 #include "WebDriverBidiBackendDispatchers.h"
 #include <JavaScriptCore/InspectorBackendDispatcher.h>
 #include <WebCore/FrameIdentifier.h>
+#include <WebCore/IntSize.h>
 #include <cstdint>
 #include <optional>
 #include <wtf/Forward.h>
+#include <wtf/HashMap.h>
 #include <wtf/RefCountedAndCanMakeWeakPtr.h>
 #include <wtf/TZoneMalloc.h>
 #include <wtf/WeakPtr.h>
+#include <wtf/text/WTFString.h>
 
 namespace WebKit {
 
@@ -62,7 +65,9 @@ public:
     void navigate(const Inspector::Protocol::BidiBrowsingContext::BrowsingContext&, const String& url, const String& /* BidiBrowsingContext.ReadinessState */ optionalWait, Inspector::CommandCallbackOf<String, Inspector::Protocol::BidiBrowsingContext::NavigationID>&&) override;
     void reload(const Inspector::Protocol::BidiBrowsingContext::BrowsingContext&, std::optional<bool>&& optionalIgnoreCache, const String& optionalWait, Inspector::CommandCallbackOf<String, Inspector::Protocol::BidiBrowsingContext::NavigationID>&&) override;
     void traverseHistory(const Inspector::Protocol::BidiBrowsingContext::BrowsingContext&, double delta, Inspector::CommandCallback<void>&&) override;
-    void setViewport(const Inspector::Protocol::BidiBrowsingContext::BrowsingContext&, RefPtr<JSON::Object>&&, std::optional<double>&&, RefPtr<JSON::Array>&&, Inspector::CommandCallback<void>&&) override;
+    void setViewport(const Inspector::Protocol::BidiBrowsingContext::BrowsingContext& optionalContext, RefPtr<JSON::Value>&& optionalViewport, RefPtr<JSON::Value>&& optionalDevicePixelRatio, RefPtr<JSON::Array>&& optionalUserContexts, Inspector::CommandCallback<void>&&) override;
+
+    void didCreatePage(WebPageProxy&);
 
 private:
     BidiBrowsingContextAgent(WebAutomationSession&, Inspector::BackendDispatcher&);
@@ -75,6 +80,13 @@ private:
 
     WeakPtr<WebAutomationSession> m_session;
     const Ref<Inspector::BidiBrowsingContextBackendDispatcher> m_browsingContextDomainDispatcher;
+
+    // What browsingContext.setViewport set for a user context, for the pages that are created in it later.
+    struct ViewportOverrides {
+        std::optional<WebCore::IntSize> viewportSize;
+        std::optional<float> devicePixelRatio;
+    };
+    HashMap<String, ViewportOverrides> m_viewportOverridesForUserContexts;
 };
 
 } // namespace WebKit
