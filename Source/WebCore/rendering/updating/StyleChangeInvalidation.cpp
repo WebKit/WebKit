@@ -338,6 +338,8 @@ void StyleChangeInvalidation::invalidateAfterChange(const Style::ComputedStyle& 
     // The rest reads the layout state and the layer these set up.
     if (m_renderer->parent())
         m_renderer->setNeedsLayoutForStyleDifference(m_diff, &oldStyle);
+    // RenderLayer::styleChanged() rebuilds the layer transform with the cached SVG transform origin.
+    invalidateCachedSVGTransformOrigin(oldStyle);
     invalidateLayersAfterChange(oldStyle);
 
     // Repaints of descendants below, such as of the inner text of a text control and of the anonymous children, read the
@@ -1192,7 +1194,6 @@ void StyleChangeInvalidation::invalidateAsSVGRendererAfterChange(const Style::Co
     }
     if (m_diff == Style::DifferenceResult::Repaint)
         updateLegacySVGRootBoxDecorations();
-    invalidateCachedSVGTransformOrigin(oldStyle);
     if (m_diff >= Style::DifferenceResult::Repaint)
         repaintForSVGVisualOverflowChange(oldStyle);
 }

@@ -1,0 +1,25 @@
+<!DOCTYPE html> <!-- webkit-test-runner [ LayerBasedSVGEngineEnabled=true ] -->
+<html>
+<head>
+<script src="../../resources/testharness.js"></script>
+<script src="../../resources/testharnessreport.js"></script>
+</head>
+<body>
+<svg style="position: absolute; top: 0; left: 0;" width="200" height="200">
+    <rect id="rect" width="50" height="50" x="50" y="50" fill="green" transform="scale(2, 2)" style="transform-box: fill-box; will-change: opacity;"/>
+</svg>
+<script>
+promise_test(async () => {
+    const rect = document.getElementById("rect");
+    // Composite the shape first, so that the transform-origin change doesn't need layout.
+    await new Promise(requestAnimationFrame);
+    await new Promise(requestAnimationFrame);
+    rect.style.transformOrigin = "50% 50%";
+    const bounds = rect.getBoundingClientRect();
+    assert_equals(bounds.left, 25, "left");
+    assert_equals(bounds.top, 25, "top");
+    assert_equals(document.elementFromPoint(30, 30), rect, "hit test");
+}, "Changing the transform-origin of a composited shape with a transform attribute updates its transform");
+</script>
+</body>
+</html>

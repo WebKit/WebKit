@@ -1,0 +1,3 @@
+
+PASS Changing the transform-origin of a composited shape with a transform attribute updates its transform
+
