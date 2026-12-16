@@ -975,6 +975,16 @@ CommitDate: {time_c}
             self.assertEqual(repo.rebase(target='main', base='main', head='branch-a', recommit=False), 0)
             self.assertEqual(str(repo.commit(branch='branch-a')), '5.2@branch-a')
 
+    def test_rebase_recommit(self):
+        for signing in (False, True):
+            with mocks.local.Git(self.path), OutputCapture():
+                repo = local.Git(self.path)
+                with patch.object(repo, 'commit_signing_enabled', return_value=signing), patch('webkitscmpy.local.git.run', wraps=run) as mock_run:
+                    self.assertEqual(repo.rebase(target='main', base='main', head='branch-a'), 0)
+            commands = [call[0][0][1:] for call in mock_run.call_args_list]
+            self.assertIn((['-c', 'commit.gpgsign=false'] if signing else []) + ['rebase', '--ignore-date', '--onto', 'main', 'main', 'branch-a'], commands)
+            self.assertEqual(['filter-branch', '-f', '--commit-filter', 'git commit-tree -S "$@"', 'refs/heads/main...branch-a'] in commands, signing)
+
     def test_diff(self):
         with mocks.local.Git(self.path), OutputCapture():
             repo = local.Git(self.path)
