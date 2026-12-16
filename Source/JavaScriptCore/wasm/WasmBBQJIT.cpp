@@ -3506,6 +3506,10 @@ void BBQJIT::emitLoopTierUpCheckAndOSREntryData(const ControlData& data, Stack& 
     tierUpCounter.outerLoops().append(outerLoops);
     m_outerLoops.append(loopIndex);
 
+    // On 32-bits there's no IPInt, so we have no need for the OSR entry data either.
+    if constexpr (is32Bit())
+        return;
+
     OSREntryData& osrEntryData = tierUpCounter.addOSREntryData(m_functionIndex, loopIndex, makeStackMap(data, enclosingStack));
 
     if (!canTierUpToOMG())
@@ -5713,7 +5717,8 @@ Expected<std::unique_ptr<InternalFunction>, String> parseAndCompileBBQ(Compilati
     FunctionParser<BBQJIT> parser(irGenerator, function.data, signature, info);
     WASM_FAIL_IF_HELPER_FAILS(parser.parse());
 
-    if (irGenerator.hasLoops())
+    // We can't do a loop tier-up from IPInt on 32-bits.
+    if (!is32Bit() && irGenerator.hasLoops())
         result->bbqSharedLoopEntrypoint = irGenerator.addLoopOSREntrypoint();
 
     irGenerator.finalize();
