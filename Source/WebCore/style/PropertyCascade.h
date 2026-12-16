@@ -76,7 +76,7 @@ public:
 
     static IncludedProperties normalProperties() { return { normalPropertyTypes() }; }
 
-    PropertyCascade(const MatchResult&, IncludedProperties&&, const HashMap<AnimatableCSSProperty, EnumSet<AnimationSource>>* animatedProperties = nullptr, const StyleProperties* positionTryFallbackProperties = nullptr);
+    PropertyCascade(const MatchResult&, IncludedProperties&&, const HashMap<AnimatableCSSProperty, EnumSet<AnimationSource>>* animatedProperties = nullptr, WritingMode = { }, const StyleProperties* positionTryFallbackProperties = nullptr);
     PropertyCascade(const PropertyCascade&, Origin, std::optional<ScopeOrdinal> rollbackScope = { }, std::optional<CascadeLayerPriority> maximumCascadeLayerPriorityForRollback = { });
     enum RevertRuleTag { RevertRule };
     PropertyCascade(const PropertyCascade&, RevertRuleTag);
@@ -147,10 +147,11 @@ private:
     const unsigned m_ruleRollbackDepth { 0 };
 
     struct AnimationLayer {
-        explicit AnimationLayer(const HashMap<AnimatableCSSProperty, EnumSet<AnimationSource>>&);
+        AnimationLayer(const HashMap<AnimatableCSSProperty, EnumSet<AnimationSource>>&, WritingMode);
 
         const HashMap<AnimatableCSSProperty, EnumSet<AnimationSource>>& properties;
         HashSet<AnimatableCSSProperty> overriddenProperties;
+        WritingMode writingMode;
         bool hasCustomProperties { false };
         bool hasFontSize { false };
         bool hasLineHeight { false };
