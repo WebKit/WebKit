@@ -43,6 +43,8 @@ class TextureImageSiblingMtl : public ExternalImageSiblingImpl
 
     const mtl::TextureRef &getTexture() const { return mNativeTexture; }
     const mtl::Format &getFormatMtl() const { return mFormat; }
+    // The format in which the targets of the image store it (ImageMtl::getFormatMtl()).
+    const mtl::Format &getTargetFormatMtl() const { return mTargetFormat; }
 
     // MayNeedInit while emulatedAlphaNeedsInit(): an EGLImage target bound with robust resource
     // initialization initializes the alpha at its first use (see ImageMtl::onBindAsTarget()).
@@ -67,6 +69,7 @@ class TextureImageSiblingMtl : public ExternalImageSiblingImpl
     egl::AttributeMap mAttribs;
     gl::Format mGLFormat;
     mtl::Format mFormat;
+    mtl::Format mTargetFormat;
 
     bool mRenderable             = false;
     bool mTextureable            = false;
@@ -97,12 +100,16 @@ class ImageMtl : public ImageImpl
                                  TextureImageSiblingMtl **deferredInitOut);
 
     const mtl::TextureRef &getTexture() const { return mNativeTexture; }
+    // The format in which the targets store the image. It can differ from the format that the GL
+    // format of the image gives, such as B8G8R8X8_UNORM for a GL_RGB8 image of a BGRA texture.
+    const mtl::Format &getFormatMtl() const { return mFormat; }
     gl::TextureType getImageTextureType() const { return mImageTextureType; }
 
   private:
     gl::TextureType mImageTextureType;
 
     mtl::TextureRef mNativeTexture;
+    mtl::Format mFormat;
 };
 }  // namespace rx
 
