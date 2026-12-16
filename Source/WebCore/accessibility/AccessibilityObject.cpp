@@ -461,11 +461,15 @@ Vector<AXTextMarkerRange> AccessibilityObject::misspellingRanges() const
     if (unifiedTextCheckerEnabled(frame.get())) {
         Vector<TextCheckingResult> misspellings;
         checkTextOfParagraph(*textChecker, stringValue(), TextCheckingType::Spelling, misspellings, frame->selection().selection());
+        auto elementRange = simpleRange();
         for (auto& misspelling : misspellings) {
-            if (auto range = editor->rangeForTextCheckingResult(misspelling))
+            if (!elementRange || !misspelling.range.length)
+                continue;
+            std::optional<SimpleRange> range = resolveCharacterRange(*elementRange, misspelling.range);
+            if (editor->isSpellCheckingEnabledFor(range->start.container.ptr()))
                 ranges.append(range);
         }
-    } else {
+    } else if (editor->isSpellCheckingEnabledFor(node.get())) {
         int location = -1;
         int length = 0;
         textChecker->checkSpellingOfString(stringValue(), &location, &length);
@@ -496,20 +500,31 @@ std::optional<SimpleRange> AccessibilityObject::misspellingRange(const SimpleRan
     if (!textChecker)
         return std::nullopt;
 
+    auto elementRange = simpleRange();
+    if (!elementRange)
+        return std::nullopt;
+
     Vector<TextCheckingResult> misspellings;
     checkTextOfParagraph(*textChecker, stringValue(), TextCheckingType::Spelling, misspellings, frame->selection().selection());
+
+    // The offsets are into stringValue(), so resolve them against this object's range rather than the selection's paragraph.
+    auto rangeForMisspelling = [&](const TextCheckingResult& misspelling) -> std::optional<SimpleRange> {
+        if (!misspelling.range.length)
+            return std::nullopt;
+        return resolveCharacterRange(*elementRange, misspelling.range);
+    };
 
     // Find the first misspelling past the start.
     if (direction == AccessibilitySearchDirection::Next) {
         for (auto& misspelling : misspellings) {
-            auto misspellingRange = editor->rangeForTextCheckingResult(misspelling);
-            if (misspellingRange && is_gt(treeOrder<ComposedTree>(misspellingRange->end, start.end)))
+            auto misspellingRange = rangeForMisspelling(misspelling);
+            if (misspellingRange && editor->isSpellCheckingEnabledFor(misspellingRange->start.container.ptr()) && is_gt(treeOrder<ComposedTree>(misspellingRange->end, start.end)))
                 return *misspellingRange;
         }
     } else {
         for (auto& misspelling : misspellings | std::views::reverse) {
-            auto misspellingRange = editor->rangeForTextCheckingResult(misspelling);
-            if (misspellingRange && is_lt(treeOrder<ComposedTree>(misspellingRange->start, start.start)))
+            auto misspellingRange = rangeForMisspelling(misspelling);
+            if (misspellingRange && editor->isSpellCheckingEnabledFor(misspellingRange->start.container.ptr()) && is_lt(treeOrder<ComposedTree>(misspellingRange->start, start.start)))
                 return *misspellingRange;
         }
     }

@@ -459,6 +459,9 @@ void attributedStringSetSpelling(NSMutableAttributedString *attrString, Node& no
     Ref document = node.document();
     RefPtr frame = document->frame();
     Ref editor = document->editor();
+    if (!editor->isSpellCheckingEnabledFor(&node))
+        return;
+
     if (unifiedTextCheckerEnabled(frame)) {
         // Check the spelling directly since document->markersForNode() does not store the misspelled marking when the cursor is in a word.
         auto* checker = editor->textChecker();

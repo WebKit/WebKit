@@ -1,0 +1,58 @@
+<!DOCTYPE HTML>
+<html>
+<head>
+<script src="../../resources/js-test.js"></script>
+<script src="../../resources/accessibility-helper.js"></script>
+</head>
+<body>
+
+<div id="checked" role="textbox" contenteditable="true">Some tezt that isd mispeled.</div>
+<div id="unchecked" role="textbox" contenteditable="true" spellcheck="false">Some tezt that isd mispeled.</div>
+<div id="mixed" role="textbox" contenteditable="true">Some tezt <span spellcheck="false">that isd</span> mispeled.</div>
+
+<script>
+let output = "Tests that misspelled word search and misspelled text attributes honor spellcheck=false.\n\n";
+
+function searchMisspellings(element, text) {
+    let words = [];
+    let result = element.textMarkerRangeForMarkers(element.startTextMarker, element.startTextMarker);
+    result = element.textMarkerRangeForSearchPredicate(result, true, "AXMisspelledWordSearchKey");
+    while (result && words.length < 5) {
+        const word = element.stringForTextMarkerRange(result);
+        if (!text.includes(word) || words.includes(word))
+            break;
+        words.push(word);
+        element.setSelectedTextMarkerRange(result);
+        result = element.textMarkerRangeForSearchPredicate(result, true, "AXMisspelledWordSearchKey");
+    }
+    return words;
+}
+
+function misspelledAttributes(element, text) {
+    let words = [];
+    for (const word of ["tezt", "isd", "mispeled"]) {
+        if (element.attributedStringRangeIsMisspelled(text.indexOf(word), word.length))
+            words.push(word);
+    }
+    return words;
+}
+
+if (window.accessibilityController) {
+    for (const id of ["checked", "unchecked", "mixed"]) {
+        const domElement = document.getElementById(id);
+        domElement.focus();
+        const text = domElement.innerText;
+        const selection = window.getSelection();
+        selection.setPosition(domElement, 0);
+        for (let i = 0; i < text.length; i++)
+            selection.modify("move", "forward", "character");
+
+        const element = accessibilityController.accessibleElementById(id);
+        output += `${id}: search found [${searchMisspellings(element, text).join(", ")}], misspelled attributes [${misspelledAttributes(element, text).join(", ")}]\n`;
+        domElement.style.visibility = "hidden";
+    }
+    debug(output);
+}
+</script>
+</body>
+</html>

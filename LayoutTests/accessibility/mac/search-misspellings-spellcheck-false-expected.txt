@@ -1,0 +1,10 @@
+Tests that misspelled word search and misspelled text attributes honor spellcheck=false.
+
+checked: search found [tezt, isd, mispeled], misspelled attributes [tezt, isd, mispeled]
+unchecked: search found [], misspelled attributes []
+mixed: search found [tezt, mispeled], misspelled attributes [tezt, mispeled]
+
+PASS successfullyParsed is true
+
+TEST COMPLETE
+
