@@ -118,3 +118,40 @@ class TestWebPlatformTestServer(unittest.TestCase):
             server.stop()
             server._process.poll = lambda: 1
             self.assertRaises(ServerError, server.start)
+<<<<<<< HEAD
+=======
+
+    def _make_port_with_wpt_config(self):
+        host = MockHost()
+        options = optparse.Values()
+        options.ensure_value("results_directory", "/mock/output_dir")
+        port = Port(host, "test", options)
+        config = {"ssl": {"openssl": {}}, "aliases": [{"url-path": "/WebKit/", "local-dir": "../../../http/wpt/"}]}
+        host.filesystem.write_text_file("/mock-checkout/LayoutTests/imported/w3c/resources/config.json", json.dumps(config))
+        return port
+
+    def test_wpt_config_mounts_sar3_root_when_present(self):
+        port = self._make_port_with_wpt_config()
+        # sar3/http/wpt is a staging area; mount it only when it exists on disk.
+        port.host.filesystem.write_text_file("/mock-checkout/LayoutTests/sar3/http/wpt/loading/test.html", "XXX")
+
+        aliases = wpt_config_json(port)["aliases"]
+        self.assertIn({"url-path": "/sar3/WebKit/", "local-dir": "../../../sar3/http/wpt/"}, aliases)
+        # The committed /WebKit/ alias for the default root is left untouched.
+        self.assertIn({"url-path": "/WebKit/", "local-dir": "../../../http/wpt/"}, aliases)
+
+    def test_wpt_config_skips_absent_sar3_root(self):
+        port = self._make_port_with_wpt_config()
+
+        aliases = wpt_config_json(port)["aliases"]
+        self.assertNotIn({"url-path": "/sar3/WebKit/", "local-dir": "../../../sar3/http/wpt/"}, aliases)
+
+    def test_wpt_config_mounts_every_sar_root(self):
+        port = self._make_port_with_wpt_config()
+        for name in ("sar3", "sar4", "sar5"):
+            port.host.filesystem.write_text_file("/mock-checkout/LayoutTests/%s/http/wpt/test.html" % name, "XXX")
+
+        aliases = wpt_config_json(port)["aliases"]
+        for name in ("sar3", "sar4", "sar5"):
+            self.assertIn({"url-path": "/%s/WebKit/" % name, "local-dir": "../../../%s/http/wpt/" % name}, aliases)
+>>>>>>> 20130db18064 (Generalize HTTP and WPT layout test support from LayoutTests/sar3/ to any LayoutTests/sarN/)

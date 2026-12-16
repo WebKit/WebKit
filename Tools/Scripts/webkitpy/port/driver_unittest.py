@@ -120,10 +120,56 @@ class DriverTest(unittest.TestCase):
         self.assertEqual(driver.test_to_uri(DriverInput('foo/bar.html', 1000, None, None, additional_header='runInCrossOriginFrame=true')), 'http://127.0.0.1:8000/root/foo/bar.html')
         self.assertEqual(driver.test_to_uri(DriverInput('http/tests/foo.html', 1000, None, None)), 'http://127.0.0.1:8000/foo.html')
         self.assertEqual(driver.test_to_uri(DriverInput('http/tests/ssl/bar.html', 1000, None, None)), 'https://127.0.0.1:8443/ssl/bar.html')
+<<<<<<< HEAD
+=======
+        self.assertEqual(driver.test_to_uri(DriverInput('sar3/http/tests/foo.html', 1000, None, None)), 'http://127.0.0.1:8000/sar3/foo.html')
+        self.assertEqual(driver.test_to_uri(DriverInput('sar3/http/tests/ssl/bar.html', 1000, None, None)), 'https://127.0.0.1:8443/sar3/ssl/bar.html')
+        self.assertEqual(driver.test_to_uri(DriverInput('sar3/http/tests/foo.https.html', 1000, None, None)), 'https://127.0.0.1:8443/sar3/foo.https.html')
+        self.assertEqual(driver.test_to_uri(DriverInput('sar4/http/tests/foo.html', 1000, None, None)), 'http://127.0.0.1:8000/sar4/foo.html')
+        self.assertEqual(driver.test_to_uri(DriverInput('sar5/http/tests/foo.html', 1000, None, None)), 'http://127.0.0.1:8000/sar5/foo.html')
+        self.assertEqual(driver.test_to_uri(DriverInput('sar5/http/tests/foo.https.html', 1000, None, None)), 'https://127.0.0.1:8443/sar5/foo.https.html')
+        self.assertEqual(driver.test_to_uri(DriverInput('sar12/http/tests/ssl/bar.html', 1000, None, None)), 'https://127.0.0.1:8443/sar12/ssl/bar.html')
+        self.assertEqual(driver.test_to_uri(DriverInput('sar/http/tests/foo.html', 1000, None, None)), 'file://%s/sar/http/tests/foo.html' % port.layout_tests_dir())
+>>>>>>> 20130db18064 (Generalize HTTP and WPT layout test support from LayoutTests/sar3/ to any LayoutTests/sarN/)
         self.assertEqual(driver.test_to_uri(DriverInput('imported/w3c/web-platform-tests/foo/bar.html', 1000, None, None)), 'http://localhost:8800/foo/bar.html')
         self.assertEqual(driver.test_to_uri(DriverInput('imported/w3c/web-platform-tests/foo/bar.https.html', 1000, None, None)), 'https://localhost:9443/foo/bar.https.html')
         self.assertEqual(driver.test_to_uri(DriverInput('http/wpt/bar2.html', 1000, None, None)), 'http://localhost:8800/WebKit/bar2.html')
         self.assertEqual(driver.test_to_uri(DriverInput('http/wpt/bar2.https.html', 1000, None, None)), 'https://localhost:9443/WebKit/bar2.https.html')
+<<<<<<< HEAD
+=======
+        self.assertEqual(driver.test_to_uri(DriverInput('sar3/http/wpt/bar2.html', 1000, None, None)), 'http://localhost:8800/sar3/WebKit/bar2.html')
+        self.assertEqual(driver.test_to_uri(DriverInput('sar3/http/wpt/bar2.https.html', 1000, None, None)), 'https://localhost:9443/sar3/WebKit/bar2.https.html')
+        self.assertEqual(driver.test_to_uri(DriverInput('sar4/http/wpt/bar2.html', 1000, None, None)), 'http://localhost:8800/sar4/WebKit/bar2.html')
+        self.assertEqual(driver.test_to_uri(DriverInput('sar5/http/wpt/bar2.https.html', 1000, None, None)), 'https://localhost:9443/sar5/WebKit/bar2.https.html')
+        self.assertEqual(driver.test_to_uri(DriverInput('sar/http/wpt/bar2.html', 1000, None, None)), 'file://%s/sar/http/wpt/bar2.html' % port.layout_tests_dir())
+
+    def test_is_webkit_specific_web_platform_test(self):
+        port = self.make_port()
+        driver = Driver(port, None, pixel_tests=False)
+
+        self.assertTrue(driver.is_webkit_specific_web_platform_test('http/wpt/foo.html'))
+        self.assertTrue(driver.is_webkit_specific_web_platform_test('sar3/http/wpt/foo.html'))
+        self.assertTrue(driver.is_webkit_specific_web_platform_test('sar4/http/wpt/foo.html'))
+        self.assertTrue(driver.is_webkit_specific_web_platform_test('sar5/http/wpt/foo.html'))
+        self.assertFalse(driver.is_webkit_specific_web_platform_test('sar/http/wpt/foo.html'))
+        self.assertFalse(driver.is_webkit_specific_web_platform_test('sarfoo/http/wpt/foo.html'))
+        self.assertFalse(driver.is_webkit_specific_web_platform_test('sar4/http/tests/foo.html'))
+
+    def test_is_http_test(self):
+        port = self.make_port()
+        driver = Driver(port, None, pixel_tests=False)
+
+        self.assertTrue(driver.is_http_test(DriverInput('http/tests/foo.html', 1000, None, None)))
+        self.assertTrue(driver.is_http_test(DriverInput('sar3/http/tests/foo.html', 1000, None, None)))
+        self.assertTrue(driver.is_http_test(DriverInput('sar4/http/tests/foo.html', 1000, None, None)))
+        self.assertTrue(driver.is_http_test(DriverInput('sar5/http/tests/foo.html', 1000, None, None)))
+        self.assertTrue(driver.is_http_test(DriverInput('sar12/http/tests/foo.html', 1000, None, None)))
+        self.assertFalse(driver.is_http_test(DriverInput('sar/http/tests/foo.html', 1000, None, None)))
+        self.assertFalse(driver.is_http_test(DriverInput('sarfoo/http/tests/foo.html', 1000, None, None)))
+        self.assertFalse(driver.is_http_test(DriverInput('fast/sar4/http/tests/foo.html', 1000, None, None)))
+        self.assertFalse(driver.is_http_test(DriverInput('http/tests/local/foo.html', 1000, None, None)))
+        self.assertFalse(driver.is_http_test(DriverInput('fast/foo.html', 1000, None, None)))
+>>>>>>> 20130db18064 (Generalize HTTP and WPT layout test support from LayoutTests/sar3/ to any LayoutTests/sarN/)
 
     def test_uri_to_test(self):
         port = self.make_port()
@@ -132,9 +178,27 @@ class DriverTest(unittest.TestCase):
         self.assertEqual(driver.uri_to_test('http://127.0.0.1:8000/foo.html'), 'http/tests/foo.html')
         self.assertEqual(driver.uri_to_test('https://127.0.0.1:8443/ssl/bar.html'), 'http/tests/ssl/bar.html')
         self.assertEqual(driver.uri_to_test('https://127.0.0.1:8443/ssl/bar.https.html'), 'http/tests/ssl/bar.https.html')
+<<<<<<< HEAD
         self.assertEqual(driver.uri_to_test('http://localhost:8800/foo/bar.html'), 'imported/w3c/web-platform-tests/foo/bar.html')
         self.assertEqual(driver.uri_to_test('http://localhost:8800/WebKit/bar2.html'), 'http/wpt/bar2.html')
         self.assertEqual(driver.uri_to_test('https://localhost:9443/WebKit/bar2.https.html'), 'http/wpt/bar2.https.html')
+=======
+        self.assertEqual(driver.uri_to_test('http://127.0.0.1:8000/sar3/foo.html'), 'sar3/http/tests/foo.html')
+        self.assertEqual(driver.uri_to_test('https://127.0.0.1:8443/sar3/ssl/bar.html'), 'sar3/http/tests/ssl/bar.html')
+        self.assertEqual(driver.uri_to_test('http://127.0.0.1:8000/sar4/foo.html'), 'sar4/http/tests/foo.html')
+        self.assertEqual(driver.uri_to_test('http://127.0.0.1:8000/sar5/foo.html'), 'sar5/http/tests/foo.html')
+        self.assertEqual(driver.uri_to_test('https://127.0.0.1:8443/sar5/foo.https.html'), 'sar5/http/tests/foo.https.html')
+        self.assertEqual(driver.uri_to_test('https://127.0.0.1:8443/sar12/ssl/bar.html'), 'sar12/http/tests/ssl/bar.html')
+        self.assertEqual(driver.uri_to_test('http://127.0.0.1:8000/sarfoo/bar.html'), 'http/tests/sarfoo/bar.html')
+        self.assertEqual(driver.uri_to_test('http://localhost:8800/foo/bar.html'), 'imported/w3c/web-platform-tests/foo/bar.html')
+        self.assertEqual(driver.uri_to_test('http://localhost:8800/WebKit/bar2.html'), 'http/wpt/bar2.html')
+        self.assertEqual(driver.uri_to_test('https://localhost:9443/WebKit/bar2.https.html'), 'http/wpt/bar2.https.html')
+        self.assertEqual(driver.uri_to_test('http://localhost:8800/sar3/WebKit/bar2.html'), 'sar3/http/wpt/bar2.html')
+        self.assertEqual(driver.uri_to_test('https://localhost:9443/sar3/WebKit/bar2.https.html'), 'sar3/http/wpt/bar2.https.html')
+        self.assertEqual(driver.uri_to_test('http://localhost:8800/sar4/WebKit/bar2.html'), 'sar4/http/wpt/bar2.html')
+        self.assertEqual(driver.uri_to_test('https://localhost:9443/sar5/WebKit/bar2.https.html'), 'sar5/http/wpt/bar2.https.html')
+        self.assertEqual(driver.uri_to_test('http://localhost:8800/sar4/foo/bar.html'), 'imported/w3c/web-platform-tests/sar4/foo/bar.html')
+>>>>>>> 20130db18064 (Generalize HTTP and WPT layout test support from LayoutTests/sar3/ to any LayoutTests/sarN/)
         self.assertEqual(driver.uri_to_test('http://127.0.0.1:8000/root/foo/bar.html'), 'foo/bar.html')
 
     def test_command_from_driver_input_strips_variant_from_absolute_path(self):

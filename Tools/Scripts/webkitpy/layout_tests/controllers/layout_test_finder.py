@@ -33,7 +33,33 @@ from webkitpy.thirdparty.wpt.manifest.sourcefile import SourceFile
 from webkitpy.w3c.common import TEMPLATED_TEST_HEADER
 
 IMPORTED_WPT_DIR = "imported/w3c/web-platform-tests"
+<<<<<<< HEAD
 LOCAL_WPT_PATH = "http/wpt"
+=======
+
+
+def _is_http_test_path(path):
+    """Classify `path` as an HTTP test via a directory-segment match against
+    Port.HTTP_TEST_ROOT, so it matches at the start of the path, under a
+    sarN/ staging directory (e.g. "sar4/http/tests/..."), and under a
+    platform-specific override directory (e.g. "platform/mac/http/tests/...")."""
+    return ("/" + Port.HTTP_TEST_ROOT + "/") in ("/" + path)
+
+
+_LOCAL_WPT_ROOT_RE = re.compile(r'(?:^|/)((?:sar\d+/)?' + re.escape(Port.WEB_PLATFORM_TEST_ROOT) + ')/')
+
+
+def _local_wpt_root_for_path(path):
+    """Return the WebKit-specific WPT root `path` lives under ("http/wpt" or a
+    "sarN/http/wpt" staging root), or None.
+
+    Matches on a directory-segment boundary (like _is_http_test_path), so a root
+    matches both at the start of the path and nested under a platform-specific
+    override directory. A sarN/ staging root wins over the "http/wpt" it contains."""
+    match = _LOCAL_WPT_ROOT_RE.search(path)
+    return match.group(1) if match else None
+
+>>>>>>> 20130db18064 (Generalize HTTP and WPT layout test support from LayoutTests/sar3/ to any LayoutTests/sarN/)
 
 supported_test_extensions = (
     ".htm",
@@ -627,7 +653,16 @@ class LayoutTestFinder(object):
             wpt_dir = LOCAL_WPT_PATH
             url_base = "/WebKit/"
         else:
+<<<<<<< HEAD
             return None
+=======
+            root = _local_wpt_root_for_path(name)
+            if root is None:
+                return False
+            base_dir = self.fs.join(self.layout_tests_base_dir, *root.split('/'))
+            # e.g. "http/wpt" -> "/WebKit/", "sar4/http/wpt" -> "/sar4/WebKit/".
+            url_base = "/" + Port.url_prefix_for_web_platform_test_root(root) + "WebKit/"
+>>>>>>> 20130db18064 (Generalize HTTP and WPT layout test support from LayoutTests/sar3/ to any LayoutTests/sarN/)
 
         base_dir = self.fs.join(self.layout_tests_base_dir, *wpt_dir.split('/'))
         return SourceFile(base_dir, name.split(wpt_dir + "/", 1)[1], url_base)

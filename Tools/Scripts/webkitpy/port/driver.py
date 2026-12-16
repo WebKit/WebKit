@@ -362,10 +362,20 @@ class Driver(object):
     def is_http_test(self, driver_input):
         if driver_input.additional_header and "runInCrossOriginFrame=true" in driver_input.additional_header:
             return True
+<<<<<<< HEAD
         return driver_input.test_name.startswith(self.HTTP_DIR) and not driver_input.test_name.startswith(self.HTTP_LOCAL_DIR)
 
     def is_webkit_specific_web_platform_test(self, test_name):
         return test_name.startswith(self.WEBKIT_SPECIFIC_WEB_PLATFORM_TEST_SUBDIR)
+=======
+        test_name = driver_input.test_name
+        if test_name.startswith(self.HTTP_LOCAL_DIR):
+            return False
+        return test_name.startswith(self.HTTP_DIR) or bool(self._port.STAGED_HTTP_TEST_PATH_RE.match(test_name))
+
+    def is_webkit_specific_web_platform_test(self, test_name):
+        return test_name.startswith(self._port.WEB_PLATFORM_TEST_ROOT + "/") or bool(self._port.STAGED_WEB_PLATFORM_TEST_PATH_RE.match(test_name))
+>>>>>>> 20130db18064 (Generalize HTTP and WPT layout test support from LayoutTests/sar3/ to any LayoutTests/sarN/)
 
     def is_web_platform_test(self, test_name):
         return test_name.startswith(self.web_platform_test_server_doc_root)
@@ -403,11 +413,27 @@ class Driver(object):
         if self.is_web_platform_test(test_name):
             return self.wpt_test_path_to_uri(test_name[len(self.web_platform_test_server_doc_root):])
         if self.is_webkit_specific_web_platform_test(test_name):
+<<<<<<< HEAD
             return self.wpt_webkit_test_path_to_uri(self.WEBKIT_WEB_PLATFORM_TEST_SERVER_ROUTE + test_name[len(self.WEBKIT_SPECIFIC_WEB_PLATFORM_TEST_SUBDIR):])
 
         if not self.is_http_test(driver_input):
             return path.abspath_to_uri(self._port.host.platform, self._port.abspath_for_test(test_name))
         if self.HTTP_DIR in test_name:
+=======
+            staged_match = self._port.STAGED_WEB_PLATFORM_TEST_PATH_RE.match(test_name)
+            if staged_match:
+                route = staged_match.group(1) + "/" + self.WEBKIT_WEB_PLATFORM_TEST_SERVER_ROUTE
+                return self.wpt_webkit_test_path_to_uri(route + test_name[staged_match.end():])
+            return self.wpt_webkit_test_path_to_uri(self.WEBKIT_WEB_PLATFORM_TEST_SERVER_ROUTE + test_name[len(self._port.WEB_PLATFORM_TEST_ROOT + "/"):])
+
+        if not self.is_http_test(driver_input):
+            return path.abspath_to_uri(self._port.host.platform, self._port.abspath_for_test(test_name))
+        staged_match = self._port.STAGED_HTTP_TEST_PATH_RE.match(test_name)
+        if staged_match:
+            rest = test_name[staged_match.end():]
+            return self.http_base_url(secure=self.is_secure_path(rest)) + staged_match.group(1) + "/" + rest
+        if test_name.startswith(self.HTTP_DIR):
+>>>>>>> 20130db18064 (Generalize HTTP and WPT layout test support from LayoutTests/sar3/ to any LayoutTests/sarN/)
             return self.http_test_path_to_uri(test_name[len(self.HTTP_DIR):])
         return self.http_test_path_to_uri("root/" + test_name)
 
@@ -424,10 +450,22 @@ class Driver(object):
             if not prefix.endswith('/'):
                 prefix += '/'
             return uri[len(prefix):]
+<<<<<<< HEAD
         if uri.startswith(self.web_platform_test_server_base_http_url + self.WEBKIT_WEB_PLATFORM_TEST_SERVER_ROUTE):
             return uri.replace(self.web_platform_test_server_base_http_url + self.WEBKIT_WEB_PLATFORM_TEST_SERVER_ROUTE, self.WEBKIT_SPECIFIC_WEB_PLATFORM_TEST_SUBDIR)
         if uri.startswith(self.web_platform_test_server_base_https_url + self.WEBKIT_WEB_PLATFORM_TEST_SERVER_ROUTE):
             return uri.replace(self.web_platform_test_server_base_https_url + self.WEBKIT_WEB_PLATFORM_TEST_SERVER_ROUTE, self.WEBKIT_SPECIFIC_WEB_PLATFORM_TEST_SUBDIR)
+=======
+        for base in (self.web_platform_test_server_base_http_url, self.web_platform_test_server_base_https_url):
+            if not uri.startswith(base):
+                continue
+            url_path = uri[len(base):]
+            if url_path.startswith(self.WEBKIT_WEB_PLATFORM_TEST_SERVER_ROUTE):
+                return self._port.WEB_PLATFORM_TEST_ROOT + "/" + url_path[len(self.WEBKIT_WEB_PLATFORM_TEST_SERVER_ROUTE):]
+            staged_match = self._port.STAGED_WEB_PLATFORM_TEST_URL_PATH_RE.match(url_path)
+            if staged_match:
+                return staged_match.group(1) + "/" + self._port.WEB_PLATFORM_TEST_ROOT + "/" + url_path[staged_match.end():]
+>>>>>>> 20130db18064 (Generalize HTTP and WPT layout test support from LayoutTests/sar3/ to any LayoutTests/sarN/)
         if uri.startswith(self.web_platform_test_server_base_http_url):
             return uri.replace(self.web_platform_test_server_base_http_url, self.web_platform_test_server_doc_root)
         if uri.startswith(self.web_platform_test_server_base_https_url):
@@ -441,6 +479,16 @@ class Driver(object):
             return uri.replace(self.http_base_url(secure=True), self.HTTP_DIR)
         raise NotImplementedError('unknown url type: %s' % uri)
 
+<<<<<<< HEAD
+=======
+    def _http_url_path_to_test(self, url_path):
+        """Inverse of the per-root URL prefix stripping in test_to_uri()."""
+        staged_match = self._port.STAGED_HTTP_URL_PATH_RE.match(url_path)
+        if staged_match:
+            return staged_match.group(1) + "/" + self.HTTP_DIR + url_path[staged_match.end():]
+        return self.HTTP_DIR + url_path
+
+>>>>>>> 20130db18064 (Generalize HTTP and WPT layout test support from LayoutTests/sar3/ to any LayoutTests/sarN/)
     def has_crashed(self):
         if self._server_process is None:
             return False

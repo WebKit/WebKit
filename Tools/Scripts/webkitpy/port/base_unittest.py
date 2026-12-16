@@ -443,6 +443,39 @@ class PortTest(unittest.TestCase):
     def test_operating_system(self):
         self.assertEqual('mac', self.make_port().operating_system())
 
+<<<<<<< HEAD
+=======
+    def test_http_test_roots(self):
+        port = self.make_port()
+        self.assertEqual(port.http_test_roots(), ("http/tests",))
+
+        for name in ("sar10", "sar5", "sar4", "sar3", "sar", "sarfoo"):
+            port._filesystem.maybe_make_directory(port._filesystem.join(port.layout_tests_dir(), name, "http", "tests"))
+        port._filesystem.maybe_make_directory(port._filesystem.join(port.layout_tests_dir(), "sar6"))
+        self.assertEqual(port.http_test_roots(), ("http/tests", "sar3/http/tests", "sar4/http/tests", "sar5/http/tests", "sar10/http/tests"))
+
+    def test_url_prefix_for_http_test_root(self):
+        port = self.make_port()
+        self.assertEqual(port.url_prefix_for_http_test_root("http/tests"), "")
+        self.assertEqual(port.url_prefix_for_http_test_root("sar4/http/tests"), "sar4/")
+        self.assertEqual(port.url_prefix_for_http_test_root("sar5/http/tests"), "sar5/")
+
+    def test_web_platform_test_roots(self):
+        port = self.make_port()
+        self.assertEqual(port.web_platform_test_roots(), ("http/wpt",))
+
+        for name in ("sar10", "sar5", "sar4", "sar3", "sar", "sarfoo"):
+            port._filesystem.maybe_make_directory(port._filesystem.join(port.layout_tests_dir(), name, "http", "wpt"))
+        port._filesystem.maybe_make_directory(port._filesystem.join(port.layout_tests_dir(), "sar6", "http", "tests"))
+        self.assertEqual(port.web_platform_test_roots(), ("http/wpt", "sar3/http/wpt", "sar4/http/wpt", "sar5/http/wpt", "sar10/http/wpt"))
+
+    def test_url_prefix_for_web_platform_test_root(self):
+        port = self.make_port()
+        self.assertEqual(port.url_prefix_for_web_platform_test_root("http/wpt"), "")
+        self.assertEqual(port.url_prefix_for_web_platform_test_root("sar3/http/wpt"), "sar3/")
+        self.assertEqual(port.url_prefix_for_web_platform_test_root("sar5/http/wpt"), "sar5/")
+
+>>>>>>> 20130db18064 (Generalize HTTP and WPT layout test support from LayoutTests/sar3/ to any LayoutTests/sarN/)
     def test_http_server_supports_ipv6(self):
         port = self.make_port()
         self.assertTrue(port.http_server_supports_ipv6())
