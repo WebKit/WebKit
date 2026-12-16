@@ -51,6 +51,7 @@ public:
 
     JSValueRef runWithUserGesture(WebFrame&, JSContextRef, JSValueRef function);
     bool isProcessingUserGesture();
+    bool isUserGestureActive();
 
     void log(JSContextRef, JSValueRef);
 

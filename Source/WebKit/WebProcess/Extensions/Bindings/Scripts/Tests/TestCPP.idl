@@ -53,6 +53,8 @@
     [RaisesStringException, NeedsFrame, ProcessArgumentsLeftToRight] void sendRuntimeMessage([Optional] DOMString extensionID, [Serialization=Message] any message, [Optional, JSONValue] any options, [Optional, CallbackHandler] function callback);
 
     readonly attribute WebExtensionAPIEvent onAlarm;
+    readonly attribute boolean incognito;
+    readonly attribute boolean isUserGestureActive;
     [ImplementedAs=quotaBytes] readonly attribute double QUOTA_BYTES;
     [ImplementedAs=maxItems, Dynamic] readonly attribute unsigned long MAX_ITEMS;
 

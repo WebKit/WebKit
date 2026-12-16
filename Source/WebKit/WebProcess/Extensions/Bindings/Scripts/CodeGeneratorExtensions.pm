@@ -1070,7 +1070,7 @@ sub _getterName
     );
 
     return $specialCases{$name} if defined $specialCases{$name};
-    return "is" . $$self{codeGenerator}->WK_ucfirst($name) if $signature->type->name eq "boolean";
+    return "is" . $$self{codeGenerator}->WK_ucfirst($name) if $signature->type->name eq "boolean" && $name !~ /^is[A-Z]/;
     return $signature->extendedAttributes->{"ImplementedAs"} if $signature->extendedAttributes->{"ImplementedAs"};
     return $name;
 }

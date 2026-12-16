@@ -69,6 +69,8 @@ private:
     // Attributes
 
     static JSValueRef onAlarm(JSContextRef, JSObjectRef, JSStringRef, JSValueRef*);
+    static JSValueRef isIncognito(JSContextRef, JSObjectRef, JSStringRef, JSValueRef*);
+    static JSValueRef isUserGestureActive(JSContextRef, JSObjectRef, JSStringRef, JSValueRef*);
     static JSValueRef quotaBytes(JSContextRef, JSObjectRef, JSStringRef, JSValueRef*);
     static JSValueRef maxItems(JSContextRef, JSObjectRef, JSStringRef, JSValueRef*);
 

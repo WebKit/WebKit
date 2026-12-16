@@ -165,6 +165,11 @@ bool WebExtensionAPITest::isProcessingUserGesture()
     return WebCore::UserGestureIndicator::processingUserGesture();
 }
 
+bool WebExtensionAPITest::isUserGestureActive()
+{
+    return isProcessingUserGesture();
+}
+
 String WebExtensionAPITest::debugString(JSContextRef contextRef, JSValueRef valueRef)
 {
     if (isRegularExpression(contextRef, valueRef) || isFunction(contextRef, valueRef))
