@@ -370,17 +370,20 @@ ParserError BytecodeGenerator::generate(unsigned& size)
     if (shouldVerifyScopeRegisterDepth()) [[unlikely]]
         verifyScopeRegisterDepth();
 
-    if (m_needsGeneratorification)
+    if (m_needsGeneratorification) {
+        // Generatorification runs a liveness analysis that builds BytecodeIndexes from stream offsets
+        if (instructions().size() > BytecodeIndex::maxOffset) [[unlikely]]
+            return ParserError(ParserError::OutOfMemory);
         performGeneratorification(*this, m_codeBlock.get(), m_writer, m_generatorFrameSymbolTable.get());
+    }
 
     RELEASE_ASSERT(m_codeBlock->numCalleeLocals() < static_cast<unsigned>(FirstConstantRegisterIndex));
     size = instructions().size();
-    if (!m_codeBlock->finalize(m_writer.finalize())) [[unlikely]]
+
+    if (size > BytecodeIndex::maxOffset) [[unlikely]]
         return ParserError(ParserError::OutOfMemory);
 
-    // We limit total bytecode sequence size to int32_t so that we can use int32_t jump offsets.
-    // Also, this allows us to use one bit of bytecode for some flag, including "ignore-result-flag".
-    if (size > static_cast<unsigned>(INT32_MAX))
+    if (!m_codeBlock->finalize(m_writer.finalize())) [[unlikely]]
         return ParserError(ParserError::OutOfMemory);
 
     if (m_expressionTooDeep)

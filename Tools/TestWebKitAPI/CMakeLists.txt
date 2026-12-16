@@ -226,6 +226,7 @@ if (ENABLE_JAVASCRIPTCORE)
         Runner/TestsController.cpp
 
         Tests/JavaScriptCore/StaticIdentifiers.cpp
+        Tests/JavaScriptCore/BytecodeIndex.cpp
         Tests/JavaScriptCore/DisallowVMEntry.cpp
         Tests/JavaScriptCore/InspectorConsoleMessage.cpp
         Tests/JavaScriptCore/MarkedVector.cpp
