@@ -46,6 +46,7 @@
 #include "WebAssemblyBuiltin.h"
 #include "WebAssemblyFunction.h"
 #include "WebAssemblySuspending.h"
+#include <wtf/Scope.h>
 #include <wtf/text/MakeString.h>
 
 WTF_ALLOW_UNSAFE_BUFFER_USAGE_BEGIN
@@ -525,6 +526,12 @@ void WebAssemblyModuleRecord::initializeExports(JSGlobalObject* globalObject)
     JSWebAssemblyModule* module = m_instance->jsModule();
     const Wasm::ModuleInformation& moduleInformation = module->moduleInformation();
 
+    bool exportsInitialized = false;
+    auto markTable0UnsealedOnFailure = makeScopeExit([&] {
+        if (!exportsInitialized && moduleInformation.tableCount() && !moduleInformation.table(0).isImport())
+            m_instance->markTable0InitialSlotsMutated();
+    });
+
     auto exception = [&] (JSObject* error) {
         throwException(globalObject, scope, error);
     };
@@ -819,6 +826,7 @@ void WebAssemblyModuleRecord::initializeExports(JSGlobalObject* globalObject)
             m_startFunction.set(vm, this, function);
         }
     }
+    exportsInitialized = true;
 }
 
 JSValue WebAssemblyModuleRecord::evaluateConstantExpression(JSGlobalObject* globalObject, uint64_t constantExpressionIndex, uint64_t& result)
@@ -846,6 +854,12 @@ JSValue WebAssemblyModuleRecord::evaluate(JSGlobalObject* globalObject)
     auto scope = DECLARE_THROW_SCOPE(vm);
 
     Wasm::Module& module = m_instance->module(); const Wasm::ModuleInformation& moduleInformation = module.moduleInformation();
+
+    bool table0Sealed = !moduleInformation.tableCount() || moduleInformation.table(0).isImport();
+    auto markTable0UnsealedOnFailure = makeScopeExit([&] {
+        if (!table0Sealed)
+            m_instance->markTable0InitialSlotsMutated();
+    });
 
     const Vector<std::unique_ptr<Wasm::Segment>>& data = moduleInformation.data;
     
@@ -944,6 +958,11 @@ JSValue WebAssemblyModuleRecord::evaluate(JSGlobalObject* globalObject)
 
     if (exception) [[unlikely]]
         return exception.value();
+
+    if (moduleInformation.tableCount() && !moduleInformation.table(0).isImport()) {
+        m_instance->sealTable0InitialSlots();
+        table0Sealed = true;
+    }
 
     // Validation of all segment ranges comes before all Table and Memory initialization.
     forEachActiveDataSegment([&](uint8_t* memory, uint64_t sizeInBytes, const std::unique_ptr<Wasm::Segment>& segment, uint64_t offset) {

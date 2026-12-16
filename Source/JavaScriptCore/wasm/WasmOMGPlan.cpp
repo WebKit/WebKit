@@ -179,7 +179,7 @@ void OMGPlan::work()
         }
 
         Locker locker { m_calleeGroup->m_lock };
-        newlyInstalled = m_calleeGroup->installOptimizedCallee(locker, protect(m_moduleInformation).get(), m_functionIndex, callee.copyRef(), internalFunction->outgoingJITDirectCallees, deferredFlushes);
+        newlyInstalled = m_calleeGroup->installOptimizedCallee(locker, protect(m_moduleInformation).get(), m_functionIndex, callee.copyRef(), internalFunction->outgoingJITDirectCallees, deferredFlushes, WTF::move(internalFunction->table0MutationGuards));
 
         if (newlyInstalled) {
             if (RefPtr bbqCallee = m_calleeGroup->bbqCallee(locker, m_functionIndex)) {

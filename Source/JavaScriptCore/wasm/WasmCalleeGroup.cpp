@@ -36,6 +36,7 @@
 #include "WasmMachineThreads.h"
 #include "WasmModuleInformation.h"
 #include "WasmWorklist.h"
+#include <wtf/Atomics.h>
 
 namespace JSC::Wasm {
 
@@ -391,7 +392,7 @@ bool CalleeGroup::tryReserveCalleeForInstall(const AbstractLocker& locker, Funct
 
 }
 
-bool CalleeGroup::installOptimizedCallee(Locker<Lock>& locker, const ModuleInformation& info, FunctionCodeIndex functionIndex, Ref<OptimizingJITCallee>&& calleeMoveIn, const FixedBitVector& outgoingJITDirectCallees, CallerCallsiteFlushes& deferred)
+bool CalleeGroup::installOptimizedCallee(Locker<Lock>& locker, const ModuleInformation& info, FunctionCodeIndex functionIndex, Ref<OptimizingJITCallee>&& calleeMoveIn, const FixedBitVector& outgoingJITDirectCallees, CallerCallsiteFlushes& deferred, Vector<Table0MutationGuard>&& table0MutationGuards)
 {
     const Ref callee = WTF::move(calleeMoveIn);
     RELEASE_ASSERT(canTierUp());
@@ -461,6 +462,15 @@ bool CalleeGroup::installOptimizedCallee(Locker<Lock>& locker, const ModuleInfor
     // At this point the callee is ready to be published.
     removePendingPublishCallee(locker, callee.get());
 
+    ASSERT(table0MutationGuards.isEmpty() || callee->compilationMode() == CompilationMode::OMGMode);
+    if (!table0MutationGuards.isEmpty()) {
+        if (m_table0InitialSlotsMutated.load(std::memory_order_relaxed)) {
+            for (const auto& guard : table0MutationGuards)
+                MacroAssembler::replaceWithJump(guard.patchLocation, guard.slowCaseLocation);
+        } else
+            m_table0MutationGuards.appendVector(WTF::move(table0MutationGuards));
+    }
+
     if (!weAreTheEntrypoint)
         return true;
 
@@ -494,6 +504,24 @@ bool CalleeGroup::installOptimizedCallee(Locker<Lock>& locker, const ModuleInfor
         updateCallsitesToCallUs(locker, ourEntrypoint, functionIndex, deferred);
 
     return true;
+}
+
+void CalleeGroup::markTable0InitialSlotsMutated()
+{
+    if (m_table0InitialSlotsMutated.load(std::memory_order_acquire)) {
+        WTF::crossModifyingCodeFence();
+        return;
+    }
+    {
+        Locker locker { m_lock };
+        if (!m_table0InitialSlotsMutated.load(std::memory_order_relaxed)) {
+            for (const auto& guard : m_table0MutationGuards)
+                MacroAssembler::replaceWithJump(guard.patchLocation, guard.slowCaseLocation);
+            m_table0MutationGuards.clear();
+            m_table0InitialSlotsMutated.store(true, std::memory_order_release);
+        }
+    }
+    WTF::crossModifyingCodeFence();
 }
 
 void CalleeGroup::updateCallsitesToCallUs(const AbstractLocker& locker, CodeLocationLabel<WasmEntryPtrTag> entrypoint, FunctionCodeIndex functionIndex, CallerCallsiteFlushes& deferred)

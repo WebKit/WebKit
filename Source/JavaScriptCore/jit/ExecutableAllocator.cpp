@@ -252,10 +252,17 @@ static ALWAYS_INLINE MacroAssemblerCodeRef<JITThunkPtrTag> jitWriteThunkGenerato
     smallCopy.link(&jit);
     jit.branchSub64(MacroAssembler::AboveOrEqual, TrustedImm32(8), x2).linkTo(local0, &jit);
     MacroAssembler::Jump local2 = jit.branchAdd64(MacroAssembler::Equal, TrustedImm32(8), x2);
+    // Keep 4-byte aligned instruction writes single-copy atomic for concurrent code patching.
+    MacroAssembler::Jump lessThan4 = jit.branch64(MacroAssembler::Below, x2, MacroAssembler::TrustedImm64(4));
+    jit.load32(MacroAssembler::PostIndexAddress(x1, 4), x6);
+    jit.store32(x6, MacroAssembler::PostIndexAddress(x3, 4));
+    MacroAssembler::Jump doneAfter4 = jit.branchSub64(MacroAssembler::Equal, TrustedImm32(4), x2);
+    lessThan4.link(&jit);
     MacroAssembler::Label local1 = jit.label();
     jit.load8(x1, PostIndex(1), x6);
     jit.store8(x6, x3, PostIndex(1));
     jit.branchSub64(MacroAssembler::NotEqual, TrustedImm32(1), x2).linkTo(local1, &jit);
+    doneAfter4.link(&jit);
     local2.link(&jit);
     jit.ret();
 
