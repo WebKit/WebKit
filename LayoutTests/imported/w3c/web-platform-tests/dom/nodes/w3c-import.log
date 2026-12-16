@@ -285,6 +285,8 @@ List of files:
 /LayoutTests/imported/w3c/web-platform-tests/dom/nodes/adoption.window.js
 /LayoutTests/imported/w3c/web-platform-tests/dom/nodes/append-on-Document.html
 /LayoutTests/imported/w3c/web-platform-tests/dom/nodes/attach-shadow-realm-after-adoption.html
+/LayoutTests/imported/w3c/web-platform-tests/dom/nodes/attr-identity-preserved-across-gc.html
+/LayoutTests/imported/w3c/web-platform-tests/dom/nodes/attr-realm-preserved-across-adoption-cases.html
 /LayoutTests/imported/w3c/web-platform-tests/dom/nodes/attributes-namednodemap-cross-document.window.js
 /LayoutTests/imported/w3c/web-platform-tests/dom/nodes/attributes-namednodemap.html
 /LayoutTests/imported/w3c/web-platform-tests/dom/nodes/attributes.html

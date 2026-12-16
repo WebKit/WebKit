@@ -91,6 +91,7 @@
 #include "TextManipulationController.h"
 #include "TouchEvent.h"
 #include "TreeScopeInlines.h"
+#include "TypedElementDescendantIteratorInlines.h"
 #include "WebCoreOpaqueRoot.h"
 #include "WheelEvent.h"
 #include "XMLNSNames.h"
@@ -2206,6 +2207,19 @@ static unsigned traverseSubtreeToUpdateTreeScope(Node& root, NOESCAPE const Move
     return count;
 }
 
+static void willMoveTreeToAnotherRealm(Node& root)
+{
+    RefPtr containerNode = dynamicDowncast<ContainerNode>(root);
+    if (!containerNode)
+        return;
+
+    for (Ref element : inclusiveDescendantsOfType<Element>(*containerNode)) {
+        element->willMoveToAnotherRealm();
+        if (RefPtr shadowRoot = element->shadowRoot(); shadowRoot && shadowRoot->mode() != ShadowRootMode::UserAgent)
+            willMoveTreeToAnotherRealm(*shadowRoot);
+    }
+}
+
 NODELETE static ALWAYS_INLINE bool isDocumentEligibleForFastAdoption(Document& oldDocument)
 {
     return !oldDocument.hasNodeIterators()
@@ -2280,6 +2294,8 @@ void Node::moveTreeToNewScope(Node& root, TreeScope& oldScope, TreeScope& newSco
     Ref newDocument = newScope.documentScope();
     bool newScopeIsUAShadowTree = newScope.rootNode().hasBeenInUserAgentShadowTree();
     if (&oldDocument.get() != &newDocument.get()) {
+        if (&oldDocument->contextDocument() != &newDocument->contextDocument()) [[unlikely]]
+            willMoveTreeToAnotherRealm(root);
         oldDocument->incrementReferencingNodeCount();
         RefPtr oldScopeScopedRegistry = scopedCustomElementRegistry(oldScope);
         bool isFastCase = isDocumentEligibleForFastAdoption(oldDocument) && !newScopeIsUAShadowTree;
