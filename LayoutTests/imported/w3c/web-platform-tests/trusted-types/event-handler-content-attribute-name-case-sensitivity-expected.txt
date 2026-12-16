@@ -1,0 +1,27 @@
+
+PASS HTML div: setAttribute("onclick") is blocked.
+PASS HTML div: setAttribute("onClick") is blocked.
+PASS HTML div: setAttributeNS("onclick") is blocked.
+PASS HTML div: setAttributeNS("onClick") is not blocked.
+PASS HTML div: setAttributeNode("onclick") is blocked.
+PASS HTML div: setAttributeNode("onClick") is not blocked.
+PASS HTML div: setAttributeNodeNS("onclick") is blocked.
+PASS HTML div: setAttributeNodeNS("onClick") is not blocked.
+PASS SVG g: setAttribute("onclick") is blocked.
+PASS SVG g: setAttribute("onClick") is not blocked.
+PASS SVG g: setAttributeNS("onclick") is blocked.
+PASS SVG g: setAttributeNS("onClick") is not blocked.
+PASS SVG g: setAttributeNode("onclick") is blocked.
+PASS SVG g: setAttributeNode("onClick") is not blocked.
+PASS SVG g: setAttributeNodeNS("onclick") is blocked.
+PASS SVG g: setAttributeNodeNS("onClick") is not blocked.
+PASS MathML mrow: setAttribute("onclick") is blocked.
+PASS MathML mrow: setAttribute("onClick") is not blocked.
+PASS MathML mrow: setAttributeNS("onclick") is blocked.
+PASS MathML mrow: setAttributeNS("onClick") is not blocked.
+PASS MathML mrow: setAttributeNode("onclick") is blocked.
+PASS MathML mrow: setAttributeNode("onClick") is not blocked.
+PASS MathML mrow: setAttributeNodeNS("onclick") is blocked.
+PASS MathML mrow: setAttributeNodeNS("onClick") is not blocked.
+PASS HTML div: setAttributeNode() with an Attr from createAttribute("onClick") is blocked.
+
