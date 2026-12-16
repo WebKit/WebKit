@@ -522,23 +522,45 @@ void AnchorPositionEvaluator::addAnchorFunctionScrollCompensatedAxis(Style::Comp
     style.setAnchorFunctionScrollCompensatedAxes(axes);
 }
 
-static LayoutRect boundingRectForFragmentedAnchor(const RenderBoxModelObject& anchorBox, const RenderLayerModelObject& containingBlock, const RenderFragmentedFlow& fragmentedFlow)
+static LayoutRect fragmentsBoundingBoxInFragmentedFlowCoordinates(const RenderBoxModelObject& anchorBox, const RenderFragmentedFlow& fragmentedFlow)
 {
-    // Compute the bounding box of the fragments.
-    // Location is relative to the fragmented flow.
-    CheckedPtr anchorRenderBox = dynamicDowncast<RenderBox>(&anchorBox);
-    if (!anchorRenderBox) {
-        // An inline box anchor is in the coordinate space of its block container.
-        anchorRenderBox = LayoutIntegration::LineLayout::blockContainer(anchorBox);
+    if (CheckedPtr anchorRenderBox = dynamicDowncast<RenderBox>(&anchorBox)) {
+        LayoutPoint offsetRelativeToFragmentedFlow = fragmentedFlow.mapFromLocalToFragmentedFlow(anchorRenderBox.get(), { }).location();
+        auto unfragmentedBorderBox = anchorBox.borderBoundingBox();
+        unfragmentedBorderBox.moveBy(offsetRelativeToFragmentedFlow);
+        fragmentedFlow.blockStartRelativeToPhysical(unfragmentedBorderBox); // Convert to RenderLayer coords.
+
+        auto fragmentsBoundingBox = fragmentedFlow.fragmentsBoundingBox(unfragmentedBorderBox);
+        fragmentedFlow.physicalToBlockStartRelative(fragmentsBoundingBox);
+
+        return fragmentsBoundingBox;
     }
 
-    LayoutPoint offsetRelativeToFragmentedFlow = fragmentedFlow.mapFromLocalToFragmentedFlow(anchorRenderBox.get(), { }).location();
-    auto unfragmentedBorderBox = anchorBox.borderBoundingBox();
-    unfragmentedBorderBox.moveBy(offsetRelativeToFragmentedFlow);
-    fragmentedFlow.blockStartRelativeToPhysical(unfragmentedBorderBox); // Convert to RenderLayer coords.
+    ASSERT(anchorBox.isInlineBox());
 
-    auto fragmentsBoundingBox = fragmentedFlow.fragmentsBoundingBox(unfragmentedBorderBox);
-    fragmentedFlow.physicalToBlockStartRelative(fragmentsBoundingBox); // Convert to RenderBox coords.
+    CheckedPtr blockContainer = LayoutIntegration::LineLayout::blockContainer(anchorBox);
+    LayoutPoint offsetRelativeToFragmentedFlow = fragmentedFlow.mapFromLocalToFragmentedFlow(blockContainer.get(), { }).location();
+
+    // anchorBox could consist of multiple inline boxes, so anchorBox's fragments bounding box
+    // contains the fragments bounding boxes of each inline box.
+    LayoutRect allFragmentsBoundingBox;
+    for (auto box : InlineIterator::inlineBoxesFor(anchorBox)) {
+        // Compute box location before fragmentation.
+        auto unfragmentedBoxRect = box.blockStartRelativePhysicalRect();
+        unfragmentedBoxRect.moveBy(offsetRelativeToFragmentedFlow);
+        fragmentedFlow.blockStartRelativeToPhysical(unfragmentedBoxRect);
+
+        auto fragmentsBoundingBox = fragmentedFlow.fragmentsBoundingBox(LayoutRect { unfragmentedBoxRect });
+        allFragmentsBoundingBox.unite(fragmentsBoundingBox);
+    }
+
+    fragmentedFlow.physicalToBlockStartRelative(allFragmentsBoundingBox);
+    return allFragmentsBoundingBox;
+}
+
+static LayoutRect boundingRectForFragmentedAnchor(const RenderBoxModelObject& anchorBox, const RenderLayerModelObject& containingBlock, const RenderFragmentedFlow& fragmentedFlow)
+{
+    auto fragmentsBoundingBox = fragmentsBoundingBoxInFragmentedFlowCoordinates(anchorBox, fragmentedFlow);
 
     // Now convert to physical coordinates (top/left origin) and walk up.
     // RenderFragmentedFlow doesn't have a usable frame rect, so use its container's content rect.
@@ -571,12 +593,9 @@ LayoutRect AnchorPositionEvaluator::computeAnchorRectRelativeToContainingBlock(C
 {
     // Fragmented flows are a little tricky to deal with. One example of a fragmented
     // flow is a block anchor element that is "fragmented" or split across multiple columns
-    // as a result of multi-column layout. In this case, we need to compute "the axis-aligned
-    // bounding rectangle of the fragments' border boxes" and make that our anchorHeight/Width.
-    // We also need to adjust the anchor's top left location to match that of the bounding box
-    // instead of the first fragment.
-    if (CheckedPtr fragmentedFlow = anchor->enclosingFragmentedFlow();
-        fragmentedFlow && fragmentedFlow->isDescendantOf(&containingBlock))
+    // as a result of multi-column layout. In this case, the anchor rect is the "axis-aligned
+    // bounding rectangle of the fragments' border boxes".
+    if (CheckedPtr fragmentedFlow = anchor->enclosingFragmentedFlow(); fragmentedFlow && fragmentedFlow->isDescendantOf(&containingBlock))
         return boundingRectForFragmentedAnchor(anchor, containingBlock, *fragmentedFlow);
 
     auto anchorBox = boxBoundingBoxInContainer(anchor, containingBlock);
