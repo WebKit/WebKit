@@ -513,6 +513,15 @@ ALLOW_DEPRECATED_IMPLEMENTATIONS_END
     protect(*_processPool)->sendMemoryPressureEventToWebProcessesForTesting(critical);
 }
 
+- (void)_setGPUProcessSimulatedMemoryPressureForTesting:(BOOL)isUnderMemoryPressure
+{
+#if ENABLE(GPU_PROCESS)
+    protect(*_processPool)->setGPUProcessSimulatedMemoryPressureForTesting(isUnderMemoryPressure);
+#else
+    UNUSED_PARAM(isUnderMemoryPressure);
+#endif
+}
+
 - (void)_makeNextWebProcessLaunchFailForTesting
 {
     _processPool->setShouldMakeNextWebProcessLaunchFailForTesting(true);
@@ -684,6 +693,15 @@ static WebKit::WebProcessPool::AXAuthenticationTestingMode toAXAuthenticationTes
     if (auto* gpuProcess = WebKit::GPUProcessProxy::singletonIfCreated())
         return gpuProcess->isMetalShaderValidationEnabledForTesting();
     return WebKit::GPUProcessProxy::isMetalShaderValidationEnabledInNewGPUProcessesForTesting();
+}
+
++ (void)_setGPUProcessShutdownPreventingScopeTimeoutForTesting:(NSTimeInterval)timeout
+{
+#if ENABLE(GPU_PROCESS)
+    WebKit::WebProcessProxy::setGPUProcessShutdownPreventingScopeTimeoutForTesting(Seconds { timeout });
+#else
+    UNUSED_PARAM(timeout);
+#endif
 }
 
 - (BOOL)_isCookieStoragePartitioningEnabled

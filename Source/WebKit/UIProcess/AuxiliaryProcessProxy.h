@@ -209,6 +209,7 @@ public:
     WebCore::ProcessIdentifier coreProcessIdentifier() const { return m_processIdentifier; }
 
     void setProcessSuppressionEnabled(bool);
+    void setSimulatedMemoryPressureForTesting(bool isUnderMemoryPressure);
     bool platformIsBeingDebugged() const;
 
 #if PLATFORM(MAC) && USE(RUNNINGBOARD)

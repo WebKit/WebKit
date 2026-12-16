@@ -169,6 +169,7 @@ protected:
 #if OS(LINUX) && !OS(ANDROID)
     void didReceiveMemoryPressureEvent(bool isCritical);
 #endif
+    void setSimulatedMemoryPressureForTesting(bool isUnderMemoryPressure);
 
 #if ENABLE(CFPREFS_DIRECT_MODE)
     static RetainPtr<id> decodePreferenceValue(const std::optional<String>& encodedValue);

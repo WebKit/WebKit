@@ -37,6 +37,7 @@
 #include <WebCore/LogInitialization.h>
 #include <pal/SessionID.h>
 #include <wtf/LogInitialization.h>
+#include <wtf/MemoryPressureHandler.h>
 #include <wtf/SetForScope.h>
 #include <wtf/WTFProcess.h>
 
@@ -44,11 +45,8 @@
 #include <unistd.h>
 #endif
 
-#if OS(LINUX)
-#include <wtf/MemoryPressureHandler.h>
-#if USE(GLIB)
+#if OS(LINUX) && USE(GLIB)
 #include <wtf/glib/Sandbox.h>
-#endif
 #endif
 
 namespace WebKit {
@@ -249,6 +247,14 @@ void AuxiliaryProcess::shutDown()
 {
     SetForScope<bool> isInShutDown(m_isInShutDown, true);
     terminate();
+}
+
+void AuxiliaryProcess::setSimulatedMemoryPressureForTesting(bool isUnderMemoryPressure)
+{
+    if (isUnderMemoryPressure)
+        MemoryPressureHandler::singleton().beginSimulatedMemoryPressure();
+    else
+        MemoryPressureHandler::singleton().endSimulatedMemoryPressure();
 }
 
 void AuxiliaryProcess::applyProcessCreationParameters(AuxiliaryProcessCreationParameters&& parameters)
