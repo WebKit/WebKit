@@ -709,8 +709,7 @@ void SWServer::scheduleJob(ServiceWorkerJobData&& jobData)
                     jobQueue->runNextJob();
                     return;
                 }
-                auto& lastJob = jobQueue->lastJob();
-                if (jobData.isEquivalent(lastJob)) {
+                if (jobData.isEquivalent(jobQueue->lastJob().data())) {
                     // FIXME: Per the spec, check if this job is equivalent to the last job on the queue.
                     // If it is, stack it along with that job. For now, we just make sure to not call soft-update too often.
                     if (jobData.type == ServiceWorkerJobType::Update && jobData.connectionIdentifier() == Process::identifier())

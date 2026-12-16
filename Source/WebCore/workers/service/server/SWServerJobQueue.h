@@ -31,6 +31,7 @@
 #include "WorkerFetchResult.h"
 #include <wtf/CheckedPtr.h>
 #include <wtf/Deque.h>
+#include <wtf/RefCounted.h>
 #include <wtf/TZoneMalloc.h>
 
 namespace WebCore {
@@ -43,13 +44,29 @@ class SWServerJobQueue final : public CanMakeCheckedPtr<SWServerJobQueue>, publi
     WTF_MAKE_TZONE_ALLOCATED(SWServerJobQueue);
     WTF_OVERRIDE_DELETE_FOR_CHECKED_PTR(SWServerJobQueue);
 public:
+    class Job final : public RefCounted<Job> {
+        WTF_MAKE_TZONE_ALLOCATED(Job);
+    public:
+        static Ref<Job> create(ServiceWorkerJobData&& data) { return adoptRef(*new Job(WTF::move(data))); }
+
+        const ServiceWorkerJobData& data() const LIFETIME_BOUND { return m_data; }
+
+    private:
+        explicit Job(ServiceWorkerJobData&& data)
+            : m_data(WTF::move(data))
+        {
+        }
+
+        const ServiceWorkerJobData m_data;
+    };
+
     explicit SWServerJobQueue(SWServer&, const ServiceWorkerRegistrationKey&);
     SWServerJobQueue(const SWServerRegistration&) = delete;
     ~SWServerJobQueue();
 
-    const ServiceWorkerJobData& firstJob() const LIFETIME_BOUND { return m_jobQueue.first(); }
-    const ServiceWorkerJobData& lastJob() const LIFETIME_BOUND { return m_jobQueue.last(); }
-    void enqueueJob(ServiceWorkerJobData&& jobData) { m_jobQueue.append(WTF::move(jobData)); }
+    Job& firstJob() const { return m_jobQueue.first(); }
+    Job& lastJob() const { return m_jobQueue.last(); }
+    void enqueueJob(ServiceWorkerJobData&& jobData) { m_jobQueue.append(Job::create(WTF::move(jobData))); }
     size_t size() const { return m_jobQueue.size(); }
 
     void runNextJob();
@@ -71,18 +88,18 @@ private:
     void rejectCurrentJob(const ExceptionData&);
     void finishCurrentJob();
 
-    void runRegisterJob(const ServiceWorkerJobData&);
-    void runUnregisterJob(const ServiceWorkerJobData&);
-    void runUpdateJob(const ServiceWorkerJobData&);
+    void runRegisterJob(Job&);
+    void runUnregisterJob(Job&);
+    void runUpdateJob(Job&);
 
     void install(SWServerRegistration&, ServiceWorkerIdentifier);
 
-    void removeAllJobsMatching(NOESCAPE const Function<bool(ServiceWorkerJobData&)>&);
-    void scriptAndImportedScriptsFetchFinished(const ServiceWorkerJobData&, SWServerRegistration&);
+    void removeAllJobsMatching(NOESCAPE const Function<bool(const ServiceWorkerJobData&)>&);
+    void scriptAndImportedScriptsFetchFinished(Job&, SWServerRegistration&);
 
     SWServer& server() const { return m_server.get(); }
 
-    Deque<ServiceWorkerJobData> m_jobQueue;
+    Deque<Ref<Job>> m_jobQueue;
 
     Timer m_jobTimer;
     WeakRef<SWServer> m_server;

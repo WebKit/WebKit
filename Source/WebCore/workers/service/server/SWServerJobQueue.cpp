@@ -42,6 +42,7 @@
 namespace WebCore {
 
 WTF_MAKE_TZONE_ALLOCATED_IMPL(SWServerJobQueue);
+WTF_MAKE_TZONE_ALLOCATED_IMPL(SWServerJobQueue::Job);
 
 SWServerJobQueue::SWServerJobQueue(SWServer& server, const ServiceWorkerRegistrationKey& key)
     : m_jobTimer(*this, &SWServerJobQueue::runNextJobSynchronously)
@@ -54,7 +55,7 @@ SWServerJobQueue::~SWServerJobQueue() = default;
 
 bool SWServerJobQueue::isCurrentlyProcessingJob(const ServiceWorkerJobDataIdentifier& jobDataIdentifier) const
 {
-    return !m_jobQueue.isEmpty() && firstJob().identifier() == jobDataIdentifier;
+    return !m_jobQueue.isEmpty() && firstJob().data().identifier() == jobDataIdentifier;
 }
 
 static bool doCertificatesMatch(const CertificateInfo& first, const CertificateInfo& second)
@@ -74,7 +75,7 @@ void SWServerJobQueue::scriptFetchFinished(const ServiceWorkerJobDataIdentifier&
     if (!isCurrentlyProcessingJob(jobDataIdentifier))
         return;
 
-    auto& job = firstJob();
+    Ref job = firstJob();
 
     Ref server = m_server.get();
     RefPtr registration = server->getRegistration(m_registrationKey);
@@ -85,7 +86,7 @@ void SWServerJobQueue::scriptFetchFinished(const ServiceWorkerJobDataIdentifier&
 
     if (!result.error.isNull()) {
         // Invoke Reject Job Promise with job and TypeError.
-        server->rejectJob(job, ExceptionData { ExceptionCode::TypeError, makeString("Script URL "_s, protect(job.scriptURL.string()), " fetch resulted in error: "_s, result.error.localizedDescription()) });
+        server->rejectJob(job->data(), ExceptionData { ExceptionCode::TypeError, makeString("Script URL "_s, protect(job->data().scriptURL.string()), " fetch resulted in error: "_s, result.error.localizedDescription()) });
 
         // If newestWorker is null, invoke Clear Registration algorithm passing registration as its argument.
         if (!newestWorker)
@@ -110,12 +111,12 @@ void SWServerJobQueue::scriptFetchFinished(const ServiceWorkerJobDataIdentifier&
     // If newestWorker is not null, newestWorker's script url equals job's script url with the exclude fragments
     // flag set, and script's source text is a byte-for-byte match with newestWorker's script resource's source
     // text, then:
-    if (newestWorker && equalIgnoringFragmentIdentifier(newestWorker->scriptURL(), job.scriptURL) && newestWorker->type() == job.workerType && result.script == newestWorker->script() && doCertificatesMatch(result.certificateInfo, newestWorker->certificateInfo()) && result.ipAddressSpace == newestWorker->ipAddressSpace()) {
+    if (newestWorker && equalIgnoringFragmentIdentifier(newestWorker->scriptURL(), job->data().scriptURL) && newestWorker->type() == job->data().workerType && result.script == newestWorker->script() && doCertificatesMatch(result.certificateInfo, newestWorker->certificateInfo()) && result.ipAddressSpace == newestWorker->ipAddressSpace()) {
 
         auto scriptURLs = newestWorker->importedScriptURLs();
         if (!scriptURLs.isEmpty()) {
             m_workerFetchResult = WTF::move(result);
-            server->refreshImportedScripts(job, *registration, scriptURLs, requestingProcessIdentifier);
+            server->refreshImportedScripts(job->data(), *registration, scriptURLs, requestingProcessIdentifier);
             return;
         }
 
@@ -126,7 +127,7 @@ void SWServerJobQueue::scriptFetchFinished(const ServiceWorkerJobDataIdentifier&
         return;
     }
 
-    server->updateWorker(job.identifier(), requestingProcessIdentifier, *registration, job.scriptURL, result.script, result.certificateInfo, result.contentSecurityPolicy, result.crossOriginEmbedderPolicy, result.ipAddressSpace, result.referrerPolicy, job.workerType, { }, job.serviceWorkerPageIdentifier());
+    server->updateWorker(job->data().identifier(), requestingProcessIdentifier, *registration, job->data().scriptURL, result.script, result.certificateInfo, result.contentSecurityPolicy, result.crossOriginEmbedderPolicy, result.ipAddressSpace, result.referrerPolicy, job->data().workerType, { }, job->data().serviceWorkerPageIdentifier());
 }
 
 void SWServerJobQueue::importedScriptsFetchFinished(const ServiceWorkerJobDataIdentifier& jobDataIdentifier, const Vector<std::pair<URL, ScriptBuffer>>& importedScripts, const std::optional<ProcessIdentifier>& requestingProcessIdentifier)
@@ -134,7 +135,7 @@ void SWServerJobQueue::importedScriptsFetchFinished(const ServiceWorkerJobDataId
     if (!isCurrentlyProcessingJob(jobDataIdentifier))
         return;
 
-    auto& job = firstJob();
+    Ref job = firstJob();
 
     RefPtr registration = protect(server())->getRegistration(m_registrationKey);
     if (!registration)
@@ -147,13 +148,13 @@ void SWServerJobQueue::importedScriptsFetchFinished(const ServiceWorkerJobDataId
         return;
     }
 
-    protect(server())->updateWorker(job.identifier(), requestingProcessIdentifier, *registration, job.scriptURL, m_workerFetchResult.script, m_workerFetchResult.certificateInfo, m_workerFetchResult.contentSecurityPolicy, m_workerFetchResult.crossOriginEmbedderPolicy, m_workerFetchResult.ipAddressSpace, m_workerFetchResult.referrerPolicy, job.workerType, { }, job.serviceWorkerPageIdentifier());
+    protect(server())->updateWorker(job->data().identifier(), requestingProcessIdentifier, *registration, job->data().scriptURL, m_workerFetchResult.script, m_workerFetchResult.certificateInfo, m_workerFetchResult.contentSecurityPolicy, m_workerFetchResult.crossOriginEmbedderPolicy, m_workerFetchResult.ipAddressSpace, m_workerFetchResult.referrerPolicy, job->data().workerType, { }, job->data().serviceWorkerPageIdentifier());
 }
 
-void SWServerJobQueue::scriptAndImportedScriptsFetchFinished(const ServiceWorkerJobData& job, SWServerRegistration& registration)
+void SWServerJobQueue::scriptAndImportedScriptsFetchFinished(Job& job, SWServerRegistration& registration)
 {
     // Invoke Resolve Job Promise with job and registration.
-    protect(server())->resolveRegistrationJob(job, registration.data(), ShouldNotifyWhenResolved::No);
+    protect(server())->resolveRegistrationJob(job.data(), registration.data(), ShouldNotifyWhenResolved::No);
 
     // Invoke Finish Job with job and abort these steps.
     finishCurrentJob();
@@ -179,7 +180,7 @@ void SWServerJobQueue::scriptContextFailedToStart(const ServiceWorkerJobDataIden
     registration->setPreInstallationWorker(nullptr);
 
     // Invoke Reject Job Promise with job and TypeError.
-    server->rejectJob(firstJob(), { ExceptionCode::TypeError, message });
+    server->rejectJob(firstJob().data(), { ExceptionCode::TypeError, message });
 
     // If newestWorker is null, invoke Clear Registration algorithm passing registration as its argument.
     if (!registration->getNewestWorker())
@@ -219,7 +220,7 @@ void SWServerJobQueue::install(SWServerRegistration& registration, ServiceWorker
     registration.updateWorkerState(*worker, ServiceWorkerState::Installing);
 
     // Invoke Resolve Job Promise with job and registration.
-    server->resolveRegistrationJob(firstJob(), registration.data(), ShouldNotifyWhenResolved::Yes);
+    server->resolveRegistrationJob(firstJob().data(), registration.data(), ShouldNotifyWhenResolved::Yes);
 
     // FIXME: https://bugs.webkit.org/show_bug.cgi?id=215122. We do not need to wait for the registration promise to resolve to continue the install steps.
 }
@@ -304,9 +305,8 @@ void SWServerJobQueue::runNextJobSynchronously()
     if (m_jobQueue.isEmpty())
         return;
 
-    // A copy, since running the job can reorder or grow m_jobQueue.
-    auto job = firstJob();
-    switch (job.type) {
+    Ref job = firstJob();
+    switch (job->data().type) {
     case ServiceWorkerJobType::Register:
         runRegisterJob(job);
         return;
@@ -322,56 +322,56 @@ void SWServerJobQueue::runNextJobSynchronously()
 }
 
 // https://w3c.github.io/ServiceWorker/#register-algorithm
-void SWServerJobQueue::runRegisterJob(const ServiceWorkerJobData& job)
+void SWServerJobQueue::runRegisterJob(Job& job)
 {
-    ASSERT(job.type == ServiceWorkerJobType::Register);
-    ASSERT(job.registrationOptions);
+    ASSERT(job.data().type == ServiceWorkerJobType::Register);
+    ASSERT(job.data().registrationOptions);
 
     Ref server = m_server.get();
-    if (!job.isFromServiceWorkerPage && !shouldTreatAsPotentiallyTrustworthy(job.scriptURL) && !server->canHandleScheme(job.scriptURL.protocol()))
+    if (!job.data().isFromServiceWorkerPage && !shouldTreatAsPotentiallyTrustworthy(job.data().scriptURL) && !server->canHandleScheme(job.data().scriptURL.protocol()))
         return rejectCurrentJob(ExceptionData { ExceptionCode::SecurityError, "Script URL is not potentially trustworthy"_s });
 
     // If the origin of job's script url is not job's referrer's origin, then:
-    if (!protocolHostAndPortAreEqual(job.scriptURL, job.clientCreationURL))
+    if (!protocolHostAndPortAreEqual(job.data().scriptURL, job.data().clientCreationURL))
         return rejectCurrentJob(ExceptionData { ExceptionCode::SecurityError, "Script origin does not match the registering client's origin"_s });
 
     // If the origin of job's scope url is not job's referrer's origin, then:
-    if (!protocolHostAndPortAreEqual(job.scopeURL, job.clientCreationURL))
+    if (!protocolHostAndPortAreEqual(job.data().scopeURL, job.data().clientCreationURL))
         return rejectCurrentJob(ExceptionData { ExceptionCode::SecurityError, "Scope origin does not match the registering client's origin"_s });
 
     // If registration is not null (in our parlance "empty"), then:
     if (RefPtr registration = server->getRegistration(m_registrationKey)) {
-        if (job.isFromServiceWorkerPage) {
-            if (auto serviceWorkerPageIdentifier = job.serviceWorkerPageIdentifier())
+        if (job.data().isFromServiceWorkerPage) {
+            if (auto serviceWorkerPageIdentifier = job.data().serviceWorkerPageIdentifier())
                 server->didReconnectServiceWorkerPage(*registration, *serviceWorkerPageIdentifier);
         }
 
         RefPtr newestWorker = registration->getNewestWorker();
-        if (newestWorker && equalIgnoringFragmentIdentifier(job.scriptURL, newestWorker->scriptURL()) && job.workerType == newestWorker->type() && job.registrationOptions->updateViaCache == registration->updateViaCache()) {
-            RELEASE_LOG(ServiceWorker, "%p - SWServerJobQueue::runRegisterJob: Found directly reusable registration %" PRIu64 " for job %s (DONE)", this, registration->identifier().toUInt64(), job.identifier().loggingString());
-            server->resolveRegistrationJob(job, registration->data(), ShouldNotifyWhenResolved::No);
+        if (newestWorker && equalIgnoringFragmentIdentifier(job.data().scriptURL, newestWorker->scriptURL()) && job.data().workerType == newestWorker->type() && job.data().registrationOptions->updateViaCache == registration->updateViaCache()) {
+            RELEASE_LOG(ServiceWorker, "%p - SWServerJobQueue::runRegisterJob: Found directly reusable registration %" PRIu64 " for job %s (DONE)", this, registration->identifier().toUInt64(), job.data().identifier().loggingString());
+            server->resolveRegistrationJob(job.data(), registration->data(), ShouldNotifyWhenResolved::No);
             finishCurrentJob();
             return;
         }
         // This is not specified yet (https://github.com/w3c/ServiceWorker/issues/1189).
-        if (registration->updateViaCache() != job.registrationOptions->updateViaCache)
-            registration->setUpdateViaCache(job.registrationOptions->updateViaCache);
-        RELEASE_LOG(ServiceWorker, "%p - SWServerJobQueue::runRegisterJob: Found registration %" PRIu64 " for job %s but it needs updating", this, registration->identifier().toUInt64(), job.identifier().loggingString());
+        if (registration->updateViaCache() != job.data().registrationOptions->updateViaCache)
+            registration->setUpdateViaCache(job.data().registrationOptions->updateViaCache);
+        RELEASE_LOG(ServiceWorker, "%p - SWServerJobQueue::runRegisterJob: Found registration %" PRIu64 " for job %s but it needs updating", this, registration->identifier().toUInt64(), job.data().identifier().loggingString());
     } else {
-        Ref newRegistration = SWServerRegistration::create(server.get(), m_registrationKey, job.registrationOptions->updateViaCache, job.scopeURL, job.scriptURL, job.serviceWorkerPageIdentifier(), NavigationPreloadState::defaultValue());
+        Ref newRegistration = SWServerRegistration::create(server.get(), m_registrationKey, job.data().registrationOptions->updateViaCache, job.data().scopeURL, job.data().scriptURL, job.data().serviceWorkerPageIdentifier(), NavigationPreloadState::defaultValue());
         server->addRegistration(WTF::move(newRegistration));
 
-        RELEASE_LOG(ServiceWorker, "%p - SWServerJobQueue::runRegisterJob: No existing registration for job %s, constructing a new one.", this, job.identifier().loggingString());
+        RELEASE_LOG(ServiceWorker, "%p - SWServerJobQueue::runRegisterJob: No existing registration for job %s, constructing a new one.", this, job.data().identifier().loggingString());
     }
 
     runUpdateJob(job);
 }
 
 // https://w3c.github.io/ServiceWorker/#unregister-algorithm
-void SWServerJobQueue::runUnregisterJob(const ServiceWorkerJobData& job)
+void SWServerJobQueue::runUnregisterJob(Job& job)
 {
     // If the origin of job's scope url is not job's client's origin, then:
-    if (!protocolHostAndPortAreEqual(job.scopeURL, job.clientCreationURL))
+    if (!protocolHostAndPortAreEqual(job.data().scopeURL, job.data().clientCreationURL))
         return rejectCurrentJob(ExceptionData { ExceptionCode::SecurityError, "Origin of scope URL does not match the client's origin"_s });
 
     // Let registration be the result of running "Get Registration" algorithm passing job's scope url as the argument.
@@ -381,7 +381,7 @@ void SWServerJobQueue::runUnregisterJob(const ServiceWorkerJobData& job)
     // If registration is null, then:
     if (!registration) {
         // Invoke Resolve Job Promise with job and false.
-        server->resolveUnregistrationJob(job, m_registrationKey, false);
+        server->resolveUnregistrationJob(job.data(), m_registrationKey, false);
         finishCurrentJob();
         return;
     }
@@ -390,7 +390,7 @@ void SWServerJobQueue::runUnregisterJob(const ServiceWorkerJobData& job)
     server->removeFromScopeToRegistrationMap(m_registrationKey);
 
     // Invoke Resolve Job Promise with job and true.
-    server->resolveUnregistrationJob(job, m_registrationKey, true);
+    server->resolveUnregistrationJob(job.data(), m_registrationKey, true);
 
     // Invoke Try Clear Registration with registration.
     registration->tryClear(); // This may destroy the registration.
@@ -398,7 +398,7 @@ void SWServerJobQueue::runUnregisterJob(const ServiceWorkerJobData& job)
 }
 
 // https://w3c.github.io/ServiceWorker/#update-algorithm
-void SWServerJobQueue::runUpdateJob(const ServiceWorkerJobData& job)
+void SWServerJobQueue::runUpdateJob(Job& job)
 {
     // Let registration be the result of running the Get Registration algorithm passing job's scope url as the argument.
     Ref server = m_server.get();
@@ -412,15 +412,15 @@ void SWServerJobQueue::runUpdateJob(const ServiceWorkerJobData& job)
     RefPtr newestWorker = registration->getNewestWorker();
 
     // If job’s type is update, and newestWorker is not null and its script url does not equal job’s script url, then:
-    if (job.type == ServiceWorkerJobType::Update && newestWorker && !equalIgnoringFragmentIdentifier(job.scriptURL, newestWorker->scriptURL()))
+    if (job.data().type == ServiceWorkerJobType::Update && newestWorker && !equalIgnoringFragmentIdentifier(job.data().scriptURL, newestWorker->scriptURL()))
         return rejectCurrentJob(ExceptionData { ExceptionCode::TypeError, "Cannot update a service worker with a requested script URL whose newest worker has a different script URL"_s });
 
-    server->startScriptFetch(job, *registration);
+    server->startScriptFetch(job.data(), *registration);
 }
 
 void SWServerJobQueue::rejectCurrentJob(const ExceptionData& exceptionData)
 {
-    protect(server())->rejectJob(firstJob(), exceptionData);
+    protect(server())->rejectJob(firstJob().data(), exceptionData);
 
     finishCurrentJob();
 }
@@ -435,12 +435,12 @@ void SWServerJobQueue::finishCurrentJob()
         runNextJob();
 }
 
-void SWServerJobQueue::removeAllJobsMatching(NOESCAPE const Function<bool(ServiceWorkerJobData&)>& matches)
+void SWServerJobQueue::removeAllJobsMatching(NOESCAPE const Function<bool(const ServiceWorkerJobData&)>& matches)
 {
     bool isFirst = true;
     bool didRemoveFirstJob = false;
     m_jobQueue.removeAllMatching([&](auto& job) {
-        bool shouldRemove = matches(job);
+        bool shouldRemove = matches(job->data());
         if (isFirst) {
             isFirst = false;
             if (shouldRemove)
