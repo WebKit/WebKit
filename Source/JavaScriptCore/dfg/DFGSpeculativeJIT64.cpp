@@ -2363,7 +2363,7 @@ void SpeculativeJIT::compileMapGetImpl(Node* node)
     SpeculateInt32Operand hash(this, node->child3());
 
     GPRTemporary mapStorageOrData(this);
-    GPRTemporary bucketIndexOrDeletedValue(this);
+    GPRTemporary bucketIndex(this);
     GPRTemporary bucketCount(this);
 
     GPRTemporary entryKeySlot(this);
@@ -2375,7 +2375,7 @@ void SpeculativeJIT::compileMapGetImpl(Node* node)
     GPRReg hashGPR = hash.gpr();
 
     GPRReg mapStorageOrDataGPR = mapStorageOrData.gpr();
-    GPRReg bucketIndexOrDeletedValueGPR = bucketIndexOrDeletedValue.gpr();
+    GPRReg bucketIndexGPR = bucketIndex.gpr();
     GPRReg bucketCountGPR = bucketCount.gpr();
 
     GPRReg entryKeySlotGPR = entryKeySlot.gpr();
@@ -2398,13 +2398,12 @@ void SpeculativeJIT::compileMapGetImpl(Node* node)
     JIT_COMMENT(*this, "Compute the bucketCount = Capacity and bucketIndex = hashTableStartIndex + (hash & bucketCount - 1).");
     addPtr(TrustedImm32(JSCellButterfly::offsetOfData()), mapStorageOrDataGPR);
     load32(Address(mapStorageOrDataGPR, MapOrSet::Helper::capacityIndex() * sizeof(uint64_t)), bucketCountGPR);
-    sub32(bucketCountGPR, TrustedImm32(1), bucketIndexOrDeletedValueGPR);
-    and32(hashGPR, bucketIndexOrDeletedValueGPR);
-    add32(TrustedImm32(MapOrSet::Helper::hashTableStartIndex()), bucketIndexOrDeletedValueGPR);
+    sub32(bucketCountGPR, TrustedImm32(1), bucketIndexGPR);
+    and32(hashGPR, bucketIndexGPR);
+    add32(TrustedImm32(MapOrSet::Helper::hashTableStartIndex()), bucketIndexGPR);
 
     JIT_COMMENT(*this, "Get the entryKeyIndex JSValue.");
-    loadValue(BaseIndex(mapStorageOrDataGPR, bucketIndexOrDeletedValueGPR, TimesEight), entryKeyIndexGPR);
-    loadLinkableConstant(LinkableConstant(*this, vm().orderedHashTableDeletedValue()), bucketIndexOrDeletedValueGPR);
+    loadValue(BaseIndex(mapStorageOrDataGPR, bucketIndexGPR, TimesEight), entryKeyIndexGPR);
 
     JIT_COMMENT(*this, "Try to find the matched entryKey in the chain located in the bucketIndex.");
     Label loop = label();
@@ -2418,10 +2417,7 @@ void SpeculativeJIT::compileMapGetImpl(Node* node)
     getEffectiveAddress(BaseIndex(mapStorageOrDataGPR, entryKeyIndexGPR, TimesEight), entryKeySlotGPR);
     loadValue(Address(entryKeySlotGPR), entryKeyGPR);
 
-    JIT_COMMENT(*this, "Check wether the current entryKey is a deleted one.");
-    loopAround.append(branch64(Equal, entryKeyGPR, bucketIndexOrDeletedValueGPR));
-
-    JIT_COMMENT(*this, "Now the current entryKey is not a deleted value. Then check whether it matches the target key.");
+    JIT_COMMENT(*this, "Check whether the current entryKey matches the target key.");
     switch (node->child2().useKind()) {
     case BooleanUse:
     case Int32Use:
