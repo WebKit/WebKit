@@ -26,9 +26,11 @@
 #include "config.h"
 #include "InlineContentAligner.h"
 
+#include "FormattingContextBoxIterator.h"
 #include "InlineFormattingContext.h"
 #include "InlineLine.h"
 #include "LayoutBoxInlines.h"
+#include "LayoutState.h"
 #include "PlacedFloats.h"
 #include "TextUtil.h"
 
@@ -367,7 +369,7 @@ std::optional<LayoutUnit> InlineContentAligner::alignContentOffset(const Element
     return offset;
 }
 
-void InlineContentAligner::moveContentInBlockDirection(const ElementBox& rootBox, LayoutUnit offset, InlineDisplay::Content& displayContent, PlacedFloats& placedFloats)
+void InlineContentAligner::moveContentInBlockDirection(const ElementBox& rootBox, LayoutUnit offset, InlineDisplay::Content& displayContent, PlacedFloats& placedFloats, LayoutState& layoutState)
 {
     for (size_t lineIndex = 0; lineIndex < displayContent.lines.size(); ++lineIndex)
         displayContent.moveLineInBlockDirection(lineIndex, offset);
@@ -381,6 +383,10 @@ void InlineContentAligner::moveContentInBlockDirection(const ElementBox& rootBox
     // FIXME: In vertical writing modes the floats move the opposite way of the lines.
     for (size_t index = 0; index < placedFloats.list().size(); ++index)
         placedFloats.moveOnBlockAxis(index, isHorizontalWritingMode ? offset : -offset);
+    for (CheckedRef layoutBox : formattingContextBoxes(rootBox)) {
+        if (layoutBox->isOutOfFlowPositioned())
+            layoutState.ensureGeometryForBox(layoutBox).moveVertically(offset);
+    }
 }
 
 }

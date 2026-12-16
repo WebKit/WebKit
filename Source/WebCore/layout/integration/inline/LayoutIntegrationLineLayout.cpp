@@ -1635,7 +1635,7 @@ LayoutUnit LineLayout::applyAlignContent(LayoutUnit contentBoxLogicalHeight, Lay
 
     CheckedRef blockFlow = flow();
     auto& placedFloats = blockFlow->placedFloats();
-    Layout::InlineContentAligner::moveContentInBlockDirection(protect(rootLayoutBox()), blockShift, m_inlineContent->displayContent(), placedFloats);
+    Layout::InlineContentAligner::moveContentInBlockDirection(protect(rootLayoutBox()), blockShift, m_inlineContent->displayContent(), placedFloats, protect(layoutState()));
 
     // An outside marker is on one of these lines without being part of the content that moves with them, so the
     // position it was given has to move too (see RenderListItem::placeOutsideMarker). Nested list items can have
