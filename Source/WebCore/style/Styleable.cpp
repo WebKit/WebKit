@@ -927,7 +927,7 @@ void Styleable::updateCSSScrollTimelines(const Style::ComputedStyle* currentStyl
             }
         );
     }
-};
+}
 
 void Styleable::updateCSSViewTimelines(const Style::ComputedStyle* currentStyle, const Style::ComputedStyle& afterChangeStyle) const
 {
@@ -964,7 +964,7 @@ void Styleable::updateCSSViewTimelines(const Style::ComputedStyle* currentStyle,
             }
         );
     }
-};
+}
 
 void Styleable::updateCSSTimelineTriggers(const Style::ComputedStyle* currentStyle, const Style::ComputedStyle& afterChangeStyle) const
 {
@@ -1012,7 +1012,7 @@ void Styleable::updateCSSTimelineTriggers(const Style::ComputedStyle* currentSty
             }
         );
     }
-};
+}
 
 void Styleable::queryContainerDidChange() const
 {
