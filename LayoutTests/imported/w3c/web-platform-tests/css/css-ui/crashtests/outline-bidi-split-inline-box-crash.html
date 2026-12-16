@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<html class="reftest-wait">
+<head>
+<meta charset="utf-8">
+<title>Painting outline and text-clipped background on a bidi-split inline box must not crash</title>
+<style>
+.split::before {
+    content: "A";
+}
+.split {
+    unicode-bidi: bidi-override;
+}
+.outlined {
+    outline: solid;
+}
+.text-clipped {
+    background: red;
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+}
+</style>
+</head>
+<body>
+<div dir="rtl">
+    <span class="split outlined" dir="ltr"><span><div></div></span></span>
+</div>
+<div dir="rtl">
+    <span class="split text-clipped" dir="ltr"><span><div></div></span></span>
+</div>
+<script>
+requestAnimationFrame(() => requestAnimationFrame(() => {
+    document.documentElement.classList.remove("reftest-wait");
+}));
+</script>
+</body>
+</html>
