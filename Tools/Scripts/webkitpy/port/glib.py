@@ -63,6 +63,12 @@ class GLibPort(Port):
             else:
                 self.set_option_default('wrapper', ' '.join(self._jhbuild_wrapper))
 
+    def should_retry_crashes(self):
+        return True
+
+    def should_report_crashes_passing_on_retry_as_flaky(self):
+        return True
+
     def default_timeout_ms(self):
         default_timeout = super().default_timeout_ms()
         # Starting an application under Valgrind takes a lot longer than normal

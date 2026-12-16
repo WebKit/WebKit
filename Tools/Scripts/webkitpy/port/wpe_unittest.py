@@ -111,6 +111,11 @@ class WPEPortTest(port_testcase.PortTestCase):
                           '/mock-checkout/LayoutTests/platform/wpe-gpu/TestExpectations',
                           '/mock-checkout/LayoutTests/platform/wpe-skia-gpu/TestExpectations'])
 
+    def test_crashes_passing_on_retry_are_flaky(self):
+        port = self.make_port()
+        self.assertTrue(port.should_retry_crashes())
+        self.assertTrue(port.should_report_crashes_passing_on_retry_as_flaky())
+
     def test_default_timeout_ms(self):
         self.assertEqual(self.make_port(options=MockOptions(configuration='Release')).default_timeout_ms(), 30000)
         self.assertEqual(self.make_port(options=MockOptions(configuration='Debug')).default_timeout_ms(), 60000)
