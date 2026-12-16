@@ -214,7 +214,16 @@ void RenderView::setDocumentState(const RenderTreeDocumentState& documentState)
         return;
     if (m_documentState.compatibilityMode != documentState.compatibilityMode)
         m_layoutState->setCompatibilityMode(documentState.compatibilityMode);
+    bool pixelSnappingScaleFactorChanged = m_documentState.pixelSnappingScaleFactor != documentState.pixelSnappingScaleFactor;
     m_documentState = documentState;
+
+    // A compositing update can run between the scale change and this transfer, snapping layer geometry
+    // to the old grid. Page::setPageScaleFactor does that with delegated scaling.
+    if (pixelSnappingScaleFactorChanged) {
+        Ref frameView = this->frameView();
+        frameView->setNeedsCompositingGeometryUpdate();
+        frameView->setDescendantsNeedUpdateBackingAndHierarchyTraversal();
+    }
 }
 
 void RenderView::setPageSettings(const RenderTreePageSettings& pageSettings)
