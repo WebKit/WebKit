@@ -4409,9 +4409,23 @@ std::optional<AXStitchGroup> AccessibilityNodeObject::stitchGroup(IncludeGroupMe
     if (!blockFlowAncestor)
         return { };
 
-    if (CheckedPtr cache = axObjectCache())
-        return stitchGroupFromGroups(cache->stitchGroupsOwnedBy(*blockFlowAncestor), includeGroupMembers);
-    return { };
+    CheckedPtr cache = axObjectCache();
+    if (!cache)
+        return { };
+
+    // An outside marker is stitched into the first line of its list item, which may be in a descendant block (e.g. <li><p>).
+    if (CheckedPtr renderer = this->renderer(); renderer && renderer->isListMarkerBox()) {
+        if (CheckedPtr listItem = RenderListItem::listItemForMarker(*renderer); listItem && listItem->outsideMarker() == renderer.get()) {
+            if (auto& markerPosition = listItem->outsideMarkerPosition(); markerPosition) {
+                if (CheckedPtr firstLineRoot = markerPosition->firstFormattedLineRoot) {
+                    if (RefPtr lineRoot = cache->getOrCreate(*firstLineRoot))
+                        blockFlowAncestor = WTF::move(lineRoot);
+                }
+            }
+        }
+    }
+
+    return stitchGroupFromGroups(cache->stitchGroupsOwnedBy(*blockFlowAncestor), includeGroupMembers);
 }
 
 String AccessibilityNodeObject::stringValue() const

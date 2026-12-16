@@ -1595,13 +1595,21 @@ static void appendStringToResult(NSMutableString *result, NSString *string)
         if (listItemChildren.isEmpty())
             return NSMakeRange(NSNotFound, 0);
 
-        // Only expose positional information for the first non-list-marker child in a list item.
+        // Only expose positional information for the first element of the first non-list-marker child in a list item.
+        RefPtr<AXCoreObject> firstContent;
         for (const auto& child : listItemChildren) {
             if (child->role() != AccessibilityRole::ListMarker) {
-                if (child.ptr() == self.axBackingObject)
-                    break;
-                return NSMakeRange(NSNotFound, 0);
+                firstContent = child.ptr();
+                break;
             }
+        }
+        if (firstContent) {
+            while (firstContent && firstContent.get() != self.axBackingObject) {
+                auto children = firstContent->stitchedUnignoredChildren();
+                firstContent = children.isEmpty() ? nullptr : children[0].ptr();
+            }
+            if (!firstContent)
+                return NSMakeRange(NSNotFound, 0);
         }
 
         if (RefPtr listAncestor = Accessibility::findAncestor(*protect(self.axBackingObject), false, [] (const auto& object) {

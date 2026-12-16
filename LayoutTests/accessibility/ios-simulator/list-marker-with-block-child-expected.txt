@@ -1,0 +1,18 @@
+This test ensures the marker of a list item whose content is a block is read with that content, with the item's position.
+
+PASS: plainText.description === 'AXLabel: A. Alpha'
+PASS: plainText.rowIndexRange() === '{0, 2}'
+PASS: li1.childrenCount === 1
+PASS: text1.description === 'AXLabel: A. Gamma para'
+PASS: text1.rowIndexRange() === '{0, 2}'
+PASS: text2.description === 'AXLabel: B. Delta para'
+PASS: text2.rowIndexRange() === '{1, 2}'
+
+PASS successfullyParsed is true
+
+TEST COMPLETE
+Alpha
+Beta
+Gamma para
+
+Delta para
