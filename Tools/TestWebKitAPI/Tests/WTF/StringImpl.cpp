@@ -25,6 +25,7 @@
 
 #include "config.h"
 
+#include <latch>
 #include <wtf/Atomics.h>
 #include <wtf/Hasher.h>
 #include <wtf/NeverDestroyed.h>
@@ -1044,16 +1045,14 @@ TEST(WTF, StringImplConcurrentStateUpdates)
     for (unsigned iteration = 0; iteration < iterationCount; ++iteration) {
         auto string = StringImpl::create("ConcurrentStateUpdateString"_s);
         unsigned expectedHash = string->concurrentHash();
-        Atomic<unsigned> readyCount { 0 };
-        Atomic<unsigned> go { 0 };
+        std::latch start { threadCount + 1 };
         Atomic<size_t> totalCost { 0 };
         Atomic<unsigned> hashMismatch { 0 };
 
         Vector<Ref<Thread>> threads(ReserveCapacityTag { }, threadCount);
         for (unsigned i = 0; i < threadCount; ++i) {
-            threads.append(Thread::create("StringImplConcurrentStateUpdates"_s, [&string, &readyCount, &go, &totalCost, &hashMismatch, expectedHash, i] {
-                readyCount.exchangeAdd<MemoryOrder::Release>(1);
-                while (!go.load<MemoryOrder::Acquire>()) { }
+            threads.append(Thread::create("StringImplConcurrentStateUpdates"_s, [&string, &start, &totalCost, &hashMismatch, expectedHash, i] {
+                start.arrive_and_wait();
 
                 switch (i) {
                 case 0: {
@@ -1079,8 +1078,7 @@ TEST(WTF, StringImplConcurrentStateUpdates)
             }));
         }
 
-        while (readyCount.load<MemoryOrder::Acquire>() != threadCount) { }
-        go.store<MemoryOrder::Release>(1);
+        start.arrive_and_wait();
 
         for (auto& thread : threads)
             thread->waitForCompletion();
@@ -1103,15 +1101,13 @@ TEST(WTF, StringImplConcurrentSubstringBaseCostAndRef)
         // Drop direct ref to base so only sub holds the 1 ref to base.
         base = StringImpl::create("x"_s);
 
-        Atomic<unsigned> readyCount { 0 };
-        Atomic<unsigned> go { 0 };
+        std::latch start { threadCount + 1 };
         Atomic<size_t> totalCost { 0 };
 
         Vector<Ref<Thread>> threads(ReserveCapacityTag { }, threadCount);
         for (unsigned i = 0; i < threadCount; ++i) {
-            threads.append(Thread::create("StringImplConcurrentSubstring"_s, [&sub, &readyCount, &go, &totalCost, i] {
-                readyCount.exchangeAdd<MemoryOrder::Release>(1);
-                while (!go.load<MemoryOrder::Acquire>()) { }
+            threads.append(Thread::create("StringImplConcurrentSubstring"_s, [&sub, &start, &totalCost, i] {
+                start.arrive_and_wait();
 
                 if (i % 2)
                     totalCost.exchangeAdd<MemoryOrder::Relaxed>(sub->cost());
@@ -1122,8 +1118,7 @@ TEST(WTF, StringImplConcurrentSubstringBaseCostAndRef)
             }));
         }
 
-        while (readyCount.load<MemoryOrder::Acquire>() != threadCount) { }
-        go.store<MemoryOrder::Release>(1);
+        start.arrive_and_wait();
 
         for (auto& thread : threads)
             thread->waitForCompletion();
