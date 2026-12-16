@@ -44,7 +44,6 @@ RemoteFrameLayoutInfo::RemoteFrameLayoutInfo(
     bool ownerIsFullyClipped,
     TransformationMatrix childFrameOwnerToRootContentTransform,
     TransformationMatrix absoluteToChildFrameOwnerLocalTransform,
-    float frameOwnerZoomFactor,
     LayoutPoint contentBoxLocation,
     OptionSet<FrameOwnerElementAppearance> ownerElementAppearance
 )
@@ -57,7 +56,6 @@ RemoteFrameLayoutInfo::RemoteFrameLayoutInfo(
     , m_ownerIsFullyClipped(ownerIsFullyClipped)
     , m_childFrameOwnerToRootContentTransform(WTF::move(childFrameOwnerToRootContentTransform))
     , m_absoluteToChildFrameOwnerLocalTransform(WTF::move(absoluteToChildFrameOwnerLocalTransform))
-    , m_frameOwnerZoomFactor(frameOwnerZoomFactor)
     , m_contentBoxLocation(contentBoxLocation)
     , m_ownerElementAppearance(ownerElementAppearance)
 {
@@ -74,7 +72,6 @@ bool operator==(const RemoteFrameLayoutInfo& a, const RemoteFrameLayoutInfo& b)
         && a.m_ownerIsFullyClipped == b.m_ownerIsFullyClipped
         && a.m_childFrameOwnerToRootContentTransform == b.m_childFrameOwnerToRootContentTransform
         && a.m_absoluteToChildFrameOwnerLocalTransform == b.m_absoluteToChildFrameOwnerLocalTransform
-        && a.m_frameOwnerZoomFactor == b.m_frameOwnerZoomFactor
         && a.m_contentBoxLocation == b.m_contentBoxLocation
         && a.m_ownerElementAppearance == b.m_ownerElementAppearance;
 }
@@ -105,7 +102,6 @@ WTF::TextStream& operator<<(WTF::TextStream& ts, const RemoteFrameLayoutInfo& in
     ts.dumpProperty("ownerIsFullyClipped"_s, info.ownerIsFullyClipped());
     ts.dumpProperty("childFrameOwnerToRootContentTransform"_s, info.childFrameOwnerToRootContentTransform());
     ts.dumpProperty("absoluteToChildFrameOwnerLocalTransform"_s, info.absoluteToChildFrameOwnerLocalTransform());
-    ts.dumpProperty("frameOwnerZoomFactor"_s, info.frameOwnerZoomFactor());
     ts.dumpProperty("contentBoxLocation"_s, info.contentBoxLocation());
     ts.dumpProperty("ownerElementAppearance"_s, info.ownerElementAppearance());
     return ts;

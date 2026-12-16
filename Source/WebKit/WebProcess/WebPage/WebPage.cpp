@@ -1451,11 +1451,11 @@ void WebPage::frameTreeSyncDataChangedInAnotherProcess(FrameIdentifier frameID, 
     coreFrame->updateFrameTreeSyncData(data);
 
     // Frame geometry arrives through frameGeometryChangedInAnotherProcess instead.
-    // FIXME: consider moving FrameRect to FrameGeometryUpdate.
-    if (data.value.index() != std::to_underlying(FrameTreeSyncDataType::FrameRect))
+    // FIXME: consider moving FrameRectAndZoom to FrameGeometryUpdate.
+    if (data.value.index() != std::to_underlying(FrameTreeSyncDataType::FrameRectAndZoom))
         return;
 
-    frame->updateFrameRectFromRemote(coreFrame->frameTreeSyncData().frameRect);
+    frame->updateFrameRectFromRemote(coreFrame->frameTreeSyncData().frameRectAndZoom.rect);
 #if ENABLE(PDF_HUD)
     updatePDFHUDLocationsAfterRemoteFrameGeometryChange();
 #endif

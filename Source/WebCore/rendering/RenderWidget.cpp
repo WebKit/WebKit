@@ -144,6 +144,12 @@ bool RenderWidget::setWidgetGeometry(const LayoutRect& frame)
     bool clipChanged = m_clipRect != clipRect;
     bool boundsChanged = oldFrameRect != newFrameRect;
 
+    // The owner's zoom can change without changing the rect.
+    if (!boundsChanged) {
+        if (RefPtr remoteFrameView = dynamicDowncast<RemoteFrameView>(m_widget))
+            protect(remoteFrameView->frame())->updateFrameRectAndZoom();
+    }
+
     if (!boundsChanged && !clipChanged)
         return false;
 

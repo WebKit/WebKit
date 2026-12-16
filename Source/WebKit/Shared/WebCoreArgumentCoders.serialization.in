@@ -1456,9 +1456,14 @@ using WebCore::ScrollPosition = WebCore::IntPoint;
     bool ownerIsFullyClipped();
     WebCore::TransformationMatrix childFrameOwnerToRootContentTransform();
     WebCore::TransformationMatrix absoluteToChildFrameOwnerLocalTransform();
-    float frameOwnerZoomFactor();
     WebCore::LayoutPoint contentBoxLocation();
     OptionSet<WebCore::FrameOwnerElementAppearance> ownerElementAppearance();
+};
+
+header: <WebCore/FrameGeometrySyncData.h>
+[CustomHeader] struct WebCore::FrameRectAndZoom {
+    WebCore::IntRect rect;
+    float ownerZoom;
 };
 
 header: <WebCore/FrameGeometrySyncData.h>

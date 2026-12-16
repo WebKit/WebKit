@@ -61,7 +61,6 @@ public:
     bool ownerIsFullyClipped() const { return m_ownerIsFullyClipped; }
     const TransformationMatrix& childFrameOwnerToRootContentTransform() const LIFETIME_BOUND { return m_childFrameOwnerToRootContentTransform; }
     const TransformationMatrix& absoluteToChildFrameOwnerLocalTransform() const LIFETIME_BOUND { return m_absoluteToChildFrameOwnerLocalTransform; }
-    float frameOwnerZoomFactor() const { return m_frameOwnerZoomFactor; }
     LayoutPoint contentBoxLocation() const { return m_contentBoxLocation; }
     OptionSet<FrameOwnerElementAppearance> ownerElementAppearance() const { return m_ownerElementAppearance; }
 
@@ -78,7 +77,6 @@ private:
         bool ownerIsFullyClipped,
         TransformationMatrix childFrameOwnerToRootContentTransform,
         TransformationMatrix absoluteToChildFrameOwnerLocalTransform,
-        float frameOwnerZoomFactor,
         LayoutPoint contentBoxLocation,
         OptionSet<FrameOwnerElementAppearance>
     );
@@ -114,9 +112,6 @@ private:
     // The transformation matrix to project from current frame's
     // absolute coordinate to the child frame owner's local coordinate.
     TransformationMatrix m_absoluteToChildFrameOwnerLocalTransform;
-
-    // The accumulated CSS zoom applied to the frame element, without page zoom.
-    float m_frameOwnerZoomFactor;
 
     // The offset of the content box of the frame's owner element
     // from its border box.

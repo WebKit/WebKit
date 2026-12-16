@@ -90,9 +90,9 @@ void WebRemoteFrameClient::destroyProvisionalFrame()
     m_frame->destroyProvisionalFrame();
 }
 
-void WebRemoteFrameClient::frameRectDidChange(IntRect rect)
+void WebRemoteFrameClient::frameRectAndZoomDidChange(const FrameRectAndZoom& frameRectAndZoom)
 {
-    broadcastFrameRectToOtherProcesses(rect);
+    broadcastFrameRectAndZoomToOtherProcesses(frameRectAndZoom);
 }
 
 void WebRemoteFrameClient::paintContents(GraphicsContext& context, const IntRect& rect)

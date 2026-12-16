@@ -52,6 +52,15 @@ bool operator==(const FrameGeometrySyncData& a, const FrameGeometrySyncData& b)
     return true;
 }
 
+WTF::TextStream& operator<<(WTF::TextStream& ts, const FrameRectAndZoom& data)
+{
+    WTF::TextStream::GroupScope scope(ts);
+    ts << "FrameRectAndZoom"_s;
+    ts.dumpProperty("rect"_s, data.rect);
+    ts.dumpProperty("ownerZoom"_s, data.ownerZoom);
+    return ts;
+}
+
 WTF::TextStream& operator<<(WTF::TextStream& ts, const FrameGeometrySyncData& data)
 {
     WTF::TextStream::GroupScope scope(ts);

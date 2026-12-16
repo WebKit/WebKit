@@ -374,18 +374,11 @@ void Frame::stopForBackForwardCache()
     }
 }
 
-static void updateLocalChildrenFrameOwnerZoom(Frame& frame)
-{
-    for (RefPtr child = frame.tree().firstChild(); child; child = child->tree().nextSibling()) {
-        if (RefPtr localChild = dynamicDowncast<LocalFrame>(child))
-            localChild->frameOwnerZoomDidChange();
-    }
-}
-
 void Frame::updateFrameTreeSyncData(Ref<FrameTreeSyncData>&& data)
 {
     m_frameTreeSyncData = WTF::move(data);
-    updateLocalChildrenFrameOwnerZoom(*this);
+    if (RefPtr localFrame = dynamicDowncast<LocalFrame>(*this))
+        localFrame->frameOwnerZoomDidChange();
     if (RefPtr remoteFrame = dynamicDowncast<RemoteFrame>(*this))
         remoteFrame->updateViewScrollPositionFromFrameTreeSyncData();
 }
@@ -395,6 +388,8 @@ void Frame::updateFrameTreeSyncData(const FrameTreeSyncSerializationData& data)
     auto dataType = static_cast<FrameTreeSyncDataType>(data.value.index());
     if (dataType != FrameTreeSyncDataType::FrameGeometry) {
         protect(frameTreeSyncData())->update(data);
+        if (RefPtr localFrame = dynamicDowncast<LocalFrame>(*this); localFrame && dataType == FrameTreeSyncDataType::FrameRectAndZoom)
+            localFrame->frameOwnerZoomDidChange();
         if (RefPtr remoteFrame = dynamicDowncast<RemoteFrame>(*this); remoteFrame && dataType == FrameTreeSyncDataType::FrameViewportInfo)
             remoteFrame->updateViewScrollPositionFromFrameTreeSyncData();
         return;
@@ -425,7 +420,6 @@ void Frame::updateFrameTreeSyncData(const FrameTreeSyncSerializationData& data)
     protect(frameTreeSyncData())->update(data);
 
     invalidateChildFrameForDarkAppearanceChange(oldChildrenFrameLayoutMap, m_frameTreeSyncData->frameGeometry.childrenFrameLayoutInfo);
-    updateLocalChildrenFrameOwnerZoom(*this);
 }
 
 bool Frame::frameCanCreatePaymentSession() const

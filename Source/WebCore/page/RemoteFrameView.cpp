@@ -63,7 +63,7 @@ void RemoteFrameView::setFrameRect(const IntRect& newRect)
     IntRect oldRect = frameRect();
     setFrameRectWithoutSync(newRect);
     if (newRect != oldRect) {
-        m_frame->client().frameRectDidChange(newRect);
+        protect(m_frame)->updateFrameRectAndZoom();
 
         // Push this remote frame's origin within its immediate parent to its process. The UI process
         // accumulates these across ancestors into a cumulative main-frame offset (see

@@ -352,8 +352,9 @@ public:
     void disownOpener() { m_opener = nullptr; }
     WebFrameProxy* disownedOpener() const { return m_disownedOpener; }
 
-    std::optional<WebCore::IntRect> remoteFrameRect() const { return m_remoteFrameRect; }
-    void setRemoteFrameRect(WebCore::IntRect rect) { m_remoteFrameRect = rect; }
+    std::optional<WebCore::IntRect> remoteFrameRect() const { return m_remoteFrameRectAndZoom ? std::optional { m_remoteFrameRectAndZoom->rect } : std::nullopt; }
+    float frameOwnerZoom() const { return m_remoteFrameRectAndZoom ? m_remoteFrameRectAndZoom->ownerZoom : 1; }
+    void setRemoteFrameRectAndZoom(const WebCore::FrameRectAndZoom& frameRectAndZoom) { m_remoteFrameRectAndZoom = frameRectAndZoom; }
     void setSubresourceCachePolicy(WebCore::CachePolicy policy) { m_subresourceCachePolicy = policy; }
 
     const WebCore::FrameGeometrySyncData& frameGeometry() const LIFETIME_BOUND { return m_frameGeometry; }
@@ -448,7 +449,7 @@ private:
     const WebCore::LayerHostingContextIdentifier m_layerHostingContextIdentifier;
     bool m_isPendingInitialHistoryItem { false };
     bool m_isShowingInitialAboutBlank { true };
-    std::optional<WebCore::IntRect> m_remoteFrameRect;
+    std::optional<WebCore::FrameRectAndZoom> m_remoteFrameRectAndZoom;
     WebCore::FrameGeometrySyncData m_frameGeometry;
     WebCore::FrameViewportInfo m_frameViewportInfo;
     WebCore::CachePolicy m_subresourceCachePolicy { WebCore::CachePolicy::Verify };

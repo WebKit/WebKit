@@ -12076,7 +12076,7 @@ void WebPageProxy::applyDeferredTopDocumentSyncDataFromCommittedProcess(Ref<WebC
 NODELETE static bool frameTreePropertyCanBeBroadcastByWebProcess(WebCore::FrameTreeSyncDataType property)
 {
     switch (property) {
-    case WebCore::FrameTreeSyncDataType::FrameRect:
+    case WebCore::FrameTreeSyncDataType::FrameRectAndZoom:
     case WebCore::FrameTreeSyncDataType::FrameSubresourceCachePolicy:
         return true;
     case WebCore::FrameTreeSyncDataType::FrameCanCreatePaymentSession:
@@ -12096,7 +12096,7 @@ NODELETE static bool frameTreePropertyCanBeBroadcastByWebProcess(WebCore::FrameT
 NODELETE static bool frameTreePropertyIsRestrictedToFrameOwningProcess(WebCore::FrameTreeSyncDataType property)
 {
     switch (property) {
-    case WebCore::FrameTreeSyncDataType::FrameRect:
+    case WebCore::FrameTreeSyncDataType::FrameRectAndZoom:
         return false;
 
     default:
@@ -12126,8 +12126,8 @@ void WebPageProxy::broadcastFrameTreeSyncData(IPC::Connection& connection, Frame
         }
     }
 
-    if (dataType == WebCore::FrameTreeSyncDataType::FrameRect)
-        webFrameProxy->setRemoteFrameRect(std::get<IntRect>(data.value));
+    if (dataType == WebCore::FrameTreeSyncDataType::FrameRectAndZoom)
+        webFrameProxy->setRemoteFrameRectAndZoom(std::get<WebCore::FrameRectAndZoom>(data.value));
     else if (dataType == WebCore::FrameTreeSyncDataType::FrameSubresourceCachePolicy)
         webFrameProxy->setSubresourceCachePolicy(std::get<WebCore::CachePolicy>(data.value));
 
@@ -12592,7 +12592,9 @@ void WebPageProxy::didFailLoadForFrame(IPC::Connection& connection, FrameIdentif
         if (parentFrame && parentFrame->process().coreProcessIdentifier() != process->coreProcessIdentifier())
             frame->notifyParentOfLoadCompletion(process);
 
-        frame->broadcastFrameTreeSyncData(FrameTreeSyncData::create());
+        Ref frameTreeSyncData = FrameTreeSyncData::create();
+        frameTreeSyncData->frameRectAndZoom.ownerZoom = frame->frameOwnerZoom();
+        frame->broadcastFrameTreeSyncData(WTF::move(frameTreeSyncData));
     }
 }
 

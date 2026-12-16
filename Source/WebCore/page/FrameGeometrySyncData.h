@@ -26,6 +26,7 @@
 #pragma once
 
 #include <WebCore/FrameIdentifier.h>
+#include <WebCore/IntRect.h>
 #include <WebCore/IntSize.h>
 #include <WebCore/LayoutRect.h>
 #include <WebCore/RemoteFrameLayoutInfo.h>
@@ -38,6 +39,19 @@ class TextStream;
 }
 
 namespace WebCore {
+
+// A frame's rect and the CSS zoom of its <iframe> element, without page zoom. The rect is the
+// iframe's content box, which is the frame's viewport, so it includes both zooms: at page zoom 1,
+// a 200px wide iframe with zoom: 2 has a 400px wide rect. The rect and the zoom are synced together
+// so that the frame's process never lays out with a new rect and an old zoom, or the reverse.
+struct FrameRectAndZoom {
+    IntRect rect;
+    float ownerZoom { 1 };
+
+    friend bool operator==(const FrameRectAndZoom&, const FrameRectAndZoom&) = default;
+};
+
+WEBCORE_EXPORT WTF::TextStream& operator<<(WTF::TextStream&, const FrameRectAndZoom&);
 
 // Geometry for a frame that is sent from a parent frame process to remote child frame processes
 // when Site Isolation is enabled. The data in this struct generally doesn't change while scrolling,
