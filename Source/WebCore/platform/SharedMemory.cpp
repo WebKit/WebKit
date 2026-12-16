@@ -137,7 +137,7 @@ RefPtr<SharedMemory> SharedMemory::map(Handle&& handle, Protection, CopyOnWrite)
 {
     if (!handle.m_handle)
         return nullptr;
-    return WTFMove(handle.m_handle);
+    return WTF::move(handle.m_handle);
 }
 
 SharedMemory::~SharedMemory()
