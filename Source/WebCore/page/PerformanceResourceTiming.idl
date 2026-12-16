@@ -59,8 +59,8 @@ typedef double DOMHighResTimeStamp;
 
     readonly attribute DOMHighResTimeStamp workerRouterEvaluationStart;
     readonly attribute DOMHighResTimeStamp workerCacheLookupStart;
-    readonly attribute DOMString workerMatchedRouterSource;
-    readonly attribute DOMString workerFinalRouterSource;
+    [ImplementedAs=workerMatchedRouterSource] readonly attribute DOMString workerMatchedSourceType;
+    [ImplementedAs=workerFinalRouterSource] readonly attribute DOMString workerFinalSourceType;
 
     // https://w3c.github.io/resource-timing/#dfn-delivery-type
     readonly attribute DOMString deliveryType;
