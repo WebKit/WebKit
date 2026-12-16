@@ -1267,7 +1267,13 @@ bool RenderBox::applyCachedClipAndScrollPosition(RepaintRects& rects, const Rend
     // height() is inaccurate if we're in the middle of a layout of this RenderBox, so use the
     // layer's size instead. Even if the layer's size is wrong, the layer itself will repaint
     // anyway if its size does change.
-    LayoutRect clipRect(LayoutPoint(), cachedSizeForOverflowClip());
+    auto clipSize = cachedSizeForOverflowClip();
+    // The layer's size is snapped to integer pixels, so it can be smaller than the border box by up to half a pixel.
+    // Once layout is done the border box is accurate, and clipping to the snapped size would cut off content
+    // that is flush with the box's edge.
+    if (!needsLayout())
+        clipSize = clipSize.expandedTo(borderBoxSize());
+    LayoutRect clipRect(LayoutPoint(), clipSize);
     if (effectiveOverflowX() == Overflow::Visible)
         clipRect.expandToInfiniteX();
     if (effectiveOverflowY() == Overflow::Visible)

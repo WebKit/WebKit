@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<script src="../resources/testharness.js"></script>
+<script src="../resources/testharnessreport.js"></script>
+<style>
+body { margin: 0; }
+.container {
+    position: absolute;
+    left: 0;
+    width: 100px;
+    overflow: hidden;
+}
+
+.target {
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    height: 40px;
+    background-color: green;
+}
+</style>
+
+<div id="a" class="container" style="top: 0; height: 100.3px"><div class="target"></div></div>
+<div id="b" class="container" style="top: 150px; height: 100.4px"><div class="target"></div></div>
+<div id="c" class="container" style="top: 300px; height: 100.7px"><div class="target"></div></div>
+
+<script>
+function observeTarget(containerId)
+{
+    return new Promise((resolve) => {
+        let target = document.getElementById(containerId).querySelector(".target");
+        new IntersectionObserver((entries) => resolve(entries[0])).observe(target);
+    });
+}
+
+for (let id of ["a", "b", "c"]) {
+    promise_test(async () => {
+        let entry = await observeTarget(id);
+        assert_true(entry.isIntersecting, "isIntersecting");
+        assert_equals(entry.intersectionRect.bottom, entry.boundingClientRect.bottom, "intersectionRect.bottom");
+        assert_equals(entry.intersectionRatio, 1, "intersectionRatio");
+    }, `Fully visible target flush with the bottom of an overflow:hidden container with a fractional height (${id}) has an intersectionRatio of 1`);
+}
+</script>
