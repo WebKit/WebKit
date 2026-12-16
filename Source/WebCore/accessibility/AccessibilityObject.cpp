@@ -2847,7 +2847,8 @@ AXCoreObject::AccessibilityChildrenVector AccessibilityObject::disclosedRows()
 {
     AccessibilityChildrenVector result;
 
-    for (const auto& obj : unignoredChildren()) {
+    auto childrenCopy = unignoredChildren();
+    for (const auto& obj : childrenCopy) {
         // Add tree items as the rows.
         if (obj->role() == AccessibilityRole::TreeItem)
             result.append(obj);

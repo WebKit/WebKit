@@ -1,0 +1,9 @@
+This tests that building a live region's snapshot does not keep using the region's children after they have been freed. A descendant of the region's aria-owned subtree is made to aria-own the region itself, so rebuilding that descendant while the snapshot walk iterates the region's children clears them mid-walk.
+
+
+PASS buildCount > 0 is true
+PASS if no crash.
+PASS successfullyParsed is true
+
+TEST COMPLETE
+
