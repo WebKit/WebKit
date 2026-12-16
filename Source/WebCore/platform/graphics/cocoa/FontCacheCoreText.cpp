@@ -51,7 +51,6 @@
 #include <wtf/NeverDestroyed.h>
 #include <wtf/RobinHoodHashMap.h>
 #include <wtf/URLHash.h>
-#include <wtf/cf/NotificationCenterCF.h>
 #include <wtf/cf/TypeCastsCF.h>
 #include <wtf/cocoa/RuntimeApplicationChecksCocoa.h>
 #include <wtf/unicode/CharacterNames.h>
@@ -169,33 +168,8 @@ RefPtr<Font> FontCache::similarFont(const FontDescription& description, const St
     return nullptr;
 }
 
-static void fontCacheRegisteredFontsChangedNotificationCallback(CFNotificationCenterRef, void* observer, CFStringRef, const void *, CFDictionaryRef)
-{
-    ASSERT_UNUSED(observer, isMainThread() && observer == &FontCache::forCurrentThread());
-
-    ensureOnMainThread([] {
-        FontCache::invalidateAllFontCaches();
-    });
-}
-
 void FontCache::platformInit()
 {
-    CFNotificationCenterAddObserver(CFNotificationCenterGetLocalCenterSingleton(), this, &fontCacheRegisteredFontsChangedNotificationCallback, kCTFontManagerRegisteredFontsChangedNotification, nullptr, CFNotificationSuspensionBehaviorDeliverImmediately);
-
-#if PLATFORM(IOS_FAMILY)
-    CFNotificationCenterAddObserver(CFNotificationCenterGetLocalCenterSingleton(), this, &fontCacheRegisteredFontsChangedNotificationCallback, protect(getUIContentSizeCategoryDidChangeNotificationName()).get(), nullptr, CFNotificationSuspensionBehaviorDeliverImmediately);
-#endif
-
-    CFNotificationCenterAddObserver(CFNotificationCenterGetLocalCenterSingleton(), this, &fontCacheRegisteredFontsChangedNotificationCallback, PAL::kAXSEnhanceTextLegibilityChangedNotification, nullptr, CFNotificationSuspensionBehaviorDeliverImmediately);
-
-#if PLATFORM(MAC)
-    CFNotificationCenterRef center = CFNotificationCenterGetLocalCenterSingleton();
-    const CFStringRef notificationName = kCFLocaleCurrentLocaleDidChangeNotification;
-#else
-    CFNotificationCenterRef center = CFNotificationCenterGetDarwinNotifyCenterSingleton();
-    const CFStringRef notificationName = CFSTR("com.apple.language.changed");
-#endif
-    CFNotificationCenterAddObserver(center, this, &fontCacheRegisteredFontsChangedNotificationCallback, notificationName, nullptr, CFNotificationSuspensionBehaviorDeliverImmediately);
 }
 
 Vector<String> FontCache::systemFontFamilies()

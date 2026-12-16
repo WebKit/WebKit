@@ -29,9 +29,11 @@
 
 #pragma once
 
+#include <WebCore/FontCache.h>
 #include <WebCore/FontCascadeFonts.h>
 #include <WebCore/FontDescriptionKey.h>
 #include <array>
+#include <wtf/CheckedRef.h>
 #include <wtf/HashMap.h>
 #include <wtf/PointerComparison.h>
 #include <wtf/TZoneMalloc.h>
@@ -72,16 +74,21 @@ struct FontCascadeCacheKeyHashTraits : HashTraits<FontCascadeCacheKey> {
     static bool isDeletedValue(const FontCascadeCacheKey& key) { return key.fontDescriptionKey.isHashTableDeletedValue(); }
 };
 
-class FontCascadeCache {
+class FontCascadeCache final : public FontCacheObserver, public CanMakeCheckedPtr<FontCascadeCache> {
     WTF_MAKE_TZONE_ALLOCATED(FontCascadeCache);
     WTF_MAKE_NONCOPYABLE(FontCascadeCache);
-#if USE(SKIA)
-    friend class FontCache;
-#endif
+    WTF_OVERRIDE_DELETE_FOR_CHECKED_PTR(FontCascadeCache);
 public:
-    FontCascadeCache() = default;
+    OVERRIDE_ABSTRACT_CAN_MAKE_CHECKEDPTR(CanMakeCheckedPtr);
+
+    FontCascadeCache();
+    ~FontCascadeCache();
 
     static FontCascadeCache& forCurrentThread();
+    static FontCascadeCache* forCurrentThreadIfNotDestroyed();
+
+    void addFontSelector(FontSelector&);
+    void removeFontSelector(FontSelector&);
 
     void invalidate();
     void clearMeasurementCaches();
@@ -91,7 +98,15 @@ public:
     Ref<FontCascadeFonts> retrieveOrAddCachedFonts(const FontCascadeDescription&, FontSelector*);
 
 private:
+    void willInvalidateFontCache() final;
+    void fontCacheInvalidated() final;
+    void willPurgeInactiveFontData() final;
+    void releaseNoncriticalMemory() final;
+    void releaseCriticalMemory() final;
+
     HashMap<FontCascadeCacheKey, std::unique_ptr<FontCascadeCacheEntry>, DefaultHash<FontCascadeCacheKey>, FontCascadeCacheKeyHashTraits> m_entries;
+    WeakHashSet<FontSelector> m_fontSelectors;
+    const CheckedRef<FontCache> m_fontCache;
 };
 
 } // namespace WebCore

@@ -85,6 +85,7 @@ public:
 
     NODELETE static ThreadSafeWeakHashSet<WorkerOrWorkletThread>& workerOrWorkletThreads();
     static void releaseFastMallocFreeMemoryInAllThreads();
+    static void dispatchToAllThreads(void (*)());
 
     void addChildThread(WorkerOrWorkletThread&);
     void removeChildThread(WorkerOrWorkletThread&);
@@ -125,5 +126,7 @@ private:
     bool m_isSuspended { false };
     bool m_pausedForDebugger { false };
 };
+
+void onMainThenDispatchToAllWorkerOrWorkletThreads(void (*)());
 
 } // namespace WebCore

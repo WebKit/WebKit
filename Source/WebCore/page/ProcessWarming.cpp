@@ -43,6 +43,7 @@
 #include "XMLNSNames.h"
 #include "XMLNames.h"
 #include <wtf/Language.h>
+#include <wtf/TZoneMallocInlines.h>
 
 namespace WebCore {
 

@@ -3725,8 +3725,8 @@ void WebPage::contentSizeCategoryDidChange(const String& contentSizeCategory)
 {
     if (contentSizeCategory == String { WebCore::contentSizeCategory() })
         return;
-    setContentSizeCategory(contentSizeCategory);
-    FontCache::invalidateAllFontCaches();
+    if (setContentSizeCategory(contentSizeCategory))
+        Page::invalidateAllFontCaches();
 }
 
 String WebPage::platformUserAgent(const URL&) const

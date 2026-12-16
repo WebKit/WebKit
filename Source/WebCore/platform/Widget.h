@@ -63,7 +63,6 @@ namespace WebCore {
 
 class Cursor;
 class Event;
-class FontCascade;
 class FrameView;
 class GraphicsContext;
 class PlatformMouseEvent;

@@ -30,6 +30,7 @@
 #import "Page.h"
 
 #import "DocumentLoader.h"
+#import "FontCacheCoreText.h"
 #import "FrameLoader.h"
 #import "FrameTree.h"
 #import "LocalFrame.h"
@@ -39,6 +40,9 @@
 #import "SVGDocument.h"
 #import "SVGElementTypeHelpers.h"
 #import <pal/Logging.h>
+#import <pal/cocoa/SPIConstants.h>
+#import <wtf/MainThread.h>
+#import <wtf/cf/NotificationCenterCF.h>
 
 #if PLATFORM(IOS_FAMILY)
 #import "WebCoreThreadInternal.h"
@@ -55,6 +59,28 @@ static void printScrollingStateTree()
 }
 #endif // ENABLE(TREE_DEBUGGING)
 
+static void fontEnvironmentChangedNotificationCallback(CFNotificationCenterRef, void*, CFStringRef, const void*, CFDictionaryRef)
+{
+    ensureOnMainThread([] {
+        Page::invalidateAllFontCaches();
+    });
+}
+
+static void registerForFontEnvironmentChangedNotifications()
+{
+    auto localCenter = CFNotificationCenterGetLocalCenterSingleton();
+    CFNotificationCenterAddObserver(localCenter, nullptr, &fontEnvironmentChangedNotificationCallback, kCTFontManagerRegisteredFontsChangedNotification, nullptr, CFNotificationSuspensionBehaviorDeliverImmediately);
+#if PLATFORM(IOS_FAMILY)
+    CFNotificationCenterAddObserver(localCenter, nullptr, &fontEnvironmentChangedNotificationCallback, protect(getUIContentSizeCategoryDidChangeNotificationName()).get(), nullptr, CFNotificationSuspensionBehaviorDeliverImmediately);
+#endif
+    CFNotificationCenterAddObserver(localCenter, nullptr, &fontEnvironmentChangedNotificationCallback, PAL::kAXSEnhanceTextLegibilityChangedNotification, nullptr, CFNotificationSuspensionBehaviorDeliverImmediately);
+#if PLATFORM(MAC)
+    CFNotificationCenterAddObserver(localCenter, nullptr, &fontEnvironmentChangedNotificationCallback, kCFLocaleCurrentLocaleDidChangeNotification, nullptr, CFNotificationSuspensionBehaviorDeliverImmediately);
+#else
+    CFNotificationCenterAddObserver(CFNotificationCenterGetDarwinNotifyCenterSingleton(), nullptr, &fontEnvironmentChangedNotificationCallback, CFSTR("com.apple.language.changed"), nullptr, CFNotificationSuspensionBehaviorDeliverImmediately);
+#endif
+}
+
 void Page::platformInitialize()
 {
 #if PLATFORM(IOS_FAMILY)
@@ -65,6 +91,8 @@ void Page::platformInitialize()
 
     static std::once_flag onceFlag;
     std::call_once(onceFlag, [] {
+        registerForFontEnvironmentChangedNotifications();
+
 #if ENABLE(TREE_DEBUGGING)
         PAL::registerNotifyCallback("com.apple.WebKit.dumpAccessibilityTreeToStderr"_s, printAccessibilityTreeForLiveDocuments);
         PAL::registerNotifyCallback("com.apple.WebKit.dumpAccessibilityTreeToStderrAfterDelay"_s, printAccessibilityTreeForLiveDocumentsAfterDelay);

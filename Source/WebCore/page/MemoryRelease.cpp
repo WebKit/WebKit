@@ -64,6 +64,7 @@
 #include "TextBreakingPositionCache.h"
 #include "TextPainter.h"
 #include "WorkerGlobalScope.h"
+#include "WorkerOrWorkletThread.h"
 #include "WorkerThread.h"
 #include <JavaScriptCore/VM.h>
 #include <wtf/Borrow.h>
@@ -86,7 +87,10 @@ static void releaseNoncriticalMemory(MaintainMemoryCache maintainMemoryCache)
 {
     RenderTheme::singleton().purgeCaches();
 
-    FontCache::releaseNoncriticalMemoryInAllFontCaches();
+    onMainThenDispatchToAllWorkerOrWorkletThreads([] {
+        if (CheckedPtr fontCache = FontCache::forCurrentThreadIfExists())
+            fontCache->releaseNoncriticalMemory();
+    });
 
     GlyphDisplayListCache::singleton().clear();
     SelectorQueryCache::singleton().clear();
@@ -135,7 +139,10 @@ static void releaseCriticalMemory(Synchronous synchronous, MaintainBackForwardCa
     }
 
     CSSValuePool::singleton().drain();
-    FontCache::releaseCriticalMemoryInAllFontCaches();
+    onMainThenDispatchToAllWorkerOrWorkletThreads([] {
+        if (CheckedPtr fontCache = FontCache::forCurrentThreadIfExists())
+            fontCache->releaseCriticalMemory();
+    });
 #if ENABLE(WEB_AUDIO)
     HRTFElevation::clearCache();
 #endif

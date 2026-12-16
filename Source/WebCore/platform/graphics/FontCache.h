@@ -29,18 +29,17 @@
 
 #pragma once
 
-#include <WebCore/FontCascadeCache.h>
 #include <WebCore/FontCreationContext.h>
 #include <WebCore/FontDescription.h>
 #include <WebCore/FontDescriptionKey.h>
 #include <WebCore/FontPlatformData.h>
-#include <WebCore/FontSelector.h>
 #include <WebCore/FontTaggedSettings.h>
 #include <WebCore/SystemFallbackFontCache.h>
 #include <WebCore/SystemFontDatabase.h>
 #include <WebCore/Timer.h>
 #include <array>
 #include <limits.h>
+#include <wtf/AbstractCanMakeCheckedPtr.h>
 #include <wtf/CheckedPtr.h>
 #include <wtf/CrossThreadCopier.h>
 #include <wtf/Forward.h>
@@ -54,6 +53,7 @@
 #include <wtf/TZoneMalloc.h>
 #include <wtf/UniqueRef.h>
 #include <wtf/Vector.h>
+#include <wtf/WeakHashSet.h>
 #include <wtf/WorkQueue.h>
 #include <wtf/text/AtomStringHash.h>
 #include <wtf/text/WTFString.h>
@@ -94,7 +94,6 @@ struct IDWriteFontCollection;
 namespace WebCore {
 
 class Font;
-class FontCascade;
 class OpenTypeVerticalData;
 
 enum class IsForPlatformFont : bool;
@@ -148,6 +147,17 @@ struct SkiaTypefaceCacheKeyHashTraits : SimpleClassHashTraits<SkiaTypefaceCacheK
 };
 #endif
 
+class FontCacheObserver : public CanMakeWeakPtr<FontCacheObserver>, public AbstractCanMakeCheckedPtr {
+public:
+    virtual ~FontCacheObserver() = default;
+
+    virtual void willInvalidateFontCache() { }
+    virtual void fontCacheInvalidated() { }
+    virtual void willPurgeInactiveFontData() { }
+    virtual void releaseNoncriticalMemory() { }
+    virtual void releaseCriticalMemory() { }
+};
+
 class FontCache : public CanMakeCheckedPtr<FontCache> {
     WTF_MAKE_TZONE_ALLOCATED(FontCache);
     WTF_MAKE_NONCOPYABLE(FontCache);
@@ -188,30 +198,18 @@ public:
     WEBCORE_EXPORT Ref<Font> fontForPlatformData(const FontPlatformData&);
     RefPtr<Font> similarFont(const FontDescription&, const String& family);
 
-    void addClient(FontSelector&);
-    void removeClient(FontSelector&);
+    void addObserver(FontCacheObserver&);
+    void removeObserver(FontCacheObserver&);
 
     unsigned short generation() const { return m_generation; }
-    static void registerFontCacheInvalidationCallback(Function<void()>&&);
-
-    // The invalidation callback runs a style recalc on the page.
-    // If we're invalidating because of memory pressure, we shouldn't run a style recalc.
-    // A style recalc would just allocate a bunch of the memory that we're trying to release.
-    // On the other hand, if we're invalidating because the set of installed fonts changed,
-    // or if some accessibility text settings were altered, we should run a style recalc
-    // so the user can immediately see the effect of the new environment.
-    enum class ShouldRunInvalidationCallback : bool { No, Yes };
-    WEBCORE_EXPORT static void invalidateAllFontCaches(ShouldRunInvalidationCallback = ShouldRunInvalidationCallback::Yes);
 
     NODELETE WEBCORE_EXPORT size_t fontCount();
     WEBCORE_EXPORT size_t inactiveFontCount();
     WEBCORE_EXPORT void purgeInactiveFontData(unsigned count = UINT_MAX);
     void platformPurgeInactiveFontData();
 
-    static void releaseNoncriticalMemoryInAllFontCaches();
-    static void releaseCriticalMemoryInAllFontCaches();
-
-    void updateFontCascade(const FontCascade&);
+    void releaseNoncriticalMemory();
+    void releaseCriticalMemory();
 
 #if PLATFORM(WIN)
     RefPtr<Font> fontFromDescriptionAndLogFont(const FontDescription&, const LOGFONT&, String& outFontFamilyName);
@@ -229,7 +227,6 @@ public:
     void prewarm(PrewarmInformation&&);
     static void prewarmGlobally();
 
-    FontCascadeCache& fontCascadeCache() LIFETIME_BOUND { return m_fontCascadeCache; }
     SystemFallbackFontCache& systemFallbackFontCache() LIFETIME_BOUND { return m_systemFallbackFontCache; }
 #if PLATFORM(COCOA)
     FontFamilySpecificationCoreTextCache& fontFamilySpecificationCoreTextCache() LIFETIME_BOUND { return m_fontFamilySpecificationCoreTextCache; }
@@ -255,7 +252,6 @@ public:
     void invalidate();
 
 private:
-    void releaseNoncriticalMemory();
     void platformReleaseNoncriticalMemory();
     void platformInvalidate();
     WEBCORE_EXPORT void purgeInactiveFontDataIfNeeded();
@@ -278,10 +274,9 @@ private:
 
     Timer m_purgeTimer;
 
-    WeakHashSet<FontSelector> m_clients;
+    WeakHashSet<FontCacheObserver> m_observers;
     struct FontDataCaches;
     const UniqueRef<FontDataCaches> m_fontDataCaches;
-    FontCascadeCache m_fontCascadeCache;
     SystemFallbackFontCache m_systemFallbackFontCache;
     MemoryCompactLookupOnlyRobinHoodHashSet<AtomString> m_familiesUsingBackslashAsYenSign;
 
@@ -308,8 +303,6 @@ private:
 
     FontFamilySpecificationCoreTextCache m_fontFamilySpecificationCoreTextCache;
     SystemFontDatabaseCoreText m_systemFontDatabaseCoreText;
-
-    friend class ComplexTextController;
 #else
     SystemFontDatabase m_systemFontDatabase;
 #endif

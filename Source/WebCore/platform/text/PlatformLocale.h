@@ -36,7 +36,6 @@ namespace WebCore {
 class DateComponents;
 
 #if PLATFORM(IOS_FAMILY)
-class FontCascade;
 #endif
 
 class Locale : public CanMakeCheckedPtr<Locale> {

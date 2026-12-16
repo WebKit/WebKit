@@ -30,16 +30,13 @@
 #include "config.h"
 #include "FontCache.h"
 
-#include "FontCascade.h"
-#include "FontCascadeInlines.h"
+#include "Font.h"
 #include "FontCreationContext.h"
 #include "FontPlatformData.h"
-#include "FontSelector.h"
 #include "Logging.h"
 #include "SystemFontDatabase.h"
 #include "ThreadGlobalData.h"
 #include "WebKitFontFamilyNames.h"
-#include "WorkerOrWorkletThread.h"
 #include <wtf/Function.h>
 #include <wtf/HashMap.h>
 #include <wtf/MemoryPressureHandler.h>
@@ -288,9 +285,8 @@ void FontCache::purgeInactiveFontData(unsigned purgeCount)
 {
     LOG(Fonts, "FontCache::purgeInactiveFontData(%u)", purgeCount);
 
-    m_fontCascadeCache.pruneUnreferencedEntries();
-    m_fontCascadeCache.pruneSystemFallbackFonts();
-    m_fontCascadeCache.clearShapedTextCaches();
+    for (CheckedRef observer : m_observers)
+        observer->willPurgeInactiveFontData();
 
 #if PLATFORM(IOS_FAMILY)
     Locker locker { m_fontLock };
@@ -342,11 +338,6 @@ RefPtr<OpenTypeVerticalData> FontCache::verticalData(const FontPlatformData& pla
 }
 #endif
 
-void FontCache::updateFontCascade(const FontCascade& fontCascade)
-{
-    fontCascade.updateFonts(m_fontCascadeCache.retrieveOrAddCachedFonts(fontCascade.fontDescription(), protect(fontCascade.fontSelector())));
-}
-
 size_t FontCache::fontCount()
 {
     return m_fontDataCaches->data.size();
@@ -365,16 +356,14 @@ size_t FontCache::inactiveFontCount()
     return count;
 }
 
-void FontCache::addClient(FontSelector& client)
+void FontCache::addObserver(FontCacheObserver& observer)
 {
-    ASSERT(!m_clients.contains(client));
-    m_clients.add(client);
+    m_observers.add(observer);
 }
 
-void FontCache::removeClient(FontSelector& client)
+void FontCache::removeObserver(FontCacheObserver& observer)
 {
-    ASSERT(m_clients.contains(client));
-    m_clients.remove(client);
+    m_observers.remove(observer);
 }
 
 void FontCache::invalidate()
@@ -383,7 +372,8 @@ void FontCache::invalidate()
 #if ENABLE(OPENTYPE_VERTICAL)
     m_fontDataCaches->verticalData.clear();
 #endif
-    m_fontCascadeCache.invalidate();
+    for (CheckedRef observer : m_observers)
+        observer->willInvalidateFontCache();
 
     SystemFontDatabase::singleton().invalidate();
 
@@ -391,67 +381,24 @@ void FontCache::invalidate()
 
     ++m_generation;
 
-    for (auto& client : copyToVectorOf<Ref<FontSelector>>(m_clients))
-        client->fontCacheInvalidated();
+    for (CheckedRef observer : m_observers)
+        observer->fontCacheInvalidated();
 
     purgeInactiveFontData();
-}
-
-NODELETE static Function<void()>& fontCacheInvalidationCallback()
-{
-    static NeverDestroyed<Function<void()>> callback;
-    return callback.get();
-}
-
-void FontCache::registerFontCacheInvalidationCallback(Function<void()>&& callback)
-{
-    fontCacheInvalidationCallback() = WTF::move(callback);
-}
-
-template<typename F>
-static void dispatchToAllFontCaches(F function)
-{
-    ASSERT(isMainThread());
-
-    function(protect(FontCache::forCurrentThread()).get());
-
-    for (Ref thread : WorkerOrWorkletThread::workerOrWorkletThreads()) {
-        thread->runLoop().postTask([function](ScriptExecutionContext&) {
-            if (CheckedPtr fontCache = FontCache::forCurrentThreadIfExists())
-                function(*fontCache);
-        });
-    }
-}
-
-void FontCache::invalidateAllFontCaches(ShouldRunInvalidationCallback shouldRunInvalidationCallback)
-{
-    dispatchToAllFontCaches([](FontCache& fontCache) {
-        fontCache.invalidate();
-    });
-
-    if (shouldRunInvalidationCallback == ShouldRunInvalidationCallback::Yes && fontCacheInvalidationCallback())
-        fontCacheInvalidationCallback()();
 }
 
 void FontCache::releaseNoncriticalMemory()
 {
     purgeInactiveFontData();
-    m_fontCascadeCache.clearMeasurementCaches();
+    for (CheckedRef observer : m_observers)
+        observer->releaseNoncriticalMemory();
     platformReleaseNoncriticalMemory();
 }
 
-void FontCache::releaseNoncriticalMemoryInAllFontCaches()
+void FontCache::releaseCriticalMemory()
 {
-    dispatchToAllFontCaches([](FontCache& fontCache) {
-        fontCache.releaseNoncriticalMemory();
-    });
-}
-
-void FontCache::releaseCriticalMemoryInAllFontCaches()
-{
-    dispatchToAllFontCaches([](FontCache& fontCache) {
-        fontCache.m_fontCascadeCache.clearShapedTextCaches();
-    });
+    for (CheckedRef observer : m_observers)
+        observer->releaseCriticalMemory();
 }
 
 bool FontCache::useBackslashAsYenSignForFamily(const AtomString& family)

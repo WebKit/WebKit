@@ -30,7 +30,6 @@
 
 #import "Cursor.h"
 #import "Document.h"
-#import "FontCascade.h"
 #import "GraphicsContext.h"
 #import "HostWindow.h"
 #import "LocalFrame.h"

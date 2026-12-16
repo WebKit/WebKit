@@ -41,6 +41,7 @@
 #include "DocumentSettingsValues.h"
 #include "Font.h"
 #include "FontCache.h"
+#include "FontCascadeCache.h"
 #include "FontCascadeDescription.h"
 #include "FontFace.h"
 #include "FontFaceSet.h"
@@ -81,7 +82,7 @@ CSSFontSelector::CSSFontSelector(ScriptExecutionContext& context)
     , m_uniqueId(++fontSelectorId)
     , m_version(0)
 {
-    protect(FontCache::forCurrentThread())->addClient(*this);
+    protect(FontCascadeCache::forCurrentThread())->addFontSelector(*this);
     m_cssFontFaceSet->addFontModifiedObserver(m_fontModifiedObserver);
     LOG(Fonts, "CSSFontSelector %p ctor", this);
 }
@@ -92,8 +93,8 @@ CSSFontSelector::~CSSFontSelector()
 
     clearFonts();
 
-    if (CheckedPtr fontCache = FontCache::forCurrentThreadIfNotDestroyed())
-        fontCache->removeClient(*this);
+    if (CheckedPtr fontCascadeCache = FontCascadeCache::forCurrentThreadIfNotDestroyed())
+        fontCascadeCache->removeFontSelector(*this);
 }
 
 FontFaceSet* CSSFontSelector::fontFaceSetIfExists()

@@ -27,7 +27,6 @@
 #import "ThemeCocoa.h"
 
 #import "ApplePayLogoSystemImage.h"
-#import "FontCascade.h"
 #import "GeometryUtilities.h"
 #import "GraphicsContext.h"
 #import "ImageBuffer.h"

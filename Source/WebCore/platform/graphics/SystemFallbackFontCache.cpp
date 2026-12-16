@@ -30,6 +30,7 @@
 #include "config.h"
 #include "SystemFallbackFontCache.h"
 
+#include "Font.h"
 #include "FontCache.h"
 #include "TextRenderingPolicies.h"
 #include <wtf/Borrow.h>

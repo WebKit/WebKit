@@ -34,17 +34,86 @@
 #include "FontCascadeDescription.h"
 #include "FontSelector.h"
 #include "TextShapingResultAndDisplayList.h"
+#include "ThreadGlobalData.h"
 #include <wtf/Borrow.h>
 #include <wtf/RefPtr.h>
 #include <wtf/TZoneMallocInlines.h>
+
+#if USE(SKIA)
+#include "FontCustomPlatformData.h"
+#endif
 
 namespace WebCore {
 
 WTF_MAKE_TZONE_ALLOCATED_IMPL(FontCascadeCache);
 
+FontCascadeCache::FontCascadeCache()
+    : m_fontCache(FontCache::forCurrentThread())
+{
+    m_fontCache->addObserver(*this);
+}
+
+FontCascadeCache::~FontCascadeCache()
+{
+    m_fontCache->removeObserver(*this);
+}
+
 FontCascadeCache& FontCascadeCache::forCurrentThread()
 {
-    return FontCache::forCurrentThread().fontCascadeCache();
+    return threadGlobalDataSingleton().fontCascadeCache();
+}
+
+FontCascadeCache* FontCascadeCache::forCurrentThreadIfNotDestroyed()
+{
+    return threadGlobalDataSingleton().fontCascadeCacheIfNotDestroyed();
+}
+
+void FontCascadeCache::addFontSelector(FontSelector& fontSelector)
+{
+    ASSERT(!m_fontSelectors.contains(fontSelector));
+    m_fontSelectors.add(fontSelector);
+}
+
+void FontCascadeCache::removeFontSelector(FontSelector& fontSelector)
+{
+    ASSERT(m_fontSelectors.contains(fontSelector));
+    m_fontSelectors.remove(fontSelector);
+}
+
+void FontCascadeCache::willInvalidateFontCache()
+{
+    invalidate();
+}
+
+void FontCascadeCache::fontCacheInvalidated()
+{
+    for (Ref fontSelector : copyToVectorOf<Ref<FontSelector>>(m_fontSelectors))
+        fontSelector->fontCacheInvalidated();
+}
+
+void FontCascadeCache::willPurgeInactiveFontData()
+{
+    pruneUnreferencedEntries();
+    pruneSystemFallbackFonts();
+    clearShapedTextCaches();
+}
+
+void FontCascadeCache::releaseNoncriticalMemory()
+{
+    clearMeasurementCaches();
+#if USE(SKIA)
+    for (auto& entry : m_entries.values()) {
+        entry->fonts->forEachRealizedFont([](const Font& font) {
+            if (const auto* customPlatformData = font.platformData().customPlatformData())
+                customPlatformData->clearVariationTypefacesCache();
+        });
+    }
+#endif
+}
+
+void FontCascadeCache::releaseCriticalMemory()
+{
+    clearShapedTextCaches();
 }
 
 void FontCascadeCache::invalidate()

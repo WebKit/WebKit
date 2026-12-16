@@ -33,6 +33,7 @@
 #include "DocumentResourceLoader.h"
 #include "DocumentView.h"
 #include "FontCache.h"
+#include "FontCascadeCache.h"
 #include "FrameTree.h"
 #include "LocalFrame.h"
 #include "LocalFrameView.h"
@@ -65,7 +66,7 @@ static void invalidateAfterGenericFamilyChange(Page* page)
 {
     // No need to invalidate FontCascadeCaches in worker threads, since workers
     // do not respond to changes in Settings values.
-    FontCascadeCache::forCurrentThread().invalidate();
+    protect(FontCascadeCache::forCurrentThread())->invalidate();
     SystemFontDatabase::singleton().invalidate();
 
     if (page)

@@ -29,7 +29,6 @@
 #if PLATFORM(IOS_FAMILY)
 
 #import "FloatRoundedRect.h"
-#import "FontCascade.h"
 #import "FontPlatformData.h"
 #import "GeometryUtilities.h"
 #import "GraphicsClient.h"
@@ -38,8 +37,6 @@
 #import "ImageBuffer.h"
 #import "NativeImage.h"
 #import "NotImplemented.h"
-#import "StringTruncator.h"
-#import "TextRun.h"
 #import <CoreGraphics/CoreGraphics.h>
 #import <CoreText/CoreText.h>
 #import <UIKit/UIColor.h>

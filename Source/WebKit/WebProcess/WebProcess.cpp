@@ -1235,7 +1235,7 @@ void WebProcess::terminate()
 #ifndef NDEBUG
     // These are done in an attempt to reduce LEAK output.
     GarbageCollectionController::singleton().garbageCollectNow();
-    FontCache::invalidateAllFontCaches();
+    Page::invalidateAllFontCaches();
     MemoryCache::singleton().setDisabled(true);
 #endif
 

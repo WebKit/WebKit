@@ -121,13 +121,13 @@ void setTextScaleFactor(std::optional<float> textScaleFactor)
 }
 #endif
 
-void setContentSizeCategory(const String& contentSizeCategory)
+bool setContentSizeCategory(const String& contentSizeCategory)
 {
     if (contentSizeCategory == contentSizeCategoryStorage())
-        return;
+        return false;
 
     contentSizeCategoryStorage() = contentSizeCategory;
-    FontCache::invalidateAllFontCaches();
+    return true;
 }
 
 } // namespace WebCore

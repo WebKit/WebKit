@@ -39,6 +39,7 @@ class CallFrame;
 namespace WebCore {
 
 class FontCache;
+class FontCascadeCache;
 class QualifiedNameCache;
 class ThreadTimers;
 
@@ -81,16 +82,28 @@ public:
     FontCache* fontCacheIfExists() LIFETIME_BOUND { return m_fontCache.get(); }
     FontCache* fontCacheIfNotDestroyed() LIFETIME_BOUND { return m_destroyed ? nullptr : &fontCache(); }
 
+    FontCascadeCache& fontCascadeCache() LIFETIME_BOUND
+    {
+        ASSERT(!m_destroyed);
+        if (!m_fontCascadeCache) [[unlikely]]
+            initializeFontCascadeCache();
+        return *m_fontCascadeCache;
+    }
+
+    FontCascadeCache* fontCascadeCacheIfNotDestroyed() LIFETIME_BOUND { return m_destroyed ? nullptr : &fontCascadeCache(); }
+
 private:
     bool m_destroyed { false };
 
     WEBCORE_EXPORT void initializeQualifiedNameCache();
     WEBCORE_EXPORT void initializeFontCache();
+    WEBCORE_EXPORT void initializeFontCascadeCache();
 
     const UniqueRef<ThreadTimers> m_threadTimers;
     const std::unique_ptr<QualifiedNameCache> m_qualifiedNameCache;
     JSC::JSGlobalObject* m_currentState { nullptr };
     std::unique_ptr<FontCache> m_fontCache;
+    std::unique_ptr<FontCascadeCache> m_fontCascadeCache;
 
 #ifndef NDEBUG
     bool m_isMainThread;

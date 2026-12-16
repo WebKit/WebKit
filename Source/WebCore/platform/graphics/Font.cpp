@@ -37,7 +37,7 @@
 #endif
 
 #include "FontCache.h"
-#include "FontCascade.h"
+#include "GlyphBuffer.h"
 #include "GlyphPage.h"
 
 #include <wtf/MathExtras.h>
@@ -46,6 +46,7 @@
 #include <wtf/text/AtomStringHash.h>
 #include <wtf/text/CharacterProperties.h>
 #include <wtf/text/TextStream.h>
+#include <wtf/unicode/CharacterNames.h>
 
 #if ENABLE(OPENTYPE_VERTICAL)
 #include "OpenTypeVerticalData.h"

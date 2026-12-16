@@ -561,7 +561,7 @@ ExceptionOr<void> InternalSettings::setShouldMockBoldSystemFontForAccessibility(
 {
     if (!m_page)
         return Exception { ExceptionCode::InvalidAccessError };
-    FontCache::invalidateAllFontCaches();
+    Page::invalidateAllFontCaches();
 #if PLATFORM(COCOA)
     setOverrideEnhanceTextLegibility(should);
 #else

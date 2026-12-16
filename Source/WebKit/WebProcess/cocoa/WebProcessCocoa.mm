@@ -555,7 +555,8 @@ void WebProcess::platformInitializeWebProcess(WebProcessCreationParameters& para
 #if PLATFORM(IOS_FAMILY)
     setCurrentUserInterfaceIdiom(parameters.currentUserInterfaceIdiom);
     setLocalizedDeviceModel(parameters.localizedDeviceModel);
-    setContentSizeCategory(parameters.contentSizeCategory);
+    if (setContentSizeCategory(parameters.contentSizeCategory))
+        Page::invalidateAllFontCaches();
 #if ENABLE(VIDEO_PRESENTATION_MODE)
     setSupportsPictureInPicture(parameters.supportsPictureInPicture);
 #endif
@@ -1339,7 +1340,7 @@ void WebProcess::accessibilityPreferencesDidChange(const AccessibilityPreference
         _AXSInvertColorsSetEnabledApp(invertColorsEnabled, appID);
 #endif
     setOverrideEnhanceTextLegibility(preferences.enhanceTextLegibilityOverall);
-    FontCache::invalidateAllFontCaches();
+    Page::invalidateAllFontCaches();
 #if ENABLE(ACCESSIBILITY_ANIMATION_CONTROL)
     m_imageAnimationEnabled = preferences.imageAnimationEnabled;
 #endif

@@ -237,6 +237,7 @@
 #include "WindowFeatures.h"
 #include "WorkerGlobalScope.h"
 #include "WorkerOrWorkletScriptController.h"
+#include "WorkerOrWorkletThread.h"
 #include <JavaScriptCore/VM.h>
 #include <ranges>
 #include <wtf/Borrow.h>
@@ -628,10 +629,15 @@ Page::~Page()
 void Page::firstTimeInitialization()
 {
     platformStrategies()->loaderStrategy()->addOnlineStateChangeListener(&networkStateChanged);
+}
 
-    FontCache::registerFontCacheInvalidationCallback([] {
-        updateStyleForAllPagesAfterGlobalChangeInEnvironment();
+void Page::invalidateAllFontCaches()
+{
+    onMainThenDispatchToAllWorkerOrWorkletThreads([] {
+        if (CheckedPtr fontCache = FontCache::forCurrentThreadIfExists())
+            fontCache->invalidate();
     });
+    updateStyleForAllPagesAfterGlobalChangeInEnvironment();
 }
 
 void Page::clearPreviousItemFromAllPages(BackForwardFrameItemIdentifier frameItemID)

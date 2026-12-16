@@ -95,7 +95,7 @@ NODELETE WEBCORE_EXPORT void setOverrideEnhanceTextLegibility(bool);
 bool fontNameIsSystemFont(CFStringRef);
 
 CFStringRef getUIContentSizeCategoryDidChangeNotificationName();
-WEBCORE_EXPORT void setContentSizeCategory(const String&);
+WEBCORE_EXPORT bool setContentSizeCategory(const String&);
 WEBCORE_EXPORT CFStringRef contentSizeCategory();
 #if HAVE(TEXT_SCALE_FACTOR)
 WEBCORE_EXPORT float textScaleFactorForContentSizeCategory(CFStringRef);

@@ -129,7 +129,7 @@ void SystemFontDatabase::platformInvalidate()
 
 void SystemFontDatabaseCoreText::clear()
 {
-    // Don't call this directly. Instead, you should be calling FontCache::invalidateAllFontCaches().
+    // Don't call this directly. Instead, you should be calling Page::invalidateAllFontCaches().
     m_systemFontCache.clear();
     m_serifFamilies.clear();
     m_sansSeriferifFamilies.clear();

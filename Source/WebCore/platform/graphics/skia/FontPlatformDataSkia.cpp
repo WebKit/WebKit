@@ -27,7 +27,6 @@
 #include "FontPlatformData.h"
 
 #include "FontCache.h"
-#include "FontCascadeInlines.h"
 #include "FontCustomPlatformData.h"
 #include "FontRenderOptions.h"
 #include "FontVariationsSkia.h"

@@ -443,12 +443,6 @@ ASCIILiteral FontCache::platformAlternateFamilyName(const String&)
 
 void FontCache::platformReleaseNoncriticalMemory()
 {
-    for (auto& entry : m_fontCascadeCache.m_entries.values()) {
-        entry->fonts->forEachRealizedFont([](const Font& font) {
-            if (const auto* customPlatformData = font.platformData().customPlatformData())
-                customPlatformData->clearVariationTypefacesCache();
-        });
-    }
 }
 
 void FontCache::platformInvalidate()

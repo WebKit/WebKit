@@ -375,6 +375,22 @@ void WorkerOrWorkletThread::releaseFastMallocFreeMemoryInAllThreads()
     }
 }
 
+void WorkerOrWorkletThread::dispatchToAllThreads(void (*function)())
+{
+    for (Ref workerOrWorkletThread : workerOrWorkletThreads()) {
+        workerOrWorkletThread->runLoop().postTask([function](ScriptExecutionContext&) {
+            function();
+        });
+    }
+}
+
+void onMainThenDispatchToAllWorkerOrWorkletThreads(void (*function)())
+{
+    ASSERT(isMainThread());
+    function();
+    WorkerOrWorkletThread::dispatchToAllThreads(function);
+}
+
 void WorkerOrWorkletThread::addChildThread(WorkerOrWorkletThread& childThread)
 {
     m_childThreads.add(childThread);

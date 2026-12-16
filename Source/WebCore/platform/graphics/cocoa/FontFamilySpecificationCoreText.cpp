@@ -28,7 +28,7 @@
 
 #include "FontCache.h"
 #include "FontFamilySpecificationCoreTextCache.h"
-#include "FontSelector.h"
+#include "FontRanges.h"
 #include "UnrealizedCoreTextFont.h"
 #include <pal/spi/cf/CoreTextSPI.h>
 #include <wtf/HashFunctions.h>

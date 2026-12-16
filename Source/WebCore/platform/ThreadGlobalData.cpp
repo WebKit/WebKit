@@ -28,6 +28,7 @@
 #include "ThreadGlobalData.h"
 
 #include "FontCache.h"
+#include "FontCascadeCache.h"
 #include "QualifiedNameCache.h"
 #include "SharedTimer.h"
 #include "ThreadTimers.h"
@@ -53,6 +54,7 @@ ThreadGlobalData::~ThreadGlobalData() = default;
 
 void ThreadGlobalData::destroy()
 {
+    m_fontCascadeCache = nullptr;
     if (CheckedPtr fontCache = m_fontCache.get())
         fontCache->invalidate();
     m_fontCache = nullptr;
@@ -122,6 +124,12 @@ void ThreadGlobalData::initializeFontCache()
 {
     ASSERT(!m_fontCache);
     m_fontCache = makeUnique<FontCache>();
+}
+
+void ThreadGlobalData::initializeFontCascadeCache()
+{
+    ASSERT(!m_fontCascadeCache);
+    m_fontCascadeCache = makeUnique<FontCascadeCache>();
 }
 
 } // namespace WebCore

@@ -26,7 +26,6 @@
 #include "config.h"
 #include "TextFlags.h"
 
-#include "FontCascade.h"
 #include "FontFeatureValues.h"
 #include "TextSpacing.h"
 #include <functional>

@@ -22,6 +22,7 @@
 #include "FontPlatformData.h"
 
 
+#include "Font.h"
 #include "FontCache.h"
 #include "FontCustomPlatformData.h"
 #include "FontDescription.h"

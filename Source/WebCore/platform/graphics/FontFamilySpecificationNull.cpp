@@ -26,7 +26,8 @@
 #include "config.h"
 #include "FontFamilySpecificationNull.h"
 
-#include "FontSelector.h"
+#include "FontRanges.h"
+
 #include <wtf/text/AtomStringHash.h>
 
 namespace WebCore {
