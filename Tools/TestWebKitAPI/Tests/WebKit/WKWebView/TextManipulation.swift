@@ -370,6 +370,42 @@ struct TextManipulationTests {
     }
 
     @Test
+    func startTextManipulationFindParagraphDisplayedInSkippedContent() async throws {
+        try await webView.load(
+            html: """
+                <!DOCTYPE html><html><body>\
+                <p>hello</p>\
+                <div id='container' style='content-visibility: hidden'><p id='paragraph' hidden>there</p></div>\
+                </body></html>
+                """
+        )
+
+        await webView._startTextManipulations(with: nil)
+
+        var items = delegate.items
+        try requireEqual(items.count, 1)
+        try requireEqual(items[0].tokens.count, 1)
+        expectEqual(items[0].tokens[0].content, "hello")
+
+        // The paragraph gets a renderer while its container skips its content, which the controller doesn't see.
+        try await webView.callJavaScript {
+            """
+            document.getElementById('paragraph').removeAttribute('hidden');
+            document.body.offsetHeight;
+            await new Promise((resolve) => requestAnimationFrame(() => setTimeout(resolve, 0)));
+            """
+        }
+        expectEqual(delegate.items.count, 1)
+
+        try await webView.callJavaScript { "document.getElementById('container').style.contentVisibility = 'visible';" }
+        items = await delegate.waitForItems(count: 2)
+
+        try requireEqual(items.count, 2)
+        try requireEqual(items[1].tokens.count, 1)
+        expectEqual(items[1].tokens[0].content, "there")
+    }
+
+    @Test
     func startTextManipulationFindSameParagraphWithNewContent() async throws {
         try await webView.load(html: "<!DOCTYPE html><html><body><p>hello</p></body></html>")
 

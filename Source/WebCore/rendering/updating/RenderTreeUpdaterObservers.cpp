@@ -108,9 +108,11 @@ void RenderTreeUpdater::Observers::didCreateRenderer(Element& element)
     if (CheckedPtr renderer = element.renderer())
         notifyObserversOfInitialStyle(element, *renderer);
 
-    // Telling the controller about the new renderer also covers an earlier hidden attribute change, see
+    // Telling the controller about the new renderer also covers an earlier hidden attribute change, unless the renderer is
+    // skipped: the controller doesn't see skipped content, so the style change that stops skipping it tells the controller, see
     // StyleChangeInvalidation::notifyTextManipulationController().
-    element.clearShouldNotifyTextManipulationControllerIfDisplayed();
+    if (CheckedPtr renderer = element.renderer(); !renderer || !renderer->isSkippedContent())
+        element.clearShouldNotifyTextManipulationControllerIfDisplayed();
     Ref document = element.document();
     CheckedPtr textManipulationController = document->textManipulationControllerIfExists();
     if (textManipulationController) [[unlikely]]
