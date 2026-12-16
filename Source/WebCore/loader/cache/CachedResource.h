@@ -251,6 +251,9 @@ public:
     SecurityOrigin* origin() LIFETIME_BOUND { return m_origin.get(); }
     AtomString initiatorType() const { return m_initiatorType; }
 
+    bool clientIsCompatibleWithCrossOriginIsolation() const { return m_clientIsCompatibleWithCrossOriginIsolation; }
+    void setClientIsCompatibleWithCrossOriginIsolation(bool value) { m_clientIsCompatibleWithCrossOriginIsolation = value; }
+
     bool isExpired() const;
 
     void cancelLoad(LoadWillContinueInAnotherProcess = LoadWillContinueInAnotherProcess::No);
@@ -428,6 +431,7 @@ private:
     bool m_ignoreForRequestCount : 1;
     bool m_isHashReportingNeeded : 1 { false };
     bool m_isPreloaded : 1 { false };
+    bool m_clientIsCompatibleWithCrossOriginIsolation : 1 { false };
 
 #if ASSERT_ENABLED
     unsigned m_lruIndex { 0 };

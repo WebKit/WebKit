@@ -983,8 +983,21 @@ void CachedResourceLoader::notifyInspectorOfFragmentIdentifier(CachedResource& r
     });
 }
 
+static bool isCompatibleWithCrossOriginIsolation(const Document* document, const ResourceLoaderOptions& options)
+{
+    if (!document)
+        return options.crossOriginEmbedderPolicy && isCompatibleWithCrossOriginIsolation(options.crossOriginEmbedderPolicy->value);
+    auto embedderPolicyValue = options.crossOriginEmbedderPolicy.value_or(document->crossOriginEmbedderPolicy()).value;
+    return isCompatibleWithCrossOriginIsolation(embedderPolicyValue, document->documentIsolationPolicy().value);
+}
+
 bool CachedResourceLoader::shouldUpdateCachedResourceWithCurrentRequest(const CachedResource& resource, const CachedResourceRequest& request)
 {
+    // Responses the memory cache doesn't keep, redirects and any not received yet, were only checked against the policies of the context that started the load.
+    if (request.options().mode == FetchOptions::Mode::NoCors && (resource.response().isNull() || resource.hasRedirections())
+        && resource.clientIsCompatibleWithCrossOriginIsolation() != isCompatibleWithCrossOriginIsolation(protect(document()).get(), request.options()))
+        return true;
+
     // WebKit is not supporting CORS for fonts (https://bugs.webkit.org/show_bug.cgi?id=86817), no need to update the resource before reusing it.
     if (resource.type() == CachedResource::Type::FontResource)
         return false;
@@ -1020,7 +1033,7 @@ bool CachedResourceLoader::shouldUpdateCachedResourceWithCurrentRequest(const Ca
     return false;
 }
 
-NODELETE static inline bool isResourceSuitableForDirectReuse(const CachedResource& resource, const CachedResourceRequest& request)
+NODELETE static inline bool isResourceSuitableForDirectReuse(const CachedResource& resource)
 {
     // FIXME: For being loaded requests, the response tainting may not be correctly computed if the fetch mode is not the same.
     // Even if the fetch mode is the same, we are not sure that the resource can be reused (Vary: Origin header for instance).
@@ -1032,9 +1045,8 @@ NODELETE static inline bool isResourceSuitableForDirectReuse(const CachedResourc
     // Let's make sure the memory cache has no such resource.
     ASSERT(resource.response().type() != ResourceResponse::Type::Opaqueredirect);
 
-    // We could support redirect modes other than Follow in case of a redirected resource.
-    // This case is rare and is not worth optimizing currently.
-    if (request.options().redirect != FetchOptions::Redirect::Follow && resource.hasRedirections())
+    // The memory cache only keeps a load's final response, so the checks of its redirect responses can't be done again for this request.
+    if (resource.hasRedirections())
         return false;
 
     // FIXME: Implement reuse of cached raw resources.
@@ -1051,13 +1063,12 @@ NODELETE static bool requiresCORP(const Document& document)
 {
     auto& embedderPolicy = document.crossOriginEmbedderPolicy();
     auto& documentIsolationPolicy = document.documentIsolationPolicy();
-    return embedderPolicy.value != CrossOriginEmbedderPolicyValue::UnsafeNone || embedderPolicy.reportOnlyValue != CrossOriginEmbedderPolicyValue::UnsafeNone
-        || documentIsolationPolicy.value != DocumentIsolationPolicyValue::None || documentIsolationPolicy.reportOnlyValue != DocumentIsolationPolicyValue::None;
+    return isCompatibleWithCrossOriginIsolation(embedderPolicy.value, documentIsolationPolicy.value) || isCompatibleWithCrossOriginIsolation(embedderPolicy.reportOnlyValue, documentIsolationPolicy.reportOnlyValue);
 }
 
 Ref<CachedResource> CachedResourceLoader::updateCachedResourceWithCurrentRequest(const CachedResource& resource, CachedResourceRequest&& request, PAL::SessionID sessionID, const CookieJar& cookieJar, const Settings& settings)
 {
-    if (!isResourceSuitableForDirectReuse(resource, request)) {
+    if (!isResourceSuitableForDirectReuse(resource)) {
         request.setCachingPolicy(CachingPolicy::DisallowCaching);
         return loadResource(resource.type(), sessionID, WTF::move(request), cookieJar, settings, MayAddToMemoryCache::Yes);
     }
@@ -1125,7 +1136,7 @@ static bool crossOriginEmbedderPolicyAllowsCredentials(const Document& document,
     if (request.options().mode != FetchOptions::Mode::NoCors)
         return true;
     auto embedderPolicyValue = request.options().crossOriginEmbedderPolicy.value_or(document.crossOriginEmbedderPolicy()).value;
-    if (embedderPolicyValue != CrossOriginEmbedderPolicyValue::Credentialless && document.documentIsolationPolicy().value != DocumentIsolationPolicyValue::IsolateAndCredentialless)
+    if (!isCredentialless(embedderPolicyValue, document.documentIsolationPolicy().value))
         return true;
     return request.origin() && protect(request.origin())->canRequest(request.resourceRequest().url(), OriginAccessPatternsForWebProcess::singleton());
 }
@@ -1552,7 +1563,7 @@ ResourceErrorOr<Ref<CachedResource>> CachedResourceLoader::requestResource(Cache
         // However, per https://fetch.spec.whatwg.org/#main-fetch, if the request URL's protocol is "data:", then we should perform a scheme fetch which would end up
         // returning a response WITHOUT performing an HTTP fetch (and thus no CORP check).
         // If the request loads the resource again below, that load does the check.
-        if (request.options().mode == FetchOptions::Mode::NoCors && !url.protocolIsData() && (!shouldUpdate || isResourceSuitableForDirectReuse(*resource, request))) {
+        if (request.options().mode == FetchOptions::Mode::NoCors && !url.protocolIsData() && (!shouldUpdate || isResourceSuitableForDirectReuse(*resource))) {
             std::optional<ResourceError> error;
             if (document && requiresCORP(*document)) {
                 CORPViolationReportContext reportContext { *document, document->url(), request.options().destination, request.resourceRequest().url() };
@@ -1686,7 +1697,9 @@ Ref<CachedResource> CachedResourceLoader::revalidateResource(CachedResourceReque
     ASSERT(!resource.resourceToRevalidate());
     ASSERT(resource.allowsCaching());
 
-    auto newResource = createResource(WTF::move(request), resource, protect(document()).get());
+    RefPtr document = this->document();
+    Ref newResource = createResource(WTF::move(request), resource, document.get());
+    newResource->setClientIsCompatibleWithCrossOriginIsolation(isCompatibleWithCrossOriginIsolation(document.get(), newResource->options()));
 
     LOG(ResourceLoading, "Resource %p created to revalidate %p", newResource.ptr(), &resource);
     newResource->setResourceToRevalidate(&resource);
@@ -1707,7 +1720,9 @@ Ref<CachedResource> CachedResourceLoader::loadResource(CachedResource::Type type
 
     LOG_WITH_STREAM(ResourceLoading, stream << "Loading CachedResource for '"_s << request.resourceRequest().url().stringCenterEllipsizedToLength() << "'."_s);
 
-    auto resource = createResource(type, WTF::move(request), sessionID, &cookieJar, settings, protect(document()).get());
+    RefPtr document = this->document();
+    Ref resource = createResource(type, WTF::move(request), sessionID, &cookieJar, settings, document.get());
+    resource->setClientIsCompatibleWithCrossOriginIsolation(isCompatibleWithCrossOriginIsolation(document.get(), resource->options()));
 
     if (resource->allowsCaching() && mayAddToMemoryCache == MayAddToMemoryCache::Yes)
         memoryCache->add(resource);

@@ -353,12 +353,12 @@ static inline bool shouldCrossOriginResourcePolicyCancelLoad(CrossOriginEmbedder
 
     // https://fetch.spec.whatwg.org/#cross-origin-resource-policy-internal-check (step 4).
     if (policy == CrossOriginResourcePolicy::None || policy == CrossOriginResourcePolicy::Invalid) {
-        if (coep == CrossOriginEmbedderPolicyValue::RequireCORP || documentIsolationPolicy == DocumentIsolationPolicyValue::IsolateAndRequireCORP)
+        if (isRequireCORP(coep, documentIsolationPolicy))
             return true;
         bool requiresCORPWithoutCredentials = requestIncludesCredentials == IncludesCredentials::Yes || isFromLessPublicAddressSpace(responseAddressSpace, clientAddressSpace);
-        if (coep == CrossOriginEmbedderPolicyValue::Credentialless && (requiresCORPWithoutCredentials || forNavigation == ForNavigation::Yes))
+        if (isCredentialless(coep, documentIsolationPolicy) && requiresCORPWithoutCredentials)
             return true;
-        if (documentIsolationPolicy == DocumentIsolationPolicyValue::IsolateAndCredentialless && requiresCORPWithoutCredentials)
+        if (coep == CrossOriginEmbedderPolicyValue::Credentialless && forNavigation == ForNavigation::Yes)
             return true;
     }
 

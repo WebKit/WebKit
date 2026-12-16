@@ -1,0 +1,7 @@
+
+
+PASS A require-corp document should block an image that a document without COEP is loading
+PASS A document without COEP should load an image that a require-corp document is loading
+PASS A require-corp document should block a script that a document without COEP is loading
+PASS A document without COEP should load a script that a require-corp document is loading
+

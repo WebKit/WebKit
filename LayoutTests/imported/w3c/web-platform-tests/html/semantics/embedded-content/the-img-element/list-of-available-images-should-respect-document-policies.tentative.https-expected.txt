@@ -1,0 +1,5 @@
+
+PASS A require-corp document should block a cross-origin image without CORP that a document without COEP loaded
+PASS A require-corp document should block an image that a document without COEP loaded through a cross-origin redirect without CORP
+PASS A cross-origin document should block an image that another document loaded through a redirect with Cross-Origin-Resource-Policy: same-origin
+

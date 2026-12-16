@@ -1,0 +1,10 @@
+<!doctype html>
+<script>
+onmessage = ({ data, source }) => {
+  const img = new Image();
+  img.onload = () => source.postMessage("loaded", "*");
+  img.onerror = () => source.postMessage("error", "*");
+  img.src = data;
+};
+parent.postMessage("ready", "*");
+</script>
