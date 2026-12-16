@@ -1,0 +1,36 @@
+<!-- webkit-test-runner [ enableMetalShaderValidation=true ] -->
+<script src="../../../resources/js-test.js"></script>
+<script>
+description("Encoding commands on a deferred render pass after the device is lost should not crash the GPU process.");
+window.jsTestIsAsync = true;
+
+async function run() {
+    const adapter = await navigator.gpu.requestAdapter();
+    const device = await adapter.requestDevice();
+
+    const texture = device.createTexture({
+        size: [1, 1],
+        format: 'rgba8unorm',
+        usage: GPUTextureUsage.RENDER_ATTACHMENT,
+    });
+
+    const commandEncoder = device.createCommandEncoder();
+    commandEncoder.beginRenderPass({
+        colorAttachments: [{ view: texture, loadOp: 'clear', storeOp: 'store' }],
+    }).end();
+
+    const renderPassEncoder = commandEncoder.beginRenderPass({
+        colorAttachments: [{ view: texture, loadOp: 'load', storeOp: 'store' }],
+    });
+
+    device.destroy();
+    renderPassEncoder.draw(0);
+    renderPassEncoder.end();
+    await device.lost;
+    await device.queue.onSubmittedWorkDone();
+
+    debug('Pass');
+}
+
+run().catch(e => debug('Error: ' + e)).finally(finishJSTest);
+</script>

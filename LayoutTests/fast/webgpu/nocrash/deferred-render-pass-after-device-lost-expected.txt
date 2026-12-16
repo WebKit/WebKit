@@ -1,0 +1,10 @@
+Encoding commands on a deferred render pass after the device is lost should not crash the GPU process.
+
+On success, you will see a series of "PASS" messages, followed by "TEST COMPLETE".
+
+
+Pass
+PASS successfullyParsed is true
+
+TEST COMPLETE
+

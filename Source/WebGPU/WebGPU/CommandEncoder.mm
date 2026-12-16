@@ -257,6 +257,9 @@ void CommandEncoder::addDeferredPassReplay(Function<void(id<MTLCommandBuffer>)>&
 
 id<MTLRenderCommandEncoder> CommandEncoder::makeRenderCommandEncoder(MTLRenderPassDescriptor* descriptor)
 {
+    if (!m_device->isValid())
+        return nil;
+
     ASSERT(!m_existingCommandEncoder);
     id<MTLRenderCommandEncoder> renderCommandEncoder = [m_commandBuffer renderCommandEncoderWithDescriptor:descriptor];
     if (!renderCommandEncoder)
