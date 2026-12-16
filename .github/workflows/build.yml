@@ -1030,8 +1030,8 @@ jobs:
             fi
             FULL_PROFILE_GRAPH_SHA="$(sha256sum build/build.ninja | awk '{print $1}')"
             CACHED_GRAPH_SHA=""
-            if [ -s build/.wkc-deps-refresh-v1 ]; then
-              CACHED_GRAPH_SHA="$(cat build/.wkc-deps-refresh-v1)"
+            if [ -s build/.wkc-deps-refresh-v2 ]; then
+              CACHED_GRAPH_SHA="$(cat build/.wkc-deps-refresh-v2)"
             fi
             if [ "$CACHED_GRAPH_SHA" = "$FULL_PROFILE_GRAPH_SHA" ] && [ -s build/.ninja_deps ]; then
               echo "wkc_cache_reused=true" >> "$GITHUB_OUTPUT"
@@ -1043,7 +1043,7 @@ jobs:
             fi
             echo "wkc_cache_mode=full-profile" >> "$GITHUB_OUTPUT"
             echo "wkc_deps_migration=true" >> "$GITHUB_OUTPUT"
-            printf '%s\n' "refresh-in-progress:${FULL_PROFILE_GRAPH_SHA}" > build/.wkc-deps-refresh-v1
+            printf '%s\n' "refresh-in-progress:${FULL_PROFILE_GRAPH_SHA}" > build/.wkc-deps-refresh-v2
             echo "::notice::This full-profile cache needs its one-time Ninja dependency refresh. Only pending WKC bootstrap object targets will be rebuilt."
           fi
           CACHE_STATE=""
@@ -1248,7 +1248,7 @@ jobs:
               --build-dir build \
               --inventory-file "$WKC_INVENTORY" \
               --manifest build/.wkc-bootstrap-objects
-            printf '%s\n' "$FULL_PROFILE_GRAPH_SHA" > build/.wkc-deps-refresh-v1
+            printf '%s\n' "$FULL_PROFILE_GRAPH_SHA" > build/.wkc-deps-refresh-v2
             echo "Completed the WKC dependency refresh for Ninja graph $FULL_PROFILE_GRAPH_SHA."
           fi
           echo "===== ccache stats after WKC build ====="
