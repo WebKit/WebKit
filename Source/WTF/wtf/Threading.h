@@ -290,6 +290,10 @@ public:
 
     bool isCompilationThread() const { return m_isCompilationThread; }
     bool isJSThread() const { return m_isJSThread; }
+#if ASSERT_ENABLED
+    bool isInJITWriteScope() const { return m_isInJITWriteScope; }
+    void setIsInJITWriteScope(bool value) { m_isInJITWriteScope = value; }
+#endif
     GCThreadType gcThreadType() const { return static_cast<GCThreadType>(m_gcThreadType); }
 
     struct NewThreadContext;
@@ -390,6 +394,9 @@ protected:
     bool m_isDestroyedOnce : 1 { false };
     bool m_isCompilationThread: 1 { false };
     bool m_isJSThread : 1 { false };
+#if ASSERT_ENABLED
+    bool m_isInJITWriteScope : 1 { false };
+#endif
     unsigned m_gcThreadType : 2 { static_cast<unsigned>(GCThreadType::None) };
 
     QOS m_qos { defaultQOS };
