@@ -126,6 +126,7 @@ compositing/repaint/sticky-repaint-on-scroll.html [ Pass ]
 
 # Cocoa-only tests
 http/tests/iframe-monitor/ [ Pass ]
+http/tests/site-isolation/iframe-monitor/ [ Pass ]
 
 http/tests/ipc/write-web-archive-frame-ancestry-check.html [ Pass ]
 

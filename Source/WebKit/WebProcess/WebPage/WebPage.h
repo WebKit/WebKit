@@ -2629,6 +2629,9 @@ private:
     void loadDataInFrame(std::span<const uint8_t>, String&& MIMEType, String&& encodingName, URL&& baseURL, WebCore::FrameIdentifier, const WebCore::AgentClusterAssignment&);
 
     void applyMonitorUnloadToIFrameElement(WebCore::FrameIdentifier, WebCore::IFrameUnloadReason);
+#if ENABLE(CONTENT_EXTENSIONS)
+    void addNetworkUsageToResourceMonitor(WebCore::FrameIdentifier, uint64_t bytes);
+#endif
 
     void didRemoveBackForwardItem(WebCore::BackForwardFrameItemIdentifier);
     void invalidateBackForwardListCache();

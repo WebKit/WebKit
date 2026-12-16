@@ -3613,6 +3613,9 @@ private:
 #endif
 
     void applyMonitorUnloadToFrameOwner(WebCore::FrameIdentifier, WebCore::IFrameUnloadReason);
+#if ENABLE(CONTENT_EXTENSIONS)
+    void addNetworkUsageToParentFrameResourceMonitor(IPC::Connection&, WebCore::FrameIdentifier, uint64_t bytes);
+#endif
 
     // History client
     void didNavigateWithNavigationData(IPC::Connection&, const WebNavigationDataStore&, WebCore::FrameIdentifier);

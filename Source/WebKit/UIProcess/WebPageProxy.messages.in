@@ -536,6 +536,9 @@ messages -> WebPageProxy {
 #endif
 
     ApplyMonitorUnloadToFrameOwner(WebCore::FrameIdentifier frameID, enum:bool WebCore::IFrameUnloadReason reason)
+#if ENABLE(CONTENT_EXTENSIONS)
+    AddNetworkUsageToParentFrameResourceMonitor(WebCore::FrameIdentifier frameID, uint64_t bytes)
+#endif
 
 #if ENABLE(WIRELESS_PLAYBACK_TARGET) && !PLATFORM(IOS_FAMILY)
     AddPlaybackTargetPickerClient(WebCore::PlaybackTargetClientContextIdentifier contextId)

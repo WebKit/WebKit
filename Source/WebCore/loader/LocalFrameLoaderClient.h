@@ -394,6 +394,7 @@ public:
 
 #if ENABLE(CONTENT_EXTENSIONS)
     virtual void didExceedNetworkUsageThreshold();
+    virtual void addNetworkUsageToParentFrameResourceMonitor(size_t);
 #endif
 
     virtual void applyMonitorUnloadToOwnerFrame(IFrameUnloadReason);

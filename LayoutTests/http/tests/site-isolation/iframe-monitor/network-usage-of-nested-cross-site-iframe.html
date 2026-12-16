@@ -1,0 +1,44 @@
+<!DOCTYPE html> <!-- webkit-test-runner [ SiteIsolationEnabled=true IFrameResourceMonitoringEnabled=true IFrameResourceMonitorNetworkUsageThresholdForTesting=10240 IFrameResourceMonitorNetworkUsageThresholdRandomnessForTesting=0.001 IFrameResourceMonitoringTestingSettingsEnabled=true ] -->
+<html>
+<head>
+<script src="/js-test-resources/js-test.js"></script>
+<script src="/iframe-monitor/resources/monitor-setup.js"></script>
+</head>
+<body>
+<script>
+
+description("Test an eligible iframe is unloaded when a cross-site iframe nested in it uses a lot of network data.");
+window.jsTestIsAsync = true;
+
+onload = async () => {
+    if (!await setup())
+        return;
+
+    let nestedFrameUsedNetwork = false;
+    addEventListener('message', (event) => {
+        if (event.data == 'nested frame used network')
+            nestedFrameUsedNetwork = true;
+    });
+
+    // The eligible iframe is cross-site, and the iframe nested in it is same-site with this page, so each one is in another process than its parent.
+    document.querySelector('#stage').innerHTML = `
+        <iframe name="frame1" src="http://localhost:8000/iframe-monitor/resources/--eligible--/cross-site-child.html"></iframe>
+    `;
+
+    const iframe = document.querySelector('iframe[name=frame1]');
+    while (!iframe.srcdoc && !nestedFrameUsedNetwork)
+        await pause(10);
+
+    // Give the unload time to happen after the nested iframe finished using the network.
+    for (let i = 0; i < 50 && !iframe.srcdoc; ++i)
+        await pause(10);
+
+    shouldNotBe(`document.querySelector('iframe[name=frame1]').srcdoc`, '""');
+
+    finishJSTest();
+}
+</script>
+
+<div id="stage"></div>
+</body>
+</html>

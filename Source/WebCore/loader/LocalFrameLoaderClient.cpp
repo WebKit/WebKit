@@ -54,6 +54,10 @@ void LocalFrameLoaderClient::deref() const
 void LocalFrameLoaderClient::didExceedNetworkUsageThreshold()
 {
 }
+
+void LocalFrameLoaderClient::addNetworkUsageToParentFrameResourceMonitor(size_t)
+{
+}
 #endif
 
 void LocalFrameLoaderClient::applyMonitorUnloadToOwnerFrame(IFrameUnloadReason)

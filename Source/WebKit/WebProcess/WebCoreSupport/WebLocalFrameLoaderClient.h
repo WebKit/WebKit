@@ -303,6 +303,7 @@ private:
 
 #if ENABLE(CONTENT_EXTENSIONS)
     void didExceedNetworkUsageThreshold();
+    void addNetworkUsageToParentFrameResourceMonitor(size_t) final;
 #endif
 
     void applyMonitorUnloadToOwnerFrame(WebCore::IFrameUnloadReason) final;

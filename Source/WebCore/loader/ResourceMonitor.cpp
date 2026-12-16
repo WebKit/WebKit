@@ -39,6 +39,7 @@
 #include "LocalFrameLoaderClient.h"
 #include "Logging.h"
 #include "Page.h"
+#include "RemoteFrame.h"
 #include "ResourceMonitorChecker.h"
 #include <wtf/StdLibExtras.h>
 
@@ -152,6 +153,26 @@ void ResourceMonitor::continueAfterDidReceiveEligibility(Eligibility eligibility
     setEligibility(eligibility);
 }
 
+bool ResourceMonitor::addNetworkUsageToParent(size_t bytes)
+{
+    RefPtr frame = m_frame;
+    RefPtr parentFrame = frame ? frame->tree().parent() : nullptr;
+    if (!parentFrame)
+        return false;
+
+    if (RefPtr parentMonitor = parentResourceMonitorIfExists()) {
+        parentMonitor->addNetworkUsage(bytes);
+        return true;
+    }
+
+    if (is<RemoteFrame>(*parentFrame) && !parentFrame->isMainFrame()) {
+        protect(frame->loader().client())->addNetworkUsageToParentFrameResourceMonitor(bytes);
+        return true;
+    }
+
+    return false;
+}
+
 void ResourceMonitor::addNetworkUsage(size_t bytes)
 {
     if (m_networkUsageExceed)
@@ -159,9 +180,10 @@ void ResourceMonitor::addNetworkUsage(size_t bytes)
 
     m_networkUsage += bytes;
 
-    if (RefPtr parentMonitor = parentResourceMonitorIfExists())
-        parentMonitor->addNetworkUsage(bytes);
-    else if (isEligible())
+    if (addNetworkUsageToParent(bytes))
+        return;
+
+    if (isEligible())
         checkNetworkUsageExcessIfNecessary();
 }
 

@@ -67,6 +67,7 @@ private:
     void continueAfterDidReceiveEligibility(Eligibility, const URL&, OptionSet<ContentExtensions::ResourceType>);
     void checkNetworkUsageExcessIfNecessary();
     ResourceMonitor* parentResourceMonitorIfExists() const;
+    bool addNetworkUsageToParent(size_t);
 
     WeakPtr<LocalFrame> m_frame;
     URL m_frameURL;

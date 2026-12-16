@@ -8138,6 +8138,7 @@ webkit.org/b/294638 imported/w3c/web-platform-tests/css/selectors/focus-visible-
 
 # Cocoa-only test.
 webkit.org/b/286318 http/tests/iframe-monitor [ Skip ]
+webkit.org/b/286318 http/tests/site-isolation/iframe-monitor [ Skip ]
 
 # Currently only supported on WK2 Cocoa ports.
 fast/page-color-sampling [ Skip ]

@@ -14178,6 +14178,21 @@ void WebPageProxy::applyMonitorUnloadToFrameOwner(WebCore::FrameIdentifier frame
     sendToProcessContainingFrame(parent->frameID(), Messages::WebPage::ApplyMonitorUnloadToIFrameElement(frameID, reason));
 }
 
+#if ENABLE(CONTENT_EXTENSIONS)
+void WebPageProxy::addNetworkUsageToParentFrameResourceMonitor(IPC::Connection& connection, WebCore::FrameIdentifier frameID, uint64_t bytes)
+{
+    RefPtr frame = WebFrameProxy::webFrame(frameID);
+    if (!frame || frame->page() != this || &frame->process() != WebProcessProxy::fromConnection(connection).ptr())
+        return;
+
+    RefPtr parent = frame->parentFrame();
+    if (!parent || parent->isMainFrame())
+        return;
+
+    sendToProcessContainingFrame(parent->frameID(), Messages::WebPage::AddNetworkUsageToResourceMonitor(parent->frameID(), bytes));
+}
+#endif
+
 void WebPageProxy::didNavigateWithNavigationData(IPC::Connection& connection, const WebNavigationDataStore& store, FrameIdentifier frameID)
 {
     didNavigateWithNavigationDataShared(WebProcessProxy::fromConnection(connection), store, frameID);

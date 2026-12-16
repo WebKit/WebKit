@@ -224,6 +224,9 @@ messages -> WebPage WantsAsyncDispatchMessage {
     LoadDataInFrame(std::span<const uint8_t> data, String MIMEType, String encodingName, URL baseURL, WebCore::FrameIdentifier frameID, struct WebCore::AgentClusterAssignment agentClusterAssignment)
 
     ApplyMonitorUnloadToIFrameElement(WebCore::FrameIdentifier frameID, enum:bool WebCore::IFrameUnloadReason reason)
+#if ENABLE(CONTENT_EXTENSIONS)
+    AddNetworkUsageToResourceMonitor(WebCore::FrameIdentifier frameID, uint64_t bytes)
+#endif
 
     LoadRequest(struct WebKit::LoadParameters loadParameters)
     LoadDidCommitInAnotherProcess(WebCore::FrameIdentifier frameID, WebCore::ProcessIdentifier hostingProcessID, std::optional<WebCore::LayerHostingContextIdentifier> layerHostingContextIdentifier, RefPtr<WebCore::DocumentSyncData> topDocumentSyncData, struct std::optional<WebKit::BackForwardItemIdentifiers> cacheIdentifiers) -> (enum:bool WebKit::DidCacheOutgoingDocument didCache)

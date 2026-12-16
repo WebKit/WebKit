@@ -2255,7 +2255,7 @@ public:
     WEBCORE_EXPORT FrameMemoryMonitor& frameMemoryMonitor();
 
 #if ENABLE(CONTENT_EXTENSIONS)
-    NODELETE ResourceMonitor* resourceMonitorIfExists();
+    NODELETE WEBCORE_EXPORT ResourceMonitor* resourceMonitorIfExists();
     ResourceMonitor& resourceMonitor();
     NODELETE ResourceMonitor* parentResourceMonitorIfExists();
 

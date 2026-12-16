@@ -1,0 +1,11 @@
+CONSOLE MESSAGE: Frame was unloaded because its network usage exceeded the limit: 10240 bytes, url=http://localhost:8000/iframe-monitor/resources/--eligible--/cross-site-child.html
+Test an eligible iframe is unloaded when a cross-site iframe nested in it uses a lot of network data.
+
+On success, you will see a series of "PASS" messages, followed by "TEST COMPLETE".
+
+
+PASS document.querySelector('iframe[name=frame1]').srcdoc is not ""
+PASS successfullyParsed is true
+
+TEST COMPLETE
+

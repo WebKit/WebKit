@@ -332,6 +332,7 @@
 #include <WebCore/Report.h>
 #include <WebCore/ReportingScope.h>
 #include <WebCore/ResourceLoadStatistics.h>
+#include <WebCore/ResourceMonitor.h>
 #include <WebCore/ResourceRequest.h>
 #include <WebCore/ResourceResponse.h>
 #include <WebCore/ResourceTiming.h>
@@ -2821,6 +2822,23 @@ void WebPage::applyMonitorUnloadToIFrameElement(FrameIdentifier frameID, WebCore
         return;
     }
 }
+
+#if ENABLE(CONTENT_EXTENSIONS)
+void WebPage::addNetworkUsageToResourceMonitor(FrameIdentifier frameID, uint64_t bytes)
+{
+    RefPtr frame = WebProcess::singleton().webFrame(frameID);
+    if (!frame || frame->page() != this)
+        return;
+
+    RefPtr localFrame = frame->coreLocalFrame();
+    RefPtr document = localFrame ? localFrame->document() : nullptr;
+    if (!document)
+        return;
+
+    if (RefPtr resourceMonitor = document->resourceMonitorIfExists())
+        resourceMonitor->addNetworkUsage(bytes);
+}
+#endif
 
 #if !PLATFORM(COCOA)
 void WebPage::platformDidReceiveLoadParameters(const LoadParameters& loadParameters)

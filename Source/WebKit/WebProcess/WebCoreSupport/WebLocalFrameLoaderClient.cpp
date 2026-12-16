@@ -2394,6 +2394,12 @@ void WebLocalFrameLoaderClient::didExceedNetworkUsageThreshold()
     protect(WebProcess::singleton().ensureNetworkProcessConnection().connection())->sendWithAsyncReply(Messages::NetworkConnectionToWebProcess::ShouldOffloadIFrameForHost(url.host().toStringWithoutCopying()), WTF::move(action), 0);
 }
 
+void WebLocalFrameLoaderClient::addNetworkUsageToParentFrameResourceMonitor(size_t bytes)
+{
+    if (RefPtr webPage = m_frame->page())
+        webPage->send(Messages::WebPageProxy::AddNetworkUsageToParentFrameResourceMonitor(m_frame->frameID(), bytes));
+}
+
 #endif
 
 void WebLocalFrameLoaderClient::applyMonitorUnloadToOwnerFrame(WebCore::IFrameUnloadReason reason)

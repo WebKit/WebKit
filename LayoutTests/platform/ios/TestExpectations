@@ -117,6 +117,7 @@ media/wireless-route-monitoring.html [ Pass ]
 
 # Cocoa only tests
 http/tests/iframe-monitor [ Pass ]
+http/tests/site-isolation/iframe-monitor [ Pass ]
 
 # mac-only IPC test
 ipc/webpageproxy-correctionpanel-no-crash.html [ Skip ]
