@@ -29,7 +29,6 @@
 #if USE(GRAPHICS_LAYER_WC)
 
 #include "GPUConnectionToWebProcess.h"
-#include "MessageSenderInlines.h"
 #include "RemoteWCLayerTreeHostMessages.h"
 #include "WCUpdateInfo.h"
 #include "WebPage.h"
@@ -48,48 +47,34 @@ RemoteWCLayerTreeHostProxy::RemoteWCLayerTreeHostProxy(WebPage& page, bool usesO
 
 RemoteWCLayerTreeHostProxy::~RemoteWCLayerTreeHostProxy()
 {
-    disconnectGpuProcessIfNeeded();
+    if (RefPtr connection = m_connection)
+        connection->send(Messages::GPUConnectionToWebProcess::ReleaseWCLayerTreeHost(wcLayerTreeHostIdentifier()), 0, IPC::SendOption::DispatchMessageEvenWhenWaitingForSyncReply);
 }
 
-IPC::Connection* RemoteWCLayerTreeHostProxy::messageSenderConnection() const
+Ref<IPC::Connection> RemoteWCLayerTreeHostProxy::ensureConnection()
 {
-    return &const_cast<RemoteWCLayerTreeHostProxy&>(*this).ensureGPUProcessConnection().connection();
-}
-
-GPUProcessConnection& RemoteWCLayerTreeHostProxy::ensureGPUProcessConnection()
-{
-    if (!m_gpuProcessConnection.get()) {
-        Ref gpuProcessConnection = WebProcess::singleton().ensureGPUProcessConnection();
-        m_gpuProcessConnection = gpuProcessConnection.get();
-        gpuProcessConnection->addClient(*this);
-        gpuProcessConnection->connection().send(
-            Messages::GPUConnectionToWebProcess::CreateWCLayerTreeHost(wcLayerTreeHostIdentifier(), m_page->nativeWindowHandle(), m_usesOffscreenRendering),
-            0, IPC::SendOption::DispatchMessageEvenWhenWaitingForSyncReply);
-    }
-    ASSERT(m_gpuProcessConnection.get() == &WebProcess::singleton().ensureGPUProcessConnection());
-    return WebProcess::singleton().ensureGPUProcessConnection();
-}
-
-void RemoteWCLayerTreeHostProxy::disconnectGpuProcessIfNeeded()
-{
-    if (auto gpuProcessConnection = std::exchange(m_gpuProcessConnection, nullptr).get()) {
-        gpuProcessConnection->connection().send(Messages::GPUConnectionToWebProcess::ReleaseWCLayerTreeHost(wcLayerTreeHostIdentifier()), 0, IPC::SendOption::DispatchMessageEvenWhenWaitingForSyncReply);
-    }
+    assertIsMainRunLoop();
+    if (RefPtr connection = m_connection)
+        return connection.releaseNonNull();
+    Ref gpuProcessConnection = WebProcess::singleton().ensureGPUProcessConnection();
+    Ref connection = gpuProcessConnection->connection();
+    m_connection = connection.get();
+    gpuProcessConnection->addClient(*this);
+    connection->send(
+        Messages::GPUConnectionToWebProcess::CreateWCLayerTreeHost(wcLayerTreeHostIdentifier(), m_page->nativeWindowHandle(), m_usesOffscreenRendering),
+        0, IPC::SendOption::DispatchMessageEvenWhenWaitingForSyncReply);
+    return connection;
 }
 
 void RemoteWCLayerTreeHostProxy::gpuProcessConnectionDidClose(GPUProcessConnection& previousConnection)
 {
-    m_gpuProcessConnection = nullptr;
-}
-
-uint64_t RemoteWCLayerTreeHostProxy::messageSenderDestinationID() const
-{
-    return wcLayerTreeHostIdentifier().toUInt64();
+    ASSERT_UNUSED(previousConnection, m_connection.get() == &previousConnection.connection());
+    m_connection = nullptr;
 }
 
 void RemoteWCLayerTreeHostProxy::update(WCUpdateInfo&& updateInfo, CompletionHandler<void(std::optional<WebKit::UpdateInfo>)>&& completionHandler)
 {
-    sendWithAsyncReply(Messages::RemoteWCLayerTreeHost::Update(updateInfo), WTF::move(completionHandler));
+    ensureConnection()->sendWithAsyncReply(Messages::RemoteWCLayerTreeHost::Update(updateInfo), WTF::move(completionHandler), wcLayerTreeHostIdentifier());
 }
 
 } // namespace WebKit

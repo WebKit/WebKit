@@ -46,28 +46,29 @@ Ref<RemoteRemoteCommandListener> RemoteRemoteCommandListener::create(RemoteComma
 RemoteRemoteCommandListener::RemoteRemoteCommandListener(RemoteCommandListenerClient& client)
     : RemoteCommandListener(client)
 {
-    ensureGPUProcessConnection();
+    ensureConnection();
 }
 
 RemoteRemoteCommandListener::~RemoteRemoteCommandListener()
 {
-    if (RefPtr gpuProcessConnection = m_gpuProcessConnection.get()) {
+    if (RefPtr gpuProcessConnection = m_gpuProcessConnection) {
         gpuProcessConnection->messageReceiverMap().removeMessageReceiver(Messages::RemoteRemoteCommandListener::messageReceiverName(), identifier().toUInt64());
         gpuProcessConnection->connection().send(Messages::GPUConnectionToWebProcess::ReleaseRemoteCommandListener(identifier()), 0);
     }
 }
 
-GPUProcessConnection& RemoteRemoteCommandListener::ensureGPUProcessConnection()
+Ref<IPC::Connection> RemoteRemoteCommandListener::ensureConnection()
 {
-    if (!m_gpuProcessConnection.get()) {
-        Ref gpuProcessConnection = WebProcess::singleton().ensureGPUProcessConnection();
-        m_gpuProcessConnection = gpuProcessConnection.get();
-        gpuProcessConnection->addClient(*this);
-        gpuProcessConnection->messageReceiverMap().addMessageReceiver(Messages::RemoteRemoteCommandListener::messageReceiverName(), identifier().toUInt64(), *this);
-        gpuProcessConnection->connection().send(Messages::GPUConnectionToWebProcess::CreateRemoteCommandListener(identifier()), { });
-    }
-    ASSERT(m_gpuProcessConnection.get() == &WebProcess::singleton().ensureGPUProcessConnection());
-    return WebProcess::singleton().ensureGPUProcessConnection();
+    assertIsMainRunLoop();
+    if (RefPtr gpuProcessConnection = m_gpuProcessConnection)
+        return gpuProcessConnection->connection();
+    Ref gpuProcessConnection = WebProcess::singleton().ensureGPUProcessConnection();
+    m_gpuProcessConnection = gpuProcessConnection.get();
+    gpuProcessConnection->addClient(*this);
+    gpuProcessConnection->messageReceiverMap().addMessageReceiver(Messages::RemoteRemoteCommandListener::messageReceiverName(), identifier().toUInt64(), *this);
+    Ref connection = gpuProcessConnection->connection();
+    connection->send(Messages::GPUConnectionToWebProcess::CreateRemoteCommandListener(identifier()), { });
+    return connection;
 }
 
 void RemoteRemoteCommandListener::gpuProcessConnectionDidClose(GPUProcessConnection& gpuProcessConnection)
@@ -95,7 +96,7 @@ void RemoteRemoteCommandListener::updateSupportedCommands()
     m_currentCommands = supportedCommands;
     m_currentSupportSeeking = supportsSeeking();
 
-    protect(ensureGPUProcessConnection().connection())->send(Messages::RemoteRemoteCommandListenerProxy::UpdateSupportedCommands { copyToVector(supportedCommands), m_currentSupportSeeking }, identifier());
+    ensureConnection()->send(Messages::RemoteRemoteCommandListenerProxy::UpdateSupportedCommands { copyToVector(supportedCommands), m_currentSupportSeeking }, identifier());
 }
 
 }

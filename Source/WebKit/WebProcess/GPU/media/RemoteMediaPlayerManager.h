@@ -56,7 +56,8 @@ public:
 
     void setUseGPUProcess(bool);
 
-    GPUProcessConnection& gpuProcessConnection();
+    Ref<GPUProcessConnection> gpuProcessConnection();
+    Ref<IPC::Connection> ensureConnection();
 
     void didReceivePlayerMessage(IPC::Connection&, IPC::Decoder&);
 

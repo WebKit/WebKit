@@ -29,7 +29,6 @@
 
 #include "GPUProcessConnection.h"
 #include "MessageReceiver.h"
-#include "MessageSender.h"
 #include "UpdateInfo.h"
 #include "WCLayerTreeHostIdentifier.h"
 #include <wtf/TZoneMalloc.h>
@@ -40,8 +39,7 @@ namespace WebKit {
 struct WCUpdateInfo;
 
 class RemoteWCLayerTreeHostProxy
-    : private IPC::MessageSender
-    , private GPUProcessConnection::Client
+    : private GPUProcessConnection::Client
     , public ThreadSafeRefCountedAndCanMakeThreadSafeWeakPtr<RemoteWCLayerTreeHostProxy> {
     WTF_MAKE_TZONE_ALLOCATED(RemoteWCLayerTreeHostProxy);
 public:
@@ -54,17 +52,13 @@ public:
 
 private:
     WCLayerTreeHostIdentifier wcLayerTreeHostIdentifier() const { return m_wcLayerTreeHostIdentifier; };
-    GPUProcessConnection& ensureGPUProcessConnection();
-    void disconnectGpuProcessIfNeeded();
+    Ref<IPC::Connection> ensureConnection();
 
     // GPUProcessConnection::Client
     void gpuProcessConnectionDidClose(GPUProcessConnection&) final;
 
-    // IPC::MessageSender
-    IPC::Connection* messageSenderConnection() const override;
-    uint64_t messageSenderDestinationID() const override;
 
-    ThreadSafeWeakPtr<GPUProcessConnection> m_gpuProcessConnection;
+    ThreadSafeWeakPtr<IPC::Connection> m_connection;
     WCLayerTreeHostIdentifier m_wcLayerTreeHostIdentifier { WCLayerTreeHostIdentifier::generate() };
     WeakRef<WebPage> m_page;
     bool m_usesOffscreenRendering { false };

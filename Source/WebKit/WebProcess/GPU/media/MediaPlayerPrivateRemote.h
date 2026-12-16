@@ -107,7 +107,7 @@ public:
 
     WebCore::MediaPlayerEnums::MediaEngineIdentifier remoteEngineIdentifier() const { return m_remoteEngineIdentifier; }
     std::optional<WebCore::MediaPlayerIdentifier> identifier() const final { return m_id; }
-    IPC::Connection& connection() const { return manager()->gpuProcessConnection().connection(); }
+    Ref<IPC::Connection> ensureConnection() const { return manager()->ensureConnection(); }
     RefPtr<WebCore::MediaPlayer> player() const { return m_player.get(); }
 
     WebCore::MediaPlayer::ReadyState readyState() const final { return m_readyState; }
@@ -483,7 +483,7 @@ private:
 #if PLATFORM(COCOA)
     void pushVideoFrameMetadata(IPC::Connection&, WebCore::VideoFrameMetadata&&, RemoteVideoFrameReference, RemoteVideoFrameProxy::Properties&&);
 #endif
-    Ref<RemoteVideoFrameObjectHeapProxy> videoFrameObjectHeapProxy() const { return protect(manager()->gpuProcessConnection())->videoFrameObjectHeapProxy(); }
+    Ref<RemoteVideoFrameObjectHeapProxy> videoFrameObjectHeapProxy() const { return manager()->gpuProcessConnection()->videoFrameObjectHeapProxy(); }
 
     Ref<RemoteMediaPlayerManager> manager() const;
 

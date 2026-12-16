@@ -37,6 +37,10 @@
 #include <wtf/WeakPtr.h>
 #include <wtf/text/StringHash.h>
 
+namespace IPC {
+class Connection;
+}
+
 namespace WebCore {
 struct MediaEngineSupportParameters;
 }
@@ -58,6 +62,7 @@ public:
 
 private:
     Ref<RemoteMediaPlayerManager> manager() const;
+    Ref<IPC::Connection> connection() const;
 
     ThreadSafeWeakRef<RemoteMediaPlayerManager> m_manager;
     WebCore::MediaPlayerEnums::MediaEngineIdentifier m_engineIdentifier;
