@@ -30,7 +30,6 @@
 
 #import "Logging.h"
 #import "PictureInPictureSupport.h"
-#import "PlaybackSessionInterfaceAVKitLegacy.h"
 #import "TimeRanges.h"
 #import "UIViewControllerUtilities.h"
 #import "WebAVPlayerLayer.h"
@@ -436,7 +435,7 @@ void VideoPresentationInterfaceIOS::setInlineRect(const FloatRect& inlineRect, b
 
 WebAVPlayerController *VideoPresentationInterfaceIOS::playerController() const
 {
-    return downcast<PlaybackSessionInterfaceAVKitLegacy>(playbackSessionInterface()).playerController();
+    return playbackSessionInterface().playerController();
 }
 
 void VideoPresentationInterfaceIOS::applicationDidBecomeActive()
