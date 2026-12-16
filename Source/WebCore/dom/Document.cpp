@@ -11769,7 +11769,7 @@ AnimationTimelinesController& Document::ensureTimelinesController()
 {
     if (!m_timelinesController)
         lazyInitialize(m_timelinesController, makeUnique<AnimationTimelinesController>(*this));
-    return *m_timelinesController.get();
+    return *m_timelinesController;
 }
 
 bool Document::hasProgressBasedScrollDrivenAnimation() const
@@ -11788,7 +11788,7 @@ AnimationTriggersController& Document::ensureAnimationTriggersController()
 {
     if (!m_animationTriggersController)
         lazyInitialize(m_animationTriggersController, makeUnique<AnimationTriggersController>());
-    return *m_animationTriggersController.get();
+    return *m_animationTriggersController;
 }
 
 void Document::updateAnimationsAndSendEvents()
