@@ -654,6 +654,13 @@ void RemoteLayerTreeDrawingArea::adoptLayersFromDrawingArea(DrawingArea& oldDraw
             rootLayerInfo->viewOverlayRootLayer = WTF::move(viewOverlayRootLayer);
         // The size comes from mainFrameContentSizeChanged(), which a restore need not produce again.
         rootLayerInfo->layer->setSize(oldRootLayer.layer->size());
+
+        // The UI process asked for a full scrolling tree commit when it dropped our subtree, but that request can
+        // arrive before CreateWebPage and be consumed by a commit from the drawing area being replaced.
+#if ENABLE(ASYNC_SCROLLING)
+        if (RefPtr scrollingCoordinator = dynamicDowncast<RemoteScrollingCoordinator>(protect(m_webPage)->scrollingCoordinator()))
+            scrollingCoordinator->requestFullScrollingTreeCommit(rootLayerInfo->frameID);
+#endif
     }
 
     updateRootLayers();

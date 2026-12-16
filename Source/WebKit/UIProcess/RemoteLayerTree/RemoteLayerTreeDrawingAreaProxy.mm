@@ -139,8 +139,12 @@ void RemoteLayerTreeDrawingAreaProxy::addRemotePageDrawingAreaProxy(RemotePageDr
         if (scrollingCoordinator)
             scrollingCoordinator->willCommitLayerAndScrollingTrees();
         m_remoteLayerTreeHost->removeLayersFromProcess(processIdentifier);
-        if (scrollingCoordinator)
+        if (scrollingCoordinator) {
+            // The process will send its layers again, but the scrolling tree nodes it sent earlier still refer to the
+            // layers removed above.
+            scrollingCoordinator->removeHostedSubtreesFromProcess(processIdentifier);
             scrollingCoordinator->didCommitLayerAndScrollingTrees();
+        }
     }
     m_remotePageProcessState.add(processIdentifier, ProcessState(proxy.process(), proxy.webPageID()));
 }

@@ -1,0 +1,40 @@
+<style>
+body { margin: 0; }
+.scroller {
+    overflow: scroll;
+    width: 200px;
+    height: 100px;
+}
+.contents { height: 1000px; }
+.stacking { opacity: 0.75; }
+/* Its containing block is outside the scroller, but it paints into the scroller's contents through the stacking
+   context, so the scrolling tree gives it a positioned node that names the scroller's node. */
+.positioned {
+    position: absolute;
+    top: 10px;
+    left: 100px;
+    width: 50px;
+    height: 50px;
+    background-color: green;
+}
+</style>
+<div class="scroller" id="scroller">
+    <div class="contents">
+        <div class="stacking">
+            <div class="positioned" id="positioned"></div>
+        </div>
+    </div>
+</div>
+<script>
+onmessage = (event) => {
+    if (event.data == "change") {
+        document.getElementById("positioned").style.width = "60px";
+        document.getElementById("scroller").scrollTop += 10;
+    }
+    requestAnimationFrame(() => requestAnimationFrame(() => parent.postMessage("iframe responded to " + event.data, "*")));
+};
+onload = () => {
+    document.getElementById("scroller").scrollTop = 100;
+    requestAnimationFrame(() => requestAnimationFrame(() => parent.postMessage("iframe loaded", "*")));
+};
+</script>

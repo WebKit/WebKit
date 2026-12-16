@@ -1,0 +1,71 @@
+<!-- webkit-test-runner [ SiteIsolationEnabled=true AsyncOverflowScrollingEnabled=true ] -->
+<script src="/js-test-resources/js-test.js"></script>
+<script src="/js-test-resources/ui-helper.js"></script>
+<body>
+<script>
+description("Verifies that a cross-site iframe whose scrolling tree has a positioned node related to an overflow scroller keeps working after a main frame navigation to the iframe's site is cancelled.");
+jsTestIsAsync = true;
+
+function scrollingTree()
+{
+    return new Promise((resolve) => {
+        testRunner.runUIScript("(function() { return uiController.scrollingTreeIncludingNodeIDsAsText; })();", resolve);
+    });
+}
+
+function nextMessage()
+{
+    return new Promise((resolve) => window.addEventListener("message", (event) => resolve(event.data), { once: true }));
+}
+
+let iframeLoaded = nextMessage();
+
+window.addEventListener("load", async () => {
+    if (!window.testRunner || !testRunner.runUIScript) {
+        finishJSTest();
+        return;
+    }
+
+    await iframeLoaded;
+
+    // The iframe commits in its own transaction, so poll rather than assume it landed.
+    await UIHelper.waitForConditionAsync(async () => (await scrollingTree()).includes("active positioned nodes"), 120);
+    if ((await scrollingTree()).includes("active positioned nodes"))
+        testPassed("The iframe's positioned node is active");
+    else
+        testFailed("The iframe's positioned node is not active");
+
+    // A main frame navigation can take over the iframe's process only when the browsing context group has another page.
+    window.popup = open("/site-isolation/scrolling/resources/empty-iframe.html");
+
+    // This main frame navigation loads in the iframe's process and is cancelled by its 204 response.
+    location.href = "http://localhost:8000/navigation/resources/response204.pl";
+    await new Promise((resolve) => setTimeout(resolve, 1000));
+    await UIHelper.ensurePresentationUpdate();
+
+    // Make both processes commit again, so the UI process walks the scrolling tree's positioned nodes.
+    // The cancelled navigation can still be in flight, and messages to the iframe are dropped until it is
+    // cancelled, so keep posting until the iframe responds.
+    let iframeResponded = nextMessage();
+    let changeInterval = setInterval(() => document.querySelector("iframe").contentWindow.postMessage("change", "*"), 100);
+    iframeResponded.then(() => clearInterval(changeInterval));
+    document.body.style.backgroundColor = "rgb(250, 250, 250)";
+    await UIHelper.ensurePresentationUpdate();
+    await UIHelper.ensurePresentationUpdate();
+
+    window.result = await iframeResponded;
+    shouldBeEqualToString("result", "iframe responded to change");
+
+    // The iframe's process sends its scrolling tree again, so its positioned node comes back.
+    await UIHelper.waitForConditionAsync(async () => (await scrollingTree()).includes("active positioned nodes"), 120);
+    if ((await scrollingTree()).includes("active positioned nodes"))
+        testPassed("The iframe's positioned node is active after the cancelled navigation");
+    else
+        testFailed("The iframe's positioned node is not active after the cancelled navigation");
+
+    popup.close();
+    finishJSTest();
+});
+</script>
+<iframe width="300" height="200" src="http://localhost:8000/site-isolation/scrolling/resources/positioned-in-overflow-iframe.html"></iframe>
+</body>

@@ -49,6 +49,7 @@ public:
     void addHostedChild(Ref<ScrollingTreeNode>&& node) { m_hostedChildren.add(WTF::move(node)); }
     void removeHostedChildren();
     void removeHostedChild(ScrollingTreeNode&);
+    bool hostsNodesFromProcess(ProcessIdentifier) const;
 
 private:
     ScrollingTreeFrameHostingNode(ScrollingTree&, ScrollingNodeID);

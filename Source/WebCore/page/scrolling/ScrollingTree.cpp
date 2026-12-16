@@ -432,8 +432,19 @@ void ScrollingTree::removeFromActiveNodes(ScrollingTreeNode& node)
     // them and remain unresolvable via nodeForID() for the rest of the tree's lifetime.
     if (RefPtr positionedNode = dynamicDowncast<ScrollingTreePositionedNode>(node))
         m_activePositionedNodes.remove(*positionedNode);
-    else if (RefPtr scrollProxyNode = dynamicDowncast<ScrollingTreeOverflowScrollProxyNode>(node))
+    else if (RefPtr scrollProxyNode = dynamicDowncast<ScrollingTreeOverflowScrollProxyNode>(node)) {
         m_activeOverflowScrollProxyNodes.remove(*scrollProxyNode);
+        // A re-committed proxy node appends its ID to its overflow node's related nodes again, so remove the
+        // ID now to avoid a duplicate.
+        if (auto overflowNodeID = scrollProxyNode->overflowScrollingNodeID()) {
+            auto it = m_overflowRelatedNodesMap.find(*overflowNodeID);
+            if (it != m_overflowRelatedNodesMap.end()) {
+                it->value.removeAll(scrollProxyNode->scrollingNodeID());
+                if (it->value.isEmpty())
+                    m_overflowRelatedNodesMap.remove(it);
+            }
+        }
+    }
 
     // Active nodes can also reference the node going away, and those references resolve
     // by ID, so drop the referrers rather than leave them pointing at nothing.
@@ -441,6 +452,7 @@ void ScrollingTree::removeFromActiveNodes(ScrollingTreeNode& node)
         return;
 
     auto removedNodeID = node.scrollingNodeID();
+    m_overflowRelatedNodesMap.remove(removedNodeID);
 
     m_activeOverflowScrollProxyNodes.removeIf([removedNodeID](auto& scrollProxyNode) {
         return scrollProxyNode->overflowScrollingNodeID() == removedNodeID;
@@ -461,6 +473,36 @@ void ScrollingTree::removeFrameHostingNode(const ScrollingTreeFrameHostingNode& 
     auto it = m_hostedSubtrees.find(*hostingIdentifier);
     if (it != m_hostedSubtrees.end() && it->value.ptr() == &node)
         m_hostedSubtrees.remove(it);
+}
+
+void ScrollingTree::removeHostedSubtreesFromProcess(ProcessIdentifier processIdentifier)
+{
+    // Scrolling tree nodes reference the layers of the process that sent them. When that process's layers
+    // are removed, any hosted subtree containing its nodes goes stale, so remove those nodes. Removing a
+    // subtree also requests a full scrolling tree commit for its frame, so the process re-sends the subtree
+    // along with its new layers.
+    Locker locker { m_treeLock };
+    for (Ref frameHostingNode : copyToVector(m_hostedSubtrees.values())) {
+        if (frameHostingNode->hostsNodesFromProcess(processIdentifier))
+            frameHostingNode->removeHostedChildren();
+    }
+
+    // Subtrees waiting for their hosting node have had their layers connected already, so they go stale too.
+    HashSet<FrameIdentifier> unpairedFramesNeedingFullCommit;
+    m_hostedSubtreesNeedingPairing.removeIf([&](auto& entry) {
+        entry.value.removeAllMatching([&](auto& stateTree) {
+            bool hasNodesFromProcess = std::ranges::any_of(stateTree->nodeMap().keys(), [&](auto nodeID) {
+                return nodeID.processIdentifier() == processIdentifier;
+            });
+            if (hasNodesFromProcess)
+                unpairedFramesNeedingFullCommit.add(stateTree->rootFrameIdentifier());
+            return hasNodesFromProcess;
+        });
+        return entry.value.isEmpty();
+    });
+
+    for (auto frameID : unpairedFramesNeedingFullCommit)
+        hostedSubtreeNeedsFullCommit(frameID);
 }
 
 bool ScrollingTree::commitTreeStateInternal(std::unique_ptr<ScrollingStateTree>&& scrollingStateTree, std::optional<LayerHostingContextIdentifier> hostingContextIdentifier)

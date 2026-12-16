@@ -1,0 +1,12 @@
+Verifies that a cross-site iframe whose scrolling tree has a positioned node related to an overflow scroller keeps working after a main frame navigation to the iframe's site is cancelled.
+
+On success, you will see a series of "PASS" messages, followed by "TEST COMPLETE".
+
+
+PASS The iframe's positioned node is active
+PASS result is "iframe responded to change"
+PASS The iframe's positioned node is active after the cancelled navigation
+PASS successfullyParsed is true
+
+TEST COMPLETE
+

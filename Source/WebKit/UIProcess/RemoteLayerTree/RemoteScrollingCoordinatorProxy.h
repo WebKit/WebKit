@@ -232,6 +232,7 @@ public:
     void scrollingTreeNodeScrollbarVisibilityDidChange(WebCore::ScrollingNodeID, WebCore::ScrollbarOrientation, bool);
     void scrollingTreeNodeScrollbarMinimumThumbLengthDidChange(WebCore::ScrollingNodeID, WebCore::ScrollbarOrientation, int);
     void requestFullScrollingTreeCommitForFrame(WebCore::FrameIdentifier);
+    void removeHostedSubtreesFromProcess(WebCore::ProcessIdentifier);
     void receivedLastScrollingTreeNodeUpdateReply();
     NODELETE bool isMonitoringWheelEvents();
 
