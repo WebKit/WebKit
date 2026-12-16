@@ -2391,15 +2391,15 @@ end)
 llintJumpTrueOrFalseOp(jtrue, OpJtrue, 
     # Misc primitive
     macro (value, target) btinz value, 1, target end,
-    # Truthy Cell
-    macro (dispatch) end)
+    # Everything else
+    macro (value, scratch, target, fallThrough, slow) branchOnToBoolean(value, scratch, target, fallThrough, slow) end)
 
 
 llintJumpTrueOrFalseOp(jfalse, OpJfalse,
     # Misc primitive
     macro (value, target) btiz value, 1, target end,
-    # Truthy Cell
-    macro (dispatch) dispatch() end)
+    # Everything else
+    macro (value, scratch, target, fallThrough, slow) branchOnToBoolean(value, scratch, fallThrough, target, slow) end)
 
 compareOp(greater, OpGreater,
     macro (left, right, result) cigt left, right, result end,

@@ -940,12 +940,55 @@ llintOpWithReturn(op_mov, OpMov, macro (size, get, dispatch, return)
 end)
 
 
+macro branchOnToBoolean(value, scratch, truthy, falsy, slow)
+    btqnz value, notCellMask, .notCell
+    bbbeq JSCell::m_type[value], constexpr LastValueCompareCellType, .stringOrHeapBigInt
+    btbnz JSCell::m_flags[value], MasqueradesAsUndefined, slow
+    jmp truthy
+
+.stringOrHeapBigInt:
+    bbneq JSCell::m_type[value], StringType, slow
+    loadp JSString::m_fiber[value], scratch
+    btpnz scratch, isRopeInPointer, truthy
+    btinz StringImpl::m_length[scratch], truthy
+    jmp falsy
+
+.notCell:
+    bqb value, numberTag, .notInt32
+    btinz value, truthy
+    jmp falsy
+
+.notInt32:
+    btqz value, numberTag, slow
+    addq numberTag, value, scratch
+    fq2d scratch, ft0
+    move 0, scratch
+    ci2ds scratch, ft1
+    # NaN is falsy.
+    bdequn ft0, ft1, falsy
+    jmp truthy
+end
+
+
 llintOpWithReturn(op_not, OpNot, macro (size, get, dispatch, return)
     get(m_operand, t0)
     loadConstantOrVariable(size, t0, t2)
     xorq ValueFalse, t2
-    btqnz t2, ~1, .opNotSlow
+    btqnz t2, ~1, .notBoolean
     xorq ValueTrue, t2
+    return(t2)
+
+.notBoolean:
+    xorq ValueFalse, t2
+    btqz t2, ~0xf, .falsy # undefined or null.
+    branchOnToBoolean(t2, t0, .truthy, .falsy, .opNotSlow)
+
+.truthy:
+    move ValueFalse, t2
+    return(t2)
+
+.falsy:
+    move ValueTrue, t2
     return(t2)
 
 .opNotSlow:
@@ -2287,19 +2330,17 @@ end, macro (size, get, dispatch, setLargeTypedArray, slowPath)
     jmp slowPath
 end)
 
-macro llintJumpTrueOrFalseOp(opcodeName, opcodeStruct, miscConditionOp, truthyCellConditionOp)
+macro llintJumpTrueOrFalseOp(opcodeName, opcodeStruct, miscConditionOp, toBooleanOp)
     llintOpWithJump(op_%opcodeName%, opcodeStruct, macro (size, get, jump, dispatch)
         get(m_condition, t1)
         loadConstantOrVariable(size, t1, t0)
-        btqnz t0, ~0xf, .maybeCell
+        btqnz t0, ~0xf, .notMisc
         miscConditionOp(t0, .target)
+    .fallThrough:
         dispatch()
 
-    .maybeCell:
-        btqnz t0, notCellMask, .slow
-        bbbeq JSCell::m_type[t0], constexpr LastValueCompareCellType, .slow
-        btbnz JSCell::m_flags[t0], constexpr MasqueradesAsUndefined, .slow
-        truthyCellConditionOp(dispatch)
+    .notMisc:
+        toBooleanOp(t0, t1, .target, .fallThrough, .slow)
 
     .target:
         jump(m_targetLabel)
@@ -2316,8 +2357,7 @@ macro equalNullJumpOp(opcodeName, opcodeStruct, cellHandler, immediateHandler)
         get(m_value, t1)
         loadConstantOrVariable(size, t1, t0)
         btqnz t0, notCellMask, .immediate
-        loadStructureWithScratch(t0, t2, t1)
-        cellHandler(t2, JSCell::m_flags[t0], .target)
+        cellHandler(t0, t2, t1, .target)
         dispatch()
 
     .target:
@@ -2331,8 +2371,9 @@ macro equalNullJumpOp(opcodeName, opcodeStruct, cellHandler, immediateHandler)
 end
 
 equalNullJumpOp(jeq_null, OpJeqNull,
-    macro (structure, value, target) 
-        btbz value, MasqueradesAsUndefined, .notMasqueradesAsUndefined
+    macro (cell, structure, scratch, target)
+        btbz JSCell::m_flags[cell], MasqueradesAsUndefined, .notMasqueradesAsUndefined
+        loadStructureWithScratch(cell, structure, scratch)
         loadp CodeBlock[cfr], t0
         loadp CodeBlock::m_globalObject[t0], t0
         bpeq Structure::m_realm[structure], t0, target
@@ -2342,8 +2383,9 @@ equalNullJumpOp(jeq_null, OpJeqNull,
 
 
 equalNullJumpOp(jneq_null, OpJneqNull,
-    macro (structure, value, target) 
-        btbz value, MasqueradesAsUndefined, target
+    macro (cell, structure, scratch, target)
+        btbz JSCell::m_flags[cell], MasqueradesAsUndefined, target
+        loadStructureWithScratch(cell, structure, scratch)
         loadp CodeBlock[cfr], t0
         loadp CodeBlock::m_globalObject[t0], t0
         bpneq Structure::m_realm[structure], t0, target
