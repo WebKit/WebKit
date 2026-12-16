@@ -73,6 +73,7 @@ private:
     void expandFilterRegionForSVGReferences();
 
     OptionSet<FilterRenderingMode> supportedFilterRenderingModes(OptionSet<FilterRenderingMode> preferredFilterRenderingModes) const final;
+    bool renderingTaintsOrigin() const final;
 
     WTF::TextStream& externalRepresentation(WTF::TextStream&, FilterRepresentation) const final;
 

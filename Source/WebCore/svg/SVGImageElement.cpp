@@ -124,17 +124,7 @@ bool SVGImageElement::renderingTaintsOrigin() const
     if (!cachedImage)
         return false;
 
-    RefPtr image = cachedImage->image();
-    if (!image)
-        return false;
-
-    if (image->renderingTaintsOrigin())
-        return true;
-
-    if (image->sourceURL().protocolIsData())
-        return false;
-
-    return cachedImage->isCORSCrossOrigin();
+    return cachedImage->renderingTaintsOrigin();
 }
 
 void SVGImageElement::attributeChanged(const QualifiedName& name, const AtomString& oldValue, const AtomString& newValue, AttributeModificationReason attributeModificationReason)

@@ -134,9 +134,44 @@ bool CanvasRenderingContext::taintsOrigin(const CanvasPattern* pattern)
     return pattern && !pattern->originClean();
 }
 
+bool CanvasRenderingContext::taintsOrigin(const Filter* filter)
+{
+    return filter && filter->renderingTaintsOrigin();
+}
+
 bool CanvasRenderingContext::taintsOrigin(const CanvasBase* sourceCanvas)
 {
+<<<<<<< HEAD
     return sourceCanvas && !isOriginClean(*sourceCanvas, *protect(protect(m_canvas)->securityOrigin()));
+=======
+    return sourceCanvas && !sourceCanvas->originClean();
+}
+
+bool CanvasRenderingContext::taintsOrigin(const CachedImage* cachedImage)
+{
+    if (!cachedImage)
+        return false;
+
+    // FIXME: Call CachedImage::renderingTaintsOrigin() and remove this code.
+    RefPtr image = cachedImage->image();
+    if (!image)
+        return false;
+
+    // FIXME: Is it correct to call protocolIsData() before calling renderingTaintsOrigin()?
+    if (image->sourceURL().protocolIsData())
+        return false;
+
+    if (image->renderingTaintsOrigin())
+        return true;
+
+    if (cachedImage->isCORSCrossOrigin())
+        return true;
+
+    ASSERT(m_canvas->securityOrigin());
+    ASSERT(cachedImage->origin());
+    ASSERT(m_canvas->securityOrigin()->toString() == cachedImage->origin()->toString());
+    return false;
+>>>>>>> b0d7ffb5e1db (Canvas should be tainted after drawing a filter which has cross domain <feimage> effect)
 }
 
 bool CanvasRenderingContext::taintsOrigin(const HTMLImageElement* element)

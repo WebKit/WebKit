@@ -646,6 +646,21 @@ bool CachedImage::isOriginClean(SecurityOrigin* origin)
     return !loadFailedOrCanceled() && isCORSSameOrigin();
 }
 
+bool CachedImage::renderingTaintsOrigin() const
+{
+    RefPtr image = this->image();
+    if (!image)
+        return false;
+
+    if (image->renderingTaintsOrigin())
+        return true;
+
+    if (image->sourceURL().protocolIsData())
+        return false;
+
+    return isCORSCrossOrigin();
+}
+
 CachedResource::RevalidationDecision CachedImage::makeRevalidationDecision(CachePolicy cachePolicy) const
 {
     if (isManuallyCached()) [[unlikely]] {

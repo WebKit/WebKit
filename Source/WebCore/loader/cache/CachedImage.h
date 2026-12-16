@@ -73,7 +73,12 @@ public:
     RevalidationDecision makeRevalidationDecision(CachePolicy) const override;
     void load(CachedResourceLoader&) override;
 
+<<<<<<< HEAD
     NODELETE bool isOriginClean(SecurityOrigin*);
+=======
+    bool NODELETE isOriginClean(SecurityOrigin*);
+    bool renderingTaintsOrigin() const;
+>>>>>>> b0d7ffb5e1db (Canvas should be tainted after drawing a filter which has cross domain <feimage> effect)
 
     NODELETE bool isClientWaitingForAsyncDecoding(const CachedImageClient&) const;
     void addClientWaitingForAsyncDecoding(CachedImageClient&);

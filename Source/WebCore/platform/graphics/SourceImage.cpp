@@ -32,8 +32,9 @@
 
 namespace WebCore {
 
-SourceImage::SourceImage(ImageVariant&& imageVariant)
+SourceImage::SourceImage(ImageVariant&& imageVariant, bool renderingTaintsOrigin)
     : m_imageVariant(WTF::move(imageVariant))
+    , m_renderingTaintsOrigin(renderingTaintsOrigin)
 {
 }
 
@@ -48,7 +49,16 @@ bool SourceImage::operator==(const SourceImage& other) const
     return imageIdentifier() == other.imageIdentifier();
 }
 
+<<<<<<< HEAD
 NODELETE static inline NativeImage* nativeImageOf(const SourceImage::ImageVariant& imageVariant)
+=======
+bool SourceImage::renderingTaintsOrigin() const
+{
+    return m_renderingTaintsOrigin;
+}
+
+static inline NativeImage* nativeImageOf(const SourceImage::ImageVariant& imageVariant)
+>>>>>>> b0d7ffb5e1db (Canvas should be tainted after drawing a filter which has cross domain <feimage> effect)
 {
     if (auto* nativeImage = std::get_if<Ref<NativeImage>>(&imageVariant))
         return nativeImage->ptr();
