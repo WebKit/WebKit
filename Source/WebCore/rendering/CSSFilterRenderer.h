@@ -59,6 +59,7 @@ public:
     FilterStyleVector createFilterStyles(GraphicsContext&, const FilterStyle& sourceStyle) const final;
 
     static bool isIdentity(const RenderElement&, const Style::Filter&);
+    static bool hasFEImageTaintingOrigin(const RenderElement&, const Style::Filter&);
     static IntOutsets calculateOutsets(const RenderElement&, const Style::Filter&, const FloatRect& targetBoundingBox);
 
 private:

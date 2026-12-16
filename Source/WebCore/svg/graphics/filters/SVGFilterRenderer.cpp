@@ -29,6 +29,8 @@
 #include "GeometryUtilities.h"
 #include "GraphicsContext.h"
 #include "Logging.h"
+#include "SVGElementTypeHelpers.h"
+#include "SVGFEImageElement.h"
 #include "SVGFilterEffectGraph.h"
 #include "SVGFilterElement.h"
 #include "SVGFilterPrimitiveGraph.h"
@@ -204,6 +206,23 @@ bool SVGFilterRenderer::isIdentity(SVGFilterElement& filterElement)
     });
 
     return isIdentity;
+}
+
+bool SVGFilterRenderer::hasFEImageTaintingOrigin(SVGFilterElement& filterElement, SecurityOrigin& origin)
+{
+    auto graph = buildFilterPrimitiveGraph(filterElement);
+    if (!graph)
+        return false;
+
+    bool hasFEImageTaintingOrigin = false;
+    graph->visit([&](SVGFilterPrimitiveStandardAttributes& primitive, unsigned) {
+        if (RefPtr feImage = dynamicDowncast<SVGFEImageElement>(primitive)) {
+            if (!feImage->isOriginClean(origin))
+                hasFEImageTaintingOrigin = true;
+        }
+    });
+
+    return hasFEImageTaintingOrigin;
 }
 
 IntOutsets SVGFilterRenderer::calculateOutsets(SVGFilterElement& filterElement, const FloatRect& targetBoundingBox)

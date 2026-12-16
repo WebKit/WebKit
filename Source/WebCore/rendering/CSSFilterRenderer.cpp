@@ -116,6 +116,15 @@ static bool isIdentityReferenceFilter(const Style::FilterReference& filterRefere
     return SVGFilterRenderer::isIdentity(*filterElement);
 }
 
+static bool hasFEImageTaintingOriginReferenceFilter(const Style::FilterReference& filterReference, const RenderElement& renderer, SecurityOrigin& origin)
+{
+    RefPtr filterElement = referenceFilterElement(filterReference, renderer);
+    if (!filterElement)
+        return false;
+
+    return SVGFilterRenderer::hasFEImageTaintingOrigin(*filterElement, origin);
+}
+
 static IntOutsets calculateReferenceFilterOutsets(const Style::FilterReference& filterReference, const RenderElement& renderer, const FloatRect& targetBoundingBox)
 {
     RefPtr filterElement = referenceFilterElement(filterReference, renderer);
@@ -349,6 +358,19 @@ bool CSSFilterRenderer::isIdentity(const RenderElement& renderer, const Style::F
     }
 
     return true;
+}
+
+bool CSSFilterRenderer::hasFEImageTaintingOrigin(const RenderElement& renderer, const Style::Filter& filter)
+{
+    Ref origin = protect(renderer.document())->securityOrigin();
+    return std::ranges::any_of(filter, [&](auto& value) {
+        return WTF::switchOn(value,
+            [&](const Style::FilterReference& filterReference) {
+                return hasFEImageTaintingOriginReferenceFilter(filterReference, renderer, origin);
+            },
+            [](const auto&) { return false; }
+        );
+    });
 }
 
 IntOutsets CSSFilterRenderer::calculateOutsets(const RenderElement& renderer, const Style::Filter& filter, const FloatRect& targetBoundingBox)

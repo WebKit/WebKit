@@ -29,6 +29,8 @@
 
 namespace WebCore {
 
+class SecurityOrigin;
+
 namespace Style {
 class Image;
 }
@@ -46,6 +48,7 @@ public:
     void deref() const final { SVGFilterPrimitiveStandardAttributes::deref(); }
 
     bool renderingTaintsOrigin() const;
+    bool isOriginClean(SecurityOrigin&) const;
 
     const SVGPreserveAspectRatioValue& preserveAspectRatio() const LIFETIME_BOUND { return m_preserveAspectRatio->currentValue(); }
     SVGAnimatedPreserveAspectRatio& preserveAspectRatioAnimated() LIFETIME_BOUND { return m_preserveAspectRatio; }

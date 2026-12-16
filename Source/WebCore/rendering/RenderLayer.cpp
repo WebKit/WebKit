@@ -1105,6 +1105,9 @@ bool RenderLayer::shouldPaintWithFilters(const Style::Filter& filter, OptionSet<
     if (CSSFilterRenderer::isIdentity(renderer(), filter))
         return false;
 
+    if (paintBehavior.contains(PaintBehavior::RecordCanvasDrawable) && CSSFilterRenderer::hasFEImageTaintingOrigin(renderer(), filter))
+        return false;
+
     if (paintBehavior & PaintBehavior::FlattenCompositingLayers)
         return true;
 

@@ -87,6 +87,12 @@ bool SVGFEImageElement::renderingTaintsOrigin() const
     return image && image->renderingTaintsOrigin();
 }
 
+bool SVGFEImageElement::isOriginClean(SecurityOrigin& origin) const
+{
+    RefPtr cachedImage = m_cachedImage;
+    return !cachedImage || cachedImage->isOriginClean(&origin);
+}
+
 void SVGFEImageElement::clearResourceReferences()
 {
     if (RefPtr cachedImage = std::exchange(m_cachedImage, nullptr))
@@ -100,6 +106,7 @@ void SVGFEImageElement::requestImageResource()
 {
     ResourceLoaderOptions options = CachedResourceLoader::defaultCachedResourceOptions();
     options.contentSecurityPolicyImposition = isInUserAgentShadowTree() ? ContentSecurityPolicyImposition::SkipPolicyCheck : ContentSecurityPolicyImposition::DoPolicyCheck;
+    options.sameOriginDataURLFlag = SameOriginDataURLFlag::Set;
 
     CachedResourceRequest request(ResourceRequest(protect(document())->encodingParseURL(href())), options);
     request.setInitiator(*this);
