@@ -2080,6 +2080,61 @@ TEST_P(ConnectionRunLoopTest, RunLoopWaitForAndDispatchImmediately)
     localReferenceBarrier();
 }
 
+// A nested run loop in a sync message handler dispatched by the wait must not dispatch later messages first.
+TEST_P(ConnectionRunLoopTest, WaitForAndDispatchImmediatelyKeepsOrderWhenSyncMessageHandlerSpinsRunLoop)
+{
+    ASSERT_TRUE(openA());
+
+    constexpr uint64_t syncMessageID = 1;
+    constexpr uint64_t waitedForMessageID = 2;
+    constexpr uint64_t laterMessageID = 3;
+
+    IPC::Error waitError = IPC::Error::NoError;
+    BinarySemaphore waitDone;
+    auto runLoop = createRunLoop(RUN_LOOP_NAME);
+    runLoop->dispatch([&] {
+        bool laterMessageWasDispatched = false;
+        bClient().setAsyncMessageHandler([&](IPC::Connection&, IPC::Decoder& decoder) -> bool {
+            if (decoder.destinationID() == laterMessageID)
+                laterMessageWasDispatched = true;
+            return false;
+        });
+        bClient().setSyncMessageHandler([&](IPC::Connection& connection, IPC::Decoder& decoder, UniqueRef<IPC::Encoder>& encoder) -> bool {
+            bClient().addMessage(decoder);
+            connection.sendSyncReply(WTF::move(encoder));
+            auto deadline = MonotonicTime::now() + kDefaultWaitForTimeout;
+            while (!laterMessageWasDispatched && MonotonicTime::now() < deadline)
+                RunLoop::currentSingleton().cycle();
+            return true;
+        });
+        ASSERT_TRUE(openB());
+
+        waitError = b()->waitForAndDispatchImmediately<MockTestMessage1>(waitedForMessageID, kDefaultWaitForTimeout, IPC::WaitForOption::DispatchIncomingSyncMessagesWhileWaiting);
+        waitDone.signal();
+    });
+
+    auto result = a()->sendSync(MockTestSyncMessage(), syncMessageID, kDefaultWaitForTimeout);
+    EXPECT_TRUE(result.succeeded());
+    a()->send(MockTestMessage1 { }, waitedForMessageID);
+    a()->send(MockTestMessage1 { }, laterMessageID);
+    waitDone.wait();
+
+    EXPECT_EQ(waitError, IPC::Error::WaitingOnAlreadyDispatchedMessage);
+    auto messages = bClient().takeMessages();
+    ASSERT_EQ(messages.size(), 3u);
+    EXPECT_EQ(messages[0].messageName, MockTestSyncMessage::name());
+    EXPECT_EQ(messages[0].destinationID, syncMessageID);
+    EXPECT_EQ(messages[1].messageName, MockTestMessage1::name());
+    EXPECT_EQ(messages[1].destinationID, waitedForMessageID);
+    EXPECT_EQ(messages[2].messageName, MockTestMessage1::name());
+    EXPECT_EQ(messages[2].destinationID, laterMessageID);
+
+    runLoop->dispatch([&] {
+        b()->invalidate();
+    });
+    localReferenceBarrier();
+}
+
 #if PLATFORM(MAC) && __MAC_OS_X_VERSION_MIN_REQUIRED >= 260000
 TEST_P(ConnectionRunLoopTest, DISABLED_SendLocalSyncMessageWithDataReply)
 #else

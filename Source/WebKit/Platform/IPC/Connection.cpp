@@ -115,11 +115,15 @@ public:
     bool processIncomingMessage(Connection& connectionForLockCheck, UniqueRef<Decoder>&) WTF_REQUIRES_LOCK(connectionForLockCheck.m_incomingMessagesLock);
 
     // Dispatch pending messages that should be dispatched while waiting for a sync reply.
-    void dispatchMessages(NOESCAPE const Function<void(MessageName, uint64_t)>& willDispatchMessage = { });
+    void dispatchMessages();
 
     // Dispatch pending messages that should be dispatched while waiting for a sync reply,
     // up until the message with the provided identifier.
     void dispatchMessagesUntil(MessageIdentifier lastMessageToDispatch);
+
+    // Dispatch pending messages that should be dispatched while waiting for a sync reply,
+    // and were queued before the provided identifier was generated.
+    void dispatchMessagesQueuedBefore(MessageIdentifier);
 
     // Add matching pending messages to the provided MessageReceiveQueue.
     void enqueueMatchingMessages(Connection&, MessageReceiveQueue&, const ReceiverMatcher&);
@@ -157,7 +161,7 @@ private:
 
         void dispatch()
         {
-            Ref { connection }->dispatchMessage(WTF::move(message));
+            Ref { connection }->dispatchMessage(WTF::move(message), identifier);
         }
     };
     Deque<ConnectionAndIncomingMessage> m_messagesBeingDispatched; // Only used on the main thread.
@@ -246,7 +250,7 @@ bool Connection::SyncMessageState::processIncomingMessage(Connection& connection
     return true;
 }
 
-void Connection::SyncMessageState::dispatchMessages(NOESCAPE const Function<void(MessageName, uint64_t)>& willDispatchMessage)
+void Connection::SyncMessageState::dispatchMessages()
 {
     assertIsCurrent(m_dispatcher.get());
     {
@@ -259,12 +263,8 @@ void Connection::SyncMessageState::dispatchMessages(NOESCAPE const Function<void
         }
     }
 
-    while (!m_messagesBeingDispatched.isEmpty()) {
-        auto messageToDispatch = m_messagesBeingDispatched.takeFirst();
-        if (willDispatchMessage)
-            willDispatchMessage(messageToDispatch.message->messageName(), messageToDispatch.message->destinationID());
-        messageToDispatch.dispatch();
-    }
+    while (!m_messagesBeingDispatched.isEmpty())
+        m_messagesBeingDispatched.takeFirst().dispatch();
 }
 
 void Connection::SyncMessageState::dispatchMessagesUntil(MessageIdentifier lastMessageToDispatch)
@@ -280,6 +280,19 @@ void Connection::SyncMessageState::dispatchMessagesUntil(MessageIdentifier lastM
             if (m_messagesBeingDispatched.last().identifier == lastMessageToDispatch)
                 break;
         }
+    }
+
+    while (!m_messagesBeingDispatched.isEmpty())
+        m_messagesBeingDispatched.takeFirst().dispatch();
+}
+
+void Connection::SyncMessageState::dispatchMessagesQueuedBefore(MessageIdentifier identifier)
+{
+    assertIsCurrent(m_dispatcher.get());
+    {
+        Locker locker { m_lock };
+        while (!m_messagesToDispatchWhileWaitingForSyncReply.isEmpty() && m_messagesToDispatchWhileWaitingForSyncReply.first().identifier < identifier)
+            m_messagesBeingDispatched.append(m_messagesToDispatchWhileWaitingForSyncReply.takeFirst());
     }
 
     while (!m_messagesBeingDispatched.isEmpty())
@@ -968,39 +981,43 @@ auto Connection::waitForMessage(WaitForMessageState& waitingForMessage, Timeout 
         m_waitingForMessage = &waitingForMessage;
     }
 
+    SetForScope isWaitingForMessage { m_isWaitingForMessage, true };
+
     // Now wait for it to be set.
+    std::optional<MessageIdentifier> decoderIdentifier;
     while (true) {
         // Handle any messages that are blocked on a response from us.
-        bool wasMessageToWaitForAlreadyDispatched = false;
-        protect(m_syncState)->dispatchMessages([&](auto nameOfMessageToDispatch, uint64_t destinationOfMessageToDispatch) {
-            wasMessageToWaitForAlreadyDispatched |= waitingForMessage.messageName == nameOfMessageToDispatch && waitingForMessage.destinationID == destinationOfMessageToDispatch;
-        });
+        protect(m_syncState)->dispatchMessages();
 
         Locker locker { m_waitForMessageLock };
 
-        if (wasMessageToWaitForAlreadyDispatched) {
+        if (m_waitingForMessage->wasDispatched) {
             m_waitingForMessage = nullptr;
             return makeUnexpected(Error::WaitingOnAlreadyDispatchedMessage);
         }
 
-        if (m_inDispatchSyncMessageCount && !timeout.isInfinity()) [[unlikely]] {
-            RELEASE_LOG_ERROR(IPC, "Connection::waitForMessage(%" PUBLIC_LOG_STRING "): Exiting immediately, since we're handling a sync message already", waitingForMessage.description());
-            m_waitingForMessage = nullptr;
-            return makeUnexpected(Error::AttemptingToWaitInsideSyncMessageHandling);
+        bool didTimeout = false;
+        if (!m_waitingForMessage->decoder) {
+            if (m_inDispatchSyncMessageCount && !timeout.isInfinity()) [[unlikely]] {
+                RELEASE_LOG_ERROR(IPC, "Connection::waitForMessage(%" PUBLIC_LOG_STRING "): Exiting immediately, since we're handling a sync message already", waitingForMessage.description());
+                m_waitingForMessage = nullptr;
+                return makeUnexpected(Error::AttemptingToWaitInsideSyncMessageHandling);
+            }
+
+            if (!isValid()) {
+                m_waitingForMessage = nullptr;
+                return makeUnexpected(Error::InvalidConnection);
+            }
+
+            didTimeout = !m_waitForMessageCondition.waitUntil(m_waitForMessageLock, timeout.deadline());
         }
 
+        // Check `decoder` before `didTimeout` because the receive thread can set it after the wait times out.
         if (m_waitingForMessage->decoder) {
-            auto decoder = makeUniqueRefFromNonNullUniquePtr(WTF::move(m_waitingForMessage->decoder));
-            m_waitingForMessage = nullptr;
-            return { WTF::move(decoder) };
+            decoderIdentifier = m_waitingForMessage->decoderIdentifier;
+            break;
         }
 
-        if (!isValid()) {
-            m_waitingForMessage = nullptr;
-            return makeUnexpected(Error::InvalidConnection);
-        }
-
-        bool didTimeout = !m_waitForMessageCondition.waitUntil(m_waitForMessageLock, timeout.deadline());
         if (didTimeout) {
             m_waitingForMessage = nullptr;
             return makeUnexpected(Error::Timeout);
@@ -1013,7 +1030,15 @@ auto Connection::waitForMessage(WaitForMessageState& waitingForMessage, Timeout 
         }
     }
 
-    return makeUnexpected(Error::Unspecified);
+    // Messages queued before the waited-for message arrived stay ahead of it.
+    protect(m_syncState)->dispatchMessagesQueuedBefore(*decoderIdentifier);
+
+    Locker locker { m_waitForMessageLock };
+    std::unique_ptr<Decoder> decoder = WTF::move(m_waitingForMessage->decoder);
+    m_waitingForMessage = nullptr;
+    if (!decoder)
+        return makeUnexpected(Error::WaitingOnAlreadyDispatchedMessage);
+    return makeUniqueRefFromNonNullUniquePtr(WTF::move(decoder));
 }
 
 bool Connection::pushPendingSyncRequestID(SyncRequestID syncRequestID)
@@ -1291,9 +1316,10 @@ void Connection::processIncomingMessage(UniqueRef<Decoder> message)
     }
 
     // Check if we're waiting for this message, or if we need to interrupt waiting due to an incoming sync message.
-    if (m_waitingForMessage && !m_waitingForMessage->decoder) {
+    if (m_waitingForMessage && !m_waitingForMessage->decoder && !m_waitingForMessage->wasDispatched) {
         if (isWaitedForMessage(*m_waitingForMessage, message)) {
             m_waitingForMessage->decoder = message.moveToUniquePtr();
+            m_waitingForMessage->decoderIdentifier = MessageIdentifier::generate();
             ASSERT(m_waitingForMessage->decoder);
             shouldNotifyWaitForMessageCondition = true;
             return;
@@ -1709,7 +1735,7 @@ void Connection::dispatchMessage(Decoder& decoder)
 #endif
 }
 
-void Connection::dispatchMessage(UniqueRef<Decoder> message)
+void Connection::dispatchMessage(UniqueRef<Decoder> message, std::optional<MessageIdentifier> syncStateIdentifier)
 {
     if (!m_syncState)
         return;
@@ -1727,6 +1753,9 @@ void Connection::dispatchMessage(UniqueRef<Decoder> message)
             return;
         }
     }
+
+    if (m_isWaitingForMessage) [[unlikely]]
+        dispatchWaitedForMessageBefore(message.get(), syncStateIdentifier);
 
     if (message->shouldUseFullySynchronousModeForTesting()) {
         if (!m_fullySynchronousModeIsAllowedForTesting) {
@@ -1774,6 +1803,31 @@ void Connection::dispatchMessage(UniqueRef<Decoder> message)
 #endif
     if (didReceiveInvalidMessage && isValid())
         protect(client())->didReceiveInvalidMessage(*this, message->messageName(), message->indicesOfObjectsFailingDecoding());
+}
+
+// Dispatch a message already handed to an enclosing `waitForMessage()` before any message that arrived after it.
+void Connection::dispatchWaitedForMessageBefore(const Decoder& message, std::optional<MessageIdentifier> syncStateIdentifier)
+{
+    std::unique_ptr<Decoder> waitedForMessage;
+    {
+        Locker waitForMessageLocker { m_waitForMessageLock };
+        if (!m_waitingForMessage || m_waitingForMessage->wasDispatched)
+            return;
+
+        if (!m_waitingForMessage->decoder) {
+            Locker incomingMessagesLocker { m_incomingMessagesLock };
+            m_waitingForMessage->wasDispatched = isWaitedForMessage(*m_waitingForMessage, message);
+            return;
+        }
+
+        if (syncStateIdentifier && *syncStateIdentifier < *m_waitingForMessage->decoderIdentifier)
+            return;
+
+        waitedForMessage = WTF::move(m_waitingForMessage->decoder);
+        m_waitingForMessage->wasDispatched = true;
+    }
+
+    dispatchMessage(makeUniqueRefFromNonNullUniquePtr(WTF::move(waitedForMessage)));
 }
 
 size_t Connection::numberOfMessagesToProcess(size_t totalMessages)
