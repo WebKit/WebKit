@@ -1,0 +1,17 @@
+first
+second
+lastx
+first
+last
+new
+first
+aa
+PASS: Appending to the last line does not move the first line.
+PASS: The last line was repainted.
+PASS: The first line was not repainted.
+PASS: Appending a line moves the first line up.
+PASS: The old first line was repainted.
+PASS: The new first line was repainted.
+PASS: Removing a line from content that fills the container moves the first line down.
+PASS: The old first line was repainted.
+PASS: The new first line was repainted.

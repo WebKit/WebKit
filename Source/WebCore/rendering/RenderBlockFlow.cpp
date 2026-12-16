@@ -888,17 +888,15 @@ void RenderBlockFlow::dirtyForLayoutFromPercentageHeightDescendantsIfBasisChange
 
 LayoutUnit RenderBlockFlow::shiftForAlignContent(LayoutUnit intrinsicLogicalHeight, LayoutUnit& repaintLogicalTop, LayoutUnit& repaintLogicalBottom)
 {
-    auto updateRepaintRange = [&](LayoutUnit space) {
-        if (space < 0_lu)
-            repaintLogicalTop += space;
-        else
-            repaintLogicalBottom += space;
-    };
-
     if (CheckedPtr inlineLayout = this->inlineLayout()) {
+        auto contentTopAndBottomBeforeAlignment = inlineContentTopAndBottomIncludingInkOverflow();
         auto borderPaddingAndScrollbarLogicalHeight = borderAndPaddingLogicalHeight() + scrollbarLogicalHeight();
         auto space = inlineLayout->applyAlignContent(logicalHeight() - borderPaddingAndScrollbarLogicalHeight, intrinsicLogicalHeight - borderPaddingAndScrollbarLogicalHeight);
-        updateRepaintRange(space);
+        auto contentTopAndBottomAfterAlignment = inlineContentTopAndBottomIncludingInkOverflow();
+        if (contentTopAndBottomAfterAlignment != contentTopAndBottomBeforeAlignment) {
+            repaintLogicalTop = std::min(repaintLogicalTop, LayoutUnit::fromFloatFloor(std::min(contentTopAndBottomBeforeAlignment.first, contentTopAndBottomAfterAlignment.first)));
+            repaintLogicalBottom = std::max(repaintLogicalBottom, LayoutUnit::fromFloatCeil(std::max(contentTopAndBottomBeforeAlignment.second, contentTopAndBottomAfterAlignment.second)));
+        }
         return space;
     }
 
@@ -945,7 +943,10 @@ LayoutUnit RenderBlockFlow::shiftForAlignContent(LayoutUnit intrinsicLogicalHeig
         }
     }
 
-    updateRepaintRange(space);
+    if (space < 0_lu)
+        repaintLogicalTop += space;
+    else
+        repaintLogicalBottom += space;
     return space;
 }
 

@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<title>Appending a line to a block with align-content repaints the lines before it at their new position.</title>
+<script src="../../resources/ui-helper.js"></script>
+<style>
+#container {
+  align-content: center;
+  width: 100px;
+  height: 100px;
+  font: 20px/20px monospace;
+  white-space: pre;
+}
+</style>
+<div id=container>X
+X
+X</div>
+<script>
+window.testRunner?.waitUntilDone();
+window.testRunner?.dontForceRepaint();
+
+async function runTest() {
+    await UIHelper.renderingUpdate();
+    container.firstChild.appendData("\nX");
+    await UIHelper.renderingUpdate();
+    await UIHelper.renderingUpdate();
+    window.testRunner?.notifyDone();
+}
+
+window.addEventListener('load', runTest);
+</script>
