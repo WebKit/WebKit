@@ -59,7 +59,7 @@
 #include "LocalFrameView.h"
 #include "LocalizedStrings.h"
 #include "Node.h"
-#include "dom/NodeList.h"
+#include "NodeList.h"
 #include "NodeRenderStyle.h"
 #include "Page.h"
 #include "PageInspectorController.h"
