@@ -6242,21 +6242,14 @@ void Element::resetComputedStyle()
     if (!hasRareData() || !elementRareData()->computedStyle())
         return;
 
-    auto reset = [](Element& element) {
-        // FIXME: This fires whenever computed style is cleared, even if the new
-        // style ends up identical, so observers may do redundant work.
-        if (element.hasCustomStyleResolveCallbacks() && !element.renderer())
-            element.willResetComputedStyle();
-        element.elementRareData()->setComputedStyle(nullptr);
-    };
-    reset(*this);
+    elementRareData()->setComputedStyle(nullptr);
     for (Ref descendant : composedTreeDescendants(*this)) {
         RefPtr child = dynamicDowncast<Element>(descendant.get());
         if (!child)
             continue;
         if (!child->hasRareData() || !child->elementRareData()->computedStyle() || child->hasDisplayContents() || child->hasDisplayNone())
             continue;
-        reset(*child);
+        child->elementRareData()->setComputedStyle(nullptr);
     }
 }
 
@@ -6292,11 +6285,6 @@ void Element::willRecalcStyle(OptionSet<Style::Change>)
 }
 
 void Element::didRecalcStyle(OptionSet<Style::Change>)
-{
-    ASSERT(hasCustomStyleResolveCallbacks());
-}
-
-void Element::willResetComputedStyle()
 {
     ASSERT(hasCustomStyleResolveCallbacks());
 }

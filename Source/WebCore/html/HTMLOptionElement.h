@@ -109,8 +109,6 @@ private:
 
     void descendantsChanged() final;
 
-    void willResetComputedStyle() final;
-
     void invalidateShadowTree();
 
     bool m_disabled { false };

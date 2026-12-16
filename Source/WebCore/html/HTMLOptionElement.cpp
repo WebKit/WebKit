@@ -68,7 +68,7 @@ WTF_MAKE_TZONE_ALLOCATED_IMPL(HTMLOptionElement);
 using namespace HTMLNames;
 
 HTMLOptionElement::HTMLOptionElement(const QualifiedName& tagName, Document& document)
-    : HTMLElement(tagName, document, TypeFlag::HasCustomStyleResolveCallbacks)
+    : HTMLElement(tagName, document)
 {
     ASSERT(hasTagName(optionTag));
 }
@@ -595,14 +595,6 @@ void HTMLOptionElement::descendantsChanged()
 {
     if (RefPtr select = ownerSelectElement())
         select->optionElementChildrenChanged();
-}
-
-void HTMLOptionElement::willResetComputedStyle()
-{
-    if (RefPtr select = ownerSelectElement()) {
-        if (CheckedPtr selectRenderer = select->renderer())
-            selectRenderer->repaint();
-    }
 }
 
 HTMLSelectElement* HTMLOptionElement::ownerSelectElement() const
