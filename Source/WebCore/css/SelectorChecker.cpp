@@ -152,11 +152,9 @@ NODELETE static inline bool isLastChildElement(const Element& element)
     return !ElementTraversal::nextSibling(element);
 }
 
-// FIXME: Hold back declarative shadow roots too while the parser fills them. https://bugs.webkit.org/show_bug.cgi?id=335353
 NODELETE static inline bool doesNotMatchDuringParsing(const SelectorChecker::CheckingContext& checkingContext, const ContainerNode& parent)
 {
-    auto* parentElement = dynamicDowncast<Element>(parent);
-    return checkingContext.resolvingMode != SelectorChecker::Mode::QueryingRules && parentElement && !parentElement->isFinishedParsingChildren();
+    return checkingContext.resolvingMode != SelectorChecker::Mode::QueryingRules && !parent.isFinishedParsingChildren();
 }
 
 NODELETE static inline bool isFirstOfType(const Element& element, const QualifiedName& type)

@@ -625,6 +625,7 @@ void HTMLConstructionSite::insertHTMLTemplateElement(AtomHTMLToken&& token)
                 Ref shadowRoot = exceptionOrShadowRoot.releaseReturnValue();
                 auto element = createHTMLElement(token);
                 downcast<HTMLTemplateElement>(element.get()).setDeclarativeShadowRoot(shadowRoot);
+                shadowRoot->beginParsingChildren();
                 m_openElements.push(HTMLStackItem(WTF::move(element), WTF::move(token)));
                 return;
             }

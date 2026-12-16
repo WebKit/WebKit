@@ -1,0 +1,7 @@
+
+PASS last-of-type: doesn't match while the declarative shadow root is parsed, and matches after
+PASS last-child: doesn't match while the declarative shadow root is parsed, and matches after
+PASS nth-last-child: doesn't match while the declarative shadow root is parsed, and matches after
+PASS only-of-type: doesn't match while the declarative shadow root is parsed, and matches after
+PASS previous-last-of-type: doesn't match while the declarative shadow root is parsed, and matches after
+
