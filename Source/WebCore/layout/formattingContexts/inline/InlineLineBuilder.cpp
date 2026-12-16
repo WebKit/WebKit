@@ -1893,12 +1893,13 @@ LineBuilder::Result LineBuilder::processLineBreakingResult(LineCandidate& lineCa
 
             // The block ellipsis displaces content back to the last soft wrap opportunity on the line. With none, content is broken
             // anywhere (see handleInlineContent), so this is content that doesn't fit even from its first character, e.g. an atomic
-            // inline that doesn't fit next to the ellipsis. That is the start of the line and all of the line's content moves.
+            // inline that doesn't fit next to the ellipsis. With content on the line, the break is right before that first character,
+            // and this content wraps. Otherwise that is the start of the line and all of the line's content moves.
             // A line that floats leave no room for the block ellipsis on is "too small to contain any content": it is no line box,
             // and its content wraps below the floats as usual.
             // https://drafts.csswg.org/css2/#floats
             auto canHoldBlockEllipsis = !isLineConstrainedByFloat() || m_lineClamp.blockEllipsis->logicalWidth <= m_lineLogicalRect.width();
-            if (m_wrapOpportunityList.isEmpty() && canHoldBlockEllipsis) {
+            if (!m_line.hasContent() && canHoldBlockEllipsis) {
                 // "If this results in the entire contents of the line box being displaced, the line box is considered to contain a strut"
                 // https://drafts.csswg.org/css-overflow-4/#block-ellipsis
                 // Everything placed on the line so far (content, inline box starts, floats, out-of-flow boxes) moves to the next line together with the content.

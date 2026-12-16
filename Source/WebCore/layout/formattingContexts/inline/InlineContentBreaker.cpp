@@ -414,7 +414,12 @@ std::optional<InlineContentBreaker::Result::PartialTrailingContent> InlineConten
     auto& runs = continuousContent.runs();
     auto [overflowingRunIndex, nonOverflowingContentWidth] = findOverflowingRun(runs, availableWidth);
     if (overflowingRunIndex == runs.size()) {
-        ASSERT_NOT_REACHED();
+        // When only the hyphen at the trailing hyphenation opportunity doesn't fit, breaking there as with overflow-wrap: anywhere
+        // inserts no hyphen, so all of the content stays on the line.
+        // e.g. "abcdefgh&shy;ijkl" where "abcdefgh" fits next to the block ellipsis but "abcdefgh-" doesn't.
+        // Otherwise it's something like a cloned inline box decoration that doesn't fit, which this content can't stay on the line with.
+        if (continuousContent.hasTrailingSoftHyphen())
+            return Result::PartialTrailingContent { runs.size() - 1, { }, { } };
         return { };
     }
     auto& overflowingRun = runs[overflowingRunIndex];
