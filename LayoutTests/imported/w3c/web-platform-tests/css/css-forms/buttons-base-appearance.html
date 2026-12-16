@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+
+<title>CSS base appearance: button style</title>
+
+<link rel=author href="mailto:kiet.ho@apple.com">
+<link rel=help href="https://drafts.csswg.org/css-forms-1/#basic-appearance-stylesheet">
+
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+
+<style>
+  input, button {
+    appearance: base;
+  }
+
+  form {
+    color: #261200;
+    font-size: 20px;
+  }
+</style>
+
+<form>
+  <p>appearance: base</p>
+
+  <label for="b">Button</label>
+  <button id="button"></button>
+  <br />
+
+  <label for="bi">Button input</label>
+  <input type="button" id="inputbutton" value="Button"/>
+  <br />
+
+  <label for="r">Reset input</label>
+  <input type="reset" id="inputreset" />
+  <br />
+
+  <label for="s">Submit input</label>
+  <input type="submit" id="inputsubmit" />
+  <br />
+</form>
+
+<script>
+const elements = [
+  "button",
+  "inputbutton",
+  "inputreset",
+  "inputsubmit"
+];
+
+for (const id of elements) {
+  test(() => {
+    const el = document.getElementById(id);
+    const style = getComputedStyle(el);
+
+    assert_equals(style.border, "1px solid rgb(38, 18, 0)", "border");
+    assert_equals(style.backgroundColor, "rgba(0, 0, 0, 0)", "background-color");
+    assert_equals(style.display, "inline-flex", "inline-flex");
+    assert_equals(style.gap, "10px", "gap");
+    assert_equals(style.webkitUserSelect, "none", "user-select");
+    assert_equals(style.textTransform, "none", "text-transform");
+    assert_equals(style.textAlign, "start", "text-align");
+    assert_equals(style.textIndent, "0px", "text-indent");
+    assert_equals(style.minBlockSize, "24px", "min-block-size");
+    assert_equals(style.minInlineSize, "24px", "min-inline-size");
+  }, `Basic appearance stylesheet properties for ${id}`);
+}
+</script>
