@@ -81,6 +81,17 @@ bool CSSColorValue::equals(const CSSColorValue& other) const
     return m_color == other.m_color;
 }
 
+bool CSSColorValue::addDerivedHash(Hasher& hasher) const
+{
+    // Only resolved colors, such as those from HTML color attributes, are hashed for now. Other colors, such as
+    // currentcolor or color-mix(), aren't, so style properties that contain one are not deduplicated.
+    auto resolved = m_color.resolved();
+    if (!resolved)
+        return false;
+    add(hasher, resolved->value);
+    return true;
+}
+
 IterationStatus CSSColorValue::customVisitChildren(NOESCAPE const Function<IterationStatus(CSSValue&)>& func) const
 {
     return CSS::visitCSSValueChildren(func, m_color);
