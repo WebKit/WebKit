@@ -460,6 +460,13 @@ class Git(SCM):
             self._run_git(['branch', '-D', branch_name])
 
     def remote_merge_base(self, find_branch=False):
+        if find_branch:
+            rev_list = self._run_git(['rev-list', '--boundary', 'HEAD', '--not', '--remotes'])
+            bases_of_unpushed_commits = [line[1:] for line in rev_list.splitlines() if line.startswith('-')]
+            if len(bases_of_unpushed_commits) == 1:
+                base = bases_of_unpushed_commits[0]
+                if self._run_git(['merge-base', '--is-ancestor', base, 'refs/remotes/origin/main'], return_exit_code=True) == 0:
+                    return base
         return self._run_git(['merge-base', self.remote_branch_ref(find_branch), 'HEAD']).strip()
 
     @memoized
