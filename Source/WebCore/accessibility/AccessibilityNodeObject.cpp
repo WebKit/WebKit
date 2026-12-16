@@ -2167,8 +2167,14 @@ AXCoreObject::AccessibilityChildrenVector AccessibilityNodeObject::cells()
 
     // row * columns may not be exactly correct when considering things
     // like rowspan / colspan, but it should be close enough.
+<<<<<<< HEAD
     AXCoreObject::AccessibilityChildrenVector cells(ReserveCapacityTag { }, rareData->rowCount() * rareData->columnCount());
     for (const auto& row : rareData->tableRows())
+=======
+    cells.reserveInitialCapacity(rareData->rowCount() * rareData->columnCount());
+    auto tableRows = rareData->tableRows();
+    for (const auto& row : tableRows)
+>>>>>>> a6280c37b79d (AX: Use-after-free in <function> iterating a live <vector> freed by aria-owns re-entrancy)
         cells.appendVector(row->unignoredChildren());
     return cells;
 }
@@ -2227,9 +2233,11 @@ void AccessibilityNodeObject::updateRowDescendantRoles()
     if (!rareData)
         return;
 
-    for (const auto& row : rareData->tableRows()) {
+    auto tableRows = rareData->tableRows();
+    for (const auto& row : tableRows) {
         downcast<AccessibilityObject>(row.get()).updateRole();
-        for (const auto& cell : row->unignoredChildren())
+        auto rowChildren = row->unignoredChildren();
+        for (const auto& cell : rowChildren)
             downcast<AccessibilityObject>(cell.get()).updateRole();
     }
 }
