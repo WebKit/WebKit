@@ -6594,7 +6594,7 @@ RefPtr<Element> Element::findAnchorElementForLink(String& outAnchorName)
 
     if (url.hasFragmentIdentifier() && equalIgnoringFragmentIdentifier(url, document->baseURL())) {
         outAnchorName = url.fragmentIdentifier().toString();
-        return document->findAnchor(outAnchorName);
+        return document->findAnchorForFragmentIdentifier(outAnchorName);
     }
 
     return nullptr;

@@ -1599,7 +1599,7 @@ AccessibilityObject* AccessibilityNodeObject::internalLinkElement() const
     if (!document || !equalIgnoringFragmentIdentifier(document->url(), linkURL))
         return nullptr;
 
-    RefPtr linkedNode = document->findAnchor(fragmentIdentifier);
+    RefPtr linkedNode = document->findAnchorForFragmentIdentifier(fragmentIdentifier);
     // The element we find may not be accessible, so find the first accessible object.
     return firstAccessibleObjectFromNode(linkedNode.get());
 }
