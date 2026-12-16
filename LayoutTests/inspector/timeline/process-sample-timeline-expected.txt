@@ -545,6 +545,63 @@ A sample at 10.5: no record
 Stop: 10.5 (total 600: javascript 100, images 500, layers 0, page 0)
 PASS: Stopping should add the waiting record with B's last value.
 
+-- Running test case: ProcessSampleTimeline.Memory.HandoverToNewReporter
+A sample at 10: 10 (total 100: javascript 100, images 0, layers 0, page 0)
+B sample at 10.2: no record
+A sample at 10.5: no record
+B sample at 10.7: 10.5 (total 600: javascript 100, images 500, layers 0, page 0)
+The target that reports for B goes away. Another target of B takes over reporting.
+A sample at 11: no record
+B sample at 10.9: no record
+B sample at 11.4: 11 (total 800: javascript 100, images 700, layers 0, page 0)
+A sample at 11.5: no record
+Stop: 11.5 (total 900: javascript 100, images 800, layers 0, page 0)
+PASS: Should not fail a frontend assertion.
+PASS: A's sample at 11 should wait for the new reporter of B.
+PASS: Should keep the new reporter's sample that arrived after A's sample at 11.
+PASS: Should have one record per sample of A.
+PASS: Record should end at 10.
+PASS: Record at 10 should have every category in order.
+PASS: Record at 10 should have sizes 100, 0, 0, 0.
+PASS: Record at 10 should have the sum as total size.
+PASS: Record should end at 10.5.
+PASS: Record at 10.5 should have every category in order.
+PASS: Record at 10.5 should have sizes 100, 500, 0, 0.
+PASS: Record at 10.5 should have the sum as total size.
+PASS: Record should end at 11.
+PASS: Record at 11 should have every category in order.
+PASS: Record at 11 should have sizes 100, 700, 0, 0.
+PASS: Record at 11 should have the sum as total size.
+PASS: Record should end at 11.5.
+PASS: Record at 11.5 should have every category in order.
+PASS: Record at 11.5 should have sizes 100, 800, 0, 0.
+PASS: Record at 11.5 should have the sum as total size.
+PASS: Records should follow each other in time.
+
+-- Running test case: ProcessSampleTimeline.Memory.ExpectedReporterIsLate
+A sample at 10: no record
+A sample at 10.5: no record
+B sample at 10.2: 10 (total 100: javascript 100, images 0, layers 0, page 0)
+B sample at 10.7: 10.5 (total 600: javascript 100, images 500, layers 0, page 0)
+A sample at 11: no record
+Stop: 11 (total 700: javascript 100, images 600, layers 0, page 0)
+PASS: Should not fail a frontend assertion.
+PASS: A's samples should wait for the expected reporter of B.
+PASS: Should have one record per sample of A.
+PASS: Record should end at 10.
+PASS: Record at 10 should have every category in order.
+PASS: Record at 10 should have sizes 100, 0, 0, 0.
+PASS: Record at 10 should have the sum as total size.
+PASS: Record should end at 10.5.
+PASS: Record at 10.5 should have every category in order.
+PASS: Record at 10.5 should have sizes 100, 500, 0, 0.
+PASS: Record at 10.5 should have the sum as total size.
+PASS: Record should end at 11.
+PASS: Record at 11 should have every category in order.
+PASS: Record at 11 should have sizes 100, 600, 0, 0.
+PASS: Record at 11 should have the sum as total size.
+PASS: Records should follow each other in time.
+
 -- Running test case: ProcessSampleTimeline.ReportingTargetRemovedWhileProcessHasAnotherTarget
 CPU, when B's samples end the records:
 B sample at 10: 10 (usage 40, main 40, worker 0)

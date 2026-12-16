@@ -207,9 +207,14 @@ WI.ProcessSampleTimeline = class ProcessSampleTimeline extends WI.Timeline
         this._lastBinEndTime = NaN;
     }
 
-    _lastSampleTimeForExpectedProcess(processKey, startTime)
+    _isWaitingForExpectedProcess(processKey, endTime, processLeaders)
     {
-        return Math.max(this._captureRecordsForProcess.get(processKey)?.lastValue.timestamp ?? -Infinity, startTime);
+        let expected = this._expectedTargetForProcess.get(processKey);
+        if (!expected || !processLeaders.includes(expected.target))
+            return false;
+
+        let lastSampleTime = Math.max(this._captureRecordsForProcess.get(processKey)?.lastValue.timestamp ?? -Infinity, expected.startTime);
+        return lastSampleTime < endTime;
     }
 
     _isWaitingForProcess(endTime, processLeaders)
@@ -219,8 +224,8 @@ WI.ProcessSampleTimeline = class ProcessSampleTimeline extends WI.Timeline
                 return true;
         }
 
-        for (let [processKey, {target, startTime}] of this._expectedTargetForProcess) {
-            if (processLeaders.includes(target) && this._lastSampleTimeForExpectedProcess(processKey, startTime) < endTime)
+        for (let processKey of this._expectedTargetForProcess.keys()) {
+            if (this._isWaitingForExpectedProcess(processKey, endTime, processLeaders))
                 return true;
         }
 
@@ -247,8 +252,8 @@ WI.ProcessSampleTimeline = class ProcessSampleTimeline extends WI.Timeline
             this._pendingBinEndTimes.shift();
 
             if (!flush && clockTime - endTime > maximumDelay) {
-                for (let [processKey, {target, startTime}] of this._expectedTargetForProcess) {
-                    if (processLeaders.includes(target) && this._lastSampleTimeForExpectedProcess(processKey, startTime) < endTime)
+                for (let processKey of this._expectedTargetForProcess.keys()) {
+                    if (this._isWaitingForExpectedProcess(processKey, endTime, processLeaders))
                         this._expectedTargetForProcess.delete(processKey);
                 }
             }
