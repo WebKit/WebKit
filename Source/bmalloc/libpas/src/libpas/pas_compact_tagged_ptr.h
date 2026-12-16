@@ -46,8 +46,8 @@ PAS_BEGIN_EXTERN_C;
         ptr = (uintptr_t)value; \
         if (ptr < PAS_INTERNAL_MIN_ALIGN) \
             return ptr; \
-        offset = ptr - pas_compact_heap_reservation_base; \
-        PAS_ASSERT(offset < pas_compact_heap_reservation_size); \
+        offset = ptr - pas_compact_heap_reservation_instance.base; \
+        PAS_ASSERT(offset < pas_compact_heap_reservation_instance.size); \
         PAS_ASSERT(offset); \
         return offset; \
     } \
@@ -56,13 +56,13 @@ PAS_BEGIN_EXTERN_C;
     { \
         if (offset < PAS_INTERNAL_MIN_ALIGN) \
             return (type)offset; \
-        return (type)(offset + pas_compact_heap_reservation_base); \
+        return (type)(offset + pas_compact_heap_reservation_instance.base); \
     } \
     \
     static inline type name ## _ptr_for_offset_non_null(uintptr_t offset) \
     { \
         PAS_ASSERT(offset >= PAS_INTERNAL_MIN_ALIGN); \
-        return (type)(offset + pas_compact_heap_reservation_base); \
+        return (type)(offset + pas_compact_heap_reservation_instance.base); \
     } \
     \
     static inline type name ## _ptr_for_remote_offset(pas_enumerator* enumerator, uintptr_t offset) \

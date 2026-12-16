@@ -73,7 +73,7 @@ pas_segregated_size_directory_select_allocator(
         if (index >= PAS_NUM_BASELINE_ALLOCATORS)
             allocator = pas_segregated_size_directory_select_allocator_slow(directory);
         else {
-            allocator = pas_baseline_allocator_table + index;
+            allocator = pas_baseline_allocator_table_instance.table + index;
             
             pas_lock_lock(&allocator->lock);
             

@@ -35,9 +35,12 @@
 #include "pas_random.h"
 #include "pas_thread.h"
 
-pas_baseline_allocator* pas_baseline_allocator_table;
-uint64_t pas_num_baseline_allocator_evictions = 0;
-unsigned pas_baseline_allocator_table_bound = PAS_NUM_BASELINE_ALLOCATORS;
+pas_baseline_allocator_table pas_baseline_allocator_table_instance = {
+    .table = NULL,
+    .num_evictions = 0,
+    .bound = PAS_NUM_BASELINE_ALLOCATORS,
+    .once_control = PTHREAD_ONCE_INIT,
+};
 
 static void initialize(void)
 {
@@ -51,19 +54,18 @@ static void initialize(void)
     for (index = PAS_NUM_BASELINE_ALLOCATORS; index--;)
         table[index] = PAS_BASELINE_ALLOCATOR_INITIALIZER;
     pas_store_store_fence();
-    pas_baseline_allocator_table = table;
+    pas_baseline_allocator_table_instance.table = table;
     pas_heap_lock_unlock();
 }
 
 void pas_baseline_allocator_table_initialize_if_necessary(void)
 {
-    static pthread_once_t once_control = PTHREAD_ONCE_INIT;
-    pthread_once(&once_control, initialize);
+    pthread_once(&pas_baseline_allocator_table_instance.once_control, initialize);
 }
 
 unsigned pas_baseline_allocator_table_get_random_index(void)
 {
-    return pas_get_fast_random(PAS_MIN(PAS_NUM_BASELINE_ALLOCATORS, pas_baseline_allocator_table_bound));
+    return pas_get_fast_random(PAS_MIN(PAS_NUM_BASELINE_ALLOCATORS, pas_baseline_allocator_table_instance.bound));
 }
 
 bool pas_baseline_allocator_table_for_all(pas_allocator_scavenge_action action)
@@ -71,7 +73,7 @@ bool pas_baseline_allocator_table_for_all(pas_allocator_scavenge_action action)
     size_t index;
     bool result;
 
-    if (!pas_baseline_allocator_table)
+    if (!pas_baseline_allocator_table_instance.table)
         return false;
 
     result = false;
@@ -79,7 +81,7 @@ bool pas_baseline_allocator_table_for_all(pas_allocator_scavenge_action action)
     for (index = PAS_NUM_BASELINE_ALLOCATORS; index--;) {
         pas_baseline_allocator* allocator;
 
-        allocator = pas_baseline_allocator_table + index;
+        allocator = pas_baseline_allocator_table_instance.table + index;
 
         pas_lock_lock(&allocator->lock);
         result |= pas_local_allocator_scavenge(&allocator->u.allocator, action);

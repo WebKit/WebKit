@@ -224,26 +224,22 @@ void pas_panic_on_out_of_memory_error(void)
     __builtin_trap();
 }
 
-static void (*deallocation_did_fail_callback)(const char* reason, void* begin);
+pas_failure_callbacks pas_failure_callbacks_instance = {
+    .deallocation_did_fail = NULL,
+    .reallocation_did_fail = NULL,
+};
 
 PAS_NO_RETURN PAS_NEVER_INLINE void pas_deallocation_did_fail(const char *reason, uintptr_t begin)
 {
-    if (deallocation_did_fail_callback)
-        deallocation_did_fail_callback(reason, (void*)begin);
+    if (pas_failure_callbacks_instance.deallocation_did_fail)
+        pas_failure_callbacks_instance.deallocation_did_fail(reason, (void*)begin);
     pas_panic("deallocation did fail at %p: %s\n", (void*)begin, reason);
 }
 
 void pas_set_deallocation_did_fail_callback(void (*callback)(const char* reason, void* begin))
 {
-    deallocation_did_fail_callback = callback;
+    pas_failure_callbacks_instance.deallocation_did_fail = callback;
 }
-
-static void (*reallocation_did_fail_callback)(const char* reason,
-                                              void* source_heap,
-                                              void* target_heap,
-                                              void* old_ptr,
-                                              size_t old_size,
-                                              size_t new_size);
 
 PAS_NO_RETURN PAS_NEVER_INLINE void pas_reallocation_did_fail(const char *reason,
                                                               void* source_heap,
@@ -252,8 +248,8 @@ PAS_NO_RETURN PAS_NEVER_INLINE void pas_reallocation_did_fail(const char *reason
                                                               size_t old_size,
                                                               size_t new_size)
 {
-    if (reallocation_did_fail_callback) {
-        reallocation_did_fail_callback(
+    if (pas_failure_callbacks_instance.reallocation_did_fail) {
+        pas_failure_callbacks_instance.reallocation_did_fail(
             reason, source_heap, target_heap, old_ptr, old_size, new_size);
     }
     pas_panic("reallocation did fail with source_heap = %p, target_heap = %p, "
@@ -269,7 +265,7 @@ void pas_set_reallocation_did_fail_callback(void (*callback)(const char* reason,
                                                              size_t old_size,
                                                              size_t new_count))
 {
-    reallocation_did_fail_callback = callback;
+    pas_failure_callbacks_instance.reallocation_did_fail = callback;
 }
 
 #endif /* LIBPAS_ENABLED */

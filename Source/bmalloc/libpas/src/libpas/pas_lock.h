@@ -268,69 +268,75 @@ PAS_BEGIN_EXTERN_C;
 
 #define PAS_DECLARE_LOCK(name) \
     PAS_API extern pas_lock name##_lock; \
-    \
-    PAS_UNUSED static inline void name##_lock_lock(void) \
+    PAS_DECLARE_LOCK_FUNCTIONS(name##_lock, name##_lock)
+
+/* Declares the name##_lock_* functions of PAS_DECLARE_LOCK for a lock that is not a global named
+   name##_lock, such as a field of a struct. lock_name is the name##_lock prefix of the functions, and
+   lock is an lvalue of type pas_lock. lock_name is pasted by the caller rather than here because
+   PAS_DECLARE_LOCK's name may itself be a macro (e.g. pas_heap), which must not be expanded. */
+#define PAS_DECLARE_LOCK_FUNCTIONS(lock_name, lock) \
+    PAS_UNUSED static inline void lock_name##_lock(void) \
     { \
-        pas_lock_lock(&name##_lock); \
+        pas_lock_lock(&(lock)); \
     } \
     \
-    PAS_UNUSED static inline bool name##_lock_try_lock(void) \
+    PAS_UNUSED static inline bool lock_name##_try_lock(void) \
     { \
-        return pas_lock_try_lock(&name##_lock); \
+        return pas_lock_try_lock(&(lock)); \
     } \
     \
-    PAS_UNUSED static inline bool name##_lock_lock_with_mode(pas_lock_lock_mode mode) \
+    PAS_UNUSED static inline bool lock_name##_lock_with_mode(pas_lock_lock_mode mode) \
     { \
-        return pas_lock_lock_with_mode(&name##_lock, mode); \
+        return pas_lock_lock_with_mode(&(lock), mode); \
     } \
     \
-    PAS_UNUSED static inline void name##_lock_unlock(void) \
+    PAS_UNUSED static inline void lock_name##_unlock(void) \
     { \
-        pas_lock_unlock(&name##_lock); \
+        pas_lock_unlock(&(lock)); \
     } \
     \
-    PAS_UNUSED static inline void name##_lock_assert_held(void) \
+    PAS_UNUSED static inline void lock_name##_assert_held(void) \
     { \
-        pas_lock_assert_held(&name##_lock); \
+        pas_lock_assert_held(&(lock)); \
     } \
     \
-    PAS_UNUSED static inline void name##_lock_testing_assert_held(void) \
+    PAS_UNUSED static inline void lock_name##_testing_assert_held(void) \
     { \
-        pas_lock_testing_assert_held(&name##_lock); \
+        pas_lock_testing_assert_held(&(lock)); \
     } \
     \
-    PAS_UNUSED static inline void name##_lock_testing_assert_not_held(void) \
+    PAS_UNUSED static inline void lock_name##_testing_assert_not_held(void) \
     { \
-        pas_lock_testing_assert_not_held(&name##_lock); \
+        pas_lock_testing_assert_not_held(&(lock)); \
     } \
     \
-    PAS_UNUSED static inline void name##_lock_lock_conditionally(pas_lock_hold_mode hold_mode) \
+    PAS_UNUSED static inline void lock_name##_lock_conditionally(pas_lock_hold_mode hold_mode) \
     { \
         if (hold_mode == pas_lock_is_not_held) \
-            name##_lock_lock(); \
+            lock_name##_lock(); \
         pas_compiler_fence(); \
     } \
     \
-    PAS_UNUSED static inline bool name##_lock_try_lock_conditionally(pas_lock_hold_mode hold_mode) \
+    PAS_UNUSED static inline bool lock_name##_try_lock_conditionally(pas_lock_hold_mode hold_mode) \
     { \
         if (hold_mode == pas_lock_is_not_held) { \
-            if (!name##_lock_try_lock()) \
+            if (!lock_name##_try_lock()) \
                 return false; \
         } \
         pas_compiler_fence(); \
         return true; \
     } \
     \
-    PAS_UNUSED static inline void name##_lock_lock_dependently(unsigned token) \
+    PAS_UNUSED static inline void lock_name##_lock_dependently(unsigned token) \
     { \
-        pas_lock_lock(&name##_lock + token); \
+        pas_lock_lock(&(lock) + token); \
     } \
     \
-    PAS_UNUSED static inline void name##_lock_unlock_conditionally(pas_lock_hold_mode hold_mode) \
+    PAS_UNUSED static inline void lock_name##_unlock_conditionally(pas_lock_hold_mode hold_mode) \
     { \
         pas_compiler_fence(); \
         if (hold_mode == pas_lock_is_not_held) \
-            name##_lock_unlock(); \
+            lock_name##_unlock(); \
     } \
     struct pas_dummy
 

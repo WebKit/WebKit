@@ -27,6 +27,7 @@
 #define PAS_STATUS_REPORTER_H
 
 #include "pas_heap.h"
+#include "pas_thread.h"
 #include "pas_utils.h"
 
 PAS_BEGIN_EXTERN_C;
@@ -42,8 +43,16 @@ typedef struct pas_segregated_heap pas_segregated_heap;
 typedef struct pas_segregated_size_directory pas_segregated_size_directory;
 typedef struct pas_stream pas_stream;
 
-PAS_API extern unsigned pas_status_reporter_enabled;
-PAS_API extern unsigned pas_status_reporter_period_in_microseconds;
+struct pas_status_reporter;
+typedef struct pas_status_reporter pas_status_reporter;
+
+struct pas_status_reporter {
+    unsigned enabled;
+    unsigned period_in_microseconds;
+    pthread_once_t once_control;
+};
+
+PAS_API extern pas_status_reporter pas_status_reporter_instance;
 
 PAS_API void pas_status_reporter_dump_bitfit_directory(
     pas_stream* stream, pas_bitfit_directory* directory);

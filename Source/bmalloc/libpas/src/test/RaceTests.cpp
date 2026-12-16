@@ -121,11 +121,11 @@ public:
         : TestScope(
             "install-race-hooks",
             [] () {
-                pas_race_test_hook_callback_instance = hookCallbackAdapter;
-                pas_race_test_will_lock_callback = willLockCallback;
-                pas_race_test_did_lock_callback = didLockCallback;
-                pas_race_test_did_try_lock_callback = didTryLockCallback;
-                pas_race_test_will_unlock_callback = willUnlockCallback;
+                pas_race_test_hooks_instance.hook = hookCallbackAdapter;
+                pas_race_test_hooks_instance.will_lock = willLockCallback;
+                pas_race_test_hooks_instance.did_lock = didLockCallback;
+                pas_race_test_hooks_instance.did_try_lock = didTryLockCallback;
+                pas_race_test_hooks_instance.will_unlock = willUnlockCallback;
             })
     {
     }

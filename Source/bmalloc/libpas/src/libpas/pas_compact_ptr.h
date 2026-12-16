@@ -55,8 +55,8 @@ PAS_BEGIN_EXTERN_C;
         if (!value) \
             return 0; \
         ptr = (uintptr_t)value; \
-        offset = ptr - pas_compact_heap_reservation_base; \
-        PAS_ASSERT(offset < pas_compact_heap_reservation_size); \
+        offset = ptr - pas_compact_heap_reservation_instance.base; \
+        PAS_ASSERT(offset < pas_compact_heap_reservation_instance.size); \
         index = offset >> (align_shift); \
         PAS_ASSERT((index << (align_shift)) == offset); \
         PAS_ASSERT(index); \
@@ -68,13 +68,13 @@ PAS_BEGIN_EXTERN_C;
     { \
         if (!index) \
             return NULL; \
-        return (type*)((index << (align_shift)) + pas_compact_heap_reservation_base); \
+        return (type*)((index << (align_shift)) + pas_compact_heap_reservation_instance.base); \
     } \
     \
     static inline type* name ## _ptr_for_index_non_null(uintptr_t index) \
     { \
         PAS_TESTING_ASSERT(index); \
-        return (type*)((index << (align_shift)) + pas_compact_heap_reservation_base); \
+        return (type*)((index << (align_shift)) + pas_compact_heap_reservation_instance.base); \
     } \
     \
     static inline type* name ## _ptr_for_remote_index(pas_enumerator* enumerator, uintptr_t index) \

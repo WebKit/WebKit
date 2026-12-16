@@ -367,7 +367,7 @@ int main(int argc, char** argv)
     if (!enableSegregated)
         iso_intrinsic_runtime_config.base.max_segregated_object_size = 0;
 
-    pas_status_reporter_enabled = enableStatusReporter;
+    pas_status_reporter_instance.enabled = enableStatusReporter;
 
 #define REPORT_ARG(type, name, initialValue, format) \
     printf("%s = " format "\n", #name, name);

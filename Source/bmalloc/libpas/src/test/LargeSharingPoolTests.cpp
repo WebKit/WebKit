@@ -143,7 +143,7 @@ void testGoodCoalesceEpochUpdate()
     pas_scavenger_suspend();
     pas_physical_memory_transaction_construct(&transaction);
 
-    CHECK_EQUAL(pas_current_epoch, 0);
+    CHECK_EQUAL(pas_epoch_data_instance.current_epoch, 0);
     
     pas_heap_lock_lock();
     pas_large_sharing_pool_boot_free(

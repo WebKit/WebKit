@@ -179,7 +179,7 @@ void testTwoBaselinesEvictions(size_t size1, size_t size2, size_t count,
         }
     }
 
-    CHECK_EQUAL(pas_num_baseline_allocator_evictions, numEvictions);
+    CHECK_EQUAL(pas_baseline_allocator_table_instance.num_evictions, numEvictions);
 
     scavenge();
 

@@ -35,8 +35,15 @@ PAS_BEGIN_EXTERN_C;
 /* We want the table to hold the first 2^16 heaps. */
 #define PAS_HEAP_TABLE_SIZE 65536
 
-PAS_API extern pas_large_heap** pas_heap_table;
-PAS_API extern unsigned pas_heap_table_bump_index;
+struct pas_heap_table;
+typedef struct pas_heap_table pas_heap_table;
+
+struct pas_heap_table {
+    pas_large_heap** table;
+    unsigned bump_index;
+};
+
+PAS_API extern pas_heap_table pas_heap_table_instance;
 
 /* Call with heap lock held. */
 PAS_API void pas_heap_table_try_allocate_index(pas_large_heap* heap);

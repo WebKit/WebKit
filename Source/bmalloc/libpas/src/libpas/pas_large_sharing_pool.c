@@ -44,15 +44,14 @@
 #include "pas_utility_heap.h"
 #include "pas_zero_memory.h"
 
-bool pas_large_sharing_pool_enabled = true;
-pas_red_black_tree pas_large_sharing_tree = PAS_RED_BLACK_TREE_INITIALIZER;
-pas_red_black_tree_jettisoned_nodes pas_large_sharing_tree_jettisoned_nodes;
-pas_large_sharing_min_heap pas_large_sharing_min_heap_instance =
-    PAS_MIN_HEAP_INITIALIZER(pas_large_sharing_min_heap);
-pas_page_sharing_participant_payload_with_use_epoch pas_large_sharing_participant_payload;
-bool pas_large_sharing_pool_aggressive_asserts = false;
-bool pas_large_sharing_pool_validate_each_splat = false;
-pas_large_sharing_pool_epoch_update_mode pas_large_sharing_pool_epoch_update_mode_setting = pas_large_sharing_pool_forward_min_epoch;
+pas_large_sharing_pool pas_large_sharing_pool_instance = {
+    .enabled = true,
+    .tree = PAS_RED_BLACK_TREE_INITIALIZER,
+    .min_heap = PAS_MIN_HEAP_INITIALIZER(pas_large_sharing_min_heap),
+    .aggressive_asserts = false,
+    .validate_each_splat = false,
+    .epoch_update_mode_setting = pas_large_sharing_pool_forward_min_epoch,
+};
 
 static const bool verbose = false;
 
@@ -96,12 +95,12 @@ static void update_min_epoch(void)
     pas_large_sharing_node* min_node;
     
     min_node = pas_large_sharing_min_heap_get_min(
-        &pas_large_sharing_min_heap_instance);
+        &pas_large_sharing_pool_instance.min_heap);
 
-    switch (pas_large_sharing_pool_epoch_update_mode_setting) {
+    switch (pas_large_sharing_pool_instance.epoch_update_mode_setting) {
     case pas_large_sharing_pool_forward_min_epoch:
         if (min_node)
-            pas_large_sharing_participant_payload.use_epoch = min_node->use_epoch;
+            pas_large_sharing_pool_instance.participant_payload.use_epoch = min_node->use_epoch;
         break;
     case pas_large_sharing_pool_combined_use_epoch:
         break;
@@ -115,11 +114,11 @@ static void validate_min_heap(void)
     if (verbose)
         pas_log("min_heap:");
     
-    for (index = 1; index <= pas_large_sharing_min_heap_instance.size; ++index) {
+    for (index = 1; index <= pas_large_sharing_pool_instance.min_heap.size; ++index) {
         pas_large_sharing_node* node;
 
         node = *pas_large_sharing_min_heap_get_ptr_by_index(
-            &pas_large_sharing_min_heap_instance, index);
+            &pas_large_sharing_pool_instance.min_heap, index);
         
         if (verbose) {
             pas_log(" %d:%p:%zu-%zu:%llu",
@@ -132,15 +131,15 @@ static void validate_min_heap(void)
     if (verbose)
         pas_log("\n");
 
-    for (index = 1; index <= pas_large_sharing_min_heap_instance.size; ++index) {
+    for (index = 1; index <= pas_large_sharing_pool_instance.min_heap.size; ++index) {
         pas_large_sharing_node* node;
 
         node = *pas_large_sharing_min_heap_get_ptr_by_index(
-            &pas_large_sharing_min_heap_instance, index);
+            &pas_large_sharing_pool_instance.min_heap, index);
         
         PAS_ASSERT(node->index_in_min_heap == index);
         PAS_ASSERT(pas_large_sharing_min_heap_is_index_still_ordered(
-                       &pas_large_sharing_min_heap_instance, index, node));
+                       &pas_large_sharing_pool_instance.min_heap, index, node));
     }
 }
 
@@ -161,7 +160,7 @@ static void validate_node(pas_large_sharing_node* node)
 
 static void validate_node_if_asserting_aggressively(pas_large_sharing_node* node)
 {
-    if (pas_large_sharing_pool_aggressive_asserts)
+    if (pas_large_sharing_pool_instance.aggressive_asserts)
         validate_node(node);
 }
 
@@ -210,8 +209,8 @@ static pas_large_sharing_node* create_and_insert(
                          flavor);
 
     pas_red_black_tree_insert(
-        &pas_large_sharing_tree, &result->tree_node, node_compare_callback,
-        &pas_large_sharing_tree_jettisoned_nodes);
+        &pas_large_sharing_pool_instance.tree, &result->tree_node, node_compare_callback,
+        &pas_large_sharing_pool_instance.tree_jettisoned_nodes);
 
     return result;
 }
@@ -222,14 +221,14 @@ static void boot_tree(void)
     
     pas_heap_lock_assert_held();
     
-    if (!pas_red_black_tree_is_empty(&pas_large_sharing_tree))
+    if (!pas_red_black_tree_is_empty(&pas_large_sharing_pool_instance.tree))
         return;
     
     pas_page_sharing_participant_payload_with_use_epoch_construct(
-        &pas_large_sharing_participant_payload);
+        &pas_large_sharing_pool_instance.participant_payload);
     
     pas_page_sharing_pool_add(
-        &pas_physical_page_sharing_pool,
+        &pas_physical_page_sharing_pool_instance.base,
         pas_page_sharing_participant_create(
             NULL, pas_page_sharing_participant_large_sharing_pool));
     
@@ -261,18 +260,18 @@ static void remove_from_min_heap(pas_large_sharing_node* node)
         pas_log("removing %p from min_heap.\n", node);
     
     pas_large_sharing_min_heap_remove(
-        &pas_large_sharing_min_heap_instance, node);
+        &pas_large_sharing_pool_instance.min_heap, node);
     update_min_epoch();
 
-    if (pas_large_sharing_pool_validate_each_splat)
+    if (pas_large_sharing_pool_instance.validate_each_splat)
         validate_min_heap();
 }
 
 static void remove_and_destroy(pas_large_sharing_node* node)
 {
     remove_from_min_heap(node);
-    pas_red_black_tree_remove(&pas_large_sharing_tree, &node->tree_node,
-                              &pas_large_sharing_tree_jettisoned_nodes);
+    pas_red_black_tree_remove(&pas_large_sharing_pool_instance.tree, &node->tree_node,
+                              &pas_large_sharing_pool_instance.tree_jettisoned_nodes);
     destroy_node(node);
 }
 
@@ -361,11 +360,11 @@ static void update_min_heap(pas_large_sharing_node* node)
     pas_bootstrap_free_heap_allocation_config_construct(&allocation_config, pas_lock_is_held);
     
     pas_large_sharing_min_heap_add(
-        &pas_large_sharing_min_heap_instance, node, &allocation_config);
+        &pas_large_sharing_pool_instance.min_heap, node, &allocation_config);
     
     update_min_epoch();
     
-    if (pas_large_sharing_pool_validate_each_splat)
+    if (pas_large_sharing_pool_instance.validate_each_splat)
         validate_min_heap();
 }
 
@@ -511,7 +510,7 @@ static pas_large_sharing_node* node_containing(uintptr_t address)
 {
     return (pas_large_sharing_node*)
         pas_red_black_tree_find_exact(
-            &pas_large_sharing_tree,
+            &pas_large_sharing_pool_instance.tree,
             (void*)address,
             inner_key_compare_callback);
 }
@@ -651,9 +650,9 @@ static bool try_splat_impl(pas_range range,
     
     page_size = pas_page_malloc_alignment();
     
-    old_epoch = pas_large_sharing_participant_payload.use_epoch;
+    old_epoch = pas_large_sharing_pool_instance.participant_payload.use_epoch;
     
-    was_eligible = !!pas_large_sharing_min_heap_instance.size;
+    was_eligible = !!pas_large_sharing_pool_instance.min_heap.size;
 
     min_node = min_node_for_range(range);
     
@@ -740,7 +739,7 @@ static bool try_splat_impl(pas_range range,
     begin_node = min_node;
     end_node = successor(max_node);
     
-    if (pas_large_sharing_pool_validate_each_splat)
+    if (pas_large_sharing_pool_instance.validate_each_splat)
         validate_min_heap();
 
     desired_commit_mode = pas_committed; /* Make the compiler happy. */
@@ -861,7 +860,7 @@ static bool try_splat_impl(pas_range range,
     
     /* Now change the nodes' states. This may cause us to coalesce. */
     
-    if (pas_large_sharing_pool_validate_each_splat) {
+    if (pas_large_sharing_pool_instance.validate_each_splat) {
         for (node = begin_node; node != end_node;) {
             pas_large_sharing_node* next_node;
             
@@ -952,7 +951,7 @@ static bool try_splat_impl(pas_range range,
     for (node = begin_node; node && node->range.begin < range.end; node = merge_if_possible(node));
 
 done:
-    if (pas_large_sharing_pool_validate_each_splat) {
+    if (pas_large_sharing_pool_instance.validate_each_splat) {
         begin_node = min_node_for_range(range);
         end_node = successor(max_node_for_range(range));
         
@@ -982,20 +981,20 @@ done:
         }
     }
 
-    switch (pas_large_sharing_pool_epoch_update_mode_setting) {
+    switch (pas_large_sharing_pool_instance.epoch_update_mode_setting) {
     case pas_large_sharing_pool_forward_min_epoch:
         break;
     case pas_large_sharing_pool_combined_use_epoch:
-        pas_large_sharing_participant_payload.use_epoch =
+        pas_large_sharing_pool_instance.participant_payload.use_epoch =
             PAS_MAX(old_epoch, epoch);
         break;
     }
 
     /* Finally check if our eligibility has changed. */
-    if (old_epoch != pas_large_sharing_participant_payload.use_epoch
-        || was_eligible != !!pas_large_sharing_min_heap_instance.size) {
+    if (old_epoch != pas_large_sharing_pool_instance.participant_payload.use_epoch
+        || was_eligible != !!pas_large_sharing_pool_instance.min_heap.size) {
         pas_page_sharing_pool_did_create_delta(
-            &pas_physical_page_sharing_pool,
+            &pas_physical_page_sharing_pool_instance.base,
             pas_page_sharing_participant_create(
                 NULL, pas_page_sharing_participant_large_sharing_pool));
     }
@@ -1017,7 +1016,7 @@ static bool try_splat(pas_range range,
     result = try_splat_impl(
         range, command, epoch, commit_log, decommit_log, transaction, synchronization_style, flavor);
     
-    if (pas_large_sharing_pool_validate_each_splat)
+    if (pas_large_sharing_pool_instance.validate_each_splat)
         pas_large_sharing_pool_validate();
     
     return result;
@@ -1057,7 +1056,7 @@ void pas_large_sharing_pool_boot_free(
     PAS_ASSERT(pas_is_aligned(range.begin, page_size));
     PAS_ASSERT(pas_is_aligned(range.end, page_size));
 
-    if (!pas_large_sharing_pool_enabled)
+    if (!pas_large_sharing_pool_instance.enabled)
         return;
 
     switch (initial_commit_mode) {
@@ -1082,7 +1081,7 @@ void pas_large_sharing_pool_free(pas_range range,
     PAS_PROFILE(LARGE_SHARING_POOL_FREE, range.begin, range.end);
     PAS_MTE_CLEAR_PAIR(range.begin, range.end);
 
-    if (!pas_large_sharing_pool_enabled)
+    if (!pas_large_sharing_pool_instance.enabled)
         return;
     
     epoch = pas_get_epoch();
@@ -1106,10 +1105,10 @@ bool pas_large_sharing_pool_allocate_and_commit(
     
     if (verbose) {
         pas_log("Doing allocate and commit %p-%p.\n", (void*)range.begin, (void*)range.end);
-        pas_log("Balance = %zd.\n", pas_physical_page_sharing_pool_balance);
+        pas_log("Balance = %zd.\n", pas_physical_page_sharing_pool_instance.balance);
     }
     
-    if (!pas_large_sharing_pool_enabled) {
+    if (!pas_large_sharing_pool_instance.enabled) {
         if (verbose)
             pas_log("Giving up on allocate and commit because it's disabled.\n");
         return true;
@@ -1133,7 +1132,7 @@ bool pas_large_sharing_pool_allocate_and_commit(
         break;
 
     case pas_physical_memory_is_locked_by_virtual_range_common_lock:
-        if (commit_log.total || pas_physical_page_sharing_pool_balance < 0) {
+        if (commit_log.total || pas_physical_page_sharing_pool_instance.balance < 0) {
             enum { max_num_locks_held = 2 };
             
             pas_lock* locks_held[max_num_locks_held];
@@ -1174,11 +1173,11 @@ pas_large_sharing_pool_decommit_least_recently_used(
 {
     pas_large_sharing_node* node;
     
-    if (!pas_large_sharing_pool_enabled)
+    if (!pas_large_sharing_pool_instance.enabled)
         return pas_page_sharing_pool_take_none_available;
     
     node = pas_large_sharing_min_heap_get_min(
-        &pas_large_sharing_min_heap_instance);
+        &pas_large_sharing_pool_instance.min_heap);
     if (!node)
         return pas_page_sharing_pool_take_none_available;
 
@@ -1208,11 +1207,11 @@ void pas_large_sharing_pool_validate(void)
     
     pas_heap_lock_assert_held();
 
-    if (!pas_large_sharing_pool_enabled)
+    if (!pas_large_sharing_pool_instance.enabled)
         return;
     
     for (node = (pas_large_sharing_node*)
-             pas_red_black_tree_minimum(&pas_large_sharing_tree);
+             pas_red_black_tree_minimum(&pas_large_sharing_pool_instance.tree);
          node; node = successor(node)) {
         pas_large_sharing_node* next_node;
         
@@ -1225,10 +1224,10 @@ void pas_large_sharing_pool_validate(void)
         
         if (node->index_in_min_heap) {
             PAS_ASSERT(*pas_large_sharing_min_heap_get_ptr_by_index(
-                           &pas_large_sharing_min_heap_instance,
+                           &pas_large_sharing_pool_instance.min_heap,
                            node->index_in_min_heap) == node);
             PAS_ASSERT(pas_large_sharing_min_heap_is_still_ordered(
-                           &pas_large_sharing_min_heap_instance, node));
+                           &pas_large_sharing_pool_instance.min_heap, node));
         }
         
         next_node = successor(node);
@@ -1252,7 +1251,7 @@ pas_large_sharing_pool_compute_summary(
 
     pas_zero_memory(&result, sizeof(result));
     
-    if (!pas_large_sharing_pool_enabled) {
+    if (!pas_large_sharing_pool_instance.enabled) {
         result.allocated += pas_range_size(range);
         result.committed += pas_range_size(range);
         return result;
@@ -1333,7 +1332,7 @@ bool pas_large_sharing_pool_for_each(
     pas_large_sharing_node* node;
     bool result;
 
-    if (!pas_large_sharing_pool_enabled)
+    if (!pas_large_sharing_pool_instance.enabled)
         return true;
     
     pas_heap_lock_lock_conditionally(heap_lock_hold_mode);
@@ -1343,7 +1342,7 @@ bool pas_large_sharing_pool_for_each(
     result = true;
     
     for (node = (pas_large_sharing_node*)
-             pas_red_black_tree_minimum(&pas_large_sharing_tree);
+             pas_red_black_tree_minimum(&pas_large_sharing_pool_instance.tree);
          node; node = successor(node)) {
         if (!visitor(node, arg)) {
             result = false;
