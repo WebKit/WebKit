@@ -1,0 +1,50 @@
+<!DOCTYPE HTML><!-- webkit-test-runner [ IsAccessibilityIsolatedTreeEnabled=true ] -->
+<html>
+<head>
+<script src="../../resources/accessibility-helper.js"></script>
+<script src="../../resources/js-test.js"></script>
+</head>
+<body>
+
+<iframe id="frame" srcdoc="<button>Inside frame</button>"></iframe>
+<img src="resources/cake.png">
+<img src="resources/cake.png?second">
+
+<script>
+let output = "This test ensures a subframe that finishes loading while its parent is still loading reports itself as loaded once the page load ends.\n\n";
+
+var frameWebArea;
+function findFrameWebArea(element = accessibilityController.rootElement, depth = 0) {
+    if (!element || depth > 4)
+        return null;
+    if (depth && element.role == "AXRole: AXWebArea" && element.childrenCount && element.childAtIndex(0).role == "AXRole: AXButton")
+        return element;
+    for (let i = 0; i < element.childrenCount; i++) {
+        const result = findFrameWebArea(element.childAtIndex(i), depth + 1);
+        if (result)
+            return result;
+    }
+    return null;
+}
+
+if (window.accessibilityController) {
+    window.jsTestIsAsync = true;
+    accessibilityController.rootElement;
+
+    window.addEventListener("load", () => {
+        setTimeout(async () => {
+            await waitFor(() => {
+                frameWebArea = findFrameWebArea();
+                return frameWebArea;
+            });
+            output += expect("frameWebArea.numberAttributeValue('AXLoadingProgress')", "1");
+            output += expect("frameWebArea.boolAttributeValue('AXLoaded')", "true");
+            document.getElementById("frame").style.visibility = "hidden";
+            debug(output);
+            finishJSTest();
+        }, 0);
+    });
+}
+</script>
+</body>
+</html>

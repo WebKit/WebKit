@@ -1,0 +1,9 @@
+This test ensures a subframe that finishes loading while its parent is still loading reports itself as loaded once the page load ends.
+
+PASS: frameWebArea.numberAttributeValue('AXLoadingProgress') === 1
+PASS: frameWebArea.boolAttributeValue('AXLoaded') === true
+
+PASS successfullyParsed is true
+
+TEST COMPLETE
+

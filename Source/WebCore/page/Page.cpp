@@ -878,20 +878,29 @@ void Page::clearAccessibilityIsolatedTree()
 }
 #endif // ENABLE(ACCESSIBILITY_ISOLATED_TREE)
 
+static void forEachAXObjectCacheInFrameSubtree(LocalFrame& rootFrame, NOESCAPE const Function<void(AXObjectCache&)>& function)
+{
+    for (RefPtr<Frame> frame = &rootFrame; frame; frame = frame->tree().traverseNext(&rootFrame)) {
+        RefPtr localFrame = dynamicDowncast<LocalFrame>(*frame);
+        RefPtr document = localFrame ? localFrame->document() : nullptr;
+        if (CheckedPtr axObjectCache = document ? document->existingAXObjectCache() : nullptr)
+            function(*axObjectCache);
+    }
+}
+
 void Page::progressEstimateChanged(LocalFrame& frameWithProgressUpdate) const
 {
-    if (RefPtr document = frameWithProgressUpdate.document()) {
-        if (CheckedPtr axObjectCache = document->existingAXObjectCache())
-            axObjectCache->updateLoadingProgress(progress().estimatedProgress());
-    }
+    auto estimatedProgress = progress().estimatedProgress();
+    forEachAXObjectCacheInFrameSubtree(frameWithProgressUpdate, [&](AXObjectCache& axObjectCache) {
+        axObjectCache.updateLoadingProgress(estimatedProgress);
+    });
 }
 
 void Page::progressFinished(LocalFrame& frameWithCompletedProgress) const
 {
-    if (RefPtr document = frameWithCompletedProgress.document()) {
-        if (CheckedPtr axObjectCache = document->existingAXObjectCache())
-            axObjectCache->loadingFinished();
-    }
+    forEachAXObjectCacheInFrameSubtree(frameWithCompletedProgress, [](AXObjectCache& axObjectCache) {
+        axObjectCache.loadingFinished();
+    });
 }
 
 void Page::setMainFrame(Ref<Frame>&& frame)
