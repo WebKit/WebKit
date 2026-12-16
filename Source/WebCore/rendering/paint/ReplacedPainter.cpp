@@ -233,7 +233,7 @@ void ReplacedPainter::paintBox(const DisplayIterator::ReplacedBox& box, PaintInf
         if (!completelyClippedOut) {
             // Push a clip if we have a border radius, since we want to round the foreground content that gets painted.
             paintInfo.context().save();
-            clipToContentBoxShape(replaced, paintInfo.context(), origin, replaced->documentState().pixelSnappingScaleFactor);
+            clipToContentBoxShape(replaced, paintInfo.context(), origin, paintInfo.backingStoreScaleFactor);
         }
     }
 

@@ -390,7 +390,7 @@ void BlockPainter::paintView(const DisplayIterator::BlockBox& box, PaintInfo& pa
     // the layer rather than the layout, the backing store grid is the device scale times the page scale, so
     // snapping an integral position to it can land a fraction of a CSS pixel.
     ASSERT(LayoutPoint(IntPoint(paintOffset.x(), paintOffset.y())) == paintOffset
-        || (view->documentState().pixelSnappingScaleFactor != view->documentState().deviceScaleFactor && paintOffset.x().abs() < 1 && paintOffset.y().abs() < 1));
+        || (paintInfo.backingStoreScaleFactor != view->documentState().deviceScaleFactor && paintOffset.x().abs() < 1 && paintOffset.y().abs() < 1));
 
     // This avoids painting garbage between columns if there is a column gap.
     Ref frameView = view->frameView();

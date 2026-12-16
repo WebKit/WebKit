@@ -60,18 +60,18 @@ public:
         NonLayerPaint
     };
 
-    ClipPathScope(GraphicsContext&, RegionContext*, RenderLayerModelObject&, const LayoutSize& offsetFromRoot, const LayoutSize& subpixelOffset, const LayoutRect& clippedContentBounds, bool isCollectingEventRegion, CoordinateMode, StateSavedByCaller = StateSavedByCaller::No);
+    ClipPathScope(GraphicsContext&, RegionContext*, RenderLayerModelObject&, const LayoutSize& offsetFromRoot, const LayoutSize& subpixelOffset, float backingStoreScaleFactor, const LayoutRect& clippedContentBounds, bool isCollectingEventRegion, CoordinateMode, StateSavedByCaller = StateSavedByCaller::No);
 
     bool needsMaskClipping() const { return m_needsMaskClipping; }
 
-    static std::pair<Path, WindRule> computeClipPath(const RenderLayerModelObject&, const LayoutSize& offsetFromRoot, const LayoutRect& rootRelativeBoundsForNonBoxes);
+    static std::pair<Path, WindRule> computeClipPath(const RenderLayerModelObject&, const LayoutSize& offsetFromRoot, const LayoutRect& rootRelativeBoundsForNonBoxes, float backingStoreScaleFactor);
     static FloatRect referenceBoxRectForClipPath(const RenderLayerModelObject&, CSSBoxType, const LayoutSize& offsetFromRoot, const LayoutRect& rootRelativeBounds);
 
 private:
     // Applies one kind of clip-path. The constructor picks which based on the renderer's clip-path.
-    void applyBasicShapeOrBoxClip(GraphicsContext&, RenderLayerModelObject&, const LayoutSize& offsetFromRoot, const LayoutSize& subpixelOffset, const LayoutRect& clippedContentBounds, bool isCollectingEventRegion, CoordinateMode);
+    void applyBasicShapeOrBoxClip(GraphicsContext&, RenderLayerModelObject&, const LayoutSize& offsetFromRoot, const LayoutSize& subpixelOffset, float backingStoreScaleFactor, const LayoutRect& clippedContentBounds, bool isCollectingEventRegion, CoordinateMode);
     void applySVGResourceClip(GraphicsContext&, RenderLayerModelObject&, RenderSVGResourceClipper&, const LayoutSize& offsetFromRoot, const LayoutSize& subpixelOffset, const LayoutRect& clippedContentBounds, CoordinateMode);
-    void applyLegacySVGResourceClip(GraphicsContext&, RenderLayerModelObject&, LegacyRenderSVGResourceClipper&, const LayoutSize& offsetFromRoot, const LayoutRect& clippedContentBounds);
+    void applyLegacySVGResourceClip(GraphicsContext&, RenderLayerModelObject&, LegacyRenderSVGResourceClipper&, const LayoutSize& offsetFromRoot, float backingStoreScaleFactor, const LayoutRect& clippedContentBounds);
     void saveContextStateIfNeeded();
 
     GraphicsContextStateSaver m_clipSaver;

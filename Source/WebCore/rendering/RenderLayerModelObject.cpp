@@ -1018,5 +1018,12 @@ FloatRect snapRectToDevicePixelsIfNeeded(const LayoutRect& rect, const RenderLay
     return snapRectToDevicePixels(rect, scaleFactor);
 }
 
+FloatRect snapRectToDevicePixelsIfNeeded(const FloatRect& rect, const RenderLayerModelObject& renderer, float scaleFactor)
+{
+    if (!rendererNeedsPixelSnapping(renderer))
+        return rect;
+    return snapRectToDevicePixels(LayoutRect { rect }, scaleFactor);
+}
+
 } // namespace WebCore
 

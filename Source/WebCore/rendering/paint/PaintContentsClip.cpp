@@ -89,7 +89,7 @@ void pushContentsClip(const DisplayIterator::Box& box, PaintInfo& paintInfo, con
 {
     ASSERT(hasContentsClip(box, paintInfo.phase));
 
-    float snappingScaleFactor = box.renderer().documentState().pixelSnappingScaleFactor;
+    float snappingScaleFactor = paintInfo.backingStoreScaleFactor;
     FloatRect clipRect = snapRectToDevicePixels(contentsClipRect(box, origin, contentsClipUse(paintInfo.phase), paintInfo.phase), snappingScaleFactor);
     paintInfo.context().save();
     if (box.renderer().usedStyle().hasBorderRadiusOrBorderShape())

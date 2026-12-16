@@ -2566,7 +2566,7 @@ void RenderLayerBacking::updateMaskingLayerGeometry()
             CheckedRef owningLayer = m_owningLayer;
             LayoutRect boundingBox = owningLayer->boundingBox(owningLayer.ptr());
             LayoutRect referenceBoxForClippedInline = LayoutRect(snapRectToDevicePixelsIfNeeded(boundingBox, renderer, backingStoreScaleFactor()));
-            auto [clipPath, windRule] = Paint::ClipPathScope::computeClipPath(renderer, -m_subpixelOffsetFromRenderer, referenceBoxForClippedInline);
+            auto [clipPath, windRule] = Paint::ClipPathScope::computeClipPath(renderer, -m_subpixelOffsetFromRenderer, referenceBoxForClippedInline, backingStoreScaleFactor());
 
             FloatSize pathOffset = maskLayer->offsetFromRenderer();
             if (!pathOffset.isZero())
@@ -3786,7 +3786,7 @@ void RenderLayerBacking::paintSystemPreviewBadgeLayer(GraphicsContext& context, 
     auto rect = FloatRect({ }, m_systemPreviewBadgeLayer->size());
     GraphicsContextStateSaver stateSaver(context);
     context.clip(clip);
-    PaintInfo paintInfo(context, LayoutRect(rect), PaintPhase::Foreground, { });
+    PaintInfo paintInfo(context, LayoutRect(rect), PaintPhase::Foreground, { }, backingStoreScaleFactor());
     renderer().theme().paintSystemPreviewBadge(paintInfo, rect);
 }
 #endif
@@ -4143,7 +4143,7 @@ void RenderLayerBacking::updateDirectlyCompositedBackgroundImage(PaintedContents
     auto backgroundBox = LayoutRect { backgroundBoxForSimpleContainerPainting() };
     // FIXME: Absolute paint location is required here.
     CheckedPtr renderBox = this->renderBox();
-    auto geometry = Paint::BackgroundPainter::calculateFillLayerImageGeometry(*renderBox, renderBox, backgroundLayer, renderer().style().usedZoomForLength(), { }, backgroundBox);
+    auto geometry = Paint::BackgroundPainter::calculateFillLayerImageGeometry(*renderBox, renderBox, backgroundLayer, renderer().style().usedZoomForLength(), { }, backgroundBox, backingStoreScaleFactor());
 
     graphicsLayer->setContentsTileSize(geometry.tileSize);
     graphicsLayer->setContentsTilePhase(geometry.phase);
@@ -5063,7 +5063,7 @@ void RenderLayerBacking::paintIntoLayer(const GraphicsLayer* graphicsLayer, Grap
                 protect(renderer().view().frameView())->willPaintContents(context, paintDirtyRect, paintingState, regionContext);
         }
 
-        RenderLayer::LayerPaintingInfo paintingInfo(&m_owningLayer, paintDirtyRect, paintBehavior, -m_subpixelOffsetFromRenderer);
+        RenderLayer::LayerPaintingInfo paintingInfo(&m_owningLayer, paintDirtyRect, paintBehavior, -m_subpixelOffsetFromRenderer, backingStoreScaleFactor());
         paintingInfo.regionContext = regionContext;
         if (renderer().pageSettings().selectionPaintWithoutOverlapEnabled && renderer().view().selection().start())
             paintingInfo.selectionFillTracker = &selectionFillTracker;
