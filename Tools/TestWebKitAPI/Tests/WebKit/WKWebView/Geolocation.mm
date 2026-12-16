@@ -29,6 +29,7 @@
 
 #import "Helpers/PlatformUtilities.h"
 #import "Helpers/cocoa/HTTPServer.h"
+#import "Helpers/cocoa/SiteIsolationTestUtilities.h"
 #import "Helpers/cocoa/TestNavigationDelegate.h"
 #import "Helpers/cocoa/TestUIDelegate.h"
 #import "Helpers/cocoa/TestWKWebView.h"
@@ -38,6 +39,7 @@
 #import <WebKit/WKUIDelegatePrivate.h>
 #import <WebKit/_WKGeolocationCoreLocationProvider.h>
 #import <WebKit/_WKGeolocationPosition.h>
+#import <cmath>
 #import <wtf/MainThread.h>
 #import <wtf/NeverDestroyed.h>
 #import <wtf/RetainPtr.h>
@@ -56,6 +58,9 @@ static bool didShowGeolocationPrompt = false;
     return YES;
 }
 @end
+
+constexpr double providerLatitude = 37.3348;
+constexpr double providerLongitude = -122.009;
 
 @interface TestCoreLocationProvider : NSObject<_WKGeolocationCoreLocationProvider>
 @property (nonatomic) BOOL shouldAuthorizeGeolocation;
@@ -91,7 +96,7 @@ static bool didShowGeolocationPrompt = false;
     ASSERT(_shouldAuthorizeGeolocation);
     WTF::callOnMainThread([listener = _listener, simulateError = _simulateError] {
         if (!simulateError) {
-            RetainPtr location = adoptNS([[CLLocation alloc] initWithLatitude:37.3348 longitude:-122.009]);
+            RetainPtr location = adoptNS([[CLLocation alloc] initWithLatitude:providerLatitude longitude:providerLongitude]);
             [listener positionChanged:[_WKGeolocationPosition positionWithLocation:location.get()]];
         } else
             [listener errorOccurred:@"Error Message"];
@@ -176,6 +181,30 @@ static void expectException(void (^completionHandler)())
         _validationHandler(url);
     decisionHandler(YES);
 }
+@end
+
+@interface GeolocationAccuracyTestUIDelegate : GeolocationTestUIDelegate
+
+@property (nonatomic) _WKGeolocationDecision decision;
+@property (nonatomic) _WKGeolocationAccuracy requestedAccuracy;
+
+@end
+
+@implementation GeolocationAccuracyTestUIDelegate
+
+- (void)_webView:(WKWebView *)webView requestGeolocationAuthorizationForURL:(NSURL *)url frame:(WKFrameInfo *)frame requestedAccuracy:(_WKGeolocationAccuracy)requestedAccuracy decisionHandler:(void (^)(_WKGeolocationDecision))decisionHandler
+{
+    self.authorizationWasRequested = YES;
+    _requestedAccuracy = requestedAccuracy;
+    decisionHandler(_decision);
+}
+
+- (void)_webView:(WKWebView *)webView requestGeolocationAuthorizationForURL:(NSURL *)url frame:(WKFrameInfo *)frame decisionHandler:(void (^)(BOOL))decisionHandler
+{
+    ADD_FAILURE() << "The old yes/no SPI must not be used when the accuracy SPI is implemented.";
+    decisionHandler(NO);
+}
+
 @end
 
 namespace TestWebKitAPI {
@@ -395,6 +424,80 @@ TEST(Geolocation, DelegateNotImplemented)
     EXPECT_WK_STREQ([webView _test_waitForAlert], "SUCCESS");
     EXPECT_TRUE(coreLocationProvider.get().authorizationWasRequested);
     EXPECT_TRUE(didShowGeolocationPrompt);
+}
+
+struct Coordinates {
+    double latitude { 0 };
+    double longitude { 0 };
+    double accuracy { 0 };
+};
+
+static RetainPtr<GeolocationAccuracyTestUIDelegate> runAccuracyTest(NSString *pageName, _WKGeolocationDecision decision)
+{
+    RetainPtr uiDelegate = adoptNS([GeolocationAccuracyTestUIDelegate new]);
+    uiDelegate.get().decision = decision;
+
+    RetainPtr coreLocationProvider = adoptNS([TestCoreLocationProvider new]);
+    coreLocationProvider.get().shouldAuthorizeGeolocation = YES;
+    RetainPtr processPool = adoptNS([WKProcessPool new]);
+    processPool.get()._coreLocationProvider = coreLocationProvider.get();
+    RetainPtr config = adoptNS([WKWebViewConfiguration new]);
+    config.get().processPool = processPool.get();
+    setFeatureEnabled(config.get(), @"GeolocationApproximateEnabled", true);
+    RetainPtr webView = adoptNS([[TestWKWebView alloc] initWithFrame:NSMakeRect(0, 0, 800, 600) configuration:config.get()]);
+    webView.get().UIDelegate = uiDelegate.get();
+
+    hasReceivedAlert = false;
+    [webView loadTestPageNamed:pageName];
+    Util::run(&hasReceivedAlert);
+
+    EXPECT_TRUE(uiDelegate.get().authorizationWasRequested);
+    return uiDelegate;
+}
+
+static void parseCoordinates(NSString *message, Coordinates& result)
+{
+    RetainPtr parts = [message componentsSeparatedByString:@","];
+    ASSERT_EQ(3U, [parts count]);
+    result = { [parts objectAtIndex:0].doubleValue, [parts objectAtIndex:1].doubleValue, [parts objectAtIndex:2].doubleValue };
+}
+
+TEST(Geolocation, ApproximateGrantIsCoarsened)
+{
+    RetainPtr uiDelegate = runAccuracyTest(@"GeolocationGetCurrentPositionCoordinates", _WKGeolocationDecisionAllowApproximate);
+    // The page asked with default options, so it wants precise; the user chose approximate anyway.
+    EXPECT_EQ(_WKGeolocationAccuracyPrecise, uiDelegate.get().requestedAccuracy);
+
+    Coordinates coordinates;
+    ASSERT_NO_FATAL_FAILURE(parseCoordinates(uiDelegate.get().alertMessage, coordinates));
+    EXPECT_NE(providerLatitude, coordinates.latitude);
+    EXPECT_NE(providerLongitude, coordinates.longitude);
+    // Coarsening snaps to a 5 km cell, so the result stays in the neighborhood of the true fix.
+    EXPECT_LT(std::abs(coordinates.latitude - providerLatitude), 0.05);
+    EXPECT_LT(std::abs(coordinates.longitude - providerLongitude), 0.06);
+    EXPECT_GE(coordinates.accuracy, 5000.0);
+}
+
+TEST(Geolocation, ApproximateRequestIsReportedToSPI)
+{
+    RetainPtr uiDelegate = runAccuracyTest(@"GeolocationGetCurrentPositionApproximate", _WKGeolocationDecisionAllowApproximate);
+    EXPECT_EQ(_WKGeolocationAccuracyApproximate, uiDelegate.get().requestedAccuracy);
+    EXPECT_FALSE([uiDelegate.get().alertMessage hasPrefix:@"ERROR"]);
+}
+
+TEST(Geolocation, PreciseGrantIsNotCoarsened)
+{
+    RetainPtr uiDelegate = runAccuracyTest(@"GeolocationGetCurrentPositionCoordinates", _WKGeolocationDecisionAllowPrecise);
+    Coordinates coordinates;
+    ASSERT_NO_FATAL_FAILURE(parseCoordinates(uiDelegate.get().alertMessage, coordinates));
+    EXPECT_DOUBLE_EQ(providerLatitude, coordinates.latitude);
+    EXPECT_DOUBLE_EQ(providerLongitude, coordinates.longitude);
+}
+
+TEST(Geolocation, DeniedByAccuracySPI)
+{
+    RetainPtr uiDelegate = runAccuracyTest(@"GeolocationGetCurrentPositionCoordinates", _WKGeolocationDecisionDeny);
+    EXPECT_WK_STREQ(uiDelegate.get().alertMessage, "ERROR:1");
 }
 
 } // namespace TestWebKitAPI

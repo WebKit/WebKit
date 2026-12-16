@@ -1,0 +1,9 @@
+<script>
+function success({ coords: { latitude, longitude, accuracy } }) {
+    alert(`${latitude},${longitude},${accuracy}`);
+}
+function error({ code }) {
+    alert(`ERROR:${code}`);
+}
+navigator.geolocation.getCurrentPosition(success, error);
+</script>

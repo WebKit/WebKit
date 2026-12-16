@@ -45,6 +45,7 @@
 #import "WebProcessPool.h"
 #import "_WKGeolocationCoreLocationProvider.h"
 #import "_WKGeolocationPositionInternal.h"
+#import <WebCore/AccuracyMode.h>
 #import <WebCore/GeolocationPosition.h>
 #import <WebGeolocationPosition.h>
 #import <wtf/Assertions.h>
@@ -60,14 +61,15 @@ ALLOW_DEPRECATED_DECLARATIONS_BEGIN
 @end
 
 @interface WKWebAllowDenyPolicyListener : NSObject<WKWebAllowDenyPolicyListener>
-- (id)initWithCompletionHandler:(Function<void(bool)>&&)completionHandler;
+- (id)initWithCompletionHandler:(Function<void(std::optional<WebCore::AccuracyMode>)>&&)completionHandler;
 @end
 
 struct GeolocationRequestData {
     URL url;
     WebKit::FrameInfoData frameInfo;
     WebCore::SecurityOriginData topOrigin;
-    Function<void(bool)> completionHandler;
+    WebCore::AccuracyMode requestedAccuracy;
+    Function<void(std::optional<WebCore::AccuracyMode>)> completionHandler;
     RetainPtr<WKWebView> view;
 };
 
@@ -160,13 +162,12 @@ static void setEnableHighAccuracy(WKGeolocationManagerRef geolocationManager, bo
     return self;
 }
 
-- (void)decidePolicyForGeolocationRequestFromOrigin:(WebKit::FrameInfoData&&)frameInfo requestedAccuracy:(WebCore::AccuracyMode)requestedAccuracy frameOrigin:(const WebCore::SecurityOriginData&)frameOrigin topOrigin:(const WebCore::SecurityOriginData&)topOrigin completionHandler:(Function<void(bool)>&&)completionHandler view:(WKWebView *)contentView
+- (void)decidePolicyForGeolocationRequestFromOrigin:(WebKit::FrameInfoData&&)frameInfo requestedAccuracy:(WebCore::AccuracyMode)requestedAccuracy frameOrigin:(const WebCore::SecurityOriginData&)frameOrigin topOrigin:(const WebCore::SecurityOriginData&)topOrigin completionHandler:(Function<void(std::optional<WebCore::AccuracyMode>)>&&)completionHandler view:(WKWebView *)contentView
 {
-    // FIXME: honor requestedAccuracy in the authorization flow (webkit.org/b/312748).
     WebCore::RegistrableDomain registrableDomain(frameOrigin);
     RefPtr requestingFrame = WebKit::WebFrameProxy::webFrame(frameInfo.frameID);
     URL requestingURL = requestingFrame ? requestingFrame->url() : URL { };
-    GeolocationRequestData geolocationRequestData { WTF::move(requestingURL), WTF::move(frameInfo), topOrigin, WTF::move(completionHandler), contentView };
+    GeolocationRequestData geolocationRequestData { WTF::move(requestingURL), WTF::move(frameInfo), topOrigin, requestedAccuracy, WTF::move(completionHandler), contentView };
     _requestsWaitingForCoreLocationAuthorization.append(WTF::move(geolocationRequestData));
     if (_coreLocationProvider) {
         // Step 1: ask the user if the app can use Geolocation.
@@ -185,6 +186,20 @@ static void setEnableHighAccuracy(WKGeolocationManagerRef geolocationManager, bo
 
 #pragma mark - WebGeolocationCoreLocationUpdateListener implementation.
 
+static std::optional<WebCore::AccuracyMode> accuracyForDecision(_WKGeolocationDecision decision)
+{
+    switch (decision) {
+    case _WKGeolocationDecisionAllowPrecise:
+        return WebCore::AccuracyMode::Precise;
+    case _WKGeolocationDecisionAllowApproximate:
+        return WebCore::AccuracyMode::Approximate;
+    case _WKGeolocationDecisionDeny:
+        return std::nullopt;
+    }
+    ASSERT_NOT_REACHED();
+    return std::nullopt;
+}
+
 @implementation WKGeolocationProviderIOS (WebGeolocationCoreLocationUpdateListener)
 
 - (void)geolocationAuthorizationGranted
@@ -194,12 +209,26 @@ static void setEnableHighAccuracy(WKGeolocationManagerRef geolocationManager, bo
         return;
 
     auto request = _requestsWaitingForCoreLocationAuthorization.takeFirst();
-    Function<void(bool)> decisionHandler = [completionHandler = WTF::move(request.completionHandler), protectedSelf = retainPtr(self)](bool result) {
-        completionHandler(result);
-        [protectedSelf geolocationAuthorizationGranted];
+    Function<void(std::optional<WebCore::AccuracyMode>)> decisionHandler = [completionHandler = WTF::move(request.completionHandler), strongSelf = protect(self)](std::optional<WebCore::AccuracyMode> granted) {
+        completionHandler(granted);
+        [strongSelf geolocationAuthorizationGranted];
     };
 
     id<WKUIDelegatePrivate> uiDelegate = static_cast<id <WKUIDelegatePrivate>>([request.view UIDelegate]);
+    if ([uiDelegate respondsToSelector:@selector(_webView:requestGeolocationAuthorizationForURL:frame:requestedAccuracy:decisionHandler:)]) {
+        RetainPtr<WKFrameInfo> frameInfo = wrapper(API::FrameInfo::create(WTF::move(request.frameInfo)));
+        auto checker = WebKit::CompletionHandlerCallChecker::create(uiDelegate, @selector(_webView:requestGeolocationAuthorizationForURL:frame:requestedAccuracy:decisionHandler:));
+        _WKGeolocationAccuracy requestedAccuracy = request.requestedAccuracy == WebCore::AccuracyMode::Approximate ? _WKGeolocationAccuracyApproximate : _WKGeolocationAccuracyPrecise;
+        [uiDelegate _webView:request.view.get() requestGeolocationAuthorizationForURL:request.url.createNSURL().get() frame:frameInfo.get() requestedAccuracy:requestedAccuracy decisionHandler:makeBlockPtr([decisionHandler = WTF::move(decisionHandler), checker = WTF::move(checker)](_WKGeolocationDecision decision) {
+            if (checker->completionHandlerHasBeenCalled())
+                return;
+            checker->didCallCompletionHandler();
+            decisionHandler(accuracyForDecision(decision));
+        }).get()];
+        return;
+    }
+
+    // FIXME: Honor requestedAccuracy in the older SPI and the built-in prompt (webkit.org/b/312748).
     if ([uiDelegate respondsToSelector:@selector(_webView:requestGeolocationAuthorizationForURL:frame:decisionHandler:)]) {
         RetainPtr<WKFrameInfo> frameInfo = wrapper(API::FrameInfo::create(WTF::move(request.frameInfo)));
         auto checker = WebKit::CompletionHandlerCallChecker::create(uiDelegate, @selector(_webView:requestGeolocationAuthorizationForURL:frame:decisionHandler:));
@@ -207,12 +236,12 @@ static void setEnableHighAccuracy(WKGeolocationManagerRef geolocationManager, bo
             if (checker->completionHandlerHasBeenCalled())
                 return;
             checker->didCallCompletionHandler();
-            decisionHandler(!!authorized);
+            decisionHandler(authorized ? std::optional(WebCore::AccuracyMode::Precise) : std::nullopt);
         }).get()];
         return;
     }
 
-    auto policyListener = adoptNS([[WKWebAllowDenyPolicyListener alloc] initWithCompletionHandler:WTF::move(decisionHandler)]);
+    RetainPtr policyListener = adoptNS([[WKWebAllowDenyPolicyListener alloc] initWithCompletionHandler:WTF::move(decisionHandler)]);
     [[WKWebGeolocationPolicyDecider sharedPolicyDecider] decidePolicyForGeolocationRequestFromOrigin:request.topOrigin requestingURL:request.url.createNSURL().get() view:request.view.get() listener:policyListener.get()];
 }
 
@@ -220,7 +249,7 @@ static void setEnableHighAccuracy(WKGeolocationManagerRef geolocationManager, bo
 {
     auto requests = WTF::move(_requestsWaitingForCoreLocationAuthorization);
     for (const auto& requestData : requests)
-        requestData.completionHandler(false);
+        requestData.completionHandler(std::nullopt);
 }
 
 - (void)positionChanged:(_WKGeolocationPosition *)position
@@ -243,10 +272,10 @@ static void setEnableHighAccuracy(WKGeolocationManagerRef geolocationManager, bo
 
 # pragma mark - Implementation of WKWebAllowDenyPolicyListener
 @implementation WKWebAllowDenyPolicyListener {
-    Function<void(bool)> _completionHandler;
+    Function<void(std::optional<WebCore::AccuracyMode>)> _completionHandler;
 }
 
-- (id)initWithCompletionHandler:(Function<void(bool)>&&)completionHandler
+- (id)initWithCompletionHandler:(Function<void(std::optional<WebCore::AccuracyMode>)>&&)completionHandler
 {
     self = [super init];
     if (!self)
@@ -258,12 +287,12 @@ static void setEnableHighAccuracy(WKGeolocationManagerRef geolocationManager, bo
 
 - (void)allow
 {
-    _completionHandler(true);
+    _completionHandler(WebCore::AccuracyMode::Precise);
 }
 
 - (void)deny
 {
-    _completionHandler(false);
+    _completionHandler(std::nullopt);
 }
 @end
 

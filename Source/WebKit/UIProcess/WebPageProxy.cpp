@@ -19249,14 +19249,8 @@ void WebPageProxy::requestGeolocationPermissionForFrame(IPC::Connection& connect
     // for other code paths to try.
     m_uiClient->decidePolicyForGeolocationPermissionRequest(*this, *frame, frameInfo, requestedAccuracyMode, completionHandler);
 #if PLATFORM(IOS_FAMILY)
-    if (RefPtr pageClient = this->pageClient(); completionHandler && pageClient) {
-        Function<void(bool)> allowOrDenyHandler = [completionHandler = WTF::move(completionHandler)](bool allowed) {
-            completionHandler(allowed ? std::make_optional(WebCore::AccuracyMode::Precise) : std::nullopt);
-        };
-        pageClient->decidePolicyForGeolocationPermissionRequest(*frame, frameInfo, requestedAccuracyMode, allowOrDenyHandler);
-        if (allowOrDenyHandler)
-            allowOrDenyHandler(false);
-    }
+    if (RefPtr pageClient = this->pageClient(); completionHandler && pageClient)
+        pageClient->decidePolicyForGeolocationPermissionRequest(*frame, frameInfo, requestedAccuracyMode, completionHandler);
 #endif
     if (completionHandler)
         completionHandler(std::nullopt);

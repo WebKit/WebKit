@@ -122,6 +122,17 @@ typedef NS_ENUM(NSInteger, _WKXRSessionEndReason) {
     _WKXRSessionEndReasonUnknownError,
 } WK_API_AVAILABLE(macos(15.0), ios(18.0), visionos(2.0));
 
+typedef NS_ENUM(NSInteger, _WKGeolocationAccuracy) {
+    _WKGeolocationAccuracyPrecise,
+    _WKGeolocationAccuracyApproximate,
+} WK_API_AVAILABLE(ios(WK_IOS_TBA), visionos(WK_XROS_TBA));
+
+typedef NS_ENUM(NSInteger, _WKGeolocationDecision) {
+    _WKGeolocationDecisionDeny,
+    _WKGeolocationDecisionAllowPrecise,
+    _WKGeolocationDecisionAllowApproximate,
+} WK_API_AVAILABLE(ios(WK_IOS_TBA), visionos(WK_XROS_TBA));
+
 @protocol WKUIDelegatePrivate <WKUIDelegate>
 
 #ifdef FOUNDATION_HAS_DIRECTIONAL_GEOMETRY
@@ -239,6 +250,7 @@ struct UIEdgeInsets;
 - (void)_webViewStatusBarWasTapped:(WKWebView *)webView;
 - (void)_webView:(WKWebView *)webView setShouldKeepScreenAwake:(BOOL)shouldKeepScreenAwake;
 - (void)_webView:(WKWebView *)webView requestGeolocationAuthorizationForURL:(NSURL *)url frame:(WKFrameInfo *)frame decisionHandler:(void (^)(BOOL authorized))decisionHandler WK_API_AVAILABLE(ios(11.0));
+- (void)_webView:(WKWebView *)webView requestGeolocationAuthorizationForURL:(NSURL *)url frame:(WKFrameInfo *)frame requestedAccuracy:(_WKGeolocationAccuracy)requestedAccuracy decisionHandler:(void (^)(_WKGeolocationDecision decision))decisionHandler WK_API_AVAILABLE(ios(WK_IOS_TBA), visionos(WK_XROS_TBA));
 - (BOOL)_webView:(WKWebView *)webView fileUploadPanelContentIsManagedWithInitiatingFrame:(WKFrameInfo *)frame;
 
 - (UIViewController *)_webView:(WKWebView *)webView previewViewControllerForURL:(NSURL *)url WK_API_DEPRECATED_WITH_REPLACEMENT("webView:contextMenuConfigurationForElement:completionHandler:", ios(9.0, 13.0));
