@@ -27,26 +27,15 @@
 
 #if PLATFORM(COCOA)
 
-#import "Helpers/DeprecatedGlobalValues.h"
 #import "Helpers/PlatformUtilities.h"
 #import "Helpers/Test.h"
+#import "Helpers/cocoa/TestScriptMessageHandler.h"
 #import "Helpers/cocoa/TestWKWebView.h"
 #import <WebKit/WKPreferencesPrivate.h>
 #import <WebKit/WKUIDelegatePrivate.h>
 #import <WebKit/WKWebView.h>
 #import <WebKit/WKWebViewConfigurationPrivate.h>
-
-@interface PreferenceTestMessageHandler : NSObject <WKScriptMessageHandler>
-@end
-
-@implementation PreferenceTestMessageHandler
-
-- (void)userContentController:(WKUserContentController *)userContentController didReceiveScriptMessage:(WKScriptMessage *)message
-{
-    lastScriptMessage = message;
-    receivedScriptMessage = true;
-}
-@end
+#import <wtf/RetainPtr.h>
 
 namespace TestWebKitAPI {
 
@@ -56,15 +45,13 @@ public:
     {
         m_configuration = adoptNS([[WKWebViewConfiguration alloc] init]);
 
-        RetainPtr handler = adoptNS([[PreferenceTestMessageHandler alloc] init]);
-        [[m_configuration userContentController] addScriptMessageHandler:handler.get() name:@"testHandler"];
+        m_messageHandler = adoptNS([TestScriptMessageHandler new]);
+        [[m_configuration userContentController] addScriptMessageHandler:m_messageHandler name:@"testHandler"];
     }
 
     enum class ElementType { Audio, Video };
     void testWithPreference(ElementType elementType, bool enabled)
     {
-        receivedScriptMessage = false;
-
         auto preferences = [m_configuration preferences];
         preferences._avFoundationEnabled = enabled;
         m_configuration.get()._mediaDataLoadsAutomatically = YES;
@@ -78,7 +65,7 @@ public:
 
         [webView stringByEvaluatingJavaScript:[NSString stringWithFormat:@"test('%s')", elementType == ElementType::Audio ? "audio" : "video"]];
 
-        TestWebKitAPI::Util::run(&receivedScriptMessage);
+        RetainPtr message = [m_messageHandler waitForMessage];
         auto type = [webView stringByEvaluatingJavaScript:@"elementType()"];
 
         if (elementType == ElementType::Audio)
@@ -87,13 +74,14 @@ public:
             EXPECT_STREQ(type.UTF8String, "[object HTMLVideoElement]");
 
         if (enabled)
-            EXPECT_STREQ(((NSString *)[lastScriptMessage body]).UTF8String, "canplay");
+            EXPECT_STREQ(((NSString *)[message body]).UTF8String, "canplay");
         else
-            EXPECT_STREQ(((NSString *)[lastScriptMessage body]).UTF8String, "error");
+            EXPECT_STREQ(((NSString *)[message body]).UTF8String, "error");
     }
 
 private:
     RetainPtr<WKWebViewConfiguration> m_configuration;
+    RetainPtr<TestScriptMessageHandler> m_messageHandler;
 };
 
 TEST_F(AVFoundationPref, PrefTest)
