@@ -311,6 +311,12 @@ NeedsSingleOwnerLoginStorageAccessQuirk:
   conditionsRequired: true
   implementation: custom
 
+# youtube.com, google.com: rdar://195354204
+NeedsSingleOwnerUserInteractionQuirk:
+  conditions: [SecondaryURL]
+  conditionsRequired: true
+  implementation: custom
+
 NeedsSupportsProgressMonitoringQuirk:
   available: mediaSource
   accessor: needsSupportsProgressMonitoring

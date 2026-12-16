@@ -656,6 +656,17 @@
             ]
         },
         {
+            "bugs": ["rdar://195354204"],
+            "comment": "youtube.com and google.com share one Google account sign-in. Counting a user gesture on either as interaction with both keeps ITP from deleting the google.com sign-in of someone who only uses YouTube.",
+            "matches": ["*://*.youtube.com/*", "*://*.google.com/*"],
+            "behaviors": [
+                {
+                    "id": "NeedsSingleOwnerUserInteractionQuirk",
+                    "secondaryURL": ["*://*.youtube.com/*", "*://*.google.com/*"]
+                }
+            ]
+        },
+        {
             "bugs": ["rdar://188122325"],
             "comment": "youtube.com checks the Google session from an accounts.google.com/ServiceLogin iframe. Treating the pair as a login pair lets one Sign in click grant that iframe storage access on every youtube.com page.",
             "matches": ["*://*.youtube.com/*"],

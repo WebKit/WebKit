@@ -49,6 +49,7 @@
 #include <WebCore/IsLoggedIn.h>
 #include <WebCore/LoginStatus.h>
 #include <WebCore/PermissionState.h>
+#include <WebCore/Quirks.h>
 #include <WebCore/ResourceLoadStatistics.h>
 #include <WebCore/SQLiteDatabase.h>
 #include <WebCore/SQLiteFileSystem.h>
@@ -135,8 +136,9 @@ WebResourceLoadStatisticsStore::WebResourceLoadStatisticsStore(NetworkSession& n
         return;
 
     if (!resourceLoadStatisticsDirectory.isEmpty()) {
-        postTask([resourceLoadStatisticsDirectory = resourceLoadStatisticsDirectory.isolatedCopy(), shouldIncludeLocalhost, sessionID = networkSession.sessionID()](auto& store) {
+        postTask([resourceLoadStatisticsDirectory = resourceLoadStatisticsDirectory.isolatedCopy(), shouldIncludeLocalhost, sessionID = networkSession.sessionID(), singleOwnerDomains = crossThreadCopy(Quirks::singleOwnerUserInteractionDomains())](auto& store) mutable {
             Ref statisticsStore = ResourceLoadStatisticsStore::create(store, Ref { store.m_statisticsQueue }, shouldIncludeLocalhost, resourceLoadStatisticsDirectory, sessionID);
+            statisticsStore->setSingleOwnerUserInteractionDomains(WTF::move(singleOwnerDomains));
             store.m_statisticsStore = statisticsStore.copyRef();
 
             auto legacyPlistFilePath = FileSystem::pathByAppendingComponent(resourceLoadStatisticsDirectory, "full_browsing_session_resourceLog.plist"_s);

@@ -597,13 +597,18 @@ bool Quirks::hasStorageAccessForAllLoginDomains(const HashSet<RegistrableDomain>
     return true;
 }
 
+static RegistrableDomain registrableDomainForPattern(const QuirkMatchPattern& pattern)
+{
+    return RegistrableDomain { URL { makeString("https://"_s, pattern.host(), '/').releaseImpl() } };
+}
+
 static HashSet<RegistrableDomain> singleOwnerLoginDomains(const QuirksData& quirksData)
 {
     HashSet<RegistrableDomain> domains;
     for (const auto& behavior : quirksData.behaviorsMatching(QuirkBehaviorID::NeedsSingleOwnerLoginStorageAccessQuirk)) {
         for (const auto& pattern : borrow(behavior.secondaryURL)) {
             if (!pattern.host().isEmpty())
-                domains.add(RegistrableDomain { URL { makeString("https://"_s, pattern.host(), '/').releaseImpl() } });
+                domains.add(registrableDomainForPattern(pattern));
         }
     }
     return domains;
@@ -924,6 +929,25 @@ bool Quirks::isSingleOwnerLoginDomainPair(const RegistrableDomain& topFrameDomai
     URL topFrameURL { makeString("https://"_s, topFrameDomain.string(), '/').releaseImpl() };
     URL subResourceURL { makeString("https://"_s, subResourceDomain.string(), '/').releaseImpl() };
     return resolveTopURLQuirks(topFrameURL).behaviorAppliesToURL(QuirkBehaviorID::NeedsSingleOwnerLoginStorageAccessQuirk, subResourceURL);
+}
+
+HashMap<RegistrableDomain, HashSet<RegistrableDomain>> Quirks::singleOwnerUserInteractionDomains()
+{
+    HashMap<RegistrableDomain, HashSet<RegistrableDomain>> domains;
+    for (auto& quirk : borrow(quirkTable().quirks)) {
+        for (auto& behavior : borrow(quirk.behaviors)) {
+            if (behavior.id != QuirkBehaviorID::NeedsSingleOwnerUserInteractionQuirk)
+                continue;
+            for (auto& match : borrow(quirk.matches)) {
+                auto domain = registrableDomainForPattern(match);
+                for (auto& secondary : borrow(behavior.secondaryURL)) {
+                    if (auto otherDomain = registrableDomainForPattern(secondary); otherDomain != domain)
+                        domains.add(domain, HashSet<RegistrableDomain> { }).iterator->value.add(WTF::move(otherDomain));
+                }
+            }
+        }
+    }
+    return domains;
 }
 
 bool Quirks::shouldExemptCookieFromITPDataRemoval(const String& cookieName)

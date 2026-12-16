@@ -49,6 +49,7 @@
 #import <WebKit/_WKProcessPoolConfiguration.h>
 #import <WebKit/_WKWebsiteDataStoreConfiguration.h>
 #import <wtf/BlockPtr.h>
+#import <wtf/HashSet.h>
 #import <wtf/MonotonicTime.h>
 #import <wtf/RetainPtr.h>
 #import <wtf/URL.h>
@@ -2894,6 +2895,89 @@ TEST(ResourceLoadStatistics, ScriptWrittenStorageRemovalDecidedByFirstWebViewInD
     RetainPtr secondWebView = createWebViewForScriptWrittenStorageRemovalTest(dataStore.get(), NO);
 
     EXPECT_TRUE(siteHasLocalStorageAfterStatisticsProcessing(dataStore.get(), secondWebView.get()));
+}
+
+// google.com and site.example are prevalent and their last user interaction has expired, so ITP would remove all
+// their cookies. Returns the domains that still have a cookie after statistics processing.
+static HashSet<String> cookieDomainsAfterRemovalOfExpiredPrevalentDomains(bool logYouTubeInteraction)
+{
+    using namespace TestWebKitAPI;
+
+    RetainPtr storeConfiguration = adoptNS([[_WKWebsiteDataStoreConfiguration alloc] init]);
+    RetainPtr dataStore = adoptNS([[WKWebsiteDataStore alloc] _initWithConfiguration:storeConfiguration.get()]);
+    [dataStore _setResourceLoadStatisticsEnabled:YES];
+    RetainPtr configuration = adoptNS([[WKWebViewConfiguration alloc] init]);
+    [configuration setWebsiteDataStore:dataStore.get()];
+    RetainPtr webView = adoptNS([[TestWKWebView alloc] initWithFrame:CGRectMake(0, 0, 100, 100) configuration:configuration.get()]);
+    removeAllWebsiteDataAndStatistics(dataStore.get());
+
+    for (NSString *domain in @[ @".google.com", @".youtube.com", @".site.example" ]) {
+        bool done = false;
+        RetainPtr cookie = [NSHTTPCookie cookieWithProperties:@{
+            NSHTTPCookieName: @"SID",
+            NSHTTPCookieValue: @"1",
+            NSHTTPCookieDomain: domain,
+            NSHTTPCookiePath: @"/",
+            NSHTTPCookieExpires: [NSDate dateWithTimeIntervalSinceNow:3600],
+        }];
+        [[dataStore httpCookieStore] setCookie:cookie.get() completionHandler:[&] {
+            done = true;
+        }];
+        Util::run(&done);
+    }
+
+    auto dataStoreRef = (__bridge WKWebsiteDataStoreRef)dataStore.get();
+    auto markDone = [](void* context) {
+        *static_cast<bool*>(context) = true;
+    };
+    for (const char* host : { "https://google.com", "https://site.example" }) {
+        bool done = false;
+        WKRetainPtr hostString = adoptWK(WKStringCreateWithUTF8CString(host));
+        WKWebsiteDataStoreSetStatisticsExpiredStatistic(dataStoreRef, hostString.get(), 30, true, false, true, &done, markDone);
+        Util::run(&done);
+    }
+
+    if (logYouTubeInteraction) {
+        bool done = false;
+        [dataStore _logUserInteraction:[NSURL URLWithString:@"https://youtube.com/"] completionHandler:[&] {
+            done = true;
+        }];
+        Util::run(&done);
+    }
+
+    bool done = false;
+    [dataStore _processStatisticsAndDataRecords:[&] {
+        done = true;
+    }];
+    Util::run(&done);
+
+    done = false;
+    HashSet<String> domains;
+    [[dataStore httpCookieStore] getAllCookies:[&](NSArray<NSHTTPCookie *> *cookies) {
+        for (NSHTTPCookie *cookie in cookies)
+            domains.add(cookie.domain);
+        done = true;
+    }];
+    Util::run(&done);
+
+    removeAllWebsiteDataAndStatistics(dataStore.get());
+    return domains;
+}
+
+TEST(ResourceLoadStatistics, YouTubeInteractionKeepsGoogleCookies)
+{
+    auto domains = cookieDomainsAfterRemovalOfExpiredPrevalentDomains(true);
+    EXPECT_TRUE(domains.contains(".google.com"_s));
+    EXPECT_TRUE(domains.contains(".youtube.com"_s));
+    EXPECT_FALSE(domains.contains(".site.example"_s));
+}
+
+TEST(ResourceLoadStatistics, GoogleCookiesRemovedWithoutYouTubeInteraction)
+{
+    auto domains = cookieDomainsAfterRemovalOfExpiredPrevalentDomains(false);
+    EXPECT_FALSE(domains.contains(".google.com"_s));
+    EXPECT_TRUE(domains.contains(".youtube.com"_s));
+    EXPECT_FALSE(domains.contains(".site.example"_s));
 }
 
 #endif // WK_HAVE_C_SPI

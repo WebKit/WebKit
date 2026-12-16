@@ -180,6 +180,7 @@ public:
 #if ENABLE(MANAGED_DOMAINS)
     void setManagedDomains(HashSet<RegistrableDomain>&&);
 #endif
+    void setSingleOwnerUserInteractionDomains(HashMap<RegistrableDomain, HashSet<RegistrableDomain>>&&);
 
     void hasStorageAccess(SubFrameDomain&&, TopFrameDomain&&, std::optional<WebCore::FrameIdentifier>, WebPageProxyIdentifier, CanRequestStorageAccessWithoutUserInteraction, CompletionHandler<void(bool)>&&);
     void requestStorageAccess(SubFrameDomain&&, TopFrameDomain&&, WebCore::FrameIdentifier, WebPageProxyIdentifier, WebCore::StorageAccessScope, CanRequestStorageAccessWithoutUserInteraction, CompletionHandler<void(StorageAccessStatus)>&&);
@@ -315,6 +316,7 @@ private:
     // reason is used for logging purpose.
     [[nodiscard]] std::pair<AddedRecord, std::optional<unsigned>> ensureResourceStatisticsForRegistrableDomain(const RegistrableDomain&, ASCIILiteral reason);
     bool shouldRemoveAllWebsiteDataFor(const DomainData&, bool shouldCheckForGrandfathering);
+    bool hasSingleOwnerDomainWithUserInteraction(const RegistrableDomain&);
     bool shouldRemoveAllButCookiesFor(const DomainData&, bool shouldCheckForGrandfathering);
     bool shouldEnforceSameSiteStrictFor(DomainData&, bool shouldCheckForGrandfathering);
     void setIsScheduledForAllScriptWrittenStorageRemoval(const RegistrableDomain&, DataRemovalFrequency);
@@ -375,6 +377,7 @@ private:
     HashSet<RegistrableDomain> m_appBoundDomains;
     HashSet<RegistrableDomain> m_managedDomains;
     HashSet<RegistrableDomain> m_persistedDomains;
+    HashMap<RegistrableDomain, HashSet<RegistrableDomain>> m_singleOwnerUserInteractionDomains;
     mutable std::unique_ptr<WebCore::SQLiteStatement> m_observedDomainCountStatement;
     std::unique_ptr<WebCore::SQLiteStatement> m_insertObservedDomainStatement;
     mutable std::unique_ptr<WebCore::SQLiteStatement> m_domainIDFromStringStatement;

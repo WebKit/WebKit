@@ -563,6 +563,11 @@ void ResourceLoadStatisticsStore::setManagedDomains(HashSet<RegistrableDomain>&&
 }
 #endif
 
+void ResourceLoadStatisticsStore::setSingleOwnerUserInteractionDomains(HashMap<RegistrableDomain, HashSet<RegistrableDomain>>&& domains)
+{
+    m_singleOwnerUserInteractionDomains = WTF::move(domains);
+}
+
 void ResourceLoadStatisticsStore::scheduleStatisticsProcessingRequestIfNecessary()
 {
     assertIsCurrent(m_workQueue);
@@ -2908,7 +2913,17 @@ bool ResourceLoadStatisticsStore::hasHadUnexpiredRecentUserInteraction(const Dom
 
 bool ResourceLoadStatisticsStore::shouldRemoveAllWebsiteDataFor(const DomainData& resourceStatistic, bool shouldCheckForGrandfathering)
 {
-    return isPrevalentResource(resourceStatistic.registrableDomain) && !hasHadUnexpiredRecentUserInteraction(resourceStatistic, OperatingDatesWindow::Long) && (!shouldCheckForGrandfathering || !resourceStatistic.grandfathered);
+    return isPrevalentResource(resourceStatistic.registrableDomain) && !hasHadUnexpiredRecentUserInteraction(resourceStatistic, OperatingDatesWindow::Long) && (!shouldCheckForGrandfathering || !resourceStatistic.grandfathered) && !hasSingleOwnerDomainWithUserInteraction(resourceStatistic.registrableDomain);
+}
+
+bool ResourceLoadStatisticsStore::hasSingleOwnerDomainWithUserInteraction(const RegistrableDomain& domain)
+{
+    auto it = m_singleOwnerUserInteractionDomains.find(domain);
+    if (it == m_singleOwnerUserInteractionDomains.end())
+        return false;
+    return std::ranges::any_of(it->value, [&](auto& otherDomain) {
+        return hasHadUserInteraction(otherDomain, OperatingDatesWindow::Long);
+    });
 }
 
 bool ResourceLoadStatisticsStore::shouldRemoveAllButCookiesFor(const DomainData& resourceStatistic, bool shouldCheckForGrandfathering)
