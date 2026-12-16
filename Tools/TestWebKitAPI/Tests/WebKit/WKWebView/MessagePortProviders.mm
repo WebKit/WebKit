@@ -27,7 +27,6 @@
 
 #if PLATFORM(MAC)
 
-#import "Helpers/DeprecatedGlobalValues.h"
 #import "Helpers/PlatformUtilities.h"
 #import "Helpers/cocoa/TestWKWebView.h"
 #import <WebKit/WKProcessPoolPrivate.h>
@@ -36,13 +35,21 @@
 #import <wtf/RetainPtr.h>
 
 @interface MessagePortFrameLoadDelegate : NSObject <WebFrameLoadDelegate> {
+    bool _didFinishLoad;
 }
+- (void)waitForDidFinishLoad;
 @end
 @implementation MessagePortFrameLoadDelegate
 
 - (void)webView:(WebView *)sender didFinishLoadForFrame:(WebFrame *)frame
 {
-    didFinishLoad = true;
+    _didFinishLoad = true;
+}
+
+- (void)waitForDidFinishLoad
+{
+    EXPECT_FALSE(_didFinishLoad);
+    TestWebKitAPI::Util::run(&_didFinishLoad);
 }
 
 @end
@@ -57,7 +64,7 @@ TEST(MessagePort, Providers)
     [wk1View.get() setFrameLoadDelegate:delegate.get()];
     [[wk1View mainFrame] loadHTMLString:@"<script>new MessageChannel;</script>" baseURL:nil];
 
-    Util::run(&didFinishLoad);
+    [delegate waitForDidFinishLoad];
 
     // Now using a WKWebView to load content that uses message ports will use the WK2-style message ports.
     // This should not conflict with WK1-style message ports.
