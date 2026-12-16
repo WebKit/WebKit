@@ -343,6 +343,34 @@ void JIT::emit_op_not(const JSInstruction* currentInstruction)
     emitPutVirtualRegister(bytecode.m_dst, regT0);
 }
 
+// Appends branches for the booleans, then for int32, null and undefined; any other value falls through.
+void JIT::branchIfTruthyOrFalseyWithoutCall(GPRReg valueGPR, GPRReg scratchGPR, JumpList& isTruthy, JumpList& isFalsey)
+{
+    isFalsey.append(branch64(Equal, valueGPR, TrustedImm32(JSValue::ValueFalse)));
+    isTruthy.append(branch64(Equal, valueGPR, TrustedImm32(JSValue::ValueTrue)));
+
+    // Int32s are the values at or above the number tag, so a value above it is a non-zero int32 and one equal to it is zero.
+#if CPU(ARM64)
+    UNUSED_PARAM(scratchGPR);
+    constexpr int32_t equalFlags = 0b0100;
+    compareOnFlags64(valueGPR, numberTagRegister);
+    // Non-zero int32.
+    isTruthy.append(branchOnFlags(Above));
+    // Int32 zero leaves the equal flags in place, so it takes the same branch as null and undefined.
+    compareConditionallyOnFlags64(valueGPR, TrustedImm32(JSValue::ValueNull), TrustedImm32(equalFlags), NotEqual);
+    compareConditionallyOnFlags64(valueGPR, TrustedImm32(JSValue::ValueUndefined), TrustedImm32(equalFlags), NotEqual);
+    isFalsey.append(branchOnFlags(Equal));
+#else
+    // Non-zero int32.
+    isTruthy.append(branch64(Above, valueGPR, numberTagRegister));
+    // Int32 zero.
+    isFalsey.append(branch64(Equal, valueGPR, numberTagRegister));
+    // Null and undefined differ only in UndefinedTag.
+    add64(TrustedImm32(-JSValue::ValueNull), valueGPR, scratchGPR);
+    isFalsey.append(branchTest64(Zero, scratchGPR, TrustedImm32(~JSValue::UndefinedTag)));
+#endif
+}
+
 void JIT::emit_op_jfalse(const JSInstruction* currentInstruction)
 {
     auto bytecode = currentInstruction->as<OpJfalse>();
@@ -355,17 +383,9 @@ void JIT::emit_op_jfalse(const JSInstruction* currentInstruction)
 
     JumpList fallThrough;
     // Quick fast path.
-    auto isNotBoolean = branchIfNotBoolean(valueGPR, scratch1GPR);
-    addJump(branchTest64(Zero, valueGPR, TrustedImm32(0x1)), target);
-    fallThrough.append(jump());
-
-    isNotBoolean.link(this);
-    auto isNotInt32 = branchIfNotInt32(valueGPR);
-    addJump(branchTest32(Zero, valueGPR), target);
-    fallThrough.append(jump());
-
-    isNotInt32.link(this);
-    addJump(branchIfOther(valueGPR, scratch1GPR), target);
+    JumpList isFalsey;
+    branchIfTruthyOrFalseyWithoutCall(valueGPR, scratch1GPR, fallThrough, isFalsey);
+    addJump(isFalsey, target);
 
     nearCallThunk(CodeLocationLabel { vm().getCTIStub(valueIsFalseyGenerator).retaggedCode<NoPtrTag>() });
     addJump(branchTest32(NonZero, regT0), target);
@@ -568,17 +588,9 @@ void JIT::emit_op_jtrue(const JSInstruction* currentInstruction)
 
     JumpList fallThrough;
     // Quick fast path.
-    auto isNotBoolean = branchIfNotBoolean(valueGPR, scratch1GPR);
-    addJump(branchTest64(NonZero, valueGPR, TrustedImm32(0x1)), target);
-    fallThrough.append(jump());
-
-    isNotBoolean.link(this);
-    auto isNotInt32 = branchIfNotInt32(valueGPR);
-    addJump(branchTest32(NonZero, valueGPR), target);
-    fallThrough.append(jump());
-
-    isNotInt32.link(this);
-    fallThrough.append(branchIfOther(valueGPR, scratch1GPR));
+    JumpList isTruthy;
+    branchIfTruthyOrFalseyWithoutCall(valueGPR, scratch1GPR, isTruthy, fallThrough);
+    addJump(isTruthy, target);
 
     nearCallThunk(CodeLocationLabel { vm().getCTIStub(valueIsTruthyGenerator).retaggedCode<NoPtrTag>() });
     addJump(branchTest32(NonZero, regT0), target);
