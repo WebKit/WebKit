@@ -1,0 +1,276 @@
+<!-- webkit-test-runner [ SiteIsolationEnabled=true ] -->
+<!DOCTYPE html>
+<html>
+<head>
+<script src="../../../inspector/resources/inspector-test.js"></script>
+<script src="../debugger/resources/site-isolation-debugger-test-utilities.js"></script>
+<script>
+function mainFrameTargetFunction() {
+    return "main";
+}
+
+function test() {
+    let suite = InspectorTest.createAsyncSuite("SiteIsolation.Console.InspectObjectInFrame");
+
+    let mainFrameTarget = null;
+    let sameSiteTarget = null;
+    let crossOriginTarget = null;
+
+    let inspectorInspectEvents = [];
+    let didFinishInspectorInspect = null;
+    let originalInspectorInspect = WI.InspectorObserver.prototype.inspect;
+    WI.InspectorObserver.prototype.inspect = async function(payload, hints) {
+        let record = {target: this._target, payload, hints};
+        inspectorInspectEvents.push(record);
+        try {
+            return await originalInspectorInspect.call(this, payload, hints);
+        } finally {
+            didFinishInspectorInspect?.(record);
+        }
+    };
+
+    let shownSourceCodeLocations = [];
+    let originalShowSourceCodeLocation = WI.showSourceCodeLocation;
+    WI.showSourceCodeLocation = (sourceCodeLocation) => {
+        shownSourceCodeLocations.push(sourceCodeLocation);
+    };
+
+    function evaluateInspect(target, expression) {
+        return target.RuntimeAgent.evaluate.invoke({expression, objectGroup: "test", includeCommandLineAPI: true});
+    }
+
+    function targetName(target) {
+        if (target === mainFrameTarget)
+            return "main frame";
+        if (target === sameSiteTarget)
+            return "same-site frame";
+        if (target === crossOriginTarget)
+            return "cross-origin frame";
+        if (target === WI.mainTarget)
+            return "page";
+        return "other";
+    }
+
+    function resetRecords() {
+        inspectorInspectEvents = [];
+        didFinishInspectorInspect = null;
+        shownSourceCodeLocations = [];
+    }
+
+    async function expectObjectIdReleased(target, objectId) {
+        InspectorTest.expectNotNull(objectId, "Inspector.inspect payload should carry an objectId.");
+        let released = false;
+        try {
+            await target.RuntimeAgent.getProperties.invoke({objectId, ownProperties: true});
+        } catch {
+            released = true;
+        }
+        InspectorTest.expectThat(released, "The temporary inspected objectId should be released on its target.");
+    }
+
+    async function waitForDOMStorage(securityOrigin, isLocalStorage, timeout = 5000) {
+        let findStorage = () => WI.domStorageManager.domStorageObjects.find((storage) => storage.id.securityOrigin === securityOrigin && storage.isLocalStorage() === isLocalStorage);
+        let existing = findStorage();
+        if (existing)
+            return existing;
+
+        return new Promise((resolve) => {
+            let timer = setTimeout(() => {
+                WI.domStorageManager.removeEventListener(WI.DOMStorageManager.Event.DOMStorageObjectWasAdded, listener);
+                resolve(null);
+            }, timeout);
+            let listener = WI.domStorageManager.addEventListener(WI.DOMStorageManager.Event.DOMStorageObjectWasAdded, () => {
+                let match = findStorage();
+                if (!match)
+                    return;
+                clearTimeout(timer);
+                WI.domStorageManager.removeEventListener(WI.DOMStorageManager.Event.DOMStorageObjectWasAdded, listener);
+                resolve(match);
+            });
+        });
+    }
+
+    async function waitForScriptURLContaining(target, substring, timeout = 5000) {
+        let findScript = () => WI.debuggerManager.dataForTarget(target).scripts.find((script) => script.url?.includes(substring));
+        let existing = findScript();
+        if (existing)
+            return existing;
+
+        return new Promise((resolve) => {
+            let timer = setTimeout(() => {
+                WI.debuggerManager.removeEventListener(WI.DebuggerManager.Event.ScriptAdded, listener);
+                resolve(null);
+            }, timeout);
+            let listener = WI.debuggerManager.addEventListener(WI.DebuggerManager.Event.ScriptAdded, () => {
+                let match = findScript();
+                if (!match)
+                    return;
+                clearTimeout(timer);
+                WI.debuggerManager.removeEventListener(WI.DebuggerManager.Event.ScriptAdded, listener);
+                resolve(match);
+            });
+        });
+    }
+
+    suite.addTestCase({
+        name: "Setup",
+        description: "Find the frame targets and wait for their scripts and storage objects.",
+        async test() {
+            mainFrameTarget = await waitForFrameTargetForURLContaining("inspect-object-in-frame-target.html");
+            sameSiteTarget = await waitForFrameTargetForURLContaining("inspect-object-same-site-frame.html");
+            crossOriginTarget = await waitForFrameTargetForURLContaining("inspect-object-cross-origin-frame.html");
+            InspectorTest.expectNotNull(mainFrameTarget, "Should find the main frame's target.");
+            InspectorTest.expectNotNull(sameSiteTarget, "Should find the same-site frame's target.");
+            InspectorTest.expectNotNull(crossOriginTarget, "Should find the cross-origin frame's target.");
+
+            InspectorTest.expectNotNull(await waitForScriptURLContaining(mainFrameTarget, "inspect-object-in-frame-target.html"), "Main frame script should be parsed.");
+            InspectorTest.expectNotNull(await waitForScriptURLContaining(sameSiteTarget, "inspect-object-same-site-frame.html"), "Same-site frame script should be parsed.");
+            InspectorTest.expectNotNull(await waitForScriptURLContaining(crossOriginTarget, "inspect-object-cross-origin-frame.html"), "Cross-origin frame script should be parsed.");
+            InspectorTest.expectNotNull(await waitForDOMStorage("http://localhost:8000", true), "Cross-origin localStorage should be registered.");
+        }
+    });
+
+    function addFunctionTestCase({name, description, getTarget, expression, expectedTargetName, expectedURLSubstring}) {
+        suite.addTestCase({
+            name, description,
+            async test() {
+                resetRecords();
+
+                let inspectFinished = new Promise((resolve) => { didFinishInspectorInspect = resolve; });
+                await evaluateInspect(getTarget(), expression);
+                let record = await inspectFinished;
+
+                InspectorTest.expectEqual(inspectorInspectEvents.length, 1, "Inspector.inspect should be sent once.");
+                InspectorTest.expectEqual(targetName(record.target), expectedTargetName, "Inspector.inspect should arrive on the evaluating frame's target.");
+                InspectorTest.expectEqual(record.payload.type, "function", "The inspected object should be a function.");
+                InspectorTest.expectEqual(shownSourceCodeLocations.length, 1, "WI.showSourceCodeLocation should be called once.");
+                InspectorTest.expectThat(shownSourceCodeLocations[0]?.sourceCode?.url?.includes(expectedURLSubstring), `Function source location should be in ${expectedURLSubstring}.`);
+
+                await expectObjectIdReleased(record.target, record.payload.objectId);
+            }
+        });
+    }
+
+    addFunctionTestCase({
+        name: "CrossOriginFrameFunction",
+        description: "inspect(fn) in a cross-origin frame should reveal the function source and release its objectId.",
+        getTarget: () => crossOriginTarget,
+        expression: `inspect(crossOriginTargetFunction)`,
+        expectedTargetName: "cross-origin frame",
+        expectedURLSubstring: "inspect-object-cross-origin-frame.html",
+    });
+
+    addFunctionTestCase({
+        name: "MainFrameFunction",
+        description: "inspect(fn) in the main frame should reveal the function source and release its objectId.",
+        getTarget: () => mainFrameTarget,
+        expression: `inspect(mainFrameTargetFunction)`,
+        expectedTargetName: "main frame",
+        expectedURLSubstring: "inspect-object-in-frame-target.html",
+    });
+
+    addFunctionTestCase({
+        name: "SameSiteFrameFunction",
+        description: "inspect(fn) in a same-site frame should reveal the function source and release its objectId.",
+        getTarget: () => sameSiteTarget,
+        expression: `inspect(sameSiteTargetFunction)`,
+        expectedTargetName: "same-site frame",
+        expectedURLSubstring: "inspect-object-same-site-frame.html",
+    });
+
+    addFunctionTestCase({
+        name: "CrossFrameFunctionInSameProcess",
+        description: "inspect(window.parent.fn) from a same-site frame should resolve the parent frame's script.",
+        getTarget: () => sameSiteTarget,
+        expression: `inspect(window.parent.mainFrameTargetFunction)`,
+        expectedTargetName: "same-site frame",
+        expectedURLSubstring: "inspect-object-in-frame-target.html",
+    });
+
+    suite.addTestCase({
+        name: "CrossOriginFrameLocalStorage",
+        description: "inspect(localStorage) in a cross-origin frame should inspect its DOMStorageObject and release its objectId.",
+        async test() {
+            resetRecords();
+
+            let storageInspected = WI.domStorageManager.awaitEvent(WI.DOMStorageManager.Event.DOMStorageObjectWasInspected);
+            let inspectFinished = new Promise((resolve) => { didFinishInspectorInspect = resolve; });
+            await evaluateInspect(crossOriginTarget, `inspect(localStorage)`);
+
+            let record = await inspectFinished;
+            let domStorage = (await storageInspected).data.domStorage;
+
+            InspectorTest.expectEqual(inspectorInspectEvents.length, 1, "Inspector.inspect should be sent once.");
+            InspectorTest.expectEqual(targetName(record.target), "cross-origin frame", "Inspector.inspect should arrive on the cross-origin frame target.");
+            InspectorTest.expectEqual(domStorage.id.securityOrigin, "http://localhost:8000", "The cross-origin storage should be inspected.");
+            InspectorTest.expectThat(domStorage.isLocalStorage(), "The inspected storage should be localStorage.");
+
+            await expectObjectIdReleased(record.target, record.payload.objectId);
+        }
+    });
+
+    suite.addTestCase({
+        name: "CrossOriginFramePlainObjectAndClass",
+        description: "inspect() of a plain object or class in a cross-origin frame should send Inspector.inspect and release its objectId.",
+        async test() {
+            for (let [label, expression] of [
+                ["plain object", `inspect({a: 1})`],
+                ["class", `inspect(CrossOriginClass)`],
+            ]) {
+                resetRecords();
+                let inspectFinished = new Promise((resolve) => { didFinishInspectorInspect = resolve; });
+                await evaluateInspect(crossOriginTarget, expression);
+                let record = await inspectFinished;
+
+                InspectorTest.expectEqual(inspectorInspectEvents.length, 1, `Inspector.inspect should be sent once for ${label}.`);
+                InspectorTest.expectEqual(targetName(record.target), "cross-origin frame", `Inspector.inspect should arrive on the cross-origin frame target for ${label}.`);
+                await expectObjectIdReleased(record.target, record.payload.objectId);
+            }
+        }
+    });
+
+    suite.addTestCase({
+        name: "DisabledInspectorAgentDropsWithoutReplay",
+        description: "When Inspector is disabled on a cross-origin frame target, inspect() of non-node values should not throw or queue stale events.",
+        async test() {
+            resetRecords();
+            await crossOriginTarget.InspectorAgent.disable();
+            try {
+                for (let expression of [`inspect()`, `inspect(123)`, `inspect({dropped: true})`, `inspect(CrossOriginClass)`]) {
+                    let response = await evaluateInspect(crossOriginTarget, expression);
+                    InspectorTest.expectFalse(!!response.wasThrown, `${expression} should not throw while Inspector is disabled.`);
+                }
+            } finally {
+                await crossOriginTarget.InspectorAgent.enable();
+            }
+
+            await crossOriginTarget.RuntimeAgent.evaluate.invoke({expression: "1", objectGroup: "test", returnByValue: true});
+            InspectorTest.expectEqual(inspectorInspectEvents.length, 0, "Re-enabling Inspector should not replay stale Inspector.inspect events.");
+        }
+    });
+
+    suite.addTestCase({
+        name: "Teardown",
+        description: "Restore observers and release the test object group.",
+        async test() {
+            WI.InspectorObserver.prototype.inspect = originalInspectorInspect;
+            if (originalShowSourceCodeLocation === undefined)
+                delete WI.showSourceCodeLocation;
+            else
+                WI.showSourceCodeLocation = originalShowSourceCodeLocation;
+
+            for (let target of [mainFrameTarget, sameSiteTarget, crossOriginTarget])
+                await target.RuntimeAgent.releaseObjectGroup("test");
+        }
+    });
+
+    suite.runTestCasesAndFinish();
+}
+</script>
+</head>
+<body onload="runTest()">
+<p>Tests that inspect() of non-node objects in frame targets sends Inspector.inspect on the frame target and releases the temporary objectId.</p>
+<iframe id="same-site-frame" src="resources/inspect-object-same-site-frame.html"></iframe>
+<iframe id="cross-origin-frame" src="http://localhost:8000/site-isolation/inspector/console/resources/inspect-object-cross-origin-frame.html"></iframe>
+</body>
+</html>

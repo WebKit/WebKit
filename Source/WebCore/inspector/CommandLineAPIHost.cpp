@@ -31,22 +31,31 @@
 #include "config.h"
 #include "CommandLineAPIHost.h"
 
+#include "DOMWrapperWorld.h"
 #include "Database.h"
 #include "Document.h"
+#include "DocumentPage.h"
 #include "EventTarget.h"
+#include "FrameDestructionObserverInlines.h"
 #include "FrameInspectorController.h"
+#include "InspectorDOMAgent.h"
 #include "InspectorDOMStorageAgent.h"
 #include "JSCommandLineAPIHost.h"
 #include "JSDOMGlobalObject.h"
 #include "JSEventListener.h"
+#include "LocalFrame.h"
+#include "LocalFrameInlines.h"
 #include "NodeDocument.h"
+#include "Page.h"
 #include "PageInspectorController.h"
 #include "PagePasteboardContext.h"
 #include "Pasteboard.h"
+#include "ScriptController.h"
+#include "Settings.h"
 #include "Storage.h"
 #include "WebConsoleAgent.h"
-#include "WorkerGlobalScope.h"
-#include "WorkerInspectorController.h"
+#include "WebInjectedScriptManager.h"
+#include <JavaScriptCore/InjectedScript.h>
 #include <JavaScriptCore/InjectedScriptBase.h>
 #include <JavaScriptCore/InspectorAgent.h>
 #include <JavaScriptCore/JSCInlines.h>
@@ -54,11 +63,11 @@
 #include <JavaScriptCore/JSLock.h>
 #include <JavaScriptCore/ObjectConstructor.h>
 #include <wtf/CheckedPtr.h>
+#include <wtf/CheckedRef.h>
 #include <wtf/JSONValues.h>
 #include <wtf/RefPtr.h>
 #include <wtf/StdLibExtras.h>
 #include <wtf/TZoneMallocInlines.h>
-#include "FrameDestructionObserverInlines.h"
 
 #if ENABLE(WEB_RTC)
 #include "JSRTCPeerConnection.h"
@@ -130,72 +139,116 @@ void CommandLineAPIHost::InspectedObjectSlot::removeClient(CommandLineAPIHost* h
         reset();
 }
 
-Ref<CommandLineAPIHost> CommandLineAPIHost::create(Ref<InspectedObjectSlot>&& inspectedObjectSlot)
+Ref<CommandLineAPIHost> CommandLineAPIHost::create(Ref<InspectedObjectSlot>&& inspectedObjectSlot, InstrumentingAgents* instrumentingAgents)
 {
-    return adoptRef(*new CommandLineAPIHost(WTF::move(inspectedObjectSlot)));
+    return adoptRef(*new CommandLineAPIHost(WTF::move(inspectedObjectSlot), instrumentingAgents));
 }
 
-CommandLineAPIHost::CommandLineAPIHost(Ref<InspectedObjectSlot>&& inspectedObjectSlot)
+CommandLineAPIHost::CommandLineAPIHost(Ref<InspectedObjectSlot>&& inspectedObjectSlot, InstrumentingAgents* instrumentingAgents)
     : m_inspectedObjectSlot(WTF::move(inspectedObjectSlot))
+    , m_instrumentingAgents(instrumentingAgents)
 {
 }
 
-static RefPtr<InstrumentingAgents> instrumentingAgentsForGlobalObject(JSC::JSGlobalObject& globalObject)
+bool CommandLineAPIHost::inspectNode(JSC::JSGlobalObject& lexicalGlobalObject, Node& node)
 {
-    auto* domGlobalObject = dynamicDowncast<JSDOMGlobalObject>(&globalObject);
-    if (!domGlobalObject)
-        return nullptr;
+    RefPtr document = &node.document();
+    if (RefPtr templateHost = document->templateDocumentHost())
+        document = templateHost;
 
-    RefPtr executionContext = domGlobalObject->scriptExecutionContext();
-    if (!executionContext)
-        return nullptr;
-
-    if (executionContext->isDocument()) {
-        if (RefPtr frame = downcast<Document>(executionContext)->frame())
-            return &frame->inspectorController().instrumentingAgents();
-    } else if (executionContext->isWorkerGlobalScope())
-        return &downcast<WorkerGlobalScope>(executionContext)->inspectorController().instrumentingAgents();
-
-    return nullptr;
-}
-
-// Frame targets have no Inspector domain to carry Inspector.inspect, so a node in a frame that the page DOM agent
-// does not cover is selected through its frame's DOM agent, which sends DOM.inspect.
-bool CommandLineAPIHost::inspectNode(Node& node)
-{
-    // FIXME: <https://webkit.org/b/328721> Nodes of frames the page DOM agent covers still use Inspector.inspect, whose object ID the frontend resolves on the page target, which fails under Site Isolation.
-    RefPtr frame = node.document().frame();
-    if (!frame || PageInspectorController::isCoveredByPageDOMAgent(*frame))
+    RefPtr frame = document->frame();
+    if (!frame || frame->document() != document.get() || !frame->settings().siteIsolationEnabled())
         return false;
 
-    frame->inspectorController().inspect(node);
-    return true;
+    RefPtr page = frame->page();
+    if (!page)
+        return false;
+
+    // Never redirect a node across pages (e.g. window.open() or opener in the same process).
+    if (auto* domGlobalObject = dynamicDowncast<JSDOMGlobalObject>(&lexicalGlobalObject)) {
+        if (RefPtr evalDocument = dynamicDowncast<Document>(domGlobalObject->scriptExecutionContext())) {
+            if (evalDocument->page() != page.get())
+                return true;
+        }
+    }
+
+    RefPtr hostAgents = m_instrumentingAgents;
+    if (!hostAgents)
+        return false;
+
+    Ref controller = frame->inspectorController();
+    Ref frameAgents = controller->instrumentingAgents();
+    if (hostAgents == frameAgents.ptr()) {
+        if (CheckedPtr agent = hostAgents->persistentInspectorAgent(); agent && agent->enabled())
+            return false;
+
+        // Legacy frontends do not enable Inspector on frame targets; keep the DOM.inspect fallback.
+        if (!PageInspectorController::isCoveredByPageDOMAgent(*frame)) {
+            controller->inspect(node);
+            return true;
+        }
+        return false;
+    }
+
+    // The page target already covers the main frame and same-process frames below it.
+    if (hostAgents == &page->inspectorController().instrumentingAgents() && PageInspectorController::isCoveredByPageDOMAgent(*frame))
+        return false;
+
+    // Under Site Isolation, route a node of another frame in this process through that frame's target so its DOM agent can push it.
+    if (controller->hasFrontends()) {
+        if (CheckedPtr targetAgent = frameAgents->persistentInspectorAgent(); targetAgent && targetAgent->enabled()) {
+            CheckedRef script = frame->script();
+            if (auto* globalObject = script->globalObject(mainThreadNormalWorldSingleton())) {
+                Ref injectedScriptManager = controller->injectedScriptManager();
+                auto injectedScript = injectedScriptManager->injectedScriptFor(globalObject);
+                if (!injectedScript.hasNoValue()) {
+                    auto value = InspectorDOMAgent::nodeAsScriptValue(*globalObject, &node);
+                    if (value.isObject()) {
+                        injectedScript.inspectObject(value);
+                        return true;
+                    }
+                }
+            }
+        }
+    }
+
+    if (!PageInspectorController::isCoveredByPageDOMAgent(*frame)) {
+        controller->inspect(node);
+        return true;
+    }
+
+    return false;
 }
 
-void CommandLineAPIHost::inspect(JSC::JSGlobalObject& lexicalGlobalObject, JSC::JSValue object, JSC::JSValue hints)
+bool CommandLineAPIHost::inspect(JSC::JSGlobalObject& lexicalGlobalObject, JSC::JSValue object, JSC::JSValue hints)
 {
-    RefPtr agents = instrumentingAgentsForGlobalObject(lexicalGlobalObject);
+    RefPtr agents = m_instrumentingAgents;
     if (!agents)
-        return;
+        return false;
 
     CheckedPtr inspectorAgent = agents->persistentInspectorAgent();
-    if (!inspectorAgent)
-        return;
+    if (!inspectorAgent || !inspectorAgent->enabled())
+        return false;
 
     auto objectValue = Inspector::toInspectorValue(&lexicalGlobalObject, object);
     if (!objectValue)
-        return;
+        return false;
+
+    auto objectObject = objectValue->asObject();
+    if (!objectObject)
+        return false;
 
     auto hintsValue = Inspector::toInspectorValue(&lexicalGlobalObject, hints);
     if (!hintsValue)
-        return;
+        return false;
 
     auto hintsObject = hintsValue->asObject();
     if (!hintsObject)
-        return;
+        return false;
 
-    auto remoteObject = Inspector::Protocol::BindingTraits<Inspector::Protocol::Runtime::RemoteObject>::runtimeCast(objectValue.releaseNonNull());
+    auto remoteObject = Inspector::Protocol::BindingTraits<Inspector::Protocol::Runtime::RemoteObject>::runtimeCast(objectObject.releaseNonNull());
     inspectorAgent->inspect(WTF::move(remoteObject), hintsObject.releaseNonNull());
+    return true;
 }
 
 CommandLineAPIHost::EventListenersRecord CommandLineAPIHost::getEventListeners(JSGlobalObject& lexicalGlobalObject, EventTarget& target)

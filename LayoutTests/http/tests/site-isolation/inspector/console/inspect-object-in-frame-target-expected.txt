@@ -1,0 +1,77 @@
+Tests that inspect() of non-node objects in frame targets sends Inspector.inspect on the frame target and releases the temporary objectId.
+
+
+
+== Running test suite: SiteIsolation.Console.InspectObjectInFrame
+-- Running test case: Setup
+PASS: Should find the main frame's target.
+PASS: Should find the same-site frame's target.
+PASS: Should find the cross-origin frame's target.
+PASS: Main frame script should be parsed.
+PASS: Same-site frame script should be parsed.
+PASS: Cross-origin frame script should be parsed.
+PASS: Cross-origin localStorage should be registered.
+
+-- Running test case: CrossOriginFrameFunction
+PASS: Inspector.inspect should be sent once.
+PASS: Inspector.inspect should arrive on the evaluating frame's target.
+PASS: The inspected object should be a function.
+PASS: WI.showSourceCodeLocation should be called once.
+PASS: Function source location should be in inspect-object-cross-origin-frame.html.
+PASS: Inspector.inspect payload should carry an objectId.
+PASS: The temporary inspected objectId should be released on its target.
+
+-- Running test case: MainFrameFunction
+PASS: Inspector.inspect should be sent once.
+PASS: Inspector.inspect should arrive on the evaluating frame's target.
+PASS: The inspected object should be a function.
+PASS: WI.showSourceCodeLocation should be called once.
+PASS: Function source location should be in inspect-object-in-frame-target.html.
+PASS: Inspector.inspect payload should carry an objectId.
+PASS: The temporary inspected objectId should be released on its target.
+
+-- Running test case: SameSiteFrameFunction
+PASS: Inspector.inspect should be sent once.
+PASS: Inspector.inspect should arrive on the evaluating frame's target.
+PASS: The inspected object should be a function.
+PASS: WI.showSourceCodeLocation should be called once.
+PASS: Function source location should be in inspect-object-same-site-frame.html.
+PASS: Inspector.inspect payload should carry an objectId.
+PASS: The temporary inspected objectId should be released on its target.
+
+-- Running test case: CrossFrameFunctionInSameProcess
+PASS: Inspector.inspect should be sent once.
+PASS: Inspector.inspect should arrive on the evaluating frame's target.
+PASS: The inspected object should be a function.
+PASS: WI.showSourceCodeLocation should be called once.
+PASS: Function source location should be in inspect-object-in-frame-target.html.
+PASS: Inspector.inspect payload should carry an objectId.
+PASS: The temporary inspected objectId should be released on its target.
+
+-- Running test case: CrossOriginFrameLocalStorage
+PASS: Inspector.inspect should be sent once.
+PASS: Inspector.inspect should arrive on the cross-origin frame target.
+PASS: The cross-origin storage should be inspected.
+PASS: The inspected storage should be localStorage.
+PASS: Inspector.inspect payload should carry an objectId.
+PASS: The temporary inspected objectId should be released on its target.
+
+-- Running test case: CrossOriginFramePlainObjectAndClass
+PASS: Inspector.inspect should be sent once for plain object.
+PASS: Inspector.inspect should arrive on the cross-origin frame target for plain object.
+PASS: Inspector.inspect payload should carry an objectId.
+PASS: The temporary inspected objectId should be released on its target.
+PASS: Inspector.inspect should be sent once for class.
+PASS: Inspector.inspect should arrive on the cross-origin frame target for class.
+PASS: Inspector.inspect payload should carry an objectId.
+PASS: The temporary inspected objectId should be released on its target.
+
+-- Running test case: DisabledInspectorAgentDropsWithoutReplay
+PASS: inspect() should not throw while Inspector is disabled.
+PASS: inspect(123) should not throw while Inspector is disabled.
+PASS: inspect({dropped: true}) should not throw while Inspector is disabled.
+PASS: inspect(CrossOriginClass) should not throw while Inspector is disabled.
+PASS: Re-enabling Inspector should not replay stale Inspector.inspect events.
+
+-- Running test case: Teardown
+

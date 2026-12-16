@@ -30,9 +30,11 @@
 #include <wtf/FastMalloc.h>
 #include <wtf/RefPtr.h>
 #include <wtf/TZoneMalloc.h>
+#include <wtf/WeakPtr.h>
 
 namespace WebCore {
 
+class InstrumentingAgents;
 class LocalDOMWindow;
 
 class WebInjectedScriptManager final : public Inspector::InjectedScriptManager, public RefCounted<WebInjectedScriptManager> {
@@ -41,7 +43,7 @@ class WebInjectedScriptManager final : public Inspector::InjectedScriptManager, 
     WTF_OVERRIDE_DELETE_FOR_CHECKED_PTR(WebInjectedScriptManager);
 public:
     // A manager created without a shared slot owns its $0 and resets it when it discards its injected scripts.
-    NODELETE static Ref<WebInjectedScriptManager> create(Inspector::InspectorEnvironment&, Ref<Inspector::InjectedScriptHost>&&, RefPtr<CommandLineAPIHost::InspectedObjectSlot>&& sharedInspectedObjectSlot = nullptr);
+    NODELETE static Ref<WebInjectedScriptManager> create(Inspector::InspectorEnvironment&, Ref<Inspector::InjectedScriptHost>&&, InstrumentingAgents&, RefPtr<CommandLineAPIHost::InspectedObjectSlot>&& sharedInspectedObjectSlot = nullptr);
 
     ~WebInjectedScriptManager() final;
 
@@ -61,10 +63,11 @@ public:
 private:
     bool isWebInjectedScriptManager() const final { return true; }
 
-    WebInjectedScriptManager(Inspector::InspectorEnvironment&, Ref<Inspector::InjectedScriptHost>&&, RefPtr<CommandLineAPIHost::InspectedObjectSlot>&&);
+    WebInjectedScriptManager(Inspector::InspectorEnvironment&, Ref<Inspector::InjectedScriptHost>&&, InstrumentingAgents&, RefPtr<CommandLineAPIHost::InspectedObjectSlot>&&);
 
     void didCreateInjectedScript(const Inspector::InjectedScript&) final;
 
+    WeakPtr<InstrumentingAgents> m_instrumentingAgents;
     RefPtr<CommandLineAPIHost> m_commandLineAPIHost;
     const Ref<CommandLineAPIHost::InspectedObjectSlot> m_inspectedObjectSlot;
     const bool m_ownsInspectedObjectSlot;

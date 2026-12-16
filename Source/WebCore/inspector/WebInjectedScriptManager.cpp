@@ -39,13 +39,14 @@ using namespace Inspector;
 
 WTF_MAKE_TZONE_ALLOCATED_IMPL(WebInjectedScriptManager);
 
-Ref<WebInjectedScriptManager> WebInjectedScriptManager::create(InspectorEnvironment& environment, Ref<InjectedScriptHost>&& host, RefPtr<CommandLineAPIHost::InspectedObjectSlot>&& sharedInspectedObjectSlot)
+Ref<WebInjectedScriptManager> WebInjectedScriptManager::create(InspectorEnvironment& environment, Ref<InjectedScriptHost>&& host, InstrumentingAgents& instrumentingAgents, RefPtr<CommandLineAPIHost::InspectedObjectSlot>&& sharedInspectedObjectSlot)
 {
-    return adoptRef(*new WebInjectedScriptManager(environment, WTF::move(host), WTF::move(sharedInspectedObjectSlot)));
+    return adoptRef(*new WebInjectedScriptManager(environment, WTF::move(host), instrumentingAgents, WTF::move(sharedInspectedObjectSlot)));
 }
 
-WebInjectedScriptManager::WebInjectedScriptManager(InspectorEnvironment& environment, Ref<InjectedScriptHost>&& host, RefPtr<CommandLineAPIHost::InspectedObjectSlot>&& sharedInspectedObjectSlot)
+WebInjectedScriptManager::WebInjectedScriptManager(InspectorEnvironment& environment, Ref<InjectedScriptHost>&& host, InstrumentingAgents& instrumentingAgents, RefPtr<CommandLineAPIHost::InspectedObjectSlot>&& sharedInspectedObjectSlot)
     : InjectedScriptManager(environment, WTF::move(host))
+    , m_instrumentingAgents(instrumentingAgents)
     , m_inspectedObjectSlot(sharedInspectedObjectSlot ? Ref { *sharedInspectedObjectSlot } : CommandLineAPIHost::InspectedObjectSlot::create())
     , m_ownsInspectedObjectSlot(!sharedInspectedObjectSlot)
 {
@@ -85,7 +86,7 @@ void WebInjectedScriptManager::connect()
 {
     InjectedScriptManager::connect();
 
-    m_commandLineAPIHost = CommandLineAPIHost::create(m_inspectedObjectSlot.copyRef());
+    m_commandLineAPIHost = CommandLineAPIHost::create(m_inspectedObjectSlot.copyRef(), m_instrumentingAgents.get());
 }
 
 void WebInjectedScriptManager::disconnect()

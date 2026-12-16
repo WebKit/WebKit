@@ -630,7 +630,7 @@ WI.RemoteObject = class RemoteObject
             return null;
         }
 
-        let sourceCode = WI.debuggerManager.scriptForIdentifier(location.scriptId, this._target);
+        let sourceCode = WI.debuggerManager.scriptForStackTraceIdentifier(location.scriptId, this._target, {deliveredOnTarget: true});
         if (!sourceCode)
             return null;
 

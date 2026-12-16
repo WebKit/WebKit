@@ -14,21 +14,38 @@ function test() {
     let crossOriginTarget = null;
     let nestedSameSiteTarget = null;
 
-    // Inspector.inspect is the path for a node the page DOM agent covers. Test.html has no
-    // WI.TabBrowser, which WI.DOMManager.prototype.inspectElement needs, so record the call instead.
-    let inspectorInspectObjects = [];
-    let didReceiveInspectorInspect = null;
-    WI.domManager.inspectNodeObject = (remoteObject) => {
-        inspectorInspectObjects.push(remoteObject);
-        didReceiveInspectorInspect?.(remoteObject);
+    let originalTabBrowser = WI.TabBrowser;
+    WI.TabBrowser = {TabNavigationInitiator: {Inspect: "inspect"}};
+
+    let consoleSelectedElements = [];
+    let didAppendSelectedElement = null;
+    let originalConsoleLogViewController = WI.consoleLogViewController;
+    WI.consoleLogViewController = {
+        appendImmediateExecutionWithResult(title, remoteObject, options) {
+            let entry = {title, remoteObject, options};
+            consoleSelectedElements.push(entry);
+            didAppendSelectedElement?.(entry);
+        },
     };
 
-    // DOM.inspect from a frame target is the path for a node in any other frame.
+    let inspectorInspectEvents = [];
+    let didFinishInspectorInspect = null;
+    let originalInspectorInspect = WI.InspectorObserver.prototype.inspect;
+    WI.InspectorObserver.prototype.inspect = async function(payload, hints) {
+        let record = {target: this._target, payload, hints};
+        inspectorInspectEvents.push(record);
+        try {
+            return await originalInspectorInspect.call(this, payload, hints);
+        } finally {
+            didFinishInspectorInspect?.(record);
+        }
+    };
+
     let domInspectTargets = [];
-    let originalInspectElementInFrameTarget = WI.domManager.inspectElementInFrameTarget;
-    WI.domManager.inspectElementInFrameTarget = function(target, nodeId) {
-        domInspectTargets.push(target);
-        return originalInspectElementInFrameTarget.call(this, target, nodeId);
+    let originalDOMInspect = WI.DOMObserver.prototype.inspect;
+    WI.DOMObserver.prototype.inspect = function(nodeId) {
+        domInspectTargets.push(this._target);
+        return originalDOMInspect.call(this, nodeId);
     };
 
     function evaluateInspect(target, expression) {
@@ -44,13 +61,28 @@ function test() {
             return "cross-origin frame";
         if (target === nestedSameSiteTarget)
             return "nested same-site frame";
+        if (target === WI.mainTarget)
+            return "page";
         return "other";
     }
 
     function resetRecords() {
-        inspectorInspectObjects = [];
-        didReceiveInspectorInspect = null;
+        consoleSelectedElements = [];
+        didAppendSelectedElement = null;
+        inspectorInspectEvents = [];
+        didFinishInspectorInspect = null;
         domInspectTargets = [];
+    }
+
+    async function expectObjectIdReleased(target, objectId) {
+        InspectorTest.expectNotNull(objectId, "Inspector.inspect payload should carry an objectId.");
+        let released = false;
+        try {
+            await target.RuntimeAgent.getProperties.invoke({objectId, ownProperties: true});
+        } catch {
+            released = true;
+        }
+        InspectorTest.expectThat(released, "The temporary inspected objectId should be released on its target.");
     }
 
     suite.addTestCase({
@@ -66,7 +98,6 @@ function test() {
             InspectorTest.expectNotNull(crossOriginTarget, "Should find the cross-origin frame's target.");
             InspectorTest.expectNotNull(nestedSameSiteTarget, "Should find the target of the same-site frame inside the cross-origin frame.");
 
-            // DOM.inspect needs the frame target's document in the frontend.
             crossOriginTarget = await frameTargetForURLContainingWhenReady("inspect-node-cross-origin-frame.html");
             nestedSameSiteTarget = await frameTargetForURLContainingWhenReady("inspect-node-nested-same-site-frame.html");
             InspectorTest.expectNotNull(crossOriginTarget, "The cross-origin frame's target should have sent its document.");
@@ -77,97 +108,193 @@ function test() {
         }
     });
 
-    function addFrameDOMAgentTestCase({name, description, getTarget, expectedTargetName, expectedId, expectedOwnerId}) {
+    function addInspectNodeTestCase({name, description, getEvalTarget, expression = `inspect(document.querySelector("button"))`, expectedInspectTargetName, expectedOwningTargetName, expectedId, expectedOwnerId, expectUnsplicedBefore = false}) {
         suite.addTestCase({
             name, description,
             async test() {
                 resetRecords();
 
+                if (expectUnsplicedBefore) {
+                    let frameDocument = WI.domManager.frameTargetDocumentForTarget(getEvalTarget());
+                    InspectorTest.expectFalse(WI.domManager._isInPageTree(frameDocument), "The frame document should not be spliced before inspect().");
+                }
+
+                let selectedElementAppended = new Promise((resolve) => { didAppendSelectedElement = resolve; });
+                let inspectFinished = new Promise((resolve) => { didFinishInspectorInspect = resolve; });
                 let nodeWasInspected = WI.domManager.awaitEvent(WI.DOMManager.Event.DOMNodeWasInspected);
-                await evaluateInspect(getTarget(), `inspect(document.querySelector("button"))`);
+                await evaluateInspect(getEvalTarget(), expression);
 
+                let record = await inspectFinished;
                 let node = (await nodeWasInspected).data.node;
-                InspectorTest.expectEqual(node.getAttribute("id"), expectedId, "The first <button> of the frame should be inspected.");
-                InspectorTest.expectEqual(targetName(node.owningTarget), expectedTargetName, "The node should belong to the frame's target.");
+                let consoleEntry = await selectedElementAppended;
 
-                let owner = node.parentNode;
-                while (owner && owner.nodeName() !== "IFRAME")
-                    owner = owner.parentNode;
-                InspectorTest.expectEqual(owner?.getAttribute("id"), expectedOwnerId, "The node should sit below the frame's <iframe> element.");
+                InspectorTest.expectEqual(inspectorInspectEvents.length, 1, "Inspector.inspect should be sent once.");
+                InspectorTest.expectEqual(targetName(record.target), expectedInspectTargetName, "Inspector.inspect should arrive on the node's frame target.");
+                InspectorTest.expectEqual(record.payload.subtype, "node", "The inspected object should be a node.");
+                InspectorTest.expectEqual(domInspectTargets.length, 0, "DOM.inspect should not be sent.");
+                InspectorTest.expectEqual(consoleSelectedElements.length, 1, "Selected Element should be logged once in the Console.");
+                InspectorTest.expectEqual(consoleEntry.title, "Selected Element", "Console entry title should be Selected Element.");
+                InspectorTest.expectEqual(consoleEntry.remoteObject.subtype, "node", "Console entry should carry a node RemoteObject.");
+
+                InspectorTest.expectEqual(node.getAttribute("id"), expectedId, "The expected <button> should be inspected.");
+                if (expectedOwningTargetName)
+                    InspectorTest.expectEqual(targetName(node.owningTarget), expectedOwningTargetName, "The node should belong to the frame's target.");
+                else
+                    InspectorTest.expectNull(node.owningTarget, "The node should resolve to the page tree.");
+
+                if (expectedOwnerId) {
+                    let owner = node.parentNode;
+                    while (owner && owner.nodeName() !== "IFRAME")
+                        owner = owner.parentNode;
+                    InspectorTest.expectEqual(owner?.getAttribute("id"), expectedOwnerId, "The node should sit below the frame's <iframe> element.");
+                }
                 InspectorTest.expectThat(WI.domManager._isInPageTree(node), "The node should be connected to the page document.");
 
-                InspectorTest.expectEqual(domInspectTargets.map(targetName).join(", "), expectedTargetName, "DOM.inspect should come from the frame's target only.");
-
-                // An Inspector.inspect sent during the evaluation would arrive before the reply to this command.
-                await WI.assumingMainTarget().DOMAgent.getSupportedEventNames();
-                InspectorTest.expectEqual(inspectorInspectObjects.length, 0, "Inspector.inspect should not be sent.");
+                await expectObjectIdReleased(record.target, record.payload.objectId);
             }
         });
     }
 
-    addFrameDOMAgentTestCase({
+    addInspectNodeTestCase({
+        name: "MainFrameNode",
+        description: "inspect() of a node in the main frame should resolve through its frame target to the page tree.",
+        getEvalTarget: () => mainFrameTarget,
+        expectedInspectTargetName: "main frame",
+        expectedOwningTargetName: null,
+        expectedId: "main-first-button",
+        expectedOwnerId: null,
+    });
+
+    addInspectNodeTestCase({
+        name: "SameSiteFrameNode",
+        description: "inspect() of a node in a same-site frame should resolve through its frame target to the page tree.",
+        getEvalTarget: () => sameSiteTarget,
+        expectedInspectTargetName: "same-site frame",
+        expectedOwningTargetName: null,
+        expectedId: "same-site-first-button",
+        expectedOwnerId: "same-site-frame",
+    });
+
+    addInspectNodeTestCase({
         name: "CrossOriginFrameNode",
-        description: "inspect() of a node in a cross-origin frame should send DOM.inspect and reveal the node in the page tree.",
-        getTarget: () => crossOriginTarget,
-        expectedTargetName: "cross-origin frame",
+        description: "inspect() of a node in an unspliced cross-origin frame should send Inspector.inspect on its frame target, splice the frame, and reveal the node in the page tree.",
+        getEvalTarget: () => crossOriginTarget,
+        expectedInspectTargetName: "cross-origin frame",
+        expectedOwningTargetName: "cross-origin frame",
         expectedId: "cross-origin-first-button",
         expectedOwnerId: "cross-origin-frame",
+        expectUnsplicedBefore: true,
     });
 
     // This frame lives in the main frame's process, where the page's Inspector agent exists, but the page DOM
     // agent cannot reach it through the remote frame above it.
-    addFrameDOMAgentTestCase({
+    addInspectNodeTestCase({
         name: "NestedSameSiteFrameNode",
-        description: "inspect() of a node in a same-site frame inside a cross-origin frame should send DOM.inspect and reveal the node in the page tree.",
-        getTarget: () => nestedSameSiteTarget,
-        expectedTargetName: "nested same-site frame",
+        description: "inspect() of a node in a same-site frame inside a cross-origin frame should reveal it in the page tree.",
+        getEvalTarget: () => nestedSameSiteTarget,
+        expectedInspectTargetName: "nested same-site frame",
+        expectedOwningTargetName: "nested same-site frame",
         expectedId: "nested-same-site-first-button",
         expectedOwnerId: "nested-same-site-frame",
     });
 
-    function addOldPathTestCase({name, description, getTarget, expectedDescription}) {
-        suite.addTestCase({
-            name, description,
-            async test() {
-                resetRecords();
-
-                // Inspector.inspect comes from the page target, so it can arrive after the reply from the frame target.
-                // A DOM.inspect would come from the frame target, ahead of its reply.
-                let inspectorInspect = new Promise((resolve) => { didReceiveInspectorInspect = resolve; });
-                await evaluateInspect(getTarget(), `inspect(document.querySelector("button"))`);
-                await inspectorInspect;
-
-                InspectorTest.expectEqual(inspectorInspectObjects.length, 1, "Inspector.inspect should be sent once.");
-                InspectorTest.expectEqual(inspectorInspectObjects[0].subtype, "node", "The inspected object should be a node.");
-                InspectorTest.expectEqual(inspectorInspectObjects[0].description, expectedDescription, "The inspected object should be the first <button>.");
-                InspectorTest.expectEqual(domInspectTargets.length, 0, "DOM.inspect should not be sent.");
-            }
-        });
-    }
-
-    addOldPathTestCase({
-        name: "MainFrameNode",
-        description: "inspect() of a node in the main frame should still send Inspector.inspect.",
-        getTarget: () => mainFrameTarget,
-        expectedDescription: `<button id="main-first-button">`,
+    addInspectNodeTestCase({
+        name: "CrossFrameParentNode",
+        description: "inspect() of a parent-frame node from a same-site iframe should route through the parent frame's target.",
+        getEvalTarget: () => sameSiteTarget,
+        expression: `inspect(window.parent.document.querySelector("button"))`,
+        expectedInspectTargetName: "main frame",
+        expectedOwningTargetName: null,
+        expectedId: "main-first-button",
+        expectedOwnerId: null,
     });
 
-    addOldPathTestCase({
-        name: "SameSiteFrameNode",
-        description: "inspect() of a node in a same-site frame should still send Inspector.inspect.",
-        getTarget: () => sameSiteTarget,
-        expectedDescription: `<button id="same-site-first-button">`,
+    addInspectNodeTestCase({
+        name: "CrossFrameNestedSameSiteNode",
+        description: "inspect() of a nested same-site iframe's node from the main frame should route through the nested frame's target.",
+        getEvalTarget: () => mainFrameTarget,
+        expression: `inspect(document.getElementById("cross-origin-frame").contentWindow[0].document.querySelector("button"))`,
+        expectedInspectTargetName: "nested same-site frame",
+        expectedOwningTargetName: "nested same-site frame",
+        expectedId: "nested-same-site-first-button",
+        expectedOwnerId: "nested-same-site-frame",
+    });
+
+    suite.addTestCase({
+        name: "DetachedNodeAndDocument",
+        description: "inspect() of a detached element or detached document node should not dispatch DOMNodeWasInspected and should release its objectId.",
+        async test() {
+            let inspectedNodes = [];
+            let listener = WI.domManager.addEventListener(WI.DOMManager.Event.DOMNodeWasInspected, (event) => {
+                inspectedNodes.push(event.data.node);
+            });
+
+            try {
+                resetRecords();
+                for (let [label, target, expression] of [
+                    ["detached element in cross-origin frame", crossOriginTarget, `inspect(document.createElement("div"))`],
+                    ["detached document body in cross-origin frame", crossOriginTarget, `inspect(document.implementation.createHTMLDocument().body)`],
+                    ["detached element in main frame", mainFrameTarget, `inspect(document.createElement("div"))`],
+                ]) {
+                    inspectorInspectEvents = [];
+                    didFinishInspectorInspect = null;
+                    let inspectFinished = new Promise((resolve) => { didFinishInspectorInspect = resolve; });
+                    await evaluateInspect(target, expression);
+                    let record = await inspectFinished;
+                    InspectorTest.expectEqual(inspectorInspectEvents.length, 1, `Inspector.inspect should be sent once for ${label}.`);
+                    await expectObjectIdReleased(record.target, record.payload.objectId);
+                }
+
+                InspectorTest.expectEqual(inspectedNodes.length, 0, "DOMNodeWasInspected should not fire for detached nodes.");
+                InspectorTest.expectEqual(consoleSelectedElements.length, 0, "Selected Element should not be logged for detached nodes.");
+            } finally {
+                WI.domManager.removeEventListener(WI.DOMManager.Event.DOMNodeWasInspected, listener);
+            }
+        }
+    });
+
+    suite.addTestCase({
+        name: "LegacyFallbackWhenInspectorDisabled",
+        description: "When Inspector is disabled on a cross-origin frame target, inspect(node) should fall back to DOM.inspect.",
+        async test() {
+            resetRecords();
+            await crossOriginTarget.InspectorAgent.disable();
+            try {
+                let nodeWasInspected = WI.domManager.awaitEvent(WI.DOMManager.Event.DOMNodeWasInspected);
+                await evaluateInspect(crossOriginTarget, `inspect(document.querySelector("button"))`);
+                let node = (await nodeWasInspected).data.node;
+
+                InspectorTest.expectEqual(node.getAttribute("id"), "cross-origin-first-button", "The cross-origin <button> should be inspected via DOM.inspect.");
+                InspectorTest.expectEqual(domInspectTargets.map(targetName).join(", "), "cross-origin frame", "DOM.inspect should come from the cross-origin frame target.");
+                InspectorTest.expectEqual(inspectorInspectEvents.length, 0, "Inspector.inspect should not be sent while disabled.");
+            } finally {
+                await crossOriginTarget.InspectorAgent.enable();
+            }
+
+            await crossOriginTarget.RuntimeAgent.evaluate.invoke({expression: "1", objectGroup: "test", returnByValue: true});
+            InspectorTest.expectEqual(inspectorInspectEvents.length, 0, "Re-enabling Inspector should not replay a stale Inspector.inspect.");
+        }
     });
 
     suite.addTestCase({
         name: "Teardown",
-        description: "Release the test object group.",
+        description: "Restore observers and release the test object group.",
         async test() {
-            delete WI.domManager.inspectNodeObject;
-            WI.domManager.inspectElementInFrameTarget = originalInspectElementInFrameTarget;
+            WI.InspectorObserver.prototype.inspect = originalInspectorInspect;
+            WI.DOMObserver.prototype.inspect = originalDOMInspect;
+            if (originalTabBrowser === undefined)
+                delete WI.TabBrowser;
+            else
+                WI.TabBrowser = originalTabBrowser;
+            if (originalConsoleLogViewController === undefined)
+                delete WI.consoleLogViewController;
+            else
+                WI.consoleLogViewController = originalConsoleLogViewController;
 
-            for (let target of [mainFrameTarget, sameSiteTarget, crossOriginTarget, nestedSameSiteTarget])
+            for (let target of [WI.mainTarget, mainFrameTarget, sameSiteTarget, crossOriginTarget, nestedSameSiteTarget]) {
                 await target.RuntimeAgent.releaseObjectGroup("test");
+                await target.RuntimeAgent.releaseObjectGroup(WI.RuntimeManager.ConsoleObjectGroup);
+            }
         }
     });
 
@@ -176,10 +303,10 @@ function test() {
 </script>
 </head>
 <body onload="runTest()">
-<p>Tests that inspect() of a node in a cross-origin frame selects the node through the frame's DOM agent.</p>
+<p>Tests that inspect() of a node in any frame selects the node in the page tree through its frame target.</p>
 <button id="main-first-button">First</button>
 <button id="main-second-button">Second</button>
 <iframe id="same-site-frame" src="resources/inspect-node-same-site-frame.html"></iframe>
-<iframe id="cross-origin-frame" src="http://localhost:8000/site-isolation/inspector/console/resources/inspect-node-cross-origin-frame.html"></iframe>
+<div><div><div><iframe id="cross-origin-frame" src="http://localhost:8000/site-isolation/inspector/console/resources/inspect-node-cross-origin-frame.html"></iframe></div></div></div>
 </body>
 </html>

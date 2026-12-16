@@ -2279,8 +2279,7 @@ void FrameDOMAgent::focusNode()
     if (!node)
         return;
 
-    // Frame targets have no Inspector domain, so Inspector.inspect cannot reach the frontend from here.
-    // DOM.inspect is routed by the frontend to this frame target's tree.
+    // DOM.inspect is routed by the frontend to this frame target's tree without minting a RemoteObject.
     Inspector::Protocol::ErrorString ignored;
     if (auto nodeId = pushNodePathToFrontend(ignored, node.get()))
         m_frontendDispatcher->inspect(nodeId);

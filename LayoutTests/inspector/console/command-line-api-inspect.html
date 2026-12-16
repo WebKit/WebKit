@@ -1,0 +1,155 @@
+<!doctype html>
+<html>
+<head>
+<script src="../../http/tests/inspector/resources/inspector-test.js"></script>
+<script>
+function test()
+{
+    let suite = InspectorTest.createAsyncSuite("Console.CommandLineAPI.Inspect");
+
+    let originalTabBrowser = WI.TabBrowser;
+    WI.TabBrowser = {TabNavigationInitiator: {Inspect: "inspect"}};
+
+    let consoleSelectedElements = [];
+    let didAppendSelectedElement = null;
+    let originalConsoleLogViewController = WI.consoleLogViewController;
+    WI.consoleLogViewController = {
+        appendImmediateExecutionWithResult(title, remoteObject, options) {
+            let entry = {title, remoteObject, options};
+            consoleSelectedElements.push(entry);
+            didAppendSelectedElement?.(entry);
+        },
+    };
+
+    let inspectorInspectEvents = [];
+    let didFinishInspectorInspect = null;
+    let originalInspectorInspect = WI.InspectorObserver.prototype.inspect;
+    WI.InspectorObserver.prototype.inspect = async function(payload, hints) {
+        let record = {target: this._target, payload, hints};
+        inspectorInspectEvents.push(record);
+        try {
+            return await originalInspectorInspect.call(this, payload, hints);
+        } finally {
+            didFinishInspectorInspect?.(record);
+        }
+    };
+
+    function evaluateInspect(expression) {
+        return new Promise((resolve, reject) => {
+            WI.runtimeManager.evaluateInInspectedWindow(expression, {objectGroup: "test", includeCommandLineAPI: true}, (result, wasThrown) => {
+                if (wasThrown)
+                    reject(result);
+                else
+                    resolve(result);
+            });
+        });
+    }
+
+    function resetRecords() {
+        consoleSelectedElements = [];
+        didAppendSelectedElement = null;
+        inspectorInspectEvents = [];
+        didFinishInspectorInspect = null;
+    }
+
+    async function expectObjectIdReleased(target, objectId) {
+        InspectorTest.expectNotNull(objectId, "Inspector.inspect payload should carry an objectId.");
+        let released = false;
+        try {
+            await target.RuntimeAgent.getProperties.invoke({objectId, ownProperties: true});
+        } catch {
+            released = true;
+        }
+        InspectorTest.expectThat(released, "The temporary inspected objectId should be released on its target.");
+    }
+
+    suite.addTestCase({
+        name: "AttachedElement",
+        description: "inspect() of an attached element should dispatch DOMNodeWasInspected and log Selected Element in the Console.",
+        async test() {
+            resetRecords();
+
+            let selectedElementAppended = new Promise((resolve) => { didAppendSelectedElement = resolve; });
+            let inspectFinished = new Promise((resolve) => { didFinishInspectorInspect = resolve; });
+            let nodeWasInspected = WI.domManager.awaitEvent(WI.DOMManager.Event.DOMNodeWasInspected);
+            await evaluateInspect(`inspect(document.getElementById("target"))`);
+
+            let record = await inspectFinished;
+            let node = (await nodeWasInspected).data.node;
+            let consoleEntry = await selectedElementAppended;
+
+            InspectorTest.expectEqual(inspectorInspectEvents.length, 1, "Inspector.inspect should be sent once.");
+            InspectorTest.expectEqual(record.payload.subtype, "node", "The inspected object should be a node.");
+            InspectorTest.expectEqual(node.getAttribute("id"), "target", "The target element should be inspected.");
+            InspectorTest.expectEqual(consoleSelectedElements.length, 1, "Selected Element should be logged once in the Console.");
+            InspectorTest.expectEqual(consoleEntry.title, "Selected Element", "Console entry title should be Selected Element.");
+            InspectorTest.expectEqual(consoleEntry.remoteObject.subtype, "node", "Console entry should carry a node RemoteObject.");
+
+            await expectObjectIdReleased(record.target, record.payload.objectId);
+        }
+    });
+
+    suite.addTestCase({
+        name: "DetachedNodeAndDocument",
+        description: "inspect() of a detached element or detached document node should neither dispatch DOMNodeWasInspected nor log Selected Element in the Console.",
+        async test() {
+            let inspectedNodes = [];
+            let listener = WI.domManager.addEventListener(WI.DOMManager.Event.DOMNodeWasInspected, (event) => {
+                inspectedNodes.push(event.data.node);
+            });
+
+            try {
+                resetRecords();
+                for (let [label, expression] of [
+                    ["detached element", `inspect(document.createElement("div"))`],
+                    ["detached document body", `inspect(document.implementation.createHTMLDocument().body)`],
+                ]) {
+                    inspectorInspectEvents = [];
+                    didFinishInspectorInspect = null;
+                    let inspectFinished = new Promise((resolve) => { didFinishInspectorInspect = resolve; });
+                    await evaluateInspect(expression);
+                    let record = await inspectFinished;
+                    InspectorTest.expectEqual(inspectorInspectEvents.length, 1, `Inspector.inspect should be sent once for ${label}.`);
+                    await expectObjectIdReleased(record.target, record.payload.objectId);
+                }
+
+                InspectorTest.expectEqual(inspectedNodes.length, 0, "DOMNodeWasInspected should not fire for detached nodes.");
+                InspectorTest.expectEqual(consoleSelectedElements.length, 0, "Selected Element should not be logged for detached nodes.");
+            } finally {
+                WI.domManager.removeEventListener(WI.DOMManager.Event.DOMNodeWasInspected, listener);
+            }
+        }
+    });
+
+    suite.addTestCase({
+        name: "Teardown",
+        description: "Restore observers and release test object groups.",
+        async test() {
+            WI.InspectorObserver.prototype.inspect = originalInspectorInspect;
+            if (originalTabBrowser === undefined)
+                delete WI.TabBrowser;
+            else
+                WI.TabBrowser = originalTabBrowser;
+            if (originalConsoleLogViewController === undefined)
+                delete WI.consoleLogViewController;
+            else
+                WI.consoleLogViewController = originalConsoleLogViewController;
+
+            for (let target of WI.targets) {
+                if (target.hasDomain("Runtime")) {
+                    await target.RuntimeAgent.releaseObjectGroup("test");
+                    await target.RuntimeAgent.releaseObjectGroup(WI.RuntimeManager.ConsoleObjectGroup);
+                }
+            }
+        }
+    });
+
+    suite.runTestCasesAndFinish();
+}
+</script>
+</head>
+<body onload="runTest()">
+<p>Tests that inspect() selects attached nodes and logs Selected Element, while ignoring detached nodes.</p>
+<div id="target"></div>
+</body>
+</html>

@@ -61,7 +61,7 @@ class CommandLineAPIHost : public RefCounted<CommandLineAPIHost>, public CanMake
 public:
     class InspectedObjectSlot;
 
-    NODELETE static Ref<CommandLineAPIHost> create(Ref<InspectedObjectSlot>&&);
+    NODELETE static Ref<CommandLineAPIHost> create(Ref<InspectedObjectSlot>&&, InstrumentingAgents*);
     ~CommandLineAPIHost() = default;
 
     void copyText(const String& text);
@@ -105,8 +105,8 @@ public:
     // Makes $0 evaluate to null, as for a node that the evaluating context cannot access.
     void clearInspectedObject();
     JSC::JSValue inspectedObject(JSC::JSGlobalObject&);
-    void inspect(JSC::JSGlobalObject&, JSC::JSValue objectToInspect, JSC::JSValue hints);
-    bool inspectNode(Node&);
+    bool inspect(JSC::JSGlobalObject&, JSC::JSValue objectToInspect, JSC::JSValue hints);
+    bool inspectNode(JSC::JSGlobalObject&, Node&);
 
     struct ListenerEntry {
         JSC::Strong<JSC::JSObject> listener;
@@ -129,9 +129,10 @@ public:
     void clearAllWrappers();
 
 private:
-    explicit CommandLineAPIHost(Ref<InspectedObjectSlot>&&);
+    CommandLineAPIHost(Ref<InspectedObjectSlot>&&, InstrumentingAgents*);
 
     const Ref<InspectedObjectSlot> m_inspectedObjectSlot;
+    WeakPtr<InstrumentingAgents> m_instrumentingAgents;
     Inspector::PerGlobalObjectWrapperWorld m_wrappers;
 };
 

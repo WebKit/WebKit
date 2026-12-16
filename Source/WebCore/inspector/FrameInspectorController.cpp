@@ -64,6 +64,7 @@
 #include "WebInjectedScriptHost.h"
 #include "WebInjectedScriptManager.h"
 #include <JavaScriptCore/Debugger.h>
+#include <JavaScriptCore/InspectorAgent.h>
 #include <JavaScriptCore/InspectorAgentBase.h>
 #include <JavaScriptCore/InspectorBackendDispatcher.h>
 #include <JavaScriptCore/InspectorFrontendRouter.h>
@@ -84,7 +85,7 @@ WTF_MAKE_TZONE_ALLOCATED_IMPL(FrameInspectorController);
 FrameInspectorController::FrameInspectorController(LocalFrame& frame, PageInspectorController& parentPageController)
     : m_frame(frame)
     , m_instrumentingAgents(InstrumentingAgents::create(*this, parentPageController.instrumentingAgents()))
-    , m_injectedScriptManager(WebInjectedScriptManager::create(*this, WebInjectedScriptHost::create(), &parentPageController.injectedScriptManager().inspectedObjectSlot()))
+    , m_injectedScriptManager(WebInjectedScriptManager::create(*this, WebInjectedScriptHost::create(), m_instrumentingAgents.get(), &parentPageController.injectedScriptManager().inspectedObjectSlot()))
     , m_frontendRouter(FrontendRouter::create())
     , m_backendDispatcher(BackendDispatcher::create(m_frontendRouter.copyRef(), &parentPageController.backendDispatcher()))
     , m_overlay(makeUniqueRefWithoutRefCountedCheck<InspectorOverlay>(*this))
@@ -205,6 +206,11 @@ void FrameInspectorController::createLazyAgents()
     lazyInitialize(m_debugger, makeUnique<FrameDebugger>(frame.get()));
 
     auto context = frameAgentContext();
+
+    auto inspectorAgent = makeUniqueRef<InspectorAgent>(context);
+    m_instrumentingAgents->setPersistentInspectorAgent(protect(inspectorAgent).ptr());
+    m_agents.append(WTF::move(inspectorAgent));
+
     auto debuggerAgent = makeUniqueRef<FrameDebuggerAgent>(context);
     CheckedPtr debuggerAgentPtr = debuggerAgent.ptr();
     m_agents.append(WTF::move(debuggerAgent));
@@ -328,6 +334,11 @@ void FrameInspectorController::inspectedFrameDestroyed(LocalFrame& frame)
 void FrameInspectorController::dispatchMessageFromFrontend(const String& message)
 {
     m_backendDispatcher->dispatch(message);
+}
+
+bool FrameInspectorController::hasFrontends() const
+{
+    return m_frontendRouter->hasFrontends();
 }
 
 bool FrameInspectorController::developerExtrasEnabled() const

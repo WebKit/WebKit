@@ -1,6 +1,7 @@
-Tests that inspect() of a node in a cross-origin frame selects the node through the frame's DOM agent.
+Tests that inspect() of a node in any frame selects the node in the page tree through its frame target.
 
 First Second
+
 
 == Running test suite: SiteIsolation.Console.InspectNodeInFrame
 -- Running test case: Setup
@@ -12,33 +13,113 @@ PASS: The cross-origin frame's target should have sent its document.
 PASS: The nested same-site frame's target should have sent its document.
 PASS: Should have the page document.
 
--- Running test case: CrossOriginFrameNode
-PASS: The first <button> of the frame should be inspected.
-PASS: The node should belong to the frame's target.
-PASS: The node should sit below the frame's <iframe> element.
-PASS: The node should be connected to the page document.
-PASS: DOM.inspect should come from the frame's target only.
-PASS: Inspector.inspect should not be sent.
-
--- Running test case: NestedSameSiteFrameNode
-PASS: The first <button> of the frame should be inspected.
-PASS: The node should belong to the frame's target.
-PASS: The node should sit below the frame's <iframe> element.
-PASS: The node should be connected to the page document.
-PASS: DOM.inspect should come from the frame's target only.
-PASS: Inspector.inspect should not be sent.
-
 -- Running test case: MainFrameNode
 PASS: Inspector.inspect should be sent once.
+PASS: Inspector.inspect should arrive on the node's frame target.
 PASS: The inspected object should be a node.
-PASS: The inspected object should be the first <button>.
 PASS: DOM.inspect should not be sent.
+PASS: Selected Element should be logged once in the Console.
+PASS: Console entry title should be Selected Element.
+PASS: Console entry should carry a node RemoteObject.
+PASS: The expected <button> should be inspected.
+PASS: The node should resolve to the page tree.
+PASS: The node should be connected to the page document.
+PASS: Inspector.inspect payload should carry an objectId.
+PASS: The temporary inspected objectId should be released on its target.
 
 -- Running test case: SameSiteFrameNode
 PASS: Inspector.inspect should be sent once.
+PASS: Inspector.inspect should arrive on the node's frame target.
 PASS: The inspected object should be a node.
-PASS: The inspected object should be the first <button>.
 PASS: DOM.inspect should not be sent.
+PASS: Selected Element should be logged once in the Console.
+PASS: Console entry title should be Selected Element.
+PASS: Console entry should carry a node RemoteObject.
+PASS: The expected <button> should be inspected.
+PASS: The node should resolve to the page tree.
+PASS: The node should sit below the frame's <iframe> element.
+PASS: The node should be connected to the page document.
+PASS: Inspector.inspect payload should carry an objectId.
+PASS: The temporary inspected objectId should be released on its target.
+
+-- Running test case: CrossOriginFrameNode
+PASS: The frame document should not be spliced before inspect().
+PASS: Inspector.inspect should be sent once.
+PASS: Inspector.inspect should arrive on the node's frame target.
+PASS: The inspected object should be a node.
+PASS: DOM.inspect should not be sent.
+PASS: Selected Element should be logged once in the Console.
+PASS: Console entry title should be Selected Element.
+PASS: Console entry should carry a node RemoteObject.
+PASS: The expected <button> should be inspected.
+PASS: The node should belong to the frame's target.
+PASS: The node should sit below the frame's <iframe> element.
+PASS: The node should be connected to the page document.
+PASS: Inspector.inspect payload should carry an objectId.
+PASS: The temporary inspected objectId should be released on its target.
+
+-- Running test case: NestedSameSiteFrameNode
+PASS: Inspector.inspect should be sent once.
+PASS: Inspector.inspect should arrive on the node's frame target.
+PASS: The inspected object should be a node.
+PASS: DOM.inspect should not be sent.
+PASS: Selected Element should be logged once in the Console.
+PASS: Console entry title should be Selected Element.
+PASS: Console entry should carry a node RemoteObject.
+PASS: The expected <button> should be inspected.
+PASS: The node should belong to the frame's target.
+PASS: The node should sit below the frame's <iframe> element.
+PASS: The node should be connected to the page document.
+PASS: Inspector.inspect payload should carry an objectId.
+PASS: The temporary inspected objectId should be released on its target.
+
+-- Running test case: CrossFrameParentNode
+PASS: Inspector.inspect should be sent once.
+PASS: Inspector.inspect should arrive on the node's frame target.
+PASS: The inspected object should be a node.
+PASS: DOM.inspect should not be sent.
+PASS: Selected Element should be logged once in the Console.
+PASS: Console entry title should be Selected Element.
+PASS: Console entry should carry a node RemoteObject.
+PASS: The expected <button> should be inspected.
+PASS: The node should resolve to the page tree.
+PASS: The node should be connected to the page document.
+PASS: Inspector.inspect payload should carry an objectId.
+PASS: The temporary inspected objectId should be released on its target.
+
+-- Running test case: CrossFrameNestedSameSiteNode
+PASS: Inspector.inspect should be sent once.
+PASS: Inspector.inspect should arrive on the node's frame target.
+PASS: The inspected object should be a node.
+PASS: DOM.inspect should not be sent.
+PASS: Selected Element should be logged once in the Console.
+PASS: Console entry title should be Selected Element.
+PASS: Console entry should carry a node RemoteObject.
+PASS: The expected <button> should be inspected.
+PASS: The node should belong to the frame's target.
+PASS: The node should sit below the frame's <iframe> element.
+PASS: The node should be connected to the page document.
+PASS: Inspector.inspect payload should carry an objectId.
+PASS: The temporary inspected objectId should be released on its target.
+
+-- Running test case: DetachedNodeAndDocument
+PASS: Inspector.inspect should be sent once for detached element in cross-origin frame.
+PASS: Inspector.inspect payload should carry an objectId.
+PASS: The temporary inspected objectId should be released on its target.
+PASS: Inspector.inspect should be sent once for detached document body in cross-origin frame.
+PASS: Inspector.inspect payload should carry an objectId.
+PASS: The temporary inspected objectId should be released on its target.
+PASS: Inspector.inspect should be sent once for detached element in main frame.
+PASS: Inspector.inspect payload should carry an objectId.
+PASS: The temporary inspected objectId should be released on its target.
+PASS: DOMNodeWasInspected should not fire for detached nodes.
+PASS: Selected Element should not be logged for detached nodes.
+
+-- Running test case: LegacyFallbackWhenInspectorDisabled
+PASS: The cross-origin <button> should be inspected via DOM.inspect.
+PASS: DOM.inspect should come from the cross-origin frame target.
+PASS: Inspector.inspect should not be sent while disabled.
+PASS: Re-enabling Inspector should not replay a stale Inspector.inspect.
 
 -- Running test case: Teardown
 

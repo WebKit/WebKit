@@ -1,0 +1,26 @@
+Tests that inspect() selects attached nodes and logs Selected Element, while ignoring detached nodes.
+
+
+== Running test suite: Console.CommandLineAPI.Inspect
+-- Running test case: AttachedElement
+PASS: Inspector.inspect should be sent once.
+PASS: The inspected object should be a node.
+PASS: The target element should be inspected.
+PASS: Selected Element should be logged once in the Console.
+PASS: Console entry title should be Selected Element.
+PASS: Console entry should carry a node RemoteObject.
+PASS: Inspector.inspect payload should carry an objectId.
+PASS: The temporary inspected objectId should be released on its target.
+
+-- Running test case: DetachedNodeAndDocument
+PASS: Inspector.inspect should be sent once for detached element.
+PASS: Inspector.inspect payload should carry an objectId.
+PASS: The temporary inspected objectId should be released on its target.
+PASS: Inspector.inspect should be sent once for detached document body.
+PASS: Inspector.inspect payload should carry an objectId.
+PASS: The temporary inspected objectId should be released on its target.
+PASS: DOMNodeWasInspected should not fire for detached nodes.
+PASS: Selected Element should not be logged for detached nodes.
+
+-- Running test case: Teardown
+

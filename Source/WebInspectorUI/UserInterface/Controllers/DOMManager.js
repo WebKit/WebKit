@@ -1050,17 +1050,33 @@ WI.DOMManager = class DOMManager extends WI.Object
         let dispatch = () => target.DOMAgent.requestNode(objectId, callbackWrapper);
 
         if (target instanceof WI.FrameTarget) {
-            if (this._frameTargetDOMData.get(target)?.document) {
+            let frameData = this._frameTargetDOMData.get(target);
+            if (target.isDestroyed || !frameData) {
+                callback?.(0);
+                return;
+            }
+            if (frameData.document) {
                 dispatch();
                 return;
             }
-            let handler = (event) => {
+            let cleanup = () => {
+                this.removeEventListener(WI.DOMManager.Event.FrameDocumentAvailable, handleDocumentAvailable);
+                WI.targetManager.removeEventListener(WI.TargetManager.Event.TargetRemoved, handleTargetRemoved);
+            };
+            let handleDocumentAvailable = (event) => {
                 if (event.data.target !== target)
                     return;
-                this.removeEventListener(WI.DOMManager.Event.FrameDocumentAvailable, handler);
+                cleanup();
                 dispatch();
             };
-            this.addEventListener(WI.DOMManager.Event.FrameDocumentAvailable, handler);
+            let handleTargetRemoved = (event) => {
+                if (event.data.target !== target)
+                    return;
+                cleanup();
+                callback?.(0);
+            };
+            this.addEventListener(WI.DOMManager.Event.FrameDocumentAvailable, handleDocumentAvailable);
+            WI.targetManager.addEventListener(WI.TargetManager.Event.TargetRemoved, handleTargetRemoved);
             return;
         }
 
@@ -1707,16 +1723,27 @@ WI.DOMManager = class DOMManager extends WI.Object
         let nodeId = await new Promise((resolve) => {
             remoteObject.pushNodeToFrontend(resolve);
         });
-        console.assert(nodeId);
+        console.assert(nodeId || remoteObject.target.isDestroyed);
         if (!nodeId)
             return;
 
-        this.inspectElement(nodeId);
+        let domNode = this.nodeForId(nodeId);
+        if (!domNode)
+            return;
+
+        let isAttachedToInspectedTree = this._isInPageTree(domNode)
+            || (domNode.owningTarget instanceof WI.FrameTarget && this._rootNodeOf(domNode) === this.frameTargetDocumentForTarget(domNode.owningTarget));
+        if (!isAttachedToInspectedTree)
+            return;
+
+        if (domNode.owningTarget instanceof WI.FrameTarget)
+            this.inspectElementInFrameTarget(domNode.owningTarget, domNode.backendNodeId);
+        else
+            this.inspectElement(nodeId);
 
         // Re-resolve the node in the console's object group when adding to the console.
-        let domNode = this.nodeForId(nodeId);
-        WI.RemoteObject.resolveNode(domNode, WI.RuntimeManager.ConsoleObjectGroup).then((remoteObject) => {
-            WI.consoleLogViewController.appendImmediateExecutionWithResult(WI.UIString("Selected Element"), remoteObject, {addSpecialUserLogClass: true});
+        WI.RemoteObject.resolveNode(domNode, WI.RuntimeManager.ConsoleObjectGroup).then((resolvedRemoteObject) => {
+            WI.consoleLogViewController.appendImmediateExecutionWithResult(WI.UIString("Selected Element"), resolvedRemoteObject, {addSpecialUserLogClass: true});
         });
     }
 

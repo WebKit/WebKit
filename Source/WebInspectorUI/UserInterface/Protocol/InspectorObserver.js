@@ -39,7 +39,7 @@ WI.InspectorObserver = class InspectorObserver extends InspectorBackend.Dispatch
 
     async inspect(payload, hints)
     {
-        using remoteObject = WI.RemoteObject.fromPayload(payload, WI.mainTarget);
+        using remoteObject = WI.RemoteObject.fromPayload(payload, this._target);
         if (remoteObject.subtype === "node") {
             await WI.domManager.inspectNodeObject(remoteObject);
             return;
