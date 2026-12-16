@@ -30,6 +30,7 @@
 #include <WebCore/EventTargetInterfaces.h>
 #include <WebCore/GlobalWindowIdentifier.h>
 #include <WebCore/ImageBitmap.h>
+#include <WebCore/NodeList.h>
 #include <WebCore/ScrollTypes.h>
 #include <wtf/CheckedRef.h>
 #include <wtf/HashMap.h>
@@ -63,7 +64,6 @@ class MediaQueryList;
 class Navigation;
 class Navigator;
 class Node;
-class NodeList;
 class Page;
 class Performance;
 class PushManager;

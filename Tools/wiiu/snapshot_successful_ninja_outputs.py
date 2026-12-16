@@ -1605,7 +1605,7 @@ def main() -> int:
             # These files are Ninja's incremental state, not target outputs.
             # Preserve them explicitly with the successful-output snapshot so a
             # later runner can reuse both the compiler outputs and dependency graph.
-            for name in (".ninja_deps", ".ninja_log", ".wkc-cache-base-sha"):
+            for name in (".ninja_deps", ".ninja_log", ".wkc-cache-base-sha", ".wkc-deps-refresh-v1"):
                 source_item = build_dir / name
                 if source_item.is_file():
                     target_item = destination / name

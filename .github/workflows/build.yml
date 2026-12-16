@@ -1022,12 +1022,29 @@ jobs:
         run: |
           set -euo pipefail
           echo "wkc_cache_reused=false" >> "$GITHUB_OUTPUT"
+          FULL_PROFILE_GRAPH_SHA=""
           if [ "$FULL_PROFILE_CACHE" = "true" ]; then
-            echo "wkc_cache_reused=true" >> "$GITHUB_OUTPUT"
+            if [ ! -s build/build.ninja ]; then
+              echo "::error::The restored full-profile cache is missing build/build.ninja."
+              exit 1
+            fi
+            FULL_PROFILE_GRAPH_SHA="$(sha256sum build/build.ninja | awk '{print $1}')"
+            CACHED_GRAPH_SHA=""
+            if [ -s build/.wkc-deps-refresh-v1 ]; then
+              CACHED_GRAPH_SHA="$(cat build/.wkc-deps-refresh-v1)"
+            fi
+            if [ "$CACHED_GRAPH_SHA" = "$FULL_PROFILE_GRAPH_SHA" ] && [ -s build/.ninja_deps ]; then
+              echo "wkc_cache_reused=true" >> "$GITHUB_OUTPUT"
+              echo "wkc_cache_mode=full-profile" >> "$GITHUB_OUTPUT"
+              echo "wkc_deps_migration=false" >> "$GITHUB_OUTPUT"
+              echo "Restored full-profile cache has a completed Ninja dependency refresh for this graph; reusing it without per-object checks or compilation."
+              : > build.log
+              exit 0
+            fi
             echo "wkc_cache_mode=full-profile" >> "$GITHUB_OUTPUT"
-            echo "Restored full-profile WKC cache: reusing it directly without preflight, per-object checks, or compilation."
-            : > build.log
-            exit 0
+            echo "wkc_deps_migration=true" >> "$GITHUB_OUTPUT"
+            printf '%s\\n' "refresh-in-progress:${FULL_PROFILE_GRAPH_SHA}" > build/.wkc-deps-refresh-v1
+            echo "::notice::This full-profile cache needs its one-time Ninja dependency refresh. Only pending WKC bootstrap object targets will be rebuilt."
           fi
           CACHE_STATE=""
           if [ -s .cache-manifests/wkc-preflight-objects-safe ]; then
@@ -1175,9 +1192,7 @@ jobs:
               echo "::error::The WKC-only object inventory is empty."
               exit 1
             fi
-            echo "wkc_cache_reused=true" >> "$GITHUB_OUTPUT"
-            echo "wkc_cache_mode=full-profile" >> "$GITHUB_OUTPUT"
-            echo "Checking all ${#BOOTSTRAP_TARGETS[@]} WKC-only object targets; full-only WebKit objects remain for the page-engine build."
+            echo "Refreshing Ninja dependencies for ${#BOOTSTRAP_TARGETS[@]} WKC-only object targets; up-to-date outputs remain cached."
             set +e
             set -o pipefail
             BUILD_JOBS="$(nproc)"
@@ -1233,6 +1248,8 @@ jobs:
               --build-dir build \
               --inventory-file "$WKC_INVENTORY" \
               --manifest build/.wkc-bootstrap-objects
+            printf '%s\\n' "$FULL_PROFILE_GRAPH_SHA" > build/.wkc-deps-refresh-v1
+            echo "Completed the WKC dependency refresh for Ninja graph $FULL_PROFILE_GRAPH_SHA."
           fi
           echo "===== ccache stats after WKC build ====="
           ccache --show-stats || true
@@ -1290,13 +1307,11 @@ jobs:
               --object-manifest .cache-manifests/wkc-bootstrap-objects "${SNAPSHOT_ARGS[@]}"
           fi
 
-      # Snapshot after the WKC attempt as well as after the full-engine attempt.
-      # Ninja's success log is the allowlist: unfinished, failed, and dirty outputs
-      # are excluded; unchanged successful outputs are carried forward from the
-      # previous CMake cache snapshot. This step also runs after cancellation.
+      # Snapshot after the WKC attempt, including a failed one-time full-profile
+      # dependency refresh. Only successful clean outputs are carried forward.
       - name: Save successful CMake outputs after WKC attempt
         id: save-wkc-cmake-cache
-        if: always() && steps.pull-ghcr-cache.outcome == 'success' && steps.build-wkc.outputs.wkc_cache_mode != 'full-profile' && hashFiles('build/.ninja_log', 'build/compile_commands.json') != ''
+        if: always() && steps.pull-ghcr-cache.outcome == 'success' && (steps.build-wkc.outputs.wkc_cache_mode != 'full-profile' || steps.build-wkc.outputs.wkc_deps_migration == 'true') && hashFiles('build/.ninja_log', 'build/compile_commands.json') != ''
         shell: bash
         run: |
           set -euo pipefail
