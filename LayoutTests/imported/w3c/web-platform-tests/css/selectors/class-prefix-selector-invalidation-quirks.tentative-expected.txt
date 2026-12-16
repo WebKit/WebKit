@@ -1,0 +1,6 @@
+
+PASS this test runs in quirks mode
+PASS .foo-* is invalidated by classes matching it case-insensitively in quirks mode
+PASS .FOO-* is invalidated by classes matching it case-insensitively in quirks mode
+PASS changing only the case of a class keeps the class prefix selector matching in quirks mode
+

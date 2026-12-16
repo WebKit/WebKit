@@ -420,10 +420,12 @@ void RuleFeatureSet::recursivelyCollectFeaturesFromSelector(SelectorFeatures& se
                 idsMatchingAncestorsInRules.add(selector->value());
             else if (matchElement.hasRelation || matchElement.relation != MatchElement::Relation::Subject)
                 selectorFeatures.ids.append({ selector, matchElement, context.isNegation, scopeSourcesForFeature() });
-        } else if (selector->match() == CSSSelector::Match::Class || selector->isEquivalentToClassSelector()) {
+        } else if (selector->match() == CSSSelector::Match::Class || selector->match() == CSSSelector::Match::ClassPrefix || selector->isEquivalentToClassSelector()) {
             selectorFeatures.classes.append({ selector, matchElement, context.isNegation, scopeSourcesForFeature() });
             if (context.changedElementCanBeSubject)
                 classesAffectingHost.add(selector->value());
+            if (selector->match() == CSSSelector::Match::ClassPrefix)
+                hasClassPrefixRules = true;
         } else if (selector->isAttributeSelector()) {
             attributeLowercaseLocalNamesInRules.add(selector->attribute().localNameLowercase());
             attributeLocalNamesInRules.add(selector->attribute().localName());
@@ -725,6 +727,7 @@ void RuleFeatureSet::add(const RuleFeatureSet& other)
     usesFirstLineRules = usesFirstLineRules || other.usesFirstLineRules;
     usesFirstLetterRules = usesFirstLetterRules || other.usesFirstLetterRules;
     hasStartingStyleRules = hasStartingStyleRules || other.hasStartingStyleRules;
+    hasClassPrefixRules = hasClassPrefixRules || other.hasClassPrefixRules;
     usesHasPseudoClass = usesHasPseudoClass || other.usesHasPseudoClass;
 }
 
@@ -748,6 +751,7 @@ void RuleFeatureSet::clear()
     usesFirstLineRules = false;
     usesFirstLetterRules = false;
     hasStartingStyleRules = false;
+    hasClassPrefixRules = false;
 }
 
 void RuleFeatureSet::shrinkToFit()

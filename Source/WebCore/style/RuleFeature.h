@@ -178,6 +178,7 @@ struct RuleFeatureSet {
     HashSet<AtomString> attributeLocalNamesInRules;
 
     HashMap<AtomString, std::unique_ptr<RuleFeatureVector>> idRules;
+    // Also has class prefix selectors, keyed by their prefix (".foo-*" is keyed by "foo-").
     HashMap<AtomString, std::unique_ptr<RuleFeatureVector>> classRules;
     HashMap<AtomString, std::unique_ptr<RuleFeatureVector>> attributeRules;
     HashMap<PseudoClassInvalidationKey, std::unique_ptr<RuleFeatureVector>> pseudoClassRules;
@@ -191,6 +192,7 @@ struct RuleFeatureSet {
     bool usesFirstLineRules { false };
     bool usesFirstLetterRules { false };
     bool hasStartingStyleRules { false };
+    bool hasClassPrefixRules { false };
     bool usesHasPseudoClass { false };
 
 private:

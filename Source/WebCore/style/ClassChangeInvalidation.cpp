@@ -87,14 +87,49 @@ static ClassChangeVector computeClassChanges(const SpaceSplitString& oldClasses,
     return changedClasses;
 }
 
+// Class prefix selectors (".foo-*") are invalidated like class selectors for their prefix ("foo-").
+static void addClassPrefixChanges(ClassChangeVector& classChanges, const SpaceSplitString& oldClasses, const SpaceSplitString& newClasses)
+{
+    Vector<AtomStringImpl*, classChangeVectorInlineCapacity> checkedPrefixes;
+
+    auto originalClassChanges = classChanges;
+    for (auto& classChange : originalClassChanges) {
+        StringView className { classChange.className };
+        for (unsigned i = 0; i + 1 < className.length(); ++i) {
+            if (className[i] != '-' || className[i + 1] == '-')
+                continue;
+
+            // A prefix that isn't an atom can't be the value of any selector.
+            auto prefix = className.left(i + 1).toExistingAtomString();
+            if (prefix.isNull() || checkedPrefixes.contains(prefix.impl()))
+                continue;
+            checkedPrefixes.append(prefix.impl());
+
+            bool oldMatches = CSSSelector::hasClassNameMatchingPrefix(oldClasses, prefix);
+            bool newMatches = CSSSelector::hasClassNameMatchingPrefix(newClasses, prefix);
+            if (oldMatches != newMatches)
+                classChanges.append({ WTF::move(prefix), newMatches ? ClassChangeType::Add : ClassChangeType::Remove });
+        }
+    }
+}
+
 void ClassChangeInvalidation::computeInvalidation(const SpaceSplitString& oldClasses, const SpaceSplitString& newClasses)
 {
     auto classChanges = computeClassChanges(oldClasses, newClasses);
+
+    bool addedClassPrefixChanges = false;
+    auto addClassPrefixChangesIfNeeded = [&](const RuleFeatureSet& features) {
+        if (!features.hasClassPrefixRules || addedClassPrefixChanges)
+            return;
+        addedClassPrefixChanges = true;
+        addClassPrefixChanges(classChanges, oldClasses, newClasses);
+    };
 
     bool shouldInvalidateCurrent = false;
     bool mayAffectStyleInShadowTree = false;
 
     traverseRuleFeatures(m_element, [&] (const RuleFeatureSet& features, bool mayAffectShadowTree) {
+        addClassPrefixChangesIfNeeded(features);
         for (auto& classChange : classChanges) {
             if (mayAffectShadowTree && features.classRules.contains(classChange.className))
                 mayAffectStyleInShadowTree = true;
@@ -112,6 +147,7 @@ void ClassChangeInvalidation::computeInvalidation(const SpaceSplitString& oldCla
         m_element->invalidateStyle();
 
     auto collect = [&](auto& ruleSets, std::optional<MatchElement::Relation> onlyRelation = { }) {
+        addClassPrefixChangesIfNeeded(ruleSets.features());
         for (auto& classChange : classChanges) {
             if (auto* invalidationRuleSets = ruleSets.classInvalidationRuleSets(classChange.className)) {
                 for (auto& invalidationRuleSet : *invalidationRuleSets) {
