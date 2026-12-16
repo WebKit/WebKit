@@ -525,12 +525,23 @@ IndexOrName OptimizingJITCallee::getOrigin(unsigned csi, unsigned depth, bool& i
 std::optional<CallSiteIndex> OptimizingJITCallee::tryGetCallSiteIndex(const void* pc) const
 {
     constexpr bool verbose = false;
-    if (m_callSiteIndexMap) {
-        dataLogLnIf(verbose, "Querying ", RawPointer(pc));
-        if (std::optional<CodeOrigin> codeOrigin = m_callSiteIndexMap->findPC(removeCodePtrTag<void*>(pc))) {
-            dataLogLnIf(verbose, "Found ", *codeOrigin);
-            return CallSiteIndex { codeOrigin->bytecodeIndex().offset() };
-        }
+    if (!m_callSiteIndexMap)
+        return std::nullopt;
+
+    void* untaggedPC = removeCodePtrTag<void*>(pc);
+    // A callee's code is far smaller than 4 GB, so the low 32 bits tell its return addresses apart.
+    uint32_t pcBits = static_cast<uint32_t>(std::bit_cast<uintptr_t>(untaggedPC));
+    auto& slot = m_callSiteIndexCache[(pcBits >> 2) % callSiteIndexCacheSize];
+    uint64_t entry = slot.load(std::memory_order_relaxed);
+    if (entry && static_cast<uint32_t>(entry >> 32) == pcBits)
+        return CallSiteIndex::fromBits(static_cast<uint32_t>(entry));
+
+    dataLogLnIf(verbose, "Querying ", RawPointer(pc));
+    if (std::optional<CodeOrigin> codeOrigin = m_callSiteIndexMap->findPC(untaggedPC)) {
+        dataLogLnIf(verbose, "Found ", *codeOrigin);
+        CallSiteIndex callSiteIndex { codeOrigin->bytecodeIndex().offset() };
+        slot.store((static_cast<uint64_t>(pcBits) << 32) | callSiteIndex.bits(), std::memory_order_relaxed);
+        return callSiteIndex;
     }
     return std::nullopt;
 }

@@ -327,6 +327,11 @@ private:
     FixedVector<HandlerInfo> m_exceptionHandlers;
     Box<PCToCodeOriginMap> m_callSiteIndexMap;
     Box<PCToCodeOriginMap> m_pcToCodeOriginMap;
+    // Stack traces and unwinding look up the same few return addresses again and again, and every lookup in
+    // m_callSiteIndexMap decodes the delta-compressed map. An entry packs the low 32 bits of a return
+    // address with its call site index, so one atomic access reads or writes it whole.
+    static constexpr unsigned callSiteIndexCacheSize = 4;
+    mutable std::array<std::atomic<uint64_t>, callSiteIndexCacheSize> m_callSiteIndexCache { };
     const Ref<IPIntCallee> m_profiledCallee;
 };
 
