@@ -10314,6 +10314,11 @@ void WebPageProxy::frameWasRemoved(FrameIdentifier frameID, WebFrameProxy* frame
 
     revokeOutstandingForcedUserActivationsForFrame(frameID);
 
+    // The process that opened the panel can outlive the frame, and would keep waiting and block requests from other
+    // frames until the client closes the panel. Cancel the request; the client's later answer is ignored.
+    if (RefPtr openPanelResultListener = m_openPanelResultListener; openPanelResultListener && openPanelResultListener->frameID() == frameID)
+        didCancelForOpenPanel();
+
 #if PLATFORM(COCOA)
     if (internals().fixedContainerEdgeSamplingFrames.remove(frameID))
         resolveFixedContainerEdges();
@@ -11365,6 +11370,11 @@ void WebPageProxy::didCommitLoadForFrame(IPC::Connection& connection, FrameIdent
     }
 
     revokeOutstandingForcedUserActivationsForFrame(frameID);
+
+    // Once the frame commits a load in another process, the document that opened the panel is gone, but its process
+    // would keep waiting and block requests from other frames. A load in the same process keeps the panel as before.
+    if (RefPtr openPanelResultListener = m_openPanelResultListener; openPanelResultListener && openPanelResultListener->frameID() == frameID && openPanelResultListener->process() != &frame->process())
+        didCancelForOpenPanel();
 
     WEBPAGEPROXY_RELEASE_LOG(Loading, "didCommitLoadForFrame: frameID=%" PRIu64 ", isMainFrame=%d", frameID.toUInt64(), frame->isMainFrame());
 
@@ -15075,6 +15085,13 @@ void WebPageProxy::runOpenPanel(IPC::Connection& connection, FrameIdentifier fra
     }
     MESSAGE_CHECK_BASE(frame->page() == this, connection);
 
+    // The frame may have been removed, or have committed a load in another process, since the request was sent.
+    // A panel opened now would outlive the document that asked for it, and block requests from other frames.
+    if (!m_mainFrame || frame->mainFrame() != m_mainFrame || &frame->process() != process.ptr()) {
+        cancelRequest();
+        return;
+    }
+
     if (RefPtr pendingListener = m_openPanelResultListener) {
         // Refuse rather than replace the open panel.
         RefPtr pendingProcess = pendingListener->process();
@@ -15088,8 +15105,8 @@ void WebPageProxy::runOpenPanel(IPC::Connection& connection, FrameIdentifier fra
     }
 
     Ref parameters = API::OpenPanelParameters::create(settings);
-    // Answer the process that is waiting, even if the frame has since moved to another one.
-    Ref openPanelResultListener = WebOpenPanelResultListenerProxy::create(this, process);
+    // Answer the process that is waiting, even if the frame later moves to another one.
+    Ref openPanelResultListener = WebOpenPanelResultListenerProxy::create(this, process, frameID);
     m_openPanelResultListener = openPanelResultListener.copyRef();
 
     if (m_controlledByAutomation) {

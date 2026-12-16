@@ -36,7 +36,8 @@ import struct Swift.String
 
 // A page only keeps one file open panel listener in the UI process. With site isolation, cross-site frames in separate
 // processes can each ask to open a file panel: an active process's pending panel blocks requests from other frames,
-// while a panel whose opening process has exited is replaced by the next request.
+// while a panel whose opening process has exited is replaced by the next request, and a panel whose opening frame is
+// removed or navigates to another site is cancelled.
 
 @MainActor
 private final class OpenPanel {
@@ -97,6 +98,13 @@ struct SiteIsolationFileOpenPanelTests {
         .local("https://example.com", children: [.remote, .remote]),
         .remote(children: [.local("https://domain2.com"), .remote]),
         .remote(children: [.remote, .local("https://domain3.com")]),
+    ]
+
+    // The first and third subframes are from the same site, so they share a process.
+    private static let expectedFrameTreesWithSameSiteSubframes: FrameTreesInProcesses = [
+        .local("https://example.com", children: [.remote, .remote, .remote]),
+        .remote(children: [.local("https://domain2.com"), .remote, .local("https://domain2.com")]),
+        .remote(children: [.remote, .local("https://domain3.com"), .remote]),
     ]
 
     @Test
@@ -236,6 +244,120 @@ struct SiteIsolationFileOpenPanelTests {
         }
     }
 
+    /// How the frame that opened a file panel loses the document that is waiting for the panel.
+    enum OpeningFrameChange: String, CaseIterable, Sendable, CustomTestStringConvertible {
+        /// The main frame removes the iframe.
+        case iframeRemoved
+
+        /// The iframe navigates to another site, which commits in another process.
+        case iframeNavigatedToAnotherSite
+
+        /// A main frame script that changes the first iframe.
+        var script: String {
+            switch self {
+            case .iframeRemoved: "document.querySelector('iframe').remove()"
+            case .iframeNavigatedToAnotherSite: "document.querySelector('iframe').src = 'https://domain4.com/subframe'"
+            }
+        }
+
+        /// The frame trees after the change.
+        fileprivate var expectedFrameTrees: FrameTreesInProcesses {
+            switch self {
+            case .iframeRemoved:
+                [
+                    .local("https://example.com", children: [.remote, .remote]),
+                    .remote(children: [.remote, .local("https://domain2.com")]),
+                    .remote(children: [.local("https://domain3.com"), .remote]),
+                ]
+            case .iframeNavigatedToAnotherSite:
+                [
+                    .local("https://example.com", children: [.remote, .remote, .remote]),
+                    .remote(children: [.remote, .remote, .local("https://domain2.com")]),
+                    .remote(children: [.remote, .local("https://domain3.com"), .remote]),
+                    .remote(children: [.local("https://domain4.com"), .remote, .remote]),
+                ]
+            }
+        }
+
+        var testDescription: String { rawValue }
+    }
+
+    @Test(arguments: OpeningFrameChange.allCases)
+    func fileOpenPanelRequestAfterTheOpeningFrameIsRemovedOrNavigatesAway(change: OpeningFrameChange) async throws {
+        var server = try HTTPServer(protocol: .httpsProxy) {
+            Route("/mainframe") {
+                """
+                <iframe src='https://domain2.com/subframe'></iframe>
+                <iframe src='https://domain3.com/subframe'></iframe>
+                <iframe src='https://domain2.com/subframe'></iframe>
+                """
+            }
+
+            Route("/subframe") {
+                """
+                <!DOCTYPE html>
+                <input type='file'>
+                """
+            }
+        }
+
+        try await withTemporaryDirectory { temporaryDirectory in
+            try await server.run { serverConfiguration in
+                let (webView, navigationDelegate, uiDelegate) = Self.makeWebView(httpsProxyFor: serverConfiguration)
+                defer {
+                    uiDelegate.cancelUncompletedPanels()
+                    extendLifetime((webView, navigationDelegate, uiDelegate))
+                }
+
+                let subframes = try await Self.loadMainFrame(
+                    in: webView,
+                    navigationDelegate: navigationDelegate,
+                    subframeHosts: ["domain2.com", "domain3.com", "domain2.com"],
+                    expectedFrameTrees: Self.expectedFrameTreesWithSameSiteSubframes
+                )
+                let (openingFrame, otherSiteFrame, sameSiteFrame) = (subframes[0], subframes[1], subframes[2])
+                let openingFramePID = openingFrame._processIdentifier
+                try requireEqual(sameSiteFrame._processIdentifier, openingFramePID)
+
+                try await Self.showPicker(in: openingFrame, of: webView)
+                let stalePanel = try await uiDelegate.nextPanel()
+                expectEqual(stalePanel.frame.securityOrigin.host, "domain2.com")
+
+                try await webView.callJavaScript { change.script }
+                try await waitForCondition("the first iframe to change", timeout: .seconds(10)) {
+                    await webView.frameTreesInProcesses() == change.expectedFrameTrees
+                }
+
+                // Unlike when the opening frame's process exits, the same-site frame keeps that process running.
+                try requireEqual(isProcessRunning(openingFramePID), true)
+
+                // The first panel's request was cancelled, so the other site's frame can open a panel.
+                try await Self.showPicker(in: otherSiteFrame, of: webView)
+                let replacementPanel = try await uiDelegate.nextPanel()
+                expectEqual(replacementPanel.frame.securityOrigin.host, "domain3.com")
+                expectEqual(uiDelegate.openedPanelCount, 2)
+
+                // Closing the stale panel does not disturb the one that replaced it.
+                stalePanel.complete(with: nil)
+
+                // On iOS, chosen files are copied and a file that does not exist is dropped.
+                let fileURL = temporaryDirectory.appending(path: "test", directoryHint: .notDirectory)
+                try Data().write(to: fileURL)
+                replacementPanel.complete(with: [fileURL])
+                try await waitForCondition("the other site's frame's file input to receive the chosen file") {
+                    try await Self.fileCount(in: otherSiteFrame, of: webView) == 1
+                }
+
+                // The opening frame's process heard that its request is over, so its other frame can open a panel.
+                try await Self.showPicker(in: sameSiteFrame, of: webView)
+                let sameSitePanel = try await uiDelegate.nextPanel()
+                expectEqual(sameSitePanel.frame.securityOrigin.host, "domain2.com")
+                expectEqual(uiDelegate.openedPanelCount, 3)
+                sameSitePanel.complete(with: nil)
+            }
+        }
+    }
+
     private static func makeWebView(
         httpsProxyFor serverConfiguration: HTTPServer.Configuration
     ) -> (webView: TestWKWebView, navigationDelegate: TestNavigationDelegate, uiDelegate: OpenPanelRecorder) {
@@ -251,24 +373,37 @@ struct SiteIsolationFileOpenPanelTests {
         in webView: TestWKWebView,
         navigationDelegate: TestNavigationDelegate
     ) async throws -> (firstFrame: WKFrameInfo, secondFrame: WKFrameInfo) {
+        let subframes = try await loadMainFrame(
+            in: webView,
+            navigationDelegate: navigationDelegate,
+            subframeHosts: ["domain2.com", "domain3.com"],
+            expectedFrameTrees: expectedFrameTrees
+        )
+        try requireEqual(subframes[0]._processIdentifier != subframes[1]._processIdentifier, true)
+        return (subframes[0], subframes[1])
+    }
+
+    private static func loadMainFrame(
+        in webView: TestWKWebView,
+        navigationDelegate: TestNavigationDelegate,
+        subframeHosts: [String],
+        expectedFrameTrees: FrameTreesInProcesses
+    ) async throws -> [WKFrameInfo] {
         let mainURL = try requireNonNil(URL(string: "https://example.com/mainframe"))
         webView.load(URLRequest(url: mainURL))
         try await navigationDelegate.waitForDidFinishNavigation()
 
         var childFrames: [_WKFrameTreeNode] = []
-        try await waitForCondition("both cross-site subframes to load") {
+        try await waitForCondition("the cross-site subframes to load") {
             let mainFrame: _WKFrameTreeNode? = await webView._frames()
             childFrames = mainFrame?.childFrames ?? []
-            return childFrames.count == 2
+            return childFrames.count == subframeHosts.count
         }
 
-        let firstFrame: WKFrameInfo = childFrames[0].info
-        let secondFrame: WKFrameInfo = childFrames[1].info
-        expectEqual(firstFrame.securityOrigin.host, "domain2.com")
-        expectEqual(secondFrame.securityOrigin.host, "domain3.com")
-        try requireEqual(firstFrame._processIdentifier != secondFrame._processIdentifier, true)
+        let subframes = childFrames.map { node -> WKFrameInfo in node.info }
+        expectEqual(subframes.map { $0.securityOrigin.host }, subframeHosts)
         expectEqual(await webView.frameTreesInProcesses(), expectedFrameTrees)
-        return (firstFrame, secondFrame)
+        return subframes
     }
 
     private static func showPicker(in frame: WKFrameInfo, of webView: WKWebView) async throws {

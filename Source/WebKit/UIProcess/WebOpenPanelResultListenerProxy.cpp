@@ -36,9 +36,10 @@
 namespace WebKit {
 using namespace WebCore;
 
-WebOpenPanelResultListenerProxy::WebOpenPanelResultListenerProxy(WebPageProxy* page, WebProcessProxy& process)
+WebOpenPanelResultListenerProxy::WebOpenPanelResultListenerProxy(WebPageProxy* page, WebProcessProxy& process, FrameIdentifier frameID)
     : m_page(page)
     , m_process(process)
+    , m_frameID(frameID)
 {
 }
 

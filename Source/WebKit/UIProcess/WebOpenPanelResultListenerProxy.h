@@ -26,6 +26,7 @@
 #pragma once
 
 #include "APIObject.h"
+#include <WebCore/FrameIdentifier.h>
 #include <wtf/Forward.h>
 #include <wtf/RefPtr.h>
 #include <wtf/Vector.h>
@@ -43,9 +44,9 @@ class WebProcessProxy;
 
 class WebOpenPanelResultListenerProxy : public API::ObjectImpl<API::Object::Type::FramePolicyListener> {
 public:
-    static Ref<WebOpenPanelResultListenerProxy> create(WebPageProxy* page, WebProcessProxy& process)
+    static Ref<WebOpenPanelResultListenerProxy> create(WebPageProxy* page, WebProcessProxy& process, WebCore::FrameIdentifier frameID)
     {
-        return adoptRef(*new WebOpenPanelResultListenerProxy(page, process));
+        return adoptRef(*new WebOpenPanelResultListenerProxy(page, process, frameID));
     }
 
     virtual ~WebOpenPanelResultListenerProxy();
@@ -59,12 +60,14 @@ public:
     void invalidate();
 
     NODELETE WebProcessProxy* process() const;
+    WebCore::FrameIdentifier frameID() const { return m_frameID; }
 
 private:
-    WebOpenPanelResultListenerProxy(WebPageProxy*, WebProcessProxy&);
+    WebOpenPanelResultListenerProxy(WebPageProxy*, WebProcessProxy&, WebCore::FrameIdentifier);
 
     RefPtr<WebPageProxy> m_page;
     WeakPtr<WebProcessProxy> m_process;
+    const WebCore::FrameIdentifier m_frameID;
 };
 
 } // namespace WebKit
