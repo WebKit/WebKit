@@ -3,6 +3,45 @@ Tests a pause deferred past a blackboxed script that ends at the top level.
 
 == Running test suite: Debugger.DeferredBreakpoint.AfterBlackboxedTopLevelScript
 -- Running test setup.
+-- Running test case: Debugger.DeferredBreakpoint.AfterBlackboxedTopLevelScript.ConditionFalse
+PASS: Should not pause after the blackboxed script.
+-- Running test teardown.
+
+-- Running test setup.
+-- Running test case: Debugger.DeferredBreakpoint.AfterBlackboxedTopLevelScript.ConditionTrue
+PASS: Should pause once after the blackboxed script.
+PASS: Should report the breakpoint as the reason for the deferred pause.
+PASS: Should report the breakpoint that paused.
+-- Running test teardown.
+
+-- Running test setup.
+-- Running test case: Debugger.DeferredBreakpoint.AfterBlackboxedTopLevelScript.ActionAutoContinue
+PASS: Should run the breakpoint action before the callback after the blackboxed script.
+PASS: Should not pause after the blackboxed script.
+-- Running test teardown.
+
+-- Running test setup.
+-- Running test case: Debugger.DeferredBreakpoint.AfterBlackboxedTopLevelScript.BreakpointRemoved
+PASS: Should not run the action of the removed breakpoint.
+PASS: Should not pause in the code that follows.
+-- Running test teardown.
+
+-- Running test setup.
+-- Running test case: Debugger.DeferredBreakpoint.AfterBlackboxedTopLevelScript.BreakpointRemovedThenDebuggerStatement
+PASS: Should pause once for the debugger statement.
+-- Running test teardown.
+
+-- Running test setup.
+-- Running test case: Debugger.DeferredBreakpoint.AfterBlackboxedTopLevelScript.BreakpointRemovedThenPause
+PASS: Should pause once on the next statement.
+-- Running test teardown.
+
+-- Running test setup.
+-- Running test case: Debugger.DeferredBreakpoint.AfterBlackboxedTopLevelScript.PauseRequested
+PASS: Should pause in the callback after the blackboxed script.
+-- Running test teardown.
+
+-- Running test setup.
 -- Running test case: Debugger.DeferredBreakpoint.AfterBlackboxedTopLevelScript.ConditionFalseInNextScript
 PASS: Should not pause in the next script.
 -- Running test teardown.

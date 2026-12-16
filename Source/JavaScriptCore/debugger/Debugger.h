@@ -328,6 +328,7 @@ private:
     void resetImmediatePauseState();
     NODELETE void resetEventualPauseState();
     void resetAsyncPauseState();
+    void dropPauseDeferredOnlyForBreakpoints();
 
     Debugger* debuggerSharingSteppingWithCodeOf(CallFrame*) const;
     bool handOffStepOut(CallFrame* callerFrame, bool pauseAtNextExpression);
