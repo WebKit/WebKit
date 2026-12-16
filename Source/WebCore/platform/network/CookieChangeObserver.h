@@ -41,6 +41,7 @@ public:
     virtual void cookiesAdded(const String& host, const Vector<Cookie>&) = 0;
     virtual void cookiesDeleted(const String& host, const Vector<Cookie>&) = 0;
     virtual void allCookiesDeleted() = 0;
+    virtual void httpOnlyCookiesAdded(const String& host) = 0;
 };
 #endif
 

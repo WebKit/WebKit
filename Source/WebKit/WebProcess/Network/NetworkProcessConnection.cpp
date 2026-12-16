@@ -269,6 +269,11 @@ void NetworkProcessConnection::allCookiesDeleted()
 {
     WebProcess::singleton().cookieJar().allCookiesDeleted();
 }
+
+void NetworkProcessConnection::httpOnlyCookiesAdded(const String& host)
+{
+    WebProcess::singleton().cookieJar().httpOnlyCookiesAdded(host);
+}
 #endif
 
 void NetworkProcessConnection::updateCachedCookiesEnabled()
