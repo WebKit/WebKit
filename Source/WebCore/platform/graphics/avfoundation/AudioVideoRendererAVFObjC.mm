@@ -54,6 +54,8 @@
 #import <wtf/Borrow.h>
 
 #import <AVFoundation/AVFoundation.h>
+#import <cmath>
+#import <limits>
 #import <pal/avfoundation/MediaTimeAVFoundation.h>
 #import <pal/spi/cocoa/AVFoundationSPI.h>
 #import <pal/spi/cocoa/QuartzCoreSPI.h>
@@ -641,6 +643,10 @@ void AudioVideoRendererAVFObjC::setRate(double rate)
 {
     if (m_isShutdown)
         return;
+
+    if (!std::isfinite(rate) || rate < 0 || rate > std::numeric_limits<float>::max())
+        rate = 0;
+
     ALWAYS_LOG(LOGIDENTIFIER, "m_rate: ", rate);
 
     if (m_rate == rate)
