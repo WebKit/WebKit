@@ -78,13 +78,20 @@ public:
         // Release the previous callback outside of m_lock; an in-flight setEnabled() may still hold it.
     }
 
-    const PlatformAudioTrackConfiguration& configuration() const LIFETIME_BOUND { return m_configuration; }
+    PlatformAudioTrackConfiguration configuration() const
+    {
+        Locker locker { m_lock };
+        return m_configuration;
+    }
     void setConfiguration(PlatformAudioTrackConfiguration&& configuration)
     {
-        if (configuration == m_configuration)
-            return;
-        m_configuration = WTF::move(configuration);
-        notifyClients([configuration = m_configuration](auto& client) {
+        {
+            Locker locker { m_lock };
+            if (configuration == m_configuration)
+                return;
+            m_configuration = configuration;
+        }
+        notifyClients([configuration = WTF::move(configuration)](auto& client) {
             downcast<AudioTrackPrivateClient>(client).configurationChanged(configuration);
         });
     }
@@ -109,7 +116,7 @@ protected:
 
 private:
     bool m_enabled { false };
-    PlatformAudioTrackConfiguration m_configuration;
+    PlatformAudioTrackConfiguration m_configuration WTF_GUARDED_BY_LOCK(m_lock);
     using SharedEnabledChangedCallback = Shared<EnabledChangedCallback>;
     RefPtr<SharedEnabledChangedCallback> m_enabledChangedCallback WTF_GUARDED_BY_LOCK(m_lock);
 };
