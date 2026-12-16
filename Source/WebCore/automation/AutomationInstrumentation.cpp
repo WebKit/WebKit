@@ -35,6 +35,7 @@
 #include "LocalDOMWindow.h"
 #include "LocalFrame.h"
 #include "LocalFrameInlines.h"
+#include "RemoteFrame.h"
 #include "SecurityOrigin.h"
 #include <JavaScriptCore/ConsoleMessage.h>
 #include <JavaScriptCore/ConsoleTypes.h>
@@ -116,6 +117,13 @@ void AutomationInstrumentation::scriptRealmDestroyed(LocalFrame& frame, DOMWindo
         return;
 
     client->scriptRealmDestroyed(frame.frameID(), window.identifier());
+}
+
+void AutomationInstrumentation::frameWillDetachFromParent(Frame& frame)
+{
+    ASSERT(isMainThread());
+    if (RefPtr client = automationClient()) [[unlikely]]
+        client->frameWillDetachFromParent(frame.frameID(), is<RemoteFrame>(frame));
 }
 
 void AutomationInstrumentation::scriptDedicatedWorkerRealmCreated(const String& workerIdentifier, FrameIdentifier ownerFrameIdentifier, ScriptExecutionContextIdentifier ownerDocumentIdentifier, const SecurityOriginData& origin)

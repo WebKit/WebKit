@@ -49,6 +49,7 @@ namespace WebCore {
 
 class DOMWindow;
 class DOMWrapperWorld;
+class Frame;
 class LocalFrame;
 
 class WEBCORE_EXPORT AutomationInstrumentationClient : public AbstractRefCountedAndCanMakeWeakPtr<AutomationInstrumentationClient> {
@@ -63,6 +64,7 @@ public:
     virtual void scriptRealmDestroyed(FrameIdentifier, const GlobalWindowIdentifier&) = 0;
     virtual void scriptDedicatedWorkerRealmCreated(const String& workerIdentifier, FrameIdentifier ownerFrameIdentifier, ScriptExecutionContextIdentifier ownerDocumentIdentifier, const SecurityOriginData&) = 0;
     virtual void scriptDedicatedWorkerRealmDestroyed(const String& workerIdentifier, FrameIdentifier ownerFrameIdentifier, ScriptExecutionContextIdentifier ownerDocumentIdentifier) = 0;
+    virtual void frameWillDetachFromParent(FrameIdentifier, bool isRemoteFrame) = 0;
 };
 
 
@@ -83,6 +85,10 @@ public:
     static void scriptRealmDestroyed(LocalFrame&, DOMWindow&, DOMWrapperWorld&);
     static void scriptDedicatedWorkerRealmCreated(const String& workerIdentifier, FrameIdentifier ownerFrameIdentifier, ScriptExecutionContextIdentifier ownerDocumentIdentifier, const SecurityOriginData&);
     static void scriptDedicatedWorkerRealmDestroyed(const String& workerIdentifier, FrameIdentifier ownerFrameIdentifier, ScriptExecutionContextIdentifier ownerDocumentIdentifier);
+    // Before the frame's child frames are detached, which WebCore does before it detaches the frame itself: a local frame
+    // in its own process, and a remote frame in its parent's process, when the parent's document removes it. The UI
+    // process then still has the frame's whole subtree, and reports it in one event.
+    static void frameWillDetachFromParent(Frame&);
 };
 
 } // namespace WebCore
