@@ -1,0 +1,67 @@
+Test that under Site Isolation, inspecting the node of a Timeline record from a frame target reveals a node in the page tree that the Elements tab shows.
+
+
+
+
+== Running test suite: SiteIsolation.Timeline.InspectFrameTargetRecordNodes
+-- Running test case: SiteIsolation.Timeline.InspectFrameTargetRecordNodes.Setup
+PASS: Should find the same-origin iframe target.
+PASS: Should find the cross-origin iframe target.
+PASS: The frame targets' documents are available.
+PASS: Should have the page document.
+
+-- Running test case: SiteIsolation.Timeline.InspectFrameTargetRecordNodes.MainFrameLayoutRecord
+PASS: Capturing stopped.
+PASS: The record's node should belong to the main frame target.
+PASS: The record's node should not be in the page tree.
+PASS: The inspected node should not belong to a frame target.
+PASS: The inspected node should be in the page tree.
+PASS: The inspected node should be #main-box.
+PASS: The inspection should keep its initiator.
+PASS: The inspected node should be the node that the page target pushes.
+
+-- Running test case: SiteIsolation.Timeline.InspectFrameTargetRecordNodes.MainFrameMediaRecord
+PASS: Capturing stopped.
+PASS: The record should be a CSS animation record.
+PASS: The record's node should belong to the main frame target.
+PASS: The record's node should not be in the page tree.
+PASS: The inspected node should not belong to a frame target.
+PASS: The inspected node should be in the page tree.
+PASS: The inspected node should be #main-animation.
+PASS: The inspection should keep its initiator.
+PASS: The inspected node should be the node that the page target pushes.
+
+-- Running test case: SiteIsolation.Timeline.InspectFrameTargetRecordNodes.SameOriginFrameLayoutRecord
+PASS: Capturing stopped.
+PASS: The record's node should belong to the same-origin iframe target.
+PASS: The record's node should not be in the page tree.
+PASS: The inspected node should not belong to a frame target.
+PASS: The inspected node should be in the page tree.
+PASS: The inspected node should be #box.
+PASS: The inspection should keep its initiator.
+PASS: The inspected node should be the node that the page target pushes.
+PASS: The inspected node should be under the same-origin <iframe>.
+
+-- Running test case: SiteIsolation.Timeline.InspectFrameTargetRecordNodes.CrossOriginFrameLayoutRecord
+PASS: Capturing stopped.
+PASS: The record's node should belong to the cross-origin iframe target.
+PASS: The cross-origin iframe's document should not be in the page tree yet.
+PASS: The inspected node should be the record's node.
+PASS: The inspected node should belong to the cross-origin iframe target.
+PASS: The inspected node should be in the page tree.
+PASS: The inspected node should be #box.
+PASS: The inspection should keep its initiator.
+PASS: The inspected node should be under the cross-origin <iframe>.
+PASS: Inspecting the node again, now that it is in the page tree, should reveal it right away.
+
+-- Running test case: SiteIsolation.Timeline.InspectFrameTargetRecordNodes.InspectInFrameTarget
+PASS: The inspected node should be the page tree's copy of #main-box.
+
+-- Running test case: SiteIsolation.Timeline.InspectFrameTargetRecordNodes.SupersededInspections
+PASS: Of two record nodes inspected quickly, only the second should be revealed.
+PASS: The page tree's copy of the second record node should be revealed.
+PASS: A record node inspected twice quickly should be revealed once.
+PASS: The page tree's copy of the record node should be revealed.
+PASS: A page tree node inspected right after a record node should be the only node revealed.
+PASS: The page tree node should be revealed.
+

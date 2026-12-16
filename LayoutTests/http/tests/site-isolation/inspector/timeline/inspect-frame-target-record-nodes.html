@@ -1,0 +1,293 @@
+<!DOCTYPE html><!-- webkit-test-runner [ SiteIsolationEnabled=true ] -->
+<meta charset="utf-8">
+<script src="../../../inspector/resources/inspector-test.js"></script>
+<script src="../debugger/resources/site-isolation-debugger-test-utilities.js"></script>
+<script src="resources/frame-timeline-test-utilities.js"></script>
+<script src="resources/media-events.js"></script>
+<script>
+function invalidateMainFrameLayout()
+{
+    let box = document.getElementById("main-box");
+    box.style.width = (parseInt(box.style.width) + 10) + "px";
+}
+
+// Resolves once the animation has ended. This animates an existing element, so that the DOM trees stay the same.
+function runMainFrameCSSAnimation()
+{
+    let element = document.getElementById("main-animation");
+    element.classList.add("short-animation");
+    return new Promise((resolve) => {
+        element.addEventListener("animationend", () => resolve(), {once: true});
+    });
+}
+
+function test() {
+    let suite = InspectorTest.createAsyncSuite("SiteIsolation.Timeline.InspectFrameTargetRecordNodes");
+
+    let mainFrameTarget;
+    let sameOriginFrameTarget;
+    let crossOriginFrameTarget;
+
+    let mainFrameRecordNode;
+    let sameOriginFrameRecordNode;
+
+    // Clicking the node of a record calls inspectElement() with an initiator, like this.
+    const testInitiatorHint = "test-initiator";
+
+    function targetDescription(target) {
+        if (target === mainFrameTarget)
+            return "main frame target";
+        if (target === sameOriginFrameTarget)
+            return "same-origin iframe target";
+        if (target === crossOriginFrameTarget)
+            return "cross-origin iframe target";
+        return "unknown target";
+    }
+
+    // Resolves with the first record in the active recording's Layout timeline that came from the target and has the
+    // element with the ID as its node.
+    function awaitLayoutRecordForElement(target, id) {
+        let layoutTimeline = WI.timelineManager.activeRecording.timelines.get(WI.TimelineRecord.Type.Layout);
+        return new Promise((resolve) => {
+            let listener = layoutTimeline.addEventListener(WI.Timeline.Event.RecordAdded, (event) => {
+                let {record} = event.data;
+                let node = record.domNodeOrInfo;
+                if (record.target !== target || !(node instanceof WI.DOMNode) || node.getAttribute("id") !== id)
+                    return;
+
+                layoutTimeline.removeEventListener(WI.Timeline.Event.RecordAdded, listener);
+                resolve(record);
+            });
+        });
+    }
+
+    // Resolves once the promise that the expression returns has settled.
+    async function evaluateAndAwait(target, expression) {
+        let {result} = await FrameTimelineTest.evaluateInTarget(target, expression);
+        let response = await target.RuntimeAgent.awaitPromise.invoke({promiseObjectId: result.objectId});
+        if (response.wasThrown)
+            throw new Error(`The promise of "${expression}" was rejected: ${response.result.description}`);
+    }
+
+    async function pageTargetNodeForExpression(expression) {
+        let {result} = await WI.mainTarget.RuntimeAgent.evaluate.invoke({expression, objectGroup: "test"});
+        let remoteObject = WI.RemoteObject.fromPayload(result, WI.mainTarget);
+        let nodeId = await new Promise((resolve) => remoteObject.pushNodeToFrontend(resolve));
+        return WI.domManager.nodeForId(nodeId);
+    }
+
+    function ownerFrameElement(node) {
+        let owner = node.parentNode;
+        while (owner && owner.nodeName() !== "IFRAME")
+            owner = owner.parentNode;
+        return owner;
+    }
+
+    async function inspect(node) {
+        let nodeWasInspected = WI.domManager.awaitEvent(WI.DOMManager.Event.DOMNodeWasInspected);
+        WI.domManager.inspectElement(node.id, {initiatorHint: testInitiatorHint});
+        return (await nodeWasInspected).data;
+    }
+
+    // Collects the nodes revealed by the inspections that the function starts, until the task after the first one.
+    async function collectInspections(inspectNodes) {
+        let inspections = [];
+        let listener = WI.domManager.addEventListener(WI.DOMManager.Event.DOMNodeWasInspected, (event) => {
+            inspections.push(event.data);
+        });
+
+        try {
+            let nodeWasInspected = WI.domManager.awaitEvent(WI.DOMManager.Event.DOMNodeWasInspected);
+            inspectNodes();
+            await nodeWasInspected;
+
+            // The nodes were revealed before, so their page tree copies are found without requests, and an inspection
+            // that isn't revealed by the next task never will be.
+            await new Promise((resolve) => setTimeout(resolve));
+        } finally {
+            WI.domManager.removeEventListener(WI.DOMManager.Event.DOMNodeWasInspected, listener);
+        }
+        return inspections;
+    }
+
+    async function expectRevealedInPageTree(recordNode, target, {id, pageTargetExpression}) {
+        InspectorTest.expectEqual(recordNode.owningTarget, target, `The record's node should belong to the ${targetDescription(target)}.`);
+        InspectorTest.expectFalse(WI.domManager._isInPageTree(recordNode), "The record's node should not be in the page tree.");
+
+        let {node, initiatorHint} = await inspect(recordNode);
+        InspectorTest.expectNull(node.owningTarget, "The inspected node should not belong to a frame target.");
+        InspectorTest.expectThat(WI.domManager._isInPageTree(node), "The inspected node should be in the page tree.");
+        InspectorTest.expectEqual(node.getAttribute("id"), id, `The inspected node should be #${id}.`);
+        InspectorTest.expectEqual(initiatorHint, testInitiatorHint, "The inspection should keep its initiator.");
+        InspectorTest.expectThat(node === await pageTargetNodeForExpression(pageTargetExpression), "The inspected node should be the node that the page target pushes.");
+        return node;
+    }
+
+    suite.addTestCase({
+        name: "SiteIsolation.Timeline.InspectFrameTargetRecordNodes.Setup",
+        description: "Find the frame targets and wait for their documents.",
+        async test() {
+            FrameTimelineTest.enableTimelineTypes([WI.TimelineRecord.Type.Layout, WI.TimelineRecord.Type.Media]);
+
+            // Each iframe target is found by its document's URL, so it is already in its final process. No frame
+            // navigates afterward, so the targets are not replaced.
+            mainFrameTarget = InspectorTest.mainFrameTarget;
+            sameOriginFrameTarget = await waitForFrameTargetForURLContaining("layout-frame.html?same-origin");
+            crossOriginFrameTarget = await waitForFrameTargetForURLContaining("layout-frame.html?cross-origin");
+            InspectorTest.expectNotNull(sameOriginFrameTarget, "Should find the same-origin iframe target.");
+            InspectorTest.expectNotNull(crossOriginFrameTarget, "Should find the cross-origin iframe target.");
+
+            for (let target of [sameOriginFrameTarget, crossOriginFrameTarget]) {
+                let hasScript = await FrameTimelineTest.failIfTargetRemoved(target, waitForExpressionInTarget(target, "typeof forceLayout === 'function'"), "its script");
+                InspectorTest.assert(hasScript, `The ${targetDescription(target)} should have loaded its script.`);
+            }
+            for (let target of [mainFrameTarget, sameOriginFrameTarget, crossOriginFrameTarget])
+                await FrameTimelineTest.awaitFrameDocument(target);
+            InspectorTest.pass("The frame targets' documents are available.");
+
+            InspectorTest.expectNotNull(await WI.domManager.requestDocument(), "Should have the page document.");
+        }
+    });
+
+    suite.addTestCase({
+        name: "SiteIsolation.Timeline.InspectFrameTargetRecordNodes.MainFrameLayoutRecord",
+        description: "Inspecting the node of a layout record from the main frame's target should reveal the page tree's copy of the node.",
+        async test() {
+            await FrameTimelineTest.startCapturing([mainFrameTarget]);
+
+            let recordPromise = awaitLayoutRecordForElement(mainFrameTarget, "main-box");
+            await FrameTimelineTest.evaluateInTarget(mainFrameTarget, "invalidateMainFrameLayout()");
+            mainFrameRecordNode = (await recordPromise).domNodeOrInfo;
+
+            await FrameTimelineTest.stopCapturing();
+            InspectorTest.pass("Capturing stopped.");
+
+            await expectRevealedInPageTree(mainFrameRecordNode, mainFrameTarget, {id: "main-box", pageTargetExpression: `document.getElementById("main-box")`});
+        }
+    });
+
+    suite.addTestCase({
+        name: "SiteIsolation.Timeline.InspectFrameTargetRecordNodes.MainFrameMediaRecord",
+        description: "Inspecting the node of a CSS animation record from the main frame's target should reveal the page tree's copy of the node.",
+        async test() {
+            await FrameTimelineTest.startCapturing([mainFrameTarget], {domains: ["Animation"]});
+
+            let recordPromise = FrameTimelineTest.awaitMediaRecord(mainFrameTarget, (record) => record.domNode instanceof WI.DOMNode && record.domNode.getAttribute("id") === "main-animation");
+            await evaluateAndAwait(mainFrameTarget, "runMainFrameCSSAnimation()");
+            let record = await recordPromise;
+
+            await FrameTimelineTest.stopCapturing();
+            InspectorTest.pass("Capturing stopped.");
+
+            InspectorTest.expectEqual(record.eventType, WI.MediaTimelineRecord.EventType.CSSAnimation, "The record should be a CSS animation record.");
+            await expectRevealedInPageTree(record.domNode, mainFrameTarget, {id: "main-animation", pageTargetExpression: `document.getElementById("main-animation")`});
+        }
+    });
+
+    suite.addTestCase({
+        name: "SiteIsolation.Timeline.InspectFrameTargetRecordNodes.SameOriginFrameLayoutRecord",
+        description: "Inspecting the node of a layout record from a same-origin iframe's target should reveal the page tree's copy of the node, inside the iframe's document in the page tree.",
+        async test() {
+            await FrameTimelineTest.startCapturing([sameOriginFrameTarget]);
+
+            let recordPromise = awaitLayoutRecordForElement(sameOriginFrameTarget, "box");
+            await FrameTimelineTest.evaluateInTarget(sameOriginFrameTarget, "forceLayout()");
+            sameOriginFrameRecordNode = (await recordPromise).domNodeOrInfo;
+
+            await FrameTimelineTest.stopCapturing();
+            InspectorTest.pass("Capturing stopped.");
+
+            let node = await expectRevealedInPageTree(sameOriginFrameRecordNode, sameOriginFrameTarget, {id: "box", pageTargetExpression: `document.getElementById("same-origin-frame").contentDocument.getElementById("box")`});
+            InspectorTest.expectEqual(ownerFrameElement(node)?.getAttribute("id"), "same-origin-frame", "The inspected node should be under the same-origin <iframe>.");
+        }
+    });
+
+    suite.addTestCase({
+        name: "SiteIsolation.Timeline.InspectFrameTargetRecordNodes.CrossOriginFrameLayoutRecord",
+        description: "Inspecting the node of a layout record from a cross-origin iframe's target should splice the iframe's document into the page tree and reveal the node itself.",
+        async test() {
+            await FrameTimelineTest.startCapturing([crossOriginFrameTarget]);
+
+            let recordPromise = awaitLayoutRecordForElement(crossOriginFrameTarget, "box");
+            await FrameTimelineTest.evaluateInTarget(crossOriginFrameTarget, "forceLayout()");
+            let recordNode = (await recordPromise).domNodeOrInfo;
+
+            await FrameTimelineTest.stopCapturing();
+            InspectorTest.pass("Capturing stopped.");
+
+            InspectorTest.expectEqual(recordNode.owningTarget, crossOriginFrameTarget, "The record's node should belong to the cross-origin iframe target.");
+            InspectorTest.expectFalse(WI.domManager._isInPageTree(WI.domManager.frameTargetDocumentForTarget(crossOriginFrameTarget)), "The cross-origin iframe's document should not be in the page tree yet.");
+
+            let {node, initiatorHint} = await inspect(recordNode);
+            InspectorTest.expectThat(node === recordNode, "The inspected node should be the record's node.");
+            InspectorTest.expectEqual(node.owningTarget, crossOriginFrameTarget, "The inspected node should belong to the cross-origin iframe target.");
+            InspectorTest.expectThat(WI.domManager._isInPageTree(node), "The inspected node should be in the page tree.");
+            InspectorTest.expectEqual(node.getAttribute("id"), "box", "The inspected node should be #box.");
+            InspectorTest.expectEqual(initiatorHint, testInitiatorHint, "The inspection should keep its initiator.");
+            InspectorTest.expectEqual(ownerFrameElement(node)?.getAttribute("id"), "cross-origin-frame", "The inspected node should be under the cross-origin <iframe>.");
+
+            let revealedNodes = [];
+            let listener = WI.domManager.addEventListener(WI.DOMManager.Event.DOMNodeWasInspected, (event) => {
+                revealedNodes.push(event.data.node);
+            });
+            WI.domManager.inspectElement(recordNode.id, {initiatorHint: testInitiatorHint});
+            WI.domManager.removeEventListener(WI.DOMManager.Event.DOMNodeWasInspected, listener);
+            InspectorTest.expectThat(revealedNodes.length === 1 && revealedNodes[0] === recordNode, "Inspecting the node again, now that it is in the page tree, should reveal it right away.");
+        }
+    });
+
+    suite.addTestCase({
+        name: "SiteIsolation.Timeline.InspectFrameTargetRecordNodes.InspectInFrameTarget",
+        description: "Inspecting a node of the main frame's target through that target should also reveal the page tree's copy of the node.",
+        async test() {
+            let pageTreeNode = await pageTargetNodeForExpression(`document.getElementById("main-box")`);
+
+            let nodeWasInspected = WI.domManager.awaitEvent(WI.DOMManager.Event.DOMNodeWasInspected);
+            WI.domManager.inspectElementInFrameTarget(mainFrameTarget, mainFrameRecordNode.backendNodeId);
+            let {node} = (await nodeWasInspected).data;
+            InspectorTest.expectThat(node === pageTreeNode, "The inspected node should be the page tree's copy of #main-box.");
+        }
+    });
+
+    suite.addTestCase({
+        name: "SiteIsolation.Timeline.InspectFrameTargetRecordNodes.SupersededInspections",
+        description: "When another node is inspected before an earlier inspection is revealed, only the later inspection should be revealed.",
+        async test() {
+            let mainFramePageTreeNode = await pageTargetNodeForExpression(`document.getElementById("main-box")`);
+            let sameOriginFramePageTreeNode = await pageTargetNodeForExpression(`document.getElementById("same-origin-frame").contentDocument.getElementById("box")`);
+
+            let inspections = await collectInspections(() => {
+                WI.domManager.inspectElement(mainFrameRecordNode.id, {initiatorHint: "first"});
+                WI.domManager.inspectElement(sameOriginFrameRecordNode.id, {initiatorHint: "second"});
+            });
+            InspectorTest.expectEqual(inspections.map(({initiatorHint}) => initiatorHint).join(", "), "second", "Of two record nodes inspected quickly, only the second should be revealed.");
+            InspectorTest.expectThat(inspections[0]?.node === sameOriginFramePageTreeNode, "The page tree's copy of the second record node should be revealed.");
+
+            inspections = await collectInspections(() => {
+                WI.domManager.inspectElement(mainFrameRecordNode.id, {initiatorHint: "first"});
+                WI.domManager.inspectElement(mainFrameRecordNode.id, {initiatorHint: "second"});
+            });
+            InspectorTest.expectEqual(inspections.map(({initiatorHint}) => initiatorHint).join(", "), "second", "A record node inspected twice quickly should be revealed once.");
+            InspectorTest.expectThat(inspections[0]?.node === mainFramePageTreeNode, "The page tree's copy of the record node should be revealed.");
+
+            inspections = await collectInspections(() => {
+                WI.domManager.inspectElement(mainFrameRecordNode.id, {initiatorHint: "first"});
+                WI.domManager.inspectElement(sameOriginFramePageTreeNode.id, {initiatorHint: "second"});
+            });
+            InspectorTest.expectEqual(inspections.map(({initiatorHint}) => initiatorHint).join(", "), "second", "A page tree node inspected right after a record node should be the only node revealed.");
+            InspectorTest.expectThat(inspections[0]?.node === sameOriginFramePageTreeNode, "The page tree node should be revealed.");
+        }
+    });
+
+    suite.runTestCasesAndFinish();
+}
+</script>
+
+<body onload="runTest()">
+<p>Test that under Site Isolation, inspecting the node of a Timeline record from a frame target reveals a node in the page tree that the Elements tab shows.</p>
+<div id="main-box" style="width: 100px; height: 20px; background: green"></div>
+<div id="main-animation" class="box"></div>
+<iframe id="same-origin-frame" src="resources/layout-frame.html?same-origin"></iframe>
+<!-- Not a child of the body, so that loading the body's children doesn't load this <iframe> and splice its document. -->
+<div><div><div><iframe id="cross-origin-frame" src="http://localhost:8000/site-isolation/inspector/timeline/resources/layout-frame.html?cross-origin"></iframe></div></div></div>
+</body>

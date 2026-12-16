@@ -53,6 +53,7 @@ WI.DOMManager = class DOMManager extends WI.Object
         this._frameTargetDOMData = new Map;
         this._unsplicedFrameDocuments = [];
         this._frameOwnerElementsByFrameKey = new Multimap;
+        this._pendingFrameNodeInspection = null;
         this._pendingInspectedFrameNode = null;
         this._frameOwnerRequestedDocuments = new WeakSet;
 
@@ -104,11 +105,11 @@ WI.DOMManager = class DOMManager extends WI.Object
     {
         console.assert(target instanceof WI.FrameTarget);
 
-        // FIXME: <https://webkit.org/b/334198> The main frame and frames in its process also have frame targets,
-        // whose documents are already in the page tree, so this builds a duplicate tree that never splices in.
-        // pushNodeToFrontend() and Canvas resolve their nodes to the page tree's copy (see
-        // resolveNodeForIdInFrameTarget()), but other callers of nodeForIdInFrameTarget(), such as the Layout and
-        // Media timeline records, still get nodes from this duplicate tree.
+        // The main frame and frames in its process also have frame targets, whose documents are already in the page
+        // tree, so this builds a duplicate tree that never splices in. pushNodeToFrontend() and Canvas resolve their
+        // nodes to the page tree's copy (see resolveNodeForIdInFrameTarget()). Other callers of
+        // nodeForIdInFrameTarget(), such as the Layout and Media timeline records, still keep nodes of this duplicate
+        // tree, which inspectElement() resolves to the page tree's copy when they are revealed.
 
         let data = {document: null, target: target, attributeLoadNodeIds: {}, loadNodeAttributesTimeout: 0};
         this._frameTargetDOMData.set(target, data);
@@ -304,6 +305,8 @@ WI.DOMManager = class DOMManager extends WI.Object
             return null;
 
         let result = await pageTarget.DOMAgent.requestFrameOwner.invoke({frameId: frameIdentifier}).catch(() => null);
+        if (frameDocument.destroyed || frameDocument.parentNode)
+            return null;
         let ownerElement = result ? this.nodeForId(result.nodeId) : null;
         if (!ownerElement || !this._isInPageTree(ownerElement))
             return null;
@@ -354,12 +357,16 @@ WI.DOMManager = class DOMManager extends WI.Object
             return;
 
         if (node.destroyed) {
+            this._pendingFrameNodeInspection = null;
             this._pendingInspectedFrameNode = null;
             return;
         }
 
         if (!this._document) {
+            let inspection = this._pendingFrameNodeInspection;
             this.requestDocument((document) => {
+                if (this._pendingFrameNodeInspection !== inspection)
+                    return;
                 // Without a page document there is no tree to connect the node to; reveal it as is.
                 if (document)
                     this._revealPendingInspectedFrameNode();
@@ -379,9 +386,14 @@ WI.DOMManager = class DOMManager extends WI.Object
     _dispatchPendingInspectedFrameNode()
     {
         let node = this._pendingInspectedFrameNode;
+        if (!node)
+            return;
+
+        let initiatorHint = this._pendingFrameNodeInspection?.initiatorHint;
+        this._pendingFrameNodeInspection = null;
         this._pendingInspectedFrameNode = null;
-        if (node && !node.destroyed)
-            this.dispatchEventToListeners(WI.DOMManager.Event.DOMNodeWasInspected, {node});
+        if (!node.destroyed)
+            this.dispatchEventToListeners(WI.DOMManager.Event.DOMNodeWasInspected, {node, initiatorHint});
     }
 
     _requestFrameOwner(frameDocument)
@@ -391,9 +403,9 @@ WI.DOMManager = class DOMManager extends WI.Object
         this._frameOwnerRequestedDocuments.add(frameDocument);
 
         // Without the owner the node cannot be connected to the page tree; reveal it as is.
-        let inspectedNode = this._pendingInspectedFrameNode;
+        let inspection = this._pendingFrameNodeInspection;
         let revealAsIs = () => {
-            if (this._pendingInspectedFrameNode === inspectedNode)
+            if (this._pendingFrameNodeInspection === inspection && this._pendingInspectedFrameNode)
                 this._dispatchPendingInspectedFrameNode();
         };
 
@@ -405,7 +417,7 @@ WI.DOMManager = class DOMManager extends WI.Object
 
         // The owner's events arrive before this reply, so a splice below it has already happened.
         let didReceiveOwner = (target, ownerNodeId) => {
-            if (this._pendingInspectedFrameNode !== inspectedNode)
+            if (this._pendingFrameNodeInspection !== inspection || !this._pendingInspectedFrameNode)
                 return;
 
             // An owner that is already in the page tree would have connected the node when it arrived, so the
@@ -1488,6 +1500,7 @@ WI.DOMManager = class DOMManager extends WI.Object
 
     _documentUpdated()
     {
+        this._pendingFrameNodeInspection = null;
         this._pendingInspectedFrameNode = null;
         this._setDocument(null);
     }
@@ -1671,7 +1684,12 @@ WI.DOMManager = class DOMManager extends WI.Object
         // This code path is hit by "Reveal in DOM Tree" and clicking element links/console widgets.
         // Unless overridden by callers, assume that this is navigation is initiated by a Inspect mode.
         let initiatorHint = options.initiatorHint || WI.TabBrowser.TabNavigationInitiator.Inspect;
-        this.dispatchEventToListeners(WI.DOMManager.Event.DOMNodeWasInspected, {node, initiatorHint});
+
+        // A node of a frame target, such as the node of a Timeline record, may not be in the page tree.
+        if (node.owningTarget && !this._isInPageTree(node))
+            this._inspectFrameTargetNode(node, initiatorHint);
+        else
+            this._dispatchDOMNodeWasInspected(node, initiatorHint);
 
         this._didInspectNodeInTarget(WI.assumingMainTarget());
     }
@@ -1684,13 +1702,52 @@ WI.DOMManager = class DOMManager extends WI.Object
 
         let node = this.nodeForIdInFrameTarget(nodeId, target);
         console.assert(node, "Missing node for inspected frame target node id", nodeId);
-        if (node) {
-            this._pendingInspectedFrameNode = node;
-            this._frameOwnerRequestedDocuments = new WeakSet;
-            this._revealPendingInspectedFrameNode();
-        }
+        if (node)
+            this._inspectFrameTargetNode(node);
 
         this._didInspectNodeInTarget(target);
+    }
+
+    async _inspectFrameTargetNode(node, initiatorHint)
+    {
+        // A later inspection replaces this one, even while this one is waiting.
+        let inspection = {node, initiatorHint};
+        this._pendingFrameNodeInspection = inspection;
+        this._pendingInspectedFrameNode = null;
+
+        // The main frame and the frames in its process also have frame targets, whose documents are already in the
+        // page tree and never splice in. Reveal the page tree's copy of their nodes.
+        if (!this._isInPageTree(node)) {
+            let pageTreeNode = await this._pageTreeNodeForFrameTargetNode(node).catch((error) => {
+                WI.reportInternalError(error);
+                return null;
+            });
+            if (this._pendingFrameNodeInspection !== inspection)
+                return;
+
+            if (node.destroyed) {
+                this._pendingFrameNodeInspection = null;
+                return;
+            }
+
+            if (pageTreeNode && !pageTreeNode.destroyed) {
+                this._dispatchDOMNodeWasInspected(pageTreeNode, initiatorHint);
+                return;
+            }
+        }
+
+        // The documents of other frames splice in once the owner elements above them arrive.
+        this._pendingInspectedFrameNode = node;
+        this._frameOwnerRequestedDocuments = new WeakSet;
+        this._revealPendingInspectedFrameNode();
+    }
+
+    _dispatchDOMNodeWasInspected(node, initiatorHint)
+    {
+        // This replaces any inspection of a frame target node that is still pending.
+        this._pendingFrameNodeInspection = null;
+        this._pendingInspectedFrameNode = null;
+        this.dispatchEventToListeners(WI.DOMManager.Event.DOMNodeWasInspected, {node, initiatorHint});
     }
 
     _didInspectNodeInTarget(inspectingTarget)
