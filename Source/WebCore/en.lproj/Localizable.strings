@@ -193,6 +193,12 @@
 /* Allow button title in user media prompt */
 "Allow (usermedia)" = "Allow";
 
+/* Action authorizing a webpage to access only the user’s approximate location. */
+"Allow Approximate Location" = "Allow Approximate Location";
+
+/* Action authorizing a webpage to access the user’s precise location. */
+"Allow Precise Location" = "Allow Precise Location";
+
 /* Message for requesting cross-site cookie and website data access. */
 "Allow related %@ websites to share cookies and website data?" = "Allow related %@ websites to share cookies and website data?";
 
@@ -369,6 +375,9 @@
 
 /* Title of the banner shown while the tab capture picker is shown */
 "Choose a Tab to Share" = "Choose a Tab to Share";
+
+/* Message asking the person to choose between approximate and precise location for a website */
+"Choose how precisely this website can use your location." = "Choose how precisely this website can use your location.";
 
 /* menu item in Recent Searches menu that empties menu's contents */
 "Clear Recent Searches" = "Clear Recent Searches";
@@ -1632,6 +1641,9 @@
 
 /* This is the %s subtitle style (Caption User Preferences) */
 "This is the %s subtitle style" = "This is the %s subtitle style";
+
+/* Message explaining that a website asked only for approximate location */
+"This website asked for your approximate location." = "This website asked for your approximate location.";
 
 /* Not Secure Connection warning text */
 "This website does not support connecting securely over HTTPS. The information you see and enter on this website, including credit cards, phone numbers, and passwords, can be read and altered by other people." = "This website does not support connecting securely over HTTPS. The information you see and enter on this website, including credit cards, phone numbers, and passwords, can be read and altered by other people.";

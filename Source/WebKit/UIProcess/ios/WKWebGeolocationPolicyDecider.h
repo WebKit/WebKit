@@ -25,6 +25,8 @@
 
 #if PLATFORM(IOS_FAMILY)
 
+#include <WebCore/AccuracyMode.h>
+
 OBJC_CLASS WKWebView;
 
 namespace WebCore {
@@ -32,14 +34,14 @@ class SecurityOriginData;
 }
 
 @protocol WKWebAllowDenyPolicyListener <NSObject>
-- (void)allow;
+- (void)allowWithAccuracy:(WebCore::AccuracyMode)accuracyMode;
 - (void)deny;
 @end
 
 @interface WKWebGeolocationPolicyDecider : NSObject
 + (instancetype)sharedPolicyDecider;
 
-- (void)decidePolicyForGeolocationRequestFromOrigin:(const WebCore::SecurityOriginData&)securityOrigin requestingURL:(NSURL *)requestingURL view:(WKWebView *)view listener:(id<WKWebAllowDenyPolicyListener>)listener;
+- (void)decidePolicyForGeolocationRequestFromOrigin:(const WebCore::SecurityOriginData&)securityOrigin requestingURL:(NSURL *)requestingURL requestedAccuracy:(WebCore::AccuracyMode)requestedAccuracy view:(WKWebView *)view listener:(id<WKWebAllowDenyPolicyListener>)listener;
 - (void)clearCache;
 
 @end

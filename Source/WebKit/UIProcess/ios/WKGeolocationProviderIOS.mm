@@ -228,7 +228,7 @@ static std::optional<WebCore::AccuracyMode> accuracyForDecision(_WKGeolocationDe
         return;
     }
 
-    // FIXME: Honor requestedAccuracy in the older SPI and the built-in prompt (webkit.org/b/312748).
+    // FIXME: Honor requestedAccuracy in the older SPI (webkit.org/b/312748).
     if ([uiDelegate respondsToSelector:@selector(_webView:requestGeolocationAuthorizationForURL:frame:decisionHandler:)]) {
         RetainPtr<WKFrameInfo> frameInfo = wrapper(API::FrameInfo::create(WTF::move(request.frameInfo)));
         auto checker = WebKit::CompletionHandlerCallChecker::create(uiDelegate, @selector(_webView:requestGeolocationAuthorizationForURL:frame:decisionHandler:));
@@ -242,7 +242,7 @@ static std::optional<WebCore::AccuracyMode> accuracyForDecision(_WKGeolocationDe
     }
 
     RetainPtr policyListener = adoptNS([[WKWebAllowDenyPolicyListener alloc] initWithCompletionHandler:WTF::move(decisionHandler)]);
-    [[WKWebGeolocationPolicyDecider sharedPolicyDecider] decidePolicyForGeolocationRequestFromOrigin:request.topOrigin requestingURL:request.url.createNSURL().get() view:request.view.get() listener:policyListener.get()];
+    [[WKWebGeolocationPolicyDecider sharedPolicyDecider] decidePolicyForGeolocationRequestFromOrigin:request.topOrigin requestingURL:request.url.createNSURL().get() requestedAccuracy:request.requestedAccuracy view:request.view.get() listener:policyListener.get()];
 }
 
 - (void)geolocationAuthorizationDenied
@@ -285,9 +285,9 @@ static std::optional<WebCore::AccuracyMode> accuracyForDecision(_WKGeolocationDe
     return self;
 }
 
-- (void)allow
+- (void)allowWithAccuracy:(WebCore::AccuracyMode)accuracyMode
 {
-    _completionHandler(WebCore::AccuracyMode::Precise);
+    _completionHandler(accuracyMode);
 }
 
 - (void)deny
