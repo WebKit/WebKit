@@ -1,0 +1,15 @@
+<!DOCTYPE html>
+<style>
+@page { size: 2in 4in; margin: 0; }
+:root { print-color-adjust: exact; }
+body { margin: 0; }
+section { position: relative; height: 4in; }
+section + section { break-before: page; }
+div, span { position: absolute; }
+div { width: calc(2in - 40px); height: calc(4in - 60px); background: blue; }
+span { width: 20px; height: 40px; background: orange; }
+</style>
+<!-- Page 1 is turned clockwise so its left margin is on top and its top-left corner is at the top right. -->
+<section><div style="left: 30px; top: 40px"></div><span style="left: 162px; top: 40px"></span></section>
+<!-- Page 2 is turned counter-clockwise so its right margin is on top and its top-left corner is at the bottom left. -->
+<section><div style="left: 10px; top: 20px"></div><span style="left: 10px; top: 304px"></span></section>

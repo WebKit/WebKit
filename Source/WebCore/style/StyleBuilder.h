@@ -93,6 +93,7 @@ private:
     std::optional<CustomPropertyOrKeyword> resolveCustomPropertyValue(CSSCustomPropertyValue&);
 
     void applyPageSizeDescriptor(CSSValue&);
+    void applyPageOrientationDescriptor(CSSValue&);
 
     const PropertyCascade* ensureRollbackCascadeForRevert() LIFETIME_BOUND;
     const PropertyCascade* ensureRollbackCascadeForRevertLayer() LIFETIME_BOUND;

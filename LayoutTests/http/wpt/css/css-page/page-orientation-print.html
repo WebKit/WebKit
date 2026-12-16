@@ -1,0 +1,14 @@
+<!DOCTYPE html>
+<title>page-orientation turns each page a quarter turn after layout</title>
+<link rel="help" href="https://www.w3.org/TR/css-page-3/#page-orientation-prop">
+<style>
+@page { size: 4in 2in; margin: 10px 20px 30px 40px; page-orientation: rotate-left; }
+@page :first { page-orientation: rotate-right; }
+:root { print-color-adjust: exact; }
+body { margin: 0; }
+div { height: calc(2in - 40px); background: blue; }
+div + div { break-before: page; }
+span { display: block; width: 40px; height: 20px; background: orange; }
+</style>
+<div><span></span></div>
+<div><span></span></div>

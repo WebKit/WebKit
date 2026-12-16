@@ -109,6 +109,7 @@ public:
     // MARK: - Non-property initial values.
 
     static inline PageSize initialPageSize();
+    static constexpr PageOrientation initialPageOrientation();
     static constexpr ZIndex initialUsedZIndex();
 
     // MARK: - Logical Values

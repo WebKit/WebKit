@@ -41,6 +41,8 @@ class IntRect;
 class LocalFrame;
 class Node;
 
+enum class PageOrientation : uint8_t;
+
 class PrintContext : public FrameDestructionObserver, public RefCounted<PrintContext> {
     WTF_MAKE_TZONE_ALLOCATED_EXPORT(PrintContext, WEBCORE_EXPORT);
 public:
@@ -114,8 +116,10 @@ private:
         IntSize pageAreaSize;
         IntBoxExtent margin;
         Vector<unsigned> pageIndexes { };
+        Vector<PageOrientation> pageOrientations { };
 
         IntSize pageSize() const;
+        IntSize orientedPageSize(unsigned position) const;
         IntSize totalSize() const;
         IntRect pageRect(unsigned pageIndex) const;
     };

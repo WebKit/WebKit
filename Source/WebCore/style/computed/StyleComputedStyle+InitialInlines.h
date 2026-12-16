@@ -45,4 +45,9 @@ inline PageSize ComputedStyle::initialPageSize()
     return CSS::Keyword::Auto { };
 }
 
+constexpr PageOrientation ComputedStyle::initialPageOrientation()
+{
+    return PageOrientation::Upright;
+}
+
 } // namespace WebCore::Style
