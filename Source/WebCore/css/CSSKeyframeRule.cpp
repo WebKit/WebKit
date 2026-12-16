@@ -99,7 +99,7 @@ String StyleRuleKeyframe::keyText() const
     StringBuilder keyText;
     for (size_t i = 0; i < m_keys.size(); ++i) {
         if (i)
-            keyText.append(',');
+            keyText.append(", "_s);
         m_keys[i].writeToString(keyText);
     }
     return keyText.toString();
