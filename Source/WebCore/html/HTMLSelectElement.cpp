@@ -2878,9 +2878,7 @@ void HTMLSelectElement::updateSelectedContent(HTMLOptionElement* selectedOption)
         return;
 
     if (shouldCloneOptionsToSelectedContent()) {
-        for (Ref selectedContent : selectedContentElements())
-            selectedContent->updateClonedOptionSelectedStates();
-
+        updateClonedOptionSelectedStates();
         return;
     }
 
@@ -2919,8 +2917,11 @@ void HTMLSelectElement::cloneOptionsIntoSelectedContent()
     if (!isFinishedParsingChildren() || !m_selectedContentDescendantCount || !updatesSelectedContent())
         return;
 
+    m_selectedContentClones.clear();
     for (Ref selectedContent : selectedContentElements())
         cloneOptionsIntoSelectedContent(selectedContent);
+    m_optionsWithInvalidClonedSelectedState.clear();
+    m_clonedOptionSelectedStatesAreInvalid = false;
 }
 
 void HTMLSelectElement::cloneOptionsIntoSelectedContent(HTMLSelectedContentElement& selectedContent)
@@ -2934,6 +2935,38 @@ void HTMLSelectElement::cloneOptionsIntoSelectedContent(HTMLSelectedContentEleme
     }
 
     selectedContent.updateFromOptions(options);
+    for (Ref clone : childrenOfType<HTMLOptionElement>(selectedContent)) {
+        if (RefPtr option = clone->selectedContentSource())
+            m_selectedContentClones.add(*option, Vector<WeakPtr<HTMLOptionElement, WeakPtrImplWithEventTargetData>> { }).iterator->value.append(clone.get());
+    }
+}
+
+void HTMLSelectElement::invalidateClonedOptionSelectedState(HTMLOptionElement& option)
+{
+    if (m_selectedContentClones.contains(option))
+        m_optionsWithInvalidClonedSelectedState.add(option);
+}
+
+// Unless a selectedcontent element or its clones changed, or the clones are about to be replaced, only the clones of
+// options whose selectedness changed need updating.
+void HTMLSelectElement::updateClonedOptionSelectedStates()
+{
+    if (m_clonedOptionSelectedStatesAreInvalid || m_hasQueuedSelectedContentUpdate) {
+        m_optionsWithInvalidClonedSelectedState.clear();
+        for (Ref selectedContent : selectedContentElements())
+            selectedContent->updateClonedOptionSelectedStates();
+        return;
+    }
+
+    updateListItemSelectedStates();
+    for (Ref option : std::exchange(m_optionsWithInvalidClonedSelectedState, { })) {
+        for (auto& weakClone : m_selectedContentClones.get(option)) {
+            RefPtr clone = weakClone;
+            RefPtr selectedContent = clone ? dynamicDowncast<HTMLSelectedContentElement>(clone->parentNode()) : nullptr;
+            if (selectedContent && !selectedContent->isDisabled())
+                clone->setSelectedState(option->ownerSelectElement() == this && option->selected());
+        }
+    }
 }
 
 RefPtr<HTMLOptionElement> HTMLSelectElement::selectedOptionForSelectedContent() const
@@ -3004,6 +3037,7 @@ void HTMLSelectElement::registerSelectedContentElement()
 void HTMLSelectElement::unregisterSelectedContentElement()
 {
     ASSERT(m_selectedContentDescendantCount > 0);
+    m_clonedOptionSelectedStatesAreInvalid = true;
     if (!--m_selectedContentDescendantCount)
         m_selectedContentShowsOption = false;
 }
