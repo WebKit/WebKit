@@ -1525,7 +1525,11 @@ private:
             case Array::Uint32Array:
                 fixEdge<KnownCellUse>(child1);
                 fixEdge<Int32Use>(child2);
-                if (child3->shouldSpeculateInt32())
+                // The store takes an Int52 directly. Converting one to Int32 adds a check that fails for every
+                // uint32 at or above 2^31, such as a DataView getUint32 result, even when its prediction says Int32.
+                if (child3->hasInt52Result())
+                    fixEdge<Int52RepUse>(child3);
+                else if (child3->shouldSpeculateInt32())
                     fixIntOrBooleanEdge(child3);
                 else if (child3->shouldSpeculateInt52())
                     fixEdge<Int52RepUse>(child3);
@@ -5048,13 +5052,13 @@ private:
     void fixIntConvertingEdge(Edge& edge)
     {
         Node* node = edge.node();
-        if (node->shouldSpeculateInt32OrBoolean()) {
+        if (node->shouldSpeculateInt32OrBoolean() && !node->hasInt52Result()) {
             fixIntOrBooleanEdge(edge);
             return;
         }
         
         UseKind useKind;
-        if (node->shouldSpeculateInt52())
+        if (node->hasInt52Result() || node->shouldSpeculateInt52())
             useKind = Int52RepUse;
         else if (node->shouldSpeculateNumber())
             useKind = DoubleRepUse;
