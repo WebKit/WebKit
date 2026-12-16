@@ -55,6 +55,7 @@ ResourceLoadPriority DefaultResourceLoadPriority::forResourceType(CachedResource
     case CachedResource::Type::Ping:
         return ResourceLoadPriority::VeryLow;
     case CachedResource::Type::LinkPrefetch:
+    case CachedResource::Type::MainResourcePrefetch:
         return ResourceLoadPriority::VeryLow;
 #if ENABLE(VIDEO)
     case CachedResource::Type::TextTrackResource:

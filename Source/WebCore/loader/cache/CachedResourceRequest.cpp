@@ -179,6 +179,7 @@ String CachedResourceRequest::acceptHeaderValueFromType(CachedResource::Type typ
 {
     switch (type) {
     case CachedResource::Type::MainResource:
+    case CachedResource::Type::MainResourcePrefetch:
         return "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8"_s;
     case CachedResource::Type::ImageResource:
         return acceptHeaderValueForImageResource(usingSecureProtocol);

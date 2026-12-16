@@ -198,6 +198,7 @@ NODELETE static Seconds maximumBufferingTime(CachedResource* resource)
     case CachedResource::Type::MediaResource:
         return WebLoaderStrategy::mediaMaximumBufferingTime;
     case CachedResource::Type::MainResource:
+    case CachedResource::Type::MainResourcePrefetch:
     case CachedResource::Type::Icon:
     case CachedResource::Type::RawResource:
     case CachedResource::Type::SVGDocumentResource:

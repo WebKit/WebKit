@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<title>Prefetch request's Accept request header</title>
+<meta name="timeout" content="long">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<script src="/common/dispatcher/dispatcher.js"></script>
+<script src="/common/utils.js"></script>
+<script src="../resources/utils.js"></script>
+<script src="resources/utils.sub.js"></script>
+
+<script>
+"use strict";
+
+setup(() => assertSpeculationRulesIsSupported());
+
+// https://fetch.spec.whatwg.org/#concept-fetch
+// https://wicg.github.io/nav-speculation/prefetch.html#create-a-navigation-request
+
+promise_test(async t => {
+  const agent = await spawnWindow(t);
+  const navigationHeaders = await agent.getRequestHeaders();
+  assert_not_prefetched(navigationHeaders, "initial navigation must not be prefetched");
+  assert_not_equals(navigationHeaders['accept'], undefined, "navigation must send an Accept header");
+  assert_true(navigationHeaders['accept'].includes('text/html'), "navigation Accept header must include text/html");
+
+  const nextUrl = agent.getExecutorURL({ page: 2 });
+  await agent.forceSinglePrefetch(nextUrl);
+  await agent.navigate(nextUrl);
+
+  const prefetchHeaders = await agent.getRequestHeaders();
+  assert_prefetched(prefetchHeaders, "must be prefetched");
+  assert_equals(prefetchHeaders['accept'], navigationHeaders['accept'], "Accept header");
+}, 'Accept header matches regular navigation');
+
+promise_test(async t => {
+  const agent = await spawnWindow(t);
+  const navigationHeaders = await agent.getRequestHeaders();
+  assert_not_prefetched(navigationHeaders, "initial navigation must not be prefetched");
+  assert_not_equals(navigationHeaders['accept'], undefined, "navigation must send an Accept header");
+  assert_true(navigationHeaders['accept'].includes('text/html'), "navigation Accept header must include text/html");
+
+  const nextUrl = new URL('/common/redirect.py', location.href);
+  const finalUrl = agent.getExecutorURL({ page: 2 });
+  nextUrl.searchParams.set('location', finalUrl);
+  await agent.forceSinglePrefetch(nextUrl);
+  await agent.navigate(nextUrl, {expectedDestinationUrl: finalUrl});
+
+  const prefetchHeaders = await agent.getRequestHeaders();
+  assert_prefetched(prefetchHeaders, "must be prefetched");
+  assert_equals(prefetchHeaders['accept'], navigationHeaders['accept'], "Accept header");
+}, 'Accept header with redirects matches regular navigation');
+
+promise_test(async t => {
+  const agent = await spawnWindow(t);
+  const navigationHeaders = await agent.getRequestHeaders();
+  assert_not_prefetched(navigationHeaders, "initial navigation must not be prefetched");
+  assert_not_equals(navigationHeaders['accept'], undefined, "navigation must send an Accept header");
+  assert_true(navigationHeaders['accept'].includes('text/html'), "navigation Accept header must include text/html");
+
+  const nextUrl = agent.getExecutorURL({ page: 2, pipe: 'header(Vary, Accept)' });
+  await agent.forceSinglePrefetch(nextUrl);
+  await agent.navigate(nextUrl);
+
+  const prefetchHeaders = await agent.getRequestHeaders();
+  assert_prefetched(prefetchHeaders, "must be prefetched");
+  assert_equals(prefetchHeaders['accept'], navigationHeaders['accept'], "Accept header");
+}, 'Prefetch with Vary: Accept response header is used for navigation');
+</script>

@@ -1,0 +1,5 @@
+
+PASS Accept header matches regular navigation
+PASS Accept header with redirects matches regular navigation
+PASS Prefetch with Vary: Accept response header is used for navigation
+

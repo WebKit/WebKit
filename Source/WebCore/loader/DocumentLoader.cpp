@@ -953,7 +953,7 @@ void DocumentLoader::responseReceived(const CachedResource& resource, const Reso
     // set a flag to suppress committing it. The retry will be
     // scheduled in finishedLoading via the NavigationScheduler.
     if (m_mainResource
-        && m_mainResource->options().cachingPolicy == CachingPolicy::AllowCachingMainResourcePrefetch
+        && m_mainResource->type() == CachedResource::Type::MainResourcePrefetch
         && response.httpStatusCode() > 0
         && frame && !frame->loader().documentPrefetcher().canServeNavigations(response))
         m_prefetchResponseFailed = true;
@@ -1887,7 +1887,7 @@ RefPtr<ArchiveResource> DocumentLoader::subresource(const URL& url) const
     if (!resource || !resource->isLoaded())
         return archiveResourceForURL(resourceURL);
 
-    if (resource->type() == CachedResource::Type::MainResource)
+    if (resource->type() == CachedResource::Type::MainResource || resource->type() == CachedResource::Type::MainResourcePrefetch)
         return nullptr;
 
     RefPtr data = resource->resourceBuffer();
@@ -2095,7 +2095,7 @@ void DocumentLoader::stopLoadingSubresources()
     for (auto& loader : copyToVector(m_subresourceLoaders)) {
         if (RefPtr cachedResource = loader->cachedResource()) {
             // Don't cancel loaders for prefetch resources, as they need to survive navigation.
-            if (cachedResource->options().cachingPolicy == CachingPolicy::AllowCachingMainResourcePrefetch) {
+            if (cachedResource->type() == CachedResource::Type::MainResourcePrefetch) {
                 m_subresourceLoaders.remove(loader);
                 continue;
             }
@@ -2455,7 +2455,7 @@ void DocumentLoader::loadMainResource(ResourceRequest&& request)
     // If there was a fragment identifier on m_request, the cache will have stripped it. m_request should include
     // the fragment identifier, so add that back in.
     // Otherwise, if the main resource was loaded from a prefetch, we need to conserve the redirect URL here
-    if (equalIgnoringFragmentIdentifier(m_request.url(), updatedRequest.url()) || (m_mainResource && m_mainResource->options().cachingPolicy == CachingPolicy::AllowCachingMainResourcePrefetch))
+    if (equalIgnoringFragmentIdentifier(m_request.url(), updatedRequest.url()) || (m_mainResource && m_mainResource->type() == CachedResource::Type::MainResourcePrefetch))
         updatedRequest.setURL(URL { m_request.url() }, m_request.didFilterLinkDecoration());
     setRequest(WTF::move(updatedRequest));
 }
@@ -2489,7 +2489,7 @@ void DocumentLoader::cancelMainResourceLoad(const ResourceError& resourceError, 
     cancelPolicyCheckIfNeeded();
 
     // Don't cancel loaders for prefetch resources, as they need to survive navigation.
-    if (m_mainResource && m_mainResource->options().cachingPolicy == CachingPolicy::AllowCachingMainResourcePrefetch)
+    if (m_mainResource && m_mainResource->type() == CachedResource::Type::MainResourcePrefetch)
         return;
 
     if (RefPtr loader = mainResourceLoader())

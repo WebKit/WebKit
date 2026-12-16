@@ -28,6 +28,7 @@ function reverse_html_escape(str) {
 // - The keys are lower-cased header names, and
 // - The entries are removed when the corresponding headers are non-existent.
 window.requestHeaders = {
+  "accept": "{{header_or_default(Accept, NONEXISTENT)}}",
   "purpose": "{{header_or_default(Purpose, NONEXISTENT)}}",
   "sec-purpose": "{{header_or_default(Sec-Purpose, NONEXISTENT)}}",
   "referer": "{{header_or_default(Referer, NONEXISTENT)}}",

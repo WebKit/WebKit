@@ -377,6 +377,7 @@ Inspector::ResourceType inspectorResourceType(CachedResource::Type type)
     case CachedResource::Type::Script:
         return ResourceType::Script;
     case CachedResource::Type::MainResource:
+    case CachedResource::Type::MainResourcePrefetch:
         return ResourceType::Document;
     case CachedResource::Type::Beacon:
         return ResourceType::Beacon;

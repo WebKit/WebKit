@@ -165,7 +165,7 @@ void DocumentPrefetcher::prefetch(const URL& url, const Vector<String>& tags, st
     if (lowPriority)
         prefetchRequest.setInternalPriority(ResourceLoadPriority::Low);
 
-    auto resourceErrorOr = protect(document->cachedResourceLoader())->requestRawResource(WTF::move(prefetchRequest));
+    auto resourceErrorOr = protect(document->cachedResourceLoader())->requestMainResourcePrefetch(WTF::move(prefetchRequest));
 
     if (!resourceErrorOr)
         return;

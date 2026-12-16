@@ -76,6 +76,7 @@ class CachedResource : public RefCountedAndCanMakeWeakPtr<CachedResource> {
 public:
     enum class Type : uint8_t {
         MainResource,
+        MainResourcePrefetch,
         ImageResource,
         JSON,
         CSSStyleSheet,
@@ -203,6 +204,7 @@ public:
     {
         return m_ignoreForRequestCount
             || type() == Type::MainResource
+            || type() == Type::MainResourcePrefetch
             || type() == Type::LinkPrefetch
             || type() == Type::Beacon
             || type() == Type::Ping
@@ -448,6 +450,7 @@ private:
 inline bool CachedResource::isMainOrMediaOrIconOrRawResource() const
 {
     return type() == Type::MainResource
+        || type() == Type::MainResourcePrefetch
         || type() == Type::MediaResource
 #if ENABLE(MODEL_ELEMENT)
         || type() == Type::EnvironmentMapResource

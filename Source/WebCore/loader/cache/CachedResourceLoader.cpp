@@ -173,6 +173,7 @@ static Ref<CachedResource> createResource(CachedResource::Type type, CachedResou
     case CachedResource::Type::RawResource:
     case CachedResource::Type::Icon:
     case CachedResource::Type::MainResource:
+    case CachedResource::Type::MainResourcePrefetch:
         return adoptRef(*new CachedRawResource(WTF::move(request), type, sessionID, cookieJar));
 #if ENABLE(XSLT)
     case CachedResource::Type::XSLStyleSheet:
@@ -215,6 +216,7 @@ static Ref<CachedResource> createResource(CachedResourceRequest&& request, Cache
     case CachedResource::Type::RawResource:
     case CachedResource::Type::Icon:
     case CachedResource::Type::MainResource:
+    case CachedResource::Type::MainResourcePrefetch:
 #if ENABLE(MODEL_ELEMENT)
     case CachedResource::Type::EnvironmentMapResource:
     case CachedResource::Type::ModelResource:
@@ -442,6 +444,11 @@ ResourceErrorOr<Ref<CachedRawResource>> CachedResourceLoader::requestMainResourc
     return castCachedResourceTo<CachedRawResource>(requestResource(CachedResource::Type::MainResource, WTF::move(request)));
 }
 
+ResourceErrorOr<Ref<CachedRawResource>> CachedResourceLoader::requestMainResourcePrefetch(CachedResourceRequest&& request)
+{
+    return castCachedResourceTo<CachedRawResource>(requestResource(CachedResource::Type::MainResourcePrefetch, WTF::move(request)));
+}
+
 #if ENABLE(APPLICATION_MANIFEST)
 ResourceErrorOr<Ref<CachedApplicationManifest>> CachedResourceLoader::requestApplicationManifest(CachedResourceRequest&& request)
 {
@@ -513,6 +520,7 @@ bool CachedResourceLoader::checkInsecureContent(CachedResource::Type type, const
         break;
     }
     case CachedResource::Type::MainResource:
+    case CachedResource::Type::MainResourcePrefetch:
     case CachedResource::Type::LinkPrefetch:
         // Prefetch cannot affect the current document.
 #if ENABLE(APPLICATION_MANIFEST)
@@ -596,6 +604,7 @@ bool CachedResourceLoader::allowedByContentSecurityPolicy(CachedResource::Type t
     case CachedResource::Type::Ping:
     case CachedResource::Type::RawResource:
     case CachedResource::Type::MainResource:
+    case CachedResource::Type::MainResourcePrefetch:
 #if ENABLE(MODEL_ELEMENT)
     case CachedResource::Type::EnvironmentMapResource:
     case CachedResource::Type::ModelResource:
@@ -994,15 +1003,13 @@ bool CachedResourceLoader::shouldUpdateCachedResourceWithCurrentRequest(const Ca
     case CachedResource::Type::SVGDocumentResource:
         return false;
     case CachedResource::Type::MainResource:
+    case CachedResource::Type::MainResourcePrefetch:
         return false;
     case CachedResource::Type::LinkPrefetch:
         return false;
     default:
         break;
     }
-
-    if (resource.options().cachingPolicy == CachingPolicy::AllowCachingMainResourcePrefetch)
-        return false;
 
     if (resource.options().mode != request.options().mode || !serializedOriginsMatch(protect(request.origin()), protect(resource.origin())))
         return true;
@@ -1031,7 +1038,7 @@ NODELETE static inline bool isResourceSuitableForDirectReuse(const CachedResourc
         return false;
 
     // FIXME: Implement reuse of cached raw resources.
-    if ((resource.type() == CachedResource::Type::RawResource || resource.type() == CachedResource::Type::MediaResource) && resource.options().cachingPolicy != CachingPolicy::AllowCachingMainResourcePrefetch)
+    if (resource.type() == CachedResource::Type::RawResource || resource.type() == CachedResource::Type::MediaResource)
         return false;
 
     if (resource.type() == CachedResource::Type::Beacon || resource.type() == CachedResource::Type::Ping)
@@ -1055,9 +1062,6 @@ Ref<CachedResource> CachedResourceLoader::updateCachedResourceWithCurrentRequest
         return loadResource(resource.type(), sessionID, WTF::move(request), cookieJar, settings, MayAddToMemoryCache::Yes);
     }
 
-    // TODO: we're using the caching policy as a flag to signal that this is a prefetch match. We'd be better off with an explicit prefetch match flag.
-    if (resource.options().cachingPolicy == CachingPolicy::AllowCachingMainResourcePrefetch)
-        request.setCachingPolicy(CachingPolicy::AllowCachingMainResourcePrefetch);
     Ref resourceHandle = createResource(resource.type(), WTF::move(request), sessionID, &cookieJar, settings, protect(document()).get());
     resourceHandle->loadFrom(resource);
     return resourceHandle;
@@ -1186,7 +1190,7 @@ void CachedResourceLoader::prepareHTTPNetworkOrCacheFetch(FrameLoader& frameLoad
         request.resourceRequest().setHTTPOrigin(origin->toString());
 
     // FIXME: We should reconcile handling of MainResource with other resources.
-    if (type != CachedResource::Type::MainResource && request.options().cachingPolicy != CachingPolicy::AllowCachingMainResourcePrefetch)
+    if (type != CachedResource::Type::MainResource && type != CachedResource::Type::MainResourcePrefetch)
         request.updateReferrerAndOriginHeaders(frameLoader);
 
     // 8.13. Append the Fetch metadata headers for httpRequest.
@@ -1239,6 +1243,7 @@ NODELETE static FetchOptions::Destination destinationForType(CachedResource::Typ
 {
     switch (type) {
     case CachedResource::Type::MainResource:
+    case CachedResource::Type::MainResourcePrefetch:
         return frame.isMainFrame() ? FetchOptions::Destination::Document : FetchOptions::Destination::Iframe;
     case CachedResource::Type::SVGDocumentResource:
         return FetchOptions::Destination::Document;
@@ -1747,7 +1752,7 @@ CachedResourceLoader::RevalidationPolicy CachedResourceLoader::determineRevalida
 
     // A navigation served from a prefetch stays in this process, so a document with a Document-Isolation-Policy can only use a
     // prefetch once its response shows the same policy (see DocumentPrefetcher::canServeNavigations()).
-    if (type == CachedResource::Type::MainResource && existingResource->options().cachingPolicy == CachingPolicy::AllowCachingMainResourcePrefetch && existingResource->response().isNull()) {
+    if (type == CachedResource::Type::MainResource && existingResource->type() == CachedResource::Type::MainResourcePrefetch && existingResource->response().isNull()) {
         if (RefPtr document = frame() ? frame()->document() : nullptr; document && document->documentIsolationPolicy().value != DocumentIsolationPolicyValue::None)
             return Reload;
     }
@@ -1767,7 +1772,7 @@ CachedResourceLoader::RevalidationPolicy CachedResourceLoader::determineRevalida
         return Use;
 
     // If the same URL has been loaded as a different type, we need to reload.
-    if (existingResource->type() != type && existingResource->options().cachingPolicy != CachingPolicy::AllowCachingMainResourcePrefetch) {
+    if (existingResource->type() != type && !(type == CachedResource::Type::MainResource && existingResource->type() == CachedResource::Type::MainResourcePrefetch)) {
         LOG(ResourceLoading, "CachedResourceLoader::determineRevalidationPolicy reloading due to type mismatch.");
         return Reload;
     }
@@ -1829,7 +1834,7 @@ CachedResourceLoader::RevalidationPolicy CachedResourceLoader::determineRevalida
     auto cachePolicy = this->cachePolicy(type, request.url());
 
     // Validate the redirect chain.
-    bool cachePolicyIsHistoryBuffer = cachePolicy == CachePolicy::HistoryBuffer || existingResource->options().cachingPolicy == CachingPolicy::AllowCachingMainResourcePrefetch;
+    bool cachePolicyIsHistoryBuffer = cachePolicy == CachePolicy::HistoryBuffer || existingResource->type() == CachedResource::Type::MainResourcePrefetch;
     if (!existingResource->redirectChainAllowsReuse(cachePolicyIsHistoryBuffer ? ReuseExpiredRedirection : DoNotReuseExpiredRedirection)) {
         LOG(ResourceLoading, "CachedResourceLoader::determineRevalidationPolicy reloading due to not cached or expired redirections.");
         return Reload;
@@ -1844,7 +1849,7 @@ CachedResourceLoader::RevalidationPolicy CachedResourceLoader::determineRevalida
     }
 
     // Don't reuse resources with Cache-control: no-store.
-    if (existingResource->response().cacheControlContainsNoStore() && existingResource->options().cachingPolicy != CachingPolicy::AllowCachingMainResourcePrefetch) {
+    if (existingResource->response().cacheControlContainsNoStore() && existingResource->type() != CachedResource::Type::MainResourcePrefetch) {
         LOG(ResourceLoading, "CachedResourceLoader::determineRevalidationPolicy reloading due to Cache-control: no-store.");
         return Reload;
     }
@@ -1890,7 +1895,7 @@ CachedResourceLoader::RevalidationPolicy CachedResourceLoader::determineRevalida
     auto revalidationDecision = existingResource->makeRevalidationDecision(cachePolicy);
 
     // Check if the cache headers requires us to revalidate (cache expiration for example).
-    if (revalidationDecision != CachedResource::RevalidationDecision::No && existingResource->options().cachingPolicy != CachingPolicy::AllowCachingMainResourcePrefetch) {
+    if (revalidationDecision != CachedResource::RevalidationDecision::No && existingResource->type() != CachedResource::Type::MainResourcePrefetch) {
         // See if the resource has usable ETag or Last-modified headers.
         if (existingResource->canUseCacheValidator()) {
             // Revalidating will mean exposing headers to the service worker, let's reload given the service worker already handled it.

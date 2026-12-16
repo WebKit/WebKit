@@ -47,6 +47,7 @@ OptionSet<ResourceType> toResourceType(CachedResource::Type type, ResourceReques
     switch (type) {
     case CachedResource::Type::LinkPrefetch:
     case CachedResource::Type::MainResource:
+    case CachedResource::Type::MainResourcePrefetch:
         if (isMainFrame)
             return { ResourceType::TopDocument };
         return { ResourceType::ChildDocument };

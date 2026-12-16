@@ -286,6 +286,7 @@ static RefPtr<LinkPreloadResourceClient> createLinkPreloadResourceClient(CachedR
     case CachedResource::Type::RawResource:
         return LinkPreloadRawResourceClient::create(loader, downcast<CachedRawResource>(resource));
     case CachedResource::Type::MainResource:
+    case CachedResource::Type::MainResourcePrefetch:
     case CachedResource::Type::Icon:
     case CachedResource::Type::SVGFontResource:
     case CachedResource::Type::SVGDocumentResource:

@@ -696,6 +696,7 @@ static void logResourceLoaded(LocalFrame* frame, CachedResource::Type type)
         break;
 #endif
     case CachedResource::Type::LinkPrefetch:
+    case CachedResource::Type::MainResourcePrefetch:
 #if ENABLE(VIDEO)
     case CachedResource::Type::TextTrackResource:
 #endif

@@ -101,6 +101,7 @@ public:
     ResourceErrorOr<Ref<CachedRawResource>> requestBeaconResource(CachedResourceRequest&&);
     ResourceErrorOr<Ref<CachedRawResource>> requestPingResource(CachedResourceRequest&&);
     ResourceErrorOr<Ref<CachedRawResource>> requestMainResource(CachedResourceRequest&&);
+    ResourceErrorOr<Ref<CachedRawResource>> requestMainResourcePrefetch(CachedResourceRequest&&);
     ResourceErrorOr<Ref<CachedSVGDocument>> requestSVGDocument(CachedResourceRequest&&);
 #if ENABLE(XSLT)
     ResourceErrorOr<Ref<CachedXSLStyleSheet>> requestXSLStyleSheet(CachedResourceRequest&&);
