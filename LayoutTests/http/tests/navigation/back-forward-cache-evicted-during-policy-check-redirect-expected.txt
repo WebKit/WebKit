@@ -1,0 +1,5 @@
+Policy delegate: attempt to load http://127.0.0.1:8000/navigation/resources/back-forward-cache-evicted-during-policy-check-redirect.py with navigation type 'other'
+Policy delegate: attempt to load http://127.0.0.1:8000/navigation/resources/back-forward-cache-evicted-during-policy-check-redirect-evict.html with navigation type 'other'
+Policy delegate: attempt to load http://127.0.0.1:8000/navigation/resources/back-forward-cache-evicted-during-policy-check-redirect.py with navigation type 'back/forward'
+Policy delegate: attempt to load http://127.0.0.1:8000/navigation/resources/back-forward-cache-evicted-during-policy-check-redirect-target.html with navigation type 'back/forward'
+Redirect target

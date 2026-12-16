@@ -1,0 +1,16 @@
+<!DOCTYPE html>
+<p>Page B</p>
+<script>
+onbeforeunload = () => {
+    if (window.internals)
+        internals.clearBackForwardCache();
+};
+
+onload = () => {
+    setTimeout(() => {
+        if (window.internals && !internals.backForwardCacheSize())
+            console.log("FAIL: Page A did not enter the back/forward cache.");
+        history.back();
+    }, 0);
+};
+</script>

@@ -1,0 +1,23 @@
+<!-- webkit-test-runner [ UsesBackForwardCache=true ] -->
+<!DOCTYPE html>
+<html>
+<body>
+<p>Tests that when a page is evicted from the back/forward cache while the navigation policy check for a back navigation to it is pending, a server redirect of the resulting network load still gets a navigation policy decision.</p>
+<p>The output should contain a "Policy delegate" line for back-forward-cache-evicted-during-policy-check-redirect-target.html.</p>
+<script>
+if (window.testRunner) {
+    testRunner.dumpAsText();
+    testRunner.waitUntilDone();
+    testRunner.setCustomPolicyDelegate(true, true);
+    testRunner.skipPolicyDelegateNotifyDone();
+}
+
+onload = () => {
+    setTimeout(() => {
+        document.cookie = "bfcache_evicted_redirect=0; path=/; max-age=0";
+        location.href = "resources/back-forward-cache-evicted-during-policy-check-redirect.py";
+    }, 0);
+};
+</script>
+</body>
+</html>
