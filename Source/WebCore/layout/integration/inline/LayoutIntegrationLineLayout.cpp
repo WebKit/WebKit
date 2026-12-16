@@ -1629,13 +1629,23 @@ LayoutUnit LineLayout::applyAlignContent(LayoutUnit contentBoxLogicalHeight, Lay
     if (!m_inlineContent)
         return { };
 
-    auto blockShift = Layout::InlineContentAligner::alignContentOffset(protect(rootLayoutBox()), contentBoxLogicalHeight, contentLogicalHeight).value_or(0_lu);
-    if (!blockShift)
+    auto alignContentOffset = Layout::InlineContentAligner::alignContentOffset(protect(rootLayoutBox()), contentBoxLogicalHeight, contentLogicalHeight);
+    if (!alignContentOffset)
         return { };
+
+    auto& displayContent = m_inlineContent->displayContent();
+    auto blockShift = [&] {
+        if (displayContent.lines.isEmpty())
+            return *alignContentOffset;
+        auto firstLineLogicalTopWithoutAlignment = m_inlineContentConstraints->logicalTop() + m_inlineContent->clearGapBeforeFirstLine() + m_inlineContent->firstLinePaginationOffset();
+        return LayoutUnit::fromFloatRound(firstLineLogicalTopWithoutAlignment + *alignContentOffset - displayContent.lines.first().lineBoxLogicalRect().y());
+    }();
+    if (!blockShift)
+        return *alignContentOffset;
 
     CheckedRef blockFlow = flow();
     auto& placedFloats = blockFlow->placedFloats();
-    Layout::InlineContentAligner::moveContentInBlockDirection(protect(rootLayoutBox()), blockShift, m_inlineContent->displayContent(), placedFloats, protect(layoutState()));
+    Layout::InlineContentAligner::moveContentInBlockDirection(protect(rootLayoutBox()), blockShift, displayContent, placedFloats, protect(layoutState()));
 
     // An outside marker is on one of these lines without being part of the content that moves with them, so the
     // position it was given has to move too (see RenderListItem::placeOutsideMarker). Nested list items can have
@@ -1652,7 +1662,7 @@ LayoutUnit LineLayout::applyAlignContent(LayoutUnit contentBoxLogicalHeight, Lay
     bool isHorizontalWritingMode = blockFlow->writingMode().isHorizontal();
     auto deltaX = isHorizontalWritingMode ? 0_lu : blockShift;
     auto deltaY = isHorizontalWritingMode ? blockShift : 0_lu;
-    for (auto& box : m_inlineContent->displayContent().boxes) {
+    for (auto& box : displayContent.boxes) {
         if (box.isAtomicInlineBox() || box.isBlockLevelBox()) {
             auto& renderer = downcast<RenderBox>(*box.layoutBox().rendererForIntegration());
             renderer.move(deltaX, deltaY);
@@ -1678,7 +1688,7 @@ LayoutUnit LineLayout::applyAlignContent(LayoutUnit contentBoxLogicalHeight, Lay
         if (floatBox->containingBlock() == blockFlow.ptr())
             floatBox->move(floatShiftX, floatShiftY);
     }
-    return blockShift;
+    return *alignContentOffset;
 }
 
 bool LineLayout::insertedIntoTree(RenderObject& child)
