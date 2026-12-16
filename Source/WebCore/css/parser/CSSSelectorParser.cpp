@@ -755,16 +755,13 @@ std::unique_ptr<MutableCSSSelector> CSSSelectorParser::consumeClass(CSSParserTok
 
     // The class prefix selector (.foo-*) is a dash-terminated identifier immediately followed by
     // an asterisk, with no intervening whitespace. https://drafts.csswg.org/selectors/#class-prefix
-    bool matchLowerCase = false;
     if (m_context.cssClassPrefixSelectorEnabled && identifier.endsWith('-')
         && range.peek().type() == DelimiterToken && range.peek().delimiter() == '*') {
         range.consume();
         selector->setMatch(CSSSelector::Match::ClassPrefix);
-    } else {
+    } else
         selector->setMatch(CSSSelector::Match::Class);
-        matchLowerCase = m_context.mode == HTMLQuirksMode;
-    }
-    selector->setValue(identifier.toAtomString(), matchLowerCase);
+    selector->setValue(identifier.toAtomString(), m_context.mode == HTMLQuirksMode);
 
     return selector;
 }
