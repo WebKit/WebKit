@@ -4537,6 +4537,13 @@
             }
         }
     },
+    "imported/w3c/webdriver/tests/bidi/script/evaluate/result_node_page_overrides_tentative.py": {
+        "subtests": {
+            "test_closed_shadow_root_not_exposed_to_overrides_from_page_load": {
+                "expected": {"all": {"status": ["FAIL"], "bug": "webkit.org/b/336428"}}
+            }
+        }
+    },
     "imported/w3c/webdriver/tests/bidi/script/evaluate/sandbox.py": {
         "expected": { "all": { "status": ["FAIL"], "bug": "webkit.org/b/288060"}},
         "subtests": {
