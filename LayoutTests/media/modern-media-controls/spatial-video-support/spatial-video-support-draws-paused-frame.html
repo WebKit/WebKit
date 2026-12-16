@@ -1,0 +1,53 @@
+<!-- webkit-test-runner [ SpatialVideoRenderingEnabled=true ] -->
+<!DOCTYPE html>
+<script src="../../../resources/js-test.js"></script>
+<body>
+<video src="../../content/test.mp4" style="width: 320px; height: 240px;" projection="equirectangular" controls preload="auto"></video>
+<script type="text/javascript">
+
+description("Testing that a projected video draws its current frame as soon as the renderer starts, rather than staying black until one is presented. Uploads otherwise happen only in requestVideoFrameCallback, which never fires while the video is paused, so a renderer that starts on a paused video has nothing in its texture. This is what blanks a paused video on entering fullscreen, where changing layout traits tears the renderer down and builds a new one.");
+
+window.jsTestIsAsync = true;
+
+const media = document.querySelector("video");
+const shadowRoot = window.internals ? internals.shadowRoot(media) : null;
+
+function nextFrame()
+{
+    return new Promise(resolve => requestAnimationFrame(resolve));
+}
+
+function anyPixelIsLit(canvas)
+{
+    const gl = canvas.getContext("webgl2") || canvas.getContext("webgl");
+    const pixels = new Uint8Array(canvas.width * canvas.height * 4);
+    gl.readPixels(0, 0, canvas.width, canvas.height, gl.RGBA, gl.UNSIGNED_BYTE, pixels);
+    for (let i = 0; i < pixels.length; i += 4) {
+        if (pixels[i] || pixels[i + 1] || pixels[i + 2])
+            return true;
+    }
+    return false;
+}
+
+async function runTest()
+{
+    await new Promise(resolve => media.addEventListener("loadeddata", resolve, { once: true }));
+    shouldBeTrue("media.paused");
+
+    await new Promise(resolve => shouldBecomeEqual("!!shadowRoot.querySelector('canvas')", "true", resolve));
+    window.projectionCanvas = shadowRoot.querySelector("canvas");
+
+    await nextFrame();
+    await nextFrame();
+
+    debug("");
+    debug("The projection has drawn the paused frame, without the video ever playing:");
+    shouldBeTrue("anyPixelIsLit(projectionCanvas)");
+
+    finishJSTest();
+}
+
+runTest();
+
+</script>
+</body>
