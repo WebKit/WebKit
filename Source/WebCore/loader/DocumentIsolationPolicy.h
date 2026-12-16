@@ -25,6 +25,7 @@
 
 #pragma once
 
+#include <WebCore/CrossOriginEmbedderPolicyValue.h>
 #include <WebCore/IsSecureContext.h>
 #include <WebCore/PlatformExportMacros.h>
 #include <wtf/text/WTFString.h>
@@ -45,6 +46,22 @@ enum class DocumentIsolationPolicyValue : uint8_t {
     IsolateAndRequireCORP,
     IsolateAndCredentialless
 };
+
+// Document-Isolation-Policy values require the same of no-cors requests as the corresponding Cross-Origin-Embedder-Policy values.
+constexpr bool isRequireCORP(CrossOriginEmbedderPolicyValue embedderPolicy, DocumentIsolationPolicyValue documentIsolationPolicy)
+{
+    return embedderPolicy == CrossOriginEmbedderPolicyValue::RequireCORP || documentIsolationPolicy == DocumentIsolationPolicyValue::IsolateAndRequireCORP;
+}
+
+constexpr bool isCredentialless(CrossOriginEmbedderPolicyValue embedderPolicy, DocumentIsolationPolicyValue documentIsolationPolicy)
+{
+    return embedderPolicy == CrossOriginEmbedderPolicyValue::Credentialless || documentIsolationPolicy == DocumentIsolationPolicyValue::IsolateAndCredentialless;
+}
+
+constexpr bool isCompatibleWithCrossOriginIsolation(CrossOriginEmbedderPolicyValue embedderPolicy, DocumentIsolationPolicyValue documentIsolationPolicy)
+{
+    return isRequireCORP(embedderPolicy, documentIsolationPolicy) || isCredentialless(embedderPolicy, documentIsolationPolicy);
+}
 
 // https://wicg.github.io/document-isolation-policy/#dip-struct
 struct DocumentIsolationPolicy {

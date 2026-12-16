@@ -1,0 +1,77 @@
+<!doctype html>
+<meta charset=utf-8>
+<title>The list of available images should respect the policies of the document that uses it</title>
+<link rel="help" href="https://github.com/whatwg/html/issues/154">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<script src="/common/get-host-info.sub.js"></script>
+<script src="/common/utils.js"></script>
+<body>
+<script>
+// Each image is cacheable and has finished loading in one document before another document
+// requests it. Its final response passes for both documents.
+const { HTTPS_ORIGIN, HTTPS_REMOTE_ORIGIN } = get_host_info();
+const imagePath = "/html/cross-origin-embedder-policy/resources/corp-image.py";
+
+function cacheableRedirect(origin, target, pipes = "") {
+  return `${origin}/common/redirect.py?location=${encodeURIComponent(target)}&pipe=header(Cache-Control,max-age=3600)${pipes}`;
+}
+
+function loadImage(win, url) {
+  return new Promise(resolve => {
+    const img = new win.Image();
+    img.onload = () => resolve("loaded");
+    img.onerror = () => resolve("error");
+    img.src = url;
+  });
+}
+
+function nextMessageFrom(win) {
+  return new Promise(resolve => {
+    addEventListener("message", function listener(event) {
+      if (event.source !== win)
+        return;
+      removeEventListener("message", listener);
+      resolve(event.data);
+    });
+  });
+}
+
+async function addRequireCORPFrame(t) {
+  const iframe = document.createElement("iframe");
+  t.add_cleanup(() => iframe.remove());
+  const loaded = new Promise(resolve => iframe.onload = resolve);
+  iframe.src = "/html/cross-origin-embedder-policy/resources/coep-frame.html";
+  document.body.append(iframe);
+  await loaded;
+  return iframe.contentWindow;
+}
+
+promise_test(async t => {
+  const frameWindow = await addRequireCORPFrame(t);
+  const url = `${HTTPS_REMOTE_ORIGIN}${imagePath}?token=${token()}`;
+  assert_equals(await loadImage(window, url), "loaded", "document without COEP");
+  assert_equals(await loadImage(frameWindow, url), "error", "require-corp document");
+}, "A require-corp document should block a cross-origin image without CORP that a document without COEP loaded");
+
+promise_test(async t => {
+  const frameWindow = await addRequireCORPFrame(t);
+  const url = cacheableRedirect(HTTPS_REMOTE_ORIGIN, `${HTTPS_ORIGIN}${imagePath}?token=${token()}`);
+  assert_equals(await loadImage(window, url), "loaded", "document without COEP");
+  assert_equals(await loadImage(frameWindow, url), "error", "require-corp document");
+}, "A require-corp document should block an image that a document without COEP loaded through a cross-origin redirect without CORP");
+
+promise_test(async t => {
+  const iframe = document.createElement("iframe");
+  t.add_cleanup(() => iframe.remove());
+  iframe.src = `${HTTPS_REMOTE_ORIGIN}/html/semantics/embedded-content/the-img-element/resources/load-image-on-message.html`;
+  document.body.append(iframe);
+  assert_equals(await nextMessageFrom(iframe.contentWindow), "ready");
+
+  const url = cacheableRedirect(HTTPS_ORIGIN, `${HTTPS_REMOTE_ORIGIN}${imagePath}?token=${token()}&corp-cross-origin=1`, "|header(Cross-Origin-Resource-Policy,same-origin)");
+  assert_equals(await loadImage(window, url), "loaded", "same-origin document");
+  const result = nextMessageFrom(iframe.contentWindow);
+  iframe.contentWindow.postMessage(url, "*");
+  assert_equals(await result, "error", "cross-origin document");
+}, "A cross-origin document should block an image that another document loaded through a redirect with Cross-Origin-Resource-Policy: same-origin");
+</script>

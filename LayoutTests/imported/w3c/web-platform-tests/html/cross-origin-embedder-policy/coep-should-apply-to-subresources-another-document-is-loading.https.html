@@ -1,0 +1,65 @@
+<!doctype html>
+<meta charset=utf-8>
+<title>Cross-Origin-Embedder-Policy should apply to subresources that another document is loading</title>
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<script src="/common/get-host-info.sub.js"></script>
+<script src="/common/utils.js"></script>
+<body>
+<script>
+// This document has no COEP and its same-origin iframe has COEP: require-corp. Both start loading
+// the same cross-origin subresource, which has no CORP header and is delayed, so the second load
+// starts while the first is still going.
+
+function remoteURL(path) {
+  return `${get_host_info().HTTPS_REMOTE_ORIGIN}${path}?token=${token()}&pipe=trickle(d1)`;
+}
+
+function loadImage(win, url) {
+  return new Promise(resolve => {
+    const img = new win.Image();
+    img.onload = () => resolve("loaded");
+    img.onerror = () => resolve("error");
+    img.src = url;
+  });
+}
+
+function loadScript(win, url) {
+  return new Promise(resolve => {
+    const script = win.document.createElement("script");
+    script.onload = () => resolve("loaded");
+    script.onerror = () => resolve("error");
+    script.src = url;
+    win.document.head.append(script);
+  });
+}
+
+let frameWindow;
+promise_setup(async () => {
+  const iframe = document.createElement("iframe");
+  const loaded = new Promise(resolve => iframe.onload = resolve);
+  iframe.src = "resources/coep-frame.html";
+  document.body.append(iframe);
+  await loaded;
+  frameWindow = iframe.contentWindow;
+});
+
+const subresources = [
+  ["an image", loadImage, "/html/cross-origin-embedder-policy/resources/corp-image.py"],
+  ["a script", loadScript, "/common/utils.js"],
+];
+
+for (const [description, load, path] of subresources) {
+  promise_test(async () => {
+    const url = remoteURL(path);
+    const results = await Promise.all([load(window, url), load(frameWindow, url)]);
+    assert_array_equals(results, ["loaded", "error"]);
+  }, `A require-corp document should block ${description} that a document without COEP is loading`);
+
+  promise_test(async () => {
+    const url = remoteURL(path);
+    const results = await Promise.all([load(frameWindow, url), load(window, url)]);
+    assert_array_equals(results, ["error", "loaded"]);
+  }, `A document without COEP should load ${description} that a require-corp document is loading`);
+}
+</script>

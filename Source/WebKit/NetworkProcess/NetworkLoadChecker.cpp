@@ -658,7 +658,7 @@ bool NetworkLoadChecker::crossOriginEmbedderPolicyAllowsCredentials() const
 {
     if (m_options.mode != FetchOptions::Mode::NoCors)
         return true;
-    if (m_crossOriginEmbedderPolicy.value != CrossOriginEmbedderPolicyValue::Credentialless && m_documentIsolationPolicy.value != DocumentIsolationPolicyValue::IsolateAndCredentialless)
+    if (!isCredentialless(m_crossOriginEmbedderPolicy.value, m_documentIsolationPolicy.value))
         return true;
     return m_isSameOriginRequest;
 }
