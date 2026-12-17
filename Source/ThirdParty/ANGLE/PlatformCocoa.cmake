@@ -26,6 +26,59 @@ if (WEBKIT_SDK_IS_XROS)
     )
 endif ()
 
+# Compile the internal Metal shaders into a metallib at build time, like the
+# ANGLEMetalLib target of the Xcode build. Otherwise DisplayMtl compiles their
+# source when the EGL display initializes, which takes seconds with a cold
+# Metal shader cache. Since Xcode 26 the Metal toolchain is a separate
+# component, so fall back to the runtime compilation when it is not installed.
+execute_process(
+    COMMAND xcrun -sdk ${CMAKE_OSX_SYSROOT} metal --version
+    RESULT_VARIABLE _angle_metal_toolchain_result
+    OUTPUT_QUIET
+    ERROR_QUIET
+)
+if (_angle_metal_toolchain_result EQUAL 0)
+    set(_angle_metal_shaders_dir "${CMAKE_CURRENT_BINARY_DIR}/metal")
+    set(_angle_metal_shaders_source "${CMAKE_CURRENT_SOURCE_DIR}/src/libANGLE/renderer/metal/shaders/mtl_internal_shaders_autogen.metal")
+    set(_angle_metal_shaders_air "${_angle_metal_shaders_dir}/mtl_internal_shaders_autogen.air")
+    set(_angle_metal_shaders_metallib "${_angle_metal_shaders_dir}/mtl_internal_shaders_autogen.metallib")
+    set(_angle_metal_shaders_header "${_angle_metal_shaders_dir}/mtl_internal_shaders_metallib.h")
+
+    add_custom_command(
+        OUTPUT ${_angle_metal_shaders_air}
+        MAIN_DEPENDENCY ${_angle_metal_shaders_source}
+        COMMAND xcrun -sdk ${CMAKE_OSX_SYSROOT} metal -c ${WEBKIT_SDK_MIN_VERSION_FLAG} -ffast-math
+            ${_angle_metal_shaders_source} -o ${_angle_metal_shaders_air}
+        COMMENT "Compiling ANGLE internal Metal shaders"
+        VERBATIM
+    )
+    add_custom_command(
+        OUTPUT ${_angle_metal_shaders_metallib}
+        DEPENDS ${_angle_metal_shaders_air}
+        COMMAND xcrun -sdk ${CMAKE_OSX_SYSROOT} metallib ${_angle_metal_shaders_air} -o ${_angle_metal_shaders_metallib}
+        VERBATIM
+    )
+    add_custom_command(
+        OUTPUT ${_angle_metal_shaders_header}
+        DEPENDS ${_angle_metal_shaders_metallib} ${CMAKE_CURRENT_SOURCE_DIR}/src/libANGLE/renderer/metal/shaders/embed_in_header.py
+        COMMAND ${PYTHON_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/src/libANGLE/renderer/metal/shaders/embed_in_header.py
+            --source ${_angle_metal_shaders_metallib}
+            --variable-name gDefaultMetallib
+            --header ${_angle_metal_shaders_header}
+        VERBATIM
+    )
+
+    list(APPEND ANGLE_SOURCES ${_angle_metal_shaders_header})
+
+    set_source_files_properties(src/libANGLE/renderer/metal/DisplayMtl.mm PROPERTIES
+        COMPILE_DEFINITIONS ANGLE_METAL_HAS_PREBUILT_INTERNAL_SHADERS
+        INCLUDE_DIRECTORIES ${_angle_metal_shaders_dir}
+    )
+else ()
+    message(WARNING "The Metal toolchain is not installed, so ANGLE compiles its internal Metal shaders at runtime. "
+        "Install it with: xcodebuild -downloadComponent MetalToolchain")
+endif ()
+
 list(APPEND ANGLEGLESv2_LIBRARIES
     ${COREGRAPHICS_LIBRARY}
     ${FOUNDATION_LIBRARY}
