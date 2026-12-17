@@ -39,7 +39,7 @@ using NoiseInjectionHashSalt = uint64_t;
 class CanvasNoiseInjection {
 public:
     void postProcessDirtyCanvasBuffer(ImageBuffer*, NoiseInjectionHashSalt, CanvasNoiseInjectionPostProcessArea = CanvasNoiseInjectionPostProcessArea::DirtyRect);
-    bool postProcessPixelBufferResults(PixelBuffer&, NoiseInjectionHashSalt) const;
+    WEBCORE_EXPORT bool postProcessPixelBufferResults(PixelBuffer&, NoiseInjectionHashSalt) const;
     NODELETE void updateDirtyRect(const IntRect&);
     NODELETE void clearDirtyRect();
     bool haveDirtyRects() const { return !m_postProcessDirtyRect.isEmpty(); }
