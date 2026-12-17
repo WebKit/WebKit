@@ -80,6 +80,7 @@ List of files:
 /LayoutTests/imported/w3c/web-platform-tests/css/filter-effects/reference/green-blue-stripe-100x100.html
 /LayoutTests/imported/w3c/web-platform-tests/css/filter-effects/reference/kernel-unit-length-ref.html
 /LayoutTests/imported/w3c/web-platform-tests/css/filter-effects/reference/lighting-region-ref.html
+/LayoutTests/imported/w3c/web-platform-tests/css/filter-effects/reference/lime-100x100.html
 /LayoutTests/imported/w3c/web-platform-tests/css/filter-effects/reference/limiting-cone-angle-ref.html
 /LayoutTests/imported/w3c/web-platform-tests/css/filter-effects/reference/reference-filter-update-on-attribute-change-001-ref.html
 /LayoutTests/imported/w3c/web-platform-tests/css/filter-effects/reference/remove-filter-repaint-ref.html
@@ -94,3 +95,4 @@ List of files:
 /LayoutTests/imported/w3c/web-platform-tests/css/filter-effects/reference/svg-relative-urls-001-ref.html
 /LayoutTests/imported/w3c/web-platform-tests/css/filter-effects/reference/svg-relative-urls-002-ref.html
 /LayoutTests/imported/w3c/web-platform-tests/css/filter-effects/reference/tainting-css-dropshadow-currentcolor-ref.html
+/LayoutTests/imported/w3c/web-platform-tests/css/filter-effects/reference/white-100x100-gray-frame.html
