@@ -31,6 +31,7 @@
 #include "CSSPrimitiveNumericTypes+CSSValueVisitation.h"
 #include "CSSPrimitiveNumericTypes+ComputedStyleDependencies.h"
 #include "CSSPrimitiveNumericTypes+Serialization.h"
+#include "CSSPropertyNames.h"
 #include "Document.h"
 #include "StyleBuilderState.h"
 
@@ -73,6 +74,9 @@ void Serialize<LightDarkColor>::operator()(StringBuilder& builder, const Seriali
 
 void ComputedStyleDependenciesCollector<LightDarkColor>::operator()(ComputedStyleDependencies& dependencies, const LightDarkColor& value)
 {
+#if ENABLE(DARK_MODE_CSS)
+    dependencies.properties.appendIfNotContains(CSSPropertyID::ColorScheme);
+#endif
     collectComputedStyleDependencies(dependencies, value.lightColor);
     collectComputedStyleDependencies(dependencies, value.darkColor);
 }

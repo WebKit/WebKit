@@ -352,6 +352,8 @@ void CSSValue::collectComputedStyleDependencies(ComputedStyleDependencies& depen
         asPrimitiveValue->collectComputedStyleDependencies(dependencies);
     if (auto* asCalcSizeValue = dynamicDowncast<CSSCalcSizeValue>(*this))
         asCalcSizeValue->collectComputedStyleDependencies(dependencies);
+    if (auto* asColorValue = dynamicDowncast<CSSColorValue>(*this))
+        CSS::collectComputedStyleDependencies(dependencies, asColorValue->color());
 }
 
 bool CSSValue::equals(const CSSValue& other) const
