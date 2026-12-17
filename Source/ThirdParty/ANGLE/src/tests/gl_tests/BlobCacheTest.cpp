@@ -603,6 +603,8 @@ ANGLE_INSTANTIATE_TEST(BlobCacheTest,
                        ES2_OPENGLES(),
                        ES2_METAL(),
                        ES3_METAL(),
+                       ES2_WEBGPU(),
+                       ES3_WEBGPU(),
                        // Note: For the Vulkan backend, disable reads and writes for the global
                        // pipeline cache, so it does not interfere with the test's expectations of
                        // when the cache should and shouldn't be hit.

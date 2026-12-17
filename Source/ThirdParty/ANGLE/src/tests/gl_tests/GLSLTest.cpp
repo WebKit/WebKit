@@ -33538,7 +33538,6 @@ ANGLE_INSTANTIATE_TEST(
 GTEST_ALLOW_UNINSTANTIATED_PARAMETERIZED_TEST(GLSLTest_ES3);
 ANGLE_INSTANTIATE_TEST_ES3_AND(
     GLSLTest_ES3,
-    ES3_WEBGPU(),
     ES3_OPENGL().enable(Feature::ForceInitShaderVariables),
     ES3_OPENGL().enable(Feature::ScalarizeVecAndMatConstructorArgs),
     ES3_OPENGL().enable(Feature::AvoidComplexExpressionsInStructConstructor),
@@ -33562,10 +33561,10 @@ ANGLE_INSTANTIATE_TEST_ES3_AND(
     ES3_VULKAN().enable(Feature::EmulatedPrerotation180),
     ES3_VULKAN().enable(Feature::EmulatedPrerotation270));
 
-ANGLE_INSTANTIATE_TEST_ES2_AND_ES3_AND(GLSLBuiltInTest, ES3_WEBGPU());
+ANGLE_INSTANTIATE_TEST_ES2_AND_ES3(GLSLBuiltInTest);
 
 GTEST_ALLOW_UNINSTANTIATED_PARAMETERIZED_TEST(GLSLBuiltInTest_ES3);
-ANGLE_INSTANTIATE_TEST_ES3_AND(GLSLBuiltInTest_ES3, ES3_WEBGPU());
+ANGLE_INSTANTIATE_TEST_ES3(GLSLBuiltInTest_ES3);
 
 GTEST_ALLOW_UNINSTANTIATED_PARAMETERIZED_TEST(GLSLBuiltInTest_ES31);
 ANGLE_INSTANTIATE_TEST_ES31_AND(GLSLBuiltInTest_ES31, ES31_WEBGPU());
@@ -33676,6 +33675,7 @@ ANGLE_INSTANTIATE_TEST(GLSLTest_ES3_PackUnpackEmulation,
                        ES3_OPENGL().enable(Feature::EmitMaxGlsl400ForTesting),
                        ES3_OPENGLES(),
                        ES3_METAL(),
+                       ES3_WEBGPU(),
                        ES3_VULKAN(),
                        ES3_OPENGL().enable(Feature::RetainShaderDebugInfo),
                        ES3_OPENGLES().enable(Feature::RetainShaderDebugInfo),

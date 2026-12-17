@@ -819,12 +819,18 @@ ANGLE_INSTANTIATE_TEST(EGLDisplaySelectionTest,
                        WithLowPowerGPU(ES2_METAL()),
                        WithLowPowerGPU(ES3_METAL()),
                        WithHighPowerGPU(ES2_METAL()),
-                       WithHighPowerGPU(ES3_METAL()));
+                       WithHighPowerGPU(ES3_METAL()),
+                       WithLowPowerGPU(ES2_WEBGPU()),
+                       WithLowPowerGPU(ES3_WEBGPU()),
+                       WithHighPowerGPU(ES2_WEBGPU()),
+                       WithHighPowerGPU(ES3_WEBGPU()));
 
 GTEST_ALLOW_UNINSTANTIATED_PARAMETERIZED_TEST(EGLDisplaySelectionTestMultiDisplay);
 ANGLE_INSTANTIATE_TEST(EGLDisplaySelectionTestMultiDisplay,
                        WithNoFixture(ES2_METAL()),
-                       WithNoFixture(ES3_METAL()));
+                       WithNoFixture(ES3_METAL()),
+                       WithNoFixture(ES2_WEBGPU()),
+                       WithNoFixture(ES3_WEBGPU()));
 
 GTEST_ALLOW_UNINSTANTIATED_PARAMETERIZED_TEST(EGLDisplaySelectionTestDeviceId);
 ANGLE_INSTANTIATE_TEST(EGLDisplaySelectionTestDeviceId,
@@ -832,10 +838,16 @@ ANGLE_INSTANTIATE_TEST(EGLDisplaySelectionTestDeviceId,
                        WithNoFixture(ES3_D3D11()),
                        WithNoFixture(ES2_METAL()),
                        WithNoFixture(ES3_METAL()),
+                       WithNoFixture(ES2_WEBGPU()),
+                       WithNoFixture(ES3_WEBGPU()),
                        WithNoFixture(WithLowPowerGPU(ES2_METAL())),
                        WithNoFixture(WithLowPowerGPU(ES3_METAL())),
                        WithNoFixture(WithHighPowerGPU(ES2_METAL())),
-                       WithNoFixture(WithHighPowerGPU(ES3_METAL())));
+                       WithNoFixture(WithHighPowerGPU(ES3_METAL())),
+                       WithNoFixture(WithLowPowerGPU(ES2_WEBGPU())),
+                       WithNoFixture(WithLowPowerGPU(ES3_WEBGPU())),
+                       WithNoFixture(WithHighPowerGPU(ES2_WEBGPU())),
+                       WithNoFixture(WithHighPowerGPU(ES3_WEBGPU())));
 
 GTEST_ALLOW_UNINSTANTIATED_PARAMETERIZED_TEST(EGLDisplaySelectionTestDisplayKey);
 ANGLE_INSTANTIATE_TEST(EGLDisplaySelectionTestDisplayKey,
@@ -848,7 +860,11 @@ ANGLE_INSTANTIATE_TEST(EGLDisplaySelectionTestDisplayKey,
                        WithNoFixture(WithLowPowerGPU(ES2_METAL())),
                        WithNoFixture(WithLowPowerGPU(ES3_METAL())),
                        WithNoFixture(WithHighPowerGPU(ES2_METAL())),
-                       WithNoFixture(WithHighPowerGPU(ES3_METAL())));
+                       WithNoFixture(WithHighPowerGPU(ES3_METAL())),
+                       WithNoFixture(WithLowPowerGPU(ES2_WEBGPU())),
+                       WithNoFixture(WithLowPowerGPU(ES3_WEBGPU())),
+                       WithNoFixture(WithHighPowerGPU(ES2_WEBGPU())),
+                       WithNoFixture(WithHighPowerGPU(ES3_WEBGPU())));
 
 GTEST_ALLOW_UNINSTANTIATED_PARAMETERIZED_TEST(EGLDisplaySelectionTestVulkanDeviceUuid);
 ANGLE_INSTANTIATE_TEST(EGLDisplaySelectionTestVulkanDeviceUuid,

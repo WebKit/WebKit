@@ -9454,15 +9454,13 @@ ANGLE_INSTANTIATE_TEST_ES2_AND_ES3_AND(
     ES3_METAL().enable(Feature::EmulateDontCareLoadWithRandomClear),
     ES3_METAL().enable(Feature::AllocateNonZeroTextures),
     ES2_METAL().enable(Feature::AllocateNonZeroTextures),
-    ES2_VULKAN().enable(Feature::AllocateNonZeroMemory),
-    ES3_WEBGPU());
+    ES2_VULKAN().enable(Feature::AllocateNonZeroMemory));
 
 GTEST_ALLOW_UNINSTANTIATED_PARAMETERIZED_TEST(RobustResourceInitTestES3);
 ANGLE_INSTANTIATE_TEST_ES3_AND(RobustResourceInitTestES3,
                                ES3_METAL().enable(Feature::EmulateDontCareLoadWithRandomClear),
                                ES3_METAL().enable(Feature::AllocateNonZeroTextures),
-                               ES3_VULKAN().enable(Feature::AllocateNonZeroMemory),
-                               ES3_WEBGPU());
+                               ES3_VULKAN().enable(Feature::AllocateNonZeroMemory));
 
 GTEST_ALLOW_UNINSTANTIATED_PARAMETERIZED_TEST(RobustResourceInitWithInvalidationTest);
 ANGLE_INSTANTIATE_TEST_ES3_AND(RobustResourceInitWithInvalidationTest,

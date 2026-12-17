@@ -4471,23 +4471,22 @@ void main()
 GTEST_ALLOW_UNINSTANTIATED_PARAMETERIZED_TEST(BufferDataTestES3);
 ANGLE_INSTANTIATE_TEST_ES3_AND(BufferDataTestES3,
                                ES3_VULKAN().enable(Feature::PreferCPUForBufferSubData),
-                               ES3_METAL().enable(Feature::ForceBufferGPUStorage),
-                               ES3_WEBGPU());
+                               ES3_METAL().enable(Feature::ForceBufferGPUStorage));
 
 GTEST_ALLOW_UNINSTANTIATED_PARAMETERIZED_TEST(BufferStorageTestES3);
 ANGLE_INSTANTIATE_TEST_ES3_AND(BufferStorageTestES3,
                                ES3_VULKAN().enable(Feature::AllocateNonZeroMemory));
 
 GTEST_ALLOW_UNINSTANTIATED_PARAMETERIZED_TEST(IndexedBufferCopyTest);
-ANGLE_INSTANTIATE_TEST_ES3_AND(IndexedBufferCopyTest, ES3_WEBGPU());
+ANGLE_INSTANTIATE_TEST_ES3(IndexedBufferCopyTest);
 
 GTEST_ALLOW_UNINSTANTIATED_PARAMETERIZED_TEST(BufferStorageTestES3Threaded);
 ANGLE_INSTANTIATE_TEST_ES3(BufferStorageTestES3Threaded);
 
-ANGLE_INSTANTIATE_TEST_ES2_AND_ES3_AND(BufferUpdateOrderTest, ES3_WEBGPU());
+ANGLE_INSTANTIATE_TEST_ES2_AND_ES3(BufferUpdateOrderTest);
 
 GTEST_ALLOW_UNINSTANTIATED_PARAMETERIZED_TEST(BufferUpdateOrderTestES3);
-ANGLE_INSTANTIATE_TEST_ES3_AND(BufferUpdateOrderTestES3, ES3_WEBGPU());
+ANGLE_INSTANTIATE_TEST_ES3(BufferUpdateOrderTestES3);
 
 GTEST_ALLOW_UNINSTANTIATED_PARAMETERIZED_TEST(BufferDataTest1gbLimit);
 ANGLE_INSTANTIATE_TEST(BufferDataTest1gbLimit,

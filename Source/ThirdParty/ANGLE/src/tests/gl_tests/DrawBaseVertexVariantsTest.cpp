@@ -622,6 +622,7 @@ ANGLE_INSTANTIATE_TEST_COMBINE_1(
     testing::ValuesIn(kBufferDataUsage),
     ES3_D3D11(),
     ES3_METAL(),
+    ES3_WEBGPU(),
     ES3_OPENGL().enable(Feature::AlwaysEnableEmulatedMultidrawExtensions),
     ES3_OPENGLES().enable(Feature::AlwaysEnableEmulatedMultidrawExtensions),
     ES3_VULKAN());

@@ -7182,9 +7182,9 @@ void main()
     }
 }
 
-ANGLE_INSTANTIATE_TEST_ES2_AND_ES3_AND(IndexedDrawStreamingTest, ES3_WEBGPU());
-ANGLE_INSTANTIATE_TEST_ES2_AND_ES3_AND(VertexAttributeFormatAndAlignmentTest, ES3_WEBGPU());
-ANGLE_INSTANTIATE_TEST_ES2_AND_ES3_AND(WebGLIndexedDrawStreamingTest, ES3_WEBGPU());
+ANGLE_INSTANTIATE_TEST_ES2_AND_ES3(IndexedDrawStreamingTest);
+ANGLE_INSTANTIATE_TEST_ES2_AND_ES3(VertexAttributeFormatAndAlignmentTest);
+ANGLE_INSTANTIATE_TEST_ES2_AND_ES3(WebGLIndexedDrawStreamingTest);
 
 // Tests vertex attributes whose WebGPU vertex formats have large values: the 32-bit integer formats
 // and the packed 10_10_10_2 format.
@@ -7409,7 +7409,7 @@ void main()
 }
 
 GTEST_ALLOW_UNINSTANTIATED_PARAMETERIZED_TEST(IntegerVertexAttributeTest);
-ANGLE_INSTANTIATE_TEST_ES3_AND(IntegerVertexAttributeTest, ES3_WEBGPU());
+ANGLE_INSTANTIATE_TEST_ES3(IntegerVertexAttributeTest);
 
 // VAO emulation fails on Mac but is not used on Mac in the wild. http://anglebug.com/40096758
 #if !defined(__APPLE__)

@@ -34101,7 +34101,7 @@ ANGLE_INSTANTIATE_TEST_ES31_AND(
     ES31_OPENGLES().enable(Feature::RecreateTextureOnTexImage3dDepthIncrease));
 
 GTEST_ALLOW_UNINSTANTIATED_PARAMETERIZED_TEST(Texture2DArrayLayerSelectionTestES3);
-ANGLE_INSTANTIATE_TEST_ES3_AND(Texture2DArrayLayerSelectionTestES3, ES3_WEBGPU());
+ANGLE_INSTANTIATE_TEST_ES3(Texture2DArrayLayerSelectionTestES3);
 
 GTEST_ALLOW_UNINSTANTIATED_PARAMETERIZED_TEST(Texture2DArrayTestES3_OversizedMipLevels);
 ANGLE_INSTANTIATE_TEST_ES3_AND(Texture2DArrayTestES3_OversizedMipLevels,
@@ -34127,24 +34127,22 @@ ANGLE_INSTANTIATE_TEST_ES3_AND(
 GTEST_ALLOW_UNINSTANTIATED_PARAMETERIZED_TEST(TextureSizeTextureArrayTest);
 ANGLE_INSTANTIATE_TEST_ES3_AND(TextureSizeTextureArrayTest,
                                ES3_OPENGL().enable(Feature::VirtualizeBaseLevelAndMipchain),
-                               ES3_OPENGLES().enable(Feature::VirtualizeBaseLevelAndMipchain),
-                               ES3_WEBGPU());
+                               ES3_OPENGLES().enable(Feature::VirtualizeBaseLevelAndMipchain));
 
 GTEST_ALLOW_UNINSTANTIATED_PARAMETERIZED_TEST(TextureSizeTestES3);
-ANGLE_INSTANTIATE_TEST_ES3_AND(TextureSizeTestES3, ES3_WEBGPU());
+ANGLE_INSTANTIATE_TEST_ES3(TextureSizeTestES3);
 
 GTEST_ALLOW_UNINSTANTIATED_PARAMETERIZED_TEST(TextureLevelDefinitionTestES3);
 ANGLE_INSTANTIATE_TEST_COMBINE_1(TextureLevelDefinitionTestES3,
                                  TextureLevelDefinitionTestPrint,
                                  testing::Values(TextureLevelContents::Uploaded,
                                                  TextureLevelContents::Rendered),
-                                 ANGLE_ALL_TEST_PLATFORMS_ES3,
-                                 ES3_WEBGPU());
+                                 ANGLE_ALL_TEST_PLATFORMS_ES3);
 
 ANGLE_INSTANTIATE_TEST_ES2(TextureLevelDefinitionTest);
 
 GTEST_ALLOW_UNINSTANTIATED_PARAMETERIZED_TEST(TexelFetchTestES3);
-ANGLE_INSTANTIATE_TEST_ES3_AND(TexelFetchTestES3, ES3_WEBGPU());
+ANGLE_INSTANTIATE_TEST_ES3(TexelFetchTestES3);
 
 ANGLE_INSTANTIATE_TEST_ES2(SamplerInStructTest);
 ANGLE_INSTANTIATE_TEST_ES2(SamplerInStructAsFunctionParameterTest);
@@ -34189,7 +34187,7 @@ ANGLE_INSTANTIATE_TEST_ES2_AND_ES3_AND(Texture2DRGTest,
                                        ES3_EMULATE_COPY_TEX_IMAGE());
 
 GTEST_ALLOW_UNINSTANTIATED_PARAMETERIZED_TEST(Texture2DFloatTestES3);
-ANGLE_INSTANTIATE_TEST_ES3_AND(Texture2DFloatTestES3, ES3_WEBGPU());
+ANGLE_INSTANTIATE_TEST_ES3(Texture2DFloatTestES3);
 
 ANGLE_INSTANTIATE_TEST_ES2(Texture2DFloatTestES2);
 
@@ -34877,6 +34875,6 @@ TEST_P(BGRATextureTest, Errors)
     EXPECT_GL_NO_ERROR();
 }
 
-ANGLE_INSTANTIATE_TEST_ES2_AND_ES3_AND(BGRATextureTest, ES3_WEBGPU());
+ANGLE_INSTANTIATE_TEST_ES2_AND_ES3(BGRATextureTest);
 
 }  // anonymous namespace

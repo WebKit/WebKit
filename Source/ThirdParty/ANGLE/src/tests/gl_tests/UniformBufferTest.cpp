@@ -5681,14 +5681,14 @@ void main()
 }
 
 GTEST_ALLOW_UNINSTANTIATED_PARAMETERIZED_TEST(UniformBufferTest);
-ANGLE_INSTANTIATE_TEST_ES3_AND(UniformBufferTest, ES3_WEBGPU());
+ANGLE_INSTANTIATE_TEST_ES3(UniformBufferTest);
 
 GTEST_ALLOW_UNINSTANTIATED_PARAMETERIZED_TEST(UniformBufferShadowBufferTest);
 ANGLE_INSTANTIATE_TEST_ES3_AND(UniformBufferShadowBufferTest,
                                ES3_METAL().enable(Feature::UseShadowBuffersWhenAppropriate));
 
 GTEST_ALLOW_UNINSTANTIATED_PARAMETERIZED_TEST(UniformBlockWithOneLargeArrayMemberTest);
-ANGLE_INSTANTIATE_TEST_ES3_AND(UniformBlockWithOneLargeArrayMemberTest, ES3_WEBGPU());
+ANGLE_INSTANTIATE_TEST_ES3(UniformBlockWithOneLargeArrayMemberTest);
 
 GTEST_ALLOW_UNINSTANTIATED_PARAMETERIZED_TEST(UniformBufferTest31);
 ANGLE_INSTANTIATE_TEST_ES31(UniformBufferTest31);

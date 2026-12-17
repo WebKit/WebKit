@@ -170,6 +170,6 @@ void main() {
 }
 
 GTEST_ALLOW_UNINSTANTIATED_PARAMETERIZED_TEST(IntegerOverflowClampTest);
-ANGLE_INSTANTIATE_TEST(IntegerOverflowClampTest, ES3_METAL());
+ANGLE_INSTANTIATE_TEST(IntegerOverflowClampTest, ES3_METAL(), ES3_WEBGPU());
 
 }  // namespace

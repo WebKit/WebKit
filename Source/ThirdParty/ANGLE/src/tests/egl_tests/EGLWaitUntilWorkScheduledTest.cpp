@@ -46,5 +46,7 @@ GTEST_ALLOW_UNINSTANTIATED_PARAMETERIZED_TEST(EGLWaitUntilWorkScheduledTest);
 ANGLE_INSTANTIATE_TEST(EGLWaitUntilWorkScheduledTest,
                        ES2_METAL(),
                        ES3_METAL(),
+                       ES2_WEBGPU(),
+                       ES3_WEBGPU(),
                        ES2_OPENGL(),
                        ES3_OPENGL());

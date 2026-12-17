@@ -11811,7 +11811,7 @@ ANGLE_INSTANTIATE_TEST_ES2_AND(FramebufferExtensionsTest,
                                ES2_VULKAN().disable(Feature::PreferDynamicRendering));
 ANGLE_INSTANTIATE_TEST_ES2_AND_ES3_AND(FramebufferFormatsTest,
                                        ES2_VULKAN().disable(Feature::PreferDynamicRendering));
-ANGLE_INSTANTIATE_TEST_ES2_AND_ES3_AND(FramebufferFormatsWithoutAlphaTest, ES3_WEBGPU());
+ANGLE_INSTANTIATE_TEST_ES2_AND_ES3(FramebufferFormatsWithoutAlphaTest);
 
 GTEST_ALLOW_UNINSTANTIATED_PARAMETERIZED_TEST(FramebufferTest_ES3);
 ANGLE_INSTANTIATE_TEST_ES3_AND(FramebufferTest_ES3,
@@ -12461,4 +12461,4 @@ TEST_P(FramebufferAttachmentChangeTest, SampleCountChangeSyncedByRead)
     EXPECT_PIXEL_RECT_EQ(0, 0, kSize, kSize, GLColor::red);
 }
 
-ANGLE_INSTANTIATE_TEST_ES3_AND(FramebufferAttachmentChangeTest, ES3_WEBGPU());
+ANGLE_INSTANTIATE_TEST_ES3(FramebufferAttachmentChangeTest);

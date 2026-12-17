@@ -1950,7 +1950,6 @@ TEST_P(MultisampleResolveTest, SampleCoverageThenResolve)
 
 ANGLE_INSTANTIATE_TEST_ES2_AND_ES3_AND_ES31_AND(
     MultisampleTest,
-    ES3_WEBGPU(),
     ES3_VULKAN().enable(Feature::EmulatedPrerotation90),
     ES3_VULKAN().enable(Feature::EmulatedPrerotation180),
     ES3_VULKAN().enable(Feature::EmulatedPrerotation270),
@@ -1959,7 +1958,6 @@ ANGLE_INSTANTIATE_TEST_ES2_AND_ES3_AND_ES31_AND(
 
 GTEST_ALLOW_UNINSTANTIATED_PARAMETERIZED_TEST(MultisampleTestES3);
 ANGLE_INSTANTIATE_TEST_ES3_AND_ES31_AND(MultisampleTestES3,
-                                        ES3_WEBGPU(),
                                         ES3_VULKAN().enable(Feature::EmulatedPrerotation90),
                                         ES3_VULKAN().enable(Feature::EmulatedPrerotation180),
                                         ES3_VULKAN().enable(Feature::EmulatedPrerotation270));
@@ -1985,7 +1983,6 @@ ANGLE_INSTANTIATE_TEST_ES3_AND(MultisampleFramebufferFetchTestES3,
 
 ANGLE_INSTANTIATE_TEST_ES3_AND(
     MultisampleResolveTest,
-    ES3_WEBGPU(),
     ES3_VULKAN().enable(Feature::EmulatedPrerotation90),
     ES3_VULKAN().enable(Feature::EmulatedPrerotation180),
     ES3_VULKAN().enable(Feature::EmulatedPrerotation270),

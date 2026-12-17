@@ -814,6 +814,6 @@ void main()
 }
 
 GTEST_ALLOW_UNINSTANTIATED_PARAMETERIZED_TEST(SampleVariablesTest);
-ANGLE_INSTANTIATE_TEST_ES3_AND(SampleVariablesTest, ES3_WEBGPU());
+ANGLE_INSTANTIATE_TEST_ES3(SampleVariablesTest);
 
 }  // anonymous namespace

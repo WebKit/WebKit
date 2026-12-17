@@ -191,9 +191,10 @@ void main()
 
 GTEST_ALLOW_UNINSTANTIATED_PARAMETERIZED_TEST(TimeoutDrawTest);
 
-ANGLE_INSTANTIATE_TEST(
-    TimeoutDrawTest,
-    WithRobustness(ES2_METAL()),
-    WithRobustness(ES3_METAL()),
-    WithRobustness(ES2_METAL().enable(Feature::EnsureLoopForwardProgress)),
-    WithRobustness(ES3_METAL().enable(Feature::EnsureLoopForwardProgress)));
+ANGLE_INSTANTIATE_TEST(TimeoutDrawTest,
+                       WithRobustness(ES2_METAL()),
+                       WithRobustness(ES3_METAL()),
+                       WithRobustness(ES2_WEBGPU()),
+                       WithRobustness(ES3_WEBGPU()),
+                       WithRobustness(ES2_METAL().enable(Feature::EnsureLoopForwardProgress)),
+                       WithRobustness(ES3_METAL().enable(Feature::EnsureLoopForwardProgress)));

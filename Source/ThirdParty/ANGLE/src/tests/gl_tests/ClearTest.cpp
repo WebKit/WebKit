@@ -7798,8 +7798,7 @@ ANGLE_INSTANTIATE_TEST_ES3_AND(
     ES3_OPENGL().enable(Feature::DoubleClear),
     ES3_OPENGLES().enable(Feature::DoubleClear),
     ES3_VULKAN().enable(Feature::ForceFallbackFormat),
-    ES3_VULKAN().enable(Feature::PreferDrawClearOverVkCmdClearAttachments),
-    ES3_WEBGPU());
+    ES3_VULKAN().enable(Feature::PreferDrawClearOverVkCmdClearAttachments));
 
 GTEST_ALLOW_UNINSTANTIATED_PARAMETERIZED_TEST(ClearTestES31);
 ANGLE_INSTANTIATE_TEST_ES31_AND(
@@ -7840,10 +7839,12 @@ ANGLE_INSTANTIATE_TEST(ClearTestRGB,
                        ES2_VULKAN(),
                        ES3_VULKAN(),
                        ES2_METAL(),
-                       ES3_METAL());
+                       ES3_METAL(),
+                       ES2_WEBGPU(),
+                       ES3_WEBGPU());
 
 GTEST_ALLOW_UNINSTANTIATED_PARAMETERIZED_TEST(ClearTestRGB_ES3);
-ANGLE_INSTANTIATE_TEST(ClearTestRGB_ES3, ES3_D3D11(), ES3_VULKAN(), ES3_METAL());
+ANGLE_INSTANTIATE_TEST(ClearTestRGB_ES3, ES3_D3D11(), ES3_VULKAN(), ES3_METAL(), ES3_WEBGPU());
 
 ANGLE_INSTANTIATE_TEST_ES3(ClearTextureEXTTest);
 

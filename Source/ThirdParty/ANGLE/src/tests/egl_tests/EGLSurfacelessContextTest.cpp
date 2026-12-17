@@ -277,6 +277,7 @@ TEST_P(EGLSurfacelessContextTest, Switcheroo)
 ANGLE_INSTANTIATE_TEST(EGLSurfacelessContextTest,
                        WithNoFixture(ES2_D3D11()),
                        WithNoFixture(ES2_METAL()),
+                       WithNoFixture(ES2_WEBGPU()),
                        WithNoFixture(ES2_OPENGL()),
                        WithNoFixture(ES2_OPENGLES()),
                        WithNoFixture(ES2_VULKAN()));

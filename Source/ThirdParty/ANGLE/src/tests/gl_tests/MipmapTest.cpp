@@ -3481,13 +3481,13 @@ ANGLE_INSTANTIATE_TEST_ES2_AND_ES3_AND(
 GTEST_ALLOW_UNINSTANTIATED_PARAMETERIZED_TEST(Mipmap3DBoxFilterTest);
 ANGLE_INSTANTIATE_TEST(Mipmap3DBoxFilterTest,
                        ES2_METAL(),
-                       ES2_METAL().disable(Feature::AllowGenMultipleMipsPerPass));
+                       ES2_METAL().disable(Feature::AllowGenMultipleMipsPerPass),
+                       ES2_WEBGPU());
 
 GTEST_ALLOW_UNINSTANTIATED_PARAMETERIZED_TEST(MipmapTestES3);
 ANGLE_INSTANTIATE_TEST_ES3_AND(MipmapTestES3,
                                ES3_OPENGL().enable(Feature::RecreateMipmapLevelsBeforeGenerate),
-                               ES3_OPENGLES().enable(Feature::RecreateMipmapLevelsBeforeGenerate),
-                               ES3_WEBGPU());
+                               ES3_OPENGLES().enable(Feature::RecreateMipmapLevelsBeforeGenerate));
 
 GTEST_ALLOW_UNINSTANTIATED_PARAMETERIZED_TEST(MipmapTestES31);
 ANGLE_INSTANTIATE_TEST_ES31_AND(

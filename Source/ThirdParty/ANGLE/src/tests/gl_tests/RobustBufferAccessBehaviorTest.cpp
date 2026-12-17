@@ -1247,7 +1247,8 @@ ANGLE_INSTANTIATE_TEST(RobustBufferAccessBehaviorTest,
                        WithNoFixture(ES3_OPENGL()),
                        WithNoFixture(ES3_OPENGLES()),
                        WithNoFixture(ES3_D3D11()),
-                       WithNoFixture(ES3_METAL()));
+                       WithNoFixture(ES3_METAL()),
+                       WithNoFixture(ES3_WEBGPU()));
 
 class RobustBufferAccessIndirectDrawValidationTest : public RobustBufferAccessBehaviorTest
 {
