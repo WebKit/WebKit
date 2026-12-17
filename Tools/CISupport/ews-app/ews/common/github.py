@@ -1,4 +1,4 @@
-# Copyright (C) 2022-2025 Apple Inc. All rights reserved.
+# Copyright (C) 2022-2026 Apple Inc. All rights reserved.
 #
 # Redistribution and use in source and binary forms, with or without
 # modification, are permitted provided that the following conditions
@@ -25,6 +25,7 @@ import json
 import logging
 import re
 import requests
+from django.utils import timezone
 
 from ews.common.buildbot import Buildbot
 from ews.models.build import Build
@@ -254,7 +255,7 @@ class GitHubEWS(GitHub):
         description = "" if description is None else description.split(self.STATUS_BUBBLE_START)[0]
         return u'{}{}\n{}\n{}'.format(description, self.STATUS_BUBBLE_START, ews_comment, self.STATUS_BUBBLE_END)
 
-    def generate_comment_text_for_change(self, change, include_apple_internal_builds=False):
+    def generate_comment_text_for_change(self, change, include_apple_internal_builds=False, archived_rerun=False, before_timestamp=None):
         repository_url = 'https://github.com/{}'.format(change.pr_project)
         hash_url = '{}/commit/{}'.format(repository_url, change.change_id)
 
@@ -269,20 +270,28 @@ class GitHubEWS(GitHub):
 
         cells_by_column = []
         for column in columns:
-            cells = [self.github_status_for_queue(change, queue) for queue in column]
+            cells = [self.github_status_for_queue(change, queue, before_timestamp=before_timestamp) for queue in column]
             cells_by_column.append([cell for cell in cells if cell != '| '])
         for row in itertools.zip_longest(*cells_by_column, fillvalue='| '):
             comment += '\n' + ''.join(row)
+
+        if archived_rerun:
+            comment = u'Previous EWS run on this PR (hash {})<details>{}</details>'.format(hash_url, comment)
+            return (comment, comment)
 
         if change.obsolete:
             comment = u'EWS run on previous version of this PR (hash {})<details>{}</details>'.format(hash_url, comment)
             return (comment, comment)
 
-        regular_comment = u'{}{}'.format(hash_url, comment)
-        folded_comment = u'EWS run on current version of this PR (hash {})<details>{}</details>'.format(hash_url, comment)
+        is_rerun = Build.has_retried_builds(change.change_id)
+        hash_label = u'{} (rerun)'.format(hash_url) if is_rerun else hash_url
+        regular_comment = u'{}{}'.format(hash_label, comment)
+        run_label = 'EWS rerun' if is_rerun else 'EWS run'
+        folded_comment = u'{} on current version of this PR (hash {})<details>{}</details>'.format(run_label, hash_url, comment)
         if change.comment_id == -1:
             pr_url = GitHub.pr_url(change.pr_number, repository_url=repository_url)
-            folded_comment = u'Starting EWS tests for {}. Live statuses available at the PR page, {}'.format(hash_url, pr_url)
+            starting_label = 'Starting EWS rerun' if is_rerun else 'Starting EWS tests'
+            folded_comment = u'{} for {}. Live statuses available at the PR page, {}'.format(starting_label, hash_url, pr_url)
 
         return (regular_comment, folded_comment)
 
@@ -299,14 +308,16 @@ class GitHubEWS(GitHub):
     def targets_feature_branch(cls, change):
         return Build.objects.filter(change=change, result=Buildbot.SKIPPED, state_string__startswith='Skipping as PR ', state_string__endswith="' feature branch").exists()
 
-    def github_status_for_queue(self, change, queue):
+    def github_status_for_queue(self, change, queue, before_timestamp=None):
         if queue in self.APPLE_INTERNAL_QUEUES:
+            if before_timestamp is not None:
+                return self.github_status_for_cibuild(change, queue, before_timestamp=before_timestamp)
             return self.github_status_for_cibuild(change, queue)
-        return self.github_status_for_buildbot_queue(change, queue)
+        return self.github_status_for_buildbot_queue(change, queue, before_timestamp=before_timestamp)
 
-    def github_status_for_cibuild(self, change, queue):
+    def github_status_for_cibuild(self, change, queue, before_timestamp=None):
         name = f'{StatusBubble.BUILDER_ICON} {queue}'
-        builds = util.get_cibuilds_for_queue(change, queue)
+        builds = util.get_cibuilds_for_queue(change, queue, before_timestamp=before_timestamp)
         build = None
         if builds:
             build = builds[0]
@@ -328,7 +339,7 @@ class GitHubEWS(GitHub):
             icon = GitHubEWS.ICON_BUILD_ERROR
         return f'| [{icon} {name}]({url}) '
 
-    def github_status_for_buildbot_queue(self, change, queue):
+    def github_status_for_buildbot_queue(self, change, queue, before_timestamp=None):
         name = queue
         is_tester_queue = Buildbot.is_tester_queue(queue)
         is_builder_queue = Buildbot.is_builder_queue(queue)
@@ -337,7 +348,7 @@ class GitHubEWS(GitHub):
         if is_builder_queue:
             name = StatusBubble.BUILDER_ICON + ' ' + name
 
-        builds, is_parent_build = StatusBubble().get_all_builds_for_queue(change, queue, Buildbot.get_parent_queue(queue))
+        builds, is_parent_build = StatusBubble().get_all_builds_for_queue(change, queue, Buildbot.get_parent_queue(queue), before_timestamp=before_timestamp)
         # FIXME: Handle parent build case
         build = None
         if builds:
@@ -472,6 +483,65 @@ class GitHubEWS(GitHub):
             new_comment_id = gh.update_or_leave_comment_on_pr(pr_number, folded_comment, repository_url=repository_url, comment_id=comment_id)
 
         return comment_id
+
+    @classmethod
+    def archive_and_reset_comment_for_rerun(cls, sha, rerun_at, pr_number, pr_project=None, pr_author=''):
+        if not pr_number or pr_number == -1:
+            _log.error(f'Invalid pr_number: {pr_number}')
+            return -1
+
+        change = Change.get_change(sha)
+        if not change:
+            _log.error('Change not found for hash: {}. Unable to archive github comment.'.format(sha))
+            return -1
+
+        pr_project = pr_project or change.pr_project
+        gh = cls()
+        include_apple_internal_builds = gh.should_include_apple_internal_builds(pr_author, pr_project, change)
+        old_comment_id = change.comment_id
+        archived_comment = None
+        if old_comment_id != -1 and not change.obsolete:
+            archived_comment, _ = gh.generate_comment_text_for_change(
+                change,
+                include_apple_internal_builds=include_apple_internal_builds,
+                archived_rerun=True,
+                before_timestamp=rerun_at,
+            )
+
+        updated = Build.mark_builds_as_retried(sha, rerun_at)
+        if not updated:
+            return -1
+
+        if is_test_mode_enabled or is_dev_instance:
+            _log.info('Skipped updating GitHub PR since this is not production instance.')
+            return -1
+
+        if change.obsolete:
+            _log.info(f'Skipped updating GitHub PR {pr_number} for obsolete change {sha}.')
+            return -1
+
+        repository_url = GITHUB_URL + pr_project if pr_project else None
+        if old_comment_id != -1:
+            # Detach old_comment_id before posting so concurrent build events cannot overwrite the archived comment.
+            Change.objects.filter(change_id=sha, comment_id=old_comment_id).update(comment_id=-1, modified=timezone.now())
+            has_post_rerun_builds = Build.objects.filter(change_id=sha, retried=False).exclude(
+                builder_display_name__in=Build.NON_PULL_REQUEST_QUEUES
+            ).exists()
+            change.comment_id = old_comment_id if has_post_rerun_builds else -1
+            comment_text, new_comment_body = gh.generate_comment_text_for_change(change, include_apple_internal_builds)
+            new_comment_id = gh.update_or_leave_comment_on_pr(pr_number, new_comment_body, repository_url=repository_url)
+            if isinstance(new_comment_id, int) and not isinstance(new_comment_id, bool) and new_comment_id > 0:
+                Change.objects.filter(change_id=sha, comment_id=-1).update(comment_id=new_comment_id, modified=timezone.now())
+                change.comment_id = new_comment_id
+            else:
+                change.comment_id = -1
+            gh.update_or_leave_comment_on_pr(pr_number, archived_comment, repository_url=repository_url, comment_id=old_comment_id)
+        else:
+            comment_text, _ = gh.generate_comment_text_for_change(change, include_apple_internal_builds)
+
+        if not Change.objects.filter(change_id=sha, obsolete=True).exists():
+            gh.update_pr_description_with_status_bubble(pr_number, comment_text, repository_url)
+        return change.comment_id
 
     def _steps_messages(self, build):
         # FIXME: figure out if it is possible to have multi-line hover-over messages in GitHub UI.

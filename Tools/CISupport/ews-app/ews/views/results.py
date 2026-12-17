@@ -1,4 +1,4 @@
-# Copyright (C) 2018-2025 Apple Inc. All rights reserved.
+# Copyright (C) 2018-2026 Apple Inc. All rights reserved.
 #
 # Redistribution and use in source and binary forms, with or without
 # modification, are permitted provided that the following conditions
@@ -35,6 +35,7 @@ from django.utils.decorators import method_decorator
 from ews.config import SUCCESS
 from ews.common.github import GitHubEWS
 from ews.models.build import Build
+from ews.models.change import Change
 from ews.models.cibuild import CIBuild
 from ews.models.step import Step
 import ews.common.util as util
@@ -65,6 +66,9 @@ class Results(View):
 
         if data.get('type') == 'ews-build':
             return self.build_event(data)
+
+        if data.get('type') == 'ews-rerun':
+            return self.rerun_event(data)
 
         if data.get('type') == 'ews-step':
             return self.step_event(data)
@@ -111,6 +115,28 @@ class Results(View):
             GitHubEWS.add_or_update_comment_for_change_id(change_id, pr_number, pr_project, pr_author, allow_new_comment)
         return HttpResponse('Saved data for change: {}.\n'.format(change_id))
 
+    def rerun_event(self, data):
+        change_id = data['change_id']
+        rerun_at = data['rerun_at']
+        pr_number = data.get('pr_number', data.get('pr_id')) or -1
+        pr_project = data.get('pr_project', '') or ''
+        pr_author = data.get('pr_author')
+
+        _log.info(f'Rerun event received, change_id: {change_id}, rerun_at: {rerun_at}, pr_number: {pr_number}, pr_project: {pr_project}')
+        if not change_id or not util.is_valid_id(rerun_at):
+            _log.error(f'Invalid rerun data: change_id={change_id}, rerun_at={rerun_at}')
+            return HttpResponse('Invalid rerun data for change: {}.'.format(change_id))
+
+        if not Change.is_existing_change_id(change_id):
+            _log.info(f'No existing change for rerun event: {change_id}')
+            return HttpResponse('No existing change for rerun: {}.\n'.format(change_id))
+
+        if pr_number and pr_number != -1:
+            GitHubEWS.archive_and_reset_comment_for_rerun(change_id, rerun_at, pr_number, pr_project, pr_author)
+        else:
+            Build.mark_builds_as_retried(change_id, rerun_at)
+        return HttpResponse('Marked prior builds as retried for change: {}.\n'.format(change_id))
+
     def step_event(self, data):
         _log.info('Step event received, step-id: {}'.format(data['step_id']))
 
@@ -119,12 +145,13 @@ class Results(View):
         return HttpResponse('Saved data for step: {}.\n'.format(data['step_id']))
 
     def is_valid_result(self, data):
-        if data['type'] not in ['ews-build', 'ews-step', 'ci-build']:
+        if data['type'] not in ['ews-build', 'ews-rerun', 'ews-step', 'ci-build']:
             _log.error(f'Invalid data type: {data["type"]}')
             return False
 
         required_keys = {'ews-build': ['hostname', 'change_id', 'build_id', 'builder_id', 'builder_name', 'builder_display_name',
                                            'number', 'result', 'state_string', 'started_at', 'complete_at'],
+                         'ews-rerun': ['change_id', 'rerun_at'],
                          'ews-step': ['hostname', 'step_id', 'build_id', 'result', 'state_string', 'started_at', 'complete_at'],
                          'ci-build': ['build_id', 'builder_display_name', 'commit_hash', 'pr_number', 'result', 'url']}
 

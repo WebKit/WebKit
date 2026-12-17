@@ -21,6 +21,7 @@
 # OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 import calendar
+import collections
 import datetime
 import io
 import json
@@ -74,6 +75,11 @@ class Events(service.BuildbotService):
         'webkitperl-tests', 'webkitpy-tests'
     ]
     QUEUES_TO_SKIP_REPORTING = load_password('QUEUES_TO_SKIP_REPORTING', default=['__Janitor', 'Safe-Merge-Queue'])
+    NON_PULL_REQUEST_QUEUES = ('merge', 'unsafe-merge', 'safe-merge', 'commit', 'watchlist')
+    MAX_TRACKED_GITHUB_STATUSES = 1000
+    GITHUB_STATUS_PER_PAGE = 100
+    GITHUB_STATUS_MAX_PAGES = 5
+    MAX_CONCURRENT_GITHUB_STATUS_REQUESTS = 5
 
     def __init__(self, master_hostname, type_prefix='', name='Events'):
         """
@@ -88,6 +94,9 @@ class Events(service.BuildbotService):
             type_prefix += "-"
         self.type_prefix = type_prefix
         self.master_hostname = master_hostname
+        self._github_status_chains = {}
+        self._last_github_status_at = collections.OrderedDict()
+        self._last_rerun_at = collections.OrderedDict()
 
     @classmethod
     def _describeEWSEvent(cls, data):
@@ -96,7 +105,44 @@ class Events(service.BuildbotService):
             description += ' step_id={}'.format(data.get('step_id'))
         if data.get('build_id') is not None:
             description += ' build_id={}'.format(data.get('build_id'))
+        elif data.get('change_id') is not None:
+            description += ' change_id={}'.format(data.get('change_id'))
         return description
+
+    @classmethod
+    def _epoch_timestamp(cls, value):
+        if isinstance(value, datetime.datetime):
+            if value.tzinfo is not None:
+                return int(value.timestamp())
+            return int(calendar.timegm(value.utctimetuple()))
+        if isinstance(value, (int, float)) and not isinstance(value, bool):
+            return int(value)
+        if isinstance(value, str):
+            try:
+                return int(calendar.timegm(time.strptime(value, '%Y-%m-%dT%H:%M:%SZ')))
+            except ValueError:
+                return None
+        return None
+
+    def _recordGitHubStatusTimestamp(self, sha, context, timestamp):
+        epoch = self._epoch_timestamp(timestamp)
+        if epoch is None:
+            epoch = int(time.time())
+        key = (sha, context)
+        existing = self._last_github_status_at.get(key)
+        if existing is None or epoch > existing:
+            self._last_github_status_at[key] = epoch
+        self._last_github_status_at.move_to_end(key)
+        while len(self._last_github_status_at) > self.MAX_TRACKED_GITHUB_STATUSES:
+            self._last_github_status_at.popitem(last=False)
+
+    def _recordRerunTimestamp(self, sha, rerun_at):
+        existing = self._last_rerun_at.get(sha)
+        if existing is None or rerun_at > existing:
+            self._last_rerun_at[sha] = rerun_at
+        self._last_rerun_at.move_to_end(sha)
+        while len(self._last_rerun_at) > self.MAX_TRACKED_GITHUB_STATUSES:
+            self._last_rerun_at.popitem(last=False)
 
     @defer.inlineCallbacks
     def sendDataToEWS(self, data, retry=False):
@@ -147,16 +193,143 @@ class Events(service.BuildbotService):
         if len(data['description']) > self.MAX_GITHUB_DESCRIPTION:
             data['description'] = '{}...'.format(data['description'][:self.MAX_GITHUB_DESCRIPTION - 3])
 
-        TwistedAdditions.request(
-            url=GitHub.commit_status_url(sha, repository),
-            type=b'POST',
-            headers={
-                'Authorization': [f'Bearer {access_token}'],
-                'User-Agent': ['python-twisted/{}'.format(twisted.__version__)],
-                'Accept': ['application/vnd.github.v3+json'],
-                'Content-Type': ['application/json'],
-            }, json=data,
-        )
+        key = (sha, data.get('context'))
+        previous = self._github_status_chains.get(key)
+        gate = defer.Deferred()
+
+        @defer.inlineCallbacks
+        def send():
+            response = yield TwistedAdditions.request(
+                url=GitHub.commit_status_url(sha, repository),
+                type=b'POST',
+                headers={
+                    'Authorization': [f'Bearer {access_token}'],
+                    'User-Agent': ['python-twisted/{}'.format(twisted.__version__)],
+                    'Accept': ['application/vnd.github.v3+json'],
+                    'Content-Type': ['application/json'],
+                },
+                json=data,
+                logger=lambda message: log.msg(message.rstrip('\n')),
+                timeout=self.EWS_REQUEST_TIMEOUT,
+            )
+            if not response or response.status_code // 100 != 2:
+                log.msg(f"Failed sending GitHub status for {sha} ({data.get('context')}): response code {response.status_code if response else '?'}")
+            return response
+
+        def start():
+            request_d = defer.maybeDeferred(send)
+
+            def finish(result):
+                if self._github_status_chains.get(key) is gate:
+                    del self._github_status_chains[key]
+                gate.callback(None)
+                return result
+
+            return request_d.addBoth(finish)
+
+        self._github_status_chains[key] = gate
+        if previous is not None:
+            done = defer.Deferred()
+            previous.addCallback(lambda _: start().chainDeferred(done))
+            return done
+        return start()
+
+    @defer.inlineCallbacks
+    def resetGitHubStatusesForRerun(self, repository, sha, rerun_at):
+        api_url = GitHub.api_url(repository)
+        if not api_url:
+            return
+
+        builders = yield self.master.db.builders.getBuilders()
+        ews_contexts = set()
+        for builder in builders or []:
+            masterids = builder.get('masterids') if isinstance(builder, dict) else getattr(builder, 'masterids', None)
+            if masterids is not None and not masterids:
+                continue
+            name = builder.get('name', '') if isinstance(builder, dict) else builder.name
+            description = builder.get('description', '') if isinstance(builder, dict) else builder.description
+            if name in self.QUEUES_TO_SKIP_REPORTING or not description or description in self.NON_PULL_REQUEST_QUEUES:
+                continue
+            ews_contexts.add(description + custom_suffix)
+        if not ews_contexts:
+            return
+
+        _, access_token = GitHub.credentials()
+        statuses = []
+        for page in range(1, self.GITHUB_STATUS_MAX_PAGES + 1):
+            response = yield TwistedAdditions.request(
+                url=f'{api_url}/commits/{sha}/status',
+                type=b'GET',
+                params=dict(per_page=self.GITHUB_STATUS_PER_PAGE, page=page),
+                headers={
+                    'Authorization': [f'Bearer {access_token}'],
+                    'User-Agent': ['python-twisted/{}'.format(twisted.__version__)],
+                    'Accept': ['application/vnd.github.v3+json'],
+                },
+                logger=lambda message: log.msg(message.rstrip('\n')),
+                timeout=self.EWS_REQUEST_TIMEOUT,
+            )
+            if not response or response.status_code // 100 != 2:
+                log.msg(f"Failed fetching commit statuses for {sha}: response code {response.status_code if response else '?'}")
+                return
+            try:
+                body = response.json()
+            except ValueError:
+                log.msg(f'Failed parsing commit statuses for {sha}')
+                return
+            page_statuses = (body.get('statuses') if isinstance(body, dict) else None) or []
+            statuses.extend(page_statuses)
+            if len(page_statuses) < self.GITHUB_STATUS_PER_PAGE:
+                break
+
+        semaphore = defer.DeferredSemaphore(self.MAX_CONCURRENT_GITHUB_STATUS_REQUESTS)
+        requests = []
+        for status in statuses:
+            context = status.get('context')
+            if context not in ews_contexts or status.get('state') == 'pending':
+                continue
+            if self._last_github_status_at.get((sha, context), -1) >= rerun_at:
+                continue
+            target_url = re.sub(r'/builds/\d+$', '', status.get('target_url') or '') or self.master.config.buildbotURL
+            payload = dict(
+                state='pending',
+                description='Waiting for EWS rerun',
+                context=context,
+                target_url=target_url,
+            )
+            requests.append(semaphore.run(self.sendDataToGitHub, repository, sha, payload))
+        if requests:
+            yield defer.DeferredList(requests, consumeErrors=True)
+
+    @defer.inlineCallbacks
+    def changeAdded(self, key, change):
+        rerun_at = self._epoch_timestamp(self.extractProperty(change, 'rerun_at'))
+        if not rerun_at or rerun_at <= 0:
+            return
+
+        sha = self.extractProperty(change, 'github.head.sha') or change.get('revision')
+        if not sha:
+            return
+
+        self._recordRerunTimestamp(sha, rerun_at)
+        pr_number = self.extractProperty(change, 'github.number') or -1
+        pr_project = change.get('project') or ''
+        pr_author = self.extractProperty(change, 'github.head.user.login')
+        repository = change.get('repository') or ''
+
+        data = {
+            "type": self.type_prefix + "rerun",
+            "status": "requested",
+            "change_id": sha,
+            "rerun_at": rerun_at,
+            "pr_author": pr_author,
+            "pr_number": pr_number,
+            "pr_project": pr_project,
+        }
+        self.sendDataToEWS(data, retry=True)
+
+        if pr_number != -1 and repository and (custom_suffix == ''):
+            yield self.resetGitHubStatusesForRerun(repository, sha, rerun_at)
 
     def getBuilderName(self, build):
         if not (build and 'properties' in build):
@@ -215,6 +388,14 @@ class Events(service.BuildbotService):
             print('Not reporting build result to GitHub')
             return
 
+        started_at = self._epoch_timestamp(build.get('started_at'))
+        last_rerun_at = self._last_rerun_at.get(sha)
+        if last_rerun_at is not None and started_at is not None and started_at < last_rerun_at:
+            log.msg(f"Skipping GitHub status for superseded pre-rerun build {build.get('buildid')} on {sha}")
+            return
+
+        context = build['description'] + custom_suffix
+        self._recordGitHubStatusTimestamp(sha, context, started_at)
         data_to_send = dict(
             owner=(self.extractProperty(build, 'owners') or [None])[0],
             repo=(self.extractProperty(build, 'github.head.repo.full_name') or '').split('/')[-1],
@@ -228,7 +409,7 @@ class Events(service.BuildbotService):
                 FAILURE: 'failure'
             }.get(build.get('results'), 'error'),
             description=build.get('state_string'),
-            context=build['description'] + custom_suffix,
+            context=context,
         )
         self.sendDataToGitHub(repository, sha, data_to_send, user=GitHub.user_for_queue(self.extractProperty(build, 'buildername')))
 
@@ -319,6 +500,7 @@ class Events(service.BuildbotService):
 
         startConsuming = self.master.mq.startConsuming
 
+        self._changeAddedConsumer = yield startConsuming(self.changeAdded, ('changes', None, 'new'))
         self._buildStartedConsumer = yield startConsuming(self.buildStarted, ('builds', None, 'new'))
         self._buildCompleteConsumer = yield startConsuming(self.buildFinished, ('builds', None, 'finished'))
         self._buildFinishedBeforeBaselineConsumer = yield startConsuming(self.buildFinishedBeforeBaseline, ('ews', 'builds', None, 'finished-before-baseline'))
@@ -326,6 +508,7 @@ class Events(service.BuildbotService):
         self._stepFinishedConsumer = yield startConsuming(self.stepFinished, ('steps', None, 'finished'))
 
     def stopService(self):
+        self._changeAddedConsumer.stopConsuming()
         self._buildStartedConsumer.stopConsuming()
         self._buildCompleteConsumer.stopConsuming()
         self._buildFinishedBeforeBaselineConsumer.stopConsuming()
@@ -1183,6 +1366,8 @@ class GitHubEventHandlerNoEdits(GitHubEventHandler):
             # Only track acionable labels, since bug category labels may reveal information about security bugs
             'github_labels': [label for label in labels if label in GitHub.LABELS],
         })
+        if is_rerun:
+            change['properties']['rerun_at'] = int(time.time())
 
         # Builds of a push that only changed commit messages or comments can reuse the results of the commit it replaced.
         before_sha = payload.get('before') or ''

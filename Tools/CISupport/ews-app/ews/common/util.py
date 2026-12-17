@@ -20,6 +20,7 @@
 # OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
 # OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
+import datetime
 import json
 import logging
 import os
@@ -81,8 +82,11 @@ def get_custom_suffix():
     return ''
 
 
-def get_cibuilds_for_queue(change, queue):
+def get_cibuilds_for_queue(change, queue, before_timestamp=None):
     builds = [build for build in change.cibuild_set.all() if build.builder_display_name == queue]
+    if before_timestamp is not None:
+        cutoff = datetime.datetime.fromtimestamp(before_timestamp, tz=datetime.timezone.utc)
+        builds = [build for build in builds if build.created and build.created < cutoff]
     if builds:
         builds.sort(key=lambda build: build.created, reverse=True)
     return builds
