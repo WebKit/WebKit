@@ -379,6 +379,7 @@ class Manager(object):
 
     def run(self, args):
         failed_upload_urls = []
+        self._tests_to_stop_after = set(self._options.stop_after_tests)
 
         if self._options.test_list:
             for list_path in self._options.test_list:
@@ -534,6 +535,9 @@ class Manager(object):
 
                 max_child_processes_for_run = max(self._options.child_processes, max_child_processes_for_run)
 
+                if self._options.stop_after_tests and not self._tests_to_stop_after:
+                    continue
+
                 self._printer.print_baseline_search_path(device_type=device_type)
 
                 _log.info(u'Running {}{}'.format(pluralize(len(tests_to_run_by_device[device_type]), 'test'), u' for {}'.format(device_type) if device_type else ''))
@@ -557,6 +561,7 @@ class Manager(object):
                         configuration['flavor'] = 'wk1' if self._port.is_webkitlegacy() else 'wk2'
 
                 temp_initial_results, temp_retry_results, temp_enabled_pixel_tests_in_retry = self._run_test_subset(test_inputs, device_type=device_type)
+                self._tests_to_stop_after -= set(temp_initial_results.results_by_name)
 
                 skipped_results = TestRunResults(self._expectations[(self._current_driver_name, device_type)], len(aggregate_tests_to_skip))
                 for skipped_test in set(aggregate_tests_to_skip):
@@ -628,6 +633,9 @@ class Manager(object):
 
             if initial_results and (initial_results.interrupted or initial_results.keyboard_interrupted):
                 break
+
+        if self._tests_to_stop_after:
+            _log.warning('Never ran {} to stop after: {}'.format(pluralize(len(self._tests_to_stop_after), 'test'), ', '.join(sorted(self._tests_to_stop_after))))
 
         if not last_driver_state_with_tests:
             if len(drivers_skipping_all_tests) == len(self._driver_names):
