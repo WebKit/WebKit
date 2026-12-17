@@ -1,0 +1,18 @@
+This test ensures buttons with aria-haspopup expose their aria-expanded state.
+
+PASS: menuButton.supportsExpanded === true
+PASS: menuButton.isExpanded === false
+PASS: menuButton.hasPopupButtonTrait === false
+PASS: menuButton.hasButtonTrait === true
+PASS: apgMenuButton.supportsExpanded === false
+PASS: apgMenuButton.hasPopupButtonTrait === true
+PASS: menuButton.isExpanded === true
+PASS: apgMenuButton.supportsExpanded === true
+PASS: apgMenuButton.isExpanded === true
+PASS: apgMenuButton.supportsExpanded === false
+PASS: apgMenuButton.isExpanded === false
+
+PASS successfullyParsed is true
+
+TEST COMPLETE
+Actions More actions

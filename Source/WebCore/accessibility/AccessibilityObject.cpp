@@ -4059,6 +4059,7 @@ bool AccessibilityObject::supportsExpanded() const
     case AccessibilityRole::MenuItem:
     case AccessibilityRole::MenuItemCheckbox:
     case AccessibilityRole::MenuItemRadio:
+    case AccessibilityRole::PopUpButton:
     case AccessibilityRole::Row:
     case AccessibilityRole::Switch:
     case AccessibilityRole::Tab:

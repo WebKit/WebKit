@@ -1,0 +1,46 @@
+<!DOCTYPE HTML>
+<html>
+<head>
+<script src="../../resources/accessibility-helper.js"></script>
+<script src="../../resources/js-test.js"></script>
+</head>
+<body>
+
+<button id="menu-button" aria-haspopup="true" aria-expanded="false">Actions</button>
+<button id="apg-menu-button" aria-haspopup="menu">More actions</button>
+
+<script>
+var output = "This test ensures buttons with aria-haspopup expose their aria-expanded state.\n\n";
+
+if (window.accessibilityController) {
+    window.jsTestIsAsync = true;
+
+    var menuButton = accessibilityController.accessibleElementById("menu-button");
+    output += expect("menuButton.supportsExpanded", "true");
+    output += expect("menuButton.isExpanded", "false");
+    output += expect("menuButton.hasPopupButtonTrait", "false");
+    output += expect("menuButton.hasButtonTrait", "true");
+
+    var apgMenuButton = accessibilityController.accessibleElementById("apg-menu-button");
+    output += expect("apgMenuButton.supportsExpanded", "false");
+    output += expect("apgMenuButton.hasPopupButtonTrait", "true");
+
+    setTimeout(async function() {
+        document.getElementById("menu-button").setAttribute("aria-expanded", "true");
+        output += await expectAsync("menuButton.isExpanded", "true");
+
+        document.getElementById("apg-menu-button").setAttribute("aria-expanded", "true");
+        output += await expectAsync("apgMenuButton.supportsExpanded", "true");
+        output += await expectAsync("apgMenuButton.isExpanded", "true");
+
+        document.getElementById("apg-menu-button").removeAttribute("aria-expanded");
+        output += await expectAsync("apgMenuButton.supportsExpanded", "false");
+        output += expect("apgMenuButton.isExpanded", "false");
+
+        debug(output);
+        finishJSTest();
+    }, 0);
+}
+</script>
+</body>
+</html>
