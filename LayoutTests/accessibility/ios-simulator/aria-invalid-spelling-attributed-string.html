@@ -1,0 +1,32 @@
+<!DOCTYPE HTML>
+<html>
+<head>
+<script src="../../resources/accessibility-helper.js"></script>
+<script src="../../resources/js-test.js"></script>
+</head>
+<body>
+
+<div id="content">Hello <span aria-invalid="spelling">thsi</span> is <span aria-invalid="grammar">a</span> test</div>
+
+<script>
+var output = "This tests that text inside an aria-invalid=\"spelling\" element is marked misspelled in the attributed string on iOS.\n\n";
+
+function misspelledRuns(id) {
+    const description = accessibilityController.accessibleElementById(id).attributedStringForElement();
+    const result = [];
+    for (const match of description.matchAll(/([^{}]*)\{([^}]*)\}/g)) {
+        if (match[2].includes("UIAccessibilityTokenMisspelled = 1"))
+            result.push(match[1].trim());
+    }
+    return result.join("|");
+}
+
+if (window.accessibilityController) {
+    output += expect("misspelledRuns('content')", "'thsi'");
+
+    document.getElementById("content").style.display = "none";
+    debug(output);
+}
+</script>
+</body>
+</html>

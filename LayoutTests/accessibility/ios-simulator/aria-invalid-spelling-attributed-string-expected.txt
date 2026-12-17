@@ -1,0 +1,8 @@
+This tests that text inside an aria-invalid="spelling" element is marked misspelled in the attributed string on iOS.
+
+PASS: misspelledRuns('content') === 'thsi'
+
+PASS successfullyParsed is true
+
+TEST COMPLETE
+

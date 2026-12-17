@@ -1,0 +1,9 @@
+This tests that text inside an aria-invalid="spelling" element is marked misspelled in the attributed string.
+
+PASS: misspelledRuns('editable') === 'how'
+PASS: misspelledRuns('paragraph') === 'text'
+
+PASS successfullyParsed is true
+
+TEST COMPLETE
+

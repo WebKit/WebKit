@@ -258,9 +258,20 @@ RetainPtr<NSMutableAttributedString> AXCoreObject::createAttributedString(String
     unsigned blockquoteLevel = 0;
     // Set attributes determined by `this`, or an ancestor of `this`.
     bool didSetHeadingLevel = false;
+    bool didSetInvalidSpelling = false;
     for (RefPtr ancestor = this; ancestor; ancestor = ancestor->parentObject()) {
         if (ancestor->hasMarkTag())
             attributedStringSetNumber(string.get(), NSAccessibilityHighlightAttribute, @YES, range);
+
+        if (!didSetInvalidSpelling && ancestor->invalidStatusIncludingInferred() == "spelling"_s) {
+            didSetInvalidSpelling = true;
+#if PLATFORM(MAC)
+            attributedStringSetNumber(string.get(), NSAccessibilityMisspelledTextAttribute, @YES, range);
+            attributedStringSetNumber(string.get(), NSAccessibilityMarkedMisspelledTextAttribute, @YES, range);
+#else
+            attributedStringSetNumber(string.get(), PAL::UIAccessibilityTokenMisspelled, @YES, range);
+#endif
+        }
 
         switch (ancestor->role()) {
         case AccessibilityRole::Insertion:

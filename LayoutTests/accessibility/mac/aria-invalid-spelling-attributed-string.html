@@ -1,0 +1,39 @@
+<!DOCTYPE HTML>
+<html>
+<head>
+<script src="../../resources/accessibility-helper.js"></script>
+<script src="../../resources/js-test.js"></script>
+</head>
+<body>
+
+<div id="editable" contenteditable="true"><span>Hello, </span><span aria-invalid="spelling">how</span><span> </span><span aria-invalid="grammar">are</span><span> you?</span></div>
+<p id="paragraph">Static <span aria-invalid="spelling">text</span> here</p>
+
+<script>
+var output = "This tests that text inside an aria-invalid=\"spelling\" element is marked misspelled in the attributed string.\n\n";
+
+function misspelledRuns(id) {
+    const element = accessibilityController.accessibleElementById(id);
+    const description = element.attributedStringForTextMarkerRange(element.textMarkerRangeForElement(element));
+    const text = document.getElementById(id).textContent;
+    const result = [];
+    for (const match of description.matchAll(/Attributes in range \{(\d+), (\d+)\}:([^]*?)(?=Attributes in range|$)/g)) {
+        if (match[3].includes("Misspelled,"))
+            result.push(text.substr(parseInt(match[1]), parseInt(match[2])));
+    }
+    return result.join("|");
+}
+
+if (window.accessibilityController) {
+    accessibilityController.overrideClient("voiceover");
+    output += expect("misspelledRuns('editable')", "'how'");
+    output += expect("misspelledRuns('paragraph')", "'text'");
+    accessibilityController.overrideClient("");
+
+    document.getElementById("editable").style.display = "none";
+    document.getElementById("paragraph").style.display = "none";
+    debug(output);
+}
+</script>
+</body>
+</html>
