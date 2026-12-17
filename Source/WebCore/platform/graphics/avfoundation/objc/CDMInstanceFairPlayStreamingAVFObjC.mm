@@ -836,12 +836,7 @@ ALLOW_NEW_API_WITHOUT_GUARDS_END
 
 static bool isEqual(const SharedBuffer& data, ASCIILiteral value)
 {
-    // Decoding the response as UTF-8 text would drop a leading byte order mark.
-    static constexpr std::array<uint8_t, 3> byteOrderMark { 0xEF, 0xBB, 0xBF };
-    auto bytes = data.span();
-    if (spanHasPrefix(bytes, std::span { byteOrderMark }))
-        bytes = bytes.subspan(byteOrderMark.size());
-    return equalSpans(bytes, value.span8());
+    return equalSpans(data.span(), value.span8());
 }
 
 void CDMInstanceSessionFairPlayStreamingAVFObjC::updateLicense(const String&, LicenseType, Ref<SharedBuffer>&& responseDataMoveIn, LicenseUpdateCallback&& callback)
