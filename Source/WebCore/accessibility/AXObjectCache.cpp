@@ -4900,6 +4900,13 @@ void AXObjectCache::handleAttributeChange(Element* element, const QualifiedName&
     }
     else if (attrName == openAttr) {
         if (is<HTMLDialogElement>(*element)) {
+            // showModal() makes the dialog the document's active modal before the deferred modal change runs, so track it now.
+            if (m_modalNodesInitialized) {
+                if (isModalElement(*element))
+                    m_modalElements.appendIfNotContains(element);
+                else
+                    m_modalElements.removeAll(element);
+            }
             deferModalChange(*element);
             recomputeIsIgnored(protect(element->parentNode()));
         } else if (is<HTMLDetailsElement>(*element)) {
@@ -6855,7 +6862,7 @@ void AXObjectCache::performDeferredCacheUpdate(ForceLayout forceLayout)
         if (isModalElement(element.get())) {
             // Add the newly modified node to the modal nodes set.
             // We will recompute the current valid aria modal node in modalNode() when this node is not visible.
-            m_modalElements.append(element.ptr());
+            m_modalElements.appendIfNotContains(element.ptr());
         } else {
             m_modalElements.removeAllMatching([&element] (const auto& modalElement) {
                 return element.ptr() == modalElement.get();

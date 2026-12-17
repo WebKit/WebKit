@@ -1,0 +1,46 @@
+<!DOCTYPE HTML PUBLIC "-//IETF//DTD HTML//EN">
+<html>
+<head>
+<script src="../resources/accessibility-helper.js"></script>
+<script src="../resources/js-test.js"></script>
+</head>
+<body>
+
+<input type="range" min="0" max="10" value="5" aria-label="Range">
+<input type="number" value="0" aria-label="Number">
+<div id="aria-dialog" role="dialog" aria-modal="true" hidden><button>Close ARIA dialog</button></div>
+<dialog id="dialog"><button>Close dialog</button></dialog>
+
+<script>
+var output = "This test ensures the parts of controls behind a modal dialog, like slider thumbs and spin buttons, can't be reached.\n\n";
+
+function reachesControlParts() {
+    var traversal = dumpAXSearchTraversal(accessibilityController.rootElement.childAtIndex(0)).toLowerCase();
+    return ["valueindicator", "sliderthumb", "incrementor", "spinbutton"].some(role => traversal.includes(role));
+}
+
+if (window.accessibilityController) {
+    window.jsTestIsAsync = true;
+
+    output += expect("reachesControlParts()", "true");
+
+    document.getElementById("dialog").showModal();
+    setTimeout(async function() {
+        output += await expectAsync("reachesControlParts()", "false");
+
+        document.getElementById("dialog").close();
+        output += await expectAsync("reachesControlParts()", "true");
+
+        document.getElementById("aria-dialog").hidden = false;
+        document.querySelector("#aria-dialog button").focus();
+        output += await expectAsync("reachesControlParts()", "false");
+
+        document.getElementById("aria-dialog").hidden = true;
+        document.getElementById("dialog").remove();
+        debug(output);
+        finishJSTest();
+    }, 0);
+}
+</script>
+</body>
+</html>

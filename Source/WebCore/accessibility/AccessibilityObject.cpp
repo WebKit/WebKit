@@ -3076,6 +3076,12 @@ NODELETE static int zIndexFromRenderer(RenderObject* renderer)
 
 bool AccessibilityObject::ignoredFromModalPresence() const
 {
+    if (isMockObject()) {
+        // Mock objects, like slider thumbs and spin buttons, have no node, so they're outside a modal when their parent is.
+        RefPtr parent = parentObject();
+        return parent && parent->ignoredFromModalPresence();
+    }
+
     // We shouldn't ignore the top node.
     if (!node() || !node()->parentNode())
         return false;

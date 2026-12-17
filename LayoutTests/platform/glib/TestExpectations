@@ -3549,6 +3549,7 @@ webkit.org/b/98348 accessibility/internal-link-anchors2.html [ Skip ]
 webkit.org/b/98348 accessibility/radio-button-group-members.html [ Skip ]
 webkit.org/b/156045 accessibility/attachment-element.html [ Skip ]
 webkit.org/b/193623 accessibility/set-selected-editable.html [ Skip ]
+accessibility/modal-dialog-hides-control-parts.html [ Skip ]
 
 # Fails because AccessibilityUIElement holds a strong reference to m_element.
 accessibility/ax-object-destroyed-on-reload.html [ Skip ]

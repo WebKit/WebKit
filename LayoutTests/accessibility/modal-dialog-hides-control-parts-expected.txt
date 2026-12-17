@@ -1,0 +1,11 @@
+This test ensures the parts of controls behind a modal dialog, like slider thumbs and spin buttons, can't be reached.
+
+PASS: reachesControlParts() === true
+PASS: reachesControlParts() === false
+PASS: reachesControlParts() === true
+PASS: reachesControlParts() === false
+
+PASS successfullyParsed is true
+
+TEST COMPLETE
+
