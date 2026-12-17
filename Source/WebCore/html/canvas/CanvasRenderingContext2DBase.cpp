@@ -371,8 +371,7 @@ bool CanvasRenderingContext2DBase::shouldRecordForPrinting() const
     if (!canvas)
         return false;
     Ref document = canvas->document();
-    RefPtr page = document->page();
-    return page && (page->isDispatchingBeforePrintEvent() || document->printing()) && document->quirks().needsCanvasPrintDisplayListQuirk();
+    return (document->isDispatchingBeforePrintEvent() || document->printing()) && document->quirks().needsCanvasPrintDisplayListQuirk();
 }
 
 void CanvasRenderingContext2DBase::startRecordingForPrinting()
@@ -385,12 +384,12 @@ void CanvasRenderingContext2DBase::startRecordingForPrinting()
             return;
     }
 
-    RefPtr page = protect(downcast<HTMLCanvasElement>(canvasBase()))->document().page();
+    Ref document = protect(downcast<HTMLCanvasElement>(canvasBase()))->document();
     RefPtr buffer = this->buffer();
-    if (!page || !buffer)
+    if (!buffer)
         return;
     m_printRecorder = CanvasPrintRecorder::create(*buffer);
-    page->addCanvasRecordingForPrinting(*this);
+    document->addCanvasRecordingForPrinting(*this);
 }
 
 void CanvasRenderingContext2DBase::reset()

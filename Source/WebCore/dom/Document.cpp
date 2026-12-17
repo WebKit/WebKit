@@ -1054,6 +1054,7 @@ void Document::commonTeardown()
         svgExtensions->pauseAnimations();
 
     clearScriptedAnimationController();
+    stopCanvasRecordingsForPrinting();
 
     m_documentFragmentForInnerOuterHTML = nullptr;
     m_frameMemoryMonitor = nullptr;
@@ -8284,6 +8285,10 @@ void Document::suspend(ReasonForSuspension reason)
     if (settings().serviceWorkersEnabled() && reason == ReasonForSuspension::BackForwardCache)
         setServiceWorkerConnection(nullptr);
 
+    // A cached document is outside the frame tree, so afterprint would never reach it.
+    if (reason == ReasonForSuspension::BackForwardCache)
+        stopCanvasRecordingsForPrinting();
+
     suspendScheduledTasks(reason);
 
     ASSERT(m_frame);
@@ -12729,6 +12734,35 @@ void Document::removeCanvasNeedingPreparationForDisplayOrFlush(CanvasRenderingCo
     m_canvasContextsToPrepare.remove(context);
     context.setIsInPreparationForDisplayOrFlush(false);
     context.canvasBase().clearPendingEntireContentsUpdate();
+}
+
+void Document::addCanvasRecordingForPrinting(CanvasRenderingContext& context)
+{
+    m_canvasesRecordingForPrinting.add(context);
+}
+
+void Document::dispatchBeforePrintEvent()
+{
+    if (RefPtr window = this->window())
+        window->dispatchEvent(Event::create(eventNames().beforeprintEvent, Event::CanBubble::No, Event::IsCancelable::No), protect(window->document()).get());
+}
+
+void Document::dispatchAfterPrintEvent()
+{
+    stopCanvasRecordingsForPrinting();
+
+    RefPtr window = this->window();
+    if (!window)
+        return;
+    queueTask(TaskSource::DOMManipulation, [window = WTF::move(window)] {
+        window->dispatchEvent(Event::create(eventNames().afterprintEvent, Event::CanBubble::No, Event::IsCancelable::No), protect(window->document()).get());
+    });
+}
+
+void Document::stopCanvasRecordingsForPrinting()
+{
+    for (Ref context : std::exchange(m_canvasesRecordingForPrinting, { }))
+        context->stopRecordingForPrinting();
 }
 
 void Document::serviceCanvasPaintEvents()

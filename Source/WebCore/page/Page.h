@@ -630,11 +630,6 @@ public:
     WEBCORE_EXPORT void unmarkAllTextMatches();
     WEBCORE_EXPORT void removeAllActiveTextMatches();
 
-    WEBCORE_EXPORT void dispatchBeforePrintEvent();
-    WEBCORE_EXPORT void dispatchAfterPrintEvent();
-    bool isDispatchingBeforePrintEvent() const { return m_isDispatchingBeforePrintEvent; }
-    void addCanvasRecordingForPrinting(CanvasRenderingContext&);
-
     // Find all the ranges for the matching text.
     // Upon return, indexForSelection will be one of the following:
     // 0 if there is no user selection
@@ -1275,7 +1270,7 @@ public:
     bool findMatchingLocalDocument(NOESCAPE const Function<bool(Document&)>&) const;
     void forEachRenderableDocument(NOESCAPE const Function<void(Document&)>&) const;
     void forEachMediaElement(NOESCAPE const Function<void(HTMLMediaElement&)>&);
-    static void forEachDocumentFromMainFrame(const Frame&, NOESCAPE const Function<void(Document&)>&);
+    static void forEachDocumentWithinFrame(const Frame&, NOESCAPE const Function<void(Document&)>&);
     WEBCORE_EXPORT void forEachLocalFrame(NOESCAPE const Function<void(LocalFrame&)>&);
     void forEachWindowEventLoop(NOESCAPE const Function<void(WindowEventLoop&)>&);
 
@@ -1843,8 +1838,6 @@ private:
     OptionSet<ThrottlingReason> m_throttlingReasonsOverridenForTesting;
 
     WeakHashSet<CanvasRenderingContext> m_gpuCanvasesRequestingPacing;
-    WeakHashSet<CanvasRenderingContext> m_canvasesRecordingForPrinting;
-    bool m_isDispatchingBeforePrintEvent { false };
 
     std::optional<FrameLoadType> m_navigationToLogWhenVisible;
 

@@ -2194,6 +2194,13 @@ public:
     void addCanvasNeedingPreparationForDisplayOrFlush(CanvasRenderingContext&);
     void removeCanvasNeedingPreparationForDisplayOrFlush(CanvasRenderingContext&);
 
+    void addCanvasRecordingForPrinting(CanvasRenderingContext&);
+    void stopCanvasRecordingsForPrinting();
+    bool isDispatchingBeforePrintEvent() const { return m_isDispatchingBeforePrintEvent; }
+    void setIsDispatchingBeforePrintEvent(bool isDispatching) { m_isDispatchingBeforePrintEvent = isDispatching; }
+    void dispatchBeforePrintEvent();
+    void dispatchAfterPrintEvent();
+
     void serviceCanvasPaintEvents();
     void requestCanvasPaintEvent(HTMLCanvasElement&);
     void cancelCanvasPaintEvent(HTMLCanvasElement&);
@@ -2630,6 +2637,8 @@ private:
     // would be managed.
     WeakHashSet<CanvasRenderingContext> m_canvasContextsToPrepare;
 
+    WeakHashSet<CanvasRenderingContext> m_canvasesRecordingForPrinting;
+
     WeakHashSet<HTMLCanvasElement, WeakPtrImplWithEventTargetData> m_canvasesNeedingPaintEvent;
 
     HashMap<String, Ref<HTMLCanvasElement>> m_cssCanvasElements;
@@ -2989,6 +2998,7 @@ private:
     bool m_hasElementUsingStyleBasedEditability : 1 { false };
     bool m_focusNavigationStartingNodeIsRemoved : 1 { false };
     bool m_printing : 1 { false };
+    bool m_isDispatchingBeforePrintEvent : 1 { false };
     bool m_paginatedForScreen : 1 { false };
     bool m_compatibilityModeLocked : 1 { false }; // This is cheaper than making setCompatibilityMode virtual.
 

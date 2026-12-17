@@ -173,6 +173,10 @@ public:
     WEBCORE_EXPORT virtual void setPrinting(bool printing, FloatSize pageSize, FloatSize originalPageSize, float maximumShrinkRatio, AdjustViewSize, NotifyUIProcess = NotifyUIProcess::Yes);
 
     NODELETE bool isPrinting() const { return m_isPrinting; }
+
+    WEBCORE_EXPORT void dispatchBeforePrintEvent();
+    WEBCORE_EXPORT void dispatchAfterPrintEvent();
+
     NODELETE WEBCORE_EXPORT RefPtr<Frame> parent() const;
 
 protected:

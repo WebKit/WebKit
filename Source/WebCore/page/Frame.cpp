@@ -50,6 +50,7 @@
 #include "WindowProxy.h"
 #include <ranges>
 #include <wtf/Assertions.h>
+#include <wtf/Borrow.h>
 #include <wtf/NeverDestroyed.h>
 
 namespace WebCore {
@@ -439,6 +440,27 @@ void Frame::setPrinting(bool printing, FloatSize pageSize, FloatSize originalPag
     m_isPrinting = printing;
     if (notifyUIProcess == NotifyUIProcess::Yes && m_settings->siteIsolationEnabled())
         loaderClient().setPrinting(printing, pageSize, originalPageSize, maximumShrinkRatio, shouldAdjustViewSize);
+}
+
+void Frame::dispatchBeforePrintEvent()
+{
+    Vector<Ref<Document>> documents;
+    Page::forEachDocumentWithinFrame(*this, [&](Document& document) {
+        document.setIsDispatchingBeforePrintEvent(true);
+        documents.append(document);
+    });
+
+    for (auto& document : borrow(documents))
+        document->dispatchBeforePrintEvent();
+    for (auto& document : borrow(documents))
+        document->setIsDispatchingBeforePrintEvent(false);
+}
+
+void Frame::dispatchAfterPrintEvent()
+{
+    Page::forEachDocumentWithinFrame(*this, [](Document& document) {
+        document.dispatchAfterPrintEvent();
+    });
 }
 
 SecurityOrigin& Frame::topOrigin() const

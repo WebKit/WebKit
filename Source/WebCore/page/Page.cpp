@@ -5063,10 +5063,12 @@ RenderingUpdateScheduler* Page::existingRenderingUpdateScheduler()
     return m_renderingUpdateScheduler.get();
 }
 
-void Page::forEachDocumentFromMainFrame(const Frame& mainFrame, NOESCAPE const Function<void(Document&)>& functor)
+void Page::forEachDocumentWithinFrame(const Frame& rootFrame, NOESCAPE const Function<void(Document&)>& functor)
 {
+    RefPtr stayWithin = rootFrame.tree().parent() ? &rootFrame : nullptr;
+
     Vector<Ref<Document>, 8> documents;
-    for (RefPtr frame = mainFrame; frame; frame = frame->tree().traverseNext()) {
+    for (RefPtr frame = rootFrame; frame; frame = frame->tree().traverseNext(stayWithin.get())) {
         RefPtr localFrame = dynamicDowncast<LocalFrame>(*frame);
         if (!localFrame)
             continue;
@@ -5080,7 +5082,7 @@ void Page::forEachDocumentFromMainFrame(const Frame& mainFrame, NOESCAPE const F
 
 void Page::forEachDocument(NOESCAPE const Function<void(Document&)>& functor) const
 {
-    forEachDocumentFromMainFrame(protect(mainFrame()), functor);
+    forEachDocumentWithinFrame(protect(mainFrame()), functor);
 }
 
 #if ENABLE(DEVICE_ORIENTATION)
@@ -5255,48 +5257,6 @@ ScrollLatchingController& Page::scrollLatchingController()
 }
 
 #endif // ENABLE(WHEEL_EVENT_LATCHING)
-
-enum class DispatchedOnDocumentEventLoop : bool { No, Yes };
-static void dispatchPrintEvent(Frame& mainFrame, const AtomString& eventType, DispatchedOnDocumentEventLoop dispatchedOnDocumentEventLoop)
-{
-    Vector<Ref<LocalFrame>> frames;
-    for (RefPtr frame = mainFrame; frame; frame = frame->tree().traverseNext()) {
-        RefPtr localFrame = dynamicDowncast<LocalFrame>(frame);
-        if (!localFrame)
-            continue;
-        frames.append(localFrame.releaseNonNull());
-    }
-
-    for (auto& frame : borrow(frames)) {
-        if (RefPtr window = frame->window()) {
-            auto dispatchEvent = [window = WTF::move(window), eventType] {
-                window->dispatchEvent(Event::create(eventType, Event::CanBubble::No, Event::IsCancelable::No), protect(window->document()).get());
-            };
-            if (dispatchedOnDocumentEventLoop == DispatchedOnDocumentEventLoop::No)
-                return dispatchEvent();
-            if (RefPtr document = frame->document())
-                document->queueTask(TaskSource::DOMManipulation, WTF::move(dispatchEvent));
-        }
-    }
-}
-
-void Page::dispatchBeforePrintEvent()
-{
-    SetForScope isDispatchingBeforePrintEvent { m_isDispatchingBeforePrintEvent, true };
-    dispatchPrintEvent(m_mainFrame, eventNames().beforeprintEvent, DispatchedOnDocumentEventLoop::No);
-}
-
-void Page::dispatchAfterPrintEvent()
-{
-    for (Ref canvas : std::exchange(m_canvasesRecordingForPrinting, { }))
-        canvas->stopRecordingForPrinting();
-    dispatchPrintEvent(m_mainFrame, eventNames().afterprintEvent, DispatchedOnDocumentEventLoop::Yes);
-}
-
-void Page::addCanvasRecordingForPrinting(CanvasRenderingContext& canvas)
-{
-    m_canvasesRecordingForPrinting.add(canvas);
-}
 
 #if ENABLE(APPLE_PAY)
 void Page::setPaymentCoordinator(Ref<PaymentCoordinator>&& paymentCoordinator)

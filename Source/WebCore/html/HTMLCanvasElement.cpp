@@ -1117,6 +1117,7 @@ void HTMLCanvasElement::didMoveToNewDocument(Document& oldDocument, Document& ne
 {
     ActiveDOMObject::didMoveToNewDocument(newDocument);
     if (RefPtr context = renderingContext()) {
+        context->stopRecordingForPrinting();
         oldDocument.removeCanvasNeedingPreparationForDisplayOrFlush(*context);
         newDocument.addCanvasNeedingPreparationForDisplayOrFlush(*context);
     }
