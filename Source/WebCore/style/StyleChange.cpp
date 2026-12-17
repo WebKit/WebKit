@@ -82,6 +82,15 @@ OptionSet<Change> determineChanges(const Style::ComputedStyle& s1, const Style::
     return result;
 }
 
+bool markerStyleDiffers(const Style::ComputedStyle& s1, const Style::ComputedStyle& s2)
+{
+    CheckedPtr markerStyle1 = s1.pseudoElementStyle({ PseudoElementType::Marker });
+    CheckedPtr markerStyle2 = s2.pseudoElementStyle({ PseudoElementType::Marker });
+    if (!markerStyle1 || !markerStyle2)
+        return markerStyle1 != markerStyle2;
+    return !!determineChanges(*markerStyle1, *markerStyle2);
+}
+
 TextStream& operator<<(TextStream& ts, Change change)
 {
     switch (change) {
