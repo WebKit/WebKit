@@ -27,6 +27,7 @@
 
 #import "Helpers/cocoa/HTTPServer.h"
 #import "Helpers/PlatformUtilities.h"
+#import "Helpers/cocoa/SiteIsolationTestUtilities.h"
 #import "Helpers/cocoa/SiteIsolationUtilities.h"
 #import "Helpers/Test.h"
 #import "Helpers/cocoa/TestNavigationDelegate.h"
@@ -1320,6 +1321,122 @@ TEST(WKBackForwardList, GoBackToPageAfterNavigatingIframeAndRestoringSession)
     [webView goBack];
     EXPECT_WK_STREQ([webView _test_waitForAlert], "b");
     EXPECT_WK_STREQ([webView URL].absoluteString, server.request("/example"_s).URL.absoluteString.UTF8String);
+}
+
+static RetainPtr<NSURL> createDirectoryWithFileIframePage()
+{
+    RetainPtr directory = [NSURL fileURLWithPath:[NSTemporaryDirectory() stringByAppendingPathComponent:NSUUID.UUID.UUIDString] isDirectory:YES];
+    EXPECT_TRUE([NSFileManager.defaultManager createDirectoryAtURL:directory.get() withIntermediateDirectories:YES attributes:nil error:nil]);
+    EXPECT_TRUE([@"<iframe src='child.html'></iframe>" writeToURL:[directory URLByAppendingPathComponent:@"main.html"] atomically:YES encoding:NSUTF8StringEncoding error:nil]);
+    EXPECT_TRUE([@"child" writeToURL:[directory URLByAppendingPathComponent:@"child.html"] atomically:YES encoding:NSUTF8StringEncoding error:nil]);
+    return directory;
+}
+
+static RetainPtr<WKWebView> createWebViewWithoutSiteIsolation()
+{
+    RetainPtr configuration = adoptNS([[WKWebViewConfiguration alloc] init]);
+    TestWebKitAPI::setFeatureEnabled(configuration.get(), @"SiteIsolationEnabled", false);
+    return adoptNS([[WKWebView alloc] initWithFrame:CGRectMake(0, 0, 800, 600) configuration:configuration.get()]);
+}
+
+struct FileIframeLoadResult {
+    bool processTerminated { false };
+    bool navigationFailed { false };
+    bool childFrameLoaded { false };
+};
+
+static FileIframeLoadResult waitForFileIframeLoad(TestNavigationDelegate *delegate, void (^startLoad)(void))
+{
+    __block FileIframeLoadResult result;
+    __block bool done = false;
+    delegate.didFinishNavigation = ^(WKWebView *, WKNavigation *) {
+        done = true;
+    };
+    delegate.didFailProvisionalNavigation = ^(WKWebView *, WKNavigation *, NSError *) {
+        result.navigationFailed = true;
+        done = true;
+    };
+    delegate.didFailNavigation = ^(WKWebView *, WKNavigation *, NSError *) {
+        result.navigationFailed = true;
+        done = true;
+    };
+    delegate.webContentProcessDidTerminate = ^(WKWebView *, _WKProcessTerminationReason) {
+        result.processTerminated = true;
+        done = true;
+    };
+    delegate.didFinishLoadWithRequestInFrame = ^(WKWebView *, NSURLRequest *request, WKFrameInfo *frame) {
+        if (!frame.isMainFrame && [request.URL.lastPathComponent isEqualToString:@"child.html"])
+            result.childFrameLoaded = true;
+    };
+    startLoad();
+    TestWebKitAPI::Util::run(&done);
+    delegate.didFinishNavigation = nil;
+    delegate.didFailProvisionalNavigation = nil;
+    delegate.didFailNavigation = nil;
+    delegate.webContentProcessDidTerminate = nil;
+    delegate.didFinishLoadWithRequestInFrame = nil;
+    return result;
+}
+
+TEST(WKBackForwardList, ReloadAfterWebContentTerminationWithFileIframe)
+{
+    RetainPtr directory = createDirectoryWithFileIframePage();
+    RetainPtr mainURL = [directory URLByAppendingPathComponent:@"main.html"];
+
+    RetainPtr webView = createWebViewWithoutSiteIsolation();
+    RetainPtr delegate = adoptNS([TestNavigationDelegate new]);
+    [webView setNavigationDelegate:delegate.get()];
+
+    auto result = waitForFileIframeLoad(delegate.get(), ^{
+        [webView loadFileURL:mainURL.get() allowingReadAccessToURL:directory.get()];
+    });
+    EXPECT_FALSE(result.processTerminated);
+    EXPECT_FALSE(result.navigationFailed);
+    EXPECT_TRUE(result.childFrameLoaded);
+
+    [webView _killWebContentProcessAndResetState];
+
+    result = waitForFileIframeLoad(delegate.get(), ^{
+        [webView reload];
+    });
+    EXPECT_FALSE(result.processTerminated);
+    EXPECT_FALSE(result.navigationFailed);
+    EXPECT_TRUE(result.childFrameLoaded);
+
+    [NSFileManager.defaultManager removeItemAtURL:directory.get() error:nil];
+}
+
+TEST(WKBackForwardList, InteractionStateRestorationWithFileIframe)
+{
+    RetainPtr directory = createDirectoryWithFileIframePage();
+    RetainPtr mainURL = [directory URLByAppendingPathComponent:@"main.html"];
+
+    RetainPtr webView = createWebViewWithoutSiteIsolation();
+    RetainPtr delegate = adoptNS([TestNavigationDelegate new]);
+    [webView setNavigationDelegate:delegate.get()];
+
+    auto result = waitForFileIframeLoad(delegate.get(), ^{
+        [webView loadFileURL:mainURL.get() allowingReadAccessToURL:directory.get()];
+    });
+    EXPECT_FALSE(result.processTerminated);
+    EXPECT_FALSE(result.navigationFailed);
+    EXPECT_TRUE(result.childFrameLoaded);
+
+    RetainPtr interactionState = [webView interactionState];
+
+    RetainPtr restoredWebView = createWebViewWithoutSiteIsolation();
+    RetainPtr restoredDelegate = adoptNS([TestNavigationDelegate new]);
+    [restoredWebView setNavigationDelegate:restoredDelegate.get()];
+
+    result = waitForFileIframeLoad(restoredDelegate.get(), ^{
+        [restoredWebView setInteractionState:interactionState.get()];
+    });
+    EXPECT_FALSE(result.processTerminated);
+    EXPECT_FALSE(result.navigationFailed);
+    EXPECT_TRUE(result.childFrameLoaded);
+    EXPECT_WK_STREQ([restoredWebView URL].absoluteString, mainURL.get().absoluteString);
+
+    [NSFileManager.defaultManager removeItemAtURL:directory.get() error:nil];
 }
 
 TEST(WKBackForwardList, RestoreSessionForSiteWithCOOP)
