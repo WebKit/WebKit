@@ -72,7 +72,7 @@ public:
     WEBCORE_EXPORT static std::optional<FetchBody> fromFormData(ScriptExecutionContext&, Ref<FormData>&&);
 
     void loadingFailed(const Exception&);
-    void loadingSucceeded(const String& contentType);
+    void loadingSucceeded(const std::optional<MIMEType>&);
 
     RefPtr<FormData> bodyAsFormData() const;
 

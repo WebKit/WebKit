@@ -41,6 +41,7 @@
 #include "JSDOMConvertStrings.h"
 #include "JSDOMFormData.h"
 #include "JSDOMPromiseDeferred.h"
+#include "MIMEType.h"
 #include "PendingStreamState.h"
 #include "ReadableStreamSource.h"
 #include "ReadableStreamToSharedBufferSink.h"
@@ -197,7 +198,7 @@ void FetchBody::consume(FetchBodyOwner& owner, Ref<DeferredPromise>&& promise)
         return;
     }
 
-    protect(consumer())->resolve(WTF::move(promise), owner.contentType(), &owner, m_readableStream.get());
+    protect(consumer())->resolve(WTF::move(promise), owner.mimeType(), &owner, m_readableStream.get());
 }
 
 void FetchBody::consumeAsStream(FetchBodyOwner& owner, FetchBodySource& source)
@@ -228,20 +229,20 @@ void FetchBody::consumeAsStream(FetchBodyOwner& owner, FetchBodySource& source)
 
 void FetchBody::consumeArrayBuffer(FetchBodyOwner& owner, Ref<DeferredPromise>&& promise)
 {
-    protect(consumer())->resolveWithData(WTF::move(promise), owner.contentType(), protect(arrayBufferBody())->span());
+    protect(consumer())->resolveWithData(WTF::move(promise), owner.mimeType(), protect(arrayBufferBody())->span());
     m_data = nullptr;
 }
 
 void FetchBody::consumeArrayBufferView(FetchBodyOwner& owner, Ref<DeferredPromise>&& promise)
 {
-    protect(consumer())->resolveWithData(WTF::move(promise), owner.contentType(), protect(arrayBufferViewBody())->span());
+    protect(consumer())->resolveWithData(WTF::move(promise), owner.mimeType(), protect(arrayBufferViewBody())->span());
     m_data = nullptr;
 }
 
 void FetchBody::consumeText(FetchBodyOwner& owner, Ref<DeferredPromise>&& promise, const String& text)
 {
     auto data = utf8Bytes(text);
-    protect(consumer())->resolveWithData(WTF::move(promise), owner.contentType(), borrow(data)->span());
+    protect(consumer())->resolveWithData(WTF::move(promise), owner.mimeType(), borrow(data)->span());
     m_data = nullptr;
 }
 
@@ -256,7 +257,7 @@ void FetchBody::consumeBlob(FetchBodyOwner& owner, Ref<DeferredPromise>&& promis
 
 void FetchBody::consumeFormData(FetchBodyOwner& owner, Ref<DeferredPromise>&& promise)
 {
-    protect(consumer())->resolveWithFormData(WTF::move(promise), owner.contentType(), protect(formDataBody()).get(), protect(owner.scriptExecutionContext()).get());
+    protect(consumer())->resolveWithFormData(WTF::move(promise), owner.mimeType(), protect(formDataBody()).get(), protect(owner.scriptExecutionContext()).get());
     m_data = nullptr;
 }
 
@@ -265,9 +266,9 @@ void FetchBody::loadingFailed(const Exception& exception)
     protect(consumer())->loadingFailed(exception);
 }
 
-void FetchBody::loadingSucceeded(const String& contentType)
+void FetchBody::loadingSucceeded(const std::optional<MIMEType>& mimeType)
 {
-    protect(consumer())->loadingSucceeded(contentType);
+    protect(consumer())->loadingSucceeded(mimeType);
 }
 
 RefPtr<FormData> FetchBody::bodyAsFormData() const
