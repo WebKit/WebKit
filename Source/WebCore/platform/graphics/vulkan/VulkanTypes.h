@@ -33,6 +33,7 @@
 #include <wtf/text/CString.h>
 #include <wtf/text/UTF8CStringView.h>
 #include <wtf/text/WTFString.h>
+#include <wtf/unix/UnixFileDescriptor.h>
 
 namespace WebCore {
 
@@ -70,9 +71,51 @@ struct PhysicalDeviceIDProperties : Structure<VkPhysicalDeviceIDProperties, VK_S
     std::span<const uint8_t> driverUUID() const;
 };
 
+struct FormatProperties : Structure<VkFormatProperties2, VK_STRUCTURE_TYPE_FORMAT_PROPERTIES_2> {
+};
+
+struct DRMFormatModifierPropertiesList : Structure<VkDrmFormatModifierPropertiesListEXT, VK_STRUCTURE_TYPE_DRM_FORMAT_MODIFIER_PROPERTIES_LIST_EXT> {
+};
+
+struct PhysicalDeviceImageFormatInfo : Structure<VkPhysicalDeviceImageFormatInfo2, VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_IMAGE_FORMAT_INFO_2> {
+    PhysicalDeviceImageFormatInfo(VkFormat, VkImageTiling, VkImageUsageFlags);
+};
+
+struct PhysicalDeviceExternalImageFormatInfo : Structure<VkPhysicalDeviceExternalImageFormatInfo, VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_EXTERNAL_IMAGE_FORMAT_INFO> {
+    explicit PhysicalDeviceExternalImageFormatInfo(VkExternalMemoryHandleTypeFlagBits);
+};
+
+struct PhysicalDeviceImageDRMFormatModifierInfo : Structure<VkPhysicalDeviceImageDrmFormatModifierInfoEXT, VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_IMAGE_DRM_FORMAT_MODIFIER_INFO_EXT> {
+    explicit PhysicalDeviceImageDRMFormatModifierInfo(uint64_t modifier);
+};
+
+struct ImageFormatProperties : Structure<VkImageFormatProperties2, VK_STRUCTURE_TYPE_IMAGE_FORMAT_PROPERTIES_2> {
+};
+
+struct ExternalImageFormatProperties : Structure<VkExternalImageFormatProperties, VK_STRUCTURE_TYPE_EXTERNAL_IMAGE_FORMAT_PROPERTIES> {
+    VkExternalMemoryFeatureFlags features() const { return value().externalMemoryProperties.externalMemoryFeatures; }
+};
+
+struct PhysicalDeviceExternalSemaphoreInfo : Structure<VkPhysicalDeviceExternalSemaphoreInfo, VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_EXTERNAL_SEMAPHORE_INFO> {
+    explicit PhysicalDeviceExternalSemaphoreInfo(VkExternalSemaphoreHandleTypeFlagBits);
+};
+
+struct ExternalSemaphoreProperties : Structure<VkExternalSemaphoreProperties, VK_STRUCTURE_TYPE_EXTERNAL_SEMAPHORE_PROPERTIES> {
+};
+
 struct PhysicalDevice : BorrowedHandle<VkPhysicalDevice> {
     void fillProperties(PhysicalDeviceProperties&) const;
+    void fillFormatProperties(VkFormat, FormatProperties&) const;
+    [[nodiscard]] VkResult fillImageFormatProperties(const PhysicalDeviceImageFormatInfo&, ImageFormatProperties&) const;
+    void fillExternalSemaphoreProperties(const PhysicalDeviceExternalSemaphoreInfo&, ExternalSemaphoreProperties&) const;
     Vector<QueueFamilyProperties> queueFamilies() const;
+    [[nodiscard]] Result<Vector<VkExtensionProperties>> availableExtensions() const;
+
+    //
+    // Returns the device extensions to enable, besides VK_KHR_external_memory_fd,
+    // for DMA-BUF sharing, or nothing when the device does not support it.
+    //
+    [[nodiscard]] Vector<const char*> dmaBufSharingExtensions() const;
 };
 
 struct Queue : BorrowedHandle<VkQueue> {
@@ -81,6 +124,9 @@ struct Queue : BorrowedHandle<VkQueue> {
 
 struct DeviceCreateInfo : Structure<VkDeviceCreateInfo, VK_STRUCTURE_TYPE_DEVICE_CREATE_INFO> {
     DeviceCreateInfo(const DeviceQueueCreateInfo&, std::span<const char* const> enabledExtensions = { });
+};
+
+struct MemoryFDProperties : Structure<VkMemoryFdPropertiesKHR, VK_STRUCTURE_TYPE_MEMORY_FD_PROPERTIES_KHR> {
 };
 
 struct Device : Handle<VkDevice> {
@@ -100,12 +146,35 @@ struct Device : Handle<VkDevice> {
 
     const PhysicalDevice& physicalDevice() const LIFETIME_BOUND { return m_physicalDevice; }
     const Vector<ASCIICString>& enabledExtensions() const LIFETIME_BOUND { return m_enabledExtensions; }
+    [[nodiscard]] bool hasEnabledExtension(const char* const extensionName) const;
 
     uint32_t queueFamilyIndex() const { return m_queueFamilyIndex; }
     const Queue& queue() const LIFETIME_BOUND WTF_REQUIRES_LOCK(m_queueLock) { return m_queue; }
 
     // Also hold it around vkDeviceWaitIdle(), which uses the queue too.
     Lock& queueLock() const LIFETIME_BOUND WTF_RETURNS_LOCK(m_queueLock) { return m_queueLock; }
+
+    //
+    // Whether images can be imported from DMA-BUFs with explicit DRM format
+    // modifiers, handed over to other queue families, and synchronized with
+    // other processes through semaphores exchanged as sync files.
+    //
+    [[nodiscard]] bool supportsDMABufSharing() const { return m_supportsDMABufSharing; }
+
+    //
+    // Returns the DRM format modifiers with which images of the given format and
+    // usage can be imported from DMA-BUFs. Modifiers with several memory planes,
+    // for example the ones that carry compression metadata, are included.
+    //
+    [[nodiscard]] Vector<uint64_t> importableDRMFormatModifiers(VkFormat, VkImageUsageFlags) const;
+
+    struct DMABufImportLimits {
+        uint32_t planeCount { 0 };
+        VkExtent3D maxExtent { };
+    };
+    [[nodiscard]] std::optional<DMABufImportLimits> dmaBufImportLimits(VkFormat, uint64_t modifier, VkImageUsageFlags) const;
+
+    [[nodiscard]] VkResult fillMemoryFDProperties(VkExternalMemoryHandleTypeFlagBits, int fd, MemoryFDProperties&) const;
 
     // The per-device dispatch table from volk, to call device functions without
     // the global device prototypes (see VulkanVolk.h).
@@ -121,6 +190,7 @@ private:
     // The lock guards the use of the queue. The handle only changes when an unshared device is moved.
     Queue m_queue;
     Vector<ASCIICString> m_enabledExtensions;
+    bool m_supportsDMABufSharing { false };
 };
 
 //
@@ -174,6 +244,11 @@ struct MemoryAllocateInfo : Structure<VkMemoryAllocateInfo, VK_STRUCTURE_TYPE_ME
     MemoryAllocateInfo(VkDeviceSize, uint32_t memoryTypeIndex);
 };
 
+struct ImportMemoryFDInfo : Structure<VkImportMemoryFdInfoKHR, VK_STRUCTURE_TYPE_IMPORT_MEMORY_FD_INFO_KHR> {
+    // A successful allocation takes ownership of the file descriptor.
+    ImportMemoryFDInfo(VkExternalMemoryHandleTypeFlagBits, int fd);
+};
+
 struct DeviceMemory : DeviceHandle<VkDeviceMemory, &VolkDeviceTable::vkFreeMemory> {
     [[nodiscard]] static Result<DeviceMemory> allocate(const Device&, const MemoryAllocateInfo&);
 
@@ -184,6 +259,14 @@ private:
 struct ImageCreateInfo : Structure<VkImageCreateInfo, VK_STRUCTURE_TYPE_IMAGE_CREATE_INFO> {
     // Describes a 2D image with a single sample, mipmap level and array layer.
     ImageCreateInfo(VkFormat, VkExtent2D, VkImageTiling, VkImageUsageFlags);
+};
+
+struct ExternalMemoryImageCreateInfo : Structure<VkExternalMemoryImageCreateInfo, VK_STRUCTURE_TYPE_EXTERNAL_MEMORY_IMAGE_CREATE_INFO> {
+    explicit ExternalMemoryImageCreateInfo(VkExternalMemoryHandleTypeFlags);
+};
+
+struct ImageDRMFormatModifierExplicitCreateInfo : Structure<VkImageDrmFormatModifierExplicitCreateInfoEXT, VK_STRUCTURE_TYPE_IMAGE_DRM_FORMAT_MODIFIER_EXPLICIT_CREATE_INFO_EXT> {
+    ImageDRMFormatModifierExplicitCreateInfo(uint64_t modifier, std::span<const VkSubresourceLayout> planeLayouts LIFETIME_BOUND);
 };
 
 struct Image : DeviceHandle<VkImage, &VolkDeviceTable::vkDestroyImage> {
@@ -205,9 +288,27 @@ struct SemaphoreCreateInfo : Structure<VkSemaphoreCreateInfo, VK_STRUCTURE_TYPE_
 
 struct Semaphore : DeviceHandle<VkSemaphore, &VolkDeviceTable::vkDestroySemaphore> {
     [[nodiscard]] static Result<Semaphore> create(const Device&, const SemaphoreCreateInfo&);
+    // Creates a semaphore whose payload can be exported as a sync file.
+    [[nodiscard]] static Result<Semaphore> createExportable(const Device&);
+
+    //
+    // Exports the payload as a sync file, which requires a semaphore created with
+    // createExportable() and a pending or completed signal operation, and leaves
+    // the semaphore unsignaled. The descriptor is null when the semaphore was
+    // already signaled.
+    //
+    [[nodiscard]] Result<UnixFileDescriptor> exportSyncFile() const;
+
+    //
+    // Replaces the payload with a sync file until the next wait operation. A null
+    // descriptor means that the sync file was already signaled.
+    //
+    [[nodiscard]] VkResult importSyncFile(UnixFileDescriptor) const;
 
 private:
     using DeviceHandle::DeviceHandle;
+
+    bool m_isExportable { false };
 };
 
 struct Instance : Handle<VkInstance> {

@@ -28,7 +28,6 @@
 #if USE(VULKAN)
 #include "Helpers/Test.h"
 #include <WebCore/VulkanUtilities.h>
-#include <algorithm>
 #include <atomic>
 #include <wtf/Threading.h>
 #include <wtf/Vector.h>
@@ -50,9 +49,7 @@ TEST(VulkanDevice, SharedBetweenThreads)
     ASSERT_LT(device->queueFamilyIndex(), queueFamilies.size());
     EXPECT_TRUE(queueFamilies[device->queueFamilyIndex()].queueFlags & VK_QUEUE_GRAPHICS_BIT);
 
-    EXPECT_TRUE(std::ranges::any_of(device->enabledExtensions(), [](const ASCIICString& name) {
-        return UTF8CStringView::unsafeFromUTF8(name.data()) == UTF8CStringView::unsafeFromUTF8(VK_KHR_EXTERNAL_MEMORY_FD_EXTENSION_NAME);
-    }));
+    EXPECT_TRUE(device->hasEnabledExtension(VK_KHR_EXTERNAL_MEMORY_FD_EXTENSION_NAME));
 
     // Other threads see the same device and share its queue.
     std::atomic<unsigned> successfulWaits { 0 };
