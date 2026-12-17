@@ -446,4 +446,206 @@ TEST(WKWebViewMagnification, UIDelegateIsToldScrollPositionPastDocumentAfterZoom
     EXPECT_LT([delegate endScrollPosition].y, -10);
 }
 
+TEST(WKWebViewMagnification, ResizingAfterPinchingBackToUnityUpdatesViewportAndFiresResize)
+{
+    RetainPtr webView = webViewWithMagnificationAllowed();
+    [webView synchronouslyLoadHTMLString:
+        @"<!DOCTYPE html><style>html, body { margin: 0; width: 100%; height: 2000px; }</style><script>"
+        @"window.__resizeCount = 0; window.__visualViewportResizeCount = 0;"
+        @"window.addEventListener('resize', () => window.__resizeCount++);"
+        @"visualViewport.addEventListener('resize', () => window.__visualViewportResizeCount++);"
+        @"</script>"];
+    [webView waitForNextPresentationUpdate];
+
+    EXPECT_GT(pinchToZoomAndSettle(webView.get()), 1.5);
+    EXPECT_EQ(pinchAndSettle(webView.get(), -0.1, 30), 1);
+    EXPECT_EQ([[webView objectByEvaluatingJavaScript:@"window.__resizeCount"] intValue], 0);
+
+    [webView objectByEvaluatingJavaScript:@"window.__visualViewportResizeCount = 0"];
+
+    [webView setFrame:NSMakeRect(0, 0, 900, 550)];
+    [webView waitForNextPresentationUpdate];
+
+    int clientWidth = [[webView objectByEvaluatingJavaScript:@"document.documentElement.clientWidth"] intValue];
+    int clientHeight = [[webView objectByEvaluatingJavaScript:@"document.documentElement.clientHeight"] intValue];
+    EXPECT_EQ([[webView objectByEvaluatingJavaScript:@"window.innerWidth"] intValue], 900);
+    EXPECT_EQ([[webView objectByEvaluatingJavaScript:@"window.innerHeight"] intValue], 550);
+    EXPECT_NEAR([[webView objectByEvaluatingJavaScript:@"visualViewport.width"] doubleValue], clientWidth, 1);
+    EXPECT_NEAR([[webView objectByEvaluatingJavaScript:@"visualViewport.height"] doubleValue], clientHeight, 1);
+    EXPECT_EQ([[webView objectByEvaluatingJavaScript:@"window.__resizeCount"] intValue], 1);
+    EXPECT_EQ([[webView objectByEvaluatingJavaScript:@"window.__visualViewportResizeCount"] intValue], 1);
+
+    [webView setFrame:NSMakeRect(0, 0, 500, 350)];
+    [webView waitForNextPresentationUpdate];
+
+    clientWidth = [[webView objectByEvaluatingJavaScript:@"document.documentElement.clientWidth"] intValue];
+    clientHeight = [[webView objectByEvaluatingJavaScript:@"document.documentElement.clientHeight"] intValue];
+    EXPECT_EQ([[webView objectByEvaluatingJavaScript:@"window.innerWidth"] intValue], 500);
+    EXPECT_EQ([[webView objectByEvaluatingJavaScript:@"window.innerHeight"] intValue], 350);
+    EXPECT_NEAR([[webView objectByEvaluatingJavaScript:@"visualViewport.width"] doubleValue], clientWidth, 1);
+    EXPECT_NEAR([[webView objectByEvaluatingJavaScript:@"visualViewport.height"] doubleValue], clientHeight, 1);
+    EXPECT_EQ([[webView objectByEvaluatingJavaScript:@"window.__resizeCount"] intValue], 2);
+    EXPECT_EQ([[webView objectByEvaluatingJavaScript:@"window.__visualViewportResizeCount"] intValue], 2);
+}
+
+TEST(WKWebViewMagnification, ResizingWhileMagnifiedUpdatesViewportAndFiresResize)
+{
+    RetainPtr webView = webViewWithMagnificationAllowed();
+    [webView synchronouslyLoadHTMLString:
+        @"<!DOCTYPE html><style>"
+        @"html, body { margin: 0; width: 100%; height: 2000px; }"
+        @"#fixed { position: fixed; inset: 0; }"
+        @"</style><div id='fixed'></div><script>"
+        @"window.__resizeCount = 0; window.__visualViewportResizeCount = 0;"
+        @"window.addEventListener('resize', () => window.__resizeCount++);"
+        @"visualViewport.addEventListener('resize', () => window.__visualViewportResizeCount++);"
+        @"</script>"];
+    [webView waitForNextPresentationUpdate];
+
+    double scale = pinchToZoomAndSettle(webView.get());
+    EXPECT_GT(scale, 1.5);
+    EXPECT_EQ([[webView objectByEvaluatingJavaScript:@"window.__resizeCount"] intValue], 0);
+
+    [webView objectByEvaluatingJavaScript:@"window.__visualViewportResizeCount = 0"];
+
+    [webView setFrame:NSMakeRect(0, 0, 900, 600)];
+    [webView waitForNextPresentationUpdate];
+
+    double clientWidth = [[webView objectByEvaluatingJavaScript:@"document.documentElement.clientWidth"] doubleValue];
+    double clientHeight = [[webView objectByEvaluatingJavaScript:@"document.documentElement.clientHeight"] doubleValue];
+    EXPECT_GE(clientWidth, 880);
+    EXPECT_GE(clientHeight, 580);
+    EXPECT_NEAR([[webView objectByEvaluatingJavaScript:@"window.innerWidth"] doubleValue], 900 / scale, 2);
+    EXPECT_NEAR([[webView objectByEvaluatingJavaScript:@"window.innerHeight"] doubleValue], 600 / scale, 2);
+    EXPECT_NEAR([[webView objectByEvaluatingJavaScript:@"visualViewport.width"] doubleValue], clientWidth / scale, 2);
+    EXPECT_NEAR([[webView objectByEvaluatingJavaScript:@"visualViewport.height"] doubleValue], clientHeight / scale, 2);
+    EXPECT_NEAR([[webView objectByEvaluatingJavaScript:@"document.getElementById('fixed').getBoundingClientRect().width"] doubleValue], clientWidth, 1);
+    EXPECT_NEAR([[webView objectByEvaluatingJavaScript:@"document.getElementById('fixed').getBoundingClientRect().height"] doubleValue], clientHeight, 1);
+    EXPECT_EQ([[webView objectByEvaluatingJavaScript:@"window.__resizeCount"] intValue], 1);
+    EXPECT_GE([[webView objectByEvaluatingJavaScript:@"window.__visualViewportResizeCount"] intValue], 1);
+
+    [webView objectByEvaluatingJavaScript:@"window.scrollTo(100000, 0)"];
+    [webView waitForNextPresentationUpdate];
+
+    [webView setFrame:NSMakeRect(0, 0, 500, 350)];
+    [webView waitForNextPresentationUpdate];
+
+    clientWidth = [[webView objectByEvaluatingJavaScript:@"document.documentElement.clientWidth"] doubleValue];
+    clientHeight = [[webView objectByEvaluatingJavaScript:@"document.documentElement.clientHeight"] doubleValue];
+    EXPECT_GE(clientWidth, 480);
+    EXPECT_LE(clientWidth, 500);
+    EXPECT_GE(clientHeight, 330);
+    EXPECT_LE(clientHeight, 350);
+    EXPECT_NEAR([[webView objectByEvaluatingJavaScript:@"window.innerWidth"] doubleValue], 500 / scale, 2);
+    EXPECT_NEAR([[webView objectByEvaluatingJavaScript:@"window.innerHeight"] doubleValue], 350 / scale, 2);
+    double visualViewportWidth = [[webView objectByEvaluatingJavaScript:@"visualViewport.width"] doubleValue];
+    double visualViewportHeight = [[webView objectByEvaluatingJavaScript:@"visualViewport.height"] doubleValue];
+    EXPECT_NEAR(visualViewportWidth, clientWidth / scale, 2);
+    EXPECT_NEAR(visualViewportHeight, clientHeight / scale, 2);
+    EXPECT_NEAR([[webView objectByEvaluatingJavaScript:@"window.scrollX"] doubleValue], clientWidth - visualViewportWidth, 2);
+    EXPECT_NEAR([[webView objectByEvaluatingJavaScript:@"visualViewport.pageLeft - visualViewport.offsetLeft"] doubleValue], 0, 1);
+    EXPECT_NEAR([[webView objectByEvaluatingJavaScript:@"document.getElementById('fixed').getBoundingClientRect().left - document.documentElement.getBoundingClientRect().left"] doubleValue], 0, 1);
+    EXPECT_NEAR([[webView objectByEvaluatingJavaScript:@"document.getElementById('fixed').getBoundingClientRect().width"] doubleValue], clientWidth, 1);
+    EXPECT_NEAR([[webView objectByEvaluatingJavaScript:@"document.getElementById('fixed').getBoundingClientRect().height"] doubleValue], clientHeight, 1);
+    EXPECT_EQ([[webView objectByEvaluatingJavaScript:@"window.__resizeCount"] intValue], 2);
+}
+
+TEST(WKWebViewMagnification, ChangingObscuredInsetsAfterPinchingBackToUnityUpdatesViewportAndFiresResize)
+{
+    RetainPtr webView = webViewWithMagnificationAllowed();
+    [webView _setAutomaticallyAdjustsContentInsets:NO];
+    [webView synchronouslyLoadHTMLString:
+        @"<!DOCTYPE html><style>html, body { margin: 0; width: 100%; height: 2000px; }</style><script>"
+        @"window.__resizeCount = 0; window.__visualViewportResizeCount = 0;"
+        @"window.addEventListener('resize', () => window.__resizeCount++);"
+        @"visualViewport.addEventListener('resize', () => window.__visualViewportResizeCount++);"
+        @"</script>"];
+    [webView waitForNextPresentationUpdate];
+
+    EXPECT_GT(pinchToZoomAndSettle(webView.get()), 1.5);
+    EXPECT_EQ(pinchAndSettle(webView.get(), -0.1, 30), 1);
+    EXPECT_EQ([[webView objectByEvaluatingJavaScript:@"window.__resizeCount"] intValue], 0);
+
+    [webView objectByEvaluatingJavaScript:@"window.__visualViewportResizeCount = 0"];
+
+    [webView setObscuredContentInsets:NSEdgeInsetsMake(50, 0, 0, 0)];
+    [webView waitForNextPresentationUpdate];
+
+    int clientHeight = [[webView objectByEvaluatingJavaScript:@"document.documentElement.clientHeight"] intValue];
+    EXPECT_EQ([[webView objectByEvaluatingJavaScript:@"window.innerWidth"] intValue], 600);
+    EXPECT_EQ([[webView objectByEvaluatingJavaScript:@"window.innerHeight"] intValue], 350);
+    EXPECT_NEAR([[webView objectByEvaluatingJavaScript:@"visualViewport.height"] doubleValue], clientHeight, 1);
+    EXPECT_EQ([[webView objectByEvaluatingJavaScript:@"window.__resizeCount"] intValue], 1);
+    EXPECT_EQ([[webView objectByEvaluatingJavaScript:@"window.__visualViewportResizeCount"] intValue], 1);
+}
+
+TEST(WKWebViewMagnification, ChangingObscuredInsetsWhileMagnifiedUpdatesViewportAndFiresResize)
+{
+    RetainPtr webView = webViewWithMagnificationAllowed();
+    [webView _setAutomaticallyAdjustsContentInsets:NO];
+    [webView synchronouslyLoadHTMLString:
+        @"<!DOCTYPE html><style>"
+        @"html, body { margin: 0; width: 100%; height: 2000px; }"
+        @"#fixed { position: fixed; inset: 0; }"
+        @"</style><div id='fixed'></div><script>"
+        @"window.__resizeCount = 0; window.__visualViewportResizeCount = 0;"
+        @"window.addEventListener('resize', () => window.__resizeCount++);"
+        @"visualViewport.addEventListener('resize', () => window.__visualViewportResizeCount++);"
+        @"</script>"];
+    [webView waitForNextPresentationUpdate];
+
+    double scale = pinchToZoomAndSettle(webView.get());
+    EXPECT_GT(scale, 1.5);
+    EXPECT_EQ([[webView objectByEvaluatingJavaScript:@"window.__resizeCount"] intValue], 0);
+
+    [webView objectByEvaluatingJavaScript:@"window.__visualViewportResizeCount = 0"];
+
+    [webView setObscuredContentInsets:NSEdgeInsetsMake(50, 0, 0, 0)];
+    [webView waitForNextPresentationUpdate];
+
+    double clientHeight = [[webView objectByEvaluatingJavaScript:@"document.documentElement.clientHeight"] doubleValue];
+    EXPECT_GE(clientHeight, 330);
+    EXPECT_LE(clientHeight, 350);
+    EXPECT_NEAR([[webView objectByEvaluatingJavaScript:@"window.innerWidth"] doubleValue], 600 / scale, 2);
+    EXPECT_NEAR([[webView objectByEvaluatingJavaScript:@"window.innerHeight"] doubleValue], 350 / scale, 2);
+    EXPECT_NEAR([[webView objectByEvaluatingJavaScript:@"visualViewport.height"] doubleValue], clientHeight / scale, 2);
+    EXPECT_NEAR([[webView objectByEvaluatingJavaScript:@"document.getElementById('fixed').getBoundingClientRect().height"] doubleValue], clientHeight, 1);
+    EXPECT_EQ([[webView objectByEvaluatingJavaScript:@"window.__resizeCount"] intValue], 1);
+    EXPECT_GE([[webView objectByEvaluatingJavaScript:@"window.__visualViewportResizeCount"] intValue], 1);
+}
+
+TEST(WKWebViewMagnification, ResizingWhileMagnifiedWithFixedLayoutUpdatesViewport)
+{
+    RetainPtr webView = webViewWithMagnificationAllowed();
+    [webView synchronouslyLoadHTMLString:
+        @"<!DOCTYPE html><style>html, body { margin: 0; width: 800px; height: 2000px; }</style><script>"
+        @"window.__visualViewportResizeCount = 0;"
+        @"visualViewport.addEventListener('resize', () => window.__visualViewportResizeCount++);"
+        @"</script>"];
+    [webView _setLayoutMode:_WKLayoutModeFixedSize];
+    [webView _setFixedLayoutSize:NSMakeSize(800, 1200)];
+    [webView waitForNextPresentationUpdate];
+
+    EXPECT_EQ([[webView objectByEvaluatingJavaScript:@"document.documentElement.clientWidth"] intValue], 800);
+
+    double scale = pinchToZoomAndSettle(webView.get());
+    EXPECT_GT(scale, 1.5);
+
+    [webView objectByEvaluatingJavaScript:@"window.__visualViewportResizeCount = 0"];
+
+    [webView setFrame:NSMakeRect(0, 0, 900, 600)];
+    [webView waitForNextPresentationUpdate];
+
+    EXPECT_EQ([[webView objectByEvaluatingJavaScript:@"document.documentElement.clientWidth"] intValue], 800);
+    EXPECT_NEAR([[webView objectByEvaluatingJavaScript:@"window.innerWidth"] doubleValue], 900 / scale, 2);
+    EXPECT_NEAR([[webView objectByEvaluatingJavaScript:@"window.innerHeight"] doubleValue], 600 / scale, 2);
+    double visualViewportWidth = [[webView objectByEvaluatingJavaScript:@"visualViewport.width"] doubleValue];
+    double visualViewportHeight = [[webView objectByEvaluatingJavaScript:@"visualViewport.height"] doubleValue];
+    EXPECT_GE(visualViewportWidth, 880 / scale - 2);
+    EXPECT_LE(visualViewportWidth, 900 / scale + 2);
+    EXPECT_GE(visualViewportHeight, 580 / scale - 2);
+    EXPECT_LE(visualViewportHeight, 600 / scale + 2);
+    EXPECT_GE([[webView objectByEvaluatingJavaScript:@"window.__visualViewportResizeCount"] intValue], 1);
+}
+
 } // namespace TestWebKitAPI

@@ -890,7 +890,8 @@ private:
     void scrollbarModesDidChange() final;
 
     void unobscuredContentSizeChanged() final;
-    
+    void updateDelegatedViewportForViewSizeChange();
+
     void scrollToTextFragmentRetryTimerFired();
     void textFragmentIndicatorTimerFired();
 
@@ -1151,6 +1152,7 @@ private:
 
     bool m_needsDeferredScrollbarsUpdate { false };
     bool m_needsDeferredPositionScrollbarLayers { false };
+    bool m_needsDelegatedViewportUpdateAfterLayout { false };
     bool m_speculativeTilingEnabled { false };
     bool m_hasFlippedBlockRenderers { false };
     bool m_speculativeTilingDelayDisabledForTesting { false };

@@ -3416,21 +3416,15 @@ void WebPage::didScalePage(double scale, const IntPoint& origin)
     }
 #endif
 
-#if PLATFORM(MAC) && ENABLE(UI_SIDE_COMPOSITING)
-    if (willChangeScaleFactor && page->delegatesScaling()) {
-        if (RefPtr frameView = localMainFrameView()) {
-            if (m_hasReceivedVisibleContentRectsAfterDidCommitLoad) {
-                auto unobscuredContentSize = frameView->unobscuredContentSize();
-                if (!unobscuredContentSize.isEmpty()) {
-                    unobscuredContentSize.scale(totalScaleFactor() / totalScale);
-                    frameView->setUnobscuredContentSize(unobscuredContentSize);
-                }
+    if (page->delegatesScaling()) {
+        if (RefPtr frameView = localMainFrameView(); frameView && !frameView->delegatesScrollingToNativeView()) {
+            if (willChangeScaleFactor || frameView->hasDelegatedScrollingGeometry()) {
+                frameView->clearDelegatedScrollingGeometry();
+                frameView->setVisualViewportOverrideRect(std::nullopt);
+                frameView->setLayoutViewportOverrideRect(std::nullopt, LocalFrameView::TriggerLayoutOrNot::No);
             }
-            frameView->setVisualViewportOverrideRect(std::nullopt);
-            frameView->setLayoutViewportOverrideRect(std::nullopt, LocalFrameView::TriggerLayoutOrNot::No);
         }
     }
-#endif
 
     page->setPageScaleFactor(totalScale, origin);
 

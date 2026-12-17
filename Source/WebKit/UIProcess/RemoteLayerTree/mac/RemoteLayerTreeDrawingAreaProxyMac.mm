@@ -289,13 +289,17 @@ void RemoteLayerTreeDrawingAreaProxyMac::didCommitLayerTree(IPC::Connection&, co
         if (RefPtr scrollingCoordinatorProxy = page->scrollingCoordinatorProxy())
             scrollingCoordinatorProxy->setDelegatedPageScaleFactor(scaleToApply);
 
-        // Auto-sizing resizes the view without a visible content rect update, which would leave the web process's visual viewport stale.
-        bool viewSizesToContent = page->minimumSizeForAutoLayout().width() > 0 || !page->sizeToContentAutoSizeMaximumSize().isEmpty();
+        // Resizing the view or changing its obscured insets while zoomed doesn't send a visible content rect update,
+        // which would leave the UI process's cached viewport and the web process's layout viewport override stale.
+        constexpr double unityScaleEpsilon = 0.0001;
         auto currentUnobscuredViewportSize = unobscuredViewportSize();
-        if (viewSizesToContent && m_viewportSizeForLastVisibleContentRectUpdate && !m_delegatedZoomCommittedScale && !m_visibleContentRectUpdateAfterSnapBack
-            && !currentUnobscuredViewportSize.isEmpty() && *m_viewportSizeForLastVisibleContentRectUpdate != currentUnobscuredViewportSize) {
-            endDelegatedZoomSnapBack(scaleToApply);
-            sendVisibleContentRectUpdate(scaleToApply, IsStableState::Yes);
+        if (!m_delegatedZoomCommittedScale && !m_visibleContentRectUpdateAfterSnapBack) {
+            if (WTF::areEssentiallyEqual(scaleToApply, 1.0, unityScaleEpsilon))
+                m_viewportSizeForLastVisibleContentRectUpdate = { };
+            else if (m_viewportSizeForLastVisibleContentRectUpdate && !currentUnobscuredViewportSize.isEmpty() && *m_viewportSizeForLastVisibleContentRectUpdate != currentUnobscuredViewportSize) {
+                endDelegatedZoomSnapBack(scaleToApply);
+                sendVisibleContentRectUpdate(scaleToApply, IsStableState::Yes);
+            }
         }
     } else if (m_transactionIDAfterEndingTransientZoom && transactionID.greaterThanOrEqualSameProcess(*m_transactionIDAfterEndingTransientZoom)) {
         removeTransientZoomFromLayer();
