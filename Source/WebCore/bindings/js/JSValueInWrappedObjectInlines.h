@@ -60,6 +60,7 @@ inline JSValueInWrappedObject::operator bool() const
 template<typename Visitor>
 inline void JSValueInWrappedObject::visitInGCThread(Visitor& visitor) const
 {
+    Locker locker { m_lock };
     visitor.append(m_cell);
 }
 
@@ -70,13 +71,14 @@ inline void JSValueInWrappedObject::setValueInternal(JSC::JSValue value)
 {
     m_world = nullptr;
     if (!value.isCell()) {
+        Locker locker { m_lock };
         m_nonCell = value;
         m_cell.clear();
         return;
     }
-    m_nonCell = { };
     JSC::Weak weak { value.asCell() };
-    WTF::storeStoreFence();
+    Locker locker { m_lock };
+    m_nonCell = { };
     m_cell = WTF::move(weak);
 }
 
@@ -120,8 +122,11 @@ inline void JSValueInWrappedObject::set(RefPtr<DOMWrapperWorld>&& world, JSC::VM
 
 inline void JSValueInWrappedObject::clear()
 {
-    m_nonCell = { };
-    m_cell.clear();
+    {
+        Locker locker { m_lock };
+        m_nonCell = { };
+        m_cell.clear();
+    }
     m_world = nullptr;
 }
 

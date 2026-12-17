@@ -27,6 +27,7 @@
 #include <JavaScriptCore/JSCJSValue.h>
 #include <JavaScriptCore/SlotVisitor.h>
 #include <JavaScriptCore/Weak.h>
+#include <wtf/Lock.h>
 #include <wtf/WeakPtr.h>
 
 namespace JSC {
@@ -74,10 +75,12 @@ private:
     inline void setWorld(JSC::JSGlobalObject&); // Defined in JSValueInWrappedObjectInlines.h
     inline void setWorld(RefPtr<DOMWrapperWorld>&&); // Defined in JSValueInWrappedObjectInlines.h
 
-    // Keep in mind that all of these fields are accessed concurrently without lock from concurrent GC thread.
+    // m_cell is read by concurrent GC threads in visitInGCThread(). Writes to it take m_lock so that
+    // a marker never reads a Weak handle that the main thread is replacing or clearing.
     JSC::JSValue m_nonCell { };
     JSC::Weak<JSC::JSCell> m_cell { };
     SingleThreadWeakPtr<DOMWrapperWorld> m_world;
+    mutable Lock m_lock;
 };
 
 inline JSC::JSValue cachedPropertyValue(JSC::ThrowScope&, JSC::JSGlobalObject&, const JSDOMObject& owner, JSValueInWrappedObject& cacheSlot, NOESCAPE const auto&);
