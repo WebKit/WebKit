@@ -185,6 +185,10 @@ public:
         m_hasSeenClosure = true;
     }
 
+    // The call that DFG code makes for callees its switch of direct calls does not cover. It only sees those callees.
+    bool isSlowPathOfPolymorphicDirectCalls() const { return m_isSlowPathOfPolymorphicDirectCalls; }
+    void setIsSlowPathOfPolymorphicDirectCalls() { m_isSlowPathOfPolymorphicDirectCalls = true; }
+
     bool clearedByGC()
     {
         return m_clearedByGC;
@@ -292,6 +296,7 @@ protected:
     bool m_hasSeenClosure : 1 { false };
     bool m_clearedByGC : 1 { false };
     bool m_clearedByVirtual : 1 { false };
+    bool m_isSlowPathOfPolymorphicDirectCalls : 1 { false };
     unsigned m_callType : 4 { CallType::None }; // CallType
     unsigned m_type : 1; // Type
     unsigned m_mode : 3 { static_cast<unsigned>(Mode::Init) }; // Mode

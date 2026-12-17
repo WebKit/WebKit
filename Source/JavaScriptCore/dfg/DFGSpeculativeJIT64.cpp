@@ -1024,6 +1024,8 @@ void SpeculativeJIT::emitCall(Node* node)
         WTF::visit([&](auto* callLinkInfo) {
             callLinkInfo->setUpCall(callType);
         }, callLinkInfo);
+        if (auto* optimizingCallLinkInfo = std::get_if<OptimizingCallLinkInfo*>(&callLinkInfo); optimizingCallLinkInfo && m_graph.m_slowPathCallsOfPolymorphicDirectCalls.contains(node))
+            (*optimizingCallLinkInfo)->setIsSlowPathOfPolymorphicDirectCalls();
     }
 
     if (node->op() == CallDirectEval) {

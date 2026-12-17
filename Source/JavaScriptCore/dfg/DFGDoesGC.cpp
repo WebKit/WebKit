@@ -683,8 +683,6 @@ bool doesGC(Graph& graph, Node* node)
     case Switch:
         switch (node->switchData()->kind) {
         case SwitchCell:
-            ASSERT(graph.m_plan.isFTL());
-            [[fallthrough]];
         case SwitchImm:
             return false;
         case SwitchChar:
