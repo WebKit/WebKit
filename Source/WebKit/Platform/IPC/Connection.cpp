@@ -97,7 +97,7 @@ private:
 class Connection::SyncMessageState final : public ThreadSafeRefCountedAndCanMakeThreadSafeWeakPtr<SyncMessageState> {
 public:
     static Ref<SyncMessageState> getOrCreate(SerialFunctionDispatcher&);
-    Ref<SerialFunctionDispatcher> dispatcher() const { return m_dispatcher.get(); }
+    Ref<SerialFunctionDispatcher> dispatcher() const { return m_dispatcher; }
     ~SyncMessageState();
 
     void wakeUpClientRunLoop()
@@ -164,10 +164,10 @@ private:
             Ref { connection }->dispatchMessage(WTF::move(message), identifier);
         }
     };
-    Deque<ConnectionAndIncomingMessage> m_messagesBeingDispatched; // Only used on the main thread.
+    Deque<ConnectionAndIncomingMessage> m_messagesBeingDispatched WTF_GUARDED_BY_CAPABILITY(m_dispatcher.get());
     Deque<ConnectionAndIncomingMessage> m_messagesToDispatchWhileWaitingForSyncReply WTF_GUARDED_BY_LOCK(m_lock);
 
-    ThreadSafeWeakRef<SerialFunctionDispatcher> m_dispatcher;
+    const Ref<SerialFunctionDispatcher> m_dispatcher;
 };
 
 Lock Connection::SyncMessageState::syncMessageStateMapLock;

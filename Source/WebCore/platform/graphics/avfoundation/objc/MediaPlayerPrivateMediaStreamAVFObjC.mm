@@ -386,6 +386,7 @@ bool MediaPlayerPrivateMediaStreamAVFObjC::canShowWhileLocked() const
 
 void MediaPlayerPrivateMediaStreamAVFObjC::applicationDidBecomeActive()
 {
+    assertIsOwnerThread();
     RefPtr sampleBufferDisplayLayer = m_sampleBufferDisplayLayer;
     if (sampleBufferDisplayLayer && sampleBufferDisplayLayer->didFail()) {
         flushRenderers();
@@ -397,12 +398,14 @@ void MediaPlayerPrivateMediaStreamAVFObjC::applicationDidBecomeActive()
 
 void MediaPlayerPrivateMediaStreamAVFObjC::flushRenderers()
 {
+    assertIsOwnerThread();
     if (RefPtr sampleBufferDisplayLayer = m_sampleBufferDisplayLayer)
         sampleBufferDisplayLayer->flush();
 }
 
 void MediaPlayerPrivateMediaStreamAVFObjC::ensureLayers()
 {
+    assertIsOwnerThread();
     if (m_sampleBufferDisplayLayer)
         return;
 
@@ -420,9 +423,13 @@ void MediaPlayerPrivateMediaStreamAVFObjC::ensureLayers()
     if (size.isEmpty() || m_intrinsicSize.isEmpty())
         return;
 
-    m_canEnqueueDisplayLayer = false;
     RefPtr sampleBufferDisplayLayer = SampleBufferDisplayLayer::create(*this);
-    m_sampleBufferDisplayLayer = sampleBufferDisplayLayer;
+    releaseOwnerThreadAssertion();
+    {
+        Locker locker { m_sampleBufferDisplayLayerLock };
+        m_canEnqueueDisplayLayer = false;
+        m_sampleBufferDisplayLayer = sampleBufferDisplayLayer;
+    }
     ERROR_LOG_IF(!sampleBufferDisplayLayer, LOGIDENTIFIER, "Creating the SampleBufferDisplayLayer failed.");
     if (!sampleBufferDisplayLayer)
         return;
@@ -433,16 +440,20 @@ void MediaPlayerPrivateMediaStreamAVFObjC::ensureLayers()
     if (protect(activeVideoTrack->source())->isCaptureSource())
         sampleBufferDisplayLayer->setRenderPolicy(SampleBufferDisplayLayer::RenderPolicy::Immediately);
 
-    sampleBufferDisplayLayer->initialize(hideRootLayer(), size, m_shouldMaintainAspectRatio, [weakThis = WeakPtr { *this }, weakLayer = ThreadSafeWeakPtr { *m_sampleBufferDisplayLayer }, size](auto didSucceed) {
+    sampleBufferDisplayLayer->initialize(hideRootLayer(), size, m_shouldMaintainAspectRatio, [weakThis = WeakPtr { *this }, weakLayer = ThreadSafeWeakPtr { *sampleBufferDisplayLayer }, size](auto didSucceed) {
         auto layer = weakLayer.get();
         RefPtr protectedThis = weakThis;
-        if (protectedThis && layer && layer.get() == protectedThis->m_sampleBufferDisplayLayer.get())
+        if (!protectedThis)
+            return;
+        protectedThis->assertIsOwnerThread();
+        if (layer && layer.get() == protectedThis->m_sampleBufferDisplayLayer.get())
             protectedThis->layersAreInitialized(size, didSucceed);
     });
 }
 
 void MediaPlayerPrivateMediaStreamAVFObjC::setPresentationSize(const IntSize& newSize)
 {
+    assertIsOwnerThread();
     if (!m_sampleBufferDisplayLayer && !newSize.isEmpty())
         updateLayersAsNeeded();
 }
@@ -451,14 +462,19 @@ void MediaPlayerPrivateMediaStreamAVFObjC::layersAreInitialized(IntSize size, bo
 {
     if (!didSucceed) {
         ERROR_LOG(LOGIDENTIFIER, "Initializing the SampleBufferDisplayLayer failed.");
-        m_sampleBufferDisplayLayer = nullptr;
+        {
+            Locker locker { m_sampleBufferDisplayLayerLock };
+            m_sampleBufferDisplayLayer = nullptr;
+        }
         updateLayersAsNeeded();
         return;
     }
 
     scheduleRenderingModeChanged();
 
+    assertIsOwnerThread();
     RefPtr sampleBufferDisplayLayer = m_sampleBufferDisplayLayer;
+    releaseOwnerThreadAssertion();
     sampleBufferDisplayLayer->setLogIdentifier(logIdentifier());
     if (m_storedBounds)
         sampleBufferDisplayLayer->updateBoundsAndPosition(*m_storedBounds);
@@ -473,7 +489,10 @@ void MediaPlayerPrivateMediaStreamAVFObjC::layersAreInitialized(IntSize size, bo
 
     [m_boundsChangeListener begin:rootLayer];
 
-    m_canEnqueueDisplayLayer = true;
+    {
+        Locker locker { m_sampleBufferDisplayLayerLock };
+        m_canEnqueueDisplayLayer = true;
+    }
 
     for (auto& promise : std::exchange(m_layerHostingContextPromises, { }))
         promise.resolve(sampleBufferDisplayLayer->hostingContext());
@@ -563,6 +582,7 @@ void MediaPlayerPrivateMediaStreamAVFObjC::prepareToPlay()
 
 PlatformLayer* MediaPlayerPrivateMediaStreamAVFObjC::platformLayer()
 {
+    assertIsOwnerThread();
     RefPtr sampleBufferDisplayLayer = m_sampleBufferDisplayLayer;
     if (!sampleBufferDisplayLayer || !sampleBufferDisplayLayer->rootLayer() || m_displayMode == None)
         return nullptr;
@@ -597,6 +617,7 @@ MediaPlayerPrivateMediaStreamAVFObjC::DisplayMode MediaPlayerPrivateMediaStreamA
 
 bool MediaPlayerPrivateMediaStreamAVFObjC::updateDisplayMode()
 {
+    assertIsOwnerThread();
     DisplayMode displayMode = currentDisplayMode();
 
     if (displayMode == m_displayMode)
@@ -613,6 +634,7 @@ bool MediaPlayerPrivateMediaStreamAVFObjC::updateDisplayMode()
 
 void MediaPlayerPrivateMediaStreamAVFObjC::play()
 {
+    assertIsOwnerThread();
     ALWAYS_LOG(LOGIDENTIFIER);
 
     if (!metaDataAvailable() || playing() || m_ended)
@@ -643,6 +665,7 @@ void MediaPlayerPrivateMediaStreamAVFObjC::play()
 
 void MediaPlayerPrivateMediaStreamAVFObjC::pause()
 {
+    assertIsOwnerThread();
     ALWAYS_LOG(LOGIDENTIFIER);
 
     if (!metaDataAvailable() || !playing() || m_ended)
@@ -860,6 +883,7 @@ void MediaPlayerPrivateMediaStreamAVFObjC::scheduleTaskForCharacteristicsChanged
         if (sizeChanged == SizeChanged::Yes)
             player->sizeChanged();
 
+        protectedThis->assertIsOwnerThread();
         if (!protectedThis->m_sampleBufferDisplayLayer && !protectedThis->m_intrinsicSize.isEmpty())
             protectedThis->updateLayersAsNeeded();
     });
@@ -959,6 +983,7 @@ void updateTracksOfKind(MemoryCompactRobinHoodHashMap<String, RefT>& trackMap, T
 
 void MediaPlayerPrivateMediaStreamAVFObjC::checkSelectedVideoTrack()
 {
+    assertIsOwnerThread();
     auto oldVideoTrack = m_activeVideoTrack;
     bool hideVideoLayer = true;
 
@@ -1204,6 +1229,7 @@ void MediaPlayerPrivateMediaStreamAVFObjC::setNetworkState(MediaPlayer::NetworkS
 
 void MediaPlayerPrivateMediaStreamAVFObjC::setBufferingPolicy(MediaPlayer::BufferingPolicy policy)
 {
+    assertIsOwnerThread();
     if (policy != MediaPlayer::BufferingPolicy::Default) {
         if (RefPtr sampleBufferDisplayLayer = m_sampleBufferDisplayLayer)
             sampleBufferDisplayLayer->flushAndRemoveImage();
@@ -1212,6 +1238,7 @@ void MediaPlayerPrivateMediaStreamAVFObjC::setBufferingPolicy(MediaPlayer::Buffe
 
 void MediaPlayerPrivateMediaStreamAVFObjC::setPlatformDynamicRangeLimit(PlatformDynamicRangeLimit platformDynamicRangeLimit)
 {
+    assertIsOwnerThread();
     if (RefPtr sampleBufferDisplayLayer = m_sampleBufferDisplayLayer) {
         if (RetainPtr rootLayer = sampleBufferDisplayLayer->rootLayer())
             setLayerDynamicRangeLimit(rootLayer, platformDynamicRangeLimit);
@@ -1287,11 +1314,13 @@ std::optional<VideoFrameMetadata> MediaPlayerPrivateMediaStreamAVFObjC::videoFra
 
 HostingContext MediaPlayerPrivateMediaStreamAVFObjC::hostingContext() const
 {
+    assertIsOwnerThread();
     return m_sampleBufferDisplayLayer ? protect(m_sampleBufferDisplayLayer)->hostingContext() : HostingContext();
 }
 
 void MediaPlayerPrivateMediaStreamAVFObjC::setVideoLayerSizeFenced(const FloatSize& size, WTF::MachSendRightAnnotated&& fence)
 {
+    assertIsOwnerThread();
     m_isMediaLayerRehosting = false;
 
     RefPtr sampleBufferDisplayLayer = m_sampleBufferDisplayLayer;
@@ -1316,6 +1345,7 @@ Ref<MediaPlayer::HostingContextPromise> MediaPlayerPrivateMediaStreamAVFObjC::re
 
 void MediaPlayerPrivateMediaStreamAVFObjC::setShouldMaintainAspectRatio(bool shouldMaintainAspectRatio)
 {
+    assertIsOwnerThread();
     m_shouldMaintainAspectRatio = shouldMaintainAspectRatio;
     if (RefPtr sampleBufferDisplayLayer = m_sampleBufferDisplayLayer)
         sampleBufferDisplayLayer->setShouldMaintainAspectRatio(shouldMaintainAspectRatio);

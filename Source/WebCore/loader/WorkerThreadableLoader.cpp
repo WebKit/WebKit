@@ -181,6 +181,7 @@ WorkerThreadableLoader::MainThreadBridge::MainThreadBridge(ThreadableLoaderClien
     // Can we benefit from request being an r-value to create more efficiently its isolated copy?
     protect(m_loaderProxy)->postTaskToLoader([this, protectedThis = Ref { *this }, request = WTF::move(request).isolatedCopy(), options = WTF::move(optionsCopy), contentSecurityPolicyIsolatedCopy = WTF::move(contentSecurityPolicyIsolatedCopy), crossOriginEmbedderPolicyCopy = WTF::move(crossOriginEmbedderPolicyCopy)](ScriptExecutionContext& context) mutable {
         RELEASE_ASSERT(isMainThread());
+        assertIsMainThread();
         Ref document = downcast<Document>(context);
 
         // FIXME: If the site requests a local resource, then this will return a non-zero value but the sync path will return a 0 value.
@@ -201,6 +202,7 @@ void WorkerThreadableLoader::MainThreadBridge::cancel()
     if (m_loaderProxy) {
         protect(m_loaderProxy)->postTaskToLoader([this, protectedThis = Ref { *this }] (ScriptExecutionContext& context) {
             RELEASE_ASSERT(isMainThread());
+            assertIsMainThread();
             ASSERT_UNUSED(context, context.isDocument());
 
             if (RefPtr mainThreadLoader = std::exchange(m_mainThreadLoader, nullptr))
@@ -222,6 +224,7 @@ void WorkerThreadableLoader::MainThreadBridge::computeIsDone()
         return;
 
     protect(m_loaderProxy)->postTaskToLoader([this, protectedThis = Ref { *this }](auto&) {
+        assertIsMainThread();
         if (RefPtr mainThreadLoader = m_mainThreadLoader) {
             mainThreadLoader->computeIsDone();
             return;
@@ -232,6 +235,7 @@ void WorkerThreadableLoader::MainThreadBridge::computeIsDone()
 
 void WorkerThreadableLoader::MainThreadBridge::notifyIsDone(bool isDone)
 {
+    assertIsMainThread();
     ScriptExecutionContext::postTaskForModeToWorkerOrWorklet(m_contextIdentifier, [workerClientWrapper = m_workerClientWrapper, isDone](auto&) {
         workerClientWrapper->notifyIsDone(isDone);
     }, m_taskMode);
@@ -245,6 +249,7 @@ void WorkerThreadableLoader::MainThreadBridge::detach()
 
 void WorkerThreadableLoader::MainThreadBridge::didSendData(unsigned long long bytesSent, unsigned long long totalBytesToBeSent)
 {
+    assertIsMainThread();
     ScriptExecutionContext::postTaskForModeToWorkerOrWorklet(m_contextIdentifier, [workerClientWrapper = m_workerClientWrapper, bytesSent, totalBytesToBeSent] (ScriptExecutionContext& context) mutable {
         ASSERT_UNUSED(context, context.isWorkerGlobalScope() || context.isWorkletGlobalScope());
         workerClientWrapper->didSendData(bytesSent, totalBytesToBeSent);
@@ -253,6 +258,7 @@ void WorkerThreadableLoader::MainThreadBridge::didSendData(unsigned long long by
 
 void WorkerThreadableLoader::MainThreadBridge::didReceiveResponse(ScriptExecutionContextIdentifier mainContextIdentifier, std::optional<ResourceLoaderIdentifier> identifier, const ResourceResponse& response)
 {
+    assertIsMainThread();
     ScriptExecutionContext::postTaskForModeToWorkerOrWorklet(m_contextIdentifier, [workerClientWrapper = m_workerClientWrapper, workerRequestIdentifier = m_workerRequestIdentifier, mainContextIdentifier, identifier, responseData = response.crossThreadData()] (ScriptExecutionContext& context) mutable {
         ASSERT(context.isWorkerGlobalScope() || context.isWorkletGlobalScope());
         auto response = ResourceResponse::fromCrossThreadData(WTF::move(responseData));
@@ -266,6 +272,7 @@ void WorkerThreadableLoader::MainThreadBridge::didReceiveResponse(ScriptExecutio
 
 void WorkerThreadableLoader::MainThreadBridge::didReceiveData(const SharedBuffer& data)
 {
+    assertIsMainThread();
     ScriptExecutionContext::postTaskForModeToWorkerOrWorklet(m_contextIdentifier, [workerClientWrapper = m_workerClientWrapper, workerRequestIdentifier = m_workerRequestIdentifier, buffer = Ref { data }] (ScriptExecutionContext& context) {
         ASSERT(context.isWorkerGlobalScope() || context.isWorkletGlobalScope());
         workerClientWrapper->didReceiveData(buffer);
@@ -276,6 +283,7 @@ void WorkerThreadableLoader::MainThreadBridge::didReceiveData(const SharedBuffer
 
 void WorkerThreadableLoader::MainThreadBridge::didFinishLoading(ScriptExecutionContextIdentifier mainContext, std::optional<ResourceLoaderIdentifier> identifier, const NetworkLoadMetrics& metrics)
 {
+    assertIsMainThread();
     m_loadingFinished = true;
     ScriptExecutionContext::postTaskForModeToWorkerOrWorklet(m_contextIdentifier, [workerClientWrapper = m_workerClientWrapper, workerRequestIdentifier = m_workerRequestIdentifier, metrics = metrics.isolatedCopy(), mainContext, identifier] (ScriptExecutionContext& context) mutable {
         ASSERT(context.isWorkerGlobalScope() || context.isWorkletGlobalScope());
@@ -287,6 +295,7 @@ void WorkerThreadableLoader::MainThreadBridge::didFinishLoading(ScriptExecutionC
 
 void WorkerThreadableLoader::MainThreadBridge::didFail(std::optional<ScriptExecutionContextIdentifier> mainContext, const ResourceError& error)
 {
+    assertIsMainThread();
     m_loadingFinished = true;
     ScriptExecutionContext::postTaskForModeToWorkerOrWorklet(m_contextIdentifier, [workerClientWrapper = m_workerClientWrapper, workerRequestIdentifier = m_workerRequestIdentifier, mainContext, error = error.isolatedCopy()] (ScriptExecutionContext& context) mutable {
         ASSERT(context.isWorkerGlobalScope() || context.isWorkletGlobalScope());
@@ -299,6 +308,7 @@ void WorkerThreadableLoader::MainThreadBridge::didFail(std::optional<ScriptExecu
 
 void WorkerThreadableLoader::MainThreadBridge::didFinishTiming(const ResourceTiming& resourceTiming)
 {
+    assertIsMainThread();
     ScriptExecutionContext::postTaskForModeToWorkerOrWorklet(m_contextIdentifier, [protectedWorkerClientWrapper = m_workerClientWrapper, resourceTiming = resourceTiming.isolatedCopy()] (ScriptExecutionContext& context) mutable {
         ASSERT(context.isWorkerGlobalScope() || context.isWorkletGlobalScope());
         ASSERT(!resourceTiming.initiatorType().isEmpty());

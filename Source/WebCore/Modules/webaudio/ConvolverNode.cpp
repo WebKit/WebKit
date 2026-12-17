@@ -116,7 +116,7 @@ void ConvolverNode::process(size_t framesToProcess)
 ExceptionOr<void> ConvolverNode::setBufferForBindings(RefPtr<AudioBuffer>&& bufferMoveIn)
 {
     RefPtr buffer = WTF::move(bufferMoveIn);
-    ASSERT(isMainThread());
+    assertIsMainThread();
 
     if (!buffer) {
         Locker locker { m_processLock };
@@ -175,7 +175,7 @@ NODELETE AudioBuffer* ConvolverNode::bufferForBindings() WTF_IGNORES_THREAD_SAFE
 
 void ConvolverNode::setNormalizeForBindings(bool normalize)
 {
-    ASSERT(isMainThread());
+    assertIsMainThread();
     m_normalize = normalize;
 }
 

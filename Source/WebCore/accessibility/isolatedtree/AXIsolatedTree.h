@@ -444,7 +444,7 @@ public:
     // Creates a tree consisting of only the Scrollview and the WebArea objects. This tree is used as a temporary placeholder while the whole tree is being built.
     static Ref<AXIsolatedTree> createEmpty(AXObjectCache&);
     constexpr bool isEmptyContentTree() const { return m_isEmptyContentTree; }
-    unsigned nodeMapSize() const { return m_nodeMap.size(); }
+    unsigned nodeMapSize() const { assertIsMainThread(); return m_nodeMap.size(); }
     virtual ~AXIsolatedTree();
 
     static void removeTreeForFrameID(FrameIdentifier);
@@ -515,7 +515,7 @@ public:
 #endif // ENABLE(WRITING_TOOLS)
 
     void addUnconnectedNode(Ref<AccessibilityObject>);
-    bool isUnconnectedNode(std::optional<AXID> axID) const { return axID && m_unconnectedNodes.contains(*axID); }
+    bool isUnconnectedNode(std::optional<AXID> axID) const { assertIsMainThread(); return axID && m_unconnectedNodes.contains(*axID); }
     // Removes the corresponding isolated object and all descendants from the m_nodeMap and queues their removal from the tree.
     void removeNode(AXID, std::optional<AXID> /* parentID */);
     // Removes the given node and all its descendants from m_nodeMap.
@@ -542,7 +542,7 @@ public:
     std::optional<OrderedHashSet<AXID>> relatedObjectIDsFor(const AXIsolatedObject&, AXRelation);
     void markRelationsDirty()
     {
-        AX_ASSERT(isMainThread());
+        assertIsMainThread();
         m_relationsNeedUpdate = true;
         scheduleQueuedNodeUpdateProcessing();
     }
@@ -553,7 +553,7 @@ public:
 
     void markMostRecentlyPaintedTextDirty()
     {
-        AX_ASSERT(isMainThread());
+        assertIsMainThread();
         m_mostRecentlyPaintedTextIsDirty = true;
         scheduleQueuedNodeUpdateProcessing();
     }
@@ -703,7 +703,7 @@ private:
     // Returns a direct reference to m_workingChanges, the main-thread-only buffer that
     // accumulates writes between AX thread handoff points. As the name says, this marks the
     // buffer dirty, so only call it when you actually intend to write to the buffer.
-    PendingChanges& markDirtyAndGetWorkingChanges() LIFETIME_BOUND
+    PendingChanges& markDirtyAndGetWorkingChanges() LIFETIME_BOUND WTF_REQUIRES_CAPABILITY(mainThread)
     {
         AX_ASSERT(isMainThread());
         m_workingChangesDirty = true;
@@ -743,7 +743,7 @@ private:
 
     std::optional<NodeChange> nodeChangeForObject(Ref<AccessibilityObject>, std::optional<uint64_t> sequence = std::nullopt);
     void collectNodeChangesForSubtree(AccessibilityObject&);
-    bool isCollectingNodeChanges() const { return m_isCollectingNodeChanges; }
+    bool isCollectingNodeChanges() const { assertIsMainThread(); return m_isCollectingNodeChanges; }
     void queueChange(NodeChange&&);
     void queueRemovals(Vector<NodeAndParentID>&&);
     void queueRemovalsAndUnresolvedChanges();
@@ -767,22 +767,22 @@ private:
     // A representation of the tree's parent-child relationships. Each
     // IsolatedObject must have one and only one entry in this map, that maps
     // its ObjectID to its ParentChildrenIDs struct.
-    HashMap<AXID, ParentChildrenIDs> m_nodeMap;
+    HashMap<AXID, ParentChildrenIDs> m_nodeMap WTF_GUARDED_BY_CAPABILITY(mainThread);
 
     // Only accessed on the main thread.
     // Stores all nodes that are added via addUnconnectedNode, which do not get stored in m_nodeMap.
-    HashSet<AXID> m_unconnectedNodes;
+    HashSet<AXID> m_unconnectedNodes WTF_GUARDED_BY_CAPABILITY(mainThread);
 
     // Only accessed on the main thread.
     // The key is the ID of the object that will be resolved into an m_pendingAppends NodeChange.
     // The value is the sequence ID created when the append was decided, carried into the resulting
     // NodeChange so removeStaleAppends can order it against removals.
-    HashMap<AXID, uint64_t> m_unresolvedPendingAppends;
+    HashMap<AXID, uint64_t> m_unresolvedPendingAppends WTF_GUARDED_BY_CAPABILITY(mainThread);
     // Only accessed on the main thread.
     // While performing tree updates, we append nodes to this list that are no longer connected
     // in the tree and should be removed. This list turns into m_pendingSubtreeRemovals when
     // handed off to the secondary thread.
-    Vector<NodeAndParentID> m_subtreesToRemove;
+    Vector<NodeAndParentID> m_subtreesToRemove WTF_GUARDED_BY_CAPABILITY(mainThread);
     // Only accessed on the main thread.
     // This is used when updating the isolated tree in response to dynamic children changes.
     // It is required to protect objects from being incorrectly deleted when they are re-parented,
@@ -791,10 +791,10 @@ private:
     //
     // See the comment above AXIsolatedTree::removeStaleAppends for a detailed explanation and specific
     // scenarios where this member variable is relevant.
-    HashSet<AXID> m_protectedFromDeletionIDs;
+    HashSet<AXID> m_protectedFromDeletionIDs WTF_GUARDED_BY_CAPABILITY(mainThread);
     // Only accessed on the main thread.
     // Objects whose parent has changed, and said change needs to be synced to the secondary thread.
-    HashSet<AXID> m_needsParentUpdate;
+    HashSet<AXID> m_needsParentUpdate WTF_GUARDED_BY_CAPABILITY(mainThread);
 
     // Only accessed on AX thread.
     HashMap<AXID, Ref<AXIsolatedObject>> m_readerThreadNodeMap;
@@ -808,19 +808,19 @@ private:
 
     // Main-thread-only buffer that accumulates writes between commit points.
     // commitWorkingChanges() merges it into m_committedChanges under lock.
-    PendingChanges m_workingChanges;
+    PendingChanges m_workingChanges WTF_GUARDED_BY_CAPABILITY(mainThread);
 
     // Main thread only. True when m_workingChanges holds writes that haven't been merged into
     // m_committedChanges yet. Cleared by commitWorkingChanges().
-    bool m_workingChangesDirty { false };
+    bool m_workingChangesDirty WTF_GUARDED_BY_CAPABILITY(mainThread) { false };
 
     // Main thread only. True when there is work for processQueuedNodeUpdates() to do, i.e.
     // a working-buffer write, an entry in one of the m_needs* queues, or a relations /
     // painted-text dirty mark.
-    bool m_hasQueuedNodeUpdates { false };
+    bool m_hasQueuedNodeUpdates WTF_GUARDED_BY_CAPABILITY(mainThread) { false };
 
     // Main thread only. True while inside processQueuedNodeUpdates().
-    bool m_isProcessingQueuedNodeUpdates { false };
+    bool m_isProcessingQueuedNodeUpdates WTF_GUARDED_BY_CAPABILITY(mainThread) { false };
 
     // Main thread only. Marks appends and subtree removals with the order in which the main
     // thread decided on them. applyCommittedChanges replays appends and removals from separate
@@ -828,10 +828,10 @@ private:
     // it to tell a leftover append apart from a re-add that happened after the removal.
     uint64_t nextChangeSequence()
     {
-        AX_ASSERT(isMainThread());
+        assertIsMainThread();
         return ++m_lastChangeSequence;
     }
-    uint64_t m_lastChangeSequence { 0 };
+    uint64_t m_lastChangeSequence WTF_GUARDED_BY_CAPABILITY(mainThread) { 0 };
 
     // These small members are grouped here to fit into padding gaps in the layout.
     OptionSet<ActivityState> m_pageActivityState;
@@ -876,13 +876,13 @@ private:
 
     // Set to true by the AXObjectCache and false by AXIsolatedTree.
     // Both are only to be used on the main-thread.
-    bool m_relationsNeedUpdate { true };
-    bool m_mostRecentlyPaintedTextIsDirty { true };
+    bool m_relationsNeedUpdate WTF_GUARDED_BY_CAPABILITY(mainThread) { true };
+    bool m_mostRecentlyPaintedTextIsDirty WTF_GUARDED_BY_CAPABILITY(mainThread) { true };
 
     Lock m_changeLogLock;
 
     // Only accessed on the main thread.
-    bool m_isCollectingNodeChanges;
+    bool m_isCollectingNodeChanges WTF_GUARDED_BY_CAPABILITY(mainThread);
 
     AXTextMarkerRange m_selectedTextMarkerRange;
     const ProcessID m_processID { legacyPresentingApplicationPID() };

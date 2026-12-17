@@ -154,7 +154,7 @@ Ref<AXIsolatedTree> AXIsolatedTree::createEmpty(AXObjectCache& axObjectCache)
 
 void AXIsolatedTree::createEmptyContent(AccessibilityObject& axRoot)
 {
-    AX_ASSERT(isMainThread());
+    assertIsMainThread();
     AX_ASSERT(!axRoot.isDetached());
     AX_ASSERT(axRoot.isScrollArea() && !axRoot.parentObject());
 
@@ -258,7 +258,7 @@ RefPtr<AXIsolatedTree> AXIsolatedTree::create(AXObjectCache& axObjectCache)
 
 void AXIsolatedTree::storeTree(AXObjectCache& cache, const Ref<AXIsolatedTree>& tree)
 {
-    AX_ASSERT(isMainThread());
+    assertIsMainThread();
 
     // Atomically publish any working-buffer writes into m_committedChanges before the tree
     // becomes externally visible.
@@ -344,6 +344,7 @@ void AXIsolatedTree::generateSubtree(AccessibilityObject& axObject)
 
 bool AXIsolatedTree::shouldCreateNodeChange(AccessibilityObject& axObject)
 {
+    assertIsMainThread();
     // We should never create an isolated object from a detached or ignored object, unless we aren't
     // enforcing ignored in the core accessibility tree.
     return !axObject.isDetached()
@@ -354,7 +355,7 @@ bool AXIsolatedTree::shouldCreateNodeChange(AccessibilityObject& axObject)
 
 std::optional<AXIsolatedTree::NodeChange> AXIsolatedTree::nodeChangeForObject(Ref<AccessibilityObject> axObject, std::optional<uint64_t> sequence)
 {
-    AX_ASSERT(isMainThread());
+    assertIsMainThread();
     AX_ASSERT(!axObject->isDetached());
 
     if (!shouldCreateNodeChange(axObject.get()))
@@ -380,7 +381,7 @@ std::optional<AXIsolatedTree::NodeChange> AXIsolatedTree::nodeChangeForObject(Re
 
 void AXIsolatedTree::queueChange(NodeChange&& nodeChange)
 {
-    AX_ASSERT(isMainThread());
+    assertIsMainThread();
 
     AXID objectID = nodeChange.data.axID;
     Markable parentID = nodeChange.data.parentID;
@@ -425,7 +426,7 @@ void AXIsolatedTree::queueChange(NodeChange&& nodeChange)
 void AXIsolatedTree::addUnconnectedNode(Ref<AccessibilityObject> axObject)
 {
     AXTRACE("AXIsolatedTree::addUnconnectedNode"_s);
-    AX_ASSERT(isMainThread());
+    assertIsMainThread();
 
     auto objectID = axObject->objectID();
     if (m_unconnectedNodes.contains(objectID)) {
@@ -461,7 +462,7 @@ void AXIsolatedTree::addUnconnectedNode(Ref<AccessibilityObject> axObject)
 
 void AXIsolatedTree::queueRemovals(Vector<NodeAndParentID>&& subtreeRemovals)
 {
-    AX_ASSERT(isMainThread());
+    assertIsMainThread();
 
     // Bail before touching the working buffer when there's nothing to queue.
     if (subtreeRemovals.isEmpty() && m_protectedFromDeletionIDs.isEmpty())
@@ -474,14 +475,14 @@ void AXIsolatedTree::queueRemovals(Vector<NodeAndParentID>&& subtreeRemovals)
 
 void AXIsolatedTree::queueRemovalsAndUnresolvedChanges()
 {
-    AX_ASSERT(isMainThread());
+    assertIsMainThread();
 
     queueAppendsAndRemovals(resolveAppends(), std::exchange(m_subtreesToRemove, { }));
 }
 
 Vector<AXIsolatedTree::NodeChange> AXIsolatedTree::resolveAppends()
 {
-    AX_ASSERT(isMainThread());
+    assertIsMainThread();
 
     if (m_unresolvedPendingAppends.isEmpty())
         return { };
@@ -524,7 +525,7 @@ Vector<AXIsolatedTree::NodeChange> AXIsolatedTree::resolveAppends()
 
 void AXIsolatedTree::queueAppendsAndRemovals(Vector<NodeChange>&& appends, Vector<NodeAndParentID>&& subtreeRemovals)
 {
-    AX_ASSERT(isMainThread());
+    assertIsMainThread();
 
     auto parentUpdateIDs = std::exchange(m_needsParentUpdate, { });
     for (auto&& append : appends)
@@ -542,7 +543,7 @@ void AXIsolatedTree::collectNodeChangesForSubtree(AccessibilityObject& axObject)
 {
     AXTRACE("AXIsolatedTree::collectNodeChangesForSubtree"_s);
     AXLOG(axObject);
-    AX_ASSERT(isMainThread());
+    assertIsMainThread();
 
     if (axObject.isDetached()) {
         AXLOG("Can't build an isolated tree branch rooted at a detached object.");
@@ -609,7 +610,7 @@ void AXIsolatedTree::updateNode(AccessibilityObject& axObject)
 {
     AXTRACE("AXIsolatedTree::updateNode"_s);
     AXLOG(&axObject);
-    AX_ASSERT(isMainThread());
+    assertIsMainThread();
 
     if (isUpdatingSubtree())
         return;
@@ -680,7 +681,7 @@ void AXIsolatedTree::updateNodeProperties(AccessibilityObject& axObject, const A
 {
     AXTRACE("AXIsolatedTree::updateNodeProperties"_s);
     AXLOG(makeString("Updating properties for objectID "_s, axObject.objectID().loggingString(), ": "_s));
-    AX_ASSERT(isMainThread());
+    assertIsMainThread();
 
     if (isUpdatingSubtree())
         return;
@@ -1028,7 +1029,7 @@ void AXIsolatedTree::updateNodeProperties(AccessibilityObject& axObject, const A
 
 void AXIsolatedTree::overrideNodeProperties(AXID axID, AXPropertyVector&& properties)
 {
-    AX_ASSERT(isMainThread());
+    assertIsMainThread();
 
     if (properties.isEmpty())
         return;
@@ -1084,7 +1085,7 @@ void AXIsolatedTree::updateChildren(AccessibilityObject& axObject, ResolveNodeCh
     AXTRACE("AXIsolatedTree::updateChildren"_s);
     AXLOG("For AXObject:");
     AXLOG(&axObject);
-    AX_ASSERT(isMainThread());
+    assertIsMainThread();
 
     if (isUpdatingSubtree())
         return;
@@ -1290,7 +1291,7 @@ std::optional<AXID> AXIsolatedTree::pendingRootNodeID()
 {
     // The root the main thread has published or is about to publish, regardless of which buffer
     // currently holds it. This should only be used on the main-thread.
-    AX_ASSERT(isMainThread());
+    assertIsMainThread();
 
     if (m_workingChanges.rootNodeID)
         return m_workingChanges.rootNodeID;
@@ -1312,7 +1313,7 @@ RefPtr<AXIsolatedObject> AXIsolatedTree::rootWebArea()
 void AXIsolatedTree::setPendingRootNodeID(AXID axID)
 {
     AXTRACE("AXIsolatedTree::setPendingRootNodeID"_s);
-    AX_ASSERT(isMainThread());
+    assertIsMainThread();
 
     markDirtyAndGetWorkingChanges().rootNodeID = axID;
 }
@@ -1321,7 +1322,7 @@ void AXIsolatedTree::setFocusedNodeID(std::optional<AXID> axID)
 {
     AXTRACE("AXIsolatedTree::setFocusedNodeID"_s);
     AXLOG(makeString("axID "_s, axID ? axID->loggingString() : ""_str));
-    AX_ASSERT(isMainThread());
+    assertIsMainThread();
 
     markDirtyAndGetWorkingChanges().focusedNodeID = Markable<AXID> { axID };
 }
@@ -1329,7 +1330,7 @@ void AXIsolatedTree::setFocusedNodeID(std::optional<AXID> axID)
 void AXIsolatedTree::updateRelations(HashMap<AXID, AXRelations>&& relations)
 {
     AXTRACE("AXIsolatedTree::updateRelations"_s);
-    AX_ASSERT(isMainThread());
+    assertIsMainThread();
 
     m_relationsNeedUpdate = false;
     markDirtyAndGetWorkingChanges().relations = WTF::move(relations);
@@ -1338,7 +1339,7 @@ void AXIsolatedTree::updateRelations(HashMap<AXID, AXRelations>&& relations)
 void AXIsolatedTree::setSelectedTextMarkerRange(AXTextMarkerRange&& range)
 {
     AXTRACE("AXIsolatedTree::setSelectedTextMarkerRange"_s);
-    AX_ASSERT(isMainThread());
+    assertIsMainThread();
 
     markDirtyAndGetWorkingChanges().selectedTextMarkerRange = WTF::move(range);
 }
@@ -1346,6 +1347,7 @@ void AXIsolatedTree::setSelectedTextMarkerRange(AXTextMarkerRange&& range)
 #if ENABLE(ACCESSIBILITY_LOCAL_FRAME)
 void AXIsolatedTree::setFrameGeometry(AXFrameGeometry&& geometry, IntPoint viewOriginScrollPosition)
 {
+    assertIsMainThread();
     auto& pending = markDirtyAndGetWorkingChanges();
     pending.frameGeometry = WTF::move(geometry);
     pending.frameViewOriginScrollPosition = viewOriginScrollPosition;
@@ -1384,7 +1386,7 @@ void AXIsolatedTree::setWritingToolsAvailable(bool isAvailable)
 void AXIsolatedTree::updateFrame(AXID axID, IntRect&& newFrame)
 {
     AXTRACE("AXIsolatedTree::updateFrame"_s);
-    AX_ASSERT(isMainThread());
+    assertIsMainThread();
 
     if (isUpdatingSubtree())
         return;
@@ -1416,7 +1418,7 @@ void AXIsolatedTree::removeNode(AXID axID, std::optional<AXID> parentID)
 {
     AXTRACE("AXIsolatedTree::removeNode"_s);
     AXLOG(makeString("objectID "_s, axID.loggingString()));
-    AX_ASSERT(isMainThread());
+    assertIsMainThread();
 
     m_unresolvedPendingAppends.remove(axID);
     removeSubtreeFromNodeMap(axID, parentID);
@@ -1427,7 +1429,7 @@ void AXIsolatedTree::removeSubtreeFromNodeMap(std::optional<AXID> objectID, std:
 {
     AXTRACE("AXIsolatedTree::removeSubtreeFromNodeMap"_s);
     AXLOG(makeString("Removing subtree for objectID "_s,  objectID ? objectID->loggingString() : ""_str));
-    AX_ASSERT(isMainThread());
+    assertIsMainThread();
 
     if (!objectID)
         return;
@@ -1798,7 +1800,7 @@ void AXIsolatedTree::PendingChanges::merge(PendingChanges&& source)
 
 void AXIsolatedTree::scheduleQueuedNodeUpdateProcessing()
 {
-    AX_ASSERT(isMainThread());
+    assertIsMainThread();
 
     m_hasQueuedNodeUpdates = true;
     if (CheckedPtr cache = axObjectCache())
@@ -1807,7 +1809,7 @@ void AXIsolatedTree::scheduleQueuedNodeUpdateProcessing()
 
 void AXIsolatedTree::commitWorkingChangesLocked()
 {
-    AX_ASSERT(isMainThread());
+    assertIsMainThread();
     AX_ASSERT(m_changeLogLock.isLocked());
 
     m_committedChanges.merge(std::exchange(m_workingChanges, { }));
@@ -1823,7 +1825,7 @@ void AXIsolatedTree::commitWorkingChangesLocked()
 
 AXIsolatedTree::ShouldEagerlyApply AXIsolatedTree::commitWorkingChanges()
 {
-    AX_ASSERT(isMainThread());
+    assertIsMainThread();
 
     // Check before taking the lock, so a clean buffer costs nothing.
     if (!m_workingChangesDirty)
@@ -2048,14 +2050,14 @@ void AXIsolatedTree::applyCommittedChanges(PendingChanges&& committedChanges)
 
 void AXIsolatedTree::sortedLiveRegionsDidChange(Vector<AXID> liveRegionIDs)
 {
-    AX_ASSERT(isMainThread());
+    assertIsMainThread();
 
     markDirtyAndGetWorkingChanges().sortedLiveRegionIDs = WTF::move(liveRegionIDs);
 }
 
 void AXIsolatedTree::sortedNonRootWebAreasDidChange(Vector<AXID> webAreaIDs)
 {
-    AX_ASSERT(isMainThread());
+    assertIsMainThread();
 
     // FIXME: PendingChanges::sortedLiveRegionIDs and PendingChanges::sortedNonRootWebAreaIDs
     // should be synced in AXIsolatedTree::processQueuedNodeUpdates(), not ad-hoc whenever the
@@ -2145,7 +2147,7 @@ void AXIsolatedTree::queueNodeRemoval(const AccessibilityObject& axObject)
 
 void AXIsolatedTree::processQueuedNodeUpdates()
 {
-    AX_ASSERT(isMainThread());
+    assertIsMainThread();
 
     // Early-out so a scheduled tick does no work in the common case where nothing has been queued.
     if (!m_hasQueuedNodeUpdates)

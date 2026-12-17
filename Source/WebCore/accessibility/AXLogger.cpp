@@ -1320,7 +1320,7 @@ TextStream& operator<<(TextStream& stream, AXIsolatedTree& tree)
 
 void streamIsolatedSubtreeOnMainThread(TextStream& stream, const AXIsolatedTree& tree, AXID objectID, const OptionSet<AXStreamOptions>& options)
 {
-    AX_ASSERT(isMainThread());
+    assertIsMainThread();
 
     stream.increaseIndent();
     TextStream::GroupScope groupScope(stream);

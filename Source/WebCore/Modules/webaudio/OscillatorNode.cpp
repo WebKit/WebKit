@@ -102,7 +102,7 @@ OscillatorNode::~OscillatorNode()
 ExceptionOr<void> OscillatorNode::setTypeForBindings(OscillatorType type)
 {
     ALWAYS_LOG(LOGIDENTIFIER, type);
-    ASSERT(isMainThread());
+    assertIsMainThread();
 
     if (type == OscillatorType::Custom) {
         if (m_type != OscillatorType::Custom)
@@ -439,7 +439,7 @@ void OscillatorNode::process(size_t framesToProcess)
 void OscillatorNode::setPeriodicWave(PeriodicWave& periodicWave)
 {
     ALWAYS_LOG(LOGIDENTIFIER, "sample rate = ", periodicWave.sampleRate(), ", wave size = ", periodicWave.periodicWaveSize(), ", rate scale = ", periodicWave.rateScale());
-    ASSERT(isMainThread());
+    assertIsMainThread();
     
     // This synchronizes with process().
     Locker locker { m_processLock };

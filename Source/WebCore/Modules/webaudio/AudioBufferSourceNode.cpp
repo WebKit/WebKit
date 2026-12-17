@@ -526,7 +526,7 @@ void AudioBufferSourceNode::acquireBufferContent()
 ExceptionOr<void> AudioBufferSourceNode::setBufferForBindings(RefPtr<AudioBuffer>&& bufferMoveIn)
 {
     RefPtr buffer = WTF::move(bufferMoveIn);
-    ASSERT(isMainThread());
+    assertIsMainThread();
     DEBUG_LOG(LOGIDENTIFIER);
 
     // This synchronizes with process(), it is important to acquire the processLock before the

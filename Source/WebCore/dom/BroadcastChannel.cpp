@@ -89,8 +89,8 @@ private:
     void ensureOnMainThread(Function<void(Page*)>&&);
 
     WeakPtr<BroadcastChannel, WeakPtrImplWithEventTargetData> m_broadcastChannel;
-    const String m_name; // Main thread only.
-    PartitionedSecurityOrigin m_origin; // Main thread only.
+    const String m_name;
+    PartitionedSecurityOrigin m_origin WTF_GUARDED_BY_CAPABILITY(mainThread);
 };
 
 BroadcastChannel::MainThreadBridge::MainThreadBridge(BroadcastChannel& channel, const String& name)
@@ -128,6 +128,7 @@ void BroadcastChannel::MainThreadBridge::ensureOnMainThread(Function<void(Page*)
 void BroadcastChannel::MainThreadBridge::registerChannel()
 {
     ensureOnMainThread([this, protectedThis = Ref { *this }, contextIdentifier = m_broadcastChannel->scriptExecutionContext()->identifier()](auto* page) mutable {
+        assertIsMainThread();
         if (page)
             protect(page->broadcastChannelRegistry())->registerChannel(m_origin, m_name, identifier());
         channelToContextIdentifier().add(identifier(), contextIdentifier);
@@ -137,6 +138,7 @@ void BroadcastChannel::MainThreadBridge::registerChannel()
 void BroadcastChannel::MainThreadBridge::unregisterChannel()
 {
     ensureOnMainThread([this, protectedThis = Ref { *this }](auto* page) {
+        assertIsMainThread();
         if (page)
             protect(page->broadcastChannelRegistry())->unregisterChannel(m_origin, m_name, identifier());
         channelToContextIdentifier().remove(identifier());
@@ -146,6 +148,7 @@ void BroadcastChannel::MainThreadBridge::unregisterChannel()
 void BroadcastChannel::MainThreadBridge::postMessage(Ref<SerializedScriptValue>&& message)
 {
     ensureOnMainThread([this, protectedThis = Ref { *this }, message = WTF::move(message)](auto* page) mutable {
+        assertIsMainThread();
         if (!page)
             return;
 

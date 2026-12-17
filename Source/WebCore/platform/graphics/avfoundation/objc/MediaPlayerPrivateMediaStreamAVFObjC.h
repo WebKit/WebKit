@@ -36,6 +36,7 @@
 #include <wtf/Lock.h>
 #include <wtf/LoggerHelper.h>
 #include <wtf/RobinHoodHashMap.h>
+#include <wtf/ThreadAssertions.h>
 #include <wtf/ThreadSafeRefCounted.h>
 
 OBJC_CLASS AVSampleBufferDisplayLayer;
@@ -277,11 +278,11 @@ private:
     DisplayMode m_displayMode { None };
     PlaybackState m_playbackState { PlaybackState::None };
 
-    // Used on both main thread and sample thread.
-    RefPtr<SampleBufferDisplayLayer> m_sampleBufferDisplayLayer;
+    // Written on the main thread with the lock held; other threads must lock to read.
+    RefPtr<SampleBufferDisplayLayer> m_sampleBufferDisplayLayer WTF_GUARDED_BY_LOCK(m_sampleBufferDisplayLayerLock);
+    bool m_canEnqueueDisplayLayer WTF_GUARDED_BY_LOCK(m_sampleBufferDisplayLayerLock) { false };
     Lock m_sampleBufferDisplayLayerLock;
-    // Written on main thread, read on sample thread.
-    bool m_canEnqueueDisplayLayer { false };
+    WTF_DECLARE_OWNER_THREAD_ASSERTIONS(m_sampleBufferDisplayLayerLock, mainThreadLike);
     // Used on sample thread.
     VideoFrameRotation m_videoRotation { };
     bool m_videoMirrored { false };

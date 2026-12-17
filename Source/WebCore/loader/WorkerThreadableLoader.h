@@ -116,8 +116,8 @@ private:
         void notifyIsDone(bool isDone) final;
 
         // Only to be used on the main thread.
-        RefPtr<DocumentThreadableLoader> m_mainThreadLoader;
-        bool m_loadingFinished { false };
+        RefPtr<DocumentThreadableLoader> m_mainThreadLoader WTF_GUARDED_BY_CAPABILITY(mainThread);
+        bool m_loadingFinished WTF_GUARDED_BY_CAPABILITY(mainThread) { false };
 
         // ThreadableLoaderClientWrapper is to be used on the worker context thread.
         // The ref counting is done on either thread.
@@ -127,9 +127,9 @@ private:
         CheckedPtr<WorkerLoaderProxy> m_loaderProxy;
 
         // For use on the main thread.
-        String m_taskMode;
-        ResourceLoaderIdentifier m_workerRequestIdentifier;
-        ScriptExecutionContextIdentifier m_contextIdentifier;
+        String m_taskMode WTF_GUARDED_BY_CAPABILITY(mainThread);
+        ResourceLoaderIdentifier m_workerRequestIdentifier WTF_GUARDED_BY_CAPABILITY(mainThread);
+        ScriptExecutionContextIdentifier m_contextIdentifier WTF_GUARDED_BY_CAPABILITY(mainThread);
     };
 
     WorkerThreadableLoader(WorkerOrWorkletGlobalScope&, ThreadableLoaderClient&, const String& taskMode, ResourceRequest&&, const ThreadableLoaderOptions&, const String& referrer);

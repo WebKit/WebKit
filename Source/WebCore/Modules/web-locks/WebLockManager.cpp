@@ -106,7 +106,7 @@ private:
 
     const ScriptExecutionContextIdentifier m_clientID;
     const PAL::SessionID m_sessionID;
-    const ClientOrigin m_clientOrigin; // Main thread only.
+    const ClientOrigin m_clientOrigin WTF_GUARDED_BY_CAPABILITY(mainThread);
 };
 
 WebLockManager::MainThreadBridge::MainThreadBridge(ScriptExecutionContext& context, PAL::SessionID sessionID, ClientOrigin&& clientOrigin)
@@ -119,6 +119,7 @@ WebLockManager::MainThreadBridge::MainThreadBridge(ScriptExecutionContext& conte
 void WebLockManager::MainThreadBridge::requestLock(WebLockIdentifier lockIdentifier, const String& name, const Options& options, Function<void(bool)>&& grantedHandler, Function<void()>&& lockStolenHandler)
 {
     callOnMainThread([this, protectedThis = Ref { *this }, name = crossThreadCopy(name), mode = options.mode, steal = options.steal, ifAvailable = options.ifAvailable, lockIdentifier, grantedHandler = WTF::move(grantedHandler), lockStolenHandler = WTF::move(lockStolenHandler)]() mutable {
+        assertIsMainThread();
         WebLockRegistry::singleton().requestLock(m_sessionID, m_clientOrigin, lockIdentifier, m_clientID, name, mode, steal, ifAvailable, [clientID = m_clientID, grantedHandler = WTF::move(grantedHandler)] (bool success) mutable {
             ScriptExecutionContext::ensureOnContextThread(clientID, [grantedHandler = WTF::move(grantedHandler), success](auto&) mutable {
                 grantedHandler(success);
@@ -134,6 +135,7 @@ void WebLockManager::MainThreadBridge::requestLock(WebLockIdentifier lockIdentif
 void WebLockManager::MainThreadBridge::releaseLock(WebLockIdentifier lockIdentifier, const String& name)
 {
     callOnMainThread([this, protectedThis = Ref { *this }, lockIdentifier, name = crossThreadCopy(name)] {
+        assertIsMainThread();
         WebLockRegistry::singleton().releaseLock(m_sessionID, m_clientOrigin, lockIdentifier, m_clientID, name);
     });
 }
@@ -141,6 +143,7 @@ void WebLockManager::MainThreadBridge::releaseLock(WebLockIdentifier lockIdentif
 void WebLockManager::MainThreadBridge::abortLockRequest(WebLockIdentifier lockIdentifier, const String& name, Function<void(bool)>&& callback)
 {
     callOnMainThread([this, protectedThis = Ref { *this }, lockIdentifier, name = crossThreadCopy(name), callback = WTF::move(callback)]() mutable {
+        assertIsMainThread();
         WebLockRegistry::singleton().abortLockRequest(m_sessionID, m_clientOrigin, lockIdentifier, m_clientID, name, [clientID = m_clientID, callback = WTF::move(callback)](bool wasAborted) mutable {
             ScriptExecutionContext::ensureOnContextThread(clientID, [callback = WTF::move(callback), wasAborted](auto&) mutable {
                 callback(wasAborted);
@@ -152,6 +155,7 @@ void WebLockManager::MainThreadBridge::abortLockRequest(WebLockIdentifier lockId
 void WebLockManager::MainThreadBridge::query(Function<void(Snapshot&&)>&& callback)
 {
     callOnMainThread([this, protectedThis = Ref { *this }, callback = WTF::move(callback)]() mutable {
+        assertIsMainThread();
         WebLockRegistry::singleton().snapshot(m_sessionID, m_clientOrigin, [clientID = m_clientID, callback = WTF::move(callback)](Snapshot&& snapshot) mutable {
             ScriptExecutionContext::ensureOnContextThread(clientID, [callback = WTF::move(callback), snapshot = crossThreadCopy(snapshot)](auto&) mutable {
                 callback(WTF::move(snapshot));
@@ -163,6 +167,7 @@ void WebLockManager::MainThreadBridge::query(Function<void(Snapshot&&)>&& callba
 void WebLockManager::MainThreadBridge::clientIsGoingAway()
 {
     callOnMainThread([this, protectedThis = Ref { *this }] {
+        assertIsMainThread();
         WebLockRegistry::singleton().clientIsGoingAway(m_sessionID, m_clientOrigin, m_clientID);
     });
 }

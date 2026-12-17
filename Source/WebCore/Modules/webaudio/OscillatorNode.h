@@ -42,7 +42,7 @@ public:
 
     virtual ~OscillatorNode();
 
-    OscillatorType typeForBindings() const { ASSERT(isMainThread()); return m_type; }
+    OscillatorType typeForBindings() const { assertIsMainThread(); return m_type; }
     ExceptionOr<void> setTypeForBindings(OscillatorType);
 
     AudioParam& frequency() LIFETIME_BOUND { return m_frequency.get(); }
@@ -69,7 +69,7 @@ private:
     float noiseInjectionMultiplier() const final { return 0.01; }
 
     // One of the waveform types defined in the enum.
-    OscillatorType m_type { OscillatorType::Sine }; // Only used on the main thread.
+    OscillatorType m_type WTF_GUARDED_BY_CAPABILITY(mainThread) { OscillatorType::Sine };
     
     // Frequency value in Hertz.
     const Ref<AudioParam> m_frequency;

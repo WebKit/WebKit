@@ -45,7 +45,7 @@ public:
     ExceptionOr<void> setBufferForBindings(RefPtr<AudioBuffer>&&);
     NODELETE AudioBuffer* bufferForBindings(); // Only safe to call on the main thread.
 
-    bool normalizeForBindings() const WTF_IGNORES_THREAD_SAFETY_ANALYSIS { ASSERT(isMainThread()); return m_normalize; }
+    bool normalizeForBindings() const { assertIsMainThread(); return m_normalize; }
     NODELETE void setNormalizeForBindings(bool);
 
     ExceptionOr<void> setChannelCount(unsigned) final;
@@ -68,7 +68,7 @@ private:
     mutable Lock m_processLock;
 
     // Normalize the impulse response or not.
-    bool m_normalize { true }; // Only used on the main thread.
+    bool m_normalize WTF_GUARDED_BY_CAPABILITY(mainThread) { true };
 };
 
 } // namespace WebCore
