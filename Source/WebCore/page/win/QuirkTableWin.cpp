@@ -33,7 +33,7 @@ namespace WebCore {
 
 String loadQuirkTableJSON()
 {
-    auto path = webKitBundlePath("QuirkTable"_s, "json"_s, "quirks"_s);
+    auto path = webKitBundlePath("QuirkTable"_s, "jsonl"_s, "quirks"_s);
     if (path.isNull())
         return { };
 

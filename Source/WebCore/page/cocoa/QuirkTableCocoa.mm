@@ -41,7 +41,7 @@ String loadQuirkTableJSON()
     static NeverDestroyed<String> json;
     static dispatch_once_t once;
     dispatch_once(&once, ^{
-        RetainPtr url = [[NSBundle bundleWithIdentifier:@"com.apple.WebCore"] URLForResource:@"QuirkTable" withExtension:@"json"];
+        RetainPtr url = [[NSBundle bundleWithIdentifier:@"com.apple.WebCore"] URLForResource:@"QuirkTable" withExtension:@"jsonl"];
         if (!url)
             return;
 
