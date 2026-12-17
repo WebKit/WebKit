@@ -31,6 +31,7 @@ from twisted.internet import defer, task
 from twisted.python import log
 
 from .events import CommentOnlyChange, CommitClassifier, Events, GitHubEventHandlerNoEdits
+from .loadConfig import RERUN_FAILED_EVENT
 from .steps import CheckEquivalentBuild, GitHub
 from .twisted_additions import TwistedAdditions
 
@@ -840,6 +841,7 @@ class TestEquivalentChange(unittest.TestCase):
             self.payload(before=self.HEAD),
             self.payload(before='not-a-sha'),
             self.payload(labels=[GitHub.RERUN_EWS_LABEL]),
+            self.payload(labels=[GitHub.RERUN_FAILED_EWS_LABEL]),
         ]:
             GitHubEventHandlerNoEdits.DUPE_DETECTOR.clear()
             self.assertNotEquivalent(payload)
@@ -878,3 +880,71 @@ class TestEquivalentChange(unittest.TestCase):
     def test_other_labels(self):
         self.assertEqual(self.handle(self.payload(action='labeled', labels=[GitHub.NO_FAILURE_LIMITS_LABEL], label=GitHub.NO_FAILURE_LIMITS_LABEL)), [])
         self.assertEqual(self.calls, [])
+
+    def test_rerun_failed_label_schedules_only_failed_queues(self):
+        delete_url = f'{self.API}/issues/1230/labels/{GitHub.RERUN_FAILED_EWS_LABEL}'
+        status_url = f'{GitHubEventHandlerNoEdits.EWS_STATUS_BASE_URL}/status/{self.HEAD}/'
+        self.responses[(b'DELETE', delete_url, self.JSON)] = 200
+        self.responses[(b'GET', status_url, '')] = {
+            'style': {'state': 4},
+            'ios-sim-cmake': {'state': 0},
+            'ios-cmake-wk2': {'state': 0},
+            'ios-cmake-wk2-wpt': {'state': 2},
+            'mac': {'state': 0},
+            'mac-wk2': {'state': 5},
+            'api-mac': {'state': 6},
+            'merge': {'state': 2},
+        }
+        properties = self.properties(self.payload(action='labeled', labels=[GitHub.RERUN_FAILED_EWS_LABEL], label=GitHub.RERUN_FAILED_EWS_LABEL))
+        self.assertEqual(properties['event'], RERUN_FAILED_EVENT)
+        self.assertNotIn('equivalent_sha', properties)
+        self.assertEqual(properties['rerun_builders'], ['Style-EWS'])
+        self.assertEqual(properties['rerun_triggered_parents'], {
+            'iOS-27-Simulator-Build-EWS': ['ios-27-sim-wpt-wk2-tests-ews'],
+            'macOS-Sequoia-Release-Build-EWS': ['api-tests-mac-ews', 'macos-sequoia-release-wk2-tests-ews'],
+        })
+        self.assertEqual(properties['rerun_queues'], ['api-mac', 'ios-cmake-wk2-wpt', 'ios-sim-cmake', 'mac', 'mac-wk2', 'style'])
+        self.assertEqual(self.calls, [(b'GET', status_url, ''), (b'DELETE', delete_url, self.JSON)])
+
+        # Duplicate delivery within 60 seconds is ignored.
+        self.assertEqual(self.handle(self.payload(action='labeled', labels=[GitHub.RERUN_FAILED_EWS_LABEL], label=GitHub.RERUN_FAILED_EWS_LABEL)), [])
+
+    def test_rerun_failed_label_with_no_failed_queues_removes_label_without_blocking_retry(self):
+        delete_url = f'{self.API}/issues/1230/labels/{GitHub.RERUN_FAILED_EWS_LABEL}'
+        status_url = f'{GitHubEventHandlerNoEdits.EWS_STATUS_BASE_URL}/status/{self.HEAD}/'
+        self.responses[(b'DELETE', delete_url, self.JSON)] = 200
+        self.responses[(b'GET', status_url, '')] = {
+            'style': {'state': 0},
+            'ios-sim-cmake': {'state': None},
+            'ios-cmake-wk2-wpt': {'state': 2},
+            'mac-wk2': {'state': 5},
+        }
+        self.assertEqual(self.handle(self.payload(action='labeled', labels=[GitHub.RERUN_FAILED_EWS_LABEL], label=GitHub.RERUN_FAILED_EWS_LABEL)), [])
+        self.assertEqual(self.calls, [(b'GET', status_url, ''), (b'DELETE', delete_url, self.JSON)])
+
+        # Once a queue fails, re-applying within 60 seconds still works.
+        self.responses[(b'GET', status_url, '')] = {'style': {'state': 2}}
+        properties = self.properties(self.payload(action='labeled', labels=[GitHub.RERUN_FAILED_EWS_LABEL], label=GitHub.RERUN_FAILED_EWS_LABEL))
+        self.assertEqual(properties['rerun_builders'], ['Style-EWS'])
+
+    def test_rerun_failed_label_when_status_fetch_fails_keeps_label_and_allows_retry(self):
+        delete_url = f'{self.API}/issues/1230/labels/{GitHub.RERUN_FAILED_EWS_LABEL}'
+        status_url = f'{GitHubEventHandlerNoEdits.EWS_STATUS_BASE_URL}/status/{self.HEAD}/'
+        self.responses[(b'DELETE', delete_url, self.JSON)] = 200
+        self.responses[(b'GET', status_url, '')] = 500
+        self.assertEqual(self.handle(self.payload(action='labeled', labels=[GitHub.RERUN_FAILED_EWS_LABEL], label=GitHub.RERUN_FAILED_EWS_LABEL)), [])
+        self.assertEqual(self.calls, [(b'GET', status_url, '')])
+        self.assertIn(f'Failed fetching EWS statuses for {self.HEAD}: response code 500', self.logs)
+
+        # Retry succeeds once EWS recovers.
+        self.responses[(b'GET', status_url, '')] = {'style': {'state': 2}}
+        properties = self.properties(self.payload(action='labeled', labels=[GitHub.RERUN_FAILED_EWS_LABEL], label=GitHub.RERUN_FAILED_EWS_LABEL))
+        self.assertEqual(properties['rerun_builders'], ['Style-EWS'])
+
+    def test_rerun_failed_label_on_pull_request_in_merge_queue(self):
+        delete_url = f'{self.API}/issues/1230/labels/{GitHub.RERUN_FAILED_EWS_LABEL}'
+        status_url = f'{GitHubEventHandlerNoEdits.EWS_STATUS_BASE_URL}/status/{self.HEAD}/'
+        self.responses[(b'DELETE', delete_url, self.JSON)] = 200
+        self.responses[(b'GET', status_url, '')] = {'style': {'state': 2}}
+        properties = self.properties(self.payload(action='labeled', labels=[GitHub.MERGE_QUEUE_LABEL, GitHub.RERUN_FAILED_EWS_LABEL], label=GitHub.RERUN_FAILED_EWS_LABEL))
+        self.assertEqual(properties['event'], RERUN_FAILED_EVENT)

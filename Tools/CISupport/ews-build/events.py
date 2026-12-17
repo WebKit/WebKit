@@ -34,6 +34,7 @@ from buildbot.process.results import SUCCESS, FAILURE, CANCELLED, WARNINGS, SKIP
 from buildbot.util import httpclientservice, service
 from buildbot.www.hooks.github import GitHubEventHandler
 from rapidfuzz import fuzz
+from .loadConfig import RERUN_FAILED_EVENT, plan_rerun_for_failed_queues
 from .steps import CheckEquivalentBuild, GitHub, is_feature_branch
 from twisted.internet import defer, reactor, task
 from twisted.internet.defer import succeed
@@ -804,6 +805,10 @@ class GitHubEventHandlerNoEdits(GitHubEventHandler):
     COMPARE_FILES_LIMIT = 300  # GitHub lists at most 300 files when comparing commits
     COMMENT_ONLY_FILES_LIMIT = 20
     MAX_BLOB_SIZE = 2 * 1024 * 1024
+    FAILED_QUEUE_STATES = (FAILURE, EXCEPTION, CANCELLED)
+    PASSED_QUEUE_STATES = (SUCCESS, WARNINGS, SKIPPED)
+    EWS_STATUS_BASE_URL = load_password('EWS_URL', default=f'https://ews.webkit{custom_suffix}.org/').rstrip('/')
+    EWS_STATUS_TIMEOUT = 15
 
     # Because buildbot is single-threaded, we can just place event+hash strings in a process-global
     # record. We create 60 second buckets so that retrying the same event on the same hash will work
@@ -976,6 +981,22 @@ class GitHubEventHandlerNoEdits(GitHubEventHandler):
             log.msg(f"Failed to remove '{label}' label from PR #{number}: response code {response.status_code if response else '?'}")
 
     @defer.inlineCallbacks
+    def _ews_statuses(self, sha):
+        if not sha or not self.SHA_RE.match(sha):
+            return defer.returnValue(None)
+        url = f'{self.EWS_STATUS_BASE_URL}/status/{sha}/'
+        response = yield TwistedAdditions.request(url=url, type=b'GET', timeout=self.EWS_STATUS_TIMEOUT, logger=log.msg)
+        if not response or response.status_code != 200:
+            log.msg(f"Failed fetching EWS statuses for {sha}: response code {response.status_code if response else '?'}")
+            return defer.returnValue(None)
+        try:
+            statuses = response.json()
+        except ValueError:
+            log.msg(f'Failed parsing EWS statuses for {sha}')
+            return defer.returnValue(None)
+        return defer.returnValue(statuses if isinstance(statuses, dict) else None)
+
+    @defer.inlineCallbacks
     def _compare(self, repo, base, head, diff=False):
         username, access_token = GitHub.credentials()
 
@@ -1106,6 +1127,7 @@ class GitHubEventHandlerNoEdits(GitHubEventHandler):
         sender = payload.get('sender', {}).get('login', '')
         head_sha = payload.get('pull_request', {}).get('head', {}).get('sha')
         is_rerun = False
+        is_rerun_failed = False
 
         if state not in self.OPEN_STATES:
             log.msg("PR #{} is '{}', which triggers nothing".format(pr_number, state))
@@ -1120,11 +1142,51 @@ class GitHubEventHandlerNoEdits(GitHubEventHandler):
             log.msg(f'Ignoring PR {pr_number} ({head_sha}) on testing environment.')
             return defer.returnValue(([], 'git'))
 
+        repo_full_name = payload['repository']['full_name']
+        rerun_builders, rerun_triggered_parents, rerun_queues = [], {}, []
+
         if action == 'labeled' and (payload.get('label') or {}).get('name') == GitHub.RERUN_EWS_LABEL:
             log.msg(f'PR #{pr_number} ({head_sha}) was labeled for {GitHub.RERUN_EWS_LABEL}')
             # 'labeled' is usually an ignored action, override it to force build
             payload['action'] = 'synchronize'
             is_rerun = True
+        elif action == 'labeled' and (payload.get('label') or {}).get('name') == GitHub.RERUN_FAILED_EWS_LABEL:
+            log.msg(f'PR #{pr_number} ({head_sha}) was labeled for {GitHub.RERUN_FAILED_EWS_LABEL}')
+            statuses = yield self._ews_statuses(head_sha)
+            if statuses is None:
+                log.msg(f'Unable to retrieve EWS statuses for PR #{pr_number} ({head_sha}), not rerunning failed queues')
+                return defer.returnValue(([], 'git'))
+            failed_queues = [
+                queue for queue, info in statuses.items()
+                if isinstance(info, dict) and info.get('state') in self.FAILED_QUEUE_STATES
+            ]
+            in_progress_queues = [
+                queue for queue, info in statuses.items()
+                if isinstance(info, dict) and info.get('state') is None
+            ]
+            retrying_queues = [
+                queue for queue, info in statuses.items()
+                if isinstance(info, dict) and info.get('state') == RETRY
+            ]
+            passed_queues = [
+                queue for queue, info in statuses.items()
+                if isinstance(info, dict) and info.get('state') in self.PASSED_QUEUE_STATES
+            ]
+            rerun_builders, rerun_triggered_parents, rerun_queues = plan_rerun_for_failed_queues(
+                failed_queues,
+                in_progress_queues=in_progress_queues,
+                retrying_queues=retrying_queues,
+                passed_queues=passed_queues,
+            )
+            if not rerun_builders and not rerun_triggered_parents:
+                if custom_suffix == '':
+                    yield self._remove_label(repo_full_name, pr_number, GitHub.RERUN_FAILED_EWS_LABEL)
+                log.msg(f'PR #{pr_number} ({head_sha}) has no failed EWS queues to rerun')
+                return defer.returnValue(([], 'git'))
+            # 'labeled' is usually an ignored action, override it to force build
+            payload['action'] = 'synchronize'
+            event = RERUN_FAILED_EVENT
+            is_rerun_failed = True
         elif action == 'labeled' and GitHub.UNSAFE_MERGE_QUEUE_LABEL in labels:
             log.msg(f'PR #{pr_number} ({head_sha}) was labeled for unsafe-merge-queue')
             # 'labeled' is usually an ignored action, override it to force build
@@ -1144,7 +1206,6 @@ class GitHubEventHandlerNoEdits(GitHubEventHandler):
         changes = result[0]
 
         pr_files = (changes[0].get('files') or []) if changes else []
-        repo_full_name = payload['repository']['full_name']
         if repo_full_name not in self.PUBLIC_REPOS:
             for change in changes:
                 self.redact_change(change)
@@ -1153,9 +1214,10 @@ class GitHubEventHandlerNoEdits(GitHubEventHandler):
         if not changes or 'properties' not in changes[0]:
             return defer.returnValue(result)
 
-        # We received this exact event in the last 60 seconds, ignore it. A rerun is keyed separately so that it
-        # isn't mistaken for the push it follows.
-        if self.is_duped(f'{GitHub.RERUN_EWS_LABEL if is_rerun else event}-{head_sha}'):
+        # We received this exact event in the last 60 seconds, ignore it. Reruns are keyed separately so that they
+        # aren't mistaken for the push they follow.
+        dupe_key = GitHub.RERUN_EWS_LABEL if is_rerun else (GitHub.RERUN_FAILED_EWS_LABEL if is_rerun_failed else event)
+        if self.is_duped(f'{dupe_key}-{head_sha}'):
             log.msg(f'Discarding duplicate for PR #{pr_number} with hash: {head_sha}')
             return defer.returnValue(([], 'git'))
 
@@ -1165,6 +1227,8 @@ class GitHubEventHandlerNoEdits(GitHubEventHandler):
         if is_rerun:
             # Remove the label so that adding it again requests another run.
             yield self._remove_label(repo_full_name, pr_number, GitHub.RERUN_EWS_LABEL)
+        elif is_rerun_failed and custom_suffix == '':
+            yield self._remove_label(repo_full_name, pr_number, GitHub.RERUN_FAILED_EWS_LABEL)
 
         change = changes[0]
 
@@ -1183,11 +1247,18 @@ class GitHubEventHandlerNoEdits(GitHubEventHandler):
             # Only track acionable labels, since bug category labels may reveal information about security bugs
             'github_labels': [label for label in labels if label in GitHub.LABELS],
         })
+        if is_rerun_failed:
+            change['properties'].update({
+                'rerun_builders': rerun_builders,
+                'rerun_triggered_parents': rerun_triggered_parents,
+                'rerun_queues': rerun_queues,
+            })
 
         # Builds of a push that only changed commit messages or comments can reuse the results of the commit it replaced.
         before_sha = payload.get('before') or ''
         base_sha = payload['pull_request'].get('base', {}).get('sha')
-        if action == 'synchronize' and repo_full_name in self.PUBLIC_REPOS and GitHub.RERUN_EWS_LABEL not in labels \
+        if action == 'synchronize' and repo_full_name in self.PUBLIC_REPOS \
+                and GitHub.RERUN_EWS_LABEL not in labels and GitHub.RERUN_FAILED_EWS_LABEL not in labels \
                 and base_sha and self.SHA_RE.match(before_sha) and before_sha != head_sha:
             change_kind = yield self._equivalent_change_kind(repo_full_name, base_sha, before_sha, head_sha)
             if change_kind:

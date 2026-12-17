@@ -27,6 +27,7 @@ import re
 
 from webkitcorepy import Config
 
+from buildbot.process.properties import Properties
 from buildbot.scheduler import AnyBranchScheduler, Periodic, Dependent, Triggerable, Nightly
 from buildbot.schedulers.forcesched import ChoiceStringParameter, CodebaseParameter, FixedParameter, ForceScheduler, StringParameter
 from buildbot.worker import Worker
@@ -34,6 +35,7 @@ from buildbot.util import identifiers as buildbot_identifiers
 from buildbot.changes.filter import ChangeFilter
 from datetime import datetime, timezone
 from twisted.internet import defer
+from twisted.python import log
 
 from Shared.utils import getWorkerPassword
 
@@ -55,8 +57,177 @@ STEP_NAME_LENGTH_LIMIT = 50
 # Build requests default to priority 0, and a builder starts its highest priority request first.
 FAST_SKIP_SCHEDULER_PRIORITY = 1
 
+RERUN_FAILED_EVENT = 'rerun_failed_ews'
+_queue_rerun_topology_cache = None
+
 # Where a worker runs, if it is managed: on EC2, in Air-Cloud, or in Igalia's Kubernetes cluster at Hetzner.
 WORKER_FLEETS = ('aws', 'air-cloud', 'hetzner')
+
+
+def _build_queue_rerun_topology(config):
+    top_level_builders = set()
+    scheduler_to_builder = {}
+    for scheduler in config.get('schedulers') or []:
+        if scheduler.get('name') == 'pull_request':
+            top_level_builders.update(scheduler.get('builderNames') or [])
+        elif scheduler.get('type') == 'Triggerable':
+            builder_names = scheduler.get('builderNames') or []
+            if len(builder_names) == 1:
+                scheduler_to_builder[scheduler['name']] = builder_names[0]
+
+    builder_by_shortname = {}
+    shortname_by_builder_name = {}
+    for builder in config.get('builders') or []:
+        shortname = builder.get('shortname')
+        name = builder.get('name')
+        if shortname and name:
+            shortname_by_builder_name[name] = shortname
+            if name in top_level_builders:
+                builder_by_shortname[shortname] = builder
+
+    parent_and_trigger_by_tester = {}
+    children_by_parent = {}
+    for builder in config.get('builders') or []:
+        parent_name = builder.get('name')
+        parent_shortname = builder.get('shortname')
+        if parent_name not in top_level_builders or not parent_shortname:
+            continue
+        for trigger_name in builder.get('triggers') or []:
+            tester_name = scheduler_to_builder.get(trigger_name)
+            tester_shortname = shortname_by_builder_name.get(tester_name)
+            if not tester_shortname:
+                continue
+            parent_and_trigger_by_tester[tester_shortname] = (parent_name, parent_shortname, trigger_name)
+            children_by_parent.setdefault(parent_name, []).append((tester_shortname, trigger_name))
+
+    return {
+        'top_level_builders': top_level_builders,
+        'builder_by_shortname': builder_by_shortname,
+        'parent_and_trigger_by_tester': parent_and_trigger_by_tester,
+        'children_by_parent': children_by_parent,
+        'valid_triggers': set(scheduler_to_builder.keys()),
+    }
+
+
+def _default_queue_rerun_topology():
+    global _queue_rerun_topology_cache
+    if _queue_rerun_topology_cache is None:
+        template = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'config-template.yaml')
+        with open(template) as i_file:
+            config = Config.load(i_file)
+        _queue_rerun_topology_cache = _build_queue_rerun_topology(config)
+    return _queue_rerun_topology_cache
+
+
+def plan_rerun_for_failed_queues(failed_queues, in_progress_queues=(), retrying_queues=(), passed_queues=(), config=None):
+    topology = _build_queue_rerun_topology(config) if config is not None else _default_queue_rerun_topology()
+    top_level_builders = topology['top_level_builders']
+    builder_by_shortname = topology['builder_by_shortname']
+    parent_and_trigger_by_tester = topology['parent_and_trigger_by_tester']
+    children_by_parent = topology['children_by_parent']
+
+    failed_set = sorted(set(failed_queues or []))
+    busy_set = set(in_progress_queues or []) | set(retrying_queues or [])
+    retrying_set = set(retrying_queues or [])
+    passed_set = set(passed_queues or [])
+    standalone_builders = []
+    standalone_set = set()
+    triggered_parents = {}
+    rerun_queues = set()
+
+    for shortname in failed_set:
+        builder = builder_by_shortname.get(shortname)
+        if not builder or builder['name'] not in top_level_builders:
+            continue
+        builder_name = builder['name']
+        children = children_by_parent.get(builder_name, [])
+        if children and any(child_shortname in passed_set for child_shortname, _ in children):
+            # Parent failed during a targeted retry after some sibling testers already passed; narrow triggers to non-passing testers.
+            non_passing = [(child_shortname, trigger_name) for child_shortname, trigger_name in children if child_shortname not in passed_set]
+            if non_passing:
+                triggers = triggered_parents.setdefault(builder_name, [])
+                for child_shortname, trigger_name in non_passing:
+                    if trigger_name not in triggers:
+                        triggers.append(trigger_name)
+                    rerun_queues.add(child_shortname)
+                rerun_queues.add(shortname)
+                continue
+        if builder_name not in standalone_set:
+            standalone_builders.append(builder_name)
+            standalone_set.add(builder_name)
+        rerun_queues.add(shortname)
+        rerun_queues.update(child_shortname for child_shortname, _ in children)
+
+    for shortname in failed_set:
+        parent_info = parent_and_trigger_by_tester.get(shortname)
+        if not parent_info:
+            continue
+        parent_name, parent_shortname, trigger_name = parent_info
+        if parent_name in standalone_set or parent_shortname in busy_set:
+            continue
+        triggers = triggered_parents.setdefault(parent_name, [])
+        if trigger_name not in triggers:
+            triggers.append(trigger_name)
+        rerun_queues.add(parent_shortname)
+        rerun_queues.add(shortname)
+
+    # Preserve any retrying sibling testers under a parent we are already rebuilding so OldBuildCanceller cannot strand them.
+    for parent_name, triggers in triggered_parents.items():
+        for child_shortname, trigger_name in children_by_parent.get(parent_name, []):
+            if child_shortname in retrying_set and trigger_name not in triggers:
+                triggers.append(trigger_name)
+                rerun_queues.add(child_shortname)
+
+    return standalone_builders, triggered_parents, sorted(rerun_queues)
+
+
+class RerunFailedScheduler(AnyBranchScheduler):
+    def __init__(self, *args, valid_triggers=None, **kwargs):
+        self._valid_triggers = set(valid_triggers or [])
+        super().__init__(*args, **kwargs)
+
+    @defer.inlineCallbacks
+    def gotChange(self, change, important):
+        if not important:
+            return
+
+        requested_builders = change.properties.getProperty('rerun_builders') or []
+        builders = []
+        for name in requested_builders:
+            if name in self.builderNames:
+                builders.append(name)
+            else:
+                log.msg(f"RerunFailedScheduler ignoring unknown builder '{name}'")
+
+        triggered_parents = change.properties.getProperty('rerun_triggered_parents') or {}
+        reason = self.reason or f"The {self.__class__.__name__} scheduler named '{self.name}' triggered this build"
+        priority = getattr(self, 'priority', None)
+        if builders:
+            yield self.addBuildsetForChanges(
+                reason=reason,
+                changeids=[change.number],
+                builderNames=builders,
+                priority=priority,
+            )
+        for parent_builder, triggers in sorted(triggered_parents.items()):
+            if parent_builder not in self.builderNames:
+                log.msg(f"RerunFailedScheduler ignoring unknown parent builder '{parent_builder}'")
+                continue
+            valid = [t for t in (triggers or []) if not self._valid_triggers or t in self._valid_triggers]
+            if len(valid) != len(triggers or []):
+                unknown = sorted(set(triggers or []) - set(valid))
+                log.msg(f"RerunFailedScheduler ignoring unknown trigger(s) {unknown} for '{parent_builder}'")
+            if not valid:
+                continue
+            build_properties = Properties()
+            build_properties.setProperty('triggers', valid, self.name)
+            yield self.addBuildsetForChanges(
+                reason=reason,
+                changeids=[change.number],
+                builderNames=[parent_builder],
+                properties=build_properties,
+                priority=priority,
+            )
 
 
 def render_config(template=None, output=None):
@@ -74,10 +245,12 @@ def render_config(template=None, output=None):
 
 
 def loadBuilderConfig(c, is_test_mode_enabled=False, setup_main_schedulers=True, setup_force_schedulers=True, master_prefix_path=os.path.dirname(os.path.abspath(__file__))):
+    global _queue_rerun_topology_cache
     config = render_config(
         template=os.path.join(master_prefix_path, 'config-template.yaml'),
         output=os.path.join(master_prefix_path, 'config.json'),
     )
+    _queue_rerun_topology_cache = _build_queue_rerun_topology(config)
 
     if is_test_mode_enabled:
         passwords = {}
@@ -125,6 +298,7 @@ def loadBuilderConfig(c, is_test_mode_enabled=False, setup_main_schedulers=True,
 
     c['prioritizeBuilders'] = prioritizeBuilders
     c['schedulers'] = []
+    pull_request_builders = []
     for scheduler in config['schedulers']:
         schedulerClassName = scheduler.pop('type')
         schedulerName = scheduler.get('name')
@@ -133,6 +307,8 @@ def loadBuilderConfig(c, is_test_mode_enabled=False, setup_main_schedulers=True,
         def filter_fn(change, schedulerName=schedulerName):
             return change.properties.getProperty('event') == schedulerName
 
+        if schedulerName == 'pull_request':
+            pull_request_builders = list(dict.fromkeys(scheduler.get('builderNames') or []))
         if custom_suffix != '' and schedulerName == 'safe-merge-queue' and schedulerClassName == 'Periodic':
             print(f'Testing instance, reducing safe-merge-queue scheduler frequency to avoid accumulating too many pending build-requests.')
             scheduler['periodicBuildTimer'] = 24 * 60 * 60
@@ -144,6 +320,14 @@ def loadBuilderConfig(c, is_test_mode_enabled=False, setup_main_schedulers=True,
             builderNames = scheduler.get('builderNames') or []
             if schedulerClassName == 'Triggerable' and schedulerName in triggered_schedulers and len(builderNames) == 1 and builderNames[0] in builders_with_change_relevance:
                 c['schedulers'].append(Triggerable(**dict(scheduler, name=schedulerName + FAST_SKIP_SCHEDULER_SUFFIX, priority=FAST_SKIP_SCHEDULER_PRIORITY)))
+
+    if setup_main_schedulers is True and pull_request_builders:
+        c['schedulers'].append(RerunFailedScheduler(
+            name=RERUN_FAILED_EVENT,
+            builderNames=pull_request_builders,
+            valid_triggers=_queue_rerun_topology_cache['valid_triggers'],
+            change_filter=ChangeFilter(filter_fn=lambda change: change.properties.getProperty('event') == RERUN_FAILED_EVENT),
+        ))
 
     forceScheduler = ForceScheduler(
         name='try_build',
