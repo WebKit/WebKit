@@ -81,6 +81,11 @@ void RemoteVideoFrameObjectHeapProxyProcessor::gpuProcessConnectionDidClose(GPUP
     }
     connection.connection().removeWorkQueueMessageReceiver(Messages::RemoteVideoFrameObjectHeapProxyProcessor::messageReceiverName());
     clearCallbacks();
+
+    // No NewConvertedVideoFrameBuffer will ever arrive now, so release any getNativeImage() waiter.
+    Locker lock(m_conversionLock);
+    m_awaitedConversionIdentifier = std::nullopt;
+    m_conversionCondition.notifyAll();
 }
 
 void RemoteVideoFrameObjectHeapProxyProcessor::clearCallbacks()
@@ -142,12 +147,20 @@ void RemoteVideoFrameObjectHeapProxyProcessor::getVideoFrameBuffer(const RemoteV
     connection->send(Messages::RemoteVideoFrameObjectHeap::GetVideoFrameBuffer(WTF::move(*reference)), 0, IPC::SendOption::DispatchMessageEvenWhenWaitingForSyncReply);
 }
 
-void RemoteVideoFrameObjectHeapProxyProcessor::newConvertedVideoFrameBuffer(std::optional<SharedVideoFrame::Buffer>&& buffer)
+void RemoteVideoFrameObjectHeapProxyProcessor::newConvertedVideoFrameBuffer(uint64_t conversionIdentifier, std::optional<SharedVideoFrame::Buffer>&& buffer)
 {
-    ASSERT(!m_convertedBuffer);
+    // Read even when unawaited: reading is what tells the GPU process the shared memory can be reused.
+    RetainPtr<CVPixelBufferRef> pixelBuffer;
     if (buffer)
-        m_convertedBuffer = m_sharedVideoFrameReader.readBuffer(WTF::move(*buffer));
-    m_conversionSemaphore.signal();
+        pixelBuffer = m_sharedVideoFrameReader.readBuffer(WTF::move(*buffer));
+
+    Locker lock(m_conversionLock);
+    if (m_awaitedConversionIdentifier != conversionIdentifier) {
+        // A completion getNativeImage() already gave up on. Drop it rather than let a later request pick it up.
+        return;
+    }
+    m_convertedBuffer = WTF::move(pixelBuffer);
+    m_conversionCondition.notifyAll();
 }
 
 RefPtr<NativeImage> RemoteVideoFrameObjectHeapProxyProcessor::getNativeImage(const WebCore::VideoFrame& videoFrame, ShouldApplyRotation shouldApplyRotation)
@@ -163,17 +176,40 @@ RefPtr<NativeImage> RemoteVideoFrameObjectHeapProxyProcessor::getNativeImage(con
     if (!frame)
         return nullptr;
 
-    auto sendResult = connection->sendSync(Messages::RemoteVideoFrameObjectHeap::ConvertFrameBuffer { WTF::move(*frame), shouldApplyRotation == ShouldApplyRotation::Yes }, 0, GPUProcessConnection::defaultTimeout);
+    uint64_t conversionIdentifier;
+    {
+        // The identifier has to be awaited before the request is sent, since the GPU process sends
+        // NewConvertedVideoFrameBuffer before replying to ConvertFrameBuffer.
+        Locker lock(m_conversionLock);
+        conversionIdentifier = ++m_nextConversionIdentifier;
+        m_awaitedConversionIdentifier = conversionIdentifier;
+        m_convertedBuffer = std::nullopt;
+    }
+
+    auto sendResult = connection->sendSync(Messages::RemoteVideoFrameObjectHeap::ConvertFrameBuffer { WTF::move(*frame), shouldApplyRotation == ShouldApplyRotation::Yes, conversionIdentifier }, 0, GPUProcessConnection::defaultTimeout);
     if (!sendResult.succeeded()) {
         m_sharedVideoFrameWriter.disable();
+        Locker lock(m_conversionLock);
+        if (m_awaitedConversionIdentifier == conversionIdentifier)
+            m_awaitedConversionIdentifier = std::nullopt;
         return nullptr;
     }
 
     auto [destinationColorSpace] = sendResult.takeReplyOr(ColorSpace { ColorSpace::SRGB().platformColorSpace() });
 
-    m_conversionSemaphore.wait();
-
-    RetainPtr pixelBuffer = std::exchange(m_convertedBuffer, { });
+    RetainPtr<CVPixelBufferRef> pixelBuffer;
+    {
+        Locker lock(m_conversionLock);
+        m_conversionCondition.waitFor(m_conversionLock, GPUProcessConnection::defaultTimeout, [&] {
+            assertIsHeld(m_conversionLock);
+            return m_awaitedConversionIdentifier != conversionIdentifier || !!m_convertedBuffer;
+        });
+        if (m_awaitedConversionIdentifier == conversionIdentifier) {
+            m_awaitedConversionIdentifier = std::nullopt;
+            if (auto convertedBuffer = std::exchange(m_convertedBuffer, std::nullopt))
+                pixelBuffer = WTF::move(*convertedBuffer);
+        }
+    }
     return pixelBuffer ? NativeImage::create(WTF::move(pixelBuffer), videoFrame.shouldIgnoreAlpha() ? kCGImageAlphaNoneSkipFirst : kCGImageAlphaFirst, destinationColorSpace.platformColorSpace()) : nullptr;
 }
 

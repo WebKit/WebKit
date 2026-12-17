@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html>
+<body>
+<video id="video" src="content/test.mp4" muted preload="auto"></video>
+<canvas id="canvas" width="32" height="32"></canvas>
+<script>
+// createPattern(video) round trips through RemoteVideoFrameObjectHeapProxyProcessor::getNativeImage().
+// Repeated calls must each return this request's own buffer, not a stale one.
+const iterations = 20;
+async function test()
+{
+    if (window.testRunner) {
+        testRunner.waitUntilDone();
+        testRunner.dumpAsText();
+    }
+    const video = document.getElementById("video");
+    const context = document.getElementById("canvas").getContext("2d");
+    let result = "PASS";
+    try {
+        await new Promise((resolve, reject) => {
+            video.addEventListener("canplaythrough", resolve, { once: true });
+            video.addEventListener("error", () => reject(new Error("video failed to load")), { once: true });
+            video.load();
+        });
+        for (let i = 0; i < iterations; ++i) {
+            const pattern = context.createPattern(video, "no-repeat");
+            if (!pattern)
+                throw new Error("createPattern returned null at iteration " + i);
+            context.fillStyle = pattern;
+            context.fillRect(0, 0, 32, 32);
+            if (!context.getImageData(0, 0, 32, 32).data.some(component => component))
+                throw new Error("the converted frame was empty at iteration " + i);
+        }
+    } catch (exception) {
+        result = "FAIL: " + exception.message;
+    }
+    document.body.textContent = result;
+    if (window.testRunner)
+        testRunner.notifyDone();
+}
+test();
+</script>
+</body>
+</html>
