@@ -8291,18 +8291,9 @@
                 "border-box",
                 "padding-box",
                 "content-box",
-                {
-                    "value": "fill-box",
-                    "status": "unimplemented"
-                },
-                {
-                    "value": "stroke-box",
-                    "status": "unimplemented"
-                },
-                {
-                    "value": "view-box",
-                    "status": "unimplemented"
-                },
+                "fill-box",
+                "stroke-box",
+                "view-box",
                 "no-clip"
             ],
             "codegen-properties": {
@@ -8415,18 +8406,9 @@
                 "border-box",
                 "padding-box",
                 "content-box",
-                {
-                    "value": "fill-box",
-                    "status": "unimplemented"
-                },
-                {
-                    "value": "stroke-box",
-                    "status": "unimplemented"
-                },
-                {
-                    "value": "view-box",
-                    "status": "unimplemented"
-                },
+                "fill-box",
+                "stroke-box",
+                "view-box",
                 {
                     "value": "border",
                     "status": "non-standard"
@@ -19103,6 +19085,22 @@
             "url": "https://drafts.csswg.org/css-box-4/#typedef-visual-box"
           }
         },
+        "<paint-box>": {
+            "grammar": "<visual-box> | fill-box | stroke-box",
+            "exported": true,
+            "specification": {
+                "category": "css-box-4",
+                "url": "https://drafts.csswg.org/css-box-4/#typedef-paint-box"
+            }
+        },
+        "<coord-box>": {
+            "grammar": "<paint-box> | view-box",
+            "exported": true,
+            "specification": {
+                "category": "css-box-4",
+                "url": "https://drafts.csswg.org/css-box-4/#typedef-coord-box"
+            }
+        },
         "<shape-box>": {
             "grammar": "<visual-box> | margin-box | half-border-box",
             "exported": true,
@@ -19246,22 +19244,21 @@
             "comment": "Internally used to represent vertical part of standard <bg-position>"
         },
         "<single-mask-clip>": {
-            "grammar": "<visual-box> | no-clip",
+            "grammar": "<coord-box> | no-clip",
             "exported": true,
             "specification": {
                 "category": "css-masking",
                 "url": "https://drafts.fxtf.org/css-masking-1/#propdef-mask-clip"
-            },
-            "comment": "Out of spec. 'mask-clip' is currently defined to '[ <coord-box> | no-clip ]#'."
+            }
         },
         "<single-mask-origin>": {
-            "grammar": "<visual-box> | border | content | padding | -webkit-text",
+            "grammar": "<coord-box> | border | content | padding | -webkit-text",
             "exported": true,
             "specification": {
                 "category": "css-masking",
                 "url": "https://drafts.fxtf.org/css-masking-1/#propdef-mask-origin"
             },
-            "comment": "Out of spec. 'mask-origin' is currently defined to '<coord-box>#'."
+            "comment": "border, content, padding and -webkit-text are non-standard."
         },
         "<single-mask-repeat>": {
             "grammar": "<repeat-style>",
