@@ -1754,9 +1754,6 @@ WebContentMode WebPageProxy::effectiveContentModeAfterAdjustingPolicies(API::Web
     };
 
     if (needsSiteSpecificQuirks) {
-        if (auto selectors = Quirks::defaultVisibilityAdjustmentSelectors(request.url()))
-            policies.setVisibilityAdjustmentSelectors({ WTF::move(*selectors) });
-
         if (Quirks::needsIPhoneUserAgent(request.url())) {
             applyIPhoneUserAgent();
             applyCapabilityPoliciesForContentMode(WebContentMode::Mobile);
