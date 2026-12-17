@@ -43,6 +43,8 @@
 #include <wtf/text/WTFString.h>
 
 namespace WebCore {
+class LocalFrame;
+class Node;
 struct Cookie;
 }
 
@@ -176,6 +178,9 @@ private:
     // Called from WebInspectorBackendClient
     void openLocalInspectorFrontend();
     void closeFrontendConnection();
+#if ENABLE(GPU_PROCESS)
+    static void recordNodeToRemoteSnapshot(WebPage&, WebCore::LocalFrame& rootFrame, WebCore::Node&, RemoteSnapshotIdentifier, CompletionHandler<void(std::expected<void, String>&&)>&&);
+#endif
 
     void bringToFront();
 

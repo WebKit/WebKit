@@ -33,6 +33,7 @@
 #include "CanvasRenderingContext2D.h"
 #include "Chrome.h"
 #include "ChromeClient.h"
+#include "ComposedTreeAncestorIterator.h"
 #include "DefaultSizing.h"
 #include "Document.h"
 #include "DocumentPage.h"
@@ -40,6 +41,7 @@
 #include "DrawableImage.h"
 #include "ElementChildIteratorInlines.h"
 #include "Frame.h"
+#include "FrameInlines.h"
 #include "FrameSnapshotting.h"
 #include "HTMLCanvasElement.h"
 #include "HTMLImageElement.h"
@@ -51,6 +53,7 @@
 #include "ImageBuffer.h"
 #include "ImageData.h"
 #include "ImageUtilities.h"
+#include "InspectorBackendClient.h"
 #include "InspectorCanvas.h"
 #include "InspectorInstrumentation.h"
 #include "IntRect.h"
@@ -67,6 +70,8 @@
 #include "LocalFrameView.h"
 #include "Node.h"
 #include "PageInspectorController.h"
+#include "RemoteFrame.h"
+#include "RenderObject.h"
 #include "ScriptableDocumentParser.h"
 #include "Settings.h"
 #include "StringCallback.h"
@@ -151,10 +156,19 @@ void FrameConsoleClient::logMessageToSystemConsole(const Inspector::ConsoleMessa
 
 void FrameConsoleClient::addMessage(std::unique_ptr<Inspector::ConsoleMessage>&& consoleMessage)
 {
+    Ref frame = m_frame;
+    if (!reportMessageOutsideInspector(consoleMessage))
+        return;
+
+    InspectorInstrumentation::addMessageToConsole(frame.get(), WTF::move(consoleMessage));
+}
+
+bool FrameConsoleClient::reportMessageOutsideInspector(const std::unique_ptr<Inspector::ConsoleMessage>& consoleMessage)
+{
     Ref frame = m_frame.get();
     RefPtr page = frame->page();
     if (!page)
-        return;
+        return false;
 
     if (!page->usesEphemeralSession()) {
         String message;
@@ -181,7 +195,7 @@ void FrameConsoleClient::addMessage(std::unique_ptr<Inspector::ConsoleMessage>&&
 #if ENABLE(WEBDRIVER_BIDI)
     AutomationInstrumentation::addMessageToConsole(frame->frameID(), consoleMessage);
 #endif
-    InspectorInstrumentation::addMessageToConsole(frame.get(), WTF::move(consoleMessage));
+    return true;
 }
 
 void FrameConsoleClient::addMessage(MessageSource source, MessageLevel level, const String& message, unsigned long requestIdentifier, Document* document)
@@ -376,11 +390,106 @@ void FrameConsoleClient::recordEnd(JSC::JSGlobalObject* lexicalGlobalObject, Ref
     }
 }
 
-// Snapshots paint the frame's local root: the main frame without Site Isolation, and with it unless a frame
-// of another process is in between. So a DOMRect is in the page's coordinates from a same-site iframe, and in
-// the iframe's own coordinates from a cross-site one.
-// FIXME: <https://webkit.org/b/332050> Frames of other processes stay blank. Filling them in needs the
-// image to reach the frontend without passing through this process.
+// Under Site Isolation this process cannot paint frames that other processes host. Then the client takes
+// the screenshot of the page instead, so that no WebContent process receives another site's pixels.
+static bool shouldTakeScreenshotInClient(const LocalFrame& frame)
+{
+    RefPtr page = frame.page();
+    auto* client = page ? page->inspectorController().inspectorBackendClient() : nullptr;
+    if (!client || !client->canTakeConsoleScreenshot())
+        return false;
+
+    Ref settings = page->settings();
+    if (!settings->siteIsolationEnabled() || !settings->remoteSnapshottingEnabled())
+        return false;
+
+    for (RefPtr pageFrame = &page->mainFrame(); pageFrame; pageFrame = pageFrame->tree().traverseNext()) {
+        if (is<RemoteFrame>(*pageFrame))
+            return true;
+    }
+    return false;
+}
+
+// Whether the node has frames of other processes inside it, which this process cannot paint.
+static bool containsFramesInOtherProcesses(const Node& node)
+{
+    if (!node.isConnected())
+        return false;
+
+    RefPtr nodeFrame = node.document().frame();
+    if (!nodeFrame)
+        return false;
+
+    for (RefPtr frame = nodeFrame->tree().traverseNext(nodeFrame.get()); frame; frame = frame->tree().traverseNext(nodeFrame.get())) {
+        // The frames below a frame of another process are not in this process's documents. That frame is enough.
+        if (!is<RemoteFrame>(*frame) || !is<LocalFrame>(frame->tree().parent()))
+            continue;
+
+        // Find the frame's owner, or the owner of a frame that contains it, in the node's document.
+        RefPtr<Element> owner = frame->ownerElement();
+        while (owner && &owner->document() != &node.document())
+            owner = owner->document().ownerElement();
+        if (!owner)
+            continue;
+
+        if (is<Document>(node) || owner.get() == &node)
+            return true;
+
+        for (auto& ancestor : composedTreeAncestors(*owner)) {
+            if (&ancestor == &node)
+                return true;
+        }
+    }
+    return false;
+}
+
+static bool canSnapshotNodeInClient(Node& node)
+{
+    RefPtr nodeFrame = node.document().frame();
+    RefPtr page = nodeFrame ? nodeFrame->page() : nullptr;
+    RefPtr frameView = nodeFrame ? nodeFrame->view() : nullptr;
+    if (!page || !frameView)
+        return false;
+
+    frameView->updateLayoutAndStyleIfNeededRecursive();
+
+    IntRect paintingRect;
+    if (CheckedPtr renderer = node.renderer()) {
+        LayoutRect elementRect;
+        paintingRect = snappedIntRect(renderer->subtreePaintRootRect(elementRect, RenderObject::RespectTransforms::Yes));
+    }
+    if (paintingRect.isEmpty())
+        return false;
+
+    float scaleFactor = page->deviceScaleFactor() * (page->delegatesScaling() ? page->pageScaleFactor() : 1);
+    auto bitmapSize = calculateImageBufferBackendSize(paintingRect.size(), scaleFactor);
+    return !bitmapSize.isEmpty() && !ImageBuffer::sizeNeedsClamping(FloatSize { bitmapSize });
+}
+
+void FrameConsoleClient::addScreenshotMessageForClientToSend(std::unique_ptr<Inspector::ConsoleMessage>&& consoleMessage, const std::optional<IntRect>& rect, Node* node)
+{
+    Ref frame = m_frame;
+    if (!reportMessageOutsideInspector(consoleMessage))
+        return;
+
+    auto message = InspectorInstrumentation::addMessageToConsoleForClientToSend(frame.get(), WTF::move(consoleMessage));
+    if (message.isNull())
+        return;
+
+    RefPtr page = frame->page();
+    auto* client = page ? page->inspectorController().inspectorBackendClient() : nullptr;
+    if (!client)
+        return;
+
+    if (node)
+        client->takeConsoleScreenshotOfNode(frame->frameID(), *node, message);
+    else
+        client->takeConsoleScreenshot(frame->frameID(), rect, message);
+}
+
+// A DOMRect is in the page's coordinates, that is the main frame's document coordinates, from any frame.
+// Without frames of other processes, the main frame is the frame's local root, which paints the snapshot.
+// Otherwise the client takes it, and also takes the snapshot of a node with frames of other processes inside it.
 void FrameConsoleClient::screenshot(JSC::JSGlobalObject* lexicalGlobalObject, Ref<ScriptArguments>&& arguments)
 {
     JSC::VM& vm = lexicalGlobalObject->vm();
@@ -388,6 +497,13 @@ void FrameConsoleClient::screenshot(JSC::JSGlobalObject* lexicalGlobalObject, Re
     JSC::JSValue target;
 
     auto timestamp = WallTime::now();
+
+    bool canTakeScreenshotInClient = false;
+    if (InspectorInstrumentation::hasFrontends()) [[unlikely]]
+        canTakeScreenshotInClient = shouldTakeScreenshotInClient(protect(m_frame));
+    bool takesScreenshotInClient = false;
+    std::optional<IntRect> clientScreenshotRect;
+    RefPtr<Node> clientScreenshotNode;
 
     if (arguments->argumentCount()) {
         auto possibleTarget = arguments->argumentAt(0);
@@ -434,7 +550,12 @@ void FrameConsoleClient::screenshot(JSC::JSGlobalObject* lexicalGlobalObject, Re
                     }
                 }
 
-                if (dataURL.isEmpty()) {
+                if (dataURL.isEmpty() && !snapshot && canTakeScreenshotInClient && containsFramesInOtherProcesses(*node)) {
+                    if (canSnapshotNodeInClient(*node)) {
+                        takesScreenshotInClient = true;
+                        clientScreenshotNode = node;
+                    }
+                } else if (dataURL.isEmpty()) {
                     if (!snapshot) {
                         if (RefPtr nodeFrame = node->document().frame()) {
                             Ref rootFrame = nodeFrame->rootFrame();
@@ -469,9 +590,18 @@ void FrameConsoleClient::screenshot(JSC::JSGlobalObject* lexicalGlobalObject, Re
         } else if (RefPtr rect = JSDOMRectReadOnly::toWrapped(vm, possibleTarget)) {
             target = possibleTarget;
             if (InspectorInstrumentation::hasFrontends()) [[unlikely]] {
-                Ref rootFrame = protect(m_frame)->rootFrame();
-                if (RefPtr snapshot = WebCore::snapshotFrameRect(rootFrame, enclosingIntRect(rect->toFloatRect()), { { }, PixelFormat::BGRA8, ColorSpace::SRGB() }))
-                    dataURL = encodeDataURL(WTF::move(snapshot), "image/png"_s);
+                auto snapshotRect = enclosingIntRect(rect->toFloatRect());
+                if (canTakeScreenshotInClient) {
+                    RefPtr page = protect(m_frame)->page();
+                    if (page && !snapshotRect.isEmpty() && !ImageBuffer::sizeNeedsClamping(FloatSize { snapshotRect.size() }.scaled(page->deviceScaleFactor()))) {
+                        takesScreenshotInClient = true;
+                        clientScreenshotRect = snapshotRect;
+                    }
+                } else {
+                    Ref rootFrame = protect(m_frame)->rootFrame();
+                    if (RefPtr snapshot = WebCore::snapshotFrameRect(rootFrame, snapshotRect, { { }, PixelFormat::BGRA8, ColorSpace::SRGB() }))
+                        dataURL = encodeDataURL(WTF::move(snapshot), "image/png"_s);
+                }
             }
         } else {
             String base64;
@@ -484,14 +614,18 @@ void FrameConsoleClient::screenshot(JSC::JSGlobalObject* lexicalGlobalObject, Re
 
     if (InspectorInstrumentation::hasFrontends()) [[unlikely]] {
         if (!target) {
-            // If no target is provided, capture an image of the viewport.
-            Ref rootFrame = protect(m_frame)->rootFrame();
-            auto viewportRect = protect(rootFrame->view())->unobscuredContentRect();
-            if (RefPtr snapshot = WebCore::snapshotFrameRect(rootFrame, viewportRect, { { }, PixelFormat::BGRA8, ColorSpace::SRGB() }))
-                dataURL = encodeDataURL(WTF::move(snapshot), "image/png"_s);
+            // If no target is provided, capture an image of the viewport. The client takes the main frame's without a rect.
+            if (canTakeScreenshotInClient)
+                takesScreenshotInClient = true;
+            else {
+                Ref rootFrame = protect(m_frame)->rootFrame();
+                auto viewportRect = protect(rootFrame->view())->unobscuredContentRect();
+                if (RefPtr snapshot = WebCore::snapshotFrameRect(rootFrame, viewportRect, { { }, PixelFormat::BGRA8, ColorSpace::SRGB() }))
+                    dataURL = encodeDataURL(WTF::move(snapshot), "image/png"_s);
+            }
         }
 
-        if (dataURL.isEmpty()) {
+        if (dataURL.isEmpty() && !takesScreenshotInClient) {
             addMessage(makeUnique<Inspector::ConsoleMessage>(MessageSource::ConsoleAPI, MessageType::Image, MessageLevel::Error, "Could not capture screenshot"_s, WTF::move(arguments)));
             return;
         }
@@ -501,7 +635,13 @@ void FrameConsoleClient::screenshot(JSC::JSGlobalObject* lexicalGlobalObject, Re
     adjustedArguments.append({ vm, target ? target : JSC::jsNontrivialString(vm, "Viewport"_s) });
     for (size_t i = (!target ? 0 : 1); i < arguments->argumentCount(); ++i)
         adjustedArguments.append({ vm, arguments->argumentAt(i) });
-    addMessage(makeUnique<Inspector::ConsoleMessage>(MessageSource::ConsoleAPI, MessageType::Image, MessageLevel::Log, dataURL, ScriptArguments::create(lexicalGlobalObject, WTF::move(adjustedArguments)), lexicalGlobalObject, /* requestIdentifier */ 0, timestamp));
+    auto message = makeUnique<Inspector::ConsoleMessage>(MessageSource::ConsoleAPI, MessageType::Image, MessageLevel::Log, dataURL, ScriptArguments::create(lexicalGlobalObject, WTF::move(adjustedArguments)), lexicalGlobalObject, /* requestIdentifier */ 0, timestamp);
+    if (takesScreenshotInClient) {
+        // The client adds the image, as the message's text, and sends the message.
+        addScreenshotMessageForClientToSend(WTF::move(message), clientScreenshotRect, clientScreenshotNode.get());
+        return;
+    }
+    addMessage(WTF::move(message));
 }
 
 } // namespace WebCore

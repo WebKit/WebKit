@@ -242,6 +242,12 @@ NODELETE static Protocol::Console::ConsoleMessage::Level messageLevelValue(Messa
 
 void ConsoleMessage::addToFrontend(ConsoleFrontendDispatcher& consoleFrontendDispatcher, InjectedScriptManager& injectedScriptManager, bool generatePreview)
 {
+    if (RefPtr messageObject = buildInspectorObject(injectedScriptManager, generatePreview))
+        consoleFrontendDispatcher.messageAdded(messageObject.releaseNonNull());
+}
+
+RefPtr<Protocol::Console::ConsoleMessage> ConsoleMessage::buildInspectorObject(InjectedScriptManager& injectedScriptManager, bool generatePreview)
+{
     auto messageObject = Protocol::Console::ConsoleMessage::create()
         .setSource(messageSourceValue(m_source))
         .setLevel(messageLevelValue(m_level))
@@ -272,7 +278,7 @@ void ConsoleMessage::addToFrontend(ConsoleFrontendDispatcher& consoleFrontendDis
                     auto inspectorValue = injectedScript.wrapTable(table, columns);
                     if (!inspectorValue) {
                         ASSERT_NOT_REACHED();
-                        return;
+                        return nullptr;
                     }
                     argumentsObject->addItem(inspectorValue.releaseNonNull());
                     if (m_arguments->argumentCount() > 1) {
@@ -288,7 +294,7 @@ void ConsoleMessage::addToFrontend(ConsoleFrontendDispatcher& consoleFrontendDis
                         auto inspectorValue = injectedScript.wrapObject(m_arguments->argumentAt(i), "console"_s, generatePreview, descriptionHint);
                         if (!inspectorValue) {
                             ASSERT_NOT_REACHED();
-                            return;
+                            return nullptr;
                         }
                         argumentsObject->addItem(inspectorValue.releaseNonNull());
                     }
@@ -324,7 +330,7 @@ void ConsoleMessage::addToFrontend(ConsoleFrontendDispatcher& consoleFrontendDis
     if (m_callStack)
         messageObject->setStackTrace(m_callStack->buildInspectorObject());
 
-    consoleFrontendDispatcher.messageAdded(WTF::move(messageObject));
+    return messageObject;
 }
 
 String ConsoleMessage::toString() const

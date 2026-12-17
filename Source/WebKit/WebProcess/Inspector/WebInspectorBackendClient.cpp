@@ -29,6 +29,7 @@
 #include "DrawingArea.h"
 #include "EmulationManager.h"
 #include "MessageSenderInlines.h"
+#include "RemoteSnapshotIdentifier.h"
 #include "WebInspectorBackend.h"
 #include "WebPage.h"
 #include "WebPageProxyMessages.h"
@@ -39,6 +40,7 @@
 #include <WebCore/GraphicsLayerFloatAnimationValue.h>
 #include <WebCore/GraphicsLayerKeyframeValueList.h>
 #include <WebCore/LocalFrame.h>
+#include <WebCore/Node.h>
 #include <WebCore/Page.h>
 #include <WebCore/PageInspectorController.h>
 #include <WebCore/PageOverlayController.h>
@@ -613,6 +615,36 @@ void WebInspectorBackendClient::takeTimelineScreenshot(const WebCore::IntRect& r
 
     inspector->takeTimelineScreenshot(rect, timestamp, WTF::move(completionHandler));
 }
+
+#if PLATFORM(COCOA)
+bool WebInspectorBackendClient::canTakeConsoleScreenshot() const
+{
+    return !!m_page;
+}
+
+void WebInspectorBackendClient::takeConsoleScreenshot(WebCore::FrameIdentifier frameID, const std::optional<WebCore::IntRect>& rect, const String& message)
+{
+    // Any process can host the frame, so this goes to the page, not to the inspector of the main frame's process.
+    if (RefPtr page = m_page)
+        page->send(Messages::WebPageProxy::TakeConsoleScreenshot(frameID, rect, message));
+}
+
+#if ENABLE(GPU_PROCESS)
+void WebInspectorBackendClient::takeConsoleScreenshotOfNode(WebCore::FrameIdentifier frameID, WebCore::Node& node, const String& message)
+{
+    RefPtr page = m_page;
+    RefPtr nodeFrame = node.document().frame();
+    if (!page || !nodeFrame)
+        return;
+
+    auto snapshotIdentifier = generateRemoteSnapshotIdentifier();
+    // Record synchronously before returning to script so subsequent DOM mutations do not affect the capture.
+    // The UI process collects the completed bitmap from the GPU process, so this process never sees other sites' pixels.
+    WebInspectorBackend::recordNodeToRemoteSnapshot(*page, *nodeFrame, node, snapshotIdentifier, [](std::expected<void, String>&&) { });
+    page->send(Messages::WebPageProxy::CompleteConsoleScreenshotOfNode(frameID, nodeFrame->frameID(), snapshotIdentifier, message));
+}
+#endif
+#endif
 
 void WebInspectorBackendClient::setShowPaintRects(bool show)
 {
