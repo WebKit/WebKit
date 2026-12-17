@@ -1,0 +1,6 @@
+Test that mutating a cross-site nested iframe's sandbox attribute does not drop the sandbox flags inherited from the embedder under site isolation. The top page (127.0.0.1) embeds a same-site document in <iframe sandbox="allow-scripts"> (opaque origin), which creates a cross-site (localhost) nested <iframe sandbox="allow-scripts">, loosens/removes its sandbox attribute, and re-navigates it. The nested document must remain sandboxed (no storage). See rdar://183142030.
+
+phase1: storage=false
+phase2: storage=false
+PASS: cross-site nested document remained sandboxed after sandbox-attribute mutation.
+

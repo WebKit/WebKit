@@ -1,0 +1,6 @@
+Test that mutating a nested iframe's sandbox attribute does not drop the sandbox flags inherited from the embedder. See rdar://183142030.
+
+phase1: storage=false
+phase2: storage=false
+PASS: nested document remained sandboxed after sandbox-attribute mutation.
+
