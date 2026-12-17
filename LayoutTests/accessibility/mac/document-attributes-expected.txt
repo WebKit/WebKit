@@ -13,7 +13,7 @@ AXSize: NSSize: {800, 600}
 AXTitle:
 AXDescription:
 AXValue:
-AXFocused: 0
+AXFocused: 1
 AXEnabled: 1
 AXWindow: <AXWebArea>
 AXSelectedTextMarkerRange: (null)

@@ -4845,20 +4845,15 @@ bool AccessibilityNodeObject::isFocused() const
         return false;
 
     Ref document = node()->document();
+
+    // The Document node behind a web area is never the focused element, so a web area is focused when its frame is.
+    if (role() == AccessibilityRole::WebArea) {
+        RefPtr frame = document->frame();
+        return frame && frame->selection().isFocusedAndActive();
+    }
+
     RefPtr focusedElement = document->focusedElement();
-    if (!focusedElement)
-        return false;
-
-    if (focusedElement.get() == node())
-        return true;
-
-    // A web area is represented by the Document node in the DOM tree which isn't focusable.
-    // Instead, check if the frame's selection is focused.
-    if (role() != AccessibilityRole::WebArea)
-        return false;
-
-    RefPtr frame = document->frame();
-    return frame ? frame->selection().isFocusedAndActive() : false;
+    return focusedElement && focusedElement.get() == node();
 }
 
 void AccessibilityNodeObject::setFocused(bool on)

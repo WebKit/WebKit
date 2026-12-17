@@ -1,0 +1,15 @@
+This tests that setting AXFocused on the web area focuses it and that it then reports AXFocused.
+
+PASS: webArea.role === 'AXRole: AXWebArea'
+PASS: webArea.isAttributeSettable('AXFocused') === true
+PASS: document.activeElement == document.body === true
+PASS: webArea.isFocused === true
+PASS: button.isFocused === true
+PASS: webArea.isFocused === true
+
+PASS successfullyParsed is true
+
+TEST COMPLETE
+Some text
+
+Button

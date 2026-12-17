@@ -1,0 +1,50 @@
+<!DOCTYPE HTML>
+<html>
+<head>
+<script src="../../resources/accessibility-helper.js"></script>
+<script src="../../resources/js-test.js"></script>
+</head>
+<body>
+
+<p>Some text</p>
+<button id="button">Button</button>
+
+<script>
+var output = "This tests that setting AXFocused on the web area focuses it and that it then reports AXFocused.\n\n";
+
+async function expectEventually(expression, expectedValue) {
+    for (let i = 0; i < 50; i++) {
+        if (eval(`${expression} === ${expectedValue}`))
+            break;
+        await new Promise(resolve => setTimeout(resolve, 20));
+    }
+    return expect(expression, expectedValue);
+}
+
+if (window.accessibilityController) {
+    window.jsTestIsAsync = true;
+
+    var webArea = accessibilityController.rootElement.childAtIndex(0);
+    output += expect("webArea.role", "'AXRole: AXWebArea'");
+    output += expect("webArea.isAttributeSettable('AXFocused')", "true");
+
+    setTimeout(async function() {
+        document.getElementById("button").focus();
+        document.getElementById("button").blur();
+        output += expect("document.activeElement == document.body", "true");
+
+        webArea.takeFocus();
+        output += await expectEventually("webArea.isFocused", "true");
+
+        window.button = accessibilityController.accessibleElementById("button");
+        button.takeFocus();
+        output += await expectEventually("button.isFocused", "true");
+        output += expect("webArea.isFocused", "true");
+
+        debug(output);
+        finishJSTest();
+    }, 0);
+}
+</script>
+</body>
+</html>
