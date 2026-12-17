@@ -451,19 +451,9 @@ Storage::~Storage()
     ASSERT(!m_shrinkInProgress);
 }
 
-String Storage::basePathIsolatedCopy() const
-{
-    return m_basePath.isolatedCopy();
-}
-
 String Storage::versionPath() const
 {
-    return makeVersionedDirectoryPath(basePathIsolatedCopy());
-}
-
-String Storage::recordsPathIsolatedCopy() const
-{
-    return m_recordsPath.isolatedCopy();
+    return makeVersionedDirectoryPath(basePath());
 }
 
 size_t Storage::approximateSize() const
@@ -514,7 +504,7 @@ void Storage::synchronize()
         unsigned blobCount = 0;
 
         String anyType;
-        traverseRecordsFiles(recordsPathIsolatedCopy(), anyType, [&](const String& fileName, const String& hashString, const String& type, bool isBlob, const String& recordDirectoryPath) {
+        traverseRecordsFiles(recordsPath(), anyType, [&](const String& fileName, const String& hashString, const String& type, bool isBlob, const String& recordDirectoryPath) {
             auto filePath = FileSystem::pathByAppendingComponent(recordDirectoryPath, fileName);
 
             Key::HashType hash;
@@ -538,7 +528,7 @@ void Storage::synchronize()
 
         m_blobStorage.synchronize();
 
-        deleteEmptyRecordsDirectories(recordsPathIsolatedCopy());
+        deleteEmptyRecordsDirectories(recordsPath());
 
         LOG(NetworkCacheStorage, "(NetworkProcess) cache synchronization completed size=%zu recordCount=%u", recordsSize, recordCount);
 
@@ -589,7 +579,7 @@ bool Storage::mayContainBlob(const Key& key) const
 String Storage::recordDirectoryPathForKey(const Key& key) const
 {
     ASSERT(!key.type().isEmpty());
-    return FileSystem::pathByAppendingComponent(FileSystem::pathByAppendingComponent(recordsPathIsolatedCopy(), key.partitionHashAsString()), key.type());
+    return FileSystem::pathByAppendingComponent(FileSystem::pathByAppendingComponent(recordsPath(), key.partitionHashAsString()), key.type());
 }
 
 String Storage::recordPathForKey(const Key& key) const
@@ -1231,10 +1221,10 @@ void Storage::traverseInternal(const String& partitionName, const String& type, 
             });
         };
         if (!partitionName.isEmpty()) {
-            String partitionPath = FileSystem::pathByAppendingComponent(recordsPathIsolatedCopy(), partitionName);
+            String partitionPath = FileSystem::pathByAppendingComponent(recordsPath(), partitionName);
             traversePartitionFiles(partitionPath, type, traverseFunction);
         } else
-            traverseRecordsFiles(recordsPathIsolatedCopy(), type, traverseFunction);
+            traverseRecordsFiles(recordsPath(), type, traverseFunction);
 
         if (flags & TraverseFlag::LastAccessedRecordPerPartition) {
             for (auto& [directoryPath, entry] : borrow(traverseOperation->ensurePartitionMap())) {
@@ -1311,7 +1301,7 @@ void Storage::clear(String&& type, WallTime modifiedSinceTime, CompletionHandler
     });
 
     ioQueue().dispatch([this, protectedThis = Ref { *this }, modifiedSinceTime, completionHandler = WTF::move(completionHandler), type = WTF::move(type).isolatedCopy()] () mutable {
-        auto recordsPath = this->recordsPathIsolatedCopy();
+        auto recordsPath = this->recordsPath();
         traverseRecordsFiles(recordsPath, type, [modifiedSinceTime](const String& fileName, const String& hashString, const String& type, bool isBlob, const String& recordDirectoryPath) {
             String filePath = FileSystem::pathByAppendingComponent(recordDirectoryPath, fileName);
             if (modifiedSinceTime > -WallTime::infinity()) {
@@ -1387,7 +1377,7 @@ void Storage::shrink()
     LOG(NetworkCacheStorage, "(NetworkProcess) shrinking cache approximateSize=%zu capacity=%zu", approximateSize(), m_capacity);
 
     backgroundIOQueue().dispatch([this, protectedThis = Ref { *this }] () mutable {
-        auto recordsPath = this->recordsPathIsolatedCopy();
+        auto recordsPath = this->recordsPath();
         String anyType;
         traverseRecordsFiles(recordsPath, anyType, [this](const String& fileName, const String& hashString, const String& type, bool isBlob, const String& recordDirectoryPath) {
             if (isBlob)
@@ -1422,7 +1412,7 @@ void Storage::shrink()
 
 void Storage::deleteOldVersions()
 {
-    backgroundIOQueue().dispatch([cachePath = basePathIsolatedCopy()] () mutable {
+    backgroundIOQueue().dispatch([cachePath = basePath()] mutable {
         traverseDirectory(cachePath, [&cachePath](const String& subdirName, DirectoryEntryType type) {
             if (type != DirectoryEntryType::Directory)
                 return;

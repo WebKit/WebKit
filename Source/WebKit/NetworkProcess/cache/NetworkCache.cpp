@@ -154,7 +154,7 @@ Cache::Cache(const String& storageDirectory, Ref<Storage>&& storage, OptionSet<C
 #endif
 #if PLATFORM(GTK) || PLATFORM(WPE)
         // Triggers with "touch $cachePath/dump".
-        auto dumpFilePath = fileSystemRepresentation(pathByAppendingComponent(m_storage->basePathIsolatedCopy(), "dump"_s));
+        auto dumpFilePath = fileSystemRepresentation(pathByAppendingComponent(m_storage->basePath(), "dump"_s));
         GRefPtr<GFile> dumpFile = gFileNewForPath(dumpFilePath);
         GFileMonitor* monitor = g_file_monitor_file(dumpFile.get(), G_FILE_MONITOR_NONE, nullptr, nullptr);
         g_signal_connect_swapped(monitor, "changed", G_CALLBACK(dumpFileChanged), this);
@@ -171,7 +171,7 @@ size_t Cache::capacity() const
 
 void Cache::updateCapacity()
 {
-    auto newCapacity = computeCapacity(NetworkProcess::singleton().cacheModel(), m_storage->basePathIsolatedCopy());
+    auto newCapacity = computeCapacity(NetworkProcess::singleton().cacheModel(), m_storage->basePath());
     m_storage->setCapacity(newCapacity);
 }
 
@@ -1030,11 +1030,6 @@ void Cache::clear(WallTime modifiedSince, Function<void()>&& completionHandler)
 void Cache::clear()
 {
     clear(-WallTime::infinity(), nullptr);
-}
-
-String Cache::recordsPathIsolatedCopy() const
-{
-    return m_storage->recordsPathIsolatedCopy();
 }
 
 void Cache::fetchData(bool shouldComputeSize, CompletionHandler<void(Vector<WebsiteData::Entry>&&)>&& completionHandler)

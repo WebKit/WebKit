@@ -88,11 +88,11 @@ public:
     void readTransaction(Ref<SQLTransactionCallback>&&, RefPtr<SQLTransactionErrorCallback>&&, RefPtr<VoidCallback>&& successCallback);
 
     // Internal engine support
-    String stringIdentifierIsolatedCopy() const;
-    String displayNameIsolatedCopy() const;
-    String expectedVersionIsolatedCopy() const;
+    const String& stringIdentifier() const LIFETIME_BOUND { return m_name; }
+    const String& displayName() const LIFETIME_BOUND { return m_displayName; }
+    String expectedVersion() const { return m_expectedVersion; }
     NODELETE unsigned long long estimatedSize() const;
-    String fileNameIsolatedCopy() const;
+    const String& fileName() const LIFETIME_BOUND { return m_filename; }
     DatabaseDetails details() const;
     SQLiteDatabase& sqliteDatabase() LIFETIME_BOUND { return m_sqliteDatabase; }
 
@@ -157,11 +157,11 @@ private:
     bool m_deleted { false };
     bool m_hasPendingCreationEvent { false };
 
-    String m_name;
+    const String m_name;
     String m_expectedVersion;
-    String m_displayName;
+    const String m_displayName;
     unsigned long long m_estimatedSize;
-    String m_filename;
+    const String m_filename;
 
     DatabaseGUID m_guid;
     bool m_opened { false };

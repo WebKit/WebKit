@@ -249,7 +249,6 @@ public:
 
     void dumpContentsToFile();
 
-    String recordsPathIsolatedCopy() const;
 
     SpeculativeLoadManager* speculativeLoadManager() LIFETIME_BOUND { return m_speculativeLoadManager.get(); }
 

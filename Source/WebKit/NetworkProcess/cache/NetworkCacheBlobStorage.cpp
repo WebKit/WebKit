@@ -86,7 +86,7 @@ void BlobStorage::MemoryCache::remove(const String& path)
 WTF_MAKE_TZONE_ALLOCATED_IMPL(BlobStorage);
 
 BlobStorage::BlobStorage(const String& blobDirectoryPath, Salt salt, unsigned memoryCacheFileLimit)
-    : m_blobDirectoryPath(crossThreadCopy(blobDirectoryPath))
+    : m_blobDirectoryPath(blobDirectoryPath)
     , m_salt(salt)
 #if ENABLE(NETWORK_CACHE_BLOB_STORAGE_MEMORY_CACHE)
     , m_memoryCache(memoryCacheFileLimit ? WTF::makeUnique<MemoryCache>(memoryCacheFileLimit) : nullptr)
@@ -97,16 +97,11 @@ BlobStorage::BlobStorage(const String& blobDirectoryPath, Salt salt, unsigned me
 #endif
 }
 
-String BlobStorage::blobDirectoryPathIsolatedCopy() const
-{
-    return m_blobDirectoryPath.isolatedCopy();
-}
-
 void BlobStorage::synchronize()
 {
     ASSERT(!RunLoop::isMain());
 
-    auto blobDirectoryPath = blobDirectoryPathIsolatedCopy();
+    auto blobDirectoryPath = this->blobDirectoryPath();
     FileSystem::makeAllDirectories(blobDirectoryPath.impl());
 
     m_approximateSize = 0;
@@ -135,7 +130,7 @@ void BlobStorage::synchronize()
 String BlobStorage::blobPathForHash(const SHA1::Digest& hash) const
 {
     auto hashAsString = SHA1::hexDigest(hash);
-    return FileSystem::pathByAppendingComponent(blobDirectoryPathIsolatedCopy(), hashAsString);
+    return FileSystem::pathByAppendingComponent(blobDirectoryPath(), hashAsString);
 }
 
 BlobStorage::Blob BlobStorage::add(const String& path, const Data& data, bool addToMemoryCache)

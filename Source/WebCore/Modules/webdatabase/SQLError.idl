@@ -31,7 +31,7 @@
     Exposed=Window
 ] interface SQLError {
     readonly attribute unsigned long code;
-    [ImplementedAs=messageIsolatedCopy] readonly attribute DOMString message;
+    readonly attribute DOMString message;
 
     // SQLErrorCode: used only in the async DB API
     const unsigned short UNKNOWN_ERR = 0;

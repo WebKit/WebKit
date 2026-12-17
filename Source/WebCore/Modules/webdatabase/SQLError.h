@@ -46,7 +46,7 @@ public:
     }
 
     unsigned code() const { return m_code; }
-    String messageIsolatedCopy() const { return m_message.isolatedCopy(); }
+    const String& message() const LIFETIME_BOUND { return m_message; }
 
     enum SQLErrorCode {
         UNKNOWN_ERR = 0,
@@ -60,9 +60,12 @@ public:
     };
 
 private:
-    SQLError(unsigned code, String&& message) : m_code(code), m_message(WTF::move(message).isolatedCopy()) { }
+    SQLError(unsigned code, String&& message)
+        : m_code(code), m_message(WTF::move(message))
+    { }
+
     unsigned m_code;
-    String m_message;
+    const String m_message;
 };
 
 } // namespace WebCore

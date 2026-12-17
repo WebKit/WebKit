@@ -276,7 +276,7 @@ uint64_t DatabaseTracker::maximumSize(Database& database)
 
     auto quota = quotaNoLock(origin);
     auto diskUsage = usage(origin);
-    auto databaseFileSize = SQLiteFileSystem::databaseFileSize(database.fileNameIsolatedCopy());
+    auto databaseFileSize = SQLiteFileSystem::databaseFileSize(database.fileName());
     ASSERT(databaseFileSize <= diskUsage);
 
     if (diskUsage > quota)
@@ -518,7 +518,7 @@ void DatabaseTracker::setDatabaseDetails(const SecurityOriginData& origin, const
 void DatabaseTracker::doneCreatingDatabase(Database& database)
 {
     Locker lockDatabase { m_databaseGuard };
-    doneCreatingDatabase(database.securityOrigin(), database.stringIdentifierIsolatedCopy());
+    doneCreatingDatabase(database.securityOrigin(), database.stringIdentifier());
 }
 
 Vector<Ref<Database>> DatabaseTracker::openDatabases()
@@ -541,7 +541,7 @@ void DatabaseTracker::addOpenDatabase(Database& database)
 {
     Locker openDatabaseMapLock { m_openDatabaseMapGuard };
 
-    auto name = database.stringIdentifierIsolatedCopy();
+    auto name = database.stringIdentifier();
     m_openDatabaseMap.add(database.securityOrigin().isolatedCopy(), DatabaseNameMap { }).iterator->value
         .add(name, DatabaseSet { }).iterator->value
         .add(database);
@@ -559,7 +559,7 @@ void DatabaseTracker::removeOpenDatabase(Database& database)
         return;
     }
 
-    auto name = database.stringIdentifierIsolatedCopy();
+    auto name = database.stringIdentifier();
     auto innerIterator = iterator->value.find(name);
     if (innerIterator == iterator->value.end()) {
         ASSERT_NOT_REACHED();
@@ -1174,7 +1174,7 @@ void DatabaseTracker::removeDeletedOpenedDatabases() WTF_IGNORES_THREAD_SAFETY_A
                         continue;
 
                     // If this database has been deleted or if its database file no longer matches the current version, this database is no longer valid and it should be marked as deleted.
-                    if (databaseFileName.isNull() || !equal(databaseFileName.impl(), FileSystem::pathFileName(db->fileNameIsolatedCopy().impl()))) {
+                    if (databaseFileName.isNull() || !equal(databaseFileName.impl(), FileSystem::pathFileName(db->fileName().impl()))) {
                         deletedDatabases.append(db);
                         foundDeletedDatabase = true;
                     }

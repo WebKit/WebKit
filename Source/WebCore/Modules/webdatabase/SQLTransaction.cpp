@@ -282,7 +282,7 @@ void SQLTransaction::openTransactionAndPreflight()
         return;
     }
 
-    auto expectedVersion = m_database->expectedVersionIsolatedCopy();
+    auto expectedVersion = m_database->expectedVersion();
     m_hasVersionMismatch = !expectedVersion.isEmpty() && expectedVersion != actualVersion;
 
     // Spec 4.3.2.3: Perform preflight steps, jumping to the error callback if they fail

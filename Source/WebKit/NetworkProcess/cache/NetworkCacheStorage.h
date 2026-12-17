@@ -135,9 +135,9 @@ public:
     // Incrementing this number will delete all existing cache content for everyone. Do you really need to do it?
     static const unsigned version = 19;
 
-    String basePathIsolatedCopy() const;
+    const String& basePath() const LIFETIME_BOUND { return m_basePath; }
     String versionPath() const;
-    String recordsPathIsolatedCopy() const;
+    const String& recordsPath() const LIFETIME_BOUND { return m_recordsPath; }
 
     const Salt& salt() const LIFETIME_BOUND { return m_salt; }
 

@@ -76,7 +76,7 @@ public:
 #endif
 
 private:
-    String blobDirectoryPathIsolatedCopy() const;
+    const String& blobDirectoryPath() const LIFETIME_BOUND { return m_blobDirectoryPath; }
     String blobPathForHash(const SHA1::Digest&) const;
 
     const String m_blobDirectoryPath;

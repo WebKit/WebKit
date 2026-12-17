@@ -186,9 +186,9 @@ Database::Database(DatabaseContext& context, const String& name, const String& e
     , m_contextThreadSecurityOrigin(protect(protect(m_document)->securityOrigin())->isolatedCopy())
     , m_databaseThreadSecurityOrigin(protect(protect(m_document)->securityOrigin())->isolatedCopy())
     , m_databaseContext(context)
-    , m_name((name.isNull() ? emptyString() : name).isolatedCopy())
-    , m_expectedVersion(expectedVersion.isolatedCopy())
-    , m_displayName(displayName.isolatedCopy())
+    , m_name(name.isNull() ? emptyString() : name)
+    , m_expectedVersion(expectedVersion)
+    , m_displayName(displayName)
     , m_estimatedSize(estimatedSize)
     , m_filename(DatabaseManager::singleton().fullPathForDatabase(protect(protect(m_document)->securityOrigin()), m_name))
     , m_sqliteDatabase(makeUniqueRef<SQLiteDatabase>())
@@ -475,7 +475,7 @@ bool Database::setVersionInDatabase(const String& version, bool shouldCacheVersi
 
 void Database::setExpectedVersion(const String& version)
 {
-    m_expectedVersion = version.isolatedCopy();
+    m_expectedVersion = version;
 }
 
 String Database::getCachedVersion() const
@@ -561,7 +561,7 @@ void Database::markAsDeletedAndClose()
     if (m_deleted)
         return;
 
-    LOG(StorageAPI, "Marking %s (%p) as deleted", stringIdentifierIsolatedCopy(), this);
+    LOG(StorageAPI, "Marking %s (%p) as deleted", stringIdentifier(), this);
     m_deleted = true;
 
     close();
@@ -584,24 +584,6 @@ void Database::readTransaction(Ref<SQLTransactionCallback>&& callback, RefPtr<SQ
     runTransaction(WTF::move(callback), WTF::move(errorCallback), WTF::move(successCallback), nullptr, true);
 }
 
-String Database::stringIdentifierIsolatedCopy() const
-{
-    // Return a deep copy for ref counting thread safety
-    return m_name.isolatedCopy();
-}
-
-String Database::displayNameIsolatedCopy() const
-{
-    // Return a deep copy for ref counting thread safety
-    return m_displayName.isolatedCopy();
-}
-
-String Database::expectedVersionIsolatedCopy() const
-{
-    // Return a deep copy for ref counting thread safety
-    return m_expectedVersion.isolatedCopy();
-}
-
 unsigned long long Database::estimatedSize() const
 {
     return m_estimatedSize;
@@ -613,16 +595,10 @@ void Database::setEstimatedSize(unsigned long long estimatedSize)
     DatabaseTracker::singleton().setDatabaseDetails(securityOrigin(), m_name, m_displayName, m_estimatedSize);
 }
 
-String Database::fileNameIsolatedCopy() const
-{
-    // Return a deep copy for ref counting thread safety
-    return m_filename.isolatedCopy();
-}
-
 DatabaseDetails Database::details() const
 {
     // This code path is only used for database quota delegate calls, so file dates are irrelevant and left uninitialized.
-    return DatabaseDetails(stringIdentifierIsolatedCopy(), displayNameIsolatedCopy(), estimatedSize(), 0, std::nullopt, std::nullopt);
+    return DatabaseDetails(stringIdentifier(), displayName(), estimatedSize(), 0, std::nullopt, std::nullopt);
 }
 
 void Database::disableAuthorizer()
@@ -772,7 +748,7 @@ unsigned long long Database::maximumSize()
 
 void Database::didCommitWriteTransaction()
 {
-    DatabaseTracker::singleton().scheduleNotifyDatabaseChanged(securityOrigin(), stringIdentifierIsolatedCopy());
+    DatabaseTracker::singleton().scheduleNotifyDatabaseChanged(securityOrigin(), stringIdentifier());
 }
 
 bool Database::didExceedQuota()
@@ -785,7 +761,7 @@ bool Database::didExceedQuota()
         // oldQuota + 5MB so that the client actually increases the quota.
         setEstimatedSize(oldQuota + quotaIncreaseSize);
     }
-    protect(databaseContext())->databaseExceededQuota(stringIdentifierIsolatedCopy(), details());
+    protect(databaseContext())->databaseExceededQuota(stringIdentifier(), details());
     return tracker.quota(securityOrigin()) > oldQuota;
 }
 
