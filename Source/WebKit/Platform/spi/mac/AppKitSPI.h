@@ -57,7 +57,7 @@ DECLARE_SYSTEM_HEADER
 #import <AppKit/NSPressGestureRecognizer_Private.h>
 #import <AppKit/NSRotationGestureRecognizer_Private.h>
 
-#if HAVE(NSVIEW_CORNER_CONFIGURATION)
+#if HAVE(NSVIEW_CORNER_CONFIGURATION) && !HAVE(NSVIEW_CORNER_CONFIGURATION_API)
 #import <AppKit/NSViewCornerConfiguration_Private.h>
 #endif
 
@@ -177,7 +177,7 @@ typedef NS_ENUM(NSInteger, NSScrollPocketEdge) {
 @property (readonly) NSTimeInterval timestamp;
 @end
 
-#if HAVE(NSVIEW_CORNER_CONFIGURATION)
+#if HAVE(NSVIEW_CORNER_CONFIGURATION) && !HAVE(NSVIEW_CORNER_CONFIGURATION_API)
 
 @interface _NSCornerRadius : NSObject
 @property (class, copy, readonly) _NSCornerRadius *containerConcentricRadius;
@@ -201,10 +201,6 @@ typedef NS_ENUM(NSInteger, NSScrollPocketEdge) {
 + (instancetype)configurationWithTopLeftRadius:(nullable _NSCornerRadius *)topLeftRadius topRightRadius:(nullable _NSCornerRadius *)topRightRadius bottomLeftRadius:(nullable _NSCornerRadius *)bottomLeftRadius bottomRightRadius:(nullable _NSCornerRadius *)bottomRightRadius;
 @end
 #endif
-
-@interface NSPressGestureRecognizer (SPI)
-@property BOOL cancelPastAllowableMovement;
-@end
 
 @interface NSView (NSViewCornerConfiguration)
 @property (nullable, readonly) NSViewCornerRadii *_effectiveCornerRadii;
@@ -255,6 +251,10 @@ typedef NS_ENUM(NSInteger, _NSGlassEffectViewAdaptiveAppearance) {
 #endif
 
 #if HAVE(APPKIT_GESTURES_SUPPORT)
+
+@interface NSPressGestureRecognizer (SPI)
+@property BOOL cancelPastAllowableMovement;
+@end
 
 @interface NSGestureRecognizer ()
 - (void)addTarget:(id)target action:(SEL)action;

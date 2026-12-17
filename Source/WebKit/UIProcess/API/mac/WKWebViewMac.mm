@@ -890,14 +890,23 @@ ALLOW_DEPRECATED_IMPLEMENTATIONS_END
 
 #if HAVE(NSVIEW_CORNER_CONFIGURATION)
 
+#if HAVE(NSVIEW_CORNER_CONFIGURATION_API)
+- (void)viewDidChangeEffectiveCornerRadii
+#else
 - (void)_viewDidChangeEffectiveCornerRadii
+#endif
 {
     if (!_impl)
         return;
 
     WebCore::CornerRadii newRadii;
 ALLOW_NEW_API_WITHOUT_GUARDS_BEGIN
-    if (RetainPtr<NSViewCornerRadii> radii = self._effectiveCornerRadii) {
+#if HAVE(NSVIEW_CORNER_CONFIGURATION_API)
+    RetainPtr<NSViewCornerRadii> radii = self.effectiveCornerRadii;
+#else
+    RetainPtr<NSViewCornerRadii> radii = self._effectiveCornerRadii;
+#endif
+    if (radii) {
         newRadii = WebCore::CornerRadii {
             static_cast<float>([radii topLeft]),
             static_cast<float>([radii topRight]),
@@ -914,6 +923,18 @@ ALLOW_NEW_API_WITHOUT_GUARDS_END
     _page->setScrollbarAvoidanceCornerRadii(WTF::move(newRadii));
 }
 
+#if HAVE(NSVIEW_CORNER_CONFIGURATION_API)
+
+- (NSViewCornerConfiguration *)cornerConfiguration
+{
+    if (self.enclosingScrollView)
+        return [super cornerConfiguration];
+
+    return [NSViewCornerConfiguration configurationWithRadius:NSViewCornerRadius.containerConcentricRadius];
+}
+
+#else
+
 ALLOW_NEW_API_WITHOUT_GUARDS_BEGIN
 - (NSViewCornerConfiguration *)_cornerConfiguration
 {
@@ -924,6 +945,8 @@ ALLOW_NEW_API_WITHOUT_GUARDS_BEGIN
     SUPPRESS_MEMORY_UNSAFE_CAST return [NSViewCornerConfiguration configurationWithRadius:(id)_NSCornerRadius.containerConcentricRadius];
 }
 ALLOW_NEW_API_WITHOUT_GUARDS_END
+
+#endif
 
 #endif
 

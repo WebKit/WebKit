@@ -61,9 +61,23 @@
     _topRightRadius = cornerRadii.topRight().width();
     _bottomLeftRadius = cornerRadii.bottomLeft().width();
     _bottomRightRadius = cornerRadii.bottomRight().width();
+#if HAVE(NSVIEW_CORNER_CONFIGURATION_API)
+    [self invalidateCornerConfiguration];
+#else
     [self _invalidateCornerConfiguration];
+#endif
 }
 
+#if HAVE(NSVIEW_CORNER_CONFIGURATION_API)
+- (NSViewCornerConfiguration *)cornerConfiguration
+{
+    return [NSViewCornerConfiguration
+        configurationWithTopLeftRadius:[NSViewCornerRadius fixedRadius:self.topLeftRadius]
+        topRightRadius:[NSViewCornerRadius fixedRadius:self.topRightRadius]
+        bottomLeftRadius:[NSViewCornerRadius fixedRadius:self.bottomLeftRadius]
+        bottomRightRadius:[NSViewCornerRadius fixedRadius:self.bottomRightRadius]];
+}
+#else
 ALLOW_NEW_API_WITHOUT_GUARDS_BEGIN
 - (NSViewCornerConfiguration *)_cornerConfiguration
 {
@@ -74,6 +88,7 @@ ALLOW_NEW_API_WITHOUT_GUARDS_BEGIN
         bottomRightRadius:(id)[_NSCornerRadius fixedRadius:self.bottomRightRadius]];
 }
 ALLOW_NEW_API_WITHOUT_GUARDS_END
+#endif
 
 @end
 
@@ -86,6 +101,17 @@ enum class ScrollbarType : uint8_t {
     Horizontal,
     Vertical
 };
+
+ALLOW_NEW_API_WITHOUT_GUARDS_BEGIN
+static NSViewCornerRadii *effectiveCornerRadii(NSView *view)
+{
+#if HAVE(NSVIEW_CORNER_CONFIGURATION_API)
+    return view.effectiveCornerRadii;
+#else
+    return view._effectiveCornerRadii;
+#endif
+}
+ALLOW_NEW_API_WITHOUT_GUARDS_END
 #endif
 
 static double scrollbarLuminanceForWebView(WKWebView *webView)
@@ -246,10 +272,11 @@ static std::optional<CGRect> scrollbarFrameRect(TestWKWebView *webView, Scrollba
 static void verifyVerticalScrollbarFrameRectIsCorrect(RetainPtr<TestWKWebView> webView)
 {
 ALLOW_NEW_API_WITHOUT_GUARDS_BEGIN
-    auto topLeftRadius = [webView _effectiveCornerRadii].topLeft;
-    auto topRightRadius = [webView _effectiveCornerRadii].topRight;
-    auto bottomLeftRadius = [webView _effectiveCornerRadii].bottomLeft;
-    auto bottomRightRadius = [webView _effectiveCornerRadii].bottomRight;
+    RetainPtr radii = effectiveCornerRadii(webView);
+    auto topLeftRadius = [radii topLeft];
+    auto topRightRadius = [radii topRight];
+    auto bottomLeftRadius = [radii bottomLeft];
+    auto bottomRightRadius = [radii bottomRight];
 ALLOW_NEW_API_WITHOUT_GUARDS_END
 
     auto topObscuredContentInset = [webView obscuredContentInsets].top;
@@ -308,8 +335,9 @@ ALLOW_NEW_API_WITHOUT_GUARDS_END
 static void verifyHorizontalScrollbarFrameRectIsCorrect(RetainPtr<TestWKWebView> webView)
 {
 ALLOW_NEW_API_WITHOUT_GUARDS_BEGIN
-    auto bottomLeftRadius = [webView _effectiveCornerRadii].bottomLeft;
-    auto bottomRightRadius = [webView _effectiveCornerRadii].bottomRight;
+    RetainPtr radii = effectiveCornerRadii(webView);
+    auto bottomLeftRadius = [radii bottomLeft];
+    auto bottomRightRadius = [radii bottomRight];
 ALLOW_NEW_API_WITHOUT_GUARDS_END
 
     auto leftObscuredContentInset = webView.get().obscuredContentInsets.left;
@@ -351,10 +379,11 @@ static void verifyScrollbarFrameRectsAreCorrect(RetainPtr<TestWKWebView> webView
 ALLOW_NEW_API_WITHOUT_GUARDS_BEGIN
 static void verifyWebViewHasExpectedCornerRadii(RetainPtr<TestWKWebView> webView, WebCore::CornerRadii cornerRadii)
 {
-    auto topLeftRadius = [webView _effectiveCornerRadii].topLeft;
-    auto topRightRadius = [webView _effectiveCornerRadii].topRight;
-    auto bottomLeftRadius = [webView _effectiveCornerRadii].bottomLeft;
-    auto bottomRightRadius = [webView _effectiveCornerRadii].bottomRight;
+    RetainPtr radii = effectiveCornerRadii(webView);
+    auto topLeftRadius = [radii topLeft];
+    auto topRightRadius = [radii topRight];
+    auto bottomLeftRadius = [radii bottomLeft];
+    auto bottomRightRadius = [radii bottomRight];
 
     EXPECT_EQ(topLeftRadius, cornerRadii.topLeft().width());
     EXPECT_EQ(topRightRadius, cornerRadii.topRight().width());
@@ -384,7 +413,7 @@ TEST(ScrollbarTests, ScrollbarAvoidanceForTitledWindow)
     [[window contentView] addSubview:webView.get()];
 
 ALLOW_NEW_API_WITHOUT_GUARDS_BEGIN
-    EXPECT_TRUE([webView _effectiveCornerRadii].bottomRight);
+    EXPECT_TRUE(effectiveCornerRadii(webView).bottomRight);
 ALLOW_NEW_API_WITHOUT_GUARDS_END
     verifyScrollbarFrameRectsAreCorrect(webView);
 }
@@ -400,7 +429,7 @@ TEST(ScrollbarTests, ScrollbarAvoidanceForWindowWithUnifiedCompactToolbar)
     [[window contentView] addSubview:webView.get()];
 
 ALLOW_NEW_API_WITHOUT_GUARDS_BEGIN
-    EXPECT_TRUE([webView _effectiveCornerRadii].bottomRight);
+    EXPECT_TRUE(effectiveCornerRadii(webView).bottomRight);
 ALLOW_NEW_API_WITHOUT_GUARDS_END
     verifyScrollbarFrameRectsAreCorrect(webView);
 }
@@ -416,7 +445,7 @@ TEST(ScrollbarTests, ScrollbarAvoidanceForWindowWithUnifiedToolbar)
     [[window contentView] addSubview:webView.get()];
 
 ALLOW_NEW_API_WITHOUT_GUARDS_BEGIN
-    EXPECT_TRUE([webView _effectiveCornerRadii].bottomRight);
+    EXPECT_TRUE(effectiveCornerRadii(webView).bottomRight);
 ALLOW_NEW_API_WITHOUT_GUARDS_END
     verifyScrollbarFrameRectsAreCorrect(webView);
 }

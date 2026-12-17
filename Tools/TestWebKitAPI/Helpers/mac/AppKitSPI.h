@@ -143,7 +143,7 @@ NSString * const NSInspectorBarTextAlignmentItemIdentifier = @"NSInspectorBarTex
 @property (readonly) BOOL _wantsConstraintBasedLayout;
 @end
 
-#if HAVE(NSVIEW_CORNER_CONFIGURATION)
+#if HAVE(NSVIEW_CORNER_CONFIGURATION) && !HAVE(NSVIEW_CORNER_CONFIGURATION_API)
 
 @interface _NSCornerRadius : NSObject
 @property (class, copy, readonly) _NSCornerRadius *containerConcentricRadius;
