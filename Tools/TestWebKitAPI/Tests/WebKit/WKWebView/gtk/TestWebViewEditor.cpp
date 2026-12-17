@@ -442,6 +442,7 @@ static void testWebViewEditorNonEditable(EditorTest* test)
     g_assert_false(test->isEditable());
     test->setEditable(true);
     g_assert_true(test->isEditable());
+    test->waitUntilCutIsAvailable();
     test->setEditable(false);
     g_assert_false(test->isEditable());
 
