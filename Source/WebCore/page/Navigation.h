@@ -28,6 +28,7 @@
 #include "BackForwardItemIdentifier.h"
 #include "EventTarget.h"
 #include "EventTargetInterfaces.h"
+#include "FrameIdentifier.h"
 #include "JSDOMPromiseDeferredForward.h"
 #include "LocalDOMWindowProperty.h"
 #include "NavigateEvent.h"
@@ -164,6 +165,8 @@ public:
     void updateForNavigation(Ref<HistoryItem>&&, NavigationNavigationType, ShouldCopyStateObjectFromCurrentEntry = ShouldCopyStateObjectFromCurrentEntry::No, ShouldNotifyCommitted = ShouldNotifyCommitted::Yes);
     void updateForReactivation(Vector<Ref<HistoryItem>>&& newHistoryItems, HistoryItem& reactivatedItem, HistoryItem* previousItem);
 
+    void recursivelyDisposeOfForwardEntriesInParents(BackForwardItemIdentifier, FrameIdentifier navigatedFrameID);
+
     RefPtr<NavigationActivation> createForPageswapEvent(HistoryItem* newItem, DocumentLoader*, bool fromBackForwardCache);
 
     void informAboutChildNavigableDestruction();
@@ -286,8 +289,7 @@ private:
     size_t entryIndexOfKey(const String&) const;
     bool hasEntryWithKey(const String&) const;
 
-    void disposeOfForwardEntriesInParents(BackForwardItemIdentifier);
-    void recursivelyDisposeOfForwardEntriesInParents(BackForwardItemIdentifier, LocalFrame* navigatedFrame);
+    void disposeOfForwardEntriesInParents(BackForwardItemIdentifier, FrameIdentifier navigatedFrameID);
 
     void clearDeferredTraversalIfNeeded();
     void resumeDeferredTraversalIfNeeded();

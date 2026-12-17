@@ -1,0 +1,36 @@
+<!-- webkit-test-runner [ SiteIsolationEnabled=true ] -->
+<!DOCTYPE html>
+<script src="/js-test-resources/js-test.js"></script>
+<script>
+description("A cross-site main frame navigation from a page that has a forward entry must not fire dispose on the outgoing document.");
+jsTestIsAsync = true;
+
+onload = async () => {
+    if (sessionStorage.phase === "check") {
+        delete sessionStorage.phase;
+        window.recordedEvents = sessionStorage.getItem("events");
+        sessionStorage.removeItem("events");
+        // The outgoing document records pagehide, which shows that it was still running when it was navigated away from.
+        shouldBeTrue("recordedEvents.includes('pagehide')");
+        shouldBeFalse("recordedEvents.includes('dispose')");
+        finishJSTest();
+        return;
+    }
+
+    // Build the entries [entry0, entry1, entry2], then go back so that entry2 is a forward entry.
+    history.pushState(null, "", "?entry1");
+    history.pushState(null, "", "?entry2");
+    await navigation.back().finished;
+
+    const forwardEntry = navigation.entries()[2];
+    const record = (name) => sessionStorage.setItem("events", (sessionStorage.getItem("events") || "") + name + ";");
+    forwardEntry.addEventListener("dispose", () => record("dispose"));
+    addEventListener("pagehide", () => record("pagehide"));
+
+    sessionStorage.phase = "check";
+    // Navigate the main frame cross-site. The page it loads goes back to this one.
+    setTimeout(() => {
+        location.href = "http://localhost:8000/navigation-api/resources/page-that-goes-back.html";
+    }, 0);
+};
+</script>

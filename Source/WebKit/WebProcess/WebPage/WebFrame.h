@@ -155,6 +155,7 @@ public:
     void stopLoadingDueToProcessSwap(WebCore::NavigationIdentifier);
     bool cancelProvisionalLoadDueToProcessSwap(WebCore::NavigationIdentifier);
     void stopAllLoadersFromParentFrame(WebCore::ClearProvisionalItem);
+    void disposeOfForwardNavigationEntriesInParents(WebCore::FrameIdentifier navigatedFrameID, WebCore::BackForwardItemIdentifier);
     void updateSandboxFlags(WebCore::SandboxFlags);
     void didAddHistoryItemToBackForwardItem(WebCore::BackForwardFrameItemIdentifier, WebCore::BackForwardItemIdentifier);
     DidCacheOutgoingDocument loadDidCommitInAnotherProcess(WebCore::ProcessIdentifier hostingProcessID, std::optional<WebCore::LayerHostingContextIdentifier>, std::optional<BackForwardItemIdentifiers>&& cacheIdentifiers);

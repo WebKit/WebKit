@@ -31,6 +31,7 @@
 #include "MessageReceiver.h"
 #include "ProvisionalFrameCreationParameters.h"
 #include "Untrusted.h"
+#include <WebCore/BackForwardItemIdentifier.h>
 #include <WebCore/CachePolicy.h>
 #include <WebCore/CertificateInfo.h>
 #include <WebCore/DocumentSecurityPolicy.h>
@@ -332,6 +333,7 @@ public:
     void scrollRectToVisibleContinuingFromFrame(IPC::Connection&, WebCore::FrameIdentifier, const WebCore::IntRect&, const WebCore::ScrollRectToVisibleOptions&);
     void scrollRectToVisibleContinuingFromFrameAndNotifyWhenScrolled(IPC::Connection&, WebCore::FrameIdentifier, const WebCore::IntRect&, const WebCore::ScrollRectToVisibleOptions&, CompletionHandler<void()>&&);
     void stopAllLoadersFromParentFrame(IPC::Connection&, WebCore::ClearProvisionalItem);
+    void disposeOfForwardNavigationEntriesInParents(IPC::Connection&, WebCore::FrameIdentifier navigatedFrameID, WebCore::BackForwardItemIdentifier);
 
     std::optional<WebCore::DocumentSecurityPolicy> documentSecurityPolicy() const { return m_documentSecurityPolicy; }
 

@@ -1,0 +1,14 @@
+<!DOCTYPE html>
+<script>
+// Builds a forward entry when the parent asks for it, and reports when that entry is disposed of.
+addEventListener("message", (event) => {
+    if (event.data !== "create-forward-entry")
+        return;
+    history.pushState(null, "", "?forward");
+    navigation.currentEntry.addEventListener("dispose", () => parent.postMessage("disposed", "*"));
+    navigation.addEventListener("currententrychange", () => parent.postMessage("forward-entry-created", "*"), { once: true });
+    history.back();
+});
+
+parent.postMessage("ready", "*");
+</script>

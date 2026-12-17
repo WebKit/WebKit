@@ -93,6 +93,7 @@
 #include "LocalizedStrings.h"
 #include "Logging.h"
 #include "MixedContentChecker.h"
+#include "Navigation.h"
 #include "Navigator.h"
 #include "NodeList.h"
 #include "NodeTraversal.h"
@@ -1067,6 +1068,12 @@ void LocalFrame::createView(const IntSize& viewportSize, const std::optional<Col
 LocalDOMWindow* LocalFrame::window() const
 {
     return document() ? document()->window() : nullptr;
+}
+
+void LocalFrame::disposeOfForwardNavigationEntriesInParents(FrameIdentifier navigatedFrameID, BackForwardItemIdentifier itemID)
+{
+    if (RefPtr window = this->window())
+        protect(window->navigation())->recursivelyDisposeOfForwardEntriesInParents(itemID, navigatedFrameID);
 }
 
 DOMWindow* LocalFrame::virtualWindow() const

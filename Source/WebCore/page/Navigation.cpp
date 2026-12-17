@@ -66,6 +66,8 @@
 #include "NavigationScheduler.h"
 #include "NodeDocument.h"
 #include "Page.h"
+#include "RemoteFrame.h"
+#include "RemoteFrameClient.h"
 #include "ScriptExecutionContextInlines.h"
 #include "SecurityOrigin.h"
 #include "SerializedScriptValue.h"
@@ -735,8 +737,13 @@ void Navigation::updateNavigationEntry(Ref<HistoryItem>&& item, ShouldCopyStateO
     }
 }
 
-void Navigation::disposeOfForwardEntriesInParents(BackForwardItemIdentifier itemID)
+void Navigation::disposeOfForwardEntriesInParents(BackForwardItemIdentifier itemID, FrameIdentifier navigatedFrameID)
 {
+    if (RefPtr remoteMainFrame = dynamicDowncast<RemoteFrame>(frame()->mainFrame())) {
+        remoteMainFrame->client().disposeOfForwardNavigationEntriesInParents(navigatedFrameID, itemID);
+        return;
+    }
+
     RefPtr localMainFrame = frame()->localMainFrame();
     if (!localMainFrame)
         return;
@@ -745,12 +752,12 @@ void Navigation::disposeOfForwardEntriesInParents(BackForwardItemIdentifier item
     if (!localMainFrameWindow)
         return;
 
-    protect(localMainFrameWindow->navigation())->recursivelyDisposeOfForwardEntriesInParents(itemID, protect(frame()).get());
+    protect(localMainFrameWindow->navigation())->recursivelyDisposeOfForwardEntriesInParents(itemID, navigatedFrameID);
 }
 
-void Navigation::recursivelyDisposeOfForwardEntriesInParents(BackForwardItemIdentifier itemID, LocalFrame* navigatedFrame)
+void Navigation::recursivelyDisposeOfForwardEntriesInParents(BackForwardItemIdentifier itemID, FrameIdentifier navigatedFrameID)
 {
-    if (frame() == navigatedFrame)
+    if (frame() && frame()->frameID() == navigatedFrameID)
         return;
 
     std::optional<size_t> index;
@@ -776,6 +783,12 @@ void Navigation::recursivelyDisposeOfForwardEntriesInParents(BackForwardItemIden
         return;
 
     for (RefPtr child = frame()->tree().firstChild(); child; child = child->tree().nextSibling()) {
+        if (RefPtr remoteChild = dynamicDowncast<RemoteFrame>(child)) {
+            if (remoteChild->frameID() != navigatedFrameID)
+                remoteChild->client().disposeOfForwardNavigationEntriesInParents(navigatedFrameID, itemID);
+            continue;
+        }
+
         RefPtr localChild = dynamicDowncast<LocalFrame>(child.get());
         if (!localChild)
             continue;
@@ -784,7 +797,7 @@ void Navigation::recursivelyDisposeOfForwardEntriesInParents(BackForwardItemIden
         if (!window)
             continue;
 
-        protect(window->navigation())->recursivelyDisposeOfForwardEntriesInParents(itemID, navigatedFrame);
+        protect(window->navigation())->recursivelyDisposeOfForwardEntriesInParents(itemID, navigatedFrameID);
     }
 }
 
@@ -807,7 +820,7 @@ void Navigation::updateForNavigation(Ref<HistoryItem>&& item, NavigationNavigati
             return;
         break;
     case NavigationNavigationType::Push:
-        disposeOfForwardEntriesInParents(oldCurrentEntry->associatedHistoryItem().itemID());
+        disposeOfForwardEntriesInParents(oldCurrentEntry->associatedHistoryItem().itemID(), frame()->frameID());
         m_currentEntryIndex = *m_currentEntryIndex + 1;
         for (size_t i = *m_currentEntryIndex; i < m_entries.size(); i++)
             disposedEntries.append(borrow(m_entries)[i]);

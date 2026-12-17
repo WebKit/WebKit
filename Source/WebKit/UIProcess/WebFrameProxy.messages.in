@@ -32,4 +32,5 @@ messages -> WebFrameProxy {
     [EnabledBy=SiteIsolationEnabled] ScrollRectToVisibleContinuingFromFrame(WebCore::FrameIdentifier childFrameID, WebCore::IntRect rectInChildFrameView, struct WebCore::ScrollRectToVisibleOptions options)
     [EnabledBy=SiteIsolationEnabled] ScrollRectToVisibleContinuingFromFrameAndNotifyWhenScrolled(WebCore::FrameIdentifier childFrameID, WebCore::IntRect rectInChildFrameView, struct WebCore::ScrollRectToVisibleOptions options) -> ()
     [EnabledBy=SiteIsolationEnabled] StopAllLoadersFromParentFrame(enum:bool WebCore::ClearProvisionalItem clearProvisionalItem)
+    [EnabledBy=SiteIsolationEnabled] DisposeOfForwardNavigationEntriesInParents(WebCore::FrameIdentifier navigatedFrameID, WebCore::BackForwardItemIdentifier itemID)
 }

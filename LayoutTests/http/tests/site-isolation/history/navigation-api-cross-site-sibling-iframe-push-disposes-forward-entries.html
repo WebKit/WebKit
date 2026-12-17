@@ -1,0 +1,50 @@
+<!-- webkit-test-runner [ SiteIsolationEnabled=true ] -->
+<!DOCTYPE html>
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<body>
+<script>
+function waitForMessageFrom(source, expected)
+{
+    return new Promise((resolve) => {
+        addEventListener("message", function listener(event) {
+            if (event.source !== source || event.data !== expected)
+                return;
+            removeEventListener("message", listener);
+            resolve();
+        });
+    });
+}
+
+promise_test(async (t) => {
+    // Add the iframes only after the load event, so that they can't hold the document's load event back.
+    if (document.readyState !== "complete")
+        await new Promise((resolve) => addEventListener("load", resolve));
+
+    // Two cross-site iframes, on two different sites, so that they and this frame live in three different processes.
+    const pusher = document.createElement("iframe");
+    const holder = document.createElement("iframe");
+    document.body.append(pusher, holder);
+    t.add_cleanup(() => { pusher.remove(); holder.remove(); });
+    const pusherReady = waitForMessageFrom(pusher.contentWindow, "ready");
+    const holderReady = waitForMessageFrom(holder.contentWindow, "ready");
+    pusher.src = "http://localhost:8000/site-isolation/history/resources/push-state-on-message.html";
+    holder.src = "https://localhost:8443/site-isolation/history/resources/create-forward-entry-on-message.html";
+    await Promise.all([pusherReady, holderReady]);
+
+    // One iframe ends up with a forward entry of its own.
+    const forwardEntryCreated = waitForMessageFrom(holder.contentWindow, "forward-entry-created");
+    holder.contentWindow.postMessage("create-forward-entry", "*");
+    await forwardEntryCreated;
+
+    const holderDisposed = waitForMessageFrom(holder.contentWindow, "disposed");
+
+    // A push in the other iframe removes every forward entry of the session history, including the first iframe's.
+    const pushed = waitForMessageFrom(pusher.contentWindow, "pushed");
+    pusher.contentWindow.postMessage("push-state", "*");
+    await pushed;
+
+    // Session history is updated asynchronously, so wait for the dispose event instead of checking immediately.
+    await holderDisposed;
+}, "A push navigation in a cross-site iframe disposes of the forward Navigation API entries of a cross-site sibling iframe");
+</script>

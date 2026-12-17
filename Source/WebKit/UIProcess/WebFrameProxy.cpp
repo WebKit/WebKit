@@ -1369,6 +1369,21 @@ void WebFrameProxy::stopAllLoadersFromParentFrame(IPC::Connection& connection, W
         takeProvisionalFrame();
 }
 
+void WebFrameProxy::disposeOfForwardNavigationEntriesInParents(IPC::Connection& connection, WebCore::FrameIdentifier navigatedFrameID, WebCore::BackForwardItemIdentifier itemID)
+{
+    RefPtr navigatedFrame = WebFrameProxy::webFrame(navigatedFrameID);
+    if (!navigatedFrame || navigatedFrame->page() != page())
+        return;
+
+    // Either the process of the navigated frame is starting from the main frame, or the process of the parent of this
+    // frame is continuing down to it.
+    RefPtr parentFrame = this->parentFrame();
+    if (!navigatedFrame->process().hasConnection(connection) && !(parentFrame && parentFrame->process().hasConnection(connection)))
+        return;
+
+    send(Messages::WebFrame::DisposeOfForwardNavigationEntriesInParents(navigatedFrameID, itemID));
+}
+
 std::optional<SharedPreferencesForWebProcess> WebFrameProxy::sharedPreferencesForWebProcess() const
 {
     return process().sharedPreferencesForWebProcess();

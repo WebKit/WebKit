@@ -76,6 +76,7 @@ private:
     void dispatchCrossOriginBeforeUnloadCheck(const WebCore::SecurityOriginData& navigatingFrameOrigin) final;
     void stopAllLoaders(WebCore::ClearProvisionalItem) final;
     void dispatchEnqueueHistoryTraversalDelta(int delta) final;
+    void disposeOfForwardNavigationEntriesInParents(WebCore::FrameIdentifier navigatedFrameID, WebCore::BackForwardItemIdentifier) final;
 
     void broadcastFrameTreeSyncDataToOtherProcesses(WebCore::FrameTreeSyncSerializationData&&) final;
 

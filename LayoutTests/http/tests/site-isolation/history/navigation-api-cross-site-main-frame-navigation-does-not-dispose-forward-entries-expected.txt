@@ -1,0 +1,11 @@
+A cross-site main frame navigation from a page that has a forward entry must not fire dispose on the outgoing document.
+
+On success, you will see a series of "PASS" messages, followed by "TEST COMPLETE".
+
+
+PASS recordedEvents.includes('pagehide') is true
+PASS recordedEvents.includes('dispose') is false
+PASS successfullyParsed is true
+
+TEST COMPLETE
+

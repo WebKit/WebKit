@@ -26,6 +26,7 @@
 #pragma once
 
 #include <WebCore/AXObjectTypes.h>
+#include <WebCore/BackForwardItemIdentifier.h>
 #include <WebCore/FrameLoaderClient.h>
 #include <WebCore/LayerTreeAsTextOptions.h>
 #include <WebCore/ScrollTypes.h>
@@ -83,6 +84,7 @@ public:
     virtual void dispatchCrossOriginBeforeUnloadCheck(const SecurityOriginData& navigatingFrameOrigin) = 0;
     virtual void stopAllLoaders(ClearProvisionalItem) = 0;
     virtual void dispatchEnqueueHistoryTraversalDelta(int delta) = 0;
+    virtual void disposeOfForwardNavigationEntriesInParents(FrameIdentifier navigatedFrameID, BackForwardItemIdentifier) = 0;
 
     virtual bool isWebRemoteFrameClient() const { return false; }
     virtual ~RemoteFrameClient() { }

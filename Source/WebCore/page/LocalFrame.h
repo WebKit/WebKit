@@ -27,6 +27,7 @@
 
 #pragma once
 
+#include <WebCore/BackForwardItemIdentifier.h>
 #include <WebCore/DOMPasteAccess.h>
 #include <WebCore/Frame.h>
 #include <WebCore/HitTestRequest.h>
@@ -244,6 +245,8 @@ public:
     float frameOwnerZoomFactorForChild(const Frame&) const final;
 
     void deviceOrPageScaleFactorChanged();
+
+    WEBCORE_EXPORT void disposeOfForwardNavigationEntriesInParents(FrameIdentifier navigatedFrameID, BackForwardItemIdentifier);
 
 #if ENABLE(DATA_DETECTION)
     DataDetectionResultsStorage* dataDetectionResultsIfExists() const LIFETIME_BOUND { return m_dataDetectionResults.get(); }

@@ -371,4 +371,9 @@ void WebRemoteFrameClient::stopAllLoaders(WebCore::ClearProvisionalItem clearPro
     m_frame->send(Messages::WebFrameProxy::StopAllLoadersFromParentFrame(clearProvisionalItem));
 }
 
+void WebRemoteFrameClient::disposeOfForwardNavigationEntriesInParents(WebCore::FrameIdentifier navigatedFrameID, WebCore::BackForwardItemIdentifier itemID)
+{
+    m_frame->send(Messages::WebFrameProxy::DisposeOfForwardNavigationEntriesInParents(navigatedFrameID, itemID));
+}
+
 }

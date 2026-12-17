@@ -600,6 +600,12 @@ void WebFrame::stopAllLoadersFromParentFrame(WebCore::ClearProvisionalItem clear
         localFrame->loader().stopAllLoaders(clearProvisionalItem);
 }
 
+void WebFrame::disposeOfForwardNavigationEntriesInParents(WebCore::FrameIdentifier navigatedFrameID, WebCore::BackForwardItemIdentifier itemID)
+{
+    if (RefPtr localFrame = coreLocalFrame())
+        localFrame->disposeOfForwardNavigationEntriesInParents(navigatedFrameID, itemID);
+}
+
 void WebFrame::updateSandboxFlags(SandboxFlags sandboxFlags)
 {
     if (RefPtr localFrame = coreLocalFrame())

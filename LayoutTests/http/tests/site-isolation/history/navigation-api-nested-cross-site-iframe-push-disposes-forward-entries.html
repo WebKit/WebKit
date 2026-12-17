@@ -1,0 +1,65 @@
+<!-- webkit-test-runner [ SiteIsolationEnabled=true ] -->
+<!DOCTYPE html>
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<body>
+<script>
+function waitForMessageFrom(source, expected)
+{
+    return new Promise((resolve) => {
+        addEventListener("message", function listener(event) {
+            if (event.source !== source || event.data !== expected)
+                return;
+            removeEventListener("message", listener);
+            resolve();
+        });
+    });
+}
+
+// Adds a cross-site iframe, which has a cross-site iframe of its own. The three frames live in three different processes.
+async function addIframeWithGrandchild(t)
+{
+    const iframe = document.createElement("iframe");
+    t.add_cleanup(() => iframe.remove());
+    document.body.appendChild(iframe);
+    const ready = waitForMessageFrom(iframe.contentWindow, "ready");
+    iframe.src = "http://localhost:8000/site-isolation/history/resources/relay-to-cross-site-child.html";
+    await ready;
+    return iframe;
+}
+
+// Asks the grandchild to push, which removes every forward entry of the session history.
+async function pushInGrandchild(iframe)
+{
+    const pushed = waitForMessageFrom(iframe.contentWindow, "pushed");
+    iframe.contentWindow.postMessage("push-state", "*");
+    await pushed;
+}
+
+promise_test(async (t) => {
+    // Add the iframes only after the load event, so that they can't hold the document's load event back.
+    if (document.readyState !== "complete")
+        await new Promise((resolve) => addEventListener("load", resolve));
+
+    // Build the entries [entry0, entry1, entry2], then go back so that entry2 is a forward entry.
+    history.pushState(null, "", "?entry1");
+    history.pushState(null, "", "?entry2");
+    await navigation.back().finished;
+
+    assert_equals(navigation.entries().length, 3, "precondition: entries before the grandchild push");
+    assert_true(navigation.canGoForward, "precondition: canGoForward before the grandchild push");
+
+    const forwardEntry = navigation.entries()[2];
+    const forwardEntryDisposed = new Promise((resolve) => {
+        forwardEntry.addEventListener("dispose", resolve, { once: true });
+    });
+
+    const iframe = await addIframeWithGrandchild(t);
+    await pushInGrandchild(iframe);
+
+    // Session history is updated asynchronously, so wait for the dispose event instead of checking immediately.
+    await forwardEntryDisposed;
+    assert_false(navigation.canGoForward, "canGoForward after the grandchild push");
+    assert_equals(navigation.entries().length, 2, "entries after the grandchild push");
+}, "A push navigation in a cross-site grandchild iframe disposes of the main frame's forward Navigation API entries");
+</script>
