@@ -45,6 +45,7 @@ WTF_MAKE_TZONE_ALLOCATED_IMPL(RemoteImageDecoderAVFManager);
 
 std::optional<ImageDecoderIdentifier> RemoteImageDecoderAVFManager::createRemoteImageDecoder(FragmentedSharedBuffer& data, const String& mimeType)
 {
+    assertIsMainRunLoop();
     ASSERT(RemoteImageDecoderAVF::canDecodeType(mimeType));
 
     if (!WebProcess::singleton().mediaPlaybackEnabled())
@@ -58,6 +59,7 @@ std::optional<ImageDecoderIdentifier> RemoteImageDecoderAVFManager::createRemote
 
 RefPtr<RemoteImageDecoderAVF> RemoteImageDecoderAVFManager::createImageDecoder(FragmentedSharedBuffer& data, const String& mimeType, AlphaOption alphaOption, GammaAndColorProfileOption gammaAndColorProfileOption)
 {
+    assertIsMainRunLoop();
     auto imageDecoderIdentifier = createRemoteImageDecoder(data, mimeType);
     if (!imageDecoderIdentifier)
         return nullptr;
@@ -72,6 +74,7 @@ RefPtr<RemoteImageDecoderAVF> RemoteImageDecoderAVFManager::createImageDecoder(F
 
 void RemoteImageDecoderAVFManager::deleteRemoteImageDecoder(const ImageDecoderIdentifier& identifier)
 {
+    assertIsMainRunLoop();
     m_remoteImageDecoders.take(identifier);
     if (RefPtr gpuProcessConnection = m_gpuProcessConnection)
         gpuProcessConnection->connection().send(Messages::RemoteImageDecoderAVFProxy::DeleteDecoder(identifier), 0);
@@ -130,6 +133,7 @@ void RemoteImageDecoderAVFManager::setUseGPUProcess(bool useGPUProcess)
 
 void RemoteImageDecoderAVFManager::encodedDataStatusChanged(const ImageDecoderIdentifier& identifier, uint64_t frameCount, const WebCore::IntSize& size, bool hasTrack)
 {
+    assertIsMainRunLoop();
     if (!m_remoteImageDecoders.contains(identifier))
         return;
 

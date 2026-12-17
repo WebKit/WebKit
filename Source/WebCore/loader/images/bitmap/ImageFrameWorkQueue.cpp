@@ -84,7 +84,8 @@ void ImageFrameWorkQueue::start()
 
             if (RefPtr protectedRunLoop = weakRunLoop.get()) {
                 // Even if we fail to decode the frame, it is important to sync the creation thread with this result.
-                callOnRunLoop(*protectedRunLoop, [protectedThis, protectedWorkQueue, request = WTF::move(request), nativeImage = WTF::move(nativeImage)] mutable {
+                // Move the decoder too, so its last reference is never released on this thread.
+                callOnRunLoop(*protectedRunLoop, [protectedThis, protectedWorkQueue, request = WTF::move(request), decoder = WTF::move(decoder), nativeImage = WTF::move(nativeImage)] mutable {
                     // The WorkQueue may have been recreated before the frame was decoded.
                     if (protectedWorkQueue.ptr() != protectedThis->m_workQueue) {
                         LOG(Images, "ImageFrameWorkQueue::%s - %p. WorkQueue was recreated at index = %d.", __FUNCTION__, protectedThis.ptr(), request->index);

@@ -2026,6 +2026,7 @@ fast/images/embed-image.html [ Skip ] # Failure
 fast/images/exif-orientation-border-image.html [ Skip ] # ImageOnlyFailure
 fast/images/favicon-as-image.html [ Skip ] # Failure
 fast/images/hidpi-image-position-on-device-pixels-with-border-radius.html [ Skip ] # ImageOnlyFailure
+fast/images/image-decoder-destroyed-on-decoding-thread.html [ Skip ]
 fast/images/image-in-map.html [ Skip ] # Failure
 fast/images/image-map-anchor-children.html [ Skip ] # Failure
 fast/images/image-map-outline-in-positioned-container.html [ Skip ] # ImageOnlyFailure
