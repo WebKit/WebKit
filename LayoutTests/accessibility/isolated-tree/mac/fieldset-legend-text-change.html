@@ -1,0 +1,47 @@
+<!DOCTYPE html><!-- webkit-test-runner [ IsAccessibilityIsolatedTreeEnabled=true ] -->
+<html>
+<head>
+<script src="../../../resources/accessibility-helper.js"></script>
+<script src="../../../resources/js-test.js"></script>
+</head>
+<body>
+
+<fieldset id="fieldset">
+<legend id="legend"><h2 id="heading">Color - Burgundy</h2></legend>
+<input type="radio" name="color" value="burgundy" checked>
+</fieldset>
+
+<script>
+var output = "This tests that changing a legend's text in place updates the fieldset's name and notifies ATs.\n\n";
+
+var notifications = [];
+function fieldsetName() {
+    return platformValueForW3CName(accessibilityController.accessibleElementById("fieldset"));
+}
+
+if (window.accessibilityController) {
+    window.jsTestIsAsync = true;
+
+    accessibilityController.addNotificationListener(function(element, notification) {
+        if (notification == "AXValueChanged" || notification == "AXTitleChanged")
+            notifications.push(`${element.domIdentifier} ${notification}`);
+    });
+
+    output += expect("fieldsetName()", "'Color - Burgundy'");
+
+    setTimeout(async function() {
+        // Change the data of the existing text node, rather than replacing it.
+        document.getElementById("heading").firstChild.data = "Color - Navy Blue";
+        output += await expectAsync("fieldsetName()", "'Color - Navy Blue'");
+        await waitFor(() => notifications.includes("fieldset AXValueChanged") && notifications.includes("legend AXTitleChanged"));
+        output += "PASS: Received AXValueChanged for #fieldset and AXTitleChanged for #legend.\n";
+
+        accessibilityController.removeNotificationListener();
+        document.getElementById("fieldset").style.visibility = "hidden";
+        debug(output);
+        finishJSTest();
+    }, 0);
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,11 @@
+This tests that changing a legend's text in place updates the fieldset's name and notifies ATs.
+
+PASS: fieldsetName() === 'Color - Burgundy'
+PASS: fieldsetName() === 'Color - Navy Blue'
+PASS: Received AXValueChanged for #fieldset and AXTitleChanged for #legend.
+
+PASS successfullyParsed is true
+
+TEST COMPLETE
+
+
