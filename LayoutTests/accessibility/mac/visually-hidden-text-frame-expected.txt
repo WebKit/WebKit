@@ -1,0 +1,26 @@
+This test ensures that visually hidden text (clipped to at most 1px) that is the only child of its parent uses its parent's frame rather than the text's own layout box, which can be nowhere near anything painted. Hidden text with siblings keeps its own frame.
+
+Visually hidden text that is the only child of a link or heading uses its parent's frame.
+PASS: textFrameMatchesElement('logo-link') === true
+PASS: textFrameMatchesElement('sr-only-link') === true
+PASS: textFrameMatchesElement('logo-heading') === true
+
+It has no path of its own, even though it wraps onto two lines in its 1px box.
+PASS: textElement('logo-heading').pathAsBounds === null
+
+When the parent is itself visually hidden, the text uses the parent's (1px) frame.
+PASS: textFrameMatchesElement('hidden-heading') === true
+PASS: textFrameMatchesElement('skip-link') === true
+PASS: textFrameMatchesElement('live-region') === true
+
+Visible text, and visually hidden text with siblings, keep their own frames.
+PASS: textFrameMatchesOwnLayout(textElement('visible-link'), document.getElementById('visible-link')) === true
+PASS: textElement('visible-link').width < document.getElementById('visible-link').getBoundingClientRect().width === true
+PASS: textFrameMatchesOwnLayout(hiddenTextChild(accessibilityController.accessibleElementById('paragraph'), document.querySelector('#paragraph .visually-hidden')), document.querySelector('#paragraph .visually-hidden')) === true
+PASS: textFrameMatchesOwnLayout(hiddenTextChild(accessibilityController.accessibleElementById('mixed-heading'), document.querySelector('#mixed-heading .visually-hidden')), document.querySelector('#mixed-heading .visually-hidden')) === true
+PASS: textFrameMatchesOwnLayout(hiddenTextChild(accessibilityController.rootElement.childAtIndex(0), document.getElementById('page-level-hidden')), document.getElementById('page-level-hidden')) === true
+
+PASS successfullyParsed is true
+
+TEST COMPLETE
+

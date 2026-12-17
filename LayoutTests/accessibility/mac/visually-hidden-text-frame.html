@@ -1,0 +1,152 @@
+<!DOCTYPE HTML PUBLIC "-//IETF//DTD HTML//EN">
+<html>
+<head>
+<script src="../../resources/accessibility-helper.js"></script>
+<script src="../../resources/js-test.js"></script>
+<style>
+body {
+    margin: 0;
+    font: 16px sans-serif;
+}
+/* Common "visually hidden" idiom. */
+.visually-hidden {
+    position: absolute;
+    clip: rect(1px, 1px, 1px, 1px);
+    clip-path: inset(0 0 99.9% 99.9%);
+    overflow: hidden;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    border: 0;
+}
+/* Older idiom without `clip`: only the 1px overflow:hidden box hides the text. */
+.sr-only {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: -1px;
+    overflow: hidden;
+}
+nav {
+    display: flex;
+    gap: 20px;
+    margin-top: 40px;
+}
+nav a {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    position: relative;
+    width: 40px;
+    height: 44px;
+}
+.logo {
+    width: 14px;
+    height: 18px;
+    background: black;
+}
+.tile {
+    width: 400px;
+    text-align: center;
+}
+.tile img {
+    display: block;
+    margin: 0 auto;
+}
+</style>
+</head>
+<body>
+
+<div id="content">
+<a id="skip-link" class="visually-hidden" href="#content">Skip to content</a>
+<h1 id="hidden-heading" class="visually-hidden">Apple</h1>
+<div id="live-region" class="visually-hidden" aria-live="polite">3 results</div>
+<nav>
+    <a id="logo-link" href="#" aria-label="Apple"><span class="logo" aria-hidden="true"></span><span class="visually-hidden">Apple</span></a>
+    <a id="sr-only-link" href="#" aria-label="Store"><span class="logo" aria-hidden="true"></span><span class="sr-only">Store</span></a>
+    <a id="visible-link" href="#">Mac</a>
+</nav>
+<div class="tile">
+    <h3 id="logo-heading"><img alt="" aria-hidden="true" width="220" height="44" src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7"><span class="visually-hidden">Apple Upgrade</span></h3>
+    <p id="paragraph">Love it. <span class="visually-hidden">Hidden note.</span></p>
+    <h2 id="mixed-heading">Results <span class="visually-hidden">(5 items)</span></h2>
+</div>
+<span id="page-level-hidden" class="visually-hidden">Hidden text in a page-wide wrapper.</span>
+</div>
+
+<script>
+var output = "This test ensures that visually hidden text (clipped to at most 1px) that is the only child of its parent uses its parent's frame rather than the text's own layout box, which can be nowhere near anything painted. Hidden text with siblings keeps its own frame.\n\n";
+
+function textElement(id) {
+    return traverseChildrenToFirstStaticText(accessibilityController.accessibleElementById(id));
+}
+
+// The static text child of |parent| for |hiddenElement|, which has siblings in |parent|.
+function hiddenTextChild(parent, hiddenElement) {
+    for (let i = 0; parent && i < parent.childrenCount; i++) {
+        const child = parent.childAtIndex(i);
+        if (child.role == "AXRole: AXStaticText" && child.stringValue == `AXValue: ${hiddenElement.textContent}`)
+            return child;
+    }
+    return null;
+}
+
+function domRectOfText(element) {
+    const range = document.createRange();
+    range.selectNodeContents(element);
+    return range.getBoundingClientRect();
+}
+
+// Allow for AX frames being snapped to integers.
+function frameMatches(axElement, rect, allowedVariance = 1) {
+    return !!axElement
+        && Math.abs(axElement.pageX - rect.x) <= allowedVariance
+        && Math.abs(axElement.pageY - rect.y) <= allowedVariance
+        && Math.abs(axElement.width - rect.width) <= allowedVariance
+        && Math.abs(axElement.height - rect.height) <= allowedVariance;
+}
+
+function textFrameMatchesElement(id) {
+    return frameMatches(textElement(id), document.getElementById(id).getBoundingClientRect());
+}
+
+// Text frames are enclosing integer rects of the text's layout, so allow a little more variance here.
+function textFrameMatchesOwnLayout(axElement, textContainer) {
+    return frameMatches(axElement, domRectOfText(textContainer), 2);
+}
+
+if (window.accessibilityController) {
+    window.jsTestIsAsync = true;
+
+    setTimeout(async function() {
+        await waitForElementById("logo-heading");
+        await waitForFrameGeometryReady();
+
+        output += "Visually hidden text that is the only child of a link or heading uses its parent's frame.\n";
+        output += await expectAsync("textFrameMatchesElement('logo-link')", "true");
+        output += await expectAsync("textFrameMatchesElement('sr-only-link')", "true");
+        output += await expectAsync("textFrameMatchesElement('logo-heading')", "true");
+
+        output += "\nIt has no path of its own, even though it wraps onto two lines in its 1px box.\n";
+        output += expect("textElement('logo-heading').pathAsBounds", "null");
+
+        output += "\nWhen the parent is itself visually hidden, the text uses the parent's (1px) frame.\n";
+        output += await expectAsync("textFrameMatchesElement('hidden-heading')", "true");
+        output += await expectAsync("textFrameMatchesElement('skip-link')", "true");
+        output += await expectAsync("textFrameMatchesElement('live-region')", "true");
+
+        output += "\nVisible text, and visually hidden text with siblings, keep their own frames.\n";
+        output += await expectAsync("textFrameMatchesOwnLayout(textElement('visible-link'), document.getElementById('visible-link'))", "true");
+        output += expect("textElement('visible-link').width < document.getElementById('visible-link').getBoundingClientRect().width", "true");
+        output += await expectAsync("textFrameMatchesOwnLayout(hiddenTextChild(accessibilityController.accessibleElementById('paragraph'), document.querySelector('#paragraph .visually-hidden')), document.querySelector('#paragraph .visually-hidden'))", "true");
+        output += await expectAsync("textFrameMatchesOwnLayout(hiddenTextChild(accessibilityController.accessibleElementById('mixed-heading'), document.querySelector('#mixed-heading .visually-hidden')), document.querySelector('#mixed-heading .visually-hidden'))", "true");
+        output += await expectAsync("textFrameMatchesOwnLayout(hiddenTextChild(accessibilityController.rootElement.childAtIndex(0), document.getElementById('page-level-hidden')), document.getElementById('page-level-hidden'))", "true");
+
+        document.getElementById("content").style.display = "none";
+        debug(output);
+        finishJSTest();
+    }, 0);
+}
+</script>
+</body>
+</html>
