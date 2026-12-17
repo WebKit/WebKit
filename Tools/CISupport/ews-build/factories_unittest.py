@@ -435,7 +435,7 @@ class TestExpectedBuildSteps(unittest.TestCase):
             'find-modified-safer-cpp-expectations',
             'scan-build'
         ],
-        'Apple-iOS-26-Safer-CPP-Checks-EWS': [
+        'Apple-iOS-27-Safer-CPP-Checks-EWS': [
             'configure-build',
             'check-change-relevance',
             'check-equivalent-build',

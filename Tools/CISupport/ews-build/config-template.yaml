@@ -59,6 +59,16 @@ templates:
       platform: '*'
       os: macOS Golden Gate 27.2-26B123
       device: 'Mac14,12'
+  golden-gate-m1ultra:
+    worker:
+      platform: '*'
+      os: macOS Golden Gate 27.2-26B123
+      device: 'Mac13,2'
+  golden-gate-m4:
+    worker:
+      platform: '*'
+      os: macOS Golden Gate 27.2-26B123
+      device: 'Mac16,10'
   golden-gate-m4pro:
     worker:
       platform: '*'
@@ -255,9 +265,9 @@ workers:
       - {name: ews209, template: golden-gate-m4pro}
       - {name: ews210, template: golden-gate-m4pro}
       - {name: ews211, template: golden-gate-m4pro}
-      - {name: ews212, template: tahoe-m4pro}
+      - {name: ews212, template: golden-gate-m4pro, tag: safer-cpp-m4pro}
       - {name: ews213, template: golden-gate-m4pro}
-      - {name: ews214, template: tahoe-m4pro}
+      - {name: ews214, template: golden-gate-m4pro, tag: safer-cpp-m4pro}
       - {name: ews216, template: disconnected}
       - {name: ews217, template: golden-gate-m1}
       - {name: ews218, template: golden-gate-m1}
@@ -273,18 +283,18 @@ workers:
       - {name: ews228, template: golden-gate-m2pro}
       - {name: ews229, template: golden-gate-m2pro}
       - {name: ews230, template: golden-gate-m2pro}
-      - {name: ews237, template: tahoe-m4pro}
+      - {name: ews237, template: golden-gate-m4pro, tag: safer-cpp-m4pro}
       - {name: ews238, template: golden-gate-m2pro}
       - {name: ews239, template: golden-gate-m2pro}
       - {name: ews240, template: golden-gate-m2pro}
       - {name: ews243, template: golden-gate-m2pro}
       - {name: ews244, template: golden-gate-m2pro}
       - {name: ews245, template: golden-gate-m2pro}
-      - {name: ews246, template: tahoe-m4pro}
-      - {name: ews247, template: tahoe-m4pro}
-      - {name: ews248, template: tahoe-m4pro}
-      - {name: ews249, template: tahoe-m4pro}
-      - {name: ews250, template: tahoe-m4pro}
+      - {name: ews246, template: golden-gate-m4pro, tag: safer-cpp-m4pro}
+      - {name: ews247, template: golden-gate-m4pro, tag: safer-cpp-m4pro}
+      - {name: ews248, template: golden-gate-m4pro, tag: safer-cpp-m4pro}
+      - {name: ews249, template: golden-gate-m4pro, tag: safer-cpp-m4pro}
+      - {name: ews250, template: golden-gate-m4pro, tag: safer-cpp-m4pro}
       - {name: ews251, template: sequoia-macmini-intel}
       - {name: ews252, template: sequoia-macmini-intel}
       - {name: ews254, template: golden-gate-m2pro}
@@ -294,22 +304,22 @@ workers:
       - {name: ews258, template: golden-gate-m2}
       - {name: ews259, template: golden-gate-m2}
       - {name: ews260, template: golden-gate-m4pro}
-      - {name: ews261, template: tahoe-m1ultra}
-      - {name: ews262, template: tahoe-m4pro}
-      - {name: ews263, template: tahoe-m4pro}
-      - {name: ews264, template: tahoe-m4pro}
+      - {name: ews261, template: golden-gate-m1ultra, tag: safer-cpp-m1ultra}
+      - {name: ews262, template: golden-gate-m4pro, tag: safer-cpp-m4pro}
+      - {name: ews263, template: golden-gate-m4pro, tag: safer-cpp-m4pro}
+      - {name: ews264, template: golden-gate-m4pro, tag: safer-cpp-m4pro}
       - {name: ews265, template: golden-gate-m2pro}
       - {name: ews266, template: golden-gate-m2pro}
-      - {name: ews2000, template: tahoe-m4pro}
-      - {name: ews2001, template: tahoe-m4pro}
-      - {name: ews2002, template: tahoe-m4pro}
-      - {name: ews2003, template: tahoe-m4pro}
-      - {name: ews2004, template: tahoe-m4pro}
-      - {name: ews2006, template: tahoe-m4pro}
-      - {name: ews2007, template: tahoe-m4}
-      - {name: ews2008, template: tahoe-m4pro}
-      - {name: ews2009, template: tahoe-m4pro}
-      - {name: ews2010, template: tahoe-m4pro}
+      - {name: ews2000, template: golden-gate-m4pro, tag: safer-cpp-m4pro}
+      - {name: ews2001, template: golden-gate-m4pro, tag: safer-cpp-m4pro}
+      - {name: ews2002, template: golden-gate-m4pro, tag: safer-cpp-m4pro}
+      - {name: ews2003, template: golden-gate-m4pro, tag: safer-cpp-m4pro}
+      - {name: ews2004, template: golden-gate-m4pro, tag: safer-cpp-m4pro}
+      - {name: ews2006, template: golden-gate-m4pro, tag: safer-cpp-m4pro}
+      - {name: ews2007, template: golden-gate-m4, tag: safer-cpp-m4}
+      - {name: ews2008, template: golden-gate-m4pro, tag: safer-cpp-m4pro}
+      - {name: ews2009, template: golden-gate-m4pro, tag: safer-cpp-m4pro}
+      - {name: ews2010, template: golden-gate-m4pro, tag: safer-cpp-m4pro}
       - {template: mac-sequoia-aircloud, prefix: ews, first: 2011, count: 5}
       - {template: mac-tahoe-aws, prefix: ews, first: 3000, count: 5}
       - {template: mac-golden-gate-aws, prefix: ews, first: 3005, count: 37}
@@ -537,24 +547,24 @@ builders:
     shortname: mac-safer-cpp
     icon: buildOnly
     factory: SaferCPPStaticAnalyzerFactory
-    platform: mac-tahoe
+    platform: mac-golden-gate
     configuration: release
     architectures: [arm64]
     workernames:
       $flatten:
-        - {$map: {$eval: "range(0, 10)"}, each(i): {$eval: "pop(workers, \"tag == 'tahoe-m4pro'\").name"}}
-        - {$map: {$eval: "range(0, 1)"}, each(i): {$eval: "pop(workers, \"tag == 'tahoe-m1ultra'\").name"}}
-  - name: Apple-iOS-26-Safer-CPP-Checks-EWS
+        - {$map: {$eval: "range(0, 10)"}, each(i): {$eval: "pop(workers, \"tag == 'safer-cpp-m4pro'\").name"}}
+        - {$map: {$eval: "range(0, 1)"}, each(i): {$eval: "pop(workers, \"tag == 'safer-cpp-m1ultra'\").name"}}
+  - name: Apple-iOS-27-Safer-CPP-Checks-EWS
     shortname: ios-safer-cpp
     icon: buildOnly
     factory: SaferCPPStaticAnalyzerFactory
-    platform: ios-26
+    platform: ios-27
     configuration: release
     architectures: [arm64]
     workernames:
       $flatten:
-        - {$map: {$eval: "range(0, 10)"}, each(i): {$eval: "pop(workers, \"tag == 'tahoe-m4pro'\").name"}}
-        - {$map: {$eval: "range(0, 1)"}, each(i): {$eval: "pop(workers, \"tag == 'tahoe-m4'\").name"}}
+        - {$map: {$eval: "range(0, 10)"}, each(i): {$eval: "pop(workers, \"tag == 'safer-cpp-m4pro'\").name"}}
+        - {$map: {$eval: "range(0, 1)"}, each(i): {$eval: "pop(workers, \"tag == 'safer-cpp-m4'\").name"}}
   - name: watchOS-27-Build-EWS
     shortname: watch
     icon: buildOnly
@@ -751,7 +761,7 @@ unusedWorkers:
 schedulers:
   - type: AnyBranchScheduler
     name: pull_request
-    builderNames: [Bindings-Tests-EWS, GTK-Build-EWS, iOS-26-Build-EWS, iOS-27-Simulator-Build-EWS, JSC-Tests-O3-Debug-arm64-EWS, macOS-Golden-Gate-Debug-Build-EWS, macOS-Golden-Gate-Debug-SwiftExperiments-Build-EWS, macOS-Sequoia-Release-Build-EWS, macOS-Safer-CPP-Checks-EWS, Apple-iOS-26-Safer-CPP-Checks-EWS, Services-EWS, Style-EWS, Style-EWS, tvOS-27-Build-EWS, visionOS-27-Build-EWS, visionOS-27-Simulator-Build-EWS, watchOS-27-Build-EWS, watchOS-27-Simulator-Build-EWS, WPE-Build-EWS, WebKitPerl-Tests-EWS, WebKitPy-Tests-EWS, PlayStation-Build-EWS, Win-Build-EWS, GTK-GTK3-GCC-Build-EWS]
+    builderNames: [Bindings-Tests-EWS, GTK-Build-EWS, iOS-26-Build-EWS, iOS-27-Simulator-Build-EWS, JSC-Tests-O3-Debug-arm64-EWS, macOS-Golden-Gate-Debug-Build-EWS, macOS-Golden-Gate-Debug-SwiftExperiments-Build-EWS, macOS-Sequoia-Release-Build-EWS, macOS-Safer-CPP-Checks-EWS, Apple-iOS-27-Safer-CPP-Checks-EWS, Services-EWS, Style-EWS, Style-EWS, tvOS-27-Build-EWS, visionOS-27-Build-EWS, visionOS-27-Simulator-Build-EWS, watchOS-27-Build-EWS, watchOS-27-Simulator-Build-EWS, WPE-Build-EWS, WebKitPerl-Tests-EWS, WebKitPy-Tests-EWS, PlayStation-Build-EWS, Win-Build-EWS, GTK-GTK3-GCC-Build-EWS]
   - type: AnyBranchScheduler
     name: merge_queue
     builderNames: [Merge-Queue]
