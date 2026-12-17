@@ -549,8 +549,6 @@ TestWebKitAPI._WKDownload.DownloadMonitorReturnToForeground
 [ mac ] TestWebKitAPI.FullscreenVideoTextRecognition.TogglePlaybackInElementFullscreen
 [ mac ] TestWebKitAPI.GPUProcess.CrashWhilePlayingVideo
 [ mac ] TestWebKitAPI.HSTSTests/preconnect()
-[ mac ] TestWebKitAPI.IndexedDB.IndexedDBGetDatabasesFromCrossOriginIframe
-[ mac ] TestWebKitAPI.IndexedDB.MigrateThirdPartyDataToGeneralStorageDirectory
 [ mac ] TestWebKitAPI.IsolatedSiteStore.PersistsAcrossSessions
 [ mac ] TestWebKitAPI.MessagePortSecurity.LocalMessagePortCanBeTransferredAfterItsPartnerClosedAndNetworkProcessRestart
 [ mac ] TestWebKitAPI.MessagePortSecurity.LocalMessagePortsCanBeTransferredAfterNetworkProcessRestart
