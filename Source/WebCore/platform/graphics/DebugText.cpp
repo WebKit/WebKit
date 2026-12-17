@@ -72,7 +72,9 @@ void DebugText::draw(GraphicsContext& context, const FloatPoint& baselineOrigin)
 {
     if (m_glyphs.isEmpty())
         return;
-    context.drawGlyphs(m_font.get(), borrow(m_glyphs)->span(), borrow(m_advances)->span(), baselineOrigin, FontSmoothingMode::Auto);
+
+    auto smoothingMode = Font::shouldDisableFontSubpixelAntialiasingForTesting() ? FontSmoothingMode::Antialiased : FontSmoothingMode::Auto;
+    context.drawGlyphs(m_font.get(), borrow(m_glyphs)->span(), borrow(m_advances)->span(), baselineOrigin, smoothingMode);
 }
 
 } // namespace WebCore

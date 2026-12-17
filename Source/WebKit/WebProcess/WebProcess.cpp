@@ -124,6 +124,7 @@
 #include <WebCore/DeprecatedGlobalSettings.h>
 #include <WebCore/DiagnosticLoggingClient.h>
 #include <WebCore/DiagnosticLoggingKeys.h>
+#include <WebCore/Font.h>
 #include <WebCore/FontCache.h>
 #include <WebCore/FontCascade.h>
 #include <WebCore/FrameLoader.h>
@@ -1055,7 +1056,7 @@ void WebProcess::setAlwaysUsesComplexTextCodePath(bool alwaysUseComplexText)
 
 void WebProcess::setDisableFontSubpixelAntialiasingForTesting(bool disable)
 {
-    WebCore::FontCascade::setDisableFontSubpixelAntialiasingForTesting(disable);
+    WebCore::Font::setDisableFontSubpixelAntialiasingForTesting(disable);
 }
 
 void WebProcess::userPreferredLanguagesChanged(const Vector<String>& languages) const

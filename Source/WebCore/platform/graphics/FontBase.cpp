@@ -27,6 +27,8 @@
 #include "FontBase.h"
 
 #include "FontCache.h"
+#include <atomic>
+#include <wtf/MainThread.h>
 
 #if ENABLE(MATHML)
 #include "OpenTypeMathData.h"
@@ -75,6 +77,19 @@ void FontBase::applyFontMetricsOverrides()
         m_fontMetrics.setLineGap(*m_platformData.metricsOverrides().lineGapOverride.value * platformData().size());
 
     m_fontMetrics.setLineSpacing(lroundf(m_fontMetrics.ascent()) + lroundf(m_fontMetrics.descent()) + lroundf(m_fontMetrics.lineGap()));
+}
+
+static std::atomic<bool> disableFontSubpixelAntialiasingForTesting = false;
+
+void FontBase::setDisableFontSubpixelAntialiasingForTesting(bool disable)
+{
+    ASSERT(isMainThread());
+    disableFontSubpixelAntialiasingForTesting = disable;
+}
+
+bool FontBase::shouldDisableFontSubpixelAntialiasingForTesting()
+{
+    return disableFontSubpixelAntialiasingForTesting;
 }
 
 #if ENABLE(MATHML)

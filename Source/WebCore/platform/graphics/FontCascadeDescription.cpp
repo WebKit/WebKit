@@ -34,10 +34,6 @@
 #include <wtf/text/StringHash.h>
 #include <wtf/text/TextStream.h>
 
-#if USE(CORE_TEXT)
-#include "FontCascade.h"
-#endif
-
 namespace WebCore {
 
 struct SameSizeAsFontCascadeDescription {
@@ -140,7 +136,7 @@ FontSmoothingMode FontCascadeDescription::usedFontSmoothing() const
 {
     auto fontSmoothingMode = fontSmoothing();
 #if USE(CORE_TEXT)
-    if (FontCascade::shouldDisableFontSubpixelAntialiasingForTesting() && (fontSmoothingMode == FontSmoothingMode::Auto || fontSmoothingMode == FontSmoothingMode::SubpixelAntialiased))
+    if (Font::shouldDisableFontSubpixelAntialiasingForTesting() && (fontSmoothingMode == FontSmoothingMode::Auto || fontSmoothingMode == FontSmoothingMode::SubpixelAntialiased))
         return FontSmoothingMode::Antialiased;
 #endif
     return fontSmoothingMode;

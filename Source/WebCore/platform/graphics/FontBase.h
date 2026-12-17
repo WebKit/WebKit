@@ -149,6 +149,9 @@ public:
 
     void drawGlyphs(GraphicsContext&, std::span<const GlyphBufferGlyph>, std::span<const GlyphBufferAdvance>, const FloatPoint&, FontSmoothingMode) const;
 
+    NODELETE WEBCORE_EXPORT static void setDisableFontSubpixelAntialiasingForTesting(bool);
+    NODELETE WEBCORE_EXPORT static bool shouldDisableFontSubpixelAntialiasingForTesting();
+
 protected:
     struct NoEmojiGlyphs { };
     struct AllEmojiGlyphs { };

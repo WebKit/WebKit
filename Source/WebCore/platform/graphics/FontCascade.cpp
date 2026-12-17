@@ -630,19 +630,6 @@ int FontCascade::offsetForPosition(const TextRun& run, float x, bool includePart
     return offsetForPositionForSimpleText(run, x, includePartialGlyphs);
 }
 
-static std::atomic<bool> disableFontSubpixelAntialiasingForTesting = false;
-
-void FontCascade::setDisableFontSubpixelAntialiasingForTesting(bool disable)
-{
-    ASSERT(isMainThread());
-    disableFontSubpixelAntialiasingForTesting = disable;
-}
-
-bool FontCascade::shouldDisableFontSubpixelAntialiasingForTesting()
-{
-    return disableFontSubpixelAntialiasingForTesting;
-}
-
 bool FontCascade::canHandleRunAsSimpleText(const TextRun& run, unsigned from, unsigned to) const
 {
     if (!(enableKerning() || requiresShaping()) || (!from && to == run.length()))
