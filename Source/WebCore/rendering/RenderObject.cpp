@@ -2072,19 +2072,19 @@ void RenderObject::destroy()
     delete this;
 }
 
-Position RenderObject::positionForPoint(const LayoutPoint& point, HitTestSource source)
-{
-    return positionForPoint(point, source, nullptr).position();
-}
-
 PositionWithAffinity RenderObject::positionForPoint(const LayoutPoint&, HitTestSource, const RenderFragmentContainer*)
 {
     return createPositionWithAffinity(caretMinOffset(), Affinity::Downstream);
 }
 
-VisiblePosition RenderObject::visiblePositionForPoint(const LayoutPoint& point, HitTestSource source, AllowUserSelectNone allowUserSelectNone)
+PositionWithAffinity RenderObject::positionForPreciseLocalPoint(const DoublePoint& point, HitTestSource source)
 {
-    auto positionWithAffinity = positionForPoint(point, source, nullptr);
+    return positionForPoint(LayoutPoint { point }, source, nullptr);
+}
+
+VisiblePosition RenderObject::visiblePositionForPoint(const DoublePoint& point, HitTestSource source, AllowUserSelectNone allowUserSelectNone)
+{
+    auto positionWithAffinity = positionForPreciseLocalPoint(point, source);
     return VisiblePosition(positionWithAffinity.position(), positionWithAffinity.affinity(), allowUserSelectNone);
 }
 
@@ -2106,7 +2106,7 @@ Node* RenderObject::nodeForHitTest() const
     return node;
 }
 
-void RenderObject::updateHitTestResult(HitTestResult& result, const LayoutPoint& point) const
+void RenderObject::updateHitTestResult(HitTestResult& result, const DoublePoint& point) const
 {
     if (result.innerNode())
         return;

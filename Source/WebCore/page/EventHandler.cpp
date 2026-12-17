@@ -667,7 +667,7 @@ void EventHandler::selectClosestWordFromHitTestResult(const HitTestResult& resul
     VisibleSelection newSelection;
 
     if (targetNode && targetNode->renderer()) {
-        VisiblePosition pos(protect(targetNode->renderer())->visiblePositionForPoint(result.localPoint(), HitTestSource::User));
+        VisiblePosition pos(protect(targetNode->renderer())->visiblePositionForPoint(result.preciseLocalPoint(), HitTestSource::User));
         if (pos.isNotNull()) {
             newSelection = VisibleSelection(pos);
             newSelection.expandUsingGranularity(TextGranularity::WordGranularity);
@@ -700,7 +700,7 @@ void EventHandler::selectClosestContextualWordFromHitTestResult(const HitTestRes
     if (targetNode && targetNode->renderer()) {
         newSelection = selectClosestWordFromHitTestResultBasedOnLookup(result);
         if (newSelection.isNone()) {
-            VisiblePosition pos(protect(targetNode->renderer())->visiblePositionForPoint(result.localPoint(), HitTestSource::User));
+            VisiblePosition pos(protect(targetNode->renderer())->visiblePositionForPoint(result.preciseLocalPoint(), HitTestSource::User));
             if (pos.isNotNull()) {
                 newSelection = VisibleSelection(pos);
                 newSelection.expandUsingGranularity(TextGranularity::WordGranularity);
@@ -737,7 +737,7 @@ void EventHandler::selectClosestContextualWordOrLinkFromHitTestResult(const HitT
 
     if (RefPtr targetNode = result.targetNode(); targetNode && targetNode->renderer()) {
         VisibleSelection newSelection;
-        VisiblePosition pos(protect(targetNode->renderer())->visiblePositionForPoint(result.localPoint(), HitTestSource::User));
+        VisiblePosition pos(protect(targetNode->renderer())->visiblePositionForPoint(result.preciseLocalPoint(), HitTestSource::User));
         if (pos.isNotNull() && pos.deepEquivalent().deprecatedNode()->isDescendantOf(*urlElement))
             newSelection = VisibleSelection::selectionFromContentsOfNode(urlElement.get());
 
@@ -779,7 +779,7 @@ bool EventHandler::handleMousePressEventTripleClick(const MouseEventWithHitTestR
         return false;
 
     VisibleSelection newSelection;
-    VisiblePosition pos(protect(targetNode->renderer())->visiblePositionForPoint(event.localPoint(), HitTestSource::User));
+    VisiblePosition pos(protect(targetNode->renderer())->visiblePositionForPoint(event.preciseLocalPoint(), HitTestSource::User));
     if (pos.isNotNull()) {
         newSelection = VisibleSelection(pos);
         newSelection.expandUsingGranularity(TextGranularity::ParagraphGranularity);
@@ -809,7 +809,7 @@ bool EventHandler::handleMousePressEventSingleClick(const MouseEventWithHitTestR
         }
     }
 
-    VisiblePosition visiblePosition(protect(targetNode->renderer())->visiblePositionForPoint(event.localPoint(), HitTestSource::User));
+    VisiblePosition visiblePosition(protect(targetNode->renderer())->visiblePositionForPoint(event.preciseLocalPoint(), HitTestSource::User));
     if (visiblePosition.isNull())
         visiblePosition = VisiblePosition(firstPositionInOrBeforeNode(targetNode.get()));
     Position pos = visiblePosition.deepEquivalent();
@@ -1002,9 +1002,9 @@ bool EventHandler::handleMousePressEvent(const MouseEventWithHitTestResults& eve
     return swallowEvent;
 }
 
-VisiblePosition EventHandler::selectionExtentRespectingEditingBoundary(const VisibleSelection& selection, const LayoutPoint& localPoint, Node* targetNode)
+VisiblePosition EventHandler::selectionExtentRespectingEditingBoundary(const VisibleSelection& selection, const DoublePoint& localPoint, Node* targetNode)
 {
-    FloatPoint selectionEndPoint = localPoint;
+    DoublePoint selectionEndPoint = localPoint;
     RefPtr editableElement = selection.rootEditableElement();
 
     if (!targetNode)
@@ -1020,12 +1020,12 @@ VisiblePosition EventHandler::selectionExtentRespectingEditingBoundary(const Vis
         if (!editableRenderer)
             return VisiblePosition();
 
-        FloatPoint absolutePoint = targetRenderer->localToAbsolute(FloatPoint(selectionEndPoint), MapCoordinatesMode::UseTransforms);
+        auto absolutePoint = targetRenderer->localToAbsolute(FloatPoint(selectionEndPoint), MapCoordinatesMode::UseTransforms);
         selectionEndPoint = editableRenderer->absoluteToLocal(absolutePoint, MapCoordinatesMode::UseTransforms);
         adjustedTarget = editableElement;
     }
 
-    return protect(adjustedTarget->renderer())->visiblePositionForPoint(LayoutPoint(selectionEndPoint), HitTestSource::User);
+    return protect(adjustedTarget->renderer())->visiblePositionForPoint(selectionEndPoint, HitTestSource::User);
 }
 
 #if ENABLE(DRAG_SUPPORT)
@@ -1225,7 +1225,7 @@ void EventHandler::updateSelectionForMouseDrag(const HitTestResult& hitTestResul
         return;
 
     RefPtr hitNode = hitTestResult.innerNonSharedNode() ? hitTestResult.innerNonSharedNode() : target.get();
-    VisiblePosition targetPosition = selectionExtentRespectingEditingBoundary(m_frame->selection().selection(), hitTestResult.localPoint(), hitNode.get());
+    VisiblePosition targetPosition = selectionExtentRespectingEditingBoundary(m_frame->selection().selection(), hitTestResult.preciseLocalPoint(), hitNode.get());
 
     // Don't modify the selection if we're not on a node.
     if (targetPosition.isNull())
@@ -1270,11 +1270,11 @@ void EventHandler::updateSelectionForMouseDrag(const HitTestResult& hitTestResul
         CheckedPtr mousePressRenderer = m_mousePressNode ? m_mousePressNode->renderer() : nullptr;
 
         // Reset base for user select all when base is inside user-select-all area and extent < base.
-        if (rootUserSelectAllForMousePressNode && targetRenderer->visiblePositionForPoint(hitTestResult.localPoint(), HitTestSource::User) < mousePressRenderer->visiblePositionForPoint(m_dragStartPosition, HitTestSource::User))
+        if (rootUserSelectAllForMousePressNode && targetRenderer->visiblePositionForPoint(hitTestResult.preciseLocalPoint(), HitTestSource::User) < mousePressRenderer->visiblePositionForPoint(m_dragStartPosition, HitTestSource::User))
             newSelection.setBase(positionAfterNode(*rootUserSelectAllForMousePressNode).downstream(EditingBoundaryCrossingRule::CanCross));
 
         RefPtr rootUserSelectAllForTarget = Position::rootUserSelectAllForNode(target.get());
-        if (rootUserSelectAllForTarget && mousePressRenderer && targetRenderer->visiblePositionForPoint(hitTestResult.localPoint(), HitTestSource::User) < mousePressRenderer->visiblePositionForPoint(m_dragStartPosition, HitTestSource::User))
+        if (rootUserSelectAllForTarget && mousePressRenderer && targetRenderer->visiblePositionForPoint(hitTestResult.preciseLocalPoint(), HitTestSource::User) < mousePressRenderer->visiblePositionForPoint(m_dragStartPosition, HitTestSource::User))
             newSelection.setExtent(positionBeforeNode(*rootUserSelectAllForTarget).upstream(EditingBoundaryCrossingRule::CanCross));
         else if (rootUserSelectAllForTarget && mousePressRenderer)
             newSelection.setExtent(positionAfterNode(*rootUserSelectAllForTarget).downstream(EditingBoundaryCrossingRule::CanCross));
@@ -1381,7 +1381,7 @@ bool EventHandler::handleMouseReleaseEvent(const MouseEventWithHitTestResults& e
         bool caretBrowsing = frame->settings().caretBrowsingEnabled();
         bool allowSelectionChanges = true;
         if (CheckedPtr renderer = node ? node->renderer() : nullptr; renderer && (caretBrowsing || node->hasEditableStyle())) {
-            auto pos = renderer->visiblePositionForPoint(event.localPoint(), HitTestSource::User);
+            auto pos = renderer->visiblePositionForPoint(event.preciseLocalPoint(), HitTestSource::User);
             newSelection = VisibleSelection(pos);
 
 #if PLATFORM(IOS_FAMILY)

@@ -760,7 +760,7 @@ Node* RenderView::nodeForHitTest() const
     return document().documentElement();
 }
 
-void RenderView::updateHitTestResult(HitTestResult& result, const LayoutPoint& point) const
+void RenderView::updateHitTestResult(HitTestResult& result, const DoublePoint& point) const
 {
     if (result.innerNode())
         return;
@@ -775,7 +775,7 @@ void RenderView::updateHitTestResult(HitTestResult& result, const LayoutPoint& p
         if (!result.innerNonSharedNode())
             result.setInnerNonSharedNode(node.get());
 
-        LayoutPoint adjustedPoint = point;
+        LayoutPoint adjustedPoint { point };
         offsetForContents(adjustedPoint);
 
         result.setLocalPoint(adjustedPoint);

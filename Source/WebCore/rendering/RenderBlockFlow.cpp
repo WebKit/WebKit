@@ -4079,11 +4079,6 @@ PositionWithAffinity RenderBlockFlow::positionForPointWithInlineChildren(const L
     return createPositionWithAffinity(0, Affinity::Downstream);
 }
 
-Position RenderBlockFlow::positionForPoint(const LayoutPoint& point, HitTestSource source)
-{
-    return positionForPoint(point, source, nullptr).position();
-}
-
 PositionWithAffinity RenderBlockFlow::positionForPoint(const LayoutPoint& point, HitTestSource source, const RenderFragmentContainer*)
 {
     return RenderBlock::positionForPoint(point, source, nullptr);

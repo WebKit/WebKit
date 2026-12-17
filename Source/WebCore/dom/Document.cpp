@@ -2242,7 +2242,7 @@ std::optional<BoundaryPoint> Document::caretPositionFromPoint(const LayoutPoint&
     if (renderTreeState() != RenderTreeState::Built)
         return std::nullopt;
 
-    LayoutPoint localPoint;
+    DoublePoint localPoint;
     RefPtr node = nodeFromPoint(clientPoint, &localPoint, source);
     if (!node)
         return std::nullopt;
@@ -2262,7 +2262,7 @@ std::optional<BoundaryPoint> Document::caretPositionFromPoint(const LayoutPoint&
         return { { *node, 0 } };
 #endif
 
-    auto rangeCompliantPosition = renderer->positionForPoint(localPoint, source).parentAnchoredEquivalent();
+    auto rangeCompliantPosition = renderer->positionForPreciseLocalPoint(localPoint, source).position().parentAnchoredEquivalent();
     if (rangeCompliantPosition.isNull())
         return std::nullopt;
 
@@ -2279,7 +2279,7 @@ RefPtr<CaretPosition> Document::caretPositionFromPoint(double x, double y, Caret
     if (renderTreeState() != RenderTreeState::Built)
         return nullptr;
 
-    LayoutPoint localPoint;
+    DoublePoint localPoint;
     RefPtr node = nodeFromPoint(LayoutPoint { x, y }, &localPoint, HitTestSource::Script);
     if (!node)
         return nullptr;
@@ -2293,7 +2293,7 @@ RefPtr<CaretPosition> Document::caretPositionFromPoint(double x, double y, Caret
     if (CheckedPtr renderBox = dynamicDowncast<RenderBox>(*renderer); renderBox && isSkippedContentRoot(*renderBox))
         return CaretPosition::create(WTF::move(node), 0);
 
-    auto position = renderer->positionForPoint(localPoint, HitTestSource::Script);
+    auto position = renderer->positionForPreciseLocalPoint(localPoint, HitTestSource::Script).position();
     if (position.isNull())
         return nullptr;
 
