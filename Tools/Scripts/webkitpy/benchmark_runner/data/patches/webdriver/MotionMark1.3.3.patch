@@ -1,0 +1,61 @@
+diff --git a/resources/runner/motionmark.js b/resources/runner/motionmark.js
+index c9f2ced..1b1d7e6 100644
+--- a/resources/runner/motionmark.js
++++ b/resources/runner/motionmark.js
+@@ -58,9 +58,46 @@ class BenchmarkRunnerClient {
+         this._scoreCalculator.calculateScore(testData);
+     }
+ 
++    _computeTestReport(testName, testResults)
++    {
++        return [testResults[Strings.json.score]];
++    }
++
++    _computeSuiteReports(suiteName, suiteResults)
++    {
++        var testsReports = {};
++        for (var testName in suiteResults) {
++            var testReports = this._computeTestReport(testName, suiteResults[testName]);
++            testsReports[testName] = { "metrics": { "Score": { "current": testReports } } };
++        }
++        return testsReports;
++    }
++
++    _computeIterationReports(iterationResults)
++    {
++        var suitesReports = {};
++        for (var suiteName in iterationResults[Strings.json.results.tests]) {
++            var testsReports = this._computeSuiteReports(suiteName, iterationResults[Strings.json.results.tests][suiteName]);
++            suitesReports[suiteName] = { "metrics": { "Score": ["Geometric"] }, "tests": testsReports };
++        }
++        return suitesReports;
++    }
++
++    _computeResultsReports()
++    {
++        var results = this.scoreCalculator.results[0];
++        var iterationReports = this._computeIterationReports(results);
++        iterationReports['debugOutput'] = {
++            options: this.scoreCalculator.options,
++            data: this.scoreCalculator.data,
++        }
++        return iterationReports;
++    }
++
+     didFinishLastIteration()
+     {
+-        benchmarkController.showResults();
++        var results = JSON.stringify(this._computeResultsReports());
++        window.webdriver_results = results;
+     }
+ }
+ 
+@@ -179,6 +216,8 @@ class BenchmarkController {
+ 
+         this._startButton.textContent = Strings.text.runBenchmark;
+         this._startButton.disabled = false;
++
++        setTimeout(benchmarkController.startBenchmark.bind(benchmarkController), 2000);
+     }
+ 
+     determineCanvasSize()

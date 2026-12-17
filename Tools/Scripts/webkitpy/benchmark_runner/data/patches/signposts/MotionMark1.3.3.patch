@@ -1,0 +1,19 @@
+diff --git a/resources/runner/benchmark-runner.js b/resources/runner/benchmark-runner.js
+index e05d197..215b9aa 100644
+--- a/resources/runner/benchmark-runner.js
++++ b/resources/runner/benchmark-runner.js
+@@ -130,10 +130,14 @@ class BenchmarkRunner {
+         performance.mark(prepareEndLabel);
+ 
+         performance.mark(warmupStartLabel);
++        __signpostStart(testLabel);
++        __signpostStart(`${testLabel}: warmup`);
+         const testData = await benchmark.run(() => {
++            __signpostStop(`${testLabel}: warmup`);
+             performance.mark(warmupEndLabel);
+             performance.mark(startLabel);
+         });
++        __signpostStop(testLabel);
+         performance.mark(endLabel);
+ 
+         performance.measure(`${testLabel}-prepare`, `${testLabel}-prepare-start`, prepareEndLabel);
