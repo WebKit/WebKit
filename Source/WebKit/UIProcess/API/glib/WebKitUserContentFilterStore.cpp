@@ -72,6 +72,14 @@ enum {
     PROP_PATH,
 };
 
+enum {
+    COMPILE_PROGRESS,
+
+    LAST_SIGNAL
+};
+
+static std::array<unsigned, LAST_SIGNAL> signals;
+
 #if ENABLE(CONTENT_EXTENSIONS)
 static inline GError* toGError(WebKitUserContentFilterError code, const std::error_code error)
 {
@@ -151,6 +159,31 @@ static void webkit_user_content_filter_store_class_init(WebKitUserContentFilterS
             nullptr, nullptr,
             nullptr,
             static_cast<GParamFlags>(WEBKIT_PARAM_READWRITE | G_PARAM_CONSTRUCT_ONLY)));
+
+    /**
+     * WebKitUserContentFilterStore::compile-progress:
+     * @store: the #WebKitUserContentFilterStore
+     * @identifier: the identifier of the filter being saved
+     * @processed: the number of distinct URL patterns compiled so far
+     * @total: the number of distinct URL patterns in the rule set
+     *
+     * Emitted while a filter is compiled by webkit_user_content_filter_store_save()
+     * or webkit_user_content_filter_store_save_from_file(). It is emitted once with
+     * @processed set to zero when compilation starts, and then each time patterns
+     * have been compiled; @processed never decreases and reaches @total before the
+     * save operation completes. The time taken per pattern varies, so @processed
+     * does not grow linearly with time.
+     *
+     * Since: 2.56
+     */
+    signals[COMPILE_PROGRESS] = g_signal_new(
+        "compile-progress",
+        G_TYPE_FROM_CLASS(gObjectClass),
+        G_SIGNAL_RUN_LAST,
+        0, nullptr, nullptr,
+        g_cclosure_marshal_generic,
+        G_TYPE_NONE, 3,
+        G_TYPE_STRING, G_TYPE_UINT64, G_TYPE_UINT64);
 }
 
 /**
@@ -197,7 +230,10 @@ static void webkitUserContentFilterStoreSaveBytes(GRefPtr<GTask>&& task, String&
     }
 
     auto* store = WEBKIT_USER_CONTENT_FILTER_STORE(g_task_get_source_object(task.get()));
-    store->priv->store->compileContentRuleList(WTF::move(identifier), String::fromUTF8(sourceData), [task = WTF::move(task)](RefPtr<API::ContentRuleList> contentRuleList, std::error_code error) {
+    auto progressHandler = [store = GRefPtr<WebKitUserContentFilterStore>(store), identifier = makeUTF8CString(identifier)](size_t processedPatternCount, size_t patternCount) {
+        g_signal_emit(store.get(), signals[COMPILE_PROGRESS], 0, identifier.data(), static_cast<guint64>(processedPatternCount), static_cast<guint64>(patternCount));
+    };
+    store->priv->store->compileContentRuleList(WTF::move(identifier), String::fromUTF8(sourceData), WTF::move(progressHandler), [task = WTF::move(task)](RefPtr<API::ContentRuleList> contentRuleList, std::error_code error) {
         if (g_task_return_error_if_cancelled(task.get()))
             return;
 

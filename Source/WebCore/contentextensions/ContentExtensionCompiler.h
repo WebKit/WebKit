@@ -44,6 +44,7 @@ public:
     virtual void writeURLFiltersBytecode(Vector<DFABytecode>&&) = 0;
     virtual void writeTopURLFiltersBytecode(Vector<DFABytecode>&&) = 0;
     virtual void writeFrameURLFiltersBytecode(Vector<DFABytecode>&&) = 0;
+    virtual void reportProgress(size_t /* processedPatternCount */, size_t /* patternCount */) { }
     virtual void finalize() = 0;
 };
 

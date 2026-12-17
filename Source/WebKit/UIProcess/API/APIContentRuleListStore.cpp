@@ -309,15 +309,39 @@ static bool writeDataToFile(const WebKit::NetworkCache::Data& fileData, FileHand
     return success;
 }
 
-static std::expected<MappedData, std::error_code> compiledToFile(WTF::String&& json, Vector<WebCore::ContentExtensions::ContentExtensionRule>&& parsedRules, const WTF::String& finalFilePath)
+class CompilationProgress final : public ThreadSafeRefCounted<CompilationProgress, WTF::DestructionThread::MainRunLoop> {
+public:
+    static Ref<CompilationProgress> create(ContentRuleListStore::ProgressHandler&& handler)
+    {
+        return adoptRef(*new CompilationProgress(WTF::move(handler)));
+    }
+
+    void report(size_t processedPatternCount, size_t patternCount)
+    {
+        RunLoop::mainSingleton().dispatch([protectedThis = Ref { *this }, processedPatternCount, patternCount] {
+            protectedThis->m_handler(processedPatternCount, patternCount);
+        });
+    }
+
+private:
+    explicit CompilationProgress(ContentRuleListStore::ProgressHandler&& handler)
+        : m_handler(WTF::move(handler))
+    {
+    }
+
+    ContentRuleListStore::ProgressHandler m_handler;
+};
+
+static std::expected<MappedData, std::error_code> compiledToFile(WTF::String&& json, Vector<WebCore::ContentExtensions::ContentExtensionRule>&& parsedRules, const WTF::String& finalFilePath, RefPtr<CompilationProgress>&& progress)
 {
     using namespace WebCore::ContentExtensions;
 
     class CompilationClient final : public ContentExtensionCompilationClient {
     public:
-        CompilationClient(FileSystem::FileHandle&& fileHandle, ContentRuleListMetaData& metaData)
+        CompilationClient(FileSystem::FileHandle&& fileHandle, ContentRuleListMetaData& metaData, RefPtr<CompilationProgress>&& progress)
             : m_fileHandle(WTF::move(fileHandle))
             , m_metaData(metaData)
+            , m_progress(WTF::move(progress))
         {
             ASSERT(!metaData.sourceSize);
             ASSERT(!metaData.actionsSize);
@@ -376,6 +400,12 @@ static std::expected<MappedData, std::error_code> compiledToFile(WTF::String&& j
             writeToFile(WebKit::NetworkCache::Data(WTF::move(bytecode)));
         }
 
+        void reportProgress(size_t processedPatternCount, size_t patternCount) final
+        {
+            if (m_progress)
+                m_progress->report(processedPatternCount, patternCount);
+        }
+
         void finalize() final
         {
             m_metaData.sourceSize = m_sourceWritten;
@@ -417,6 +447,7 @@ static std::expected<MappedData, std::error_code> compiledToFile(WTF::String&& j
 
         FileSystem::FileHandle m_fileHandle;
         ContentRuleListMetaData& m_metaData;
+        const RefPtr<CompilationProgress> m_progress;
         size_t m_sourceWritten { 0 };
         size_t m_actionsWritten { 0 };
         size_t m_urlFiltersBytecodeWritten { 0 };
@@ -441,7 +472,7 @@ static std::expected<MappedData, std::error_code> compiledToFile(WTF::String&& j
     }
 
     ContentRuleListMetaData metaData;
-    CompilationClient compilationClient(WTF::move(temporaryFileHandle), metaData);
+    CompilationClient compilationClient(WTF::move(temporaryFileHandle), metaData, WTF::move(progress));
     
     if (auto compilerError = compileRuleList(compilationClient, WTF::move(json), WTF::move(parsedRules))) {
         RELEASE_LOG_ERROR(ContentRuleLists, "Content Rule List compiling failed: Compiling failed.");
@@ -618,11 +649,16 @@ void ContentRuleListStore::getAvailableContentRuleListIdentifiers(CompletionHand
 
 void ContentRuleListStore::compileContentRuleList(WTF::String&& identifier, WTF::String&& json, CompletionHandler<void(RefPtr<API::ContentRuleList>, std::error_code)> completionHandler)
 {
-    auto filePath = constructedPath(m_storePath, identifier);
-    compileContentRuleListFile(WTF::move(filePath), WTF::move(identifier), WTF::move(json), WebCore::ContentExtensions::CSSSelectorsAllowed::Yes, WTF::move(completionHandler));
+    compileContentRuleList(WTF::move(identifier), WTF::move(json), nullptr, WTF::move(completionHandler));
 }
 
-void ContentRuleListStore::compileContentRuleListFile(WTF::String&& filePath, WTF::String&& identifier, WTF::String&& json, WebCore::ContentExtensions::CSSSelectorsAllowed cssSelectorsAllowed, CompletionHandler<void(RefPtr<API::ContentRuleList>, std::error_code)> completionHandler)
+void ContentRuleListStore::compileContentRuleList(WTF::String&& identifier, WTF::String&& json, ProgressHandler&& progressHandler, CompletionHandler<void(RefPtr<API::ContentRuleList>, std::error_code)> completionHandler)
+{
+    auto filePath = constructedPath(m_storePath, identifier);
+    compileContentRuleListFile(WTF::move(filePath), WTF::move(identifier), WTF::move(json), WebCore::ContentExtensions::CSSSelectorsAllowed::Yes, WTF::move(progressHandler), WTF::move(completionHandler));
+}
+
+void ContentRuleListStore::compileContentRuleListFile(WTF::String&& filePath, WTF::String&& identifier, WTF::String&& json, WebCore::ContentExtensions::CSSSelectorsAllowed cssSelectorsAllowed, ProgressHandler&& progressHandler, CompletionHandler<void(RefPtr<API::ContentRuleList>, std::error_code)> completionHandler)
 {
     ASSERT(RunLoop::isMain());
 
@@ -635,7 +671,11 @@ void ContentRuleListStore::compileContentRuleListFile(WTF::String&& filePath, WT
             return completionHandler(nullptr, parsedRules.error());
     }
 
-    m_workQueue->dispatch([protectedThis = Ref { *this }, filePath = WTF::move(filePath).isolatedCopy(), identifier = WTF::move(identifier).isolatedCopy(), json = WTF::move(json).isolatedCopy(), parsedRules = crossThreadCopy(WTF::move(parsedRules).value()), storePath = m_storePath.isolatedCopy(), completionHandler = WTF::move(completionHandler), cssSelectorsAllowed] () mutable {
+    RefPtr<CompilationProgress> progress;
+    if (progressHandler)
+        progress = CompilationProgress::create(WTF::move(progressHandler));
+
+    m_workQueue->dispatch([protectedThis = Ref { *this }, filePath = WTF::move(filePath).isolatedCopy(), identifier = WTF::move(identifier).isolatedCopy(), json = WTF::move(json).isolatedCopy(), parsedRules = crossThreadCopy(WTF::move(parsedRules).value()), storePath = m_storePath.isolatedCopy(), completionHandler = WTF::move(completionHandler), cssSelectorsAllowed, progress = WTF::move(progress)] mutable {
         if (cssSelectorsAllowed == WebCore::ContentExtensions::CSSSelectorsAllowed::No) {
             auto parsedRulesOnBackgroundQueue = WebCore::ContentExtensions::parseRuleList(json, cssSelectorsAllowed);
             if (!parsedRulesOnBackgroundQueue.has_value()) {
@@ -648,7 +688,7 @@ void ContentRuleListStore::compileContentRuleListFile(WTF::String&& filePath, WT
             parsedRules = parsedRulesOnBackgroundQueue.value();
         }
 
-        auto result = compiledToFile(WTF::move(json), WTF::move(parsedRules), filePath);
+        auto result = compiledToFile(WTF::move(json), WTF::move(parsedRules), filePath, WTF::move(progress));
 
         if (!result.has_value()) {
             RunLoop::mainSingleton().dispatch([protectedThis = WTF::move(protectedThis), error = WTF::move(result.error()), completionHandler = WTF::move(completionHandler)] () mutable {

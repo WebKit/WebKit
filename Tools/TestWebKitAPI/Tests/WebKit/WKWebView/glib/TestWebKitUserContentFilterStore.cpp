@@ -20,6 +20,7 @@
 #include "config.h"
 
 #include "TestMain.h"
+#include <wtf/Vector.h>
 #include <wtf/glib/GLibExtras.h>
 #include <wtf/glib/GRefPtr.h>
 #include <wtf/glib/GUniquePtr.h>
@@ -59,6 +60,15 @@ static const char* kSimpleJSONSource =
     "  }\n"
     "}]\n";
 
+static const char* kProgressJSONSource = R"JSON([
+    { "trigger": { "url-filter": "^https?://ads[.]example/" }, "action": { "type": "block" } },
+    { "trigger": { "url-filter": "^https?://tracker[.]example/" }, "action": { "type": "block" } },
+    { "trigger": { "url-filter": "banner[.]js$" }, "action": { "type": "block" } },
+    { "trigger": { "url-filter": "pixel", "if-top-url": ["^https://shop[.]example/"] }, "action": { "type": "block" } },
+    { "trigger": { "url-filter": "beacon", "if-frame-url": ["^https://frame[.]example/"] }, "action": { "type": "block" } },
+    { "trigger": { "url-filter": ".*" }, "action": { "type": "css-display-none", "selector": ".ad" } }
+])JSON";
+
 namespace WTF {
 WTF_DEFINE_GREF_TRAITS_INLINE(WebKitUserContentFilter, webkit_user_content_filter_ref, webkit_user_content_filter_unref)
 }
@@ -70,6 +80,11 @@ public:
     GError* lastError() const
     {
         return m_error.get();
+    }
+
+    WebKitUserContentFilterStore* store() const
+    {
+        return m_filterStore.get();
     }
 
     void resetStore()
@@ -268,6 +283,52 @@ static void testFilterPersistence(UserContentFilterStoreTest* test, gconstpointe
     g_assert_no_error(test->lastError());
 }
 
+struct CompileProgressData {
+    GRefPtr<GMainLoop> mainLoop { adoptGRef(g_main_loop_new(nullptr, FALSE)) };
+    Vector<std::pair<guint64, guint64>> progress;
+    GRefPtr<WebKitUserContentFilter> filter;
+    bool saveCompleted { false };
+};
+
+static void compileProgressCallback(WebKitUserContentFilterStore*, const char* identifier, guint64 processed, guint64 total, CompileProgressData* data)
+{
+    g_assert_cmpstr(identifier, ==, "ProgressFilter");
+    g_assert_false(data->saveCompleted);
+    data->progress.append({ processed, total });
+}
+
+static void compileProgressSaveCallback(GObject* sourceObject, GAsyncResult* result, gpointer userData)
+{
+    auto* data = static_cast<CompileProgressData*>(userData);
+    data->saveCompleted = true;
+    data->filter = adoptGRef(webkit_user_content_filter_store_save_finish(WEBKIT_USER_CONTENT_FILTER_STORE(sourceObject), result, nullptr));
+    g_main_loop_quit(data->mainLoop.get());
+}
+
+static void testCompileProgress(UserContentFilterStoreTest* test, gconstpointer)
+{
+    // Five URL filters, one top URL and one frame URL condition; the rule matching everything adds no pattern.
+    static const guint64 kPatternCount = 7;
+
+    CompileProgressData data;
+    auto handlerID = g_signal_connect(test->store(), "compile-progress", G_CALLBACK(compileProgressCallback), &data);
+
+    GRefPtr sourceBytes = gBytesNewStatic(unsafeSpan(kProgressJSONSource));
+    webkit_user_content_filter_store_save(test->store(), "ProgressFilter", sourceBytes.get(), nullptr, compileProgressSaveCallback, &data);
+    g_main_loop_run(data.mainLoop.get());
+    g_signal_handler_disconnect(test->store(), handlerID);
+
+    g_assert_nonnull(data.filter.get());
+    g_assert_cmpuint(data.progress.size(), >=, 2);
+    g_assert_cmpuint(data.progress.first().first, ==, 0);
+    for (size_t i = 0; i < data.progress.size(); ++i) {
+        g_assert_cmpuint(data.progress[i].second, ==, kPatternCount);
+        if (i)
+            g_assert_cmpuint(data.progress[i].first, >=, data.progress[i - 1].first);
+    }
+    g_assert_cmpuint(data.progress.last().first, ==, kPatternCount);
+}
+
 void beforeAll()
 {
     UserContentFilterStoreTest::add("WebKitUserContentFilterStore", "empty-store", testEmptyStore);
@@ -278,6 +339,7 @@ void beforeAll()
     UserContentFilterStoreTest::add("WebKitUserContentFilterStore", "save-multiple-filters", testSaveMultipleFilters);
     UserContentFilterStoreTest::add("WebKitUserContentFilterStore", "save-from-file", testSaveFilterFromFile);
     UserContentFilterStoreTest::add("WebKitUserContentFilterStore", "filter-persistence", testFilterPersistence);
+    UserContentFilterStoreTest::add("WebKitUserContentFilterStore", "compile-progress", testCompileProgress);
 }
 
 void afterAll()
