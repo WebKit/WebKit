@@ -756,7 +756,10 @@ void RemoteLayerTreeDrawingAreaProxyIOS::didCommitLayerTree(IPC::Connection&, co
     if (!page)
         return;
 
-    Ref scrollingCoordinatorProxy = *page->scrollingCoordinatorProxy();
+    RefPtr scrollingCoordinatorProxy = page->scrollingCoordinatorProxy();
+    if (!scrollingCoordinatorProxy)
+        return;
+
     page->setScrollPerformanceDataCollectionEnabled(scrollingCoordinatorProxy->scrollingPerformanceTestingEnabled());
 }
 

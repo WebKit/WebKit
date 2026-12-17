@@ -28,6 +28,7 @@
 #import "Helpers/PlatformUtilities.h"
 #import "Helpers/Test.h"
 #import "Helpers/cocoa/TestNavigationDelegate.h"
+#import "Helpers/cocoa/TestWKWebView.h"
 #import <WebKit/WKWebViewPrivate.h>
 #import <wtf/RetainPtr.h>
 
@@ -71,6 +72,19 @@ TEST(WebKit, DoAfterNextStablePresentationUpdateAfterCrash)
     [webView _test_waitForDidFinishNavigation];
     
     TestWebKitAPI::Util::run(&gotCallback);
+}
+
+TEST(WebKit, CloseWebViewFromStablePresentationUpdateCallback)
+{
+    RetainPtr webView = adoptNS([[TestWKWebView alloc] initWithFrame:CGRectMake(0, 0, 320, 500)]);
+    [webView synchronouslyLoadHTMLString:@"<body>test</body>"];
+
+    __block bool closed = false;
+    [webView _doAfterNextStablePresentationUpdate:^{
+        [webView _close];
+        closed = true;
+    }];
+    TestWebKitAPI::Util::run(&closed);
 }
 
 #endif
