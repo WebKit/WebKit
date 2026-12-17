@@ -27,8 +27,8 @@ public import Foundation
 private import WebKit_Internal.WKBackForwardListItemInternal
 
 @available(anyAppleOSAndDownlevels 26.0, *)
-@_spi_available(watchOSAndOpenSourceTBA, *)
-@_spi_available(tvOSAndOpenSourceTBA, *)
+@_spi_available(watchOSAndOpenSource 27.3, *)
+@_spi_available(tvOSAndOpenSource 27.3, *)
 extension WebPage {
     /// An observable representation of a webpage's previously loaded resources.
     ///
@@ -100,8 +100,8 @@ extension WebPage {
     /// are automatically updated.
     @MainActor
     @available(anyAppleOSAndDownlevels 26.0, *)
-    @_spi_available(watchOSAndOpenSourceTBA, *)
-    @_spi_available(tvOSAndOpenSourceTBA, *)
+    @_spi_available(watchOSAndOpenSource 27.3, *)
+    @_spi_available(tvOSAndOpenSource 27.3, *)
     public struct BackForwardList: Equatable, Sendable {
         /// A representation of a resource that a webpage previously visited.
         ///
