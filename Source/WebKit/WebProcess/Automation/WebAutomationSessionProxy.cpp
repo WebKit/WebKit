@@ -63,6 +63,7 @@
 #include <WebCore/DocumentPage.h>
 #include <WebCore/DocumentView.h>
 #include <WebCore/ElementAncestorIteratorInlines.h>
+#include <WebCore/EventLoop.h>
 #include <WebCore/File.h>
 #include <WebCore/FileChooser.h>
 #include <WebCore/FileList.h>
@@ -165,6 +166,18 @@ static inline JSValueRef callPropertyFunction(JSContextRef context, JSObjectRef 
     ASSERT(JSObjectIsFunction(context, function));
 
     return JSObjectCallAsFunction(context, function, object, argumentCount, arguments, exception);
+}
+
+// The injected script reports its result from promise reactions, which wait in WebCore's microtask queue. HTML performs
+// a microtask checkpoint once the outermost script ends, but the JSC API doesn't, so without this the reactions would
+// run only after the next task, and a task or navigation that removes the script's document first would discard them.
+static void performMicrotaskCheckpointAfterScript(JSContextRef context, WebCore::Document& document)
+{
+    JSC::VM& vm = toJS(context)->vm();
+    if (vm.entryScope)
+        return;
+
+    protect(document.eventLoop())->performMicrotaskCheckpoint(vm);
 }
 
 WTF_MAKE_TZONE_ALLOCATED_IMPL(WebAutomationSessionProxy);
@@ -1052,6 +1065,8 @@ void WebAutomationSessionProxy::evaluateJavaScriptFunction(WebCore::PageIdentifi
     auto isProcessingUserGesture = forceUserGesture ? std::optional { WebCore::IsProcessingUserGesture::Yes } : std::nullopt;
     WebCore::UserGestureIndicator gestureIndicator { isProcessingUserGesture, protect(frame->coreLocalFrame()->document()) };
     callPropertyFunction(context, scriptObject, "evaluateJavaScriptFunction"_s, std::size(functionArguments), functionArguments, &exception);
+    if (RefPtr document = coreLocalFrame->document())
+        performMicrotaskCheckpointAfterScript(context, *document);
 
     if (!exception)
         return;
@@ -1139,6 +1154,8 @@ void WebAutomationSessionProxy::evaluateBidiScript(WebCore::PageIdentifier pageI
 
     WebCore::UserGestureIndicator gestureIndicator { std::nullopt, protect(frame->coreLocalFrame()->document()) };
     callPropertyFunction(context, scriptObject, "evaluateBidiScript"_s, std::size(functionArguments), functionArguments, &exception);
+    if (RefPtr document = coreLocalFrame->document())
+        performMicrotaskCheckpointAfterScript(context, *document);
 
     if (!exception)
         return;
@@ -1301,6 +1318,8 @@ void WebAutomationSessionProxy::evaluateBidiCallFunction(WebCore::PageIdentifier
     };
 
     callPropertyFunction(context, scriptObject, "evaluateBidiCallFunction"_s, std::size(functionArguments), functionArguments, &exception);
+    if (RefPtr document = coreLocalFrame->document())
+        performMicrotaskCheckpointAfterScript(context, *document);
 
     if (!exception)
         return;
