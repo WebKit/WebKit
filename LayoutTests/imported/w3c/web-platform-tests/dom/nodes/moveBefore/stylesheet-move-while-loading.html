@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<title>moveBefore() of a stylesheet owner whose sheet is still loading</title>
+<link rel="help" href="https://dom.spec.whatwg.org/#dom-parentnode-movebefore">
+<link rel="help" href="https://drafts.csswg.org/cssom/#move-a-css-style-sheet">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+
+<div id="target" class="target">target</div>
+
+<script>
+const BLUE = "rgb(0, 0, 255)";
+const PURPLE = "rgb(128, 0, 128)";
+
+function createHost(t) {
+  const host = document.createElement("div");
+  const root = host.attachShadow({mode: "open"});
+  const shadowTarget = document.createElement("div");
+  shadowTarget.className = "target";
+  root.append(shadowTarget);
+  document.body.append(host);
+  t.add_cleanup(() => host.remove());
+  return {root, shadowTarget};
+}
+
+function createLink(t, color = "blue") {
+  const link = document.createElement("link");
+  link.rel = "stylesheet";
+  link.href = `resources/stylesheet-cascade-${color}.css`;
+  t.add_cleanup(() => link.remove());
+  return link;
+}
+
+function createImportingStyle(t) {
+  const style = document.createElement("style");
+  style.textContent = `@import url("resources/stylesheet-cascade-blue.css");`;
+  t.add_cleanup(() => style.remove());
+  return style;
+}
+
+function waitForLoad(sheetOwner) {
+  return new Promise((resolve, reject) => {
+    sheetOwner.addEventListener("load", resolve, {once: true});
+    sheetOwner.addEventListener("error", () => reject(new Error("stylesheet failed to load")), {once: true});
+  });
+}
+
+function trees(t, direction) {
+  const {root, shadowTarget} = createHost(t);
+  const documentTarget = document.getElementById("target");
+  return direction === "into"
+    ? {fromParent: document.head, toParent: root, fromRoot: document, toRoot: root, fromTarget: documentTarget, toTarget: shadowTarget}
+    : {fromParent: root, toParent: document.head, fromRoot: root, toRoot: document, fromTarget: shadowTarget, toTarget: documentTarget};
+}
+
+const owners = [
+  ["link", createLink],
+  ["style element with an @import", createImportingStyle],
+];
+
+const directions = [
+  ["into", "from the document into a shadow root"],
+  ["out", "from a shadow root into the document"],
+];
+
+for (const [ownerName, create] of owners) {
+  for (const [direction, description] of directions) {
+    promise_test(async t => {
+      const {fromParent, toParent, fromRoot, toRoot, fromTarget, toTarget} = trees(t, direction);
+      const sheetOwner = create(t);
+      const loaded = waitForLoad(sheetOwner);
+
+      fromParent.append(sheetOwner);
+      toParent.moveBefore(sheetOwner, null);
+      await loaded;
+
+      assert_not_equals(sheetOwner.sheet, null, "the sheet finished loading");
+      assert_in_array(sheetOwner.sheet, Array.from(toRoot.styleSheets),
+                      "the sheet is in the new root's styleSheets");
+      assert_false(Array.from(fromRoot.styleSheets).includes(sheetOwner.sheet),
+                   "the sheet is not in the old root's styleSheets");
+      assert_equals(getComputedStyle(toTarget).color, BLUE, "the sheet styles the new tree");
+      assert_not_equals(getComputedStyle(fromTarget).color, BLUE, "the sheet doesn't style the old tree");
+    }, `Moving a ${ownerName} ${description} while its sheet is loading`);
+  }
+}
+
+promise_test(async t => {
+  const purple = createLink(t, "purple");
+  const purpleLoaded = waitForLoad(purple);
+  document.head.append(purple);
+  await purpleLoaded;
+
+  const blue = createLink(t, "blue");
+  const blueLoaded = waitForLoad(blue);
+  document.head.append(blue);
+  document.head.moveBefore(blue, purple);
+  await blueLoaded;
+
+  assert_array_equals(Array.from(document.styleSheets).filter(sheet => sheet === blue.sheet || sheet === purple.sheet),
+                      [blue.sheet, purple.sheet], "the loaded sheet is placed in tree order");
+  assert_equals(getComputedStyle(document.getElementById("target")).color, PURPLE,
+                "the later purple sheet wins");
+}, "Moving a link before another stylesheet while its sheet is loading places it in tree order");
+</script>

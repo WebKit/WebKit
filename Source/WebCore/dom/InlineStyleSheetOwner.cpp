@@ -86,8 +86,20 @@ void InlineStyleSheetOwner::removedFromDocument(Element& element)
             scope->removePendingSheet(element);
         scope->removeStyleSheetCandidateNode(element);
     }
+    m_styleScope = nullptr;
     if (m_sheet)
         clearSheet();
+}
+
+void InlineStyleSheetOwner::moved(Element& element)
+{
+    CheckedPtr scope = m_styleScope;
+    if (scope) {
+        scope = &scope->styleSheetCandidateNodeMoved(element);
+        m_styleScope = *scope;
+    }
+    if (RefPtr sheet = m_sheet)
+        sheet->setStyleScope(scope.get());
 }
 
 void InlineStyleSheetOwner::clearDocumentData(Element& element)

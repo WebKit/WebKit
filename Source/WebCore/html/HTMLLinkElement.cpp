@@ -525,6 +525,15 @@ void HTMLLinkElement::postConnectionSteps()
     process();
 }
 
+void HTMLLinkElement::movingSteps(MovingType movingType, ContainerNode& oldParent)
+{
+    HTMLElement::movingSteps(movingType, oldParent);
+    if (CheckedPtr styleScope = m_styleScope)
+        m_styleScope = &styleScope->styleSheetCandidateNodeMoved(*this);
+    if (RefPtr sheet = m_sheet)
+        sheet->setStyleScope(m_styleScope.get());
+}
+
 void HTMLLinkElement::removingSteps(RemovalType removalType, ContainerNode& oldParentOfRemovedTree)
 {
     HTMLElement::removingSteps(removalType, oldParentOfRemovedTree);

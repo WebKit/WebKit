@@ -1,0 +1,7 @@
+target
+
+PASS Moving style elements in the document updates their cascade order
+PASS Moving SVG style elements in the document updates their cascade order
+PASS Moving SVG style elements inside a shadow root updates their cascade order
+PASS Moving an SVG style element into a shadow root places it in tree order
+
