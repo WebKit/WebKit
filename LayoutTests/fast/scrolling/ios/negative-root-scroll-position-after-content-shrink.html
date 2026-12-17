@@ -1,0 +1,137 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1.0">
+<style>
+    html {
+        overflow: hidden;
+    }
+    html, body {
+        margin: 0;
+        padding: 0;
+    }
+    body {
+        overflow: scroll;
+        height: 100vh;
+    }
+    .toolbar {
+        position: fixed;
+        top: 16px;
+        left: 16px;
+        right: 16px;
+        z-index: 9999;
+        padding: 12px;
+        background: rgba(255, 255, 255, 0.95);
+        border: 1px solid #ccc;
+        border-radius: 8px;
+    }
+    button {
+        margin-right: 8px;
+        margin-bottom: 8px;
+        padding: 10px 14px;
+        font-size: 16px;
+    }
+    /* Hidden until the end of the test so that output doesn't make the root scrollable. */
+    #output {
+        display: none;
+    }
+    #content {
+        height: 1500px;
+        padding: 50px 0;
+    }
+    .marker {
+        height: 100px;
+        padding-left: 16px;
+        box-sizing: border-box;
+        line-height: 100px;
+        border-bottom: 1px solid #ddd;
+    }
+</style>
+<script src="../../../resources/js-test.js"></script>
+<script src="../../../resources/ui-helper.js"></script>
+<script>
+jsTestIsAsync = true;
+
+const shrunkHeight = 1200;
+const negativeScrollTop = -500;
+
+function checkState(label)
+{
+    debug(label);
+    shouldBe("document.scrollingElement.scrollTop", "0");
+    shouldBe("window.scrollY", "0");
+    shouldBe("document.documentElement.getBoundingClientRect().top", "0");
+    shouldBe("document.body.getBoundingClientRect().top", "0");
+    shouldBe("window.visualViewport.offsetTop", "0");
+    shouldBe("window.visualViewport.pageTop", "0");
+    debug("");
+}
+
+function nextFrame()
+{
+    return new Promise(resolve => requestAnimationFrame(() => resolve()));
+}
+
+async function runTest()
+{
+    // Must run after #output is parsed, so that js-test.js uses it instead of creating its own containers.
+    description("Tests that a negative root scroll position requested in the same frame as a content height shrink is clamped.");
+    document.getElementById("scroll-bottom").addEventListener("click", () => {
+        document.body.scrollTo(0, document.body.scrollHeight);
+    });
+
+    document.getElementById("trigger").addEventListener("click", () => {
+        // The height change and the negative scroll request happen in the same task.
+        document.getElementById("content").style.height = `${shrunkHeight}px`;
+        window.scrollTo(0, negativeScrollTop);
+        checkState("Immediately after trigger");
+
+        requestAnimationFrame(() => checkState("Next animation frame"));
+        setTimeout(() => checkState("After 500ms"), 500);
+    });
+
+    await UIHelper.activateElement(document.getElementById("scroll-bottom"));
+    await nextFrame();
+    await UIHelper.delayFor(500);
+
+    debug("Before trigger");
+    shouldBe("document.scrollingElement.scrollHeight", "document.scrollingElement.clientHeight");
+    debug("");
+
+    await UIHelper.activateElement(document.getElementById("trigger"));
+    await UIHelper.delayFor(700);
+
+    document.getElementById("output").style.display = "block";
+    finishJSTest();
+}
+window.addEventListener("load", runTest, false);
+</script>
+</head>
+<body>
+<div class="toolbar">
+    <button id="scroll-bottom">1. Scroll to bottom</button>
+    <button id="trigger">2. Trigger bug</button>
+</div>
+<div id="content">
+    <div class="marker"><button type="button">Button 1</button></div>
+    <div class="marker"><button type="button">Button 2</button></div>
+    <div class="marker"><button type="button">Button 3</button></div>
+    <div class="marker"><button type="button">Button 4</button></div>
+    <div class="marker"><button type="button">Button 5</button></div>
+    <div class="marker"><button type="button">Button 6</button></div>
+    <div class="marker"><button type="button">Button 7</button></div>
+    <div class="marker"><button type="button">Button 8</button></div>
+    <div class="marker"><button type="button">Button 9</button></div>
+    <div class="marker"><button type="button">Button 10</button></div>
+    <div class="marker"><button type="button">Button 11</button></div>
+    <div class="marker"><button type="button">Button 12</button></div>
+    <div class="marker"><button type="button">Button 13</button></div>
+    <div class="marker"><button type="button">Button 14</button></div>
+    <div class="marker"><button type="button">Button 15</button></div>
+</div>
+<div id="output">
+    <div id="description"></div>
+    <div id="console"></div>
+</div>
+</body>
+</html>

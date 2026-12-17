@@ -573,7 +573,18 @@ void ScrollView::setScrollPosition(const ScrollPosition& scrollPosition, const S
         return;
     }
 
-    auto newScrollPosition = (!delegatesScrollingToNativeView() && options.clamping == ScrollClamping::Clamped) ? adjustScrollPositionWithinRange(scrollPosition) : scrollPosition;
+    // When scrolling is delegated to a native view (iOS), user scrolls may legitimately go out of range (rubber-banding),
+    // but programmatic scrolls must still be clamped, otherwise they leave a persistent out-of-range scroll position (rdar://187094105).
+    auto shouldClamp = [&] {
+        if (options.clamping != ScrollClamping::Clamped)
+            return false;
+
+        if (!delegatesScrollingToNativeView())
+            return true;
+
+        return options.type == ScrollType::Programmatic;
+    };
+    auto newScrollPosition = shouldClamp() ? adjustScrollPositionWithinRange(scrollPosition) : scrollPosition;
     bool scrollPositionChanged = newScrollPosition != this->scrollPosition();
 
     if (currentScrollType() == ScrollType::User && !scrollPositionChanged) {
