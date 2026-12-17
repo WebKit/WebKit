@@ -227,7 +227,7 @@ public:
     void removeChild(RenderLayer&);
 
     void insertOnlyThisLayer();
-    void removeOnlyThisLayer();
+    [[nodiscard]] bool removeOnlyThisLayer();
 
     bool isNormalFlowOnly() const { return m_isNormalFlowOnly; }
 

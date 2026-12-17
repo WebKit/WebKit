@@ -1044,7 +1044,7 @@ CollapsedBorderValue RenderTableCell::computeCollapsedAfterBorder(IncludeBorderC
     // For a cell spanning multiple rows, the after border should match with the border
     // of the last row in the span, not the first row.
     size_t lastRowIndex = rowIndex() + rowSpan() - 1;
-    if (CheckedPtr lastRowInSpan = section()->rowRendererAt(lastRowIndex)) {
+    if (CheckedPtr lastRowInSpan = protect(section())->rowRendererAt(lastRowIndex)) {
         result = chooseBorder(result, CollapsedBorderValue(lastRowInSpan->style().borderAfter(tableWritingMode()), includeColor ? resolvedBorderColor(protect(lastRowInSpan->style()), afterColorProperty) : Color(), BorderPrecedence::Row, lastRowInSpan->style().usedZoomForLength(), deviceScaleFactor));
         if (!result.exists())
             return result;

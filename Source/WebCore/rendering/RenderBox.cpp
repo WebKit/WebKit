@@ -436,7 +436,7 @@ bool RenderBox::computeHasNonVisibleOverflow(const RenderBox& box, const Style::
     CheckedRef documentElementRenderer = *documentElement->renderer();
     auto overflowPropagatesToViewport = is<HTMLHtmlElement>(documentElement)
         && box.document().body() == box.element()
-        && Style::Adjuster::bodyOverflowPropagatesToViewport(documentElementRenderer->style(), styleToUse);
+        && Style::Adjuster::bodyOverflowPropagatesToViewport(protect(documentElementRenderer->style()), styleToUse);
     return !overflowPropagatesToViewport;
 }
 
@@ -562,10 +562,12 @@ void RenderBox::absoluteQuads(Vector<FloatQuad>& quads, bool* wasFixed) const
     RenderBoxModelObject::absoluteQuads(quads, wasFixed);
 }
 
-RenderHTMLCanvas* RenderBox::drawableCanvas() const
+CheckedPtr<RenderHTMLCanvas> RenderBox::drawableCanvas() const
 {
-    auto* canvasRenderer = ancestorsOfType<RenderHTMLCanvas>(*this).first();
-    return canvasRenderer && canvasRenderer->hasDrawableContent() ? const_cast<RenderHTMLCanvas*>(canvasRenderer) : nullptr;
+    CheckedPtr canvasRenderer = RenderTraversal::findAncestorOfType<RenderHTMLCanvas>(*this);
+    if (!canvasRenderer || !canvasRenderer->hasDrawableContent())
+        return nullptr;
+    return canvasRenderer;
 }
 
 void RenderBox::applyTransform(TransformationMatrix& t, const Style::ComputedStyle& style, const FloatRect& boundingBox, OptionSet<Style::TransformResolverOption> options) const
@@ -616,7 +618,8 @@ void RenderBox::constrainLogicalMinMaxSizesByAspectRatio(LayoutUnit& computedMin
 
 LayoutUnit RenderBox::constrainLogicalWidthByMinMax(LayoutUnit logicalWidth, LayoutUnit availableWidth, const RenderBoxModelObject& containingBlock, AllowIntrinsic allowIntrinsic) const
 {
-    auto& styleToUse = style();
+    // style() returns a member of this renderer, so it lives as long as the renderer.
+    SUPPRESS_UNCHECKED_LOCAL auto& styleToUse = style();
     auto computedMaxWidth = LayoutUnit::max();
     if (!styleToUse.logicalMaxWidth().isNone() && (allowIntrinsic == AllowIntrinsic::Yes || !styleToUse.logicalMaxWidth().isIntrinsic()))
         computedMaxWidth = computeLogicalWidthUsing(styleToUse.logicalMaxWidth(), availableWidth, containingBlock);
@@ -661,7 +664,8 @@ LayoutUnit RenderBox::constrainLogicalWidthByMinMax(LayoutUnit logicalWidth, Lay
 
 LayoutUnit RenderBox::constrainLogicalHeightByMinMax(LayoutUnit logicalHeight, std::optional<LayoutUnit> intrinsicContentHeight, IsComputingIntrinsicSize isComputingIntrinsicSize) const
 {
-    auto& styleToUse = style();
+    // style() returns a member of this renderer, so it lives as long as the renderer.
+    SUPPRESS_UNCHECKED_LOCAL auto& styleToUse = style();
     std::optional<LayoutUnit> computedLogicalMaxHeight;
     if (!styleToUse.logicalMaxHeight().isNone()) {
         // Per CSS Sizing 3 section 5.1 rule (a), the entire value of a max-size
@@ -728,7 +732,8 @@ LayoutUnit RenderBox::constrainContentBoxLogicalHeightByMinMax(LayoutUnit logica
 {
     // If the min/max height and logical height are both percentages we take advantage of already knowing the current resolved percentage height
     // to avoid recursing up through our containing blocks again to determine it.
-    auto& styleToUse = style();
+    // style() returns a member of this renderer, so it lives as long as the renderer.
+    SUPPRESS_UNCHECKED_LOCAL auto& styleToUse = style();
 
     auto percentageLogicalHeight = styleToUse.logicalHeight().tryPercentage();
 
@@ -2658,7 +2663,8 @@ bool RenderBox::sizesLogicalWidthToFitContent() const
 
     // This code may look a bit strange.  Basically width:intrinsic should clamp the size when testing both
     // min-width and width.  max-width is only clamped if it is also intrinsic.
-    auto& style = this->style();
+    // style() returns a member of this renderer, so it lives as long as the renderer.
+    SUPPRESS_UNCHECKED_LOCAL auto& style = this->style();
     auto& logicalWidth = style.logicalWidth();
     if (logicalWidth.isIntrinsicKeyword())
         return true;
@@ -2728,7 +2734,8 @@ bool RenderBox::sizesLogicalWidthToFitContent() const
     // https://drafts.csswg.org/css-align-3/#justify-block
     auto isBlockLevelInFlowBox = !isInline() && !isFloatingOrOutOfFlowPositioned() && !isAnonymous();
     if (CheckedPtr blockContainer = dynamicDowncast<RenderBlockFlow>(containingBlock()); blockContainer && isBlockLevelInFlowBox) {
-        if (!style.justifySelf().resolve(&blockContainer->style()).isNormalStretchOrLegacy())
+        // style() returns a member of blockContainer, which is protected above.
+        SUPPRESS_UNCHECKED_ARG if (!style.justifySelf().resolve(&blockContainer->style()).isNormalStretchOrLegacy())
             return true;
     }
 
@@ -2737,7 +2744,8 @@ bool RenderBox::sizesLogicalWidthToFitContent() const
 
 void RenderBox::computeInlineDirectionMargins(const RenderBoxModelObject& containingBlock, LayoutUnit containerWidth, std::optional<LayoutUnit> availableSpaceAdjustedWithFloats, LayoutUnit childWidth, LayoutUnit& marginStart, LayoutUnit& marginEnd) const
 {
-    auto& containingBlockStyle = containingBlock.style();
+    // style() returns a member of containingBlock, a parameter that outlives this function.
+    SUPPRESS_UNCHECKED_LOCAL auto& containingBlockStyle = containingBlock.style();
     auto marginStartLength = style().marginStart(containingBlockStyle.writingMode());
     auto marginEndLength = style().marginEnd(containingBlockStyle.writingMode());
 
@@ -4301,7 +4309,8 @@ bool RenderBox::shrinkToAvoidFloats() const
 
 bool RenderBox::avoidsFloats() const
 {
-    return avoidsFloats(*this, style());
+    // style() returns a member of this renderer, so it lives as long as the renderer.
+    SUPPRESS_UNCHECKED_ARG return avoidsFloats(*this, style());
 }
 
 bool RenderBox::avoidsFloats(const RenderBox& box, const Style::ComputedStyle& style)
@@ -4958,7 +4967,7 @@ static inline bool shouldComputeLogicalWidthFromAspectRatioAndInsets(const Rende
     return style->logicalHeight().isAuto();
 }
 
-static RenderBoxModelObject* containingBlockForStretchResolution(const RenderBox& box)
+static CheckedPtr<RenderBoxModelObject> containingBlockForStretchResolution(const RenderBox& box)
 {
     auto isIgnoredAsContainingBlock = [](auto& candidate) {
         // Flow threads (multicol/paged) are invisible to the DOM; their children should
@@ -4984,7 +4993,7 @@ static RenderBoxModelObject* containingBlockForStretchResolution(const RenderBox
     // Walks past anonymous boxes that the CSS 2 Section 9.2.1.1 rule says to ignore
     // when resolving values that would refer to them, returning the first ancestor
     // that is a legitimate containing block for value resolution.
-    RenderBoxModelObject* ancestor = box.containingBlock();
+    CheckedPtr<RenderBoxModelObject> ancestor = box.containingBlock();
     while (ancestor && isIgnoredAsContainingBlock(*ancestor))
         ancestor = ancestor->containingBlock();
     return ancestor;

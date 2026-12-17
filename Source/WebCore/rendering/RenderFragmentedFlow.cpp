@@ -255,7 +255,7 @@ private:
     SingleThreadWeakPtr<RenderFragmentContainer> m_result;
 };
 
-RenderFragmentContainer* RenderFragmentedFlow::fragmentAtBlockOffset(const RenderBox* clampBox, LayoutUnit offset, bool extendLastFragment) const
+CheckedPtr<RenderFragmentContainer> RenderFragmentedFlow::fragmentAtBlockOffset(const RenderBox* clampBox, LayoutUnit offset, bool extendLastFragment) const
 {
     ASSERT(!m_fragmentsInvalidated);
 
@@ -531,7 +531,8 @@ bool RenderFragmentedFlow::computedFragmentRangeForBox(const RenderBox& box, Ren
         // If a box doesn't have a cached fragment range it usually means the box belongs to a line so startFragment should be equal with endFragment.
         // FIXME: Find the cases when this startFragment should not be equal with endFragment and make sure these boxes have cached fragment ranges.
         if (containingBlock && hasCachedFragmentRangeForBox(*containingBlock)) {
-            startFragment = endFragment = fragmentAtBlockOffset(containingBlock, containingBlock->offsetFromLogicalTopOfFirstPage(), true);
+            CheckedPtr fragment = fragmentAtBlockOffset(containingBlock, containingBlock->offsetFromLogicalTopOfFirstPage(), true);
+            startFragment = endFragment = fragment;
             return true;
         }
     }

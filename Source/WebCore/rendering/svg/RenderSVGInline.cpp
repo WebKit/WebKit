@@ -136,7 +136,7 @@ void RenderSVGInline::mapLocalToContainer(const RenderLayerModelObject* ancestor
     SVGRenderSupport::mapLocalToContainer(*this, ancestorContainer, transformState, wasFixed);
 }
 
-const RenderElement* RenderSVGInline::pushMappingToContainer(const RenderLayerModelObject* ancestorToStopAt, RenderGeometryMap& geometryMap) const
+CheckedPtr<const RenderElement> RenderSVGInline::pushMappingToContainer(const RenderLayerModelObject* ancestorToStopAt, RenderGeometryMap& geometryMap) const
 {
     if (pageSettings().layerBasedSVGEngineEnabled)
         return RenderBoxModelObject::pushMappingToContainer(ancestorToStopAt, geometryMap);

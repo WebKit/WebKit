@@ -2,11 +2,6 @@ rendering/RenderBlock.cpp
 rendering/RenderBlockFlow.cpp
 rendering/RenderBox.cpp
 rendering/RenderBoxModelObject.cpp
-rendering/RenderElement.cpp
-rendering/RenderElementStyleInlines.h
 rendering/RenderIterator.h
 rendering/RenderLayer.cpp
-rendering/RenderMultiColumnFlow.cpp
 rendering/RenderObject.cpp
-rendering/RenderText.h
-rendering/RenderView.cpp

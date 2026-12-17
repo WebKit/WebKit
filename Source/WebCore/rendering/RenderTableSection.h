@@ -99,7 +99,7 @@ public:
     using Row = Vector<CellStruct>;
     struct RowStruct {
         Row row;
-        RenderTableRow* rowRenderer { nullptr };
+        SingleThreadWeakPtr<RenderTableRow> rowRenderer;
         LayoutUnit baseline;
         Style::PreferredSize logicalHeight { CSS::Keyword::Auto { } };
     };
@@ -278,12 +278,6 @@ inline RenderTableCell* RenderTableSection::primaryCellAt(unsigned row, unsigned
 inline const RenderTableCell* RenderTableSection::primaryCellAt(unsigned row, unsigned col) const
 {
     return cellAt(row, col).primaryCell();
-}
-
-inline RenderTableRow* RenderTableSection::rowRendererAt(unsigned row) const
-{
-    ASSERT(!m_needsCellRecalc);
-    return m_grid[row].rowRenderer;
 }
 
 inline unsigned RenderTableSection::numRows() const

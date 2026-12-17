@@ -129,7 +129,7 @@ public:
     UniqueRef<Style::ComputedStyle> setStyle(UniqueRef<Style::ComputedStyle>&&, Style::DifferenceResult minimalStyleDifference = Style::DifferenceResult::Equal);
 
     // Resolves and caches the style for a lazily-resolved pseudo-element.
-    const Style::ComputedStyle* lazyPseudoElementStyle(const Style::PseudoElementIdentifier&, const Style::ComputedStyle* parentStyle = nullptr) const LIFETIME_BOUND;
+    CheckedPtr<const Style::ComputedStyle> lazyPseudoElementStyle(const Style::PseudoElementIdentifier&, const Style::ComputedStyle* parentStyle = nullptr) const;
     std::unique_ptr<Style::ComputedStyle> resolvePseudoElementStyle(const Style::PseudoElementRequest&, const Style::ComputedStyle* parentStyle = nullptr, const Style::ComputedStyle* ownStyle = nullptr) const;
 
     // This is null for anonymous renderers.
@@ -165,16 +165,16 @@ public:
 
     bool hasEligibleContainmentForSizeQuery() const;
 
-    const Style::ComputedStyle* selectionPseudoStyle() const LIFETIME_BOUND;
+    CheckedPtr<const Style::ComputedStyle> selectionPseudoStyle() const;
 
     // Obtains the selection colors that should be used when painting a selection.
     Color selectionBackgroundColor() const;
     Color selectionForegroundColor() const;
     Color selectionEmphasisMarkColor() const;
 
-    const Style::ComputedStyle* spellingErrorPseudoStyle() const LIFETIME_BOUND;
-    const Style::ComputedStyle* grammarErrorPseudoStyle() const LIFETIME_BOUND;
-    const Style::ComputedStyle* targetTextPseudoStyle() const LIFETIME_BOUND;
+    CheckedPtr<const Style::ComputedStyle> spellingErrorPseudoStyle() const;
+    CheckedPtr<const Style::ComputedStyle> grammarErrorPseudoStyle() const;
+    CheckedPtr<const Style::ComputedStyle> targetTextPseudoStyle() const;
 
     virtual bool isChildAllowed(const RenderObject&, const Style::ComputedStyle&) const { return true; }
     void didAttachChild(RenderObject& child, RenderObject* beforeChild);
@@ -384,10 +384,10 @@ public:
     inline bool isBlockLevelBox() const;
     inline bool isBlockContainer() const;
 
-    RenderBoxModelObject* offsetParent() const;
+    CheckedPtr<RenderBoxModelObject> offsetParent() const;
     // Pushes state onto RenderGeometryMap about how to map coordinates from this renderer to its container, or ancestorToStopAt (whichever is encountered first).
     // Returns the renderer which was mapped to (container or ancestorToStopAt).
-    virtual const RenderElement* pushMappingToContainer(const RenderLayerModelObject* ancestorToStopAt, RenderGeometryMap&) const;
+    virtual CheckedPtr<const RenderElement> pushMappingToContainer(const RenderLayerModelObject* ancestorToStopAt, RenderGeometryMap&) const;
 
     inline bool isFixedPositioned() const;
     inline bool isAbsolutelyPositioned() const;
@@ -497,7 +497,7 @@ private:
     
     void clearReferencedSVGResources();
 
-    const Style::ComputedStyle* textSegmentPseudoStyle(PseudoElementType) const LIFETIME_BOUND;
+    CheckedPtr<const Style::ComputedStyle> textSegmentPseudoStyle(PseudoElementType) const;
 
     template<typename> Color selectionColor() const;
 

@@ -164,7 +164,7 @@ void RenderSVGBlock::mapLocalToContainer(const RenderLayerModelObject* ancestorC
     SVGRenderSupport::mapLocalToContainer(*this, ancestorContainer, transformState, wasFixed);
 }
 
-const RenderElement* RenderSVGBlock::pushMappingToContainer(const RenderLayerModelObject* ancestorToStopAt, RenderGeometryMap& geometryMap) const
+CheckedPtr<const RenderElement> RenderSVGBlock::pushMappingToContainer(const RenderLayerModelObject* ancestorToStopAt, RenderGeometryMap& geometryMap) const
 {
     if (pageSettings().layerBasedSVGEngineEnabled)
         return RenderBlock::pushMappingToContainer(ancestorToStopAt, geometryMap);

@@ -273,7 +273,7 @@ NODELETE static inline bool isOutOfFlowPositionedWithImplicitHeight(const Render
     return child.isOutOfFlowPositioned() && child.style().insetsConstrainLogicalHeight();
 }
     
-RenderBlock* RenderBoxModelObject::containingBlockForAutoHeightDetectionGeneric(const auto& logicalHeight) const
+CheckedPtr<RenderBlock> RenderBoxModelObject::containingBlockForAutoHeightDetectionGeneric(const auto& logicalHeight) const
 {
     // For percentage heights: The percentage is calculated with respect to the
     // height of the generated box's containing block. If the height of the
@@ -285,7 +285,7 @@ RenderBlock* RenderBoxModelObject::containingBlockForAutoHeightDetectionGeneric(
 
     // Anonymous block boxes are ignored when resolving percentage values that
     // would refer to it: the closest non-anonymous ancestor box is used instead.
-    auto* ancestor = containingBlock();
+    CheckedPtr ancestor = containingBlock();
     while (ancestor && ancestor->shouldSkipForPercentageResolution())
         ancestor = ancestor->containingBlock();
     if (!ancestor) {
@@ -311,17 +311,17 @@ RenderBlock* RenderBoxModelObject::containingBlockForAutoHeightDetectionGeneric(
     return ancestor;
 }
 
-RenderBlock* RenderBoxModelObject::containingBlockForAutoHeightDetection(const Style::PreferredSize& logicalHeight) const
+CheckedPtr<RenderBlock> RenderBoxModelObject::containingBlockForAutoHeightDetection(const Style::PreferredSize& logicalHeight) const
 {
     return containingBlockForAutoHeightDetectionGeneric(logicalHeight);
 }
 
-RenderBlock* RenderBoxModelObject::containingBlockForAutoHeightDetection(const Style::MinimumSize& logicalHeight) const
+CheckedPtr<RenderBlock> RenderBoxModelObject::containingBlockForAutoHeightDetection(const Style::MinimumSize& logicalHeight) const
 {
     return containingBlockForAutoHeightDetectionGeneric(logicalHeight);
 }
 
-RenderBlock* RenderBoxModelObject::containingBlockForAutoHeightDetection(const Style::MaximumSize& logicalHeight) const
+CheckedPtr<RenderBlock> RenderBoxModelObject::containingBlockForAutoHeightDetection(const Style::MaximumSize& logicalHeight) const
 {
     return containingBlockForAutoHeightDetectionGeneric(logicalHeight);
 }
@@ -1141,17 +1141,19 @@ void RenderBoxModelObject::removeOutOfFlowBoxesIfNeededOnStyleChange(const Style
     }
 }
 
-const RenderElement* RenderBoxModelObject::pushMappingToContainer(const RenderLayerModelObject* ancestorToStopAt, RenderGeometryMap& geometryMap) const
+CheckedPtr<const RenderElement> RenderBoxModelObject::pushMappingToContainer(const RenderLayerModelObject* ancestorToStopAt, RenderGeometryMap& geometryMap) const
 {
     ASSERT(ancestorToStopAt != this);
 
     bool ancestorSkipped;
-    RenderElement* container = this->container(ancestorToStopAt, ancestorSkipped);
+    CheckedPtr container = this->container(ancestorToStopAt, ancestorSkipped);
     if (!container)
         return nullptr;
 
     pushOntoGeometryMap(geometryMap, ancestorToStopAt, container, ancestorSkipped);
-    return ancestorSkipped ? ancestorToStopAt : container;
+    if (ancestorSkipped)
+        return ancestorToStopAt;
+    return container;
 }
 
 auto RenderBoxModelObject::computeVisibleRectsUsingPaintOffset(const RepaintRects& rects) const -> RepaintRects

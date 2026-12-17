@@ -584,10 +584,10 @@ void RenderLayer::insertOnlyThisLayer()
     clearClipRectsIncludingDescendants();
 }
 
-void RenderLayer::removeOnlyThisLayer()
+bool RenderLayer::removeOnlyThisLayer()
 {
     if (!m_parent)
-        return;
+        return false;
 
     CheckedPtr parentLayer = parent();
     protect(compositor())->layerWillBeRemoved(*parentLayer, *this);
@@ -616,7 +616,7 @@ void RenderLayer::removeOnlyThisLayer()
 
     // Remove us from the parent.
     parentLayer->removeChild(*this);
-    renderer().destroyLayer();
+    return true;
 }
 
 static bool hasTransformRelatedPropertyForStackingContext(const RenderLayerModelObject& renderer)

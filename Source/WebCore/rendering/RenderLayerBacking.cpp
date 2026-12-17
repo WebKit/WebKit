@@ -3333,7 +3333,7 @@ void RenderLayerBacking::setBackgroundLayerPaintsFixedRootBackground(bool backgr
     if (m_backgroundLayerPaintsFixedRootBackground) {
         ASSERT(m_isFrameLayerWithTiledBacking);
         CheckedRef view = renderer().view();
-        protect(view->frameView())->removeSlowRepaintObject(*protect(view->rendererForRootBackground()));
+        protect(view->frameView())->removeSlowRepaintObject(*view->rendererForRootBackground());
     }
 }
 

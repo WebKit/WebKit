@@ -265,7 +265,7 @@ void RenderMultiColumnFlow::setPageBreak(const RenderBlock* block, LayoutUnit of
     if (spaceShortage <= 0)
         return;
 
-    if (auto* multicolSet = downcast<RenderMultiColumnSet>(fragmentAtBlockOffset(block, offset)))
+    if (CheckedPtr multicolSet = downcast<RenderMultiColumnSet>(fragmentAtBlockOffset(block, offset)))
         multicolSet->recordSpaceShortage(spaceShortage);
 }
 
@@ -274,17 +274,17 @@ void RenderMultiColumnFlow::updateMinimumPageHeight(const RenderBlock* block, La
     if (!hasValidFragmentInfo())
         return;
 
-    if (auto* multicolSet = downcast<RenderMultiColumnSet>(fragmentAtBlockOffset(block, offset)))
+    if (CheckedPtr multicolSet = downcast<RenderMultiColumnSet>(fragmentAtBlockOffset(block, offset)))
         multicolSet->updateMinimumColumnHeight(minHeight);
 }
 
 void RenderMultiColumnFlow::updateSpaceShortageForSizeContainment(const RenderBlock* block, LayoutUnit offset, LayoutUnit shortage)
 {
-    if (auto* multicolSet = downcast<RenderMultiColumnSet>(fragmentAtBlockOffset(block, offset)))
+    if (CheckedPtr multicolSet = downcast<RenderMultiColumnSet>(fragmentAtBlockOffset(block, offset)))
         multicolSet->updateSpaceShortageForSizeContainment(shortage);
 }
 
-RenderFragmentContainer* RenderMultiColumnFlow::fragmentAtBlockOffset(const RenderBox* box, LayoutUnit offset, bool extendLastFragment) const
+CheckedPtr<RenderFragmentContainer> RenderMultiColumnFlow::fragmentAtBlockOffset(const RenderBox* box, LayoutUnit offset, bool extendLastFragment) const
 {
     if (!m_inLayout)
         return RenderFragmentedFlow::fragmentAtBlockOffset(box, offset, extendLastFragment);
@@ -295,7 +295,7 @@ RenderFragmentContainer* RenderMultiColumnFlow::fragmentAtBlockOffset(const Rend
     if (m_lastSetWorkedOn && m_lastSetWorkedOn->fragmentedFlow() != this)
         m_lastSetWorkedOn = nullptr;
 
-    RenderMultiColumnSet* columnSet = m_lastSetWorkedOn ? m_lastSetWorkedOn.get() : firstMultiColumnSet();
+    CheckedPtr<RenderMultiColumnSet> columnSet = m_lastSetWorkedOn ? m_lastSetWorkedOn.get() : firstMultiColumnSet();
     if (!columnSet) {
         // If there's no set, bail. This multicol is empty or only consists of spanners. There
         // are no fragments.
@@ -408,7 +408,7 @@ LayoutSize RenderMultiColumnFlow::physicalTranslationFromFragmentToFlow(const Re
     return physicalPoint - physicalTranslatedPoint;
 }
 
-RenderFragmentContainer* RenderMultiColumnFlow::mapFromFlowToFragment(TransformState& transformState) const
+CheckedPtr<RenderFragmentContainer> RenderMultiColumnFlow::mapFromFlowToFragment(TransformState& transformState) const
 {
     if (!hasValidFragmentInfo())
         return nullptr;
@@ -421,7 +421,7 @@ RenderFragmentContainer* RenderMultiColumnFlow::mapFromFlowToFragment(TransformS
     // for now we just take the center of the mapped enclosing box and map it to a column.
     LayoutPoint centerPoint = boxRect.center();
     LayoutUnit centerLogicalOffset = isHorizontalWritingMode() ? centerPoint.y() : centerPoint.x();
-    auto* fragmentContainer = fragmentAtBlockOffset(this, centerLogicalOffset, true);
+    CheckedPtr fragmentContainer = fragmentAtBlockOffset(this, centerLogicalOffset, true);
     if (!fragmentContainer)
         return nullptr;
     transformState.move(physicalTranslationOffsetFromFlowToFragment(fragmentContainer, centerLogicalOffset));
@@ -454,7 +454,7 @@ LayoutSize RenderMultiColumnFlow::physicalTranslationOffsetFromFlowToFragment(co
     return LayoutSize(translationOffset.x(), translationOffset.y());
 }
 
-RenderFragmentContainer* RenderMultiColumnFlow::physicalTranslationFromFlowToFragment(LayoutPoint& physicalPoint) const
+CheckedPtr<RenderFragmentContainer> RenderMultiColumnFlow::physicalTranslationFromFlowToFragment(LayoutPoint& physicalPoint) const
 {
     if (!hasValidFragmentInfo())
         return nullptr;
@@ -464,7 +464,7 @@ RenderFragmentContainer* RenderMultiColumnFlow::physicalTranslationFromFlowToFra
     
     // Now get the fragment that we are in.
     LayoutUnit logicalOffset = isHorizontalWritingMode() ? logicalPoint.y() : logicalPoint.x();
-    RenderFragmentContainer* fragmentContainer = fragmentAtBlockOffset(this, logicalOffset, true);
+    CheckedPtr fragmentContainer = fragmentAtBlockOffset(this, logicalOffset, true);
     if (!fragmentContainer)
         return nullptr;
     

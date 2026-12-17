@@ -726,7 +726,7 @@ void RenderElement::didAttachChild(RenderObject& child, RenderObject*)
     // To avoid the problem alltogether, detect early if we're inside a hidden SVG subtree
     // and stop creating layers at all for these cases - they're not used anyways.
     if (child.hasLayer() && !layerCreationAllowedForSubtree())
-        protect(downcast<RenderLayerModelObject>(child).layer())->removeOnlyThisLayer();
+        downcast<RenderLayerModelObject>(child).removeOnlyThisLayer();
 }
 
 RenderObject* RenderElement::attachRendererInternal(RenderPtr<RenderObject> child, RenderObject* beforeChild)
@@ -1709,7 +1709,7 @@ bool RenderElement::repaintForPausedImageAnimationsIfNeeded(const IntRect& visib
     return true;
 }
 
-const Style::ComputedStyle* RenderElement::lazyPseudoElementStyle(const Style::PseudoElementIdentifier& pseudoElementIdentifier, const Style::ComputedStyle* parentStyle) const
+CheckedPtr<const Style::ComputedStyle> RenderElement::lazyPseudoElementStyle(const Style::PseudoElementIdentifier& pseudoElementIdentifier, const Style::ComputedStyle* parentStyle) const
 {
     ASSERT(Style::isHighlightPseudoElement(pseudoElementIdentifier.type) || pseudoElementIdentifier.type == PseudoElementType::InternalWritingSuggestions);
 
@@ -1717,8 +1717,7 @@ const Style::ComputedStyle* RenderElement::lazyPseudoElementStyle(const Style::P
     if (allPublicPseudoElementTypes.contains(pseudoElementIdentifier.type) && !style().hasPseudoStyle(pseudoElementIdentifier.type))
         return nullptr;
 
-    auto* cachedStyle = style().pseudoElementStyle(pseudoElementIdentifier);
-    if (cachedStyle)
+    if (CheckedPtr cachedStyle = style().pseudoElementStyle(pseudoElementIdentifier))
         return cachedStyle;
 
     std::unique_ptr<Style::ComputedStyle> result = resolvePseudoElementStyle(pseudoElementIdentifier, parentStyle);
@@ -1770,19 +1769,19 @@ RenderElement* RenderElement::rendererForPseudoStyleAcrossShadowBoundary() const
     return nullptr;
 }
 
-const Style::ComputedStyle* RenderElement::textSegmentPseudoStyle(PseudoElementType pseudoElementType) const
+CheckedPtr<const Style::ComputedStyle> RenderElement::textSegmentPseudoStyle(PseudoElementType pseudoElementType) const
 {
     if (isAnonymous())
         return nullptr;
 
-    if (auto* pseudoStyle = lazyPseudoElementStyle({ pseudoElementType })) {
+    if (CheckedPtr pseudoStyle = lazyPseudoElementStyle({ pseudoElementType })) {
         // We intentionally return the pseudo style here if it exists before ascending to the
         // shadow host element. This allows us to apply pseudo styles in user agent shadow
         // roots, instead of always deferring to the shadow host's selection pseudo style.
         return pseudoStyle;
     }
 
-    if (auto* renderer = rendererForPseudoStyleAcrossShadowBoundary())
+    if (CheckedPtr renderer = rendererForPseudoStyleAcrossShadowBoundary())
         return renderer->lazyPseudoElementStyle({ pseudoElementType });
 
     return nullptr;
@@ -1812,7 +1811,7 @@ Color RenderElement::selectionColor() const
     return theme().inactiveSelectionForegroundColor(styleColorOptions);
 }
 
-const Style::ComputedStyle* RenderElement::selectionPseudoStyle() const
+CheckedPtr<const Style::ComputedStyle> RenderElement::selectionPseudoStyle() const
 {
     return textSegmentPseudoStyle(PseudoElementType::Selection);
 }
@@ -1852,17 +1851,17 @@ Color RenderElement::selectionBackgroundColor() const
     return theme().inactiveSelectionBackgroundColor(styleColorOptions);
 }
 
-const Style::ComputedStyle* RenderElement::spellingErrorPseudoStyle() const
+CheckedPtr<const Style::ComputedStyle> RenderElement::spellingErrorPseudoStyle() const
 {
     return textSegmentPseudoStyle(PseudoElementType::SpellingError);
 }
 
-const Style::ComputedStyle* RenderElement::grammarErrorPseudoStyle() const
+CheckedPtr<const Style::ComputedStyle> RenderElement::grammarErrorPseudoStyle() const
 {
     return textSegmentPseudoStyle(PseudoElementType::GrammarError);
 }
 
-const Style::ComputedStyle* RenderElement::targetTextPseudoStyle() const
+CheckedPtr<const Style::ComputedStyle> RenderElement::targetTextPseudoStyle() const
 {
     return textSegmentPseudoStyle(PseudoElementType::TargetText);
 }
@@ -2108,17 +2107,17 @@ void RenderElement::pushOntoGeometryMap(RenderGeometryMap& geometryMap, const Re
     }
 }
 
-const RenderElement* RenderElement::pushMappingToContainer(const RenderLayerModelObject* ancestorToStopAt, RenderGeometryMap& geometryMap) const
+CheckedPtr<const RenderElement> RenderElement::pushMappingToContainer(const RenderLayerModelObject* ancestorToStopAt, RenderGeometryMap& geometryMap) const
 {
     ASSERT_UNUSED(ancestorToStopAt, ancestorToStopAt != this);
 
-    auto* container = parent();
+    CheckedPtr container = parent();
     if (!container)
         return nullptr;
 
     // FIXME: this should call offsetFromContainer to share code, but I'm not sure it's ever called.
     LayoutSize offset;
-    if (auto* box = dynamicDowncast<RenderBox>(*container))
+    if (CheckedPtr box = dynamicDowncast<RenderBox>(*container))
         offset = -toLayoutSize(box->scrollPosition());
 
     geometryMap.push(this, offset, false);
@@ -2126,7 +2125,7 @@ const RenderElement* RenderElement::pushMappingToContainer(const RenderLayerMode
     return container;
 }
 
-RenderBoxModelObject* RenderElement::offsetParent() const
+CheckedPtr<RenderBoxModelObject> RenderElement::offsetParent() const
 {
     // If any of the following holds true return null and stop this algorithm:
     // A is the root element.
@@ -2151,7 +2150,7 @@ RenderBoxModelObject* RenderElement::offsetParent() const
 
     bool skipTables = isPositioned();
     float currZoom = style().usedZoom();
-    auto* current = parent();
+    CheckedPtr current = parent();
     while (current && (!current->element() || (!current->isBody() && !(isFixedPositioned() ? current->canContainFixedPositionObjects() : current->canContainAbsolutelyPositionedObjects())))) {
         auto* element = current->element();
         if (!skipTables && isAnyOf<HTMLTableElement, HTMLTableCellElement>(element))
@@ -2164,7 +2163,7 @@ RenderBoxModelObject* RenderElement::offsetParent() const
         current = current->parent();
     }
 
-    return dynamicDowncast<RenderBoxModelObject>(current);
+    return dynamicDowncast<RenderBoxModelObject>(WTF::move(current));
 }
 
 bool RenderElement::hasViewTransitionName() const

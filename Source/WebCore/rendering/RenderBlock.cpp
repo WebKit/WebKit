@@ -1008,7 +1008,8 @@ bool RenderBlock::establishesIndependentFormattingContextIgnoringDisplayType(con
 
 bool RenderBlock::establishesIndependentFormattingContext() const
 {
-    return establishesIndependentFormattingContext(*this, style());
+    // style() returns a member of this renderer, so it lives as long as the renderer.
+    SUPPRESS_UNCHECKED_ARG return establishesIndependentFormattingContext(*this, style());
 }
 
 bool RenderBlock::establishesIndependentFormattingContext(const RenderBlock& block, const Style::ComputedStyle& style)
@@ -1042,7 +1043,8 @@ bool RenderBlock::establishesIndependentFormattingContext(const RenderBlock& blo
 
 bool RenderBlock::createsNewFormattingContext() const
 {
-    return createsNewFormattingContext(*this, style());
+    // style() returns a member of this renderer, so it lives as long as the renderer.
+    SUPPRESS_UNCHECKED_ARG return createsNewFormattingContext(*this, style());
 }
 
 bool RenderBlock::createsNewFormattingContext(const RenderBlock& block, const Style::ComputedStyle& style)
@@ -2250,7 +2252,7 @@ LayoutUnit RenderBlock::offsetFromLogicalTopOfFirstPage() const
     return 0;
 }
 
-RenderFragmentContainer* RenderBlock::fragmentAtBlockOffset(LayoutUnit blockOffset) const
+CheckedPtr<RenderFragmentContainer> RenderBlock::fragmentAtBlockOffset(LayoutUnit blockOffset) const
 {
     if (CheckedPtr fragmentedFlow = enclosingFragmentedFlow(); fragmentedFlow && fragmentedFlow->hasValidFragmentInfo())
         return fragmentedFlow->fragmentAtBlockOffset(this, offsetFromLogicalTopOfFirstPage() + blockOffset, true);

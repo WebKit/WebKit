@@ -2,6 +2,4 @@ StyleChangedAnimatablePropertiesGenerated.cpp
 rendering/RenderLayer.cpp
 rendering/RenderLayerBacking.cpp
 rendering/RenderLayerBacking.h
-rendering/RenderLayerModelObject.cpp
 rendering/RenderObject.cpp
-rendering/paint/BackgroundPainter.cpp

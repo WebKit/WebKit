@@ -99,16 +99,16 @@ public:
     bool inheritsStyleFromDisplayContentsParent() const { return Layout::InlineTextBox::inheritsStyleFromDisplayContentsParent(); }
     void setStyleInheritedFromDisplayContentsParent(UniqueRef<Style::ComputedStyle>&&);
     void clearStyleInheritedFromDisplayContentsParent();
-    const Style::ComputedStyle* lazyPseudoElementStyle(const Style::PseudoElementIdentifier&, const Style::ComputedStyle* parentStyle = nullptr) const LIFETIME_BOUND;
+    CheckedPtr<const Style::ComputedStyle> lazyPseudoElementStyle(const Style::PseudoElementIdentifier&, const Style::ComputedStyle* parentStyle = nullptr) const;
 
     Color selectionBackgroundColor() const;
     Color selectionForegroundColor() const;
     Color selectionEmphasisMarkColor() const;
-    const Style::ComputedStyle* selectionPseudoStyle() const LIFETIME_BOUND;
+    CheckedPtr<const Style::ComputedStyle> selectionPseudoStyle() const;
 
-    const Style::ComputedStyle* spellingErrorPseudoStyle() const LIFETIME_BOUND;
-    const Style::ComputedStyle* grammarErrorPseudoStyle() const LIFETIME_BOUND;
-    const Style::ComputedStyle* targetTextPseudoStyle() const LIFETIME_BOUND;
+    CheckedPtr<const Style::ComputedStyle> spellingErrorPseudoStyle() const;
+    CheckedPtr<const Style::ComputedStyle> grammarErrorPseudoStyle() const;
+    CheckedPtr<const Style::ComputedStyle> targetTextPseudoStyle() const;
 
     virtual String originalText() const;
 
@@ -251,10 +251,10 @@ inline char16_t RenderText::characterAt(unsigned i) const
     return i >= length() ? 0 : text()[i];
 }
 
-inline const Style::ComputedStyle* RenderText::lazyPseudoElementStyle(const Style::PseudoElementIdentifier& pseudoElementIdentifier, const Style::ComputedStyle* parentStyle) const
+inline CheckedPtr<const Style::ComputedStyle> RenderText::lazyPseudoElementStyle(const Style::PseudoElementIdentifier& pseudoElementIdentifier, const Style::ComputedStyle* parentStyle) const
 {
     // Pseudostyle is associated with an element, so ascend the tree until we find a non-anonymous ancestor.
-    if (auto* ancestor = firstNonAnonymousAncestor())
+    if (CheckedPtr ancestor = firstNonAnonymousAncestor())
         return ancestor->lazyPseudoElementStyle(pseudoElementIdentifier, parentStyle);
     return nullptr;
 }
@@ -280,30 +280,30 @@ inline Color RenderText::selectionEmphasisMarkColor() const
     return Color();
 }
 
-inline const Style::ComputedStyle* RenderText::selectionPseudoStyle() const
+inline CheckedPtr<const Style::ComputedStyle> RenderText::selectionPseudoStyle() const
 {
-    if (auto* ancestor = firstNonAnonymousAncestor())
+    if (CheckedPtr ancestor = firstNonAnonymousAncestor())
         return ancestor->selectionPseudoStyle();
     return nullptr;
 }
 
-inline const Style::ComputedStyle* RenderText::spellingErrorPseudoStyle() const
+inline CheckedPtr<const Style::ComputedStyle> RenderText::spellingErrorPseudoStyle() const
 {
-    if (auto* ancestor = firstNonAnonymousAncestor())
+    if (CheckedPtr ancestor = firstNonAnonymousAncestor())
         return ancestor->spellingErrorPseudoStyle();
     return nullptr;
 }
 
-inline const Style::ComputedStyle* RenderText::grammarErrorPseudoStyle() const
+inline CheckedPtr<const Style::ComputedStyle> RenderText::grammarErrorPseudoStyle() const
 {
-    if (auto* ancestor = firstNonAnonymousAncestor())
+    if (CheckedPtr ancestor = firstNonAnonymousAncestor())
         return ancestor->grammarErrorPseudoStyle();
     return nullptr;
 }
 
-inline const Style::ComputedStyle* RenderText::targetTextPseudoStyle() const
+inline CheckedPtr<const Style::ComputedStyle> RenderText::targetTextPseudoStyle() const
 {
-    if (auto* ancestor = firstNonAnonymousAncestor())
+    if (CheckedPtr ancestor = firstNonAnonymousAncestor())
         return ancestor->targetTextPseudoStyle();
     return nullptr;
 }

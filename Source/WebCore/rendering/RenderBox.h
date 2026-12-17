@@ -605,7 +605,7 @@ public:
     inline bool isCanvasDrawable() const; // Defined in RenderBoxInlines.h.
     inline bool isInsideDrawableCanvas() const; // Defined in RenderBoxInlines.h.
     inline bool isCanvasDrawableIntoCanvas(const RenderHTMLCanvas&) const; // Defined in RenderBoxInlines.h.
-    RenderHTMLCanvas* drawableCanvas() const;
+    CheckedPtr<RenderHTMLCanvas> drawableCanvas() const;
 
     void applyTransform(TransformationMatrix&, const Style::ComputedStyle&, const FloatRect& boundingBox, OptionSet<Style::TransformResolverOption>) const override;
     NODELETE static bool computeHasTransformRelatedProperty(const RenderBox&, const Style::ComputedStyle&);

@@ -287,7 +287,7 @@ template<typename Layer> void BackgroundPainter::paintFillLayerImpl(const Color&
             return false;
         if (!m_paintInfo.paintBehavior.contains(PaintBehavior::RecordCanvasDrawable))
             return true;
-        return bgImage->isOriginClean(protect(m_renderer->document())->securityOrigin());
+        return bgImage->isOriginClean(protect(protect(m_renderer->document())->securityOrigin()));
     }();
 
     if (context.detectingContentfulPaint()) {

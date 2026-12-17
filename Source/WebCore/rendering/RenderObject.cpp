@@ -401,13 +401,17 @@ RenderObject* RenderObject::nextInPreOrderAfterChildren(const RenderObject* stay
 
 RenderObject* RenderObject::previousInPreOrder() const
 {
-    if (RenderObject* o = previousSibling()) {
-        while (CheckedPtr last = o->lastChildSlow())
-            o = last;
-        return o;
-    }
+    auto* previous = previousSibling();
+    if (!previous)
+        return parent();
 
-    return parent();
+    while (auto* element = dynamicDowncast<RenderElement>(*previous)) {
+        auto* lastChild = element->lastChild();
+        if (!lastChild)
+            break;
+        previous = lastChild;
+    }
+    return previous;
 }
 
 RenderObject* RenderObject::previousInPreOrder(const RenderObject* stayWithin) const
@@ -420,7 +424,10 @@ RenderObject* RenderObject::previousInPreOrder(const RenderObject* stayWithin) c
 
 RenderObject* RenderObject::childAt(unsigned index) const
 {
-    RenderObject* child = firstChildSlow();
+    auto* element = dynamicDowncast<RenderElement>(*this);
+    if (!element)
+        return nullptr;
+    auto* child = element->firstChild();
     for (unsigned i = 0; child && i < index; i++)
         child = child->nextSibling();
     return child;
@@ -428,28 +435,32 @@ RenderObject* RenderObject::childAt(unsigned index) const
 
 RenderObject* RenderObject::firstLeafChild() const
 {
-    RenderObject* r = firstChildSlow();
-    while (r) {
-        CheckedPtr<RenderObject> n;
-        n = r->firstChildSlow();
-        if (!n)
+    auto* element = dynamicDowncast<RenderElement>(*this);
+    if (!element)
+        return nullptr;
+    auto* leaf = element->firstChild();
+    while (auto* leafElement = dynamicDowncast<RenderElement>(leaf)) {
+        auto* firstChild = leafElement->firstChild();
+        if (!firstChild)
             break;
-        r = n;
+        leaf = firstChild;
     }
-    return r;
+    return leaf;
 }
 
 RenderObject* RenderObject::lastLeafChild() const
 {
-    RenderObject* r = lastChildSlow();
-    while (r) {
-        CheckedPtr<RenderObject> n;
-        n = r->lastChildSlow();
-        if (!n)
+    auto* element = dynamicDowncast<RenderElement>(*this);
+    if (!element)
+        return nullptr;
+    auto* leaf = element->lastChild();
+    while (auto* leafElement = dynamicDowncast<RenderElement>(leaf)) {
+        auto* lastChild = leafElement->lastChild();
+        if (!lastChild)
             break;
-        r = n;
+        leaf = lastChild;
     }
-    return r;
+    return leaf;
 }
 
 RenderLayer* RenderObject::enclosingLayer() const
@@ -471,13 +482,13 @@ RenderBoxModelObject& RenderObject::enclosingBoxModelObject() const
     return *lineageOfType<RenderBoxModelObject>(const_cast<RenderObject&>(*this)).first();
 }
 
-static RenderBox* enclosingScrollableContainer(const RenderObject& renderer, std::optional<BoxAxis> axis)
+static CheckedPtr<RenderBox> enclosingScrollableContainer(const RenderObject& renderer, std::optional<BoxAxis> axis)
 {
     // Walk up the container chain to find the scrollable container that contains
     // this RenderObject. The important thing here is that `container()` respects
     // the containing block chain for positioned elements. This is important because
     // scrollable overflow does not establish a new containing block for children.
-    for (auto* candidate = renderer.container(); candidate; candidate = candidate->container()) {
+    for (CheckedPtr candidate = renderer.container(); candidate; candidate = candidate->container()) {
         // Currently the RenderView can look like it has scrollable overflow, but we never
         // want to return this as our container. Instead we should use the root element.
         if (candidate->isRenderView())
@@ -486,7 +497,7 @@ static RenderBox* enclosingScrollableContainer(const RenderObject& renderer, std
             continue;
         if (axis && !isScrollableOverflow(*axis == BoxAxis::Horizontal ? candidate->style().overflowX() : candidate->style().overflowY()))
             continue;
-        return downcast<RenderBox>(candidate);
+        return downcast<RenderBox>(WTF::move(candidate));
     }
 
     // If we reach the root, then the root element is the scrolling container.
@@ -494,12 +505,12 @@ static RenderBox* enclosingScrollableContainer(const RenderObject& renderer, std
     return documentElement ? documentElement->renderBox() : nullptr;
 }
 
-RenderBox* RenderObject::enclosingScrollableContainer() const
+CheckedPtr<RenderBox> RenderObject::enclosingScrollableContainer() const
 {
     return WebCore::enclosingScrollableContainer(*this, std::nullopt);
 }
 
-RenderBox* RenderObject::enclosingScrollableContainer(BoxAxis axis) const
+CheckedPtr<RenderBox> RenderObject::enclosingScrollableContainer(BoxAxis axis) const
 {
     return WebCore::enclosingScrollableContainer(*this, axis);
 }
@@ -510,9 +521,8 @@ static inline bool isLayoutBoundary(const RenderElement& renderer)
     if (renderer.isRenderView())
         return true;
 
-    auto& style = renderer.style();
     if (auto* textControl = dynamicDowncast<RenderTextControl>(renderer)) {
-        if (!textControl->isFlexItem() && !textControl->isGridItem() && style.fieldSizing() != FieldSizing::Content) {
+        if (!textControl->isFlexItem() && !textControl->isGridItem() && renderer.style().fieldSizing() != FieldSizing::Content) {
             // Flexing type of layout systems may compute different size than what input's preferred width is which won't happen unless they run their layout as well.
             return true;
         }
@@ -530,12 +540,12 @@ static inline bool isLayoutBoundary(const RenderElement& renderer)
         return false;
     }
 
-    if (style.width().isSizingKeywordOrAuto() || style.height().isSizingKeywordOrAuto() || style.height().isPercentOrCalculated())
+    if (renderer.style().width().isSizingKeywordOrAuto() || renderer.style().height().isSizingKeywordOrAuto() || renderer.style().height().isPercentOrCalculated())
         return false;
 
     // The descendants of a single-axis scroll container can be snap areas of the nearest scroll container in its overflow: clip
     // axis, which only updates its snap offsets when it lays out.
-    if (style.overflowX() == Overflow::Clip || style.overflowY() == Overflow::Clip)
+    if (renderer.style().overflowX() == Overflow::Clip || renderer.style().overflowY() == Overflow::Clip)
         return false;
 
     if (renderer.pageSettings().layerBasedSVGEngineEnabled && renderer.isSVGLayerAwareRenderer())
@@ -2205,12 +2215,14 @@ CursorDirective RenderObject::getCursor(const LayoutPoint&, Cursor&) const
 
 bool RenderObject::useDarkAppearance() const
 {
-    return protect(document())->useDarkAppearance(&style());
+    // style() returns a member of this renderer, so it lives as long as the renderer.
+    SUPPRESS_UNCHECKED_ARG return protect(document())->useDarkAppearance(&style());
 }
 
 OptionSet<StyleColorOptions> RenderObject::styleColorOptions(StyleColorOptionsPurpose purpose) const
 {
-    return protect(document())->styleColorOptions(&style(), purpose);
+    // style() returns a member of this renderer, so it lives as long as the renderer.
+    SUPPRESS_UNCHECKED_ARG return protect(document())->styleColorOptions(&style(), purpose);
 }
 
 void RenderObject::setSelectionState(HighlightState state)
