@@ -94,12 +94,6 @@ struct pas_pgm_storage {
     pas_large_heap* large_heap;
 };
 
-/* 
- * Flag to indicate if PGM was ever enabled for this process,
- * even if it been subsequently disabled, or no guarded allocations have been made.
-*/
-extern bool pas_probabilistic_guard_malloc_has_been_used;
-
 /* max amount of free memory that can be wasted (1MB) */
 #define PAS_PGM_MAX_WASTED_MEMORY (1024 * 1024)
 
@@ -112,20 +106,43 @@ extern bool pas_probabilistic_guard_malloc_has_been_used;
 /* Total MAX_PGM_DEALLOCATED_METADATA_ENTRIES {0 - (MAX_PGM_DEALLOCATED_METADATA_ENTRIES - 1)} PGM entries are allowed for which metadata is kept alive */
 #define MAX_PGM_DEALLOCATED_METADATA_ENTRIES    10
 
-extern PAS_API pas_ptr_hash_map pas_pgm_hash_map;
-extern PAS_API pas_ptr_hash_map_in_flux_stash pas_pgm_hash_map_in_flux_stash;
+struct pas_probabilistic_guard_malloc_data;
+typedef struct pas_probabilistic_guard_malloc_data pas_probabilistic_guard_malloc_data;
 
-/*
- * We want a fast way to determine if we can call PGM or not.
- * It would be really wasteful to recompute this answer each time we try to allocate,
- * so just update this variable each time we allocate or deallocate.
- */
-extern PAS_API bool pas_probabilistic_guard_malloc_can_use;
+struct pas_probabilistic_guard_malloc_data {
+    /*
+     * We want a fast way to determine if we can call PGM or not.
+     * It would be really wasteful to recompute this answer each time we try to allocate,
+     * so just update this variable each time we allocate or deallocate.
+     */
+    bool can_use;
 
-extern PAS_API bool pas_probabilistic_guard_malloc_is_initialized;
+    bool is_initialized;
 
-extern PAS_API uint16_t pas_probabilistic_guard_malloc_random;
-extern PAS_API uint16_t pas_probabilistic_guard_malloc_counter;
+    /*
+     * Flag to indicate if PGM was ever enabled for this process,
+     * even if it been subsequently disabled, or no guarded allocations have been made.
+     */
+    bool has_been_used;
+
+    uint16_t random;
+    uint16_t counter;
+
+    size_t free_wasted_mem;
+    size_t free_virtual_mem;
+    pas_ptr_hash_map_entry metadata_vector[MAX_PGM_DEALLOCATED_METADATA_ENTRIES];
+    size_t metadata_index;
+
+    /*
+     * the hash map is used to keep track of all pgm allocations
+     * key   : user's starting memory address
+     * value : metadata for tracking that allocation (pas_pgm_storage)
+     */
+    pas_ptr_hash_map hash_map;
+    pas_ptr_hash_map_in_flux_stash hash_map_in_flux_stash;
+};
+
+PAS_API extern pas_probabilistic_guard_malloc_data pas_probabilistic_guard_malloc_data_instance;
 
 pas_allocation_result pas_probabilistic_guard_malloc_allocate(pas_large_heap* large_heap, size_t size, size_t alignment, const pas_heap_config* heap_config, pas_physical_memory_transaction* transaction);
 void pas_probabilistic_guard_malloc_deallocate(void* memory);
@@ -143,8 +160,8 @@ bool pas_probabilistic_guard_malloc_enabled_on_process(void);
  */
 static PAS_ALWAYS_INLINE bool pas_probabilistic_guard_malloc_should_call_pgm(void)
 {
-    if (++pas_probabilistic_guard_malloc_counter == pas_probabilistic_guard_malloc_random) {
-        pas_probabilistic_guard_malloc_counter = 0;
+    if (++pas_probabilistic_guard_malloc_data_instance.counter == pas_probabilistic_guard_malloc_data_instance.random) {
+        pas_probabilistic_guard_malloc_data_instance.counter = 0;
         return true;
     }
 

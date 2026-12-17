@@ -32,13 +32,20 @@
 
 PAS_BEGIN_EXTERN_C;
 
-extern PAS_API uintptr_t pas_immortal_heap_current;
-extern PAS_API uintptr_t pas_immortal_heap_end;
-extern PAS_API uintptr_t pas_immortal_heap_overaligned_current;
-extern PAS_API uintptr_t pas_immortal_heap_overaligned_end;
-extern PAS_API size_t pas_immortal_heap_allocated_external;
-extern PAS_API size_t pas_immortal_heap_allocated_internal;
-extern PAS_API size_t pas_immortal_heap_allocation_granule;
+struct pas_immortal_heap;
+typedef struct pas_immortal_heap pas_immortal_heap;
+
+struct pas_immortal_heap {
+    uintptr_t current;
+    uintptr_t end;
+    uintptr_t overaligned_current;
+    uintptr_t overaligned_end;
+    size_t allocated_external;
+    size_t allocated_internal;
+    size_t allocation_granule;
+};
+
+PAS_API extern pas_immortal_heap pas_immortal_heap_instance;
 
 PAS_API void* pas_immortal_heap_allocate_with_manual_alignment(size_t size,
                                                                size_t alignment,

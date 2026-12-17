@@ -120,7 +120,7 @@ PAS_API void pas_page_sharing_participant_payload_with_use_epoch_construct(
     pas_page_sharing_participant_payload_with_use_epoch* payload);
 
 /* How much longer participant's pages should be allowed to stay committed after becoming free,
-   relative to the baseline pas_scavenger_max_epoch_delta; measured in epoch units.
+   relative to the baseline pas_scavenger_instance.max_epoch_delta; measured in epoch units.
    These values must be set before any participants are registered with the sharing pool. */
 PAS_API extern uint64_t pas_segregated_participant_epoch_offsets[PAS_NUM_SEGREGATED_PAGE_CONFIG_VARIANTS];
 PAS_API extern uint64_t pas_bitfit_participant_epoch_offsets[PAS_NUM_BITFIT_PAGE_CONFIG_VARIANTS];

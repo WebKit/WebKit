@@ -72,7 +72,7 @@ void dumpLargeSharingPool()
             cout.flush();
             return true;
         });
-    cout << "Physical balance: " << pas_physical_page_sharing_pool_balance << "\n";
+    cout << "Physical balance: " << pas_physical_page_sharing_pool_instance.balance << "\n";
     cout.flush();
 }
 

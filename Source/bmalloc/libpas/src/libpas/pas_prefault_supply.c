@@ -51,85 +51,21 @@
 
 PAS_BEGIN_EXTERN_C;
 
-unsigned pas_prefault_supply_target;
-double pas_prefault_supply_idle_timeout_in_milliseconds = 10. * 1000.;
-bool pas_prefault_supply_allocation_should_fail_for_testing;
-
-static pthread_mutex_t supply_lock = PTHREAD_MUTEX_INITIALIZER;
-static pthread_cond_t supply_cond = PTHREAD_COND_INITIALIZER;
-
-/* On its own cache line, so that a taker claiming a slot does not also take away the line holding
-   the counters the filler reads on every pass. */
-static PAS_ALIGNED(64) void* slots[PAS_PREFAULT_SUPPLY_MAX_BLOCKS];
-
-/* One struct rather than three objects because the layout is the point: num_blocks and demand_count
-   are both written by every take and want one line between them. Separate objects cannot express
-   that, since the compiler groups them by alignment rather than by which thread touches them.
-   thread_is_running and take_found_supply_low ride along, being touched only on the slow path, under
-   supply_lock. */
-static PAS_ALIGNED(64) struct {
-    unsigned num_blocks;
-    /* Counted rather than flagged: a flag has to be cleared, and a take landing next to the clear
-       would be erased rather than merely late. Only ever compared against a snapshot taken one
-       interval earlier, so it may wrap freely. */
-    unsigned demand_count;
-    bool thread_is_running;
-    /* Set by a take that found the supply nearly empty, and cleared by the thread the next time it
-       looks, which resumes refilling unless the thread is backing off. Both happen under
-       supply_lock, so unlike a snapshot of demand_count it cannot miss a take that lands while the
-       thread is starting or busy faulting in. */
-    bool take_found_supply_low;
-} supply_state;
-
-/* Advice only, so a fault-in that does not fit pushes out the oldest one, which is the one most
-   likely to have been written already. */
-#define MAX_FAULT_IN_REQUESTS 16
+pas_prefault_supply pas_prefault_supply_instance = {
+    .target = 0,
+    .idle_timeout_in_milliseconds = 10. * 1000.,
+    .allocation_should_fail_for_testing = false,
+    .fault_in_is_enabled = true,
+    .fault_in_is_unsupported = false,
+    .supply_lock = PTHREAD_MUTEX_INITIALIZER,
+    .supply_cond = PTHREAD_COND_INITIALIZER,
+    .fault_in_chunk_state = { .allocation_being_faulted_in = 0, .chunk_lock = PAS_LOCK_INITIALIZER },
+};
 
 /* How much the thread hands the OS at once. Between chunks it checks for a newer fault-in, for a
    cancellation, and for a take that found the block supply low, so this bounds how long any of
    them waits. */
 #define FAULT_IN_CHUNK_SIZE ((uintptr_t)1 << 20)
-
-/* A cancellation runs on the free path of every large object, so it takes no lock unless it has
-   to wait for a chunk. That works because the allocation it cancels cannot be queued again while it
-   is being freed, so its slot can only go from holding it to free; and because a slot never moves,
-   a scan cannot step over it. Everything else that writes a slot holds supply_lock. */
-typedef struct {
-    /* Zero while the slot is free. Cleared by a cancellation without supply_lock, so every access
-       is atomic. The rest of the slot is touched only under supply_lock. */
-    uintptr_t allocation;
-    uintptr_t begin;
-    uintptr_t end;
-    /* Order of arrival, which newest-first serving and oldest-first eviction go by. */
-    uint64_t sequence;
-} fault_in_request;
-
-static fault_in_request fault_in_requests[MAX_FAULT_IN_REQUESTS];
-/* Guarded by supply_lock. */
-static uint64_t next_fault_in_sequence;
-/* Compared against a snapshot like demand_count, so it may wrap. Guarded by supply_lock. */
-static unsigned fault_in_request_count;
-
-/* Written by the thread on every chunk, so kept together, and apart from the read-mostly state the
-   allocation and free paths load. */
-struct PAS_ALIGNED(64) fault_in_chunk_state {
-    /* The allocation whose chunk the thread is faulting in, or zero. Written only by the thread,
-       while it holds chunk_lock. */
-    uintptr_t allocation_being_faulted_in;
-
-    /* Held by the thread while the OS faults in a chunk, so that a cancellation waiting for the
-       chunk waits on a lock, which on Darwin lends the waiter's priority to the thread. Taken after
-       supply_lock, never before it: the thread holds both while it claims a chunk. Nothing else is
-       taken while it is held, which is what lets a cancellation wait for it with the heap lock held. */
-    pas_lock chunk_lock;
-};
-
-static struct fault_in_chunk_state fault_in_chunk_state = { .allocation_being_faulted_in = 0, .chunk_lock = PAS_LOCK_INITIALIZER };
-
-bool pas_prefault_supply_fault_in_is_enabled = true;
-pas_prefault_supply_active_fault_in_count pas_prefault_supply_num_active_fault_ins;
-
-static bool fault_in_is_unsupported;
 
 /* Far longer than any client could mean, and short of what would overflow the deadline. */
 #define MAX_IDLE_TIMEOUT_IN_MILLISECONDS (24. * 60. * 60. * 1000.)
@@ -139,7 +75,7 @@ static bool fault_in_is_unsupported;
 
 static unsigned supply_target(void)
 {
-    return PAS_MIN(pas_prefault_supply_target, (unsigned)PAS_PREFAULT_SUPPLY_MAX_BLOCKS);
+    return PAS_MIN(pas_prefault_supply_instance.target, (unsigned)PAS_PREFAULT_SUPPLY_MAX_BLOCKS);
 }
 
 static void* allocate_block(void)
@@ -154,7 +90,7 @@ static void deallocate_block(void* block)
 
 unsigned pas_prefault_supply_block_count(void)
 {
-    return __atomic_load_n(&supply_state.num_blocks, __ATOMIC_RELAXED);
+    return __atomic_load_n(&pas_prefault_supply_instance.supply_state.num_blocks, __ATOMIC_RELAXED);
 }
 
 void pas_prefault_supply_scavenge(void)
@@ -164,10 +100,10 @@ void pas_prefault_supply_scavenge(void)
     pas_heap_lock_testing_assert_not_held();
 
     for (index = 0; index < PAS_PREFAULT_SUPPLY_MAX_BLOCKS; ++index) {
-        void* block = __atomic_exchange_n(&slots[index], (void*)NULL, __ATOMIC_ACQUIRE);
+        void* block = __atomic_exchange_n(&pas_prefault_supply_instance.slots[index], (void*)NULL, __ATOMIC_ACQUIRE);
         if (!block)
             continue;
-        __atomic_fetch_sub(&supply_state.num_blocks, 1, __ATOMIC_RELAXED);
+        __atomic_fetch_sub(&pas_prefault_supply_instance.supply_state.num_blocks, 1, __ATOMIC_RELAXED);
 
         /* An ordinary block of the marked block heap, so this hands the memory back the way the
            client would. */
@@ -183,14 +119,14 @@ static bool refill(void)
     unsigned index;
     bool should_fail_for_testing;
 
-    should_fail_for_testing = __atomic_load_n(&pas_prefault_supply_allocation_should_fail_for_testing, __ATOMIC_RELAXED);
+    should_fail_for_testing = __atomic_load_n(&pas_prefault_supply_instance.allocation_should_fail_for_testing, __ATOMIC_RELAXED);
 
     target = supply_target();
     for (index = 0; index < target; ++index) {
         void* block;
         void* previous;
 
-        if (__atomic_load_n(&slots[index], __ATOMIC_RELAXED))
+        if (__atomic_load_n(&pas_prefault_supply_instance.slots[index], __ATOMIC_RELAXED))
             continue;
 
         if (PAS_UNLIKELY(should_fail_for_testing))
@@ -204,9 +140,9 @@ static bool refill(void)
 
         /* Counted before it is reachable, so that a taker's decrement can never be ordered ahead
            of this increment and wrap the count below zero. */
-        __atomic_fetch_add(&supply_state.num_blocks, 1, __ATOMIC_RELAXED);
+        __atomic_fetch_add(&pas_prefault_supply_instance.supply_state.num_blocks, 1, __ATOMIC_RELAXED);
         /* Only this thread fills, so the slot seen empty above is still empty. */
-        previous = __atomic_exchange_n(&slots[index], block, __ATOMIC_RELEASE);
+        previous = __atomic_exchange_n(&pas_prefault_supply_instance.slots[index], block, __ATOMIC_RELEASE);
         PAS_ASSERT(!previous);
     }
     return true;
@@ -217,31 +153,31 @@ static bool supply_needs_refill(void)
     unsigned target;
 
     target = supply_target();
-    return target && __atomic_load_n(&supply_state.num_blocks, __ATOMIC_RELAXED) < target;
+    return target && __atomic_load_n(&pas_prefault_supply_instance.supply_state.num_blocks, __ATOMIC_RELAXED) < target;
 }
 
 /* Frees the slot if it still holds allocation. Returns false if somebody else freed it first. A zero
    allocation is rejected rather than compared, since swapping a free slot's zero for zero would
    succeed and uncount a fault-in that is not there. */
-static bool clear_fault_in_request(fault_in_request* request, uintptr_t allocation)
+static bool clear_fault_in_request(pas_prefault_supply_fault_in_request* request, uintptr_t allocation)
 {
     if (!allocation)
         return false;
     if (pas_compare_and_swap_uintptr_strong(&request->allocation, allocation, 0) != allocation)
         return false;
-    __atomic_fetch_sub(&pas_prefault_supply_num_active_fault_ins.value, 1, __ATOMIC_RELEASE);
+    __atomic_fetch_sub(&pas_prefault_supply_instance.num_active_fault_ins.value, 1, __ATOMIC_RELEASE);
     return true;
 }
 
 /* Caller holds supply_lock. */
-static fault_in_request* newest_fault_in_request(void)
+static pas_prefault_supply_fault_in_request* newest_fault_in_request(void)
 {
-    fault_in_request* result;
+    pas_prefault_supply_fault_in_request* result;
     unsigned index;
 
     result = NULL;
-    for (index = 0; index < MAX_FAULT_IN_REQUESTS; ++index) {
-        fault_in_request* request = fault_in_requests + index;
+    for (index = 0; index < PAS_PREFAULT_SUPPLY_MAX_FAULT_IN_REQUESTS; ++index) {
+        pas_prefault_supply_fault_in_request* request = pas_prefault_supply_instance.fault_in_requests + index;
         if (!__atomic_load_n(&request->allocation, __ATOMIC_ACQUIRE))
             continue;
         if (!result || request->sequence > result->sequence)
@@ -252,16 +188,16 @@ static fault_in_request* newest_fault_in_request(void)
 
 /* Caller holds supply_lock. Returns a free slot, making one by evicting the oldest fault-in if
    every slot is taken. */
-static fault_in_request* free_fault_in_request(void)
+static pas_prefault_supply_fault_in_request* free_fault_in_request(void)
 {
-    fault_in_request* oldest;
+    pas_prefault_supply_fault_in_request* oldest;
     uintptr_t oldest_allocation;
     unsigned index;
 
     oldest = NULL;
     oldest_allocation = 0;
-    for (index = 0; index < MAX_FAULT_IN_REQUESTS; ++index) {
-        fault_in_request* request = fault_in_requests + index;
+    for (index = 0; index < PAS_PREFAULT_SUPPLY_MAX_FAULT_IN_REQUESTS; ++index) {
+        pas_prefault_supply_fault_in_request* request = pas_prefault_supply_instance.fault_in_requests + index;
         uintptr_t allocation = __atomic_load_n(&request->allocation, __ATOMIC_ACQUIRE);
         if (!allocation)
             return request;
@@ -281,8 +217,8 @@ static void clear_all_fault_in_requests(void)
 {
     unsigned index;
 
-    for (index = 0; index < MAX_FAULT_IN_REQUESTS; ++index) {
-        fault_in_request* request = fault_in_requests + index;
+    for (index = 0; index < PAS_PREFAULT_SUPPLY_MAX_FAULT_IN_REQUESTS; ++index) {
+        pas_prefault_supply_fault_in_request* request = pas_prefault_supply_instance.fault_in_requests + index;
         uintptr_t allocation = __atomic_load_n(&request->allocation, __ATOMIC_ACQUIRE);
         if (allocation)
             clear_fault_in_request(request, allocation);
@@ -311,9 +247,9 @@ typedef struct {
 /* Caller holds supply_lock. */
 static void resume_refilling_if_a_take_found_supply_low(supply_thread_state* state)
 {
-    if (!supply_state.take_found_supply_low)
+    if (!pas_prefault_supply_instance.supply_state.take_found_supply_low)
         return;
-    supply_state.take_found_supply_low = false;
+    pas_prefault_supply_instance.supply_state.take_found_supply_low = false;
     if (state->blocks_mode == supply_blocks_mode_released)
         state->blocks_mode = supply_blocks_mode_refilling;
 }
@@ -329,7 +265,7 @@ static void refill_if_needed(supply_thread_state* state)
 /* Caller holds supply_lock. */
 static bool blocks_were_wanted_this_interval(const supply_thread_state* state, unsigned demand)
 {
-    return demand != state->demand_at_start || supply_state.take_found_supply_low;
+    return demand != state->demand_at_start || pas_prefault_supply_instance.supply_state.take_found_supply_low;
 }
 
 /* Serves one chunk of the newest fault-in. The newest range is the one its client is about to
@@ -337,17 +273,17 @@ static bool blocks_were_wanted_this_interval(const supply_thread_state* state, u
    one is being served takes over at the next chunk. Returns false if there was nothing to do. */
 static bool serve_fault_in_chunk(supply_thread_state* state)
 {
-    fault_in_request* request;
+    pas_prefault_supply_fault_in_request* request;
     uintptr_t allocation;
     uintptr_t begin;
     uintptr_t end;
     bool is_supported;
 
-    pthread_mutex_lock(&supply_lock);
+    pthread_mutex_lock(&pas_prefault_supply_instance.supply_lock);
     resume_refilling_if_a_take_found_supply_low(state);
     request = newest_fault_in_request();
     if (!request) {
-        pthread_mutex_unlock(&supply_lock);
+        pthread_mutex_unlock(&pas_prefault_supply_instance.supply_lock);
         return false;
     }
     begin = request->begin;
@@ -357,36 +293,36 @@ static bool serve_fault_in_chunk(supply_thread_state* state)
     /* Counted as active from before the check below until the chunk is done, whoever clears the
        slot meanwhile, so that a cancellation seeing nothing active also sees the chunk as
        finished. */
-    pas_lock_lock(&fault_in_chunk_state.chunk_lock);
-    __atomic_fetch_add(&pas_prefault_supply_num_active_fault_ins.value, 1, __ATOMIC_RELAXED);
+    pas_lock_lock(&pas_prefault_supply_instance.fault_in_chunk_state.chunk_lock);
+    __atomic_fetch_add(&pas_prefault_supply_instance.num_active_fault_ins.value, 1, __ATOMIC_RELAXED);
 
     /* A cancellation clears the slot and then looks at allocation_being_faulted_in, and this does
        the reverse, both sequentially consistent, so either this sees the slot cleared or the
        cancellation sees the chunk and waits for it. */
-    __atomic_store_n(&fault_in_chunk_state.allocation_being_faulted_in, allocation, __ATOMIC_SEQ_CST);
+    __atomic_store_n(&pas_prefault_supply_instance.fault_in_chunk_state.allocation_being_faulted_in, allocation, __ATOMIC_SEQ_CST);
     if (!allocation || __atomic_load_n(&request->allocation, __ATOMIC_SEQ_CST) != allocation) {
-        __atomic_store_n(&fault_in_chunk_state.allocation_being_faulted_in, 0, __ATOMIC_RELEASE);
-        __atomic_fetch_sub(&pas_prefault_supply_num_active_fault_ins.value, 1, __ATOMIC_RELEASE);
-        pas_lock_unlock(&fault_in_chunk_state.chunk_lock);
-        pthread_mutex_unlock(&supply_lock);
+        __atomic_store_n(&pas_prefault_supply_instance.fault_in_chunk_state.allocation_being_faulted_in, 0, __ATOMIC_RELEASE);
+        __atomic_fetch_sub(&pas_prefault_supply_instance.num_active_fault_ins.value, 1, __ATOMIC_RELEASE);
+        pas_lock_unlock(&pas_prefault_supply_instance.fault_in_chunk_state.chunk_lock);
+        pthread_mutex_unlock(&pas_prefault_supply_instance.supply_lock);
         return true;
     }
     request->begin = end;
     if (end == request->end)
         clear_fault_in_request(request, allocation);
-    pthread_mutex_unlock(&supply_lock);
+    pthread_mutex_unlock(&pas_prefault_supply_instance.supply_lock);
 
     is_supported = pas_page_malloc_fault_in_without_writing((void*)begin, end - begin, bmalloc_heap_config.memory_flavor);
 
-    __atomic_store_n(&fault_in_chunk_state.allocation_being_faulted_in, 0, __ATOMIC_RELEASE);
-    __atomic_fetch_sub(&pas_prefault_supply_num_active_fault_ins.value, 1, __ATOMIC_RELEASE);
-    pas_lock_unlock(&fault_in_chunk_state.chunk_lock);
+    __atomic_store_n(&pas_prefault_supply_instance.fault_in_chunk_state.allocation_being_faulted_in, 0, __ATOMIC_RELEASE);
+    __atomic_fetch_sub(&pas_prefault_supply_instance.num_active_fault_ins.value, 1, __ATOMIC_RELEASE);
+    pas_lock_unlock(&pas_prefault_supply_instance.fault_in_chunk_state.chunk_lock);
 
     if (!is_supported) {
-        pthread_mutex_lock(&supply_lock);
-        __atomic_store_n(&fault_in_is_unsupported, true, __ATOMIC_RELAXED);
+        pthread_mutex_lock(&pas_prefault_supply_instance.supply_lock);
+        __atomic_store_n(&pas_prefault_supply_instance.fault_in_is_unsupported, true, __ATOMIC_RELAXED);
         clear_all_fault_in_requests();
-        pthread_mutex_unlock(&supply_lock);
+        pthread_mutex_unlock(&pas_prefault_supply_instance.supply_lock);
     }
     return true;
 }
@@ -412,7 +348,7 @@ static uint64_t compute_idle_deadline(void)
 
     /* Clamped rather than trusted: an interval that lands outside what a timespec can hold makes
        pthread_cond_timedwait fail rather than wait, which would spin the filling thread. */
-    milliseconds = pas_prefault_supply_idle_timeout_in_milliseconds;
+    milliseconds = pas_prefault_supply_instance.idle_timeout_in_milliseconds;
     if (!(milliseconds > MIN_IDLE_TIMEOUT_IN_MILLISECONDS))
         milliseconds = MIN_IDLE_TIMEOUT_IN_MILLISECONDS;
     else if (milliseconds > MAX_IDLE_TIMEOUT_IN_MILLISECONDS)
@@ -425,7 +361,7 @@ static uint64_t compute_idle_deadline(void)
 static void start_idle_interval(supply_thread_state* state, unsigned demand)
 {
     state->demand_at_start = demand;
-    state->fault_in_requests_at_start = fault_in_request_count;
+    state->fault_in_requests_at_start = pas_prefault_supply_instance.fault_in_request_count;
     state->deadline = compute_idle_deadline();
 }
 
@@ -440,7 +376,7 @@ static bool has_work(const supply_thread_state* state)
     case supply_blocks_mode_backing_off:
         return false;
     case supply_blocks_mode_released:
-        return supply_state.take_found_supply_low;
+        return pas_prefault_supply_instance.supply_state.take_found_supply_low;
     }
     PAS_ASSERT_NOT_REACHED();
     return false;
@@ -463,7 +399,7 @@ static bool wait_for_work(supply_thread_state* state)
 
         deadline.tv_sec = (time_t)(state->deadline / 1000000000ULL);
         deadline.tv_nsec = (long)(state->deadline % 1000000000ULL);
-        if (pthread_cond_timedwait(&supply_cond, &supply_lock, &deadline))
+        if (pthread_cond_timedwait(&pas_prefault_supply_instance.supply_cond, &pas_prefault_supply_instance.supply_lock, &deadline))
             return true;
     }
 }
@@ -502,10 +438,10 @@ static void* supply_thread_main(void* arg)
 
     /* Snapshotted with the lock, so that a take landing while this pass refills, or while it
        waits to acquire the lock, still counts towards this interval. */
-    pthread_mutex_lock(&supply_lock);
-    start_idle_interval(&state, __atomic_load_n(&supply_state.demand_count, __ATOMIC_RELAXED));
+    pthread_mutex_lock(&pas_prefault_supply_instance.supply_lock);
+    start_idle_interval(&state, __atomic_load_n(&pas_prefault_supply_instance.supply_state.demand_count, __ATOMIC_RELAXED));
     resume_refilling_if_a_take_found_supply_low(&state);
-    pthread_mutex_unlock(&supply_lock);
+    pthread_mutex_unlock(&pas_prefault_supply_instance.supply_lock);
 
     for (;;) {
         unsigned demand;
@@ -516,36 +452,36 @@ static void* supply_thread_main(void* arg)
         while (serve_fault_in_chunk(&state))
             refill_if_needed(&state);
 
-        pthread_mutex_lock(&supply_lock);
+        pthread_mutex_lock(&pas_prefault_supply_instance.supply_lock);
         if (!wait_for_work(&state)) {
             resume_refilling_if_a_take_found_supply_low(&state);
-            pthread_mutex_unlock(&supply_lock);
+            pthread_mutex_unlock(&pas_prefault_supply_instance.supply_lock);
             continue;
         }
-        has_block_demand = blocks_were_wanted_this_interval(&state, __atomic_load_n(&supply_state.demand_count, __ATOMIC_RELAXED));
-        pthread_mutex_unlock(&supply_lock);
+        has_block_demand = blocks_were_wanted_this_interval(&state, __atomic_load_n(&pas_prefault_supply_instance.supply_state.demand_count, __ATOMIC_RELAXED));
+        pthread_mutex_unlock(&pas_prefault_supply_instance.supply_lock);
 
         /* An interval without a take means the blocks are being held on the chance that somebody
            will want them. Give them back; a later take asks for them again. */
         if (!has_block_demand && state.blocks_mode != supply_blocks_mode_released)
             pas_prefault_supply_scavenge();
 
-        pthread_mutex_lock(&supply_lock);
+        pthread_mutex_lock(&pas_prefault_supply_instance.supply_lock);
         /* thread_is_running stays set until the blocks are gone, so that a replacement filler
            cannot install a block this one is about to free. Demand that arrived in the meantime
            therefore started nobody, and has to be picked up here. */
-        demand = __atomic_load_n(&supply_state.demand_count, __ATOMIC_RELAXED);
+        demand = __atomic_load_n(&pas_prefault_supply_instance.supply_state.demand_count, __ATOMIC_RELAXED);
         has_block_demand = blocks_were_wanted_this_interval(&state, demand);
-        has_fault_in_demand = newest_fault_in_request() || fault_in_request_count != state.fault_in_requests_at_start;
+        has_fault_in_demand = newest_fault_in_request() || pas_prefault_supply_instance.fault_in_request_count != state.fault_in_requests_at_start;
         if (!has_block_demand && !has_fault_in_demand) {
-            supply_state.thread_is_running = false;
-            pthread_mutex_unlock(&supply_lock);
+            pas_prefault_supply_instance.supply_state.thread_is_running = false;
+            pthread_mutex_unlock(&pas_prefault_supply_instance.supply_lock);
             return SUPPLY_THREAD_RESULT_NULL;
         }
         state.blocks_mode = has_block_demand ? supply_blocks_mode_refilling : supply_blocks_mode_released;
         start_idle_interval(&state, demand);
         resume_refilling_if_a_take_found_supply_low(&state);
-        pthread_mutex_unlock(&supply_lock);
+        pthread_mutex_unlock(&pas_prefault_supply_instance.supply_lock);
     }
 }
 
@@ -555,13 +491,13 @@ static void* supply_thread_main(void* arg)
    Caller holds supply_lock. */
 static bool claim_filling_thread(void)
 {
-    if (supply_state.thread_is_running)
+    if (pas_prefault_supply_instance.supply_state.thread_is_running)
         return false;
     if (!pas_dyld_is_libsystem_initialized())
         return false;
 
     /* Marked as running before the thread exists, so that a second taker cannot claim it too. */
-    supply_state.thread_is_running = true;
+    pas_prefault_supply_instance.supply_state.thread_is_running = true;
     return true;
 }
 
@@ -571,10 +507,10 @@ static void create_filling_thread(void)
     pthread_t thread;
 
     if (pthread_create(&thread, NULL, supply_thread_main, NULL)) {
-        pthread_mutex_lock(&supply_lock);
-        supply_state.thread_is_running = false;
+        pthread_mutex_lock(&pas_prefault_supply_instance.supply_lock);
+        pas_prefault_supply_instance.supply_state.thread_is_running = false;
         clear_all_fault_in_requests();
-        pthread_mutex_unlock(&supply_lock);
+        pthread_mutex_unlock(&pas_prefault_supply_instance.supply_lock);
         return;
     }
     pthread_detach(thread);
@@ -593,12 +529,12 @@ void* pas_prefault_supply_try_allocate(void)
     for (index = 0; index < target; ++index) {
         /* Probed with a load rather than an exchange, so that walking past the slots earlier
            takers emptied does not take those lines away from the filler. */
-        if (!__atomic_load_n(&slots[index], __ATOMIC_RELAXED))
+        if (!__atomic_load_n(&pas_prefault_supply_instance.slots[index], __ATOMIC_RELAXED))
             continue;
 
-        result = __atomic_exchange_n(&slots[index], (void*)NULL, __ATOMIC_ACQUIRE);
+        result = __atomic_exchange_n(&pas_prefault_supply_instance.slots[index], (void*)NULL, __ATOMIC_ACQUIRE);
         if (result) {
-            __atomic_fetch_sub(&supply_state.num_blocks, 1, __ATOMIC_RELAXED);
+            __atomic_fetch_sub(&pas_prefault_supply_instance.supply_state.num_blocks, 1, __ATOMIC_RELAXED);
             break;
         }
     }
@@ -606,18 +542,18 @@ void* pas_prefault_supply_try_allocate(void)
     /* A disabled supply wants no thread and no record of demand, but the caller still wants its
        block, so the ordinary allocation below is what it gets. */
     if (target) {
-        __atomic_fetch_add(&supply_state.demand_count, 1, __ATOMIC_RELAXED);
+        __atomic_fetch_add(&pas_prefault_supply_instance.supply_state.demand_count, 1, __ATOMIC_RELAXED);
 
         /* Waking the filler on every take would cost a signal per block during a ramp, which is
            more than the faults being avoided, so it happens only once the supply is nearly gone. */
-        if (!result || __atomic_load_n(&supply_state.num_blocks, __ATOMIC_RELAXED) * 4 < target) {
+        if (!result || __atomic_load_n(&pas_prefault_supply_instance.supply_state.num_blocks, __ATOMIC_RELAXED) * 4 < target) {
             bool should_create;
 
-            pthread_mutex_lock(&supply_lock);
-            supply_state.take_found_supply_low = true;
+            pthread_mutex_lock(&pas_prefault_supply_instance.supply_lock);
+            pas_prefault_supply_instance.supply_state.take_found_supply_low = true;
             should_create = claim_filling_thread();
-            pthread_cond_broadcast(&supply_cond);
-            pthread_mutex_unlock(&supply_lock);
+            pthread_cond_broadcast(&pas_prefault_supply_instance.supply_cond);
+            pthread_mutex_unlock(&pas_prefault_supply_instance.supply_lock);
 
             if (should_create)
                 create_filling_thread();
@@ -636,12 +572,12 @@ static void request_fault_in(uintptr_t allocation, size_t size)
     uintptr_t page_size;
     uintptr_t begin;
     uintptr_t end;
-    fault_in_request* request;
+    pas_prefault_supply_fault_in_request* request;
     bool should_create;
 
     if (!PAS_PAGE_MALLOC_CAN_FAULT_IN_WITHOUT_WRITING)
         return;
-    if (__atomic_load_n(&fault_in_is_unsupported, __ATOMIC_RELAXED))
+    if (__atomic_load_n(&pas_prefault_supply_instance.fault_in_is_unsupported, __ATOMIC_RELAXED))
         return;
     /* No thread can be started to serve the request yet. */
     if (!pas_dyld_is_libsystem_initialized())
@@ -653,18 +589,18 @@ static void request_fault_in(uintptr_t allocation, size_t size)
     if (end <= begin)
         return;
 
-    pthread_mutex_lock(&supply_lock);
+    pthread_mutex_lock(&pas_prefault_supply_instance.supply_lock);
     request = free_fault_in_request();
     request->begin = begin;
     request->end = end;
-    request->sequence = next_fault_in_sequence++;
+    request->sequence = pas_prefault_supply_instance.next_fault_in_sequence++;
     /* Counted before the slot is visible, so the count never falls short of the slots in use. */
-    __atomic_fetch_add(&pas_prefault_supply_num_active_fault_ins.value, 1, __ATOMIC_RELAXED);
+    __atomic_fetch_add(&pas_prefault_supply_instance.num_active_fault_ins.value, 1, __ATOMIC_RELAXED);
     __atomic_store_n(&request->allocation, allocation, __ATOMIC_RELEASE);
-    fault_in_request_count++;
+    pas_prefault_supply_instance.fault_in_request_count++;
     should_create = claim_filling_thread();
-    pthread_cond_broadcast(&supply_cond);
-    pthread_mutex_unlock(&supply_lock);
+    pthread_cond_broadcast(&pas_prefault_supply_instance.supply_cond);
+    pthread_mutex_unlock(&pas_prefault_supply_instance.supply_lock);
 
     if (should_create)
         create_filling_thread();
@@ -672,7 +608,7 @@ static void request_fault_in(uintptr_t allocation, size_t size)
 
 static bool fault_in_is_enabled(void)
 {
-    if (!__atomic_load_n(&pas_prefault_supply_fault_in_is_enabled, __ATOMIC_RELAXED))
+    if (!__atomic_load_n(&pas_prefault_supply_instance.fault_in_is_enabled, __ATOMIC_RELAXED))
         return false;
 
     /* The system heap frees without reaching the cancellation in libpas's own free path. */
@@ -713,8 +649,8 @@ void pas_prefault_supply_cancel_fault_in_slow(void* allocation)
 
     /* This function is called when freeing allocation. Thus assuming that we are not concurrently
        registering this allocation for prefault. We can just check slots without locking. */
-    for (index = 0; index < MAX_FAULT_IN_REQUESTS; ++index) {
-        fault_in_request* request = fault_in_requests + index;
+    for (index = 0; index < PAS_PREFAULT_SUPPLY_MAX_FAULT_IN_REQUESTS; ++index) {
+        pas_prefault_supply_fault_in_request* request = pas_prefault_supply_instance.fault_in_requests + index;
         if (__atomic_load_n(&request->allocation, __ATOMIC_ACQUIRE) == (uintptr_t)allocation) {
             clear_fault_in_request(request, (uintptr_t)allocation);
             break;
@@ -723,9 +659,9 @@ void pas_prefault_supply_cancel_fault_in_slow(void* allocation)
 
     /* The thread published the allocation before checking its slot, and holds the lock until the
        chunk is done and the allocation is unpublished. */
-    if (__atomic_load_n(&fault_in_chunk_state.allocation_being_faulted_in, __ATOMIC_SEQ_CST) == (uintptr_t)allocation) {
-        pas_lock_lock(&fault_in_chunk_state.chunk_lock);
-        pas_lock_unlock(&fault_in_chunk_state.chunk_lock);
+    if (__atomic_load_n(&pas_prefault_supply_instance.fault_in_chunk_state.allocation_being_faulted_in, __ATOMIC_SEQ_CST) == (uintptr_t)allocation) {
+        pas_lock_lock(&pas_prefault_supply_instance.fault_in_chunk_state.chunk_lock);
+        pas_lock_unlock(&pas_prefault_supply_instance.fault_in_chunk_state.chunk_lock);
     }
 }
 
@@ -735,8 +671,8 @@ unsigned pas_prefault_supply_queued_fault_in_count(void)
     unsigned index;
 
     result = 0;
-    for (index = 0; index < MAX_FAULT_IN_REQUESTS; ++index)
-        result += !!__atomic_load_n(&fault_in_requests[index].allocation, __ATOMIC_ACQUIRE);
+    for (index = 0; index < PAS_PREFAULT_SUPPLY_MAX_FAULT_IN_REQUESTS; ++index)
+        result += !!__atomic_load_n(&pas_prefault_supply_instance.fault_in_requests[index].allocation, __ATOMIC_ACQUIRE);
     return result;
 }
 
@@ -744,8 +680,8 @@ bool pas_prefault_supply_fault_in_is_queued_for_testing(void* allocation)
 {
     unsigned index;
 
-    for (index = 0; index < MAX_FAULT_IN_REQUESTS; ++index) {
-        if (__atomic_load_n(&fault_in_requests[index].allocation, __ATOMIC_ACQUIRE) == (uintptr_t)allocation)
+    for (index = 0; index < PAS_PREFAULT_SUPPLY_MAX_FAULT_IN_REQUESTS; ++index) {
+        if (__atomic_load_n(&pas_prefault_supply_instance.fault_in_requests[index].allocation, __ATOMIC_ACQUIRE) == (uintptr_t)allocation)
             return true;
     }
     return false;

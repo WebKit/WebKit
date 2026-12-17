@@ -56,9 +56,9 @@ inline void testForeignWorkCallbackInstallReleasesLockOnSaturation()
     // pthread_mutex_trylock would return EBUSY if the mutex were still held.
     // Avoid calling try_install_foreign_work_callback again here, since under
     // the unfixed code that call would block forever on the leaked lock.
-    int rc = pthread_mutex_trylock(&pas_scavenger_data_instance->foreign_work.lock);
+    int rc = pthread_mutex_trylock(&pas_scavenger_instance.thread_data->foreign_work.lock);
     CHECK_EQUAL(rc, 0);
-    pthread_mutex_unlock(&pas_scavenger_data_instance->foreign_work.lock);
+    pthread_mutex_unlock(&pas_scavenger_instance.thread_data->foreign_work.lock);
 }
 
 inline void testCallbacksAreCalledWhenExpected(int scavenger_on_ms, int scavenger_off_ms)
@@ -90,8 +90,8 @@ void addScavengerExternalWorkTests()
         TestScope frequentScavenging(
             "frequent-scavenging",
             [] () {
-                pas_scavenger_period_in_milliseconds = 1.;
-                pas_scavenger_max_epoch_delta = 0;
+                pas_scavenger_instance.period_in_milliseconds = 1.;
+                pas_scavenger_instance.max_epoch_delta = 0;
             });
         ADD_TEST(testCallbacksAreCalledWhenExpected(50, 50));
     }

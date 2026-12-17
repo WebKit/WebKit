@@ -58,39 +58,39 @@ enum class Front {
 // Both fronts are measured as offsets from the reservation base, just like compact pointers.
 uintptr_t offsetInReservation(const void* ptr)
 {
-    return reinterpret_cast<uintptr_t>(ptr) - pas_compact_heap_reservation_base;
+    return reinterpret_cast<uintptr_t>(ptr) - pas_compact_heap_reservation_instance.base;
 }
 
 void checkInFront(const void* ptr, Front front)
 {
     uintptr_t offset = offsetInReservation(ptr);
 
-    CHECK_LESS(offset, pas_compact_heap_reservation_available_size);
+    CHECK_LESS(offset, pas_compact_heap_reservation_instance.available_size);
     if (front == Front::Bottom) {
-        CHECK_GREATER_EQUAL(offset, pas_compact_heap_reservation_guard_size);
-        CHECK_LESS(offset, pas_compact_heap_reservation_bump);
+        CHECK_GREATER_EQUAL(offset, pas_compact_heap_reservation_instance.guard_size);
+        CHECK_LESS(offset, pas_compact_heap_reservation_instance.bump);
     } else
-        CHECK_GREATER_EQUAL(offset, pas_compact_heap_reservation_top_bump);
+        CHECK_GREATER_EQUAL(offset, pas_compact_heap_reservation_instance.top_bump);
 }
 
 void checkFrontInvariants()
 {
-    CHECK_LESS_EQUAL(pas_compact_heap_reservation_guard_size, pas_compact_heap_reservation_bump);
-    CHECK_LESS_EQUAL(pas_compact_heap_reservation_bump, pas_compact_heap_reservation_top_bump);
-    CHECK_LESS_EQUAL(pas_compact_heap_reservation_top_bump, pas_compact_heap_reservation_available_size);
+    CHECK_LESS_EQUAL(pas_compact_heap_reservation_instance.guard_size, pas_compact_heap_reservation_instance.bump);
+    CHECK_LESS_EQUAL(pas_compact_heap_reservation_instance.bump, pas_compact_heap_reservation_instance.top_bump);
+    CHECK_LESS_EQUAL(pas_compact_heap_reservation_instance.top_bump, pas_compact_heap_reservation_instance.available_size);
 
     // Everything in the bottom front must be reachable by PAS_DEFINE_COMPACT_PTR.
-    CHECK_LESS_EQUAL(pas_compact_heap_reservation_bump,
+    CHECK_LESS_EQUAL(pas_compact_heap_reservation_instance.bump,
                      (PAS_COMPACT_PTR_MASK + 1) << PAS_INTERNAL_MIN_ALIGN_SHIFT);
 }
 
 void testReservationSize()
 {
-    CHECK_EQUAL(pas_compact_heap_reservation_size, PAS_COMPACT_HEAP_RESERVATION_SIZE);
+    CHECK_EQUAL(pas_compact_heap_reservation_instance.size, PAS_COMPACT_HEAP_RESERVATION_SIZE);
 #if PAS_PLATFORM(MAC)
-    CHECK_EQUAL(pas_compact_heap_reservation_size, static_cast<size_t>(256) << 20);
+    CHECK_EQUAL(pas_compact_heap_reservation_instance.size, static_cast<size_t>(256) << 20);
 #else
-    CHECK_EQUAL(pas_compact_heap_reservation_size, static_cast<size_t>(128) << 20);
+    CHECK_EQUAL(pas_compact_heap_reservation_instance.size, static_cast<size_t>(128) << 20);
 #endif
 }
 

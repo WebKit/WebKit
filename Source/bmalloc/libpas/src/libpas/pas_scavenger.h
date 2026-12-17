@@ -48,8 +48,10 @@ PAS_END_EXTERN_C;
 
 PAS_BEGIN_EXTERN_C;
 
-struct pas_scavenger_data;
-typedef struct pas_scavenger_data pas_scavenger_data;
+struct pas_scavenger_thread_data;
+typedef struct pas_scavenger_thread_data pas_scavenger_thread_data;
+struct pas_scavenger;
+typedef struct pas_scavenger pas_scavenger;
 
 /* Returns true if any work is still left to be done. */
 typedef bool (*pas_scavenger_foreign_work_callback)(void*);
@@ -73,27 +75,11 @@ struct pas_scavenger_foreign_work_data {
 };
 
 /* Holds data that needs to be initialized somehow. */
-struct pas_scavenger_data {
+struct pas_scavenger_thread_data {
     pthread_mutex_t lock;
     pthread_cond_t cond;
     pas_scavenger_foreign_work_data foreign_work;
 };
-
-/* This is available extern for testing and debugging only. */
-PAS_API extern bool pas_scavenger_is_enabled;
-PAS_API extern bool pas_scavenger_eligibility_notification_has_been_deferred;
-PAS_API extern pas_scavenger_state pas_scavenger_current_state;
-PAS_API extern unsigned pas_scavenger_should_suspend_count;
-PAS_API extern pas_scavenger_data* pas_scavenger_data_instance;
-
-/* It's generally not a good idea to mess with this setting, but you an do, at any time. */
-PAS_API extern double pas_scavenger_deep_sleep_timeout_in_milliseconds; /* How long to sleep
-                                                                           before shutting the
-                                                                           thread down. */
-PAS_API extern double pas_scavenger_period_in_milliseconds; /* How long to sleep between
-                                                               scavenges. */
-PAS_API extern uint64_t pas_scavenger_max_epoch_delta; /* How much to subtract from the current epoch
-                                                          to compute the max epoch. */
 
 #if PAS_OS(DARWIN)
 /* It's legal to set this anytime. */
@@ -102,21 +88,46 @@ PAS_API void pas_scavenger_set_requested_qos_class(qos_class_t);
 
 typedef void (*pas_scavenger_activity_callback)(void);
 
-/* This gets called when the scavenger thread has started. */
-PAS_API extern pas_scavenger_activity_callback pas_scavenger_did_start_callback;
+struct pas_scavenger {
+    /* These are available for testing and debugging only. */
+    bool is_enabled;
+    bool eligibility_notification_has_been_deferred;
+    pas_scavenger_state current_state;
+    unsigned should_suspend_count;
+    pas_scavenger_thread_data* thread_data;
 
-/* This gets called anytime the scavenger takes some pages and is about to consider sleeping.
-   It's called from the scavenger thread with no locks held. */
-PAS_API extern pas_scavenger_activity_callback pas_scavenger_completion_callback;
+    /* It's generally not a good idea to mess with these settings, but you an do, at any time. */
+    double deep_sleep_timeout_in_milliseconds; /* How long to sleep before shutting the thread down. */
+    double period_in_milliseconds; /* How long to sleep between scavenges. */
+    uint64_t max_epoch_delta; /* How much to subtract from the current epoch to compute the max
+                                 epoch. */
 
-/* This gets called when the scavenger thread is about to shut down.  It's called from the
-   scavenger thread with no locks held. */
-PAS_API extern pas_scavenger_activity_callback pas_scavenger_will_shut_down_callback;
+    /* This gets called when the scavenger thread has started. */
+    pas_scavenger_activity_callback did_start_callback;
+
+    /* This gets called anytime the scavenger takes some pages and is about to consider sleeping.
+       It's called from the scavenger thread with no locks held. */
+    pas_scavenger_activity_callback completion_callback;
+
+    /* This gets called when the scavenger thread is about to shut down.  It's called from the
+       scavenger thread with no locks held. */
+    pas_scavenger_activity_callback will_shut_down_callback;
+
+    /* Internal. */
+    bool is_shut_down_enabled;
+    uint32_t tick_count;
+#if PAS_OS(DARWIN)
+    /* Accessed with __atomic builtins, since this header is also included from C++. */
+    qos_class_t requested_qos_class;
+#endif
+};
+
+PAS_API extern pas_scavenger pas_scavenger_instance;
 
 /* If successful, arranges for the scavenger to call the callback
  * with userdata as an argument. The scavenger will try to call it
  * approximately once per the specified period, but no faster than once every
- * pas_scavenger_period_in_milliseconds ms.
+ * pas_scavenger_instance.period_in_milliseconds ms.
  * This callback will only be called from the scavenger thread with no locks
  * held.
  * At most PAS_SCAVENGER_MAX_FOREIGN_WORK_DESCRIPTORS can be installed.

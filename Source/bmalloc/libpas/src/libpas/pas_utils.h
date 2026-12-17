@@ -220,6 +220,22 @@ PAS_API PAS_NEVER_INLINE PAS_NO_RETURN void pas_panic_on_out_of_memory_error(voi
 #define pas_set_deallocation_did_fail_callback __pas_set_deallocation_did_fail_callback
 #define pas_set_reallocation_did_fail_callback __pas_set_reallocation_did_fail_callback
 
+/* Set with the functions above, and called just before panicking. */
+struct pas_failure_callbacks;
+typedef struct pas_failure_callbacks pas_failure_callbacks;
+
+struct pas_failure_callbacks {
+    void (*deallocation_did_fail)(const char* reason, void* begin);
+    void (*reallocation_did_fail)(const char* reason,
+                                  void* source_heap,
+                                  void* target_heap,
+                                  void* old_ptr,
+                                  size_t old_size,
+                                  size_t new_size);
+};
+
+PAS_API extern pas_failure_callbacks pas_failure_callbacks_instance;
+
 PAS_API PAS_NO_RETURN PAS_NEVER_INLINE void pas_deallocation_did_fail(const char* reason,
                                                                       uintptr_t begin);
 PAS_API PAS_NO_RETURN PAS_NEVER_INLINE void pas_reallocation_did_fail(const char* reason,

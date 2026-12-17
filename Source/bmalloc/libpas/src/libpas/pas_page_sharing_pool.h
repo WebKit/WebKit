@@ -101,16 +101,25 @@ struct PAS_ALIGNED(sizeof(pas_versioned_field)) pas_page_sharing_pool {
     pas_page_sharing_participant current_participant;
 };
 
-PAS_API extern pas_page_sharing_pool pas_physical_page_sharing_pool;
+/* The pool of physical pages, which is the one pool there is. It adds the balancing state, which is
+   about physical pages in particular, to the generic pool. */
+struct pas_physical_page_sharing_pool;
+typedef struct pas_physical_page_sharing_pool pas_physical_page_sharing_pool;
 
-/* Positive numbers indicate that we have extra physical pages that can be taken.
-   
-   Negative numbers indicate that we did not succeed at taking some number of bytes last time,
-   so we should try this time. */
-PAS_API extern intptr_t pas_physical_page_sharing_pool_balance;
+struct pas_physical_page_sharing_pool {
+    pas_page_sharing_pool base;
 
-PAS_API extern bool pas_physical_page_sharing_pool_balancing_enabled;
-PAS_API extern bool pas_physical_page_sharing_pool_balancing_enabled_for_utility;
+    /* Positive numbers indicate that we have extra physical pages that can be taken.
+
+       Negative numbers indicate that we did not succeed at taking some number of bytes last time,
+       so we should try this time. */
+    intptr_t balance;
+
+    bool balancing_enabled;
+    bool balancing_enabled_for_utility;
+};
+
+PAS_API extern pas_physical_page_sharing_pool pas_physical_page_sharing_pool_instance;
 
 PAS_API void pas_page_sharing_pool_construct(pas_page_sharing_pool* pool);
 

@@ -44,6 +44,13 @@ static const unsigned verbosity = 0;
 #define BOOTSTRAP_FREE_LIST_CAPACITY 4
 static pas_large_free bootstrap_free_list[BOOTSTRAP_FREE_LIST_CAPACITY];
 
+pas_simple_large_free_heap_stats pas_simple_large_free_heap_stats_instance = {
+    .num_merge_calls = 0,
+    .num_merge_nodes_considered = 0,
+    .num_find_first_calls = 0,
+    .num_find_first_nodes_considered = 0,
+};
+
 static PAS_ALWAYS_INLINE pas_large_free* free_list_entry(pas_simple_large_free_heap* free_heap,
                                                          size_t index)
 {
@@ -132,8 +139,6 @@ static void append(pas_simple_large_free_heap* heap, pas_large_free new_free)
     *free_list_entry(heap, heap->free_list_size++) = new_free;
 }
 
-PAS_API uint64_t pas_simple_large_free_heap_num_merge_calls;
-PAS_API uint64_t pas_simple_large_free_heap_num_merge_nodes_considered;
 
 static void merge(pas_simple_large_free_heap* heap, pas_large_free new_free,
                   pas_large_free_heap_config* config)
@@ -151,10 +156,10 @@ static void merge(pas_simple_large_free_heap* heap, pas_large_free new_free,
                 new_free.zero_mode ? "zero" : "non-zero");
     }
     
-    pas_simple_large_free_heap_num_merge_calls++;
+    pas_simple_large_free_heap_stats_instance.num_merge_calls++;
     
     for (index = 0; index < heap->free_list_size; ++index) {
-        pas_simple_large_free_heap_num_merge_nodes_considered++;
+        pas_simple_large_free_heap_stats_instance.num_merge_nodes_considered++;
         if (pas_large_free_can_merge(*free_list_entry(heap, index),
                                      new_free,
                                      config)) {
@@ -208,8 +213,6 @@ static size_t cursor_to_index(pas_generic_large_free_cursor* cursor)
     return (size_t)cursor - 1;
 }
 
-PAS_API uint64_t pas_simple_large_free_heap_num_find_first_calls;
-PAS_API uint64_t pas_simple_large_free_heap_num_find_first_nodes_considered;
 
 static PAS_ALWAYS_INLINE void simple_find_first(
     pas_generic_large_free_heap* generic_heap,
@@ -225,14 +228,14 @@ static PAS_ALWAYS_INLINE void simple_find_first(
 
     PAS_UNUSED_PARAM(min_size);
     
-    pas_simple_large_free_heap_num_find_first_calls++;
+    pas_simple_large_free_heap_stats_instance.num_find_first_calls++;
     
     heap = (pas_simple_large_free_heap*)generic_heap;
     
     for (index = 0; index < heap->free_list_size; ++index) {
         pas_large_free candidate;
         
-        pas_simple_large_free_heap_num_find_first_nodes_considered++;
+        pas_simple_large_free_heap_stats_instance.num_find_first_nodes_considered++;
         
         candidate = *free_list_entry(heap, index);
 

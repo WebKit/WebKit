@@ -515,7 +515,7 @@ void testAllocationChaos(unsigned numThreads, unsigned numIsolatedHeaps,
                          unsigned (*chooseSize)(),
                          unsigned maxTotalSize, bool testEnumerator)
 {
-    PAS_ASSERT(!pas_epoch_is_counter); // We don't want to run these tests in the fake scavenger mode.
+    PAS_ASSERT(!pas_epoch_data_instance.is_counter); // We don't want to run these tests in the fake scavenger mode.
 
     // A single huge allocation must not use too much of the heap budget.
     PAS_ASSERT(maxTotalSize / 4 > vaZeroThreshold);
@@ -594,8 +594,8 @@ void testAllocationChaos(unsigned numThreads, unsigned numIsolatedHeaps,
 
     vector<OptionalObject> optionalObjects;
     if (testEnumerator) {
-        pas_scavenger_did_start_callback = scavengerDidStart;
-        pas_scavenger_will_shut_down_callback = scavengerWillShutDown;
+        pas_scavenger_instance.did_start_callback = scavengerDidStart;
+        pas_scavenger_instance.will_shut_down_callback = scavengerWillShutDown;
         
         for (unsigned threadIndex = numThreads; threadIndex--;)
             optionalObjects.push_back(OptionalObject());
@@ -930,9 +930,9 @@ void testAllocationChaos(unsigned numThreads, unsigned numIsolatedHeaps,
 
             addPageRange(
                 pas_range_create(
-                    pas_compact_heap_reservation_base + pas_compact_heap_reservation_guard_size,
-                    pas_compact_heap_reservation_base + pas_compact_heap_reservation_guard_size
-                    + pas_compact_heap_reservation_size));
+                    pas_compact_heap_reservation_instance.base + pas_compact_heap_reservation_instance.guard_size,
+                    pas_compact_heap_reservation_instance.base + pas_compact_heap_reservation_instance.guard_size
+                    + pas_compact_heap_reservation_instance.size));
 
             bool enumerateResult = pas_enumerable_range_list_iterate(
                 &pas_enumerable_page_malloc_page_list, addPageRangeCallback, nullptr);
@@ -1336,8 +1336,8 @@ void addIsoTests()
             TestScope frequentScavenging(
                 "frequent-scavenging",
                 [] () {
-                    pas_scavenger_period_in_milliseconds = 1.;
-                    pas_scavenger_max_epoch_delta = 0;
+                    pas_scavenger_instance.period_in_milliseconds = 1.;
+                    pas_scavenger_instance.max_epoch_delta = 0;
                 });
 
             addSpotTests(false);
@@ -1430,8 +1430,8 @@ void addAllTests()
             TestScope frequentScavenging(
                 "frequent-scavenging",
                 [] () {
-                    pas_scavenger_period_in_milliseconds = 1.;
-                    pas_scavenger_max_epoch_delta = 0;
+                    pas_scavenger_instance.period_in_milliseconds = 1.;
+                    pas_scavenger_instance.max_epoch_delta = 0;
                 });
 
             addSpotTests(false);
@@ -1470,8 +1470,8 @@ void addAllTests()
             TestScope frequentScavenging(
                 "frequent-scavenging",
                 [] () {
-                    pas_scavenger_period_in_milliseconds = 1.;
-                    pas_scavenger_max_epoch_delta = 0;
+                    pas_scavenger_instance.period_in_milliseconds = 1.;
+                    pas_scavenger_instance.max_epoch_delta = 0;
                 });
 
             addSpotTests(false);

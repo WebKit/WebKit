@@ -61,9 +61,9 @@ void configurePrefaultSupply()
 #if USE(LIBPAS)
     static std::once_flag onceFlag;
     std::call_once(onceFlag, [] {
-        pas_prefault_supply_idle_timeout_in_milliseconds = Options::warmUpMarkedBlockIdleTimeout() * 1000;
-        pas_prefault_supply_target = warmUpMarkedBlocksIsEnabled() ? Options::warmUpMarkedBlockCount() : 0;
-        pas_prefault_supply_fault_in_is_enabled = Options::useBackgroundPrefaultForLargeBuffers() && !VM::isInMiniMode();
+        pas_prefault_supply_instance.idle_timeout_in_milliseconds = Options::warmUpMarkedBlockIdleTimeout() * 1000;
+        pas_prefault_supply_instance.target = warmUpMarkedBlocksIsEnabled() ? Options::warmUpMarkedBlockCount() : 0;
+        pas_prefault_supply_instance.fault_in_is_enabled = Options::useBackgroundPrefaultForLargeBuffers() && !VM::isInMiniMode();
     });
 #endif
 }
@@ -72,7 +72,7 @@ bool warmUpMarkedBlocksAreEnabledForTesting()
 {
 #if USE(LIBPAS)
     configurePrefaultSupply();
-    return !!pas_prefault_supply_target;
+    return !!pas_prefault_supply_instance.target;
 #else
     return false;
 #endif
@@ -92,7 +92,7 @@ void setWarmUpMarkedBlockAllocationShouldFailForTesting(bool shouldFail)
 {
 #if USE(LIBPAS)
     // Read by the libpas filling thread, written here by whichever thread runs the test.
-    __atomic_store_n(&pas_prefault_supply_allocation_should_fail_for_testing, shouldFail, __ATOMIC_RELAXED);
+    __atomic_store_n(&pas_prefault_supply_instance.allocation_should_fail_for_testing, shouldFail, __ATOMIC_RELAXED);
 #else
     UNUSED_PARAM(shouldFail);
 #endif

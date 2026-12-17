@@ -31,11 +31,13 @@
 
 #if PAS_ENABLE_TESTING
 
-pas_race_test_hook_callback pas_race_test_hook_callback_instance = NULL;
-pas_race_test_lock_callback pas_race_test_will_lock_callback = NULL;
-pas_race_test_lock_callback pas_race_test_did_lock_callback = NULL;
-pas_race_test_lock_callback pas_race_test_did_try_lock_callback = NULL;
-pas_race_test_lock_callback pas_race_test_will_unlock_callback = NULL;
+pas_race_test_hooks pas_race_test_hooks_instance = {
+    .hook = NULL,
+    .will_lock = NULL,
+    .did_lock = NULL,
+    .did_try_lock = NULL,
+    .will_unlock = NULL,
+};
 
 #endif /* PAS_ENABLE_TESTING */
 

@@ -36,6 +36,8 @@
 
 #if PAS_ENABLE_BMALLOC && PAS_ENABLE_MARKED_BLOCK
 
+#include "pas_lock.h"
+#include "pas_thread.h"
 #include "pas_utils.h"
 
 PAS_BEGIN_EXTERN_C;
@@ -56,16 +58,6 @@ PAS_BEGIN_EXTERN_C;
 
 #define PAS_PREFAULT_SUPPLY_MAX_BLOCKS 64
 
-/* How many blocks to keep ready, silently capped at PAS_PREFAULT_SUPPLY_MAX_BLOCKS, or zero to
-   disable the supply. Must be set before the first marked_block_heap_try_allocate, and must not
-   change afterwards. */
-PAS_API extern unsigned pas_prefault_supply_target;
-
-/* How long the supply goes without anyone wanting a block before it hands the memory back. The
-   thread exits once a whole interval also passes without a fault-in (see below), and a later take
-   or fault-in starts a new one. */
-PAS_API extern double pas_prefault_supply_idle_timeout_in_milliseconds;
-
 /* What marked_block_heap_try_allocate does: a block that is prefaulted if the supply had one ready,
    and allocated the ordinary way if it did not or the supply is disabled. NULL means the allocation
    failed. */
@@ -76,10 +68,6 @@ PAS_API void pas_prefault_supply_scavenge(void);
 
 /* How many blocks are ready right now. For tests. */
 PAS_API unsigned pas_prefault_supply_block_count(void);
-
-/* Makes the filling thread behave as if the heap were exhausted, so that a test can reach the
-   standing-down path without running the machine out of memory. */
-PAS_API extern bool pas_prefault_supply_allocation_should_fail_for_testing;
 
 /* The same thread also faults in large allocations that have already been handed out, for a client
    that is about to write one from start to end: the client gets the memory at once and writes it
@@ -95,10 +83,6 @@ PAS_API extern bool pas_prefault_supply_allocation_should_fail_for_testing;
    time. */
 #define PAS_PREFAULT_SUPPLY_MIN_FAULT_IN_SIZE ((size_t)1 << 20)
 
-/* Whether allocations ask for a fault-in at all. Set by a client that would rather keep the
-   footprint down; read on every such allocation. */
-PAS_API extern bool pas_prefault_supply_fault_in_is_enabled;
-
 /* Has the thread fault in allocation, which the caller has just allocated from any bmalloc heap and
    is about to write, if it is at least PAS_PREFAULT_SUPPLY_MIN_FAULT_IN_SIZE. */
 PAS_API void pas_prefault_supply_request_fault_in(void* allocation, size_t size);
@@ -112,7 +96,112 @@ struct PAS_ALIGNED(64) pas_prefault_supply_active_fault_in_count {
 };
 typedef struct pas_prefault_supply_active_fault_in_count pas_prefault_supply_active_fault_in_count;
 
-PAS_API extern pas_prefault_supply_active_fault_in_count pas_prefault_supply_num_active_fault_ins;
+/* Advice only, so a fault-in that does not fit pushes out the oldest one, which is the one most
+   likely to have been written already. */
+#define PAS_PREFAULT_SUPPLY_MAX_FAULT_IN_REQUESTS 16
+
+/* A cancellation runs on the free path of every large object, so it takes no lock unless it has
+   to wait for a chunk. That works because the allocation it cancels cannot be queued again while it
+   is being freed, so its slot can only go from holding it to free; and because a slot never moves,
+   a scan cannot step over it. Everything else that writes a slot holds supply_lock. */
+struct pas_prefault_supply_fault_in_request {
+    /* Zero while the slot is free. Cleared by a cancellation without supply_lock, so every access
+       is atomic. The rest of the slot is touched only under supply_lock. */
+    uintptr_t allocation;
+    uintptr_t begin;
+    uintptr_t end;
+    /* Order of arrival, which newest-first serving and oldest-first eviction go by. */
+    uint64_t sequence;
+};
+typedef struct pas_prefault_supply_fault_in_request pas_prefault_supply_fault_in_request;
+
+/* One struct rather than three objects because the layout is the point: num_blocks and demand_count
+   are both written by every take and want one line between them. Separate objects cannot express
+   that, since the compiler groups them by alignment rather than by which thread touches them.
+   thread_is_running and take_found_supply_low ride along, being touched only on the slow path, under
+   supply_lock. */
+struct pas_prefault_supply_state {
+    unsigned num_blocks;
+    /* Counted rather than flagged: a flag has to be cleared, and a take landing next to the clear
+       would be erased rather than merely late. Only ever compared against a snapshot taken one
+       interval earlier, so it may wrap freely. */
+    unsigned demand_count;
+    bool thread_is_running;
+    /* Set by a take that found the supply nearly empty, and cleared by the thread the next time it
+       looks, which resumes refilling unless the thread is backing off. Both happen under
+       supply_lock, so unlike a snapshot of demand_count it cannot miss a take that lands while the
+       thread is starting or busy faulting in. */
+    bool take_found_supply_low;
+};
+typedef struct pas_prefault_supply_state pas_prefault_supply_state;
+
+/* Written by the thread on every chunk, so kept together, and apart from the read-mostly state the
+   allocation and free paths load. */
+struct PAS_ALIGNED(64) pas_prefault_supply_fault_in_chunk_state {
+    /* The allocation whose chunk the thread is faulting in, or zero. Written only by the thread,
+       while it holds chunk_lock. */
+    uintptr_t allocation_being_faulted_in;
+
+    /* Held by the thread while the OS faults in a chunk, so that a cancellation waiting for the
+       chunk waits on a lock, which on Darwin lends the waiter's priority to the thread. Taken after
+       supply_lock, never before it: the thread holds both while it claims a chunk. Nothing else is
+       taken while it is held, which is what lets a cancellation wait for it with the heap lock held. */
+    pas_lock chunk_lock;
+};
+typedef struct pas_prefault_supply_fault_in_chunk_state pas_prefault_supply_fault_in_chunk_state;
+
+/* Everything the supply keeps. Clients set the fields in the first group; the rest is internal.
+   The groups are laid out by which threads write them, so each written group starts a cache line
+   of its own. */
+struct pas_prefault_supply;
+typedef struct pas_prefault_supply pas_prefault_supply;
+
+struct pas_prefault_supply {
+    /* Read-mostly: set once by a client or a test, and read by takes and large allocations. */
+
+    /* How many blocks to keep ready, silently capped at PAS_PREFAULT_SUPPLY_MAX_BLOCKS, or zero to
+       disable the supply. Must be set before the first marked_block_heap_try_allocate, and must not
+       change afterwards. */
+    unsigned target;
+
+    /* How long the supply goes without anyone wanting a block before it hands the memory back. The
+       thread exits once a whole interval also passes without a fault-in (see above), and a later take
+       or fault-in starts a new one. */
+    double idle_timeout_in_milliseconds;
+
+    /* Makes the filling thread behave as if the heap were exhausted, so that a test can reach the
+       standing-down path without running the machine out of memory. */
+    bool allocation_should_fail_for_testing;
+
+    /* Whether allocations ask for a fault-in at all. Set by a client that would rather keep the
+       footprint down; read on every such allocation. */
+    bool fault_in_is_enabled;
+
+    /* Set once if the OS turns out not to support faulting in, after which requests are dropped. */
+    bool fault_in_is_unsupported;
+
+    /* On its own cache line, so that a taker claiming a slot does not also take away the line holding
+       the counters the filler reads on every pass. */
+    PAS_ALIGNED(64) void* slots[PAS_PREFAULT_SUPPLY_MAX_BLOCKS];
+
+    PAS_ALIGNED(64) pas_prefault_supply_state supply_state;
+
+    /* Written by every lock and unlock, so kept off supply_state's line. Everything after it up to
+       fault_in_chunk_state is guarded by it, except as noted for fault_in_requests. */
+    PAS_ALIGNED(64) pthread_mutex_t supply_lock;
+    pthread_cond_t supply_cond;
+
+    pas_prefault_supply_fault_in_request fault_in_requests[PAS_PREFAULT_SUPPLY_MAX_FAULT_IN_REQUESTS];
+    uint64_t next_fault_in_sequence;
+    /* Compared against a snapshot like demand_count, so it may wrap. */
+    unsigned fault_in_request_count;
+
+    pas_prefault_supply_fault_in_chunk_state fault_in_chunk_state;
+
+    pas_prefault_supply_active_fault_in_count num_active_fault_ins;
+};
+
+PAS_API extern pas_prefault_supply pas_prefault_supply_instance;
 
 PAS_API void pas_prefault_supply_cancel_fault_in_slow(void* allocation);
 
@@ -124,7 +213,7 @@ static inline void pas_prefault_supply_cancel_fault_in(void* allocation)
 {
     /* Pairs with the release decrement the thread makes once a chunk is done, so that seeing
        nothing active also means seeing the thread's last chunk as finished. */
-    if (__atomic_load_n(&pas_prefault_supply_num_active_fault_ins.value, __ATOMIC_ACQUIRE))
+    if (__atomic_load_n(&pas_prefault_supply_instance.num_active_fault_ins.value, __ATOMIC_ACQUIRE))
         pas_prefault_supply_cancel_fault_in_slow(allocation);
 }
 

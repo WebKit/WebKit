@@ -88,7 +88,7 @@ static inline uintptr_t pas_tiny_large_map_entry_end(pas_tiny_large_map_entry en
 
 static inline pas_large_heap* pas_tiny_large_map_entry_heap(pas_tiny_large_map_entry entry)
 {
-    return pas_heap_table[(uintptr_t)entry.bytes[3] | ((uintptr_t)entry.bytes[4] << 8)];
+    return pas_heap_table_instance.table[(uintptr_t)entry.bytes[3] | ((uintptr_t)entry.bytes[4] << 8)];
 }
 
 static inline bool pas_tiny_large_map_entry_delegated_to_system_malloc(

@@ -32,8 +32,9 @@
 #include "pas_compact_bootstrap_free_heap.h"
 #include "pas_heap_lock.h"
 
-pas_compact_expendable_memory pas_compact_expendable_memory_header;
-void* pas_compact_expendable_memory_payload;
+pas_compact_expendable_memory pas_compact_expendable_memory_instance = {
+    .payload = NULL,
+};
 
 void* pas_compact_expendable_memory_allocate(size_t size,
                                              size_t alignment,
@@ -41,9 +42,9 @@ void* pas_compact_expendable_memory_allocate(size_t size,
 {
     pas_heap_lock_assert_held();
     
-    PAS_ASSERT(!!pas_compact_expendable_memory_header.header.size == !!pas_compact_expendable_memory_payload);
+    PAS_ASSERT(!!pas_compact_expendable_memory_instance.header.header.size == !!pas_compact_expendable_memory_instance.payload);
 
-    if (!pas_compact_expendable_memory_payload) {
+    if (!pas_compact_expendable_memory_instance.payload) {
         pas_allocation_result new_memory_result;
 
         new_memory_result = pas_compact_bootstrap_free_heap_allocate_with_alignment(
@@ -54,16 +55,16 @@ void* pas_compact_expendable_memory_allocate(size_t size,
         PAS_ASSERT(new_memory_result.did_succeed);
         PAS_ASSERT(new_memory_result.begin);
         
-        pas_compact_expendable_memory_payload = (void*)new_memory_result.begin;
-        pas_expendable_memory_construct(&pas_compact_expendable_memory_header.header,
+        pas_compact_expendable_memory_instance.payload = (void*)new_memory_result.begin;
+        pas_expendable_memory_construct(&pas_compact_expendable_memory_instance.header.header,
                                         PAS_COMPACT_EXPENDABLE_MEMORY_PAYLOAD_SIZE);
     }
 
-    PAS_ASSERT(pas_compact_expendable_memory_header.header.size);
-    PAS_ASSERT(pas_compact_expendable_memory_payload);
+    PAS_ASSERT(pas_compact_expendable_memory_instance.header.header.size);
+    PAS_ASSERT(pas_compact_expendable_memory_instance.payload);
 
-    return pas_expendable_memory_allocate(&pas_compact_expendable_memory_header.header,
-                                          pas_compact_expendable_memory_payload,
+    return pas_expendable_memory_allocate(&pas_compact_expendable_memory_instance.header.header,
+                                          pas_compact_expendable_memory_instance.payload,
                                           size, alignment, pas_compact_expendable_heap_kind, name);
 }
 
@@ -71,11 +72,11 @@ bool pas_compact_expendable_memory_commit_if_necessary(void* object, size_t size
 {
     pas_heap_lock_assert_held();
     
-    PAS_ASSERT(pas_compact_expendable_memory_header.header.size);
-    PAS_ASSERT(pas_compact_expendable_memory_payload);
+    PAS_ASSERT(pas_compact_expendable_memory_instance.header.header.size);
+    PAS_ASSERT(pas_compact_expendable_memory_instance.payload);
 
-    return pas_expendable_memory_commit_if_necessary(&pas_compact_expendable_memory_header.header,
-                                                     pas_compact_expendable_memory_payload,
+    return pas_expendable_memory_commit_if_necessary(&pas_compact_expendable_memory_instance.header.header,
+                                                     pas_compact_expendable_memory_instance.payload,
                                                      object, size);
 }
 
@@ -83,13 +84,13 @@ bool pas_compact_expendable_memory_scavenge(pas_expendable_memory_scavenge_kind 
 {
     pas_heap_lock_assert_held();
 
-    PAS_ASSERT(!!pas_compact_expendable_memory_header.header.size == !!pas_compact_expendable_memory_payload);
+    PAS_ASSERT(!!pas_compact_expendable_memory_instance.header.header.size == !!pas_compact_expendable_memory_instance.payload);
 
-    if (!pas_compact_expendable_memory_payload)
+    if (!pas_compact_expendable_memory_instance.payload)
         return false;
 
-    return pas_expendable_memory_scavenge(&pas_compact_expendable_memory_header.header,
-                                          pas_compact_expendable_memory_payload,
+    return pas_expendable_memory_scavenge(&pas_compact_expendable_memory_instance.header.header,
+                                          pas_compact_expendable_memory_instance.payload,
                                           kind);
 }
 

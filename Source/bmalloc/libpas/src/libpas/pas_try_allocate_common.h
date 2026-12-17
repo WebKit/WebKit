@@ -107,7 +107,7 @@ pas_try_allocate_pgm(
 
     result = pas_allocation_result_create_failure();
 
-    if (PAS_LIKELY(!pas_probabilistic_guard_malloc_can_use || !config.pgm_enabled))
+    if (PAS_LIKELY(!pas_probabilistic_guard_malloc_data_instance.can_use || !config.pgm_enabled))
         return result;
     if (PAS_LIKELY(!pas_probabilistic_guard_malloc_should_call_pgm()))
         return result;

@@ -28,7 +28,27 @@
 
 #include "pas_utils.h"
 
+#if PAS_OS(DARWIN)
+#include <mach/mach_time.h>
+#endif
+
 PAS_BEGIN_EXTERN_C;
+
+#if PAS_OS(DARWIN)
+struct pas_monotonic_time_data;
+typedef struct pas_monotonic_time_data pas_monotonic_time_data;
+
+struct pas_monotonic_time_data {
+    mach_timebase_info_data_t timebase_info;
+
+    /* NULL until timebase_info is filled in, and then &timebase_info. The fast path loads only this,
+       and reads timebase_info through it, so it needs no barrier of its own: the slow path fences
+       between filling in timebase_info and publishing it here. */
+    mach_timebase_info_data_t* timebase_info_ptr;
+};
+
+PAS_API extern pas_monotonic_time_data pas_monotonic_time_data_instance;
+#endif /* PAS_OS(DARWIN) */
 
 PAS_API uint64_t pas_get_current_monotonic_time_nanoseconds(void);
 

@@ -65,20 +65,26 @@ PAS_API bool pas_heap_config_kind_for_each(
     (unsigned)kind < (unsigned)pas_heap_config_kind_num_kinds; \
     kind = (pas_heap_config_kind)((unsigned)kind + 1)
 
-PAS_API extern const pas_heap_config* pas_heap_config_kind_for_config_table[];
+struct pas_heap_config_kinds;
+typedef struct pas_heap_config_kinds pas_heap_config_kinds;
+
+struct pas_heap_config_kinds {
+    const pas_heap_config* config_table[pas_heap_config_kind_num_kinds];
+    unsigned is_active_bitvector[PAS_BITVECTOR_NUM_WORDS(pas_heap_config_kind_num_kinds)];
+};
+
+PAS_API extern pas_heap_config_kinds pas_heap_config_kinds_instance;
 
 static inline const pas_heap_config* pas_heap_config_kind_get_config(pas_heap_config_kind kind)
 {
     PAS_TESTING_ASSERT((unsigned)kind < (unsigned)pas_heap_config_kind_num_kinds);
-    return pas_heap_config_kind_for_config_table[kind];
+    return pas_heap_config_kinds_instance.config_table[kind];
 }
-
-PAS_API extern unsigned pas_heap_config_kind_is_active_bitvector[];
 
 static inline bool pas_heap_config_kind_is_active(pas_heap_config_kind kind)
 {
     PAS_TESTING_ASSERT((unsigned)kind < (unsigned)pas_heap_config_kind_num_kinds);
-    return pas_bitvector_get(pas_heap_config_kind_is_active_bitvector, (size_t)kind);
+    return pas_bitvector_get(pas_heap_config_kinds_instance.is_active_bitvector, (size_t)kind);
 }
 
 /* Returns true if we did set the bit. Must be called with heap lock held. */

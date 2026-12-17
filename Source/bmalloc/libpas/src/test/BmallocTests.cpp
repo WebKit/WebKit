@@ -477,7 +477,7 @@ void testBmallocMallocSizeAcrossHeaps(BmallocHeapVariant variant)
 
 unsigned activeFaultInCount()
 {
-    return __atomic_load_n(&pas_prefault_supply_num_active_fault_ins.value, __ATOMIC_ACQUIRE);
+    return __atomic_load_n(&pas_prefault_supply_instance.num_active_fault_ins.value, __ATOMIC_ACQUIRE);
 }
 
 void waitForFaultInRequestsToBeServed()

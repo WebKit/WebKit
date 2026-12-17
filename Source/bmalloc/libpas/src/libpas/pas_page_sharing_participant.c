@@ -86,7 +86,7 @@ pas_page_sharing_participant_get_payload(pas_page_sharing_participant participan
     case pas_page_sharing_participant_bitfit_directory:
         return &((pas_bitfit_directory*)ptr)->physical_sharing_payload;
     case pas_page_sharing_participant_large_sharing_pool:
-        return &pas_large_sharing_participant_payload.base;
+        return &pas_large_sharing_pool_instance.participant_payload.base;
     }
     PAS_ASSERT(!"Bad participant kind");
     return NULL;
@@ -141,7 +141,7 @@ uint64_t pas_page_sharing_participant_get_use_epoch(pas_page_sharing_participant
     }
     case pas_page_sharing_participant_large_sharing_pool:
         return apply_epoch_offset(
-            pas_large_sharing_participant_payload.use_epoch,
+            pas_large_sharing_pool_instance.participant_payload.use_epoch,
             pas_page_sharing_participant_large_sharing_pool_epoch_offset);
     }
     PAS_ASSERT(!"Bad participant kind");
@@ -169,9 +169,9 @@ pas_page_sharing_participant_get_parent_pool(pas_page_sharing_participant partic
         return NULL;
     case pas_page_sharing_participant_segregated_size_directory:
     case pas_page_sharing_participant_bitfit_directory:
-        return &pas_physical_page_sharing_pool;
+        return &pas_physical_page_sharing_pool_instance.base;
     case pas_page_sharing_participant_large_sharing_pool:
-        return &pas_physical_page_sharing_pool;
+        return &pas_physical_page_sharing_pool_instance.base;
     }
     PAS_ASSERT(!"Bad participant kind");
     return NULL;
@@ -192,7 +192,7 @@ bool pas_page_sharing_participant_is_eligible(pas_page_sharing_participant parti
     case pas_page_sharing_participant_bitfit_directory:
         return !!((pas_bitfit_directory*)ptr)->last_empty_plus_one.value;
     case pas_page_sharing_participant_large_sharing_pool:
-        return !!pas_large_sharing_min_heap_instance.size;
+        return !!pas_large_sharing_pool_instance.min_heap.size;
     }
     PAS_ASSERT(!"Bad participant kind");
     return false;
