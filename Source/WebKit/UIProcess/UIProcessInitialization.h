@@ -30,4 +30,7 @@ namespace WebKit::UIProcess {
 // InitializeWebKit2(), then what only the UIProcess runs. Called before the UIProcess launches or reads anything that needs it.
 void initialize();
 
+// Installs the IPC message table, for lookups that can come before initialize(). Safe on any thread.
+void installMessageTable();
+
 } // namespace WebKit::UIProcess

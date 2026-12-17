@@ -2846,7 +2846,7 @@ def generate_message_names_header(receivers):
         if process_message_table_condition(process):
             result.append('#endif\n')
     result.append('\n')
-    result.append('// Installs the table that this process looks messages up in. Until a process installs one, it uses the complete table.\n')
+    result.append('// Installs the table this process looks messages up in. Install one before the first lookup: debug builds assert, release builds fall back to the complete table.\n')
     result.append('void setMessageTable(const MessageTable&);\n')
     result.append('\n')
     result.append('namespace Detail {\n')
@@ -3046,6 +3046,7 @@ def generate_message_names_lookup_implementation(receivers):
     result.append('\n')
     result.append('const MessageTable& installCompleteMessageTableIfNoneInstalled()\n')
     result.append('{\n')
+    result.append('    ASSERT_NOT_REACHED_WITH_MESSAGE("No IPC message table is installed: call IPC::setMessageTable() before the first lookup");\n')
     result.append('    // If the process installed its own table in the meantime, keep it.\n')
     result.append('    const MessageTable* installed = nullptr;\n')
     result.append('    if (installedMessageTable.compare_exchange_strong(installed, &completeMessageTable(), std::memory_order_relaxed))\n')

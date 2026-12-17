@@ -27,11 +27,23 @@
 #include "IPCTestUtilities.h"
 
 #include "Helpers/Test.h"
+#include "MessageNames.h"
 #include <wtf/text/MakeString.h>
 #include <wtf/threads/BinarySemaphore.h>
 #include <wtf/TZoneMallocInlines.h>
 
 namespace TestWebKitAPI {
+
+// TestIPC is both ends of its connections, so it uses the complete table.
+class MessageTableEnvironment : public testing::Environment {
+public:
+    void SetUp() override
+    {
+        IPC::setMessageTable(IPC::completeMessageTable());
+    }
+};
+
+static testing::Environment* const messageTableEnvironment = testing::AddGlobalTestEnvironment(new MessageTableEnvironment);
 
 WTF_MAKE_TZONE_ALLOCATED_IMPL(MockConnectionClient);
 
