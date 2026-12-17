@@ -1,0 +1,52 @@
+<!DOCTYPE HTML>
+<html>
+<head>
+<script src="../../resources/accessibility-helper.js"></script>
+<script src="../../resources/js-test.js"></script>
+</head>
+<body>
+
+<div id="content">
+<div id="switch-readonly" role="switch" aria-checked="true" aria-readonly="true" tabindex="0">Wi-Fi</div>
+<div id="switch" role="switch" aria-checked="true" tabindex="0">Bluetooth</div>
+<div id="switch-readonly-false" role="switch" aria-checked="false" aria-readonly="false" tabindex="0">Airplane Mode</div>
+
+<div id="checkbox-readonly" role="checkbox" aria-checked="true" aria-readonly="true" tabindex="0">Terms</div>
+<div id="checkbox" role="checkbox" aria-checked="false" tabindex="0">Newsletter</div>
+<div id="checkbox-readonly-false" role="checkbox" aria-checked="false" aria-readonly="false" tabindex="0">Offers</div>
+
+<input id="native-checkbox" type="checkbox" aria-label="Native">
+
+<div id="becomes-readonly" role="switch" aria-checked="false" aria-readonly="false" tabindex="0">Location</div>
+</div>
+
+<script>
+var output = "This test ensures switches and checkboxes with aria-readonly=true have the read-only trait on iOS.\n\n";
+
+function hasReadOnlyTrait(id) {
+    return accessibilityController.accessibleElementById(id).hasReadOnlyTrait;
+}
+
+if (window.accessibilityController) {
+    window.jsTestIsAsync = true;
+
+    for (var id of ["switch-readonly", "checkbox-readonly"]) {
+        output += expect(`hasReadOnlyTrait("${id}")`, "true");
+        output += expect(`accessibilityController.accessibleElementById("${id}").hasButtonTrait`, "true");
+    }
+
+    for (var id of ["switch", "switch-readonly-false", "checkbox", "checkbox-readonly-false", "native-checkbox", "becomes-readonly"])
+        output += expect(`hasReadOnlyTrait("${id}")`, "false");
+
+    setTimeout(async function() {
+        document.getElementById("becomes-readonly").setAttribute("aria-readonly", "true");
+        output += await expectAsync(`hasReadOnlyTrait("becomes-readonly")`, "true");
+
+        document.getElementById("content").style.visibility = "hidden";
+        debug(output);
+        finishJSTest();
+    }, 0);
+}
+</script>
+</body>
+</html>

@@ -110,6 +110,7 @@ typedef void (*AXPostedNotificationCallback)(id element, NSString* notification,
 - (UIAccessibilityTraits)_axMenuItemTrait;
 - (UIAccessibilityTraits)_axPopupButtonTrait;
 - (UIAccessibilityTraits)_axButtonTrait;
+- (UIAccessibilityTraits)_axReadOnlyTrait;
 - (id)_accessibilityFieldsetAncestor;
 - (BOOL)_accessibilityHasTouchEventListener;
 - (NSString *)accessibilityExpandedTextValue;
@@ -1051,6 +1052,12 @@ bool AccessibilityUIElementIOS::hasButtonTrait()
 {
     auto traits = [m_element accessibilityTraits];
     return (traits & [m_element _axButtonTrait]) == [m_element _axButtonTrait];
+}
+
+bool AccessibilityUIElementIOS::hasReadOnlyTrait()
+{
+    auto traits = [m_element accessibilityTraits];
+    return (traits & [m_element _axReadOnlyTrait]) == [m_element _axReadOnlyTrait];
 }
 
 RefPtr<AccessibilityUIElement> AccessibilityUIElementIOS::fieldsetAncestorElement()

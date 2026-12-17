@@ -420,6 +420,7 @@ public:
     virtual bool hasMenuItemTrait();
     virtual bool hasPopupButtonTrait();
     virtual bool hasButtonTrait();
+    virtual bool hasReadOnlyTrait();
     virtual RefPtr<AccessibilityUIElement> fieldsetAncestorElement();
 
     virtual bool isInsertion() const;

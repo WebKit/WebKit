@@ -571,6 +571,11 @@ bool AccessibilityUIElement::hasPopupButtonTrait()
     return false;
 }
 
+bool AccessibilityUIElement::hasReadOnlyTrait()
+{
+    return false;
+}
+
 bool AccessibilityUIElement::hasTabBarTrait()
 {
     return false;

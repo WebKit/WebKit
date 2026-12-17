@@ -359,6 +359,7 @@ static AccessibilityObjectWrapper* AccessibilityUnignoredAncestor(AccessibilityO
 - (uint64_t)_axSearchFieldTrait { return (1 << 19); }
 - (uint64_t)_axTextAreaTrait { return (1 << 20); }
 - (uint64_t)_axUpdatesFrequentlyTrait { return (1 << 21); }
+- (uint64_t)_axReadOnlyTrait { return (1ULL << 51); }
 
 - (NSString *)accessibilityDOMIdentifier
 {
@@ -969,6 +970,8 @@ static AccessibilityObjectWrapper *ancestorWithRole(const AXCoreObject& descenda
     case AccessibilityRole::Checkbox:
     case AccessibilityRole::Switch:
         traits |= ([self _axButtonTrait] | [self _axToggleTrait]);
+        if (backingObject->supportsReadOnly() && backingObject->readOnlyValue() == "true"_s)
+            traits |= [self _axReadOnlyTrait];
         break;
     case AccessibilityRole::Heading:
         traits |= [self _axHeaderTrait];

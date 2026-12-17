@@ -359,6 +359,7 @@ interface AccessibilityUIElement {
     readonly attribute boolean hasMenuItemTrait;
     readonly attribute boolean hasPopupButtonTrait;
     readonly attribute boolean hasButtonTrait;
+    readonly attribute boolean hasReadOnlyTrait;
     AccessibilityUIElement fieldsetAncestorElement();
     AccessibilityUIElement focusableAncestor();
     AccessibilityUIElement editableAncestor();

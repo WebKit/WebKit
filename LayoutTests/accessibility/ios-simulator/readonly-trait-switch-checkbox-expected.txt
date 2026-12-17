@@ -1,0 +1,18 @@
+This test ensures switches and checkboxes with aria-readonly=true have the read-only trait on iOS.
+
+PASS: hasReadOnlyTrait("switch-readonly") === true
+PASS: accessibilityController.accessibleElementById("switch-readonly").hasButtonTrait === true
+PASS: hasReadOnlyTrait("checkbox-readonly") === true
+PASS: accessibilityController.accessibleElementById("checkbox-readonly").hasButtonTrait === true
+PASS: hasReadOnlyTrait("switch") === false
+PASS: hasReadOnlyTrait("switch-readonly-false") === false
+PASS: hasReadOnlyTrait("checkbox") === false
+PASS: hasReadOnlyTrait("checkbox-readonly-false") === false
+PASS: hasReadOnlyTrait("native-checkbox") === false
+PASS: hasReadOnlyTrait("becomes-readonly") === false
+PASS: hasReadOnlyTrait("becomes-readonly") === true
+
+PASS successfullyParsed is true
+
+TEST COMPLETE
+

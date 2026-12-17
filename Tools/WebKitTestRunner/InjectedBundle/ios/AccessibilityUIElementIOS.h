@@ -157,6 +157,7 @@ public:
     bool hasMenuItemTrait() override;
     bool hasPopupButtonTrait() override;
     bool hasButtonTrait() override;
+    bool hasReadOnlyTrait() override;
 
     bool isSearchField() const override;
     bool isSwitch() const override;
