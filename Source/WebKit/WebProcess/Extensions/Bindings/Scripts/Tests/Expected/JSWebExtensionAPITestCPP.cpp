@@ -1144,7 +1144,7 @@ JSValueRef JSWebExtensionAPITestCPP::isIncognito(JSContextRef context, JSObjectR
     if (!impl) [[unlikely]]
         return JSValueMakeUndefined(context);
 
-    RELEASE_LOG_DEBUG(Extensions, "Called getter testCPP.incognito in %" PUBLIC_LOG_STRING " world", makeUTF8CString(toDebugString(impl->contentWorldType())));
+    RELEASE_LOG_DEBUG(Extensions, "Called getter testCPP.incognito in %" PUBLIC_LOG_STRING " world", toDebugString(impl->contentWorldType()));
 
     SUPPRESS_UNCOUNTED_ARG return JSValueMakeBoolean(context, impl->isIncognito());
 }
@@ -1157,7 +1157,7 @@ JSValueRef JSWebExtensionAPITestCPP::isUserGestureActive(JSContextRef context, J
     if (!impl) [[unlikely]]
         return JSValueMakeUndefined(context);
 
-    RELEASE_LOG_DEBUG(Extensions, "Called getter testCPP.isUserGestureActive in %" PUBLIC_LOG_STRING " world", makeUTF8CString(toDebugString(impl->contentWorldType())));
+    RELEASE_LOG_DEBUG(Extensions, "Called getter testCPP.isUserGestureActive in %" PUBLIC_LOG_STRING " world", toDebugString(impl->contentWorldType()));
 
     SUPPRESS_UNCOUNTED_ARG return JSValueMakeBoolean(context, impl->isUserGestureActive());
 }
