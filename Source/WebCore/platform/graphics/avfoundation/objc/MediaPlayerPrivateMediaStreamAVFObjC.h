@@ -277,11 +277,15 @@ private:
     DisplayMode m_displayMode { None };
     PlaybackState m_playbackState { PlaybackState::None };
 
-    // Used on both main thread and sample thread.
+    // Used on both main thread and sample thread. Written on the main thread under m_sampleBufferDisplayLayerLock.
     RefPtr<SampleBufferDisplayLayer> m_sampleBufferDisplayLayer;
     Lock m_sampleBufferDisplayLayerLock;
-    // Written on main thread, read on sample thread.
+    // Written on main thread under m_sampleBufferDisplayLayerLock, read on sample thread.
+#ifdef RC_REMOVE_SEC_ACCEL_4
     bool m_canEnqueueDisplayLayer { false };
+#else
+    bool m_canEnqueueDisplayLayer WTF_GUARDED_BY_LOCK(m_sampleBufferDisplayLayerLock) { false };
+#endif
     // Used on sample thread.
     VideoFrameRotation m_videoRotation { };
     bool m_videoMirrored { false };

@@ -420,9 +420,18 @@ void MediaPlayerPrivateMediaStreamAVFObjC::ensureLayers()
     if (size.isEmpty() || m_intrinsicSize.isEmpty())
         return;
 
+#ifdef RC_REMOVE_SEC_ACCEL_4
     m_canEnqueueDisplayLayer = false;
     RefPtr sampleBufferDisplayLayer = SampleBufferDisplayLayer::create(*this);
     m_sampleBufferDisplayLayer = sampleBufferDisplayLayer;
+#else
+    RefPtr sampleBufferDisplayLayer = SampleBufferDisplayLayer::create(*this);
+    {
+        Locker locker { m_sampleBufferDisplayLayerLock };
+        m_canEnqueueDisplayLayer = false;
+        m_sampleBufferDisplayLayer = sampleBufferDisplayLayer;
+    }
+#endif
     ERROR_LOG_IF(!sampleBufferDisplayLayer, LOGIDENTIFIER, "Creating the SampleBufferDisplayLayer failed.");
     if (!sampleBufferDisplayLayer)
         return;
@@ -451,7 +460,14 @@ void MediaPlayerPrivateMediaStreamAVFObjC::layersAreInitialized(IntSize size, bo
 {
     if (!didSucceed) {
         ERROR_LOG(LOGIDENTIFIER, "Initializing the SampleBufferDisplayLayer failed.");
+#ifdef RC_REMOVE_SEC_ACCEL_4
         m_sampleBufferDisplayLayer = nullptr;
+#else
+        {
+            Locker locker { m_sampleBufferDisplayLayerLock };
+            m_sampleBufferDisplayLayer = nullptr;
+        }
+#endif
         updateLayersAsNeeded();
         return;
     }
@@ -473,7 +489,14 @@ void MediaPlayerPrivateMediaStreamAVFObjC::layersAreInitialized(IntSize size, bo
 
     [m_boundsChangeListener begin:rootLayer];
 
+#ifdef RC_REMOVE_SEC_ACCEL_4
     m_canEnqueueDisplayLayer = true;
+#else
+    {
+        Locker locker { m_sampleBufferDisplayLayerLock };
+        m_canEnqueueDisplayLayer = true;
+    }
+#endif
 
     for (auto& promise : std::exchange(m_layerHostingContextPromises, { }))
         promise.resolve(sampleBufferDisplayLayer->hostingContext());
