@@ -94,6 +94,7 @@ private:
     static void adjustMaskLayers(Style::ComputedStyle&);
     static void adjustScrollTimelines(Style::ComputedStyle&);
     static void adjustViewTimelines(Style::ComputedStyle&);
+    static void adjustTimelineTriggers(Style::ComputedStyle&);
 
     static OptionSet<EventListenerRegionType> computeEventListenerRegionTypes(const Document&, const Style::ComputedStyle&, const EventTarget&, OptionSet<EventListenerRegionType>);
 

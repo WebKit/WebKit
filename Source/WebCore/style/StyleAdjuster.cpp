@@ -524,9 +524,10 @@ void Adjuster::adjustFromBuilder(Style::ComputedStyle& style)
     adjustBackgroundLayers(style);
     adjustMaskLayers(style);
 
-    // Do the same for scroll-timeline and view-timeline longhands.
+    // Do the same for scroll-timeline, view-timeline and timeline-trigger longhands.
     adjustScrollTimelines(style);
     adjustViewTimelines(style);
+    adjustTimelineTriggers(style);
 }
 
 void Adjuster::adjustFirstLetterStyle(Style::ComputedStyle& style)
@@ -1610,6 +1611,14 @@ void Adjuster::adjustViewTimelines(Style::ComputedStyle& style)
         return;
 
     style.ensureViewTimelines().prepareForUse();
+}
+
+void Adjuster::adjustTimelineTriggers(Style::ComputedStyle& style)
+{
+    if (style.timelineTriggers().isInitial())
+        return;
+
+    style.ensureTimelineTriggers().prepareForUse();
 }
 
 } // namespace WebCore::Style
