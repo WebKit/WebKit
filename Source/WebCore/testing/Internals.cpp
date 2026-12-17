@@ -7237,8 +7237,8 @@ bool Internals::hasHistoryActionActivation()
 
 bool Internals::consumeHistoryActionUserActivation()
 {
-    if (auto* document = contextDocument()) {
-        if (auto* window = document->window())
+    if (RefPtr document = contextDocument()) {
+        if (RefPtr window = document->window())
             return window->consumeHistoryActionUserActivation();
     }
     return false;

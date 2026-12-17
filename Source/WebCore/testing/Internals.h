@@ -1127,7 +1127,7 @@ public:
 
     NODELETE bool hasHistoryActionActivation();
 
-    NODELETE bool consumeHistoryActionUserActivation();
+    bool consumeHistoryActionUserActivation();
 
     enum class UserInterfaceLayoutDirection : uint8_t { LTR, RTL };
     void setUserInterfaceLayoutDirection(UserInterfaceLayoutDirection);

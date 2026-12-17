@@ -963,7 +963,8 @@ public:
     void updateRemoteIntersectionObservers();
 
     void updateUserActivationState(const Vector<WebCore::FrameIdentifier>&, MonotonicTime, std::optional<WebCore::UserGestureTokenIdentifier>);
-    void consumeUserActivations(const Vector<WebCore::FrameIdentifier>&);
+    void consumeUserActivations();
+    void consumeHistoryActionUserActivations();
     void revokeForcedUserActivation(WebCore::UserGestureTokenIdentifier);
     void updateLastHandledUserGestureTimestamp(const Vector<WebCore::FrameIdentifier>&, MonotonicTime);
 

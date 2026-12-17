@@ -12338,30 +12338,25 @@ void WebPageProxy::didHandleFirstUserGesture(IPC::Connection& connection, FrameI
 
 void WebPageProxy::didConsumeUserActivation(IPC::Connection& connection, FrameIdentifier sourceFrameID)
 {
-    Ref senderProcess = WebProcessProxy::fromConnection(connection);
-
-    RefPtr sourceFrame = WebFrameProxy::webFrame(sourceFrameID);
-    if (!sourceFrame)
+    RefPtr senderProcess = validatedUserActivationSenderProcess(connection, sourceFrameID, std::nullopt);
+    if (!senderProcess)
         return;
 
-    if (&sourceFrame->process() != senderProcess.ptr())
-        return;
-
-    RefPtr mainFrame = this->mainFrame();
-    if (!mainFrame)
-        return;
-
-    HashMap<Ref<WebProcessProxy>, Vector<FrameIdentifier>> framesByProcess;
-    for (RefPtr frame = mainFrame; frame; frame = frame->traverseNext(nullptr)) {
-        Ref process = frame->process();
-        if (process.ptr() == senderProcess.ptr())
-            continue;
-        framesByProcess.add(process, Vector<FrameIdentifier> { }).iterator->value.append(frame->frameID());
+    for (Ref process : webContentProcessesWithFrame()) {
+        if (process.ptr() != senderProcess.get())
+            process->send(Messages::WebPage::ConsumeUserActivations(), webPageIDInProcess(process));
     }
+}
 
-    for (auto& [process, frameIDs] : borrow(framesByProcess)) {
-        Ref protectedProcess = process;
-        protectedProcess->send(Messages::WebPage::ConsumeUserActivations(frameIDs), webPageIDInProcess(protectedProcess));
+void WebPageProxy::didConsumeHistoryActionUserActivation(IPC::Connection& connection, FrameIdentifier sourceFrameID)
+{
+    RefPtr senderProcess = validatedUserActivationSenderProcess(connection, sourceFrameID, std::nullopt);
+    if (!senderProcess)
+        return;
+
+    for (Ref process : webContentProcessesWithFrame()) {
+        if (process.ptr() != senderProcess.get())
+            process->send(Messages::WebPage::ConsumeHistoryActionUserActivations(), webPageIDInProcess(process));
     }
 }
 

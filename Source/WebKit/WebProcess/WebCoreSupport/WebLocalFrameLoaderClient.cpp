@@ -1255,6 +1255,11 @@ void WebLocalFrameLoaderClient::didConsumeUserActivation()
     WebFrameLoaderClient::didConsumeUserActivation();
 }
 
+void WebLocalFrameLoaderClient::didConsumeHistoryActionUserActivation()
+{
+    WebFrameLoaderClient::didConsumeHistoryActionUserActivation();
+}
+
 void WebLocalFrameLoaderClient::didRevokeForcedUserActivation(WebCore::UserGestureTokenIdentifier forcedActivationToken)
 {
     WebFrameLoaderClient::didRevokeForcedUserActivation(forcedActivationToken);

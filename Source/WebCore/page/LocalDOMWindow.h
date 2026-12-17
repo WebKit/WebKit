@@ -169,7 +169,7 @@ public:
     void carryOverStickyActivationFromPreviousWindow(const LocalDOMWindow& previousWindow, const SecurityOrigin& previousOrigin, const StickyActivationCarryOverTarget&);
     WEBCORE_EXPORT bool consumeTransientActivation();
     NODELETE WEBCORE_EXPORT bool hasHistoryActionActivation() const;
-    NODELETE WEBCORE_EXPORT bool consumeHistoryActionUserActivation();
+    WEBCORE_EXPORT bool consumeHistoryActionUserActivation();
     NODELETE WEBCORE_EXPORT static Seconds transientActivationDuration();
 
     struct ClickEventData {

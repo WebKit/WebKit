@@ -1759,18 +1759,28 @@ void WebPage::updateLastHandledUserGestureTimestamp(const Vector<FrameIdentifier
     }
 }
 
-void WebPage::consumeUserActivations(const Vector<FrameIdentifier>& frameIDs)
+void WebPage::consumeUserActivations()
 {
-    for (auto frameID : borrow(frameIDs)) {
-        RefPtr webFrame = WebProcess::singleton().webFrame(frameID);
-        if (!webFrame || webFrame->page() != this)
-            continue;
-        RefPtr localFrame = webFrame->coreLocalFrame();
-        if (!localFrame)
-            continue;
-        if (RefPtr window = localFrame->window())
+    RefPtr page = corePage();
+    if (!page)
+        return;
+
+    page->forEachLocalFrame([](LocalFrame& frame) {
+        if (RefPtr window = frame.window())
             window->consumeLastActivationIfNecessary();
-    }
+    });
+}
+
+void WebPage::consumeHistoryActionUserActivations()
+{
+    RefPtr page = corePage();
+    if (!page)
+        return;
+
+    page->forEachLocalFrame([](LocalFrame& frame) {
+        if (RefPtr window = frame.window())
+            window->consumeHistoryActionActivation();
+    });
 }
 
 void WebPage::revokeForcedUserActivation(UserGestureTokenIdentifier forcedActivationToken)

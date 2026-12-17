@@ -323,6 +323,12 @@ void WebFrameLoaderClient::didConsumeUserActivation()
         webPage->send(Messages::WebPageProxy::DidConsumeUserActivation(m_frame->frameID()));
 }
 
+void WebFrameLoaderClient::didConsumeHistoryActionUserActivation()
+{
+    if (RefPtr webPage = m_frame->page())
+        webPage->send(Messages::WebPageProxy::DidConsumeHistoryActionUserActivation(m_frame->frameID()));
+}
+
 void WebFrameLoaderClient::didRevokeForcedUserActivation(WebCore::UserGestureTokenIdentifier forcedActivationToken)
 {
     if (RefPtr webPage = m_frame->page())

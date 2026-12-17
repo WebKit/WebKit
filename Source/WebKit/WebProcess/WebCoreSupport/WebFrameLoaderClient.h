@@ -87,6 +87,7 @@ protected:
 
     void didNotifyUserActivation(MonotonicTime, std::optional<WebCore::UserGestureTokenIdentifier> forcedActivationToken);
     void didConsumeUserActivation();
+    void didConsumeHistoryActionUserActivation();
     void didRevokeForcedUserActivation(WebCore::UserGestureTokenIdentifier);
     void didHandleFirstUserGesture(MonotonicTime);
 

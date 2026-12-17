@@ -249,7 +249,8 @@ messages -> WebPage WantsAsyncDispatchMessage {
     AllFrameTreeSyncDataChangedInAnotherProcess(WebCore::FrameIdentifier frameID, Ref<WebCore::FrameTreeSyncData> frameTreeSyncData)
 
     UpdateUserActivationState(Vector<WebCore::FrameIdentifier> frameIDs, MonotonicTime activationTime, std::optional<WebCore::UserGestureTokenIdentifier> forcedActivationToken)
-    ConsumeUserActivations(Vector<WebCore::FrameIdentifier> frameIDs)
+    ConsumeUserActivations()
+    ConsumeHistoryActionUserActivations()
     RevokeForcedUserActivation(WebCore::UserGestureTokenIdentifier forcedActivationToken)
     UpdateLastHandledUserGestureTimestamp(Vector<WebCore::FrameIdentifier> frameIDs, MonotonicTime gestureTime)
 
