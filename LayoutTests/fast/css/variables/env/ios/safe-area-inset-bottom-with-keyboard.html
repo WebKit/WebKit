@@ -1,0 +1,67 @@
+<!DOCTYPE html> <!-- webkit-test-runner [ useFlexibleViewport=true ] -->
+<html>
+<head>
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+    <style>
+        #target {
+            padding-top: env(safe-area-inset-top);
+            padding-right: env(safe-area-inset-right);
+            padding-bottom: env(safe-area-inset-bottom);
+            padding-left: env(safe-area-inset-left);
+        }
+        input {
+            width: 200px;
+            height: 50px;
+        }
+    </style>
+    <script src="../../../../../resources/js-test.js"></script>
+    <script src="../../../../../resources/ui-helper.js"></script>
+</head>
+<body>
+    <input id="input" type="text">
+    <div id="target"></div>
+    <script>
+        description("Tests that env(safe-area-inset-bottom) becomes 0 while the software keyboard covers the bottom of the web view, and is restored when it is dismissed.");
+        jsTestIsAsync = true;
+
+        function padding(side)
+        {
+            return getComputedStyle(document.getElementById("target"))[`padding-${side}`];
+        }
+
+        function checkUnchangedSides()
+        {
+            shouldBeEqualToString("padding('top')", "20px");
+            shouldBeEqualToString("padding('right')", "10px");
+            shouldBeEqualToString("padding('left')", "15px");
+        }
+
+        addEventListener("load", async () => {
+            const input = document.getElementById("input");
+
+            await UIHelper.setHardwareKeyboardAttached(false);
+            await UIHelper.setSafeAreaInsets(20, 10, 34, 15);
+
+            debug("Before showing the keyboard:");
+            shouldBeEqualToString("padding('bottom')", "34px");
+            checkUnchangedSides();
+
+            await UIHelper.activateElementAndWaitForInputSession(input);
+            await UIHelper.waitForKeyboardToShow();
+
+            debug("\nWhile the keyboard is shown:");
+            await shouldBecomeEqual("padding('bottom')", "'0px'");
+            checkUnchangedSides();
+
+            await UIHelper.deactivateFormControl(input);
+            await UIHelper.waitForKeyboardToHide();
+
+            debug("\nAfter dismissing the keyboard:");
+            await shouldBecomeEqual("padding('bottom')", "'34px'");
+            checkUnchangedSides();
+
+            finishJSTest();
+        });
+    </script>
+</body>
+</html>
