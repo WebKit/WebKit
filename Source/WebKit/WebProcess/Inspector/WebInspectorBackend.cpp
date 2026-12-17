@@ -99,7 +99,8 @@ WebInspectorBackend::WebInspectorBackend(WebPage& page)
 
 WebInspectorBackend::~WebInspectorBackend()
 {
-    disableNetworkInstrumentation();
+    tearDownInstrumentation();
+    ASSERT(!m_hasRemoteInstrumentationConnection);
 
     if (RefPtr frontendConnection = m_frontendConnection)
         frontendConnection->invalidate();
@@ -187,6 +188,23 @@ void WebInspectorBackend::close()
         return;
 
     closeFrontendConnection();
+}
+
+void WebInspectorBackend::disconnectFromPage()
+{
+    // WebPage::close() can run in a nested run loop while WebPage::dispatchMessage() still holds a ref to this backend.
+    tearDownInstrumentation();
+    close();
+}
+
+void WebInspectorBackend::tearDownInstrumentation()
+{
+    disableNetworkInstrumentation();
+
+    // Don't call disablePageInstrumentation(): its applyLocally() would run media query listeners in the closing page.
+    m_framePageAgentProxies.clear();
+    m_pageInstrumentationEnabled = false;
+    updateRemoteInstrumentation();
 }
 
 void WebInspectorBackend::evaluateScriptForTest(const String& script)
@@ -418,6 +436,24 @@ void WebInspectorBackend::ensureNetworkInstrumentationForFrame(LocalFrame& frame
     m_frameNetworkAgentProxies.add(frameID, WTF::move(proxy));
 }
 
+void WebInspectorBackend::updateRemoteInstrumentation()
+{
+    bool shouldConnect = m_networkInstrumentationEnabled || m_pageInstrumentationEnabled;
+    if (m_hasRemoteInstrumentationConnection == shouldConnect)
+        return;
+
+    RefPtr page = m_page;
+    RefPtr corePage = page ? page->corePage() : nullptr;
+    if (!corePage)
+        return;
+
+    m_hasRemoteInstrumentationConnection = shouldConnect;
+    if (shouldConnect)
+        corePage->inspectorController().connectRemoteInstrumentation();
+    else
+        corePage->inspectorController().disconnectRemoteInstrumentation();
+}
+
 void WebInspectorBackend::enableNetworkInstrumentation()
 {
     if (!m_page)
@@ -430,7 +466,7 @@ void WebInspectorBackend::enableNetworkInstrumentation()
     if (!m_networkInstrumentationEnabled) {
         m_networkInstrumentationEnabled = true;
         corePage->settings().setDeveloperExtrasEnabled(true);
-        corePage->inspectorController().connectRemoteInstrumentation();
+        updateRemoteInstrumentation();
 
         // Use the page's content size limit, and buffer certificates only when the page opts in, matching PageNetworkAgent.
         CheckedRef resourceDataStore = m_resourceDataStore;
@@ -461,10 +497,10 @@ void WebInspectorBackend::disableNetworkInstrumentation()
     if (!m_page)
         return;
 
-    if (RefPtr corePage = m_page->corePage()) {
+    if (RefPtr corePage = m_page->corePage())
         corePage->setResourceCachingDisabledByWebInspector(false);
-        corePage->inspectorController().disconnectRemoteInstrumentation();
-    }
+
+    updateRemoteInstrumentation();
 
     // Loads that Web Inspector paused go on unchanged once nobody can resolve them.
     if (RefPtr page = m_page)
@@ -822,6 +858,7 @@ void WebInspectorBackend::enablePageInstrumentation()
 
     RefPtr corePage = m_page->corePage();
     corePage->settings().setDeveloperExtrasEnabled(true);
+    updateRemoteInstrumentation();
 
     // Install every proxy before applying anything: applyLocally() can run page script synchronously
     // (media query change listeners), and that script can detach a frame later in the snapshot.
@@ -850,6 +887,7 @@ void WebInspectorBackend::disablePageInstrumentation()
     // DisablePageInstrumentation IPC, not process teardown).
     m_framePageAgentProxies.clear();
     m_pageInstrumentationEnabled = false;
+    updateRemoteInstrumentation();
 
     // Reset so a later re-enable seeds fresh proxies as off; the UIProcess ProxyingPageAgent also
     // resets on disable().

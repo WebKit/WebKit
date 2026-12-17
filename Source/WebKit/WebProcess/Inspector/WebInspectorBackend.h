@@ -164,7 +164,7 @@ public:
 
     void setFrontendConnection(IPC::Connection::Handle&&);
 
-    void disconnectFromPage() { close(); }
+    void disconnectFromPage();
 
 private:
     friend class WebInspectorBackendClient;
@@ -183,6 +183,9 @@ private:
 
     void ensureNetworkInstrumentationForFrame(WebCore::LocalFrame&);
     void ensurePageInstrumentationForFrame(WebCore::LocalFrame&);
+
+    void updateRemoteInstrumentation();
+    void tearDownInstrumentation();
 
     WeakPtr<WebPage> m_page;
 
@@ -208,6 +211,7 @@ private:
 
     HashMap<WebCore::FrameIdentifier, std::unique_ptr<PageAgentProxy>> m_framePageAgentProxies;
     bool m_pageInstrumentationEnabled { false };
+    bool m_hasRemoteInstrumentationConnection { false };
 
     // Latest paint-rects toggle and bootstrap script for this process, remembered so a proxy created later by
     // ensurePageInstrumentationForFrame starts in the correct state (the UIProcess replays state

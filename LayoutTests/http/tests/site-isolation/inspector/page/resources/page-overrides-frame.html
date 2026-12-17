@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<style>
+body { color: blue; }
+@media print {
+    body { color: green; }
+}
+</style>
+<script>
+let seenByFirstScript = window.bootstrapValue ?? null;
+
+function report(type) {
+    parent.postMessage({
+        type,
+        seenByFirstScript,
+        runCount: window.bootstrapRunCount ?? 0,
+        color: getComputedStyle(document.body).color,
+    }, "*");
+}
+
+window.addEventListener("message", (event) => {
+    switch (event.data.command) {
+    case "disconnectFrameInspectorTarget":
+        testRunner.disconnectFrameInspectorTarget();
+        report("FrameTargetDisconnected");
+        break;
+    case "report":
+        report("FrameState");
+        break;
+    case "navigate":
+        location.search = event.data.query;
+        break;
+    }
+});
+
+window.addEventListener("load", () => report("FrameLoaded"));
+</script>
+<p>Cross-origin frame for the Page overrides test.</p>

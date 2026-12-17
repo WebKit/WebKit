@@ -403,11 +403,7 @@ void PageInspectorController::disconnectAllFrontends()
 
 void PageInspectorController::connectRemoteInstrumentation()
 {
-    // Called before any frontend connects to this WebProcess. The UIProcess has an
-    // active frontend on the web-page target and needs this WebProcess to participate
-    // in instrumentation (e.g., network events) before connectFrontend() is called.
-    // frontendCreated() / registerInstrumentingAgents() make InspectorInstrumentation
-    // hooks active so that FrameNetworkAgentProxy can observe early page loads.
+    // Lets InspectorInstrumentation hooks reach the Network and Page agent proxies when no frontend is connected in this process.
     InspectorInstrumentation::frontendCreated();
     InspectorInstrumentation::registerInstrumentingAgents(m_instrumentingAgents.get());
 }

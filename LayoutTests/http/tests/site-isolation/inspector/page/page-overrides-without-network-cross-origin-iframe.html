@@ -1,0 +1,107 @@
+<!-- webkit-test-runner [ SiteIsolationEnabled=true ] -->
+<!DOCTYPE html>
+<script src="../../../inspector/resources/inspector-test.js"></script>
+<script>
+let frame;
+
+function addCrossOriginFrame() {
+    let crossOriginHost = location.hostname === "localhost" ? "127.0.0.1" : "localhost";
+    frame = document.createElement("iframe");
+    frame.src = `http://${crossOriginHost}:8000/site-isolation/inspector/page/resources/page-overrides-frame.html?1`;
+    document.body.appendChild(frame);
+}
+
+function postToFrame(message) {
+    frame.contentWindow.postMessage(message, "*");
+}
+
+window.addEventListener("message", (event) => {
+    TestPage.dispatchEventToFrontend(event.data.type, event.data);
+});
+
+function test() {
+    async function evaluateInPageAndAwaitEvent(expression, eventName) {
+        let [event] = await Promise.all([
+            InspectorTest.awaitEvent(eventName),
+            InspectorTest.evaluateInPage(expression),
+        ]);
+        return event.data;
+    }
+
+    // Page.getResourceTree waits for a reply from the iframe's process, which handles messages in order.
+    async function flushMessagesToFrameProcess() {
+        await WI.backendTarget.PageAgent.getResourceTree();
+    }
+
+    async function getFrameState() {
+        await flushMessagesToFrameProcess();
+        return evaluateInPageAndAwaitEvent(`postToFrame({command: "report"})`, "FrameState");
+    }
+
+    async function navigateFrameAndGetState(query) {
+        await flushMessagesToFrameProcess();
+        return evaluateInPageAndAwaitEvent(`postToFrame({command: "navigate", query: "${query}"})`, "FrameLoaded");
+    }
+
+    function expectOverridesInNewDocument(state) {
+        InspectorTest.expectEqual(state.seenByFirstScript, "bootstrap", "Bootstrap script should run before the cross-origin iframe's first script.");
+        InspectorTest.expectEqual(state.runCount, 1, "Bootstrap script should run exactly once in the cross-origin iframe.");
+        InspectorTest.expectEqual(state.color, "rgb(0, 128, 0)", "Cross-origin iframe should have print styles (green).");
+    }
+
+    let suite = InspectorTest.createAsyncSuite("SiteIsolation.Page.OverridesWithoutNetworkCrossOriginIFrame");
+
+    suite.addTestCase({
+        name: "SiteIsolation.Page.OverridesWithoutNetwork.FrameTargetDisconnected",
+        description: "Page overrides should reach a cross-origin iframe's process when neither the Network domain nor a frame target is connected there.",
+        async test() {
+            InspectorTest.log("Disabling the Network domain on the WebPage target...");
+            await WI.backendTarget.NetworkAgent.disable();
+
+            InspectorTest.log("Adding cross-origin iframe...");
+            await evaluateInPageAndAwaitEvent(`addCrossOriginFrame()`, "FrameLoaded");
+
+            InspectorTest.log("Disconnecting the cross-origin iframe's frame target...");
+            await evaluateInPageAndAwaitEvent(`postToFrame({command: "disconnectFrameInspectorTarget"})`, "FrameTargetDisconnected");
+            await flushMessagesToFrameProcess();
+
+            InspectorTest.log("Setting emulated media to print...");
+            await WI.backendTarget.PageAgent.setEmulatedMedia("print");
+            let state = await getFrameState();
+            InspectorTest.expectEqual(state.color, "rgb(0, 128, 0)", "Cross-origin iframe should switch to print styles (green).");
+
+            InspectorTest.log("Setting bootstrap script...");
+            WI.networkManager.addBootstrapScript(WI.BootstrapScript.create("Set bootstrap value", `globalThis.bootstrapValue = "bootstrap"; globalThis.bootstrapRunCount = (globalThis.bootstrapRunCount || 0) + 1;`, {targetTypes: new Set([WI.TargetType.Page])}));
+
+            InspectorTest.log("Navigating the cross-origin iframe within its process...");
+            expectOverridesInNewDocument(await navigateFrameAndGetState("2"));
+        },
+    });
+
+    suite.addTestCase({
+        name: "SiteIsolation.Page.OverridesWithoutNetwork.NetworkEnabledThenDisabled",
+        description: "Enabling and then disabling the Network domain should not stop Page overrides in the cross-origin iframe's process.",
+        async test() {
+            InspectorTest.log("Resetting emulated media...");
+            await WI.backendTarget.PageAgent.setEmulatedMedia("");
+            let state = await getFrameState();
+            InspectorTest.expectEqual(state.color, "rgb(0, 0, 255)", "Cross-origin iframe should switch to screen styles (blue).");
+
+            InspectorTest.log("Enabling and disabling the Network domain on the WebPage target...");
+            await WI.backendTarget.NetworkAgent.enable();
+            await WI.backendTarget.NetworkAgent.disable();
+
+            InspectorTest.log("Setting emulated media to print...");
+            await WI.backendTarget.PageAgent.setEmulatedMedia("print");
+
+            InspectorTest.log("Navigating the cross-origin iframe within its process...");
+            expectOverridesInNewDocument(await navigateFrameAndGetState("3"));
+        },
+    });
+
+    suite.runTestCasesAndFinish();
+}
+</script>
+<body onload="runTest()">
+<p>Test that Page.setBootstrapScript and Page.setEmulatedMedia reach a cross-origin iframe's process when neither the Network domain nor a frame target is connected there under site isolation.</p>
+</body>
