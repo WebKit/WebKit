@@ -887,8 +887,15 @@ static bool frameOwnerElementAncestorsUseDarkAppearance(const Frame& frame)
 
             auto ownerElementAppearance = protect(parent->virtualView())->appearanceOfOwnerElementOfChildFrame(*child);
 
-            if (ownerElementAppearance.contains(FrameOwnerElementAppearance::ExplicitlySet))
-                return ownerElementAppearance.contains(FrameOwnerElementAppearance::IsDark);
+            // Document or user requests dark appearance. This takes priority over light.
+            if (ownerElementAppearance.contains(FrameOwnerElementAppearance::Dark))
+                return true;
+
+            // Document requests light appearance, this does not include system light appearance.
+            if (ownerElementAppearance.contains(FrameOwnerElementAppearance::ExplicitLight))
+                return false;
+
+            // No preference, keep looking in ancestor frames.
 
             child = parent;
             parent = child->parent();

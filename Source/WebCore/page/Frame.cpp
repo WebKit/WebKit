@@ -409,7 +409,7 @@ void Frame::updateFrameTreeSyncData(const FrameTreeSyncSerializationData& data)
             RefPtr oldFrameInfo = oldMap.get(child->frameID());
             RefPtr newFrameInfo = newMap.get(child->frameID());
 
-            if (!oldFrameInfo || !newFrameInfo || oldFrameInfo->ownerElementAppearance().contains(FrameOwnerElementAppearance::IsDark) != newFrameInfo->ownerElementAppearance().contains(FrameOwnerElementAppearance::IsDark)) {
+            if (!oldFrameInfo || !newFrameInfo || oldFrameInfo->ownerElementAppearance() != newFrameInfo->ownerElementAppearance()) {
                 RefPtr localChildView = localChild->view();
                 if (!localChildView)
                     continue;
