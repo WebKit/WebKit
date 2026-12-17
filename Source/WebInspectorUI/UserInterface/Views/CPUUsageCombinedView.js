@@ -151,7 +151,7 @@ WI.CPUUsageCombinedView = class CPUUsageCombinedView extends WI.View
         this._chart.addPointSet(lastX, [lastY1, lastY2, lastY3]);
     }
 
-    updateMainThreadIndicator(samples, size, visibleEndTime, xScale)
+    updateMainThreadIndicator(sampleSegments, size, visibleEndTime, xScale)
     {
         console.assert(size instanceof WI.Size);
 
@@ -159,47 +159,19 @@ WI.CPUUsageCombinedView = class CPUUsageCombinedView extends WI.View
         this._rangeChart.size = size;
         this._rangeChart.needsLayout();
 
-        if (!samples.length)
+        if (!sampleSegments.length)
             return;
 
-        // Coalesce ranges of samples.
+        // Coalesce adjoining segments of the same type.
         let ranges = [];
-        let currentRange = null;
-        let currentSampleType = undefined;
-        for (let i = 0; i < samples.length; ++i) {
-            // Back to idle, close any current chunk.
-            let type = samples[i];
-            if (!type) {
-                if (currentRange) {
-                    ranges.push(currentRange);
-                    currentRange = null;
-                    currentSampleType = undefined;
-                }
+        for (let segment of sampleSegments) {
+            let currentRange = ranges.lastValue;
+            if (currentRange && currentRange.type === segment.type && currentRange.endIndex + 1 === segment.startIndex) {
+                currentRange.endIndex = segment.endIndex;
                 continue;
             }
-
-            // Expand existing chunk.
-            if (type === currentSampleType) {
-                currentRange.endIndex = i;
-                continue;
-            }
-
-            // If type changed, close current chunk.
-            if (currentSampleType) {
-                ranges.push(currentRange);
-                currentRange = null;
-                currentSampleType = undefined;
-            }
-
-            // Start a new chunk.
-            console.assert(!currentRange);
-            console.assert(!currentSampleType);
-            currentRange = {type, startIndex: i, endIndex: i};
-            currentSampleType = type;
+            ranges.push({type: segment.type, startIndex: segment.startIndex, endIndex: segment.endIndex});
         }
-
-        if (currentRange)
-            ranges.push(currentRange);
 
         for (let {type, startIndex, endIndex} of ranges) {
             let startX = xScale(startIndex);
