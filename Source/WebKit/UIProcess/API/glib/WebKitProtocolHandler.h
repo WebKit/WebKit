@@ -34,6 +34,7 @@ public:
 private:
     void handleRequest(WebKitURISchemeRequest*);
     void handleGPU(WebKitURISchemeRequest*, RenderProcessInfo&&);
+    void handleConfig(WebKitURISchemeRequest*);
 };
 
 } // namespace WebKit

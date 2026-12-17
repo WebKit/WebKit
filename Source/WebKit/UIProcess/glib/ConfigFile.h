@@ -31,6 +31,7 @@
 #include <wtf/NeverDestroyed.h>
 #include <wtf/glib/GRefPtr.h>
 #include <wtf/glib/GUniquePtr.h>
+#include <wtf/text/WTFString.h>
 
 namespace WebKit {
 
@@ -52,15 +53,36 @@ public:
     // Null when there is no webkit.conf, then they inherit the current one.
     GUniquePtr<char*> environment() const;
 
+    // The functions below are for webkit://config.
+
+    struct File {
+        String path;
+        String status;
+        GRefPtr<GKeyFile> keyFile;
+    };
+
+    // All places where webkit.conf can be, starting with the most important one.
+    const Vector<File>& files() const { return m_files; }
+
+    const HashMap<String, bool>& features() const { return m_features; }
+
+    // Names and reasons.
+    const Vector<std::pair<String, String>>& ignoredFeatures() const { return m_ignoredFeatures; }
+
+    // Names and values.
+    Vector<std::pair<String, String>> variables() const;
+
 private:
     friend NeverDestroyed<ConfigFile>;
     ConfigFile();
 
     void forEachKey(ASCIILiteral group, NOESCAPE const Function<void(GKeyFile*, const char* key)>&) const;
 
-    // The most important file comes first.
-    Vector<GRefPtr<GKeyFile>> m_files;
+    void ignoreFeature(const char* identifier, const char* reason);
+
+    Vector<File> m_files;
     HashMap<String, bool> m_features;
+    Vector<std::pair<String, String>> m_ignoredFeatures;
 };
 
 } // namespace WebKit
