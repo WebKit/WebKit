@@ -1,0 +1,37 @@
+<!-- webkit-test-runner [ SiteIsolationEnabled=true UsesBackForwardCache=true ] -->
+<script src="../../../inspector/resources/inspector-test.js"></script>
+<script src="../debugger/resources/site-isolation-debugger-test-utilities.js"></script>
+<script src="../target/resources/back-forward-cache-test-utilities.js"></script>
+<script src="resources/back-forward-cache-network-test-utilities.js"></script>
+
+<script>
+    // A page restored from the back/forward cache does not fire a load event,
+    // so restart the test harness here, the way a load event would.
+    window.addEventListener("pageshow", (event) => {
+        if (!event.persisted)
+            return;
+        console.log(`Restored from back/forward cache ${location.href}`);
+        runTest();
+    });
+
+    function navigateWithinSite() {
+        location.search = "?navigated";
+    }
+
+    function test() {
+        let suite = InspectorTest.createAsyncSuite("SiteIsolation.Network.BackForwardCacheRestoreSameSite");
+
+        addBackForwardCacheNetworkTestCase(suite, {
+            name: "SiteIsolation.Network.BackForwardCacheRestoreSameSite.FrameTree",
+            navigationLabel: "Navigating within the site",
+            navigationExpression: `navigateWithinSite();`,
+        });
+
+        suite.runTestCasesAndFinish();
+    }
+</script>
+
+<body onload="runTest()">
+    <p>Test that the frame tree and the subframes' resources are restored when going back, within the site, to a page from the back/forward cache.</p>
+    <iframe src="resources/back-forward-cache-middle-iframe.html"></iframe>
+</body>

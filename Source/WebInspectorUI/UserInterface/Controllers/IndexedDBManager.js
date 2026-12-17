@@ -32,6 +32,7 @@ WI.IndexedDBManager = class IndexedDBManager extends WI.Object
 
         this._enabled = false;
         this._requestedSecurityOrigins = new Set;
+        this._resetGeneration = 0;
 
         this._reset();
     }
@@ -77,6 +78,7 @@ WI.IndexedDBManager = class IndexedDBManager extends WI.Object
             this.initializeTarget(target);
 
         WI.Frame.addEventListener(WI.Frame.Event.MainResourceDidChange, this._mainResourceDidChange, this);
+        WI.Frame.addEventListener(WI.Frame.Event.ChildFrameWasAdded, this._childFrameWasAdded, this);
         WI.Frame.addEventListener(WI.Frame.Event.SecurityOriginDidChange, this._securityOriginDidChange, this);
         WI.Frame.addEventListener(WI.Frame.Event.PageExecutionContextChanged, this._framePageExecutionContextChanged, this);
     }
@@ -93,6 +95,7 @@ WI.IndexedDBManager = class IndexedDBManager extends WI.Object
         }
 
         WI.Frame.removeEventListener(WI.Frame.Event.MainResourceDidChange, this._mainResourceDidChange, this);
+        WI.Frame.removeEventListener(WI.Frame.Event.ChildFrameWasAdded, this._childFrameWasAdded, this);
         WI.Frame.removeEventListener(WI.Frame.Event.SecurityOriginDidChange, this._securityOriginDidChange, this);
         WI.Frame.removeEventListener(WI.Frame.Event.PageExecutionContextChanged, this._framePageExecutionContextChanged, this);
 
@@ -165,11 +168,21 @@ WI.IndexedDBManager = class IndexedDBManager extends WI.Object
     {
         this._indexedDatabases = [];
         this._requestedSecurityOrigins.clear();
+        ++this._resetGeneration;
         this.dispatchEventToListeners(WI.IndexedDBManager.Event.Cleared);
 
+        // The main frame can already have child frames here, e.g. when a page target transition rebuilt the whole frame tree.
         let mainFrame = WI.networkManager.mainFrame;
         if (mainFrame)
-            this._addIndexedDBDatabasesIfNeeded(mainFrame);
+            this._addIndexedDBDatabasesForFrameTree(mainFrame);
+    }
+
+    _addIndexedDBDatabasesForFrameTree(frame)
+    {
+        this._addIndexedDBDatabasesIfNeeded(frame);
+
+        for (let childFrame of frame.childFrameCollection)
+            this._addIndexedDBDatabasesForFrameTree(childFrame);
     }
 
     _addIndexedDBDatabasesIfNeeded(frame)
@@ -179,8 +192,8 @@ WI.IndexedDBManager = class IndexedDBManager extends WI.Object
 
         var securityOrigin = frame.securityOrigin;
 
-        // Don't show storage if we don't have a security origin (about:blank).
-        if (!securityOrigin || securityOrigin === "://")
+        // Don't show storage if we don't have a security origin (about:blank), or if it is opaque.
+        if (!securityOrigin || securityOrigin === "://" || securityOrigin === "null")
             return;
 
         if (this._requestedSecurityOrigins.has(securityOrigin))
@@ -192,9 +205,12 @@ WI.IndexedDBManager = class IndexedDBManager extends WI.Object
 
         this._requestedSecurityOrigins.add(securityOrigin);
 
+        // Drop replies to requests made before the last reset, which would list a database twice.
+        let resetGeneration = this._resetGeneration;
+
         function processDatabaseNames(error, names)
         {
-            if (error || !names)
+            if (error || !names || resetGeneration !== this._resetGeneration)
                 return;
 
             for (var name of names)
@@ -203,7 +219,7 @@ WI.IndexedDBManager = class IndexedDBManager extends WI.Object
 
         function processDatabase(error, databasePayload)
         {
-            if (error || !databasePayload)
+            if (error || !databasePayload || resetGeneration !== this._resetGeneration)
                 return;
 
             var objectStores = databasePayload.objectStores.map(processObjectStore);
@@ -269,6 +285,12 @@ WI.IndexedDBManager = class IndexedDBManager extends WI.Object
 
         if (event.target.isMainFrame())
             this._reset();
+    }
+
+    _childFrameWasAdded(event)
+    {
+        // A frame can join the frame tree after the last reset, e.g. a frame restored from the back/forward cache.
+        this._addIndexedDBDatabasesForFrameTree(event.data.childFrame);
     }
 
     _securityOriginDidChange(event)

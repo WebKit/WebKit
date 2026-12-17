@@ -1,0 +1,26 @@
+CONSOLE MESSAGE: Restored from back/forward cache http://127.0.0.1:8000/site-isolation/inspector/storage/storage-back-forward-cache-restore.html
+Test that the storage of the subframes' origins is restored when going back, across sites, to a page from the back/forward cache.
+
+
+
+== Running test suite: SiteIsolation.Storage.BackForwardCacheRestore
+-- Running test case: SiteIsolation.Storage.BackForwardCacheRestore.Storage
+Local storage origins before navigation:
+http://127.0.0.1:8000
+http://localhost:8000
+PASS: Should read the local storage of http://127.0.0.1:8000.
+PASS: The local storage of http://127.0.0.1:8000 should have the middle frame's entry.
+PASS: Should read the local storage of http://localhost:8000.
+PASS: The local storage of http://localhost:8000 should have the leaf frame's entry.
+Navigating cross-origin...
+PASS: The new page's leaf frame should have a frame target.
+Going back...
+Local storage origins after going back:
+http://127.0.0.1:8000
+http://localhost:8000
+PASS: Should read the local storage of http://127.0.0.1:8000.
+PASS: The local storage of http://127.0.0.1:8000 should have the middle frame's entry.
+PASS: Should read the local storage of http://localhost:8000.
+PASS: The local storage of http://localhost:8000 should have the leaf frame's entry.
+PASS: The leaf frame's database should be listed once for http://localhost:8000.
+
