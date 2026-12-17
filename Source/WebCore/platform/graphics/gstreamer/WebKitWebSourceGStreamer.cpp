@@ -495,6 +495,16 @@ static GstFlowReturn webKitWebSrcCreate(GstPushSrc* pushSrc, GstBuffer** buffer)
     GST_TRACE_OBJECT(src, "readPosition = %" G_GUINT64_FORMAT " requestedPosition = %" G_GUINT64_FORMAT, members->readPosition, members->requestedPosition);
 
     if (members->isRequestPending) {
+        uint64_t position = members->isSeekable ? baseSrc->segment.position : members->requestedPosition;
+        if (position != members->requestedPosition)
+            GST_DEBUG_OBJECT(src, "Resuming at %" G_GUINT64_FORMAT " after a flush without seek", position);
+        members->requestedPosition = members->readPosition = position;
+        if (position >= members->stopPosition || (members->size && position >= *members->size)) {
+            GST_DEBUG_OBJECT(src, "Nothing left to request, signalling EOS");
+            gst_element_post_message(GST_ELEMENT_CAST(src), gst_message_new_element(GST_OBJECT_CAST(src),
+                gst_structure_new_empty("webkit-web-src-has-eos")));
+            return GST_FLOW_EOS;
+        }
         members->isRequestPending = false;
         webKitWebSrcMakeRequest(src, members);
     }
