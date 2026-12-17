@@ -41,6 +41,7 @@
 #include "RenderAncestorIterator.h"
 #include "RenderBox.h"
 #include "RenderElementInlines.h"
+#include "RenderLayerCompositor.h"
 #include "RenderObjectInlines.h"
 #include "RenderWidget.h"
 #include "SimpleRange.h"
@@ -70,7 +71,7 @@ void EventRegionContext::unite(const FloatRoundedRect& roundedRect, const Render
 
     auto rect = roundedRect.rect();
     if (auto* modelObject = dynamicDowncast<RenderLayerModelObject>(renderer))
-        rect = snapRectToDevicePixelsIfNeeded(rect, *modelObject);
+        rect = snapRectToDevicePixelsIfNeeded(rect, *modelObject, protect(modelObject->view())->compositor().backingStoreScaleFactor());
     // Same transform and clip as transformAndClip().
     auto layerBounds = rect;
     if (!m_transformStack.isEmpty())

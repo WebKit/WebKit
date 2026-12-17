@@ -997,18 +997,18 @@ bool rendererNeedsPixelSnapping(const RenderLayerModelObject& renderer)
     return true;
 }
 
-FloatRect snapRectToDevicePixelsIfNeeded(const LayoutRect& rect, const RenderLayerModelObject& renderer)
+FloatRect snapRectToDevicePixelsIfNeeded(const LayoutRect& rect, const RenderLayerModelObject& renderer, float scaleFactor)
 {
     if (!rendererNeedsPixelSnapping(renderer))
         return rect;
-    return snapRectToDevicePixels(rect, renderer.documentState().pixelSnappingScaleFactor);
+    return snapRectToDevicePixels(rect, scaleFactor);
 }
 
-FloatRect snapRectToDevicePixelsIfNeeded(const FloatRect& rect, const RenderLayerModelObject& renderer)
+FloatRect snapRectToDevicePixelsIfNeeded(const FloatRect& rect, const RenderLayerModelObject& renderer, float scaleFactor)
 {
     if (!rendererNeedsPixelSnapping(renderer))
         return rect;
-    return snapRectToDevicePixels(LayoutRect { rect }, renderer.documentState().pixelSnappingScaleFactor);
+    return snapRectToDevicePixels(LayoutRect { rect }, scaleFactor);
 }
 
 } // namespace WebCore

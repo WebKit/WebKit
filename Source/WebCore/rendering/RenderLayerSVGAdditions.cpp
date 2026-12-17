@@ -85,7 +85,7 @@ public:
         m_offsetFromRoot = *offsetFromRoot;
 
         if (child.hasClipPath())
-            m_clipScope.emplace(context, paintingInfo.regionContext, *svgChild, *offsetFromRoot, LayoutSize(), LayoutRect(), isCollectingEventRegion, Paint::ClipPathScope::CoordinateMode::NonLayerPaint, stateSavedByCaller);
+            m_clipScope.emplace(context, paintingInfo.regionContext, *svgChild, *offsetFromRoot, LayoutSize(), paintingInfo.backingStoreScaleFactor, LayoutRect(), isCollectingEventRegion, Paint::ClipPathScope::CoordinateMode::NonLayerPaint, stateSavedByCaller);
 
         // The mask, and a clip that can't be a path, composite over the foreground, so they need a
         // painting context. While only the event region is collected there is nothing to composite.
@@ -131,7 +131,7 @@ public:
 private:
     void paintPhase(RenderLayerModelObject& renderer, PaintPhase phase, const LayoutPoint& paintOffset)
     {
-        PaintInfo paintInfo(m_context, m_paintingInfo.paintDirtyRect, phase, m_paintBehavior, m_subtreePaintRoot.get(), nullptr, nullptr, &m_paintingInfo.rootLayer->renderer(), m_hostLayer.ptr());
+        PaintInfo paintInfo(m_context, m_paintingInfo.paintDirtyRect, phase, m_paintBehavior, m_paintingInfo.backingStoreScaleFactor, m_subtreePaintRoot.get(), nullptr, nullptr, &m_paintingInfo.rootLayer->renderer(), m_hostLayer.ptr());
         Paint::paint(renderer, paintInfo, paintOffset);
     }
 
@@ -181,7 +181,7 @@ void RenderLayer::paintResourceLayerForSVG(GraphicsContext& context, const Affin
 
     auto localPaintDirtyRect = LayoutRect::infiniteRect();
 
-    LayerPaintingInfo paintingInfo(this, localPaintDirtyRect, PaintBehavior::Normal, LayoutSize());
+    LayerPaintingInfo paintingInfo(this, localPaintDirtyRect, PaintBehavior::Normal, LayoutSize(), compositor().backingStoreScaleFactor());
 
     OptionSet<PaintLayerFlag> flags { PaintLayerFlag::TemporaryClipRects };
     if (!renderer().hasNonVisibleOverflow())
@@ -584,7 +584,7 @@ void RenderLayer::paintNonLayerChildForFragmentsForSVG(RenderElement& childRende
         }
 
         PaintInfo paintInfo(context, fragment.dirtyForegroundRect().rect(),
-            phase, paintBehavior, subtreePaintRootForRenderer,
+            phase, paintBehavior, paintingInfo.backingStoreScaleFactor, subtreePaintRootForRenderer,
             nullptr, nullptr, &paintingInfo.rootLayer->renderer(), this,
             paintingInfo.requireSecurityOriginAccessForWidgets);
         if (collectingEventRegion)
@@ -841,13 +841,13 @@ void RenderLayer::paintRendererByApplyingTransformForSVG(GraphicsContext& contex
         CheckedRef layerModelObject = downcast<RenderLayerModelObject>(rendererToPaint.get());
         CheckedPtr childLayer = layerModelObject->layer();
 
-        LayerPaintingInfo childPaintingInfo(childLayer.get(), scope.transformedPaintingInfo().paintDirtyRect, paintBehavior, LayoutSize());
+        LayerPaintingInfo childPaintingInfo(childLayer.get(), scope.transformedPaintingInfo().paintDirtyRect, paintBehavior, LayoutSize(), scope.transformedPaintingInfo().backingStoreScaleFactor);
         childLayer->paintLayer(context, childPaintingInfo, adjustedPaintFlags | PaintLayerFlag::AppliedTransform);
     } else {
         // Non-layer renderer painted directly within the transform scope.
         auto& transformedPaintingInfo = scope.transformedPaintingInfo();
         auto paintInScope = [&](PaintPhase phase, const LayoutPoint& offset, StateSavedByCaller rendererStateSavedByCaller = StateSavedByCaller::No) {
-            PaintInfo paintInfo(context, transformedPaintingInfo.paintDirtyRect, phase, paintBehavior, subtreePaintRoot,
+            PaintInfo paintInfo(context, transformedPaintingInfo.paintDirtyRect, phase, paintBehavior, transformedPaintingInfo.backingStoreScaleFactor, subtreePaintRoot,
                 nullptr, nullptr, &transformedPaintingInfo.rootLayer->renderer(), this,
                 transformedPaintingInfo.requireSecurityOriginAccessForWidgets);
             paintInfo.stateSavedByCaller = rendererStateSavedByCaller;
@@ -960,13 +960,13 @@ void RenderLayer::paintSubtreeWithinTransformScopeForSVG(GraphicsContext& contex
             if (child->isRenderSVGContainer()) {
                 paintSubtreeWithinTransformScopeForSVG(context, child.get(), adjustedPaintOffset, paintingInfo, paintFlags, paintBehavior, subtreePaintRoot);
 
-                PaintInfo outlinePaintInfo(context, paintingInfo.paintDirtyRect, PaintPhase::SelfOutline, paintBehavior, subtreePaintRoot,
+                PaintInfo outlinePaintInfo(context, paintingInfo.paintDirtyRect, PaintPhase::SelfOutline, paintBehavior, paintingInfo.backingStoreScaleFactor, subtreePaintRoot,
                     nullptr, nullptr, &paintingInfo.rootLayer->renderer(), this,
                     paintingInfo.requireSecurityOriginAccessForWidgets);
                 Paint::paintSVG(child.get(), outlinePaintInfo, paintOffset);
             } else {
                 LayoutRect dirtyRect = paintingInfo.paintDirtyRect;
-                PaintInfo paintInfo(context, dirtyRect, PaintPhase::Foreground, paintBehavior, subtreePaintRoot,
+                PaintInfo paintInfo(context, dirtyRect, PaintPhase::Foreground, paintBehavior, paintingInfo.backingStoreScaleFactor, subtreePaintRoot,
                     nullptr, nullptr, &paintingInfo.rootLayer->renderer(), this,
                     paintingInfo.requireSecurityOriginAccessForWidgets);
                 Paint::paintSVG(child.get(), paintInfo, paintOffset);

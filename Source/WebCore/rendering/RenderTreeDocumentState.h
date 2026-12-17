@@ -35,10 +35,6 @@ namespace WebCore {
 struct RenderTreeDocumentState {
     DocumentCompatibilityMode compatibilityMode { DocumentCompatibilityMode::NoQuirksMode };
     float deviceScaleFactor { 1 };
-    // The scale of the backing store pixel grid that painting snaps to. It is the device scale factor, except on Mac
-    // when the UI process does page scaling. The page scale is then applied to the layer instead of layout, so the
-    // grid is deviceScaleFactor * pageScaleFactor. See Document::pixelSnappingScaleFactor().
-    float pixelSnappingScaleFactor { 1 };
     bool printing { false };
     bool paginated { false };
     DocumentClasses documentClasses { };

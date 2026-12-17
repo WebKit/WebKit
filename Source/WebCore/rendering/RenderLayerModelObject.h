@@ -211,8 +211,8 @@ private:
 
 // Pixel-snapping (== 'device pixel alignment') helpers.
 NODELETE bool rendererNeedsPixelSnapping(const RenderLayerModelObject&);
-FloatRect snapRectToDevicePixelsIfNeeded(const LayoutRect&, const RenderLayerModelObject&);
-FloatRect snapRectToDevicePixelsIfNeeded(const FloatRect&, const RenderLayerModelObject&);
+FloatRect snapRectToDevicePixelsIfNeeded(const LayoutRect&, const RenderLayerModelObject&, float scaleFactor);
+FloatRect snapRectToDevicePixelsIfNeeded(const FloatRect&, const RenderLayerModelObject&, float scaleFactor);
 
 } // namespace WebCore
 
