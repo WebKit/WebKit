@@ -164,7 +164,7 @@ struct RemoteLayerBackingStoreOrProperties {
 
 #if ENABLE(SPATIAL_PORTAL) && ENABLE(INTERACTION_REGIONS_IN_EVENT_REGION)
 struct PortalInteractionLayers {
-    WebCore::PlatformLayerIdentifier portalContentsLayerID;
+    WebCore::PortalInteractionLayersHost host;
     Vector<WebCore::PortalInteractionLayer> layers;
 
     bool operator==(const PortalInteractionLayers&) const = default;

@@ -3356,10 +3356,13 @@ public:
     void reconnectVolumetricSceneToContentContext(WebCore::NodeIdentifier, VolumetricSceneContentContext);
     void dismissVolumetricScene(WebCore::NodeIdentifier);
     void updateVolumetricSceneHitSphere(WebCore::NodeIdentifier, const WebCore::FloatPoint3D& center, float radius);
+    void updateVolumetricSceneContentSize(WebCore::NodeIdentifier, const WebCore::FloatSize&);
+    void volumetricSceneAsTextForTesting(WebCore::NodeIdentifier, CompletionHandler<void(String&&)>&&);
 
     // To the web process, from PortalPresentationManagerProxy.
     void volumetricSceneDidClose(WebCore::NodeIdentifier);
     void updateVolumetricSceneSize(WebCore::NodeIdentifier, WebCore::FloatSize volumeSizeInMeters);
+    void setVolumetricSceneInteractionRegionContexts(WebCore::NodeIdentifier, const Vector<std::pair<WebCore::NodeIdentifier, LayerHostingContextID>>&);
 #endif
 
     bool canStartNavigationSwipeAtLastInteractionLocation() const;

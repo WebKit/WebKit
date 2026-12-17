@@ -387,6 +387,8 @@ messages -> WebPageProxy {
     [EnabledBy=SpatialPortalEnabled] ReconnectVolumetricSceneToContentContext(WebCore::NodeIdentifier nodeID, struct WebKit::VolumetricSceneContentContext contentContext)
     [EnabledBy=SpatialPortalEnabled] DismissVolumetricScene(WebCore::NodeIdentifier nodeID)
     [EnabledBy=SpatialPortalEnabled] UpdateVolumetricSceneHitSphere(WebCore::NodeIdentifier nodeID, WebCore::FloatPoint3D center, float radius)
+    [EnabledBy=SpatialPortalEnabled] UpdateVolumetricSceneContentSize(WebCore::NodeIdentifier nodeID, WebCore::FloatSize contentSize)
+    [EnabledBy=AllowTestOnlyIPC] VolumetricSceneAsTextForTesting(WebCore::NodeIdentifier nodeID) -> (String sceneDescription)
 #endif
 
 #if PLATFORM(COCOA)

@@ -1,0 +1,92 @@
+<!DOCTYPE html> <!-- webkit-test-runner [ SpatialPortalEnabled=true ModelElementEnabled=true ModelProcessEnabled=true MockVolumetricSceneEnabled=true allowTestOnlyIPC=true ] -->
+<html>
+<script src="../../resources/testharness.js"></script>
+<script src="../../resources/testharnessreport.js"></script>
+<script src="../../model-element/resources/model-utils.js"></script>
+<script src="../resources/spatial-portal-utils.js"></script>
+<style>
+    body {
+        margin: 0;
+    }
+    .portal {
+        spatial: portal;
+        transform-style: preserve-3d;
+        position: relative;
+        width: 400px;
+        height: 300px;
+    }
+    .child {
+        position: absolute;
+        left: 100px;
+        top: 80px;
+        width: 120px;
+        height: 60px;
+        background-color: rgb(70, 70, 140);
+        transform: translateZ(-100px) rotateY(20deg);
+    }
+</style>
+<body>
+<script>
+'use strict';
+
+window.internals?.disableModelLoadDelaysForTesting();
+
+const hostedLayers = layers => layers.filter(layer => layer.name === "WebKit:PortalHostedLayer");
+const rootLayer = layers => layers[0];
+const portalContainerScale = entities => entities.find(entity => entity.name === "WebKit:PortalContainer")?.scale;
+
+const hostedLayerContainer = layers => layers.find(layer => layer.name === "WebKit:PortalHostedLayerContainer");
+const isCenteredInVolume = (layers, width, height) => {
+    const container = hostedLayerContainer(layers);
+    return rootLayer(layers).bounds === "[x: 0 y: 0 width: 0 height: 0]"
+        && !rootLayer(layers).transform
+        && container?.bounds === `[x: 0 y: 0 width: ${width} height: ${height}]`
+        && container?.position === `[x: ${-width / 2} y: ${-height / 2}]`;
+};
+
+const waitForLayerTree = async (portal, predicate, description) => {
+    let layers;
+    await waitFor(async () => predicate(layers = await modelProcessLayerTree(portal)), description);
+    return layers;
+};
+
+const createPortalWithHostedChild = async test => {
+    const portal = createPortal(test);
+    const model = appendModel(portal, "2x2x2-center.usdz");
+    portal.insertAdjacentHTML("beforeend", `<div class="child"></div>`);
+    await model.ready;
+    await waitForHostedPromotedChildren(portal, 1);
+    return portal;
+};
+
+promise_test(async test => {
+    const portal = await createPortalWithHostedChild(test);
+    const [inlineHostedLayer] = hostedLayers(await waitForLayerTree(portal, layers => hostedLayers(layers).length === 1, "the child to be hosted inline"));
+    const inlineModelScale = portalContainerScale(await modelSceneGraph(portal));
+
+    await presentVolumetrically(test, portal);
+
+    const layers = await waitForLayerTree(portal, layers => isCenteredInVolume(layers, 400, 300), "the portal to keep its size, centered in the volume");
+
+    const [hostedLayer] = hostedLayers(layers);
+    assert_array_approx_equals(layerTransformValues(hostedLayer), layerTransformValues(inlineHostedLayer), 0.01, "the child is placed in the portal like in the page");
+    assert_array_approx_equals(portalContainerScale(await modelSceneGraph(portal)), inlineModelScale, epsilon, "the model is fitted to the portal like in the page");
+
+    portal.exitVolumetricScene();
+    await waitFor(() => presentationMode(portal) === "inline", "the portal to be back inline");
+
+    await waitForLayerTree(portal, layers => rootLayer(layers).position === "[x: 200 y: 150]" && hostedLayerContainer(layers)?.position === undefined, "the portal to be back in its box in the page");
+}, "A portal presented in a volumetric scene keeps its page layout, centered in the volume, until it goes back to its box in the page");
+
+promise_test(async test => {
+    const portal = await createPortalWithHostedChild(test);
+    await presentVolumetrically(test, portal);
+    await waitForLayerTree(portal, layers => isCenteredInVolume(layers, 400, 300), "the portal to be centered in the volume");
+
+    portal.style.width = "800px";
+
+    await waitForLayerTree(portal, layers => isCenteredInVolume(layers, 800, 300), "the resized portal to be centered in the volume");
+}, "A portal resized while presented in a volumetric scene takes its new size, centered in the volume");
+</script>
+</body>
+</html>

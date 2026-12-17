@@ -1730,6 +1730,7 @@ enum LayerType {
     [Conditional=ADAPTIVE_DARK_MODE, CallWith=CurrentDocument] boolean isAXCustomColorModeActive();
 
     [Conditional=CONNECTED_VOLUMETRIC_SCENE] DOMString volumetricScenePresentationMode(Element element);
+    [Conditional=CONNECTED_VOLUMETRIC_SCENE] Promise<DOMString> volumetricSceneAsText(Element element);
 
     undefined copyImageAtLocation(long x, long y);
 

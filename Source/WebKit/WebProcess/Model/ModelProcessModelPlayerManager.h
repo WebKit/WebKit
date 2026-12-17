@@ -60,6 +60,9 @@ public:
 
 #if ENABLE(SPATIAL_PORTAL)
     void portalInteractionRegionContextsDidChange(WebPage&, WebCore::PlatformLayerIdentifier);
+#if ENABLE(CONNECTED_VOLUMETRIC_SCENE)
+    void volumetricSceneDidChange(WebPage&, WebCore::ModelPlayer&);
+#endif
 #endif
 
     // ModelProcessConnection::Client

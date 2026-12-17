@@ -113,6 +113,14 @@ void ModelProcessModelPlayerManager::portalInteractionRegionContextsDidChange(We
             player->portalInteractionRegionContextsDidChange(page, modelLayerIdentifier);
     }
 }
+
+#if ENABLE(CONNECTED_VOLUMETRIC_SCENE)
+void ModelProcessModelPlayerManager::volumetricSceneDidChange(WebPage& page, WebCore::ModelPlayer& modelPlayer)
+{
+    if (RefPtr player = m_players.get(modelPlayer.identifier()))
+        player->volumetricSceneDidChange(page);
+}
+#endif
 #endif
 
 void ModelProcessModelPlayerManager::modelProcessConnectionDidClose(ModelProcessConnection&)
