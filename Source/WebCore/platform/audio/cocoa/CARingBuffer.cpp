@@ -331,12 +331,7 @@ std::unique_ptr<InProcessCARingBuffer> InProcessCARingBuffer::allocate(const Web
         RELEASE_LOG_FAULT(Media, "InProcessCARingBuffer::allocate: Failed to allocate buffer of the requested size: %lu", sizeForBuffers);
         return nullptr;
     }
-<<<<<<< HEAD
-    buffer.grow(sizeForBuffers);
-    buffer.fill(0);
-=======
     buffer.fill(0, sizeForBuffers);
->>>>>>> 086cad8eb146 (CARingBuffer does not initialize its buffer; subsequent fetch operations can return uninitialized process heap data)
     std::unique_ptr<InProcessCARingBuffer> result { new InProcessCARingBuffer { bytesPerFrame, frameCount, numChannelStreams, WTF::move(buffer) } };
     result->initialize();
     return result;
