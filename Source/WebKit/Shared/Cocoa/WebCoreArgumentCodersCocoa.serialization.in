@@ -228,8 +228,15 @@ enum class WebCore::ApplePaySessionPaymentRequestShippingType : uint8_t {
     ServicePickup,
 };
 
+#if ENABLE(APPLE_PAY_REFERENCE_SESSION)
+[Nested] enum class WebCore::PaymentSessionError::Reason : bool;
+#endif
+
 class WebCore::PaymentSessionError {
     RetainPtr<NSError> platformError();
+#if ENABLE(APPLE_PAY_REFERENCE_SESSION)
+    WebCore::PaymentSessionError::Reason reason();
+#endif
 };
 
 
@@ -316,6 +323,9 @@ class WebCore::PaymentSessionError {
 #endif
 #if ENABLE(APPLE_PAY_DELEGATED_WEB_CHECKOUT)
     bool usesDelegateValidation();
+#endif
+#if ENABLE(APPLE_PAY_REFERENCE_SESSION)
+    bool isReferencePayment();
 #endif
 };
 

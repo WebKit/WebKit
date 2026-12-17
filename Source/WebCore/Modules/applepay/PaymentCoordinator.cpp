@@ -397,6 +397,16 @@ void PaymentCoordinator::prepareReferenceSession(const ApplePayReferenceRequest&
     });
 }
 
+void PaymentCoordinator::didPrepareReferenceSession(Document& document)
+{
+    m_documentsWithPreparedReferenceSession.add(document);
+}
+
+bool PaymentCoordinator::hasPreparedReferenceSession(const Document& document) const
+{
+    return m_documentsWithPreparedReferenceSession.contains(document);
+}
+
 #endif
 
 } // namespace WebCore

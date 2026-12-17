@@ -82,6 +82,10 @@ namespace WebKit {
 class PaymentSetupConfiguration;
 class PaymentSetupFeatures;
 
+#if ENABLE(APPLE_PAY_REFERENCE_SESSION)
+enum class ReferencePaymentUIAllowed : bool { No, Yes };
+#endif
+
 class WebPaymentCoordinatorProxy final
     : public IPC::MessageReceiver
     , private IPC::MessageSender
@@ -117,6 +121,10 @@ public:
 #endif
         virtual CocoaWindow *paymentCoordinatorPresentingWindow(const WebPaymentCoordinatorProxy&) const = 0;
         virtual void getPaymentCoordinatorEmbeddingUserAgent(WebPageProxyIdentifier, CompletionHandler<void(const String&)>&&) = 0;
+#if ENABLE(APPLE_PAY_REFERENCE_SESSION)
+        virtual void paymentCoordinatorConsumeUserActivationForReferencePayment(WebPageProxyIdentifier, CompletionHandler<void(ReferencePaymentUIAllowed)>&&) = 0;
+        virtual void paymentCoordinatorDidUseUserActivation(WebPageProxyIdentifier) = 0;
+#endif
         virtual std::optional<SharedPreferencesForWebProcess> sharedPreferencesForWebPaymentMessages() const = 0;
 #if ENABLE(APPLE_PAY_REFERENCE_SESSION)
         virtual bool paymentCoordinatorHostAppHasWebBrowserEntitlement(const WebPaymentCoordinatorProxy&) = 0;
@@ -201,6 +209,10 @@ private:
     NODELETE bool canCompletePayment() const;
     NODELETE bool canAbort() const;
 
+#if ENABLE(APPLE_PAY_REFERENCE_SESSION)
+    void showReferencePaymentUI(WebCore::PageIdentifier destinationID, WebPageProxyIdentifier, const URL& originatingURL, const Vector<URL>& linkIconURLs, const WebCore::ApplePaySessionPaymentRequest&, CompletionHandler<void(bool)>&&);
+#endif
+    void becomeActivePaymentCoordinator(WebPageProxyIdentifier);
     void didReachFinalState(WebCore::PaymentSessionError&& = { });
     void didFinishShowingPaymentUI(bool result);
 

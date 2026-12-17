@@ -84,14 +84,21 @@ void ApplePayReferenceSession::prepare(Document& document, PreparePromise&& prom
     m_preparePromise = makeUnique<PreparePromise>(WTF::move(promise));
 
     protect(page->paymentCoordinator())->prepareReferenceSession(m_request, PaymentSession::shouldDiscloseApplePayCapability(document), [pendingActivity = makePendingActivity(*this)](std::optional<String>&& token) {
-        auto promise = std::exchange(pendingActivity->object().m_preparePromise, nullptr);
+        Ref session = pendingActivity->object();
+        auto promise = std::exchange(session->m_preparePromise, nullptr);
         if (!promise)
             return;
 
-        if (!token)
+        if (!token) {
             promise->reject(Exception { ExceptionCode::NotSupportedError, "Reference sessions are not supported."_s });
-        else
-            promise->resolve(WTF::move(*token));
+            return;
+        }
+
+        if (RefPtr document = downcast<Document>(session->scriptExecutionContext())) {
+            if (RefPtr page = document->page())
+                protect(page->paymentCoordinator())->didPrepareReferenceSession(*document);
+        }
+        promise->resolve(WTF::move(*token));
     });
 }
 

@@ -34,6 +34,10 @@
 #include <wtf/TZoneMalloc.h>
 #include <wtf/UniqueRef.h>
 
+#if ENABLE(APPLE_PAY_REFERENCE_SESSION)
+#include <wtf/WeakHashSet.h>
+#endif
+
 namespace WebCore {
 class PaymentCoordinator;
 }
@@ -49,6 +53,9 @@ class PaymentMerchantSession;
 class PaymentMethod;
 class PaymentSession;
 class PaymentSessionError;
+#if ENABLE(APPLE_PAY_REFERENCE_SESSION)
+class WeakPtrImplWithEventTargetData;
+#endif
 struct ApplePayCouponCodeUpdate;
 struct ApplePayPaymentAuthorizationResult;
 struct ApplePayPaymentMethodUpdate;
@@ -112,6 +119,8 @@ public:
 
 #if ENABLE(APPLE_PAY_REFERENCE_SESSION)
     void prepareReferenceSession(const ApplePayReferenceRequest&, bool shouldDiscloseCapability, CompletionHandler<void(std::optional<String>&&)>&&);
+    void didPrepareReferenceSession(Document&);
+    bool hasPreparedReferenceSession(const Document&) const;
 #endif
 
 protected:
@@ -120,6 +129,9 @@ protected:
 private:
     const Ref<PaymentCoordinatorClient> m_client;
     RefPtr<PaymentSession> m_activeSession;
+#if ENABLE(APPLE_PAY_REFERENCE_SESSION)
+    WeakHashSet<Document, WeakPtrImplWithEventTargetData> m_documentsWithPreparedReferenceSession;
+#endif
 };
 
 }

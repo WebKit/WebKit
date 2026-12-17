@@ -1,0 +1,25 @@
+Test that a document whose ApplePayReferenceSession.prepare() succeeded can create an ApplePaySession without a user gesture.
+
+On success, you will see a series of "PASS" messages, followed by "TEST COMPLETE".
+
+
+Before prepare():
+PASS new ApplePaySession(3, validRequest()) threw exception InvalidAccessError: Must create a new ApplePaySession from a user gesture handler..
+
+After prepare() rejects:
+PASS new ApplePaySession(3, validRequest()) threw exception InvalidAccessError: Must create a new ApplePaySession from a user gesture handler..
+
+After prepare() resolves:
+PASS session = new ApplePaySession(3, validRequest()) did not throw exception.
+PASS begin() reached merchant validation.
+
+In a frame whose document did not call prepare():
+PASS new frame.contentWindow.ApplePaySession(3, validRequest()) threw exception InvalidAccessError: Must create a new ApplePaySession from a user gesture handler..
+
+In that frame after its own prepare() resolves:
+PASS new frame.contentWindow.ApplePaySession(3, validRequest()) did not throw exception.
+
+PASS successfullyParsed is true
+
+TEST COMPLETE
+

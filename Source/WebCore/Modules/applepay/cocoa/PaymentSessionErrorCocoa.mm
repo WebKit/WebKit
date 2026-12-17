@@ -59,8 +59,26 @@ PaymentSessionError::PaymentSessionError(RetainPtr<NSError>&& error)
 {
 }
 
+#if ENABLE(APPLE_PAY_REFERENCE_SESSION)
+PaymentSessionError::PaymentSessionError(RetainPtr<NSError>&& error, Reason reason)
+    : m_platformError { WTF::move(error) }
+    , m_reason { reason }
+{
+}
+
+PaymentSessionError::Reason PaymentSessionError::reason() const
+{
+    return m_reason;
+}
+#endif
+
 ApplePaySessionError PaymentSessionError::sessionError() const
 {
+#if ENABLE(APPLE_PAY_REFERENCE_SESSION)
+    if (m_reason == Reason::UserActivationRequired)
+        return { "userActivationRequired"_s, { } };
+#endif
+
     ASSERT(!m_platformError || [[m_platformError domain] isEqualToString:PKPassKitErrorDomain]);
 
     if (auto error = additionalError(m_platformError.get()))

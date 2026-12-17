@@ -59,6 +59,10 @@
 #import "APIUIClient.h"
 #endif
 
+#if ENABLE(APPLE_PAY_REMOTE_UI) && ENABLE(APPLE_PAY_REFERENCE_SESSION)
+#import "WebPaymentCoordinatorProxy.h"
+#endif
+
 namespace WebKit {
 
 using namespace WebCore;
@@ -185,6 +189,31 @@ void NetworkProcessProxy::getPaymentCoordinatorEmbeddingUserAgent(WebPageProxyId
         return completionHandler(WebPageProxy::standardUserAgent());
 
     completionHandler(page->userAgent());
+}
+#endif
+
+#if ENABLE(APPLE_PAY_REMOTE_UI) && ENABLE(APPLE_PAY_REFERENCE_SESSION)
+static RefPtr<WebPageProxy> pageHostedByWebProcess(WebCore::ProcessIdentifier webProcessIdentifier, WebPageProxyIdentifier webPageProxyIdentifier)
+{
+    RefPtr webProcess = WebProcessProxy::processForIdentifier(webProcessIdentifier);
+    if (!webProcess || !webProcess->isAssociatedWithPage(webPageProxyIdentifier))
+        return nullptr;
+    return WebProcessProxy::webPage(webPageProxyIdentifier);
+}
+
+void NetworkProcessProxy::consumeUserActivationForReferencePayment(WebCore::ProcessIdentifier webProcessIdentifier, WebPageProxyIdentifier webPageProxyIdentifier, CompletionHandler<void(ReferencePaymentUIAllowed)>&& completionHandler)
+{
+    RefPtr page = pageHostedByWebProcess(webProcessIdentifier, webPageProxyIdentifier);
+    if (!page)
+        return completionHandler(ReferencePaymentUIAllowed::No);
+
+    completionHandler(page->consumeUserActivationForReferencePayment());
+}
+
+void NetworkProcessProxy::didUseUserActivationForPaymentUI(WebCore::ProcessIdentifier webProcessIdentifier, WebPageProxyIdentifier webPageProxyIdentifier)
+{
+    if (RefPtr page = pageHostedByWebProcess(webProcessIdentifier, webPageProxyIdentifier))
+        page->didUseUserActivationForPaymentUI();
 }
 #endif
 

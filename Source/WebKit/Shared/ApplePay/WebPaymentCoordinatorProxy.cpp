@@ -42,6 +42,10 @@
 #include <WebCore/ApplePayShippingMethodUpdate.h>
 #include <wtf/TZoneMallocInlines.h>
 
+#if ENABLE(APPLE_PAY_REFERENCE_SESSION)
+#include <WebCore/PaymentSessionError.h>
+#endif
+
 #define MESSAGE_CHECK(assertion) MESSAGE_CHECK_BASE(assertion, *messageSenderConnection())
 #define MESSAGE_CHECK_COMPLETION(assertion, completion) MESSAGE_CHECK_COMPLETION_BASE(assertion, *messageSenderConnection(), completion)
 
@@ -87,9 +91,14 @@ void WebPaymentCoordinatorProxy::openPaymentSetup(const String& merchantIdentifi
 
 void WebPaymentCoordinatorProxy::showPaymentUI(WebCore::PageIdentifier destinationID, WebPageProxyIdentifier webPageProxyID, const URL& originatingURL, const Vector<URL>& linkIconURLs, const WebCore::ApplePaySessionPaymentRequest& paymentRequest, CompletionHandler<void(bool)>&& completionHandler)
 {
-    if (RefPtr coordinator = activePaymentCoordinatorProxy())
-        coordinator->didReachFinalState();
-    activePaymentCoordinatorProxy() = *this;
+#if ENABLE(APPLE_PAY_REFERENCE_SESSION)
+    if (paymentRequest.isReferencePayment()) {
+        showReferencePaymentUI(destinationID, webPageProxyID, originatingURL, linkIconURLs, paymentRequest, WTF::move(completionHandler));
+        return;
+    }
+#endif
+
+    becomeActivePaymentCoordinator(webPageProxyID);
 
     MESSAGE_CHECK_COMPLETION(canBegin(), completionHandler(false));
     MESSAGE_CHECK_COMPLETION(!m_destinationID, completionHandler(false));
@@ -112,6 +121,19 @@ void WebPaymentCoordinatorProxy::showPaymentUI(WebCore::PageIdentifier destinati
     completionHandler(true);
 }
 
+void WebPaymentCoordinatorProxy::becomeActivePaymentCoordinator(WebPageProxyIdentifier webPageProxyID)
+{
+    if (RefPtr coordinator = activePaymentCoordinatorProxy())
+        coordinator->didReachFinalState();
+    activePaymentCoordinatorProxy() = *this;
+
+#if ENABLE(APPLE_PAY_REFERENCE_SESSION)
+    protect(m_client)->paymentCoordinatorDidUseUserActivation(webPageProxyID);
+#else
+    UNUSED_PARAM(webPageProxyID);
+#endif
+}
+
 void WebPaymentCoordinatorProxy::didFinishShowingPaymentUI(bool result)
 {
     if (m_state == State::Idle) {
@@ -129,6 +151,41 @@ void WebPaymentCoordinatorProxy::didFinishShowingPaymentUI(bool result)
 
     m_state = State::Active;
 }
+
+#if ENABLE(APPLE_PAY_REFERENCE_SESSION)
+void WebPaymentCoordinatorProxy::showReferencePaymentUI(WebCore::PageIdentifier destinationID, WebPageProxyIdentifier webPageProxyID, const URL& originatingURL, const Vector<URL>& linkIconURLs, const WebCore::ApplePaySessionPaymentRequest& paymentRequest, CompletionHandler<void(bool)>&& completionHandler)
+{
+    if (activePaymentCoordinatorProxy() != this) {
+        MESSAGE_CHECK_COMPLETION(canBegin(), completionHandler(false));
+        MESSAGE_CHECK_COMPLETION(!m_destinationID, completionHandler(false));
+        MESSAGE_CHECK_COMPLETION(!m_authorizationPresenter, completionHandler(false));
+    }
+#if ENABLE(APPLE_PAY_DELEGATED_WEB_CHECKOUT)
+    if (paymentRequest.usesDelegateValidation()) {
+        auto sharedPreferences = sharedPreferencesForWebProcess();
+        MESSAGE_CHECK_COMPLETION(sharedPreferences && sharedPreferences->applePayDelegatedWebCheckoutEnabled, completionHandler(false));
+    }
+#endif
+
+    protect(m_client)->paymentCoordinatorConsumeUserActivationForReferencePayment(webPageProxyID, [weakThis = WeakPtr { *this }, destinationID, webPageProxyID, originatingURL, linkIconURLs, paymentRequest = paymentRequest, completionHandler = WTF::move(completionHandler)](ReferencePaymentUIAllowed allowed) mutable {
+        RefPtr protectedThis = weakThis;
+        if (!protectedThis)
+            return completionHandler(false);
+
+        if (allowed == ReferencePaymentUIAllowed::No) {
+            completionHandler(true);
+            protectedThis->send(Messages::WebPaymentCoordinator::DidCancelPaymentSession(WebCore::PaymentSessionError { nullptr, WebCore::PaymentSessionError::Reason::UserActivationRequired }), destinationID);
+            return;
+        }
+
+        if (activePaymentCoordinatorProxy() != protectedThis.get() && (!protectedThis->canBegin() || protectedThis->m_destinationID || protectedThis->m_authorizationPresenter))
+            return completionHandler(false);
+
+        paymentRequest.setIsReferencePayment(false);
+        protectedThis->showPaymentUI(destinationID, webPageProxyID, originatingURL, linkIconURLs, paymentRequest, WTF::move(completionHandler));
+    });
+}
+#endif
 
 void WebPaymentCoordinatorProxy::completeMerchantValidation(const WebCore::PaymentMerchantSession& paymentMerchantSession)
 {
@@ -249,9 +306,7 @@ void WebPaymentCoordinatorProxy::prepareReferenceSession(const WebCore::ApplePay
 
 void WebPaymentCoordinatorProxy::showDelegatedWebCheckoutUI(WebCore::PageIdentifier destinationID, WebPageProxyIdentifier webPageProxyID, const URL& originatingURL, const Vector<URL>& linkIconURLs, CompletionHandler<void(bool)>&& completionHandler)
 {
-    if (RefPtr coordinator = activePaymentCoordinatorProxy())
-        coordinator->didReachFinalState();
-    activePaymentCoordinatorProxy() = *this;
+    becomeActivePaymentCoordinator(webPageProxyID);
 
     MESSAGE_CHECK_COMPLETION(canBegin(), completionHandler(false));
     MESSAGE_CHECK_COMPLETION(!m_destinationID, completionHandler(false));

@@ -436,6 +436,7 @@ list(APPEND WebKit_SERIALIZATION_IN_FILES
 
     Shared/ApplePay/ApplePayPaymentSetupFeatures.serialization.in
     Shared/ApplePay/PaymentSetupConfiguration.serialization.in
+    Shared/ApplePay/WebPaymentCoordinatorProxy.serialization.in
 
     Shared/Cocoa/CacheStoragePolicy.serialization.in
     Shared/Cocoa/CoreIPCAVOutputContext.serialization.in
