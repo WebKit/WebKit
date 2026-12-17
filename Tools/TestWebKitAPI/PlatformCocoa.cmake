@@ -865,6 +865,7 @@ list(APPEND TestWebKit_SOURCES
     Tests/WebKit/WKWebView/SiteIsolationContextMenuInteractionTests.swift
     Tests/WebKit/WKWebView/SiteIsolationContextMenuTests.swift
     Tests/WebKit/WKWebView/SiteIsolationCookieTests.swift
+    Tests/WebKit/WKWebView/SiteIsolationCorrectionPanelTests.swift
     Tests/WebKit/WKWebView/SiteIsolationDataDetectionTests.swift
     Tests/WebKit/WKWebView/SiteIsolationDialogTests.swift
     Tests/WebKit/WKWebView/SiteIsolationDragAndDropTests.swift
