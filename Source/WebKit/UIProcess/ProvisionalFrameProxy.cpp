@@ -70,6 +70,15 @@ RefPtr<FrameProcess> ProvisionalFrameProxy::takeFrameProcess()
     return std::exchange(m_frameProcess, nullptr).releaseNonNull();
 }
 
+void ProvisionalFrameProxy::navigationWillContinueInAnotherProcess()
+{
+    if (!m_frameProcess)
+        return;
+
+    Ref frame = m_frame;
+    protect(process())->send(Messages::WebFrame::StopLoadingDueToProcessSwap(m_navigationID), frame->frameID());
+}
+
 WebProcessProxy& ProvisionalFrameProxy::process() const LIFETIME_BOUND
 {
     ASSERT(m_frameProcess);

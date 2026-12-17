@@ -3548,6 +3548,7 @@ private:
 
     Markable<WebCore::NavigationIdentifier> m_pendingNavigationID;
     WebCore::ResourceResponse m_pendingRedirectResponseForInspector;
+    String m_pendingContinuedRequestIdForInspector;
     std::optional<WebCore::RegistrableDomain> m_pendingUnpartitionedStorageSite;
     std::optional<WebCore::AgentClusterAssignment> m_pendingAgentClusterAssignment;
 

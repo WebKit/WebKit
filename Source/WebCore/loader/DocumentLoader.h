@@ -546,6 +546,8 @@ public:
     std::optional<NavigationIdentifier> takeNavigationID() { return std::exchange(m_navigationID, { }).asOptional(); }
     const ResourceResponse& redirectResponseFromPreviousProcessForInspector() const { return m_redirectResponseFromPreviousProcessForInspector; }
     void setRedirectResponseFromPreviousProcessForInspector(ResourceResponse&& response) { m_redirectResponseFromPreviousProcessForInspector = WTF::move(response); }
+    const String& continuedRequestIdFromPreviousProcessForInspector() const { return m_continuedRequestIdFromPreviousProcessForInspector; }
+    void setContinuedRequestIdFromPreviousProcessForInspector(String&& requestId) { m_continuedRequestIdFromPreviousProcessForInspector = WTF::move(requestId); }
 
     IsInitialAboutBlank isInitialAboutBlank() const { return m_isInitialAboutBlank; }
 
@@ -710,6 +712,7 @@ private:
 
     Markable<NavigationIdentifier> m_navigationID;
     ResourceResponse m_redirectResponseFromPreviousProcessForInspector;
+    String m_continuedRequestIdFromPreviousProcessForInspector;
 
     // We retain all the received responses so we can play back the
     // WebResourceLoadDelegate messages if the item is loaded from the
@@ -852,6 +855,7 @@ private:
     bool m_waitingForOutboundViewTransitionCapture { false };
     bool m_hasDispatchedPageswapEvent { false };
     bool m_waitingForNavigationPolicy { false };
+    bool m_isCancellingMainResourceLoadForProcessSwap { false };
 
 #if ENABLE(APPLICATION_MANIFEST)
     bool m_finishedLoadingApplicationManifest { false };

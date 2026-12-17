@@ -33,6 +33,7 @@
 #include <WebCore/DebuggerPauseSessionIdentifier.h>
 #include <WebCore/EmulationOverrides.h>
 #include <WebCore/FrameIdentifier.h>
+#include <WebCore/NavigationIdentifier.h>
 #include <WebCore/PageIdentifier.h>
 #include <WebCore/ProcessIdentifier.h>
 #include <wtf/CheckedRef.h>
@@ -124,6 +125,7 @@ public:
 
     bool isNetworkInstrumentationEnabled() const;
     bool isPageInstrumentationEnabled() const;
+    String continuedRequestIdentifierForRedirect(WebCore::NavigationIdentifier, WebCore::ProcessIdentifier targetProcessID);
     Inspector::EmulationOverrides emulationOverrides() const;
 
     void setShowPaintRects(bool);

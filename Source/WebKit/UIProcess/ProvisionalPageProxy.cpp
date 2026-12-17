@@ -469,14 +469,18 @@ void ProvisionalPageProxy::goToBackForwardItem(API::Navigation& navigation, WebB
     if (navigation.currentRequestIsRedirect())
         redirectedRequest = navigation.currentRequest();
     ResourceResponse redirectResponseForInspector;
-    if (auto& action = navigation.lastNavigationAction(); action && page->inspectorController().hasFrontends() && shouldTreatAsContinuingLoad != WebCore::ShouldTreatAsContinuingLoad::No && !existingNetworkResourceLoadIdentifierToResume)
+    String continuedRequestIdForInspector;
+    if (auto& action = navigation.lastNavigationAction(); action && page->inspectorController().hasFrontends() && shouldTreatAsContinuingLoad != WebCore::ShouldTreatAsContinuingLoad::No && !existingNetworkResourceLoadIdentifierToResume && !action->redirectResponse.isNull()) {
         redirectResponseForInspector = action->redirectResponse;
+        continuedRequestIdForInspector = page->inspectorController().continuedRequestIdentifierForRedirect(navigation.navigationID(), process->coreProcessIdentifier());
+    }
     page->maybeInitializeSandboxExtensionHandle(process, itemURL, item.resourceDirectoryURL(), true, [
         weakThis = WeakPtr { *this },
         itemURL,
         frameState = WTF::move(frameState),
         redirectedRequest = WTF::move(redirectedRequest),
         redirectResponseForInspector = WTF::move(redirectResponseForInspector),
+        continuedRequestIdForInspector = WTF::move(continuedRequestIdForInspector),
         navigationLoadType = *navigation.backForwardFrameLoadType(),
         shouldTreatAsContinuingLoad,
         websitePoliciesData = WTF::move(websitePoliciesData),
@@ -490,7 +494,7 @@ void ProvisionalPageProxy::goToBackForwardItem(API::Navigation& navigation, WebB
         auto publicSuffix = WebCore::PublicSuffixStore::singleton().publicSuffix(redirectedRequest ? redirectedRequest->url() : itemURL);
         if (sandboxExtension)
             sandboxExtensionHandle = WTF::move(*sandboxExtension);
-        GoToBackForwardItemParameters parameters { navigation->navigationID(), WTF::move(frameState), navigationLoadType, shouldTreatAsContinuingLoad, WTF::move(websitePoliciesData), weakThis->m_page->lastNavigationWasAppInitiated(), WebCore::ShouldRestoreFromBackForwardCache::Unspecified, existingNetworkResourceLoadIdentifierToResume, WTF::move(publicSuffix), WTF::move(sandboxExtensionHandle), shouldTreatAsContinuingLoad != WebCore::ShouldTreatAsContinuingLoad::No ? navigation->agentClusterAssignment() : std::nullopt, WTF::move(redirectedRequest), WTF::move(redirectResponseForInspector) };
+        GoToBackForwardItemParameters parameters { navigation->navigationID(), WTF::move(frameState), navigationLoadType, shouldTreatAsContinuingLoad, WTF::move(websitePoliciesData), weakThis->m_page->lastNavigationWasAppInitiated(), WebCore::ShouldRestoreFromBackForwardCache::Unspecified, existingNetworkResourceLoadIdentifierToResume, WTF::move(publicSuffix), WTF::move(sandboxExtensionHandle), shouldTreatAsContinuingLoad != WebCore::ShouldTreatAsContinuingLoad::No ? navigation->agentClusterAssignment() : std::nullopt, WTF::move(redirectedRequest), WTF::move(redirectResponseForInspector), WTF::move(continuedRequestIdForInspector) };
         if (!protectedThis->process().isLaunching() || !itemURL.protocolIsFile())
             protectedThis->sendWithAsyncReply(Messages::WebPage::GoToBackForwardItem(WTF::move(parameters)), [](FrameTraversalResult) { });
         else

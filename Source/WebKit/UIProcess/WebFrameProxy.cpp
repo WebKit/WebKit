@@ -687,7 +687,8 @@ void WebFrameProxy::prepareForProvisionalLoadInProcess(WebProcessProxy& process,
 
     // A response can send the navigation back to the process of the frame's current document.
     if (process.coreProcessIdentifier() == this->process().coreProcessIdentifier()) {
-        m_provisionalFrame = nullptr;
+        if (RefPtr previousProvisionalFrame = std::exchange(m_provisionalFrame, nullptr); previousProvisionalFrame && previousProvisionalFrame->navigationID() == navigation.navigationID())
+            previousProvisionalFrame->navigationWillContinueInAnotherProcess();
         return completionHandler(webPageIDInCurrentProcess());
     }
 
@@ -713,7 +714,8 @@ void WebFrameProxy::prepareForProvisionalLoadInProcess(WebProcessProxy& process,
     // to load can commit it's provisional frame immediately
     CommitTiming commitTiming = effectiveSite ? CommitTiming::Immediately : CommitTiming::WaitForLoad;
 
-    m_provisionalFrame = nullptr;
+    if (RefPtr previousProvisionalFrame = std::exchange(m_provisionalFrame, nullptr); previousProvisionalFrame && previousProvisionalFrame->navigationID() == navigation.navigationID())
+        previousProvisionalFrame->navigationWillContinueInAnotherProcess();
     m_provisionalFrame = adoptRef(*new ProvisionalFrameProxy(*this, group.ensureProcessForSite(site, mainFrameSite, process, protect(page->preferences())), commitTiming, navigation.navigationID()));
     Ref provisionalFrame = *m_provisionalFrame;
 

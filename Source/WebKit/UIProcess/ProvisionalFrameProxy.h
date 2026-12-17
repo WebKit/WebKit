@@ -52,6 +52,7 @@ public:
     WebCore::NavigationIdentifier navigationID() const { return m_navigationID; }
 
     RefPtr<FrameProcess> takeFrameProcess();
+    void navigationWillContinueInAnotherProcess();
 
 private:
     WeakRef<WebFrameProxy> m_frame;
