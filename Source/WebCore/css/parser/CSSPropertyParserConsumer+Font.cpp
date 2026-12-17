@@ -642,7 +642,6 @@ NODELETE static bool isFontFormatKeywordValid(CSSValueID id)
 String consumeFontFormat(CSSParserTokenRange& range, CSS::PropertyParserState&, bool rejectStringValues)
 {
     // https://drafts.csswg.org/css-fonts/#descdef-font-face-src
-    // FIXME: We allow any identifier here and convert to strings; specification calls for certain keywords and legacy compatibility strings.
     auto args = consumeFunction(range);
     auto& arg = args.consumeIncludingWhitespace();
     if (!args.atEnd())
@@ -682,6 +681,9 @@ static RefPtr<CSSFontFaceSrcResourceValue> consumeFontFaceSrcURI(CSSParserTokenR
             return nullptr;
     }
     if (!range.atEnd())
+        return nullptr;
+
+    if (!format.isNull() && !FontCustomPlatformData::supportsFormat(format))
         return nullptr;
 
     return CSSFontFaceSrcResourceValue::create(WTF::move(*location), WTF::move(format), WTF::move(technologies));
