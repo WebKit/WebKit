@@ -68,7 +68,7 @@ void RenderTreeBuilder::MathML::attach(RenderMathMLFenced& parent, RenderPtr<Ren
 {
     // make the fences if the render object is empty
     if (!parent.firstChild()) {
-        parent.updateFromElement();
+        parent.updateFenceCharacters();
         makeFences(parent);
     }
     // FIXME: Adding or removing a child should possibly cause all later separators to shift places

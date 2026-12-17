@@ -73,7 +73,6 @@ MathMLTokenElement& RenderMathMLToken::element()
 
 void RenderMathMLToken::updateTokenContent()
 {
-    RenderMathMLBlock::updateFromElement();
     setMathVariantGlyphDirty();
 }
 
@@ -131,12 +130,6 @@ void RenderMathMLToken::setMathVariantGlyphDirty()
 {
     m_mathVariantGlyphDirty = true;
     setNeedsLayoutAndInvalidateContentLogicalWidths();
-}
-
-void RenderMathMLToken::updateFromElement()
-{
-    RenderMathMLBlock::updateFromElement();
-    setMathVariantGlyphDirty();
 }
 
 std::optional<LayoutUnit> RenderMathMLToken::firstLineBaseline() const

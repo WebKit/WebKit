@@ -52,7 +52,6 @@ public:
     NODELETE MathMLTokenElement& element();
 
     virtual void updateTokenContent();
-    void updateFromElement() override;
 
     // Whether a math variant glyph is painted instead of the children.
     bool hasMathVariantGlyph() const;

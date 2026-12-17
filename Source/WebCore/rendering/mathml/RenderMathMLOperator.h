@@ -65,7 +65,6 @@ public:
     LayoutUnit italicCorrection() const { return m_mathOperator.italicCorrection(); }
 
     void updateTokenContent() final;
-    void updateFromElement() final;
     virtual char32_t singleCharCodePoint() const;
     bool isStretchy() const { return singleCharCodePoint() && hasOperatorFlag(MathMLOperatorDictionary::Stretchy); }
 

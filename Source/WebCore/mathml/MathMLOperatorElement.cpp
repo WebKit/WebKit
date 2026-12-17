@@ -272,10 +272,7 @@ void MathMLOperatorElement::setOperatorFormDirty()
     // that spacing changes from a sibling-triggered form switch take effect at layout.
     m_dictionaryProperty = std::nullopt;
     m_properties.dirtyFlags = MathMLOperatorDictionary::allFlags;
-    if (CheckedPtr renderOperator = dynamicDowncast<RenderMathMLOperator>(renderer())) {
-        renderOperator->updateFromElement();
-        renderOperator->setNeedsLayoutAndInvalidateContentLogicalWidths();
-    }
+    invalidateRendererState();
 }
 
 void MathMLOperatorElement::attributeChanged(const QualifiedName& name, const AtomString& oldValue, const AtomString& newValue, AttributeModificationReason attributeModificationReason)
@@ -333,12 +330,8 @@ void MathMLOperatorElement::attributeChanged(const QualifiedName& name, const At
         break;
     }
 
-    if (affectsLayout) {
-        if (CheckedPtr renderOperator = dynamicDowncast<RenderMathMLOperator>(renderer())) {
-            renderOperator->updateFromElement();
-            renderOperator->setNeedsLayoutAndInvalidateContentLogicalWidths();
-        }
-    }
+    if (affectsLayout)
+        invalidateRendererState();
 
     MathMLTokenElement::attributeChanged(name, oldValue, newValue, attributeModificationReason);
 }

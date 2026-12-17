@@ -48,7 +48,7 @@ public:
     RenderMathMLFencedOperator* closeFenceRenderer() const { return m_closeFenceRenderer.get(); }
     void setCloseFenceRenderer(RenderMathMLFencedOperator& renderer) { m_closeFenceRenderer = renderer; }
 
-    void updateFromElement();
+    void updateFenceCharacters();
 
 private:
     ASCIILiteral renderName() const final { return "RenderMathMLFenced"_s; }

@@ -303,12 +303,6 @@ void RenderMathMLOperator::updateTokenContent()
         updateMathOperator();
 }
 
-void RenderMathMLOperator::updateFromElement()
-{
-    updateTokenContent();
-    resetStretchSize();
-}
-
 bool RenderMathMLOperator::useMathOperator() const
 {
     // We use the MathOperator class to handle the following cases:

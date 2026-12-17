@@ -52,6 +52,7 @@
 #include "RenderMenuList.h"
 #include "RenderMeter.h"
 #include "RenderObjectDocument.h"
+#include "RenderObjectInlines.h"
 #include "RenderProgress.h"
 #include "RenderTableCell.h"
 #include "RenderTableCol.h"
@@ -68,6 +69,7 @@
 #include "MathMLUnderOverElement.h"
 #include "RenderMathMLFraction.h"
 #include "RenderMathMLMenclose.h"
+#include "RenderMathMLOperator.h"
 #include "RenderMathMLPadded.h"
 #include "RenderMathMLScripts.h"
 #include "RenderMathMLSpace.h"
@@ -119,6 +121,10 @@ void RenderTreeUpdater::ElementState::update(const Element& element, RenderEleme
         return;
     }
 #if ENABLE(MATHML)
+    if (CheckedPtr mathOperator = dynamicDowncast<RenderMathMLOperator>(renderer)) {
+        updateMathMLOperator(*mathOperator);
+        return;
+    }
     if (CheckedPtr space = dynamicDowncast<RenderMathMLSpace>(renderer)) {
         updateMathMLSpace(element, *space);
         return;
@@ -385,6 +391,16 @@ void RenderTreeUpdater::ElementState::updateTextArea(const Element& element, Ren
 }
 
 #if ENABLE(MATHML)
+void RenderTreeUpdater::ElementState::updateMathMLOperator(RenderMathMLOperator& mathOperator)
+{
+    // The constructor builds the operator.
+    if (!mathOperator.parent())
+        return;
+    mathOperator.updateTokenContent();
+    mathOperator.resetStretchSize();
+    mathOperator.setNeedsLayoutAndInvalidateContentLogicalWidths();
+}
+
 void RenderTreeUpdater::ElementState::updateMathMLSpace(const Element& element, RenderMathMLSpace& space)
 {
     Ref spaceElement = downcast<MathMLSpaceElement>(element);

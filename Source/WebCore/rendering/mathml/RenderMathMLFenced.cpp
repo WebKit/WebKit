@@ -57,7 +57,7 @@ RenderMathMLFenced::RenderMathMLFenced(MathMLRowElement& element, UniqueRef<Styl
 
 RenderMathMLFenced::~RenderMathMLFenced() = default;
 
-void RenderMathMLFenced::updateFromElement()
+void RenderMathMLFenced::updateFenceCharacters()
 {
     const Ref fenced = element();
 
