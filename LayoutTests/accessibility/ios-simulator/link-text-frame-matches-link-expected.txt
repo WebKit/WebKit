@@ -1,0 +1,14 @@
+This test ensures that on iOS the element that represents a link takes the frame of the link, so the VoiceOver cursor covers a padded or sized link box.
+
+block-link: StaticText, AXLabel: block link, frame matches the link: true
+inline-link: StaticText, AXLabel: inline link, frame matches the link: true
+image-link: Image, AXLabel: Cake, frame matches the link: true
+
+PASS successfullyParsed is true
+
+TEST COMPLETE
+block link
+
+inline link
+
+

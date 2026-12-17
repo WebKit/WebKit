@@ -1928,9 +1928,31 @@ static void appendStringToResult(NSMutableString *result, NSString *string)
         cache->relayNotification({ notificationName }, notificationData);
 }
 
+// When a link is not an accessibility element and its only element is self, self stands in for the link, so it takes the
+// link's frame, which can be larger (e.g. a padded inline-block link).
+- (RefPtr<AccessibilityObject>)_accessibilityObjectForFrame
+{
+    RefPtr<AccessibilityObject> backingObject = self.axBackingObject;
+    if (!backingObject)
+        return nullptr;
+
+    RefPtr link = Accessibility::findAncestor(*backingObject, false, [](const auto& ancestor) {
+        return ancestor.isLink();
+    });
+    if (!link)
+        return backingObject;
+
+    RetainPtr linkWrapper = link->wrapper();
+    if (!linkWrapper || [linkWrapper isAccessibilityElement] || [linkWrapper accessibilityElementCount] != 1 || [linkWrapper accessibilityElementAtIndex:0] != self)
+        return backingObject;
+    return link;
+}
+
 - (CGRect)_accessibilityRelativeFrame
 {
-    RefPtr<AccessibilityObject> object = self.axBackingObject;
+    RefPtr object = [self _accessibilityObjectForFrame];
+    if (!object)
+        return CGRectZero;
     auto rect = FloatRect(snappedIntRect(object->elementRect()));
 #if !ENABLE(ACCESSIBILITY_LOCAL_FRAME)
     rect.moveBy({ object->remoteFrameOffset() });
@@ -1978,7 +2000,7 @@ static void appendStringToResult(NSMutableString *result, NSString *string)
     if (![self _prepareAccessibilityCall])
         return CGRectZero;
 
-    RefPtr<AccessibilityObject> object = self.axBackingObject;
+    RefPtr object = [self _accessibilityObjectForFrame];
     auto rect = FloatRect(snappedIntRect(object->elementRect()));
 #if !ENABLE(ACCESSIBILITY_LOCAL_FRAME)
     rect.moveBy({ object->remoteFrameOffset() });

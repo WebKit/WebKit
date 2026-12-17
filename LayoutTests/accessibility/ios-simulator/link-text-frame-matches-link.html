@@ -1,0 +1,35 @@
+<!DOCTYPE HTML>
+<html>
+<head>
+<script src="../../resources/accessibility-helper.js"></script>
+<script src="../../resources/js-test.js"></script>
+</head>
+<body>
+
+<p><a href="#" id="block-link" style="display: inline-block; width: 280px; height: 70px; border: 3px solid; padding: 10px;">block link</a></p>
+<p><a href="#" id="inline-link">inline link</a></p>
+<p><a href="#" id="image-link" style="display: inline-block; padding: 20px; border: 3px solid;"><img src="../resources/cake.png" alt="Cake" width="40" height="40"></a></p>
+
+<script>
+var output = "This test ensures that on iOS the element that represents a link takes the frame of the link, so the VoiceOver cursor covers a padded or sized link box.\n\n";
+
+function frameOf(element) {
+    return `${element.x},${element.y} ${element.width}x${element.height}`;
+}
+
+function textOfLink(id) {
+    var link = accessibilityController.accessibleElementById(id);
+    var searchResult = link.uiElementForSearchPredicate(null, true, "AXAnyTypeSearchKey", "", false);
+    return { link: link, text: searchResult };
+}
+
+if (window.accessibilityController) {
+    for (const id of ["block-link", "inline-link", "image-link"]) {
+        var parts = textOfLink(id);
+        output += `${id}: ${parts.text.role}, ${parts.text.description}, frame matches the link: ${frameOf(parts.link) == frameOf(parts.text)}\n`;
+    }
+    debug(output);
+}
+</script>
+</body>
+</html>
