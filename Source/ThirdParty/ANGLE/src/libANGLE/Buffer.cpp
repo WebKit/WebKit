@@ -303,8 +303,8 @@ angle::Result Buffer::bufferSubData(const Context *context,
                                     GLintptr offset)
 {
     rx::BufferFeedback feedback;
-    ANGLE_TRY_WITH_FINALLY(mImpl->setSubData(context, target, data, size, offset, &feedback),
-                           applyImplFeedback(context, feedback));
+    angle::Result result = mImpl->setSubData(context, target, data, size, offset, &feedback);
+    applyImplFeedback(context, feedback);
 
     mIndexRangeCache.invalidateRange(static_cast<size_t>(offset),
                                      static_cast<size_t>(size));
@@ -312,7 +312,7 @@ angle::Result Buffer::bufferSubData(const Context *context,
     // Notify when data changes.
     onContentsChange(context);
 
-    return angle::Result::Continue;
+    return result;
 }
 
 angle::Result Buffer::copyBufferSubData(const Context *context,
@@ -322,9 +322,9 @@ angle::Result Buffer::copyBufferSubData(const Context *context,
                                         GLsizeiptr size)
 {
     rx::BufferFeedback feedback;
-    ANGLE_TRY_WITH_FINALLY(mImpl->copySubData(context, source->getImplementation(), sourceOffset,
-                                              destOffset, size, &feedback),
-                           applyImplFeedback(context, feedback));
+    angle::Result result = mImpl->copySubData(context, source->getImplementation(), sourceOffset,
+                                              destOffset, size, &feedback);
+    applyImplFeedback(context, feedback);
 
     mIndexRangeCache.invalidateRange(static_cast<size_t>(destOffset),
                                      static_cast<size_t>(size));
@@ -332,7 +332,7 @@ angle::Result Buffer::copyBufferSubData(const Context *context,
     // Notify when data changes.
     onContentsChange(context);
 
-    return angle::Result::Continue;
+    return result;
 }
 
 angle::Result Buffer::map(const Context *context, GLenum access)
