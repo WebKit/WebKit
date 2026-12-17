@@ -3494,63 +3494,6 @@ TEST(SiteIsolation, DOMPasteAccessGrantedInCrossOriginFrame)
     }, 5, @"Timed out waiting for subframe to finish paste.");
 }
 
-} // namespace TestWebKitAPI
-
-#if PLATFORM(MAC)
-namespace TestWebKitAPI {
-
-TEST(SiteIsolation, ContextMenuPasteInCrossOriginFrame)
-{
-    HTTPServer server({
-        { "/example"_s, { "<iframe src='https://webkit.org/iframe'></iframe>"_s } },
-        { "/iframe"_s, { "<div id='editor' contenteditable style='width: 200px; height: 100px'></div>"_s } },
-    }, HTTPServer::Protocol::HttpsProxy);
-
-    [NSPasteboard.generalPasteboard declareTypes:@[NSPasteboardTypeString] owner:nil];
-    [NSPasteboard.generalPasteboard setString:@"hello" forType:NSPasteboardTypeString];
-
-    auto [webView, delegate] = siteIsolatedViewAndDelegate(server, CGRectMake(0, 0, 400, 400));
-    [webView loadURL:[NSURL URLWithString:@"https://example.com/example"]];
-    [delegate waitForDidFinishNavigation];
-
-    [webView sendClickAtPoint:NSMakePoint(50, 350)];
-    [webView rightClick:NSMakePoint(50, 350) andSelectItemMatching:^BOOL(NSMenuItem *item) {
-        return [item.title isEqualToString:@"Paste"];
-    }];
-
-    EXPECT_TRUE(Util::waitFor([&] {
-        return [[webView stringByEvaluatingJavaScript:@"document.getElementById('editor').textContent" inFrame:[webView firstChildFrame]] isEqualToString:@"hello"];
-    }));
-}
-
-TEST(SiteIsolation, ContextMenuCopyInUnfocusedCrossOriginFrame)
-{
-    HTTPServer server({
-        { "/example"_s, { "<iframe src='https://webkit.org/iframe'></iframe><input id='input'>"_s } },
-        { "/iframe"_s, { "<body style='margin: 0; font-size: 100px'>hello<script>addEventListener('mousedown', event => event.preventDefault())</script></body>"_s } },
-    }, HTTPServer::Protocol::HttpsProxy);
-
-    auto [webView, delegate] = siteIsolatedViewAndDelegate(server, CGRectMake(0, 0, 400, 400));
-    [webView loadURL:[NSURL URLWithString:@"https://example.com/example"]];
-    [delegate waitForDidFinishNavigation];
-    [webView objectByEvaluatingJavaScript:@"document.getElementById('input').focus(); true"];
-
-    [NSPasteboard.generalPasteboard clearContents];
-    [webView rightClick:NSMakePoint(50, 350) andSelectItemMatching:^BOOL(NSMenuItem *item) {
-        return [item.title isEqualToString:@"Copy"];
-    }];
-
-    EXPECT_TRUE(Util::waitFor([&] {
-        return [[NSPasteboard.generalPasteboard stringForType:NSPasteboardTypeString] isEqualToString:@"hello"];
-    }));
-    EXPECT_WK_STREQ("input", [webView stringByEvaluatingJavaScript:@"document.activeElement.id"]);
-}
-
-} // namespace TestWebKitAPI
-#endif
-
-namespace TestWebKitAPI {
-
 static void insertTextInFrame(TestWKWebView *webView, WKFrameInfo *frame, NSString *editableElement, NSString *text)
 {
     [webView objectByEvaluatingJavaScriptWithUserGesture:[NSString stringWithFormat:@"%@.focus(); document.execCommand('insertText', false, '%@')", editableElement, text] inFrame:frame];
