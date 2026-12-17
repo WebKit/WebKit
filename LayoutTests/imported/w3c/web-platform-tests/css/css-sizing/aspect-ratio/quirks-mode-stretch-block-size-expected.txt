@@ -1,0 +1,5 @@
+
+PASS Document is in quirks mode
+PASS Aspect ratio gives the box a definite block size
+FAIL Stretch block size resolves against the aspect-ratio block size assert_equals: expected 100 but got 20
+

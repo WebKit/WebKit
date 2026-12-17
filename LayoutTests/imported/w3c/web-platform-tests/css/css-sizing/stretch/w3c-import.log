@@ -17,6 +17,7 @@ List of files:
 /LayoutTests/imported/w3c/web-platform-tests/css/css-sizing/stretch/abspos-1.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-sizing/stretch/abspos-2-expected.xht
 /LayoutTests/imported/w3c/web-platform-tests/css/css-sizing/stretch/abspos-2.html
+/LayoutTests/imported/w3c/web-platform-tests/css/css-sizing/stretch/abspos-inline-containing-block.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-sizing/stretch/aspect-ratio-1.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-sizing/stretch/aspect-ratio-2.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-sizing/stretch/auto-margins-1.html
@@ -107,10 +108,16 @@ List of files:
 /LayoutTests/imported/w3c/web-platform-tests/css/css-sizing/stretch/stretch-block-size-003.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-sizing/stretch/stretch-float-expected.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-sizing/stretch/stretch-float-ref.html
+/LayoutTests/imported/w3c/web-platform-tests/css/css-sizing/stretch/stretch-float-replaced-next-to-float-expected.html
+/LayoutTests/imported/w3c/web-platform-tests/css/css-sizing/stretch/stretch-float-replaced-next-to-float-ref.html
+/LayoutTests/imported/w3c/web-platform-tests/css/css-sizing/stretch/stretch-float-replaced-next-to-float.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-sizing/stretch/stretch-float-with-sibling-expected.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-sizing/stretch/stretch-float-with-sibling-ref.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-sizing/stretch/stretch-float-with-sibling.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-sizing/stretch/stretch-float.html
+/LayoutTests/imported/w3c/web-platform-tests/css/css-sizing/stretch/stretch-inline-block-next-to-float-expected.html
+/LayoutTests/imported/w3c/web-platform-tests/css/css-sizing/stretch/stretch-inline-block-next-to-float-ref.html
+/LayoutTests/imported/w3c/web-platform-tests/css/css-sizing/stretch/stretch-inline-block-next-to-float.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-sizing/stretch/stretch-inline-size-001.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-sizing/stretch/stretch-inline-size-002.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-sizing/stretch/stretch-inline-size-003.html
