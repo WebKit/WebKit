@@ -12508,9 +12508,14 @@ void SpeculativeJIT::speculate(Node*, Edge edge)
 void SpeculativeJIT::emitSwitchIntJump(SwitchData* data, GPRReg valueGPR, GPRReg scratchGPR)
 {
     if (!data->hasSwitchTableIndex()) {
+        // LazyJSValue::switchLookupValue() returns a uintptr_t. On 32-bit
+        // targets, uintptr_t is 32 bits, so reinterpreting it as int64_t
+        // zero-extends negative int32 keys into large positive values.
+        // BinarySwitch::Int32, however, emits signed branch32 comparisons,
+        // so its case layout must be built from the signed int32 values.
         Vector<int64_t, 16> cases = WTF::map<16>(data->cases,
             [&](auto& myCase) -> int64_t {
-                return myCase.value.switchLookupValue(data->kind);
+                return static_cast<int64_t>(static_cast<int32_t>(myCase.value.switchLookupValue(data->kind)));
             });
 
         BinarySwitch binarySwitch(valueGPR, cases.span(), BinarySwitch::Int32);
