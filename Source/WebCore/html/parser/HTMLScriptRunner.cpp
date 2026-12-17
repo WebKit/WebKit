@@ -30,7 +30,6 @@
 #include "CSSTokenizerInputStream.h"
 #include "Element.h"
 #include "Event.h"
-#include "EventLoop.h"
 #include "EventNames.h"
 #include "FrameDestructionObserverInlines.h"
 #include "HTMLInputStream.h"
@@ -113,7 +112,7 @@ void HTMLScriptRunner::executePendingScriptAndDispatchEvent(PendingScript& pendi
         stopWatchingForLoad(pendingScript);
 
     if (RefPtr document = m_document.get(); document && !isExecutingScript())
-        protect(document->eventLoop())->performMicrotaskCheckpoint(document->vm());
+        document->performMicrotaskCheckpoint();
 
     {
         NestingLevelIncrementer nestingLevelIncrementer(m_scriptNestingLevel);
@@ -249,7 +248,7 @@ void HTMLScriptRunner::runScript(ScriptElement& scriptElement, const TextPositio
     // unfortunately no obvious way to tell if prepareScript is going to
     // execute the script before calling it.
     if (RefPtr document = m_document; document && document->hasBrowsingContext() && !isExecutingScript())
-        protect(document->eventLoop())->performMicrotaskCheckpoint(document->vm());
+        document->performMicrotaskCheckpoint();
 
     InsertionPointRecord insertionPointRecord(m_host.inputStream());
     NestingLevelIncrementer nestingLevelIncrementer(m_scriptNestingLevel);

@@ -304,6 +304,9 @@ public:
     [[nodiscard]] EventLoopTimerHandle scheduleTask(Seconds timeout, TaskSource, Function<void()>&&);
     [[nodiscard]] EventLoopTimerHandle scheduleRepeatingTask(Seconds nextTimeout, Seconds interval, TaskSource, Function<void()>&&);
 
+    // https://html.spec.whatwg.org/multipage/webappapis.html#perform-a-microtask-checkpoint
+    void performMicrotaskCheckpoint();
+
     template<typename... Arguments>
     inline void postCrossThreadTask(Arguments&&...);
 

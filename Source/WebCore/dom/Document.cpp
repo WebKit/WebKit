@@ -8949,7 +8949,7 @@ void Document::finishedParsing()
     RefPtr documentLoader = loader();
     bool isInMiddleOfInitializingIframe = documentLoader && documentLoader->isInFinishedLoadingOfEmptyDocument();
     if (hasBrowsingContext() && !isInMiddleOfInitializingIframe)
-        eventLoop().performMicrotaskCheckpoint(vm());
+        performMicrotaskCheckpoint();
 
     dispatchEvent(Event::create(eventNames().DOMContentLoadedEvent, Event::CanBubble::Yes, Event::IsCancelable::No));
 
@@ -9710,7 +9710,7 @@ void Document::reveal()
         inboundTransition->activateViewTransition();
 
         // FIXME: Clean up after running script given document.
-        eventLoop().performMicrotaskCheckpoint(vm());
+        performMicrotaskCheckpoint();
     }
 }
 

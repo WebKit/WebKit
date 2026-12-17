@@ -32,12 +32,10 @@
 #include "CSSTransition.h"
 #include "ContainerNodeInlines.h"
 #include "CustomEffect.h"
-#include "DocumentEventLoop.h"
 #include "DocumentPage.h"
 #include "DocumentTimeline.h"
 #include "DocumentWindow.h"
 #include "ElementInlines.h"
-#include "EventLoop.h"
 #include "GraphicsLayer.h"
 #include "KeyframeEffect.h"
 #include "LocalDOMWindow.h"
@@ -49,6 +47,7 @@
 #include "ScrollTimeline.h"
 #include "Settings.h"
 #include "StyleOriginatedTimelinesController.h"
+#include "TaskSource.h"
 #include "ViewTimeline.h"
 #include "WebAnimation.h"
 #include <ranges>
@@ -235,7 +234,7 @@ void AnimationTimelinesController::updateAnimationsAndSendEvents(ReducedResoluti
         customEffect->triggerCallback();
 
     // 3. Perform a microtask checkpoint.
-    protect(document->eventLoop())->performMicrotaskCheckpoint(document->vm());
+    document->performMicrotaskCheckpoint();
 
     if (RefPtr documentTimeline = m_document->existingTimeline()) {
         // FIXME: pending animation events should be owned by this controller rather

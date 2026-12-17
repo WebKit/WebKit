@@ -29,7 +29,6 @@
 
 #include "CommonVM.h"
 #include "DedicatedWorkerGlobalScope.h"
-#include "EventLoop.h"
 #include "InspectorInstrumentation.h"
 #include "JSAudioWorkletGlobalScope.h"
 #include "JSDOMBinding.h"
@@ -489,7 +488,7 @@ bool WorkerOrWorkletScriptController::loadModuleSynchronously(WorkerScriptFetche
     }
 
     RefPtr globalScope = m_globalScope.get();
-    globalScope->eventLoop().performMicrotaskCheckpoint(*m_vm);
+    globalScope->performMicrotaskCheckpoint();
 
     // Drive RunLoop until we get either of "Worker is terminated", "Loading is done", or "Loading is failed".
     RefPtr workerOrWorkletThread = globalScope->workerOrWorkletThread();
@@ -509,7 +508,7 @@ bool WorkerOrWorkletScriptController::loadModuleSynchronously(WorkerScriptFetche
     while ((!protector->isLoaded() && !protector->wasCanceled()) && success) {
         success = runLoop.runInMode(globalScope.get(), taskMode, allowEventLoopTasks);
         if (success)
-            globalScope->eventLoop().performMicrotaskCheckpoint(*m_vm);
+            globalScope->performMicrotaskCheckpoint();
     }
 
     return success;
@@ -701,7 +700,7 @@ void WorkerOrWorkletScriptController::loadAndEvaluateModule(const URL& moduleURL
     });
 
     promise->then(&globalObject, &fulfillHandler, &rejectHandler);
-    globalScope->eventLoop().performMicrotaskCheckpoint(*m_vm);
+    globalScope->performMicrotaskCheckpoint();
 }
 
 template<typename JSGlobalScopePrototype, typename JSGlobalScope, typename GlobalScope>

@@ -26,7 +26,6 @@
 #include "config.h"
 #include "JSExecState.h"
 
-#include "EventLoop.h"
 #include "JSDOMExceptionHandling.h"
 #include "JSDOMGlobalObject.h"
 #include "RejectedPromiseTracker.h"
@@ -45,7 +44,7 @@ void JSExecState::didLeaveScriptContext(JSC::JSGlobalObject* lexicalGlobalObject
     RefPtr context = executionContext(lexicalGlobalObject);
     if (!context)
         return;
-    protect(context->eventLoop())->performMicrotaskCheckpoint(lexicalGlobalObject->vm());
+    context->performMicrotaskCheckpoint();
 }
 
 JSC::JSValue functionCallHandlerFromAnyThread(JSC::JSGlobalObject* lexicalGlobalObject, JSC::JSValue functionObject, const JSC::CallData& callData, JSC::JSValue thisValue, const JSC::ArgList& args, NakedPtr<JSC::Exception>& returnedException)

@@ -34,14 +34,12 @@
 #include "CustomElementReactionQueue.h"
 #include "CustomElementRegistry.h"
 #include "Document.h"
-#include "DocumentEventLoop.h"
 #include "DocumentFragment.h"
 #include "DocumentInlines.h"
 #include "DocumentResourceLoader.h"
 #include "DocumentSecurityOrigin.h"
 #include "DocumentType.h"
 #include "ElementInlines.h"
-#include "EventLoop.h"
 #include "FrameConsoleClient.h"
 #include "FrameDestructionObserverInlines.h"
 #include "FrameLoader.h"
@@ -896,7 +894,7 @@ void XMLDocumentParser::startElementNs(const xmlChar* xmlLocalName, const xmlCha
 
     if (willConstructCustomElement) [[unlikely]] {
         markupInsertionCountIncrementer.emplace(*document);
-        protect(document->eventLoop())->performMicrotaskCheckpoint(document->vm());
+        document->performMicrotaskCheckpoint();
         // Draining the microtask queue may have stopped or detached this parser, in which case we
         // must not keep building the tree.
         if (isStopped())
@@ -1021,7 +1019,7 @@ void XMLDocumentParser::endElementNs()
     m_requestingScript = true;
 
     Ref document = *this->document();
-    protect(document->eventLoop())->performMicrotaskCheckpoint(document->vm());
+    document->performMicrotaskCheckpoint();
     if (scriptElement->prepareScript(m_scriptStartPosition)) {
         if (scriptElement->readyToBeParserExecuted()) {
             if (!document->haveStylesheetsLoaded()) {

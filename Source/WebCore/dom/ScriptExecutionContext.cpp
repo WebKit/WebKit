@@ -935,6 +935,11 @@ void ScriptExecutionContext::queueMicrotask(Function<void()>&& task)
     protect(eventLoop())->queueMicrotask(protect(vm()), WTF::move(task));
 }
 
+void ScriptExecutionContext::performMicrotaskCheckpoint()
+{
+    protect(eventLoop())->performMicrotaskCheckpoint(protect(vm()));
+}
+
 void ScriptExecutionContext::postTaskToResponsibleDocument(Function<void(Document&)>&& callback)
 {
     if (auto* document = dynamicDowncast<Document>(*this)) {
