@@ -45,6 +45,7 @@ namespace JSC {
 class JSString;
 class JSRopeString;
 class LLIntOffsetsExtractor;
+class RegExpObject;
 
 JSString* jsEmptyString(VM&);
 JSString* jsString(VM&, const String&); // returns empty string if passed null string
@@ -693,6 +694,7 @@ private:
     }
 
     friend JSValue jsStringFromRegisterArray(JSGlobalObject*, Register*, unsigned);
+    friend RegExpObject* regExpCreate(JSGlobalObject*, JSValue newTarget, JSValue patternArg, JSValue flagsArg);
 
     template<bool reportAllocation, typename Function> const String& resolveRopeWithFunction(JSGlobalObject* nullOrGlobalObjectForOOM, NOESCAPE const Function&) const;
     JS_EXPORT_PRIVATE GCOwnedDataScope<AtomStringImpl*> resolveRopeToAtomString(JSGlobalObject*) const;

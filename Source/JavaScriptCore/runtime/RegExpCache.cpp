@@ -50,6 +50,39 @@ RegExp* RegExpCache::lookup(VM&, StringImpl* patternString, OptionSet<Yarr::Flag
     return m_weakCache.get(key);
 }
 
+template<typename CharacterType>
+struct RegExpPatternCharacters {
+    std::span<const CharacterType> characters;
+    OptionSet<Yarr::Flags> flags;
+    unsigned hash;
+};
+
+struct RegExpPatternCharactersTranslator {
+    template<typename CharacterType>
+    static unsigned hash(const RegExpPatternCharacters<CharacterType>& key) { return key.hash; }
+
+    template<typename CharacterType>
+    static bool equal(const RegExpKey& key, const RegExpPatternCharacters<CharacterType>& characters)
+    {
+        return key.flagsValue == characters.flags && key.pattern && WTF::equal(key.pattern.get(), characters.characters);
+    }
+};
+
+template<typename CharacterType>
+RegExp* RegExpCache::lookupCharacters(std::span<const CharacterType> pattern, OptionSet<Yarr::Flags> flags)
+{
+    RegExpPatternCharacters<CharacterType> key { pattern, flags, StringHasher::computeHashAndMaskTop8Bits(pattern) };
+    Locker locker { m_lock };
+    return m_weakCache.get<RegExpPatternCharactersTranslator>(key);
+}
+
+RegExp* RegExpCache::lookup(StringView pattern, OptionSet<Yarr::Flags> flags)
+{
+    if (pattern.is8Bit())
+        return lookupCharacters(pattern.span8(), flags);
+    return lookupCharacters(pattern.span16(), flags);
+}
+
 RegExp* RegExpCache::lookupOrCreate(VM& vm, const String& patternString, OptionSet<Yarr::Flags> flags)
 {
     RegExpKey key(flags, patternString);

@@ -63,8 +63,12 @@ public:
 
     RegExp* lookup(VM&, const WTF::String& patternString, OptionSet<Yarr::Flags>);
     RegExp* lookup(VM&, StringImpl* patternString, OptionSet<Yarr::Flags>);
+    RegExp* lookup(StringView pattern, OptionSet<Yarr::Flags>);
 
 private:
+    template<typename CharacterType>
+    RegExp* lookupCharacters(std::span<const CharacterType> pattern, OptionSet<Yarr::Flags>);
+
     static constexpr unsigned maxStrongCacheablePatternLength = 256;
 
     static constexpr int maxStrongCacheableEntries = 64;
