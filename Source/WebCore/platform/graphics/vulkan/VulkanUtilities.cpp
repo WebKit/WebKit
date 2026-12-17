@@ -29,6 +29,7 @@
 #if USE(VULKAN)
 #include "Logging.h"
 #include "PlatformDisplay.h"
+#include <wtf/MainThread.h>
 #include <wtf/RuntimeApplicationChecks.h>
 #include <wtf/StdLibExtras.h>
 #include <wtf/StringPrintStream.h>
@@ -178,7 +179,10 @@ const char* resultString(VkResult result)
 
 void initializeIfNeeded()
 {
-    if (Instance::sharedInstanceIfExists())
+    // Finding the device uses the GL context of the display, which is not thread safe.
+    RELEASE_ASSERT(isMainThread());
+
+    if (Device::sharedDeviceIfExists())
         return;
 
     if (auto result = volkInitialize(); result != VK_SUCCESS) {
@@ -286,6 +290,7 @@ void initializeIfNeeded()
 
     RELEASE_LOG(Vulkan, "Instantiated device %p", device->ptr());
 
+    // The device is published last, because other threads use it to tell that Vulkan is ready.
     Instance::setSharedInstance(WTF::move(*instance));
     Device::setSharedDevice(WTF::move(*device));
 }

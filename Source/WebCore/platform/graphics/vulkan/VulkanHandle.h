@@ -95,6 +95,11 @@ template <typename VulkanType>
 struct BorrowedHandle {
     BorrowedHandle() = default;
 
+    BorrowedHandle(VulkanType ptr)
+        : m_ptr(ptr)
+    {
+    }
+
     BorrowedHandle(const BorrowedHandle&) = default;
     BorrowedHandle& operator=(const BorrowedHandle&) = default;
 
