@@ -117,6 +117,12 @@ public:
     float deltaX() const { return m_data.deltaX; }
     float deltaY() const { return m_data.deltaY; }
     float deltaZ() const { return m_data.deltaZ; }
+    void setDelta(float deltaX, float deltaY, float deltaZ)
+    {
+        m_data.deltaX = deltaX;
+        m_data.deltaY = deltaY;
+        m_data.deltaZ = deltaZ;
+    }
     int32_t clickCount() const { return m_data.clickCount; }
 #if PLATFORM(MAC)
     int32_t eventNumber() const { return m_data.eventNumber; }
@@ -139,6 +145,7 @@ public:
     GestureWasCancelled gestureWasCancelled() const { return m_data.gestureWasCancelled; }
     // Unaccelerated pointer movement
     const WebCore::DoublePoint& unadjustedMovementDelta() const LIFETIME_BOUND { return m_data.unadjustedMovementDelta; }
+    void setUnadjustedMovementDelta(const WebCore::DoublePoint& delta) { m_data.unadjustedMovementDelta = delta; }
 
     void setCoalescedEvents(const Vector<Ref<WebMouseEvent>>& coalescedEvents) { m_data.coalescedEvents = coalescedEvents; }
     const Vector<Ref<WebMouseEvent>>& coalescedEvents() const LIFETIME_BOUND { return m_data.coalescedEvents; }
