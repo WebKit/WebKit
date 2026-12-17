@@ -42,10 +42,6 @@
 #include <wtf/UniqueRef.h>
 #include <wtf/unicode/CharacterNames.h>
 
-#if PLATFORM(IOS_FAMILY)
-#include <WebCore/WebCoreThread.h>
-#endif
-
 namespace WTF {
 class TextStream;
 }

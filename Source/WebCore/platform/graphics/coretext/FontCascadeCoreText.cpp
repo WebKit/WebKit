@@ -127,10 +127,8 @@ RefPtr<const Font> FontCascade::fontForCombiningCharacterSequence(StringView str
         RefPtr font = fontRanges.fontForCharacter(baseCharacter);
         if (!font)
             continue;
-#if PLATFORM(IOS_FAMILY)
         if (baseCharacter >= 0x0600 && baseCharacter <= 0x06ff && font->shouldNotBeUsedForArabic())
             continue;
-#endif
         font = fontForOrientation(*font, baseCharacter, baseCharacterGlyphData.glyph, m_fontDescription.nonCJKGlyphOrientation());
 
         if (font == baseCharacterGlyphData.font.get())

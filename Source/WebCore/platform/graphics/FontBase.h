@@ -123,9 +123,7 @@ public:
     bool hasVerticalGlyphs() const { return m_hasVerticalGlyphs; }
     bool isUsedInSystemFallbackFontCache() const { return m_isUsedInSystemFallbackFontCache; }
     void setIsUsedInSystemFallbackFontCache() { m_isUsedInSystemFallbackFontCache = true; }
-#if PLATFORM(IOS_FAMILY)
     bool shouldNotBeUsedForArabic() const { return m_shouldNotBeUsedForArabic; };
-#endif
 
 #if USE(CORE_TEXT)
     CTFontRef ctFont() const { return m_platformData.ctFont(); }
@@ -240,9 +238,7 @@ protected:
     unsigned m_allowsAntialiasing : 1 { true };
     unsigned m_hasVerticalGlyphs : 1 { false };
     unsigned m_isUsedInSystemFallbackFontCache : 1 { false };
-#if PLATFORM(IOS_FAMILY)
     unsigned m_shouldNotBeUsedForArabic : 1 { false };
-#endif
 };
 
 } // namespace WebCore
