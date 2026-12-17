@@ -365,7 +365,7 @@ void WebLocalFrameLoaderClient::dispatchDidFinishDataDetection(NSArray *detectio
 }
 #endif
 
-void WebLocalFrameLoaderClient::dispatchDidFinishLoading(DocumentLoader* loader, ResourceLoaderIdentifier identifier)
+void WebLocalFrameLoaderClient::dispatchDidFinishLoading(DocumentLoader* loader, ResourceLoaderIdentifier identifier, const NetworkLoadMetrics& networkLoadMetrics)
 {
     RefPtr webPage = m_frame->page();
     if (!webPage)
@@ -379,15 +379,9 @@ void WebLocalFrameLoaderClient::dispatchDidFinishLoading(DocumentLoader* loader,
 
 #if ENABLE(WEBDRIVER_BIDI)
     if (shouldReportLoadsToAutomation(*webPage)) {
-        // FIXME: Loads without a WebResourceLoader, such as those of data: URLs and memory cache hits, have no metrics.
-        NetworkLoadMetrics metrics;
-        if (RefPtr webResourceLoader = WebProcess::singleton().webLoaderStrategy().webResourceLoaderForIdentifier(identifier)) {
-            if (RefPtr coreLoader = webResourceLoader->resourceLoader()) {
-                if (auto* responseMetrics = coreLoader->response().deprecatedNetworkLoadMetricsOrNull())
-                    metrics = *responseMetrics;
-            }
-        }
-        protect(WebProcess::singleton().parentProcessConnection())->send(Messages::WebAutomationSession::NetworkLoadFinished(identifier, metrics, WallTime::now()), 0);
+        // These are the metrics of the completed load, which loads that don't go to the network process, such as those
+        // of data: URLs and memory cache hits, don't have.
+        protect(WebProcess::singleton().parentProcessConnection())->send(Messages::WebAutomationSession::NetworkLoadFinished(identifier, networkLoadMetrics, WallTime::now()), 0);
     }
 #endif
 

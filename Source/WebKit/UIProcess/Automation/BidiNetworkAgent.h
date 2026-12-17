@@ -34,6 +34,7 @@
 #include <WebCore/ProcessQualified.h>
 #include <WebCore/ResourceLoaderIdentifier.h>
 #include <WebCore/ResourceRequest.h>
+#include <WebCore/ResourceResponse.h>
 #include <wtf/HashMap.h>
 #include <wtf/HashSet.h>
 #include <wtf/TZoneMalloc.h>
@@ -45,7 +46,6 @@
 namespace WebCore {
 class NetworkLoadMetrics;
 class ResourceError;
-class ResourceResponse;
 }
 
 namespace WebKit {
@@ -98,6 +98,8 @@ private:
         String initiatorType;
         WebCore::FrameIdentifier frameID;
         WeakPtr<WebPageProxy> page;
+        // The response of the current request, once it is received.
+        std::optional<WebCore::ResourceResponse> response;
     };
 
     // Where a request's events go: the browsing context that made the request, if any, and the browsing
@@ -113,6 +115,9 @@ private:
     void emitBeforeRequestSent(const RequestState&);
     // Reports the response of a request that is redirected, before the redirected request is reported.
     void didRedirect(RequestState&, const WebCore::ResourceResponse& redirectResponse, WallTime);
+    static Ref<Inspector::Protocol::BidiNetwork::ResponseData> buildResponseData(const WebCore::ResourceResponse&, const WebCore::NetworkLoadMetrics*);
+    void emitResponseStarted(const RequestState&, const WebCore::ResourceResponse&, WallTime);
+    void emitResponseCompleted(const RequestState&, const WebCore::ResourceResponse&, const WebCore::NetworkLoadMetrics*, WallTime);
 
     Inspector::Protocol::BidiNetwork::CacheBehavior cacheBehaviorForPage(const WebPageProxy&) const;
     void updateCacheBehavior(WebPageProxy&);
