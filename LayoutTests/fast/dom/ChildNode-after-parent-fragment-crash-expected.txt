@@ -1,0 +1,3 @@
+This tests trying to append fragment to its own child. WebKit should not crash or hit any assertions.
+
+PASS

@@ -64,6 +64,8 @@ public:
     NODELETE inline ContainerNode& rootNode() const; // Defined in ContainerNodeInlines.h
     NODELETE ContainerNode& traverseToRootNode() const;
 
+    ExceptionOr<NodeVector> convertNodesOrStringsIntoNodeVector(FixedVector<NodeOrString>&&);
+
     // These methods are only used during parsing.
     // They don't send DOM mutation events or handle reparenting.
     // However, arbitrary code may be run by beforeload handlers.

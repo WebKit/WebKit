@@ -620,7 +620,7 @@ ExceptionOr<RefPtr<Node>> Node::convertNodesOrStringsIntoNode(FixedVector<NodeOr
 }
 
 // https://dom.spec.whatwg.org/#converting-nodes-into-a-node except this returns a NodeVector
-ExceptionOr<NodeVector> Node::convertNodesOrStringsIntoNodeVector(FixedVector<NodeOrString>&& nodeOrStringVector)
+ExceptionOr<NodeVector> ContainerNode::convertNodesOrStringsIntoNodeVector(FixedVector<NodeOrString>&& nodeOrStringVector)
 {
     if (nodeOrStringVector.isEmpty())
         return NodeVector { };
@@ -637,6 +637,8 @@ ExceptionOr<NodeVector> Node::convertNodesOrStringsIntoNodeVector(FixedVector<No
         RefPtr node = WTF::move(std::get<Ref<Node>>(variant));
         ASSERT(node);
         if (RefPtr fragment = dynamicDowncast<DocumentFragment>(node.get()); fragment) [[unlikely]] {
+            if (containsIncludingHostElements(*fragment, *this))
+                return Exception { ExceptionCode::HierarchyRequestError };
             for (RefPtr child = fragment->firstChild(); child; child = child->nextSibling())
                 nodeVector.append(*child);
         } else
@@ -675,7 +677,7 @@ ExceptionOr<void> Node::before(FixedVector<NodeOrString>&& nodeOrStringVector)
     auto nodeSet = nodeSetPreTransformedFromNodeOrStringVector(nodeOrStringVector);
     RefPtr viablePreviousSibling = firstPrecedingSiblingNotInNodeSet(*this, nodeSet);
 
-    auto result = convertNodesOrStringsIntoNodeVector(WTF::move(nodeOrStringVector));
+    auto result = parent->convertNodesOrStringsIntoNodeVector(WTF::move(nodeOrStringVector));
     if (result.hasException())
         return result.releaseException();
 
@@ -695,7 +697,7 @@ ExceptionOr<void> Node::after(FixedVector<NodeOrString>&& nodeOrStringVector)
     auto nodeSet = nodeSetPreTransformedFromNodeOrStringVector(nodeOrStringVector);
     RefPtr viableNextSibling = firstFollowingSiblingNotInNodeSet(*this, nodeSet);
 
-    auto result = convertNodesOrStringsIntoNodeVector(WTF::move(nodeOrStringVector));
+    auto result = parent->convertNodesOrStringsIntoNodeVector(WTF::move(nodeOrStringVector));
     if (result.hasException())
         return result.releaseException();
 
