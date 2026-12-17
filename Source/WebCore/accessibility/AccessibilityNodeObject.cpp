@@ -3902,6 +3902,11 @@ URL AccessibilityNodeObject::url() const
     if (RefPtr areaElement = dynamicDowncast<HTMLAreaElement>(node))
         return areaElement->href();
 
+#if ENABLE(MATHML)
+    if (RefPtr mathElement = dynamicDowncast<MathMLElement>(node); mathElement && isLink())
+        return mathElement->getURLAttribute(MathMLNames::hrefAttr);
+#endif
+
 #if ENABLE(VIDEO)
     if (RefPtr video = dynamicDowncast<HTMLVideoElement>(node); video && isVideo())
         return video->currentSrc();

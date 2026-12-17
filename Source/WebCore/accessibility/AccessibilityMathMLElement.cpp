@@ -67,6 +67,9 @@ AccessibilityRole AccessibilityMathMLElement::determineAccessibilityRole()
     if (WebCore::elementName(m_renderer->node()) == ElementName::MathML_math)
         return AccessibilityRole::DocumentMath;
 
+    if (RefPtr element = dynamicDowncast<Element>(m_renderer->node()); element && element->isLink())
+        return AccessibilityRole::Link;
+
     // It's not clear which role a platform should choose for a math element.
     // Declaring a math element role should give flexibility to platforms to choose.
     return AccessibilityRole::MathElement;

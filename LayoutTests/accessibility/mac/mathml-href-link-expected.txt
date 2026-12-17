@@ -1,0 +1,20 @@
+This test ensures a MathML element with an href attribute is exposed as a link.
+
+PASS: mrow.role === 'AXRole: AXLink'
+PASS: mrow.url === 'https://webkit.org/'
+PASS: mrow.childrenCount === 3
+PASS: mi.role === 'AXRole: AXLink'
+PASS: (mi.url || '').endsWith('mathml-href-link.html#target') === true
+PASS: plain.role == 'AXRole: AXLink' === false
+
+PASS successfullyParsed is true
+
+TEST COMPLETE
+𝑥
++
+1
+
+𝑦
+
+𝑧
+

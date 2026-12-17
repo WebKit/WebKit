@@ -1,0 +1,30 @@
+<!DOCTYPE HTML> <!-- webkit-test-runner [ MathMLDisableHrefOnNonAnchorElement=false ] -->
+<html>
+<head>
+<script src="../../resources/accessibility-helper.js"></script>
+<script src="../../resources/js-test.js"></script>
+</head>
+<body>
+
+<math><mrow id="mrow" href="https://webkit.org/"><mi>x</mi><mo>+</mo><mn>1</mn></mrow></math>
+<math><mi id="mi" href="#target">y</mi></math>
+<math><mrow id="plain"><mi>z</mi></mrow></math>
+
+<script>
+var output = "This test ensures a MathML element with an href attribute is exposed as a link.\n\n";
+
+if (window.accessibilityController) {
+    var mrow = accessibilityController.accessibleElementById("mrow");
+    output += expect("mrow.role", "'AXRole: AXLink'");
+    output += expect("mrow.url", "'https://webkit.org/'");
+    output += expect("mrow.childrenCount", "3");
+    var mi = accessibilityController.accessibleElementById("mi");
+    output += expect("mi.role", "'AXRole: AXLink'");
+    output += expect("(mi.url || '').endsWith('mathml-href-link.html#target')", "true");
+    var plain = accessibilityController.accessibleElementById("plain");
+    output += expect("plain.role == 'AXRole: AXLink'", "false");
+    debug(output);
+}
+</script>
+</body>
+</html>
