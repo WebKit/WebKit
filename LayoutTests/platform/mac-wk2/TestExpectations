@@ -2789,7 +2789,6 @@ webkit.org/b/335546 imported/w3c/web-platform-tests/html/browsers/origin/inherit
 webkit.org/b/335547 [ Debug ] imported/w3c/web-platform-tests/FileAPI/url/sandboxed-iframe.html [ Pass Failure ]
 webkit.org/b/335549 inspector/runtime/execution-context-in-frame-with-failed-load.html [ Failure ]
 webkit.org/b/335549 inspector/runtime/executionContextDestroyed-isolated-world.html [ Failure ]
-webkit.org/b/335550 inspector/heap/gc.html [ Pass Failure ]
 webkit.org/b/335551 inspector/model/source-map-range-mappings.html [ Pass Failure Timeout ]
 webkit.org/b/335551 inspector/debugger/setShouldBlackboxURL-source-map-inner.html [ Pass Timeout ]
 webkit.org/b/335552 imported/w3c/web-platform-tests/html/user-activation/traverse-keeps-own-activation.https.html?store [ Failure ]

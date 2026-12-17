@@ -390,7 +390,7 @@ void InspectorInstrumentation::documentDetachedImpl(InstrumentingAgents& instrum
     }
 }
 
-void InspectorInstrumentation::frameWindowDiscardedImpl(InstrumentingAgents& instrumentingAgents, LocalDOMWindow* window)
+void InspectorInstrumentation::frameWindowDiscardedImpl(InstrumentingAgents& instrumentingAgents, LocalFrame& frame, LocalDOMWindow* window)
 {
     if (!instrumentingAgents.developerExtrasEnabled()) [[likely]]
         return;
@@ -398,8 +398,17 @@ void InspectorInstrumentation::frameWindowDiscardedImpl(InstrumentingAgents& ins
     if (!window)
         return;
 
-    if (CheckedPtr consoleAgent = instrumentingAgents.webConsoleAgent())
+    CheckedPtr consoleAgent = instrumentingAgents.webConsoleAgent();
+    if (consoleAgent)
         consoleAgent->frameWindowDiscarded(*window);
+
+    // The page's injected script manager may also hold scripts for this window.
+    RefPtr page = frame.page();
+    if (!page)
+        return;
+    Ref pageInstrumentingAgents = InspectorInstrumentation::instrumentingAgents(*page);
+    if (CheckedPtr pageConsoleAgent = pageInstrumentingAgents->webConsoleAgent(); pageConsoleAgent && pageConsoleAgent != consoleAgent)
+        pageConsoleAgent->frameWindowDiscarded(*window);
 }
 
 void InspectorInstrumentation::fontDataChangedImpl(InstrumentingAgents& instrumentingAgents, Document& document)

@@ -424,7 +424,7 @@ private:
     static void willInvalidateStyleAttrImpl(InstrumentingAgents&, Element&);
     static void didInvalidateStyleAttrImpl(InstrumentingAgents&, Element&);
     static void documentDetachedImpl(InstrumentingAgents&, Document&);
-    static void frameWindowDiscardedImpl(InstrumentingAgents&, LocalDOMWindow*);
+    static void frameWindowDiscardedImpl(InstrumentingAgents&, LocalFrame&, LocalDOMWindow*);
     static void fontDataChangedImpl(InstrumentingAgents&, Document&);
     static void mediaQueryResultChangedImpl(InstrumentingAgents&, Document&);
     static void activeStyleSheetsUpdatedImpl(InstrumentingAgents&, Document&);
@@ -770,7 +770,7 @@ inline void InspectorInstrumentation::documentDetached(Document& document)
 
 inline void InspectorInstrumentation::frameWindowDiscarded(LocalFrame& frame, LocalDOMWindow* domWindow)
 {
-    frameWindowDiscardedImpl(protect(instrumentingAgents(frame)), domWindow);
+    frameWindowDiscardedImpl(protect(instrumentingAgents(frame)), frame, domWindow);
 }
 
 inline void InspectorInstrumentation::fontDataChanged(Document& document)
