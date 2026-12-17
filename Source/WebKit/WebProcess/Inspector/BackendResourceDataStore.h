@@ -56,8 +56,8 @@ namespace WebKit {
 // fully independent of the loader/cache lifecycle.
 //
 // Keyed by ResourceLoaderIdentifier (local to this WebProcess). Content is buffered
-// as raw data during loading, decoded to a String on completion, and subject to LRU
-// eviction when the total content size exceeds the configured maximum.
+// as raw data during loading, decoded to a String when the load finishes or fails,
+// and subject to LRU eviction when the total content size exceeds the configured maximum.
 class BackendResourceDataStore : public CanMakeWeakPtr<BackendResourceDataStore>, public CanMakeCheckedPtr<BackendResourceDataStore> {
     WTF_MAKE_TZONE_ALLOCATED(BackendResourceDataStore);
     WTF_OVERRIDE_DELETE_FOR_CHECKED_PTR(BackendResourceDataStore);
@@ -67,6 +67,7 @@ public:
         friend class BackendResourceDataStore;
     public:
         using ResourceID = WebCore::ResourceLoaderIdentifier;
+        enum class LoadState : uint8_t { Loading, Finished, Failed };
 
         ResourceData(ResourceID, Inspector::ResourceType);
         ~ResourceData();
@@ -118,6 +119,8 @@ public:
 
         bool hasBufferedData() const { return hasData(); }
 
+        LoadState loadState() const { return m_loadState; }
+
         // True if no body ever reached this entry in any form. Content that was stored and later
         // evicted does not count.
         bool receivedNoContent() const { return !hasContent() && !hasData() && !m_isContentEvicted && !m_buffer; }
@@ -141,6 +144,7 @@ public:
         RefPtr<WebCore::FragmentedSharedBuffer> m_buffer;
         std::unique_ptr<WebCore::CertificateInfo> m_certificateInfo;
         Inspector::ResourceType m_type { Inspector::ResourceType::Other };
+        LoadState m_loadState { LoadState::Loading };
         int m_httpStatusCode { 0 };
         bool m_base64Encoded { false };
         bool m_isContentEvicted { false };
@@ -167,9 +171,11 @@ public:
     void setResourceType(WebCore::ResourceLoaderIdentifier, Inspector::ResourceType);
     void setResourceContent(WebCore::ResourceLoaderIdentifier, const String& content, bool base64Encoded = false);
     ResourceData const* maybeAddResourceData(WebCore::ResourceLoaderIdentifier, const WebCore::SharedBuffer&);
-    void maybeDecodeDataToContent(WebCore::ResourceLoaderIdentifier);
+    void loadingFinished(WebCore::ResourceLoaderIdentifier);
+    void loadingFailed(WebCore::ResourceLoaderIdentifier);
     void addResourceSharedBuffer(WebCore::ResourceLoaderIdentifier, RefPtr<WebCore::FragmentedSharedBuffer>&&, const String& textEncodingName);
     ResourceData const* data(WebCore::ResourceLoaderIdentifier);
+    ResourceData const* dataForURL(const String&);
     void clear();
 
     // Visit every stored entry. Used by Page.searchInResources (Site Isolation) to scan this
@@ -186,6 +192,7 @@ private:
     ResourceData* resourceDataForId(WebCore::ResourceLoaderIdentifier);
     void ensureNoDataForId(WebCore::ResourceLoaderIdentifier);
     bool ensureFreeSpace(size_t);
+    void decodeDataToContent(WebCore::ResourceLoaderIdentifier, ResourceData&);
 
     ListHashSet<WebCore::ResourceLoaderIdentifier> m_resourceIdsDeque;
     HashMap<WebCore::ResourceLoaderIdentifier, UniqueRef<ResourceData>> m_resourceDataMap;

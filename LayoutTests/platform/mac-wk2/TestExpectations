@@ -2808,7 +2808,6 @@ webkit.org/b/327495 webkit.org/b/332480 http/tests/websocket/tests/hybi/inspecto
 webkit.org/b/308894 inspector/network/interceptContinue.html [ Failure ]
 webkit.org/b/308894 inspector/network/intercept-aborted-request.html [ Timeout ]
 webkit.org/b/334577 http/tests/inspector/network/clear-non-buffered-resource-data-on-navigate.html [ Failure ]
-webkit.org/b/334580 http/tests/inspector/network/fetch-response-body-304.html [ Failure Timeout ]
 webkit.org/b/312828 http/tests/inspector/network/resource-mime-type.html [ Failure Timeout ]
 webkit.org/b/330867 http/tests/inspector/network/set-extra-http-headers.html [ Failure ]
 webkit.org/b/320122 inspector/network/clear-resource-data-on-navigate.html [ Timeout ]

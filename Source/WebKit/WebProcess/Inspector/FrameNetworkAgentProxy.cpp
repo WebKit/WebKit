@@ -45,6 +45,7 @@
 #include <WebCore/FrameDestructionObserverInlines.h>
 #include <WebCore/FrameLoader.h>
 #include <WebCore/HTTPHeaderMap.h>
+#include <WebCore/HTTPStatusCodes.h>
 #include <WebCore/InspectorIdentifierRegistry.h>
 #include <WebCore/InspectorResourceType.h>
 #include <WebCore/InspectorResourceUtilities.h>
@@ -290,6 +291,27 @@ void FrameNetworkAgentProxy::didReceiveResponse(ResourceLoaderIdentifier resourc
     // Look up the ResourceType cached from willSendRequest, falling back to Other.
     auto* resourceData = m_resourcesData->data(resourceID);
     auto resourceType = resourceData ? resourceData->type() : ResourceType::Other;
+
+    // FIXME: <webkit.org/b/216125> 304 Not Modified responses for XHR/Fetch do not have all their information from the cache.
+    std::optional<ResourceResponse> responseFromPreviousLoad;
+    if (response.httpStatusCode() == httpStatus304NotModified && (resourceType == ResourceType::XHR || resourceType == ResourceType::Fetch)) {
+        RefPtr frame = protectedLoader->frame();
+        RefPtr cachedResource = ResourceUtilities::cachedResource(frame.get(), response.url());
+        if (!cachedResource || !cachedResource->encodedSize()) {
+            if (auto* previousResourceData = m_resourcesData->dataForURL(response.url().string()); previousResourceData && previousResourceData->hasContent()) {
+                responseFromPreviousLoad = response;
+                responseFromPreviousLoad->setMimeType(String { previousResourceData->mimeType() });
+                responseFromPreviousLoad->setHTTPStatusCode(previousResourceData->httpStatusCode());
+                responseFromPreviousLoad->setHTTPStatusText(String { previousResourceData->httpStatusText() });
+                responseFromPreviousLoad->setSource(ResourceResponse::Source::DiskCache);
+
+                // Copy the content first because making room for it can evict `previousResourceData`.
+                String content = previousResourceData->content();
+                m_resourcesData->setResourceContent(resourceID, content, previousResourceData->base64Encoded());
+            }
+        }
+    }
+
     m_resourcesData->responseReceived(resourceID, response, resourceType);
 
     // The rest of the phase breakdown travels inside the response's own NetworkLoadMetrics; only the
@@ -300,7 +322,7 @@ void FrameNetworkAgentProxy::didReceiveResponse(ResourceLoaderIdentifier resourc
 
     protect(WebProcess::singleton().parentProcessConnection())->send(
         Messages::ProxyingNetworkAgent::ResponseReceived(
-            qualifyResourceID(resourceID), *frameID, loaderId, response, resourceType, timestamp, resourceLoadStartTime),
+            qualifyResourceID(resourceID), *frameID, loaderId, responseFromPreviousLoad ? *responseFromPreviousLoad : response, resourceType, timestamp, resourceLoadStartTime),
         page->identifier());
 }
 
@@ -324,6 +346,8 @@ void FrameNetworkAgentProxy::didFinishLoading(ResourceLoaderIdentifier resourceI
     if (m_hiddenRequestIdentifiers.remove(resourceID))
         return;
 
+    m_resourcesData->loadingFinished(resourceID);
+
     if (!loader || !loader->frame() || !loader->frame()->document())
         return;
 
@@ -337,8 +361,6 @@ void FrameNetworkAgentProxy::didFinishLoading(ResourceLoaderIdentifier resourceI
                 m_resourcesData->addResourceSharedBuffer(resourceID, documentLoader->mainResourceData(), document->encoding());
         }
     }
-
-    m_resourcesData->maybeDecodeDataToContent(resourceID);
 
     // A memory cache hit synthesizes the loader callbacks with a null buffer
     // (FrameLoader::loadedResourceFromMemoryCache), so no body ever reached didReceiveData. The
@@ -398,6 +420,8 @@ void FrameNetworkAgentProxy::didFailLoading(ResourceLoaderIdentifier resourceID,
 
     if (m_hiddenRequestIdentifiers.remove(resourceID))
         return;
+
+    m_resourcesData->loadingFailed(resourceID);
 
     if (!loader || !loader->frame() || !loader->frame()->document())
         return;

@@ -1,0 +1,20 @@
+Tests that when decoding a finished resource's body puts BackendResourceDataStore over its limit, the store evicts older bodies instead of the one being decoded, and later loads in the process are still recorded.
+
+
+== Running test suite: SiteIsolation.Network.CrossOriginIFrame.DecodeKeepsDecodingResource
+-- Running test case: SiteIsolation.Network.CrossOriginIFrame.DecodeKeepsDecodingResource.LoadResources
+PASS: A should finish loading.
+PASS: B should finish loading.
+PASS: C should finish loading.
+
+-- Running test case: SiteIsolation.Network.CrossOriginIFrame.DecodeKeepsDecodingResource.ResourceBeingDecodedIsKept
+PASS: A's body should have 400,000 characters.
+PASS: A's body should match the served content.
+
+-- Running test case: SiteIsolation.Network.CrossOriginIFrame.DecodeKeepsDecodingResource.OlderBodyIsEvicted
+PASS: Should produce an exception.
+Error: Resource content was evicted from inspector cache
+
+-- Running test case: SiteIsolation.Network.CrossOriginIFrame.DecodeKeepsDecodingResource.LaterBodyIsKept
+PASS: C's body should match the served content.
+

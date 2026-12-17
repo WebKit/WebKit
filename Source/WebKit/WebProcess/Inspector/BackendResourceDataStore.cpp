@@ -28,6 +28,7 @@
 
 #include <WebCore/CertificateInfo.h>
 #include <WebCore/HTTPHeaderNames.h>
+#include <WebCore/HTTPStatusCodes.h>
 #include <WebCore/InspectorResourceUtilities.h>
 #include <WebCore/ResourceResponse.h>
 #include <WebCore/WebCorePersistentCoders.h>
@@ -257,33 +258,48 @@ BackendResourceDataStore::ResourceData const* BackendResourceDataStore::maybeAdd
     return resourceData;
 }
 
-void BackendResourceDataStore::maybeDecodeDataToContent(ResourceLoaderIdentifier resourceID)
+void BackendResourceDataStore::decodeDataToContent(ResourceLoaderIdentifier resourceID, ResourceData& resourceData)
+{
+    if (!resourceData.hasData())
+        return;
+
+    // Do not evict this entry while its decoded size is not yet accounted for.
+    m_resourceIdsDeque.remove(resourceID);
+    m_contentSize -= resourceData.dataLength();
+
+    resourceData.decodeDataToContent();
+    auto decodedByteCount = resourceData.content().sizeInBytes();
+    if (decodedByteCount > m_settings.maximumSingleResourceContentSize) {
+        resourceData.evictContent();
+        return;
+    }
+
+    if (ensureFreeSpace(decodedByteCount) && !resourceData.isContentEvicted()) {
+        m_resourceIdsDeque.appendOrMoveToLast(resourceID);
+        m_contentSize += decodedByteCount;
+    } else
+        resourceData.evictContent();
+}
+
+void BackendResourceDataStore::loadingFinished(ResourceLoaderIdentifier resourceID)
+{
+    ResourceData* resourceData = resourceDataForId(resourceID);
+    if (!resourceData || resourceData->loadState() != ResourceData::LoadState::Loading)
+        return;
+
+    resourceData->m_loadState = ResourceData::LoadState::Finished;
+    decodeDataToContent(resourceID, *resourceData);
+}
+
+void BackendResourceDataStore::loadingFailed(ResourceLoaderIdentifier resourceID)
 {
     ResourceData* resourceData = resourceDataForId(resourceID);
     if (!resourceData)
         return;
 
-    if (!resourceData->hasData())
-        return;
-
-    auto rawByteCount = resourceData->dataLength();
-    m_contentSize -= rawByteCount;
-
-    resourceData->decodeDataToContent();
-    auto decodedByteCount = resourceData->content().sizeInBytes();
-    if (decodedByteCount > m_settings.maximumSingleResourceContentSize) {
-        resourceData->evictContent();
-        return;
-    }
-
-    // Add the decoded size to m_contentSize before calling ensureFreeSpace so that
-    // if ensureFreeSpace evicts THIS resource, the accounting remains consistent.
-    // ensureFreeSpace(0) triggers eviction when m_contentSize exceeds the limit.
-    m_contentSize += decodedByteCount;
-    ensureFreeSpace(0);
-    // If ensureFreeSpace evicted this resource, evictContent() already took its size out of m_contentSize.
-    if (!resourceData->isContentEvicted())
-        m_resourceIdsDeque.appendOrMoveToLast(resourceID);
+    resourceData->m_loadState = ResourceData::LoadState::Failed;
+    // Decode the partial body because the store has no `CachedResource` to read it from later.
+    decodeDataToContent(resourceID, *resourceData);
 }
 
 void BackendResourceDataStore::addResourceSharedBuffer(ResourceLoaderIdentifier resourceID, RefPtr<FragmentedSharedBuffer>&& buffer, const String& textEncodingName)
@@ -298,6 +314,23 @@ void BackendResourceDataStore::addResourceSharedBuffer(ResourceLoaderIdentifier 
 BackendResourceDataStore::ResourceData const* BackendResourceDataStore::data(ResourceLoaderIdentifier resourceID)
 {
     return resourceDataForId(resourceID);
+}
+
+BackendResourceDataStore::ResourceData const* BackendResourceDataStore::dataForURL(const String& url)
+{
+    if (url.isNull())
+        return nullptr;
+
+    ResourceData const* mostRecentResourceData = nullptr;
+    for (auto& entry : m_resourceDataMap.values()) {
+        auto& resourceData = entry.get();
+        if (resourceData.loadState() != ResourceData::LoadState::Finished)
+            continue;
+
+        if (resourceData.url() == url && resourceData.httpStatusCode() != httpStatus304NotModified && (!mostRecentResourceData || resourceData.m_responseTimestamp > mostRecentResourceData->m_responseTimestamp))
+            mostRecentResourceData = &resourceData;
+    }
+    return mostRecentResourceData;
 }
 
 void BackendResourceDataStore::clear()

@@ -7,17 +7,15 @@ function addIFrame() {
     iframe = document.createElement("iframe");
     // localhost:8000 is cross-origin to the main page (127.0.0.1:8000), so under Site Isolation
     // its loads are recorded by the iframe process's BackendResourceDataStore.
-    iframe.src = "http://localhost:8000/site-isolation/inspector/network/resources/decode-evicts-decoding-resource-iframe.html";
+    iframe.src = "http://localhost:8000/site-isolation/inspector/network/resources/decode-keeps-decoding-resource-iframe.html";
     iframe.addEventListener("load", () => iframe.contentWindow.postMessage({type: "TriggerLoads"}, "*"));
     document.body.appendChild(iframe);
 }
 
 function test() {
     // The store's limit is 1 MB (1,048,576 bytes). When A finishes, the store holds A's 440,000 raw
-    // bytes and B's 600,000 decoded bytes. Decoding A brings that to 1,400,000 bytes, so the store
-    // evicts from the front of its LRU list until it fits, which takes A itself. The store must then
-    // count only B's 600,000 bytes; if it takes A's size off twice, its size counter wraps around,
-    // and storing C's body makes the iframe's process crash.
+    // bytes and B's 600,000 decoded bytes. Decoding A grows it to 800,000 bytes, so the store must
+    // evict B to make room, not A. Storing C's body afterward checks that the size count is still right.
 
     function waitForResource(urlSubstring) {
         return new Promise((resolve) => {
@@ -41,10 +39,10 @@ function test() {
     let resourceB;
     let resourceC;
 
-    let suite = InspectorTest.createAsyncSuite("SiteIsolation.Network.CrossOriginIFrame.DecodeEvictsDecodingResource");
+    let suite = InspectorTest.createAsyncSuite("SiteIsolation.Network.CrossOriginIFrame.DecodeKeepsDecodingResource");
 
     suite.addTestCase({
-        name: "SiteIsolation.Network.CrossOriginIFrame.DecodeEvictsDecodingResource.LoadResources",
+        name: "SiteIsolation.Network.CrossOriginIFrame.DecodeKeepsDecodingResource.LoadResources",
         description: "Load A, then B synchronously when A completes, then C, all inside a cross-origin iframe.",
         async test() {
             let promiseA = waitForResource("resource=A");
@@ -68,27 +66,27 @@ function test() {
     });
 
     suite.addTestCase({
-        name: "SiteIsolation.Network.CrossOriginIFrame.DecodeEvictsDecodingResource.ResourceBeingDecodedIsEvicted",
-        description: "A's body should be evicted when decoding it puts the store over its limit.",
+        name: "SiteIsolation.Network.CrossOriginIFrame.DecodeKeepsDecodingResource.ResourceBeingDecodedIsKept",
+        description: "A's body should be kept when decoding it puts the store over its limit.",
         async test() {
-            try {
-                await WI.backendTarget.NetworkAgent.getResponseBody(resourceA.requestIdentifier);
-                InspectorTest.fail("getResponseBody for A should have failed.");
-            } catch (e) {
-                InspectorTest.pass("getResponseBody for A should fail.");
-                InspectorTest.log(`Error: ${e.message || e}`);
-            }
+            let responseA = await WI.backendTarget.NetworkAgent.getResponseBody(resourceA.requestIdentifier);
+            InspectorTest.expectEqual(responseA.body.length, 400000, "A's body should have 400,000 characters.");
+            InspectorTest.expectThat(responseA.body === ("A".repeat(19) + "\u2603").repeat(20000), "A's body should match the served content.");
         }
     });
 
     suite.addTestCase({
-        name: "SiteIsolation.Network.CrossOriginIFrame.DecodeEvictsDecodingResource.OtherBodiesAreKept",
-        description: "B's and C's bodies should still be available.",
+        name: "SiteIsolation.Network.CrossOriginIFrame.DecodeKeepsDecodingResource.OlderBodyIsEvicted",
+        description: "B's body should be evicted to make room for A's decoded body.",
         async test() {
-            let responseB = await WI.backendTarget.NetworkAgent.getResponseBody(resourceB.requestIdentifier);
-            InspectorTest.expectEqual(responseB.body.length, 600000, "B's body should have 600,000 characters.");
-            InspectorTest.expectThat(/^B+$/.test(responseB.body), "B's body should be all 'B'.");
+            await InspectorTest.expectException(() => WI.backendTarget.NetworkAgent.getResponseBody(resourceB.requestIdentifier));
+        }
+    });
 
+    suite.addTestCase({
+        name: "SiteIsolation.Network.CrossOriginIFrame.DecodeKeepsDecodingResource.LaterBodyIsKept",
+        description: "C's body should be stored after A is decoded.",
+        async test() {
             let responseC = await WI.backendTarget.NetworkAgent.getResponseBody(resourceC.requestIdentifier);
             InspectorTest.expectEqual(responseC.body, "CCCCCCCCCC", "C's body should match the served content.");
         }
@@ -99,5 +97,5 @@ function test() {
 </script>
 
 <body onload="runTest()">
-<p>Tests that when decoding a finished resource's body makes BackendResourceDataStore evict that same resource, the store's size accounting stays correct and later loads in the process are still recorded.</p>
+<p>Tests that when decoding a finished resource's body puts BackendResourceDataStore over its limit, the store evicts older bodies instead of the one being decoded, and later loads in the process are still recorded.</p>
 </body>

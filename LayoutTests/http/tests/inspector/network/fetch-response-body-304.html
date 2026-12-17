@@ -118,6 +118,10 @@ function test()
     const abortedURL = `${phpURL}&aborted`;
     let suite = InspectorTest.createAsyncSuite("Network.getResponseBody.304");
 
+    function networkAgent(command) {
+        return WI.networkManager.networkTargetForCommand(WI.mainTarget, command).NetworkAgent;
+    }
+
     async function evaluatePagePromise(expression) {
         let promise = await InspectorTest.evaluateInPage(expression);
         let {result, wasThrown} = await RuntimeAgent.awaitPromise(promise.objectId, true);
@@ -163,7 +167,7 @@ function test()
 
     function expectEvicted(resource, message) {
         return new Promise((resolve) => {
-            NetworkAgent.getResponseBody(resource.requestIdentifier, (error) => {
+            networkAgent("Network.getResponseBody").getResponseBody(resource.requestIdentifier, (error) => {
                 InspectorTest.expectEqual(error, "Resource content was evicted from inspector cache", message);
                 resolve();
             });
@@ -171,8 +175,8 @@ function test()
     }
 
     async function resetNetworkAgent() {
-        await NetworkAgent.disable();
-        await NetworkAgent.enable();
+        await networkAgent("Network.disable").disable();
+        await networkAgent("Network.enable").enable();
     }
 
     function expectCachedPlainText({sourceCode, content}) {
@@ -359,7 +363,7 @@ function test()
             ]);
             InspectorTest.expectTrue(pendingResource.failed, "The competing XHR should fail after being aborted.");
 
-            let partial = await NetworkAgent.getResponseBody(pendingResource.requestIdentifier);
+            let partial = await networkAgent("Network.getResponseBody").getResponseBody(pendingResource.requestIdentifier);
             let partialContent = partial.base64Encoded ? await WI.BlobUtilities.decodeBase64ToBlob(partial.body, "application/octet-stream").text() : partial.body;
             InspectorTest.expectEqual(partialContent, "Partial response.", "The destroyed XHR should retain its own partial content.");
 
@@ -393,7 +397,7 @@ function test()
             InspectorTest.expectTrue(original.content === completeContent, "The original response should contain every byte.");
 
             await evaluatePagePromise("destroyPendingXHR()");
-            let afterDestruction = await NetworkAgent.getResponseBody(source.requestIdentifier);
+            let afterDestruction = await networkAgent("Network.getResponseBody").getResponseBody(source.requestIdentifier);
             InspectorTest.expectTrue(!afterDestruction.base64Encoded && afterDestruction.body === completeContent, "Saving the destroyed resource should preserve its existing content.");
 
             let recovered = await contentAsText(await fetchResource(url, "304"));
