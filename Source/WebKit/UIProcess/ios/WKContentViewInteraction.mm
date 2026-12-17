@@ -59,6 +59,7 @@
 #import "WKClickHighlightView.h"
 #import "WKContextMenuElementInfoInternal.h"
 #import "WKContextMenuElementInfoPrivate.h"
+#import "WKControlTrackingGestureRecognizer.h"
 #import "WKDateTimeInputControl.h"
 #import "WKError.h"
 #import "WKExtendedTextInputTraits.h"
@@ -828,6 +829,12 @@ inline static RetainPtr<NSString> textRelativeToSelectionStart(WKRelativeTextRan
     [_singleTapGestureRecognizer setSupportingTouchEventsGestureRecognizer:_touchEventGestureRecognizer.get()];
     [self addGestureRecognizer:_singleTapGestureRecognizer.get()];
 
+#if ENABLE(CONTROL_TRACKING_REGIONS)
+    _controlTrackingGestureRecognizer = adoptNS([[WKControlTrackingGestureRecognizer alloc] initWithTarget:self action:@selector(_controlTrackingGestureRecognized:)]);
+    [_controlTrackingGestureRecognizer setDelegate:self];
+    [self addGestureRecognizer:_controlTrackingGestureRecognizer];
+#endif
+
 #if ENABLE(MODEL_PROCESS)
     _modelInteractionPanGestureRecognizer = adoptNS([[UIPanGestureRecognizer alloc] initWithTarget:self action:@selector(_modelInteractionPanGestureRecognized:)]);
     [_modelInteractionPanGestureRecognizer setMinimumNumberOfTouches:1];
@@ -1059,6 +1066,13 @@ ALLOW_DEPRECATED_DECLARATIONS_END
     [_singleTapGestureRecognizer setSupportingTouchEventsGestureRecognizer:nil];
     [self removeGestureRecognizer:_singleTapGestureRecognizer.get()];
 
+#if ENABLE(CONTROL_TRACKING_REGIONS)
+    [_controlTrackingGestureRecognizer setDelegate:nil];
+    [self removeGestureRecognizer:_controlTrackingGestureRecognizer];
+    _controlTrackingEndsAwaitingTouchEnd.clear();
+    _lastTouchEndWasPrevented = NO;
+#endif
+
 #if ENABLE(MODEL_PROCESS)
     [_modelInteractionPanGestureRecognizer setDelegate:nil];
     [self removeGestureRecognizer:_modelInteractionPanGestureRecognizer.get()];
@@ -1198,6 +1212,9 @@ ALLOW_DEPRECATED_DECLARATIONS_END
     [self removeGestureRecognizer:_doubleTapGestureRecognizerForDoubleClick.get()];
     [self removeGestureRecognizer:_twoFingerDoubleTapGestureRecognizer.get()];
     [self removeGestureRecognizer:_twoFingerSingleTapGestureRecognizer.get()];
+#if ENABLE(CONTROL_TRACKING_REGIONS)
+    [self removeGestureRecognizer:_controlTrackingGestureRecognizer];
+#endif
 #if ENABLE(MODEL_PROCESS)
     [self removeGestureRecognizer:_modelInteractionPanGestureRecognizer.get()];
 #endif
@@ -1230,6 +1247,9 @@ ALLOW_DEPRECATED_DECLARATIONS_END
     [self addGestureRecognizer:_doubleTapGestureRecognizerForDoubleClick.get()];
     [self addGestureRecognizer:_twoFingerDoubleTapGestureRecognizer.get()];
     [self addGestureRecognizer:_twoFingerSingleTapGestureRecognizer.get()];
+#if ENABLE(CONTROL_TRACKING_REGIONS)
+    [self addGestureRecognizer:_controlTrackingGestureRecognizer];
+#endif
 #if ENABLE(MODEL_PROCESS)
     [self addGestureRecognizer:_modelInteractionPanGestureRecognizer.get()];
 #endif
@@ -1756,6 +1776,9 @@ typedef NS_ENUM(NSInteger, EndEditingReason) {
         if (!_page->isHandlingPreventableTouchEnd()) {
             for (WKDeferringGestureRecognizer *gestureRecognizer in self._touchEndDeferringGestures)
                 stopDeferringNativeGesturesIfNeeded(gestureRecognizer);
+#if ENABLE(CONTROL_TRACKING_REGIONS)
+            [self _touchEndWasHandledForControlTracking:NO];
+#endif
         }
 
         _failedTouchStartDeferringGestures = std::nullopt;
@@ -1823,6 +1846,11 @@ typedef NS_ENUM(NSInteger, EndEditingReason) {
 
     if (gestureRecognizer == _doubleTapGestureRecognizer || gestureRecognizer == _nonBlockingDoubleTapGestureRecognizer)
         return touch.type != UITouchTypeIndirectPointer;
+#endif
+
+#if ENABLE(CONTROL_TRACKING_REGIONS)
+    if (gestureRecognizer == _controlTrackingGestureRecognizer)
+        return [self _controlTrackingGestureRecognizerShouldReceiveTouch:touch];
 #endif
 
     if ([self _isTouchActionSwipeGestureRecognizer:gestureRecognizer]) {
@@ -1988,12 +2016,21 @@ static void appendRecognizerIfNonNull(RetainPtr<NSMutableArray>& array, const Re
 - (void)_doneDeferringTouchMove:(BOOL)preventNativeGestures
 {
     [_touchMoveDeferringGestureRecognizer endDeferralShouldPreventGestures:preventNativeGestures];
+
+#if ENABLE(CONTROL_TRACKING_REGIONS)
+    if (preventNativeGestures)
+        [_controlTrackingGestureRecognizer _wk_cancel];
+#endif
 }
 
 - (void)_doneDeferringTouchEnd:(BOOL)preventNativeGestures
 {
     for (WKDeferringGestureRecognizer *gesture in self._touchEndDeferringGestures)
         [gesture endDeferralShouldPreventGestures:preventNativeGestures];
+
+#if ENABLE(CONTROL_TRACKING_REGIONS)
+    [self _touchEndWasHandledForControlTracking:preventNativeGestures];
+#endif
 }
 
 - (BOOL)_isTouchStartDeferringGesture:(WKDeferringGestureRecognizer *)gesture
@@ -2609,6 +2646,11 @@ static inline bool isSamePair(UIGestureRecognizer *a, UIGestureRecognizer *b, UI
 
 - (BOOL)gestureRecognizer:(UIGestureRecognizer *)gestureRecognizer shouldBeRequiredToFailByGestureRecognizer:(UIGestureRecognizer *)otherGestureRecognizer
 {
+#if ENABLE(CONTROL_TRACKING_REGIONS)
+    if (gestureRecognizer == _controlTrackingGestureRecognizer)
+        return [self _gestureRecognizerRequiresControlTrackingToFail:otherGestureRecognizer];
+#endif
+
 #if ENABLE(GAMEPAD)
     if (gestureRecognizer == _gamepadInteractionGestureRecognizer || otherGestureRecognizer == _gamepadInteractionGestureRecognizer) {
         if (WebKit::UIGamepadProvider::singleton().platformWebPageProxyForGamepadInput() == _page)
@@ -3427,6 +3469,85 @@ static void cancelPotentialTapIfNecessary(WKContentView* contentView)
 - (void)_gamepadInteractionGestureRecognized:(UITapGestureRecognizer *)gestureRecognizer
 {
     // This space intentionally left blank.
+}
+#endif
+
+#if ENABLE(CONTROL_TRACKING_REGIONS)
+- (BOOL)_controlTrackingGestureRecognizerShouldReceiveTouch:(UITouch *)touch
+{
+    if ([_controlTrackingGestureRecognizer controlTrackingTarget] || !protect(_page)->preferences().controlTouchTrackingEnabled())
+        return NO;
+
+    if ([self _hasEnclosingScrollView:touch.view matchingCriteria:[](UIScrollView *scrollView) { return scrollView.decelerating; }])
+        return NO;
+
+    auto hit = WebKit::controlTrackingHitForPoint(self, WebCore::roundedIntPoint([touch locationInView:self]));
+    if (!hit)
+        return NO;
+
+    [_controlTrackingGestureRecognizer setControlTrackingTarget:hit->target rootView:hit->targetRootView.get() touchActions:hit->touchActions];
+    return YES;
+}
+
+- (BOOL)_gestureRecognizerRequiresControlTrackingToFail:(UIGestureRecognizer *)gestureRecognizer
+{
+    return isBuiltInScrollViewPanGestureRecognizer(gestureRecognizer)
+        || gestureRecognizer == _singleTapGestureRecognizer
+        || gestureRecognizer == _doubleTapGestureRecognizer
+        || gestureRecognizer == _nonBlockingDoubleTapGestureRecognizer
+        || gestureRecognizer == _doubleTapGestureRecognizerForDoubleClick
+        || gestureRecognizer == _highlightLongPressGestureRecognizer
+        || gestureRecognizer == _longPressGestureRecognizer
+        || gestureRecognizer._wk_isTextInteractionLoupeGesture
+        || gestureRecognizer._wk_isTapAndAHalf;
+}
+
+- (void)_controlTrackingGestureRecognized:(WKControlTrackingGestureRecognizer *)gestureRecognizer
+{
+    auto target = [gestureRecognizer controlTrackingTarget];
+    if (!target)
+        return;
+
+    RefPtr page = _page;
+    auto location = WebCore::roundedIntPoint([gestureRecognizer locationInRootView]);
+    switch (gestureRecognizer.state) {
+    case UIGestureRecognizerStateBegan:
+        page->controlTrackingDidBegin(*target, WebCore::roundedIntPoint(gestureRecognizer.startLocationInRootView));
+        page->controlTrackingDidUpdate(*target, location);
+        break;
+    case UIGestureRecognizerStateChanged:
+        page->controlTrackingDidUpdate(*target, location);
+        break;
+    case UIGestureRecognizerStateEnded:
+        _controlTrackingEndsAwaitingTouchEnd.append({ *target, location, gestureRecognizer.isTap });
+        // UIKit can deliver this after the page handled touchend, if a touchstart listener held it back.
+        if (!page->isHandlingPreventableTouchEnd())
+            [self _sendControlTrackingEndsAwaitingTouchEnd];
+        break;
+    case UIGestureRecognizerStateCancelled:
+        page->controlTrackingDidEnd(*target, location, WebCore::ControlTrackingCommitted::No);
+        break;
+    default:
+        break;
+    }
+}
+
+- (void)_touchEndWasHandledForControlTracking:(BOOL)prevented
+{
+    _lastTouchEndWasPrevented = prevented;
+    [self _sendControlTrackingEndsAwaitingTouchEnd];
+}
+
+- (void)_sendControlTrackingEndsAwaitingTouchEnd
+{
+    // Preventing touchend cancels the click, as it does for a tap.
+    RefPtr page = _page;
+    for (auto& [target, location, isTap] : std::exchange(_controlTrackingEndsAwaitingTouchEnd, { })) {
+        if (!isTap)
+            page->controlTrackingDidEnd(target, location, _lastTouchEndWasPrevented ? WebCore::ControlTrackingCommitted::No : WebCore::ControlTrackingCommitted::Yes);
+        else if (!_lastTouchEndWasPrevented)
+            page->controlTrackingDidTap(target);
+    }
 }
 #endif
 

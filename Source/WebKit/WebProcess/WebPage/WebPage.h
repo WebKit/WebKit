@@ -275,6 +275,7 @@ enum class AdjustViewSize : bool;
 enum class COEPDisposition : bool;
 enum class CaretAnimatorType : uint8_t;
 enum class ContentChange : uint8_t;
+enum class ControlTrackingCommitted : bool;
 enum class CreateNewGroupForHighlight : bool;
 enum class DidFilterLinkDecoration : bool;
 enum class DOMPasteAccessCategory : uint8_t;
@@ -1581,6 +1582,13 @@ public:
 #if ENABLE(MODEL_PROCESS)
     void modelDragEnded(WebCore::NodeIdentifier);
 #endif
+#endif
+
+#if ENABLE(CONTROL_TRACKING_REGIONS)
+    void controlTrackingDidTap(WebCore::NodeIdentifier);
+    void controlTrackingDidBegin(WebCore::NodeIdentifier, WebCore::IntPoint location);
+    void controlTrackingDidUpdate(WebCore::NodeIdentifier, WebCore::IntPoint location);
+    void controlTrackingDidEnd(WebCore::NodeIdentifier, WebCore::IntPoint location, WebCore::ControlTrackingCommitted);
 #endif
 
 #if ENABLE(MODEL_PROCESS)

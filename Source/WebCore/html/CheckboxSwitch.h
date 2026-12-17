@@ -44,7 +44,9 @@ class Touch;
 class TouchEvent;
 #endif
 
+enum class ControlTrackingCommitted : bool;
 enum class SwitchAnimationType : bool { VisuallyOn, Held };
+enum class ShouldDispatchClick : bool { No, Yes };
 
 class CheckboxSwitch final : public CanMakeCheckedPtr<CheckboxSwitch> {
     WTF_MAKE_TZONE_ALLOCATED(CheckboxSwitch);
@@ -59,6 +61,11 @@ public:
 #if ENABLE(IOS_TOUCH_EVENTS)
     // Returns whether the element should get a click.
     bool handleTouchEvent(TouchEvent&);
+#endif
+#if ENABLE(CONTROL_TRACKING_REGIONS)
+    void controlTrackingDidBegin(LayoutPoint absoluteLocation);
+    void controlTrackingDidUpdate(LayoutPoint absoluteLocation);
+    ShouldDispatchClick controlTrackingDidEnd(LayoutPoint absoluteLocation, ControlTrackingCommitted);
 #endif
     bool willSkipToggleForClick(bool checked);
     void didToggleForClick(bool wasChecked);
