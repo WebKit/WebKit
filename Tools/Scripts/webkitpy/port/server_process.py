@@ -148,14 +148,7 @@ class ServerProcess(object):
         # We need to pass close_fds=True to work around Python bug #2320
         # (otherwise we can hang when we kill DumpRenderTree when we are running
         # multiple threads). See http://bugs.python.org/issue2320 .
-        # In Python 2.7.10, close_fds is also supported on Windows.
-        # However, "you cannot set close_fds to true and also redirect the standard
-        # handles by setting stdin, stdout or stderr.".
-        platform = self._port.host.platform
-        if platform.is_win() and not platform.is_cygwin():
-            return False
-        else:
-            return True
+        return True
 
     def _handle_possible_interrupt(self):
         """This routine checks to see if the process crashed or exited
