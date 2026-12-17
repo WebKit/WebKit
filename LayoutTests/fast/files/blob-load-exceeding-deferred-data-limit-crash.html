@@ -1,0 +1,34 @@
+<!DOCTYPE html>
+<html>
+<body>
+<p>This tests loading a blob URL in a frame when the blob's in-memory data exceeds the limit on data buffered while its response is being processed.<br>
+The network process should not crash.</p>
+<pre id="log"></pre>
+<script>
+if (window.testRunner) {
+    testRunner.dumpAsText();
+    testRunner.waitUntilDone();
+}
+
+// A single in-memory item larger than the 100MB limit on data deferred by NetworkResourceLoader while the
+// WebProcess handles the response. The data is delivered synchronously once the response is accepted.
+const blob = new Blob([new Uint8Array(100 * 1024 * 1024 + 1)], { type: "text/plain" });
+const url = URL.createObjectURL(blob);
+
+const iframe = document.createElement("iframe");
+iframe.src = url;
+document.body.appendChild(iframe);
+
+// The window load event fires once the frame load completes or fails.
+window.onload = async () => {
+    // Make sure the network process is still alive.
+    await fetch("blob-load-exceeding-deferred-data-limit-crash.html");
+    document.getElementById("log").textContent = "PASS: The network process did not crash.";
+
+    URL.revokeObjectURL(url);
+    if (window.testRunner)
+        testRunner.notifyDone();
+};
+</script>
+</body>
+</html>

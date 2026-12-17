@@ -1,0 +1,5 @@
+This tests loading a blob URL in a frame when the blob's in-memory data exceeds the limit on data buffered while its response is being processed.
+The network process should not crash.
+
+PASS: The network process did not crash.
+

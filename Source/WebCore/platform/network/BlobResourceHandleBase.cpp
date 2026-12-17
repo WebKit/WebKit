@@ -283,6 +283,11 @@ void BlobResourceHandleBase::readAsync()
         );
         if (done)
             return;
+
+        if (erroredOrAborted()) {
+            clearStream();
+            return;
+        }
     }
     didFinish();
 }

@@ -2124,6 +2124,10 @@ webkit.org/b/123431 http/tests/local/link-stylesheet-load-order.html [ Failure ]
 webkit.org/b/296171 fast/files/filereader-zip-bundle-using-open-panel.html [ Skip ]
 webkit.org/b/296171 http/tests/local/fileapi/upload-zip-bundle-as-blob-using-open-panel.html [ Skip ]
 
+# The limit on data deferred while the response is processed is Cocoa-only (HAVE(BROKEN_MULTIPART_RESPONSE_FLOW_CONTROL)).
+# Without it, the 100MB blob loads in full as a text document and the test times out.
+webkit.org/b/336456 fast/files/blob-load-exceeding-deferred-data-limit-crash.html [ Skip ]
+
 #////////////////////////////////////////////////////////////////////////////////////////
 # End of HTTP-related bugs
 #////////////////////////////////////////////////////////////////////////////////////////
