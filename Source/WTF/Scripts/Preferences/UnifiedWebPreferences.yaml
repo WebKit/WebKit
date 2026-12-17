@@ -980,11 +980,11 @@ CSSCalcSizeFunctionEnabled:
 
 CSSClassPrefixSelectorEnabled:
   type: bool
-  status: testable
+  status: stable
   category: css
   humanReadableName: "CSS class prefix selector"
   humanReadableDescription: "Enable the CSS class prefix selector (.foo-*)"
-  defaultValue: false
+  defaultValue: true
 
 CSSColorLayersEnabled:
   type: bool
