@@ -223,6 +223,17 @@
 #include "WebEventModifier.h"
 #include "WebEventType.h"
 
+#if PLATFORM(MAC)
+#if !defined(__OBJC__)
+#include "APIUIClient.h"
+#include "AuthenticatorManager.h"
+#else
+#include <WebCore/AcceleratedEffectStackUpdater.h>
+#import <pal/spi/cocoa/AVKitSPI.h>
+#import <pal/spi/cocoa/QuartzCoreSPI.h>
+#endif
+#endif
+
 #define new ("if you use new/delete make sure to include config.h at the top of the file"())
 #define delete ("if you use new/delete make sure to include config.h at the top of the file"())
 #endif

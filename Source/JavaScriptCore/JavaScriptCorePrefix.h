@@ -87,7 +87,9 @@
 #include "UnlinkedMetadataTableInlines.h"
 #include "VM.h"
 #include "WeakGCMapInlines.h"
+#if !defined(BUILDING_WITH_CMAKE) || !PLATFORM(MAC)
 #include <chrono>
+#endif
 #include <functional>
 #include <list>
 #include <memory>
@@ -122,6 +124,19 @@
 #include "WasmCallee.h"
 #include "WasmCallingConvention.h"
 #include "WebAssemblyFunction.h"
+#endif
+
+#if defined(BUILDING_WITH_CMAKE) && PLATFORM(MAC)
+#include "CyclicModuleRecord.h"
+#include "VMInlines.h"
+#if ENABLE(WEBASSEMBLY)
+#include "WasmCalleeGroup.h"
+#include "WasmModuleInformation.h"
+#if ENABLE(WEBASSEMBLY_DEBUGGER)
+#include "WasmVirtualAddress.h"
+#endif
+#include "WebAssemblyBuiltin.h"
+#endif
 #endif
 #endif
 

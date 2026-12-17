@@ -435,6 +435,34 @@
 #include "WorkerOrWorkletScriptController.h"
 #include "WorkerType.h"
 
+#include <JavaScriptCore/ScriptCallStack.h>
+
+#include "GPUDevice.h"
+#include "JSSVGImageElement.h"
+#include "MediaStreamTrack.h"
+#include "ServiceWorkerRegistration.h"
+#include "StyleFilter.h"
+
+#if PLATFORM(MAC)
+#include <JavaScriptCore/InspectorProtocolObjects.h>
+
+#if ENABLE(WEB_AUDIO)
+#include "JSAudioParam.h"
+#endif
+#include "JSFetchRequest.h"
+#if ENABLE(MEDIA_SOURCE)
+#include "JSManagedMediaSource.h"
+#include "JSManagedSourceBuffer.h"
+#endif
+#include "JSServiceWorkerContainer.h"
+#if ENABLE(WEB_CODECS)
+#include "JSWebCodecsAudioEncoder.h"
+#endif
+#include "StyleAnimation.h"
+#if ENABLE(WEBGL)
+#include "WebGLAny.h"
+#endif
+#endif
 
 #define new ("if you use new/delete make sure to include config.h at the top of the file"())
 #define delete ("if you use new/delete make sure to include config.h at the top of the file"())
