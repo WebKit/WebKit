@@ -31,7 +31,7 @@ PASS: The layout record should have a DOM node.
 PASS: The layout record's DOM node should belong to the main frame target.
 PASS: The layout record's DOM node should have node type 9.
 PASS: Capturing stopped.
-PASS: No layout, style or paint records should come from the page target.
+PASS: No layout, style, paint or Composite records should come from the page target.
 
 -- Running test case: SiteIsolation.Timeline.FrameTargetLayoutRecords.CrossOriginFrame
 PASS: The invalidate-styles record should come from the cross-origin iframe target.
@@ -55,7 +55,7 @@ PASS: The paint record should come from the cross-origin iframe target.
 PASS: The paint record's DOM node should belong to the cross-origin iframe target.
 PASS: The paint record's quad should start inside the cross-origin iframe's viewport.
 PASS: Capturing stopped.
-PASS: No layout, style or paint records should come from the page target.
+PASS: No layout, style, paint or Composite records should come from the page target.
 
 -- Running test case: SiteIsolation.Timeline.FrameTargetLayoutRecords.SameOriginFrameForcedByParent
 PASS: The invalidate-styles record should come from the same-origin iframe target.
@@ -72,7 +72,7 @@ PASS: The forced-layout record's DOM node should belong to the same-origin ifram
 PASS: The forced-layout record's DOM node should have node type 9.
 PASS: The forced layout should point to the parent's script.
 PASS: Capturing stopped.
-PASS: No layout, style or paint records should come from the page target.
+PASS: No layout, style, paint or Composite records should come from the page target.
 
 -- Running test case: SiteIsolation.Timeline.FrameTargetLayoutRecords.SameOriginFrameLargestContentfulPaint
 PASS: The largest-contentful-paint record should come from the same-origin iframe target.

@@ -3009,8 +3009,7 @@ void Page::willStartRenderingUpdateDisplay()
 
     // Inspector's use of "composite" is rather innacurate. On Apple platforms, the "composite" step happens
     // in another process; these hooks wrap the non-WebKit CA commit time which is mostly painting-related.
-    if (RefPtr localMainFrame = this->localMainFrame())
-        m_inspectorController->willComposite(*localMainFrame);
+    InspectorInstrumentation::willComposite(*this);
 
     if (RefPtr scrollingCoordinator = m_scrollingCoordinator)
         scrollingCoordinator->willStartPlatformRenderingUpdate();
@@ -3023,8 +3022,7 @@ void Page::didCompleteRenderingUpdateDisplay()
     if (RefPtr scrollingCoordinator = m_scrollingCoordinator)
         scrollingCoordinator->didCompletePlatformRenderingUpdate();
 
-    if (RefPtr localMainFrame = this->localMainFrame())
-        m_inspectorController->didComposite(*localMainFrame);
+    InspectorInstrumentation::didComposite(*this);
 }
 
 void Page::didCompleteRenderingFrame()
@@ -3033,8 +3031,7 @@ void Page::didCompleteRenderingFrame()
 
     // FIXME: This is where we'd call requestPostAnimationFrame callbacks: webkit.org/b/249798.
     // FIXME: Run WindowEventLoop tasks from here: webkit.org/b/249684.
-    if (RefPtr localMainFrame = this->localMainFrame())
-        InspectorInstrumentation::didCompleteRenderingFrame(*localMainFrame);
+    InspectorInstrumentation::didCompleteRenderingFrame(*this);
 }
 
 void Page::didUpdateRendering()

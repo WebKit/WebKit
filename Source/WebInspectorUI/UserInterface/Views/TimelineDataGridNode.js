@@ -94,11 +94,40 @@ WI.TimelineDataGridNode = class TimelineDataGridNode extends WI.DataGridNode
         }
     }
 
+    frameURLsForURLColumn()
+    {
+        // The URL that the rendering frame containing this record saved for the frame that sent the record.
+        let record = this.record;
+        if (!record?.target)
+            return [];
+
+        for (let ancestor = record.parent; ancestor; ancestor = ancestor.parent) {
+            if (ancestor instanceof WI.RenderingFrameTimelineRecord) {
+                let frameURL = ancestor.frameURLForTarget.get(record.target);
+                return frameURL ? [frameURL] : [];
+            }
+        }
+        return [];
+    }
+
     createCellContent(columnIdentifier, cell)
     {
         if (columnIdentifier === "graph" && this._graphDataSource) {
             this.needsGraphRefresh();
             return this._graphContainerElement;
+        }
+
+        if (columnIdentifier === "url") {
+            let frameURLs = this.frameURLsForURLColumn();
+            if (!frameURLs.length)
+                return emDash;
+
+            cell.title = frameURLs.join("\n");
+
+            let displayName = WI.displayNameForURL(frameURLs[0]);
+            if (frameURLs.length === 1)
+                return displayName;
+            return WI.UIString("%s +%d", "%s +%d @ Rendering Frames URL Column", "Text of a rendering frame's URL cell: the name of one of the frames that did work in it, followed by the number of other frames that did").format(displayName, frameURLs.length - 1);
         }
 
         var value = this.data[columnIdentifier];

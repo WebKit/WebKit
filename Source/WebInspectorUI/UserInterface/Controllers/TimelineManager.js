@@ -38,6 +38,7 @@ WI.TimelineManager = class TimelineManager extends WI.Object
         WI.consoleManager.addEventListener(WI.ConsoleManager.Event.MessageAdded, this._handleMessageAdded, this);
 
         WI.targetManager.addEventListener(WI.TargetManager.Event.TargetRemoved, this._handleTargetRemoved, this);
+        WI.Target.addEventListener(WI.Target.Event.NameChanged, this._handleTargetNameChanged, this);
         WI.targetManager.addEventListener(WI.TargetManager.Event.ProcessLeaderChanged, this._handleProcessLeaderChanged, this);
 
         this._enabledTimelineTypesSetting = new WI.Setting("enabled-instrument-types", WI.TimelineManager.defaultTimelineTypes());
@@ -51,6 +52,14 @@ WI.TimelineManager = class TimelineManager extends WI.Object
         // For each process key, the top-level records of frame targets in that process that no rendering frame has
         // covered yet. See `_addBufferedRecordsToRenderingFrame`.
         this._recordsAwaitingRenderingFrameForProcess = new Map;
+
+        // For each process key, the last rendering frame that arrived. A record that was still open when that frame
+        // ended arrives after it, and still joins it. See `_bufferRecordForRenderingFrame`.
+        this._lastRenderingFrameForProcess = new Map;
+
+        // The last known URL of the frame of each frame target. While a frame navigates within its process, its target
+        // has no execution context, and its `displayName` is a generic label.
+        this._lastKnownFrameURLForTarget = new WeakMap;
 
         // The target that started capturing on its own (with `console.profile()` or auto-capture), if any. The
         // frontend does not start it, since it has already started its own domains, and a target that the frontend
@@ -379,6 +388,7 @@ WI.TimelineManager = class TimelineManager extends WI.Object
         this._programmaticStopTarget = null;
         this._trackingStartTimesForTarget.clear();
         this._recordsAwaitingRenderingFrameForProcess.clear();
+        this._lastRenderingFrameForProcess.clear();
 
         this._updateCapturingState(TimelineManager.CapturingState.Starting);
 
@@ -707,6 +717,9 @@ WI.TimelineManager = class TimelineManager extends WI.Object
         if (!this.isCapturing())
             return;
 
+        if (target instanceof WI.FrameTarget)
+            this._updateLastKnownFrameURL(target);
+
         var records = [];
         let topLevelRecords = [];
 
@@ -744,12 +757,9 @@ WI.TimelineManager = class TimelineManager extends WI.Object
         }
 
         for (var record of records) {
-            if (record.type === WI.TimelineRecord.Type.RenderingFrame) {
-                // Only show frames in which work happened.
-                if (!record.children.length)
-                    continue;
-                record.setupFrameIndex();
-            }
+            // Only show frames in which work happened.
+            if (record.type === WI.TimelineRecord.Type.RenderingFrame && !record.children.length)
+                continue;
 
             this._addRecord(record);
         }
@@ -1240,6 +1250,7 @@ WI.TimelineManager = class TimelineManager extends WI.Object
 
         // These records are already in the recording; they just stay outside of any rendering frame.
         this._recordsAwaitingRenderingFrameForProcess.clear();
+        this._lastRenderingFrameForProcess.clear();
 
         if (this._resetWhenStopped) {
             this._resetWhenStopped = false;
@@ -1344,7 +1355,7 @@ WI.TimelineManager = class TimelineManager extends WI.Object
             });
 
         case InspectorBackend.Enum.Timeline.EventType.RenderingFrame:
-            return new WI.RenderingFrameTimelineRecord(startTime, endTime, recordPayload.data.name);
+            return new WI.RenderingFrameTimelineRecord(startTime, endTime, recordPayload.data.name, {target});
 
         case InspectorBackend.Enum.Timeline.EventType.EvaluateScript:
             if (!sourceCodeLocation) {
@@ -1637,6 +1648,7 @@ WI.TimelineManager = class TimelineManager extends WI.Object
         if (event.target === this._activeRecording) {
             this._openConsoleTimeRecords = new WeakMap;
             this._recordsAwaitingRenderingFrameForProcess.clear();
+            this._lastRenderingFrameForProcess.clear();
         }
     }
 
@@ -1660,11 +1672,21 @@ WI.TimelineManager = class TimelineManager extends WI.Object
 
     _bufferRecordForRenderingFrame(target, record)
     {
-        // FIXME: <https://webkit.org/b/335641> Processes without a page target (e.g. of cross-origin iframes) never
-        // send rendering frames, so their records stay here until capturing stops.
         let processKey = WI.TargetManager.processKeyForTarget(target);
         if (processKey === null || processKey === undefined)
             return;
+
+        // A record that was still open when the rendering frame of its process ended (e.g. a script that spun a nested
+        // run loop) arrives after that frame.
+        let lastRenderingFrame = this._lastRenderingFrameForProcess.get(processKey);
+        if (lastRenderingFrame && record.startTime >= lastRenderingFrame.startTime && record.startTime <= lastRenderingFrame.endTime) {
+            lastRenderingFrame.addLateChild(record, this._frameURLForTarget(target));
+
+            // The frame was not shown if no work had happened in it yet.
+            if (lastRenderingFrame.frameIndex === -1)
+                this._addRecord(lastRenderingFrame);
+            return;
+        }
 
         let records = this._recordsAwaitingRenderingFrameForProcess.get(processKey);
         if (!records) {
@@ -1678,10 +1700,14 @@ WI.TimelineManager = class TimelineManager extends WI.Object
     {
         // Records of frame targets in the same process (one run loop) become children of the rendering frame that contains
         // their start time. A rendering frame is only sent once it ends, and the messages of committed targets in one process
-        // arrive in order, so its records have already arrived. Rendering frames don't overlap, so buffered records that start
-        // before this one won't be in a later one either. (A provisional target's messages are held until it commits, so its
+        // arrive in order, so the records that ended within it have already arrived (one that was still open arrives later,
+        // see `_bufferRecordForRenderingFrame`). The frames of one process don't overlap, so buffered records that start
+        // before this frame won't be in a later one either. (A provisional target's messages are held until it commits, so its
         // records may arrive too late and stay outside of any rendering frame.)
         let processKey = WI.TargetManager.processKeyForTarget(target);
+        if (processKey !== null && processKey !== undefined)
+            this._lastRenderingFrameForProcess.set(processKey, renderingFrameRecord);
+
         let records = this._recordsAwaitingRenderingFrameForProcess.get(processKey);
         if (!records)
             return;
@@ -1701,6 +1727,9 @@ WI.TimelineManager = class TimelineManager extends WI.Object
             record.parent = renderingFrameRecord;
             renderingFrameRecord.children.push(record);
             addedChildren = true;
+
+            if (record.target)
+                renderingFrameRecord.addFrameURLForTarget(record.target, this._frameURLForTarget(record.target));
         }
 
         if (addedChildren)
@@ -1710,6 +1739,30 @@ WI.TimelineManager = class TimelineManager extends WI.Object
             this._recordsAwaitingRenderingFrameForProcess.set(processKey, remainingRecords);
         else
             this._recordsAwaitingRenderingFrameForProcess.delete(processKey);
+    }
+
+    _frameURLForTarget(target)
+    {
+        if (!(target instanceof WI.FrameTarget))
+            return null;
+
+        this._updateLastKnownFrameURL(target);
+        return this._lastKnownFrameURLForTarget.get(target) || null;
+    }
+
+    _updateLastKnownFrameURL(target)
+    {
+        console.assert(target instanceof WI.FrameTarget, target);
+
+        let url = target.executionContext?.frame?.url;
+        if (url)
+            this._lastKnownFrameURLForTarget.set(target, url);
+    }
+
+    _handleTargetNameChanged(event)
+    {
+        if (event.target instanceof WI.FrameTarget)
+            this._updateLastKnownFrameURL(event.target);
     }
 
     _addProcessRecord(target, record)

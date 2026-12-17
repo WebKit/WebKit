@@ -26,17 +26,22 @@
 #include "config.h"
 #include "FrameTimelineAgent.h"
 
+#include "DebuggerSuspensionController.h"
 #include "Document.h"
 #include "Element.h"
 #include "FloatQuad.h"
 #include "FrameDOMAgent.h"
 #include "FrameDebuggerAgent.h"
+#include "FrameInspectorController.h"
+#include "FrameTree.h"
 #include "InspectorWebAgentBase.h"
 #include "InstrumentingAgents.h"
 #include "LayoutRect.h"
+#include "LocalFrame.h"
 #include "LocalFrameView.h"
 #include "Node.h"
 #include "NodeDocument.h"
+#include "Page.h"
 #include "RenderElementInlines.h"
 #include "RenderObjectInlines.h"
 #include "RenderView.h"
@@ -51,6 +56,7 @@ WTF_MAKE_TZONE_ALLOCATED_IMPL(FrameTimelineAgent);
 
 FrameTimelineAgent::FrameTimelineAgent(FrameAgentContext& context)
     : InspectorTimelineAgent(context)
+    , m_inspectedFrame(context.inspectedFrame)
 {
 }
 
@@ -245,6 +251,77 @@ void FrameTimelineAgent::pageStartedAutoCapture()
         std::ignore = webDebuggerAgent->setBreakpointsActive(false);
 
     startAutoCapture();
+}
+
+// One frame agent per Page reports the process's rendering frames. Preferring the first tracking frame in tree order
+// makes the owner predictable: the main frame in its process, or the local root in a subframe process. The open frame
+// stays off the record stack, so that this target's records are sent live and grouped by the frontend.
+static CheckedPtr<FrameTimelineAgent> preferredRenderingFrameOwner(Page& page, const LocalFrame* frameToSkip = nullptr)
+{
+    // Frames that are provisional, detached or only kept for the back/forward cache aren't reached here or are skipped.
+    for (RefPtr frame = &page.mainFrame(); frame; frame = frame->tree().traverseNext()) {
+        RefPtr localFrame = dynamicDowncast<LocalFrame>(*frame);
+        if (!localFrame || localFrame == frameToSkip || localFrame->existsOnlyForCachedPages())
+            continue;
+        if (CheckedPtr agent = localFrame->inspectorController().instrumentingAgents().trackingFrameTimelineAgent())
+            return agent;
+    }
+    return nullptr;
+}
+
+Page* FrameTimelineAgent::renderingFramePage() const
+{
+    return m_inspectedFrame->page();
+}
+
+bool FrameTimelineAgent::isPreferredRenderingFrameOwner() const
+{
+    RefPtr page = m_inspectedFrame->page();
+    return page && preferredRenderingFrameOwner(*page) == this;
+}
+
+bool FrameTimelineAgent::isPausedForRenderingFrames()
+{
+    // A pause in any frame nests the run loop of the whole process.
+    return DebuggerSuspensionController::isFrameDebuggerPaused() || InspectorTimelineAgent::isPausedForRenderingFrames();
+}
+
+bool FrameTimelineAgent::isInFrameTree() const
+{
+    Ref inspectedFrame = m_inspectedFrame;
+    RefPtr page = inspectedFrame->page();
+    if (!page || inspectedFrame->existsOnlyForCachedPages())
+        return false;
+
+    for (RefPtr frame = &page->mainFrame(); frame; frame = frame->tree().traverseNext()) {
+        if (frame == inspectedFrame.ptr())
+            return true;
+    }
+    return false;
+}
+
+CheckedPtr<InspectorTimelineAgent> FrameTimelineAgent::renderingFrameSuccessor(Page& page) const
+{
+    Ref inspectedFrame = m_inspectedFrame;
+    return preferredRenderingFrameOwner(page, inspectedFrame.ptr());
+}
+
+void FrameTimelineAgent::frameWillLeaveFrameTree()
+{
+    if (!hasOpenRenderingFrame())
+        return;
+
+    // The UI process drops the messages of the destroyed frame target, so this agent can't send its frame later.
+    Ref inspectedFrame = m_inspectedFrame;
+    RefPtr page = inspectedFrame->page();
+    CheckedPtr successor = page ? preferredRenderingFrameOwner(*page, inspectedFrame.ptr()) : nullptr;
+    handOverRenderingFrame(successor.get());
+}
+
+Inspector::Protocol::DOM::NodeId FrameTimelineAgent::nodeIdForCompositeDocument() const
+{
+    RefPtr document = m_inspectedFrame->document();
+    return document ? nodeIdForDocument(*document) : 0;
 }
 
 WebDebuggerAgent* FrameTimelineAgent::debuggerAgentForProgrammaticCapture() const

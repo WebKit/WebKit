@@ -25,21 +25,28 @@
 
 WI.RenderingFrameTimelineRecord = class RenderingFrameTimelineRecord extends WI.TimelineRecord
 {
-    constructor(startTime, endTime, name)
+    constructor(startTime, endTime, name, {target, frameURLs} = {})
     {
         super(WI.TimelineRecord.Type.RenderingFrame, startTime, endTime);
+
+        console.assert(!target || target instanceof WI.Target, target);
+        console.assert(!frameURLs || Array.isArray(frameURLs), frameURLs);
 
         this._name = name || "";
         this._durationByTaskType = new Map;
         this._frameIndex = -1;
+
+        // The target that sent the record. Imported records have no target.
+        this._target = target || null;
+
+        // For each frame target with records in this frame, the URL of its frame when this frame arrived.
+        this._frameURLForTarget = new Map;
+
+        // Imported records have no children, so they keep the exported list.
+        this._importedFrameURLs = frameURLs || [];
     }
 
     // Static
-
-    static resetFrameIndex()
-    {
-        WI.RenderingFrameTimelineRecord._nextFrameIndex = 0;
-    }
 
     static displayNameForTaskType(taskType)
     {
@@ -74,21 +81,29 @@ WI.RenderingFrameTimelineRecord = class RenderingFrameTimelineRecord extends WI.
 
     static async fromJSON(json)
     {
-        let {startTime, endTime} = json;
-        let record = new WI.RenderingFrameTimelineRecord(startTime, endTime);
-        record.setupFrameIndex();
-        return record;
+        let {startTime, endTime, frameURLs} = json;
+        if (Array.isArray(frameURLs))
+            frameURLs = frameURLs.filter((url) => url && typeof url === "string");
+        else
+            frameURLs = undefined;
+        return new WI.RenderingFrameTimelineRecord(startTime, endTime, undefined, {frameURLs});
     }
 
     toJSON()
     {
         // FIXME: durationByTaskType data cannot be calculated if this does not have children.
 
-        return {
+        let json = {
             type: this.type,
             startTime: this.startTime,
             endTime: this.endTime,
         };
+
+        let frameURLs = this.frameURLs;
+        if (frameURLs.length)
+            json.frameURLs = frameURLs;
+
+        return json;
     }
 
     // Public
@@ -96,6 +111,14 @@ WI.RenderingFrameTimelineRecord = class RenderingFrameTimelineRecord extends WI.
     get frameIndex()
     {
         return this._frameIndex;
+    }
+
+    set frameIndex(frameIndex)
+    {
+        // Only `WI.RenderingFrameTimeline` sets this, when the record is added to it.
+        console.assert(this._frameIndex === -1, "Frame index should only be set once.");
+        console.assert(Number.isInteger(frameIndex) && frameIndex >= 0, frameIndex);
+        this._frameIndex = frameIndex;
     }
 
     get frameNumber()
@@ -108,12 +131,54 @@ WI.RenderingFrameTimelineRecord = class RenderingFrameTimelineRecord extends WI.
         return this._name;
     }
 
-    setupFrameIndex()
+    isInFrameIndexRange(startIndex, endIndex)
     {
-        console.assert(this._frameIndex === -1, "Frame index should only be set once.");
-        if (this._frameIndex >= 0)
+        // Frames of different processes can overlap in time, so a selection of frames is a range of indexes, not times.
+        return startIndex <= this._frameIndex && this._frameIndex < endIndex;
+    }
+
+    get target()
+    {
+        return this._target;
+    }
+
+    get frameURLForTarget()
+    {
+        return this._frameURLForTarget;
+    }
+
+    get frameURLs()
+    {
+        if (this._frameURLForTarget.size)
+            return Array.from(new Set(this._frameURLForTarget.values()));
+        return this._importedFrameURLs;
+    }
+
+    addFrameURLForTarget(target, frameURL)
+    {
+        console.assert(target instanceof WI.Target, target);
+
+        // The URL is saved when the target's first record joins this frame, so that it doesn't change afterwards.
+        if (!frameURL || this._frameURLForTarget.has(target))
             return;
-        this._frameIndex = WI.RenderingFrameTimelineRecord._nextFrameIndex++;
+        this._frameURLForTarget.set(target, frameURL);
+    }
+
+    addLateChild(record, frameURL)
+    {
+        // A record that was still open when this frame ended arrives after this frame.
+        console.assert(!record.parent, record);
+        console.assert(!this.children.includes(record), record);
+
+        record.parent = this;
+        this.children.push(record);
+        this.children.sort((a, b) => a.startTime - b.startTime);
+        this._durationByTaskType.clear();
+
+        if (record.target)
+            this.addFrameURLForTarget(record.target, frameURL);
+
+        this.dispatchEventToListeners(WI.RenderingFrameTimelineRecord.Event.ChildAdded, {record});
     }
 
     durationForTask(taskType)
@@ -125,11 +190,11 @@ WI.RenderingFrameTimelineRecord = class RenderingFrameTimelineRecord extends WI.
         if (taskType === WI.RenderingFrameTimelineRecord.TaskType.Other)
             duration = this._calculateDurationRemainder();
         else {
-            duration = this.children.reduce(function(previousValue, currentValue) {
+            duration = this.children.reduce((previousValue, currentValue) => {
                 if (taskType !== WI.RenderingFrameTimelineRecord.taskTypeForTimelineRecord(currentValue))
                     return previousValue;
 
-                var currentDuration = currentValue.duration;
+                var currentDuration = this._durationWithinFrame(currentValue);
                 if (currentValue.usesActiveStartTime)
                     currentDuration -= currentValue.inactiveDuration;
                 return previousValue + currentDuration;
@@ -138,9 +203,9 @@ WI.RenderingFrameTimelineRecord = class RenderingFrameTimelineRecord extends WI.
             if (taskType === WI.RenderingFrameTimelineRecord.TaskType.Script) {
                 // Layout events synchronously triggered from JavaScript must be subtracted from the total
                 // script time, to prevent the time from being counted twice.
-                duration -= this.children.reduce(function(previousValue, currentValue) {
+                duration -= this.children.reduce((previousValue, currentValue) => {
                     if (currentValue.type === WI.TimelineRecord.Type.Layout && (currentValue.sourceCodeLocation || currentValue.stackTrace))
-                        return previousValue + currentValue.duration;
+                        return previousValue + this._durationWithinFrame(currentValue);
                     return previousValue;
                 }, 0);
             }
@@ -151,6 +216,12 @@ WI.RenderingFrameTimelineRecord = class RenderingFrameTimelineRecord extends WI.
     }
 
     // Private
+
+    _durationWithinFrame(record)
+    {
+        // A record that was still open when this frame ended (see `addLateChild`) only counts until the frame's end.
+        return Math.max(0, record.duration - Math.max(0, record.endTime - this.endTime));
+    }
 
     _calculateDurationRemainder()
     {
@@ -172,6 +243,8 @@ WI.RenderingFrameTimelineRecord.TaskType = {
     Other: "rendering-frame-timeline-record-other"
 };
 
-WI.RenderingFrameTimelineRecord.TypeIdentifier = "rendering-frame-timeline-record";
+WI.RenderingFrameTimelineRecord.Event = {
+    ChildAdded: "rendering-frame-timeline-record-child-added",
+};
 
-WI.RenderingFrameTimelineRecord._nextFrameIndex = 0;
+WI.RenderingFrameTimelineRecord.TypeIdentifier = "rendering-frame-timeline-record";

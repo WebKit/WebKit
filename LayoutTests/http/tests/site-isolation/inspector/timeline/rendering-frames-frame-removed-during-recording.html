@@ -1,0 +1,217 @@
+<!DOCTYPE html><!-- webkit-test-runner [ SiteIsolationEnabled=true ] -->
+<meta charset="utf-8">
+<script src="../../../inspector/resources/inspector-test.js"></script>
+<script src="../debugger/resources/site-isolation-debugger-test-utilities.js"></script>
+<script src="resources/frame-timeline-test-utilities.js"></script>
+<script src="resources/rendering-frames.js"></script>
+<script>
+function removeIFrame(id)
+{
+    document.getElementById(id).remove();
+}
+
+function addCrossOriginIFrame()
+{
+    let iframe = document.createElement("iframe");
+    iframe.src = "http://localhost:8000/site-isolation/inspector/timeline/resources/rendering-frame.html?cross-origin-added";
+    document.body.appendChild(iframe);
+}
+
+function test() {
+    let suite = InspectorTest.createAsyncSuite("SiteIsolation.Timeline.RenderingFramesFrameRemovedDuringRecording");
+
+    let mainFrameTarget;
+    let sameOriginFrameTarget;
+    let firstCrossOriginFrameTarget;
+    let secondCrossOriginFrameTarget;
+
+    let renderingFramePayloads = [];
+    let originalEventRecorded = WI.timelineManager.eventRecorded;
+    WI.timelineManager.eventRecorded = function(target, recordPayload) {
+        if (recordPayload.type === InspectorBackend.Enum.Timeline.EventType.RenderingFrame)
+            renderingFramePayloads.push({target, startTime: recordPayload.startTime, endTime: recordPayload.endTime});
+        return originalEventRecorded.call(this, target, recordPayload);
+    };
+
+    function renderingFramePayloadCount(target) {
+        return renderingFramePayloads.filter((payload) => payload.target === target).length;
+    }
+
+    // The frontend drops rendering frames without work, such as a frame handed over when its frame is removed, so check
+    // what the backend sent.
+    function expectRenderingFramePayloadsOfProcessDoNotOverlap(processKey, description) {
+        let payloads = renderingFramePayloads.filter((payload) => WI.TargetManager.processKeyForTarget(payload.target) === processKey);
+        payloads.sort((a, b) => a.startTime - b.startTime);
+        let payloadsDoNotOverlap = payloads.every((payload, index) => !index || payloads[index - 1].endTime <= payload.startTime);
+        InspectorTest.expectTrue(payloadsDoNotOverlap, `The rendering frames sent for the ${description}, including those without work, should not overlap.`);
+    }
+
+    async function renderFramesInTarget(target) {
+        let {result: promise} = await FrameTimelineTest.evaluateInTarget(target, "renderFrames()");
+        let response = await target.RuntimeAgent.awaitPromise.invoke({promiseObjectId: promise.objectId, returnByValue: true});
+        if (response.wasThrown)
+            throw new Error(`renderFrames() threw: ${response.result.description}`);
+        return response.result.value;
+    }
+
+    function awaitTargetRemoved(target) {
+        return new Promise((resolve) => {
+            let listener = WI.targetManager.addEventListener(WI.TargetManager.Event.TargetRemoved, (event) => {
+                if (event.data.target !== target)
+                    return;
+
+                WI.targetManager.removeEventListener(WI.TargetManager.Event.TargetRemoved, listener);
+                resolve();
+            });
+        });
+    }
+
+    async function removeIFrameAndAwaitTargetRemoved(id, target) {
+        let targetRemovedPromise = awaitTargetRemoved(target);
+        await FrameTimelineTest.evaluateInTarget(mainFrameTarget, `removeIFrame("${id}")`);
+        await targetRemovedPromise;
+    }
+
+    function processKeyForRecord(record) {
+        return WI.TargetManager.processKeyForTarget(record.target);
+    }
+
+    function expectRenderingFramesOfProcess(recording, processKey, target, callbackIdentifiers, description) {
+        let frames = recording.timelines.get(WI.TimelineRecord.Type.RenderingFrame).records.filter((frame) => processKeyForRecord(frame) === processKey);
+        InspectorTest.expectGreaterThan(frames.length, 0, `There should be rendering frames of the ${description}.`);
+
+        let framesDoNotOverlap = frames.every((frame, index) => !index || frames[index - 1].endTime <= frame.startTime);
+        InspectorTest.expectTrue(framesDoNotOverlap, `The rendering frames of the ${description} should not overlap.`);
+
+        let scriptRecords = recording.timelines.get(WI.TimelineRecord.Type.Script).records;
+        let callbacks = scriptRecords.filter((record) => record.target === target && record.eventType === WI.ScriptTimelineRecord.EventType.AnimationFrameFired && callbackIdentifiers.includes(record.details));
+        InspectorTest.expectEqual(callbacks.length, 3, `There should be a Script record for each animation callback in the ${description}.`);
+        InspectorTest.expectTrue(callbacks.every((record) => frames.includes(record.parent)), `The animation callbacks should belong to rendering frames of the ${description}.`);
+    }
+
+    suite.addTestCase({
+        name: "SiteIsolation.Timeline.RenderingFramesFrameRemovedDuringRecording.Setup",
+        description: "Find the iframes' frame targets and wait for their scripts.",
+        async test() {
+            WI.timelineManager.enabledTimelineTypes = [WI.TimelineRecord.Type.Layout, WI.TimelineRecord.Type.RenderingFrame];
+
+            mainFrameTarget = InspectorTest.mainFrameTarget;
+            sameOriginFrameTarget = await waitForFrameTargetForURLContaining("rendering-frame.html?same-origin");
+            firstCrossOriginFrameTarget = await waitForFrameTargetForURLContaining("rendering-frame.html?cross-origin-first");
+            secondCrossOriginFrameTarget = await waitForFrameTargetForURLContaining("rendering-frame.html?cross-origin-second");
+            InspectorTest.assert(sameOriginFrameTarget, "Should find the same-origin iframe target.");
+            InspectorTest.assert(firstCrossOriginFrameTarget, "Should find the first cross-origin iframe target.");
+            InspectorTest.assert(secondCrossOriginFrameTarget, "Should find the second cross-origin iframe target.");
+
+            let pageProcessKey = WI.TargetManager.processKeyForTarget(WI.mainTarget);
+            let crossOriginProcessKey = WI.TargetManager.processKeyForTarget(firstCrossOriginFrameTarget);
+            InspectorTest.expectEqual(WI.TargetManager.processKeyForTarget(sameOriginFrameTarget), pageProcessKey, "The same-origin iframe should be in the page's process.");
+            InspectorTest.expectNotEqual(crossOriginProcessKey, pageProcessKey, "The cross-origin iframes should be in another process than the page.");
+            InspectorTest.expectEqual(WI.TargetManager.processKeyForTarget(secondCrossOriginFrameTarget), crossOriginProcessKey, "Both cross-origin iframes should be in the same process.");
+
+            for (let target of [sameOriginFrameTarget, firstCrossOriginFrameTarget, secondCrossOriginFrameTarget]) {
+                let hasScript = await FrameTimelineTest.failIfTargetRemoved(target, waitForExpressionInTarget(target, "typeof renderFrames === 'function'"), "its script");
+                InspectorTest.assert(hasScript, "The iframe target should have loaded its script.");
+            }
+        }
+    });
+
+    suite.addTestCase({
+        name: "SiteIsolation.Timeline.RenderingFramesFrameRemovedDuringRecording.OtherFrameRemoved",
+        description: "Removing a frame that doesn't report rendering frames should not affect the rendering frames of its process.",
+        async test() {
+            await FrameTimelineTest.startCapturing([WI.mainTarget, mainFrameTarget, sameOriginFrameTarget, firstCrossOriginFrameTarget, secondCrossOriginFrameTarget]);
+            let recording = WI.timelineManager.activeRecording;
+            renderingFramePayloads = [];
+
+            await renderFramesInTarget(sameOriginFrameTarget);
+            await removeIFrameAndAwaitTargetRemoved("same-origin", sameOriginFrameTarget);
+            InspectorTest.pass("The same-origin iframe's target was removed.");
+
+            let callbackIdentifiers = await renderFramesInTarget(mainFrameTarget);
+
+            await FrameTimelineTest.stopCapturing();
+            InspectorTest.pass("Capturing stopped.");
+
+            expectRenderingFramesOfProcess(recording, WI.TargetManager.processKeyForTarget(WI.mainTarget), mainFrameTarget, callbackIdentifiers, "page's process");
+            expectRenderingFramePayloadsOfProcessDoNotOverlap(WI.TargetManager.processKeyForTarget(WI.mainTarget), "page's process");
+        }
+    });
+
+    suite.addTestCase({
+        name: "SiteIsolation.Timeline.RenderingFramesFrameRemovedDuringRecording.ReportingFrameRemoved",
+        description: "When the frame that reports the rendering frames of its process is removed, the next frame in that process should report them.",
+        async test() {
+            await FrameTimelineTest.startCapturing([WI.mainTarget, mainFrameTarget, firstCrossOriginFrameTarget, secondCrossOriginFrameTarget]);
+            let recording = WI.timelineManager.activeRecording;
+            renderingFramePayloads = [];
+
+            await renderFramesInTarget(firstCrossOriginFrameTarget);
+            // The second iframe can send a rendering frame while the first one's target isn't tracking yet.
+            InspectorTest.expectGreaterThan(renderingFramePayloadCount(firstCrossOriginFrameTarget), renderingFramePayloadCount(secondCrossOriginFrameTarget), "The first cross-origin iframe, which comes first in its process, should send more rendering frames than the second one.");
+
+            // A timer causes no rendering update, so its record is in the rendering frame that the first iframe has open,
+            // unless an unrelated rendering update ends that frame first.
+            let timerRecordPromise = FrameTimelineTest.awaitScriptRecord(secondCrossOriginFrameTarget, WI.ScriptTimelineRecord.EventType.TimerFired);
+            await FrameTimelineTest.evaluateInTarget(secondCrossOriginFrameTarget, "setTimeout(function timerBeforeRemoval() {}, 0)");
+            let timerRecord = await FrameTimelineTest.failIfTargetRemoved(secondCrossOriginFrameTarget, timerRecordPromise, "its timer record");
+
+            await removeIFrameAndAwaitTargetRemoved("cross-origin-first", firstCrossOriginFrameTarget);
+            InspectorTest.pass("The first cross-origin iframe's target was removed.");
+
+            let callbackIdentifiers = await renderFramesInTarget(secondCrossOriginFrameTarget);
+
+            await FrameTimelineTest.stopCapturing();
+            InspectorTest.pass("Capturing stopped.");
+
+            let crossOriginProcessKey = WI.TargetManager.processKeyForTarget(secondCrossOriginFrameTarget);
+            InspectorTest.expectGreaterThan(renderingFramePayloadCount(secondCrossOriginFrameTarget), 0, "The second cross-origin iframe should send rendering frames after the first one was removed.");
+            InspectorTest.expectTrue(timerRecord?.parent instanceof WI.RenderingFrameTimelineRecord && processKeyForRecord(timerRecord.parent) === crossOriginProcessKey, "A record made while the removed iframe had a rendering frame open should still belong to a rendering frame of its process.");
+            expectRenderingFramesOfProcess(recording, crossOriginProcessKey, secondCrossOriginFrameTarget, callbackIdentifiers, "cross-origin iframes' process");
+            expectRenderingFramePayloadsOfProcessDoNotOverlap(crossOriginProcessKey, "cross-origin iframes' process");
+        }
+    });
+
+    suite.addTestCase({
+        name: "SiteIsolation.Timeline.RenderingFramesFrameRemovedDuringRecording.LastReportingFrameRemoved",
+        description: "When the only frame of a process is removed, a frame added to that site later should still report rendering frames.",
+        async test() {
+            await FrameTimelineTest.startCapturing([WI.mainTarget, mainFrameTarget, secondCrossOriginFrameTarget]);
+            let recording = WI.timelineManager.activeRecording;
+            renderingFramePayloads = [];
+
+            await renderFramesInTarget(secondCrossOriginFrameTarget);
+            InspectorTest.expectGreaterThan(renderingFramePayloadCount(secondCrossOriginFrameTarget), 0, "The cross-origin iframe should send rendering frames.");
+
+            await removeIFrameAndAwaitTargetRemoved("cross-origin-second", secondCrossOriginFrameTarget);
+            InspectorTest.pass("The cross-origin iframe's target was removed.");
+
+            await FrameTimelineTest.evaluateInTarget(mainFrameTarget, "addCrossOriginIFrame()");
+            let addedFrameTarget = await waitForFrameTargetForURLContaining("rendering-frame.html?cross-origin-added", 8000);
+            InspectorTest.assert(addedFrameTarget, "Should find the added cross-origin iframe target.");
+            await FrameTimelineTest.awaitTrackingEvent("capturingStarted", addedFrameTarget);
+            let hasScript = await FrameTimelineTest.failIfTargetRemoved(addedFrameTarget, waitForExpressionInTarget(addedFrameTarget, "typeof renderFrames === 'function'"), "its script");
+            InspectorTest.assert(hasScript, "The added iframe target should have loaded its script.");
+
+            let callbackIdentifiers = await renderFramesInTarget(addedFrameTarget);
+
+            await FrameTimelineTest.stopCapturing();
+            InspectorTest.pass("Capturing stopped.");
+
+            InspectorTest.expectGreaterThan(renderingFramePayloadCount(addedFrameTarget), 0, "The added cross-origin iframe should send rendering frames.");
+            expectRenderingFramesOfProcess(recording, WI.TargetManager.processKeyForTarget(addedFrameTarget), addedFrameTarget, callbackIdentifiers, "added cross-origin iframe's process");
+            expectRenderingFramePayloadsOfProcessDoNotOverlap(WI.TargetManager.processKeyForTarget(addedFrameTarget), "added cross-origin iframe's process");
+        }
+    });
+
+    suite.runTestCasesAndFinish();
+}
+</script>
+
+<body onload="runTest()">
+<p>Test that under Site Isolation, removing frames during a recording keeps the rendering frames of each process going, including when the frame that reports them is removed.</p>
+<div id="box" style="width: 100px; height: 20px; background: green"></div>
+<iframe id="same-origin" src="resources/rendering-frame.html?same-origin"></iframe>
+<iframe id="cross-origin-first" src="http://localhost:8000/site-isolation/inspector/timeline/resources/rendering-frame.html?cross-origin-first"></iframe>
+<iframe id="cross-origin-second" src="http://localhost:8000/site-isolation/inspector/timeline/resources/rendering-frame.html?cross-origin-second"></iframe>
+</body>

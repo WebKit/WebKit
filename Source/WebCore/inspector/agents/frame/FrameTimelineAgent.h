@@ -30,6 +30,7 @@
 #include <wtf/CheckedPtr.h>
 #include <wtf/TZoneMalloc.h>
 #include <wtf/Vector.h>
+#include <wtf/WeakRef.h>
 
 namespace WebCore {
 
@@ -37,7 +38,9 @@ class Document;
 class Element;
 class FloatQuad;
 class LayoutRect;
+class LocalFrame;
 class Node;
+class Page;
 class RenderElement;
 class RenderObject;
 class WebDebuggerAgent;
@@ -69,6 +72,7 @@ public:
     void didScheduleStyleRecalculation(Document&);
     void didEnqueueFirstContentfulPaint();
     void didEnqueueLargestContentfulPaint(Element*, unsigned area);
+    void frameWillLeaveFrameTree();
 
     void pageStartedAutoCapture();
 
@@ -84,9 +88,21 @@ private:
     bool shouldToggleInstrument(Inspector::Protocol::Timeline::Instrument) const override;
     WebDebuggerAgent* debuggerAgentForProgrammaticCapture() const override;
 
+    bool reportsRenderingFrames() const override { return true; }
+    Page* renderingFramePage() const override;
+    bool isPreferredRenderingFrameOwner() const override;
+    bool isPausedForRenderingFrames() override;
+    bool keepsRenderingFrameOnRecordStack() const override { return false; }
+    bool isInFrameTree() const override;
+    CheckedPtr<InspectorTimelineAgent> renderingFrameSuccessor(Page&) const override;
+    Inspector::Protocol::DOM::NodeId nodeIdForCompositeDocument() const override;
+
     Inspector::Protocol::DOM::NodeId nodeIdForNode(Node*) const;
     Inspector::Protocol::DOM::NodeId nodeIdForDocument(Document&) const;
     Inspector::Protocol::DOM::NodeId nodeIdForRenderer(const RenderObject&) const;
+
+    // The frame owns this agent.
+    const WeakRef<LocalFrame> m_inspectedFrame;
 };
 
 } // namespace WebCore

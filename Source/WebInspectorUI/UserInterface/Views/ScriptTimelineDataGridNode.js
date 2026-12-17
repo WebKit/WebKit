@@ -55,6 +55,7 @@ WI.ScriptTimelineDataGridNode = class ScriptTimelineDataGridNode extends WI.Time
         this._cachedData.averageTime = duration;
         this._cachedData.callCount = this.record.callCountOrSamples;
         this._cachedData.location = this.record.initiatorCallFrame || this.record.sourceCodeLocation;
+        this._cachedData.url = this.frameURLsForURLColumn()[0] || ""; // Rendering Frames
         return this._cachedData;
     }
 

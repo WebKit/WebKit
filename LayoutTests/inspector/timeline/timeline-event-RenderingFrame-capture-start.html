@@ -1,0 +1,170 @@
+<!DOCTYPE html><!-- webkit-test-runner [ SiteIsolationEnabled=false ] -->
+<html>
+<head>
+<meta charset="utf-8">
+<script src="../../http/tests/inspector/resources/protocol-test.js"></script>
+<script>
+function renderFrames(callback)
+{
+    let box = document.getElementById("box");
+    let count = 0;
+
+    function update()
+    {
+        box.style.width = `${101 + count}px`;
+        box.offsetWidth;
+
+        if (++count < 3)
+            requestAnimationFrame(update);
+        else
+            setTimeout(callback, 0);
+    }
+
+    requestAnimationFrame(update);
+}
+
+function forceLayout()
+{
+    let box = document.getElementById("box");
+    box.style.width = `${box.offsetWidth + 50}px`;
+    box.offsetWidth;
+}
+
+function pauseThenRender()
+{
+    debugger;
+
+    // Done after resuming, in the same turn of the run loop as the pause.
+    forceLayout();
+
+    renderFrames(() => {
+        console.timeStamp("done");
+    });
+}
+
+function captureFromConsoleProfile()
+{
+    console.profile("capture-start");
+
+    // Done by the script that started the capture.
+    forceLayout();
+
+    renderFrames(() => {
+        console.profileEnd("capture-start");
+    });
+}
+
+function test()
+{
+    // This is a protocol test, because Web Inspector resumes the debugger when it starts capturing, so it can't make the
+    // page agent start while paused. Without site isolation, the page agent opens rendering frames and keeps them on
+    // its record stack, so a frame opened at the wrong time contains records that it shouldn't.
+    let suite = ProtocolTest.createAsyncSuite("Timeline.RenderingFrame.CaptureStart");
+
+    let records = [];
+    let timeStampWaiters = new Map;
+    InspectorProtocol.eventHandler["Timeline.eventRecorded"] = (messageObject) => {
+        let {record} = messageObject.params;
+        records.push(record);
+        let resolve = record.type === "TimeStamp" ? timeStampWaiters.get(record.data.message) : null;
+        if (resolve) {
+            timeStampWaiters.delete(record.data.message);
+            resolve();
+        }
+    };
+
+    function evaluate(expression) {
+        return InspectorProtocol.awaitCommand({method: "Runtime.evaluate", params: {expression}});
+    }
+
+    function awaitTimeStamp(message) {
+        return new Promise((resolve) => {
+            timeStampWaiters.set(message, resolve);
+        });
+    }
+
+    // Each record, in the order the backend sent it (a parent before its children), with the rendering frame that
+    // contains it, if any. Timestamps are not usable here, since tests get the same timestamp for every record.
+    function flattenRecords() {
+        let result = [];
+        function visit(record, renderingFrame) {
+            result.push({record, renderingFrame});
+            let childRenderingFrame = record.type === "RenderingFrame" ? record : renderingFrame;
+            for (let child of record.children || [])
+                visit(child, childRenderingFrame);
+        }
+        for (let record of records)
+            visit(record, null);
+        return result;
+    }
+
+    function expectFirstLayoutOutsideOfRenderingFrames(description) {
+        let flattened = flattenRecords();
+        let firstLayout = flattened.find(({record}) => record.type === "Layout");
+        ProtocolTest.expectThat(firstLayout, "There should be layout records.");
+
+        let renderingFrames = flattened.filter(({record}) => record.type === "RenderingFrame");
+        ProtocolTest.expectGreaterThan(renderingFrames.length, 0, "There should be rendering frames.");
+        ProtocolTest.expectTrue(renderingFrames.every(({renderingFrame}) => !renderingFrame), "Rendering frames should not nest.");
+
+        ProtocolTest.expectTrue(firstLayout && !firstLayout.renderingFrame, `The first layout, ${description}, should not be in a rendering frame.`);
+    }
+
+    suite.addTestCase({
+        name: "Timeline.RenderingFrame.CaptureStart.WhilePaused",
+        description: "A capture that starts while paused in the debugger should not open a rendering frame until the page resumes, since the resumed script would complete it.",
+        async test() {
+            records = [];
+
+            // Promise reactions don't run while the page is paused, so start capturing and resume with callbacks.
+            let resumedPromise = new Promise((resolve) => {
+                InspectorProtocol.eventHandler["Debugger.paused"] = () => {
+                    InspectorProtocol.eventHandler["Debugger.paused"] = undefined;
+                    InspectorProtocol.sendCommand("Timeline.start", {}, () => {
+                        InspectorProtocol.sendCommand("Debugger.resume", {}, resolve);
+                    });
+                };
+            });
+            let donePromise = awaitTimeStamp("done");
+            evaluate("setTimeout(pauseThenRender, 0)");
+            await resumedPromise;
+            ProtocolTest.pass("Capturing started while paused, then the page resumed.");
+
+            await donePromise;
+
+            await InspectorProtocol.awaitCommand({method: "Timeline.stop", params: {}});
+            ProtocolTest.pass("Capturing stopped.");
+
+            expectFirstLayoutOutsideOfRenderingFrames("made right after resuming");
+        },
+    });
+
+    suite.addTestCase({
+        name: "Timeline.RenderingFrame.CaptureStart.ConsoleProfile",
+        description: "A capture that console.profile() starts should not open a rendering frame under the script that is running.",
+        async test() {
+            records = [];
+
+            let recordingStoppedPromise = InspectorProtocol.awaitEvent({event: "Timeline.recordingStopped"});
+            evaluate("setTimeout(captureFromConsoleProfile, 0)");
+            await recordingStoppedPromise;
+            ProtocolTest.pass("console.profile() started capturing, and console.profileEnd() stopped it.");
+
+            expectFirstLayoutOutsideOfRenderingFrames("made by the script that started the capture");
+        },
+    });
+
+    InspectorProtocol.sendCommand("Debugger.enable");
+    InspectorProtocol.sendCommand("Debugger.setBreakpointsActive", {active: true});
+    InspectorProtocol.sendCommand("Debugger.setPauseOnDebuggerStatements", {enabled: true});
+    InspectorProtocol.sendCommand("Timeline.enable");
+
+    suite.runTestCasesAndFinish();
+}
+</script>
+</head>
+<body onload="runTest()">
+<p>Tests that a timeline capture that starts while paused in the debugger, or from console.profile() while a script runs, doesn't open a rendering frame that contains the records of the paused or running script.</p>
+<div id="box" style="width: 100px; height: 20px; background: green"></div>
+</body>
+</html>

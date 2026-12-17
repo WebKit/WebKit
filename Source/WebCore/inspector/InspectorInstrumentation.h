@@ -217,8 +217,8 @@ public:
     static void didLayout(LocalFrame&, const RenderElement&, const Vector<FloatQuad>&);
     static void didScroll(Page&);
     static void didScroll(LocalFrame&);
-    static void willComposite(LocalFrame&);
-    static void didComposite(LocalFrame&);
+    static void willComposite(Page&);
+    static void didComposite(Page&);
     static void willPaint(RenderObject&);
     static void didPaint(RenderObject&, const LayoutRect&);
     static void willRecalculateStyle(Document&);
@@ -269,7 +269,7 @@ public:
     static void loaderDetachedFromFrame(LocalFrame&, DocumentLoader&);
     static void frameStartedLoading(LocalFrame&);
     static void frameStoppedLoading(LocalFrame&);
-    static void didCompleteRenderingFrame(LocalFrame&);
+    static void didCompleteRenderingFrame(Page&);
     static void accessibilitySettingsDidChange(Page&);
 #if ENABLE(DARK_MODE_CSS)
     static void defaultAppearanceDidChange(Page&);
@@ -476,8 +476,8 @@ private:
     static void willLayoutImpl(InstrumentingAgents&);
     static void didLayoutImpl(InstrumentingAgents&, const RenderElement&, const Vector<FloatQuad>&);
     static void didScrollImpl(InstrumentingAgents&);
-    static void willCompositeImpl(InstrumentingAgents&);
-    static void didCompositeImpl(InstrumentingAgents&, const LocalFrame&);
+    static void willCompositeImpl(Page&);
+    static void didCompositeImpl(Page&);
     static void willPaintImpl(InstrumentingAgents&);
     static void didPaintImpl(InstrumentingAgents&, RenderObject&, const LayoutRect&);
     static void willRecalculateStyleImpl(InstrumentingAgents&);
@@ -514,7 +514,7 @@ private:
     static void frameDocumentUpdatedImpl(InstrumentingAgents&, LocalFrame&);
     static void loaderDetachedFromFrameImpl(InstrumentingAgents&, DocumentLoader&);
     static void frameStartedLoadingImpl(InstrumentingAgents&, LocalFrame&);
-    static void didCompleteRenderingFrameImpl(InstrumentingAgents&, LocalFrame&);
+    static void didCompleteRenderingFrameImpl(Page&);
     static void frameStoppedLoadingImpl(InstrumentingAgents&, LocalFrame&);
     static void accessibilitySettingsDidChangeImpl(InstrumentingAgents&);
 #if ENABLE(DARK_MODE_CSS)
@@ -1116,16 +1116,16 @@ inline void InspectorInstrumentation::didScroll(LocalFrame& frame)
     didScrollImpl(protect(instrumentingAgents(frame)));
 }
 
-inline void InspectorInstrumentation::willComposite(LocalFrame& frame)
+inline void InspectorInstrumentation::willComposite(Page& page)
 {
     FAST_RETURN_IF_NO_FRONTENDS(void());
-    willCompositeImpl(protect(instrumentingAgents(frame)));
+    willCompositeImpl(page);
 }
 
-inline void InspectorInstrumentation::didComposite(LocalFrame& frame)
+inline void InspectorInstrumentation::didComposite(Page& page)
 {
     FAST_RETURN_IF_NO_FRONTENDS(void());
-    didCompositeImpl(protect(instrumentingAgents(frame)), frame);
+    didCompositeImpl(page);
 }
 
 inline void InspectorInstrumentation::willPaint(RenderObject& renderer)
@@ -1385,10 +1385,10 @@ inline void InspectorInstrumentation::frameStartedLoading(LocalFrame& frame)
     frameStartedLoadingImpl(protect(instrumentingAgents(frame)), frame);
 }
 
-inline void InspectorInstrumentation::didCompleteRenderingFrame(LocalFrame& frame)
+inline void InspectorInstrumentation::didCompleteRenderingFrame(Page& page)
 {
     FAST_RETURN_IF_NO_FRONTENDS(void());
-    didCompleteRenderingFrameImpl(protect(instrumentingAgents(frame)), frame);
+    didCompleteRenderingFrameImpl(page);
 }
 
 inline void InspectorInstrumentation::frameStoppedLoading(LocalFrame& frame)

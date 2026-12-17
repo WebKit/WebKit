@@ -1,4 +1,4 @@
-<!DOCTYPE html>
+<!DOCTYPE html><!-- webkit-test-runner [ SiteIsolationEnabled=true ] -->
 <meta charset="utf-8">
 <script src="../../../inspector/resources/inspector-test.js"></script>
 <script src="../debugger/resources/site-isolation-debugger-test-utilities.js"></script>
@@ -28,7 +28,6 @@ function test() {
     }
 
     function expectNoLayoutStyleOrPaintRecordsFromPageTarget() {
-        // Composite records always come from the page target.
         const layoutStyleAndPaintTypes = [
             InspectorBackend.Enum.Timeline.EventType.ScheduleStyleRecalculation,
             InspectorBackend.Enum.Timeline.EventType.RecalculateStyles,
@@ -36,9 +35,10 @@ function test() {
             InspectorBackend.Enum.Timeline.EventType.ScheduleLayout,
             InspectorBackend.Enum.Timeline.EventType.Layout,
             InspectorBackend.Enum.Timeline.EventType.Paint,
+            InspectorBackend.Enum.Timeline.EventType.Composite,
         ];
         let types = FrameTimelineTest.recordPayloadTypes(WI.mainTarget).filter((type) => layoutStyleAndPaintTypes.includes(type));
-        InspectorTest.expectEqual(types.length, 0, "No layout, style or paint records should come from the page target.");
+        InspectorTest.expectEqual(types.length, 0, "No layout, style, paint or Composite records should come from the page target.");
     }
 
     function expectNoScriptRecordsFromPageTarget(recording) {
