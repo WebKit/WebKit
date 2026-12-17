@@ -189,6 +189,8 @@ public:
     template<typename StoreFunctor>
     bool tryAppendBeyondVectorLengthWithoutStructureChange(VM&, int32_t index, const StoreFunctor&);
 
+    [[nodiscard]] bool tryEnsureContiguousVectorLength(VM&, unsigned length);
+
 protected:
 #if ASSERT_ENABLED
     void finishCreation(VM& vm)
