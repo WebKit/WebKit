@@ -71,7 +71,9 @@ static void setAppleLanguagesPreference()
     if (overrideLanguagesFromBootstrap().isEmpty())
         return;
     LOG_WITH_STREAM(Language, stream << "Overriding user prefered language: " << overrideLanguagesFromBootstrap());
-    overrideUserPreferredLanguages(overrideLanguagesFromBootstrap());
+    overrideUserPreferredLanguages(WTF::map(overrideLanguagesFromBootstrap(), [](auto& language) -> RefPtr<StringImpl> {
+        return language.impl();
+    }));
 }
 
 static void initializeCFPrefs()
@@ -114,7 +116,7 @@ static void checkFrameworkVersion(xpc_object_t message)
 {
     auto uiProcessWebKitBundleVersion = xpcDictionaryGetString(message, "WebKitBundleVersion"_s);
     auto webkitBundleVersion = ASCIILiteral { WEBKIT_BUNDLE_VERSION };
-    if (!uiProcessWebKitBundleVersion.isNull() && uiProcessWebKitBundleVersion != webkitBundleVersion) {
+    if (uiProcessWebKitBundleVersion && uiProcessWebKitBundleVersion != webkitBundleVersion) {
         auto errorMessage = makeString("WebKit framework version mismatch: "_s, uiProcessWebKitBundleVersion, " != "_s, webkitBundleVersion);
         logAndSetCrashLogMessage(makeUTF8CString(errorMessage));
         crashDueWebKitFrameworkVersionMismatch();

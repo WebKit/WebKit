@@ -670,7 +670,9 @@ void WebProcess::initializeWebProcess(WebProcessCreationParameters&& parameters,
 
     if (!parameters.overrideLanguages.isEmpty()) {
         LOG_WITH_STREAM(Language, stream << "Web Process initialization is setting overrideLanguages: " << parameters.overrideLanguages);
-        overrideUserPreferredLanguages(parameters.overrideLanguages);
+        overrideUserPreferredLanguages(WTF::map(parameters.overrideLanguages, [](auto& language) -> RefPtr<StringImpl> {
+            return language.impl();
+        }));
     } else
         LOG(Language, "Web process initialization is not setting overrideLanguages");
 
@@ -1059,7 +1061,9 @@ void WebProcess::setDisableFontSubpixelAntialiasingForTesting(bool disable)
 void WebProcess::userPreferredLanguagesChanged(const Vector<String>& languages) const
 {
     LOG_WITH_STREAM(Language, stream << "The web process's userPreferredLanguagesChanged: " << languages);
-    overrideUserPreferredLanguages(languages);
+    overrideUserPreferredLanguages(WTF::map(languages, [](auto& language) -> RefPtr<StringImpl> {
+        return language.impl();
+    }));
 }
 
 void WebProcess::fullKeyboardAccessModeChanged(bool fullKeyboardAccessEnabled)

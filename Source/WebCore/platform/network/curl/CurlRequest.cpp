@@ -550,7 +550,7 @@ void CurlRequest::appendAcceptLanguageHeaderIfNeeded(HTTPHeaderMap& header)
         return;
 
     for (const auto& language : userPreferredLanguages())
-        header.add(HTTPHeaderName::AcceptLanguage, language);
+        header.add(HTTPHeaderName::AcceptLanguage, language.get());
 }
 
 void CurlRequest::setupPUT()

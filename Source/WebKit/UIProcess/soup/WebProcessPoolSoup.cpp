@@ -39,7 +39,13 @@ std::optional<MemoryPressureHandler::Configuration> WebProcessPool::s_networkPro
 
 void WebProcessPool::platformInitializeNetworkProcess(NetworkProcessCreationParameters& parameters)
 {
-    parameters.languages = overrideLanguages().isEmpty() ? userPreferredLanguages() : overrideLanguages();
+    if (overrideLanguages().isEmpty()) {
+        const auto languages = userPreferredLanguages();
+        parameters.languages = WTF::map(languages, [](const RefPtr<StringImpl>& language) -> String {
+            return language.get();
+        });
+    } else
+        parameters.languages = overrideLanguages();
     parameters.memoryPressureHandlerConfiguration = s_networkProcessMemoryPressureHandlerConfiguration;
 
 #if OS(LINUX) && !OS(ANDROID)

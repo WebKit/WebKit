@@ -913,7 +913,9 @@ String WebExtension::bestMatchLocale()
     String preferredLocale = defaultLanguage(ShouldMinimizeLanguages::No);
 
     bool exactMatch = false;
-    auto bestMatchIndex = indexOfBestMatchingLanguageInList(preferredLocale, supportedLocales, exactMatch);
+    auto bestMatchIndex = indexOfBestMatchingLanguageInList(preferredLocale.impl(), WTF::map(supportedLocales, [](auto& language) -> RefPtr<StringImpl> {
+        return language.impl();
+    }), exactMatch);
     if (bestMatchIndex != notFound)
         return supportedLocales[bestMatchIndex];
 

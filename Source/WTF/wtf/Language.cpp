@@ -40,19 +40,19 @@
 namespace WTF {
 
 static Lock languagesLock;
-NODELETE static Vector<String>& cachedFullPlatformPreferredLanguages() WTF_REQUIRES_LOCK(languagesLock)
+NODELETE static Vector<RefPtr<StringImpl>>& cachedFullPlatformPreferredLanguages() WTF_REQUIRES_LOCK(languagesLock)
 {
-    static NeverDestroyed<Vector<String>> languages;
+    static NeverDestroyed<Vector<RefPtr<StringImpl>>> languages;
     return languages;
 }
-NODELETE static Vector<String>& cachedMinimizedPlatformPreferredLanguages() WTF_REQUIRES_LOCK(languagesLock)
+NODELETE static Vector<RefPtr<StringImpl>>& cachedMinimizedPlatformPreferredLanguages() WTF_REQUIRES_LOCK(languagesLock)
 {
-    static NeverDestroyed<Vector<String>> languages;
+    static NeverDestroyed<Vector<RefPtr<StringImpl>>> languages;
     return languages;
 }
-NODELETE static Vector<String>& preferredLanguagesOverride() WTF_REQUIRES_LOCK(languagesLock)
+NODELETE static Vector<RefPtr<StringImpl>>& preferredLanguagesOverride() WTF_REQUIRES_LOCK(languagesLock)
 {
-    static NeverDestroyed<Vector<String>> override;
+    static NeverDestroyed<Vector<RefPtr<StringImpl>>> override;
     return override;
 }
 static std::optional<bool> cachedUserPrefersSimplifiedChinese WTF_GUARDED_BY_LOCK(languagesLock);
@@ -103,7 +103,7 @@ RefPtr<StringImpl> defaultLanguage(ShouldMinimizeLanguages shouldMinimizeLanguag
     auto languages = userPreferredLanguages(shouldMinimizeLanguages);
     if (languages.size()) {
         LOG_WITH_STREAM(Language, stream << "defaultLanguage() is returning " << languages[0]);
-        return languages[0].impl();
+        return languages[0];
     }
 
     LOG(Language, "defaultLanguage() is returning the empty string.");
@@ -112,9 +112,9 @@ RefPtr<StringImpl> defaultLanguage(ShouldMinimizeLanguages shouldMinimizeLanguag
 
 // This returns a reference to a Vector<String> protected by languagesLock.
 // Callers should not let it escape past the lock.
-static Vector<String>& computeUserPreferredLanguages(ShouldMinimizeLanguages shouldMinimizeLanguages) WTF_REQUIRES_LOCK(languagesLock)
+static Vector<RefPtr<StringImpl>>& computeUserPreferredLanguages(ShouldMinimizeLanguages shouldMinimizeLanguages) WTF_REQUIRES_LOCK(languagesLock)
 {
-    Vector<String>& override = preferredLanguagesOverride();
+    Vector<RefPtr<StringImpl>>& override = preferredLanguagesOverride();
     if (!override.isEmpty()) {
         LOG_WITH_STREAM(Language, stream << "Languages are overridden: " << override);
         return override;
@@ -129,10 +129,10 @@ static Vector<String>& computeUserPreferredLanguages(ShouldMinimizeLanguages sho
     return languages;
 }
 
-Vector<String> userPreferredLanguages(ShouldMinimizeLanguages shouldMinimizeLanguages)
+Vector<RefPtr<StringImpl>> userPreferredLanguages(ShouldMinimizeLanguages shouldMinimizeLanguages)
 {
     Locker locker { languagesLock };
-    return crossThreadCopy(computeUserPreferredLanguages(shouldMinimizeLanguages));
+    return computeUserPreferredLanguages(shouldMinimizeLanguages);
 }
 
 static bool computeUserPrefersSimplifiedChinese() WTF_REQUIRES_LOCK(languagesLock)
@@ -160,7 +160,7 @@ static RefPtr<StringImpl> computeUserPreferredChineseLocale() WTF_REQUIRES_LOCK(
     // which may cause the matching below to fail.
     for (auto& language : computeUserPreferredLanguages(ShouldMinimizeLanguages::Yes)) {
         if (startsWithLettersIgnoringASCIICase(language, "zh-"_s))
-            return language.impl();
+            return language;
     }
     return "zh-hans"_s; // We have no signal. Pick one option arbitrarily.
 }
@@ -176,7 +176,7 @@ RefPtr<StringImpl> userPreferredChineseLocale()
 
 #if !PLATFORM(COCOA)
 
-void overrideUserPreferredLanguages(const Vector<String>& override)
+void overrideUserPreferredLanguages(const Vector<RefPtr<StringImpl>>& override)
 {
     LOG_WITH_STREAM(Language, stream << "Languages are being overridden to: " << override);
     {
@@ -225,21 +225,21 @@ LocaleComponents parseLocale(StringImpl* localeIdentifier)
     return result;
 }
 
-size_t indexOfBestMatchingLanguageInList(const String& language, const Vector<String>& languageList, bool& exactMatch)
+size_t indexOfBestMatchingLanguageInList(StringImpl* language, const Vector<RefPtr<StringImpl>>& languageList, bool& exactMatch)
 {
     exactMatch = false;
 
-    if (language.isEmpty() || languageList.isEmpty())
+    if (isEmpty(language) || languageList.isEmpty())
         return notFound;
 
-    auto canonicalizedLanguage = canonicalLanguageIdentifier(language.impl());
+    auto canonicalizedLanguage = canonicalLanguageIdentifier(language);
     auto components = parseLocale(canonicalizedLanguage.get());
 
     auto languageOnlyMatchIndex = notFound;
     auto partialMatchIndex = notFound;
 
     for (size_t i = 0; i < languageList.size(); ++i) {
-        auto canonicalizedLanguageFromList = canonicalLanguageIdentifier(languageList[i].impl());
+        auto canonicalizedLanguageFromList = canonicalLanguageIdentifier(languageList[i].get());
         if (equal(canonicalizedLanguage, canonicalizedLanguageFromList)) {
             exactMatch = true;
             return i;

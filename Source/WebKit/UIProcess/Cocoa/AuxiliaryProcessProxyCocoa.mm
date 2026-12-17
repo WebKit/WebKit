@@ -230,7 +230,7 @@ bool AuxiliaryProcessProxy::LogXPCEventHandler::handleXPCEvent(xpc_object_t even
         auto pid = xpc_connection_get_pid(protect(xpc_dictionary_get_remote_connection(event)));
 
         OSObjectPtr<os_log_t> osLog;
-        if (!subsystem.isEmpty() && !category.isEmpty())
+        if (!isEmpty(subsystem) && !isEmpty(category))
             osLog = adoptOSObject(osLogCreate(makeUTF8CString(subsystem), makeUTF8CString(category)));
 
         process->didReceiveLogsDuringLaunchForTesting();

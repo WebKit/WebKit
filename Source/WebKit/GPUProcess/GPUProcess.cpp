@@ -314,7 +314,9 @@ CoreAudioCaptureUnit::defaultSingleton().setStatusBarWasTappedCallback([weakProc
     WTF::Thread::setCurrentThreadIsUserInteractive(0);
 
     if (!parameters.overrideLanguages.isEmpty())
-        overrideUserPreferredLanguages(parameters.overrideLanguages);
+        overrideUserPreferredLanguages(WTF::map(parameters.overrideLanguages, [](auto& language) -> RefPtr<StringImpl> {
+            return language.impl();
+        }));
 
 #if ENABLE(VIDEO) || ENABLE(WEB_AUDIO)
     m_nowPlayingFallbackSession = parameters.nowPlayingFallbackSession;
@@ -373,7 +375,9 @@ bool GPUProcess::updatePreference(std::optional<bool>& oldPreference, std::optio
 
 void GPUProcess::userPreferredLanguagesChanged(Vector<String>&& languages)
 {
-    overrideUserPreferredLanguages(languages);
+    overrideUserPreferredLanguages(WTF::map(languages, [](auto& language) -> RefPtr<StringImpl> {
+        return language.impl();
+    }));
 }
 
 void GPUProcess::prepareToSuspend(bool isSuspensionImminent, MonotonicTime, CompletionHandler<void()>&& completionHandler)

@@ -769,7 +769,7 @@ static String addTrackKindDisplayNameIfNeeded(const TrackBase& track, const Stri
     return text;
 }
 
-static String trackDisplayName(const TrackBase& track, const Vector<String>& preferredLanguages)
+static String trackDisplayName(const TrackBase& track, const Vector<RefPtr<StringImpl>>& preferredLanguages)
 {
     if (&track == &TextTrack::captionMenuOffItemSingleton())
         return textTrackOffMenuItemText();
@@ -783,13 +783,13 @@ static String trackDisplayName(const TrackBase& track, const Vector<String>& pre
     String label = track.label().string().trim(isASCIIWhitespace);
     String trackLanguageIdentifier = track.validBCP47Language();
 
-    auto defaultLanguage = !preferredLanguages.isEmpty() ? preferredLanguages[0] : emptyString(); // This matches `defaultLanguage`.
+    String defaultLanguage = !preferredLanguages.isEmpty() ? String { preferredLanguages[0].get() } : emptyString(); // This matches `defaultLanguage`.
     RetainPtr currentLocale = adoptCF(CFLocaleCreate(kCFAllocatorDefault, defaultLanguage.createCFString().get()));
     RetainPtr localeIdentifier = adoptCF(CFLocaleCreateCanonicalLocaleIdentifierFromString(kCFAllocatorDefault, trackLanguageIdentifier.createCFString().get()));
     String languageDisplayName = adoptCF(CFLocaleCopyDisplayNameForPropertyValue(currentLocale.get(), kCFLocaleLanguageCode, localeIdentifier.get())).get();
 
     bool exactMatch;
-    bool matchesDefaultLanguage = !indexOfBestMatchingLanguageInList(trackLanguageIdentifier, { defaultLanguage }, exactMatch);
+    bool matchesDefaultLanguage = !indexOfBestMatchingLanguageInList(trackLanguageIdentifier.impl(), { defaultLanguage.impl() }, exactMatch);
 
     // Only add the language if the track isn't for the default language or the track's label doesn't already contain the language.
     if (!label.isEmpty() && (matchesDefaultLanguage || (!languageDisplayName.isEmpty() && label.contains(languageDisplayName))))
@@ -974,7 +974,7 @@ Vector<Ref<TextTrack>> CaptionUserPreferencesMediaAF::sortedTrackListForMenu(Tex
 
     auto textTrackDatas = tracksForMenu.map([preferredLanguages = userPreferredLanguages(ShouldMinimizeLanguages::No)](auto& track) {
         bool exactMatch = false;
-        auto userLanguageIndex = indexOfBestMatchingLanguageInList(track->validBCP47Language(), preferredLanguages, exactMatch);
+        auto userLanguageIndex = indexOfBestMatchingLanguageInList(track->validBCP47Language().impl(), preferredLanguages, exactMatch);
         auto displayName = trackDisplayName(track, preferredLanguages);
         String languageDisplayName = displayNameForLanguageLocale(languageIdentifier(track->validBCP47Language()).impl());
         auto isMainContent = track->isMainProgramContent();

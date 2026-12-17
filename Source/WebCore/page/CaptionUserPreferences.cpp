@@ -184,7 +184,10 @@ void CaptionUserPreferences::captionPreferencesChanged()
 
 Vector<String> CaptionUserPreferences::preferredLanguages() const
 {
-    Vector<String> languages = userPreferredLanguages(ShouldMinimizeLanguages::No);
+    const auto userLanguages = userPreferredLanguages(ShouldMinimizeLanguages::No);
+    auto languages = WTF::map(userLanguages, [](const RefPtr<StringImpl>& language) -> String {
+        return language.get();
+    });
     if (testingMode() && !m_userPreferredLanguage.isEmpty())
         languages.insert(0, m_userPreferredLanguage);
 
@@ -377,7 +380,7 @@ int CaptionUserPreferences::textTrackSelectionScore(TextTrack& track, CaptionDis
         bool exactMatch;
         if (trackHasOnlyForcedSubtitles) {
             languageList.append(audioTrackLanguage);
-            size_t offset = indexOfBestMatchingLanguageInList(textTrackLanguage, languageList, exactMatch);
+            size_t offset = indexOfBestMatchingLanguageInList(textTrackLanguage.impl(), { audioTrackLanguage.impl() }, exactMatch);
 
             // Only consider a forced-only track if it IS in the same language as the primary audio track.
             if (offset)
@@ -386,12 +389,12 @@ int CaptionUserPreferences::textTrackSelectionScore(TextTrack& track, CaptionDis
             languageList.append(defaultLanguage(ShouldMinimizeLanguages::No));
 
             // Only enable a text track if the current audio track is NOT in the user's preferred language ...
-            size_t offset = indexOfBestMatchingLanguageInList(audioTrackLanguage, languageList, exactMatch);
+            size_t offset = indexOfBestMatchingLanguageInList(audioTrackLanguage.impl(), { languageList[0].impl() }, exactMatch);
             if (!offset)
                 return 0;
 
             // and the text track matches the user's preferred language.
-            offset = indexOfBestMatchingLanguageInList(textTrackLanguage, languageList, exactMatch);
+            offset = indexOfBestMatchingLanguageInList(textTrackLanguage.impl(), { languageList[0].impl() }, exactMatch);
             if (offset)
                 return 0;
         }
@@ -430,7 +433,9 @@ int CaptionUserPreferences::textTrackLanguageSelectionScore(TextTrack& track, co
         return 0;
 
     bool exactMatch;
-    size_t languageMatchIndex = indexOfBestMatchingLanguageInList(track.validBCP47Language(), preferredLanguages, exactMatch);
+    size_t languageMatchIndex = indexOfBestMatchingLanguageInList(track.validBCP47Language().impl(), WTF::map(preferredLanguages, [](auto& language) -> RefPtr<StringImpl> {
+        return language.impl();
+    }), exactMatch);
     if (languageMatchIndex >= preferredLanguages.size())
         return 0;
 

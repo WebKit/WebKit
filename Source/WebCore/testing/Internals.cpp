@@ -736,7 +736,7 @@ void Internals::resetToConsistentState(Page& page)
         window->history().setTotalStateObjectPayloadLimitOverride(std::nullopt);
 
     WTF::clearDefaultPortForProtocolMapForTesting();
-    overrideUserPreferredLanguages(Vector<String>());
+    overrideUserPreferredLanguages({ });
     WebCore::DeprecatedGlobalSettings::setUsesOverlayScrollbars(false);
     Ref editor = localMainFrame->editor();
     if (!editor->isContinuousSpellCheckingEnabled())
@@ -3200,12 +3200,17 @@ void Internals::advanceToNextMisspelling()
 
 Vector<String> Internals::userPreferredLanguages() const
 {
-    return WTF::userPreferredLanguages(ShouldMinimizeLanguages::No);
+    const auto languages = WTF::userPreferredLanguages(ShouldMinimizeLanguages::No);
+    return WTF::map(languages, [](const RefPtr<StringImpl>& language) -> String {
+        return language.get();
+    });
 }
 
 void Internals::setUserPreferredLanguages(const Vector<String>& languages)
 {
-    overrideUserPreferredLanguages(languages);
+    overrideUserPreferredLanguages(WTF::map(languages, [](auto& language) -> RefPtr<StringImpl> {
+        return language.impl();
+    }));
 }
 
 Vector<String> Internals::userPreferredAudioCharacteristics() const

@@ -768,6 +768,13 @@ template<StringImplPointerLike T> inline RetainPtr<NSString> createNSString(cons
     return @"";
 }
 
+// Constrained to RefPtr<StringImpl> exactly, so that types that convert to both String and RefPtr<StringImpl>, like
+// ASCIILiteral, keep using makeNSArrayElement(const String&).
+template<typename T> requires std::same_as<T, RefPtr<StringImpl>> inline RetainPtr<id> makeNSArrayElement(const T& vectorElement)
+{
+    return createNSString(vectorElement);
+}
+
 // Used in a small number of places where the long standing behavior has been "nil if empty".
 template<StringImplPointerLike T> inline RetainPtr<NSString> nsStringNilIfEmpty(const T& string)
 {

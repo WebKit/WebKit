@@ -831,9 +831,9 @@ String defaultLocale(JSGlobalObject* globalObject)
             return locale;
     }
 
-    Vector<String> languages = userPreferredLanguages();
+    auto languages = userPreferredLanguages();
     for (const auto& language : languages) {
-        String locale = vm.intlCache().canonicalizeUnicodeLocaleID(language);
+        String locale = vm.intlCache().canonicalizeUnicodeLocaleID(language.get());
         if (!locale.isEmpty())
             return locale;
     }
