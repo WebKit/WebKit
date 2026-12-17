@@ -3374,12 +3374,6 @@ public:
     bool hasProvisionalPage() const { return m_provisionalPage; }
     bool isRemoteFrameNavigation(Ref<WebProcessProxy>);
 
-#if ENABLE(WEB_ARCHIVE)
-    NODELETE bool didLoadWebArchive() const;
-#else
-    bool didLoadWebArchive() const { return false; }
-#endif
-
 #if ENABLE(POINTER_LOCK)
     NODELETE RefPtr<WebProcessProxy> webContentPointerLockProcess();
     void clearWebContentPointerLockProcess();

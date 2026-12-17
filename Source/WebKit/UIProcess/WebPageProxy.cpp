@@ -6779,7 +6779,7 @@ std::expected<WebPageProxy::DataStoreUpdateResult, WebCore::ResourceError> WebPa
     }
 #endif
 
-    if (RefPtr targetItem = navigation.targetItem(); targetItem && targetItem->browsingContextGroup() && targetItem->browsingContextGroup()->replacedDataStoreForWebArchiveLoad()) {
+    if (RefPtr targetItem = navigation.targetItem(); targetItem && targetItem->browsingContextGroup() && targetItem->browsingContextGroup()->isForWebArchive()) {
         updatedWebsiteDataStore = &targetItem->browsingContextGroup()->websiteDataStore();
         return DataStoreUpdateResult { updatedWebsiteDataStore, loadedWebArchive };
     }
@@ -6788,11 +6788,6 @@ std::expected<WebPageProxy::DataStoreUpdateResult, WebCore::ResourceError> WebPa
     newWebsiteDataStore->setStorageSiteValidationEnabled(websiteDataStore().storageSiteValidationEnabled());
     updatedWebsiteDataStore = newWebsiteDataStore.ptr();
     return DataStoreUpdateResult { updatedWebsiteDataStore, loadedWebArchive };
-}
-
-bool WebPageProxy::didLoadWebArchive() const
-{
-    return !!m_browsingContextGroup->replacedDataStoreForWebArchiveLoad();
 }
 #endif
 
@@ -7062,7 +7057,7 @@ void WebPageProxy::receivedNavigationActionPolicyDecision(WebProcessProxy& proce
         loadedWebArchive = updatedLoadedWebArchive;
         if (updatedWebsiteDataStore && updatedWebsiteDataStore.get() != websiteDataStore.ptr()) {
             if (loadedWebArchive == LoadedWebArchive::Yes)
-                replacedDataStoreForWebArchiveLoad = didLoadWebArchive() ? m_browsingContextGroup->replacedDataStoreForWebArchiveLoad() : websiteDataStore.ptr();
+                replacedDataStoreForWebArchiveLoad = m_browsingContextGroup->isForWebArchive() ? m_browsingContextGroup->replacedDataStoreForWebArchiveLoad() : websiteDataStore.ptr();
             websiteDataStore = *updatedWebsiteDataStore;
         }
     }
@@ -7384,7 +7379,7 @@ void WebPageProxy::receivedNavigationActionPolicyDecision(WebProcessProxy& proce
 
     // Every frame of a page displaying a web archive must stay in the archive's process so its subresources
     // remain reachable.
-    if (preferences->siteIsolationEnabled() && !frame.isMainFrame() && didLoadWebArchive()) {
+    if (preferences->siteIsolationEnabled() && !frame.isMainFrame() && m_browsingContextGroup->isForWebArchive()) {
         ASSERT(&frame.process() == &protect(mainFrame())->process());
         return continueWithProcessForNavigation(Ref { frame.process() }, nullptr, "Navigation is treated as same-site (archive load)"_s);
     }
@@ -19392,7 +19387,7 @@ void WebPageProxy::setGeolocationUsageState(GeolocationUsageState state)
 #if ENABLE(WEB_ARCHIVE)
 bool WebPageProxy::shouldAlwaysPromptForPermission(PermissionName permissionName) const
 {
-    if (!didLoadWebArchive())
+    if (!m_browsingContextGroup->isForWebArchive())
         return false;
 
     switch (permissionName) {

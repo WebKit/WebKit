@@ -23,6 +23,7 @@
 #include "APIPageConfiguration.h"
 #include "APISecurityOrigin.h"
 #include "APIUIClient.h"
+#include "BrowsingContextGroup.h"
 #include "DeviceIdHashSaltStorage.h"
 #include "Logging.h"
 #include "MediaPermissionUtilities.h"
@@ -304,7 +305,7 @@ void UserMediaPermissionRequestManagerProxy::denyRequest(UserMediaPermissionRequ
 
     bool shouldCacheResult = true;
 #if ENABLE(WEB_ARCHIVE)
-    shouldCacheResult = !page->didLoadWebArchive();
+    shouldCacheResult = !page->browsingContextGroup().isForWebArchive();
 #endif
 
     if (reason == UserMediaPermissionRequestProxy::UserMediaAccessDenialReason::PermissionDenied && shouldCacheResult)
@@ -341,7 +342,7 @@ void UserMediaPermissionRequestManagerProxy::grantRequest(UserMediaPermissionReq
         });
         bool shouldCacheResult = true;
 #if ENABLE(WEB_ARCHIVE)
-        shouldCacheResult = !page->didLoadWebArchive();
+        shouldCacheResult = !page->browsingContextGroup().isForWebArchive();
 #endif
         if (shouldCacheResult)
             m_grantedRequests.append(request);
@@ -504,7 +505,7 @@ bool UserMediaPermissionRequestManagerProxy::hasGrantedRequest(std::optional<Fra
         return false;
 
 #if ENABLE(WEB_ARCHIVE)
-    if (page->didLoadWebArchive())
+    if (page->browsingContextGroup().isForWebArchive())
         return false;
 #endif
 
