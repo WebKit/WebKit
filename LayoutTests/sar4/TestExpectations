@@ -1,0 +1,5 @@
+# This test is only relevant on macOS
+[ Release ] sar4/http/tests/ipc/transcode-chosen-files-sender-authorization.html [ Skip ]
+
+# Races the display layer for 20 seconds, which leaves little room under the default time out.
+sar4/fast/mediastream/MediaStream-video-element-display-layer-recreation-race.html [ Slow ]
