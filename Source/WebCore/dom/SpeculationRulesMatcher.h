@@ -39,6 +39,7 @@ struct PrefetchRule {
     Vector<String> tags;
     std::optional<ReferrerPolicy> referrerPolicy;
     SpeculationRules::Eagerness eagerness;
+    std::optional<NoVarySearch> noVarySearchHint;
 };
 
 class SpeculationRulesMatcher {
