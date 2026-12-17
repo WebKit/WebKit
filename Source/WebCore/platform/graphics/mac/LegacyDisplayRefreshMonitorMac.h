@@ -27,9 +27,11 @@
 
 #if PLATFORM(MAC)
 
-#include "CoreVideoExtras.h"
 #include "DisplayRefreshMonitor.h"
+#include <wtf/RetainPtr.h>
 #include <wtf/WeakPtr.h>
+
+typedef struct __CVDisplayLink *CVDisplayLinkRef;
 
 namespace WebCore {
 
@@ -59,7 +61,7 @@ private:
 
     static FramesPerSecond nominalFramesPerSecondFromDisplayLink(CVDisplayLinkRef);
 
-    RefPtr<__CVDisplayLink> m_displayLink;
+    RetainPtr<CVDisplayLinkRef> m_displayLink;
     
     DisplayUpdate m_currentUpdate;
     bool m_displayLinkIsActive { false };

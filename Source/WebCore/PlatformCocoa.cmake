@@ -1266,7 +1266,6 @@ list(APPEND WebCore_PRIVATE_FRAMEWORK_HEADERS
     platform/cocoa/CocoaView.h
     platform/cocoa/CocoaWritingToolsTypes.h
     platform/cocoa/CoreLocationGeolocationProvider.h
-    platform/cocoa/CoreVideoExtras.h
     platform/cocoa/CoreVideoSoftLink.h
     platform/cocoa/LocalCurrentGraphicsContext.h
     platform/cocoa/NSURLUtilities.h

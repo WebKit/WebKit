@@ -34,10 +34,11 @@
 #include <wtf/CheckedPtr.h>
 #include <wtf/HashMap.h>
 #include <wtf/Lock.h>
+#include <wtf/RetainPtr.h>
 #include <wtf/TZoneMalloc.h>
 
 #if PLATFORM(MAC)
-#include <WebCore/CoreVideoExtras.h>
+#include <CoreVideo/CVDisplayLink.h>
 #endif
 
 #if PLATFORM(GTK) || PLATFORM(WPE)
@@ -117,7 +118,7 @@ private:
     };
 
 #if PLATFORM(MAC)
-    RefPtr<__CVDisplayLink> m_displayLink;
+    RetainPtr<CVDisplayLinkRef> m_displayLink;
 #endif
 #if PLATFORM(GTK) || PLATFORM(WPE)
     const std::unique_ptr<DisplayVBlankMonitor> m_vblankMonitor;

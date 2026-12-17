@@ -37,7 +37,7 @@ namespace WebKit {
 
 using namespace WebCore;
 
-static RefPtr<__CVDisplayLink> createDisplayLinkWithDisplay(CGDirectDisplayID displayID)
+static RetainPtr<CVDisplayLinkRef> createDisplayLinkWithDisplay(CGDirectDisplayID displayID)
 {
     CVDisplayLinkRef displayLink = nullptr;
 ALLOW_DEPRECATED_DECLARATIONS_BEGIN
@@ -47,7 +47,7 @@ ALLOW_DEPRECATED_DECLARATIONS_END
         RELEASE_LOG_FAULT(DisplayLink, "Could not create a display link for display %u: error %d", displayID, error);
         return nullptr;
     }
-    return adoptRef(displayLink);
+    return adoptCF(displayLink);
 }
 
 void DisplayLink::platformInitialize()

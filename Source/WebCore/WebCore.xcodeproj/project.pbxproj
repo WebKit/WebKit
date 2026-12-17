@@ -1729,7 +1729,6 @@
 		463521AD2081092A00C28922 /* WindowProxy.h in Headers */ = {isa = PBXBuildFile; fileRef = 463521AA2081090B00C28922 /* WindowProxy.h */; settings = {ATTRIBUTES = (Private, ); }; };
 		463642A629687D4C003D43F2 /* CoreHapticsSoftLink.h in Headers */ = {isa = PBXBuildFile; fileRef = 463642A329687D47003D43F2 /* CoreHapticsSoftLink.h */; };
 		463642A729687D53003D43F2 /* CoreHapticsSoftLink.mm in Sources */ = {isa = PBXBuildFile; fileRef = 463642A429687D48003D43F2 /* CoreHapticsSoftLink.mm */; };
-		463926302E7CE92200BAAF1F /* CoreVideoExtras.h in Headers */ = {isa = PBXBuildFile; fileRef = 4639262F2E7CE92200BAAF1F /* CoreVideoExtras.h */; settings = {ATTRIBUTES = (Private, ); }; };
 		463EB6231B8789E00096ED51 /* TagCollection.h in Headers */ = {isa = PBXBuildFile; fileRef = 463EB6211B8789CB0096ED51 /* TagCollection.h */; };
 		463EF33E293941E200069115 /* HashMapStylePropertyMapReadOnly.h in Headers */ = {isa = PBXBuildFile; fileRef = 463EF33C2939417A00069115 /* HashMapStylePropertyMapReadOnly.h */; };
 		4644BDC52ADBA502000A2245 /* TreeScopeInlines.h in Headers */ = {isa = PBXBuildFile; fileRef = 4644BDC42ADBA4C2000A2245 /* TreeScopeInlines.h */; settings = {ATTRIBUTES = (Private, ); }; };
@@ -11985,7 +11984,6 @@
 		463521AC2081090E00C28922 /* WindowProxy.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; path = WindowProxy.cpp; sourceTree = "<group>"; };
 		463642A329687D47003D43F2 /* CoreHapticsSoftLink.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = CoreHapticsSoftLink.h; sourceTree = "<group>"; };
 		463642A429687D48003D43F2 /* CoreHapticsSoftLink.mm */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.objcpp; path = CoreHapticsSoftLink.mm; sourceTree = "<group>"; };
-		4639262F2E7CE92200BAAF1F /* CoreVideoExtras.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = CoreVideoExtras.h; sourceTree = "<group>"; };
 		463EB6201B8789CB0096ED51 /* TagCollection.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; path = TagCollection.cpp; sourceTree = "<group>"; };
 		463EB6211B8789CB0096ED51 /* TagCollection.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = TagCollection.h; sourceTree = "<group>"; };
 		463EF33B2939417900069115 /* HashMapStylePropertyMapReadOnly.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; path = HashMapStylePropertyMapReadOnly.cpp; sourceTree = "<group>"; };
@@ -35237,7 +35235,6 @@
 				A14090FA1AA51E1D0091191A /* ContentFilterUnblockHandlerCocoa.mm */,
 				4688E97F27B6B44400567CD2 /* CoreLocationGeolocationProvider.h */,
 				4688E97D27B6B44300567CD2 /* CoreLocationGeolocationProvider.mm */,
-				4639262F2E7CE92200BAAF1F /* CoreVideoExtras.h */,
 				CD7D33451C7A16BF00041293 /* CoreVideoSoftLink.cpp */,
 				CD7D33461C7A16BF00041293 /* CoreVideoSoftLink.h */,
 				F462E79F242ADA3C00204DDD /* DragDataCocoa.mm */,
@@ -45560,7 +45557,6 @@
 				412F59B6288ECFB3007BD290 /* CoreAudioCaptureUnit.h in Headers */,
 				463642A629687D4C003D43F2 /* CoreHapticsSoftLink.h in Headers */,
 				4688E98027B6B45000567CD2 /* CoreLocationGeolocationProvider.h in Headers */,
-				463926302E7CE92200BAAF1F /* CoreVideoExtras.h in Headers */,
 				CD7D33481C7A16BF00041293 /* CoreVideoSoftLink.h in Headers */,
 				2A09D75F2F1747B900A9FFBB /* CornerRadii.h in Headers */,
 				22441CD42FEB275500BD3B41 /* CornerShapeUtilities.h in Headers */,

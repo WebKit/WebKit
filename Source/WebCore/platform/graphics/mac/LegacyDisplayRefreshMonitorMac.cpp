@@ -97,7 +97,7 @@ ALLOW_DEPRECATED_DECLARATIONS_BEGIN
 ALLOW_DEPRECATED_DECLARATIONS_END
     if (error)
         return false;
-    m_displayLink = adoptRef(displayLink);
+    m_displayLink = adoptCF(displayLink);
 
 ALLOW_DEPRECATED_DECLARATIONS_BEGIN
     error = CVDisplayLinkSetOutputCallback(m_displayLink.get(), displayLinkCallback, this);
