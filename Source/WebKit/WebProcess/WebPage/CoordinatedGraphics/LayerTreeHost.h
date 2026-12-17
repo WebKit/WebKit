@@ -86,6 +86,7 @@ private:
     WebCore::FloatRect visibleContentsRect() const;
 
     void requestCompositionForRenderingUpdate();
+    void pipelinedRenderingUpdateTimerFired();
 
     // CoordinatedPlatformLayer::Client
     WebCore::CoordinatedTileManager& tileManager() const LIFETIME_BOUND override { return *m_tileManager; }
@@ -162,6 +163,7 @@ private:
     uint64_t m_renderingUpdateID { 0 };
     Vector<uint64_t, 2> m_pendingRenderingUpdates;
     std::optional<uint64_t> m_forcedRepaintRenderingUpdateID;
+    RunLoop::Timer m_pipelinedRenderingUpdateTimer;
 
 #if PLATFORM(GTK)
     bool m_transientZoom { false };

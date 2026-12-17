@@ -84,7 +84,11 @@ std::unique_ptr<LayerTreeHost> LayerTreeHost::create(WebPage& webPage)
 LayerTreeHost::LayerTreeHost(WebPage& webPage)
     : m_webPage(webPage)
     , m_sceneState(CoordinatedSceneState::create())
+    , m_pipelinedRenderingUpdateTimer(RunLoop::mainSingleton(), "LayerTreeHost::PipelinedRenderingUpdateTimer"_s, this, &LayerTreeHost::pipelinedRenderingUpdateTimerFired)
 {
+    // Lower priority than WebCore timers and IPC messages, so that it only fires when the main thread has nothing else to do.
+    m_pipelinedRenderingUpdateTimer.setPriority(std::max<int>(RunLoopSourcePriority::MainThreadSharedTimer, RunLoopSourcePriority::RunLoopDispatcher) + 1);
+
     {
         auto& rootLayer = m_sceneState->rootLayer();
         const auto& settings = webPage.corePage()->settings();
@@ -142,15 +146,31 @@ void LayerTreeHost::scheduleRenderingUpdate()
         return;
     }
 
-    scheduleRenderingUpdateRunLoopObserver();
+    if (m_pendingRenderingUpdates.isEmpty())
+        scheduleRenderingUpdateRunLoopObserver();
+    else if (!m_pipelinedRenderingUpdateTimer.isActive())
+        m_pipelinedRenderingUpdateTimer.startOneShot(0_s);
 }
 
 void LayerTreeHost::scheduleRenderingUpdateRunLoopObserver()
 {
+    m_pipelinedRenderingUpdateTimer.stop();
+
     FrameRenderer::scheduleRenderingUpdateRunLoopObserver();
 
     // Avoid running any more tasks before the runloop observer fires.
     WindowEventLoop::breakToAllowRenderingUpdate();
+}
+
+void LayerTreeHost::pipelinedRenderingUpdateTimerFired()
+{
+    WTFEmitSignpost(this, PipelinedRenderingUpdateTimerFired, "canUpdateRendering %s", canUpdateRendering() ? "yes" : "no");
+
+    if (m_layerTreeStateIsFrozen || m_isSuspended)
+        return;
+
+    if (canUpdateRendering())
+        updateRendering();
 }
 
 static unsigned maximumPendingRenderingUpdates()
@@ -176,6 +196,7 @@ bool LayerTreeHost::canUpdateRendering() const
 void LayerTreeHost::updateRendering()
 {
     invalidateRenderingUpdateRunLoopObserver();
+    m_pipelinedRenderingUpdateTimer.stop();
 
     RELEASE_ASSERT(!m_isUpdatingRendering);
     if (m_layerTreeStateIsFrozen)
@@ -489,6 +510,9 @@ void LayerTreeHost::didCompositeRenderingUpdate(uint64_t renderingUpdateID)
     }
 
     bool pendingRenderingUpdateSchedule = std::exchange(m_pendingRenderingUpdateSchedule, false);
+    pendingRenderingUpdateSchedule |= m_pipelinedRenderingUpdateTimer.isActive();
+    m_pipelinedRenderingUpdateTimer.stop();
+
     if (m_pendingForceRepaint) {
         if (!m_layerTreeStateIsFrozen)
             updateRenderingWithForcedRepaint();
