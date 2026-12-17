@@ -1,0 +1,14 @@
+Testing that the renderer uploads the current frame as soon as it starts. Uploads otherwise happen only in requestVideoFrameCallback, which never fires while the video is paused, so a renderer that starts on a paused video has nothing in its texture and draws the black it was initialised with. This is what blanks a paused video on entering fullscreen, where changing layout traits tears the renderer down and builds a new one.
+
+On success, you will see a series of "PASS" messages, followed by "TEST COMPLETE".
+
+
+PASS media.paused is true
+PASS support._active is true
+
+Starting the renderer on a paused video uploads its frame, rather than leaving the texture as the colour it was initialised with:
+PASS uploads > 0 is true
+PASS successfullyParsed is true
+
+TEST COMPLETE
+

@@ -1,0 +1,49 @@
+<!-- webkit-test-runner [ SpatialVideoRenderingEnabled=true ] -->
+<!DOCTYPE html>
+<script src="../../../resources/js-test.js"></script>
+<script src="../resources/media-controls-loader.js" type="text/javascript"></script>
+<body>
+<video src="../../content/test.mp4" style="width: 320px; height: 240px;" projection="equirectangular" preload="auto"></video>
+<div id="shadow"></div>
+<script type="text/javascript">
+
+description("Testing that the renderer uploads the current frame as soon as it starts. Uploads otherwise happen only in requestVideoFrameCallback, which never fires while the video is paused, so a renderer that starts on a paused video has nothing in its texture and draws the black it was initialised with. This is what blanks a paused video on entering fullscreen, where changing layout traits tears the renderer down and builds a new one.");
+
+window.jsTestIsAsync = true;
+
+const media = document.querySelector("video");
+const shadowRoot = document.querySelector("div#shadow").attachShadow({ mode: "open" });
+const container = shadowRoot.appendChild(document.createElement("div"));
+
+media.addEventListener("loadeddata", () => {
+    shouldBeTrue("media.paused");
+
+    window.uploads = 0;
+    const uploadFrame = SpatialVideoSupport.prototype._uploadFrame;
+    SpatialVideoSupport.prototype._uploadFrame = function () {
+        ++window.uploads;
+        return uploadFrame.call(this);
+    };
+
+    window.support = new SpatialVideoSupport({
+        media,
+        host: { spatialVideoRenderingEnabled: true },
+        shadowRoot,
+        container,
+    });
+
+    SpatialVideoSupport.prototype._uploadFrame = uploadFrame;
+
+    shouldBeTrue("support._active");
+
+    debug("");
+    debug("Starting the renderer on a paused video uploads its frame, rather than leaving the texture as the colour it was initialised with:");
+    shouldBeTrue("uploads > 0");
+
+    media.remove();
+    shadowRoot.host.remove();
+    finishJSTest();
+}, { once: true });
+
+</script>
+</body>

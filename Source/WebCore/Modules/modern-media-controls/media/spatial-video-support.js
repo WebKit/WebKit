@@ -618,6 +618,8 @@ class SpatialVideoSupport extends MediaControllerSupport
     {
         const media = this.mediaController.media;
         this._useVideoFrameCallback = typeof media.requestVideoFrameCallback === "function";
+        if (!this._uploadFrame())
+            return;
         if (this._useVideoFrameCallback)
             this._videoFrameCallback = media.requestVideoFrameCallback(() => this._onVideoFrame());
         this._animationFrame = requestAnimationFrame(() => this._drawLoop());
