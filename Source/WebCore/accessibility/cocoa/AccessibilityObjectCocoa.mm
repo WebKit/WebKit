@@ -96,9 +96,15 @@ std::optional<NSRange> AccessibilityObject::visibleCharacterRange() const
     if (!range)
         return std::nullopt;
 
+    auto elementStart = range->start;
     auto contentRect = unobscuredContentRect();
     auto elementRect = snappedIntRect(this->elementRect());
-    return makeNSRange(visibleCharacterRangeInternal(*range, contentRect, elementRect));
+    std::optional visibleRange = visibleCharacterRangeInternal(*range, contentRect, elementRect);
+    if (!visibleRange)
+        return NSMakeRange(NSNotFound, 0);
+
+    auto characters = characterRange(elementStart, *visibleRange);
+    return NSMakeRange(characters.location, characters.length);
 }
 
 // NSAttributedString support.

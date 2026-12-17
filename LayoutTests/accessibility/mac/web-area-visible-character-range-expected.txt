@@ -1,0 +1,14 @@
+This tests that the web area exposes a valid AXVisibleCharacterRange, including after scrolling and while an editable element has focus.
+
+PASS: webArea.role === 'AXRole: AXWebArea'
+Visible range at top is valid: true
+Visible range at top starts at 0: true
+Visible range after scrolling is valid: true
+Visible range after scrolling starts after the top: true
+Visible range with editable focus is valid: true
+Visible range with editable focus starts at 0: true
+
+PASS successfullyParsed is true
+
+TEST COMPLETE
+

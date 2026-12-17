@@ -575,15 +575,8 @@ static void convertPathToScreenSpaceFunction(PathConversionInfo& conversion, con
     if (!backingObject)
         return NSMakeRange(NSNotFound, 0);
 
-    auto elementRange = makeNSRange(backingObject->simpleRange());
-    if (elementRange.location == NSNotFound)
-        return elementRange;
-
     std::optional visibleRange = backingObject->visibleCharacterRange();
-    if (!visibleRange || visibleRange->location == NSNotFound)
-        return NSMakeRange(NSNotFound, 0);
-
-    return NSMakeRange(visibleRange->location - elementRange.location, visibleRange->length);
+    return visibleRange ? *visibleRange : NSMakeRange(NSNotFound, 0);
 }
 
 - (id)_accessibilityWebDocumentView

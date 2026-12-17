@@ -1,0 +1,75 @@
+<!DOCTYPE HTML>
+<html>
+<head>
+<script src="../../resources/accessibility-helper.js"></script>
+<script src="../../resources/js-test.js"></script>
+<style>
+p { font-size: 24px; margin: 0; height: 100px; }
+</style>
+</head>
+<body>
+
+<div id="content"></div>
+<div id="editable" contenteditable="true">Editable text</div>
+
+<script>
+var output = "This tests that the web area exposes a valid AXVisibleCharacterRange, including after scrolling and while an editable element has focus.\n\n";
+
+var content = document.getElementById("content");
+for (let i = 0; i < 60; i++) {
+    const p = document.createElement("p");
+    p.textContent = `Paragraph number ${i}`;
+    content.appendChild(p);
+}
+
+function parseRange(axElement) {
+    const match = axElement.stringDescriptionOfAttributeValue("AXVisibleCharacterRange").match(/\{(\d+), (\d+)\}/);
+    return match ? { location: parseInt(match[1]), length: parseInt(match[2]) } : null;
+}
+
+async function rangeMatching(axElement, predicate) {
+    let range;
+    for (let i = 0; i < 50; i++) {
+        range = parseRange(axElement);
+        if (range && predicate(range))
+            return range;
+        await new Promise(resolve => setTimeout(resolve, 20));
+    }
+    return range;
+}
+
+function isValid(range) {
+    return range.location != 9223372036854775807 && range.length > 0;
+}
+
+if (window.accessibilityController) {
+    window.jsTestIsAsync = true;
+
+    var webArea = accessibilityController.rootElement.childAtIndex(0);
+    output += expect("webArea.role", "'AXRole: AXWebArea'");
+
+    setTimeout(async function() {
+        var topRange = await rangeMatching(webArea, isValid);
+        output += `Visible range at top is valid: ${isValid(topRange)}\n`;
+        output += `Visible range at top starts at 0: ${topRange.location == 0}\n`;
+
+        window.scrollTo(0, 2400);
+        var scrolledRange = await rangeMatching(webArea, range => isValid(range) && range.location > 0);
+        output += `Visible range after scrolling is valid: ${isValid(scrolledRange)}\n`;
+        output += `Visible range after scrolling starts after the top: ${isValid(scrolledRange) && scrolledRange.location > 0}\n`;
+
+        window.scrollTo(0, 0);
+        document.getElementById("editable").focus({ preventScroll: true });
+        var focusedRange = await rangeMatching(webArea, range => isValid(range) && range.location == 0);
+        output += `Visible range with editable focus is valid: ${isValid(focusedRange)}\n`;
+        output += `Visible range with editable focus starts at 0: ${focusedRange.location == 0}\n`;
+
+        content.style.display = "none";
+        document.getElementById("editable").style.display = "none";
+        debug(output);
+        finishJSTest();
+    }, 0);
+}
+</script>
+</body>
+</html>
