@@ -535,6 +535,11 @@ void NetworkProcess::initializeNetworkProcess(NetworkProcessCreationParameters&&
     RELEASE_LOG(Process, "%p - NetworkProcess::initializeNetworkProcess: Presenting processPID=%d", this, legacyPresentingApplicationPID());
 }
 
+const IPC::MessageTable& NetworkProcess::messageTable() const
+{
+    return IPC::networkProcessMessageTable();
+}
+
 void NetworkProcess::initializeConnection(IPC::Connection* connection)
 {
     AuxiliaryProcess::initializeConnection(connection);

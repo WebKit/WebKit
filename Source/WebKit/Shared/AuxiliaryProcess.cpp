@@ -31,6 +31,7 @@
 #include "ContentWorldShared.h"
 #include "LogInitialization.h"
 #include "Logging.h"
+#include "MessageNames.h"
 #include "SandboxInitializationParameters.h"
 #include "StreamClientConnection.h"
 #include "WebPageProxyIdentifier.h"
@@ -110,6 +111,7 @@ void AuxiliaryProcess::initialize(AuxiliaryProcessInitializationParameters&& par
     PAL::SessionID::enableGenerationProtection();
     WebPageProxyIdentifier::enableGenerationProtection();
 
+    IPC::setMessageTable(messageTable());
     Ref connection = IPC::Connection::createClientConnection(WTF::move(parameters.connectionIdentifier), connectionReceiveQueueQOS());
     lazyInitialize(m_connection, connection.copyRef());
     initializeConnection(connection.ptr());
@@ -298,7 +300,7 @@ void AuxiliaryProcess::initializeSandbox(const AuxiliaryProcessInitializationPar
 
 void AuxiliaryProcess::didReceiveInvalidMessage(IPC::Connection&, IPC::MessageName messageName, const Vector<uint32_t>&)
 {
-    SAFE_WTFLOGALWAYS("Received invalid message: '%s'", description(messageName));
+    SAFE_WTFLOGALWAYS("Received invalid message: '%s' (%u)", description(messageName), static_cast<unsigned>(messageName));
     CRASH();
 }
 

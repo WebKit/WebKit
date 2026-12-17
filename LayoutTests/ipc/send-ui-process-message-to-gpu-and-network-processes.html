@@ -1,0 +1,19 @@
+<!DOCTYPE html><!-- webkit-test-runner [ IPCTestingAPIEnabled=true ] -->
+<html>
+<body>
+<p>This test passes if the GPU and Network processes do not crash when they receive a message that only the UI process receives.</p>
+<script>
+if (window.testRunner) {
+    testRunner.dumpAsText();
+    testRunner.waitUntilDone();
+}
+
+if (window.IPC) {
+    for (const process of ['GPU', 'Networking'])
+        IPC.sendMessage(process, 0, IPC.messages.WebPageProxy_ShowPage.name, []);
+}
+
+setTimeout(() => window.testRunner?.notifyDone(), 200);
+</script>
+</body>
+</html>

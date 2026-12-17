@@ -131,6 +131,11 @@ class GeneratedFileContentsTest(unittest.TestCase):
         self.assertGeneratedFileContentsEqual(header_contents, os.path.join(tests_directory, 'MessageNames.h'))
         implementation_contents = messages.generate_message_names_implementation(self.receivers)
         self.assertGeneratedFileContentsEqual(implementation_contents, os.path.join(tests_directory, 'MessageNames.cpp'))
+        lookup_contents = messages.generate_message_names_lookup_implementation(self.receivers)
+        self.assertGeneratedFileContentsEqual(lookup_contents, os.path.join(tests_directory, 'MessageNamesLookup.cpp'))
+        for process in messages.PER_PROCESS_MESSAGE_TABLES:
+            table_contents = messages.generate_process_message_table_implementation(self.receivers, process)
+            self.assertGeneratedFileContentsEqual(table_contents, os.path.join(tests_directory, 'MessageNames{}.cpp'.format(process)))
 
     def test_message_names_without_async_with_reply_messages(self):
         receivers = model.generate_global_model([parse_receiver(receiver_name) for receiver_name in ['TestWithStreamBuffer', 'TestWithoutUsingIPCConnection']])

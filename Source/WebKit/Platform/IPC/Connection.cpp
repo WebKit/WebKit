@@ -1222,8 +1222,6 @@ void Connection::processIncomingSyncReply(UniqueRef<Decoder> decoder)
 
 void Connection::processIncomingMessage(UniqueRef<Decoder> message)
 {
-    ASSERT(message->messageReceiverName() != ReceiverName::Invalid);
-
     // Declared before the lockers, so that the waiting thread and the main run loop are woken after the locks are
     // released, and don't immediately block on them.
     DeferredMainRunLoopDispatcher deferredMainRunLoopDispatcher;
@@ -1912,7 +1910,7 @@ void Connection::dispatchIncomingMessages()
         messagesToProcess = numberOfMessagesToProcess(m_incomingMessages.size());
         if (messagesToProcess < m_incomingMessages.size()) {
             RELEASE_LOG_ERROR(IPC, "%p - Connection::dispatchIncomingMessages: IPC throttling was triggered (has %zu pending incoming messages, will only process %zu before yielding)", this, m_incomingMessages.size(), messagesToProcess);
-            RELEASE_LOG_ERROR(IPC, "%p - Connection::dispatchIncomingMessages: first IPC message in queue is %" PUBLIC_LOG_STRING, this, description(message->messageName()));
+            RELEASE_LOG_ERROR(IPC, "%p - Connection::dispatchIncomingMessages: first IPC message in queue is %" PUBLIC_LOG_STRING " (%u)", this, description(message->messageName()), static_cast<unsigned>(message->messageName()));
         }
 
         // Re-schedule ourselves *before* we dispatch the messages because we want to process follow-up messages if the client

@@ -731,6 +731,9 @@ if (ENABLE_WEBKIT)
                 ${WEBKIT_DIR}/Platform/Logging.cpp
                 ${WEBKIT_DIR}/Shared/WebFoundTextRange.cpp
                 ${WebKit_DERIVED_SOURCES_DIR}/MessageNames.cpp
+                ${WebKit_DERIVED_SOURCES_DIR}/MessageNamesGPU.cpp
+                ${WebKit_DERIVED_SOURCES_DIR}/MessageNamesLookup.cpp
+                ${WebKit_DERIVED_SOURCES_DIR}/MessageNamesNetworking.cpp
                 ${WebKit_DERIVED_SOURCES_DIR}/WebKitPlatformGeneratedSerializers.cpp
             )
 

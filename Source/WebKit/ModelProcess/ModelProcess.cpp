@@ -82,6 +82,11 @@ ModelProcess::ModelProcess(AuxiliaryProcessInitializationParameters&& parameters
 
 ModelProcess::~ModelProcess() = default;
 
+const IPC::MessageTable& ModelProcess::messageTable() const
+{
+    return IPC::modelProcessMessageTable();
+}
+
 void ModelProcess::createModelConnectionToWebProcess(
     WebCore::ProcessIdentifier identifier,
     PAL::SessionID sessionID,

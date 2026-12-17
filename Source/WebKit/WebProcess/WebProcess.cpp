@@ -450,6 +450,11 @@ WebProcess::~WebProcess()
     ASSERT_NOT_REACHED();
 }
 
+const IPC::MessageTable& WebProcess::messageTable() const
+{
+    return IPC::completeMessageTable();
+}
+
 void WebProcess::initializeProcess(const AuxiliaryProcessInitializationParameters& parameters)
 {
     m_isLockdownModeEnabled = parameters.extraInitializationData.get<HashTranslatorASCIILiteral>("enable-lockdown-mode"_s) == "1"_s;

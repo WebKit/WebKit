@@ -55,6 +55,7 @@ OBJC_CLASS NSDictionary;
 
 namespace IPC {
 class SharedBufferReference;
+struct MessageTable;
 #if ENABLE(LOGD_BLOCKING_IN_WEBCONTENT)
 class Semaphore;
 struct StreamServerConnectionHandle;
@@ -136,6 +137,9 @@ protected:
     // Should match the QoS this process gives its main thread, so that the IPC receive queue is
     // not demoted below the thread it delivers messages to.
     virtual Thread::QOS connectionReceiveQueueQOS() const { return Thread::QOS::UserInitiated; }
+
+    // The IPC messages that this process sends or receives.
+    virtual const IPC::MessageTable& messageTable() const = 0;
 
 #if ENABLE(LOGD_BLOCKING_IN_WEBCONTENT)
     void initializeLogForwarding(bool isDebugLoggingEnabled);

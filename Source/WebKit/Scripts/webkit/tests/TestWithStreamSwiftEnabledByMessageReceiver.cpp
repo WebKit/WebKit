@@ -55,7 +55,7 @@ void TestWithStreamSwiftEnabledByMessageForwarder::didReceiveStreamMessage(IPC::
         IPC::handleMessage<Messages::TestWithStreamSwiftEnabledBy::SendString>(connection, decoder, m_handler.get(), &TestWithStreamSwiftEnabledByWeakRef::dispatchSendString);
         return;
     }
-    RELEASE_LOG_ERROR(IPC, "Unhandled stream message %s to %" PRIu64, IPC::description(decoder.messageName()), decoder.destinationID());
+    RELEASE_LOG_ERROR(IPC, "Unhandled stream message %s (%u) to %" PRIu64, IPC::description(decoder.messageName()), static_cast<unsigned>(decoder.messageName()), decoder.destinationID());
     decoder.markInvalid();
 }
 

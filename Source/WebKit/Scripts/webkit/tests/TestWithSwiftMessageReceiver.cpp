@@ -63,7 +63,7 @@ void TestWithSwiftMessageForwarder::didReceiveMessage(IPC::Connection& connectio
         return;
     }
     UNUSED_PARAM(connection);
-    RELEASE_LOG_ERROR(IPC, "Unhandled message %s to %" PRIu64, IPC::description(decoder.messageName()), decoder.destinationID());
+    RELEASE_LOG_ERROR(IPC, "Unhandled message %s (%u) to %" PRIu64, IPC::description(decoder.messageName()), static_cast<unsigned>(decoder.messageName()), decoder.destinationID());
     decoder.markInvalid();
 }
 
@@ -85,7 +85,7 @@ void TestWithSwiftMessageForwarder::didReceiveSyncMessage(IPC::Connection& conne
     }
     UNUSED_PARAM(connection);
     UNUSED_PARAM(replyEncoder);
-    RELEASE_LOG_ERROR(IPC, "Unhandled synchronous message %s to %" PRIu64, description(decoder.messageName()), decoder.destinationID());
+    RELEASE_LOG_ERROR(IPC, "Unhandled synchronous message %s (%u) to %" PRIu64, description(decoder.messageName()), static_cast<unsigned>(decoder.messageName()), decoder.destinationID());
     decoder.markInvalid();
 }
 

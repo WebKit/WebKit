@@ -27,6 +27,7 @@
 
 #include "IPCTestUtilities.h"
 #include "Helpers/Test.h"
+#include "MessageNames.h"
 #include "WorkQueueMessageReceiver.h"
 #include <wtf/Box.h>
 #include <wtf/Threading.h>
@@ -3183,5 +3184,53 @@ INSTANTIATE_TEST_SUITE_P(ConnectionTest,
     ConnectionDidReceiveInvalidMessageTest,
     testing::Combine(testing::Values(ConnectionTestDirection::ServerIsA, ConnectionTestDirection::ClientIsA), testing::Values(InvalidMessageTestType::DecodeError, InvalidMessageTestType::ValidationError)),
     TestParametersToStringFormatter());
+
+TEST(IPCMessageTables, ProcessTablesMatchCompleteTable)
+{
+    struct Fields {
+        IPC::ReceiverName receiverName;
+        ASCIILiteral description;
+        bool allowedWhenWaitingForSyncReply;
+        bool allowedWhenWaitingForUnboundedSyncReply;
+        bool isReplyToAsyncWithReply;
+    };
+    auto fields = [](IPC::MessageName name) {
+        return Fields { IPC::receiverName(name), IPC::description(name), IPC::messageAllowedWhenWaitingForSyncReply(name), IPC::messageAllowedWhenWaitingForUnboundedSyncReply(name), IPC::messageIsReplyToAsyncWithReply(name) };
+    };
+    static constexpr auto messageCount = static_cast<size_t>(IPC::MessageName::Count);
+
+    IPC::setMessageTable(IPC::completeMessageTable());
+    Vector<Fields> complete;
+    for (size_t i = 0; i < messageCount; ++i)
+        complete.append(fields(static_cast<IPC::MessageName>(i)));
+
+    for (auto* table : { &IPC::gpuProcessMessageTable(), &IPC::networkProcessMessageTable() }) {
+        IPC::setMessageTable(*table);
+        size_t messagesInTable = 0;
+        for (size_t i = 0; i < messageCount; ++i) {
+            auto actual = fields(static_cast<IPC::MessageName>(i));
+            if (actual.receiverName == IPC::ReceiverName::Invalid) {
+                EXPECT_STREQ(actual.description.characters(), "<invalid message name>");
+                EXPECT_FALSE(actual.allowedWhenWaitingForSyncReply);
+                EXPECT_FALSE(actual.allowedWhenWaitingForUnboundedSyncReply);
+                EXPECT_FALSE(actual.isReplyToAsyncWithReply);
+                continue;
+            }
+            ++messagesInTable;
+            EXPECT_EQ(actual.receiverName, complete[i].receiverName);
+            EXPECT_STREQ(actual.description.characters(), complete[i].description.characters());
+            EXPECT_EQ(actual.allowedWhenWaitingForSyncReply, complete[i].allowedWhenWaitingForSyncReply);
+            EXPECT_EQ(actual.allowedWhenWaitingForUnboundedSyncReply, complete[i].allowedWhenWaitingForUnboundedSyncReply);
+            EXPECT_EQ(actual.isReplyToAsyncWithReply, complete[i].isReplyToAsyncWithReply);
+        }
+        // Each entry but the last, for MessageName::Invalid, is reachable from exactly one message.
+        EXPECT_EQ(messagesInTable + 1, table->descriptions.size());
+        EXPECT_LT(messagesInTable, messageCount);
+        EXPECT_EQ(IPC::receiverName(IPC::MessageName::WebPageProxy_ShowPage), IPC::ReceiverName::Invalid);
+    }
+
+    IPC::setMessageTable(IPC::completeMessageTable());
+    EXPECT_EQ(IPC::receiverName(IPC::MessageName::WebPageProxy_ShowPage), IPC::ReceiverName::WebPageProxy);
+}
 
 }

@@ -1109,13 +1109,23 @@ macro(GENERATE_MESSAGE_SOURCES _output_source _inputs)
         MessageArgumentDescriptions.cpp
         MessageNames.cpp
         MessageNames.h
+        MessageNamesGPU.cpp
+        MessageNamesLookup.cpp
+        MessageNamesModel.cpp
+        MessageNamesNetworking.cpp
     )
 
     list(APPEND ${_output_source}
         ${WebKit_DERIVED_SOURCES_DIR}/MessageArgumentDescriptions.cpp
     )
     if (NOT WebKit_USE_PLATFORM_SUBTARGET)
-        list(APPEND ${_output_source} ${WebKit_DERIVED_SOURCES_DIR}/MessageNames.cpp)
+        list(APPEND ${_output_source}
+            ${WebKit_DERIVED_SOURCES_DIR}/MessageNames.cpp
+            ${WebKit_DERIVED_SOURCES_DIR}/MessageNamesGPU.cpp
+            ${WebKit_DERIVED_SOURCES_DIR}/MessageNamesLookup.cpp
+            ${WebKit_DERIVED_SOURCES_DIR}/MessageNamesModel.cpp
+            ${WebKit_DERIVED_SOURCES_DIR}/MessageNamesNetworking.cpp
+        )
     endif ()
 
     unset(_absolute_outputs)

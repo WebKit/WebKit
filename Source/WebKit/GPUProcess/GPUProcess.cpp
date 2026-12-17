@@ -116,6 +116,11 @@ GPUProcess::GPUProcess()
 
 GPUProcess::~GPUProcess() = default;
 
+const IPC::MessageTable& GPUProcess::messageTable() const
+{
+    return IPC::gpuProcessMessageTable();
+}
+
 GPUProcess& GPUProcess::singleton()
 {
     static NeverDestroyed<Ref<GPUProcess>> gpuProcess = adoptRef(*new GPUProcess);

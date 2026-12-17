@@ -91,6 +91,7 @@ Decoder::Decoder(std::span<const uint8_t> buffer, BufferDeallocator&& bufferDeal
     if (!messageName) [[unlikely]]
         return;
     m_messageName = WTF::move(*messageName);
+    m_messageReceiverName = receiverName(m_messageName);
 
     auto destinationID = decode<uint64_t>();
     if (!destinationID) [[unlikely]]
@@ -131,6 +132,7 @@ Decoder::Decoder(std::span<const uint8_t> stream, uint64_t destinationID)
     if (!messageName) [[unlikely]]
         return;
     m_messageName = WTF::move(*messageName);
+    m_messageReceiverName = receiverName(m_messageName);
     if (messageIsAsyncWithReply(m_messageName)) {
         auto asyncReplyID = decode<AsyncReplyID>();
         if (!asyncReplyID) [[unlikely]]

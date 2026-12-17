@@ -24,3 +24,7 @@ Platform/unix/EnvironmentUtilities.cpp
 
 // Derived sources.
 MessageNames.cpp
+MessageNamesGPU.cpp
+MessageNamesLookup.cpp
+MessageNamesModel.cpp
+MessageNamesNetworking.cpp
