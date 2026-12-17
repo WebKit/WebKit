@@ -46,6 +46,7 @@
 #include "LocalizedStrings.h"
 #include "NodeTraversal.h"
 #include "RenderButton.h"
+#include "RenderFrame.h"
 #include "RenderImage.h"
 #include "RenderListBox.h"
 #include "RenderMenuList.h"
@@ -111,6 +112,10 @@ void RenderTreeUpdater::ElementState::update(const Element& element, RenderEleme
     }
     if (CheckedPtr button = dynamicDowncast<RenderButton>(renderer)) {
         updateButton(element, *button);
+        return;
+    }
+    if (CheckedPtr frame = dynamicDowncast<RenderFrame>(renderer)) {
+        frame->edgeInfoChanged();
         return;
     }
 #if ENABLE(MATHML)

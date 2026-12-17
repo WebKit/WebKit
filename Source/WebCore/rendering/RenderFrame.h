@@ -40,10 +40,12 @@ public:
     NODELETE HTMLFrameElement& frameElement() const;
     FrameEdgeInfo edgeInfo() const;
 
-    void updateFromElement() final;
-
 private:
+    friend class RenderTreeUpdater;
+
     void frameOwnerElement() const = delete;
+
+    void edgeInfoChanged();
 
     ASCIILiteral renderName() const final { return "RenderFrame"_s; }
 };

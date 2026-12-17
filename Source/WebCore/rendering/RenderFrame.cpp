@@ -55,7 +55,7 @@ FrameEdgeInfo RenderFrame::edgeInfo() const
     return FrameEdgeInfo(frameElement->noResize(), frameElement->hasFrameBorder());
 }
 
-void RenderFrame::updateFromElement()
+void RenderFrame::edgeInfoChanged()
 {
     if (CheckedPtr frameSet = dynamicDowncast<RenderFrameSet>(parent()))
         frameSet->notifyFrameEdgeInfoChanged();

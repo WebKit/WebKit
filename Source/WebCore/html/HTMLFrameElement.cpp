@@ -88,8 +88,7 @@ void HTMLFrameElement::attributeChanged(const QualifiedName& name, const AtomStr
         m_frameBorderSet = !newValue.isNull();
         // FIXME: If we are already attached, this has no effect.
     } else if (name == noresizeAttr) {
-        if (CheckedPtr renderer = this->renderer())
-            renderer->updateFromElement();
+        invalidateRendererState();
     } else
         HTMLFrameElementBase::attributeChanged(name, oldValue, newValue, attributeModificationReason);
 }
