@@ -100,7 +100,7 @@ private:
         bool isPlaying() const { return pauseState == PauseState::Playing; }
 
 #if ENABLE(SPATIAL_PORTAL)
-        WebCore::TransformationMatrix anchorPlacementTransform(const HostedModel& anchor);
+        WebCore::TransformationMatrix anchorPlacementTransform(const HostedModel& anchor) const;
 #endif
 
         RetainPtr<WKBridgeModelLoader> loader;
@@ -123,7 +123,6 @@ private:
         std::optional<WebCore::TransformationMatrix> childTransform;
         std::optional<WebCore::NodeIdentifier> anchorNode;
         String anchorPlacementName;
-        std::optional<WebCore::TransformationMatrix> anchorCorrection;
 #endif
 #if HAVE(SUPPORT_HDR_DISPLAY) && ENABLE(PIXEL_FORMAT_RGBA16F)
         RefPtr<WebCore::Model> cachedModelSource;
