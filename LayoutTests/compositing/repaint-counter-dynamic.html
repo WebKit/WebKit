@@ -1,0 +1,13 @@
+<script src="../resources/ui-helper.js"></script>
+<div style="border:2px solid red; width:100px; height:100px; will-change:transform"></div>
+<script>
+window.testRunner?.waitUntilDone();
+window.testRunner?.dontForceRepaint();
+onload = async () => {
+    // The page has to paint before the counter is turned on, or this wouldn't test turning it on dynamically.
+    await UIHelper.ensurePresentationUpdate();
+    window.internals?.settings.setShowRepaintCounter(true);
+    await UIHelper.ensurePresentationUpdate();
+    window.testRunner?.notifyDone();
+};
+</script>
