@@ -178,6 +178,7 @@ TEST_F(CARingBufferTest, SmallBufferListForFetch)
     EXPECT_LE(bufferList().mBuffers[0].mDataByteSize, listDataByteSizeBeforeFetch);
 }
 
+<<<<<<< HEAD
 TEST_F(CARingBufferTest, StoreWithShortSourceKeepsUnwrittenFramesSilent)
 {
     const size_t capacity = 1024;
@@ -223,6 +224,75 @@ TEST_F(CARingBufferTest, StoreWithShortSourceKeepsUnwrittenFramesSilent)
         }
     }
     EXPECT_EQ(notSilentFrames, 0u);
+=======
+// store() publishes the caller-declared frame range, so the frames a short buffer list did not
+// supply must read back as silence rather than as whatever those bytes of the ring held before.
+TEST_F(CARingBufferTest, StoreWithSmallBufferList)
+{
+    const size_t capacity = 32;
+    const size_t suppliedFrames = 4;
+    setup(44100, 1, CAAudioStreamDescription::PCMFormat::Float32, true, capacity);
+
+    // Fill the whole ring with a recognizable pattern.
+    std::array<float, capacity> sourceBuffer;
+    for (size_t i = 0; i < capacity; i++)
+        sourceBuffer[i] = i + 0.5;
+    setListDataBuffer(sourceBuffer);
+    CARingBuffer::Error err = ringBuffer().store(&bufferList(), capacity, 0);
+    EXPECT_EQ(err, CARingBuffer::Error::Ok);
+
+    // Now declare `capacity` frames again, but supply only `suppliedFrames` frames worth of bytes.
+    std::array<float, suppliedFrames> smallSourceBuffer;
+    smallSourceBuffer.fill(-1.5);
+    setListDataBuffer(smallSourceBuffer);
+    err = ringBuffer().store(&bufferList(), capacity, capacity);
+    EXPECT_EQ(err, CARingBuffer::Error::Ok);
+    EXPECT_EQ(makeBounds(capacity, capacity * 2), ringBuffer().getFetchTimeBounds());
+
+    std::array<float, capacity> destinationBuffer;
+    destinationBuffer.fill(1234.5);
+    setListDataBuffer(destinationBuffer);
+    ringBuffer().fetch(&bufferList(), capacity, capacity);
+
+    for (size_t i = 0; i < suppliedFrames; i++)
+        EXPECT_EQ(-1.5, destinationBuffer[i]) << "frame " << i;
+    for (size_t i = suppliedFrames; i < capacity; i++)
+        EXPECT_EQ(0, destinationBuffer[i]) << "frame " << i;
+}
+
+// Same as above, for a store() that wraps around the end of the ring, so that both of the copies
+// store() issues are short.
+TEST_F(CARingBufferTest, StoreWithSmallBufferListWrapping)
+{
+    const size_t capacity = 32;
+    const size_t framesToWrite = 16;
+    const size_t startFrame = capacity - framesToWrite / 2;
+    const size_t suppliedFrames = 4;
+    setup(44100, 1, CAAudioStreamDescription::PCMFormat::Float32, true, capacity);
+
+    std::array<float, capacity> sourceBuffer;
+    for (size_t i = 0; i < capacity; i++)
+        sourceBuffer[i] = i + 0.5;
+    setListDataBuffer(sourceBuffer);
+    CARingBuffer::Error err = ringBuffer().store(&bufferList(), capacity, 0);
+    EXPECT_EQ(err, CARingBuffer::Error::Ok);
+
+    std::array<float, suppliedFrames> smallSourceBuffer;
+    smallSourceBuffer.fill(-1.5);
+    setListDataBuffer(smallSourceBuffer);
+    err = ringBuffer().store(&bufferList(), framesToWrite, startFrame);
+    EXPECT_EQ(err, CARingBuffer::Error::Ok);
+
+    std::array<float, framesToWrite> destinationBuffer;
+    destinationBuffer.fill(1234.5);
+    setListDataBuffer(destinationBuffer);
+    ringBuffer().fetch(&bufferList(), framesToWrite, startFrame);
+
+    for (size_t i = 0; i < suppliedFrames; i++)
+        EXPECT_EQ(-1.5, destinationBuffer[i]) << "frame " << i;
+    for (size_t i = suppliedFrames; i < framesToWrite; i++)
+        EXPECT_EQ(0, destinationBuffer[i]) << "frame " << i;
+>>>>>>> 086cad8eb146 (CARingBuffer does not initialize its buffer; subsequent fetch operations can return uninitialized process heap data)
 }
 
 TEST_F(CARingBufferTest, FetchTimeBoundsInMiddleCorrect)
