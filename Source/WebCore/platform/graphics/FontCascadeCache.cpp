@@ -176,7 +176,7 @@ Ref<FontCascadeFonts> FontCascadeCache::retrieveOrAddCachedFonts(const FontCasca
     newEntry = makeUnique<FontCascadeCacheEntry>(FontCascadeCacheEntry { WTF::move(key), FontCascadeFonts::create() });
     Ref<FontCascadeFonts> fonts = newEntry->fonts.get();
 
-#if !PLATFORM(IOS_FAMILY)
+#if !ENABLE(SMALL_FONT_CASCADE_CACHE)
     static constexpr unsigned unreferencedPruneInterval = 1000;
     static constexpr int maximumEntries = 5000;
 #else
