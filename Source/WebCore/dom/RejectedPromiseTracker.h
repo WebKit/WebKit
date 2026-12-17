@@ -31,8 +31,8 @@
 #include <wtf/CheckedRef.h>
 #include <wtf/Forward.h>
 #include <wtf/Noncopyable.h>
+#include <wtf/OrderedHashMap.h>
 #include <wtf/TZoneMalloc.h>
-#include <wtf/Vector.h>
 #include <wtf/WeakRef.h>
 
 namespace JSC {
@@ -60,11 +60,13 @@ public:
     void processQueueSoon();
 
 private:
-    void reportUnhandledRejections(Vector<UnhandledPromise>&&);
+    using UnhandledPromiseMap = OrderedHashMap<JSC::JSPromise*, UnhandledPromise>;
+
+    void reportUnhandledRejections(UnhandledPromiseMap&&);
     void reportRejectionHandled(Ref<DOMPromise>&&);
 
     const CheckedRef<ScriptExecutionContext> m_context;
-    Vector<UnhandledPromise> m_aboutToBeNotifiedRejectedPromises;
+    UnhandledPromiseMap m_aboutToBeNotifiedRejectedPromises;
     JSC::WeakGCMap<JSC::JSPromise*, JSC::JSPromise> m_outstandingRejectedPromises;
 };
 

@@ -131,7 +131,6 @@ dom/Microtasks.cpp
 dom/MutationObserver.cpp
 dom/Node.cpp
 dom/Range.cpp
-dom/RejectedPromiseTracker.cpp
 dom/ScopedEventQueue.cpp
 dom/ScriptElement.cpp
 dom/ScriptExecutionContext.cpp

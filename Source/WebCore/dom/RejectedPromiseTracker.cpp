@@ -78,6 +78,11 @@ public:
         return m_promise.get();
     }
 
+    bool isPendingFor(const JSPromise& promise) const
+    {
+        return !m_promise->isSuspended() && m_promise->promise() == &promise;
+    }
+
     NODELETE const String& unmaskedSourceURL() const LIFETIME_BOUND { return m_unmaskedSourceURL; }
 
 private:
@@ -125,26 +130,25 @@ void RejectedPromiseTracker::promiseRejected(JSDOMGlobalObject& globalObject, JS
             unmaskedURL = unmaskedSourceURLFromException(*exception, globalObject.vm());
     }
 
-    m_aboutToBeNotifiedRejectedPromises.append(UnhandledPromise { globalObject, promise, createScriptCallStackFromReason(globalObject, reason), WTF::move(unmaskedURL) });
+    // A stale entry can share this address if its promise was collected after its DOMPromise was cleared.
+    // Remove it first so that the new entry is ordered by its own rejection.
+    m_aboutToBeNotifiedRejectedPromises.remove(&promise);
+    m_aboutToBeNotifiedRejectedPromises.add(&promise, UnhandledPromise { globalObject, promise, createScriptCallStackFromReason(globalObject, reason), WTF::move(unmaskedURL) });
 }
 
 void RejectedPromiseTracker::promiseHandled(JSDOMGlobalObject& globalObject, JSPromise& promise)
 {
     // https://html.spec.whatwg.org/multipage/webappapis.html#the-hostpromiserejectiontracker-implementation
 
-    bool removed = m_aboutToBeNotifiedRejectedPromises.removeFirstMatching([&] (UnhandledPromise& unhandledPromise) {
-        auto& domPromise = unhandledPromise.promise();
-        if (domPromise.isSuspended())
-            return false;
-        return domPromise.promise() == &promise;
-    });
-    if (removed)
+    if (auto it = m_aboutToBeNotifiedRejectedPromises.find(&promise); it != m_aboutToBeNotifiedRejectedPromises.end() && it->value.isPendingFor(promise)) {
+        m_aboutToBeNotifiedRejectedPromises.remove(it);
         return;
+    }
 
     if (!m_outstandingRejectedPromises.remove(&promise))
         return;
 
-    m_context->postTask([rejectedPromise = DOMPromise::create(globalObject, promise)] (ScriptExecutionContext& context) mutable {
+    m_context->postTask([rejectedPromise = DOMPromise::create(globalObject, promise)](ScriptExecutionContext& context) mutable {
         if (CheckedPtr tracker = context.rejectedPromiseTracker())
             tracker->reportRejectionHandled(WTF::move(rejectedPromise));
     });
@@ -157,21 +161,20 @@ void RejectedPromiseTracker::processQueueSoon()
     if (m_aboutToBeNotifiedRejectedPromises.isEmpty())
         return;
 
-    Vector<UnhandledPromise> items = WTF::move(m_aboutToBeNotifiedRejectedPromises);
-    m_context->postTask([items = WTF::move(items)] (ScriptExecutionContext& context) mutable {
+    m_context->postTask([items = std::exchange(m_aboutToBeNotifiedRejectedPromises, { })](ScriptExecutionContext& context) mutable {
         if (CheckedPtr tracker = context.rejectedPromiseTracker())
             tracker->reportUnhandledRejections(WTF::move(items));
     });
 }
 
-void RejectedPromiseTracker::reportUnhandledRejections(Vector<UnhandledPromise>&& unhandledPromises)
+void RejectedPromiseTracker::reportUnhandledRejections(UnhandledPromiseMap&& unhandledPromises)
 {
     // https://html.spec.whatwg.org/multipage/webappapis.html#unhandled-promise-rejections
 
     Ref vm = m_context->vm();
     JSC::JSLockHolder lock(vm);
 
-    for (auto& unhandledPromise : unhandledPromises) {
+    for (auto& unhandledPromise : unhandledPromises.values()) {
         Ref domPromise = unhandledPromise.promise();
         if (domPromise->isSuspended())
             continue;

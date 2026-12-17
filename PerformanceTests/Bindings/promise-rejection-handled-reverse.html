@@ -1,0 +1,21 @@
+<!DOCTYPE html>
+<html>
+<body>
+<script src="../resources/runner.js"></script>
+<script>
+const promiseCount = 20000;
+const noop = () => { };
+
+PerfTestRunner.measureRunsPerSecond({
+    description: "Measures attaching handlers, in reverse rejection order, to many promises that were rejected without a handler in the same task.",
+    run: function() {
+        const promises = new Array(promiseCount);
+        for (let i = 0; i < promiseCount; ++i)
+            promises[i] = Promise.reject(i);
+        for (let i = promiseCount - 1; i >= 0; --i)
+            promises[i].catch(noop);
+    }
+});
+</script>
+</body>
+</html>
