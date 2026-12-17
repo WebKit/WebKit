@@ -357,7 +357,7 @@ void WorkerSWClientConnection::getNotifications(const URL& serviceWorkerRegistra
     auto requestIdentifier = SWClientRequestIdentifier::generate();
     m_getNotificationsCallbacks.add(requestIdentifier, WTF::move(callback));
 
-    callOnMainThread([thread = m_thread, requestIdentifier, serviceWorkerRegistrationURL = serviceWorkerRegistrationURL.isolatedCopy(), tag = tag.isolatedCopy()]() mutable {
+    callOnMainThread([thread = m_thread, requestIdentifier, serviceWorkerRegistrationURL, tag = tag.isolatedCopy()] mutable {
         Ref connection = ServiceWorkerProvider::singleton().serviceWorkerConnection();
         connection->getNotifications(serviceWorkerRegistrationURL, tag, [thread = WTF::move(thread), requestIdentifier](auto&& result) {
             thread->runLoop().postTaskForMode([requestIdentifier, result = crossThreadCopy(WTF::move(result))](auto& scope) mutable {

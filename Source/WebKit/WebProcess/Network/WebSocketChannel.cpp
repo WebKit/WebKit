@@ -226,7 +226,7 @@ WebSocketChannel::ConnectStatus WebSocketChannel::connect(const URL& url, const 
 
         // The only main thread work a worker channel does: snapshot what the handshake needs from
         // the Document, then hand it back so the channel can talk to the network process itself.
-        loaderProxy->postTaskToLoader([weakThis = ThreadSafeWeakPtr<WebSocketChannel> { *this }, contextIdentifier = *m_workerContextIdentifier, url = url.isolatedCopy(), protocol = protocol.isolatedCopy(), progressIdentifier = progressIdentifier()](ScriptExecutionContext& context) mutable {
+        loaderProxy->postTaskToLoader([weakThis = ThreadSafeWeakPtr<WebSocketChannel> { *this }, contextIdentifier = *m_workerContextIdentifier, url, protocol = protocol.isolatedCopy(), progressIdentifier = progressIdentifier()](ScriptExecutionContext& context) mutable {
             ASSERT(isMainRunLoop());
 
             RefPtr channel = weakThis;

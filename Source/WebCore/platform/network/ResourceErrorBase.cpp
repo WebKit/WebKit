@@ -47,7 +47,7 @@ ResourceError ResourceErrorBase::isolatedCopy() const
     ResourceError errorCopy;
     errorCopy.m_domain = m_domain.isolatedCopy();
     errorCopy.m_errorCode = m_errorCode;
-    errorCopy.m_failingURL = m_failingURL.isolatedCopy();
+    errorCopy.m_failingURL = m_failingURL;
     errorCopy.m_localizedDescription = m_localizedDescription.isolatedCopy();
     errorCopy.m_type = m_type;
 

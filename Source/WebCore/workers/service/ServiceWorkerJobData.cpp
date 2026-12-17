@@ -78,10 +78,10 @@ ServiceWorkerJobData ServiceWorkerJobData::isolatedCopy() const
     result.type = type;
     result.isFromServiceWorkerPage = isFromServiceWorkerPage;
 
-    result.scriptURL = scriptURL.isolatedCopy();
-    result.clientCreationURL = clientCreationURL.isolatedCopy();
+    result.scriptURL = scriptURL;
+    result.clientCreationURL = clientCreationURL;
     result.topOrigin = topOrigin.isolatedCopy();
-    result.scopeURL = scopeURL.isolatedCopy();
+    result.scopeURL = scopeURL;
     result.shouldBlockThirdPartyStorage = shouldBlockThirdPartyStorage;
     if (registrationOptions) {
         ASSERT(type == ServiceWorkerJobType::Register);

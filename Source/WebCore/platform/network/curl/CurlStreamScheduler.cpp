@@ -55,7 +55,7 @@ CurlStreamID CurlStreamScheduler::createStream(const URL& url, CurlStream::Clien
     auto streamID = m_currentStreamID;
     m_clientList.add(streamID, &client);
 
-    callOnWorkerThread([this, streamID, url = url.isolatedCopy(), serverTrustEvaluation, localhostAlias]() mutable {
+    callOnWorkerThread([this, streamID, url = URL { url }, serverTrustEvaluation, localhostAlias] mutable {
         m_streamList.add(streamID, CurlStream::create(*this, streamID, WTF::move(url), serverTrustEvaluation, localhostAlias));
     });
 

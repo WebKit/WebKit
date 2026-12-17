@@ -57,8 +57,8 @@ struct WorkletParameters {
     TransferredMessagePort globalScopePort;
     ScriptExecutionContextIdentifier documentIdentifier;
 
-    WorkletParameters isolatedCopy() const & { return { windowURL.isolatedCopy(), jsRuntimeFlags, sampleRate, currentFrame, identifier.isolatedCopy(), sessionID, settingsValues.isolatedCopy(), referrerPolicy, isAudioContextRealTime, advancedPrivacyProtections, noiseInjectionHashSalt, agentClusterID.isolatedCopy(), canBeCrossOriginIsolated, contentSecurityPolicyResponseHeaders.isolatedCopy(), networkLoadPolicy.isolatedCopy(), globalScopePort, documentIdentifier }; }
-    WorkletParameters isolatedCopy() && { return { WTF::move(windowURL).isolatedCopy(), jsRuntimeFlags, sampleRate, currentFrame, WTF::move(identifier).isolatedCopy(), sessionID, WTF::move(settingsValues).isolatedCopy(), referrerPolicy, isAudioContextRealTime, advancedPrivacyProtections, WTF::move(noiseInjectionHashSalt), WTF::move(agentClusterID).isolatedCopy(), canBeCrossOriginIsolated, WTF::move(contentSecurityPolicyResponseHeaders).isolatedCopy(), networkLoadPolicy.isolatedCopy(), WTF::move(globalScopePort), documentIdentifier }; }
+    WorkletParameters isolatedCopy() const & { return { windowURL, jsRuntimeFlags, sampleRate, currentFrame, identifier.isolatedCopy(), sessionID, settingsValues.isolatedCopy(), referrerPolicy, isAudioContextRealTime, advancedPrivacyProtections, noiseInjectionHashSalt, agentClusterID.isolatedCopy(), canBeCrossOriginIsolated, contentSecurityPolicyResponseHeaders.isolatedCopy(), networkLoadPolicy.isolatedCopy(), globalScopePort, documentIdentifier }; }
+    WorkletParameters isolatedCopy() && { return { WTF::move(windowURL), jsRuntimeFlags, sampleRate, currentFrame, WTF::move(identifier).isolatedCopy(), sessionID, WTF::move(settingsValues).isolatedCopy(), referrerPolicy, isAudioContextRealTime, advancedPrivacyProtections, WTF::move(noiseInjectionHashSalt), WTF::move(agentClusterID).isolatedCopy(), canBeCrossOriginIsolated, WTF::move(contentSecurityPolicyResponseHeaders).isolatedCopy(), networkLoadPolicy.isolatedCopy(), WTF::move(globalScopePort), documentIdentifier }; }
 };
 
 } // namespace WebCore

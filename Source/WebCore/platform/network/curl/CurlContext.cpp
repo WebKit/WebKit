@@ -392,7 +392,7 @@ void CurlHandle::enableShareHandle()
 
 void CurlHandle::setURL(const URL& url, LocalhostAlias localhostAlias)
 {
-    m_url = url.isolatedCopy();
+    m_url = url;
 
     URL curlUrl = url;
 

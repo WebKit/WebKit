@@ -330,7 +330,7 @@ ExceptionOr<void> WebSocket::connect(const String& url, const Vector<String>& pr
     // Every ScriptExecutionContext should have a SocketProvider.
     RELEASE_ASSERT(m_channel);
 
-    RunLoop::mainSingleton().dispatch([targetURL = m_url.isolatedCopy(), mainFrameURL = context->url().isolatedCopy()]() {
+    RunLoop::mainSingleton().dispatch([targetURL = m_url, mainFrameURL = context->url()] {
         ResourceLoadObserver::singleton().logWebSocketLoading(targetURL, mainFrameURL);
     });
 

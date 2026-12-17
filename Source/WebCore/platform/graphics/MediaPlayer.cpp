@@ -431,7 +431,7 @@ MediaEngineSupportParameters MediaEngineSupportParameters::isolatedCopy() const
     return {
         .platformType = platformType,
         .type = crossThreadCopy(type),
-        .url = url.isolatedCopy(),
+        .url = url,
         .requiresRemotePlayback = requiresRemotePlayback,
         .supportsLimitedMatroska = supportsLimitedMatroska,
         .contentTypesRequiringHardwareSupport = crossThreadCopy(contentTypesRequiringHardwareSupport),

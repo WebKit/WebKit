@@ -102,7 +102,7 @@ ResourceResponseBase::ResourceResponseBase(std::optional<ResourceResponseData>&&
 ResourceResponseData ResourceResponseData::isolatedCopy() const
 {
     ResourceResponseData result;
-    result.url = url.isolatedCopy();
+    result.url = url;
     result.mimeType = mimeType.isolatedCopy();
     result.expectedContentLength = expectedContentLength;
     result.textEncodingName = textEncodingName.isolatedCopy();
@@ -131,7 +131,7 @@ ResourceResponseData ResourceResponseData::isolatedCopy() const
 ResourceResponseData ResourceResponseBase::crossThreadData() const
 {
     CrossThreadData data;
-    data.url = url().isolatedCopy();
+    data.url = url();
     data.mimeType = mimeType().isolatedCopy();
     data.expectedContentLength = expectedContentLength();
     data.textEncodingName = textEncodingName().isolatedCopy();

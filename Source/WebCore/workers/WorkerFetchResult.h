@@ -44,7 +44,7 @@ struct WorkerFetchResult {
     String referrerPolicy;
     ResourceError error;
 
-    WorkerFetchResult isolatedCopy() const { return { script.isolatedCopy(), responseURL.isolatedCopy(), certificateInfo.isolatedCopy(), contentSecurityPolicy.isolatedCopy(), crossOriginEmbedderPolicy.isolatedCopy(), ipAddressSpace, referrerPolicy.isolatedCopy(), error.isolatedCopy() }; }
+    WorkerFetchResult isolatedCopy() const { return { script.isolatedCopy(), responseURL, certificateInfo.isolatedCopy(), contentSecurityPolicy.isolatedCopy(), crossOriginEmbedderPolicy.isolatedCopy(), ipAddressSpace, referrerPolicy.isolatedCopy(), error.isolatedCopy() }; }
 };
 
 inline WorkerFetchResult workerFetchError(const ResourceError& error)

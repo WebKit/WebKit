@@ -39,7 +39,7 @@ public:
     {
         CurlResponse copy;
 
-        copy.url = url.isolatedCopy();
+        copy.url = url;
         copy.statusCode = statusCode;
         copy.httpConnectCode = httpConnectCode;
         copy.expectedContentLength = expectedContentLength;
@@ -47,7 +47,7 @@ public:
         for (const auto& header : headers)
             copy.headers.append(header.isolatedCopy());
 
-        copy.proxyUrl = proxyUrl.isolatedCopy();
+        copy.proxyUrl = proxyUrl;
         copy.availableHttpAuth = availableHttpAuth;
         copy.availableProxyAuth = availableProxyAuth;
         copy.httpVersion = httpVersion;

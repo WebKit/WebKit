@@ -637,22 +637,6 @@ TEST_F(WTF_URL, URLStrippedForUseAsReport)
     EXPECT_EQ(expectedHTTPURL.string(), url11.strippedForUseAsReport());
 }
 
-TEST_F(WTF_URL, IsolatedCopy)
-{
-    URL url1 { "http://www.apple.com"_s };
-    auto* originalStringImpl = url1.string();
-    URL url1Copy = url1.isolatedCopy();
-    EXPECT_EQ(url1Copy, url1);
-    EXPECT_EQ(url1Copy.string(), originalStringImpl); // Strings can be shared across threads, so the copy shares the StringImpl.
-
-    // Tests optimization for URL::isolatedCopy() on a r-value reference.
-    URL url2 { "https://www.webkit.org"_s };
-    originalStringImpl = url2.string();
-    URL url2Copy = WTF::move(url2).isolatedCopy();
-    EXPECT_EQ(url2Copy, URL { "https://www.webkit.org"_s });
-    EXPECT_EQ(url2Copy.string(), originalStringImpl); // Should have adopted the StringImpl of url2.
-}
-
 TEST_F(WTF_URL, MoveInvalidatesURL)
 {
     URL url1 { "http://www.apple.com"_s };

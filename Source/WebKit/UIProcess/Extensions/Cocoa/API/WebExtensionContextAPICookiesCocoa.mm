@@ -111,7 +111,7 @@ void WebExtensionContext::fetchCookies(WebsiteDataStore& dataStore, const URL& u
     };
 
     if (url.isValid())
-        protect(dataStore.cookieStore())->cookiesForURL(url.isolatedCopy(), WTF::move(internalCompletionHandler));
+        protect(dataStore.cookieStore())->cookiesForURL(URL { url }, WTF::move(internalCompletionHandler));
     else
         protect(dataStore.cookieStore())->cookies(WTF::move(internalCompletionHandler));
 }

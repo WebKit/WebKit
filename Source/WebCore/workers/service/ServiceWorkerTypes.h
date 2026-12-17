@@ -88,7 +88,7 @@ struct ServiceWorkerScripts {
     {
         MemoryCompactRobinHoodHashMap<WTF::URL, ScriptBuffer> isolatedImportedScripts;
         for (auto& [url, script] : importedScripts)
-            isolatedImportedScripts.add(url.isolatedCopy(), script.isolatedCopy());
+            isolatedImportedScripts.add(url, script.isolatedCopy());
         return { identifier, mainScript.isolatedCopy(), WTF::move(isolatedImportedScripts) };
     }
 

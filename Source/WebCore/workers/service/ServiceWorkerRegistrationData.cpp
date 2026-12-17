@@ -35,7 +35,7 @@ ServiceWorkerRegistrationData ServiceWorkerRegistrationData::isolatedCopy() cons
     return {
         key.isolatedCopy(),
         identifier,
-        scopeURL.isolatedCopy(),
+        scopeURL,
         updateViaCache,
         lastUpdateTime,
         crossThreadCopy(installingWorker),
@@ -49,7 +49,7 @@ ServiceWorkerRegistrationData ServiceWorkerRegistrationData::isolatedCopy() &&
     return {
         WTF::move(key).isolatedCopy(),
         identifier,
-        WTF::move(scopeURL).isolatedCopy(),
+        WTF::move(scopeURL),
         updateViaCache,
         lastUpdateTime,
         crossThreadCopy(WTF::move(installingWorker)),

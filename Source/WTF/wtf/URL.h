@@ -131,10 +131,6 @@ public:
     // Similar to strippedForUseAsReferrer except we also remove the query component.
     WTF_EXPORT_PRIVATE RefPtr<StringImpl> strippedForUseAsReport() const;
 
-    // URLs can be shared across threads, so this is the same as a copy.
-    URL isolatedCopy() const & { return *this; }
-    URL isolatedCopy() && { return WTF::move(*this); }
-
     bool isNull() const;
     bool isEmpty() const;
     bool isValid() const;

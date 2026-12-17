@@ -63,8 +63,8 @@ void WorkerThread::setGlobalScopeCreatedCallbackForTesting(GlobalScopeCreatedCal
 WorkerParameters WorkerParameters::isolatedCopy() const
 {
     return {
-        scriptURL.isolatedCopy(),
-        ownerURL.isolatedCopy(),
+        scriptURL,
+        ownerURL,
         name.isolatedCopy(),
         inspectorIdentifier.isolatedCopy(),
         inspectorBootstrapScript.isolatedCopy(),

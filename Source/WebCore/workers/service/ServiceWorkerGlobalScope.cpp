@@ -225,7 +225,7 @@ std::optional<ServiceWorkerContextData::ImportedScript> ServiceWorkerGlobalScope
 
 void ServiceWorkerGlobalScope::setScriptResource(const URL& url, ServiceWorkerContextData::ImportedScript&& script)
 {
-    callOnMainThread([threadIdentifier = thread()->identifier(), url = url.isolatedCopy(), script = script.isolatedCopy()] {
+    callOnMainThread([threadIdentifier = thread()->identifier(), url, script = script.isolatedCopy()] {
         if (RefPtr connection = SWContextManager::singleton().connection())
             connection->setScriptResource(threadIdentifier, url, script);
     });

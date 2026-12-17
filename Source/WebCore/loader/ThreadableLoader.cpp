@@ -104,7 +104,7 @@ ThreadableLoaderOptions ThreadableLoaderOptions::isolatedCopy() const
     copy.priority = this->priority;
     copy.shouldEnableContentExtensionsCheck = this->shouldEnableContentExtensionsCheck;
     copy.workerIdentifier = this->workerIdentifier;
-    copy.workerURL = this->workerURL.isolatedCopy();
+    copy.workerURL = this->workerURL;
 
     // ThreadableLoaderOptions
     copy.contentSecurityPolicyEnforcement = this->contentSecurityPolicyEnforcement;

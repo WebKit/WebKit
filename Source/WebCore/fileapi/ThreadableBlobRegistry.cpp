@@ -98,7 +98,7 @@ void ThreadableBlobRegistry::registerInternalFileBlobURL(const URL& url, const S
         return;
     }
 
-    callOnMainThread([url = url.isolatedCopy(), effectivePath = effectivePath.isolatedCopy(), path = path.isolatedCopy(), contentType = contentType.isolatedCopy()] {
+    callOnMainThread([url, effectivePath = effectivePath.isolatedCopy(), path = path.isolatedCopy(), contentType = contentType.isolatedCopy()] {
         blobRegistry()->registerInternalFileBlobURL(url, BlobDataFileReference::create(effectivePath), path, contentType);
     });
 }
@@ -110,9 +110,7 @@ void ThreadableBlobRegistry::registerInternalBlobURL(const URL& url, Vector<Blob
         blobRegistry()->registerInternalBlobURL(url, WTF::move(blobParts), contentType);
         return;
     }
-    for (auto& part : borrow(blobParts))
-        part.detachFromCurrentThread();
-    callOnMainThread([url = url.isolatedCopy(), blobParts = WTF::move(blobParts), contentType = contentType.isolatedCopy()]() mutable {
+    callOnMainThread([url, blobParts = WTF::move(blobParts), contentType = contentType.isolatedCopy()] mutable {
         blobRegistry()->registerInternalBlobURL(url, WTF::move(blobParts), contentType);
     });
 }
@@ -140,7 +138,7 @@ void ThreadableBlobRegistry::registerBlobURL(SecurityOrigin* origin, PolicyConta
     if (origin)
         strongOrigin = origin->isolatedCopy();
 
-    callOnMainThread([url = url.isolatedCopy(), srcURL = srcURL.isolatedCopy(), policyContainer = crossThreadCopy(WTF::move(policyContainer)), strongOrigin = WTF::move(strongOrigin), topOrigin = crossThreadCopy(topOrigin)]() mutable {
+    callOnMainThread([url, srcURL, policyContainer = crossThreadCopy(WTF::move(policyContainer)), strongOrigin = WTF::move(strongOrigin), topOrigin = crossThreadCopy(topOrigin)] mutable {
         addToOriginMapIfNecessary(url, WTF::move(strongOrigin));
         blobRegistry()->registerBlobURL(url, srcURL, policyContainer, topOrigin);
     });
@@ -158,7 +156,7 @@ void ThreadableBlobRegistry::registerInternalBlobURLOptionallyFileBacked(const U
         blobRegistry()->registerInternalBlobURLOptionallyFileBacked(url, srcURL, BlobDataFileReference::create(fileBackedPath), contentType);
         return;
     }
-    callOnMainThread([url = url.isolatedCopy(), srcURL = srcURL.isolatedCopy(), fileBackedPath = fileBackedPath.isolatedCopy(), contentType = contentType.isolatedCopy()] {
+    callOnMainThread([url, srcURL, fileBackedPath = fileBackedPath.isolatedCopy(), contentType = contentType.isolatedCopy()] {
         blobRegistry()->registerInternalBlobURLOptionallyFileBacked(url, srcURL, BlobDataFileReference::create(fileBackedPath), contentType);
     });
 }
@@ -171,7 +169,7 @@ void ThreadableBlobRegistry::registerInternalBlobURLForSlice(const URL& newURL, 
         return;
     }
 
-    callOnMainThread([newURL = newURL.isolatedCopy(), srcURL = srcURL.isolatedCopy(), start, end, contentType = contentType.isolatedCopy()] {
+    callOnMainThread([newURL, srcURL, start, end, contentType = contentType.isolatedCopy()] {
         blobRegistry()->registerInternalBlobURLForSlice(newURL, srcURL, start, end, contentType);
     });
 }
@@ -182,7 +180,7 @@ String ThreadableBlobRegistry::blobType(const URL& url)
         return blobRegistry()->blobType(url);
 
     String result;
-    callOnMainThreadAndWait([url = url.isolatedCopy(), &result] {
+    callOnMainThreadAndWait([url, &result] {
         result = blobRegistry()->blobType(url).isolatedCopy();
     });
     return result;
@@ -195,7 +193,7 @@ unsigned long long ThreadableBlobRegistry::blobSize(const URL& url)
         return blobRegistry()->blobSize(url);
 
     unsigned long long resultSize;
-    callOnMainThreadAndWait([url = url.isolatedCopy(), &resultSize] {
+    callOnMainThreadAndWait([url, &resultSize] {
         resultSize = blobRegistry()->blobSize(url);
     });
     return resultSize;
@@ -203,7 +201,7 @@ unsigned long long ThreadableBlobRegistry::blobSize(const URL& url)
 
 void ThreadableBlobRegistry::unregisterBlobURL(const URL& url, const std::optional<SecurityOriginData>& topOrigin)
 {
-    ensureOnMainThread([url = url.isolatedCopy(), topOrigin = crossThreadCopy(topOrigin)] {
+    ensureOnMainThread([url, topOrigin = crossThreadCopy(topOrigin)] {
         unregisterBlobURLOriginIfNecessaryOnMainThread(url);
         blobRegistry()->unregisterBlobURL(url, topOrigin);
     });
@@ -216,7 +214,7 @@ void ThreadableBlobRegistry::unregisterBlobURL(const URLKeepingBlobAlive& url)
 
 void ThreadableBlobRegistry::registerBlobURLHandle(const URL& url, const std::optional<SecurityOriginData>& topOrigin)
 {
-    ensureOnMainThread([url = url.isolatedCopy(), topOrigin = crossThreadCopy(topOrigin)] {
+    ensureOnMainThread([url, topOrigin = crossThreadCopy(topOrigin)] {
         if (isBlobURLContainingNullOrigin(url))
             blobURLReferencesMap().add(url.stringWithoutFragmentIdentifier());
 
@@ -226,7 +224,7 @@ void ThreadableBlobRegistry::registerBlobURLHandle(const URL& url, const std::op
 
 void ThreadableBlobRegistry::unregisterBlobURLHandle(const URL& url, const std::optional<SecurityOriginData>& topOrigin)
 {
-    ensureOnMainThread([url = url.isolatedCopy(), topOrigin = crossThreadCopy(topOrigin)] {
+    ensureOnMainThread([url, topOrigin = crossThreadCopy(topOrigin)] {
         unregisterBlobURLOriginIfNecessaryOnMainThread(url);
         blobRegistry()->unregisterBlobURLHandle(url, topOrigin);
     });
@@ -245,7 +243,7 @@ RefPtr<SecurityOrigin> ThreadableBlobRegistry::getCachedOrigin(const URL& url)
     RefPtr<SecurityOrigin> cachedOrigin;
 
     bool wasOnMainThread = isMainThread();
-    callOnMainThreadAndWait([url = url.isolatedCopy(), wasOnMainThread, &cachedOrigin] {
+    callOnMainThreadAndWait([url, wasOnMainThread, &cachedOrigin] {
         if (RefPtr origin = originMap().get<StringViewHashTranslator>(url.viewWithoutFragmentIdentifier()))
             cachedOrigin = wasOnMainThread ? Ref { *origin } : origin->isolatedCopy();
     });

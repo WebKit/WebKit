@@ -97,7 +97,7 @@ void Worklet::addModule(const String& moduleURLString, WorkletOptions&& options,
     m_pendingTasksSet.add(pendingTasks);
 
     for (Ref proxy : borrow(m_proxies).get()) {
-        proxy->postTaskForModeToWorkletGlobalScope([pendingTasks = pendingTasks.copyRef(), moduleURL = moduleURL.isolatedCopy(), credentials = options.credentials](ScriptExecutionContext& context) mutable {
+        proxy->postTaskForModeToWorkletGlobalScope([pendingTasks = pendingTasks.copyRef(), moduleURL, credentials = options.credentials](ScriptExecutionContext& context) mutable {
             downcast<WorkletGlobalScope>(context).fetchAndInvokeScript(moduleURL, credentials, [pendingTasks = WTF::move(pendingTasks)](std::optional<Exception>&& exception) mutable {
                 callOnMainThread([pendingTasks = WTF::move(pendingTasks), exception = crossThreadCopy(WTF::move(exception))] mutable {
                     if (exception)

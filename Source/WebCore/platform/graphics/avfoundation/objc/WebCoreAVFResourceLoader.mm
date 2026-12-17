@@ -286,7 +286,7 @@ DataURLResourceMediaLoader::DataURLResourceMediaLoader(WebCoreAVFResourceLoader&
     RELEASE_ASSERT(m_request.url().protocolIsData());
     assertIsCurrent(parent.m_targetDispatcher);
 
-    protect(decodeQueue())->dispatch([protectedThis = Ref { *this }, targetDispatcher = parent.m_targetDispatcher, url = m_request.url().isolatedCopy()] mutable {
+    protect(decodeQueue())->dispatch([protectedThis = Ref { *this }, targetDispatcher = parent.m_targetDispatcher, url = m_request.url()] mutable {
         targetDispatcher->dispatch([protectedThis = WTF::move(protectedThis), result = DataURLDecoder::decode(url)] mutable {
             protectedThis->handleDecodeResult(WTF::move(result));
         });

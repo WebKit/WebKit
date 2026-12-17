@@ -55,7 +55,7 @@ static std::atomic<unsigned> gNumberOfWorkletGlobalScopes { 0 };
 WorkletGlobalScope::WorkletGlobalScope(WorkerOrWorkletThread& thread, Ref<JSC::VM>&& vm, const WorkletParameters& parameters)
     : WorkerOrWorkletGlobalScope(WorkerThreadType::Worklet, parameters.sessionID, WTF::move(vm), parameters.referrerPolicy, &thread, parameters.noiseInjectionHashSalt, parameters.advancedPrivacyProtections)
     , m_topOrigin(SecurityOrigin::createOpaque())
-    , m_url(parameters.windowURL.isolatedCopy())
+    , m_url(parameters.windowURL)
     , m_jsRuntimeFlags(parameters.jsRuntimeFlags)
     , m_settingsValues(parameters.settingsValues.isolatedCopy())
     , m_agentClusterID(parameters.agentClusterID.isolatedCopy())

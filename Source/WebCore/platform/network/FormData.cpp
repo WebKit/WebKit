@@ -178,7 +178,7 @@ FormDataElement FormDataElement::isolatedCopy() const
         }, [] (const FormDataElement::EncodedFileData& fileData) {
             return FormDataElement(fileData.isolatedCopy());
         }, [] (const FormDataElement::EncodedBlobData& blobData) {
-            return FormDataElement(blobData.url.isolatedCopy());
+            return FormDataElement(blobData.url);
         }, [] (const FormDataElement::PendingStreamData& pendingStream) {
             return FormDataElement(FormDataElement::PendingStreamData { pendingStream });
         }

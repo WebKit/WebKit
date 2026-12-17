@@ -64,10 +64,10 @@ ResourceRequest ResourceRequestBase::isolatedCopy() const
 
 void ResourceRequestBase::setAsIsolatedCopy(const ResourceRequest& other)
 {
-    setURL(other.url().isolatedCopy());
+    setURL(URL { other.url() });
     setCachePolicy(other.cachePolicy());
     setTimeoutInterval(other.timeoutInterval());
-    setFirstPartyForCookies(other.firstPartyForCookies().isolatedCopy());
+    setFirstPartyForCookies(other.firstPartyForCookies());
     setHTTPMethod(other.httpMethod().isolatedCopy());
     setInternalPriority(other.internalPriority());
     setRequester(other.requester());

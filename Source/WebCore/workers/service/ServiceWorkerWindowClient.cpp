@@ -90,7 +90,7 @@ void ServiceWorkerWindowClient::navigate(ScriptExecutionContext& context, const 
     // We implement step 4 (checking of client's active service worker) in network process as we cannot do it synchronously.
     Ref serviceWorkerContext = downcast<ServiceWorkerGlobalScope>(context);
     auto promiseIdentifier = serviceWorkerContext->clients().addPendingPromise(WTF::move(promise));
-    callOnMainThread([clientIdentifier = identifier(), promiseIdentifier, serviceWorkerIdentifier = serviceWorkerContext->thread()->identifier(), url = WTF::move(url).isolatedCopy()]() mutable {
+    callOnMainThread([clientIdentifier = identifier(), promiseIdentifier, serviceWorkerIdentifier = serviceWorkerContext->thread()->identifier(), url = WTF::move(url)] mutable {
         protect(SWContextManager::singleton().connection())->navigate(clientIdentifier, serviceWorkerIdentifier, url, [promiseIdentifier, serviceWorkerIdentifier](auto result) mutable {
             SWContextManager::singleton().postTaskToServiceWorker(serviceWorkerIdentifier, [promiseIdentifier, result = crossThreadCopy(WTF::move(result))](auto& serviceWorkerContext) mutable {
                 auto promise = serviceWorkerContext.clients().takePendingPromise(promiseIdentifier);

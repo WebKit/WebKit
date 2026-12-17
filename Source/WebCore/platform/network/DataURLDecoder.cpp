@@ -79,7 +79,7 @@ struct DecodeTask {
     WTF_MAKE_TZONE_ALLOCATED_INLINE(DecodeTask);
 public:
     DecodeTask(const URL& url, const ScheduleContext& scheduleContext, ShouldValidatePadding shouldValidatePadding, DecodeCompletionHandler&& completionHandler)
-        : url(url.isolatedCopy())
+        : url(url)
         , scheduleContext(scheduleContext)
         , shouldValidatePadding(shouldValidatePadding)
         , completionHandler(WTF::move(completionHandler))

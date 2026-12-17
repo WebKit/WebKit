@@ -1010,7 +1010,7 @@ void AXIsolatedTree::updateNodeProperties(AccessibilityObject& axObject, const A
             break;
         }
         case AXProperty::URL:
-            properties.append({ AXProperty::URL, WTF::makeUnique<URL>(axObject.url().isolatedCopy()) });
+            properties.append({ AXProperty::URL, WTF::makeUnique<URL>(axObject.url()) });
             break;
         case AXProperty::ValueForRange:
             properties.append({ AXProperty::ValueForRange, axObject.valueForRange() });
@@ -2531,7 +2531,7 @@ IsolatedObjectData createIsolatedObjectData(const Ref<AccessibilityObject>& axOb
         setProperty(AXProperty::IsGrabbed, object.isGrabbed());
         setProperty(AXProperty::PlaceholderValue, object.placeholderValue().isolatedCopy());
         setProperty(AXProperty::ValueAutofillButtonType, static_cast<int>(object.valueAutofillButtonType()));
-        setProperty(AXProperty::URL, WTF::makeUnique<URL>(object.url().isolatedCopy()));
+        setProperty(AXProperty::URL, WTF::makeUnique<URL>(object.url()));
         setProperty(AXProperty::AccessKey, object.accessKey().isolatedCopy());
         setProperty(AXProperty::ExplicitAutoCompleteValue, object.explicitAutoCompleteValue().isolatedCopy());
         setProperty(AXProperty::ColorValue, object.colorValue());

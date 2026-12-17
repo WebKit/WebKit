@@ -34,7 +34,7 @@ ServiceWorkerData ServiceWorkerData::isolatedCopy() const &
     return {
         identifier,
         registrationIdentifier,
-        scriptURL.isolatedCopy(),
+        scriptURL,
         state,
         type,
     };
@@ -45,7 +45,7 @@ ServiceWorkerData ServiceWorkerData::isolatedCopy() &&
     return {
         identifier,
         registrationIdentifier,
-        WTF::move(scriptURL).isolatedCopy(),
+        WTF::move(scriptURL),
         state,
         type,
     };

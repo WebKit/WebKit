@@ -120,8 +120,8 @@ struct Cookie {
     {
     }
 
-    Cookie isolatedCopy() const & { return { name.isolatedCopy(), value.isolatedCopy(), domain.isolatedCopy(), path.isolatedCopy(), partitionKey.isolatedCopy(), created, expires, httpOnly, secure, session, comment.isolatedCopy(), commentURL.isolatedCopy(), ports, sameSite }; }
-    Cookie isolatedCopy() && { return { WTF::move(name).isolatedCopy(), WTF::move(value).isolatedCopy(), WTF::move(domain).isolatedCopy(), WTF::move(path).isolatedCopy(), WTF::move(partitionKey).isolatedCopy(), created, expires, httpOnly, secure, session, WTF::move(comment).isolatedCopy(), WTF::move(commentURL).isolatedCopy(), WTF::move(ports), sameSite }; }
+    Cookie isolatedCopy() const & { return { name.isolatedCopy(), value.isolatedCopy(), domain.isolatedCopy(), path.isolatedCopy(), partitionKey.isolatedCopy(), created, expires, httpOnly, secure, session, comment.isolatedCopy(), URL { commentURL }, ports, sameSite }; }
+    Cookie isolatedCopy() && { return { WTF::move(name).isolatedCopy(), WTF::move(value).isolatedCopy(), WTF::move(domain).isolatedCopy(), WTF::move(path).isolatedCopy(), WTF::move(partitionKey).isolatedCopy(), created, expires, httpOnly, secure, session, WTF::move(comment).isolatedCopy(), WTF::move(commentURL), WTF::move(ports), sameSite }; }
 };
 
 namespace CookieUtil {

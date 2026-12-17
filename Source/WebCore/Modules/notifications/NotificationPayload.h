@@ -48,7 +48,7 @@ struct NotificationPayload {
     NotificationPayload isolatedCopy() &&
     {
         return NotificationPayload {
-            WTF::move(defaultActionURL).isolatedCopy(),
+            WTF::move(defaultActionURL),
             WTF::move(title).isolatedCopy(),
             appBadge,
             crossThreadCopy(WTF::move(options)),

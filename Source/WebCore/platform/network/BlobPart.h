@@ -89,12 +89,6 @@ public:
         return std::get<URL>(m_dataOrURL);
     }
 
-    void detachFromCurrentThread()
-    {
-        if (std::holds_alternative<URL>(m_dataOrURL))
-            m_dataOrURL = std::get<URL>(m_dataOrURL).isolatedCopy();
-    }
-
 private:
     explicit BlobPart(VariantType&& dataOrURL)
         : m_dataOrURL(WTF::move(dataOrURL))
