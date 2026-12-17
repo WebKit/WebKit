@@ -191,6 +191,7 @@ class PlatformSpeechSynthesisUtterance;
 class PlatformSpeechSynthesizer;
 class PrivateClickMeasurement;
 class PublicSuffix;
+class QuirksData;
 class Region;
 class RegistrableDomain;
 class ResourceError;
@@ -3859,8 +3860,8 @@ private:
     void updateStringForFind(const String&);
 
     bool isValidPerformActionOnElementAuthorizationToken(const String& authorizationToken) const;
-    bool isDesktopClassBrowsingRecommended(const WebCore::ResourceRequest&) const;
-    bool useDesktopClassBrowsing(const API::WebsitePolicies&, const WebCore::ResourceRequest&) const;
+    bool isDesktopClassBrowsingRecommended(const WebCore::ResourceRequest&, const WebCore::QuirksData* resolvedQuirks = nullptr) const;
+    bool useDesktopClassBrowsing(const API::WebsitePolicies&, const WebCore::ResourceRequest&, const WebCore::QuirksData* resolvedQuirks = nullptr) const;
     static WebCore::ScreenOrientationType toScreenOrientationType(WebCore::IntDegrees);
 #endif
 

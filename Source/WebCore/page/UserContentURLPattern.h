@@ -109,6 +109,6 @@ private:
     bool m_matchSubdomains { false };
 };
 
-NODELETE WEBCORE_EXPORT bool matchesWildcardPattern(const String& pattern, const String& testString);
+NODELETE WEBCORE_EXPORT bool matchesWildcardPattern(StringView pattern, StringView testString);
 
 } // namespace WebCore

@@ -372,6 +372,12 @@ struct MatchTester {
         if (m_pattern[m_patternIndex] != '*')
             return false;
 
+        // A trailing wildcard matches whatever remains of the test string.
+        eatWildcard();
+        if (patternStringFinished())
+            return true;
+        m_patternIndex--;
+
         while (!testStringFinished()) {
             MatchTester nextMatch(*this);
             nextMatch.m_patternIndex++;
@@ -394,7 +400,7 @@ bool UserContentURLPattern::matchesPath(const String& path) const
     return MatchTester(m_path, path).test();
 }
 
-bool matchesWildcardPattern(const String& pattern, const String& testString)
+bool matchesWildcardPattern(StringView pattern, StringView testString)
 {
     return MatchTester(pattern, testString).test();
 }

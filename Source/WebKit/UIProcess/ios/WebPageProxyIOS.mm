@@ -1640,15 +1640,20 @@ static bool webViewSizeIsNarrow(WebCore::IntSize viewSize)
 #endif // !PLATFORM(MACCATALYST)
 
 enum class RecommendDesktopClassBrowsingForRequest { No, Yes, Auto };
-static RecommendDesktopClassBrowsingForRequest desktopClassBrowsingRecommendedForRequest(const WebCore::ResourceRequest& request)
+static RecommendDesktopClassBrowsingForRequest desktopClassBrowsingRecommendedForRequest(const WebCore::ResourceRequest& request, const WebCore::QuirksData* resolvedQuirks)
 {
     // FIXME: This should be additionally gated on site-specific quirks being enabled.
     // See also: <rdar://problem/50035167>.
     // The list of domain names is currently available in Source/WebCore/page/Quirks.cpp
-    if (Quirks::needsIPadMiniUserAgent(request.url()))
+    std::optional<WebCore::QuirksData> localQuirks;
+    if (!resolvedQuirks) {
+        localQuirks = WebCore::resolveTopURLQuirks(request.url());
+        resolvedQuirks = &*localQuirks;
+    }
+    if (resolvedQuirks->isBehaviorEnabled(WebCore::QuirkBehaviorID::NeedsIPadMiniUserAgentQuirk))
         return RecommendDesktopClassBrowsingForRequest::No;
 
-    if (Quirks::needsIPhoneUserAgent(request.url()))
+    if (resolvedQuirks->isBehaviorEnabled(WebCore::QuirkBehaviorID::NeedsIPhoneUserAgentQuirk))
         return RecommendDesktopClassBrowsingForRequest::No;
 
     if (Quirks::needsDesktopUserAgent(request.url()))
@@ -1657,9 +1662,9 @@ static RecommendDesktopClassBrowsingForRequest desktopClassBrowsingRecommendedFo
     return RecommendDesktopClassBrowsingForRequest::Auto;
 }
 
-bool WebPageProxy::isDesktopClassBrowsingRecommended(const WebCore::ResourceRequest& request) const
+bool WebPageProxy::isDesktopClassBrowsingRecommended(const WebCore::ResourceRequest& request, const WebCore::QuirksData* resolvedQuirks) const
 {
-    auto desktopClassBrowsingRecommendation = protect(m_preferences)->needsSiteSpecificQuirks() ? desktopClassBrowsingRecommendedForRequest(request) : RecommendDesktopClassBrowsingForRequest::Auto;
+    auto desktopClassBrowsingRecommendation = protect(m_preferences)->needsSiteSpecificQuirks() ? desktopClassBrowsingRecommendedForRequest(request, resolvedQuirks) : RecommendDesktopClassBrowsingForRequest::Auto;
     if (desktopClassBrowsingRecommendation == RecommendDesktopClassBrowsingForRequest::Yes)
         return true;
 
@@ -1690,16 +1695,16 @@ bool WebPageProxy::isDesktopClassBrowsingRecommended(const WebCore::ResourceRequ
     return shouldRecommendDesktopClassBrowsing;
 }
 
-bool WebPageProxy::useDesktopClassBrowsing(const API::WebsitePolicies& policies, const WebCore::ResourceRequest& request) const
+bool WebPageProxy::useDesktopClassBrowsing(const API::WebsitePolicies& policies, const WebCore::ResourceRequest& request, const WebCore::QuirksData* resolvedQuirks) const
 {
     switch (policies.preferredContentMode()) {
     case WebContentMode::Recommended: {
-        return isDesktopClassBrowsingRecommended(request);
+        return isDesktopClassBrowsingRecommended(request, resolvedQuirks);
     }
     case WebContentMode::Mobile:
         return false;
     case WebContentMode::Desktop:
-        return !policies.allowSiteSpecificQuirksToOverrideContentMode() || desktopClassBrowsingRecommendedForRequest(request) != RecommendDesktopClassBrowsingForRequest::No;
+        return !policies.allowSiteSpecificQuirksToOverrideContentMode() || desktopClassBrowsingRecommendedForRequest(request, resolvedQuirks) != RecommendDesktopClassBrowsingForRequest::No;
     default:
         ASSERT_NOT_REACHED();
         return false;
@@ -1753,15 +1758,17 @@ WebContentMode WebPageProxy::effectiveContentModeAfterAdjustingPolicies(API::Web
         policies.setOverrideShouldReportDesktopClassPointingDevice(shouldEmulateDesktopClassHardware);
     };
 
+    std::optional<WebCore::QuirksData> topURLQuirks;
     if (needsSiteSpecificQuirks) {
-        if (Quirks::needsIPhoneUserAgent(request.url())) {
+        topURLQuirks = WebCore::resolveTopURLQuirks(request.url());
+        if (topURLQuirks->isBehaviorEnabled(WebCore::QuirkBehaviorID::NeedsIPhoneUserAgentQuirk)) {
             applyIPhoneUserAgent();
             applyCapabilityPoliciesForContentMode(WebContentMode::Mobile);
             return WebContentMode::Mobile;
         }
     }
 
-    bool useDesktopBrowsingMode = useDesktopClassBrowsing(policies, request);
+    bool useDesktopBrowsingMode = useDesktopClassBrowsing(policies, request, topURLQuirks ? &*topURLQuirks : nullptr);
 
     m_preferFasterClickOverDoubleTap = false;
 

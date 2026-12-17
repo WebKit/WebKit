@@ -38,6 +38,7 @@
 #include <array>
 #include <wtf/FileSystem.h>
 #include <wtf/MainThread.h>
+#include <wtf/MonotonicTime.h>
 #include <wtf/StdLibExtras.h>
 #include <wtf/URL.h>
 #include <wtf/text/MakeString.h>
@@ -99,6 +100,25 @@ static bool matchesEmbeddedDocument(const WebCore::Quirk& quirk, ASCIILiteral to
 }
 
 static const Vector<ASCIILiteral> youTubeEmbedPatterns { "*://*.youtube.com/*"_s, "*://*.youtube-nocookie.com/*"_s };
+
+TEST_F(QuirksTest, ResolvingQuirksForAVeryLongURLIsFast)
+{
+    constexpr size_t length = 8 * 1024 * 1024;
+    StringBuilder builder;
+    builder.append("https://www.example.com/path?q="_s);
+    for (size_t i = 0; i < length; ++i)
+        builder.append('x');
+    auto urlString = builder.toString();
+    URL url { urlString.impl() };
+    ASSERT_TRUE(url.isValid());
+
+    auto start = MonotonicTime::now();
+    auto quirksData = WebCore::resolveTopURLQuirks(url);
+    auto elapsed = MonotonicTime::now() - start;
+    UNUSED_VARIABLE(quirksData);
+
+    EXPECT_LT(elapsed.seconds(), 1.0) << "Resolving quirks took " << elapsed.seconds() << "s";
+}
 
 TEST_F(QuirksTest, TopURLMatchIgnoresTheDocumentURL)
 {

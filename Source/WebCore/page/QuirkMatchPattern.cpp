@@ -233,7 +233,7 @@ std::optional<QuirkMatchPattern> QuirkMatchPattern::parse(StringView string)
 
 static bool matchesPathAndQuery(const UserContentURLPattern& pattern, const URL& url)
 {
-    return matchesWildcardPattern(pattern.path(), url.viewWithoutFragmentIdentifier().substring(url.pathStart()).toStringWithoutCopying());
+    return matchesWildcardPattern(pattern.path(), url.viewWithoutFragmentIdentifier().substring(url.pathStart()));
 }
 
 bool QuirkMatchPattern::matches(const URLMatchContext& context) const
@@ -248,13 +248,13 @@ bool QuirkMatchPattern::matches(const URLMatchContext& context) const
     if (!m_matchesAnyPublicSuffix)
         return m_pattern.matchesHost(url) && matchesPathAndQuery(m_pattern, url);
 
-    if (!matchesPathAndQuery(m_pattern, url))
-        return false;
-
     if (!equalIgnoringASCIICase(context.domainWithoutPublicSuffix(), m_pattern.host()))
         return false;
 
-    return m_pattern.matchSubdomains() || context.host() == context.registrableDomain();
+    if (!m_pattern.matchSubdomains() && context.host() != context.registrableDomain())
+        return false;
+
+    return matchesPathAndQuery(m_pattern, url);
 }
 
 } // namespace WebCore
