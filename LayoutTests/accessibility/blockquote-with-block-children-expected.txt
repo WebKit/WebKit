@@ -1,0 +1,18 @@
+This test ensures blockquotes are exposed whether their content is inline or block.
+
+PASS: isExposedBlockquote('text-only') === true
+PASS: isExposedBlockquote('one-paragraph') === true
+PASS: isExposedBlockquote('two-paragraphs') === true
+PASS: isExposedBlockquote('dynamic') === true
+
+PASS successfullyParsed is true
+
+TEST COMPLETE
+Quoted text.
+Quoted paragraph.
+
+First paragraph.
+
+Second paragraph.
+
+Dynamic paragraph.

@@ -1,0 +1,41 @@
+<!DOCTYPE HTML PUBLIC "-//IETF//DTD HTML//EN">
+<html>
+<head>
+<script src="../resources/accessibility-helper.js"></script>
+<script src="../resources/js-test.js"></script>
+</head>
+<body>
+
+<blockquote id="text-only">Quoted text.</blockquote>
+<blockquote id="one-paragraph"><p>Quoted paragraph.</p></blockquote>
+<blockquote id="two-paragraphs" cite="https://example.com"><p>First paragraph.</p><p>Second paragraph.</p></blockquote>
+<div id="container"></div>
+
+<script>
+var output = "This test ensures blockquotes are exposed whether their content is inline or block.\n\n";
+
+function isExposedBlockquote(id) {
+    var blockquote = accessibilityController.accessibleElementById(id);
+    if (!blockquote)
+        return false;
+    return blockquote.role.toLowerCase().includes("blockquote") || blockquote.computedRoleString == "blockquote";
+}
+
+if (window.accessibilityController) {
+    window.jsTestIsAsync = true;
+
+    output += expect("isExposedBlockquote('text-only')", "true");
+    output += expect("isExposedBlockquote('one-paragraph')", "true");
+    output += expect("isExposedBlockquote('two-paragraphs')", "true");
+
+    document.getElementById("container").innerHTML = `<blockquote id="dynamic"><p>Dynamic paragraph.</p></blockquote>`;
+    setTimeout(async function() {
+        output += await expectAsync("isExposedBlockquote('dynamic')", "true");
+
+        debug(output);
+        finishJSTest();
+    }, 0);
+}
+</script>
+</body>
+</html>

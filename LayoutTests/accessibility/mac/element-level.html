@@ -35,20 +35,20 @@
         var body = accessibilityController.focusedElement;
         
         // Blockquote levels.
-        shouldBe("body.childAtIndex(0).numberAttributeValue('AXBlockQuoteLevel')", "1");
-        shouldBe("body.childAtIndex(1).childAtIndex(0).numberAttributeValue('AXBlockQuoteLevel')", "2");
+        shouldBe("body.childAtIndex(0).childAtIndex(0).numberAttributeValue('AXBlockQuoteLevel')", "1");
+        shouldBe("body.childAtIndex(0).childAtIndex(1).childAtIndex(0).numberAttributeValue('AXBlockQuoteLevel')", "2");
         // Non-blockquotes should return a blockquote level of 0.
-        shouldBe("body.childAtIndex(2).numberAttributeValue('AXBlockQuoteLevel')", "0");
+        shouldBe("body.childAtIndex(1).numberAttributeValue('AXBlockQuoteLevel')", "0");
         
         // Heading levels.
-        shouldBe("body.childAtIndex(2).numberAttributeValue('AXValue')", "1");
-        shouldBe("body.childAtIndex(3).numberAttributeValue('AXValue')", "2");
+        shouldBe("body.childAtIndex(1).numberAttributeValue('AXValue')", "1");
+        shouldBe("body.childAtIndex(2).numberAttributeValue('AXValue')", "2");
         // Heading level is explicitly specified using a unique HTML tag and is not simply an attribute any element may have.
         // Therefore, non-headings do not have a heading level that must be checked.
         
         // Table levels.
-        shouldBe("body.childAtIndex(4).numberAttributeValue('AXTableLevel')", "1");
-        shouldBe("body.childAtIndex(4).childAtIndex(1).childAtIndex(0).childAtIndex(0).numberAttributeValue('AXTableLevel')", "2");
+        shouldBe("body.childAtIndex(3).numberAttributeValue('AXTableLevel')", "1");
+        shouldBe("body.childAtIndex(3).childAtIndex(1).childAtIndex(0).childAtIndex(0).numberAttributeValue('AXTableLevel')", "2");
         // Non-tables should return a table level of 0.
         shouldBe("body.childAtIndex(0).numberAttributeValue('AXTableLevel')", "0");
     }

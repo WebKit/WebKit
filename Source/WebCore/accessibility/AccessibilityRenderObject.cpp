@@ -1065,6 +1065,17 @@ static bool webAreaIsPresentational(RenderObject* renderer)
     return ownerElement && hasPresentationRole(*ownerElement);
 }
 
+static bool hasContentChildNode(const Node& node)
+{
+    for (RefPtr child = node.firstChild(); child; child = child->nextSibling()) {
+        if (is<Element>(*child))
+            return true;
+        if (RefPtr text = dynamicDowncast<Text>(*child); text && !text->containsOnlyASCIIWhitespace())
+            return true;
+    }
+    return false;
+}
+
 bool AccessibilityRenderObject::computeIsIgnored() const
 {
 #if ASSERT_ENABLED
@@ -1268,6 +1279,9 @@ bool AccessibilityRenderObject::computeIsIgnored() const
     default:
         break;
     }
+
+    if (RefPtr node = this->node(); node && role() == AccessibilityRole::Blockquote && hasContentChildNode(*node))
+        return false;
 
     if (isImage()) {
         // If the image can take focus, it should not be ignored, lest the user not be able to interact with something important.
