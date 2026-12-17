@@ -62,6 +62,7 @@ public:
     virtual void setCancelledCallback(Function<void()>&&) = 0;
     virtual void usePreload() = 0;
     virtual void contextIsStopping() = 0;
+    virtual void setFetchEventDispatched() = 0;
 
     void cancel();
     bool isCancelled() const { return m_isCancelled; }
