@@ -65,6 +65,8 @@ static ProtectionSpace protectionSpaceFromSoupAuthAndURL(SoupAuth* soupAuth, con
     URL authURL({ }, makeString("http://"_s, unsafeSpan(soup_auth_get_authority(soupAuth))));
     auto host = authURL.host();
     auto port = authURL.port();
+    if (!port)
+        port = defaultPortForProtocol(authURL.protocol());
 
     return ProtectionSpace(host.toString(), static_cast<int>(port.value_or(0)),
         protectionSpaceServerTypeFromURL(url, soup_auth_is_for_proxy(soupAuth)),
