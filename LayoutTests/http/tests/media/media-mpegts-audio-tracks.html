@@ -1,0 +1,21 @@
+<html>
+<head>
+<script src=../../media-resources/video-test.js></script>
+<script>
+    function canPlayThrough() {
+        testExpected("video.audioTracks.length", 2);
+        endTest();
+    }
+
+    function init() {
+        findMediaElement();
+        waitForEventAndFail('error');
+        waitForEventOnce('canplaythrough', canPlayThrough);
+        run("video.src = 'resources/audio-pids-12e-12f.ts'");
+    }
+</script>
+</head>
+<body onload="init()">
+<video></video>
+</body>
+</html>
