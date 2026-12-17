@@ -69,12 +69,12 @@ template<typename T> struct JSConverter<IDLCallbackFunction<T>> {
 
     static JSC::JSValue convert(const Base& value)
     {
-        return toJS(Detail::getPtrOrRef(value));
+        return jsUndefinedIfEmpty(toJS(Detail::getPtrOrRef(value)));
     }
 
     static JSC::JSValue convert(const Ref<Base>& value)
     {
-        return toJS(Detail::getPtrOrRef(value));
+        return jsUndefinedIfEmpty(toJS(Detail::getPtrOrRef(value)));
     }
 
     static JSC::JSValue convertNewlyCreated(Ref<Base>&& value)
@@ -138,12 +138,12 @@ template<typename T> struct JSConverter<IDLCallbackInterface<T>> {
 
     static JSC::JSValue convert(const Base& value)
     {
-        return toJS(Detail::getPtrOrRef(value));
+        return jsUndefinedIfEmpty(toJS(Detail::getPtrOrRef(value)));
     }
 
     static JSC::JSValue convert(const Ref<Base>& value)
     {
-        return toJS(Detail::getPtrOrRef(value));
+        return jsUndefinedIfEmpty(toJS(Detail::getPtrOrRef(value)));
     }
 
     static JSC::JSValue convertNewlyCreated(Ref<Base>&& value)

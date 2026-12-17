@@ -56,7 +56,7 @@ template<> struct JSConverter<IDLObject> {
 
     static JSC::JSValue convert(const JSC::Strong<JSC::JSObject>& value)
     {
-        return value.get();
+        return jsUndefinedIfEmpty(value.get());
     }
 };
 

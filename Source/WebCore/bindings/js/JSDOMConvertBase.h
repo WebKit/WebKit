@@ -115,6 +115,12 @@ template<typename IDL, ExceptionThrowerFunctor ExceptionThrower> inline Conversi
     return Converter<IDL>::convert(lexicalGlobalObject, value, globalObject, std::forward<ExceptionThrower>(exceptionThrower));
 }
 
+// Converters that forward a value they did not create use this, since the empty JSValue must never be handed to script.
+inline JSC::JSValue jsUndefinedIfEmpty(JSC::JSValue value)
+{
+    return value.isEmpty() ? JSC::jsUndefined() : value;
+}
+
 template<typename IDL, typename U> inline JSC::JSValue toJS(U&&);
 template<typename IDL, typename U> inline JSC::JSValue toJS(JSC::JSGlobalObject&, U&&);
 template<typename IDL, typename U> inline JSC::JSValue toJS(JSC::JSGlobalObject&, JSDOMGlobalObject&, U&&);

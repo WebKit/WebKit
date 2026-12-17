@@ -72,30 +72,30 @@ template<typename T> struct JSConverter<IDLPromise<T>> {
 
     static JSC::JSValue convert(JSC::JSGlobalObject&, JSDOMGlobalObject&, const DOMPromise& promise)
     {
-        return promise.guardedObject();
+        return jsUndefinedIfEmpty(promise.guardedObject());
     }
 
     static JSC::JSValue convert(JSC::JSGlobalObject&, JSDOMGlobalObject&, const Ref<DOMPromise>& promise)
     {
-        return promise->guardedObject();
+        return jsUndefinedIfEmpty(promise->guardedObject());
     }
 
     template<template<typename> class U>
     static JSC::JSValue convert(JSC::JSGlobalObject& lexicalGlobalObject, JSDOMGlobalObject& globalObject, U<T>& promiseProxy)
     {
-        return promiseProxy.promise(lexicalGlobalObject, globalObject);
+        return jsUndefinedIfEmpty(promiseProxy.promise(lexicalGlobalObject, globalObject));
     }
 };
 
 template<typename T> struct JSConverter<IDLPromiseIgnoringSuspension<T>> : public JSConverter<IDLPromise<T>> {
     static JSC::JSValue convert(JSC::JSGlobalObject&, JSDOMGlobalObject&, const DOMPromise& promise)
     {
-        return promise.guardedObject();
+        return jsUndefinedIfEmpty(promise.guardedObject());
     }
 
     static JSC::JSValue convert(JSC::JSGlobalObject&, JSDOMGlobalObject&, const Ref<DOMPromise>& promise)
     {
-        return promise->guardedObject();
+        return jsUndefinedIfEmpty(promise->guardedObject());
     }
 };
 

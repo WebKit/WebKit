@@ -34,7 +34,7 @@ namespace WebCore {
 
 JSC::JSValue JSConverter<IDLAny>::convert(const JSValueInWrappedObject& value)
 {
-    return value.getValue();
+    return jsUndefinedIfEmpty(value.getValue());
 }
 
 auto VariadicConverter<IDLAny>::convert(JSC::JSGlobalObject& lexicalGlobalObject, JSC::JSValue value) -> std::optional<Item>
