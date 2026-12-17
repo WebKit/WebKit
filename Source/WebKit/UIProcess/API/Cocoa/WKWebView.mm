@@ -2284,9 +2284,9 @@ inline OptionSet<WebKit::FindOptions> toFindOptions(WKFindConfiguration *configu
 }
 
 #if ENABLE(IMAGE_ELEMENT_IMMERSIVE)
-- (void)_presentImmersiveImageElement:(CGImageRef)image focalLengthIn35mm:(NSNumber *)focalLengthIn35mm frameInfo:(WKFrameInfo *)frameInfo completion:(CompletionHandler<void(bool)>&&)completion
+- (void)_presentImmersiveImageElement:(CGImageRef)image focalLengthIn35mm:(NSNumber *)focalLengthIn35mm imageIdentifier:(NSString *)imageIdentifier frameInfo:(WKFrameInfo *)frameInfo completion:(CompletionHandler<void(bool)>&&)completion
 {
-    RetainPtr environment = adoptNS([[WKImmersiveEnvironment alloc] _initWithImage:image focalLengthIn35mm:focalLengthIn35mm frameInfo:frameInfo]);
+    RetainPtr environment = adoptNS([[WKImmersiveEnvironment alloc] _initWithImage:image focalLengthIn35mm:focalLengthIn35mm imageIdentifier:imageIdentifier frameInfo:frameInfo]);
     [self _presentImmersiveEnvironment:environment.get() completion:WTF::move(completion)];
 }
 #endif

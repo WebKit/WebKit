@@ -38,7 +38,7 @@
 
 - (instancetype)_initWithContextID:(WebCore::LayerHostingContextIdentifier)contextID processIdentifier:(pid_t)processIdentifier frameInfo:(WKFrameInfo *)frameInfo;
 #if ENABLE(IMAGE_ELEMENT_IMMERSIVE)
-- (instancetype)_initWithImage:(CGImageRef)image focalLengthIn35mm:(NSNumber *)focalLengthIn35mm frameInfo:(WKFrameInfo *)frameInfo;
+- (instancetype)_initWithImage:(CGImageRef)image focalLengthIn35mm:(NSNumber *)focalLengthIn35mm imageIdentifier:(NSString *)imageIdentifier frameInfo:(WKFrameInfo *)frameInfo;
 #endif
 
 @end

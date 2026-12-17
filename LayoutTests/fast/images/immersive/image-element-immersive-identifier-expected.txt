@@ -1,0 +1,6 @@
+
+PASS An immersive image has an identifier
+PASS The same image gets the same identifier each time
+PASS The identifier depends on the pixels, not the URL
+PASS Different images get different identifiers
+

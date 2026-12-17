@@ -35,6 +35,7 @@
 
 @property (nonatomic, readonly) CGImageRef _immersiveImage;
 @property (nonatomic, readonly) NSNumber *_immersiveFocalLengthIn35mm;
+@property (nonatomic, readonly, copy) NSString *_immersiveImageIdentifier;
 
 @end
 

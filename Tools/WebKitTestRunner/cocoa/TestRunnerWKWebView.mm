@@ -46,6 +46,9 @@
 #if ENABLE(MODEL_ELEMENT_IMMERSIVE)
 #import <WebKit/WKImmersiveEnvironment.h>
 #import <WebKit/WKImmersiveEnvironmentDelegate.h>
+#if ENABLE(IMAGE_ELEMENT_IMMERSIVE)
+#import <WebKit/WKImmersiveEnvironmentPrivate.h>
+#endif
 #endif
 
 #if PLATFORM(MAC)
@@ -103,6 +106,9 @@ struct CustomMenuActionInfo {
     BlockPtr<void()> _windowTapRecognizedCallback;
     UIInterfaceOrientationMask _supportedInterfaceOrientations;
     BOOL _didCallEnsurePositionInformationIsUpToDate;
+#endif
+#if ENABLE(MODEL_ELEMENT_IMMERSIVE) && ENABLE(IMAGE_ELEMENT_IMMERSIVE)
+    RetainPtr<NSString> _lastImmersiveImageIdentifier;
 #endif
 }
 
@@ -909,6 +915,9 @@ static bool isQuickboardViewController(UIViewController *viewController)
 
 - (void)webView:(WKWebView *)webView presentImmersiveEnvironment:(WKImmersiveEnvironment *)environment completionHandler:(void (^)(NSError * _Nullable))completionHandler
 {
+#if ENABLE(IMAGE_ELEMENT_IMMERSIVE)
+    _lastImmersiveImageIdentifier = adoptNS([environment._immersiveImageIdentifier copy]);
+#endif
     completionHandler(nil);
 }
 
@@ -917,6 +926,13 @@ static bool isQuickboardViewController(UIViewController *viewController)
     completionHandler();
 }
 
+#endif
+
+#if ENABLE(MODEL_ELEMENT_IMMERSIVE) && ENABLE(IMAGE_ELEMENT_IMMERSIVE)
+- (NSString *)lastImmersiveImageIdentifier
+{
+    return _lastImmersiveImageIdentifier.get();
+}
 #endif
 
 @end

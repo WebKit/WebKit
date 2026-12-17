@@ -107,6 +107,9 @@
 
 #if ENABLE(MODEL_ELEMENT_IMMERSIVE)
 @property (nonatomic, assign) BOOL shouldAcceptImmersiveEnvironmentRequests;
+#if ENABLE(IMAGE_ELEMENT_IMMERSIVE)
+@property (nonatomic, readonly) NSString *lastImmersiveImageIdentifier;
+#endif
 #endif
 
 // Drives this view's fake _WKTranslationDelegate. One of "immediate", "async", "reverse", "fail",

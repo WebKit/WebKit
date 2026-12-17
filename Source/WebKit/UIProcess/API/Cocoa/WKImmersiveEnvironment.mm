@@ -40,6 +40,7 @@
 #if ENABLE(IMAGE_ELEMENT_IMMERSIVE)
     RetainPtr<CGImageRef> _image;
     RetainPtr<NSNumber> _focalLengthIn35mm;
+    RetainPtr<NSString> _imageIdentifier;
 #if HAVE(PANORAMA_ENVIRONMENT)
     RetainPtr<id> _panoramaState;
 #endif
@@ -64,7 +65,7 @@
 }
 
 #if ENABLE(IMAGE_ELEMENT_IMMERSIVE)
-- (instancetype)_initWithImage:(CGImageRef)image focalLengthIn35mm:(NSNumber *)focalLengthIn35mm frameInfo:(WKFrameInfo *)frameInfo
+- (instancetype)_initWithImage:(CGImageRef)image focalLengthIn35mm:(NSNumber *)focalLengthIn35mm imageIdentifier:(NSString *)imageIdentifier frameInfo:(WKFrameInfo *)frameInfo
 {
     if (!(self = [super init]))
         return nil;
@@ -72,6 +73,7 @@
     _sourceFrame = frameInfo;
     _image = image;
     _focalLengthIn35mm = focalLengthIn35mm;
+    _imageIdentifier = adoptNS([imageIdentifier copy]);
 
     return self;
 }
@@ -130,6 +132,15 @@
 {
 #if ENABLE(MODEL_ELEMENT_IMMERSIVE) && ENABLE(IMAGE_ELEMENT_IMMERSIVE)
     return _focalLengthIn35mm.get();
+#else
+    return nil;
+#endif
+}
+
+- (NSString *)_immersiveImageIdentifier
+{
+#if ENABLE(MODEL_ELEMENT_IMMERSIVE) && ENABLE(IMAGE_ELEMENT_IMMERSIVE)
+    return _imageIdentifier.get();
 #else
     return nil;
 #endif

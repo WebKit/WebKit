@@ -1,0 +1,87 @@
+<!DOCTYPE html> <!-- webkit-test-runner [ ModelElementImmersiveEnabled=true ImageElementImmersiveEnabled=true shouldAcceptImmersiveEnvironmentRequests=true ] -->
+<meta charset="utf-8">
+<title>&lt;img> immersive image identifier</title>
+<script src="../../../imported/w3c/web-platform-tests/resources/testdriver.js"></script>
+<script src="../../../resources/testdriver-vendor.js"></script>
+<script src="../../../resources/testharness.js"></script>
+<script src="../../../resources/testharnessreport.js"></script>
+<body>
+<script>
+
+async function createImage(t, source)
+{
+    const image = document.createElement('img');
+    image.src = source;
+    document.body.appendChild(image);
+    t.add_cleanup(() => image.remove());
+    await image.decode();
+    return image;
+}
+
+async function createEditedPanoramaURL(t)
+{
+    const source = new Image();
+    source.src = "resources/panorama.png";
+    await source.decode();
+
+    const canvas = document.createElement('canvas');
+    canvas.width = source.naturalWidth;
+    canvas.height = source.naturalHeight;
+    const context = canvas.getContext('2d');
+    context.drawImage(source, 0, 0);
+    context.fillStyle = 'rgb(255, 0, 0)';
+    context.fillRect(0, 0, 100, 100);
+
+    const blob = await new Promise(resolve => canvas.toBlob(resolve, 'image/png'));
+    const url = URL.createObjectURL(blob);
+    t.add_cleanup(() => URL.revokeObjectURL(url));
+    return url;
+}
+
+function lastImmersiveImageIdentifier()
+{
+    const script = "JSON.stringify(uiController.lastImmersiveImageIdentifier)";
+    return new Promise(resolve => testRunner.runUIScript(script, result => resolve(JSON.parse(result))));
+}
+
+async function identifierForImage(t, source)
+{
+    const image = await createImage(t, source);
+
+    await test_driver.bless("immersive");
+    await image.requestImmersive();
+    const identifier = await lastImmersiveImageIdentifier();
+    await document.exitImmersive();
+
+    return identifier;
+}
+
+promise_test(async t => {
+    const identifier = await identifierForImage(t, "resources/panorama.png");
+
+    assert_regexp_match(identifier, /^[0-9A-F]{64}$/, 'Identifier should be a SHA-256 digest in hex');
+}, 'An immersive image has an identifier');
+
+promise_test(async t => {
+    const first = await identifierForImage(t, "resources/panorama.png");
+    const second = await identifierForImage(t, "resources/panorama.png");
+
+    assert_equals(second, first, 'Presenting the same image again should give the same identifier');
+}, 'The same image gets the same identifier each time');
+
+promise_test(async t => {
+    const original = await identifierForImage(t, "resources/panorama.png");
+    const otherURL = await identifierForImage(t, "resources/panorama.png?other-url");
+
+    assert_equals(otherURL, original, 'The same pixels from a different URL should give the same identifier');
+}, 'The identifier depends on the pixels, not the URL');
+
+promise_test(async t => {
+    const original = await identifierForImage(t, "resources/panorama.png");
+    const edited = await identifierForImage(t, await createEditedPanoramaURL(t));
+
+    assert_not_equals(edited, original, 'Different pixels should give a different identifier');
+}, 'Different images get different identifiers');
+
+</script>
+</body>

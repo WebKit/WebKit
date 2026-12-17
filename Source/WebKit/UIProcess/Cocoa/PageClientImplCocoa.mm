@@ -53,6 +53,12 @@
 
 #if ENABLE(IMAGE_ELEMENT_IMMERSIVE)
 #import <WebCore/ShareableBitmap.h>
+#import <pal/crypto/CryptoDigest.h>
+#import <wtf/CryptographicallyRandomNumber.h>
+#import <wtf/NeverDestroyed.h>
+#import <wtf/RunLoop.h>
+#import <wtf/WorkQueue.h>
+#import <wtf/cf/VectorCF.h>
 #endif
 
 #if ENABLE(SCREEN_TIME)
@@ -128,6 +134,36 @@ void PageClientImplCocoa::effectivePageAppearanceDidChange()
 #endif
 
 #if ENABLE(MODEL_ELEMENT_IMMERSIVE)
+#if ENABLE(IMAGE_ELEMENT_IMMERSIVE)
+static WorkQueue& immersiveImageHashingQueue()
+{
+    static NeverDestroyed<Ref<WorkQueue>> queue(WorkQueue::create("com.apple.WebKit.ImmersiveImageHashing"_s, WorkQueue::QOS::UserInitiated));
+    return queue.get();
+}
+
+static RetainPtr<NSString> immersiveImageIdentifier(CGImageRef image)
+{
+    ASSERT(!RunLoop::isMain());
+
+    static const std::array<uint8_t, 32> salt = [] {
+        std::array<uint8_t, 32> bytes;
+        cryptographicallyRandomValues(bytes);
+        return bytes;
+    }();
+
+    RetainPtr imageData = adoptCF(CGDataProviderCopyData(CGImageGetDataProvider(image)));
+    if (!imageData)
+        return nil;
+
+    auto digest = PAL::Crypto::CryptoDigest::create(PAL::Crypto::CryptoDigest::Algorithm::SHA_256);
+    digest->addBytes(salt);
+    for (size_t value : { CGImageGetWidth(image), CGImageGetHeight(image), CGImageGetBitsPerComponent(image), CGImageGetBitsPerPixel(image), CGImageGetBytesPerRow(image), static_cast<size_t>(CGImageGetBitmapInfo(image)) })
+        digest->addBytes(asByteSpan(value));
+    digest->addBytes(span(imageData.get()));
+    return digest->toHexString().createNSString();
+}
+#endif
+
 void PageClientImplCocoa::allowImmersiveElement(Ref<API::FrameInfo>&& frameInfo, CompletionHandler<void(bool)>&& completion) const
 {
     [webView() _allowImmersiveElement:wrapper(WTF::move(frameInfo)).get() completion:WTF::move(completion)];
@@ -148,7 +184,16 @@ void PageClientImplCocoa::presentImmersiveElement(ImmersiveElementDetails&& deta
             return completion(false);
 
         RetainPtr<NSNumber> focalLength = imageDetails.focalLengthIn35mm ? adoptNS([[NSNumber alloc] initWithFloat:*imageDetails.focalLengthIn35mm]) : nullptr;
-        [webView() _presentImmersiveImageElement:image.get() focalLengthIn35mm:focalLength.get() frameInfo:wrapper(WTF::move(frameInfo)).get() completion:WTF::move(completion)];
+        immersiveImageHashingQueue().dispatch([weakWebView = WeakObjCPtr<WKWebView> { webView().get() }, image = WTF::move(image), focalLength = WTF::move(focalLength), frameInfo = WTF::move(frameInfo), completion = WTF::move(completion)] mutable {
+            RetainPtr imageIdentifier = immersiveImageIdentifier(image.get());
+            RunLoop::mainSingleton().dispatch([weakWebView = WTF::move(weakWebView), image = WTF::move(image), focalLength = WTF::move(focalLength), imageIdentifier = WTF::move(imageIdentifier), frameInfo = WTF::move(frameInfo), completion = WTF::move(completion)] mutable {
+                RetainPtr webView = weakWebView.get();
+                if (!webView || !imageIdentifier)
+                    return completion(false);
+
+                [webView _presentImmersiveImageElement:image.get() focalLengthIn35mm:focalLength.get() imageIdentifier:imageIdentifier.get() frameInfo:wrapper(WTF::move(frameInfo)).get() completion:WTF::move(completion)];
+            });
+        });
 #endif
     });
 }

@@ -52,6 +52,9 @@ private:
     void setDefaultCalendarType(JSStringRef calendarIdentifier, JSStringRef localeIdentifier) override;
     RefPtr<OpaqueJSString> lastUndoLabel() const override;
     RefPtr<OpaqueJSString> firstRedoLabel() const override;
+#if ENABLE(MODEL_ELEMENT_IMMERSIVE) && ENABLE(IMAGE_ELEMENT_IMMERSIVE)
+    RefPtr<OpaqueJSString> lastImmersiveImageIdentifier() const override;
+#endif
     RefPtr<OpaqueJSString> caLayerTreeAsText() const override;
     RefPtr<OpaqueJSString> caLayerTreeAsTextForLayerWithID(uint64_t layerID, unsigned options) const override;
     NSUndoManager *platformUndoManager() const override;

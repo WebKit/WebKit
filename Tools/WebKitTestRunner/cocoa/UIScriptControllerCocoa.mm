@@ -212,6 +212,16 @@ RefPtr<OpaqueJSString> UIScriptControllerCocoa::firstRedoLabel() const
     return adoptRef(JSStringCreateWithCFString((__bridge CFStringRef)platformUndoManager().redoActionName));
 }
 
+#if ENABLE(MODEL_ELEMENT_IMMERSIVE) && ENABLE(IMAGE_ELEMENT_IMMERSIVE)
+RefPtr<OpaqueJSString> UIScriptControllerCocoa::lastImmersiveImageIdentifier() const
+{
+    RetainPtr identifier = webView().lastImmersiveImageIdentifier;
+    if (!identifier)
+        return nullptr;
+    return adoptRef(JSStringCreateWithCFString((__bridge CFStringRef)identifier.get()));
+}
+#endif
+
 NSUndoManager *UIScriptControllerCocoa::platformUndoManager() const
 {
     return platformContentView().undoManager;

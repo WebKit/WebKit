@@ -405,6 +405,11 @@ public:
     virtual RefPtr<OpaqueJSString> lastUndoLabel() const { notImplemented(); return nullptr; }
     virtual RefPtr<OpaqueJSString> firstRedoLabel() const { notImplemented(); return nullptr; }
 
+#if ENABLE(MODEL_ELEMENT_IMMERSIVE) && ENABLE(IMAGE_ELEMENT_IMMERSIVE)
+    // Immersive Elements
+    virtual RefPtr<OpaqueJSString> lastImmersiveImageIdentifier() const { notImplemented(); return nullptr; }
+#endif
+
     // Attachment Elements
 
     virtual JSObjectRef attachmentInfo(JSStringRef) { notImplemented(); return nullptr; }

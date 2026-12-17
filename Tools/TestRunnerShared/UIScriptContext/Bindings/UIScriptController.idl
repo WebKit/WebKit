@@ -463,6 +463,10 @@ interface UIScriptController {
 
     readonly attribute DOMString lastUndoLabel;
     readonly attribute DOMString firstRedoLabel;
+
+#if defined(ENABLE_MODEL_ELEMENT_IMMERSIVE) && ENABLE_MODEL_ELEMENT_IMMERSIVE && defined(ENABLE_IMAGE_ELEMENT_IMMERSIVE) && ENABLE_IMAGE_ELEMENT_IMMERSIVE
+    readonly attribute DOMString lastImmersiveImageIdentifier;
+#endif
     
     readonly attribute unsigned long countOfUpdatesWithLayerChanges;
 
