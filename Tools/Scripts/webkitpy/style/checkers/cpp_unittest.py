@@ -8129,6 +8129,38 @@ class WebKitStyleTest(CppStyleTestBase):
         self.assert_lint('if (RefPtr document = viewportDocumentForFrame(protectedMainFrame()))', '', 'foo.cpp')
         self.assert_lint('if (RefPtr foo = someFunction(checkedBar()))', '', 'foo.cpp')
 
+    def test_raw_js_cell_member(self):
+        error_message = ('Do not store a JSValue or a raw pointer to a JS cell in a C++ object, the garbage collector does not see it. '
+                         'Use JSC::Weak or JSValueInWrappedObject instead.  [safercpp/raw_js_cell_member] [4]')
+
+        self.assert_lint('    JSReadableStreamDefaultController* m_jsController;', error_message, 'Source/WebCore/foo.h')
+        self.assert_lint('    JSC::JSObject* m_wrapper;', error_message, 'Source/WebCore/foo.h')
+        self.assert_lint('    mutable JSC::JSGlobalObject* m_globalObject = nullptr;', error_message, 'Source/WebKit/foo.cpp')
+        self.assert_lint('    const JSC::JSCell* m_cell;', error_message, 'Source/WebKitLegacy/foo.mm')
+        self.assert_lint('    JSC::JSValue m_value;', error_message, 'Source/WebCore/foo.h')
+        self.assert_lint('    JSValue m_value = { };', error_message, 'Source/WebCore/foo.cpp')
+        self.assert_lint('    JSC::EncodedJSValue m_encodedValue;', error_message, 'Source/WebKit/foo.h')
+
+        # Smart pointers and non-member declarations are fine.
+        self.assert_lint('    JSC::Weak<JSC::JSObject> m_wrapper;', '', 'Source/WebCore/foo.h')
+        self.assert_lint('    JSC::Strong<JSC::JSObject> m_wrapper;', '', 'Source/WebCore/foo.h')
+        self.assert_lint('    JSValueInWrappedObject m_value;', '', 'Source/WebCore/foo.h')
+        self.assert_lint('    JSC::JSValue value;', '', 'Source/WebCore/foo.cpp')
+        self.assert_lint('    JSC::JSValue value() const;', '', 'Source/WebCore/foo.h')
+        self.assert_lint('    JSC::JSObject* wrapper = nullptr;', '', 'Source/WebCore/foo.cpp')
+        self.assert_lint('    JSC::JSObject* wrapper() const;', '', 'Source/WebCore/foo.h')
+
+        # Classes with a JS prefix that are not JS cells are fine.
+        self.assert_lint('    JSCallbackData* m_data;', '', 'Source/WebCore/foo.h')
+
+        # JavaScriptCore manages its own cells.
+        self.assert_lint('    JSObject* m_object;', '', 'Source/JavaScriptCore/foo.h')
+        self.assert_lint('    JSValue m_value;', '', 'Source/JavaScriptCore/foo.h')
+
+        # NOLINT opts out, e.g. for classes that only live on the stack.
+        self.assert_lint('    JSC::JSObject* m_wrapper { nullptr }; // NOLINT', '', 'Source/WebCore/foo.h')
+        self.assert_lint('    JSC::JSValue m_nonCell { }; // NOLINT', '', 'Source/WebCore/foo.h')
+
     def test_ctype_fucntion(self):
         self.assert_lint(
             'int i = isascii(8);',

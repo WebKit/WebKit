@@ -3359,6 +3359,33 @@ def check_redundant_get(filename, clean_lines, line_number, file_state, error):
                   "Omit '.get()': '%s<>()' takes the smart pointer itself." % cast.group('cast'))
 
 
+def check_raw_js_cell_member(filename, clean_lines, line_number, error):
+    """Looks for data members that are JSValues or raw pointers to JS cells in WebCore / WebKit C++ objects.
+
+    Args:
+      filename: The current file cpp_style is running over.
+      clean_lines: A CleansedLines instance containing the file.
+      line_number: The number of the line to check.
+      error: The function to call with any errors found.
+    """
+
+    if not filename.startswith(('Source/WebCore/', 'Source/WebKit/', 'Source/WebKitLegacy/')):
+        return
+
+    line = clean_lines.elided[line_number]  # Get rid of comments and strings.
+    member_suffix = r'\s*m_\w+\s*(?:\{[^}]*\}|=[^;]*)?\s*;'
+    cell_pointer_member = match(r'^\s*(?:mutable\s+)?(?:const\s+)?(?:JSC::)?(JS[A-Z]\w*)\s*\*' + member_suffix, line)
+    value_member = match(r'^\s*(?:mutable\s+)?(?:const\s+)?(?:JSC::)?(?:JSValue|EncodedJSValue)\s' + member_suffix, line)
+    if cell_pointer_member and cell_pointer_member.group(1) in _NON_JS_CELL_TYPES_WITH_JS_PREFIX:
+        return
+    if not cell_pointer_member and not value_member:
+        return
+
+    error(line_number, 'safercpp/raw_js_cell_member', 4,
+          "Do not store a JSValue or a raw pointer to a JS cell in a C++ object, the garbage collector does not see it. "
+          "Use JSC::Weak or JSValueInWrappedObject instead.")
+
+
 def check_callonmainthread(filename, clean_lines, line_number, file_state, error):
     """Looks for use of 'callOnMainThread()' which should be replaced with 'callOnMainRunLoop()'.
 
@@ -5158,6 +5185,11 @@ def _does_primary_header_exist(filename):
     return os.path.isfile(primary_header)
 
 
+_NON_JS_CELL_TYPES_WITH_JS_PREFIX = frozenset([
+    'JSCallbackData',
+])
+
+
 def _is_javascriptcore_file(filename):
     return filename.startswith('Source/JavaScriptCore/')
 
@@ -6180,6 +6212,7 @@ def process_line(filename, file_extension,
     check_objc_annotation_macros(filename, clean_lines, line, error)
     check_redundant_get(filename, clean_lines, line, file_state, error)
     check_callonmainthread(filename, clean_lines, line, file_state, error)
+    check_raw_js_cell_member(filename, clean_lines, line, error)
     check_ismainthread(filename, clean_lines, line, file_state, error)
     check_mainthreadneverdestroyed(filename, clean_lines, line, file_state, error)
     check_mainthreadlazyneverdestroyed(filename, clean_lines, line, file_state, error)
@@ -6379,6 +6412,7 @@ class CppChecker(object):
         'safercpp/strncmp',
         'safercpp/printf',
         'safercpp/protected_getter_for_init',
+        'safercpp/raw_js_cell_member',
         'safercpp/sqlite3_bind_blob',
         'safercpp/sqlite3_bind_text',
         'safercpp/sqlite3_column_blob',
