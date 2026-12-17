@@ -25,14 +25,14 @@
 
 #pragma once
 
-#include <WebCore/StyleCustomIdent.h>
+#include <WebCore/ScopedName.h>
 #include <WebCore/StyleValueTypes.h>
 
 namespace WebCore::Style {
 
 // <single-timeline-trigger-name> = none | <dashed-ident>
 // https://drafts.csswg.org/animation-triggers-1/#timeline-trigger-name
-struct TimelineTriggerName : ValueOrKeyword<CustomIdent, CSS::Keyword::None> {
+struct TimelineTriggerName : ValueOrKeyword<ScopedName, CSS::Keyword::None> {
     using Base::Base;
 
     bool isNone() const { return isKeyword(); }

@@ -980,9 +980,9 @@ void Styleable::updateCSSTimelineTriggers(const Style::ComputedStyle* currentSty
             [](CSS::Keyword::None) {
                 // Nothing to register.
             },
-            [&](const Style::CustomIdent& identifier) {
+            [&](const Style::ScopedName& scopedName) {
                 auto zoom = afterChangeStyle.usedZoomForLength();
-                animationTriggersController->registerNamedTimeline(identifier.value, *this, timelineTrigger.source(), {
+                animationTriggersController->registerNamedTimeline(scopedName, *this, timelineTrigger.source(), {
                     .start = timelineTrigger.activationRangeStart(),
                     .end = timelineTrigger.activationRangeEnd(),
                     .startZoom = zoom,
@@ -993,7 +993,7 @@ void Styleable::updateCSSTimelineTriggers(const Style::ComputedStyle* currentSty
                     .startZoom = zoom,
                     .endZoom = zoom,
                 });
-                registeredTimelineNames.add(identifier.value);
+                registeredTimelineNames.add(scopedName.name);
             }
         );
     }
@@ -1006,9 +1006,9 @@ void Styleable::updateCSSTimelineTriggers(const Style::ComputedStyle* currentSty
             [](CSS::Keyword::None) {
                 // Nothing to unregister.
             },
-            [&](const Style::CustomIdent& identifier) {
-                if (!registeredTimelineNames.contains(identifier.value))
-                    animationTriggersController->unregisterNamedTimeline(identifier.value, *this);
+            [&](const Style::ScopedName& scopedName) {
+                if (!registeredTimelineNames.contains(scopedName.name))
+                    animationTriggersController->unregisterNamedTimeline(scopedName.name, *this);
             }
         );
     }

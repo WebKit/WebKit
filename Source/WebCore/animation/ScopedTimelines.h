@@ -66,6 +66,7 @@ protected:
 
     Vector<Ref<ScrollTimeline>>& timelines(const AtomString&) LIFETIME_BOUND;
     void registerTimeline(Vector<Ref<ScrollTimeline>>&, Ref<ScrollTimeline>&&);
+    void updateTimelineName(ScrollTimeline&, const Style::ScopedName&);
     void forEachTimeline(NOESCAPE const Function<bool(ScrollTimeline&)>&) const;
 private:
     Vector<WeakStyleable> scopeElements(const Style::CustomIdent&);

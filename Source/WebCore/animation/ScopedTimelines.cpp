@@ -101,6 +101,18 @@ void ScopedTimelines::registerTimeline(Vector<Ref<ScrollTimeline>>& timelines, R
     m_timelineNamesPendingAnimationUpdate.add(WTF::move(name));
 }
 
+void ScopedTimelines::updateTimelineName(ScrollTimeline& timeline, const Style::ScopedName& name)
+{
+    ASSERT(timeline.name().name == name.name);
+    if (timeline.name() == name)
+        return;
+
+    // The name may now be declared in a different tree scope, which means that this timeline may
+    // have come in or out of scope for animations, so they must resolve their named timeline again.
+    timeline.setName(name);
+    m_timelineNamesPendingAnimationUpdate.add(name.name);
+}
+
 Vector<WeakStyleable> ScopedTimelines::scopeElements(const Style::CustomIdent& name)
 {
     Vector<WeakStyleable> timelineScopeElements;

@@ -43,17 +43,19 @@
 namespace WebCore {
 DEFINE_ALLOCATOR_WITH_HEAP_IDENTIFIER(AnimationTriggersController);
 
-void AnimationTriggersController::registerNamedTimeline(const AtomString& name, const Styleable& subject, const Style::SingleAnimationTimeline& source, ResolvableTimelineRange&& activationRange, ResolvableTimelineRange&& activeRange)
+void AnimationTriggersController::registerNamedTimeline(const Style::ScopedName& scopedName, const Styleable& subject, const Style::SingleAnimationTimeline& source, ResolvableTimelineRange&& activationRange, ResolvableTimelineRange&& activeRange)
 {
-    LOG_WITH_STREAM(Animations, stream << "AnimationTriggersController::registerNamedTimeline: " << name << " subject: " << subject);
+    LOG_WITH_STREAM(Animations, stream << "AnimationTriggersController::registerNamedTimeline: " << scopedName.name << " subject: " << subject);
 
-    auto& timelines = this->timelines(name);
+    auto& timelines = this->timelines(scopedName.name);
 
     RefPtr trigger = [&] -> RefPtr<TimelineTrigger> {
         for (auto& timeline : borrow(timelines)) {
             if (RefPtr viewTimeline = dynamicDowncast<ViewTimeline>(timeline); viewTimeline && viewTimeline->subjectStyleable() == subject) {
-                if (RefPtr existingTrigger = triggerForTimeline(*viewTimeline))
+                if (RefPtr existingTrigger = triggerForTimeline(*viewTimeline)) {
+                    updateTimelineName(*viewTimeline, scopedName);
                     return existingTrigger;
+                }
             }
         }
         return nullptr;
@@ -61,7 +63,7 @@ void AnimationTriggersController::registerNamedTimeline(const AtomString& name, 
 
     if (!trigger) {
         trigger = TimelineTrigger::create(subject);
-        Ref timeline = ViewTimeline::create({ name }, ScrollAxis::Block, CSS::Keyword::Auto { }, Style::ZoomFactor::none());
+        Ref timeline = ViewTimeline::create(scopedName, ScrollAxis::Block, CSS::Keyword::Auto { }, Style::ZoomFactor::none());
         timeline->setSubject(subject);
         m_triggers.add(timeline, Ref { *trigger });
         registerTimeline(timelines, WTF::move(timeline));
@@ -110,7 +112,7 @@ std::optional<Style::ScopedName> AnimationTriggersController::resolutionScopedNa
         return std::nullopt;
     auto& trigger = protectedAnimation->backingStyleAnimation().trigger();
     ASSERT(trigger.size());
-    return Style::ScopedName { trigger[0].name.value };
+    return trigger[0].name;
 }
 
 void AnimationTriggersController::scrollableAreaDidScroll(const ScrollableArea& scrollableArea)

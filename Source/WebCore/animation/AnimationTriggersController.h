@@ -50,7 +50,7 @@ public:
     explicit AnimationTriggersController() = default;
     ~AnimationTriggersController() = default;
 
-    void registerNamedTimeline(const AtomString&, const Styleable&, const Style::SingleAnimationTimeline& source, ResolvableTimelineRange&& activationRange, ResolvableTimelineRange&& activeRange);
+    void registerNamedTimeline(const Style::ScopedName&, const Styleable&, const Style::SingleAnimationTimeline& source, ResolvableTimelineRange&& activationRange, ResolvableTimelineRange&& activeRange);
     void addScriptOriginatedTrigger(TimelineTrigger&);
 
     void scrollableAreaDidScroll(const ScrollableArea&);
