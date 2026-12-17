@@ -6538,6 +6538,55 @@ TEST(SiteIsolation, VisitedLinkTableIsNotSentBeforeRemotePageIsCreated)
     }
 }
 
+TEST(SiteIsolation, RemovingCrossSiteIframeStopsItsSameSiteLoad)
+{
+    bool receivedNextRequest = false;
+    std::optional<Connection> nextConnection;
+    HTTPServer server(HTTPServer::UseCoroutines::Yes, [&](Connection connection) -> ConnectionTask {
+        auto request = co_await connection.awaitableReceiveHTTPRequest();
+        auto path = HTTPServer::parsePath(request);
+        if (path == "/main"_s) {
+            co_await connection.awaitableSend(HTTPResponse { { { "Content-Type"_s, "text/html"_s }, { "Connection"_s, "close"_s } }, "<body><iframe id='frame' src='https://webkit.org/frame'></iframe><iframe src='https://webkit.org/frame'></iframe></body>"_s }.serialize());
+            co_return;
+        }
+        if (path == "/frame"_s) {
+            co_await connection.awaitableSend(HTTPResponse { { { "Content-Type"_s, "text/html"_s }, { "Connection"_s, "close"_s } }, "<body>frame</body>"_s }.serialize());
+            co_return;
+        }
+        if (path == "/next"_s) {
+            nextConnection = connection;
+            receivedNextRequest = true;
+            co_return;
+        }
+        EXPECT_FALSE(true);
+    }, HTTPServer::Protocol::HttpsProxy);
+
+    auto [webView, navigationDelegate] = siteIsolatedViewAndDelegate(server, CGRectMake(0, 0, 800, 600));
+    __block bool webProcessTerminated = false;
+    navigationDelegate.get().webContentProcessDidTerminate = ^(WKWebView *, _WKProcessTerminationReason) {
+        webProcessTerminated = true;
+    };
+
+    [webView loadRequest:[NSURLRequest requestWithURL:[NSURL URLWithString:@"https://example.com/main"]]];
+    [navigationDelegate waitForDidFinishNavigation];
+    RetainPtr iframe = [webView firstChildFrame];
+    pid_t iframeProcess = iframe.get()._processIdentifier;
+    EXPECT_NE(iframeProcess, [webView _webProcessIdentifier]);
+
+    [webView evaluateJavaScript:@"location.href = '/next'" inFrame:iframe.get() completionHandler:nil];
+    Util::run(&receivedNextRequest);
+
+    // The second iframe keeps the iframe process alive after the first one is removed.
+    [webView objectByEvaluatingJavaScript:@"document.getElementById('frame').remove()"];
+    RetainPtr remainingIframe = [webView firstChildFrame];
+    EXPECT_EQ(remainingIframe.get()._processIdentifier, iframeProcess);
+    EXPECT_EQ([[webView objectByEvaluatingJavaScript:@"1" inFrame:remainingIframe.get()] intValue], 1);
+
+    nextConnection->send(HTTPResponse { { { "Content-Type"_s, "text/html"_s }, { "Connection"_s, "close"_s } }, "<body>next</body>"_s }.serialize());
+    nextConnection = std::nullopt;
+    EXPECT_FALSE(Util::runFor(&webProcessTerminated, 1_s));
+}
+
 } // namespace TestWebKitAPI
 #endif
 #endif

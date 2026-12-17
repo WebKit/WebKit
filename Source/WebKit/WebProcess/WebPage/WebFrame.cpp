@@ -738,7 +738,9 @@ void WebFrame::removeFromTree()
         client->removeStorageAccess();
 
     if (RefPtr localFrame = dynamicDowncast<LocalFrame>(*coreFrame)) {
-        localFrame->loader().closeURL();
+        Ref loader = localFrame->loader();
+        loader->closeURL();
+        loader->stopAllLoaders(ClearProvisionalItem::Yes, StopLoadingPolicy::AlwaysStopLoading);
 
         // Instrumentation is added in createSubframe()/createProvisionalFrame() and normally removed in
         // detachedFromParent2(). This removal path (a remote ancestor removing the frame ->
