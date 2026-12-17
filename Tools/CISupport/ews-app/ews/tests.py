@@ -31,6 +31,7 @@ from django.test import RequestFactory, TestCase
 from ews.common.buildbot import Buildbot
 from ews.common.github import GitHubEWS
 from ews.config import SUCCESS
+from ews.fetcher import FetchLoop
 from ews.models.build import Build
 from ews.models.buildbotinstance import BuildbotInstance
 from ews.models.change import Change
@@ -279,3 +280,152 @@ class AppleInternalBuildsTest(TestCase):
     def test_included_when_feature_branch_message_is_not_a_skip(self):
         save_queue_build('mac', 1, Buildbot.FAILURE, state_string=f"Skipping as PR {PR_NUMBER} targets the 'swift-adoption-experiments' feature branch")
         self.assertTrue(self.should_include())
+
+    def test_case_insensitive_author_match(self):
+        self.assertTrue(self.should_include(pr_author='Approved-User'))
+
+    def test_excluded_for_empty_author(self):
+        self.assertFalse(self.should_include(pr_author=''))
+        self.assertFalse(self.should_include(pr_author=None))
+
+
+class FakeGitHubResponse:
+    def __init__(self, data, raise_value_error=False):
+        self._data = data
+        self._raise_value_error = raise_value_error
+
+    def json(self):
+        if self._raise_value_error:
+            raise ValueError('Invalid JSON')
+        return self._data
+
+
+class ApprovedUserListRefreshTest(TestCase):
+    def setUp(self):
+        members_patcher = mock.patch.object(GitHubEWS, 'approved_user_list_for_apple_internal_builds', frozenset())
+        updated_at_patcher = mock.patch.object(GitHubEWS, '_approved_user_list_updated_at', None)
+        members_patcher.start()
+        updated_at_patcher.start()
+        self.addCleanup(members_patcher.stop)
+        self.addCleanup(updated_at_patcher.stop)
+
+    def _refresh(self, responses, now):
+        fetch_calls = []
+        response_iter = iter(responses)
+
+        def fake_fetch(url):
+            fetch_calls.append(url)
+            return next(response_iter)
+
+        with mock.patch.object(GitHubEWS, 'fetch_data_from_url_with_authentication_github', side_effect=fake_fetch):
+            with mock.patch('ews.common.github.time.monotonic', return_value=now):
+                GitHubEWS.update_approved_user_list_for_apple_internal_builds()
+        return fetch_calls
+
+    def test_fetches_multiple_pages_and_lowercases_logins(self):
+        page1 = [{'login': f'User{i}'} for i in range(100)]
+        page2 = [{'login': 'anttijk'}, {'login': 'JonWBedard'}]
+
+        fetch_calls = self._refresh([FakeGitHubResponse(page1), FakeGitHubResponse(page2)], now=1000.0)
+
+        self.assertEqual(len(fetch_calls), 2)
+        self.assertIn('page=1', fetch_calls[0])
+        self.assertIn('page=2', fetch_calls[1])
+        self.assertEqual(len(GitHubEWS.approved_user_list_for_apple_internal_builds), 102)
+        self.assertIn('anttijk', GitHubEWS.approved_user_list_for_apple_internal_builds)
+        self.assertIn('jonwbedard', GitHubEWS.approved_user_list_for_apple_internal_builds)
+        self.assertEqual(GitHubEWS._approved_user_list_updated_at, 1000.0)
+
+    def test_cache_used_within_ttl_and_refreshed_after_ttl(self):
+        ttl = GitHubEWS.APPROVED_USER_LIST_TTL_SECONDS
+
+        fetch_calls = self._refresh([FakeGitHubResponse([{'login': 'jernoble'}])], now=1000.0)
+        self.assertEqual(len(fetch_calls), 1)
+        self.assertEqual(GitHubEWS.approved_user_list_for_apple_internal_builds, frozenset({'jernoble'}))
+
+        # Within TTL: skips network fetch.
+        fetch_calls = self._refresh([], now=1000.0 + ttl - 1)
+        self.assertEqual(fetch_calls, [])
+        self.assertEqual(GitHubEWS.approved_user_list_for_apple_internal_builds, frozenset({'jernoble'}))
+
+        # After TTL: refreshes and picks up newly added member and revokes removed member.
+        fetch_calls = self._refresh([FakeGitHubResponse([{'login': 'anttijk'}])], now=1000.0 + ttl)
+        self.assertEqual(len(fetch_calls), 1)
+        self.assertEqual(GitHubEWS.approved_user_list_for_apple_internal_builds, frozenset({'anttijk'}))
+
+    def test_failed_refresh_keeps_previous_list_and_retries_next_call(self):
+        ttl = GitHubEWS.APPROVED_USER_LIST_TTL_SECONDS
+        page1 = [{'login': f'user{i}'} for i in range(100)]
+        page2 = [{'login': 'mwyrzykowski'}]
+
+        self._refresh([FakeGitHubResponse(page1), FakeGitHubResponse(page2)], now=1000.0)
+        self.assertIn('mwyrzykowski', GitHubEWS.approved_user_list_for_apple_internal_builds)
+
+        # Page-2 failure preserves previous full list and does not bump timestamp.
+        fetch_calls = self._refresh([FakeGitHubResponse(page1), None], now=1000.0 + ttl)
+        self.assertEqual(len(fetch_calls), 2)
+        self.assertIn('mwyrzykowski', GitHubEWS.approved_user_list_for_apple_internal_builds)
+        self.assertEqual(GitHubEWS._approved_user_list_updated_at, 1000.0)
+
+        # Next call immediately retries and succeeds.
+        fetch_calls = self._refresh([FakeGitHubResponse([{'login': 'anttijk'}])], now=1000.0 + ttl + 1)
+        self.assertEqual(len(fetch_calls), 1)
+        self.assertEqual(GitHubEWS.approved_user_list_for_apple_internal_builds, frozenset({'anttijk'}))
+
+    def test_malformed_and_empty_responses_keep_previous_list(self):
+        ttl = GitHubEWS.APPROVED_USER_LIST_TTL_SECONDS
+
+        self._refresh([FakeGitHubResponse([{'login': 'anttijk'}])], now=1000.0)
+
+        bad_responses = [
+            FakeGitHubResponse(None, raise_value_error=True),
+            FakeGitHubResponse({'message': 'Not Found'}),
+            FakeGitHubResponse([{'id': 123}]),
+            FakeGitHubResponse([]),
+        ]
+        for index, bad_response in enumerate(bad_responses):
+            fetch_calls = self._refresh([bad_response], now=1000.0 + ttl + index)
+            self.assertEqual(len(fetch_calls), 1)
+            self.assertEqual(GitHubEWS.approved_user_list_for_apple_internal_builds, frozenset({'anttijk'}))
+            self.assertEqual(GitHubEWS._approved_user_list_updated_at, 1000.0)
+
+    def test_cold_start_failure_does_not_block_immediate_retry(self):
+        self._refresh([None], now=1000.0)
+        self.assertEqual(GitHubEWS.approved_user_list_for_apple_internal_builds, frozenset())
+        self.assertIsNone(GitHubEWS._approved_user_list_updated_at)
+
+        self._refresh([FakeGitHubResponse([])], now=1000.0)
+        self.assertEqual(GitHubEWS.approved_user_list_for_apple_internal_builds, frozenset())
+        self.assertIsNone(GitHubEWS._approved_user_list_updated_at)
+
+        fetch_calls = self._refresh([FakeGitHubResponse([{'login': 'anttijk'}])], now=1000.0)
+        self.assertEqual(len(fetch_calls), 1)
+        self.assertEqual(GitHubEWS.approved_user_list_for_apple_internal_builds, frozenset({'anttijk'}))
+
+    def test_fetch_loop_refreshes_approved_users_each_iteration(self):
+        loop = object.__new__(FetchLoop)
+        loop.interval = 300
+
+        with mock.patch('ews.fetcher.util.load_password', return_value=True), \
+             mock.patch.object(GitHubEWS, 'update_approved_user_list_for_apple_internal_builds') as mock_update_users, \
+             mock.patch.object(Buildbot, 'update_queue_mappings') as mock_update_queues, \
+             mock.patch('ews.fetcher.time.sleep', side_effect=[None, StopIteration]):
+            with self.assertRaises(StopIteration):
+                loop.run()
+
+        self.assertEqual(mock_update_users.call_count, 2)
+        self.assertEqual(mock_update_queues.call_count, 2)
+
+    def test_fetch_loop_skips_approved_users_when_disabled(self):
+        loop = object.__new__(FetchLoop)
+        loop.interval = 300
+
+        with mock.patch('ews.fetcher.util.load_password', return_value=None), \
+             mock.patch.object(GitHubEWS, 'update_approved_user_list_for_apple_internal_builds') as mock_update_users, \
+             mock.patch.object(Buildbot, 'update_queue_mappings') as mock_update_queues, \
+             mock.patch('ews.fetcher.time.sleep', side_effect=StopIteration):
+            with self.assertRaises(StopIteration):
+                loop.run()
+
+        mock_update_users.assert_not_called()
+        self.assertEqual(mock_update_queues.call_count, 1)
