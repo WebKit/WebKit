@@ -4029,6 +4029,23 @@ static bool shouldPrependSpace(AccessibilityObject& object, AccessibilityObject*
         || (previousObject && previousObject->isControl());
 }
 
+// Whitespace at the edge of a text node is not rendered where a line wraps, but it still separates words.
+static std::pair<bool, bool> whitespaceDroppedFromTextEdges(const AccessibilityObject& object, const String& renderedText)
+{
+    RefPtr text = dynamicDowncast<Text>(object.node());
+    if (!text || renderedText.isEmpty())
+        return { false, false };
+
+    const auto& data = text->data();
+    if (data.isEmpty())
+        return { false, false };
+
+    return {
+        isASCIIWhitespace(data[0]) && !isASCIIWhitespace(renderedText[0]),
+        isASCIIWhitespace(data[data.length() - 1]) && !isASCIIWhitespace(renderedText[renderedText.length() - 1])
+    };
+}
+
 static bool shouldPrependNewline(AccessibilityObject* previousObject)
 {
     RefPtr node = previousObject ? previousObject->node() : nullptr;
@@ -4123,8 +4140,11 @@ String AccessibilityNodeObject::textUnderElement(TextUnderElementMode mode) cons
 
         auto childText = object.textUnderElement(mode);
         if (childText.length()) {
-            appendNameToStringBuilder(builder, WTF::move(childText), previousRequiresSpace || shouldPrependSpace(object, previous.get()), shouldPrependNewline(previous.get()));
+            auto [droppedLeadingSpace, droppedTrailingSpace] = whitespaceDroppedFromTextEdges(object, childText);
+            appendNameToStringBuilder(builder, WTF::move(childText), previousRequiresSpace || droppedLeadingSpace || shouldPrependSpace(object, previous.get()), shouldPrependNewline(previous.get()));
             previousRequiresSpace = false;
+            if (droppedTrailingSpace)
+                builder.append(' ');
         }
     };
 

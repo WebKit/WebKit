@@ -1,0 +1,22 @@
+This test ensures whitespace that separates words is kept in an accessible name when a line wraps at it.
+
+PASS: platformValueForW3CName(accessibilityController.accessibleElementById('button-leading')) === 'Row Label'
+PASS: platformValueForW3CName(accessibilityController.accessibleElementById('button-trailing')) === 'Row Label'
+PASS: platformValueForW3CName(accessibilityController.accessibleElementById('button-wide')) === 'Row Label'
+PASS: platformValueForW3CName(accessibilityController.accessibleElementById('button-no-space')) === 'RowLabel'
+PASS: platformValueForW3CName(accessibilityController.accessibleElementById('cell')) === 'Row Label Header'
+
+PASS successfullyParsed is true
+
+TEST COMPLETE
+Row Label
+x
+Row Label
+x
+Row Label
+x
+RowLabel
+x
+Header
+Row Label
+Cell

@@ -1,0 +1,40 @@
+<!DOCTYPE HTML>
+<html>
+<head>
+<script src="../../resources/accessibility-helper.js"></script>
+<script src="../../resources/js-test.js"></script>
+<style>.narrow { width: 3em; }</style>
+</head>
+<body>
+
+<div id="leading" class="narrow"><span>Row</span> Label</div>
+<button id="button-leading" aria-labelledby="leading">x</button>
+<div id="trailing" class="narrow"><span>Row </span>Label</div>
+<button id="button-trailing" aria-labelledby="trailing">x</button>
+<div id="wide"><span>Row</span> Label</div>
+<button id="button-wide" aria-labelledby="wide">x</button>
+<div id="no-space" class="narrow"><span>Row</span>Label</div>
+<button id="button-no-space" aria-labelledby="no-space">x</button>
+
+<div role="grid">
+    <div role="row"><div id="header" role="columnheader">Header</div></div>
+    <div id="row" role="row" style="display: flex">
+        <div class="narrow" role="rowheader"><div><span>Row</span> Label</div></div>
+        <div id="cell" role="gridcell" aria-labelledby="row header">Cell</div>
+    </div>
+</div>
+
+<script>
+var output = "This test ensures whitespace that separates words is kept in an accessible name when a line wraps at it.\n\n";
+
+if (window.accessibilityController) {
+    output += expect("platformValueForW3CName(accessibilityController.accessibleElementById('button-leading'))", "'Row Label'");
+    output += expect("platformValueForW3CName(accessibilityController.accessibleElementById('button-trailing'))", "'Row Label'");
+    output += expect("platformValueForW3CName(accessibilityController.accessibleElementById('button-wide'))", "'Row Label'");
+    output += expect("platformValueForW3CName(accessibilityController.accessibleElementById('button-no-space'))", "'RowLabel'");
+    output += expect("platformValueForW3CName(accessibilityController.accessibleElementById('cell'))", "'Row Label Header'");
+    debug(output);
+}
+</script>
+</body>
+</html>
