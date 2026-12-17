@@ -128,7 +128,7 @@ private:
     NODELETE bool anchoringSuppressedByStyleChange() const;
     void updateScrollableAreaRegistration();
 
-    CheckedRef<ScrollableArea> m_owningScrollableArea;
+    const CheckedRef<ScrollableArea> m_owningScrollableArea;
     SingleThreadWeakPtr<RenderObject> m_anchorObject;
     FloatPoint m_lastAnchorOffset;
 

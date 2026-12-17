@@ -146,7 +146,7 @@ public:
     NODELETE std::optional<uint32_t> bufferSizeIndexForEntryIndex(uint32_t bindingIndex, ShaderStage renderStage) const;
 
     const EntriesContainer& entries() const LIFETIME_BOUND { return m_bindGroupLayoutEntries; }
-    const Vector<const Entry*> sortedEntries() const;
+    NODELETE const Vector<const Entry*> sortedEntries() const;
     NODELETE uint32_t sizeOfVertexDynamicOffsets() const;
     NODELETE uint32_t sizeOfFragmentDynamicOffsets() const;
     NODELETE uint32_t sizeOfComputeDynamicOffsets() const;

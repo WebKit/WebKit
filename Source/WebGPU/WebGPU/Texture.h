@@ -171,7 +171,7 @@ public:
     bool isCanvasBacking() const { return m_canvasBacking; }
 
     bool waitForCommandBufferCompletion();
-    void recordGPUExecutionWindow(double startTime, double endTime) const;
+    NODELETE void recordGPUExecutionWindow(double startTime, double endTime) const;
     Seconds gpuFrameCost() const;
     void resetGPUFrameCost() const;
     NODELETE void updateCompletionEvent(const std::pair<id<MTLSharedEvent>, uint64_t>&);

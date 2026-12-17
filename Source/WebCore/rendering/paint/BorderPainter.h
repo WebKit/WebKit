@@ -85,7 +85,7 @@ private:
 
     NODELETE const RenderTreeDocumentState& documentState() const;
 
-    CheckedRef<const RenderElement> m_renderer;
+    const CheckedRef<const RenderElement> m_renderer;
     const PaintInfo& m_paintInfo;
 };
 

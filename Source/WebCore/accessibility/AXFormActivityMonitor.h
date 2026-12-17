@@ -120,7 +120,7 @@ private:
     void settleTimerFired();
     void collectErrorMessagesFrom(AccessibilityObject&, unsigned depth);
 
-    CheckedRef<AXObjectCache> m_cache;
+    const CheckedRef<AXObjectCache> m_cache;
     WeakPtr<Element, WeakPtrImplWithEventTargetData> m_container;
     WeakPtr<Element, WeakPtrImplWithEventTargetData> m_submitter;
     WeakListHashSet<Element, WeakPtrImplWithEventTargetData> m_changedElements;

@@ -120,7 +120,7 @@ private:
     FadeAnimationState m_fadeAnimationState { FadeAnimationState::NotAnimating };
 };
 
-bool areEquivalent(const DataDetectorHighlight*, const DataDetectorHighlight*);
+NODELETE bool areEquivalent(const DataDetectorHighlight*, const DataDetectorHighlight*);
 
 } // namespace WebCore
 

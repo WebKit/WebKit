@@ -89,7 +89,7 @@ public:
     ElementAndTextDescendantIterator end() const;
 
 private:
-    CheckedRef<const ContainerNode> m_root;
+    const CheckedRef<const ContainerNode> m_root;
 };
 
 ElementAndTextDescendantRange elementAndTextDescendants(ContainerNode&);

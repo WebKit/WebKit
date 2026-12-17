@@ -41,7 +41,7 @@ public:
 
     void setActive(bool) final;
 
-    State state() const override;
+    NODELETE State state() const override;
     void setState(State) override;
 
     State stateToRestore() const final { return m_stateToRestore; }

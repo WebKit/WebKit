@@ -44,7 +44,7 @@ public:
 
     ImageBufferAllocator& allocator() const LIFETIME_BOUND { return *m_allocator; }
 
-    FilterImage* effectResult(FilterEffect&) const;
+    NODELETE FilterImage* effectResult(FilterEffect&) const;
     void setEffectResult(FilterEffect&, std::span<const Ref<FilterImage>> inputs, Ref<FilterImage>&& result);
     void clearEffectResult(FilterEffect&);
 

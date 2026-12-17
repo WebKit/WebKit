@@ -721,7 +721,7 @@ public:
     const RuntimeFlags& runtimeFlags() const LIFETIME_BOUND { return m_runtimeFlags; }
 
 #if ENABLE(DFG_JIT)
-    WatchpointSet* getReferencedPropertyWatchpointSet(UniquedStringImpl*);
+    NODELETE WatchpointSet* getReferencedPropertyWatchpointSet(UniquedStringImpl*);
     WatchpointSet& ensureReferencedPropertyWatchpointSet(UniquedStringImpl*);
 #endif
 
