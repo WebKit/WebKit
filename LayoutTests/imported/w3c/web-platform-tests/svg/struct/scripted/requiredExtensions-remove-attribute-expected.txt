@@ -1,0 +1,4 @@
+
+PASS removeAttribute('requiredExtensions') after a value that evaluated to false (unknown)
+PASS removeAttribute('requiredExtensions') after a value that evaluated to false (empty)
+

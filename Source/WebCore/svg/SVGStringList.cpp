@@ -37,10 +37,13 @@ void SVGStringList::setFromCommaSeparatedTokens(StringView string)
 {
     m_delimiter = ',';
     clearItems();
-    parseCommaSeparatedTokens(string);
 
-    if (m_items.isEmpty())
-        m_items.append(emptyString());
+    // A null string means the attribute was removed, so the list stays empty. An empty string
+    // parses as one empty token.
+    if (string.isNull())
+        return;
+
+    parseCommaSeparatedTokens(string);
 }
 
 void SVGStringList::setFromSpaceSeparatedTokens(StringView string)
@@ -48,9 +51,6 @@ void SVGStringList::setFromSpaceSeparatedTokens(StringView string)
     m_delimiter = ' ';
     clearItems();
     parseSpaceSeparatedTokens(string);
-
-    if (m_items.isEmpty())
-        m_items.append(emptyString());
 }
 
 // FIXME: This should use a general-purpose WTF space-separated token parser. https://webkit.org/b/312153

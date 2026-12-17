@@ -1,0 +1,4 @@
+
+PASS requiredExtensions="" has no items
+PASS requiredExtensions="   " has no items
+
