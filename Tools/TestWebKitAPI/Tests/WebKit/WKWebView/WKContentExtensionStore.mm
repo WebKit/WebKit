@@ -45,6 +45,7 @@
 #import <wtf/RetainPtr.h>
 #import <wtf/StdLibExtras.h>
 #import <wtf/Vector.h>
+#import <wtf/darwin/DispatchExtras.h>
 #import <wtf/text/WTFString.h>
 
 static RetainPtr<NSURL>& testStoreURL()
@@ -1596,4 +1597,80 @@ TEST_F(WKContentRuleListStoreTest, ConcurrentCompilationsMultipleStores)
     }
     while (finishedCount < totalRequests)
         TestWebKitAPI::Util::spinRunLoop();
+}
+
+static NSString *cssDisplayNoneFilter = @"[{\"action\":{\"type\":\"css-display-none\",\"selector\":\".ad, #banner > div:not(.content)\"},\"trigger\":{\"url-filter\":\".*\"}}]";
+
+TEST_F(WKContentRuleListStoreTest, CompileFromBackgroundThread)
+{
+    RetainPtr store = testRuleListStore();
+    __block bool doneCompiling = false;
+    dispatch_async(globalDispatchQueueSingleton(QOS_CLASS_DEFAULT, 0), ^{
+        [store compileContentRuleListForIdentifier:@"TestRuleList" encodedContentRuleList:cssDisplayNoneFilter completionHandler:^(WKContentRuleList *filter, NSError *error) {
+            EXPECT_TRUE(isMainThread());
+            EXPECT_NOT_NULL(filter);
+            EXPECT_NULL(error);
+            doneCompiling = true;
+        }];
+    });
+    TestWebKitAPI::Util::run(&doneCompiling);
+}
+
+TEST_F(WKContentRuleListStoreTest, InvalidRuleListFromBackgroundThread)
+{
+    RetainPtr store = testRuleListStore();
+    __block bool doneCompiling = false;
+    dispatch_async(globalDispatchQueueSingleton(QOS_CLASS_DEFAULT, 0), ^{
+        [store compileContentRuleListForIdentifier:@"TestRuleList" encodedContentRuleList:invalidFilter completionHandler:^(WKContentRuleList *filter, NSError *error) {
+            EXPECT_TRUE(isMainThread());
+            EXPECT_NULL(filter);
+            EXPECT_EQ(error.code, WKErrorContentRuleListStoreCompileFailed);
+            doneCompiling = true;
+        }];
+    });
+    TestWebKitAPI::Util::run(&doneCompiling);
+}
+
+TEST_F(WKContentRuleListStoreTest, LookupAndRemoveFromBackgroundThread)
+{
+    __block bool doneCompiling = false;
+    [testRuleListStore() compileContentRuleListForIdentifier:@"TestRuleList" encodedContentRuleList:cssDisplayNoneFilter completionHandler:^(WKContentRuleList *filter, NSError *error) {
+        EXPECT_NOT_NULL(filter);
+        EXPECT_NULL(error);
+        doneCompiling = true;
+    }];
+    TestWebKitAPI::Util::run(&doneCompiling);
+
+    RetainPtr store = testRuleListStore();
+    __block bool doneLookingUp = false;
+    dispatch_async(globalDispatchQueueSingleton(QOS_CLASS_DEFAULT, 0), ^{
+        [store lookUpContentRuleListForIdentifier:@"TestRuleList" completionHandler:^(WKContentRuleList *filter, NSError *error) {
+            EXPECT_TRUE(isMainThread());
+            EXPECT_NOT_NULL(filter);
+            EXPECT_NULL(error);
+            doneLookingUp = true;
+        }];
+    });
+    TestWebKitAPI::Util::run(&doneLookingUp);
+
+    __block bool doneGettingIdentifiers = false;
+    dispatch_async(globalDispatchQueueSingleton(QOS_CLASS_DEFAULT, 0), ^{
+        [store getAvailableContentRuleListIdentifiers:^(NSArray<NSString *> *identifiers) {
+            EXPECT_TRUE(isMainThread());
+            EXPECT_EQ(identifiers.count, 1u);
+            EXPECT_WK_STREQ(identifiers.firstObject, @"TestRuleList");
+            doneGettingIdentifiers = true;
+        }];
+    });
+    TestWebKitAPI::Util::run(&doneGettingIdentifiers);
+
+    __block bool doneRemoving = false;
+    dispatch_async(globalDispatchQueueSingleton(QOS_CLASS_DEFAULT, 0), ^{
+        [store removeContentRuleListForIdentifier:@"TestRuleList" completionHandler:^(NSError *error) {
+            EXPECT_TRUE(isMainThread());
+            EXPECT_NULL(error);
+            doneRemoving = true;
+        }];
+    });
+    TestWebKitAPI::Util::run(&doneRemoving);
 }
