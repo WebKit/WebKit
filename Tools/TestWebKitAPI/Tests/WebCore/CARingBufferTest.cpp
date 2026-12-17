@@ -178,7 +178,6 @@ TEST_F(CARingBufferTest, SmallBufferListForFetch)
     EXPECT_LE(bufferList().mBuffers[0].mDataByteSize, listDataByteSizeBeforeFetch);
 }
 
-<<<<<<< HEAD
 TEST_F(CARingBufferTest, StoreWithShortSourceKeepsUnwrittenFramesSilent)
 {
     const size_t capacity = 1024;
@@ -224,7 +223,8 @@ TEST_F(CARingBufferTest, StoreWithShortSourceKeepsUnwrittenFramesSilent)
         }
     }
     EXPECT_EQ(notSilentFrames, 0u);
-=======
+}
+
 // store() publishes the caller-declared frame range, so the frames a short buffer list did not
 // supply must read back as silence rather than as whatever those bytes of the ring held before.
 TEST_F(CARingBufferTest, StoreWithSmallBufferList)
@@ -292,7 +292,6 @@ TEST_F(CARingBufferTest, StoreWithSmallBufferListWrapping)
         EXPECT_EQ(-1.5, destinationBuffer[i]) << "frame " << i;
     for (size_t i = suppliedFrames; i < framesToWrite; i++)
         EXPECT_EQ(0, destinationBuffer[i]) << "frame " << i;
->>>>>>> 086cad8eb146 (CARingBuffer does not initialize its buffer; subsequent fetch operations can return uninitialized process heap data)
 }
 
 TEST_F(CARingBufferTest, FetchTimeBoundsInMiddleCorrect)
