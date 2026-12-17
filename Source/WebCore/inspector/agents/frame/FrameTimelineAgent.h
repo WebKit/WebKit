@@ -70,7 +70,13 @@ public:
     void didEnqueueFirstContentfulPaint();
     void didEnqueueLargestContentfulPaint(Element*, unsigned area);
 
+    void pageStartedAutoCapture();
+
 private:
+    bool enabled() const override;
+    void internalEnable() override;
+    void internalDisable() override;
+
     bool tracking() const override;
     void internalStart(std::optional<int>&& maxCallStackDepth) override;
     void internalStop() override;

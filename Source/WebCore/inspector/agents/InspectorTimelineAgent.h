@@ -132,6 +132,7 @@ public:
     void didFireObserverCallback();
     void time(const String& label);
     void timeEnd(const String& label);
+    void mainFrameNavigated();
 
     // Console
     void startFromConsole(const String& title);
@@ -146,10 +147,10 @@ protected:
     virtual void internalStart(std::optional<int>&& maxCallStackDepth);
     virtual void internalStop();
 
-    virtual bool shouldStartHeapInstrument() const { return true; }
     virtual bool shouldToggleInstrument(Inspector::Protocol::Timeline::Instrument) const { return true; }
     virtual bool shouldSendRenderingFramesWithoutChildren() const { return false; }
     void autoCaptureStarted() const;
+    void startAutoCapture();
 
     // The debugger agent whose breakpoints are turned off during a programmatic capture.
     virtual WebDebuggerAgent* debuggerAgentForProgrammaticCapture() const;
@@ -186,6 +187,8 @@ private:
     void stopProgrammaticCapture();
     void restoreBreakpointsAfterProgrammaticCapture();
 
+    bool shouldStartHeapInstrument() const;
+
     void toggleScriptProfilerInstrument(InstrumentState);
     void toggleHeapInstrument(InstrumentState);
     void toggleCPUInstrument(InstrumentState);
@@ -219,6 +222,9 @@ private:
 
     bool m_trackingFromFrontend { false };
     bool m_programmaticCaptureRestoreBreakpointActiveValue { false };
+
+    enum class AutoCapturePhase : uint8_t { None, BeforeLoad, FirstNavigation, AfterFirstNavigation };
+    AutoCapturePhase m_autoCapturePhase { AutoCapturePhase::None };
 
     Vector<Inspector::Protocol::Timeline::Instrument> m_instruments;
 

@@ -61,6 +61,25 @@ Inspector::Protocol::ErrorStringOr<void> FrameTimelineAgent::setAutoCaptureEnabl
     return makeUnexpected("Not supported"_s);
 }
 
+bool FrameTimelineAgent::enabled() const
+{
+    return protect(m_instrumentingAgents)->enabledFrameTimelineAgent() == this && InspectorTimelineAgent::enabled();
+}
+
+void FrameTimelineAgent::internalEnable()
+{
+    protect(m_instrumentingAgents)->setEnabledFrameTimelineAgent(this);
+
+    InspectorTimelineAgent::internalEnable();
+}
+
+void FrameTimelineAgent::internalDisable()
+{
+    protect(m_instrumentingAgents)->setEnabledFrameTimelineAgent(nullptr);
+
+    InspectorTimelineAgent::internalDisable();
+}
+
 bool FrameTimelineAgent::tracking() const
 {
     return protect(m_instrumentingAgents)->trackingFrameTimelineAgent() == this && InspectorTimelineAgent::tracking();
@@ -211,6 +230,21 @@ void FrameTimelineAgent::didEnqueueFirstContentfulPaint()
 void FrameTimelineAgent::didEnqueueLargestContentfulPaint(Element* element, unsigned area)
 {
     appendRecord(TimelineRecordFactory::createLargestContentfulPaintData(nodeIdForNode(element), area), TimelineRecordType::LargestContentfulPaint, false);
+}
+
+void FrameTimelineAgent::pageStartedAutoCapture()
+{
+    if (tracking())
+        return;
+
+    if (!instruments().contains(Inspector::Protocol::Timeline::Instrument::Timeline))
+        return;
+
+    // Like the page's agent, turn off breakpoints, which the frontend turns back on.
+    if (CheckedPtr webDebuggerAgent = debuggerAgentForProgrammaticCapture())
+        std::ignore = webDebuggerAgent->setBreakpointsActive(false);
+
+    startAutoCapture();
 }
 
 WebDebuggerAgent* FrameTimelineAgent::debuggerAgentForProgrammaticCapture() const

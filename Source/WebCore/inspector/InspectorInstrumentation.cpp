@@ -1257,6 +1257,8 @@ void InspectorInstrumentation::didCommitLoadImpl(InstrumentingAgents& instrument
     if (frame.isMainFrame()) {
         if (CheckedPtr pageTimelineAgent = instrumentingAgents.trackingPageTimelineAgent())
             pageTimelineAgent->mainFrameNavigated();
+        if (CheckedPtr frameTimelineAgent = instrumentingAgents.trackingFrameTimelineAgent())
+            frameTimelineAgent->mainFrameNavigated();
     }
 }
 
@@ -1305,8 +1307,12 @@ void InspectorInstrumentation::frameStartedLoadingImpl(InstrumentingAgents& inst
     if (frame.isMainFrame()) {
         if (CheckedPtr pageDebuggerAgent = instrumentingAgents.enabledPageDebuggerAgent())
             pageDebuggerAgent->mainFrameStartedLoading();
-        if (CheckedPtr pageTimelineAgent = instrumentingAgents.enabledPageTimelineAgent())
-            pageTimelineAgent->mainFrameStartedLoading();
+        if (CheckedPtr pageTimelineAgent = instrumentingAgents.enabledPageTimelineAgent()) {
+            if (pageTimelineAgent->mainFrameStartedLoading()) {
+                if (CheckedPtr frameTimelineAgent = instrumentingAgents.enabledFrameTimelineAgent())
+                    frameTimelineAgent->pageStartedAutoCapture();
+            }
+        }
         if (RefPtr page = frame.page())
             page->inspectorController().mainFrameStartedLoading();
     }

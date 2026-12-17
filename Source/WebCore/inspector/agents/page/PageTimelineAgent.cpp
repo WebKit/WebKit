@@ -177,7 +177,6 @@ void PageTimelineAgent::internalStop()
 {
     Ref { m_instrumentingAgents.get() }->setTrackingPageTimelineAgent(nullptr);
 
-    m_autoCapturePhase = AutoCapturePhase::None;
     m_pendingClientScreenshotTime = std::nullopt;
 
 #if PLATFORM(COCOA)
@@ -351,18 +350,16 @@ void PageTimelineAgent::didEnqueueLargestContentfulPaint(Element* element, unsig
     appendRecord(TimelineRecordFactory::createLargestContentfulPaintData(nodeIdForNode(element), area), TimelineRecordType::LargestContentfulPaint, false);
 }
 
-void PageTimelineAgent::mainFrameStartedLoading()
+bool PageTimelineAgent::mainFrameStartedLoading()
 {
     if (tracking())
-        return;
+        return false;
 
     if (!m_autoCaptureEnabled)
-        return;
+        return false;
 
     if (instruments().isEmpty())
-        return;
-
-    m_autoCapturePhase = AutoCapturePhase::BeforeLoad;
+        return false;
 
     // Pre-emptively disable breakpoints. The frontend must re-enable them.
     if (CheckedPtr webDebuggerAgent = Ref { m_instrumentingAgents.get() }->enabledWebDebuggerAgent())
@@ -371,16 +368,8 @@ void PageTimelineAgent::mainFrameStartedLoading()
     // Inform the frontend we started an auto capture. The frontend must stop capture.
     autoCaptureStarted();
 
-    toggleInstruments(InstrumentState::Start);
-}
-
-void PageTimelineAgent::mainFrameNavigated()
-{
-    if (m_autoCapturePhase == AutoCapturePhase::BeforeLoad) {
-        m_autoCapturePhase = AutoCapturePhase::FirstNavigation;
-        toggleInstruments(InstrumentState::Start);
-        m_autoCapturePhase = AutoCapturePhase::AfterFirstNavigation;
-    }
+    startAutoCapture();
+    return true;
 }
 
 void PageTimelineAgent::didCompleteRenderingFrame(const LocalFrame& frame)
@@ -401,13 +390,6 @@ void PageTimelineAgent::didCompleteRenderingFrame(const LocalFrame& frame)
 #else
     UNUSED_PARAM(frame);
 #endif
-}
-
-bool PageTimelineAgent::shouldStartHeapInstrument() const
-{
-    if (m_autoCapturePhase == AutoCapturePhase::BeforeLoad || m_autoCapturePhase == AutoCapturePhase::AfterFirstNavigation)
-        return false;
-    return InspectorTimelineAgent::shouldStartHeapInstrument();
 }
 
 bool PageTimelineAgent::shouldSendRenderingFramesWithoutChildren() const

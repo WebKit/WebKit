@@ -175,6 +175,7 @@ class WebHeapAgent;
     DEFINE_PERSISTENT_INSPECTOR_AGENT(macro, ScriptProfiler) \
     DEFINE_ENABLED_INSPECTOR_AGENT(macro, Memory) \
     DEFINE_ENABLED_INSPECTOR_AGENT(macro, Timeline) \
+    DEFINE_ENABLED_INSPECTOR_AGENT(macro, Timeline_Frame) \
     DEFINE_TRACKING_INSPECTOR_AGENT(macro, Animation) \
     DEFINE_TRACKING_INSPECTOR_AGENT(macro, Timeline) \
     DEFINE_TRACKING_INSPECTOR_AGENT(macro, Timeline_Frame) \

@@ -75,8 +75,8 @@ public:
     void didScheduleStyleRecalculation(Document&);
     void didEnqueueFirstContentfulPaint();
     void didEnqueueLargestContentfulPaint(Element*, unsigned area);
-    void mainFrameStartedLoading();
-    void mainFrameNavigated();
+    // Returns whether this started an auto-capture.
+    bool mainFrameStartedLoading();
     void didCompleteRenderingFrame(const LocalFrame&);
 
     bool isCapturingScreenshot() const;
@@ -90,7 +90,6 @@ private:
     void internalStart(std::optional<int>&& maxCallStackDepth) override;
     void internalStop() override;
 
-    bool shouldStartHeapInstrument() const override;
     bool shouldSendRenderingFramesWithoutChildren() const override;
 
     void captureScreenshot();
@@ -103,8 +102,6 @@ private:
     WeakRef<Page> m_inspectedPage;
 
     bool m_autoCaptureEnabled { false };
-    enum class AutoCapturePhase { None, BeforeLoad, FirstNavigation, AfterFirstNavigation };
-    AutoCapturePhase m_autoCapturePhase { AutoCapturePhase::None };
 
 #if PLATFORM(COCOA)
     std::unique_ptr<WebCore::RunLoopObserver> m_frameStartObserver;

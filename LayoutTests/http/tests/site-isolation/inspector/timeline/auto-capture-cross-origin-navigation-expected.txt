@@ -1,4 +1,4 @@
-Test that under Site Isolation, an auto-capture started by a cross-origin main frame navigation records from the main frame target of the new process.
+Test that under Site Isolation, an auto-capture started by a cross-origin main frame navigation records every script of the new document from the main frame target of the new process.
 
 
 == Running test suite: SiteIsolation.Timeline.AutoCaptureCrossOriginNavigation
@@ -10,6 +10,7 @@ PASS: The navigation should create a new main frame target.
 PASS: The new main frame target started Timeline.
 PASS: The new main frame target started ScriptProfiler.
 PASS: Recorded a timer from the new main frame target.
+PASS: The new main frame target should record every script of the new document, from the first one.
 PASS: Capturing stopped.
 PASS: The new main frame target should report that Timeline stopped.
 

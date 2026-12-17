@@ -1,5 +1,9 @@
 <!DOCTYPE html>
 <meta charset="utf-8">
+<script>
+// Runs as soon as the cross-origin navigation commits.
+window.firstScriptDidRun = true;
+</script>
 <script src="../../../inspector/resources/inspector-test.js"></script>
 <script src="resources/frame-timeline-test-utilities.js"></script>
 <script src="resources/timeline-events.js"></script>
@@ -9,7 +13,7 @@ function test() {
 
     suite.addTestCase({
         name: "SiteIsolation.Timeline.AutoCaptureCrossOriginNavigation.NewMainFrameTarget",
-        description: "An auto-capture started by a cross-origin main frame navigation should start the main frame target of the new process, which exists before the auto-capture starts.",
+        description: "An auto-capture started by a cross-origin main frame navigation should start the main frame target of the new process along with its page target, so that it records every script of the new document.",
         async test() {
             // Script starts ScriptProfiler, and Layout starts Timeline.
             WI.timelineManager.enabledTimelineTypes = [WI.TimelineRecord.Type.Script, WI.TimelineRecord.Type.Layout];
@@ -26,6 +30,20 @@ function test() {
             WI.timelineManager.autoCaptureStarted = function(target, ...rest) {
                 autoCaptureTargets.push(target);
                 return originalAutoCaptureStarted.call(this, target, ...rest);
+            };
+
+            let evaluatedScripts = [];
+            let originalEventRecorded = WI.timelineManager.eventRecorded;
+            WI.timelineManager.eventRecorded = function(target, recordPayload) {
+                let payloads = [recordPayload];
+                while (payloads.length) {
+                    let payload = payloads.shift();
+                    if (payload.type === InspectorBackend.Enum.Timeline.EventType.EvaluateScript)
+                        evaluatedScripts.push({target, url: payload.data.url});
+                    if (payload.children)
+                        payloads.push(...payload.children);
+                }
+                return originalEventRecorded.call(this, target, recordPayload);
             };
 
             FrameTimelineTest.clearTrackingEvents();
@@ -45,8 +63,6 @@ function test() {
             let mainFrameTarget = await InspectorTest.awaitMainFrameTarget();
             InspectorTest.expectNotEqual(mainFrameTarget, previousMainFrameTarget, "The navigation should create a new main frame target.");
 
-            // FIXME: <https://webkit.org/b/330403> The new main frame target starts only after the navigation commits,
-            // so records of the first scripts of the new document can be lost.
             for (let domain of ["Timeline", "ScriptProfiler"]) {
                 await FrameTimelineTest.awaitTrackingEvent("capturingStarted", mainFrameTarget, domain);
                 InspectorTest.pass(`The new main frame target started ${domain}.`);
@@ -56,6 +72,10 @@ function test() {
             await FrameTimelineTest.evaluateInTarget(mainFrameTarget, "fireTimer()");
             await recordPromise;
             InspectorTest.pass("Recorded a timer from the new main frame target.");
+
+            WI.timelineManager.eventRecorded = originalEventRecorded;
+            let evaluatedScriptNames = evaluatedScripts.filter((script) => script.target === mainFrameTarget && !script.url.startsWith("user-script:")).map((script) => script.url.substring(script.url.lastIndexOf("/") + 1));
+            InspectorTest.expectShallowEqual(evaluatedScriptNames, ["auto-capture-cross-origin-navigation.html", "inspector-test.js", "frame-timeline-test-utilities.js", "timeline-events.js", "auto-capture-cross-origin-navigation.html"], "The new main frame target should record every script of the new document, from the first one.");
 
             await FrameTimelineTest.stopCapturing();
             InspectorTest.pass("Capturing stopped.");
@@ -71,5 +91,5 @@ function test() {
 </script>
 
 <body onload="runTest()">
-<p>Test that under Site Isolation, an auto-capture started by a cross-origin main frame navigation records from the main frame target of the new process.</p>
+<p>Test that under Site Isolation, an auto-capture started by a cross-origin main frame navigation records every script of the new document from the main frame target of the new process.</p>
 </body>

@@ -207,6 +207,8 @@ void InspectorTimelineAgent::internalStop()
 {
     Ref { m_instrumentingAgents.get() }->setTrackingTimelineAgent(nullptr);
 
+    m_autoCapturePhase = AutoCapturePhase::None;
+
     protect(environment())->debugger()->removeObserver(*this, true);
 
     // Complete all pending records to prevent discarding events that are currently in progress.
@@ -222,6 +224,21 @@ void InspectorTimelineAgent::internalStop()
 void InspectorTimelineAgent::autoCaptureStarted() const
 {
     m_frontendDispatcher->autoCaptureStarted();
+}
+
+void InspectorTimelineAgent::startAutoCapture()
+{
+    m_autoCapturePhase = AutoCapturePhase::BeforeLoad;
+    toggleInstruments(InstrumentState::Start);
+}
+
+void InspectorTimelineAgent::mainFrameNavigated()
+{
+    if (m_autoCapturePhase == AutoCapturePhase::BeforeLoad) {
+        m_autoCapturePhase = AutoCapturePhase::FirstNavigation;
+        toggleInstruments(InstrumentState::Start);
+        m_autoCapturePhase = AutoCapturePhase::AfterFirstNavigation;
+    }
 }
 
 double InspectorTimelineAgent::timestamp()
@@ -445,6 +462,11 @@ void InspectorTimelineAgent::restoreBreakpointsAfterProgrammaticCapture()
 WebDebuggerAgent* InspectorTimelineAgent::debuggerAgentForProgrammaticCapture() const
 {
     return protect(m_instrumentingAgents)->enabledWebDebuggerAgent();
+}
+
+bool InspectorTimelineAgent::shouldStartHeapInstrument() const
+{
+    return m_autoCapturePhase != AutoCapturePhase::BeforeLoad && m_autoCapturePhase != AutoCapturePhase::AfterFirstNavigation;
 }
 
 void InspectorTimelineAgent::toggleInstruments(InstrumentState state)
