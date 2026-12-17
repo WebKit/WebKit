@@ -71,6 +71,8 @@ PASS Event handler div.onreset should be blocked.
 PASS Event handler div.onresize should be blocked.
 PASS Event handler div.onscroll should be blocked.
 PASS Event handler div.onscrollend should be blocked.
+PASS Event handler div.onscrollsnapchange should be blocked.
+PASS Event handler div.onscrollsnapchanging should be blocked.
 PASS Event handler div.onsecuritypolicyviolation should be blocked.
 PASS Event handler div.onseeked should be blocked.
 PASS Event handler div.onseeking should be blocked.
