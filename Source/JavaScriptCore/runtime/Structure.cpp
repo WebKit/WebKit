@@ -433,25 +433,28 @@ bool Structure::isValidPrototype(JSValue prototype)
     return prototype.isNull() || (prototype.isObject() && prototype.getObject()->mayBePrototype());
 }
 
-bool Structure::findStructuresAndMapForMaterialization(Vector<Structure*, 8>& structures, Structure*& structure, PropertyTable*& table)
+bool Structure::findStructuresAndMapForMaterialization(Vector<TransitionSnapshot, 8>& transitions, Structure*& structure, PropertyTable*& table)
 {
-    ASSERT(structures.isEmpty());
+    ASSERT(transitions.isEmpty());
     table = nullptr;
 
-    for (structure = this; structure; structure = structure->previousID()) {
+    for (structure = this; structure;) {
         structure->m_lock.lock();
-        
+
         table = structure->propertyTableOrNull();
         if (table) {
             // Leave the structure locked, so that the caller can do things to it atomically
             // before it loses its property table.
             return true;
         }
-        
-        structures.append(structure);
+
+        if (UniquedStringImpl* propertyName = structure->m_transitionPropertyName.get())
+            transitions.append({ structure, propertyName, structure->transitionOffset(), structure->transitionPropertyAttributes(), structure->transitionKind() });
+        Structure* previous = structure->previousID();
         structure->m_lock.unlock();
+        structure = previous;
     }
-    
+
     ASSERT(!structure);
     ASSERT(!table);
     return false;
@@ -462,22 +465,22 @@ PropertyTable* Structure::materializePropertyTable(VM& vm, bool setPropertyTable
     ASSERT(!isCompilationThread());
     ASSERT(structure()->classInfoForCells() == info());
     ASSERT(!protectPropertyTableWhileTransitioning());
-    
+
     DeferGC deferGC(vm);
-    
-    Vector<Structure*, 8> structures;
+
+    Vector<TransitionSnapshot, 8> transitions;
     Structure* structure;
     PropertyTable* table;
-    
-    bool didFindStructure = findStructuresAndMapForMaterialization(structures, structure, table);
-    
+
+    bool didFindStructure = findStructuresAndMapForMaterialization(transitions, structure, table);
+
     unsigned capacity = numberOfSlotsForMaxOffset(maxOffset(), m_inlineCapacity);
     if (didFindStructure) {
         table = table->copy(vm, capacity);
         structure->m_lock.unlock();
     } else
         table = PropertyTable::create(vm, capacity);
-    
+
     // Must hold the lock on this structure, since we will be modifying this structure's
     // property map. We don't want getConcurrently() to see the property map in a half-baked
     // state.
@@ -485,15 +488,13 @@ PropertyTable* Structure::materializePropertyTable(VM& vm, bool setPropertyTable
     if (setPropertyTable)
         this->setPropertyTable(vm, table);
 
-    for (size_t i = structures.size(); i--;) {
-        structure = structures[i];
-        if (!structure->m_transitionPropertyName)
-            continue;
-        switch (structure->transitionKind()) {
+    for (size_t i = transitions.size(); i--;) {
+        auto& transition = transitions[i];
+        switch (transition.kind) {
         case TransitionKind::PropertyAddition: {
-            PropertyTableEntry entry(structure->m_transitionPropertyName.get(), structure->transitionOffset(), structure->transitionPropertyAttributes());
-            auto nextOffset = table->nextOffset(structure->inlineCapacity());
-            ASSERT_UNUSED(nextOffset, nextOffset == structure->transitionOffset());
+            PropertyTableEntry entry(transition.propertyName, transition.offset, transition.attributes);
+            auto nextOffset = table->nextOffset(transition.structure->inlineCapacity());
+            ASSERT_UNUSED(nextOffset, nextOffset == transition.offset);
             auto [offset, attribute, result] = table->add(vm, entry);
             ASSERT_UNUSED(result, result);
             ASSERT_UNUSED(offset, offset == nextOffset);
@@ -501,15 +502,15 @@ PropertyTable* Structure::materializePropertyTable(VM& vm, bool setPropertyTable
             break;
         }
         case TransitionKind::PropertyDeletion: {
-            auto [offset, attributes] = table->take(vm, structure->m_transitionPropertyName.get());
+            auto [offset, attributes] = table->take(vm, transition.propertyName);
             ASSERT_UNUSED(offset, offset != invalidOffset);
             UNUSED_VARIABLE(attributes);
-            table->addDeletedOffset(structure->transitionOffset());
+            table->addDeletedOffset(transition.offset);
             break;
         }
         case TransitionKind::PropertyAttributeChange: {
-            PropertyOffset offset = table->updateAttributeIfExists(structure->m_transitionPropertyName.get(), structure->transitionPropertyAttributes());
-            ASSERT_UNUSED(offset, offset == structure->transitionOffset());
+            PropertyOffset offset = table->updateAttributeIfExists(transition.propertyName, transition.attributes);
+            ASSERT_UNUSED(offset, offset == transition.offset);
             break;
         }
         case TransitionKind::SetBrand: {
@@ -520,7 +521,7 @@ PropertyTable* Structure::materializePropertyTable(VM& vm, bool setPropertyTable
             break;
         }
     }
-    
+
     checkOffsetConsistency(
         table,
         [&] () {
@@ -528,11 +529,11 @@ PropertyTable* Structure::materializePropertyTable(VM& vm, bool setPropertyTable
             dataLog("Found structure = ", RawPointer(structure), "\n");
             dataLog("structures = ");
             CommaPrinter comma;
-            for (Structure* structure : structures)
-                dataLog(comma, RawPointer(structure));
+            for (auto& transition : transitions)
+                dataLog(comma, RawPointer(transition.structure));
             dataLog("\n");
         });
-    
+
     return table;
 }
 
@@ -1260,22 +1261,19 @@ PropertyTable* Structure::copyPropertyTableForPinning(VM& vm)
 
 PropertyOffset Structure::getConcurrently(UniquedStringImpl* uid, unsigned& attributes)
 {
-    Vector<Structure*, 8> structures;
+    Vector<TransitionSnapshot, 8> transitions;
     Structure* tableStructure;
     PropertyTable* table;
 
-    bool didFindStructure = findStructuresAndMapForMaterialization(structures, tableStructure, table);
+    bool didFindStructure = findStructuresAndMapForMaterialization(transitions, tableStructure, table);
 
-    for (auto* structure : structures) {
-        if (!structure->m_transitionPropertyName)
-            continue;
-
-        switch (structure->transitionKind()) {
+    for (auto& transition : transitions) {
+        switch (transition.kind) {
         case TransitionKind::PropertyAddition:
         case TransitionKind::PropertyAttributeChange:
             break;
         case TransitionKind::PropertyDeletion:
-            if (structure->m_transitionPropertyName.get() == uid) {
+            if (transition.propertyName == uid) {
                 if (didFindStructure) {
                     assertIsHeld(tableStructure->m_lock); // Sadly Clang needs some help here.
                     tableStructure->m_lock.unlock();
@@ -1290,9 +1288,9 @@ PropertyOffset Structure::getConcurrently(UniquedStringImpl* uid, unsigned& attr
             break;
         }
 
-        if (structure->m_transitionPropertyName.get() == uid) {
-            PropertyOffset result = structure->transitionOffset();
-            attributes = structure->transitionPropertyAttributes();
+        if (transition.propertyName == uid) {
+            PropertyOffset result = transition.offset;
+            attributes = transition.attributes;
             if (didFindStructure) {
                 assertIsHeld(tableStructure->m_lock); // Sadly Clang needs some help here.
                 tableStructure->m_lock.unlock();

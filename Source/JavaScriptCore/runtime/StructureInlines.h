@@ -74,21 +74,21 @@ inline Structure* Structure::create(VM& vm, Structure* previous, DeferredStructu
 template<typename Functor>
 void Structure::forEachPropertyConcurrently(NOESCAPE const Functor& functor)
 {
-    Vector<Structure*, 8> structures;
+    Vector<TransitionSnapshot, 8> transitions;
     Structure* tableStructure;
     PropertyTable* table;
-    
-    bool didFindStructure = findStructuresAndMapForMaterialization(structures, tableStructure, table);
+
+    bool didFindStructure = findStructuresAndMapForMaterialization(transitions, tableStructure, table);
 
     HashSet<UniquedStringImpl*> seenProperties;
 
-    for (auto* structure : structures) {
-        if (!structure->m_transitionPropertyName || seenProperties.contains(structure->m_transitionPropertyName.get()))
+    for (auto& transition : transitions) {
+        if (seenProperties.contains(transition.propertyName))
             continue;
 
-        seenProperties.add(structure->m_transitionPropertyName.get());
+        seenProperties.add(transition.propertyName);
 
-        switch (structure->transitionKind()) {
+        switch (transition.kind) {
         case TransitionKind::PropertyAddition:
         case TransitionKind::PropertyAttributeChange:
             break;
@@ -100,7 +100,7 @@ void Structure::forEachPropertyConcurrently(NOESCAPE const Functor& functor)
             break;
         }
 
-        if (!functor(PropertyTableEntry(structure->m_transitionPropertyName.get(), structure->transitionOffset(), structure->transitionPropertyAttributes()))) {
+        if (!functor(PropertyTableEntry(transition.propertyName, transition.offset, transition.attributes))) {
             if (didFindStructure) {
                 assertIsHeld(tableStructure->m_lock); // Sadly Clang needs some help here.
                 tableStructure->m_lock.unlock();
@@ -108,7 +108,7 @@ void Structure::forEachPropertyConcurrently(NOESCAPE const Functor& functor)
             return;
         }
     }
-    
+
     if (didFindStructure) {
         assertIsHeld(tableStructure->m_lock); // Sadly Clang needs some help here.
         table->forEachProperty([&](const auto& entry) {
