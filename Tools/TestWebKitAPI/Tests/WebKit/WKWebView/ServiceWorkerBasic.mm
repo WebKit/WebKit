@@ -4300,6 +4300,50 @@ TEST(ServiceWorker, RemovalOfSameRegistrableDomainButDifferentOrigin)
     ASSERT_TRUE([mainWebView _hasServiceWorkerForegroundActivityForTesting] || [mainWebView _hasServiceWorkerBackgroundActivityForTesting]);
 }
 
+TEST(ServiceWorker, SoftUpdateOfNonTrustworthyOrigin)
+{
+    [WKWebsiteDataStore _allowWebsiteDataRecordsForAllOrigins];
+
+    [[WKWebsiteDataStore defaultDataStore] removeDataOfTypes:[WKWebsiteDataStore allWebsiteDataTypes] modifiedSince:[NSDate distantPast] completionHandler:^() {
+        done = true;
+    }];
+    TestWebKitAPI::Util::run(&done);
+    done = false;
+
+    [[WKWebsiteDataStore defaultDataStore] _setResourceLoadStatisticsEnabled:NO];
+    [[WKWebsiteDataStore defaultDataStore] _terminateNetworkProcess];
+
+    auto localhostAliases = adoptWK(WKMutableArrayCreate());
+    WKArrayAppendItem(localhostAliases.get(), TestWebKitAPI::Util::toWK("a.amazon.com").get());
+    WKContextSetLocalhostAliases(nullptr, localhostAliases.get());
+
+    TestWebKitAPI::HTTPServer server({
+        { "/main.html"_s, { RemovalOfSameRegistrableDomainButDifferentOriginMainPage } },
+        { "/sw.js"_s, { {{ "Content-Type"_s, "application/javascript"_s }}, "onfetch = () => { };"_s } }
+    });
+
+    RetainPtr configuration = adoptNS([WKWebViewConfiguration new]);
+    [configuration.get().preferences _setSecureContextChecksEnabled:NO];
+
+    RetainPtr webView = adoptNS([[TestWKWebView alloc] initWithFrame:NSMakeRect(0, 0, 800, 600) configuration:configuration.get()]);
+    RetainPtr url = [NSURL URLWithString:[NSString stringWithFormat:@"http://a.amazon.com:%d/main.html", server.port()]];
+    [webView loadRequest:[NSURLRequest requestWithURL:url.get()]];
+    EXPECT_WK_STREQ([webView _test_waitForAlert], "successfully registered");
+
+    // A navigation controlled by the service worker schedules a soft update of its registration.
+    [webView loadRequest:[NSURLRequest requestWithURL:url.get()]];
+    EXPECT_WK_STREQ([webView _test_waitForAlert], "already active");
+
+    // The network process asserts before performing the soft update if it adds Fetch Metadata headers to this request.
+    __block bool didPerformSoftUpdate = false;
+    while (!didPerformSoftUpdate) {
+        [webView _appPrivacyReportTestingData:^(struct WKAppPrivacyReportTestingData data) {
+            didPerformSoftUpdate = data.didPerformSoftUpdate;
+        }];
+        TestWebKitAPI::Util::spinRunLoop(10);
+    }
+}
+
 static constexpr auto cacheStorageNetworkProcessCrashMainBytes = R"SWRESOURCE(
 <html>
 <body>
