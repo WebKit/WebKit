@@ -1,0 +1,45 @@
+<!DOCTYPE HTML>
+<html>
+<head>
+<script src="../../resources/accessibility-helper.js"></script>
+<script src="../../resources/js-test.js"></script>
+</head>
+<body>
+
+<my-button id="plain" tabindex="0">btn</my-button>
+<my-button id="focusable-none" tabindex="0" role="none">btn none focusable</my-button>
+<my-button id="global-attr-none" aria-describedby="description" role="none">btn none global attr</my-button>
+<my-button id="haspopup-none" aria-haspopup="true" role="none">btn none haspopup</my-button>
+<my-button id="presentation-only" role="none">btn none</my-button>
+<my-checkbox id="checkbox-none" tabindex="0" role="presentation">checkbox presentation focusable</my-checkbox>
+<div id="reference-haspopup" role="button" aria-haspopup="true">reference</div>
+<span id="description">description</span>
+
+<script>
+customElements.define("my-button", class extends HTMLElement {
+    constructor() {
+        super();
+        this.attachInternals().role = "button";
+    }
+});
+customElements.define("my-checkbox", class extends HTMLElement {
+    constructor() {
+        super();
+        this.attachInternals().role = "checkbox";
+    }
+});
+
+var output = "This tests that the ElementInternals role is used as the implicit role when a presentational role is invalidated by focusability or a global ARIA attribute.\n\n";
+
+if (window.accessibilityController) {
+    output += expect("accessibilityController.accessibleElementById('plain').role", "'AXRole: AXButton'");
+    output += expect("accessibilityController.accessibleElementById('focusable-none').role", "'AXRole: AXButton'");
+    output += expect("accessibilityController.accessibleElementById('global-attr-none').role", "'AXRole: AXButton'");
+    output += expect("accessibilityController.accessibleElementById('haspopup-none').role", "accessibilityController.accessibleElementById('reference-haspopup').role");
+    output += expect("accessibilityController.accessibleElementById('checkbox-none').role", "'AXRole: AXCheckBox'");
+    output += expect("!accessibilityController.accessibleElementById('presentation-only')", "true");
+    debug(output);
+}
+</script>
+</body>
+</html>

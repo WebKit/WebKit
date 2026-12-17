@@ -4945,9 +4945,22 @@ AccessibilityRole AccessibilityNodeObject::determineAriaRoleAttribute() const
 
     AccessibilityRole role = ariaRoleToWebCoreRole(ariaRole);
 
+    // An invalidated presentational role falls back to the implicit role, which for a custom element includes its ElementInternals role.
+    auto implicitRoleForInvalidatedPresentationalRole = [&] {
+        RefPtr element = this->element();
+        CheckedPtr defaultARIA = element ? element->customElementDefaultARIAIfExists() : nullptr;
+        if (!defaultARIA)
+            return AccessibilityRole::Unknown;
+
+        auto defaultRole = ariaRoleToWebCoreRole(defaultARIA->valueForAttribute(*element, roleAttr));
+        if (defaultRole == AccessibilityRole::Presentational)
+            return AccessibilityRole::Unknown;
+        return defaultRole == AccessibilityRole::Button ? buttonRoleType() : defaultRole;
+    };
+
     // ARIA states if an item can get focus, it should not be presentational.
     if (role == AccessibilityRole::Presentational && canSetFocusAttribute())
-        return AccessibilityRole::Unknown;
+        return implicitRoleForInvalidatedPresentationalRole();
 
     if (role == AccessibilityRole::Button)
         role = buttonRoleType();
@@ -4964,7 +4977,7 @@ AccessibilityRole AccessibilityNodeObject::determineAriaRoleAttribute() const
 
     // Presentational roles are invalidated by the presence of ARIA attributes.
     if (role == AccessibilityRole::Presentational && supportsARIAAttributes())
-        role = AccessibilityRole::Unknown;
+        role = implicitRoleForInvalidatedPresentationalRole();
 
     // https://w3c.github.io/aria/#document-handling_author-errors_roles
     // In situations where an author has not specified names for the form and

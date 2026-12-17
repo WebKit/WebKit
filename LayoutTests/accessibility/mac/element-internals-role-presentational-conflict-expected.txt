@@ -1,0 +1,15 @@
+This tests that the ElementInternals role is used as the implicit role when a presentational role is invalidated by focusability or a global ARIA attribute.
+
+PASS: accessibilityController.accessibleElementById('plain').role === 'AXRole: AXButton'
+PASS: accessibilityController.accessibleElementById('focusable-none').role === 'AXRole: AXButton'
+PASS: accessibilityController.accessibleElementById('global-attr-none').role === 'AXRole: AXButton'
+PASS: accessibilityController.accessibleElementById('haspopup-none').role === accessibilityController.accessibleElementById('reference-haspopup').role
+PASS: accessibilityController.accessibleElementById('checkbox-none').role === 'AXRole: AXCheckBox'
+PASS: !accessibilityController.accessibleElementById('presentation-only') === true
+
+PASS successfullyParsed is true
+
+TEST COMPLETE
+btn btn none focusable btn none global attr btn none haspopup btn none checkbox presentation focusable
+reference
+description
