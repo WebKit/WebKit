@@ -191,8 +191,11 @@ void CachedPage::restore(Page& page)
     firePageShowEvent(page);
 
     // Update Navigation API after pageshow events to ensure correct event ordering.
-    if (CheckedRef backForwardController = page.backForward(); page.settings().navigationAPIEnabled() && localMainFrame)
-        restoreNavigationAPIHistoryItems(*localMainFrame, backForwardController.ptr());
+    if (CheckedRef backForwardController = page.backForward(); page.settings().navigationAPIEnabled()) {
+        page.forEachLocalFrame([&](auto& frame) {
+            restoreNavigationAPIHistoryItems(frame, backForwardController.ptr());
+        });
+    }
 
     for (auto& domain : borrow(m_loadedSubresourceDomains)) {
         if (localMainFrame)
@@ -218,11 +221,6 @@ void CachedPage::restoreNavigationAPIHistoryItems(LocalFrame& frame, BackForward
         auto filteredItems = Navigation::filterHistoryItemsForNavigationAPI(WTF::move(allItems), *currentItem);
 
         protect(window->navigation())->updateForReactivation(WTF::move(filteredItems), *currentItem, previousItem.get());
-    }
-
-    for (RefPtr child = frame.tree().firstChild(); child; child = child->tree().nextSibling()) {
-        if (RefPtr localChild = dynamicDowncast<LocalFrame>(*child))
-            restoreNavigationAPIHistoryItems(*localChild, checkedBackForwardController.get());
     }
 }
 

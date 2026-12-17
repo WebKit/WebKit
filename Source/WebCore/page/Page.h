@@ -1042,6 +1042,7 @@ public:
 
     WEBCORE_EXPORT void suspendActiveDOMObjectsAndAnimations();
     WEBCORE_EXPORT void resumeActiveDOMObjectsAndAnimations();
+    WEBCORE_EXPORT void completeFramesRestoredWithoutCommit();
 
 #ifndef NDEBUG
     void setIsPainting(bool painting) { m_isPainting = painting; }

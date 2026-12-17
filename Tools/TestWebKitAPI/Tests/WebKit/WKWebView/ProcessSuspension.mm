@@ -28,6 +28,7 @@
 #import "Helpers/PlatformUtilities.h"
 #import "Helpers/Test.h"
 #import "Helpers/Utilities.h"
+#import "Helpers/cocoa/HTTPServer.h"
 #import "Helpers/cocoa/TestNavigationDelegate.h"
 #import "Helpers/cocoa/TestUIDelegate.h"
 #import "Helpers/cocoa/TestWKWebView.h"
@@ -223,6 +224,42 @@ TEST(ProcessSuspension, WKWebViewSuspendPage)
 
     // Make sure we did not crash.
     EXPECT_EQ(pid, [webView _webProcessIdentifier]);
+}
+
+TEST(ProcessSuspension, ResumedPageCompletesMainFrame)
+{
+    TestWebKitAPI::HTTPServer server({
+        { "/main"_s, { "<head></head>"_s } },
+        { "/refreshed"_s, { ""_s } }
+    });
+
+    RetainPtr webView = adoptNS([[TestWKWebView alloc] initWithFrame:CGRectMake(0, 0, 800, 600)]);
+    [webView synchronouslyLoadRequest:server.request("/main"_s)];
+
+    __block bool done = false;
+    [webView _suspendPage:^(BOOL success) {
+        EXPECT_TRUE(success);
+        done = true;
+    }];
+    TestWebKitAPI::Util::run(&done);
+
+    done = false;
+    [webView _resumePage:^(BOOL success) {
+        EXPECT_TRUE(success);
+        done = true;
+    }];
+    TestWebKitAPI::Util::run(&done);
+
+    // A meta refresh only starts its timer once the frame has completed loading.
+    [webView objectByEvaluatingJavaScript:@"(() => {"
+        @"  const meta = document.createElement('meta');"
+        @"  meta.httpEquiv = 'refresh';"
+        @"  meta.content = '0;url=/refreshed';"
+        @"  document.head.appendChild(meta);"
+        @"})(); true"];
+    EXPECT_TRUE(TestWebKitAPI::Util::waitFor([&] {
+        return [[webView URL].path isEqualToString:@"/refreshed"];
+    }, 50));
 }
 
 TEST(ProcessSuspension, DeallocateSuspendedView)

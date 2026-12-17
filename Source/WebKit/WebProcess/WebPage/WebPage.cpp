@@ -5490,6 +5490,7 @@ void WebPage::resume(CompletionHandler<void(bool)>&& completionHandler)
         return completionHandler(false);
 
     cachedPage->restore(*page);
+    page->completeFramesRestoredWithoutCommit();
     unfreezeLayerTree(LayerTreeFreezeReason::PageSuspended);
     completionHandler(true);
 }
@@ -9985,6 +9986,7 @@ void WebPage::restoreWithFrameItem(BackForwardFrameItemIdentifier identifier, st
     detachResidualSubframesForBackForwardCacheRestore(*page);
 
     cachedPage->restore(*page);
+    page->completeFramesRestoredWithoutCommit();
     completionHandler(true);
 }
 

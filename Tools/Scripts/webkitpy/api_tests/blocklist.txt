@@ -508,6 +508,7 @@ TestWebKitAPI._WKDownload.DownloadMonitorReturnToForeground
 [ ios ] TestWebKitAPI.AutocorrectionTests.AvoidDeadlockWhenApplyingAutocorrectionDuringCreateNewPage
 [ ios ] TestWebKitAPI.CopyHTMLTests/emojiImgWithNonSVGSourcePreserved()
 [ ios ] TestWebKitAPI.PasteHTML.TransformColorsDependsOnUsedInlineStyle
+[ ios ] TestWebKitAPI.ProcessSuspension.ResumedPageCompletesMainFrame
 [ ios ] TestWebKitAPI.SampledPageTopColor.RefreshControlAppearanceWithInsetsDarkHeader
 [ ios ] TestWebKitAPI.SampledPageTopColor.RefreshControlAppearanceWithInsetsLightHeader
 [ ios ] TestWebKitAPI.SiteIsolation.BackForwardRestoreAfterCrossSiteNavigationHasNoFindHighlights

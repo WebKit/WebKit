@@ -5021,6 +5021,44 @@ TEST(SiteIsolation, SuspendPageSuspendsCrossSiteIframeProcess)
     EXPECT_TRUE(bothFramesTickingAgain);
 }
 
+TEST(SiteIsolation, ResumedPageCompletesCrossSiteIframe)
+{
+    HTTPServer server({
+        { "/mainframe"_s, { "<iframe src='https://b.com/subframe'></iframe>"_s } },
+        { "/subframe"_s, { ""_s } },
+        { "/refreshed"_s, { ""_s } }
+    }, HTTPServer::Protocol::HttpsProxy);
+    auto [webView, navigationDelegate] = siteIsolatedViewAndDelegate(server);
+
+    [webView loadRequest:[NSURLRequest requestWithURL:[NSURL URLWithString:@"https://a.com/mainframe"]]];
+    [navigationDelegate waitForDidFinishNavigationAndLoadInSubframe];
+
+    __block bool done = false;
+    [webView _suspendPage:^(BOOL success) {
+        EXPECT_TRUE(success);
+        done = true;
+    }];
+    Util::run(&done);
+
+    done = false;
+    [webView _resumePage:^(BOOL success) {
+        EXPECT_TRUE(success);
+        done = true;
+    }];
+    Util::run(&done);
+
+    // A meta refresh only starts its timer once the frame has completed loading.
+    [webView objectByEvaluatingJavaScript:@"(() => {"
+        @"  const meta = document.createElement('meta');"
+        @"  meta.httpEquiv = 'refresh';"
+        @"  meta.content = '0;url=/refreshed';"
+        @"  document.head.appendChild(meta);"
+        @"})(); true" inFrame:[webView firstChildFrame]];
+    EXPECT_TRUE(Util::waitFor([&] {
+        return [[webView firstChildFrame].request.URL.absoluteString isEqualToString:@"https://b.com/refreshed"];
+    }, 50));
+}
+
 TEST(SiteIsolation, SuspendedPageDoesNotLetANewProcessJoin)
 {
     HTTPServer server({

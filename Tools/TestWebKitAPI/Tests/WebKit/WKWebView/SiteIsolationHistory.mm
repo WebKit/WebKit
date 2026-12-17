@@ -985,6 +985,96 @@ TEST(SiteIsolation, BFCacheRestoredIframeWaitsForMainFrameCommit)
     EXPECT_WK_STREQ([webView objectByEvaluatingJavaScript:@"location.pathname"], "/a");
 }
 
+TEST(SiteIsolation, BFCacheRestoredCrossSiteIframeCompletesAndUpdatesNavigationAPI)
+{
+    auto iframeHTML = "<script>"
+        "  window.__pageshowPersisted = false;"
+        "  window.addEventListener('pageshow', (event) => { window.__pageshowPersisted = event.persisted; });"
+        "</script>"_s;
+
+    HTTPServer server({
+        { "/a"_s, { "<iframe src='https://frame.com/frame'></iframe>"_s } },
+        { "/b"_s, { ""_s } },
+        { "/frame"_s, { iframeHTML } },
+        { "/refreshed"_s, { ""_s } }
+    }, HTTPServer::Protocol::HttpsProxy);
+    auto [webView, navigationDelegate] = siteIsolatedViewAndDelegate(server);
+
+    [webView loadRequest:[NSURLRequest requestWithURL:[NSURL URLWithString:@"https://a.com/a"]]];
+    [navigationDelegate waitForDidFinishNavigationAndLoadInSubframe];
+
+    [webView loadRequest:[NSURLRequest requestWithURL:[NSURL URLWithString:@"https://b.com/b"]]];
+    [navigationDelegate waitForDidFinishNavigation];
+
+    [webView goBack];
+    [navigationDelegate waitForDidFinishNavigation];
+
+    // The iframe document was restored from the back/forward cache, not reloaded.
+    RetainPtr<WKFrameInfo> childFrame;
+    EXPECT_TRUE(TestWebKitAPI::Util::waitFor([&] {
+        childFrame = [webView firstChildFrame];
+        return childFrame && [[webView objectByEvaluatingJavaScript:@"window.__pageshowPersisted === true" inFrame:childFrame.get()] boolValue];
+    }));
+
+    // Restoring the page is a traversal for every frame in it.
+    EXPECT_WK_STREQ("traverse", [webView stringByEvaluatingJavaScript:@"String(navigation.activation?.navigationType)" inFrame:childFrame.get()]);
+
+    // A meta refresh only starts its timer once the frame has completed loading.
+    [webView objectByEvaluatingJavaScript:@"(() => {"
+        @"  const meta = document.createElement('meta');"
+        @"  meta.httpEquiv = 'refresh';"
+        @"  meta.content = '0;url=/refreshed';"
+        @"  document.head.appendChild(meta);"
+        @"})(); true" inFrame:childFrame.get()];
+    EXPECT_TRUE(TestWebKitAPI::Util::waitFor([&] {
+        return [[webView firstChildFrame].request.URL.absoluteString isEqualToString:@"https://frame.com/refreshed"];
+    }, 50));
+}
+
+TEST(SiteIsolation, BFCacheRestoredSameSiteIframeUnderCrossSiteIframeUpdatesNavigationAPI)
+{
+    HTTPServer server({
+        { "/a"_s, { "<iframe src='https://frame.com/frame'></iframe>"_s } },
+        { "/b"_s, { ""_s } },
+        { "/frame"_s, { "<iframe src='https://a.com/nested'></iframe>"_s } },
+        { "/nested"_s, { ""_s } },
+        { "/refreshed"_s, { ""_s } }
+    }, HTTPServer::Protocol::HttpsProxy);
+    auto [webView, navigationDelegate] = siteIsolatedViewAndDelegate(server);
+
+    [webView loadRequest:[NSURLRequest requestWithURL:[NSURL URLWithString:@"https://a.com/a"]]];
+    [navigationDelegate waitForDidFinishNavigationAndLoadInSubframe];
+    EXPECT_TRUE(TestWebKitAPI::Util::waitFor([&] {
+        return [webView mainFrame].childFrames.firstObject.childFrames.count == 1;
+    }));
+
+    [webView loadRequest:[NSURLRequest requestWithURL:[NSURL URLWithString:@"https://b.com/b"]]];
+    [navigationDelegate waitForDidFinishNavigation];
+
+    [webView goBack];
+    [navigationDelegate waitForDidFinishNavigation];
+
+    // a.com/nested is hosted in the main frame's process, but its parent frame.com/frame is not.
+    RetainPtr<WKFrameInfo> nestedFrame;
+    EXPECT_TRUE(TestWebKitAPI::Util::waitFor([&] {
+        nestedFrame = [webView mainFrame].childFrames.firstObject.childFrames.firstObject.info;
+        return !!nestedFrame;
+    }));
+    EXPECT_WK_STREQ("traverse", [webView stringByEvaluatingJavaScript:@"String(navigation.activation?.navigationType)" inFrame:nestedFrame.get()]);
+    EXPECT_WK_STREQ("traverse", [webView stringByEvaluatingJavaScript:@"String(navigation.activation?.navigationType)" inFrame:[webView firstChildFrame]]);
+    EXPECT_WK_STREQ("traverse", [webView stringByEvaluatingJavaScript:@"String(navigation.activation?.navigationType)"]);
+
+    [webView objectByEvaluatingJavaScript:@"(() => {"
+        @"  const meta = document.createElement('meta');"
+        @"  meta.httpEquiv = 'refresh';"
+        @"  meta.content = '0;url=/refreshed';"
+        @"  document.head.appendChild(meta);"
+        @"})(); true" inFrame:nestedFrame.get()];
+    EXPECT_TRUE(TestWebKitAPI::Util::waitFor([&] {
+        return [[webView mainFrame].childFrames.firstObject.childFrames.firstObject.info.request.URL.absoluteString isEqualToString:@"https://a.com/refreshed"];
+    }, 50));
+}
+
 TEST(SiteIsolation, BFCacheSameSitePageChangesTopDocumentURL)
 {
     HTTPServer server({

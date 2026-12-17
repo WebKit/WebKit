@@ -4349,6 +4349,13 @@ void Page::resumeActiveDOMObjectsAndAnimations()
     resumeAnimatingImages();
 }
 
+void Page::completeFramesRestoredWithoutCommit()
+{
+    forEachLocalFrame([](LocalFrame& frame) {
+        frame.loader().checkCompleted();
+    });
+}
+
 NODELETE bool Page::hasSeenAnyPlugin() const
 {
     return !m_seenPlugins.isEmpty();
