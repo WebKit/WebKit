@@ -111,7 +111,7 @@ public:
 
     TriState strictEqual(const LazyJSValue& other) const;
     
-    uintptr_t switchLookupValue(SwitchKind) const;
+    intptr_t switchLookupValue(SwitchKind) const;
 
     void emit(CCallHelpers&, JSValueRegs, Plan&) const;
     
