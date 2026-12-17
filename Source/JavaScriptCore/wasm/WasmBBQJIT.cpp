@@ -5024,7 +5024,7 @@ ALWAYS_INLINE void BBQJIT::willParseOpcode()
             ASSERT(m_localsOnExpressionStack.get(expr.value().asLocal()));
     }
 
-    if (shouldFuseBranchCompare && isCompareOpType(m_prevOpcode)
+    if (shouldFuseBranchCompare && (isCompareOpType(m_prevOpcode) || m_prevOpcode == OpType::RefIsNull || m_prevOpcode == OpType::RefEq)
         && (m_parser->currentOpcode() == OpType::BrIf || m_parser->currentOpcode() == OpType::If)) {
         m_prevOpcode = m_parser->currentOpcode();
         return;
@@ -5059,6 +5059,8 @@ BBQJIT::BranchFoldResult BBQJIT::tryFoldFusedBranchCompare(OpType opType, Expres
         return operand.asI32() ? BranchNeverTaken : BranchAlwaysTaken;
     case OpType::I64Eqz:
         return operand.asI64() ? BranchNeverTaken : BranchAlwaysTaken;
+    case OpType::RefIsNull:
+        return operand.asRef() == JSValue::encode(jsNull()) ? BranchAlwaysTaken : BranchNeverTaken;
     default:
         RELEASE_ASSERT_NOT_REACHED_WITH_MESSAGE("Op type '%s' is not a unary comparison and should not have been fused.\n", makeString(opType).characters());
     }
@@ -5074,6 +5076,8 @@ BBQJIT::Jump BBQJIT::emitFusedBranchCompareBranch(OpType opType, ExpressionType,
         return m_jit.branchTest32(condition, operandLocation.asGPR());
     case OpType::I64Eqz:
         return m_jit.branchTest64(condition, operandLocation.asGPR());
+    case OpType::RefIsNull:
+        return m_jit.branch64(sense == FusedBranchSense::IfTrue ? RelationalCondition::Equal : RelationalCondition::NotEqual, operandLocation.asGPR(), TrustedImm64(JSValue::encode(jsNull())));
     default:
         RELEASE_ASSERT_NOT_REACHED_WITH_MESSAGE("Op type '%s' is not a unary comparison and should not have been fused.\n", makeString(opType).characters());
     }
@@ -5202,6 +5206,7 @@ BBQJIT::BranchFoldResult BBQJIT::tryFoldFusedBranchCompare(OpType opType, Expres
     case OpType::I64GeU:
         return static_cast<uint64_t>(left.asI64()) >= static_cast<uint64_t>(right.asI64()) ? BranchAlwaysTaken : BranchNeverTaken;
     case OpType::I64Eq:
+    case OpType::RefEq:
         return left.asI64() == right.asI64() ? BranchAlwaysTaken : BranchNeverTaken;
     case OpType::I64Ne:
         return left.asI64() != right.asI64() ? BranchAlwaysTaken : BranchNeverTaken;
@@ -5311,6 +5316,7 @@ BBQJIT::Jump BBQJIT::emitFusedBranchCompareBranch(OpType opType, ExpressionType 
     case OpType::I64GeU:
         return emitBranchI64(m_jit, relational(RelationalCondition::Below), left, leftLocation, right, rightLocation);
     case OpType::I64Eq:
+    case OpType::RefEq:
         return emitBranchI64(m_jit, relational(RelationalCondition::NotEqual), left, leftLocation, right, rightLocation);
     case OpType::I64Ne:
         return emitBranchI64(m_jit, relational(RelationalCondition::Equal), left, leftLocation, right, rightLocation);
