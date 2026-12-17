@@ -66,8 +66,6 @@ public:
     virtual void invalidate();
     virtual ~PlaybackSessionInterfaceCocoa();
 
-    virtual WebAVPlayerController *playerController() const = 0;
-    virtual WKSLinearMediaPlayer *linearMediaPlayer() const = 0;
 #if HAVE(AVEXPERIENCECONTROLLER)
     virtual WKAVContentSource *contentSource() const;
 #endif

@@ -41,8 +41,6 @@ public:
     WEBCORE_EXPORT static Ref<PlaybackSessionInterfaceTVOS> create(PlaybackSessionModel&);
 
     // PlaybackSessionInterfaceCocoa
-    WebAVPlayerController *playerController() const final { return { }; }
-    WKSLinearMediaPlayer *linearMediaPlayer() const final { return { }; }
     Type type() const final { return Type::TVOS; }
     void durationChanged(double) final { }
     void currentTimeChanged(double, double) final { }

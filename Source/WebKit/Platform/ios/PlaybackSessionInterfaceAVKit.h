@@ -43,8 +43,6 @@ public:
     void nowPlayingMetadataChanged(const WebCore::NowPlayingMetadata&);
 
     // PlaybackSessionInterfaceCocoa overrides
-    WebAVPlayerController *playerController() const final { return nullptr; }
-    WKSLinearMediaPlayer *linearMediaPlayer() const final { return nullptr; }
     Type type() const final { return Type::AVKit; }
     WKAVContentSource *contentSource() const LIFETIME_BOUND { return m_contentSource.get(); }
     void durationChanged(double) final;

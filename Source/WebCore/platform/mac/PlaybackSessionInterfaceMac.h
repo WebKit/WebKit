@@ -54,8 +54,6 @@ public:
     virtual ~PlaybackSessionInterfaceMac();
 
     // PlaybackSessionInterfaceCocoa
-    WebAVPlayerController *playerController() const final { return nullptr; }
-    WKSLinearMediaPlayer *linearMediaPlayer() const final { return nullptr; }
     Type type() const final { return Type::Mac; }
     void invalidate() final;
 

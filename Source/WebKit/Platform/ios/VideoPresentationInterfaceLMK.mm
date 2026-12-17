@@ -88,7 +88,7 @@ VideoPresentationInterfaceLMK::VideoPresentationInterfaceLMK(WebCore::PlaybackSe
 
 WKSLinearMediaPlayer *VideoPresentationInterfaceLMK::linearMediaPlayer() const
 {
-    return playbackSessionInterface().linearMediaPlayer();
+    return downcast<PlaybackSessionInterfaceLMK>(playbackSessionInterface()).linearMediaPlayer();
 }
 
 void VideoPresentationInterfaceLMK::setSpatialImmersive(bool immersive)
