@@ -53,6 +53,7 @@ public:
     NODELETE bool isEmbeddedThroughFrameContainingSVGDocument() const;
 
     FloatSize computeIntrinsicSize() const;
+    void naturalSizeAttributeChanged();
     FloatSize preferredAspectRatioAsSize() const final;
     bool hasIntrinsicAspectRatio() const final;
 
@@ -86,6 +87,8 @@ public:
 #endif
 
 private:
+    LayoutSize intrinsicSizeWithDefaults() const;
+
     void element() const = delete;
 
     // Intentionally left 'RenderSVGRoot' instead of 'LegacyRenderSVGRoot', to avoid breaking layout tests.

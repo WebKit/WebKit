@@ -74,6 +74,7 @@ public:
 
     bool isZero() const;
     bool isRelative() const;
+    bool isNumberOrAbsoluteLengthLiteral() const;
 
     float value(const SVGLengthContext&) const;
     float valueAsPercentage() const;

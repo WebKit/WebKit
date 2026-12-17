@@ -20,103 +20,103 @@ PASS "+100px" is a valid natural size
 PASS "1e2" is a valid natural size
 PASS "1e2px" is a valid natural size
 PASS "100pX" is a valid natural size
-FAIL "" is NOT a valid natural size assert_equals: width expected 300 but got 100
-FAIL " " is NOT a valid natural size assert_equals: width expected 300 but got 100
-FAIL "-" is NOT a valid natural size assert_equals: width expected 300 but got 100
-FAIL "trash" is NOT a valid natural size assert_equals: width expected 300 but got 100
-FAIL "1em" is NOT a valid natural size assert_equals: width expected 300 but got 16
-FAIL "1rem" is NOT a valid natural size assert_equals: width expected 300 but got 16
-FAIL "1ex" is NOT a valid natural size assert_equals: width expected 300 but got 7
-FAIL "1rex" is NOT a valid natural size assert_equals: width expected 300 but got 7
-FAIL "1cap" is NOT a valid natural size assert_equals: width expected 300 but got 11
-FAIL "1rcap" is NOT a valid natural size assert_equals: width expected 300 but got 11
-FAIL "1ch" is NOT a valid natural size assert_equals: width expected 300 but got 8
-FAIL "1rch" is NOT a valid natural size assert_equals: width expected 300 but got 8
-FAIL "1ic" is NOT a valid natural size assert_equals: width expected 300 but got 16
-FAIL "1ric" is NOT a valid natural size assert_equals: width expected 300 but got 16
-FAIL "1lh" is NOT a valid natural size assert_equals: width expected 300 but got 18
-FAIL "1rlh" is NOT a valid natural size assert_equals: width expected 300 but got 18
-FAIL "1vw" is NOT a valid natural size assert_equals: width expected 300 but got 8
-FAIL "1svw" is NOT a valid natural size assert_equals: width expected 300 but got 8
-FAIL "1lvw" is NOT a valid natural size assert_equals: width expected 300 but got 8
-FAIL "1dvw" is NOT a valid natural size assert_equals: width expected 300 but got 8
-FAIL "1vh" is NOT a valid natural size assert_equals: width expected 300 but got 6
-FAIL "1svh" is NOT a valid natural size assert_equals: width expected 300 but got 6
-FAIL "1lvh" is NOT a valid natural size assert_equals: width expected 300 but got 6
-FAIL "1dvh" is NOT a valid natural size assert_equals: width expected 300 but got 6
-FAIL "1vi" is NOT a valid natural size assert_equals: width expected 300 but got 8
-FAIL "1svi" is NOT a valid natural size assert_equals: width expected 300 but got 8
-FAIL "1lvi" is NOT a valid natural size assert_equals: width expected 300 but got 8
-FAIL "1dvi" is NOT a valid natural size assert_equals: width expected 300 but got 8
-FAIL "1vb" is NOT a valid natural size assert_equals: width expected 300 but got 6
-FAIL "1svb" is NOT a valid natural size assert_equals: width expected 300 but got 6
-FAIL "1lvb" is NOT a valid natural size assert_equals: width expected 300 but got 6
-FAIL "1dvb" is NOT a valid natural size assert_equals: width expected 300 but got 6
-FAIL "1vmin" is NOT a valid natural size assert_equals: width expected 300 but got 6
-FAIL "1svmin" is NOT a valid natural size assert_equals: width expected 300 but got 6
-FAIL "1lvmin" is NOT a valid natural size assert_equals: width expected 300 but got 6
-FAIL "1dvmin" is NOT a valid natural size assert_equals: width expected 300 but got 6
-FAIL "1vmax" is NOT a valid natural size assert_equals: width expected 300 but got 8
-FAIL "1svmax" is NOT a valid natural size assert_equals: width expected 300 but got 8
-FAIL "1lvmax" is NOT a valid natural size assert_equals: width expected 300 but got 8
-FAIL "1dvmax" is NOT a valid natural size assert_equals: width expected 300 but got 8
-FAIL "1cqw" is NOT a valid natural size assert_equals: width expected 300 but got 8
-FAIL "1cqh" is NOT a valid natural size assert_equals: width expected 300 but got 6
-FAIL "1cqi" is NOT a valid natural size assert_equals: width expected 300 but got 8
-FAIL "1cqb" is NOT a valid natural size assert_equals: width expected 300 but got 6
-FAIL "1cqmin" is NOT a valid natural size assert_equals: width expected 300 but got 6
-FAIL "1cqmax" is NOT a valid natural size assert_equals: width expected 300 but got 8
-FAIL "0em" is NOT a valid natural size assert_equals: width expected 300 but got 0
-FAIL "0rem" is NOT a valid natural size assert_equals: width expected 300 but got 0
-FAIL "0vw" is NOT a valid natural size assert_equals: width expected 300 but got 0
-FAIL "0svw" is NOT a valid natural size assert_equals: width expected 300 but got 0
-FAIL "0cqw" is NOT a valid natural size assert_equals: width expected 300 but got 0
-FAIL "0cqh" is NOT a valid natural size assert_equals: width expected 300 but got 0
-FAIL "0%" is NOT a valid natural size assert_equals: width expected 300 but got 8
-FAIL "1%" is NOT a valid natural size assert_equals: width expected 300 but got 8
-FAIL "100%" is NOT a valid natural size assert_equals: width expected 300 but got 8
-FAIL "1--n" is NOT a valid natural size assert_equals: width expected 300 but got 8
-FAIL "1--l" is NOT a valid natural size assert_equals: width expected 300 but got 8
-FAIL "-1" is NOT a valid natural size assert_equals: width expected 300 but got 8
-FAIL "-1px" is NOT a valid natural size assert_equals: width expected 300 but got 8
-FAIL "-1cm" is NOT a valid natural size assert_equals: width expected 300 but got 8
-FAIL "-1%" is NOT a valid natural size assert_equals: width expected 300 but got 8
-FAIL "calc(1)" is NOT a valid natural size assert_equals: width expected 300 but got 8
-FAIL "calc(1px)" is NOT a valid natural size assert_equals: width expected 300 but got 8
-FAIL "min(1)" is NOT a valid natural size assert_equals: width expected 300 but got 8
-FAIL "min(1px)" is NOT a valid natural size assert_equals: width expected 300 but got 8
-FAIL "clamp(1, 1, 1)" is NOT a valid natural size assert_equals: width expected 300 but got 8
-FAIL "clamp(1px, 1px, 1px)" is NOT a valid natural size assert_equals: width expected 300 but got 8
-FAIL "round(1, 1)" is NOT a valid natural size assert_equals: width expected 300 but got 8
-FAIL "round(1px, 1px)" is NOT a valid natural size assert_equals: width expected 300 but got 8
-FAIL "mod(1, 1)" is NOT a valid natural size assert_equals: width expected 300 but got 8
-FAIL "mod(1px, 1px)" is NOT a valid natural size assert_equals: width expected 300 but got 8
-FAIL "rem(1, 1)" is NOT a valid natural size assert_equals: width expected 300 but got 8
-FAIL "rem(1px, 1px)" is NOT a valid natural size assert_equals: width expected 300 but got 8
-FAIL "sin(0)" is NOT a valid natural size assert_equals: width expected 300 but got 8
-FAIL "cos(0)" is NOT a valid natural size assert_equals: width expected 300 but got 8
-FAIL "tan(0)" is NOT a valid natural size assert_equals: width expected 300 but got 8
-FAIL "pow(1, 1)" is NOT a valid natural size assert_equals: width expected 300 but got 8
-FAIL "sqrt(1)" is NOT a valid natural size assert_equals: width expected 300 but got 8
-FAIL "hypot(1)" is NOT a valid natural size assert_equals: width expected 300 but got 8
-FAIL "hypot(1px)" is NOT a valid natural size assert_equals: width expected 300 but got 8
-FAIL "log(1)" is NOT a valid natural size assert_equals: width expected 300 but got 8
-FAIL "exp(1)" is NOT a valid natural size assert_equals: width expected 300 but got 8
-FAIL "abs(1)" is NOT a valid natural size assert_equals: width expected 300 but got 8
-FAIL "abs(1px)" is NOT a valid natural size assert_equals: width expected 300 but got 8
-FAIL "sign(1)" is NOT a valid natural size assert_equals: width expected 300 but got 8
-FAIL "sign(1px)" is NOT a valid natural size assert_equals: width expected 300 but got 8
-FAIL "calc(e)" is NOT a valid natural size assert_equals: width expected 300 but got 8
-FAIL "calc(pi)" is NOT a valid natural size assert_equals: width expected 300 but got 8
-FAIL "calc(infinity)" is NOT a valid natural size assert_equals: width expected 300 but got 8
-FAIL "calc(-infinity)" is NOT a valid natural size assert_equals: width expected 300 but got 8
-FAIL "calc(NaN)" is NOT a valid natural size assert_equals: width expected 300 but got 8
-FAIL "attr(data-n number)" is NOT a valid natural size assert_equals: width expected 300 but got 8
-FAIL "attr(data-n px)" is NOT a valid natural size assert_equals: width expected 300 but got 8
-FAIL "attr(data-l type(<length>))" is NOT a valid natural size assert_equals: width expected 300 but got 8
-FAIL "var(--n)" is NOT a valid natural size assert_equals: width expected 300 but got 8
-FAIL "var(--l)" is NOT a valid natural size assert_equals: width expected 300 but got 8
-FAIL "inherit(--n)" is NOT a valid natural size assert_equals: width expected 300 but got 8
-FAIL "inherit(--l)" is NOT a valid natural size assert_equals: width expected 300 but got 8
-FAIL "sibling-index()" is NOT a valid natural size assert_equals: width expected 300 but got 8
+PASS "" is NOT a valid natural size
+PASS " " is NOT a valid natural size
+PASS "-" is NOT a valid natural size
+PASS "trash" is NOT a valid natural size
+PASS "1em" is NOT a valid natural size
+PASS "1rem" is NOT a valid natural size
+PASS "1ex" is NOT a valid natural size
+PASS "1rex" is NOT a valid natural size
+PASS "1cap" is NOT a valid natural size
+PASS "1rcap" is NOT a valid natural size
+PASS "1ch" is NOT a valid natural size
+PASS "1rch" is NOT a valid natural size
+PASS "1ic" is NOT a valid natural size
+PASS "1ric" is NOT a valid natural size
+PASS "1lh" is NOT a valid natural size
+PASS "1rlh" is NOT a valid natural size
+PASS "1vw" is NOT a valid natural size
+PASS "1svw" is NOT a valid natural size
+PASS "1lvw" is NOT a valid natural size
+PASS "1dvw" is NOT a valid natural size
+PASS "1vh" is NOT a valid natural size
+PASS "1svh" is NOT a valid natural size
+PASS "1lvh" is NOT a valid natural size
+PASS "1dvh" is NOT a valid natural size
+PASS "1vi" is NOT a valid natural size
+PASS "1svi" is NOT a valid natural size
+PASS "1lvi" is NOT a valid natural size
+PASS "1dvi" is NOT a valid natural size
+PASS "1vb" is NOT a valid natural size
+PASS "1svb" is NOT a valid natural size
+PASS "1lvb" is NOT a valid natural size
+PASS "1dvb" is NOT a valid natural size
+PASS "1vmin" is NOT a valid natural size
+PASS "1svmin" is NOT a valid natural size
+PASS "1lvmin" is NOT a valid natural size
+PASS "1dvmin" is NOT a valid natural size
+PASS "1vmax" is NOT a valid natural size
+PASS "1svmax" is NOT a valid natural size
+PASS "1lvmax" is NOT a valid natural size
+PASS "1dvmax" is NOT a valid natural size
+PASS "1cqw" is NOT a valid natural size
+PASS "1cqh" is NOT a valid natural size
+PASS "1cqi" is NOT a valid natural size
+PASS "1cqb" is NOT a valid natural size
+PASS "1cqmin" is NOT a valid natural size
+PASS "1cqmax" is NOT a valid natural size
+PASS "0em" is NOT a valid natural size
+PASS "0rem" is NOT a valid natural size
+PASS "0vw" is NOT a valid natural size
+PASS "0svw" is NOT a valid natural size
+PASS "0cqw" is NOT a valid natural size
+PASS "0cqh" is NOT a valid natural size
+PASS "0%" is NOT a valid natural size
+PASS "1%" is NOT a valid natural size
+PASS "100%" is NOT a valid natural size
+PASS "1--n" is NOT a valid natural size
+PASS "1--l" is NOT a valid natural size
+PASS "-1" is NOT a valid natural size
+PASS "-1px" is NOT a valid natural size
+PASS "-1cm" is NOT a valid natural size
+PASS "-1%" is NOT a valid natural size
+PASS "calc(1)" is NOT a valid natural size
+PASS "calc(1px)" is NOT a valid natural size
+PASS "min(1)" is NOT a valid natural size
+PASS "min(1px)" is NOT a valid natural size
+PASS "clamp(1, 1, 1)" is NOT a valid natural size
+PASS "clamp(1px, 1px, 1px)" is NOT a valid natural size
+PASS "round(1, 1)" is NOT a valid natural size
+PASS "round(1px, 1px)" is NOT a valid natural size
+PASS "mod(1, 1)" is NOT a valid natural size
+PASS "mod(1px, 1px)" is NOT a valid natural size
+PASS "rem(1, 1)" is NOT a valid natural size
+PASS "rem(1px, 1px)" is NOT a valid natural size
+PASS "sin(0)" is NOT a valid natural size
+PASS "cos(0)" is NOT a valid natural size
+PASS "tan(0)" is NOT a valid natural size
+PASS "pow(1, 1)" is NOT a valid natural size
+PASS "sqrt(1)" is NOT a valid natural size
+PASS "hypot(1)" is NOT a valid natural size
+PASS "hypot(1px)" is NOT a valid natural size
+PASS "log(1)" is NOT a valid natural size
+PASS "exp(1)" is NOT a valid natural size
+PASS "abs(1)" is NOT a valid natural size
+PASS "abs(1px)" is NOT a valid natural size
+PASS "sign(1)" is NOT a valid natural size
+PASS "sign(1px)" is NOT a valid natural size
+PASS "calc(e)" is NOT a valid natural size
+PASS "calc(pi)" is NOT a valid natural size
+PASS "calc(infinity)" is NOT a valid natural size
+PASS "calc(-infinity)" is NOT a valid natural size
+PASS "calc(NaN)" is NOT a valid natural size
+PASS "attr(data-n number)" is NOT a valid natural size
+PASS "attr(data-n px)" is NOT a valid natural size
+PASS "attr(data-l type(<length>))" is NOT a valid natural size
+PASS "var(--n)" is NOT a valid natural size
+PASS "var(--l)" is NOT a valid natural size
+PASS "inherit(--n)" is NOT a valid natural size
+PASS "inherit(--l)" is NOT a valid natural size
+PASS "sibling-index()" is NOT a valid natural size
 

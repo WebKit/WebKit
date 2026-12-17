@@ -203,6 +203,21 @@ bool SVGLengthValue::isRelative() const
     );
 }
 
+bool SVGLengthValue::isNumberOrAbsoluteLengthLiteral() const
+{
+    return WTF::switchOn(m_value,
+        [](const CSS::Number<>& number) {
+            // Only a literal counts. The parser does not keep math functions today, so this is a guard.
+            return !!number.raw();
+        },
+        [](const CSS::LengthPercentage<>& length) {
+            if (auto raw = length.raw())
+                return unitCategory(toCSSUnitType(raw->unit)) == CSSUnitCategory::AbsoluteLength;
+            return false;
+        }
+    );
+}
+
 float SVGLengthValue::value(const SVGLengthContext& context) const
 {
     auto result = valueForBindings(context);
