@@ -88,7 +88,7 @@ NODELETE static TriState equalToStringImpl(JSValue value, StringImpl* stringImpl
     return triState(WTF::equal(stringImpl, string));
 }
 
-const StringImpl* LazyJSValue::tryGetStringImpl() const
+StringImpl* LazyJSValue::tryGetStringImpl() const
 {
     switch (m_kind) {
     case KnownStringImpl:
@@ -118,11 +118,11 @@ String LazyJSValue::tryGetString() const
 
     case KnownValue:
     case KnownStringImpl:
-        if (const StringImpl* string = tryGetStringImpl()) {
+        if (auto* string = tryGetStringImpl()) {
             unsigned ginormousStringLength = 10000;
             if (string->length() > ginormousStringLength)
                 return String();
-            return const_cast<StringImpl*>(string);
+            return String { string };
         }
 
         return String();

@@ -120,7 +120,7 @@ public:
     void dumpInContext(PrintStream&, DumpContext*) const;
     
 private:
-    NODELETE const StringImpl* tryGetStringImpl() const;
+    NODELETE StringImpl* tryGetStringImpl() const;
     
     union {
         FrozenValue* value;

@@ -581,6 +581,15 @@ static bool expectedRelation(std::string_view row, size_t column)
     return row[column] == '1';
 }
 
+static RefPtr<StringImpl> clone(const RefPtr<StringImpl>& string)
+{
+    if (!string)
+        return nullptr;
+    if (string->is8Bit())
+        return StringImpl::create(string->span8());
+    return StringImpl::create(string->span16());
+}
+
 TEST(WTF_StringImplFunctions, Equality)
 {
     auto samples = sampleStrings();
@@ -590,7 +599,7 @@ TEST(WTF_StringImplFunctions, Equality)
         for (size_t bIndex = 0; bIndex < samples.size(); ++bIndex) {
             SCOPED_TRACE(bIndex);
             RefPtr<StringImpl> aPointer = samples[aIndex];
-            RefPtr<StringImpl> bPointer = samples[bIndex] ? RefPtr { samples[bIndex]->isolatedCopy() } : nullptr;
+            RefPtr<StringImpl> bPointer = clone(samples[bIndex]);
             EXPECT_EQ(expectedRelation(expected.equal, bIndex), equal(aPointer, bPointer));
             EXPECT_EQ(expectedRelation(expected.equal, bIndex), equal(aPointer.get(), bPointer));
             EXPECT_EQ(expectedRelation(expected.equal, bIndex), equal(aPointer, bPointer.get()));

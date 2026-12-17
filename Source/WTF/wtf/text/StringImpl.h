@@ -578,11 +578,6 @@ public:
         return copyElements(spanReinterpretCast<uint8_t>(destination), spanReinterpretCast<const uint16_t>(source));
     }
 
-    // Some string features, like reference counting and the atomicity flag, are not
-    // thread-safe. We achieve thread safety by isolation, giving each thread
-    // its own copy of the string.
-    Ref<StringImpl> isolatedCopy() const;
-
     WTF_EXPORT_PRIVATE Ref<StringImpl> substring(unsigned position, unsigned length = MaxLength);
 
     char16_t at(unsigned) const;
@@ -690,7 +685,6 @@ private:
     NODELETE WTF_EXPORT_PRIVATE size_t find(std::span<const Latin1Character>, size_t start);
     NODELETE WTF_EXPORT_PRIVATE size_t reverseFind(std::span<const Latin1Character>, size_t start);
 
-    bool requiresCopy() const;
     template<typename T> const T* tailPointer() const;
     template<typename T> T* tailPointer();
     StringImpl* const& substringBuffer() const;
@@ -1046,19 +1040,6 @@ template<unsigned characterCount> constexpr StringImplShape::StringImplShape(uin
     , m_length(length)
 {
     RELEASE_ASSERT(length <= MaxLength);
-}
-
-inline Ref<StringImpl> StringImpl::isolatedCopy() const
-{
-    if (!requiresCopy()) {
-        if (is8Bit())
-            return StringImpl::createWithoutCopying(span8());
-        return StringImpl::createWithoutCopying(span16());
-    }
-
-    if (is8Bit())
-        return create(span8());
-    return create(span16());
 }
 
 inline bool StringImpl::containsOnlyASCII() const
@@ -1453,16 +1434,6 @@ inline constexpr bool StringImpl::isValidLength(size_t length)
 template<typename T> constexpr size_t StringImpl::tailOffset()
 {
     return roundUpToMultipleOf<alignof(T)>(offsetof(StringImpl, m_length) + sizeof(StringImpl::m_length));
-}
-
-inline bool StringImpl::requiresCopy() const
-{
-    if (bufferOwnership() != BufferInternal)
-        return true;
-
-    if (is8Bit())
-        return m_data8 == tailPointer<Latin1Character>();
-    return m_data16 == tailPointer<char16_t>();
 }
 
 WTF_ALLOW_UNSAFE_BUFFER_USAGE_BEGIN
