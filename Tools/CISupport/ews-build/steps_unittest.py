@@ -9539,6 +9539,44 @@ class TestFindModifiedLayoutTestsFilterScript(unittest.TestCase):
             f'{self.WPT}/fetch/api/basic/accept-header.any.worker.html',
         ])
 
+    def test_matches_baselines_to_the_tests_they_belong_to(self):
+        expectations = '\n'.join([
+            '',
+            'Tests to run (9)',
+            'fast/plain.html                                      [\'PASS\']',
+            'fast/plain_sibling.html                              [\'PASS\']',
+            f'{self.WPT}/pointerevents/touch.https.html?touch     [\'PASS\']',
+            f'{self.WPT}/pointerevents/touch.https.html?pen       [\'PASS\']',
+            f'{self.WPT}/media/record.html?a|b                    [\'PASS\']',
+            f'{self.WPT}/media/other.html?kind=a_b                [\'PASS\']',
+            f'{self.WPT}/media/another.html?kind=a_b              [\'PASS\']',
+            f'{self.WPT}/dom/fragment.html#part_1                 [\'PASS\']',
+            f'{self.WPT}/dom/record.html                          [\'PASS\']',
+            '',
+        ])
+        result = self.run_filter(expectations, [
+            'fast/plain-expected.txt',
+            f'{self.WPT}/pointerevents/touch.https_touch-expected.txt',
+            f'{self.WPT}/media/record_a_b-expected.txt',
+            f'{self.WPT}/media/other_kind=a_b-expected.txt',
+            f'{self.WPT}/dom/fragment_part_1-expected.txt',
+        ])
+        self.assertEqual(result.returncode, 0)
+        # Not selected: plain_sibling (another test), touch's "?pen" variant, another.html (same variant, other test), dom/record.html.
+        self.assertEqual(result.stdout.splitlines(), [
+            'fast/plain.html',
+            f'{self.WPT}/dom/fragment.html',
+            f'{self.WPT}/media/other.html',
+            f'{self.WPT}/media/record.html',
+            f'{self.WPT}/pointerevents/touch.https.html',
+        ])
+
+    def test_baseline_of_a_test_that_is_not_run_matches_nothing(self):
+        expectations = '\n'.join(['', 'Tests to skip (1)', 'fast/skipped.html  [\'SKIP\']', '', 'Tests to run (1)', 'fast/other.html  [\'PASS\']', ''])
+        result = self.run_filter(expectations, ['fast/skipped-expected.txt', 'fast/missing-expected.txt'])
+        self.assertEqual(result.returncode, 0)
+        self.assertEqual(result.stdout, '')
+
     def test_chunk_lines_respects_max_bytes(self):
         chunks = list(FindModifiedLayoutTests._chunk_lines(['a.html', 'b.html', 'c.html', 'd.html'], max_bytes=15))
         self.assertEqual(chunks, ['a.html\nb.html\n', 'c.html\nd.html\n'])
@@ -9615,7 +9653,7 @@ class TestFindModifiedLayoutTests(BuildStepMixinAdditions, unittest.TestCase):
     WPT = 'imported/w3c/web-platform-tests'
 
     @defer.inlineCallbacks
-    def check_modified_tests(self, changed_files, tests_in_expectations, expected_tests, expectation_changes=(), filter_exit_code=0):
+    def check_modified_tests(self, changed_files, tests_in_expectations, expected_tests, expectation_changes=(), filter_exit_code=0, expected_file_candidates=()):
         """
         Runs the step where the pull request changes `changed_files` and `expectation_changes`, and
         new-expectations.txt on the worker lists `tests_in_expectations` under "Tests to run".
@@ -9629,7 +9667,7 @@ class TestFindModifiedLayoutTests(BuildStepMixinAdditions, unittest.TestCase):
             diff_command = diff_command.log('stdio', stdout=''.join(f'+{test} [ Pass ]\n' for test in expectation_changes))
         commands = [diff_command.exit(0)]
 
-        candidate_paths = sorted({FindModifiedLayoutTests._strip_layout_tests_prefix(path) for path in FindModifiedLayoutTests().find_test_names_from_changed_files(changed_files_output)})
+        candidate_paths = sorted({FindModifiedLayoutTests._strip_layout_tests_prefix(path) for path in FindModifiedLayoutTests().find_test_names_from_changed_files(changed_files_output)} | set(expected_file_candidates))
         if candidate_paths:
             filter_command = ExpectShell(
                 workdir='wkdir',
@@ -9698,6 +9736,41 @@ class TestFindModifiedLayoutTests(BuildStepMixinAdditions, unittest.TestCase):
             tests_in_expectations=[],
             expected_tests=['LayoutTests/http/tests/events/d.html'],
             expectation_changes=['http/tests/events/d.html'],
+        )
+
+    def test_expected_file_only_change(self):
+        return self.check_modified_tests(
+            changed_files=[f'LayoutTests/{self.WPT}/dom/foo.any-expected.txt', 'LayoutTests/fast/bar-expected.txt'],
+            expected_file_candidates=[f'{self.WPT}/dom/foo.any-expected.txt', 'fast/bar-expected.txt'],
+            tests_in_expectations=[f'{self.WPT}/dom/foo.any.html', 'fast/bar.html'],
+            expected_tests=[f'LayoutTests/{self.WPT}/dom/foo.any.html', 'LayoutTests/fast/bar.html'],
+        )
+
+    def test_expected_file_under_platform_directory(self):
+        # The test is in the shared directory (fast/bar.html) or beside the result (platform/ios/baz.html).
+        return self.check_modified_tests(
+            changed_files=['LayoutTests/platform/mac-wk2/fast/bar-expected.txt', 'LayoutTests/platform/ios/baz-expected.txt'],
+            expected_file_candidates=['fast/bar-expected.txt', 'platform/mac-wk2/fast/bar-expected.txt', 'baz-expected.txt', 'platform/ios/baz-expected.txt'],
+            tests_in_expectations=['fast/bar.html', 'platform/ios/baz.html'],
+            expected_tests=['LayoutTests/fast/bar.html', 'LayoutTests/platform/ios/baz.html'],
+        )
+
+    def test_expected_file_for_test_the_queue_does_not_run(self):
+        return self.check_modified_tests(
+            changed_files=[f'LayoutTests/{self.WPT}/dom/foo.any-expected.txt'],
+            expected_file_candidates=[f'{self.WPT}/dom/foo.any-expected.txt'],
+            tests_in_expectations=[],
+            expected_tests=[],
+        )
+
+    def test_expected_file_without_readable_expectations(self):
+        # Without new-expectations.txt there is no telling which test an -expected.txt belongs to.
+        return self.check_modified_tests(
+            changed_files=['LayoutTests/fast/bar-expected.txt', 'LayoutTests/fast/forms/select.html'],
+            expected_file_candidates=['fast/bar-expected.txt'],
+            tests_in_expectations=[],
+            expected_tests=['LayoutTests/fast/forms/select.html'],
+            filter_exit_code=2,
         )
 
     @defer.inlineCallbacks

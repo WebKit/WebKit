@@ -1954,6 +1954,7 @@ class FindModifiedLayoutTests(shell.ShellCommand, AnalyzeChange):
     # Tools/Scripts/webkitpy/layout_tests/controllers/layout_test_finder.py.
     TEST_EXTENSIONS = ('html', 'shtml', 'xhtml', 'xht', 'htm', 'svg', 'xml', 'mht', 'php', 'pl', 'py')
     RE_CHANGED_FILE = re.compile(br'^\+\+\+ (?P<path>LayoutTests/.+)$')
+    EXPECTED_FILE_SUFFIX = '-expected.txt'
     # Expectation lines look like "path/to/test.html  ['PASS']", with a variant after the extension if any.
     RE_TEST_IN_EXPECTATIONS = re.compile(r'^\+(?P<test_name>.+?\.(?:{}))(?=[?#\s]|$)'.format('|'.join(TEST_EXTENSIONS)), re.MULTILINE)
     DIRECTORIES_TO_IGNORE = ['reference', 'reftest', 'resources', 'support', 'script-tests', 'tools']
@@ -1975,10 +1976,13 @@ class FindModifiedLayoutTests(shell.ShellCommand, AnalyzeChange):
     MAX_STDIN_BYTES = 256 * 1024
     # Reads candidate test paths or globs (one per line, relative to LayoutTests/) from stdin and
     # prints the concrete tests that appear under a "Tests to run" section of new-expectations.txt.
+    # A candidate ending in -expected.txt selects the tests whose baseline it is, named as in
+    # webkitpy's Port (test_name_and_variant, sanitized_variant).
     # Exits non-zero if the file is missing or has no "Tests to run" section, so the caller can fall back.
     FILTER_TESTS_TO_RUN_SCRIPT = '\n'.join([
-        'import fnmatch, sys',
+        'import fnmatch, os, re, sys',
         'candidates = [line.strip() for line in sys.stdin if line.strip()]',
+        'baselines = {c[:-len("-expected.txt")] for c in candidates if c.endswith("-expected.txt")}',
         'exact = {c for c in candidates if "*" not in c}',
         'globs_by_dir = {}',
         'other_globs = []',
@@ -1989,6 +1993,10 @@ class FindModifiedLayoutTests(shell.ShellCommand, AnalyzeChange):
         '            other_globs.append(c)',
         '        else:',
         '            globs_by_dir.setdefault(dirname, []).append(c)',
+        'def baseline_root(test):',
+        '    name, separator, variant = test.partition("?" if "?" in test else "#")',
+        '    root = os.path.splitext(name)[0]',
+        '    return root + "_" + re.sub(r"[|* <>:/%]", "_", variant) if separator else root',
         'in_tests_to_run = False',
         'saw_tests_to_run = False',
         'matched = set()',
@@ -2004,8 +2012,9 @@ class FindModifiedLayoutTests(shell.ShellCommand, AnalyzeChange):
         '            elif stripped.startswith("Tests to skip (") and stripped.endswith(")"):',
         '                in_tests_to_run = False',
         '            elif in_tests_to_run:',
-        '                test = stripped.split()[0].split("?", 1)[0].split("#", 1)[0]',
-        '                if test in exact or any(fnmatch.fnmatchcase(test, p) for p in globs_by_dir.get(test.rpartition("/")[0], ())) or (other_globs and any(fnmatch.fnmatchcase(test, p) for p in other_globs)):',
+        '                full_name = stripped.split()[0]',
+        '                test = full_name.split("?", 1)[0].split("#", 1)[0]',
+        '                if test in exact or any(fnmatch.fnmatchcase(test, p) for p in globs_by_dir.get(test.rpartition("/")[0], ())) or (other_globs and any(fnmatch.fnmatchcase(test, p) for p in other_globs)) or (baselines and baseline_root(full_name) in baselines):',
         '                    matched.add(test)',
         'except OSError:',
         '    sys.exit(2)',
@@ -2093,11 +2102,13 @@ class FindModifiedLayoutTests(shell.ShellCommand, AnalyzeChange):
 
         yield self._addToLog('stdio', '\nLooking for layout test changes...\n')
         tests_from_changed_files = self.find_test_names_from_changed_files(changed_files)
-        if tests_from_changed_files:
+        expected_files = self.find_expected_files_from_changed_files(changed_files)
+        if tests_from_changed_files or expected_files:
             # Changed files can include tests that this queue excludes (e.g. WPT on a non-WPT queue) or
             # skips. GetUpdatedTestExpectations already ran run-webkit-tests --print-expectations with
             # this queue's additionalArguments, so keep only tests it listed under "Tests to run".
-            runnable_tests = yield self._filter_tests_in_expectations(tests_from_changed_files)
+            # An -expected.txt doesn't say its test's extension or variant, so the filter finds its tests.
+            runnable_tests = yield self._filter_tests_in_expectations(tests_from_changed_files + expected_files)
             if runnable_tests is None:
                 yield self._addToLog('stdio', f'\nCould not read runnable tests from {self.EXPECTATIONS_FILE}; keeping all modified layout tests.\n')
             else:
@@ -2105,6 +2116,9 @@ class FindModifiedLayoutTests(shell.ShellCommand, AnalyzeChange):
                 tests_not_run = [test for test in tests_from_changed_files if not self._candidate_matched(test, runnable_set)]
                 if tests_not_run:
                     yield self._addToLog('stdio', '\nIgnoring {} modified layout test(s) that this queue does not run: {}\n'.format(len(tests_not_run), tests_not_run[:self.MAX_MODIFIED_TESTS]))
+                tests_from_expected_files = [test for test in runnable_tests if not any(layout_test_matches_pattern(test, changed) for changed in tests_from_changed_files)]
+                if tests_from_expected_files:
+                    yield self._addToLog('stdio', f'\nTests for changed {self.EXPECTED_FILE_SUFFIX} files: {tests_from_expected_files[:self.MAX_MODIFIED_TESTS]}\n')
                 tests_from_changed_files = runnable_tests
 
         for test in tests_from_changed_files:
@@ -2129,6 +2143,16 @@ class FindModifiedLayoutTests(shell.ShellCommand, AnalyzeChange):
             self.build.results = SKIPPED
             self.build.buildFinished([f"Pull request {self.getProperty('github.number', '')} doesn't have relevant changes"], SKIPPED)
         return defer.returnValue(self.results)
+
+    def find_expected_files_from_changed_files(self, changed_files):
+        expected_files = set()
+        for line in changed_files.splitlines():
+            match = self.RE_CHANGED_FILE.search(line)
+            path = match.group('path').decode('utf-8', errors='replace') if match else ''
+            if path.endswith(self.EXPECTED_FILE_SUFFIX):
+                # The test may be under platform/<name>/ or in the shared directory.
+                expected_files |= {path, re.sub(r'^LayoutTests/platform/[^/]+/', 'LayoutTests/', path)}
+        return sorted(expected_files)
 
     def find_test_names_from_changed_files(self, changed_files):
         tests = set()
