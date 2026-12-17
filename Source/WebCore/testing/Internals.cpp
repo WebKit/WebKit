@@ -7861,6 +7861,19 @@ bool Internals::isHardwareVP9DecoderExpected()
 #endif
 }
 
+bool Internals::supportsH264LowLatencyEncodingForMainAndHighProfiles()
+{
+#if PLATFORM(IOS_FAMILY_SIMULATOR)
+    // The simulator has no low-latency encoder.
+    return false;
+#elif PLATFORM(COCOA) && CPU(X86_64)
+    // Intel's H.264 Main and High low-latency encoders do not allow decoding without buffering.
+    return false;
+#else
+    return true;
+#endif
+}
+
 bool Internals::supportsAudioSession() const
 {
 #if USE(AUDIO_SESSION)

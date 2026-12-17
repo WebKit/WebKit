@@ -284,7 +284,12 @@ static uint32_t maxBitrateKbps(H264Level level)
 Ref<GPUVideoEncoderVTBH264> GPUVideoEncoderVTBH264::create(CreationInfo&& creationInfo, const Vector<std::pair<String, String>>& parameters, GPUVideoEncoderCallback&& callback, GPUVideoEncoderDescriptionCallback&& descriptionCallback, GPUVideoEncoderErrorCallback&& errorCallback)
 {
     auto profileLevelId = computeH264ProfileLevelId(parameters);
-    return adoptRef(*new GPUVideoEncoderVTBH264(WTF::move(creationInfo), extractVTProfileLevel(profileLevelId), maxBitrateKbps(profileLevelId.level) * 1000, WTF::move(callback), WTF::move(descriptionCallback), WTF::move(errorCallback)));
+    RetainPtr profileLevel = extractVTProfileLevel(profileLevelId);
+#if CPU(X86_64) && !PLATFORM(IOS_FAMILY_SIMULATOR)
+    if (creationInfo.isLowLatencyEnabled && (profileLevelId.profile == H264Profile::ConstrainedBaseline || profileLevelId.profile == H264Profile::Baseline))
+        profileLevel = PAL::kVTProfileLevel_H264_ConstrainedBaseline_AutoLevel;
+#endif
+    return adoptRef(*new GPUVideoEncoderVTBH264(WTF::move(creationInfo), WTF::move(profileLevel), maxBitrateKbps(profileLevelId.level) * 1000, WTF::move(callback), WTF::move(descriptionCallback), WTF::move(errorCallback)));
 }
 
 GPUVideoEncoderVTBH264::GPUVideoEncoderVTBH264(CreationInfo&& creationInfo, RetainPtr<CFStringRef>&& profileLevel, uint32_t defaultBitrateBps, GPUVideoEncoderCallback&& callback, GPUVideoEncoderDescriptionCallback&& descriptionCallback, GPUVideoEncoderErrorCallback&& errorCallback)
