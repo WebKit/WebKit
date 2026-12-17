@@ -2043,9 +2043,8 @@ class TestAnalyzeCompileWebKitResults(BuildStepMixinAdditions, unittest.TestCase
         self.setProperty('github.number', '1234')
         self.setProperty('github.head.sha', '7496f8ecc4cc8011f19c8cc1bc7b18fe4a88ad5c')
         self.expect_outcome(result=FAILURE, state_string='Hash 7496f8ec for PR 1234 does not build (failure)')
-        rc = self.run_step()
         self.expect_property('build_finish_summary', 'Hash 7496f8ec for PR 1234 does not build')
-        return rc
+        return self.run_step()
 
 
     @expectedFailure
@@ -2355,10 +2354,9 @@ class TestRunJavaScriptCoreTests(BuildStepMixinAdditions, unittest.TestCase):
             .log('json', stdout=self.jsc_single_stress_test_failure),
         )
         self.expect_outcome(result=FAILURE, state_string='Found 1 jsc stress test failure: stress/switch-on-char-llint-rope.js.dfg-eager')
-        rc = self.run_step()
         self.expect_property(self.prefix + 'stress_test_failures', ['stress/switch-on-char-llint-rope.js.dfg-eager'])
         self.expect_property(self.prefix + 'binary_failures', None)
-        return rc
+        return self.run_step()
 
     @expectedFailure
     def test_lot_of_stress_test_failure(self):
@@ -2374,10 +2372,9 @@ class TestRunJavaScriptCoreTests(BuildStepMixinAdditions, unittest.TestCase):
             .log('json', stdout=self.jsc_multiple_stress_test_failures),
         )
         self.expect_outcome(result=FAILURE, state_string='Found 14 jsc stress test failures: stress/switch-on-char-llint-rope.js.dfg-eager, stress/switch-on-char-llint-rope.js.dfg-eager-no-cjit-validate, stress/switch-on-char-llint-rope.js.eager-jettison-no-cjit, stress/switch-on-char-llint-rope.js.ftl-eager, stress/switch-on-char-llint-rope.js.ftl-eager-no-cjit ...')
-        rc = self.run_step()
         self.expect_property(self.prefix + 'stress_test_failures', ["stress/switch-on-char-llint-rope.js.dfg-eager", "stress/switch-on-char-llint-rope.js.dfg-eager-no-cjit-validate", "stress/switch-on-char-llint-rope.js.eager-jettison-no-cjit", "stress/switch-on-char-llint-rope.js.ftl-eager", "stress/switch-on-char-llint-rope.js.ftl-eager-no-cjit", "stress/switch-on-char-llint-rope.js.ftl-eager-no-cjit-b3o1", "stress/switch-on-char-llint-rope.js.ftl-no-cjit-b3o0", "stress/switch-on-char-llint-rope.js.ftl-no-cjit-no-inline-validate", "stress/switch-on-char-llint-rope.js.ftl-no-cjit-no-put-stack-validate", "stress/switch-on-char-llint-rope.js.ftl-no-cjit-small-pool", "stress/switch-on-char-llint-rope.js.ftl-no-cjit-validate-sampling-profiler", "stress/switch-on-char-llint-rope.js.no-cjit-collect-continuously", "stress/switch-on-char-llint-rope.js.no-cjit-validate-phases", "stress/switch-on-char-llint-rope.js.no-ftl"])
         self.expect_property(self.prefix + 'binary_failures', None)
-        return rc
+        return self.run_step()
 
     @expectedFailure
     def test_masm_failure(self):
@@ -2393,10 +2390,9 @@ class TestRunJavaScriptCoreTests(BuildStepMixinAdditions, unittest.TestCase):
             .log('json', stdout=self.jsc_masm_failure),
         )
         self.expect_outcome(result=FAILURE, state_string='JSC test binary failure: testmasm')
-        rc = self.run_step()
         self.expect_property(self.prefix + 'stress_test_failures', None)
         self.expect_property(self.prefix + 'binary_failures', ['testmasm'])
-        return rc
+        return self.run_step()
 
     def test_b3_and_stress_test_failure(self):
         self.configureStep(platform='mac', fullPlatform='mac-highsierra', configuration='release')
@@ -2411,10 +2407,9 @@ class TestRunJavaScriptCoreTests(BuildStepMixinAdditions, unittest.TestCase):
             .log('json', stdout=self.jsc_b3_and_stress_test_failure),
         )
         self.expect_outcome(result=FAILURE, state_string='Found 1 jsc stress test failure: stress/weakset-gc.js, JSC test binary failure: testb3')
-        rc = self.run_step()
         self.expect_property(self.prefix + 'stress_test_failures', ['stress/weakset-gc.js'])
         self.expect_property(self.prefix + 'binary_failures', ['testb3'])
-        return rc
+        return self.run_step()
 
     def test_dfg_air_and_stress_test_failure(self):
         self.configureStep(platform='jsc-only', fullPlatform='jsc-only', configuration='release')
@@ -2429,10 +2424,9 @@ class TestRunJavaScriptCoreTests(BuildStepMixinAdditions, unittest.TestCase):
             .log('json', stdout=self.jsc_dfg_air_and_stress_test_failure),
         )
         self.expect_outcome(result=FAILURE, state_string='Found 1 jsc stress test failure: stress/weakset-gc.js, JSC test binary failures: testair, testdfg')
-        rc = self.run_step()
         self.expect_property(self.prefix + 'stress_test_failures', ['stress/weakset-gc.js'])
         self.expect_property(self.prefix + 'binary_failures', ['testair', 'testdfg'])
-        return rc
+        return self.run_step()
 
     @expectedFailure
     def test_success_with_flaky(self):
@@ -2448,11 +2442,10 @@ class TestRunJavaScriptCoreTests(BuildStepMixinAdditions, unittest.TestCase):
             .log('json', stdout=self.jsc_passed_with_flaky),
         )
         self.expect_outcome(result=SUCCESS, state_string='Passed JSC tests (1 flaky)')
-        rc = self.run_step()
         self.expect_property(self.prefix + 'flaky_and_passed', {'stress/switch-on-char-llint-rope.js.default': {'P': '7', 'T': '10'}})
         self.expect_property(self.prefix + 'stress_test_failures', None)
         self.expect_property(self.prefix + 'binary_test_failures', None)
-        return rc
+        return self.run_step()
 
     def test_stress_test_failure_with_results(self) -> defer.Deferred:
         self.configureStep(platform='mac', fullPlatform='mac-highsierra', configuration='release')
@@ -2467,10 +2460,9 @@ class TestRunJavaScriptCoreTests(BuildStepMixinAdditions, unittest.TestCase):
             .log('json', stdout=self.jsc_stress_test_failure_with_results),
         )
         self.expect_outcome(result=FAILURE, state_string='Found 1 jsc stress test failure: stress/weakset-gc.js')
-        rc = self.run_step()
         self.expect_property(self.prefix + 'stress_test_failures', ['stress/weakset-gc.js'])
         self.expect_property(self.prefix + 'results', {'stress/weakset-gc.js': {'report': 'REGRESSION', 'expected': 'PASS', 'actual': 'FAIL'}})
-        return rc
+        return self.run_step()
 
     def test_too_many_stress_test_failures_does_not_set_results(self) -> defer.Deferred:
         self.configureStep(platform='mac', fullPlatform='mac-highsierra', configuration='release')
@@ -2485,9 +2477,8 @@ class TestRunJavaScriptCoreTests(BuildStepMixinAdditions, unittest.TestCase):
             .log('json', stdout=self.jsc_too_many_stress_test_failures_with_results),
         )
         self.expect_outcome(result=FAILURE, state_string='Found 1001 jsc stress test failures: stress/test-0.js, stress/test-1.js, stress/test-2.js, stress/test-3.js, stress/test-4.js ...')
-        rc = self.run_step()
         self.expect_no_property(self.prefix + 'results')
-        return rc
+        return self.run_step()
 
 
 class TestRunJavaScriptCoreTestsResultsDBIgnoreBranch(BuildStepMixinAdditions, unittest.TestCase):
@@ -2654,12 +2645,11 @@ class TestRunJSCTestsWithoutChange(BuildStepMixinAdditions, unittest.TestCase):
             .exit(2),
         )
         self.expect_outcome(result=FAILURE, state_string='Found 1 jsc stress test failure: stress/weakset-gc.js, JSC test binary failure: testb3')
-        rc = self.run_step()
         self.expect_property('jsc_stress_test_failures_filtered', ['stress/force-error.js.bytecode-cache'])
         self.expect_property('jsc_binary_failures_filtered', ['testapi'])
         self.expect_property('jsc_clean_tree_stress_test_failures_filtered', ['stress/weakset-gc.js'])
         self.expect_property('jsc_clean_tree_binary_failures_filtered', ['testb3'])
-        return rc
+        return self.run_step()
 
     @defer.inlineCallbacks
     def test_does_not_excuse_a_flaky_verdict(self) -> Generator[Any, Any, None]:
@@ -3215,7 +3205,6 @@ ts","version":4,"num_passes":42158,"pixel_tests_enabled":false,"date":"11:28AM o
             .log('json', stdout=self.results_json_regressions),
         )
         self.expect_outcome(result=FAILURE, state_string='layout-tests (failure)')
-        rc = self.run_step()
         self.expect_property(self.property_exceed_failure_limit, True)
         self.expect_property(self.property_failures,
                              ['imported/blink/storage/indexeddb/blob-valid-before-commit.html',
@@ -3228,7 +3217,7 @@ ts","version":4,"num_passes":42158,"pixel_tests_enabled":false,"date":"11:28AM o
                               'imported/w3c/web-platform-tests/wasm/jsapi/instance/constructor-bad-imports.any.html',
                               'imported/w3c/web-platform-tests/wasm/jsapi/interface.any.html',
                               'imported/w3c/web-platform-tests/wasm/jsapi/interface.any.worker.html'])
-        return rc
+        return self.run_step()
 
     def test_parse_results_json_flakes(self):
         self.configureStep()
@@ -3245,10 +3234,9 @@ ts","version":4,"num_passes":42158,"pixel_tests_enabled":false,"date":"11:28AM o
             .log('json', stdout=self.results_json_flakes),
         )
         self.expect_outcome(result=SUCCESS, state_string='Passed layout tests')
-        rc = self.run_step()
         self.expect_property(self.property_exceed_failure_limit, False)
         self.expect_property(self.property_failures, [])
-        return rc
+        return self.run_step()
 
     def test_parse_results_json_flakes_and_regressions(self):
         self.configureStep()
@@ -3265,10 +3253,9 @@ ts","version":4,"num_passes":42158,"pixel_tests_enabled":false,"date":"11:28AM o
             .log('json', stdout=self.results_json_mix_flakes_and_regression),
         )
         self.expect_outcome(result=FAILURE, state_string='layout-tests (failure)')
-        rc = self.run_step()
         self.expect_property(self.property_exceed_failure_limit, False)
         self.expect_property(self.property_failures, ['fast/scrolling/ios/reconcile-layer-position-recursive.html'])
-        return rc
+        return self.run_step()
 
     def test_parse_results_json_with_newlines(self):
         self.configureStep()
@@ -3285,10 +3272,9 @@ ts","version":4,"num_passes":42158,"pixel_tests_enabled":false,"date":"11:28AM o
             .log('json', stdout=self.results_json_with_newlines),
         )
         self.expect_outcome(result=FAILURE, state_string='layout-tests (failure)')
-        rc = self.run_step()
         self.expect_property(self.property_exceed_failure_limit, False)
         self.expect_property(self.property_failures, ['fast/scrolling/ios/reconcile-layer-position-recursive.html'])
-        return rc
+        return self.run_step()
 
     @expectedFailure
     def test_parse_results_invalid_json(self):
@@ -3306,10 +3292,9 @@ ts","version":4,"num_passes":42158,"pixel_tests_enabled":false,"date":"11:28AM o
             .log('json', stdout=self.results_json_with_newlines + " non-JSON nonsense\n"),
         )
         self.expect_outcome(result=FAILURE, state_string='layout-tests (failure)')
-        rc = self.run_step()
         self.expect_property(self.property_exceed_failure_limit, None)
         self.expect_property(self.property_failures, None)
-        return rc
+        return self.run_step()
 
     def test_parse_results_json_with_missing_results(self):
         self.configureStep()
@@ -3326,12 +3311,11 @@ ts","version":4,"num_passes":42158,"pixel_tests_enabled":false,"date":"11:28AM o
             .log('json', stdout=self.results_with_missing_results),
         )
         self.expect_outcome(result=FAILURE, state_string='layout-tests (failure)')
-        rc = self.run_step()
         self.expect_property(self.property_exceed_failure_limit, False)
         self.expect_property(self.property_failures,
                              ['http/wpt/css/css-highlight-api/highlight-image-expected-mismatched.html',
                               'http/wpt/css/css-highlight-api/highlight-image.html'])
-        return rc
+        return self.run_step()
 
     def test_unexpected_error(self):
         self.configureStep()
@@ -3509,9 +3493,8 @@ ts","version":4,"num_passes":42158,"pixel_tests_enabled":false,"date":"11:28AM o
             .exit(0),
         )
         self.expect_outcome(result=SUCCESS, state_string='Passed layout tests')
-        rc = self.run_step()
         self.expect_property('build_summary', 'Found flaky tests: test1, test2')
-        return rc
+        return self.run_step()
 
     def test_first_run_failed_unexpectedly(self):
         self.configureStep()
@@ -3528,9 +3511,8 @@ ts","version":4,"num_passes":42158,"pixel_tests_enabled":false,"date":"11:28AM o
             .exit(0),
         )
         self.expect_outcome(result=SUCCESS, state_string='Passed layout tests')
-        rc = self.run_step()
         self.expect_property('build_summary', 'Passed layout tests')
-        return rc
+        return self.run_step()
 
     def test_too_many_flaky_failures_in_first_and_second_run(self):
         self.configureStep()
@@ -3681,9 +3663,8 @@ class TestRunWebKitTestsInStressMode(BuildStepMixinAdditions, unittest.TestCase)
             .exit(2),
         )
         self.expect_outcome(result=FAILURE, state_string='layout-tests (failure)')
-        rc = self.run_step()
         self.expect_property('build_summary', 'Found test failures in stress mode')
-        return rc
+        return self.run_step()
 
     def test_success(self):
         self.configureStep()
@@ -3801,9 +3782,8 @@ class TestRunWebKitTestsInStressGuardmallocMode(BuildStepMixinAdditions, unittes
             .exit(2),
         )
         self.expect_outcome(result=FAILURE, state_string='layout-tests (failure)')
-        rc = self.run_step()
         self.expect_property('build_summary', 'Found test failures in stress mode')
-        return rc
+        return self.run_step()
 
 
 class TestRunWebKitTestsInSiteIsolationMode(BuildStepMixinAdditions, unittest.TestCase):
@@ -3844,9 +3824,8 @@ class TestRunWebKitTestsInSiteIsolationMode(BuildStepMixinAdditions, unittest.Te
             .exit(0),
         )
         self.expect_outcome(result=SUCCESS, state_string='Passed layout tests')
-        rc = self.run_step()
         self.expect_property('build_summary', 'Passed layout tests')
-        return rc
+        return self.run_step()
 
     def test_success_wk1(self):
         self.setup_step(RunWebKitTestsInSiteIsolationMode(layout_test_class=RunWebKit1Tests))
@@ -3885,9 +3864,8 @@ class TestRunWebKitTestsInSiteIsolationMode(BuildStepMixinAdditions, unittest.Te
             .exit(2),
         )
         self.expect_outcome(result=FAILURE, state_string='layout-tests (failure)')
-        rc = self.run_step()
         self.expect_property('build_summary', 'Found test failures in site isolation mode')
-        return rc
+        return self.run_step()
 
     def test_skipped_if_stress_mode_not_passed(self):
         self.configureStep()
@@ -4146,15 +4124,14 @@ Failed to upload test results to https://results.webkit.org/ (1 failed), exiting
             .exit(2),
         )
         self.expect_outcome(result=FAILURE, state_string='layout-tests (failure)')
-        with current_hostname(EWS_BUILD_HOSTNAMES[0]):
-            rc = self.run_step()
         self.expect_property(self.property_failures, ['fast/failing.html'])
         self.expect_property('clean_tree_run_flakies', ['fast/flaky.html'])
         self.expect_property('clean_tree_run_results', {
             'fast/flaky.html': {'report': 'FLAKY', 'expected': 'PASS', 'actual': 'TIMEOUT PASS'},
             'fast/failing.html': {'report': 'REGRESSION', 'expected': 'PASS', 'actual': 'TEXT'},
         })
-        return rc
+        with current_hostname(EWS_BUILD_HOSTNAMES[0]):
+            return self.run_step()
 
     def test_passing_clean_tree_skips_extracting_results(self):
         class Cmd:
@@ -4512,9 +4489,8 @@ class TestAnalyzeLayoutTestsResults(BuildStepMixinAdditions, unittest.TestCase):
         self.setProperty('second_run_failures', ["jquery/offset.html"])
         self.setProperty('clean_tree_run_failures', ["jquery/offset.html"])
         self.expect_outcome(result=SUCCESS, state_string='Passed layout tests')
-        rc = self.run_step()
         self.expect_property('build_summary', 'Found 1 pre-existing test failure: jquery/offset.html')
-        return rc
+        return self.run_step()
 
     def test_flaky_and_consistent_failures_without_clean_tree_failures(self):
         self.configureStep()
@@ -4522,10 +4498,9 @@ class TestAnalyzeLayoutTestsResults(BuildStepMixinAdditions, unittest.TestCase):
         self.setProperty('first_run_failures', ['test1', 'test2'])
         self.setProperty('second_run_failures', ['test1'])
         self.expect_outcome(result=FAILURE, state_string='Found 1 new test failure: test1 (failure)')
-        rc = self.run_step()
-        self.expect_property('comment_text', None)
+        self.expect_no_property('comment_text')
         self.expect_property('build_finish_summary', 'Found 1 new test failure: test1')
-        return rc
+        return self.run_step()
 
 
     def test_flaky_and_inconsistent_failures_without_clean_tree_failures(self):
@@ -4540,9 +4515,8 @@ class TestAnalyzeLayoutTestsResults(BuildStepMixinAdditions, unittest.TestCase):
         self.setProperty('first_run_failures', ['test1', 'test2'])
         self.setProperty('second_run_failures', [])
         self.expect_outcome(result=SUCCESS, state_string='Passed layout tests')
-        rc = self.run_step()
         self.expect_property('build_summary', ' Found flaky tests: test1, test2')
-        return rc
+        return self.run_step()
 
     def test_flaky_and_inconsistent_failures_with_clean_tree_failures(self):
         self.configureStep()
@@ -4550,9 +4524,8 @@ class TestAnalyzeLayoutTestsResults(BuildStepMixinAdditions, unittest.TestCase):
         self.setProperty('second_run_failures', ['test3'])
         self.setProperty('clean_tree_run_failures', ['test1', 'test2', 'test3'])
         self.expect_outcome(result=SUCCESS, state_string='Passed layout tests')
-        rc = self.run_step()
         self.expect_property('build_summary', 'Found 3 pre-existing test failures: test1, test2, test3 Found flaky tests: test1, test2, test3')
-        return rc
+        return self.run_step()
 
     def test_flaky_and_consistent_failures_with_clean_tree_failures(self):
         self.configureStep()
@@ -4568,9 +4541,8 @@ class TestAnalyzeLayoutTestsResults(BuildStepMixinAdditions, unittest.TestCase):
         self.setProperty('second_run_failures', ['test1', 'test2'])
         self.setProperty('clean_tree_run_failures', ['test1', 'test2', 'test4'])
         self.expect_outcome(result=SUCCESS, state_string='Passed layout tests')
-        rc = self.run_step()
         self.expect_property('build_summary', 'Found 3 pre-existing test failures: test1, test2, test4 Found flaky test: test3')
-        return rc
+        return self.run_step()
 
     def test_first_run_exceed_failure_limit(self):
         self.configureStep()
@@ -4607,9 +4579,8 @@ class TestAnalyzeLayoutTestsResults(BuildStepMixinAdditions, unittest.TestCase):
         self.setProperty('clean_tree_run_failures',  [f'test{i}' for i in range(0, 30)])
         message = 'Unable to confirm if test failures are introduced by change, retrying build'
         self.expect_outcome(result=SUCCESS, state_string=message)
-        rc = self.run_step()
         self.expect_property('build_summary', message)
-        return rc
+        return self.run_step()
 
     def test_retry_build_triggers_only_current_queue(self):
         self.configureStep()
@@ -4815,9 +4786,8 @@ class TestAnalyzeLayoutTestsResults(BuildStepMixinAdditions, unittest.TestCase):
         self.setProperty('second_run_failures', ['test1'])
         self.setProperty('clean_tree_run_failures', [f'test{i}' for i in range(0, 20)])
         self.expect_outcome(result=SUCCESS, state_string='Passed layout tests')
-        rc = self.run_step()
         self.expect_property('build_summary', 'Found 20 pre-existing test failures: test0, test1, test10, test11, test12, test13, test14, test15, test16, test17 ...')
-        return rc
+        return self.run_step()
 
     def test_change_introduces_lot_of_failures(self):
         self.configureStep()
@@ -4828,10 +4798,9 @@ class TestAnalyzeLayoutTestsResults(BuildStepMixinAdditions, unittest.TestCase):
         self.setProperty('second_run_failures', [f'test{i}' for i in range(0, 300)])
         failure_message = 'Failure limit exceeded. Found at least 300 new test failures: test0 test1 test10 test100 test101 test102 test103 test104 test105 test106 ...'
         self.expect_outcome(result=FAILURE, state_string=failure_message + ' (failure)')
-        rc = self.run_step()
-        self.expect_property('comment_text', failure_message)
+        self.expect_no_property('comment_text')
         self.expect_property('build_finish_summary', failure_message)
-        return rc
+        return self.run_step()
 
     def test_change_introduces_lot_of_flakiness(self):
         self.configureStep()
@@ -6178,10 +6147,10 @@ class TestRunWebKitTestsRedTree(BuildStepMixinAdditions, unittest.TestCase):
         mock_test_failures = self.layout_test_failures(first_run_failures, first_run_flakies, False)
         self.patch(LayoutTestFailures, 'results_from_string', lambda f: mock_test_failures)
         self.expect_outcome(result=FAILURE, state_string='layout-tests (failure)')
-        rc = self.run_step()
         # Note: first_run properties are considered to belong to RunWebKitTestsRedTree() in this case, so they should be set to mock_test_failures
         self.expect_property('first_run_failures', first_run_failures)
         self.expect_property('first_run_flakies', first_run_flakies)
+        rc = self.run_step()
         self.assertFalse(self.getProperty('first_results_exceed_failure_limit'))
         return rc
 
@@ -7647,14 +7616,14 @@ class TestRunWebKitTestsRepeatFailuresRedTree(BuildStepMixinAdditions, unittest.
         fake_layout_test_failures = self.layout_test_failures(fake_failing_tests, fake_flaky_tests, True)
         self.patch(LayoutTestFailures, 'results_from_string', lambda f: fake_layout_test_failures)
         self.expect_outcome(result=FAILURE, state_string='layout-tests (failure)')
-        rc = yield self.run_step()
         # first_run properties should not be set to fake_layout_test_failures when running RunWebKitTestsRepeatFailuresRedTree()
         self.expect_property('first_run_failures', first_run_failures)
         self.expect_property('first_run_flakies', first_run_flakies)
-        self.assertFalse(self.getProperty('first_results_exceed_failure_limit'))
         # Test also that this fake values are set _only_ for the properties this class should define
         self.expect_property('with_change_repeat_failures_results_nonflaky_failures', fake_failing_tests)
         self.expect_property('with_change_repeat_failures_results_flakies', fake_flaky_tests)
+        rc = yield self.run_step()
+        self.assertFalse(self.getProperty('first_results_exceed_failure_limit'))
         self.assertTrue(self.getProperty('with_change_repeat_failures_results_exceed_failure_limit'))
         return rc
 
@@ -7820,17 +7789,17 @@ class TestRunWebKitTestsRepeatFailuresWithoutChangeRedTree(BuildStepMixinAdditio
         fake_layout_test_failures = self.layout_test_failures(fake_failing_tests, fake_flaky_tests, True)
         self.patch(LayoutTestFailures, 'results_from_string', lambda f: fake_layout_test_failures)
         self.expect_outcome(result=FAILURE, state_string='layout-tests (failure)')
-        rc = yield self.run_step()
         # first_run properties should not be set to fake_layout_test_failures when running RunWebKitTestsRepeatFailuresWithoutChangeRedTree()
         self.expect_property('first_run_failures', first_run_failures)
         self.expect_property('first_run_flakies', first_run_flakies)
-        self.assertFalse(self.getProperty('first_results_exceed_failure_limit'))
         self.expect_property('with_change_repeat_failures_results_nonflaky_failures', with_change_repeat_failures_results_nonflaky_failures)
         self.expect_property('with_change_repeat_failures_results_flakies', with_change_repeat_failures_results_flakies)
-        self.assertFalse(self.getProperty('with_change_repeat_failures_timedout'))
         # Test also that this fake values are set _only_ for the properties this class should define
         self.expect_property('without_change_repeat_failures_results_nonflaky_failures', fake_failing_tests)
         self.expect_property('without_change_repeat_failures_results_flakies', fake_flaky_tests)
+        rc = yield self.run_step()
+        self.assertFalse(self.getProperty('first_results_exceed_failure_limit'))
+        self.assertFalse(self.getProperty('with_change_repeat_failures_timedout'))
         self.assertTrue(self.getProperty('without_change_repeat_failures_results_exceed_failure_limit'))
         return rc
 
@@ -8873,9 +8842,9 @@ class TestCheckOutPullRequest(BuildStepMixinAdditions, unittest.TestCase):
             ).exit(1),
         )
         self.expect_outcome(result=FAILURE, state_string='Changes in PR 1234 have already landed on main')
-        yield self.run_step()
-        self.expect_property('comment_text', 'Changes in PR #1234 have already landed on main, blocking PR #1234. Update the pull request to contain only unlanded changes, or close it.')
+        self.expect_property('comment_text', 'Changes in PR #1234 have already landed on main, blocking PR #1234. Update the pull request to contain only unlanded changes or close it.')
         self.expect_property('build_finish_summary', 'Changes in PR 1234 have already landed on main')
+        yield self.run_step()
         self.assertEqual([step.name for step in steps_added], ['leave-comment', 'block-pull-request'])
 
     def test_skipped(self):
@@ -9608,9 +9577,8 @@ class TestFindModifiedLayoutTests(BuildStepMixinAdditions, unittest.TestCase):
                 initial_stdin='http/tests/events/device-orientation-motion-insecure-context.html\n',
             ).stdout('http/tests/events/device-orientation-motion-insecure-context.html\n').exit(0),
         )
-        rc = self.run_step()
         self.expect_property('modified_tests', ['LayoutTests/http/tests/events/device-orientation-motion-insecure-context.html'])
-        return rc
+        return self.run_step()
 
     def test_success_svg(self):
         self.setup_step(FindModifiedLayoutTests())
@@ -9627,9 +9595,8 @@ class TestFindModifiedLayoutTests(BuildStepMixinAdditions, unittest.TestCase):
                 initial_stdin='svg/filters/feConvolveMatrix-clipped.svg\n',
             ).stdout('svg/filters/feConvolveMatrix-clipped.svg\n').exit(0),
         )
-        rc = self.run_step()
         self.expect_property('modified_tests', ['LayoutTests/svg/filters/feConvolveMatrix-clipped.svg'])
-        return rc
+        return self.run_step()
 
     def test_success_xml(self):
         self.setup_step(FindModifiedLayoutTests())
@@ -9646,9 +9613,8 @@ class TestFindModifiedLayoutTests(BuildStepMixinAdditions, unittest.TestCase):
                 initial_stdin='fast/table/037.xml\n',
             ).stdout('fast/table/037.xml\n').exit(0),
         )
-        rc = self.run_step()
         self.expect_property('modified_tests', ['LayoutTests/fast/table/037.xml'])
-        return rc
+        return self.run_step()
 
     WPT = 'imported/w3c/web-platform-tests'
 
@@ -9795,9 +9761,8 @@ class TestFindModifiedLayoutTests(BuildStepMixinAdditions, unittest.TestCase):
         self.expectRemoteCommands(
             ExpectShell(workdir='wkdir', log_environ=False, command=['bash', '-c', 'diff -u -w base-expectations.txt new-expectations.txt | grep "^+[^+]" | grep -v "\\[.SKIP.\\]" | head -n 1000 || true']).exit(0)
         )
-        rc = self.run_step()
         self.expect_no_property('modified_tests')
-        return rc
+        return self.run_step()
 
     def test_ignore_certain_directories_svg(self):
         self.setup_step(FindModifiedLayoutTests())
@@ -9807,9 +9772,8 @@ class TestFindModifiedLayoutTests(BuildStepMixinAdditions, unittest.TestCase):
         self.expectRemoteCommands(
             ExpectShell(workdir='wkdir', log_environ=False, command=['bash', '-c', 'diff -u -w base-expectations.txt new-expectations.txt | grep "^+[^+]" | grep -v "\\[.SKIP.\\]" | head -n 1000 || true']).exit(0)
         )
-        rc = self.run_step()
         self.expect_no_property('modified_tests')
-        return rc
+        return self.run_step()
 
     def test_ignore_certain_directories_xml(self):
         self.setup_step(FindModifiedLayoutTests())
@@ -9819,9 +9783,8 @@ class TestFindModifiedLayoutTests(BuildStepMixinAdditions, unittest.TestCase):
         self.expectRemoteCommands(
             ExpectShell(workdir='wkdir', log_environ=False, command=['bash', '-c', 'diff -u -w base-expectations.txt new-expectations.txt | grep "^+[^+]" | grep -v "\\[.SKIP.\\]" | head -n 1000 || true']).exit(0)
         )
-        rc = self.run_step()
         self.expect_no_property('modified_tests')
-        return rc
+        return self.run_step()
 
     def test_ignore_certain_suffixes(self):
         self.setup_step(FindModifiedLayoutTests())
@@ -9830,9 +9793,8 @@ class TestFindModifiedLayoutTests(BuildStepMixinAdditions, unittest.TestCase):
         self.expectRemoteCommands(
             ExpectShell(workdir='wkdir', log_environ=False, command=['bash', '-c', 'diff -u -w base-expectations.txt new-expectations.txt | grep "^+[^+]" | grep -v "\\[.SKIP.\\]" | head -n 1000 || true']).exit(0)
         )
-        rc = self.run_step()
         self.expect_no_property('modified_tests')
-        return rc
+        return self.run_step()
 
     def test_ignore_certain_suffixes_for_all_extensions(self):
         self.setup_step(FindModifiedLayoutTests())
@@ -9841,9 +9803,8 @@ class TestFindModifiedLayoutTests(BuildStepMixinAdditions, unittest.TestCase):
         self.expectRemoteCommands(
             ExpectShell(workdir='wkdir', log_environ=False, command=self.DIFF_COMMAND).exit(0),
         )
-        rc = self.run_step()
         self.expect_no_property('modified_tests')
-        return rc
+        return self.run_step()
 
     def test_ignore_non_layout_test_in_html_directory(self):
         self.setup_step(FindModifiedLayoutTests())
@@ -9852,9 +9813,8 @@ class TestFindModifiedLayoutTests(BuildStepMixinAdditions, unittest.TestCase):
         self.expectRemoteCommands(
             ExpectShell(workdir='wkdir', log_environ=False, command=['bash', '-c', 'diff -u -w base-expectations.txt new-expectations.txt | grep "^+[^+]" | grep -v "\\[.SKIP.\\]" | head -n 1000 || true']).exit(0)
         )
-        rc = self.run_step()
         self.expect_no_property('modified_tests')
-        return rc
+        return self.run_step()
 
     def test_non_relevant_change(self):
         self.setup_step(FindModifiedLayoutTests())
@@ -9863,9 +9823,8 @@ class TestFindModifiedLayoutTests(BuildStepMixinAdditions, unittest.TestCase):
         self.expectRemoteCommands(
             ExpectShell(workdir='wkdir', log_environ=False, command=['bash', '-c', 'diff -u -w base-expectations.txt new-expectations.txt | grep "^+[^+]" | grep -v "\\[.SKIP.\\]" | head -n 1000 || true']).exit(0)
         )
-        rc = self.run_step()
         self.expect_no_property('modified_tests')
-        return rc
+        return self.run_step()
 
     def test_non_relevant_change_without_skipping_build(self):
         self.setup_step(FindModifiedLayoutTests(skipBuildIfNoResult=False))
@@ -9883,9 +9842,8 @@ class TestFindModifiedLayoutTests(BuildStepMixinAdditions, unittest.TestCase):
         self.expectRemoteCommands(
             ExpectShell(workdir='wkdir', log_environ=False, command=['bash', '-c', 'diff -u -w base-expectations.txt new-expectations.txt | grep "^+[^+]" | grep -v "\\[.SKIP.\\]" | head -n 1000 || true']).exit(0)
         )
-        rc = self.run_step()
         self.expect_no_property('modified_tests')
-        return rc
+        return self.run_step()
 
     @staticmethod
     def _tests_for(*paths):
@@ -13378,11 +13336,10 @@ class TestRetrievePRDataFromLabel(BuildStepMixinAdditions, unittest.TestCase):
                         {'context': 'wpe', 'state': 'SUCCESS'}]}}}]}}}]}}}
         GitHubMixin.query_graph_ql = lambda self, query: query_result
         self.expect_outcome(result=SUCCESS, state_string="Successfully retrieved pull request data")
-        rc = self.run_step()
         self.expect_property('project', 'WebKit/WebKit')
         self.expect_property('repository', 'https://github.com/WebKit/WebKit')
         self.expect_property('list_of_prs', [17412, 17418, 17451, 17454])
-        return rc
+        return self.run_step()
 
     def test_success_project(self):
         self.setup_step(RetrievePRDataFromLabel(project='testRepo/WebKit'))
@@ -13486,11 +13443,10 @@ class TestRetrievePRDataFromLabel(BuildStepMixinAdditions, unittest.TestCase):
                         {'context': 'wpe', 'state': 'SUCCESS'}]}}}]}}}]}}}
         GitHubMixin.query_graph_ql = lambda self, query: query_result
         self.expect_outcome(result=SUCCESS, state_string="Successfully retrieved pull request data")
-        rc = self.run_step()
         self.expect_property('project', 'testRepo/WebKit')
         self.expect_property('repository', 'https://github.com/testRepo/WebKit')
         self.expect_property('list_of_prs', [17412, 17418, 17451, 17454])
-        return rc
+        return self.run_step()
 
     def test_failure(self):
         self.timeout = 1000
@@ -13499,10 +13455,9 @@ class TestRetrievePRDataFromLabel(BuildStepMixinAdditions, unittest.TestCase):
         query_result = {'errors': [{'message': 'Error'}]}
         GitHubMixin.query_graph_ql = lambda self, query: query_result
         self.expect_outcome(result=FAILURE, state_string="Failed to retrieve pull request data")
-        rc = self.run_step()
         self.expect_property('project', 'testRepo/WebKit')
         self.expect_property('repository', 'https://github.com/testRepo/WebKit')
-        return rc
+        return self.run_step()
 
 
 class TestCheckStatusOfPR(BuildStepMixinAdditions, unittest.TestCase):
@@ -13594,10 +13549,9 @@ class TestRemoveAndAddLabels(BuildStepMixinAdditions, unittest.TestCase):
         self.setProperty('passed_status_check', [12345])
         RemoveAndAddLabels.update_labels = lambda self, pr_number: SUCCESS
         self.expect_outcome(result=SUCCESS, state_string='Labelled PR 17451 with merging-blocked')
-        rc = self.run_step()
         self.expect_property('failed_status_check', [])
         self.expect_property('passed_status_check', [12345])
-        return rc
+        return self.run_step()
 
     def test_failure_blocked(self):
         self.setup_step(RemoveAndAddLabels(label_to_add='merging-blocked'))
@@ -13605,9 +13559,8 @@ class TestRemoveAndAddLabels(BuildStepMixinAdditions, unittest.TestCase):
         self.setProperty('repository', 'https://github.com/WebKit/WebKit')
         self.setProperty('failed_status_check', [])
         self.expect_outcome(result=FAILURE, state_string='Failed to label PR  with merging-blocked')
-        rc = self.run_step()
         self.expect_property('failed_status_check', [])
-        return rc
+        return self.run_step()
 
     def test_success_merge_queue(self):
         self.setup_step(RemoveAndAddLabels(label_to_add='merge-queue'))
@@ -13616,9 +13569,8 @@ class TestRemoveAndAddLabels(BuildStepMixinAdditions, unittest.TestCase):
         self.setProperty('passed_status_check', [17451])
         RemoveAndAddLabels.update_labels = lambda self, pr_number: SUCCESS
         self.expect_outcome(result=SUCCESS, state_string='Labelled PR 17451 with merge-queue')
-        rc = self.run_step()
         self.expect_property('passed_status_check', [])
-        return rc
+        return self.run_step()
 
     def test_failure_merge_queue(self):
         self.setup_step(RemoveAndAddLabels(label_to_add='merge-queue'))
@@ -13626,9 +13578,8 @@ class TestRemoveAndAddLabels(BuildStepMixinAdditions, unittest.TestCase):
         self.setProperty('repository', 'https://github.com/WebKit/WebKit')
         self.setProperty('passed_status_check', [])
         self.expect_outcome(result=FAILURE, state_string='Failed to label PR  with merge-queue')
-        rc = self.run_step()
         self.expect_property('passed_status_check', [])
-        return rc
+        return self.run_step()
 
     def test_success_unsafe_merge_queue(self):
         self.setup_step(RemoveAndAddLabels(label_to_add='unsafe-merge-queue'))
@@ -13637,9 +13588,8 @@ class TestRemoveAndAddLabels(BuildStepMixinAdditions, unittest.TestCase):
         self.setProperty('unsafe_passed_status_check', [17451])
         RemoveAndAddLabels.update_labels = lambda self, pr_number: SUCCESS
         self.expect_outcome(result=SUCCESS, state_string='Labelled PR 17451 with unsafe-merge-queue')
-        rc = self.run_step()
         self.expect_property('unsafe_passed_status_check', [])
-        return rc
+        return self.run_step()
 
     def test_failure_unsafe_merge_queue(self):
         self.setup_step(RemoveAndAddLabels(label_to_add='unsafe-merge-queue'))
@@ -13647,9 +13597,8 @@ class TestRemoveAndAddLabels(BuildStepMixinAdditions, unittest.TestCase):
         self.setProperty('repository', 'https://github.com/WebKit/WebKit')
         self.setProperty('unsafe_passed_status_check', [])
         self.expect_outcome(result=FAILURE, state_string='Failed to label PR  with unsafe-merge-queue')
-        rc = self.run_step()
         self.expect_property('unsafe_passed_status_check', [])
-        return rc
+        return self.run_step()
 
 
 class TestValidateUserForQueue(BuildStepMixinAdditions, unittest.TestCase):
@@ -13705,9 +13654,8 @@ class TestValidateCommitterAndReviewer(BuildStepMixinAdditions, unittest.TestCas
         self.expect_hidden(False)
         self.assertEqual(ValidateCommitterAndReviewer.haltOnFailure, False)
         self.expect_outcome(result=SUCCESS, state_string='Validated committer and reviewer')
-        rc = self.run_step()
         self.expect_property('valid_reviewers', ['WebKit Reviewer'])
-        return rc
+        return self.run_step()
 
     def test_success_pr_duplicate(self):
         self.setup_step(ValidateCommitterAndReviewer())
@@ -13717,9 +13665,8 @@ class TestValidateCommitterAndReviewer(BuildStepMixinAdditions, unittest.TestCas
         self.expect_hidden(False)
         self.assertEqual(ValidateCommitterAndReviewer.haltOnFailure, False)
         self.expect_outcome(result=SUCCESS, state_string='Validated committer and reviewer')
-        rc = self.run_step()
         self.expect_property('valid_reviewers', ['WebKit Reviewer'])
-        return rc
+        return self.run_step()
 
 
     def test_success_no_reviewer_pr(self):
@@ -13767,10 +13714,9 @@ class TestValidateCommitterAndReviewer(BuildStepMixinAdditions, unittest.TestCas
         self.setProperty('owners', ['webkit-reviewer'])
         self.expect_hidden(False)
         self.expect_outcome(result=SUCCESS, state_string='Validated committer, valid reviewer not found')
-        rc = self.run_step()
         self.expect_property('valid_reviewers', [])
         self.expect_property('invalid_reviewers', ['WebKit Committer'])
-        return rc
+        return self.run_step()
 
     def test_load_contributors_from_disk(self):
         contributors = filter(lambda element: element.get('name') == 'Aakash Jain', Contributors().load_from_disk()[0])
@@ -13785,9 +13731,8 @@ class TestValidateCommitterAndReviewer(BuildStepMixinAdditions, unittest.TestCas
         self.expect_hidden(False)
         self.assertEqual(ValidateCommitterAndReviewer.haltOnFailure, False)
         self.expect_outcome(result=SUCCESS, state_string='Validated committer and reviewer')
-        rc = self.run_step()
         self.expect_property('valid_reviewers', ['WebKit Reviewer'])
-        return rc
+        return self.run_step()
 
     def test_success_pr_validators_case(self):
         self.setup_step(ValidateCommitterAndReviewer())
@@ -13798,9 +13743,8 @@ class TestValidateCommitterAndReviewer(BuildStepMixinAdditions, unittest.TestCas
         self.expect_hidden(False)
         self.assertEqual(ValidateCommitterAndReviewer.haltOnFailure, False)
         self.expect_outcome(result=SUCCESS, state_string='Validated committer and reviewer')
-        rc = self.run_step()
         self.expect_property('valid_reviewers', ['WebKit Reviewer'])
-        return rc
+        return self.run_step()
 
     def test_success_pr_validators_not_reviewer(self):
         self.setup_step(ValidateCommitterAndReviewer())
@@ -13811,9 +13755,8 @@ class TestValidateCommitterAndReviewer(BuildStepMixinAdditions, unittest.TestCas
         self.expect_hidden(False)
         self.assertEqual(ValidateCommitterAndReviewer.haltOnFailure, False)
         self.expect_outcome(result=SUCCESS, state_string='Validated committer, valid reviewer not found')
-        rc = self.run_step()
         self.expect_property('valid_reviewers', [])
-        return rc
+        return self.run_step()
 
     def test_success_no_pr_validators(self):
         self.setup_step(ValidateCommitterAndReviewer())
@@ -13824,9 +13767,8 @@ class TestValidateCommitterAndReviewer(BuildStepMixinAdditions, unittest.TestCas
         self.expect_hidden(False)
         self.assertEqual(ValidateCommitterAndReviewer.haltOnFailure, False)
         self.expect_outcome(result=SUCCESS, state_string='Validated committer and reviewer')
-        rc = self.run_step()
         self.expect_property('valid_reviewers', ['WebKit Reviewer'])
-        return rc
+        return self.run_step()
 
     def test_failure_pr_validators(self):
         self.setup_step(ValidateCommitterAndReviewer())
@@ -13852,25 +13794,22 @@ class TestCheckStatusOnEWSQueues(BuildStepMixinAdditions, unittest.TestCase):
         CheckStatusOnEWSQueues.get_change_status = lambda cls, change_id, queue: SUCCESS
         self.setup_step(CheckStatusOnEWSQueues())
         self.expect_outcome(result=SUCCESS, state_string='mac-wk2 tests already passed')
-        rc = self.run_step()
         self.expect_property('passed_mac_wk2', True)
-        return rc
+        return self.run_step()
 
     def test_failure(self):
         self.setup_step(CheckStatusOnEWSQueues())
         CheckStatusOnEWSQueues.get_change_status = lambda cls, change_id, queue: FAILURE
         self.expect_outcome(result=SUCCESS, state_string='mac-wk2 tests failed')
-        rc = self.run_step()
         self.expect_property('passed_mac_wk2', False)
-        return rc
+        return self.run_step()
 
     def test_mac_wk2_not_finished_yet(self):
         self.setup_step(CheckStatusOnEWSQueues())
         CheckStatusOnEWSQueues.get_change_status = lambda cls, change_id, queue: None
         self.expect_outcome(result=SUCCESS, state_string="mac-wk2 tests haven't completed")
-        rc = self.run_step()
         self.expect_property('passed_mac_wk2', None)
-        return rc
+        return self.run_step()
 
     def test_mac_wk2_skipped(self):
         # mac-wk2 also reports skipped for a pull request labeled skip-ews, which the merge queue must still test.
@@ -14075,11 +14014,10 @@ class TestPushCommitToWebKitRepo(BuildStepMixinAdditions, unittest.TestCase):
             .exit(2),
         )
         self.expect_outcome(result=FAILURE, state_string='Failed to push commit to Webkit repository')
-        with current_hostname(EWS_BUILD_HOSTNAMES[0]):
-            rc = self.run_step()
         self.expect_property('retry_count', 1)
         self.expect_property('landed_hash', None)
-        return rc
+        with current_hostname(EWS_BUILD_HOSTNAMES[0]):
+            return self.run_step()
 
     @defer.inlineCallbacks
     def test_failure_pr(self):
@@ -14240,8 +14178,8 @@ class TestDetermineLabelOwner(BuildStepMixinAdditions, unittest.TestCase):
                                         "createdAt": "2023-09-11T20:53:23Z"}]}}}}}
         GitHubMixin.query_graph_ql = lambda self, query: response
         self.expect_outcome(result=SUCCESS, state_string='Owner of PR 17518 determined to be JonWBedard\n')
-        self.run_step()
         self.expect_property('owners', ['JonWBedard'])
+        return self.run_step()
 
     def run_unsafe_merge_queue(self, base_ref, label_events):
         self.setup_step(DetermineLabelOwner())
@@ -14255,14 +14193,14 @@ class TestDetermineLabelOwner(BuildStepMixinAdditions, unittest.TestCase):
     def test_unsafe_merge_queue_takes_merge_queue_label_on_feature_branch(self):
         self.run_unsafe_merge_queue('swift-adoption-experiments', [('JonWBedard', 'merge-queue')])
         self.expect_outcome(result=SUCCESS, state_string='Owner of PR 17518 determined to be JonWBedard\n')
-        self.run_step()
         self.expect_property('owners', ['JonWBedard'])
+        return self.run_step()
 
     def test_unsafe_merge_queue_prefers_unsafe_merge_queue_label_on_feature_branch(self):
         self.run_unsafe_merge_queue('swift-adoption-experiments', [('JonWBedard', 'merge-queue'), ('aj062', 'unsafe-merge-queue')])
         self.expect_outcome(result=SUCCESS, state_string='Owner of PR 17518 determined to be aj062\n')
-        self.run_step()
         self.expect_property('owners', ['aj062'])
+        return self.run_step()
 
     def test_unsafe_merge_queue_ignores_merge_queue_label_on_main(self):
         self.run_unsafe_merge_queue('main', [('JonWBedard', 'merge-queue')])
@@ -14362,8 +14300,8 @@ class TestDetermineLabelOwner(BuildStepMixinAdditions, unittest.TestCase):
         GitHubMixin.query_graph_ql = lambda self, query: response
         Contributors.load = lambda *args, **kwargs: ({}, [])
         self.expect_outcome(result=SUCCESS, state_string='Owner of PR 17519 determined to be csaavedra\n')
-        self.run_step()
         self.expect_property('github.base.ref', 'webkitglib/2.46')
+        return self.run_step()
 
 
 class TestDetermineLandedIdentifier(BuildStepMixinAdditions, unittest.TestCase):
@@ -14406,6 +14344,8 @@ class TestDetermineLandedIdentifier(BuildStepMixinAdditions, unittest.TestCase):
 
     @defer.inlineCallbacks
     def test_success_gardening_pr(self):
+        self.expect_property('comment_text', 'Test gardening commit 249903@main (5dc27962b4c5): <https://commits.webkit.org/249903@main>\n\nReviewed commits have been landed. Closing PR #1234 and removing active labels.')
+        self.expect_property('build_summary', 'Committed 249903@main')
         with self.mock_commits_webkit_org(), self.mock_sleep():
             self.setup_step(DetermineLandedIdentifier())
             self.setProperty('landed_hash', '5dc27962b4c5')
@@ -14423,11 +14363,10 @@ class TestDetermineLandedIdentifier(BuildStepMixinAdditions, unittest.TestCase):
             with current_hostname(EWS_BUILD_HOSTNAMES[0]):
                 yield self.run_step()
 
-        self.expect_property('comment_text', 'Test gardening commit 249903@main (5dc27962b4c5): <https://commits.webkit.org/249903@main>\n\nReviewed commits have been landed. Closing PR #1234 and removing active labels.')
-        self.expect_property('build_summary', 'Committed 249903@main')
-
     @defer.inlineCallbacks
     def test_success_pr_fallback(self):
+        self.expect_property('comment_text', 'Committed 220797@main (5dc27962b4c5): <https://commits.webkit.org/220797@main>\n\nReviewed commits have been landed. Closing PR #1234 and removing active labels.')
+        self.expect_property('build_summary', 'Committed 220797@main')
         with self.mock_commits_webkit_org(identifier='220797@main'), self.mock_sleep():
             self.setup_step(DetermineLandedIdentifier())
             self.setProperty('landed_hash', '5dc27962b4c5')
@@ -14443,9 +14382,6 @@ class TestDetermineLandedIdentifier(BuildStepMixinAdditions, unittest.TestCase):
             self.expect_outcome(result=SUCCESS, state_string='Identifier: 220797@main')
             with current_hostname(EWS_BUILD_HOSTNAMES[0]):
                 yield self.run_step()
-
-        self.expect_property('comment_text', 'Committed 220797@main (5dc27962b4c5): <https://commits.webkit.org/220797@main>\n\nReviewed commits have been landed. Closing PR #1234 and removing active labels.')
-        self.expect_property('build_summary', 'Committed 220797@main')
 
     @defer.inlineCallbacks
     def test_pr_no_identifier(self):
@@ -14490,11 +14426,10 @@ class TestConfigureBuild(BuildStepMixinAdditions, unittest.TestCase):
         self.setProperty('github.head.sha', self.HASH)
         self.setProperty('project', 'WebKit/WebKit')
         self.expect_outcome(result=SUCCESS, state_string='Configured build')
-        rc = self.run_step()
         self.expect_property('change_id', '7496f8ec')
         self.expect_property('remote', 'origin')
         self.expect_property('sensitive', False)
-        return rc
+        return self.run_step()
 
     def test_pull_request_against_secret_remote(self):
         self.configureStep()
@@ -14502,11 +14437,10 @@ class TestConfigureBuild(BuildStepMixinAdditions, unittest.TestCase):
         self.setProperty('github.head.sha', self.HASH)
         self.setProperty('project', 'WebKit/WebKit-security')
         self.expect_outcome(result=SUCCESS, state_string='Configured build')
-        rc = self.run_step()
         self.expect_property('change_id', '7496f8ec')
         self.expect_property('remote', 'security')
         self.expect_property('sensitive', True)
-        return rc
+        return self.run_step()
 
     def test_pull_request_against_experiments_remote(self):
         self.configureStep()
@@ -14514,18 +14448,16 @@ class TestConfigureBuild(BuildStepMixinAdditions, unittest.TestCase):
         self.setProperty('github.head.sha', self.HASH)
         self.setProperty('project', 'WebKit/WebKit-experiments')
         self.expect_outcome(result=SUCCESS, state_string='Configured build')
-        rc = self.run_step()
         self.expect_property('change_id', '7496f8ec')
         self.expect_property('remote', 'experiments')
         self.expect_property('sensitive', True)
-        return rc
+        return self.run_step()
 
     def test_no_pull_request(self):
         self.configureStep()
         self.expect_outcome(result=SUCCESS, state_string='Configured build')
-        rc = self.run_step()
-        self.expect_property('change_id', None)
-        return rc
+        self.expect_no_property('change_id')
+        return self.run_step()
 
     def test_pull_request_without_hash(self):
         self.configureStep()
@@ -14802,9 +14734,8 @@ class TestShowWebKitVersion(BuildStepMixinAdditions, unittest.TestCase):
         )
         # GLibPort uploads the port release rather than the OS version, and drops the micro version.
         self.expect_outcome(result=SUCCESS, state_string='WebKit version: 2.53')
-        rc = self.run_step()
         self.expect_property('webkit_version', '2.53')
-        return rc
+        return self.run_step()
 
     def test_version_for_gtk(self):
         self.configureStep('gtk')
@@ -14817,9 +14748,8 @@ class TestShowWebKitVersion(BuildStepMixinAdditions, unittest.TestCase):
             .exit(0),
         )
         self.expect_outcome(result=SUCCESS, state_string='WebKit version: 2.48')
-        rc = self.run_step()
         self.expect_property('webkit_version', '2.48')
-        return rc
+        return self.run_step()
 
     def test_a_missing_options_file_does_not_fail_the_build(self):
         # grep exits 1 when there is nothing to find, so the step reports that honestly. The version
@@ -14890,10 +14820,9 @@ class TestShowIdentifier(BuildStepMixinAdditions, unittest.TestCase):
             .exit(0),
         )
         self.expect_outcome(result=SUCCESS, state_string='Identifier: 233175@main')
-        rc = self.run_step()
         self.expect_property('identifier', '233175@main')
         self.expect_property('commit_timestamp', 1599031200)
-        return rc
+        return self.run_step()
 
     def test_no_commit_timestamp_when_absent(self):
         ShowIdentifier.getLastBuildStepByName = lambda _, name: self.MockPreviousStep()
@@ -14948,8 +14877,8 @@ class TestShowIdentifier(BuildStepMixinAdditions, unittest.TestCase):
             .exit(0),
         )
         self.expect_outcome(result=SUCCESS, state_string='Identifier: 233175@main')
-        rc = self.run_step()
         self.expect_property('identifier', '233175@main')
+        rc = self.run_step()
         self.assertEqual(previous_steps[CheckOutSpecificRevision.name].text, 'Updated to 233175@main')
         self.assertEqual(previous_steps[CheckOutSpecificRevision.name].url, 'https://commits.webkit.org/233175@main')
         self.assertEqual(previous_steps[CheckOutSource.name].text, None)
@@ -14974,8 +14903,8 @@ class TestShowIdentifier(BuildStepMixinAdditions, unittest.TestCase):
             .exit(0),
         )
         self.expect_outcome(result=SUCCESS, state_string='Identifier: 233175@main')
-        rc = self.run_step()
         self.expect_property('identifier', '233175@main')
+        rc = self.run_step()
         self.assertEqual(previous_steps[CheckOutSpecificRevision.name].text, None)
         self.assertEqual(previous_steps[CheckOutSpecificRevision.name].url, None)
         self.assertEqual(previous_steps[CheckOutSource.name].text, 'Updated to 233175@main')
@@ -14995,9 +14924,8 @@ class TestShowIdentifier(BuildStepMixinAdditions, unittest.TestCase):
             .exit(0),
         )
         self.expect_outcome(result=SUCCESS, state_string='Identifier: 233175@main')
-        rc = self.run_step()
         self.expect_property('identifier', '233175@main')
-        return rc
+        return self.run_step()
 
     def test_failure(self):
         self.setup_step(ShowIdentifier())
@@ -15294,10 +15222,9 @@ class TestValidateRemote(BuildStepMixinAdditions, unittest.TestCase):
             ).exit(0),
         )
         self.expect_outcome(result=FAILURE, state_string="Cannot land on 'main', it is owned by 'WebKit/WebKit'")
-        rc = self.run_step()
         self.expect_property('comment_text', "Cannot land on 'main', it is owned by 'WebKit/WebKit', blocking PR #1234.\nMake a pull request against 'WebKit/WebKit' to land this change.")
         self.expect_property('build_finish_summary', "Cannot land on 'main', it is owned by 'WebKit/WebKit'")
-        return rc
+        return self.run_step()
 
 
 class TestMapBranchAlias(BuildStepMixinAdditions, unittest.TestCase):
@@ -15327,9 +15254,8 @@ class TestMapBranchAlias(BuildStepMixinAdditions, unittest.TestCase):
         self.setProperty('github.base.ref', 'swift-adoption-experiments')
         self.setProperty('github.number', '1234')
         self.expect_outcome(result=SKIPPED, state_string='finished (skipped)')
-        rc = self.run_step()
         self.expect_property('github.base.ref', 'swift-adoption-experiments')
-        return rc
+        return self.run_step()
 
     def test_feature_branch_prefix(self):
         self.setup_step(MapBranchAlias())
@@ -15337,9 +15263,8 @@ class TestMapBranchAlias(BuildStepMixinAdditions, unittest.TestCase):
         self.setProperty('github.base.ref', 'feature/new-thing')
         self.setProperty('github.number', '1234')
         self.expect_outcome(result=SKIPPED, state_string='finished (skipped)')
-        rc = self.run_step()
         self.expect_property('github.base.ref', 'feature/new-thing')
-        return rc
+        return self.run_step()
 
     def test_prod_branch(self):
         self.setup_step(MapBranchAlias())
@@ -15356,9 +15281,8 @@ class TestMapBranchAlias(BuildStepMixinAdditions, unittest.TestCase):
             .log('stdio', stdout='  safari-000-branch\n  remotes/origin/safari-000-branch\n  remotes/origin/safari-alias\n  remotes/origin/eng/pr-branch\n'),
         )
         self.expect_outcome(result=SUCCESS, state_string="'safari-000-branch' is the prevailing alias")
-        rc = self.run_step()
         self.expect_property('github.base.ref', 'safari-000-branch')
-        return rc
+        return self.run_step()
 
     def test_main_override(self):
         self.setup_step(MapBranchAlias())
@@ -15375,9 +15299,8 @@ class TestMapBranchAlias(BuildStepMixinAdditions, unittest.TestCase):
             .log('stdio', stdout='  safari-000-branch\n  remotes/origin/safari-000-branch\n  remotes/origin/safari-alias\n  remotes/origin/eng/pr-branch\n  remotes/origin/main\n'),
         )
         self.expect_outcome(result=SUCCESS, state_string="'main' is the prevailing alias")
-        rc = self.run_step()
         self.expect_property('github.base.ref', 'main')
-        return rc
+        return self.run_step()
 
     def test_alias_branch(self):
         self.setup_step(MapBranchAlias())
@@ -15394,9 +15317,8 @@ class TestMapBranchAlias(BuildStepMixinAdditions, unittest.TestCase):
             .log('stdio', stdout='  safari-alias\n  remotes/origin/safari-000-branch\n  remotes/origin/safari-alias\n  remotes/origin/eng/pr-branch\n'),
         )
         self.expect_outcome(result=SUCCESS, state_string="'safari-000-branch' is the prevailing alias")
-        rc = self.run_step()
         self.expect_property('github.base.ref', 'safari-000-branch')
-        return rc
+        return self.run_step()
 
     def test_prod_branch_alternate_remote(self):
         self.setup_step(MapBranchAlias())
@@ -15413,9 +15335,8 @@ class TestMapBranchAlias(BuildStepMixinAdditions, unittest.TestCase):
             .log('stdio', stdout='  safari-000-branch\n  remotes/security/safari-000-branch\n  remotes/security/safari-alias\n  remotes/security/eng/pr-branch\n  remotes/origin/main\n'),
         )
         self.expect_outcome(result=SUCCESS, state_string="'safari-000-branch' is the prevailing alias")
-        rc = self.run_step()
         self.expect_property('github.base.ref', 'safari-000-branch')
-        return rc
+        return self.run_step()
 
     def test_alias_branch_alternate_remote(self):
         self.setup_step(MapBranchAlias())
@@ -15432,9 +15353,8 @@ class TestMapBranchAlias(BuildStepMixinAdditions, unittest.TestCase):
             .log('stdio', stdout='  safari-alias\n  remotes/security/safari-000-branch\n  remotes/security/safari-alias\n  remotes/security/eng/pr-branch\n  remotes/origin/main\n'),
         )
         self.expect_outcome(result=SUCCESS, state_string="'safari-000-branch' is the prevailing alias")
-        rc = self.run_step()
         self.expect_property('github.base.ref', 'safari-000-branch')
-        return rc
+        return self.run_step()
 
     def test_failure(self):
         self.setup_step(MapBranchAlias())
@@ -15737,10 +15657,9 @@ class TestValidateChangeContent(BuildStepMixinAdditions, unittest.TestCase):
             .log('stdio', stdout=DIFF_WITH_MARKERS_MULTI),
         )
         self.expect_outcome(result=FAILURE, state_string='Found git conflict markers in SpeechSynthesis.h, SpeechSynthesisUtterance.cpp')
-        rc = self.run_step()
         self.expect_property('comment_text', 'This pull request still contains unresolved git conflict markers in the following files and cannot be landed:\n* `Source/WebCore/Modules/speech/SpeechSynthesis.h`\n* `Source/WebCore/Modules/speech/SpeechSynthesisUtterance.cpp`\n\nResolve the conflicts, then re-apply the merge-queue label.')
         self.expect_property('build_finish_summary', 'Found git conflict markers in SpeechSynthesis.h, SpeechSynthesisUtterance.cpp')
-        return rc
+        return self.run_step()
 
 
 class TestValidateSquashed(BuildStepMixinAdditions, unittest.TestCase):
@@ -15782,10 +15701,9 @@ class TestValidateSquashed(BuildStepMixinAdditions, unittest.TestCase):
             .log('stdio', stdout='e1eb24603493\n08abb9ddcbb5\n45cf3efe4dfb\n'),
         )
         self.expect_outcome(result=FAILURE, state_string='Can only land squashed commits')
-        rc = self.run_step()
         self.expect_property('comment_text', 'This change contains multiple commits which are not squashed together, blocking PR #1234. Please squash the commits to land.')
         self.expect_property('build_finish_summary', 'Can only land squashed commits')
-        return rc
+        return self.run_step()
 
     def test_failure_merged(self):
         self.setup_step(ValidateSquashed())
@@ -15801,10 +15719,9 @@ class TestValidateSquashed(BuildStepMixinAdditions, unittest.TestCase):
             .log('stdio', stdout=''),
         )
         self.expect_outcome(result=FAILURE, state_string='Can only land squashed commits')
-        rc = self.run_step()
         self.expect_property('comment_text', 'This change contains multiple commits which are not squashed together, blocking PR #1234. Please squash the commits to land.')
         self.expect_property('build_finish_summary', 'Can only land squashed commits')
-        return rc
+        return self.run_step()
 
     def test_success_multiple_commits_cherry_pick(self):
         self.setup_step(ValidateSquashed())
@@ -15821,9 +15738,8 @@ class TestValidateSquashed(BuildStepMixinAdditions, unittest.TestCase):
             .log('stdio', stdout='e1eb24603493\n08abb9ddcbb5\n45cf3efe4dfb\n'),
         )
         self.expect_outcome(result=SUCCESS, state_string='Commit sequence is entirely cherry-picks')
-        rc = self.run_step()
         self.expect_property('commit_count', 3)
-        return rc
+        return self.run_step()
 
     def test_failure_too_many_commits_cherry_pick(self):
         self.setup_step(ValidateSquashed())
@@ -15840,11 +15756,10 @@ class TestValidateSquashed(BuildStepMixinAdditions, unittest.TestCase):
             .log('stdio', stdout='e1eb24603493\n' + 50 * '08abb9ddcbb5\n'),
         )
         self.expect_outcome(result=FAILURE, state_string='Too many commits in a pull-request')
-        rc = self.run_step()
         self.expect_property('commit_count', 51)
         self.expect_property('comment_text', 'Policy allows for multiple cherry-picks to be landed simultaneously but there is a limit of 50, blocking PR #1234 because it has 51 commits. Please break this change into multiple pull requests.')
         self.expect_property('build_finish_summary', 'Too many commits in a pull-request')
-        return rc
+        return self.run_step()
 
 
 class TestAddReviewerToCommitMessage(BuildStepMixinAdditions, unittest.TestCase):
@@ -17085,10 +17000,9 @@ Date:   Tue Mar 29 16:04:35 2022 -0700
         )
         self.expect_outcome(result=SUCCESS, state_string='Updated pull request')
         with current_hostname(EWS_BUILD_HOSTNAMES[0]):
-            rc = self.run_step()
             self.expect_property('bug_id', '238553')
             self.expect_property('is_test_gardening', False)
-            return rc
+            return self.run_step()
 
     def test_bugs_url_with_angle_bracket(self):
         def update_pr(x, pr_number, title, description, base=None, head=None, repository_url=None):
@@ -17121,10 +17035,9 @@ Date:   Tue Mar 29 16:04:35 2022 -0700
         )
         self.expect_outcome(result=SUCCESS, state_string='Updated pull request')
         with current_hostname(EWS_BUILD_HOSTNAMES[0]):
-            rc = self.run_step()
             self.expect_property('bug_id', '238553')
             self.expect_property('is_test_gardening', False)
-            return rc
+            return self.run_step()
 
     @defer.inlineCallbacks
     def test_success_gardening(self):
@@ -17180,10 +17093,9 @@ Date:   Thu Apr 21 00:25:03 2022 +0000
         )
         self.expect_outcome(result=SUCCESS, state_string='Updated pull request')
         with current_hostname(EWS_BUILD_HOSTNAMES[0]):
-            rc = yield self.run_step()
             self.expect_property('bug_id', '239577')
             self.expect_property('is_test_gardening', True)
-            return rc
+            yield self.run_step()
 
     @defer.inlineCallbacks
     def test_failure(self):
@@ -17222,10 +17134,9 @@ Date:   Tue Mar 29 16:04:35 2022 -0700
         )
         self.expect_outcome(result=FAILURE, state_string='Failed to update pull request')
         with current_hostname(EWS_BUILD_HOSTNAMES[0]):
-            rc = yield self.run_step()
             self.expect_property('bug_id', '238553')
             self.expect_property('is_test_gardening', False)
-            return rc
+            yield self.run_step()
 
     def test_success_series(self):
 
@@ -17381,10 +17292,9 @@ Date:   Tue Mar 29 16:04:35 2023 -0700
         )
         self.expect_outcome(result=SUCCESS, state_string='Updated pull request')
         with current_hostname(EWS_BUILD_HOSTNAMES[0]):
-            rc = self.run_step()
             self.expect_property('bug_id', '248615')
             self.expect_property('is_test_gardening', False)
-            return rc
+            return self.run_step()
 
 
 class TestBuildSwift(BuildStepMixinAdditions, unittest.TestCase):
@@ -17906,10 +17816,9 @@ diff --git a/Source/WebCore/SaferCPPExpectations/UncountedCallArgsCheckerExpecta
             .exit(0),
         )
         self.expect_outcome(result=SUCCESS, state_string='Found modified expectations')
-        rc = self.run_step()
         self.expect_property('user_added_tests', ['WebCore/inspector/agents/worker/WorkerWorkerAgent.h/NoUncountedMemberChecker'])
         self.expect_property('user_removed_tests', ['WebCore/css/ShorthandSerializer.cpp/NoUncountedMemberChecker', 'WebCore/Modules/WebGPU/GPUQueue.cpp/UncountedCallArgsChecker'])
-        return rc
+        return self.run_step()
 
     def test_replace(self):
         self.configureStep()
@@ -17939,10 +17848,9 @@ index 8a2d2375b8d2..f7ebc3b11b94 100644
             .exit(0),
         )
         self.expect_outcome(result=SUCCESS, state_string='Found modified expectations')
-        rc = self.run_step()
         self.expect_property('user_added_tests', ['WebCore/inspector/agents/worker/WorkerWorkerAgent.h/NoUncountedMemberChecker'])
         self.expect_property('user_removed_tests', ['WebCore/inspector/agents/worker/WorkerAuditAgent.h/NoUncountedMemberChecker'])
-        return rc
+        return self.run_step()
 
     def test_expectations_file_removed(self):
         self.configureStep()
@@ -17967,13 +17875,12 @@ index 8a2d2375b8d2..000000000000
             .exit(0),
         )
         self.expect_outcome(result=SUCCESS, state_string='Found modified expectations')
-        rc = self.run_step()
         self.expect_property('user_added_tests', [])
         self.expect_property('user_removed_tests', [
             'WebCore/inspector/InspectorStyleSheet.cpp/NoUncountedMemberChecker',
             'WebCore/loader/appcache/ApplicationCacheStorage.cpp/NoUncountedMemberChecker',
         ])
-        return rc
+        return self.run_step()
 
     def test_retag_to_other_platform_on_macos(self):
         self.configureStep()
@@ -17998,10 +17905,9 @@ diff --git a/Source/WebCore/SaferCPPExpectations/UncountedLambdaCapturesCheckerE
             .exit(0),
         )
         self.expect_outcome(result=SUCCESS, state_string='No modified expectations')
-        rc = self.run_step()
         self.expect_property('user_added_tests', [])
         self.expect_property('user_removed_tests', [])
-        return rc
+        return self.run_step()
 
     def test_retag_to_other_platform_on_ios(self):
         self.configureStep()
@@ -18026,10 +17932,9 @@ diff --git a/Source/WebCore/SaferCPPExpectations/UncountedLambdaCapturesCheckerE
             .exit(0),
         )
         self.expect_outcome(result=SUCCESS, state_string='Found modified expectations')
-        rc = self.run_step()
         self.expect_property('user_added_tests', [])
         self.expect_property('user_removed_tests', ['WebCore/Modules/cache/DOMCache.cpp/UncountedLambdaCapturesChecker', 'WebCore/workers/WorkerOrWorkletThread.cpp/UncountedLambdaCapturesChecker'])
-        return rc
+        return self.run_step()
 
     def test_tagged_removal(self):
         self.configureStep()
@@ -18051,10 +17956,9 @@ diff --git a/Source/WebCore/SaferCPPExpectations/UncountedLambdaCapturesCheckerE
             .exit(0),
         )
         self.expect_outcome(result=SUCCESS, state_string='Found modified expectations')
-        rc = self.run_step()
         self.expect_property('user_added_tests', [])
         self.expect_property('user_removed_tests', ['WebCore/testing/MockMediaSessionCoordinator.cpp/UncountedLambdaCapturesChecker'])
-        return rc
+        return self.run_step()
 
     def test_other_platform_tag_ignored(self):
         self.configureStep()
@@ -18076,10 +17980,9 @@ diff --git a/Source/WebCore/SaferCPPExpectations/UncountedLambdaCapturesCheckerE
             .exit(0),
         )
         self.expect_outcome(result=SUCCESS, state_string='No modified expectations')
-        rc = self.run_step()
         self.expect_property('user_added_tests', [])
         self.expect_property('user_removed_tests', [])
-        return rc
+        return self.run_step()
 
     @expectedFailure
     def test_unmodified(self):
@@ -18096,10 +17999,9 @@ diff --git a/Source/WebCore/SaferCPPExpectations/UncountedLambdaCapturesCheckerE
             .exit(0),
         )
         self.expect_outcome(result=SUCCESS, state_string='No modified expectations')
-        rc = self.run_step()
         self.expect_property('user_added_tests', None)
         self.expect_property('user_removed_tests', None)
-        return rc
+        return self.run_step()
 
     @expectedFailure
     def test_failure(self):
@@ -18115,10 +18017,9 @@ diff --git a/Source/WebCore/SaferCPPExpectations/UncountedLambdaCapturesCheckerE
             .exit(1),
         )
         self.expect_outcome(result=FAILURE, state_string='Unable to find modified expectations')
-        rc = self.run_step()
         self.expect_property('user_added_tests', None)
         self.expect_property('user_removed_tests', None)
-        return rc
+        return self.run_step()
 
 
 class TestFindUnexpectedStaticAnalyzerResults(BuildStepMixinAdditions, unittest.TestCase):
@@ -18679,9 +18580,8 @@ class TestGenerateSaferCPPResultsIndex(BuildStepMixinAdditions, unittest.TestCas
             .exit(0),
         )
         self.expect_outcome(result=SUCCESS, state_string='generated safer cpp results')
-        rc = self.run_step()
         self.expect_property('num_unexpected_issues', 1)
-        return rc
+        return self.run_step()
 
 
 class TestDisplaySaferCPPResults(BuildStepMixinAdditions, unittest.TestCase):
