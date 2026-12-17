@@ -671,6 +671,13 @@ std::optional<ElementUpdate> TreeResolver::resolvePseudoElement(Element& element
             if (auto firstLetterStyle = resolveAncestorFirstLetterPseudoElement(element, elementUpdate, beforeAfterContext))
                 protect(*animatedUpdate.style)->addPseudoElementStyle(WTF::move(firstLetterStyle->style));
         }
+        if (animatedUpdate.style->display() == DisplayType::BlockFlowListItem) {
+            auto markerContext = makeResolutionContextForPseudoElement(animatedUpdate, { PseudoElementType::Marker });
+            if (auto markerStyle = scope().resolver->styleForPseudoElement(element, PseudoElementRequest::markerOfPseudoElement(pseudoElementIdentifier.type), markerContext))
+                protect(*animatedUpdate.style)->addPseudoElementStyle(WTF::move(markerStyle->style));
+        }
+        if (!animatedUpdate.changes && existingStyle && markerStyleDiffers(*animatedUpdate.style, *existingStyle))
+            animatedUpdate.changes.add(Change::NonInherited);
     }
 
     return animatedUpdate;

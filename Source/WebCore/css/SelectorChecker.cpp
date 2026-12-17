@@ -94,6 +94,16 @@ static bool matchesActiveViewTransitionTypePseudoClass(const Element& element, c
     return false;
 }
 
+NODELETE static bool isOriginatingPseudoElementOfMarker(const CSSSelector& selector)
+{
+    if (selector.match() != CSSSelector::Match::PseudoElement)
+        return false;
+    if (selector.pseudoElement() != CSSSelector::PseudoElement::Before && selector.pseudoElement() != CSSSelector::PseudoElement::After)
+        return false;
+    auto* following = selector.followingInCompound();
+    return following && following->match() == CSSSelector::Match::PseudoElement && following->pseudoElement() == CSSSelector::PseudoElement::Marker;
+}
+
 struct SelectorChecker::LocalContext {
     LocalContext(const CSSSelector& selector, const Element& element, VisitedMatchType visitedMatchType, std::optional<Style::PseudoElementIdentifier> requestedPseudoElement)
         : selector(&selector)
@@ -115,6 +125,7 @@ struct SelectorChecker::LocalContext {
     bool hasScrollbarPseudo { false };
     bool hasSelectionPseudo { false };
     bool hasViewTransitionPseudo { false };
+    bool matchedOriginatingPseudoElement { false };
     bool mustMatchHostPseudoClass { false };
     bool matchedHostPseudoClass { false };
     bool isNegation { false };
@@ -442,7 +453,17 @@ SelectorChecker::MatchResult SelectorChecker::matchRecursively(CheckingContext& 
             if (checkingContext.resolvingMode == Mode::QueryingRules)
                 return MatchResult::fails(Match::SelectorFailsCompletely);
 
-            if (auto type = CSSSelector::stylePseudoElementTypeFor(context.selector->pseudoElement()))
+            auto type = CSSSelector::stylePseudoElementTypeFor(context.selector->pseudoElement());
+            bool isOriginatingPseudoElement = isOriginatingPseudoElementOfMarker(*context.selector);
+            if (checkingContext.requestedOriginatingPseudoElementType) {
+                if (isOriginatingPseudoElement ? type != checkingContext.requestedOriginatingPseudoElementType : !context.matchedOriginatingPseudoElement)
+                    return MatchResult::fails(Match::SelectorFailsCompletely);
+            } else if (isOriginatingPseudoElement && (context.requestedPseudoElement || checkingContext.resolvingMode == Mode::ResolvingStyle))
+                return MatchResult::fails(Match::SelectorFailsCompletely);
+
+            if (isOriginatingPseudoElement)
+                context.matchedOriginatingPseudoElement = true;
+            if (type)
                 collectedPseudoElements.add(*type);
             matchType = MatchType::VirtualPseudoElementOnly;
             break;
@@ -565,6 +586,7 @@ SelectorChecker::MatchResult SelectorChecker::matchRecursively(CheckingContext& 
 
             if ((context.isMatchElement || checkingContext.resolvingMode == Mode::CollectingRules) && collectedPseudoElements
                 && !nextContext.hasSelectionPseudo
+                && !isOriginatingPseudoElementOfMarker(*context.selector)
                 && !((nextContext.hasScrollbarPseudo || nextContext.hasViewTransitionPseudo) && nextContext.selector->match() == CSSSelector::Match::PseudoClass))
                 return MatchResult::fails(Match::SelectorFailsCompletely);
 

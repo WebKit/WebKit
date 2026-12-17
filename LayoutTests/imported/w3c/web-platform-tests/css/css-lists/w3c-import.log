@@ -455,6 +455,8 @@ List of files:
 /LayoutTests/imported/w3c/web-platform-tests/css/css-lists/nested-marker-dynamic.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-lists/nested-marker-expected.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-lists/nested-marker-ref.html
+/LayoutTests/imported/w3c/web-platform-tests/css/css-lists/nested-marker-styling-dynamic-expected.html
+/LayoutTests/imported/w3c/web-platform-tests/css/css-lists/nested-marker-styling-dynamic.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-lists/nested-marker-styling-expected.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-lists/nested-marker-styling-ref.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-lists/nested-marker-styling.html

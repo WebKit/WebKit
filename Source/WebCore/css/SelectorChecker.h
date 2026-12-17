@@ -106,6 +106,7 @@ public:
 
     public:
         std::optional<StyleScrollbarState> scrollbarState;
+        std::optional<PseudoElementType> requestedOriginatingPseudoElementType;
         Vector<AtomString> classList;
         RefPtr<const ContainerNode> scope;
         CheckedPtr<const Element> hasScope;

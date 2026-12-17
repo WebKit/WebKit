@@ -654,6 +654,7 @@ inline bool ElementRuleCollector::ruleMatches(const RuleData& ruleData, unsigned
         auto pseudoElementIdentifier = m_pseudoElementRequest->identifier();
         context.setRequestedPseudoElement(pseudoElementIdentifier);
         context.scrollbarState = m_pseudoElementRequest->scrollbarState();
+        context.requestedOriginatingPseudoElementType = m_pseudoElementRequest->originatingPseudoElementType();
         if (isNamedViewTransitionPseudoElement(pseudoElementIdentifier))
             context.classList = classListForNamedViewTransitionPseudoElement(protect(element().document()), pseudoElementIdentifier.nameOrPart);
     }
@@ -666,7 +667,7 @@ inline bool ElementRuleCollector::ruleMatches(const RuleData& ruleData, unsigned
 
     bool selectorMatches;
 #if ENABLE(CSS_SELECTOR_JIT)
-    if (compilerEnabled && compiledSelector.status == SelectorCompilationStatus::SelectorCheckerWithCheckingContext) {
+    if (compilerEnabled && compiledSelector.status == SelectorCompilationStatus::SelectorCheckerWithCheckingContext && !context.requestedOriginatingPseudoElementType) {
         compiledSelector.wasUsed();
         selectorMatches = SelectorCompiler::ruleCollectorSelectorCheckerWithCheckingContext(compiledSelector, &element(), &context, &specificity);
         // Compiled selectors do not implement featureless matching, so they must never claim to match the shadow host.
