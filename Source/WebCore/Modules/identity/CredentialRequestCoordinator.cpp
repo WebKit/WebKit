@@ -241,7 +241,15 @@ void CredentialRequestCoordinator::processCredentialChooserResponse(std::expecte
             return;
         }
 
-        auto parsedObject = protectedThis->parseDigitalCredentialsResponseData(responseDataJSON);
+        // The promise lives in the realm of the document that called get(), which may be a subframe.
+        auto* promiseObject = promise.promise().getObject();
+        if (!promiseObject) {
+            promise.reject(Exception { ExceptionCode::AbortError, "No JavaScript global object available."_s });
+            return;
+        }
+
+        JSC::JSLockHolder lock(promiseObject->vm());
+        auto parsedObject = protectedThis->parseDigitalCredentialsResponseData(*promiseObject->realm(), responseDataJSON);
         if (parsedObject.hasException())
             promise.reject(parsedObject.releaseException());
         else if (!parsedObject.returnValue())
@@ -254,24 +262,12 @@ void CredentialRequestCoordinator::processCredentialChooserResponse(std::expecte
     });
 }
 
-ExceptionOr<JSC::JSObject*> CredentialRequestCoordinator::parseDigitalCredentialsResponseData(const String& responseDataJSON) const
+ExceptionOr<JSC::JSObject*> CredentialRequestCoordinator::parseDigitalCredentialsResponseData(JSC::JSGlobalObject& globalObject, const String& responseDataJSON) const
 {
-    RefPtr page = m_page.get();
-    if (!page)
-        return Exception { ExceptionCode::AbortError, "Page was destroyed."_s };
-
-    RefPtr document = page->localTopDocument();
-    if (!document)
-        return Exception { ExceptionCode::AbortError, "No Document."_s };
-
-    auto* globalObject = document->globalObject();
-    if (!globalObject)
-        return Exception { ExceptionCode::AbortError, "No JavaScript global object available."_s };
-
-    JSC::VM& vm = globalObject->vm();
+    JSC::VM& vm = globalObject.vm();
     auto scope = DECLARE_THROW_SCOPE(vm);
-    JSC::JSLockHolder lock(globalObject);
-    auto parsedJSON = JSC::JSONParse(globalObject, responseDataJSON);
+    JSC::JSLockHolder lock(&globalObject);
+    auto parsedJSON = JSC::JSONParse(&globalObject, responseDataJSON);
 
     if (!parsedJSON)
         return Exception { ExceptionCode::SyntaxError, "Failed to parse response JSON data."_s };

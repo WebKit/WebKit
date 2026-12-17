@@ -67,7 +67,7 @@ public:
     void sessionDidFinish(const DigitalCredentialsSession&);
     void dismissChooser();
 
-    ExceptionOr<JSC::JSObject*> parseDigitalCredentialsResponseData(const String&) const;
+    ExceptionOr<JSC::JSObject*> parseDigitalCredentialsResponseData(JSC::JSGlobalObject&, const String&) const;
 
 private:
     void rejectTheCredentialRequestWith(Exception&&);
