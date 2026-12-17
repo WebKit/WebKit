@@ -1856,15 +1856,17 @@ bool AccessibilityRenderObject::setValue(const String& string)
     if (!m_renderer)
         return false;
 
-    CheckedRef renderer = *m_renderer;
-
-    RefPtr element = dynamicDowncast<Element>(renderer->node());
+    // Setting the value runs editing commands and dispatches events, which can destroy the renderer.
+    // Read what we need from it up front, and don't hold a reference to it across those calls.
+    RefPtr element = dynamicDowncast<Element>(m_renderer->node());
     if (!element)
         return false;
+    bool isSingleLineTextControl = m_renderer->isRenderTextControlSingleLine();
+    bool isMultiLineTextControl = m_renderer->isRenderTextControlMultiLine();
 
     // We should use the editor's insertText to mimic typing into the field.
     // Also only do this when the field is in editing mode.
-    if (RefPtr frame = protect(renderer->document())->frame()) {
+    if (RefPtr frame = protect(element->document())->frame()) {
         Ref editor = frame->editor();
         if (element->shouldUseInputMethod()) {
             editor->clearText();
@@ -1873,11 +1875,11 @@ bool AccessibilityRenderObject::setValue(const String& string)
         }
     }
     // FIXME: Do we want to do anything here for ARIA textboxes?
-    if (RefPtr input = dynamicDowncast<HTMLInputElement>(*element); input && renderer->isRenderTextControlSingleLine()) {
+    if (RefPtr input = dynamicDowncast<HTMLInputElement>(*element); input && isSingleLineTextControl) {
         input->setValue(string);
         return true;
     }
-    if (RefPtr textarea = dynamicDowncast<HTMLTextAreaElement>(*element); element && renderer->isRenderTextControlMultiLine()) {
+    if (RefPtr textarea = dynamicDowncast<HTMLTextAreaElement>(*element); textarea && isMultiLineTextControl) {
         textarea->setValue(string);
         return true;
     }

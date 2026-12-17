@@ -1,0 +1,9 @@
+This test ensures that setting the value of a text control doesn't crash when an input event handler destroys the control's renderer.
+
+text: new value
+textarea: new value
+
+PASS successfullyParsed is true
+
+TEST COMPLETE
+
