@@ -139,11 +139,6 @@
 
 namespace WTR {
 
-// Presence of this symbol in the WebKitTestRunner binary is the run-webkit-tests
-// gate for LayoutTests/sar3/. Compiled out when RC_REMOVE_SEC_ACCEL_3 is defined.
-// Non-const external linkage plus used/visibility keeps it in the symbol table.
-__attribute__((used, visibility("default"))) bool SAR3Enabled = true;
-
 #if OS(WINDOWS)
 static constexpr auto pathSeparator = '\\';
 #else
