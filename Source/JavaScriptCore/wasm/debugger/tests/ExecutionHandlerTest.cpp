@@ -258,6 +258,30 @@ static void testBreakpointContinueCycles()
     TEST_LOG("PASS");
 }
 
+// Each interrupt races the breakpoint stop that the preceding resume() runs into, and may arrive after that stop has been reported.
+static void testInterruptDuringBreakpointContinueCycles()
+{
+    TEST_LOG("\n=== Interrupt During Breakpoint Continue Cycles ===");
+
+    interrupt();
+
+    setBreakpointsAtAllFunctionEntries();
+    for (unsigned i = 0; i < STRESS_TEST_ITERATIONS; ++i) {
+        VLOG("Continue cycle ", i);
+        unsigned expectedReplyCount = getReplyCount() + 1;
+        executionHandler->resume();
+        executionHandler->interrupt();
+        waitForConditionAndCheck("Should send exactly one stop reply per stop"_s, [&] {
+            return getReplyCount() == expectedReplyCount;
+        });
+        validateStop();
+    }
+
+    clearBreakpointsAndResume();
+
+    TEST_LOG("PASS");
+}
+
 static void testBreakpointSingleStepping()
 {
     TEST_LOG("\n=== Breakpoint Single Stepping ===");
@@ -406,8 +430,19 @@ static void testContinueRunsOnlyContinueThread()
     debugServer->handlePacket("c"_s);
     CHECK(VMManager::info().worldMode == VMManager::Mode::RunOne, "'c' after Hc should run the debuggee alone");
 
+    // An interrupt while one VM runs alone reports that VM, not one of the VMs that stayed stopped at their last stop.
+    String loneRunnerThread = makeString(hex(loneRunner->identifier().toUInt64(), Lowercase));
+    unsigned replyCountBeforeInterrupt = getReplyCount();
+    interrupt();
+    CHECK(getReplyCount() == replyCountBeforeInterrupt + 1, "An interrupt should get one stop reply, got ", getReplyCount() - replyCountBeforeInterrupt);
+    CHECK(lastReply().startsWith(makeString("$T11thread:"_s, loneRunnerThread, ';')), "The interrupt should report the VM that ran alone, got ", lastReply());
+    debugServer->handlePacket("c"_s);
+    CHECK(VMManager::info().worldMode == VMManager::Mode::RunOne, "'c' after Hc should run the debuggee alone again");
+
+    unsigned replyCountBeforeReset = getReplyCount();
     executionHandler->reset();
     CHECK(VMManager::info().worldMode == VMManager::Mode::RunAll, "reset() should resume every VM, not leave them stopped");
+    CHECK(getReplyCount() == replyCountBeforeReset, "reset() should not send a stop reply to the departing client");
     VMManager::forEachVM([&](VM& vm) {
         CHECK(!vm.debugState()->isStopped, "VM should be running after reset()");
         return IterationStatus::Continue;
@@ -740,9 +775,90 @@ static bool setupScriptAndWaitForVMs(const TestScript& script, RefPtr<Thread>& o
 static void cleanupAfterScript(const TestScript& script, RefPtr<Thread>& workerThread)
 {
     TEST_LOG("\nCleaning up ", script.name, "...");
+    // Detach as LLDB does while each script's main VM is still in its $.shouldExit() loop, so a VM is there to serve
+    // the stop reset() may request. After doneTesting is set the VMs exit, and that stop could go unserved.
+    debugServer->reset();
     doneTesting = true;
     workerThread->waitForCompletion();
-    executionHandler->reset();
+}
+
+// ========== SINGLE-SCRIPT TESTS ==========
+
+// A step into a call_indirect that traps before reaching a callee ends at the trap with one stop reply, and leaves no
+// step-into event for a later call.
+static void testStepIntoTrappingCallIndirect()
+{
+    TEST_LOG("\n=== Step Into Trapping call_indirect ===");
+
+    static constexpr uint32_t triggerTrapEntryOffset = 0x2f;
+    static constexpr uint32_t callIndirectOffset = 0x31;
+    static const TestScript script {
+        .name = "SingleVMTrappingCallIndirect"_s,
+        .description = "1 VM calling a function whose call_indirect always traps"_s,
+        .scriptGenerator = TestScripts::singleVMTrappingCallIndirect,
+        .expectedVMs = 1,
+        .expectedInstances = 1,
+        .expectedFunctions = 1
+    };
+
+    waitForVMCleanupFromPreviousTest();
+    expectedVMCount = script.expectedVMs;
+    RefPtr<Thread> workerThread;
+    RELEASE_ASSERT(setupScriptAndWaitForVMs(script, workerThread));
+
+    // Turn acks off, as LLDB does, so each reply counted below is a stop reply.
+    debugServer->handlePacket("QStartNoAckMode"_s);
+
+    // The instance can be registered before its callee group exists, and a breakpoint needs its callee.
+    // jsInstance() requires a stopped VM, so check between an interrupt and a resume.
+    ModuleManager& moduleManager = debugServer->moduleManager();
+    uint32_t instanceId = moduleManager.nextInstanceId() - 1;
+    waitForConditionAndCheck("The instance never got its callees"_s, [&] {
+        interrupt();
+        if (moduleManager.jsInstance(instanceId)->calleeGroup())
+            return true;
+        resume();
+        return false;
+    });
+
+    // Traps are reported only after the library list is sent.
+    debugServer->handlePacket("qXfer:libraries:read::0,100000"_s);
+    CHECK(debugServer->hasSentLibraryList(), "The library list should fit in one chunk, got ", lastReply());
+
+    // The interrupt can stop the VM inside triggerTrap, so the first stop after a resume can be its trap.
+    setBreakpointsAtAllFunctionEntries();
+    waitForConditionAndCheck("Did not stop at triggerTrap's entry"_s, [&] {
+        unsigned expectedReplyCount = getReplyCount() + 1;
+        executionHandler->resume();
+        waitForConditionAndCheck("Did not stop after resume"_s, [&] {
+            return getReplyCount() == expectedReplyCount;
+        });
+        DebugState* state = executionHandler->debuggeeStateForTest();
+        return state->stopReason == DebugState::Reason::Breakpoint && state->stopData->address.offset() == triggerTrapEntryOffset;
+    });
+    executionHandler->breakpointManager()->clearAllBreakpoints();
+
+    unsigned replyCountBeforeStep = getReplyCount();
+    debugServer->handlePacket("s"_s);
+    waitForConditionAndCheck("The step to the call_indirect did not stop"_s, [&] {
+        return getReplyCount() == replyCountBeforeStep + 1;
+    });
+    DebugState* state = executionHandler->debuggeeStateForTest();
+    CHECK(state->stopReason == DebugState::Reason::Step && state->stopData->address.offset() == callIndirectOffset, "The step should stop at the call_indirect, got ", lastReply());
+
+    replyCountBeforeStep = getReplyCount();
+    debugServer->handlePacket("s"_s);
+    waitForConditionAndCheck("The step into the call_indirect did not stop at its trap"_s, [&] {
+        return getReplyCount() == replyCountBeforeStep + 1;
+    });
+    CHECK(lastReply().contains("reason:exception;"_s), "The step should stop at the trap, got ", lastReply());
+    state = executionHandler->debuggeeStateForTest();
+    CHECK(state->isStoppedDueToWasmTrap() && state->stopData->address.offset() == callIndirectOffset, "The trap should be at the call_indirect, got ", lastReply());
+    CHECK(!state->hasStepIntoEvent(), "The step-into event the call never took must not stay armed for a later call");
+    CHECK(getReplyCount() == replyCountBeforeStep + 1, "The trap should get one stop reply, got ", getReplyCount() - replyCountBeforeStep);
+
+    cleanupAfterScript(script, workerThread);
+    TEST_LOG("PASS");
 }
 
 // A stop while a worker's ~VM() has left VMManager but not yet destroyed its instances must not expose them.
@@ -811,6 +927,7 @@ UNUSED_FUNCTION static int runTests()
             testRapidInterruptResumeCycles();
             testVMContextSwitching();
             testBreakpointContinueCycles();
+            testInterruptDuringBreakpointContinueCycles();
             testBreakpointSingleStepping();
             testContinueRunsOnlyContinueThread();
             testInstanceScopedAddressing();
@@ -827,6 +944,8 @@ UNUSED_FUNCTION static int runTests()
 
         totalFailures += failuresFound;
     }
+
+    testStepIntoTrappingCallIndirect();
 
     auto overallDuration = MonotonicTime::now() - overallStartTime;
 

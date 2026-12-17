@@ -205,6 +205,16 @@ void DebugServer::closeSocket(SocketType& socket)
 
 void DebugServer::reset()
 {
+    // FIXME: In RWI mode, nothing calls this when LLDB goes away without sending D or k, because
+    // WebProcessProxy::disconnectWasmDebuggerTarget() does nothing. The next LLDB then inherits the old session,
+    // including a VM it left parked, and gets no reply to its `?`, so its connect fails.
+#if ENABLE(REMOTE_INSPECTOR)
+    // ResetServer can run on a different WorkQueue thread than the last packet, and ExecutionHandler::reset()
+    // calls resumeImpl(), which asserts the debug server thread.
+    if (isRWIMode())
+        m_executionHandler->setDebugServerThreadId(Thread::currentSingleton().uid());
+#endif
+
     // Reset to the init state without stopping the debug server.
     m_hasSentLibraryList.store(false, std::memory_order_release);
     m_hasContinued.store(false, std::memory_order_release);
