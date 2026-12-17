@@ -283,8 +283,15 @@ String AccessibilityObjectAtspi::text() const
         return String::fromUTF8(colorString.get());
     }
 
-    if (m_coreObject->isTextControl())
-        return m_coreObject->doAXStringForRange({ 0, String::MaxLength });
+    if (m_coreObject->isTextControl()) {
+        RefPtr element = m_coreObject->element();
+        if (m_coreObject->isNativeTextControl() || !element || !AccessibilityObject::contentEditableAttributeIsEnabled(*element))
+            return m_coreObject->doAXStringForRange({ 0, String::MaxLength });
+
+        // Use the same iterator behavior as boundsForSelection() so embedded
+        // objects occupy one character in both the text and the caret offsets.
+        return plainText(makeRangeSelectingNodeContents(*element), TextIteratorBehavior::EmitsObjectReplacementCharacters);
+    }
 
     auto value = m_coreObject->stringValue();
     if (!value.isNull())
