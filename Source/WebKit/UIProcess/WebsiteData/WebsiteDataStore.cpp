@@ -3095,9 +3095,10 @@ void WebsiteDataStore::resumeDownload(const DownloadProxy& downloadProxy, const 
             sandboxExtensionHandle = WTF::move(*handle);
     }
 
-    Vector<uint8_t> downloadProgressAccessToken;
 #if HAVE(MODERN_DOWNLOADPROGRESS)
-    downloadProgressAccessToken = downloadProxy.activityAccessToken();
+    const Vector<uint8_t> downloadProgressAccessToken = downloadProxy.activityAccessToken();
+#else
+    const Vector<uint8_t> downloadProgressAccessToken;
 #endif
 
     protect(networkProcess())->send(Messages::NetworkProcess::ResumeDownload(m_sessionID, downloadProxy.downloadID(), resumeData.span(), path, WTF::move(sandboxExtensionHandle), callDownloadDidStart, downloadProgressAccessToken.span()), 0);

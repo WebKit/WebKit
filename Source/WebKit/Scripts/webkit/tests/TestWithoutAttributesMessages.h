@@ -602,8 +602,8 @@ public:
     static constexpr bool replyCanDispatchOutOfOrder = false;
     static constexpr bool deferSendingIfSuspended = false;
 
-    DidCreateWebProcessConnection(MachSendRight&& connectionIdentifier, const OptionSet<WebKit::SelectionFlags>& flags)
-        : m_connectionIdentifier(WTF::move(connectionIdentifier))
+    DidCreateWebProcessConnection(MachSendRight&& connectionIdentifierMoveIn, const OptionSet<WebKit::SelectionFlags>& flags)
+        : m_connectionIdentifier(WTF::move(connectionIdentifierMoveIn))
         , m_flags(flags)
     {
     }
@@ -616,7 +616,7 @@ public:
     }
 
 private:
-    MachSendRight&& m_connectionIdentifier;
+    MachSendRight m_connectionIdentifier;
     SUPPRESS_FORWARD_DECL_MEMBER const OptionSet<WebKit::SelectionFlags>& m_flags;
 };
 #endif

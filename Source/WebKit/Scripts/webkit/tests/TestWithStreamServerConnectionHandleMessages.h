@@ -51,8 +51,8 @@ public:
     static constexpr bool replyCanDispatchOutOfOrder = false;
     static constexpr bool deferSendingIfSuspended = false;
 
-    explicit SendStreamServerConnection(IPC::StreamServerConnectionHandle&& handle)
-        : m_handle(WTF::move(handle))
+    explicit SendStreamServerConnection(IPC::StreamServerConnectionHandle&& handleMoveIn)
+        : m_handle(WTF::move(handleMoveIn))
     {
     }
 
@@ -63,7 +63,7 @@ public:
     }
 
 private:
-    IPC::StreamServerConnectionHandle&& m_handle;
+    IPC::StreamServerConnectionHandle m_handle;
 };
 
 } // namespace TestWithStreamServerConnectionHandle

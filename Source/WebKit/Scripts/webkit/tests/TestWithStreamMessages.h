@@ -176,8 +176,8 @@ public:
     static constexpr bool isStreamEncodable = false;
     static constexpr bool isStreamBatched = false;
 
-    explicit SendMachSendRight(MachSendRight&& a1)
-        : m_a1(WTF::move(a1))
+    explicit SendMachSendRight(MachSendRight&& a1MoveIn)
+        : m_a1(WTF::move(a1MoveIn))
     {
     }
 
@@ -188,7 +188,7 @@ public:
     }
 
 private:
-    MachSendRight&& m_a1;
+    MachSendRight m_a1;
 };
 #endif
 
@@ -239,8 +239,8 @@ public:
     static constexpr auto callbackThread = WTF::CompletionHandlerCallThread::ConstructionThread;
     using ReplyArguments = std::tuple<MachSendRight>;
     using Reply = CompletionHandler<void(MachSendRight&&)>;
-    explicit SendAndReceiveMachSendRight(MachSendRight&& a1)
-        : m_a1(WTF::move(a1))
+    explicit SendAndReceiveMachSendRight(MachSendRight&& a1MoveIn)
+        : m_a1(WTF::move(a1MoveIn))
     {
     }
 
@@ -251,7 +251,7 @@ public:
     }
 
 private:
-    MachSendRight&& m_a1;
+    MachSendRight m_a1;
 };
 #endif
 
