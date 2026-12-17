@@ -101,13 +101,8 @@ private:
     IPC::Semaphore m_renderSemaphore;
 
     String m_inputDeviceId;
-<<<<<<< HEAD
-    unsigned m_numberOfInputChannels;
-    float m_remoteSampleRate;
-=======
     unsigned m_numberOfInputChannels { 0 };
     float m_remoteSampleRate { 0 };
->>>>>>> 34d09939606c (Uninitialized RemoteAudioDestinationProxy::m_audioUnitLatency disclosed to web content through AudioContext.outputLatency)
     size_t m_audioUnitLatency { 0 };
 #if PLATFORM(IOS_FAMILY)
     String m_sceneIdentifier;
