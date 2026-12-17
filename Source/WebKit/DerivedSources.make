@@ -945,7 +945,9 @@ SERIALIZATION_DESCRIPTION_FILES = \
 	Shared/cf/CoreIPCSecCertificate.serialization.in \
 	Shared/cf/CoreIPCSecKeychainItem.serialization.in \
 	Shared/cf/CoreIPCSecTrust.serialization.in \
+	Shared/graphics/BufferIdentifierSet.serialization.in \
 	Shared/graphics/DisplayListData.serialization.in \
+	Shared/graphics/PrepareBackingStoreBuffersData.serialization.in \
 	Shared/graphics/RemoteImageBufferSetConfiguration.serialization.in \
 	Shared/mac/PDFContextMenuItem.serialization.in \
 	Shared/mac/WebHitTestResultPlatformData.serialization.in \
@@ -1022,8 +1024,6 @@ SERIALIZATION_DESCRIPTION_FILES = \
 	Shared/WebUserContentControllerDataTypes.serialization.in \
 	UIProcess/Extensions/WebExtension.serialization.in \
 	WebProcess/GPU/GPUProcessConnectionInfo.serialization.in \
-	WebProcess/GPU/graphics/BufferIdentifierSet.serialization.in \
-	WebProcess/GPU/graphics/PrepareBackingStoreBuffersData.serialization.in \
 	WebProcess/GPU/media/MediaOverridesForTesting.serialization.in \
 	WebProcess/GPU/media/MediaTimeUpdateData.serialization.in \
 	WebProcess/GPU/media/RemoteCDMConfiguration.serialization.in \
