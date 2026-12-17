@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<html>
+<head>
+<style>
+  body {
+      margin: 0;
+  }
+
+  .root {
+      position: absolute;
+      width: 200px;
+      height: 100px;
+      transform: translateZ(0);
+  }
+
+  .clip-x {
+      overflow-x: clip;
+      width: 200px;
+      height: 100px;
+  }
+
+  .clip-y {
+      overflow-y: clip;
+      width: 200px;
+      height: 100px;
+  }
+
+  .wide {
+      position: relative;
+      width: 3000px;
+      height: 50px;
+      background: green;
+  }
+
+  .tall {
+      position: relative;
+      width: 50px;
+      height: 3000px;
+      background: green;
+  }
+
+  .below {
+      position: relative;
+      width: 50px;
+      height: 100px;
+      background: green;
+  }
+
+  .right {
+      position: relative;
+      left: 200px;
+      width: 100px;
+      height: 50px;
+      background: green;
+  }
+
+  .layer {
+      opacity: 0.5;
+  }
+
+  .escape-x {
+      position: absolute;
+      top: 0;
+      left: 250px;
+      width: 50px;
+      height: 50px;
+      background: green;
+  }
+
+  .escape-y {
+      position: absolute;
+      top: 250px;
+      left: 0;
+      width: 50px;
+      height: 50px;
+      background: green;
+  }
+</style>
+</head>
+<body>
+<script>
+  if (window.testRunner) {
+      testRunner.dumpAsText();
+      testRunner.waitUntilDone();
+  }
+
+  window.addEventListener("load", () => requestAnimationFrame(() => {
+      if (window.testRunner) {
+          document.getElementById('layers').innerText = window.internals.layerTreeAsText(document);
+          testRunner.notifyDone();
+      }
+  }));
+</script>
+
+<!-- overflow-x: clip. The 3000px-wide layer is clipped to 200px wide; the layer below and the abspos that escapes the clip (its containing block is the root) still count. Expected bounds: 300x150. -->
+<div class="root" style="top: 0; left: 0;">
+  <div class="clip-x">
+    <div class="wide"></div>
+    <div class="below"></div>
+    <div class="layer"><div class="escape-x"></div></div>
+  </div>
+</div>
+
+<!-- overflow-y: clip, the mirror case. The 3000px-tall layer is clipped to 100px tall; the layer to the right and the escaping abspos still count. Expected bounds: 300x300. -->
+<div class="root" style="top: 0; left: 400px;">
+  <div class="clip-y">
+    <div class="right"></div>
+    <div class="tall"></div>
+    <div class="layer"><div class="escape-y"></div></div>
+  </div>
+</div>
+<pre id="layers"></pre>
+</body>
+</html>

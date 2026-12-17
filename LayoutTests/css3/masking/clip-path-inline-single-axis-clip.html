@@ -1,0 +1,23 @@
+<!DOCTYPE html>
+<html>
+<head>
+<style>
+  .container {
+      width: 100px;
+      margin-bottom: 20px;
+      font-size: 50px;
+  }
+
+  span {
+      padding-left: 400px;
+      background: green;
+      clip-path: inset(0 75% 0 0);
+  }
+</style>
+</head>
+<body>
+<!-- The clip-path reference box is the 400px-wide inline box, so inset(0 75% 0 0) keeps x 0..100. An ancestor clip should not shrink the reference box. -->
+<div class="container" style="overflow-x: clip;"><span></span></div>
+<div class="container" style="overflow-y: clip;"><span></span></div>
+</body>
+</html>

@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html>
+<head>
+<style>
+  body {
+      margin: 0;
+  }
+
+  .red {
+      position: absolute;
+      background: red;
+  }
+
+  .root {
+      position: absolute;
+      width: 50px;
+      height: 50px;
+      will-change: transform;
+  }
+
+  .clip-x {
+      overflow-x: clip;
+      width: 300px;
+      height: 0;
+  }
+
+  .clip-y {
+      overflow-y: clip;
+      width: 0;
+      height: 300px;
+  }
+
+  .child {
+      background: green;
+  }
+</style>
+</head>
+<body>
+<div class="red" style="top: 0; left: 0; width: 300px; height: 100px;"></div>
+<div class="red" style="top: 150px; left: 50px; width: 50px; height: 400px;"></div>
+<div class="red" style="top: 0; left: 400px; width: 100px; height: 300px;"></div>
+
+<!-- overflow-x: clip, translated child. Visible part is x 0..300. -->
+<div class="root" style="top: 0; left: 0;">
+  <div class="clip-x">
+    <div class="child" style="width: 600px; height: 100px; transform: translateX(-200px);"></div>
+  </div>
+</div>
+
+<!-- overflow-x: clip, rotated child. The clip does not cut it; it covers x 50..100, y 0..400 of the root. -->
+<div class="root" style="top: 150px; left: 0;">
+  <div class="clip-x">
+    <div class="child" style="width: 400px; height: 50px; transform-origin: 0 0; transform: translateX(100px) rotate(90deg);"></div>
+  </div>
+</div>
+
+<!-- overflow-y: clip, translated child. Visible part is y 0..300. -->
+<div class="root" style="top: 0; left: 400px;">
+  <div class="clip-y">
+    <div class="child" style="width: 100px; height: 600px; transform: translateY(-200px);"></div>
+  </div>
+</div>
+</body>
+</html>
