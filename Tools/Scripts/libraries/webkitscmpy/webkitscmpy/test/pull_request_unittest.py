@@ -1,4 +1,4 @@
-# Copyright (C) 2021-2025 Apple Inc. All rights reserved.
+# Copyright (C) 2021-2026 Apple Inc. All rights reserved.
 #
 # Redistribution and use in source and binary forms, with or without
 # modification, are permitted provided that the following conditions
@@ -389,6 +389,35 @@ Reviewed by Tim Contributor.
         self.assertEqual(commits[0].hash, '11aa76f9fc380e9fe06157154f32b304e8dc4749')
         self.assertEqual(commits[0].message, '[scoping] Bug to fix\n\nReviewed by Tim Contributor.')
 
+
+    def test_pre_pr_checks_passes_branch_point_to_style_checker(self):
+        branch_point = Commit(hash='abc123')
+        captured = []
+
+        class Result(object):
+            returncode = 0
+
+        def fake_run(command_line, cwd=None):
+            captured.append((command_line, cwd))
+            return Result()
+
+        class Repository(object):
+            root_path = '/tmp/webkit'
+
+            def config(self):
+                return {
+                    'webkitscmpy.pre-pr.style-checker': 'python3 Tools/Scripts/check-webkit-style',
+                    'webkitscmpy.pre-pr.custom': 'echo leave-me-alone',
+                    'webkitscmpy.pre-pr.explicit': 'python3 Tools/Scripts/check-webkit-style --git-commit=already',
+                }
+
+        with patch('webkitscmpy.program.pull_request.run', side_effect=fake_run):
+            self.assertTrue(program.PullRequest.pre_pr_checks(Repository(), branch_point=branch_point))
+        self.assertEqual(captured, [
+            (['python3', 'Tools/Scripts/check-webkit-style', '--git-commit=abc123..HEAD'], '/tmp/webkit'),
+            (['echo', 'leave-me-alone'], '/tmp/webkit'),
+            (['python3', 'Tools/Scripts/check-webkit-style', '--git-commit=already'], '/tmp/webkit'),
+        ])
 
 class TestDoPullRequest(testing.PathTestCase):
     basepath = 'mock/repository'
