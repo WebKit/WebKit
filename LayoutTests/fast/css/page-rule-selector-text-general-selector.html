@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<style>
+@namespace ns url(http://example.com);
+@page { margin: 10px; }
+@page { margin: 20px; }
+</style>
+<script src="../../resources/js-test.js"></script>
+<script>
+description("Setting CSSPageRule.selectorText should only accept page selectors.");
+
+const sheet = document.styleSheets[0];
+const rule = sheet.cssRules[1];
+
+for (const selectorText of ["ns|* .cls", "ns|* :hover", "ns|* [b]", "div.cls", ":hover"]) {
+    rule.selectorText = selectorText;
+    shouldBeEqualToString("rule.selectorText", "");
+}
+
+if (window.internals)
+    shouldBeEqualToString("internals.pageProperty('margin-left', 0)", "20");
+
+rule.selectorText = ":first";
+shouldBeEqualToString("rule.selectorText", ":first");
+rule.selectorText = "named";
+shouldBeEqualToString("rule.selectorText", "named");
+rule.selectorText = "named:left";
+shouldBeEqualToString("rule.selectorText", "named:left");
+rule.selectorText = "a, b";
+shouldBeEqualToString("rule.selectorText", "a, b");
+rule.selectorText = "";
+shouldBeEqualToString("rule.selectorText", "");
+</script>
