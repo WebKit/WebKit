@@ -3736,7 +3736,11 @@ private:
     void requestNotificationPermission(const String& originString, CompletionHandler<void(bool allowed)>&&);
 
 #if ENABLE(WEB_ARCHIVE)
+<<<<<<< HEAD
     NODELETE bool shouldAlwaysPromptForPermission(WebCore::PermissionName) const;
+=======
+    bool NODELETE shouldIgnoreCachedPermission(WebCore::PermissionName) const;
+>>>>>>> def6bb6bebcd (Web Archives may bypass TCC of some geolocation permission)
 #endif
 
     void didChangeContentSize(const WebCore::IntSize&);

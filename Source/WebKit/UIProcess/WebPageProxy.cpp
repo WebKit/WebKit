@@ -19309,6 +19309,20 @@ void WebPageProxy::requestGeolocationPermissionForFrame(IPC::Connection& connect
             request->deny();
     };
 
+#if ENABLE(WEB_ARCHIVE)
+    // The client may remember its geolocation decision per site, keyed on the origin this function
+    // hands it below. For a document restored from a web archive that origin comes out of the
+    // archive file, so asking the client at all would let a local file collect the decision the
+    // user made for the site the archive names - or solicit a new decision attributed to that site.
+    // queryPermission() already refuses to report such a decision to the page; there is no way to
+    // ask the client to disregard its own record, so refuse the request instead of asking.
+    if (shouldIgnoreCachedPermission(PermissionName::Geolocation)) {
+        WEBPAGEPROXY_RELEASE_LOG(Loading, "requestGeolocationPermissionForFrame: denying request from a document loaded from a web archive");
+        completionHandler(false);
+        return;
+    }
+#endif
+
     // FIXME: Once iOS migrates to the new WKUIDelegate SPI, clean this up
     // and make it one UIClient call that calls the completionHandler with std::nullopt
     // if there is no delegate instead of returning the completionHandler
@@ -19385,7 +19399,7 @@ void WebPageProxy::setGeolocationUsageState(GeolocationUsageState state)
 }
 
 #if ENABLE(WEB_ARCHIVE)
-bool WebPageProxy::shouldAlwaysPromptForPermission(PermissionName permissionName) const
+bool WebPageProxy::shouldIgnoreCachedPermission(PermissionName permissionName) const
 {
     if (!m_browsingContextGroup->isForWebArchive())
         return false;
@@ -19438,7 +19452,7 @@ void WebPageProxy::queryPermission(const ClientOrigin& clientOrigin, const Permi
     String name;
 
 #if ENABLE(WEB_ARCHIVE)
-    if (shouldAlwaysPromptForPermission(descriptor.name)) {
+    if (shouldIgnoreCachedPermission(descriptor.name)) {
         completionHandler(PermissionState::Prompt);
         return;
     }
@@ -19894,6 +19908,11 @@ void WebPageProxy::requestMediaKeySystemPermissionForFrame(IPC::Connection& conn
         RefPtr protectedThis = weakThis.get();
         if (!protectedThis)
             return;
+
+        if (protectedThis->didLoadWebArchive()) {
+            request->deny();
+            return;
+        }
 
         protectedThis->m_uiClient->decidePolicyForMediaKeySystemPermissionRequest(*protectedThis, origin, keySystem, [request = WTF::move(request)](bool allowed) {
             if (allowed)
