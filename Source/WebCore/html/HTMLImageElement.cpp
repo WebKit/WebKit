@@ -479,10 +479,7 @@ void HTMLImageElement::attributeChanged(const QualifiedName& name, const AtomStr
         if (!LazyLoading::hasLazyAttributeValue(newValue))
             loadDeferredImage();
         else if (!isConnected()) {
-            // An eager-to-lazy transition before the element is connected may need to defer a
-            // pending error queued for an empty/whitespace source. Re-run to re-evaluate deferral.
-            // It may also have already started an eager load by setting src before loading=lazy;
-            // re-run so the element defers and ignores that load's completion.
+            // Re-evaluate deferral for an eager-to-lazy transition before the element is connected.
             if (RefPtr image = m_imageLoader->image(); !image)
                 m_imageLoader->updateFromElementIgnoringPreviousError();
             else if (!m_imageLoader->isDeferred() && (image->isLoading() || image->stillNeedsLoad()))

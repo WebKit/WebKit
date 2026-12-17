@@ -475,10 +475,7 @@ void ImageLoader::notifyFinished(CachedResource& resource, const NetworkLoadMetr
     ASSERT(m_failedLoadURL.isEmpty());
     ASSERT_UNUSED(resource, &resource == m_image.get());
 
-    // The resource was loaded on behalf of another element sharing the same CachedImage. A lazy image
-    // that has not yet been asked to load must not observe that; loadDeferredImage() will pick up the
-    // finished resource once the element becomes visible.
-    if (m_lazyImageLoadState == LazyImageLoadState::Deferred)
+    if (isAwaitingLazyLoad())
         return;
 
     m_pendingURL = { };
@@ -791,13 +788,11 @@ void ImageLoader::loadDeferredImage()
 {
     LOG_WITH_STREAM(LazyLoading, stream << "ImageLoader " << this << " loadDeferredImage - state is " << m_lazyImageLoadState);
 
-    if (m_lazyImageLoadState != LazyImageLoadState::Deferred)
+    if (!isAwaitingLazyLoad())
         return;
     m_lazyImageLoadState = LazyImageLoadState::LoadImmediately;
     updateFromElement(RelevantMutation::No);
 
-    // If the shared resource finished loading (for another element) while we were deferred, we
-    // suppressed its notification, so deliver it now.
     if (RefPtr image = m_image; image && m_lazyImageLoadState == LazyImageLoadState::LoadImmediately && !image->isLoading() && !image->stillNeedsLoad() && !m_imageComplete)
         notifyFinished(*image, NetworkLoadMetrics::emptyMetrics());
 }
