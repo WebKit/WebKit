@@ -50,9 +50,12 @@ unsigned IdleCallbackController::queueIdleCallback(Ref<IdleRequestCallback>&& ca
     auto handle = m_idleCallbackIdentifier;
 
     bool hasTimeout = timeout > 0_s;
-    m_idleRequestCallbacks.append({ handle, WTF::move(callback), hasTimeout ? std::optional { MonotonicTime::now() + timeout } : std::nullopt });
+    auto timeoutTime = hasTimeout ? std::optional { MonotonicTime::now() + timeout } : std::nullopt;
+    m_idleRequestCallbacks.append({ handle, WTF::move(callback), timeoutTime });
 
     if (hasTimeout) {
+        if (!m_earliestTimeout || *timeoutTime < *m_earliestTimeout)
+            m_earliestTimeout = timeoutTime;
         Timer::schedule(timeout, [weakThis = WeakPtr { *this }, handle]() mutable {
             CheckedPtr checkedThis = weakThis.get();
             if (!checkedThis)
@@ -92,7 +95,20 @@ void IdleCallbackController::startIdlePeriod()
     if (!m_runnableRequestCount)
         return;
 
+    m_earliestTimeout = computeEarliestTimeout();
     while (invokeIdleCallbacks()) { }
+}
+
+std::optional<MonotonicTime> IdleCallbackController::computeEarliestTimeout() const
+{
+    std::optional<MonotonicTime> earliest;
+    for (auto& request : m_idleRequestCallbacks) {
+        if (!request.callback || !request.timeout)
+            continue;
+        if (!earliest || *request.timeout < *earliest)
+            earliest = request.timeout;
+    }
+    return earliest;
 }
 
 // https://w3c.github.io/requestidlecallback/#invoke-idle-callbacks-algorithm
@@ -111,11 +127,13 @@ bool IdleCallbackController::invokeIdleCallbacks()
     auto deadline = windowEventLoop->computeIdleDeadline();
     if (now >= deadline)
         return false;
+    if (m_earliestTimeout && *m_earliestTimeout <= now)
+        return false;
     auto request = takeFirstRunnableNonStaleRequest();
     if (!request)
         return false;
 
-    auto idleDeadline = IdleDeadline::create(request->timeout && *request->timeout < now ? IdleDeadline::DidTimeout::Yes : IdleDeadline::DidTimeout::No);
+    auto idleDeadline = IdleDeadline::create(IdleDeadline::DidTimeout::No);
     protect(request->callback)->invoke(idleDeadline.get());
 
     return !m_idleRequestCallbacks.isEmpty();
