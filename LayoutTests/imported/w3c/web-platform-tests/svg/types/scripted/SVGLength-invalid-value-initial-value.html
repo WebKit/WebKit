@@ -3,6 +3,7 @@
 <link rel="help" href="https://w3c.github.io/svgwg/svg2-draft/types.html#InvalidValues">
 <link rel="help" href="https://w3c.github.io/svgwg/svg2-draft/types.html#SynchronizingReflectedValues">
 <link rel="help" href="https://github.com/w3c/svgwg/issues/1210">
+<link rel="help" href="https://github.com/w3c/svgwg/issues/1228">
 <script src="/resources/testharness.js"></script>
 <script src="/resources/testharnessreport.js"></script>
 <body>
@@ -101,5 +102,85 @@ for (const { element, attribute, outermost, label } of sizeCases) {
       assert_equals(written.value, expected.value, 'value');
     }, `${label} ${attribute}: ${writeLabel} reads back like markup`);
   }
+}
+
+// radialGradient r and fr (svgwg#1228). They are not properties, so there is
+// no computed style to read. The markup value and each script write are
+// compared with a gradient that has no attribute, which reads back the
+// initial value (50% for r, 0% for fr). Comparing with markup alone would let
+// a browser that keeps -20 in both cases pass.
+function assertLikeAbsent(written, absent) {
+  assert_equals(written.unitType, absent.unitType, 'unitType');
+  assert_equals(written.valueAsString, absent.valueAsString, 'valueAsString');
+  assert_equals(written.value, absent.value, 'value');
+}
+
+for (const attribute of ['r', 'fr']) {
+  test(t => {
+    const target = create('radialGradient', { [attribute]: '-20' });
+    const absent = create('radialGradient');
+    t.add_cleanup(() => { target.parentNode.remove(); absent.parentNode.remove(); });
+    assertLikeAbsent(target[attribute].baseVal, absent[attribute].baseVal);
+  }, `radialGradient ${attribute}: "-20" in markup reads back like no attribute`);
+
+  for (const [label, write, serialized] of writes) {
+    test(t => {
+      const target = create('radialGradient', { [attribute]: '20' });
+      const absent = create('radialGradient');
+      t.add_cleanup(() => { target.parentNode.remove(); absent.parentNode.remove(); });
+
+      write(target[attribute].baseVal);
+
+      assert_equals(target.getAttribute(attribute), serialized, 'content attribute keeps the written value');
+      assertLikeAbsent(target[attribute].baseVal, absent[attribute].baseVal);
+    }, `radialGradient ${attribute}: ${label} reads back like no attribute`);
+
+    test(t => {
+      const target = create('radialGradient', { [attribute]: '20' });
+      const absent = create('radialGradient');
+      t.add_cleanup(() => { target.parentNode.remove(); absent.parentNode.remove(); });
+
+      write(target[attribute].baseVal);
+
+      assertLikeAbsent(target[attribute].animVal, absent[attribute].animVal);
+    }, `radialGradient ${attribute}: ${label} reads back like no attribute through animVal`);
+  }
+}
+
+// text textLength (svgwg#1210). Not a property either. Its initial value is the
+// user agent's calculated length, and browsers do not agree on what a text with
+// no textLength reads back, so a script write is compared with the same value
+// written in markup. The text needs characters, or that length would be 0.
+function createText(attributes) {
+  const text = create('text', attributes);
+  text.textContent = 'textLength';
+  return text;
+}
+
+for (const [label, write, serialized] of writes) {
+  test(t => {
+    const target = createText({ textLength: '20' });
+    const markup = createText({ textLength: '-20' });
+    t.add_cleanup(() => { target.parentNode.remove(); markup.parentNode.remove(); });
+
+    write(target.textLength.baseVal);
+
+    assert_equals(target.getAttribute('textLength'), serialized, 'content attribute keeps the written value');
+    const written = target.textLength.baseVal;
+    const expected = markup.textLength.baseVal;
+    assert_equals(written.unitType, expected.unitType, 'unitType');
+    assert_equals(written.valueAsString, expected.valueAsString, 'valueAsString');
+    assert_equals(written.value, expected.value, 'value');
+  }, `text textLength: ${label} reads back like markup`);
+
+  test(t => {
+    const target = createText({ textLength: '20' });
+    const absent = createText();
+    t.add_cleanup(() => { target.parentNode.remove(); absent.parentNode.remove(); });
+
+    write(target.textLength.baseVal);
+
+    assert_equals(target.getBBox().width, absent.getBBox().width, 'no advance adjustment');
+  }, `text textLength: ${label} lays out like no attribute`);
 }
 </script>

@@ -347,13 +347,22 @@ public:
         ASSERT_UNUSED(found, found);
     }
 
-    // Looked up by name, like setAnimatedPropertyDirty(), so the check and the reset share one lookup.
-    void resetAnimatedPropertyBaseValIfOutOfRange(const SVGElement& element, const QualifiedName& attributeName) const override
+    bool isAnimatedPropertyBaseValOutOfRange(const SVGElement& element, const QualifiedName& attributeName) const override
     {
+        bool outOfRange = false;
         lookupRecursivelyAndApply(attributeName, [&](auto& accessor) {
-            if (accessor.isBaseValOutOfRange(owner(element)))
-                accessor.resetBaseVal(owner(element));
+            outOfRange = accessor.isBaseValOutOfRange(owner(element));
         });
+        return outOfRange;
+    }
+
+    bool isAnimatedPropertyAttributeValueValid(SVGElement& element, const QualifiedName& attributeName, StringView value) const override
+    {
+        bool valid = true;
+        lookupRecursivelyAndApply(attributeName, [&](auto& accessor) {
+            valid = accessor.isAttributeValueValid(owner(element), value);
+        });
+        return valid;
     }
 
     // Detach all the properties recursively from their OwnerTypes.

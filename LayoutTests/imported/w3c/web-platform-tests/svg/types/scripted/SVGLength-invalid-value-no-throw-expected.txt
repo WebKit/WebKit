@@ -27,4 +27,19 @@ PASS circle r: valueAsString = "-20" does not throw
 PASS circle r: value = -20 does not throw
 PASS circle r: newValueSpecifiedUnits(PX, -20) does not throw
 PASS circle r: valueAsString = "rubbish" still throws a SyntaxError
+PASS radialGradient r: value = -20 does not throw
+PASS radialGradient r: valueAsString = "-20" does not throw
+PASS radialGradient r: newValueSpecifiedUnits(PX, -20) does not throw
+PASS radialGradient r: valueInSpecifiedUnits = -20 does not throw
+PASS radialGradient r: valueAsString = "rubbish" still throws a SyntaxError
+PASS radialGradient fr: value = -20 does not throw
+PASS radialGradient fr: valueAsString = "-20" does not throw
+PASS radialGradient fr: newValueSpecifiedUnits(PX, -20) does not throw
+PASS radialGradient fr: valueInSpecifiedUnits = -20 does not throw
+PASS radialGradient fr: valueAsString = "rubbish" still throws a SyntaxError
+PASS text textLength: value = -20 does not throw
+PASS text textLength: valueAsString = "-20" does not throw
+PASS text textLength: newValueSpecifiedUnits(PX, -20) does not throw
+PASS text textLength: valueInSpecifiedUnits = -20 does not throw
+PASS text textLength: valueAsString = "rubbish" still throws a SyntaxError
 

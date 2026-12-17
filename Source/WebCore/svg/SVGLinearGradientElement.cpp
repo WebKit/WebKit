@@ -117,16 +117,16 @@ static void setGradientAttributes(SVGGradientElement& element, LinearGradientAtt
     if (isLinear) {
         SVGLinearGradientElement& linear = downcast<SVGLinearGradientElement>(element);
 
-        if (!attributes.hasX1() && element.hasAttribute(SVGNames::x1Attr))
+        if (!attributes.hasX1() && element.hasParsableAttribute(SVGNames::x1Attr))
             attributes.setX1(linear.x1());
 
-        if (!attributes.hasY1() && element.hasAttribute(SVGNames::y1Attr))
+        if (!attributes.hasY1() && element.hasParsableAttribute(SVGNames::y1Attr))
             attributes.setY1(linear.y1());
 
-        if (!attributes.hasX2() && element.hasAttribute(SVGNames::x2Attr))
+        if (!attributes.hasX2() && element.hasParsableAttribute(SVGNames::x2Attr))
             attributes.setX2(linear.x2());
 
-        if (!attributes.hasY2() && element.hasAttribute(SVGNames::y2Attr))
+        if (!attributes.hasY2() && element.hasParsableAttribute(SVGNames::y2Attr))
             attributes.setY2(linear.y2());
     }
 }

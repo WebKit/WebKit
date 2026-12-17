@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:html="http://www.w3.org/1999/xhtml" width="200" height="200">
+  <title>radialGradient: a negative r set through baseVal on the referencing gradient does not hide the template's r</title>
+  <html:link rel="help" href="https://w3c.github.io/svgwg/svg2-draft/types.html#InvalidValues"/>
+  <html:link rel="help" href="https://w3c.github.io/svgwg/svg2-draft/pservers.html#PaintServerTemplates"/>
+  <html:link rel="help" href="https://github.com/w3c/svgwg/issues/1228"/>
+  <html:link rel="match" href="radialgradient-r-quarter-ref.svg"/>
+  <rect width="200" height="200" fill="red"/>
+  <radialGradient id="a" r="0.25">
+    <stop offset="0" stop-color="gold"/>
+    <stop offset="1" stop-color="navy"/>
+  </radialGradient>
+  <radialGradient id="g" href="#a" r="0.5"/>
+  <rect width="200" height="200" fill="url(#g)"/>
+  <script><![CDATA[
+    document.getElementById("g").r.baseVal.value = -10;
+  ]]></script>
+</svg>

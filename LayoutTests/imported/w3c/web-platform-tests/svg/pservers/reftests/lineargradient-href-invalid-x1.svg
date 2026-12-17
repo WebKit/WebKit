@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:html="http://www.w3.org/1999/xhtml" width="200" height="200">
+  <title>linearGradient: an x1 that does not parse on the referencing gradient does not hide the template's x1</title>
+  <html:link rel="help" href="https://w3c.github.io/svgwg/svg2-draft/pservers.html#PaintServerTemplates"/>
+  <html:link rel="help" href="https://w3c.github.io/svgwg/svg2-draft/pservers.html#LinearGradientElementX1Attribute"/>
+  <html:link rel="help" href="https://github.com/w3c/svgwg/issues/1228"/>
+  <html:link rel="match" href="lineargradient-x1-ref.svg"/>
+  <rect width="200" height="200" fill="red"/>
+  <linearGradient id="a" x1="50%">
+    <stop offset="0" stop-color="gold"/>
+    <stop offset="1" stop-color="navy"/>
+  </linearGradient>
+  <linearGradient id="g" href="#a" x1="foo"/>
+  <rect width="200" height="200" fill="url(#g)"/>
+</svg>

@@ -107,4 +107,30 @@ PASS outermost svg height: value = -20 reads back like markup
 PASS outermost svg height: valueAsString = "-20" reads back like markup
 PASS outermost svg height: newValueSpecifiedUnits(PX, -20) reads back like markup
 PASS outermost svg height: valueInSpecifiedUnits = -20 reads back like markup
+PASS radialGradient r: "-20" in markup reads back like no attribute
+PASS radialGradient r: value = -20 reads back like no attribute
+PASS radialGradient r: value = -20 reads back like no attribute through animVal
+PASS radialGradient r: valueAsString = "-20" reads back like no attribute
+PASS radialGradient r: valueAsString = "-20" reads back like no attribute through animVal
+PASS radialGradient r: newValueSpecifiedUnits(PX, -20) reads back like no attribute
+PASS radialGradient r: newValueSpecifiedUnits(PX, -20) reads back like no attribute through animVal
+PASS radialGradient r: valueInSpecifiedUnits = -20 reads back like no attribute
+PASS radialGradient r: valueInSpecifiedUnits = -20 reads back like no attribute through animVal
+PASS radialGradient fr: "-20" in markup reads back like no attribute
+PASS radialGradient fr: value = -20 reads back like no attribute
+PASS radialGradient fr: value = -20 reads back like no attribute through animVal
+PASS radialGradient fr: valueAsString = "-20" reads back like no attribute
+PASS radialGradient fr: valueAsString = "-20" reads back like no attribute through animVal
+PASS radialGradient fr: newValueSpecifiedUnits(PX, -20) reads back like no attribute
+PASS radialGradient fr: newValueSpecifiedUnits(PX, -20) reads back like no attribute through animVal
+PASS radialGradient fr: valueInSpecifiedUnits = -20 reads back like no attribute
+PASS radialGradient fr: valueInSpecifiedUnits = -20 reads back like no attribute through animVal
+PASS text textLength: value = -20 reads back like markup
+PASS text textLength: value = -20 lays out like no attribute
+PASS text textLength: valueAsString = "-20" reads back like markup
+PASS text textLength: valueAsString = "-20" lays out like no attribute
+PASS text textLength: newValueSpecifiedUnits(PX, -20) reads back like markup
+PASS text textLength: newValueSpecifiedUnits(PX, -20) lays out like no attribute
+PASS text textLength: valueInSpecifiedUnits = -20 reads back like markup
+PASS text textLength: valueInSpecifiedUnits = -20 lays out like no attribute
 

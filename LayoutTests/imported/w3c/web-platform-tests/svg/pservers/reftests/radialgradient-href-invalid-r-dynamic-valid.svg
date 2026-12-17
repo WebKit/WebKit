@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:html="http://www.w3.org/1999/xhtml" width="200" height="200" class="reftest-wait">
+  <title>radialGradient: an r that does not parse becoming valid after the first paint overrides the template's r</title>
+  <html:link rel="help" href="https://w3c.github.io/svgwg/svg2-draft/pservers.html#PaintServerTemplates"/>
+  <html:link rel="help" href="https://w3c.github.io/svgwg/svg2-draft/pservers.html#RadialGradientElementRAttribute"/>
+  <html:link rel="help" href="https://github.com/w3c/svgwg/issues/1228"/>
+  <html:link rel="match" href="radialgradient-r-forty-percent-ref.svg"/>
+  <rect width="200" height="200" fill="red"/>
+  <radialGradient id="a" r="0.25">
+    <stop offset="0" stop-color="gold"/>
+    <stop offset="1" stop-color="navy"/>
+  </radialGradient>
+  <radialGradient id="g" href="#a" r="foo"/>
+  <rect width="200" height="200" fill="url(#g)"/>
+  <script><![CDATA[
+    requestAnimationFrame(() => requestAnimationFrame(() => {
+      document.getElementById("g").setAttribute("r", "0.4");
+      document.documentElement.classList.remove("reftest-wait");
+    }));
+  ]]></script>
+</svg>

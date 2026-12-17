@@ -90,16 +90,25 @@ public:
     template<typename EnumType>
     bool parseBaseVal(SVGElement& contextElement, const AtomString& value)
     {
+        auto parsedValue = parseEnumeration<EnumType>(contextElement, value);
+        if (!parsedValue) {
+            setBaseValInternal<DecorationType>(m_initialValue);
+            return false;
+        }
+        setBaseValInternal<EnumType>(*parsedValue);
+        return true;
+    }
+
+    template<typename EnumType>
+    static std::optional<EnumType> parseEnumeration(SVGElement& contextElement, const String& value)
+    {
         static_assert(std::is_integral<DecorationType>::value, "Restoring the initial value relies on zero meaning \"not a legal enumeration value\", which needs an integral DecorationType.");
 
         auto parsedValue = SVGPropertyTraits<EnumType>::fromString(contextElement, value);
         auto decoratedValue = static_cast<DecorationType>(parsedValue);
-        if (!decoratedValue || decoratedValue > SVGPropertyTraits<EnumType>::highestEnumValue()) {
-            setBaseValInternal<DecorationType>(m_initialValue);
-            return false;
-        }
-        setBaseValInternal<EnumType>(parsedValue);
-        return true;
+        if (!decoratedValue || decoratedValue > SVGPropertyTraits<EnumType>::highestEnumValue())
+            return std::nullopt;
+        return parsedValue;
     }
 
     DecorationType baseVal() const { return m_baseVal->value(); }

@@ -120,12 +120,20 @@ GradientColorStops SVGGradientElement::buildStops()
     return stops;
 }
 
+bool SVGGradientElement::hasParsableAttribute(const QualifiedName& name)
+{
+    const auto& value = getAttribute(name);
+    if (value.isNull())
+        return false;
+    return propertyRegistry().isAnimatedPropertyAttributeValueValid(*this, name, value);
+}
+
 void SVGGradientElement::collectCommonGradientAttributes(GradientAttributes& attributes)
 {
-    if (!attributes.hasSpreadMethod() && hasAttribute(SVGNames::spreadMethodAttr))
+    if (!attributes.hasSpreadMethod() && hasParsableAttribute(SVGNames::spreadMethodAttr))
         attributes.setSpreadMethod(spreadMethod());
 
-    if (!attributes.hasGradientUnits() && hasAttribute(SVGNames::gradientUnitsAttr))
+    if (!attributes.hasGradientUnits() && hasParsableAttribute(SVGNames::gradientUnitsAttr))
         attributes.setGradientUnits(gradientUnits());
 
     if (!attributes.hasGradientTransform()) {
