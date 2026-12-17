@@ -1,0 +1,81 @@
+<!-- webkit-test-runner [ SpatialVideoRenderingEnabled=true ] -->
+<!DOCTYPE html>
+<html>
+<head>
+    <script src="/js-test-resources/js-test.js"></script>
+</head>
+<body>
+<video id="video" controls projection="equirectangular" style="width: 320px; height: 240px;"></video>
+<div id="authorHost"></div>
+<pre id="console"></pre>
+<script>
+
+description("The media controls may upload a cross-origin video into the canvas they project it on, because that canvas is in the video's user-agent shadow tree and the page cannot reach it. A canvas the page can reach may not, whether it is in the document or in an author shadow root.");
+
+window.jsTestIsAsync = true;
+
+const video = document.getElementById("video");
+// The page is served from 127.0.0.1, so this is cross-origin, and no crossorigin attribute is set.
+video.src = "http://localhost:8000/media/resources/test.mp4";
+video.muted = true;
+
+function uploadThrows(canvas)
+{
+    const gl = canvas.getContext("webgl");
+    gl.bindTexture(gl.TEXTURE_2D, gl.createTexture());
+    try {
+        gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, video);
+    } catch (e) {
+        return e.name;
+    }
+    return "no exception";
+}
+
+function projectionCanvas()
+{
+    const shadowRoot = window.internals ? internals.shadowRoot(video) : null;
+    return shadowRoot ? shadowRoot.querySelector("canvas") : null;
+}
+
+function framesPresented(count)
+{
+    return new Promise(resolve => {
+        let remaining = count;
+        const step = () => {
+            if (!--remaining)
+                resolve();
+            else
+                video.requestVideoFrameCallback(step);
+        };
+        video.requestVideoFrameCallback(step);
+    });
+}
+
+video.addEventListener("loadeddata", async () => {
+    debug("A canvas in the document may not upload it:");
+    window.pageCanvas = document.createElement("canvas");
+    shouldBeEqualToString("uploadThrows(pageCanvas)", "SecurityError");
+
+    debug("");
+    debug("Neither may one in an author shadow root, so the exemption is not simply \"inside a shadow root\":");
+    window.authorCanvas = document.getElementById("authorHost").attachShadow({ mode: "open" }).appendChild(document.createElement("canvas"));
+    shouldBeEqualToString("uploadThrows(authorCanvas)", "SecurityError");
+
+    debug("");
+    debug("The renderer's own canvas is in the video's user-agent shadow tree:");
+    await new Promise(resolve => shouldBecomeEqual("projectionCanvas() !== null", "true", resolve));
+    shouldBeTrue("internals.shadowRoot(video).contains(projectionCanvas())");
+
+    debug("");
+    debug("...and it survives playing the cross-origin video, which is where the upload happens. Before this check the first upload threw and the renderer tore itself down, taking the canvas with it:");
+    await video.play();
+    await framesPresented(3);
+    shouldBeTrue("projectionCanvas() !== null");
+
+    video.pause();
+    finishJSTest();
+}, { once: true });
+
+</script>
+</body>
+</html>

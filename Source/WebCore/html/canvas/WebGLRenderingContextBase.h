@@ -1073,6 +1073,7 @@ protected:
     ExceptionOr<bool> validateHTMLCanvasElement(HTMLCanvasElement&);
 #if ENABLE(VIDEO)
     ExceptionOr<bool> validateHTMLVideoElement(ASCIILiteral functionName, HTMLVideoElement&);
+    bool isProjectionRendererUpload(const HTMLVideoElement&) const;
 #endif
 #if ENABLE(OFFSCREEN_CANVAS)
     ExceptionOr<bool> validateOffscreenCanvas(OffscreenCanvas&);

@@ -5629,13 +5629,19 @@ ExceptionOr<bool> WebGLRenderingContextBase::validateHTMLCanvasElement(HTMLCanva
 }
 
 #if ENABLE(VIDEO)
+bool WebGLRenderingContextBase::isProjectionRendererUpload(const HTMLVideoElement& video) const
+{
+    RefPtr canvasElement = dynamicDowncast<HTMLCanvasElement>(canvasBase());
+    return canvasElement && canvasElement->isInUserAgentShadowTree() && canvasElement->shadowHost() == &video && video.isSpatialVideoRendererActive();
+}
+
 ExceptionOr<bool> WebGLRenderingContextBase::validateHTMLVideoElement(ASCIILiteral functionName, HTMLVideoElement& video)
 {
     if (!video.videoWidth() || !video.videoHeight()) {
         synthesizeGLError(GraphicsContextGL::INVALID_VALUE, functionName, "no video"_s);
         return false;
     }
-    if (taintsOrigin(&video))
+    if (taintsOrigin(&video) && !isProjectionRendererUpload(video))
         return Exception { ExceptionCode::SecurityError };
     return true;
 }
