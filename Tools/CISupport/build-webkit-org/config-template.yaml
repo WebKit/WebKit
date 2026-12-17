@@ -177,7 +177,7 @@ workers:
       - {name: bot185, template: sequoia-m1}
       - {name: bot198, template: golden-gate-m1}
       - {name: bot279, template: golden-gate-m1}
-      - {name: bot600, template: tahoe-m2pro}
+      - {name: bot600, template: golden-gate-m2pro, tag: safer-cpp-m2pro}
       - {name: bot614, template: disconnected}
       - {name: bot1021, template: sequoia-macmini-intel}
       - {name: bot1025, template: sequoia-macmini-intel}
@@ -191,7 +191,7 @@ workers:
 
       - {name: bot304, template: tahoe-m1}
       - {name: bot2004, template: tahoe-m4pro}
-      - {name: bot2005, template: tahoe-m4pro}
+      - {name: bot2005, template: golden-gate-m4pro, tag: safer-cpp-m4pro}
       - {name: bot305, template: golden-gate-m1}
       - {name: bot306, template: golden-gate-m1}
       - {name: bot307, template: golden-gate-m1}
@@ -201,7 +201,7 @@ workers:
       - {name: bot653, template: golden-gate-m2pro}
       - {name: bot667, template: golden-gate-m2pro}
       - {name: bot664, template: golden-gate-m2pro}
-      - {name: bot2002, template: tahoe-m4pro}
+      - {name: bot2002, template: golden-gate-m4pro, tag: safer-cpp-m4pro}
       - {name: bot2003, template: golden-gate-m4pro}
 
       - {name: bot134, template: golden-gate-m1}
@@ -224,8 +224,8 @@ workers:
       - {name: bot10003, template: mac-tahoe-aircloud, platform: mac-tahoe}
       - {name: bot10004, template: mac-golden-gate-aws, platform: mac-tahoe}
       - {name: bot10015, template: disconnected, platform: mac-tahoe}
-      - {name: bot10005, template: mac-tahoe-aircloud, platform: mac-tahoe}
-      - {name: bot10006, template: mac-tahoe-aircloud, platform: mac-tahoe}
+      - {name: bot10005, template: mac-golden-gate-aircloud, platform: mac-golden-gate, tag: safer-cpp-aircloud}
+      - {name: bot10006, template: mac-golden-gate-aircloud, platform: mac-golden-gate, tag: safer-cpp-aircloud}
       - {template: mac-sequoia-aircloud, prefix: bot, first: 10100, count: 3, platform: mac-sequoia}
       - {name: bot10103, template: mac-golden-gate-aircloud, platform: mac-golden-gate}
       - {template: mac-golden-gate-aircloud, prefix: bot, first: 10200, count: 4, platform: mac-golden-gate}
@@ -452,15 +452,15 @@ builders:
     architectures: [x86_64, arm64]
     additionalArguments: ['--site-isolation']
     workernames: {$map: {$eval: "range(0, 1)"}, each(i): {$eval: "pop(workers, \"name == 'bot10015'\").name"}}
-  - name: Apple-Tahoe-Safer-CPP-Checks
+  - name: Apple-Golden-Gate-Safer-CPP-Checks
     factory: SaferCPPStaticAnalyzerFactory
-    platform: mac-tahoe
+    platform: mac-golden-gate
     configuration: release
     architectures: [arm64]
     workernames:
       $flatten:
-        - {$map: {$eval: "range(0, 1)"}, each(i): {$eval: "pop(workers, \"tag == 'tahoe-m2pro'\").name"}}
-        - {$map: {$eval: "range(0, 2)"}, each(i): {$eval: "pop(workers, \"tag == 'mac-tahoe-aircloud'\").name"}}
+        - {$map: {$eval: "range(0, 1)"}, each(i): {$eval: "pop(workers, \"tag == 'safer-cpp-m2pro'\").name"}}
+        - {$map: {$eval: "range(0, 2)"}, each(i): {$eval: "pop(workers, \"tag == 'safer-cpp-aircloud'\").name"}}
   - name: Apple-Sequoia-Release-Build
     factory: BuildFactory
     platform: mac-sequoia
@@ -606,12 +606,12 @@ builders:
     device_model: ipad
     additionalArguments: ['--no-retry-failures', '--no-sample-on-timeout', '--child-processes=6']
     workernames: {$map: {$eval: "range(0, 1)"}, each(i): {$eval: "pop(workers, \"tag == 'golden-gate-m2pro'\").name"}}
-  - name: Apple-iOS-26-Safer-CPP-Checks
+  - name: Apple-iOS-27-Safer-CPP-Checks
     factory: SaferCPPStaticAnalyzerFactory
-    platform: ios-26
+    platform: ios-27
     configuration: release
     architectures: [arm64]
-    workernames: {$map: {$eval: "range(0, 2)"}, each(i): {$eval: "pop(workers, \"tag == 'tahoe-m4pro'\").name"}}
+    workernames: {$map: {$eval: "range(0, 2)"}, each(i): {$eval: "pop(workers, \"tag == 'safer-cpp-m4pro'\").name"}}
   - name: Apple-visionOS-27-Release-Build
     factory: BuildFactory
     platform: visionos-27
@@ -999,7 +999,7 @@ schedulers:
     platform: mac-golden-gate
     branch: main
     treeStableTimer: 45.0
-    builderNames: [Apple-Golden-Gate-Release-Build, Apple-Golden-Gate-Debug-Build, Apple-Golden-Gate-LLINT-CLoop-BuildAndTest, Apple-Golden-Gate-AppleSilicon-O3-Debug-JSC-BuildAndTest]
+    builderNames: [Apple-Golden-Gate-Release-Build, Apple-Golden-Gate-Debug-Build, Apple-Golden-Gate-LLINT-CLoop-BuildAndTest, Apple-Golden-Gate-AppleSilicon-O3-Debug-JSC-BuildAndTest, Apple-Golden-Gate-Safer-CPP-Checks]
   - type: Triggerable
     name: golden-gate-release-applesilicon-tests-wk2
     builderNames: [Apple-Golden-Gate-Release-AppleSilicon-WK2-Tests]
@@ -1025,7 +1025,7 @@ schedulers:
     platform: mac-tahoe
     branch: main
     treeStableTimer: 45.0
-    builderNames: [Apple-Tahoe-Release-Build, Apple-Tahoe-Debug-Build, Apple-Tahoe-Safer-CPP-Checks]
+    builderNames: [Apple-Tahoe-Release-Build, Apple-Tahoe-Debug-Build]
   - type: Triggerable
     name: tahoe-release-tests-wk2
     builderNames: [Apple-Tahoe-Release-WK2-Tests]
@@ -1080,7 +1080,12 @@ schedulers:
     platform: ios-26
     branch: main
     treeStableTimer: 45.0
-    builderNames: [Apple-iOS-26-Release-Build, Apple-iOS-26-Safer-CPP-Checks]
+    builderNames: [Apple-iOS-26-Release-Build]
+  - type: PlatformSpecificScheduler
+    platform: ios-27
+    branch: main
+    treeStableTimer: 45.0
+    builderNames: [Apple-iOS-27-Safer-CPP-Checks]
   - type: PlatformSpecificScheduler
     platform: ios-simulator-27
     branch: main

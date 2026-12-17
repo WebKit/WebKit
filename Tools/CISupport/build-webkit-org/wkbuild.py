@@ -51,6 +51,7 @@ def _should_file_trigger_build(target_platform, file):
         "mac-tahoe",
         "mac-golden-gate",
         "ios-26",
+        "ios-27",
         "ios-simulator-27",
         "visionos-27",
         "visionos-simulator-27",
