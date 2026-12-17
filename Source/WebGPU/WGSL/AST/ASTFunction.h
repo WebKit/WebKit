@@ -70,6 +70,9 @@ public:
 
     const String& originalName() const { return m_originalName; }
 
+    bool containsLoop() const { return m_containsLoop; }
+    void setContainsLoop() { m_containsLoop = true; }
+
 private:
     Function(SourceSpan span, Identifier&& name, Parameter::List&& parameters, Expression::Ptr returnType, CompoundStatement::Ref&& body, Attribute::List&& attributes, Attribute::List&& returnAttributes)
         : Declaration(span)
@@ -89,6 +92,7 @@ private:
     Attribute::List m_returnAttributes;
     Expression::Ptr m_returnType;
     CompoundStatement::Ref m_body;
+    bool m_containsLoop { false };
 
     // Attributes
     bool m_mustUse { false };
