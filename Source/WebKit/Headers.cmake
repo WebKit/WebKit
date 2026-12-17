@@ -586,6 +586,8 @@ set(WebKit_PROJECT_HEADERS
 
 if (WEBKIT_SDK_IS_IOS_FAMILY)
 set(_webkit_ios_headers
+    Shared/Cocoa/WebKitSwiftSoftLink.h
+
     UIProcess/Cocoa/AppKitSoftLink.h
     UIProcess/Cocoa/AutomationClient.h
     UIProcess/Cocoa/AutomationSessionClient.h
@@ -642,7 +644,6 @@ set(_webkit_ios_headers
     UIProcess/Cocoa/WKWebViewContentProviderRegistry.h
     UIProcess/Cocoa/WebInspectorPreferenceObserver.h
     UIProcess/Cocoa/WebKitSwiftOverlayMacros.h
-    UIProcess/Cocoa/WebKitSwiftSoftLink.h
     UIProcess/Cocoa/WebPagePreferencesLockdownModeObserver.h
     UIProcess/Cocoa/WebURLSchemeHandlerCocoa.h
     UIProcess/Cocoa/XPCEventHandler.h
