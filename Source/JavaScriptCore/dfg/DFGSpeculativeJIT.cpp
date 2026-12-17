@@ -90,6 +90,7 @@ WTF_ALLOW_UNSAFE_BUFFER_USAGE_BEGIN
 #include "TypeProfilerLog.h"
 #include "WeakMapImpl.h"
 #include "WebAssemblyModuleRecord.h"
+#include "YarrMatchingContextHolder.h"
 #include <wtf/BitVector.h>
 #include <wtf/Box.h>
 #include <wtf/MathExtras.h>
@@ -13757,7 +13758,7 @@ void SpeculativeJIT::compileRegExpTest(Node* node)
             speculateRegExpObject(node->child2(), baseGPR);
             speculateString(node->child3(), argumentGPR);
 
-            emitRegExpTestWithFilter(node, globalObjectGPR, baseGPR, argumentGPR, node->child2(), node->child3());
+            emitRegExpTestWithDirectJITCallAndFilter(node, globalObjectGPR, baseGPR, argumentGPR, node->child2(), node->child3());
             return;
         }
 
@@ -13767,7 +13768,7 @@ void SpeculativeJIT::compileRegExpTest(Node* node)
         GPRReg argumentGPR = argument.gpr();
         speculateRegExpObject(node->child2(), baseGPR);
 
-        emitRegExpTestWithFilter(node, globalObjectGPR, baseGPR, argumentGPR, node->child2(), node->child3());
+        emitRegExpTestWithDirectJITCallAndFilter(node, globalObjectGPR, baseGPR, argumentGPR, node->child2(), node->child3());
         return;
     }
 
@@ -13783,56 +13784,55 @@ void SpeculativeJIT::compileRegExpTest(Node* node)
     unblessedBooleanResult(result.gpr(), node);
 }
 
-// RegExp.test(input) fast-fail: answer false without entering the RegExp engine when the input cannot
-// match. A sticky pattern looks at input[lastIndex] and must also reset lastIndex to 0, as a failed
-// RegExpBuiltinExec does.
-void SpeculativeJIT::emitRegExpTestWithFilter(Node* node, GPRReg globalObjectGPR, GPRReg baseGPR, GPRReg argumentGPR, Edge baseEdge, Edge argumentEdge)
+void SpeculativeJIT::emitRegExpTestWithDirectJITCallAndFilter(Node* node, GPRReg globalObjectGPR, GPRReg baseGPR, GPRReg argumentGPR, Edge baseEdge, Edge argumentEdge)
 {
     GPRTemporary result(this);
     GPRTemporary scratch1(this);
     GPRTemporary scratch2(this);
+    GPRTemporary scratch3(this);
     GPRReg resultGPR = result.gpr();
     GPRReg scratch1GPR = scratch1.gpr();
     GPRReg scratch2GPR = scratch2.gpr();
     bool argumentIsString = argumentEdge.useKind() == StringUse || argumentEdge.useKind() == KnownStringUse;
+    RegExpTestFilter filter = m_graph.regExpTestFilter(baseEdge.node());
 
-    // baseGPR/argumentGPR/globalObjectGPR are preserved across flushRegisters for the slow-path
-    // operation call; the scratch registers are free to clobber.
+#if ENABLE(YARR_JIT)
+    bool emitDirectJITCall = Options::useRegExpJIT();
+#else
+    bool emitDirectJITCall = false;
+#endif
+    std::optional<GPRTemporary> scratch4;
+    std::optional<GPRTemporary> scratch5;
+    if (emitDirectJITCall && filter.bitmap) {
+        scratch4.emplace(this);
+        scratch5.emplace(this);
+    }
+
     flushRegisters();
 
     JumpList slowCases;
     JumpList doneCases;
 
-    // At most one position can apply: AtStart requires a non-global non-sticky pattern, AtLastIndex a sticky one.
-    auto position = FirstCharacterFilterPosition::AtStart;
-    const auto* localBitmap = m_graph.tryGetConstantRegExpFirstCharacterBitmap(baseEdge.node(), position);
-    if (!localBitmap) {
-        position = FirstCharacterFilterPosition::AtLastIndex;
-        localBitmap = m_graph.tryGetConstantRegExpFirstCharacterBitmap(baseEdge.node(), position);
-    }
+#if ENABLE(YARR_JIT)
+    if (emitDirectJITCall)
+        emitRegExpTestDirectJITCall(globalObjectGPR, baseGPR, argumentGPR, argumentIsString, canBeRope(argumentEdge), resultGPR, scratch1GPR, scratch2GPR, scratch3.gpr(), filter, scratch4 ? scratch4->gpr() : InvalidGPRReg, scratch5 ? scratch5->gpr() : InvalidGPRReg, slowCases, doneCases);
+#endif
 
-    std::optional<unsigned> constantMinimumSize;
-    bool emitFilter = true;
-    if (!localBitmap) {
-        constantMinimumSize = m_graph.tryGetConstantRegExpTestMinimumSize(baseEdge.node());
-        if (constantMinimumSize && !*constantMinimumSize)
-            emitFilter = false;
-    }
-
-    if (emitFilter) {
+    bool minimumSizeLeftToCheck = filter.checksMinimumSize() && !emitDirectJITCall;
+    if (filter.bitmap || minimumSizeLeftToCheck) {
         if (!argumentIsString) {
             slowCases.append(branchIfNotCell(argumentGPR));
             slowCases.append(branchIfNotString(argumentGPR));
         }
 
-        if (!localBitmap)
-            emitRegExpMinimumLengthFilterGuards(constantMinimumSize, baseGPR, argumentGPR, canBeRope(argumentEdge), scratch1GPR, scratch2GPR, slowCases);
-        else if (position == FirstCharacterFilterPosition::AtStart) {
+        if (!filter.bitmap)
+            emitRegExpMinimumLengthFilterGuards(filter.constantMinimumSize, baseGPR, argumentGPR, canBeRope(argumentEdge), scratch1GPR, scratch2GPR, slowCases);
+        else if (filter.position == FirstCharacterFilterPosition::AtStart) {
             load64(Address(baseGPR, RegExpObject::offsetOfLastIndex()), scratch1GPR);
             slowCases.append(branchIfNotInt32(scratch1GPR));
-            emitRegExpAnchoredFirstCharacterFilterGuards(localBitmap->storageBytes().data(), argumentGPR, scratch1GPR, scratch2GPR, resultGPR, slowCases);
+            emitRegExpAnchoredFirstCharacterFilterGuards(filter.bitmap->storageBytes().data(), argumentGPR, scratch1GPR, scratch2GPR, resultGPR, slowCases);
         } else {
-            emitRegExpStickyFirstCharacterFilterGuards(localBitmap->storageBytes().data(), baseGPR, argumentGPR, scratch1GPR, scratch2GPR, resultGPR, slowCases);
+            emitRegExpStickyFirstCharacterFilterGuards(filter.bitmap->storageBytes().data(), baseGPR, argumentGPR, scratch1GPR, scratch2GPR, resultGPR, slowCases);
             store64(TrustedImm64(JSValue::encode(jsNumber(0))), Address(baseGPR, RegExpObject::offsetOfLastIndex()));
         }
 
@@ -13849,6 +13849,221 @@ void SpeculativeJIT::emitRegExpTestWithFilter(Node* node, GPRReg globalObjectGPR
     doneCases.link(this);
     unblessedBooleanResult(resultGPR, node);
 }
+
+void SpeculativeJIT::emitLoad8BitStringCharactersAndLength(GPRReg stringGPR, bool canBeRope, GPRReg charactersGPR, GPRReg lengthGPR, JumpList& slowCases, NOESCAPE const ScopedLambda<void(GPRReg)>* checkLength)
+{
+    loadPtr(Address(stringGPR, JSString::offsetOfValue()), charactersGPR);
+    Jump isRope;
+    if (canBeRope)
+        isRope = branchIfRopeStringImpl(charactersGPR);
+    load32(Address(charactersGPR, StringImpl::lengthMemoryOffset()), lengthGPR);
+    if (checkLength)
+        (*checkLength)(lengthGPR);
+    slowCases.append(branchTest64(Zero, Address(charactersGPR, StringImpl::stateOffset()), TrustedImm32(StringImpl::flagIs8Bit())));
+    loadPtr(Address(charactersGPR, StringImpl::dataOffset()), charactersGPR);
+
+    if (!canBeRope)
+        return;
+
+    Jump done = jump();
+
+    isRope.link(this);
+    if (checkLength) {
+        load32(Address(stringGPR, JSRopeString::offsetOfLength()), lengthGPR);
+        (*checkLength)(lengthGPR);
+    }
+    slowCases.append(branchTestPtr(Zero, charactersGPR, TrustedImm32(JSRopeString::isSubstringInPointer)));
+    load64(Address(stringGPR, JSRopeString::offsetOfFiber1Lower()), charactersGPR);
+    and64(TrustedImm64(JSRopeString::CompactFibers::addressMask), charactersGPR);
+    loadPtr(Address(charactersGPR, JSString::offsetOfValue()), charactersGPR);
+    // Take the width from the base's current impl, not the rope's cached is8BitInPointer: atomizing the base can
+    // swap in an existing atom of the other width after the rope was created.
+    slowCases.append(branchTest64(Zero, Address(charactersGPR, StringImpl::stateOffset()), TrustedImm32(StringImpl::flagIs8Bit())));
+    loadPtr(Address(charactersGPR, StringImpl::dataOffset()), charactersGPR);
+    load32(Address(stringGPR, JSRopeString::offsetOfFiber2Lower()), lengthGPR);
+    addPtr(lengthGPR, charactersGPR);
+    load32(Address(stringGPR, JSRopeString::offsetOfLength()), lengthGPR);
+
+    done.link(this);
+}
+
+#if ENABLE(YARR_JIT)
+void SpeculativeJIT::emitLoadRegExpAndInputForDirectJITCall(GPRReg argumentGPR, bool argumentIsString, bool argumentCanBeRope, GPRReg regExpGPR, GPRReg charactersGPR, GPRReg lengthGPR, JumpList& slowCases)
+{
+    if (!argumentIsString) {
+        slowCases.append(branchIfNotCell(argumentGPR));
+        slowCases.append(branchIfNotString(argumentGPR));
+    }
+
+    andPtr(TrustedImmPtr(RegExpObject::regExpMask), regExpGPR);
+    slowCases.append(branchTestPtr(Zero, Address(regExpGPR, RegExp::offsetOfDirectMatchOnly8BitJITCode())));
+
+    emitLoad8BitStringCharactersAndLength(argumentGPR, argumentCanBeRope, charactersGPR, lengthGPR, slowCases);
+}
+
+// Assumes registers are flushed and direct JIT code is non-null. Restores operands and regExpGPR;
+// returns (matchStart, matchEnd) in (startGPR, lengthGPR) and jumps on negative matchStart (no match or JIT failure).
+SpeculativeJIT::Jump SpeculativeJIT::emitCallRegExpMatchOnly8BitJITCode(GPRReg globalObjectGPR, GPRReg baseGPR, GPRReg argumentGPR, GPRReg charactersGPR, GPRReg lengthGPR, GPRReg startGPR, GPRReg regExpGPR)
+{
+    static constexpr int32_t matchingContextSize = WTF::roundUpToMultipleOf<stackAlignmentBytes()>(sizeof(Yarr::MatchingContextHolder));
+
+    pushPair(globalObjectGPR, baseGPR);
+    pushPair(argumentGPR, regExpGPR);
+    subPtr(TrustedImm32(matchingContextSize), stackPointerRegister);
+
+    GPRReg calleeRegExpGPR = GPRInfo::nonPreservedNonArgumentGPR0;
+    GPRReg codeGPR = GPRInfo::nonPreservedNonArgumentGPR1;
+    shuffleRegisters<GPRReg, 4>({ charactersGPR, startGPR, lengthGPR, regExpGPR }, { GPRInfo::argumentGPR0, GPRInfo::argumentGPR1, GPRInfo::argumentGPR2, calleeRegExpGPR });
+    loadPtr(Address(calleeRegExpGPR, RegExp::offsetOfDirectMatchOnly8BitJITCode()), codeGPR);
+
+    emitStoreCodeOrigin(m_currentNode->origin.semantic);
+    Yarr::emitCallMatchOnly8BitCode(*this, vm());
+
+    shuffleRegisters<GPRReg, 2>({ GPRInfo::returnValueGPR, GPRInfo::returnValueGPR2 }, { startGPR, lengthGPR });
+    addPtr(TrustedImm32(matchingContextSize), stackPointerRegister);
+    popPair(argumentGPR, regExpGPR);
+    popPair(globalObjectGPR, baseGPR);
+    return branchTest64(Signed, startGPR);
+}
+
+// Assumes registers are flushed: the write barrier slow path preserves only preservedGPR across its call.
+void SpeculativeJIT::emitRecordRegExpMatch(GPRReg globalObjectGPR, GPRReg regExpGPR, GPRReg inputGPR, GPRReg matchStartGPR, GPRReg matchEndGPR, GPRReg scratchGPR, GPRReg preservedGPR)
+{
+    emitStoreRegExpCachedResult(globalObjectGPR, regExpGPR, inputGPR, matchStartGPR, matchEndGPR, scratchGPR, true);
+
+    Jump needsBarrier = barrierBranch(vm(), globalObjectGPR, scratchGPR, true);
+    Label done = label();
+
+    addSlowPathGeneratorLambda([=, this] {
+        needsBarrier.link(this);
+        Jump noFence = jumpIfMutatorFenceNotNeeded(vm());
+        memoryFence();
+        barrierBranchWithoutFence(globalObjectGPR).linkTo(done, this);
+        noFence.link(this);
+        if (preservedGPR != InvalidGPRReg) {
+            subPtr(TrustedImm32(stackAlignmentBytes()), stackPointerRegister);
+            storePtr(preservedGPR, Address(stackPointerRegister));
+        }
+        callOperationWithoutExceptionCheck(operationWriteBarrierSlowPath, TrustedImmPtr(&vm()), globalObjectGPR);
+        if (preservedGPR != InvalidGPRReg) {
+            loadPtr(Address(stackPointerRegister), preservedGPR);
+            addPtr(TrustedImm32(stackAlignmentBytes()), stackPointerRegister);
+        }
+        jump().linkTo(done, this);
+    });
+}
+
+void SpeculativeJIT::emitRegExpTestDirectJITCall(GPRReg globalObjectGPR, GPRReg baseGPR, GPRReg argumentGPR, bool argumentIsString, bool argumentCanBeRope, GPRReg resultGPR, GPRReg scratch1GPR, GPRReg scratch2GPR, GPRReg scratch3GPR, const RegExpTestFilter& filter, GPRReg filterScratch1GPR, GPRReg filterScratch2GPR, JumpList& operationCases, JumpList& doneCases)
+{
+    GPRReg charactersGPR = resultGPR;
+    GPRReg lengthGPR = scratch1GPR;
+    GPRReg startGPR = scratch2GPR;
+    GPRReg regExpGPR = scratch3GPR;
+    JumpList noMatchCases;
+    JumpList unsupportedCases;
+
+    if (!argumentIsString) {
+        operationCases.append(branchIfNotCell(argumentGPR));
+        operationCases.append(branchIfNotString(argumentGPR));
+    }
+
+    loadPtr(Address(baseGPR, RegExpObject::offsetOfRegExpAndFlags()), regExpGPR);
+    andPtr(TrustedImmPtr(RegExpObject::regExpMask), regExpGPR);
+    load64(Address(baseGPR, RegExpObject::offsetOfLastIndex()), startGPR);
+    operationCases.append(branchIfNotInt32(startGPR));
+
+    if (filter.checksMinimumSize()) {
+        auto checkMinimumSizeLambda = [&](GPRReg lengthGPR) {
+            if (filter.constantMinimumSize)
+                noMatchCases.append(branch32(Below, lengthGPR, TrustedImm32(static_cast<int32_t>(*filter.constantMinimumSize))));
+            else
+                noMatchCases.append(branch32(Below, lengthGPR, Address(regExpGPR, RegExp::offsetOfMinimumSize())));
+        };
+        ScopedLambda<void(GPRReg)> checkMinimumSize = checkMinimumSizeLambda;
+        emitLoad8BitStringCharactersAndLength(argumentGPR, argumentCanBeRope, charactersGPR, lengthGPR, unsupportedCases, &checkMinimumSize);
+        unsupportedCases.append(branchTestPtr(Zero, Address(regExpGPR, RegExp::offsetOfDirectMatchOnly8BitJITCode())));
+    } else {
+        unsupportedCases.append(branchTestPtr(Zero, Address(regExpGPR, RegExp::offsetOfDirectMatchOnly8BitJITCode())));
+        emitLoad8BitStringCharactersAndLength(argumentGPR, argumentCanBeRope, charactersGPR, lengthGPR, unsupportedCases);
+    }
+
+    Jump isGlobalOrSticky = branchTest16(NonZero, Address(regExpGPR, RegExp::offsetOfFlags()), TrustedImm32(RegExp::globalOrStickyFlagsMask));
+    move(TrustedImm32(0), startGPR);
+    Jump haveStart = jump();
+
+    isGlobalOrSticky.link(this);
+    operationCases.append(branchTestPtr(NonZero, Address(baseGPR, RegExpObject::offsetOfRegExpAndFlags()), TrustedImm32(RegExpObject::lastIndexIsNotWritableFlag)));
+    zeroExtend32ToWord(startGPR, startGPR);
+    operationCases.append(branch32(Above, startGPR, lengthGPR));
+
+    haveStart.link(this);
+    if (filter.bitmap) {
+        Jump atEnd = branch32(AboveOrEqual, startGPR, lengthGPR);
+        load8(BaseIndex(charactersGPR, startGPR, TimesOne), startGPR);
+        JumpList mayMatch;
+        emitFirstCharacterBitmapMatch(filter.bitmap->storageBytes().data(), startGPR, filterScratch1GPR, filterScratch2GPR, mayMatch);
+        noMatchCases.append(jump());
+        mayMatch.link(this);
+        if (filter.position == FirstCharacterFilterPosition::AtStart)
+            move(TrustedImm32(0), startGPR);
+        else
+            load32(Address(baseGPR, RegExpObject::offsetOfLastIndex()), startGPR);
+        atEnd.link(this);
+    }
+
+    Jump notMatched = emitCallRegExpMatchOnly8BitJITCode(globalObjectGPR, baseGPR, argumentGPR, charactersGPR, lengthGPR, startGPR, regExpGPR);
+    GPRReg matchStartGPR = startGPR;
+    GPRReg matchEndGPR = lengthGPR;
+
+    Jump keepLastIndexOnMatch = branchTest16(Zero, Address(regExpGPR, RegExp::offsetOfFlags()), TrustedImm32(RegExp::globalOrStickyFlagsMask));
+    boxInt32(matchEndGPR, charactersGPR);
+    store64(charactersGPR, Address(baseGPR, RegExpObject::offsetOfLastIndex()));
+    keepLastIndexOnMatch.link(this);
+    emitRecordRegExpMatch(globalObjectGPR, regExpGPR, argumentGPR, matchStartGPR, matchEndGPR, charactersGPR, InvalidGPRReg);
+    move(TrustedImm32(1), resultGPR);
+    doneCases.append(jump());
+
+    notMatched.link(this);
+    operationCases.append(branch64(NotEqual, matchStartGPR, TrustedImm64(static_cast<int64_t>(Yarr::JSRegExpResult::ErrorNoMatch))));
+    noMatchCases.link(this);
+    Jump keepLastIndexOnNoMatch = branchTest16(Zero, Address(regExpGPR, RegExp::offsetOfFlags()), TrustedImm32(RegExp::globalOrStickyFlagsMask));
+    if (filter.checksMinimumSize())
+        operationCases.append(branchTestPtr(NonZero, Address(baseGPR, RegExpObject::offsetOfRegExpAndFlags()), TrustedImm32(RegExpObject::lastIndexIsNotWritableFlag)));
+    store64(TrustedImm64(JSValue::encode(jsNumber(0))), Address(baseGPR, RegExpObject::offsetOfLastIndex()));
+    keepLastIndexOnNoMatch.link(this);
+    move(TrustedImm32(0), resultGPR);
+    doneCases.append(jump());
+
+    unsupportedCases.link(this);
+}
+
+void SpeculativeJIT::emitRegExpSearchDirectJITCall(GPRReg globalObjectGPR, GPRReg baseGPR, GPRReg argumentGPR, bool argumentIsString, bool argumentCanBeRope, GPRReg regExpAndFlagsGPR, GPRReg resultGPR, GPRReg scratch1GPR, GPRReg scratch2GPR, JumpList& doneCases)
+{
+    GPRReg charactersGPR = resultGPR;
+    GPRReg lengthGPR = scratch1GPR;
+    GPRReg startGPR = scratch2GPR;
+    GPRReg regExpGPR = regExpAndFlagsGPR;
+    JumpList operationCases;
+
+    emitLoadRegExpAndInputForDirectJITCall(argumentGPR, argumentIsString, argumentCanBeRope, regExpGPR, charactersGPR, lengthGPR, operationCases);
+    move(TrustedImm32(0), startGPR);
+
+    Jump notMatched = emitCallRegExpMatchOnly8BitJITCode(globalObjectGPR, baseGPR, argumentGPR, charactersGPR, lengthGPR, startGPR, regExpGPR);
+    GPRReg matchStartGPR = startGPR;
+    GPRReg matchEndGPR = lengthGPR;
+
+    emitRecordRegExpMatch(globalObjectGPR, regExpGPR, argumentGPR, matchStartGPR, matchEndGPR, charactersGPR, matchStartGPR);
+    move(matchStartGPR, resultGPR);
+    doneCases.append(jump());
+
+    notMatched.link(this);
+    operationCases.append(branch64(NotEqual, matchStartGPR, TrustedImm64(static_cast<int64_t>(Yarr::JSRegExpResult::ErrorNoMatch))));
+    move(TrustedImm32(-1), resultGPR);
+    doneCases.append(jump());
+
+    operationCases.link(this);
+}
+#endif
 
 void SpeculativeJIT::compileStringReplace(Node* node)
 {
@@ -14236,47 +14451,47 @@ void SpeculativeJIT::compileRegExpSearch(Node* node)
     GPRReg globalObjectGPR = globalObject.gpr();
     GPRReg baseGPR = base.gpr();
 
+    auto emitSearch = [&](GPRReg argumentGPR, bool argumentIsString) {
+        GPRTemporary result(this);
+        GPRTemporary scratch1(this);
+        GPRTemporary scratch2(this);
+        GPRTemporary regExpAndFlags(this);
+        GPRReg resultGPR = result.gpr();
+        GPRReg regExpAndFlagsGPR = regExpAndFlags.gpr();
+
+        loadPtr(Address(baseGPR, RegExpObject::offsetOfRegExpAndFlags()), regExpAndFlagsGPR);
+        speculationCheck(
+            ExoticObjectMode, JSValueSource(), nullptr,
+            branchTestPtr(NonZero, regExpAndFlagsGPR, TrustedImm32(RegExpObject::lastIndexIsNotWritableFlag)));
+
+        flushRegisters();
+        JumpList doneCases;
+#if ENABLE(YARR_JIT)
+        if (Options::useRegExpJIT())
+            emitRegExpSearchDirectJITCall(globalObjectGPR, baseGPR, argumentGPR, argumentIsString, canBeRope(node->child3()), regExpAndFlagsGPR, resultGPR, scratch1.gpr(), scratch2.gpr(), doneCases);
+#endif
+        if (argumentIsString)
+            callOperation(operationRegExpSearchString, resultGPR, globalObjectGPR, baseGPR, argumentGPR);
+        else
+            callOperation(operationRegExpSearch, resultGPR, globalObjectGPR, baseGPR, argumentGPR);
+
+        doneCases.link(this);
+        strictInt32Result(resultGPR, node);
+    };
+
     if (node->child3().useKind() == StringUse) {
         SpeculateCellOperand argument(this, node->child3());
         GPRReg argumentGPR = argument.gpr();
-
         speculateRegExpObject(node->child2(), baseGPR);
         speculateString(node->child3(), argumentGPR);
-        speculationCheck(
-            ExoticObjectMode, JSValueSource(), nullptr,
-            branchTestPtr(
-                NonZero,
-                Address(baseGPR, RegExpObject::offsetOfRegExpAndFlags()),
-                TrustedImm32(RegExpObject::lastIndexIsNotWritableFlag)));
-
-        flushRegisters();
-        GPRFlushedCallResult result(this);
-        GPRReg resultGPR = result.gpr();
-        callOperation(
-            operationRegExpSearchString, resultGPR,
-            globalObjectGPR, baseGPR, argumentGPR);
-
-        strictInt32Result(resultGPR, node);
+        emitSearch(argumentGPR, true);
         return;
     }
 
     JSValueOperand argument(this, node->child3());
     GPRReg argumentGPR = argument.gpr();
-
     speculateRegExpObject(node->child2(), baseGPR);
-    speculationCheck(
-        ExoticObjectMode, JSValueSource(), nullptr,
-        branchTestPtr(
-            NonZero,
-            Address(baseGPR, RegExpObject::offsetOfRegExpAndFlags()),
-            TrustedImm32(RegExpObject::lastIndexIsNotWritableFlag)));
-
-    flushRegisters();
-    GPRFlushedCallResult result(this);
-    GPRReg resultGPR = result.gpr();
-    callOperation(operationRegExpSearch, resultGPR, globalObjectGPR, baseGPR, argumentGPR);
-
-    strictInt32Result(result.gpr(), node);
+    emitSearch(argumentGPR, false);
 }
 
 void SpeculativeJIT::compileLazyJSConstant(Node* node)
@@ -14364,6 +14579,23 @@ void SpeculativeJIT::compileMaterializeNewObject(Node* node)
     cellResult(resultGPR, node);
 }
 
+void SpeculativeJIT::emitStoreRegExpCachedResult(GPRReg globalObjectGPR, GPRReg regExpGPR, GPRReg inputGPR, GPRReg matchStartGPR, GPRReg matchEndGPR, GPRReg scratchGPR, bool matchBoundsAre64Bit)
+{
+    static_assert(OBJECT_OFFSETOF(MatchResult, end) == OBJECT_OFFSETOF(MatchResult, start) + 8);
+    static_assert(RegExpCachedResult::offsetOfOneCharacterMatch() == RegExpCachedResult::offsetOfReified() + 1);
+    static_assert(RegExpCachedResult::offsetOfLastRegExp() == RegExpCachedResult::offsetOfLastInput() + 8);
+
+    addPtr(TrustedImm32(JSGlobalObject::regExpGlobalDataOffset() + RegExpGlobalData::offsetOfCachedResult()), globalObjectGPR, scratchGPR);
+    if (matchBoundsAre64Bit)
+        storePair64(matchStartGPR, matchEndGPR, scratchGPR, TrustedImm32(RegExpCachedResult::offsetOfResult() + OBJECT_OFFSETOF(MatchResult, start)));
+    else {
+        store32(matchStartGPR, Address(scratchGPR, RegExpCachedResult::offsetOfResult() + OBJECT_OFFSETOF(MatchResult, start)));
+        store32(matchEndGPR, Address(scratchGPR, RegExpCachedResult::offsetOfResult() + OBJECT_OFFSETOF(MatchResult, end)));
+    }
+    store16(TrustedImm32(0), Address(scratchGPR, RegExpCachedResult::offsetOfReified()));
+    storePair64(inputGPR, regExpGPR, scratchGPR, TrustedImm32(RegExpCachedResult::offsetOfLastInput()));
+}
+
 void SpeculativeJIT::compileRecordRegExpCachedResult(Node* node)
 {
     Edge globalObjectEdge = m_graph.varArgChild(node, 0);
@@ -14384,30 +14616,8 @@ void SpeculativeJIT::compileRecordRegExpCachedResult(Node* node)
     GPRReg startGPR = start.gpr();
     GPRReg endGPR = end.gpr();
 
-    ptrdiff_t offset = JSGlobalObject::regExpGlobalDataOffset() + RegExpGlobalData::offsetOfCachedResult();
-
-    storePtr(
-        regExpGPR,
-        Address(globalObjectGPR, offset + RegExpCachedResult::offsetOfLastRegExp()));
-    storePtr(
-        stringGPR,
-        Address(globalObjectGPR, offset + RegExpCachedResult::offsetOfLastInput()));
-    store32(
-        startGPR,
-        Address(
-            globalObjectGPR,
-            offset + RegExpCachedResult::offsetOfResult() + OBJECT_OFFSETOF(MatchResult, start)));
-    store32(
-        endGPR,
-        Address(
-            globalObjectGPR,
-            offset + RegExpCachedResult::offsetOfResult() + OBJECT_OFFSETOF(MatchResult, end)));
-    store8(
-        TrustedImm32(0),
-        Address(globalObjectGPR, offset + RegExpCachedResult::offsetOfReified()));
-    store8(
-        TrustedImm32(0),
-        Address(globalObjectGPR, offset + RegExpCachedResult::offsetOfOneCharacterMatch()));
+    GPRTemporary scratch(this);
+    emitStoreRegExpCachedResult(globalObjectGPR, regExpGPR, stringGPR, startGPR, endGPR, scratch.gpr(), false);
 
     noResult(node);
 }
