@@ -1,0 +1,71 @@
+<!-- webkit-test-runner [ SiteIsolationEnabled=true ] -->
+<script src="../../../inspector/resources/inspector-test.js"></script>
+<script src="resources/site-isolation-debugger-test-utilities.js"></script>
+<script>
+function test() {
+    let suite = InspectorTest.createAsyncSuite("SiteIsolation.ProvisionalFrameTargetEvaluateBeforeCommit");
+
+    function processIdentifier(target) {
+        return target.identifier.split("-").pop();
+    }
+
+    async function evaluate(target, expression) {
+        let {result} = await target.RuntimeAgent.evaluate.invoke({expression, objectGroup: "test", returnByValue: true});
+        return result.value;
+    }
+
+    function navigateIntoMainFrameProcess(id) {
+        let provisionalTargetPromise = new Promise((resolve) => {
+            WI.targetManager.addEventListener(WI.TargetManager.Event.TargetAdded, function handle(event) {
+                let {target} = event.data;
+                if (target.type === WI.TargetType.Frame && target.isProvisional) {
+                    WI.targetManager.removeEventListener(WI.TargetManager.Event.TargetAdded, handle);
+                    resolve(target);
+                }
+            });
+        });
+        let commitPromise = WI.targetManager.awaitEvent(WI.TargetManager.Event.DidCommitProvisionalTarget).then((event) => event.data.target);
+
+        InspectorTest.evaluateInPage(`document.getElementById("${id}").src = "http://127.0.0.1:8000/site-isolation/resources/delayed-response.py"`);
+        return {provisionalTargetPromise, commitPromise};
+    }
+
+    async function expectCommittedFrame(commitPromise) {
+        let committedTarget = await commitPromise;
+        InspectorTest.expectThat(await waitForExpressionInTarget(committedTarget, "document.body?.textContent === 'loaded'"), "The frame's new document should load.");
+        InspectorTest.expectEqual(processIdentifier(committedTarget), processIdentifier(InspectorTest.mainFrameTarget), "The frame's new document should be in the main frame's process.");
+        InspectorTest.expectEqual(await evaluate(committedTarget, "document.body.appendChild(document.createElement('iframe')); window.length"), 1, "The frame's new document should count its child frame.");
+    }
+
+    suite.addTestCase({
+        name: "SiteIsolation.ProvisionalFrameTargetEvaluateBeforeCommit.WindowLength",
+        description: "Reading window.length in the provisional target of a frame navigating into the main frame's process should not break the commit.",
+        async test() {
+            let {provisionalTargetPromise, commitPromise} = navigateIntoMainFrameProcess("frameA");
+            let provisionalTarget = await provisionalTargetPromise;
+            InspectorTest.expectEqual(await evaluate(provisionalTarget, "window.length"), 0, "The provisional document should have no child frames.");
+
+            await expectCommittedFrame(commitPromise);
+        }
+    });
+
+    suite.addTestCase({
+        name: "SiteIsolation.ProvisionalFrameTargetEvaluateBeforeCommit.WindowKeys",
+        description: "Enumerating the window in the provisional target of a frame navigating into the main frame's process, as describing the global scope of a pause does, should not break the commit.",
+        async test() {
+            let {provisionalTargetPromise, commitPromise} = navigateIntoMainFrameProcess("frameB");
+            let provisionalTarget = await provisionalTargetPromise;
+            InspectorTest.expectFalse(await evaluate(provisionalTarget, "Object.keys(window).includes('0')"), "The provisional document should have no child frames.");
+
+            await expectCommittedFrame(commitPromise);
+        }
+    });
+
+    suite.runTestCasesAndFinish();
+}
+</script>
+<body onload="runTest()">
+<p>Test that running script in the provisional target of a frame navigating into the main frame's process does not break committing the frame.</p>
+<iframe id="frameA" src="http://localhost:8000/site-isolation/inspector/debugger/resources/frame-without-scripts.html"></iframe>
+<iframe id="frameB" src="http://localhost:8000/site-isolation/inspector/debugger/resources/frame-without-scripts.html"></iframe>
+</body>

@@ -161,7 +161,6 @@ void FrameTree::replaceChild(Frame& oldChild, Frame& newChild)
     ASSERT(!newTree.previousSibling());
     ASSERT(!newTree.firstChild());
     ASSERT(!newTree.lastChild());
-    ASSERT(newTree.m_scopedChildCount == invalidCount);
     ASSERT(!newTree.m_remoteFrameDescendantCount);
     ASSERT(newTree.m_thisFrame.ptr() == &newChild);
     ASSERT(is<LocalFrame>(oldChild) != is<LocalFrame>(newChild));
@@ -178,6 +177,7 @@ void FrameTree::replaceChild(Frame& oldChild, Frame& newChild)
         removeChild(oldChild);
 
     newTree.m_parent = m_thisFrame.ptr();
+    newTree.m_scopedChildCount = invalidCount;
     newTree.m_nextSibling = oldNextSibling.get();
     newTree.m_previousSibling = oldPreviousSibling.get();
 
