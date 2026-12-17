@@ -33,6 +33,7 @@
     InterfaceName=XRView
 ] interface WebXRView {
     readonly attribute XREye eye;
+    readonly attribute unsigned long index;
     [CustomGetter] readonly attribute Float32Array projectionMatrix;
     [SameObject] readonly attribute WebXRRigidTransform transform;
     readonly attribute double? recommendedViewportScale;

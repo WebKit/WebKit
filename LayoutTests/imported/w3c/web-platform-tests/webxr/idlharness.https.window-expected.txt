@@ -151,7 +151,7 @@ PASS XRView interface: existence and properties of interface prototype object
 PASS XRView interface: existence and properties of interface prototype object's "constructor" property
 PASS XRView interface: existence and properties of interface prototype object's @@unscopables property
 PASS XRView interface: attribute eye
-FAIL XRView interface: attribute index assert_true: The prototype object must have a property "index" expected true got false
+PASS XRView interface: attribute index
 PASS XRView interface: attribute recommendedViewportScale
 PASS XRView interface: operation requestViewportScale(double?)
 PASS XRView interface: attribute projectionMatrix

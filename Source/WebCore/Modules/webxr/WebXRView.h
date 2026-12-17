@@ -57,11 +57,12 @@ private:
 class WebXRView : public RefCounted<WebXRView> {
     WTF_MAKE_TZONE_ALLOCATED_EXPORT(WebXRView, WEBCORE_EXPORT);
 public:
-    WEBCORE_EXPORT static Ref<WebXRView> create(Ref<WebXRFrame>&&, XREye, Ref<UnderlyingView>&&, Ref<WebXRRigidTransform>&&, Ref<Float32Array>&&);
+    WEBCORE_EXPORT static Ref<WebXRView> create(Ref<WebXRFrame>&&, XREye, const unsigned index, Ref<UnderlyingView>&&, Ref<WebXRRigidTransform>&&, Ref<Float32Array>&&);
     WEBCORE_EXPORT ~WebXRView();
 
     const WebXRFrame& frame() const LIFETIME_BOUND { return m_frame.get(); }
     XREye eye() const { return m_eye; }
+    unsigned index() const { return m_index; }
     const Float32Array& projectionMatrix() const LIFETIME_BOUND { return m_projection.get(); }
     const WebXRRigidTransform& transform() const LIFETIME_BOUND { return m_transform.get(); }
 
@@ -77,10 +78,11 @@ public:
     JSValueInWrappedObject& cachedProjectionMatrix() LIFETIME_BOUND { return m_cachedProjectionMatrix; }
 
 private:
-    WebXRView(Ref<WebXRFrame>&&, XREye, Ref<UnderlyingView>&&, Ref<WebXRRigidTransform>&&, Ref<Float32Array>&&);
+    WebXRView(Ref<WebXRFrame>&&, XREye, const unsigned index, Ref<UnderlyingView>&&, Ref<WebXRRigidTransform>&&, Ref<Float32Array>&&);
 
     const Ref<WebXRFrame> m_frame;
     XREye m_eye;
+    const unsigned m_index;
     const Ref<UnderlyingView> m_underlyingView;
     const Ref<WebXRRigidTransform> m_transform;
     const Ref<Float32Array> m_projection;
