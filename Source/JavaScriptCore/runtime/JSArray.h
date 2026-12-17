@@ -186,8 +186,10 @@ public:
 
     // Stores at index == length past the end of an Int32, Double, or Contiguous vector without
     // changing the structure. Returns false, having changed nothing, when that is not possible.
+    // lengthHint belongs to the store site: arrays appended to at one site tend to reach the same
+    // length, so the vector grows straight to the longest length seen there.
     template<typename StoreFunctor>
-    bool tryAppendBeyondVectorLengthWithoutStructureChange(VM&, int32_t index, const StoreFunctor&);
+    bool tryAppendBeyondVectorLengthWithoutStructureChange(VM&, int32_t index, unsigned& lengthHint, const StoreFunctor&);
 
 protected:
 #if ASSERT_ENABLED

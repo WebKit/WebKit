@@ -91,7 +91,7 @@ inline JSArray* JSArray::create(VM& vm, Structure* structure, unsigned initialLe
 }
 
 template<typename StoreFunctor>
-inline bool JSArray::tryAppendBeyondVectorLengthWithoutStructureChange(VM& vm, int32_t index, const StoreFunctor& store)
+inline bool JSArray::tryAppendBeyondVectorLengthWithoutStructureChange(VM& vm, int32_t index, unsigned& lengthHint, const StoreFunctor& store)
 {
     ASSERT(hasInt32(indexingType()) || hasDouble(indexingType()) || hasContiguous(indexingType()));
     if (index < 0)
@@ -99,8 +99,17 @@ inline bool JSArray::tryAppendBeyondVectorLengthWithoutStructureChange(VM& vm, i
     unsigned i = static_cast<unsigned>(index);
     if (i >= MIN_SPARSE_ARRAY_INDEX || isCopyOnWrite(indexingMode()) || i != butterfly()->publicLength())
         return false;
-    if (!ensureLength(vm, i + 1))
+    unsigned length = i + 1;
+    constexpr unsigned maximumLengthHint = 64;
+    unsigned hint = std::min(lengthHint, maximumLengthHint);
+    if (hint > length) {
+        // ensureLength() sizes the vector to nextLength() of its argument.
+        if (!ensureLength(vm, std::max(length, (2 * hint + 2) / 3)))
+            return false;
+        butterfly()->setPublicLength(length);
+    } else if (!ensureLength(vm, length))
         return false;
+    lengthHint = std::max(lengthHint, length);
     store(butterfly(), i);
     return true;
 }

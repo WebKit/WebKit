@@ -2301,6 +2301,13 @@ const ConcatKeyAtomStringCache* Graph::tryAddConcatKeyAtomStringCache(const Stri
     return m_concatKeyAtomStringCaches.last().get();
 }
 
+unsigned* Graph::appendLengthHintFor(CodeOrigin codeOrigin)
+{
+    return m_appendLengthHintForCodeOrigin.ensure(codeOrigin, [&] {
+        return m_appendLengthHints.add(0);
+    }).iterator->value;
+}
+
 void Prefix::dump(PrintStream& out) const
 {
     if (!m_enabled)
