@@ -7587,7 +7587,7 @@ static ASCIILiteral webglVideoUploadOutcomeName(GraphicsContextGL::VideoUploadOu
     case GraphicsContextGL::VideoUploadOutcome::ConversionFailed: return "conversion-failed"_s;
     case GraphicsContextGL::VideoUploadOutcome::NoIOSurface: return "no-iosurface"_s;
     case GraphicsContextGL::VideoUploadOutcome::CopyFailed: return "copy-failed"_s;
-    case GraphicsContextGL::VideoUploadOutcome::PbufferFailed: return "pbuffer-failed"_s;
+    case GraphicsContextGL::VideoUploadOutcome::ImageFailed: return "image-failed"_s;
     }
     ASSERT_NOT_REACHED();
     return "unknown"_s;

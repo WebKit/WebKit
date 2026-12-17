@@ -49,18 +49,17 @@ namespace WebCore {
 
 class GraphicsLayerContentsDisplayDelegate;
 
-// IOSurface backing store for an image of a texture.
-// When preserveDrawingBuffer == false, this is the drawing buffer backing store.
-// When preserveDrawingBuffer == true, this is blitted to during display prepare.
-class IOSurfacePbuffer : public IOSurfaceDrawingBuffer {
+// IOSurface backing store of a drawing buffer, and the EGLImage of a Metal texture of the IOSurface.
+// The image of the current drawing buffer is bound to the texture of the default framebuffer.
+class IOSurfaceEGLImage : public IOSurfaceDrawingBuffer {
 public:
-    IOSurfacePbuffer() = default;
-    IOSurfacePbuffer(IOSurfacePbuffer&&);
-    explicit IOSurfacePbuffer(std::unique_ptr<IOSurface>&&, void* pbuffer);
-    void* pbuffer() const { return m_pbuffer; }
-    IOSurfacePbuffer& operator=(IOSurfacePbuffer&&);
+    IOSurfaceEGLImage() = default;
+    IOSurfaceEGLImage(IOSurfaceEGLImage&&);
+    explicit IOSurfaceEGLImage(std::unique_ptr<IOSurface>&&, void* image);
+    void* image() const { return m_image; }
+    IOSurfaceEGLImage& operator=(IOSurfaceEGLImage&&);
 private:
-    void* m_pbuffer { nullptr };
+    void* m_image { nullptr };
 };
 
 class WEBCORE_EXPORT GraphicsContextGLCocoa : public GraphicsContextGLANGLE {
@@ -128,16 +127,16 @@ protected:
     void invalidateKnownTextureContentForTarget(GCGLenum) final;
     bool reshapeDrawingBuffer() final;
 
-    NODELETE IOSurfacePbuffer& drawingBuffer();
-    NODELETE IOSurfacePbuffer& displayBuffer();
-    NODELETE IOSurfacePbuffer& copyBuffer();
-    NODELETE IOSurfacePbuffer& surfaceBuffer(SurfaceBuffer);
+    NODELETE IOSurfaceEGLImage& drawingBuffer();
+    NODELETE IOSurfaceEGLImage& displayBuffer();
+    NODELETE IOSurfaceEGLImage& copyBuffer();
+    NODELETE IOSurfaceEGLImage& surfaceBuffer(SurfaceBuffer);
     void releaseDrawingBuffer();
     bool bindNextDrawingBuffer();
-    IOSurfacePbuffer createDrawingBuffer();
-    IOSurfacePbuffer createPbuffer(std::unique_ptr<IOSurface>&&);
+    IOSurfaceEGLImage createDrawingBuffer();
+    IOSurfaceEGLImage createImage(std::unique_ptr<IOSurface>&&);
     void freeDrawingBuffers();
-    void retireDrawingBuffer(IOSurfacePbuffer&);
+    void retireDrawingBuffer(IOSurfaceEGLImage&);
     std::unique_ptr<IOSurface> takeSpareDrawingBuffer();
     void updateSpareDrawingBuffers();
 
@@ -180,7 +179,7 @@ protected:
 
     static constexpr size_t maxReusedDrawingBuffers { 3 };
     size_t m_currentDrawingBufferIndex { 0 };
-    std::array<IOSurfacePbuffer, maxReusedDrawingBuffers> m_drawingBuffers;
+    std::array<IOSurfaceEGLImage, maxReusedDrawingBuffers> m_drawingBuffers;
 
     struct SpareDrawingBuffer {
         std::unique_ptr<IOSurface> surface;
@@ -191,22 +190,22 @@ protected:
     static constexpr size_t maxSpareDrawingBuffers { 5 };
 };
 
-inline IOSurfacePbuffer::IOSurfacePbuffer(std::unique_ptr<IOSurface>&& surface, void* pbuffer)
+inline IOSurfaceEGLImage::IOSurfaceEGLImage(std::unique_ptr<IOSurface>&& surface, void* image)
     : IOSurfaceDrawingBuffer(WTF::move(surface))
-    , m_pbuffer(pbuffer)
+    , m_image(image)
 {
 }
 
-inline IOSurfacePbuffer::IOSurfacePbuffer(IOSurfacePbuffer&& other)
+inline IOSurfaceEGLImage::IOSurfaceEGLImage(IOSurfaceEGLImage&& other)
     : IOSurfaceDrawingBuffer(WTF::move(other))
-    , m_pbuffer(std::exchange(other.m_pbuffer, nullptr))
+    , m_image(std::exchange(other.m_image, nullptr))
 {
 }
 
-inline IOSurfacePbuffer& IOSurfacePbuffer::operator=(IOSurfacePbuffer&& other)
+inline IOSurfaceEGLImage& IOSurfaceEGLImage::operator=(IOSurfaceEGLImage&& other)
 {
     IOSurfaceDrawingBuffer::operator=(WTF::move(other));
-    m_pbuffer = std::exchange(other.m_pbuffer, nullptr);
+    m_image = std::exchange(other.m_image, nullptr);
     return *this;
 }
 

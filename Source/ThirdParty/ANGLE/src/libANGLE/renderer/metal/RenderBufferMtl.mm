@@ -159,16 +159,11 @@ angle::Result RenderbufferMtl::setStorageEGLImageTarget(const gl::Context *conte
 {
     releaseTexture();
 
-    ContextMtl *contextMtl = mtl::GetImpl(context);
-
     ImageMtl *imageMtl = mtl::GetImpl(image);
     ANGLE_TRY(imageMtl->onBindAsTarget(context, &mEmulatedAlphaImageSource));
     mEmulatedAlphaInitPending = mEmulatedAlphaImageSource != nullptr;
     mTexture                  = imageMtl->getTexture();
-
-    const angle::FormatID angleFormatId =
-        angle::Format::InternalFormatToID(image->getFormat().info->sizedInternalFormat);
-    mFormat = contextMtl->getPixelFormat(angleFormatId);
+    mFormat                   = imageMtl->getFormatMtl();
 
     mRenderTarget.set(mTexture, mtl::kZeroNativeMipLevel, 0, mFormat);
 

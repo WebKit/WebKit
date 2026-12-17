@@ -381,6 +381,17 @@ bool TextureState::computeSamplerCompleteness(const SamplerState &samplerState,
         return false;
     }
 
+    // Only GL_ANGLE_yuv_internal_format makes a texture of a YUV format other than an external
+    // texture sampleable. Otherwise such a texture can only be the source of a copy, such as a
+    // texture bound to a YUV pbuffer or a target of a YUV EGLImage on Metal, and the backend has
+    // no storage to sample.
+    if (mType != TextureType::External && !state.getExtensions().yuvInternalFormatANGLE &&
+        IsYuvFormat(getImageDesc(getBaseImageTarget(), getEffectiveBaseLevel())
+                        .format.info->sizedInternalFormat))
+    {
+        return false;
+    }
+
     // OpenGL ES 3.2, Sections 8.8 and 11.1.3.3
     // Multisample textures do not have mipmaps and filter state is ignored.
     if (IsMultisampled(mType))

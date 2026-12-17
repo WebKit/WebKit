@@ -50,7 +50,7 @@ enum class GraphicsContextGLVideoUploadOutcome : uint8_t {
     ConversionFailed,
     NoIOSurface,
     CopyFailed, // The copy raised a GL error, e.g. the destination format is not supported.
-    PbufferFailed,
+    ImageFailed, // The frame could not be made into an EGLImage.
 };
 
 constexpr bool isSuccessfulVideoUpload(GraphicsContextGLVideoUploadOutcome outcome)

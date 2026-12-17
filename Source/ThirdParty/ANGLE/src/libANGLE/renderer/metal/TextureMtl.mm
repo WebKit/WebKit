@@ -917,14 +917,21 @@ void TextureMtl::deallocateNativeStorage(bool keepImages)
     {
         mTexImageDefs.clear();
         mShaderImageViews.clear();
-        mEmulatedAlphaImageSource = nullptr;
-        mEmulatedAlphaInitFaces.reset();
+        mBoundToYUVSource = false;
+        mYUVChromaTexture = nullptr;
+        mYUVColorMatrix   = {};
+        mYUVOrientation   = 0;
     }
     else if (mNativeTextureStorage)
     {
         // Release native texture but keep its image definitions.
         retainImageDefinitions();
     }
+
+    // The texture no longer uses the storage of an EGLImage, even if it keeps the images to
+    // transfer them to new storage, such as for glGenerateMipmap. The image may be destroyed.
+    mEmulatedAlphaImageSource = nullptr;
+    mEmulatedAlphaInitFaces.reset();
 
     mNativeTextureStorage       = nullptr;
     mViewFromBaseToMaxLevel     = nullptr;
@@ -1031,6 +1038,14 @@ angle::Result TextureMtl::ensureNativeStorageCreated(const gl::Context *context,
     ANGLE_CHECK(contextMtl, desc.format.valid(), gl::err::kInternalError, GL_INVALID_OPERATION);
     angle::FormatID angleFormatId =
         angle::Format::InternalFormatToID(desc.format.info->sizedInternalFormat);
+    // The storage keeps the format of the defined base level image, so that the image is
+    // transferred below. The format differs from the one of the GL format for an image of the
+    // storage of an EGLImage of a Metal texture, such as B8G8R8X8_UNORM for GL_RGB8.
+    const ImageDefinitionMtl &baseImageDef = mTexImageDefs[0][mState.getEffectiveBaseLevel()];
+    if (baseImageDef.image && baseImageDef.formatID != angle::FormatID::NONE)
+    {
+        angleFormatId = baseImageDef.formatID;
+    }
     const mtl::Format &mtlFormat = contextMtl->getPixelFormat(angleFormatId);
 
     ANGLE_TRY(createNativeStorage(context, mState.getType(), mips, 0, desc.size, mtlFormat));
@@ -1697,14 +1712,19 @@ angle::Result TextureMtl::setEGLImageTarget(const gl::Context *context,
     {
         return angle::Result::Stop;
     }
+
+    if (const TextureImageSiblingMtl *yuvSource = imageMtl->getYUVSource())
+    {
+        // As for a YUV pbuffer (bindTexImage()).
+        bindYUVSource(context, yuvSource->getTexture(), yuvSource->getChromaTexture(),
+                      yuvSource->getYUVToRGBMatrix(), yuvSource->getYUVOrientation());
+        return angle::Result::Continue;
+    }
+
     ANGLE_TRY(imageMtl->onBindAsTarget(context, &mEmulatedAlphaImageSource));
 
-    const angle::FormatID angleFormatId =
-        angle::Format::InternalFormatToID(image->getFormat().info->sizedInternalFormat);
-    mtl::Format imageFormat = contextMtl->getPixelFormat(angleFormatId);
-
     mNativeTextureStorage = std::make_unique<NativeTextureWrapperWithViewSupport>(
-        imageMtl->getTexture(), /*baseGLLevel=*/0, imageFormat);
+        imageMtl->getTexture(), /*baseGLLevel=*/0, imageMtl->getFormatMtl());
 
     mSlices = mNativeTextureStorage->cubeFacesOrArrayLength();
     if (mEmulatedAlphaImageSource)
@@ -1898,26 +1918,11 @@ angle::Result TextureMtl::bindTexImage(const gl::Context *context, egl::Surface 
 
     if (pBuffer->isYUV())
     {
-        // Multiplanar NV12: don't go through the single-texture native-storage path (there is no
-        // native multiplanar Metal format).  Instead expose the surface's color texture as the
-        // level-0 image and capture the conversion and orientation state, consumed by
-        // copySubTextureWithDrawYUV.  The color texture is the luma plane; the chroma plane and
-        // the colorspace matrix are used for shader conversion.
-        ContextMtl *contextMtl = mtl::GetImpl(context);
-        auto *ioSurface        = static_cast<IOSurfaceSurfaceMtl *>(pBuffer);
-
-        ImageDefinitionMtl &imageDef = mTexImageDefs[0][0];
-        imageDef.image               = ioSurface->getColorTexture();
-        imageDef.formatID            = angle::FormatID::G8_B8R8_2PLANE_420_UNORM;
-        mBoundToYUVSurface           = true;
-        mYUVChromaTexture            = ioSurface->getChromaTexture();
-        mYUVColorMatrix              = ioSurface->getYUVToRGBMatrix();
-        mYUVOrientation              = ioSurface->getYUVOrientation();
-        mSlices                      = 1;
-
-        // No sampler/native-storage setup: the conversion draw binds its own sampler and reads the
-        // plane texture(s) directly.
-        contextMtl->invalidateCurrentTextures();
+        // Multiplanar NV12: there is no multiplanar Metal format, so the texture has no native
+        // storage, only the planes for copySubTextureWithDrawYUV.
+        auto *ioSurface = static_cast<IOSurfaceSurfaceMtl *>(pBuffer);
+        bindYUVSource(context, ioSurface->getColorTexture(), ioSurface->getChromaTexture(),
+                      ioSurface->getYUVToRGBMatrix(), ioSurface->getYUVOrientation());
         return angle::Result::Continue;
     }
 
@@ -1949,12 +1954,29 @@ angle::Result TextureMtl::releaseTexImage(const gl::Context *context)
     }
 
     deallocateNativeStorage(/*keepImages=*/false);
-    mBoundSurface      = nullptr;
-    mBoundToYUVSurface = false;
-    mYUVChromaTexture  = nullptr;
-    mYUVColorMatrix    = {};
-    mYUVOrientation    = 0;
+    mBoundSurface = nullptr;
     return angle::Result::Continue;
+}
+
+void TextureMtl::bindYUVSource(const gl::Context *context,
+                               const mtl::TextureRef &luma,
+                               const mtl::TextureRef &chroma,
+                               const std::array<float, 12> &yuvToRGBMatrix,
+                               EGLint orientation)
+{
+    // The luma plane is the level 0 image, and the chroma plane, the matrix and the orientation
+    // are the state of the conversion. There is no sampler or native storage: the conversion draw
+    // binds its own sampler and reads the planes directly.
+    ImageDefinitionMtl &imageDef = mTexImageDefs[0][0];
+    imageDef.image               = luma;
+    imageDef.formatID            = angle::FormatID::G8_B8R8_2PLANE_420_UNORM;
+    mBoundToYUVSource            = true;
+    mYUVChromaTexture            = chroma;
+    mYUVColorMatrix              = yuvToRGBMatrix;
+    mYUVOrientation              = orientation;
+    mSlices                      = 1;
+
+    mtl::GetImpl(context)->invalidateCurrentTextures();
 }
 
 void TextureMtl::onColorAttachmentInvalidated(const gl::ImageIndex &index)
@@ -2176,6 +2198,13 @@ angle::Result TextureMtl::redefineImage(const gl::Context *context,
                                         const mtl::Format &mtlFormat,
                                         const gl::Extents &size)
 {
+    // A redefinition of a texture that is a YUV source makes it an ordinary texture. The frontend
+    // releases a pbuffer before, but not the image of a target (gl::Texture::orphanImages()).
+    if (mBoundToYUVSource)
+    {
+        deallocateNativeStorage(/*keepImages=*/false);
+    }
+
     GLuint cubeFaceOrZero        = GetImageCubeFaceIndexOrZeroFrom(index);
     GLuint glLevel               = index.getLevelIndex();
     ImageDefinitionMtl &imageDef = mTexImageDefs[cubeFaceOrZero][glLevel];
@@ -3047,9 +3076,9 @@ angle::Result TextureMtl::copySubTextureImpl(const gl::Context *context,
     const mtl::Format &sourceFormat        = contextMtl->getPixelFormat(sourceImageDef.formatID);
     const angle::Format &sourceAngleFormat = sourceFormat.actualAngleFormat();
 
-    // A YUV source (e.g. an NV12 IOSurface) is converted to RGB with a dedicated draw that applies
-    // the conversion and orientation captured at bind time.
-    if (sourceMtl->mBoundToYUVSurface)
+    // A YUV source (an NV12 pbuffer or EGLImage) is converted to RGB with a dedicated draw that
+    // applies the conversion and orientation captured at bind time.
+    if (sourceMtl->mBoundToYUVSource)
     {
         return copySubTextureYUV(context, index, destOffset, internalFormat, sourceBox,
                                  unpackFlipY, sourceImage, *sourceMtl);

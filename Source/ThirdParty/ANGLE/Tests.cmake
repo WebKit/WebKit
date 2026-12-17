@@ -27,13 +27,14 @@ set(angle_test_include_directories
 )
 
 if (WEBKIT_SDK_IS_IOS)
-    set(angle_test_libraries "-framework UIKit")
+    set(angle_test_libraries "-framework UIKit" "-framework CoreVideo")
     set(angle_test_utils_platform_sources ${angle_test_utils_ios_sources})
     set(angle_test_app_suffix App)
 else ()
     set(angle_test_libraries
         "-framework AppKit"
         "-framework Cocoa"
+        "-framework CoreVideo"
     )
     set(angle_test_utils_platform_sources ${angle_test_utils_macos_sources})
     set(angle_test_app_suffix "")
