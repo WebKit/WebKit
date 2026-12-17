@@ -441,17 +441,23 @@ TEST(SiteIsolation, MediaPlaybackAssertionStaysWithProcessThatPlaysAudio)
     }));
     EXPECT_FALSE([webView _hasAudibleMediaActivityForTestingInProcess:mainFrameProcess]);
 
+    callMethodOnFirstVideoElementInFrame(webView.get(), @"pause", [webView firstChildFrame]);
+    expectPlayingAudio(webView.get(), false, "Should not be playing audio after pausing remote frame"_s);
+
     callMethodOnFirstVideoElementInFrame(webView.get(), @"play", nil);
+    expectPlayingAudio(webView.get(), true, "Should be playing audio in main frame"_s);
     EXPECT_TRUE(Util::waitFor([&] {
         return [webView _hasAudibleMediaActivityForTestingInProcess:mainFrameProcess];
     }));
+    EXPECT_TRUE(Util::waitFor([&] {
+        return ![webView _hasAudibleMediaActivityForTestingInProcess:iframeProcess];
+    }));
 
     callMethodOnFirstVideoElementInFrame(webView.get(), @"pause", nil);
+    expectPlayingAudio(webView.get(), false, "Should not be playing audio after pausing main frame"_s);
     EXPECT_TRUE(Util::waitFor([&] {
         return ![webView _hasAudibleMediaActivityForTestingInProcess:mainFrameProcess];
     }));
-    EXPECT_TRUE([webView _isPlayingAudio]);
-    EXPECT_TRUE([webView _hasAudibleMediaActivityForTestingInProcess:iframeProcess]);
 }
 
 TEST(SiteIsolation, CrashedAudibleIFrameProcessStopsPagePlayingAudio)
