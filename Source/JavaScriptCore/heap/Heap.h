@@ -435,8 +435,9 @@ public:
     // Like collect(), but in the case of Async this will stopIfNecessary() and in the case of
     // Sync this will sweep synchronously.
     JS_EXPORT_PRIVATE void collectNow(Synchronousness, GCRequest = GCRequest());
-    
+
     JS_EXPORT_PRIVATE void collectNowFullIfNotDoneRecently(Synchronousness);
+    JS_EXPORT_PRIVATE void notifyCriticalMemoryPressureEventPending();
     
     void collectIfNecessaryOrDefer(GCDeferralContext* = nullptr);
 
@@ -815,7 +816,8 @@ private:
     void lastChanceToFinalize() WTF_REQUIRES_SHARED_CAPABILITY(m_accessHolderRole);
 
     bool shouldSweepSynchronously() WTF_REQUIRES_SHARED_CAPABILITY(m_accessHolderRole);
-
+    bool didFullCollectionRecently() const;
+    void didRequestCollection(GCRequest&);
 
     Lock m_lock;
     const HeapType m_heapType;
@@ -1011,6 +1013,8 @@ private:
     unsigned m_percentAvailableMemoryCachedCallCount { 0 };
     bool m_overCriticalMemoryThreshold { false };
 #endif
+
+    Atomic<bool> m_criticalMemoryPressureEventPending { false };
 
 public:
     // HeapCellTypes

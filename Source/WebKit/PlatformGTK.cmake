@@ -63,6 +63,7 @@ list(APPEND WebKit_MESSAGES_IN_FILES
 
     WebProcess/WebPage/CoordinatedGraphics/AcceleratedSurface
 
+    WebProcess/glib/MemoryPressureDispatcher
     WebProcess/glib/SystemSettingsManager
 )
 
