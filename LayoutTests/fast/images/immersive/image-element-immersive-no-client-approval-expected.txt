@@ -1,0 +1,3 @@
+
+PASS Image immersive request fails without client's approval
+

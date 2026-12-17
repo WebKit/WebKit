@@ -47,7 +47,7 @@ promise_test(async t => {
     assert_equals(document.immersiveElement, model2, 'Waiting for new model to be immersive');
 
     await document.exitImmersive();
-}, 'Immersive request during immersive exit should first wait for exit and then proceeds');
+}, 'Immersive request during immersive exit should first wait for exit and then proceed');
 
 promise_test(async t => {
     const [model1, source1] = createModelAndSource(t, "../resources/cube.usdz");

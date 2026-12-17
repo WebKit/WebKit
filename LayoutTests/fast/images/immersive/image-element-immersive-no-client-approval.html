@@ -1,0 +1,29 @@
+<!DOCTYPE html> <!-- webkit-test-runner [ ModelElementImmersiveEnabled=true ImageElementImmersiveEnabled=true shouldAcceptImmersiveEnvironmentRequests=false ] -->
+<meta charset="utf-8">
+<title>&lt;img> immersive</title>
+<script src="../../../imported/w3c/web-platform-tests/resources/testdriver.js"></script>
+<script src="../../../resources/testdriver-vendor.js"></script>
+<script src="../../../resources/testharness.js"></script>
+<script src="../../../resources/testharnessreport.js"></script>
+<body>
+<script>
+
+promise_test(async t => {
+    const image = document.createElement('img');
+    image.src = "resources/panorama.png";
+    document.body.appendChild(image);
+    t.add_cleanup(() => image.remove());
+    await image.decode();
+
+    await test_driver.bless("immersive");
+
+    await promise_rejects_dom(t, "AbortError",
+        image.requestImmersive(),
+        'Should reject without client\'s approval'
+    );
+
+    assert_equals(document.immersiveElement, null, 'No immersive element without client approving the request');
+}, 'Image immersive request fails without client\'s approval');
+
+</script>
+</body>

@@ -1,0 +1,151 @@
+<!DOCTYPE html> <!-- webkit-test-runner [ ModelElementImmersiveEnabled=true ImageElementImmersiveEnabled=true shouldAcceptImmersiveEnvironmentRequests=true ] -->
+<meta charset="utf-8">
+<title>&lt;img> immersive state consistency</title>
+<script src="../../../imported/w3c/web-platform-tests/resources/testdriver.js"></script>
+<script src="../../../resources/testdriver-vendor.js"></script>
+<script src="../../../resources/testharness.js"></script>
+<script src="../../../resources/testharnessreport.js"></script>
+<body>
+<script>
+
+async function createImage(t)
+{
+    const image = document.createElement('img');
+    image.src = "resources/panorama.png";
+    document.body.appendChild(image);
+    t.add_cleanup(() => image.remove());
+    await image.decode();
+    return image;
+}
+
+promise_test(async t => {
+    const image1 = await createImage(t);
+    const image2 = await createImage(t);
+
+    let promise1, promise2;
+    internals.withUserGesture(() => { promise1 = image1.requestImmersive(); });
+    internals.withUserGesture(() => { promise2 = image2.requestImmersive(); });
+
+    await promise_rejects_dom(t, "AbortError", promise1,
+        'First request should be superseded by second');
+
+    await promise2;
+
+    assert_equals(document.immersiveElement, image2,
+        'document.immersiveElement should match successful request');
+
+    await document.exitImmersive();
+}, 'Second request during first request completes correctly');
+
+promise_test(async t => {
+    const image1 = await createImage(t);
+    const image2 = await createImage(t);
+
+    await test_driver.bless("immersive");
+    await image1.requestImmersive();
+    const exitPromise = document.exitImmersive();
+
+    await test_driver.bless("immersive");
+    const requestPromise = image2.requestImmersive();
+
+    await exitPromise;
+    assert_equals(document.immersiveElement, null, 'Waiting for immersive exit');
+
+    await requestPromise;
+    assert_equals(document.immersiveElement, image2, 'Waiting for new image to be immersive');
+
+    await document.exitImmersive();
+}, 'Immersive request during immersive exit should first wait for exit and then proceed');
+
+promise_test(async t => {
+    const image1 = await createImage(t);
+    const image2 = await createImage(t);
+    const image3 = await createImage(t);
+
+    await test_driver.bless("immersive");
+    await image1.requestImmersive();
+    assert_equals(document.immersiveElement, image1);
+
+    await document.exitImmersive();
+    assert_equals(document.immersiveElement, null);
+
+    await test_driver.bless("immersive");
+    await image2.requestImmersive();
+    assert_equals(document.immersiveElement, image2);
+
+    await document.exitImmersive();
+    assert_equals(document.immersiveElement, null);
+
+    await test_driver.bless("immersive");
+    await image3.requestImmersive();
+    assert_equals(document.immersiveElement, image3);
+
+    await document.exitImmersive();
+}, 'Rapid request/exit cycles maintain consistent state');
+
+promise_test(async t => {
+    const images = [];
+    for (let i = 0; i < 5; i++)
+        images.push(await createImage(t));
+
+    const promises = [];
+    for (const image of images)
+        internals.withUserGesture(() => { promises.push(image.requestImmersive()); });
+
+    const results = await Promise.allSettled(promises);
+
+    const succeeded = results.filter(r => r.status === 'fulfilled');
+    const failed = results.filter(r => r.status === 'rejected');
+
+    assert_equals(succeeded.length, 1, 'Exactly one request should succeed');
+    assert_equals(failed.length, 4, 'Four requests should be rejected');
+
+    for (const result of failed) {
+        assert_equals(result.reason.name, 'AbortError', 'Failed requests should reject with AbortError');
+        assert_true(result.reason.message.includes('superseded'), 'Failed requests should indicate they were superseded');
+    }
+
+    assert_equals(document.immersiveElement, images[4], 'Last request should be the one fulfilled');
+
+    await document.exitImmersive();
+}, 'Multiple concurrent requests - exactly one succeeds');
+
+promise_test(async t => {
+    const image1 = await createImage(t);
+    const image2 = await createImage(t);
+
+    await test_driver.bless("immersive");
+    const promise1 = image1.requestImmersive();
+    image1.remove();
+    await promise_rejects_dom(t, "AbortError", promise1);
+
+    assert_equals(document.immersiveElement, null, 'No immersive element after aborted request');
+
+    await test_driver.bless("immersive");
+    await image2.requestImmersive();
+
+    assert_equals(document.immersiveElement, image2, 'State should be clean for new request');
+
+    await document.exitImmersive();
+}, 'State remains clean after request aborted by element removal');
+
+promise_test(async t => {
+    const image1 = await createImage(t);
+    const image2 = await createImage(t);
+
+    await test_driver.bless("immersive");
+    await image1.requestImmersive();
+    const exitPromise = document.exitImmersive();
+
+    let requestPromise;
+    internals.withUserGesture(() => { requestPromise = image2.requestImmersive(); });
+    image2.remove();
+    const requestRejection = promise_rejects_dom(t, "AbortError", requestPromise);
+
+    await exitPromise;
+    await requestRejection;
+    assert_equals(document.immersiveElement, null, 'State should be clean after removal during exit');
+}, 'Element removed while waiting for exit to complete');
+
+</script>
+</body>
