@@ -14319,7 +14319,7 @@ auto ByteCodeParser::handleArraySort(Node* callee, Operand resultOperand, CallVa
         Node* i = get(tmpI);
         Node* pivot = addToGraph(GetCellButterflySlot, OpInfo(arrayMode.asWord()), get(tmpScratch), i);
         emitExitOK();
-        set(tmpPivot, pivot, ImmediateNakedSet);
+        set(tmpPivot, pivot, ImmediateNakedSet)->variableAccessData()->mergeShouldNeverUnbox(true);
         emitExitOK();
         Node* jInit = addToGraph(ArithSub, OpInfo(Arith::Unchecked), OpInfo(SpecInt32Only), Edge(i, Int32Use), Edge(jsConstant(jsNumber(1)), Int32Use));
         set(tmpJ, jInit, ImmediateNakedSet);
