@@ -733,6 +733,8 @@ TEST(AdvancedPrivacyProtections, TrackingQueryParametersWith8BitValues)
     testURL(@"https://bundle-file/simple.html?foo=000&level=high", @"https://bundle-file/simple.html?foo=000&level=high", @"https://bundle-file/simple.html");
     testURL(@"https://bundle-file/simple.html?foo=010&level=high", @"https://bundle-file/simple.html?foo=010&level=high", @"https://bundle-file/simple.html");
     testURL(@"https://bundle-file/simple.html?foo=255&level=high", @"https://bundle-file/simple.html?foo=255&level=high", @"https://bundle-file/simple.html");
+    testURL(@"https://bundle-file/simple.html?foo=123&foo=045&foo=200&level=high", @"https://bundle-file/simple.html?foo=123&level=high", @"https://bundle-file/simple.html");
+    testURL(@"https://bundle-file/simple.html?foo=abc&foo=045&foo=200&level=high", @"https://bundle-file/simple.html?foo=045&level=high", @"https://bundle-file/simple.html");
 }
 
 TEST(AdvancedPrivacyProtections, ApplyNavigationalProtectionsAfterMultiplePSON)

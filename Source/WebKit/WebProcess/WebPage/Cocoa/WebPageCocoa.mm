@@ -1396,6 +1396,7 @@ std::pair<URL, DidFilterLinkDecoration> WebPage::applyLinkDecorationFilteringWit
     }
 
     bool allowLowEntropyException = !(hasOptedInToLinkDecorationFiltering || needsConsistentQueryParameterFiltering);
+    HashSet<String> keysWithLowEntropyException;
     const Vector removedParameters = WTF::removeQueryParameters(sanitizedURL, [&](StringImpl* key, StringImpl* value) {
         Borrow linkDecorationFilteringData { m_internals->linkDecorationFilteringData };
         auto it = linkDecorationFilteringData->find(key);
@@ -1403,7 +1404,7 @@ std::pair<URL, DidFilterLinkDecoration> WebPage::applyLinkDecorationFilteringWit
             return false;
 
         constexpr auto base = 10;
-        if (length(value) == 3 && allowLowEntropyException && WTF::parseInteger<uint8_t>(value, base, WTF::ParseIntegerWhitespacePolicy::Disallow))
+        if (length(value) == 3 && allowLowEntropyException && WTF::parseInteger<uint8_t>(value, base, WTF::ParseIntegerWhitespacePolicy::Disallow) && keysWithLowEntropyException.add(key).isNewEntry)
             return false;
 
         const auto& conditionals = it->value;
