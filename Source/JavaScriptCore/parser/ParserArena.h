@@ -155,6 +155,32 @@ namespace JSC {
             m_deletableObjects.swap(otherArena.m_deletableObjects);
         }
 
+        template<typename T, typename... Args>
+        ALWAYS_INLINE T* makeNode(Args&&... args)
+        {
+            // FIXME: Do we even need this? It seems like we can just have non-trivial destructors allocate through
+            // allocateDeletable.
+            static_assert(std::is_trivially_destructible_v<T> != std::derived_from<T, ParserArenaDeletable>,
+                "A node that is not ParserArenaDeletable is freed without running its destructor, so anything it owns "
+                "is leaked. Hold non-owning references instead, or derive from ParserArenaDeletable.");
+            void* storage;
+            if constexpr (std::derived_from<T, ParserArenaDeletable>)
+                storage = allocateDeletable<T>(sizeof(T));
+            else
+                storage = allocateFreeable(sizeof(T));
+            return ::new (storage) T(std::forward<Args>(args)...);
+        }
+
+        IdentifierArena& identifierArena()
+        {
+            if (!m_identifierArena) [[unlikely]]
+                m_identifierArena = makeUnique<IdentifierArena>();
+            return *m_identifierArena;
+        }
+
+    private:
+        static const size_t freeablePoolSize = 8000;
+
         void* allocateFreeable(size_t size)
         {
             ASSERT(size);
@@ -180,16 +206,6 @@ namespace JSC {
             m_deletableObjects.append(deletable);
             return instance;
         }
-
-        IdentifierArena& identifierArena()
-        {
-            if (!m_identifierArena) [[unlikely]]
-                m_identifierArena = makeUnique<IdentifierArena>();
-            return *m_identifierArena;
-        }
-
-    private:
-        static const size_t freeablePoolSize = 8000;
 
         static size_t alignSize(size_t size)
         {
