@@ -109,6 +109,8 @@ public:
 
     // Returns true if the given rect is entirely inside the inner/outer shape.
     NODELETE bool innerShapeContains(const LayoutRect&) const;
+    // True if the location is inside the inner edge of the shape, which is what clips the contents of a box with non-visible overflow.
+    bool hitTestInnerShape(const HitTestLocation&, float deviceScaleFactor) const;
     NODELETE bool outerShapeContains(const LayoutRect&) const;
 
     bool shapeIntersectsHitTestLocation(const HitTestLocation&, float deviceScaleFactor) const;

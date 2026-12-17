@@ -1,0 +1,6 @@
+
+PASS overflow: clip: :hover only applies while the pointer is inside the border-shape
+PASS overflow: hidden: :hover only applies while the pointer is inside the border-shape
+PASS overflow: auto: :hover only applies while the pointer is inside the border-shape
+PASS overflow: scroll: :hover only applies while the pointer is inside the border-shape
+

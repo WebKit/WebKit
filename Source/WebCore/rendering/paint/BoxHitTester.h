@@ -38,6 +38,7 @@ class HitTestLocation;
 class HitTestRequest;
 class HitTestResult;
 class LayoutPoint;
+class LayoutRect;
 class RenderBox;
 
 namespace DisplayIterator {
@@ -55,6 +56,11 @@ public:
     static bool hitTestVisualOverflow(const DisplayIterator::Box&, const HitTestLocation&, const LayoutPoint& origin);
     static bool hitTestClipPath(const DisplayIterator::Box&, const HitTestLocation&, const LayoutPoint& origin);
     static bool hitTestBorderContour(const DisplayIterator::Box&, const HitTestLocation&, const LayoutPoint& origin);
+    // For a box whose contents are clipped, checks the location against the inner edge of its border-shape, which clips the contents.
+    static bool hitTestContentsClipShape(const DisplayIterator::Box&, const HitTestLocation&, const LayoutPoint& origin);
+
+    // The area of the box that the box's own background and foreground can be hit in: the border box, extended to cover a border-shape that protrudes from it.
+    static LayoutRect hitTestableBorderBounds(const DisplayIterator::Box&, const LayoutRect& borderRect);
 };
 
 } // namespace Paint

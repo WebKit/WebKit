@@ -1,0 +1,5 @@
+
+PASS The border-shape outside the border box hit-tests in front of a sibling underneath it
+PASS A sibling painted above the border-shape is hit before the border-shape
+PASS A point outside the border-shape hits the sibling underneath it
+

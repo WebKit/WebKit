@@ -4357,6 +4357,32 @@ NODELETE static void convertOutsetsToOverflowCoordinates(RectEdges<T>& outsets, 
     }
 }
 
+// The shape is resolved in physical coordinates, but overflow is block-start relative.
+NODELETE static FloatRect convertShapeBoundsToOverflowCoordinates(FloatRect bounds, const LayoutRect& borderBox, WritingMode writingMode)
+{
+    switch (writingMode.blockDirection()) {
+    case FlowDirection::TopToBottom:
+    case FlowDirection::LeftToRight:
+        break;
+    case FlowDirection::BottomToTop:
+        bounds.setY(borderBox.y() + borderBox.maxY() - bounds.maxY());
+        break;
+    case FlowDirection::RightToLeft:
+        bounds.setX(borderBox.x() + borderBox.maxX() - bounds.maxX());
+        break;
+    }
+    return bounds;
+}
+
+LayoutRect RenderBox::borderShapeOverflowRect(const LayoutRect& borderBox) const
+{
+    auto usedStyle = this->usedStyle();
+    ASSERT(usedStyle.hasBorderShape());
+    auto shape = Paint::BorderShapePainter::shapeForBorderRect(usedStyle, borderBox);
+    auto bounds = shape.outerShapeBounds(document().pixelSnappingScaleFactor());
+    return enclosingLayoutRect(convertShapeBoundsToOverflowCoordinates(bounds, borderBox, writingMode()));
+}
+
 LayoutRect RenderBox::applyVisualEffectOverflow(const LayoutRect& borderBox, EnumSet<VisualEffectOverflowOption> options) const
 {
     LayoutUnit overflowMinX = borderBox.x();
@@ -4365,7 +4391,7 @@ LayoutRect RenderBox::applyVisualEffectOverflow(const LayoutRect& borderBox, Enu
     LayoutUnit overflowMaxY = borderBox.maxY();
 
     CheckedRef style = this->style();
-    bool hasBorderShape = style->hasBorderShape();
+    bool hasBorderShape = usedStyle().hasBorderShape();
 
     // A border-shape can extend beyond the border box, and its outer shadows and outline follow the shape, so compute those from the shape.
     if (hasBorderShape) {
@@ -4374,19 +4400,7 @@ LayoutRect RenderBox::applyVisualEffectOverflow(const LayoutRect& borderBox, Enu
         auto shape = Paint::BorderShapePainter::shapeForBorderRect(usedStyle(), borderBox);
 
         auto addBounds = [&](FloatRect bounds) {
-            // The shape is resolved in physical coordinates, but overflow is block-start relative.
-            switch (writingMode().blockDirection()) {
-            case FlowDirection::TopToBottom:
-            case FlowDirection::LeftToRight:
-                break;
-            case FlowDirection::BottomToTop:
-                bounds.setY(borderBox.y() + borderBox.maxY() - bounds.maxY());
-                break;
-            case FlowDirection::RightToLeft:
-                bounds.setX(borderBox.x() + borderBox.maxX() - bounds.maxX());
-                break;
-            }
-            auto rect = enclosingLayoutRect(bounds);
+            auto rect = enclosingLayoutRect(convertShapeBoundsToOverflowCoordinates(bounds, borderBox, writingMode()));
             overflowMinX = std::min(overflowMinX, rect.x());
             overflowMaxX = std::max(overflowMaxX, rect.maxX());
             overflowMinY = std::min(overflowMinY, rect.y());
@@ -4785,6 +4799,9 @@ LayoutRect RenderBox::layoutOverflowRectForPropagation(const WritingMode parentW
 {
     // Only propagate interior layout overflow if we don't completely clip it.
     auto rect = borderBoxRect();
+    // A border-shape can extend beyond the border box, and that contributes to the scrollable overflow of ancestors.
+    if (usedStyle().hasBorderShape())
+        rect.unite(borderShapeOverflowRect(rect));
     // As per https://drafts.csswg.org/css-overflow-3/#scrollable, both flex and grid items margins' should contribute to the scrollable overflow area.
     if (shouldMarginInlineEndContributeToScrollableOverflow(*this)) {
         auto marginEnd = std::max(0_lu, this->marginEnd(parentWritingMode));

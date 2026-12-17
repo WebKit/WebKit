@@ -1,0 +1,34 @@
+
+PASS rl-target: a point above the border box, inside the border-shape, hits the element
+PASS rl-target: a point below the border box, inside the border-shape, hits the element
+PASS rl-target: a point left of the border box, inside the border-shape, hits the element
+PASS rl-target: a point right of the border box, inside the border-shape, hits the element
+PASS rl-target: a point above the border box, outside the border-shape, does not hit the element
+PASS rl-target: a point below the border box, outside the border-shape, does not hit the element
+PASS rl-target: a point left of the border box, outside the border-shape, does not hit the element
+PASS rl-target: a point right of the border box, outside the border-shape, does not hit the element
+PASS lr-target: a point above the border box, inside the border-shape, hits the element
+PASS lr-target: a point below the border box, inside the border-shape, hits the element
+PASS lr-target: a point left of the border box, inside the border-shape, hits the element
+PASS lr-target: a point right of the border box, inside the border-shape, hits the element
+PASS lr-target: a point above the border box, outside the border-shape, does not hit the element
+PASS lr-target: a point below the border box, outside the border-shape, does not hit the element
+PASS lr-target: a point left of the border box, outside the border-shape, does not hit the element
+PASS lr-target: a point right of the border box, outside the border-shape, does not hit the element
+PASS rl-in-flow: a point above the border box, inside the border-shape, hits the element
+PASS rl-in-flow: a point below the border box, inside the border-shape, hits the element
+PASS rl-in-flow: a point left of the border box, inside the border-shape, hits the element
+PASS rl-in-flow: a point right of the border box, inside the border-shape, hits the element
+PASS rl-in-flow: a point above the border box, outside the border-shape, does not hit the element
+PASS rl-in-flow: a point below the border box, outside the border-shape, does not hit the element
+PASS rl-in-flow: a point left of the border box, outside the border-shape, does not hit the element
+PASS rl-in-flow: a point right of the border box, outside the border-shape, does not hit the element
+PASS lr-in-flow: a point above the border box, inside the border-shape, hits the element
+PASS lr-in-flow: a point below the border box, inside the border-shape, hits the element
+PASS lr-in-flow: a point left of the border box, inside the border-shape, hits the element
+PASS lr-in-flow: a point right of the border box, inside the border-shape, hits the element
+PASS lr-in-flow: a point above the border box, outside the border-shape, does not hit the element
+PASS lr-in-flow: a point below the border box, outside the border-shape, does not hit the element
+PASS lr-in-flow: a point left of the border box, outside the border-shape, does not hit the element
+PASS lr-in-flow: a point right of the border box, outside the border-shape, does not hit the element
+

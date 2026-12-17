@@ -1,0 +1,14 @@
+
+PASS A border-shape extends the scrollable overflow of its scroll container
+PASS A border-shape in a descendant extends the scrollable overflow of the scroll container
+PASS A relatively positioned border-shape extends the scrollable overflow
+PASS An absolutely positioned border-shape extends the scrollable overflow
+PASS The maximum scroll offset accounts for the border-shape
+PASS A border-shape extending into negative overflow does not make the scroll container scrollable
+PASS A polygon border-shape extends the scrollable overflow
+PASS A border-shape extends the scrollable overflow in the inline-start direction for RTL
+PASS A border-shape extends the scrollable overflow in the block-end and inline-end directions for vertical-rl
+PASS A border-shape extending in the block-start and inline-start directions does not make a vertical-rl scroll container scrollable
+PASS A border-shape extends the scrollable overflow in the block-end and inline-end directions for vertical-lr
+PASS A border-shape extending in the block-start and inline-start directions does not make a vertical-lr scroll container scrollable
+

@@ -229,6 +229,8 @@ public:
     RenderOverflow& ensureOverflow();
 
     void addVisualEffectOverflow();
+    // The bounds of the outer edge of the border-shape, in block-start-relative coordinates. These can extend beyond the border box.
+    LayoutRect borderShapeOverflowRect(const LayoutRect& borderBox) const;
     LayoutRect applyVisualEffectOverflow(const LayoutRect&, EnumSet<VisualEffectOverflowOption> = { }) const;
     virtual void addOverflowFromInFlowChildren(OptionSet<ComputeOverflowOptions> = { });
     void addOverflowFromContainedBox(const RenderBox& child, OptionSet<ComputeOverflowOptions> = { });

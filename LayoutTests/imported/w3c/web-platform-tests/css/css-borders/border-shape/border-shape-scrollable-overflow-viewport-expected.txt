@@ -1,0 +1,4 @@
+
+PASS A border-shape extending past the end of the viewport extends the document scrollable overflow
+PASS A border-shape extending past the start edge of the viewport does not extend the document scrollable overflow
+

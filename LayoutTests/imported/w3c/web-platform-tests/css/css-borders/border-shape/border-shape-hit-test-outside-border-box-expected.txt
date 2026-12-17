@@ -1,0 +1,13 @@
+
+PASS A point above the border box, inside the border-shape, hits the element
+PASS A point below the border box, inside the border-shape, hits the element
+PASS A point left of the border box, inside the border-shape, hits the element
+PASS A point right of the border box, inside the border-shape, hits the element
+PASS A point diagonally beyond the corner of the border box, inside the border-shape, hits the element
+PASS A point diagonally beyond the top left corner of the border box, inside the border-shape, hits the element
+PASS A point above the border box, outside the border-shape, does not hit the element
+PASS A point below the border box, outside the border-shape, does not hit the element
+PASS A point left of the border box, outside the border-shape, does not hit the element
+PASS A point right of the border box, outside the border-shape, does not hit the element
+PASS A point diagonally beyond the corner of the border box, outside the border-shape, does not hit the element
+

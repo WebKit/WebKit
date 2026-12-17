@@ -351,13 +351,24 @@ bool BorderShapePainter::shapeIntersectsHitTestLocation(const HitTestLocation& h
     if (!requiresPathBasedRendering() && !hasNonRoundCornerShape())
         return hitTestLocation.intersects(m_borderRect);
 
-    // A border-shape's path can extend outside the border rect, but it's an open question whether those parts are hit-testable
-    // (https://github.com/w3c/csswg-drafts/issues/14924), so for now hit-testing is limited to the border rect.
-    if (!hitTestLocation.intersects(snappedOuterRect(deviceScaleFactor)))
+    // Corner shapes stay within the border rect, but a border-shape path can extend outside of it, and those parts are hit-testable.
+    if (!requiresPathBasedRendering() && !hitTestLocation.intersects(snappedOuterRect(deviceScaleFactor)))
         return false;
 
     // Non-zero winding, so overlapping concave corners read as covered rather than punching a hole.
     return pathForOuterShape(deviceScaleFactor).contains(hitTestLocation.point());
+}
+
+bool BorderShapePainter::hitTestInnerShape(const HitTestLocation& hitTestLocation, float deviceScaleFactor) const
+{
+    // FIXME: This needs to handle area hit-testing
+    if (!requiresPathBasedRendering() && !hasNonRoundCornerShape())
+        return hitTestLocation.intersects(m_innerEdgeRect);
+
+    if (!requiresPathBasedRendering() && !hitTestLocation.intersects(snappedInnerRect(deviceScaleFactor)))
+        return false;
+
+    return pathForInnerShape(deviceScaleFactor).contains(hitTestLocation.point());
 }
 
 bool BorderShapePainter::allCornersClippedOut(const LayoutRect& rect) const

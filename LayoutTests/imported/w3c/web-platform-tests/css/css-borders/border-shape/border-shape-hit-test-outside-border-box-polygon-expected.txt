@@ -1,0 +1,8 @@
+
+PASS A point in the tip of the polygon, outside the border box, hits the element
+PASS A point on the polygon axis, outside the border box, hits the element
+PASS A point beside the tip of the polygon, outside the border box, does not hit the element
+PASS A point beyond the tip of the polygon does not hit the element
+PASS A point inside the polygon and the border box hits the element
+PASS A point inside the border box, but outside the polygon, does not hit the element
+

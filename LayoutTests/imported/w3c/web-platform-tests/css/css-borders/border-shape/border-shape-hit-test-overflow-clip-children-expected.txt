@@ -1,0 +1,10 @@
+
+PASS overflow: clip: a point inside the border-shape hits the child
+PASS overflow: clip: a point inside the border box but outside the border-shape hits neither the element nor its child
+PASS overflow: hidden: a point inside the border-shape hits the child
+PASS overflow: hidden: a point inside the border box but outside the border-shape hits neither the element nor its child
+PASS overflow: auto: a point inside the border-shape hits the child
+PASS overflow: auto: a point inside the border box but outside the border-shape hits neither the element nor its child
+PASS overflow: scroll: a point inside the border-shape hits the child
+PASS overflow: scroll: a point inside the border box but outside the border-shape hits neither the element nor its child
+

@@ -67,8 +67,9 @@ bool BoxHitTester::hitTest(const DisplayIterator::Box& box, const HitTestRequest
 
     // Check our bounds next. For &box purpose always assume that we can only be hit in the
     // foreground phase (which is true for replaced elements like images).
-    LayoutRect boundsRect = box.borderBoxRect();
-    boundsRect.moveBy(origin);
+    LayoutRect borderRect = box.borderBoxRect();
+    borderRect.moveBy(origin);
+    auto boundsRect = hitTestableBorderBounds(box, borderRect);
     if (renderer->visibleToHitTesting(request) && action == HitTestAction::Foreground && locationInContainer.intersects(boundsRect)) {
         if (!hitTestVisualOverflow(box, locationInContainer, origin))
             return false;
@@ -124,6 +125,30 @@ bool BoxHitTester::hitTestClipPath(const DisplayIterator::Box& box, const HitTes
             return true;
         }
     );
+}
+
+bool BoxHitTester::hitTestContentsClipShape(const DisplayIterator::Box& box, const HitTestLocation& hitTestLocation, const LayoutPoint& origin)
+{
+    CheckedRef renderer = box.renderer();
+    auto usedStyle = renderer->usedStyle();
+    if (!usedStyle.hasBorderShape())
+        return true;
+
+    auto borderShape = BorderShapePainter::shapeForBorderRect(usedStyle, LayoutRect(origin, box.borderBoxSize()));
+    return borderShape.hitTestInnerShape(hitTestLocation, renderer->documentState().deviceScaleFactor);
+}
+
+LayoutRect BoxHitTester::hitTestableBorderBounds(const DisplayIterator::Box& box, const LayoutRect& borderRect)
+{
+    CheckedRef renderer = box.renderer();
+    auto usedStyle = renderer->usedStyle();
+    if (!usedStyle.hasBorderShape())
+        return borderRect;
+
+    auto borderShape = BorderShapePainter::shapeForBorderRect(usedStyle, borderRect);
+    auto bounds = borderRect;
+    bounds.unite(enclosingLayoutRect(borderShape.outerShapeBounds(renderer->documentState().deviceScaleFactor)));
+    return bounds;
 }
 
 bool BoxHitTester::hitTestBorderContour(const DisplayIterator::Box& box, const HitTestLocation& hitTestLocation, const LayoutPoint& origin)

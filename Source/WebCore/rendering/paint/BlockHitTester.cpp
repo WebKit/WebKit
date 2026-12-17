@@ -134,7 +134,7 @@ bool BlockHitTester::hitTestBlock(const DisplayIterator::BlockBox& box, const Hi
 
     if (!isSkippedContentRoot(block)) {
         // If we have clipping, then we can't have any spillout.
-        bool checkChildren = !clipsContents(box, ContentsClipUse::HitTesting) || location.intersects(contentsClipRect(box, origin, ContentsClipUse::HitTesting));
+        bool checkChildren = !clipsContents(box, ContentsClipUse::HitTesting) || (location.intersects(contentsClipRect(box, origin, ContentsClipUse::HitTesting)) && BoxHitTester::hitTestContentsClipShape(box, location, origin));
         if (checkChildren && hitTestChildren(block, request, result, location, origin, action))
             return true;
 
@@ -147,7 +147,7 @@ bool BlockHitTester::hitTestBlock(const DisplayIterator::BlockBox& box, const Hi
 
     // Now hit test our background
     if (isBackgroundAction(action)) {
-        LayoutRect boundsRect(origin, box.borderBoxSize());
+        auto boundsRect = BoxHitTester::hitTestableBorderBounds(box, LayoutRect(origin, box.borderBoxSize()));
         if (block->visibleToHitTesting(request) && location.intersects(boundsRect)) {
             block->updateHitTestResult(result, block->physicalToBlockStartRelative(location.point() - localOffset));
             if (result.addNodeToListBasedTestResult(protect(block->nodeForHitTest()).get(), request, location, boundsRect) == HitTestProgress::Stop)
@@ -390,7 +390,7 @@ bool BlockHitTester::hitTestSubtree()
 
             bool shouldHitTestContent = !isSkippedContentRoot(block);
             // If we have clipping, then we can't have any spillout.
-            bool checkChildren = !clipsContents(iterator.blockBox(), ContentsClipUse::HitTesting) || m_location.intersects(contentsClipRect(iterator.blockBox(), adjustedLocation, ContentsClipUse::HitTesting));
+            bool checkChildren = !clipsContents(iterator.blockBox(), ContentsClipUse::HitTesting) || (m_location.intersects(contentsClipRect(iterator.blockBox(), adjustedLocation, ContentsClipUse::HitTesting)) && BoxHitTester::hitTestContentsClipShape(iterator.blockBox(), m_location, adjustedLocation));
             pushParent({ action, shouldHitTestContent, checkChildren });
             break;
         }
@@ -428,10 +428,12 @@ bool BlockHitTester::hitTestSubtree()
                 updateEnclosingBlocks(depth - 1);
                 return true;
             }
+
             if (!BoxHitTester::hitTestBorderContour(iterator.blockBox(), m_location, adjustedLocation))
                 break;
+
             if (isBackgroundAction(entered.action)) {
-                LayoutRect boundsRect(adjustedLocation, iterator.blockBox().borderBoxSize());
+                auto boundsRect = BoxHitTester::hitTestableBorderBounds(iterator.blockBox(), LayoutRect(adjustedLocation, iterator.blockBox().borderBoxSize()));
                 if (block->visibleToHitTesting(m_request) && m_location.intersects(boundsRect)) {
                     block->updateHitTestResult(m_result, block->physicalToBlockStartRelative(m_location.point() - localOffset));
                     if (m_result.addNodeToListBasedTestResult(protect(block->nodeForHitTest()).get(), m_request, m_location, boundsRect) == HitTestProgress::Stop) {

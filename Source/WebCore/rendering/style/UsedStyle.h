@@ -86,6 +86,7 @@ public:
     // https://drafts.csswg.org/css-borders-4/#border-shape-radius-interaction
     // The border radii are ignored, as if they were 0, when border-shape is not none.
     bool hasBorderRadius() const { return computedStyle().border().hasBorderRadius() && !computedStyle().hasBorderShape(); }
+    bool hasBorderShape() const { return computedStyle().hasBorderShape(); }
     bool hasBorderRadiusOrBorderShape() const { return computedStyle().border().hasBorderRadius() || computedStyle().hasBorderShape(); }
     LayoutRoundedRectRadii borderRadii(const LayoutSize& borderBoxSize) const { return !computedStyle().hasBorderShape() ? Style::evaluate<LayoutRoundedRectRadii>(computedStyle().borderRadii(), borderRadiusReferenceSize(borderBoxSize), computedStyle().usedZoomForLength()) : LayoutRoundedRectRadii { }; }
     LayoutSize borderTopLeftRadius(const LayoutSize& borderBoxSize) const { return !computedStyle().hasBorderShape() ? Style::evaluate<LayoutSize>(computedStyle().borderTopLeftRadius(), borderRadiusReferenceSize(borderBoxSize), computedStyle().usedZoomForLength()) : LayoutSize { }; }
