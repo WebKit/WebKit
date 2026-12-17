@@ -34,6 +34,7 @@
 #include "RenderBoxInlines.h"
 #include "RenderBoxModelObjectInlines.h"
 #include "RenderElementInlines.h"
+#include "RenderLayerCompositor.h"
 #include "RenderObjectInlines.h"
 #include "RenderScrollbar.h"
 #include "RenderScrollbarTheme.h"
@@ -195,7 +196,7 @@ void RenderScrollbarPart::paintIntoRect(GraphicsContext& graphicsContext, const 
     
     // Now do the paint.
     auto box = DisplayIterator::rootBoxFor(*this);
-    PaintInfo paintInfo(graphicsContext, snappedIntRect(rect), PaintPhase::BlockBackground, PaintBehavior::Normal);
+    PaintInfo paintInfo(graphicsContext, snappedIntRect(rect), PaintPhase::BlockBackground, PaintBehavior::Normal, protect(view())->compositor().backingStoreScaleFactor());
     for (auto phase : { PaintPhase::BlockBackground, PaintPhase::ChildBlockBackgrounds, PaintPhase::Float, PaintPhase::Foreground, PaintPhase::Outline }) {
         paintInfo.phase = phase;
         Paint::paint(*box, paintInfo, rect.location());

@@ -62,11 +62,12 @@ enum class StateSavedByCaller : bool { No, Yes };
  * (tx|ty) is the calculated position of the parent
  */
 struct PaintInfo {
-    PaintInfo(GraphicsContext& newContext, const LayoutRect& newRect, PaintPhase newPhase, OptionSet<PaintBehavior> newPaintBehavior,
+    PaintInfo(GraphicsContext& newContext, const LayoutRect& newRect, PaintPhase newPhase, OptionSet<PaintBehavior> newPaintBehavior, float newBackingStoreScaleFactor,
         const RenderObject* newSubtreePaintRoot = nullptr, SingleThreadWeakListHashSet<RenderBoxModelObject>* newOutlineObjects = nullptr,
         OverlapTestRequestMap* overlapTestRequests = nullptr, const RenderLayerModelObject* newPaintContainer = nullptr,
         const RenderLayer* enclosingSelfPaintingLayer = nullptr, bool newRequireSecurityOriginAccessForWidgets = false)
             : rect(newRect)
+            , backingStoreScaleFactor(newBackingStoreScaleFactor)
             , phase(newPhase)
             , requireSecurityOriginAccessForWidgets(newRequireSecurityOriginAccessForWidgets)
             , paintBehavior(newPaintBehavior)
@@ -139,6 +140,8 @@ struct PaintInfo {
 #endif
 
     LayoutRect rect;
+    // The scale of the pixel grid painting snaps to. See RenderLayerCompositor::backingStoreScaleFactor().
+    float backingStoreScaleFactor;
     PaintPhase phase;
     bool requireSecurityOriginAccessForWidgets { false };
     StateSavedByCaller stateSavedByCaller { StateSavedByCaller::No };

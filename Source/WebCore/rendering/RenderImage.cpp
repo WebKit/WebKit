@@ -885,7 +885,7 @@ void RenderImage::paintReplaced(PaintInfo& paintInfo, const LayoutPoint& paintOf
     replacedContentRect.moveBy(paintOffset);
     paintRect.moveBy(paintOffset);
 
-    float snappingScaleFactor = documentState().pixelSnappingScaleFactor;
+    float snappingScaleFactor = paintInfo.backingStoreScaleFactor;
     bool clip = !contentBoxRect.contains(paintRect);
     GraphicsContextStateSaver stateSaver(context, clip);
     if (clip)
@@ -985,7 +985,7 @@ RefPtr<NativeImage> RenderImage::createNativeImageAsPainted(float deviceScaleFac
     if (!contentBoxRect.contains(paintRect))
         context.clip(snapRectToDevicePixels(contentBoxRect, scaleFactor));
 
-    PaintInfo paintInfo(context, LayoutRect::infiniteRect(), PaintPhase::Foreground, PaintBehavior::Snapshotting);
+    PaintInfo paintInfo(context, LayoutRect::infiniteRect(), PaintPhase::Foreground, PaintBehavior::Snapshotting, scaleFactor);
     if (paintIntoRect(paintInfo, snapRectToDevicePixels(paintRect, scaleFactor)) != ImageDrawResult::DidDraw)
         return nullptr;
 

@@ -123,7 +123,7 @@ void BoxDecorationPainter::paintBoxDecorations()
         if (compositeOuterShadowAndShapeAsGroup)
             m_paintInfo.context().setCompositeOperation(CompositeOperator::PlusLighter);
         auto borderShape = BorderShapePainter::shapeForBorderRect(m_renderer->usedStyle(), paintRect);
-        borderShape.clipToOuterShape(m_paintInfo.context(), m_renderer->documentState().pixelSnappingScaleFactor);
+        borderShape.clipToOuterShape(m_paintInfo.context(), m_paintInfo.backingStoreScaleFactor);
         m_paintInfo.context().beginTransparencyLayer(1);
     }
 
