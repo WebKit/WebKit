@@ -389,9 +389,6 @@ private:
     ActivityObservers m_activityObservers WTF_GUARDED_BY_LOCK(m_activityObserversLock);
     OptionCountedSet<Activity> m_activities WTF_GUARDED_BY_LOCK(m_activityObserversLock);
 
-    static constexpr size_t s_pollFDsCapacity = 64;
-    Vector<GPollFD, s_pollFDsCapacity> m_pollFDs;
-
     int m_nestedLoopLevel { 0 };
     std::atomic<bool> m_shouldStop { false };
 #elif USE(GENERIC_EVENT_LOOP)

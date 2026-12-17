@@ -20,7 +20,10 @@
 #include "config.h"
 
 #include "Helpers/Test.h"
+#include <glib-unix.h>
+#include <unistd.h>
 #include <wtf/RunLoop.h>
+#include <wtf/glib/GRefPtr.h>
 
 namespace TestWebKitAPI {
 
@@ -244,6 +247,53 @@ TEST(WTF_ActivityObserver, SameOrder)
 
     EXPECT_EQ(observerCallCount1, 1u);
     EXPECT_EQ(observerCallCount2, 1u);
+}
+
+TEST(WTF_ActivityObserver, NestedIterationFromBeforeWaiting)
+{
+    WTF::initializeMainThread();
+
+    // GLib only checks that the fds are sorted while poll records with higher fds remain:
+    // the idle source keeps the highest, low priority, fd out of the polled set.
+    std::array<int, 6> fds;
+    for (unsigned i = 0; i < fds.size(); i += 2)
+        ASSERT_EQ(pipe(&fds[i]), 0);
+    std::array readFDs { fds[0], fds[2], fds[4] };
+    std::ranges::sort(readFDs);
+
+    auto attachSource = [](GRefPtr<GSource>&& source, int priority) {
+        g_source_set_priority(source.get(), priority);
+        g_source_set_callback(source.get(), G_SOURCE_FUNC(+[] -> gboolean {
+            return G_SOURCE_CONTINUE;
+        }), nullptr, nullptr);
+        g_source_attach(source.get(), RunLoop::currentSingleton().mainContext());
+        return WTF::move(source);
+    };
+    auto idleSource = attachSource(adoptGRef(g_idle_source_new()), G_PRIORITY_DEFAULT);
+    auto removedSource = attachSource(adoptGRef(g_unix_fd_source_new(readFDs[0], G_IO_IN)), G_PRIORITY_HIGH);
+    auto polledSource = attachSource(adoptGRef(g_unix_fd_source_new(readFDs[1], G_IO_IN)), G_PRIORITY_HIGH);
+    auto unpolledSource = attachSource(adoptGRef(g_unix_fd_source_new(readFDs[2], G_IO_IN)), G_PRIORITY_LOW);
+
+    bool nestedIterationRan = false;
+    RefPtr observer = ActivityObserver::create(RunLoop::currentSingleton(), true, 1, { RunLoop::Activity::BeforeWaiting }, [&] {
+        if (nestedIterationRan)
+            return;
+        nestedIterationRan = true;
+        g_source_destroy(removedSource.get());
+        RunLoop::cycle();
+    });
+    observer->start();
+
+    // Not RunLoop::run(): timers it dispatches add fds, and the outer check then bails out early.
+    RunLoop::cycle();
+
+    observer->stop();
+    for (auto& source : { idleSource, removedSource, polledSource, unpolledSource })
+        g_source_destroy(source.get());
+    for (int fd : fds)
+        close(fd);
+
+    EXPECT_TRUE(nestedIterationRan);
 }
 
 } // namespace TestWebKitAPI
