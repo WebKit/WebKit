@@ -1,0 +1,16 @@
+This test ensures the content of SVG resource containers like defs and clipPath is not exposed.
+
+PASS: accessibilityController.accessibleElementById('clip-text') === null
+PASS: !!accessibilityController.accessibleElementById('use') === true
+
+AXRole: AXWebArea AXDescription:
+    AXRole: AXImage AXDescription: Rendered use
+        AXRole: AXGroup AXDescription: Not rendered
+            AXRole: AXStaticText AXDescription:
+
+PASS successfullyParsed is true
+
+TEST COMPLETE
+Hidden text
+Clip text
+

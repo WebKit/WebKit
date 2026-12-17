@@ -931,6 +931,10 @@ bool AccessibilityNodeObject::canHaveChildren() const
     if (CheckedPtr renderer = this->renderer(); renderer && renderer->isListMarkerBox())
         return false;
 
+    // Content of <defs>, <clipPath>, <mask>, gradients and other SVG resources is never rendered on its own.
+    if (CheckedPtr renderer = this->renderer(); renderer && renderer->isRenderOrLegacyRenderSVGHiddenContainer())
+        return false;
+
     if (optGroupForLabel())
         return false;
 

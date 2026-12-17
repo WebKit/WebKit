@@ -1,0 +1,36 @@
+<!DOCTYPE HTML>
+<html>
+<head>
+<script src="../../resources/accessibility-helper.js"></script>
+<script src="../../resources/js-test.js"></script>
+</head>
+<body>
+
+<svg id="svg" width="300" height="60">
+    <defs id="defs">
+        <text id="defs-text" x="0" y="20"><title>Not rendered</title> Hidden text</text>
+        <linearGradient id="gradient"><stop id="stop" offset="0" stop-color="red"/></linearGradient>
+    </defs>
+    <clipPath id="clip"><text id="clip-text" x="0" y="20">Clip text</text></clipPath>
+    <use id="use" href="#defs-text" y="20"><title>Rendered use</title></use>
+</svg>
+
+<script>
+var output = "This test ensures the content of SVG resource containers like defs and clipPath is not exposed.\n\n";
+
+function dump(element, indent) {
+    var result = `${indent}${element.role} ${element.description}\n`;
+    for (var i = 0; i < element.childrenCount; i++)
+        result += dump(element.childAtIndex(i), indent + "    ");
+    return result;
+}
+
+if (window.accessibilityController) {
+    output += expect("accessibilityController.accessibleElementById('clip-text')", "null");
+    output += expect("!!accessibilityController.accessibleElementById('use')", "true");
+    output += "\n" + dump(accessibilityController.rootElement.childAtIndex(0), "");
+    debug(output);
+}
+</script>
+</body>
+</html>
