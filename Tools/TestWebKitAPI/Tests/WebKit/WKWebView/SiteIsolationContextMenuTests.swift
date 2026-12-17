@@ -54,8 +54,8 @@ private final class ContextMenuRecorder {
     }
 }
 
-// The tests swizzle NSMenu and NSApplication methods and toggle process-wide TextChecker/NSUserDefaults state, so they
-// must not run concurrently with each other within this suite.
+// The tests swizzle NSMenu and NSApplication methods and toggle process-wide TextChecker state, so they must not run
+// concurrently with each other within this suite.
 @MainActor
 @Suite(.serialized, .timeLimit(.minutes(1)))
 struct SiteIsolationContextMenuTests {
@@ -254,7 +254,7 @@ struct SiteIsolationContextMenuTests {
 
                 try await loadPageWithCrossSiteIframe(in: webView, navigationDelegate: navigationDelegate)
 
-                // The setting applies to every web view in the process, and is saved in the user defaults.
+                // The setting applies to every web view in the process.
                 let wasEnabled = webView.isAutomaticQuoteSubstitutionEnabled
                 defer { webView.isAutomaticQuoteSubstitutionEnabled = wasEnabled }
 

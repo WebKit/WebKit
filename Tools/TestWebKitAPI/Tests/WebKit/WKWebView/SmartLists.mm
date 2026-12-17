@@ -32,8 +32,10 @@
 #import "Helpers/cocoa/TestUIDelegate.h"
 #import "Helpers/cocoa/TestWKWebView.h"
 #import <WebKit/WKPreferencesPrivate.h>
+#import <WebKit/WKTextChecker.h>
 #import <WebKit/WKWebViewPrivate.h>
 #import <WebKit/_WKFeature.h>
+#import <wtf/Scope.h>
 
 #if PLATFORM(MAC)
 
@@ -92,6 +94,12 @@ static RetainPtr<NSMenu> invokeContextMenu(TestWKWebView *webView)
 
 TEST(SmartLists, EnablementIsLogicallyConsistentWhenInterfacedThroughResponder)
 {
+    // This test checks that the setting is saved in the user defaults, which text checker testing mode prevents.
+    WKTextCheckerSetTestingMode(false);
+    auto restoreTestingMode = makeScopeExit([] {
+        WKTextCheckerSetTestingMode(true);
+    });
+
     resetUserDefaults();
 
     RetainPtr configuration = adoptNS([[WKWebViewConfiguration alloc] init]);

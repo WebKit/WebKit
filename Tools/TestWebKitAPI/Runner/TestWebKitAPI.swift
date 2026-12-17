@@ -91,6 +91,7 @@ struct TestWebKitAPI {
         // Only tests that run need these, so don't make printing help or listing tests wait on them.
         if !configuration.help && !configuration.listTests {
             TestWebKitAPIIsolatePasteboards()
+            TestWebKitAPIEnableTextCheckerTestingMode()
             _ = NSApplication.shared
         }
         #endif

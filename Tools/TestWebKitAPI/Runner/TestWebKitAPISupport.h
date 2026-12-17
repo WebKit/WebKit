@@ -39,6 +39,8 @@ void TestWebKitAPIEnableAllSDKAlignedBehaviors(void);
 
 void TestWebKitAPIIsolatePasteboards(void);
 
+void TestWebKitAPIEnableTextCheckerTestingMode(void);
+
 void TestWebKitAPIInitializeTestsController(void);
 
 BOOL TestWebKitAPIRunTests(int argc, char * _Nullable * _Nonnull argv, bool * _Nonnull didRunAnyTest);
