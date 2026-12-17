@@ -1,0 +1,42 @@
+<!DOCTYPE HTML><!-- webkit-test-runner [ AccessibilityTextStitchingEnabled=true ] -->
+<html>
+<head>
+<script src="../../resources/accessibility-helper.js"></script>
+<script src="../../resources/js-test.js"></script>
+</head>
+<body>
+
+<h2 id="reference">Reference heading</h2>
+<div id="container1"><a href="#card" id="card"><h3>Card title</h3><p>Card body text</p><img src="../resources/cake.png" alt="Cake"></a></div>
+<div id="container2"><a href="#nested" id="nested"><div><h4>Nested title</h4><div><p>Nested body</p></div></div></a></div>
+<div id="container3"><a href="#plain" id="plain">Plain link</a></div>
+<div id="container4"><a href="#inline" id="inline">Inline <b>bold</b> <span>span</span></a></div>
+<div id="container5"><a href="#interactive" id="interactive"><h3>Interactive card</h3><p>Body</p><button>Add to cart</button></a></div>
+<div id="container6"><a href="#nested-interactive" id="nested-interactive"><div><p>Outer</p><div><input type="checkbox" aria-label="Pick"></div></div></a></div>
+
+<script>
+var output = "This test ensures that on iOS a link containing only non-interactive block content (headings, paragraphs, images) is a single accessibility element that conveys the heading, while a link containing interactive content is still split.\n\n";
+
+function dumpElements() {
+    var container = accessibilityController.rootElement.childAtIndex(0);
+    var searchResult = null;
+    for (var i = 0; i < 60; ++i) {
+        searchResult = container.uiElementForSearchPredicate(searchResult, true, "AXAnyTypeSearchKey", "", false);
+        if (!searchResult)
+            break;
+        if (searchResult.isIgnored)
+            continue;
+        var traits = BigInt(searchResult.traits.split(": ")[1]);
+        output += `    ${searchResult.role} | ${searchResult.description} | header-trait=${(traits & headerTrait) != 0n} | value=${searchResult.stringValue}\n`;
+    }
+}
+
+if (window.accessibilityController) {
+    var traitsOf = (id) => BigInt(accessibilityController.accessibleElementById(id).traits.split(": ")[1]);
+    var headerTrait = traitsOf("reference") & ~traitsOf("plain");
+    dumpElements();
+    debug(output);
+}
+</script>
+</body>
+</html>

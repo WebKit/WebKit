@@ -32,16 +32,16 @@
         var resultElement;
         
         resultElement = containerElement.uiElementForSearchPredicate(startElement, true, "AXLinkSearchKey", "", false);
-        shouldBe("resultElement.description", "'AXLabel: heading text'");
+        shouldBe("resultElement.description", "'AXLabel: heading text sub text'");
         
         startElement = resultElement;
         resultElement = containerElement.uiElementForSearchPredicate(startElement, true, "AXLinkSearchKey", "", false);
-        shouldBe("resultElement.description", "'AXLabel: sub text'");
+        shouldBe("resultElement.description", "'AXLabel: link2 text'");
         
         // Search backwards.
         startElement = resultElement;
         resultElement = containerElement.uiElementForSearchPredicate(startElement, false, "AXLinkSearchKey", "", false);
-        shouldBe("resultElement.description", "'AXLabel: heading text'");
+        shouldBe("resultElement.description", "'AXLabel: heading text sub text'");
         
         // Test the case where the link itself is not ignored.
         startElement = accessibilityController.accessibleElementById("start2");

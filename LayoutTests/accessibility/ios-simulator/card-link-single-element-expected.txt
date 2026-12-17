@@ -1,0 +1,38 @@
+This test ensures that on iOS a link containing only non-interactive block content (headings, paragraphs, images) is a single accessibility element that conveys the heading, while a link containing interactive content is still split.
+
+    StaticText | AXLabel: Reference heading | header-trait=true | value=AXValue: 2
+    Link | AXLabel: Card title Card body text Cake | header-trait=true | value=AXValue: 3
+    Image | AXLabel: Cake | header-trait=false | value=AXValue:
+    Link | AXLabel: Nested title Nested body | header-trait=true | value=AXValue: 4
+    StaticText | AXLabel: Plain link | header-trait=false | value=AXValue:
+    StaticText | AXLabel: Inline bold span | header-trait=false | value=AXValue:
+    StaticText | AXLabel: Interactive card | header-trait=true | value=AXValue: 3
+    StaticText | AXLabel: Body | header-trait=false | value=AXValue:
+    Button | AXLabel: Add to cart | header-trait=false | value=AXValue:
+    StaticText | AXLabel: Outer | header-trait=false | value=AXValue:
+    Checkbox | AXLabel: Pick | header-trait=false | value=AXValue: 0
+
+PASS successfullyParsed is true
+
+TEST COMPLETE
+Reference heading
+
+Card title
+
+Card body text
+
+
+Nested title
+
+Nested body
+
+Plain link
+Inline bold span
+Interactive card
+
+Body
+
+Add to cart
+Outer
+
+

@@ -107,6 +107,7 @@
 - (void)setAccessibilityLabel:(NSString *)label;
 - (void)setAccessibilityValue:(NSString *)value;
 - (BOOL)containsUnnaturallySegmentedChildren;
+- (RefPtr<WebCore::AXCoreObject>)_headingInSegmentedLink;
 - (NSInteger)positionForTextMarker:(id)marker;
 @end
 
@@ -920,6 +921,8 @@ static AccessibilityObjectWrapper *ancestorWithRole(const AXCoreObject& descenda
         traits |= [self _axLinkTrait];
         if (backingObject->isVisitedLink())
             traits |= [self _axVisitedTrait];
+        if ([self _headingInSegmentedLink])
+            traits |= [self _axHeaderTrait];
         break;
     case AccessibilityRole::ComboBox: {
         auto* node = backingObject->node();
@@ -1091,8 +1094,10 @@ static AccessibilityObjectWrapper *ancestorWithRole(const AXCoreObject& descenda
             return false;
 
         // Text elements that are just pieces of links or headers should not be exposed.
-        if ([protect(AccessibilityUnignoredAncestor(dynamic_objc_cast<WebAccessibilityObjectWrapper>([self accessibilityContainer]))) containsUnnaturallySegmentedChildren])
-            return false;
+        if (RefPtr link = Accessibility::findAncestor(*backingObject, false, [](const auto& ancestor) { return ancestor.isLink() || ancestor.role() == AccessibilityRole::Summary; })) {
+            if ([protect(link->wrapper()) containsUnnaturallySegmentedChildren])
+                return false;
+        }
 
         // The text of a label for a checkbox or radio button is already spoken as that control's name.
         if (RefPtr control = downcast<AccessibilityObject>(*backingObject).controlForLabelElement(); control && control->isCheckboxOrRadio() && !control->isIgnored())
@@ -1739,6 +1744,8 @@ static void appendStringToResult(NSMutableString *result, NSString *string)
         RefPtr heading = Accessibility::findAncestor(backingObject.get(), true, [] (const auto& ancestor) {
             return ancestor.role() == AccessibilityRole::Heading;
         });
+        if (!heading)
+            heading = dynamicDowncast<AccessibilityObject>([self _headingInSegmentedLink].get());
         // If we have the header trait, we should either be a heading, or have a heading ancestor.
         // Not finding one means our traits our stale.
         AX_ASSERT(heading);
@@ -2015,6 +2022,43 @@ static void appendStringToResult(NSMutableString *result, NSString *string)
 }
 
 // Checks whether a link or summary contains only static text and images (and has been divided unnaturally by <spans> and other nefarious mechanisms).
+static bool isNonInteractiveLinkContent(AXCoreObject& object)
+{
+    switch (object.role()) {
+    case AccessibilityRole::StaticText:
+    case AccessibilityRole::Image:
+    case AccessibilityRole::LineBreak:
+        return true;
+    // It's okay to "stitch" insertion and deletion containers into their containing link
+    // because we expect ATs to read text within these containers in a different pitch
+    // indicating their presence.
+    case AccessibilityRole::Insertion:
+    case AccessibilityRole::Deletion:
+    case AccessibilityRole::Generic:
+    case AccessibilityRole::Group:
+    case AccessibilityRole::TextGroup:
+    case AccessibilityRole::Heading:
+    case AccessibilityRole::Paragraph:
+    case AccessibilityRole::Code:
+    case AccessibilityRole::Emphasis:
+    case AccessibilityRole::Inline:
+    case AccessibilityRole::Mark:
+    case AccessibilityRole::Strong:
+    case AccessibilityRole::Subscript:
+    case AccessibilityRole::Superscript:
+    case AccessibilityRole::Time:
+        if (object.isKeyboardFocusable())
+            return false;
+        for (const auto& child : object.stitchedUnignoredChildren()) {
+            if (!isNonInteractiveLinkContent(child.get()))
+                return false;
+        }
+        return true;
+    default:
+        return false;
+    }
+}
+
 - (BOOL)containsUnnaturallySegmentedChildren
 {
     if (!self.axBackingObject)
@@ -2025,31 +2069,27 @@ static void appendStringToResult(NSMutableString *result, NSString *string)
         return NO;
 
     const auto& children = protect(self.axBackingObject)->stitchedUnignoredChildren();
-    unsigned childrenSize = children.size();
 
     // If there's only one child, then it doesn't have segmented children.
-    if (childrenSize == 1)
+    if (children.size() == 1 && !children[0]->isHeading())
         return NO;
 
-    for (unsigned i = 0; i < childrenSize; ++i) {
-        switch (children[i]->role()) {
-        case AccessibilityRole::StaticText:
-        case AccessibilityRole::Image:
-        case AccessibilityRole::Insertion:
-        case AccessibilityRole::Deletion:
-        case AccessibilityRole::Generic:
-            // It's okay to "stitch" insertion and deletion containers into their containing link
-            // because we expect ATs to read text within these containers in a different pitch
-            // indicating their presence.
-            continue;
-        default:
-            break;
-        }
-
-        if (!children[i]->isGroup())
+    for (const auto& child : children) {
+        if (!isNonInteractiveLinkContent(child.get()))
             return NO;
     }
     return YES;
+}
+
+- (RefPtr<AXCoreObject>)_headingInSegmentedLink
+{
+    if (![self containsUnnaturallySegmentedChildren])
+        return nullptr;
+
+    RefPtr<AXCoreObject> backingObject = self.axBackingObject;
+    return Accessibility::findUnignoredDescendant(*backingObject, false, [](const auto& descendant) {
+        return descendant.isHeading();
+    });
 }
 
 - (id)accessibilityContainer
