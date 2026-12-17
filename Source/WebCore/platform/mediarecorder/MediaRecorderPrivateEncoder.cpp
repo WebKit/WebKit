@@ -770,21 +770,14 @@ void MediaRecorderPrivateEncoder::partiallyFlushEncodedQueues()
         interleaveAndEnqueueNextFrame();
 }
 
-Ref<GenericPromise> MediaRecorderPrivateEncoder::waitForMatchingAudio(const MediaTime& flushTime)
+Ref<GenericPromise> MediaRecorderPrivateEncoder::waitForMatchingAudio()
 {
     assertIsCurrent(queueSingleton());
 
-    if (!hasAudio() || !hasVideo() || m_isPaused)
+    if (!hasAudio() || !hasVideo() || m_isPaused || m_encodedVideoFrames.isEmpty())
         return GenericPromise::createAndResolve(); // Nothing to sync.
 
-    MediaSamplesBlock* videoFrame = nullptr;
-    for (auto& frame : m_encodedVideoFrames) {
-        if (frame->presentationTime() > flushTime)
-            break;
-        videoFrame = frame.ptr();
-    }
-    if (!videoFrame)
-        return GenericPromise::createAndResolve();
+    auto* videoFrame = m_encodedVideoFrames.last().ptr();
 
     if (videoFrame->presentationTime() < m_lastMuxedAudioSampleEndTime)
         return GenericPromise::createAndResolve(); // video frame is directly muxable.
@@ -982,8 +975,9 @@ void MediaRecorderPrivateEncoder::fetchData(CompletionHandler<void(Ref<Fragmente
 {
     assertIsMainThread();
 
-    m_currentFlushOperations = Ref { m_currentFlushOperations }->whenSettled(queueSingleton(), [protectedThis = Ref { *this }, this, completionHandler = WTF::move(completionHandler)] mutable {
-        auto currentTime = this->currentTime(lastEnqueuedAudioTime(), MonotonicTime::now());
+    // The flush time is the time at which the data is requested.
+    m_currentFlushOperations = Ref { m_currentFlushOperations }->whenSettled(queueSingleton(), [protectedThis = Ref { *this }, this, completionHandler = WTF::move(completionHandler), audioTime = lastEnqueuedAudioTime(), now = MonotonicTime::now()] mutable {
+        auto currentTime = this->currentTime(audioTime, now);
         return flushPendingData(currentTime)->whenSettled(queueSingleton(), [protectedThis, this, completionHandler = WTF::move(completionHandler), currentTime]() mutable {
             assertIsCurrent(queueSingleton());
             Ref data = takeData();
@@ -1016,12 +1010,12 @@ Ref<GenericPromise> MediaRecorderPrivateEncoder::flushPendingData(const MediaTim
     ASSERT(!m_pendingFlush, "flush are serialized");
     m_pendingFlush++;
 
-    return GenericPromise::all(WTF::move(promises))->whenSettled(queueSingleton(), [weakThis = ThreadSafeWeakPtr { *this }, currentTime] {
+    return GenericPromise::all(WTF::move(promises))->whenSettled(queueSingleton(), [weakThis = ThreadSafeWeakPtr { *this }] {
         assertIsCurrent(queueSingleton());
         RefPtr protectedThis = weakThis.get();
         if (!protectedThis)
             return GenericPromise::createAndResolve();
-        return protectedThis->waitForMatchingAudio(protectedThis->mediaTimeForClockTime(currentTime));
+        return protectedThis->waitForMatchingAudio();
     })->whenSettled(queueSingleton(), [weakThis = ThreadSafeWeakPtr { *this }, currentTime](auto&& result) {
         assertIsCurrent(queueSingleton());
         RefPtr protectedThis = weakThis.get();

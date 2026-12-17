@@ -117,7 +117,7 @@ private:
 
     Ref<GenericPromise> flushPendingData(const MediaTime&);
     void partiallyFlushEncodedQueues();
-    Ref<GenericPromise> waitForMatchingAudio(const MediaTime&);
+    Ref<GenericPromise> waitForMatchingAudio();
     using Result = MediaRecorderPrivateWriter::Result;
     MediaTime flushToEndSegment(const MediaTime&);
     void flushAllEncodedQueues();

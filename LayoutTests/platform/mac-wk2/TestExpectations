@@ -2818,7 +2818,6 @@ webkit.org/b/335732 [ Debug ] webaudio/crashtest/audioworklet-register-processor
 webkit.org/b/335732 [ Debug ] imported/w3c/web-platform-tests/webaudio/the-audio-api/the-audioworklet-interface/audioworkletprocessor-unconnected-outputs.https.window.html [ Pass Crash Failure ]
 webkit.org/b/336279 [ Debug ] inspector/formatting/source-map-html-5.html [ Timeout ]
 webkit.org/b/336282 [ Debug ] webaudio/audioparam-collected-while-rendering-crash.html [ Timeout ]
-webkit.org/b/336283 [ Debug ] http/wpt/mediarecorder/MediaRecorder-matroska-AV-audio-video-dataavailable.html [ Pass Crash ]
 
 # webkit.org/b/336470 REGRESSION(330146@main?): [ macOS  x86_64 ] 4 tests in imported/w3c/web-platform-tests/mediacapture-record/MediaRecorder-pause-resume.html?mimeType=video/mp4;codecs are flaky failures
 [ x86_64 ] imported/w3c/web-platform-tests/mediacapture-record/MediaRecorder-pause-resume.html?mimeType=video/mp4;codecs=hev1.1.6.L186.B0,mp4a.40.2 [ Pass Failure ]
