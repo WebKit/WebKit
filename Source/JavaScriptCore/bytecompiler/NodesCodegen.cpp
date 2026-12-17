@@ -3524,6 +3524,7 @@ RefPtr<RegisterID> InNode::emitBytecode(BytecodeGenerator& generator, RegisterID
 {
     if (m_expr1->isPrivateIdentifier()) {
         RefPtr<RegisterID> base = generator.emitNode(m_expr2);
+        generator.emitExpressionInfo(divot(), divotStart(), divotEnd());
 
         auto* uid = static_cast<PrivateIdentifierNode*>(m_expr1)->ident();
         auto privateTraits = generator.getPrivateTraits(uid);
