@@ -2028,6 +2028,14 @@ bool KeyframeEffect::canBeAccelerated(AccountForTimelineAccelerationAbility acco
             return false;
     }
 
+#if USE(CA)
+    if (m_someKeyframesUseStepsTimingFunction || is<StepsTimingFunction>(timingFunction()))
+        return false;
+
+    if (m_someKeyframesUseLinearTimingFunctionWithPoints || isLinearTimingFunctionWithPoints(timingFunction()))
+        return false;
+#endif
+
 #if ENABLE(THREADED_ANIMATIONS)
     if (canHaveAcceleratedRepresentation())
         return !animation->pending() && (accountForTimelineAccelerationAbility == AccountForTimelineAccelerationAbility::No || protect(animation->timeline())->canBeAccelerated());
@@ -2038,6 +2046,7 @@ bool KeyframeEffect::canBeAccelerated(AccountForTimelineAccelerationAbility acco
     if (m_isAssociatedWithProgressBasedTimeline)
         return false;
 
+<<<<<<< HEAD
 #if USE(CA) || USE(GRAPHICS_LAYER_WC)
     if (m_someKeyframesUseStepsTimingFunction || is<StepsTimingFunction>(timingFunction()))
         return false;
@@ -2046,6 +2055,8 @@ bool KeyframeEffect::canBeAccelerated(AccountForTimelineAccelerationAbility acco
         return false;
 #endif
 
+=======
+>>>>>>> 6eae187bb47b ([threaded-animations] disable acceleration of `steps()` and `linear()` easing for Safari 27.3)
     if (m_compositeOperation != CompositeOperation::Replace)
         return false;
 
