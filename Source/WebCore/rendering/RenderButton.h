@@ -36,6 +36,7 @@ class RenderTextFragment;
 class RenderButton final : public RenderFlexibleBox {
     WTF_MAKE_TZONE_ALLOCATED(RenderButton);
     WTF_OVERRIDE_DELETE_FOR_CHECKED_PTR(RenderButton);
+    friend class RenderTreeUpdater;
 public:
     RenderButton(HTMLFormControlElement&, UniqueRef<Style::ComputedStyle>&&);
     virtual ~RenderButton();
@@ -46,15 +47,12 @@ public:
 
     bool createsAnonymousWrapper() const override { return true; }
 
-    void updateFromElement() override;
-
     bool canHaveGeneratedChildren() const override;
     bool hasControlClip() const override;
     LayoutRect controlClipRect(const LayoutPoint&) const override;
 
     void updateAnonymousChildStyle(Style::ComputedStyle&) const override;
 
-    void setText(const String&);
     NODELETE String text() const;
 
     RenderTextFragment* textRenderer() const { return m_buttonText.get(); }
@@ -64,6 +62,8 @@ public:
 
 private:
     void element() const = delete;
+
+    void setText(const String&);
 
     ASCIILiteral renderName() const override { return "RenderButton"_s; }
 

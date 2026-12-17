@@ -74,7 +74,6 @@ private:
 
     ASCIILiteral renderName() const override { return "RenderFileUploadControl"_s; }
 
-    void updateFromElement() override;
     std::pair<LayoutUnit, LayoutUnit> computeIntrinsicLogicalWidths() const override;
     std::pair<LayoutUnit, LayoutUnit> computeIntrinsicLogicalWidthContributions() override;
 
@@ -84,7 +83,6 @@ private:
 
     NODELETE HTMLInputElement* uploadButton() const;
 
-    bool m_canReceiveDroppedFiles;
 };
 
 } // namespace WebCore

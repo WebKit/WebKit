@@ -214,6 +214,8 @@ public:
     WEBCORE_EXPORT String visibleValue() const;
 
     String valueWithDefault() const;
+    // Rendered, not exposed to script, so script tracking privacy protection doesn't apply.
+    String buttonLabel() const;
 
     // This function dispatches 'input' event for non-textfield types. Callers
     // need to handle any DOM structure changes by event handlers, or need to

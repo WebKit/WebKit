@@ -58,6 +58,7 @@ public:
     String firstElementPathForInputValue() const; // Checked first, before internal storage or the value attribute.
     FileList& files() const LIFETIME_BOUND { return m_fileList; }
     void setFiles(RefPtr<FileList>&&, WasSetByJavaScript);
+    void canReceiveDroppedFilesChanged();
 
     static std::pair<Vector<FileChooserFileInfo>, String> filesFromFormControlState(const FormControlState&);
     bool canSetStringValue() const final;

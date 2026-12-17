@@ -92,15 +92,6 @@ void RenderButton::updateAnonymousChildStyle(Style::ComputedStyle& childStyle) c
     childStyle.setTextBoxTrim(style().textBoxTrim());
 }
 
-void RenderButton::updateFromElement()
-{
-    // If we're an input element, we may need to change our button text.
-    if (RefPtr input = dynamicDowncast<HTMLInputElement>(formControlElement())) {
-        String value = input->valueWithDefault();
-        setText(value);
-    }
-}
-
 void RenderButton::setText(const String& str)
 {
     if (!m_buttonText && str.isEmpty())

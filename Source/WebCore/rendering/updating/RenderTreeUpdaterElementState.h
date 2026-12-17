@@ -34,6 +34,7 @@ class HTMLImageElement;
 class RenderElement;
 class HTMLSelectElement;
 class RenderImage;
+class RenderButton;
 class RenderListBox;
 class RenderMenuList;
 class RenderMathMLFraction;
@@ -67,6 +68,7 @@ private:
     static void updateTextArea(const Element&, RenderTextControlMultiLine&);
     static void updateListBox(const Element&, RenderListBox&);
     static void updateMenuList(const Element&, RenderMenuList&);
+    static void updateButton(const Element&, RenderButton&);
 #if ENABLE(MATHML)
     static void updateMathMLSpace(const Element&, RenderMathMLSpace&);
     static void updateMathMLPadded(const Element&, RenderMathMLPadded&);

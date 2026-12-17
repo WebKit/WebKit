@@ -1,0 +1,5 @@
+
+
+PASS value change updates the button text
+PASS removing the value shows the default label again
+

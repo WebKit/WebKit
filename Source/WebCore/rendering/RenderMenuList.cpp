@@ -106,13 +106,6 @@ void RenderMenuList::updateOptionsWidth()
         setNeedsLayoutAndInvalidateContentLogicalWidths();
 }
 
-#if PLATFORM(IOS_FAMILY)
-void RenderMenuList::updateFromElement()
-{
-    // iOS border-radius hack.
-    setNeedsLayout();
-}
-#endif
 
 LayoutRect RenderMenuList::controlClipRect(const LayoutPoint& additionalOffset) const
 {

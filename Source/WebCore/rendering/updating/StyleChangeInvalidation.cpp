@@ -909,6 +909,11 @@ void StyleChangeInvalidation::updateMenuListOptionsWidth(const Style::ComputedSt
     CheckedPtr menuList = dynamicDowncast<RenderMenuList>(m_renderer);
     if (!menuList)
         return;
+#if PLATFORM(IOS_FAMILY)
+    // FIXME: a9b1fae381c2 kept this layout when it removed the iOS button text update, without saying why.
+    if (menuList->parent())
+        menuList->setNeedsLayout();
+#endif
     if (oldStyle && oldStyle->fontCascadeEqual(protect(menuList->style())) && oldStyle->textTransform() == menuList->style().textTransform())
         return;
     menuList->updateOptionsWidth();

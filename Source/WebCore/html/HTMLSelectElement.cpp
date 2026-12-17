@@ -355,8 +355,6 @@ void HTMLSelectElement::optionSelectedByUser(int optionIndex, bool fireOnChangeN
     if (!isSingleSelectDropdownBox()) {
         updateSelectedState(optionToListIndex(optionIndex), allowMultipleSelection, false);
         updateValidity();
-        if (CheckedPtr renderer = this->renderer())
-            renderer->updateFromElement();
         if (fireOnChangeNow)
             listBoxOnChange();
         return;

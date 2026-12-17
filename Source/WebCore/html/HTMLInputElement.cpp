@@ -835,6 +835,7 @@ void HTMLInputElement::attributeChanged(const QualifiedName& name, const AtomStr
         if (!hasDirtyValue()) {
             updatePlaceholderVisibility();
             invalidateStyleForSubtree();
+            invalidateRendererState();
             setFormControlValueMatchesRenderer(false);
             updateScreenCaptureProtectionIfNeeded();
         }
@@ -1219,6 +1220,14 @@ ValueOrReference<String> HTMLInputElement::valueWithoutScriptTrackingPrivacyProt
 String HTMLInputElement::valueWithDefault() const
 {
     if (auto value = this->value(); !value->isNull())
+        return value;
+
+    return protect(m_inputType)->defaultValue();
+}
+
+String HTMLInputElement::buttonLabel() const
+{
+    if (auto value = valueWithoutScriptTrackingPrivacyProtection(); !value->isNull())
         return value;
 
     return protect(m_inputType)->defaultValue();
@@ -1726,8 +1735,8 @@ void HTMLInputElement::setCanReceiveDroppedFiles(bool canReceiveDroppedFiles)
     if (m_canReceiveDroppedFiles == canReceiveDroppedFiles)
         return;
     m_canReceiveDroppedFiles = canReceiveDroppedFiles;
-    if (CheckedPtr renderer = this->renderer())
-        renderer->updateFromElement();
+    if (RefPtr fileInputType = dynamicDowncast<FileInputType>(m_inputType))
+        fileInputType->canReceiveDroppedFilesChanged();
 }
 
 String HTMLInputElement::visibleValue() const

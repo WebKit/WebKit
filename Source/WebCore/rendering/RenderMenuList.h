@@ -74,9 +74,6 @@ public:
     LayoutUnit clientPaddingRight() const;
 #endif
 
-#if PLATFORM(IOS_FAMILY)
-    void updateFromElement() final;
-#endif
 
 private:
     void element() const = delete;

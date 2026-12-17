@@ -48,7 +48,6 @@
 #include "SelectionRestorationMode.h"
 #include "Settings.h"
 #include "StyleComputedStyle+GettersInlines.h"
-#include "StyleTreeResolver.h"
 #include "ValidationMessage.h"
 #include <wtf/Ref.h>
 #include <wtf/SetForScope.h>
@@ -167,15 +166,6 @@ void HTMLFormControlElement::requiredStateChanged()
     updateValidity();
 }
 
-void HTMLFormControlElement::didAttachRenderers()
-{
-    // The call to updateFromElement() needs to go after the call through
-    // to the base class's attach() because that can sometimes do a close
-    // on the renderer.
-    if (CheckedPtr renderer = this->renderer())
-        renderer->updateFromElement();
-}
-
 void HTMLFormControlElement::setChangedSinceLastFormControlChangeEvent(bool changed)
 {
     m_wasChangedSinceLastFormControlChangeEvent = changed;
@@ -202,19 +192,6 @@ void HTMLFormControlElement::dispatchFormControlInputEvent()
 {
     setChangedSinceLastFormControlChangeEvent(true);
     dispatchInputEvent();
-}
-
-void HTMLFormControlElement::didRecalcStyle(OptionSet<Style::Change>)
-{
-    // updateFromElement() can cause the selection to change, and in turn
-    // trigger synchronous layout, so it must not be called during style recalc.
-    if (renderer()) {
-        RefPtr<HTMLFormControlElement> element = this;
-        Style::deprecatedQueuePostResolutionCallback([element] {
-            if (CheckedPtr renderer = element->renderer())
-                renderer->updateFromElement();
-        });
-    }
 }
 
 bool HTMLFormControlElement::isKeyboardFocusable(const FocusEventData& focusEventData) const

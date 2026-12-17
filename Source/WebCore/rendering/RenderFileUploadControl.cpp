@@ -57,7 +57,6 @@ WTF_MAKE_TZONE_ALLOCATED_IMPL(RenderFileUploadControl);
 
 RenderFileUploadControl::RenderFileUploadControl(HTMLInputElement& input, UniqueRef<Style::ComputedStyle>&& style)
     : RenderBlockFlow(Type::FileUploadControl, input, WTF::move(style))
-    , m_canReceiveDroppedFiles(input.canReceiveDroppedFiles())
 {
     ASSERT(isRenderFileUploadControl());
 }
@@ -67,26 +66,6 @@ RenderFileUploadControl::~RenderFileUploadControl() = default;
 NODELETE HTMLInputElement& RenderFileUploadControl::inputElement() const
 {
     return downcast<HTMLInputElement>(nodeForNonAnonymous());
-}
-
-void RenderFileUploadControl::updateFromElement()
-{
-    ASSERT(inputElement().isFileUpload());
-
-    if (RefPtr button = uploadButton()) {
-        bool newCanReceiveDroppedFilesState = inputElement().canReceiveDroppedFiles();
-        if (m_canReceiveDroppedFiles != newCanReceiveDroppedFilesState) {
-            m_canReceiveDroppedFiles = newCanReceiveDroppedFilesState;
-            button->setActive(newCanReceiveDroppedFilesState);
-        }
-    }
-
-    // This only supports clearing out the files, but that's OK because for
-    // security reasons that's the only change the DOM is allowed to make.
-    RefPtr files = inputElement().files();
-    ASSERT(files);
-    if (files && files->isEmpty())
-        repaint();
 }
 
 int RenderFileUploadControl::nodeLogicalWidth(Node* node)

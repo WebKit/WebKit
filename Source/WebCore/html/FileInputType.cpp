@@ -253,12 +253,21 @@ void FileInputType::createShadowSubtree()
     ScriptDisallowedScope::EventAllowedScope eventAllowedScope { shadowRoot };
     shadowRoot->appendChild(ContainerNode::ChildChange::Source::Parser, button);
     disabledStateChanged();
+    if (element->canReceiveDroppedFiles())
+        canReceiveDroppedFilesChanged();
 }
 
 NODELETE static RefPtr<HTMLInputElement> fileSelectorButton(const Element& element)
 {
     auto* root = element.userAgentShadowRoot();
     return root ? downcast<HTMLInputElement>(root->firstChild()) : nullptr;
+}
+
+void FileInputType::canReceiveDroppedFilesChanged()
+{
+    ASSERT(element());
+    if (RefPtr button = fileSelectorButton(*protect(element())))
+        button->setActive(protect(element())->canReceiveDroppedFiles());
 }
 
 void FileInputType::disabledStateChanged()
