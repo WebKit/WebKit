@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html>
+<head>
+<script src="../../../resources/js-test.js"></script>
+<script>
+jsTestIsAsync = true;
+
+addEventListener("load", async () => {
+    description("Verifies that a UI-side script with no async tasks of its own completes even while an earlier UI-side script is still waiting on an async task.");
+
+    if (!window.testRunner || !testRunner.runUIScript) {
+        finishJSTest();
+        return;
+    }
+
+    // Keeps an async task outstanding until a later script sets releasePendingScript.
+    const pendingScript = new Promise(resolve => testRunner.runUIScript(`
+        (function waitForRelease() {
+            uiController.doAsyncTask(() => {
+                if (globalThis.releasePendingScript)
+                    uiController.uiScriptComplete("Pending script done");
+                else
+                    waitForRelease();
+            });
+        })()`, resolve));
+
+    immediateResult = await new Promise(resolve => testRunner.runUIScript(`
+        globalThis.releasePendingScript = true;
+        "Immediate script done"`, resolve));
+    shouldBeEqualToString("immediateResult", "Immediate script done");
+
+    pendingResult = await pendingScript;
+    shouldBeEqualToString("pendingResult", "Pending script done");
+    finishJSTest();
+});
+</script>
+</head>
+<body></body>
+</html>

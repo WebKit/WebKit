@@ -59,8 +59,8 @@ void UIScriptContext::runUIScript(const String& script, unsigned scriptCallbackI
 
     JSValueRef exception = nullptr;
     JSValueRef result = JSEvaluateScript(m_context.get(), stringRef.get(), 0, 0, 1, &exception);
-    
-    if (!hasOutstandingAsyncTasks()) {
+
+    if (!currentParentCallbackHasOutstandingTasksOrCallbacks()) {
         requestUIScriptCompletion(createJSString(m_context.get(), result).get());
         tryToCompleteUIScriptForCurrentParentCallback();
     }
@@ -190,6 +190,16 @@ JSObjectRef UIScriptContext::objectFromRect(const WebCore::FloatRect& rect) cons
     setProperty(m_context.get(), object, "height", rect.height());
     
     return object;
+}
+
+bool UIScriptContext::currentParentCallbackHasOutstandingTasksOrCallbacks() const
+{
+    for (auto& task : m_callbacks.values()) {
+        if (task.parentScriptCallbackID == m_currentScriptCallbackID)
+            return true;
+    }
+
+    return false;
 }
 
 bool UIScriptContext::currentParentCallbackHasOutstandingAsyncTasks() const

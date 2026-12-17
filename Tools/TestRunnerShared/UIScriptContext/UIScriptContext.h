@@ -106,9 +106,9 @@ private:
 
     const JSRetainPtr<JSGlobalContextRef> m_context;
     
-    bool hasOutstandingAsyncTasks() const { return !m_callbacks.isEmpty(); }
     bool currentParentCallbackIsPendingCompletion() const { return m_uiScriptResultsPendingCompletion.contains(m_currentScriptCallbackID); }
     bool currentParentCallbackHasOutstandingAsyncTasks() const;
+    bool currentParentCallbackHasOutstandingTasksOrCallbacks() const;
     void tryToCompleteUIScriptForCurrentParentCallback();
     
     struct Task {
