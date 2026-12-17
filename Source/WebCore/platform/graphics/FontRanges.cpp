@@ -42,6 +42,11 @@ const Font* FontRanges::Range::font(ExternalResourceDownloadPolicy policy) const
     return protect(m_fontAccessor)->font(policy);
 }
 
+const Font* FontRanges::Range::fontIfRealized() const
+{
+    return protect(m_fontAccessor)->fontIfRealized();
+}
+
 FontRanges::FontRanges(FontRanges&& other, IsGenericFontFamily isGenericFontFamily)
     : m_ranges { WTF::move(other.m_ranges) }
     , m_isGenericFontFamily { isGenericFontFamily }
@@ -62,6 +67,11 @@ private:
     }
 
     const Font* font(ExternalResourceDownloadPolicy) const final
+    {
+        return m_font.get();
+    }
+
+    const Font* fontIfRealized() const final
     {
         return m_font.get();
     }

@@ -625,7 +625,7 @@ void FontCascadeFonts::forEachRealizedFont(NOESCAPE const Function<void(const Fo
 {
     for (auto& ranges : m_realizedFallbackRanges) {
         for (unsigned i = 0; i < ranges->size(); ++i) {
-            if (RefPtr font = ranges->rangeAt(i).font(ExternalResourceDownloadPolicy::Forbid))
+            if (RefPtr font = ranges->rangeAt(i).fontIfRealized())
                 function(*font);
         }
     }

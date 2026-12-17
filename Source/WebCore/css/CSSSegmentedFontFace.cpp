@@ -76,6 +76,11 @@ public:
         return m_result.value().get();
     }
 
+    const Font* fontIfRealized() const final
+    {
+        return m_result ? m_result->get() : nullptr;
+    }
+
 private:
     CSSFontAccessor(CSSFontFace& fontFace, const FontDescription& fontDescription, const FontPaletteValues& fontPaletteValues, RefPtr<FontFeatureValues> fontFeatureValues, bool syntheticBold, bool syntheticItalic)
         : m_fontFace(fontFace)

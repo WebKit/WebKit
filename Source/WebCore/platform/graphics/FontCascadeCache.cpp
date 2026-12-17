@@ -39,10 +39,6 @@
 #include <wtf/RefPtr.h>
 #include <wtf/TZoneMallocInlines.h>
 
-#if USE(SKIA)
-#include "FontCustomPlatformData.h"
-#endif
-
 namespace WebCore {
 
 WTF_MAKE_TZONE_ALLOCATED_IMPL(FontCascadeCache);
@@ -101,14 +97,11 @@ void FontCascadeCache::willPurgeInactiveFontData()
 void FontCascadeCache::releaseNoncriticalMemory()
 {
     clearMeasurementCaches();
-#if USE(SKIA)
-    for (auto& entry : m_entries.values()) {
-        entry->fonts->forEachRealizedFont([](const Font& font) {
-            if (const auto* customPlatformData = font.platformData().customPlatformData())
-                customPlatformData->clearVariationTypefacesCache();
+    for (auto& entry : borrow(m_entries).values()) {
+        Ref { entry->fonts }->forEachRealizedFont([](const Font& font) {
+            font.platformData().releaseNoncriticalMemory();
         });
     }
-#endif
 }
 
 void FontCascadeCache::releaseCriticalMemory()

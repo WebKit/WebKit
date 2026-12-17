@@ -78,6 +78,12 @@ FontPlatformData::~FontPlatformData()
     }
 }
 
+void FontPlatformData::releaseNoncriticalMemory() const
+{
+    if (m_customPlatformData)
+        m_customPlatformData->clearVariationTypefacesCache();
+}
+
 bool FontPlatformData::skiaTypefaceHasAnySupportedColorTable(const SkTypeface& typeface)
 {
     const int tablesCount = typeface.countTables();

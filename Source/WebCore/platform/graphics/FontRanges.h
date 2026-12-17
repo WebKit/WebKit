@@ -56,6 +56,7 @@ public:
         char32_t from() const { return m_from; }
         char32_t to() const { return m_to; }
         WEBCORE_EXPORT const Font* font(ExternalResourceDownloadPolicy) const;
+        const Font* fontIfRealized() const;
         const FontAccessor& fontAccessor() const LIFETIME_BOUND { return m_fontAccessor; }
 
     private:

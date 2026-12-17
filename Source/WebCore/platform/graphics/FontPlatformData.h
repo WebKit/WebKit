@@ -451,6 +451,8 @@ public:
         return m_customPlatformData.get();
     }
 
+    void releaseNoncriticalMemory() const;
+
     WEBCORE_EXPORT Attributes attributes() const;
 
 private:
@@ -512,6 +514,12 @@ private:
 
     // Adding any non-derived information to FontPlatformData needs a parallel change in WebCoreArgumentCodersCocoa.cpp.
 };
+
+#if !USE(SKIA)
+inline void FontPlatformData::releaseNoncriticalMemory() const
+{
+}
+#endif
 
 #if USE(CORE_TEXT)
 bool isSystemFont(CTFontRef);

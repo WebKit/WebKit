@@ -44,6 +44,7 @@ public:
     virtual ~FontAccessor() = default;
 
     virtual const Font* font(ExternalResourceDownloadPolicy) const = 0;
+    virtual const Font* fontIfRealized() const = 0;
     virtual bool isLoading() const = 0;
 };
 
