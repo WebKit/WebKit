@@ -5314,7 +5314,9 @@ webkit.org/b/327181 [ Debug ] imported/w3c/web-platform-tests/html/browsers/brow
 webkit.org/b/327181 [ Debug ] imported/w3c/web-platform-tests/html/browsers/browsing-the-web/read-media/cross-origin-video.html [ Crash Pass ]
 webkit.org/b/328889 http/tests/workers/service/permissions-query-cross-scheme-same-domain.html [ Pass Timeout ]
 
-webkit.org/b/320053 [ Debug ] fast/dom/move-embedded-during-update.html [ Failure Pass ]
+webkit.org/b/323785 fast/dom/move-embedded-during-update.html [ Failure Pass ]
+webkit.org/b/324823 webrtc/video-disabled-black.html [ Failure Pass ]
+webkit.org/b/333788 imported/w3c/web-platform-tests/css/css-overflow/scrollbar-gutter-fixedpos-004.html [ ImageOnlyFailure Pass ]
 webkit.org/b/316419 [ Debug ] imported/w3c/web-platform-tests/html/semantics/embedded-content/media-elements/src_object_blob.html [ Failure Pass ]
 webkit.org/b/329158 http/tests/media/video-redirect.html [ Pass Timeout ]
 
