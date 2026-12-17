@@ -53,6 +53,65 @@ LayoutUnit UsedStyleProperties::resolveReferenceSize(ReferenceSize referenceSize
     return 0_lu;
 }
 
+static constexpr ContentPosition contentPosition(CSS::Keyword::Center) { return ContentPosition::Center; }
+static constexpr ContentPosition contentPosition(CSS::Keyword::Start) { return ContentPosition::Start; }
+static constexpr ContentPosition contentPosition(CSS::Keyword::End) { return ContentPosition::End; }
+static constexpr ContentPosition contentPosition(CSS::Keyword::FlexStart) { return ContentPosition::FlexStart; }
+static constexpr ContentPosition contentPosition(CSS::Keyword::FlexEnd) { return ContentPosition::FlexEnd; }
+static constexpr ContentPosition contentPosition(CSS::Keyword::Left) { return ContentPosition::Left; }
+static constexpr ContentPosition contentPosition(CSS::Keyword::Right) { return ContentPosition::Right; }
+
+// https://drafts.csswg.org/css-align-3/#distribution-values
+template<typename ContentAlignment>
+static StyleContentAlignmentData resolveContentAlignment(const ContentAlignment& value, const RenderObject& renderer)
+{
+    return value.switchOn(
+        [&](CSS::Keyword::Normal) -> StyleContentAlignmentData {
+            // normal behaves as stretch in flex and grid containers, and as start in block containers.
+            if (renderer.isRenderFlexibleBox() || renderer.isRenderGrid())
+                return { ContentPosition::Normal, ContentDistribution::Stretch };
+            return { ContentPosition::Normal, ContentDistribution::Default };
+        },
+        [](CSS::Keyword::Baseline) -> StyleContentAlignmentData {
+            return { ContentPosition::Baseline, ContentDistribution::Default };
+        },
+        [](const SpaceSeparatedTuple<CSS::Keyword::Last, CSS::Keyword::Baseline>&) -> StyleContentAlignmentData {
+            return { ContentPosition::LastBaseline, ContentDistribution::Default };
+        },
+        [](CSS::Keyword::SpaceBetween) -> StyleContentAlignmentData {
+            return { ContentPosition::Normal, ContentDistribution::SpaceBetween };
+        },
+        [](CSS::Keyword::SpaceAround) -> StyleContentAlignmentData {
+            return { ContentPosition::Normal, ContentDistribution::SpaceAround };
+        },
+        [](CSS::Keyword::SpaceEvenly) -> StyleContentAlignmentData {
+            return { ContentPosition::Normal, ContentDistribution::SpaceEvenly };
+        },
+        [](CSS::Keyword::Stretch) -> StyleContentAlignmentData {
+            return { ContentPosition::Normal, ContentDistribution::Stretch };
+        },
+        []<typename Keyword>(const SpaceSeparatedTuple<CSS::Keyword::Unsafe, Keyword>&) -> StyleContentAlignmentData {
+            return { contentPosition(Keyword { }), ContentDistribution::Default, OverflowAlignment::Unsafe };
+        },
+        []<typename Keyword>(const SpaceSeparatedTuple<CSS::Keyword::Safe, Keyword>&) -> StyleContentAlignmentData {
+            return { contentPosition(Keyword { }), ContentDistribution::Default, OverflowAlignment::Safe };
+        },
+        [](const auto& keyword) -> StyleContentAlignmentData {
+            return { contentPosition(keyword), ContentDistribution::Default };
+        }
+    );
+}
+
+StyleContentAlignmentData UsedStyle::alignContent() const
+{
+    return resolveContentAlignment(computedStyle().alignContent(), m_renderer.get());
+}
+
+StyleContentAlignmentData UsedStyle::justifyContent() const
+{
+    return resolveContentAlignment(computedStyle().justifyContent(), m_renderer.get());
+}
+
 UsedFloat UsedStyle::floating() const
 {
     auto writingMode = m_renderer->containingBlock()->writingMode();

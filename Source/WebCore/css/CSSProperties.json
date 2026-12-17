@@ -13529,6 +13529,9 @@
                         "type": "Style::AlignContent"
                     }
                 },
+                "used": {
+                    "custom": true
+                },
                 "parser": {
                     "function": "consumeAlignContent",
                     "grammar-unused": "normal | <baseline-position> | <content-distribution> | [ <overflow-position>? <content-position> ]",
@@ -13891,6 +13894,9 @@
                         "kind": "value",
                         "type": "Style::JustifyContent"
                     }
+                },
+                "used": {
+                    "custom": true
                 },
                 "parser": {
                     "function": "consumeJustifyContent",

@@ -48,6 +48,7 @@
 #include "StyleFitTolerance.h"
 #include "StyleGridPositionsResolver.h"
 #include "StylePrimitiveNumericTypes+Evaluation.h"
+#include "UsedStyle.h"
 #include <ranges>
 #include <wtf/BitVector.h>
 #include <wtf/Range.h>
@@ -1607,12 +1608,6 @@ void RenderGrid::setResolvedTrackSizes(Vector<LayoutUnit>&& columnSizes, Vector<
     m_resolvedTrackList.isValid = true;
 }
 
-NODELETE static const StyleContentAlignmentData& contentAlignmentNormalBehaviorGrid()
-{
-    static const StyleContentAlignmentData normalBehavior = {ContentPosition::Normal, ContentDistribution::Stretch};
-    return normalBehavior;
-}
-
 NODELETE static bool overrideSizeChanged(const RenderBox& gridItem, Style::GridTrackSizingDirection direction, std::optional<LayoutUnit> width, std::optional<LayoutUnit> height)
 {
     if (direction == Style::GridTrackSizingDirection::Columns) {
@@ -2489,8 +2484,8 @@ NODELETE std::pair<OverflowAlignment, ContentPosition> static resolveContentDist
 StyleContentAlignmentData RenderGrid::contentAlignment(Style::GridTrackSizingDirection direction) const
 {
     return direction == Style::GridTrackSizingDirection::Columns
-        ? style().justifyContent().resolve(contentAlignmentNormalBehaviorGrid())
-        : style().alignContent().resolve(contentAlignmentNormalBehaviorGrid());
+        ? usedStyle().justifyContent()
+        : usedStyle().alignContent();
 }
 
 // "In the stacking axis, content-distribution is applied to the content as a whole, similarly to how it behaves in block containers.

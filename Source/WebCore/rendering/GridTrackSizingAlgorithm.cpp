@@ -36,6 +36,7 @@
 #include "RenderGrid.h"
 #include "RenderObjectInlines.h"
 #include "RenderStyleConstants.h"
+#include "StyleContentAlignmentData.h"
 #include "StyleGridPositionsResolver.h"
 #include "StylePrimitiveNumericTypes+Evaluation.h"
 #include "StylePrimitiveNumericTypes+EvaluationMinimum.h"

@@ -29,6 +29,7 @@
 #include <WebCore/RenderObjectDocument.h>
 #include <WebCore/RenderObjectStyle.h>
 #include <WebCore/StyleComputedStyle+GettersInlines.h>
+#include <WebCore/StyleContentAlignmentData.h>
 #include <WebCore/StylePrimitiveNumericTypes+Evaluation.h>
 #include <WebCore/UsedStyleProperties.h>
 
@@ -64,6 +65,10 @@ public:
     inline UsedVisibility visibility() const;
     // The visibility seen by script. The user's visibility adjustment is not observable to the page.
     inline UsedVisibility scriptObservableVisibility() const;
+
+    // align-content and justify-content with normal resolved for the box's layout mode.
+    StyleContentAlignmentData alignContent() const;
+    StyleContentAlignmentData justifyContent() const;
 
     // The box's own border widths, zoomed and snapped to device pixels. Formatting-context
     // adjustments, like collapsed table borders, are applied by RenderBoxModelObject::borderTop()

@@ -31,12 +31,14 @@
 #include "RenderBoxInlines.h"
 #include "RenderBoxModelObjectInlines.h"
 #include "RenderChildIterator.h"
+#include "RenderElementInlines.h"
 #include "RenderFlexibleBox.h"
 #include "RenderObjectInlines.h"
 #include "RenderReplaced.h"
 #include "StyleComputedStyle+GettersInlines.h"
 #include "StylePrimitiveNumericTypes+Evaluation.h"
 #include "StylePrimitiveNumericTypes+EvaluationMinimum.h"
+#include "UsedStyle.h"
 
 namespace WebCore {
 
@@ -681,16 +683,6 @@ bool FlexFormattingUtils::hasDefiniteCrossSizeForFlexItem(const RenderBox& flexI
     return false;
 }
 
-const StyleContentAlignmentData& FlexFormattingUtils::contentAlignmentNormalBehavior()
-{
-    // The justify-content property applies along the main axis, but since
-    // flexing in the main axis is controlled by flex, stretch behaves as
-    // flex-start (ignoring the specified fallback alignment, if any).
-    // https://drafts.csswg.org/css-align/#distribution-flex
-    static const StyleContentAlignmentData normalBehavior = { ContentPosition::Normal, ContentDistribution::Stretch };
-    return normalBehavior;
-}
-
 ContentPosition FlexFormattingUtils::resolveLeftRightAlignment(const StyleContentAlignmentData& justifyContent, const Style::ComputedStyle& style, bool isReversed)
 {
     auto position = justifyContent.position();
@@ -702,9 +694,10 @@ ContentPosition FlexFormattingUtils::resolveLeftRightAlignment(const StyleConten
     return position;
 }
 
-LayoutUnit FlexFormattingUtils::initialJustifyContentOffset(const Style::ComputedStyle& style, LayoutUnit availableFreeSpace, unsigned numberOfFlexItems, bool isReversed)
+LayoutUnit FlexFormattingUtils::initialJustifyContentOffset(const RenderFlexibleBox& flexBox, LayoutUnit availableFreeSpace, unsigned numberOfFlexItems, bool isReversed)
 {
-    auto resolvedJustifyContent = style.justifyContent().resolve(contentAlignmentNormalBehavior());
+    CheckedRef style = flexBox.style();
+    auto resolvedJustifyContent = flexBox.usedStyle().justifyContent();
     auto distribution = resolvedJustifyContent.distribution();
     // The static position of an out-of-flow flex item is computed with no flex items, and space-around and space-evenly center it.
     // FIXME: css-flexbox positions the child as if it were the sole flex item, so these would fall back to safe center when it overflows.

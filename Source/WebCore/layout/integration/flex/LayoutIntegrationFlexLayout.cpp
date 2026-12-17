@@ -34,11 +34,13 @@
 #include "RenderBoxInlines.h"
 #include "RenderBoxModelObjectInlines.h"
 #include "RenderChildIterator.h"
+#include "RenderElementInlines.h"
 #include "RenderElementStyleInlines.h"
 #include "RenderFlexibleBox.h"
 #include "RenderLayer.h"
 #include "RenderObjectInlines.h"
 #include "StyleComputedStyle+GettersInlines.h"
+#include "UsedStyle.h"
 
 namespace WebCore::LayoutIntegration {
 
@@ -488,7 +490,7 @@ LayoutUnit FlexLayout::staticMainAxisPositionForPositionedFlexItem(const RenderB
     auto mainAxisContentSize = FlexFormattingUtils::isColumnFlow(flexBox()) ? flexBox().contentBoxLogicalHeight() : flexBox().contentBoxLogicalWidth();
     auto availableSpace = mainAxisContentSize - flexItemMainExtent;
     auto isReverse = utils.isColumnOrRowReverse();
-    LayoutUnit offset = FlexFormattingUtils::initialJustifyContentOffset(protect(flexBox().style()), availableSpace, { }, isReverse);
+    LayoutUnit offset = FlexFormattingUtils::initialJustifyContentOffset(flexBox(), availableSpace, { }, isReverse);
     if (isReverse)
         offset = availableSpace - offset;
     return offset;

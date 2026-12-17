@@ -30,11 +30,13 @@
 #include "Document.h"
 #include "RenderChildIterator.h"
 #include "RenderDescendantIterator.h"
+#include "RenderElementInlines.h"
 #include "RenderElementStyleInlines.h"
 #include "RenderGrid.h"
 #include "RenderText.h"
 #include "RenderView.h"
 #include "Settings.h"
+#include "UsedStyle.h"
 #include <pal/Logging.h>
 #include <wtf/text/TextStream.h>
 
@@ -359,10 +361,10 @@ static EnumSet<GridAvoidanceReason> gridLayoutAvoidanceReason(const RenderGrid& 
     if (renderGrid.shouldApplySizeOrInlineSizeContainment())
         ADD_REASON_AND_RETURN_IF_NEEDED(GridAvoidanceReason::GridHasSizeOrInlineSizeContainment, reasons, reasonCollectionMode);
 
-    if (!isSupportedContentAlignment(renderGridStyle->justifyContent().resolve(), LogicalBoxAxis::Inline))
+    if (!isSupportedContentAlignment(renderGrid.usedStyle().justifyContent(), LogicalBoxAxis::Inline))
         ADD_REASON_AND_RETURN_IF_NEEDED(GridAvoidanceReason::GridHasUnsupportedJustifyContent, reasons, reasonCollectionMode);
 
-    if (!isSupportedContentAlignment(renderGridStyle->alignContent().resolve(), LogicalBoxAxis::Block))
+    if (!isSupportedContentAlignment(renderGrid.usedStyle().alignContent(), LogicalBoxAxis::Block))
         ADD_REASON_AND_RETURN_IF_NEEDED(GridAvoidanceReason::GridHasUnsupportedAlignContent, reasons, reasonCollectionMode);
 
     // GFC cannot yet resolve intrinsic (min-content/max-content/fit-content) sizing on the grid container itself,

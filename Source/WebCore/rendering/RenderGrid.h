@@ -49,6 +49,7 @@ class GridLanesLayout;
 class GridLanesResult;
 class GridSpan;
 class LayoutRange;
+class StyleContentAlignmentData;
 
 // The result of a grid lanes placement only exists for the duration of a single layout (or intrinsic
 // width computation) of a grid lanes container, so it is threaded through the layout call chain as a

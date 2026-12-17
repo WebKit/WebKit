@@ -41,12 +41,14 @@
 #include "LayoutChildIterator.h"
 #include "NotImplemented.h"
 #include "PlacedGridItem.h"
+#include "RenderElementInlines.h"
 #include "StyleComputedStyle+GettersInlines.h"
 #include "StyleGapGutter.h"
 #include "StylePrimitiveNumeric.h"
 #include "TrackPositions.h"
 #include "TrackSizingFunctions.h"
 #include "UnplacedGridItem.h"
+#include "UsedStyle.h"
 #include "UsedTrackSizes.h"
 
 #include <wtf/Vector.h>
@@ -450,8 +452,8 @@ GridLayoutResult GridFormattingContext::layout(GridLayoutConstraints layoutConst
 
     GridDefinition gridDefinition { WTF::move(explicitGridTrackSizes), gridAutoColumns, gridAutoRows, autoFlowOptions, gridStyle->usedZoomForLength() };
 
-    auto usedJustifyContent = contentAlignmentWithLogicalPosition(gridStyle->justifyContent().resolve(), writingMode());
-    auto usedAlignContent = gridStyle->alignContent().resolve();
+    auto usedJustifyContent = contentAlignmentWithLogicalPosition(root().usedStyle().justifyContent(), writingMode());
+    auto usedAlignContent = root().usedStyle().alignContent();
 
     // https://drafts.csswg.org/css-grid-1/#layout-algorithm
     // 1. Run the Grid Item Placement Algorithm to resolve the placement of all grid items in the grid.
@@ -638,8 +640,8 @@ GridFormattingContext::IntrinsicWidths GridFormattingContext::computeIntrinsicWi
         gridStyle->usedZoomForLength(),
     };
 
-    auto usedJustifyContent = contentAlignmentWithLogicalPosition(gridStyle->justifyContent().resolve(), writingMode());
-    auto usedAlignContent = gridStyle->alignContent().resolve();
+    auto usedJustifyContent = contentAlignmentWithLogicalPosition(root().usedStyle().justifyContent(), writingMode());
+    auto usedAlignContent = root().usedStyle().alignContent();
 
     auto logicalGridItems = constructLogicalGridItems(root());
     auto leadingImplicitTracks = computeLeadingImplicitTracks(logicalGridItems, gridDefinition.explicitGridTrackSizes);

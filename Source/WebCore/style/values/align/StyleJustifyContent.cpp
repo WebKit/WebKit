@@ -32,49 +32,6 @@
 
 namespace WebCore::Style {
 
-StyleContentAlignmentData JustifyContent::resolve(std::optional<StyleContentAlignmentData> valueForNormal) const
-{
-    auto resolveOverflowPosition = [&](auto contentPosition) -> StyleContentAlignmentData {
-        switch (overflowPosition()) {
-        case OverflowPositionKind::None:
-            return { contentPosition, ContentDistribution::Default };
-        case OverflowPositionKind::Unsafe:
-            return { contentPosition, ContentDistribution::Default, OverflowAlignment::Unsafe };
-        case OverflowPositionKind::Safe:
-            return { contentPosition, ContentDistribution::Default, OverflowAlignment::Safe };
-        }
-        RELEASE_ASSERT_NOT_REACHED();
-    };
-
-    switch (primary()) {
-    case PrimaryKind::Normal:
-        return valueForNormal.value_or(ContentPosition::Normal);
-    case PrimaryKind::SpaceBetween:
-        return { ContentPosition::Normal, ContentDistribution::SpaceBetween };
-    case PrimaryKind::SpaceAround:
-        return { ContentPosition::Normal, ContentDistribution::SpaceAround };
-    case PrimaryKind::SpaceEvenly:
-        return { ContentPosition::Normal, ContentDistribution::SpaceEvenly };
-    case PrimaryKind::Stretch:
-        return { ContentPosition::Normal, ContentDistribution::Stretch };
-    case PrimaryKind::Center:
-        return resolveOverflowPosition(ContentPosition::Center);
-    case PrimaryKind::Start:
-        return resolveOverflowPosition(ContentPosition::Start);
-    case PrimaryKind::End:
-        return resolveOverflowPosition(ContentPosition::End);
-    case PrimaryKind::FlexStart:
-        return resolveOverflowPosition(ContentPosition::FlexStart);
-    case PrimaryKind::FlexEnd:
-        return resolveOverflowPosition(ContentPosition::FlexEnd);
-    case PrimaryKind::Left:
-        return resolveOverflowPosition(ContentPosition::Left);
-    case PrimaryKind::Right:
-        return resolveOverflowPosition(ContentPosition::Right);
-    }
-    RELEASE_ASSERT_NOT_REACHED();
-}
-
 // MARK: - Conversion
 
 auto CSSValueConversion<JustifyContent>::operator()(BuilderState& state, const CSSValue& value) -> JustifyContent

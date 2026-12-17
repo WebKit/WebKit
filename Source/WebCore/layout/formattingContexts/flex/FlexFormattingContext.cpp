@@ -32,12 +32,14 @@
 #include "FlexLineBreaker.h"
 #include "InspectorInstrumentation.h"
 #include "RenderBoxInlines.h"
+#include "RenderElementInlines.h"
 #include "RenderFlexibleBox.h"
 #include "RenderLayer.h"
 #include "RenderObjectInlines.h"
 #include "RenderReplaced.h"
 #include "RenderTable.h"
 #include "StylePrimitiveNumericTypes+Evaluation.h"
+#include "UsedStyle.h"
 #include "WritingMode.h"
 
 #include <wtf/OrderedHashSet.h>
@@ -566,7 +568,7 @@ void FlexFormattingContext::handleCrossAxisAlignmentForFlexLines(const FlexLines
     if (!m_constraints.isMultiline)
         return;
 
-    auto alignedContent = m_constraints.style->alignContent().resolve(FlexFormattingUtils::contentAlignmentNormalBehavior());
+    auto alignedContent = UsedStyle { m_flexBox, m_constraints.style }.alignContent();
     auto position = alignedContent.position();
     auto distribution = alignedContent.distribution();
     auto safety = alignedContent.overflow();
@@ -771,7 +773,7 @@ LayoutUnit FlexFormattingContext::placeFlexItems(LayoutUnit crossAxisOffset, std
     auto numberOfAutoMargins = numberOfAutoMarginsInMainAxis(flexLayoutItems, availableFreeSpace);
     auto freeSpaceForAutoMargins = numberOfAutoMargins ? std::exchange(availableFreeSpace, 0_lu) : 0_lu;
     unsigned autoMarginIndex = 0;
-    auto resolvedJustifyContent = m_constraints.style->justifyContent().resolve(FlexFormattingUtils::contentAlignmentNormalBehavior());
+    auto resolvedJustifyContent = UsedStyle { m_flexBox, m_constraints.style }.justifyContent();
     auto justifyContentPosition = FlexFormattingUtils::resolveLeftRightAlignment(resolvedJustifyContent, m_constraints.style, m_constraints.isColumnOrRowReverse);
     auto distribution = resolvedJustifyContent.distribution();
     auto safety = resolvedJustifyContent.overflow();

@@ -143,9 +143,8 @@ public:
     NODELETE static bool hasDefiniteLogicalWidthForAspectRatioCrossSize(const RenderFlexibleBox&);
     NODELETE static std::optional<TextDirection> leftRightAxisDirectionFromStyle(const Style::ComputedStyle&);
 
-    NODELETE static const StyleContentAlignmentData& contentAlignmentNormalBehavior();
     NODELETE static ContentPosition resolveLeftRightAlignment(const StyleContentAlignmentData&, const Style::ComputedStyle&, bool isReversed);
-    static LayoutUnit initialJustifyContentOffset(const Style::ComputedStyle&, LayoutUnit availableFreeSpace, unsigned numberOfFlexItems, bool isReversed);
+    static LayoutUnit initialJustifyContentOffset(const RenderFlexibleBox&, LayoutUnit availableFreeSpace, unsigned numberOfFlexItems, bool isReversed);
     NODELETE static LayoutUnit justifyContentSpaceBetweenFlexItems(LayoutUnit availableFreeSpace, ContentDistribution, unsigned numberOfFlexItems, unsigned gapIndex);
     NODELETE static LayoutUnit alignmentOffset(LayoutUnit availableFreeSpace, ItemPosition, std::optional<LayoutUnit> ascent, std::optional<LayoutUnit> maxAscent, bool isWrapReverse);
     NODELETE static LayoutUnit contentAlignmentStartOverflow(LayoutUnit availableFreeSpace, ContentPosition, ContentDistribution, OverflowAlignment safety, bool isReverse);

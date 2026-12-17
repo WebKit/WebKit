@@ -32,7 +32,9 @@
 #include "LayoutBoxInlines.h"
 #include "LayoutState.h"
 #include "PlacedFloats.h"
+#include "RenderElementInlines.h"
 #include "TextUtil.h"
+#include "UsedStyle.h"
 
 namespace WebCore::Layout {
 
@@ -350,7 +352,7 @@ std::optional<LayoutUnit> InlineContentAligner::alignContentOffset(const Element
 {
     // https://drafts.csswg.org/css-align-3/#distribution-block
     CheckedRef rootStyle = rootBox.style();
-    auto alignment = rootStyle->alignContent().resolve();
+    auto alignment = rootBox.usedStyle().alignContent();
     // "normal otherwise behaves as start."
     if (alignment.isNormal() || alignment.isStartward())
         return { };

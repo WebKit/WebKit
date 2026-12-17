@@ -26,7 +26,6 @@
 
 #include <WebCore/RenderStyleConstants.h>
 #include <WebCore/StyleBaselineAlignmentPreference.h>
-#include <WebCore/StyleContentAlignmentData.h>
 #include <WebCore/StyleOverflowPosition.h>
 #include <WebCore/StyleValueTypes.h>
 
@@ -65,8 +64,6 @@ struct AlignContent {
     template<typename... F> constexpr decltype(auto) switchOn(NOESCAPE F&&...) const;
 
     constexpr bool operator==(const AlignContent&) const = default;
-
-    StyleContentAlignmentData resolve(std::optional<StyleContentAlignmentData> = std::nullopt) const;
 
 private:
     enum class PrimaryKind : uint8_t {
