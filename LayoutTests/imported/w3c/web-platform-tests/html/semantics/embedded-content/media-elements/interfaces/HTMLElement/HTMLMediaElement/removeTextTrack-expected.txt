@@ -1,0 +1,12 @@
+
+PASS removeTextTrack() removes a track added by addTextTrack() from audio
+PASS removeTextTrack() removes a track added by addTextTrack() from video
+PASS removeTextTrack() keeps the order of the remaining tracks
+PASS removeTextTrack() throws for a track that was already removed
+PASS removeTextTrack() throws for the track of a track element child
+PASS removeTextTrack() throws for the track of a track element that is not a child
+PASS removeTextTrack() throws for a track added to another media element
+PASS removeTextTrack() throws for an argument that is not a TextTrack
+PASS removeTextTrack() fires removetrack asynchronously at textTracks
+PASS addtrack and removetrack fire in order when both methods are called in the same task
+
