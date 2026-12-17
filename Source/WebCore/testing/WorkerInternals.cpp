@@ -35,6 +35,11 @@ bool WorkerInternals::isIOKitAvailable()
     return Internals::isIOKitAvailable();
 }
 
+bool WorkerInternals::supportsH264LowLatencyEncodingForMainAndHighProfiles()
+{
+    return Internals::supportsH264LowLatencyEncodingForMainAndHighProfiles();
+}
+
 #if ENABLE(WEBGL)
 void WorkerInternals::simulateEventForWebGLContext(SimulatedWebGLContextEvent event, WebGLRenderingContextBase& context)
 {

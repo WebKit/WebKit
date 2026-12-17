@@ -1208,6 +1208,9 @@ public:
 #endif
 
     NODELETE bool isHardwareVP9DecoderExpected();
+    // Whether the H.264 Main and High low-latency encoder signals that frames are not reordered, so that decoders do not hold frames.
+    // Static so that WorkerInternals can use it.
+    static bool supportsH264LowLatencyEncodingForMainAndHighProfiles();
 
 #if USE(AUDIO_SESSION)
     using AudioSessionCategory = WebCore::AudioSessionCategory;
