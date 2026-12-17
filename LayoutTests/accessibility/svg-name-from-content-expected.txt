@@ -1,0 +1,16 @@
+This test ensures SVG elements whose role allows name from content are named by their text.
+
+PASS: nameOf('small') === 'Small'
+PASS: nameOf('medium') === 'Medium'
+PASS: nameOf('button') === 'Submit'
+PASS: platformValueForW3CName(accessibilityController.accessibleElementById('titled')) === 'Large'
+PASS: nameOf('small') === 'Extra small'
+
+PASS successfullyParsed is true
+
+TEST COMPLETE
+Extra small
+Medium
+L
+Submit
+

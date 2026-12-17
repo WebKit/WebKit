@@ -1,0 +1,42 @@
+<!DOCTYPE HTML>
+<html>
+<head>
+<script src="../resources/accessibility-helper.js"></script>
+<script src="../resources/js-test.js"></script>
+</head>
+<body>
+
+<svg role="radiogroup" aria-label="Size" width="300" height="200">
+<g id="small" role="radio" aria-checked="true" tabindex="0"><circle cx="10" cy="10" r="8"/><text id="small-text" x="25" y="15">Small</text></g>
+<g id="medium" role="radio" aria-checked="false" tabindex="-1"><circle cx="10" cy="50" r="8"/><text x="25" y="55">Medium</text></g>
+<g id="titled" role="radio" aria-checked="false" tabindex="-1"><title>Large</title><circle cx="10" cy="90" r="8"/><text x="25" y="95">L</text></g>
+<g id="button" role="button" tabindex="0"><rect width="80" height="20" y="120"/><text x="5" y="135">Submit</text></g>
+</svg>
+
+<script>
+var output = "This test ensures SVG elements whose role allows name from content are named by their text.\n\n";
+
+function nameOf(id) {
+    var axElement = accessibilityController.accessibleElementById(id);
+    return stripAXPrefix(accessibilityController.platformName === "ios" ? axElement.description : axElement.title);
+}
+
+if (window.accessibilityController) {
+    window.jsTestIsAsync = true;
+
+    output += expect("nameOf('small')", "'Small'");
+    output += expect("nameOf('medium')", "'Medium'");
+    output += expect("nameOf('button')", "'Submit'");
+    output += expect("platformValueForW3CName(accessibilityController.accessibleElementById('titled'))", "'Large'");
+
+    setTimeout(async function() {
+        document.getElementById("small-text").textContent = "Extra small";
+        output += await expectAsync("nameOf('small')", "'Extra small'");
+
+        debug(output);
+        finishJSTest();
+    }, 0);
+}
+</script>
+</body>
+</html>

@@ -103,6 +103,8 @@ void AccessibilitySVGObject::accessibilityText(Vector<AccessibilityText>& textOr
     if (!descriptionText.isEmpty())
         textOrder.append(AccessibilityText(descriptionText, AccessibilityTextSource::Alternative));
 
+    visibleText(textOrder);
+
     String helptext = helpTextFromChildren(titleChild.get(), descChild.get(), descriptionText);
     if (!helptext.isEmpty())
         textOrder.append(AccessibilityText(WTF::move(helptext), AccessibilityTextSource::Help));
