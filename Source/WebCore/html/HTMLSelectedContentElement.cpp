@@ -86,9 +86,9 @@ void HTMLSelectedContentElement::removingSteps(RemovalType removalType, Containe
         select->queueSelectedContentUpdate();
 }
 
-void HTMLSelectedContentElement::movingSteps(MovingType movingType, ContainerNode& oldParent)
+void HTMLSelectedContentElement::movingSteps(MovingType movingType, ContainerNode& oldParent, Node& subtreeRoot)
 {
-    HTMLElement::movingSteps(movingType, oldParent);
+    HTMLElement::movingSteps(movingType, oldParent, subtreeRoot);
 
     RefPtr oldSelect = m_owningSelect;
     bool wasDisabled = m_isDisabled;

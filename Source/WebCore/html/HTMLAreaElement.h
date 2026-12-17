@@ -55,7 +55,7 @@ private:
     void attributeChanged(const QualifiedName&, const AtomString& oldValue, const AtomString& newValue, AttributeModificationReason) final;
     Node::NeedsPostConnectionSteps insertionSteps(InsertionType, ContainerNode& parentOfInsertedTree) final;
     void removingSteps(RemovalType, ContainerNode& oldParentOfRemovedTree) final;
-    void movingSteps(MovingType, ContainerNode& oldParent) final;
+    void movingSteps(MovingType, ContainerNode& oldParent, Node& subtreeRoot) final;
     bool supportsFocus() const final;
     AtomString target() const final;
     bool isKeyboardFocusable(const FocusEventData&) const final;

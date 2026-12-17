@@ -105,9 +105,9 @@ void HTMLAreaElement::removingSteps(RemovalType removalType, ContainerNode& oldP
     HTMLAnchorElement::removingSteps(removalType, oldParentOfRemovedTree);
 }
 
-void HTMLAreaElement::movingSteps(MovingType movingType, ContainerNode& oldParent)
+void HTMLAreaElement::movingSteps(MovingType movingType, ContainerNode& oldParent, Node& subtreeRoot)
 {
-    HTMLAnchorElement::movingSteps(movingType, oldParent);
+    HTMLAnchorElement::movingSteps(movingType, oldParent, subtreeRoot);
     notifyEnclosingMaps(oldParent);
     notifyEnclosingMaps(*this);
 }
