@@ -71,6 +71,7 @@ public:
 #if ENABLE(DAMAGE_TESTING)
     virtual void resetDamageHistoryForTesting() = 0;
     virtual void foreachRegionInDamageHistoryForTesting(NOESCAPE const Function<void(const WebCore::Region&)>&) const = 0;
+    virtual bool hasPendingRenderingUpdatesForTesting() const { return false; }
 #endif
 
 #if PLATFORM(GTK)

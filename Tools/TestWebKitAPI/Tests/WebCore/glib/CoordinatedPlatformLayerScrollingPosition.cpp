@@ -55,13 +55,13 @@ public:
         }
         m_layer->setContentsColor(Color::green);
         m_layer->setContentsRect({ 0, 0, 40, 40 });
-        m_layer->commitPendingRenderingUpdateProperties();
+        commitRenderingUpdate();
 
         m_compositingQueue->dispatchSync([this] {
             m_surface = SkSurfaces::Raster(SkImageInfo::MakeN32Premul(800, 600));
             m_root = SkiaCompositingLayer::create();
             m_root->setSize({ 800, 600 });
-            m_layer->flushCompositingState({ CompositionReason::RenderingUpdate });
+            m_layer->flushCompositingState({ CompositionReason::RenderingUpdate }, m_renderingUpdateID);
             m_root->setChildren({ Ref { m_layer->ensureTarget() } });
         });
     }
@@ -101,14 +101,29 @@ public:
         m_layer->commitPendingScrollingPosition();
     }
 
-    void compose(OptionSet<CompositionReason> reasons)
+    uint64_t commitRenderingUpdate()
     {
         assertIsMainThread();
-        if (reasons.contains(CompositionReason::RenderingUpdate))
-            m_layer->commitPendingRenderingUpdateProperties();
+        m_layer->commitPendingRenderingUpdateProperties(++m_renderingUpdateID);
+        return m_renderingUpdateID;
+    }
 
+    // Commits the pending changes in a new rendering update when composing for one.
+    void compose(OptionSet<CompositionReason> reasons)
+    {
+        if (reasons.contains(CompositionReason::RenderingUpdate))
+            commitRenderingUpdate();
+        composeRenderingUpdate(reasons, m_renderingUpdateID);
+    }
+
+    // Composes up to an already committed rendering update.
+    void composeRenderingUpdate(OptionSet<CompositionReason> reasons, uint64_t renderingUpdateID)
+    {
+        std::optional<uint64_t> composedRenderingUpdateID;
+        if (reasons.contains(CompositionReason::RenderingUpdate))
+            composedRenderingUpdateID = renderingUpdateID;
         m_compositingQueue->dispatchSync([&] {
-            m_layer->flushCompositingState(reasons);
+            m_layer->flushCompositingState(reasons, composedRenderingUpdateID);
             m_layer->flushScrollingPositionChanges(reasons);
         });
     }
@@ -132,6 +147,7 @@ private:
     Ref<CoordinatedPlatformLayer> m_layer;
     RefPtr<SkiaCompositingLayer> m_root;
     sk_sp<SkSurface> m_surface;
+    uint64_t m_renderingUpdateID { 0 };
 };
 
 TEST(CoordinatedPlatformLayerScrollingPosition, ScrollingPositionCommittedAfterTheMainPositionWins)
@@ -299,6 +315,60 @@ TEST(CoordinatedPlatformLayerScrollingPosition, ScrollingBoundsOriginCommittedAg
 
     EXPECT_TRUE(scene.isLayerDrawnAt(400));
     EXPECT_FALSE(scene.isLayerDrawnAt(100));
+}
+
+// Each pending rendering update is resolved against the scrolling position with the main position it committed.
+TEST(CoordinatedPlatformLayerScrollingPosition, ScrollingPositionCommittedBetweenTwoPendingRenderingUpdates)
+{
+    WTF::initializeMainThread();
+
+    ScrollingPositionScene scene;
+    scene.setMainPosition({ 0, 100 });
+    auto firstRenderingUpdateID = scene.commitRenderingUpdate();
+    scene.commitScrollingPosition({ 0, 400 });
+    scene.setMainPosition({ 0, 200 });
+    auto secondRenderingUpdateID = scene.commitRenderingUpdate();
+
+    scene.composeRenderingUpdate({ CompositionReason::RenderingUpdate }, firstRenderingUpdateID);
+    EXPECT_TRUE(scene.isLayerDrawnAt(400));
+
+    scene.composeRenderingUpdate({ CompositionReason::RenderingUpdate }, secondRenderingUpdateID);
+    EXPECT_TRUE(scene.isLayerDrawnAt(200));
+    EXPECT_FALSE(scene.isLayerDrawnAt(400));
+}
+
+TEST(CoordinatedPlatformLayerScrollingPosition, ScrollingPositionCommittedBetweenTwoRenderingUpdatesComposedTogether)
+{
+    WTF::initializeMainThread();
+
+    ScrollingPositionScene scene;
+    scene.setMainPosition({ 0, 100 });
+    scene.commitRenderingUpdate();
+    scene.commitScrollingPosition({ 0, 400 });
+    scene.setMainPosition({ 0, 200 });
+    auto secondRenderingUpdateID = scene.commitRenderingUpdate();
+
+    scene.composeRenderingUpdate({ CompositionReason::RenderingUpdate, CompositionReason::AsyncScrolling }, secondRenderingUpdateID);
+    EXPECT_TRUE(scene.isLayerDrawnAt(200));
+    EXPECT_FALSE(scene.isLayerDrawnAt(400));
+}
+
+TEST(CoordinatedPlatformLayerScrollingPosition, ScrollingPositionCommittedAfterTwoPendingRenderingUpdatesWins)
+{
+    WTF::initializeMainThread();
+
+    ScrollingPositionScene scene;
+    scene.setMainPosition({ 0, 100 });
+    auto firstRenderingUpdateID = scene.commitRenderingUpdate();
+    scene.setMainPosition({ 0, 200 });
+    auto secondRenderingUpdateID = scene.commitRenderingUpdate();
+    scene.commitScrollingPosition({ 0, 400 });
+
+    scene.composeRenderingUpdate({ CompositionReason::RenderingUpdate }, firstRenderingUpdateID);
+    EXPECT_TRUE(scene.isLayerDrawnAt(400));
+
+    scene.composeRenderingUpdate({ CompositionReason::RenderingUpdate }, secondRenderingUpdateID);
+    EXPECT_TRUE(scene.isLayerDrawnAt(400));
 }
 
 } // namespace TestWebKitAPI

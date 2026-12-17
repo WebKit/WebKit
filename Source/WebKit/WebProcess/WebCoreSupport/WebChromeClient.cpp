@@ -2835,6 +2835,17 @@ void WebChromeClient::foreachRegionInDamageHistoryForTesting(Function<void(const
     if (const RefPtr drawingArea = m_page->drawingArea())
         drawingArea->foreachRegionInDamageHistoryForTesting(WTF::move(callback));
 }
+
+bool WebChromeClient::hasPendingRenderingUpdatesForTesting() const
+{
+    if (!m_page)
+        return false;
+
+    if (const RefPtr drawingArea = m_page->drawingArea())
+        return drawingArea->hasPendingRenderingUpdatesForTesting();
+
+    return false;
+}
 #endif
 
 void WebChromeClient::setNeedsFixedContainerEdgesUpdate()

@@ -71,19 +71,19 @@ public:
         {
         }
 
-        bool isEmpty() const { return layersAdded.isEmpty() && layersChanged.isEmpty() && layersRemoved.isEmpty() && !viewportSize; }
+        bool isEmpty() const { return layersAdded.isEmpty() && layersRemoved.isEmpty() && !hasLayerChanges && !viewportSize; }
 
         uint64_t id { 0 };
         std::optional<ViewportSize> viewportSize;
         HashSet<Ref<WebCore::CoordinatedPlatformLayer>> layersAdded;
-        HashSet<Ref<WebCore::CoordinatedPlatformLayer>> layersChanged;
         HashSet<Ref<WebCore::CoordinatedPlatformLayer>> layersRemoved;
+        bool hasLayerChanges { false };
     };
 
-    std::optional<RenderingUpdate> takeRenderingUpdate();
+    Vector<RenderingUpdate, 2> takeRenderingUpdates(uint64_t renderingUpdateID);
 
     enum class ChangedPreRenderedTiles : bool { No, Yes };
-    ChangedPreRenderedTiles flushCompositingState(const OptionSet<WebCore::CompositionReason>&, std::optional<RenderingUpdate>&&);
+    ChangedPreRenderedTiles flushCompositingState(const OptionSet<WebCore::CompositionReason>&, Vector<RenderingUpdate, 2>&&, std::optional<uint64_t> renderingUpdateID);
     void invalidate();
 
     void invalidateCommittedLayers();

@@ -105,6 +105,7 @@ private:
 #if ENABLE(DAMAGE_TESTING)
     void resetDamageHistoryForTesting() override;
     void foreachRegionInDamageHistoryForTesting(NOESCAPE const Function<void(const WebCore::Region&)>&) const override;
+    bool hasPendingRenderingUpdatesForTesting() const override;
 #endif
 
 #if PLATFORM(GTK)

@@ -425,6 +425,11 @@ void DrawingAreaCoordinatedGraphics::foreachRegionInDamageHistoryForTesting(NOES
 
     m_renderer->foreachRegionInDamageHistoryForTesting(callback);
 }
+
+bool DrawingAreaCoordinatedGraphics::hasPendingRenderingUpdatesForTesting() const
+{
+    return m_renderer ? m_renderer->hasPendingRenderingUpdatesForTesting() : false;
+}
 #endif
 
 void DrawingAreaCoordinatedGraphics::fillGLInformation(RenderProcessInfo&& info, CompletionHandler<void(RenderProcessInfo&&)>&& completionHandler)

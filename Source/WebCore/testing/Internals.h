@@ -1824,6 +1824,7 @@ public:
         Vector<Ref<DOMRectReadOnly>> rects;
     };
     ExceptionOr<Vector<FrameDamage>> getFrameDamageHistory() const;
+    ExceptionOr<bool> hasPendingRenderingUpdatesForTesting() const;
 #endif
 
     ExceptionOr<Ref<ReadableStream>> readableStreamFromMessagePort(JSDOMGlobalObject&, MessagePort&);

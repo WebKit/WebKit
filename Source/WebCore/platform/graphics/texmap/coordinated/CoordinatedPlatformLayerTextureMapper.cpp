@@ -1052,7 +1052,7 @@ void CoordinatedPlatformLayer::flushScrollingPositionChanges(const OptionSet<Com
         layer.setBoundsOrigin(*boundsOrigin);
 }
 
-void CoordinatedPlatformLayer::flushCompositingState(const OptionSet<CompositionReason>& reasons)
+void CoordinatedPlatformLayer::flushCompositingState(const OptionSet<CompositionReason>& reasons, std::optional<uint64_t>)
 {
     ASSERT(!isMainThread());
     Locker locker { m_lock };

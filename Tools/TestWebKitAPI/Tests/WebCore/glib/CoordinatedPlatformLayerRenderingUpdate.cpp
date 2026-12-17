@@ -48,8 +48,9 @@ using namespace WebCore;
 // whose contents are a solid color. Main thread and compositor steps are
 // driven explicitly:
 //   - commit(): is what CoordinatedSceneState::flush() does at the end of a
-//     rendering update.
-//   - compose(): is what the compositor does.
+//     rendering update, with a new rendering update ID.
+//   - compose(): is what the compositor does, by default for the last
+//     committed rendering update.
 class RenderingUpdateScene {
 public:
     RenderingUpdateScene()
@@ -114,19 +115,38 @@ public:
         m_parent->setChildren({ });
     }
 
+    // The child covers the parent background where its color is checked.
+    void setParentBackgroundColor(const Color& color)
+    {
+        assertIsMainThread();
+        m_parent->setBackgroundColor(color);
+    }
+
     bool commit()
     {
         assertIsMainThread();
-        bool didCommit = m_parent->commitPendingRenderingUpdateProperties();
-        didCommit |= m_child->commitPendingRenderingUpdateProperties();
+        ++m_renderingUpdateID;
+        bool didCommit = m_parent->commitPendingRenderingUpdateProperties(m_renderingUpdateID);
+        didCommit |= m_child->commitPendingRenderingUpdateProperties(m_renderingUpdateID);
         return didCommit;
     }
 
+    uint64_t renderingUpdateID() const { return m_renderingUpdateID; }
+
     void compose(OptionSet<CompositionReason> reasons)
     {
+        compose(reasons, m_renderingUpdateID);
+    }
+
+    // Like the compositor, the rendering update ID is only given to compositions for a rendering update.
+    void compose(OptionSet<CompositionReason> reasons, uint64_t renderingUpdateID)
+    {
+        std::optional<uint64_t> composedRenderingUpdateID;
+        if (reasons.contains(CompositionReason::RenderingUpdate))
+            composedRenderingUpdateID = renderingUpdateID;
         m_compositingQueue->dispatchSync([&] {
             for (auto& layer : { m_parent.ptr(), m_child.ptr() }) {
-                layer->flushCompositingState(reasons);
+                layer->flushCompositingState(reasons, composedRenderingUpdateID);
                 layer->flushScrollingPositionChanges(reasons);
             }
         });
@@ -159,6 +179,7 @@ private:
     Ref<CoordinatedPlatformLayer> m_child;
     RefPtr<SkiaCompositingLayer> m_root;
     sk_sp<SkSurface> m_surface;
+    uint64_t m_renderingUpdateID { 0 };
 };
 
 class CompositionTrackingClient final : public CoordinatedPlatformLayer::Client {
@@ -299,22 +320,22 @@ TEST(CoordinatedPlatformLayerRenderingUpdate, ChangesRequireCompositionBeforeCom
         layer->setPosition({ 0, 100 });
     }
     EXPECT_TRUE(layer->isCompositionRequiredOrOngoing());
-    EXPECT_TRUE(layer->commitPendingRenderingUpdateProperties());
+    EXPECT_TRUE(layer->commitPendingRenderingUpdateProperties(1));
     client.didFinishRenderingUpdate();
 
     // Main thread only property.
     layer->setOpacity(0.5);
     EXPECT_TRUE(layer->isCompositionRequiredOrOngoing());
-    EXPECT_TRUE(layer->commitPendingRenderingUpdateProperties());
+    EXPECT_TRUE(layer->commitPendingRenderingUpdateProperties(2));
     client.didFinishRenderingUpdate();
 
     // Shape clip path, which used to not notify at all.
     layer->setClipPath({ }, WindRule::NonZero);
     EXPECT_TRUE(layer->isCompositionRequiredOrOngoing());
-    EXPECT_TRUE(layer->commitPendingRenderingUpdateProperties());
+    EXPECT_TRUE(layer->commitPendingRenderingUpdateProperties(3));
     client.didFinishRenderingUpdate();
 
-    EXPECT_FALSE(layer->commitPendingRenderingUpdateProperties());
+    EXPECT_FALSE(layer->commitPendingRenderingUpdateProperties(4));
     EXPECT_FALSE(layer->isCompositionRequiredOrOngoing());
 }
 
@@ -330,11 +351,83 @@ TEST(CoordinatedPlatformLayerRenderingUpdate, ChangesNotifyOncePerRenderingUpdat
     layer->setBackgroundColor(Color::red);
     EXPECT_EQ(client.compositionRequiredCount(), 1u);
 
-    EXPECT_TRUE(layer->commitPendingRenderingUpdateProperties());
+    EXPECT_TRUE(layer->commitPendingRenderingUpdateProperties(1));
     client.didFinishRenderingUpdate();
 
     layer->setOpacity(1);
     EXPECT_EQ(client.compositionRequiredCount(), 2u);
+}
+
+// The main thread can commit the next rendering update while the previous one is still waiting to be composed.
+TEST(CoordinatedPlatformLayerRenderingUpdate, PendingRenderingUpdatesAreAppliedInOrder)
+{
+    WTF::initializeMainThread();
+
+    RenderingUpdateScene scene;
+    scene.setChildColor(Color::red);
+    EXPECT_TRUE(scene.commit());
+    auto firstRenderingUpdateID = scene.renderingUpdateID();
+    scene.setChildColor(Color::blue);
+    EXPECT_TRUE(scene.commit());
+
+    scene.compose({ CompositionReason::RenderingUpdate }, firstRenderingUpdateID);
+    EXPECT_EQ(scene.childColor(), SK_ColorRED);
+
+    scene.compose({ CompositionReason::RenderingUpdate });
+    EXPECT_EQ(scene.childColor(), SK_ColorBLUE);
+}
+
+TEST(CoordinatedPlatformLayerRenderingUpdate, ComposingARenderingUpdateAppliesThePreviousPendingOnes)
+{
+    WTF::initializeMainThread();
+
+    RenderingUpdateScene scene;
+    scene.setChildColor(Color::red);
+    EXPECT_TRUE(scene.commit());
+    scene.setChildColor(Color::blue);
+    EXPECT_TRUE(scene.commit());
+
+    scene.compose({ CompositionReason::RenderingUpdate });
+    EXPECT_EQ(scene.childColor(), SK_ColorBLUE);
+}
+
+TEST(CoordinatedPlatformLayerRenderingUpdate, ComposingARenderingUpdateAppliesPreviousOnesOfLayersNotChangedByIt)
+{
+    WTF::initializeMainThread();
+
+    RenderingUpdateScene scene;
+    scene.setChildColor(Color::red);
+    EXPECT_TRUE(scene.commit());
+
+    // The child has no changes in this rendering update.
+    scene.setParentBackgroundColor(Color::blue);
+    EXPECT_TRUE(scene.commit());
+
+    scene.compose({ CompositionReason::RenderingUpdate });
+    EXPECT_EQ(scene.childColor(), SK_ColorRED);
+}
+
+TEST(CoordinatedPlatformLayerRenderingUpdate, PendingRenderingUpdatesAreNotAppliedByOtherCompositions)
+{
+    WTF::initializeMainThread();
+
+    RenderingUpdateScene scene;
+    scene.setChildColor(Color::red);
+    EXPECT_TRUE(scene.commit());
+    auto firstRenderingUpdateID = scene.renderingUpdateID();
+    scene.setChildColor(Color::blue);
+    EXPECT_TRUE(scene.commit());
+
+    scene.compose({ CompositionReason::RenderingUpdate }, firstRenderingUpdateID);
+    EXPECT_EQ(scene.childColor(), SK_ColorRED);
+
+    scene.compose({ CompositionReason::AsyncScrolling });
+    EXPECT_EQ(scene.childColor(), SK_ColorRED);
+    scene.compose({ CompositionReason::Animation });
+    EXPECT_EQ(scene.childColor(), SK_ColorRED);
+
+    scene.compose({ CompositionReason::RenderingUpdate });
+    EXPECT_EQ(scene.childColor(), SK_ColorBLUE);
 }
 
 } // namespace TestWebKitAPI

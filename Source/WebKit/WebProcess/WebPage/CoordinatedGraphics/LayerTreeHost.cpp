@@ -57,6 +57,7 @@
 #include <wtf/TZoneMallocInlines.h>
 #include <wtf/glib/RunLoopSourcePriority.h>
 #include <wtf/text/StringToIntegerConversion.h>
+#include <wtf/text/UTF8CStringView.h>
 
 namespace WebKit {
 using namespace WebCore;
@@ -131,13 +132,13 @@ uint64_t LayerTreeHost::surfaceID() const
 
 void LayerTreeHost::scheduleRenderingUpdate()
 {
-    WTFEmitSignpost(this, LayerTreeHostScheduleRenderingUpdate, "isWaitingForRenderer %s", m_isWaitingForRenderer ? "yes" : "no");
+    WTFEmitSignpost(this, LayerTreeHostScheduleRenderingUpdate, "canUpdateRendering %s", canUpdateRendering() ? "yes" : "no");
 
     if (m_layerTreeStateIsFrozen || m_isSuspended || m_webPage->size().isEmpty())
         return;
 
-    if (m_isWaitingForRenderer) {
-        m_scheduledWhileWaitingForRenderer = true;
+    if (!canUpdateRendering()) {
+        m_pendingRenderingUpdateSchedule = true;
         return;
     }
 
@@ -152,9 +153,24 @@ void LayerTreeHost::scheduleRenderingUpdateRunLoopObserver()
     WindowEventLoop::breakToAllowRenderingUpdate();
 }
 
+static unsigned maximumPendingRenderingUpdates()
+{
+    static std::once_flag onceFlag;
+    // By default, we allow starting a new rendering update while the previous one is being composited.
+    static unsigned maxRenderingUpdates = 2;
+
+    std::call_once(onceFlag, [] {
+        auto disablePipelinedUpdates = UTF8CStringView::unsafeFromUTF8(getenv("WEBKIT_DISABLE_PIPELINED_RENDERING_UPDATES"));
+        if (disablePipelinedUpdates && disablePipelinedUpdates != "0"_s)
+            maxRenderingUpdates = 1;
+    });
+
+    return maxRenderingUpdates;
+}
+
 bool LayerTreeHost::canUpdateRendering() const
 {
-    return !m_isWaitingForRenderer;
+    return m_pendingRenderingUpdates.size() < maximumPendingRenderingUpdates();
 }
 
 void LayerTreeHost::updateRendering()
@@ -222,6 +238,8 @@ void LayerTreeHost::updateRendering()
     if (m_waitUntilPaintingFinished) {
         m_sceneState->waitUntilPaintingFinished();
         m_waitUntilPaintingFinished = false;
+        if (m_forcedRepaintAsyncCallback)
+            m_forcedRepaintRenderingUpdateID = m_renderingUpdateID;
     }
 }
 
@@ -264,7 +282,7 @@ void LayerTreeHost::updateRenderingWithForcedRepaint()
         return;
     }
 
-    if (m_isWaitingForRenderer) {
+    if (!canUpdateRendering()) {
         if (m_forcedRepaintAsyncCallback)
             m_pendingForceRepaint = true;
         return;
@@ -301,10 +319,10 @@ bool LayerTreeHost::ensureDrawing()
 void LayerTreeHost::sizeDidChange()
 {
     m_pendingResize = true;
-    if (m_isWaitingForRenderer)
-        scheduleRenderingUpdate();
-    else
+    if (canUpdateRendering())
         updateRendering();
+    else
+        scheduleRenderingUpdate();
 }
 
 void LayerTreeHost::suspend()
@@ -449,26 +467,37 @@ void LayerTreeHost::didRenderFrame()
 
 void LayerTreeHost::requestCompositionForRenderingUpdate()
 {
-    m_isWaitingForRenderer = true;
-    m_compositor->requestCompositionForRenderingUpdate(m_renderingUpdateID, [this] {
-        WTFBeginSignpost(this, DidComposite);
+    ASSERT(canUpdateRendering());
+    m_pendingRenderingUpdates.append(m_renderingUpdateID);
+    m_compositor->requestCompositionForRenderingUpdate(m_renderingUpdateID);
+    WTFEmitSignpost(this, RequestCompositionForRenderingUpdate, "renderingUpdateID %" PRIu64, m_renderingUpdateID);
+}
 
-        if (!m_pendingForceRepaint && m_forcedRepaintAsyncCallback)
-            m_forcedRepaintAsyncCallback();
+void LayerTreeHost::didCompositeRenderingUpdate(uint64_t renderingUpdateID)
+{
+    WTFBeginSignpost(this, DidComposite, "renderingUpdateID %" PRIu64, renderingUpdateID);
 
-        m_isWaitingForRenderer = false;
-        bool scheduledWhileWaitingForRenderer = std::exchange(m_scheduledWhileWaitingForRenderer, false);
-        if (m_pendingForceRepaint) {
-            if (!m_layerTreeStateIsFrozen)
-                updateRenderingWithForcedRepaint();
-            else if (m_forcedRepaintAsyncCallback)
-                m_forcedRepaintAsyncCallback();
-        } else if (!m_isSuspended && !m_layerTreeStateIsFrozen && scheduledWhileWaitingForRenderer)
-            scheduleRenderingUpdateRunLoopObserver();
-
-        WTFEndSignpost(this, DidComposite);
+    ASSERT(!m_pendingRenderingUpdates.isEmpty() && m_pendingRenderingUpdates.first() <= renderingUpdateID);
+    m_pendingRenderingUpdates.removeAllMatching([renderingUpdateID](uint64_t id) {
+        return id <= renderingUpdateID;
     });
-    WTFEmitSignpost(this, RequestCompositionForRenderingUpdate);
+
+    if (m_forcedRepaintRenderingUpdateID && *m_forcedRepaintRenderingUpdateID <= renderingUpdateID) {
+        m_forcedRepaintRenderingUpdateID = std::nullopt;
+        if (m_forcedRepaintAsyncCallback)
+            m_forcedRepaintAsyncCallback();
+    }
+
+    bool pendingRenderingUpdateSchedule = std::exchange(m_pendingRenderingUpdateSchedule, false);
+    if (m_pendingForceRepaint) {
+        if (!m_layerTreeStateIsFrozen)
+            updateRenderingWithForcedRepaint();
+        else if (m_forcedRepaintAsyncCallback)
+            m_forcedRepaintAsyncCallback();
+    } else if (!m_isSuspended && !m_layerTreeStateIsFrozen && pendingRenderingUpdateSchedule)
+        scheduleRenderingUpdateRunLoopObserver();
+
+    WTFEndSignpost(this, DidComposite);
 }
 
 #if PLATFORM(GTK)
@@ -540,10 +569,10 @@ void LayerTreeHost::adjustTransientZoom(double scale, FloatPoint origin, FloatPo
 
     applyTransientZoomToLayers(m_transientZoomScale, m_transientZoomOrigin);
 
-    if (m_isWaitingForRenderer)
-        scheduleRenderingUpdate();
-    else
+    if (canUpdateRendering())
         updateRendering();
+    else
+        scheduleRenderingUpdate();
 }
 
 void LayerTreeHost::commitTransientZoom(double scale, FloatPoint origin, FloatPoint unscrolledOrigin)
@@ -596,6 +625,11 @@ void LayerTreeHost::foreachRegionInDamageHistoryForTesting(NOESCAPE const Functi
     Locker locker { m_frameDamageHistoryForTestingLock };
     for (const auto& region : m_frameDamageHistoryForTesting)
         callback(region);
+}
+
+bool LayerTreeHost::hasPendingRenderingUpdatesForTesting() const
+{
+    return !m_pendingRenderingUpdates.isEmpty();
 }
 #endif
 

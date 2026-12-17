@@ -137,14 +137,14 @@ void ThreadedCompositor::invalidate()
     {
         Locker locker { m_state.lock };
         stopRenderTimer();
-        m_state.didCompositeRenderingUpdateFunction = nullptr;
         m_state.state = State::Invalidated;
     }
 
     m_didCompositeRunLoopObserver->invalidate();
     m_workQueue->dispatchSync([this] {
         // Update the scene at this point ensures the layers state are correctly propagated.
-        m_sceneState->flushCompositingState(CompositionReason::RenderingUpdate, m_sceneState->takeRenderingUpdate());
+        auto maxRenderingUpdateId = std::numeric_limits<uint64_t>::max();
+        m_sceneState->flushCompositingState(CompositionReason::RenderingUpdate, m_sceneState->takeRenderingUpdates(maxRenderingUpdateId), maxRenderingUpdateId);
 
         m_sceneState->invalidateCommittedLayers();
         m_surface->willDestroyGLContext();
@@ -249,10 +249,10 @@ void ThreadedCompositor::preferredBufferFormatsDidChange()
 void ThreadedCompositor::pendingTilesDidChange()
 {
     Locker locker { m_state.lock };
-    if (!m_state.isWaitingForTiles || !m_state.renderingUpdateID)
+    if (!m_state.isWaitingForTiles || m_state.renderingUpdates.isEmpty())
         return;
 
-    if (m_sceneState->hasPendingTiles(*m_state.renderingUpdateID))
+    if (m_sceneState->hasPendingTiles(m_state.renderingUpdates.first()))
         return;
 
     m_state.isWaitingForTiles = false;
@@ -438,7 +438,6 @@ void ThreadedCompositor::renderLayerTree()
 
     OptionSet<CompositionReason> reasons;
     std::optional<uint64_t> renderingUpdateID;
-    bool shouldNotifiyDidComposite = false;
     {
         Locker locker { m_state.lock };
 
@@ -456,34 +455,49 @@ void ThreadedCompositor::renderLayerTree()
                 reasons.remove(CompositionReason::RenderingUpdate);
                 m_state.reasons.add(CompositionReason::RenderingUpdate);
             } else {
-                shouldNotifiyDidComposite = !!m_state.didCompositeRenderingUpdateFunction;
-                renderingUpdateID = std::exchange(m_state.renderingUpdateID, std::nullopt);
+                auto index = m_state.renderingUpdates.reverseFindIf([&](const auto& item) {
+                    return !m_sceneState->hasPendingTiles(item);
+                });
+                ASSERT(index != notFound);
+                renderingUpdateID = m_state.renderingUpdates[index];
+                m_state.renderingUpdates.removeAt(0, index + 1);
+                if (!m_state.renderingUpdates.isEmpty()) {
+                    m_state.reasons.add(CompositionReason::RenderingUpdate);
+                    m_state.isWaitingForTiles = true;
+                }
             }
         }
 
         ASSERT(m_state.state == State::Scheduled);
         m_state.state = State::InProgress;
-
-        ASSERT(!reasons.contains(CompositionReason::RenderingUpdate) || !m_state.isWaitingForTiles);
     }
 
-    std::optional<CoordinatedSceneState::RenderingUpdate> renderingUpdate;
+    Vector<CoordinatedSceneState::RenderingUpdate, 2> renderingUpdates;
     if (renderingUpdateID) {
-        renderingUpdate = m_sceneState->takeRenderingUpdate();
-        if (renderingUpdate) {
-            ASSERT(renderingUpdate->id == *renderingUpdateID);
-            if (renderingUpdate->viewportSize) {
-                m_viewportSize = renderingUpdate->viewportSize->size;
-                m_deviceScaleFactor = renderingUpdate->viewportSize->deviceScaleFactor;
-            }
+        renderingUpdates = m_sceneState->takeRenderingUpdates(*renderingUpdateID);
+        auto index = renderingUpdates.reverseFindIf([](const auto& item) {
+            return item.viewportSize.has_value();
+        });
+        if (index != notFound) {
+            auto& viewportSize = renderingUpdates[index].viewportSize;
+            m_viewportSize = viewportSize->size;
+            m_deviceScaleFactor = viewportSize->deviceScaleFactor;
         }
     }
 
     auto flushCompositingState = [&] {
         WTFBeginSignpost(this, FlushCompositingState);
-        if (m_sceneState->flushCompositingState(reasons, WTF::move(renderingUpdate)) == CoordinatedSceneState::ChangedPreRenderedTiles::Yes)
+        if (m_sceneState->flushCompositingState(reasons, WTF::move(renderingUpdates), renderingUpdateID) == CoordinatedSceneState::ChangedPreRenderedTiles::Yes)
             preRenderedTilesDidChange();
         WTFEndSignpost(this, FlushCompositingState);
+    };
+
+    auto scheduleDidCompositeRenderingUpdateIfNeeded = [&] {
+        if (!renderingUpdateID)
+            return;
+
+        m_lastCompositedRenderingUpdateID.store(*renderingUpdateID);
+        m_didCompositeRunLoopObserver->schedule(&RunLoop::mainSingleton());
     };
 
     if (m_viewportSize.isEmpty()) {
@@ -492,8 +506,7 @@ void ThreadedCompositor::renderLayerTree()
         // applies the new size when the view gets one, can run. No frame is sent, so frameComplete() is
         // not called for this composition: call it here to leave the InProgress state.
         flushCompositingState();
-        if (shouldNotifiyDidComposite)
-            m_didCompositeRunLoopObserver->schedule(&RunLoop::mainSingleton());
+        scheduleDidCompositeRenderingUpdateIfNeeded();
         frameComplete();
         return;
     }
@@ -513,8 +526,7 @@ void ThreadedCompositor::renderLayerTree()
 
     updateFPSCounter();
 
-    if (shouldNotifiyDidComposite)
-        m_didCompositeRunLoopObserver->schedule(&RunLoop::mainSingleton());
+    scheduleDidCompositeRenderingUpdateIfNeeded();
 
     WTFEmitSignpost(this, DidRenderFrame, "reasons: %s", makeUTF8CString(reasonsToString(reasons)));
 
@@ -529,16 +541,14 @@ void ThreadedCompositor::renderLayerTree()
     });
 }
 
-void ThreadedCompositor::requestCompositionForRenderingUpdate(uint64_t renderingUpdateID, Function<void()>&& didCompositeFunction)
+void ThreadedCompositor::requestCompositionForRenderingUpdate(uint64_t renderingUpdateID)
 {
     ASSERT(RunLoop::isMain());
     Locker locker { m_state.lock };
     m_state.reasons.add(CompositionReason::RenderingUpdate);
-    m_state.renderingUpdateID = renderingUpdateID;
-    ASSERT(!m_state.didCompositeRenderingUpdateFunction);
-    m_state.didCompositeRenderingUpdateFunction = WTF::move(didCompositeFunction);
-    if (m_sceneState->hasPendingTiles(renderingUpdateID))
-        m_state.isWaitingForTiles = true;
+    ASSERT(m_state.renderingUpdates.size() < 2);
+    m_state.renderingUpdates.append(renderingUpdateID);
+    m_state.isWaitingForTiles = m_sceneState->hasPendingTiles(m_state.renderingUpdates.first());
     scheduleUpdateLocked();
 }
 
@@ -624,13 +634,11 @@ RunLoop* ThreadedCompositor::runLoop()
 void ThreadedCompositor::didCompositeRunLoopObserverFired()
 {
     m_didCompositeRunLoopObserver->invalidate();
-    Function<void()> didCompositeFunction;
-    {
-        Locker locker { m_state.lock };
-        didCompositeFunction = std::exchange(m_state.didCompositeRenderingUpdateFunction, nullptr);
-    }
-    if (didCompositeFunction)
-        didCompositeFunction();
+    if (!m_layerTreeHost)
+        return;
+
+    if (auto renderingUpdateID = m_lastCompositedRenderingUpdateID.exchange(0))
+        m_layerTreeHost->didCompositeRenderingUpdate(renderingUpdateID);
 }
 
 void ThreadedCompositor::initializeFPSCounter()

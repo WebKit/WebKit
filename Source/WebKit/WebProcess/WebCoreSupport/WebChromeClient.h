@@ -646,6 +646,7 @@ private:
 #if ENABLE(DAMAGE_TESTING)
     void resetDamageHistoryForTesting() final;
     void foreachRegionInDamageHistoryForTesting(Function<void(const WebCore::Region&)>&& callback) const final;
+    bool hasPendingRenderingUpdatesForTesting() const final;
 #endif
 
     void setNeedsFixedContainerEdgesUpdate() final;

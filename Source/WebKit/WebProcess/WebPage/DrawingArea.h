@@ -189,6 +189,7 @@ public:
 #if ENABLE(DAMAGE_TESTING)
     virtual void resetDamageHistoryForTesting() { }
     virtual void foreachRegionInDamageHistoryForTesting(NOESCAPE const Function<void(const WebCore::Region&)>&) const { }
+    virtual bool hasPendingRenderingUpdatesForTesting() const { return false; }
 #endif
 
     virtual void adoptLayersFromDrawingArea(DrawingArea&) { }

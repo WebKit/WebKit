@@ -890,6 +890,7 @@ enum LayerType {
     undefined lowerAllFrameMemoryMonitorLimits();
 
     [Conditional=DAMAGE_TESTING] sequence<FrameDamage> getFrameDamageHistory();
+    [Conditional=DAMAGE_TESTING] boolean hasPendingRenderingUpdatesForTesting();
 
     // Flags for layerTreeAsText.
     const unsigned short LAYER_TREE_INCLUDES_VISIBLE_RECTS = 1;

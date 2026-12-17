@@ -114,12 +114,9 @@ bool CoordinatedSceneState::flush(uint64_t renderingUpdateID)
         renderingUpdate.layersRemoved = WTF::move(m_layersToRemove);
     }
 
-    if (m_rootLayer->commitPendingRenderingUpdateProperties())
-        renderingUpdate.layersChanged.add(m_rootLayer);
-    for (Ref layer : m_layers) {
-        if (layer->commitPendingRenderingUpdateProperties())
-            renderingUpdate.layersChanged.add(layer);
-    }
+    renderingUpdate.hasLayerChanges = m_rootLayer->commitPendingRenderingUpdateProperties(renderingUpdateID);
+    for (Ref layer : m_layers)
+        renderingUpdate.hasLayerChanges |= layer->commitPendingRenderingUpdateProperties(renderingUpdateID);
 
     if (renderingUpdate.isEmpty()) {
         // Make sure a composition is requested if the rendering update has pending tiles.
@@ -148,42 +145,40 @@ void CoordinatedSceneState::commitPendingScrollingPositions()
         layer->commitPendingScrollingPosition();
 }
 
-std::optional<CoordinatedSceneState::RenderingUpdate> CoordinatedSceneState::takeRenderingUpdate()
+Vector<CoordinatedSceneState::RenderingUpdate, 2> CoordinatedSceneState::takeRenderingUpdates(uint64_t renderingUpdateID)
 {
     Locker locker { m_renderingUpdatesQueueLock };
-    // FIXME: For now the queue can only have at most one item because
-    // we don't allow a layer flush until the previous composition has
-    // finished.
-    ASSERT(m_renderingUpdatesQueue.size() <= 1);
-    if (m_renderingUpdatesQueue.isEmpty())
-        return std::nullopt;
+    Vector<RenderingUpdate, 2> renderingUpdates;
+    ASSERT(m_renderingUpdatesQueue.size() <= 2);
+    while (!m_renderingUpdatesQueue.isEmpty() && m_renderingUpdatesQueue.first().id <= renderingUpdateID)
+        renderingUpdates.append(m_renderingUpdatesQueue.takeFirst());
 
-    return m_renderingUpdatesQueue.takeFirst();
+    return renderingUpdates;
 }
 
-CoordinatedSceneState::ChangedPreRenderedTiles CoordinatedSceneState::flushCompositingState(const OptionSet<CompositionReason>& reasons, std::optional<RenderingUpdate>&& renderingUpdate)
+CoordinatedSceneState::ChangedPreRenderedTiles CoordinatedSceneState::flushCompositingState(const OptionSet<CompositionReason>& reasons, Vector<RenderingUpdate, 2>&& renderingUpdates, std::optional<uint64_t> renderingUpdateID)
 {
     if (reasons.hasExactlyOneBitSet() && reasons.contains(CompositionReason::Animation))
         return ChangedPreRenderedTiles::No;
 
-    if (renderingUpdate) {
-        for (auto& layer : renderingUpdate->layersRemoved)
+    for (const auto& renderingUpdate : renderingUpdates) {
+        for (auto& layer : renderingUpdate.layersRemoved)
             m_committedLayers.remove(layer);
 
-        for (auto& layer : renderingUpdate->layersAdded)
+        for (auto& layer : renderingUpdate.layersAdded)
             m_committedLayers.add(layer);
     }
 
     Vector<Ref<CoordinatedPlatformLayer>, 16> layersWithPendingTileUpdates;
     for (auto& layer : m_committedLayers) {
-        layer->flushCompositingState(reasons);
+        layer->flushCompositingState(reasons, renderingUpdateID);
         if (layer->hasPendingBackingStoreTileUpdates())
             layersWithPendingTileUpdates.append(Ref { layer });
     }
 
     // Flushing a parent can recreate the target of a layer removed in this update.
-    if (renderingUpdate) {
-        for (auto& layer : renderingUpdate->layersRemoved)
+    for (const auto& renderingUpdate : renderingUpdates) {
+        for (auto& layer : renderingUpdate.layersRemoved)
             layer->invalidateTarget();
     }
 

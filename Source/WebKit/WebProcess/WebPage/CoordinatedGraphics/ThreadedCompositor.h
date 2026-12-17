@@ -84,7 +84,7 @@ public:
     void pendingTilesDidChange();
     void preRenderedTilesDidChange();
 
-    void requestCompositionForRenderingUpdate(uint64_t, Function<void()>&&);
+    void requestCompositionForRenderingUpdate(uint64_t);
     void requestComposition(WebCore::CompositionReason);
     RunLoop* runLoop();
 
@@ -144,6 +144,7 @@ private:
 
     int m_maxTextureSize { 0 };
     std::atomic<unsigned> m_suspendedCount { 0 };
+    std::atomic<uint64_t> m_lastCompositedRenderingUpdateID { 0 };
     WebCore::IntSize m_viewportSize;
     float m_deviceScaleFactor { 1 };
 
@@ -162,8 +163,7 @@ private:
         bool isRenderTimerActive WTF_GUARDED_BY_LOCK(lock) { false };
         bool isWaitingForTiles WTF_GUARDED_BY_LOCK(lock) { false };
         OptionSet<WebCore::CompositionReason> reasons WTF_GUARDED_BY_LOCK(lock);
-        std::optional<uint64_t> renderingUpdateID WTF_GUARDED_BY_LOCK(lock);
-        Function<void()> didCompositeRenderingUpdateFunction WTF_GUARDED_BY_LOCK(lock);
+        Vector<uint64_t, 2> renderingUpdates WTF_GUARDED_BY_LOCK(lock);
     } m_state;
 
     RunLoop::Timer m_renderTimer;

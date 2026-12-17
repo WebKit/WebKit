@@ -9750,6 +9750,15 @@ ExceptionOr<Vector<Internals::FrameDamage>> Internals::getFrameDamageHistory() c
 
     return damageDetails;
 }
+
+ExceptionOr<bool> Internals::hasPendingRenderingUpdatesForTesting() const
+{
+    RefPtr document = contextDocument();
+    if (!document || !document->page())
+        return Exception { ExceptionCode::NotSupportedError };
+
+    return document->page()->chrome().client().hasPendingRenderingUpdatesForTesting();
+}
 #endif
 
 RefPtr<MediaSessionManagerInterface> Internals::sessionManager() const

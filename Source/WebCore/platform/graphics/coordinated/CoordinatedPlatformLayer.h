@@ -241,10 +241,10 @@ public:
     void flushScrollingPositionChanges(const OptionSet<CompositionReason>&);
 
 #if !USE(TEXTURE_MAPPER)
-    bool commitPendingRenderingUpdateProperties();
+    bool commitPendingRenderingUpdateProperties(uint64_t renderingUpdateID);
 #endif
 
-    void flushCompositingState(const OptionSet<CompositionReason>&);
+    void flushCompositingState(const OptionSet<CompositionReason>&, std::optional<uint64_t> renderingUpdateID = std::nullopt);
 
 #if USE(CAIRO)
     bool hasPendingTilesCreation() const { assertIsMainThread(); return m_pendingTilesCreation; }
@@ -284,7 +284,7 @@ private:
     bool isScrollingPositionNewer(uint64_t layerSequence) const WTF_REQUIRES_LOCK(m_scrollingPosition.lock);
     bool isScrollingBoundsOriginNewer(uint64_t layerSequence) const WTF_REQUIRES_LOCK(m_scrollingPosition.lock);
 
-    void flushCompositingStateProperties(const OptionSet<CompositionReason>&);
+    void flushCompositingStateProperties(const OptionSet<CompositionReason>&, std::optional<uint64_t> renderingUpdateID);
     void flushCompositingStateScrollbarContents(const OptionSet<CompositionReason>&);
     void flushCompositingStateVideoContents(const OptionSet<CompositionReason>&);
     void flushCompositingStateOffscreenCanvasContents(const OptionSet<CompositionReason>&);
@@ -348,6 +348,7 @@ private:
         RenderingUpdateProperties& operator=(const RenderingUpdateProperties&) = delete;
         ~RenderingUpdateProperties();
 
+        uint64_t renderingUpdateID { 0 };
         EnumSet<Change> changes;
         FloatPoint position;
         uint64_t positionScrollingSequence { 0 };

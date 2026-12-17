@@ -866,6 +866,7 @@ public:
 #if ENABLE(DAMAGE_TESTING)
     virtual void resetDamageHistoryForTesting() { }
     virtual void foreachRegionInDamageHistoryForTesting(Function<void(const Region&)>&&) const { }
+    virtual bool hasPendingRenderingUpdatesForTesting() const { return false; }
 #endif
 
     virtual bool usePluginRendererScrollableArea(LocalFrame&) const { return true; }

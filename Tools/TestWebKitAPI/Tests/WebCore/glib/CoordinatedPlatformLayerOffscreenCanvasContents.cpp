@@ -63,7 +63,7 @@ public:
             m_layer->setAnchorPoint({ 0, 0, 0 });
         }
         m_layer->setContentsRect({ 0, 0, 80, 80 });
-        m_layer->commitPendingRenderingUpdateProperties();
+        commitRenderingUpdate();
 
         m_compositingQueue->dispatchSync([this] {
             m_surface = SkSurfaces::Raster(SkImageInfo::MakeN32Premul(800, 600));
@@ -117,14 +117,30 @@ public:
     {
         assertIsMainThread();
         m_layer->commitOffscreenCanvasBufferSize();
-        m_layer->commitPendingRenderingUpdateProperties();
+        commitRenderingUpdate();
+    }
+
+    // A rendering update with a change unrelated to the canvas contents.
+    uint64_t commitUnrelatedRenderingUpdate()
+    {
+        assertIsMainThread();
+        m_hasDebugBorder = !m_hasDebugBorder;
+        m_layer->setDebugBorder(Color { Color::red }, m_hasDebugBorder ? 1 : 0);
+        return commitRenderingUpdate();
+    }
+
+    uint64_t commitRenderingUpdate()
+    {
+        assertIsMainThread();
+        m_layer->commitPendingRenderingUpdateProperties(++m_renderingUpdateID);
+        return m_renderingUpdateID;
     }
 
     void setContentsRect(const IntRect& rect)
     {
         assertIsMainThread();
         m_layer->setContentsRect(rect);
-        m_layer->commitPendingRenderingUpdateProperties();
+        commitRenderingUpdate();
         compose({ CompositionReason::RenderingUpdate });
         paint();
     }
@@ -136,8 +152,17 @@ public:
 
     void compose(OptionSet<CompositionReason> reasons)
     {
+        compose(reasons, m_renderingUpdateID);
+    }
+
+    // Like the compositor, the rendering update ID is only given to compositions for a rendering update.
+    void compose(OptionSet<CompositionReason> reasons, uint64_t renderingUpdateID)
+    {
+        std::optional<uint64_t> composedRenderingUpdateID;
+        if (reasons.contains(CompositionReason::RenderingUpdate))
+            composedRenderingUpdateID = renderingUpdateID;
         m_compositingQueue->dispatchSync([&] {
-            m_layer->flushCompositingState(reasons);
+            m_layer->flushCompositingState(reasons, composedRenderingUpdateID);
         });
     }
 
@@ -178,6 +203,8 @@ private:
     RefPtr<SkiaCompositingLayer> m_root;
     sk_sp<SkSurface> m_surface;
     PlaceholderFrameIdentifier m_lastFrame;
+    uint64_t m_renderingUpdateID { 0 };
+    bool m_hasDebugBorder { false };
 };
 
 TEST(CoordinatedPlatformLayerOffscreenCanvasContents, CanvasFrameDamagesTheWholeLayer)
@@ -373,6 +400,36 @@ TEST(CoordinatedPlatformLayerOffscreenCanvasContents, CanvasFrameDamageFollowsTh
     scene.setCanvasFrame({ 40, 40 }, IntRect { 10, 10, 5, 5 });
     scene.compose({ CompositionReason::OffscreenCanvas });
     EXPECT_EQ(scene.paint(), IntRect(119, 129, 7, 7));
+}
+
+TEST(CoordinatedPlatformLayerOffscreenCanvasContents, CanvasFrameOfAnotherSizeWaitsForItsPendingRenderingUpdate)
+{
+    CanvasContentsScene scene;
+    auto* firstFrame = scene.showFirstCanvasFrame();
+
+    auto* frame = scene.setCanvasFrame({ 20, 20 }, std::nullopt);
+    auto firstRenderingUpdateID = scene.commitUnrelatedRenderingUpdate();
+    scene.commitCanvasBufferSize();
+
+    // The previous rendering update still has the contents rect of the previous size.
+    scene.compose({ CompositionReason::RenderingUpdate }, firstRenderingUpdateID);
+    EXPECT_EQ(scene.shownBuffer(), firstFrame);
+
+    scene.compose({ CompositionReason::RenderingUpdate });
+    EXPECT_EQ(scene.shownBuffer(), frame);
+}
+
+TEST(CoordinatedPlatformLayerOffscreenCanvasContents, CanvasFrameOfAnotherSizeIsShownWhenItsRenderingUpdateIsComposedWithThePreviousOne)
+{
+    CanvasContentsScene scene;
+    scene.showFirstCanvasFrame();
+
+    auto* frame = scene.setCanvasFrame({ 20, 20 }, std::nullopt);
+    scene.commitUnrelatedRenderingUpdate();
+    scene.commitCanvasBufferSize();
+
+    scene.compose({ CompositionReason::RenderingUpdate });
+    EXPECT_EQ(scene.shownBuffer(), frame);
 }
 
 } // namespace TestWebKitAPI

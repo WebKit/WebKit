@@ -75,6 +75,7 @@ public:
 
     void willRenderFrame();
     void didRenderFrame();
+    void didCompositeRenderingUpdate(uint64_t renderingUpdateID);
 
 #if ENABLE(DAMAGE_TESTING)
     void notifyFrameDamageForTesting(WebCore::Region&&);
@@ -131,6 +132,7 @@ private:
 #if ENABLE(DAMAGE_TESTING)
     void resetDamageHistoryForTesting() override;
     void foreachRegionInDamageHistoryForTesting(NOESCAPE const Function<void(const WebCore::Region&)>&) const override;
+    bool hasPendingRenderingUpdatesForTesting() const override;
 #endif
 #if PLATFORM(GTK)
     void adjustTransientZoom(double, WebCore::FloatPoint, WebCore::FloatPoint) override;
@@ -147,9 +149,8 @@ private:
     WebCore::GraphicsLayer* m_overlayCompositingLayer { nullptr };
     bool m_pendingResize { false };
     bool m_pendingForceRepaint { false };
+    bool m_pendingRenderingUpdateSchedule { false };
     bool m_waitUntilPaintingFinished { false };
-    bool m_isWaitingForRenderer { false };
-    bool m_scheduledWhileWaitingForRenderer { false };
     bool m_forceFrameSync { false };
     bool m_compositionRequired { false };
 #if ENABLE(SCROLLING_THREAD)
@@ -159,6 +160,8 @@ private:
     std::unique_ptr<WebCore::CoordinatedTileManager> m_tileManager;
     HashMap<uint64_t, Ref<WebCore::CoordinatedImageBackingStore>> m_imageBackingStores;
     uint64_t m_renderingUpdateID { 0 };
+    Vector<uint64_t, 2> m_pendingRenderingUpdates;
+    std::optional<uint64_t> m_forcedRepaintRenderingUpdateID;
 
 #if PLATFORM(GTK)
     bool m_transientZoom { false };

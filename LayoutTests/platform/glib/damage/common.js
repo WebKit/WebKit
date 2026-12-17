@@ -81,6 +81,20 @@ function assertContains(containerRect, allegedContainee) {
     );
 }
 
+// A rendering update can start while the previous one is still being composited, so the damage of the
+// changes made in an animation frame is not necessarily in the history by the next one. Wait for frames
+// until every previous rendering update has been composited. The skipped frames make no changes, so they
+// don't add frames to the history.
+function requestAnimationFrameAfterPendingCompositions(callback) {
+    requestAnimationFrame(() => {
+        if (window.internals && window.internals.hasPendingRenderingUpdatesForTesting()) {
+            requestAnimationFrameAfterPendingCompositions(callback);
+            return;
+        }
+        callback();
+    });
+}
+
 function processAnimationFrameSequence(options, callbackSequence, callbackIndex) {
     if (options.skipFirstFrameToEnsureInitialPaintingDone)
         callbackSequence.unshift(() => {});
@@ -88,7 +102,7 @@ function processAnimationFrameSequence(options, callbackSequence, callbackIndex)
         passTest();
         return;
     }
-    requestAnimationFrame(() => {
+    requestAnimationFrameAfterPendingCompositions(() => {
         console.log("Processing requestAnimationFrame callback #" + callbackIndex);
         callbackSequence[callbackIndex]();
         if (failure) {
@@ -104,8 +118,8 @@ function processAnimationFrameSequence(options, callbackSequence, callbackIndex)
 // shaders, so this waits for frames rather than for an amount of time.
 function waitForDamagedAnimationFrames(minimumDamagedFrames, callback) {
     document.getAnimations()[0].ready.then(() => {
-        // Skip two frames, so the initial painting is not counted as damage from the animation.
-        requestAnimationFrame(() => requestAnimationFrame(() => {
+        // Wait until the initial painting has been composited, so it is not counted as damage from the animation.
+        requestAnimationFrame(() => requestAnimationFrameAfterPendingCompositions(() => {
             const framesBeforeAnimation = allFramesDamages().length;
             const checkFrames = () => {
                 const damages = allFramesDamages().slice(framesBeforeAnimation);
