@@ -52,6 +52,7 @@ The bar for changing this file is high. Entries state rules, invariants and dire
 - Don't add renderer APIs for layout queries such as baselines. Answer them in the formatting context or the integration.
 - Use css-sizing terms: min-content, max-content, fit-content, and size (the box's own) versus contribution (what it adds to its containing block's intrinsic size). Not "preferred width" or "shrink-to-fit".
 - Code implementing a spec algorithm keeps the spec's steps, one function or named lambda each, quoting the step. Comments quote spec text, never test behavior.
+- Don't change legacy behavior that sites depend on to fix one site. Work around the site with a quirk in `page/QuirkTable.json`, such as a computed style override. For example, legacy `-webkit-fill-available` keeps resolving up the containing block chain, to the viewport if no ancestor has a definite height, instead of as `stretch`.
 
 ## Geometry
 
