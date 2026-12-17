@@ -3216,7 +3216,7 @@ VisiblePosition WebPage::visiblePositionInFocusedNodeForPoint(const LocalFrame& 
         RefPtr rootEditable = focusedElement->rootEditableElement();
         if (RefPtr node = result.innerNonSharedNode(); node && (focusedElement->isShadowIncludingInclusiveAncestorOf(node.get()) || (rootEditable && rootEditable->isShadowIncludingInclusiveAncestorOf(node.get())))) {
             if (CheckedPtr renderer = node->renderer()) {
-                if (auto visiblePosition = renderer->visiblePositionForPoint(result.localPoint(), HitTestSource::User); visiblePosition.isNotNull())
+                if (auto visiblePosition = renderer->visiblePositionForPoint(result.preciseLocalPoint(), HitTestSource::User); visiblePosition.isNotNull())
                     return visiblePosition;
             }
         }
@@ -3735,7 +3735,7 @@ static std::pair<std::optional<SimpleRange>, SelectionWasFlipped> rangeForPointI
         targetNode = existingSelection.rootEditableElement() ? existingSelection.rootEditableElement() : promotedChild->element.ptr();
     } else if (promotedChild) {
         if (RefPtr hitNode = hitTest.innerNonSharedNode() ? hitTest.innerNonSharedNode() : targetNode.get()) {
-            result = frame.eventHandler().selectionExtentRespectingEditingBoundary(existingSelection, hitTest.localPoint(), hitNode.get()).deepEquivalent();
+            result = frame.eventHandler().selectionExtentRespectingEditingBoundary(existingSelection, hitTest.preciseLocalPoint(), hitNode.get()).deepEquivalent();
             if (result.isNull())
                 result = fallbackVisiblePositionInSelectionContainer(existingSelection, promotedChild->element.get(), pointInDocument).deepEquivalent();
         } else {
@@ -3744,7 +3744,7 @@ static std::pair<std::optional<SimpleRange>, SelectionWasFlipped> rangeForPointI
                 result = fallbackVisiblePositionInSelectionContainer(existingSelection, promotedChild->element.get(), pointInDocument).deepEquivalent();
         }
     } else if (targetNode)
-        result = frame.eventHandler().selectionExtentRespectingEditingBoundary(frame.selection().selection(), hitTest.localPoint(), targetNode.get()).deepEquivalent();
+        result = frame.eventHandler().selectionExtentRespectingEditingBoundary(frame.selection().selection(), hitTest.preciseLocalPoint(), targetNode.get()).deepEquivalent();
     else
         result = frame.visiblePositionForPoint(pointInDocument).deepEquivalent();
 
@@ -3879,7 +3879,7 @@ void WebPage::updateSelectionWithTouches(const IntPoint& point, SelectionTouch s
         if (RefPtr editableRoot = existingSelection.rootEditableElement()) {
             if (RefPtr hitNode = hitTest.innerNonSharedNode(); hitNode && editableRoot->isShadowIncludingInclusiveAncestorOf(hitNode.get())) {
                 if (CheckedPtr hitRenderer = hitNode->renderer())
-                    position = hitRenderer->visiblePositionForPoint(hitTest.localPoint(), HitTestSource::User);
+                    position = hitRenderer->visiblePositionForPoint(hitTest.preciseLocalPoint(), HitTestSource::User);
             }
         } else {
             RefPtr targetNode = hitTest.targetNode();

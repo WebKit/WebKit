@@ -1,0 +1,5 @@
+Hello World
+Hello World
+PASS: line caret offsets after clicking into the selection near the start of each glyph is 'line:0 line:1 line:2 line:3 line:4 line:5 line:6 line:7 line:8 line:9 line:10'
+PASS: scaledLine caret offsets after clicking into the selection near the start of each glyph is 'scaledLine:0 scaledLine:1 scaledLine:2 scaledLine:3 scaledLine:4 scaledLine:5 scaledLine:6 scaledLine:7 scaledLine:8 scaledLine:9 scaledLine:10'
+

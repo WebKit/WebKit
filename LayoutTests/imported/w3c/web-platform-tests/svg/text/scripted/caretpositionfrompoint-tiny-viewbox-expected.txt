@@ -1,0 +1,17 @@
+Hello World
+Hello World
+Hello World
+Hello World
+Hello World
+
+PASS plain: a point left of the middle of a glyph gives the offset before it
+PASS plain: a point right of the middle of a glyph gives the offset after it
+PASS transformed: a point left of the middle of a glyph gives the offset before it
+PASS transformed: a point right of the middle of a glyph gives the offset after it
+PASS opacity: a point left of the middle of a glyph gives the offset before it
+PASS opacity: a point right of the middle of a glyph gives the offset after it
+PASS bounding-box: a point left of the middle of a glyph gives the offset before it
+PASS bounding-box: a point right of the middle of a glyph gives the offset after it
+PASS css-transformed-ancestor: a point left of the middle of a glyph gives the offset before it
+PASS css-transformed-ancestor: a point right of the middle of a glyph gives the offset after it
+

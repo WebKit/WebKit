@@ -806,14 +806,18 @@ public:
     NODELETE bool isComposited() const;
 
     virtual Node* nodeForHitTest() const;
-    virtual void updateHitTestResult(HitTestResult&, const LayoutPoint&) const;
+    virtual void updateHitTestResult(HitTestResult&, const DoublePoint&) const;
 
-    virtual Position positionForPoint(const LayoutPoint&, HitTestSource);
     virtual PositionWithAffinity positionForPoint(const LayoutPoint&, HitTestSource, const RenderFragmentContainer*);
     PositionWithAffinity createPositionWithAffinity(int offset, Affinity) const;
     PositionWithAffinity createPositionWithAffinity(const Position&) const;
 
-    WEBCORE_EXPORT VisiblePosition visiblePositionForPoint(const LayoutPoint&, HitTestSource, AllowUserSelectNone = AllowUserSelectNone::No);
+    // Maps a point in the local coordinates of this renderer (see HitTestResult::preciseLocalPoint()) to a position.
+    // The default implementation uses positionForPoint(), as a LayoutPoint converts to a DoublePoint and back exactly.
+    // SVG text overrides it to keep sub-LayoutUnit precision, as SVG user units may be much larger than a pixel, and
+    // forwards its positionForPoint() to it, so an override of this function must not call positionForPoint().
+    virtual PositionWithAffinity positionForPreciseLocalPoint(const DoublePoint&, HitTestSource);
+    WEBCORE_EXPORT VisiblePosition visiblePositionForPoint(const DoublePoint&, HitTestSource, AllowUserSelectNone = AllowUserSelectNone::No);
 
     // Returns the containing block level element for this element.
     WEBCORE_EXPORT RenderBlock* containingBlock() const;

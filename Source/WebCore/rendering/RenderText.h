@@ -125,8 +125,6 @@ public:
 
     Vector<FloatQuad> absoluteQuadsClippedToEllipsis() const;
 
-    Position positionForPoint(const LayoutPoint&, HitTestSource) final;
-
     bool hasEmptyText() const { return m_text.isEmpty(); }
 
     char16_t characterAt(unsigned) const;
