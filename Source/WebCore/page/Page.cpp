@@ -5063,26 +5063,9 @@ RenderingUpdateScheduler* Page::existingRenderingUpdateScheduler()
     return m_renderingUpdateScheduler.get();
 }
 
-void Page::forEachDocumentWithinFrame(const Frame& rootFrame, NOESCAPE const Function<void(Document&)>& functor)
-{
-    RefPtr stayWithin = rootFrame.tree().parent() ? &rootFrame : nullptr;
-
-    Vector<Ref<Document>, 8> documents;
-    for (RefPtr frame = rootFrame; frame; frame = frame->tree().traverseNext(stayWithin.get())) {
-        RefPtr localFrame = dynamicDowncast<LocalFrame>(*frame);
-        if (!localFrame)
-            continue;
-        if (RefPtr document = localFrame->document())
-            documents.append(document.releaseNonNull());
-    }
-
-    for (auto& document : borrow(documents))
-        functor(document);
-}
-
 void Page::forEachDocument(NOESCAPE const Function<void(Document&)>& functor) const
 {
-    forEachDocumentWithinFrame(protect(mainFrame()), functor);
+    protect(mainFrame())->forEachDocument(functor);
 }
 
 #if ENABLE(DEVICE_ORIENTATION)

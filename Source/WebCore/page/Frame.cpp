@@ -36,6 +36,7 @@
 #include "HTMLIFrameElement.h"
 #include "InspectorInstrumentation.h"
 #include "LocalDOMWindow.h"
+#include "LocalFrameInlines.h"
 #include "LocalFrameView.h"
 #include "NavigationScheduler.h"
 #include "NodeDocument.h"
@@ -442,10 +443,27 @@ void Frame::setPrinting(bool printing, FloatSize pageSize, FloatSize originalPag
         loaderClient().setPrinting(printing, pageSize, originalPageSize, maximumShrinkRatio, shouldAdjustViewSize);
 }
 
+void Frame::forEachDocument(NOESCAPE const Function<void(Document&)>& functor) const
+{
+    RefPtr stayWithin = tree().parent() ? this : nullptr;
+
+    Vector<Ref<Document>, 8> documents;
+    for (RefPtr frame = this; frame; frame = frame->tree().traverseNext(stayWithin.get())) {
+        RefPtr localFrame = dynamicDowncast<LocalFrame>(*frame);
+        if (!localFrame)
+            continue;
+        if (RefPtr document = localFrame->document())
+            documents.append(document.releaseNonNull());
+    }
+
+    for (auto& document : borrow(documents))
+        functor(document);
+}
+
 void Frame::dispatchBeforePrintEvent()
 {
     Vector<Ref<Document>> documents;
-    Page::forEachDocumentWithinFrame(*this, [&](Document& document) {
+    forEachDocument([&](Document& document) {
         document.setIsDispatchingBeforePrintEvent(true);
         documents.append(document);
     });
@@ -458,7 +476,7 @@ void Frame::dispatchBeforePrintEvent()
 
 void Frame::dispatchAfterPrintEvent()
 {
-    Page::forEachDocumentWithinFrame(*this, [](Document& document) {
+    forEachDocument([](Document& document) {
         document.dispatchAfterPrintEvent();
     });
 }

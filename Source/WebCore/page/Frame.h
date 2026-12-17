@@ -30,6 +30,7 @@
 #include <WebCore/FrameTreeSyncData.h>
 #include <WebCore/PageIdentifier.h>
 #include <wtf/CheckedRef.h>
+#include <wtf/Function.h>
 #include <wtf/RefCountedAndCanMakeWeakPtr.h>
 #include <wtf/TypeCasts.h>
 #include <wtf/UniqueRef.h>
@@ -43,6 +44,7 @@ class TextStream;
 namespace WebCore {
 
 class DOMWindow;
+class Document;
 class Event;
 class FloatSize;
 class FrameLoaderClient;
@@ -172,6 +174,7 @@ public:
 
     WEBCORE_EXPORT virtual void setPrinting(bool printing, FloatSize pageSize, FloatSize originalPageSize, float maximumShrinkRatio, AdjustViewSize, NotifyUIProcess = NotifyUIProcess::Yes);
 
+    void forEachDocument(NOESCAPE const Function<void(Document&)>&) const;
     NODELETE bool isPrinting() const { return m_isPrinting; }
 
     WEBCORE_EXPORT void dispatchBeforePrintEvent();

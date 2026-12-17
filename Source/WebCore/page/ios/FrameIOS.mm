@@ -408,7 +408,7 @@ void LocalFrame::dispatchPageHideEventBeforePause()
     if (!isMainFrame())
         return;
 
-    Page::forEachDocumentWithinFrame(*this, [](Document& document) {
+    forEachDocument([](Document& document) {
         document.dispatchPagehideEvent(PageshowEventPersistence::Persisted);
     });
 }
@@ -419,7 +419,7 @@ void LocalFrame::dispatchPageShowEventBeforeResume()
     if (!isMainFrame())
         return;
 
-    Page::forEachDocumentWithinFrame(*this, [](Document& document) {
+    forEachDocument([](Document& document) {
         document.dispatchPageshowEvent(PageshowEventPersistence::Persisted);
     });
 }

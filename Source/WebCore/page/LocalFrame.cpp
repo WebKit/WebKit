@@ -474,7 +474,7 @@ void LocalFrame::invalidateContentEventRegionsIfNeeded(InvalidateContentEventReg
 #if ENABLE(ORIENTATION_EVENTS)
 void LocalFrame::orientationChanged()
 {
-    Page::forEachDocumentWithinFrame(*this, [newOrientation = orientation()](Document& document) {
+    forEachDocument([newOrientation = orientation()](Document& document) {
         document.orientationChanged(newOrientation);
     });
 }
