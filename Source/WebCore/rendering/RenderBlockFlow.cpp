@@ -934,10 +934,10 @@ LayoutUnit RenderBlockFlow::shiftForAlignContent(LayoutUnit intrinsicLogicalHeig
         }
     }
     if (m_placedFloats) {
-        auto shiftX = isHorizontalWritingMode() ? 0_lu : -space;
+        auto shiftX = isHorizontalWritingMode() ? 0_lu : space;
         auto shiftY = isHorizontalWritingMode() ? space : 0_lu;
         for (size_t index = 0; index < m_placedFloats->list().size(); ++index) {
-            m_placedFloats->moveOnBlockAxis(index, isHorizontalWritingMode() ? shiftY : shiftX);
+            m_placedFloats->moveOnBlockAxis(index, space);
             // Only a float this container lays out moves with this container's content. Anything else in the list is a copy of an entry in another box's list.
             CheckedRef floatBox = downcast<RenderBox>(*protect(m_placedFloats->list()[index].layoutBox())->rendererForIntegration());
             if (floatBox->containingBlock() == this)

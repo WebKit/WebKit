@@ -380,9 +380,8 @@ void InlineContentAligner::moveContentInBlockDirection(const ElementBox& rootBox
         else
             displayBox.moveHorizontally(offset);
     }
-    // FIXME: In vertical writing modes the floats move the opposite way of the lines.
     for (size_t index = 0; index < placedFloats.list().size(); ++index)
-        placedFloats.moveOnBlockAxis(index, isHorizontalWritingMode ? offset : -offset);
+        placedFloats.moveOnBlockAxis(index, offset);
     for (CheckedRef layoutBox : formattingContextBoxes(rootBox)) {
         if (layoutBox->isOutOfFlowPositioned() || layoutBox->isInlineBox() || layoutBox->isAtomicInlineBox() || layoutBox->isLineBreakBox() || layoutBox->isFloatingPositioned())
             layoutState.ensureGeometryForBox(layoutBox).moveVertically(offset);

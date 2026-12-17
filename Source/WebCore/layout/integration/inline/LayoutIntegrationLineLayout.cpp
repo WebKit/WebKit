@@ -1680,13 +1680,11 @@ LayoutUnit LineLayout::applyAlignContent(LayoutUnit contentBoxLogicalHeight, Lay
         }
     }
 
-    auto floatShiftX = isHorizontalWritingMode ? 0_lu : -blockShift;
-    auto floatShiftY = isHorizontalWritingMode ? blockShift : 0_lu;
     for (auto& floatItem : placedFloats.list()) {
         // Only a float this container lays out moves with this container's content. Anything else in the list is a copy of an entry in another box's list.
         CheckedRef floatBox = downcast<RenderBox>(*protect(floatItem.layoutBox())->rendererForIntegration());
         if (floatBox->containingBlock() == blockFlow.ptr())
-            floatBox->move(floatShiftX, floatShiftY);
+            floatBox->move(deltaX, deltaY);
     }
     return *alignContentOffset;
 }
