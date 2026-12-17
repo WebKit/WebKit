@@ -689,6 +689,7 @@ void DocumentFullscreen::didExitFullscreen(CompletionHandler<void(ExceptionOr<vo
         exitedFullscreenElement->didStopBeingFullscreenElement();
 
     m_areKeysEnabledInFullscreen = false;
+    m_keyboardLockMode = FullscreenOptions::KeyboardLock::None;
     m_fullscreenElement = nullptr;
     m_pendingFullscreenElement = nullptr;
 
@@ -849,6 +850,7 @@ void DocumentFullscreen::setAnimatingFullscreen(bool flag)
 
 void DocumentFullscreen::clear()
 {
+    m_keyboardLockMode = FullscreenOptions::KeyboardLock::None;
     m_pendingFullscreenElement = nullptr;
     m_fullscreenElement = nullptr;
 }

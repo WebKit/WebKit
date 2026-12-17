@@ -5524,12 +5524,19 @@ void Element::requestFullscreen(FullscreenOptions&& options, RefPtr<DeferredProm
         }
     }
 
-    protect(protect(document())->fullscreen())->requestFullscreen(*this, DocumentFullscreen::FullscreenCheckType::EnforceIFrameAllowFullscreenRequirement, [promise = WTF::move(promise)](auto result) {
-        if (!promise)
+    protect(protect(document())->fullscreen())->requestFullscreen(*this, DocumentFullscreen::FullscreenCheckType::EnforceIFrameAllowFullscreenRequirement, [weakDocument = WeakPtr { document() }, promise = WTF::move(promise)](auto result) {
+        if (result.hasException()) {
+            // A rejected request never starts a session, so its keyboard lock mode must not outlive it.
+            if (RefPtr document = weakDocument.get())
+                protect(document->fullscreen())->setKeyboardLockMode(FullscreenOptions::KeyboardLock::None);
+
+            if (promise)
+                promise->reject(result.releaseException());
             return;
-        if (result.hasException())
-            return promise->reject(result.releaseException());
-        return promise->resolve();
+        }
+
+        if (promise)
+            promise->resolve();
     });
 }
 

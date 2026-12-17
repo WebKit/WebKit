@@ -1,0 +1,6 @@
+
+EXPECTED (document.fullscreenElement == 'null') OK
+EXPECTED (document.fullscreenElement === video == 'true') OK
+EXPECTED (document.fullscreenElement == 'null') OK
+END OF TEST
+

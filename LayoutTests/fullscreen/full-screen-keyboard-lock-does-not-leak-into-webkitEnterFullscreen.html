@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Keyboard lock requested by one fullscreen session must not leak into a later non-standard video.webkitEnterFullscreen() session.</title>
+</head>
+<body>
+    <div id="target"></div>
+    <video id="video" src="../media/content/test.mp4"></video>
+    <script src="full-screen-test.js"></script>
+    <script>
+    window.internals.settings.setFullScreenKeyboardLock(true);
+
+    async function enterMediaFullscreen()
+    {
+        return new Promise(resolve => {
+            document.addEventListener("fullscreenchange", resolve, { once: true });
+            runWithKeyDown(() => video.webkitEnterFullscreen());
+        });
+    }
+
+    video.addEventListener("canplaythrough", () => {
+        runWithKeyDown(async () => {
+            try {
+                // Session 1: request browser keyboard lock, then leave fullscreen.
+                await document.getElementById("target").requestFullscreen({ keyboardLock: "browser" });
+                await document.exitFullscreen();
+                testExpected("document.fullscreenElement", null);
+
+                // Session 2: video.webkitEnterFullscreen() is WebKit-specific and skips Element::requestFullscreen(),
+                // so nothing else resets the lock mode. It carries no options, so a single Escape press must exit.
+                await sleepFor(1000); // Let the UI process finish leaving fullscreen.
+                await enterMediaFullscreen();
+                testExpected("document.fullscreenElement === video", true);
+
+                let exited = waitFor(document, "fullscreenchange", true);
+                eventSender.keyDown("escape");
+                await Promise.race([exited, sleepFor(2500)]);
+                testExpected("document.fullscreenElement", null);
+            } catch (err) {
+                logResult(false, `Unexpected error: ${err}`);
+            } finally {
+                endTest();
+            }
+        });
+    }, { once: true });
+    </script>
+</body>
+</html>
