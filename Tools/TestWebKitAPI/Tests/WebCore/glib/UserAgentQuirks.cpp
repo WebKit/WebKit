@@ -113,9 +113,8 @@ TEST(UserAgentTest, Quirks)
     assertUserAgentForURLHasChromeBrowserQuirk("http://soundcloud.com/");
     assertUserAgentForURLHasChromeBrowserQuirk("http://www.apple.com/");
 
-#if ENABLE(THUNDER)
     assertUserAgentForURLHasChromeBrowserQuirk("http://www.primevideo.com/");
-#endif
+    assertUserAgentForURLHasChromeBrowserQuirk("http://unagi.amazon.de/");
 
     assertUserAgentForURLHasChromeBrowserQuirk("http://play.xbox.com/");
     assertUserAgentForURLHasChromeBrowserQuirk("http://chat.xboxlive.com/");
