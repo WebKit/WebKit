@@ -678,8 +678,8 @@ void HTMLModelElement::didFinishLoading(ModelPlayer& modelPlayer, NodeIdentifier
         RefPtr oldPlayer = m_modelPlayer;
         m_modelPlayer = std::exchange(m_pendingModelPlayer, nullptr);
 
-        if (CheckedPtr renderer = this->renderer())
-            renderer->updateFromElement();
+        if (CheckedPtr renderer = dynamicDowncast<RenderModel>(this->renderer()))
+            renderer->modelChanged();
 
         if (oldPlayer) {
             if (RefPtr provider = m_modelPlayerProvider)
@@ -698,8 +698,8 @@ void HTMLModelElement::didFinishLoading(ModelPlayer& modelPlayer, NodeIdentifier
 
     reportExtraMemoryCost();
 
-    if (CheckedPtr renderer = this->renderer())
-        renderer->updateFromElement();
+    if (CheckedPtr renderer = dynamicDowncast<RenderModel>(this->renderer()))
+        renderer->modelChanged();
     if (!m_readyPromise->isFulfilled())
         m_readyPromise->resolve(*this);
 
@@ -804,8 +804,8 @@ void HTMLModelElement::didUpdate(ModelPlayer& modelPlayer)
     ASSERT_UNUSED(modelPlayer, &modelPlayer == m_modelPlayer);
 #endif
 
-    if (CheckedPtr renderer = this->renderer())
-        renderer->updateFromElement();
+    if (CheckedPtr renderer = dynamicDowncast<RenderModel>(this->renderer()))
+        renderer->modelChanged();
 }
 
 #if ENABLE(MODEL_ELEMENT_ENTITY_TRANSFORM)
@@ -1693,8 +1693,8 @@ bool HTMLModelElement::hasPortal() const
 
 void HTMLModelElement::updateHasPortal()
 {
-    if (CheckedPtr renderer = this->renderer())
-        renderer->updateFromElement();
+    if (CheckedPtr renderer = dynamicDowncast<RenderModel>(this->renderer()))
+        renderer->modelChanged();
 
     if (RefPtr modelPlayer = m_modelPlayer)
         modelPlayer->setHasPortal(hasPortal());
@@ -1896,8 +1896,8 @@ void HTMLModelElement::modelResourceFinished()
         protect(m_resource)->removeClient(*this);
         m_resource = nullptr;
 
-        if (CheckedPtr renderer = this->renderer())
-            renderer->updateFromElement();
+        if (CheckedPtr renderer = dynamicDowncast<RenderModel>(this->renderer()))
+            renderer->modelChanged();
     };
 
     RefPtr resource = m_resource;
@@ -2189,8 +2189,8 @@ void HTMLModelElement::setPresentationMode(ModelPresentationMode mode)
 
     // Re-running layer configuration is what moves the content between the page and its new host.
     invalidateStyleAndLayerComposition();
-    if (CheckedPtr renderer = this->renderer())
-        renderer->updateFromElement();
+    if (CheckedPtr renderer = dynamicDowncast<RenderModel>(this->renderer()))
+        renderer->modelChanged();
 }
 
 #endif // ENABLE(MODEL_ELEMENT_IMMERSIVE) || ENABLE(CONNECTED_VOLUMETRIC_SCENE)

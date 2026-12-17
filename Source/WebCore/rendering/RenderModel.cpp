@@ -67,13 +67,7 @@ bool RenderModel::requiresLayer() const
     return true;
 }
 
-void RenderModel::updateFromElement()
-{
-    RenderReplaced::updateFromElement();
-    update();
-}
-
-void RenderModel::update()
+void RenderModel::modelChanged()
 {
     if (renderTreeBeingDestroyed())
         return;
