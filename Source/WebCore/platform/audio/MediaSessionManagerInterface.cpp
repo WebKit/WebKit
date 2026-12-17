@@ -228,10 +228,19 @@ void MediaSessionManagerInterface::scheduleSessionStatusUpdate()
 
     m_sessionStatusUpdateIsPending = true;
     enqueueTaskOnMainThread([this, protectedThis = Ref { *this }] {
-        m_sessionStatusUpdateIsPending = false;
-        ++m_sessionStatusUpdateCountForTesting;
-        performSessionStatusUpdate();
+        performPendingSessionStatusUpdate();
     });
+}
+
+void MediaSessionManagerInterface::performPendingSessionStatusUpdate()
+{
+    // A no-op when the update has already been performed early, so the queued task does not repeat it.
+    if (!m_sessionStatusUpdateIsPending)
+        return;
+
+    m_sessionStatusUpdateIsPending = false;
+    ++m_sessionStatusUpdateCountForTesting;
+    performSessionStatusUpdate();
 }
 
 void MediaSessionManagerInterface::performSessionStatusUpdate()
