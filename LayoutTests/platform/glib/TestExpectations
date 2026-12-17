@@ -2202,6 +2202,7 @@ webgl/1.0.x/conformance/offscreencanvas/offscreencanvas-transfer-image-bitmap.ht
 
 webkit.org/b/318780 http/wpt/service-workers/offscreencanvas-in-separate-service-worker-process-cpu-fallback.https.html [ Failure Pass ]
 webkit.org/b/318780 [ Release ] http/wpt/service-workers/offscreencanvas-in-separate-service-worker-process.https.html [ Failure Pass ]
+http/wpt/service-workers/mac [ Skip ]
 
 #////////////////////////////////////////////////////////////////////////////////////////
 # End of OffscreenCanvas-related bugs
@@ -4604,7 +4605,6 @@ imported/w3c/web-platform-tests/digital-credentials/ [ Skip ]
 ipc/digital-credentials-chooser-frame-check.html [ Skip ]
 
 # We don't yet support EXIF-based resolution.
-webkit.org/b/217821 fast/events/mouse-cursor-image-density-corrected-size.html [ Skip ]
 webkit.org/b/217821 fast/events/mouse-cursor-image-exif-resolution.html [ Skip ]
 webkit.org/b/217821 imported/w3c/web-platform-tests/density-size-correction/ [ Skip ]
 
@@ -5264,6 +5264,7 @@ webkit.org/b/322652 [ Debug ] workers/btoa-oom.html [ Pass Timeout ]
 
 webkit.org/b/327264 imported/w3c/web-platform-tests/css/css-view-transitions/navigation/two-phase/preview-finished-before-swap.tentative.https.html [ Failure Pass ]
 webkit.org/b/327264 imported/w3c/web-platform-tests/css/css-view-transitions/navigation/two-phase/preview-navigation-query.tentative.https.html [ Failure Pass ]
+webkit.org/b/327264 imported/w3c/web-platform-tests/css/css-view-transitions/navigation/two-phase/swap-continues-when-skipping-preview.tentative.https.html [ Failure Pass ]
 
 # Spatial video support is not currently implemented
 media/modern-media-controls/spatial-video-support [ Skip ]
@@ -5397,6 +5398,8 @@ webkit.org/b/336421 [ x86_64 ] imported/w3c/web-platform-tests/html/semantics/em
 webkit.org/b/336422 [ Debug ] imported/w3c/web-platform-tests/html/canvas/offscreen/layers/2d.layer.ctm.shadow-in-transformed-layer.w.html [ Crash ImageOnlyFailure ]
 webkit.org/b/336422 [ Debug ] imported/w3c/web-platform-tests/html/canvas/offscreen/layers/2d.layer.nested-ctx-filter.w.html [ Crash ImageOnlyFailure ]
 webkit.org/b/336422 [ Debug ] imported/w3c/web-platform-tests/html/canvas/offscreen/layers/2d.layer.nested-filters.tentative.w.html [ Crash ImageOnlyFailure ]
+
+webkit.org/b/252878 fast/frames/lots-of-objects.html [ Slow ]
 
 # End: Common failures between GTK and WPE.
 

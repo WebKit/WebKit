@@ -460,7 +460,6 @@ imported/w3c/web-platform-tests/html/dom/render-blocking/remove-element-unblocks
 
 # Flaky tests detected from 29Jan2023 to 23Feb2023
 webkit.org/b/252878 [ Debug ] fast/frames/exponential-frames.html [ Pass Timeout ]
-webkit.org/b/252878 [ Debug ] fast/frames/lots-of-objects.html [ Pass Timeout ]
 webkit.org/b/252878 imported/w3c/web-platform-tests/encoding/legacy-mb-japanese/euc-jp/eucjp-encode-form-errors-han.html?13001-14000 [ Failure Pass ]
 webkit.org/b/252878 imported/w3c/web-platform-tests/encoding/legacy-mb-japanese/euc-jp/eucjp-encode-form-errors-han.html?14001-15000 [ Failure Pass ]
 webkit.org/b/252878 imported/w3c/web-platform-tests/encoding/legacy-mb-japanese/euc-jp/eucjp-encode-form-errors-han.html?15001-16000 [ Failure Pass ]
@@ -1301,7 +1300,6 @@ imported/w3c/web-platform-tests/html/editing/dnd/interactiveelements/select_insi
 imported/w3c/web-platform-tests/html/editing/dnd/js-file-fallback-text-only.html [ Skip ]
 imported/w3c/web-platform-tests/html/editing/dnd/js-file-image-drag.html [ Skip ]
 
-http/wpt/service-workers/mac [ Skip ]
 webkit.org/b/201556 imported/w3c/web-platform-tests/dom/events/scrolling/scrollend-event-fired-to-window.html [ Skip ]
 css3/scroll-snap/scroll-snap-discrete-wheel-events-with-layout.html [ Skip ]
 http/wpt/webrtc/video-rtpTimestamp-transform.html [ Skip ]

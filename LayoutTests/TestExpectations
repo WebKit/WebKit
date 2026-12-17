@@ -8835,6 +8835,10 @@ webkit.org/b/329242 fast/webcodecs/videoframe-copyto-video-decoder-hevc-12bit.ht
 webkit.org/b/328364 imported/w3c/web-platform-tests/svg/as-image/external-resource-data-url-import.sub.html [ Pass Crash ]
 webkit.org/b/328364 imported/w3c/web-platform-tests/svg/as-image/external-resource-data-url-sheet.sub.html [ Pass Crash ]
 
+[ Debug ] svg/as-image/svg-image-leak-loader.html [ Pass Crash ] # rdar://178675467
+
+webkit.org/b/335732 [ Debug ] webaudio/audioworklet-exception-handling.html [ Pass Crash Timeout ]
+
 imported/w3c/web-platform-tests/css/CSS2/floats-clear/floats-143.xht [ ImageOnlyFailure ]
 imported/w3c/web-platform-tests/css/CSS2/floats-clear/margin-collapse-134.xht [ ImageOnlyFailure ]
 imported/w3c/web-platform-tests/css/CSS2/floats-clear/no-clearance-adjoining-opposite-float.html [ ImageOnlyFailure ]
