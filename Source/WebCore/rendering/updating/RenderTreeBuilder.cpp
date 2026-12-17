@@ -42,12 +42,12 @@
 #include "PlacedFloats.h"
 #include "RenderBlockFlowInlines.h"
 #include "RenderBlockInlines.h"
-#include "RenderButton.h"
 #include "RenderCounter.h"
 #include "RenderDescendantIterator.h"
 #include "RenderElement.h"
 #include "RenderElementInlines.h"
 #include "RenderEmbeddedObject.h"
+#include "RenderFlexibleBox.h"
 #include "RenderGrid.h"
 #include "RenderHTMLCanvas.h"
 #include "RenderLayer.h"
@@ -393,9 +393,6 @@ void RenderTreeBuilder::attachInternal(RenderElement& parent, RenderPtr<RenderOb
             // Attaching to the parent candidate may destroy it (e.g. Block::removeLeftoverAnonymousBlock()), so it cannot be protected.
             SUPPRESS_UNCHECKED_ARG insertRecursiveIfNeeded(*parentCandidate);
         },
-        [&](RenderButton& button) {
-            formControlsBuilder().attach(button, WTF::move(child), beforeChild);
-        },
         [&](LegacyRenderSVGContainer& container) {
             svgBuilder().attach(container, WTF::move(child), beforeChild);
         },
@@ -443,9 +440,6 @@ RenderPtr<RenderObject> RenderTreeBuilder::detach(RenderElement& parent, RenderO
         },
         [&](RenderBlockFlow& blockFlow) {
             return blockBuilder().detach(blockFlow, child, willBeDestroyed, canCollapseAnonymousBlock);
-        },
-        [&](RenderButton& button) {
-            return formControlsBuilder().detach(button, child, willBeDestroyed);
         },
         [&](RenderGrid& grid) {
             return detachFromRenderGrid(grid, child, willBeDestroyed);

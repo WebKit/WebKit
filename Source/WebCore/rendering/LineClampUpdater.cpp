@@ -32,7 +32,6 @@
 #include "RenderBlockFlow.h"
 #include "RenderBlockFlowInlines.h"
 #include "RenderBoxInlines.h"
-#include "RenderButton.h"
 #include "RenderChildIterator.h"
 #include "RenderMultiColumnFlow.h"
 #include "RenderObjectInlines.h"
@@ -76,12 +75,7 @@ static bool canBeLineClampContainer(const RenderBlock& blockContainer)
         // https://drafts.csswg.org/css-overflow-4/#continue
         return !blockFlow->multiColumnFlow();
     }
-    // "max-lines applies to block containers" (https://drafts.csswg.org/css-overflow-4/#max-lines), and a flex container is none.
-    // A button is, though: it is expected to "behave as 'inline-block'" or "'flow-root'" unless its display is flex or grid
-    // (https://html.spec.whatwg.org/multipage/rendering.html#button-layout), and an <input> button's inner display type is always
-    // flow-root (https://html.spec.whatwg.org/multipage/rendering.html#form-controls). RenderButton is a flex box that lays out the
-    // content of a button that way. <button> only gets a RenderButton when its display is not flex or grid.
-    return is<RenderButton>(blockContainer);
+    return false;
 }
 
 bool LineClampUpdater::shouldDiscardOverflow(const RenderBlock& blockContainer)
@@ -102,7 +96,7 @@ static bool isSkippedOverWhileCountingLineBoxes(const RenderBlock& block)
     // https://drafts.csswg.org/css-display-3/#independent-formatting-context
     if (block.isNonReplacedAtomicInlineLevelBox())
         return true;
-    // So are the contents of flex containers (e.g. a <button>), table cells and table captions. A flex container with its own line-clamp is a line-clamp container, so its flex items still get its line clamp, just not the one of a line-clamp container around it.
+    // So are the contents of flex containers, table cells and table captions. A flex container with its own line-clamp is a line-clamp container, so its flex items still get its line clamp, just not the one of a line-clamp container around it.
     if (block.isRenderFlexibleBox() || block.isRenderTableCell() || block.isRenderTableCaption())
         return true;
     // A ruby annotation belongs to the line of its base: it is clamped with that line, not line by line on its own.

@@ -376,10 +376,15 @@ static std::optional<LayoutUnit> baselineForBox(const RenderBox& renderBox)
     }
 #endif
 
-    if (is<RenderButton>(renderBox)) {
-        // We cannot rely on RenderFlexibleBox::baselinePosition() because of flexboxes have some special behavior
-        // regarding baselines that shouldn't apply to buttons.
-        return renderBox.lastLineBaseline();
+    if (CheckedPtr button = dynamicDowncast<RenderButton>(renderBox)) {
+        // The empty line of an empty <input type=button> doesn't give it a baseline.
+        if (!button->firstChild())
+            return { };
+        // Unlike other scroll containers, a scrollable button keeps the baseline of its content (clamped like below).
+        auto baseline = button->lastLineBaseline();
+        if (baseline && (button->isScrollContainerX() || button->isScrollContainerY()))
+            baseline = std::clamp(*baseline, LayoutUnit { }, button->logicalHeight());
+        return baseline;
     }
 
     if (CheckedPtr textControl = dynamicDowncast<RenderTextControlSingleLine>(renderBox)) {

@@ -60,6 +60,7 @@ namespace WebCore {
     macro(RenderBox, RenderBoxModelObject) \
     macro(RenderBlock, RenderBox) \
     macro(RenderBlockFlow, RenderBlock, BlockFlow) \
+    macro(RenderButton, RenderBlockFlow, Button) \
     macro(RenderFileUploadControl, RenderBlockFlow, FileUploadControl) \
     macro(RenderFragmentContainer, RenderBlockFlow) \
     macro(RenderMultiColumnSet, RenderFragmentContainer, MultiColumnSet) \
@@ -84,7 +85,6 @@ namespace WebCore {
     macro(RenderView, RenderBlockFlow, View) \
     macro(RenderDeprecatedFlexibleBox, RenderBlock, DeprecatedFlexibleBox) \
     macro(RenderFlexibleBox, RenderBlock, FlexibleBox) \
-    macro(RenderButton, RenderFlexibleBox, Button) \
     macro(RenderMenuList, RenderFlexibleBox, MenuList) \
     macro(RenderSlider, RenderFlexibleBox, Slider) \
     macro(RenderSliderContainer, RenderFlexibleBox, SliderContainer) \

@@ -452,7 +452,7 @@ void RenderBlockFlow::computeColumnCountAndWidth()
 bool RenderBlockFlow::willCreateColumns() const
 {
     // The following types are not supposed to create multicol context.
-    if (isRenderFileUploadControl() || isRenderTextControl() || isRenderListBox())
+    if (isRenderButton() || isRenderFileUploadControl() || isRenderTextControl() || isRenderListBox())
         return false;
     if (isRenderSVGBlock())
         return false;
@@ -686,7 +686,7 @@ void RenderBlockFlow::layoutBlock(RelayoutChildren relayoutChildren, LayoutUnit 
             return false;
         if (protect(layoutContext())->isSkippedContentRootForLayout(*this))
             return false;
-        return elementName() != ElementName::HTML_input;
+        return elementName() != ElementName::HTML_input || isRenderButton();
     };
     if (shouldApplyAlignContent()) {
         alignContentShift = shiftForAlignContent(oldHeight, repaintLogicalTop, repaintLogicalBottom);
