@@ -106,6 +106,11 @@ public:
         return m_defaultMode;
     }
 
+    NODELETE bool allowsEventLoopTasks() const
+    {
+        return m_allowEventLoopTasks;
+    }
+
     bool operator()(const WorkerDedicatedRunLoop::Task& task) const
     {
         return m_defaultMode || m_mode == task.mode() || (m_allowEventLoopTasks && task.mode() == WorkerEventLoop::taskMode());
@@ -280,26 +285,38 @@ WorkerDedicatedRunLoop::RunInModeResult WorkerDedicatedRunLoop::runInMode(Worker
     if (script)
         script->addTimerSetNotification(timerAddedTask);
 
+    // Only run the platform run loop when script may run: it services JSC timers that can run script,
+    // which is not safe from a nested synchronous-operation pump.
+    [[maybe_unused]] bool canRunPlatformRunLoop = (predicate.isDefaultMode() || predicate.allowsEventLoopTasks()) && !context->isClosing();
+
 #if USE(GLIB)
-    GMainContext* mainContext = g_main_context_get_thread_default();
-    if (g_main_context_pending(mainContext))
-        g_main_context_iteration(mainContext, FALSE);
+    if (canRunPlatformRunLoop) {
+        GMainContext* mainContext = g_main_context_get_thread_default();
+        if (g_main_context_pending(mainContext))
+            g_main_context_iteration(mainContext, FALSE);
+    }
 #endif
 
     Seconds timeoutDelay = Seconds::infinity();
 
 #if USE(CF)
-    CFAbsoluteTime nextCFRunLoopTimerFireDate = CFRunLoopGetNextTimerFireDate(RetainPtr { CFRunLoopGetCurrent() }.get(), kCFRunLoopDefaultMode);
-    double timeUntilNextCFRunLoopTimerInSeconds = nextCFRunLoopTimerFireDate - CFAbsoluteTimeGetCurrent();
-    timeoutDelay = std::max(0_s, Seconds(timeUntilNextCFRunLoopTimerInSeconds));
+    std::optional<CFAbsoluteTime> nextCFRunLoopTimerFireDate;
+    double timeUntilNextCFRunLoopTimerInSeconds = 0;
+    if (canRunPlatformRunLoop) {
+        nextCFRunLoopTimerFireDate = CFRunLoopGetNextTimerFireDate(RetainPtr { CFRunLoopGetCurrent() }.get(), kCFRunLoopDefaultMode);
+        timeUntilNextCFRunLoopTimerInSeconds = *nextCFRunLoopTimerFireDate - CFAbsoluteTimeGetCurrent();
+        timeoutDelay = std::max(0_s, Seconds(timeUntilNextCFRunLoopTimerInSeconds));
+    }
 #endif
 
 #if OS(WINDOWS)
-    RunLoop::cycle();
+    if (canRunPlatformRunLoop) {
+        RunLoop::cycle();
 
-    if (script) {
-        JSC::VM& vm = script->vm();
-        timeoutDelay = vm.deferredWorkTimer->timeUntilFire().value_or(Seconds::infinity());
+        if (script) {
+            JSC::VM& vm = script->vm();
+            timeoutDelay = vm.deferredWorkTimer->timeUntilFire().value_or(Seconds::infinity());
+        }
     }
 #endif
 
@@ -355,8 +372,9 @@ WorkerDedicatedRunLoop::RunInModeResult WorkerDedicatedRunLoop::runInMode(Worker
     }
 
 #if USE(CF)
-    if (result != MessageQueueTerminated) {
-        if (nextCFRunLoopTimerFireDate <= CFAbsoluteTimeGetCurrent()) {
+    // The task performed above may have closed the global scope.
+    if (nextCFRunLoopTimerFireDate && result != MessageQueueTerminated && !context->isClosing()) {
+        if (*nextCFRunLoopTimerFireDate <= CFAbsoluteTimeGetCurrent()) {
             runInModeResult.firedRunLoopTimer = true;
 
             runInModeResult.activeRunLoopTimersBeforeFiring = RunLoop::currentSingleton().listActiveTimersForLogging();
