@@ -72,6 +72,7 @@ class WorkQueue;
 
 struct AnyThreadsAccessTraits;
 struct ARCEnabled;
+struct CopyFromSpanTag { };
 struct FastMalloc;
 struct FillWith { };
 struct MachSendRightAnnotated;
@@ -262,6 +263,7 @@ using WTF::CString;
 using WTF::CompletionHandler;
 using WTF::ConcurrencyTag;
 using WTF::ConcurrentWorkQueue;
+using WTF::CopyFromSpanTag;
 using WTF::Deque;
 using WTF::EnumSet;
 using WTF::EnumeratedArray;

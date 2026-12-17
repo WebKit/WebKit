@@ -801,9 +801,9 @@ struct SwiftCxxInteropTests {
     @Test
     func ensureOnMainRunLoopRunsOnTheMainThreadWhenCalledFromAnotherThread() async throws {
         await withCheckedContinuation { (continuation: CheckedContinuation<Void, Never>) in
-            Thread.detachNewThread {
+            Foundation.Thread.detachNewThread {
                 ensureOnMainRunLoop {
-                    #expect(Thread.isMainThread)
+                    #expect(Foundation.Thread.isMainThread)
                     continuation.resume()
                 }
             }
@@ -845,6 +845,20 @@ struct WTFStringConversionTests {
         #expect(throws: WTF.UTF8ConversionError.Invalid) {
             try Swift.String(strict: string)
         }
+    }
+
+    @Test
+    func stringLiteralMakesAWTFString() {
+        let string: WTF.String = "literal"
+
+        #expect(Swift.String(string) == "literal")
+    }
+
+    @Test
+    func stringImplCanBeCreatedFromASwiftString() {
+        let impl = WTF.StringImpl.create(from: "caf\u{E9}")
+
+        #expect(impl?.length() == 4)
     }
 }
 

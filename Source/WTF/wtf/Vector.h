@@ -753,6 +753,9 @@ public:
     Vector(std::array<U, Extent> array)
         : Vector(std::span<const U, Extent> { array }) { }
 
+    Vector(CopyFromSpanTag, NOESCAPE_FOR_SWIFT std::span<const T> span)
+        : Vector(span) { }
+
     template<typename U, size_t Extent> Vector(std::span<U, Extent> span)
         : Base(span.size(), span.size())
     {
