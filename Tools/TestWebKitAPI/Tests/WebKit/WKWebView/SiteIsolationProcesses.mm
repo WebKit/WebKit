@@ -4046,7 +4046,7 @@ TEST(SiteIsolation, ProcessActivityGroup)
     auto [webView, navigationDelegate] = siteIsolatedViewAndDelegate(server, CGRectMake(0, 0, 800, 600));
     bool finishedLoading { false };
     navigationDelegate.get().didFinishNavigation = makeBlockPtr([&](WKWebView *, WKNavigation *navigation) {
-#if PLATFORM(IOS_SIMULATOR)
+#if PLATFORM(IOS_FAMILY_SIMULATOR)
         // In the Simulator, we are never taking an activity when the view is hidden and we are calling
         // -[WKWebViewConfiguration _setClientNavigationsRunAtForegroundPriority:YES], so we disable this check.
         EXPECT_EQ([navigation _processActivityGroupSizeForTesting], 0u);
