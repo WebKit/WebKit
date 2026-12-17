@@ -27,8 +27,11 @@
 
 #if PLATFORM(MAC)
 
-OBJC_CLASS NSStackView;
-OBJC_CLASS NSView;
+#import <AppKit/AppKit.h>
+
+// Buttons of capture prompts that should act on the first click, even if their window is not key.
+@interface WKTabCapturePickerButton : NSButton
+@end
 
 namespace WebKit {
 

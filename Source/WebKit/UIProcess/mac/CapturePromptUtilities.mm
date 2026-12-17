@@ -28,6 +28,15 @@
 
 #if PLATFORM(MAC)
 
+@implementation WKTabCapturePickerButton
+
+- (BOOL)acceptsFirstMouse:(NSEvent *)event
+{
+    return YES;
+}
+
+@end
+
 namespace WebKit {
 
 void pinToWidthOfStack(NSView *view, NSStackView *stack)
