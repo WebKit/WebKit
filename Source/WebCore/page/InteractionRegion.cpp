@@ -215,7 +215,11 @@ static bool shouldAllowAccessibilityRoleAsPointerCursorReplacement(const Element
 
 static bool shouldAllowAccessibilityRoleAsButtonOrLinkReplacement(const Element& element)
 {
-    switch (AccessibilityObject::ariaRoleToWebCoreRole(element.attributeWithoutSynchronization(HTMLNames::roleAttr))) {
+    auto& role = element.attributeWithoutSynchronization(HTMLNames::roleAttr);
+    if (role.isEmpty())
+        return false;
+
+    switch (AccessibilityObject::ariaRoleToWebCoreRole(role)) {
     case AccessibilityRole::Button:
     case AccessibilityRole::Link:
         return true;
