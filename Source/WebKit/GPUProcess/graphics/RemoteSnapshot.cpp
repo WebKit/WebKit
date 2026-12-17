@@ -29,7 +29,8 @@
 #include "RemoteSnapshot.h"
 
 #include "DisplayListData.h"
-#include "WebImage.h"
+#include "ImageBufferShareableBitmapBackend.h"
+#include <WebCore/ImageBuffer.h>
 #include <wtf/Borrow.h>
 #include <wtf/RunLoop.h>
 #include <wtf/TZoneMallocInlines.h>
@@ -286,15 +287,24 @@ std::optional<DisplayListData> RemoteSnapshot::createDisplayListData(FrameIdenti
 std::optional<ShareableBitmap::Handle> RemoteSnapshot::drawToBitmap(const FloatSize& size, FrameIdentifier rootFrameIdentifier)
 {
     ASSERT(isComplete());
-    Ref image = WebImage::create(size, ImageOption::Shareable, ColorSpace::SRGB());
-    auto* context = image->context();
-    if (!context)
+    RefPtr buffer = ImageBuffer::create<ImageBufferShareableBitmapBackend>(size, 1, ColorSpace::SRGB(), ImageBufferFormat { PixelFormat::BGRA8 }, RenderingPurpose::ShareableSnapshot, { });
+    if (!buffer)
         return std::nullopt;
 
-    if (!applyFrame(rootFrameIdentifier, *context))
+    if (!applyFrame(rootFrameIdentifier, buffer->context()))
         return std::nullopt;
 
-    return image->createHandle(SharedMemory::Protection::ReadOnly);
+    buffer->flushDrawingContext();
+
+    auto* sharing = dynamicDowncast<ImageBufferBackendHandleSharing>(buffer->toBackendSharing());
+    if (!sharing)
+        return std::nullopt;
+
+    auto handle = sharing->createBackendHandle(SharedMemory::Protection::ReadOnly);
+    if (!handle || !std::holds_alternative<ShareableBitmap::Handle>(*handle))
+        return std::nullopt;
+
+    return std::get<ShareableBitmap::Handle>(WTF::move(*handle));
 }
 
 #if HAVE(IOSURFACE)
