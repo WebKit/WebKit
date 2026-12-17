@@ -384,7 +384,7 @@ void InlineContentAligner::moveContentInBlockDirection(const ElementBox& rootBox
     for (size_t index = 0; index < placedFloats.list().size(); ++index)
         placedFloats.moveOnBlockAxis(index, isHorizontalWritingMode ? offset : -offset);
     for (CheckedRef layoutBox : formattingContextBoxes(rootBox)) {
-        if (layoutBox->isOutOfFlowPositioned())
+        if (layoutBox->isOutOfFlowPositioned() || layoutBox->isInlineBox() || layoutBox->isAtomicInlineBox() || layoutBox->isLineBreakBox() || layoutBox->isFloatingPositioned())
             layoutState.ensureGeometryForBox(layoutBox).moveVertically(offset);
     }
 }
