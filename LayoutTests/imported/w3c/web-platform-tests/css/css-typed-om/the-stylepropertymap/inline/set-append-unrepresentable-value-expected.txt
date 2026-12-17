@@ -1,0 +1,11 @@
+
+PASS Setting transition-duration to a list containing a CSSMathValue with an invalid type throws TypeError and leaves the value unchanged
+PASS Appending a CSSMathValue with an invalid type to transition-duration throws TypeError and leaves the value unchanged
+PASS Appending a valid value and a CSSMathValue with an invalid type to transition-duration throws TypeError and leaves the value unchanged
+PASS Setting transition-duration to a list containing a negative CSSUnitValue of the wrong type throws TypeError and leaves the value unchanged
+PASS Appending a negative CSSUnitValue of the wrong type to transition-duration throws TypeError and leaves the value unchanged
+PASS Appending a valid value and a negative CSSUnitValue of the wrong type to transition-duration throws TypeError and leaves the value unchanged
+PASS Setting animation-duration to a list containing a negative CSSUnitValue of the wrong type for animation-duration throws TypeError and leaves the value unchanged
+PASS Appending a negative CSSUnitValue of the wrong type for animation-duration to animation-duration throws TypeError and leaves the value unchanged
+PASS Appending a valid value and a negative CSSUnitValue of the wrong type for animation-duration to animation-duration throws TypeError and leaves the value unchanged
+

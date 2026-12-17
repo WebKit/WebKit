@@ -57,8 +57,10 @@ static RefPtr<CSSValue> cssValueFromStyleValues(CSSPropertyID propertyID, Vector
         return toCSSValue(values[0]);
     CSSValueListBuilder list;
     for (auto&& value : WTF::move(values)) {
-        if (auto cssValue = toCSSValue(value))
-            list.append(cssValue.releaseNonNull());
+        auto cssValue = toCSSValue(value);
+        if (!cssValue)
+            return nullptr;
+        list.append(cssValue.releaseNonNull());
     }
     auto separator = CSSProperty::listValuedPropertySeparator(propertyID);
     return CSSValueList::create(separator, WTF::move(list));
@@ -210,7 +212,7 @@ ExceptionOr<void> StylePropertyMap::append(Document& document, const AtomString&
         auto cssValue = styleValue->toCSSValueWithProperty(propertyID);
 
         if (!cssValue)
-            continue;
+            return Exception { ExceptionCode::TypeError, "Invalid values"_s };
         if (is<CSSSubstitutionValue>(*cssValue))
             return Exception { ExceptionCode::TypeError, "Values cannot contain a CSSVariableReferenceValue"_s };
 
