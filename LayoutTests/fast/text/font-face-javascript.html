@@ -109,7 +109,7 @@ promiseEqualityCheck.loaded.then(function(x) {
     finishJSTest();
 }, function(y) {
     oldFontFace = y;
-    shouldBe("oldFontFace.code", "oldFontFace.NETWORK_ERR");
+    shouldBe("oldFontFace.code", "oldFontFace.SYNTAX_ERR");
     finishJSTest();
 });
 
