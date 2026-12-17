@@ -45,6 +45,10 @@ class RenderLayer;
 class RenderLayerModelObject;
 class RenderObject;
 
+namespace Paint {
+class SelectionFillTracker;
+}
+
 #if ENABLE(ADAPTIVE_DARK_MODE)
 class AXCustomColorBackdropContext;
 #endif
@@ -145,6 +149,7 @@ struct PaintInfo {
     SUPPRESS_FORWARD_DECL_MEMBER const RenderLayerModelObject* paintContainer; // the layer object that originates the current painting
     SUPPRESS_FORWARD_DECL_MEMBER const RenderLayer* m_enclosingSelfPaintingLayer { nullptr };
     RegionContext* regionContext { nullptr }; // For PaintPhase::EventRegion and PaintPhase::Accessibility.
+    SUPPRESS_FORWARD_DECL_MEMBER Paint::SelectionFillTracker* selectionFillTracker { nullptr }; // Set during layer painting; null means fill directly.
 
 private:
     GraphicsContext* m_context;

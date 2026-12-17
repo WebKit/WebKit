@@ -89,6 +89,7 @@ class Region;
 namespace Paint {
 class ClipPathScope;
 class ReplicaPainter;
+class SelectionFillTracker;
 }
 class RegionContext;
 class RenderFragmentedFlow;
@@ -1044,6 +1045,7 @@ public:
         OptionSet<PaintBehavior> paintBehavior;
         bool requireSecurityOriginAccessForWidgets { false };
         CheckedPtr<RegionContext> regionContext;
+        SUPPRESS_FORWARD_DECL_MEMBER Paint::SelectionFillTracker* selectionFillTracker { nullptr };
     };
 
 private:

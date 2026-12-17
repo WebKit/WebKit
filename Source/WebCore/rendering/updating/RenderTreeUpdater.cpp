@@ -804,6 +804,7 @@ RenderTreePageSettings RenderTreeUpdater::pageSettings(const Document& document)
         .layerBasedSVGEngineForceLayerCreationEnabled = settings.layerBasedSVGEngineForceLayerCreationEnabled(),
         .legacyLineLayoutVisualCoverageEnabled = settings.legacyLineLayoutVisualCoverageEnabled(),
         .punchOutWhiteBackgroundsInDarkMode = settings.punchOutWhiteBackgroundsInDarkMode(),
+        .selectionPaintWithoutOverlapEnabled = settings.selectionPaintWithoutOverlapEnabled(),
         .shouldPrintBackgrounds = settings.shouldPrintBackgrounds(),
         .textShapingAcrossInlineBoxes = settings.textShapingAcrossInlineBoxes(),
     };

@@ -51,6 +51,7 @@ struct RenderTreePageSettings {
     bool layerBasedSVGEngineForceLayerCreationEnabled { false };
     bool legacyLineLayoutVisualCoverageEnabled { false };
     bool punchOutWhiteBackgroundsInDarkMode { false };
+    bool selectionPaintWithoutOverlapEnabled { false };
     bool shouldPrintBackgrounds { false };
     bool textShapingAcrossInlineBoxes { false };
 

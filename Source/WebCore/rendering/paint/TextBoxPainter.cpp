@@ -43,6 +43,7 @@
 #include "LineSelection.h"
 #include "PaintInfo.h"
 #include "PaintInfoInlines.h"
+#include "PaintSelectionFillTracker.h"
 #include "PaintTextStyle.h"
 #include "PlatformRenderTheme.h"
 #include "RenderBlock.h"
@@ -603,7 +604,7 @@ void TextBoxPainter::paintBackgroundFill()
             auto selectionLogicalBottom = LineSelection::logicalBottom(lineBox);
             auto selectionMarkedTexts = Vector<MarkedText>::from(WTF::move(selectionMarkedText));
             for (auto& markedText : StyledMarkedText::subdivideAndResolve(selectionMarkedTexts, m_renderer, m_isFirstLine, m_paintInfo))
-                paintBackgroundFillForRange(markedText.startOffset, markedText.endOffset, selectionLogicalTop, selectionLogicalBottom, markedText.style.backgroundColor, BackgroundStyle::Normal);
+                paintBackgroundFillForRange(markedText.startOffset, markedText.endOffset, selectionLogicalTop, selectionLogicalBottom, markedText.style.backgroundColor, BackgroundStyle::Selection);
         }
     }
 #endif
@@ -688,6 +689,11 @@ void TextBoxPainter::paintBackgroundFillForRange(unsigned startOffset, unsigned 
         backgroundRect.expand(-1, -1);
         backgroundRect.move(0.5, 0.5);
         context.fillRoundedRect(FloatRoundedRect { backgroundRect, CornerRadii { 2 } }, color);
+        return;
+    }
+
+    if (backgroundStyle == BackgroundStyle::Selection) {
+        fillSelectionRect(m_paintInfo, backgroundRect, color);
         return;
     }
 

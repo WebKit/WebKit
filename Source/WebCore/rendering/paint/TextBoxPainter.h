@@ -66,7 +66,7 @@ protected:
     InlineIterator::TextBoxIterator makeIterator() const;
 
     void paintBackgroundFill();
-    enum class BackgroundStyle : bool { Normal, Rounded };
+    enum class BackgroundStyle : uint8_t { Normal, Rounded, Selection };
     void paintBackgroundFillForRange(unsigned startOffset, unsigned endOffset, float logicalTop, float logicalBottom, const Color&, BackgroundStyle);
 
     void paintForegroundAndDecorations();
