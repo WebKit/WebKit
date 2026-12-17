@@ -48,15 +48,40 @@ class SVGAnimationEnumerationFunction : public SVGAnimationDiscreteFunction<Enum
     using Base = SVGAnimationDiscreteFunction<EnumType>;
     using Base::m_from;
     using Base::m_to;
+    using Base::m_animationMode;
 
 public:
     using Base::Base;
 
     bool setFromAndToValues(SVGElement& targetElement, const String& from, const String& to) override
     {
-        m_from = SVGPropertyTraits<EnumType>::fromString(targetElement, from);
-        m_to = SVGPropertyTraits<EnumType>::fromString(targetElement, to);
-        return true;
+        // An unrecognised keyword parses to the enumeration's unknown value (0). An
+        // empty string is the valid placeholder a to-animation passes for "from"; any
+        // other string that yields the unknown value is illegal, and per SMIL an
+        // illegal value makes the animation have no effect.
+        // https://www.w3.org/TR/smil-animation/#AnimFuncValues
+        auto parse = [&](const String& string, EnumType& result) {
+            result = SVGPropertyTraits<EnumType>::fromString(targetElement, string);
+            return string.isEmpty() || result != EnumType { };
+        };
+        bool fromIsValid = parse(from, m_from);
+        bool toIsValid = parse(to, m_to);
+        return fromIsValid && toIsValid;
+    }
+
+    void animate(SVGElement& targetElement, float progress, unsigned repeatCount, EnumType& animated)
+    {
+        // A to-animation has no "from": its "from" is the underlying value, which the
+        // animator passes in as the initial value of animated. So keep that value for
+        // the first half and only jump to m_to past the midpoint. Parsing the empty
+        // "from" string would otherwise give the unknown value (0). From-to and values
+        // animations have a real m_from, so defer to the base behaviour.
+        if (m_animationMode == AnimationMode::To) {
+            if (progress > 0.5 || progress == 1)
+                animated = m_to;
+            return;
+        }
+        Base::animate(targetElement, progress, repeatCount, animated);
     }
 };
 

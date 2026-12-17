@@ -1,0 +1,3 @@
+
+PASS Test ChannelSelectorType to-animation: the first half shows the underlying value.
+
