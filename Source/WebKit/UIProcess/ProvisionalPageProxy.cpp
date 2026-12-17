@@ -127,8 +127,7 @@ ProvisionalPageProxy::ProvisionalPageProxy(WebPageProxy& page, Ref<FrameProcess>
     // already exists and already has a main frame.
     if (suspendedPage) {
         ASSERT(&suspendedPage->process() == process.ptr());
-        ASSERT(navigation.targetItem());
-        suspendedPage->unsuspend(navigation.targetItem()->mainFrameItem().identifier(), WebPageProxy::remotePageWebsitePoliciesForBackForwardCacheRestore(navigation));
+        suspendedPage->unsuspend();
         m_mainFrame = suspendedPage->mainFrame();
         m_mainFrame->updateReferrerPolicy(ReferrerPolicy::EmptyString);
     } else if (m_shouldReuseMainFrame) {
@@ -187,6 +186,9 @@ void ProvisionalPageProxy::tearDown()
     if (!m_wasCommitted && m_page) {
         Ref page = *m_page;
         page->inspectorController().willDestroyProvisionalPage(*this, protect(m_mainFrame)->frameID(), protect(m_frameProcess->process())->coreProcessIdentifier());
+
+        // This page's navigation won't commit, so it won't restore the cached iframes it prepared.
+        page->cancelPendingBackForwardIframeRestore(m_navigationID, process->coreProcessIdentifier());
 
         RefPtr dataStore = process->websiteDataStore();
         if (dataStore && dataStore != &page->websiteDataStore())

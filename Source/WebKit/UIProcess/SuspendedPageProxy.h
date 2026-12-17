@@ -37,6 +37,7 @@
 #include <wtf/RefCounted.h>
 #include <wtf/SwiftBridging.h>
 #include <wtf/TZoneMalloc.h>
+#include <wtf/WeakHashSet.h>
 #include <wtf/WeakPtr.h>
 
 namespace WebCore {
@@ -51,7 +52,6 @@ class WebBackForwardCache;
 class WebPageProxy;
 class WebProcessPool;
 class WebsiteDataStore;
-struct WebsitePoliciesData;
 
 #if HAVE(VISIBILITY_PROPAGATION_VIEW)
 using LayerHostingContextID = uint32_t;
@@ -83,17 +83,11 @@ public:
 
     bool isClosed() const { return m_isClosed; }
 
-    void startSuspension(std::optional<WebCore::BackForwardFrameItemIdentifier>);
+    void startSuspension(std::optional<WebCore::BackForwardFrameItemIdentifier>, const HashSet<Ref<WebProcessProxy>>& subframeProcesses);
     void waitUntilReadyToUnsuspend(CompletionHandler<void(SuspendedPageProxy*)>&&);
-    void unsuspend(WebCore::BackForwardFrameItemIdentifier, WebsitePoliciesData&&);
-
-    bool hasSubframeInProcess(WebCore::ProcessIdentifier) const;
+    void unsuspend();
 
     static unsigned remotePagesWithNetworkActivityCountForTesting();
-
-    std::optional<WebCore::BackForwardFrameItemIdentifier> suspendedFrameItemID() const { return m_suspendedFrameItemID; }
-    HashSet<Ref<WebProcessProxy>> iframeProcesses() const;
-
 
 #if HAVE(VISIBILITY_PROPAGATION_VIEW)
     LayerHostingContextID contextIDForVisibilityPropagationInWebProcess() const { return m_contextIDForVisibilityPropagationInWebProcess; }
@@ -113,7 +107,7 @@ private:
     bool hasSuspensionStarted() const { return m_suspensionState != SuspensionState::BeforeStart; }
     void didProcessRequestToSuspend(SuspensionState);
     void suspensionTimedOut();
-    void suspendSubframeProcesses(WebCore::BackForwardFrameItemIdentifier);
+    void suspendSubframeProcesses(WebCore::BackForwardFrameItemIdentifier, const HashSet<Ref<WebProcessProxy>>&);
     void maybeCompleteSuspension();
 
     void close();
@@ -135,12 +129,11 @@ private:
     bool m_isClosed { false };
 
     SuspensionState m_suspensionState { SuspensionState::BeforeStart };
-    // Set once in startSuspension; never reset (the entry destructor gates reads on its own frame id).
-    std::optional<WebCore::BackForwardFrameItemIdentifier> m_suspendedFrameItemID;
     CompletionHandler<void(SuspendedPageProxy*)> m_readyToUnsuspendHandler;
     RunLoop::Timer m_suspensionTimeoutTimer;
     bool m_mainFrameSuspended { false };
     bool m_allSubframesSuspended { false };
+    WeakHashSet<WebProcessProxy> m_suspendedSubframeProcesses;
 #if USE(RUNNINGBOARD)
     RefPtr<ProcessThrottler::BackgroundActivity> m_suspensionActivity;
 #endif

@@ -161,14 +161,14 @@ Ref<SuspendedPageProxy> WebBackForwardCache::takeSuspendedPage(WebBackForwardLis
     auto processIdentifier = item.backForwardCacheEntry()->processIdentifier();
     Ref suspendedPage = protect(item.backForwardCacheEntry())->takeSuspendedPage();
 
-    // Clear SuspendedPageProxy from other entries of the same page in the same process.
+    // Clear SuspendedPageProxy from other entries of the same page sharing it.
     // The process is about to be unsuspended, so these entries become
-    // regular in-process BFCache entries. Entries of other pages keep their
-    // suspended pages: unsuspending this page does not restore those.
+    // regular in-process BFCache entries. Entries of other pages or other
+    // suspended pages keep theirs: unsuspending this page does not restore those.
     for (RefPtr otherItem : m_itemsWithCachedPage) {
         if (otherItem.get() == &item || otherItem->pageID() != item.pageID())
             continue;
-        if (RefPtr entry = otherItem->backForwardCacheEntryForProcess(processIdentifier); entry && entry->suspendedPage())
+        if (RefPtr entry = otherItem->backForwardCacheEntryForProcess(processIdentifier); entry && entry->suspendedPage() == suspendedPage.ptr())
             entry->clearSuspendedPage();
     }
 
@@ -185,16 +185,8 @@ void WebBackForwardCache::removeEntriesForProcess(WebProcessProxy& process)
         if (entry.backForwardCacheEntry()->processIdentifier() == processIdentifier)
             return true;
 
-        // Check subframe processes (multi-process BFCache).
-        if (RefPtr suspendedPage = entry.suspendedPage()) {
-            if (suspendedPage->hasSubframeInProcess(processIdentifier)) {
-                RELEASE_LOG(ProcessSwapping, "WebBackForwardCache::removeEntriesForProcess: subframe process terminated while in BFCache, invalidating cache entry");
-                return true;
-            }
-        }
-
-        // Check iframe processes referenced by cached WebFrameProxys (UI-driven
-        // same-site BFCache with cross-site iframes).
+        // Check iframe processes referenced by cached WebFrameProxys (both same-site
+        // and suspended-page multi-process BFCache entries).
         if (RefPtr cacheEntry = entry.backForwardCacheEntry()) {
             if (cacheEntry->referencesIframeProcess(processIdentifier)) {
                 RELEASE_LOG(ProcessSwapping, "WebBackForwardCache::removeEntriesForProcess: iframe process terminated while in BFCache, invalidating cache entry");

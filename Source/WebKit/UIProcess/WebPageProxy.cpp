@@ -1620,23 +1620,32 @@ bool WebPageProxy::suspendCurrentPageIfPossible(API::Navigation& navigation, con
 
     // The page stays in its current process until swapToProvisionalPage().
     Ref placeholderBrowsingContextGroup = protect(m_browsingContextGroup)->createWithSameWebsiteDataStore(m_browsingContextGroup->crossOriginMode(), m_browsingContextGroup->lockdownMode(), m_browsingContextGroup->enhancedSecurity());
-    Ref suspendedPage = SuspendedPageProxy::create(*this, protect(legacyMainFrameProcess()), mainFrame.releaseNonNull(), std::exchange(m_browsingContextGroup, WTF::move(placeholderBrowsingContextGroup)));
+    Ref suspendedMainFrame = mainFrame.releaseNonNull();
+    auto cachedChildren = suspendedMainFrame->takeChildFrames();
+    URL mainFrameURL { suspendedMainFrame->url() };
+    auto mainFrameOrigin = suspendedMainFrame->documentSecurityOriginData();
+
+    Ref suspendedPage = SuspendedPageProxy::create(*this, protect(legacyMainFrameProcess()), WTF::move(suspendedMainFrame), std::exchange(m_browsingContextGroup, WTF::move(placeholderBrowsingContextGroup)));
+    protect(backForwardCache())->addEntry(*fromItem, suspendedPage.copyRef());
+    RefPtr entry = fromItem->backForwardCacheEntry();
+    if (entry) {
+        entry->setCachedChildren(WTF::move(cachedChildren));
+        entry->setMainFrameURLAndOrigin(WTF::move(mainFrameURL), WTF::move(mainFrameOrigin));
+        saveMainFrameWebsitePoliciesToBackForwardCacheEntry(*entry);
+    }
+
     std::optional<BackForwardFrameItemIdentifier> mainFrameItemID;
     Ref preferences = this->preferences();
-    if (fromItem && preferences->siteIsolationEnabled() && preferences->multiProcessBackForwardCacheEnabled())
+    if (preferences->siteIsolationEnabled() && preferences->multiProcessBackForwardCacheEnabled())
         mainFrameItemID = protect(fromItem)->mainFrameItem().identifier();
-    suspendedPage->startSuspension(mainFrameItemID);
+    suspendedPage->startSuspension(mainFrameItemID, entry ? entry->iframeProcesses() : HashSet<Ref<WebProcessProxy>> { });
     // startSuspension() sends async IPCs to subframe processes. Failure is
     // handled by the CallbackAggregator which removes the BFCache entry,
     // destroying this SuspendedPageProxy.
 
     internals().activityTargetsDidChange();
 
-    LOG_WITH_STREAM(ProcessSwapping, stream << "WebPageProxy "_s << identifier().toUInt64() << " created suspended page "_s << suspendedPage->loggingString() << " for process pid "_s << m_legacyMainFrameProcess->processID() << ", back/forward item "_s << (fromItem ? fromItem->identifier().toString() : "0"_s));
-
-    protect(backForwardCache())->addEntry(*fromItem, WTF::move(suspendedPage));
-    if (RefPtr entry = fromItem->backForwardCacheEntry())
-        saveMainFrameWebsitePoliciesToBackForwardCacheEntry(*entry);
+    LOG_WITH_STREAM(ProcessSwapping, stream << "WebPageProxy "_s << identifier().toUInt64() << " created suspended page "_s << suspendedPage->loggingString() << " for process pid "_s << m_legacyMainFrameProcess->processID() << ", back/forward item "_s << fromItem->identifier().toString());
 
     return true;
 }
@@ -1728,6 +1737,7 @@ std::optional<BackForwardItemIdentifiers> WebPageProxy::cacheOutgoingDocumentInP
     }
 
     entry->setCachedChildren(mainFrame.takeChildFrames());
+    entry->setMainFrameURLAndOrigin(URL { mainFrame.url() }, mainFrame.documentSecurityOriginData());
     suspendIframeProcessesForBackForwardCache(*fromItem, WTF::move(iframeProcesses), [](bool) { });
 
     return BackForwardItemIdentifiers { fromItem->identifier(), fromItem->mainFrameItem().identifier() };
@@ -7214,16 +7224,8 @@ void WebPageProxy::receivedNavigationActionPolicyDecision(WebProcessProxy& proce
             // Make sure the process to be used for the navigation does not get shutDown now due to destroying SuspendedPageProxy or ProvisionalPageProxy objects.
             auto preventNavigationProcessShutdown = processNavigatingTo->shutdownPreventingScope();
 
-            Ref protectedBackForwardCache = backForwardCache();
-
             ASSERT(!destinationSuspendedPage || navigation->targetItem());
-            RefPtr targetItem = navigation->targetItem();
-            if (RefPtr entry = destinationSuspendedPage && targetItem ? targetItem->backForwardCacheEntry() : nullptr) {
-                RefPtr cachedPolicies = entry->websitePolicies();
-                navigation->setCachedWebsitePolicies(cachedPolicies ? RefPtr { cachedPolicies->copy() } : nullptr);
-                navigation->setCachedContentExtensionsDisabledByReload(entry->contentExtensionsDisabledByReload());
-            }
-            RefPtr suspendedPage = destinationSuspendedPage ? RefPtr { protectedBackForwardCache->takeSuspendedPage(*targetItem) } : nullptr;
+            RefPtr suspendedPage = destinationSuspendedPage ? RefPtr { takeSuspendedPageForAllowedNavigation(navigation, processNavigatingTo) } : nullptr;
 
             if (!destinationSuspendedPage && frame->isMainFrame())
                 removeSuspendedPagesBeforeNavigation(processNavigatingTo);
@@ -7274,6 +7276,7 @@ void WebPageProxy::receivedNavigationActionPolicyDecision(WebProcessProxy& proce
                     cancelled = true;
 
                 if (cancelled) {
+                    protectedThis->cancelPendingBackForwardIframeRestore(navigation->navigationID(), processNavigatingTo->coreProcessIdentifier());
                     protectedThis->receivedPolicyDecision(processInitiatingNavigation, PolicyAction::Ignore, navigation.ptr(), std::nullopt, WTF::move(navigationAction), WillContinueLoadInNewProcess::No, std::nullopt, WTF::move(message), WTF::move(completionHandler));
                     return;
                 }
@@ -9978,12 +9981,11 @@ void WebPageProxy::getBackForwardCacheEntryTopDocumentURLsForTesting(int relativ
 
     if (RefPtr suspendedPage = entry->suspendedPage()) {
         query(suspendedPage->process(), suspendedPage->webPageID());
-        suspendedPage->browsingContextGroup().forEachRemotePage(*this, [&] (auto& remotePage) {
-            Ref process = remotePage.siteIsolatedProcess();
-            if (!suspendedPage->hasSubframeInProcess(process->coreProcessIdentifier()))
-                return;
-            query(process.get(), remotePage.identifierInSiteIsolatedProcess());
-        });
+        Ref browsingContextGroup = suspendedPage->browsingContextGroup();
+        for (Ref process : entry->iframeProcesses()) {
+            if (RefPtr remotePage = browsingContextGroup->remotePageInProcess(*this, process))
+                query(process.get(), remotePage->identifierInSiteIsolatedProcess());
+        }
     } else if (RefPtr mainProcess = entry->process()) {
         // Same-site entry: the cached page's main frame process is the same as the current main frame process.
         query(*mainProcess, webPageIDInProcess(*mainProcess));
@@ -10781,9 +10783,7 @@ void WebPageProxy::didDestroyNavigationShared(Ref<WebProcessProxy>&& process, We
 
     m_navigationState->didDestroyNavigation(process->coreProcessIdentifier(), navigationID);
 
-    auto it = internals().pendingBackForwardIframeRestores.find(navigationID);
-    if (it != internals().pendingBackForwardIframeRestores.end() && it->value->mainFrameProcessIdentifier == process->coreProcessIdentifier())
-        restoreOrCancelPendingBackForwardIframes(*internals().pendingBackForwardIframeRestores.take(it), RestoredFromBackForwardCache::No);
+    cancelPendingBackForwardIframeRestore(navigationID, process->coreProcessIdentifier());
 
     m_sessionHistoryTraversalQueue->navigationWasDestroyed(navigationID);
 }
@@ -20432,13 +20432,6 @@ void WebPageProxy::updateWebsitePolicies(const API::WebsitePolicies& policies)
     sendMainFrameWebsitePoliciesToRemotePages();
 }
 
-WebsitePoliciesData WebPageProxy::remotePageWebsitePoliciesForBackForwardCacheRestore(API::Navigation& navigation)
-{
-    RefPtr sourcePolicies = navigation.websitePolicies() ? navigation.websitePolicies() : navigation.cachedWebsitePolicies();
-    RefPtr effectivePolicies = websitePoliciesWithReloadContentExtensionEnablement(sourcePolicies.get(), navigation.cachedContentExtensionsDisabledByReload());
-    return effectivePolicies ? effectivePolicies->dataForRemotePage() : WebsitePoliciesData { };
-}
-
 void WebPageProxy::saveMainFrameWebsitePoliciesToBackForwardCacheEntry(WebBackForwardCacheEntry& entry) const
 {
     RefPtr mainFrameWebsitePolicies = m_mainFrameWebsitePolicies;
@@ -25088,6 +25081,7 @@ void WebPageProxy::didCacheBackForwardItem(BackForwardItemIdentifier itemID, Com
     // They are stored in the cache entry, reattached in didCommitLoadForFrame when the page is restored,
     // and released when the entry is discarded.
     entry->setCachedChildren(mainFrame->takeChildFrames());
+    entry->setMainFrameURLAndOrigin(URL { mainFrame->url() }, mainFrame->documentSecurityOriginData());
     saveMainFrameWebsitePoliciesToBackForwardCacheEntry(*entry);
 
     suspendIframeProcessesForBackForwardCache(*item, WTF::move(iframeProcesses), WTF::move(completionHandler));
@@ -25107,70 +25101,113 @@ void WebPageProxy::takeBackForwardCacheEntryForAllowedNavigation(API::Navigation
     navigation.setCachedWebsitePolicies(cachedPolicies ? RefPtr { cachedPolicies->copy() } : nullptr);
     navigation.setCachedContentExtensionsDisabledByReload(entry->contentExtensionsDisabledByReload());
 
-    auto [cachedChildren, iframeProcesses] = entry->takeForRestoration();
-    auto itemID = item->identifier();
-
+    prepareToRestoreCachedChildFrames(navigation, *item, *entry, mainFrameProcess, protect(browsingContextGroup()));
     protect(backForwardCache())->removeEntry(*item);
+}
 
+Ref<SuspendedPageProxy> WebPageProxy::takeSuspendedPageForAllowedNavigation(API::Navigation& navigation, WebProcessProxy& mainFrameProcess)
+{
+    Ref item = *navigation.targetItem();
+    Ref entry = *item->backForwardCacheEntry();
+    RefPtr cachedPolicies = entry->websitePolicies();
+    navigation.setCachedWebsitePolicies(cachedPolicies ? RefPtr { cachedPolicies->copy() } : nullptr);
+    navigation.setCachedContentExtensionsDisabledByReload(entry->contentExtensionsDisabledByReload());
+    Ref suspendedPage = protect(backForwardCache())->takeSuspendedPage(item);
+    // The navigation drops a closed suspended page and loads the document again.
+    if (!suspendedPage->isClosed())
+        prepareToRestoreCachedChildFrames(navigation, item, entry, mainFrameProcess, protect(suspendedPage->browsingContextGroup()));
+    return suspendedPage;
+}
+
+void WebPageProxy::prepareToRestoreCachedChildFrames(API::Navigation& navigation, WebBackForwardListItem& item, WebBackForwardCacheEntry& entry, WebProcessProxy& mainFrameProcess, BrowsingContextGroup& browsingContextGroup)
+{
+    auto [cachedChildren, iframeProcesses] = entry.takeForRestoration();
     if (cachedChildren.isEmpty())
         return;
 
-    auto mainFrameItemID = item->mainFrameItem().identifier();
+    if (auto existingRestore = internals().pendingBackForwardIframeRestores.take(navigation.navigationID()))
+        restoreOrCancelPendingBackForwardIframes(*existingRestore, RestoredFromBackForwardCache::No);
+
+    auto itemID = item.identifier();
+    auto mainFrameItemID = item.mainFrameItem().identifier();
 
     internals().pendingBackForwardCachedChildren.set(itemID, WTF::move(cachedChildren));
 
-    auto aggregator = MainRunLoopSuccessCallbackAggregator::create(
-        [weakThis = WeakPtr { *this }, itemID](bool success) {
-            if (success)
-                return;
-            RefPtr page = weakThis;
-            if (!page)
-                return;
-            page->internals().pendingBackForwardCachedChildren.remove(itemID);
-            RELEASE_LOG_ERROR(ProcessSwapping, "WebPageProxy::takeBackForwardCacheEntryForAllowedNavigation: iframe restore failed, reloading");
-            page->reload(ReloadOption::ExpiredOnly);
-        });
-
-    iframeProcesses.removeAllMatching([&](auto& iframeProcess) {
+    Vector<std::pair<Ref<WebProcessProxy>, WebCore::PageIdentifier>> iframePages;
+    bool hasMissingRemotePage = false;
+    for (Ref iframeProcess : borrow(iframeProcesses)) {
         // Children cached in the same process as the restored main frame are local
         // WebFrameProxys and they're reattached directly via
         // pendingBackForwardCachedChildren/adoptChildFrames once the main frame commits.
         if (iframeProcess.ptr() == &mainFrameProcess)
-            return true;
+            continue;
 
-        if (!protect(browsingContextGroup())->remotePageInProcess(*this, iframeProcess)) {
-            RELEASE_LOG_ERROR(ProcessSwapping, "WebPageProxy::takeBackForwardCacheEntryForAllowedNavigation: no RemotePageProxy for pid %i, signaling failure", iframeProcess->processID());
-            aggregator->failed();
-            return true;
+        RefPtr remotePage = browsingContextGroup.remotePageInProcess(*this, iframeProcess);
+        if (!remotePage) {
+            RELEASE_LOG_ERROR(ProcessSwapping, "WebPageProxy::prepareToRestoreCachedChildFrames: no RemotePageProxy for pid %i, reloading if the main frame is restored", iframeProcess->processID());
+            hasMissingRemotePage = true;
+            continue;
         }
-        return false;
-    });
 
-    for (Ref iframeProcess : borrow(iframeProcesses))
-        iframeProcess->send(Messages::WebPage::PrepareToRestoreWithFrameItem(mainFrameItemID), webPageIDInProcess(iframeProcess));
+        auto pageID = remotePage->identifierInSiteIsolatedProcess();
+        iframeProcess->send(Messages::WebPage::PrepareToRestoreWithFrameItem(mainFrameItemID), pageID);
+        iframePages.append({ WTF::move(iframeProcess), pageID });
+    }
 
-    if (!iframeProcesses.isEmpty())
-        internals().pendingBackForwardIframeRestores.set(navigation.navigationID(), makeUnique<PendingBackForwardIframeRestore>(mainFrameProcess.coreProcessIdentifier(), mainFrameItemID, WTF::move(iframeProcesses), WTF::move(aggregator)));
+    internals().pendingBackForwardIframeRestores.set(navigation.navigationID(), makeUnique<PendingBackForwardIframeRestore>(mainFrameProcess.coreProcessIdentifier(), itemID, mainFrameItemID, WTF::move(iframePages), entry.mainFrameURLAndOrigin(), hasMissingRemotePage));
 }
 
 void WebPageProxy::restoreOrCancelPendingBackForwardIframes(const PendingBackForwardIframeRestore& pendingRestore, RestoredFromBackForwardCache restoredFromBackForwardCache)
 {
-    for (Ref iframeProcess : borrow(pendingRestore.iframeProcesses)) {
-        if (restoredFromBackForwardCache == RestoredFromBackForwardCache::No) {
-            iframeProcess->send(Messages::WebPage::CancelRestoreWithFrameItem(pendingRestore.mainFrameItemID), webPageIDInProcess(iframeProcess));
-            continue;
+    if (restoredFromBackForwardCache == RestoredFromBackForwardCache::No) {
+        for (auto& [iframeProcess, pageID] : borrow(pendingRestore.iframePages)) {
+            Ref protectedIframeProcess = iframeProcess;
+            protectedIframeProcess->send(Messages::WebPage::CancelRestoreWithFrameItem(pendingRestore.mainFrameItemID), pageID);
         }
-
-        if (!protect(browsingContextGroup())->remotePageInProcess(*this, iframeProcess)) {
-            WEBPAGEPROXY_RELEASE_LOG_ERROR(ProcessSwapping, "restoreOrCancelPendingBackForwardIframes: no RemotePageProxy for pid %i, signaling failure", iframeProcess->processID());
-            RunLoop::mainSingleton().dispatch([aggregator = pendingRestore.aggregator] {
-                aggregator->failed();
-            });
-            continue;
-        }
-        WEBPAGEPROXY_RELEASE_LOG(ProcessSwapping, "restoreOrCancelPendingBackForwardIframes: dispatching RestoreWithFrameItem to pid %i", iframeProcess->processID());
-        iframeProcess->sendWithAsyncReply(Messages::WebPage::RestoreWithFrameItem(pendingRestore.mainFrameItemID, std::nullopt), protect(pendingRestore.aggregator)->chain(), webPageIDInProcess(iframeProcess));
+        internals().pendingBackForwardCachedChildren.remove(pendingRestore.itemID);
+        return;
     }
+
+    if (pendingRestore.iframePages.isEmpty() && !pendingRestore.hasMissingRemotePage)
+        return;
+
+    auto aggregator = MainRunLoopSuccessCallbackAggregator::create([weakThis = WeakPtr { *this }](bool success) {
+        if (success)
+            return;
+        RefPtr page = weakThis;
+        if (!page)
+            return;
+        RELEASE_LOG_ERROR(ProcessSwapping, "WebPageProxy::restoreOrCancelPendingBackForwardIframes: iframe restore failed, reloading");
+        page->reload(ReloadOption::ExpiredOnly);
+    });
+
+    bool hasMissingRemotePage = pendingRestore.hasMissingRemotePage;
+    for (auto& [iframeProcess, pageID] : borrow(pendingRestore.iframePages)) {
+        Ref protectedIframeProcess = iframeProcess;
+        RefPtr remotePage = protect(browsingContextGroup())->remotePageInProcess(*this, protectedIframeProcess);
+        if (!remotePage || remotePage->identifierInSiteIsolatedProcess() != pageID) {
+            WEBPAGEPROXY_RELEASE_LOG_ERROR(ProcessSwapping, "restoreOrCancelPendingBackForwardIframes: no RemotePageProxy for pid %i, signaling failure", protectedIframeProcess->processID());
+            hasMissingRemotePage = true;
+            continue;
+        }
+        WEBPAGEPROXY_RELEASE_LOG(ProcessSwapping, "restoreOrCancelPendingBackForwardIframes: dispatching RestoreWithFrameItem to pid %i", protectedIframeProcess->processID());
+        protectedIframeProcess->sendWithAsyncReply(Messages::WebPage::RestoreWithFrameItem(pendingRestore.mainFrameItemID, pendingRestore.mainFrameURLAndOrigin), aggregator->chain(), pageID);
+    }
+
+    // This runs while the main frame's commit is being handled, which the reload must not interrupt.
+    if (hasMissingRemotePage) {
+        RunLoop::mainSingleton().dispatch([aggregator = WTF::move(aggregator)] {
+            aggregator->failed();
+        });
+    }
+}
+
+void WebPageProxy::cancelPendingBackForwardIframeRestore(WebCore::NavigationIdentifier navigationID, WebCore::ProcessIdentifier mainFrameProcessIdentifier)
+{
+    auto it = internals().pendingBackForwardIframeRestores.find(navigationID);
+    if (it == internals().pendingBackForwardIframeRestores.end() || it->value->mainFrameProcessIdentifier != mainFrameProcessIdentifier)
+        return;
+    restoreOrCancelPendingBackForwardIframes(*internals().pendingBackForwardIframeRestores.take(it), RestoredFromBackForwardCache::No);
 }
 
 void WebPageProxy::didEvictBackForwardItem(BackForwardItemIdentifier itemID)

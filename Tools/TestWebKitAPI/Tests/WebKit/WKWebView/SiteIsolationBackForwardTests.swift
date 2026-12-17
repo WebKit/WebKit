@@ -21,15 +21,18 @@
 // ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF
 // THE POSSIBILITY OF SUCH DAMAGE.
 
-#if ENABLE_IPC_TESTING_API
-
 private import TestWebKitAPILibrary
 import Testing
 import WebKit
+private import WebKit_Private.WKFrameInfoPrivate
+private import WebKit_Private.WKWebViewConfigurationPrivate
+private import WebKit_Private.WKWebViewPrivate
+private import WebKit_Private._WKFrameTreeNode
 
 import struct Foundation.URL
 import struct Swift.String
 
+#if ENABLE_IPC_TESTING_API
 private let findSecretsFunction = """
     function findSecrets(buffer, secrets) {
         const bytes = new Uint8Array(buffer);
@@ -41,9 +44,178 @@ private let findSecretsFunction = """
         return secrets.filter(secret => texts.some(text => text.includes(secret)));
     }
     """
+#endif
 
 @MainActor
 struct SiteIsolationBackForwardTests {
+    enum GoingBack: String, CaseIterable, Sendable, CustomTestStringConvertible {
+        case pastSameSiteDocument
+        case throughSameSiteDocumentControl
+
+        var testDescription: String { rawValue }
+    }
+
+    @Test
+    func goingBackPastSameSiteDocumentKeepsItsChildFrameCached() async throws {
+        var server = try HTTPServer(protocol: .httpsProxy) {
+            Route("/first") {
+                "<iframe src='https://webkit.org/frame'></iframe>"
+            }
+
+            Route("/second") {
+                "<iframe src='https://apple.com/frame'></iframe>"
+            }
+
+            Route("/frame") {
+                "frame"
+            }
+
+            Route("/next") {
+                "next"
+            }
+        }
+
+        try await server.run { serverConfiguration in
+            let configuration = WKWebViewConfiguration(httpsProxyFor: serverConfiguration)
+            configuration.preferences.isFraudulentWebsiteWarningEnabled = false
+            let (webView, navigationDelegate) = siteIsolatedWebViewAndDelegate(configuration: configuration)
+            defer { extendLifetime(navigationDelegate) }
+
+            let firstChildFrame = try #require(
+                await Self.loadAndMark("https://example.com/first", in: webView, navigationDelegate)
+            )
+            let secondChildFrame = try #require(
+                await Self.loadAndMark("https://example.com/second", in: webView, navigationDelegate)
+            )
+            try await Self.loadAndMark("https://w3.org/next", in: webView, navigationDelegate)
+
+            webView.go(to: try #require(webView.backForwardList.item(at: -2)))
+            try await navigationDelegate.waitForDidFinishNavigation()
+            #expect(webView.url?.absoluteString == "https://example.com/first")
+            #expect(try await Self.windowMarker(in: webView) == "cached")
+
+            let restoredFirstChildFrames = await Self.childFrames(in: webView)
+            try #require(restoredFirstChildFrames.map { $0.request.url?.absoluteString } == ["https://webkit.org/frame"])
+            #expect(try await Self.windowMarker(in: webView, frame: restoredFirstChildFrames[0]) == "cached")
+            #expect(restoredFirstChildFrames[0]._processIdentifier == firstChildFrame._processIdentifier)
+
+            webView.goForward()
+            try await navigationDelegate.waitForDidFinishNavigation()
+            #expect(webView.url?.absoluteString == "https://example.com/second")
+            #expect(try await Self.windowMarker(in: webView) == "cached")
+
+            let restoredSecondChildFrames = await Self.childFrames(in: webView)
+            try #require(restoredSecondChildFrames.map { $0.request.url?.absoluteString } == ["https://apple.com/frame"])
+            #expect(try await Self.windowMarker(in: webView, frame: restoredSecondChildFrames[0]) == "cached")
+            #expect(restoredSecondChildFrames[0]._processIdentifier == secondChildFrame._processIdentifier)
+        }
+    }
+
+    @Test(arguments: GoingBack.allCases)
+    func goingBackToDocumentBeforeSameSiteNavigationRestoresChildFrame(goingBack: GoingBack) async throws {
+        var server = try HTTPServer(protocol: .httpsProxy) {
+            Route("/first") {
+                "<iframe src='https://webkit.org/frame'></iframe>"
+            }
+
+            Route("/frame") {
+                "frame"
+            }
+
+            Route("/second") {
+                "second"
+            }
+
+            Route("/next") {
+                "next"
+            }
+        }
+
+        try await server.run { serverConfiguration in
+            let configuration = WKWebViewConfiguration(httpsProxyFor: serverConfiguration)
+            configuration.preferences.isFraudulentWebsiteWarningEnabled = false
+            // Third-party cookie blocking would otherwise hide webkit.org's cookies from the iframe.
+            configuration._shouldRelaxThirdPartyCookieBlocking = true
+            // Give webkit.org a cookie up front, as the default cookie accept policy drops a cookie that the iframe sets
+            // for a site that has none.
+            let cookie = try #require(
+                HTTPCookie(properties: [
+                    .name: "k",
+                    .value: "v",
+                    .domain: "webkit.org",
+                    .path: "/",
+                    .secure: true,
+                ])
+            )
+            await configuration.websiteDataStore.httpCookieStore.setCookie(cookie)
+
+            let (webView, navigationDelegate) = siteIsolatedWebViewAndDelegate(configuration: configuration)
+            defer { extendLifetime(navigationDelegate) }
+
+            let childFrame = try #require(
+                await Self.loadAndMark("https://example.com/first", in: webView, navigationDelegate)
+            )
+            try await Self.loadAndMark("https://example.com/second", in: webView, navigationDelegate)
+            try await Self.loadAndMark("https://w3.org/next", in: webView, navigationDelegate)
+
+            switch goingBack {
+            case .pastSameSiteDocument:
+                webView.go(to: try #require(webView.backForwardList.item(at: -2)))
+                try await navigationDelegate.waitForDidFinishNavigation()
+
+            case .throughSameSiteDocumentControl:
+                webView.goBack()
+                try await navigationDelegate.waitForDidFinishNavigation()
+                webView.goBack()
+                try await navigationDelegate.waitForDidFinishNavigation()
+            }
+
+            #expect(webView.url?.absoluteString == "https://example.com/first")
+            let mainFrameMarker = try await Self.windowMarker(in: webView)
+            #expect(mainFrameMarker == "cached")
+
+            let restoredChildFrames = await Self.childFrames(in: webView)
+            try #require(restoredChildFrames.map { $0.request.url?.absoluteString } == ["https://webkit.org/frame"])
+            let restoredChildFrame = restoredChildFrames[0]
+            let childFrameMarker = try await Self.windowMarker(in: webView, frame: restoredChildFrame)
+            #expect(childFrameMarker == "cached")
+            #expect(restoredChildFrame._processIdentifier == childFrame._processIdentifier)
+
+            // The network process checks the first party for cookies that the restored iframe's process names, which the
+            // process takes from the main frame URL that it has when it restores the iframe.
+            let restoredChildFrameCookies = try await webView.callJavaScript(returning: String.self, in: restoredChildFrame) {
+                "return document.cookie"
+            }
+            #expect(restoredChildFrameCookies == "k=v")
+        }
+    }
+
+    @discardableResult
+    private static func loadAndMark(
+        _ url: String,
+        in webView: WKWebView,
+        _ navigationDelegate: TestNavigationDelegate
+    ) async throws -> WKFrameInfo? {
+        webView.load(URLRequest(url: try #require(URL(string: url))))
+        try await navigationDelegate.waitForDidFinishNavigation()
+        try await webView.callJavaScript { "window.marker = 'cached'" }
+        let childFrame = await webView.firstChildFrame
+        if let childFrame {
+            try await webView.callJavaScript(in: childFrame) { "window.marker = 'cached'" }
+        }
+        return childFrame
+    }
+
+    private static func windowMarker(in webView: WKWebView, frame: WKFrameInfo? = nil) async throws -> String {
+        try await webView.callJavaScript(returning: String.self, in: frame) { "return window.marker ?? 'reloaded'" }
+    }
+
+    private static func childFrames(in webView: WKWebView) async -> [WKFrameInfo] {
+        let mainFrame: _WKFrameTreeNode? = await webView._frames()
+        return (mainFrame?.childFrames ?? []).map { node -> WKFrameInfo in node.info }
+    }
+
+    #if ENABLE_IPC_TESTING_API
     enum BackForwardMessage: CaseIterable {
         case allItems
         case itemAtIndex
@@ -236,6 +408,5 @@ struct SiteIsolationBackForwardTests {
             """
         }
     }
+    #endif // ENABLE_IPC_TESTING_API
 }
-
-#endif // ENABLE_IPC_TESTING_API

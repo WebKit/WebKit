@@ -110,10 +110,6 @@ HashSet<Ref<WebProcessProxy>> WebBackForwardCacheEntry::iframeProcesses() const
         for (RefPtr frame = root->traverseNext().frame; frame; frame = frame->traverseNext().frame)
             result.add(Ref { frame->process() });
     }
-
-    if (RefPtr suspendedPage = m_suspendedPage; suspendedPage && suspendedPage->suspendedFrameItemID() == m_backForwardFrameItemID)
-        result.addAll(suspendedPage->iframeProcesses());
-
     return result;
 }
 
