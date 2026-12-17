@@ -320,9 +320,21 @@ void FrameNetworkAgentProxy::didReceiveResponse(ResourceLoaderIdentifier resourc
     if (resourceLoader)
         resourceLoadStartTime = resourceLoader->loadTiming().startTime();
 
+    // The NetworkProcess strips headers this process must not see (Set-Cookie, and for CORS responses
+    // everything outside the safelist) before forwarding the response. Like the legacy
+    // InspectorNetworkAgent::didReceiveResponse, report the unfiltered response the NetworkProcess
+    // recorded for the inspector instead. It is recorded because enabling network instrumentation in
+    // this process turned on setCaptureExtraNetworkLoadMetricsEnabled.
+    std::optional<ResourceResponse> realResponse;
+    if (platformStrategies()->loaderStrategy()->havePerformedSecurityChecks(responseFromPreviousLoad ? *responseFromPreviousLoad : response)) {
+        ASSERT(isMainRunLoop());
+        if (auto networkResponse = platformStrategies()->loaderStrategy()->responseFromResourceLoadIdentifier(resourceID); !networkResponse.isNull())
+            realResponse = WTF::move(networkResponse);
+    }
+
     protect(WebProcess::singleton().parentProcessConnection())->send(
         Messages::ProxyingNetworkAgent::ResponseReceived(
-            qualifyResourceID(resourceID), *frameID, loaderId, responseFromPreviousLoad ? *responseFromPreviousLoad : response, resourceType, timestamp, resourceLoadStartTime),
+            qualifyResourceID(resourceID), *frameID, loaderId, realResponse ? *realResponse : (responseFromPreviousLoad ? *responseFromPreviousLoad : response), resourceType, timestamp, resourceLoadStartTime),
         page->identifier());
 }
 
