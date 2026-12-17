@@ -1,0 +1,6 @@
+
+PASS document.close() running a deferred script for the module being evaluated
+PASS document.close() running a deferred script for a module being evaluated as a dependency
+PASS document.close() running a deferred script that imports the module being evaluated
+PASS document.close() from a module whose body imports itself
+

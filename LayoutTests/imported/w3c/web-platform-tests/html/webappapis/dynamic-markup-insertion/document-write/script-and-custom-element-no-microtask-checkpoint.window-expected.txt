@@ -1,0 +1,5 @@
+
+PASS document.write() of a script into another document does not perform a microtask checkpoint
+PASS document.write() of an external script into another document does not perform a microtask checkpoint
+PASS document.write() of a custom element into another document does not perform a microtask checkpoint
+

@@ -1,0 +1,6 @@
+
+PASS document.close() does not perform a microtask checkpoint
+PASS document.close() runs a deferred classic script after script finishes, then fires DOMContentLoaded and load
+PASS document.close() runs a deferred module script after script finishes, then fires DOMContentLoaded and load
+PASS document.close() runs deferred classic and module scripts in document order
+

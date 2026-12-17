@@ -40,6 +40,7 @@
 #include "HTMLTreeBuilder.h"
 #include "HTMLUnknownElement.h"
 #include "JSCustomElementInterface.h"
+#include "JSExecState.h"
 #include "LinkLoader.h"
 #include "LocalFrame.h"
 #include "Microtasks.h"
@@ -243,12 +244,14 @@ void HTMLDocumentParser::runScriptsForPausedTreeBuilder()
             RefPtr document = this->document();
             ThrowOnDynamicMarkupInsertionCountIncrementer incrementer(*document);
 
-            protect(document->eventLoop())->performMicrotaskCheckpoint(document->vm());
+            if (!JSExecState::currentState())
+                protect(document->eventLoop())->performMicrotaskCheckpoint(document->vm());
 
             CustomElementReactionStack reactionStack(document->globalObject());
             Ref elementInterface = constructionData->elementInterface.get();
+            ASSERT(!m_scriptRunner || !m_scriptRunner->isExecutingScript() || JSExecState::currentState());
             auto newElement = elementInterface->constructElementWithFallback(*document, constructionData->registry, constructionData->name,
-                m_scriptRunner && !m_scriptRunner->isExecutingScript() ? ParserConstructElementWithEmptyStack::Yes : ParserConstructElementWithEmptyStack::No);
+                m_scriptRunner && !JSExecState::currentState() ? ParserConstructElementWithEmptyStack::Yes : ParserConstructElementWithEmptyStack::No);
             m_treeBuilder->didCreateCustomOrFallbackElement(WTF::move(newElement), *constructionData);
         }
         return;
@@ -471,6 +474,18 @@ void HTMLDocumentParser::attemptToRunDeferredScriptsAndEnd()
 {
     ASSERT(isStopping());
     ASSERT(!hasInsertionPoint());
+    // When script is running, as for document.close(), run the deferred scripts, and after them
+    // DOMContentLoaded and the load event, from a task, so that none of them runs within that script.
+    if (m_scriptRunner && m_scriptRunner->hasScriptsWaitingForParsing() && JSExecState::currentState()) {
+        RefPtr document = this->document();
+        CheckedRef eventLoop = document->eventLoop();
+        eventLoop->queueTask(TaskSource::DOMManipulation, [protectedThis = Ref { *this }] {
+            if (protectedThis->isStopped())
+                return;
+            protectedThis->attemptToRunDeferredScriptsAndEnd();
+        });
+        return;
+    }
     if (m_scriptRunner && !m_scriptRunner->executeScriptsWaitingForParsing())
         return;
     end();
