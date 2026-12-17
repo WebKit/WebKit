@@ -996,7 +996,7 @@ std::unique_ptr<MutableCSSSelector> CSSSelectorParser::consumePseudo(CSSParserTo
             return selector;
         }
         case CSSSelector::PseudoClass::Has: {
-            if (m_disallowHasPseudoClass)
+            if (m_disallowHasPseudoClass || m_precedingPseudoElement)
                 return nullptr;
             SetForScope resistDefaultNamespace(m_resistDefaultNamespace, true);
             SetForScope disallowNestedHas(m_disallowHasPseudoClass, true);

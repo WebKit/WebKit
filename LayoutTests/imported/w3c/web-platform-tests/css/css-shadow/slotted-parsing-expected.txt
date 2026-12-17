@@ -6,7 +6,7 @@ PASS "::slotted(*)#id {}" should be an invalid selector
 PASS "::slotted(*)[attr]" should be an invalid selector
 PASS "::slotted(*):host" should be an invalid selector
 PASS "::slotted(*):host(div)" should be an invalid selector
-FAIL "::slotted(*):has(span)" should be an invalid selector assert_throws_dom: "::slotted(*):has(span)" should throw in querySelector function "() => document.querySelector(selector)" did not throw
+PASS "::slotted(*):has(span)" should be an invalid selector
 PASS "::slotted(*):hover" should be an invalid selector
 PASS "::slotted(*):read-only" should be an invalid selector
 PASS "::slotted(*)::slotted(*)" should be an invalid selector
