@@ -56,6 +56,7 @@ list(APPEND TestWebCore_SOURCES
     Tests/WebCore/glib/SkiaCompositingLayerDamage.cpp
     Tests/WebCore/glib/UserAgentQuirks.cpp
     Tests/WebCore/glib/VulkanDevice.cpp
+    Tests/WebCore/glib/VulkanHandles.cpp
     Tests/WebCore/glib/VulkanStructure.cpp
 
     Tests/WebCore/gstreamer/GStreamerTest.cpp

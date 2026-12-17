@@ -94,8 +94,9 @@ struct Device : Handle<VkDevice> {
     void swap(Device&);
 
     static void setSharedDevice(Device&&);
-    [[nodiscard]] static Device* sharedDeviceIfExists();
-    [[nodiscard]] static Device& sharedDevice();
+    // The shared device is const, so that nothing moves it while handles point to it.
+    [[nodiscard]] static const Device* sharedDeviceIfExists();
+    [[nodiscard]] static const Device& sharedDevice();
 
     const PhysicalDevice& physicalDevice() const LIFETIME_BOUND { return m_physicalDevice; }
     const Vector<ASCIICString>& enabledExtensions() const LIFETIME_BOUND { return m_enabledExtensions; }
@@ -120,6 +121,93 @@ private:
     // The lock guards the use of the queue. The handle only changes when an unshared device is moved.
     Queue m_queue;
     Vector<ASCIICString> m_enabledExtensions;
+};
+
+//
+// A handle that keeps a pointer to the shared device, which is never moved or
+// destroyed, so it can only be created from it. Move assignment destroys the
+// replaced handle right away.
+//
+template <typename VulkanType, auto destroyFunction>
+struct DeviceHandle : Handle<VulkanType> {
+    ~DeviceHandle()
+    {
+        if (auto handle = this->ptr())
+            (m_device->dispatchTable().*destroyFunction)(m_device->ptr(), handle, nullptr);
+    }
+
+    DeviceHandle(DeviceHandle&& other) { swap(other); }
+    DeviceHandle& operator=(DeviceHandle&& other)
+    {
+        DeviceHandle(WTF::move(other)).swap(*this);
+        return *this;
+    }
+
+    void swap(DeviceHandle& other)
+    {
+        Handle<VulkanType>::swap(other);
+        std::swap(m_device, other.m_device);
+    }
+
+protected:
+    DeviceHandle() = default;
+
+    DeviceHandle(const Device& device, VulkanType handle)
+        : Handle<VulkanType>(handle)
+        , m_device(&device)
+    {
+    }
+
+    // Called before creating the handle, so that no other device is passed to Vulkan.
+    static void assertIsSharedDevice(const Device& device)
+    {
+        RELEASE_ASSERT(&device == Device::sharedDeviceIfExists());
+    }
+
+    const Device& device() const LIFETIME_BOUND { return *m_device; }
+
+private:
+    const Device* m_device { nullptr };
+};
+
+struct MemoryAllocateInfo : Structure<VkMemoryAllocateInfo, VK_STRUCTURE_TYPE_MEMORY_ALLOCATE_INFO> {
+    MemoryAllocateInfo(VkDeviceSize, uint32_t memoryTypeIndex);
+};
+
+struct DeviceMemory : DeviceHandle<VkDeviceMemory, &VolkDeviceTable::vkFreeMemory> {
+    [[nodiscard]] static Result<DeviceMemory> allocate(const Device&, const MemoryAllocateInfo&);
+
+private:
+    using DeviceHandle::DeviceHandle;
+};
+
+struct ImageCreateInfo : Structure<VkImageCreateInfo, VK_STRUCTURE_TYPE_IMAGE_CREATE_INFO> {
+    // Describes a 2D image with a single sample, mipmap level and array layer.
+    ImageCreateInfo(VkFormat, VkExtent2D, VkImageTiling, VkImageUsageFlags);
+};
+
+struct Image : DeviceHandle<VkImage, &VolkDeviceTable::vkDestroyImage> {
+    [[nodiscard]] static Result<Image> create(const Device&, const ImageCreateInfo&);
+
+    [[nodiscard]] VkMemoryRequirements memoryRequirements() const;
+    [[nodiscard]] VkResult bindMemory(const DeviceMemory&, VkDeviceSize offset = 0) const;
+
+private:
+    using DeviceHandle::DeviceHandle;
+};
+
+struct MemoryDedicatedAllocateInfo : Structure<VkMemoryDedicatedAllocateInfo, VK_STRUCTURE_TYPE_MEMORY_DEDICATED_ALLOCATE_INFO> {
+    explicit MemoryDedicatedAllocateInfo(const Image&);
+};
+
+struct SemaphoreCreateInfo : Structure<VkSemaphoreCreateInfo, VK_STRUCTURE_TYPE_SEMAPHORE_CREATE_INFO> {
+};
+
+struct Semaphore : DeviceHandle<VkSemaphore, &VolkDeviceTable::vkDestroySemaphore> {
+    [[nodiscard]] static Result<Semaphore> create(const Device&, const SemaphoreCreateInfo&);
+
+private:
+    using DeviceHandle::DeviceHandle;
 };
 
 struct Instance : Handle<VkInstance> {
@@ -161,7 +249,7 @@ private:
     explicit Instance(VkInstance);
 
 #ifdef VK_EXT_debug_utils
-    VkDebugUtilsMessengerEXT m_debugMessenger { nullptr };
+    VkDebugUtilsMessengerEXT m_debugMessenger { VK_NULL_HANDLE };
 #endif
 };
 

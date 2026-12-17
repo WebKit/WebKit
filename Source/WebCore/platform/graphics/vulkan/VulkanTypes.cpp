@@ -172,6 +172,73 @@ Result<Device> Device::create(const PhysicalDevice& deviceInfo, const DeviceCrea
     return Device(device, deviceInfo, creationInfo);
 }
 
+ImageCreateInfo::ImageCreateInfo(VkFormat format, VkExtent2D extent, VkImageTiling tiling, VkImageUsageFlags usage)
+{
+    value().imageType = VK_IMAGE_TYPE_2D;
+    value().format = format;
+    value().extent = { extent.width, extent.height, 1 };
+    value().mipLevels = 1;
+    value().arrayLayers = 1;
+    value().samples = VK_SAMPLE_COUNT_1_BIT;
+    value().tiling = tiling;
+    value().usage = usage;
+    value().sharingMode = VK_SHARING_MODE_EXCLUSIVE;
+    value().initialLayout = VK_IMAGE_LAYOUT_UNDEFINED;
+}
+
+Result<Image> Image::create(const Device& device, const ImageCreateInfo& creationInfo)
+{
+    assertIsSharedDevice(device);
+    VkImage image;
+    if (auto result = device.dispatchTable().vkCreateImage(device.ptr(), creationInfo.ptr(), nullptr, &image); result != VK_SUCCESS)
+        return makeUnexpected(result);
+
+    return Image(device, image);
+}
+
+VkMemoryRequirements Image::memoryRequirements() const
+{
+    VkMemoryRequirements requirements;
+    device().dispatchTable().vkGetImageMemoryRequirements(device().ptr(), ptr(), &requirements);
+    return requirements;
+}
+
+VkResult Image::bindMemory(const DeviceMemory& memory, VkDeviceSize offset) const
+{
+    return device().dispatchTable().vkBindImageMemory(device().ptr(), ptr(), memory.ptr(), offset);
+}
+
+MemoryAllocateInfo::MemoryAllocateInfo(VkDeviceSize size, uint32_t memoryTypeIndex)
+{
+    value().allocationSize = size;
+    value().memoryTypeIndex = memoryTypeIndex;
+}
+
+MemoryDedicatedAllocateInfo::MemoryDedicatedAllocateInfo(const Image& image)
+{
+    value().image = image.ptr();
+}
+
+Result<DeviceMemory> DeviceMemory::allocate(const Device& device, const MemoryAllocateInfo& allocationInfo)
+{
+    assertIsSharedDevice(device);
+    VkDeviceMemory memory;
+    if (auto result = device.dispatchTable().vkAllocateMemory(device.ptr(), allocationInfo.ptr(), nullptr, &memory); result != VK_SUCCESS)
+        return makeUnexpected(result);
+
+    return DeviceMemory(device, memory);
+}
+
+Result<Semaphore> Semaphore::create(const Device& device, const SemaphoreCreateInfo& creationInfo)
+{
+    assertIsSharedDevice(device);
+    VkSemaphore semaphore;
+    if (auto result = device.dispatchTable().vkCreateSemaphore(device.ptr(), creationInfo.ptr(), nullptr, &semaphore); result != VK_SUCCESS)
+        return makeUnexpected(result);
+
+    return Semaphore(device, semaphore);
+}
+
 //
 // The shared instance and device are never destroyed, because other threads may
 // still own objects created from them at exit. They are set in the main thread,
@@ -207,12 +274,12 @@ void Device::setSharedDevice(Device&& device)
     sharedDeviceObject().set(WTF::move(device));
 }
 
-Device* Device::sharedDeviceIfExists()
+const Device* Device::sharedDeviceIfExists()
 {
     return sharedDeviceObject().get();
 }
 
-Device& Device::sharedDevice()
+const Device& Device::sharedDevice()
 {
     auto* device = sharedDeviceIfExists();
     RELEASE_ASSERT_WITH_MESSAGE(device, "Attempted to use Vulkan shared device before its initialization");
