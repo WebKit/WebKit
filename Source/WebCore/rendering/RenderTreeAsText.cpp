@@ -32,7 +32,9 @@
 #include "Document.h"
 #include "DocumentView.h"
 #include "ElementInlines.h"
+#include "Frame.h"
 #include "FrameSelection.h"
+#include "FrameTree.h"
 #include "GraphicsLayer.h"
 #include "HTMLElement.h"
 #include "HTMLNames.h"
@@ -82,6 +84,7 @@
 #include "StylePrimitiveNumericTypes+Logging.h"
 #include <wtf/HexNumber.h>
 #include <wtf/Vector.h>
+#include <wtf/text/StringBuilder.h>
 #include <wtf/text/TextStream.h>
 #include <wtf/unicode/CharacterNames.h>
 
@@ -93,7 +96,56 @@ namespace WebCore {
 
 using namespace HTMLNames;
 
-static void writeLayers(TextStream&, const RenderLayer& rootLayer, RenderLayer&, const LayoutRect& paintDirtyRect, OptionSet<RenderAsTextFlag>);
+static void writeLayers(RenderTreeTextWriter&, const RenderLayer& rootLayer, RenderLayer&, const LayoutRect& paintDirtyRect, OptionSet<RenderAsTextFlag>);
+
+RenderTreeTextWriter::RenderTreeTextWriter(TextStream& stream)
+    : m_stream(stream)
+{
+}
+
+void RenderTreeTextWriter::appendRemoteFrame(const RemoteFrame& frame)
+{
+    auto indent = m_stream.indent();
+    m_segments.append(m_stream.release());
+    m_segments.append(RemoteFrameText { frame.frameID(), indent });
+}
+
+static RefPtr<RemoteFrame> findRemoteFrame(Frame& root, FrameIdentifier frameID)
+{
+    for (RefPtr frame = &root; frame; frame = frame->tree().traverseNext(&root)) {
+        if (frame->frameID() == frameID)
+            return dynamicDowncast<RemoteFrame>(frame);
+    }
+    return nullptr;
+}
+
+String RenderTreeTextWriter::resolve(Frame& root, OptionSet<RenderAsTextFlag> behavior)
+{
+    if (m_segments.isEmpty())
+        return m_stream.release();
+
+    m_segments.append(m_stream.release());
+    StringBuilder builder;
+    for (auto& segment : std::exchange(m_segments, { })) {
+        WTF::switchOn(segment,
+            [&](const String& text) {
+                builder.append(text);
+            },
+            [&](const RemoteFrameText& remoteFrameText) {
+                if (RefPtr frame = findRemoteFrame(root, remoteFrameText.frameID))
+                    builder.append(frame->renderTreeAsText(remoteFrameText.indent, behavior));
+            });
+    }
+    return builder.toString();
+}
+
+static void writeFrameViewAsText(RenderTreeTextWriter& writer, FrameView& frameView, OptionSet<RenderAsTextFlag> behavior)
+{
+    if (auto* remoteFrameView = dynamicDowncast<RemoteFrameView>(frameView))
+        writer.appendRemoteFrame(remoteFrameView->frame());
+    else if (auto* localFrameView = dynamicDowncast<LocalFrameView>(frameView))
+        writeRenderTreeForNestedLocalFrame(writer, protect(localFrameView->frame()), behavior);
+}
 
 static void printBorderStyle(TextStream& ts, const BorderStyle borderStyle)
 {
@@ -472,8 +524,9 @@ static inline void writeTextRuns(TextStream& ts, auto& textRenderer)
         writeTextRun(run);
 }
 
-static inline void writeSVGRenderer(TextStream& ts, const RenderObject& renderer, OptionSet<RenderAsTextFlag> behavior)
+static inline void writeSVGRenderer(RenderTreeTextWriter& writer, const RenderObject& renderer, OptionSet<RenderAsTextFlag> behavior)
 {
+    auto& ts = writer.stream();
     if (auto* svgShape = dynamicDowncast<LegacyRenderSVGShape>(renderer)) {
         write(ts, *svgShape, behavior);
         return;
@@ -483,19 +536,19 @@ static inline void writeSVGRenderer(TextStream& ts, const RenderObject& renderer
         return;
     }
     if (auto* svgResourceContainer = dynamicDowncast<LegacyRenderSVGResourceContainer>(renderer)) {
-        writeSVGResourceContainer(ts, *svgResourceContainer, behavior);
+        writeSVGResourceContainer(writer, *svgResourceContainer, behavior);
         return;
     }
     if (auto* svgContainer = dynamicDowncast<LegacyRenderSVGContainer>(renderer)) {
-        writeSVGContainer(ts, *svgContainer, behavior);
+        writeSVGContainer(writer, *svgContainer, behavior);
         return;
     }
     if (auto* svgRoot = dynamicDowncast<LegacyRenderSVGRoot>(renderer)) {
-        write(ts, *svgRoot, behavior);
+        write(writer, *svgRoot, behavior);
         return;
     }
     if (auto* text = dynamicDowncast<RenderSVGText>(renderer)) {
-        writeSVGText(ts, *text, behavior);
+        writeSVGText(writer, *text, behavior);
         return;
     }
     if (auto* inlineText = dynamicDowncast<RenderSVGInlineText>(renderer)) {
@@ -508,11 +561,12 @@ static inline void writeSVGRenderer(TextStream& ts, const RenderObject& renderer
     }
 }
 
-void write(TextStream& ts, const RenderObject& renderer, OptionSet<RenderAsTextFlag> behavior)
+void write(RenderTreeTextWriter& writer, const RenderObject& renderer, OptionSet<RenderAsTextFlag> behavior)
 {
+    auto& ts = writer.stream();
 
     if (isAnyOf<LegacyRenderSVGShape, RenderSVGGradientStop, LegacyRenderSVGResourceContainer, LegacyRenderSVGContainer, LegacyRenderSVGRoot, RenderSVGText, RenderSVGInlineText, LegacyRenderSVGImage>(renderer)) {
-        writeSVGRenderer(ts, renderer, behavior);
+        writeSVGRenderer(writer, renderer, behavior);
         return;
     }
 
@@ -529,11 +583,11 @@ void write(TextStream& ts, const RenderObject& renderer, OptionSet<RenderAsTextF
     for (CheckedRef child : childrenOfType<RenderObject>(downcast<RenderElement>(renderer))) {
         if (child->hasLayer())
             continue;
-        write(ts, child, behavior);
+        write(writer, child, behavior);
     }
 
     if (CheckedPtr renderWidget = dynamicDowncast<RenderWidget>(renderer); renderWidget && renderWidget->widget() && is<FrameView>(renderWidget->widget()))
-        protect(dynamicDowncast<FrameView>(renderWidget->widget()))->writeRenderTreeAsText(ts, behavior);
+        writeFrameViewAsText(writer, *protect(dynamicDowncast<FrameView>(renderWidget->widget())), behavior);
 
     if (isAnyOf<RenderSVGModelObject, RenderSVGRoot>(renderer))
         writeResources(ts, renderer, behavior);
@@ -622,11 +676,11 @@ static void writeLayer(TextStream& ts, const RenderLayer& layer, const LayoutRec
     writeLayerUsingGeometryType<IntRect>(ts, layer, snappedIntRect(layerBounds), snappedIntRect(backgroundClipRect), snappedIntRect(clipRect), paintPhase, behavior);
 }
 
-static void writeLayerRenderers(TextStream& ts, const RenderLayer& layer, LayerPaintPhase paintPhase, OptionSet<RenderAsTextFlag> behavior)
+static void writeLayerRenderers(RenderTreeTextWriter& writer, const RenderLayer& layer, LayerPaintPhase paintPhase, OptionSet<RenderAsTextFlag> behavior)
 {
     if (paintPhase != LayerPaintPhaseBackground) {
-        TextStream::IndentScope indentScope(ts);
-        write(ts, layer.renderer(), behavior);
+        TextStream::IndentScope indentScope(writer.stream());
+        write(writer, layer.renderer(), behavior);
     }
 }
 
@@ -636,8 +690,9 @@ static LayoutSize maxLayoutOverflow(const RenderBox* box)
     return LayoutSize(overflowRect.maxX(), overflowRect.maxY());
 }
 
-static void writeLayers(TextStream& ts, const RenderLayer& rootLayer, RenderLayer& layer, const LayoutRect& paintRect, OptionSet<RenderAsTextFlag> behavior)
+static void writeLayers(RenderTreeTextWriter& writer, const RenderLayer& rootLayer, RenderLayer& layer, const LayoutRect& paintRect, OptionSet<RenderAsTextFlag> behavior)
 {
+    auto& ts = writer.stream();
     // FIXME: Apply overflow to the root layer to not break every test. Complete hack. Sigh.
     LayoutRect paintDirtyRect(paintRect);
     if (&rootLayer == &layer) {
@@ -667,7 +722,7 @@ static void writeLayers(TextStream& ts, const RenderLayer& rootLayer, RenderLaye
     bool paintsBackgroundSeparately = negativeZOrderLayers.size() > 0;
     if (shouldPaint && paintsBackgroundSeparately) {
         writeLayer(ts, layer, rects.layerBounds(), rects.dirtyBackgroundRect().rect(), rects.dirtyForegroundRect().rect(), LayerPaintPhaseBackground, behavior);
-        writeLayerRenderers(ts, layer, LayerPaintPhaseBackground, behavior);
+        writeLayerRenderers(writer, layer, LayerPaintPhaseBackground, behavior);
     }
         
     if (negativeZOrderLayers.size()) {
@@ -677,7 +732,7 @@ static void writeLayers(TextStream& ts, const RenderLayer& rootLayer, RenderLaye
         }
         
         for (CheckedPtr currLayer : negativeZOrderLayers)
-            writeLayers(ts, rootLayer, *currLayer, paintDirtyRect, behavior);
+            writeLayers(writer, rootLayer, *currLayer, paintDirtyRect, behavior);
 
         if (behavior.contains(RenderAsTextFlag::ShowLayerNesting))
             ts.decreaseIndent();
@@ -699,7 +754,7 @@ static void writeLayers(TextStream& ts, const RenderLayer& rootLayer, RenderLaye
             }
         }
         
-        writeLayerRenderers(ts, layer, paintsBackgroundSeparately ? LayerPaintPhaseForeground : LayerPaintPhaseAll, behavior);
+        writeLayerRenderers(writer, layer, paintsBackgroundSeparately ? LayerPaintPhaseForeground : LayerPaintPhaseAll, behavior);
     }
     
     auto normalFlowLayers = layer.normalFlowLayers();
@@ -710,7 +765,7 @@ static void writeLayers(TextStream& ts, const RenderLayer& rootLayer, RenderLaye
         }
         
         for (CheckedPtr currLayer : normalFlowLayers)
-            writeLayers(ts, rootLayer, *currLayer, paintDirtyRect, behavior);
+            writeLayers(writer, rootLayer, *currLayer, paintDirtyRect, behavior);
 
         if (behavior.contains(RenderAsTextFlag::ShowLayerNesting))
             ts.decreaseIndent();
@@ -727,7 +782,7 @@ static void writeLayers(TextStream& ts, const RenderLayer& rootLayer, RenderLaye
             }
 
             for (CheckedPtr currLayer : positiveZOrderLayers)
-                writeLayers(ts, rootLayer, *currLayer, paintDirtyRect, behavior);
+                writeLayers(writer, rootLayer, *currLayer, paintDirtyRect, behavior);
 
             if (behavior.contains(RenderAsTextFlag::ShowLayerNesting))
                 ts.decreaseIndent();
@@ -807,11 +862,15 @@ static String externalRepresentation(RenderBox& renderer, OptionSet<RenderAsText
 
     LOG(Layout, "externalRepresentation: dumping layer tree");
 
-    ScriptDisallowedScope scriptDisallowedScope;
-    CheckedRef layer = *renderer.layer();
-    writeLayers(ts, layer, layer, layer->rect(), behavior);
-    writeSelection(ts, renderer);
-    return ts.release();
+    Ref frame = renderer.frame();
+    RenderTreeTextWriter writer { ts };
+    {
+        ScriptDisallowedScope scriptDisallowedScope;
+        CheckedRef layer = *renderer.layer();
+        writeLayers(writer, layer, layer, layer->rect(), behavior);
+        writeSelection(ts, renderer);
+    }
+    return writer.resolve(frame, behavior);
 }
 
 String externalRepresentation(LocalFrame* frame, OptionSet<RenderAsTextFlag> behavior)
@@ -833,14 +892,21 @@ String externalRepresentation(LocalFrame* frame, OptionSet<RenderAsTextFlag> beh
     return externalRepresentation(*renderer, behavior);
 }
 
-void externalRepresentationForLocalFrame(TextStream &ts, LocalFrame& frame, OptionSet<RenderAsTextFlag> behavior)
+void writeRenderTreeForNestedLocalFrame(RenderTreeTextWriter& writer, LocalFrame& frame, OptionSet<RenderAsTextFlag> behavior)
 {
     ASSERT(frame.document());
 
     if (CheckedPtr root = frame.contentRenderer()) {
         if (CheckedPtr layer = root->layer())
-            writeLayers(ts, *layer, *layer, layer->rect(), behavior);
+            writeLayers(writer, *layer, *layer, layer->rect(), behavior);
     }
+}
+
+void externalRepresentationForLocalFrame(TextStream& ts, LocalFrame& frame, OptionSet<RenderAsTextFlag> behavior)
+{
+    RenderTreeTextWriter writer { ts };
+    writeRenderTreeForNestedLocalFrame(writer, frame, behavior);
+    ts << writer.resolve(frame, behavior);
 }
 
 String externalRepresentation(Element* element, OptionSet<RenderAsTextFlag> behavior)

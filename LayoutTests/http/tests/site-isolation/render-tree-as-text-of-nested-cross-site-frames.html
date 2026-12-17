@@ -1,0 +1,22 @@
+<!-- webkit-test-runner [ SiteIsolationEnabled=true ] -->
+<!doctype html>
+<html>
+<head>
+<script>
+// Each frame below is on a different site from its parent, so dumping this render tree hops from
+// process to process and back: this process asks for the first frame's text, the process hosting it
+// asks for its child's text, which is in this process again, and that walk has a cross-site frame
+// of its own to fetch. The frames' text has to come back spliced in at the right place and indent.
+if (window.testRunner)
+    testRunner.waitUntilDone();
+
+addEventListener("message", (event) => {
+    if (event.data === "innermost-frame-loaded" && window.testRunner)
+        testRunner.notifyDone();
+});
+</script>
+</head>
+<body style="margin:0">
+<iframe src="http://localhost:8000/site-isolation/resources/render-tree-as-text-nested-frame.html?http://127.0.0.1:8000,http://localhost:8000" style="width:50px; height:50px; border:none"></iframe>
+</body>
+</html>

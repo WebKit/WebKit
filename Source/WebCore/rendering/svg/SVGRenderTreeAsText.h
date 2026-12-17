@@ -43,16 +43,16 @@ class RenderSVGText;
 class SVGGraphicsElement;
 
 // functions used by the main RenderTreeAsText code
-void write(WTF::TextStream&, const LegacyRenderSVGRoot&, OptionSet<RenderAsTextFlag>);
+void write(RenderTreeTextWriter&, const LegacyRenderSVGRoot&, OptionSet<RenderAsTextFlag>);
 void write(WTF::TextStream&, const LegacyRenderSVGShape&, OptionSet<RenderAsTextFlag>);
 void writeSVGGradientStop(WTF::TextStream&, const RenderSVGGradientStop&, OptionSet<RenderAsTextFlag>);
-void writeSVGResourceContainer(WTF::TextStream&, const LegacyRenderSVGResourceContainer&, OptionSet<RenderAsTextFlag>);
-void writeSVGContainer(WTF::TextStream&, const LegacyRenderSVGContainer&, OptionSet<RenderAsTextFlag>);
+void writeSVGResourceContainer(RenderTreeTextWriter&, const LegacyRenderSVGResourceContainer&, OptionSet<RenderAsTextFlag>);
+void writeSVGContainer(RenderTreeTextWriter&, const LegacyRenderSVGContainer&, OptionSet<RenderAsTextFlag>);
 void writeSVGGraphicsElement(WTF::TextStream&, const SVGGraphicsElement&);
 void writeSVGImage(WTF::TextStream&, const LegacyRenderSVGImage&, OptionSet<RenderAsTextFlag>);
 void writeSVGInlineText(WTF::TextStream&, const RenderSVGInlineText&, OptionSet<RenderAsTextFlag>);
 void writeSVGPaintingFeatures(TextStream&, const RenderElement&, OptionSet<RenderAsTextFlag>);
-void writeSVGText(WTF::TextStream&, const RenderSVGText&, OptionSet<RenderAsTextFlag>);
+void writeSVGText(RenderTreeTextWriter&, const RenderSVGText&, OptionSet<RenderAsTextFlag>);
 void writeResources(WTF::TextStream&, const RenderObject&, OptionSet<RenderAsTextFlag>);
 
 // helper operators specific to dumping the render tree. these are used in various classes to dump the render tree

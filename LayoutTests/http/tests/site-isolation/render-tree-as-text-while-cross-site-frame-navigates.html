@@ -1,0 +1,32 @@
+<!-- webkit-test-runner [ SiteIsolationEnabled=true ] -->
+<!doctype html>
+<html>
+<head>
+<script>
+// Dumping the render tree of a frame hosted in another process is done with synchronous IPC, and a
+// connection waiting for a synchronous reply dispatches incoming messages. The frame below is
+// cross-site and has a same-site child, so the dump recurses back into this process, which is what
+// makes this connection dispatch every message it has pending - the in-flight navigation of the
+// frame named "target" included. Those loader messages used to be dispatched in the middle of the
+// render tree walk, which runs with script disallowed, and crashed in FrameLoader::checkCompleted().
+if (window.testRunner)
+    testRunner.waitUntilDone();
+
+addEventListener("message", (event) => {
+    if (event.data !== "innermost-frame-loaded")
+        return;
+    // Navigate the frame named "target" out of its process and into this one, and dump the render
+    // tree while that navigation is still being set up.
+    document.getElementById("target").src = "http://127.0.0.1:8000/site-isolation/resources/green-background.html";
+    setTimeout(() => {
+        if (window.testRunner)
+            testRunner.notifyDone();
+    }, 0);
+});
+</script>
+</head>
+<body style="margin:0">
+<iframe src="http://localhost:8000/site-isolation/resources/render-tree-as-text-nested-frame.html?http://127.0.0.1:8000" style="width:50px; height:50px; border:none"></iframe>
+<iframe id="target" name="target" src="http://localhost:8000/site-isolation/resources/green-background.html" style="display:none"></iframe>
+</body>
+</html>

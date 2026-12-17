@@ -41,7 +41,6 @@ public:
     static Ref<RemoteFrameView> create(RemoteFrame& frame) { return adoptRef(*new RemoteFrameView(frame)); }
 
     Type viewType() const final { return Type::Remote; }
-    void writeRenderTreeAsText(TextStream&, OptionSet<RenderAsTextFlag>) override;
     RemoteFrame& frame() const LIFETIME_BOUND final { return m_frame; }
 
     NODELETE WEBCORE_EXPORT LayoutRect layoutViewportRect() const final;

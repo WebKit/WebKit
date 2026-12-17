@@ -7727,11 +7727,6 @@ float LocalFrameView::deviceScaleFactor() const
     return 1;
 }
 
-void LocalFrameView::writeRenderTreeAsText(TextStream& ts, OptionSet<RenderAsTextFlag> behavior)
-{
-    externalRepresentationForLocalFrame(ts, frame(), behavior);
-}
-
 static void collectUnregisteredScrollableAreas(RenderLayer& layer, const LocalFrameView::ScrollableAreaSet* registeredScrollableAreas, Vector<WeakPtr<ScrollableArea>>& scrollableAreas)
 {
     if (CheckedPtr scrollableArea = layer.scrollableArea()) {

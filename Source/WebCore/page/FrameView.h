@@ -34,7 +34,6 @@ class FloatQuad;
 class Frame;
 class RenderElement;
 enum class FrameOwnerElementAppearance : uint8_t;
-enum class RenderAsTextFlag : uint16_t;
 
 class FrameView : public ScrollView {
     WTF_MAKE_TZONE_ALLOCATED(FrameView);
@@ -42,7 +41,6 @@ class FrameView : public ScrollView {
 public:
     enum class Type : bool { Local, Remote };
     virtual Type viewType() const = 0;
-    virtual void writeRenderTreeAsText(TextStream&, OptionSet<RenderAsTextFlag>) = 0;
     virtual Frame& frame() const = 0;
 
     WEBCORE_EXPORT int headerHeight() const final;

@@ -25,8 +25,14 @@
 
 #pragma once
 
+#include <WebCore/FrameIdentifier.h>
+#include <wtf/ForbidHeapAllocation.h>
 #include <wtf/Forward.h>
+#include <wtf/Noncopyable.h>
 #include <wtf/OptionSet.h>
+#include <wtf/Variant.h>
+#include <wtf/Vector.h>
+#include <wtf/text/WTFString.h>
 
 namespace WTF {
 class TextStream;
@@ -35,7 +41,9 @@ class TextStream;
 namespace WebCore {
 
 class Element;
+class Frame;
 class LocalFrame;
+class RemoteFrame;
 class RenderObject;
 class RenderView;
 
@@ -58,8 +66,31 @@ WEBCORE_EXPORT TextStream createTextStream(const RenderView&);
 WEBCORE_EXPORT String externalRepresentation(LocalFrame*, OptionSet<RenderAsTextFlag> = { });
 WEBCORE_EXPORT String externalRepresentation(Element*, OptionSet<RenderAsTextFlag> = { });
 WEBCORE_EXPORT void externalRepresentationForLocalFrame(TextStream&, LocalFrame&, OptionSet<RenderAsTextFlag> = { });
-void write(WTF::TextStream&, const RenderObject&, OptionSet<RenderAsTextFlag> = { });
+class RenderTreeTextWriter;
+void write(RenderTreeTextWriter&, const RenderObject&, OptionSet<RenderAsTextFlag> = { });
+void writeRenderTreeForNestedLocalFrame(RenderTreeTextWriter&, LocalFrame&, OptionSet<RenderAsTextFlag> = { });
 void writeDebugInfo(WTF::TextStream&, const RenderObject&, OptionSet<RenderAsTextFlag> = { });
+
+class RenderTreeTextWriter {
+    WTF_MAKE_NONCOPYABLE(RenderTreeTextWriter);
+    WTF_FORBID_HEAP_ALLOCATION(RenderTreeTextWriter);
+public:
+    explicit RenderTreeTextWriter(WTF::TextStream&);
+
+    WTF::TextStream& stream() { return m_stream; }
+
+    void appendRemoteFrame(const RemoteFrame&);
+    String resolve(Frame& root, OptionSet<RenderAsTextFlag>);
+
+private:
+    struct RemoteFrameText {
+        FrameIdentifier frameID;
+        int indent { 0 };
+    };
+
+    WTF::TextStream& m_stream;
+    Vector<Variant<String, RemoteFrameText>> m_segments;
+};
 
 class RenderTreeAsText {
 // FIXME: This is a cheesy hack to allow easy access to Style::ComputedStyle colors. It won't be needed if we convert

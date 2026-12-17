@@ -111,7 +111,6 @@ public:
     WEBCORE_EXPORT void setFrameRect(const IntRect&) final;
     NODELETE WEBCORE_EXPORT void primeResizeEventBaseline(IntSize);
     Type viewType() const final { return Type::Local; }
-    void writeRenderTreeAsText(TextStream&, OptionSet<RenderAsTextFlag>) override;
 
     NODELETE WEBCORE_EXPORT LocalFrame& frame() const LIFETIME_BOUND final;
 

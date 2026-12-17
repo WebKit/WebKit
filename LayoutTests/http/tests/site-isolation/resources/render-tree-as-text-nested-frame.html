@@ -1,0 +1,17 @@
+<!-- One level of a frame tree that alternates sites. The origins of the frames still to be created
+     are given in the query string; this level creates the next frame on the first of them and
+     passes the rest on. The innermost frame tells the top frame when it has loaded, since a frame's
+     load event does not wait for a frame hosted in another process. -->
+<body style="margin:0">
+<script>
+const origins = location.search.slice(1).split(",").filter((origin) => origin);
+onmessage = (event) => { parent.postMessage(event.data, "*"); };
+if (origins.length) {
+    const frame = document.createElement("iframe");
+    frame.style.cssText = "width:50px; height:50px; border:none";
+    frame.src = origins[0] + "/site-isolation/resources/render-tree-as-text-nested-frame.html?" + origins.slice(1).join(",");
+    document.body.appendChild(frame);
+} else
+    onload = () => { parent.postMessage("innermost-frame-loaded", "*"); };
+</script>
+</body>
