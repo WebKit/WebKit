@@ -1565,8 +1565,10 @@ void TreeResolver::resolveComposedTree()
                 if (style && requiresStyleWithoutRenderer(element.get()))
                     update->addNonRenderedElementRequiringStyle(element.get());
             }
-            if (style && element.ptr() == m_document->documentElement())
+            if (style && element.ptr() == m_document->documentElement()) {
                 m_computedDocumentElementStyle = Style::ComputedStyle::clonePtr(*style);
+                m_document->styleScope().setDocumentElementComputedWritingMode(style->writingMode().computedWritingMode());
+            }
             clearNeedsStyleResolution(element.get());
         }
 
@@ -1625,7 +1627,7 @@ const Style::ComputedStyle* TreeResolver::existingStyle(const Element& element)
     if (&element == m_document->documentElement()) {
         if (CheckedPtr style = element.renderOrDisplayContentsStyle()) {
             // Document element style may have got adjusted based on body style but we don't want to inherit those adjustments.
-            m_computedDocumentElementStyle = Adjuster::restoreUsedDocumentElementStyleToComputed(*style);
+            m_computedDocumentElementStyle = Adjuster::restoreUsedDocumentElementStyleToComputed(*style, m_document->styleScope().documentElementComputedWritingMode());
             if (m_computedDocumentElementStyle)
                 return m_computedDocumentElementStyle.get();
         }
