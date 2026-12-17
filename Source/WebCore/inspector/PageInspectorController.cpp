@@ -359,6 +359,9 @@ void PageInspectorController::disconnectFrontend(FrontendChannel& frontendChanne
         // Notify agents first.
         m_agents.willDestroyFrontendAndBackend(DisconnectReason::InspectorDestroyed);
 
+        // The client suppresses the bars only while it draws highlights of this session.
+        m_overlay->setRulerBarsSuppressed(false);
+
         // Clean up inspector resources.
         m_injectedScriptManager->removeClient();
 
@@ -468,6 +471,21 @@ Vector<FloatQuad> PageInspectorController::highlightQuadsForLocalRootForTesting(
 bool PageInspectorController::shouldShowOverlay() const
 {
     return m_overlay->shouldShowOverlay();
+}
+
+void PageInspectorController::setShowRulers(bool showRulers)
+{
+    m_overlay->setShowRulers(showRulers);
+}
+
+void PageInspectorController::setRulerBarsSuppressed(bool suppressed)
+{
+    m_overlay->setRulerBarsSuppressed(suppressed);
+}
+
+bool PageInspectorController::drawsRulerBars() const
+{
+    return m_overlay->drawsRulerBars();
 }
 
 // The page DOM agent covers the main frame's document and the documents of the frames below it that live in

@@ -266,7 +266,7 @@
         {
             "name": "setShowRulers",
             "description": "Requests that backend draw rulers in the inspector overlay",
-            "targetTypes": ["page"],
+            "targetTypes": ["page", "web-page"],
             "parameters": [
                 { "name": "result", "type": "boolean", "description": "True for showing rulers" }
             ]

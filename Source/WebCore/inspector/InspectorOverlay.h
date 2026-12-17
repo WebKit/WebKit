@@ -321,6 +321,10 @@ public:
     unsigned paintRectCount() const { return m_paintRects.size(); }
 
     void setShowRulers(bool);
+    // While the UI process draws the ruler bars for frame highlights, this overlay still draws its own
+    // highlight's guide lines, but not a second set of bars.
+    void setRulerBarsSuppressed(bool);
+    NODELETE bool drawsRulerBars() const;
 
     NODELETE Node* highlightedNode() const;
     unsigned gridOverlayCount() const { return m_activeGridOverlays.size(); }
@@ -356,8 +360,11 @@ public:
     WEBCORE_EXPORT static FloatRect drawBounds(GraphicsContext&, std::span<const FloatRect>, const RulerViewport&);
     WEBCORE_EXPORT static std::optional<DrawnRulers> drawRulers(GraphicsContext&, const Highlight::RulerData&, const RulerViewport&, const Path& titlePath);
 
+    // Whether a frame highlight gets guide lines and ruler bars, given the page's Show Rulers state.
+    WEBCORE_EXPORT static bool frameHighlightShowsRulers(const Highlight&, bool showRulers);
+
     // Draws the ruler bars once, after every highlight, so highlights of several frames do not stack their rulers.
-    WEBCORE_EXPORT static FrameHighlightsGeometry drawFrameHighlights(GraphicsContext&, const Vector<std::reference_wrapper<const Highlight>>&, const PageGeometry&);
+    WEBCORE_EXPORT static FrameHighlightsGeometry drawFrameHighlights(GraphicsContext&, const Vector<std::reference_wrapper<const Highlight>>&, const PageGeometry&, bool showRulers);
 
 private:
     using TimeRectPair = std::pair<MonotonicTime, FloatRect>;
@@ -375,7 +382,7 @@ private:
 
     std::optional<Highlight::RulerData> buildRulerData(const Highlight::Bounds&) const;
     std::optional<RulerViewport> rulerViewport() const;
-    static FrameHighlightGeometry drawFrameHighlight(GraphicsContext&, const Highlight&, const PageGeometry&, std::optional<RulerExclusion>&);
+    static FrameHighlightGeometry drawFrameHighlight(GraphicsContext&, const Highlight&, const PageGeometry&, bool showRulers, std::optional<RulerExclusion>&);
 
     Path drawElementTitle(GraphicsContext&, Node&, const Highlight::Bounds&);
     
@@ -422,6 +429,7 @@ private:
     bool m_showPaintRects { false };
     bool m_showRulers { false };
     bool m_showRulersForNodeHighlight { false };
+    bool m_rulerBarsSuppressed { false };
 };
 
 } // namespace WebCore

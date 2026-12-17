@@ -769,7 +769,7 @@ static void* keyValueObservingContext = &keyValueObservingContext;
         context.scale({ static_cast<float>(scale), static_cast<float>(-scale) });
         context.clip({ { }, pageGeometry.viewportSize });
 
-        WebCore::InspectorOverlay::drawFrameHighlights(context, inspectorController.frameHighlightsForDrawing(), pageGeometry);
+        WebCore::InspectorOverlay::drawFrameHighlights(context, inspectorController.frameHighlightsForDrawing(), pageGeometry, inspectorController.showRulers());
     }
     CGContextFlush(cgContext.get());
 

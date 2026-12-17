@@ -1586,7 +1586,7 @@ RetainPtr<NSDictionary> WebPageProxy::frameInspectorHighlightsForTesting() const
     auto pageGeometry { m_inspectorController->frameHighlightPageGeometry() };
     auto highlights { m_inspectorController->frameHighlightsForDrawing() };
     NullGraphicsContext context;
-    auto geometry { InspectorOverlay::drawFrameHighlights(context, highlights, pageGeometry) };
+    auto geometry { InspectorOverlay::drawFrameHighlights(context, highlights, pageGeometry, m_inspectorController->showRulers()) };
 
     RetainPtr frames { adoptNS([[NSMutableArray alloc] init]) };
     for (size_t frameIndex = 0; frameIndex < highlights.size(); ++frameIndex) {

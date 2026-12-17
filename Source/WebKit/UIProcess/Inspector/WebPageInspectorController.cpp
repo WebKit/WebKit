@@ -54,6 +54,7 @@
 #include <JavaScriptCore/InspectorProtocolObjects.h>
 #include <JavaScriptCore/InspectorTargetAgent.h>
 #include <WebCore/ImageUtilities.h>
+#include <algorithm>
 #include <wtf/Assertions.h>
 #include <wtf/Borrow.h>
 #include <wtf/CheckedPtr.h>
@@ -441,6 +442,17 @@ void WebPageInspectorController::didCommitProvisionalPage(std::optional<WebCore:
     // FIXME <https://webkit.org/b/328737>: Register the main frame when the provisional page is created, so the main document's Network and Page messages are not dropped before commit.
     for (auto& frame : borrow(committedFrames))
         attachFrame(frame);
+
+    if (m_showRulers) {
+        Ref inspectedPage { m_inspectedPage };
+        protect(inspectedPage->legacyMainFrameProcess())->send(Messages::WebPage::SetInspectorShowRulers(true), newWebPageID);
+    }
+
+#if PLATFORM(MAC)
+    // The new main frame's process draws its ruler bars until told otherwise.
+    m_mainFrameRulerBarsSuppressed = false;
+    updateMainFrameRulerBars();
+#endif
 }
 
 void WebPageInspectorController::frameDidPauseForDebugger(WebProcessProxy& process, WebCore::FrameIdentifier frameID)
@@ -843,6 +855,21 @@ void WebPageInspectorController::setShowPaintRects(bool show)
         std::ignore = m_pageAgent->setShowPaintRects(show);
 }
 
+void WebPageInspectorController::setShowRulers(bool showRulers)
+{
+    if (m_showRulers == showRulers)
+        return;
+
+    m_showRulers = showRulers;
+    Ref inspectedPage { m_inspectedPage };
+    protect(inspectedPage->legacyMainFrameProcess())->send(Messages::WebPage::SetInspectorShowRulers(showRulers), inspectedPage->webPageIDInMainFrameProcess());
+
+#if PLATFORM(MAC)
+    if (!m_frameHighlights.isEmpty())
+        frameHighlightsDidChange();
+#endif
+}
+
 void WebPageInspectorController::timelineRecordingChanged(bool active)
 {
     m_isTimelineRecording = active;
@@ -1009,6 +1036,23 @@ void WebPageInspectorController::frameHighlightsDidChange()
 {
     if (RefPtr pageClient { m_inspectedPage->pageClient() })
         pageClient->frameInspectorHighlightsDidChange();
+
+    updateMainFrameRulerBars();
+}
+
+// While this process draws ruler bars for a frame highlight, the main frame's process leaves its own out, so one
+// set shows. That process learns only this, not where the highlighted nodes are.
+void WebPageInspectorController::updateMainFrameRulerBars()
+{
+    bool suppressed = std::ranges::any_of(m_frameHighlights.values(), [&](auto& frameHighlight) {
+        return WebCore::InspectorOverlay::frameHighlightShowsRulers(frameHighlight.highlight.get(), m_showRulers);
+    });
+    if (m_mainFrameRulerBarsSuppressed == suppressed)
+        return;
+
+    m_mainFrameRulerBarsSuppressed = suppressed;
+    Ref inspectedPage { m_inspectedPage };
+    protect(inspectedPage->legacyMainFrameProcess())->send(Messages::WebPage::SetInspectorRulerBarsSuppressed(suppressed), inspectedPage->webPageIDInMainFrameProcess());
 }
 
 Vector<std::reference_wrapper<const WebCore::InspectorOverlayHighlight>> WebPageInspectorController::frameHighlightsForDrawing() const

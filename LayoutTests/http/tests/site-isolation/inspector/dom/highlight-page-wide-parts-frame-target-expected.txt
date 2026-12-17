@@ -49,6 +49,38 @@ PASS: Should draw the horizontal ruler along the bottom edge.
 -- Running test case: NoRulersRequested
 PASS: Should draw no rulers or guide lines.
 
+-- Running test case: ShowRulers
+PASS: Page should draw its ruler bars without a frame highlight.
+PASS: Should draw guide lines from '#target' to the edges of the page's viewport.
+PASS: Should draw the rulers along the top and left edges.
+PASS: Page should leave its ruler bars to the UI process.
+PASS: Page should draw its ruler bars again after the highlight is hidden.
+
+-- Running test case: ShowRulersTurnedOff
+PASS: Should draw guide lines and rulers with Show Rulers on.
+PASS: Should draw no rulers or guide lines with Show Rulers off.
+
+-- Running test case: ShowRulersTwoFrames
+PASS: Should draw guide lines for each highlighted cross-site iframe node.
+PASS: Should draw one set of rulers along the top and left edges.
+PASS: Page should leave its ruler bars to the UI process.
+PASS: Should keep drawing ruler bars while the second frame highlight is shown.
+PASS: Page should keep leaving its ruler bars to the UI process.
+PASS: Page should draw its ruler bars again after both highlights are hidden.
+
+-- Running test case: HighlightRulersInPageAndFrame
+PASS: Page should draw ruler bars for its own highlight.
+PASS: UI process should draw ruler bars for the frame highlight.
+PASS: Page should leave its ruler bars to the UI process.
+
+-- Running test case: ShowRulersWithGridOverlayOnly
+PASS: UI process should draw no ruler bars for a grid overlay alone.
+PASS: Page should keep drawing its ruler bars.
+
+-- Running test case: ShowRulersWithFlexOverlayOnly
+PASS: UI process should draw no ruler bars for a flex overlay alone.
+PASS: Page should keep drawing its ruler bars.
+
 -- Running test case: RulersAtTinyPageScale
 PASS: UI process should draw the cross-site iframe's highlight without rulers.
 PASS: The page's process should draw the page's highlight.
@@ -113,4 +145,13 @@ PASS: Should stop drawing after the iframe is removed.
 -- Running test case: NavigatedFrameClearsUI
 PASS: Should draw the highlight before the iframe navigates.
 PASS: Should stop drawing after the iframe navigates to another site.
+
+-- Running test case: ShowRulersAcrossMainFrameNavigation
+PASS: Page should draw its ruler bars before navigation.
+PASS: New main frame should draw its ruler bars without a frame highlight.
+PASS: Should find the frame target for the cross-site iframe after navigation.
+PASS: Should draw guide lines from '#target' to the edges of the new page's viewport.
+PASS: Should draw the rulers along the top and left edges.
+PASS: New main frame should leave its ruler bars to the UI process.
+PASS: New main frame should draw its ruler bars again after the highlight is hidden.
 

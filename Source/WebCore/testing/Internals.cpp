@@ -2443,6 +2443,15 @@ ExceptionOr<unsigned> Internals::inspectorPaintRectCount()
     return protect(document->page()->inspectorController())->paintRectCount();
 }
 
+ExceptionOr<bool> Internals::inspectorDrawsRulerBars()
+{
+    RefPtr document = contextDocument();
+    if (!document || !document->page())
+        return Exception { ExceptionCode::InvalidAccessError };
+
+    return protect(document->page()->inspectorController())->drawsRulerBars();
+}
+
 ExceptionOr<void> Internals::paintInspectorOverlay()
 {
     RefPtr document = contextDocument();

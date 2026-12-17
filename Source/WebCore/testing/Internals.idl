@@ -688,6 +688,7 @@ enum LayerType {
     DOMRectList inspectorFrameHighlightRects();
     DOMRectList inspectorLocalRootHighlightRects();
     unsigned long inspectorPaintRectCount();
+    boolean inspectorDrawsRulerBars();
     undefined paintInspectorOverlay();
 
     unsigned long markerCountForNode(Node node, DOMString markerType);

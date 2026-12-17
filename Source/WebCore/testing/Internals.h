@@ -419,6 +419,7 @@ public:
     ExceptionOr<unsigned> inspectorGridOverlayCount();
     ExceptionOr<unsigned> inspectorFlexOverlayCount();
     ExceptionOr<unsigned> inspectorPaintRectCount();
+    ExceptionOr<bool> inspectorDrawsRulerBars();
     ExceptionOr<void> paintInspectorOverlay();
 
     ExceptionOr<unsigned> markerCountForNode(Node&, const String&);

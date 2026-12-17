@@ -734,6 +734,7 @@ public:
     void frameInspectorHighlightNeedsUpdate(WebCore::LocalFrame&);
     void frameInspectorHighlightsNeedUpdate();
     void hideFrameInspectorHighlight(WebCore::FrameIdentifier);
+    void setInspectorRulerBarsSuppressed(bool);
 #endif
 
 #if ENABLE(PDF_PAGE_NUMBER_INDICATOR)
@@ -1871,6 +1872,7 @@ public:
     void connectInspector(Inspector::FrontendChannel::ConnectionType);
     void disconnectInspector();
     void sendMessageToTargetBackend(const String& message);
+    void setInspectorShowRulers(bool);
 
     void insertNewlineInQuotedContent();
 

@@ -118,6 +118,8 @@ public:
     // The node that the page DOM agent gave this protocol id, if it still has one.
     WEBCORE_EXPORT RefPtr<Node> nodeForId(int nodeId) const;
     NODELETE WEBCORE_EXPORT bool shouldShowOverlay() const;
+    WEBCORE_EXPORT void setShowRulers(bool);
+    WEBCORE_EXPORT void setRulerBarsSuppressed(bool);
     WEBCORE_EXPORT void drawHighlight(GraphicsContext&) const;
     WEBCORE_EXPORT void getHighlight(InspectorOverlay::Highlight&, InspectorOverlay::CoordinateSystem) const;
     void hideHighlight();
@@ -135,6 +137,7 @@ public:
     NODELETE WEBCORE_EXPORT unsigned gridOverlayCount() const;
     NODELETE WEBCORE_EXPORT unsigned flexOverlayCount() const;
     WEBCORE_EXPORT unsigned paintRectCount() const;
+    NODELETE WEBCORE_EXPORT bool drawsRulerBars() const;
     WEBCORE_EXPORT Vector<FloatQuad> highlightQuadsForLocalRootForTesting(LocalFrame& rootFrame) const;
 
     InspectorBackendClient* inspectorBackendClient() const LIFETIME_BOUND { return m_inspectorBackendClient.get(); }

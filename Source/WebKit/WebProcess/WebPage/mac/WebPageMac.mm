@@ -98,6 +98,7 @@
 #import <WebCore/NodeHTMLConverter.h>
 #import <WebCore/NodeRenderStyle.h>
 #import <WebCore/Page.h>
+#import <WebCore/PageInspectorController.h>
 #import <WebCore/PageOverlayController.h>
 #import <WebCore/PlatformKeyboardEvent.h>
 #import <WebCore/PlatformRenderTheme.h>
@@ -1281,6 +1282,12 @@ void WebPage::hideFrameInspectorHighlight(FrameIdentifier frameID)
     m_frameInspectorHighlightsNeedingUpdate.remove(frameID);
     if (auto highlight { m_frameInspectorHighlights.take(frameID) }; highlight && hasContentToDraw(*highlight))
         send(Messages::WebPageProxy::HideFrameInspectorHighlight(frameID));
+}
+
+void WebPage::setInspectorRulerBarsSuppressed(bool suppressed)
+{
+    if (RefPtr page = corePage())
+        protect(page->inspectorController())->setRulerBarsSuppressed(suppressed);
 }
 
 // After layout, so the highlight matches what this rendering update commits. Layout, scrolls and style changes

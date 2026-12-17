@@ -644,7 +644,7 @@ void InspectorOverlay::paint(GraphicsContext& context)
     if (!m_paintRects.isEmpty())
         drawPaintRects(context, m_paintRects);
 
-    if (shouldDrawRulers())
+    if (drawsRulerBars())
         drawRulers(context, rulerExclusion);
 }
 
@@ -878,9 +878,15 @@ bool InspectorOverlay::shouldDrawRulers() const
     return m_showRulers || m_showRulersForNodeHighlight;
 }
 
+bool InspectorOverlay::drawsRulerBars() const
+{
+    return shouldDrawRulers() && !m_rulerBarsSuppressed;
+}
+
 bool InspectorOverlay::shouldShowOverlay() const
 {
-    // Rulers alone must not install a frame surface that would paint nothing.
+    // Rulers alone must not install a frame surface that would paint nothing. The page's surface stays while
+    // its bars are suppressed, so they hand over to the UI process's bars without a fade.
     if (m_showRulers && !isFrameScoped())
         return true;
 
@@ -968,6 +974,16 @@ void InspectorOverlay::setShowRulers(bool showRulers)
         return;
 
     m_showRulers = showRulers;
+
+    update();
+}
+
+void InspectorOverlay::setRulerBarsSuppressed(bool suppressed)
+{
+    if (m_rulerBarsSuppressed == suppressed)
+        return;
+
+    m_rulerBarsSuppressed = suppressed;
 
     update();
 }
@@ -1685,12 +1701,18 @@ static InspectorOverlay::RulerViewport rulerViewportForPageGeometry(const Inspec
     return { pageGeometry.viewportSize, pageGeometry.visualViewportSize, pageGeometry.obscuredContentInsets, FloatPoint { pageGeometry.scrollOffset }, pageGeometry.pageScaleFactor };
 }
 
-auto InspectorOverlay::drawFrameHighlights(GraphicsContext& context, const Vector<std::reference_wrapper<const Highlight>>& highlights, const PageGeometry& pageGeometry) -> FrameHighlightsGeometry
+// Show Rulers marks highlighted nodes and rects, as paint() does, but not grid or flex overlays alone.
+bool InspectorOverlay::frameHighlightShowsRulers(const Highlight& highlight, bool showRulers)
+{
+    return highlight.showRulers || (showRulers && highlight.type != Highlight::Type::None);
+}
+
+auto InspectorOverlay::drawFrameHighlights(GraphicsContext& context, const Vector<std::reference_wrapper<const Highlight>>& highlights, const PageGeometry& pageGeometry, bool showRulers) -> FrameHighlightsGeometry
 {
     FrameHighlightsGeometry geometry;
     std::optional<RulerExclusion> rulerExclusion;
     for (auto& highlight : highlights)
-        geometry.frames.append(drawFrameHighlight(context, highlight.get(), pageGeometry, rulerExclusion));
+        geometry.frames.append(drawFrameHighlight(context, highlight.get(), pageGeometry, frameHighlightShowsRulers(highlight.get(), showRulers), rulerExclusion));
 
     if (rulerExclusion)
         geometry.rulers = drawRulers(context, { rulerExclusion->bounds, { }, pageGeometry.pageZoomFactor, pageGeometry.fontFamily }, rulerViewportForPageGeometry(pageGeometry), rulerExclusion->titlePath);
@@ -1698,14 +1720,14 @@ auto InspectorOverlay::drawFrameHighlights(GraphicsContext& context, const Vecto
     return geometry;
 }
 
-// Adds to rulerExclusion when the highlight asks for rulers, which drawFrameHighlights() draws after every highlight.
-auto InspectorOverlay::drawFrameHighlight(GraphicsContext& context, const Highlight& highlight, const PageGeometry& pageGeometry, std::optional<RulerExclusion>& highlightsRulerExclusion) -> FrameHighlightGeometry
+// Adds to rulerExclusion when showRulers, and drawFrameHighlights() draws the rulers after every highlight.
+auto InspectorOverlay::drawFrameHighlight(GraphicsContext& context, const Highlight& highlight, const PageGeometry& pageGeometry, bool showRulers, std::optional<RulerExclusion>& highlightsRulerExclusion) -> FrameHighlightGeometry
 {
     FrameHighlightGeometry geometry;
 
     RulerExclusion* rulerExclusion { nullptr };
     auto titleInsets { pageGeometry.obscuredContentInsets };
-    if (highlight.showRulers) {
+    if (showRulers) {
         if (!highlightsRulerExclusion)
             highlightsRulerExclusion.emplace();
         rulerExclusion = &*highlightsRulerExclusion;

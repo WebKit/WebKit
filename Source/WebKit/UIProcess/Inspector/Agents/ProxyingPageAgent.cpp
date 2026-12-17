@@ -468,6 +468,9 @@ CommandResult<void> ProxyingPageAgent::disable()
     m_showPaintRects = false;
     m_bootstrapScript = { };
 
+    Ref inspectedPage = m_inspectedPage;
+    inspectedPage->inspectorController().setShowRulers(false);
+
     // Force-teardown: disable all processes unconditionally, bypassing the
     // refcount discipline in disableInstrumentationForProcess(). This is
     // correct because disable() is called when the Page domain is torn
@@ -912,11 +915,14 @@ void ProxyingPageAgent::searchInResources(const String& text, std::optional<bool
     }
 }
 
-// FIXME: <https://webkit.org/b/308899> Draw rulers in every WebContent process. Rulers render via
-// InspectorOverlay, which subframe processes don't have wired up, and need page-wide (cross-process)
-// geometry rather than the per-frame local drawing used for paint rects.
-CommandResult<void> ProxyingPageAgent::setShowRulers(bool)
+// FIXME: <https://webkit.org/b/333384> Frame highlights on other ports are drawn in the frame's process, without page-wide rulers.
+CommandResult<void> ProxyingPageAgent::setShowRulers(bool showRulers)
 {
+    if (!m_enabled)
+        return { };
+
+    Ref inspectedPage = m_inspectedPage;
+    inspectedPage->inspectorController().setShowRulers(showRulers);
     return { };
 }
 

@@ -188,6 +188,10 @@ messages -> WebPage WantsAsyncDispatchMessage {
     ConnectInspector(Inspector::FrontendChannel::ConnectionType connectionType)
     DisconnectInspector()
     SendMessageToTargetBackend(String message)
+    SetInspectorShowRulers(bool showRulers)
+#if PLATFORM(MAC)
+    SetInspectorRulerBarsSuppressed(bool suppressed)
+#endif
 
 #if ENABLE(REMOTE_INSPECTOR)
     SetIndicating(bool indicating);

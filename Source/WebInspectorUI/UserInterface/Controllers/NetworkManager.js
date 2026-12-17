@@ -290,6 +290,7 @@ WI.NetworkManager = class NetworkManager extends WI.Object
             WI.layerTreeManager?.initializeBackendTargetForSiteIsolation(WI.backendTarget);
             WI.deviceSettingsManager?.initializeBackendTargetForSiteIsolation(WI.backendTarget);
             WI.cssManager?.initializeBackendTargetForSiteIsolation(WI.backendTarget);
+            WI.initializeBackendTargetForSiteIsolation?.(WI.backendTarget);
         }
     }
 

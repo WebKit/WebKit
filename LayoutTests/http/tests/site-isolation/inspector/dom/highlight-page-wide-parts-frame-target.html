@@ -47,6 +47,11 @@ function navigateFrame(id, url)
     });
 }
 
+function navigateMainFrameCrossSite()
+{
+    location.hostname = location.hostname === "127.0.0.1" ? "localhost" : "127.0.0.1";
+}
+
 async function removeFrame(id)
 {
     document.getElementById(id).remove();
@@ -166,6 +171,12 @@ function test() {
     async function hideAndWaitForNoFrames(target) {
         await target.DOMAgent.hideHighlight();
         return waitForUIHighlight((ui) => !frameCount(ui));
+    }
+
+    // WebKitTestRunner does not paint the main frame's overlay, so ask it what it draws. The UI process sends
+    // what changes this before it answers a read of its highlights, on the connection this read takes later.
+    function pageDrawsRulerBars() {
+        return evaluateInPage("Promise.resolve(internals.inspectorDrawsRulerBars())");
     }
 
     suite.addTestCase({
@@ -357,6 +368,138 @@ function test() {
             expectThatOrLog(!!onlyNode(ui) && !ui.rulers && !onlyNode(ui).guides, "Should draw no rulers or guide lines.", ui);
 
             await hideAndWaitForNoFrames(crossTarget);
+        }
+    });
+
+    suite.addTestCase({
+        name: "ShowRulers",
+        description: "With Show Rulers on, a highlight in a cross-site iframe should get guide lines and one set of ruler bars, which the UI process draws while the page leaves its own out.",
+        async test() {
+            // The UI process sends the toggle to the main frame's process before replying, on the same connection later evaluations take.
+            await WI.backendTarget.PageAgent.setShowRulers(true);
+
+            try {
+                InspectorTest.expectThat(await pageDrawsRulerBars(), "Page should draw its ruler bars without a frame highlight.");
+
+                let ui = await highlightAndWaitForBounds(crossTarget, "document.getElementById('target')", crossTargetBounds);
+                let [clientWidth, clientHeight] = await evaluateInPage("Promise.resolve([document.documentElement.clientWidth, document.documentElement.clientHeight])");
+                expectThatOrLog(boundsMatch(onlyNode(ui)?.guides, [0, 0, clientWidth, clientHeight]), "Should draw guide lines from '#target' to the edges of the page's viewport.", onlyNode(ui));
+                expectThatOrLog(!!ui?.rulers?.top && !!ui.rulers.left, "Should draw the rulers along the top and left edges.", ui?.rulers);
+                InspectorTest.expectFalse(await pageDrawsRulerBars(), "Page should leave its ruler bars to the UI process.");
+
+                await hideAndWaitForNoFrames(crossTarget);
+                InspectorTest.expectThat(await pageDrawsRulerBars(), "Page should draw its ruler bars again after the highlight is hidden.");
+            } finally {
+                await WI.backendTarget.PageAgent.setShowRulers(false);
+            }
+        }
+    });
+
+    suite.addTestCase({
+        name: "ShowRulersTurnedOff",
+        description: "Turning Show Rulers off should remove the guide lines and ruler bars of a highlight that does not ask for them.",
+        async test() {
+            await WI.backendTarget.PageAgent.setShowRulers(true);
+            let ui = await highlightAndWaitForBounds(crossTarget, "document.getElementById('target')", crossTargetBounds);
+            expectThatOrLog(!!onlyNode(ui)?.guides && !!ui.rulers, "Should draw guide lines and rulers with Show Rulers on.", ui);
+
+            await WI.backendTarget.PageAgent.setShowRulers(false);
+            ui = await readUIHighlight();
+            expectThatOrLog(!!onlyNode(ui) && !ui.rulers && !onlyNode(ui).guides, "Should draw no rulers or guide lines with Show Rulers off.", ui);
+
+            await hideAndWaitForNoFrames(crossTarget);
+        }
+    });
+
+    suite.addTestCase({
+        name: "ShowRulersTwoFrames",
+        description: "With Show Rulers on, two cross-site iframe highlights shown at once should each get guide lines and share one set of ruler bars.",
+        async test() {
+            await WI.backendTarget.PageAgent.setShowRulers(true);
+
+            try {
+                await crossTarget.DOMAgent.highlightNode.invoke({objectId: await objectIdFor(crossTarget, "document.getElementById('target')"), highlightConfig});
+                await smallTarget.DOMAgent.highlightNode.invoke({objectId: await objectIdFor(smallTarget, "document.getElementById('n')"), highlightConfig});
+
+                let ui = await waitForUIHighlight((ui) => frameCount(ui) === 2 && ui.frames.every((frame) => frame.nodes.length === 1));
+                let [clientWidth, clientHeight] = await evaluateInPage("Promise.resolve([document.documentElement.clientWidth, document.documentElement.clientHeight])");
+                let nodes = ui.frames.map((frame) => frame.nodes[0]);
+                expectThatOrLog(nodes.every((node) => boundsMatch(node.guides, [0, 0, clientWidth, clientHeight])), "Should draw guide lines for each highlighted cross-site iframe node.", nodes);
+                expectThatOrLog(!!ui?.rulers?.top && !!ui.rulers.left, "Should draw one set of rulers along the top and left edges.", ui?.rulers);
+                InspectorTest.expectFalse(await pageDrawsRulerBars(), "Page should leave its ruler bars to the UI process.");
+
+                await crossTarget.DOMAgent.hideHighlight();
+                ui = await waitForUIHighlight((ui) => frameCount(ui) === 1);
+                expectThatOrLog(!!ui?.rulers?.top && !!ui.rulers.left, "Should keep drawing ruler bars while the second frame highlight is shown.", ui?.rulers);
+                InspectorTest.expectFalse(await pageDrawsRulerBars(), "Page should keep leaving its ruler bars to the UI process.");
+
+                await hideAndWaitForNoFrames(smallTarget);
+                InspectorTest.expectThat(await pageDrawsRulerBars(), "Page should draw its ruler bars again after both highlights are hidden.");
+            } finally {
+                await crossTarget.DOMAgent.hideHighlight();
+                await hideAndWaitForNoFrames(smallTarget);
+                await WI.backendTarget.PageAgent.setShowRulers(false);
+            }
+        }
+    });
+
+    suite.addTestCase({
+        name: "HighlightRulersInPageAndFrame",
+        description: "A main frame node and a cross-site iframe node highlighted with rulers at once, as a selector highlight does, should draw one set of ruler bars.",
+        async test() {
+            await pageTarget.DOMAgent.highlightNode.invoke({objectId: await objectIdFor(pageTarget, "document.querySelector('p')"), highlightConfig, showRulers: true});
+            InspectorTest.expectThat(await pageDrawsRulerBars(), "Page should draw ruler bars for its own highlight.");
+
+            let ui = await highlightAndWaitForBounds(crossTarget, "document.getElementById('target')", crossTargetBounds, {showRulers: true});
+            expectThatOrLog(!!ui?.rulers, "UI process should draw ruler bars for the frame highlight.", ui);
+            InspectorTest.expectFalse(await pageDrawsRulerBars(), "Page should leave its ruler bars to the UI process.");
+
+            await hideAndWaitForNoFrames(crossTarget);
+            await pageTarget.DOMAgent.hideHighlight();
+        }
+    });
+
+    suite.addTestCase({
+        name: "ShowRulersWithGridOverlayOnly",
+        description: "With Show Rulers on, a grid overlay alone in a cross-site iframe should get no rulers from the UI process, so the page keeps drawing its ruler bars.",
+        async test() {
+            await WI.backendTarget.PageAgent.setShowRulers(true);
+            let objectId = await objectIdFor(gridTarget, "document.getElementById('grid')");
+            let {nodeId} = await gridTarget.DOMAgent.requestNode.invoke({objectId});
+            await gridTarget.DOMAgent.showGridOverlay.invoke({nodeId, gridOverlayConfig: {gridColor: {r: 0, g: 0, b: 255, a: 1}}});
+
+            try {
+                let ui = await waitForUIHighlight((ui) => frameCount(ui) === 1);
+                expectThatOrLog(!ui.rulers, "UI process should draw no ruler bars for a grid overlay alone.", ui);
+                InspectorTest.expectThat(await pageDrawsRulerBars(), "Page should keep drawing its ruler bars.");
+            } finally {
+                await gridTarget.DOMAgent.hideGridOverlay.invoke({nodeId});
+                await waitForUIHighlight((ui) => !frameCount(ui));
+                await WI.backendTarget.PageAgent.setShowRulers(false);
+            }
+        }
+    });
+
+    suite.addTestCase({
+        name: "ShowRulersWithFlexOverlayOnly",
+        description: "With Show Rulers on, a flex overlay alone in a cross-site iframe should get no rulers from the UI process, so the page keeps drawing its ruler bars.",
+        async test() {
+            await WI.backendTarget.PageAgent.setShowRulers(true);
+            await crossTarget.RuntimeAgent.evaluate.invoke({expression: `document.body.insertAdjacentHTML("beforeend", '<div id="flex" style="position: absolute; left: 200px; top: 20px; display: flex; width: 60px; height: 20px"><div></div><div></div></div>')`});
+            let objectId = await objectIdFor(crossTarget, "document.getElementById('flex')");
+            let {nodeId} = await crossTarget.DOMAgent.requestNode.invoke({objectId});
+            await crossTarget.DOMAgent.showFlexOverlay.invoke({nodeId, flexOverlayConfig: {flexColor: {r: 255, g: 0, b: 255, a: 1}}});
+
+            try {
+                let ui = await waitForUIHighlight((ui) => frameCount(ui) === 1);
+                expectThatOrLog(!ui.rulers, "UI process should draw no ruler bars for a flex overlay alone.", ui);
+                InspectorTest.expectThat(await pageDrawsRulerBars(), "Page should keep drawing its ruler bars.");
+            } finally {
+                await crossTarget.DOMAgent.hideFlexOverlay.invoke({nodeId});
+                await waitForUIHighlight((ui) => !frameCount(ui));
+                await crossTarget.RuntimeAgent.evaluate.invoke({expression: "document.getElementById('flex').remove()"});
+                await WI.backendTarget.PageAgent.setShowRulers(false);
+            }
         }
     });
 
@@ -702,6 +845,52 @@ function test() {
             await evaluateInPage("navigateFrame('small', 'http://127.0.0.1:8000/site-isolation/inspector/dom/resources/page-wide-parts-frame.html?navigated')");
             ui = await waitForUIHighlight((ui) => !frameCount(ui));
             expectThatOrLog(!frameCount(ui), "Should stop drawing after the iframe navigates to another site.", ui);
+        }
+    });
+
+    suite.addTestCase({
+        name: "ShowRulersAcrossMainFrameNavigation",
+        description: "Show Rulers should persist across a cross-site main frame navigation, marking highlights in a cross-site iframe while the new main frame leaves its ruler bars to the UI process.",
+        async test() {
+            await WI.backendTarget.PageAgent.setShowRulers(true);
+
+            try {
+                InspectorTest.expectThat(await pageDrawsRulerBars(), "Page should draw its ruler bars before navigation.");
+
+                let pageCommitted = new Promise((resolve) => {
+                    function handle(event) {
+                        let {target} = event.data;
+                        if (target.type === WI.TargetType.Page) {
+                            WI.targetManager.removeEventListener(WI.TargetManager.Event.DidCommitProvisionalTarget, handle);
+                            resolve(target);
+                        }
+                    }
+                    WI.targetManager.addEventListener(WI.TargetManager.Event.DidCommitProvisionalTarget, handle);
+                });
+                let pageLoaded = InspectorTest.awaitEvent(FrontendTestHarness.Event.TestPageDidLoad);
+
+                InspectorTest.deferOutputUntilTestPageIsReloaded();
+                InspectorTest.evaluateInPage("navigateMainFrameCrossSite()");
+
+                [pageTarget] = await Promise.all([pageCommitted, pageLoaded]);
+
+                InspectorTest.expectThat(await pageDrawsRulerBars(), "New main frame should draw its ruler bars without a frame highlight.");
+
+                await evaluateInPage("navigateFrame('cross', 'http://127.0.0.1:8000/site-isolation/inspector/dom/resources/page-wide-parts-frame.html?after-swap')");
+                let swappedCrossTarget = await waitForFrameTargetForURLContaining("page-wide-parts-frame.html?after-swap");
+                InspectorTest.expectNotNull(swappedCrossTarget, "Should find the frame target for the cross-site iframe after navigation.");
+
+                let ui = await highlightAndWaitForBounds(swappedCrossTarget, "document.getElementById('target')", crossTargetBounds);
+                let [clientWidth, clientHeight] = await evaluateInPage("Promise.resolve([document.documentElement.clientWidth, document.documentElement.clientHeight])");
+                expectThatOrLog(boundsMatch(onlyNode(ui)?.guides, [0, 0, clientWidth, clientHeight]), "Should draw guide lines from '#target' to the edges of the new page's viewport.", onlyNode(ui));
+                expectThatOrLog(!!ui?.rulers?.top && !!ui.rulers.left, "Should draw the rulers along the top and left edges.", ui?.rulers);
+                InspectorTest.expectFalse(await pageDrawsRulerBars(), "New main frame should leave its ruler bars to the UI process.");
+
+                await hideAndWaitForNoFrames(swappedCrossTarget);
+                InspectorTest.expectThat(await pageDrawsRulerBars(), "New main frame should draw its ruler bars again after the highlight is hidden.");
+            } finally {
+                await WI.backendTarget.PageAgent.setShowRulers(false);
+            }
         }
     });
 

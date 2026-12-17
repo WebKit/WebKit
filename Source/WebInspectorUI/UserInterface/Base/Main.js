@@ -629,13 +629,45 @@ WI.performOneTimeFrontendInitializationsUsingTarget = function(target)
 WI.initializeTarget = function(target)
 {
     if (target.hasDomain("Page")) {
+        // Under Site Isolation, the WebPage target owns Show Rulers across main-frame process swaps.
+        if (WI.networkManager.enabledPageForSiteIsolation && WI.backendTarget?.hasCommand("Page.setShowRulers"))
+            return;
+
         // COMPATIBILITY (iOS 13.4): Page.setShowRulers was removed.
         if (target.hasCommand("Page.setShowRulers") && WI.settings.showRulers.value)
-            target.PageAgent.setShowRulers(true).catch((error) => {
-                // FIXME <rdar://105244623> iOS platforms without a matching legacy protocol definition will fall back to the local macOS protocol definition.
-                console.assert(false, error);
-            });
+            WI._setShowRulersForTarget(target, true);
     }
+};
+
+WI.initializeBackendTargetForSiteIsolation = function(target)
+{
+    // Show Rulers enabled before the first frame target was sent to the page targets only.
+    // COMPATIBILITY (macOS 27.3, iOS 27.3): Page.setShowRulers did not support the WebPage target yet.
+    if (WI.settings.showRulers.value && target?.hasCommand("Page.setShowRulers"))
+        WI._setShowRulersForTarget(target, true);
+};
+
+WI.setShowRulers = function(showRulers)
+{
+    // With frame targets, the WebPage target owns Show Rulers for both the page and cross-site frame highlights.
+    // COMPATIBILITY (macOS 27.3, iOS 27.3): Page.setShowRulers did not support the WebPage target yet.
+    if (WI.networkManager.enabledPageForSiteIsolation && WI.backendTarget?.hasCommand("Page.setShowRulers")) {
+        WI._setShowRulersForTarget(WI.backendTarget, showRulers);
+        return;
+    }
+
+    for (let target of WI.targets) {
+        if (target.hasCommand("Page.setShowRulers"))
+            WI._setShowRulersForTarget(target, showRulers);
+    }
+};
+
+WI._setShowRulersForTarget = function(target, showRulers)
+{
+    target.PageAgent.setShowRulers(showRulers).catch((error) => {
+        // FIXME <rdar://105244623> iOS platforms without a matching legacy protocol definition will fall back to the local macOS protocol definition.
+        console.assert(false, error);
+    });
 };
 
 // FIXME: <https://webkit.org/b/335218> Nothing in the frontend calls InspectorFrontendHost.requestDisableSiteIsolation(). Either add an entry point for it or remove this API.

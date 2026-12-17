@@ -127,6 +127,9 @@ public:
     Inspector::EmulationOverrides emulationOverrides() const;
 
     void setShowPaintRects(bool);
+    // Owned by the UI process under Site Isolation, so it survives main-frame process swaps.
+    void setShowRulers(bool);
+    bool showRulers() const { return m_showRulers; }
     void pageTargetEmulatedMediaChanged(const String&, WebCore::ProcessIdentifier relayingProcess);
 
     void timelineRecordingChanged(bool active);
@@ -174,6 +177,7 @@ private:
     void clearFrameHighlightNotFromProcess(WebCore::FrameIdentifier, WebCore::ProcessIdentifier);
     void clearAllFrameHighlights();
     void frameHighlightsDidChange();
+    void updateMainFrameRulerBars();
 #endif
 
     const Ref<Inspector::FrontendRouter> m_frontendRouter;
@@ -198,9 +202,11 @@ private:
     uint64_t m_timelineScreenshotID { 0 };
 #endif
     CompletionHandler<void()> m_timelineScreenshotCompletionHandler;
+    bool m_showRulers { false };
 #if PLATFORM(MAC)
     FrameHighlights m_frameHighlights;
     std::optional<WebCore::InspectorOverlay::PageGeometry> m_drawnFrameHighlightPageGeometry;
+    bool m_mainFrameRulerBarsSuppressed { false };
 #endif
 };
 

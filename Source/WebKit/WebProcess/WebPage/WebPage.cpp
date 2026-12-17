@@ -5154,6 +5154,12 @@ void WebPage::sendMessageToTargetBackend(const String& message)
     ensureInspectorTarget()->sendMessageToTargetBackend(message);
 }
 
+void WebPage::setInspectorShowRulers(bool showRulers)
+{
+    if (RefPtr page = corePage())
+        protect(page->inspectorController())->setShowRulers(showRulers);
+}
+
 void WebPage::insertNewlineInQuotedContent()
 {
     RefPtr frame = corePage()->focusController().focusedOrMainFrame();
