@@ -40,7 +40,7 @@
 namespace WebCore {
 namespace Paint {
 
-ClipPathScope::ClipPathScope(GraphicsContext& context, RegionContext* regionContext, RenderLayerModelObject& renderer, const LayoutSize& offsetFromRoot, const LayoutSize& subpixelOffset, const LayoutRect& clippedContentBounds, bool isCollectingEventRegion, CoordinateMode mode, StateSavedByCaller stateSavedByCaller)
+ClipPathScope::ClipPathScope(GraphicsContext& context, RegionContext* regionContext, RenderLayerModelObject& renderer, const LayoutSize& offsetFromRoot, const LayoutSize& subpixelOffset, float backingStoreScaleFactor, const LayoutRect& clippedContentBounds, bool isCollectingEventRegion, CoordinateMode mode, StateSavedByCaller stateSavedByCaller)
     : m_clipSaver(context, false)
     , m_regionSaver(regionContext)
     , m_savesContextState(stateSavedByCaller == StateSavedByCaller::No)
@@ -49,11 +49,11 @@ ClipPathScope::ClipPathScope(GraphicsContext& context, RegionContext* regionCont
     ASSERT(!WTF::holdsAlternative<CSS::Keyword::None>(clipPathStyle));
 
     if (WTF::holdsAlternative<Style::BasicShapePath>(clipPathStyle) || (WTF::holdsAlternative<Style::BoxPath>(clipPathStyle) && renderer.isRenderBox()))
-        applyBasicShapeOrBoxClip(context, renderer, offsetFromRoot, subpixelOffset, clippedContentBounds, isCollectingEventRegion, mode);
+        applyBasicShapeOrBoxClip(context, renderer, offsetFromRoot, subpixelOffset, backingStoreScaleFactor, clippedContentBounds, isCollectingEventRegion, mode);
     else if (CheckedPtr svgClipper = renderer.svgClipperResourceFromStyle())
         applySVGResourceClip(context, renderer, *svgClipper, offsetFromRoot, subpixelOffset, clippedContentBounds, mode);
     else if (CheckedPtr legacyClipper = renderer.legacySVGClipperResourceFromStyle())
-        applyLegacySVGResourceClip(context, renderer, *legacyClipper, offsetFromRoot, clippedContentBounds);
+        applyLegacySVGResourceClip(context, renderer, *legacyClipper, offsetFromRoot, backingStoreScaleFactor, clippedContentBounds);
 }
 
 void ClipPathScope::saveContextStateIfNeeded()
@@ -76,14 +76,14 @@ FloatRect ClipPathScope::referenceBoxRectForClipPath(const RenderLayerModelObjec
     return referenceBoxRect;
 }
 
-std::pair<Path, WindRule> ClipPathScope::computeClipPath(const RenderLayerModelObject& renderer, const LayoutSize& offsetFromRoot, const LayoutRect& rootRelativeBoundsForNonBoxes)
+std::pair<Path, WindRule> ClipPathScope::computeClipPath(const RenderLayerModelObject& renderer, const LayoutSize& offsetFromRoot, const LayoutRect& rootRelativeBoundsForNonBoxes, float backingStoreScaleFactor)
 {
     CheckedRef style = renderer.style();
 
     return WTF::switchOn(style->clipPath(),
         [&](const Style::BasicShapePath& clipPath) -> std::pair<Path, WindRule> {
             auto referenceBoxRect = referenceBoxRectForClipPath(renderer, clipPath.referenceBox(), offsetFromRoot, rootRelativeBoundsForNonBoxes);
-            auto snappedReferenceBoxRect = snapRectToDevicePixelsIfNeeded(referenceBoxRect, renderer);
+            auto snappedReferenceBoxRect = snapRectToDevicePixelsIfNeeded(referenceBoxRect, renderer, backingStoreScaleFactor);
             return { Style::path(clipPath.shape(), snappedReferenceBoxRect, style->usedZoomForLength()), Style::windRule(clipPath.shape()) };
         },
         [&](const Style::BoxPath& clipPath) -> std::pair<Path, WindRule> {
@@ -110,7 +110,7 @@ std::pair<Path, WindRule> ClipPathScope::computeClipPath(const RenderLayerModelO
     );
 }
 
-void ClipPathScope::applyBasicShapeOrBoxClip(GraphicsContext& context, RenderLayerModelObject& renderer, const LayoutSize& offsetFromRoot, const LayoutSize& subpixelOffset, const LayoutRect& clippedContentBounds, bool isCollectingEventRegion, CoordinateMode mode)
+void ClipPathScope::applyBasicShapeOrBoxClip(GraphicsContext& context, RenderLayerModelObject& renderer, const LayoutSize& offsetFromRoot, const LayoutSize& subpixelOffset, float backingStoreScaleFactor, const LayoutRect& clippedContentBounds, bool isCollectingEventRegion, CoordinateMode mode)
 {
     auto offset = offsetFromRoot + subpixelOffset;
 
@@ -121,7 +121,7 @@ void ClipPathScope::applyBasicShapeOrBoxClip(GraphicsContext& context, RenderLay
         offset += toLayoutSize(renderer.currentSVGLayoutLocation());
 
     // clippedContentBounds is the reference box for inlines, poorly specified: https://github.com/w3c/csswg-drafts/issues/6383.
-    auto [path, windRule] = computeClipPath(renderer, offset, clippedContentBounds);
+    auto [path, windRule] = computeClipPath(renderer, offset, clippedContentBounds, backingStoreScaleFactor);
 
     if (isCollectingEventRegion) {
         m_regionSaver.pushClip(path);
@@ -171,15 +171,15 @@ void ClipPathScope::applySVGResourceClip(GraphicsContext& context, RenderLayerMo
         context.translate(-userSpaceClipTranslation);
 }
 
-void ClipPathScope::applyLegacySVGResourceClip(GraphicsContext& context, RenderLayerModelObject& renderer, LegacyRenderSVGResourceClipper& svgClipper, const LayoutSize& offsetFromRoot, const LayoutRect& clippedContentBounds)
+void ClipPathScope::applyLegacySVGResourceClip(GraphicsContext& context, RenderLayerModelObject& renderer, LegacyRenderSVGResourceClipper& svgClipper, const LayoutSize& offsetFromRoot, float backingStoreScaleFactor, const LayoutRect& clippedContentBounds)
 {
     // Use the border box as the reference box, not clearly specified: https://github.com/w3c/csswg-drafts/issues/5786.
     // clippedContentBounds is the reference box for inlines, poorly specified: https://github.com/w3c/csswg-drafts/issues/6383.
     auto referenceBox = referenceBoxRectForClipPath(renderer, CSSBoxType::BorderBox, offsetFromRoot, clippedContentBounds);
-    auto snappedReferenceBox = snapRectToDevicePixelsIfNeeded(referenceBox, renderer);
+    auto snappedReferenceBox = snapRectToDevicePixelsIfNeeded(referenceBox, renderer, backingStoreScaleFactor);
     auto offset = snappedReferenceBox.location();
 
-    auto snappedClippingBounds = snapRectToDevicePixelsIfNeeded(clippedContentBounds, renderer);
+    auto snappedClippingBounds = snapRectToDevicePixelsIfNeeded(clippedContentBounds, renderer, backingStoreScaleFactor);
     snappedClippingBounds.moveBy(-offset);
 
     saveContextStateIfNeeded();

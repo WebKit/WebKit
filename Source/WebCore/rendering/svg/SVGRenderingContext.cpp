@@ -42,6 +42,7 @@
 #include "PathOperation.h"
 #include "RenderElementInlines.h"
 #include "RenderLayer.h"
+#include "RenderLayerCompositor.h"
 #include "RenderSVGText.h"
 #include "RenderView.h"
 #include "SVGElementTypeHelpers.h"
@@ -253,7 +254,7 @@ void SVGRenderingContext::renderSubtreeToContext(GraphicsContext& context, Rende
 {
     // Rendering into a buffer implies we're being used for masking, clipping, patterns or filters. In each of these
     // cases we don't want to paint the selection.
-    PaintInfo info(context, LayoutRect::infiniteRect(), PaintPhase::Foreground, PaintBehavior::SkipSelectionHighlight);
+    PaintInfo info(context, LayoutRect::infiniteRect(), PaintPhase::Foreground, PaintBehavior::SkipSelectionHighlight, protect(item.view())->compositor().backingStoreScaleFactor());
 
     AffineTransform& contentTransformation = currentContentTransformation();
     AffineTransform savedContentTransformation = contentTransformation;

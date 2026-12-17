@@ -1733,7 +1733,7 @@ void RenderLayerScrollableArea::paintOverlayScrollbars(GraphicsContext& context,
     if (!m_containsDirtyOverlayScrollbars)
         return;
 
-    RenderLayer::LayerPaintingInfo paintingInfo(&m_layer, enclosingIntRect(damageRect), paintBehavior, LayoutSize(), subtreePaintRoot);
+    RenderLayer::LayerPaintingInfo paintingInfo(&m_layer, enclosingIntRect(damageRect), paintBehavior, LayoutSize(), protect(m_layer)->compositor().backingStoreScaleFactor(), subtreePaintRoot);
     protect(m_layer)->paintLayer(context, paintingInfo, RenderLayer::PaintLayerFlag::PaintingOverlayScrollbars);
 
     m_containsDirtyOverlayScrollbars = false;
