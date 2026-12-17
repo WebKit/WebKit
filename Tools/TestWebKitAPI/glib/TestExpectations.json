@@ -115,6 +115,9 @@
             "WebKit.PrivateBrowsingPushStateNoHistoryCallback": {
                 "expected": {"all": {"slow": true}}
             },
+            "WebKit.ResizeReversePaginatedWebView": {
+                "expected": {"wpe": {"status": ["FAIL", "PASS"], "bug": "webkit.org/b/336564"}}
+            },
             "WebKit.ResizeWindowAfterCrash": {
                 "expected": {"all": {"slow": true}}
             }
