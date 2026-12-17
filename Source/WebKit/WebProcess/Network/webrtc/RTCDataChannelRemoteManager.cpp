@@ -75,7 +75,10 @@ bool RTCDataChannelRemoteManager::connectToRemoteSource(WebCore::RTCDataChannelI
     if (!handler)
         return false;
 
-    return m_sources.add(remoteIdentifier.object(), WebCore::RTCDataChannelRemoteSource::create(localIdentifier, remoteIdentifier, makeUniqueRefFromNonNullUniquePtr(WTF::move(handler)), remoteSourceConnection())).isNewEntry;
+    Ref source = WebCore::RTCDataChannelRemoteSource::create(localIdentifier, remoteIdentifier, makeUniqueRefFromNonNullUniquePtr(WTF::move(handler)), remoteSourceConnection());
+
+    Locker locker { m_mapsLock };
+    return m_sources.add(remoteIdentifier.object(), WTF::move(source)).isNewEntry;
 }
 
 WebCore::RTCDataChannelRemoteHandlerConnection& RTCDataChannelRemoteManager::remoteHandlerConnection() LIFETIME_BOUND
@@ -98,8 +101,12 @@ void RTCDataChannelRemoteManager::postTaskToHandler(WebCore::RTCDataChannelIdent
     if (WebCore::Process::identifier() != handlerIdentifier.processIdentifier())
         return;
 
-    auto remoteHandler = m_handlers.getOptional(handlerIdentifier.object());
-    if (!remoteHandler)
+    std::optional<RemoteHandler> remoteHandler;
+    {
+        Locker locker { m_mapsLock };
+        remoteHandler = m_handlers.getOptional(handlerIdentifier.object());
+    }
+    if (!remoteHandler || !remoteHandler->contextIdentifier)
         return;
 
     WebCore::ScriptExecutionContext::postTaskTo(*remoteHandler->contextIdentifier, [weakHandler = WTF::move(remoteHandler->handler), function = WTF::move(function)](auto&) mutable {
@@ -108,12 +115,13 @@ void RTCDataChannelRemoteManager::postTaskToHandler(WebCore::RTCDataChannelIdent
     });
 }
 
-WebCore::RTCDataChannelRemoteSource* RTCDataChannelRemoteManager::sourceFromIdentifier(WebCore::RTCDataChannelIdentifier sourceIdentifier)
+RefPtr<WebCore::RTCDataChannelRemoteSource> RTCDataChannelRemoteManager::sourceFromIdentifier(WebCore::RTCDataChannelIdentifier sourceIdentifier)
 {
     ASSERT(WebCore::Process::identifier() == sourceIdentifier.processIdentifier());
     if (WebCore::Process::identifier() != sourceIdentifier.processIdentifier())
         return nullptr;
 
+    Locker locker { m_mapsLock };
     return m_sources.get(sourceIdentifier.object());
 }
 
@@ -185,7 +193,9 @@ RTCDataChannelRemoteManager::RemoteHandlerConnection::RemoteHandlerConnection(Re
 void RTCDataChannelRemoteManager::RemoteHandlerConnection::connectToSource(WebCore::RTCDataChannelRemoteHandler& handler, std::optional<WebCore::ScriptExecutionContextIdentifier> contextIdentifier, WebCore::RTCDataChannelIdentifier localIdentifier, WebCore::RTCDataChannelIdentifier remoteIdentifier)
 {
     m_queue->dispatch([handler = WeakPtr { handler }, contextIdentifier, localIdentifier]() mutable {
-        RTCDataChannelRemoteManager::singleton().m_handlers.add(localIdentifier.object(), RemoteHandler { WTF::move(handler), *contextIdentifier });
+        auto& manager = RTCDataChannelRemoteManager::singleton();
+        Locker locker { manager.m_mapsLock };
+        manager.m_handlers.add(localIdentifier.object(), RemoteHandler { WTF::move(handler), *contextIdentifier });
     });
     m_connection->sendWithAsyncReply(Messages::NetworkConnectionToWebProcess::ConnectToRTCDataChannelRemoteSource { localIdentifier, remoteIdentifier }, [localIdentifier](auto&& result) {
         RTCDataChannelRemoteManager::singleton().postTaskToHandler(localIdentifier, [result](auto& handler) {
