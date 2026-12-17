@@ -31,6 +31,7 @@
 #include "DocumentTimeline.h"
 #include "ElementInlines.h"
 #include "Logging.h"
+#include "StyleOriginatedTimelinesController.h"
 #include "StyleableInlines.h"
 #include "TimelineTrigger.h"
 #include "ViewTimeline.h"
@@ -42,6 +43,11 @@
 
 namespace WebCore {
 DEFINE_ALLOCATOR_WITH_HEAP_IDENTIFIER(AnimationTriggersController);
+
+AnimationTriggersController::AnimationTriggersController(Document& document)
+    : m_document(document)
+{
+}
 
 void AnimationTriggersController::registerNamedTimeline(const Style::ScopedName& scopedName, const Styleable& subject, const Style::SingleAnimationTimeline& source, ResolvableTimelineRange&& activationRange, ResolvableTimelineRange&& activeRange)
 {
@@ -72,6 +78,11 @@ void AnimationTriggersController::registerNamedTimeline(const Style::ScopedName&
     trigger->setSource(source);
     trigger->setActivationRange(WTF::move(activationRange));
     trigger->setActiveRange(WTF::move(activeRange));
+
+    // A named source is resolved once style has been resolved since the timeline it refers to may
+    // not have been registered yet, and the declaring element may have moved since it was last resolved.
+    if (source.isScopedName())
+        m_triggersPendingNamedSourceResolution.add(*trigger);
 }
 
 void AnimationTriggersController::addScriptOriginatedTrigger(TimelineTrigger& trigger)
@@ -135,13 +146,32 @@ void AnimationTriggersController::scrollableAreaDidScroll(const ScrollableArea& 
 void AnimationTriggersController::documentDidResolveStyle()
 {
     ScopedTimelines::documentDidResolveStyle();
-
-    forEachTrigger([](TimelineTrigger& trigger) {
-        trigger.resolveNamedSource();
-        return false;
-    });
-
+    resolveNamedSources();
     m_triggers.removeNullReferences();
+}
+
+void AnimationTriggersController::resolveNamedSources()
+{
+    auto triggersPendingNamedSourceResolution = std::exchange(m_triggersPendingNamedSourceResolution, { });
+
+    auto namedTimelinesVersion = [&] -> uint64_t {
+        CheckedPtr styleOriginatedTimelinesController = protect(m_document.get())->styleOriginatedTimelinesController();
+        return styleOriginatedTimelinesController ? styleOriginatedTimelinesController->namedTimelinesVersion() : 0;
+    }();
+
+    // If named timelines changed since named sources were last resolved, any named source may now resolve to
+    // a different timeline. Otherwise, only the triggers whose source was set since need to be resolved.
+    if (namedTimelinesVersion != m_namedTimelinesVersionForNamedSources) {
+        m_namedTimelinesVersionForNamedSources = namedTimelinesVersion;
+        forEachTrigger([](TimelineTrigger& trigger) {
+            trigger.resolveNamedSource();
+            return false;
+        });
+        return;
+    }
+
+    for (Ref trigger : copyToVectorOf<Ref<TimelineTrigger>>(triggersPendingNamedSourceResolution))
+        trigger->resolveNamedSource();
 }
 
 void AnimationTriggersController::updateNamedTimelineMapForTriggerScope(const Style::NameScope& scope, const Styleable& styleable)

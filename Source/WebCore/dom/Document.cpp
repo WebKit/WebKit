@@ -11798,7 +11798,7 @@ StyleOriginatedTimelinesController& Document::ensureStyleOriginatedTimelinesCont
 AnimationTriggersController& Document::ensureAnimationTriggersController()
 {
     if (!m_animationTriggersController)
-        lazyInitialize(m_animationTriggersController, makeUnique<AnimationTriggersController>());
+        lazyInitialize(m_animationTriggersController, makeUnique<AnimationTriggersController>(*this));
     return *m_animationTriggersController;
 }
 

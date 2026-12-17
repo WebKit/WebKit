@@ -55,6 +55,9 @@ public:
     bool isPendingTimelineAttachment(const WebAnimation&) const;
     virtual void documentDidResolveStyle();
     RefPtr<ScrollTimeline> activeNamedTimelineForElement(const Style::ScopedName&, const Styleable&);
+    // Changes whenever named timelines are registered, unregistered or scoped differently, which may
+    // change what activeNamedTimelineForElement() returns.
+    uint64_t namedTimelinesVersion() const { return m_namedTimelinesVersion; }
     void styleableWasRemoved(const Styleable&);
 
 protected:
@@ -80,6 +83,7 @@ private:
     RefPtr<ScrollTimeline> timelineForElement(const Vector<Ref<ScrollTimeline>>&, const Styleable&, Style::ScopeOrdinal targetTimelineScopeOrdinal, const Element*, CreatesInactiveTimeline = CreatesInactiveTimeline::Yes);
     RefPtr<ScrollTimeline> scopedTimelineForElement(const Vector<Ref<ScrollTimeline>>&, const Styleable&, const Element*, CreatesInactiveTimeline);
     ScrollTimeline& inactiveTimeline(const AtomString&);
+    void namedTimelinesDidChange() { ++m_namedTimelinesVersion; }
 
     using ScopeEntry = std::pair<Style::NameScope, WeakStyleable>;
     OrderedHashSet<Ref<CSSAnimation>> m_cssAnimationsPendingAttachment;
@@ -87,6 +91,7 @@ private:
     HashMap<AtomString, Vector<Ref<ScrollTimeline>>> m_nameToTimelineMap;
     HashSet<Ref<ScrollTimeline>> m_removedTimelines;
     HashSet<AtomString> m_timelineNamesPendingAnimationUpdate;
+    uint64_t m_namedTimelinesVersion { 0 };
 };
 
 } // namespace WebCore

@@ -33,10 +33,13 @@
 #include "TimelineTrigger.h"
 #include <wtf/WeakHashMap.h>
 #include <wtf/WeakHashSet.h>
+#include <wtf/WeakRef.h>
 
 namespace WebCore {
 
+class Document;
 class ScrollableArea;
+class WeakPtrImplWithEventTargetData;
 
 namespace Style {
 struct SingleAnimationTimeline;
@@ -47,7 +50,7 @@ class AnimationTriggersController final : public ScopedTimelines {
     WTF_DEPRECATED_MAKE_FAST_ALLOCATED_WITH_HEAP_IDENTIFIER(AnimationTriggersController, AnimationTriggersController);
     WTF_OVERRIDE_DELETE_FOR_CHECKED_PTR(AnimationTriggersController);
 public:
-    explicit AnimationTriggersController() = default;
+    explicit AnimationTriggersController(Document&);
     ~AnimationTriggersController() = default;
 
     void registerNamedTimeline(const Style::ScopedName&, const Styleable&, const Style::SingleAnimationTimeline& source, ResolvableTimelineRange&& activationRange, ResolvableTimelineRange&& activeRange);
@@ -67,9 +70,14 @@ private:
 
     RefPtr<TimelineTrigger> triggerForTimeline(ScrollTimeline&) const;
     void forEachTrigger(NOESCAPE const Function<bool(TimelineTrigger&)>&) const;
+    void resolveNamedSources();
+
+    WeakRef<Document, WeakPtrImplWithEventTargetData> m_document;
 
     WeakHashMap<ScrollTimeline, Ref<TimelineTrigger>> m_triggers;
     WeakHashSet<TimelineTrigger> m_scriptOriginatedTriggers;
+    WeakHashSet<TimelineTrigger> m_triggersPendingNamedSourceResolution;
+    uint64_t m_namedTimelinesVersionForNamedSources { 0 };
 };
 
 } // namespace WebCore

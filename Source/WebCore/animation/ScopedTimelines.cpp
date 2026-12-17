@@ -98,6 +98,7 @@ void ScopedTimelines::registerTimeline(Vector<Ref<ScrollTimeline>>& timelines, R
     auto name = timeline->name().name;
     updateTimelineForTimelineScope(timeline, name);
     timelines.append(WTF::move(timeline));
+    namedTimelinesDidChange();
     m_timelineNamesPendingAnimationUpdate.add(WTF::move(name));
 }
 
@@ -373,6 +374,7 @@ void ScopedTimelines::unregisterNamedTimeline(const AtomString& name, const Styl
     // such that re-syncing any CSS Animation previously registered with it resolves
     // their `animation-timeline` properly.
     timelines.removeAt(i);
+    namedTimelinesDidChange();
 
     // Ensure we iterate on a copy of this timeline's registered animations as calling
     // syncAnimationWithScopedTimelines() may mutate it.
@@ -495,6 +497,7 @@ void ScopedTimelines::updateTimelinesForScope(Vector<Ref<ScrollTimeline>> entrie
         if (currentScopeElement == element.ptr() || (currentScopeElement && !element->isComposedTreeDescendantOf(*currentScopeElement)))
             continue;
         entry->setScopeElement(element);
+        namedTimelinesDidChange();
         for (Ref animation : animationsAssociatedWithTimeline(entry)) {
             if (RefPtr cssAnimation = dynamicDowncast<CSSAnimation>(animation))
                 resolveScopedTimelineForAnimation(*cssAnimation, AllowsDeferral::Yes);
@@ -508,8 +511,10 @@ void ScopedTimelines::updateNamedTimelineMapForTimelineScope(const Style::NameSc
 
     auto addScopeEntryIfNew = [&] {
         ScopeEntry timelineScopeEntry { scope, styleable };
-        if (!m_scopeEntries.contains(timelineScopeEntry))
+        if (!m_scopeEntries.contains(timelineScopeEntry)) {
             m_scopeEntries.append(timelineScopeEntry);
+            namedTimelinesDidChange();
+        }
     };
 
     // https://drafts.csswg.org/scroll-animations-1/#timeline-scope
@@ -521,16 +526,17 @@ void ScopedTimelines::updateNamedTimelineMapForTimelineScope(const Style::NameSc
         HashSet<Ref<ScrollTimeline>> namedTimelinesToUpdate;
         for (auto& entry : m_nameToTimelineMap) {
             for (auto& timeline : entry.value) {
-                if (timeline->scopeElement() == styleable.element.ptr())
+                if (timeline->scopeElement() == styleable.element.ptr()) {
                     timeline->clearScopeElement();
+                    namedTimelinesDidChange();
+                }
                 // Make sure to track this timeline to be updated in a separate
                 // step since updating timeline relationships could affect m_nameToTimelineMap.
                 namedTimelinesToUpdate.add(timeline.get());
             }
         }
-        m_scopeEntries.removeAllMatching([&](auto& entry) {
-            return entry.second == styleable;
-        });
+        if (m_scopeEntries.removeAllMatching([&](auto& entry) { return entry.second == styleable; }))
+            namedTimelinesDidChange();
         for (auto& timeline : namedTimelinesToUpdate) {
             for (Ref animation : animationsAssociatedWithTimeline(timeline)) {
                 if (RefPtr cssAnimation = dynamicDowncast<CSSAnimation>(animation)) {
@@ -575,6 +581,7 @@ void ScopedTimelines::unregisterNamedTimelinesAssociatedWithElement(const Stylea
             if (originatingStyleable(timeline) == styleable) {
                 m_removedTimelines.add(timeline.get());
                 timelines.removeAt(i--);
+                namedTimelinesDidChange();
             }
         }
         return timelines.isEmpty();
@@ -583,9 +590,8 @@ void ScopedTimelines::unregisterNamedTimelinesAssociatedWithElement(const Stylea
 
 void ScopedTimelines::styleableWasRemoved(const Styleable& styleable)
 {
-    m_scopeEntries.removeAllMatching([&](auto& entry) {
-        return entry.second == styleable;
-    });
+    if (m_scopeEntries.removeAllMatching([&](auto& entry) { return entry.second == styleable; }))
+        namedTimelinesDidChange();
 
     for (Ref timeline : m_removedTimelines) {
         if (originatingStyleable(timeline) != styleable)
