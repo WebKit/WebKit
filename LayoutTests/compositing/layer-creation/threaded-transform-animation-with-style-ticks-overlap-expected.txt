@@ -1,0 +1,13 @@
+An element with a transform animation and a non-accelerated animation changes style on every frame. A later element must still start and stop overlapping it when the underlying transform changes.
+
+On success, you will see a series of "PASS" messages, followed by "TEST COMPLETE".
+
+
+PASS layerCount() is initialCount
+PASS overlappingCount is initialCount + 1
+PASS layerCount() is overlappingCount
+PASS layerCount() is initialCount
+PASS successfullyParsed is true
+
+TEST COMPLETE
+
