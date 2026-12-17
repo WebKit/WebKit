@@ -70,8 +70,9 @@ WTF_MAKE_TZONE_ALLOCATED_IMPL(HTMLTreeBuilder);
 using namespace ElementNames;
 using namespace HTMLNames;
 
-CustomElementConstructionData::CustomElementConstructionData(Ref<JSCustomElementInterface>&& customElementInterface, Ref<CustomElementRegistry>&& registry, const AtomString& name, Vector<Attribute>&& attributes)
-    : elementInterface(WTF::move(customElementInterface))
+CustomElementConstructionData::CustomElementConstructionData(Ref<Document>&& document, Ref<JSCustomElementInterface>&& customElementInterface, Ref<CustomElementRegistry>&& registry, const AtomString& name, Vector<Attribute>&& attributes)
+    : document(WTF::move(document))
+    , elementInterface(WTF::move(customElementInterface))
     , registry(WTF::move(registry))
     , name(name)
     , attributes(WTF::move(attributes))
@@ -276,8 +277,12 @@ HTMLTreeBuilder::HTMLTreeBuilder(HTMLDocumentParser& parser, DocumentFragment& f
     // For efficiency, we skip step 5 ("Let root be a new html element with no attributes") and instead use the DocumentFragment as a root node.
     m_tree.openElements().pushRootNode(HTMLStackItem(fragment));
 
-    if (contextElement.elementName() == HTML::template_)
-        m_templateInsertionModes.append(InsertionMode::TemplateContents);
+    if (contextElement.elementName() == HTML::template_) {
+        auto mode = InsertionMode::TemplateContents;
+        if (options.templateFor && downcast<HTMLTemplateElement>(contextElement).contentNamespace() != HTMLNames::xhtmlNamespaceURI)
+            mode = InsertionMode::InBody;
+        m_templateInsertionModes.append(mode);
+    }
 
     resetInsertionModeAppropriately();
 
@@ -372,7 +377,7 @@ void HTMLTreeBuilder::updateTokenizerForAdjustedCurrentNode()
     //   replace U+0000 NULL with U+FFFD), which treats integration points as HTML content and thus
     //   excludes them.
     //   https://html.spec.whatwg.org/multipage/parsing.html#tree-construction
-    bool adjustedCurrentNodeIsForeign = !m_tree.isEmpty() && !isInHTMLNamespace(adjustedCurrentStackItem());
+    bool adjustedCurrentNodeIsForeign = !m_tree.isEmpty() && !parserNamespaceIsHTML(adjustedCurrentStackItem());
     bool inForeignContent = adjustedCurrentNodeIsForeign
         && !HTMLElementStack::isHTMLIntegrationPoint(adjustedCurrentStackItem())
         && !HTMLElementStack::isMathMLTextIntegrationPoint(adjustedCurrentStackItem());
@@ -1013,10 +1018,20 @@ void HTMLTreeBuilder::didCreateCustomOrFallbackElement(Ref<Element>&& element, C
 void HTMLTreeBuilder::processTemplateStartTag(AtomHTMLToken&& token)
 {
     m_tree.activeFormattingElements().appendMarker();
-    m_tree.insertHTMLTemplateElement(WTF::move(token));
+    RefPtr<Element> fragmentContextElement = m_fragmentContext.fragment() ? &m_fragmentContext.contextElement() : nullptr;
+    m_tree.insertHTMLTemplateElement(WTF::move(token), fragmentContextElement.get());
     m_framesetOk = false;
-    m_templateInsertionModes.append(InsertionMode::TemplateContents);
-    m_insertionMode = InsertionMode::TemplateContents;
+    auto mode = InsertionMode::TemplateContents;
+    if (m_options.templateFor) {
+        // https://html.spec.whatwg.org/multipage/parsing.html#push-a-template-insertion-mode:
+        // patching into SVG or MathML parses in foreign content, so the template insertion
+        // mode is "in body" rather than "in template".
+        Ref templateElement = downcast<HTMLTemplateElement>(m_tree.openElements().top());
+        if (templateElement->contentNamespace() != HTMLNames::xhtmlNamespaceURI)
+            mode = InsertionMode::InBody;
+    }
+    m_templateInsertionModes.append(mode);
+    m_insertionMode = mode;
 }
 
 bool HTMLTreeBuilder::processTemplateEndTag(AtomHTMLToken&& token)
@@ -2897,13 +2912,50 @@ HTMLStackItem& HTMLTreeBuilder::adjustedCurrentStackItem()
     return m_tree.currentStackItem();
 }
 
+// https://html.spec.whatwg.org/multipage/parsing.html#parser-namespace
+// A template patching into SVG or MathML dispatches like a foreign element even though
+// the template element itself is in the HTML namespace.
+bool HTMLTreeBuilder::parserNamespaceIsHTML(const HTMLStackItem& item) const
+{
+    if (m_options.templateFor && item.elementName() == HTML::template_)
+        return downcast<HTMLTemplateElement>(item.element()).contentNamespace() == HTMLNames::xhtmlNamespaceURI;
+    return isInHTMLNamespace(item);
+}
+
+const AtomString& HTMLTreeBuilder::parserNamespace(const HTMLStackItem& item) const
+{
+    if (m_options.templateFor && item.elementName() == HTML::template_)
+        return downcast<HTMLTemplateElement>(item.element()).contentNamespace();
+    return item.namespaceURI();
+}
+
+// https://html.spec.whatwg.org/multipage/parsing.html#parsing-main-inforeign: a breakout
+// token is ignored, without closing open elements, when it would land in a template
+// patching into SVG or MathML, since its contents must stay in the target's namespace.
+bool HTMLTreeBuilder::shouldIgnoreForeignContentBreakout()
+{
+    if (!m_options.templateFor)
+        return false;
+    auto* nodeRecord = &m_tree.openElements().topRecord();
+    while (!isInHTMLNamespace(nodeRecord->stackItem())
+        && !HTMLElementStack::isHTMLIntegrationPoint(nodeRecord->stackItem())
+        && !HTMLElementStack::isMathMLTextIntegrationPoint(nodeRecord->stackItem()))
+        nodeRecord = nodeRecord->next();
+    auto& scopeMarker = nodeRecord->stackItem();
+    if (scopeMarker.elementName() == HTML::template_)
+        return downcast<HTMLTemplateElement>(scopeMarker.element()).contentNamespace() != HTMLNames::xhtmlNamespaceURI;
+    if (&scopeMarker.node() == &m_tree.openElements().rootNode() && isParsingFragment() && m_fragmentContext.contextElement().elementName() == HTML::template_)
+        return downcast<HTMLTemplateElement>(m_fragmentContext.contextElement()).contentNamespace() != HTMLNames::xhtmlNamespaceURI;
+    return false;
+}
+
 // http://www.whatwg.org/specs/web-apps/current-work/multipage/tree-construction.html#tree-construction
 bool HTMLTreeBuilder::shouldProcessTokenInForeignContent(const AtomHTMLToken& token)
 {
     if (m_tree.isEmpty())
         return false;
     HTMLStackItem& adjustedCurrentNode = adjustedCurrentStackItem();
-    if (isInHTMLNamespace(adjustedCurrentNode))
+    if (parserNamespaceIsHTML(adjustedCurrentNode))
         return false;
     if (HTMLElementStack::isMathMLTextIntegrationPoint(adjustedCurrentNode)) {
         if (token.type() == HTMLToken::Type::StartTag
@@ -2995,13 +3047,29 @@ void HTMLTreeBuilder::processTokenInForeignContent(AtomHTMLToken&& token)
         case TagName::ul:
         case TagName::var:
             parseError(token);
+            if (shouldIgnoreForeignContentBreakout())
+                return;
             m_tree.openElements().popUntilForeignContentScopeMarker();
             processStartTag(WTF::move(token));
             return;
+        case TagName::template_:
+            if (m_options.templateFor) {
+                // https://html.spec.whatwg.org/multipage/parsing.html#parsing-main-inforeign: the
+                // token is processed using the "in head" rules; a self-closing template start tag
+                // is followed by a fake template end tag.
+                bool selfClosing = token.selfClosing();
+                processTemplateStartTag(WTF::move(token));
+                if (selfClosing && m_tree.currentStackItem().elementName() == HTML::template_) {
+                    AtomHTMLToken fakeToken(HTMLToken::Type::EndTag, TagName::template_);
+                    processTemplateEndTag(WTF::move(fakeToken));
+                }
+                return;
+            }
+            break;
         default:
             break;
         }
-        auto& currentNamespace = adjustedCurrentNode.namespaceURI();
+        auto& currentNamespace = parserNamespace(adjustedCurrentNode);
         if (currentNamespace == MathMLNames::mathmlNamespaceURI)
             adjustMathMLAttributes(token);
         if (currentNamespace == SVGNames::svgNamespaceURI) {
@@ -3022,6 +3090,11 @@ void HTMLTreeBuilder::processTokenInForeignContent(AtomHTMLToken&& token)
         break;
     }
     case HTMLToken::Type::EndTag: {
+        if (m_options.templateFor && token.tagName() == TagName::template_) {
+            processTemplateEndTag(WTF::move(token));
+            return;
+        }
+
         if (adjustedCurrentNode.namespaceURI() == SVGNames::svgNamespaceURI)
             adjustSVGTagNameCase(token);
 
@@ -3033,10 +3106,14 @@ void HTMLTreeBuilder::processTokenInForeignContent(AtomHTMLToken&& token)
         }
         if (token.tagName() == TagName::br || token.tagName() == TagName::p) {
             parseError(token);
+            if (shouldIgnoreForeignContentBreakout())
+                return;
             m_tree.openElements().popUntilForeignContentScopeMarker();
             processEndTag(WTF::move(token));
             return;
         }
+        if (m_options.templateFor && m_tree.currentStackItem().elementName() == HTML::template_)
+            return;
         if (!isInHTMLNamespace(m_tree.currentStackItem())) {
             // FIXME: This code just wants an Element* iterator, instead of an ElementRecord*
             auto* nodeRecord = &m_tree.openElements().topRecord();
@@ -3049,8 +3126,17 @@ void HTMLTreeBuilder::processTokenInForeignContent(AtomHTMLToken&& token)
                 }
                 nodeRecord = nodeRecord->next();
 
-                if (isInHTMLNamespace(nodeRecord->stackItem()))
+                if (isInHTMLNamespace(nodeRecord->stackItem())) {
+                    if (m_options.templateFor) {
+                        // https://html.spec.whatwg.org/multipage/parsing.html#parsing-main-inforeign:
+                        // foreign end-tag recovery stops at open template boundaries.
+                        if (nodeRecord->stackItem().elementName() == HTML::template_)
+                            return;
+                        if (&nodeRecord->stackItem().node() == &m_tree.openElements().rootNode() && isParsingFragment() && m_fragmentContext.contextElement().elementName() == HTML::template_)
+                            return;
+                    }
                     break;
+                }
             }
         }
         // Otherwise, process the token according to the rules given in the section corresponding to the current insertion mode in HTML content.

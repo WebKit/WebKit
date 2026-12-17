@@ -1,0 +1,52 @@
+<!doctype html>
+<meta charset="utf-8" />
+<title>HTML partial updates - live ranges and selection in patch target</title>
+<link rel="help" href="https://dom.spec.whatwg.org/#concept-node-insert">
+<link rel="help" href="https://github.com/whatwg/html/issues/13036">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<body>
+  <div id="t"><?marker name="m"><b>A</b></div>
+  <script>
+    const t = document.getElementById("t");
+    window.liveRange = new Range();
+    liveRange.setStart(t, 1);
+    liveRange.setEnd(t, 2);
+
+    const sel = getSelection();
+    sel.removeAllRanges();
+    const selRange = new Range();
+    selRange.setStart(t, 1);
+    selRange.setEnd(t, 2);
+    sel.addRange(selRange);
+
+    window.observedDuringPatch = null;
+  </script>
+  <template for="m"><i>Z</i><script>
+    const selRangeNow = getSelection().getRangeAt(0);
+    window.observedDuringPatch = {
+      rangeStart: liveRange.startOffset,
+      rangeEnd: liveRange.endOffset,
+      rangeText: liveRange.toString(),
+      selStart: selRangeNow.startOffset,
+      selEnd: selRangeNow.endOffset,
+      selText: selRangeNow.toString(),
+    };
+  </script></template>
+  <script>
+    test(() => {
+      assert_not_equals(window.observedDuringPatch, null);
+      // Children during script: <i>Z</i> (0), <script> (1), <?marker> (2), <b>A</b> (3)
+      assert_equals(window.observedDuringPatch.rangeStart, 3);
+      assert_equals(window.observedDuringPatch.rangeEnd, 4);
+      assert_equals(window.observedDuringPatch.rangeText, "A");
+    }, "Live Range offsets in the patch target update as patched nodes are inserted before the marker");
+
+    test(() => {
+      assert_not_equals(window.observedDuringPatch, null);
+      assert_equals(window.observedDuringPatch.selStart, 3);
+      assert_equals(window.observedDuringPatch.selEnd, 4);
+      assert_equals(window.observedDuringPatch.selText, "A");
+    }, "Selection range offsets in the patch target update as patched nodes are inserted before the marker");
+  </script>
+</body>

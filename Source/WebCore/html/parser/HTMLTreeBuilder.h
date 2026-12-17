@@ -44,9 +44,10 @@ enum class TagName : uint16_t;
 struct CustomElementConstructionData {
     WTF_DEPRECATED_MAKE_STRUCT_FAST_ALLOCATED(CustomElementConstructionData);
 
-    CustomElementConstructionData(Ref<JSCustomElementInterface>&&, Ref<CustomElementRegistry>&&, const AtomString& name, Vector<Attribute>&&);
+    CustomElementConstructionData(Ref<Document>&&, Ref<JSCustomElementInterface>&&, Ref<CustomElementRegistry>&&, const AtomString& name, Vector<Attribute>&&);
     ~CustomElementConstructionData();
 
+    Ref<Document> document;
     Ref<JSCustomElementInterface> elementInterface;
     Ref<CustomElementRegistry> registry;
     AtomString name;
@@ -168,6 +169,9 @@ private:
     void defaultForAfterHead();
     void defaultForInTableText();
 
+    bool parserNamespaceIsHTML(const HTMLStackItem&) const;
+    const AtomString& parserNamespace(const HTMLStackItem&) const;
+    bool shouldIgnoreForeignContentBreakout();
     bool shouldProcessTokenInForeignContent(const AtomHTMLToken&);
     void processTokenInForeignContent(AtomHTMLToken&&);
 
