@@ -3028,9 +3028,11 @@ FunctionIPIntMetadataGenerator& IPIntGenerator::finalize()
     m_metadata.m_usesLegacyExceptions = m_parser->usesLegacyExceptions();
     m_metadata.m_usesModernExceptions = m_parser->usesModernExceptions();
 
-    m_metadata.m_maxFrameSizeInV128 = m_metadata.m_numLocals;
-    m_metadata.m_maxFrameSizeInV128 += m_metadata.m_numAlignedRethrowSlots;
-    m_metadata.m_maxFrameSizeInV128 += m_maxStackSize;
+    m_metadata.m_stackCheckSizeInV128 = m_metadata.m_numLocals;
+    m_metadata.m_stackCheckSizeInV128 += m_metadata.m_numAlignedRethrowSlots;
+    m_metadata.m_stackCheckSizeInV128 += m_maxStackSize;
+    m_metadata.m_maxStackSize = m_maxStackSize;
+    m_metadata.m_maxTryDepth = m_maxTryDepth;
     if (m_metadata.m_callTargets.size() < m_parser->numCallProfiles())
         m_metadata.m_callTargets.grow(m_parser->numCallProfiles());
 

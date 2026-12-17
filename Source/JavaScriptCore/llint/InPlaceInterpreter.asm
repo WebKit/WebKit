@@ -413,7 +413,7 @@ macro skipLEB128(cursor, scratch)
 end
 
 macro checkStackOverflow(callee, data, scratch)
-    loadi Wasm::IPIntCallee::IPIntData::m_maxFrameSizeInV128[data], scratch
+    loadi Wasm::IPIntCallee::IPIntData::m_stackCheckSizeInV128[data], scratch
     mulp V128ISize, scratch
     subp cfr, scratch, scratch
 
