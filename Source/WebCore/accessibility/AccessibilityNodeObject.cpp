@@ -561,7 +561,7 @@ AccessibilityRole AccessibilityNodeObject::determineAccessibilityRoleFromNode(Tr
 
     auto elementName = element->elementName();
     if (elementName == ElementName::HTML_li)
-        return AccessibilityRole::ListItem;
+        return isListItemInNonListContainer(*element) ? AccessibilityRole::Generic : AccessibilityRole::ListItem;
     if (elementName == ElementName::HTML_button)
         return buttonRoleType();
     if (elementName == ElementName::HTML_legend)
@@ -1241,6 +1241,33 @@ bool AccessibilityNodeObject::isPressed() const
 
     RefPtr element = dynamicDowncast<Element>(*node);
     return element && element->active();
+}
+
+bool AccessibilityNodeObject::isListItemInNonListContainer(const Element& element)
+{
+    if (element.elementName() != ElementName::HTML_li)
+        return false;
+
+    RefPtr parent = element.parentElement();
+    if (!parent)
+        return false;
+
+    auto parentName = parent->elementName();
+    if (parentName != ElementName::HTML_ul && parentName != ElementName::HTML_ol && parentName != ElementName::HTML_menu)
+        return false;
+
+    switch (ariaRoleToWebCoreRole(parent->attributeWithDefaultARIA(roleAttr))) {
+    case AccessibilityRole::Unknown:
+    case AccessibilityRole::List:
+    case AccessibilityRole::Directory:
+    case AccessibilityRole::Presentational:
+    // A listbox without options and a tree without tree items fall back to a list or group of list items.
+    case AccessibilityRole::ListBox:
+    case AccessibilityRole::Tree:
+        return false;
+    default:
+        return true;
+    }
 }
 
 bool AccessibilityNodeObject::isChecked() const

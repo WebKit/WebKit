@@ -1,0 +1,19 @@
+This test ensures li elements whose list container has a non-list role are not exposed as list items.
+
+PASS: accessibilityController.accessibleElementById('tab-li') === null
+PASS: accessibilityController.accessibleElementById('radio-li') === null
+PASS: accessibilityController.accessibleElementById('list-li').role === 'ListItem'
+PASS: accessibilityController.accessibleElementById('plain-li').role === 'ListItem'
+PASS: tablist.childrenCount === 2
+PASS: tablist.childAtIndex(0).role === 'Tab'
+PASS: tablist.childAtIndex(1).role === 'Tab'
+
+PASS successfullyParsed is true
+
+TEST COMPLETE
+Tab one
+Tab two
+Red
+Green
+One
+Two

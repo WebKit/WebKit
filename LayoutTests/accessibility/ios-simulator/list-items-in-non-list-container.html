@@ -1,0 +1,43 @@
+<!DOCTYPE HTML>
+<html>
+<head>
+<script src="../../resources/accessibility-helper.js"></script>
+<script src="../../resources/js-test.js"></script>
+</head>
+<body>
+
+<ul id="tablist" role="tablist" aria-label="Sections">
+    <li id="tab-li"><a id="tab1" role="tab" href="#t1" aria-selected="true">Tab one</a></li>
+    <li><a id="tab2" role="tab" href="#t2" aria-selected="false">Tab two</a></li>
+</ul>
+
+<ul id="radiogroup" role="radiogroup" aria-label="Color">
+    <li id="radio-li"><span role="radio" aria-checked="true" tabindex="0">Red</span></li>
+    <li><span role="radio" aria-checked="false" tabindex="-1">Green</span></li>
+</ul>
+
+<ul id="list" role="list">
+    <li id="list-li">One</li>
+</ul>
+<ul id="plain">
+    <li id="plain-li">Two</li>
+</ul>
+
+<script>
+var output = "This test ensures li elements whose list container has a non-list role are not exposed as list items.\n\n";
+
+if (window.accessibilityController) {
+    output += expect("accessibilityController.accessibleElementById('tab-li')", "null");
+    output += expect("accessibilityController.accessibleElementById('radio-li')", "null");
+    output += expect("accessibilityController.accessibleElementById('list-li').role", "'ListItem'");
+    output += expect("accessibilityController.accessibleElementById('plain-li').role", "'ListItem'");
+
+    var tablist = accessibilityController.accessibleElementById("tablist");
+    output += expect("tablist.childrenCount", "2");
+    output += expect("tablist.childAtIndex(0).role", "'Tab'");
+    output += expect("tablist.childAtIndex(1).role", "'Tab'");
+    debug(output);
+}
+</script>
+</body>
+</html>

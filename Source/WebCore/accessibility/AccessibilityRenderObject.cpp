@@ -1365,6 +1365,10 @@ bool AccessibilityRenderObject::computeIsIgnored() const
         return false;
 #endif
 
+    // An li whose list container was given a non-list role is a generic wrapper that adds nothing.
+    if (RefPtr element = this->element(); element && isListItemInNonListContainer(*element) && !canSetFocusAttribute())
+        return true;
+
     // This logic, originally added in:
     // https://github.com/WebKit/WebKit/commit/ddeb923489b58fd890527bf0e432ebe6a477d2ef
     // Results in a lot of useless generics being exposed, which is wasteful. We should remove this.
@@ -2562,8 +2566,11 @@ AccessibilityRole AccessibilityRenderObject::determineAccessibilityRole()
         // The details / summary disclosure triangle is implemented using RenderListItem
         // but we want to return `AccessibilityRole::Summary` there, so skip them here.
         RefPtr summary = dynamicDowncast<HTMLSummaryElement>(node);
-        if (!summary || !summary->isActiveSummary())
-            return AccessibilityRole::ListItem;
+        if (!summary || !summary->isActiveSummary()) {
+            RefPtr element = dynamicDowncast<Element>(node);
+            if (!element || !isListItemInNonListContainer(*element))
+                return AccessibilityRole::ListItem;
+        }
     }
 
     if (m_renderer->isListMarkerBox())
