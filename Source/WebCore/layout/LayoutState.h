@@ -82,6 +82,7 @@ public:
     bool inStandardsMode() const { return m_quirksMode == QuirksMode::No; }
     const SecurityOrigin& securityOrigin() const LIFETIME_BOUND { return m_securityOrigin.get(); }
     bool isTextShapingAcrossInlineBoxesEnabled() const { return m_isTextShapingAcrossInlineBoxesEnabled; }
+    bool shouldNotForceLineBreakAtLineSeparator() const { return m_shouldNotForceLineBreakAtLineSeparator; }
     bool isAlignmentBaselineOnInlineBoxesEnabled() const { return m_isAlignmentBaselineOnInlineBoxesEnabled; }
     void setPageSettings(const RenderTreePageSettings&);
 
@@ -104,6 +105,7 @@ private:
     QuirksMode m_quirksMode { QuirksMode::No };
     bool m_isTextShapingAcrossInlineBoxesEnabled { false };
     bool m_isAlignmentBaselineOnInlineBoxesEnabled { false };
+    const bool m_shouldNotForceLineBreakAtLineSeparator { false };
 
     const CheckedRef<const ElementBox> m_rootContainer;
     const Ref<SecurityOrigin> m_securityOrigin;

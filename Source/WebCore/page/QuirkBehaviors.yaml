@@ -661,6 +661,9 @@ ShouldLayOutAtMinimumWindowWidthWhenIgnoringScalingConstraintsQuirk:
 ShouldNavigatorPluginsBeEmpty:
   available: iOSFamily
 
+# allthingssecured.com rdar://184303558
+ShouldNotForceLineBreakAtLineSeparatorQuirk:
+
 ShouldOmitTouchEventDOMAttributesForDesktopWebsiteQuirk:
   available: touchEvents
   accessor: shouldOmitTouchEventDOMAttributesForDesktopWebsite

@@ -48,6 +48,11 @@
             "behaviors": [{ "id": "ShouldDispatchSimulatedMouseEventsQuirk" }]
         },
         {
+            "bugs": ["rdar://184303558"],
+            "matches": ["*://*.allthingssecured.com/*"],
+            "behaviors": [{ "id": "ShouldNotForceLineBreakAtLineSeparatorQuirk" }]
+        },
+        {
             "matches": ["*://*.amazon.*/*"],
             "behaviors": [
                 {
