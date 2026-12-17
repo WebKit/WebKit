@@ -71,6 +71,47 @@ class StatusBubble(View):
     def equivalent_change_message(cls, build):
         return f'Skipped: {build.state_string}.'
 
+    @classmethod
+    def has_retry_message(cls, message):
+        return cls.BUILD_RETRY_MSG in (message or '').lower()
+
+    @classmethod
+    def _step_sort_key(cls, step):
+        uid = step.uid or ''
+        suffix = uid.rsplit('_', 1)[-1]
+        return (step.started_at or 0, int(suffix) if suffix.isdigit() else 0, uid)
+
+    @classmethod
+    def most_recent_failure_message(cls, build):
+        for step in sorted(build.step_set.all(), key=cls._step_sort_key, reverse=True):
+            state_string = step.state_string or ''
+            if step.result == Buildbot.SUCCESS and cls.has_retry_message(state_string):
+                return state_string
+            if step.result == Buildbot.FAILURE:
+                return state_string
+        return ''
+
+    @classmethod
+    def is_retrying_failure(cls, build, change=None, queue=None, failure_message=None):
+        if build.result != Buildbot.FAILURE:
+            return False
+        if not cls.has_retry_message(build.state_string):
+            message = cls.most_recent_failure_message(build) if failure_message is None else failure_message
+            if not cls.has_retry_message(message):
+                return False
+        if change and queue:
+            parent_queue = Buildbot.get_parent_queue(queue)
+            if parent_queue:
+                parent_builds = cls().get_builds_for_queue(change, parent_queue)
+                if parent_builds:
+                    parent_builds.sort(key=lambda parent: parent.number, reverse=True)
+                    latest_parent = parent_builds[0]
+                    tester_time = build.complete_at or build.started_at or 0
+                    parent_time = latest_parent.complete_at or latest_parent.started_at or 0
+                    if parent_time >= tester_time and latest_parent.result not in (None, Buildbot.SUCCESS, Buildbot.WARNINGS, Buildbot.RETRY):
+                        return False
+        return True
+
     def _build_bubble(self, change, queue, hide_icons=False):
         bubble = {
             'name': queue,
@@ -133,8 +174,10 @@ class StatusBubble(View):
         elif build.result == Buildbot.FAILURE:
             bubble['state'] = 'fail'
             bubble['details_message'] = self._most_recent_failure_message(build)
-            if StatusBubble.BUILD_RETRY_MSG in bubble['details_message']:
+            if StatusBubble.is_retrying_failure(build, change=change, queue=queue, failure_message=bubble['details_message']):
                 bubble['state'] = 'provisional-fail'
+                if not StatusBubble.has_retry_message(bubble['details_message']) and StatusBubble.has_retry_message(build.state_string):
+                    bubble['details_message'] = build.state_string
         elif build.result == Buildbot.SKIPPED:
             bubble['state'] = 'skipped'
             if self.is_skipped_for_no_relevant_changes(build):
@@ -207,12 +250,7 @@ class StatusBubble(View):
         return False
 
     def _most_recent_failure_message(self, build):
-        for step in build.step_set.all().order_by('-uid'):
-            if step.result == Buildbot.SUCCESS and StatusBubble.BUILD_RETRY_MSG in step.state_string:
-                return step.state_string
-            if step.result == Buildbot.FAILURE:
-                return step.state_string
-        return ''
+        return StatusBubble.most_recent_failure_message(build)
 
     def get_latest_build_for_queue(self, change, queue, parent_queue=None):
         builds, is_parent_build = self.get_all_builds_for_queue(change, queue, parent_queue)

@@ -1,4 +1,4 @@
-# Copyright (C) 2020-2022 Apple Inc. All rights reserved.
+# Copyright (C) 2020-2026 Apple Inc. All rights reserved.
 #
 # Redistribution and use in source and binary forms, with or without
 # modification, are permitted provided that the following conditions
@@ -40,8 +40,9 @@ class Status(View):
         if not build or (is_parent_build and build.result != Buildbot.SKIPPED):
             return {}
 
+        state = Buildbot.RETRY if StatusBubble.is_retrying_failure(build, change=change, queue=queue) else build.result
         return {
-            'state': build.result,
+            'state': state,
             'url': 'https://{}/#/builders/{}/builds/{}'.format(config.BUILDBOT_SERVER_HOST, build.builder_id, build.number),
             'timestamp': build.complete_at,
         }
