@@ -32,7 +32,6 @@
 #include <WebCore/FontCascadeInlines.h>
 #include <WebCore/TextRun.h>
 #include <WebCore/TextShapingResultAndDisplayList.h>
-#include <wtf/WeakHashSet.h>
 
 namespace TestWebKitAPI {
 
@@ -199,13 +198,15 @@ TEST(FontCascadeTest, ComplexTextRetainsSystemFallbackFonts)
     String text { std::span<const char16_t> { characters } };
     TextRun run { text };
 
-    // Shaping the run collects the system fallback fonts Core Text used.
-    SingleThreadWeakHashSet<const Font> fallbackFonts;
-    fontCascade.width(run, &fallbackFonts);
+    auto result = fontCascade.layoutText(CodePath::Complex, run, 0, run.length());
 
     // Each fallback font must be retained beyond FontCache's own reference, so a purge cannot reclaim it.
+    // The glyph buffer's references are weak, so they won't affect the test.
     bool hasUsedFallbackFont = false;
-    for (auto& font : fallbackFonts) {
+    for (unsigned i = 0; i < result.glyphBuffer.size(); ++i) {
+        auto& font = result.glyphBuffer.fontAt(i);
+        if (&font == &fontCascade.primaryFont())
+            continue;
         hasUsedFallbackFont = true;
         EXPECT_FALSE(font.hasOneRef());
     }

@@ -824,7 +824,7 @@ const FontCascadeDescription& CanvasRenderingContext2DBase::FontProxy::fontDescr
 
 float CanvasRenderingContext2DBase::FontProxy::width(const TextRun& textRun, GlyphOverflow* overflow) const
 {
-    return m_font.width(textRun, 0, overflow);
+    return m_font.width(textRun, overflow);
 }
 
 void CanvasRenderingContext2DBase::FontProxy::drawBidiText(GraphicsContext& context, const TextRun& run, const FloatPoint& point, FontCascade::CustomFontNotReadyAction action) const

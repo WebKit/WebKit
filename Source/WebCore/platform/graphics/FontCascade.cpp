@@ -277,11 +277,11 @@ float FontCascade::widthOfTextRange(const TextRun& run, unsigned from, unsigned 
 
     if (shouldUseComplexTextController(codePath(run))) {
         ComplexTextController complexIterator(*this, run);
-        complexIterator.advance(from, nullptr, GlyphIterationStyle::IncludePartialGlyphs, nullptr);
+        complexIterator.advance(from, nullptr, GlyphIterationStyle::IncludePartialGlyphs);
         offsetBeforeRange = complexIterator.runWidthSoFar();
-        complexIterator.advance(to, nullptr, GlyphIterationStyle::IncludePartialGlyphs, nullptr);
+        complexIterator.advance(to, nullptr, GlyphIterationStyle::IncludePartialGlyphs);
         offsetAfterRange = complexIterator.runWidthSoFar();
-        complexIterator.advance(run.length(), nullptr, GlyphIterationStyle::IncludePartialGlyphs, nullptr);
+        complexIterator.advance(run.length(), nullptr, GlyphIterationStyle::IncludePartialGlyphs);
         totalWidth = complexIterator.runWidthSoFar();
     } else {
         WidthIterator simpleIterator(*this, run);
@@ -308,16 +308,13 @@ float FontCascade::width(StringView text) const
     return width (run);
 }
 
-float FontCascade::width(const TextRun& run, SingleThreadWeakHashSet<const Font>* fallbackFonts, GlyphOverflow* glyphOverflow) const
+float FontCascade::width(const TextRun& run, GlyphOverflow* glyphOverflow) const
 {
     if (!run.length())
         return 0;
 
     CodePath codePathToUse = codePath(run);
     if (codePathToUse != CodePath::Complex) {
-        // The complex path is more restrictive about returning fallback fonts than the simple path, so we need an explicit test to make their behaviors match.
-        if constexpr (!canReturnFallbackFontsForComplexText())
-            fallbackFonts = nullptr;
         // The simple path can optimize the case where glyph overflow is not observable.
         if (codePathToUse != CodePath::SimpleWithGlyphOverflow && (glyphOverflow && !glyphOverflow->computeBounds))
             glyphOverflow = nullptr;
@@ -325,42 +322,30 @@ float FontCascade::width(const TextRun& run, SingleThreadWeakHashSet<const Font>
 
     Ref fonts = *this->fonts();
     auto* cacheEntry = fonts->glyphGeometryCache().add(run, { }, TextShapingContext { *this });
-    bool callerNeedsFallbackFonts = fallbackFonts;
-    bool canUseFallbackFontCacheEntry = !callerNeedsFallbackFonts;
 
     if (cacheEntry && cacheEntry->width) {
-        if (!cacheEntry->usedFallbackFonts || canUseFallbackFontCacheEntry) {
-            if (!glyphOverflow)
-                return *cacheEntry->width;
-            if (cacheEntry->glyphOverflow && cacheEntry->glyphOverflow->computeBounds == glyphOverflow->computeBounds) {
-                *glyphOverflow = *cacheEntry->glyphOverflow;
-                return *cacheEntry->width;
-            }
+        if (!glyphOverflow)
+            return *cacheEntry->width;
+        if (cacheEntry->glyphOverflow && cacheEntry->glyphOverflow->computeBounds == glyphOverflow->computeBounds) {
+            *glyphOverflow = *cacheEntry->glyphOverflow;
+            return *cacheEntry->width;
         }
     }
 
-    SingleThreadWeakHashSet<const Font> localFallbackFonts;
-    if (!fallbackFonts)
-        fallbackFonts = &localFallbackFonts;
-
-    float result = width(codePathToUse, run, fallbackFonts, glyphOverflow);
-    bool hasFallbackFonts = !fallbackFonts->computeIsEmpty();
+    float result = width(codePathToUse, run, glyphOverflow);
 
     if (cacheEntry) {
-        if (!hasFallbackFonts || canUseFallbackFontCacheEntry) {
-            cacheEntry->width = result;
-            if (glyphOverflow)
-                cacheEntry->glyphOverflow = *glyphOverflow;
-            cacheEntry->usedFallbackFonts = hasFallbackFonts;
-        }
+        cacheEntry->width = result;
+        if (glyphOverflow)
+            cacheEntry->glyphOverflow = *glyphOverflow;
     }
     return result;
 }
 
-float FontCascade::width(CodePath codePathToUse, const TextRun& run, SingleThreadWeakHashSet<const Font>* fallbackFonts, GlyphOverflow* glyphOverflow) const
+float FontCascade::width(CodePath codePathToUse, const TextRun& run, GlyphOverflow* glyphOverflow) const
 {
     if (shouldUseComplexTextController(codePathToUse)) {
-        ComplexTextController controller(*this, run, true, fallbackFonts);
+        ComplexTextController controller(*this, run, true);
         if (glyphOverflow) {
             glyphOverflow->top = std::max<double>(glyphOverflow->top, -controller.minGlyphBoundingBoxY() - (glyphOverflow->computeBounds ? 0 : metricsOfPrimaryFont().ascent()));
             glyphOverflow->bottom = std::max<double>(glyphOverflow->bottom, controller.maxGlyphBoundingBoxY() - (glyphOverflow->computeBounds ? 0 : metricsOfPrimaryFont().descent()));
@@ -370,7 +355,7 @@ float FontCascade::width(CodePath codePathToUse, const TextRun& run, SingleThrea
         return controller.totalAdvance().width();
     }
 
-    WidthIterator it(*this, run, fallbackFonts, glyphOverflow);
+    WidthIterator it(*this, run, glyphOverflow);
     GlyphBuffer glyphBuffer;
     it.advance(run.length(), glyphBuffer);
     it.finalize(glyphBuffer);
@@ -1242,7 +1227,7 @@ TextShapingResult FontCascade::layoutSimpleText(const TextRun& run, unsigned fro
 {
     TextShapingResult result;
 
-    WidthIterator it(*this, run, 0, false, forTextEmphasis == ForTextEmphasis::Yes);
+    WidthIterator it(*this, run, false, forTextEmphasis == ForTextEmphasis::Yes);
     // FIXME: Using separate glyph buffers for the prefix and the suffix is incorrect when kerning or
     // ligatures are enabled.
     GlyphBuffer localGlyphBuffer;
@@ -1279,7 +1264,7 @@ TextShapingResult FontCascade::layoutComplexText(const TextRun& run, unsigned fr
 {
     TextShapingResult result;
 
-    ComplexTextController controller(*this, run, false, 0, forTextEmphasis == ForTextEmphasis::Yes);
+    ComplexTextController controller(*this, run, false, forTextEmphasis == ForTextEmphasis::Yes);
     GlyphBuffer glyphBufferForStartingIndex;
     controller.advance(from, &glyphBufferForStartingIndex);
     float widthBeforeSegment = controller.runWidthSoFar();

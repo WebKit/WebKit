@@ -1642,7 +1642,7 @@ AXTextRuns AccessibilityRenderObject::textRuns()
         auto& fontCascade = textBox->fontCascade();
         GlyphBuffer glyphBuffer;
         if (fontCascade.codePath(textRun) == FontCascade::CodePath::Complex) {
-            ComplexTextController complexTextController(fontCascade, textRun, true, nil);
+            ComplexTextController complexTextController(fontCascade, textRun, true);
             complexTextController.advance(text.length(), &glyphBuffer);
         } else {
             WidthIterator simpleIterator(fontCascade, textRun);

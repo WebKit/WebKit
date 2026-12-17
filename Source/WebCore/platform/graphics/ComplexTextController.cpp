@@ -57,9 +57,8 @@ void ComplexTextController::computeExpansionOpportunity()
     }
 }
 
-ComplexTextController::ComplexTextController(const FontCascade& fontCascade, const TextRun& run, bool mayUseNaturalWritingDirection, SingleThreadWeakHashSet<const Font>* fallbackFonts, bool forTextEmphasis)
-    : m_fallbackFonts(fallbackFonts)
-    , m_fontCascade(fontCascade)
+ComplexTextController::ComplexTextController(const FontCascade& fontCascade, const TextRun& run, bool mayUseNaturalWritingDirection, bool forTextEmphasis)
+    : m_fontCascade(fontCascade)
     , m_run(run)
     , m_end(run.length())
     , m_expansion(run.expansion())
@@ -563,7 +562,7 @@ float ComplexTextController::runWidthSoFarFraction(unsigned glyphStartOffset, un
     return static_cast<float>(m_characterInCurrentGlyph - oldCharacterInCurrentGlyph) / (glyphEndOffset - glyphStartOffset);
 }
 
-void ComplexTextController::advance(unsigned offset, GlyphBuffer* glyphBuffer, GlyphIterationStyle iterationStyle, SingleThreadWeakHashSet<const Font>* fallbackFonts)
+void ComplexTextController::advance(unsigned offset, GlyphBuffer* glyphBuffer, GlyphIterationStyle iterationStyle)
 {
     if (offset > m_end)
         offset = m_end;
@@ -587,8 +586,6 @@ void ComplexTextController::advance(unsigned offset, GlyphBuffer* glyphBuffer, G
         unsigned glyphCount = complexTextRun->glyphCount();
         unsigned glyphIndexIntoCurrentRun = ltr ? m_glyphInCurrentRun : glyphCount - 1 - m_glyphInCurrentRun;
         unsigned glyphIndexIntoComplexTextController = indexOfLeftmostGlyphInCurrentRun + glyphIndexIntoCurrentRun;
-        if (fallbackFonts && &complexTextRun->font() != &m_fontCascade.primaryFont())
-            fallbackFonts->add(protect(complexTextRun->font()));
 
         // We must store the initial advance for the first glyph we are going to draw.
         // When leftmostGlyph is 0, it represents the first glyph to draw, taking into
@@ -1010,7 +1007,6 @@ void ComplexTextController::collectComplexTextRunsForCharacters(const TextShaper
         {
             ASSERT(&shapedRun == &m_controller.m_complexTextRuns.last()->shapedRun());
             auto& fontCascade = m_controller.m_fontCascade;
-            auto* fallbackFonts = m_controller.m_fallbackFonts;
             RefPtr<const Font> runFont = m_effectiveFont.ptr();
             if (substitutedFont) {
                 // Begin trying to see if runFont matches any of the fonts in the fallback list.
@@ -1036,16 +1032,7 @@ void ComplexTextController::collectComplexTextRunsForCharacters(const TextShaper
                     m_fonts->addSystemFallbackFont(systemFallbackFont.copyRef());
                     runFont = systemFallbackFont.ptr();
                 }
-                if (fallbackFonts && runFont != &fontCascade.primaryFont())
-                    fallbackFonts->add(*runFont);
             }
-#if USE(CORE_TEXT)
-            if (fallbackFonts && runFont != &fontCascade.primaryFont())
-                fallbackFonts->add(m_effectiveFont);
-#elif PLATFORM(WIN) && USE(CAIRO)
-            if (fallbackFonts)
-                fallbackFonts->add(m_effectiveFont);
-#endif
 
             protect(m_controller.m_complexTextRuns.last())->finishShaping(*runFont);
         }

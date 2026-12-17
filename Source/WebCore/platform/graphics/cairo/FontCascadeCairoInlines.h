@@ -29,11 +29,6 @@
 
 namespace WebCore {
 
-inline constexpr bool FontCascade::canReturnFallbackFontsForComplexText()
-{
-    return false;
-}
-
 inline constexpr bool FontCascade::canExpandAroundIdeographsInComplexText()
 {
     return false;

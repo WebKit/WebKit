@@ -40,10 +40,9 @@ namespace WebCore {
 
 using namespace WTF::Unicode;
 
-WidthIterator::WidthIterator(const FontCascade& fontCascade, const TextRun& run, SingleThreadWeakHashSet<const Font>* fallbackFonts, bool accountForGlyphBounds, bool forTextEmphasis)
+WidthIterator::WidthIterator(const FontCascade& fontCascade, const TextRun& run, bool accountForGlyphBounds, bool forTextEmphasis)
     : m_fontCascade(fontCascade)
     , m_run(run)
-    , m_fallbackFonts(fallbackFonts)
     , m_expansion(run.expansion())
     , m_glyphBounds { accountForGlyphBounds }
     , m_direction(m_run.direction())
@@ -257,8 +256,6 @@ struct AdvanceInternalState {
     RefPtr<const Font> nextRangeFont;
     GlyphBuffer& glyphBuffer;
     unsigned lastGlyphCount { 0 };
-    Ref<const Font> primaryFont;
-    float widthOfCurrentFontRange { 0 };
     CharactersTreatedAsSpace charactersTreatedAsSpace;
     unsigned currentCharacterIndex { 0 };
     unsigned indexOfFontTransition { 0 };
@@ -270,7 +267,6 @@ struct AdvanceInternalState {
         , nextRangeFont { &primaryFont }
         , glyphBuffer { glyphBuffer }
         , lastGlyphCount { glyphBuffer.size() }
-        , primaryFont { primaryFont }
         , currentCharacterIndex { currentCharacterIndex }
         , indexOfFontTransition { currentCharacterIndex }
     {
@@ -304,10 +300,6 @@ void WidthIterator::commitCurrentFontRange(AdvanceInternalState& advanceInternal
     applyInitialAdvance(advanceInternalState.glyphBuffer, applyFontTransformsResult.initialAdvance, advanceInternalState.lastGlyphCount);
     m_currentCharacterIndex = advanceInternalState.currentCharacterIndex;
 
-    if (advanceInternalState.widthOfCurrentFontRange && m_fallbackFonts && advanceInternalState.rangeFont != advanceInternalState.primaryFont.ptr())
-        m_fallbackFonts->add(Ref { *advanceInternalState.rangeFont });
-
-    advanceInternalState.widthOfCurrentFontRange = 0;
     advanceInternalState.lastGlyphCount = advanceInternalState.glyphBuffer.size();
 }
 
@@ -462,7 +454,6 @@ inline void WidthIterator::advanceInternal(TextIterator& textIterator, GlyphBuff
         Ref currentRangeFont = *advanceInternalState.nextRangeFont;
 
         width = currentRangeFont->widthForGlyph(glyph);
-        advanceInternalState.widthOfCurrentFontRange += width;
 
         if (TextRenderingPolicies::treatAsSpace(characterToWrite))
             advanceInternalState.charactersTreatedAsSpace.constructAndAppend(advanceInternalState.currentCharacterIndex, characterToWrite == space, characterToWrite == tabCharacter ? width : currentRangeFont->spaceWidth());

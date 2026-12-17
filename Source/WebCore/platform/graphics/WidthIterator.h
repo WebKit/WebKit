@@ -53,7 +53,7 @@ struct WidthIterator {
     // Stack-only: holds a reference to a FontCascade that must outlive it.
     WTF_FORBID_HEAP_ALLOCATION;
 public:
-    WidthIterator(const FontCascade&, const TextRun&, SingleThreadWeakHashSet<const Font>* fallbackFonts = nullptr, bool accountForGlyphBounds = false, bool forTextEmphasis = false);
+    WidthIterator(const FontCascade&, const TextRun&, bool accountForGlyphBounds = false, bool forTextEmphasis = false);
 
     void advance(unsigned to, GlyphBuffer&);
     bool advanceOneCharacter(float& width, GlyphBuffer&);
@@ -116,7 +116,6 @@ private:
 
     const FontCascade& m_fontCascade;
     const TextRun m_run;
-    SingleThreadWeakHashSet<const Font>* m_fallbackFonts { nullptr };
 
     std::optional<unsigned> m_lastCharacterIndex;
     GlyphBufferAdvance m_leftoverInitialAdvance { makeGlyphBufferAdvance() };

@@ -138,7 +138,7 @@ static std::unique_ptr<Layout::InlineTextBox::CombinedText> computeCombinedText(
         auto run = RenderBlock::constructTextRun(content, style);
         run.setCharacterScanForCodePath(!textRenderer.canUseSimpleFontCodePath());
         run.setTabSize(!style->collapseWhiteSpace(), Style::toPlatform(style->tabSize(), style->usedZoomForLength()));
-        return font.width(run, nullptr, &glyphOverflow);
+        return font.width(run, &glyphOverflow);
     };
     auto combinedText = [&](FontCascade&& font, float width) {
         return makeUnique<Layout::InlineTextBox::CombinedText>(Layout::InlineTextBox::CombinedText { WTF::move(font), width, glyphOverflow.top, glyphOverflow.bottom });
