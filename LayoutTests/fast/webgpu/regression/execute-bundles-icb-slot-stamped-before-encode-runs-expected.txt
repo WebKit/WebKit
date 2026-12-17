@@ -1,0 +1,11 @@
+Regression test for executeBundles phase C stamping a bundle's indirect command buffer slot the instant the GPU encode is recorded. Recording produces nothing until the carrying command buffer is committed and executes, so an executeBundles recorded into an encoder that is never submitted left the slot holding the draw baked against the earlier indices while the stamp claimed it matched the current ones. The next submitted executeBundles then skipped every validation phase and ran the stale draw against rewritten indices. The clear color means the slot was re-encoded and re-clamped; anything else means an out-of-bounds vertex fetch.
+
+On success, you will see a series of "PASS" messages, followed by "TEST COMPLETE".
+
+
+PASS warmPixel is "0,255,0,255"
+PASS stalePixel is "255,0,0,255"
+PASS successfullyParsed is true
+
+TEST COMPLETE
+

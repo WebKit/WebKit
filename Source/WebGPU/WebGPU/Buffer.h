@@ -138,6 +138,10 @@ public:
     // Bumped whenever the contents change in a way that invalidates a previously GPU-encoded indirect draw.
     uint64_t contentsGeneration() const { return m_contentsGeneration; }
     uint64_t indexContentsGeneration() const { return m_indexContentsGeneration; }
+    // True while a write recorded into an uncommitted encoder is still pending. It already bumped the
+    // generations above, so comparing those alone cannot see it coming. Consumed by both the
+    // RC_REMOVE_SEC_ACCEL_3 and RC_REMOVE_SEC_ACCEL_4 fixes, so it is not itself gated.
+    bool hasPendingRecordedIndexWrite() const;
     void indexBufferContentsModified(uint32_t maxUintValue, uint16_t maxUshortValue)
     {
         ++m_indexContentsGeneration;
@@ -171,7 +175,6 @@ private:
     void incrementBufferMapCount();
     void decrementBufferMapCount();
     void clearIndexBufferForCommandBuffer(CommandBuffer&);
-    bool hasPendingRecordedIndexWrite() const;
     id<MTLBuffer> _Nullable snapshotRangeBeforeClear(Queue&, NSUInteger offset, NSUInteger size);
     void restoreSnapshotAfterCommit(CommandBuffer&, Queue&, id<MTLBuffer> _Nullable snapshot, NSUInteger offset);
     void invalidateDrawIndexedCache(CommandEncoder* = nullptr);
