@@ -64,7 +64,8 @@ public:
     bool shouldDisplayVideo() const;
     bool failedToLoadPosterImage() const;
 
-    void updateFromElement() final;
+    // Synchronous, since the element tells the player about the new video box right after.
+    void videoElementChanged();
 
     bool hasVideoMetadata() const;
     bool hasPosterFrameSize() const;

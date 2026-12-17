@@ -245,7 +245,7 @@ void HTMLVideoElement::attributeChanged(const QualifiedName& name, const AtomStr
                 m_imageLoader->updateFromElementIgnoringPreviousError();
             if (CheckedPtr renderer = this->renderer()) {
                 renderer->setImage(nullptr);
-                renderer->updateFromElement();
+                renderer->videoElementChanged();
             }
         }
     } else {
@@ -566,7 +566,7 @@ void HTMLVideoElement::mediaPlayerFirstVideoFrameAvailable()
         player->prepareForRendering();
 
     if (CheckedPtr renderer = this->renderer()) {
-        renderer->updateFromElement();
+        renderer->videoElementChanged();
         protect(document())->didPaintImage(*this, nullptr, renderer->videoBox());
     }
 }

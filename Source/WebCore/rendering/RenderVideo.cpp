@@ -468,9 +468,8 @@ Ref<NativePromise<Ref<ShareableBitmap>, void>> RenderVideo::createShareableBitma
     return protect(videoElement())->bitmapImageForCurrentTime();
 }
 
-void RenderVideo::updateFromElement()
+void RenderVideo::videoElementChanged()
 {
-    RenderMedia::updateFromElement();
     if (updatePlayer())
         invalidateLineLayout();
 }

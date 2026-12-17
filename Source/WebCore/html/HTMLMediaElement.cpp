@@ -1397,8 +1397,8 @@ void HTMLMediaElement::willAttachRenderers()
 
 inline void HTMLMediaElement::updateRenderer()
 {
-    if (CheckedPtr renderer = this->renderer())
-        renderer->updateFromElement();
+    if (CheckedPtr renderer = dynamicDowncast<RenderVideo>(this->renderer()))
+        renderer->videoElementChanged();
 
     if (RefPtr mediaControlsHost = m_mediaControlsHost.get())
         mediaControlsHost->updateCaptionDisplaySizes();
@@ -1410,7 +1410,8 @@ inline void HTMLMediaElement::updateRenderer()
 void HTMLMediaElement::didAttachRenderers()
 {
     if (CheckedPtr renderer = this->renderer()) {
-        renderer->updateFromElement();
+        if (CheckedPtr video = dynamicDowncast<RenderVideo>(*renderer))
+            video->videoElementChanged();
         if (RefPtr mediaSession = m_mediaSession; mediaSession && mediaSession->wantsToObserveViewportVisibilityForAutoplay())
             renderer->registerForVisibleInViewportCallback();
     }
