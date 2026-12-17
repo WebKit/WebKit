@@ -107,6 +107,25 @@ ANGLE_INLINE ScopedContextMutexLock LockAndTryMergeContextMutexes(gl::Context *c
 #define ANGLE_EGL_SCOPED_CONTEXT_LOCK_ALWAYS(EP, THREAD, ...) \
     auto shareContextLock = GetContextLock_##EP(THREAD, ##__VA_ARGS__)
 
+EGLBoolean BindTexImageImpl(Thread *thread,
+                            ThreadSafeDisplay *display,
+                            gl::Context *context,
+                            Surface *eglSurface,
+                            EGLint buffer,
+                            const char *entryPointName);
+EGLBoolean ReleaseTexImageImpl(Thread *thread,
+                               ThreadSafeDisplay *display,
+                               gl::Context *context,
+                               Surface *eglSurface,
+                               EGLint buffer,
+                               const char *entryPointName);
+EGLSync CreateSyncImpl(Thread *thread,
+                       ThreadSafeDisplay *display,
+                       gl::Context *context,
+                       EGLenum type,
+                       const AttributeMap &attributes,
+                       const char *entryPointName);
+
 }  // namespace egl
 
 #define ANGLE_SCOPED_GLOBAL_LOCK() egl::ScopedGlobalEGLMutexLock globalMutexLock
@@ -144,9 +163,17 @@ ANGLE_INLINE Context *GetValidGlobalContext()
 ANGLE_INLINE Context *GetContext(GLeglDisplayANGLE dpy, GLeglContextANGLE ctx)
 {
     egl::Display *dpyPacked = egl::PackParam<egl::Display *>(static_cast<EGLDisplay>(dpy));
-    ASSERT(dpyPacked);
+    ASSERT(egl::Display::isValidDisplay(dpyPacked));
+    ASSERT(dpyPacked->isInitializedAndNotTerminating());
     ContextID ctxPacked = egl::PackParam<ContextID>(static_cast<EGLContext>(ctx));
-    return dpyPacked->getContextRef(ctxPacked).get();
+    Context *context    = dpyPacked->getContext(ctxPacked);
+    ASSERT(context != nullptr);
+    ASSERT(!context->isDestroyed());
+    ASSERT(context->hasBeenCurrent());
+    ASSERT((dpyPacked->getExtensions().explicitContextNotCurrentANGLE &&
+            !context->isCurrentOnAnyThread()) ||
+           egl::GetCurrentThread()->getContext() == context);
+    return context;
 }
 
 ANGLE_INLINE Context *GetValidContext(GLeglDisplayANGLE dpy, GLeglContextANGLE ctx)
@@ -157,6 +184,9 @@ ANGLE_INLINE Context *GetValidContext(GLeglDisplayANGLE dpy, GLeglContextANGLE c
 
 // Generate a context lost error on the context if it is non-null and lost.
 void GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint entryPoint);
+void GenerateContextLostErrorOnContext(GLeglDisplayANGLE dpy,
+                                       GLeglContextANGLE ctx,
+                                       angle::EntryPoint entryPoint);
 
 #if defined(ANGLE_FORCE_CONTEXT_CHECK_EVERY_CALL)
 // TODO(b/177574181): This should be handled in a backend-specific way.

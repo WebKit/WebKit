@@ -7,6 +7,7 @@
 //   Various tests for EXT_disjoint_timer_query functionality and validation
 //
 
+#include "libGLESv2/entry_points_gles_ext_explicit_context_autogen.h"
 #include "test_utils/ANGLETest.h"
 #include "test_utils/gl_raii.h"
 #include "util/EGLWindow.h"
@@ -407,6 +408,127 @@ TEST_P(TimerQueriesTest, TimeElapsedMulticontextTest)
 
     // This check can never really be non-flaky. http://anglebug.com/42263737
     // EXPECT_LT(result1, result2);
+}
+
+// Tests GL_TIME_ELAPSED_EXT across two contexts using explicit-context GL_*ContextANGLE calls
+// without eglMakeCurrent switches: context B begins and ends its own query while context A's query
+// is active, and context A's result remains non-zero. Also verifies deleting an active query.
+TEST_P(TimerQueriesTest, TimeElapsedExplicitMulticontextWithoutMakeCurrent)
+{
+    ANGLE_SKIP_TEST_IF(!IsMetal() && !IsWebGPU());
+    ANGLE_SKIP_TEST_IF(!IsGLExtensionEnabled("GL_EXT_disjoint_timer_query"));
+    ANGLE_SKIP_TEST_IF(!IsGLExtensionEnabled("GL_ANGLE_explicit_context"));
+
+    EGLDisplay display = getEGLWindow()->getDisplay();
+    ANGLE_SKIP_TEST_IF(!IsEGLDisplayExtensionEnabled(display, "EGL_KHR_surfaceless_context"));
+
+    GLint queryTimeElapsedBits = 0;
+    glGetQueryivEXT(GL_TIME_ELAPSED_EXT, GL_QUERY_COUNTER_BITS_EXT, &queryTimeElapsedBits);
+    ASSERT_GL_NO_ERROR();
+    ANGLE_SKIP_TEST_IF(!queryTimeElapsedBits);
+
+    const EGLint contextAttributes[] = {
+        EGL_CONTEXT_MAJOR_VERSION_KHR,
+        GetParam().majorVersion,
+        EGL_CONTEXT_MINOR_VERSION_KHR,
+        GetParam().minorVersion,
+        EGL_EXTENSIONS_ENABLED_ANGLE,
+        EGL_TRUE,
+        EGL_NONE,
+    };
+
+    EGLConfig config = getEGLWindow()->getConfig();
+
+    struct ExplicitCtx
+    {
+        EGLDisplay display    = EGL_NO_DISPLAY;
+        EGLContext eglContext = EGL_NO_CONTEXT;
+        GLuint tex            = 0;
+        GLuint fbo            = 0;
+        GLuint query          = 0;
+
+        ~ExplicitCtx()
+        {
+            if (eglContext != EGL_NO_CONTEXT && display != EGL_NO_DISPLAY)
+            {
+                GL_DeleteQueriesEXTContextANGLE(display, eglContext, 1, &query);
+                GL_DeleteFramebuffersContextANGLE(display, eglContext, 1, &fbo);
+                GL_DeleteTexturesContextANGLE(display, eglContext, 1, &tex);
+                eglDestroyContext(display, eglContext);
+            }
+        }
+    };
+
+    ExplicitCtx contexts[2];
+    for (int i = 0; i < 2; ++i)
+    {
+        contexts[i].display = display;
+        contexts[i].eglContext =
+            eglCreateContext(display, config, EGL_NO_CONTEXT, contextAttributes);
+        ASSERT_NE(contexts[i].eglContext, EGL_NO_CONTEXT);
+        ASSERT_EGL_TRUE(
+            eglMakeCurrent(display, EGL_NO_SURFACE, EGL_NO_SURFACE, contexts[i].eglContext));
+        ASSERT_TRUE(EnsureGLExtensionEnabled("GL_EXT_disjoint_timer_query"));
+        ASSERT_TRUE(IsGLExtensionEnabled("GL_ANGLE_explicit_context"));
+
+        EGLContext ctx = contexts[i].eglContext;
+        GL_GenTexturesContextANGLE(display, ctx, 1, &contexts[i].tex);
+        GL_BindTextureContextANGLE(display, ctx, GL_TEXTURE_2D, contexts[i].tex);
+        GL_TexImage2DContextANGLE(display, ctx, GL_TEXTURE_2D, 0, GL_RGBA, 64, 64, 0, GL_RGBA,
+                                  GL_UNSIGNED_BYTE, nullptr);
+        GL_GenFramebuffersContextANGLE(display, ctx, 1, &contexts[i].fbo);
+        GL_BindFramebufferContextANGLE(display, ctx, GL_FRAMEBUFFER, contexts[i].fbo);
+        GL_FramebufferTexture2DContextANGLE(display, ctx, GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0,
+                                            GL_TEXTURE_2D, contexts[i].tex, 0);
+        ASSERT_GLENUM_EQ(GL_FRAMEBUFFER_COMPLETE,
+                         GL_CheckFramebufferStatusContextANGLE(display, ctx, GL_FRAMEBUFFER));
+        GL_ViewportContextANGLE(display, ctx, 0, 0, 64, 64);
+        GL_GenQueriesEXTContextANGLE(display, ctx, 1, &contexts[i].query);
+        ASSERT_GLENUM_EQ(GL_NO_ERROR, GL_GetErrorContextANGLE(display, ctx));
+    }
+
+    // Restore the test window context so neither contexts[0] nor contexts[1] is current, and run
+    // the entire interleaved sequence with zero eglMakeCurrent calls.
+    ASSERT_TRUE(getEGLWindow()->makeCurrent());
+
+    EGLContext ctxA = contexts[0].eglContext;
+    EGLContext ctxB = contexts[1].eglContext;
+
+    // Begin query on A, then run a full begin/work/end query on B before A records its GPU work.
+    GL_BeginQueryEXTContextANGLE(display, ctxA, GL_TIME_ELAPSED_EXT, contexts[0].query);
+
+    GL_BeginQueryEXTContextANGLE(display, ctxB, GL_TIME_ELAPSED_EXT, contexts[1].query);
+    GL_ClearColorContextANGLE(display, ctxB, 0.0f, 1.0f, 0.0f, 1.0f);
+    GL_ClearContextANGLE(display, ctxB, GL_COLOR_BUFFER_BIT);
+    GL_EndQueryEXTContextANGLE(display, ctxB, GL_TIME_ELAPSED_EXT);
+
+    // Now record GPU work on A and end A's query; B's EndQueryEXT must not have cleared A's active
+    // query entry.
+    GL_ClearColorContextANGLE(display, ctxA, 1.0f, 0.0f, 0.0f, 1.0f);
+    GL_ClearContextANGLE(display, ctxA, GL_COLOR_BUFFER_BIT);
+    GL_EndQueryEXTContextANGLE(display, ctxA, GL_TIME_ELAPSED_EXT);
+
+    GLuint64 resultA = 0;
+    GLuint64 resultB = 0;
+    GL_GetQueryObjectui64vEXTContextANGLE(display, ctxA, contexts[0].query, GL_QUERY_RESULT_EXT,
+                                          &resultA);
+    GL_GetQueryObjectui64vEXTContextANGLE(display, ctxB, contexts[1].query, GL_QUERY_RESULT_EXT,
+                                          &resultB);
+    EXPECT_GLENUM_EQ(GL_NO_ERROR, GL_GetErrorContextANGLE(display, ctxA));
+    EXPECT_GLENUM_EQ(GL_NO_ERROR, GL_GetErrorContextANGLE(display, ctxB));
+    EXPECT_LT(0ul, resultA);
+    EXPECT_LT(0ul, resultB);
+
+    // Deleting an active TIME_ELAPSED query clears the command buffer's active entry cleanly.
+    GLuint deletedActiveQuery = 0;
+    GL_GenQueriesEXTContextANGLE(display, ctxA, 1, &deletedActiveQuery);
+    GL_BeginQueryEXTContextANGLE(display, ctxA, GL_TIME_ELAPSED_EXT, deletedActiveQuery);
+    GL_ClearContextANGLE(display, ctxA, GL_COLOR_BUFFER_BIT);
+    GL_DeleteQueriesEXTContextANGLE(display, ctxA, 1, &deletedActiveQuery);
+    deletedActiveQuery = 0;
+    GL_ClearContextANGLE(display, ctxA, GL_COLOR_BUFFER_BIT);
+    GL_FinishContextANGLE(display, ctxA);
+    EXPECT_GLENUM_EQ(GL_NO_ERROR, GL_GetErrorContextANGLE(display, ctxA));
 }
 
 // Tests GPU timestamp functionality

@@ -174,13 +174,14 @@ TLSData *GetDisplayTLS()
 {
     angle::TLSIndex DisplayIndex = GetDisplayTLSIndex();
     ASSERT(DisplayIndex != TLS_INVALID_INDEX);
-    return static_cast<TLSData *>(angle::GetTLSValue(DisplayIndex));
-}
-void SetDisplayTLS(TLSData *tlsData)
-{
-    angle::TLSIndex DisplayIndex = GetDisplayTLSIndex();
-    ASSERT(DisplayIndex != TLS_INVALID_INDEX);
-    angle::SetTLSValue(DisplayIndex, tlsData);
+    TLSData *tlsData = static_cast<TLSData *>(angle::GetTLSValue(DisplayIndex));
+    if (ANGLE_UNLIKELY(tlsData == nullptr))
+    {
+        ANGLE_SCOPED_DISABLE_LSAN();
+        tlsData = new TLSData;
+        angle::SetTLSValue(DisplayIndex, tlsData);
+    }
+    return tlsData;
 }
 #else
 // Tail calls generated during execution of the entry point, to be run at the end of the entry
@@ -191,6 +192,11 @@ thread_local TLSData *gDisplayTLS = nullptr;
 
 TLSData *GetDisplayTLS()
 {
+    if (ANGLE_UNLIKELY(gDisplayTLS == nullptr))
+    {
+        ANGLE_SCOPED_DISABLE_LSAN();
+        gDisplayTLS = new TLSData;
+    }
     return gDisplayTLS;
 }
 #endif
@@ -2310,8 +2316,7 @@ Error ThreadSafeDisplay::makeCurrentLocked(Thread *thread,
 
     // Tick all the scratch buffers to make sure they get cleaned up eventually if they stop being
     // used.
-    mScratchBuffers.tick();
-    mZeroFilledBuffers.tick();
+    tickScratchBuffers();
 
     // If eglTerminate() has previously been called and Context was changed, schedule
     // InternalCleanup to invalidate any non-current Contexts, and possibly fully terminate the
@@ -2627,6 +2632,9 @@ void Display::initDisplayExtensions()
 
     // EGL_ANGLE_query_renderer_strings is implemented on front end.
     mDisplayExtensions.queryRendererStringsANGLE = true;
+
+    // EGL_ANGLE_explicit_context is implemented on front end.
+    mDisplayExtensions.explicitContextANGLE = true;
 
     mDisplayExtensionString = GenerateExtensionsString(mDisplayExtensions);
 }
@@ -2976,6 +2984,13 @@ Error Display::forceGPUSwitch(EGLint gpuIDHigh, EGLint gpuIDLow)
 Error Display::waitUntilWorkScheduled()
 {
     ANGLE_TRY(mImplementation->waitUntilWorkScheduled());
+    mState.contextMap.forEach([](gl::Context *context) {
+        if (!context->isCurrentOnAnyThread())
+        {
+            context->returnScratchBuffers();
+        }
+    });
+    tickScratchBuffers();
     return NoError();
 }
 
@@ -3046,13 +3061,7 @@ angle::ImageLoadContext Display::getImageLoadContext() const
 // static
 void Display::InitTLS()
 {
-    TLSData *tlsData = new TLSData;
-
-#if defined(ANGLE_PLATFORM_APPLE)
-    SetDisplayTLS(tlsData);
-#else
-    gDisplayTLS = tlsData;
-#endif
+    (void)GetDisplayTLS();
 }
 
 // static

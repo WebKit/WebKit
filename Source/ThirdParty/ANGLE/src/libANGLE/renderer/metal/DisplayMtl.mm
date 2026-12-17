@@ -170,9 +170,10 @@ void DisplayMtl::terminate()
     mSharedEventListener = nil;
     mCapsInitialized     = false;
 
-    mMetalDeviceVendorId = 0;
-    mComputedAMDBronze   = false;
-    mIsAMDBronze         = false;
+    mMetalDeviceVendorId      = 0;
+    mComputedAMDBronze        = false;
+    mIsAMDBronze              = false;
+    mLastCommandBufferContext = nullptr;
 }
 
 bool DisplayMtl::testDeviceLost()
@@ -513,6 +514,9 @@ void DisplayMtl::generateExtensions(egl::DisplayExtensions *outExtensions) const
 
     // EGL_ANGLE_metal_commands_scheduled_sync
     outExtensions->mtlSyncCommandsScheduledANGLE = true;
+
+    // EGL_ANGLE_explicit_context_not_current
+    outExtensions->explicitContextNotCurrentANGLE = true;
 }
 
 void DisplayMtl::generateCaps(egl::Caps *outCaps) const

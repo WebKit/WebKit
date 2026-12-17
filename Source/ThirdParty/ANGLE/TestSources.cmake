@@ -108,6 +108,8 @@ set(angle_end2end_tests_sources
     "src/tests/egl_tests/EGLDeviceWebGPUTest.cpp"
     "src/tests/egl_tests/EGLDisplaySelectionTest.cpp"
     "src/tests/egl_tests/EGLDisplayTest.cpp"
+    "src/tests/egl_tests/EGLExplicitContextIOSurfaceTest.mm"
+    "src/tests/egl_tests/EGLExplicitContextTest.cpp"
     "src/tests/egl_tests/EGLFeatureControlTest.cpp"
     "src/tests/egl_tests/EGLIOSurfaceClientBufferTest.cpp"
     "src/tests/egl_tests/EGLLockSurface3Test.cpp"

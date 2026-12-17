@@ -18,6 +18,8 @@ elseif (UNIX)
     set(is_linux TRUE)
 endif ()
 
+set(angle_enable_explicit_context TRUE)
+
 include(Compiler.cmake)
 include(GLESv2.cmake)
 
@@ -92,6 +94,7 @@ set(ANGLE_PRIVATE_INCLUDE_DIRECTORIES
 
 set(ANGLE_DEFINITIONS
     ANGLE_ENABLE_ESSL
+    ANGLE_ENABLE_EXPLICIT_CONTEXT
     ANGLE_ENABLE_GLSL
 )
 
@@ -321,6 +324,7 @@ if (ENABLE_WEBGL)
         src/libGLESv2/entry_points_gles_2_0_autogen.h
         src/libGLESv2/entry_points_gles_3_0_autogen.h
         src/libGLESv2/entry_points_gles_ext_autogen.h
+        src/libGLESv2/entry_points_gles_ext_explicit_context_autogen.h
     )
 
     WEBKIT_COPY_FILES(LibGLESv2EntryPointsHeaders

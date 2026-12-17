@@ -45,6 +45,9 @@
     "eglCreateSync": {
         "attrib_list": "const AttributeMap &"
     },
+    "eglCreateSyncContext": {
+        "attrib_list": "const AttributeMap &"
+    },
     "eglCreateWindowSurface": {
         "attrib_list": "const AttributeMap &"
     },

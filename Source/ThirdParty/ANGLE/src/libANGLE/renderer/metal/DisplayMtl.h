@@ -188,6 +188,9 @@ class DisplayMtl : public DisplayImpl, public ThreadSafeDisplayMtl
 
     ThreadSafeDisplayImpl *getThreadSafeDisplayImpl() override { return this; }
 
+    ContextMtl *getLastCommandBufferContext() const { return mLastCommandBufferContext; }
+    void setLastCommandBufferContext(ContextMtl *context) { mLastCommandBufferContext = context; }
+
   protected:
     void generateExtensions(egl::DisplayExtensions *outExtensions) const override;
     void generateCaps(egl::Caps *outCaps) const override;
@@ -233,6 +236,8 @@ class DisplayMtl : public DisplayImpl, public ThreadSafeDisplayMtl
     mutable bool mHasFragmentMemoryBarriers;
 
     angle::FeaturesMtl mFeatures;
+
+    ContextMtl *mLastCommandBufferContext = nullptr;
 };
 
 }  // namespace rx

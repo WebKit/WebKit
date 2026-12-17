@@ -311,6 +311,11 @@ class ThreadSafeDisplay : public LabeledObject, public angle::NonCopyable
 
     bool isValidContext(gl::ContextID contextID) const;
 
+    gl::Context *getContext(gl::ContextID contextID) const
+    {
+        return mState.contextMap.find(contextID);
+    }
+
     // Looks up a context and references it, so that it stays alive, and in the context map, even
     // if another thread destroys it, while the returned ScopedContextRef does.  The EGL entry
     // points that take a context handle hold one until they return, and pass the context on
@@ -333,6 +338,12 @@ class ThreadSafeDisplay : public LabeledObject, public angle::NonCopyable
     void returnZeroFilledBuffer(angle::ScratchBuffer zeroFilledBuffer)
     {
         mZeroFilledBuffers.returnScratchBuffer(std::move(zeroFilledBuffer));
+    }
+
+    void tickScratchBuffers()
+    {
+        mScratchBuffers.tick();
+        mZeroFilledBuffers.tick();
     }
 
     // Locks the ContextMutexes of |previousContext| and |context|, and calls makeCurrentLocked().

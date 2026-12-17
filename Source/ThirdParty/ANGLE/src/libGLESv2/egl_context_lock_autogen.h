@@ -106,6 +106,15 @@ ScopedContextMutexLock GetContextLock_ReleaseDeviceANGLE(Thread *thread);
 ScopedContextMutexLock GetContextLock_LockVulkanQueueANGLE(Thread *thread);
 ScopedContextMutexLock GetContextLock_UnlockVulkanQueueANGLE(Thread *thread);
 
+// EGL_ANGLE_explicit_context
+ScopedContextMutexLock GetContextLock_BindTexImageContextANGLE(Thread *thread,
+                                                               const gl::Context *ctxPackedObject);
+ScopedContextMutexLock GetContextLock_ReleaseTexImageContextANGLE(
+    Thread *thread,
+    const gl::Context *ctxPackedObject);
+ScopedContextMutexLock GetContextLock_CreateSyncContextANGLE(Thread *thread,
+                                                             const gl::Context *ctxPackedObject);
+
 // EGL_ANGLE_external_context_and_surface
 ScopedContextMutexLock GetContextLock_AcquireExternalContextANGLE(Thread *thread);
 ScopedContextMutexLock GetContextLock_ReleaseExternalContextANGLE(Thread *thread);

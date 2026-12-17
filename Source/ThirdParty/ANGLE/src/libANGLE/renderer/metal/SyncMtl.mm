@@ -42,7 +42,8 @@ class SyncImpl
   public:
     virtual ~SyncImpl() {}
 
-    virtual angle::Result clientWait(ContextMtl *contextMtl,
+    virtual angle::Result clientWait(DisplayMtl *displayMtl,
+                                     ContextMtl *contextMtl,
                                      bool flushCommands,
                                      uint64_t timeout,
                                      GLenum *outResult)                     = 0;
@@ -74,7 +75,8 @@ class SharedEventSyncImpl : public SyncImpl
         return angle::Result::Continue;
     }
 
-    angle::Result clientWait(ContextMtl *contextMtl,
+    angle::Result clientWait(DisplayMtl *displayMtl,
+                             ContextMtl *contextMtl,
                              bool flushCommands,
                              uint64_t timeout,
                              GLenum *outResult) override
@@ -85,7 +87,7 @@ class SharedEventSyncImpl : public SyncImpl
             *outResult = GL_ALREADY_SIGNALED;
             return angle::Result::Continue;
         }
-        if (flushCommands)
+        if (flushCommands && contextMtl != nullptr)
         {
             contextMtl->flushCommandBuffer(mtl::WaitUntilScheduled);
         }
@@ -101,7 +103,7 @@ class SharedEventSyncImpl : public SyncImpl
         std::shared_ptr<std::condition_variable> cvRef = mCv;
         std::shared_ptr<std::mutex> lockRef            = mLock;
         angle::ObjCPtr<MTLSharedEventListener> eventListener =
-            contextMtl->getDisplay()->getOrCreateSharedEventListener();
+            displayMtl->getOrCreateSharedEventListener();
         [mMetalSharedEvent.get() notifyListener:eventListener
                                         atValue:mSignalValue
                                           block:^(id<MTLSharedEvent> sharedEvent, uint64_t value) {
@@ -163,25 +165,24 @@ class EventSyncImpl : public SyncImpl
         return angle::Result::Continue;
     }
 
-    angle::Result clientWait(ContextMtl *contextMtl,
+    angle::Result clientWait(DisplayMtl *displayMtl,
+                             ContextMtl *contextMtl,
                              bool flushCommands,
                              uint64_t timeout,
                              GLenum *outResult) override
     {
-        DisplayMtl *display = contextMtl->getDisplay();
-
-        if (display->cmdQueue().isSerialCompleted(mEncodedCommandBufferSerial))
+        if (displayMtl->cmdQueue().isSerialCompleted(mEncodedCommandBufferSerial))
         {
             *outResult = GL_ALREADY_SIGNALED;
             return angle::Result::Continue;
         }
 
-        if (flushCommands)
+        if (flushCommands && contextMtl != nullptr)
         {
             contextMtl->flushCommandBuffer(mtl::WaitUntilScheduled);
         }
 
-        if (timeout == 0 || !display->cmdQueue().waitUntilSerialCompleted(
+        if (timeout == 0 || !displayMtl->cmdQueue().waitUntilSerialCompleted(
                                 mEncodedCommandBufferSerial, SanitizeTimeout(timeout)))
         {
             *outResult = GL_TIMEOUT_EXPIRED;
@@ -226,7 +227,8 @@ class CommandsScheduledSyncImpl : public SyncImpl
         return angle::Result::Continue;
     }
 
-    angle::Result clientWait(ContextMtl *contextMtl,
+    angle::Result clientWait(DisplayMtl *displayMtl,
+                             ContextMtl *contextMtl,
                              bool flushCommands,
                              uint64_t timeout,
                              GLenum *outResult) override
@@ -317,7 +319,8 @@ angle::Result FenceNVMtl::finish(const gl::Context *context)
 {
     ContextMtl *contextMtl = mtl::GetImpl(context);
     GLenum result          = GL_NONE;
-    ANGLE_TRY(mSync->clientWait(contextMtl, true, mtl::kNanosecondsPerDay, &result));
+    ANGLE_TRY(mSync->clientWait(contextMtl->getDisplay(), contextMtl, true, mtl::kNanosecondsPerDay,
+                                &result));
     ASSERT(result != GL_WAIT_FAILED);
     return angle::Result::Continue;
 }
@@ -354,7 +357,7 @@ angle::Result SyncMtl::clientWait(const gl::Context *context,
 
     ContextMtl *contextMtl = mtl::GetImpl(context);
     bool flush             = (flags & GL_SYNC_FLUSH_COMMANDS_BIT) != 0;
-    return mSync->clientWait(contextMtl, flush, timeout, outResult);
+    return mSync->clientWait(contextMtl->getDisplay(), contextMtl, flush, timeout, outResult);
 }
 
 angle::Result SyncMtl::serverWait(const gl::Context *context, GLbitfield flags, GLuint64 timeout)
@@ -476,16 +479,12 @@ egl::Error EGLSyncMtl::clientWait(const egl::ThreadSafeDisplay *display,
 {
     ASSERT((flags & ~EGL_SYNC_FLUSH_COMMANDS_BIT_KHR) == 0);
 
-    // Allow null context only for EGL_SYNC_METAL_COMMANDS_SCHEDULED_ANGLE.
-    if (mType != EGL_SYNC_METAL_COMMANDS_SCHEDULED_ANGLE && !context)
-    {
-        return egl::Error(EGL_BAD_CONTEXT);
-    }
-
     bool flush             = (flags & EGL_SYNC_FLUSH_COMMANDS_BIT_KHR) != 0;
     GLenum result          = GL_NONE;
+    DisplayMtl *displayMtl = mtl::GetImpl(static_cast<const egl::Display *>(display));
     ContextMtl *contextMtl = context ? mtl::GetImpl(context) : nullptr;
-    if (IsError(mSync->clientWait(contextMtl, flush, static_cast<uint64_t>(timeout), &result)))
+    if (IsError(mSync->clientWait(displayMtl, contextMtl, flush, static_cast<uint64_t>(timeout),
+                                  &result)))
     {
         return egl::Error(EGL_BAD_ALLOC);
     }

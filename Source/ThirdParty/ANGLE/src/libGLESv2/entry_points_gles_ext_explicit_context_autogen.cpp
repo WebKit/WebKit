@@ -8,31 +8,28 @@
 // entry_points_gles_ext_explicit_context_autogen.cpp:
 //   Defines the GLES extension entry points.
 
-#include "libGLESv2/entry_points_gles_ext_autogen.h"
+#include "libGLESv2/entry_points_gles_ext_explicit_context_autogen.h"
 
 #include "common/entry_points_enum_autogen.h"
 #include "common/gl_enum_utils.h"
 #include "libANGLE/Context.h"
 #include "libANGLE/Context.inl.h"
-#include "libANGLE/capture/capture_gles_ext_autogen.h"
-#include "libANGLE/context_private_call.inl.h"
-#include "libANGLE/context_private_call_autogen.h"
-#include "libANGLE/entry_points_utils.h"
-#include "libANGLE/validationESEXT.h"
-#include "libGLESv2/global_state.h"
-
-using namespace gl;
-
 #include "libANGLE/capture/capture_gles_1_0_autogen.h"
 #include "libANGLE/capture/capture_gles_2_0_autogen.h"
 #include "libANGLE/capture/capture_gles_3_0_autogen.h"
 #include "libANGLE/capture/capture_gles_3_1_autogen.h"
 #include "libANGLE/capture/capture_gles_3_2_autogen.h"
+#include "libANGLE/capture/capture_gles_ext_autogen.h"
+#include "libANGLE/context_private_call.inl.h"
+#include "libANGLE/context_private_call_autogen.h"
+#include "libANGLE/entry_points_utils.h"
 #include "libANGLE/validationES1.h"
 #include "libANGLE/validationES2.h"
 #include "libANGLE/validationES3.h"
 #include "libANGLE/validationES31.h"
 #include "libANGLE/validationES32.h"
+#include "libANGLE/validationESEXT.h"
+#include "libGLESv2/global_state.h"
 
 using namespace gl;
 
@@ -73,7 +70,7 @@ void GL_APIENTRY GL_ActiveTextureContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLActiveTexture);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLActiveTexture);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -120,7 +117,7 @@ void GL_APIENTRY GL_AttachShaderContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLAttachShader);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLAttachShader);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -168,7 +165,7 @@ void GL_APIENTRY GL_BindAttribLocationContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLBindAttribLocation);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLBindAttribLocation);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -211,7 +208,7 @@ void GL_APIENTRY GL_BindBufferContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLBindBuffer);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLBindBuffer);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -261,7 +258,7 @@ void GL_APIENTRY GL_BindFramebufferContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLBindFramebuffer);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLBindFramebuffer);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -307,7 +304,7 @@ void GL_APIENTRY GL_BindRenderbufferContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLBindRenderbuffer);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLBindRenderbuffer);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -350,7 +347,7 @@ void GL_APIENTRY GL_BindTextureContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLBindTexture);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLBindTexture);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -397,7 +394,7 @@ void GL_APIENTRY GL_BlendColorContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLBlendColor);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLBlendColor);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -442,7 +439,7 @@ void GL_APIENTRY GL_BlendEquationContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLBlendEquation);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLBlendEquation);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -490,7 +487,7 @@ void GL_APIENTRY GL_BlendEquationSeparateContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLBlendEquationSeparate);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLBlendEquationSeparate);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -533,7 +530,7 @@ void GL_APIENTRY GL_BlendFuncContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLBlendFunc);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLBlendFunc);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -588,7 +585,7 @@ void GL_APIENTRY GL_BlendFuncSeparateContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLBlendFuncSeparate);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLBlendFuncSeparate);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -636,7 +633,7 @@ void GL_APIENTRY GL_BufferDataContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLBufferData);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLBufferData);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -683,7 +680,7 @@ void GL_APIENTRY GL_BufferSubDataContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLBufferSubData);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLBufferSubData);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -733,7 +730,7 @@ GLenum GL_APIENTRY GL_CheckFramebufferStatusContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLCheckFramebufferStatus);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLCheckFramebufferStatus);
         returnValue = GetDefaultReturnValue<angle::EntryPoint::GLCheckFramebufferStatus, GLenum>();
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
@@ -772,7 +769,7 @@ void GL_APIENTRY GL_ClearContextANGLE(GLeglDisplayANGLE dpy, GLeglContextANGLE c
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLClear);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLClear);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -815,7 +812,7 @@ void GL_APIENTRY GL_ClearColorContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLClearColor);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLClearColor);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -851,7 +848,7 @@ void GL_APIENTRY GL_ClearDepthfContextANGLE(GLeglDisplayANGLE dpy, GLeglContextA
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLClearDepthf);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLClearDepthf);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -887,7 +884,7 @@ void GL_APIENTRY GL_ClearStencilContextANGLE(GLeglDisplayANGLE dpy, GLeglContext
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLClearStencil);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLClearStencil);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -931,7 +928,7 @@ void GL_APIENTRY GL_ColorMaskContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLColorMask);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLColorMask);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -975,7 +972,7 @@ void GL_APIENTRY GL_CompileShaderContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLCompileShader);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLCompileShader);
     }
     egl::Display::GetCurrentThreadUnlockedTailCall()->run(nullptr);
 }
@@ -1030,7 +1027,7 @@ void GL_APIENTRY GL_CompressedTexImage2DContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLCompressedTexImage2D);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLCompressedTexImage2D);
     }
     egl::Display::GetCurrentThreadUnlockedTailCall()->run(nullptr);
 }
@@ -1086,8 +1083,7 @@ void GL_APIENTRY GL_CompressedTexSubImage2DContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(
-            angle::EntryPoint::GLCompressedTexSubImage2D);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLCompressedTexSubImage2D);
     }
     egl::Display::GetCurrentThreadUnlockedTailCall()->run(nullptr);
 }
@@ -1145,7 +1141,7 @@ void GL_APIENTRY GL_CopyTexImage2DContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLCopyTexImage2D);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLCopyTexImage2D);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -1202,7 +1198,7 @@ void GL_APIENTRY GL_CopyTexSubImage2DContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLCopyTexSubImage2D);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLCopyTexSubImage2D);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -1247,7 +1243,7 @@ GLuint GL_APIENTRY GL_CreateProgramContextANGLE(GLeglDisplayANGLE dpy, GLeglCont
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLCreateProgram);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLCreateProgram);
         returnValue = GetDefaultReturnValue<angle::EntryPoint::GLCreateProgram, GLuint>();
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
@@ -1299,7 +1295,7 @@ GLuint GL_APIENTRY GL_CreateShaderContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLCreateShader);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLCreateShader);
         returnValue = GetDefaultReturnValue<angle::EntryPoint::GLCreateShader, GLuint>();
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
@@ -1341,7 +1337,7 @@ void GL_APIENTRY GL_CullFaceContextANGLE(GLeglDisplayANGLE dpy, GLeglContextANGL
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLCullFace);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLCullFace);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -1383,7 +1379,7 @@ void GL_APIENTRY GL_DeleteBuffersContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLDeleteBuffers);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLDeleteBuffers);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -1429,7 +1425,7 @@ void GL_APIENTRY GL_DeleteFramebuffersContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLDeleteFramebuffers);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLDeleteFramebuffers);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -1473,7 +1469,7 @@ void GL_APIENTRY GL_DeleteProgramContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLDeleteProgram);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLDeleteProgram);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -1520,7 +1516,7 @@ void GL_APIENTRY GL_DeleteRenderbuffersContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLDeleteRenderbuffers);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLDeleteRenderbuffers);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -1564,7 +1560,7 @@ void GL_APIENTRY GL_DeleteShaderContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLDeleteShader);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLDeleteShader);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -1606,7 +1602,7 @@ void GL_APIENTRY GL_DeleteTexturesContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLDeleteTextures);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLDeleteTextures);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -1645,7 +1641,7 @@ void GL_APIENTRY GL_DepthFuncContextANGLE(GLeglDisplayANGLE dpy, GLeglContextANG
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLDepthFunc);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLDepthFunc);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -1683,7 +1679,7 @@ void GL_APIENTRY GL_DepthMaskContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLDepthMask);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLDepthMask);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -1724,7 +1720,7 @@ void GL_APIENTRY GL_DepthRangefContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLDepthRangef);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLDepthRangef);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -1771,7 +1767,7 @@ void GL_APIENTRY GL_DetachShaderContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLDetachShader);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLDetachShader);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -1810,7 +1806,7 @@ void GL_APIENTRY GL_DisableContextANGLE(GLeglDisplayANGLE dpy, GLeglContextANGLE
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLDisable);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLDisable);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -1854,8 +1850,7 @@ void GL_APIENTRY GL_DisableVertexAttribArrayContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(
-            angle::EntryPoint::GLDisableVertexAttribArray);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLDisableVertexAttribArray);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -1898,7 +1893,7 @@ void GL_APIENTRY GL_DrawArraysContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLDrawArrays);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLDrawArrays);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -1946,7 +1941,7 @@ void GL_APIENTRY GL_DrawElementsContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLDrawElements);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLDrawElements);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -1985,7 +1980,7 @@ void GL_APIENTRY GL_EnableContextANGLE(GLeglDisplayANGLE dpy, GLeglContextANGLE 
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLEnable);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLEnable);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -2029,8 +2024,7 @@ void GL_APIENTRY GL_EnableVertexAttribArrayContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(
-            angle::EntryPoint::GLEnableVertexAttribArray);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLEnableVertexAttribArray);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -2066,7 +2060,7 @@ void GL_APIENTRY GL_FinishContextANGLE(GLeglDisplayANGLE dpy, GLeglContextANGLE 
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLFinish);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLFinish);
     }
     egl::Display::GetCurrentThreadUnlockedTailCall()->run(nullptr);
 }
@@ -2102,7 +2096,7 @@ void GL_APIENTRY GL_FlushContextANGLE(GLeglDisplayANGLE dpy, GLeglContextANGLE c
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLFlush);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLFlush);
     }
     egl::Display::GetCurrentThreadUnlockedTailCall()->run(nullptr);
 }
@@ -2160,8 +2154,7 @@ void GL_APIENTRY GL_FramebufferRenderbufferContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(
-            angle::EntryPoint::GLFramebufferRenderbuffer);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLFramebufferRenderbuffer);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -2221,7 +2214,7 @@ void GL_APIENTRY GL_FramebufferTexture2DContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLFramebufferTexture2D);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLFramebufferTexture2D);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -2260,7 +2253,7 @@ void GL_APIENTRY GL_FrontFaceContextANGLE(GLeglDisplayANGLE dpy, GLeglContextANG
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLFrontFace);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLFrontFace);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -2302,7 +2295,7 @@ void GL_APIENTRY GL_GenBuffersContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLGenBuffers);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLGenBuffers);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -2348,7 +2341,7 @@ void GL_APIENTRY GL_GenFramebuffersContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLGenFramebuffers);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLGenFramebuffers);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -2394,7 +2387,7 @@ void GL_APIENTRY GL_GenRenderbuffersContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLGenRenderbuffers);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLGenRenderbuffers);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -2436,7 +2429,7 @@ void GL_APIENTRY GL_GenTexturesContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLGenTextures);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLGenTextures);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -2485,7 +2478,7 @@ void GL_APIENTRY GL_GenerateMipmapContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLGenerateMipmap);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLGenerateMipmap);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -2541,7 +2534,7 @@ void GL_APIENTRY GL_GetActiveAttribContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLGetActiveAttrib);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLGetActiveAttrib);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -2597,7 +2590,7 @@ void GL_APIENTRY GL_GetActiveUniformContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLGetActiveUniform);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLGetActiveUniform);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -2650,7 +2643,7 @@ void GL_APIENTRY GL_GetAttachedShadersContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLGetAttachedShaders);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLGetAttachedShaders);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -2701,7 +2694,7 @@ GLint GL_APIENTRY GL_GetAttribLocationContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLGetAttribLocation);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLGetAttribLocation);
         returnValue = GetDefaultReturnValue<angle::EntryPoint::GLGetAttribLocation, GLint>();
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
@@ -2744,7 +2737,7 @@ void GL_APIENTRY GL_GetBooleanvContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLGetBooleanv);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLGetBooleanv);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -2792,7 +2785,7 @@ void GL_APIENTRY GL_GetBufferParameterivContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLGetBufferParameteriv);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLGetBufferParameteriv);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -2876,7 +2869,7 @@ void GL_APIENTRY GL_GetFloatvContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLGetFloatv);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLGetFloatv);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -2929,8 +2922,8 @@ void GL_APIENTRY GL_GetFramebufferAttachmentParameterivContextANGLE(GLeglDisplay
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(
-            angle::EntryPoint::GLGetFramebufferAttachmentParameteriv);
+        GenerateContextLostErrorOnContext(dpy, ctx,
+                                          angle::EntryPoint::GLGetFramebufferAttachmentParameteriv);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -2971,7 +2964,7 @@ void GL_APIENTRY GL_GetIntegervContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLGetIntegerv);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLGetIntegerv);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -3023,7 +3016,7 @@ void GL_APIENTRY GL_GetProgramInfoLogContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLGetProgramInfoLog);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLGetProgramInfoLog);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -3119,8 +3112,8 @@ void GL_APIENTRY GL_GetRenderbufferParameterivContextANGLE(GLeglDisplayANGLE dpy
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(
-            angle::EntryPoint::GLGetRenderbufferParameteriv);
+        GenerateContextLostErrorOnContext(dpy, ctx,
+                                          angle::EntryPoint::GLGetRenderbufferParameteriv);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -3172,7 +3165,7 @@ void GL_APIENTRY GL_GetShaderInfoLogContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLGetShaderInfoLog);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLGetShaderInfoLog);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -3225,8 +3218,7 @@ void GL_APIENTRY GL_GetShaderPrecisionFormatContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(
-            angle::EntryPoint::GLGetShaderPrecisionFormat);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLGetShaderPrecisionFormat);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -3277,7 +3269,7 @@ void GL_APIENTRY GL_GetShaderSourceContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLGetShaderSource);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLGetShaderSource);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -3369,7 +3361,7 @@ const GLubyte *GL_APIENTRY GL_GetStringContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLGetString);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLGetString);
         returnValue = GetDefaultReturnValue<angle::EntryPoint::GLGetString, const GLubyte *>();
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
@@ -3416,7 +3408,7 @@ void GL_APIENTRY GL_GetTexParameterfvContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLGetTexParameterfv);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLGetTexParameterfv);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -3461,7 +3453,7 @@ void GL_APIENTRY GL_GetTexParameterivContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLGetTexParameteriv);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLGetTexParameteriv);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -3513,7 +3505,7 @@ GLint GL_APIENTRY GL_GetUniformLocationContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLGetUniformLocation);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLGetUniformLocation);
         returnValue = GetDefaultReturnValue<angle::EntryPoint::GLGetUniformLocation, GLint>();
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
@@ -3564,7 +3556,7 @@ void GL_APIENTRY GL_GetUniformfvContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLGetUniformfv);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLGetUniformfv);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -3613,7 +3605,7 @@ void GL_APIENTRY GL_GetUniformivContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLGetUniformiv);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLGetUniformiv);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -3660,8 +3652,7 @@ void GL_APIENTRY GL_GetVertexAttribPointervContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(
-            angle::EntryPoint::GLGetVertexAttribPointerv);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLGetVertexAttribPointerv);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -3708,7 +3699,7 @@ void GL_APIENTRY GL_GetVertexAttribfvContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLGetVertexAttribfv);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLGetVertexAttribfv);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -3755,7 +3746,7 @@ void GL_APIENTRY GL_GetVertexAttribivContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLGetVertexAttribiv);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLGetVertexAttribiv);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -3797,7 +3788,7 @@ void GL_APIENTRY GL_HintContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLHint);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLHint);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -3841,7 +3832,7 @@ GLboolean GL_APIENTRY GL_IsBufferContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLIsBuffer);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLIsBuffer);
         returnValue = GetDefaultReturnValue<angle::EntryPoint::GLIsBuffer, GLboolean>();
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
@@ -3889,7 +3880,7 @@ GLboolean GL_APIENTRY GL_IsEnabledContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLIsEnabled);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLIsEnabled);
         returnValue = GetDefaultReturnValue<angle::EntryPoint::GLIsEnabled, GLboolean>();
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
@@ -3939,7 +3930,7 @@ GLboolean GL_APIENTRY GL_IsFramebufferContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLIsFramebuffer);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLIsFramebuffer);
         returnValue = GetDefaultReturnValue<angle::EntryPoint::GLIsFramebuffer, GLboolean>();
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
@@ -3989,7 +3980,7 @@ GLboolean GL_APIENTRY GL_IsProgramContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLIsProgram);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLIsProgram);
         returnValue = GetDefaultReturnValue<angle::EntryPoint::GLIsProgram, GLboolean>();
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
@@ -4039,7 +4030,7 @@ GLboolean GL_APIENTRY GL_IsRenderbufferContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLIsRenderbuffer);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLIsRenderbuffer);
         returnValue = GetDefaultReturnValue<angle::EntryPoint::GLIsRenderbuffer, GLboolean>();
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
@@ -4089,7 +4080,7 @@ GLboolean GL_APIENTRY GL_IsShaderContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLIsShader);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLIsShader);
         returnValue = GetDefaultReturnValue<angle::EntryPoint::GLIsShader, GLboolean>();
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
@@ -4135,7 +4126,7 @@ GLboolean GL_APIENTRY GL_IsTextureContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLIsTexture);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLIsTexture);
         returnValue = GetDefaultReturnValue<angle::EntryPoint::GLIsTexture, GLboolean>();
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
@@ -4177,7 +4168,7 @@ void GL_APIENTRY GL_LineWidthContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLLineWidth);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLLineWidth);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -4221,7 +4212,7 @@ void GL_APIENTRY GL_LinkProgramContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLLinkProgram);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLLinkProgram);
     }
     egl::Display::GetCurrentThreadUnlockedTailCall()->run(nullptr);
 }
@@ -4264,7 +4255,7 @@ void GL_APIENTRY GL_PixelStoreiContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLPixelStorei);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLPixelStorei);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -4304,7 +4295,7 @@ void GL_APIENTRY GL_PolygonOffsetContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLPolygonOffset);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLPolygonOffset);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -4358,7 +4349,7 @@ void GL_APIENTRY GL_ReadPixelsContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLReadPixels);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLReadPixels);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -4398,7 +4389,7 @@ void GL_APIENTRY GL_ReleaseShaderCompilerContextANGLE(GLeglDisplayANGLE dpy, GLe
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLReleaseShaderCompiler);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLReleaseShaderCompiler);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -4449,7 +4440,7 @@ void GL_APIENTRY GL_RenderbufferStorageContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLRenderbufferStorage);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLRenderbufferStorage);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -4489,7 +4480,7 @@ void GL_APIENTRY GL_SampleCoverageContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLSampleCoverage);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLSampleCoverage);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -4533,7 +4524,7 @@ void GL_APIENTRY GL_ScissorContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLScissor);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLScissor);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -4587,7 +4578,7 @@ void GL_APIENTRY GL_ShaderBinaryContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLShaderBinary);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLShaderBinary);
     }
     egl::Display::GetCurrentThreadUnlockedTailCall()->run(nullptr);
 }
@@ -4637,7 +4628,7 @@ void GL_APIENTRY GL_ShaderSourceContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLShaderSource);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLShaderSource);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -4680,7 +4671,7 @@ void GL_APIENTRY GL_StencilFuncContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLStencilFunc);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLStencilFunc);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -4730,7 +4721,7 @@ void GL_APIENTRY GL_StencilFuncSeparateContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLStencilFuncSeparate);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLStencilFuncSeparate);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -4768,7 +4759,7 @@ void GL_APIENTRY GL_StencilMaskContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLStencilMask);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLStencilMask);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -4814,7 +4805,7 @@ void GL_APIENTRY GL_StencilMaskSeparateContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLStencilMaskSeparate);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLStencilMaskSeparate);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -4858,7 +4849,7 @@ void GL_APIENTRY GL_StencilOpContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLStencilOp);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLStencilOp);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -4909,7 +4900,7 @@ void GL_APIENTRY GL_StencilOpSeparateContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLStencilOpSeparate);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLStencilOpSeparate);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -4965,7 +4956,7 @@ void GL_APIENTRY GL_TexImage2DContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLTexImage2D);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLTexImage2D);
     }
     egl::Display::GetCurrentThreadUnlockedTailCall()->run(nullptr);
 }
@@ -5009,7 +5000,7 @@ void GL_APIENTRY GL_TexParameterfContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLTexParameterf);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLTexParameterf);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -5054,7 +5045,7 @@ void GL_APIENTRY GL_TexParameterfvContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLTexParameterfv);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLTexParameterfv);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -5098,7 +5089,7 @@ void GL_APIENTRY GL_TexParameteriContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLTexParameteri);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLTexParameteri);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -5143,7 +5134,7 @@ void GL_APIENTRY GL_TexParameterivContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLTexParameteriv);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLTexParameteriv);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -5199,7 +5190,7 @@ void GL_APIENTRY GL_TexSubImage2DContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLTexSubImage2D);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLTexSubImage2D);
     }
     egl::Display::GetCurrentThreadUnlockedTailCall()->run(nullptr);
 }
@@ -5244,7 +5235,7 @@ void GL_APIENTRY GL_Uniform1fContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLUniform1f);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLUniform1f);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -5292,7 +5283,7 @@ void GL_APIENTRY GL_Uniform1fvContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLUniform1fv);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLUniform1fv);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -5337,7 +5328,7 @@ void GL_APIENTRY GL_Uniform1iContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLUniform1i);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLUniform1i);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -5385,7 +5376,7 @@ void GL_APIENTRY GL_Uniform1ivContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLUniform1iv);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLUniform1iv);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -5432,7 +5423,7 @@ void GL_APIENTRY GL_Uniform2fContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLUniform2f);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLUniform2f);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -5480,7 +5471,7 @@ void GL_APIENTRY GL_Uniform2fvContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLUniform2fv);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLUniform2fv);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -5527,7 +5518,7 @@ void GL_APIENTRY GL_Uniform2iContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLUniform2i);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLUniform2i);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -5575,7 +5566,7 @@ void GL_APIENTRY GL_Uniform2ivContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLUniform2iv);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLUniform2iv);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -5623,7 +5614,7 @@ void GL_APIENTRY GL_Uniform3fContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLUniform3f);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLUniform3f);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -5671,7 +5662,7 @@ void GL_APIENTRY GL_Uniform3fvContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLUniform3fv);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLUniform3fv);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -5719,7 +5710,7 @@ void GL_APIENTRY GL_Uniform3iContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLUniform3i);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLUniform3i);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -5767,7 +5758,7 @@ void GL_APIENTRY GL_Uniform3ivContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLUniform3iv);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLUniform3iv);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -5816,7 +5807,7 @@ void GL_APIENTRY GL_Uniform4fContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLUniform4f);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLUniform4f);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -5864,7 +5855,7 @@ void GL_APIENTRY GL_Uniform4fvContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLUniform4fv);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLUniform4fv);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -5913,7 +5904,7 @@ void GL_APIENTRY GL_Uniform4iContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLUniform4i);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLUniform4i);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -5961,7 +5952,7 @@ void GL_APIENTRY GL_Uniform4ivContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLUniform4iv);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLUniform4iv);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -6012,7 +6003,7 @@ void GL_APIENTRY GL_UniformMatrix2fvContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLUniformMatrix2fv);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLUniformMatrix2fv);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -6063,7 +6054,7 @@ void GL_APIENTRY GL_UniformMatrix3fvContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLUniformMatrix3fv);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLUniformMatrix3fv);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -6114,7 +6105,7 @@ void GL_APIENTRY GL_UniformMatrix4fvContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLUniformMatrix4fv);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLUniformMatrix4fv);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -6158,7 +6149,7 @@ void GL_APIENTRY GL_UseProgramContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLUseProgram);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLUseProgram);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -6202,7 +6193,7 @@ void GL_APIENTRY GL_ValidateProgramContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLValidateProgram);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLValidateProgram);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -6247,7 +6238,7 @@ void GL_APIENTRY GL_VertexAttrib1fContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLVertexAttrib1f);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLVertexAttrib1f);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -6293,7 +6284,7 @@ void GL_APIENTRY GL_VertexAttrib1fvContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLVertexAttrib1fv);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLVertexAttrib1fv);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -6340,7 +6331,7 @@ void GL_APIENTRY GL_VertexAttrib2fContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLVertexAttrib2f);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLVertexAttrib2f);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -6386,7 +6377,7 @@ void GL_APIENTRY GL_VertexAttrib2fvContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLVertexAttrib2fv);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLVertexAttrib2fv);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -6434,7 +6425,7 @@ void GL_APIENTRY GL_VertexAttrib3fContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLVertexAttrib3f);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLVertexAttrib3f);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -6480,7 +6471,7 @@ void GL_APIENTRY GL_VertexAttrib3fvContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLVertexAttrib3fv);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLVertexAttrib3fv);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -6529,7 +6520,7 @@ void GL_APIENTRY GL_VertexAttrib4fContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLVertexAttrib4f);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLVertexAttrib4f);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -6575,7 +6566,7 @@ void GL_APIENTRY GL_VertexAttrib4fvContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLVertexAttrib4fv);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLVertexAttrib4fv);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -6630,7 +6621,7 @@ void GL_APIENTRY GL_VertexAttribPointerContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLVertexAttribPointer);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLVertexAttribPointer);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -6674,7 +6665,7 @@ void GL_APIENTRY GL_ViewportContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLViewport);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLViewport);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -6721,7 +6712,7 @@ void GL_APIENTRY GL_BeginQueryContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLBeginQuery);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLBeginQuery);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -6770,7 +6761,7 @@ void GL_APIENTRY GL_BeginTransformFeedbackContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLBeginTransformFeedback);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLBeginTransformFeedback);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -6818,7 +6809,7 @@ void GL_APIENTRY GL_BindBufferBaseContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLBindBufferBase);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLBindBufferBase);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -6872,7 +6863,7 @@ void GL_APIENTRY GL_BindBufferRangeContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLBindBufferRange);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLBindBufferRange);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -6918,7 +6909,7 @@ void GL_APIENTRY GL_BindSamplerContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLBindSampler);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLBindSampler);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -6964,7 +6955,7 @@ void GL_APIENTRY GL_BindTransformFeedbackContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLBindTransformFeedback);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLBindTransformFeedback);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -7008,7 +6999,7 @@ void GL_APIENTRY GL_BindVertexArrayContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLBindVertexArray);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLBindVertexArray);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -7072,7 +7063,7 @@ void GL_APIENTRY GL_BlitFramebufferContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLBlitFramebuffer);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLBlitFramebuffer);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -7120,7 +7111,7 @@ void GL_APIENTRY GL_ClearBufferfiContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLClearBufferfi);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLClearBufferfi);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -7167,7 +7158,7 @@ void GL_APIENTRY GL_ClearBufferfvContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLClearBufferfv);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLClearBufferfv);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -7214,7 +7205,7 @@ void GL_APIENTRY GL_ClearBufferivContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLClearBufferiv);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLClearBufferiv);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -7261,7 +7252,7 @@ void GL_APIENTRY GL_ClearBufferuivContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLClearBufferuiv);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLClearBufferuiv);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -7316,7 +7307,7 @@ GLenum GL_APIENTRY GL_ClientWaitSyncContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLClientWaitSync);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLClientWaitSync);
         returnValue = GetDefaultReturnValue<angle::EntryPoint::GLClientWaitSync, GLenum>();
     }
     egl::Display::GetCurrentThreadUnlockedTailCall()->run(&returnValue);
@@ -7378,7 +7369,7 @@ void GL_APIENTRY GL_CompressedTexImage3DContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLCompressedTexImage3D);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLCompressedTexImage3D);
     }
     egl::Display::GetCurrentThreadUnlockedTailCall()->run(nullptr);
 }
@@ -7440,8 +7431,7 @@ void GL_APIENTRY GL_CompressedTexSubImage3DContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(
-            angle::EntryPoint::GLCompressedTexSubImage3D);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLCompressedTexSubImage3D);
     }
     egl::Display::GetCurrentThreadUnlockedTailCall()->run(nullptr);
 }
@@ -7499,7 +7489,7 @@ void GL_APIENTRY GL_CopyBufferSubDataContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLCopyBufferSubData);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLCopyBufferSubData);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -7562,7 +7552,7 @@ void GL_APIENTRY GL_CopyTexSubImage3DContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLCopyTexSubImage3D);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLCopyTexSubImage3D);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -7608,7 +7598,7 @@ void GL_APIENTRY GL_DeleteQueriesContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLDeleteQueries);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLDeleteQueries);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -7654,7 +7644,7 @@ void GL_APIENTRY GL_DeleteSamplersContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLDeleteSamplers);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLDeleteSamplers);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -7699,7 +7689,7 @@ void GL_APIENTRY GL_DeleteSyncContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLDeleteSync);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLDeleteSync);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -7745,8 +7735,7 @@ void GL_APIENTRY GL_DeleteTransformFeedbacksContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(
-            angle::EntryPoint::GLDeleteTransformFeedbacks);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLDeleteTransformFeedbacks);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -7792,7 +7781,7 @@ void GL_APIENTRY GL_DeleteVertexArraysContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLDeleteVertexArrays);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLDeleteVertexArrays);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -7843,7 +7832,7 @@ void GL_APIENTRY GL_DrawArraysInstancedContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLDrawArraysInstanced);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLDrawArraysInstanced);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -7892,7 +7881,7 @@ void GL_APIENTRY GL_DrawBuffersContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLDrawBuffers);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLDrawBuffers);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -7947,7 +7936,7 @@ void GL_APIENTRY GL_DrawElementsInstancedContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLDrawElementsInstanced);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLDrawElementsInstanced);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -8003,7 +7992,7 @@ void GL_APIENTRY GL_DrawRangeElementsContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLDrawRangeElements);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLDrawRangeElements);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -8048,7 +8037,7 @@ void GL_APIENTRY GL_EndQueryContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLEndQuery);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLEndQuery);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -8089,7 +8078,7 @@ void GL_APIENTRY GL_EndTransformFeedbackContextANGLE(GLeglDisplayANGLE dpy, GLeg
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLEndTransformFeedback);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLEndTransformFeedback);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -8140,7 +8129,7 @@ GLsync GL_APIENTRY GL_FenceSyncContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLFenceSync);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLFenceSync);
         returnValue = GetDefaultReturnValue<angle::EntryPoint::GLFenceSync, GLsync>();
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
@@ -8193,7 +8182,7 @@ void GL_APIENTRY GL_FlushMappedBufferRangeContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLFlushMappedBufferRange);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLFlushMappedBufferRange);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -8250,8 +8239,7 @@ void GL_APIENTRY GL_FramebufferTextureLayerContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(
-            angle::EntryPoint::GLFramebufferTextureLayer);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLFramebufferTextureLayer);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -8297,7 +8285,7 @@ void GL_APIENTRY GL_GenQueriesContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLGenQueries);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLGenQueries);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -8343,7 +8331,7 @@ void GL_APIENTRY GL_GenSamplersContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLGenSamplers);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLGenSamplers);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -8389,7 +8377,7 @@ void GL_APIENTRY GL_GenTransformFeedbacksContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLGenTransformFeedbacks);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLGenTransformFeedbacks);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -8435,7 +8423,7 @@ void GL_APIENTRY GL_GenVertexArraysContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLGenVertexArrays);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLGenVertexArrays);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -8492,8 +8480,7 @@ void GL_APIENTRY GL_GetActiveUniformBlockNameContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(
-            angle::EntryPoint::GLGetActiveUniformBlockName);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLGetActiveUniformBlockName);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -8549,8 +8536,7 @@ void GL_APIENTRY GL_GetActiveUniformBlockivContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(
-            angle::EntryPoint::GLGetActiveUniformBlockiv);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLGetActiveUniformBlockiv);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -8605,7 +8591,7 @@ void GL_APIENTRY GL_GetActiveUniformsivContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLGetActiveUniformsiv);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLGetActiveUniformsiv);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -8657,7 +8643,7 @@ void GL_APIENTRY GL_GetBufferParameteri64vContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLGetBufferParameteri64v);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLGetBufferParameteri64v);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -8706,7 +8692,7 @@ void GL_APIENTRY GL_GetBufferPointervContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLGetBufferPointerv);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLGetBufferPointerv);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -8758,7 +8744,7 @@ GLint GL_APIENTRY GL_GetFragDataLocationContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLGetFragDataLocation);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLGetFragDataLocation);
         returnValue = GetDefaultReturnValue<angle::EntryPoint::GLGetFragDataLocation, GLint>();
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
@@ -8807,7 +8793,7 @@ void GL_APIENTRY GL_GetInteger64i_vContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLGetInteger64i_v);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLGetInteger64i_v);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -8852,7 +8838,7 @@ void GL_APIENTRY GL_GetInteger64vContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLGetInteger64v);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLGetInteger64v);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -8899,7 +8885,7 @@ void GL_APIENTRY GL_GetIntegeri_vContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLGetIntegeri_v);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLGetIntegeri_v);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -8953,7 +8939,7 @@ void GL_APIENTRY GL_GetInternalformativContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLGetInternalformativ);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLGetInternalformativ);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -9007,7 +8993,7 @@ void GL_APIENTRY GL_GetProgramBinaryContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLGetProgramBinary);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLGetProgramBinary);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -9105,7 +9091,7 @@ void GL_APIENTRY GL_GetQueryivContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLGetQueryiv);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLGetQueryiv);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -9156,7 +9142,7 @@ void GL_APIENTRY GL_GetSamplerParameterfvContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLGetSamplerParameterfv);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLGetSamplerParameterfv);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -9207,7 +9193,7 @@ void GL_APIENTRY GL_GetSamplerParameterivContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLGetSamplerParameteriv);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLGetSamplerParameteriv);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -9257,7 +9243,7 @@ const GLubyte *GL_APIENTRY GL_GetStringiContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLGetStringi);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLGetStringi);
         returnValue = GetDefaultReturnValue<angle::EntryPoint::GLGetStringi, const GLubyte *>();
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
@@ -9367,8 +9353,8 @@ void GL_APIENTRY GL_GetTransformFeedbackVaryingContextANGLE(GLeglDisplayANGLE dp
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(
-            angle::EntryPoint::GLGetTransformFeedbackVarying);
+        GenerateContextLostErrorOnContext(dpy, ctx,
+                                          angle::EntryPoint::GLGetTransformFeedbackVarying);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -9423,7 +9409,7 @@ GLuint GL_APIENTRY GL_GetUniformBlockIndexContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLGetUniformBlockIndex);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLGetUniformBlockIndex);
         returnValue = GetDefaultReturnValue<angle::EntryPoint::GLGetUniformBlockIndex, GLuint>();
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
@@ -9477,7 +9463,7 @@ void GL_APIENTRY GL_GetUniformIndicesContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLGetUniformIndices);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLGetUniformIndices);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -9527,7 +9513,7 @@ void GL_APIENTRY GL_GetUniformuivContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLGetUniformuiv);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLGetUniformuiv);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -9574,7 +9560,7 @@ void GL_APIENTRY GL_GetVertexAttribIivContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLGetVertexAttribIiv);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLGetVertexAttribIiv);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -9621,7 +9607,7 @@ void GL_APIENTRY GL_GetVertexAttribIuivContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLGetVertexAttribIuiv);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLGetVertexAttribIuiv);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -9675,7 +9661,7 @@ void GL_APIENTRY GL_InvalidateFramebufferContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLInvalidateFramebuffer);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLInvalidateFramebuffer);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -9735,8 +9721,7 @@ void GL_APIENTRY GL_InvalidateSubFramebufferContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(
-            angle::EntryPoint::GLInvalidateSubFramebuffer);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLInvalidateSubFramebuffer);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -9784,7 +9769,7 @@ GLboolean GL_APIENTRY GL_IsQueryContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLIsQuery);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLIsQuery);
         returnValue = GetDefaultReturnValue<angle::EntryPoint::GLIsQuery, GLboolean>();
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
@@ -9834,7 +9819,7 @@ GLboolean GL_APIENTRY GL_IsSamplerContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLIsSampler);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLIsSampler);
         returnValue = GetDefaultReturnValue<angle::EntryPoint::GLIsSampler, GLboolean>();
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
@@ -9885,7 +9870,7 @@ GLboolean GL_APIENTRY GL_IsSyncContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLIsSync);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLIsSync);
         returnValue = GetDefaultReturnValue<angle::EntryPoint::GLIsSync, GLboolean>();
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
@@ -9936,7 +9921,7 @@ GLboolean GL_APIENTRY GL_IsTransformFeedbackContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLIsTransformFeedback);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLIsTransformFeedback);
         returnValue = GetDefaultReturnValue<angle::EntryPoint::GLIsTransformFeedback, GLboolean>();
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
@@ -9987,7 +9972,7 @@ GLboolean GL_APIENTRY GL_IsVertexArrayContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLIsVertexArray);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLIsVertexArray);
         returnValue = GetDefaultReturnValue<angle::EntryPoint::GLIsVertexArray, GLboolean>();
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
@@ -10057,7 +10042,7 @@ void *GL_APIENTRY GL_MapBufferRangeContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLMapBufferRange);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLMapBufferRange);
         returnValue = GetDefaultReturnValue<angle::EntryPoint::GLMapBufferRange, void *>();
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
@@ -10100,7 +10085,7 @@ void GL_APIENTRY GL_PauseTransformFeedbackContextANGLE(GLeglDisplayANGLE dpy, GL
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLPauseTransformFeedback);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLPauseTransformFeedback);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -10151,7 +10136,7 @@ void GL_APIENTRY GL_ProgramBinaryContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLProgramBinary);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLProgramBinary);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -10198,7 +10183,7 @@ void GL_APIENTRY GL_ProgramParameteriContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLProgramParameteri);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLProgramParameteri);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -10239,7 +10224,7 @@ void GL_APIENTRY GL_ReadBufferContextANGLE(GLeglDisplayANGLE dpy, GLeglContextAN
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLReadBuffer);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLReadBuffer);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -10292,8 +10277,8 @@ void GL_APIENTRY GL_RenderbufferStorageMultisampleContextANGLE(GLeglDisplayANGLE
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(
-            angle::EntryPoint::GLRenderbufferStorageMultisample);
+        GenerateContextLostErrorOnContext(dpy, ctx,
+                                          angle::EntryPoint::GLRenderbufferStorageMultisample);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -10335,8 +10320,7 @@ void GL_APIENTRY GL_ResumeTransformFeedbackContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(
-            angle::EntryPoint::GLResumeTransformFeedback);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLResumeTransformFeedback);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -10386,7 +10370,7 @@ void GL_APIENTRY GL_SamplerParameterfContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLSamplerParameterf);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLSamplerParameterf);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -10437,7 +10421,7 @@ void GL_APIENTRY GL_SamplerParameterfvContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLSamplerParameterfv);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLSamplerParameterfv);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -10487,7 +10471,7 @@ void GL_APIENTRY GL_SamplerParameteriContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLSamplerParameteri);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLSamplerParameteri);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -10538,7 +10522,7 @@ void GL_APIENTRY GL_SamplerParameterivContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLSamplerParameteriv);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLSamplerParameteriv);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -10599,7 +10583,7 @@ void GL_APIENTRY GL_TexImage3DContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLTexImage3D);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLTexImage3D);
     }
     egl::Display::GetCurrentThreadUnlockedTailCall()->run(nullptr);
 }
@@ -10652,7 +10636,7 @@ void GL_APIENTRY GL_TexStorage2DContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLTexStorage2D);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLTexStorage2D);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -10707,7 +10691,7 @@ void GL_APIENTRY GL_TexStorage3DContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLTexStorage3D);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLTexStorage3D);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -10769,7 +10753,7 @@ void GL_APIENTRY GL_TexSubImage3DContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLTexSubImage3D);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLTexSubImage3D);
     }
     egl::Display::GetCurrentThreadUnlockedTailCall()->run(nullptr);
 }
@@ -10821,8 +10805,7 @@ void GL_APIENTRY GL_TransformFeedbackVaryingsContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(
-            angle::EntryPoint::GLTransformFeedbackVaryings);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLTransformFeedbackVaryings);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -10868,7 +10851,7 @@ void GL_APIENTRY GL_Uniform1uiContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLUniform1ui);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLUniform1ui);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -10916,7 +10899,7 @@ void GL_APIENTRY GL_Uniform1uivContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLUniform1uiv);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLUniform1uiv);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -10963,7 +10946,7 @@ void GL_APIENTRY GL_Uniform2uiContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLUniform2ui);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLUniform2ui);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -11011,7 +10994,7 @@ void GL_APIENTRY GL_Uniform2uivContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLUniform2uiv);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLUniform2uiv);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -11059,7 +11042,7 @@ void GL_APIENTRY GL_Uniform3uiContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLUniform3ui);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLUniform3ui);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -11107,7 +11090,7 @@ void GL_APIENTRY GL_Uniform3uivContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLUniform3uiv);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLUniform3uiv);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -11156,7 +11139,7 @@ void GL_APIENTRY GL_Uniform4uiContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLUniform4ui);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLUniform4ui);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -11204,7 +11187,7 @@ void GL_APIENTRY GL_Uniform4uivContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLUniform4uiv);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLUniform4uiv);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -11256,7 +11239,7 @@ void GL_APIENTRY GL_UniformBlockBindingContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLUniformBlockBinding);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLUniformBlockBinding);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -11307,7 +11290,7 @@ void GL_APIENTRY GL_UniformMatrix2x3fvContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLUniformMatrix2x3fv);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLUniformMatrix2x3fv);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -11358,7 +11341,7 @@ void GL_APIENTRY GL_UniformMatrix2x4fvContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLUniformMatrix2x4fv);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLUniformMatrix2x4fv);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -11409,7 +11392,7 @@ void GL_APIENTRY GL_UniformMatrix3x2fvContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLUniformMatrix3x2fv);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLUniformMatrix3x2fv);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -11460,7 +11443,7 @@ void GL_APIENTRY GL_UniformMatrix3x4fvContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLUniformMatrix3x4fv);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLUniformMatrix3x4fv);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -11511,7 +11494,7 @@ void GL_APIENTRY GL_UniformMatrix4x2fvContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLUniformMatrix4x2fv);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLUniformMatrix4x2fv);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -11562,7 +11545,7 @@ void GL_APIENTRY GL_UniformMatrix4x3fvContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLUniformMatrix4x3fv);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLUniformMatrix4x3fv);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -11612,7 +11595,7 @@ GLboolean GL_APIENTRY GL_UnmapBufferContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLUnmapBuffer);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLUnmapBuffer);
         returnValue = GetDefaultReturnValue<angle::EntryPoint::GLUnmapBuffer, GLboolean>();
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
@@ -11661,7 +11644,7 @@ void GL_APIENTRY GL_VertexAttribDivisorContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLVertexAttribDivisor);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLVertexAttribDivisor);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -11711,7 +11694,7 @@ void GL_APIENTRY GL_VertexAttribI4iContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLVertexAttribI4i);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLVertexAttribI4i);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -11757,7 +11740,7 @@ void GL_APIENTRY GL_VertexAttribI4ivContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLVertexAttribI4iv);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLVertexAttribI4iv);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -11807,7 +11790,7 @@ void GL_APIENTRY GL_VertexAttribI4uiContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLVertexAttribI4ui);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLVertexAttribI4ui);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -11853,7 +11836,7 @@ void GL_APIENTRY GL_VertexAttribI4uivContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLVertexAttribI4uiv);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLVertexAttribI4uiv);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -11907,7 +11890,7 @@ void GL_APIENTRY GL_VertexAttribIPointerContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLVertexAttribIPointer);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLVertexAttribIPointer);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -11956,7 +11939,7 @@ void GL_APIENTRY GL_WaitSyncContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLWaitSync);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLWaitSync);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -12004,7 +11987,7 @@ void GL_APIENTRY GL_ActiveShaderProgramContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLActiveShaderProgram);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLActiveShaderProgram);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -12065,7 +12048,7 @@ void GL_APIENTRY GL_BindImageTextureContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLBindImageTexture);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLBindImageTexture);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -12109,7 +12092,7 @@ void GL_APIENTRY GL_BindProgramPipelineContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLBindProgramPipeline);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLBindProgramPipeline);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -12160,7 +12143,7 @@ void GL_APIENTRY GL_BindVertexBufferContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLBindVertexBuffer);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLBindVertexBuffer);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -12215,7 +12198,7 @@ GLuint GL_APIENTRY GL_CreateShaderProgramvContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLCreateShaderProgramv);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLCreateShaderProgramv);
         returnValue = GetDefaultReturnValue<angle::EntryPoint::GLCreateShaderProgramv, GLuint>();
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
@@ -12263,7 +12246,7 @@ void GL_APIENTRY GL_DeleteProgramPipelinesContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLDeleteProgramPipelines);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLDeleteProgramPipelines);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -12311,7 +12294,7 @@ void GL_APIENTRY GL_DispatchComputeContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLDispatchCompute);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLDispatchCompute);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -12355,8 +12338,7 @@ void GL_APIENTRY GL_DispatchComputeIndirectContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(
-            angle::EntryPoint::GLDispatchComputeIndirect);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLDispatchComputeIndirect);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -12402,7 +12384,7 @@ void GL_APIENTRY GL_DrawArraysIndirectContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLDrawArraysIndirect);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLDrawArraysIndirect);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -12454,7 +12436,7 @@ void GL_APIENTRY GL_DrawElementsIndirectContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLDrawElementsIndirect);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLDrawElementsIndirect);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -12507,7 +12489,7 @@ void GL_APIENTRY GL_FramebufferParameteriContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLFramebufferParameteri);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLFramebufferParameteri);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -12553,7 +12535,7 @@ void GL_APIENTRY GL_GenProgramPipelinesContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLGenProgramPipelines);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLGenProgramPipelines);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -12600,7 +12582,7 @@ void GL_APIENTRY GL_GetBooleani_vContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLGetBooleani_v);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLGetBooleani_v);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -12651,8 +12633,7 @@ void GL_APIENTRY GL_GetFramebufferParameterivContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(
-            angle::EntryPoint::GLGetFramebufferParameteriv);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLGetFramebufferParameteriv);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -12699,7 +12680,7 @@ void GL_APIENTRY GL_GetMultisamplefvContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLGetMultisamplefv);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLGetMultisamplefv);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -12752,7 +12733,7 @@ void GL_APIENTRY GL_GetProgramInterfaceivContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLGetProgramInterfaceiv);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLGetProgramInterfaceiv);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -12804,8 +12785,7 @@ void GL_APIENTRY GL_GetProgramPipelineInfoLogContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(
-            angle::EntryPoint::GLGetProgramPipelineInfoLog);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLGetProgramPipelineInfoLog);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -12854,7 +12834,7 @@ void GL_APIENTRY GL_GetProgramPipelineivContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLGetProgramPipelineiv);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLGetProgramPipelineiv);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -12911,8 +12891,7 @@ GLuint GL_APIENTRY GL_GetProgramResourceIndexContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(
-            angle::EntryPoint::GLGetProgramResourceIndex);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLGetProgramResourceIndex);
         returnValue = GetDefaultReturnValue<angle::EntryPoint::GLGetProgramResourceIndex, GLuint>();
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
@@ -12972,8 +12951,8 @@ GLint GL_APIENTRY GL_GetProgramResourceLocationContextANGLE(GLeglDisplayANGLE dp
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(
-            angle::EntryPoint::GLGetProgramResourceLocation);
+        GenerateContextLostErrorOnContext(dpy, ctx,
+                                          angle::EntryPoint::GLGetProgramResourceLocation);
         returnValue =
             GetDefaultReturnValue<angle::EntryPoint::GLGetProgramResourceLocation, GLint>();
     }
@@ -13032,7 +13011,7 @@ void GL_APIENTRY GL_GetProgramResourceNameContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLGetProgramResourceName);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLGetProgramResourceName);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -13090,7 +13069,7 @@ void GL_APIENTRY GL_GetProgramResourceivContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLGetProgramResourceiv);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLGetProgramResourceiv);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -13143,7 +13122,7 @@ void GL_APIENTRY GL_GetTexLevelParameterfvContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLGetTexLevelParameterfv);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLGetTexLevelParameterfv);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -13196,7 +13175,7 @@ void GL_APIENTRY GL_GetTexLevelParameterivContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLGetTexLevelParameteriv);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLGetTexLevelParameteriv);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -13245,7 +13224,7 @@ GLboolean GL_APIENTRY GL_IsProgramPipelineContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLIsProgramPipeline);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLIsProgramPipeline);
         returnValue = GetDefaultReturnValue<angle::EntryPoint::GLIsProgramPipeline, GLboolean>();
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
@@ -13291,7 +13270,7 @@ void GL_APIENTRY GL_MemoryBarrierContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLMemoryBarrier);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLMemoryBarrier);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -13335,7 +13314,7 @@ void GL_APIENTRY GL_MemoryBarrierByRegionContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLMemoryBarrierByRegion);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLMemoryBarrierByRegion);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -13384,7 +13363,7 @@ void GL_APIENTRY GL_ProgramUniform1fContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLProgramUniform1f);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLProgramUniform1f);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -13436,7 +13415,7 @@ void GL_APIENTRY GL_ProgramUniform1fvContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLProgramUniform1fv);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLProgramUniform1fv);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -13485,7 +13464,7 @@ void GL_APIENTRY GL_ProgramUniform1iContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLProgramUniform1i);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLProgramUniform1i);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -13537,7 +13516,7 @@ void GL_APIENTRY GL_ProgramUniform1ivContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLProgramUniform1iv);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLProgramUniform1iv);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -13587,7 +13566,7 @@ void GL_APIENTRY GL_ProgramUniform1uiContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLProgramUniform1ui);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLProgramUniform1ui);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -13639,7 +13618,7 @@ void GL_APIENTRY GL_ProgramUniform1uivContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLProgramUniform1uiv);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLProgramUniform1uiv);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -13691,7 +13670,7 @@ void GL_APIENTRY GL_ProgramUniform2fContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLProgramUniform2f);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLProgramUniform2f);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -13743,7 +13722,7 @@ void GL_APIENTRY GL_ProgramUniform2fvContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLProgramUniform2fv);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLProgramUniform2fv);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -13795,7 +13774,7 @@ void GL_APIENTRY GL_ProgramUniform2iContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLProgramUniform2i);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLProgramUniform2i);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -13847,7 +13826,7 @@ void GL_APIENTRY GL_ProgramUniform2ivContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLProgramUniform2iv);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLProgramUniform2iv);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -13899,7 +13878,7 @@ void GL_APIENTRY GL_ProgramUniform2uiContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLProgramUniform2ui);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLProgramUniform2ui);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -13951,7 +13930,7 @@ void GL_APIENTRY GL_ProgramUniform2uivContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLProgramUniform2uiv);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLProgramUniform2uiv);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -14004,7 +13983,7 @@ void GL_APIENTRY GL_ProgramUniform3fContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLProgramUniform3f);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLProgramUniform3f);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -14056,7 +14035,7 @@ void GL_APIENTRY GL_ProgramUniform3fvContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLProgramUniform3fv);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLProgramUniform3fv);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -14109,7 +14088,7 @@ void GL_APIENTRY GL_ProgramUniform3iContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLProgramUniform3i);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLProgramUniform3i);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -14161,7 +14140,7 @@ void GL_APIENTRY GL_ProgramUniform3ivContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLProgramUniform3iv);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLProgramUniform3iv);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -14214,7 +14193,7 @@ void GL_APIENTRY GL_ProgramUniform3uiContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLProgramUniform3ui);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLProgramUniform3ui);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -14266,7 +14245,7 @@ void GL_APIENTRY GL_ProgramUniform3uivContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLProgramUniform3uiv);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLProgramUniform3uiv);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -14320,7 +14299,7 @@ void GL_APIENTRY GL_ProgramUniform4fContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLProgramUniform4f);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLProgramUniform4f);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -14372,7 +14351,7 @@ void GL_APIENTRY GL_ProgramUniform4fvContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLProgramUniform4fv);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLProgramUniform4fv);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -14426,7 +14405,7 @@ void GL_APIENTRY GL_ProgramUniform4iContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLProgramUniform4i);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLProgramUniform4i);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -14478,7 +14457,7 @@ void GL_APIENTRY GL_ProgramUniform4ivContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLProgramUniform4iv);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLProgramUniform4iv);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -14532,7 +14511,7 @@ void GL_APIENTRY GL_ProgramUniform4uiContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLProgramUniform4ui);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLProgramUniform4ui);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -14584,7 +14563,7 @@ void GL_APIENTRY GL_ProgramUniform4uivContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLProgramUniform4uiv);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLProgramUniform4uiv);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -14639,8 +14618,7 @@ void GL_APIENTRY GL_ProgramUniformMatrix2fvContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(
-            angle::EntryPoint::GLProgramUniformMatrix2fv);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLProgramUniformMatrix2fv);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -14695,8 +14673,7 @@ void GL_APIENTRY GL_ProgramUniformMatrix2x3fvContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(
-            angle::EntryPoint::GLProgramUniformMatrix2x3fv);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLProgramUniformMatrix2x3fv);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -14751,8 +14728,7 @@ void GL_APIENTRY GL_ProgramUniformMatrix2x4fvContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(
-            angle::EntryPoint::GLProgramUniformMatrix2x4fv);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLProgramUniformMatrix2x4fv);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -14807,8 +14783,7 @@ void GL_APIENTRY GL_ProgramUniformMatrix3fvContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(
-            angle::EntryPoint::GLProgramUniformMatrix3fv);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLProgramUniformMatrix3fv);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -14863,8 +14838,7 @@ void GL_APIENTRY GL_ProgramUniformMatrix3x2fvContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(
-            angle::EntryPoint::GLProgramUniformMatrix3x2fv);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLProgramUniformMatrix3x2fv);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -14919,8 +14893,7 @@ void GL_APIENTRY GL_ProgramUniformMatrix3x4fvContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(
-            angle::EntryPoint::GLProgramUniformMatrix3x4fv);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLProgramUniformMatrix3x4fv);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -14975,8 +14948,7 @@ void GL_APIENTRY GL_ProgramUniformMatrix4fvContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(
-            angle::EntryPoint::GLProgramUniformMatrix4fv);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLProgramUniformMatrix4fv);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -15031,8 +15003,7 @@ void GL_APIENTRY GL_ProgramUniformMatrix4x2fvContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(
-            angle::EntryPoint::GLProgramUniformMatrix4x2fv);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLProgramUniformMatrix4x2fv);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -15087,8 +15058,7 @@ void GL_APIENTRY GL_ProgramUniformMatrix4x3fvContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(
-            angle::EntryPoint::GLProgramUniformMatrix4x3fv);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLProgramUniformMatrix4x3fv);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -15134,7 +15104,7 @@ void GL_APIENTRY GL_SampleMaskiContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLSampleMaski);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLSampleMaski);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -15191,8 +15161,7 @@ void GL_APIENTRY GL_TexStorage2DMultisampleContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(
-            angle::EntryPoint::GLTexStorage2DMultisample);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLTexStorage2DMultisample);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -15243,7 +15212,7 @@ void GL_APIENTRY GL_UseProgramStagesContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLUseProgramStages);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLUseProgramStages);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -15288,8 +15257,7 @@ void GL_APIENTRY GL_ValidateProgramPipelineContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(
-            angle::EntryPoint::GLValidateProgramPipeline);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLValidateProgramPipeline);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -15336,7 +15304,7 @@ void GL_APIENTRY GL_VertexAttribBindingContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLVertexAttribBinding);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLVertexAttribBinding);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -15393,7 +15361,7 @@ void GL_APIENTRY GL_VertexAttribFormatContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLVertexAttribFormat);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLVertexAttribFormat);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -15447,7 +15415,7 @@ void GL_APIENTRY GL_VertexAttribIFormatContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLVertexAttribIFormat);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLVertexAttribIFormat);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -15494,7 +15462,7 @@ void GL_APIENTRY GL_VertexBindingDivisorContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLVertexBindingDivisor);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLVertexBindingDivisor);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -15534,7 +15502,7 @@ void GL_APIENTRY GL_BlendBarrierContextANGLE(GLeglDisplayANGLE dpy, GLeglContext
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLBlendBarrier);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLBlendBarrier);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -15583,7 +15551,7 @@ void GL_APIENTRY GL_BlendEquationSeparateiContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLBlendEquationSeparatei);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLBlendEquationSeparatei);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -15629,7 +15597,7 @@ void GL_APIENTRY GL_BlendEquationiContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLBlendEquationi);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLBlendEquationi);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -15685,7 +15653,7 @@ void GL_APIENTRY GL_BlendFuncSeparateiContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLBlendFuncSeparatei);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLBlendFuncSeparatei);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -15733,7 +15701,7 @@ void GL_APIENTRY GL_BlendFunciContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLBlendFunci);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLBlendFunci);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -15783,7 +15751,7 @@ void GL_APIENTRY GL_ColorMaskiContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLColorMaski);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLColorMaski);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -15853,7 +15821,7 @@ void GL_APIENTRY GL_CopyImageSubDataContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLCopyImageSubData);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLCopyImageSubData);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -15898,7 +15866,7 @@ void GL_APIENTRY GL_DebugMessageCallbackContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLDebugMessageCallback);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLDebugMessageCallback);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -15954,7 +15922,7 @@ void GL_APIENTRY GL_DebugMessageControlContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLDebugMessageControl);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLDebugMessageControl);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -16009,7 +15977,7 @@ void GL_APIENTRY GL_DebugMessageInsertContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLDebugMessageInsert);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLDebugMessageInsert);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -16055,7 +16023,7 @@ void GL_APIENTRY GL_DisableiContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLDisablei);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLDisablei);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -16110,7 +16078,7 @@ void GL_APIENTRY GL_DrawElementsBaseVertexContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLDrawElementsBaseVertex);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLDrawElementsBaseVertex);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -16169,8 +16137,8 @@ void GL_APIENTRY GL_DrawElementsInstancedBaseVertexContextANGLE(GLeglDisplayANGL
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(
-            angle::EntryPoint::GLDrawElementsInstancedBaseVertex);
+        GenerateContextLostErrorOnContext(dpy, ctx,
+                                          angle::EntryPoint::GLDrawElementsInstancedBaseVertex);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -16228,8 +16196,8 @@ void GL_APIENTRY GL_DrawRangeElementsBaseVertexContextANGLE(GLeglDisplayANGLE dp
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(
-            angle::EntryPoint::GLDrawRangeElementsBaseVertex);
+        GenerateContextLostErrorOnContext(dpy, ctx,
+                                          angle::EntryPoint::GLDrawRangeElementsBaseVertex);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -16275,7 +16243,7 @@ void GL_APIENTRY GL_EnableiContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLEnablei);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLEnablei);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -16331,7 +16299,7 @@ void GL_APIENTRY GL_FramebufferTextureContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLFramebufferTexture);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLFramebufferTexture);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -16394,7 +16362,7 @@ GLuint GL_APIENTRY GL_GetDebugMessageLogContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLGetDebugMessageLog);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLGetDebugMessageLog);
         returnValue = GetDefaultReturnValue<angle::EntryPoint::GLGetDebugMessageLog, GLuint>();
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
@@ -16497,7 +16465,7 @@ void GL_APIENTRY GL_GetObjectLabelContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLGetObjectLabel);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLGetObjectLabel);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -16546,7 +16514,7 @@ void GL_APIENTRY GL_GetObjectPtrLabelContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLGetObjectPtrLabel);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLGetObjectPtrLabel);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -16592,7 +16560,7 @@ void GL_APIENTRY GL_GetPointervContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLGetPointerv);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLGetPointerv);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -16643,7 +16611,7 @@ void GL_APIENTRY GL_GetSamplerParameterIivContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLGetSamplerParameterIiv);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLGetSamplerParameterIiv);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -16694,8 +16662,7 @@ void GL_APIENTRY GL_GetSamplerParameterIuivContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(
-            angle::EntryPoint::GLGetSamplerParameterIuiv);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLGetSamplerParameterIuiv);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -16744,7 +16711,7 @@ void GL_APIENTRY GL_GetTexParameterIivContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLGetTexParameterIiv);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLGetTexParameterIiv);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -16793,7 +16760,7 @@ void GL_APIENTRY GL_GetTexParameterIuivContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLGetTexParameterIuiv);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLGetTexParameterIuiv);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -16844,7 +16811,7 @@ void GL_APIENTRY GL_GetnUniformfvContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLGetnUniformfv);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLGetnUniformfv);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -16895,7 +16862,7 @@ void GL_APIENTRY GL_GetnUniformivContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLGetnUniformiv);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLGetnUniformiv);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -16947,7 +16914,7 @@ void GL_APIENTRY GL_GetnUniformuivContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLGetnUniformuiv);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLGetnUniformuiv);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -16999,7 +16966,7 @@ GLboolean GL_APIENTRY GL_IsEnablediContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLIsEnabledi);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLIsEnabledi);
         returnValue = GetDefaultReturnValue<angle::EntryPoint::GLIsEnabledi, GLboolean>();
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
@@ -17043,7 +17010,7 @@ void GL_APIENTRY GL_MinSampleShadingContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLMinSampleShading);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLMinSampleShading);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -17092,7 +17059,7 @@ void GL_APIENTRY GL_ObjectLabelContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLObjectLabel);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLObjectLabel);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -17139,7 +17106,7 @@ void GL_APIENTRY GL_ObjectPtrLabelContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLObjectPtrLabel);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLObjectPtrLabel);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -17185,7 +17152,7 @@ void GL_APIENTRY GL_PatchParameteriContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLPatchParameteri);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLPatchParameteri);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -17225,7 +17192,7 @@ void GL_APIENTRY GL_PopDebugGroupContextANGLE(GLeglDisplayANGLE dpy, GLeglContex
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLPopDebugGroup);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLPopDebugGroup);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -17279,7 +17246,7 @@ void GL_APIENTRY GL_PrimitiveBoundingBoxContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLPrimitiveBoundingBox);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLPrimitiveBoundingBox);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -17328,7 +17295,7 @@ void GL_APIENTRY GL_PushDebugGroupContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLPushDebugGroup);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLPushDebugGroup);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -17387,7 +17354,7 @@ void GL_APIENTRY GL_ReadnPixelsContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLReadnPixels);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLReadnPixels);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -17438,7 +17405,7 @@ void GL_APIENTRY GL_SamplerParameterIivContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLSamplerParameterIiv);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLSamplerParameterIiv);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -17489,7 +17456,7 @@ void GL_APIENTRY GL_SamplerParameterIuivContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLSamplerParameterIuiv);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLSamplerParameterIuiv);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -17539,7 +17506,7 @@ void GL_APIENTRY GL_TexBufferContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLTexBuffer);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLTexBuffer);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -17594,7 +17561,7 @@ void GL_APIENTRY GL_TexBufferRangeContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLTexBufferRange);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLTexBufferRange);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -17643,7 +17610,7 @@ void GL_APIENTRY GL_TexParameterIivContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLTexParameterIiv);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLTexParameterIiv);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -17692,7 +17659,7 @@ void GL_APIENTRY GL_TexParameterIuivContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLTexParameterIuiv);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLTexParameterIuiv);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -17750,8 +17717,7 @@ void GL_APIENTRY GL_TexStorage3DMultisampleContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(
-            angle::EntryPoint::GLTexStorage3DMultisample);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLTexStorage3DMultisample);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -17798,7 +17764,7 @@ void GL_APIENTRY GL_AlphaFuncContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLAlphaFunc);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLAlphaFunc);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -17845,7 +17811,7 @@ void GL_APIENTRY GL_AlphaFuncxContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLAlphaFuncx);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLAlphaFuncx);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -17893,7 +17859,7 @@ void GL_APIENTRY GL_ClearColorxContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLClearColorx);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLClearColorx);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -17935,7 +17901,7 @@ void GL_APIENTRY GL_ClearDepthxContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLClearDepthx);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLClearDepthx);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -17979,7 +17945,7 @@ void GL_APIENTRY GL_ClientActiveTextureContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLClientActiveTexture);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLClientActiveTexture);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -18025,7 +17991,7 @@ void GL_APIENTRY GL_ClipPlanefContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLClipPlanef);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLClipPlanef);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -18071,7 +18037,7 @@ void GL_APIENTRY GL_ClipPlanexContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLClipPlanex);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLClipPlanex);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -18117,7 +18083,7 @@ void GL_APIENTRY GL_Color4fContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLColor4f);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLColor4f);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -18163,7 +18129,7 @@ void GL_APIENTRY GL_Color4ubContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLColor4ub);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLColor4ub);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -18209,7 +18175,7 @@ void GL_APIENTRY GL_Color4xContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLColor4x);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLColor4x);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -18259,7 +18225,7 @@ void GL_APIENTRY GL_ColorPointerContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLColorPointer);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLColorPointer);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -18302,7 +18268,7 @@ void GL_APIENTRY GL_DepthRangexContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLDepthRangex);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLDepthRangex);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -18347,7 +18313,7 @@ void GL_APIENTRY GL_DisableClientStateContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLDisableClientState);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLDisableClientState);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -18392,7 +18358,7 @@ void GL_APIENTRY GL_EnableClientStateContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLEnableClientState);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLEnableClientState);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -18438,7 +18404,7 @@ void GL_APIENTRY GL_FogfContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLFogf);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLFogf);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -18484,7 +18450,7 @@ void GL_APIENTRY GL_FogfvContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLFogfv);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLFogfv);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -18530,7 +18496,7 @@ void GL_APIENTRY GL_FogxContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLFogx);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLFogx);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -18576,7 +18542,7 @@ void GL_APIENTRY GL_FogxvContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLFogxv);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLFogxv);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -18626,7 +18592,7 @@ void GL_APIENTRY GL_FrustumfContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLFrustumf);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLFrustumf);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -18677,7 +18643,7 @@ void GL_APIENTRY GL_FrustumxContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLFrustumx);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLFrustumx);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -18723,7 +18689,7 @@ void GL_APIENTRY GL_GetClipPlanefContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLGetClipPlanef);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLGetClipPlanef);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -18769,7 +18735,7 @@ void GL_APIENTRY GL_GetClipPlanexContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLGetClipPlanex);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLGetClipPlanex);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -18814,7 +18780,7 @@ void GL_APIENTRY GL_GetFixedvContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLGetFixedv);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLGetFixedv);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -18864,7 +18830,7 @@ void GL_APIENTRY GL_GetLightfvContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLGetLightfv);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLGetLightfv);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -18914,7 +18880,7 @@ void GL_APIENTRY GL_GetLightxvContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLGetLightxv);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLGetLightxv);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -18965,7 +18931,7 @@ void GL_APIENTRY GL_GetMaterialfvContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLGetMaterialfv);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLGetMaterialfv);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -19016,7 +18982,7 @@ void GL_APIENTRY GL_GetMaterialxvContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLGetMaterialxv);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLGetMaterialxv);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -19068,7 +19034,7 @@ void GL_APIENTRY GL_GetTexEnvfvContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLGetTexEnvfv);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLGetTexEnvfv);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -19120,7 +19086,7 @@ void GL_APIENTRY GL_GetTexEnvivContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLGetTexEnviv);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLGetTexEnviv);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -19172,7 +19138,7 @@ void GL_APIENTRY GL_GetTexEnvxvContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLGetTexEnvxv);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLGetTexEnvxv);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -19221,7 +19187,7 @@ void GL_APIENTRY GL_GetTexParameterxvContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLGetTexParameterxv);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLGetTexParameterxv);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -19267,7 +19233,7 @@ void GL_APIENTRY GL_LightModelfContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLLightModelf);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLLightModelf);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -19313,7 +19279,7 @@ void GL_APIENTRY GL_LightModelfvContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLLightModelfv);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLLightModelfv);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -19359,7 +19325,7 @@ void GL_APIENTRY GL_LightModelxContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLLightModelx);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLLightModelx);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -19405,7 +19371,7 @@ void GL_APIENTRY GL_LightModelxvContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLLightModelxv);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLLightModelxv);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -19454,7 +19420,7 @@ void GL_APIENTRY GL_LightfContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLLightf);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLLightf);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -19504,7 +19470,7 @@ void GL_APIENTRY GL_LightfvContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLLightfv);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLLightfv);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -19553,7 +19519,7 @@ void GL_APIENTRY GL_LightxContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLLightx);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLLightx);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -19603,7 +19569,7 @@ void GL_APIENTRY GL_LightxvContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLLightxv);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLLightxv);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -19647,7 +19613,7 @@ void GL_APIENTRY GL_LineWidthxContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLLineWidthx);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLLineWidthx);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -19687,7 +19653,7 @@ void GL_APIENTRY GL_LoadIdentityContextANGLE(GLeglDisplayANGLE dpy, GLeglContext
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLLoadIdentity);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLLoadIdentity);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -19730,7 +19696,7 @@ void GL_APIENTRY GL_LoadMatrixfContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLLoadMatrixf);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLLoadMatrixf);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -19773,7 +19739,7 @@ void GL_APIENTRY GL_LoadMatrixxContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLLoadMatrixx);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLLoadMatrixx);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -19817,7 +19783,7 @@ void GL_APIENTRY GL_LogicOpContextANGLE(GLeglDisplayANGLE dpy, GLeglContextANGLE
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLLogicOp);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLLogicOp);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -19867,7 +19833,7 @@ void GL_APIENTRY GL_MaterialfContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLMaterialf);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLMaterialf);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -19917,7 +19883,7 @@ void GL_APIENTRY GL_MaterialfvContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLMaterialfv);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLMaterialfv);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -19967,7 +19933,7 @@ void GL_APIENTRY GL_MaterialxContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLMaterialx);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLMaterialx);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -20017,7 +19983,7 @@ void GL_APIENTRY GL_MaterialxvContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLMaterialxv);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLMaterialxv);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -20063,7 +20029,7 @@ void GL_APIENTRY GL_MatrixModeContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLMatrixMode);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLMatrixMode);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -20106,7 +20072,7 @@ void GL_APIENTRY GL_MultMatrixfContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLMultMatrixf);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLMultMatrixf);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -20149,7 +20115,7 @@ void GL_APIENTRY GL_MultMatrixxContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLMultMatrixx);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLMultMatrixx);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -20199,7 +20165,7 @@ void GL_APIENTRY GL_MultiTexCoord4fContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLMultiTexCoord4f);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLMultiTexCoord4f);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -20250,7 +20216,7 @@ void GL_APIENTRY GL_MultiTexCoord4xContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLMultiTexCoord4x);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLMultiTexCoord4x);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -20294,7 +20260,7 @@ void GL_APIENTRY GL_Normal3fContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLNormal3f);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLNormal3f);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -20339,7 +20305,7 @@ void GL_APIENTRY GL_Normal3xContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLNormal3x);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLNormal3x);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -20387,7 +20353,7 @@ void GL_APIENTRY GL_NormalPointerContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLNormalPointer);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLNormalPointer);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -20437,7 +20403,7 @@ void GL_APIENTRY GL_OrthofContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLOrthof);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLOrthof);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -20488,7 +20454,7 @@ void GL_APIENTRY GL_OrthoxContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLOrthox);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLOrthox);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -20536,7 +20502,7 @@ void GL_APIENTRY GL_PointParameterfContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLPointParameterf);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLPointParameterf);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -20584,7 +20550,7 @@ void GL_APIENTRY GL_PointParameterfvContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLPointParameterfv);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLPointParameterfv);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -20632,7 +20598,7 @@ void GL_APIENTRY GL_PointParameterxContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLPointParameterx);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLPointParameterx);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -20680,7 +20646,7 @@ void GL_APIENTRY GL_PointParameterxvContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLPointParameterxv);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLPointParameterxv);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -20724,7 +20690,7 @@ void GL_APIENTRY GL_PointSizeContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLPointSize);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLPointSize);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -20768,7 +20734,7 @@ void GL_APIENTRY GL_PointSizexContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLPointSizex);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLPointSizex);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -20812,7 +20778,7 @@ void GL_APIENTRY GL_PolygonOffsetxContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLPolygonOffsetx);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLPolygonOffsetx);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -20854,7 +20820,7 @@ void GL_APIENTRY GL_PopMatrixContextANGLE(GLeglDisplayANGLE dpy, GLeglContextANG
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLPopMatrix);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLPopMatrix);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -20896,7 +20862,7 @@ void GL_APIENTRY GL_PushMatrixContextANGLE(GLeglDisplayANGLE dpy, GLeglContextAN
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLPushMatrix);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLPushMatrix);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -20942,7 +20908,7 @@ void GL_APIENTRY GL_RotatefContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLRotatef);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLRotatef);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -20988,7 +20954,7 @@ void GL_APIENTRY GL_RotatexContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLRotatex);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLRotatex);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -21032,7 +20998,7 @@ void GL_APIENTRY GL_SampleCoveragexContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLSampleCoveragex);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLSampleCoveragex);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -21073,7 +21039,7 @@ GL_ScalefContextANGLE(GLeglDisplayANGLE dpy, GLeglContextANGLE ctx, GLfloat x, G
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLScalef);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLScalef);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -21114,7 +21080,7 @@ GL_ScalexContextANGLE(GLeglDisplayANGLE dpy, GLeglContextANGLE ctx, GLfixed x, G
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLScalex);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLScalex);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -21160,7 +21126,7 @@ void GL_APIENTRY GL_ShadeModelContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLShadeModel);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLShadeModel);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -21210,7 +21176,7 @@ void GL_APIENTRY GL_TexCoordPointerContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLTexCoordPointer);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLTexCoordPointer);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -21261,7 +21227,7 @@ void GL_APIENTRY GL_TexEnvfContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLTexEnvf);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLTexEnvf);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -21312,7 +21278,7 @@ void GL_APIENTRY GL_TexEnvfvContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLTexEnvfv);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLTexEnvfv);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -21363,7 +21329,7 @@ void GL_APIENTRY GL_TexEnviContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLTexEnvi);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLTexEnvi);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -21414,7 +21380,7 @@ void GL_APIENTRY GL_TexEnvivContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLTexEnviv);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLTexEnviv);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -21465,7 +21431,7 @@ void GL_APIENTRY GL_TexEnvxContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLTexEnvx);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLTexEnvx);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -21516,7 +21482,7 @@ void GL_APIENTRY GL_TexEnvxvContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLTexEnvxv);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLTexEnvxv);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -21564,7 +21530,7 @@ void GL_APIENTRY GL_TexParameterxContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLTexParameterx);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLTexParameterx);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -21613,7 +21579,7 @@ void GL_APIENTRY GL_TexParameterxvContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLTexParameterxv);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLTexParameterxv);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -21657,7 +21623,7 @@ void GL_APIENTRY GL_TranslatefContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLTranslatef);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLTranslatef);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -21702,7 +21668,7 @@ void GL_APIENTRY GL_TranslatexContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLTranslatex);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLTranslatex);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -21752,7 +21718,7 @@ void GL_APIENTRY GL_VertexPointerContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLVertexPointer);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLVertexPointer);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -21795,7 +21761,7 @@ void GL_APIENTRY GL_BeginPerfMonitorAMDContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLBeginPerfMonitorAMD);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLBeginPerfMonitorAMD);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -21840,7 +21806,7 @@ void GL_APIENTRY GL_DeletePerfMonitorsAMDContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLDeletePerfMonitorsAMD);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLDeletePerfMonitorsAMD);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -21883,7 +21849,7 @@ void GL_APIENTRY GL_EndPerfMonitorAMDContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLEndPerfMonitorAMD);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLEndPerfMonitorAMD);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -21928,7 +21894,7 @@ void GL_APIENTRY GL_GenPerfMonitorsAMDContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLGenPerfMonitorsAMD);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLGenPerfMonitorsAMD);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -21981,8 +21947,8 @@ void GL_APIENTRY GL_GetPerfMonitorCounterDataAMDContextANGLE(GLeglDisplayANGLE d
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(
-            angle::EntryPoint::GLGetPerfMonitorCounterDataAMD);
+        GenerateContextLostErrorOnContext(dpy, ctx,
+                                          angle::EntryPoint::GLGetPerfMonitorCounterDataAMD);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -22032,8 +21998,8 @@ void GL_APIENTRY GL_GetPerfMonitorCounterInfoAMDContextANGLE(GLeglDisplayANGLE d
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(
-            angle::EntryPoint::GLGetPerfMonitorCounterInfoAMD);
+        GenerateContextLostErrorOnContext(dpy, ctx,
+                                          angle::EntryPoint::GLGetPerfMonitorCounterInfoAMD);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -22086,8 +22052,8 @@ void GL_APIENTRY GL_GetPerfMonitorCounterStringAMDContextANGLE(GLeglDisplayANGLE
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(
-            angle::EntryPoint::GLGetPerfMonitorCounterStringAMD);
+        GenerateContextLostErrorOnContext(dpy, ctx,
+                                          angle::EntryPoint::GLGetPerfMonitorCounterStringAMD);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -22141,8 +22107,7 @@ void GL_APIENTRY GL_GetPerfMonitorCountersAMDContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(
-            angle::EntryPoint::GLGetPerfMonitorCountersAMD);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLGetPerfMonitorCountersAMD);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -22193,8 +22158,8 @@ void GL_APIENTRY GL_GetPerfMonitorGroupStringAMDContextANGLE(GLeglDisplayANGLE d
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(
-            angle::EntryPoint::GLGetPerfMonitorGroupStringAMD);
+        GenerateContextLostErrorOnContext(dpy, ctx,
+                                          angle::EntryPoint::GLGetPerfMonitorGroupStringAMD);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -22244,8 +22209,7 @@ void GL_APIENTRY GL_GetPerfMonitorGroupsAMDContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(
-            angle::EntryPoint::GLGetPerfMonitorGroupsAMD);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLGetPerfMonitorGroupsAMD);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -22298,8 +22262,8 @@ void GL_APIENTRY GL_SelectPerfMonitorCountersAMDContextANGLE(GLeglDisplayANGLE d
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(
-            angle::EntryPoint::GLSelectPerfMonitorCountersAMD);
+        GenerateContextLostErrorOnContext(dpy, ctx,
+                                          angle::EntryPoint::GLSelectPerfMonitorCountersAMD);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -22354,8 +22318,8 @@ void GL_APIENTRY GL_DrawArraysInstancedBaseInstanceANGLEContextANGLE(GLeglDispla
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(
-            angle::EntryPoint::GLDrawArraysInstancedBaseInstanceANGLE);
+        GenerateContextLostErrorOnContext(
+            dpy, ctx, angle::EntryPoint::GLDrawArraysInstancedBaseInstanceANGLE);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -22418,8 +22382,8 @@ GL_DrawElementsInstancedBaseVertexBaseInstanceANGLEContextANGLE(GLeglDisplayANGL
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(
-            angle::EntryPoint::GLDrawElementsInstancedBaseVertexBaseInstanceANGLE);
+        GenerateContextLostErrorOnContext(
+            dpy, ctx, angle::EntryPoint::GLDrawElementsInstancedBaseVertexBaseInstanceANGLE);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -22477,8 +22441,8 @@ GL_MultiDrawArraysInstancedBaseInstanceANGLEContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(
-            angle::EntryPoint::GLMultiDrawArraysInstancedBaseInstanceANGLE);
+        GenerateContextLostErrorOnContext(
+            dpy, ctx, angle::EntryPoint::GLMultiDrawArraysInstancedBaseInstanceANGLE);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -22546,8 +22510,8 @@ GL_MultiDrawElementsInstancedBaseVertexBaseInstanceANGLEContextANGLE(GLeglDispla
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(
-            angle::EntryPoint::GLMultiDrawElementsInstancedBaseVertexBaseInstanceANGLE);
+        GenerateContextLostErrorOnContext(
+            dpy, ctx, angle::EntryPoint::GLMultiDrawElementsInstancedBaseVertexBaseInstanceANGLE);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -22597,8 +22561,7 @@ void GL_APIENTRY GL_BlobCacheCallbacksANGLEContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(
-            angle::EntryPoint::GLBlobCacheCallbacksANGLE);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLBlobCacheCallbacksANGLE);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -22643,7 +22606,7 @@ void GL_APIENTRY GL_GetPointervANGLEContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLGetPointervANGLE);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLGetPointervANGLE);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -22711,7 +22674,7 @@ void GL_APIENTRY GL_CopyTexture3DANGLEContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLCopyTexture3DANGLE);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLCopyTexture3DANGLE);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -22790,7 +22753,7 @@ void GL_APIENTRY GL_CopySubTexture3DANGLEContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLCopySubTexture3DANGLE);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLCopySubTexture3DANGLE);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -22850,7 +22813,7 @@ void GL_APIENTRY GL_BlitFramebufferANGLEContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLBlitFramebufferANGLE);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLBlitFramebufferANGLE);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -22903,8 +22866,8 @@ void GL_APIENTRY GL_RenderbufferStorageMultisampleANGLEContextANGLE(GLeglDisplay
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(
-            angle::EntryPoint::GLRenderbufferStorageMultisampleANGLE);
+        GenerateContextLostErrorOnContext(dpy, ctx,
+                                          angle::EntryPoint::GLRenderbufferStorageMultisampleANGLE);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -22959,7 +22922,7 @@ void GL_APIENTRY GL_GetTexImageANGLEContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLGetTexImageANGLE);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLGetTexImageANGLE);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -23009,8 +22972,8 @@ void GL_APIENTRY GL_GetCompressedTexImageANGLEContextANGLE(GLeglDisplayANGLE dpy
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(
-            angle::EntryPoint::GLGetCompressedTexImageANGLE);
+        GenerateContextLostErrorOnContext(dpy, ctx,
+                                          angle::EntryPoint::GLGetCompressedTexImageANGLE);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -23062,8 +23025,7 @@ void GL_APIENTRY GL_GetRenderbufferImageANGLEContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(
-            angle::EntryPoint::GLGetRenderbufferImageANGLE);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLGetRenderbufferImageANGLE);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -23116,8 +23078,8 @@ void GL_APIENTRY GL_GetTexLevelParameterivANGLEContextANGLE(GLeglDisplayANGLE dp
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(
-            angle::EntryPoint::GLGetTexLevelParameterivANGLE);
+        GenerateContextLostErrorOnContext(dpy, ctx,
+                                          angle::EntryPoint::GLGetTexLevelParameterivANGLE);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -23170,8 +23132,8 @@ void GL_APIENTRY GL_GetTexLevelParameterfvANGLEContextANGLE(GLeglDisplayANGLE dp
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(
-            angle::EntryPoint::GLGetTexLevelParameterfvANGLE);
+        GenerateContextLostErrorOnContext(dpy, ctx,
+                                          angle::EntryPoint::GLGetTexLevelParameterfvANGLE);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -23222,8 +23184,7 @@ void GL_APIENTRY GL_DrawArraysInstancedANGLEContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(
-            angle::EntryPoint::GLDrawArraysInstancedANGLE);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLDrawArraysInstancedANGLE);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -23278,8 +23239,8 @@ void GL_APIENTRY GL_DrawElementsInstancedANGLEContextANGLE(GLeglDisplayANGLE dpy
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(
-            angle::EntryPoint::GLDrawElementsInstancedANGLE);
+        GenerateContextLostErrorOnContext(dpy, ctx,
+                                          angle::EntryPoint::GLDrawElementsInstancedANGLE);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -23326,8 +23287,7 @@ void GL_APIENTRY GL_VertexAttribDivisorANGLEContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(
-            angle::EntryPoint::GLVertexAttribDivisorANGLE);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLVertexAttribDivisorANGLE);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -23373,7 +23333,7 @@ void GL_APIENTRY GL_LogicOpANGLEContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLLogicOpANGLE);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLLogicOpANGLE);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -23442,8 +23402,7 @@ void GL_APIENTRY GL_TexStorageMemFlags2DANGLEContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(
-            angle::EntryPoint::GLTexStorageMemFlags2DANGLE);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLTexStorageMemFlags2DANGLE);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -23515,8 +23474,8 @@ GL_TexStorageMemFlags2DMultisampleANGLEContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(
-            angle::EntryPoint::GLTexStorageMemFlags2DMultisampleANGLE);
+        GenerateContextLostErrorOnContext(
+            dpy, ctx, angle::EntryPoint::GLTexStorageMemFlags2DMultisampleANGLE);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -23586,8 +23545,7 @@ void GL_APIENTRY GL_TexStorageMemFlags3DANGLEContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(
-            angle::EntryPoint::GLTexStorageMemFlags3DANGLE);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLTexStorageMemFlags3DANGLE);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -23661,8 +23619,8 @@ GL_TexStorageMemFlags3DMultisampleANGLEContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(
-            angle::EntryPoint::GLTexStorageMemFlags3DMultisampleANGLE);
+        GenerateContextLostErrorOnContext(
+            dpy, ctx, angle::EntryPoint::GLTexStorageMemFlags3DMultisampleANGLE);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -23716,8 +23674,8 @@ void GL_APIENTRY GL_ImportMemoryZirconHandleANGLEContextANGLE(GLeglDisplayANGLE 
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(
-            angle::EntryPoint::GLImportMemoryZirconHandleANGLE);
+        GenerateContextLostErrorOnContext(dpy, ctx,
+                                          angle::EntryPoint::GLImportMemoryZirconHandleANGLE);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -23770,7 +23728,7 @@ void GL_APIENTRY GL_MultiDrawArraysANGLEContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLMultiDrawArraysANGLE);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLMultiDrawArraysANGLE);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -23826,8 +23784,8 @@ void GL_APIENTRY GL_MultiDrawArraysInstancedANGLEContextANGLE(GLeglDisplayANGLE 
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(
-            angle::EntryPoint::GLMultiDrawArraysInstancedANGLE);
+        GenerateContextLostErrorOnContext(dpy, ctx,
+                                          angle::EntryPoint::GLMultiDrawArraysInstancedANGLE);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -23882,7 +23840,7 @@ void GL_APIENTRY GL_MultiDrawElementsANGLEContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLMultiDrawElementsANGLE);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLMultiDrawElementsANGLE);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -23941,8 +23899,8 @@ void GL_APIENTRY GL_MultiDrawElementsInstancedANGLEContextANGLE(GLeglDisplayANGL
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(
-            angle::EntryPoint::GLMultiDrawElementsInstancedANGLE);
+        GenerateContextLostErrorOnContext(dpy, ctx,
+                                          angle::EntryPoint::GLMultiDrawElementsInstancedANGLE);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -23990,7 +23948,7 @@ void GL_APIENTRY GL_PolygonModeANGLEContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLPolygonModeANGLE);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLPolygonModeANGLE);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -24038,7 +23996,7 @@ void GL_APIENTRY GL_ProvokingVertexANGLEContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLProvokingVertexANGLE);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLProvokingVertexANGLE);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -24082,7 +24040,7 @@ void GL_APIENTRY GL_RequestExtensionANGLEContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLRequestExtensionANGLE);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLRequestExtensionANGLE);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -24134,7 +24092,7 @@ void GL_APIENTRY GL_GetBooleanvRobustANGLEContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLGetBooleanvRobustANGLE);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLGetBooleanvRobustANGLE);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -24192,8 +24150,8 @@ void GL_APIENTRY GL_GetBufferParameterivRobustANGLEContextANGLE(GLeglDisplayANGL
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(
-            angle::EntryPoint::GLGetBufferParameterivRobustANGLE);
+        GenerateContextLostErrorOnContext(dpy, ctx,
+                                          angle::EntryPoint::GLGetBufferParameterivRobustANGLE);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -24245,7 +24203,7 @@ void GL_APIENTRY GL_GetFloatvRobustANGLEContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLGetFloatvRobustANGLE);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLGetFloatvRobustANGLE);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -24304,8 +24262,8 @@ GL_GetFramebufferAttachmentParameterivRobustANGLEContextANGLE(GLeglDisplayANGLE 
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(
-            angle::EntryPoint::GLGetFramebufferAttachmentParameterivRobustANGLE);
+        GenerateContextLostErrorOnContext(
+            dpy, ctx, angle::EntryPoint::GLGetFramebufferAttachmentParameterivRobustANGLE);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -24357,7 +24315,7 @@ void GL_APIENTRY GL_GetIntegervRobustANGLEContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLGetIntegervRobustANGLE);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLGetIntegervRobustANGLE);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -24465,8 +24423,8 @@ void GL_APIENTRY GL_GetRenderbufferParameterivRobustANGLEContextANGLE(GLeglDispl
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(
-            angle::EntryPoint::GLGetRenderbufferParameterivRobustANGLE);
+        GenerateContextLostErrorOnContext(
+            dpy, ctx, angle::EntryPoint::GLGetRenderbufferParameterivRobustANGLE);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -24575,8 +24533,8 @@ void GL_APIENTRY GL_GetTexParameterfvRobustANGLEContextANGLE(GLeglDisplayANGLE d
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(
-            angle::EntryPoint::GLGetTexParameterfvRobustANGLE);
+        GenerateContextLostErrorOnContext(dpy, ctx,
+                                          angle::EntryPoint::GLGetTexParameterfvRobustANGLE);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -24631,8 +24589,8 @@ void GL_APIENTRY GL_GetTexParameterivRobustANGLEContextANGLE(GLeglDisplayANGLE d
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(
-            angle::EntryPoint::GLGetTexParameterivRobustANGLE);
+        GenerateContextLostErrorOnContext(dpy, ctx,
+                                          angle::EntryPoint::GLGetTexParameterivRobustANGLE);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -24686,8 +24644,7 @@ void GL_APIENTRY GL_GetUniformfvRobustANGLEContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(
-            angle::EntryPoint::GLGetUniformfvRobustANGLE);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLGetUniformfvRobustANGLE);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -24741,8 +24698,7 @@ void GL_APIENTRY GL_GetUniformivRobustANGLEContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(
-            angle::EntryPoint::GLGetUniformivRobustANGLE);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLGetUniformivRobustANGLE);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -24795,8 +24751,8 @@ void GL_APIENTRY GL_GetVertexAttribfvRobustANGLEContextANGLE(GLeglDisplayANGLE d
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(
-            angle::EntryPoint::GLGetVertexAttribfvRobustANGLE);
+        GenerateContextLostErrorOnContext(dpy, ctx,
+                                          angle::EntryPoint::GLGetVertexAttribfvRobustANGLE);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -24849,8 +24805,8 @@ void GL_APIENTRY GL_GetVertexAttribivRobustANGLEContextANGLE(GLeglDisplayANGLE d
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(
-            angle::EntryPoint::GLGetVertexAttribivRobustANGLE);
+        GenerateContextLostErrorOnContext(dpy, ctx,
+                                          angle::EntryPoint::GLGetVertexAttribivRobustANGLE);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -24904,8 +24860,8 @@ void GL_APIENTRY GL_GetVertexAttribPointervRobustANGLEContextANGLE(GLeglDisplayA
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(
-            angle::EntryPoint::GLGetVertexAttribPointervRobustANGLE);
+        GenerateContextLostErrorOnContext(dpy, ctx,
+                                          angle::EntryPoint::GLGetVertexAttribPointervRobustANGLE);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -24971,7 +24927,7 @@ void GL_APIENTRY GL_ReadPixelsRobustANGLEContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLReadPixelsRobustANGLE);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLReadPixelsRobustANGLE);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -25032,7 +24988,7 @@ void GL_APIENTRY GL_TexImage2DRobustANGLEContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLTexImage2DRobustANGLE);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLTexImage2DRobustANGLE);
     }
     egl::Display::GetCurrentThreadUnlockedTailCall()->run(nullptr);
 }
@@ -25084,8 +25040,7 @@ void GL_APIENTRY GL_TexParameterfvRobustANGLEContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(
-            angle::EntryPoint::GLTexParameterfvRobustANGLE);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLTexParameterfvRobustANGLE);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -25137,8 +25092,7 @@ void GL_APIENTRY GL_TexParameterivRobustANGLEContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(
-            angle::EntryPoint::GLTexParameterivRobustANGLE);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLTexParameterivRobustANGLE);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -25199,8 +25153,7 @@ void GL_APIENTRY GL_TexSubImage2DRobustANGLEContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(
-            angle::EntryPoint::GLTexSubImage2DRobustANGLE);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLTexSubImage2DRobustANGLE);
     }
     egl::Display::GetCurrentThreadUnlockedTailCall()->run(nullptr);
 }
@@ -25274,7 +25227,7 @@ void GL_APIENTRY GL_TexImage3DRobustANGLEContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLTexImage3DRobustANGLE);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLTexImage3DRobustANGLE);
     }
     egl::Display::GetCurrentThreadUnlockedTailCall()->run(nullptr);
 }
@@ -25350,8 +25303,7 @@ void GL_APIENTRY GL_TexSubImage3DRobustANGLEContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(
-            angle::EntryPoint::GLTexSubImage3DRobustANGLE);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLTexSubImage3DRobustANGLE);
     }
     egl::Display::GetCurrentThreadUnlockedTailCall()->run(nullptr);
 }
@@ -25417,7 +25369,7 @@ void GL_APIENTRY GL_GetQueryivRobustANGLEContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLGetQueryivRobustANGLE);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLGetQueryivRobustANGLE);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -25545,8 +25497,8 @@ void GL_APIENTRY GL_GetBufferPointervRobustANGLEContextANGLE(GLeglDisplayANGLE d
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(
-            angle::EntryPoint::GLGetBufferPointervRobustANGLE);
+        GenerateContextLostErrorOnContext(dpy, ctx,
+                                          angle::EntryPoint::GLGetBufferPointervRobustANGLE);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -25607,8 +25559,7 @@ void GL_APIENTRY GL_GetIntegeri_vRobustANGLEContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(
-            angle::EntryPoint::GLGetIntegeri_vRobustANGLE);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLGetIntegeri_vRobustANGLE);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -25674,8 +25625,8 @@ void GL_APIENTRY GL_GetInternalformativRobustANGLEContextANGLE(GLeglDisplayANGLE
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(
-            angle::EntryPoint::GLGetInternalformativRobustANGLE);
+        GenerateContextLostErrorOnContext(dpy, ctx,
+                                          angle::EntryPoint::GLGetInternalformativRobustANGLE);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -25737,8 +25688,8 @@ void GL_APIENTRY GL_GetVertexAttribIivRobustANGLEContextANGLE(GLeglDisplayANGLE 
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(
-            angle::EntryPoint::GLGetVertexAttribIivRobustANGLE);
+        GenerateContextLostErrorOnContext(dpy, ctx,
+                                          angle::EntryPoint::GLGetVertexAttribIivRobustANGLE);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -25800,8 +25751,8 @@ void GL_APIENTRY GL_GetVertexAttribIuivRobustANGLEContextANGLE(GLeglDisplayANGLE
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(
-            angle::EntryPoint::GLGetVertexAttribIuivRobustANGLE);
+        GenerateContextLostErrorOnContext(dpy, ctx,
+                                          angle::EntryPoint::GLGetVertexAttribIuivRobustANGLE);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -25863,8 +25814,7 @@ void GL_APIENTRY GL_GetUniformuivRobustANGLEContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(
-            angle::EntryPoint::GLGetUniformuivRobustANGLE);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLGetUniformuivRobustANGLE);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -25933,8 +25883,8 @@ void GL_APIENTRY GL_GetActiveUniformBlockivRobustANGLEContextANGLE(GLeglDisplayA
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(
-            angle::EntryPoint::GLGetActiveUniformBlockivRobustANGLE);
+        GenerateContextLostErrorOnContext(dpy, ctx,
+                                          angle::EntryPoint::GLGetActiveUniformBlockivRobustANGLE);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -25995,8 +25945,7 @@ void GL_APIENTRY GL_GetInteger64vRobustANGLEContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(
-            angle::EntryPoint::GLGetInteger64vRobustANGLE);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLGetInteger64vRobustANGLE);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -26057,8 +26006,8 @@ void GL_APIENTRY GL_GetInteger64i_vRobustANGLEContextANGLE(GLeglDisplayANGLE dpy
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(
-            angle::EntryPoint::GLGetInteger64i_vRobustANGLE);
+        GenerateContextLostErrorOnContext(dpy, ctx,
+                                          angle::EntryPoint::GLGetInteger64i_vRobustANGLE);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -26124,8 +26073,8 @@ void GL_APIENTRY GL_GetBufferParameteri64vRobustANGLEContextANGLE(GLeglDisplayAN
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(
-            angle::EntryPoint::GLGetBufferParameteri64vRobustANGLE);
+        GenerateContextLostErrorOnContext(dpy, ctx,
+                                          angle::EntryPoint::GLGetBufferParameteri64vRobustANGLE);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -26186,8 +26135,8 @@ void GL_APIENTRY GL_SamplerParameterivRobustANGLEContextANGLE(GLeglDisplayANGLE 
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(
-            angle::EntryPoint::GLSamplerParameterivRobustANGLE);
+        GenerateContextLostErrorOnContext(dpy, ctx,
+                                          angle::EntryPoint::GLSamplerParameterivRobustANGLE);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -26249,8 +26198,8 @@ void GL_APIENTRY GL_SamplerParameterfvRobustANGLEContextANGLE(GLeglDisplayANGLE 
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(
-            angle::EntryPoint::GLSamplerParameterfvRobustANGLE);
+        GenerateContextLostErrorOnContext(dpy, ctx,
+                                          angle::EntryPoint::GLSamplerParameterfvRobustANGLE);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -26315,8 +26264,8 @@ void GL_APIENTRY GL_GetSamplerParameterivRobustANGLEContextANGLE(GLeglDisplayANG
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(
-            angle::EntryPoint::GLGetSamplerParameterivRobustANGLE);
+        GenerateContextLostErrorOnContext(dpy, ctx,
+                                          angle::EntryPoint::GLGetSamplerParameterivRobustANGLE);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -26381,8 +26330,8 @@ void GL_APIENTRY GL_GetSamplerParameterfvRobustANGLEContextANGLE(GLeglDisplayANG
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(
-            angle::EntryPoint::GLGetSamplerParameterfvRobustANGLE);
+        GenerateContextLostErrorOnContext(dpy, ctx,
+                                          angle::EntryPoint::GLGetSamplerParameterfvRobustANGLE);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -26444,8 +26393,8 @@ void GL_APIENTRY GL_GetMultisamplefvRobustANGLEContextANGLE(GLeglDisplayANGLE dp
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(
-            angle::EntryPoint::GLGetMultisamplefvRobustANGLE);
+        GenerateContextLostErrorOnContext(dpy, ctx,
+                                          angle::EntryPoint::GLGetMultisamplefvRobustANGLE);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -26513,8 +26462,8 @@ void GL_APIENTRY GL_GetTexLevelParameterivRobustANGLEContextANGLE(GLeglDisplayAN
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(
-            angle::EntryPoint::GLGetTexLevelParameterivRobustANGLE);
+        GenerateContextLostErrorOnContext(dpy, ctx,
+                                          angle::EntryPoint::GLGetTexLevelParameterivRobustANGLE);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -26582,8 +26531,8 @@ void GL_APIENTRY GL_GetTexLevelParameterfvRobustANGLEContextANGLE(GLeglDisplayAN
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(
-            angle::EntryPoint::GLGetTexLevelParameterfvRobustANGLE);
+        GenerateContextLostErrorOnContext(dpy, ctx,
+                                          angle::EntryPoint::GLGetTexLevelParameterfvRobustANGLE);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -26839,8 +26788,8 @@ GL_GetFramebufferPixelLocalStorageParameterfvRobustANGLEContextANGLE(GLeglDispla
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(
-            angle::EntryPoint::GLGetFramebufferPixelLocalStorageParameterfvRobustANGLE);
+        GenerateContextLostErrorOnContext(
+            dpy, ctx, angle::EntryPoint::GLGetFramebufferPixelLocalStorageParameterfvRobustANGLE);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -26908,8 +26857,8 @@ GL_GetFramebufferPixelLocalStorageParameterivRobustANGLEContextANGLE(GLeglDispla
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(
-            angle::EntryPoint::GLGetFramebufferPixelLocalStorageParameterivRobustANGLE);
+        GenerateContextLostErrorOnContext(
+            dpy, ctx, angle::EntryPoint::GLGetFramebufferPixelLocalStorageParameterivRobustANGLE);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -26977,8 +26926,8 @@ GL_GetFramebufferPixelLocalStorageParameteruivRobustANGLEContextANGLE(GLeglDispl
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(
-            angle::EntryPoint::GLGetFramebufferPixelLocalStorageParameteruivRobustANGLE);
+        GenerateContextLostErrorOnContext(
+            dpy, ctx, angle::EntryPoint::GLGetFramebufferPixelLocalStorageParameteruivRobustANGLE);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -27030,8 +26979,8 @@ void GL_APIENTRY GL_ImportSemaphoreZirconHandleANGLEContextANGLE(GLeglDisplayANG
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(
-            angle::EntryPoint::GLImportSemaphoreZirconHandleANGLE);
+        GenerateContextLostErrorOnContext(dpy, ctx,
+                                          angle::EntryPoint::GLImportSemaphoreZirconHandleANGLE);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -27086,8 +27035,8 @@ void GL_APIENTRY GL_FramebufferMemorylessPixelLocalStorageANGLEContextANGLE(GLeg
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(
-            angle::EntryPoint::GLFramebufferMemorylessPixelLocalStorageANGLE);
+        GenerateContextLostErrorOnContext(
+            dpy, ctx, angle::EntryPoint::GLFramebufferMemorylessPixelLocalStorageANGLE);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -27146,8 +27095,8 @@ void GL_APIENTRY GL_FramebufferTexturePixelLocalStorageANGLEContextANGLE(GLeglDi
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(
-            angle::EntryPoint::GLFramebufferTexturePixelLocalStorageANGLE);
+        GenerateContextLostErrorOnContext(
+            dpy, ctx, angle::EntryPoint::GLFramebufferTexturePixelLocalStorageANGLE);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -27196,8 +27145,8 @@ void GL_APIENTRY GL_FramebufferPixelLocalClearValuefvANGLEContextANGLE(GLeglDisp
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(
-            angle::EntryPoint::GLFramebufferPixelLocalClearValuefvANGLE);
+        GenerateContextLostErrorOnContext(
+            dpy, ctx, angle::EntryPoint::GLFramebufferPixelLocalClearValuefvANGLE);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -27246,8 +27195,8 @@ void GL_APIENTRY GL_FramebufferPixelLocalClearValueivANGLEContextANGLE(GLeglDisp
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(
-            angle::EntryPoint::GLFramebufferPixelLocalClearValueivANGLE);
+        GenerateContextLostErrorOnContext(
+            dpy, ctx, angle::EntryPoint::GLFramebufferPixelLocalClearValueivANGLE);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -27296,8 +27245,8 @@ void GL_APIENTRY GL_FramebufferPixelLocalClearValueuivANGLEContextANGLE(GLeglDis
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(
-            angle::EntryPoint::GLFramebufferPixelLocalClearValueuivANGLE);
+        GenerateContextLostErrorOnContext(
+            dpy, ctx, angle::EntryPoint::GLFramebufferPixelLocalClearValueuivANGLE);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -27342,8 +27291,8 @@ void GL_APIENTRY GL_BeginPixelLocalStorageANGLEContextANGLE(GLeglDisplayANGLE dp
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(
-            angle::EntryPoint::GLBeginPixelLocalStorageANGLE);
+        GenerateContextLostErrorOnContext(dpy, ctx,
+                                          angle::EntryPoint::GLBeginPixelLocalStorageANGLE);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -27389,8 +27338,7 @@ void GL_APIENTRY GL_EndPixelLocalStorageANGLEContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(
-            angle::EntryPoint::GLEndPixelLocalStorageANGLE);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLEndPixelLocalStorageANGLE);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -27432,8 +27380,8 @@ void GL_APIENTRY GL_EndPixelLocalStorageImplicitANGLEContextANGLE(GLeglDisplayAN
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(
-            angle::EntryPoint::GLEndPixelLocalStorageImplicitANGLE);
+        GenerateContextLostErrorOnContext(dpy, ctx,
+                                          angle::EntryPoint::GLEndPixelLocalStorageImplicitANGLE);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -27476,8 +27424,8 @@ void GL_APIENTRY GL_PixelLocalStorageBarrierANGLEContextANGLE(GLeglDisplayANGLE 
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(
-            angle::EntryPoint::GLPixelLocalStorageBarrierANGLE);
+        GenerateContextLostErrorOnContext(dpy, ctx,
+                                          angle::EntryPoint::GLPixelLocalStorageBarrierANGLE);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -27520,8 +27468,8 @@ void GL_APIENTRY GL_FramebufferPixelLocalStorageInterruptANGLEContextANGLE(GLegl
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(
-            angle::EntryPoint::GLFramebufferPixelLocalStorageInterruptANGLE);
+        GenerateContextLostErrorOnContext(
+            dpy, ctx, angle::EntryPoint::GLFramebufferPixelLocalStorageInterruptANGLE);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -27564,8 +27512,8 @@ void GL_APIENTRY GL_FramebufferPixelLocalStorageRestoreANGLEContextANGLE(GLeglDi
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(
-            angle::EntryPoint::GLFramebufferPixelLocalStorageRestoreANGLE);
+        GenerateContextLostErrorOnContext(
+            dpy, ctx, angle::EntryPoint::GLFramebufferPixelLocalStorageRestoreANGLE);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -27617,8 +27565,8 @@ GL_GetFramebufferPixelLocalStorageParameterfvANGLEContextANGLE(GLeglDisplayANGLE
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(
-            angle::EntryPoint::GLGetFramebufferPixelLocalStorageParameterfvANGLE);
+        GenerateContextLostErrorOnContext(
+            dpy, ctx, angle::EntryPoint::GLGetFramebufferPixelLocalStorageParameterfvANGLE);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -27670,8 +27618,8 @@ GL_GetFramebufferPixelLocalStorageParameterivANGLEContextANGLE(GLeglDisplayANGLE
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(
-            angle::EntryPoint::GLGetFramebufferPixelLocalStorageParameterivANGLE);
+        GenerateContextLostErrorOnContext(
+            dpy, ctx, angle::EntryPoint::GLGetFramebufferPixelLocalStorageParameterivANGLE);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -27723,8 +27671,8 @@ GL_GetFramebufferPixelLocalStorageParameteruivANGLEContextANGLE(GLeglDisplayANGL
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(
-            angle::EntryPoint::GLGetFramebufferPixelLocalStorageParameteruivANGLE);
+        GenerateContextLostErrorOnContext(
+            dpy, ctx, angle::EntryPoint::GLGetFramebufferPixelLocalStorageParameteruivANGLE);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -27781,8 +27729,8 @@ void GL_APIENTRY GL_TexStorage2DMultisampleANGLEContextANGLE(GLeglDisplayANGLE d
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(
-            angle::EntryPoint::GLTexStorage2DMultisampleANGLE);
+        GenerateContextLostErrorOnContext(dpy, ctx,
+                                          angle::EntryPoint::GLTexStorage2DMultisampleANGLE);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -27840,8 +27788,8 @@ void GL_APIENTRY GL_TexStorage3DMultisampleANGLEContextANGLE(GLeglDisplayANGLE d
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(
-            angle::EntryPoint::GLTexStorage3DMultisampleANGLE);
+        GenerateContextLostErrorOnContext(dpy, ctx,
+                                          angle::EntryPoint::GLTexStorage3DMultisampleANGLE);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -27888,7 +27836,7 @@ void GL_APIENTRY GL_GetMultisamplefvANGLEContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLGetMultisamplefvANGLE);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLGetMultisamplefvANGLE);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -27934,7 +27882,7 @@ void GL_APIENTRY GL_SampleMaskiANGLEContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLSampleMaskiANGLE);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLSampleMaskiANGLE);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -27987,8 +27935,8 @@ void GL_APIENTRY GL_GetTranslatedShaderSourceANGLEContextANGLE(GLeglDisplayANGLE
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(
-            angle::EntryPoint::GLGetTranslatedShaderSourceANGLE);
+        GenerateContextLostErrorOnContext(dpy, ctx,
+                                          angle::EntryPoint::GLGetTranslatedShaderSourceANGLE);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -28033,7 +27981,7 @@ void GL_APIENTRY GL_TrimMemoryANGLEContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLTrimMemoryANGLE);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLTrimMemoryANGLE);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -28083,8 +28031,8 @@ GL_BindMetalRasterizationRateMapANGLEContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(
-            angle::EntryPoint::GLBindMetalRasterizationRateMapANGLE);
+        GenerateContextLostErrorOnContext(dpy, ctx,
+                                          angle::EntryPoint::GLBindMetalRasterizationRateMapANGLE);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -28135,7 +28083,7 @@ void GL_APIENTRY GL_AcquireTexturesANGLEContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLAcquireTexturesANGLE);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLAcquireTexturesANGLE);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -28186,7 +28134,7 @@ void GL_APIENTRY GL_ReleaseTexturesANGLEContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLReleaseTexturesANGLE);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLReleaseTexturesANGLE);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -28237,8 +28185,8 @@ void GL_APIENTRY GL_BindUniformLocationCHROMIUMContextANGLE(GLeglDisplayANGLE dp
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(
-            angle::EntryPoint::GLBindUniformLocationCHROMIUM);
+        GenerateContextLostErrorOnContext(dpy, ctx,
+                                          angle::EntryPoint::GLBindUniformLocationCHROMIUM);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -28288,8 +28236,8 @@ void GL_APIENTRY GL_CompressedCopyTextureCHROMIUMContextANGLE(GLeglDisplayANGLE 
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(
-            angle::EntryPoint::GLCompressedCopyTextureCHROMIUM);
+        GenerateContextLostErrorOnContext(dpy, ctx,
+                                          angle::EntryPoint::GLCompressedCopyTextureCHROMIUM);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -28357,7 +28305,7 @@ void GL_APIENTRY GL_CopyTextureCHROMIUMContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLCopyTextureCHROMIUM);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLCopyTextureCHROMIUM);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -28428,7 +28376,7 @@ void GL_APIENTRY GL_CopySubTextureCHROMIUMContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLCopySubTextureCHROMIUM);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLCopySubTextureCHROMIUM);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -28476,7 +28424,7 @@ void GL_APIENTRY GL_LoseContextCHROMIUMContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLLoseContextCHROMIUM);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLLoseContextCHROMIUM);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -28529,8 +28477,8 @@ void GL_APIENTRY GL_EGLImageTargetTexStorageEXTContextANGLE(GLeglDisplayANGLE dp
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(
-            angle::EntryPoint::GLEGLImageTargetTexStorageEXT);
+        GenerateContextLostErrorOnContext(dpy, ctx,
+                                          angle::EntryPoint::GLEGLImageTargetTexStorageEXT);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -28585,8 +28533,8 @@ void GL_APIENTRY GL_DrawArraysInstancedBaseInstanceEXTContextANGLE(GLeglDisplayA
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(
-            angle::EntryPoint::GLDrawArraysInstancedBaseInstanceEXT);
+        GenerateContextLostErrorOnContext(dpy, ctx,
+                                          angle::EntryPoint::GLDrawArraysInstancedBaseInstanceEXT);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -28645,8 +28593,8 @@ void GL_APIENTRY GL_DrawElementsInstancedBaseInstanceEXTContextANGLE(GLeglDispla
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(
-            angle::EntryPoint::GLDrawElementsInstancedBaseInstanceEXT);
+        GenerateContextLostErrorOnContext(
+            dpy, ctx, angle::EntryPoint::GLDrawElementsInstancedBaseInstanceEXT);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -28709,8 +28657,8 @@ GL_DrawElementsInstancedBaseVertexBaseInstanceEXTContextANGLE(GLeglDisplayANGLE 
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(
-            angle::EntryPoint::GLDrawElementsInstancedBaseVertexBaseInstanceEXT);
+        GenerateContextLostErrorOnContext(
+            dpy, ctx, angle::EntryPoint::GLDrawElementsInstancedBaseVertexBaseInstanceEXT);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -28759,8 +28707,7 @@ void GL_APIENTRY GL_BindFragDataLocationEXTContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(
-            angle::EntryPoint::GLBindFragDataLocationEXT);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLBindFragDataLocationEXT);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -28812,8 +28759,8 @@ void GL_APIENTRY GL_BindFragDataLocationIndexedEXTContextANGLE(GLeglDisplayANGLE
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(
-            angle::EntryPoint::GLBindFragDataLocationIndexedEXT);
+        GenerateContextLostErrorOnContext(dpy, ctx,
+                                          angle::EntryPoint::GLBindFragDataLocationIndexedEXT);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -28865,7 +28812,7 @@ GLint GL_APIENTRY GL_GetFragDataIndexEXTContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLGetFragDataIndexEXT);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLGetFragDataIndexEXT);
         returnValue = GetDefaultReturnValue<angle::EntryPoint::GLGetFragDataIndexEXT, GLint>();
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
@@ -28927,8 +28874,8 @@ GLint GL_APIENTRY GL_GetProgramResourceLocationIndexEXTContextANGLE(GLeglDisplay
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(
-            angle::EntryPoint::GLGetProgramResourceLocationIndexEXT);
+        GenerateContextLostErrorOnContext(dpy, ctx,
+                                          angle::EntryPoint::GLGetProgramResourceLocationIndexEXT);
         returnValue =
             GetDefaultReturnValue<angle::EntryPoint::GLGetProgramResourceLocationIndexEXT, GLint>();
     }
@@ -28983,7 +28930,7 @@ void GL_APIENTRY GL_BufferStorageEXTContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLBufferStorageEXT);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLBufferStorageEXT);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -29037,7 +28984,7 @@ void GL_APIENTRY GL_ClearTexImageEXTContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLClearTexImageEXT);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLClearTexImageEXT);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -29099,7 +29046,7 @@ void GL_APIENTRY GL_ClearTexSubImageEXTContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLClearTexSubImageEXT);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLClearTexSubImageEXT);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -29148,7 +29095,7 @@ void GL_APIENTRY GL_ClipControlEXTContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLClipControlEXT);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLClipControlEXT);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -29218,7 +29165,7 @@ void GL_APIENTRY GL_CopyImageSubDataEXTContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLCopyImageSubDataEXT);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLCopyImageSubDataEXT);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -29271,7 +29218,7 @@ void GL_APIENTRY GL_GetObjectLabelEXTContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLGetObjectLabelEXT);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLGetObjectLabelEXT);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -29319,7 +29266,7 @@ void GL_APIENTRY GL_LabelObjectEXTContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLLabelObjectEXT);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLLabelObjectEXT);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -29365,7 +29312,7 @@ void GL_APIENTRY GL_InsertEventMarkerEXTContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLInsertEventMarkerEXT);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLInsertEventMarkerEXT);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -29407,7 +29354,7 @@ void GL_APIENTRY GL_PopGroupMarkerEXTContextANGLE(GLeglDisplayANGLE dpy, GLeglCo
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLPopGroupMarkerEXT);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLPopGroupMarkerEXT);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -29454,7 +29401,7 @@ void GL_APIENTRY GL_PushGroupMarkerEXTContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLPushGroupMarkerEXT);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLPushGroupMarkerEXT);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -29508,7 +29455,7 @@ void GL_APIENTRY GL_DiscardFramebufferEXTContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLDiscardFramebufferEXT);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLDiscardFramebufferEXT);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -29556,7 +29503,7 @@ void GL_APIENTRY GL_BeginQueryEXTContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLBeginQueryEXT);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLBeginQueryEXT);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -29603,7 +29550,7 @@ void GL_APIENTRY GL_DeleteQueriesEXTContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLDeleteQueriesEXT);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLDeleteQueriesEXT);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -29649,7 +29596,7 @@ void GL_APIENTRY GL_EndQueryEXTContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLEndQueryEXT);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLEndQueryEXT);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -29696,7 +29643,7 @@ void GL_APIENTRY GL_GenQueriesEXTContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLGenQueriesEXT);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLGenQueriesEXT);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -29741,7 +29688,7 @@ void GL_APIENTRY GL_GetInteger64vEXTContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLGetInteger64vEXT);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLGetInteger64vEXT);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -29991,7 +29938,7 @@ void GL_APIENTRY GL_GetQueryivEXTContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLGetQueryivEXT);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLGetQueryivEXT);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -30040,7 +29987,7 @@ GLboolean GL_APIENTRY GL_IsQueryEXTContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLIsQueryEXT);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLIsQueryEXT);
         returnValue = GetDefaultReturnValue<angle::EntryPoint::GLIsQueryEXT, GLboolean>();
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
@@ -30089,7 +30036,7 @@ void GL_APIENTRY GL_QueryCounterEXTContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLQueryCounterEXT);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLQueryCounterEXT);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -30134,7 +30081,7 @@ void GL_APIENTRY GL_DrawBuffersEXTContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLDrawBuffersEXT);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLDrawBuffersEXT);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -30184,8 +30131,7 @@ void GL_APIENTRY GL_BlendEquationSeparateiEXTContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(
-            angle::EntryPoint::GLBlendEquationSeparateiEXT);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLBlendEquationSeparateiEXT);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -30231,7 +30177,7 @@ void GL_APIENTRY GL_BlendEquationiEXTContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLBlendEquationiEXT);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLBlendEquationiEXT);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -30287,7 +30233,7 @@ void GL_APIENTRY GL_BlendFuncSeparateiEXTContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLBlendFuncSeparateiEXT);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLBlendFuncSeparateiEXT);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -30335,7 +30281,7 @@ void GL_APIENTRY GL_BlendFunciEXTContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLBlendFunciEXT);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLBlendFunciEXT);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -30385,7 +30331,7 @@ void GL_APIENTRY GL_ColorMaskiEXTContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLColorMaskiEXT);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLColorMaskiEXT);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -30431,7 +30377,7 @@ void GL_APIENTRY GL_DisableiEXTContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLDisableiEXT);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLDisableiEXT);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -30477,7 +30423,7 @@ void GL_APIENTRY GL_EnableiEXTContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLEnableiEXT);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLEnableiEXT);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -30529,7 +30475,7 @@ GLboolean GL_APIENTRY GL_IsEnablediEXTContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLIsEnablediEXT);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLIsEnablediEXT);
         returnValue = GetDefaultReturnValue<angle::EntryPoint::GLIsEnablediEXT, GLboolean>();
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
@@ -30586,8 +30532,7 @@ void GL_APIENTRY GL_DrawElementsBaseVertexEXTContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(
-            angle::EntryPoint::GLDrawElementsBaseVertexEXT);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLDrawElementsBaseVertexEXT);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -30646,8 +30591,8 @@ void GL_APIENTRY GL_DrawElementsInstancedBaseVertexEXTContextANGLE(GLeglDisplayA
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(
-            angle::EntryPoint::GLDrawElementsInstancedBaseVertexEXT);
+        GenerateContextLostErrorOnContext(dpy, ctx,
+                                          angle::EntryPoint::GLDrawElementsInstancedBaseVertexEXT);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -30706,8 +30651,8 @@ void GL_APIENTRY GL_DrawRangeElementsBaseVertexEXTContextANGLE(GLeglDisplayANGLE
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(
-            angle::EntryPoint::GLDrawRangeElementsBaseVertexEXT);
+        GenerateContextLostErrorOnContext(dpy, ctx,
+                                          angle::EntryPoint::GLDrawRangeElementsBaseVertexEXT);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -30767,8 +30712,8 @@ void GL_APIENTRY GL_MultiDrawElementsBaseVertexEXTContextANGLE(GLeglDisplayANGLE
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(
-            angle::EntryPoint::GLMultiDrawElementsBaseVertexEXT);
+        GenerateContextLostErrorOnContext(dpy, ctx,
+                                          angle::EntryPoint::GLMultiDrawElementsBaseVertexEXT);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -30820,7 +30765,7 @@ void GL_APIENTRY GL_DrawArraysInstancedEXTContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLDrawArraysInstancedEXT);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLDrawArraysInstancedEXT);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -30876,8 +30821,7 @@ void GL_APIENTRY GL_DrawElementsInstancedEXTContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(
-            angle::EntryPoint::GLDrawElementsInstancedEXT);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLDrawElementsInstancedEXT);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -30932,8 +30876,7 @@ void GL_APIENTRY GL_BufferStorageExternalEXTContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(
-            angle::EntryPoint::GLBufferStorageExternalEXT);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLBufferStorageExternalEXT);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -30990,8 +30933,7 @@ void GL_APIENTRY GL_FramebufferShadingRateEXTContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(
-            angle::EntryPoint::GLFramebufferShadingRateEXT);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLFramebufferShadingRateEXT);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -31042,8 +30984,8 @@ void GL_APIENTRY GL_GetFragmentShadingRatesEXTContextANGLE(GLeglDisplayANGLE dpy
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(
-            angle::EntryPoint::GLGetFragmentShadingRatesEXT);
+        GenerateContextLostErrorOnContext(dpy, ctx,
+                                          angle::EntryPoint::GLGetFragmentShadingRatesEXT);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -31089,7 +31031,7 @@ void GL_APIENTRY GL_ShadingRateEXTContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLShadingRateEXT);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLShadingRateEXT);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -31141,8 +31083,7 @@ void GL_APIENTRY GL_ShadingRateCombinerOpsEXTContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(
-            angle::EntryPoint::GLShadingRateCombinerOpsEXT);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLShadingRateCombinerOpsEXT);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -31198,7 +31139,7 @@ void GL_APIENTRY GL_FramebufferTextureEXTContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLFramebufferTextureEXT);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLFramebufferTextureEXT);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -31245,7 +31186,7 @@ void GL_APIENTRY GL_VertexAttribDivisorEXTContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLVertexAttribDivisorEXT);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLVertexAttribDivisorEXT);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -31296,8 +31237,7 @@ void GL_APIENTRY GL_FlushMappedBufferRangeEXTContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(
-            angle::EntryPoint::GLFlushMappedBufferRangeEXT);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLFlushMappedBufferRangeEXT);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -31366,7 +31306,7 @@ void *GL_APIENTRY GL_MapBufferRangeEXTContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLMapBufferRangeEXT);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLMapBufferRangeEXT);
         returnValue = GetDefaultReturnValue<angle::EntryPoint::GLMapBufferRangeEXT, void *>();
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
@@ -31421,7 +31361,7 @@ void GL_APIENTRY GL_BufferStorageMemEXTContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLBufferStorageMemEXT);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLBufferStorageMemEXT);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -31468,7 +31408,7 @@ void GL_APIENTRY GL_CreateMemoryObjectsEXTContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLCreateMemoryObjectsEXT);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLCreateMemoryObjectsEXT);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -31516,7 +31456,7 @@ void GL_APIENTRY GL_DeleteMemoryObjectsEXTContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLDeleteMemoryObjectsEXT);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLDeleteMemoryObjectsEXT);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -31568,8 +31508,8 @@ void GL_APIENTRY GL_GetMemoryObjectParameterivEXTContextANGLE(GLeglDisplayANGLE 
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(
-            angle::EntryPoint::GLGetMemoryObjectParameterivEXT);
+        GenerateContextLostErrorOnContext(dpy, ctx,
+                                          angle::EntryPoint::GLGetMemoryObjectParameterivEXT);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -31615,7 +31555,7 @@ void GL_APIENTRY GL_GetUnsignedBytevEXTContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLGetUnsignedBytevEXT);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLGetUnsignedBytevEXT);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -31663,7 +31603,7 @@ void GL_APIENTRY GL_GetUnsignedBytei_vEXTContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLGetUnsignedBytei_vEXT);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLGetUnsignedBytei_vEXT);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -31713,7 +31653,7 @@ GLboolean GL_APIENTRY GL_IsMemoryObjectEXTContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLIsMemoryObjectEXT);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLIsMemoryObjectEXT);
         returnValue = GetDefaultReturnValue<angle::EntryPoint::GLIsMemoryObjectEXT, GLboolean>();
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
@@ -31766,8 +31706,8 @@ void GL_APIENTRY GL_MemoryObjectParameterivEXTContextANGLE(GLeglDisplayANGLE dpy
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(
-            angle::EntryPoint::GLMemoryObjectParameterivEXT);
+        GenerateContextLostErrorOnContext(dpy, ctx,
+                                          angle::EntryPoint::GLMemoryObjectParameterivEXT);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -31826,7 +31766,7 @@ void GL_APIENTRY GL_TexStorageMem2DEXTContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLTexStorageMem2DEXT);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLTexStorageMem2DEXT);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -31888,8 +31828,8 @@ void GL_APIENTRY GL_TexStorageMem2DMultisampleEXTContextANGLE(GLeglDisplayANGLE 
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(
-            angle::EntryPoint::GLTexStorageMem2DMultisampleEXT);
+        GenerateContextLostErrorOnContext(dpy, ctx,
+                                          angle::EntryPoint::GLTexStorageMem2DMultisampleEXT);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -31949,7 +31889,7 @@ void GL_APIENTRY GL_TexStorageMem3DEXTContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLTexStorageMem3DEXT);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLTexStorageMem3DEXT);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -32014,8 +31954,8 @@ void GL_APIENTRY GL_TexStorageMem3DMultisampleEXTContextANGLE(GLeglDisplayANGLE 
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(
-            angle::EntryPoint::GLTexStorageMem3DMultisampleEXT);
+        GenerateContextLostErrorOnContext(dpy, ctx,
+                                          angle::EntryPoint::GLTexStorageMem3DMultisampleEXT);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -32068,7 +32008,7 @@ void GL_APIENTRY GL_ImportMemoryFdEXTContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLImportMemoryFdEXT);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLImportMemoryFdEXT);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -32121,7 +32061,7 @@ void GL_APIENTRY GL_MultiDrawArraysEXTContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLMultiDrawArraysEXT);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLMultiDrawArraysEXT);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -32176,7 +32116,7 @@ void GL_APIENTRY GL_MultiDrawElementsEXTContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLMultiDrawElementsEXT);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLMultiDrawElementsEXT);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -32228,8 +32168,8 @@ void GL_APIENTRY GL_MultiDrawArraysIndirectEXTContextANGLE(GLeglDisplayANGLE dpy
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(
-            angle::EntryPoint::GLMultiDrawArraysIndirectEXT);
+        GenerateContextLostErrorOnContext(dpy, ctx,
+                                          angle::EntryPoint::GLMultiDrawArraysIndirectEXT);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -32284,8 +32224,8 @@ void GL_APIENTRY GL_MultiDrawElementsIndirectEXTContextANGLE(GLeglDisplayANGLE d
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(
-            angle::EntryPoint::GLMultiDrawElementsIndirectEXT);
+        GenerateContextLostErrorOnContext(dpy, ctx,
+                                          angle::EntryPoint::GLMultiDrawElementsIndirectEXT);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -32348,8 +32288,8 @@ void GL_APIENTRY GL_FramebufferTexture2DMultisampleEXTContextANGLE(GLeglDisplayA
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(
-            angle::EntryPoint::GLFramebufferTexture2DMultisampleEXT);
+        GenerateContextLostErrorOnContext(dpy, ctx,
+                                          angle::EntryPoint::GLFramebufferTexture2DMultisampleEXT);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -32403,8 +32343,8 @@ void GL_APIENTRY GL_RenderbufferStorageMultisampleEXTContextANGLE(GLeglDisplayAN
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(
-            angle::EntryPoint::GLRenderbufferStorageMultisampleEXT);
+        GenerateContextLostErrorOnContext(dpy, ctx,
+                                          angle::EntryPoint::GLRenderbufferStorageMultisampleEXT);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -32450,7 +32390,7 @@ void GL_APIENTRY GL_PolygonOffsetClampEXTContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLPolygonOffsetClampEXT);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLPolygonOffsetClampEXT);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -32504,8 +32444,7 @@ void GL_APIENTRY GL_PrimitiveBoundingBoxEXTContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(
-            angle::EntryPoint::GLPrimitiveBoundingBoxEXT);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLPrimitiveBoundingBoxEXT);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -32607,7 +32546,7 @@ void GL_APIENTRY GL_GetnUniformfvEXTContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLGetnUniformfvEXT);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLGetnUniformfvEXT);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -32659,7 +32598,7 @@ void GL_APIENTRY GL_GetnUniformivEXTContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLGetnUniformivEXT);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLGetnUniformivEXT);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -32719,7 +32658,7 @@ void GL_APIENTRY GL_ReadnPixelsEXTContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLReadnPixelsEXT);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLReadnPixelsEXT);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -32765,7 +32704,7 @@ void GL_APIENTRY GL_DeleteSemaphoresEXTContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLDeleteSemaphoresEXT);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLDeleteSemaphoresEXT);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -32811,7 +32750,7 @@ void GL_APIENTRY GL_GenSemaphoresEXTContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLGenSemaphoresEXT);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLGenSemaphoresEXT);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -32862,8 +32801,8 @@ void GL_APIENTRY GL_GetSemaphoreParameterui64vEXTContextANGLE(GLeglDisplayANGLE 
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(
-            angle::EntryPoint::GLGetSemaphoreParameterui64vEXT);
+        GenerateContextLostErrorOnContext(dpy, ctx,
+                                          angle::EntryPoint::GLGetSemaphoreParameterui64vEXT);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -32911,7 +32850,7 @@ GLboolean GL_APIENTRY GL_IsSemaphoreEXTContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLIsSemaphoreEXT);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLIsSemaphoreEXT);
         returnValue = GetDefaultReturnValue<angle::EntryPoint::GLIsSemaphoreEXT, GLboolean>();
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
@@ -32963,8 +32902,8 @@ void GL_APIENTRY GL_SemaphoreParameterui64vEXTContextANGLE(GLeglDisplayANGLE dpy
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(
-            angle::EntryPoint::GLSemaphoreParameterui64vEXT);
+        GenerateContextLostErrorOnContext(dpy, ctx,
+                                          angle::EntryPoint::GLSemaphoreParameterui64vEXT);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -33024,7 +32963,7 @@ void GL_APIENTRY GL_SignalSemaphoreEXTContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLSignalSemaphoreEXT);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLSignalSemaphoreEXT);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -33083,7 +33022,7 @@ void GL_APIENTRY GL_WaitSemaphoreEXTContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLWaitSemaphoreEXT);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLWaitSemaphoreEXT);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -33133,7 +33072,7 @@ void GL_APIENTRY GL_ImportSemaphoreFdEXTContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLImportSemaphoreFdEXT);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLImportSemaphoreFdEXT);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -33182,7 +33121,7 @@ void GL_APIENTRY GL_ActiveShaderProgramEXTContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLActiveShaderProgramEXT);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLActiveShaderProgramEXT);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -33226,7 +33165,7 @@ void GL_APIENTRY GL_BindProgramPipelineEXTContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLBindProgramPipelineEXT);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLBindProgramPipelineEXT);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -33282,8 +33221,7 @@ GLuint GL_APIENTRY GL_CreateShaderProgramvEXTContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(
-            angle::EntryPoint::GLCreateShaderProgramvEXT);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLCreateShaderProgramvEXT);
         returnValue = GetDefaultReturnValue<angle::EntryPoint::GLCreateShaderProgramvEXT, GLuint>();
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
@@ -33332,8 +33270,7 @@ void GL_APIENTRY GL_DeleteProgramPipelinesEXTContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(
-            angle::EntryPoint::GLDeleteProgramPipelinesEXT);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLDeleteProgramPipelinesEXT);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -33379,7 +33316,7 @@ void GL_APIENTRY GL_GenProgramPipelinesEXTContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLGenProgramPipelinesEXT);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLGenProgramPipelinesEXT);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -33431,8 +33368,8 @@ void GL_APIENTRY GL_GetProgramPipelineInfoLogEXTContextANGLE(GLeglDisplayANGLE d
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(
-            angle::EntryPoint::GLGetProgramPipelineInfoLogEXT);
+        GenerateContextLostErrorOnContext(dpy, ctx,
+                                          angle::EntryPoint::GLGetProgramPipelineInfoLogEXT);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -33482,8 +33419,7 @@ void GL_APIENTRY GL_GetProgramPipelineivEXTContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(
-            angle::EntryPoint::GLGetProgramPipelineivEXT);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLGetProgramPipelineivEXT);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -33532,7 +33468,7 @@ GLboolean GL_APIENTRY GL_IsProgramPipelineEXTContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLIsProgramPipelineEXT);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLIsProgramPipelineEXT);
         returnValue = GetDefaultReturnValue<angle::EntryPoint::GLIsProgramPipelineEXT, GLboolean>();
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
@@ -33582,7 +33518,7 @@ void GL_APIENTRY GL_ProgramParameteriEXTContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLProgramParameteriEXT);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLProgramParameteriEXT);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -33632,7 +33568,7 @@ void GL_APIENTRY GL_ProgramUniform1fEXTContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLProgramUniform1fEXT);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLProgramUniform1fEXT);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -33684,7 +33620,7 @@ void GL_APIENTRY GL_ProgramUniform1fvEXTContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLProgramUniform1fvEXT);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLProgramUniform1fvEXT);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -33734,7 +33670,7 @@ void GL_APIENTRY GL_ProgramUniform1iEXTContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLProgramUniform1iEXT);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLProgramUniform1iEXT);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -33786,7 +33722,7 @@ void GL_APIENTRY GL_ProgramUniform1ivEXTContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLProgramUniform1ivEXT);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLProgramUniform1ivEXT);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -33836,7 +33772,7 @@ void GL_APIENTRY GL_ProgramUniform1uiEXTContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLProgramUniform1uiEXT);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLProgramUniform1uiEXT);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -33888,7 +33824,7 @@ void GL_APIENTRY GL_ProgramUniform1uivEXTContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLProgramUniform1uivEXT);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLProgramUniform1uivEXT);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -33940,7 +33876,7 @@ void GL_APIENTRY GL_ProgramUniform2fEXTContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLProgramUniform2fEXT);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLProgramUniform2fEXT);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -33992,7 +33928,7 @@ void GL_APIENTRY GL_ProgramUniform2fvEXTContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLProgramUniform2fvEXT);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLProgramUniform2fvEXT);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -34044,7 +33980,7 @@ void GL_APIENTRY GL_ProgramUniform2iEXTContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLProgramUniform2iEXT);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLProgramUniform2iEXT);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -34096,7 +34032,7 @@ void GL_APIENTRY GL_ProgramUniform2ivEXTContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLProgramUniform2ivEXT);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLProgramUniform2ivEXT);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -34148,7 +34084,7 @@ void GL_APIENTRY GL_ProgramUniform2uiEXTContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLProgramUniform2uiEXT);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLProgramUniform2uiEXT);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -34200,7 +34136,7 @@ void GL_APIENTRY GL_ProgramUniform2uivEXTContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLProgramUniform2uivEXT);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLProgramUniform2uivEXT);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -34253,7 +34189,7 @@ void GL_APIENTRY GL_ProgramUniform3fEXTContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLProgramUniform3fEXT);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLProgramUniform3fEXT);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -34305,7 +34241,7 @@ void GL_APIENTRY GL_ProgramUniform3fvEXTContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLProgramUniform3fvEXT);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLProgramUniform3fvEXT);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -34358,7 +34294,7 @@ void GL_APIENTRY GL_ProgramUniform3iEXTContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLProgramUniform3iEXT);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLProgramUniform3iEXT);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -34410,7 +34346,7 @@ void GL_APIENTRY GL_ProgramUniform3ivEXTContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLProgramUniform3ivEXT);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLProgramUniform3ivEXT);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -34463,7 +34399,7 @@ void GL_APIENTRY GL_ProgramUniform3uiEXTContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLProgramUniform3uiEXT);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLProgramUniform3uiEXT);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -34515,7 +34451,7 @@ void GL_APIENTRY GL_ProgramUniform3uivEXTContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLProgramUniform3uivEXT);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLProgramUniform3uivEXT);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -34569,7 +34505,7 @@ void GL_APIENTRY GL_ProgramUniform4fEXTContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLProgramUniform4fEXT);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLProgramUniform4fEXT);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -34621,7 +34557,7 @@ void GL_APIENTRY GL_ProgramUniform4fvEXTContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLProgramUniform4fvEXT);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLProgramUniform4fvEXT);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -34675,7 +34611,7 @@ void GL_APIENTRY GL_ProgramUniform4iEXTContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLProgramUniform4iEXT);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLProgramUniform4iEXT);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -34727,7 +34663,7 @@ void GL_APIENTRY GL_ProgramUniform4ivEXTContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLProgramUniform4ivEXT);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLProgramUniform4ivEXT);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -34781,7 +34717,7 @@ void GL_APIENTRY GL_ProgramUniform4uiEXTContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLProgramUniform4uiEXT);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLProgramUniform4uiEXT);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -34833,7 +34769,7 @@ void GL_APIENTRY GL_ProgramUniform4uivEXTContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLProgramUniform4uivEXT);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLProgramUniform4uivEXT);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -34888,8 +34824,8 @@ void GL_APIENTRY GL_ProgramUniformMatrix2fvEXTContextANGLE(GLeglDisplayANGLE dpy
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(
-            angle::EntryPoint::GLProgramUniformMatrix2fvEXT);
+        GenerateContextLostErrorOnContext(dpy, ctx,
+                                          angle::EntryPoint::GLProgramUniformMatrix2fvEXT);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -34944,8 +34880,8 @@ void GL_APIENTRY GL_ProgramUniformMatrix2x3fvEXTContextANGLE(GLeglDisplayANGLE d
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(
-            angle::EntryPoint::GLProgramUniformMatrix2x3fvEXT);
+        GenerateContextLostErrorOnContext(dpy, ctx,
+                                          angle::EntryPoint::GLProgramUniformMatrix2x3fvEXT);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -35000,8 +34936,8 @@ void GL_APIENTRY GL_ProgramUniformMatrix2x4fvEXTContextANGLE(GLeglDisplayANGLE d
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(
-            angle::EntryPoint::GLProgramUniformMatrix2x4fvEXT);
+        GenerateContextLostErrorOnContext(dpy, ctx,
+                                          angle::EntryPoint::GLProgramUniformMatrix2x4fvEXT);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -35056,8 +34992,8 @@ void GL_APIENTRY GL_ProgramUniformMatrix3fvEXTContextANGLE(GLeglDisplayANGLE dpy
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(
-            angle::EntryPoint::GLProgramUniformMatrix3fvEXT);
+        GenerateContextLostErrorOnContext(dpy, ctx,
+                                          angle::EntryPoint::GLProgramUniformMatrix3fvEXT);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -35112,8 +35048,8 @@ void GL_APIENTRY GL_ProgramUniformMatrix3x2fvEXTContextANGLE(GLeglDisplayANGLE d
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(
-            angle::EntryPoint::GLProgramUniformMatrix3x2fvEXT);
+        GenerateContextLostErrorOnContext(dpy, ctx,
+                                          angle::EntryPoint::GLProgramUniformMatrix3x2fvEXT);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -35168,8 +35104,8 @@ void GL_APIENTRY GL_ProgramUniformMatrix3x4fvEXTContextANGLE(GLeglDisplayANGLE d
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(
-            angle::EntryPoint::GLProgramUniformMatrix3x4fvEXT);
+        GenerateContextLostErrorOnContext(dpy, ctx,
+                                          angle::EntryPoint::GLProgramUniformMatrix3x4fvEXT);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -35224,8 +35160,8 @@ void GL_APIENTRY GL_ProgramUniformMatrix4fvEXTContextANGLE(GLeglDisplayANGLE dpy
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(
-            angle::EntryPoint::GLProgramUniformMatrix4fvEXT);
+        GenerateContextLostErrorOnContext(dpy, ctx,
+                                          angle::EntryPoint::GLProgramUniformMatrix4fvEXT);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -35280,8 +35216,8 @@ void GL_APIENTRY GL_ProgramUniformMatrix4x2fvEXTContextANGLE(GLeglDisplayANGLE d
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(
-            angle::EntryPoint::GLProgramUniformMatrix4x2fvEXT);
+        GenerateContextLostErrorOnContext(dpy, ctx,
+                                          angle::EntryPoint::GLProgramUniformMatrix4x2fvEXT);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -35336,8 +35272,8 @@ void GL_APIENTRY GL_ProgramUniformMatrix4x3fvEXTContextANGLE(GLeglDisplayANGLE d
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(
-            angle::EntryPoint::GLProgramUniformMatrix4x3fvEXT);
+        GenerateContextLostErrorOnContext(dpy, ctx,
+                                          angle::EntryPoint::GLProgramUniformMatrix4x3fvEXT);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -35388,7 +35324,7 @@ void GL_APIENTRY GL_UseProgramStagesEXTContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLUseProgramStagesEXT);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLUseProgramStagesEXT);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -35433,8 +35369,8 @@ void GL_APIENTRY GL_ValidateProgramPipelineEXTContextANGLE(GLeglDisplayANGLE dpy
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(
-            angle::EntryPoint::GLValidateProgramPipelineEXT);
+        GenerateContextLostErrorOnContext(dpy, ctx,
+                                          angle::EntryPoint::GLValidateProgramPipelineEXT);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -35475,8 +35411,8 @@ void GL_APIENTRY GL_FramebufferFetchBarrierEXTContextANGLE(GLeglDisplayANGLE dpy
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(
-            angle::EntryPoint::GLFramebufferFetchBarrierEXT);
+        GenerateContextLostErrorOnContext(dpy, ctx,
+                                          angle::EntryPoint::GLFramebufferFetchBarrierEXT);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -35522,7 +35458,7 @@ void GL_APIENTRY GL_PatchParameteriEXTContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLPatchParameteriEXT);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLPatchParameteriEXT);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -35573,8 +35509,7 @@ void GL_APIENTRY GL_GetSamplerParameterIivEXTContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(
-            angle::EntryPoint::GLGetSamplerParameterIivEXT);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLGetSamplerParameterIivEXT);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -35625,8 +35560,8 @@ void GL_APIENTRY GL_GetSamplerParameterIuivEXTContextANGLE(GLeglDisplayANGLE dpy
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(
-            angle::EntryPoint::GLGetSamplerParameterIuivEXT);
+        GenerateContextLostErrorOnContext(dpy, ctx,
+                                          angle::EntryPoint::GLGetSamplerParameterIuivEXT);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -35676,7 +35611,7 @@ void GL_APIENTRY GL_GetTexParameterIivEXTContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLGetTexParameterIivEXT);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLGetTexParameterIivEXT);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -35726,7 +35661,7 @@ void GL_APIENTRY GL_GetTexParameterIuivEXTContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLGetTexParameterIuivEXT);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLGetTexParameterIuivEXT);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -35777,7 +35712,7 @@ void GL_APIENTRY GL_SamplerParameterIivEXTContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLSamplerParameterIivEXT);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLSamplerParameterIivEXT);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -35828,8 +35763,7 @@ void GL_APIENTRY GL_SamplerParameterIuivEXTContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(
-            angle::EntryPoint::GLSamplerParameterIuivEXT);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLSamplerParameterIuivEXT);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -35878,7 +35812,7 @@ void GL_APIENTRY GL_TexParameterIivEXTContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLTexParameterIivEXT);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLTexParameterIivEXT);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -35927,7 +35861,7 @@ void GL_APIENTRY GL_TexParameterIuivEXTContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLTexParameterIuivEXT);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLTexParameterIuivEXT);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -35977,7 +35911,7 @@ void GL_APIENTRY GL_TexBufferEXTContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLTexBufferEXT);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLTexBufferEXT);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -36032,7 +35966,7 @@ void GL_APIENTRY GL_TexBufferRangeEXTContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLTexBufferRangeEXT);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLTexBufferRangeEXT);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -36085,7 +36019,7 @@ void GL_APIENTRY GL_TexStorage2DEXTContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLTexStorage2DEXT);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLTexStorage2DEXT);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -36140,7 +36074,7 @@ void GL_APIENTRY GL_TexStorage3DEXTContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLTexStorage3DEXT);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLTexStorage3DEXT);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -36197,7 +36131,7 @@ void GL_APIENTRY GL_TexStorageAttribs2DEXTContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLTexStorageAttribs2DEXT);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLTexStorageAttribs2DEXT);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -36255,7 +36189,7 @@ void GL_APIENTRY GL_TexStorageAttribs3DEXTContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLTexStorageAttribs3DEXT);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLTexStorageAttribs3DEXT);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -36295,7 +36229,7 @@ void GL_APIENTRY GL_BlendBarrierKHRContextANGLE(GLeglDisplayANGLE dpy, GLeglCont
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLBlendBarrierKHR);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLBlendBarrierKHR);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -36340,8 +36274,7 @@ void GL_APIENTRY GL_DebugMessageCallbackKHRContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(
-            angle::EntryPoint::GLDebugMessageCallbackKHR);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLDebugMessageCallbackKHR);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -36397,7 +36330,7 @@ void GL_APIENTRY GL_DebugMessageControlKHRContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLDebugMessageControlKHR);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLDebugMessageControlKHR);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -36452,7 +36385,7 @@ void GL_APIENTRY GL_DebugMessageInsertKHRContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLDebugMessageInsertKHR);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLDebugMessageInsertKHR);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -36516,7 +36449,7 @@ GLuint GL_APIENTRY GL_GetDebugMessageLogKHRContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLGetDebugMessageLogKHR);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLGetDebugMessageLogKHR);
         returnValue = GetDefaultReturnValue<angle::EntryPoint::GLGetDebugMessageLogKHR, GLuint>();
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
@@ -36571,7 +36504,7 @@ void GL_APIENTRY GL_GetObjectLabelKHRContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLGetObjectLabelKHR);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLGetObjectLabelKHR);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -36621,7 +36554,7 @@ void GL_APIENTRY GL_GetObjectPtrLabelKHRContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLGetObjectPtrLabelKHR);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLGetObjectPtrLabelKHR);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -36666,7 +36599,7 @@ void GL_APIENTRY GL_GetPointervKHRContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLGetPointervKHR);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLGetPointervKHR);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -36715,7 +36648,7 @@ void GL_APIENTRY GL_ObjectLabelKHRContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLObjectLabelKHR);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLObjectLabelKHR);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -36762,7 +36695,7 @@ void GL_APIENTRY GL_ObjectPtrLabelKHRContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLObjectPtrLabelKHR);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLObjectPtrLabelKHR);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -36803,7 +36736,7 @@ void GL_APIENTRY GL_PopDebugGroupKHRContextANGLE(GLeglDisplayANGLE dpy, GLeglCon
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLPopDebugGroupKHR);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLPopDebugGroupKHR);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -36852,7 +36785,7 @@ void GL_APIENTRY GL_PushDebugGroupKHRContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLPushDebugGroupKHR);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLPushDebugGroupKHR);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -36894,8 +36827,8 @@ void GL_APIENTRY GL_MaxShaderCompilerThreadsKHRContextANGLE(GLeglDisplayANGLE dp
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(
-            angle::EntryPoint::GLMaxShaderCompilerThreadsKHR);
+        GenerateContextLostErrorOnContext(dpy, ctx,
+                                          angle::EntryPoint::GLMaxShaderCompilerThreadsKHR);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -36997,7 +36930,7 @@ void GL_APIENTRY GL_GetnUniformfvKHRContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLGetnUniformfvKHR);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLGetnUniformfvKHR);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -37049,7 +36982,7 @@ void GL_APIENTRY GL_GetnUniformivKHRContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLGetnUniformivKHR);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLGetnUniformivKHR);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -37101,7 +37034,7 @@ void GL_APIENTRY GL_GetnUniformuivKHRContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLGetnUniformuivKHR);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLGetnUniformuivKHR);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -37161,7 +37094,7 @@ void GL_APIENTRY GL_ReadnPixelsKHRContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLReadnPixelsKHR);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLReadnPixelsKHR);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -37215,8 +37148,7 @@ void GL_APIENTRY GL_FramebufferParameteriMESAContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(
-            angle::EntryPoint::GLFramebufferParameteriMESA);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLFramebufferParameteriMESA);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -37268,8 +37200,8 @@ void GL_APIENTRY GL_GetFramebufferParameterivMESAContextANGLE(GLeglDisplayANGLE 
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(
-            angle::EntryPoint::GLGetFramebufferParameterivMESA);
+        GenerateContextLostErrorOnContext(dpy, ctx,
+                                          angle::EntryPoint::GLGetFramebufferParameterivMESA);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -37315,7 +37247,7 @@ void GL_APIENTRY GL_DeleteFencesNVContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLDeleteFencesNV);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLDeleteFencesNV);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -37359,7 +37291,7 @@ void GL_APIENTRY GL_FinishFenceNVContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLFinishFenceNV);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLFinishFenceNV);
     }
     egl::Display::GetCurrentThreadUnlockedTailCall()->run(nullptr);
 }
@@ -37405,7 +37337,7 @@ void GL_APIENTRY GL_GenFencesNVContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLGenFencesNV);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLGenFencesNV);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -37453,7 +37385,7 @@ void GL_APIENTRY GL_GetFenceivNVContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLGetFenceivNV);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLGetFenceivNV);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -37501,7 +37433,7 @@ GLboolean GL_APIENTRY GL_IsFenceNVContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLIsFenceNV);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLIsFenceNV);
         returnValue = GetDefaultReturnValue<angle::EntryPoint::GLIsFenceNV, GLboolean>();
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
@@ -37549,7 +37481,7 @@ void GL_APIENTRY GL_SetFenceNVContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLSetFenceNV);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLSetFenceNV);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -37598,7 +37530,7 @@ GLboolean GL_APIENTRY GL_TestFenceNVContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLTestFenceNV);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLTestFenceNV);
         returnValue = GetDefaultReturnValue<angle::EntryPoint::GLTestFenceNV, GLboolean>();
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
@@ -37660,7 +37592,7 @@ void GL_APIENTRY GL_BlitFramebufferNVContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLBlitFramebufferNV);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLBlitFramebufferNV);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -37708,7 +37640,7 @@ void GL_APIENTRY GL_PolygonModeNVContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLPolygonModeNV);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLPolygonModeNV);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -37760,8 +37692,8 @@ void GL_APIENTRY GL_EGLImageTargetRenderbufferStorageOESContextANGLE(GLeglDispla
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(
-            angle::EntryPoint::GLEGLImageTargetRenderbufferStorageOES);
+        GenerateContextLostErrorOnContext(
+            dpy, ctx, angle::EntryPoint::GLEGLImageTargetRenderbufferStorageOES);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -37814,8 +37746,8 @@ void GL_APIENTRY GL_EGLImageTargetTexture2DOESContextANGLE(GLeglDisplayANGLE dpy
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(
-            angle::EntryPoint::GLEGLImageTargetTexture2DOES);
+        GenerateContextLostErrorOnContext(dpy, ctx,
+                                          angle::EntryPoint::GLEGLImageTargetTexture2DOES);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -37860,7 +37792,7 @@ void GL_APIENTRY GL_BlendEquationOESContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLBlendEquationOES);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLBlendEquationOES);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -37930,7 +37862,7 @@ void GL_APIENTRY GL_CopyImageSubDataOESContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLCopyImageSubDataOES);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLCopyImageSubDataOES);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -37980,8 +37912,7 @@ void GL_APIENTRY GL_BlendEquationSeparateiOESContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(
-            angle::EntryPoint::GLBlendEquationSeparateiOES);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLBlendEquationSeparateiOES);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -38027,7 +37958,7 @@ void GL_APIENTRY GL_BlendEquationiOESContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLBlendEquationiOES);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLBlendEquationiOES);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -38083,7 +38014,7 @@ void GL_APIENTRY GL_BlendFuncSeparateiOESContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLBlendFuncSeparateiOES);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLBlendFuncSeparateiOES);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -38131,7 +38062,7 @@ void GL_APIENTRY GL_BlendFunciOESContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLBlendFunciOES);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLBlendFunciOES);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -38181,7 +38112,7 @@ void GL_APIENTRY GL_ColorMaskiOESContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLColorMaskiOES);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLColorMaskiOES);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -38227,7 +38158,7 @@ void GL_APIENTRY GL_DisableiOESContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLDisableiOES);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLDisableiOES);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -38273,7 +38204,7 @@ void GL_APIENTRY GL_EnableiOESContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLEnableiOES);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLEnableiOES);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -38325,7 +38256,7 @@ GLboolean GL_APIENTRY GL_IsEnablediOESContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLIsEnablediOES);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLIsEnablediOES);
         returnValue = GetDefaultReturnValue<angle::EntryPoint::GLIsEnablediOES, GLboolean>();
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
@@ -38382,8 +38313,7 @@ void GL_APIENTRY GL_DrawElementsBaseVertexOESContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(
-            angle::EntryPoint::GLDrawElementsBaseVertexOES);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLDrawElementsBaseVertexOES);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -38442,8 +38372,8 @@ void GL_APIENTRY GL_DrawElementsInstancedBaseVertexOESContextANGLE(GLeglDisplayA
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(
-            angle::EntryPoint::GLDrawElementsInstancedBaseVertexOES);
+        GenerateContextLostErrorOnContext(dpy, ctx,
+                                          angle::EntryPoint::GLDrawElementsInstancedBaseVertexOES);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -38502,8 +38432,8 @@ void GL_APIENTRY GL_DrawRangeElementsBaseVertexOESContextANGLE(GLeglDisplayANGLE
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(
-            angle::EntryPoint::GLDrawRangeElementsBaseVertexOES);
+        GenerateContextLostErrorOnContext(dpy, ctx,
+                                          angle::EntryPoint::GLDrawRangeElementsBaseVertexOES);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -38551,7 +38481,7 @@ void GL_APIENTRY GL_DrawTexfOESContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLDrawTexfOES);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLDrawTexfOES);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -38595,7 +38525,7 @@ void GL_APIENTRY GL_DrawTexfvOESContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLDrawTexfvOES);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLDrawTexfvOES);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -38643,7 +38573,7 @@ void GL_APIENTRY GL_DrawTexiOESContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLDrawTexiOES);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLDrawTexiOES);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -38687,7 +38617,7 @@ void GL_APIENTRY GL_DrawTexivOESContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLDrawTexivOES);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLDrawTexivOES);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -38735,7 +38665,7 @@ void GL_APIENTRY GL_DrawTexsOESContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLDrawTexsOES);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLDrawTexsOES);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -38779,7 +38709,7 @@ void GL_APIENTRY GL_DrawTexsvOESContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLDrawTexsvOES);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLDrawTexsvOES);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -38828,7 +38758,7 @@ void GL_APIENTRY GL_DrawTexxOESContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLDrawTexxOES);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLDrawTexxOES);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -38872,7 +38802,7 @@ void GL_APIENTRY GL_DrawTexxvOESContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLDrawTexxvOES);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLDrawTexxvOES);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -38918,7 +38848,7 @@ void GL_APIENTRY GL_BindFramebufferOESContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLBindFramebufferOES);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLBindFramebufferOES);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -38964,7 +38894,7 @@ void GL_APIENTRY GL_BindRenderbufferOESContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLBindRenderbufferOES);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLBindRenderbufferOES);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -39014,8 +38944,7 @@ GLenum GL_APIENTRY GL_CheckFramebufferStatusOESContextANGLE(GLeglDisplayANGLE dp
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(
-            angle::EntryPoint::GLCheckFramebufferStatusOES);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLCheckFramebufferStatusOES);
         returnValue =
             GetDefaultReturnValue<angle::EntryPoint::GLCheckFramebufferStatusOES, GLenum>();
     }
@@ -39065,7 +38994,7 @@ void GL_APIENTRY GL_DeleteFramebuffersOESContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLDeleteFramebuffersOES);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLDeleteFramebuffersOES);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -39113,7 +39042,7 @@ void GL_APIENTRY GL_DeleteRenderbuffersOESContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLDeleteRenderbuffersOES);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLDeleteRenderbuffersOES);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -39167,8 +39096,8 @@ void GL_APIENTRY GL_FramebufferRenderbufferOESContextANGLE(GLeglDisplayANGLE dpy
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(
-            angle::EntryPoint::GLFramebufferRenderbufferOES);
+        GenerateContextLostErrorOnContext(dpy, ctx,
+                                          angle::EntryPoint::GLFramebufferRenderbufferOES);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -39228,8 +39157,7 @@ void GL_APIENTRY GL_FramebufferTexture2DOESContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(
-            angle::EntryPoint::GLFramebufferTexture2DOES);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLFramebufferTexture2DOES);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -39275,7 +39203,7 @@ void GL_APIENTRY GL_GenFramebuffersOESContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLGenFramebuffersOES);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLGenFramebuffersOES);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -39321,7 +39249,7 @@ void GL_APIENTRY GL_GenRenderbuffersOESContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLGenRenderbuffersOES);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLGenRenderbuffersOES);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -39366,7 +39294,7 @@ void GL_APIENTRY GL_GenerateMipmapOESContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLGenerateMipmapOES);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLGenerateMipmapOES);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -39419,8 +39347,8 @@ void GL_APIENTRY GL_GetFramebufferAttachmentParameterivOESContextANGLE(GLeglDisp
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(
-            angle::EntryPoint::GLGetFramebufferAttachmentParameterivOES);
+        GenerateContextLostErrorOnContext(
+            dpy, ctx, angle::EntryPoint::GLGetFramebufferAttachmentParameterivOES);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -39471,8 +39399,8 @@ void GL_APIENTRY GL_GetRenderbufferParameterivOESContextANGLE(GLeglDisplayANGLE 
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(
-            angle::EntryPoint::GLGetRenderbufferParameterivOES);
+        GenerateContextLostErrorOnContext(dpy, ctx,
+                                          angle::EntryPoint::GLGetRenderbufferParameterivOES);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -39520,7 +39448,7 @@ GLboolean GL_APIENTRY GL_IsFramebufferOESContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLIsFramebufferOES);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLIsFramebufferOES);
         returnValue = GetDefaultReturnValue<angle::EntryPoint::GLIsFramebufferOES, GLboolean>();
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
@@ -39572,7 +39500,7 @@ GLboolean GL_APIENTRY GL_IsRenderbufferOESContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLIsRenderbufferOES);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLIsRenderbufferOES);
         returnValue = GetDefaultReturnValue<angle::EntryPoint::GLIsRenderbufferOES, GLboolean>();
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
@@ -39625,7 +39553,7 @@ void GL_APIENTRY GL_RenderbufferStorageOESContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLRenderbufferStorageOES);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLRenderbufferStorageOES);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -39681,7 +39609,7 @@ void GL_APIENTRY GL_FramebufferTextureOESContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLFramebufferTextureOES);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLFramebufferTextureOES);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -39735,7 +39663,7 @@ void GL_APIENTRY GL_GetProgramBinaryOESContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLGetProgramBinaryOES);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLGetProgramBinaryOES);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -39787,7 +39715,7 @@ void GL_APIENTRY GL_ProgramBinaryOESContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLProgramBinaryOES);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLProgramBinaryOES);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -39837,7 +39765,7 @@ void GL_APIENTRY GL_GetBufferPointervOESContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLGetBufferPointervOES);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLGetBufferPointervOES);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -39889,7 +39817,7 @@ void *GL_APIENTRY GL_MapBufferOESContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLMapBufferOES);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLMapBufferOES);
         returnValue = GetDefaultReturnValue<angle::EntryPoint::GLMapBufferOES, void *>();
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
@@ -39941,7 +39869,7 @@ GLboolean GL_APIENTRY GL_UnmapBufferOESContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLUnmapBufferOES);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLUnmapBufferOES);
         returnValue = GetDefaultReturnValue<angle::EntryPoint::GLUnmapBufferOES, GLboolean>();
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
@@ -39987,8 +39915,7 @@ void GL_APIENTRY GL_CurrentPaletteMatrixOESContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(
-            angle::EntryPoint::GLCurrentPaletteMatrixOES);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLCurrentPaletteMatrixOES);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -40030,8 +39957,8 @@ void GL_APIENTRY GL_LoadPaletteFromModelViewMatrixOESContextANGLE(GLeglDisplayAN
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(
-            angle::EntryPoint::GLLoadPaletteFromModelViewMatrixOES);
+        GenerateContextLostErrorOnContext(dpy, ctx,
+                                          angle::EntryPoint::GLLoadPaletteFromModelViewMatrixOES);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -40080,7 +40007,7 @@ void GL_APIENTRY GL_MatrixIndexPointerOESContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLMatrixIndexPointerOES);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLMatrixIndexPointerOES);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -40128,7 +40055,7 @@ void GL_APIENTRY GL_WeightPointerOESContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLWeightPointerOES);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLWeightPointerOES);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -40176,7 +40103,7 @@ void GL_APIENTRY GL_PointSizePointerOESContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLPointSizePointerOES);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLPointSizePointerOES);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -40230,8 +40157,7 @@ void GL_APIENTRY GL_PrimitiveBoundingBoxOESContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(
-            angle::EntryPoint::GLPrimitiveBoundingBoxOES);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLPrimitiveBoundingBoxOES);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -40281,7 +40207,7 @@ GLbitfield GL_APIENTRY GL_QueryMatrixxOESContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLQueryMatrixxOES);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLQueryMatrixxOES);
         returnValue = GetDefaultReturnValue<angle::EntryPoint::GLQueryMatrixxOES, GLbitfield>();
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
@@ -40325,7 +40251,7 @@ void GL_APIENTRY GL_MinSampleShadingOESContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLMinSampleShadingOES);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLMinSampleShadingOES);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -40371,7 +40297,7 @@ void GL_APIENTRY GL_PatchParameteriOESContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLPatchParameteriOES);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLPatchParameteriOES);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -40431,8 +40357,7 @@ void GL_APIENTRY GL_CompressedTexImage3DOESContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(
-            angle::EntryPoint::GLCompressedTexImage3DOES);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLCompressedTexImage3DOES);
     }
     egl::Display::GetCurrentThreadUnlockedTailCall()->run(nullptr);
 }
@@ -40494,8 +40419,8 @@ void GL_APIENTRY GL_CompressedTexSubImage3DOESContextANGLE(GLeglDisplayANGLE dpy
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(
-            angle::EntryPoint::GLCompressedTexSubImage3DOES);
+        GenerateContextLostErrorOnContext(dpy, ctx,
+                                          angle::EntryPoint::GLCompressedTexSubImage3DOES);
     }
     egl::Display::GetCurrentThreadUnlockedTailCall()->run(nullptr);
 }
@@ -40558,7 +40483,7 @@ void GL_APIENTRY GL_CopyTexSubImage3DOESContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLCopyTexSubImage3DOES);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLCopyTexSubImage3DOES);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -40620,8 +40545,7 @@ void GL_APIENTRY GL_FramebufferTexture3DOESContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(
-            angle::EntryPoint::GLFramebufferTexture3DOES);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLFramebufferTexture3DOES);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -40683,7 +40607,7 @@ void GL_APIENTRY GL_TexImage3DOESContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLTexImage3DOES);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLTexImage3DOES);
     }
     egl::Display::GetCurrentThreadUnlockedTailCall()->run(nullptr);
 }
@@ -40745,7 +40669,7 @@ void GL_APIENTRY GL_TexSubImage3DOESContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLTexSubImage3DOES);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLTexSubImage3DOES);
     }
     egl::Display::GetCurrentThreadUnlockedTailCall()->run(nullptr);
 }
@@ -40796,8 +40720,7 @@ void GL_APIENTRY GL_GetSamplerParameterIivOESContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(
-            angle::EntryPoint::GLGetSamplerParameterIivOES);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLGetSamplerParameterIivOES);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -40848,8 +40771,8 @@ void GL_APIENTRY GL_GetSamplerParameterIuivOESContextANGLE(GLeglDisplayANGLE dpy
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(
-            angle::EntryPoint::GLGetSamplerParameterIuivOES);
+        GenerateContextLostErrorOnContext(dpy, ctx,
+                                          angle::EntryPoint::GLGetSamplerParameterIuivOES);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -40899,7 +40822,7 @@ void GL_APIENTRY GL_GetTexParameterIivOESContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLGetTexParameterIivOES);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLGetTexParameterIivOES);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -40949,7 +40872,7 @@ void GL_APIENTRY GL_GetTexParameterIuivOESContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLGetTexParameterIuivOES);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLGetTexParameterIuivOES);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -41000,7 +40923,7 @@ void GL_APIENTRY GL_SamplerParameterIivOESContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLSamplerParameterIivOES);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLSamplerParameterIivOES);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -41051,8 +40974,7 @@ void GL_APIENTRY GL_SamplerParameterIuivOESContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(
-            angle::EntryPoint::GLSamplerParameterIuivOES);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLSamplerParameterIuivOES);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -41101,7 +41023,7 @@ void GL_APIENTRY GL_TexParameterIivOESContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLTexParameterIivOES);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLTexParameterIivOES);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -41150,7 +41072,7 @@ void GL_APIENTRY GL_TexParameterIuivOESContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLTexParameterIuivOES);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLTexParameterIuivOES);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -41200,7 +41122,7 @@ void GL_APIENTRY GL_TexBufferOESContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLTexBufferOES);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLTexBufferOES);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -41255,7 +41177,7 @@ void GL_APIENTRY GL_TexBufferRangeOESContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLTexBufferRangeOES);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLTexBufferRangeOES);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -41303,7 +41225,7 @@ void GL_APIENTRY GL_GetTexGenfvOESContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLGetTexGenfvOES);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLGetTexGenfvOES);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -41351,7 +41273,7 @@ void GL_APIENTRY GL_GetTexGenivOESContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLGetTexGenivOES);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLGetTexGenivOES);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -41399,7 +41321,7 @@ void GL_APIENTRY GL_GetTexGenxvOESContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLGetTexGenxvOES);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLGetTexGenxvOES);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -41446,7 +41368,7 @@ void GL_APIENTRY GL_TexGenfOESContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLTexGenfOES);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLTexGenfOES);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -41494,7 +41416,7 @@ void GL_APIENTRY GL_TexGenfvOESContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLTexGenfvOES);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLTexGenfvOES);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -41541,7 +41463,7 @@ void GL_APIENTRY GL_TexGeniOESContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLTexGeniOES);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLTexGeniOES);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -41589,7 +41511,7 @@ void GL_APIENTRY GL_TexGenivOESContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLTexGenivOES);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLTexGenivOES);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -41636,7 +41558,7 @@ void GL_APIENTRY GL_TexGenxOESContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLTexGenxOES);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLTexGenxOES);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -41684,7 +41606,7 @@ void GL_APIENTRY GL_TexGenxvOESContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLTexGenxvOES);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLTexGenxvOES);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -41742,8 +41664,8 @@ void GL_APIENTRY GL_TexStorage3DMultisampleOESContextANGLE(GLeglDisplayANGLE dpy
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(
-            angle::EntryPoint::GLTexStorage3DMultisampleOES);
+        GenerateContextLostErrorOnContext(dpy, ctx,
+                                          angle::EntryPoint::GLTexStorage3DMultisampleOES);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -41787,7 +41709,7 @@ void GL_APIENTRY GL_BindVertexArrayOESContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLBindVertexArrayOES);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLBindVertexArrayOES);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -41833,7 +41755,7 @@ void GL_APIENTRY GL_DeleteVertexArraysOESContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLDeleteVertexArraysOES);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLDeleteVertexArraysOES);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -41879,7 +41801,7 @@ void GL_APIENTRY GL_GenVertexArraysOESContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLGenVertexArraysOES);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLGenVertexArraysOES);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -41928,7 +41850,7 @@ GLboolean GL_APIENTRY GL_IsVertexArrayOESContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLIsVertexArrayOES);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLIsVertexArrayOES);
         returnValue = GetDefaultReturnValue<angle::EntryPoint::GLIsVertexArrayOES, GLboolean>();
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
@@ -41992,8 +41914,8 @@ void GL_APIENTRY GL_FramebufferTextureMultiviewOVRContextANGLE(GLeglDisplayANGLE
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(
-            angle::EntryPoint::GLFramebufferTextureMultiviewOVR);
+        GenerateContextLostErrorOnContext(dpy, ctx,
+                                          angle::EntryPoint::GLFramebufferTextureMultiviewOVR);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -42056,8 +41978,8 @@ void GL_APIENTRY GL_FramebufferTextureMultisampleMultiviewOVRContextANGLE(GLeglD
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(
-            angle::EntryPoint::GLFramebufferTextureMultisampleMultiviewOVR);
+        GenerateContextLostErrorOnContext(
+            dpy, ctx, angle::EntryPoint::GLFramebufferTextureMultisampleMultiviewOVR);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -42113,8 +42035,8 @@ void GL_APIENTRY GL_FramebufferFoveationConfigQCOMContextANGLE(GLeglDisplayANGLE
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(
-            angle::EntryPoint::GLFramebufferFoveationConfigQCOM);
+        GenerateContextLostErrorOnContext(dpy, ctx,
+                                          angle::EntryPoint::GLFramebufferFoveationConfigQCOM);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -42173,8 +42095,8 @@ void GL_APIENTRY GL_FramebufferFoveationParametersQCOMContextANGLE(GLeglDisplayA
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(
-            angle::EntryPoint::GLFramebufferFoveationParametersQCOM);
+        GenerateContextLostErrorOnContext(dpy, ctx,
+                                          angle::EntryPoint::GLFramebufferFoveationParametersQCOM);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -42220,7 +42142,7 @@ void GL_APIENTRY GL_ShadingRateQCOMContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLShadingRateQCOM);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLShadingRateQCOM);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -42278,8 +42200,8 @@ void GL_APIENTRY GL_TextureFoveationParametersQCOMContextANGLE(GLeglDisplayANGLE
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(
-            angle::EntryPoint::GLTextureFoveationParametersQCOM);
+        GenerateContextLostErrorOnContext(dpy, ctx,
+                                          angle::EntryPoint::GLTextureFoveationParametersQCOM);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -42323,7 +42245,7 @@ void GL_APIENTRY GL_EndTilingQCOMContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLEndTilingQCOM);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLEndTilingQCOM);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -42376,7 +42298,7 @@ void GL_APIENTRY GL_StartTilingQCOMContextANGLE(GLeglDisplayANGLE dpy,
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(angle::EntryPoint::GLStartTilingQCOM);
+        GenerateContextLostErrorOnContext(dpy, ctx, angle::EntryPoint::GLStartTilingQCOM);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }
@@ -42431,8 +42353,8 @@ void GL_APIENTRY GL_FramebufferResolveRenderbufferWEBKITContextANGLE(GLeglDispla
     }
     else
     {
-        GenerateContextLostErrorOnCurrentGlobalContext(
-            angle::EntryPoint::GLFramebufferResolveRenderbufferWEBKIT);
+        GenerateContextLostErrorOnContext(
+            dpy, ctx, angle::EntryPoint::GLFramebufferResolveRenderbufferWEBKIT);
     }
     ASSERT(!egl::Display::GetCurrentThreadUnlockedTailCall()->any());
 }

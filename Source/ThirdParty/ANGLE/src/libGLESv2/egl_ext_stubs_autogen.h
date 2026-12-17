@@ -302,5 +302,20 @@ void *CopyMetalSharedEventANGLE(Thread *thread,
 void WaitUntilWorkScheduledANGLE(Thread *thread, egl::Display *dpyPacked);
 void SetValidationEnabledANGLE(Thread *thread, EGLBoolean validationState);
 EGLBoolean LoseDeviceANGLE(Thread *thread, egl::Display *dpyPacked);
+EGLBoolean BindTexImageContextANGLE(Thread *thread,
+                                    egl::ThreadSafeDisplay *dpyPacked,
+                                    gl::Context *ctxPacked,
+                                    egl::Surface *surfacePacked,
+                                    EGLint buffer);
+EGLBoolean ReleaseTexImageContextANGLE(Thread *thread,
+                                       egl::ThreadSafeDisplay *dpyPacked,
+                                       gl::Context *ctxPacked,
+                                       egl::Surface *surfacePacked,
+                                       EGLint buffer);
+EGLSync CreateSyncContextANGLE(Thread *thread,
+                               egl::ThreadSafeDisplay *dpyPacked,
+                               gl::Context *ctxPacked,
+                               EGLenum type,
+                               const AttributeMap &attrib_listPacked);
 }  // namespace egl
 #endif  // LIBGLESV2_EGL_EXT_STUBS_AUTOGEN_H_
