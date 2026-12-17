@@ -84,8 +84,8 @@ public:
 
     const HandlerInfo* handlerForIndex(JSWebAssemblyInstance&, unsigned, const Tag*);
 
-    const FixedVector<HandlerInfo>& exceptionHandlers() const LIFETIME_BOUND;
-    bool hasExceptionHandlers() const { return !exceptionHandlers().isEmpty(); }
+    NODELETE const FixedVector<HandlerInfo>& exceptionHandlers() const LIFETIME_BOUND;
+    NODELETE bool hasExceptionHandlers() const { return !exceptionHandlers().isEmpty(); }
 
     void dump(PrintStream&) const;
     void dumpSimpleName(PrintStream&) const;
@@ -108,7 +108,7 @@ protected:
     JS_EXPORT_PRIVATE Callee(Wasm::CompilationMode);
     JS_EXPORT_PRIVATE Callee(Wasm::CompilationMode, FunctionSpaceIndex, std::pair<const String*, RefPtr<NameSection>>&&);
 
-    static const FixedVector<HandlerInfo>& emptyExceptionHandlers();
+    NODELETE static const FixedVector<HandlerInfo>& emptyExceptionHandlers();
     const FixedVector<HandlerInfo>& exceptionHandlersImpl() const LIFETIME_BOUND { return emptyExceptionHandlers(); }
 
     template<typename Func>
@@ -611,7 +611,7 @@ private:
     CodePtr<WasmEntryPtrTag> entrypointImpl() const { return m_entrypoint; }
     std::tuple<void*, void*> rangeImpl() const { return { nullptr, nullptr }; };
     JS_EXPORT_PRIVATE const RegisterAtOffsetList* calleeSaveRegistersImpl();
-    const FixedVector<HandlerInfo>& exceptionHandlersImpl() const LIFETIME_BOUND;
+    NODELETE const FixedVector<HandlerInfo>& exceptionHandlersImpl() const LIFETIME_BOUND;
 
     FunctionCodeIndex m_functionIndex;
     mutable unsigned m_codeHash { 0 };

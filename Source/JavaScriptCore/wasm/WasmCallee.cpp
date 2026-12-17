@@ -246,7 +246,7 @@ const FixedVector<HandlerInfo>& Callee::emptyExceptionHandlers()
     return empty.get();
 }
 
-const FixedVector<HandlerInfo>& Callee::exceptionHandlers() const
+SUPPRESS_NODELETE const FixedVector<HandlerInfo>& Callee::exceptionHandlers() const
 {
     const FixedVector<HandlerInfo>* result = &emptyExceptionHandlers();
     runWithDowncast([&](auto* derived) {
