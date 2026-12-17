@@ -63,6 +63,7 @@ typedef (Element or CanvasElementImage) CanvasElementImageSource;
     EnabledForContext,
     ExportMacro=WEBCORE_EXPORT,
     Exposed=(Window,Worker),
+    SameAgentCluster,
     Transferable
 ] interface OffscreenCanvas : EventTarget {
     [CallWith=CurrentScriptExecutionContext] constructor([EnforceRange] unsigned long width, [EnforceRange] unsigned long height);

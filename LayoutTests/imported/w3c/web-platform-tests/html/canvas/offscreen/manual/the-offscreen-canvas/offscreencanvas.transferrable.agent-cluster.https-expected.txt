@@ -1,0 +1,24 @@
+
+PASS OffscreenCanvas with a placeholder canvas element transferred to a dedicated worker
+PASS OffscreenCanvas without a placeholder canvas element transferred to a dedicated worker
+PASS OffscreenCanvas with a placeholder canvas element transferred to a dedicated worker created by a dedicated worker
+PASS OffscreenCanvas without a placeholder canvas element transferred to a dedicated worker created by a dedicated worker
+PASS OffscreenCanvas with a placeholder canvas element transferred to a same-origin iframe
+PASS OffscreenCanvas without a placeholder canvas element transferred to a same-origin iframe
+PASS OffscreenCanvas with a placeholder canvas element transferred to a cross-site iframe
+PASS OffscreenCanvas without a placeholder canvas element transferred to a cross-site iframe
+PASS OffscreenCanvas with a placeholder canvas element transferred to a sandboxed iframe
+PASS OffscreenCanvas without a placeholder canvas element transferred to a sandboxed iframe
+PASS OffscreenCanvas with a placeholder canvas element transferred to a data: URL iframe
+PASS OffscreenCanvas without a placeholder canvas element transferred to a data: URL iframe
+PASS OffscreenCanvas with a placeholder canvas element transferred to a same-site iframe with Origin-Agent-Cluster: ?1
+PASS OffscreenCanvas without a placeholder canvas element transferred to a same-site iframe with Origin-Agent-Cluster: ?1
+PASS OffscreenCanvas with a placeholder canvas element transferred to a same-origin popup opened with noopener
+PASS OffscreenCanvas without a placeholder canvas element transferred to a same-origin popup opened with noopener
+PASS OffscreenCanvas with a placeholder canvas element transferred to a shared worker
+PASS OffscreenCanvas without a placeholder canvas element transferred to a shared worker
+PASS OffscreenCanvas with a placeholder canvas element transferred to a dedicated worker created by a shared worker
+PASS OffscreenCanvas without a placeholder canvas element transferred to a dedicated worker created by a shared worker
+PASS OffscreenCanvas with a placeholder canvas element transferred to a service worker
+PASS OffscreenCanvas without a placeholder canvas element transferred to a service worker
+
