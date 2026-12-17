@@ -96,6 +96,7 @@ TEST(NetworkProcess, WebProcessAuditToken)
     });
 
     RetainPtr configuration = adoptNS([[WKWebViewConfiguration alloc] init]);
+    [configuration _setAllowTestOnlyIPC:YES];
     for (_WKFeature *feature in [WKPreferences _features]) {
         if ([feature.key isEqualToString:@"IPCTestingAPIEnabled"]) {
             [[configuration preferences] _setEnabled:YES forFeature:feature];
@@ -195,6 +196,7 @@ static RetainPtr<TestWKWebView> scriptProfilingWebView(WKWebsiteDataStore *dataS
 {
     RetainPtr configuration = adoptNS([[WKWebViewConfiguration alloc] init]);
     [configuration setWebsiteDataStore:dataStore];
+    [configuration _setAllowTestOnlyIPC:YES];
     if (processPool)
         [configuration setProcessPool:processPool];
     for (_WKFeature *feature in [WKPreferences _features]) {

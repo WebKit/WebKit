@@ -173,7 +173,7 @@ const TestFeatures& TestOptions::defaults()
         };
         features.boolTestRunnerFeatures = {
             { "allowsLinkPreview", true },
-            { "allowTestOnlyIPC", false },
+            { "allowTestOnlyIPC", true },
             { "allowTestOnlyMockContentFilterIPC", true },
             { "allowTestOnlyOriginAccessAllowListIPC", true },
             { "appHighlightsEnabled", false },
