@@ -19,7 +19,7 @@ PASS: The iframe's target should preview the iframe's object that the main frame
 PASS: The main frame's target should preview the main frame's marker.
 PASS: The iframe's target should not preview the main frame's marker.
 PASS: The iframe's target should not create a remote object for the main frame's marker.
-PASS: The iframe's target should preview the label string of the main frame's marker.
+PASS: The iframe's target should not preview the label string of the main frame's marker.
 
 -- Running test case: SiteIsolation.Heap.SameProcessFramesSnapshot.GarbageCollected
 PASS: Both frame targets should report a full garbage collection.

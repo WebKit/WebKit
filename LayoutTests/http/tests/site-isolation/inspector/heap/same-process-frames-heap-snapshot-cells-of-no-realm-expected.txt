@@ -1,0 +1,20 @@
+Test that under Site Isolation, the heap snapshot of a frame target includes the cells that belong to no global object, such as strings, only if its frame's objects reference them.
+
+
+
+== Running test suite: SiteIsolation.Heap.SameProcessFramesSnapshotCellsOfNoRealm
+-- Running test case: SiteIsolation.Heap.SameProcessFramesSnapshotCellsOfNoRealm.Setup
+PASS: The same-origin iframe should be in the main frame's process.
+
+-- Running test case: SiteIsolation.Heap.SameProcessFramesSnapshotCellsOfNoRealm.Snapshot
+PASS: The main frame's marker should hold the main frame's window proxy.
+PASS: The iframe's snapshot should not include the label string of the main frame's marker.
+PASS: The iframe's snapshot should not include the main frame's window proxy.
+PASS: The main frame's snapshot should not include the label string of the iframe's marker.
+PASS: The iframe's snapshot should include the label string that both frames hold.
+PASS: The iframe's target should preview the label string that both frames hold.
+
+-- Running test case: SiteIsolation.Heap.SameProcessFramesSnapshotCellsOfNoRealm.ReleasedByOneFrame
+PASS: The main frame's next snapshot should include the label string that only the iframe holds now.
+PASS: The main frame's target should still preview the label string that only the iframe holds now.
+

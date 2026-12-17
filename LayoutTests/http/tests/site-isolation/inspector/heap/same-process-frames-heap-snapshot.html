@@ -1,3 +1,4 @@
+<!-- webkit-test-runner [ SiteIsolationEnabled=true ] -->
 <!DOCTYPE html>
 <meta charset="utf-8">
 <script src="../../../inspector/resources/inspector-test.js"></script>
@@ -20,7 +21,6 @@ function test()
 
     let mainFrameTarget = null;
     let iframeTarget = null;
-    let mainFrameLabel = null;
     let mainFrameSnapshot = null;
 
     suite.addTestCase({
@@ -33,7 +33,7 @@ function test()
             await waitForExpressionInTarget(iframeTarget, "typeof createMarker === 'function'");
             InspectorTest.expectEqual(HeapTest.processIdentifier(iframeTarget), HeapTest.processIdentifier(mainFrameTarget), "The same-origin iframe should be in the main frame's process.");
 
-            mainFrameLabel = await HeapTest.evaluate(mainFrameTarget, `createMarker("${mainFrameMarkerClassName}", "Main frame label " + Math.random()).label`);
+            await HeapTest.evaluate(mainFrameTarget, `createMarker("${mainFrameMarkerClassName}", "Main frame label " + Math.random()).label`);
             await HeapTest.evaluate(iframeTarget, `createMarker("${iframeMarkerClassName}")`);
             await HeapTest.evaluate(mainFrameTarget, `holdObjectOfIFrame("${heldByMainFrameClassName}")`);
         },
@@ -75,11 +75,10 @@ function test()
             let remoteObjectError = await HeapTest.commandError(iframeTarget.HeapAgent.getRemoteObject(mainFrameMarker.id, "test"));
             InspectorTest.expectEqual(remoteObjectError?.message, "No object for identifier in this target", "The iframe's target should not create a remote object for the main frame's marker.");
 
-            // FIXME: <https://webkit.org/b/331565> Strings belong to no frame, so every frame target of the process can preview them.
             let labelNode = await HeapTest.propertyNode(mainFrameMarker, "label");
             InspectorTest.assert(labelNode, "Should find the label of the main frame's marker.");
-            let {string} = await iframeTarget.HeapAgent.getPreview(labelNode.id);
-            InspectorTest.expectEqual(string, mainFrameLabel, "The iframe's target should preview the label string of the main frame's marker.");
+            let labelPreviewError = await HeapTest.commandError(iframeTarget.HeapAgent.getPreview(labelNode.id));
+            InspectorTest.expectEqual(labelPreviewError?.message, "No object for identifier in this target", "The iframe's target should not preview the label string of the main frame's marker.");
         },
     });
 

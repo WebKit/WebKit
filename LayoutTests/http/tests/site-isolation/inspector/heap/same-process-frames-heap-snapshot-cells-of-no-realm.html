@@ -1,0 +1,105 @@
+<!-- webkit-test-runner [ SiteIsolationEnabled=true ] -->
+<!DOCTYPE html>
+<meta charset="utf-8">
+<script src="../../../inspector/resources/inspector-test.js"></script>
+<script src="../debugger/resources/site-isolation-debugger-test-utilities.js"></script>
+<script src="resources/heap-test-utilities.js"></script>
+<script src="resources/heap-markers.js"></script>
+<script>
+function createMarkerHoldingWindowProxy(className)
+{
+    createMarker(className, "Main frame label " + Math.random()).windowProxy = window;
+}
+
+function shareLabelWithIFrame(className)
+{
+    window.sharingMarker = createMarker(className, "Shared label " + Math.random());
+    document.querySelector("iframe").contentWindow.sharedLabel = sharingMarker.label;
+}
+
+function releaseSharedLabel()
+{
+    sharingMarker.label = null;
+}
+
+function test()
+{
+    let suite = InspectorTest.createAsyncSuite("SiteIsolation.Heap.SameProcessFramesSnapshotCellsOfNoRealm");
+
+    const mainFrameMarkerClassName = HeapTest.markerClassName("MainFrameMarker");
+    const iframeMarkerClassName = HeapTest.markerClassName("IFrameMarker");
+    const sharingMarkerClassName = HeapTest.markerClassName("SharingMarker");
+
+    let mainFrameTarget = null;
+    let iframeTarget = null;
+    let sharedLabelNode = null;
+
+    suite.addTestCase({
+        name: "SiteIsolation.Heap.SameProcessFramesSnapshotCellsOfNoRealm.Setup",
+        description: "Find the same-origin iframe's target and create the markers.",
+        async test() {
+            mainFrameTarget = InspectorTest.mainFrameTarget;
+            iframeTarget = await waitForFrameTargetForURLContaining("heap-frame.html");
+            InspectorTest.assert(iframeTarget, "Should find the same-origin iframe's target.");
+            await waitForExpressionInTarget(iframeTarget, "typeof createMarker === 'function'");
+            InspectorTest.expectEqual(HeapTest.processIdentifier(iframeTarget), HeapTest.processIdentifier(mainFrameTarget), "The same-origin iframe should be in the main frame's process.");
+
+            await HeapTest.evaluate(mainFrameTarget, `createMarkerHoldingWindowProxy("${mainFrameMarkerClassName}")`);
+            await HeapTest.evaluate(iframeTarget, `void createMarker("${iframeMarkerClassName}", "IFrame label " + Math.random())`);
+            await HeapTest.evaluate(mainFrameTarget, `shareLabelWithIFrame("${sharingMarkerClassName}")`);
+        },
+    });
+
+    suite.addTestCase({
+        name: "SiteIsolation.Heap.SameProcessFramesSnapshotCellsOfNoRealm.Snapshot",
+        description: "A frame target's snapshot should include the cells that belong to no global object only if its frame's objects reference them.",
+        async test() {
+            let mainFrameSnapshot = await HeapTest.takeSnapshot(mainFrameTarget);
+            let iframeSnapshot = await HeapTest.takeSnapshot(iframeTarget);
+            let mainFrameIdentifiers = new Set(HeapTest.nodeIdentifiers(mainFrameSnapshot));
+            let iframeIdentifiers = new Set(HeapTest.nodeIdentifiers(iframeSnapshot));
+
+            let [mainFrameMarker] = await HeapTest.instances(mainFrameSnapshot, mainFrameMarkerClassName);
+            let mainFrameLabelNode = await HeapTest.propertyNode(mainFrameMarker, "label");
+            let windowProxyNode = await HeapTest.propertyNode(mainFrameMarker, "windowProxy");
+            InspectorTest.assert(mainFrameLabelNode, "Should find the label of the main frame's marker.");
+            InspectorTest.expectEqual(windowProxyNode?.className, "JSWindowProxy", "The main frame's marker should hold the main frame's window proxy.");
+            InspectorTest.expectFalse(iframeIdentifiers.has(mainFrameLabelNode.id), "The iframe's snapshot should not include the label string of the main frame's marker.");
+            InspectorTest.expectFalse(iframeIdentifiers.has(windowProxyNode.id), "The iframe's snapshot should not include the main frame's window proxy.");
+
+            let [iframeMarker] = await HeapTest.instances(iframeSnapshot, iframeMarkerClassName);
+            let iframeLabelNode = await HeapTest.propertyNode(iframeMarker, "label");
+            InspectorTest.assert(iframeLabelNode, "Should find the label of the iframe's marker.");
+            InspectorTest.expectFalse(mainFrameIdentifiers.has(iframeLabelNode.id), "The main frame's snapshot should not include the label string of the iframe's marker.");
+
+            let [sharingMarker] = await HeapTest.instances(mainFrameSnapshot, sharingMarkerClassName);
+            sharedLabelNode = await HeapTest.propertyNode(sharingMarker, "label");
+            InspectorTest.assert(sharedLabelNode, "Should find the label that both frames hold.");
+            InspectorTest.expectTrue(iframeIdentifiers.has(sharedLabelNode.id), "The iframe's snapshot should include the label string that both frames hold.");
+
+            let {string} = await iframeTarget.HeapAgent.getPreview(sharedLabelNode.id);
+            InspectorTest.expectThat(string?.startsWith("Shared label "), "The iframe's target should preview the label string that both frames hold.");
+        },
+    });
+
+    suite.addTestCase({
+        name: "SiteIsolation.Heap.SameProcessFramesSnapshotCellsOfNoRealm.ReleasedByOneFrame",
+        description: "A frame target's snapshots should keep including a cell that belongs to no global object while it lives, so that the frontend doesn't show it as collected.",
+        async test() {
+            await HeapTest.evaluate(mainFrameTarget, "releaseSharedLabel()");
+
+            let mainFrameSnapshot = await HeapTest.takeSnapshot(mainFrameTarget);
+            InspectorTest.expectTrue(HeapTest.nodeIdentifiers(mainFrameSnapshot).includes(sharedLabelNode.id), "The main frame's next snapshot should include the label string that only the iframe holds now.");
+
+            let {string} = await mainFrameTarget.HeapAgent.getPreview(sharedLabelNode.id);
+            InspectorTest.expectThat(string?.startsWith("Shared label "), "The main frame's target should still preview the label string that only the iframe holds now.");
+        },
+    });
+
+    suite.runTestCasesAndFinish();
+}
+</script>
+<body onload="runTest()">
+<p>Test that under Site Isolation, the heap snapshot of a frame target includes the cells that belong to no global object, such as strings, only if its frame's objects reference them.</p>
+<iframe src="resources/heap-frame.html"></iframe>
+</body>
