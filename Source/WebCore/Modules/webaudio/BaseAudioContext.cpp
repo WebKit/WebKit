@@ -225,6 +225,12 @@ void BaseAudioContext::uninitialize()
     // Don't allow the context to initialize a second time after it's already been explicitly uninitialized.
     m_isAudioThreadFinished = true;
 
+    {
+        Locker locker { graphLock() };
+        // The rendering snapshot is only refreshed on the audio thread, which is now gone.
+        m_renderingAutomaticPullNodes.clear();
+    }
+
     finishTailProcessing();
 
     {
@@ -244,7 +250,6 @@ void BaseAudioContext::uninitialize()
             if (is<AudioScheduledSourceNode>(node.get()))
                 removeAutomaticPullNode(node.get());
         }
-        m_renderingAutomaticPullNodes.clear();
     }
 
     // Get rid of the sources which may still be playing.
@@ -944,12 +949,12 @@ void BaseAudioContext::removeAutomaticPullNode(AudioNode& node)
 
     if (m_automaticPullNodes.remove(&node)) {
         if (m_isAudioThreadFinished) {
-            // If the audio thread is finished, update m_renderingAutomaticPullNodes
-            // directly instead of setting m_automaticPullNodesNeedUpdating and waiting
-            // for the next rendering quantum (which will not happen). This is safe
-            // since the audio thread has been terminated and thus cannot be using this
-            // vector anymore.
-            m_renderingAutomaticPullNodes.removeFirst(&node);
+            // m_renderingAutomaticPullNodes is a snapshot of m_automaticPullNodes that only ever gets
+            // refreshed by updateAutomaticPullNodes() on the audio thread. The audio thread is gone, so
+            // no further rendering quantum will refresh it and a stale entry here would outlive the node
+            // it points to. uninitialize() cleared the snapshot as soon as the audio thread finished, and
+            // nothing but the audio thread ever repopulates it, so it must still be empty.
+            RELEASE_ASSERT(m_renderingAutomaticPullNodes.isEmpty());
         } else
             m_automaticPullNodesNeedUpdating = true;
     }
