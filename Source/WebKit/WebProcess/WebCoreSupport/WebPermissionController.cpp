@@ -168,6 +168,30 @@ void WebPermissionController::permissionChanged(WebCore::PermissionName permissi
     });
 }
 
+void WebPermissionController::setPermissionStateForPage(WebCore::PermissionName permissionName, const WebCore::SecurityOriginData& topOrigin, WebPageProxyIdentifier pageProxyID, WebCore::PermissionState state)
+{
+    RELEASE_ASSERT(isMainRunLoop());
+
+    // The UI process sends the state it stored, so that a script that runs after this message sees it. A query
+    // from here would only be answered later.
+    Vector<WeakPtr<WebCore::PermissionObserver>> observersToUpdate;
+    for (CheckedRef observer : m_observers) {
+        if (observer->descriptor().name != permissionName || observer->origin().topOrigin != topOrigin || observer->currentState() == state)
+            continue;
+
+        // An observer without a page belongs to a shared worker or a service worker, which is not tied to one page.
+        RefPtr corePage = observer->page();
+        RefPtr webPage = corePage ? WebPage::fromCorePage(*corePage) : nullptr;
+        if (webPage && webPage->webPageProxyIdentifier() == pageProxyID)
+            observersToUpdate.append(WeakPtr { observer.get() });
+    }
+
+    for (auto weakObserver : observersToUpdate) {
+        if (CheckedPtr observer = weakObserver)
+            observer->stateChanged(state);
+    }
+}
+
 void WebPermissionController::addChangeListener(WebCore::PermissionName permissionName, const WebCore::RegistrableDomain& topFrameDomain, const WebCore::RegistrableDomain& subFrameDomain)
 {
     if (permissionName == WebCore::PermissionName::StorageAccess) {

@@ -29,4 +29,5 @@
 ]
 messages -> WebPermissionController {
     permissionChanged(enum:uint8_t WebCore::PermissionName permissionName, WebCore::SecurityOriginData topOrigin)
+    SetPermissionStateForPage(enum:uint8_t WebCore::PermissionName permissionName, WebCore::SecurityOriginData topOrigin, WebKit::WebPageProxyIdentifier pageProxyID, enum:uint8_t WebCore::PermissionState state)
 }
