@@ -107,8 +107,18 @@ static RetainPtr<CVPixelBufferRef> createCVPixelBufferFromImage(PlatformImagePtr
         // kCGBitmapByteOrder32Little | kCGImageAlphaPremultipliedFirst => BGRA layout
         auto bitmapInfo = static_cast<CGBitmapInfo>(kCGBitmapByteOrder32Little) | static_cast<CGBitmapInfo>(kCGImageAlphaPremultipliedFirst);
 
+<<<<<<< HEAD
         RetainPtr context = adoptCF(CGBitmapContextCreate(destinationBaseAddress, width, height, 8, destinationBytesPerRow, colorSpace, bitmapInfo));
         CGContextDrawImage(context, CGRectMake(0, 0, static_cast<CGFloat>(width), static_cast<CGFloat>(height)), platformImage);
+=======
+        RetainPtr context = adoptCF(CGBitmapContextCreate(destinationBaseAddress, imageWidth, imageHeight, 8, destinationBytesPerRow, colorSpace.platformColorSpace(), bitmapInfo));
+        if (!context)
+            return nullptr;
+
+        zeroSpan(unsafeMakeSpan(destinationBaseAddress, destinationSize.value()));
+
+        CGContextDrawImage(context, CGRectMake(0, 0, static_cast<CGFloat>(imageWidth), static_cast<CGFloat>(imageHeight)), platformImage);
+>>>>>>> da3bc00d3a0b (ImageTransferSessionVT::createPixelBuffer() publishes uninitialized heap through VideoFrame)
     }
     CVPixelBufferUnlockBaseAddress(targetPixelBuffer, 0);
 
