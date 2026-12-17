@@ -67,7 +67,8 @@ public:
     const KeyframeInterval interpolationKeyframes(Property, double iterationProgress, const Keyframe& defaultStartKeyframe, const Keyframe& defaultEndKeyframe) const;
 
     using CompositionCallback = Function<void(const Keyframe&, CompositeOperation)>;
-    using AccumulationCallback = Function<void(const Keyframe&)>;
+    // Returns whether accumulating changed the property value on the keyframe.
+    using AccumulationCallback = Function<bool(const Keyframe&)>;
     using InterpolationCallback = Function<void(double intervalProgress, double currentIteration, IterationCompositeOperation)>;
     using RequiresInterpolationForAccumulativeIterationCallback = Function<bool()>;
     void interpolateKeyframes(Property, const KeyframeInterval&, double iterationProgress, double currentIteration, const WebAnimationTime& iterationDuration, TimingFunction::Before, NOESCAPE const CompositionCallback&, NOESCAPE const AccumulationCallback&, NOESCAPE const InterpolationCallback&, NOESCAPE const RequiresInterpolationForAccumulativeIterationCallback&) const;

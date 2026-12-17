@@ -1,0 +1,6 @@
+
+PASS iteration composition with an infinite current iteration
+PASS iteration composition with a current iteration exceeding the range of a 32-bit signed integer
+PASS iteration composition with a non-zero iterationStart
+PASS iteration composition of a calc() value with an infinite current iteration
+

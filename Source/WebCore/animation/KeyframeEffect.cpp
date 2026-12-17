@@ -1898,6 +1898,7 @@ void KeyframeEffect::setAnimatedPropertiesInStyle(Style::ComputedStyle& targetSt
 
     BlendingKeyframe propertySpecificKeyframeWithZeroOffset(0_css_percentage, Style::ComputedStyle::clonePtr(targetStyle));
     BlendingKeyframe propertySpecificKeyframeWithOneOffset(100_css_percentage, Style::ComputedStyle::clonePtr(targetStyle));
+    std::unique_ptr<Style::ComputedStyle> previousAccumulatedStyle;
 
     for (auto property : properties) {
         auto interval = interpolationKeyframes(property, iterationProgress, propertySpecificKeyframeWithZeroOffset, propertySpecificKeyframeWithOneOffset);
@@ -1940,16 +1941,23 @@ void KeyframeEffect::setAnimatedPropertiesInStyle(Style::ComputedStyle& targetSt
             auto* blendingKeyframe = dynamicDowncast<BlendingKeyframe>(keyframe);
             if (!blendingKeyframe) {
                 ASSERT_NOT_REACHED();
-                return;
+                return false;
             }
 
-            if (blendingKeyframe->offset() == startBlendingKeyframe->offset()) {
-                CheckedRef style = mutableKeyframeStyle(startKeyframeStyleClone, startKeyframeStyle);
-                Style::Interpolation::interpolate(property, style, *protect(endBlendingKeyframe->style()), style, 1, CompositeOperation::Accumulate, *this);
-            } else {
-                CheckedRef style = mutableKeyframeStyle(endKeyframeStyleClone, endKeyframeStyle);
-                Style::Interpolation::interpolate(property, style, *protect(endBlendingKeyframe->style()), style, 1, CompositeOperation::Accumulate, *this);
-            }
+            auto accumulate = [&](std::unique_ptr<Style::ComputedStyle>& clone, CheckedPtr<const Style::ComputedStyle>& keyframeStyle) {
+                CheckedRef style = mutableKeyframeStyle(clone, keyframeStyle);
+                if (previousAccumulatedStyle)
+                    previousAccumulatedStyle->cloneFrom(style);
+                else
+                    previousAccumulatedStyle = Style::ComputedStyle::clonePtr(style);
+                Style::Interpolation::interpolate(property, style, *protect(endBlendingKeyframe->style()), *previousAccumulatedStyle, 1, CompositeOperation::Accumulate, *this);
+                RefPtr document = this->document();
+                return !document || !Style::Interpolation::equals(property, style, *previousAccumulatedStyle, *document);
+            };
+
+            if (blendingKeyframe->offset() == startBlendingKeyframe->offset())
+                return accumulate(startKeyframeStyleClone, startKeyframeStyle);
+            return accumulate(endKeyframeStyleClone, endKeyframeStyle);
         }, [&](double intervalProgress, double currentIteration, IterationCompositeOperation iterationCompositeOperation) {
             Style::Interpolation::interpolate(property, targetStyle, *startKeyframeStyle, *endKeyframeStyle, intervalProgress, CompositeOperation::Replace, iterationCompositeOperation, currentIteration, *this);
         }, [&] {

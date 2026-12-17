@@ -593,6 +593,7 @@ void AcceleratedEffect::apply(AcceleratedEffectValues& values, WebAnimationTime 
 
         KeyframeInterpolation::AccumulationCallback accumulateProperty = [&](const KeyframeInterpolation::Keyframe&) {
             // FIXME: implement accumulation.
+            return false;
         };
 
         KeyframeInterpolation::InterpolationCallback interpolateProperty = [&](double intervalProgress, double, IterationCompositeOperation) {
