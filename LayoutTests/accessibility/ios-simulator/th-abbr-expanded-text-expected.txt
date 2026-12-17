@@ -1,0 +1,13 @@
+This test ensures the abbr attribute of a header cell is exposed as the expanded text of the cell's text.
+
+PASS: tuesdayText.description === 'AXLabel: Tu'
+PASS: tuesdayText.stringAttributeValue('AXExpandedTextValue') === 'Tuesday'
+PASS: columnHeader.stringAttributeValue('AXExpandedTextValue') === 'Tuesday'
+PASS: wednesdayText.stringAttributeValue('AXExpandedTextValue') === ''
+PASS: wednesdayText.stringAttributeValue('AXExpandedTextValue') === 'Wednesday'
+
+PASS successfullyParsed is true
+
+TEST COMPLETE
+Mo	Tu	We
+1	2	3

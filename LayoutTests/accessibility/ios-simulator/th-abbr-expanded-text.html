@@ -1,0 +1,40 @@
+<!DOCTYPE HTML PUBLIC "-//IETF//DTD HTML//EN">
+<html>
+<head>
+<script src="../../resources/accessibility-helper.js"></script>
+<script src="../../resources/js-test.js"></script>
+</head>
+<body>
+
+<table>
+<tr><th abbr="Monday">Mo</th><th id="tuesday" abbr="Tuesday">Tu</th><th id="wednesday">We</th></tr>
+<tr><td>1</td><td id="cell">2</td><td>3</td></tr>
+</table>
+
+<script>
+var output = "This test ensures the abbr attribute of a header cell is exposed as the expanded text of the cell's text.\n\n";
+
+if (window.accessibilityController) {
+    window.jsTestIsAsync = true;
+
+    var tuesdayText = accessibilityController.accessibleElementById("tuesday").childAtIndex(0);
+    output += expect("tuesdayText.description", "'AXLabel: Tu'");
+    output += expect("tuesdayText.stringAttributeValue('AXExpandedTextValue')", "'Tuesday'");
+
+    var columnHeader = accessibilityController.accessibleElementById("cell").childAtIndex(0).headerElementAtIndex(0);
+    output += expect("columnHeader.stringAttributeValue('AXExpandedTextValue')", "'Tuesday'");
+
+    var wednesdayText = accessibilityController.accessibleElementById("wednesday").childAtIndex(0);
+    output += expect("wednesdayText.stringAttributeValue('AXExpandedTextValue')", "''");
+
+    document.getElementById("wednesday").setAttribute("abbr", "Wednesday");
+    setTimeout(async function() {
+        output += await expectAsync("wednesdayText.stringAttributeValue('AXExpandedTextValue')", "'Wednesday'");
+
+        debug(output);
+        finishJSTest();
+    }, 0);
+}
+</script>
+</body>
+</html>

@@ -3254,7 +3254,14 @@ static RenderObject* rendererForView(WAKView* view)
 {
     if (![self _prepareAccessibilityCall])
         return nil;
-    return protect(self.axBackingObject)->expandedTextValue().createNSString().autorelease();
+
+    String expandedText = protect(self.axBackingObject)->expandedTextValue();
+    if (expandedText.isEmpty()) {
+        // Table cells aren't accessibility elements on iOS, so expose a header cell's abbr on the text inside it.
+        if (RefPtr tableCell = [self tableCellParent])
+            expandedText = tableCell->expandedTextValue();
+    }
+    return expandedText.createNSString().autorelease();
 }
 
 - (NSString *)accessibilityIdentifier
