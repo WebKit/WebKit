@@ -170,7 +170,7 @@ void ResourceLoadNotifier::dispatchDidFinishLoading(DocumentLoader* loader, Reso
 {
     // Notifying the LocalFrameLoaderClient may cause the frame to be destroyed.
     Ref frame = m_frame.get();
-    frame->loader().client().dispatchDidFinishLoading(loader, identifier);
+    frame->loader().client().dispatchDidFinishLoading(loader, identifier, networkLoadMetrics);
 
     InspectorInstrumentation::didFinishLoading(frame.ptr(), loader, identifier, networkLoadMetrics, resourceLoader);
 }

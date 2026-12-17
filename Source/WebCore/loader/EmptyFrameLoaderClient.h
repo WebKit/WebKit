@@ -71,7 +71,7 @@ private:
 
     NODELETE void dispatchDidReceiveResponse(DocumentLoader*, ResourceLoaderIdentifier, const ResourceResponse&) final;
     NODELETE void dispatchDidReceiveContentLength(DocumentLoader*, ResourceLoaderIdentifier, int) final;
-    NODELETE void dispatchDidFinishLoading(DocumentLoader*, ResourceLoaderIdentifier) final;
+    NODELETE void dispatchDidFinishLoading(DocumentLoader*, ResourceLoaderIdentifier, const NetworkLoadMetrics&) final;
 #if ENABLE(DATA_DETECTION)
     NODELETE void dispatchDidFinishDataDetection(NSArray *) final;
 #endif
