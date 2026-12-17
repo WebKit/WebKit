@@ -1068,7 +1068,6 @@ static AccessibilityObjectWrapper *ancestorWithRole(const AXCoreObject& descenda
     case AccessibilityRole::MenuItem:
     case AccessibilityRole::MenuItemCheckbox:
     case AccessibilityRole::MenuItemRadio:
-    case AccessibilityRole::ComboBox:
     case AccessibilityRole::DateTime:
     case AccessibilityRole::ImageMap:
     case AccessibilityRole::ListMarker:
@@ -1081,6 +1080,11 @@ static AccessibilityObjectWrapper *ancestorWithRole(const AXCoreObject& descenda
     case AccessibilityRole::SearchField:
     case AccessibilityRole::SpinButton:
         return true;
+    case AccessibilityRole::ComboBox:
+        // A combobox that wraps its own text field or button (the ARIA 1.0 and 1.1 patterns) is a container, so those are reachable.
+        return !Accessibility::findUnignoredDescendant(*backingObject, false, [](const auto& descendant) {
+            return descendant.isTextControl() || descendant.isButton();
+        });
     case AccessibilityRole::StaticText: {
         // Many text elements only contain a space.
         if (![[[self accessibilityLabel] stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceCharacterSet]] length])

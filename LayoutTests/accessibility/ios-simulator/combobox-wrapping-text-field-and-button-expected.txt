@@ -1,0 +1,14 @@
+This test ensures that on iOS a combobox that wraps its own text field and button is a container, so the text field and button are reachable, while a combobox without such content stays one element.
+
+StaticText | AXLabel: Choice 3 Fruit or Vegetable
+ComboBox | AXLabel: Choice 3 Fruit or Vegetable
+Button | AXLabel: Show vegetable options
+ComboBox | AXLabel: Plain combobox
+
+PASS successfullyParsed is true
+
+TEST COMPLETE
+Choice 3 Fruit or Vegetable
+
+
+Choose

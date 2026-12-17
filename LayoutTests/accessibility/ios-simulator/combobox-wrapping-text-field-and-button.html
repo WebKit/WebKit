@@ -1,0 +1,41 @@
+<!DOCTYPE HTML>
+<html>
+<head>
+<script src="../../resources/accessibility-helper.js"></script>
+<script src="../../resources/js-test.js"></script>
+</head>
+<body>
+
+<label id="ex3-label" for="ex3-input">Choice 3 Fruit or Vegetable</label>
+<div class="combobox-wrapper">
+    <div role="combobox" aria-expanded="false" aria-owns="ex3-listbox" aria-haspopup="listbox" id="ex3-combobox">
+        <input type="text" aria-autocomplete="both" aria-controls="ex3-listbox" aria-labelledby="ex3-label" id="ex3-input" aria-activedescendant="">
+        <div class="combobox-dropdown" id="ex3-combobox-arrow" tabindex="-1" role="button" aria-label="Show vegetable options">
+            <img src="" alt="">
+        </div>
+    </div>
+    <ul aria-labelledby="ex3-label" role="listbox" id="ex3-listbox" style="display: none"><li role="option">Apple</li></ul>
+</div>
+<div role="combobox" aria-label="Plain combobox" tabindex="0" aria-expanded="false">Choose</div>
+
+<script>
+var output = "This test ensures that on iOS a combobox that wraps its own text field and button is a container, so the text field and button are reachable, while a combobox without such content stays one element.\n\n";
+
+// Accessibility elements are leaves for VoiceOver, so do not descend into them.
+function dumpElements(element) {
+    for (var i = 0; i < element.childrenCount; ++i) {
+        var child = element.childAtIndex(i);
+        if (!child.isIgnored)
+            output += `${child.role} | ${child.description}\n`;
+        else
+            dumpElements(child);
+    }
+}
+
+if (window.accessibilityController) {
+    dumpElements(accessibilityController.rootElement);
+    debug(output);
+}
+</script>
+</body>
+</html>
