@@ -293,7 +293,7 @@ void StyleChangeInvalidation::updateForInitialStyle()
     }
 
     // As invalidateViewAfterChange().
-#if ENABLE(SMART_IMAGE_RESIZER)
+#if ENABLE(ADAPTIVE_DARK_MODE)
     invalidateSmartImageResizer(nullptr);
 #endif
     updateViewRegistrations(nullptr);
@@ -437,7 +437,7 @@ void StyleChangeInvalidation::invalidateCountersAndQuotesAfterChange(const Style
 
 void StyleChangeInvalidation::invalidateViewAfterChange(const Style::ComputedStyle& oldStyle)
 {
-#if ENABLE(SMART_IMAGE_RESIZER)
+#if ENABLE(ADAPTIVE_DARK_MODE)
     invalidateSmartImageResizer(&oldStyle);
 #endif
     updateViewRegistrations(&oldStyle);
@@ -804,7 +804,7 @@ void StyleChangeInvalidation::invalidateEnclosingFragmentedFlowInfo(const Style:
         enclosingFragmentedFlow->removeFlowChildInfo(m_renderer);
 }
 
-#if ENABLE(SMART_IMAGE_RESIZER)
+#if ENABLE(ADAPTIVE_DARK_MODE)
 void StyleChangeInvalidation::invalidateSmartImageResizer(const Style::ComputedStyle* oldStyle)
 {
     if (CheckedPtr box = dynamicDowncast<RenderBox>(m_renderer); box && box->imageResizerNeedsUpdateAfterStyleChange(oldStyle))

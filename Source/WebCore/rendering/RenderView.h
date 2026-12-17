@@ -105,9 +105,7 @@ public:
 
 #if ENABLE(ADAPTIVE_DARK_MODE)
     void adjustAXCustomColorModeAfterLayout();
-#endif
 
-#if ENABLE(SMART_IMAGE_RESIZER)
     DidInvalidateStyle updateForSmartImageResizer();
     void setSmartImageResizerNeedsUpdate();
 

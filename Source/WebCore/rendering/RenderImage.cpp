@@ -99,7 +99,7 @@
 #include "SpatialImageControls.h"
 #endif
 
-#if ENABLE(SMART_IMAGE_RESIZER)
+#if ENABLE(ADAPTIVE_DARK_MODE)
 #include <WebKitAdditions/RenderImageAdditions.cpp>
 #endif
 
@@ -206,7 +206,7 @@ RenderImage::~RenderImage() = default;
 
 void RenderImage::willBeDestroyed()
 {
-#if ENABLE(SMART_IMAGE_RESIZER)
+#if ENABLE(ADAPTIVE_DARK_MODE)
     view().unregisterImageForSmartImageResizer(*this);
 #endif
     loadedImageWillBeDestroyed(m_styleImage.get());
@@ -1151,7 +1151,7 @@ bool RenderImage::canHaveChildren() const
 
 void RenderImage::layout()
 {
-#if ENABLE(SMART_IMAGE_RESIZER)
+#if ENABLE(ADAPTIVE_DARK_MODE)
     view().setSmartImageResizerNeedsUpdate();
 #endif
 

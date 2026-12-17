@@ -66,13 +66,13 @@ public:
     struct LayoutDependencyUpdateContext {
         WeakHashSet<const Element, WeakPtrImplWithEventTargetData> invalidatedContainers;
         WeakHashSet<const Element, WeakPtrImplWithEventTargetData> invalidatedAnchorPositioned;
-#if ENABLE(SMART_IMAGE_RESIZER)
+#if ENABLE(ADAPTIVE_DARK_MODE)
         bool didUpdateForSmartImageResizer { false };
 #endif
     };
     bool invalidateForLayoutDependencies(LayoutDependencyUpdateContext&);
     bool invalidateForAnchorDependencies(LayoutDependencyUpdateContext&);
-#if ENABLE(SMART_IMAGE_RESIZER)
+#if ENABLE(ADAPTIVE_DARK_MODE)
     void invalidateForSmartImageResizer(LayoutDependencyUpdateContext&, bool& didInvalidate);
 #endif
 

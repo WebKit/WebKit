@@ -80,7 +80,7 @@ private:
     void markSVGShapeForUpdate();
     void repaintForSVGVisualOverflowChange(const Style::ComputedStyle& oldStyle);
     void invalidateNativeAppearance();
-#if ENABLE(SMART_IMAGE_RESIZER)
+#if ENABLE(ADAPTIVE_DARK_MODE)
     void invalidateSmartImageResizer(const Style::ComputedStyle* oldStyle);
 #endif
     void updateShapeOutside(const Style::ComputedStyle* oldStyle);

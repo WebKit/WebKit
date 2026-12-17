@@ -148,7 +148,7 @@ protected:
     RenderImage(Type, Element&, UniqueRef<Style::ComputedStyle>&&, OptionSet<ReplacedFlag>, Style::Image* = nullptr);
     void willBeDestroyed() override;
 
-#if ENABLE(SMART_IMAGE_RESIZER)
+#if ENABLE(ADAPTIVE_DARK_MODE)
     void insertedIntoTree() override;
 #endif
 

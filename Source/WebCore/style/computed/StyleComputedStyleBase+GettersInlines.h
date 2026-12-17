@@ -165,14 +165,12 @@ inline bool ComputedStyleBase::isInSubtreeWithBlendMode() const
     return m_inheritedRareData->isInSubtreeWithBlendMode;
 }
 
-#if ENABLE(SMART_IMAGE_RESIZER)
+#if ENABLE(ADAPTIVE_DARK_MODE)
 inline bool ComputedStyleBase::isAffectedBySmartImageResizer() const
 {
     return m_inheritedRareData->isAffectedBySmartImageResizer;
 }
-#endif
 
-#if ENABLE(ADAPTIVE_DARK_MODE)
 inline AppleColorFilterOverride ComputedStyleBase::appleColorFilterOverride() const
 {
     return static_cast<AppleColorFilterOverride>(m_inheritedRareData->appleColorFilterOverride);

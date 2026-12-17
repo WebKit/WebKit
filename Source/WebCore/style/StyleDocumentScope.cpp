@@ -62,7 +62,7 @@
 #include <wtf/SetForScope.h>
 #include <wtf/TZoneMallocInlines.h>
 
-#if ENABLE(SMART_IMAGE_RESIZER)
+#if ENABLE(ADAPTIVE_DARK_MODE)
 #include <WebKitAdditions/StyleDocumentScopeAdditions.cpp>
 #endif
 
@@ -261,7 +261,7 @@ bool DocumentScope::invalidateForLayoutDependencies(LayoutDependencyUpdateContex
     didInvalidate |= invalidateForContainerDependencies(context);
     didInvalidate |= invalidateForAnchorDependencies(context);
     didInvalidate |= invalidateForPositionTryFallbacks(context);
-#if ENABLE(SMART_IMAGE_RESIZER)
+#if ENABLE(ADAPTIVE_DARK_MODE)
     invalidateForSmartImageResizer(context, didInvalidate);
 #endif
     return didInvalidate;

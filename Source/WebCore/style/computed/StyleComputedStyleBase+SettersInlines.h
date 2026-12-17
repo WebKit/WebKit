@@ -84,14 +84,12 @@ inline void ComputedStyleBase::setEffectiveInert(bool effectiveInert)
     SET(m_inheritedRareData, effectiveInert, effectiveInert);
 }
 
-#if ENABLE(SMART_IMAGE_RESIZER)
+#if ENABLE(ADAPTIVE_DARK_MODE)
 inline void ComputedStyleBase::setIsAffectedBySmartImageResizer(bool isAffectedBySmartImageResizer)
 {
     SET(m_inheritedRareData, isAffectedBySmartImageResizer, isAffectedBySmartImageResizer);
 }
-#endif
 
-#if ENABLE(ADAPTIVE_DARK_MODE)
 inline void ComputedStyleBase::setAppleColorFilterOverride(AppleColorFilterOverride colorFilterOverride)
 {
     SET(m_inheritedRareData, appleColorFilterOverride, static_cast<unsigned>(colorFilterOverride));

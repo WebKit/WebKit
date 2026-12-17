@@ -130,7 +130,7 @@
 #include "TypedElementDescendantIteratorInlines.h"
 #endif
 
-#if ENABLE(SMART_IMAGE_RESIZER)
+#if ENABLE(ADAPTIVE_DARK_MODE)
 #include <WebKitAdditions/RenderBoxAdditions.cpp>
 #endif
 
@@ -291,7 +291,7 @@ void RenderBox::invalidateAncestorBackgroundObscurationStatus()
     }
 }
 
-#if ENABLE(SMART_IMAGE_RESIZER)
+#if ENABLE(ADAPTIVE_DARK_MODE)
 bool RenderBox::imageResizerNeedsUpdateAfterStyleChange(const Style::ComputedStyle* oldStyle) const
 {
     CheckedRef newStyle = style();

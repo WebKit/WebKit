@@ -686,7 +686,7 @@ private:
     void updateShapeOutsideInfoAfterStyleChange(const Style::ComputedStyle&, const Style::ComputedStyle* oldStyle, Style::Difference);
 
     void updateControlPartAfterStyleChange();
-#if ENABLE(SMART_IMAGE_RESIZER)
+#if ENABLE(ADAPTIVE_DARK_MODE)
     bool imageResizerNeedsUpdateAfterStyleChange(const Style::ComputedStyle* oldStyle) const;
 #endif
     ControlPart* controlPart() const;

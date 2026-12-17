@@ -544,12 +544,10 @@ public:
     NODELETE bool effectiveInertOutOfLine() const;
     inline void setEffectiveInert(bool);
 
-#if ENABLE(SMART_IMAGE_RESIZER)
+#if ENABLE(ADAPTIVE_DARK_MODE)
     inline bool isAffectedBySmartImageResizer() const;
     inline void setIsAffectedBySmartImageResizer(bool);
-#endif
 
-#if ENABLE(ADAPTIVE_DARK_MODE)
     inline AppleColorFilterOverride appleColorFilterOverride() const;
     inline void setAppleColorFilterOverride(AppleColorFilterOverride);
 #endif
