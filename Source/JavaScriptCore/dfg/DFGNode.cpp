@@ -482,10 +482,13 @@ void Node::convertToPutByIdDirect(Graph& graph, Edge base, Edge value, Cacheable
 void Node::convertToRegExpTestInline(FrozenValue* globalObject, FrozenValue* regExp)
 {
     ASSERT(op() == RegExpTest);
+    Node* regExpObject = child2().node();
+    Edge argumentEdge = child3();
     setOpAndDefaultFlags(RegExpTestInline);
     children.child1() = Edge(children.child1().node(), KnownCellUse);
-    children.child2() = Edge(children.child2().node(), RegExpObjectUse);
-    // We keep the existing child3.
+    children.child2() = argumentEdge;
+    // The RegExpObject is needed only when ToString(argument) can run code that recompiles it or replaces its lastIndex.
+    children.child3() = argumentEdge.useKind() == StringUse ? Edge() : Edge(regExpObject, RegExpObjectUse);
     m_opInfo = globalObject;
     m_opInfo2 = regExp;
 }

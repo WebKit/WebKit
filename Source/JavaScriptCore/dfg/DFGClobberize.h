@@ -2345,11 +2345,21 @@ void clobberize(Graph& graph, Node* node, NOESCAPE const ReadFunctor& read, NOES
     case RegExpSearch:
     case RegExpExec:
     case RegExpTest:
-    case RegExpTestInline:
     case RegExpSplitFast:
     case RegExpStringIteratorNext:
         // Even if we've proven known input types as RegExpObject and String,
         // accessing lastIndex is effectful if it's a global regexp.
+        clobberTop();
+        return;
+
+    case RegExpTestInline:
+        if (node->child2().useKind() == StringUse) {
+            read(RegExpState);
+            write(RegExpState);
+            // This fires no watchpoint, but VMTraps cannot interrupt a loop once CSE has removed all of its InvalidationPoints.
+            write(Watchpoint_fire);
+            return;
+        }
         clobberTop();
         return;
 
