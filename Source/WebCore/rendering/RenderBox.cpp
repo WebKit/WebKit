@@ -4005,11 +4005,8 @@ template<typename SizeType> LayoutUnit RenderBox::computeOutOfFlowPositionedLogi
     };
 
     auto intrinsic = [&](const auto& keyword) -> LayoutUnit {
-        auto availableSpace = inlineConstraints.containingSize();
-        availableSpace -= inlineConstraints.insetBeforeValue();
-        availableSpace -= inlineConstraints.insetAfterValue();
         auto intrinsicWidthComputationScope = IntrinsicLogicalWidthComputationScope { protect(view().frameView().layoutContext()), *this };
-        return std::max(0_lu, computeSizingKeywordLogicalWidthUsing(keyword, availableSpace, inlineConstraints.bordersPlusPadding()) - inlineConstraints.bordersPlusPadding());
+        return std::max(0_lu, computeSizingKeywordLogicalWidthUsing(keyword, inlineConstraints.insetModifiedContainingSize(), inlineConstraints.bordersPlusPadding()) - inlineConstraints.bordersPlusPadding());
     };
 
     auto keywordLogicalWidth = WTF::switchOn(logicalWidth,

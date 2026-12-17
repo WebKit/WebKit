@@ -82,6 +82,7 @@ public:
 
     LayoutUnit insetModifiedContainingSize() const { return m_insetModifiedContainingRange.size(); }
     LayoutRange insetModifiedContainingRange() const { return m_insetModifiedContainingRange; }
+    bool insetModifiedContainingRangeWasNegative() const { return m_insetModifiedContainingRangeWasNegative; }
     LayoutUnit availableContentSpace() const { return std::max(0_lu, insetModifiedContainingSize() - marginBeforeValue() - bordersPlusPadding() - marginAfterValue()); }
 
     void resolvePosition(RenderBox::LogicalExtentComputedValues&) const;
@@ -136,6 +137,7 @@ private:
     UsedInsetEdge m_insetBefore;
     UsedInsetEdge m_insetAfter;
     bool m_useStaticPosition { false };
+    bool m_insetModifiedContainingRangeWasNegative { false };
 #if ASSERT_ENABLED
     mutable bool m_isEligibleForStaticRangeAlignment { false };
 #endif

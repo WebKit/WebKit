@@ -100,6 +100,19 @@ void PositionedLayoutConstraints::computeInsets()
     m_insetModifiedContainingRange = m_containingRange;
     m_insetModifiedContainingRange.shiftMinEdgeBy(insetBeforeValue());
     m_insetModifiedContainingRange.shiftMaxEdgeBy(-insetAfterValue());
+
+    // https://drafts.csswg.org/css-position-3/#resolving-inset-overconstraint
+    // "If the inset-modified containing block size in any axis is less than zero, then the weaker inset in the affected axis is reduced (possibly becoming negative) to bring that size up to zero.
+    // In the case that only one inset is auto, that is the weaker inset (whose opposite inset is the stronger inset); otherwise the weaker inset is the inset of the end edge (where end is interpreted relative to the writing mode of the containing block)."
+    m_insetModifiedContainingRangeWasNegative = m_insetModifiedContainingRange.size() < 0;
+    if (m_insetModifiedContainingRangeWasNegative && !m_useStaticPosition) {
+        bool hasSingleAutoInset = m_insetBefore.isAuto() != m_insetAfter.isAuto();
+        bool weakerInsetIsBefore = hasSingleAutoInset ? m_insetBefore.isAuto() : !startIsBefore();
+        if (weakerInsetIsBefore)
+            m_insetModifiedContainingRange.floorSizeFromMaxEdge();
+        else
+            m_insetModifiedContainingRange.floorSizeFromMinEdge();
+    }
 }
 
 bool PositionedLayoutConstraints::needsAnchor() const

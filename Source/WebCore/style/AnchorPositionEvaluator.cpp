@@ -1695,6 +1695,11 @@ bool AnchorPositionEvaluator::overflowsInsetModifiedContainingBlock(const Render
     inlineConstraints.computeInsets();
     blockConstraints.computeInsets();
 
+    // https://drafts.csswg.org/css-anchor-position-1/#determine-position-fallback-styles
+    // "If cb rect was negative-size in either axis and corrected into zero-size, continue."
+    if (inlineConstraints.insetModifiedContainingRangeWasNegative() || blockConstraints.insetModifiedContainingRangeWasNegative())
+        return true;
+
     auto anchorInlineSize = anchoredBox.logicalWidth() + anchoredBox.marginStart(anchoredBox.writingMode()) + anchoredBox.marginEnd(anchoredBox.writingMode());
     auto anchorBlockSize = anchoredBox.logicalHeight() + anchoredBox.marginBefore(anchoredBox.writingMode()) + anchoredBox.marginAfter(anchoredBox.writingMode());
 
