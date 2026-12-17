@@ -82,7 +82,14 @@ void RemoteImageBuffer::getBackendHandle(CompletionHandler<void(std::optional<Im
         completionHandler(std::nullopt);
         return;
     }
-    completionHandler(downcast<ImageBufferBackendHandleSharing>(*sharing).createBackendHandle());
+    auto& handleSharing = downcast<ImageBufferBackendHandleSharing>(*sharing);
+    auto handle = handleSharing.createBackendHandle();
+    if (handle) {
+        // Once a send right leaves the GPU process, external holders may still display the surface
+        // after this buffer is released, so it must not be marked volatile or recycled into a pool.
+        handleSharing.detachFromSurfacePool();
+    }
+    completionHandler(WTF::move(handle));
 }
 
 #if PLATFORM(COCOA)

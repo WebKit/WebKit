@@ -47,6 +47,7 @@ public:
     using WebCore::ImageBufferIOSurfaceBackend::ImageBufferIOSurfaceBackend;
 
     std::optional<ImageBufferBackendHandle> createBackendHandle(WebCore::SharedMemory::Protection = WebCore::SharedMemory::Protection::ReadWrite) const final;
+    void detachFromSurfacePool() final;
 
 private:
     // ImageBufferBackendSharing

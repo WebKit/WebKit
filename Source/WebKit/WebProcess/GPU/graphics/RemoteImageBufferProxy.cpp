@@ -305,8 +305,11 @@ void RemoteImageBufferProxy::prepareForDisplay()
 RefPtr<GraphicsLayerContentsDisplayDelegate> RemoteImageBufferProxy::layerContentsDisplayDelegate()
 {
     if (!m_displayDelegate) {
+        auto contentsFormat = contentsFormatForPixelFormat(pixelFormat());
+        if (!contentsFormat)
+            return nullptr;
         Ref displayDelegate = DisplayBufferDisplayDelegate::create(false, GraphicsLayerCA::defaultContentsOrientation);
-        displayDelegate->setContentsFormat(convertToContentsFormat(pixelFormat()));
+        displayDelegate->setContentsFormat(*contentsFormat);
         m_displayDelegate = WTF::move(displayDelegate);
         // The buffer may already have been prepared for display this frame.
         prepareForDisplay();

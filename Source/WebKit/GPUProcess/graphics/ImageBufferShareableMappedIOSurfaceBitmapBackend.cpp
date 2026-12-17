@@ -72,7 +72,7 @@ ImageBufferShareableMappedIOSurfaceBitmapBackend::ImageBufferShareableMappedIOSu
 ImageBufferShareableMappedIOSurfaceBitmapBackend::~ImageBufferShareableMappedIOSurfaceBitmapBackend()
 {
     releaseGraphicsContext();
-    IOSurface::moveToPool(WTF::move(m_surface), m_ioSurfacePool.get());
+    IOSurface::moveToPool(WTF::move(m_surface), protect(m_ioSurfacePool).get());
 }
 
 bool ImageBufferShareableMappedIOSurfaceBitmapBackend::canMapBackingStore() const
@@ -83,6 +83,11 @@ bool ImageBufferShareableMappedIOSurfaceBitmapBackend::canMapBackingStore() cons
 std::optional<ImageBufferBackendHandle> ImageBufferShareableMappedIOSurfaceBitmapBackend::createBackendHandle(SharedMemory::Protection) const
 {
     return ImageBufferBackendHandle(m_surface->createSendRight());
+}
+
+void ImageBufferShareableMappedIOSurfaceBitmapBackend::detachFromSurfacePool()
+{
+    m_ioSurfacePool = nullptr;
 }
 
 GraphicsContext& ImageBufferShareableMappedIOSurfaceBitmapBackend::context()

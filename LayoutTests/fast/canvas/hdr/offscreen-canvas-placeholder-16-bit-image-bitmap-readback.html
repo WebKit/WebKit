@@ -1,0 +1,169 @@
+<!-- webkit-test-runner [ CanvasColorTypeEnabled=true ] -->
+<!DOCTYPE html>
+<script src="../../../resources/testharness.js"></script>
+<script src="../../../resources/testharnessreport.js"></script>
+<canvas id="placeholder" width="4" height="4"></canvas>
+<script>
+function crc32(bytes)
+{
+    let crc = 0xFFFFFFFF;
+    for (let byte of bytes) {
+        crc ^= byte;
+        for (let bit = 0; bit < 8; ++bit)
+            crc = (crc >>> 1) ^ (crc & 1 ? 0xEDB88320 : 0);
+    }
+    return (crc ^ 0xFFFFFFFF) >>> 0;
+}
+
+function adler32(bytes)
+{
+    let a = 1;
+    let b = 0;
+    for (let byte of bytes) {
+        a = (a + byte) % 65521;
+        b = (b + a) % 65521;
+    }
+    return ((b << 16) | a) >>> 0;
+}
+
+function pngChunk(type, data)
+{
+    const chunk = new Uint8Array(12 + data.length);
+    const view = new DataView(chunk.buffer);
+    view.setUint32(0, data.length);
+    for (let i = 0; i < 4; ++i)
+        chunk[4 + i] = type.charCodeAt(i);
+    chunk.set(data, 8);
+    view.setUint32(8 + data.length, crc32(chunk.subarray(4, 8 + data.length)));
+    return chunk;
+}
+
+function create16BitRGBAPNG(width, height, r16, g16, b16, a16)
+{
+    const ihdr = new Uint8Array(13);
+    const ihdrView = new DataView(ihdr.buffer);
+    ihdrView.setUint32(0, width);
+    ihdrView.setUint32(4, height);
+    ihdr[8] = 16; // bit depth
+    ihdr[9] = 6; // RGBA
+
+    const rowBytes = 1 + width * 8;
+    const raw = new Uint8Array(height * rowBytes);
+    const rawView = new DataView(raw.buffer);
+    for (let y = 0; y < height; ++y) {
+        const rowOffset = y * rowBytes;
+        raw[rowOffset] = 0; // filter: None
+        for (let x = 0; x < width; ++x) {
+            const pixelOffset = rowOffset + 1 + x * 8;
+            rawView.setUint16(pixelOffset, r16);
+            rawView.setUint16(pixelOffset + 2, g16);
+            rawView.setUint16(pixelOffset + 4, b16);
+            rawView.setUint16(pixelOffset + 6, a16);
+        }
+    }
+
+    const zlib = new Uint8Array(2 + 5 + raw.length + 4);
+    const zlibView = new DataView(zlib.buffer);
+    zlib[0] = 0x78;
+    zlib[1] = 0x01;
+    zlib[2] = 0x01; // final uncompressed deflate block
+    zlibView.setUint16(3, raw.length, true);
+    zlibView.setUint16(5, (~raw.length) & 0xFFFF, true);
+    zlib.set(raw, 7);
+    zlibView.setUint32(7 + raw.length, adler32(raw));
+
+    const signature = new Uint8Array([137, 80, 78, 71, 13, 10, 26, 10]);
+    const chunks = [
+        signature,
+        pngChunk("IHDR", ihdr),
+        pngChunk("IDAT", zlib),
+        pngChunk("IEND", new Uint8Array(0))
+    ];
+    const totalLength = chunks.reduce((sum, part) => sum + part.length, 0);
+    const png = new Uint8Array(totalLength);
+    let offset = 0;
+    for (const part of chunks) {
+        png.set(part, offset);
+        offset += part.length;
+    }
+    return png;
+}
+
+function readFloat16Pixel(source)
+{
+    const reader = document.createElement("canvas");
+    reader.width = 4;
+    reader.height = 4;
+    const context = reader.getContext("2d", { colorType: "float16" });
+    context.drawImage(source, 0, 0);
+    return Array.from(context.getImageData(2, 2, 1, 1, { pixelFormat: "rgba-float16" }).data);
+}
+
+async function decode16BitRGBAPNG(r16, g16, b16, a16)
+{
+    const pngBytes = create16BitRGBAPNG(4, 4, r16, g16, b16, a16);
+    const url = URL.createObjectURL(new Blob([pngBytes], { type: "image/png" }));
+    const image = new Image();
+    image.src = url;
+    await image.decode();
+    URL.revokeObjectURL(url);
+    return image;
+}
+
+function nextAnimationFrame()
+{
+    return new Promise(resolve => requestAnimationFrame(resolve));
+}
+
+async function readFloat16PixelUntil(placeholder, predicate)
+{
+    let pixel;
+    for (let attempt = 0; attempt < 120; ++attempt) {
+        pixel = readFloat16Pixel(placeholder);
+        if (predicate(pixel))
+            return pixel;
+        await nextAnimationFrame();
+    }
+    return pixel;
+}
+
+promise_test(async () => {
+    // 16-bit values that do not land on 8-bit boundaries so narrowing to 8-bit would change them.
+    const initialImage = await decode16BitRGBAPNG(0, 0, 0, 0xFFFF);
+    const firstImage = await decode16BitRGBAPNG(0x0180, 0x8040, 0x4080, 0xFFFF);
+    const secondImage = await decode16BitRGBAPNG(0x0280, 0x2040, 0xC080, 0xFFFF);
+
+    const directFirstBitmap = await createImageBitmap(firstImage, { premultiplyAlpha: "none" });
+    const directFirstPixel = readFloat16Pixel(directFirstBitmap);
+    directFirstBitmap.close();
+
+    const directSecondBitmap = await createImageBitmap(secondImage, { premultiplyAlpha: "none" });
+    const directSecondPixel = readFloat16Pixel(directSecondBitmap);
+    directSecondBitmap.close();
+
+    const placeholder = document.getElementById("placeholder");
+    const offscreen = placeholder.transferControlToOffscreen();
+    const context = offscreen.getContext("bitmaprenderer");
+
+    // First frame establishes the composited layer.
+    context.transferFromImageBitmap(await createImageBitmap(initialImage, { premultiplyAlpha: "none" }));
+    await nextAnimationFrame();
+    await nextAnimationFrame();
+
+    // Commit a 16-bit frame while composited before frame buffers have been requested so the
+    // placeholder becomes stale; reading back requests frame buffers and recommits the full-depth
+    // buffer alongside the narrowed layer copy.
+    context.transferFromImageBitmap(await createImageBitmap(firstImage, { premultiplyAlpha: "none" }));
+    await nextAnimationFrame();
+    const firstPlaceholderPixel = await readFloat16PixelUntil(placeholder, pixel => pixel[1] > 0.25);
+    for (let channel = 0; channel < 4; ++channel)
+        assert_equals(firstPlaceholderPixel[channel], directFirstPixel[channel], `recommitted channel ${channel} matches direct ImageBitmap precision`);
+
+    // Subsequent frames with frame buffers already requested exercise both the narrowed layer copy
+    // and the full-depth placeholder buffer on the same commit.
+    context.transferFromImageBitmap(await createImageBitmap(secondImage, { premultiplyAlpha: "none" }));
+    const secondPlaceholderPixel = await readFloat16PixelUntil(placeholder, pixel => pixel[2] > 0.5);
+    for (let channel = 0; channel < 4; ++channel)
+        assert_equals(secondPlaceholderPixel[channel], directSecondPixel[channel], `steady-state channel ${channel} matches direct ImageBitmap precision`);
+}, "OffscreenCanvas placeholder preserves full 16-bit ImageBitmap depth for readbacks while composited");
+</script>

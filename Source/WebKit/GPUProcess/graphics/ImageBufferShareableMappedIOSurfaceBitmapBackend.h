@@ -53,6 +53,7 @@ public:
     bool canMapBackingStore() const final;
 
     std::optional<ImageBufferBackendHandle> createBackendHandle(WebCore::SharedMemory::Protection = WebCore::SharedMemory::Protection::ReadWrite) const final;
+    void detachFromSurfacePool() final;
     WebCore::GraphicsContext& context() final;
 private:
     // ImageBufferBackendSharing
@@ -78,7 +79,7 @@ private:
     std::unique_ptr<WebCore::IOSurface> m_surface;
     std::optional<WebCore::IOSurface::Locker<WebCore::IOSurface::AccessMode::ReadWrite>> m_lock;
     WebCore::VolatilityState m_volatilityState { WebCore::VolatilityState::NonVolatile };
-    const RefPtr<WebCore::IOSurfacePool> m_ioSurfacePool;
+    RefPtr<WebCore::IOSurfacePool> m_ioSurfacePool;
 };
 
 } // namespace WebKit

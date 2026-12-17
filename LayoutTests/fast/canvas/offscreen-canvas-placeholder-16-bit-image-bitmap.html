@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html class="reftest-wait">
+<meta name="fuzzy" content="maxDifference=0-2; totalPixels=0-36864">
+<style>
+.placeholder {
+    position: absolute;
+    left: 10px;
+    top: 50px;
+    width: 64px;
+    height: 64px;
+    image-rendering: pixelated;
+}
+</style>
+<p>The placeholder of an OffscreenCanvas shows an ImageBitmap of a 16 bit per channel image.</p>
+<canvas class="placeholder" id="placeholder" width="64" height="64"></canvas>
+<script>
+onload = async () => {
+    const image = new Image();
+    // 16 bit per channel RGBA with flat colors at 0 and 65535, which narrow to 8 bit exactly.
+    image.src = "resources/16-bit-rgba-quadrants.png";
+    await image.decode();
+
+    const offscreen = document.getElementById("placeholder").transferControlToOffscreen();
+    const context = offscreen.getContext("bitmaprenderer");
+    // Only an unpremultiplied bitmap keeps the decoded 16 bit pixels; a premultiplied one is drawn
+    // into an 8 bit buffer. The placeholder only gets a layer to push frames to after the first
+    // rendering update, and transferFromImageBitmap() detaches the bitmap, so make one per frame.
+    for (let frame = 0; frame < 3; ++frame) {
+        context.transferFromImageBitmap(await createImageBitmap(image, { premultiplyAlpha: "none" }));
+        await new Promise(requestAnimationFrame);
+    }
+
+    // Allocate and fill a matching-size 8-bit canvas to ensure the placeholder's layer contents
+    // surface was not returned to IOSurfacePool and recycled.
+    const scratch = document.createElement("canvas");
+    scratch.width = 64;
+    scratch.height = 64;
+    const scratchContext = scratch.getContext("2d");
+    scratchContext.fillStyle = "rgb(255, 0, 255)";
+    scratchContext.fillRect(0, 0, 64, 64);
+    scratchContext.getImageData(0, 0, 1, 1);
+
+    requestAnimationFrame(() => document.documentElement.classList.remove("reftest-wait"));
+};
+</script>
+</html>

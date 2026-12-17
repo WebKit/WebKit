@@ -27,6 +27,7 @@
 
 #include <WebCore/ContentsFormat.h>
 
+#include <optional>
 #include <wtf/Forward.h>
 
 namespace WebCore {
@@ -52,7 +53,7 @@ enum class PixelFormat : uint8_t {
 
 enum class UseLosslessCompression : bool { No, Yes };
 
-constexpr ContentsFormat convertToContentsFormat(PixelFormat format)
+constexpr std::optional<ContentsFormat> contentsFormatForPixelFormat(PixelFormat format)
 {
     switch (format) {
     case PixelFormat::RGBX8:
@@ -75,12 +76,12 @@ constexpr ContentsFormat convertToContentsFormat(PixelFormat format)
 #if ENABLE(PIXEL_FORMAT_RGBA16)
     case PixelFormat::RGBA16:
         // No layer contents format holds 16 bit unorm, so this one is never layer backing store.
-        break;
+        return std::nullopt;
 #endif
     }
 
-    RELEASE_ASSERT_NOT_REACHED();
-    return ContentsFormat::RGBA8;
+    ASSERT_NOT_REACHED();
+    return std::nullopt;
 }
 
 constexpr bool pixelFormatIsOpaque(PixelFormat format)
