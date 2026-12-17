@@ -48,9 +48,9 @@ public:
     CSSNumberish y() const { return m_y; }
     CSSNumberish z() const { return m_z; }
 
-    void setX(CSSNumberish);
-    void setY(CSSNumberish);
-    void setZ(CSSNumberish);
+    ExceptionOr<void> setX(CSSNumberish);
+    ExceptionOr<void> setY(CSSNumberish);
+    ExceptionOr<void> setZ(CSSNumberish);
 
     CSSTransformType transformType() const final { return CSSTransformType::Scale; }
 

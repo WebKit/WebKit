@@ -45,8 +45,8 @@ public:
     const CSSNumericValue& y() const LIFETIME_BOUND { return m_y.get(); }
     const CSSNumericValue& z() const LIFETIME_BOUND { return m_z.get(); }
 
-    void setX(Ref<CSSNumericValue> x) { m_x = WTF::move(x); }
-    void setY(Ref<CSSNumericValue> y) { m_y = WTF::move(y); }
+    ExceptionOr<void> setX(Ref<CSSNumericValue>);
+    ExceptionOr<void> setY(Ref<CSSNumericValue>);
     ExceptionOr<void> setZ(Ref<CSSNumericValue>);
     
     void serialize(StringBuilder&) const final;

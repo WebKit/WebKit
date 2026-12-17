@@ -121,19 +121,31 @@ CSSScale::CSSScale(CSSTransformComponent::Is2D is2D, Ref<CSSNumericValue>&& x, R
 {
 }
 
-void CSSScale::setX(CSSNumberish x)
+ExceptionOr<void> CSSScale::setX(CSSNumberish x)
 {
-    m_x = CSSNumericValue::rectifyNumberish(WTF::move(x));
+    auto rectified = CSSNumericValue::rectifyNumberish(WTF::move(x));
+    if (!isValidScaleCoord(rectified))
+        return Exception { ExceptionCode::TypeError };
+    m_x = WTF::move(rectified);
+    return { };
 }
 
-void CSSScale::setY(CSSNumberish y)
+ExceptionOr<void> CSSScale::setY(CSSNumberish y)
 {
-    m_y = CSSNumericValue::rectifyNumberish(WTF::move(y));
+    auto rectified = CSSNumericValue::rectifyNumberish(WTF::move(y));
+    if (!isValidScaleCoord(rectified))
+        return Exception { ExceptionCode::TypeError };
+    m_y = WTF::move(rectified);
+    return { };
 }
 
-void CSSScale::setZ(CSSNumberish z)
+ExceptionOr<void> CSSScale::setZ(CSSNumberish z)
 {
-    m_z = CSSNumericValue::rectifyNumberish(WTF::move(z));
+    auto rectified = CSSNumericValue::rectifyNumberish(WTF::move(z));
+    if (!isValidScaleCoord(rectified))
+        return Exception { ExceptionCode::TypeError };
+    m_z = WTF::move(rectified);
+    return { };
 }
 
 void CSSScale::serialize(StringBuilder& builder) const

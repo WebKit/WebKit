@@ -130,6 +130,24 @@ void CSSTranslate::serialize(StringBuilder& builder) const
     builder.append(')');
 }
 
+ExceptionOr<void> CSSTranslate::setX(Ref<CSSNumericValue> x)
+{
+    if (!x->type().matchesTypeOrPercentage<CSSNumericBaseType::Length>())
+        return Exception { ExceptionCode::TypeError };
+
+    m_x = WTF::move(x);
+    return { };
+}
+
+ExceptionOr<void> CSSTranslate::setY(Ref<CSSNumericValue> y)
+{
+    if (!y->type().matchesTypeOrPercentage<CSSNumericBaseType::Length>())
+        return Exception { ExceptionCode::TypeError };
+
+    m_y = WTF::move(y);
+    return { };
+}
+
 ExceptionOr<void> CSSTranslate::setZ(Ref<CSSNumericValue> z)
 {
     if (!z->type().matches<CSSNumericBaseType::Length>())
