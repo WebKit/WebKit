@@ -307,7 +307,7 @@ NODELETE WTF_EXPORT_PRIVATE bool isEqualIgnoringQueryAndFragments(const URL&, co
 
 // Returns the parameters that were removed (including duplicates), in the order that they appear in the URL.
 WTF_EXPORT_PRIVATE Vector<RefPtr<StringImpl>> removeQueryParameters(URL&, const HashSet<RefPtr<StringImpl>>&);
-WTF_EXPORT_PRIVATE Vector<RefPtr<StringImpl>> removeQueryParameters(URL&, NOESCAPE const Function<bool(StringImpl*, StringImpl*)>&);
+WTF_EXPORT_PRIVATE Vector<RefPtr<StringImpl>> removeQueryParameters(URL&, NOESCAPE const Function<bool(StringImpl* key, StringImpl* value, StringView rawParameter)>&);
 
 NODELETE WTF_EXPORT_PRIVATE const URL& aboutBlankURL();
 NODELETE WTF_EXPORT_PRIVATE const URL& aboutSrcDocURL();

@@ -1313,12 +1313,12 @@ Vector<RefPtr<StringImpl>> removeQueryParameters(URL& url, const HashSet<RefPtr<
     if (keysToRemove.isEmpty())
         return { };
 
-    return removeQueryParameters(url, [&](StringImpl* key, StringImpl*) {
+    return removeQueryParameters(url, [&](StringImpl* key, StringImpl*, StringView) {
         return keysToRemove.contains(key);
     });
 }
 
-Vector<RefPtr<StringImpl>> removeQueryParameters(URL& url, NOESCAPE const Function<bool(StringImpl*, StringImpl*)>& shouldRemove)
+Vector<RefPtr<StringImpl>> removeQueryParameters(URL& url, NOESCAPE const Function<bool(StringImpl* key, StringImpl* value, StringView rawParameter)>& shouldRemove)
 {
     if (!url.hasQuery())
         return { };
@@ -1334,7 +1334,7 @@ Vector<RefPtr<StringImpl>> removeQueryParameters(URL& url, NOESCAPE const Functi
         if (isEmpty(key))
             continue;
 
-        if (shouldRemove(key, nameAndValue->value)) {
+        if (shouldRemove(key, nameAndValue->value, bytes)) {
             removedParameters.append(key);
             continue;
         }
