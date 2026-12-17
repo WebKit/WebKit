@@ -1,0 +1,15 @@
+<!DOCTYPE html>
+<title>feTurbulence: a first gradient vector of (0, 0) is drawn again</title>
+<link rel="help" href="https://drafts.csswg.org/filter-effects-1/#feTurbulenceElement">
+<link rel="match" href="reference/feturbulence-seed-zero-vector-ref.html">
+<meta name="assert" content="init() draws a gradient vector again while both of its components are 0. For seed 1657836, the first two random numbers (2093445888, 172967168) both give 0, so the first vector is drawn again from the next numbers, which are the sequence of seed 172967168. So both seeds draw the same noise. The same holds for seeds 4526555 (915882240, 70025984) and 70025984.">
+<svg xmlns="http://www.w3.org/2000/svg" width="210" height="100" style="display: block">
+  <filter id="f0" x="0" y="0" width="1" height="1">
+    <feTurbulence baseFrequency="0.05" numOctaves="2" seed="1657836"/>
+  </filter>
+  <filter id="f1" x="0" y="0" width="1" height="1">
+    <feTurbulence baseFrequency="0.05" numOctaves="2" seed="4526555"/>
+  </filter>
+  <rect width="100" height="100" filter="url(#f0)"/>
+  <rect x="110" width="100" height="100" filter="url(#f1)"/>
+</svg>

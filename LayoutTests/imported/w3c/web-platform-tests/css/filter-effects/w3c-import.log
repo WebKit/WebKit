@@ -435,6 +435,8 @@ List of files:
 /LayoutTests/imported/w3c/web-platform-tests/css/filter-effects/fespecularlighting-specularconstant-zero.html
 /LayoutTests/imported/w3c/web-platform-tests/css/filter-effects/fespecularlighting-white-highlight-opaque-expected.html
 /LayoutTests/imported/w3c/web-platform-tests/css/filter-effects/fespecularlighting-white-highlight-opaque.html
+/LayoutTests/imported/w3c/web-platform-tests/css/filter-effects/feturbulence-seed-zero-vector-expected.html
+/LayoutTests/imported/w3c/web-platform-tests/css/filter-effects/feturbulence-seed-zero-vector.html
 /LayoutTests/imported/w3c/web-platform-tests/css/filter-effects/filter-3d-child-behind-eye-plane-expected.html
 /LayoutTests/imported/w3c/web-platform-tests/css/filter-effects/filter-3d-child-behind-eye-plane-ref.html
 /LayoutTests/imported/w3c/web-platform-tests/css/filter-effects/filter-3d-child-behind-eye-plane.html
