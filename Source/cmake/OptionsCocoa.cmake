@@ -612,12 +612,12 @@ get_filename_component(_bindir_name "${CMAKE_BINARY_DIR}" NAME)
 if (_bindir_name STREQUAL "ASan" AND NOT ENABLE_SANITIZERS MATCHES "address")
     message(FATAL_ERROR
         "Build directory '${CMAKE_BINARY_DIR}' is an ASan tree but ENABLE_SANITIZERS='${ENABLE_SANITIZERS}'. "
-        "CMakeCache.txt was likely deleted or never configured via the preset. Re-run: cmake --preset mac-asan")
+        "CMakeCache.txt was likely deleted or never configured via the preset. Re-run cmake with the matching ASan preset (mac-asan, ios-sim-asan)")
 endif ()
 if (_bindir_name STREQUAL "TSan" AND NOT ENABLE_SANITIZERS MATCHES "thread")
     message(FATAL_ERROR
         "Build directory '${CMAKE_BINARY_DIR}' is a TSan tree but ENABLE_SANITIZERS='${ENABLE_SANITIZERS}'. "
-        "CMakeCache.txt was likely deleted or never configured via the preset. Re-run: cmake --preset mac-tsan")
+        "CMakeCache.txt was likely deleted or never configured via the preset. Re-run cmake with the matching TSan preset (mac-tsan, ios-sim-tsan)")
 endif ()
 unset(_bindir_name)
 

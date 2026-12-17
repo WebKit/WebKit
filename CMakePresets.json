@@ -427,6 +427,50 @@
             "inherits": ["ios-sim-release", "dev"]
         },
         {
+            "name": "ios-sim-asan",
+            "displayName": "iOS Simulator ASan (AddressSanitizer, RelWithDebInfo, ccache)",
+            "inherits": ["ios-sim", "dev"],
+            "binaryDir": "WebKitBuild/cmake-iphonesimulator/ASan",
+            "cacheVariables": {
+                "CMAKE_BUILD_TYPE": {
+                    "type": "STRING",
+                    "value": "RelWithDebInfo"
+                },
+                "ENABLE_SANITIZERS": {
+                    "type": "STRING",
+                    "value": "address"
+                },
+                "ENABLE_EXPERIMENTAL_FEATURES": {
+                    "type": "BOOL",
+                    "value": "OFF"
+                }
+            }
+        },
+        {
+            "name": "ios-sim-tsan",
+            "displayName": "iOS Simulator TSan (ThreadSanitizer, RelWithDebInfo, ccache)",
+            "inherits": ["ios-sim", "dev"],
+            "binaryDir": "WebKitBuild/cmake-iphonesimulator/TSan",
+            "cacheVariables": {
+                "CMAKE_BUILD_TYPE": {
+                    "type": "STRING",
+                    "value": "RelWithDebInfo"
+                },
+                "ENABLE_SANITIZERS": {
+                    "type": "STRING",
+                    "value": "thread"
+                },
+                "USE_SYSTEM_MALLOC": {
+                    "type": "BOOL",
+                    "value": "ON"
+                },
+                "ENABLE_EXPERIMENTAL_FEATURES": {
+                    "type": "BOOL",
+                    "value": "OFF"
+                }
+            }
+        },
+        {
             "name": "tvos",
             "hidden": true,
             "inherits": ["cocoa-embedded"],
@@ -767,6 +811,16 @@
             "name": "ios-sim-dev-release",
             "displayName": "iOS Simulator Development Release",
             "configurePreset": "ios-sim-dev-release"
+        },
+        {
+            "name": "ios-sim-asan",
+            "displayName": "iOS Simulator ASan",
+            "configurePreset": "ios-sim-asan"
+        },
+        {
+            "name": "ios-sim-tsan",
+            "displayName": "iOS Simulator TSan",
+            "configurePreset": "ios-sim-tsan"
         },
         {
             "name": "tvos-release",
