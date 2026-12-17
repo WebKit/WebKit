@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html>
+<head>
+<script src="../resources/testharness.js"></script>
+<script src="../resources/testharnessreport.js"></script>
+<script src="routines.js"></script>
+</head>
+<body>
+<script>
+const regularSize = 128;
+const resumeSize = 64;
+
+function postFrames(worker, format, count, size)
+{
+    const written = new Promise(resolve => worker.addEventListener("message", resolve, { once: true }));
+    worker.postMessage({ format, count, width: size, height: size });
+    return written;
+}
+
+async function getSenderStats(connection)
+{
+    const report = await connection.getStats();
+    let result = { framesSent: 0, frameWidth: 0 };
+    report.forEach(stat => {
+        if (stat.type === "outbound-rtp" && stat.kind === "video")
+            result = { framesSent: stat.framesSent || 0, frameWidth: stat.frameWidth || 0 };
+    });
+    return result;
+}
+
+async function waitForSenderFrame(connection, width)
+{
+    for (let attempt = 0; attempt < 200; ++attempt) {
+        const stats = await getSenderStats(connection);
+        if (stats.frameWidth === width)
+            return stats;
+        await waitFor(50);
+    }
+    assert_unreached("Timed out waiting for a sent frame of width " + width);
+}
+
+promise_test(async test => {
+    const worker = new Worker("resources/i420a-video-track-generator-worker.js");
+    test.add_cleanup(() => worker.terminate());
+
+    const track = await new Promise(resolve => {
+        worker.addEventListener("message", event => resolve(event.data.track), { once: true });
+    });
+
+    await new Promise(resolve => {
+        createConnections(localConnection => {
+            localConnection.addTrack(track);
+            localConnection.getTransceivers()[0].setCodecPreferences([{ mimeType: "video/VP8", clockRate: 90000 }]);
+        }, remoteConnection => {
+            remoteConnection.ontrack = () => resolve();
+        });
+    });
+    test.add_cleanup(() => closeConnections());
+
+    // Keep sending supported frames until the sender actually sends one, so that the connection is known to work.
+    for (let attempt = 0; attempt < 100; ++attempt) {
+        await postFrames(worker, "I420", 5, regularSize);
+        if ((await getSenderStats(localConnection)).framesSent)
+            break;
+        await waitFor(50);
+    }
+
+    await waitFor(50);
+    const before = await waitForSenderFrame(localConnection, regularSize);
+
+    // Should be dropped.
+    await postFrames(worker, "I420A", 100, regularSize);
+    await waitFor(50);
+
+    // Should be sent.
+    await postFrames(worker, "I420", 10, resumeSize);
+    await waitFor(50);
+
+    const after = await waitForSenderFrame(localConnection, resumeSize);
+    assert_less_than(after.framesSent, before.framesSent + 20, "only the I420 frames are sent, the hundreed I420A frames are dropped");
+}, "I420A frames written to a VideoTrackGenerator track are dropped and not sent over a VP8 peer connection");
+</script>
+</body>
+</html>

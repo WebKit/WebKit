@@ -1,0 +1,3 @@
+
+PASS I420A frames written to a VideoTrackGenerator track are dropped and not sent over a VP8 peer connection
+
