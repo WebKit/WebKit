@@ -68,6 +68,115 @@ static inline void setBackForwardItemIdentifiers(FrameState& frameState, BackFor
         setBackForwardItemIdentifiers(child, itemID);
 }
 
+static void collectFrameItemIDs(const FrameState& frameState, HashSet<BackForwardFrameItemIdentifier>& frameItemIDs)
+{
+    if (auto& frameItemID = frameState.frameItemID)
+        frameItemIDs.add(*frameItemID);
+    for (auto& child : borrow(frameState.children))
+        collectFrameItemIDs(child, frameItemIDs);
+}
+
+NODELETE static FrameState* findFrameStateByFrameID(FrameState& frameState, FrameIdentifier frameID)
+{
+    if (frameState.frameID == frameID)
+        return &frameState;
+    for (auto& child : borrow(frameState.children)) {
+        if (auto* found = findFrameStateByFrameID(child, frameID))
+            return found;
+    }
+    return nullptr;
+}
+
+static size_t insertionIndexForChildFrameState(const FrameState& parentState, WebFrameProxy& frame)
+{
+    RefPtr parentFrame = frame.parentFrame();
+    if (!parentFrame)
+        return parentState.children.size();
+
+    auto& siblingFrames = parentFrame->childFrames();
+    auto iterator = siblingFrames.find(&frame);
+    if (iterator == siblingFrames.end())
+        return parentState.children.size();
+
+    HashSet<FrameIdentifier> laterSiblingFrameIDs;
+    for (++iterator; iterator != siblingFrames.end(); ++iterator)
+        laterSiblingFrameIDs.add((*iterator)->frameID());
+    if (laterSiblingFrameIDs.isEmpty())
+        return parentState.children.size();
+
+    for (size_t i = 0; i < parentState.children.size(); ++i) {
+        if (auto childFrameID = parentState.children[i]->frameID; childFrameID && laterSiblingFrameIDs.contains(*childFrameID))
+            return i;
+    }
+    return parentState.children.size();
+}
+
+static bool mergeFrameStateIntoTree(FrameState& targetSubtree, Ref<FrameState>&& updatedState, WebProcessProxy& process, WebPageProxy& page, HashSet<BackForwardFrameItemIdentifier>& usedFrameItemIDs, bool isRoot)
+{
+    auto updatedChildren = std::exchange(updatedState->children, { });
+    RefPtr<FrameState> mergedTarget;
+
+    if (auto updatedFrameID = updatedState->frameID; updatedFrameID
+        && updatedState->frameItemID
+        && updatedState->frameItemID->processIdentifier() == process.coreProcessIdentifier()) {
+        if (RefPtr frame = WebFrameProxy::webFrame(*updatedFrameID); frame
+            && frame->page() == &page
+            && &frame->process() == &process
+            && (frame->isMainFrame() || frame->isConnected())) {
+            auto newFrameItemID = *updatedState->frameItemID;
+            if (RefPtr target = findFrameStateByFrameID(targetSubtree, *updatedFrameID)) {
+                if (target->frameItemID == newFrameItemID || usedFrameItemIDs.add(newFrameItemID).isNewEntry) {
+                    target->frameItemID = newFrameItemID;
+                    target->replacePayloadFrom(WTF::move(updatedState));
+                    mergedTarget = target;
+                }
+            } else if (!isRoot) {
+                if (RefPtr parentFrame = frame->parentFrame()) {
+                    if (RefPtr parentTarget = findFrameStateByFrameID(targetSubtree, parentFrame->frameID())) {
+                        if (usedFrameItemIDs.add(newFrameItemID).isNewEntry) {
+                            updatedState->itemID = targetSubtree.itemID;
+                            auto insertionIndex = insertionIndexForChildFrameState(*parentTarget, *frame);
+                            mergedTarget = updatedState.ptr();
+                            parentTarget->children.insert(insertionIndex, WTF::move(updatedState));
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    if (isRoot && !mergedTarget)
+        return false;
+
+    Ref nextSearchRoot = mergedTarget ? *mergedTarget : targetSubtree;
+    for (auto& updatedChild : borrow(updatedChildren))
+        mergeFrameStateIntoTree(nextSearchRoot, WTF::move(updatedChild), process, page, usedFrameItemIDs, false);
+    return true;
+}
+
+static void pruneRemovedChildFrameStates(FrameState& frameState, WebPageProxy& page)
+{
+    auto children = std::exchange(frameState.children, { });
+    frameState.children.reserveInitialCapacity(children.size());
+    for (auto& child : borrow(children)) {
+        if (auto childFrameID = child->frameID) {
+            RefPtr frame = WebFrameProxy::webFrame(*childFrameID);
+            if (!frame || frame->page() != &page || !frame->isConnected())
+                continue;
+        }
+        pruneRemovedChildFrameStates(child, page);
+        frameState.children.append(WTF::move(child));
+    }
+}
+
+static bool mergeFrameStateForSameDocumentNavigationImpl(FrameState& targetTree, Ref<FrameState>&& updatedState, WebProcessProxy& process, WebPageProxy& page)
+{
+    pruneRemovedChildFrameStates(targetTree, page);
+    HashSet<BackForwardFrameItemIdentifier> usedFrameItemIDs;
+    collectFrameItemIDs(targetTree, usedFrameItemIDs);
+    return mergeFrameStateIntoTree(targetTree, WTF::move(updatedState), process, page, usedFrameItemIDs, true);
+}
+
 #if !ENABLE(BACK_FORWARD_LIST_SWIFT)
 
 static bool shouldSkipItemsWithoutUserGestureForWebKitAPI()
@@ -747,26 +856,33 @@ NODELETE static inline void setBackForwardItemIdentifier(FrameState& frameState,
         setBackForwardItemIdentifier(child, itemID);
 }
 
-Ref<FrameState> WebBackForwardList::completeFrameStateForNavigation(Ref<FrameState>&& navigatedFrameState)
+RefPtr<FrameState> WebBackForwardList::completeFrameStateForNavigation(WebProcessProxy& process, WebPageProxy& page, Ref<FrameState>&& navigatedFrameState)
 {
     RefPtr currentItem = this->currentItem();
     if (!currentItem)
         return navigatedFrameState;
 
     auto navigatedFrameID = navigatedFrameState->frameID;
-    if (!navigatedFrameID)
+    if (!navigatedFrameID || !navigatedFrameState->itemID)
         return navigatedFrameState;
 
     Ref mainFrameItem = currentItem->mainFrameItem();
-    if (mainFrameItem->frameID() == navigatedFrameID)
+    RefPtr existingFrameItem = mainFrameItem->childItemForFrameID(*navigatedFrameID);
+    if (!existingFrameItem)
         return navigatedFrameState;
 
-    if (!mainFrameItem->childItemForFrameID(*navigatedFrameID))
+    bool isSameDocumentNavigation = navigatedFrameState->documentSequenceNumber
+        && existingFrameItem->frameState().documentSequenceNumber == navigatedFrameState->documentSequenceNumber;
+    if (!isSameDocumentNavigation && mainFrameItem->frameID() == navigatedFrameID)
         return navigatedFrameState;
 
     Ref frameState = currentItem->copyMainFrameStateWithChildren();
     setBackForwardItemIdentifier(frameState, *navigatedFrameState->itemID);
-    frameState->replaceChildFrameState(WTF::move(navigatedFrameState));
+    if (isSameDocumentNavigation) {
+        if (!mergeFrameStateForSameDocumentNavigationImpl(frameState, WTF::move(navigatedFrameState), process, page))
+            return nullptr;
+    } else
+        frameState->replaceChildFrameState(WTF::move(navigatedFrameState));
     return frameState;
 }
 
@@ -839,7 +955,10 @@ void WebBackForwardList::backForwardAddItemShared(IPC::Connection& connection, R
 
     if (RefPtr webPageProxy = m_page.get()) {
         auto navigatedFrameID = navigatedFrameState->frameID;
-        Ref item = WebBackForwardListItem::create(completeFrameStateForNavigation(WTF::move(navigatedFrameState)), webPageProxy->identifier(), navigatedFrameID, &browsingContextGroup);
+        RefPtr frameState = completeFrameStateForNavigation(process, *webPageProxy, WTF::move(navigatedFrameState));
+        if (!frameState)
+            return;
+        Ref item = WebBackForwardListItem::create(frameState.releaseNonNull(), webPageProxy->identifier(), navigatedFrameID, &browsingContextGroup);
         item->setResourceDirectoryURL(webPageProxy->currentResourceDirectoryURL());
         auto enhancedSecurity = process->enhancedSecurity();
         if (!targetFrame->isMainFrame() && webPageProxy->preferences().siteIsolationSharedProcessEnhancedSecurityEnabled()) {
@@ -1187,6 +1306,11 @@ void setFrameStateBackForwardItemIdentifier(WebKit::FrameState& frameState, cons
     frameState.itemID = itemID;
     for (auto& child : frameState.children)
         setFrameStateBackForwardItemIdentifier(child, itemID);
+}
+
+bool mergeFrameStateForSameDocumentNavigation(WebKit::FrameState& targetTree, WebKit::FrameState& updatedState, WebKit::WebProcessProxy& process, WebKit::WebPageProxy& page)
+{
+    return WebKit::mergeFrameStateForSameDocumentNavigationImpl(targetTree, Ref { updatedState }, process, page);
 }
 
 Ref<WebKit::WebBackForwardListItem> createItemFromState(const WebKit::BackForwardListItemState& itemState, WebKit::WebPageProxyIdentifier pageIdentifier)
