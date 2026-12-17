@@ -3693,10 +3693,7 @@ class CompileWebKit(shell.Compile, AddToLogMixin, ShellMixin, ChangedFilesMixin)
         architecture = self.getProperty('architecture')
         configuration = self.getProperty('configuration')
 
-        if platform == 'win':
-            self.addLogObserver('stdio', BuildLogLineObserver(self.errorReceived, searchString='error ', includeRelatedLines=False, thresholdExceedCallBack=self.handleExcessiveLogging))
-        else:
-            self.addLogObserver('stdio', BuildLogLineObserver(self.errorReceived, thresholdExceedCallBack=self.handleExcessiveLogging))
+        self.addLogObserver('stdio', BuildLogLineObserver(self.errorReceived, thresholdExceedCallBack=self.handleExcessiveLogging))
 
         build_command = self.build_command + [f'--{configuration}']
 
@@ -4067,13 +4064,9 @@ class AnalyzeCompileWebKitResults(buildstep.BuildStep, AddToLogMixin, GitHubMixi
             builder_name = self.getProperty('buildername', '')
             title = self.getProperty('github.title', '')
             worker_name = self.getProperty('workername', '')
-            platform = self.getProperty('platform', '')
             build_url = '{}#/builders/{}/builds/{}'.format(self.master.config.buildbotURL, self.build._builderid, self.build.number)
             logs = self.error_logs.get(self.compile_webkit_step)
-            if platform == 'win':
-                logs = self.filter_logs_containing_error(logs, searchString='error ')
-            else:
-                logs = self.filter_logs_containing_error(logs)
+            logs = self.filter_logs_containing_error(logs)
 
             email_subject = 'Build failure for {}: {}'.format(change_string, title)
             email_text = 'EWS has detected build failure on {}'.format(builder_name)
@@ -4096,14 +4089,10 @@ class AnalyzeCompileWebKitResults(buildstep.BuildStep, AddToLogMixin, GitHubMixi
         try:
             builder_name = self.getProperty('buildername', '')
             worker_name = self.getProperty('workername', '')
-            platform = self.getProperty('platform', '')
             identifier = self.getProperty('identifier', None)
             build_url = '{}#/builders/{}/builds/{}'.format(self.master.config.buildbotURL, self.build._builderid, self.build.number)
             logs = self.error_logs.get(self.compile_webkit_step)
-            if platform == 'win':
-                logs = self.filter_logs_containing_error(logs, searchString='error ')
-            else:
-                logs = self.filter_logs_containing_error(logs)
+            logs = self.filter_logs_containing_error(logs)
 
             email_subject = 'Build failure on trunk on {}'.format(builder_name)
             email_text = f'Failed to build WebKit without change in {build_url}\n\nBuilder: {builder_name}\nWorker: {worker_name}'
