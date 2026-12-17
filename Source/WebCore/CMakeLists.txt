@@ -2884,14 +2884,6 @@ add_custom_command(
     COMMAND ${CMAKE_COMMAND} -E cat ${MODERN_MEDIA_CONTROLS_SCRIPTS} > ${WebCore_DERIVED_SOURCES_DIR}/ModernMediaControls.js
     VERBATIM)
 
-add_custom_command(
-    OUTPUT ${WebCore_DERIVED_SOURCES_DIR}/QuirkTable.jsonl
-    MAIN_DEPENDENCY ${WEBCORE_DIR}/page/QuirkTable.json
-    DEPENDS ${WEBCORE_DIR}/Scripts/generate-quirk-table-jsonl.py
-    COMMAND ${PYTHON_EXECUTABLE} ${WEBCORE_DIR}/Scripts/generate-quirk-table-jsonl.py ${WEBCORE_DIR}/page/QuirkTable.json -o ${WebCore_DERIVED_SOURCES_DIR}/QuirkTable.jsonl
-    VERBATIM)
-add_custom_target(WebCore_GenerateQuirkTable DEPENDS ${WebCore_DERIVED_SOURCES_DIR}/QuirkTable.jsonl)
-
 # Generate process sync data files
 add_custom_command(
     OUTPUT ${WebCore_DERIVED_SOURCES_DIR}/DocumentSyncData.cpp ${WebCore_DERIVED_SOURCES_DIR}/DocumentSyncData.h ${WebCore_DERIVED_SOURCES_DIR}/DocumentSyncClient.cpp ${WebCore_DERIVED_SOURCES_DIR}/DocumentSyncClient.h ${WebCore_DERIVED_SOURCES_DIR}/DocumentSyncData.serialization.in
@@ -3484,7 +3476,7 @@ add_custom_target(WebCoreGeneratedSources DEPENDS
 unset(_WebCore_generated_sources)
 unset(_WebCore_derived_re)
 add_dependencies(WebCoreGeneratedSources JavaScriptCoreSharedScripts WTF_CopyPreferences)
-add_dependencies(WebCore WebCoreGeneratedSources WebCore_GenerateQuirkTable)
+add_dependencies(WebCore WebCoreGeneratedSources)
 
 if (DEFINED WebCore_EXTRA_LINK_OPTIONS)
     target_link_options(WebCore PRIVATE ${WebCore_EXTRA_LINK_OPTIONS})

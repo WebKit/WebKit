@@ -15,7 +15,7 @@ class StyleSheetQuirkHelpers {
         if (queryContains)
             quirk.queryContains = queryContains;
 
-        internals.setQuirkTableForTesting([quirk]);
+        internals.setQuirkTableForTesting({ quirks: [quirk] });
         this.enableSiteSpecificQuirksResolvedFromTestHost();
     }
 

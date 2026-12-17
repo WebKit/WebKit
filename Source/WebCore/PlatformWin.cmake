@@ -172,13 +172,7 @@ set(iconFiles
 
 file(COPY ${iconFiles} DESTINATION ${CMAKE_RUNTIME_OUTPUT_DIRECTORY}/WebKit.resources/icons)
 
-add_custom_command(
-    OUTPUT ${CMAKE_RUNTIME_OUTPUT_DIRECTORY}/WebKit.resources/quirks/QuirkTable.jsonl
-    MAIN_DEPENDENCY ${WebCore_DERIVED_SOURCES_DIR}/QuirkTable.jsonl
-    COMMAND ${CMAKE_COMMAND} -E copy_if_different ${WebCore_DERIVED_SOURCES_DIR}/QuirkTable.jsonl ${CMAKE_RUNTIME_OUTPUT_DIRECTORY}/WebKit.resources/quirks/QuirkTable.jsonl
-    VERBATIM)
-add_custom_target(WebCore_CopyQuirkTable ALL DEPENDS ${CMAKE_RUNTIME_OUTPUT_DIRECTORY}/WebKit.resources/quirks/QuirkTable.jsonl)
-add_dependencies(WebCore_CopyQuirkTable WebCore_GenerateQuirkTable)
+configure_file(page/QuirkTable.json ${CMAKE_RUNTIME_OUTPUT_DIRECTORY}/WebKit.resources/quirks/QuirkTable.json COPYONLY)
 
 file(COPY ${ModernMediaControlsImageFiles}
     DESTINATION
