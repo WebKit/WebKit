@@ -239,6 +239,7 @@ public:
 
     inline bool hasBackground() const; // Defined in RenderElementStyleInlines.h.
     inline bool hasMask() const; // Defined in RenderElementStyleInlines.h.
+    inline bool maskHasNoClipLayer() const; // Defined in RenderElementStyleInlines.h.
     inline bool hasClip() const; // Defined in RenderElementStyleInlines.h.
     inline bool hasClipOrNonVisibleOverflow() const; // Defined in RenderElementStyleInlines.h.
     inline bool hasClipPath() const; // Defined in RenderElementStyleInlines.h.

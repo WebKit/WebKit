@@ -350,16 +350,26 @@ template<typename Layer> void BackgroundPainter::paintFillLayerImpl(const Color&
         return BorderShapePainter::shapeForBorderRect(m_renderer->usedStyle(), borderRect, closedEdges);
     };
 
-    // The background of a border-shape fills its shaped border edge (the outer edge) or shaped padding edge (the inner edge), which can extend
-    // beyond the border box. It's clipped to that edge below.
-    std::optional<LayoutRect> shapedPaintingExtent;
-    if ((layerClip == FillBox::BorderBox || layerClip == FillBox::PaddingBox) && style->hasBorderShape() && !clippedWithLocalScrolling && backgroundImageStrip.isEmpty()) {
-        auto borderShape = borderShapeRespectingBleedAvoidance(closedEdges, false);
-        auto shapeBounds = layerClip == FillBox::BorderBox ? borderShape.outerShapeBounds(snappingScaleFactor) : borderShape.innerShapeBounds(snappingScaleFactor);
-        auto extent = unionRect(rect, enclosingLayoutRect(shapeBounds));
-        if (extent != rect)
-            shapedPaintingExtent = extent;
-    }
+    // The area the layer fills, when it extends beyond the border box (std::nullopt means the border box).
+    auto paintingExtent = [&] -> std::optional<LayoutRect> {
+        // A no-clip layer's painting area is unbounded, so it covers everything being painted.
+        if (layerClip == FillBox::NoClip) {
+            if (m_paintInfo.rect.isInfinite())
+                return { };
+            return unionRect(rect, m_paintInfo.rect);
+        }
+
+        // The background of a border-shape fills its shaped border edge (the outer edge) or shaped padding edge (the inner edge), which can extend
+        // beyond the border box. It's clipped to that edge below.
+        if ((layerClip == FillBox::BorderBox || layerClip == FillBox::PaddingBox) && style->hasBorderShape() && !clippedWithLocalScrolling && backgroundImageStrip.isEmpty()) {
+            auto borderShape = borderShapeRespectingBleedAvoidance(closedEdges, false);
+            auto shapeBounds = layerClip == FillBox::BorderBox ? borderShape.outerShapeBounds(snappingScaleFactor) : borderShape.innerShapeBounds(snappingScaleFactor);
+            if (auto extent = unionRect(rect, enclosingLayoutRect(shapeBounds)); extent != rect)
+                return extent;
+        }
+
+        return { };
+    }();
 
     // Fast path for drawing simple color backgrounds.
     if (!isRoot && !clippedWithLocalScrolling && !shouldPaintBackgroundImage && isBorderFill && layer.isLast) {
@@ -386,13 +396,13 @@ template<typename Layer> void BackgroundPainter::paintFillLayerImpl(const Color&
             if (saveRestoreCompositeOp)
                 context.setCompositeOperation(previousOperator);
         } else
-            context.fillRect(shapedPaintingExtent ? snapRectToDevicePixels(*shapedPaintingExtent, snappingScaleFactor) : pixelSnappedRect, bgColor, op);
+            context.fillRect(paintingExtent ? snapRectToDevicePixels(*paintingExtent, snappingScaleFactor) : pixelSnappedRect, bgColor, op);
 
         return;
     }
 
     auto clipForBorder = [&] -> std::optional<FillBox> {
-        if (!hasRoundedBorder)
+        if (!hasRoundedBorder || layerClip == FillBox::NoClip)
             return { };
 
         // FillBox::BorderBox radius clipping is taken care of by BleedAvoidance::UseTransparencyLayer
@@ -411,12 +421,14 @@ template<typename Layer> void BackgroundPainter::paintFillLayerImpl(const Color&
         case FillBox::BorderBox:
         case FillBox::BorderArea:
         case FillBox::BorderAreaText:
-        case FillBox::Text:
-        case FillBox::NoClip: {
+        case FillBox::Text: {
             auto borderShape = borderShapeRespectingBleedAvoidance(closedEdges, isBorderFill);
             borderShape.clipToOuterShape(context, snappingScaleFactor);
             break;
         }
+        case FillBox::NoClip:
+            ASSERT_NOT_REACHED();
+            break;
         case FillBox::PaddingBox: {
             auto borderShape = borderShapeRespectingBleedAvoidance(closedEdges, isBorderFill);
             borderShape.clipToInnerShape(context, snappingScaleFactor);
@@ -570,7 +582,7 @@ template<typename Layer> void BackgroundPainter::paintFillLayerImpl(const Color&
     // FIXME: In the bgLayer.hasFiniteBounds() case, we could improve the culling test
     // by verifying whether the background image covers the entire layout rect.
     if (layer.isLast) {
-        LayoutRect backgroundRect(shapedPaintingExtent.value_or(scrolledPaintRect));
+        LayoutRect backgroundRect(paintingExtent.value_or(scrolledPaintRect));
         bool applyBoxShadowToBackground = boxShadowShouldBeAppliedToBackground(m_renderer, rect.location(), bleedAvoidance, inlineBoxIterator);
         if (applyBoxShadowToBackground || !shouldPaintBackgroundImage || !layer.layer.hasOpaqueImage(m_renderer) || !layer.layer.hasRepeatXY() || layer.layer.size().isEmpty()) {
             if (!applyBoxShadowToBackground)
@@ -613,11 +625,11 @@ template<typename Layer> void BackgroundPainter::paintFillLayerImpl(const Color&
         // Multiline inline boxes paint like the image was one long strip spanning lines. The backgroundImageStrip is this fictional rectangle.
         auto imageRect = backgroundImageStrip.isEmpty() ? scrolledPaintRect : backgroundImageStrip;
         auto paintOffset = backgroundImageStrip.isEmpty() ? rect.location() : backgroundImageStrip.location();
-        auto geometry = calculateFillLayerImageGeometry(m_renderer, protect(m_paintInfo.paintContainer).get(), layer.layer, layer.zoom, paintOffset, imageRect, m_overrideOrigin, shapedPaintingExtent);
+        auto geometry = calculateFillLayerImageGeometry(m_renderer, protect(m_paintInfo.paintContainer).get(), layer.layer, layer.zoom, paintOffset, imageRect, m_overrideOrigin, paintingExtent);
 
         CheckedRef<const RenderElement> clientForBackgroundImage = backgroundObject ? *backgroundObject : m_renderer.get();
 
-        geometry.clip(shapedPaintingExtent ? LayoutRect(snapRectToDevicePixels(*shapedPaintingExtent, snappingScaleFactor)) : LayoutRect(pixelSnappedRect));
+        geometry.clip(paintingExtent ? LayoutRect(snapRectToDevicePixels(*paintingExtent, snappingScaleFactor)) : LayoutRect(pixelSnappedRect));
         // Clip the destination too so drawTiled() can skip tiling when one tile covers the visible area.
         if (paddingOrContentClipRect && !(layerClip == FillBox::PaddingBox && style->hasBorderShape()))
             geometry.clip(LayoutRect(encloseRectToDevicePixels(*paddingOrContentClipRect, snappingScaleFactor)));

@@ -2917,8 +2917,8 @@ static void expandClipRectForDescendantsAndReflection(LayoutRect& clipRect, cons
     TransparencyClipBoxBehavior transparencyBehavior, OptionSet<PaintBehavior> paintBehavior, const LayoutRect* paintDirtyRect)
 {
     // If we have a mask, then the clip is limited to the border box area (and there is
-    // no need to examine child layers).
-    if (!layer.renderer().hasMask()) {
+    // no need to examine child layers), unless a mask layer is not clipped.
+    if (!layer.renderer().hasMask() || layer.renderer().maskHasNoClipLayer()) {
         // Note: we don't have to walk z-order lists since transparent elements always establish
         // a stacking container. This means we can just walk the layer tree directly.
         for (CheckedPtr curr = layer.firstChild(); curr; curr = curr->nextSibling()) {
@@ -4790,8 +4790,15 @@ void RenderLayer::paintMaskForFragments(const LayerFragments& layerFragments, Gr
 
         clipToRect(context, stateSaver, regionContextStateSaver, localPaintingInfo, paintBehavior, fragment.dirtyBackgroundRect(), DoNotIncludeSelfForBorderRadius); // Mask painting will handle clipping to self.
 
+        // A no-clip mask layer is painted over the whole dirty rect, so replace an infinite dirty rect with this layer's bounds.
+        auto dirtyRect = fragment.dirtyBackgroundRect().rect();
+        if (dirtyRect.isInfinite() && renderer().maskHasNoClipLayer()) {
+            CheckedPtr rootLayer = localPaintingInfo.rootLayer;
+            dirtyRect = calculateLayerBounds(rootLayer.get(), offsetFromAncestor(rootLayer.get()), defaultCalculateLayerBoundsFlags() | IncludeCompositedDescendants);
+        }
+
         // Paint the mask.
-        PaintInfo paintInfo(context, fragment.dirtyBackgroundRect().rect(), PaintPhase::Mask, paintBehavior, subtreePaintRootForRenderer, nullptr, nullptr, &localPaintingInfo.rootLayer->renderer(), this);
+        PaintInfo paintInfo(context, dirtyRect, PaintPhase::Mask, paintBehavior, subtreePaintRootForRenderer, nullptr, nullptr, &localPaintingInfo.rootLayer->renderer(), this);
         paintContentForRenderer(paintInfo, fragment, localPaintingInfo);
     }
 }
@@ -6146,7 +6153,7 @@ LayoutRect RenderLayer::localBoundingBox(OptionSet<CalculateLayerBoundsFlag> fla
         // An SVG renderer (<text>, <foreignObject>) is masked by an SVG mask resource, and its visual
         // overflow rect already covers that resource. The CSS mask clip rect comes from the border box
         // and leaves out the SVG content that spills outside it, so it would cut that content off.
-        if (!(flags & DontConstrainForMask) && box->hasMask() && !box->isSVGLayerAwareRenderer()) {
+        if (!(flags & DontConstrainForMask) && box->hasMask() && !box->maskHasNoClipLayer() && !box->isSVGLayerAwareRenderer()) {
             result = box->maskClipRect(LayoutPoint());
             box->physicalToBlockStartRelative(result); // The mask clip rect is in physical coordinates, so we have to convert it, since localBoundingBox is not.
         } else if (flags.contains(ExcludeFilterOutsetsFromSelfBounds) && !box->hasLayoutOverflow()) {

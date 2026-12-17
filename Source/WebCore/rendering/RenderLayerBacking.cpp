@@ -1267,7 +1267,11 @@ bool RenderLayerBacking::updateCompositedBounds()
 {
     CheckedRef owningLayer = m_owningLayer;
     CheckedRef renderer = this->renderer();
-    LayoutRect layerBounds = owningLayer->calculateLayerBounds(owningLayer.ptr(), { }, RenderLayer::defaultCalculateLayerBoundsFlags() | RenderLayer::ExcludeHiddenDescendants | RenderLayer::DontConstrainForMask);
+    auto boundsFlags = RenderLayer::defaultCalculateLayerBoundsFlags() | RenderLayer::ExcludeHiddenDescendants | RenderLayer::DontConstrainForMask;
+    // The mask layer gets these bounds and also masks composited descendants, so include those for a no-clip mask.
+    if (renderer->maskHasNoClipLayer())
+        boundsFlags.add(RenderLayer::IncludeCompositedDescendants);
+    LayoutRect layerBounds = owningLayer->calculateLayerBounds(owningLayer.ptr(), { }, boundsFlags);
     // Clip to the size of the document or enclosing overflow-scroll layer.
     // If this or an ancestor is transformed, we can't currently compute the correct rect to intersect with.
     // We'd need RenderObject::convertContainerToLocalQuad(), which doesn't yet exist.

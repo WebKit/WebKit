@@ -42,6 +42,7 @@ inline bool RenderElement::hasClipPath() const { return !style().clipPath().isNo
 inline bool RenderElement::hasFilter() const { return !style().filter().isNone(); }
 inline bool RenderElement::hasHiddenBackface() const { return style().backfaceVisibility() == BackfaceVisibility::Hidden; }
 inline bool RenderElement::hasMask() const { return Style::hasImageInAnyLayer(style().maskLayers()) || !style().maskBorderSource().isNone(); }
+inline bool RenderElement::maskHasNoClipLayer() const { return Style::hasImageWithClip(style().maskLayers(), FillBox::NoClip); }
 inline bool RenderElement::hasOutline() const { return style().hasOutline() || hasOutlineAnnotation(); }
 inline bool RenderElement::hasShapeOutside() const { return !style().shapeOutside().isNone(); }
 inline bool RenderElement::isTransparent() const { return !style().opacity().isOpaque(); }

@@ -87,6 +87,14 @@ bool hasImageWithAttachment(const CoordinatedValueList<T>& list, FillAttachment 
 }
 
 template<FillLayer T>
+bool hasImageWithClip(const CoordinatedValueList<T>& list, FillBox clip)
+{
+    return std::ranges::any_of(list.usedValues(), [&clip](auto& layer) {
+        return layer.hasImage() && layer.clip() == clip;
+    });
+}
+
+template<FillLayer T>
 bool hasHDRContent(const CoordinatedValueList<T>& list)
 {
     return std::ranges::any_of(list.usedValues(), [](auto& layer) {
