@@ -6006,6 +6006,131 @@ navigator.serviceWorker.register('/sw.js').then(() => navigator.serviceWorker.re
     EXPECT_EQ(0u, [processPool _serviceWorkerProcessCount]);
 }
 
+static constexpr auto pendingRunRequestRegisteringBytes = R"SWRESOURCE(
+<script>
+async function main()
+{
+    await navigator.serviceWorker.register("/sw.js");
+    await navigator.serviceWorker.ready;
+    window.webkit.messageHandlers.sw.postMessage("registered");
+}
+main().catch((error) => window.webkit.messageHandlers.sw.postMessage("error: " + error));
+</script>
+)SWRESOURCE"_s;
+
+// This worker deliberately has no fetch event handler, so navigating to a page within its scope does
+// not need to start it: posting a message to it is then the only thing asking for a context connection.
+static constexpr auto pendingRunRequestWorkerBytes = R"SWRESOURCE(
+self.addEventListener("message", () => { });
+)SWRESOURCE"_s;
+
+static constexpr auto pendingRunRequestClientBytes = R"SWRESOURCE(
+<script>
+async function main()
+{
+    const registration = await navigator.serviceWorker.getRegistration("/");
+    window.activeWorker = registration ? registration.active : null;
+    window.webkit.messageHandlers.sw.postMessage(window.activeWorker ? "hasActiveWorker" : "noActiveWorker");
+}
+main().catch((error) => window.webkit.messageHandlers.sw.postMessage("error: " + error));
+</script>
+)SWRESOURCE"_s;
+
+// Destroying a session while a message for a service worker is still waiting for a context connection
+// used to re-enter the partially destroyed SWServer from ~WebSWServerConnection.
+TEST(ServiceWorkers, DestroySessionWithPendingServiceWorkerRunRequest)
+{
+    // Keep the network process running across the destruction of the session under test.
+    RetainPtr defaultWebView = adoptNS([[WKWebView alloc] initWithFrame:NSMakeRect(0, 0, 800, 600)]);
+    [defaultWebView loadHTMLString:@"<body>keeping the network process running</body>" baseURL:[NSURL URLWithString:@"http://webkit.org/"]];
+    [defaultWebView _test_waitForDidFinishNavigation];
+
+    // The re-entrant read happens in the network process, which is shared with the session under test.
+    // A crash there relaunches it under a new identifier, so an unchanged identifier is the liveness check.
+    pid_t initialNetworkProcessIdentifier = [[WKWebsiteDataStore defaultDataStore] _networkProcessIdentifier];
+    EXPECT_GT(initialNetworkProcessIdentifier, 0);
+
+    TestWebKitAPI::HTTPServer server({
+        { "/"_s, { pendingRunRequestRegisteringBytes } },
+        { "/client.html"_s, { pendingRunRequestClientBytes } },
+        { "/sw.js"_s, { { { "Content-Type"_s, "application/javascript"_s } }, pendingRunRequestWorkerBytes } },
+    });
+
+    // Make satisfying a new run request require launching a whole new process, so that the request is
+    // still queued by the time the session goes away, and make sure no cached or prewarmed process
+    // keeps the data store alive once the web view is gone.
+    RetainPtr processPoolConfiguration = adoptNS([[_WKProcessPoolConfiguration alloc] init]);
+    [processPoolConfiguration setUsesWebProcessCache:NO];
+    [processPoolConfiguration setPrewarmsProcessesAutomatically:NO];
+    [processPoolConfiguration setProcessSwapsOnNavigation:NO];
+    RetainPtr processPool = adoptNS([[WKProcessPool alloc] _initWithConfiguration:processPoolConfiguration.get()]);
+    [processPool _setUseSeparateServiceWorkerProcess:YES];
+
+    __block bool sessionWasDestroyed = false;
+    @autoreleasepool {
+        RetainPtr dataStoreConfiguration = adoptNS([[_WKWebsiteDataStoreConfiguration alloc] initNonPersistentConfiguration]);
+        [dataStoreConfiguration setServiceWorkerProcessTerminationDelayEnabled:NO];
+        RetainPtr dataStore = adoptNS([[WKWebsiteDataStore alloc] _initWithConfiguration:dataStoreConfiguration.get()]);
+
+        RetainPtr configuration = adoptNS([[WKWebViewConfiguration alloc] init]);
+        [configuration setWebsiteDataStore:dataStore.get()];
+        [configuration setProcessPool:processPool.get()];
+        RetainPtr messageHandler = adoptNS([[SWMessageHandlerWithExpectedMessage alloc] init]);
+        [[configuration userContentController] addScriptMessageHandler:messageHandler.get() name:@"sw"];
+
+        RetainPtr webView = adoptNS([[WKWebView alloc] initWithFrame:NSMakeRect(0, 0, 800, 600) configuration:configuration.get()]);
+
+        serviceWorkerExpectedMessage = "registered"_s;
+        [webView loadRequest:server.request()];
+        TestWebKitAPI::Util::run(&done);
+        done = false;
+
+        // Drop every client of the origin so that the service worker process is shut down and its
+        // context connection is removed from the server rather than immediately re-created.
+        [webView loadHTMLString:@"<body>no service worker client</body>" baseURL:[NSURL URLWithString:@"about:blank"]];
+        [webView _test_waitForDidFinishNavigation];
+        TestWebKitAPI::Util::runFor(0.5_s);
+
+        // This page registers nothing, and the worker has no fetch handler, so the worker stays
+        // stopped and the server has no context connection for the origin.
+        serviceWorkerExpectedMessage = "hasActiveWorker"_s;
+        [webView loadRequest:server.request("/client.html"_s)];
+        TestWebKitAPI::Util::run(&done);
+        done = false;
+
+        [dataStore _setCompletionHandlerForRemovalFromNetworkProcess:^(NSError *) {
+            sessionWasDestroyed = true;
+        }];
+
+        // Queue a message for the stopped worker: the server appends a run request owning a reference to
+        // this web process' service worker connection, and asks for a new context connection. Give the
+        // message time to reach the network process, but do not spin the run loop: the request for a new
+        // context connection has to stay unanswered until the session is gone.
+        [webView evaluateJavaScript:@"window.activeWorker.postMessage('ping')" completionHandler:nil];
+        usleep(500000);
+
+        // Let the UI process start launching a service worker process for that run request, then take it
+        // away before it can register a context connection, so that the run request stays queued.
+        TestWebKitAPI::Util::spinRunLoop(3);
+        [processPool _terminateAllWebContentProcesses];
+    }
+    // Nothing but this pool's web processes can be keeping the data store alive now.
+    [processPool _clearWebProcessCache];
+
+    // As long as the pending run request keeps its client registered, the network process keeps asking
+    // for a context connection for the origin. Kill every service worker process the UI process launches
+    // for those requests before it can register a context connection, so that the run request is still
+    // queued when the last reference to the data store goes away and the network session is destroyed.
+    // Destroying the session destroys the SWServer holding the pending run request, which must not touch
+    // any already destroyed member of the server.
+    for (unsigned i = 0; !sessionWasDestroyed && i < 100000; ++i) {
+        [processPool _terminateAllWebContentProcesses];
+        TestWebKitAPI::Util::spinRunLoop(1);
+    }
+    EXPECT_TRUE(sessionWasDestroyed);
+    EXPECT_EQ([[WKWebsiteDataStore defaultDataStore] _networkProcessIdentifier], initialNetworkProcessIdentifier);
+}
+
 #endif // WK_HAVE_C_SPI
 
 #if ENABLE(IPC_TESTING_API)

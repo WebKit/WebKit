@@ -91,6 +91,18 @@ SWServer::~SWServer()
 
 void SWServer::close()
 {
+    if (m_state != State::Open)
+        return;
+    m_state = State::Closing;
+
+    auto serviceWorkerRunRequests = std::exchange(m_serviceWorkerRunRequests, { });
+    for (auto& runRequestsPerWorker : serviceWorkerRunRequests.values()) {
+        for (auto& callbacks : runRequestsPerWorker.values()) {
+            for (auto& callback : callbacks)
+                callback(nullptr);
+        }
+    }
+
     // Destroy the remaining connections before the SWServer gets destroyed since they have a raw pointer
     // to the server and since they try to unregister clients from the server in their destructor.
     auto connections = WTF::move(m_connections);
@@ -103,6 +115,9 @@ void SWServer::close()
 
     for (auto& callback : std::exchange(m_getAllOriginsCallbacks, { }))
         callback({ });
+
+    for (auto&& handler : std::exchange(m_controlledClientsBecomesEmptyHandlers, { }))
+        handler();
 
     Vector<Ref<SWServerWorker>> runningWorkers;
     for (auto& worker : m_runningOrTerminatingWorkers.values()) {
@@ -117,6 +132,8 @@ void SWServer::close()
         for (auto& callback : callbacks)
             callback(false);
     }
+
+    m_state = State::Closed;
 }
 
 RefPtr<SWServerWorker> SWServer::workerByID(ServiceWorkerIdentifier identifier) const
@@ -1286,6 +1303,11 @@ void SWServer::runServiceWorkerIfNecessary(ServiceWorkerIdentifier identifier, R
 
 void SWServer::runServiceWorkerIfNecessary(SWServerWorker& worker, RunServiceWorkerCallback&& callback)
 {
+    if (m_state != State::Open) {
+        callback(nullptr);
+        return;
+    }
+
     RefPtr contextConnection = worker.contextConnection();
     if (worker.isRunning()) {
         ASSERT(contextConnection);
@@ -1682,6 +1704,9 @@ void SWServer::unregisterServiceWorkerClientInternal(const ClientOrigin& clientO
 
 void SWServer::unregisterServiceWorkerClient(const ClientOrigin& clientOrigin, ScriptExecutionContextIdentifier clientIdentifier)
 {
+    if (m_state == State::Closed)
+        return;
+
     auto clientIterator = m_clientsById.find(clientIdentifier);
     if (clientIterator != m_clientsById.end() && clientIterator->value->identifier.processIdentifier() != clientIdentifier.processIdentifier())
         return;
