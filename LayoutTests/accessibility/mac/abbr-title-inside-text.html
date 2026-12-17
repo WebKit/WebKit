@@ -1,0 +1,36 @@
+<!DOCTYPE HTML><!-- webkit-test-runner [ AccessibilityTextStitchingEnabled=true ] -->
+<html>
+<head>
+<script src="../../resources/accessibility-helper.js"></script>
+<script src="../../resources/js-test.js"></script>
+</head>
+<body>
+
+<p id="abbr">The <abbr title="Hyper Text Markup Language">HTML</abbr> spec.</p>
+<p id="acronym">Built with <acronym title="WebKit2">WK2</acronym> today.</p>
+<p id="untitled">The <abbr>CSS</abbr> spec.</p>
+
+<script>
+var output = "This test ensures the expanded text of an abbr or acronym with a title is exposed when it sits inside other text.\n\n";
+
+function dumpChildren(id) {
+    var parent = accessibilityController.accessibleElementById(id);
+    var result = `#${id}:\n`;
+    for (var i = 0; i < parent.childrenCount; i++) {
+        var child = parent.childAtIndex(i);
+        result += `    ${child.stringValue} | ${child.stringAttributeValue("AXExpandedTextValue")}\n`;
+        var markerRange = child.textMarkerRangeForElement(child);
+        result += `        attributed string has AXExpandedTextValue: ${child.attributedStringForTextMarkerRangeContainsAttribute("AXExpandedTextValue", markerRange)}\n`;
+    }
+    return result;
+}
+
+if (window.accessibilityController) {
+    output += dumpChildren("abbr");
+    output += dumpChildren("acronym");
+    output += dumpChildren("untitled");
+    debug(output);
+}
+</script>
+</body>
+</html>

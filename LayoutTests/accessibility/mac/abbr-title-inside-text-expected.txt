@@ -1,0 +1,28 @@
+This test ensures the expanded text of an abbr or acronym with a title is exposed when it sits inside other text.
+
+#abbr:
+    AXValue: The  | null
+        attributed string has AXExpandedTextValue: false
+    AXValue: HTML | Hyper Text Markup Language
+        attributed string has AXExpandedTextValue: true
+    AXValue:  spec. | null
+        attributed string has AXExpandedTextValue: false
+#acronym:
+    AXValue: Built with  | null
+        attributed string has AXExpandedTextValue: false
+    AXValue: WK2 | WebKit2
+        attributed string has AXExpandedTextValue: true
+    AXValue:  today. | null
+        attributed string has AXExpandedTextValue: false
+#untitled:
+    AXValue: The CSS spec. | null
+        attributed string has AXExpandedTextValue: false
+
+PASS successfullyParsed is true
+
+TEST COMPLETE
+The HTML spec.
+
+Built with WK2 today.
+
+The CSS spec.

@@ -30,8 +30,10 @@
 #include "AccessibilityNodeObject.h"
 #include "ContainerNodeInlines.h"
 #include "Element.h"
+#include "ElementInlines.h"
 #include "EventNames.h"
 #include "HTMLLabelElement.h"
+#include "HTMLNames.h"
 #include "HTMLTableCellElement.h"
 #include "RenderElementInlines.h"
 #include "RenderLineBreak.h"
@@ -66,6 +68,9 @@ NODELETE static bool hasStitchBreakingTag(Element& element)
     case ElementName::HTML_ins:
     case ElementName::HTML_del:
         return true;
+    case ElementName::HTML_abbr:
+    case ElementName::HTML_acronym:
+        return !element.attributeWithoutSynchronization(HTMLNames::titleAttr).isEmpty();
     default:
         return false;
     }
