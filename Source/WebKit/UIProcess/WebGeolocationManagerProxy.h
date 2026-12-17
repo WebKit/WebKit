@@ -72,6 +72,7 @@ public:
     void providerDidChangePosition(WebGeolocationPosition*);
     void providerDidFailToDeterminePosition(const String& errorMessage = String());
 #if PLATFORM(IOS_FAMILY)
+    void resetGeolocation(const String& websiteIdentifier) final;
     void resetPermissions();
 #endif
 
@@ -103,7 +104,6 @@ private:
     // CoreLocationGeolocationProvider::Client
     void positionChanged(const String& websiteIdentifier, WebCore::GeolocationPositionData&&) final;
     void errorOccurred(const String& websiteIdentifier, const String& errorMessage) final;
-    void resetGeolocation(const String& websiteIdentifier) final;
 #endif
 
     struct PerDomainData {

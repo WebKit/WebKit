@@ -43,6 +43,7 @@
 #import "WKWebViewInternal.h"
 #import "WKWebsiteDataStoreInternal.h"
 #import "WebBackForwardCache.h"
+#import "WebGeolocationManagerProxy.h"
 #import "WebNotificationManagerProxy.h"
 #import "WebPageProxy.h"
 #import "WebProcessCache.h"
@@ -726,6 +727,11 @@ static WebKit::WebProcessPool::AXAuthenticationTestingMode toAXAuthenticationTes
         [NSException raise:NSGenericException format:@"Changing the location provider is not supported after a web view in the process pool has begun servicing geolocation requests."];
 
     _coreLocationProvider = coreLocationProvider;
+}
+
+- (void)_resetGeolocationPermissionForWebsite:(NSString *)websiteIdentifier
+{
+    protect(protect(*_processPool)->supplement<WebKit::WebGeolocationManagerProxy>())->resetGeolocation(websiteIdentifier);
 }
 #endif // PLATFORM(IOS_FAMILY)
 

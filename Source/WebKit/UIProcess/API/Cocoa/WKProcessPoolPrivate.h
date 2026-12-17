@@ -112,6 +112,13 @@ WK_CLASS_AVAILABLE(macos(14.5), ios(17.5), visionos(1.2))
 
 #if TARGET_OS_IPHONE
 @property (nonatomic, setter=_setCoreLocationProvider:) id <_WKGeolocationCoreLocationProvider> _coreLocationProvider WK_API_AVAILABLE(ios(11.0));
+
+// Call when the stored geolocation permission for a site changes, for example its accuracy.
+// websiteIdentifier must already be a registrable domain, such as "webkit.org". Passing a
+// subdomain such as "www.webkit.org" or a URL such as "https://webkit.org" does nothing. Pages
+// on that site with an active watch, or a request that already has permission, ask again. Idle
+// pages, denied pages, and pages with an unanswered prompt are not affected.
+- (void)_resetGeolocationPermissionForWebsite:(NSString *)websiteIdentifier WK_API_AVAILABLE(ios(WK_IOS_TBA), visionos(WK_XROS_TBA));
 #endif
 
 + (NSURL *)_websiteDataURLForContainerWithURL:(NSURL *)containerURL;

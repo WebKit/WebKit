@@ -500,6 +500,100 @@ TEST(Geolocation, DeniedByAccuracySPI)
     EXPECT_WK_STREQ(uiDelegate.get().alertMessage, "ERROR:1");
 }
 
+static NSString * const geolocationWatchPage = @"<script>navigator.geolocation.watchPosition(function(position) { window.webkit.messageHandlers.testHandler.postMessage(`${position.coords.latitude},${position.coords.longitude},${position.coords.accuracy}`); }, function(error) { window.webkit.messageHandlers.testHandler.postMessage('ERROR:' + error.code); });</script>";
+
+// Loads geolocationWatchPage with a watch that is first granted precise, and waits for its first position.
+class GeolocationWatchingPage {
+    WTF_MAKE_NONCOPYABLE(GeolocationWatchingPage);
+public:
+    explicit GeolocationWatchingPage(NSURL *baseURL)
+    {
+        coreLocationProvider.get().shouldAuthorizeGeolocation = YES;
+        uiDelegate.get().decision = _WKGeolocationDecisionAllowPrecise;
+        processPool.get()._coreLocationProvider = coreLocationProvider.get();
+        RetainPtr config = adoptNS([[WKWebViewConfiguration alloc] init]);
+        config.get().processPool = processPool.get();
+        setFeatureEnabled(config.get(), @"GeolocationApproximateEnabled", true);
+        webView = adoptNS([[TestWKWebView alloc] initWithFrame:NSMakeRect(0, 0, 800, 600) configuration:config.get()]);
+        webView.get().UIDelegate = uiDelegate.get();
+        [webView performAfterReceivingAnyMessage:^(NSString *message) {
+            parseCoordinates(message, reported);
+            didReport = true;
+        }];
+        [webView loadHTMLString:geolocationWatchPage baseURL:baseURL];
+        Util::run(&didReport);
+    }
+
+    RetainPtr<GeolocationAccuracyTestUIDelegate> uiDelegate { adoptNS([[GeolocationAccuracyTestUIDelegate alloc] init]) };
+    RetainPtr<TestCoreLocationProvider> coreLocationProvider { adoptNS([[TestCoreLocationProvider alloc] init]) };
+    RetainPtr<WKProcessPool> processPool { adoptNS([[WKProcessPool alloc] init]) };
+    RetainPtr<TestWKWebView> webView;
+    Coordinates reported;
+    bool didReport { false };
+};
+
+TEST(Geolocation, ResetPermissionAppliesNewAccuracyToAWatch)
+{
+    // The watch reports through a script message, not alert(). This page needs a real https origin so
+    // that _resetGeolocationPermissionForWebsite: matches its registrable domain, and WebKit holds every
+    // modal dialog until the navigation's safe browsing check finishes
+    // (WebPageProxy::runNextModalJavaScriptDialogIfNeeded), which never happens where that service is
+    // unreachable. An alert() here deadlocks: the web process blocks in the synchronous alert forever.
+    GeolocationWatchingPage page { [NSURL URLWithString:@"https://webkit.org/"] };
+
+    EXPECT_DOUBLE_EQ(providerLatitude, page.reported.latitude);
+
+    page.uiDelegate.get().decision = _WKGeolocationDecisionAllowApproximate;
+    page.didReport = false;
+    [page.processPool _resetGeolocationPermissionForWebsite:@"webkit.org"];
+    Util::run(&page.didReport);
+
+    EXPECT_NE(providerLatitude, page.reported.latitude);
+    EXPECT_GE(page.reported.accuracy, 5000.0);
+}
+
+TEST(Geolocation, ResetPermissionForAnotherSiteLeavesWatchAlone)
+{
+    GeolocationWatchingPage page { [NSURL URLWithString:@"https://webkit.org/"] };
+
+    EXPECT_DOUBLE_EQ(providerLatitude, page.reported.latitude);
+
+    page.uiDelegate.get().decision = _WKGeolocationDecisionAllowApproximate;
+    page.coreLocationProvider.get().authorizationWasRequested = NO;
+    [page.processPool _resetGeolocationPermissionForWebsite:@"example.com"];
+
+    // The provider sets its flag synchronously when a re-ask reaches the UI process, and the UI delegate runs later,
+    // so after a JavaScript round trip only the provider flag reliably shows a re-ask.
+    [page.webView objectByEvaluatingJavaScript:@"1"];
+    EXPECT_FALSE(page.coreLocationProvider.get().authorizationWasRequested);
+
+    page.didReport = false;
+    [page.processPool _resetGeolocationPermissionForWebsite:@"webkit.org"];
+    Util::run(&page.didReport);
+
+    EXPECT_NE(providerLatitude, page.reported.latitude);
+    EXPECT_GE(page.reported.accuracy, 5000.0);
+}
+
+TEST(Geolocation, ResetPermissionWithNilWebsiteIsIgnored)
+{
+    // A file URL has no host, so its registrable domain is "nullOrigin", the same domain a nil or empty site becomes.
+    // Without the guard, either call resets this page.
+    GeolocationWatchingPage page { [NSURL fileURLWithPath:NSTemporaryDirectory() isDirectory:YES] };
+
+    EXPECT_DOUBLE_EQ(providerLatitude, page.reported.latitude);
+
+    page.uiDelegate.get().decision = _WKGeolocationDecisionAllowApproximate;
+    page.didReport = false;
+    page.coreLocationProvider.get().authorizationWasRequested = NO;
+    [page.processPool _resetGeolocationPermissionForWebsite:nil];
+    [page.processPool _resetGeolocationPermissionForWebsite:@""];
+
+    [page.webView objectByEvaluatingJavaScript:@"1"];
+    EXPECT_FALSE(page.coreLocationProvider.get().authorizationWasRequested);
+    EXPECT_FALSE(page.didReport);
+}
+
 } // namespace TestWebKitAPI
 
 #endif // PLATFORM(IOS_FAMILY)
