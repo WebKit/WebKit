@@ -206,8 +206,9 @@ ResolvedStyle TreeResolver::styleForStyleable(const Styleable& styleable, Resolu
     if (resolutionType == ResolutionType::FastPathInherit && !styleable.hasKeyframeEffects()) {
         // If the only reason we are computing the style is that some parent inherited properties changed, we can just copy them.
         auto style = Style::ComputedStyle::clonePtr(*existingStyle);
-        style->fastPathInheritFrom(parent().style);
-        m_document->styleScope().matchResultCache().updateForFastPathInherit(element, parent().style);
+        CheckedRef parentStyle = parent().style;
+        style->fastPathInheritFrom(parentStyle);
+        m_document->styleScope().matchResultCache().updateForFastPathInherit(element, parentStyle);
         return { WTF::move(style) };
     }
 
@@ -237,7 +238,7 @@ ResolvedStyle TreeResolver::styleForStyleable(const Styleable& styleable, Resolu
 
     // Fully custom styles in UA shadow trees that don't originate from selector matching don't need adjusting.
     if (unadjustedStyle.matchResult) {
-        Adjuster adjuster(m_document, protect(*resolutionContext.parentStyle), resolutionContext.parentBoxStyle.get(), element.ptr());
+        Adjuster adjuster(m_document, protect(*resolutionContext.parentStyle), protect(resolutionContext.parentBoxStyle).get(), element.ptr());
         adjuster.adjust(*style);
     }
 
@@ -1025,7 +1026,7 @@ ElementUpdate TreeResolver::createAnimatedElementUpdate(ResolvedStyle&& resolved
             styleable.setHasPropertiesOverridenAfterAnimation(!overriddenAnimatedProperties.isEmpty());
         }
 
-        Adjuster adjuster(document.get(), protect(*resolutionContext.parentStyle), resolutionContext.parentBoxStyle.get(), !styleable.pseudoElementIdentifier ? styleable.element.ptr() : nullptr);
+        Adjuster adjuster(document.get(), protect(*resolutionContext.parentStyle), protect(resolutionContext.parentBoxStyle).get(), !styleable.pseudoElementIdentifier ? styleable.element.ptr() : nullptr);
         adjuster.adjustAnimatedStyle(*animatedStyle, animationImpact);
 
         return { WTF::move(animatedStyle), animationImpact };
@@ -1186,7 +1187,7 @@ std::unique_ptr<Style::ComputedStyle> TreeResolver::resolveAgainInDifferentConte
     if (newStyle->display() == DisplayType::None)
         return nullptr;
 
-    Adjuster adjuster(m_document, parentStyle, resolutionContext.parentBoxStyle.get(), !styleable.pseudoElementIdentifier ? styleable.element.ptr() : nullptr);
+    Adjuster adjuster(m_document, parentStyle, protect(resolutionContext.parentBoxStyle).get(), !styleable.pseudoElementIdentifier ? styleable.element.ptr() : nullptr);
     adjuster.adjust(*newStyle);
 
     return newStyle;

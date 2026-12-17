@@ -396,8 +396,9 @@ TextOnlyLineBreakResult TextOnlySimpleLineBuilder::handleOverflowingTextContent(
 
             auto committedInlineItemCount = trailingRunIndex + 1;
             auto& trailingRun = runs[trailingRunIndex];
+            CheckedRef trailingRunStyle = trailingRun.style;
             if (!lineBreakingResult.partialTrailingContent->partialRun) {
-                m_line.appendTextFast(downcast<InlineTextItem>(trailingRun.inlineItem), trailingRun.style, trailingRun.contentWidth());
+                m_line.appendTextFast(downcast<InlineTextItem>(trailingRun.inlineItem), trailingRunStyle, trailingRun.contentWidth());
                 if (auto hyphenWidth = lineBreakingResult.partialTrailingContent->hyphenWidth)
                     m_line.addTrailingHyphen(*hyphenWidth);
                 return { InlineContentBreaker::IsEndOfLine::Yes, committedInlineItemCount };
@@ -405,7 +406,7 @@ TextOnlyLineBreakResult TextOnlySimpleLineBuilder::handleOverflowingTextContent(
 
             auto partialRun = *lineBreakingResult.partialTrailingContent->partialRun;
             auto& trailingInlineTextItem = downcast<InlineTextItem>(runs[trailingRunIndex].inlineItem);
-            m_line.appendTextFast(trailingInlineTextItem.left(partialRun.length), trailingRun.style, partialRun.logicalWidth);
+            m_line.appendTextFast(trailingInlineTextItem.left(partialRun.length), trailingRunStyle, partialRun.logicalWidth);
             if (auto hyphenWidth = partialRun.hyphenWidth)
                 m_line.addTrailingHyphen(*hyphenWidth);
             auto overflowingContentLength = trailingInlineTextItem.length() - partialRun.length;

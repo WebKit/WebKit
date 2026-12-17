@@ -262,7 +262,7 @@ OverflowAlignment FlexFormattingUtils::overflowAlignmentForFlexItem(const Render
 
 OverflowAlignment FlexFormattingUtils::overflowAlignmentForFlexItem(const FlexLayoutItem& flexLayoutItem) const
 {
-    return overflowAlignmentForFlexItem(flexLayoutItem.renderer.get());
+    return overflowAlignmentForFlexItem(protect(flexLayoutItem.renderer).get());
 }
 
 bool FlexFormattingUtils::hasAutoMarginsInCrossAxis(const RenderBox& flexItem)
@@ -367,7 +367,7 @@ bool FlexFormattingUtils::flexItemHasAspectRatio(const RenderBox& flexItem)
 
 bool FlexFormattingUtils::flexItemHasAspectRatio(const FlexLayoutItem& flexLayoutItem)
 {
-    return flexItemHasAspectRatio(flexLayoutItem.renderer.get());
+    return flexItemHasAspectRatio(protect(flexLayoutItem.renderer).get());
 }
 
 bool FlexFormattingUtils::canResolveFullyConstrainedLogicalHeight(const RenderFlexibleBox& flexBox)
@@ -887,7 +887,7 @@ bool FlexFormattingUtils::participatesInBaselineAlignment(const RenderBox& flexI
 
 bool FlexFormattingUtils::participatesInBaselineAlignment(const FlexLayoutItem& flexLayoutItem) const
 {
-    return participatesInBaselineAlignment(flexLayoutItem.renderer.get());
+    return participatesInBaselineAlignment(protect(flexLayoutItem.renderer).get());
 }
 
 bool FlexFormattingUtils::maximumContentSizeNeedsFlexLines(const FlexLayoutConstraints& constraints, std::span<const CheckedRef<RenderBox>> flexItems)
@@ -908,27 +908,27 @@ bool FlexFormattingUtils::hasAutoMarginsInCrossAxis(const FlexLayoutItem& flexLa
 
 bool FlexFormattingUtils::useContentBasedMinimumSize(const FlexLayoutItem& flexLayoutItem) const
 {
-    return useContentBasedMinimumSize(flexLayoutItem.renderer.get());
+    return useContentBasedMinimumSize(protect(flexLayoutItem.renderer).get());
 }
 
 LayoutUnit FlexFormattingUtils::innerCrossSizeForFlexItem(const FlexLayoutItem& flexLayoutItem) const
 {
-    return innerCrossSizeForFlexItem(flexLayoutItem.renderer.get(), flexLayoutItem.crossAxisMarginExtent());
+    return innerCrossSizeForFlexItem(protect(flexLayoutItem.renderer).get(), flexLayoutItem.crossAxisMarginExtent());
 }
 
 Style::FlexBasis FlexFormattingUtils::flexBasisForFlexItem(const FlexLayoutItem& flexLayoutItem) const
 {
-    return flexBasisForFlexItem(flexLayoutItem.renderer.get());
+    return flexBasisForFlexItem(protect(flexLayoutItem.renderer).get());
 }
 
 ItemPosition FlexFormattingUtils::alignmentForFlexItem(const FlexLayoutItem& flexLayoutItem) const
 {
-    return alignmentForFlexItem(flexLayoutItem.renderer.get());
+    return alignmentForFlexItem(protect(flexLayoutItem.renderer).get());
 }
 
 bool FlexFormattingUtils::hasDefiniteCrossSizeForFlexItem(const FlexLayoutItem& flexLayoutItem) const
 {
-    return hasDefiniteCrossSizeForFlexItem(flexLayoutItem.renderer.get());
+    return hasDefiniteCrossSizeForFlexItem(protect(flexLayoutItem.renderer).get());
 }
 
 } // namespace WebCore

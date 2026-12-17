@@ -41,7 +41,7 @@ LayoutRepainter::LayoutRepainter(RenderElement& renderer, std::optional<CheckFor
         return;
 
     m_repaintContainer = m_renderer->containerForRepaint().renderer;
-    m_oldRects = m_renderer->rectsForRepaintingAfterLayout(m_repaintContainer, m_repaintOutlineBounds);
+    m_oldRects = m_renderer->rectsForRepaintingAfterLayout(protect(m_repaintContainer).get(), m_repaintOutlineBounds);
 }
 
 bool LayoutRepainter::repaintAfterLayout()
@@ -51,7 +51,7 @@ bool LayoutRepainter::repaintAfterLayout()
 
     auto requiresFullRepaint = m_forceFullRepaint || m_renderer->selfNeedsLayout() ? RequiresFullRepaint::Yes : RequiresFullRepaint::No;
     // Outline bounds are not used if we're doing a full repaint.
-    auto newRects = m_renderer->rectsForRepaintingAfterLayout(m_repaintContainer, (requiresFullRepaint == RequiresFullRepaint::Yes) ? RepaintOutlineBounds::No : m_repaintOutlineBounds);
+    auto newRects = m_renderer->rectsForRepaintingAfterLayout(protect(m_repaintContainer).get(), (requiresFullRepaint == RequiresFullRepaint::Yes) ? RepaintOutlineBounds::No : m_repaintOutlineBounds);
     return m_renderer->repaintAfterLayoutIfNeeded(m_repaintContainer.get(), requiresFullRepaint, m_oldRects, newRects);
 }
 

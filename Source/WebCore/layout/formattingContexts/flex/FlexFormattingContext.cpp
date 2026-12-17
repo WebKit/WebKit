@@ -988,7 +988,7 @@ LayoutUnit FlexFormattingContext::computeContentBasedMinMainSize(const FlexLayou
         contentSize = std::max(contentSize, minContentSize);
     }
 
-    if (FlexFormattingUtils::flexItemHasComputableAspectRatio(flexLayoutItem.renderer))
+    if (FlexFormattingUtils::flexItemHasComputableAspectRatio(protect(flexLayoutItem.renderer)))
         contentSize = adjustFlexItemSizeForAspectRatioCrossAxisMinAndMax(flexLayoutItem, contentSize);
 
     contentSize = std::max(0_lu, contentSize);
@@ -1122,12 +1122,12 @@ LayoutUnit FlexFormattingContext::adjustFlexItemSizeForAspectRatioCrossAxisMinAn
 
 template<typename SizeType> bool FlexFormattingContext::flexItemCrossSizeIsDefinite(const FlexLayoutItem& flexLayoutItem, const SizeType& size)
 {
-    return LayoutIntegration::FlexIntegrationUtils::flexItemCrossSizeIsDefinite(flexLayoutItem.renderer.get(), size, &m_layoutState);
+    return LayoutIntegration::FlexIntegrationUtils::flexItemCrossSizeIsDefinite(protect(flexLayoutItem.renderer).get(), size, &m_layoutState);
 }
 
 bool FlexFormattingContext::flexItemHasComputableAspectRatioAndCrossSizeIsConsideredDefinite(const FlexLayoutItem& flexLayoutItem)
 {
-    return LayoutIntegration::FlexIntegrationUtils::flexItemHasComputableAspectRatioAndCrossSizeIsConsideredDefinite(flexLayoutItem.renderer.get(), &m_layoutState);
+    return LayoutIntegration::FlexIntegrationUtils::flexItemHasComputableAspectRatioAndCrossSizeIsConsideredDefinite(protect(flexLayoutItem.renderer).get(), &m_layoutState);
 }
 
 unsigned FlexFormattingContext::numberOfAutoMarginsInMainAxis(std::span<const FlexLayoutItem> flexLayoutItems, LayoutUnit availableFreeSpace)

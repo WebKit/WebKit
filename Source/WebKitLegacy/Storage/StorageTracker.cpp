@@ -80,7 +80,7 @@ void StorageTracker::internalInitialize()
     PAL::UTF8Encoding();
     
     storageTracker->setIsActive(true);
-    storageTracker->m_thread->start();  
+    protect(storageTracker->m_thread)->start();
     storageTracker->importOriginIdentifiers();
 
     m_thread->dispatch([this] {

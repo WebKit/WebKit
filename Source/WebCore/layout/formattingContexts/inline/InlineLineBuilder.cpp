@@ -1730,7 +1730,7 @@ void LineBuilder::commitCandidateContent(LineCandidate& lineCandidate, std::opti
 
                 return { };
             };
-            m_line.appendText(*inlineTextItem, run.style, run.contentWidth(), shapingBoundary());
+            m_line.appendText(*inlineTextItem, protect(run.style), run.contentWidth(), shapingBoundary());
             return;
         }
 
@@ -1745,12 +1745,12 @@ void LineBuilder::commitCandidateContent(LineCandidate& lineCandidate, std::opti
         }
 
         if (inlineItem.isInlineBoxStart()) {
-            m_line.appendInlineBoxStart(inlineItem, run.style, run.contentWidth(), run.textSpacingAdjustment);
+            m_line.appendInlineBoxStart(inlineItem, protect(run.style), run.contentWidth(), run.textSpacingAdjustment);
             return;
         }
 
         if (inlineItem.isInlineBoxEnd()) {
-            m_line.appendInlineBoxEnd(inlineItem, run.style, run.contentWidth());
+            m_line.appendInlineBoxEnd(inlineItem, protect(run.style), run.contentWidth());
             return;
         }
 

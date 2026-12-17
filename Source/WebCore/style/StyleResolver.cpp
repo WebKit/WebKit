@@ -338,7 +338,7 @@ ResolvedStyle Resolver::styleForElement(Element& element, const ResolutionContex
 
     auto style = WTF::move(unadjustedStyle.style);
 
-    Adjuster adjuster(document(), parentStyle, context.parentBoxStyle.get(), &element);
+    Adjuster adjuster(document(), parentStyle, protect(context.parentBoxStyle).get(), &element);
     adjuster.adjust(*style);
 
     return {
@@ -681,7 +681,7 @@ std::optional<ResolvedStyle> Resolver::styleForPseudoElement(Element& element, c
 
     applyMatchedProperties(state, protect(collector.matchResult()));
 
-    Adjuster adjuster(document(), parentStyle, context.parentBoxStyle.get(), nullptr);
+    Adjuster adjuster(document(), parentStyle, protect(context.parentBoxStyle).get(), nullptr);
     adjuster.adjust(style);
 
     Adjuster::adjustVisibilityForPseudoElement(style, element);

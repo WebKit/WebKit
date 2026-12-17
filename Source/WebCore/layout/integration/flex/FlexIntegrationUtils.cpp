@@ -368,7 +368,7 @@ bool FlexIntegrationUtils::hasFlexItemCompletedLayout(const FlexLayoutItem& flex
 
 bool FlexIntegrationUtils::flexItemHasPercentHeightDescendants(const FlexLayoutItem& flexLayoutItem) const
 {
-    return flexItemHasPercentHeightDescendants(flexLayoutItem.renderer.get());
+    return flexItemHasPercentHeightDescendants(protect(flexLayoutItem.renderer).get());
 }
 
 LayoutUnit FlexIntegrationUtils::flexItemContentLogicalHeight(const FlexLayoutItem& flexLayoutItem) const
@@ -416,7 +416,7 @@ LayoutUnit FlexIntegrationUtils::computeBlockAxisContentSizeForFlexItem(const Fl
 
 template<typename SizeType> bool FlexIntegrationUtils::flexItemMainSizeIsDefinite(const FlexLayoutItem& flexLayoutItem, const SizeType& size)
 {
-    return flexItemMainSizeIsDefinite(flexLayoutItem.renderer.get(), size, &m_flexLayoutState);
+    return flexItemMainSizeIsDefinite(protect(flexLayoutItem.renderer).get(), size, &m_flexLayoutState);
 }
 
 // Explicit instantiations for the SizeTypes FlexFormattingContext resolves through the integration from a separate translation unit.
@@ -658,7 +658,7 @@ LayoutUnit FlexIntegrationUtils::maxContentMainAxisExtentForFlexItem(const FlexL
 // under the cross-size override. Used to floor a table flex item's min main size.
 LayoutUnit FlexIntegrationUtils::minContentMainAxisExtentForFlexItem(const FlexLayoutItem& flexLayoutItem)
 {
-    auto definiteCrossSizeScope = FlexItemDefiniteCrossSizeScope { flexLayoutItem.renderer.get(), FlexItemDefiniteCrossSizeScope::InvalidateContentWidths::Yes };
+    auto definiteCrossSizeScope = FlexItemDefiniteCrossSizeScope { protect(flexLayoutItem.renderer).get(), FlexItemDefiniteCrossSizeScope::InvalidateContentWidths::Yes };
     auto intrinsicWidthComputationScope = FlexItemIntrinsicWidthComputationScope { flexLayoutItem.renderer.get() };
     CheckedRef flexItem = flexLayoutItem.renderer;
     auto minContentContribution = flexItem->minContentLogicalWidthContribution();

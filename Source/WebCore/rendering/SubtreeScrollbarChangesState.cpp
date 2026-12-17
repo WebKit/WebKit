@@ -145,7 +145,7 @@ SubtreeScrollbarChangesHandler::~SubtreeScrollbarChangesHandler()
         return;
     }
 
-    auto& subtreeRoot = subtreeScrollbarChangesState->subtreeRoot;
+    CheckedRef subtreeRoot = subtreeScrollbarChangesState->subtreeRoot;
     for (auto& rendererScrollbarChange : descendantsWithScrollbarChange) {
         CheckedRef renderer = rendererScrollbarChange.renderer;
         ASSERT(renderer->isDescendantOf(subtreeRoot.ptr()));
