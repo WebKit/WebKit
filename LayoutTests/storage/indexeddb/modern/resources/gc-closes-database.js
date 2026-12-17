@@ -1,5 +1,9 @@
 description("This tests that when IDBDatabase objects are destroyed in garbage collection that their database handles are closed.");
 
+const databaseCount = 20;
+const databaseNames = [...Array(databaseCount).keys()].map((i) => "gc-closes-database-" + i);
+let hugeUpgradeSucceeded = false;
+
 function done()
 {
     finishJSTest();
@@ -10,47 +14,61 @@ function log(msg)
     debug(msg);
 }
 
-var databaseName;
-
-
-deleteRequest = indexedDB.deleteDatabase("gc-closes-database");
-deleteRequest.onsuccess = function() {
-    log("Database deleted");
-    continueTest();
-}
-
-deleteRequest.onerror = function() {
-    log("Error deleting database");
-    done();
-}
-
-function continueTest()
+function deleteDatabase(name)
 {
-    log("Creating the default database");
-    var openRequest = indexedDB.open("gc-closes-database");
-
-    openRequest.onupgradeneeded = function(e) {
-        log("Database upgraded to version 1");
-    }
-    
-    openRequest.onsuccess = function(e) {
-        log("Database created");
-        setTimeout(window.gc, 0);
-    }
-
-    openRequest.onerror = function() {
-        log("Error opening database");
-        done();
-    }
-
-    hugeUpgradeOpen = indexedDB.open("gc-closes-database", 928375298375);
-    hugeUpgradeOpen.onsuccess = function(e) {
-        log("Huge upgrade open success");
-        done();
-    }
-    hugeUpgradeOpen.onerror = function() {
-        log("Unexpected error");
-        done();
-    }
-
+    return new Promise((resolve, reject) => {
+        const request = indexedDB.deleteDatabase(name);
+        request.onsuccess = () => resolve();
+        request.onerror = () => reject("Error deleting database");
+    });
 }
+
+function createDatabase(name)
+{
+    return new Promise((resolve, reject) => {
+        const request = indexedDB.open(name);
+        request.onsuccess = () => resolve();
+        request.onerror = () => reject("Error opening database");
+    });
+}
+
+function spinEventLoop()
+{
+    return new Promise((resolve) => setTimeout(resolve, 10));
+}
+
+async function runTest()
+{
+    for (const name of databaseNames)
+        await deleteDatabase(name);
+    log("Databases deleted");
+
+    for (const name of databaseNames)
+        await createDatabase(name);
+    log("Databases created");
+
+    for (const name of databaseNames) {
+        const request = indexedDB.open(name, 928375298375);
+        request.onsuccess = () => {
+            if (hugeUpgradeSucceeded)
+                return;
+            hugeUpgradeSucceeded = true;
+            log("Huge upgrade open success");
+            done();
+        };
+        request.onerror = () => {
+            log("Unexpected error");
+            done();
+        };
+    }
+
+    while (!hugeUpgradeSucceeded) {
+        gc();
+        await spinEventLoop();
+    }
+}
+
+runTest().catch((error) => {
+    log(error);
+    done();
+});
