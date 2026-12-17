@@ -1,0 +1,10 @@
+This test ensures that on iOS the announcement of a form validation message includes the label of the invalid field.
+
+Announcement: Name, Fill out this field
+Announcement: Email, Enter an email address
+Announcement: Fill out this field
+
+PASS successfullyParsed is true
+
+TEST COMPLETE
+Name

@@ -688,6 +688,7 @@ public:
 #if PLATFORM(IOS_FAMILY)
     // Tells assistive technology which captions or subtitles are currently displayed for a media element.
     void postCaptionsDisplayedNotification(const Vector<String>&);
+    void onValidationMessageShown(Element&, const String& message);
 #endif
 #if PLATFORM(COCOA)
     void postLiveRegionNotification(AccessibilityObject&, LiveRegionStatus, const AttributedString&);

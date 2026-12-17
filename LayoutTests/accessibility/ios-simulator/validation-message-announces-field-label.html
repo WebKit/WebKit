@@ -1,0 +1,45 @@
+<!DOCTYPE HTML>
+<html>
+<head>
+<script src="../../resources/accessibility-helper.js"></script>
+<script src="../../resources/js-test.js"></script>
+</head>
+<body>
+
+<form>
+<label for="name">Name</label>
+<input id="name" required>
+<input id="email" type="email" aria-label="Email" value="not an email">
+<input id="unlabeled" required>
+</form>
+
+<script>
+var output = "This test ensures that on iOS the announcement of a form validation message includes the label of the invalid field.\n\n";
+var announcements = [];
+
+function notificationCallback(object, notification, userInfo) {
+    if (notification == "AXAnnouncementRequested")
+        announcements.push(`${userInfo["AXAnnouncementRequested"]}`);
+}
+
+if (window.accessibilityController) {
+    window.jsTestIsAsync = true;
+    accessibilityController.addNotificationListener(notificationCallback);
+
+    setTimeout(async function() {
+        const ids = ["name", "email", "unlabeled"];
+        for (let i = 0; i < ids.length; ++i) {
+            document.getElementById(ids[i]).reportValidity();
+            await waitFor(() => announcements.length > i);
+        }
+
+        for (const announcement of announcements)
+            output += `Announcement: ${announcement}\n`;
+        accessibilityController.removeNotificationListener();
+        debug(output);
+        finishJSTest();
+    }, 0);
+}
+</script>
+</body>
+</html>

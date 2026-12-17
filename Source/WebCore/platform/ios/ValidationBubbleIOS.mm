@@ -205,12 +205,10 @@ void ValidationBubble::show()
     RefPtr<ValidationBubble> protectedThis(this);
     m_startingToPresentViewController = true;
     [protect(m_presentingViewController) presentViewController:m_popoverController.get() animated:NO completion:[protectedThis]() {
-        // Hide this popover from VoiceOver and instead announce the message.
+        // Hide this popover from VoiceOver. WebCore announces the message together with the label of its field.
         [protectedThis->m_popoverController view].accessibilityElementsHidden = YES;
         protectedThis->m_startingToPresentViewController = false;
     }];
-
-    PAL::softLinkUIKitUIAccessibilityPostNotification(PAL::get_UIKit_UIAccessibilityAnnouncementNotificationSingleton(), m_message.createNSString().get());
 }
 
 static UIViewController *fallbackViewController(UIView *view)

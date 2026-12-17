@@ -31,11 +31,12 @@
 
 #include "config.h"
 #include "ValidationMessage.h"
-#include "DocumentPage.h"
 
+#include "AXObjectCache.h"
 #include "ContainerNodeInlines.h"
 #include "CSSPropertyNames.h"
 #include "CSSValueKeywords.h"
+#include "DocumentPage.h"
 #include "ElementInlines.h"
 #include "HTMLBRElement.h"
 #include "HTMLDivElement.h"
@@ -122,6 +123,10 @@ void ValidationMessage::updateValidationMessage(HTMLElement& element, const Stri
 void ValidationMessage::setMessage(String&& message)
 {
     if (ValidationMessageClient* client = validationMessageClient()) {
+#if PLATFORM(IOS_FAMILY)
+        if (CheckedPtr cache = m_element->document().existingAXObjectCache())
+            cache->onValidationMessageShown(protect(*m_element), message);
+#endif
         client->showValidationMessage(protect(*m_element), WTF::move(message));
         return;
     }

@@ -40,6 +40,7 @@
 #import "WebAccessibilityObjectWrapperIOS.h"
 #import <wtf/RetainPtr.h>
 #import <wtf/cocoa/VectorCocoa.h>
+#import <wtf/text/MakeString.h>
 
 namespace WebCore {
 
@@ -216,6 +217,14 @@ void AXObjectCache::postCaptionsDisplayedNotification(const Vector<String>& capt
             [protect(root->wrapper()) accessibilityPostedNotification:@"AXCaptionsDisplayed" userInfo:@{ @"AXCaptionsDisplayedTextRuns": textRuns.get() }];
         }
     }
+}
+
+void AXObjectCache::onValidationMessageShown(Element& element, const String& message)
+{
+    // The validation bubble is hidden from VoiceOver, so announce which field the message is about.
+    RefPtr object = getOrCreate(element);
+    String label = object ? object->computedLabel() : String();
+    announce(label.isEmpty() ? message : makeString(label, ", "_s, message));
 }
 
 // These are re-defined here for testing purposes. They are not in a header to prevent colliding with the SDK constants.
