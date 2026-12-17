@@ -1,0 +1,13 @@
+CONSOLE MESSAGE: Fetch API cannot load data:;base64,YQ%C3%A9.
+CONSOLE MESSAGE: Fetch API cannot load data:;base64,YQ%FF.
+CONSOLE MESSAGE: Fetch API cannot load data:;base64,Y%00Q.
+
+PASS data:;base64,YQ%3D%3D decodes to [61]
+PASS data:;base64,%2B%2F8%3D decodes to [fb ff]
+PASS data:;base64,Y%51 decodes to [61]
+PASS data:;base64,YW%20Jj decodes to [61 62 63]
+PASS data:,%C3%A9%FF%00a decodes to [c3 a9 ff 0 61]
+PASS data:;base64,YQ%C3%A9 is invalid
+PASS data:;base64,YQ%FF is invalid
+PASS data:;base64,Y%00Q is invalid
+

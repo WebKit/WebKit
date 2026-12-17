@@ -36,38 +36,6 @@
 
 namespace PAL {
 
-// See <http://en.wikipedia.org/wiki/Percent-encoding#Non-standard_implementations>.
-struct Unicode16BitEscapeSequence {
-    enum { SequenceSize = 6 }; // e.g. %u26C4
-    static size_t findInString(StringView string, size_t startPosition) { return string.find("%u"_s, startPosition); }
-    static size_t findEndOfRun(StringView string, size_t startPosition, size_t endPosition)
-    {
-        size_t runEnd = startPosition;
-        while (endPosition - runEnd >= SequenceSize && string[runEnd] == '%' && string[runEnd + 1] == 'u'
-            && isASCIIHexDigit(string[runEnd + 2]) && isASCIIHexDigit(string[runEnd + 3])
-            && isASCIIHexDigit(string[runEnd + 4]) && isASCIIHexDigit(string[runEnd + 5])) {
-            runEnd += SequenceSize;
-        }
-        return runEnd;
-    }
-    static String decodeRun(StringView run, const TextEncoding&)
-    {
-        // Each %u-escape sequence represents a UTF-16 code unit.
-        // See <http://www.w3.org/International/iri-edit/draft-duerst-iri.html#anchor29>.
-        // For 16-bit escape sequences, we know that findEndOfRun() has given us a contiguous run of sequences
-        // without any intervening characters, so decode the run without additional checks.
-        auto numberOfSequences = run.length() / SequenceSize;
-        StringBuilder builder;
-        builder.reserveCapacity(numberOfSequences);
-        while (numberOfSequences--) {
-            char16_t codeUnit = (toASCIIHexValue(run[2]) << 12) | (toASCIIHexValue(run[3]) << 8) | (toASCIIHexValue(run[4]) << 4) | toASCIIHexValue(run[5]);
-            builder.append(codeUnit);
-            run = run.substring(SequenceSize);
-        }
-        return builder.toString();
-    }
-};
-
 struct URLEscapeSequence {
     enum { SequenceSize = 3 }; // e.g. %41
     static size_t findInString(StringView string, size_t startPosition) { return string.find('%', startPosition); }
@@ -169,8 +137,8 @@ inline Vector<uint8_t> decodeURLEscapeSequencesAsData(StringView string)
             }
         }
 
-        // Strings are encoded as requested.
-        result.appendVector(PAL::UTF8Encoding().encodeForURLParsing(string.substring(decodedPosition, encodedRunPosition - decodedPosition)));
+        // Characters outside escape sequences are encoded as UTF-8.
+        result.appendVector(utf8Bytes(string.substring(decodedPosition, encodedRunPosition - decodedPosition)));
 
         if (encodedRunPosition == notFound)
             return result;

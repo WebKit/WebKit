@@ -1,0 +1,22 @@
+Test that a legacy ClearKey session generates a key request only for init data that is valid UTF-8.
+
+Init data that is valid UTF-8 produces a key request.
+EXPECTED (result == 'webkitkeymessage') OK
+EXPECTED (result == 'webkitkeymessage') OK
+EXPECTED (result == 'webkitkeymessage') OK
+EXPECTED (result == 'webkitkeymessage') OK
+EXPECTED (result == 'webkitkeymessage') OK
+EXPECTED (result == 'webkitkeymessage') OK
+EXPECTED (result == 'webkitkeymessage') OK
+
+Init data that is not valid UTF-8 is a client error.
+EXPECTED (result == 'webkitkeyerror 2') OK
+EXPECTED (result == 'webkitkeyerror 2') OK
+EXPECTED (result == 'webkitkeyerror 2') OK
+EXPECTED (result == 'webkitkeyerror 2') OK
+EXPECTED (result == 'webkitkeyerror 2') OK
+EXPECTED (result == 'webkitkeyerror 2') OK
+EXPECTED (result == 'webkitkeyerror 2') OK
+EXPECTED (result == 'webkitkeyerror 2') OK
+END OF TEST
+

@@ -29,7 +29,7 @@
 #include "HTTPParsers.h"
 #include "MIMEType.h"
 #include <pal/text/DecodeEscapeSequences.h>
-#include <pal/text/TextEncoding.h>
+#include <wtf/Borrow.h>
 #include <wtf/MainThread.h>
 #include <wtf/NeverDestroyed.h>
 #include <wtf/RunLoop.h>
@@ -157,17 +157,18 @@ static std::optional<Result> decodeSynchronously(DecodeTask& task)
     if (!task.process())
         return std::nullopt;
 
+    auto data = PAL::decodeURLEscapeSequencesAsData(task.encodedData);
     if (task.isBase64) {
         OptionSet<Base64DecodeOption> options = { Base64DecodeOption::IgnoreWhitespace };
         if (task.shouldValidatePadding == ShouldValidatePadding::Yes)
             options.add(Base64DecodeOption::ValidatePadding);
-        auto decodedData = base64Decode(PAL::decodeURLEscapeSequences(task.encodedData), options);
+        auto decodedData = base64Decode(borrow(data)->span(), options);
         if (!decodedData)
             return std::nullopt;
-        task.result.data = WTF::move(*decodedData);
-    } else
-        task.result.data = PAL::decodeURLEscapeSequencesAsData(task.encodedData);
+        data = WTF::move(*decodedData);
+    }
 
+    task.result.data = WTF::move(data);
     task.result.data.shrinkToFit();
     return WTF::move(task.result);
 }

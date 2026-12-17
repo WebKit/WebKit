@@ -34,14 +34,12 @@
 #import "CDMLogging.h"
 #import "CDMMediaCapability.h"
 #import "ContentKeyGroupFactoryAVFObjC.h"
-#import "ExceptionOr.h"
 #import "InitDataRegistry.h"
 #import "Logging.h"
 #import "MediaSampleAVFObjC.h"
 #import "MediaSessionManagerCocoa.h"
 #import "NotImplemented.h"
 #import "SharedBuffer.h"
-#import "TextDecoder.h"
 #import "WebAVContentKeyGroup.h"
 #import <AVFoundation/AVContentKeySession.h>
 #import <algorithm>
@@ -836,22 +834,14 @@ ALLOW_NEW_API_WITHOUT_GUARDS_END
     [m_session processContentKeyRequestWithIdentifier:identifier.get() initializationData:initializationData.get() options:options];
 }
 
-static bool isEqual(const SharedBuffer& data, const String& value)
+static bool isEqual(const SharedBuffer& data, ASCIILiteral value)
 {
-    auto arrayBuffer = data.tryCreateArrayBuffer();
-    if (!arrayBuffer)
-        return false;
-
-    auto exceptionOrDecoder = TextDecoder::create("utf8"_s, TextDecoder::Options());
-    if (exceptionOrDecoder.hasException())
-        return false;
-
-    Ref<TextDecoder> decoder = exceptionOrDecoder.releaseReturnValue();
-    auto stringOrException = decoder->decode(BufferSource(arrayBuffer.releaseNonNull()), TextDecoder::DecodeOptions());
-    if (stringOrException.hasException())
-        return false;
-
-    return stringOrException.returnValue() == value;
+    // Decoding the response as UTF-8 text would drop a leading byte order mark.
+    static constexpr std::array<uint8_t, 3> byteOrderMark { 0xEF, 0xBB, 0xBF };
+    auto bytes = data.span();
+    if (spanHasPrefix(bytes, std::span { byteOrderMark }))
+        bytes = bytes.subspan(byteOrderMark.size());
+    return equalSpans(bytes, value.span8());
 }
 
 void CDMInstanceSessionFairPlayStreamingAVFObjC::updateLicense(const String&, LicenseType, Ref<SharedBuffer>&& responseDataMoveIn, LicenseUpdateCallback&& callback)

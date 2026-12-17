@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="en">
+    <head>
+        <title>Legacy ClearKey sessions accept only UTF-8 init data</title>
+        <script src="../../../../media/video-test.js"></script>
+        <script>
+            function sessionResult(bytes) {
+                return new Promise(resolve => {
+                    const session = mediaKeys.createSession('application/x-mpegurl', new Uint8Array(bytes));
+                    session.addEventListener('webkitkeymessage', () => resolve('webkitkeymessage'));
+                    session.addEventListener('webkitkeyerror', () => resolve(`webkitkeyerror ${session.error.code}`));
+                });
+            }
+
+            async function runTest() {
+                mediaKeys = new WebKitMediaKeys('org.w3c.clearkey');
+
+                consoleWrite('Init data that is valid UTF-8 produces a key request.');
+                const valid = [
+                    [0x6B, 0x65, 0x79], // ASCII
+                    [0x6B, 0xC3, 0xA9, 0xF0, 0x9F, 0x94, 0x91], // 2- and 4-byte sequences
+                    [0xEF, 0xBF, 0xBE], // U+FFFE, a noncharacter
+                    [0xEF, 0xB7, 0x90], // U+FDD0, a noncharacter
+                    [0xF4, 0x8F, 0xBF, 0xBF], // U+10FFFF
+                    [0xEF, 0xBB, 0xBF], // byte order mark
+                    [0x00],
+                ];
+                for (const bytes of valid) {
+                    result = await sessionResult(bytes);
+                    testExpected('result', 'webkitkeymessage');
+                }
+
+                consoleWrite('<br>Init data that is not valid UTF-8 is a client error.');
+                const clientError = `webkitkeyerror ${WebKitMediaKeyError.MEDIA_KEYERR_CLIENT}`;
+                const invalid = [
+                    [0xFF], // never valid
+                    [0x80], // lone continuation byte
+                    [0x6B, 0xC3], // truncated sequence
+                    [0xC0, 0xAF], // 2-byte overlong
+                    [0xE0, 0x80, 0x80], // 3-byte overlong
+                    [0xF0, 0x80, 0x80, 0x80], // 4-byte overlong
+                    [0xED, 0xA0, 0x80], // surrogate
+                    [0xF4, 0x90, 0x80, 0x80], // above U+10FFFF
+                ];
+                for (const bytes of invalid) {
+                    result = await sessionResult(bytes);
+                    testExpected('result', clientError);
+                }
+
+                endTest();
+            }
+        </script>
+    </head>
+    <body onload="runTest()">
+        <p>Test that a legacy ClearKey session generates a key request only for init data that is valid UTF-8.</p>
+    </body>
+</html>

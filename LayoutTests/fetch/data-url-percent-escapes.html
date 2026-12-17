@@ -1,0 +1,25 @@
+<!DOCTYPE html>
+<title>Percent-encoded data: URLs</title>
+<script src='../resources/testharness.js'></script>
+<script src='../resources/testharnessreport.js'></script>
+<script>
+// Like Fetch's data: URL processor, the body is percent-decoded to bytes before it is base64-decoded.
+const decodes = [
+    ['data:;base64,YQ%3D%3D', [0x61]],
+    ['data:;base64,%2B%2F8%3D', [0xFB, 0xFF]],
+    ['data:;base64,Y%51', [0x61]],
+    ['data:;base64,YW%20Jj', [0x61, 0x62, 0x63]],
+    ['data:,%C3%A9%FF%00a', [0xC3, 0xA9, 0xFF, 0x00, 0x61]],
+];
+for (const [url, expected] of decodes) {
+    promise_test(async () => {
+        const response = await fetch(url);
+        assert_array_equals(new Uint8Array(await response.arrayBuffer()), expected);
+    }, `${url} decodes to [${expected.map(byte => byte.toString(16)).join(' ')}]`);
+}
+
+// A percent-escape that decodes to a byte outside the base64 alphabet makes the URL invalid.
+for (const url of ['data:;base64,YQ%C3%A9', 'data:;base64,YQ%FF', 'data:;base64,Y%00Q']) {
+    promise_test(t => promise_rejects_js(t, TypeError, fetch(url)), `${url} is invalid`);
+}
+</script>
