@@ -890,17 +890,22 @@ bool AbstractInterpreter<AbstractStateType>::executeEffects(unsigned clobberLimi
     }
         
     case ValueRep: {
+        bool boxesIntegralDoubleAsInt32 = Graph::valueRepBoxesIntegralDoubleAsInt32(node);
         JSValue value = forNode(node->child1()).value();
         if (value) {
             if (node->child1().useKind() == Int52RepUse) {
                 if (auto int32 = value.tryGetAsInt32())
                     value = jsNumber(*int32);
-            }
+            } else if (boxesIntegralDoubleAsInt32 && value.isNumber())
+                value = jsNumber(value.asNumber());
             setConstant(node, value);
             break;
         }
-        
-        setTypeForNode(node, forNode(node->child1()).m_type & ~SpecDoubleImpureNaN);
+
+        SpeculatedType type = forNode(node->child1()).m_type & ~SpecDoubleImpureNaN;
+        if (boxesIntegralDoubleAsInt32 && (type & SpecAnyIntAsDouble))
+            type |= SpecInt32Only;
+        setTypeForNode(node, type);
         forNode(node).fixTypeForRepresentation(m_graph, node);
         break;
     }
