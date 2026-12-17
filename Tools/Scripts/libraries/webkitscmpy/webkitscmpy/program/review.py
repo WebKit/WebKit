@@ -101,7 +101,7 @@ class Review(Command):
     @classmethod
     def user_delta(cls, pull_request, original, value):
         returncode = 0
-        me, _ = pull_request.generator.repository.credentials(required=False)
+        me = pull_request.generator.repository.username()
         modified = []
         for name in string_utils.split(value):
             if name.lower() == 'me':
@@ -404,7 +404,7 @@ class Review(Command):
         returncode = 0
         did_approve = None
         reviewers_to_add = set()
-        user, _ = pull_request.generator.repository.credentials(required=False)
+        user = pull_request.generator.repository.username()
 
         for key in ('Approved by', 'Blocked by'):
             value = (response.get('metadata') or {}).pop(key, None)

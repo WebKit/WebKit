@@ -159,13 +159,20 @@ class Tracker(GenericTracker):
         return webkitcorepy.credentials(
             url=self.api_url,
             required=required,
-            name=self.url.split('/')[2].replace('.', '_').upper(),
+            name=self._credentials_name(),
             prompt=prompt,
             key_name='token',
             validater=validater,
             validate_existing_credentials=validate,
             save_in_keyring=save_in_keyring,
         )
+
+    def _credentials_name(self) -> str:
+        return self.url.split('/')[2].replace('.', '_').upper()
+
+    def username(self) -> str | None:
+        # Unlike credentials(), never prompts, so it's safe to call when only the username is needed.
+        return webkitcorepy.credential_username(self.api_url, name=self._credentials_name())
 
     @classmethod
     def decode_json(cls, response: Response) -> Any:
