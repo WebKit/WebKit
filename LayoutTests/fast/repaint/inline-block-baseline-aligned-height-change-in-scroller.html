@@ -1,0 +1,33 @@
+<!DOCTYPE html> <!-- webkit-test-runner [ AsyncOverflowScrollingEnabled=true ] -->
+<script src="../../resources/js-test.js"></script>
+<script src="../../resources/ui-helper.js"></script>
+<style>
+.scroller {
+  width: 300px;
+  overflow-x: auto;
+  white-space: nowrap;
+}
+.filler {
+  display: inline-block;
+  width: 300px;
+  height: 150px;
+}
+.item {
+  display: inline-block;
+  width: 100px;
+  background-color: green;
+}
+</style>
+<div class="scroller"><div class="filler"></div><div class="item"></div></div>
+<script>
+description("Tests invalidation of a baseline aligned inline-block outside the visible area of a composited scroller, which moves when its height changes.");
+jsTestIsAsync = true;
+onload = async () => {
+  await UIHelper.renderingUpdate();
+  internals.startTrackingRepaints();
+  document.querySelector(".item").style.height = "150px";
+  layerTreeAsText = internals.layerTreeAsText(document, internals.LAYER_TREE_INCLUDES_REPAINT_RECTS);
+  shouldBeTrue("layerTreeAsText.indexOf('(rect 0.00 0.00 400.00 154.00)') > -1");
+  finishJSTest();
+};
+</script>

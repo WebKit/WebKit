@@ -760,8 +760,9 @@ void RenderBlockFlow::layoutBlock(RelayoutChildren relayoutChildren, LayoutUnit 
             // Adjust repaint rect for scroll offset
             repaintRect.moveBy(-scrollPosition());
 
-            // Don't allow this rect to spill out of our overflow box.
-            repaintRect.intersect(LayoutRect(LayoutPoint(), borderBoxSize()));
+            // Don't allow this rect to spill out of our overflow box, unless a composited scroller paints the content outside it.
+            if (!usesCompositedScrolling())
+                repaintRect.intersect(LayoutRect(LayoutPoint(), borderBoxSize()));
         }
 
         // Make sure the rect is still non-empty after intersecting for overflow above
