@@ -1,0 +1,13 @@
+This tests that a fragment navigation after focusing an element wins over the pending scroll to the focused element, and keeps being maintained across layout.
+
+On success, you will see a series of "PASS" messages, followed by "TEST COMPLETE".
+
+
+PASS scroller.scrollTop > 500 is true
+PASS scroller.scrollTop is scrollTopAtAnchor
+PASS successfullyParsed is true
+
+TEST COMPLETE
+Focusable
+Anchor
+

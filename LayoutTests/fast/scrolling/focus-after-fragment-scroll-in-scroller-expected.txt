@@ -1,0 +1,12 @@
+This tests that focusing an element after the load-time fragment scroll scrolls to the focused element, and that later layouts do not re-scroll to the fragment.
+
+On success, you will see a series of "PASS" messages, followed by "TEST COMPLETE".
+
+
+PASS scroller.scrollTop > 500 is true
+PASS scroller.scrollTop is 0
+PASS scroller.scrollTop is 0
+PASS successfullyParsed is true
+
+TEST COMPLETE
+

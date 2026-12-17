@@ -3604,6 +3604,12 @@ void LocalFrameView::scheduleScrollToFocusedElement(SelectionRevealMode selectio
     if (selectionRevealMode == SelectionRevealMode::DoNotReveal)
         return;
 
+    // Focusing an element after the fragment scroll has been performed supersedes it. Otherwise the next layout
+    // re-scrolls to the anchor and cancels the focus scroll in scrollToAnchor(). If the anchor scroll is still
+    // pending (e.g. autofocus during load), leave it alone so that the fragment keeps winning.
+    if (m_maintainScrollPositionAnchor && !m_scheduledToScrollToAnchor)
+        m_maintainScrollPositionAnchor = nullptr;
+
     m_selectionRevealModeForFocusedElement = selectionRevealMode;
     if (m_shouldScrollToFocusedElement)
         return;

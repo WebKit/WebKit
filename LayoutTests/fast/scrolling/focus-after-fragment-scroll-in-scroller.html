@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html>
+<head>
+<script src="../../resources/js-test.js"></script>
+<script src="../../resources/ui-helper.js"></script>
+</head>
+<body>
+<iframe id="frame" width="300" height="300"></iframe>
+<script>
+description('This tests that focusing an element after the load-time fragment scroll scrolls to the focused element, and that later layouts do not re-scroll to the fragment.');
+jsTestIsAsync = true;
+
+const frame = document.getElementById('frame');
+let scroller;
+
+frame.onload = async () => {
+    scroller = frame.contentDocument.getElementById('scroller');
+    // Reading scrollTop lays out the frame, which performs the scroll to the fragment.
+    shouldBeTrue('scroller.scrollTop > 500');
+
+    // Focus straight away, as the load-time fragment scroll is being maintained.
+    frame.contentDocument.getElementById('focusable').focus();
+
+    // Lay out the frame before the scroll to the focused element happens. The post-layout scroll to the
+    // fragment must not cancel the scroll to the focused element.
+    scroller.style.width = '210px';
+    scroller.offsetWidth;
+
+    await UIHelper.renderingUpdate();
+    shouldBe('scroller.scrollTop', '0');
+
+    // Dirty layout; this must not scroll back to the fragment.
+    scroller.style.width = '220px';
+    await UIHelper.renderingUpdate();
+    shouldBe('scroller.scrollTop', '0');
+
+    finishJSTest();
+};
+frame.src = 'resources/scroller-with-anchor.html#anchor';
+</script>
+</body>
+</html>

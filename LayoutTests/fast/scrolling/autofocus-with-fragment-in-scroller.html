@@ -1,0 +1,25 @@
+<!DOCTYPE html>
+<html>
+<head>
+<script src="../../resources/js-test.js"></script>
+<script src="../../resources/ui-helper.js"></script>
+</head>
+<body>
+<iframe id="frame" width="300" height="300"></iframe>
+<script>
+description('This tests that when a document with a fragment also has an autofocus element, the fragment scroll is the one that takes effect.');
+jsTestIsAsync = true;
+
+const frame = document.getElementById('frame');
+let scroller;
+
+frame.onload = async () => {
+    await UIHelper.renderingUpdate();
+    scroller = frame.contentDocument.getElementById('scroller');
+    shouldBeTrue('scroller.scrollTop > 500');
+    finishJSTest();
+};
+frame.src = 'resources/autofocus-with-fragment-in-scroller.html#anchor';
+</script>
+</body>
+</html>
