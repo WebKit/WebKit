@@ -1042,6 +1042,9 @@ private:
     // Extension APIs
     void extensionIsAllowedIncognitoAccess(CompletionHandler<void(bool)>&&);
 
+    // Localization APIs
+    void localizationGetAvailableLanguages(CompletionHandler<void(Vector<String>&&)>&&);
+
     // Runtime Error Reporting
     void didEncounterScriptError(const String& message, const String& sourceURL, uint32_t lineNumber, uint32_t columnNumber, WebExtensionContentWorldType);
 

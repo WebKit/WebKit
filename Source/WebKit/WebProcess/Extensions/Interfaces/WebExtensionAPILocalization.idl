@@ -44,4 +44,7 @@ dictionary WebExtensionLanguageDetectionResult {
     void getPreferredSystemLanguages([Optional, CallbackHandler] function callback);
 
     void getSystemUILanguage([Optional, CallbackHandler] function callback);
+
+    // Get the BCP 47 tags of the languages the extension provides messages for.
+    void getAvailableLanguages([Optional, CallbackHandler] function callback);
 };

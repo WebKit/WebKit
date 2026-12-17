@@ -257,6 +257,7 @@ public:
     RefPtr<WebExtensionLocalization> localization();
 
     const Vector<String>& supportedLocales() LIFETIME_BOUND;
+    Vector<String> availableLanguages();
     const String& defaultLocale() LIFETIME_BOUND;
     String bestMatchLocale();
 

@@ -39,6 +39,7 @@
 #include <WebCore/MIMETypeRegistry.h>
 #include <WebCore/TextResourceDecoder.h>
 #include <ranges>
+#include <unicode/uloc.h>
 #include <wtf/Borrow.h>
 #include <wtf/FileHandle.h>
 #include <wtf/FileSystem.h>
@@ -891,6 +892,94 @@ const Vector<String>& WebExtension::supportedLocales() LIFETIME_BOUND
         pathFunctor(path);
 
     return m_supportedLocales;
+}
+
+// ICU returns the code itself with a default-used warning when it has no name for the language.
+static bool isKnownLanguageSubtag(const String& language)
+{
+    auto languageCString = makeASCIICString(language);
+
+    std::array<UChar, 128> displayName;
+    UErrorCode status = U_ZERO_ERROR;
+    uloc_getDisplayLanguage(languageCString.data(), "en", displayName.data(), displayName.size(), &status);
+
+    return status == U_ZERO_ERROR;
+}
+
+// Formats a locale folder name such as "zh_hant" as a BCP 47 tag ("zh-Hant"), or returns a null string when
+// the name is not a language tag or its language is not one ICU knows.
+static String languageTagForLocaleFolderName(const String& folderName)
+{
+    const auto subtags = makeStringByReplacingAll(folderName, '_', '-').splitAllowingEmptyEntries('-');
+
+    StringBuilder languageTag;
+    bool canBeScript = true;
+    bool canBeRegion = true;
+
+    for (size_t index = 0; index < subtags.size(); ++index) {
+        const auto& subtag = subtags[index];
+        if (subtag.isEmpty() || subtag.length() > 8 || !subtag.containsOnly<isASCIIAlphanumeric>())
+            return nullString();
+
+        bool isAlphabetic = subtag.containsOnly<isASCIIAlpha>();
+
+        if (!index) {
+            if (!isAlphabetic || subtag.length() < 2 || subtag.length() > 3)
+                return nullString();
+
+            auto language = subtag.convertToASCIILowercase();
+            if (!isKnownLanguageSubtag(language))
+                return nullString();
+
+            languageTag.append(language);
+            continue;
+        }
+
+        languageTag.append('-');
+
+        if (canBeScript && isAlphabetic && subtag.length() == 4) {
+            languageTag.append(subtag.left(1).convertToASCIIUppercase(), subtag.substring(1).convertToASCIILowercase());
+            canBeScript = false;
+            continue;
+        }
+
+        canBeScript = false;
+
+        if (canBeRegion && ((isAlphabetic && subtag.length() == 2) || (subtag.length() == 3 && subtag.containsOnly<isASCIIDigit>()))) {
+            languageTag.append(subtag.convertToASCIIUppercase());
+            canBeRegion = false;
+            continue;
+        }
+
+        canBeRegion = false;
+        languageTag.append(subtag.convertToASCIILowercase());
+    }
+
+    return languageTag.toString();
+}
+
+Vector<String> WebExtension::availableLanguages()
+{
+    if (defaultLocale().isEmpty())
+        return { };
+
+    Vector<String> languages;
+    for (auto& locale : supportedLocales()) {
+        if (!hasResourceForPath(makeString("_locales/"_s, locale, "/messages.json"_s)))
+            continue;
+
+        auto languageTag = languageTagForLocaleFolderName(locale);
+        if (languageTag.isNull())
+            continue;
+
+        languages.appendIfNotContains(languageTag);
+    }
+
+    std::ranges::sort(languages, [](const String& a, const String& b) {
+        return codePointCompareLessThan(a, b);
+    });
+
+    return languages;
 }
 
 const String& WebExtension::defaultLocale() LIFETIME_BOUND

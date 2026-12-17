@@ -215,6 +215,11 @@ RefPtr<WebExtensionLocalization> WebExtensionContext::localization()
     return m_localization;
 }
 
+void WebExtensionContext::localizationGetAvailableLanguages(CompletionHandler<void(Vector<String>&&)>&& completionHandler)
+{
+    completionHandler(protect(extension())->availableLanguages());
+}
+
 RefPtr<API::Data> WebExtensionContext::localizedResourceData(const RefPtr<API::Data>& resourceData, const String& mimeType)
 {
     if (!equalLettersIgnoringASCIICase(mimeType, "text/css"_s) || !resourceData)

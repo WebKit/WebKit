@@ -108,6 +108,13 @@ void WebExtensionAPILocalization::getSystemUILanguage(Ref<WebExtensionCallbackHa
     callback->call(toJSValueRef(callback->globalContext(), NSLocale._deviceLanguage));
 }
 
+void WebExtensionAPILocalization::getAvailableLanguages(Ref<WebExtensionCallbackHandler>&& callback)
+{
+    WebProcess::singleton().sendWithAsyncReply(Messages::WebExtensionContext::LocalizationGetAvailableLanguages(), [protectedThis = Ref { *this }, callback = WTF::move(callback)](Vector<String>&& languages) {
+        callback->call(fromArray(callback->globalContext(), WTF::move(languages)));
+    }, extensionContext().identifier());
+}
+
 } // namespace WebKit
 
 #endif // ENABLE(WK_WEB_EXTENSIONS)

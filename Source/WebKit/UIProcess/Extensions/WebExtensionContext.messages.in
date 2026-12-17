@@ -110,6 +110,9 @@ messages -> WebExtensionContext {
     // Extensions APIs
     [Validator=isLoaded] ExtensionIsAllowedIncognitoAccess() -> (bool result)
 
+    // Localization APIs
+    [Validator=isLoaded] LocalizationGetAvailableLanguages() -> (Vector<String> languages)
+
     // Menus APIs
     [Validator=isMenusMessageAllowed] MenusCreate(struct WebKit::WebExtensionMenuItemParameters parameters) -> (std::expected<void, WebKit::WebExtensionError> result)
     [Validator=isMenusMessageAllowed] MenusUpdate(String identifier, struct WebKit::WebExtensionMenuItemParameters parameters) -> (std::expected<void, WebKit::WebExtensionError> result)

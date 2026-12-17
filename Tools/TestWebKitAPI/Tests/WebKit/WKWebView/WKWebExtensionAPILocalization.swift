@@ -395,6 +395,114 @@ struct WKWebExtensionAPILocalizationTests {
     }
 
     @Test
+    func getAvailableLanguages() async throws {
+        let backgroundScript = """
+            const expectedLanguages = ['en', 'en-US', 'es-419', 'fr-CA', 'iw', 'pt-BR', 'zh-Hant']
+
+            const languages = await browser.i18n.getAvailableLanguages()
+            browser.test.assertDeepEq(languages, expectedLanguages, 'Should list each locale folder as a sorted BCP 47 tag')
+
+            browser.i18n.getAvailableLanguages((languagesFromCallback) => {
+                browser.test.assertDeepEq(languagesFromCallback, expectedLanguages, 'Should pass the same list to a callback')
+                browser.test.notifyPass()
+            })
+            """
+
+        let resources: [String: Any] = [
+            "background.js": backgroundScript,
+            "_locales/en/messages.json": messages,
+            "_locales/en_US/messages.json": messages,
+            "_locales/en-US/messages.json": messages,
+            "_locales/es_419/messages.json": messages,
+            "_locales/fr-CA/messages.json": messages,
+            "_locales/iw/messages.json": messages,
+            "_locales/pt_br/messages.json": messages,
+            "_locales/zh_hant/messages.json": messages,
+
+            // A folder without a messages.json file and a folder that is not a language tag are not languages.
+            "_locales/de/notes.txt": "No messages here.",
+            "_locales/n/messages.json": messages,
+        ]
+
+        try await loadAndRun(resources: resources)
+    }
+
+    @Test
+    func getAvailableLanguagesWithUnknownLanguages() async throws {
+        let backgroundScript = """
+            const languages = await browser.i18n.getAvailableLanguages()
+            browser.test.assertDeepEq(languages, ['en', 'fil', 'iw', 'zh-Hant-TW'], 'Should only list tags for languages the browser knows')
+
+            browser.test.notifyPass()
+            """
+
+        // The unknown languages are well formed tags, so only their language subtag gives them away.
+        let resources: [String: Any] = [
+            "background.js": backgroundScript,
+            "_locales/en/messages.json": messages,
+            "_locales/fil/messages.json": messages,
+            "_locales/iw/messages.json": messages,
+            "_locales/zh_hant_tw/messages.json": messages,
+            "_locales/xx/messages.json": messages,
+            "_locales/qaa_US/messages.json": messages,
+            "_locales/abc_Latn_US/messages.json": messages,
+        ]
+
+        try await loadAndRun(resources: resources)
+    }
+
+    @Test
+    func getAvailableLanguagesWithOnlyDefaultLocale() async throws {
+        let backgroundScript = """
+            browser.test.assertDeepEq(await browser.i18n.getAvailableLanguages(), ['en'])
+
+            browser.test.notifyPass()
+            """
+
+        try await loadAndRun(resources: ["background.js": backgroundScript, "_locales/en/messages.json": messages])
+    }
+
+    @Test
+    func getAvailableLanguagesWithoutLocales() async throws {
+        let backgroundScript = """
+            browser.test.assertDeepEq(await browser.i18n.getAvailableLanguages(), [])
+
+            browser.test.notifyPass()
+            """
+
+        try await loadAndRun(resources: ["background.js": backgroundScript])
+    }
+
+    @Test
+    func getAvailableLanguagesWithoutDefaultLocale() async throws {
+        let manifestWithoutDefaultLocale: [String: Any] = [
+            "manifest_version": 3,
+
+            "name": "Localization Test",
+            "description": "Localization Test",
+            "version": "1",
+
+            "background": [
+                "scripts": ["background.js"],
+                "type": "module",
+                "persistent": false,
+            ],
+        ]
+
+        let backgroundScript = """
+            browser.test.assertDeepEq(await browser.i18n.getAvailableLanguages(), [])
+
+            browser.test.notifyPass()
+            """
+
+        let manager = try loadWebExtension(
+            manifest: manifestWithoutDefaultLocale,
+            resources: ["background.js": backgroundScript, "_locales/en/messages.json": messages]
+        )
+        try await manager.run()
+    }
+
+    @Test
     func placeholders() async throws {
         let localizationDictionary: [String: [String: Any]] = [
             "key1": [

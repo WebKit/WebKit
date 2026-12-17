@@ -43,6 +43,7 @@ public:
     void getAcceptLanguages(Ref<WebExtensionCallbackHandler>&&);
     void getPreferredSystemLanguages(Ref<WebExtensionCallbackHandler>&&);
     void getSystemUILanguage(Ref<WebExtensionCallbackHandler>&&);
+    void getAvailableLanguages(Ref<WebExtensionCallbackHandler>&&);
 };
 
 } // namespace WebKit
