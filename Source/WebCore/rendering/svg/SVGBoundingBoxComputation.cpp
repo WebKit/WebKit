@@ -25,6 +25,7 @@
 #include "RenderChildIterator.h"
 #include "RenderElementInlines.h"
 #include "RenderObjectInlines.h"
+#include "RenderObjectTypeSwitch.h"
 #include "RenderSVGContainer.h"
 #include "RenderSVGForeignObject.h"
 #include "RenderSVGHiddenContainer.h"
@@ -174,22 +175,26 @@ FloatRect SVGBoundingBoxComputation::handleRootOrContainer(const SVGBoundingBoxC
 
     // https://svgwg.org/svg2-draft/coords.html#BoundingBoxes
     auto hasValidBoundingBoxForContainer = [] (const RenderLayerModelObject& object) {
-        if (auto* shape = dynamicDowncast<RenderSVGShape>(object))
-            return !shape->isRenderingDisabled();
-
-        if (auto* text = dynamicDowncast<RenderSVGText>(object))
-            return text->isObjectBoundingBoxValid();
-
-        if (auto* container = dynamicDowncast<RenderSVGContainer>(object))
-            return container->isObjectBoundingBoxValid();
-
-        if (auto* foreignObject = dynamicDowncast<RenderSVGForeignObject>(object))
-            return foreignObject->isObjectBoundingBoxValid();
-
-        if (auto* image = dynamicDowncast<RenderSVGImage>(object))
-            return image->isObjectBoundingBoxValid();
-
-        return false;
+        return switchOnType(object,
+            [](const RenderSVGShape& shape) {
+                return !shape.isRenderingDisabled();
+            },
+            [](const RenderSVGText& text) {
+                return text.isObjectBoundingBoxValid();
+            },
+            [](const RenderSVGContainer& container) {
+                return container.isObjectBoundingBoxValid();
+            },
+            [](const RenderSVGForeignObject& foreignObject) {
+                return foreignObject.isObjectBoundingBoxValid();
+            },
+            [](const RenderSVGImage& image) {
+                return image.isObjectBoundingBoxValid();
+            },
+            [](const RenderLayerModelObject&) {
+                return false;
+            }
+        );
     };
 
     auto uniteBoundingBoxRespectingValidity = [hasValidBoundingBoxForContainer] (bool& boxValid, FloatRect& box, const RenderLayerModelObject& child, const FloatRect& childBoundingBox) {

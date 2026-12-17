@@ -37,6 +37,7 @@
 #include "RenderBoxModelObjectInlines.h"
 #include "RenderLineBreak.h"
 #include "RenderObjectInlines.h"
+#include "RenderObjectTypeSwitch.h"
 #include "RenderSVGInlineText.h"
 #include "RenderText.h"
 
@@ -341,25 +342,28 @@ static LayoutRect computeCaretRectForInline(const RenderBoxModelObject& renderer
 
 LayoutRect computeLocalCaretRect(const RenderObject& renderer, const InlineBoxAndOffset& boxAndOffset, CaretRectMode caretRectMode)
 {
-    if (is<RenderSVGInlineText>(renderer))
-        return computeCaretRectForSVGInlineText(boxAndOffset, caretRectMode);
-
-    if (is<RenderText>(renderer))
-        return computeCaretRectForText(boxAndOffset, caretRectMode);
-
-    if (is<RenderLineBreak>(renderer))
-        return computeCaretRectForLineBreak(boxAndOffset, caretRectMode);
-
-    if (auto* block = dynamicDowncast<RenderBlock>(renderer))
-        return computeCaretRectForBlock(*block, boxAndOffset, caretRectMode);
-
-    if (auto* box = dynamicDowncast<RenderBox>(renderer))
-        return computeCaretRectForBox(*box, boxAndOffset, caretRectMode);
-
-    if (renderer.isInlineBox())
-        return computeCaretRectForInline(downcast<RenderBoxModelObject>(renderer));
-
-    return { };
+    return switchOnType(renderer,
+        [&](const RenderSVGInlineText&) {
+            return computeCaretRectForSVGInlineText(boxAndOffset, caretRectMode);
+        },
+        [&](const RenderText&) {
+            return computeCaretRectForText(boxAndOffset, caretRectMode);
+        },
+        [&](const RenderLineBreak&) {
+            return computeCaretRectForLineBreak(boxAndOffset, caretRectMode);
+        },
+        [&](const RenderBlock& block) {
+            return computeCaretRectForBlock(block, boxAndOffset, caretRectMode);
+        },
+        [&](const RenderBox& box) {
+            return computeCaretRectForBox(box, boxAndOffset, caretRectMode);
+        },
+        [](const RenderObject& renderer) -> LayoutRect {
+            if (renderer.isInlineBox())
+                return computeCaretRectForInline(downcast<RenderBoxModelObject>(renderer));
+            return { };
+        }
+    );
 }
 
 };

@@ -161,27 +161,26 @@ void paintSVG(RenderElement& renderer, PaintInfo& paintInfo, const LayoutPoint& 
     ASSERT(renderer.isSVGRenderer() || renderer.isRenderSVGGradientStop());
     ASSERT(!renderer.isRenderOrLegacyRenderSVGRoot());
 
-    if (CheckedPtr modelObject = dynamicDowncast<RenderSVGModelObject>(renderer)) {
-        modelObject->paint(paintInfo, paintOffset);
-        return;
-    }
-    if (CheckedPtr modelObject = dynamicDowncast<LegacyRenderSVGModelObject>(renderer)) {
-        modelObject->paint(paintInfo, paintOffset);
-        return;
-    }
-    if (CheckedPtr text = dynamicDowncast<RenderSVGText>(renderer)) {
-        text->paint(paintInfo, paintOffset);
-        return;
-    }
-    if (CheckedPtr foreignObject = dynamicDowncast<RenderSVGForeignObject>(renderer)) {
-        foreignObject->paint(paintInfo, paintOffset);
-        return;
-    }
-    if (CheckedPtr foreignObject = dynamicDowncast<LegacyRenderSVGForeignObject>(renderer)) {
-        foreignObject->paint(paintInfo, paintOffset);
-        return;
-    }
-    // Gradient stops, SVG inlines and text paths paint nothing here.
+    switchOnType(renderer,
+        [&](RenderSVGModelObject& modelObject) {
+            modelObject.paint(paintInfo, paintOffset);
+        },
+        [&](LegacyRenderSVGModelObject& modelObject) {
+            modelObject.paint(paintInfo, paintOffset);
+        },
+        [&](RenderSVGText& text) {
+            text.paint(paintInfo, paintOffset);
+        },
+        [&](RenderSVGForeignObject& foreignObject) {
+            foreignObject.paint(paintInfo, paintOffset);
+        },
+        [&](LegacyRenderSVGForeignObject& foreignObject) {
+            foreignObject.paint(paintInfo, paintOffset);
+        },
+        [](RenderElement&) {
+            // Gradient stops, SVG inlines and text paths paint nothing here.
+        }
+    );
 }
 
 static inline void paintPhase(const DisplayIterator::Box& box, PaintPhase phase, PaintInfo& paintInfo, const LayoutPoint& origin)
@@ -289,17 +288,27 @@ bool hitTestSVG(RenderElement& renderer, const HitTestRequest& request, HitTestR
     ASSERT(renderer.isSVGRenderer() || renderer.isRenderSVGGradientStop());
     ASSERT(!renderer.isRenderOrLegacyRenderSVGRoot());
 
-    if (CheckedPtr modelObject = dynamicDowncast<RenderSVGModelObject>(renderer))
-        return modelObject->nodeAtPoint(request, result, locationInContainer, accumulatedOffset, action);
-    if (CheckedPtr text = dynamicDowncast<RenderSVGText>(renderer))
-        return text->nodeAtPoint(request, result, locationInContainer, accumulatedOffset, action);
-    // Both engines' foreignObject.
-    if (CheckedPtr block = dynamicDowncast<RenderBlock>(renderer))
-        return BlockHitTester::hitTest(*block, request, result, locationInContainer, accumulatedOffset, action);
-    // Legacy SVG hit tests its content through nodeAtFloatPoint(). Gradient stops, SVG inlines and text paths
-    // aren't hit here.
-    ASSERT(!is<LegacyRenderSVGModelObject>(renderer));
-    return false;
+    return switchOnType(renderer,
+        [&](RenderSVGModelObject& modelObject) {
+            return modelObject.nodeAtPoint(request, result, locationInContainer, accumulatedOffset, action);
+        },
+        [&](RenderSVGText& text) {
+            return text.nodeAtPoint(request, result, locationInContainer, accumulatedOffset, action);
+        },
+        [&](RenderBlock& block) {
+            // Both engines' foreignObject.
+            return BlockHitTester::hitTest(block, request, result, locationInContainer, accumulatedOffset, action);
+        },
+        [](LegacyRenderSVGModelObject&) {
+            // Legacy SVG hit tests its content through nodeAtFloatPoint().
+            ASSERT_NOT_REACHED();
+            return false;
+        },
+        [](RenderElement&) {
+            // Gradient stops, SVG inlines and text paths aren't hit here.
+            return false;
+        }
+    );
 }
 
 static bool hitTestAllActionsAtOrigin(const DisplayIterator::Box& box, const HitTestRequest& request, HitTestResult& result, const HitTestLocation& locationInContainer, const LayoutPoint& origin, HitTestFilter hitTestFilter)

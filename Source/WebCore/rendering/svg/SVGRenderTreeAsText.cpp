@@ -53,6 +53,7 @@
 #include "RenderImage.h"
 #include "RenderIterator.h"
 #include "RenderObjectInlines.h"
+#include "RenderObjectTypeSwitch.h"
 #include "RenderSVGContainer.h"
 #include "RenderSVGGradientStopInlines.h"
 #include "RenderSVGInlineText.h"
@@ -453,73 +454,80 @@ void writeSVGResourceContainer(RenderTreeTextWriter& writer, const LegacyRenderS
     const AtomString& id = resource.element().getIdAttribute();
     writeNameAndQuotedValue(ts, "id"_s, id);
 
-    if (auto* masker = dynamicDowncast<LegacyRenderSVGResourceMasker>(resource)) {
-        writeNameValuePair(ts, "maskUnits"_s, masker->maskUnits());
-        writeNameValuePair(ts, "maskContentUnits"_s, masker->maskContentUnits());
-        ts << '\n';
-    } else if (auto* filter = dynamicDowncast<LegacyRenderSVGResourceFilter>(resource)) {
-        writeNameValuePair(ts, "filterUnits"_s, filter->filterUnits());
-        writeNameValuePair(ts, "primitiveUnits"_s, filter->primitiveUnits());
-        ts << '\n';
-        // Creating a placeholder filter which is passed to the builder.
-        Ref filterElement = filter->filterElement();
-        auto placeholderFilter = SVGFilterRenderer::create(filterElement.ptr(), filterElement, FilterGeometry {
+    switchOnType(resource,
+        [&](const LegacyRenderSVGResourceMasker& masker) {
+            writeNameValuePair(ts, "maskUnits"_s, masker.maskUnits());
+            writeNameValuePair(ts, "maskContentUnits"_s, masker.maskContentUnits());
+            ts << '\n';
+        },
+        [&](const LegacyRenderSVGResourceFilter& filter) {
+            writeNameValuePair(ts, "filterUnits"_s, filter.filterUnits());
+            writeNameValuePair(ts, "primitiveUnits"_s, filter.primitiveUnits());
+            ts << '\n';
+            // Creating a placeholder filter which is passed to the builder.
+            Ref filterElement = filter.filterElement();
+            auto placeholderFilter = SVGFilterRenderer::create(filterElement.ptr(), filterElement, FilterGeometry {
                 .referenceBox = { },
                 .filterRegion = { },
                 .userSpaceOffset = { },
-                .scale = { 1, 1},
+                .scale = { 1, 1 },
             }, FilterRenderingMode::Software, { }, NullGraphicsContext());
-        if (placeholderFilter) {
-            TextStream::IndentScope indentScope(ts);
-            placeholderFilter->externalRepresentation(ts, FilterRepresentation::TestOutput);
+            if (placeholderFilter) {
+                TextStream::IndentScope indentScope(ts);
+                placeholderFilter->externalRepresentation(ts, FilterRepresentation::TestOutput);
+            }
+        },
+        [&](const LegacyRenderSVGResourceClipper& clipper) {
+            writeNameValuePair(ts, "clipPathUnits"_s, clipper.clipPathUnits());
+            ts << '\n';
+        },
+        [&](const LegacyRenderSVGResourceMarker& marker) {
+            writeNameValuePair(ts, "markerUnits"_s, marker.markerUnits());
+            ts << " [ref at "_s << marker.referencePoint() << ']';
+            ts << " [angle="_s;
+            if (auto angle = marker.angle())
+                ts << *angle << "]\n"_s;
+            else
+                ts << "auto"_s << "]\n"_s;
+        },
+        [&](const LegacyRenderSVGResourcePattern& pattern) {
+            // Dump final results that are used for rendering. No use in asking SVGPatternElement for its patternUnits(), as it may
+            // link to other patterns using xlink:href, we need to build the full inheritance chain, aka. collectPatternProperties()
+            PatternAttributes attributes;
+            pattern.collectPatternAttributes(attributes);
+
+            writeNameValuePair(ts, "patternUnits"_s, attributes.patternUnits());
+            writeNameValuePair(ts, "patternContentUnits"_s, attributes.patternContentUnits());
+
+            AffineTransform transform = attributes.patternTransform();
+            if (!transform.isIdentity())
+                ts << " [patternTransform="_s << transform << ']';
+            ts << '\n';
+        },
+        [&](const LegacyRenderSVGResourceLinearGradient& gradient) {
+            // Dump final results that are used for rendering. No use in asking SVGGradientElement for its gradientUnits(), as it may
+            // link to other gradients using xlink:href, we need to build the full inheritance chain, aka. collectGradientProperties()
+            LinearGradientAttributes attributes;
+            protect(gradient.linearGradientElement())->collectGradientAttributes(attributes);
+            writeCommonGradientProperties(ts, attributes.spreadMethod(), attributes.gradientTransform(), attributes.gradientUnits());
+
+            ts << " [start="_s << gradient.startPoint(attributes) << "] [end="_s << gradient.endPoint(attributes) << "]\n"_s;
+        },
+        [&](const LegacyRenderSVGResourceRadialGradient& gradient) {
+            // Dump final results that are used for rendering. No use in asking SVGGradientElement for its gradientUnits(), as it may
+            // link to other gradients using xlink:href, we need to build the full inheritance chain, aka. collectGradientProperties()
+            RadialGradientAttributes attributes;
+            protect(gradient.radialGradientElement())->collectGradientAttributes(attributes);
+            writeCommonGradientProperties(ts, attributes.spreadMethod(), attributes.gradientTransform(), attributes.gradientUnits());
+
+            FloatPoint focalPoint = gradient.focalPoint(attributes);
+            FloatPoint centerPoint = gradient.centerPoint(attributes);
+            float radius = gradient.radius(attributes);
+            float focalRadius = gradient.focalRadius(attributes);
+
+            ts << " [center="_s << centerPoint << "] [focal="_s << focalPoint << "] [radius="_s << radius << "] [focalRadius="_s << focalRadius << "]\n"_s;
         }
-    } else if (auto* clipper = dynamicDowncast<LegacyRenderSVGResourceClipper>(resource)) {
-        writeNameValuePair(ts, "clipPathUnits"_s, clipper->clipPathUnits());
-        ts << '\n';
-    } else if (auto* marker = dynamicDowncast<LegacyRenderSVGResourceMarker>(resource)) {
-        writeNameValuePair(ts, "markerUnits"_s, marker->markerUnits());
-        ts << " [ref at "_s << marker->referencePoint() << ']';
-        ts << " [angle="_s;
-        if (auto angle = marker->angle())
-            ts << *angle << "]\n"_s;
-        else
-            ts << "auto"_s << "]\n"_s;
-    } else if (auto* pattern = dynamicDowncast<LegacyRenderSVGResourcePattern>(resource)) {
-        // Dump final results that are used for rendering. No use in asking SVGPatternElement for its patternUnits(), as it may
-        // link to other patterns using xlink:href, we need to build the full inheritance chain, aka. collectPatternProperties()
-        PatternAttributes attributes;
-        pattern->collectPatternAttributes(attributes);
-
-        writeNameValuePair(ts, "patternUnits"_s, attributes.patternUnits());
-        writeNameValuePair(ts, "patternContentUnits"_s, attributes.patternContentUnits());
-
-        AffineTransform transform = attributes.patternTransform();
-        if (!transform.isIdentity())
-            ts << " [patternTransform="_s << transform << ']';
-        ts << '\n';
-    } else if (auto* gradient = dynamicDowncast<LegacyRenderSVGResourceLinearGradient>(resource)) {
-        // Dump final results that are used for rendering. No use in asking SVGGradientElement for its gradientUnits(), as it may
-        // link to other gradients using xlink:href, we need to build the full inheritance chain, aka. collectGradientProperties()
-        LinearGradientAttributes attributes;
-        protect(gradient->linearGradientElement())->collectGradientAttributes(attributes);
-        writeCommonGradientProperties(ts, attributes.spreadMethod(), attributes.gradientTransform(), attributes.gradientUnits());
-
-        ts << " [start="_s << gradient->startPoint(attributes) << "] [end="_s << gradient->endPoint(attributes) << "]\n"_s;
-    }  else if (auto* gradient = dynamicDowncast<LegacyRenderSVGResourceRadialGradient>(resource)) {
-        // Dump final results that are used for rendering. No use in asking SVGGradientElement for its gradientUnits(), as it may
-        // link to other gradients using xlink:href, we need to build the full inheritance chain, aka. collectGradientProperties()
-        RadialGradientAttributes attributes;
-        protect(gradient->radialGradientElement())->collectGradientAttributes(attributes);
-        writeCommonGradientProperties(ts, attributes.spreadMethod(), attributes.gradientTransform(), attributes.gradientUnits());
-
-        FloatPoint focalPoint = gradient->focalPoint(attributes);
-        FloatPoint centerPoint = gradient->centerPoint(attributes);
-        float radius = gradient->radius(attributes);
-        float focalRadius = gradient->focalRadius(attributes);
-
-        ts << " [center="_s << centerPoint << "] [focal="_s << focalPoint << "] [radius="_s << radius << "] [focalRadius="_s << focalRadius << "]\n"_s;
-    } else
-        ts << '\n';
+    );
     writeChildren(writer, resource, behavior);
 }
 

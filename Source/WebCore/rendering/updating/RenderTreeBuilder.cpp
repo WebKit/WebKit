@@ -57,6 +57,7 @@
 #include "RenderMultiColumnSet.h"
 #include "RenderMultiColumnSpannerPlaceholder.h"
 #include "RenderObjectInlines.h"
+#include "RenderObjectTypeSwitch.h"
 #include "RenderReplaced.h"
 #include "RenderSVGInline.h"
 #include "RenderSVGRoot.h"
@@ -348,12 +349,7 @@ void RenderTreeBuilder::attachInternal(RenderElement& parent, RenderPtr<RenderOb
         }
     }
 
-    if (auto* text = dynamicDowncast<RenderSVGText>(parent)) {
-        svgBuilder().attach(*text, WTF::move(child), beforeChild);
-        return;
-    }
-
-    if (parent.style().display() == Style::DisplayType::InlineRuby || parent.style().display() == Style::DisplayType::BlockRuby) {
+    if (!is<RenderSVGText>(parent) && (parent.style().display() == Style::DisplayType::InlineRuby || parent.style().display() == Style::DisplayType::BlockRuby)) {
         CheckedRef parentCandidate = rubyBuilder().findOrCreateParentForStyleBasedRubyChild(parent, *child, beforeChild);
         if (parentCandidate.ptr() == &parent) {
             rubyBuilder().attachForStyleBasedRuby(parentCandidate, WTF::move(child), beforeChild);
@@ -363,97 +359,77 @@ void RenderTreeBuilder::attachInternal(RenderElement& parent, RenderPtr<RenderOb
         return;
     }
 
-    if (auto* parentBlockFlow = dynamicDowncast<RenderBlockFlow>(parent)) {
-        blockFlowBuilder().attach(*parentBlockFlow, WTF::move(child), beforeChild);
-        return;
-    }
-
-    if (auto* row = dynamicDowncast<RenderTableRow>(parent)) {
-        WeakPtr parentCandidate = tableBuilder().findOrCreateParentForChild(*row, *child, beforeChild).ptr();
-        if (parentCandidate.get() == &parent) {
-            tableBuilder().attach(*row, WTF::move(child), beforeChild);
-            return;
-        }
-        // Attaching to the parent candidate may destroy it (e.g. Block::removeLeftoverAnonymousBlock()), so it cannot be protected.
-        SUPPRESS_UNCHECKED_ARG insertRecursiveIfNeeded(*parentCandidate);
-        return;
-    }
-
-    if (auto* tableSection = dynamicDowncast<RenderTableSection>(parent)) {
-        WeakPtr parentCandidate = tableBuilder().findOrCreateParentForChild(*tableSection, *child, beforeChild).ptr();
-        if (&parent == parentCandidate.get()) {
-            tableBuilder().attach(*tableSection, WTF::move(child), beforeChild);
-            return;
-        }
-        // Attaching to the parent candidate may destroy it (e.g. Block::removeLeftoverAnonymousBlock()), so it cannot be protected.
-        SUPPRESS_UNCHECKED_ARG insertRecursiveIfNeeded(*parentCandidate);
-        return;
-    }
-
-    if (auto* table = dynamicDowncast<RenderTable>(parent)) {
-        WeakPtr parentCandidate = tableBuilder().findOrCreateParentForChild(*table, *child, beforeChild).ptr();
-        if (parentCandidate.get() == &parent) {
-            tableBuilder().attach(*table, WTF::move(child), beforeChild);
-            return;
-        }
-        // Attaching to the parent candidate may destroy it (e.g. Block::removeLeftoverAnonymousBlock()), so it cannot be protected.
-        SUPPRESS_UNCHECKED_ARG insertRecursiveIfNeeded(*parentCandidate);
-        return;
-    }
-
-    if (auto* button = dynamicDowncast<RenderButton>(parent)) {
-        formControlsBuilder().attach(*button, WTF::move(child), beforeChild);
-        return;
-    }
-
-    if (auto* container = dynamicDowncast<LegacyRenderSVGContainer>(parent)) {
-        svgBuilder().attach(*container, WTF::move(child), beforeChild);
-        return;
-    }
-
-    if (auto* svgInline = dynamicDowncast<RenderSVGInline>(parent)) {
-        svgBuilder().attach(*svgInline, WTF::move(child), beforeChild);
-        return;
-    }
-
-    if (auto* svgRoot = dynamicDowncast<RenderSVGRoot>(parent)) {
-        svgBuilder().attach(*svgRoot, WTF::move(child), beforeChild);
-        return;
-    }
-
-    if (auto* svgRoot = dynamicDowncast<LegacyRenderSVGRoot>(parent)) {
-        svgBuilder().attach(*svgRoot, WTF::move(child), beforeChild);
-        return;
-    }
-
-    if (auto* canvasRoot = dynamicDowncast<RenderHTMLCanvas>(parent)) {
-        canvasBuilder().attach(*canvasRoot, WTF::move(child), beforeChild);
-        return;
-    }
-
+    switchOnType(parent,
+        [&](RenderSVGText& text) {
+            svgBuilder().attach(text, WTF::move(child), beforeChild);
+        },
+        [&](RenderBlockFlow& blockFlow) {
+            blockFlowBuilder().attach(blockFlow, WTF::move(child), beforeChild);
+        },
+        [&](RenderTableRow& row) {
+            WeakPtr parentCandidate = tableBuilder().findOrCreateParentForChild(row, *child, beforeChild).ptr();
+            if (parentCandidate.get() == &parent) {
+                tableBuilder().attach(row, WTF::move(child), beforeChild);
+                return;
+            }
+            // Attaching to the parent candidate may destroy it (e.g. Block::removeLeftoverAnonymousBlock()), so it cannot be protected.
+            SUPPRESS_UNCHECKED_ARG insertRecursiveIfNeeded(*parentCandidate);
+        },
+        [&](RenderTableSection& section) {
+            WeakPtr parentCandidate = tableBuilder().findOrCreateParentForChild(section, *child, beforeChild).ptr();
+            if (parentCandidate.get() == &parent) {
+                tableBuilder().attach(section, WTF::move(child), beforeChild);
+                return;
+            }
+            // Attaching to the parent candidate may destroy it (e.g. Block::removeLeftoverAnonymousBlock()), so it cannot be protected.
+            SUPPRESS_UNCHECKED_ARG insertRecursiveIfNeeded(*parentCandidate);
+        },
+        [&](RenderTable& table) {
+            WeakPtr parentCandidate = tableBuilder().findOrCreateParentForChild(table, *child, beforeChild).ptr();
+            if (parentCandidate.get() == &parent) {
+                tableBuilder().attach(table, WTF::move(child), beforeChild);
+                return;
+            }
+            // Attaching to the parent candidate may destroy it (e.g. Block::removeLeftoverAnonymousBlock()), so it cannot be protected.
+            SUPPRESS_UNCHECKED_ARG insertRecursiveIfNeeded(*parentCandidate);
+        },
+        [&](RenderButton& button) {
+            formControlsBuilder().attach(button, WTF::move(child), beforeChild);
+        },
+        [&](LegacyRenderSVGContainer& container) {
+            svgBuilder().attach(container, WTF::move(child), beforeChild);
+        },
+        [&](RenderSVGInline& svgInline) {
+            svgBuilder().attach(svgInline, WTF::move(child), beforeChild);
+        },
+        [&](RenderSVGRoot& svgRoot) {
+            svgBuilder().attach(svgRoot, WTF::move(child), beforeChild);
+        },
+        [&](LegacyRenderSVGRoot& svgRoot) {
+            svgBuilder().attach(svgRoot, WTF::move(child), beforeChild);
+        },
+        [&](RenderHTMLCanvas& canvas) {
+            canvasBuilder().attach(canvas, WTF::move(child), beforeChild);
+        },
 #if ENABLE(MATHML)
-    if (auto* mathMLFenced = dynamicDowncast<RenderMathMLFenced>(parent)) {
-        mathMLBuilder().attach(*mathMLFenced, WTF::move(child), beforeChild);
-        return;
-    }
+        [&](RenderMathMLFenced& fenced) {
+            mathMLBuilder().attach(fenced, WTF::move(child), beforeChild);
+        },
 #endif
-
-    if (auto* gridParent = dynamicDowncast<RenderGrid>(parent)) {
-        attachToRenderGrid(*gridParent, WTF::move(child), beforeChild);
-        return;
-    }
-
-    if (auto* parentBlock = dynamicDowncast<RenderBlock>(parent)) {
-        blockBuilder().attach(*parentBlock, WTF::move(child), beforeChild);
-        return;
-    }
-
-    if (parent.isInlineBox()) {
-        inlineBuilder().attach(downcast<RenderBoxModelObject>(parent), WTF::move(child), beforeChild);
-        return;
-    }
-
-    attachToRenderElement(parent, WTF::move(child), beforeChild);
+        [&](RenderGrid& grid) {
+            attachToRenderGrid(grid, WTF::move(child), beforeChild);
+        },
+        [&](RenderBlock& block) {
+            blockBuilder().attach(block, WTF::move(child), beforeChild);
+        },
+        [&](RenderElement&) {
+            if (parent.isInlineBox()) {
+                inlineBuilder().attach(downcast<RenderBoxModelObject>(parent), WTF::move(child), beforeChild);
+                return;
+            }
+            attachToRenderElement(parent, WTF::move(child), beforeChild);
+        }
+    );
 }
 
 RenderPtr<RenderObject> RenderTreeBuilder::detach(RenderElement& parent, RenderObject& child, WillBeDestroyed willBeDestroyed, CanCollapseAnonymousBlock canCollapseAnonymousBlock)
@@ -461,34 +437,38 @@ RenderPtr<RenderObject> RenderTreeBuilder::detach(RenderElement& parent, RenderO
     ASSERT_WITH_SECURITY_IMPLICATION(!parent.beingDestroyed());
     ASSERT_WITH_SECURITY_IMPLICATION(!child.beingDestroyed());
 
-    if (auto* text = dynamicDowncast<RenderSVGText>(parent))
-        return svgBuilder().detach(*text, child, willBeDestroyed);
-
-    if (auto* blockFlow = dynamicDowncast<RenderBlockFlow>(parent))
-        return blockBuilder().detach(*blockFlow, child, willBeDestroyed, canCollapseAnonymousBlock);
-
-    if (auto* button = dynamicDowncast<RenderButton>(parent))
-        return formControlsBuilder().detach(*button, child, willBeDestroyed);
-
-    if (auto* grid = dynamicDowncast<RenderGrid>(parent))
-        return detachFromRenderGrid(*grid, child, willBeDestroyed);
-
-    if (auto* svgInline = dynamicDowncast<RenderSVGInline>(parent))
-        return svgBuilder().detach(*svgInline, child, willBeDestroyed);
-
-    if (auto* container = dynamicDowncast<LegacyRenderSVGContainer>(parent))
-        return svgBuilder().detach(*container, child, willBeDestroyed);
-
-    if (auto* svgRoot = dynamicDowncast<LegacyRenderSVGRoot>(parent))
-        return svgBuilder().detach(*svgRoot, child, willBeDestroyed);
-
-    if (auto* canvasRoot = dynamicDowncast<RenderHTMLCanvas>(parent))
-        return canvasBuilder().detach(*canvasRoot, child, willBeDestroyed);
-
-    if (auto* block = dynamicDowncast<RenderBlock>(parent))
-        return blockBuilder().detach(*block, child, willBeDestroyed, canCollapseAnonymousBlock);
-
-    return detachFromRenderElement(parent, child, willBeDestroyed);
+    return switchOnType(parent,
+        [&](RenderSVGText& text) {
+            return svgBuilder().detach(text, child, willBeDestroyed);
+        },
+        [&](RenderBlockFlow& blockFlow) {
+            return blockBuilder().detach(blockFlow, child, willBeDestroyed, canCollapseAnonymousBlock);
+        },
+        [&](RenderButton& button) {
+            return formControlsBuilder().detach(button, child, willBeDestroyed);
+        },
+        [&](RenderGrid& grid) {
+            return detachFromRenderGrid(grid, child, willBeDestroyed);
+        },
+        [&](RenderSVGInline& svgInline) {
+            return svgBuilder().detach(svgInline, child, willBeDestroyed);
+        },
+        [&](LegacyRenderSVGContainer& container) {
+            return svgBuilder().detach(container, child, willBeDestroyed);
+        },
+        [&](LegacyRenderSVGRoot& svgRoot) {
+            return svgBuilder().detach(svgRoot, child, willBeDestroyed);
+        },
+        [&](RenderHTMLCanvas& canvas) {
+            return canvasBuilder().detach(canvas, child, willBeDestroyed);
+        },
+        [&](RenderBlock& block) {
+            return blockBuilder().detach(block, child, willBeDestroyed, canCollapseAnonymousBlock);
+        },
+        [&](RenderElement&) {
+            return detachFromRenderElement(parent, child, willBeDestroyed);
+        }
+    );
 }
 
 void RenderTreeBuilder::attachToRenderElement(RenderElement& parent, RenderPtr<RenderObject> child, RenderObject* beforeChild)
@@ -1223,23 +1203,27 @@ void RenderTreeBuilder::removePlacedFloats(RenderBlock& renderer)
 
 RenderPtr<RenderBox> RenderTreeBuilder::createAnonymousBoxWithSameTypeAndWithStyle(const RenderBox& renderer, const Style::ComputedStyle& style)
 {
-    if (is<RenderTableCell>(renderer))
-        return Table::createAnonymousTableCellWithStyle(protect(renderer.document()), style);
-
-    if (is<RenderTableRow>(renderer))
-        return Table::createAnonymousTableRowWithStyle(protect(renderer.document()), style);
-
-    if (is<RenderTableSection>(renderer))
-        return Table::createAnonymousTableSectionWithStyle(protect(renderer.document()), style);
-
-    if (is<RenderTable>(renderer))
-        return Table::createAnonymousTableWithStyle(protect(renderer.document()), style);
-
-    if (is<RenderBlock>(renderer))
-        return Block::createAnonymousBlockWithStyle(protect(renderer.document()), style);
-
-    ASSERT_NOT_REACHED();
-    return { };
+    return switchOnType(renderer,
+        [&](const RenderTableCell&) -> RenderPtr<RenderBox> {
+            return Table::createAnonymousTableCellWithStyle(protect(renderer.document()), style);
+        },
+        [&](const RenderTableRow&) -> RenderPtr<RenderBox> {
+            return Table::createAnonymousTableRowWithStyle(protect(renderer.document()), style);
+        },
+        [&](const RenderTableSection&) -> RenderPtr<RenderBox> {
+            return Table::createAnonymousTableSectionWithStyle(protect(renderer.document()), style);
+        },
+        [&](const RenderTable&) -> RenderPtr<RenderBox> {
+            return Table::createAnonymousTableWithStyle(protect(renderer.document()), style);
+        },
+        [&](const RenderBlock&) -> RenderPtr<RenderBox> {
+            return Block::createAnonymousBlockWithStyle(protect(renderer.document()), style);
+        },
+        [](const RenderBox&) -> RenderPtr<RenderBox> {
+            ASSERT_NOT_REACHED();
+            return { };
+        }
+    );
 }
 
 }

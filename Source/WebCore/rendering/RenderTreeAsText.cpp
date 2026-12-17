@@ -67,6 +67,7 @@
 #include "RenderLineBreak.h"
 #include "RenderListItem.h"
 #include "RenderObjectInlines.h"
+#include "RenderObjectTypeSwitch.h"
 #include "RenderSVGContainer.h"
 #include "RenderSVGGradientStop.h"
 #include "RenderSVGInlineText.h"
@@ -524,51 +525,54 @@ static inline void writeTextRuns(TextStream& ts, auto& textRenderer)
         writeTextRun(run);
 }
 
-static inline void writeSVGRenderer(RenderTreeTextWriter& writer, const RenderObject& renderer, OptionSet<RenderAsTextFlag> behavior)
+static inline bool writeSVGRenderer(RenderTreeTextWriter& writer, const RenderObject& renderer, OptionSet<RenderAsTextFlag> behavior)
 {
     auto& ts = writer.stream();
-    if (auto* svgShape = dynamicDowncast<LegacyRenderSVGShape>(renderer)) {
-        write(ts, *svgShape, behavior);
-        return;
-    }
-    if (auto* svgGradientStop = dynamicDowncast<RenderSVGGradientStop>(renderer)) {
-        writeSVGGradientStop(ts, *svgGradientStop, behavior);
-        return;
-    }
-    if (auto* svgResourceContainer = dynamicDowncast<LegacyRenderSVGResourceContainer>(renderer)) {
-        writeSVGResourceContainer(writer, *svgResourceContainer, behavior);
-        return;
-    }
-    if (auto* svgContainer = dynamicDowncast<LegacyRenderSVGContainer>(renderer)) {
-        writeSVGContainer(writer, *svgContainer, behavior);
-        return;
-    }
-    if (auto* svgRoot = dynamicDowncast<LegacyRenderSVGRoot>(renderer)) {
-        write(writer, *svgRoot, behavior);
-        return;
-    }
-    if (auto* text = dynamicDowncast<RenderSVGText>(renderer)) {
-        writeSVGText(writer, *text, behavior);
-        return;
-    }
-    if (auto* inlineText = dynamicDowncast<RenderSVGInlineText>(renderer)) {
-        writeSVGInlineText(ts, *inlineText, behavior);
-        return;
-    }
-    if (auto* svgImage = dynamicDowncast<LegacyRenderSVGImage>(renderer)) {
-        writeSVGImage(ts, *svgImage, behavior);
-        return;
-    }
+    return switchOnType(renderer,
+        [&](const LegacyRenderSVGShape& shape) {
+            write(ts, shape, behavior);
+            return true;
+        },
+        [&](const RenderSVGGradientStop& gradientStop) {
+            writeSVGGradientStop(ts, gradientStop, behavior);
+            return true;
+        },
+        [&](const LegacyRenderSVGResourceContainer& resource) {
+            writeSVGResourceContainer(writer, resource, behavior);
+            return true;
+        },
+        [&](const LegacyRenderSVGContainer& container) {
+            writeSVGContainer(writer, container, behavior);
+            return true;
+        },
+        [&](const LegacyRenderSVGRoot& root) {
+            write(writer, root, behavior);
+            return true;
+        },
+        [&](const RenderSVGText& text) {
+            writeSVGText(writer, text, behavior);
+            return true;
+        },
+        [&](const RenderSVGInlineText& text) {
+            writeSVGInlineText(ts, text, behavior);
+            return true;
+        },
+        [&](const LegacyRenderSVGImage& image) {
+            writeSVGImage(ts, image, behavior);
+            return true;
+        },
+        [](const RenderObject&) {
+            return false;
+        }
+    );
 }
 
 void write(RenderTreeTextWriter& writer, const RenderObject& renderer, OptionSet<RenderAsTextFlag> behavior)
 {
     auto& ts = writer.stream();
 
-    if (isAnyOf<LegacyRenderSVGShape, RenderSVGGradientStop, LegacyRenderSVGResourceContainer, LegacyRenderSVGContainer, LegacyRenderSVGRoot, RenderSVGText, RenderSVGInlineText, LegacyRenderSVGImage>(renderer)) {
-        writeSVGRenderer(writer, renderer, behavior);
+    if (writeSVGRenderer(writer, renderer, behavior))
         return;
-    }
 
     ts << indent;
     RenderTreeAsText::writeRenderObject(ts, renderer, behavior);

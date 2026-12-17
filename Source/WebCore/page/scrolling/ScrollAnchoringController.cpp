@@ -42,6 +42,7 @@
 #include "RenderIterator.h"
 #include "RenderLayerScrollableArea.h"
 #include "RenderObjectInlines.h"
+#include "RenderObjectTypeSwitch.h"
 #include "RenderSVGModelObject.h"
 #include "RenderText.h"
 #include "RenderView.h"
@@ -201,27 +202,26 @@ void ScrollAnchoringController::invalidate()
 
 static FloatRect candidateLocalRectForAnchoring(RenderObject& renderer)
 {
-    if (CheckedPtr box = dynamicDowncast<RenderBox>(renderer)) {
-        auto anchoringBounds = box->borderBoxRect();
-        if (!box->hasNonVisibleOverflow())
-            anchoringBounds.shiftMaxYEdgeTo(box->layoutOverflowRect().maxY());
-
-        return anchoringBounds;
-    }
-
-    if (CheckedPtr text = dynamicDowncast<RenderText>(renderer))
-        return text->linesBoundingBox();
-
-    if (CheckedPtr text = dynamicDowncast<RenderText>(renderer))
-        return text->linesBoundingBox();
-
-    if (is<LegacyRenderSVGModelObject>(renderer))
-        return renderer.decoratedBoundingBox();
-
-    if (is<RenderSVGModelObject>(renderer))
-        return renderer.decoratedBoundingBox();
-
-    return { };
+    return switchOnType(renderer,
+        [](RenderBox& box) -> FloatRect {
+            auto anchoringBounds = box.borderBoxRect();
+            if (!box.hasNonVisibleOverflow())
+                anchoringBounds.shiftMaxYEdgeTo(box.layoutOverflowRect().maxY());
+            return anchoringBounds;
+        },
+        [](RenderText& text) -> FloatRect {
+            return text.linesBoundingBox();
+        },
+        [](LegacyRenderSVGModelObject& modelObject) -> FloatRect {
+            return modelObject.decoratedBoundingBox();
+        },
+        [](RenderSVGModelObject& modelObject) -> FloatRect {
+            return modelObject.decoratedBoundingBox();
+        },
+        [](RenderObject&) -> FloatRect {
+            return { };
+        }
+    );
 }
 
 auto ScrollAnchoringController::computeScrollerRelativeRects(RenderObject& candidate, RespectScrollPadding respectScrollPadding) const -> Rects

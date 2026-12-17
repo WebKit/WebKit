@@ -52,6 +52,7 @@
 #include "RenderIterator.h"
 #include "RenderLayer.h"
 #include "RenderObjectInlines.h"
+#include "RenderObjectTypeSwitch.h"
 #include "RenderSVGResourceClipper.h"
 #include "RenderSVGRoot.h"
 #include "RenderSVGShapeInlines.h"
@@ -158,22 +159,26 @@ LayoutRepainter::CheckForRepaint SVGRenderSupport::checkForSVGRepaintDuringLayou
 // https://svgwg.org/svg2-draft/coords.html#BoundingBoxes
 static bool hasValidBoundingBoxForContainer(const RenderObject& object)
 {
-    if (auto* shape = dynamicDowncast<LegacyRenderSVGShape>(object))
-        return !shape->isRenderingDisabled();
-
-    if (auto* text = dynamicDowncast<RenderSVGText>(object))
-        return text->isObjectBoundingBoxValid();
-
-    if (auto* container = dynamicDowncast<LegacyRenderSVGContainer>(object))
-        return !container->isLegacyRenderSVGHiddenContainer();
-
-    if (auto* foreignObject = dynamicDowncast<LegacyRenderSVGForeignObject>(object))
-        return foreignObject->isObjectBoundingBoxValid();
-
-    if (auto* image = dynamicDowncast<LegacyRenderSVGImage>(object))
-        return image->isObjectBoundingBoxValid();
-
-    return false;
+    return switchOnType(object,
+        [](const LegacyRenderSVGShape& shape) {
+            return !shape.isRenderingDisabled();
+        },
+        [](const RenderSVGText& text) {
+            return text.isObjectBoundingBoxValid();
+        },
+        [](const LegacyRenderSVGContainer& container) {
+            return !container.isLegacyRenderSVGHiddenContainer();
+        },
+        [](const LegacyRenderSVGForeignObject& foreignObject) {
+            return foreignObject.isObjectBoundingBoxValid();
+        },
+        [](const LegacyRenderSVGImage& image) {
+            return image.isObjectBoundingBoxValid();
+        },
+        [](const RenderObject&) {
+            return false;
+        }
+    );
 }
 
 auto SVGRenderSupport::computeContainerBoundingBoxes(const RenderElement& container, RepaintRectCalculation repaintRectCalculation) -> ContainerBoundingBoxes
