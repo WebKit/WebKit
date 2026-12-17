@@ -2164,10 +2164,8 @@ void WebPageProxy::close()
     if (RefPtr activePopupMenu = m_activePopupMenu)
         activePopupMenu->cancelTracking();
 
-    if (m_controlledByAutomation) {
-        if (RefPtr automationSession = m_configuration->processPool().automationSession())
-            automationSession->willClosePage(*this);
-    }
+    if (RefPtr automationSession = automationSessionToNotify())
+        automationSession->willClosePage(*this);
 
 #if ENABLE(FULLSCREEN_API)
     if (RefPtr fullscreenManager = std::exchange(m_fullScreenManager, nullptr))
@@ -3739,6 +3737,16 @@ RefPtr<WebAutomationSession> WebPageProxy::activeAutomationSession() const
     if (!m_controlledByAutomation)
         return nullptr;
     return m_configuration->processPool().automationSession();
+}
+
+RefPtr<WebAutomationSession> WebPageProxy::automationSessionToNotify() const
+{
+    RefPtr automationSession = m_configuration->processPool().automationSession();
+    if (!automationSession)
+        return nullptr;
+    if (!m_controlledByAutomation && !automationSession->isTrackingWebExtensionPage(*this))
+        return nullptr;
+    return automationSession;
 }
 
 void WebPageProxy::sendMessageToInspectorFrontend(IPC::Connection& connection, const String& targetId, const String& message)
@@ -10772,9 +10780,9 @@ void WebPageProxy::didDestroyNavigationShared(Ref<WebProcessProxy>&& process, We
     if (RefPtr navigation = m_navigationState->navigation(navigationID); navigation && navigation->processID() == process->coreProcessIdentifier()) {
         if (RefPtr targetItem = navigation->targetItem())
             internals().pendingRestoredBackForwardWebsitePolicies.remove(targetItem->identifier());
-        if (m_controlledByAutomation && !navigation->isAlternateHTMLLoad()) {
+        if (!navigation->isAlternateHTMLLoad()) {
             // A navigation that ends this way reported nothing, e.g. because its policy check was cancelled by another load.
-            if (RefPtr automationSession = process->processPool().automationSession())
+            if (RefPtr automationSession = automationSessionToNotify())
                 automationSession->navigationDestroyed(*this, *navigation);
         }
     }
@@ -11234,8 +11242,8 @@ void WebPageProxy::didFailProvisionalLoadForFrameShared(Ref<WebProcessProxy>&& p
     RefPtr clientNavigation = navigationForClient(navigation.get());
 
     // Emit browsingContext.navigationFailed before completing a pending navigation command (see didFinishLoadForFrame).
-    if (m_controlledByAutomation && willInternallyHandleFailure == WillInternallyHandleFailure::No) {
-        if (RefPtr automationSession = process->processPool().automationSession())
+    if (willInternallyHandleFailure == WillInternallyHandleFailure::No) {
+        if (RefPtr automationSession = automationSessionToNotify())
             automationSession->navigationOccurredForFrame(frame, clientNavigation.get());
     }
 
@@ -11874,7 +11882,7 @@ void WebPageProxy::didFinishDocumentLoadForFrame(IPC::Connection& connection, Fr
     if (frame->isMainFrame() && navigationID)
         navigation = m_navigationState->navigation(*navigationID);
 
-    if (RefPtr automationSession = activeAutomationSession())
+    if (RefPtr automationSession = automationSessionToNotify())
         automationSession->documentLoadedForFrame(*frame, navigationIDForClient(navigationID, navigation.get()), timestamp);
 
     if (frame->isMainFrame()) {
@@ -12471,8 +12479,9 @@ void WebPageProxy::didFinishLoadForFrame(IPC::Connection& connection, FrameIdent
             // Emit browsingContext.load before completing a pending navigate/reload command, which must not
             // return to the client ahead of the event it waited for.
             automationSession->loadCompletedForFrame(*frame, navigationIDForClient(navigationID, navigation.get()), WallTime::now());
-            automationSession->navigationOccurredForFrame(*frame, clientNavigation.get());
         }
+        if (RefPtr automationSession = automationSessionToNotify())
+            automationSession->navigationOccurredForFrame(*frame, clientNavigation.get());
 
         frame->didFinishLoad();
 
@@ -12565,10 +12574,8 @@ void WebPageProxy::didFailLoadForFrame(IPC::Connection& connection, FrameIdentif
 
     RefPtr clientNavigation = navigationForClient(navigation.get());
     // Emit browsingContext.navigationFailed before completing a pending navigation command (see didFinishLoadForFrame).
-    if (m_controlledByAutomation) {
-        if (RefPtr automationSession = m_configuration->processPool().automationSession())
-            automationSession->navigationOccurredForFrame(*frame, clientNavigation.get());
-    }
+    if (RefPtr automationSession = automationSessionToNotify())
+        automationSession->navigationOccurredForFrame(*frame, clientNavigation.get());
 
     if (m_loaderClient)
         m_loaderClient->didFailLoadWithErrorForFrame(*this, *frame, clientNavigation.get(), error, process->transformHandlesToObjects(protect(userData.object()).get()).get());
@@ -12653,9 +12660,9 @@ void WebPageProxy::didSameDocumentNavigationForFrame(IPC::Connection& connection
     // The navigation reported here is that of the document the fragment changed in, whose load a command awaiting
     // it has not seen end, so only waits that are not bound to a navigation are completed. A same-document load
     // that is reported by the anchor navigation following it leaves the commands to that one.
-    if (m_controlledByAutomation && shouldCompleteAutomationNavigationCommands) {
-        if (RefPtr automationSession = m_configuration->processPool().automationSession())
-            automationSession->navigationOccurredForFrame(*frame, nullptr, WebAutomationSession::NavigationNotification::SameDocumentNavigation);
+    if (shouldCompleteAutomationNavigationCommands) {
+        if (RefPtr sessionToNotify = automationSessionToNotify())
+            sessionToNotify->navigationOccurredForFrame(*frame, nullptr, WebAutomationSession::NavigationNotification::SameDocumentNavigation);
     }
 
     if (isMainFrame) {
@@ -12724,9 +12731,9 @@ void WebPageProxy::didSameDocumentNavigationForFrameViaJS(IPC::Connection& conne
 #endif
 
     // Emit browsingContext.fragmentNavigated before completing a pending navigation command (see didFinishLoadForFrame).
-    if (m_controlledByAutomation && shouldCompleteAutomationNavigationCommands) {
-        if (RefPtr automationSession = m_configuration->processPool().automationSession())
-            automationSession->navigationOccurredForFrame(*frame, nullptr, WebAutomationSession::NavigationNotification::SameDocumentNavigation);
+    if (shouldCompleteAutomationNavigationCommands) {
+        if (RefPtr sessionToNotify = automationSessionToNotify())
+            sessionToNotify->navigationOccurredForFrame(*frame, nullptr, WebAutomationSession::NavigationNotification::SameDocumentNavigation);
     }
 
     if (isMainFrame)
