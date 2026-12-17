@@ -154,7 +154,7 @@ ExceptionOr<void> HTMLDialogElement::show()
     Ref document = this->document();
     m_previouslyFocusedElement = document->focusedElement();
 
-    document->hidePopoversForTopLayerElement(*this, FireEvents::No);
+    document->hidePopoversForTopLayerElement(*this, FireEvents::Yes);
 
     runFocusingSteps();
 
@@ -225,7 +225,7 @@ ExceptionOr<void> HTMLDialogElement::showModal(Element* source)
 
     m_previouslyFocusedElement = document->focusedElement();
 
-    document->hidePopoversForTopLayerElement(*this, FireEvents::No);
+    document->hidePopoversForTopLayerElement(*this, FireEvents::Yes);
 
     runFocusingSteps();
 

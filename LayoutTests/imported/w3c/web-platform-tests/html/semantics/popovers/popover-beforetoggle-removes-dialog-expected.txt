@@ -1,0 +1,4 @@
+
+PASS showModal() when a popover beforetoggle handler removes the dialog
+PASS show() when a popover beforetoggle handler removes the dialog
+
