@@ -110,14 +110,14 @@ templates:
 workers:
   $flatten:
     $map:
-      - {template: linux-x86_64-hetzner, prefix: igalia-ews, first: 101, count: 9, tag: gtk-build-ews, platform: gtk}
-      - {template: linux-x86_64-hetzner, prefix: igalia-ews, first: 121, count: 4, tag: gtk-gtk3-gcc-build-ews, platform: gtk}
+      - {template: linux-x86_64-hetzner, prefix: igalia-ews, first: 101, count: 20, tag: gtk-build-ews, platform: gtk}
+      - {template: linux-x86_64-hetzner, prefix: igalia-ews, first: 121, count: 10, tag: gtk-gtk3-gcc-build-ews, platform: gtk}
       - {template: linux-x86_64-hetzner, prefix: igalia-ews, first: 141, count: 20, tag: gtk-wk2-tests-ews, platform: gtk}
-      - {template: linux-x86_64-hetzner, prefix: igalia-ews, first: 161, count: 5, tag: api-tests-gtk-ews, platform: gtk}
-      - {template: linux-x86_64-hetzner, prefix: igalia-ews, first: 201, count: 9, tag: wpe-build-ews, platform: wpe}
+      - {template: linux-x86_64-hetzner, prefix: igalia-ews, first: 161, count: 10, tag: api-tests-gtk-ews, platform: gtk}
+      - {template: linux-x86_64-hetzner, prefix: igalia-ews, first: 201, count: 20, tag: wpe-build-ews, platform: wpe}
       - {template: linux-x86_64-hetzner, prefix: igalia-ews, first: 221, count: 20, tag: wpe-wk2-tests-ews, platform: wpe}
-      - {template: linux-x86_64-hetzner, prefix: igalia-ews, first: 241, count: 5, tag: api-tests-wpe-ews, platform: wpe}
-      - {template: linux-x86_64-hetzner, prefix: igalia-ews, first: 261, count: 8, tag: jsc-tests-wpe-ews, platform: wpe}
+      - {template: linux-x86_64-hetzner, prefix: igalia-ews, first: 241, count: 10, tag: api-tests-wpe-ews, platform: wpe}
+      - {template: linux-x86_64-hetzner, prefix: igalia-ews, first: 261, count: 10, tag: jsc-tests-wpe-ews, platform: wpe}
 
       - {template: playstation, prefix: playstation-ews-00, first: 1, count: 9}
       - {name: win-bot-001, template: win-build}
@@ -372,7 +372,7 @@ builders:
     configuration: release
     architectures: [x86_64]
     triggers: [api-tests-gtk-ews, gtk-wk2-tests-ews]
-    workernames: {$map: {$eval: "range(0, 9)"}, each(i): {$eval: "pop(workers, \"tag == 'gtk-build-ews'\").name"}}
+    workernames: {$map: {$eval: "range(0, 20)"}, each(i): {$eval: "pop(workers, \"tag == 'gtk-build-ews'\").name"}}
   - name: GTK-WK2-Tests-EWS
     shortname: gtk-wk2
     icon: testOnly
@@ -639,7 +639,7 @@ builders:
     configuration: release
     architectures: [x86_64]
     triggers: [wpe-wk2-tests-ews, api-tests-wpe-ews, jsc-tests-wpe-ews]
-    workernames: {$map: {$eval: "range(0, 9)"}, each(i): {$eval: "pop(workers, \"tag == 'wpe-build-ews'\").name"}}
+    workernames: {$map: {$eval: "range(0, 20)"}, each(i): {$eval: "pop(workers, \"tag == 'wpe-build-ews'\").name"}}
   - name: WPE-WK2-Tests-EWS
     shortname: wpe-wk2
     icon: testOnly
@@ -657,7 +657,7 @@ builders:
     configuration: release
     architectures: [x86_64]
     triggered_by: [wpe-build-ews]
-    workernames: {$map: {$eval: "range(0, 8)"}, each(i): {$eval: "pop(workers, \"tag == 'jsc-tests-wpe-ews'\").name"}}
+    workernames: {$map: {$eval: "range(0, 10)"}, each(i): {$eval: "pop(workers, \"tag == 'jsc-tests-wpe-ews'\").name"}}
   - name: GTK-GTK3-GCC-Build-EWS
     shortname: gtk3-gcc
     icon: buildOnly
@@ -665,7 +665,7 @@ builders:
     platform: gtk
     configuration: release
     architectures: [x86_64]
-    workernames: {$map: {$eval: "range(0, 4)"}, each(i): {$eval: "pop(workers, \"tag == 'gtk-gtk3-gcc-build-ews'\").name"}}
+    workernames: {$map: {$eval: "range(0, 10)"}, each(i): {$eval: "pop(workers, \"tag == 'gtk-gtk3-gcc-build-ews'\").name"}}
   - name: JSC-Tests-x86-64-EWS
     shortname: jsc-x86-64
     icon: testOnly
@@ -708,7 +708,7 @@ builders:
     platform: gtk
     configuration: release
     triggered_by: [gtk-build-ews]
-    workernames: {$map: {$eval: "range(0, 5)"}, each(i): {$eval: "pop(workers, \"tag == 'api-tests-gtk-ews'\").name"}}
+    workernames: {$map: {$eval: "range(0, 10)"}, each(i): {$eval: "pop(workers, \"tag == 'api-tests-gtk-ews'\").name"}}
   - name: API-Tests-WPE-EWS
     shortname: api-wpe
     icon: testOnly
@@ -717,7 +717,7 @@ builders:
     configuration: release
     architectures: [x86_64]
     triggered_by: [wpe-build-ews]
-    workernames: {$map: {$eval: "range(0, 5)"}, each(i): {$eval: "pop(workers, \"tag == 'api-tests-wpe-ews'\").name"}}
+    workernames: {$map: {$eval: "range(0, 10)"}, each(i): {$eval: "pop(workers, \"tag == 'api-tests-wpe-ews'\").name"}}
   - name: Unsafe-Merge-Queue
     shortname: unsafe-merge
     icon: buildAndTest
