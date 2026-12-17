@@ -64,9 +64,11 @@ private:
     Deque<IdleRequest> m_idleRequestCallbacks;
     size_t m_runnableRequestCount { 0 };
     std::optional<IdleRequest> takeFirstRunnableNonStaleRequest();
+    std::optional<MonotonicTime> computeEarliestTimeout() const;
     IdleRequest* findRequest(unsigned identifier);
     // Stale requests were either cancelled or have already been serviced by invokeIdleCallbackTimeout():
     size_t m_staleRequestCount { 0 };
+    std::optional<MonotonicTime> m_earliestTimeout;
 
     WeakPtr<Document, WeakPtrImplWithEventTargetData> m_document;
 };
