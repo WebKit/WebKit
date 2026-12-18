@@ -280,7 +280,9 @@ void MediaPlayerPrivateGStreamer::tearDown(bool clearMediaPlayer)
         m_source = nullptr;
         resetDataFlowSuspension();
 
+        cancelLoopIteration();
         uninstallVideoSinkStatsProbe();
+        m_audioSinkLoopProbe = nullptr;
         m_videoSink = nullptr;
         m_audioSink = nullptr;
         m_textSink = nullptr;
@@ -648,6 +650,8 @@ bool MediaPlayerPrivateGStreamer::doSeek(const SeekTarget& target, float rate, b
     if (!rate)
         rate = 1.0;
 
+    cancelLoopIteration();
+
     if (m_hasWebKitWebSrcSentEOS && m_downloadBuffer) {
         GST_DEBUG_OBJECT(pipeline(), "Setting high-percent=0 on GstDownloadBuffer to force 100%% buffered reporting");
         g_object_set(m_downloadBuffer.get(), "high-percent", 0, nullptr);
@@ -657,7 +661,7 @@ bool MediaPlayerPrivateGStreamer::doSeek(const SeekTarget& target, float rate, b
     if (m_isInitialPrimingSeekPending)
         flag = static_cast<GstSeekFlags>(GST_SEEK_FLAG_SEGMENT | GST_SEEK_FLAG_FLUSH);
     else {
-        flag = ((player->isLooping() && isSegment) || m_isLoopRestartSeekPending) ? GST_SEEK_FLAG_SEGMENT : GST_SEEK_FLAG_FLUSH;
+        flag = (player->isLooping() && isSegment) ? GST_SEEK_FLAG_SEGMENT : GST_SEEK_FLAG_FLUSH;
         if (paused() && !m_isEndReached && player->isLooping()) {
             GST_DEBUG_OBJECT(pipeline(), "Segment non-flushing seek attempt not supported on a paused pipeline, enabling flush");
             m_isSegmentSeekAllowed = false;
@@ -696,7 +700,7 @@ bool MediaPlayerPrivateGStreamer::doSeek(const SeekTarget& target, float rate, b
     GST_DEBUG_OBJECT(pipeline(), "[Seek] Performing actual seek to %" GST_TIMEP_FORMAT " (endTime: %" GST_TIMEP_FORMAT ") at rate %f", &seekStart, &seekStop, rate);
 
     auto result = gst_element_send_event(m_pipeline.get(), event.leakRef());
-    if (isSegment || m_isLoopRestartSeekPending || !isSeamlessSeekingEnabled() || !result)
+    if (isSegment || !isSeamlessSeekingEnabled() || !result)
         return result;
 
     GST_DEBUG_OBJECT(m_pipeline.get(), "Resuming segment playback");
@@ -716,6 +720,131 @@ void MediaPlayerPrivateGStreamer::primeInitialSegmentSeek()
     m_isInitialPrimingSeekPending = false;
 }
 
+void MediaPlayerPrivateGStreamer::queueLoopIteration()
+{
+    auto flags = static_cast<GstSeekFlags>(GST_SEEK_FLAG_SEGMENT | GST_SEEK_FLAG_ACCURATE);
+    GRefPtr event = adoptGRef(gst_event_new_seek(m_playbackRate, GST_FORMAT_TIME, flags, GST_SEEK_TYPE_SET, 0, GST_SEEK_TYPE_SET, GST_CLOCK_TIME_NONE));
+    auto seqnum = gst_event_get_seqnum(event.get());
+
+    GST_DEBUG_OBJECT(pipeline(), "Queueing the next loop iteration behind the buffered tail, seqnum %u", seqnum);
+    if (gst_element_send_event(m_pipeline.get(), event.leakRef())) {
+        m_queuedLoopIterationSeqnums.append(seqnum);
+        return;
+    }
+
+    GST_WARNING_OBJECT(pipeline(), "Queueing the next loop iteration failed");
+    didEnd();
+}
+
+void MediaPlayerPrivateGStreamer::handleSegmentDone()
+{
+    RefPtr player = m_player;
+    if (!player || !player->isLooping())
+        return;
+
+    GST_DEBUG_OBJECT(pipeline(), "Handling segment-done message");
+    if (m_playbackRate < 0) {
+        didEnd();
+        return;
+    }
+
+    // A non-flushing segment seek is only supported on a playing pipeline.
+    GstState state, pending;
+    gst_element_get_state(m_pipeline.get(), &state, &pending, 0);
+    if (state != GST_STATE_PLAYING || pending != GST_STATE_VOID_PENDING) {
+        GST_DEBUG_OBJECT(pipeline(), "Not playing, deferring the next loop iteration");
+        m_isLoopIterationDeferred = true;
+        return;
+    }
+    queueLoopIteration();
+}
+
+void MediaPlayerPrivateGStreamer::segmentReachedSink(uint32_t seqnum, GstClockTime runningTime)
+{
+    if (!m_queuedLoopIterationSeqnums.removeFirst(seqnum))
+        return;
+
+    GST_DEBUG_OBJECT(pipeline(), "Next loop iteration starts at running time %" GST_TIME_FORMAT, GST_TIME_ARGS(runningTime));
+    m_loopWrapRunningTimes.append(runningTime);
+    if (m_loopWrapRunningTimes.size() == 1)
+        scheduleLoopWrap();
+}
+
+void MediaPlayerPrivateGStreamer::unscheduleLoopWrap()
+{
+    if (auto clockId = std::exchange(m_loopWrapClockId, nullptr))
+        gst_clock_id_unschedule(clockId.get());
+}
+
+void MediaPlayerPrivateGStreamer::cancelLoopIteration()
+{
+    m_queuedLoopIterationSeqnums.clear();
+    m_isLoopIterationDeferred = false;
+    m_loopWrapRunningTimes.clear();
+    unscheduleLoopWrap();
+}
+
+std::optional<GstClockTime> MediaPlayerPrivateGStreamer::loopWrapClockTime() const
+{
+    if (m_loopWrapRunningTimes.isEmpty())
+        return std::nullopt;
+
+    // The base time is only valid while playing; reaching PLAYING again reschedules the wrap.
+    GstState state, pending;
+    gst_element_get_state(m_pipeline.get(), &state, &pending, 0);
+    if (state != GST_STATE_PLAYING || pending != GST_STATE_VOID_PENDING)
+        return std::nullopt;
+
+    return gst_element_get_base_time(m_pipeline.get()) + m_loopWrapRunningTimes.first() + m_loopWrapLatency;
+}
+
+bool MediaPlayerPrivateGStreamer::isLoopWrapDue() const
+{
+    auto wrapTime = loopWrapClockTime();
+    if (!wrapTime)
+        return false;
+
+    GRefPtr clock = adoptGRef(gst_element_get_clock(m_pipeline.get()));
+    return !clock || gst_clock_get_time(clock.get()) >= *wrapTime;
+}
+
+void MediaPlayerPrivateGStreamer::scheduleLoopWrap()
+{
+    unscheduleLoopWrap();
+
+    m_loopWrapLatency = 0;
+    GRefPtr query = adoptGRef(gst_query_new_latency());
+    if (gst_element_query(m_pipeline.get(), query.get()))
+        gst_query_parse_latency(query.get(), nullptr, &m_loopWrapLatency, nullptr);
+
+    auto wrapTime = loopWrapClockTime();
+    if (!wrapTime)
+        return;
+
+    if (isLoopWrapDue()) {
+        GST_DEBUG_OBJECT(pipeline(), "Current loop iteration ended, reporting it");
+        m_loopWrapRunningTimes.removeFirst();
+        m_isReportingLoopWrap = true;
+        didEnd();
+        m_isReportingLoopWrap = false;
+        scheduleLoopWrap();
+        return;
+    }
+
+    GRefPtr clock = adoptGRef(gst_element_get_clock(m_pipeline.get()));
+    m_loopWrapClockId = adoptGRef(static_cast<GstClockEntry*>(gst_clock_new_single_shot_id(clock.get(), *wrapTime)));
+    gst_clock_id_wait_async(m_loopWrapClockId.get(), [](GstClock*, GstClockTime, GstClockID id, gpointer userData) -> gboolean {
+        callOnMainThread([weakThis = *static_cast<ThreadSafeWeakPtr<MediaPlayerPrivateGStreamer>*>(userData), id = GRefPtr { static_cast<GstClockEntry*>(id) }] {
+            RefPtr self = weakThis;
+            if (self && id == self->m_loopWrapClockId)
+                self->scheduleLoopWrap();
+        });
+        return TRUE;
+    }, new ThreadSafeWeakPtr<MediaPlayerPrivateGStreamer> { *this }, [](gpointer userData) {
+        delete static_cast<ThreadSafeWeakPtr<MediaPlayerPrivateGStreamer>*>(userData);
+    });
+}
+
 Ref<MediaTimePromise> MediaPlayerPrivateGStreamer::seekToTarget(const SeekTarget& inTarget)
 {
     if (auto previousSeekPromise = std::exchange(m_seekPromise, std::nullopt))
@@ -723,6 +852,13 @@ Ref<MediaTimePromise> MediaPlayerPrivateGStreamer::seekToTarget(const SeekTarget
 
     if (!m_pipeline || m_didErrorOccur || isMediaStreamPlayer())
         return MediaTimePromise::createAndReject(PlatformMediaError::Cancelled);
+
+    if (m_isReportingLoopWrap && inTarget.time == MediaTime::zeroTime()) {
+        GST_DEBUG_OBJECT(pipeline(), "[Seek] Loop restart, the next iteration is already playing");
+        m_isEndReached = false;
+        invalidateCachedPosition();
+        return MediaTimePromise::createAndResolve(inTarget.time);
+    }
 
     GST_INFO_OBJECT(pipeline(), "[Seek] seek attempt to %s", toString(inTarget.time));
 
@@ -826,11 +962,6 @@ bool MediaPlayerPrivateGStreamer::prepareSeek(const SeekTarget& target, IsResumi
         if (!doSeek(target, player->rate())) {
             GST_DEBUG_OBJECT(pipeline(), "[Seek] seeking to %s failed", toString(target.time));
             return false;
-        }
-        if (std::exchange(m_isLoopRestartSeekPending, false)) {
-            // A seamless loop restart is a non-flushing segment seek with no async re-preroll to
-            // complete it, so finish it now; otherwise the seek promise and "seeked" never fire.
-            finishSeek();
         }
     }
 
@@ -1784,6 +1915,11 @@ MediaTime MediaPlayerPrivateGStreamer::playbackPosition() const
         auto position = m_playbackRate > 0 ? this->duration() : MediaTime::zeroTime();
         GST_TRACE_OBJECT(pipeline(), "End reached at rate %f, returning %s", m_playbackRate, position.toString());
         return position;
+    }
+
+    if (isLoopWrapDue()) {
+        GST_TRACE_OBJECT(pipeline(), "Loop iteration ended, returning the duration until the wrap is reported");
+        return duration();
     }
 
     if (m_isCachedPositionValid) {
@@ -3231,7 +3367,12 @@ void MediaPlayerPrivateGStreamer::updateStates()
         if (player && player->isLooping() && m_oldState == GST_STATE_PAUSED && m_currentState == GST_STATE_PLAYING) {
             GST_DEBUG_OBJECT(pipeline(), "Starting a new iteration of a looping media, clearing EOS flag.");
             m_isEndReached = false;
+            if (std::exchange(m_isLoopIterationDeferred, false))
+                queueLoopIteration();
         }
+
+        if (m_oldState == GST_STATE_PAUSED && m_currentState == GST_STATE_PLAYING && !m_loopWrapRunningTimes.isEmpty())
+            scheduleLoopWrap();
 
         if (isSeamlessSeekingEnabled() && !m_initialSegmentSeekDone && stateReallyChanged
             && m_oldState < GST_STATE_PAUSED && m_currentState == GST_STATE_PAUSED) {
@@ -3320,14 +3461,9 @@ void MediaPlayerPrivateGStreamer::updateStates()
             GST_DEBUG_OBJECT(pipeline(), "[Seek] committing pending seek to %s", toString(m_seekTarget.time));
             m_isSeekPending = false;
             m_isSeeking = doSeek(m_seekTarget, player->rate());
-            bool wasLoopRestart = std::exchange(m_isLoopRestartSeekPending, false);
             if (!m_isSeeking) {
                 invalidateCachedPosition();
                 GST_DEBUG_OBJECT(pipeline(), "[Seek] seeking to %s failed", toString(m_seekTarget.time));
-            } else if (wasLoopRestart) {
-                // A non-flushing segment seek has no async re-preroll to complete it, so finish the
-                // seek now; otherwise its promise and the "seeked" event would never fire.
-                finishSeek();
             }
         } else if (m_isSeeking && !(state == GST_STATE_PLAYING && pending == GST_STATE_PAUSED))
             finishSeek();
@@ -3815,19 +3951,9 @@ void MediaPlayerPrivateGStreamer::createGSTPlayBin(const URL& url)
     }), this);
 
     g_signal_connect_swapped(bus.get(), "message::segment-done", G_CALLBACK(+[](MediaPlayerPrivateGStreamer* player, GstMessage*) {
-        callOnMainThread([weakThis = ThreadSafeWeakPtr { *player }, player] {
-            RefPtr self = weakThis.get();
-            if (!self)
-                return;
-            RefPtr mediaPlayer = player->m_player.get();
-            if (!mediaPlayer || !mediaPlayer->isLooping())
-                return;
-            GST_DEBUG_OBJECT(player->pipeline(), "Handling segment-done message");
-            // The loop restart that didEnd() triggers must be a non-flushing segment seek so it keeps
-            // the buffered tail rather than discarding it. Mark it for doSeek(), which runs later from
-            // HTMLMediaElement's loop handling, on whichever seek path it takes.
-            player->m_isLoopRestartSeekPending = true;
-            player->didEnd();
+        callOnMainThread([weakThis = ThreadSafeWeakPtr { *player }] {
+            if (RefPtr self = weakThis)
+                self->handleSegmentDone();
         });
     }), this);
 
@@ -3861,6 +3987,7 @@ void MediaPlayerPrivateGStreamer::createGSTPlayBin(const URL& url)
         m_audioSink = createAudioSink();
 
     g_object_set(m_pipeline.get(), "audio-sink", m_audioSink.get(), "video-sink", createVideoSink(), nullptr);
+    installAudioSinkLoopProbe();
 
     setPlaybackFlags(isMediaStream);
 
@@ -4762,9 +4889,39 @@ void MediaPlayerPrivateGStreamer::installVideoSinkStatsProbe(const GRefPtr<GstEl
             return GST_PAD_PROBE_OK;
         GST_TRACE("videoSinkStatsProbe: %" GST_PTR_FORMAT, event);
         player->updateVideoSinkStatistics();
+        player->handleSinkEvent(event);
         return GST_PAD_PROBE_OK;
     }), this, nullptr);
     videoSinkStats->isProbeInstalled = true;
+}
+
+void MediaPlayerPrivateGStreamer::handleSinkEvent(GstEvent* event)
+{
+    if (GST_EVENT_TYPE(event) != GST_EVENT_SEGMENT)
+        return;
+
+    const GstSegment* segment;
+    gst_event_parse_segment(event, &segment);
+    callOnMainThread([weakThis = ThreadSafeWeakPtr { *this }, seqnum = gst_event_get_seqnum(event), runningTime = segment->base] {
+        if (RefPtr self = weakThis)
+            self->segmentReachedSink(seqnum, runningTime);
+    });
+}
+
+void MediaPlayerPrivateGStreamer::installAudioSinkLoopProbe()
+{
+    m_audioSinkLoopProbe = nullptr;
+    if (!m_audioSink)
+        return;
+
+    GRefPtr pad = adoptGRef(gst_element_get_static_pad(m_audioSink.get(), "sink"));
+    if (!pad)
+        return;
+
+    m_audioSinkLoopProbe = PadProbeHandle<MediaPlayerPrivateGStreamer>::create(*this, WTF::move(pad), GST_PAD_PROBE_TYPE_EVENT_DOWNSTREAM, [](const auto& player, const auto&, auto info) -> GstPadProbeReturn {
+        player->handleSinkEvent(gst_pad_probe_info_get_event(info));
+        return GST_PAD_PROBE_OK;
+    });
 }
 
 void MediaPlayerPrivateGStreamer::uninstallVideoSinkStatsProbe()

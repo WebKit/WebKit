@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html>
+<head>
+<title>A looping video presents each iteration once, in order, and seeks to the start after its last frame</title>
+<script src="video-test.js"></script>
+<script>
+    const frameTimes = [];
+    let seekingFrameCount = -1;
+    let firstIterationInOrder;
+    let lastIterationEnd;
+    let nextFrameTime;
+
+    function recordFrame(now, metadata)
+    {
+        frameTimes.push(metadata.mediaTime);
+        video.requestVideoFrameCallback(recordFrame);
+    }
+
+    function nextVideoFrame()
+    {
+        return new Promise(resolve => video.requestVideoFrameCallback(resolve));
+    }
+
+    async function runTest()
+    {
+        findMediaElement();
+        video.requestVideoFrameCallback(recordFrame);
+        video.addEventListener('seeking', () => {
+            if (seekingFrameCount < 0)
+                seekingFrameCount = frameTimes.length;
+        });
+
+        video.src = "content/test.mp4";
+        await waitFor(video, 'canplaythrough');
+        run('video.play()');
+        await waitFor(video, 'seeked');
+
+        while (frameTimes.length <= seekingFrameCount)
+            await nextVideoFrame();
+
+        const firstIteration = frameTimes.slice(0, seekingFrameCount);
+        firstIterationInOrder = firstIteration.slice(0, -1).every((time, index, times) => !index || time >= times[index - 1]);
+        lastIterationEnd = Math.max(...firstIteration);
+        nextFrameTime = frameTimes[seekingFrameCount];
+        testExpected('firstIterationInOrder', true);
+        testExpected('nextFrameTime < lastIterationEnd', true);
+        endTest();
+    }
+</script>
+</head>
+<body onload="runTest()">
+<video loop muted></video>
+</body>
+</html>

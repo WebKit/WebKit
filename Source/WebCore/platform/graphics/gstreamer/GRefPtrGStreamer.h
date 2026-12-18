@@ -38,6 +38,7 @@ typedef struct _GstGLColorConvert GstGLColorConvert;
 namespace WTF {
 
 WTF_DEFINE_GREF_TRAITS_INLINE(GstMiniObject, gst_mini_object_ref, gst_mini_object_unref)
+WTF_DEFINE_GREF_TRAITS_INLINE(GstClockEntry, gst_clock_id_ref, gst_clock_id_unref)
 
 WTF_DEFINE_GREF_TRAITS_INLINE(GstPlugin, gst_object_ref_sink, gst_object_unref, g_object_is_floating)
 WTF_DEFINE_GREF_TRAITS_INLINE(GstElement, gst_object_ref_sink, gst_object_unref, g_object_is_floating)

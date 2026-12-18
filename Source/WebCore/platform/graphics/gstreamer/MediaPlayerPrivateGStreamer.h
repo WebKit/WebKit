@@ -45,6 +45,7 @@
 #include <wtf/Atomics.h>
 #include <wtf/Condition.h>
 #include <wtf/DataMutex.h>
+#include <wtf/Deque.h>
 #include <wtf/Forward.h>
 #include <wtf/Lock.h>
 #include <wtf/LoggerHelper.h>
@@ -419,6 +420,16 @@ protected:
 
     bool isSeamlessSeekingEnabled() const;
     void primeInitialSegmentSeek();
+    void queueLoopIteration();
+    void handleSegmentDone();
+    void handleSinkEvent(GstEvent*);
+    void segmentReachedSink(uint32_t seqnum, GstClockTime runningTime);
+    std::optional<GstClockTime> loopWrapClockTime() const;
+    bool isLoopWrapDue() const;
+    void scheduleLoopWrap();
+    void unscheduleLoopWrap();
+    void cancelLoopIteration();
+    void installAudioSinkLoopProbe();
     bool m_isSegmentSeekAllowed { true };
 
     // Must reflect whether the last successfull call to gst_element_set_state() was for PLAYING.
@@ -445,7 +456,13 @@ protected:
     bool m_isSeeking { false };
     std::optional<MediaTimePromise::AutoRejectProducer> m_seekPromise;
     bool m_isSeekPending { false };
-    bool m_isLoopRestartSeekPending { false };
+    Vector<uint32_t> m_queuedLoopIterationSeqnums;
+    bool m_isLoopIterationDeferred { false };
+    Deque<GstClockTime> m_loopWrapRunningTimes;
+    GRefPtr<GstClockEntry> m_loopWrapClockId;
+    GstClockTime m_loopWrapLatency { 0 };
+    RefPtr<PadProbeHandle<MediaPlayerPrivateGStreamer>> m_audioSinkLoopProbe;
+    bool m_isReportingLoopWrap { false };
     bool m_isInitialPrimingSeekPending { false };
     SeekTarget m_seekTarget;
     GRefPtr<GstElement> m_source { nullptr };

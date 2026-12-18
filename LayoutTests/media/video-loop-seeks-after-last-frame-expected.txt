@@ -1,0 +1,8 @@
+
+EVENT(canplaythrough)
+RUN(video.play())
+EVENT(seeked)
+EXPECTED (firstIterationInOrder == 'true') OK
+EXPECTED (nextFrameTime < lastIterationEnd == 'true') OK
+END OF TEST
+
