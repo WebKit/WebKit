@@ -5437,9 +5437,7 @@ webkit.org/b/307098 imported/w3c/web-platform-tests/html/canvas/offscreen/text/c
 
 webkit.org/b/336686 webrtc/video-i420a-frame-to-peer-connection.html [ Failure ]
 
-webkit.org/b/336688 compositing/shared-backing/repaint-into-shared-backing-become-composited.html [ ImageOnlyFailure Pass ]
-webkit.org/b/336688 imported/w3c/web-platform-tests/scroll-animations/css/animation-fill-outside-range-test.html [ ImageOnlyFailure Pass ]
-webkit.org/b/336688 [ x86_64 ] fast/canvas/offscreen-toggle-display.html [ ImageOnlyFailure Pass ]
+webkit.org/b/336770 [ x86_64 ] fast/canvas/offscreen-toggle-display.html [ ImageOnlyFailure Pass ]
 
 webkit.org/b/336692 imported/w3c/web-platform-tests/intersection-observer/target-in-different-window.html [ Failure Pass ]
 webkit.org/b/336692 imported/w3c/web-platform-tests/webrtc/protocol/h264-profile-levels.https.html?rest [ Failure Pass ]

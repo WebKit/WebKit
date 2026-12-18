@@ -1343,5 +1343,3 @@ imported/w3c/web-platform-tests/html/canvas/element/manual/draw-element-image/pr
 webkit.org/b/336027 [ Debug ] svg/custom/pattern-nested-reference.html [ Pass Timeout ]
 webkit.org/b/329524 imported/w3c/web-platform-tests/html/canvas/element/manual/draw-element-image/changes-in-paint-event.tentative.html [ ImageOnlyFailure Pass ]
 webkit.org/b/308630 fast/css/sticky/sticky-left-percentage.html [ ImageOnlyFailure Pass Timeout ]
-
-webkit.org/b/336688 fast/repaint/border-shape-change-inner-repaint.html [ ImageOnlyFailure Pass ]
