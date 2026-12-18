@@ -1,0 +1,205 @@
+<!-- webkit-test-runner [ SiteIsolationEnabled=true ] -->
+<!DOCTYPE html>
+<script src="../../../inspector/resources/inspector-test.js"></script>
+<script src="resources/frame-load-rows-test-utilities.js"></script>
+<script src="resources/provisional-load-test-utilities.js"></script>
+<script>
+function crossSiteHostname() {
+    return location.hostname === "127.0.0.1" ? "localhost" : "127.0.0.1";
+}
+
+function navigateCrossSite() {
+    location.hostname = crossSiteHostname();
+}
+
+// The popup has an opener, so it joins this page's browsing context group, and the next cross-site navigation keeps
+// the main frame instead of creating a new one.
+function openPopup() {
+    window.open("about:blank");
+}
+
+// The redirect comes from this site, so this process starts the navigation, and the cross-site page loads in another process.
+function navigateCrossSiteThroughSameSiteRedirect() {
+    let target = `http://${crossSiteHostname()}:8000${location.pathname}`;
+    location.href = `/resources/redirect.py?url=${encodeURIComponent(target)}`;
+}
+
+// Same scheme and port as this page, so that a frame of it is not blocked as mixed content.
+function crossSiteOrigin() {
+    return `${location.protocol}//${crossSiteHostname()}:${location.port}`;
+}
+
+// Neither this site nor the cross site: the scheme differs from this page's, and the host from the cross site's.
+function thirdSiteOrigin() {
+    return location.protocol === "https:" ? "http://localhost:8000" : "https://localhost:8443";
+}
+
+// A frame keeps its process instrumented for this page, also after a provisional page there goes away.
+function addCrossSiteFrame(query) {
+    let iframe = document.createElement("iframe");
+    iframe.src = `${crossSiteOrigin()}/site-isolation/inspector/network/resources/iframe-with-script.html?${query}`;
+    document.body.appendChild(iframe);
+}
+
+// The cross-site page redirects to a third site, so the navigation continues in yet another process.
+function navigateCrossSiteThroughRedirectToThirdSite() {
+    let target = `${thirdSiteOrigin()}${location.pathname}`;
+    location.href = `${crossSiteOrigin()}/resources/redirect.py?url=${encodeURIComponent(target)}`;
+}
+
+function navigateCrossSiteToNoContent(query) {
+    location.href = `http://${crossSiteHostname()}:8000/site-isolation/inspector/network/resources/no-content.asis?${query}`;
+}
+
+function test() {
+    async function navigateAndExpectDocument(navigate) {
+        let pageLoaded = InspectorTest.awaitEvent(FrontendTestHarness.Event.TestPageDidLoad);
+        let previousOrigin = new URL(WI.networkManager.mainFrame.mainResource.url).origin;
+        InspectorTest.deferOutputUntilTestPageIsReloaded();
+        await navigate();
+        await pageLoaded;
+
+        let resource = await pollUntil(() => {
+            let mainResource = WI.networkManager.mainFrame?.mainResource;
+            return mainResource && new URL(mainResource.url).origin !== previousOrigin ? mainResource : null;
+        }, awaitLaunchTimeout);
+        InspectorTest.expectThat(!!resource, "Main frame should show the cross-site document.");
+        if (!resource)
+            return;
+
+        let state = await awaitResourceSettled(resource);
+        InspectorTest.expectEqual(state, "finished", "Document should finish loading.");
+        InspectorTest.expectThat(!!resource.requestIdentifier, "Document should carry the request identifier of its load.");
+        InspectorTest.expectThat(!isNaN(resource.statusCode), "Document should have a response.");
+    }
+
+    let suite = InspectorTest.createAsyncSuite("SiteIsolation.Network.MainFrameCrossSiteNavigationFreshProcess");
+
+    suite.addTestCase({
+        name: "SiteIsolation.Network.MainFrameCrossSiteNavigationFreshProcess.Document",
+        description: "A cross-site main frame navigation into a fresh process should list its document with the document request and response.",
+        async test() {
+            await navigateAndExpectDocument(() => InspectorTest.evaluateInPage(`navigateCrossSite()`));
+        }
+    });
+
+    suite.addTestCase({
+        name: "SiteIsolation.Network.MainFrameCrossSiteNavigationFreshProcess.EnableDuringProvisionalLoad",
+        description: "Enabling Network while a cross-site main frame load is provisional should still list its document with the document request and response.",
+        async test() {
+            await navigateAndExpectDocument(async () => {
+                let provisionalTarget = await holdProvisionalLoad(`navigateCrossSite()`);
+                if (!provisionalTarget)
+                    return;
+
+                // Run ProxyingNetworkAgent::enable() again, as a frontend attaching now would, while the main frame's load is provisional.
+                await WI.backendTarget.NetworkAgent.disable();
+                await WI.backendTarget.NetworkAgent.enable();
+                provisionalTarget._resumeIfPaused();
+            });
+        }
+    });
+
+    suite.addTestCase({
+        name: "SiteIsolation.Network.MainFrameCrossSiteNavigationFreshProcess.DiscardedProvisionalPage",
+        description: "A cross-site main frame navigation whose provisional page is discarded without committing should leave no frame, and a later cross-site navigation should still list its document request and response.",
+        async test() {
+            let query = `no-content-${String(Math.random()).slice(2)}`;
+            let framesForLoad = [];
+            let frameAdded = WI.networkManager.addEventListener(WI.NetworkManager.Event.FrameWasAdded, (event) => {
+                if (event.data.frame.mainResource.url.endsWith(`?${query}`))
+                    framesForLoad.push(event.data.frame);
+            });
+            let provisionalPageTargets = [];
+            let targetAdded = WI.targetManager.addEventListener(WI.TargetManager.Event.TargetAdded, (event) => {
+                if (event.data.target.type === WI.TargetType.Page && event.data.target.isProvisional)
+                    provisionalPageTargets.push(event.data.target);
+            });
+
+            // A 204 response ends the load without a commit, after the new process sent the document request and response.
+            InspectorTest.evaluateInPage(`navigateCrossSiteToNoContent("${query}")`);
+            let destroyed = await pollUntil(() => provisionalPageTargets.find((target) => target.isDestroyed), awaitLaunchTimeout);
+            WI.targetManager.removeEventListener(WI.TargetManager.Event.TargetAdded, targetAdded);
+            WI.networkManager.removeEventListener(WI.NetworkManager.Event.FrameWasAdded, frameAdded);
+            InspectorTest.expectThat(!!destroyed, "Provisional page target should be destroyed without committing.");
+            if (!destroyed)
+                return;
+
+            InspectorTest.expectEqual(framesForLoad.length, 0, "Discarded load should add no frame.");
+            InspectorTest.expectEqual(WI.networkManager._networkEventsForProvisionalPage.size, 0, "Should drop the network events held for the discarded provisional page.");
+
+            await navigateAndExpectDocument(() => InspectorTest.evaluateInPage(`navigateCrossSite()`));
+        }
+    });
+
+    suite.addTestCase({
+        name: "SiteIsolation.Network.MainFrameCrossSiteNavigationFreshProcess.SameSiteRedirectToCrossSite",
+        description: "A main frame navigation that a same-site redirect sends to another site should list the cross-site document with the document request and response.",
+        async test() {
+            await navigateAndExpectDocument(() => InspectorTest.evaluateInPage(`navigateCrossSiteThroughSameSiteRedirect()`));
+        }
+    });
+
+    // Keep the cases with a popup last: the popup stays in the browsing context group for the rest of the test.
+    suite.addTestCase({
+        name: "SiteIsolation.Network.MainFrameCrossSiteNavigationFreshProcess.PageWithPopup",
+        description: "A cross-site main frame navigation of a page that opened a popup, which keeps the main frame for the new process, should list its document with the document request and response.",
+        async test() {
+            await InspectorTest.evaluateInPage(`openPopup()`);
+            let mainFrameIdentifier = WI.networkManager.mainFrame.id;
+            await navigateAndExpectDocument(() => InspectorTest.evaluateInPage(`navigateCrossSite()`));
+
+            // Protocol frame identifiers are "frame-<hosting process>.<frame>", so only the frame part stays when the new process keeps the main frame.
+            let framePart = (frameIdentifier) => frameIdentifier.substring(frameIdentifier.indexOf(".") + 1);
+            InspectorTest.expectEqual(framePart(WI.networkManager.mainFrame.id), framePart(mainFrameIdentifier), "New process should keep the main frame.");
+        }
+    });
+
+    suite.addTestCase({
+        name: "SiteIsolation.Network.MainFrameCrossSiteNavigationFreshProcess.PageWithPopupRedirectToThirdSite",
+        description: "A cross-site main frame navigation of a page that opened a popup, redirected to a third site, should list the third site's document with the document request and response.",
+        async test() {
+            await navigateAndExpectDocument(() => InspectorTest.evaluateInPage(`navigateCrossSiteThroughRedirectToThirdSite()`));
+        }
+    });
+
+    suite.addTestCase({
+        name: "SiteIsolation.Network.MainFrameCrossSiteNavigationFreshProcess.PageWithPopupAndCrossSiteFrameRedirectToThirdSite",
+        description: "Network events that the process of a discarded provisional page sends late for its request, while a frame keeps that process instrumented, should be ignored.",
+        async test() {
+            let query = `cross-site-frame-${String(Math.random()).slice(2)}`;
+            InspectorTest.evaluateInPage(`addCrossSiteFrame("${query}")`);
+            let frame = await pollUntil(() => childFrameWithQuery(query), awaitLaunchTimeout);
+            InspectorTest.expectThat(!!frame, "Child frame should show the cross-site document.");
+            if (!frame)
+                return;
+
+            // The provisional page takes over the frame's page in the cross-site process, and the redirect discards it.
+            // That process then reports the canceled load, and a Network event handler asserts on an unknown request.
+            let failedAssertions = [];
+            let originalAssert = console.assert;
+            console.assert = function(condition, ...rest) {
+                if (!condition) {
+                    let caller = new Error().stack.split("\n")[1] ?? "";
+                    if (caller.startsWith("resourceRequestDid"))
+                        failedAssertions.push(caller.substring(0, caller.indexOf("@")));
+                }
+                return originalAssert.call(console, condition, ...rest);
+            };
+            try {
+                await navigateAndExpectDocument(() => InspectorTest.evaluateInPage(`navigateCrossSiteThroughRedirectToThirdSite()`));
+            } finally {
+                console.assert = originalAssert;
+            }
+            InspectorTest.expectEqual(failedAssertions.length, 0, "Network event handlers should not get events of the discarded provisional page's request.");
+            for (let handler of failedAssertions)
+                InspectorTest.log(`Failed assertion in ${handler}`);
+        }
+    });
+
+    suite.runTestCasesAndFinish();
+}
+</script>
+<body onload="runTest()">
+<p>Tests that a cross-site main frame navigation into a fresh process lists its document request and response, also after a provisional page is discarded, under Site Isolation.</p>
+</body>

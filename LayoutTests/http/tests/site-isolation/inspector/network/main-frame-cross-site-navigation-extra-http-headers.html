@@ -1,0 +1,126 @@
+<!-- webkit-test-runner [ SiteIsolationEnabled=true ] -->
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<script src="../../../inspector/resources/inspector-test.js"></script>
+<script src="resources/frame-load-rows-test-utilities.js"></script>
+<script src="resources/provisional-load-test-utilities.js"></script>
+<script>
+function test()
+{
+    const testPagePath = "/site-isolation/inspector/network/main-frame-cross-site-navigation-extra-http-headers.html";
+    const headerName = "X-WebKit-Inspector-Test";
+
+    // The request headers reported by the Network domain may not keep the casing the inspector supplied.
+    function headerValueIgnoringCase(headers, name) {
+        let lowered = name.toLowerCase();
+        for (let key in headers) {
+            if (key.toLowerCase() === lowered)
+                return headers[key];
+        }
+        return undefined;
+    }
+
+    // Navigates the main frame to `url` and resolves to the request headers of each Document request for it. If
+    // `whileProvisional` is given, it runs while the provisional page exists but has not sent its document request yet.
+    async function navigateMainFrame(url, whileProvisional) {
+        let documentRequestHeaders = [];
+        let networkManager = WI.networkManager;
+        let originalResourceRequestWillBeSent = networkManager.resourceRequestWillBeSent;
+        networkManager.resourceRequestWillBeSent = function(requestIdentifier, frameIdentifier, loaderIdentifier, request, type) {
+            if (type === InspectorBackend.Enum.Page.ResourceType.Document && request.url === url)
+                documentRequestHeaders.push(request.headers);
+            return originalResourceRequestWillBeSent.apply(this, arguments);
+        };
+
+        try {
+            let pageLoadedPromise = InspectorTest.awaitEvent(FrontendTestHarness.Event.TestPageDidLoad);
+            InspectorTest.deferOutputUntilTestPageIsReloaded();
+
+            let expression = `location.href = ${JSON.stringify(url)}`;
+            if (whileProvisional) {
+                if (await holdProvisionalLoad(expression))
+                    await whileProvisional();
+                for (let target of WI.targetManager.targets) {
+                    if (target.isProvisional)
+                        target._resumeIfPaused();
+                }
+            } else
+                InspectorTest.evaluateInPage(expression);
+
+            await pageLoadedPromise;
+        } finally {
+            networkManager.resourceRequestWillBeSent = originalResourceRequestWillBeSent;
+        }
+
+        return documentRequestHeaders;
+    }
+
+    function expectDocumentRequestHeader(documentRequestHeaders, expectedValue) {
+        InspectorTest.expectEqual(documentRequestHeaders.length, 1, "Should send one request for the document.");
+        InspectorTest.expectEqual(headerValueIgnoringCase(documentRequestHeaders[0] ?? {}, headerName), expectedValue, "The document request should carry the extra HTTP header.");
+    }
+
+    // Resolves to the resource of a fetch from the main frame, or to null if the frontend does not get it in time.
+    async function fetchFromMainFrame(host) {
+        let fetchURL = `http://${host}:8000/site-isolation/inspector/network/resources/data.json?${Math.random()}`;
+        let resourceAddedPromise = new Promise((resolve) => {
+            let listener = WI.Frame.addEventListener(WI.Frame.Event.ResourceWasAdded, (event) => {
+                if (event.data.resource.url !== fetchURL)
+                    return;
+                WI.Frame.removeEventListener(WI.Frame.Event.ResourceWasAdded, listener);
+                resolve(event.data.resource);
+            });
+        });
+        InspectorTest.evaluateInPage(`fetch(${JSON.stringify(fetchURL)})`);
+        return Promise.race([resourceAddedPromise, new Promise((resolve) => setTimeout(() => resolve(null), phaseTimeout))]);
+    }
+
+    let suite = InspectorTest.createAsyncSuite("SiteIsolation.Network.MainFrameCrossSiteNavigationExtraHTTPHeaders");
+
+    suite.addTestCase({
+        name: "SiteIsolation.Network.MainFrameCrossSiteNavigationExtraHTTPHeaders.SetBeforeNavigation",
+        description: "Extra HTTP headers set before a cross-site main frame navigation into another process should apply to its document request.",
+        async test() {
+            InspectorTest.expectEqual(new URL(WI.networkManager.mainFrame.url).hostname, "127.0.0.1", "Should start on 127.0.0.1.");
+
+            const headerValue = "set-before-navigation";
+            await WI.backendTarget.NetworkAgent.setExtraHTTPHeaders({[headerName]: headerValue});
+            try {
+                let documentRequestHeaders = await navigateMainFrame(`http://localhost:8000${testPagePath}`);
+                expectDocumentRequestHeader(documentRequestHeaders, headerValue);
+            } finally {
+                await WI.backendTarget.NetworkAgent.setExtraHTTPHeaders({});
+            }
+        }
+    });
+
+    suite.addTestCase({
+        name: "SiteIsolation.Network.MainFrameCrossSiteNavigationExtraHTTPHeaders.SetWhileProvisional",
+        description: "Extra HTTP headers set while a cross-site main frame navigation is provisional in another process should apply to its document request and to later requests of the new page.",
+        async test() {
+            const headerValue = "set-while-provisional";
+            try {
+                let documentRequestHeaders = await navigateMainFrame(`http://127.0.0.1:8000${testPagePath}`, async () => {
+                    await WI.backendTarget.NetworkAgent.setExtraHTTPHeaders({[headerName]: headerValue});
+                });
+                expectDocumentRequestHeader(documentRequestHeaders, headerValue);
+
+                let resource = await fetchFromMainFrame("127.0.0.1");
+                InspectorTest.expectThat(!!resource, "Should report a fetch from the new main frame.");
+                InspectorTest.expectEqual(headerValueIgnoringCase(resource?.requestHeaders ?? {}, headerName), headerValue, "The fetch should carry the extra HTTP header.");
+            } finally {
+                await WI.backendTarget.NetworkAgent.setExtraHTTPHeaders({});
+            }
+        }
+    });
+
+    suite.runTestCasesAndFinish();
+}
+</script>
+</head>
+<body onload="runTest()">
+<p>Test that Network.setExtraHTTPHeaders applies to the document of a cross-site main frame navigation into another process, and to later requests of the new page.</p>
+</body>
+</html>

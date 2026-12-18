@@ -64,6 +64,18 @@ public:
         return key;
     }
 
+    // Like take(), but only if the registration is for pageID.
+    std::optional<Key> takeIfForPage(WebCore::FrameIdentifier frameID, WebCore::PageIdentifier pageID, IsProvisionalFrame isProvisional)
+    {
+        auto& frames = this->frames(isProvisional);
+        auto it = frames.find(frameID);
+        if (it == frames.end() || it->value.second != pageID)
+            return std::nullopt;
+        auto key = it->value;
+        frames.remove(it);
+        return key;
+    }
+
     Vector<WebCore::FrameIdentifier> frameIDs() const
     {
         Vector<WebCore::FrameIdentifier> frameIDs;

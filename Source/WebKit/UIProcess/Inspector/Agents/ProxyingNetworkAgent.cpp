@@ -34,6 +34,7 @@
 
 #include "HandleMessage.h"
 #include "ProvisionalFrameProxy.h"
+#include "ProvisionalPageProxy.h"
 #include "ProxyingNetworkAgentMessages.h"
 #include "WebFrameProxy.h"
 #include "WebInspectorBackendMessages.h"
@@ -51,6 +52,7 @@
 #include <tuple>
 #include <utility>
 #include <wtf/Borrow.h>
+#include <wtf/Function.h>
 #include <wtf/MonotonicTime.h>
 #include <wtf/StdLibExtras.h>
 #include <wtf/URL.h>
@@ -286,6 +288,34 @@ void ProxyingNetworkAgent::registerProvisionalFrame(const WebKit::ProvisionalFra
         enableInstrumentationForProcess(process, pageID);
 }
 
+void ProxyingNetworkAgent::registerProvisionalPage(const WebKit::ProvisionalPageProxy& provisionalPage)
+{
+    if (!m_enabled)
+        return;
+
+    // Provisional pages that reuse the main frame share this registration, and an older one can outlive the creation
+    // of the next, so the newer page takes it over.
+    auto frameID = protect(provisionalPage.mainFrame())->frameID();
+    unregisterFrame(frameID, IsProvisionalFrame::Yes);
+
+    Ref process = provisionalPage.process();
+    auto pageID = provisionalPage.webPageID();
+    m_frameRecord.add(frameID, { process->coreProcessIdentifier(), pageID }, IsProvisionalFrame::Yes);
+    enableInstrumentationForProcess(process, pageID);
+}
+
+void ProxyingNetworkAgent::unregisterProvisionalPage(const WebKit::ProvisionalPageProxy& provisionalPage)
+{
+    // Does nothing if a newer provisional page took the registration over.
+    auto key = m_frameRecord.takeIfForPage(protect(provisionalPage.mainFrame())->frameID(), provisionalPage.webPageID(), IsProvisionalFrame::Yes);
+    if (!key)
+        return;
+
+    // processDidTerminate() already dropped the key and the pin of a terminated process.
+    if (RefPtr process = m_pinnedInstrumentedProcesses.get(key->first))
+        disableInstrumentationForProcess(*process, key->second, WebKit::ShouldNotifyWebProcess::Yes);
+}
+
 bool ProxyingNetworkAgent::unregisterFrame(WebCore::FrameIdentifier frameID, IsProvisionalFrame isProvisional, std::optional<InstrumentedFrameRecord::Key> closedPage)
 {
     auto key = m_frameRecord.take(frameID, isProvisional);
@@ -304,6 +334,18 @@ void ProxyingNetworkAgent::didCommitProvisionalFrame(WebCore::FrameIdentifier fr
     unregisterFrame(frameID, IsProvisionalFrame::No);
     if (provisionalKey)
         m_frameRecord.add(frameID, *provisionalKey, IsProvisionalFrame::No);
+}
+
+void ProxyingNetworkAgent::forEachInstrumentedProcess(NOESCAPE const Function<void(WebKit::WebProcessProxy&, PageIdentifier)>& function)
+{
+    for (auto& [key, _] : borrow(m_instrumentedProcessPageCounts)) {
+        auto [processID, pageID] = key;
+        RefPtr webProcess = m_pinnedInstrumentedProcesses.get(processID);
+        ASSERT(webProcess);
+        if (!webProcess)
+            continue;
+        function(*webProcess, pageID);
+    }
 }
 
 void ProxyingNetworkAgent::processDidTerminate(WebKit::WebProcessProxy& webProcess)
@@ -336,6 +378,10 @@ CommandResult<void> ProxyingNetworkAgent::enable()
 
     for (RefPtr frame = inspectedPage->mainFrame(); frame; frame = frame->traverseNext().frame)
         registerFrame(*frame);
+
+    // Released by willDestroyProvisionalPage, or carried to the committed main frame by didCommitProvisionalPage.
+    if (RefPtr provisionalPage = inspectedPage->provisionalPageProxy())
+        registerProvisionalPage(*provisionalPage);
 
     // Processes that host this page's WebPage but no frame (e.g. the process of a popup in the same browsing context group,
     // which holds only a remote page). They were instrumented when enable() registered every process once, so keep doing that.
@@ -377,14 +423,9 @@ CommandResult<void> ProxyingNetworkAgent::disable()
     // message receiver, in which case forEachWebContentProcess() would no
     // longer enumerate it. The pinned process refs (see m_pinnedInstrumentedProcesses)
     // keep the WebProcessProxy alive long enough for the send + remove below.
-    for (auto& [key, _] : borrow(m_instrumentedProcessPageCounts)) {
-        auto [processID, pageID] = key;
-        RefPtr webProcess = m_pinnedInstrumentedProcesses.get(processID);
-        ASSERT(webProcess);
-        if (!webProcess)
-            continue;
-        webProcess->send(Messages::WebInspectorBackend::DisableNetworkInstrumentation { }, pageID);
-    }
+    forEachInstrumentedProcess([](auto& webProcess, auto pageID) {
+        webProcess.send(Messages::WebInspectorBackend::DisableNetworkInstrumentation { }, pageID);
+    });
     removeAllRegisteredReceivers();
 
     // Reset latched Network overrides. This agent outlives frontend disconnect/reconnect, so a
@@ -410,7 +451,7 @@ CommandResult<void> ProxyingNetworkAgent::setExtraHTTPHeaders(Ref<JSON::Object>&
     }
     m_extraRequestHeaders = WTF::move(headerMap);
 
-    protect(m_inspectedPage)->forEachWebContentProcess([&](auto& webProcess, auto pageID) {
+    forEachInstrumentedProcess([&](auto& webProcess, auto pageID) {
         webProcess.send(Messages::WebInspectorBackend::SetExtraHTTPHeaders { m_extraRequestHeaders }, pageID);
     });
 
@@ -502,7 +543,7 @@ CommandResult<void> ProxyingNetworkAgent::setResourceCachingDisabled(bool disabl
 {
     m_resourceCachingDisabled = disabled;
 
-    protect(m_inspectedPage)->forEachWebContentProcess([&](auto& webProcess, auto pageID) {
+    forEachInstrumentedProcess([&](auto& webProcess, auto pageID) {
         webProcess.send(Messages::WebInspectorBackend::SetResourceCachingDisabled { disabled }, pageID);
     });
 

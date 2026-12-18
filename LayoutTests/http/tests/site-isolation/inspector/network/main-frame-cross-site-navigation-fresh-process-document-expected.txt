@@ -1,0 +1,53 @@
+Tests that a cross-site main frame navigation into a fresh process lists its document request and response, also after a provisional page is discarded, under Site Isolation.
+
+
+== Running test suite: SiteIsolation.Network.MainFrameCrossSiteNavigationFreshProcess
+-- Running test case: SiteIsolation.Network.MainFrameCrossSiteNavigationFreshProcess.Document
+PASS: Main frame should show the cross-site document.
+PASS: Document should finish loading.
+PASS: Document should carry the request identifier of its load.
+PASS: Document should have a response.
+
+-- Running test case: SiteIsolation.Network.MainFrameCrossSiteNavigationFreshProcess.EnableDuringProvisionalLoad
+PASS: Provisional frame target should be paused.
+PASS: Main frame should show the cross-site document.
+PASS: Document should finish loading.
+PASS: Document should carry the request identifier of its load.
+PASS: Document should have a response.
+
+-- Running test case: SiteIsolation.Network.MainFrameCrossSiteNavigationFreshProcess.DiscardedProvisionalPage
+PASS: Provisional page target should be destroyed without committing.
+PASS: Discarded load should add no frame.
+PASS: Should drop the network events held for the discarded provisional page.
+PASS: Main frame should show the cross-site document.
+PASS: Document should finish loading.
+PASS: Document should carry the request identifier of its load.
+PASS: Document should have a response.
+
+-- Running test case: SiteIsolation.Network.MainFrameCrossSiteNavigationFreshProcess.SameSiteRedirectToCrossSite
+PASS: Main frame should show the cross-site document.
+PASS: Document should finish loading.
+PASS: Document should carry the request identifier of its load.
+PASS: Document should have a response.
+
+-- Running test case: SiteIsolation.Network.MainFrameCrossSiteNavigationFreshProcess.PageWithPopup
+PASS: Main frame should show the cross-site document.
+PASS: Document should finish loading.
+PASS: Document should carry the request identifier of its load.
+PASS: Document should have a response.
+PASS: New process should keep the main frame.
+
+-- Running test case: SiteIsolation.Network.MainFrameCrossSiteNavigationFreshProcess.PageWithPopupRedirectToThirdSite
+PASS: Main frame should show the cross-site document.
+PASS: Document should finish loading.
+PASS: Document should carry the request identifier of its load.
+PASS: Document should have a response.
+
+-- Running test case: SiteIsolation.Network.MainFrameCrossSiteNavigationFreshProcess.PageWithPopupAndCrossSiteFrameRedirectToThirdSite
+PASS: Child frame should show the cross-site document.
+PASS: Main frame should show the cross-site document.
+PASS: Document should finish loading.
+PASS: Document should carry the request identifier of its load.
+PASS: Document should have a response.
+PASS: Network event handlers should not get events of the discarded provisional page's request.
+

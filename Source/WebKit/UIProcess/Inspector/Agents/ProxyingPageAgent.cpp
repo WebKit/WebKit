@@ -32,6 +32,7 @@
 #include "HandleMessage.h"
 #include "ImageOptions.h"
 #include "ProvisionalFrameProxy.h"
+#include "ProvisionalPageProxy.h"
 #include "ProxyingPageAgentMessages.h"
 #include "RemoteSnapshotIdentifier.h"
 #include "ValidationProcedures.h"
@@ -344,6 +345,34 @@ void ProxyingPageAgent::registerProvisionalFrame(const ProvisionalFrameProxy& pr
         enableInstrumentationForProcess(process, pageID);
 }
 
+void ProxyingPageAgent::registerProvisionalPage(const ProvisionalPageProxy& provisionalPage)
+{
+    if (!m_enabled)
+        return;
+
+    // Provisional pages that reuse the main frame share this registration, and an older one can outlive the creation
+    // of the next, so the newer page takes it over.
+    auto frameID = protect(provisionalPage.mainFrame())->frameID();
+    unregisterFrame(frameID, IsProvisionalFrame::Yes);
+
+    Ref process = provisionalPage.process();
+    auto pageID = provisionalPage.webPageID();
+    m_frameRecord.add(frameID, { process->coreProcessIdentifier(), pageID }, IsProvisionalFrame::Yes);
+    enableInstrumentationForProcess(process, pageID);
+}
+
+void ProxyingPageAgent::unregisterProvisionalPage(const ProvisionalPageProxy& provisionalPage)
+{
+    // Does nothing if a newer provisional page took the registration over.
+    auto key = m_frameRecord.takeIfForPage(protect(provisionalPage.mainFrame())->frameID(), provisionalPage.webPageID(), IsProvisionalFrame::Yes);
+    if (!key)
+        return;
+
+    // processDidTerminate() already dropped the key and the pin of a terminated process.
+    if (RefPtr process = m_pinnedInstrumentedProcesses.get(key->first))
+        disableInstrumentationForProcess(*process, key->second, WebKit::ShouldNotifyWebProcess::Yes);
+}
+
 bool ProxyingPageAgent::unregisterFrame(FrameIdentifier frameID, IsProvisionalFrame isProvisional, std::optional<InstrumentedFrameRecord::Key> closedPage)
 {
     auto key = m_frameRecord.take(frameID, isProvisional);
@@ -404,6 +433,10 @@ CommandResult<void> ProxyingPageAgent::enable()
 
     for (RefPtr frame = inspectedPage->mainFrame(); frame; frame = frame->traverseNext().frame)
         registerFrame(*frame);
+
+    // Released by willDestroyProvisionalPage, or carried to the committed main frame by didCommitProvisionalPage.
+    if (RefPtr provisionalPage = inspectedPage->provisionalPageProxy())
+        registerProvisionalPage(*provisionalPage);
 
     // Processes that host this page's WebPage but no frame (e.g. the process of a popup in the same browsing context group,
     // which holds only a remote page). They were instrumented when enable() registered every process once, so keep doing that.

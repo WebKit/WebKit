@@ -47,6 +47,7 @@
 
 namespace WebKit {
 class ProvisionalFrameProxy;
+class ProvisionalPageProxy;
 class WebFrameProxy;
 class WebProcessProxy;
 }
@@ -83,6 +84,9 @@ public:
     // frame if it has one. Registering does nothing while the agent is disabled.
     void registerFrame(WebKit::WebFrameProxy&);
     void registerProvisionalFrame(const WebKit::ProvisionalFrameProxy&);
+    // A provisional page's registration is its main frame's provisional frame registration.
+    void registerProvisionalPage(const WebKit::ProvisionalPageProxy&);
+    void unregisterProvisionalPage(const WebKit::ProvisionalPageProxy&);
     // Returns whether the frame held that registration. WebContent is not told when the registration's key is closedPage,
     // a WebPage that was closed.
     bool unregisterFrame(WebCore::FrameIdentifier, IsProvisionalFrame, std::optional<InstrumentedFrameRecord::Key> closedPage = std::nullopt);

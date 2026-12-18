@@ -44,6 +44,8 @@ WI.NetworkManager = class NetworkManager extends WI.Object
         this._needsAggregatedResourceTreeMerge = false;
         this._aggregatedResourceTreeRequestGeneration = 0;
         this._networkEventsDuringPageTargetTransition = new Multimap;
+        this._networkEventsForProvisionalPage = new Multimap;
+        this._requestIdentifiersOfDiscardedProvisionalPage = new Set;
 
         this._sourceMapURLMap = new Map;
         this._downloadingSourceMaps = new Set;
@@ -298,7 +300,9 @@ WI.NetworkManager = class NetworkManager extends WI.Object
     {
         this._transitioningPageTarget = true;
         this._waitingForMainFrameResourceTreePayload = true;
-        this._networkEventsDuringPageTargetTransition = new Multimap;
+        this._networkEventsDuringPageTargetTransition = this._networkEventsForProvisionalPage;
+        this._networkEventsForProvisionalPage = new Multimap;
+        this._requestIdentifiersOfDiscardedProvisionalPage.clear();
 
         // Under Site Isolation, the new page target describes frames in other processes only as placeholders, so merge the
         // aggregated tree after the bootstrap.
@@ -803,14 +807,12 @@ WI.NetworkManager = class NetworkManager extends WI.Object
 
     resourceRequestWillBeSent(requestIdentifier, frameIdentifier, loaderIdentifier, request, type, redirectResponse, timestamp, walltime, initiator, targetId)
     {
-        // Ignore this while waiting for the whole frame/resource tree.
-        if (this._waitingForMainFrameResourceTreePayload) {
-            const isFirst = true;
-            this._deferNetworkEventDuringPageTargetTransition(requestIdentifier, isFirst, (args) => {
-                this.resourceRequestWillBeSent(args.requestIdentifier, args.frameIdentifier, args.loaderIdentifier, args.request, args.type, args.redirectResponse, args.timestamp, args.walltime, args.initiator, args.targetId);
-            }, {frameIdentifier, loaderIdentifier, request, type, redirectResponse, timestamp, walltime, initiator, targetId});
+        const isFirst = true;
+        let deferred = this._deferNetworkEventIfNeeded(requestIdentifier, isFirst, (args) => {
+            this.resourceRequestWillBeSent(args.requestIdentifier, args.frameIdentifier, args.loaderIdentifier, args.request, args.type, args.redirectResponse, args.timestamp, args.walltime, args.initiator, args.targetId);
+        }, {frameIdentifier, loaderIdentifier, request, type, redirectResponse, timestamp, walltime, initiator, targetId});
+        if (deferred)
             return;
-        }
 
         var elapsedTime = WI.timelineManager.computeElapsedTime(timestamp);
         let resource = this._resourceRequestIdentifierMap.get(requestIdentifier);
@@ -987,14 +989,12 @@ WI.NetworkManager = class NetworkManager extends WI.Object
 
     resourceRequestDidReceiveResponse(requestIdentifier, frameIdentifier, loaderIdentifier, type, response, timestamp)
     {
-        // Ignore this while waiting for the whole frame/resource tree.
-        if (this._waitingForMainFrameResourceTreePayload) {
-            const isFirst = false;
-            this._deferNetworkEventDuringPageTargetTransition(requestIdentifier, isFirst, (args) => {
-                this.resourceRequestDidReceiveResponse(args.requestIdentifier, args.frameIdentifier, args.loaderIdentifier, args.type, args.response, args.timestamp);
-            }, {frameIdentifier, loaderIdentifier, type, response, timestamp});
+        const isFirst = false;
+        let deferred = this._deferNetworkEventIfNeeded(requestIdentifier, isFirst, (args) => {
+            this.resourceRequestDidReceiveResponse(args.requestIdentifier, args.frameIdentifier, args.loaderIdentifier, args.type, args.response, args.timestamp);
+        }, {frameIdentifier, loaderIdentifier, type, response, timestamp});
+        if (deferred)
             return;
-        }
 
         var elapsedTime = WI.timelineManager.computeElapsedTime(timestamp);
         let resource = this._resourceRequestIdentifierMap.get(requestIdentifier);
@@ -1036,14 +1036,12 @@ WI.NetworkManager = class NetworkManager extends WI.Object
 
     resourceRequestDidReceiveData(requestIdentifier, dataLength, encodedDataLength, timestamp)
     {
-        // Ignore this while waiting for the whole frame/resource tree.
-        if (this._waitingForMainFrameResourceTreePayload) {
-            const isFirst = false;
-            this._deferNetworkEventDuringPageTargetTransition(requestIdentifier, isFirst, (args) => {
-                this.resourceRequestDidReceiveData(args.requestIdentifier, args.dataLength, args.encodedDataLength, args.timestamp);
-            }, {dataLength, encodedDataLength, timestamp});
+        const isFirst = false;
+        let deferred = this._deferNetworkEventIfNeeded(requestIdentifier, isFirst, (args) => {
+            this.resourceRequestDidReceiveData(args.requestIdentifier, args.dataLength, args.encodedDataLength, args.timestamp);
+        }, {dataLength, encodedDataLength, timestamp});
+        if (deferred)
             return;
-        }
 
         let resource = this._resourceRequestIdentifierMap.get(requestIdentifier);
         var elapsedTime = WI.timelineManager.computeElapsedTime(timestamp);
@@ -1062,14 +1060,12 @@ WI.NetworkManager = class NetworkManager extends WI.Object
 
     resourceRequestDidFinishLoading(requestIdentifier, timestamp, sourceMapURL, metrics)
     {
-        // Ignore this while waiting for the whole frame/resource tree.
-        if (this._waitingForMainFrameResourceTreePayload) {
-            const isFirst = false;
-            this._deferNetworkEventDuringPageTargetTransition(requestIdentifier, isFirst, (args) => {
-                this.resourceRequestDidFinishLoading(args.requestIdentifier, args.timestamp, args.sourceMapURL, args.metrics);
-            }, {timestamp, sourceMapURL, metrics});
+        const isFirst = false;
+        let deferred = this._deferNetworkEventIfNeeded(requestIdentifier, isFirst, (args) => {
+            this.resourceRequestDidFinishLoading(args.requestIdentifier, args.timestamp, args.sourceMapURL, args.metrics);
+        }, {timestamp, sourceMapURL, metrics});
+        if (deferred)
             return;
-        }
 
         // By now we should always have the Resource. Either it was fetched when the inspector first opened with
         // Page.getResourceTree, or it was a currently loading resource that we learned about in resourceRequestDidReceiveResponse.
@@ -1092,14 +1088,12 @@ WI.NetworkManager = class NetworkManager extends WI.Object
 
     resourceRequestDidFailLoading(requestIdentifier, canceled, timestamp, errorText)
     {
-        // Ignore this while waiting for the whole frame/resource tree.
-        if (this._waitingForMainFrameResourceTreePayload) {
-            const isFirst = false;
-            this._deferNetworkEventDuringPageTargetTransition(requestIdentifier, isFirst, (args) => {
-                this.resourceRequestDidFailLoading(args.requestIdentifier, args.canceled, args.timestamp, args.errorText);
-            }, {canceled, timestamp, errorText});
+        const isFirst = false;
+        let deferred = this._deferNetworkEventIfNeeded(requestIdentifier, isFirst, (args) => {
+            this.resourceRequestDidFailLoading(args.requestIdentifier, args.canceled, args.timestamp, args.errorText);
+        }, {canceled, timestamp, errorText});
+        if (deferred)
             return;
-        }
 
         // By now we should always have the Resource. Either it was fetched when the inspector first opened with
         // Page.getResourceTree, or it was a currently loading resource that we learned about in resourceRequestDidReceiveResponse.
@@ -1662,6 +1656,45 @@ WI.NetworkManager = class NetworkManager extends WI.Object
                 return;
             this._mergeAggregatedResourceTreePayload(error, mainFramePayload);
         });
+    }
+
+    // Returns true if the event is deferred, or dropped, until the page target transitions.
+    _deferNetworkEventIfNeeded(requestIdentifier, isFirst, callback, args)
+    {
+        if (this._requestIdentifiersOfDiscardedProvisionalPage.has(requestIdentifier))
+            return true;
+
+        if (this._waitingForMainFrameResourceTreePayload) {
+            this._deferNetworkEventDuringPageTargetTransition(requestIdentifier, isFirst, callback, args);
+            return true;
+        }
+
+        if (!this._isNetworkEventForProvisionalPage(requestIdentifier, isFirst, args))
+            return false;
+
+        this._networkEventsForProvisionalPage.add(requestIdentifier, {isFirst, callback, args});
+        return true;
+    }
+
+    // Under Site Isolation, Network events come through the backend target, which doesn't hold them until the
+    // provisional page target commits, so the request of the new main document arrives before the transition.
+    _isNetworkEventForProvisionalPage(requestIdentifier, isFirst, args)
+    {
+        if (this._networkEventsForProvisionalPage.has(requestIdentifier))
+            return true;
+
+        if (!this._enabledNetworkForSiteIsolation)
+            return false;
+
+        if (!isFirst || args.type !== InspectorBackend.Enum.Page.ResourceType.Document)
+            return false;
+
+        // A request for a known or attached frame isn't for the new main frame. Protocol frame identifiers include the
+        // hosting process, so the new main frame is unknown here even when the new process keeps the main frame.
+        if (this.frameForIdentifier(args.frameIdentifier) || this._parentFrameIdentifierForAttachedFrameMap.has(args.frameIdentifier))
+            return false;
+
+        return WI.targetManager.targets.some((target) => target.type === WI.TargetType.Page && target.isProvisional);
     }
 
     _deferNetworkEventDuringPageTargetTransition(requestIdentifier, isFirst, callback, args)
@@ -2287,6 +2320,15 @@ WI.NetworkManager = class NetworkManager extends WI.Object
     _handleTargetRemoved(event)
     {
         let {target} = event.data;
+        if (target.type === WI.TargetType.Page && target.isProvisional) {
+            // No main frame takes the held requests, and none is listed already, since protocol request identifiers
+            // include the process. Their process can still report them later if it hosts other frames of this page.
+            for (let requestIdentifier of this._networkEventsForProvisionalPage.keys())
+                this._requestIdentifiersOfDiscardedProvisionalPage.add(requestIdentifier);
+            this._networkEventsForProvisionalPage.clear();
+            return;
+        }
+
         if (!(target instanceof WI.FrameTarget))
             return;
 

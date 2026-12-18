@@ -321,18 +321,33 @@ void WebPageInspectorController::didCreateProvisionalPage(ProvisionalPageProxy& 
 {
     addTarget(PageInspectorTargetProxy::create(provisionalPage, getTargetID(provisionalPage), Inspector::InspectorTargetType::Page));
 
-    if (shouldManageFrameTargets()) {
-        constexpr bool isProvisional = true;
-        addTarget(makeUnique<FrameInspectorTargetProxy>(mainFrameID, mainFrameProcess, isProvisional));
-    }
+    if (!shouldManageFrameTargets())
+        return;
+
+    constexpr bool isProvisional = true;
+    addTarget(makeUnique<FrameInspectorTargetProxy>(mainFrameID, mainFrameProcess, isProvisional));
+
+    // The new process loads the main document before the provisional page commits, so register it now.
+    if (m_networkAgent)
+        m_networkAgent->registerProvisionalPage(provisionalPage);
+    if (m_pageAgent)
+        m_pageAgent->registerProvisionalPage(provisionalPage);
 }
 
 void WebPageInspectorController::willDestroyProvisionalPage(const ProvisionalPageProxy& provisionalPage, WebCore::FrameIdentifier mainFrameID, WebCore::ProcessIdentifier mainFrameProcessID)
 {
     removeTarget(getTargetID(provisionalPage));
 
-    if (shouldManageFrameTargets())
-        removeTarget(FrameInspectorTarget::toTargetID(mainFrameID, mainFrameProcessID));
+    if (!shouldManageFrameTargets())
+        return;
+
+    removeTarget(FrameInspectorTarget::toTargetID(mainFrameID, mainFrameProcessID));
+
+    // Only a discarded provisional page gets here. On commit, didCommitProvisionalPage carries its registration over.
+    if (m_networkAgent)
+        m_networkAgent->unregisterProvisionalPage(provisionalPage);
+    if (m_pageAgent)
+        m_pageAgent->unregisterProvisionalPage(provisionalPage);
 }
 
 void WebPageInspectorController::didCommitProvisionalPage(std::optional<WebCore::FrameIdentifier> oldMainFrameID, WebCore::ProcessIdentifier oldProcessID, WebCore::PageIdentifier oldWebPageID, WebCore::PageIdentifier newWebPageID, ShouldNotifyWebProcess shouldNotifyWebProcess)
@@ -437,9 +452,14 @@ void WebPageInspectorController::didCommitProvisionalPage(std::optional<WebCore:
     if (m_networkAgent)
         unregisterFramesNotInCommittedTree(*m_networkAgent);
 
-    // Unlike a provisional frame, a provisional page does not register its process when it is created. Subframes of a
-    // restored page, including those created before this commit, get their targets and registrations here too.
-    // FIXME <https://webkit.org/b/328737>: Register the main frame when the provisional page is created, so the main document's Network and Page messages are not dropped before commit.
+    // The registration made in didCreateProvisionalPage now belongs to the committed main frame.
+    auto mainFrameID = committedFrames.first()->frameID();
+    if (m_pageAgent)
+        m_pageAgent->didCommitProvisionalFrame(mainFrameID);
+    if (m_networkAgent)
+        m_networkAgent->didCommitProvisionalFrame(mainFrameID);
+
+    // Subframes of a restored page, including those created before this commit, get their targets and registrations here.
     for (auto& frame : borrow(committedFrames))
         attachFrame(frame);
 

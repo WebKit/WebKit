@@ -1,0 +1,16 @@
+Test that Network.setExtraHTTPHeaders applies to the document of a cross-site main frame navigation into another process, and to later requests of the new page.
+
+
+== Running test suite: SiteIsolation.Network.MainFrameCrossSiteNavigationExtraHTTPHeaders
+-- Running test case: SiteIsolation.Network.MainFrameCrossSiteNavigationExtraHTTPHeaders.SetBeforeNavigation
+PASS: Should start on 127.0.0.1.
+PASS: Should send one request for the document.
+PASS: The document request should carry the extra HTTP header.
+
+-- Running test case: SiteIsolation.Network.MainFrameCrossSiteNavigationExtraHTTPHeaders.SetWhileProvisional
+PASS: Provisional frame target should be paused.
+PASS: Should send one request for the document.
+PASS: The document request should carry the extra HTTP header.
+PASS: Should report a fetch from the new main frame.
+PASS: The fetch should carry the extra HTTP header.
+
