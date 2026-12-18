@@ -181,7 +181,9 @@ bool NonFastScrollableRegionOverlay::updateRegion()
     bool regionChanged = false;
 
     if (RefPtr scrollingCoordinator = page->scrollingCoordinator()) {
-        EventTrackingRegions eventTrackingRegions = scrollingCoordinator->absoluteEventTrackingRegions();
+        EventTrackingRegions eventTrackingRegions;
+        if (RefPtr rootFrame = protect(overlay())->frameForGeometry())
+            eventTrackingRegions = scrollingCoordinator->absoluteEventTrackingRegionsForFrame(*rootFrame);
 
         if (eventTrackingRegions != m_eventTrackingRegions) {
             m_eventTrackingRegions = eventTrackingRegions;
@@ -232,6 +234,8 @@ void NonFastScrollableRegionOverlay::drawRect(PageOverlay& pageOverlay, Graphics
     font.update(nullptr);
 
     auto drawLegend = [&] (const Color& color, ASCIILiteral text) {
+        if (pageOverlay.isScopedToFrame())
+            return;
         context.setFillColor(color);
         context.fillRect(legendRect);
         drawRightAlignedText(text, context, font, legendRect.location());
@@ -848,6 +852,11 @@ void DebugPageOverlays::showRegionOverlay(Page& page, RegionType regionType)
 
 void DebugPageOverlays::hideRegionOverlay(Page& page, RegionType regionType)
 {
+    if (regionType == RegionType::NonFastScrollableRegion) {
+        for (auto& visualizer : m_rootFrameNonFastScrollableRegionOverlays.take(page))
+            page.pageOverlayController().uninstallPageOverlay(protect(visualizer->overlay()), PageOverlay::FadeMode::DoNotFade);
+    }
+
     auto it = m_pageRegionOverlays.find(page);
     if (it == m_pageRegionOverlays.end())
         return;
@@ -867,6 +876,16 @@ void DebugPageOverlays::regionChanged(LocalFrame& frame, RegionType regionType)
 
     if (auto* visualizer = regionOverlayForPage(*page, regionType))
         visualizer->setRegionChanged();
+
+    if (regionType != RegionType::NonFastScrollableRegion)
+        return;
+
+    auto it { m_rootFrameNonFastScrollableRegionOverlays.find(*page) };
+    if (it == m_rootFrameNonFastScrollableRegionOverlays.end())
+        return;
+
+    for (auto& visualizer : it->value)
+        visualizer->setRegionChanged();
 }
 
 bool DebugPageOverlays::hasOverlaysForPage(Page& page) const
@@ -876,8 +895,45 @@ bool DebugPageOverlays::hasOverlaysForPage(Page& page) const
 
 void DebugPageOverlays::updateRegionIfNecessary(Page& page, RegionType regionType)
 {
-    if (RefPtr visualizer = regionOverlayForPage(page, regionType))
+    RefPtr visualizer { regionOverlayForPage(page, regionType) };
+    if (!visualizer)
+        return;
+
+    visualizer->recomputeRegion();
+
+    // With IOS_TOUCH_EVENTS, absoluteEventTrackingRegionsForFrame() handles only the main frame.
+#if !ENABLE(IOS_TOUCH_EVENTS)
+    if (regionType == RegionType::NonFastScrollableRegion)
+        updateRootFrameNonFastScrollableRegionOverlays(page);
+#endif
+}
+
+void DebugPageOverlays::updateRootFrameNonFastScrollableRegionOverlays(Page& page)
+{
+    Vector<Ref<RegionOverlay>> visualizers;
+    for (auto& visualizer : m_rootFrameNonFastScrollableRegionOverlays.take(page)) {
+        RefPtr rootFrame { visualizer->overlay().associatedFrame() };
+        if (rootFrame && page.rootFrames().contains(*rootFrame))
+            visualizers.append(WTF::move(visualizer));
+        else
+            page.pageOverlayController().uninstallPageOverlay(protect(visualizer->overlay()), PageOverlay::FadeMode::DoNotFade);
+    }
+
+    for (auto& rootFrame : page.rootFrames()) {
+        if (rootFrame->isMainFrame() || !rootFrame->view())
+            continue;
+        if (visualizers.containsIf([&rootFrame](auto& visualizer) { return visualizer->overlay().associatedFrame() == rootFrame.ptr(); }))
+            continue;
+        Ref visualizer { RegionOverlay::create(page, RegionType::NonFastScrollableRegion) };
+        visualizer->overlay().setAssociatedFrame(rootFrame);
+        page.pageOverlayController().installPageOverlay(protect(visualizer->overlay()), PageOverlay::FadeMode::DoNotFade);
+        visualizers.append(WTF::move(visualizer));
+    }
+
+    for (auto& visualizer : borrow(visualizers))
         visualizer->recomputeRegion();
+
+    m_rootFrameNonFastScrollableRegionOverlays.set(page, WTF::move(visualizers));
 }
 
 RegionOverlay* DebugPageOverlays::regionOverlayForPage(Page& page, RegionType regionType) const
