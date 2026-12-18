@@ -1,0 +1,9 @@
+<!DOCTYPE html>
+<title>Reference</title>
+<style>
+.line { font: 20px/30px monospace; color: transparent; }
+.ref { display: inline-block; width: 20px; height: 20px; background: blue; }
+.box { display: inline-flex; box-sizing: border-box; border: 3px solid black; padding: 5px 4px; width: 70px; background: green; vertical-align: baseline; }
+</style>
+<p style="color: black">The bottom of the blue square should line up with the bottom of the first line of the green box.</p>
+<div class="line">X<span class="ref"></span><span class="box"><span>aa bb cc</span></span>X</div>

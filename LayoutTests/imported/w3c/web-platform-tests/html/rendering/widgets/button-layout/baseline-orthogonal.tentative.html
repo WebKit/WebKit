@@ -1,0 +1,16 @@
+<!DOCTYPE html>
+<title>Orthogonal buttons synthesize their baseline from their content box</title>
+<link rel="author" title="Tim Nguyen" href="https://github.com/nt1m">
+<link rel="help" href="https://html.spec.whatwg.org/multipage/rendering.html#button-layout">
+<link rel="help" href="https://drafts.csswg.org/css-align-3/#baseline-export">
+<link rel="match" href="baseline-orthogonal-ref.html">
+<style>
+.line { font-size: 0; line-height: 0; height: 70px; }
+.ref { display: inline-block; width: 20px; height: 20px; background: blue; }
+button { appearance: none; box-sizing: content-box; margin: 7px 0 11px; border: 0; padding: 10px 0 30px; width: 20px; height: 20px; background: green; font-size: 0; vertical-align: baseline; }
+.content { display: inline-block; width: 10px; height: 10px; }
+</style>
+<p>The bottom of each blue square should line up with the bottom of the top half of the green rectangle next to it.</p>
+<div class="line"><span class="ref"></span><button style="writing-mode: vertical-rl"><span class="content"></span></button></div>
+<div class="line"><span class="ref"></span><button style="writing-mode: vertical-lr"><span class="content"></span></button></div>
+<div class="line"><span class="ref"></span><button style="writing-mode: vertical-rl"></button></div>

@@ -379,9 +379,6 @@ static std::optional<LayoutUnit> baselineForBox(const RenderBox& renderBox)
 #endif
 
     if (CheckedPtr button = dynamicDowncast<RenderButton>(renderBox)) {
-        // The empty line of an empty <input type=button> doesn't give it a baseline.
-        if (!button->firstChild())
-            return { };
         // Unlike other scroll containers, a scrollable button keeps the baseline of its content (clamped like below).
         auto baseline = button->lastLineBaseline();
         if (baseline && (button->isScrollContainerX() || button->isScrollContainerY()))
@@ -427,15 +424,12 @@ static std::optional<LayoutUnit> baselineForBox(const RenderBox& renderBox)
     if (is<RenderMultiColumnSet>(renderBox))
         return renderBox.lastLineBaseline();
 
-    if (is<RenderMenuList>(renderBox))
-        return lastInflowBoxBaseline(downcast<RenderBlock>(renderBox));
-
     if (is<RenderTextControlInnerContainer>(renderBox)) {
         // The inner container is a flex box that behaves slightly differently, so check it before checking for flex.
         return lastInflowBoxBaseline(downcast<RenderBlock>(renderBox));
     }
 
-    if (isAnyOf<RenderFlexibleBox, RenderGrid>(renderBox))
+    if (isAnyOf<RenderFlexibleBox, RenderGrid, RenderMenuList>(renderBox))
         return renderBox.firstLineBaseline();
 
     if (renderBox.isFieldset()) {
@@ -569,9 +563,19 @@ static inline void setIntegrationBaseline(const RenderBox& renderBox, Layout::Bo
         return;
     }
 
+    auto isWritingModeRoot = rootWritingMode.computedWritingMode() != renderBox.writingMode().computedWritingMode();
+    auto baseline = rootWritingMode.prefersCentralBaseline() && !isWritingModeRoot ? AlignmentBaseline::Central : AlignmentBaseline::Alphabetic;
+
     if (is<RenderButton>(renderBox)) {
-        auto contentBoxBottom = rootWritingMode.isHorizontal() ? renderBox.borderTop() + renderBox.paddingTop() + renderBox.contentBoxHeight() : renderBox.borderRight() + renderBox.paddingRight() + renderBox.contentBoxWidth();
-        boxGeometry.setBaseline(marginBefore + contentBoxBottom);
+        // A button synthesizes its baseline from its content box instead of its margin box.
+        auto [spaceBeforeContentBox, contentBoxLogicalHeight] = [&] -> std::pair<LayoutUnit, LayoutUnit> {
+            if (rootWritingMode.isHorizontal())
+                return { renderBox.marginTop() + renderBox.borderTop() + renderBox.paddingTop(), renderBox.contentBoxHeight() };
+            if (rootWritingMode.isLineOverLeft())
+                return { renderBox.marginLeft() + renderBox.borderLeft() + renderBox.paddingLeft(), renderBox.contentBoxWidth() };
+            return { renderBox.marginRight() + renderBox.borderRight() + renderBox.paddingRight(), renderBox.contentBoxWidth() };
+        }();
+        boxGeometry.setBaseline(spaceBeforeContentBox + BaselineAlignment::synthesizedBaselineOffsetFromLineOverEdge(baseline, contentBoxLogicalHeight));
         return;
     }
 
@@ -581,8 +585,6 @@ static inline void setIntegrationBaseline(const RenderBox& renderBox, Layout::Bo
         return;
     }
 
-    auto isWritingModeRoot = rootWritingMode.computedWritingMode() != renderBox.writingMode().computedWritingMode();
-    auto baseline = rootWritingMode.prefersCentralBaseline() && !isWritingModeRoot ? AlignmentBaseline::Central : AlignmentBaseline::Alphabetic;
     boxGeometry.setSynthesizedBaseline(BaselineAlignment::synthesizedBaselineOffsetFromLineOverEdge(baseline, marginBoxLogicalHeight));
 }
 

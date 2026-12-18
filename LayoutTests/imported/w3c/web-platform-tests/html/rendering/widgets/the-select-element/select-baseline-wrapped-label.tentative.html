@@ -1,0 +1,12 @@
+<!DOCTYPE html>
+<title>A drop-down select whose label wraps takes the baseline of its first line</title>
+<link rel="author" title="Tim Nguyen" href="https://github.com/nt1m">
+<link rel="help" href="https://html.spec.whatwg.org/multipage/rendering.html#the-select-element-2">
+<link rel="match" href="select-baseline-wrapped-label-ref.html">
+<style>
+.line { font: 20px/30px monospace; color: transparent; }
+.ref { display: inline-block; width: 20px; height: 20px; background: blue; }
+.box { appearance: none; box-sizing: border-box; margin: 0; border: 3px solid black; border-radius: 0; padding: 5px 4px; width: 70px; white-space: normal; font: inherit; color: inherit; background: green; vertical-align: baseline; }
+</style>
+<p style="color: black">The bottom of the blue square should line up with the bottom of the first line of the green box.</p>
+<div class="line">X<span class="ref"></span><select class="box"><option>aa bb cc</option></select>X</div>
