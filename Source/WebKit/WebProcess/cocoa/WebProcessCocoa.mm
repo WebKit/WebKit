@@ -143,6 +143,7 @@
 #import <wtf/cocoa/TypeCastsCocoa.h>
 #import <wtf/cocoa/VectorCocoa.h>
 #import <wtf/darwin/DispatchExtras.h>
+#import <wtf/darwin/WeakLinking.h>
 #import <wtf/spi/darwin/SandboxSPI.h>
 #import <wtf/text/MakeString.h>
 
@@ -216,6 +217,10 @@
 #if PLATFORM(MAC) || PLATFORM(MACCATALYST)
 SOFT_LINK_FRAMEWORK_IN_UMBRELLA(ApplicationServices, HIServices)
 SOFT_LINK_FUNCTION_MAY_FAIL_FOR_SOURCE(WebKit, HIServices, _AXSetAuditTokenIsAuthenticatedCallback, void, (AXAuditTokenIsAuthenticatedCallback callback), (callback))
+#endif
+
+#if HAVE(IMAGEIO_CODEC_COMPARISON_TELEMETRY_HANDLER) && defined(CGIMAGESOURCESETCODECCOMPARISONTELEMETRYHANDLER_SUPPORTED)
+WTF_WEAK_LINK_FORCE_IMPORT(CGImageSourceSetCodecComparisonTelemetryHandler);
 #endif
 
 #if USE(APPLE_INTERNAL_SDK) && __has_include(<WebKitAdditions/WebProcessCocoaAdditionsBefore.mm>)
@@ -464,6 +469,10 @@ static std::optional<CodecComparisonTelemetryValue> codecComparisonTelemetryValu
 // to the Networking process, which sends it to CoreAnalytics.
 static void installImageIOCodecComparisonTelemetryHandler()
 {
+    // FIXME: Older ImageIO builds lack this symbol. Remove this check and the weak import after 2027-01-18.
+    if (!CGImageSourceSetCodecComparisonTelemetryHandler)
+        return;
+
     CGImageSourceSetCodecComparisonTelemetryHandler(^(CFStringRef eventName, CFDictionaryRef payload) {
         if (!eventName || !payload)
             return;
