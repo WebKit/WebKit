@@ -639,4 +639,66 @@ TEST(WTF_Deque, UncheckedAppend)
         EXPECT_EQ(i, inlineDeque.takeFirst().value());
 }
 
+TEST(WTF_DequeDeathTest, FirstOnEmptyDequeCrashes)
+{
+    auto shouldCrash = [] {
+        Deque<int> deque;
+        deque.first();
+    };
+    ASSERT_DEATH_IF_SUPPORTED(shouldCrash(), "");
+}
+
+TEST(WTF_DequeDeathTest, LastOnEmptyDequeCrashes)
+{
+    auto shouldCrash = [] {
+        Deque<int> deque;
+        deque.last();
+    };
+    ASSERT_DEATH_IF_SUPPORTED(shouldCrash(), "");
+}
+
+TEST(WTF_DequeDeathTest, FirstOnEmptiedDequeWithCapacityCrashes)
+{
+    auto shouldCrash = [] {
+        Deque<int> deque;
+        deque.append(1);
+        deque.removeFirst();
+        deque.first();
+    };
+    ASSERT_DEATH_IF_SUPPORTED(shouldCrash(), "");
+}
+
+TEST(WTF_DequeDeathTest, LastOnEmptiedDequeWithCapacityCrashes)
+{
+    auto shouldCrash = [] {
+        Deque<int> deque;
+        deque.append(1);
+        deque.removeLast();
+        deque.last();
+    };
+    ASSERT_DEATH_IF_SUPPORTED(shouldCrash(), "");
+}
+
+TEST(WTF_DequeDeathTest, TakeFirstOnEmptiedDequeWithCapacityCrashes)
+{
+    auto shouldCrash = [] {
+        Deque<int> deque;
+        deque.append(1);
+        deque.takeFirst();
+        deque.takeFirst();
+    };
+    ASSERT_DEATH_IF_SUPPORTED(shouldCrash(), "");
+}
+
+TEST(WTF_DequeDeathTest, TakeLastOnEmptiedDequeWithCapacityCrashes)
+{
+    auto shouldCrash = [] {
+        Deque<int> deque;
+        deque.append(1);
+        deque.takeLast();
+        deque.takeLast();
+    };
+    ASSERT_DEATH_IF_SUPPORTED(shouldCrash(), "");
+}
+
 } // namespace TestWebKitAPI

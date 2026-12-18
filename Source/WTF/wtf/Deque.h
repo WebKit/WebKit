@@ -79,12 +79,12 @@ public:
     
     template<typename U> bool contains(const U&) const;
 
-    T& first() LIFETIME_BOUND { return m_buffer.capacitySpan()[m_start]; }
-    const T& first() const LIFETIME_BOUND { return m_buffer.capacitySpan()[m_start]; }
+    T& first() LIFETIME_BOUND { RELEASE_ASSERT(!isEmpty()); return m_buffer.capacitySpan()[m_start]; }
+    const T& first() const LIFETIME_BOUND { RELEASE_ASSERT(!isEmpty()); return m_buffer.capacitySpan()[m_start]; }
     T takeFirst();
 
-    T& last() LIFETIME_BOUND { return m_buffer.capacitySpan()[(m_end - 1) & m_capacityMask]; }
-    const T& last() const LIFETIME_BOUND { return m_buffer.capacitySpan()[(m_end - 1) & m_capacityMask]; }
+    T& last() LIFETIME_BOUND { RELEASE_ASSERT(!isEmpty()); return m_buffer.capacitySpan()[(m_end - 1) & m_capacityMask]; }
+    const T& last() const LIFETIME_BOUND { RELEASE_ASSERT(!isEmpty()); return m_buffer.capacitySpan()[(m_end - 1) & m_capacityMask]; }
     T takeLast();
 
     void append(T&& value) { append<T>(std::forward<T>(value)); }
