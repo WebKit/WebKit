@@ -29,6 +29,7 @@
 #include "ConstantValue.h"
 #include "Token.h"
 #include <charconv>
+#include <limits>
 #include <wtf/Borrow.h>
 #include <wtf/FastFloat.h>
 #include <wtf/SortedArrayMap.h>
@@ -664,6 +665,43 @@ bool Lexer<T>::isAtEndOfFile() const
     return false;
 }
 
+// https://www.w3.org/TR/WGSL/#numeric-literals
+// stringToDouble rounds hex float significands wider than 53 bits, which can mask inexact f32/f16
+// literals (e.g. 0x1.00000000000001p0f rounds to 1.0 in double). Reject significands that cannot
+// be represented exactly in double so the round-trip check in convert() is exact.
+enum class HexFloatSignificandPrecision : uint8_t { Zero, ExactInDouble, InexactInDouble };
+
+static HexFloatSignificandPrecision hexFloatSignificandPrecision(std::span<const char> literal)
+{
+    ASSERT(literal.size() >= 2 && literal[0] == '0' && (literal[1] == 'x' || literal[1] == 'X'));
+    int64_t bitIndex = 0;
+    std::optional<int64_t> firstOneBit;
+    int64_t lastOneBit = 0;
+
+    for (char c : literal.subspan(2)) {
+        if (c == 'p' || c == 'P')
+            break;
+        if (c == '.')
+            continue;
+        if (uint8_t nibble = toASCIIHexValue(c)) {
+            for (int bit = 0; bit < 4; ++bit) {
+                if (nibble & (8 >> bit)) {
+                    if (!firstOneBit)
+                        firstOneBit = bitIndex + bit;
+                    lastOneBit = bitIndex + bit;
+                }
+            }
+        }
+        bitIndex += 4;
+    }
+
+    if (!firstOneBit)
+        return HexFloatSignificandPrecision::Zero;
+    if (lastOneBit - *firstOneBit + 1 > std::numeric_limits<double>::digits)
+        return HexFloatSignificandPrecision::InexactInDouble;
+    return HexFloatSignificandPrecision::ExactInDouble;
+}
+
 template <typename T>
 Token Lexer<T>::lexNumber()
 {
@@ -1071,13 +1109,23 @@ Token Lexer<T>::lexNumber()
             break;
         }
         case 'f': {
-            if (auto result = convertFloat<float>(value))
+            if (auto result = convertFloat<float>(value)) {
+                if constexpr (std::is_floating_point_v<decltype(value)>) {
+                    if (isHex && static_cast<double>(*result) != value)
+                        break;
+                }
                 return makeFloatToken(TokenType::FloatLiteral, *result);
+            }
             break;
         }
         case 'h':
-            if (auto result = convertFloat<half>(value))
+            if (auto result = convertFloat<half>(value)) {
+                if constexpr (std::is_floating_point_v<decltype(value)>) {
+                    if (isHex && static_cast<double>(*result) != value)
+                        break;
+                }
                 return makeFloatToken(TokenType::HalfLiteral, *result);
+            }
             break;
         default:
             if constexpr (std::is_floating_point_v<decltype(value)>) {
@@ -1112,9 +1160,17 @@ Token Lexer<T>::lexNumber()
     for (unsigned i = 0; i < length; ++i)
         buffer[i] = start[i];
     buffer[length] = '\0';
+    auto significandPrecision = HexFloatSignificandPrecision::Zero;
+    if (suffix == 'f' || suffix == 'h') {
+        significandPrecision = hexFloatSignificandPrecision(borrow(buffer)->span().first(length));
+        if (significandPrecision == HexFloatSignificandPrecision::InexactInDouble)
+            return makeToken(TokenType::Invalid);
+    }
     size_t parsedLength;
     auto maybeResult = stringToDouble(borrow(buffer)->span(), parsedLength);
     if (!maybeResult || parsedLength != length)
+        return makeToken(TokenType::Invalid);
+    if ((suffix == 'f' || suffix == 'h') && significandPrecision != HexFloatSignificandPrecision::Zero && !*maybeResult)
         return makeToken(TokenType::Invalid);
     return convert(*maybeResult);
 }
