@@ -114,6 +114,9 @@ private final class CompressionDictionaryServer {
         case "/data/redirect-to-other":
             try await redirect(to: "/other", on: connection)
 
+        case "/data/redirect-to-unadvertised":
+            try await redirect(to: "/unadvertised", on: connection)
+
         case "/data/redirect-cross-origin":
             // The page is on 127.0.0.1, so localhost on the same port is another origin.
             let target = try requireNonNil(localhostOrigin).appending(path: "data/dcb").absoluteString
@@ -195,6 +198,22 @@ private func fetchText(_ path: String, options: [String: Any] = [:], in webView:
         """
         try {
             return await (await fetch(path, options)).text();
+        } catch {
+            return 'error';
+        }
+        """
+    }
+}
+
+/// Fetches a path, and describes the response as its `Content-Encoding` and body size, or as `"error"` if the fetch fails.
+@MainActor
+private func fetchContentEncodingAndSize(_ path: String, in webView: WKWebView) async throws -> String {
+    try await webView.callJavaScript(returning: String.self, arguments: ["path": path]) {
+        """
+        try {
+            const response = await fetch(path);
+            const body = await response.arrayBuffer();
+            return `${response.headers.get('Content-Encoding')} ${body.byteLength}`;
         } catch {
             return 'error';
         }
@@ -305,6 +324,32 @@ struct CompressionDictionaryTests {
             webView.load(request)
             _ = await navigationDelegate.waitForDidFailProvisionalNavigation()
             expectEqual(server.requests["/unadvertised"]?.headerField("Available-Dictionary"), availableDictionary)
+        }
+    }
+
+    @Test
+    func unsolicitedDCBKeepsContentEncoding() async throws {
+        let server = CompressionDictionaryServer()
+        try await withCompressionDictionaryPage(server: server) { webView, _, _ in
+            try await registerDictionary(in: webView)
+
+            // /unadvertised does not match the dictionary, so its request names no dictionary, whether it is loaded
+            // directly or after a redirect from a URL that matches. Nothing decodes the dcb body, so the response must
+            // keep its Content-Encoding rather than hand the page the encoded body as if it were decoded.
+            for path in ["/unadvertised", "/data/redirect-to-unadvertised"] {
+                server.removeAllRequests()
+
+                let response = try await fetchContentEncodingAndSize(path, in: webView)
+                expectEqual(response, "dcb \(dcbData.count)", "\(path)")
+
+                if path == "/data/redirect-to-unadvertised" {
+                    expectEqual(server.requests[path]?.headerField("Available-Dictionary"), availableDictionary)
+                }
+
+                let unadvertised = try requireNonNil(server.requests["/unadvertised"], "\(path)")
+                expectNil(unadvertised.headerField("Available-Dictionary"), "\(path)")
+                expectNil(unadvertised.headerField("Dictionary-ID"), "\(path)")
+            }
         }
     }
 
