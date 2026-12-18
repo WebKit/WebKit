@@ -44,6 +44,7 @@
 #include "LegacyRenderSVGRoot.h"
 #include "LocalFrame.h"
 #include "MaskPainter.h"
+#include "ObjectSizeNegotiation.h"
 #include "PositionedLayoutConstraints.h"
 #include "PaintInfoInlines.h"
 #include "RenderBlock.h"
@@ -88,12 +89,9 @@ namespace WebCore {
 
 WTF_MAKE_TZONE_ALLOCATED_IMPL(RenderReplaced);
 
-const int cDefaultWidth = 300;
-const int cDefaultHeight = 150;
-
 RenderReplaced::RenderReplaced(Type type, Element& element, UniqueRef<Style::ComputedStyle>&& style, OptionSet<ReplacedFlag> flags)
     : RenderBox(type, element, WTF::move(style), { }, flags)
-    , m_intrinsicSize(cDefaultWidth, cDefaultHeight)
+    , m_intrinsicSize(ObjectSizeNegotiation::defaultObjectSize)
 {
     ASSERT(element.isReplaced(&this->style()) || type == Type::Image);
     setBlockLevelReplacedOrAtomicInline(true);
@@ -175,9 +173,7 @@ void RenderReplaced::layout()
 
 void RenderReplaced::intrinsicSizeChanged()
 {
-    int scaledWidth = static_cast<int>(cDefaultWidth * style().usedZoom());
-    int scaledHeight = static_cast<int>(cDefaultHeight * style().usedZoom());
-    m_intrinsicSize = IntSize(scaledWidth, scaledHeight);
+    m_intrinsicSize = flooredIntSize(ObjectSizeNegotiation::defaultObjectSize * style().usedZoom());
     setNeedsLayoutAndInvalidateContentLogicalWidths();
 }
 
@@ -360,9 +356,9 @@ void RenderReplaced::computeIntrinsicSizesConstrainedByTransferredMinMaxSizes(Fl
         auto sizeToCache = isHorizontalWritingMode() ? intrinsicSize : intrinsicSize.transposedSize();
         if (embeddedSVGRoot() && isRenderWidget()) {
             if (!sizeToCache.width())
-                sizeToCache.setWidth(cDefaultWidth);
+                sizeToCache.setWidth(ObjectSizeNegotiation::defaultObjectSize.width());
             if (!sizeToCache.height())
-                sizeToCache.setHeight(cDefaultHeight);
+                sizeToCache.setHeight(ObjectSizeNegotiation::defaultObjectSize.height());
             m_intrinsicSize = LayoutSize(sizeToCache);
         } else if (!intrinsicRatio.isEmpty() && !intrinsicSize.isZero())
             m_intrinsicSize = LayoutSize(sizeToCache);
@@ -712,7 +708,7 @@ LayoutUnit RenderReplaced::computeReplacedLogicalWidth(IsComputingIntrinsicSize 
             // Otherwise, if 'width' has a computed value of 'auto', but none of the conditions above are met, then the used value of 'width' becomes 300px. If 300px is too
             // wide to fit the device, UAs should use the width of the largest rectangle that has a 2:1 ratio and fits the device instead.
             // Note: We fall through and instead return intrinsicLogicalWidth() here - to preserve existing WebKit behavior, which might or might not be correct, or desired.
-            // Changing this to return cDefaultWidth, will affect lots of test results. Eg. some tests assume that a blank <img> tag (which implies width/height=auto)
+            // Changing this to return the default object width, will affect lots of test results. Eg. some tests assume that a blank <img> tag (which implies width/height=auto)
             // has no intrinsic size, which is wrong per CSS 2.1, but matches our behavior since a long time.
         }
 

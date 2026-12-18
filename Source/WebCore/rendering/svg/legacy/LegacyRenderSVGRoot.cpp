@@ -34,6 +34,7 @@
 #include "LegacyRenderSVGResourceContainer.h"
 #include "LocalFrame.h"
 #include "NaturalDimensions.h"
+#include "ObjectSizeNegotiation.h"
 #include "Page.h"
 #include "PaintDispatcher.h"
 #include "RenderBoxInlines.h"
@@ -61,18 +62,15 @@ namespace WebCore {
 
 WTF_MAKE_TZONE_ALLOCATED_IMPL(LegacyRenderSVGRoot);
 
-const int legacySVGRootDefaultWidth = 300;
-const int legacySVGRootDefaultHeight = 150;
-
 LegacyRenderSVGRoot::LegacyRenderSVGRoot(SVGSVGElement& element, UniqueRef<Style::ComputedStyle>&& style)
     : RenderReplaced(Type::LegacySVGRoot, element, WTF::move(style), ReplacedFlag::UsesBoundaryCaching)
 {
     ASSERT(isLegacyRenderSVGRoot());
     LayoutSize intrinsicSize(computeIntrinsicSize());
     if (!element.hasIntrinsicWidth())
-        intrinsicSize.setWidth(legacySVGRootDefaultWidth);
+        intrinsicSize.setWidth(ObjectSizeNegotiation::defaultObjectSize.width());
     if (!element.hasIntrinsicHeight())
-        intrinsicSize.setHeight(legacySVGRootDefaultHeight);
+        intrinsicSize.setHeight(ObjectSizeNegotiation::defaultObjectSize.height());
     setIntrinsicSize(intrinsicSize);
 }
 
@@ -167,7 +165,7 @@ LayoutUnit LegacyRenderSVGRoot::computeReplacedLogicalWidth(IsComputingIntrinsic
         if (!element->hasIntrinsicWidth()) {
             FloatSize viewBoxSize = element->currentViewBoxRect().size();
             if (!viewBoxSize.isEmpty()) {
-                float height = element->hasIntrinsicHeight() ? element->intrinsicHeight() : legacySVGRootDefaultHeight;
+                float height = element->hasIntrinsicHeight() ? element->intrinsicHeight() : ObjectSizeNegotiation::defaultObjectSize.height();
                 double ratio = viewBoxSize.width() / viewBoxSize.height();
                 return computeReplacedLogicalWidthRespectingMinMaxWidth(LayoutUnit(height * ratio), isComputingIntrinsicSize);
             }

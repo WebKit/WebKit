@@ -38,6 +38,7 @@
 #include "MediaPlayer.h"
 #include "MediaPlayerEnums.h"
 #include "NaturalDimensions.h"
+#include "ObjectSizeNegotiation.h"
 #include "Page.h"
 #include "PaintInfo.h"
 #include "RenderBoxInlines.h"
@@ -83,11 +84,7 @@ void RenderVideo::visibleInViewportStateChanged()
 
 IntSize RenderVideo::defaultSize()
 {
-    // These values are specified in the spec.
-    static const int cDefaultWidth = 300;
-    static const int cDefaultHeight = 150;
-
-    return IntSize(cDefaultWidth, cDefaultHeight);
+    return flooredIntSize(ObjectSizeNegotiation::defaultObjectSize);
 }
 
 void RenderVideo::intrinsicSizeChanged()
