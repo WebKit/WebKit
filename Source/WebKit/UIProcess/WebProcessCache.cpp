@@ -116,7 +116,7 @@ bool WebProcessCache::canCacheProcess(WebProcessProxy& process) const
         }
     }
 
-    if (MemoryPressureHandler::singleton().isUnderMemoryPressure()) {
+    if (WebProcessPool::shouldAvoidIdleProcessesDueToMemoryPressure()) {
         WEBPROCESSCACHE_RELEASE_LOG("canCacheProcess: Not caching process because we are under memory pressure", process.processID());
         return false;
     }
