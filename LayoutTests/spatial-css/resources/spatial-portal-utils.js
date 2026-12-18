@@ -271,3 +271,17 @@ async function waitForSceneGraph(element, predicate, description, timeout = 5000
         await sleepForSeconds(0.1);
     }
 }
+
+const presentationMode = element => internals.volumetricScenePresentationMode(element);
+
+const requestVolumetricScene = element => {
+    let promise;
+    internals.withUserGesture(() => { promise = element.requestVolumetricScene(); });
+    return promise;
+};
+
+const presentVolumetrically = async (test, portal) => {
+    test.add_cleanup(() => portal.exitVolumetricScene());
+    await requestVolumetricScene(portal);
+    await waitFor(() => presentationMode(portal) === "volumetric", "the portal to be presented volumetrically");
+};

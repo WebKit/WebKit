@@ -29,6 +29,7 @@
 #include <WebCore/FloatPoint3D.h>
 #include <WebCore/FloatRoundedRect.h>
 #include <WebCore/LayerHostingContextIdentifier.h>
+#include <WebCore/NodeIdentifier.h>
 #include <WebCore/PlatformCALayerClient.h>
 #include <WebCore/PlatformLayer.h>
 #include <WebCore/PlatformLayerIdentifier.h>
@@ -61,6 +62,7 @@ struct PlatformCALayerInProcessDelegatedContents;
 struct PlatformCALayerInProcessDelegatedContentsFinishedEvent;
 #if ENABLE(SPATIAL_PORTAL) && ENABLE(INTERACTION_REGIONS_IN_EVENT_REGION)
 struct PortalInteractionLayer;
+using PortalInteractionLayersHost = Variant<PlatformLayerIdentifier, NodeIdentifier>;
 #endif
 
 typedef Vector<RefPtr<PlatformCALayer>> PlatformCALayerList;
@@ -351,7 +353,7 @@ public:
 #endif
 
 #if ENABLE(SPATIAL_PORTAL) && ENABLE(INTERACTION_REGIONS_IN_EVENT_REGION)
-    virtual void setPortalInteractionLayers(const Vector<PortalInteractionLayer>&, PlatformLayerIdentifier portalContentsLayerID);
+    virtual void setPortalInteractionLayers(const Vector<PortalInteractionLayer>&, PortalInteractionLayersHost);
 #endif
 
 #if HAVE(CORE_MATERIAL)

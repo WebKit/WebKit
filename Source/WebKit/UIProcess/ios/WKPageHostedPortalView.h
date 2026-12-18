@@ -43,6 +43,14 @@ using LayerHostingContextID = uint32_t;
 
 NS_ASSUME_NONNULL_BEGIN
 
+#if ENABLE(SPATIAL_PORTAL) && ENABLE(GAZE_GLOW_FOR_INTERACTION_REGIONS)
+@interface WKPortalInteractionLayersView : UIView
+@property (nonatomic, readonly) BOOL hasInteractionLayers;
+- (void)setInteractionLayers:(const Vector<WebCore::PortalInteractionLayer>&)interactionLayers;
+- (void)setInteractionRegionContextsDidChangeHandler:(nullable void (^)(const Vector<std::pair<WebCore::NodeIdentifier, WebKit::LayerHostingContextID>>&))handler;
+@end
+#endif
+
 @interface WKPageHostedPortalView : WKCompositingView
 
 @property (nonatomic, retain) UIView *remoteModelView;

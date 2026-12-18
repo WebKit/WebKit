@@ -31,6 +31,19 @@
 #import <WebCore/FloatSize.h>
 #import <WebCore/LayerHostingContextIdentifier.h>
 
+#if ENABLE(SPATIAL_PORTAL) && ENABLE(GAZE_GLOW_FOR_INTERACTION_REGIONS)
+#import <WebCore/NodeIdentifier.h>
+#import <wtf/Forward.h>
+
+namespace WebCore {
+struct PortalInteractionLayer;
+}
+
+namespace WebKit {
+using LayerHostingContextID = uint32_t;
+}
+#endif
+
 NS_HEADER_AUDIT_BEGIN(nullability, sendability)
 
 // Owns one volumetric UIWindowScene hosting an element's model content; one per presented element.
@@ -51,6 +64,13 @@ NS_HEADER_AUDIT_BEGIN(nullability, sendability)
 - (void)installInputSurfaceWithBegan:(void (^)(CGPoint))began changed:(void (^)(CGPoint))changed ended:(void (^)(void))ended;
 
 - (void)setHitSphereCenter:(const WebCore::FloatPoint3D&)center radius:(float)radius;
+
+- (void)setFrontFaceContentSize:(const WebCore::FloatSize&)contentSize;
+
+#if ENABLE(SPATIAL_PORTAL) && ENABLE(GAZE_GLOW_FOR_INTERACTION_REGIONS)
+- (void)setInteractionLayers:(const Vector<WebCore::PortalInteractionLayer>&)interactionLayers;
+- (void)setInteractionRegionContextsDidChangeHandler:(nullable void (^)(const Vector<std::pair<WebCore::NodeIdentifier, WebKit::LayerHostingContextID>>&))handler;
+#endif
 
 - (void)updateLayoutForVolumeSize;
 

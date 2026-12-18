@@ -39,6 +39,7 @@
 #include <WebCore/HTMLMediaElementIdentifier.h>
 #include <WebCore/LayerHostingContextIdentifier.h>
 #include <WebCore/MediaPlayerEnums.h>
+#include <WebCore/NodeIdentifier.h>
 #include <WebCore/Path.h>
 #include <WebCore/PlatformLayer.h>
 #include <WebCore/PlatformLayerIdentifier.h>
@@ -290,7 +291,7 @@ public:
 #endif
 
 #if ENABLE(SPATIAL_PORTAL) && ENABLE(INTERACTION_REGIONS_IN_EVENT_REGION)
-    virtual void setPortalInteractionLayers(const Vector<PortalInteractionLayer>&) { }
+    virtual void setPortalInteractionLayers(const Vector<PortalInteractionLayer>&, Markable<NodeIdentifier>) { }
 #endif
 
 #if HAVE(CORE_MATERIAL)

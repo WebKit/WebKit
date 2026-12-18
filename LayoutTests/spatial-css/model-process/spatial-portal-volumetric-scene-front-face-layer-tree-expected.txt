@@ -1,0 +1,4 @@
+
+PASS A portal presented in a volumetric scene keeps its page layout, centered in the volume, until it goes back to its box in the page
+PASS A portal resized while presented in a volumetric scene takes its new size, centered in the volume
+

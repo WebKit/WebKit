@@ -10649,6 +10649,9 @@ void WebPage::enterVolumetricSceneForElement(WebCore::Element& element, Completi
             completion(success);
         });
 
+        if (element)
+            protectedThis->notifyModelPlayerOfVolumetricSceneChange(*element);
+
         if (needsReconnection && element)
             protectedThis->reconnectVolumetricSceneForElement(*element);
     });
@@ -10727,6 +10730,16 @@ void WebPage::dismissVolumetricScenesForDetachedElements()
     }
 }
 
+void WebPage::volumetricSceneAsTextForTesting(const WebCore::Element& element, CompletionHandler<void(String&&)>&& completionHandler)
+{
+    auto nodeID = element.nodeIdentifier();
+    auto it = m_volumetricSceneElements.find(nodeID);
+    if (it == m_volumetricSceneElements.end() || it->value.state != VolumetricSceneState::Presented)
+        return completionHandler({ });
+
+    sendWithAsyncReply(Messages::WebPageProxy::VolumetricSceneAsTextForTesting(nodeID), WTF::move(completionHandler));
+}
+
 void WebPage::volumetricSceneDidClose(WebCore::NodeIdentifier nodeID)
 {
     RefPtr element = m_volumetricSceneElements.take(nodeID).element.get();
@@ -10734,6 +10747,7 @@ void WebPage::volumetricSceneDidClose(WebCore::NodeIdentifier nodeID)
         return;
 
     WebCore::ElementVolumetricScene::volumetricSceneDidClose(*element);
+    notifyModelPlayerOfVolumetricSceneChange(*element);
 }
 
 void WebPage::updateVolumetricSceneSize(WebCore::NodeIdentifier nodeID, WebCore::FloatSize volumeSizeInMeters)
@@ -10752,17 +10766,67 @@ void WebPage::updateVolumetricSceneSize(WebCore::NodeIdentifier nodeID, WebCore:
 
 void WebPage::updateVolumetricSceneHitSphere(WebCore::ModelPlayer& modelPlayer, const WebCore::FloatPoint3D& center, float radius)
 {
-    for (auto& [nodeID, request] : m_volumetricSceneElements) {
-        if (request.state != VolumetricSceneState::Presented)
-            continue;
+    auto it = findPresentedVolumetricScene(modelPlayer);
+    if (it != m_volumetricSceneElements.end())
+        send(Messages::WebPageProxy::UpdateVolumetricSceneHitSphere(it->key, center, radius));
+}
 
-        RefPtr element = request.element.get();
-        if (!element || WebCore::ElementVolumetricScene::playerForElement(*element).get() != &modelPlayer)
-            continue;
+auto WebPage::findPresentedVolumetricScene(const WebCore::ModelPlayer& modelPlayer) const -> VolumetricSceneMap::const_iterator
+{
+    return std::ranges::find_if(m_volumetricSceneElements, [&](auto& entry) {
+        if (entry.value.state != VolumetricSceneState::Presented)
+            return false;
 
-        send(Messages::WebPageProxy::UpdateVolumetricSceneHitSphere(nodeID, center, radius));
+        RefPtr element = entry.value.element;
+        return element && WebCore::ElementVolumetricScene::playerForElement(*element).get() == &modelPlayer;
+    });
+}
+
+void WebPage::notifyModelPlayerOfVolumetricSceneChange(const WebCore::Element& element)
+{
+#if ENABLE(SPATIAL_PORTAL)
+    if (RefPtr modelPlayer = WebCore::ElementVolumetricScene::playerForElement(element))
+        WebProcess::singleton().modelProcessModelPlayerManager().volumetricSceneDidChange(*this, *modelPlayer);
+#else
+    UNUSED_PARAM(element);
+#endif
+}
+
+void WebPage::updateVolumetricSceneContentSize(WebCore::ModelPlayer& modelPlayer, const WebCore::FloatSize& contentSize)
+{
+#if ENABLE(SPATIAL_PORTAL)
+    auto it = findPresentedVolumetricScene(modelPlayer);
+    if (it == m_volumetricSceneElements.end())
         return;
-    }
+
+    RefPtr element = it->value.element;
+    if (!element || !element->establishesSpatialPortal())
+        return;
+
+    send(Messages::WebPageProxy::UpdateVolumetricSceneContentSize(it->key, contentSize));
+#else
+    UNUSED_PARAM(modelPlayer);
+    UNUSED_PARAM(contentSize);
+#endif
+}
+
+std::optional<Vector<std::pair<WebCore::NodeIdentifier, LayerHostingContextID>>> WebPage::volumetricSceneInteractionRegionContexts(const WebCore::ModelPlayer& modelPlayer) const
+{
+    auto it = findPresentedVolumetricScene(modelPlayer);
+    if (it == m_volumetricSceneElements.end())
+        return std::nullopt;
+    return it->value.interactionRegionContexts;
+}
+
+void WebPage::setVolumetricSceneInteractionRegionContexts(WebCore::NodeIdentifier nodeID, Vector<std::pair<WebCore::NodeIdentifier, LayerHostingContextID>>&& contexts)
+{
+    auto it = m_volumetricSceneElements.find(nodeID);
+    if (it == m_volumetricSceneElements.end())
+        return;
+
+    it->value.interactionRegionContexts = WTF::move(contexts);
+    if (RefPtr element = it->value.element)
+        notifyModelPlayerOfVolumetricSceneChange(*element);
 }
 
 #endif // ENABLE(CONNECTED_VOLUMETRIC_SCENE)

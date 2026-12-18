@@ -41,6 +41,10 @@
 #import <wtf/CompletionHandler.h>
 #endif
 
+#if ENABLE(CONNECTED_VOLUMETRIC_SCENE) && ENABLE(SPATIAL_PORTAL) && ENABLE(GAZE_GLOW_FOR_INTERACTION_REGIONS)
+#import <WebCore/PortalTransform.h>
+#endif
+
 OBJC_CLASS WKPageHostedPortalView;
 OBJC_CLASS WKPortalVolumetricSceneController;
 OBJC_CLASS UIView;
@@ -73,6 +77,11 @@ public:
     void hideVolumetricScene(WebCore::NodeIdentifier);
     void hideAllVolumetricScenes();
     void updateVolumetricSceneHitSphere(WebCore::NodeIdentifier, const WebCore::FloatPoint3D& center, float radius);
+    void updateVolumetricSceneContentSize(WebCore::NodeIdentifier, const WebCore::FloatSize&);
+#if ENABLE(SPATIAL_PORTAL) && ENABLE(GAZE_GLOW_FOR_INTERACTION_REGIONS)
+    void updateVolumetricSceneInteractionLayers(WebCore::NodeIdentifier, const Vector<WebCore::PortalInteractionLayer>&);
+#endif
+    String volumetricSceneAsTextForTesting(WebCore::NodeIdentifier) const;
 #endif
 
 private:
@@ -100,6 +109,9 @@ private:
     public:
         WebCore::LayerHostingContextIdentifier contentContext;
         RetainPtr<WKPortalVolumetricSceneController> sceneController;
+        std::optional<WebCore::FloatSize> frontFaceContentSize;
+        std::optional<float> hitSphereRadius;
+        size_t interactionLayerCount { 0 };
     };
 
     HashMap<WebCore::NodeIdentifier, UniqueRef<VolumetricScenePresentation>> m_volumetricScenes;
