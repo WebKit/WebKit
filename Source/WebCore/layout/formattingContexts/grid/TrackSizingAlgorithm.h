@@ -57,6 +57,7 @@ struct TrackSizingItem {
     // Absent unless every spanned track has a fixed max track sizing function. It clamps the opposite-axis
     // input to the transferred size suggestion of the automatic minimum size.
     const std::optional<LayoutUnit> oppositeAxisGridAreaMaximumSize;
+    const size_t gridItemIndex;
 };
 
 struct UnsizedTrack {
