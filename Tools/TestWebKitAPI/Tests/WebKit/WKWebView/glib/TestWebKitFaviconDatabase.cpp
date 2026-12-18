@@ -25,6 +25,7 @@
 #include "WebViewTest.h"
 #include <glib/gstdio.h>
 #include <libsoup/soup.h>
+#include <sqlite3.h>
 #include <wtf/glib/GLibExtras.h>
 #include <wtf/glib/GUniquePtr.h>
 
@@ -544,6 +545,35 @@ static void testFaviconDatabaseGetPageIcons(FaviconDatabaseTest *test, gconstpoi
     g_assert_nonnull(test->m_pageIcons);
     g_assert_cmpint(webkit_image_list_get_length(test->m_pageIcons), ==, 3);
 }
+
+static void testFaviconDatabaseClearFailure(FaviconDatabaseTest* test, gconstpointer)
+{
+    test->open("testFaviconDatabaseClearFailure");
+    test->close();
+    test->m_database = nullptr;
+
+    // A view that takes the name of an index makes clear() fail to create that index again, which closes the database.
+    GUniquePtr<char> databaseFile(g_build_filename(Test::dataDirectory(), "icondatabase", "WebpageIcons.db", nullptr));
+    sqlite3* database = nullptr;
+    g_assert_cmpint(sqlite3_open(databaseFile.get(), &database), ==, SQLITE_OK);
+    g_assert_cmpint(sqlite3_exec(database, "DROP INDEX PageURLIndex; CREATE VIEW PageURLIndex AS SELECT 1;", nullptr, nullptr, nullptr), ==, SQLITE_OK);
+    sqlite3_close(database);
+
+    // Opening a database that has its tables starts the prune timer.
+    test->open("testFaviconDatabaseClearFailure");
+    webkit_favicon_database_clear(test->m_database.get());
+
+    // The lookup runs after clear() and answers after it, so clear() no longer holds the database.
+    test->getPageIconsForPageURIAndWaitUntilReady(kServer->getURIForPath("/foo"));
+
+    // clear() stopped before it created all the tables again.
+    g_assert_cmpint(sqlite3_open(databaseFile.get(), &database), ==, SQLITE_OK);
+    g_assert_cmpint(sqlite3_exec(database, "SELECT 1 FROM IconDatabaseInfo;", nullptr, nullptr, nullptr), ==, SQLITE_ERROR);
+    sqlite3_close(database);
+
+    // The database is destroyed here, closed and with its prune timer active.
+    test->close();
+}
 #endif // ENABLE(2022_GLIB_API)
 
 #if PLATFORM(GTK)
@@ -649,6 +679,7 @@ void beforeAll()
 #endif
 #if ENABLE(2022_GLIB_API)
     FaviconDatabaseTest::add("WebKitFaviconDatabase", "get-page-icons", testFaviconDatabaseGetPageIcons);
+    FaviconDatabaseTest::add("WebKitFaviconDatabase", "clear-failure", testFaviconDatabaseClearFailure);
 #endif
 }
 
