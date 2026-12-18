@@ -56,6 +56,8 @@ public:
         // We do not implement the Radical notation. Authors should instead use the <msqrt> element.
     };
     uint16_t notationFlags() const;
+    // The space-separated notations that are supported, in order and without duplicates.
+    String supportedNotations() const;
 
 private:
     MathMLMencloseElement(const QualifiedName&, Document&);

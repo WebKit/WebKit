@@ -1,0 +1,29 @@
+<!DOCTYPE HTML>
+<html>
+<head>
+<script src="../resources/accessibility-helper.js"></script>
+<script src="../resources/js-test.js"></script>
+</head>
+<body>
+
+<math>
+    <menclose id="circle" notation="circle"><mn>3</mn></menclose>
+    <mo>+</mo>
+    <menclose id="box" notation="box"><mi>x</mi></menclose>
+    <menclose id="several" notation="circle  updiagonalstrike circle unknown"><mi>y</mi></menclose>
+    <menclose id="default"><mi>z</mi></menclose>
+    <menclose id="unsupported" notation="unknown"><mi>w</mi></menclose>
+    <mrow id="row"><mi>v</mi></mrow>
+</math>
+
+<script>
+var output = "This test ensures that the notation of a MathML menclose element is exposed.\n\n";
+
+if (window.accessibilityController) {
+    for (const id of ["circle", "box", "several", "default", "unsupported", "row"])
+        output += `${id}: '${accessibilityController.accessibleElementById(id).stringAttributeValue("AXMathEncloseNotation") ?? ""}'\n`;
+    debug(output);
+}
+</script>
+</body>
+</html>

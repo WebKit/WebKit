@@ -1012,6 +1012,9 @@ accessibility/image-overlay-elements-presentational.html [ Skip ]
 accessibility/mathml-multiscript-none-holds-slot.html [ Skip ]
 accessibility/mathml-multiscript-odd-postscripts.html [ Skip ]
 
+# AccessibilityUIElementAtspi doesn't implement mathEncloseNotation.
+accessibility/mathml-menclose-notation.html [ Skip ]
+
 accessibility/dynamic-expanded-text.html [ Failure ]
 
 accessibility/dynamic-content-visibility.html [ Skip ]

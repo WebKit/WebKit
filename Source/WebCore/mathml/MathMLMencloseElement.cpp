@@ -35,6 +35,7 @@
 #include "SpaceSplitString.h"
 #include "StyleComputedStyle.h"
 #include <wtf/TZoneMallocInlines.h>
+#include <wtf/text/StringBuilder.h>
 
 namespace WebCore {
 
@@ -104,6 +105,29 @@ uint16_t MathMLMencloseElement::notationFlags() const
     for (auto& notation : SpaceSplitString { attributeWithoutSynchronization(notationAttr), SpaceSplitString::ShouldFoldCase::No })
         flags |= notationFlagsForName(notation);
     return flags;
+}
+
+String MathMLMencloseElement::supportedNotations() const
+{
+    if (!hasAttributeWithoutSynchronization(notationAttr))
+        return "longdiv"_s;
+
+    const auto notations = [&] {
+        Vector<AtomString> result;
+        for (auto& notation : SpaceSplitString { attributeWithoutSynchronization(notationAttr), SpaceSplitString::ShouldFoldCase::No }) {
+            if (notationFlagsForName(notation))
+                result.appendIfNotContains(notation);
+        }
+        return result;
+    }();
+
+    StringBuilder builder;
+    for (const auto& notation : notations) {
+        if (!builder.isEmpty())
+            builder.append(' ');
+        builder.append(notation);
+    }
+    return builder.toString();
 }
 
 void MathMLMencloseElement::attributeChanged(const QualifiedName& name, const AtomString& oldValue, const AtomString& newValue, AttributeModificationReason attributeModificationReason)

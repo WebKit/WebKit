@@ -254,6 +254,7 @@ enum class AXProperty : uint16_t {
     LocalizedActionVerb,
     MathFencedOpenString,
     MathFencedCloseString,
+    MathEncloseNotation,
     MathLineThickness,
     MathPrescripts,
     MathPostscripts,

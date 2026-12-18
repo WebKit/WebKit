@@ -614,7 +614,8 @@ ALLOW_DEPRECATED_IMPLEMENTATIONS_END
         [additional addObject:NSAccessibilityMathBaseAttribute];
         [additional addObject:NSAccessibilityMathPrescriptsAttribute];
         [additional addObject:NSAccessibilityMathPostscriptsAttribute];
-    }
+    } else if (!backingObject->mathEncloseNotation().isEmpty())
+        [additional addObject:NSAccessibilityMathEncloseNotationAttribute];
 
     // isStaticText() objects already include AXPath in their base attribute set above.
     if (!backingObject->isStaticText() && backingObject->supportsPath())
@@ -2200,6 +2201,11 @@ static id handleMathFencedCloseAttribute(WebAccessibilityObjectWrapper*, AXCoreO
     return backingObject.mathFencedCloseString().createNSString().autorelease();
 }
 
+static id handleMathEncloseNotationAttribute(WebAccessibilityObjectWrapper*, AXCoreObject& backingObject)
+{
+    return backingObject.mathEncloseNotation().createNSString().autorelease();
+}
+
 static id handleMathLineThicknessAttribute(WebAccessibilityObjectWrapper*, AXCoreObject& backingObject)
 {
     return [NSNumber numberWithInteger:backingObject.mathLineThickness()];
@@ -2464,6 +2470,7 @@ static MemoryCompactLookupOnlyRobinHoodHashMap<String, AttributeHandlerEntry> cr
         { NSAccessibilityMathOverAttribute, { handleMathOverAttribute, mathElementPreconditions } },
         { NSAccessibilityMathFencedOpenAttribute, { handleMathFencedOpenAttribute, mathElementPreconditions } },
         { NSAccessibilityMathFencedCloseAttribute, { handleMathFencedCloseAttribute, mathElementPreconditions } },
+        { NSAccessibilityMathEncloseNotationAttribute, { handleMathEncloseNotationAttribute, mathElementPreconditions } },
         { NSAccessibilityMathLineThicknessAttribute, { handleMathLineThicknessAttribute, mathElementPreconditions } },
         { NSAccessibilityMathPostscriptsAttribute, { handleMathPostscriptsAttribute, mathElementPreconditions } },
         { NSAccessibilityMathPrescriptsAttribute, { handleMathPrescriptsAttribute, mathElementPreconditions } },

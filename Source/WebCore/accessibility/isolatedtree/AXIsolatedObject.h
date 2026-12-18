@@ -411,6 +411,7 @@ private:
     RefPtr<AXCoreObject> mathSuperscriptObject() final { return objectAttributeValue(AXProperty::MathSuperscriptObject); }
     String mathFencedOpenString() const final { return stringAttributeValue(AXProperty::MathFencedOpenString); }
     String mathFencedCloseString() const final { return stringAttributeValue(AXProperty::MathFencedCloseString); }
+    String mathEncloseNotation() const final { return stringAttributeValue(AXProperty::MathEncloseNotation); }
     int mathLineThickness() const final { return intAttributeValue(AXProperty::MathLineThickness); }
     void mathPrescripts(AccessibilityMathMultiscriptPairs&) final;
     void mathPostscripts(AccessibilityMathMultiscriptPairs&) final;

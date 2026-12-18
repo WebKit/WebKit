@@ -98,6 +98,7 @@ private:
     // Fenced components.
     String mathFencedOpenString() const final;
     String mathFencedCloseString() const final;
+    String mathEncloseNotation() const final;
     int mathLineThickness() const final;
     bool isAnonymousMathOperator() const final { return m_isAnonymousOperator; }
 

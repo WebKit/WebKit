@@ -803,6 +803,7 @@ public:
     // Fenced components.
     String mathFencedOpenString() const override { return String(); }
     String mathFencedCloseString() const override { return String(); }
+    String mathEncloseNotation() const override { return String(); }
     int mathLineThickness() const override { return 0; }
     bool isAnonymousMathOperator() const override { return false; }
 

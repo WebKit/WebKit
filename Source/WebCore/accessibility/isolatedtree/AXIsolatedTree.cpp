@@ -2710,6 +2710,7 @@ IsolatedObjectData createIsolatedObjectData(const Ref<AccessibilityObject>& axOb
             setProperty(AXProperty::IsMathToken, object.isMathToken());
             setProperty(AXProperty::MathFencedOpenString, object.mathFencedOpenString().isolatedCopy());
             setProperty(AXProperty::MathFencedCloseString, object.mathFencedCloseString().isolatedCopy());
+            setProperty(AXProperty::MathEncloseNotation, object.mathEncloseNotation().isolatedCopy());
             setProperty(AXProperty::MathLineThickness, object.mathLineThickness());
             setProperty(AXProperty::IsAnonymousMathOperator, object.isAnonymousMathOperator());
 

@@ -125,6 +125,7 @@ typedef void (*AXPostedNotificationCallback)(id element, NSString* notification,
 - (CGRect)accessibilityVisibleContentRect;
 - (BOOL)_accessibilityScrollToVisible;
 - (NSString *)accessibilityTextualContext;
+- (NSString *)accessibilityMathEncloseNotation;
 - (NSString *)accessibilityRoleDescription;
 - (BOOL)accessibilityHasPopup;
 - (NSString *)accessibilityPopupValue;
@@ -498,6 +499,9 @@ RefPtr<OpaqueJSString> AccessibilityUIElementIOS::stringAttributeValue(JSStringR
 
     if (JSStringIsEqualToUTF8CString(attribute, "AXTextualContext"))
         return [[m_element accessibilityTextualContext] createJSStringRef];
+
+    if (JSStringIsEqualToUTF8CString(attribute, "AXMathEncloseNotation"))
+        return [[m_element accessibilityMathEncloseNotation] createJSStringRef];
 
     if (JSStringIsEqualToUTF8CString(attribute, "AXRowIndexDescription"))
         return [[m_element accessibilityRowIndexDescription] createJSStringRef];

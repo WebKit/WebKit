@@ -508,6 +508,7 @@
 //
 
 #define NSAccessibilityMathBaseAttribute @"AXMathBase"
+#define NSAccessibilityMathEncloseNotationAttribute @"AXMathEncloseNotation"
 #define NSAccessibilityMathFencedCloseAttribute @"AXMathFencedClose"
 #define NSAccessibilityMathFencedOpenAttribute @"AXMathFencedOpen"
 #define NSAccessibilityMathFractionDenominatorAttribute @"AXMathFractionDenominator"

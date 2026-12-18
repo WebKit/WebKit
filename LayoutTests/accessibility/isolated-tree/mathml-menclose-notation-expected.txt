@@ -1,0 +1,20 @@
+This test ensures that the notation of a MathML menclose element is exposed.
+
+circle: 'circle'
+box: 'box'
+several: 'circle updiagonalstrike'
+default: 'longdiv'
+unsupported: ''
+row: ''
+
+PASS successfullyParsed is true
+
+TEST COMPLETE
+3
++
+𝑥
+𝑦
+𝑧
+𝑤
+𝑣
+

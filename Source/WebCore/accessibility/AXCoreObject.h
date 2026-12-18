@@ -1399,6 +1399,7 @@ public:
     // Fenced components.
     virtual String mathFencedOpenString() const = 0;
     virtual String mathFencedCloseString() const = 0;
+    virtual String mathEncloseNotation() const = 0;
     virtual int mathLineThickness() const = 0;
 
     // Multiscripts components.

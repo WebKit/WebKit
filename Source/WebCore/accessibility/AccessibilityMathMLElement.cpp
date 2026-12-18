@@ -36,6 +36,7 @@
 #include "AXUtilities.h"
 #include "AccessibilityObjectInlines.h"
 #include "FrameDestructionObserverInlines.h"
+#include "MathMLMencloseElement.h"
 #include "MathMLNames.h"
 #include "NodeInlines.h"
 #include "Settings.h"
@@ -405,6 +406,13 @@ String AccessibilityMathMLElement::mathFencedCloseString() const
         return String();
 
     return getAttribute(MathMLNames::closeAttr);
+}
+
+String AccessibilityMathMLElement::mathEncloseNotation() const
+{
+    if (RefPtr menclose = dynamicDowncast<MathMLMencloseElement>(node()))
+        return menclose->supportedNotations();
+    return String();
 }
 
 void AccessibilityMathMLElement::mathPrescripts(AccessibilityMathMultiscriptPairs& prescripts)

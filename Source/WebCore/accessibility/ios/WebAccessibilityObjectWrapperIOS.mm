@@ -3671,6 +3671,14 @@ static RenderObject* rendererForView(WAKView* view)
     return protect(self.axBackingObject)->mathFencedCloseString().createNSString().autorelease();
 }
 
+- (NSString *)accessibilityMathEncloseNotation
+{
+    if (![self _prepareAccessibilityCall])
+        return nil;
+
+    return protect(self.axBackingObject)->mathEncloseNotation().createNSString().autorelease();
+}
+
 - (BOOL)accessibilityIsMathTopObject
 {
     if (![self _prepareAccessibilityCall])

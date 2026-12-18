@@ -1090,6 +1090,9 @@ TextStream& operator<<(WTF::TextStream& stream, AXProperty property)
     case AXProperty::MathFencedCloseString:
         stream << "MathFencedCloseString";
         break;
+    case AXProperty::MathEncloseNotation:
+        stream << "MathEncloseNotation";
+        break;
     case AXProperty::MathLineThickness:
         stream << "MathLineThickness";
         break;
