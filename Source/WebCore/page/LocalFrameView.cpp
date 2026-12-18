@@ -154,6 +154,7 @@
 #include <wtf/SetForScope.h>
 #include <wtf/SystemTracing.h>
 #include <wtf/TZoneMallocInlines.h>
+#include <wtf/URLEscapeSequences.h>
 #include <wtf/text/MakeString.h>
 #include <wtf/text/TextStream.h>
 
@@ -3267,7 +3268,7 @@ bool LocalFrameView::scrollToFragment(const URL& url)
     if (scrollToAnchorFragment(fragmentIdentifier))
         return true;
 
-    if (scrollToAnchorFragment(PAL::decodeURLEscapeSequences(fragmentIdentifier)))
+    if (scrollToAnchorFragment(decodeURLEscapeSequences(fragmentIdentifier)))
         return true;
 
     resetScrollAnchor();

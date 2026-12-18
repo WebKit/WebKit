@@ -46,8 +46,8 @@
 #include <WebCore/SharedBuffer.h>
 #include <WebCore/ShouldRelaxThirdPartyCookieBlocking.h>
 #include <WebCore/TimingAllowOrigin.h>
-#include <pal/text/TextEncoding.h>
 #include <wtf/FileSystem.h>
+#include <wtf/URLEscapeSequences.h>
 
 namespace WebKit {
 
@@ -620,7 +620,7 @@ String NetworkDataTaskCurl::suggestedFilename() const
     if (!suggestedFilename.isEmpty())
         return suggestedFilename;
 
-    return PAL::decodeURLEscapeSequences(m_response.url().lastPathComponent());
+    return decodeURLEscapeSequences(m_response.url().lastPathComponent());
 }
 
 void NetworkDataTaskCurl::deleteDownloadFile()

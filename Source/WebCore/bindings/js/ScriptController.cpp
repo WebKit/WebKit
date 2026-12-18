@@ -91,6 +91,7 @@
 #include <wtf/SharedTask.h>
 #include <wtf/TZoneMallocInlines.h>
 #include <wtf/Threading.h>
+#include <wtf/URLEscapeSequences.h>
 #include <wtf/text/MakeString.h>
 #include <wtf/text/TextPosition.h>
 
@@ -945,7 +946,7 @@ void ScriptController::executeJavaScriptURL(const URL& url, const NavigationActi
         return;
 
     const int javascriptSchemeLength = sizeof("javascript:") - 1;
-    String decodedURL = PAL::decodeURLEscapeSequences(preNavigationCheckURLString);
+    String decodedURL = decodeURLEscapeSequences(preNavigationCheckURLString);
     // FIXME: This probably needs to figure out if the origin is considered tainted.
     auto result = executeScriptIgnoringException(decodedURL.substring(javascriptSchemeLength), JSC::SourceTaintedOrigin::Untainted);
     RELEASE_ASSERT(&vm == &jsWindowProxy(mainThreadNormalWorldSingleton())->window()->vm());

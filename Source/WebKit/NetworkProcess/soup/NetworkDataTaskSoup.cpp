@@ -51,8 +51,8 @@
 #include <WebCore/ShouldRelaxThirdPartyCookieBlocking.h>
 #include <WebCore/SoupNetworkSession.h>
 #include <WebCore/TimingAllowOrigin.h>
-#include <pal/text/TextEncoding.h>
 #include <wtf/MainThread.h>
+#include <wtf/URLEscapeSequences.h>
 #include <wtf/glib/GLibExtras.h>
 #include <wtf/glib/GMallocString.h>
 #include <wtf/glib/RunLoopSourcePriority.h>
@@ -107,7 +107,7 @@ String NetworkDataTaskSoup::suggestedFilename() const
     if (!suggestedFilename.isEmpty())
         return suggestedFilename;
 
-    return PAL::decodeURLEscapeSequences(m_response.url().lastPathComponent());
+    return decodeURLEscapeSequences(m_response.url().lastPathComponent());
 }
 
 void NetworkDataTaskSoup::setPriority(ResourceLoadPriority priority)

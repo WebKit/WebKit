@@ -56,9 +56,9 @@
 #include "RenderElementInlines.h"
 #include "Settings.h"
 #include "UserScriptTypes.h"
-#include <pal/text/TextEncoding.h>
 #include <wtf/MathExtras.h>
 #include <wtf/TZoneMallocInlines.h>
+#include <wtf/URLEscapeSequences.h>
 #include <wtf/text/MakeString.h>
 
 namespace WebCore {
@@ -200,7 +200,7 @@ void ImageDocument::finishedParsing()
         if (size.width()) {
             // Compute the title. We use the decoded filename of the resource, falling
             // back on the hostname if there is no path.
-            String name = PAL::decodeURLEscapeSequences(url().lastPathComponent());
+            String name = decodeURLEscapeSequences(url().lastPathComponent());
             if (name.isEmpty())
                 name = url().host().toString();
             setTitle(imageTitle(name, size));

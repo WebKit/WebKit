@@ -31,9 +31,9 @@
 #include "SVGUseElement.h"
 #include "StyleSVGMarkerResource.h"
 #include "XLinkNames.h"
-#include <pal/text/TextEncoding.h>
 #include <wtf/TZoneMallocInlines.h>
 #include <wtf/URL.h>
+#include <wtf/URLEscapeSequences.h>
 
 namespace WebCore {
 
@@ -77,11 +77,11 @@ AtomString SVGURIReference::fragmentIdentifierFromIRIString(const String& url, c
         return emptyAtom();
 
     if (!start)
-        return AtomString(PAL::decodeURLEscapeSequences(StringView(url).substring(1)));
+        return AtomString { decodeURLEscapeSequences(StringView(url).substring(1)).get() };
 
     URL urlWithFragment = document.encodingParseURL(url);
     if (equalIgnoringFragmentIdentifier(urlWithFragment, document.url()))
-        return AtomString(PAL::decodeURLEscapeSequences(urlWithFragment.fragmentIdentifier()));
+        return AtomString { decodeURLEscapeSequences(urlWithFragment.fragmentIdentifier()).get() };
 
     return emptyAtom();
 }
@@ -113,7 +113,7 @@ auto SVGURIReference::targetElementFromIRIString(const String& iri, const TreeSc
 
     // Exclude the '#' character when determining the fragmentIdentifier.
     // Percent-decode the fragment so that url(#%66%6f%6f) resolves to id="foo".
-    auto id = AtomString(PAL::decodeURLEscapeSequences(StringView(iri).substring(startOfFragmentIdentifier + 1)));
+    auto id = AtomString { decodeURLEscapeSequences(StringView(iri).substring(startOfFragmentIdentifier + 1)).get() };
     if (id.isEmpty())
         return { };
 

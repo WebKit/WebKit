@@ -41,7 +41,7 @@
 #include <WebCore/ResourceError.h>
 #include <WebCore/ResourceRequest.h>
 #include <WebCore/ResourceResponse.h>
-#include <pal/text/TextEncoding.h>
+#include <wtf/URLEscapeSequences.h>
 #include <wtf/Vector.h>
 
 #if USE(CURL)
@@ -119,7 +119,7 @@ String NetworkDataTaskDataURL::suggestedFilename() const
     if (!suggestedFilename.isEmpty())
         return suggestedFilename;
 
-    return PAL::decodeURLEscapeSequences(m_response.url().lastPathComponent());
+    return decodeURLEscapeSequences(m_response.url().lastPathComponent());
 }
 
 void NetworkDataTaskDataURL::didDecodeDataURL(std::optional<WebCore::DataURLDecoder::Result>&& result)

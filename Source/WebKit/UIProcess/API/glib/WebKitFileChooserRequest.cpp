@@ -26,9 +26,9 @@
 #include "WebKitFileChooserRequestPrivate.h"
 #include "WebOpenPanelResultListenerProxy.h"
 #include <glib/gi18n-lib.h>
-#include <pal/text/TextEncoding.h>
 #include <wtf/FileSystem.h>
 #include <wtf/URL.h>
+#include <wtf/URLEscapeSequences.h>
 #include <wtf/glib/GLibExtras.h>
 #include <wtf/glib/GSpanExtras.h>
 #include <wtf/glib/WTFGType.h>
@@ -318,7 +318,7 @@ void webkit_file_chooser_request_select_files(WebKitFileChooserRequest* request,
     Vector<String> chosenFiles;
 
     for (const auto* filePath : span(files)) {
-        chosenFiles.append(PAL::decodeURLEscapeSequences(String::fromUTF8(filePath)));
+        chosenFiles.append(decodeURLEscapeSequences(String::fromUTF8(filePath)));
         g_ptr_array_add(selectedFiles.get(), g_strdup(filePath));
     }
 

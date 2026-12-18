@@ -54,6 +54,7 @@
 #include <pal/text/TextEncoding.h>
 #include <wtf/StdLibExtras.h>
 #include <wtf/URL.h>
+#include <wtf/URLEscapeSequences.h>
 #include <wtf/WindowsExtras.h>
 #include <wtf/text/CString.h>
 #include <wtf/text/MakeString.h>
@@ -982,7 +983,7 @@ static HGLOBAL createGlobalHDropContent(const URL& url, String& fileName, Fragme
     WCHAR filePath[MAX_PATH];
 
     if (url.protocolIsFile()) {
-        String localPath = PAL::decodeURLEscapeSequences(url.path());
+        String localPath = decodeURLEscapeSequences(url.path());
         // windows does not enjoy a leading slash on paths
         if (localPath[0] == '/')
             localPath = localPath.substring(1);

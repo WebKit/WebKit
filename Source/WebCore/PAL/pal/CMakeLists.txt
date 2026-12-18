@@ -15,7 +15,6 @@ set(PAL_PUBLIC_HEADERS
     system/Sound.h
     system/SystemSleepListener.h
 
-    text/DecodeEscapeSequences.h
     text/EncodingTables.h
     text/KillRing.h
     text/TextCodec.h

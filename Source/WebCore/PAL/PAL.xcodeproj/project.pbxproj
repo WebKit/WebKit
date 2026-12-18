@@ -293,7 +293,6 @@
 		DD20DE4A27BC90D80093D175 /* SleepDisabler.h in Headers */ = {isa = PBXBuildFile; fileRef = A3AB6E531F3D1DDB009C14B1 /* SleepDisabler.h */; settings = {ATTRIBUTES = (Private, ); }; };
 		DD20DE4B27BC90D80093D175 /* Sound.h in Headers */ = {isa = PBXBuildFile; fileRef = A3788E971F05B6CE00679425 /* Sound.h */; settings = {ATTRIBUTES = (Private, ); }; };
 		DD20DE4C27BC90D80093D175 /* SystemSleepListener.h in Headers */ = {isa = PBXBuildFile; fileRef = A3AB6E551F3D1DDB009C14B1 /* SystemSleepListener.h */; settings = {ATTRIBUTES = (Private, ); }; };
-		DD20DE4D27BC90D80093D175 /* DecodeEscapeSequences.h in Headers */ = {isa = PBXBuildFile; fileRef = 1C5C57E127571CB1003B540D /* DecodeEscapeSequences.h */; settings = {ATTRIBUTES = (Private, ); }; };
 		DD20DE4E27BC90D80093D175 /* EncodingTables.h in Headers */ = {isa = PBXBuildFile; fileRef = 1C5C57D327571625003B540D /* EncodingTables.h */; settings = {ATTRIBUTES = (Private, ); }; };
 		DD20DE4F27BC90D80093D175 /* KillRing.h in Headers */ = {isa = PBXBuildFile; fileRef = A30D411E1F0DD0EA00B71954 /* KillRing.h */; settings = {ATTRIBUTES = (Private, ); }; };
 		DD20DE5027BC90D80093D175 /* TextCodec.h in Headers */ = {isa = PBXBuildFile; fileRef = 1C5C57BA27571521003B540D /* TextCodec.h */; settings = {ATTRIBUTES = (Private, ); }; };
@@ -630,7 +629,6 @@
 		1C5C57DA2757168E003B540D /* TextEncoding.cpp */ = {isa = PBXFileReference; fileEncoding = 30; lastKnownFileType = sourcecode.cpp.cpp; path = TextEncoding.cpp; sourceTree = "<group>"; };
 		1C5C57DE275719F4003B540D /* ThreadGlobalData.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = ThreadGlobalData.h; sourceTree = "<group>"; };
 		1C5C57DF27571A25003B540D /* ThreadGlobalData.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; path = ThreadGlobalData.cpp; sourceTree = "<group>"; };
-		1C5C57E127571CB1003B540D /* DecodeEscapeSequences.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = DecodeEscapeSequences.h; sourceTree = "<group>"; };
 		1C5C57E627573142003B540D /* TextEncodingRegistryIOS.mm */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.objcpp; path = TextEncodingRegistryIOS.mm; sourceTree = "<group>"; };
 		1C5C57E82757318D003B540D /* TextEncodingRegistryMac.mm */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.objcpp; path = TextEncodingRegistryMac.mm; sourceTree = "<group>"; };
 		1C77C8C725D7972000635E0C /* CoreTextSoftLink.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; path = CoreTextSoftLink.cpp; sourceTree = "<group>"; };
@@ -1367,7 +1365,6 @@
 			children = (
 				1C5C57E527573105003B540D /* ios */,
 				A30D41231F0DD10500B71954 /* mac */,
-				1C5C57E127571CB1003B540D /* DecodeEscapeSequences.h */,
 				1C5C57D227571622003B540D /* EncodingTables.cpp */,
 				1C5C57D327571625003B540D /* EncodingTables.h */,
 				A30D411F1F0DD0EA00B71954 /* KillRing.cpp */,
@@ -1545,7 +1542,6 @@
 				DD20DE1D27BC90D80093D175 /* DataDetectorsSPI.h in Headers */,
 				7AA1E2CE29EF5921002D4455 /* DataDetectorsUISoftLink.h in Headers */,
 				DD20DE1127BC90D80093D175 /* DataDetectorsUISPI.h in Headers */,
-				DD20DE4D27BC90D80093D175 /* DecodeEscapeSequences.h in Headers */,
 				DD20DE4427BC90D80093D175 /* DefaultSearchProvider.h in Headers */,
 				44B1A8682A7C5BAD00DC80A6 /* Device.h in Headers */,
 				DD20DE4E27BC90D80093D175 /* EncodingTables.h in Headers */,

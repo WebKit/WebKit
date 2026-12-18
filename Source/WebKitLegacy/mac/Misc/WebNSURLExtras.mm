@@ -35,11 +35,11 @@
 #import <Foundation/NSURLRequest.h>
 #import <WebCore/LoaderNSURLExtras.h>
 #import <WebCore/WebCoreNSURLExtras.h>
-#import <pal/text/TextEncoding.h>
 #import <unicode/uchar.h>
 #import <unicode/uscript.h>
 #import <wtf/Assertions.h>
 #import <wtf/URL.h>
+#import <wtf/URLEscapeSequences.h>
 #import <wtf/cocoa/NSURLExtras.h>
 #import <wtf/cocoa/TypeCastsCocoa.h>
 
@@ -185,7 +185,7 @@
 
 - (NSString *)_webkit_stringByReplacingValidPercentEscapes
 {
-    return PAL::decodeURLEscapeSequences(String(self)).createNSString().autorelease();
+    return String { decodeURLEscapeSequences(String(self)) }.createNSString().autorelease();
 }
 
 - (NSString *)_webkit_scriptIfJavaScriptURL

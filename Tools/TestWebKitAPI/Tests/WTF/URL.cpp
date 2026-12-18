@@ -31,6 +31,7 @@
 #include <wtf/MainThread.h>
 #include <wtf/StringPrintStream.h>
 #include <wtf/URL.h>
+#include <wtf/URLEscapeSequences.h>
 #include <wtf/URLParser.h>
 #include <wtf/Vector.h>
 #include <wtf/text/StringHash.h>
@@ -690,6 +691,28 @@ TEST_F(WTF_URL, ProtocolIsSecure)
 
     const auto aboutURL = createURL("about://example.com/"_s);
     EXPECT_FALSE(aboutURL.protocolIsSecure());
+}
+
+TEST_F(WTF_URL, DecodeURLEscapeSequences)
+{
+    EXPECT_FALSE(decodeURLEscapeSequences(StringView { }));
+    EXPECT_EQ(String("abc"_s), decodeURLEscapeSequences("abc"_s));
+    EXPECT_EQ(String("ABc"_s), decodeURLEscapeSequences("%41%42c"_s));
+    EXPECT_EQ(String("%, %4, %4g, %A"_s), decodeURLEscapeSequences("%, %4, %4g, %%41"_s));
+    EXPECT_EQ(utf16String(u"a\0b"), decodeURLEscapeSequences("a%00b"_s));
+    EXPECT_EQ(utf16String(u"\u00E9"), decodeURLEscapeSequences("%C3%A9"_s));
+    EXPECT_EQ(utf16String(u"\uFEFF"), decodeURLEscapeSequences("%EF%BB%BF"_s));
+    EXPECT_EQ(utf16String(u"\uFFFD\uFFFD\uFFFD"), decodeURLEscapeSequences("%ED%A0%80"_s));
+    EXPECT_EQ(utf16String(u"\uFFFDx\uFFFD\uFFFD"), decodeURLEscapeSequences("%E2x%99%A1"_s));
+    EXPECT_EQ(utf16String(u"\u00E9A\xD800" "B"), decodeURLEscapeSequences(utf16String(u"\u00E9%41\xD800%42")));
+}
+
+TEST_F(WTF_URL, DecodeURLEscapeSequencesAsData)
+{
+    EXPECT_EQ(Vector<uint8_t>(), decodeURLEscapeSequencesAsData(StringView { }));
+    EXPECT_EQ(Vector<uint8_t>({ 0x61, 0x41, 0x25, 0x34 }), decodeURLEscapeSequencesAsData("a%41%4"_s));
+    EXPECT_EQ(Vector<uint8_t>({ 0xE2, 0x78, 0xA1, 0x00 }), decodeURLEscapeSequencesAsData("%e2x%a1%00"_s));
+    EXPECT_EQ(Vector<uint8_t>({ 0x41, 0x62 }), decodeURLEscapeSequencesAsData(utf16String(u"%41b")));
 }
 
 } // namespace TestWebKitAPI

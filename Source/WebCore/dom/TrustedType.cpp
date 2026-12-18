@@ -41,7 +41,7 @@
 #include <JavaScriptCore/HeapInlines.h>
 #include <JavaScriptCore/JSCInlines.h>
 #include <JavaScriptCore/JSCJSValueInlines.h>
-#include <pal/text/TextEncoding.h>
+#include <wtf/URLEscapeSequences.h>
 #include <wtf/text/MakeString.h>
 
 namespace WebCore {
@@ -290,7 +290,7 @@ ExceptionOr<String> requireTrustedTypesForPreNavigationCheckPasses(ScriptExecuti
         return String(urlString);
 
     const int javascriptSchemeLength = sizeof("javascript:") - 1;
-    auto decodedURLString = PAL::decodeURLEscapeSequences(urlString);
+    String decodedURLString = decodeURLEscapeSequences(urlString);
     auto scriptSource = decodedURLString.substring(javascriptSchemeLength);
 
     VM& vm = scriptExecutionContext.vm();

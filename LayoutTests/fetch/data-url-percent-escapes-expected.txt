@@ -7,6 +7,11 @@ PASS data:;base64,%2B%2F8%3D decodes to [fb ff]
 PASS data:;base64,Y%51 decodes to [61]
 PASS data:;base64,YW%20Jj decodes to [61 62 63]
 PASS data:,%C3%A9%FF%00a decodes to [c3 a9 ff 0 61]
+PASS data:,% decodes to [25]
+PASS data:,a%4 decodes to [61 25 34]
+PASS data:,%4g decodes to [25 34 67]
+PASS data:,%%41 decodes to [25 41]
+PASS data:,%e2x%a1 decodes to [e2 78 a1]
 PASS data:;base64,YQ%C3%A9 is invalid
 PASS data:;base64,YQ%FF is invalid
 PASS data:;base64,Y%00Q is invalid

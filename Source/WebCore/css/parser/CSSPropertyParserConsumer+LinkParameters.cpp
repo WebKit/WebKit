@@ -37,7 +37,7 @@
 #include "CSSTokenizer.h"
 #include "CSSValueKeywords.h"
 #include "CSSVariableData.h"
-#include <pal/text/TextEncoding.h>
+#include <wtf/URLEscapeSequences.h>
 
 namespace WebCore::CSSPropertyParserHelpers {
 
@@ -113,7 +113,7 @@ Vector<CSS::ParamFunction> parseLinkParametersFromFragmentDirective(StringView f
 
     Vector<CSS::ParamFunction> parameters;
     for (auto directive : fragmentDirective.split('&')) {
-        auto decodedDirective = PAL::decodeURLEscapeSequences(directive);
+        auto decodedDirective = decodeURLEscapeSequences(directive);
         CSSTokenizer tokenizer { decodedDirective };
         auto range = tokenizer.tokenRange();
 

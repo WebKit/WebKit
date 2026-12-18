@@ -1,0 +1,8 @@
+
+PASS An encoded surrogate should decode to three U+FFFD
+PASS An overlong form should decode to two U+FFFD
+PASS A truncated sequence at the end should decode to one U+FFFD
+PASS A truncated sequence followed by ASCII should decode to one U+FFFD
+PASS ASCII between escapes should end the sequence
+PASS Two ASCII characters between escapes should end the sequence
+

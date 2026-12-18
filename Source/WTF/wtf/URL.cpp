@@ -35,6 +35,7 @@
 #include <wtf/NeverDestroyed.h>
 #include <wtf/PrintStream.h>
 #include <wtf/StdLibExtras.h>
+#include <wtf/URLEscapeSequences.h>
 #include <wtf/URLParser.h>
 #include <wtf/UUID.h>
 #include <wtf/text/MakeString.h>
@@ -180,17 +181,6 @@ RefPtr<StringImpl> URL::protocolHostAndPort() const
     ).releaseImpl();
 }
 
-NODELETE static std::optional<Latin1Character> decodeEscapeSequence(StringView input, unsigned index, unsigned length)
-{
-    if (index + 3 > length || input[index] != '%')
-        return std::nullopt;
-    auto digit1 = input[index + 1];
-    auto digit2 = input[index + 2];
-    if (!isASCIIHexDigit(digit1) || !isASCIIHexDigit(digit2))
-        return std::nullopt;
-    return toASCIIHexValue(digit1, digit2);
-}
-
 static RefPtr<StringImpl> decodeEscapeSequencesFromParsedURL(StringView input)
 {
     ASSERT(input.containsOnlyASCII());
@@ -199,21 +189,8 @@ static RefPtr<StringImpl> decodeEscapeSequencesFromParsedURL(StringView input)
     if (length < 3 || !input.contains('%'))
         return input.toString().releaseImpl();
 
-    // FIXME: This 100 is arbitrary. Should make a histogram of how this function is actually used to choose a better value.
-    Vector<Latin1Character, 100> percentDecoded(ReserveCapacityTag { }, length);
-    for (unsigned i = 0; i < length; ) {
-        if (auto decodedCharacter = decodeEscapeSequence(input, i, length)) {
-            percentDecoded.append(*decodedCharacter);
-            i += 3;
-        } else {
-            percentDecoded.append(input[i]);
-            ++i;
-        }
-    }
-
-    // FIXME: Is UTF-8 always the correct encoding?
     // FIXME: This returns a null string when we encounter an invalid UTF-8 sequence. Is that OK?
-    return StringImpl::fromUTF8(percentDecoded.span());
+    return StringImpl::fromUTF8(decodeURLEscapeSequencesAsData(input).span());
 }
 
 RefPtr<StringImpl> URL::user() const

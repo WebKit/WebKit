@@ -10,6 +10,11 @@ const decodes = [
     ['data:;base64,Y%51', [0x61]],
     ['data:;base64,YW%20Jj', [0x61, 0x62, 0x63]],
     ['data:,%C3%A9%FF%00a', [0xC3, 0xA9, 0xFF, 0x00, 0x61]],
+    ['data:,%', [0x25]],
+    ['data:,a%4', [0x61, 0x25, 0x34]],
+    ['data:,%4g', [0x25, 0x34, 0x67]],
+    ['data:,%%41', [0x25, 0x41]],
+    ['data:,%e2x%a1', [0xE2, 0x78, 0xA1]],
 ];
 for (const [url, expected] of decodes) {
     promise_test(async () => {

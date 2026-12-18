@@ -28,7 +28,6 @@
 #include "config.h"
 #include "TextEncoding.h"
 
-#include "DecodeEscapeSequences.h"
 #include "TextCodec.h"
 #include "TextEncodingRegistry.h"
 #include <wtf/NeverDestroyed.h>
@@ -185,13 +184,6 @@ const TextEncoding& WindowsLatin1Encoding()
 {
     static NeverDestroyed<TextEncoding> globalWindowsLatin1Encoding("WinLatin-1"_s);
     return globalWindowsLatin1Encoding;
-}
-
-String decodeURLEscapeSequences(StringView string, const TextEncoding& encoding)
-{
-    if (string.isEmpty())
-        return string.toString();
-    return decodeEscapeSequences<URLEscapeSequence>(string, encoding);
 }
 
 } // namespace PAL

@@ -74,6 +74,7 @@
 #include <wtf/Ref.h>
 #include <wtf/Scope.h>
 #include <wtf/StdLibExtras.h>
+#include <wtf/URLEscapeSequences.h>
 #include <wtf/text/MakeString.h>
 #include <wtf/text/TextStream.h>
 
@@ -461,12 +462,12 @@ void HTMLLinkElement::processInternalResourceLink(Element* element)
             return false;
         };
 
-        if (element->isInDocumentTree() && (elementMatchesLinkId(m_url.fragmentIdentifier()) || elementMatchesLinkId(PAL::decodeURLEscapeSequences(m_url.fragmentIdentifier()))))
+        if (element->isInDocumentTree() && (elementMatchesLinkId(m_url.fragmentIdentifier()) || elementMatchesLinkId(decodeURLEscapeSequences(m_url.fragmentIdentifier()))))
             indicatedElement = element;
     } else {
         indicatedElement = document->findAnchor(m_url.fragmentIdentifier());
         if (!indicatedElement)
-            indicatedElement = document->findAnchor(PAL::decodeURLEscapeSequences(m_url.fragmentIdentifier()));
+            indicatedElement = document->findAnchor(decodeURLEscapeSequences(m_url.fragmentIdentifier()));
     }
 
     // Don't match if indicatedElement "is on a stack of open elements of an HTML parser whose associated Document is doc"

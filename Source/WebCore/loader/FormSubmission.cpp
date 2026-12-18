@@ -51,6 +51,7 @@
 #include "LocalFrame.h"
 #include "ScriptDisallowedScope.h"
 #include <pal/text/TextEncoding.h>
+#include <wtf/URLEscapeSequences.h>
 #include <wtf/WallTime.h>
 #include <wtf/text/MakeString.h>
 #include "FrameDestructionObserverInlines.h"
@@ -74,7 +75,7 @@ static void appendMailtoPostFormDataToURL(URL& url, const FormData& data, const 
 
     if (equalLettersIgnoringASCIICase(encodingType, "text/plain"_s)) {
         // Convention seems to be to decode, and s/&/\r\n/. Also, spaces are encoded as %20.
-        body = PAL::decodeURLEscapeSequences(makeStringByReplacingAll(makeStringByReplacingAll(body, '&', "\r\n"_s), '+', ' '));
+        body = decodeURLEscapeSequences(makeStringByReplacingAll(makeStringByReplacingAll(body, '&', "\r\n"_s), '+', ' '));
     }
 
     Vector<uint8_t> bodyData("body="_span);

@@ -392,6 +392,7 @@ set(WTF_PUBLIC_HEADERS
     TypeSwitch.h
     TypeTraits.h
     URL.h
+    URLEscapeSequences.h
     URLHelpers.h
     URLHash.h
     URLParser.h
@@ -631,6 +632,7 @@ set(WTF_SOURCES
     TimeZone.cpp
     TimingScope.cpp
     URL.cpp
+    URLEscapeSequences.cpp
     URLHelpers.cpp
     URLParser.cpp
     UUID.cpp

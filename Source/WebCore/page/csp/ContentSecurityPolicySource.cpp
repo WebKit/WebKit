@@ -29,10 +29,10 @@
 
 #include "ContentSecurityPolicy.h"
 #include "SecurityOriginData.h"
-#include <pal/text/TextEncoding.h>
 #include <wtf/Borrow.h>
 #include <wtf/TZoneMallocInlines.h>
 #include <wtf/URL.h>
+#include <wtf/URLEscapeSequences.h>
 
 namespace WebCore {
 
@@ -162,7 +162,7 @@ bool ContentSecurityPolicySource::pathMatches(const URL& url) const
 
     // Step 8: compare each segment after percent-decoding.
     for (unsigned i = 0; i < pathListA.size(); ++i) {
-        if (PAL::decodeURLEscapeSequences(borrow(pathListA)[i]) != PAL::decodeURLEscapeSequences(borrow(pathListB)[i]))
+        if (!equal(decodeURLEscapeSequences(borrow(pathListA)[i]), decodeURLEscapeSequences(borrow(pathListB)[i])))
             return false;
     }
 

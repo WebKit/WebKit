@@ -76,11 +76,6 @@ const TextEncoding& UTF16LittleEndianEncoding();
 PAL_EXPORT const TextEncoding& UTF8Encoding();
 PAL_EXPORT const TextEncoding& WindowsLatin1Encoding();
 
-// Unescapes the given string using URL escaping rules.
-// DANGER: If the URL has "%00" in it,
-// the resulting string will have embedded null characters!
-PAL_EXPORT String decodeURLEscapeSequences(StringView, const TextEncoding& = UTF8Encoding());
-
 inline String TextEncoding::decode(std::span<const uint8_t> characters) const
 {
     bool ignored;
