@@ -75,13 +75,31 @@ RenderSVGRoot::RenderSVGRoot(SVGSVGElement& element, UniqueRef<Style::ComputedSt
     : RenderReplaced(Type::SVGRoot, element, WTF::move(style))
 {
     ASSERT(isRenderSVGRoot());
-    LayoutSize intrinsicSize(computeIntrinsicSize());
+    setIntrinsicSize(intrinsicSizeWithDefaults());
+}
+
+LayoutSize RenderSVGRoot::intrinsicSizeWithDefaults() const
+{
+    // computeIntrinsicSize() is logical; the stored intrinsic size is physical.
+    auto logicalSize = computeIntrinsicSize();
+    LayoutSize intrinsicSize(isHorizontalWritingMode() ? logicalSize : logicalSize.transposedSize());
     Ref svgElement = svgSVGElement();
     if (!svgElement->hasIntrinsicWidth())
         intrinsicSize.setWidth(defaultWidth);
     if (!svgElement->hasIntrinsicHeight())
         intrinsicSize.setHeight(defaultHeight);
-    setIntrinsicSize(intrinsicSize);
+    return intrinsicSize;
+}
+
+void RenderSVGRoot::naturalSizeAttributeChanged()
+{
+    // Without this, an axis that loses its natural size keeps the last one instead of the default.
+    auto newSize = intrinsicSizeWithDefaults();
+    if (newSize == intrinsicSize())
+        return;
+    setIntrinsicSize(newSize);
+    if (parent())
+        setNeedsLayoutIfNeededAfterIntrinsicSizeChange();
 }
 
 RenderSVGRoot::~RenderSVGRoot() = default;
