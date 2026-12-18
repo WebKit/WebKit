@@ -27,10 +27,91 @@
 
 #if USE(VULKAN)
 #include "VulkanVolk.h"
+#include <cstddef>
 #include <type_traits>
+#include <utility>
+#include <wtf/Noncopyable.h>
+#include <wtf/StdLibExtras.h>
 
 namespace WebCore {
 namespace Vulkan {
+
+//
+// Keeps track of the structures before and after a structure in a "pNext"
+// chain, so that the chain can be fixed up when one of them is moved to
+// another address, or destroyed. Every Vulkan structure starts with the
+// same "sType" and "pNext" members as VkBaseOutStructure, which is used to
+// write "pNext" without knowing the actual structure type.
+//
+class StructureChainLink {
+    WTF_MAKE_NONCOPYABLE(StructureChainLink)
+
+public:
+    explicit StructureChainLink(VkBaseOutStructure* structure)
+        : m_structure(structure)
+    {
+    }
+
+    // Joins the neighbors, so that destroying a structure does not cut the chain.
+    ~StructureChainLink()
+    {
+        unlink();
+    }
+
+    const VkBaseOutStructure* nextStructure() const { return m_next ? m_next->m_structure : nullptr; }
+
+    // Takes the place of another structure, whose contents were copied into this one.
+    void takeLinks(StructureChainLink& other)
+    {
+        ASSERT(!m_previous && !m_next);
+        m_previous = std::exchange(other.m_previous, nullptr);
+        m_next = std::exchange(other.m_next, nullptr);
+        if (m_previous)
+            m_previous->setNext(this);
+        if (m_next)
+            m_next->m_previous = this;
+        other.updateStructureNextPointer();
+    }
+
+    // Makes "next" follow this structure, which must not have a "next" yet.
+    void append(StructureChainLink& next)
+    {
+        RELEASE_ASSERT(!m_next);
+        // Chains are short and only built during setup, so always check for cycles.
+        for (auto* link = this; link; link = link->m_previous)
+            RELEASE_ASSERT(link != &next);
+        if (next.m_previous)
+            std::exchange(next.m_previous, nullptr)->setNext(nullptr);
+        next.m_previous = this;
+        setNext(&next);
+    }
+
+private:
+    void setNext(StructureChainLink* next)
+    {
+        m_next = next;
+        updateStructureNextPointer();
+    }
+
+    // Copies the pointer, as assigning to pNext through VkBaseOutStructure breaks strict aliasing.
+    void updateStructureNextPointer()
+    {
+        auto* next = nextStructure();
+        memcpySpan(asMutableByteSpan(m_structure->pNext), asByteSpan(next));
+    }
+
+    void unlink()
+    {
+        if (m_next)
+            m_next->m_previous = m_previous;
+        if (m_previous)
+            m_previous->setNext(m_next);
+    }
+
+    VkBaseOutStructure* m_structure { nullptr };
+    StructureChainLink* m_previous { nullptr };
+    StructureChainLink* m_next { nullptr };
+};
 
 template <typename VulkanType, VkStructureType vulkanStructureType>
     requires std::is_class_v<VulkanType> && std::is_trivially_copyable_v<VulkanType>
@@ -40,23 +121,34 @@ struct Structure {
 
     static constexpr VkStructureType typeCode = vulkanStructureType;
 
+    static_assert(offsetof(VulkanType, sType) == offsetof(VkBaseOutStructure, sType));
+    static_assert(offsetof(VulkanType, pNext) == offsetof(VkBaseOutStructure, pNext));
+
     Structure()
     {
         zeroBytes(m_inner);
         m_inner.sType = typeCode;
     }
 
+    // Chains are only built with next() and chain(), never through "pNext".
     Structure(VulkanType&& value)
         : m_inner(WTF::move(value))
     {
         ASSERT(m_inner.sType == typeCode);
+        RELEASE_ASSERT(!m_inner.pNext);
     }
 
-    Structure(const Structure&) = default;
-    Structure& operator=(const Structure&) = default;
+    // Copying a chained structure is ambiguous, moving it keeps its "pNext" chain valid.
+    WTF_MAKE_NONCOPYABLE(Structure)
 
-    Structure(Structure&&) = default;
-    Structure& operator=(Structure&&) = default;
+    Structure(Structure&& other)
+        : m_inner(other.m_inner)
+    {
+        other.assertNextIsValid();
+        m_link.takeLinks(other.m_link);
+    }
+
+    Structure& operator=(Structure&&) = delete;
 
     // Create another structure, make it the "next" to this, and return it.
     // This enables the following handy idiom to create chained Structure
@@ -71,27 +163,60 @@ struct Structure {
     //   auto third = second.next<C>();
     //
     // Then the resulting chain of structures is: first -> second -> third.
+    // Chains of any length stay valid when their structures are moved, so
+    // it does not matter whether the returned value is moved or elided.
     //
     template <typename OtherType, typename... Args>
     requires std::derived_from<OtherType, Structure<typename OtherType::Type, OtherType::typeCode>>
-    [[nodiscard]] OtherType next(Args&&... params)
-    {
+    [[nodiscard]] OtherType next(Args&&... params) &
+    { // NOLINT
         OtherType nextStructure(std::forward<Args>(params)...);
-        m_inner.pNext = nextStructure.ptr();
+        chain(nextStructure);
         return nextStructure;
     }
 
+    // Make an existing structure the "next" to this one, which must not have a "next" yet.
+    template <typename OtherType>
+    requires std::derived_from<OtherType, Structure<typename OtherType::Type, OtherType::typeCode>>
+    void chain(OtherType& nextStructure) &
+    { // NOLINT
+        using OtherBase = Structure<typename OtherType::Type, OtherType::typeCode>;
+        m_link.append(static_cast<OtherBase&>(nextStructure).m_link);
+    }
+
+    // The "pNext" member is managed by next() and chain(), and must not be written through these.
     const VulkanType& value() const LIFETIME_BOUND { return m_inner; }
     VulkanType& value() LIFETIME_BOUND { return m_inner; }
 
-    const VulkanType* ptr() const LIFETIME_BOUND { return &m_inner; }
-    VulkanType* ptr() LIFETIME_BOUND { return &m_inner; }
+    // Vulkan calls get the structure through ptr(), so check there that "pNext" was not modified.
+    const VulkanType* ptr() const LIFETIME_BOUND
+    {
+        assertNextIsValid();
+        return &m_inner;
+    }
+
+    VulkanType* ptr() LIFETIME_BOUND
+    {
+        assertNextIsValid();
+        return &m_inner;
+    }
 
     const VulkanType* operator->() const LIFETIME_BOUND { return ptr(); }
     VulkanType* operator->() LIFETIME_BOUND { return ptr(); }
 
 private:
-    VulkanType m_inner;
+    template <typename OtherVulkanType, VkStructureType otherVulkanStructureType>
+        requires std::is_class_v<OtherVulkanType> && std::is_trivially_copyable_v<OtherVulkanType>
+    friend struct Structure;
+
+    void assertNextIsValid() const
+    {
+        ASSERT(m_inner.pNext == m_link.nextStructure());
+    }
+
+    // Mutable because the links update "pNext" and the neighbors, which may be const.
+    mutable VulkanType m_inner;
+    mutable StructureChainLink m_link { reinterpret_cast<VkBaseOutStructure*>(std::addressof(m_inner)) };
 };
 
 } // namespace Vulkan

@@ -51,6 +51,7 @@ list(APPEND TestWebCore_SOURCES
     Tests/WebCore/glib/SkiaBackingStore.cpp
     Tests/WebCore/glib/SkiaCompositingLayerDamage.cpp
     Tests/WebCore/glib/UserAgentQuirks.cpp
+    Tests/WebCore/glib/VulkanStructure.cpp
 
     Tests/WebCore/gstreamer/GStreamerTest.cpp
     Tests/WebCore/gstreamer/GstElementHarness.cpp
@@ -68,6 +69,10 @@ list(APPEND TestWebCore_LIBRARIES
     HarfBuzz::HarfBuzz
     HarfBuzz::ICU
 )
+
+if (USE_VULKAN)
+    list(APPEND TestWebCore_LIBRARIES volk::volk_headers)
+endif ()
 
 # TestWebKit
 list(APPEND TestWebKit_SOURCES
