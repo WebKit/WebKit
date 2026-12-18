@@ -2478,6 +2478,10 @@ void WebExtensionContext::userGesturePerformed(WebExtensionTab& tab)
     if (!isLoaded())
         return;
 
+    // A private tab is hidden from the extension while it has no private access, so nothing can be granted for it.
+    if (!tab.extensionHasAccess())
+        return;
+
     tab.setActiveUserGesture(true);
 
     // Nothing else to do if the extension does not have the activeTab permission.

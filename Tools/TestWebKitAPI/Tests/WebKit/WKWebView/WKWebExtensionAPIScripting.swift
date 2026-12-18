@@ -3077,6 +3077,84 @@ struct WKWebExtensionAPIScriptingTests {
     }
 
     @Test
+    func activeTabContentRemovedFromPrivateTabWhenPrivateAccessRevoked() async throws {
+        var server = try HTTPServer(protocol: .http) {
+            Route("/", headerFields: ["Content-Type": "text/html"]) {
+                "<body></body>"
+            }
+        }
+
+        try await server.run { configuration in
+            let manager = try loadWebExtension(manifest: activeTabContentScriptsManifest, resources: activeTabContentScriptsResources)
+            let context = try requireNonNil(manager.context)
+
+            context.hasAccessToPrivateData = true
+
+            let privateWindow = manager.openNewWindow(usingPrivateBrowsing: true)
+            let privateTab = try requireNonNil(privateWindow.activeTab)
+            let privateWebView = try requireNonNil(privateTab.webView)
+
+            try await privateWebView.loadAndWait(URLRequest(url: configuration.localhostAddress))
+
+            context.userGesturePerformed(in: privateTab)
+
+            try await waitForCondition("the private tab to get the content script and style sheet", timeout: .seconds(10)) {
+                let state = try await contentScriptState(privateWebView)
+                return state.scriptInjected && state.backgroundColor == "rgb(255, 0, 0)"
+            }
+
+            // Turning private access off ends the tab's grant, even though the tab is now hidden from the extension.
+            context.hasAccessToPrivateData = false
+
+            expectFalse(context.hasActiveUserGesture(in: privateTab))
+
+            // The page stays on the same host, so nothing else would clear the grant, and no content may come back.
+            privateWebView.reload()
+            try await privateWebView._test_waitForDidFinishNavigation()
+
+            let reloadedState = try await contentScriptState(privateWebView)
+            expectFalse(reloadedState.scriptInjected)
+            expectNotEqual(reloadedState.backgroundColor, "rgb(255, 0, 0)")
+        }
+    }
+
+    @Test
+    func activeTabGrantIgnoredForPrivateTabWithoutPrivateAccess() async throws {
+        var server = try HTTPServer(protocol: .http) {
+            Route("/", headerFields: ["Content-Type": "text/html"]) {
+                "<body></body>"
+            }
+        }
+
+        try await server.run { configuration in
+            let manager = try loadWebExtension(manifest: activeTabContentScriptsManifest, resources: activeTabContentScriptsResources)
+            let context = try requireNonNil(manager.context)
+
+            context.hasAccessToPrivateData = true
+
+            let privateWindow = manager.openNewWindow(usingPrivateBrowsing: true)
+            let privateTab = try requireNonNil(privateWindow.activeTab)
+            let privateWebView = try requireNonNil(privateTab.webView)
+
+            try await privateWebView.loadAndWait(URLRequest(url: configuration.localhostAddress))
+
+            context.hasAccessToPrivateData = false
+
+            // The app can still report a gesture for a private tab the extension cannot see, and it must not grant anything.
+            context.userGesturePerformed(in: privateTab)
+
+            expectFalse(context.hasActiveUserGesture(in: privateTab))
+
+            privateWebView.reload()
+            try await privateWebView._test_waitForDidFinishNavigation()
+
+            let state = try await contentScriptState(privateWebView)
+            expectFalse(state.scriptInjected)
+            expectNotEqual(state.backgroundColor, "rgb(255, 0, 0)")
+        }
+    }
+
+    @Test
     func activeTabAndHostGrantInjectContentScriptsOnce() async throws {
         var server = try HTTPServer(protocol: .http) {
             Route("/", headerFields: ["Content-Type": "text/html"]) {

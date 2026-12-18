@@ -283,6 +283,15 @@ void WebExtensionContext::setHasAccessToPrivateData(bool hasAccess)
     // The delegate leaves out private windows while access is off, so ask for the open windows again.
     if (m_hasAccessToPrivateData && isLoaded())
         populateWindowsAndTabs();
+
+    // Tab-scoped activeTab content is registered on the private page itself, and a private tab is hidden from
+    // getTab() now, so end those grants here instead of waiting for a navigation that can no longer clear them.
+    if (!m_hasAccessToPrivateData && isLoaded()) {
+        for (Ref tab : openTabs(IgnoreExtensionAccess::Yes)) {
+            if (tab->isPrivate())
+                clearUserGesture(tab);
+        }
+    }
 #endif
 
     if (!safeToInjectContent())
