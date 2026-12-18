@@ -614,6 +614,20 @@ void WebInspectorBackendClient::takeTimelineScreenshot(const WebCore::IntRect& r
     inspector->takeTimelineScreenshot(rect, timestamp, WTF::move(completionHandler));
 }
 
+#if PLATFORM(COCOA)
+bool WebInspectorBackendClient::canTakeConsoleScreenshot() const
+{
+    return !!m_page;
+}
+
+void WebInspectorBackendClient::takeConsoleScreenshot(WebCore::FrameIdentifier frameID, const std::optional<WebCore::IntRect>& rect, const String& message)
+{
+    // Any process can host the frame, so this goes to the page, not to the inspector of the main frame's process.
+    if (RefPtr page = m_page)
+        page->send(Messages::WebPageProxy::TakeConsoleScreenshot(frameID, rect, message));
+}
+#endif
+
 void WebInspectorBackendClient::setShowPaintRects(bool show)
 {
     RefPtr page = m_page.get();

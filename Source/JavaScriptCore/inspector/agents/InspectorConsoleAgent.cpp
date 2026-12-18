@@ -253,12 +253,33 @@ void InspectorConsoleAgent::addConsoleMessage(std::unique_ptr<ConsoleMessage> co
             consoleMessage->addToFrontend(m_frontendDispatcher, m_injectedScriptManager, generatePreview);
         }
 
-        m_consoleMessages.append(WTF::move(consoleMessage));
-        if (m_consoleMessages.size() >= maximumConsoleMessages) {
-            m_expiredConsoleMessageCount += expireConsoleMessagesStep;
-            m_consoleMessages.removeAt(0, expireConsoleMessagesStep);
-        }
+        storeConsoleMessage(WTF::move(consoleMessage));
     }
+}
+
+void InspectorConsoleAgent::storeConsoleMessage(std::unique_ptr<ConsoleMessage> consoleMessage)
+{
+    m_consoleMessages.append(WTF::move(consoleMessage));
+    if (m_consoleMessages.size() >= maximumConsoleMessages) {
+        m_expiredConsoleMessageCount += expireConsoleMessagesStep;
+        m_consoleMessages.removeAt(0, expireConsoleMessagesStep);
+    }
+}
+
+RefPtr<Protocol::Console::ConsoleMessage> InspectorConsoleAgent::addMessageToConsoleForClientToSend(std::unique_ptr<ConsoleMessage> consoleMessage)
+{
+    ASSERT_ARG(consoleMessage, consoleMessage);
+
+    RefPtr<Protocol::Console::ConsoleMessage> messageObject;
+    if (m_enabled) {
+        auto generatePreview = !m_isAddingMessageToFrontend;
+        SetForScope isAddingMessageToFrontend(m_isAddingMessageToFrontend, true);
+
+        messageObject = consoleMessage->buildInspectorObject(m_injectedScriptManager, generatePreview);
+    }
+
+    storeConsoleMessage(WTF::move(consoleMessage));
+    return messageObject;
 }
 
 Protocol::ErrorStringOr<Ref<JSON::ArrayOf<Protocol::Console::Channel>>> InspectorConsoleAgent::getLoggingChannels()

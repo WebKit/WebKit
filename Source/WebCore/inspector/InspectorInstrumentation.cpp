@@ -1434,6 +1434,19 @@ void InspectorInstrumentation::addMessageToConsoleImpl(InstrumentingAgents& inst
     }
 }
 
+String InspectorInstrumentation::addMessageToConsoleForClientToSendImpl(InstrumentingAgents& instrumentingAgents, std::unique_ptr<ConsoleMessage> message)
+{
+    if (!instrumentingAgents.developerExtrasEnabled())
+        return { };
+
+    CheckedPtr consoleAgent = instrumentingAgents.webConsoleAgent();
+    if (!consoleAgent)
+        return { };
+
+    RefPtr messageObject = consoleAgent->addMessageToConsoleForClientToSend(WTF::move(message));
+    return messageObject ? messageObject->toJSONString() : String();
+}
+
 void InspectorInstrumentation::consoleCountImpl(InstrumentingAgents& instrumentingAgents, JSC::JSGlobalObject* state, const String& label)
 {
     if (!instrumentingAgents.developerExtrasEnabled()) [[likely]]

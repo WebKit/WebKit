@@ -283,6 +283,8 @@ public:
     static void interceptResponse(const LocalFrame&, const ResourceResponse&, ResourceLoaderIdentifier, CompletionHandler<void(const ResourceResponse&, RefPtr<FragmentedSharedBuffer>)>&&);
 
     static void addMessageToConsole(LocalFrame&, std::unique_ptr<Inspector::ConsoleMessage>);
+    // Returns the message as the frontend should get it, in JSON, for the caller to complete and send. Returns a null string if the frontend should not get it now.
+    static String addMessageToConsoleForClientToSend(LocalFrame&, std::unique_ptr<Inspector::ConsoleMessage>);
     static void addMessageToConsole(WorkerOrWorkletGlobalScope&, std::unique_ptr<Inspector::ConsoleMessage>);
 
     static void consoleCount(LocalFrame&, JSC::JSGlobalObject*, const String& label);
@@ -529,6 +531,7 @@ private:
     static void interceptResponseImpl(InstrumentingAgents&, const ResourceResponse&, ResourceLoaderIdentifier, CompletionHandler<void(const ResourceResponse&, RefPtr<FragmentedSharedBuffer>)>&&);
 
     static void addMessageToConsoleImpl(InstrumentingAgents&, std::unique_ptr<Inspector::ConsoleMessage>);
+    static String addMessageToConsoleForClientToSendImpl(InstrumentingAgents&, std::unique_ptr<Inspector::ConsoleMessage>);
 
     static void consoleCountImpl(InstrumentingAgents&, JSC::JSGlobalObject*, const String& label);
     static void consoleCountResetImpl(InstrumentingAgents&, JSC::JSGlobalObject*, const String& label);
@@ -1792,6 +1795,11 @@ inline void InspectorInstrumentation::willDestroyWebAnimation(WebAnimation& anim
 inline void InspectorInstrumentation::addMessageToConsole(LocalFrame& frame, std::unique_ptr<Inspector::ConsoleMessage> message)
 {
     addMessageToConsoleImpl(protect(instrumentingAgents(frame)), WTF::move(message));
+}
+
+inline String InspectorInstrumentation::addMessageToConsoleForClientToSend(LocalFrame& frame, std::unique_ptr<Inspector::ConsoleMessage> message)
+{
+    return addMessageToConsoleForClientToSendImpl(protect(instrumentingAgents(frame)), WTF::move(message));
 }
 
 inline void InspectorInstrumentation::addMessageToConsole(WorkerOrWorkletGlobalScope& globalScope, std::unique_ptr<Inspector::ConsoleMessage> message)

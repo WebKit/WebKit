@@ -52,6 +52,10 @@ class InjectedScriptManager;
 class ScriptArguments;
 class ScriptCallStack;
 
+namespace Protocol::Console {
+class ConsoleMessage;
+}
+
 class ConsoleMessage {
     WTF_MAKE_TZONE_ALLOCATED_EXPORT(ConsoleMessage, JS_EXPORT_PRIVATE);
     WTF_MAKE_NONCOPYABLE(ConsoleMessage);
@@ -65,6 +69,7 @@ public:
     JS_EXPORT_PRIVATE ~ConsoleMessage();
 
     void addToFrontend(ConsoleFrontendDispatcher&, InjectedScriptManager&, bool generatePreview);
+    RefPtr<Protocol::Console::ConsoleMessage> buildInspectorObject(InjectedScriptManager&, bool generatePreview);
     void updateRepeatCountInConsole(ConsoleFrontendDispatcher&);
 
     MessageSource source() const { return m_source; }
