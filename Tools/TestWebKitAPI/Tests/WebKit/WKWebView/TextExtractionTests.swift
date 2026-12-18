@@ -50,6 +50,10 @@ private import AppKit
 private import UIKit
 #endif
 
+#if canImport(UIIntelligenceSupport, _version: 9052)
+private import UIIntelligenceSupport
+#endif
+
 // MARK: Supporting helpers
 
 @MainActor
@@ -288,6 +292,32 @@ extension WKWebView {
 }
 
 #endif // ENABLE_UNIFIED_PDF
+
+#if canImport(UIIntelligenceSupport, _version: 9052)
+
+private func allButtonElements(in element: IntelligenceElement) -> [IntelligenceElement] {
+    let buttonElementsInSubelements = element.subelements.flatMap { allButtonElements(in: $0) }
+    guard case .button = element.content else {
+        return buttonElementsInSubelements
+    }
+    return [element] + buttonElementsInSubelements
+}
+
+private func trimmedText(of element: IntelligenceElement?) -> String? {
+    guard case .text(let text) = element?.content else {
+        return nil
+    }
+    return text.text.trimmingCharacters(in: .whitespacesAndNewlines)
+}
+
+private func imageDescription(of element: IntelligenceElement?) -> String? {
+    guard case .image(let image) = element?.content else {
+        return nil
+    }
+    return image.textDescription
+}
+
+#endif // canImport(UIIntelligenceSupport, _version: 9052)
 
 private func decodeJSONObject(_ text: String) throws -> [String: Any] {
     let data = try #require(text.data(using: .utf8))
@@ -3964,6 +3994,41 @@ struct TextExtractionTests {
         }
     }
     #endif // HAVE_SAFE_BROWSING
+
+    #if canImport(UIIntelligenceSupport, _version: 9052)
+    @Test
+    func intelligenceElementsForButtons() async throws {
+        let markup = """
+            <style>img { width: 20px; height: 20px; }</style>
+            <p>This text is not inside a button.</p>
+            <button>Add to cart</button>
+            <button><img alt="Search" src="large-red-square.png"></button>
+            <button><img alt="Cart" src="large-red-square.png"> Checkout</button>
+            <button><span>Two</span> <b>spans</b></button>
+            """
+        webView.loadHTMLString(markup, baseURL: Bundle.testResources.resourceURL)
+        try await webView._test_waitForDidFinishNavigation()
+        await webView.nextPresentationUpdate()
+
+        let rootElement = try #require(await webView.intelligenceElementForTesting())
+        let buttonElements = allButtonElements(in: rootElement)
+        try #require(buttonElements.count == 4)
+
+        let buttons = buttonElements.compactMap { element -> IntelligenceElement.Button? in
+            guard case .button(let button) = element.content else {
+                return nil
+            }
+            return button
+        }
+        #expect(buttons.map { trimmedText(of: $0.title) } == ["Add to cart", nil, "Checkout", "Two spans"])
+        #expect(buttons.map { imageDescription(of: $0.image) } == [nil, "Search", "Cart", nil])
+        #expect(buttons.allSatisfy { $0.role == .normal && $0.enablement == .unknown })
+        #expect(buttonElements.allSatisfy { $0.subelements.isEmpty })
+
+        let paragraph = rootElement.subelements.first { trimmedText(of: $0) == "This text is not inside a button." }
+        #expect(paragraph != nil)
+    }
+    #endif // canImport(UIIntelligenceSupport, _version: 9052)
 
     #if ENABLE_SCREEN_TIME
     @Test

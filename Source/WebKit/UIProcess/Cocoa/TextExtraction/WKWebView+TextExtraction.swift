@@ -52,8 +52,31 @@ private func createEditable(for editable: WKTextExtractionEditable?) -> Intellig
     return makeEditable(editable.label, editable.placeholder, nil, editable.isSecure, editable.isFocused)
 }
 
-private func createElementContent(for item: WKTextExtractionItem) -> IntelligenceElement.Content {
+#if canImport(UIIntelligenceSupport, _version: 9052)
+private func createButton(movingTitleAndImageOutOf subelements: inout [IntelligenceElement]) -> IntelligenceElement.Button {
+    func removeFirstSubelement(where matches: (IntelligenceElement.Content) -> Bool) -> IntelligenceElement? {
+        guard let index = subelements.firstIndex(where: { matches($0.content) }) else {
+            return nil
+        }
+        return subelements.remove(at: index)
+    }
+
+    let title = removeFirstSubelement {
+        if case .text = $0 { true } else { false }
+    }
+    let image = removeFirstSubelement {
+        if case .image = $0 { true } else { false }
+    }
+    return IntelligenceElement.Button(title: title, image: image, role: .normal, enablement: .unknown)
+}
+#endif
+
+private func createElementContent(for item: WKTextExtractionItem, subelements: inout [IntelligenceElement]) -> IntelligenceElement.Content {
     switch item {
+    #if canImport(UIIntelligenceSupport, _version: 9052)
+    case let container as WKTextExtractionContainerItem where container.container == .button:
+        return .button(createButton(movingTitleAndImageOutOf: &subelements))
+    #endif
     case let text as WKTextExtractionTextItem:
         var content = AttributedString(text.content)
         if text.selectedRange.location != NSNotFound {
@@ -88,16 +111,18 @@ private struct ContextMenuSource {
 }
 
 private func createIntelligenceElement(item: WKTextExtractionItem, contextMenuSource: ContextMenuSource?) -> IntelligenceElement {
-    var element = IntelligenceElement(boundingBox: item.rectInWebView, content: createElementContent(for: item))
+    var subelements = item.children.map { child in
+        createIntelligenceElement(item: child, contextMenuSource: contextMenuSource)
+    }
+    let content = createElementContent(for: item, subelements: &subelements)
+    var element = IntelligenceElement(boundingBox: item.rectInWebView, content: content)
     if let contextMenuSource, item.nodeIdentifier == contextMenuSource.nodeIdentifier {
         #if canImport(UIIntelligenceSupport.Radar165004762)
         element.isContextMenuSource = true
         #endif
         contextMenuSource.applyExportableData(to: &element)
     }
-    element.subelements = item.children.map { child in
-        createIntelligenceElement(item: child, contextMenuSource: contextMenuSource)
-    }
+    element.subelements = subelements
     return element
 }
 
@@ -141,20 +166,12 @@ extension WKWebView {
             let coordinator = IntelligenceCollectionCoordinator.shared
             let collector = coordinator.createCollector(remoteContextWrapper: remoteContextWrapper)
 
-            let configuration = _WKTextExtractionConfiguration()
-            configuration.targetRect = visibleRect
-            configuration.mergeParagraphs = true
-            configuration.skipNearlyTransparentContent = true
-            configuration.nodeIdentifierInclusion = .none
-            configuration.eventListenerCategories = []
-            configuration.includeAccessibilityAttributes = false
-            configuration.filterOptions = []
             let contextMenuSource = _activeContextMenuTargetNodeIdentifier.map {
                 ContextMenuSource(nodeIdentifier: $0, remoteContextWrapper: remoteContextWrapper)
             }
             var elements: [IntelligenceElement] = []
-            if let rootItem = await _requestTextExtraction(configuration) {
-                elements.append(createIntelligenceElement(item: rootItem, contextMenuSource: contextMenuSource))
+            if let rootElement = await extractIntelligenceElement(in: visibleRect, contextMenuSource: contextMenuSource) {
+                elements.append(rootElement)
             }
 
             #if canImport(UIIntelligenceSupport.Radar194851838)
@@ -184,6 +201,32 @@ extension WKWebView {
 
             coordinator.finishCollection(collector)
         }
+    }
+}
+
+extension WKWebView {
+    fileprivate func extractIntelligenceElement(
+        in visibleRect: CGRect,
+        contextMenuSource: ContextMenuSource?
+    ) async -> IntelligenceElement? {
+        let configuration = _WKTextExtractionConfiguration()
+        configuration.targetRect = visibleRect
+        configuration.mergeParagraphs = true
+        configuration.skipNearlyTransparentContent = true
+        configuration.nodeIdentifierInclusion = .none
+        configuration.eventListenerCategories = []
+        configuration.includeAccessibilityAttributes = false
+        configuration.filterOptions = []
+        guard let rootItem = await _requestTextExtraction(configuration) else {
+            return nil
+        }
+        return createIntelligenceElement(item: rootItem, contextMenuSource: contextMenuSource)
+    }
+
+    // swift-format-ignore: AllPublicDeclarationsHaveDocumentation
+    @_spi(Testing)
+    public func intelligenceElementForTesting() async -> IntelligenceElement? {
+        await extractIntelligenceElement(in: bounds, contextMenuSource: nil)
     }
 }
 
