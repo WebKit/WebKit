@@ -56,10 +56,10 @@ NavigationRequester NavigationRequester::from(Document& document)
 {
     RefPtr frame = document.frame();
     RefPtr parentFrame = frame ? frame->tree().parent() : nullptr;
-    // Only adjust document.referrer when link component hiding is enabled, so that turning it off restores the previous behavior.
-    bool shouldRecordAdjustedURL = document.settings().hideLinkComponentByDefaultEnabled() && document.adjustedURLForBindings() != document.url();
-    auto linkComponentHidingAudience = shouldRecordAdjustedURL ? document.linkComponentHidingAudience() : OptionSet<LinkComponentHidingAudience> { };
-    auto adjustedURL = linkComponentHidingAudience.isEmpty() ? URL { } : document.adjustedURLForBindings();
+    // Only adjust document.referrer when document URL mutation is enabled, so that turning it off restores the previous behavior.
+    bool shouldRecordAdjustedURL = document.settings().documentURLMutationByDefaultEnabled() && document.adjustedURLForBindings() != document.url();
+    auto documentURLMutationAudience = shouldRecordAdjustedURL ? document.documentURLMutationAudience() : OptionSet<DocumentURLMutationAudience> { };
+    auto adjustedURL = documentURLMutationAudience.isEmpty() ? URL { } : document.adjustedURLForBindings();
 
     return {
         document.url().isEmpty() ? aboutBlankURL() : document.url(),
@@ -85,7 +85,7 @@ NavigationRequester NavigationRequester::from(Document& document)
         PermissionsPolicy::isFeatureEnabled(PermissionsPolicy::Feature::LoopbackNetwork, document, PermissionsPolicy::ShouldReportViolation::No),
         document.agentClusterIdentifier(),
         WTF::move(adjustedURL),
-        linkComponentHidingAudience,
+        documentURLMutationAudience,
     };
 }
 

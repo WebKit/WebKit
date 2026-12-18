@@ -2293,6 +2293,17 @@ DocumentPictureInPictureAPIEnabled:
   sharedPreferenceForWebProcess: true
   securityOverridableValues: [ false ]
 
+DocumentURLMutationByDefaultEnabled:
+  type: bool
+  status: internal
+  category: networking
+  humanReadableName: "Document URL Mutation"
+  humanReadableDescription: "Hide matching path, subdomain, fragment, and query components of the document URL from specific scripts"
+  excludeFrom: [ WebKitLegacy ]
+  defaultValue:
+    "ENABLE(LINK_TRACKING_PROTECTION)": true
+    default: false
+
 # FIXME: This is on by default in WebKit2. Perhaps we should consider turning it on for WebKitLegacy as well.
 DownloadAttributeEnabled:
   type: bool
@@ -3199,17 +3210,6 @@ HiddenUntilFoundEnabled:
   humanReadableName: "hidden=until-found"
   humanReadableDescription: "Enable support for hidden=until-found"
   defaultValue: true
-
-HideLinkComponentByDefaultEnabled:
-  type: bool
-  status: internal
-  category: networking
-  humanReadableName: "Hide Link Component"
-  humanReadableDescription: "Hide matching path, subdomain, fragment, and query components of the document URL from specific scripts"
-  excludeFrom: [ WebKitLegacy ]
-  defaultValue:
-    "ENABLE(LINK_TRACKING_PROTECTION)": true
-    default: false
 
 HighlightsFromPointEnabled:
   type: bool

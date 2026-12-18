@@ -253,14 +253,14 @@ typedef NS_OPTIONS(NSUInteger, WPScriptAccessCategories) {
 
 #endif // !defined(WP_SUPPORTS_SCRIPT_ACCESS_CATEGORY)
 
-#if !defined(HAS_WEB_PRIVACY_LINK_COMPONENT_HIDING_API)
+#if !defined(HAS_WEB_PRIVACY_DOCUMENT_URL_MUTATION_API)
 
-#define WPResourceTypeLinkComponentHidingRules ((WPResourceType)14)
+#define WPResourceTypeDocumentURLMutationRules ((WPResourceType)15)
 
-typedef void (^WKWPResourcesLinkComponentHidingRulesCompletionHandler)(NSData *, NSError *);
+typedef void (^WKWPResourcesDocumentURLMutationRulesCompletionHandler)(NSData *, NSError *);
 
-@interface WPResources (Staging_LinkComponentHiding)
-- (void)requestLinkComponentHidingRules:(WPResourceRequestOptions *)options completionHandler:(WKWPResourcesLinkComponentHidingRulesCompletionHandler)completion;
+@interface WPResources (Staging_DocumentURLMutation)
+- (void)requestDocumentURLMutationRules:(WPResourceRequestOptions *)options completionHandler:(WKWPResourcesDocumentURLMutationRulesCompletionHandler)completion;
 @end
 
 #endif

@@ -3733,7 +3733,7 @@ struct WebCore::CustomHeaderFields {
     Vector<String> thirdPartyDomains;
 };
 
-[OptionSet] enum class WebCore::LinkComponentHidingAudience : uint8_t {
+[OptionSet] enum class WebCore::DocumentURLMutationAudience : uint8_t {
     AllScripts,
     CrossSiteScripts,
     KnownTrackingScripts,
@@ -3761,7 +3761,7 @@ struct WebCore::NavigationRequester {
     bool loopbackNetworkAllowedByPermissionsPolicy;
     std::optional<WebCore::AgentClusterIdentifier> agentClusterIdentifier;
     URL adjustedURL;
-    OptionSet<WebCore::LinkComponentHidingAudience> linkComponentHidingAudience;
+    OptionSet<WebCore::DocumentURLMutationAudience> documentURLMutationAudience;
 };
 
 struct WebCore::PolicyContainer {

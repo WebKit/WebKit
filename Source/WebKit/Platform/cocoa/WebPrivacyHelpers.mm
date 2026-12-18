@@ -206,7 +206,7 @@ Vector<WebCore::DocumentURLMutationData> parseDocumentURLMutationData(StringView
     RefPtr root = JSON::Value::parseJSON(json);
     RefPtr entries = root ? root->asArray() : nullptr;
     if (!entries) {
-        RELEASE_LOG_ERROR(ResourceLoadStatistics, "Failed to parse link component hiding data: expected a JSON array.");
+        RELEASE_LOG_ERROR(ResourceLoadStatistics, "Failed to parse document URL mutation data: expected a JSON array.");
         return { };
     }
 
@@ -318,20 +318,20 @@ Vector<WebCore::DocumentURLMutationData> parseDocumentURLMutationData(StringView
         result.append(WTF::move(rule));
     }
     if (!ignoredEntries.isEmpty())
-        RELEASE_LOG_ERROR(ResourceLoadStatistics, "Ignoring %zu invalid link component hiding entries: %{public}s", ignoredEntries.size(), makeString(interleave(ignoredEntries, "; "_s)));
+        RELEASE_LOG_ERROR(ResourceLoadStatistics, "Ignoring %zu invalid document URL mutation entries: %{public}s", ignoredEntries.size(), makeString(interleave(ignoredEntries, "; "_s)));
     return result;
 }
 
 unsigned DocumentURLMutationController::resourceTypeValue() const
 {
-    return WPResourceTypeLinkComponentHidingRules;
+    return WPResourceTypeDocumentURLMutationRules;
 }
 
 void DocumentURLMutationController::updateList(CompletionHandler<void()>&& completion)
 {
     ASSERT(RunLoop::isMain());
-    if (!PAL::isWebPrivacyFrameworkAvailable() || ![PAL::getWPResourcesClassSingleton() instancesRespondToSelector:@selector(requestLinkComponentHidingRules:completionHandler:)]) {
-        RELEASE_LOG(ResourceLoadStatistics, "WebPrivacy does not provide link component hiding rules.");
+    if (!PAL::isWebPrivacyFrameworkAvailable() || ![PAL::getWPResourcesClassSingleton() instancesRespondToSelector:@selector(requestDocumentURLMutationRules:completionHandler:)]) {
+        RELEASE_LOG(ResourceLoadStatistics, "WebPrivacy does not provide document URL mutation rules.");
         RunLoop::mainSingleton().dispatch(WTF::move(completion));
         return;
     }
@@ -344,19 +344,19 @@ void DocumentURLMutationController::updateList(CompletionHandler<void()>&& compl
     RetainPtr options = adoptNS([PAL::allocWPResourceRequestOptionsInstance() init]);
     [options setAfterUpdates:NO];
 
-    [[PAL::getWPResourcesClassSingleton() sharedInstance] requestLinkComponentHidingRules:options.get() completionHandler:^(NSData *data, NSError *error) {
+    [[PAL::getWPResourcesClassSingleton() sharedInstance] requestDocumentURLMutationRules:options.get() completionHandler:^(NSData *data, NSError *error) {
         auto callCompletionHandlers = makeScopeExit([&] {
             for (auto& completionHandler : std::exchange(pendingCompletionHandlers.get(), { }))
                 completionHandler();
         });
 
         if (error || !data) {
-            RELEASE_LOG_ERROR(ResourceLoadStatistics, "Failed to request link component hiding data from WebPrivacy.");
+            RELEASE_LOG_ERROR(ResourceLoadStatistics, "Failed to request document URL mutation data from WebPrivacy.");
             return;
         }
 
         auto rules = parseDocumentURLMutationData(String::fromUTF8(span(data)));
-        RELEASE_LOG(ResourceLoadStatistics, "Loaded %zu link component hiding rules from WebPrivacy.", rules.size());
+        RELEASE_LOG(ResourceLoadStatistics, "Loaded %zu document URL mutation rules from WebPrivacy.", rules.size());
         setCachedListData(WTF::move(rules));
     }];
 }

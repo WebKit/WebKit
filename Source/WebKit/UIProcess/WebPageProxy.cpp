@@ -1124,7 +1124,7 @@ WebPageProxy::WebPageProxy(PageClient& pageClient, WebProcessProxy& process, Ref
     }));
 
     // The feature is off by default, so pages only observe and fetch the rules while the preference is on.
-    setLinkComponentHidingEnabled(protect(preferences())->hideLinkComponentByDefaultEnabled());
+    setDocumentURLMutationEnabled(protect(preferences())->documentURLMutationByDefaultEnabled());
 
     if (protect(preferences())->scriptTrackingPrivacyProtectionsEnabled())
         protect(process.processPool())->observeScriptTrackingPrivacyUpdatesIfNeeded();
@@ -10287,8 +10287,8 @@ void WebPageProxy::preferencesDidChange()
     updateHiddenPageThrottlingAutoIncreases();
 
 #if ENABLE(ADVANCED_PRIVACY_PROTECTIONS)
-    if (bool isLinkComponentHidingEnabled = protect(preferences())->hideLinkComponentByDefaultEnabled(); isLinkComponentHidingEnabled != m_isLinkComponentHidingEnabled) {
-        setLinkComponentHidingEnabled(isLinkComponentHidingEnabled);
+    if (bool isDocumentURLMutationEnabled = protect(preferences())->documentURLMutationByDefaultEnabled(); isDocumentURLMutationEnabled != m_isDocumentURLMutationEnabled) {
+        setDocumentURLMutationEnabled(isDocumentURLMutationEnabled);
         sendCachedDocumentURLMutationData();
     }
 #endif
@@ -23794,12 +23794,12 @@ void WebPageProxy::sendCachedLinkDecorationFilteringData()
 }
 
 #if ENABLE(ADVANCED_PRIVACY_PROTECTIONS)
-void WebPageProxy::setLinkComponentHidingEnabled(bool enabled)
+void WebPageProxy::setDocumentURLMutationEnabled(bool enabled)
 {
-    if (m_isLinkComponentHidingEnabled == enabled)
+    if (m_isDocumentURLMutationEnabled == enabled)
         return;
 
-    m_isLinkComponentHidingEnabled = enabled;
+    m_isDocumentURLMutationEnabled = enabled;
     if (!enabled) {
         // Dropping the observer stops this page from being notified of rule updates.
         m_documentURLMutationDataUpdateObserver = nullptr;
@@ -23816,7 +23816,7 @@ void WebPageProxy::setLinkComponentHidingEnabled(bool enabled)
 const Vector<WebCore::DocumentURLMutationData>& WebPageProxy::documentURLMutationData() const
 {
     // The feature is off by default; without the preference, pages never receive any rules.
-    if (!m_isLinkComponentHidingEnabled) {
+    if (!m_isDocumentURLMutationEnabled) {
         static NeverDestroyed<Vector<WebCore::DocumentURLMutationData>> emptyData;
         return emptyData.get();
     }

@@ -4072,7 +4072,7 @@ private:
     void sendCachedLinkDecorationFilteringData();
     void sendCachedDocumentURLMutationData();
 #if ENABLE(ADVANCED_PRIVACY_PROTECTIONS)
-    void setLinkComponentHidingEnabled(bool);
+    void setDocumentURLMutationEnabled(bool);
     const Vector<WebCore::DocumentURLMutationData>& documentURLMutationData() const;
     void updateAllowedQueryParametersForAdvancedPrivacyProtectionsIfNeeded();
     void sendCachedAllowedQueryParametersForAdvancedPrivacyProtections();
@@ -4882,7 +4882,7 @@ private:
     RefPtr<ListDataObserver> m_documentURLMutationDataUpdateObserver;
     const RefPtr<ListDataObserver> m_allowedQueryParametersUpdateObserver;
     bool m_needsInitialLinkDecorationFilteringData { true };
-    bool m_isLinkComponentHidingEnabled { false };
+    bool m_isDocumentURLMutationEnabled { false };
     bool m_shouldUpdateAllowedQueryParametersForAdvancedPrivacyProtections { false };
     OptionSet<WebCore::AdvancedPrivacyProtections> m_advancedPrivacyProtectionsPolicies;
 #endif

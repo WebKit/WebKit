@@ -824,7 +824,7 @@ TEST(AdvancedPrivacyProtections, DoNotHideReferrerInPopupWindow)
     EXPECT_TRUE(referrerFromPopup.startsWith(mainURLPrefix));
 }
 
-static RetainPtr<TestWKWebView> setUpWebViewForTestingQueryParameterHiding(NSString *pageSource, NSString *requestURLString, NSString *referrer = @"https://webkit.org", bool enableLinkComponentHiding = true)
+static RetainPtr<TestWKWebView> setUpWebViewForTestingQueryParameterHiding(NSString *pageSource, NSString *requestURLString, NSString *referrer = @"https://webkit.org", bool enableDocumentURLMutation = true)
 {
     auto *store = WKWebsiteDataStore.nonPersistentDataStore;
     store._resourceLoadStatisticsEnabled = YES;
@@ -836,8 +836,8 @@ static RetainPtr<TestWKWebView> setUpWebViewForTestingQueryParameterHiding(NSStr
     [configuration setWebsiteDataStore:store];
     [configuration setDefaultWebpagePreferences:preferences.get()];
     for (_WKFeature *feature in [WKPreferences _features]) {
-        if ([feature.key isEqualToString:@"HideLinkComponentByDefaultEnabled"]) {
-            [[configuration preferences] _setEnabled:enableLinkComponentHiding forFeature:feature];
+        if ([feature.key isEqualToString:@"DocumentURLMutationByDefaultEnabled"]) {
+            [[configuration preferences] _setEnabled:enableDocumentURLMutation forFeature:feature];
             break;
         }
     }
@@ -1092,7 +1092,7 @@ private:
 
 // Returns what a first-party inline script and a third-party script see for document.URL, in that order.
 // The referrer is the navigation source.
-static RetainPtr<NSArray<NSString *>> documentURLsSeenByScripts(NSString *requestURLString, bool enableLinkComponentHiding = true, NSString *referrer = @"https://webkit.org")
+static RetainPtr<NSArray<NSString *>> documentURLsSeenByScripts(NSString *requestURLString, bool enableDocumentURLMutation = true, NSString *referrer = @"https://webkit.org")
 {
     auto webView = setUpWebViewForTestingQueryParameterHiding(@"<!DOCTYPE html>"
         "<html>"
@@ -1104,7 +1104,7 @@ static RetainPtr<NSArray<NSString *>> documentURLsSeenByScripts(NSString *reques
         "        <script src='custom://thirdparty/script.js'></script>"
         "    </head>"
         "    <body>Hello world</body>"
-        "</html>", requestURLString, referrer, enableLinkComponentHiding);
+        "</html>", requestURLString, referrer, enableDocumentURLMutation);
 
     return [webView objectByEvaluatingJavaScript:@"window.results"];
 }
@@ -1131,7 +1131,7 @@ TEST(AdvancedPrivacyProtections, DoNotHideLinkComponentsWhenFeatureIsDisabled)
         "{ \"component\": \"subdomain\", \"key\": \"subdomain[2]\", \"subdomain\": \"login\", \"domain\": \"firstparty.com\", \"pattern\": \"[A-Za-z0-9]{19}\" }"
     "]" };
 
-    // Both rules match these URLs, but HideLinkComponentByDefaultEnabled is off, so neither may take effect.
+    // Both rules match these URLs, but DocumentURLMutationByDefaultEnabled is off, so neither may take effect.
     auto pathResults = documentURLsSeenByScripts(@"custom://firstparty.com/status/index.html/AbCdEfGhIjKlMnOpQrS/20", false);
     EXPECT_EQ(2U, [pathResults count]);
     EXPECT_WK_STREQ("thirdparty: custom://firstparty.com/status/index.html/AbCdEfGhIjKlMnOpQrS/20", [pathResults objectAtIndex:1]);
@@ -1254,7 +1254,7 @@ TEST(AdvancedPrivacyProtections, IgnoreInvalidLinkComponentRules)
 }
 
 // Returns what a first-party inline script and a third-party script see for document.domain and window.origin, in that order.
-static RetainPtr<NSArray<NSString *>> domainsAndOriginsSeenByScripts(NSString *requestURLString, bool enableLinkComponentHiding = true)
+static RetainPtr<NSArray<NSString *>> domainsAndOriginsSeenByScripts(NSString *requestURLString, bool enableDocumentURLMutation = true)
 {
     auto webView = setUpWebViewForTestingQueryParameterHiding(@"<!DOCTYPE html>"
         "<html>"
@@ -1266,7 +1266,7 @@ static RetainPtr<NSArray<NSString *>> domainsAndOriginsSeenByScripts(NSString *r
         "        <script src='custom://thirdparty/script-origin.js'></script>"
         "    </head>"
         "    <body>Hello world</body>"
-        "</html>", requestURLString, @"https://webkit.org", enableLinkComponentHiding);
+        "</html>", requestURLString, @"https://webkit.org", enableDocumentURLMutation);
 
     return [webView objectByEvaluatingJavaScript:@"window.results"];
 }
@@ -1320,14 +1320,14 @@ TEST(AdvancedPrivacyProtections, DocumentDomainSetterUsesRealHost)
     EXPECT_WK_STREQ("thirdparty: firstparty.com", results[0]);
 }
 
-static constexpr auto linkComponentHidingTrackerHost = "consistentqueryparameterfiltering-tracker.internal"_s;
-static NSString * const linkComponentHidingHidingPageHost = @"login.AbCdEfGhIjKlMnOpQrS.zero.site.example";
+static constexpr auto documentURLMutationTrackerHost = "consistentqueryparameterfiltering-tracker.internal"_s;
+static NSString * const documentURLMutationHidingPageHost = @"login.AbCdEfGhIjKlMnOpQrS.zero.site.example";
 
 // In a frame, each reader script posts its document.referrer to the parent. In a top document, it records its own
 // document.referrer, and on every message from the hiding page's iframe, reads that iframe's document.referrer through
 // contentWindow.eval. The read runs in a listener dispatched by the event loop, so the reader is the bottom-most script
 // on the call stack, as it would be in a script that reads the referrer from its own onload handler.
-static String linkComponentHidingReaderScript(ASCIILiteral who)
+static String documentURLMutationReaderScript(ASCIILiteral who)
 {
     return makeString(
         "if (window.parent !== window)"
@@ -1340,35 +1340,35 @@ static String linkComponentHidingReaderScript(ASCIILiteral who)
         "}"_s);
 }
 
-static String linkComponentHidingReadersMarkup()
+static String documentURLMutationReadersMarkup()
 {
     return makeString(
-        "<script src='https://"_s, linkComponentHidingTrackerHost, "/tracker-reader.js'></script>"
+        "<script src='https://"_s, documentURLMutationTrackerHost, "/tracker-reader.js'></script>"
         "<script src='https://widget.example/widget-reader.js'></script>"
-        "<script>"_s, linkComponentHidingReaderScript("firstParty"_s), "</script>"_s);
+        "<script>"_s, documentURLMutationReaderScript("firstParty"_s), "</script>"_s);
 }
 
-struct LinkComponentHidingReferrers {
+struct DocumentURLMutationReferrers {
     RetainPtr<NSDictionary<NSString *, NSString *>> reportedByFrame; // firstParty, crossSite, tracker
     RetainPtr<NSDictionary<NSString *, NSString *>> readFromHidingPage; // same keys; empty unless the iframe is same-origin
 };
 
-// Loads setupURLString, follows a no-referrer link to the hiding page at https://<linkComponentHidingHidingPageHost><hidingPagePathAndQuery>,
+// Loads setupURLString, follows a no-referrer link to the hiding page at https://<documentURLMutationHidingPageHost><hidingPagePathAndQuery>,
 // which creates an iframe whose src is the JavaScript expression iframeSourceExpression, and collects what each reader sees as document.referrer.
 // When iframeSourceExpression is nil, the hiding page instead navigates the tab to https://widget.example/next.html.
 // When it's empty, the iframe has no src.
 // When clientLoadReferrer is non-nil, the hiding page is loaded by the client, as for a typed URL, instead of by following
 // the link; an empty clientLoadReferrer sends no Referer.
-static LinkComponentHidingReferrers referrersForLinkComponentHiding(NSString *setupURLString, NSString *hidingPagePathAndQuery, NSString *iframeSourceExpression, NSString *iframeReferrerPolicy = nil, BOOL enableLinkComponentHiding = YES, NSString *clientLoadReferrer = nil)
+static DocumentURLMutationReferrers referrersForDocumentURLMutation(NSString *setupURLString, NSString *hidingPagePathAndQuery, NSString *iframeSourceExpression, NSString *iframeReferrerPolicy = nil, BOOL enableDocumentURLMutation = YES, NSString *clientLoadReferrer = nil)
 {
     static constexpr auto javaScriptContentType = "text/javascript"_s;
     bool frameRunsReaders = iframeSourceExpression.length && ![iframeSourceExpression hasPrefix:@"'about:"];
-    String hidingPageURL = makeString("https://"_s, String { linkComponentHidingHidingPageHost }, String { hidingPagePathAndQuery });
+    String hidingPageURL = makeString("https://"_s, String { documentURLMutationHidingPageHost }, String { hidingPagePathAndQuery });
 
     String hidingPageBody = iframeSourceExpression
         ? makeString(
             "<script>window.frameReports = {}; addEventListener('message', event => { if (event.data.who) window.frameReports[event.data.who] = event.data.referrer; });</script>"_s,
-            linkComponentHidingReadersMarkup(),
+            documentURLMutationReadersMarkup(),
             "<script>window.frame = document.createElement('iframe');"_s,
             iframeReferrerPolicy ? makeString("frame.referrerPolicy = '"_s, String { iframeReferrerPolicy }, "';"_s) : emptyString(),
             iframeSourceExpression.length ? makeString("frame.src = "_s, String { iframeSourceExpression }, ";"_s) : emptyString(),
@@ -1377,15 +1377,15 @@ static LinkComponentHidingReferrers referrersForLinkComponentHiding(NSString *se
             // Iframes that do run readers navigate away from their initial about:blank document, so don't read that one too early.
             frameRunsReaders ? emptyString() : "postMessage({ }, '*');"_s,
             "</script>"_s)
-        : makeString(linkComponentHidingReadersMarkup(), "<a id='next' href='https://widget.example/next.html'>Next</a>"_s);
+        : makeString(documentURLMutationReadersMarkup(), "<a id='next' href='https://widget.example/next.html'>Next</a>"_s);
 
     HTTPServer server({
         { "/source.html"_s, { makeString("<a referrerpolicy='no-referrer' href='"_s, hidingPageURL, "'>Link</a>"_s) } },
         { String { hidingPagePathAndQuery }, { hidingPageBody } },
-        { "/?x"_s, { linkComponentHidingReadersMarkup() } },
-        { "/next.html"_s, { linkComponentHidingReadersMarkup() } },
-        { "/tracker-reader.js"_s, { { { "Content-Type"_s, javaScriptContentType } }, linkComponentHidingReaderScript("tracker"_s) } },
-        { "/widget-reader.js"_s, { { { "Content-Type"_s, javaScriptContentType } }, linkComponentHidingReaderScript("crossSite"_s) } },
+        { "/?x"_s, { documentURLMutationReadersMarkup() } },
+        { "/next.html"_s, { documentURLMutationReadersMarkup() } },
+        { "/tracker-reader.js"_s, { { { "Content-Type"_s, javaScriptContentType } }, documentURLMutationReaderScript("tracker"_s) } },
+        { "/widget-reader.js"_s, { { { "Content-Type"_s, javaScriptContentType } }, documentURLMutationReaderScript("crossSite"_s) } },
     }, HTTPServer::Protocol::HttpsProxy);
 
     RetainPtr storeConfiguration = adoptNS([[_WKWebsiteDataStoreConfiguration alloc] initNonPersistentConfiguration]);
@@ -1401,8 +1401,8 @@ static LinkComponentHidingReferrers referrersForLinkComponentHiding(NSString *se
     for (_WKFeature *feature in [WKPreferences _features]) {
         if ([feature.key isEqualToString:@"ConsistentQueryParameterFilteringQuirkEnabled"])
             [[configuration preferences] _setEnabled:YES forFeature:feature];
-        else if ([feature.key isEqualToString:@"HideLinkComponentByDefaultEnabled"])
-            [[configuration preferences] _setEnabled:enableLinkComponentHiding forFeature:feature];
+        else if ([feature.key isEqualToString:@"DocumentURLMutationByDefaultEnabled"])
+            [[configuration preferences] _setEnabled:enableDocumentURLMutation forFeature:feature];
     }
 
     RetainPtr navigationDelegate = adoptNS([TestNavigationDelegate new]);
@@ -1449,7 +1449,7 @@ TEST(AdvancedPrivacyProtections, HideSubdomainsFromReferrerOfSameSiteIframe)
 
     // A hidden script sees location.origin as https://site.example, so `location.origin + '/?x'` gives it a same-site, cross-origin iframe.
     // The iframe is created by the hiding page's first-party script here, which sees the real origin, so spell out that URL.
-    auto referrers = referrersForLinkComponentHiding(@"https://consistentqueryparameterfiltering-medium.internal/source.html", @"/status/page.html", @"'https://site.example/?x'");
+    auto referrers = referrersForDocumentURLMutation(@"https://consistentqueryparameterfiltering-medium.internal/source.html", @"/status/page.html", @"'https://site.example/?x'");
 
     EXPECT_WK_STREQ("https://login.abcdefghijklmnopqrs.zero.site.example/", referrers.reportedByFrame.get()[@"firstParty"]);
     EXPECT_WK_STREQ("https://site.example/", referrers.reportedByFrame.get()[@"crossSite"]);
@@ -1462,7 +1462,7 @@ TEST(AdvancedPrivacyProtections, HidePathFromReferrerOfSameOriginIframe)
     AllowedLinkFilteringDataRequestSwizzler allowListSwizzler { @[ @"preserveMe" ] };
     DocumentURLMutationDataScope dataScope { pathRuleForStatusPage };
 
-    auto referrers = referrersForLinkComponentHiding(@"https://consistentqueryparameterfiltering-medium.internal/source.html", @"/status/page.html", @"'/?x'");
+    auto referrers = referrersForDocumentURLMutation(@"https://consistentqueryparameterfiltering-medium.internal/source.html", @"/status/page.html", @"'/?x'");
 
     for (NSDictionary *seen in @[ referrers.reportedByFrame.get(), referrers.readFromHidingPage.get() ]) {
         EXPECT_WK_STREQ("https://login.abcdefghijklmnopqrs.zero.site.example/status/page.html", seen[@"firstParty"]);
@@ -1480,7 +1480,7 @@ TEST(AdvancedPrivacyProtections, HidePathWhenLinkClickSourceMatchesLinkComponent
     AllowedLinkFilteringDataRequestSwizzler allowListSwizzler { @[ @"preserveMe" ] };
     DocumentURLMutationDataScope dataScope { pathRuleForStatusPageFromMediumLevelSource };
 
-    auto referrers = referrersForLinkComponentHiding(@"https://consistentqueryparameterfiltering-medium.internal/source.html", @"/status/page.html", @"'/?x'");
+    auto referrers = referrersForDocumentURLMutation(@"https://consistentqueryparameterfiltering-medium.internal/source.html", @"/status/page.html", @"'/?x'");
 
     EXPECT_WK_STREQ("https://login.abcdefghijklmnopqrs.zero.site.example/status/page.html", referrers.reportedByFrame.get()[@"firstParty"]);
     EXPECT_WK_STREQ("https://login.abcdefghijklmnopqrs.zero.site.example/", referrers.reportedByFrame.get()[@"crossSite"]);
@@ -1492,7 +1492,7 @@ TEST(AdvancedPrivacyProtections, DoNotHidePathWhenLinkClickSourceDoesNotMatchLin
     AllowedLinkFilteringDataRequestSwizzler allowListSwizzler { @[ @"preserveMe" ] };
     DocumentURLMutationDataScope dataScope { pathRuleForStatusPageFromOtherSource };
 
-    auto referrers = referrersForLinkComponentHiding(@"https://consistentqueryparameterfiltering-medium.internal/source.html", @"/status/page.html", @"'/?x'");
+    auto referrers = referrersForDocumentURLMutation(@"https://consistentqueryparameterfiltering-medium.internal/source.html", @"/status/page.html", @"'/?x'");
 
     EXPECT_WK_STREQ("https://login.abcdefghijklmnopqrs.zero.site.example/status/page.html", referrers.reportedByFrame.get()[@"crossSite"]);
     EXPECT_WK_STREQ("https://login.abcdefghijklmnopqrs.zero.site.example/status/page.html", referrers.reportedByFrame.get()[@"tracker"]);
@@ -1506,7 +1506,7 @@ TEST(AdvancedPrivacyProtections, DoNotCreditTypedURLToPreviousPageForLinkCompone
     AllowedLinkFilteringDataRequestSwizzler allowListSwizzler { @[ @"preserveMe" ] };
     DocumentURLMutationDataScope dataScope { pathRuleForStatusPageFromMediumLevelSource };
 
-    auto referrers = referrersForLinkComponentHiding(@"https://consistentqueryparameterfiltering-medium.internal/source.html", @"/status/page.html", @"'/?x'", nil, YES, @"https://consistentqueryparameterfiltering-low.internal/");
+    auto referrers = referrersForDocumentURLMutation(@"https://consistentqueryparameterfiltering-medium.internal/source.html", @"/status/page.html", @"'/?x'", nil, YES, @"https://consistentqueryparameterfiltering-low.internal/");
 
     EXPECT_WK_STREQ("https://login.abcdefghijklmnopqrs.zero.site.example/status/page.html", referrers.reportedByFrame.get()[@"crossSite"]);
     EXPECT_WK_STREQ("https://login.abcdefghijklmnopqrs.zero.site.example/status/page.html", referrers.reportedByFrame.get()[@"tracker"]);
@@ -1518,7 +1518,7 @@ TEST(AdvancedPrivacyProtections, CreditTypedURLToRefererForLinkComponentRule)
     DocumentURLMutationDataScope dataScope { pathRuleForStatusPageFromMediumLevelSource };
 
     // The previous page is on a domain with no consistency level, so only the Referer can make the path hidden.
-    auto referrers = referrersForLinkComponentHiding(@"https://www.source.example/source.html", @"/status/page.html", @"'/?x'", nil, YES, @"https://consistentqueryparameterfiltering-medium.internal/");
+    auto referrers = referrersForDocumentURLMutation(@"https://www.source.example/source.html", @"/status/page.html", @"'/?x'", nil, YES, @"https://consistentqueryparameterfiltering-medium.internal/");
 
     EXPECT_WK_STREQ("https://login.abcdefghijklmnopqrs.zero.site.example/", referrers.reportedByFrame.get()[@"crossSite"]);
     EXPECT_WK_STREQ("https://login.abcdefghijklmnopqrs.zero.site.example/", referrers.reportedByFrame.get()[@"tracker"]);
@@ -1531,7 +1531,7 @@ TEST(AdvancedPrivacyProtections, DoNotApplyConsistencyLevelOfPreviousPageToTyped
     AllowedLinkFilteringDataRequestSwizzler allowListSwizzler { @[ @"preserveMe" ] };
     DocumentURLMutationDataScope dataScope { pathRuleForStatusPage };
 
-    auto referrers = referrersForLinkComponentHiding(@"https://consistentqueryparameterfiltering-medium.internal/source.html", @"/status/page.html", @"'/?x'", nil, YES, @"");
+    auto referrers = referrersForDocumentURLMutation(@"https://consistentqueryparameterfiltering-medium.internal/source.html", @"/status/page.html", @"'/?x'", nil, YES, @"");
 
     EXPECT_WK_STREQ("https://login.abcdefghijklmnopqrs.zero.site.example/status/page.html", referrers.reportedByFrame.get()[@"crossSite"]);
     EXPECT_WK_STREQ("https://login.abcdefghijklmnopqrs.zero.site.example/status/page.html", referrers.reportedByFrame.get()[@"tracker"]);
@@ -1542,7 +1542,7 @@ TEST(AdvancedPrivacyProtections, HideSubdomainsFromReferrerWithUnsafeURLPolicy)
     AllowedLinkFilteringDataRequestSwizzler allowListSwizzler { @[ @"preserveMe" ] };
     DocumentURLMutationDataScope dataScope { subdomainRuleRestrictedToStatusPath };
 
-    auto referrers = referrersForLinkComponentHiding(@"https://consistentqueryparameterfiltering-medium.internal/source.html", @"/status/page.html", @"'/?x'", @"unsafe-url");
+    auto referrers = referrersForDocumentURLMutation(@"https://consistentqueryparameterfiltering-medium.internal/source.html", @"/status/page.html", @"'/?x'", @"unsafe-url");
 
     EXPECT_WK_STREQ("https://login.abcdefghijklmnopqrs.zero.site.example/status/page.html", referrers.reportedByFrame.get()[@"firstParty"]);
     EXPECT_WK_STREQ("https://site.example/status/page.html", referrers.reportedByFrame.get()[@"crossSite"]);
@@ -1554,7 +1554,7 @@ TEST(AdvancedPrivacyProtections, HideReferrerFromAllScriptsWithHighLevel)
     AllowedLinkFilteringDataRequestSwizzler allowListSwizzler { @[ @"preserveMe" ] };
     DocumentURLMutationDataScope dataScope { pathRuleForStatusPage };
 
-    auto referrers = referrersForLinkComponentHiding(@"https://consistentqueryparameterfiltering.internal/source.html", @"/status/page.html", @"'/?x'");
+    auto referrers = referrersForDocumentURLMutation(@"https://consistentqueryparameterfiltering.internal/source.html", @"/status/page.html", @"'/?x'");
 
     for (NSString *who in @[ @"firstParty", @"crossSite", @"tracker" ])
         EXPECT_WK_STREQ("https://login.abcdefghijklmnopqrs.zero.site.example/", referrers.reportedByFrame.get()[who]);
@@ -1565,7 +1565,7 @@ TEST(AdvancedPrivacyProtections, HideReferrerFromTrackingScriptsOnlyWithLowLevel
     AllowedLinkFilteringDataRequestSwizzler allowListSwizzler { @[ @"preserveMe" ] };
     DocumentURLMutationDataScope dataScope { pathRuleForStatusPage };
 
-    auto referrers = referrersForLinkComponentHiding(@"https://consistentqueryparameterfiltering-low.internal/source.html", @"/status/page.html", @"'/?x'");
+    auto referrers = referrersForDocumentURLMutation(@"https://consistentqueryparameterfiltering-low.internal/source.html", @"/status/page.html", @"'/?x'");
 
     EXPECT_WK_STREQ("https://login.abcdefghijklmnopqrs.zero.site.example/status/page.html", referrers.reportedByFrame.get()[@"firstParty"]);
     EXPECT_WK_STREQ("https://login.abcdefghijklmnopqrs.zero.site.example/status/page.html", referrers.reportedByFrame.get()[@"crossSite"]);
@@ -1577,20 +1577,20 @@ TEST(AdvancedPrivacyProtections, ReferrerMirrorsAllowedQueryParameters)
     AllowedLinkFilteringDataRequestSwizzler allowListSwizzler { @[ @"preserveMe" ] };
     DocumentURLMutationDataScope dataScope { @"[]" };
 
-    auto referrers = referrersForLinkComponentHiding(@"https://consistentqueryparameterfiltering-medium.internal/source.html", @"/page.html?hello=123", @"'/?x'");
+    auto referrers = referrersForDocumentURLMutation(@"https://consistentqueryparameterfiltering-medium.internal/source.html", @"/page.html?hello=123", @"'/?x'");
 
     EXPECT_WK_STREQ("https://login.abcdefghijklmnopqrs.zero.site.example/page.html?hello=123", referrers.reportedByFrame.get()[@"firstParty"]);
     EXPECT_WK_STREQ("https://login.abcdefghijklmnopqrs.zero.site.example/page.html", referrers.reportedByFrame.get()[@"crossSite"]);
 }
 
 // The allowed query parameters still hide "hello" from document.URL for the cross-site script, but with link component
-// hiding disabled, document.referrer must behave as it did before link component hiding covered it.
+// hiding disabled, document.referrer must behave as it did before document URL mutation covered it.
 TEST(AdvancedPrivacyProtections, DoNotHideQueryParametersFromReferrerWhenFeatureIsDisabled)
 {
     AllowedLinkFilteringDataRequestSwizzler allowListSwizzler { @[ @"preserveMe" ] };
     DocumentURLMutationDataScope dataScope { @"[]" };
 
-    auto referrers = referrersForLinkComponentHiding(@"https://consistentqueryparameterfiltering-medium.internal/source.html", @"/page.html?hello=123", @"'/?x'", nil, NO);
+    auto referrers = referrersForDocumentURLMutation(@"https://consistentqueryparameterfiltering-medium.internal/source.html", @"/page.html?hello=123", @"'/?x'", nil, NO);
 
     for (NSString *who in @[ @"firstParty", @"crossSite", @"tracker" ])
         EXPECT_WK_STREQ("https://login.abcdefghijklmnopqrs.zero.site.example/page.html?hello=123", referrers.reportedByFrame.get()[who]);
@@ -1601,7 +1601,7 @@ TEST(AdvancedPrivacyProtections, DoNotHideLinkComponentsFromReferrerWhenFeatureI
     AllowedLinkFilteringDataRequestSwizzler allowListSwizzler { @[ @"preserveMe" ] };
     DocumentURLMutationDataScope dataScope { pathRuleForStatusPage };
 
-    auto referrers = referrersForLinkComponentHiding(@"https://consistentqueryparameterfiltering-medium.internal/source.html", @"/status/page.html", @"'/?x'", nil, NO);
+    auto referrers = referrersForDocumentURLMutation(@"https://consistentqueryparameterfiltering-medium.internal/source.html", @"/status/page.html", @"'/?x'", nil, NO);
 
     for (NSString *who in @[ @"firstParty", @"crossSite", @"tracker" ])
         EXPECT_WK_STREQ("https://login.abcdefghijklmnopqrs.zero.site.example/status/page.html", referrers.reportedByFrame.get()[who]);
@@ -1612,7 +1612,7 @@ TEST(AdvancedPrivacyProtections, HideSubdomainsFromCrossSiteNavigationReferrer)
     AllowedLinkFilteringDataRequestSwizzler allowListSwizzler { @[ @"preserveMe" ] };
     DocumentURLMutationDataScope dataScope { subdomainRuleRestrictedToStatusPath };
 
-    auto referrers = referrersForLinkComponentHiding(@"https://consistentqueryparameterfiltering-medium.internal/source.html", @"/status/page.html", nil);
+    auto referrers = referrersForDocumentURLMutation(@"https://consistentqueryparameterfiltering-medium.internal/source.html", @"/status/page.html", nil);
 
     EXPECT_EQ(3U, [referrers.reportedByFrame count]);
     EXPECT_WK_STREQ("https://site.example/", referrers.reportedByFrame.get()[@"firstParty"]);
@@ -1629,7 +1629,7 @@ TEST(AdvancedPrivacyProtections, HidePathFromReferrerOfAboutBlankIframe)
     AllowedLinkFilteringDataRequestSwizzler allowListSwizzler { @[ @"preserveMe" ] };
     DocumentURLMutationDataScope dataScope { pathRuleForStatusPage };
 
-    auto referrers = referrersForLinkComponentHiding(@"https://consistentqueryparameterfiltering-medium.internal/source.html", @"/status/page.html", @"'about:blank'");
+    auto referrers = referrersForDocumentURLMutation(@"https://consistentqueryparameterfiltering-medium.internal/source.html", @"/status/page.html", @"'about:blank'");
 
     EXPECT_WK_STREQ("https://login.abcdefghijklmnopqrs.zero.site.example/status/page.html", referrers.readFromHidingPage.get()[@"firstParty"]);
     EXPECT_WK_STREQ("https://login.abcdefghijklmnopqrs.zero.site.example/", referrers.readFromHidingPage.get()[@"crossSite"]);
@@ -1641,7 +1641,7 @@ TEST(AdvancedPrivacyProtections, HidePathFromReferrerOfIframeWithoutSrc)
     AllowedLinkFilteringDataRequestSwizzler allowListSwizzler { @[ @"preserveMe" ] };
     DocumentURLMutationDataScope dataScope { pathRuleForStatusPage };
 
-    auto referrers = referrersForLinkComponentHiding(@"https://consistentqueryparameterfiltering-medium.internal/source.html", @"/status/page.html", @"");
+    auto referrers = referrersForDocumentURLMutation(@"https://consistentqueryparameterfiltering-medium.internal/source.html", @"/status/page.html", @"");
 
     EXPECT_WK_STREQ("https://login.abcdefghijklmnopqrs.zero.site.example/status/page.html", referrers.readFromHidingPage.get()[@"firstParty"]);
     EXPECT_WK_STREQ("https://login.abcdefghijklmnopqrs.zero.site.example/", referrers.readFromHidingPage.get()[@"crossSite"]);

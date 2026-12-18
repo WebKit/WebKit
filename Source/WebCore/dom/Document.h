@@ -325,7 +325,7 @@ struct ElementCreationOptions;
 struct FocusOptions;
 struct ImportNodeOptions;
 struct IntersectionObserverData;
-struct LinkComponentHidingPolicy;
+struct DocumentURLMutationPolicy;
 struct NavigationRequester;
 struct OwnerPermissionsPolicyData;
 struct SecurityPolicyViolationEventInit;
@@ -345,7 +345,7 @@ class RTCPeerConnection;
 #endif
 
 enum class CollectionType : uint8_t;
-enum class LinkComponentHidingAudience : uint8_t;
+enum class DocumentURLMutationAudience : uint8_t;
 enum class CSSPropertyID : uint16_t;
 enum class DidUpdateAnyContentRelevancy : bool;
 
@@ -970,7 +970,7 @@ public:
     WEBCORE_EXPORT void setURL(URL&&);
     WEBCORE_EXPORT const URL& urlForBindings();
 
-    OptionSet<LinkComponentHidingAudience> linkComponentHidingAudience();
+    OptionSet<DocumentURLMutationAudience> documentURLMutationAudience();
     // What document.URL is for the scripts that link components are hidden from, whichever script is running.
     const URL& adjustedURLForBindings() LIFETIME_BOUND;
     URL navigationSourceURL() const;
@@ -2389,7 +2389,7 @@ private:
     void updateBaseURL();
     bool isCrossSiteScript();
     bool isKnownTrackingScript();
-    LinkComponentHidingPolicy linkComponentHidingPolicy();
+    DocumentURLMutationPolicy documentURLMutationPolicy();
     bool shouldAdjustURLForBindings();
     URL adjustedURL() const;
     bool shouldAdjustReferrerForBindings(const NavigationRequester&);
