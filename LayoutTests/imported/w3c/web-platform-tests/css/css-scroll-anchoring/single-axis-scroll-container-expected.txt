@@ -1,0 +1,9 @@
+
+PASS The outer scroll container anchors to content inside an inline-axis-only scroll container
+PASS A block-axis-only scroll container anchors in its block axis
+PASS The outer scroll container anchors to content inside an inline-axis-only scroll container in a vertical writing mode
+PASS A block-axis-only scroll container anchors in its block axis in a vertical writing mode
+PASS An inline-axis-only scroll container doesn't anchor in its block axis after script tries to scroll it
+PASS An inline-axis-only scroll container doesn't anchor in its block axis after script tries to scroll it in a vertical writing mode
+PASS A suppression trigger on an anchor inside an inline-axis-only scroll container suppresses the outer scroll container's adjustment
+
