@@ -1605,7 +1605,7 @@ void clobberize(Graph& graph, Node* node, NOESCAPE const ReadFunctor& read, NOES
 
     case OverridesHasInstance:
         read(JSCell_typeInfoFlags);
-        def(HeapLocation(OverridesHasInstanceLoc, JSCell_typeInfoFlags, node->child1()), LazyNode(node));
+        def(HeapLocation(OverridesHasInstanceLoc, JSCell_typeInfoFlags, node->child1(), graph.globalObjectFor(node->origin.semantic)), LazyNode(node));
         return;
 
     case PutStructure:
