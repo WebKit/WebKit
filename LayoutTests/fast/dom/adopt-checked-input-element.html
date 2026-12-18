@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<body>
+<script src="../../resources/js-test.js"></script>
+<script>
+
+description('This tests adopting a checked input element. WebKit should not set random pseudo classes');
+
+function spaceKeydown(element) {
+    element.dispatchEvent(new KeyboardEvent('keydown', { keyIdentifier: 'U+0020', bubbles: true, cancelable: true }));
+}
+
+function probe(element) {
+    return [':active', ':hover', ':focus', ':focus-within'].forEach((pseudo) => element.matches(pseudo));
+}
+
+const checkbox = document.createElement('input');
+checkbox.type = 'checkbox';
+spaceKeydown(checkbox);
+probe(checkbox);
+
+const docB = document.implementation.createHTMLDocument('docB');
+const otherCheckbox = docB.createElement('input');
+otherCheckbox.type = 'checkbox';
+spaceKeydown(otherCheckbox);
+probe(otherCheckbox);
+
+docB.adoptNode(checkbox);
+probe(docB.createElement('input'));
+
+shouldBeFalse(`checkbox.matches(':hover')`);
+
+</script>

@@ -44,7 +44,11 @@ bool UserActionElementSet::hasFlag(const Element& element, Flag flag) const
     // Caller has the responsibility to check isUserActionElement before calling this.
     ASSERT(element.isUserActionElement());
 
-    return m_elements.get(element).contains(flag);
+    auto iterator = m_elements.find(element);
+    ASSERT(iterator != m_elements.end());
+    if (iterator == m_elements.end())
+        return false;
+    return iterator->value.contains(flag);
 }
 
 void UserActionElementSet::clearFlags(Element& element, OptionSet<Flag> flags)
@@ -56,6 +60,9 @@ void UserActionElementSet::clearFlags(Element& element, OptionSet<Flag> flags)
 
     auto iterator = m_elements.find(element);
     ASSERT(iterator != m_elements.end());
+    if (iterator == m_elements.end())
+        return;
+
     auto updatedFlags = iterator->value - flags;
     if (updatedFlags.isEmpty()) {
         element.setUserActionElement(false);
