@@ -1006,8 +1006,6 @@ void HTMLInputElement::willAttachRenderers()
 
 void HTMLInputElement::didAttachRenderers()
 {
-    HTMLTextFormControlElement::didAttachRenderers();
-
     protect(m_inputType)->attach();
 
     if (document().focusedElement() == this) {

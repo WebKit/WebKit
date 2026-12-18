@@ -128,7 +128,7 @@ static unsigned innerTextLengthFrom(TextControlInnerTextElement& innerText)
 }
 
 HTMLTextFormControlElement::HTMLTextFormControlElement(const QualifiedName& tagName, Document& document)
-    : HTMLFormControlElement(tagName, document)
+    : HTMLFormControlElement(tagName, document, TypeFlag::HasCustomStyleResolveCallbacks)
     , m_cachedSelectionDirection(document.frame() && protect(document.frame())->editor().behavior().shouldConsiderSelectionAsDirectional() ? SelectionHasForwardDirection : SelectionHasNoDirection)
 {
 }
@@ -1012,8 +1012,6 @@ void HTMLTextFormControlElement::didRecalcStyle(OptionSet<Style::Change> styleCh
         if (RefPtr innerText = innerTextElement())
             innerText->invalidateStyle();
     }
-
-    HTMLFormControlElement::didRecalcStyle(styleChange);
 }
 
 bool HTMLTextFormControlElement::shouldApplyScriptTrackingPrivacyProtection() const

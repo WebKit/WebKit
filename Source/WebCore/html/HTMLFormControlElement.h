@@ -107,7 +107,7 @@ public:
     using Node::deref;
 
 protected:
-    HTMLFormControlElement(const QualifiedName& tagName, Document&);
+    HTMLFormControlElement(const QualifiedName& tagName, Document&, OptionSet<TypeFlag> = { });
 
     NeedsPostConnectionSteps insertionSteps(InsertionType, ContainerNode&) override;
     void postConnectionSteps() override;

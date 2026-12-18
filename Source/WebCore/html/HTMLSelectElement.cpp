@@ -203,7 +203,7 @@ SUPPRESS_NODELETE const AtomString& SelectSlotAssignment::slotNameForHostChild(c
 static constexpr unsigned maxSelectItems = 100000;
 
 HTMLSelectElement::HTMLSelectElement(const QualifiedName& tagName, Document& document)
-    : HTMLFormControlElement(tagName, document)
+    : HTMLFormControlElement(tagName, document, TypeFlag::HasCustomStyleResolveCallbacks)
     , m_typeAhead(this)
     , m_size(0)
     , m_lastOnChangeIndex(-1)
@@ -242,7 +242,6 @@ void HTMLSelectElement::didDetachRenderers()
     m_popup = nullptr;
     setPopupIsVisible(false);
 #endif
-    HTMLFormControlElement::didDetachRenderers();
 }
 
 void HTMLSelectElement::didAddUserAgentShadowRoot(ShadowRoot& root)
@@ -315,8 +314,6 @@ NODELETE static bool hasBaseAppearance(const Style::ComputedStyle* style)
 
 void HTMLSelectElement::didAttachRenderers()
 {
-    HTMLFormControlElement::didAttachRenderers();
-
     // Switching base appearance rebuilds the renderers, and didRecalcStyle() would still see the old style.
     closePickerIfNoLongerBaseAppearance();
 }
@@ -337,8 +334,6 @@ void HTMLSelectElement::didRecalcStyle(OptionSet<Style::Change> styleChange)
         if (RefPtr fallbackButton = m_fallbackButton)
             fallbackButton->invalidateStyle();
     }
-
-    HTMLFormControlElement::didRecalcStyle(styleChange);
 }
 
 const AtomString& HTMLSelectElement::formControlType() const
