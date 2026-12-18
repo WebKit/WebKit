@@ -387,7 +387,7 @@ def run_mvt_one_tsuite(mvtwebdriver_runner, mvtresultsexpectations_parser, suite
                             break
                         elif not mvtresultsexpectations_parser._is_unexpected_failure(suite, test_name, test_result):
                             _log.info(f'[FLAKY][FAIL][EXPECTED] {test_name}')
-                            _log.info(test_entry_repeat['log'])
+                            _log.info(test_run_data['log'])
                             expected_failures_list.append(test_name)
                             found_expected_result_or_pass = True
                             break
