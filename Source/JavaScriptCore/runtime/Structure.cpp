@@ -29,12 +29,10 @@
 
 #include "BrandedStructure.h"
 #include "BuiltinNames.h"
-#include "Debugger.h"
 #include "DumpContext.h"
 #include "JSCInlines.h"
 #include "PropertyNameArray.h"
 #include "PropertyTable.h"
-#include "VMInlines.h"
 #include "WebAssemblyGCStructure.h"
 #include <wtf/CommaPrinter.h>
 #include <wtf/NeverDestroyed.h>
@@ -896,23 +894,6 @@ Structure* Structure::toUncacheableDictionaryTransition(VM& vm, Structure* struc
     return toDictionaryTransition(vm, structure, UncachedDictionaryKind, deferred);
 }
 
-Structure* Structure::cloneAsUncacheableDictionary(VM& vm, Structure* structure, HasBeenFlattenedBefore hasBeenFlattenedBefore, DeferredStructureTransitionWatchpointFire* deferred)
-{
-    DeferGC deferGC(vm);
-
-    Structure* clone = Structure::create(vm, structure, deferred);
-
-    PropertyTable* table = structure->copyPropertyTableForPinning(vm);
-    clone->pin(Locker { clone->m_lock }, vm, table);
-    clone->setMaxOffset(vm, structure->maxOffset());
-    clone->setDictionaryKind(UncachedDictionaryKind);
-    clone->setHasBeenDictionary(true);
-    clone->setHasBeenFlattenedBefore(hasBeenFlattenedBefore == HasBeenFlattenedBefore::Yes);
-
-    clone->checkOffsetConsistency();
-    return clone;
-}
-
 Structure* Structure::sealTransition(VM& vm, Structure* structure, DeferredStructureTransitionWatchpointFire* deferred)
 {
     return nonPropertyTransition(vm, structure, TransitionKind::Seal, deferred);
@@ -947,14 +928,9 @@ Structure* Structure::preventExtensionsTransition(VM& vm, Structure* structure, 
     return nonPropertyTransition(vm, structure, TransitionKind::PreventExtensions, deferred);
 }
 
-Structure* Structure::becomePrototypeTransition(VM& vm, JSObject& object, DeferredStructureTransitionWatchpointFire* deferred)
+Structure* Structure::becomePrototypeTransition(VM& vm, Structure* structure, DeferredStructureTransitionWatchpointFire* deferred)
 {
-    Structure* structure = object.structure();
-    Structure* transition = nonPropertyTransition(vm, structure, TransitionKind::BecomePrototype, deferred);
-    // Becoming a prototype must not make a watched dictionary eligible for caching.
-    if (structure->isUncacheableDictionary() && Debugger::isWatchedObject(vm, object)) [[unlikely]]
-        transition->setHasBeenFlattenedBefore(true);
-    return transition;
+    return nonPropertyTransition(vm, structure, TransitionKind::BecomePrototype, deferred);
 }
 
 PropertyTable* Structure::takePropertyTableOrCloneIfPinned(VM& vm)
@@ -1080,9 +1056,6 @@ Structure* Structure::flattenDictionaryStructure(VM& vm, JSObject* object)
     checkOffsetConsistency();
     ASSERT(isDictionary());
     ASSERT(object->structure() == this);
-
-    if (isUncacheableDictionary() && Debugger::isWatchedObject(vm, *object)) [[unlikely]]
-        return this;
 
     // Must outlive cellLocker. The collection this defers until scope exit would otherwise run
     // while the cell lock is held, and the collector takes that same cell lock to scan an array

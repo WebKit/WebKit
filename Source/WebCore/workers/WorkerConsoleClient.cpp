@@ -78,11 +78,6 @@ WorkerConsoleClient::WorkerConsoleClient(WorkerOrWorkletGlobalScope& globalScope
 
 WorkerConsoleClient::~WorkerConsoleClient() = default;
 
-void WorkerConsoleClient::addMessage(std::unique_ptr<Inspector::ConsoleMessage>&& message)
-{
-    protect(m_globalScope.get())->addConsoleMessage(WTF::move(message));
-}
-
 void WorkerConsoleClient::messageWithTypeAndLevel(MessageType type, MessageLevel level, JSC::JSGlobalObject* exec, Ref<Inspector::ScriptArguments>&& argumentsMoveIn)
 {
     const Ref arguments = WTF::move(argumentsMoveIn);
@@ -96,7 +91,7 @@ void WorkerConsoleClient::messageWithTypeAndLevel(MessageType type, MessageLevel
     auto line = message->line();
     auto column = message->column();
 
-    addMessage(WTF::move(message));
+    protect(m_globalScope.get())->addConsoleMessage(WTF::move(message));
 
     auto* domGlobalObject = dynamicDowncast<JSDOMGlobalObject>(exec);
     if (level == MessageLevel::Error && domGlobalObject && domGlobalObject->hasScriptErrorCallbacks())
