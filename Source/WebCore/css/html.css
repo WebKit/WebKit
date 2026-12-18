@@ -992,15 +992,60 @@ input[type="color"] {
     box-sizing: border-box;
     outline: none;
 #if defined(WTF_PLATFORM_IOS_FAMILY) && WTF_PLATFORM_IOS_FAMILY
-    width: 28px;
-    height: 28px;
-    padding: 3px;
-    border: initial;
-    border-radius: 50%;
+    width: -internal-auto-base(28px, revert-rule);
+    height: -internal-auto-base(28px, revert-rule);
+
+    padding-block: -internal-auto-base(3px, 0.25em);
+    padding-inline: -internal-auto-base(3px, 0.5em);
+
+    border: -internal-auto-base(initial, 1px solid currentColor);
+    border-radius: -internal-auto-base(50%, 4px);
 #else
-    inline-size: 44px;
-    block-size: 23px;
+    inline-size: -internal-auto-base(44px, revert-rule);
+    block-size: -internal-auto-base(23px, revert-rule);
+
+    border: -internal-auto-base(revert-rule, 1px solid currentColor);
+
+    padding-block: -internal-auto-base(1px, 0.25em);
+    padding-inline: -internal-auto-base(1px, 0.5em);
+
+    border-radius: -internal-auto-base(revert-rule, 4px);
 #endif
+
+    background-color: -internal-auto-base(revert-rule, transparent);
+    color: -internal-auto-base(revert-rule, inherit);
+
+    /* FIXME: the spec calls for calc-size(auto, max(size, 24px, 1lh)), but WebKit doesn't support calc-size (yet) */
+    min-block-size: -internal-auto-base(revert-rule, 24px);
+    min-inline-size: -internal-auto-base(revert-rule, 24px);
+
+    display: -internal-auto-base(revert-rule, inline-flex);
+    gap: -internal-auto-base(revert-rule, 0.5em);
+
+    user-select: -internal-auto-base(revert-rule, none);
+
+    text-transform: -internal-auto-base(revert-rule, initial);
+    text-align: -internal-auto-base(revert-rule, initial);
+    text-indent: -internal-auto-base(revert-rule, initial);
+
+    color: -internal-auto-base(revert-rule, inherit);
+    font: -internal-auto-base(revert-rule, inherit);
+
+    /* FIXME: spec also says these two but the padding: 0 conflicts with the above padding ?? */
+    /* padding: 0; */
+    /* overflow: clip; */
+}
+
+input[type="color"]:enabled:hover {
+    background-color: -internal-auto-base(revert-rule, color-mix(currentColor 10%, transparent));
+}
+
+input[type="color"]:enabled:active {
+    background-color: -internal-auto-base(revert-rule, color-mix(currentColor 20%, transparent));
+}
+
+input[type="color"]:disabled {
+    background-color: -internal-auto-base(revert-rule, color-mix(currentColor 50%, transparent));
 }
 
 input[type="color"]::-internal-color-swatch-overlay {
@@ -1009,7 +1054,7 @@ input[type="color"]::-internal-color-swatch-overlay {
 
 input[type="color"]::-webkit-color-swatch-wrapper {
     appearance: auto;
-    display: flex;
+    display: -internal-auto-base(flex, none);
 #if defined(WTF_PLATFORM_IOS_FAMILY) && WTF_PLATFORM_IOS_FAMILY
     border-radius: inherit;
     padding: 2px;
@@ -1032,6 +1077,23 @@ input[type="color"]::-webkit-color-swatch {
     border-radius: 2px;
 #endif
     flex: 1;
+}
+
+/* ::color-swatch is only used in appearance: base, so no -internal-auto-base is needed */
+::color-swatch {
+    appearance: inherit;
+    display: -internal-auto-base(none, inline-block);
+
+    inline-size: stretch;
+    block-size: stretch;
+
+    /* These prevent forced dark mode or forced colors mode from changing the background. */
+    color-scheme: light only;
+    forced-color-adjust: none;
+
+    /* Uses a linear gradient to handle showing the alpha channel of chosen color */
+    /* --internal-selected-color will be set by C++ code to the selected value */
+    background: linear-gradient(var(--internal-selected-color)), linear-gradient(to bottom right, black 50%, white 50%);
 }
 
 select {

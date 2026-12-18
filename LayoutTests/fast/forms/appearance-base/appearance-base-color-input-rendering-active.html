@@ -1,0 +1,22 @@
+<!DOCTYPE html>
+
+<title>Test rendering of appearance: base color input when it's active</title>
+
+<input type="color" value="#ff0000" style="appearance:base" id="input">
+
+<script src="../../../resources/ui-helper.js"></script>
+<script>
+  if (window.testRunner)
+    testRunner.waitUntilDone();
+
+  onload = async () => {
+    const x = input.offsetLeft + input.offsetWidth / 2;
+    const y = input.offsetTop + input.offsetHeight / 2;
+
+    eventSender.mouseMoveTo(x, y);
+    eventSender.mouseDown(x, y);
+
+    if (window.testRunner)
+      testRunner.notifyDone();
+  }
+</script>

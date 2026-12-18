@@ -1,5 +1,6 @@
 <!DOCTYPE html>
 <div><span></span></div>
+<div id="disabled"><span></span></div>
 
 <style>
 body {
@@ -17,7 +18,7 @@ div {
     padding-block: 0.25em;
     padding-inline: 0.5em;
 
-    border-radius: 0.5em;
+    border-radius: 4px;
 
     min-block-size: 24px;
     min-inline-size: 24px;
@@ -25,12 +26,17 @@ div {
     display: inline-flex;
 }
 
+#disabled {
+    background-color: color-mix(currentColor 50%, transparent);
+}
+
 span {
-    background-color: #ff0000;
-    flex: 1;
-    display: block;
-    border: 1px solid green;
-    inline-size: 2em;
-    box-sizing: border-box;
+    block-size: stretch;
+    inline-size: stretch;
+
+    color-scheme: light only;
+    forced-color-adjust: none;
+
+    background: linear-gradient(#ff0000), linear-gradient(to bottom right, black 50%, white 50%);
 }
 </style>
