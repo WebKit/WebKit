@@ -872,6 +872,9 @@ Inspector::Protocol::ErrorStringOr<Inspector::Protocol::DOM::NodeId> InspectorDO
     if (!oldNode)
         return makeUnexpected(errorString);
 
+    if (!oldNode->parentNode())
+        return makeUnexpected("Cannot rename element without a parent"_s);
+
     auto createElementResult = protect(oldNode->document())->createElementForBindings(AtomString { tagName });
     if (createElementResult.hasException())
         return makeUnexpected(InspectorDOMAgent::toErrorString(createElementResult.releaseException()));
@@ -889,7 +892,10 @@ Inspector::Protocol::ErrorStringOr<Inspector::Protocol::DOM::NodeId> InspectorDO
     }
 
     // Replace the old node with the new node
-    RefPtr<ContainerNode> parent = oldNode->parentNode();
+    RefPtr parent = oldNode->parentNode();
+    if (!parent)
+        return makeUnexpected("Cannot rename element without a parent"_s);
+
     if (!m_domEditor->insertBefore(*parent, newElement.copyRef(), protect(oldNode->nextSibling()).get(), errorString))
         return makeUnexpected(errorString);
     if (!m_domEditor->removeChild(*parent, *oldNode, errorString))

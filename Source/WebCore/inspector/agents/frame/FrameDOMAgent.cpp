@@ -1658,6 +1658,9 @@ Inspector::CommandResult<int> FrameDOMAgent::setNodeName(int nodeId, const Strin
     if (!oldNode)
         return makeUnexpected(errorString);
 
+    if (!oldNode->parentNode())
+        return makeUnexpected("Cannot rename element without a parent"_s);
+
     auto createElementResult = protect(oldNode->document())->createElementForBindings(AtomString { tagName });
     if (createElementResult.hasException())
         return makeUnexpected(InspectorDOMAgent::toErrorString(createElementResult.releaseException()));
@@ -1672,7 +1675,10 @@ Inspector::CommandResult<int> FrameDOMAgent::setNodeName(int nodeId, const Strin
             return makeUnexpected(errorString);
     }
 
-    RefPtr<ContainerNode> parent = oldNode->parentNode();
+    RefPtr parent = oldNode->parentNode();
+    if (!parent)
+        return makeUnexpected("Cannot rename element without a parent"_s);
+
     if (!m_domEditor->insertBefore(*parent, newElement.copyRef(), protect(oldNode->nextSibling()).get(), errorString))
         return makeUnexpected(errorString);
     if (!m_domEditor->removeChild(*parent, *oldNode, errorString))

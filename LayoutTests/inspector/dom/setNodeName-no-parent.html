@@ -1,0 +1,115 @@
+<!DOCTYPE html>
+<html>
+<head>
+<script src="../../http/tests/inspector/resources/protocol-test.js"></script>
+<script>
+let detachedElement = document.createElement("div");
+detachedElement.appendChild(document.createElement("span"));
+
+customElements.define("x-mover", class extends HTMLElement {
+    constructor()
+    {
+        super();
+        document.getElementById("new-parent").appendChild(document.getElementById("move-target"));
+    }
+});
+
+customElements.define("x-detacher", class extends HTMLElement {
+    constructor()
+    {
+        super();
+        document.getElementById("detach-target").remove();
+    }
+});
+
+function pseudoElement()
+{
+    document.body.offsetHeight;
+    return internals.pseudoElement(document.getElementById("before-target"), "before");
+}
+
+function test()
+{
+    let suite = ProtocolTest.createAsyncSuite("DOM.setNodeName.NoParent");
+
+    async function requestNodeForExpression(expression)
+    {
+        await InspectorProtocol.awaitCommand({method: "DOM.getDocument"});
+        let {result} = await InspectorProtocol.awaitCommand({method: "Runtime.evaluate", params: {expression}});
+        let {nodeId} = await InspectorProtocol.awaitCommand({method: "DOM.requestNode", params: {objectId: result.objectId}});
+        return nodeId;
+    }
+
+    async function expectSetNodeNameToFail(nodeId, name = "p")
+    {
+        let failed = false;
+        try {
+            await InspectorProtocol.awaitCommand({method: "DOM.setNodeName", params: {nodeId, name}});
+        } catch {
+            failed = true;
+        }
+        ProtocolTest.expectThat(failed, "DOM.setNodeName should fail for an element without a parent.");
+    }
+
+    suite.addTestCase({
+        name: "DOM.setNodeName.NoParent.DetachedElement",
+        description: "Renaming a detached element should fail without moving its children.",
+        async test() {
+            let nodeId = await requestNodeForExpression("detachedElement");
+            await expectSetNodeNameToFail(nodeId);
+
+            let {result} = await ProtocolTest.evaluateInPage("detachedElement.firstChild?.tagName");
+            ProtocolTest.expectEqual(result.value, "SPAN", "Detached element should keep its child.");
+        },
+    });
+
+    suite.addTestCase({
+        name: "DOM.setNodeName.NoParent.PseudoElement",
+        description: "Renaming a pseudo element should fail.",
+        async test() {
+            let nodeId = await requestNodeForExpression("pseudoElement()");
+            await expectSetNodeNameToFail(nodeId);
+        },
+    });
+
+    suite.addTestCase({
+        name: "DOM.setNodeName.NoParent.MovedByConstructor",
+        description: "Renaming should insert the replacement into the element's current parent if a custom element constructor moved it.",
+        async test() {
+            let nodeId = await requestNodeForExpression(`document.getElementById("move-target")`);
+            await InspectorProtocol.awaitCommand({method: "DOM.setNodeName", params: {nodeId, name: "x-mover"}});
+
+            let {result} = await ProtocolTest.evaluateInPage(`Array.from(document.getElementById("new-parent").children, (child) => child.localName + (child.firstChild ? ":" + child.textContent : "")).join(",")`);
+            ProtocolTest.expectEqual(result.value, "x-mover:Move target", "Replacement should be in the new parent with the original children.");
+            ({result} = await ProtocolTest.evaluateInPage(`document.getElementById("old-parent").children.length`));
+            ProtocolTest.expectEqual(result.value, 0, "Old parent should be empty.");
+        },
+    });
+
+    suite.addTestCase({
+        name: "DOM.setNodeName.NoParent.DetachedByConstructor",
+        description: "Renaming should fail if a custom element constructor detached the element.",
+        async test() {
+            let nodeId = await requestNodeForExpression(`document.getElementById("detach-target")`);
+            await expectSetNodeNameToFail(nodeId, "x-detacher");
+
+            let {result} = await ProtocolTest.evaluateInPage(`document.querySelector("x-detacher")`);
+            ProtocolTest.expectEqual(result.subtype, "null", "Replacement should not be inserted.");
+        },
+    });
+
+    suite.runTestCasesAndFinish();
+}
+</script>
+<style>
+#before-target::before { content: "before"; }
+</style>
+</head>
+<body onload="runTest()">
+<p>Tests that DOM.setNodeName handles elements without a parent node, or whose parent changes while renaming.</p>
+<span id="before-target">Before host</span>
+<div id="old-parent"><div id="move-target">Move target</div></div>
+<div id="new-parent"></div>
+<div><div id="detach-target">Detach target</div></div>
+</body>
+</html>
