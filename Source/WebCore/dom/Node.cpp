@@ -1121,6 +1121,9 @@ void Node::invalidateNodeListCollectionAndInnerHTMLPrefixCachesInAncestorsForAtt
 {
     ASSERT(is<Element>(*this));
 
+    if (document().hasAttributeValueIndex()) [[unlikely]]
+        protect(document())->attributeValueChangedForAttributeValueIndex(uncheckedDowncast<Element>(*this), attrName);
+
     bool shouldInvalidate = document().shouldInvalidateNodeListAndCollectionCachesForAttribute(attrName);
 
     WeakPtr cachedContainer = document().cachedSetInnerHTML().cachedContainer;

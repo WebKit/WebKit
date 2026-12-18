@@ -213,6 +213,12 @@ Ref<NodeList> SelectorDataList::queryAll(ContainerNode& rootNode) const
 
 Element* SelectorDataList::queryFirst(ContainerNode& rootNode) const
 {
+    if (m_matchType == MatchType::AttributeExactMatch) {
+        if (RefPtr document = dynamicDowncast<Document>(rootNode)) {
+            if (auto result = queryFirstUsingAttributeValueIndex(*document))
+                return *result;
+        }
+    }
     Element* result = nullptr;
     execute(rootNode, result);
     return result;
@@ -403,6 +409,19 @@ AtomString SelectorDataList::classNameToMatch() const
     ASSERT(m_selectors.size() == 1);
     ASSERT(isSingleClassNameSelector(m_selectors.first().selector));
     return m_selectors.first().selector.value();
+}
+
+std::optional<Element*> SelectorDataList::queryFirstUsingAttributeValueIndex(Document& document) const
+{
+    ASSERT(m_matchType == MatchType::AttributeExactMatch);
+    const auto& selector = m_selectors.first().selector;
+    const auto& attribute = selector.attribute();
+    if (attribute.localName() != attribute.localNameLowercase() || attribute.prefix() == starAtom() || selector.value().isNull())
+        return std::nullopt;
+
+    auto result = document.firstElementWithAttributeValueFromIndex(attribute, selector.value());
+    ASSERT(!result || *result == document.firstElementWithAttributeValueByScan(attribute, selector.value()).get());
+    return result;
 }
 
 template<typename OutputType>
