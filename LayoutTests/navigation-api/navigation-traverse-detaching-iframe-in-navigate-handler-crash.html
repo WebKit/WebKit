@@ -1,0 +1,37 @@
+<!DOCTYPE html><!-- webkit-test-runner [ SiteIsolationEnabled=false ] -->
+<html>
+<body>
+<p>This test passes if it does not crash.</p>
+<script>
+testRunner?.dumpAsText();
+testRunner?.waitUntilDone();
+
+(async () => {
+    // Let the iframe record a history item for its initial empty document in the current entry.
+    const iframe = document.createElement("iframe");
+    document.body.appendChild(iframe);
+    for (let i = 0; i < 5; ++i)
+        await new Promise(resolve => setTimeout(resolve, 0));
+
+    // Push a same-document entry, then load a different document into the iframe, so going back
+    // has to navigate both the main frame and the iframe.
+    history.pushState({ }, "", undefined);
+    const srcdocLoaded = new Promise(resolve => iframe.addEventListener("load", () => {
+        if (iframe.contentDocument?.URL === "about:srcdoc")
+            resolve();
+    }));
+    iframe.srcdoc = "";
+    await srcdocLoaded;
+
+    // The main frame's navigate event fires before the iframe is navigated.
+    navigation.addEventListener("navigate", () => iframe.remove());
+
+    try {
+        await navigation.back().finished;
+    } catch (e) {
+    }
+    testRunner?.notifyDone();
+})();
+</script>
+</body>
+</html>
