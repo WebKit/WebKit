@@ -1535,6 +1535,20 @@ class TestGitHub(testing.TestCase):
         self.assertFalse(remote.GitHub(self.remote).is_svn)
         self.assertTrue(remote.GitHub(self.remote).is_git)
 
+    def test_request_error_with_empty_body(self):
+        with wkmocks.Requests('api.github.example.com', **{
+            'repos/WebKit/WebKit/merge-upstream': wkmocks.Response(status_code=502, headers={'Content-Type': 'application/json'}),
+        }), OutputCapture() as captured:
+            self.assertIsNone(remote.GitHub(self.remote).request('merge-upstream', method='POST', json=dict(branch='main'), authenticated=False))
+        self.assertEqual(captured.stderr.getvalue(), "Request to 'https://api.github.example.com/repos/WebKit/WebKit/merge-upstream' returned status code '502'\n")
+
+    def test_request_error_without_message(self):
+        with wkmocks.Requests('api.github.example.com', **{
+            'repos/WebKit/WebKit/merge-upstream': wkmocks.Response.fromJson({}, status_code=422),
+        }), OutputCapture() as captured:
+            self.assertIsNone(remote.GitHub(self.remote).request('merge-upstream', method='POST', json=dict(branch='main'), authenticated=False))
+        self.assertEqual(captured.stderr.getvalue(), "Request to 'https://api.github.example.com/repos/WebKit/WebKit/merge-upstream' returned status code '422'\n")
+
     def test_commit_hash(self):
         with mocks.remote.GitHub():
             self.assertEqual('1@main', str(remote.GitHub(self.remote).commit(hash='9b8311f2')))
