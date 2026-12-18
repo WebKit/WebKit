@@ -55,6 +55,7 @@ list(APPEND WTF_PUBLIC_HEADERS
     linux/CurrentProcessMemoryStatus.h
     linux/HighPriorityThreads.h
     linux/ProcessMemoryFootprint.h
+    linux/SchedAttr.h
 
     posix/SocketPOSIX.h
 

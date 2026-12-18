@@ -48,6 +48,7 @@ WTF_IGNORE_WARNINGS_IN_THIRD_PARTY_CODE_BEGIN
 #include <skia/core/SkFontMgr.h>
 #include <skia/core/SkPaint.h>
 WTF_IGNORE_WARNINGS_IN_THIRD_PARTY_CODE_END
+#include <wtf/PerformanceHintSession.h>
 #include <wtf/SetForScope.h>
 #include <wtf/SystemTracing.h>
 #include <wtf/TZoneMallocInlines.h>
@@ -69,6 +70,22 @@ using namespace WebCore;
 
 WTF_MAKE_TZONE_ALLOCATED_IMPL(ThreadedCompositor);
 
+// Compositor-driven content (scrolling, animations, video) asks for frames at the display's pace while it lasts.
+static constexpr Seconds s_compositorDrivenFramesTimeout = 100_ms;
+
+ThreadedCompositor::FrameIntervals ThreadedCompositor::frameIntervalsForPage(const Page& page)
+{
+    auto displayRefreshInterval = 1_s / FullSpeedFramesPerSecond;
+    if (auto displayNominalFramesPerSecond = page.displayNominalFramesPerSecond(); displayNominalFramesPerSecond && *displayNominalFramesPerSecond)
+        displayRefreshInterval = 1_s / *displayNominalFramesPerSecond;
+
+    auto renderingUpdateInterval = page.preferredRenderingUpdateInterval();
+    if (auto renderingUpdateFramesPerSecond = page.preferredRenderingUpdateFramesPerSecond(); renderingUpdateFramesPerSecond && *renderingUpdateFramesPerSecond)
+        renderingUpdateInterval = 1_s / *renderingUpdateFramesPerSecond;
+
+    return { displayRefreshInterval, std::max(renderingUpdateInterval, displayRefreshInterval) };
+}
+
 Ref<ThreadedCompositor> ThreadedCompositor::create(WebPage& webPage, LayerTreeHost& layerTreeHost, CoordinatedSceneState& sceneState)
 {
     return adoptRef(*new ThreadedCompositor(webPage, layerTreeHost, sceneState));
@@ -81,6 +98,7 @@ ThreadedCompositor::ThreadedCompositor(WebPage& webPage, LayerTreeHost& layerTre
     , m_sceneState(&sceneState)
     , m_viewportSize(webPage.size().scaled(webPage.deviceScaleFactor()))
     , m_deviceScaleFactor(webPage.deviceScaleFactor())
+    , m_frameIntervals(frameIntervalsForPage(*protect(webPage.corePage())))
     , m_renderTimer(m_workQueue->runLoop(), "ThreadedCompositor::RenderTimer"_s, this, &ThreadedCompositor::renderLayerTree)
 {
     ASSERT(RunLoop::isMain());
@@ -98,7 +116,7 @@ ThreadedCompositor::ThreadedCompositor(WebPage& webPage, LayerTreeHost& layerTre
 
     m_surface->didCreateCompositingRunLoop(m_workQueue->runLoop());
 
-    m_workQueue->dispatchSync([this] {
+    m_workQueue->dispatchSync([this, frameIntervals = m_frameIntervals] {
         // Make sure rendering update is the highest priority task in worker loop.
         m_renderTimer.setPriority(RunLoopSourcePriority::RunLoopTimer - 1);
 
@@ -119,6 +137,11 @@ ThreadedCompositor::ThreadedCompositor(WebPage& webPage, LayerTreeHost& layerTre
 
         PlatformDisplay::sharedDisplay().setSkiaGLContextForCurrentThread(WTF::move(context));
         m_threadSafeGrContext = PlatformDisplay::sharedDisplay().skiaGrContext()->threadSafeProxy();
+
+        m_performanceHint.displayRefreshInterval = frameIntervals.displayRefresh;
+        m_performanceHint.renderingUpdateInterval = frameIntervals.renderingUpdate;
+        m_performanceHint.targetWorkDuration = frameIntervals.displayRefresh;
+        m_performanceHint.session = PerformanceHintSession::create(Thread::currentSingleton(), m_performanceHint.targetWorkDuration);
     });
 }
 
@@ -142,6 +165,8 @@ void ThreadedCompositor::invalidate()
 
     m_didCompositeRunLoopObserver->invalidate();
     m_workQueue->dispatchSync([this] {
+        m_performanceHint.session = nullptr;
+
         // Update the scene at this point ensures the layers state are correctly propagated.
         auto maxRenderingUpdateId = std::numeric_limits<uint64_t>::max();
         m_sceneState->flushCompositingState(CompositionReason::RenderingUpdate, m_sceneState->takeRenderingUpdates(maxRenderingUpdateId), maxRenderingUpdateId);
@@ -161,6 +186,7 @@ void ThreadedCompositor::startRenderTimer()
     assertIsHeld(m_state.lock);
     ASSERT(!m_state.isRenderTimerActive);
     m_state.isRenderTimerActive = true;
+    m_state.renderTimerActivationTime = MonotonicTime::now();
     updateRenderTimer();
 }
 
@@ -269,7 +295,8 @@ void ThreadedCompositor::preRenderedTilesDidChange()
         }
 
         // Keep processing pending tile updates for at most 2ms while no other composition is requested.
-        auto deadline = MonotonicTime::now() + 2_ms;
+        auto start = MonotonicTime::now();
+        auto deadline = start + 2_ms;
         Function<bool()> shouldStopProcessingTiles = [&] -> bool {
             if (MonotonicTime::now() >= deadline)
                 return true;
@@ -280,6 +307,11 @@ void ThreadedCompositor::preRenderedTilesDidChange()
 
         auto changedPreRenderedTiles = m_sceneState->processLayersWithPreRenderedTiles(shouldStopProcessingTiles);
         PlatformDisplay::sharedDisplay().skiaGrContext()->submit(GrSyncCpu::kNo);
+        {
+            Locker locker { m_state.lock };
+            if (m_state.isRenderTimerActive)
+                m_performanceHint.heldBackByPreRenderedTiles = MonotonicTime::now() - std::max(m_state.renderTimerActivationTime, start);
+        }
         if (changedPreRenderedTiles == CoordinatedSceneState::ChangedPreRenderedTiles::Yes)
             preRenderedTilesDidChange();
     });
@@ -432,6 +464,8 @@ void ThreadedCompositor::renderLayerTree()
 #if PLATFORM(GTK) || PLATFORM(WPE)
     TraceScope traceScope(RenderLayerTreeStart, RenderLayerTreeEnd);
 #endif
+    auto frameStart = MonotonicTime::now();
+    auto heldBackByPreRenderedTiles = std::exchange(m_performanceHint.heldBackByPreRenderedTiles, 0_s);
 
     if (m_suspendedCount > 0)
         return;
@@ -530,14 +564,49 @@ void ThreadedCompositor::renderLayerTree()
 
     WTFEmitSignpost(this, DidRenderFrame, "reasons: %s", makeUTF8CString(reasonsToString(reasons)));
 
+    auto frameEnd = MonotonicTime::now();
+
     PlatformDisplay::sharedDisplay().skiaGLContext()->swapBuffers();
 
     m_surface->didRenderFrame(targetContents);
     m_surface->sendFrame();
+    reportFrameWork(frameStart, frameEnd, heldBackByPreRenderedTiles, reasons);
 
     RunLoop::mainSingleton().dispatch([this, protectedThis = Ref { *this }] {
         if (m_layerTreeHost)
             m_layerTreeHost->didRenderFrame();
+    });
+}
+
+void ThreadedCompositor::reportFrameWork(MonotonicTime start, MonotonicTime end, Seconds heldBackByPreRenderedTiles, OptionSet<CompositionReason> reasons)
+{
+    ASSERT(m_workQueue->runLoop().isCurrent());
+    if (!m_performanceHint.session)
+        return;
+
+    if (!(reasons - CompositionReason::RenderingUpdate).isEmpty())
+        m_performanceHint.lastCompositorDrivenFrame = start;
+    bool isCompositorDriven = start - m_performanceHint.lastCompositorDrivenFrame < s_compositorDrivenFramesTimeout;
+    auto targetWorkDuration = isCompositorDriven ? m_performanceHint.displayRefreshInterval : m_performanceHint.renderingUpdateInterval;
+    if (targetWorkDuration != m_performanceHint.targetWorkDuration) {
+        m_performanceHint.targetWorkDuration = targetWorkDuration;
+        m_performanceHint.session->updateTargetWorkDuration(targetWorkDuration);
+    }
+
+    m_performanceHint.session->reportActualWorkDuration(heldBackByPreRenderedTiles + (end - start));
+}
+
+void ThreadedCompositor::frameRatesDidChange(const Page& page)
+{
+    ASSERT(RunLoop::isMain());
+    auto frameIntervals = frameIntervalsForPage(page);
+    if (frameIntervals == m_frameIntervals)
+        return;
+
+    m_frameIntervals = frameIntervals;
+    m_workQueue->dispatch([this, protectedThis = Ref { *this }, frameIntervals] {
+        m_performanceHint.displayRefreshInterval = frameIntervals.displayRefresh;
+        m_performanceHint.renderingUpdateInterval = frameIntervals.renderingUpdate;
     });
 }
 

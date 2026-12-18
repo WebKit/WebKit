@@ -243,6 +243,7 @@ set(WTF_PUBLIC_HEADERS
     ParallelJobsOpenMP.h
     ParallelVectorIterator.h
     ParkingLot.h
+    PerformanceHintSession.h
     PlainGregorianDateTime.h
     Platform.h
     PlatformCallingConventions.h
@@ -595,6 +596,7 @@ set(WTF_SOURCES
     ParallelHelperPool.cpp
     ParallelJobsGeneric.cpp
     ParkingLot.cpp
+    PerformanceHintSession.cpp
     PlainGregorianDateTime.cpp
     PreciseSum.cpp
     PrintStream.cpp
@@ -791,6 +793,7 @@ elseif (CMAKE_SYSTEM_NAME MATCHES "Linux")
         linux/CurrentProcessMemoryStatus.h
         linux/HighPriorityThreads.h
         linux/ProcessMemoryFootprint.h
+        linux/SchedAttr.h
     )
 endif ()
 

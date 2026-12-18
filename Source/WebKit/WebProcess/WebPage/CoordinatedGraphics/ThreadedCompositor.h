@@ -52,11 +52,13 @@ WTF_IGNORE_WARNINGS_IN_THIRD_PARTY_CODE_END
 class SkCanvas;
 
 namespace WebCore {
+class Page;
 class TransformationMatrix;
 }
 
 namespace WTF {
 enum class Critical : bool;
+class PerformanceHintSession;
 }
 
 namespace WebKit {
@@ -78,6 +80,7 @@ public:
     int maxTextureSize() const { return m_maxTextureSize; }
 
     void backgroundColorDidChange();
+    void frameRatesDidChange(const WebCore::Page&);
 #if PLATFORM(WPE) && ENABLE(WPE_PLATFORM) && (USE(GBM) || OS(ANDROID))
     void preferredBufferFormatsDidChange();
 #endif
@@ -135,6 +138,15 @@ private:
     WebCore::IntRect takeFPSCounterDamage();
     void recordFrameDamage(WebCore::Damage&&);
     bool damageUsedForCompositing() const;
+    struct FrameIntervals {
+        Seconds displayRefresh;
+        Seconds renderingUpdate;
+
+        friend bool operator==(const FrameIntervals&, const FrameIntervals&) = default;
+    };
+    static FrameIntervals frameIntervalsForPage(const WebCore::Page&);
+
+    void reportFrameWork(MonotonicTime start, MonotonicTime end, Seconds heldBackByPreRenderedTiles, OptionSet<WebCore::CompositionReason>);
 
     const Ref<WorkQueue> m_workQueue;
     CheckedPtr<LayerTreeHost> m_layerTreeHost;
@@ -147,6 +159,7 @@ private:
     std::atomic<uint64_t> m_lastCompositedRenderingUpdateID { 0 };
     WebCore::IntSize m_viewportSize;
     float m_deviceScaleFactor { 1 };
+    FrameIntervals m_frameIntervals;
 
     enum class State {
         Idle,
@@ -161,6 +174,7 @@ private:
         mutable Lock lock;
         State state WTF_GUARDED_BY_LOCK(lock) { State::Idle };
         bool isRenderTimerActive WTF_GUARDED_BY_LOCK(lock) { false };
+        MonotonicTime renderTimerActivationTime WTF_GUARDED_BY_LOCK(lock);
         bool isWaitingForTiles WTF_GUARDED_BY_LOCK(lock) { false };
         OptionSet<WebCore::CompositionReason> reasons WTF_GUARDED_BY_LOCK(lock);
         Vector<uint64_t, 2> renderingUpdates WTF_GUARDED_BY_LOCK(lock);
@@ -195,6 +209,16 @@ private:
     } m_damage;
 
     const std::unique_ptr<WebCore::RunLoopObserver> m_didCompositeRunLoopObserver;
+
+    // Only used in the compositor thread.
+    struct {
+        std::unique_ptr<WTF::PerformanceHintSession> session;
+        Seconds displayRefreshInterval;
+        Seconds renderingUpdateInterval;
+        Seconds targetWorkDuration;
+        MonotonicTime lastCompositorDrivenFrame;
+        Seconds heldBackByPreRenderedTiles;
+    } m_performanceHint;
 };
 
 } // namespace WebKit

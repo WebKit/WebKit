@@ -121,6 +121,7 @@ private:
     void resume() override;
     void sizeDidChange() override;
     void backgroundColorDidChange() override;
+    void renderingUpdateFramesPerSecondChanged() override;
     void releaseMemory(WTF::Critical) override;
     bool ensureDrawing() override;
     void fillGLInformation(RenderProcessInfo&&, CompletionHandler<void(RenderProcessInfo&&)>&&) override;
