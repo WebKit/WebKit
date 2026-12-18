@@ -131,6 +131,23 @@ class MacTest(darwin_testcase.DarwinTest):
         )
         self.assertEqual(child_processes, 1)
 
+    def _default_child_processes(self, configuration, architecture, gigabytes, cpu_count=8):
+        port = self.make_port(port_name='mac', options=MockOptions(configuration=configuration, architecture=architecture))
+        port._executive.cpu_count = lambda: cpu_count
+        port.host.platform.total_bytes_memory = lambda: gigabytes * 1024 * 1024 * 1024
+        with OutputCapture(level=logging.INFO):
+            return port.default_child_processes()
+
+    def test_default_child_processes_caps_debug_on_low_memory_arm64(self):
+        # 8 cores would otherwise get int(0.75 * 8 * 2) = 12 workers.
+        self.assertEqual(self._default_child_processes('Debug', 'arm64', 16), 8)
+        self.assertEqual(self._default_child_processes('Debug', 'arm64', 8), 8)
+
+    def test_default_child_processes_is_not_capped_elsewhere(self):
+        self.assertEqual(self._default_child_processes('Release', 'arm64', 16), 12)
+        self.assertEqual(self._default_child_processes('Debug', 'arm64', 32), 12)
+        self.assertEqual(self._default_child_processes('Debug', 'x86_64', 16), 6)
+
     def test_setup_test_run_warms_up_with_multiple_workers(self):
         port = self.make_port()
         port.set_option('child_processes', 2)
