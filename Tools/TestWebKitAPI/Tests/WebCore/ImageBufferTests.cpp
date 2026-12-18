@@ -410,6 +410,218 @@ TEST(ImageBufferTests, GetPixelBufferAllZeros)
     EXPECT_TRUE(getPixelBufferAllZeros({ FloatPoint { size - size / 10 }, size / 10 }));
 }
 
+static std::string renderingModeName(RenderingMode renderingMode)
+{
+    return renderingMode == RenderingMode::Accelerated ? "Accelerated" : "Unaccelerated";
+}
+
+static std::string pixelFormatName(PixelFormat pixelFormat)
+{
+    return pixelFormat == PixelFormat::BGRX8 ? "BGRX8" : "BGRA8";
+}
+
+static bool cgImageHasNoAlpha(NativeImage& image)
+{
+    auto alphaInfo = CGImageGetAlphaInfo(image.platformImage().get());
+    return alphaInfo == kCGImageAlphaNone || alphaInfo == kCGImageAlphaNoneSkipFirst || alphaInfo == kCGImageAlphaNoneSkipLast;
+}
+
+static const Color semiTransparentRed { SRGBA<uint8_t> { 255, 0, 0, 128 } };
+
+class OpaquePixelFormatTest : public testing::TestWithParam<std::tuple<RenderingMode, PixelFormat>> {
+public:
+    RenderingMode renderingMode() const { return std::get<0>(GetParam()); }
+    PixelFormat pixelFormat() const { return std::get<1>(GetParam()); }
+    bool isOpaque() const { return pixelFormat() == PixelFormat::BGRX8; }
+
+    RefPtr<ImageBuffer> createBuffer() const
+    {
+        return ImageBuffer::create({ 4, 4 }, renderingMode(), RenderingPurpose::Unspecified, 1.f, ColorSpace::SRGB(), pixelFormat());
+    }
+
+    Color expectedNewBufferColor() const { return isOpaque() ? Color::black : Color::transparentBlack; }
+    Color expectedSemiTransparentRedColor() const { return isOpaque() ? Color { SRGBA<uint8_t> { 128, 0, 0, 255 } } : semiTransparentRed; }
+};
+
+TEST_P(OpaquePixelFormatTest, NewBufferContents)
+{
+    auto buffer = createBuffer();
+    ASSERT_NE(buffer, nullptr);
+    EXPECT_EQ(buffer->pixelFormat(), pixelFormat());
+    EXPECT_TRUE(imageBufferPixelIs(expectedNewBufferColor(), *buffer, { 0, 0 }));
+    EXPECT_TRUE(imageBufferPixelIs(expectedNewBufferColor(), *buffer, { 3, 3 }));
+}
+
+TEST_P(OpaquePixelFormatTest, FillSemiTransparentColor)
+{
+    auto buffer = createBuffer();
+    ASSERT_NE(buffer, nullptr);
+    buffer->context().fillRect({ { }, buffer->logicalSize() }, semiTransparentRed);
+    EXPECT_TRUE(imageBufferPixelIs(expectedSemiTransparentRedColor(), *buffer, { 0, 0 }, 1));
+    EXPECT_TRUE(imageBufferPixelIs(expectedSemiTransparentRedColor(), *buffer, { 3, 3 }, 1));
+}
+
+TEST_P(OpaquePixelFormatTest, FillSemiTransparentColorWithCopy)
+{
+    auto buffer = createBuffer();
+    ASSERT_NE(buffer, nullptr);
+    buffer->context().fillRect({ { }, buffer->logicalSize() }, Color::green);
+    buffer->context().fillRect({ { }, buffer->logicalSize() }, semiTransparentRed, CompositeOperator::Copy);
+    EXPECT_TRUE(imageBufferPixelIs(expectedSemiTransparentRedColor(), *buffer, { 0, 0 }, 1));
+    EXPECT_TRUE(imageBufferPixelIs(expectedSemiTransparentRedColor(), *buffer, { 3, 3 }, 1));
+}
+
+TEST_P(OpaquePixelFormatTest, CopyNativeImageAlpha)
+{
+    auto buffer = createBuffer();
+    ASSERT_NE(buffer, nullptr);
+    auto image = buffer->copyNativeImage();
+    ASSERT_NE(image, nullptr);
+    EXPECT_EQ(cgImageHasNoAlpha(*image), isOpaque());
+    EXPECT_EQ(image->hasAlpha(), !isOpaque());
+    EXPECT_TRUE(nativeImagePixelsIs(expectedNewBufferColor(), *image, { 0, 0 }));
+}
+
+INSTANTIATE_TEST_SUITE_P(ImageBufferTests,
+    OpaquePixelFormatTest,
+    testing::Combine(
+        testing::Values(RenderingMode::Unaccelerated, RenderingMode::Accelerated),
+        testing::Values(PixelFormat::BGRX8, PixelFormat::BGRA8)),
+    [](const testing::TestParamInfo<OpaquePixelFormatTest::ParamType>& info) {
+        return renderingModeName(std::get<0>(info.param)) + pixelFormatName(std::get<1>(info.param));
+    });
+
+static void testImageReferenceAlpha(RefPtr<NativeImage>&& image, PixelFormat pixelFormat)
+{
+    bool isOpaque = pixelFormat == PixelFormat::BGRX8;
+    ASSERT_NE(image, nullptr);
+    EXPECT_EQ(cgImageHasNoAlpha(*image), isOpaque);
+    EXPECT_EQ(image->hasAlpha(), !isOpaque);
+    EXPECT_TRUE(nativeImagePixelsIs(isOpaque ? Color::black : Color::transparentBlack, *image, { 0, 0 }));
+}
+
+static void testCreateNativeImageReferenceAlpha(RenderingMode renderingMode, PixelFormat pixelFormat)
+{
+    RefPtr buffer = ImageBuffer::create({ 4, 4 }, renderingMode, RenderingPurpose::Unspecified, 1.f, ColorSpace::SRGB(), pixelFormat);
+    ASSERT_NE(buffer, nullptr);
+    testImageReferenceAlpha(buffer->createNativeImageReference(), pixelFormat);
+}
+
+static void testSinkIntoNativeImageAlpha(RenderingMode renderingMode, PixelFormat pixelFormat)
+{
+    RefPtr buffer = ImageBuffer::create({ 4, 4 }, renderingMode, RenderingPurpose::Unspecified, 1.f, ColorSpace::SRGB(), pixelFormat);
+    ASSERT_NE(buffer, nullptr);
+    testImageReferenceAlpha(ImageBuffer::sinkIntoNativeImage(WTF::move(buffer)), pixelFormat);
+}
+
+class OpaquePixelFormatImageReferenceTest : public OpaquePixelFormatTest { };
+
+TEST_P(OpaquePixelFormatImageReferenceTest, CreateNativeImageReferenceAlpha)
+{
+    testCreateNativeImageReferenceAlpha(renderingMode(), pixelFormat());
+}
+
+TEST_P(OpaquePixelFormatImageReferenceTest, SinkIntoNativeImageAlpha)
+{
+    testSinkIntoNativeImageAlpha(renderingMode(), pixelFormat());
+}
+
+INSTANTIATE_TEST_SUITE_P(ImageBufferTests,
+    OpaquePixelFormatImageReferenceTest,
+    testing::Values(
+        std::make_tuple(RenderingMode::Unaccelerated, PixelFormat::BGRX8),
+        std::make_tuple(RenderingMode::Unaccelerated, PixelFormat::BGRA8),
+        std::make_tuple(RenderingMode::Accelerated, PixelFormat::BGRA8)),
+    [](const testing::TestParamInfo<OpaquePixelFormatImageReferenceTest::ParamType>& info) {
+        return renderingModeName(std::get<0>(info.param)) + pixelFormatName(std::get<1>(info.param));
+    });
+
+// DISABLED due to accelerated path bug: the image reference is not created in the correct alpha configuration.
+TEST(ImageBufferTests, DISABLED_CreateNativeImageReferenceAlphaAcceleratedBGRX8)
+{
+    testCreateNativeImageReferenceAlpha(RenderingMode::Accelerated, PixelFormat::BGRX8);
+}
+
+// DISABLED due to accelerated path bug: the image reference is not created in the correct alpha configuration.
+TEST(ImageBufferTests, DISABLED_SinkIntoNativeImageAlphaAcceleratedBGRX8)
+{
+    testSinkIntoNativeImageAlpha(RenderingMode::Accelerated, PixelFormat::BGRX8);
+}
+
+static void testDrawNewBufferOntoTransparentBuffer(RenderingMode sourceRenderingMode, PixelFormat sourcePixelFormat, RenderingMode destinationRenderingMode)
+{
+    FloatSize size { 4, 4 };
+    RefPtr source = ImageBuffer::create(size, sourceRenderingMode, RenderingPurpose::Unspecified, 1.f, ColorSpace::SRGB(), sourcePixelFormat);
+    ASSERT_NE(source, nullptr);
+    RefPtr destination = ImageBuffer::create(size, destinationRenderingMode, RenderingPurpose::Unspecified, 1.f, ColorSpace::SRGB(), PixelFormat::BGRA8);
+    ASSERT_NE(destination, nullptr);
+
+    destination->context().drawImageBuffer(*source, FloatPoint { });
+
+    auto expected = sourcePixelFormat == PixelFormat::BGRX8 ? Color::black : Color::transparentBlack;
+    EXPECT_TRUE(imageBufferPixelIs(expected, *destination, { 0, 0 }));
+    EXPECT_TRUE(imageBufferPixelIs(expected, *destination, { 3, 3 }));
+}
+
+static void testDrawSemiTransparentFillOntoTransparentBuffer(RenderingMode sourceRenderingMode, PixelFormat sourcePixelFormat, RenderingMode destinationRenderingMode)
+{
+    FloatSize size { 4, 4 };
+    RefPtr source = ImageBuffer::create(size, sourceRenderingMode, RenderingPurpose::Unspecified, 1.f, ColorSpace::SRGB(), sourcePixelFormat);
+    ASSERT_NE(source, nullptr);
+    RefPtr destination = ImageBuffer::create(size, destinationRenderingMode, RenderingPurpose::Unspecified, 1.f, ColorSpace::SRGB(), PixelFormat::BGRA8);
+    ASSERT_NE(destination, nullptr);
+
+    source->context().fillRect({ { }, size }, semiTransparentRed);
+    destination->context().drawImageBuffer(*source, FloatPoint { });
+
+    auto expected = sourcePixelFormat == PixelFormat::BGRX8 ? Color { SRGBA<uint8_t> { 128, 0, 0, 255 } } : semiTransparentRed;
+    EXPECT_TRUE(imageBufferPixelIs(expected, *destination, { 0, 0 }, 1));
+    EXPECT_TRUE(imageBufferPixelIs(expected, *destination, { 3, 3 }, 1));
+}
+
+class OpaquePixelFormatDrawTest : public testing::TestWithParam<std::tuple<RenderingMode, PixelFormat, RenderingMode>> {
+public:
+    RenderingMode sourceRenderingMode() const { return std::get<0>(GetParam()); }
+    PixelFormat sourcePixelFormat() const { return std::get<1>(GetParam()); }
+    RenderingMode destinationRenderingMode() const { return std::get<2>(GetParam()); }
+};
+
+TEST_P(OpaquePixelFormatDrawTest, DrawNewBufferOntoTransparentBuffer)
+{
+    testDrawNewBufferOntoTransparentBuffer(sourceRenderingMode(), sourcePixelFormat(), destinationRenderingMode());
+}
+
+TEST_P(OpaquePixelFormatDrawTest, DrawSemiTransparentFillOntoTransparentBuffer)
+{
+    testDrawSemiTransparentFillOntoTransparentBuffer(sourceRenderingMode(), sourcePixelFormat(), destinationRenderingMode());
+}
+
+INSTANTIATE_TEST_SUITE_P(ImageBufferTests,
+    OpaquePixelFormatDrawTest,
+    testing::Values(
+        std::make_tuple(RenderingMode::Unaccelerated, PixelFormat::BGRX8, RenderingMode::Unaccelerated),
+        std::make_tuple(RenderingMode::Unaccelerated, PixelFormat::BGRX8, RenderingMode::Accelerated),
+        std::make_tuple(RenderingMode::Unaccelerated, PixelFormat::BGRA8, RenderingMode::Unaccelerated),
+        std::make_tuple(RenderingMode::Unaccelerated, PixelFormat::BGRA8, RenderingMode::Accelerated),
+        std::make_tuple(RenderingMode::Accelerated, PixelFormat::BGRX8, RenderingMode::Accelerated),
+        std::make_tuple(RenderingMode::Accelerated, PixelFormat::BGRA8, RenderingMode::Unaccelerated),
+        std::make_tuple(RenderingMode::Accelerated, PixelFormat::BGRA8, RenderingMode::Accelerated)),
+    [](const testing::TestParamInfo<OpaquePixelFormatDrawTest::ParamType>& info) {
+        return renderingModeName(std::get<0>(info.param)) + pixelFormatName(std::get<1>(info.param)) + "To" + renderingModeName(std::get<2>(info.param));
+    });
+
+// DISABLED due to accelerated path bug: the image reference is not created in the correct alpha configuration.
+TEST(ImageBufferTests, DISABLED_DrawNewBufferOntoTransparentBufferAcceleratedBGRX8ToUnaccelerated)
+{
+    testDrawNewBufferOntoTransparentBuffer(RenderingMode::Accelerated, PixelFormat::BGRX8, RenderingMode::Unaccelerated);
+}
+
+// DISABLED due to accelerated path bug: the image reference is not created in the correct alpha configuration.
+TEST(ImageBufferTests, DISABLED_DrawSemiTransparentFillOntoTransparentBufferAcceleratedBGRX8ToUnaccelerated)
+{
+    testDrawSemiTransparentFillOntoTransparentBuffer(RenderingMode::Accelerated, PixelFormat::BGRX8, RenderingMode::Unaccelerated);
+}
+
 #endif
 
 }
