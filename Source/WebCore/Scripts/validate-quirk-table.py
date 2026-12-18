@@ -23,6 +23,7 @@
 # ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF
 # THE POSSIBILITY OF SUCH DAMAGE.
 
+import argparse
 import json
 import os
 import re
@@ -31,7 +32,9 @@ from collections import Counter
 
 
 class QuirkTableValidator(object):
-    """Validates a parsed QuirkTable.json against the files next to it.
+    """Validates a quirk table against the files next to it, in either of its two forms: QuirkTable.json, which
+    people edit and which may use constants, and QuirkTable.jsonl, which WebKit parses and which has one row per
+    line with every constant already inlined. Both forms are checked by the same row checks.
     This validator mirrors the runtime parser in QuirkTable.cpp
     """
 
@@ -56,12 +59,7 @@ class QuirkTableValidator(object):
     def validate(self, table):
         """Returns the errors in table, the parsed contents of QuirkTable.json, as a list of messages."""
         self._errors = []
-
-        self._behaviors = self._read_behaviors(os.path.join(self._directory, 'QuirkBehaviors.yaml'))
-        self._build_conditions = self._read_build_conditions(os.path.join(self._directory, 'QuirkBuildConditions.yaml'))
-        self._environments = self._read_enumerators(os.path.join(self._directory, 'QuirkMatchPattern.h'), 'URLEnvironment')
-        self._operating_systems = self._read_os_names(os.path.join(self._directory, 'QuirkMatchPattern.h'))
-        if self._behaviors is None or self._build_conditions is None or self._environments is None or self._operating_systems is None:
+        if not self._read_reference_files():
             return self._errors
 
         if not isinstance(table, dict) or not isinstance(table.get('quirks'), list) or not isinstance(table.get('constants', {}), dict) or not set(table) <= {'quirks', 'constants'}:
@@ -72,9 +70,40 @@ class QuirkTableValidator(object):
         self._constants = self._read_constants(table.get('constants', {}))
         self._used_constants = set()
         for index, row in enumerate(table['quirks']):
-            self._check_row(row, index)
+            self._check_row(row, 'quirks[%d]' % index)
         self._check_unused_constants()
         return self._errors
+
+    def validate_lines(self, lines):
+        """Returns the errors in lines, the lines of a QuirkTable.jsonl, as a list of messages. Like the runtime
+        parser, it takes a blank line to be no row, and it counts blank lines when it numbers the others."""
+        self._errors = []
+        if not self._read_reference_files():
+            return self._errors
+
+        self._namespaces = set()
+        self._constants = {}
+        self._used_constants = set()
+        for line_number, line in enumerate(lines, 1):
+            if line.strip():
+                self._check_line(line, 'line %d' % line_number)
+        return self._errors
+
+    def _read_reference_files(self):
+        """Reads the files a table is checked against. Returns False, with the errors recorded, if any can't be read."""
+        self._behaviors = self._read_behaviors(os.path.join(self._directory, 'QuirkBehaviors.yaml'))
+        self._build_conditions = self._read_build_conditions(os.path.join(self._directory, 'QuirkBuildConditions.yaml'))
+        self._environments = self._read_enumerators(os.path.join(self._directory, 'QuirkMatchPattern.h'), 'URLEnvironment')
+        self._operating_systems = self._read_os_names(os.path.join(self._directory, 'QuirkMatchPattern.h'))
+        return None not in (self._behaviors, self._build_conditions, self._environments, self._operating_systems)
+
+    def _check_line(self, line, position):
+        try:
+            row = json.loads(line)
+        except ValueError as error:
+            self._error('%s: not valid JSON: %s.' % (position, error))
+            return
+        self._check_row(row, position)
 
     def _error(self, message):
         self._errors.append(message)
@@ -244,11 +273,12 @@ class QuirkTableValidator(object):
         return isinstance(value, list) and bool(value) and all(cls._is_non_empty_string(element) for element in value)
 
     @staticmethod
-    def _describe(row, index):
+    def _describe(row, position):
+        """Names a row for an error message: where it is, such as "quirks[3]" or "line 4", then its first pattern."""
         patterns = row.get('matches', row.get('embeddedMatches')) if isinstance(row, dict) else None
         if isinstance(patterns, list) and patterns and isinstance(patterns[0], str):
-            return 'quirks[%d] (%s)' % (index, patterns[0])
-        return 'quirks[%d]' % index
+            return '%s (%s)' % (position, patterns[0])
+        return position
 
     def _read_constants(self, namespace, namespace_path=None, constants=None):
         """Flattens nested namespace objects into a dict keyed by dotted path ("userAgents.chrome.mac")."""
@@ -303,8 +333,8 @@ class QuirkTableValidator(object):
         elif len(set(bugs)) != len(bugs):
             self._error('%s: "bugs" lists a bug more than once.' % location)
 
-    def _check_row(self, row, index):
-        location = self._describe(row, index)
+    def _check_row(self, row, position):
+        location = self._describe(row, position)
         if not isinstance(row, dict):
             self._error('%s: a row must be an object.' % location)
             return
@@ -395,22 +425,41 @@ class QuirkTableValidator(object):
                 self._error('%s: needs "%s".' % (location, field))
 
 
-def main(argv):
-    if len(argv) > 2:
-        print('Usage: %s [path/to/QuirkTable.json]' % os.path.basename(argv[0]), file=sys.stderr)
-        return 2
+def read_json(path):
+    with open(path, encoding='utf-8') as file:
+        return json.load(file)
 
-    table_path = argv[1] if len(argv) == 2 else os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'page', 'QuirkTable.json')
+
+def read_lines(path):
+    with open(path, encoding='utf-8') as file:
+        return file.read().split('\n')
+
+
+def validate_file(path, validator):
+    """Returns the errors in the quirk table at path, which is read as the form its extension names."""
+    if os.path.splitext(path)[1] == '.jsonl':
+        return validator.validate_lines(read_lines(path))
+    return validator.validate(read_json(path))
+
+
+def parse_arguments(argv):
+    page_directory = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'page')
+    parser = argparse.ArgumentParser(description='Validate QuirkTable.json, or the QuirkTable.jsonl generated from it.')
+    parser.add_argument('table', nargs='?', default=os.path.join(page_directory, 'QuirkTable.json'), help='the table to check; one with the extension .jsonl is read as JSON Lines (default: QuirkTable.json in Source/WebCore/page)')
+    parser.add_argument('--reference-directory', default=page_directory, help='the directory with the files the table is checked against, such as QuirkBehaviors.yaml (default: Source/WebCore/page)')
+    return parser.parse_args(argv)
+
+
+def main(argv):
+    arguments = parse_arguments(argv[1:])
     try:
-        with open(table_path) as file:
-            table = json.load(file)
+        errors = validate_file(arguments.table, QuirkTableValidator(os.path.abspath(arguments.reference_directory)))
     except (IOError, OSError, ValueError) as error:
-        print('%s: %s' % (table_path, error), file=sys.stderr)
+        print('%s: %s' % (arguments.table, error), file=sys.stderr)
         return 1
 
-    errors = QuirkTableValidator(os.path.dirname(os.path.abspath(table_path))).validate(table)
     for error in errors:
-        print('%s: %s' % (table_path, error), file=sys.stderr)
+        print('%s: %s' % (arguments.table, error), file=sys.stderr)
     return 1 if errors else 0
 
 

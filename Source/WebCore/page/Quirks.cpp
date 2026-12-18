@@ -893,8 +893,11 @@ std::optional<String> Quirks::needsCustomUserAgentOverride(const URL& url, const
 {
     auto quirksData = resolveTopURLQuirks(url);
 
+    auto userAgentBehaviors = quirksData.behaviorsMatching(QuirkBehaviorID::NeedsUserAgentStringOverrideQuirk);
+    ASSERT_WITH_MESSAGE(userAgentBehaviors.size() <= 1, "More than one QuirkTable row sets a user agent for a page; make the rows match different URLs");
+
     std::optional<String> userAgent;
-    for (const auto& behavior : quirksData.behaviorsMatching(QuirkBehaviorID::NeedsUserAgentStringOverrideQuirk)) {
+    for (const auto& behavior : borrow(userAgentBehaviors)) {
         if (!behavior.userAgent.isEmpty()) {
             userAgent = behavior.userAgent;
             break;
@@ -902,7 +905,9 @@ std::optional<String> Quirks::needsCustomUserAgentOverride(const URL& url, const
     }
 
 #if PLATFORM(COCOA)
-    for (const auto& behavior : quirksData.behaviorsMatching(QuirkBehaviorID::NeedsChromeCompatibilityUserAgentQuirk)) {
+    auto chromeCompatibilityBehaviors = quirksData.behaviorsMatching(QuirkBehaviorID::NeedsChromeCompatibilityUserAgentQuirk);
+    ASSERT_WITH_MESSAGE(chromeCompatibilityBehaviors.size() <= 1, "More than one QuirkTable row sets a Chrome compatibility version for a page; make the rows match different URLs");
+    for (const auto& behavior : borrow(chromeCompatibilityBehaviors)) {
         if (behavior.chromeCompatibilityVersion.isEmpty())
             continue;
 

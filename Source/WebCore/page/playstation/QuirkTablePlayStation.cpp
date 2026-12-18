@@ -32,7 +32,7 @@ namespace WebCore {
 
 String loadQuirkTableJSON()
 {
-    // FIXME(327589): There is no way to read QuirkTable.json at runtime on PlayStation yet
+    // FIXME(327589): There is no way to read QuirkTable.jsonl at runtime on PlayStation yet
     notImplemented();
     return { };
 }

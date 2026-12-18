@@ -2659,6 +2659,13 @@ $(GENERATE_SETTINGS) : % : $(WebCore)/Scripts/SettingsTemplates/%.erb $(WEB_PREF
 
 # --------
 
+all : QuirkTable.jsonl
+
+QuirkTable.jsonl : $(WebCore)/page/QuirkTable.json $(WebCore)/Scripts/generate-quirk-table-jsonl.py
+	$(PYTHON) $(WebCore)/Scripts/generate-quirk-table-jsonl.py $(WebCore)/page/QuirkTable.json -o QuirkTable.jsonl
+
+# --------
+
 # Quirk behaviors
 
 QUIRK_BEHAVIORS_INPUT_FILES = \
