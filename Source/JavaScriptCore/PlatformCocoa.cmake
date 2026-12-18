@@ -108,7 +108,6 @@ list(REMOVE_ITEM JavaScriptCore_PRIVATE_FRAMEWORK_HEADERS
 
     profiler/ProfilerDumper.h
 
-    runtime/ArrayIteratorPrototype.h
     runtime/BigInteger.h
     runtime/IndexingTypeInlines.h
     runtime/JSSetIteratorInlines.h

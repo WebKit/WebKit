@@ -25,8 +25,8 @@
 
 #pragma once
 
-#include "ArrayIteratorPrototype.h"
-#include "StructureCreateInlines.h"
+#include <JavaScriptCore/ArrayIteratorPrototype.h>
+#include <JavaScriptCore/StructureCreateInlines.h>
 
 namespace JSC {
 
