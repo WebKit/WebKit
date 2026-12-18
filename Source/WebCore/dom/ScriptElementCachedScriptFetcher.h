@@ -33,8 +33,6 @@ namespace WebCore {
 
 class ScriptElementCachedScriptFetcher : public CachedScriptFetcher {
 public:
-    static const ASCIILiteral defaultCrossOriginModeForModule;
-
     virtual CachedResourceHandle<CachedScript> requestModuleScript(Document&, const URL& sourceURL, FetchOptionsDestination, String&& integrity, std::optional<ServiceWorkersMode>) const;
 
     virtual ScriptType scriptType() const = 0;
