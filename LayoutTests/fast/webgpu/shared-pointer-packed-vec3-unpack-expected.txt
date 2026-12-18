@@ -1,0 +1,12 @@
+Packed vec3 reads inside a shared pointer initializer should not be unpacked multiple times.
+
+On success, you will see a series of "PASS" messages, followed by "TEST COMPLETE".
+
+
+PASS output is [0, 7, -4]
+PASS internalError is null
+PASS validationError is null
+PASS successfullyParsed is true
+
+TEST COMPLETE
+

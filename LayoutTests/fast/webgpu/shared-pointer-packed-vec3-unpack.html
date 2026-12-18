@@ -1,0 +1,71 @@
+<script src="../../resources/js-test.js"></script>
+<script>
+description("Packed vec3 reads inside a shared pointer initializer should not be unpacked multiple times.");
+window.jsTestIsAsync = true;
+
+async function run() {
+    const adapter = await navigator.gpu.requestAdapter();
+    const device = await adapter.requestDevice();
+    device.pushErrorScope('validation');
+    device.pushErrorScope('internal');
+
+    const module = device.createShaderModule({
+        code: `
+            struct S {
+                f0: array<vec3f, 1>,
+            }
+            @group(0) @binding(0) var<storage, read_write> buf: array<S>;
+
+            @compute @workgroup_size(1)
+            fn main() {
+                let p = &buf[0].f0[u32(buf[0].f0[arrayLength(&buf) - 1].xy.x)];
+                let a = *p;
+                buf[0].f0[0] = a + *p;
+            }
+        `,
+    });
+
+    const pipeline = await device.createComputePipelineAsync({
+        layout: 'auto',
+        compute: { module, entryPoint: 'main' },
+    });
+
+    const storage = device.createBuffer({
+        size: 16,
+        usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST | GPUBufferUsage.COPY_SRC,
+    });
+    device.queue.writeBuffer(storage, 0, new Float32Array([0.0, 3.5, -2.0, 0.0]));
+
+    const readback = device.createBuffer({
+        size: 16,
+        usage: GPUBufferUsage.COPY_DST | GPUBufferUsage.MAP_READ,
+    });
+
+    const bindGroup = device.createBindGroup({
+        layout: pipeline.getBindGroupLayout(0),
+        entries: [{ binding: 0, resource: { buffer: storage } }],
+    });
+
+    const commandEncoder = device.createCommandEncoder();
+    const pass = commandEncoder.beginComputePass();
+    pass.setPipeline(pipeline);
+    pass.setBindGroup(0, bindGroup);
+    pass.dispatchWorkgroups(1);
+    pass.end();
+    commandEncoder.copyBufferToBuffer(storage, 0, readback, 0, 16);
+    device.queue.submit([commandEncoder.finish()]);
+
+    await readback.mapAsync(GPUMapMode.READ);
+    window.output = Array.from(new Float32Array(readback.getMappedRange(), 0, 3));
+    readback.unmap();
+
+    window.internalError = await device.popErrorScope();
+    window.validationError = await device.popErrorScope();
+
+    shouldBe('output', '[0, 7, -4]');
+    shouldBeNull('internalError');
+    shouldBeNull('validationError');
+}
+
+run().catch(e => testFailed('Error: ' + e)).finally(finishJSTest);
+</script>

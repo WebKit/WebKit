@@ -803,6 +803,10 @@ Packing RewriteGlobalVariables::getPacking(AST::CallExpression& call)
     }
 
     if (auto target = dynamicDowncast<AST::IdentifierExpression>(call.target())) {
+        if (target->identifier() == "__unpack"_s)
+            return Packing::Unpacked;
+        if (target->identifier() == "__pack"_s)
+            return packingForType(call.inferredType());
         if (target->identifier() == "bufferLength"_s) {
             ASSERT(call.arguments().size() == 1);
             auto& lenExpr = computeBufferByteLength(call.arguments()[0], m_currentFunction);
