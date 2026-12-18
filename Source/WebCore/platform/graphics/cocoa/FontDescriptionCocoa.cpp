@@ -24,7 +24,8 @@
  */
 
 #include "config.h"
-#include "FontCascadeDescription.h"
+#include "FontDescription.h"
+
 #include "Logging.h"
 #include "SystemFontDatabaseCoreText.h"
 
@@ -32,48 +33,24 @@
 
 namespace WebCore {
 
-static inline Vector<RetainPtr<CTFontDescriptorRef>> systemFontCascadeList(const FontDescription& description, const AtomString& cssFamily, SystemFontKind systemFontKind, AllowUserInstalledFonts allowUserInstalledFonts)
-{
-    return SystemFontDatabaseCoreText::forCurrentThread().cascadeList(description, cssFamily, systemFontKind, allowUserInstalledFonts);
-}
-
-unsigned FontCascadeDescription::effectiveFamilyCount() const
-{
-    // FIXME: Move all the other system font keywords from fontDescriptorWithFamilySpecialCase() to here.
-    unsigned result = 0;
-    for (unsigned i = 0; i < familyCount(); ++i) {
-        const auto& family = familyAt(i);
-        if (auto use = SystemFontDatabaseCoreText::forCurrentThread().matchSystemFontUse(family.name))
-            result += systemFontCascadeList(*this, family.name, *use, shouldAllowUserInstalledFonts()).size();
-        else
-            ++result;
-    }
-    return result;
-}
-
-FontFamilySpecification FontCascadeDescription::effectiveFamilyAt(unsigned index) const
+std::optional<Vector<FontFamilyPlatformSpecification>> FontDescription::platformSystemFontFamilies(const AtomString& familyName) const
 {
     // The special cases in this function need to match the behavior in FontCacheCoreText.cpp. This code
-    // is used for regular (element style) lookups, and the code in FontDescriptionCocoa.cpp is used when
+    // is used for regular (element style) lookups, and that code is used when
     // src:local(special-cased-name) is specified inside an @font-face block.
     // FIXME: Currently, an @font-face block corresponds to a single item in the font-family: fallback list, which
     // means that "src:local(system-ui)" can't follow the Core Text cascade list (the way it does for regular lookups).
     // These two behaviors should be unified, which would hopefully allow us to delete this duplicate code.
-    for (unsigned i = 0; i < familyCount(); ++i) {
-        const auto& family = familyAt(i);
-        if (auto use = SystemFontDatabaseCoreText::forCurrentThread().matchSystemFontUse(family.name)) {
-            auto cascadeList = systemFontCascadeList(*this, family.name, *use, shouldAllowUserInstalledFonts());
-            if (index < cascadeList.size())
-                return FontFamilySpecification(cascadeList[index].get());
-            index -= cascadeList.size();
-        }
-        else if (!index)
-            return family;
-        else
-            --index;
-    }
-    ASSERT_NOT_REACHED();
-    return FontFamily { nullAtom(), FontFamilyKind::Specified };
+
+    // FIXME: Move all the other system font keywords from fontDescriptorWithFamilySpecialCase() to here.
+    auto& systemFontDatabase = SystemFontDatabaseCoreText::forCurrentThread();
+    auto systemFontKind = systemFontDatabase.matchSystemFontUse(familyName);
+    if (!systemFontKind)
+        return std::nullopt;
+
+    return WTF::map(systemFontDatabase.cascadeList(*this, familyName, *systemFontKind, shouldAllowUserInstalledFonts()), [](auto&& fontDescriptor) {
+        return FontFamilyPlatformSpecification { WTF::move(fontDescriptor) };
+    });
 }
 
 AtomString FontDescription::platformResolveGenericFamily(UScriptCode script, const AtomString& locale, const AtomString& familyName)

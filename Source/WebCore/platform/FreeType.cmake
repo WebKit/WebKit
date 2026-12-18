@@ -13,7 +13,6 @@ list(APPEND WebCore_SOURCES
     platform/graphics/freetype/RefPtrFontconfig.cpp
     platform/graphics/freetype/SimpleFontDataFreeType.cpp
 
-    platform/graphics/harfbuzz/FontDescriptionHarfBuzz.cpp
     platform/graphics/harfbuzz/TextShaperHarfBuzz.cpp
 )
 

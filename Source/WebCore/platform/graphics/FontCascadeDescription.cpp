@@ -31,6 +31,7 @@
 #include "FontCascadeDescription.h"
 
 #include "Font.h"
+#include "FontDescriptionKey.h"
 #include <wtf/text/StringHash.h>
 #include <wtf/text/TextStream.h>
 
@@ -98,38 +99,39 @@ bool FontCascadeDescription::familiesEqualForTextAutoSizing(const FontCascadeDes
         return false;
 
     for (unsigned i = 0; i < thisFamilyCount; ++i) {
-        if (!familyNamesAreEqual(familyAt(i).name, other.familyAt(i).name))
+        if (!FontFamilyName::areEqual(familyAt(i).name, other.familyAt(i).name))
             return false;
     }
 
     return true;
 }
 
-bool FontCascadeDescription::familyNamesAreEqual(const AtomString& family1, const AtomString& family2)
+unsigned FontCascadeDescription::effectiveFamilyCount() const
 {
-#if PLATFORM(COCOA)
-    if (family1.startsWith('.'))
-        return family1 == family2;
-#endif
-    return ASCIICaseInsensitiveHash::equal(family1, family2);
+    unsigned result = 0;
+    for (auto& family : families()) {
+        if (auto systemFontFamilies = platformSystemFontFamilies(family.name))
+            result += systemFontFamilies->size();
+        else
+            ++result;
+    }
+    return result;
 }
 
-unsigned FontCascadeDescription::familyNameHash(const AtomString& family)
+FontFamilySpecification FontCascadeDescription::effectiveFamilyAt(unsigned index) const
 {
-#if PLATFORM(COCOA)
-    if (family.startsWith('.'))
-        return family.existingHash();
-#endif
-    return ASCIICaseInsensitiveHash::hash(family);
-}
-
-String FontCascadeDescription::foldedFamilyName(const String& family)
-{
-#if PLATFORM(COCOA)
-    if (family.startsWith('.'))
-        return family;
-#endif
-    return family.convertToASCIILowercase();
+    for (auto& family : families()) {
+        if (const auto systemFontFamilies = platformSystemFontFamilies(family.name)) {
+            if (index < systemFontFamilies->size())
+                return systemFontFamilies->at(index);
+            index -= systemFontFamilies->size();
+        } else if (!index)
+            return family;
+        else
+            --index;
+    }
+    ASSERT_NOT_REACHED();
+    return FontFamily { nullAtom(), FontFamilyKind::Specified };
 }
 
 FontSmoothingMode FontCascadeDescription::usedFontSmoothing() const

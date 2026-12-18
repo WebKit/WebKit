@@ -104,7 +104,7 @@ bool TextAutoSizingKey::operator==(const TextAutoSizingKey& other) const
 
 static unsigned computeFontHash(const FontCascade& font)
 {
-    // FIXME: Would be better to hash the family name rather than hashing a hash of the family name. Also, should this use FontCascadeDescription::familyNameHash?
+    // FIXME: Would be better to hash the family name rather than hashing a hash of the family name. Also, should this use FontFamilyName::hash?
     return computeHash(
         ASCIICaseInsensitiveHash::hash(font.fontDescription().firstFamily().name),
         font.fontDescription().computedSize()

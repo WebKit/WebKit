@@ -28,7 +28,6 @@
 
 #include "FontCache.h"
 #include "FontCacheCoreText.h"
-#include "FontCascadeDescription.h"
 #include "FontMetricsNormalization.h"
 
 #include <pal/cocoa/SPIConstants.h>

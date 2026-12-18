@@ -203,6 +203,11 @@ public:
     NODELETE FontFamilyName();
     NODELETE FontFamilyName(const AtomString&);
     NODELETE const AtomString& string() const;
+
+    NODELETE static bool areEqual(const AtomString&, const AtomString&);
+    static unsigned hash(const AtomString&);
+    static String fold(const String&);
+
     friend void add(Hasher&, const FontFamilyName&);
 
 private:

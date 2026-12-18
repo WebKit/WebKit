@@ -211,7 +211,6 @@ if (USE_CAIRO)
     list(APPEND WebCore_SOURCES
         platform/graphics/win/FontCacheWin.cpp
         platform/graphics/win/FontCustomPlatformDataWin.cpp
-        platform/graphics/win/FontDescriptionWin.cpp
         platform/graphics/win/FontPlatformDataWin.cpp
         platform/graphics/win/GlyphPageTreeNodeWin.cpp
         platform/graphics/win/SimpleFontDataWin.cpp

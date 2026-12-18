@@ -38,8 +38,8 @@
 
 namespace WebCore {
 
-FontFamilySpecificationCoreText::FontFamilySpecificationCoreText(CTFontDescriptorRef fontDescriptor)
-    : m_fontDescriptor(fontDescriptor)
+FontFamilySpecificationCoreText::FontFamilySpecificationCoreText(RetainPtr<CTFontDescriptorRef>&& fontDescriptor)
+    : m_fontDescriptor(WTF::move(fontDescriptor))
 {
 }
 

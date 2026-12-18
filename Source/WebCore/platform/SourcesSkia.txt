@@ -39,7 +39,6 @@ platform/graphics/skia/FloatRoundedRectSkia.cpp
 platform/graphics/skia/FontCacheSkia.cpp
 platform/graphics/skia/FontCascadeSkia.cpp
 platform/graphics/skia/FontCustomPlatformDataSkia.cpp
-platform/graphics/skia/FontDescriptionSkia.cpp
 platform/graphics/skia/FontPlatformDataSkia.cpp
 platform/graphics/skia/FontRenderOptionsSkia.cpp
 platform/graphics/skia/FontSkia.cpp

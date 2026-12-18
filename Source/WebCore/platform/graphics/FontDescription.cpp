@@ -31,7 +31,6 @@
 #include "config.h"
 #include "FontDescription.h"
 
-#include "FontCascadeDescription.h"
 #include "LocaleToScriptMapping.h"
 #include <wtf/Language.h>
 
@@ -81,6 +80,11 @@ void FontDescription::setComputedLocale(const AtomString& computedLocale)
 AtomString FontDescription::platformResolveGenericFamily(UScriptCode, const AtomString&, const AtomString&)
 {
     return nullAtom();
+}
+
+std::optional<Vector<FontFamilyPlatformSpecification>> FontDescription::platformSystemFontFamilies(const AtomString&) const
+{
+    return std::nullopt;
 }
 #endif
 

@@ -29,12 +29,6 @@
 #include <wtf/Platform.h>
 #include <wtf/RefCountedFixedVector.h>
 
-#if PLATFORM(COCOA)
-#include <WebCore/FontFamilySpecificationCoreText.h>
-#else
-#include "FontFamilySpecificationNull.h"
-#endif
-
 namespace WTF {
 class TextStream;
 }
@@ -51,12 +45,6 @@ struct FontFamily {
     bool operator==(const FontFamily&) const = default;
 };
 
-#if PLATFORM(COCOA)
-typedef FontFamilySpecificationCoreText FontFamilyPlatformSpecification;
-#else
-typedef FontFamilySpecificationNull FontFamilyPlatformSpecification;
-#endif
-
 typedef Variant<FontFamily, FontFamilyPlatformSpecification> FontFamilySpecification;
 
 class Font;
@@ -71,10 +59,6 @@ public:
     const FontFamily& firstFamily() const { return familyAt(0); }
     const FontFamily& familyAt(unsigned i) const LIFETIME_BOUND { return m_families.get()[i]; }
     RefCountedFixedVector<FontFamily>& families() const LIFETIME_BOUND { return m_families.get(); }
-
-    NODELETE static bool familyNamesAreEqual(const AtomString&, const AtomString&);
-    static unsigned familyNameHash(const AtomString&);
-    static String foldedFamilyName(const String&);
 
     unsigned effectiveFamilyCount() const;
     FontFamilySpecification effectiveFamilyAt(unsigned) const;

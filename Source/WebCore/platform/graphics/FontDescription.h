@@ -36,9 +36,21 @@
 #include <unicode/uscript.h>
 #include <wtf/MathExtras.h>
 
+#if PLATFORM(COCOA)
+#include <WebCore/FontFamilySpecificationCoreText.h>
+#else
+#include "FontFamilySpecificationNull.h"
+#endif
+
 namespace WebCore {
 
 using namespace WebKitFontFamilyNames;
+
+#if PLATFORM(COCOA)
+typedef FontFamilySpecificationCoreText FontFamilyPlatformSpecification;
+#else
+typedef FontFamilySpecificationNull FontFamilyPlatformSpecification;
+#endif
 
 class FontDescription {
 public:
@@ -152,6 +164,8 @@ public:
     void setFontSizeAdjust(FontSizeAdjust fontSizeAdjust) { m_sizeAdjust = fontSizeAdjust; }
 
     static AtomString platformResolveGenericFamily(UScriptCode, const AtomString& locale, const AtomString& familyName);
+
+    std::optional<Vector<FontFamilyPlatformSpecification>> platformSystemFontFamilies(const AtomString& familyName) const;
 
 private:
     void updatePenalizeObliqueFontSelection()

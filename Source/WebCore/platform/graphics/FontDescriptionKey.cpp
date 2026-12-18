@@ -26,8 +26,8 @@
 #include "config.h"
 #include "FontDescriptionKey.h"
 
-#include "FontCascadeDescription.h"
 #include <wtf/TZoneMallocInlines.h>
+#include <wtf/text/StringHash.h>
 
 namespace WebCore {
 
@@ -45,16 +45,43 @@ const AtomString& FontFamilyName::string() const
     return m_name;
 }
 
+bool FontFamilyName::areEqual(const AtomString& family1, const AtomString& family2)
+{
+#if PLATFORM(COCOA)
+    if (family1.startsWith('.'))
+        return family1 == family2;
+#endif
+    return ASCIICaseInsensitiveHash::equal(family1, family2);
+}
+
+unsigned FontFamilyName::hash(const AtomString& family)
+{
+#if PLATFORM(COCOA)
+    if (family.startsWith('.'))
+        return family.existingHash();
+#endif
+    return ASCIICaseInsensitiveHash::hash(family);
+}
+
+String FontFamilyName::fold(const String& family)
+{
+#if PLATFORM(COCOA)
+    if (family.startsWith('.'))
+        return family;
+#endif
+    return family.convertToASCIILowercase();
+}
+
 void add(Hasher& hasher, const FontFamilyName& name)
 {
     // FIXME: Would be better to hash the characters in the name instead of hashing a hash.
     if (!name.string().isNull())
-        add(hasher, FontCascadeDescription::familyNameHash(name.string()));
+        add(hasher, FontFamilyName::hash(name.string()));
 }
 
 bool operator==(const FontFamilyName& a, const FontFamilyName& b)
 {
-    return (a.string().isNull() || b.string().isNull()) ? a.string() == b.string() : FontCascadeDescription::familyNamesAreEqual(a.string(), b.string());
+    return (a.string().isNull() || b.string().isNull()) ? a.string() == b.string() : FontFamilyName::areEqual(a.string(), b.string());
 }
 
 } // namespace WebCore

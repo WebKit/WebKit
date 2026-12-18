@@ -28,10 +28,10 @@
 
 #include "Color.h"
 #include "Font.h"
-#include "FontCascadeDescription.h"
 #include "FontCreationContext.h"
 #include "FontCustomPlatformData.h"
 #include "FontDatabase.h"
+#include "FontDescriptionKey.h"
 #include "FontFamilySpecificationCoreText.h"
 #include "FontInterrogation.h"
 #include "FontMetricsNormalization.h"
@@ -531,7 +531,7 @@ struct SpecialCaseFontLookupResult {
 
 static std::optional<SpecialCaseFontLookupResult> fontDescriptorWithFamilySpecialCase(const AtomString& family, const FontDescription& fontDescription, float size, AllowUserInstalledFonts allowUserInstalledFonts)
 {
-    // FIXME: See comment in FontCascadeDescription::effectiveFamilyAt() in FontDescriptionCocoa.cpp
+    // FIXME: See comment in FontCascadeDescription::effectiveFamilyAt()
     std::optional<SystemFontKind> systemDesign;
 
     if (equalLettersIgnoringASCIICase(family, "ui-serif"_s))
@@ -709,7 +709,7 @@ std::unique_ptr<FontPlatformData> FontCache::createFontPlatformData(const FontDe
         return nullptr;
 
     if (fontDescription.shouldAllowUserInstalledFonts() == AllowUserInstalledFonts::No)
-        m_seenFamiliesForPrewarming.add(FontCascadeDescription::foldedFamilyName(family));
+        m_seenFamiliesForPrewarming.add(FontFamilyName::fold(family));
 
     auto [syntheticBold, syntheticOblique] = computeNecessarySynthesis(font.get(), fontDescription, options).boldObliquePair();
 

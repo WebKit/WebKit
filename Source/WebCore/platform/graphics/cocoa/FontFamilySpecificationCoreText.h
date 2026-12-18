@@ -36,7 +36,7 @@ class FontRanges;
 
 class FontFamilySpecificationCoreText {
 public:
-    FontFamilySpecificationCoreText(CTFontDescriptorRef);
+    explicit FontFamilySpecificationCoreText(RetainPtr<CTFontDescriptorRef>&&);
     ~FontFamilySpecificationCoreText();
 
     FontRanges fontRanges(const FontDescription&) const;
