@@ -1,8 +1,5 @@
 
 PASS e.style['align-content'] = "normal" should set the property value
-PASS e.style['align-content'] = "baseline" should set the property value
-PASS e.style['align-content'] = "first baseline" should set the property value
-PASS e.style['align-content'] = "last baseline" should set the property value
 PASS e.style['align-content'] = "space-between" should set the property value
 PASS e.style['align-content'] = "space-around" should set the property value
 PASS e.style['align-content'] = "space-evenly" should set the property value

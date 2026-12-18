@@ -25,17 +25,15 @@
 #pragma once
 
 #include <WebCore/RenderStyleConstants.h>
-#include <WebCore/StyleBaselineAlignmentPreference.h>
 #include <WebCore/StyleOverflowPosition.h>
 #include <WebCore/StyleValueTypes.h>
 
 namespace WebCore::Style {
 
-// <'align-content'> = normal | <baseline-position> | <content-distribution> | <overflow-position>? <content-position>
+// <'align-content'> = normal | <content-distribution> | <overflow-position>? <content-position>
 // https://drafts.csswg.org/css-align/#propdef-align-content
 struct AlignContent {
     constexpr AlignContent(CSS::Keyword::Normal);
-    constexpr AlignContent(CSS::Keyword::Baseline, std::optional<BaselineAlignmentPreference> = std::nullopt);
     constexpr AlignContent(CSS::Keyword::SpaceBetween);
     constexpr AlignContent(CSS::Keyword::SpaceAround);
     constexpr AlignContent(CSS::Keyword::SpaceEvenly);
@@ -47,7 +45,6 @@ struct AlignContent {
     constexpr AlignContent(CSS::Keyword::FlexEnd, std::optional<OverflowPosition> = std::nullopt);
 
     constexpr bool isNormal() const { return primary() == PrimaryKind::Normal; }
-    constexpr bool isBaseline() const { return primary() == PrimaryKind::Baseline; }
     constexpr bool isSpaceBetween() const { return primary() == PrimaryKind::SpaceBetween; }
     constexpr bool isSpaceAround() const { return primary() == PrimaryKind::SpaceAround; }
     constexpr bool isSpaceEvenly() const { return primary() == PrimaryKind::SpaceEvenly; }
@@ -58,9 +55,6 @@ struct AlignContent {
     constexpr bool isFlexStart() const { return primary() == PrimaryKind::FlexStart; }
     constexpr bool isFlexEnd() const { return primary() == PrimaryKind::FlexEnd; }
 
-    constexpr bool isFirstBaseline() const { return primary() == PrimaryKind::Baseline && baselineAlignmentPreference() == BaselineAlignmentPreferenceKind::First; }
-    constexpr bool isLastBaseline() const { return primary() == PrimaryKind::Baseline && baselineAlignmentPreference() == BaselineAlignmentPreferenceKind::Last; }
-
     template<typename... F> constexpr decltype(auto) switchOn(NOESCAPE F&&...) const;
 
     constexpr bool operator==(const AlignContent&) const = default;
@@ -68,7 +62,6 @@ struct AlignContent {
 private:
     enum class PrimaryKind : uint8_t {
         Normal,
-        Baseline,
         SpaceBetween,
         SpaceAround,
         SpaceEvenly,
@@ -80,29 +73,21 @@ private:
         FlexEnd,
     };
 
-    static constexpr bool canHaveBaselinePosition(PrimaryKind);
     static constexpr bool isContentPosition(PrimaryKind);
 
     constexpr AlignContent(PrimaryKind);
-    constexpr AlignContent(PrimaryKind, std::optional<BaselineAlignmentPreference>);
     constexpr AlignContent(PrimaryKind, std::optional<OverflowPosition>);
 
     constexpr PrimaryKind primary() const;
-    constexpr BaselineAlignmentPreferenceKind baselineAlignmentPreference() const;
     constexpr OverflowPositionKind overflowPosition() const;
 
     PREFERRED_TYPE(PrimaryKind) uint8_t m_primary : 4 { static_cast<uint8_t>(PrimaryKind::Normal) };
-    uint8_t m_secondary : 2 { 0 }; // unused, BaselineAlignmentPreferenceKind or OverflowPositionKind, depending on value of m_primary
+    uint8_t m_secondary : 2 { 0 }; // unused or OverflowPositionKind, depending on value of m_primary
 };
 static_assert(sizeof(AlignContent) == 1);
 
 constexpr AlignContent::AlignContent(CSS::Keyword::Normal)
     : AlignContent { PrimaryKind::Normal }
-{
-}
-
-constexpr AlignContent::AlignContent(CSS::Keyword::Baseline, std::optional<BaselineAlignmentPreference> preference)
-    : AlignContent { PrimaryKind::Baseline, preference }
 {
 }
 
@@ -154,15 +139,7 @@ constexpr AlignContent::AlignContent(CSS::Keyword::FlexEnd, std::optional<Overfl
 constexpr AlignContent::AlignContent(PrimaryKind primary)
     : m_primary { static_cast<uint8_t>(primary) }
 {
-    ASSERT(!canHaveBaselinePosition(primary));
     ASSERT(!isContentPosition(primary));
-}
-
-constexpr AlignContent::AlignContent(PrimaryKind primary, std::optional<BaselineAlignmentPreference> preference)
-    : m_primary { static_cast<uint8_t>(primary) }
-    , m_secondary { static_cast<uint8_t>(computeKind(preference)) }
-{
-    ASSERT(canHaveBaselinePosition(primary));
 }
 
 constexpr AlignContent::AlignContent(PrimaryKind primary, std::optional<OverflowPosition> overflow)
@@ -177,28 +154,16 @@ constexpr AlignContent::PrimaryKind AlignContent::primary() const
     return static_cast<PrimaryKind>(m_primary);
 }
 
-constexpr BaselineAlignmentPreferenceKind AlignContent::baselineAlignmentPreference() const
-{
-    RELEASE_ASSERT(canHaveBaselinePosition(primary()));
-    return static_cast<BaselineAlignmentPreferenceKind>(m_secondary);
-}
-
 constexpr OverflowPositionKind AlignContent::overflowPosition() const
 {
     RELEASE_ASSERT(isContentPosition(primary()));
     return static_cast<OverflowPositionKind>(m_secondary);
 }
 
-constexpr bool AlignContent::canHaveBaselinePosition(PrimaryKind primary)
-{
-    return primary == PrimaryKind::Baseline;
-}
-
 constexpr bool AlignContent::isContentPosition(PrimaryKind primary)
 {
     switch (primary) {
     case PrimaryKind::Normal:
-    case PrimaryKind::Baseline:
     case PrimaryKind::SpaceBetween:
     case PrimaryKind::SpaceAround:
     case PrimaryKind::SpaceEvenly:
@@ -221,8 +186,6 @@ template<typename... F> constexpr decltype(auto) AlignContent::switchOn(NOESCAPE
     switch (primary()) {
     case PrimaryKind::Normal:
         return visitor(CSS::Keyword::Normal { });
-    case PrimaryKind::Baseline:
-        return visitBaselineAlignmentPreference(CSS::Keyword::Baseline { }, baselineAlignmentPreference(), visitor);
     case PrimaryKind::SpaceBetween:
         return visitor(CSS::Keyword::SpaceBetween { });
     case PrimaryKind::SpaceAround:

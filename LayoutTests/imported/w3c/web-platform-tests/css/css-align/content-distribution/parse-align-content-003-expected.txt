@@ -9,9 +9,6 @@ PASS Checking align-content: stretch
 PASS Checking align-content: space-around
 PASS Checking align-content: space-between
 PASS Checking align-content: space-evenly
-PASS Checking align-content: baseline
-PASS Checking align-content: first baseline
-PASS Checking align-content: last baseline
 FAIL Checking align-content: safe flex-end assert_equals: align-content computed style is not what is should. expected "safe flow-end" but got "safe flex-end"
 PASS Checking align-content: unsafe end
 PASS Checking align-content: safe end

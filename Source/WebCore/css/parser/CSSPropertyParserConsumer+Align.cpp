@@ -97,8 +97,9 @@ template<typename F> static RefPtr<CSSValue> consumeAlignmentOverflowPosition(CS
 
 RefPtr<CSSValue> consumeAlignContent(CSSParserTokenRange& range, CSS::PropertyParserState& state)
 {
-    // <'align-content'> = normal | <baseline-position> | <content-distribution> | <overflow-position>? <content-position>
+    // <'align-content'> = normal | <content-distribution> | <overflow-position>? <content-position>
     // https://drafts.csswg.org/css-align/#propdef-align-content
+    // FIXME: <baseline-position> is not yet supported for align-content.
 
     switch (auto initial = range.peek().id(); initial) {
     // normal
@@ -116,14 +117,6 @@ RefPtr<CSSValue> consumeAlignContent(CSSParserTokenRange& range, CSS::PropertyPa
     case CSSValueID::FlexEnd:
         range.consumeIncludingWhitespace();
         return CSSKeywordValue::create(initial);
-
-    // <baseline-position>
-    case CSSValueID::First:
-        return consumeAlignmentFirstBaseline(range, state);
-    case CSSValueID::Last:
-        return consumeAlignmentLastBaseline(range, state);
-    case CSSValueID::Baseline:
-        return consumeAlignmentBaseline(range, state);
 
     // <overflow-position>? <content-position>
     case CSSValueID::Unsafe:

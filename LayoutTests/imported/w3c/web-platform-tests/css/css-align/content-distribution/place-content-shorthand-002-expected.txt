@@ -119,42 +119,6 @@ PASS Checking place-content: space-evenly stretch
 PASS Checking place-content: space-evenly space-around
 PASS Checking place-content: space-evenly space-between
 PASS Checking place-content: space-evenly space-evenly
-PASS Checking place-content: baseline normal
-PASS Checking place-content: baseline left
-PASS Checking place-content: baseline right
-PASS Checking place-content: baseline start
-PASS Checking place-content: baseline end
-PASS Checking place-content: baseline center
-PASS Checking place-content: baseline flex-start
-PASS Checking place-content: baseline flex-end
-PASS Checking place-content: baseline stretch
-PASS Checking place-content: baseline space-around
-PASS Checking place-content: baseline space-between
-PASS Checking place-content: baseline space-evenly
-PASS Checking place-content: first baseline normal
-PASS Checking place-content: first baseline left
-PASS Checking place-content: first baseline right
-PASS Checking place-content: first baseline start
-PASS Checking place-content: first baseline end
-PASS Checking place-content: first baseline center
-PASS Checking place-content: first baseline flex-start
-PASS Checking place-content: first baseline flex-end
-PASS Checking place-content: first baseline stretch
-PASS Checking place-content: first baseline space-around
-PASS Checking place-content: first baseline space-between
-PASS Checking place-content: first baseline space-evenly
-PASS Checking place-content: last baseline normal
-PASS Checking place-content: last baseline left
-PASS Checking place-content: last baseline right
-PASS Checking place-content: last baseline start
-PASS Checking place-content: last baseline end
-PASS Checking place-content: last baseline center
-PASS Checking place-content: last baseline flex-start
-PASS Checking place-content: last baseline flex-end
-PASS Checking place-content: last baseline stretch
-PASS Checking place-content: last baseline space-around
-PASS Checking place-content: last baseline space-between
-PASS Checking place-content: last baseline space-evenly
 PASS Checking place-content: safe flex-end normal
 PASS Checking place-content: safe flex-end left
 PASS Checking place-content: safe flex-end right

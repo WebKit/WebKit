@@ -41,9 +41,6 @@ auto CSSValueConversion<AlignContent>::operator()(BuilderState& state, const CSS
         // <normal>
         case CSSValueID::Normal:
             return CSS::Keyword::Normal { };
-        // <baseline-position>
-        case CSSValueID::Baseline:
-            return CSS::Keyword::Baseline { };
         // <content-distribution>
         case CSSValueID::SpaceBetween:
             return CSS::Keyword::SpaceBetween { };
@@ -74,16 +71,6 @@ auto CSSValueConversion<AlignContent>::operator()(BuilderState& state, const CSS
     if (!pair)
         return CSS::Keyword::Normal { };
 
-    auto consumeAfterBaselinePositionPreference = [&](auto baselinePositionPreference, auto secondValueID) -> AlignContent {
-        switch (secondValueID) {
-        case CSSValueID::Baseline:
-            return { CSS::Keyword::Baseline { }, { baselinePositionPreference } };
-        default:
-            state.setCurrentPropertyInvalidAtComputedValueTime();
-            return CSS::Keyword::Normal { };
-        }
-    };
-
     auto consumeAfterOverflowPosition = [&](auto overflowPosition, auto secondValueID) -> AlignContent {
         switch (secondValueID) {
         case CSSValueID::Start:
@@ -103,11 +90,6 @@ auto CSSValueConversion<AlignContent>::operator()(BuilderState& state, const CSS
     };
 
     switch (pair->first->valueID()) {
-    // <baseline-position>
-    case CSSValueID::First:
-        return consumeAfterBaselinePositionPreference(CSS::Keyword::First { }, pair->second->valueID());
-    case CSSValueID::Last:
-        return consumeAfterBaselinePositionPreference(CSS::Keyword::Last { }, pair->second->valueID());
     // <overflow-position>? <content-position>
     case CSSValueID::Unsafe:
         return consumeAfterOverflowPosition(CSS::Keyword::Unsafe { }, pair->second->valueID());

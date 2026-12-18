@@ -1993,7 +1993,6 @@ imported/w3c/web-platform-tests/css/css-grid/abspos/orthogonal-positioned-grid-d
 imported/w3c/web-platform-tests/css/css-grid/abspos/orthogonal-positioned-grid-descendants-013.html [ Pass Failure ]
 imported/w3c/web-platform-tests/css/css-grid/abspos/orthogonal-positioned-grid-descendants-015.html [ Pass Failure ]
 
-webkit.org/b/216146 imported/w3c/web-platform-tests/css/css-grid/alignment/grid-baseline-align-001.html [ ImageOnlyFailure ]
 webkit.org/b/216146 imported/w3c/web-platform-tests/css/css-grid/alignment/grid-baseline-justify-001.html [ ImageOnlyFailure ]
 imported/w3c/web-platform-tests/css/css-grid/alignment/grid-content-distribution-029.html [ ImageOnlyFailure ]
 imported/w3c/web-platform-tests/css/css-grid/alignment/self-baseline/grid-self-baseline-002-b.html [ ImageOnlyFailure ]
@@ -2044,7 +2043,7 @@ imported/w3c/web-platform-tests/css/css-grid/grid-lanes/baseline/column-grid-lan
 imported/w3c/web-platform-tests/css/css-grid/grid-lanes/baseline/column-grid-lanes-item-baseline-005.html [ ImageOnlyFailure ]
 imported/w3c/web-platform-tests/css/css-grid/grid-lanes/baseline/column-grid-lanes-item-baseline-synthesized-001.html [ ImageOnlyFailure ]
 imported/w3c/web-platform-tests/css/css-grid/grid-lanes/baseline/column-grid-lanes-item-baseline-synthesized-002.html [ ImageOnlyFailure ]
-imported/w3c/web-platform-tests/css/css-grid/grid-lanes/baseline/grid-lanes-grid-item-content-baseline-001.html [ ImageOnlyFailure ]
+imported/w3c/web-platform-tests/css/css-align/content-distribution/baseline/grid-lanes-grid-item-content-baseline-001.html [ ImageOnlyFailure ]
 imported/w3c/web-platform-tests/css/css-grid/grid-lanes/baseline/grid-lanes-grid-item-self-baseline-001.html [ ImageOnlyFailure ]
 imported/w3c/web-platform-tests/css/css-grid/grid-lanes/baseline/grid-lanes-grid-item-self-baseline-002a.html [ ImageOnlyFailure ]
 imported/w3c/web-platform-tests/css/css-grid/grid-lanes/baseline/grid-lanes-grid-item-self-baseline-002b.html [ ImageOnlyFailure ]
@@ -5198,14 +5197,14 @@ imported/w3c/web-platform-tests/html/canvas/offscreen/fill-and-stroke-styles/2d.
 imported/w3c/web-platform-tests/html/canvas/offscreen/fill-and-stroke-styles/2d.gradient.hueInterpolationMethod.w.html [ ImageOnlyFailure ]
 
 webkit.org/b/209460 imported/w3c/web-platform-tests/css/css-grid/abspos/descendant-static-position-002.html [ ImageOnlyFailure ]
-webkit.org/b/212246 imported/w3c/web-platform-tests/css/css-grid/alignment/grid-item-content-baseline-001.html [ ImageOnlyFailure ]
-webkit.org/b/212246 imported/w3c/web-platform-tests/css/css-grid/alignment/grid-item-content-baseline-002.html [ ImageOnlyFailure ]
-webkit.org/b/212246 imported/w3c/web-platform-tests/css/css-grid/alignment/grid-item-content-baseline-003.html [ ImageOnlyFailure ]
-webkit.org/b/212246 imported/w3c/web-platform-tests/css/css-grid/alignment/grid-item-content-baseline-004.html [ ImageOnlyFailure ]
-webkit.org/b/212246 imported/w3c/web-platform-tests/css/css-grid/alignment/grid-item-mixed-baseline-001.html [ ImageOnlyFailure ]
-webkit.org/b/212246 imported/w3c/web-platform-tests/css/css-grid/alignment/grid-item-mixed-baseline-002.html [ ImageOnlyFailure ]
-webkit.org/b/212246 imported/w3c/web-platform-tests/css/css-grid/alignment/grid-item-mixed-baseline-003.html [ ImageOnlyFailure ]
-webkit.org/b/212246 imported/w3c/web-platform-tests/css/css-grid/alignment/grid-item-mixed-baseline-004.html [ ImageOnlyFailure ]
+webkit.org/b/212246 imported/w3c/web-platform-tests/css/css-align/content-distribution/baseline/grid-item-content-baseline-001.html [ ImageOnlyFailure ]
+webkit.org/b/212246 imported/w3c/web-platform-tests/css/css-align/content-distribution/baseline/grid-item-content-baseline-002.html [ ImageOnlyFailure ]
+webkit.org/b/212246 imported/w3c/web-platform-tests/css/css-align/content-distribution/baseline/grid-item-content-baseline-003.html [ ImageOnlyFailure ]
+webkit.org/b/212246 imported/w3c/web-platform-tests/css/css-align/content-distribution/baseline/grid-item-content-baseline-004.html [ ImageOnlyFailure ]
+webkit.org/b/212246 imported/w3c/web-platform-tests/css/css-align/content-distribution/baseline/grid-item-mixed-baseline-001.html [ ImageOnlyFailure ]
+webkit.org/b/212246 imported/w3c/web-platform-tests/css/css-align/content-distribution/baseline/grid-item-mixed-baseline-002.html [ ImageOnlyFailure ]
+webkit.org/b/212246 imported/w3c/web-platform-tests/css/css-align/content-distribution/baseline/grid-item-mixed-baseline-003.html [ ImageOnlyFailure ]
+webkit.org/b/212246 imported/w3c/web-platform-tests/css/css-align/content-distribution/baseline/grid-item-mixed-baseline-004.html [ ImageOnlyFailure ]
 
 # Only Cocoa ports support the -apple-system font keywords
 fast/text/text-styles/-apple-system [ ImageOnlyFailure ]
@@ -5283,6 +5282,15 @@ webkit.org/b/214387 imported/w3c/web-platform-tests/svg/animations/seeking-event
 webkit.org/b/214453 imported/w3c/web-platform-tests/css/css-align/baseline-rules/grid-item-input-type-number.html [ ImageOnlyFailure ]
 webkit.org/b/214453 imported/w3c/web-platform-tests/css/css-align/baseline-rules/grid-item-input-type-text.html [ ImageOnlyFailure ]
 webkit.org/b/214453 imported/w3c/web-platform-tests/css/css-align/baseline-rules/synthesized-baseline-table-cell-001.html [ ImageOnlyFailure ]
+
+# align-content: baseline is not supported (and not parsed) until it is properly implemented.
+webkit.org/b/316213 imported/w3c/web-platform-tests/css/css-align/content-distribution/baseline [ Failure Missing ]
+webkit.org/b/316213 imported/w3c/web-platform-tests/css/css-align/content-distribution/baseline/align-content-block-001.html [ ImageOnlyFailure ]
+webkit.org/b/316213 imported/w3c/web-platform-tests/css/css-align/content-distribution/baseline/align-content-block-012.html [ ImageOnlyFailure ]
+webkit.org/b/316213 imported/w3c/web-platform-tests/css/css-align/content-distribution/baseline/grid-baseline-align-001.html [ ImageOnlyFailure ]
+webkit.org/b/316213 imported/w3c/web-platform-tests/css/css-align/content-distribution/baseline/grid-baseline-justify-001.html [ ImageOnlyFailure ]
+# Passes vacuously: the cyclic-dependency fallback for baseline alignment is `start`, same as an unsupported value.
+webkit.org/b/316213 imported/w3c/web-platform-tests/css/css-align/content-distribution/baseline/grid-baseline-align-cycles-001.html [ Pass ]
 
 webkit.org/b/245347 imported/w3c/web-platform-tests/css/css-color/at-color-profile-001.html [ ImageOnlyFailure ]
 webkit.org/b/245347 imported/w3c/web-platform-tests/css/css-color/currentcolor-003.html [ ImageOnlyFailure ]

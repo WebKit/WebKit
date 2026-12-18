@@ -1,7 +1,5 @@
 
 PASS Property align-content value 'normal'
-PASS Property align-content value 'baseline'
-PASS Property align-content value 'last baseline'
 PASS Property align-content value 'space-between'
 PASS Property align-content value 'space-around'
 PASS Property align-content value 'space-evenly'

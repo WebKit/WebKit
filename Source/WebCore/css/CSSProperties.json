@@ -13535,9 +13535,6 @@
                 "space-around",
                 "space-evenly",
                 "stretch",
-                "first",
-                "last",
-                "baseline",
                 "unsafe",
                 "safe",
                 "start",
@@ -13562,10 +13559,10 @@
                 },
                 "parser": {
                     "function": "consumeAlignContent",
-                    "grammar-unused": "normal | <baseline-position> | <content-distribution> | [ <overflow-position>? <content-position> ]",
+                    "grammar-unused": "normal | <content-distribution> | [ <overflow-position>? <content-position> ]",
                     "grammar-unused-reason": "Needs support for default values on optionals."
                 },
-                "comment": "Alternate definition in css-flexbox - flex-start | flex-end | center | space-between | space-around | stretch"
+                "comment": "Baseline alignment is not yet supported, so it must not parse."
             },
             "specification": {
                 "category": "css-align",
