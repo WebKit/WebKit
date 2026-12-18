@@ -1932,6 +1932,215 @@ TEST(WritingTools, CompositionWithSelectionStartingAtNonEditableElement)
     TestWebKitAPI::Util::run(&finished);
 }
 
+#if defined(WT_CONTEXT_SCOPE_DEFINED)
+
+// Requests contexts for `scope` and returns the (single) context; fails the test if the reply never arrives.
+static RetainPtr<WTContext> requestContextsSynchronously(WritingToolsWKWebView *webView, WTContextScope scope)
+{
+    __block RetainPtr<WTContext> result;
+    __block bool ran = false;
+    [(id<WTWritingToolsDelegate>)[webView writingToolsDelegate] requestContextsForScope:scope completion:^(NSArray<WTContext *> *contexts) {
+        EXPECT_LE(contexts.count, 1UL);
+        result = contexts.firstObject;
+        ran = true;
+    }];
+    TestWebKitAPI::Util::run(&ran);
+    EXPECT_TRUE(ran);
+    return result;
+}
+
+static void selectInFirstParagraph(WritingToolsWKWebView *webView, unsigned start, unsigned end)
+{
+    [webView stringByEvaluatingJavaScript:[NSString stringWithFormat:@""
+        "(() => {"
+        "  const text = document.getElementById('first').firstChild;"
+        "  const range = document.createRange();"
+        "  range.setStart(text, %u);"
+        "  range.setEnd(text, %u);"
+        "  getSelection().removeAllRanges();"
+        "  getSelection().addRange(range);"
+        "})();", start, end]];
+    [webView waitForNextPresentationUpdate];
+}
+
+static RetainPtr<WritingToolsWKWebView> twoParagraphWebView()
+{
+    RetainPtr webView = adoptNS([[WritingToolsWKWebView alloc] initWithHTMLString:@"<body id='p' contenteditable><p id='first'>AAAA BBBB CCCC</p><p id='second'>DDDD EEEE</p></body>"]);
+    [webView focusDocumentBodyAndSelectAll];
+    [webView waitForNextPresentationUpdate];
+    return webView;
+}
+
+TEST(WritingTools, RequestContextsWithoutSessionRangedSelection)
+{
+    RetainPtr webView = twoParagraphWebView();
+    selectInFirstParagraph(webView.get(), 5, 9);
+
+    // The selection's paragraph only, with the selection relative to it.
+    RetainPtr user = requestContextsSynchronously(webView.get(), WTContextScopeUserSelection);
+    EXPECT_WK_STREQ(@"AAAA BBBB CCCC", [user attributedText].string);
+    EXPECT_EQ(5UL, [user range].location);
+    EXPECT_EQ(4UL, [user range].length);
+
+    // The whole editable field, same selection.
+    RetainPtr full = requestContextsSynchronously(webView.get(), WTContextScopeFullDocument);
+    EXPECT_WK_STREQ(@"AAAA BBBB CCCC\n\nDDDD EEEE", [full attributedText].string);
+    EXPECT_EQ(5UL, [full range].location);
+    EXPECT_EQ(4UL, [full range].length);
+
+    // VisibleArea is deliberately served like UserSelection.
+    RetainPtr visible = requestContextsSynchronously(webView.get(), WTContextScopeVisibleArea);
+    EXPECT_WK_STREQ(@"AAAA BBBB CCCC", [visible attributedText].string);
+
+    // Reads do not change the page or the selection.
+    EXPECT_WK_STREQ(@"BBBB", [webView stringByEvaluatingJavaScript:@"getSelection().toString()"]);
+}
+
+TEST(WritingTools, RequestContextsWithoutSessionCaretAndNoSelection)
+{
+    RetainPtr webView = twoParagraphWebView();
+    selectInFirstParagraph(webView.get(), 5, 5);
+
+    RetainPtr caret = requestContextsSynchronously(webView.get(), WTContextScopeFullDocument);
+    EXPECT_WK_STREQ(@"AAAA BBBB CCCC\n\nDDDD EEEE", [caret attributedText].string);
+    EXPECT_EQ(5UL, [caret range].location);
+    EXPECT_EQ(0UL, [caret range].length);
+
+    // With no selection the whole body is read, as a compose session would, including non-editable text.
+    RetainPtr mixed = adoptNS([[WritingToolsWKWebView alloc] initWithHTMLString:@"<body><p>Static text</p><div contenteditable><p>Editable text</p></div></body>"]);
+    [mixed waitForNextPresentationUpdate];
+    [mixed stringByEvaluatingJavaScript:@"getSelection().removeAllRanges()"];
+    RetainPtr none = requestContextsSynchronously(mixed.get(), WTContextScopeFullDocument);
+    EXPECT_TRUE([[none attributedText].string containsString:@"Static text"]);
+    EXPECT_TRUE([[none attributedText].string containsString:@"Editable text"]);
+}
+
+TEST(WritingTools, RequestContextsDuringCompositionKeepsSession)
+{
+    RetainPtr session = adoptNS([[WTSession alloc] initWithType:WTSessionTypeComposition textViewDelegate:nil]);
+    RetainPtr webView = twoParagraphWebView();
+    selectInFirstParagraph(webView.get(), 5, 9);
+
+    __block bool finished = false;
+    [[webView writingToolsDelegate] willBeginWritingToolsSession:session.get() requestContexts:^(NSArray<WTContext *> *contexts) {
+        EXPECT_EQ(1UL, contexts.count);
+        [[webView writingToolsDelegate] didBeginWritingToolsSession:session.get() contexts:contexts];
+
+        for (auto scope : { WTContextScopeUserSelection, WTContextScopeFullDocument, WTContextScopeVisibleArea }) {
+            RetainPtr read = requestContextsSynchronously(webView.get(), scope);
+            EXPECT_TRUE([[read attributedText].string containsString:@"AAAA BBBB CCCC"]);
+        }
+
+        // The live session still accepts edits afterwards.
+        RetainPtr attributedText = adoptNS([[NSAttributedString alloc] initWithString:@"ZZZZ"]);
+        [[webView writingToolsDelegate] compositionSession:session.get() didReceiveText:attributedText.get() replacementRange:NSMakeRange(5, 4) inContext:contexts.firstObject finished:YES];
+        [webView waitForContentValue:@"AAAA ZZZZ CCCC\n\nDDDD EEEE"];
+
+        [[webView writingToolsDelegate] didEndWritingToolsSession:session.get() accepted:YES];
+        finished = true;
+    }];
+
+    TestWebKitAPI::Util::run(&finished);
+    EXPECT_TRUE(finished);
+}
+
+TEST(WritingTools, RequestContextsDuringProofreadingReviewKeepsReviewState)
+{
+    RetainPtr session = adoptNS([[WTSession alloc] initWithType:WTSessionTypeProofreading textViewDelegate:nil]);
+
+    RetainPtr webView = adoptNS([[WritingToolsWKWebView alloc] initWithHTMLString:@"<body contenteditable><p id='first'>This is a test of system. This is what we are doings.</p></body>"]);
+    [webView focusDocumentBodyAndSelectAll];
+
+    NSString *originalText = @"This is a test of system. This is what we are doings.";
+
+    __block bool finished = false;
+    [(id)[webView writingToolsDelegate] willBeginWritingToolsSession:session.get() forProofreadingReview:YES requestContexts:^(NSArray<WTContext *> *contexts) {
+        EXPECT_EQ(1UL, contexts.count);
+        [[webView writingToolsDelegate] didBeginWritingToolsSession:session.get() contexts:contexts];
+
+        // Neither the new reads nor the existing no-session begin may clear the review flag.
+        requestContextsSynchronously(webView.get(), WTContextScopeFullDocument);
+        requestContextsSynchronously(webView.get(), WTContextScopeUserSelection);
+        __block bool nilBeginRan = false;
+        [[webView writingToolsDelegate] willBeginWritingToolsSession:nil requestContexts:^(NSArray<WTContext *> *) {
+            nilBeginRan = true;
+        }];
+        TestWebKitAPI::Util::run(&nilBeginRan);
+
+        RetainPtr suggestion = adoptNS([[WTTextSuggestion alloc] initWithOriginalRange:NSMakeRange(15, 2) replacement:@"of the"]);
+        [[webView writingToolsDelegate] proofreadingSession:session.get() didReceiveSuggestions:@[ suggestion.get() ] processedRange:NSMakeRange(0, originalText.length) inContext:contexts.firstObject finished:YES];
+        [webView waitForProofreadingSuggestionsToBeReplaced];
+
+        // In review mode the text is not replaced until a suggestion is accepted.
+        EXPECT_WK_STREQ(originalText, [webView contentsAsString]);
+
+        [[webView writingToolsDelegate] didEndWritingToolsSession:session.get() accepted:NO];
+        [webView waitForProofreadingSuggestionsToBeReplaced];
+        finished = true;
+    }];
+
+    TestWebKitAPI::Util::run(&finished);
+    EXPECT_TRUE(finished);
+}
+
+TEST(WritingTools, RequestContextsDoesNotReplacePreservedNodesOfLiveSession)
+{
+    RetainPtr session = adoptNS([[WTSession alloc] initWithType:WTSessionTypeComposition textViewDelegate:nil]);
+
+    RetainPtr webView = adoptNS([[WritingToolsWKWebView alloc] initWithHTMLString:@"<body contenteditable><p>Hello world</p><div id='myPreservedNode'>Do not rewrite</div><p>Goodbye</p></body>"]);
+    [webView focusDocumentBodyAndSelectAll];
+
+    RetainPtr worldConfiguration = adoptNS([_WKContentWorldConfiguration new]);
+    [worldConfiguration setJSHandleCreationEnabled:YES];
+    RetainPtr world = [WKContentWorld _worldWithConfiguration:worldConfiguration.get()];
+    RetainPtr handle = [webView querySelector:@"#myPreservedNode" frame:nil world:world.get()];
+    EXPECT_NOT_NULL(handle);
+    [webView _addWritingToolsPreservedNodes:@[ handle.get() ]];
+
+    __block bool finished = false;
+    [[webView writingToolsDelegate] willBeginWritingToolsSession:session.get() requestContexts:^(NSArray<WTContext *> *contexts) {
+        [[webView writingToolsDelegate] didBeginWritingToolsSession:session.get() contexts:contexts];
+
+        // Reads made mid-session must not disturb the session's preserved set (there is no API to clear it, so this checks the read itself and the later edit).
+        requestContextsSynchronously(webView.get(), WTContextScopeUserSelection);
+        requestContextsSynchronously(webView.get(), WTContextScopeFullDocument);
+
+        // The read encodes the client's preserved node as preserved content.
+        RetainPtr full = requestContextsSynchronously(webView.get(), WTContextScopeFullDocument);
+        __block size_t preservedRuns = 0;
+        [[full attributedText] enumerateAttribute:WTWritingToolsPreservedAttributeName inRange:NSMakeRange(0, [full attributedText].length) options:0 usingBlock:^(id value, NSRange, BOOL *) {
+            if (value)
+                ++preservedRuns;
+        }];
+        EXPECT_EQ(1UL, preservedRuns);
+
+        // The session's replacement still leaves the preserved node untouched.
+        RetainPtr attributedText = adoptNS([[NSAttributedString alloc] initWithString:@"Hello there"]);
+        [[webView writingToolsDelegate] compositionSession:session.get() didReceiveText:attributedText.get() replacementRange:NSMakeRange(0, 11) inContext:contexts.firstObject finished:YES];
+        [webView waitForContentValue:@"Hello there\nDo not rewrite\nGoodbye"];
+
+        [[webView writingToolsDelegate] didEndWritingToolsSession:session.get() accepted:YES];
+        finished = true;
+    }];
+
+    TestWebKitAPI::Util::run(&finished);
+    EXPECT_TRUE(finished);
+}
+
+TEST(WritingTools, RequestContextsFromFocusedIframe)
+{
+    RetainPtr webView = adoptNS([[WritingToolsWKWebView alloc] initWithHTMLString:@"<body><p>Outside</p><iframe id='f' srcdoc=\"<body contenteditable><p>Inside A</p><p>Inside B</p></body>\"></iframe></body>"]);
+    [webView waitForNextPresentationUpdate];
+    [webView stringByEvaluatingJavaScript:@"var d = document.getElementById('f').contentDocument; d.body.focus(); d.getSelection().collapse(d.body.firstChild.firstChild, 3);"];
+    [webView waitForNextPresentationUpdate];
+
+    // The focused frame's editable content is read; text outside it is not.
+    RetainPtr full = requestContextsSynchronously(webView.get(), WTContextScopeFullDocument);
+    EXPECT_WK_STREQ(@"Inside A\n\nInside B", [full attributedText].string);
+}
+
+#endif // defined(WT_CONTEXT_SCOPE_DEFINED)
+
 TEST(WritingTools, CompositionRevert)
 {
     RetainPtr session = adoptNS([[WTSession alloc] initWithType:WTSessionTypeComposition textViewDelegate:nil]);

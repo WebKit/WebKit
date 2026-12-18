@@ -445,6 +445,7 @@ struct FilterRuleData;
 namespace WritingTools {
 enum class Action : uint8_t;
 enum class Behavior : uint8_t;
+enum class ContextScope : uint8_t;
 enum class RequestedTool : uint16_t;
 enum class TextSuggestionState : uint8_t;
 
@@ -3169,7 +3170,7 @@ public:
 
     WebCore::WritingTools::Behavior writingToolsBehavior() const;
 
-    void willBeginWritingToolsSession(const std::optional<WebCore::WritingTools::Session>&, Vector<WebCore::JSHandleIdentifier>&& preservedNodeIdentifiers, CompletionHandler<void(const Vector<WebCore::WritingTools::Context>&)>&&);
+    void willBeginWritingToolsSession(const std::optional<WebCore::WritingTools::Session>&, Vector<WebCore::JSHandleIdentifier>&& preservedNodeIdentifiers, WebCore::WritingTools::ContextScope, CompletionHandler<void(const Vector<WebCore::WritingTools::Context>&)>&&);
 
     void didBeginWritingToolsSession(const WebCore::WritingTools::Session&, const Vector<WebCore::WritingTools::Context>&);
 

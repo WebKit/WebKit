@@ -1800,7 +1800,7 @@ WebCore::WritingTools::Behavior WebPageProxy::writingToolsBehavior() const
     return WebCore::WritingTools::Behavior::Limited;
 }
 
-void WebPageProxy::willBeginWritingToolsSession(const std::optional<WebCore::WritingTools::Session>& session, Vector<WebCore::JSHandleIdentifier>&& preservedNodeIdentifiers, CompletionHandler<void(const Vector<WebCore::WritingTools::Context>&)>&& completionHandler)
+void WebPageProxy::willBeginWritingToolsSession(const std::optional<WebCore::WritingTools::Session>& session, Vector<WebCore::JSHandleIdentifier>&& preservedNodeIdentifiers, WebCore::WritingTools::ContextScope scope, CompletionHandler<void(const Vector<WebCore::WritingTools::Context>&)>&& completionHandler)
 {
     RefPtr frame = focusedOrMainFrame();
     if (!frame) {
@@ -1811,7 +1811,7 @@ void WebPageProxy::willBeginWritingToolsSession(const std::optional<WebCore::Wri
 
     if (session)
         m_writingToolsSessionFrame = frame;
-    sendWithAsyncReplyToProcessContainingFrame(frame->frameID(), Messages::WebPage::WillBeginWritingToolsSession(session, WTF::move(preservedNodeIdentifiers)), Messages::WebPage::WillBeginWritingToolsSession::Reply { WTF::move(completionHandler) });
+    sendWithAsyncReplyToProcessContainingFrame(frame->frameID(), Messages::WebPage::WillBeginWritingToolsSession(session, WTF::move(preservedNodeIdentifiers), scope), Messages::WebPage::WillBeginWritingToolsSession::Reply { WTF::move(completionHandler) });
 }
 
 void WebPageProxy::didBeginWritingToolsSession(const WebCore::WritingTools::Session& session, const Vector<WebCore::WritingTools::Context>& contexts)
