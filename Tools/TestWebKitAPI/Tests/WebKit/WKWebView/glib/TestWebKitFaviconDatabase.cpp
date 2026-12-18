@@ -204,6 +204,45 @@ public:
     }
 #endif // PLATFORM(GTK)
 
+#if PLATFORM(GTK) && ENABLE(2022_GLIB_API)
+    struct IconLoadWaiter {
+        GMainLoop* mainLoop;
+        bool loadFinished { false };
+        bool faviconChanged { false };
+        bool pageIconsChanged { false };
+        void quitIfDone()
+        {
+            if (loadFinished && faviconChanged && pageIconsChanged)
+                g_main_loop_quit(mainLoop);
+        }
+    };
+
+    static void waitUntilIconLoadingFinished(WebKitWebView* webView, GMainLoop* mainLoop)
+    {
+        IconLoadWaiter waiter { mainLoop };
+        auto loadChangedID = g_signal_connect(webView, "load-changed", G_CALLBACK(+[](WebKitWebView*, WebKitLoadEvent loadEvent, IconLoadWaiter* waiter) {
+            if (loadEvent != WEBKIT_LOAD_FINISHED)
+                return;
+            waiter->loadFinished = true;
+            waiter->quitIfDone();
+        }), &waiter);
+        auto faviconID = g_signal_connect(webView, "notify::favicon", G_CALLBACK(+[](WebKitWebView* webView, GParamSpec*, IconLoadWaiter* waiter) {
+            if (!webkit_web_view_get_favicon(webView))
+                return;
+            waiter->faviconChanged = true;
+            waiter->quitIfDone();
+        }), &waiter);
+        auto pageIconsID = g_signal_connect(webView, "notify::page-icons", G_CALLBACK(+[](WebKitWebView*, GParamSpec*, IconLoadWaiter* waiter) {
+            waiter->pageIconsChanged = true;
+            waiter->quitIfDone();
+        }), &waiter);
+        g_main_loop_run(mainLoop);
+        g_signal_handler_disconnect(webView, loadChangedID);
+        g_signal_handler_disconnect(webView, faviconID);
+        g_signal_handler_disconnect(webView, pageIconsID);
+    }
+#endif // PLATFORM(GTK) && ENABLE(2022_GLIB_API)
+
 #if ENABLE(2022_GLIB_API)
     static void getPageIconsCallback(GObject*, GAsyncResult* result, gpointer userData)
     {
@@ -448,7 +487,7 @@ static void testFaviconDatabaseGetFavicon(FaviconDatabaseTest* test, gconstpoint
         test->waitUntilFaviconChanged();
     test->getFaviconForPageURIAndWaitUntilReady(kServer->getURIForPath("/bar"));
     g_assert_nonnull(test->m_favicon);
-    g_assert_true(test->m_favicon == favicon);
+    g_assert_true(cairo_image_surface_get_data(test->m_favicon) == cairo_image_surface_get_data(favicon));
     g_assert_true(test->m_faviconURI.has_value());
     ASSERT_CMP_CSTRING(*test->m_faviconURI, ==, faviconURI);
     g_assert_no_error(test->m_error.get());
@@ -476,7 +515,13 @@ static void testFaviconDatabaseGetFavicon(FaviconDatabaseTest* test, gconstpoint
     g_assert_null(webkit_web_view_get_favicon(test->webView()));
     test->m_faviconURI.reset();
     test->loadURI(kServer->getURIForPath("/foo"));
-    test->waitUntilFaviconChanged();
+#if ENABLE(2022_GLIB_API)
+    FaviconDatabaseTest::waitUntilIconLoadingFinished(test->webView(), test->m_mainLoop);
+#else
+    test->waitUntilLoadFinishedAndFaviconChanged();
+    // Waits for the pending icon load decision.
+    test->getFaviconForPageURIAndWaitUntilReady(kServer->getURIForPath("/foo"));
+#endif
     g_assert_false(test->m_faviconURI.has_value());
     g_assert_nonnull(webkit_web_view_get_favicon(test->webView()));
 }
@@ -547,11 +592,13 @@ static void testFaviconDatabaseGetPageIcons(FaviconDatabaseTest *test, gconstpoi
 #endif // ENABLE(2022_GLIB_API)
 
 #if PLATFORM(GTK)
+#if !ENABLE(2022_GLIB_API)
 static void ephemeralViewFaviconChanged(WebKitWebView* webView, GParamSpec*, WebViewTest* test)
 {
     g_signal_handlers_disconnect_by_func(webView, reinterpret_cast<void*>(ephemeralViewFaviconChanged), test);
     test->quitMainLoop();
 }
+#endif
 
 static void testFaviconDatabaseEphemeral(FaviconDatabaseTest* test, gconstpointer)
 {
@@ -588,9 +635,13 @@ static void testFaviconDatabaseEphemeral(FaviconDatabaseTest* test, gconstpointe
         "is-ephemeral", TRUE,
 #endif
         nullptr);
-    g_signal_connect(webView.get(), "notify::favicon", G_CALLBACK(ephemeralViewFaviconChanged), test);
     webkit_web_view_load_uri(webView.get(), kServer->getURIForPath("/bar").legacyCStringPointer());
+#if ENABLE(2022_GLIB_API)
+    FaviconDatabaseTest::waitUntilIconLoadingFinished(webView.get(), test->m_mainLoop);
+#else
+    g_signal_connect(webView.get(), "notify::favicon", G_CALLBACK(ephemeralViewFaviconChanged), test);
     g_main_loop_run(test->m_mainLoop);
+#endif
 
 #if ENABLE(2022_GLIB_API)
     auto* database = webkit_website_data_manager_get_favicon_database(webkit_network_session_get_website_data_manager(ephemeralSession.get()));
