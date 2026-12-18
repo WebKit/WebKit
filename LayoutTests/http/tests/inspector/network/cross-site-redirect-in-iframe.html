@@ -1,0 +1,160 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<script src="../resources/inspector-test.js"></script>
+<script>
+function loadFrame(url)
+{
+    let iframe = document.createElement("iframe");
+    iframe.src = url;
+    document.body.appendChild(iframe);
+}
+
+function test()
+{
+    let suite = InspectorTest.createAsyncSuite("Network.CrossSiteRedirectInIframe");
+
+    function describeRedirects(resource) {
+        return resource.redirects.map((redirect) => `${new URL(redirect.url).hostname} ${redirect.responseStatusCode}`).join(", ");
+    }
+
+    async function awaitChildFrameWithFinishedMainResourceURL(url) {
+        let deadline = Date.now() + 10000;
+        while (Date.now() < deadline) {
+            let frame = Array.from(WI.networkManager.mainFrame.childFrameCollection).find((child) => child.mainResource.url === url && child.mainResource.finished);
+            if (frame)
+                return frame;
+            await new Promise((resolve) => setTimeout(resolve, 20));
+        }
+        return Array.from(WI.networkManager.mainFrame.childFrameCollection).find((child) => child.mainResource.url === url) || null;
+    }
+
+    function captureInitialDocumentRequestIdentifier(url) {
+        let state = {requestIdentifier: null};
+        let networkManager = WI.networkManager;
+        let original = networkManager.resourceRequestWillBeSent;
+        networkManager.resourceRequestWillBeSent = function(requestIdentifier, frameIdentifier, loaderIdentifier, request, type) {
+            if (!state.requestIdentifier && type === InspectorBackend.Enum.Page.ResourceType.Document && request.url === url)
+                state.requestIdentifier = requestIdentifier;
+            return original.apply(this, arguments);
+        };
+        return {
+            get requestIdentifier() { return state.requestIdentifier; },
+            stop() { networkManager.resourceRequestWillBeSent = original; },
+        };
+    }
+
+    suite.addTestCase({
+        name: "CrossSiteRedirectInIframe",
+        description: "Check that a cross-site redirect of an iframe is one request with its redirect, also when it moves the load to another process.",
+        async test() {
+            const finalURL = "http://localhost:8000/inspector/network/resources/data.html";
+            const redirectURL = "http://127.0.0.1:8000/resources/redirect.py?url=" + encodeURIComponent(finalURL);
+
+            let failedResources = [];
+            let failedListener = WI.Resource.addEventListener(WI.Resource.Event.LoadingDidFail, (event) => {
+                if (event.target.url === redirectURL || event.target.url === finalURL)
+                    failedResources.push(event.target);
+            });
+            let capture = captureInitialDocumentRequestIdentifier(redirectURL);
+
+            let frame;
+            try {
+                InspectorTest.evaluateInPage(`loadFrame(${JSON.stringify(redirectURL)})`);
+                frame = await awaitChildFrameWithFinishedMainResourceURL(finalURL);
+            } finally {
+                capture.stop();
+                WI.Resource.removeEventListener(WI.Resource.Event.LoadingDidFail, failedListener);
+            }
+
+            let resource = frame?.mainResource;
+            InspectorTest.expectThat(!!resource, "Should have a child frame for the redirected URL.");
+            InspectorTest.expectEqual(failedResources.length, 0, "Should not report that the request failed when it continues in another process.");
+            InspectorTest.expectThat(!!capture.requestIdentifier, "Should capture the initial request identifier.");
+            InspectorTest.expectEqual(resource?.requestIdentifier, capture.requestIdentifier, "Should keep the request identifier across the cross-site redirect.");
+            InspectorTest.expectEqual(resource ? describeRedirects(resource) : "", "127.0.0.1 302", "Should have the redirect in the resource of the iframe.");
+            InspectorTest.expectEqual(resource?.statusCode, 200, "Should have the response in the resource of the iframe.");
+
+            let {content} = resource ? await resource.requestContent() : {};
+            InspectorTest.expectThat(content?.includes("Hello World"), "Should have the content of the resource of the iframe.");
+        }
+    });
+
+    suite.addTestCase({
+        name: "CrossSiteRedirectInIframeBackToSameSite",
+        description: "Check that an iframe redirect chain across another site and back stays one request with both redirects.",
+        async test() {
+            const finalURL = "http://127.0.0.1:8000/inspector/network/resources/data.html?back";
+            const middleURL = "http://localhost:8000/resources/redirect.py?url=" + encodeURIComponent(finalURL);
+            const redirectURL = "http://127.0.0.1:8000/resources/redirect.py?url=" + encodeURIComponent(middleURL);
+
+            let failedResources = [];
+            let failedListener = WI.Resource.addEventListener(WI.Resource.Event.LoadingDidFail, (event) => {
+                if (event.target.url === redirectURL || event.target.url === middleURL || event.target.url === finalURL)
+                    failedResources.push(event.target);
+            });
+            let capture = captureInitialDocumentRequestIdentifier(redirectURL);
+
+            let frame;
+            try {
+                InspectorTest.evaluateInPage(`loadFrame(${JSON.stringify(redirectURL)})`);
+                frame = await awaitChildFrameWithFinishedMainResourceURL(finalURL);
+            } finally {
+                capture.stop();
+                WI.Resource.removeEventListener(WI.Resource.Event.LoadingDidFail, failedListener);
+            }
+
+            let resource = frame?.mainResource;
+            InspectorTest.expectThat(!!resource, "Should have a child frame for the redirected URL.");
+            InspectorTest.expectEqual(failedResources.length, 0, "Should not report that the request failed when it continues in another process.");
+            InspectorTest.expectThat(!!capture.requestIdentifier, "Should capture the initial request identifier.");
+            InspectorTest.expectEqual(resource?.requestIdentifier, capture.requestIdentifier, "Should keep the request identifier across both process swaps.");
+            InspectorTest.expectEqual(resource ? describeRedirects(resource) : "", "127.0.0.1 302, localhost 302", "Should have both redirects in the resource of the iframe.");
+            InspectorTest.expectEqual(resource?.statusCode, 200, "Should have the response in the resource of the iframe.");
+
+            let {content} = resource ? await resource.requestContent() : {};
+            InspectorTest.expectThat(content?.includes("Hello World"), "Should have the content of the resource of the iframe.");
+        }
+    });
+
+    suite.addTestCase({
+        name: "ConsoleMessageForErrorAfterCrossSiteRedirect",
+        description: "Check that the console message for a 404 after a cross-site redirect links to the redirected request.",
+        async test() {
+            const finalURL = "http://localhost:8000/inspector/network/resources/does-not-exist.html";
+            const redirectURL = "http://127.0.0.1:8000/resources/redirect.py?url=" + encodeURIComponent(finalURL);
+
+            let capture = captureInitialDocumentRequestIdentifier(redirectURL);
+            let message = null;
+            let listener = WI.consoleManager.addEventListener(WI.ConsoleManager.Event.MessageAdded, (event) => {
+                if (event.data.message.source === WI.ConsoleMessage.MessageSource.Network && event.data.message.url === finalURL)
+                    message ??= event.data.message;
+            });
+
+            try {
+                InspectorTest.evaluateInPage(`loadFrame(${JSON.stringify(redirectURL)})`);
+                while (!message)
+                    await WI.consoleManager.awaitEvent(WI.ConsoleManager.Event.MessageAdded);
+            } finally {
+                capture.stop();
+                WI.consoleManager.removeEventListener(WI.ConsoleManager.Event.MessageAdded, listener);
+            }
+
+            InspectorTest.expectEqual(message.url, finalURL, "Should have a console message for the redirected URL.");
+            InspectorTest.expectThat(!!capture.requestIdentifier, "Should capture the initial request identifier.");
+            InspectorTest.expectEqual(message.request?.url, finalURL, "Should link the console message to the redirected request.");
+            InspectorTest.expectEqual(message.request?.requestIdentifier, capture.requestIdentifier, "Console message request should carry the initial request identifier.");
+            InspectorTest.expectEqual(message.request ? describeRedirects(message.request) : "", "127.0.0.1 302", "Console message request should include the cross-site redirect.");
+            InspectorTest.expectEqual(message.request?.statusCode, 404, "Console message request should have the 404 response.");
+        }
+    });
+
+    suite.runTestCasesAndFinish();
+}
+</script>
+</head>
+<body onload="runTest()">
+<p>Test that a cross-site redirect of an iframe is reported as one request with its redirect.</p>
+</body>
+</html>

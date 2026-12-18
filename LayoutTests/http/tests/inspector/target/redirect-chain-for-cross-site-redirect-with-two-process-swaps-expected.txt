@@ -3,7 +3,7 @@ Test that the main resource has the redirects of a navigation when two of them e
 
 == Running test suite: Target.PSON.RedirectChain.TwoProcessSwaps
 -- Running test case: CrossSiteRedirectChainWithTwoProcessSwaps
-PASS: Should continue the navigation in two provisional targets.
+PASS: Should continue the navigation in a provisional target for each process that has not committed the main frame.
 PASS: Should send the initial request from the page target.
 PASS: Should not report that the request failed when it continues in another process.
 PASS: Should keep the request identifier in the other processes.

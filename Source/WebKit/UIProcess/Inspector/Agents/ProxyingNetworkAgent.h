@@ -35,6 +35,7 @@
 #include <WebCore/HTTPHeaderMap.h>
 #include <WebCore/InspectorResourceType.h>
 #include <WebCore/InspectorResourceUtilities.h>
+#include <WebCore/NavigationIdentifier.h>
 #include <WebCore/NetworkInterception.h>
 #include <WebCore/PageIdentifier.h>
 #include <WebCore/ProcessIdentifier.h>
@@ -102,6 +103,10 @@ public:
     void didCommitProvisionalFrame(WebCore::FrameIdentifier);
     Vector<WebCore::FrameIdentifier> registeredFrameIDs() const { return m_frameRecord.frameIDs(); }
 
+    // Returns the active requestId for a document load whose redirect is continuing in targetProcessID,
+    // authorizing only that process to continue reporting under that requestId.
+    String continuedRequestIdentifierForRedirect(WebCore::NavigationIdentifier, WebCore::ProcessIdentifier targetProcessID);
+
     void processDidTerminate(WebKit::WebProcessProxy&);
 
     // NetworkBackendDispatcherHandler
@@ -140,12 +145,12 @@ private:
     void didReceiveMessage(IPC::Connection&, IPC::Decoder&) override;
 
     // IPC message handlers from WebProcess FrameNetworkAgentProxy
-    void requestWillBeSent(ResourceID, FrameID, const String& loaderId, const String& targetID, const String& documentURL, const WebCore::ResourceRequest&, const RequestExtras&, std::optional<WebCore::ResourceResponse>&&, ResourceType, double timestamp, double walltime, InitiatorData&&);
-    void responseReceived(ResourceID, FrameID, const String& loaderId, const WebCore::ResourceResponse&, ResourceType, double timestamp, std::optional<MonotonicTime> resourceLoadStartTime);
-    void dataReceived(ResourceID, int dataLength, int encodedDataLength, double timestamp);
-    void loadingFinished(ResourceID, double timestamp, const String& sourceMapURL, WebCore::NetworkLoadMetrics&&);
+    void requestWillBeSent(IPC::Connection&, ResourceID, FrameID, const String& loaderId, const String& targetID, const String& documentURL, const WebCore::ResourceRequest&, const RequestExtras&, std::optional<WebCore::ResourceResponse>&&, ResourceType, double timestamp, double walltime, InitiatorData&&);
+    void responseReceived(IPC::Connection&, ResourceID, FrameID, const String& loaderId, const WebCore::ResourceResponse&, ResourceType, double timestamp, std::optional<MonotonicTime> resourceLoadStartTime);
+    void dataReceived(IPC::Connection&, ResourceID, int dataLength, int encodedDataLength, double timestamp);
+    void loadingFinished(IPC::Connection&, ResourceID, double timestamp, const String& sourceMapURL, WebCore::NetworkLoadMetrics&&);
     void loadingFailed(IPC::Connection&, ResourceID, double timestamp, const String& errorText, bool canceled);
-    void requestServedFromMemoryCache(ResourceID, FrameID, const String& loaderId, const String& documentURL, IPC::Untrusted<URL>&&, const WebCore::ResourceResponse&, ResourceType, const String& sourceMapURL, uint64_t bodySize, double timestamp, InitiatorData&&);
+    void requestServedFromMemoryCache(IPC::Connection&, ResourceID, FrameID, const String& loaderId, const String& documentURL, IPC::Untrusted<URL>&&, const WebCore::ResourceResponse&, ResourceType, const String& sourceMapURL, uint64_t bodySize, double timestamp, InitiatorData&&);
     void requestIntercepted(IPC::Connection&, ResourceID, const WebCore::ResourceRequest&);
     void responseIntercepted(IPC::Connection&, ResourceID, const WebCore::ResourceResponse&);
 
@@ -162,6 +167,9 @@ private:
     void webSocketClosed(IPC::Connection&, WebCore::ProcessIdentifier, uint64_t channelID, double timestamp);
 
     void removeAllRegisteredReceivers();
+
+    String requestIdForResource(ResourceID) const;
+    std::optional<ResourceID> resourceForRequestId(const Protocol::Network::RequestId&) const;
 
     const UniqueRef<NetworkFrontendDispatcher> m_frontendDispatcher;
     const Ref<NetworkBackendDispatcher> m_backendDispatcher;
@@ -183,6 +191,21 @@ private:
     // started it.
     HashMap<String, ResourceID> m_pendingInterceptRequests;
     HashMap<String, ResourceID> m_pendingInterceptResponses;
+
+    // A redirect can make a document load continue in another process, where its ResourceLoader has another
+    // identifier. Like InspectorNetworkAgent, report the whole load under the requestId of its first request.
+    struct DocumentLoad {
+        String loaderId;
+        String requestId;
+    };
+    // Active document loads that have not finished or failed.
+    HashMap<ResourceID, DocumentLoad> m_documentLoads;
+    // Continuations explicitly authorized by the UIProcess when handing a redirected navigation to another process,
+    // keyed by (targetProcessID, loaderId) -> original requestId.
+    HashMap<std::pair<WebCore::ProcessIdentifier, String>, String> m_expectedContinuedDocumentLoads;
+    // Maps a continued requestId to the ResourceID of the process that currently owns the load, for commands
+    // routed by requestId (getResponseBody, getSerializedCertificate).
+    HashMap<String, ResourceID> m_resourcesForContinuedDocumentRequestIds;
 
     // Pin each instrumented WebProcessProxy alive while we hold an IPC message
     // receiver registration on it. Without this, the process can be destructed

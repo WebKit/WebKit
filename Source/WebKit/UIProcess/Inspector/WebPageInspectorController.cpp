@@ -993,6 +993,14 @@ void WebPageInspectorController::pageTargetEmulatedMediaChanged(const String& me
     m_pageAgent->pageTargetEmulatedMediaChanged(media, relayingProcess);
 }
 
+String WebPageInspectorController::continuedRequestIdentifierForRedirect(WebCore::NavigationIdentifier navigationID, WebCore::ProcessIdentifier targetProcessID)
+{
+    if (!m_networkAgent)
+        return { };
+
+    return m_networkAgent->continuedRequestIdentifierForRedirect(navigationID, targetProcessID);
+}
+
 void WebPageInspectorController::setEnabledBrowserAgent(InspectorBrowserAgent* agent)
 {
     if (m_enabledBrowserAgent == agent)

@@ -261,6 +261,7 @@ void ProxyingNetworkAgent::didRemoveLastRegistrationForProcess(WebCore::ProcessI
     };
     m_pendingInterceptRequests.removeIf(isInProcess);
     m_pendingInterceptResponses.removeIf(isInProcess);
+    m_resourcesForContinuedDocumentRequestIds.removeIf(isInProcess);
 }
 
 void ProxyingNetworkAgent::registerFrame(WebKit::WebFrameProxy& frame)
@@ -350,6 +351,34 @@ void ProxyingNetworkAgent::forEachInstrumentedProcess(NOESCAPE const Function<vo
     }
 }
 
+String ProxyingNetworkAgent::continuedRequestIdentifierForRedirect(WebCore::NavigationIdentifier navigationID, WebCore::ProcessIdentifier targetProcessID)
+{
+    if (!m_enabled)
+        return { };
+
+    auto loaderId = IdentifierRegistry::protocolLoaderId(navigationID);
+    String requestId;
+    for (auto& entry : borrow(m_documentLoads)) {
+        if (entry.value.loaderId == loaderId) {
+            requestId = entry.value.requestId;
+            break;
+        }
+    }
+    if (requestId.isEmpty()) {
+        for (auto& entry : borrow(m_expectedContinuedDocumentLoads)) {
+            if (entry.key.second == loaderId) {
+                requestId = entry.value;
+                break;
+            }
+        }
+    }
+    if (requestId.isEmpty())
+        return { };
+
+    m_expectedContinuedDocumentLoads.set({ targetProcessID, loaderId }, requestId);
+    return requestId;
+}
+
 void ProxyingNetworkAgent::processDidTerminate(WebKit::WebProcessProxy& webProcess)
 {
     // The frames of a terminated subframe process have no page ID to release their registrations. Keep their records,
@@ -362,6 +391,15 @@ void ProxyingNetworkAgent::processDidTerminate(WebKit::WebProcessProxy& webProce
         return true;
     });
     didRemoveLastRegistrationForProcess(processID);
+
+    // Unlike the state above, the document loads of a process that is only no longer instrumented stay: the process
+    // can have given a load up to another process, which takes its requestId when it reports the load.
+    m_documentLoads.removeIf([processID](auto& entry) {
+        return entry.key.processIdentifier() == processID;
+    });
+    m_expectedContinuedDocumentLoads.removeIf([processID](auto& entry) {
+        return entry.key.first == processID;
+    });
 }
 
 CommandResult<void> ProxyingNetworkAgent::enable()
@@ -440,6 +478,10 @@ CommandResult<void> ProxyingNetworkAgent::disable()
     protect(protect(m_inspectedPage)->websiteDataStore())->setEmulatedConditions(std::nullopt, 0_s);
 #endif
 
+    m_documentLoads.clear();
+    m_expectedContinuedDocumentLoads.clear();
+    m_resourcesForContinuedDocumentRequestIds.clear();
+
     return { };
 }
 
@@ -476,17 +518,17 @@ static String replyFailureString(const String& replyError)
 // failure the returned string is the frontend-facing error. Shared by the requestId-routed
 // commands (getResponseBody, getSerializedCertificate), which then issue their own async IPC to the
 // resolved process.
-static CommandResultOf<Ref<WebKit::WebProcessProxy>, PageIdentifier, ResourceLoaderIdentifier> resolveRequestProcess(WebKit::WebPageProxy& inspectedPage, const Protocol::Network::RequestId& requestId)
+static CommandResultOf<Ref<WebKit::WebProcessProxy>, PageIdentifier, ResourceLoaderIdentifier> resolveRequestProcess(WebKit::WebPageProxy& inspectedPage, std::optional<ResourceID> resource)
 {
-    auto parsed = IdentifierRegistry::parseProtocolRequestId(requestId);
-    if (!parsed)
+    if (!resource)
         return makeUnexpected("Invalid requestId format"_s);
 
-    auto [processIdentifier, resourceID] = *parsed;
+    auto processIdentifier = resource->processIdentifier();
+    auto resourceID = resource->object();
 
     RefPtr<WebKit::WebProcessProxy> targetProcess;
     std::optional<PageIdentifier> targetPageID;
-    inspectedPage.forEachWebContentProcess([&](auto& webProcess, auto pageID) {
+    inspectedPage.forEachWebContentProcessIncludingProvisionalPage([&](auto& webProcess, auto pageID) {
         if (webProcess.coreProcessIdentifier() == processIdentifier) {
             targetProcess = &webProcess;
             targetPageID = pageID;
@@ -502,7 +544,7 @@ static CommandResultOf<Ref<WebKit::WebProcessProxy>, PageIdentifier, ResourceLoa
 void ProxyingNetworkAgent::getResponseBody(const Protocol::Network::RequestId& requestId, Ref<GetResponseBodyCallback>&& callbackMoveIn)
 {
     Ref callback = WTF::move(callbackMoveIn);
-    auto resolved = resolveRequestProcess(protect(m_inspectedPage), requestId);
+    auto resolved = resolveRequestProcess(protect(m_inspectedPage), resourceForRequestId(requestId));
     if (!resolved) {
         callback->sendFailure(resolved.error());
         return;
@@ -524,7 +566,7 @@ void ProxyingNetworkAgent::getResponseBody(const Protocol::Network::RequestId& r
 void ProxyingNetworkAgent::getSerializedCertificate(const Protocol::Network::RequestId& requestId, Ref<GetSerializedCertificateCallback>&& callbackMoveIn)
 {
     Ref callback = WTF::move(callbackMoveIn);
-    auto resolved = resolveRequestProcess(protect(m_inspectedPage), requestId);
+    auto resolved = resolveRequestProcess(protect(m_inspectedPage), resourceForRequestId(requestId));
     if (!resolved) {
         callback->sendFailure(resolved.error());
         return;
@@ -926,14 +968,52 @@ CommandResult<void> ProxyingNetworkAgent::setEmulatedConditions(std::optional<in
 
 #endif // ENABLE(INSPECTOR_NETWORK_THROTTLING)
 
+String ProxyingNetworkAgent::requestIdForResource(ResourceID resourceID) const
+{
+    if (auto documentLoad = m_documentLoads.getOptional(resourceID))
+        return documentLoad->requestId;
+    return IdentifierRegistry::protocolRequestId(resourceID.processIdentifier(), resourceID.object());
+}
+
+std::optional<ResourceID> ProxyingNetworkAgent::resourceForRequestId(const Protocol::Network::RequestId& requestId) const
+{
+    if (auto resource = m_resourcesForContinuedDocumentRequestIds.getOptional(requestId))
+        return resource;
+    auto parsed = IdentifierRegistry::parseProtocolRequestId(requestId);
+    if (!parsed)
+        return std::nullopt;
+    return ResourceID { parsed->second, parsed->first };
+}
+
 // IPC message handlers from WebProcess FrameNetworkAgentProxy.
 
-void ProxyingNetworkAgent::requestWillBeSent(ResourceID resourceID, FrameID frameID, const String& loaderId, const String& targetID, const String& documentURL, const ResourceRequest& request, const RequestExtras& requestExtras, std::optional<ResourceResponse>&& redirectResponse, ResourceType resourceType, double timestamp, double walltime, InitiatorData&& initiator)
+void ProxyingNetworkAgent::requestWillBeSent(IPC::Connection& connection, ResourceID resourceID, FrameID frameID, const String& loaderId, const String& targetID, const String& documentURL, const ResourceRequest& request, const RequestExtras& requestExtras, std::optional<ResourceResponse>&& redirectResponse, ResourceType resourceType, double timestamp, double walltime, InitiatorData&& initiator)
 {
+    // A load can take the requestId of a load in another process, so only the process that performs the load may name it.
+    RefPtr webProcess = WebKit::WebProcessProxy::fromConnection(connection);
+    MESSAGE_CHECK_BASE(webProcess && resourceID.processIdentifier() == webProcess->coreProcessIdentifier(), connection);
+
     if (!m_enabled)
         return;
 
-    auto requestId = IdentifierRegistry::protocolRequestId(resourceID.processIdentifier(), resourceID.object());
+    if (resourceType == ResourceType::Document && !m_documentLoads.contains(resourceID) && !loaderId.isEmpty()) {
+        // Only a process that the UIProcess explicitly handed a redirected navigation to may continue reporting
+        // under the previous process's requestId. A process that takes over a load after its response has no
+        // expected continuation (and no redirectResponse) and reports a new request, like InspectorNetworkAgent.
+        auto ownRequestId = IdentifierRegistry::protocolRequestId(resourceID.processIdentifier(), resourceID.object());
+        auto requestId = ownRequestId;
+        if (auto expectedRequestId = m_expectedContinuedDocumentLoads.take({ resourceID.processIdentifier(), loaderId }); !expectedRequestId.isEmpty() && redirectResponse)
+            requestId = WTF::move(expectedRequestId);
+        if (requestId != ownRequestId) {
+            m_documentLoads.removeIf([&](auto& entry) {
+                return entry.value.requestId == requestId;
+            });
+            m_resourcesForContinuedDocumentRequestIds.set(requestId, resourceID);
+        }
+        m_documentLoads.add(resourceID, DocumentLoad { loaderId, WTF::move(requestId) });
+    }
+
+    auto requestId = requestIdForResource(resourceID);
     auto frameIdString = IdentifierRegistry::protocolFrameId(frameID, resourceID.processIdentifier());
     auto requestObject = ResourceUtilities::buildObjectForResourceRequest(request, requestExtras);
     auto initiatorObject = ResourceUtilities::buildInitiatorObject(initiator);
@@ -945,12 +1025,15 @@ void ProxyingNetworkAgent::requestWillBeSent(ResourceID resourceID, FrameID fram
     m_frontendDispatcher->requestWillBeSent(requestId, frameIdString, loaderId, documentURL, WTF::move(requestObject), timestamp, walltime, WTF::move(initiatorObject), WTF::move(redirectResponseObject), toProtocolResourceType(resourceType), targetID);
 }
 
-void ProxyingNetworkAgent::responseReceived(ResourceID resourceID, FrameID frameID, const String& loaderId, const ResourceResponse& response, ResourceType resourceType, double timestamp, std::optional<MonotonicTime> resourceLoadStartTime)
+void ProxyingNetworkAgent::responseReceived(IPC::Connection& connection, ResourceID resourceID, FrameID frameID, const String& loaderId, const ResourceResponse& response, ResourceType resourceType, double timestamp, std::optional<MonotonicTime> resourceLoadStartTime)
 {
+    RefPtr webProcess = WebKit::WebProcessProxy::fromConnection(connection);
+    MESSAGE_CHECK_BASE(webProcess && resourceID.processIdentifier() == webProcess->coreProcessIdentifier(), connection);
+
     if (!m_enabled)
         return;
 
-    auto requestId = IdentifierRegistry::protocolRequestId(resourceID.processIdentifier(), resourceID.object());
+    auto requestId = requestIdForResource(resourceID);
     auto frameIdString = IdentifierRegistry::protocolFrameId(frameID, resourceID.processIdentifier());
     auto responseObject = buildObjectForResourceResponse(response, resourceLoadStartTime);
 
@@ -958,47 +1041,67 @@ void ProxyingNetworkAgent::responseReceived(ResourceID resourceID, FrameID frame
         m_frontendDispatcher->responseReceived(requestId, frameIdString, loaderId, timestamp, toProtocolResourceType(resourceType), responseObject.releaseNonNull());
 }
 
-void ProxyingNetworkAgent::dataReceived(ResourceID resourceID, int dataLength, int encodedDataLength, double timestamp)
+void ProxyingNetworkAgent::dataReceived(IPC::Connection& connection, ResourceID resourceID, int dataLength, int encodedDataLength, double timestamp)
 {
+    RefPtr webProcess = WebKit::WebProcessProxy::fromConnection(connection);
+    MESSAGE_CHECK_BASE(webProcess && resourceID.processIdentifier() == webProcess->coreProcessIdentifier(), connection);
+
     if (!m_enabled)
         return;
 
-    auto requestId = IdentifierRegistry::protocolRequestId(resourceID.processIdentifier(), resourceID.object());
+    auto requestId = requestIdForResource(resourceID);
     m_frontendDispatcher->dataReceived(requestId, timestamp, dataLength, encodedDataLength);
 }
 
-void ProxyingNetworkAgent::loadingFinished(ResourceID resourceID, double timestamp, const String& sourceMapURL, NetworkLoadMetrics&& metrics)
+void ProxyingNetworkAgent::loadingFinished(IPC::Connection& connection, ResourceID resourceID, double timestamp, const String& sourceMapURL, NetworkLoadMetrics&& metrics)
 {
+    RefPtr webProcess = WebKit::WebProcessProxy::fromConnection(connection);
+    MESSAGE_CHECK_BASE(webProcess && resourceID.processIdentifier() == webProcess->coreProcessIdentifier(), connection);
+
     if (!m_enabled)
         return;
 
-    auto requestId = IdentifierRegistry::protocolRequestId(resourceID.processIdentifier(), resourceID.object());
+    auto requestId = requestIdForResource(resourceID);
+    if (auto documentLoad = m_documentLoads.take(resourceID); !documentLoad.loaderId.isEmpty()) {
+        m_expectedContinuedDocumentLoads.removeIf([&](auto& entry) {
+            return entry.key.second == documentLoad.loaderId;
+        });
+    }
     m_frontendDispatcher->loadingFinished(requestId, timestamp, sourceMapURL, ResourceUtilities::buildObjectForMetrics(metrics));
 }
 
 void ProxyingNetworkAgent::loadingFailed(IPC::Connection& connection, ResourceID resourceID, double timestamp, const String& errorText, bool canceled)
 {
     // A failed load forgets the pause named by the resource id, so only the process that paused the load may name it.
-    MESSAGE_CHECK_BASE(resourceID.processIdentifier() == WebKit::WebProcessProxy::fromConnection(connection)->coreProcessIdentifier(), connection);
+    RefPtr webProcess = WebKit::WebProcessProxy::fromConnection(connection);
+    MESSAGE_CHECK_BASE(webProcess && resourceID.processIdentifier() == webProcess->coreProcessIdentifier(), connection);
 
     if (!m_enabled)
         return;
 
-    auto requestId = IdentifierRegistry::protocolRequestId(resourceID.processIdentifier(), resourceID.object());
+    auto requestId = requestIdForResource(resourceID);
+    if (auto documentLoad = m_documentLoads.take(resourceID); !documentLoad.loaderId.isEmpty()) {
+        m_expectedContinuedDocumentLoads.removeIf([&](auto& entry) {
+            return entry.key.second == documentLoad.loaderId;
+        });
+    }
     // A paused load that fails (for example, its frame went away) has nothing left to resolve.
     m_pendingInterceptRequests.remove(requestId);
     m_pendingInterceptResponses.remove(requestId);
     m_frontendDispatcher->loadingFailed(requestId, timestamp, errorText, canceled);
 }
 
-void ProxyingNetworkAgent::requestServedFromMemoryCache(ResourceID resourceID, FrameID frameID, const String& loaderId, const String& documentURL, IPC::Untrusted<URL>&& untrustedURL, const ResourceResponse& response, ResourceType resourceType, const String& sourceMapURL, uint64_t bodySize, double timestamp, InitiatorData&& initiator)
+void ProxyingNetworkAgent::requestServedFromMemoryCache(IPC::Connection& connection, ResourceID resourceID, FrameID frameID, const String& loaderId, const String& documentURL, IPC::Untrusted<URL>&& untrustedURL, const ResourceResponse& response, ResourceType resourceType, const String& sourceMapURL, uint64_t bodySize, double timestamp, InitiatorData&& initiator)
 {
+    RefPtr webProcess = WebKit::WebProcessProxy::fromConnection(connection);
+    MESSAGE_CHECK_BASE(webProcess && resourceID.processIdentifier() == webProcess->coreProcessIdentifier(), connection);
+
     auto url = WTF::move(untrustedURL).unsafeExtractWithoutValidation(IPC::UnvalidatedReason::NeedsReview);
 
     if (!m_enabled)
         return;
 
-    auto requestId = IdentifierRegistry::protocolRequestId(resourceID.processIdentifier(), resourceID.object());
+    auto requestId = requestIdForResource(resourceID);
     auto frameIdString = IdentifierRegistry::protocolFrameId(frameID, resourceID.processIdentifier());
     auto cachedResourceObject = Protocol::Network::CachedResource::create()
         .setUrl(url.string())
@@ -1113,9 +1216,10 @@ void ProxyingNetworkAgent::webSocketClosed(IPC::Connection& connection, WebCore:
 void ProxyingNetworkAgent::requestIntercepted(IPC::Connection& connection, ResourceID resourceID, const ResourceRequest& request)
 {
     // The resolution is routed to the process named by the resource id, so only the process that paused the load may name it.
-    MESSAGE_CHECK_BASE(resourceID.processIdentifier() == WebKit::WebProcessProxy::fromConnection(connection)->coreProcessIdentifier(), connection);
+    RefPtr webProcess = WebKit::WebProcessProxy::fromConnection(connection);
+    MESSAGE_CHECK_BASE(webProcess && resourceID.processIdentifier() == webProcess->coreProcessIdentifier(), connection);
 
-    auto requestId = IdentifierRegistry::protocolRequestId(resourceID.processIdentifier(), resourceID.object());
+    auto requestId = requestIdForResource(resourceID);
 
     // Nobody can resolve the pause once Web Inspector stopped intercepting; let the load go on.
     if (!m_enabled || !m_interceptionEnabled) {
@@ -1129,9 +1233,10 @@ void ProxyingNetworkAgent::requestIntercepted(IPC::Connection& connection, Resou
 
 void ProxyingNetworkAgent::responseIntercepted(IPC::Connection& connection, ResourceID resourceID, const ResourceResponse& response)
 {
-    MESSAGE_CHECK_BASE(resourceID.processIdentifier() == WebKit::WebProcessProxy::fromConnection(connection)->coreProcessIdentifier(), connection);
+    RefPtr webProcess = WebKit::WebProcessProxy::fromConnection(connection);
+    MESSAGE_CHECK_BASE(webProcess && resourceID.processIdentifier() == webProcess->coreProcessIdentifier(), connection);
 
-    auto requestId = IdentifierRegistry::protocolRequestId(resourceID.processIdentifier(), resourceID.object());
+    auto requestId = requestIdForResource(resourceID);
 
     auto responseObject = buildObjectForResourceResponse(response, std::nullopt);
     if (!m_enabled || !m_interceptionEnabled || !responseObject) {

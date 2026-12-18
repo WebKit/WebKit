@@ -1,0 +1,30 @@
+Test that a cross-site redirect of an iframe is reported as one request with its redirect.
+
+
+== Running test suite: Network.CrossSiteRedirectInIframe
+-- Running test case: CrossSiteRedirectInIframe
+PASS: Should have a child frame for the redirected URL.
+PASS: Should not report that the request failed when it continues in another process.
+PASS: Should capture the initial request identifier.
+PASS: Should keep the request identifier across the cross-site redirect.
+PASS: Should have the redirect in the resource of the iframe.
+PASS: Should have the response in the resource of the iframe.
+PASS: Should have the content of the resource of the iframe.
+
+-- Running test case: CrossSiteRedirectInIframeBackToSameSite
+PASS: Should have a child frame for the redirected URL.
+PASS: Should not report that the request failed when it continues in another process.
+PASS: Should capture the initial request identifier.
+PASS: Should keep the request identifier across both process swaps.
+PASS: Should have both redirects in the resource of the iframe.
+PASS: Should have the response in the resource of the iframe.
+PASS: Should have the content of the resource of the iframe.
+
+-- Running test case: ConsoleMessageForErrorAfterCrossSiteRedirect
+PASS: Should have a console message for the redirected URL.
+PASS: Should capture the initial request identifier.
+PASS: Should link the console message to the redirected request.
+PASS: Console message request should carry the initial request identifier.
+PASS: Console message request should include the cross-site redirect.
+PASS: Console message request should have the 404 response.
+

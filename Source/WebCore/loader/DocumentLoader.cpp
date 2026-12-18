@@ -2485,6 +2485,13 @@ void DocumentLoader::cancelPolicyCheckIfNeeded()
 
 void DocumentLoader::cancelMainResourceLoad(const ResourceError& resourceError, LoadWillContinueInAnotherProcess loadWillContinueInAnotherProcess)
 {
+    // If we are already cancelling for a process swap, cancelPolicyCheckIfNeeded() below invokes the pending
+    // policy callback with IgnoreLoad, which re-enters cancelMainResourceLoad() with LoadWillContinueInAnotherProcess::No.
+    // Let the outer process-swap cancellation cancel the loader with LoadWillContinueInAnotherProcess::Yes instead.
+    if (m_isCancellingMainResourceLoadForProcessSwap)
+        return;
+
+    SetForScope cancellingForProcessSwap(m_isCancellingMainResourceLoadForProcessSwap, loadWillContinueInAnotherProcess == LoadWillContinueInAnotherProcess::Yes);
     Ref<DocumentLoader> protectedThis(*this);
     ResourceError error = resourceError.isNull() ? protect(frameLoader())->cancelledError(m_request) : resourceError;
 
