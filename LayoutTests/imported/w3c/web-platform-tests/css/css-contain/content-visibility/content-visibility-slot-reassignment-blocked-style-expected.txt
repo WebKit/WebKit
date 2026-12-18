@@ -1,0 +1,5 @@
+
+PASS reassigning slotted element out of locked subtree applies blocked style changes
+PASS moving locked slot past sibling slot applies blocked style changes
+PASS promoting second summary out of closed details applies blocked style changes
+

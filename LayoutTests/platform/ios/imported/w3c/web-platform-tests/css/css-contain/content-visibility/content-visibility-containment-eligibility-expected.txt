@@ -1,0 +1,16 @@
+
+
+
+
+
+
+FAIL content-visibility: hidden tracks <span> toggling between inline and replaced assert_equals: expected 80 but got 784
+PASS content-visibility: hidden does not skip contents of display: table-cell
+FAIL content-visibility: hidden does not skip contents of display: ruby base-select assert_true: Child of display: ruby base-select must not be skipped expected true got false
+PASS content-visibility: hidden applies only to outermost <svg>, not SVG sub-elements
+FAIL content-visibility: hidden inside size container applies to replaced <span> siblings assert_equals: expected 80 but got 200
+NOTRUN content-visibility: hidden inside anchored fallback container applies to replaced <span> anchored container queries are not supported
+FAIL content-visibility: hidden preserves CSS animations across box-based validation assert_equals: expected 80 but got 784
+FAIL content-visibility: hidden preserves CSS transitions across box-based validation assert_equals: expected 80 but got 784
+NOTRUN content-visibility: hidden tracks ::scroll-marker box eligibility on layout ::scroll-marker is not supported
+

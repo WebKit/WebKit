@@ -1,0 +1,3 @@
+
+PASS Forcing content-visibility: hidden under a dirty parent preserves style recalc
+

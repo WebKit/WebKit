@@ -1,0 +1,3 @@
+
+PASS Contents skipped by content-visibility: auto keep dispatching media events
+

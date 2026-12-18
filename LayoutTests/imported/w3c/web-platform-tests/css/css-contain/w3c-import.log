@@ -433,6 +433,10 @@ List of files:
 /LayoutTests/imported/w3c/web-platform-tests/css/css-contain/contain-paint-independent-formatting-context-002.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-contain/contain-paint-independent-formatting-context-003-expected.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-contain/contain-paint-independent-formatting-context-003.html
+/LayoutTests/imported/w3c/web-platform-tests/css/css-contain/contain-paint-single-axis-overflow-clip-expected.html
+/LayoutTests/imported/w3c/web-platform-tests/css/css-contain/contain-paint-single-axis-overflow-clip-ref.html
+/LayoutTests/imported/w3c/web-platform-tests/css/css-contain/contain-paint-single-axis-overflow-clip-scrollable-overflow.html
+/LayoutTests/imported/w3c/web-platform-tests/css/css-contain/contain-paint-single-axis-overflow-clip.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-contain/contain-paint-size-001-expected.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-contain/contain-paint-size-001.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-contain/contain-paint-size-002-expected.html
@@ -573,6 +577,8 @@ List of files:
 /LayoutTests/imported/w3c/web-platform-tests/css/css-contain/contain-size-inline-flex-001-expected.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-contain/contain-size-inline-flex-001-ref.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-contain/contain-size-inline-flex-001.html
+/LayoutTests/imported/w3c/web-platform-tests/css/css-contain/contain-size-min-height-margin-001-expected.xht
+/LayoutTests/imported/w3c/web-platform-tests/css/css-contain/contain-size-min-height-margin-001.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-contain/contain-size-monolithic-001-expected.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-contain/contain-size-monolithic-001.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-contain/contain-size-monolithic-002-expected.html
@@ -707,6 +713,10 @@ List of files:
 /LayoutTests/imported/w3c/web-platform-tests/css/css-contain/counter-scoping-003.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-contain/counter-scoping-004-expected.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-contain/counter-scoping-004.html
+/LayoutTests/imported/w3c/web-platform-tests/css/css-contain/counter-scoping-005-expected.html
+/LayoutTests/imported/w3c/web-platform-tests/css/css-contain/counter-scoping-005.html
+/LayoutTests/imported/w3c/web-platform-tests/css/css-contain/counter-scoping-006-expected.html
+/LayoutTests/imported/w3c/web-platform-tests/css/css-contain/counter-scoping-006.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-contain/inheritance.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-contain/quote-scoping-001-expected.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-contain/quote-scoping-001.html

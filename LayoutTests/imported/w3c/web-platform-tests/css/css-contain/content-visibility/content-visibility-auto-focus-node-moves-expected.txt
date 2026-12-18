@@ -1,0 +1,4 @@
+
+FAIL moveBefore updates off-screen content-visibility:auto focus lock state assert_false: skipped again after focused element moves out expected false got true
+FAIL Slot reassignment and unslotting update off-screen content-visibility:auto focus lock state assert_true: unlocked when focused element is slotted in expected true got false
+

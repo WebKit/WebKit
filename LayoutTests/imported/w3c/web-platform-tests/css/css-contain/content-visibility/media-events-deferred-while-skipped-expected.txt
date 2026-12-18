@@ -1,0 +1,4 @@
+
+FAIL content-visibility: hidden defers media events until the element stops being skipped assert_array_equals: no events while skipped lengths differ, expected array [] length 0, got ["volumechange", "ratechange"] length 2
+FAIL Leaving a skipped subtree dispatches the deferred media events assert_array_equals: no events while skipped lengths differ, expected array [] length 0, got ["volumechange"] length 1
+

@@ -1,0 +1,3 @@
+
+FAIL Range.getBoundingClientRect does not leak forced updates on locked elements or slots assert_equals: self-selected box remains locked expected 10 but got 0
+

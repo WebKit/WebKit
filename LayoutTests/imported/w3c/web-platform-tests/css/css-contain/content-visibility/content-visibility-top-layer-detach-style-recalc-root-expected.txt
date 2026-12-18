@@ -1,0 +1,4 @@
+other
+
+PASS Slotting a top-layer element with a dirty child into a content-visibility: hidden subtree preserves subsequent style updates
+

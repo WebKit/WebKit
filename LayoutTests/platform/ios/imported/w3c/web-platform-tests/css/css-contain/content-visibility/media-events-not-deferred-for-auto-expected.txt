@@ -1,0 +1,3 @@
+
+FAIL Contents skipped by content-visibility: auto keep dispatching media events assert_array_equals: events fire while skipped by auto lengths differ, expected array ["volumechange"] length 1, got [] length 0
+

@@ -93,6 +93,8 @@ List of files:
 /LayoutTests/imported/w3c/web-platform-tests/css/css-contain/reference/counter-scoping-001-ref.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-contain/reference/counter-scoping-003-ref.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-contain/reference/counter-scoping-004-ref.html
+/LayoutTests/imported/w3c/web-platform-tests/css/css-contain/reference/counter-scoping-005-ref.html
+/LayoutTests/imported/w3c/web-platform-tests/css/css-contain/reference/counter-scoping-006-ref.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-contain/reference/pass_if_pass_below_clipped.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-contain/reference/quote-scoping-001-ref.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-contain/reference/quote-scoping-002-ref.html

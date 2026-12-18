@@ -1,0 +1,6 @@
+1
+
+FAIL Off-screen content-visibility:auto tracks top-layer add and remove during pending slot assignment assert_true: top-layer descendant opened during pending slot assignment keeps auto lock unlocked expected true got false
+FAIL Off-screen content-visibility:auto stays unlocked when open popover enters via moveBefore assert_true: top-layer descendant moved via moveBefore keeps auto lock unlocked expected true got false
+FAIL Off-screen content-visibility:auto stays unlocked when open popover is slotted in without backdrop assert_true: top-layer descendant reassigned into slot keeps auto lock unlocked expected true got false
+
