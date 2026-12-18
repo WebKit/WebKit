@@ -6,9 +6,20 @@ PASS Property link-parameters value 'param(--b: 1), param(--a: 2), param(--b: 3)
 PASS Property link-parameters value 'param(ident("--a"): orange)'
 PASS Property link-parameters value 'param(--a: )'
 PASS Property link-parameters value 'param(--a: ), param(--b: )'
+FAIL Property link-parameters value 'param(color)' assert_true: 'param(color)' is a supported value for link-parameters. expected true got false
+PASS Property link-parameters value 'param(color: blue)'
+PASS Property link-parameters value 'param(color: currentcolor)'
+PASS Property link-parameters value 'param(color: 10px)'
+PASS Property link-parameters value 'param(color: blue), param(color: 10px)'
+PASS Property link-parameters value 'param(color: )'
+PASS Property link-parameters value 'param(color: red blue)'
+FAIL Property link-parameters value 'param(--a: 1), param(color), param(--a: 2), param(color: currentcolor)' assert_true: 'param(--a: 1), param(color), param(--a: 2), param(color: currentcolor)' is a supported value for link-parameters. expected true got false
 PASS Property link-parameters value 'param(--a: var(--custom))'
 PASS Property link-parameters value 'param(--a: var(--missing))'
 PASS Property link-parameters value 'param(--a: var(--missing, blue))'
 PASS Property link-parameters value 'param(--a: var(--one))'
 PASS Property link-parameters value 'param(var(--one): orange)'
+PASS Property link-parameters value 'param(color: var(--color))'
+PASS Property link-parameters value 'param(color: var(--missing))'
+PASS Property link-parameters value 'param(color: var(--missing, blue))'
 

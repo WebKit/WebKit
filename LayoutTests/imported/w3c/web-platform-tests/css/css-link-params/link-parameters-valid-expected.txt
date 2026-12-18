@@ -5,4 +5,10 @@ PASS e.style['link-parameters'] = "param(--a: orange), param(--b: blue)" should 
 PASS e.style['link-parameters'] = "param(--a: )" should set the property value
 PASS e.style['link-parameters'] = "param(--a: ), param(--b: )" should set the property value
 PASS e.style['link-parameters'] = "param(--: --)" should set the property value
+FAIL e.style['link-parameters'] = "param(color)" should set the property value assert_not_equals: property should be set got disallowed value ""
+PASS e.style['link-parameters'] = "param(color: blue)" should set the property value
+PASS e.style['link-parameters'] = "param(color: 10px)" should set the property value
+PASS e.style['link-parameters'] = "param(color: blue), param(color: 10px)" should set the property value
+PASS e.style['link-parameters'] = "param(color: )" should set the property value
+PASS e.style['link-parameters'] = "param(color: red blue)" should set the property value
 

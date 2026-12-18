@@ -7,6 +7,7 @@ PASS e.style['link-parameters'] = "param(-a: blue)" should not set the property 
 PASS e.style['link-parameters'] = "param--a)" should not set the property value
 PASS e.style['link-parameters'] = "para(--a)" should not set the property value
 PASS e.style['link-parameters'] = "param(--a red)" should not set the property value
+PASS e.style['link-parameters'] = "param(color red)" should not set the property value
 PASS e.style['link-parameters'] = "param(--a)" should not set the property value
 PASS e.style['link-parameters'] = "param(--a), param(--b)" should not set the property value
 PASS e.style['link-parameters'] = "param(--a, red)" should not set the property value

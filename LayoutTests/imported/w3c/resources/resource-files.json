@@ -16067,6 +16067,8 @@
         "web-platform-tests/svg/styling/css-linked-parameters/circle-with-parameters.svg",
         "web-platform-tests/svg/styling/css-linked-parameters/link-parameters-background-image-ref.html",
         "web-platform-tests/svg/styling/css-linked-parameters/link-parameters-basic-ref.html",
+        "web-platform-tests/svg/styling/css-linked-parameters/link-parameters-color-ref.html",
+        "web-platform-tests/svg/styling/css-linked-parameters/link-parameters-color-value-ref.html",
         "web-platform-tests/svg/styling/css-linked-parameters/link-parameters-currentcolor-typed-ref.html",
         "web-platform-tests/svg/styling/css-linked-parameters/link-parameters-currentcolor-untyped-ref.html",
         "web-platform-tests/svg/styling/css-linked-parameters/link-parameters-duplicate-name-ref.html",

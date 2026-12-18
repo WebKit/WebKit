@@ -42,6 +42,12 @@ List of files:
 /LayoutTests/imported/w3c/web-platform-tests/svg/styling/css-linked-parameters/link-parameters-basic-expected.html
 /LayoutTests/imported/w3c/web-platform-tests/svg/styling/css-linked-parameters/link-parameters-basic-ref.html
 /LayoutTests/imported/w3c/web-platform-tests/svg/styling/css-linked-parameters/link-parameters-basic.html
+/LayoutTests/imported/w3c/web-platform-tests/svg/styling/css-linked-parameters/link-parameters-color-expected.html
+/LayoutTests/imported/w3c/web-platform-tests/svg/styling/css-linked-parameters/link-parameters-color-ref.html
+/LayoutTests/imported/w3c/web-platform-tests/svg/styling/css-linked-parameters/link-parameters-color-value-expected.html
+/LayoutTests/imported/w3c/web-platform-tests/svg/styling/css-linked-parameters/link-parameters-color-value-ref.html
+/LayoutTests/imported/w3c/web-platform-tests/svg/styling/css-linked-parameters/link-parameters-color-value.html
+/LayoutTests/imported/w3c/web-platform-tests/svg/styling/css-linked-parameters/link-parameters-color.html
 /LayoutTests/imported/w3c/web-platform-tests/svg/styling/css-linked-parameters/link-parameters-currentcolor-typed-expected.html
 /LayoutTests/imported/w3c/web-platform-tests/svg/styling/css-linked-parameters/link-parameters-currentcolor-typed-ref.html
 /LayoutTests/imported/w3c/web-platform-tests/svg/styling/css-linked-parameters/link-parameters-currentcolor-typed.html
