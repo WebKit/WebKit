@@ -1783,6 +1783,12 @@ bool RenderPassEncoder::setCommandEncoder(const BindGroupEntryUsageData::Resourc
     return !!renderCommandEncoder();
 }
 
+static void failClosedIfBundleSlotIsBaked(CommandEncoder& parentEncoder, const IndirectDrawData& data)
+{
+    if (data.encodedAtLeastOnce)
+        parentEncoder.makeSubmitInvalid(@"executeBundles: failed to re-encode an already-encoded indirect draw");
+}
+
 void RenderPassEncoder::executeBundles(std::span<const Ref<WebGPU::RenderBundle>> apiBundles)
 {
     RETURN_IF_FINISHED();
@@ -2015,10 +2021,9 @@ void RenderPassEncoder::executeBundles(std::span<const Ref<WebGPU::RenderBundle>
         if (!work.clamps || !work.data->isIndexed || !work.intermediateScratch)
             continue;
         commandEncoder = renderCommandEncoder();
-        if (!commandEncoder)
-            break;
         auto& data = *work.data;
-        clampIndirectIndexBufferDispatch2Batched(work.indexBuffer.get(), data.indexType, data.indexBufferOffset, data.minVertexCount, data.primitiveType, work.indexBufferCount, m_device.get(), m_rasterSampleCount, *this, work.finalScratch.get(), work.finalScratchOffset, work.intermediateScratch.get(), work.intermediateScratchOffset);
+        if (!commandEncoder || !clampIndirectIndexBufferDispatch2Batched(work.indexBuffer.get(), data.indexType, data.indexBufferOffset, data.minVertexCount, data.primitiveType, work.indexBufferCount, m_device.get(), m_rasterSampleCount, *this, work.finalScratch.get(), work.finalScratchOffset, work.intermediateScratch.get(), work.intermediateScratchOffset))
+            work.finalScratch = nil;
     }
 
     // Barrier between the clamp dispatches and the ICB encode kernels that read their clamped output.
@@ -2031,25 +2036,31 @@ void RenderPassEncoder::executeBundles(std::span<const Ref<WebGPU::RenderBundle>
     // Phase C: GPU-encode each indirect draw into its ICB slot, reading its clamped scratch or the app's
     // raw args. No barriers between encodes — each writes a distinct ICB slot.
     for (auto& work : borrow(indirectWork)) {
-        commandEncoder = renderCommandEncoder();
-        if (!commandEncoder)
-            break;
         auto& data = *work.data;
+        commandEncoder = renderCommandEncoder();
+        if (!commandEncoder) {
+            failClosedIfBundleSlotIsBaked(m_parentEncoder, data);
+            continue;
+        }
         RenderBundleICBWithResources* icb = work.icb.get();
 
         id<MTLBuffer> clampedArgs = nil;
         uint64_t clampedArgsOffset = 0;
         if (work.clamps) {
-            if (!work.finalScratch)
+            if (!work.finalScratch) {
+                failClosedIfBundleSlotIsBaked(m_parentEncoder, data);
                 continue;
+            }
             clampedArgs = work.finalScratch.get();
             clampedArgsOffset = work.finalScratchOffset;
         } else {
             clampedArgs = work.indirectBuffer->buffer();
             clampedArgsOffset = data.indirectOffset;
         }
-        if (!clampedArgs)
+        if (!clampedArgs) {
+            failClosedIfBundleSlotIsBaked(m_parentEncoder, data);
             continue;
+        }
 
         id<MTLRenderPipelineState> encodePipeline = protect(m_device)->icbIndirectEncodePipeline(data.isIndexed, data.indexType, m_rasterSampleCount);
         CHECKED_SET_PSO(commandEncoder, m_device, encodePipeline);
@@ -2064,8 +2075,10 @@ void RenderPassEncoder::executeBundles(std::span<const Ref<WebGPU::RenderBundle>
 
         if (data.isIndexed) {
             id<MTLBuffer> mtlIndexBuffer = work.indexBuffer ? work.indexBuffer->buffer() : nil;
-            if (!mtlIndexBuffer)
+            if (!mtlIndexBuffer) {
+                failClosedIfBundleSlotIsBaked(m_parentEncoder, data);
                 continue;
+            }
             auto indexSizeInBytes = data.indexType == MTLIndexTypeUInt16 ? sizeof(uint16_t) : sizeof(uint32_t);
             m_parentEncoder->addBuffer(mtlIndexBuffer);
             setVertexBuffer(commandEncoder, mtlIndexBuffer, 0, 2);

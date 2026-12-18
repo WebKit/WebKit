@@ -1,0 +1,113 @@
+<script src="../../resources/js-test.js"></script>
+<script>
+
+jsTestIsAsync = true;
+
+description("Regression test for the executeBundles() stale-ICB-slot fix: a render bundle's " +
+           "drawIndexedIndirect lives in a persistent Metal indirect command buffer slot, and rewriting the " +
+           "index buffer between two executeBundles() calls must force that slot to be re-encoded through " +
+           "the batched two-dispatch clamp (clampIndirectIndexBufferDispatch1Batched then " +
+           "clampIndirectIndexBufferDispatch2Batched, whose per-index comparison against the vertex count " +
+           "zeroes the draw). frame0 bakes the slot with indices 0,1,2 and draws the triangle (green). " +
+           "frame1 rewrites the index buffer to 9,10,11, which address vertices past the three in the bound " +
+           "vertex buffer: the re-encoded slot must draw nothing, so the red clear survives. A slot left " +
+           "holding frame0's command - which is what executeBundles used to do whenever the re-encode could " +
+           "not be recorded - would fetch at those indices and leave frame1 green. frame2 rewrites the " +
+           "indices back to 0,1,2 and must be green again, so a pass that cannot clamp does not poison the " +
+           "slot for later passes.");
+
+async function main() {
+    let adapter = await navigator.gpu.requestAdapter({});
+    let device = await adapter.requestDevice({});
+    device.pushErrorScope('validation');
+
+    const format = 'rgba8unorm';
+    // The vertex shader reads a real @location(0) attribute, so the pipeline has a required vertex-step-mode
+    // buffer. computeMininumVertexInstanceCount then returns a finite minVertexCount (not the invalid
+    // sentinel), which makes IndirectEncodeWork::clamps true and routes the draw through the clamp path.
+    let module = device.createShaderModule({ code: `
+        @vertex fn vs(@location(0) p: vec2f) -> @builtin(position) vec4f {
+            return vec4f(p, 0, 1);
+        }
+        @fragment fn fs() -> @location(0) vec4f { return vec4f(0, 1, 0, 1); }
+    ` });
+    let pipeline = device.createRenderPipeline({
+        layout: 'auto',
+        vertex: {
+            module,
+            entryPoint: 'vs',
+            buffers: [{ arrayStride: 8, attributes: [{ shaderLocation: 0, offset: 0, format: 'float32x2' }] }],
+        },
+        fragment: { module, entryPoint: 'fs', targets: [{ format }] },
+        primitive: { topology: 'triangle-list' },
+    });
+
+    // A full-target triangle. Exactly 3 vertices, so minVertexCount is 3 and any index >= 3 is out of range.
+    let vertexData = new Float32Array([-1, -3, -1, 1, 3, 1]);
+    let vertexBuffer = device.createBuffer({ size: vertexData.byteLength, usage: GPUBufferUsage.VERTEX | GPUBufferUsage.COPY_DST });
+    device.queue.writeBuffer(vertexBuffer, 0, vertexData);
+
+    let indexData = new Uint16Array([0, 1, 2, 0]); // 4 => 8 bytes (uint16 index buffer must be > 4 bytes)
+    let indexBuffer = device.createBuffer({ size: indexData.byteLength, usage: GPUBufferUsage.INDEX | GPUBufferUsage.COPY_DST });
+    device.queue.writeBuffer(indexBuffer, 0, indexData);
+
+    // MTLDrawIndexedPrimitivesIndirectArguments layout: indexCount, instanceCount, firstIndex, baseVertex, firstInstance.
+    let argsBuffer = device.createBuffer({ size: 20, usage: GPUBufferUsage.INDIRECT | GPUBufferUsage.COPY_DST });
+    device.queue.writeBuffer(argsBuffer, 0, new Uint32Array([3, 1, 0, 0, 0]));
+
+    let enc = device.createRenderBundleEncoder({ colorFormats: [format] });
+    enc.setPipeline(pipeline);
+    enc.setVertexBuffer(0, vertexBuffer);
+    enc.setIndexBuffer(indexBuffer, 'uint16');
+    enc.drawIndexedIndirect(argsBuffer, 0);
+    let bundle = enc.finish();
+
+    let texture = device.createTexture({ size: [1, 1], format, usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.COPY_SRC });
+    let readback = device.createBuffer({ size: 256, usage: GPUBufferUsage.COPY_DST | GPUBufferUsage.MAP_READ });
+
+    async function drawAndReadback() {
+        let commandEncoder = device.createCommandEncoder();
+        let pass = commandEncoder.beginRenderPass({
+            colorAttachments: [{ view: texture.createView(), loadOp: 'clear', storeOp: 'store', clearValue: { r: 1, g: 0, b: 0, a: 1 } }],
+        });
+        pass.executeBundles([bundle]);
+        pass.end();
+        commandEncoder.copyTextureToBuffer({ texture }, { buffer: readback, bytesPerRow: 256 }, [1, 1]);
+        device.queue.submit([commandEncoder.finish()]);
+        // Let the completion handler publish the slot's durable stamp before the next pass reads it.
+        await device.queue.onSubmittedWorkDone();
+        await readback.mapAsync(GPUMapMode.READ);
+        let pixel = [...new Uint8Array(readback.getMappedRange(0, 4))];
+        readback.unmap();
+        return pixel;
+    }
+
+    // Frame 0: first executeBundles encodes the slot with in-range indices -> triangle -> green.
+    window.frame0 = await drawAndReadback();
+
+    // Rewrite the index values to address vertices 9, 10 and 11, which do not exist in the bound vertex
+    // buffer. This bumps the index buffer's contents generation, so the slot must be re-encoded and the
+    // per-index clamp must zero the draw.
+    device.queue.writeBuffer(indexBuffer, 0, new Uint16Array([9, 10, 11, 0]));
+    window.frame1 = await drawAndReadback();
+
+    // Back in range: the slot must be re-encoded once more and draw the triangle again.
+    device.queue.writeBuffer(indexBuffer, 0, indexData);
+    window.frame2 = await drawAndReadback();
+
+    shouldBeEqualToString('frame0.join()', '0,255,0,255');
+    shouldBeEqualToString('frame1.join()', '255,0,0,255');
+    shouldBeEqualToString('frame2.join()', '0,255,0,255');
+
+    let error = await device.popErrorScope();
+    if (error)
+        testFailed(error.message);
+}
+
+main().catch(e => {
+    testFailed("Exception: " + e);
+}).finally(() => {
+    finishJSTest();
+});
+
+</script>
