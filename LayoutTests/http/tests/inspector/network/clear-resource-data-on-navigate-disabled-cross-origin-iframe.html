@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<script src="../resources/inspector-test.js"></script>
+<script>
+TestPage.dispatchEventToFrontend("PageLoaded");
+
+function loadCrossOriginIframe() {
+    let iframe = document.createElement("iframe");
+    iframe.src = "http://localhost:8000/inspector/network/resources/echo.py?mimetype=text/plain&content=iframe-body";
+    document.body.appendChild(iframe);
+}
+
+// Embed the iframe again after the reload, like a page that always embeds it.
+if (performance.getEntriesByType("navigation")[0]?.type === "reload")
+    addEventListener("DOMContentLoaded", loadCrossOriginIframe);
+
+function test()
+{
+    let suite = InspectorTest.createAsyncSuite("Network.setClearResourceDataOnNavigate.Disabled.CrossOriginIframe");
+
+    function networkAgent(command) {
+        return WI.networkManager.networkTargetForCommand(WI.mainTarget, command).NetworkAgent;
+    }
+
+    async function awaitChildFrameMainResource() {
+        let event = await WI.Frame.awaitEvent(WI.Frame.Event.ChildFrameWasAdded);
+        let resource = event.data.childFrame.mainResource;
+        if (!resource.finished)
+            await resource.awaitEvent(WI.Resource.Event.LoadingDidFinish);
+        return resource;
+    }
+
+    suite.addTestCase({
+        name: "Network.setClearResourceDataOnNavigate.Disabled.CrossOriginIframe.KeptOnNavigate",
+        description: "With clearing disabled, a cross-origin iframe's body should still be retrievable after a main-frame navigation.",
+        async test() {
+            WI.settings.clearNetworkOnNavigate.value = false;
+            try {
+                let iframeLoaded = awaitChildFrameMainResource();
+                InspectorTest.evaluateInPage("loadCrossOriginIframe()");
+                let requestId = (await iframeLoaded).requestIdentifier;
+
+                let before = await networkAgent("Network.getResponseBody").getResponseBody(requestId);
+                InspectorTest.expectEqual(before.body, "iframe-body", "Should resolve the iframe body before navigation.");
+
+                InspectorTest.log("Reloading page...");
+                let reloadedIframeLoaded = awaitChildFrameMainResource();
+                InspectorTest.reloadPage();
+                await InspectorTest.awaitEvent("PageLoaded");
+                await reloadedIframeLoaded;
+
+                let after = await networkAgent("Network.getResponseBody").getResponseBody(requestId);
+                InspectorTest.expectEqual(after.body, before.body, "Should resolve the same iframe body after navigation.");
+            } finally {
+                WI.settings.clearNetworkOnNavigate.value = true;
+            }
+        }
+    });
+
+    suite.runTestCasesAndFinish();
+}
+</script>
+</head>
+<body onload="runTest()">
+<p>Tests that a cross-origin iframe's body survives a main-frame navigation when clearing resource data on navigation is disabled.</p>
+</body>
+</html>

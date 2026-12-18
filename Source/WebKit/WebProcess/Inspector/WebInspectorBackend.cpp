@@ -493,6 +493,7 @@ void WebInspectorBackend::disableNetworkInstrumentation()
     // InspectorNetworkAgent::disable().
     m_extraRequestHeaders.clear();
     m_resourceCachingDisabled = false;
+    CheckedRef { m_resourceDataStore }->setClearResourceDataOnNavigate(true);
 
     if (!m_page)
         return;
@@ -776,6 +777,11 @@ void WebInspectorBackend::setResourceCachingDisabled(bool disabled)
     RefPtr page = m_page.get();
     if (RefPtr corePage = page ? page->corePage() : nullptr)
         corePage->setResourceCachingDisabledByWebInspector(disabled);
+}
+
+void WebInspectorBackend::setClearResourceDataOnNavigate(bool clearResourceDataOnNavigate)
+{
+    CheckedRef { m_resourceDataStore }->setClearResourceDataOnNavigate(clearResourceDataOnNavigate);
 }
 
 void WebInspectorBackend::ensurePageInstrumentationForFrame(LocalFrame& frame)

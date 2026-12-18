@@ -1,0 +1,10 @@
+Tests that a cross-origin iframe's body survives a main-frame navigation when clearing resource data on navigation is disabled.
+
+
+
+== Running test suite: Network.setClearResourceDataOnNavigate.Disabled.CrossOriginIframe
+-- Running test case: Network.setClearResourceDataOnNavigate.Disabled.CrossOriginIframe.KeptOnNavigate
+PASS: Should resolve the iframe body before navigation.
+Reloading page...
+PASS: Should resolve the same iframe body after navigation.
+

@@ -77,6 +77,9 @@ public:
         std::optional<WebCore::FrameIdentifier> frameID() const { return m_frameID; }
         void setFrameID(WebCore::FrameIdentifier frameID) { m_frameID = frameID; }
 
+        const String& loaderID() const LIFETIME_BOUND { return m_loaderID; }
+        void setLoaderID(const String& loaderID) { m_loaderID = loaderID; }
+
         const String& url() const LIFETIME_BOUND { return m_url; }
         void setURL(const String& url) { m_url = url; }
 
@@ -133,6 +136,7 @@ public:
 
         WebCore::ResourceLoaderIdentifier m_resourceID;
         std::optional<WebCore::FrameIdentifier> m_frameID;
+        String m_loaderID;
         String m_url;
         String m_mimeType;
         String m_textEncodingName;
@@ -155,6 +159,7 @@ public:
         size_t maximumResourcesContentSize { 200 * MB };
         size_t maximumSingleResourceContentSize { 50 * MB };
         bool supportsShowingCertificate { false };
+        bool clearResourceDataOnNavigate { true };
     };
 
     BackendResourceDataStore(const Settings&);
@@ -166,7 +171,11 @@ public:
     // Gates capture of each response's TLS certificate; set from the page's certificate-display setting.
     void setSupportsShowingCertificate(bool supports) { m_settings.supportsShowingCertificate = supports; }
 
-    void resourceCreated(WebCore::ResourceLoaderIdentifier, WebCore::FrameIdentifier, Inspector::ResourceType);
+    // Set by Network.setClearResourceDataOnNavigate, which ProxyingNetworkAgent forwards to every process.
+    bool clearResourceDataOnNavigate() const { return m_settings.clearResourceDataOnNavigate; }
+    void setClearResourceDataOnNavigate(bool clear) { m_settings.clearResourceDataOnNavigate = clear; }
+
+    void resourceCreated(WebCore::ResourceLoaderIdentifier, WebCore::FrameIdentifier, const String& loaderID, Inspector::ResourceType);
     void responseReceived(WebCore::ResourceLoaderIdentifier, const WebCore::ResourceResponse&, Inspector::ResourceType);
     void setResourceType(WebCore::ResourceLoaderIdentifier, Inspector::ResourceType);
     void setResourceContent(WebCore::ResourceLoaderIdentifier, const String& content, bool base64Encoded = false);
@@ -176,7 +185,7 @@ public:
     void addResourceSharedBuffer(WebCore::ResourceLoaderIdentifier, RefPtr<WebCore::FragmentedSharedBuffer>&&, const String& textEncodingName);
     ResourceData const* data(WebCore::ResourceLoaderIdentifier);
     ResourceData const* dataForURL(const String&);
-    void clear();
+    void clear(std::optional<String> preservedLoaderID = std::nullopt);
 
     // Visit every stored entry. Used by Page.searchInResources (Site Isolation) to scan this
     // process's buffered response bodies for matches.

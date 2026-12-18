@@ -1196,6 +1196,9 @@ void InspectorInstrumentation::didCommitLoadImpl(InstrumentingAgents& instrument
     if (frame.isMainFrame()) {
         if (CheckedPtr networkAgent = instrumentingAgents.enabledNetworkAgent())
             networkAgent->mainFrameNavigated(*loader);
+        // FIXME: <https://webkit.org/b/336804> Preserve Log loses a cross-origin frame's resource data when its process leaves the page.
+        if (CheckedPtr networkProxy = instrumentingAgents.enabledNetworkProxy())
+            networkProxy->mainFrameNavigated(*loader);
 
         if (CheckedPtr consoleAgent = instrumentingAgents.webConsoleAgent())
             consoleAgent->mainFrameNavigated();

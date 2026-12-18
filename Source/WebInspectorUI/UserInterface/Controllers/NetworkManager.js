@@ -74,6 +74,7 @@ WI.NetworkManager = class NetworkManager extends WI.Object
         WI.targetManager.addEventListener(WI.TargetManager.Event.TargetRemoved, this._handleTargetRemoved, this);
 
         WI.settings.resourceCachingDisabled.addEventListener(WI.Setting.Event.Changed, this._handleResourceCachingDisabledSettingChanged, this);
+        WI.settings.clearNetworkOnNavigate.addEventListener(WI.Setting.Event.Changed, this._handleClearNetworkOnNavigateSettingChanged, this);
 
         if (NetworkManager.supportsOverridingResponses()) {
             WI.Resource.addEventListener(WI.SourceCode.Event.ContentDidChange, this._handleResourceContentChangedForLocalResourceOverride, this);
@@ -357,7 +358,7 @@ WI.NetworkManager = class NetworkManager extends WI.Object
 
         this._interceptionEnabled = enabled;
 
-        for (let target of this._interceptionTargets()) {
+        for (let target of this._networkTargets()) {
             // COMPATIBILITY (iOS 13.0): Network.setInterceptionEnabled did not exist.
             if (target.hasCommand("Network.setInterceptionEnabled"))
                 target.NetworkAgent.setInterceptionEnabled(this._interceptionEnabled);
@@ -1323,15 +1324,18 @@ WI.NetworkManager = class NetworkManager extends WI.Object
 
     _handleResourceCachingDisabledSettingChanged(event)
     {
-        let targets = new Set(WI.targets);
-
-        // Under Site Isolation, cross-origin frames are reached only through the multiplexing target.
-        if (this._enabledNetworkForSiteIsolation && WI.backendTarget)
-            targets.add(WI.backendTarget);
-
-        for (let target of targets) {
+        for (let target of this._networkTargets()) {
             if (target.hasCommand("Network.setResourceCachingDisabled"))
                 target.NetworkAgent.setResourceCachingDisabled(WI.settings.resourceCachingDisabled.value);
+        }
+    }
+
+    _handleClearNetworkOnNavigateSettingChanged(event)
+    {
+        for (let target of this._networkTargets()) {
+            // COMPATIBILITY (macOS 26.4, iOS 26.4): Network.setClearResourceDataOnNavigate did not exist yet.
+            if (target.hasCommand("Network.setClearResourceDataOnNavigate"))
+                target.NetworkAgent.setClearResourceDataOnNavigate(WI.settings.clearNetworkOnNavigate.value);
         }
     }
 
@@ -1997,11 +2001,11 @@ WI.NetworkManager = class NetworkManager extends WI.Object
         };
     }
 
-    _interceptionTargets()
+    _networkTargets()
     {
-        // Under Site Isolation, the Network domain (and with it interception) lives on the
-        // multiplexing backend target, which WI.targets leaves out. Frame targets have no Network
-        // domain; the backend target intercepts the loads of every frame of the page.
+        // Under Site Isolation, the Network domain lives on the multiplexing backend target, which
+        // WI.targets leaves out. Frame targets have no Network domain; the backend target handles
+        // the loads of every frame of the page.
         let targets = WI.targets;
         if (this._enabledNetworkForSiteIsolation && WI.backendTarget && !targets.includes(WI.backendTarget))
             targets = [WI.backendTarget, ...targets];
@@ -2013,7 +2017,7 @@ WI.NetworkManager = class NetworkManager extends WI.Object
         console.assert(localResourceOverride instanceof WI.LocalResourceOverride, localResourceOverride);
         console.assert(!localResourceOverride.disabled, localResourceOverride);
 
-        let targets = specificTarget ? [specificTarget] : this._interceptionTargets();
+        let targets = specificTarget ? [specificTarget] : this._networkTargets();
         for (let target of targets) {
             // COMPATIBILITY (iOS 13.0): Network.addInterception did not exist yet.
             if (!target.hasCommand("Network.addInterception"))
@@ -2027,7 +2031,7 @@ WI.NetworkManager = class NetworkManager extends WI.Object
     {
         console.assert(localResourceOverride instanceof WI.LocalResourceOverride, localResourceOverride);
 
-        let targets = specificTarget ? [specificTarget] : this._interceptionTargets();
+        let targets = specificTarget ? [specificTarget] : this._networkTargets();
         for (let target of targets) {
             // COMPATIBILITY (iOS 13.0): Network.removeInterception did not exist yet.
             if (!target.hasCommand("Network.removeInterception"))

@@ -24,6 +24,10 @@ function test()
 {
     let suite = InspectorTest.createAsyncSuite("Network.clearResourceDataOnNavigate.NonBufferedResource");
 
+    function networkAgent(command) {
+        return WI.networkManager.networkTargetForCommand(WI.mainTarget, command).NetworkAgent;
+    }
+
     suite.addTestCase({
         name: "Network.clearResourceDataOnNavigate.NonBufferedResource.ClearedOnNavigate",
         description: "A non-text subresource that never buffered content should be removed from the previous loader's resource data after a main-frame navigation.",
@@ -48,7 +52,7 @@ function test()
 
             // Sanity check: before navigating, the inspector still resolves the body (from
             // the live cached resource), confirming the resource is tracked.
-            let before = await NetworkAgent.getResponseBody(requestId);
+            let before = await networkAgent("Network.getResponseBody").getResponseBody(requestId);
             InspectorTest.expectThat(before.body.length > 0, "Should resolve the image body before navigation.");
 
             // Navigate the main frame. This commits a new loader, so resource data for the
@@ -56,6 +60,7 @@ function test()
             // Wait for the reloaded page's load event so the navigation has committed (and the
             // clear has run) before asserting.
             InspectorTest.log("Reloading page...");
+            let mainResourceDidChange = WI.Frame.awaitEvent(WI.Frame.Event.MainResourceDidChange);
             InspectorTest.reloadPage();
             await InspectorTest.awaitEvent("PageLoaded");
 
@@ -64,11 +69,18 @@ function test()
             // and getResponseBody would not report a missing resource. Once it is removed,
             // getResponseBody fails with "Missing resource for given requestId".
             try {
-                await NetworkAgent.getResponseBody(requestId);
+                await networkAgent("Network.getResponseBody").getResponseBody(requestId);
                 InspectorTest.fail("The previous loader's non-buffered resource should not be retrievable after navigation.");
             } catch (error) {
                 InspectorTest.expectThat(/Missing resource for given requestId/.test(error), "The previous loader's non-buffered resource should be removed from resource data after navigation.");
             }
+
+            // The clear must keep the new loader's resources, such as the committed document.
+            let mainResource = (await mainResourceDidChange).target.mainResource;
+            if (!mainResource.finished)
+                await mainResource.awaitEvent(WI.Resource.Event.LoadingDidFinish);
+            let after = await networkAgent("Network.getResponseBody").getResponseBody(mainResource.requestIdentifier);
+            InspectorTest.expectThat(after.body.includes("Network.clearResourceDataOnNavigate.NonBufferedResource"), "Should resolve the new document's body after navigation.");
         }
     });
 

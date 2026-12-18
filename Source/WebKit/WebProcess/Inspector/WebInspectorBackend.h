@@ -125,6 +125,7 @@ public:
 
     void setExtraHTTPHeaders(WebCore::HTTPHeaderMap&&);
     void setResourceCachingDisabled(bool);
+    void setClearResourceDataOnNavigate(bool);
 
     void enablePageInstrumentation();
     void disablePageInstrumentation();

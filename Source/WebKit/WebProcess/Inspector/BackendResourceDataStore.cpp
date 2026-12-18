@@ -168,11 +168,12 @@ bool BackendResourceDataStore::ensureFreeSpace(size_t size)
     return true;
 }
 
-void BackendResourceDataStore::resourceCreated(ResourceLoaderIdentifier resourceID, FrameIdentifier frameID, Inspector::ResourceType type)
+void BackendResourceDataStore::resourceCreated(ResourceLoaderIdentifier resourceID, FrameIdentifier frameID, const String& loaderID, Inspector::ResourceType type)
 {
     ensureNoDataForId(resourceID);
     auto entry = makeUniqueRef<ResourceData>(resourceID, type);
     entry->setFrameID(frameID);
+    entry->setLoaderID(loaderID);
     m_resourceDataMap.set(resourceID, WTF::move(entry));
 }
 
@@ -333,11 +334,23 @@ BackendResourceDataStore::ResourceData const* BackendResourceDataStore::dataForU
     return mostRecentResourceData;
 }
 
-void BackendResourceDataStore::clear()
+void BackendResourceDataStore::clear(std::optional<String> preservedLoaderID)
 {
-    m_resourceDataMap.clear();
-    m_resourceIdsDeque.clear();
-    m_contentSize = 0;
+    if (!preservedLoaderID) {
+        m_resourceDataMap.clear();
+        m_resourceIdsDeque.clear();
+        m_contentSize = 0;
+        return;
+    }
+
+    m_resourceDataMap.removeIf([&](auto& entry) {
+        auto& resourceData = entry.value.get();
+        if (resourceData.loaderID() == *preservedLoaderID)
+            return false;
+        m_contentSize -= resourceData.evictContent();
+        m_resourceIdsDeque.remove(entry.key);
+        return true;
+    });
 }
 
 std::expected<std::pair<String, bool>, String> BackendResourceDataStore::getResponseBody(ResourceLoaderIdentifier resourceID)

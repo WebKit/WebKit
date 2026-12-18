@@ -207,7 +207,7 @@ void FrameNetworkAgentProxy::willSendRequest(ResourceLoaderIdentifier resourceID
     if (!frameID)
         return;
 
-    m_resourcesData->resourceCreated(resourceID, *frameID, resourceType);
+    m_resourcesData->resourceCreated(resourceID, *frameID, loaderId, resourceType);
 
     auto timestamp = MonotonicTime::now().secondsSinceEpoch().value();
     auto walltime = WallTime::now().secondsSinceEpoch().value();
@@ -253,7 +253,7 @@ void FrameNetworkAgentProxy::willSendRequestOfType(ResourceLoaderIdentifier reso
 
     // FIXME: Map from UncachedLoadType to a more specific ResourceType.
     // https://webkit.org/b/312828
-    m_resourcesData->resourceCreated(resourceID, *frameID, ResourceType::Other);
+    m_resourcesData->resourceCreated(resourceID, *frameID, loaderId, ResourceType::Other);
 
     auto timestamp = MonotonicTime::now().secondsSinceEpoch().value();
     auto walltime = WallTime::now().secondsSinceEpoch().value();
@@ -459,7 +459,7 @@ void FrameNetworkAgentProxy::didLoadResourceFromMemoryCache(DocumentLoader* load
     if (!frameID)
         return;
 
-    m_resourcesData->resourceCreated(resourceID, *frameID, resourceType);
+    m_resourcesData->resourceCreated(resourceID, *frameID, loaderId, resourceType);
 
     // Copy content from the CachedResource now, since the store does not hold
     // CachedResource references and memory-cached resources don't go through
@@ -508,9 +508,10 @@ void FrameNetworkAgentProxy::setInitialScriptContent(ResourceLoaderIdentifier re
     m_resourcesData->setResourceContent(resourceID, sourceString);
 }
 
-void FrameNetworkAgentProxy::mainFrameNavigated(DocumentLoader&)
+void FrameNetworkAgentProxy::mainFrameNavigated(DocumentLoader& loader)
 {
-    m_resourcesData->clear();
+    if (m_resourcesData->clearResourceDataOnNavigate())
+        m_resourcesData->clear(loaderIdForLoader(protect(m_page), &loader));
 }
 
 // Must match the requestId that ProxyingNetworkAgent mints from qualifyResourceID() for this load's events.

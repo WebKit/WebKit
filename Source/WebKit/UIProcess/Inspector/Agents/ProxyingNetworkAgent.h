@@ -173,6 +173,7 @@ private:
 
     WebCore::HTTPHeaderMap m_extraRequestHeaders;
     bool m_resourceCachingDisabled { false };
+    bool m_clearResourceDataOnNavigate { true };
 
     // Web Inspector's interception state. The page's interception authority holds the patterns
     // only while interception is enabled (WebPageProxy::setNetworkInterceptPatterns).

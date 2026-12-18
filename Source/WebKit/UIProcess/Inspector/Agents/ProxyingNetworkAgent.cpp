@@ -219,6 +219,8 @@ void ProxyingNetworkAgent::enableInstrumentationForProcess(WebKit::WebProcessPro
         webProcess.send(Messages::WebInspectorBackend::SetExtraHTTPHeaders { m_extraRequestHeaders }, pageID);
     if (m_resourceCachingDisabled)
         webProcess.send(Messages::WebInspectorBackend::SetResourceCachingDisabled { m_resourceCachingDisabled }, pageID);
+    if (!m_clearResourceDataOnNavigate)
+        webProcess.send(Messages::WebInspectorBackend::SetClearResourceDataOnNavigate { m_clearResourceDataOnNavigate }, pageID);
 }
 
 void ProxyingNetworkAgent::disableInstrumentationForProcess(WebKit::WebProcessProxy& webProcess, WebCore::PageIdentifier pageID, WebKit::ShouldNotifyWebProcess shouldNotifyWebProcess)
@@ -433,6 +435,7 @@ CommandResult<void> ProxyingNetworkAgent::disable()
     // DisableNetworkInstrumentation messages above. Mirrors InspectorNetworkAgent::disable().
     m_extraRequestHeaders = { };
     m_resourceCachingDisabled = false;
+    m_clearResourceDataOnNavigate = true;
 #if ENABLE(INSPECTOR_NETWORK_THROTTLING)
     protect(protect(m_inspectedPage)->websiteDataStore())->setEmulatedConditions(std::nullopt, 0_s);
 #endif
@@ -550,9 +553,14 @@ CommandResult<void> ProxyingNetworkAgent::setResourceCachingDisabled(bool disabl
     return { };
 }
 
-CommandResult<void> ProxyingNetworkAgent::setClearResourceDataOnNavigate(bool)
+CommandResult<void> ProxyingNetworkAgent::setClearResourceDataOnNavigate(bool clearResourceDataOnNavigate)
 {
-    // FIXME: Forward to all WebContent processes.
+    m_clearResourceDataOnNavigate = clearResourceDataOnNavigate;
+
+    protect(m_inspectedPage)->forEachWebContentProcess([&](auto& webProcess, auto pageID) {
+        webProcess.send(Messages::WebInspectorBackend::SetClearResourceDataOnNavigate { clearResourceDataOnNavigate }, pageID);
+    });
+
     return { };
 }
 

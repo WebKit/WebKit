@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<script src="../resources/inspector-test.js"></script>
+<script>
+TestPage.dispatchEventToFrontend("PageLoaded");
+
+function loadImageSubresource() {
+    let img = document.createElement("img");
+    let done = () => TestPage.dispatchEventToFrontend("ImageLoaded");
+    img.onload = done;
+    img.onerror = done;
+    img.src = "resources/white.png?" + Math.random();
+    document.body.appendChild(img);
+}
+
+function test()
+{
+    let suite = InspectorTest.createAsyncSuite("Network.setClearResourceDataOnNavigate.Disabled");
+
+    function networkAgent(command) {
+        return WI.networkManager.networkTargetForCommand(WI.mainTarget, command).NetworkAgent;
+    }
+
+    suite.addTestCase({
+        name: "Network.setClearResourceDataOnNavigate.Disabled.KeptOnNavigate",
+        description: "With clearing disabled, a resource's body should still be retrievable after a main-frame navigation.",
+        async test() {
+            WI.settings.clearNetworkOnNavigate.value = false;
+            try {
+                InspectorTest.evaluateInPage("loadImageSubresource()");
+                await InspectorTest.awaitEvent("ImageLoaded");
+
+                let imageResource = Array.from(WI.networkManager.mainFrame.resourceCollection).find((resource) => /white\.png/.test(resource.url));
+                InspectorTest.expectThat(imageResource, "Should have tracked the image subresource.");
+
+                let requestId = imageResource.requestIdentifier;
+                let before = await networkAgent("Network.getResponseBody").getResponseBody(requestId);
+                InspectorTest.expectThat(before.body.length > 0, "Should resolve the image body before navigation.");
+
+                InspectorTest.log("Reloading page...");
+                InspectorTest.reloadPage();
+                await InspectorTest.awaitEvent("PageLoaded");
+
+                let after = await networkAgent("Network.getResponseBody").getResponseBody(requestId);
+                InspectorTest.expectEqual(after.body, before.body, "Should resolve the same image body after navigation.");
+            } finally {
+                WI.settings.clearNetworkOnNavigate.value = true;
+            }
+        }
+    });
+
+    suite.runTestCasesAndFinish();
+}
+</script>
+</head>
+<body onload="runTest()">
+<p>Tests that a resource's body survives a main-frame navigation when clearing resource data on navigation is disabled.</p>
+</body>
+</html>

@@ -37,7 +37,7 @@ imported/w3c/web-platform-tests/html/browsers/origin/inheritance/about-blank-pop
 # Tests that Text fail #
 ########################
 http/tests/inspector/network/resource-sizes-network.html [ Pass Failure Timeout ]
-webkit.org/b/318430 http/tests/inspector/network/clear-non-buffered-resource-data-on-navigate.html [ Failure ]
+webkit.org/b/336804 http/tests/inspector/network/clear-resource-data-on-navigate-disabled-cross-origin-iframe.html [ Failure ]
 http/tests/media/media-stream/speech-recognition-iframe-allow-attribute.html [ Failure ]
 http/tests/misc/will-send-request-returns-null-on-redirect.html [ Failure ]
 http/tests/navigation/cross-origin-navigation-fires-onload.html [ Failure ]
