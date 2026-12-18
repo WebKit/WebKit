@@ -639,7 +639,7 @@ static void updateCSSTransitionsForStyleableAndProperty(const Styleable& styleab
             if (auto* keyframeEffectStack = styleable.keyframeEffectStack()) {
                 for (RefPtr effect : keyframeEffectStack->sortedEffects()) {
                     if (effect->animatesProperty(property))
-                        protect(*effect)->apply(style, { nullptr });
+                        effect->apply(style, { nullptr });
                 }
             }
             return style;
@@ -653,13 +653,16 @@ static void updateCSSTransitionsForStyleableAndProperty(const Styleable& styleab
     // from CSS Transitions in the computation, and inheriting from the after-change style of the parent. Note that this means the after-change
     // style does not differ from the before-change style due to newly created or canceled CSS Animations.
     auto afterChangeStyle = [&] -> UniqueRef<Style::ComputedStyle> {
-        if (is<CSSAnimation>(animation) && animation->isRelevant()) {
-            auto animatedStyle = Style::ComputedStyle::clone(newStyle);
-            animation->resolve(animatedStyle, { nullptr });
-            return animatedStyle;
+        auto style = Style::ComputedStyle::clone(newStyle);
+        // As for the before-change style, apply every effect for this property and not just the topmost one, since an effect can depend
+        // on the effects below it through implicit keyframes or a composite operation other than replace.
+        if (auto* keyframeEffectStack = styleable.keyframeEffectStack()) {
+            for (RefPtr effect : keyframeEffectStack->sortedEffects()) {
+                if (effect->animatesProperty(property) && !is<CSSTransition>(effect->animation()))
+                    effect->apply(style, { nullptr });
+            }
         }
-
-        return Style::ComputedStyle::clone(newStyle);
+        return style;
     }();
 
     auto allowsDiscreteTransitions = matchingTransition && matchingTransition->behavior() == TransitionBehavior::AllowDiscrete;

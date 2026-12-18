@@ -1,0 +1,6 @@
+
+PASS A single CSS Animation does not start CSS Transitions
+PASS Stacked CSS Animations affecting the same properties do not start CSS Transitions
+PASS Staggered CSS Animations affecting the same properties do not start CSS Transitions
+PASS Additive CSS Animations affecting the same property do not start CSS Transitions
+
