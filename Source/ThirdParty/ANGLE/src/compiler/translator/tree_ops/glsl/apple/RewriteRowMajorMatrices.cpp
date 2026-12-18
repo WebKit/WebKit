@@ -127,10 +127,49 @@ TIntermTyped *CreateTransposeCall(TSymbolTable *symbolTable, TIntermTyped *expre
     return CreateBuiltInFunctionCallNode("transpose", &args, *symbolTable, 300);
 }
 
+// The non-constant indices of an expression that is only read are evaluated where the expression
+// is evaluated, and in its order.  GLSL ES 3.00 section 5.9 evaluates the right operand of && and
+// || only if the left operand doesn't determine the result, and only one of the second and third
+// operands of ?:.  Section 6.3 evaluates the condition and the loop expression of a for loop at
+// every iteration.  Section 5.8 evaluates the left operand of an assignment before the right
+// operand, and section 6.1.1 evaluates the arguments of a function call from left to right.
+//
+// The transformed expression may use an index more than once, such as the column index of a column
+// read, and in another order, such as the swapped indices of an element read.  The indices up to
+// and including the last one with side effects are assigned to temporaries in the comma expressions
+// that evaluate before the transformed expression, in the order of the original expression.  The
+// other indices don't have side effects and are evaluated after them, so they are copied where the
+// transformed expression uses them.
+struct ReadIndexEvaluation
+{
+    // The number of the non-constant indices to assign to temporaries.
+    size_t indicesToAssign = 0;
+    // The number of the non-constant indices seen so far.
+    size_t indexCount = 0;
+    // The assignments of the indices to temporaries, in the order of evaluation.
+    TIntermSequence assignments;
+};
+
+// Returns the comma expressions that evaluate |assignments| in order, and then |expression|.
+TIntermTyped *EvaluateAssignmentsBefore(const TIntermSequence &assignments,
+                                        TIntermTyped *expression,
+                                        int shaderVersion)
+{
+    for (TIntermNode *assignment : angle::Reversed(assignments))
+    {
+        expression =
+            TIntermBinary::CreateComma(assignment->getAsTyped(), expression, shaderVersion);
+    }
+    return expression;
+}
+
+// If |readEvaluation| is null, the non-constant index of |node| is assigned to a temporary in
+// |prependStatements|, which evaluates it before the statement.
 TOperator GetIndex(TSymbolTable *symbolTable,
                    TIntermNode *node,
                    TIntermSequence *indices,
-                   TIntermSequence *prependStatements)
+                   TIntermSequence *prependStatements,
+                   ReadIndexEvaluation *readEvaluation)
 {
     // Swizzle nodes are converted EOpIndexDirect for simplicity, with one index per swizzle
     // channel.
@@ -154,7 +193,18 @@ TOperator GetIndex(TSymbolTable *symbolTable,
     TIntermTyped *rhs = binaryNode->getRight()->deepCopy();
     if (rhs->getAsConstantUnion() == nullptr)
     {
-        rhs = CopyToTempVariable(symbolTable, rhs, prependStatements);
+        if (readEvaluation == nullptr)
+        {
+            rhs = CopyToTempVariable(symbolTable, rhs, prependStatements);
+        }
+        else if (readEvaluation->indexCount++ < readEvaluation->indicesToAssign)
+        {
+            // Declaring the temporary before the statement doesn't evaluate anything.
+            TVariable *temp = CreateTempVariable(symbolTable, &rhs->getType(), EvqTemporary);
+            prependStatements->push_back(CreateTempDeclarationNode(temp));
+            readEvaluation->assignments.push_back(CreateTempAssignmentNode(temp, rhs));
+            rhs = CreateTempSymbolNode(temp);
+        }
     }
 
     indices->push_back(rhs);
@@ -244,12 +294,10 @@ class TransformArrayHelper
         return element;
     }
 
-    void accumulateForRead(TSymbolTable *symbolTable,
-                           TIntermTyped *transformedElement,
-                           TIntermSequence *prependStatements)
+    void accumulateForRead(TIntermTyped *transformedElement)
     {
-        TIntermTyped *temp = CopyToTempVariable(symbolTable, transformedElement, prependStatements);
-        mReadTransformConstructorArgs.push_back(temp);
+        // The elements are read in the constructor, where the expression is evaluated.
+        mReadTransformConstructorArgs.push_back(transformedElement);
     }
 
     TIntermTyped *constructReadTransformExpression()
@@ -409,7 +457,15 @@ class TransformArrayHelper
 //    If passed to an `out` parameter, the `temp` parameter is simply not initialized.
 //
 // 6. If the expression leading to the matrix or struct has array subscripts, temp values are
-//    created for them to avoid duplicating side effects.
+//    created for them to avoid duplicating side effects.  When the expression is only read, the
+//    temp values are assigned where the expression is evaluated (see ReadIndexEvaluation):
+//
+//      M[i++][c] -> (temp = i++, gvecN(Mt[temp][0][c], Mt[temp][1][c], ..., Mt[temp][N-1][c]))
+//
+//    Otherwise they are assigned before the statement.
+//
+// 7. The array subscripts that read row-major matrices themselves, such as the i of
+//    M[int(i[0][1])], are transformed before the subscripts are copied.
 //
 class RewriteRowMajorMatricesTraverser : public TIntermTraverser
 {
@@ -423,7 +479,8 @@ class RewriteRowMajorMatricesTraverser : public TIntermTraverser
           mCopyFunctionDefinitionsOut(&mOuterPass.copyFunctionDefinitions),
           mOuterTraverser(nullptr),
           mInnerPassRoot(nullptr),
-          mIsProcessingInnerPassSubtree(false)
+          mIsProcessingInnerPassSubtree(false),
+          mReplacesImmediately(false)
     {}
 
     bool visitDeclaration(Visit visit, TIntermDeclaration *node) override
@@ -545,16 +602,62 @@ class RewriteRowMajorMatricesTraverser : public TIntermTraverser
         const InterfaceBlockFieldConverted &interfaceBlockFieldConverted,
         StructMap *structMap,
         TIntermSequence *copyFunctionDefinitions,
-        TIntermBinary *innerPassRoot)
+        TIntermBinary *innerPassRoot,
+        bool replacesImmediately)
         : TIntermTraverser(true, true, true, symbolTable),
+          mCompiler(outerTraverser->mCompiler),
           mStructMapOut(structMap),
           mInterfaceBlockMap(interfaceBlockMap),
           mInterfaceBlockFieldConvertedIn(interfaceBlockFieldConverted),
           mCopyFunctionDefinitionsOut(copyFunctionDefinitions),
           mOuterTraverser(outerTraverser),
           mInnerPassRoot(innerPassRoot),
-          mIsProcessingInnerPassSubtree(false)
+          mIsProcessingInnerPassSubtree(false),
+          mReplacesImmediately(replacesImmediately)
     {}
+
+    // Replaces |original| with |replacement| in |parent|.  The inner passes that transform the
+    // array subscripts of an expression before the outer pass copies them replace the nodes
+    // immediately.
+    void replaceExpression(TIntermNode *parent, TIntermNode *original, TIntermNode *replacement)
+    {
+        if (mReplacesImmediately)
+        {
+            bool replaced = parent->replaceChildNode(original, replacement);
+            ASSERT(replaced);
+            return;
+        }
+        queueReplacementWithParent(parent, original, replacement, OriginalNode::IS_DROPPED);
+    }
+
+    // Transforms the expressions that read row-major matrices in the non-constant array subscripts
+    // of the expression that starts at |symbol|, such as the u_ndx[1][1][3] of
+    // u_mat[int(u_ndx[1][1][3])][2].  The transformation of the expression copies the subscripts,
+    // so the copies would otherwise reference the original interface block, which this pass
+    // removes.
+    void transformSubscripts(TIntermSymbol *symbol)
+    {
+        RewriteRowMajorMatricesTraverser *outerTraverser = mOuterTraverser ? mOuterTraverser : this;
+
+        uint32_t accessorIndex    = 0;
+        TIntermNode *previousNode = symbol;
+        while (IsIndexNode(getAncestorNode(accessorIndex), previousNode))
+        {
+            TIntermBinary *indexNode = getAncestorNode(accessorIndex)->getAsBinaryNode();
+            if (indexNode && indexNode->getRight()->getAsConstantUnion() == nullptr)
+            {
+                // Only the subscript, the right-hand side of the index node, is processed.  The
+                // replacements are done before the subscript is copied.
+                RewriteRowMajorMatricesTraverser subscriptTraverser(
+                    mSymbolTable, outerTraverser, mInterfaceBlockMap,
+                    mInterfaceBlockFieldConvertedIn, mStructMapOut, mCopyFunctionDefinitionsOut,
+                    indexNode, true);
+                indexNode->traverse(&subscriptTraverser);
+            }
+            previousNode = getAncestorNode(accessorIndex);
+            ++accessorIndex;
+        }
+    }
 
     void convertInterfaceBlock(TIntermDeclaration *node)
     {
@@ -840,11 +943,12 @@ class RewriteRowMajorMatricesTraverser : public TIntermTraverser
         // In all cases, the base symbol is replaced.  |baseExpression| will contain everything up
         // to (and not including) the last index/swizzle operations, i.e. a.b[N].etc.s/M/x.  Any
         // non constant array subscript is assigned to a temp variable to avoid duplicating side
-        // effects.
+        // effects.  If the expression is only read, the temp variables are assigned where the
+        // expression is evaluated (see ReadIndexEvaluation).
         //
         // ---
         //
-        // NOTE that due to the use of insertStatementsInParentBlock, cases like this will be
+        // NOTE that due to the use of insertStatementsInParentBlock, writes like this will be
         // mistranslated, and this bug is likely present in most transformations that use this
         // feature:
         //
@@ -857,6 +961,37 @@ class RewriteRowMajorMatricesTraverser : public TIntermTraverser
         //
         // See http://anglebug.com/42262472.
         //
+        transformSubscripts(symbol);
+
+        // Find whether the expression is only read, and the number of its non-constant subscripts
+        // up to and including the last one with side effects.
+        ReadIndexEvaluation readIndexEvaluation;
+        bool isRead  = false;
+        bool isWrite = false;
+        {
+            uint32_t chainLength      = 0;
+            TIntermNode *previousNode = symbol;
+            size_t indexCount         = 0;
+            while (IsIndexNode(getAncestorNode(chainLength), previousNode))
+            {
+                previousNode = getAncestorNode(chainLength);
+                ++chainLength;
+
+                TIntermBinary *indexNode = previousNode->getAsBinaryNode();
+                if (indexNode && indexNode->getRight()->getAsConstantUnion() == nullptr)
+                {
+                    ++indexCount;
+                    if (indexNode->getRight()->hasSideEffects())
+                    {
+                        readIndexEvaluation.indicesToAssign = indexCount;
+                    }
+                }
+            }
+            determineAccess(previousNode, getAncestorNode(chainLength), &isRead, &isWrite);
+            ASSERT(isRead || isWrite);
+        }
+        ReadIndexEvaluation *readEvaluation = isWrite ? nullptr : &readIndexEvaluation;
+
         TIntermTyped *baseExpression =
             new TIntermSymbol(mInterfaceBlockMap->at(&symbol->variable()));
         const TStructure *structure = nullptr;
@@ -890,7 +1025,8 @@ class RewriteRowMajorMatricesTraverser : public TIntermTraverser
             const TType &previousAncestorType = previousAncestor->getType();
 
             TIntermSequence indices;
-            TOperator op = GetIndex(mSymbolTable, ancestor, &indices, &prependStatements);
+            TOperator op =
+                GetIndex(mSymbolTable, ancestor, &indices, &prependStatements, readEvaluation);
 
             bool opIsIndex     = op == EOpIndexDirect || op == EOpIndexIndirect;
             bool isArrayIndex  = opIsIndex && previousAncestorType.isArray();
@@ -989,8 +1125,9 @@ class RewriteRowMajorMatricesTraverser : public TIntermTraverser
         if (!requiresTransformation)
         {
             ASSERT(primaryIndex == nullptr);
-            queueReplacementWithParent(accessor, originalExpression, baseExpression,
-                                       OriginalNode::IS_DROPPED);
+            baseExpression = EvaluateAssignmentsBefore(
+                readIndexEvaluation.assignments, baseExpression, mCompiler->getShaderVersion());
+            replaceExpression(accessor, originalExpression, baseExpression);
 
             RewriteRowMajorMatricesTraverser *traverser = mOuterTraverser ? mOuterTraverser : this;
             traverser->insertStatementsInParentBlock(prependStatements, appendStatements);
@@ -1000,22 +1137,15 @@ class RewriteRowMajorMatricesTraverser : public TIntermTraverser
         ASSERT(structure == nullptr || primaryIndex == nullptr);
         ASSERT(structure != nullptr || baseExpression->getType().isMatrix());
 
-        // At the end, we can determine if the expression is being read from or written to (or both,
-        // if sent as an inout parameter to a function).  For the sake of the transformation, the
-        // left-hand side of operations like += can be treated as "written to", without necessarily
-        // "read from".
-        bool isRead  = false;
-        bool isWrite = false;
-
-        determineAccess(originalExpression, accessor, &isRead, &isWrite);
-
-        ASSERT(isRead || isWrite);
-
+        // |isRead| and |isWrite| tell whether the expression is being read from or written to (or
+        // both, if sent as an inout parameter to a function).  For the sake of the transformation,
+        // the left-hand side of operations like += can be treated as "written to", without
+        // necessarily "read from".
         TIntermTyped *readExpression = nullptr;
         if (isRead)
         {
-            readExpression = transformReadExpression(
-                baseExpression, primaryIndex, &secondaryIndices, structure, &prependStatements);
+            readExpression =
+                transformReadExpression(baseExpression, primaryIndex, &secondaryIndices, structure);
 
             // If both read from and written to (i.e. passed to inout parameter), store the
             // expression in a temp variable and pass that to the function.
@@ -1024,15 +1154,18 @@ class RewriteRowMajorMatricesTraverser : public TIntermTraverser
                 readExpression =
                     CopyToTempVariable(mSymbolTable, readExpression, &prependStatements);
             }
+            else
+            {
+                readExpression = EvaluateAssignmentsBefore(
+                    readIndexEvaluation.assignments, readExpression, mCompiler->getShaderVersion());
+            }
 
             // Replace the original expression with the transformed one.  Read transformations
             // always generate a single expression that can be used in place of the original (as
             // oppposed to write transformations that can generate multiple statements).
-            queueReplacementWithParent(accessor, originalExpression, readExpression,
-                                       OriginalNode::IS_DROPPED);
+            replaceExpression(accessor, originalExpression, readExpression);
         }
 
-        TIntermSequence postTransformPrependStatements;
         TIntermSequence *writeStatements = &appendStatements;
         TOperator assignmentOperator     = EOpAssign;
 
@@ -1084,7 +1217,7 @@ class RewriteRowMajorMatricesTraverser : public TIntermTraverser
                     RewriteRowMajorMatricesTraverser rhsTraverser(
                         mSymbolTable, outerTraverser, mInterfaceBlockMap,
                         mInterfaceBlockFieldConvertedIn, mStructMapOut, mCopyFunctionDefinitionsOut,
-                        assignment);
+                        assignment, false);
                     getRootNode()->traverse(&rhsTraverser);
                     bool valid = rhsTraverser.updateTree(mCompiler, getRootNode());
                     ASSERT(valid);
@@ -1113,21 +1246,14 @@ class RewriteRowMajorMatricesTraverser : public TIntermTraverser
                     // block.  In contrast, when sent to a function, the assignment to M should be
                     // done after the current function call is done.
                     //
-                    // If the read from M itself (to replace assigmnet) needs to generate extra
-                    // statements, they should be appended after the statements that write to M.
-                    // These statements are stored in postTransformPrependStatements and appended to
-                    // prependStatements in the end.
-                    //
                     writeStatements = &prependStatements;
 
                     TIntermTyped *assignmentResultExpression = transformReadExpression(
-                        baseExpression->deepCopy(), primaryIndex, &secondaryIndices, structure,
-                        &postTransformPrependStatements);
+                        baseExpression->deepCopy(), primaryIndex, &secondaryIndices, structure);
 
                     // Replace the whole assignment, instead of just the right hand side.
                     TIntermNode *accessorParent = getAncestorNode(accessorIndex + 1);
-                    queueReplacementWithParent(accessorParent, accessor, assignmentResultExpression,
-                                               OriginalNode::IS_DROPPED);
+                    replaceExpression(accessorParent, accessor, assignmentResultExpression);
                 }
                 else
                 {
@@ -1135,8 +1261,7 @@ class RewriteRowMajorMatricesTraverser : public TIntermTraverser
 
                     // Replace the write expression (a function call argument) with the temp
                     // variable.
-                    queueReplacementWithParent(accessor, originalExpression, valueExpression,
-                                               OriginalNode::IS_DROPPED);
+                    replaceExpression(accessor, originalExpression, valueExpression);
                 }
                 prependStatements.push_back(tempDecl);
             }
@@ -1149,9 +1274,6 @@ class RewriteRowMajorMatricesTraverser : public TIntermTraverser
                                      valueExpression, assignmentOperator, writeStatements);
         }
 
-        prependStatements.insert(prependStatements.end(), postTransformPrependStatements.begin(),
-                                 postTransformPrependStatements.end());
-
         RewriteRowMajorMatricesTraverser *traverser = mOuterTraverser ? mOuterTraverser : this;
         traverser->insertStatementsInParentBlock(prependStatements, appendStatements);
     }
@@ -1159,8 +1281,7 @@ class RewriteRowMajorMatricesTraverser : public TIntermTraverser
     TIntermTyped *transformReadExpression(TIntermTyped *baseExpression,
                                           TIntermNode *primaryIndex,
                                           TIntermSequence *secondaryIndices,
-                                          const TStructure *structure,
-                                          TIntermSequence *prependStatements)
+                                          const TStructure *structure)
     {
         const TType &baseExpressionType = baseExpression->getType();
 
@@ -1185,8 +1306,7 @@ class RewriteRowMajorMatricesTraverser : public TIntermTraverser
                 {
                     TIntermTyped *transformedElement =
                         CreateStructCopyCall(copyToOriginal, element);
-                    transformHelper.accumulateForRead(mSymbolTable, transformedElement,
-                                                      prependStatements);
+                    transformHelper.accumulateForRead(transformedElement);
                 }
                 return transformHelper.constructReadTransformExpression();
             }
@@ -1212,8 +1332,7 @@ class RewriteRowMajorMatricesTraverser : public TIntermTraverser
                 while ((element = transformHelper.getNextElement(nullptr, nullptr)) != nullptr)
                 {
                     TIntermTyped *transformedElement = CreateTransposeCall(mSymbolTable, element);
-                    transformHelper.accumulateForRead(mSymbolTable, transformedElement,
-                                                      prependStatements);
+                    transformHelper.accumulateForRead(transformedElement);
                 }
                 return transformHelper.constructReadTransformExpression();
             }
@@ -1576,6 +1695,10 @@ class RewriteRowMajorMatricesTraverser : public TIntermTraverser
     // node.
     TIntermBinary *mInnerPassRoot;
     bool mIsProcessingInnerPassSubtree;
+
+    // If set, it's an inner pass that transforms the array subscripts of an expression, and
+    // replaces the nodes immediately.
+    bool mReplacesImmediately;
 };
 
 }  // anonymous namespace

@@ -2923,15 +2923,6 @@
 42267100 AST WGPU : GLSLTest.DepthRangeInShader/* = SKIP
 42267100 AST WGPU : GLSLTest.DepthRangeNameCollision/* = SKIP
 42267100 AST WGPU : GLSLTest.InvertedDepthRange/* = SKIP
-// The shaders that read row-major matrices in expressions with side effects in loops and
-// short-circuit operators draw incorrect results.
-42267100 WGPU : GLSLTest_ES3.MixedRowAndColumnMajorMatrices_ReadSideEffectOrder/* = SKIP
-42267100 WGPU : GLSLTest_ES3.MixedRowAndColumnMajorMatrices_ReadSideEffectOrderSurroundedByLoop/* = SKIP
-42267100 WGPU : GLSLTest_ES3.MixedRowAndColumnMajorMatrices_ReadSideEffectShortCircuit/* = SKIP
-// The rewrite of row-major matrices of the WGSL translator references variables that it doesn't
-// declare, and fails the AST validation.
-42267100 WGPU : GLSLTest_ES3.MixedRowAndColumnMajorMatrices_ReadSideEffectOrderInALoop/* = SKIP
-42267100 WGPU : GLSLTest_ES3.RowMajorMatrix_NestedExpression/* = SKIP
 // The WGSL translator passes pointers to vector components, which WGSL doesn't allow, to the
 // functions it generates for assignments, increments, modf() and out and inout arguments.
 42267100 WGPU : GLSLTest_ES3.ModFIntegerToSwizzle/* = SKIP

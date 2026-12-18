@@ -4673,15 +4673,52 @@ struct _bBlock
 };
 )";
     const std::string &mainString =
-        R"(  var sbc7 : i32 = ((ANGLE_defaultUniformBlock)._ui);
-  (ANGLE_output_global._ucolor) = (vec4<f32>(((_uf(transpose(ANGLE_Convert_Mat3x2((_ublock)._ua)))) + (vec3<f32>((ANGLE_Convert_Mat3x2((_ublock)._ua)[0i])[clamp((sbc7), 0, 1)], (ANGLE_Convert_Mat3x2((_ublock)._ua)[1i])[clamp((sbc7), 0, 1)], (ANGLE_Convert_Mat3x2((_ublock)._ua)[2i])[clamp((sbc7), 0, 1)]))) + (((_ublock)._ub)[0i]), (ANGLE_Convert_Mat3x2((_ublock)._ua)[2i])[1i]));
-  var sbc8 : i32 = ((ANGLE_defaultUniformBlock)._ui);
-  var sbc9 : i32 = ((ANGLE_defaultUniformBlock)._ui);
-  var sbca : i32 = ((ANGLE_defaultUniformBlock)._ui);
-  var sbcb : i32 = ((ANGLE_defaultUniformBlock)._ui);
-  (ANGLE_output_global._ucolor) += (((vec4<f32>(vec2<f32>(((((_ublock)._us)._um)[0i])[clamp((sbc8), 0, 2)], ((((_ublock)._us)._um)[1i])[clamp((sbc8), 0, 2)]), ((((_ublock)._us)._um)[clamp((sbc9), 0, 1)])[2i], 1.0f)) + (vec4<f32>(((((_ublock)._uc)[clamp((sbca), 0, 1)])[0i])[1i], ((((_ublock)._uc)[clamp((sbca), 0, 1)])[1i])[1i], ((((_ublock)._uc)[clamp((sbca), 0, 1)])[2i])[1i], ((((_ublock)._uc)[clamp((sbca), 0, 1)])[3i])[1i]))) + (vec4<f32>(((((_ublock)._uc)[1i])[0i])[clamp((sbcb), 0, 3)], ((((_ublock)._uc)[1i])[1i])[clamp((sbcb), 0, 3)], ((((_ublock)._uc)[1i])[2i])[clamp((sbcb), 0, 3)], ((((_ublock)._uc)[1i])[3i])[clamp((sbcb), 0, 3)])));
+        R"(  (ANGLE_output_global._ucolor) = (vec4<f32>(((_uf(transpose(ANGLE_Convert_Mat3x2((_ublock)._ua)))) + (vec3<f32>((ANGLE_Convert_Mat3x2((_ublock)._ua)[0i])[clamp(((ANGLE_defaultUniformBlock)._ui), 0, 1)], (ANGLE_Convert_Mat3x2((_ublock)._ua)[1i])[clamp(((ANGLE_defaultUniformBlock)._ui), 0, 1)], (ANGLE_Convert_Mat3x2((_ublock)._ua)[2i])[clamp(((ANGLE_defaultUniformBlock)._ui), 0, 1)]))) + (((_ublock)._ub)[0i]), (ANGLE_Convert_Mat3x2((_ublock)._ua)[2i])[1i]));
+  (ANGLE_output_global._ucolor) += (((vec4<f32>(vec2<f32>(((((_ublock)._us)._um)[0i])[clamp(((ANGLE_defaultUniformBlock)._ui), 0, 2)], ((((_ublock)._us)._um)[1i])[clamp(((ANGLE_defaultUniformBlock)._ui), 0, 2)]), ((((_ublock)._us)._um)[clamp(((ANGLE_defaultUniformBlock)._ui), 0, 1)])[2i], 1.0f)) + (vec4<f32>(((((_ublock)._uc)[clamp(((ANGLE_defaultUniformBlock)._ui), 0, 1)])[0i])[1i], ((((_ublock)._uc)[clamp(((ANGLE_defaultUniformBlock)._ui), 0, 1)])[1i])[1i], ((((_ublock)._uc)[clamp(((ANGLE_defaultUniformBlock)._ui), 0, 1)])[2i])[1i], ((((_ublock)._uc)[clamp(((ANGLE_defaultUniformBlock)._ui), 0, 1)])[3i])[1i]))) + (vec4<f32>(((((_ublock)._uc)[1i])[0i])[clamp(((ANGLE_defaultUniformBlock)._ui), 0, 3)], ((((_ublock)._uc)[1i])[1i])[clamp(((ANGLE_defaultUniformBlock)._ui), 0, 3)], ((((_ublock)._uc)[1i])[2i])[clamp(((ANGLE_defaultUniformBlock)._ui), 0, 3)], ((((_ublock)._uc)[1i])[3i])[clamp(((ANGLE_defaultUniformBlock)._ui), 0, 3)])));
 )";
     compile(shaderString);
     EXPECT_TRUE(foundInCode(structsString.c_str())) << outputCode(SH_WGSL_OUTPUT);
+    EXPECT_TRUE(foundInCode(mainString.c_str())) << outputCode(SH_WGSL_OUTPUT);
+}
+
+// Test that the subscripts with side effects of the expressions that read row-major matrices are
+// evaluated where the expressions are evaluated, here in the condition of a loop and in the right
+// operand of &&, and that the subscripts that read row-major matrices are transformed too.
+TEST_F(WGSLOutputTest, UniformBlockWithRowMajorMatricesInSubscripts)
+{
+    const std::string &shaderString =
+        R"(#version 300 es
+        precision highp float;
+
+        layout(std140, row_major) uniform Block
+        {
+            mat4 m[2];
+            mat4 n[2];
+        } block;
+
+        out vec4 color;
+
+        void main()
+        {
+            color = vec4(0.0);
+            for (int x = 0; x == 0 && block.m[x = 1][1][1] == 5.0;)
+            {
+                color = block.m[int(block.n[1][1][3])][2];
+            }
+        })";
+    const std::string &mainString =
+        R"(  for ((_ux) = (0i); ((_ux) == (0i)) && ((sbc3()) == (5.0f)); )
+  {
+    (ANGLE_output_global._ucolor) = (vec4<f32>(((((_ublock)._um)[clamp((i32(((((_ublock)._un)[1i])[3i])[1i])), 0, 1)])[0i])[2i], ((((_ublock)._um)[clamp((i32(((((_ublock)._un)[1i])[3i])[1i])), 0, 1)])[1i])[2i], ((((_ublock)._um)[clamp((i32(((((_ublock)._un)[1i])[3i])[1i])), 0, 1)])[2i])[2i], ((((_ublock)._um)[clamp((i32(((((_ublock)._un)[1i])[3i])[1i])), 0, 1)])[3i])[2i]));
+  }
+}
+
+fn sbc3() -> f32
+{
+  (sbc0) = (ANGLE_assignPriv_0(&_ux, 1i));
+  return ((((_ublock)._um)[clamp((sbc0), 0, 1)])[1i])[1i];
+}
+)";
+    compile(shaderString);
     EXPECT_TRUE(foundInCode(mainString.c_str())) << outputCode(SH_WGSL_OUTPUT);
 }
