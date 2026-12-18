@@ -168,7 +168,7 @@ public:
 
     virtual bool isAwaitingTrigger() const { return m_trigger && !m_hasBeenTriggered; }
     bool hasBeenTriggered() const { return m_hasBeenTriggered; }
-    bool isHeldAtStartByTrigger() const;
+    bool isHeldAtStartByTrigger() const { return m_isHeldAtStartByTrigger; }
     bool isTriggerDisarmed() const { return m_isTriggerDisarmed; }
     void triggerDidTransition(AnimationTriggerTransition);
 
@@ -216,6 +216,8 @@ protected:
 
     enum class AutoRewind : bool { No, Yes };
     ExceptionOr<void> play(AutoRewind);
+
+    void holdAtStartForTrigger();
 
 private:
     enum class DidSeek : bool { No, Yes };
@@ -283,7 +285,7 @@ private:
     bool m_autoAlignStartTime { false };
     bool m_hasBeenTriggered { false };
     bool m_isTriggerDisarmed { false };
-    bool m_wasResetByTrigger { false };
+    bool m_isHeldAtStartByTrigger { false };
     TimeToRunPendingTask m_timeToRunPendingPlayTask { TimeToRunPendingTask::NotScheduled };
     TimeToRunPendingTask m_timeToRunPendingPauseTask { TimeToRunPendingTask::NotScheduled };
     ReplaceState m_replaceState { ReplaceState::Active };

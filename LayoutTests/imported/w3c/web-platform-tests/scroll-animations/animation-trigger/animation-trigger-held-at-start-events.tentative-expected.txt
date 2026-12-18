@@ -1,0 +1,7 @@
+
+PASS A running animation that gains a trigger is not held at its start
+PASS A paused animation that gains a trigger is not held at its start
+PASS An animation whose trigger activates with a none action remains held at its start
+PASS Seeking an animation awaiting its trigger releases it from its start
+PASS Seeking an animation reset by its trigger releases it from its start
+

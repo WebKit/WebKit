@@ -432,6 +432,7 @@ ExceptionOr<void> WebAnimation::setBindingsStartTime(const std::optional<WebAnim
     if (!isTimeValid(startTime))
         return Exception { ExceptionCode::TypeError };
     setStartTime(startTime);
+    m_isHeldAtStartByTrigger = false;
     return { };
 }
 
@@ -494,7 +495,10 @@ ExceptionOr<void> WebAnimation::setBindingsCurrentTime(const std::optional<WebAn
 {
     if (!isTimeValid(currentTime))
         return Exception { ExceptionCode::TypeError };
-    return setCurrentTime(currentTime);
+    if (auto result = setCurrentTime(currentTime); result.hasException())
+        return result;
+    m_isHeldAtStartByTrigger = false;
+    return { };
 }
 
 std::optional<WebAnimationTime> WebAnimation::currentTime(UseCachedCurrentTime useCachedCurrentTime) const
@@ -845,6 +849,7 @@ WebAnimationTime WebAnimation::effectEndTime() const
 void WebAnimation::cancel(Silently silently)
 {
     m_isTriggerDisarmed = true;
+    m_isHeldAtStartByTrigger = false;
     setTrigger(nullptr);
 
     LOG_WITH_STREAM(Animations, stream << "WebAnimation " << this << " cancel() (current time is " << currentTime() << ")");
@@ -1008,6 +1013,8 @@ ExceptionOr<void> WebAnimation::finish()
     // 1. If animation's effective playback rate is zero, or if animation's effective playback rate > 0 and target effect end is infinity, throw an InvalidStateError and abort these steps.
     if (!effectivePlaybackRate() || (effectivePlaybackRate() > 0 && effectEndTime().isInfinity()))
         return Exception { ExceptionCode::InvalidStateError };
+
+    m_isHeldAtStartByTrigger = false;
 
     // 2. Apply any pending playback rate to animation.
     applyPendingPlaybackRate();
@@ -1200,7 +1207,7 @@ ExceptionOr<void> WebAnimation::play(AutoRewind autoRewind)
 {
     LOG_WITH_STREAM(Animations, stream << "WebAnimation " << this << " play(autoRewind " << (autoRewind == AutoRewind::Yes) << ") (current time is " << currentTime() << ")");
 
-    m_wasResetByTrigger = false;
+    m_isHeldAtStartByTrigger = false;
 
     // Playing an animation
     // https://drafts.csswg.org/web-animations-2/#playing-an-animation-section
@@ -1619,9 +1626,10 @@ void WebAnimation::triggerDidTransition(AnimationTriggerTransition transition)
         runTriggerAction(deactivationAction);
 }
 
-bool WebAnimation::isHeldAtStartByTrigger() const
+void WebAnimation::holdAtStartForTrigger()
 {
-    return isAwaitingTrigger() || (m_wasResetByTrigger && playState() == PlayState::Paused);
+    pause();
+    m_isHeldAtStartByTrigger = true;
 }
 
 void WebAnimation::runTriggerAction(AnimationTriggerAction action)
@@ -1655,8 +1663,7 @@ void WebAnimation::runTriggerAction(AnimationTriggerAction action)
         return;
     case AnimationTriggerAction::Reset:
         setCurrentTime(zeroTime());
-        pause();
-        m_wasResetByTrigger = true;
+        holdAtStartForTrigger();
         return;
     case AnimationTriggerAction::Replay:
         setCurrentTime(zeroTime());
