@@ -139,7 +139,7 @@ Ref<OffscreenCanvas> OffscreenCanvas::create(ScriptExecutionContext& scriptExecu
 
 Ref<OffscreenCanvas> OffscreenCanvas::create(ScriptExecutionContext& scriptExecutionContext, PlaceholderRenderingContext& placeholder)
 {
-    Ref offscreen = adoptRef(*new OffscreenCanvas(scriptExecutionContext, placeholder.size(), LocalPlaceholderRenderingContextSource::create(placeholder)));
+    Ref offscreen = adoptRef(*new OffscreenCanvas(scriptExecutionContext, placeholder.size(), PlaceholderRenderingContextSource::create(placeholder)));
     Ref canvas = placeholder.canvas();
     offscreen->m_inheritedLanguage = canvas->effectiveLang();
     offscreen->m_inheritedDirection = canvas->effectiveTextDirection();

@@ -34,7 +34,6 @@
 #include <atomic>
 #include <wtf/Markable.h>
 #include <wtf/TZoneMalloc.h>
-#include <wtf/WeakPtr.h>
 
 namespace WebCore {
 
@@ -75,40 +74,6 @@ private:
     bool m_frameBuffersRequested WTF_GUARDED_BY_LOCK(m_lock) { false };
     std::atomic<bool> m_needsFrameNotifications { false };
     Function<void()> m_recommitHandler WTF_GUARDED_BY_LOCK(m_lock);
-};
-
-// The source for an OffscreenCanvas, on any thread. Only the OffscreenCanvas holds it.
-class LocalPlaceholderRenderingContextSource final : public PlaceholderRenderingContextSource {
-    WTF_MAKE_TZONE_ALLOCATED(LocalPlaceholderRenderingContextSource);
-public:
-    NODELETE static Ref<LocalPlaceholderRenderingContextSource> create(PlaceholderRenderingContext&);
-
-    void setPlaceholderBuffer(ImageBuffer&, bool originClean, bool opaque, const std::optional<IntRect>& dirtyRect) final;
-#if PLATFORM(COCOA)
-    bool setPlaceholderSurface(const MachSendRight&, ContentsFormat, const IntSize&, bool originClean, bool opaque) final;
-#elif USE(COORDINATED_GRAPHICS)
-    void prepareContentsDisplayDelegate(GraphicsLayerContentsDisplayDelegate&) final;
-    bool acceptsDisplayBuffer() const final;
-    bool setPlaceholderDisplayBuffer(std::unique_ptr<CoordinatedPlatformLayerBuffer>&&, const IntSize&, bool originClean, bool opaque, const std::optional<IntRect>& dirtyRect) final;
-#endif
-    void setRecommitHandler(Function<void()>&&) final;
-
-private:
-    explicit LocalPlaceholderRenderingContextSource(PlaceholderRenderingContext&);
-
-    void setPlaceholderFrameWithoutBuffer(const IntSize&, PlaceholderFrameIdentifier, bool originClean, bool opaque);
-
-    WeakPtr<PlaceholderRenderingContext> m_placeholder; // For main thread use.
-    const Ref<PlaceholderLayerContents> m_layerContents;
-    PlaceholderFrameIdentifier m_lastFrame; // For OffscreenCanvas holder thread use (main or worker).
-    struct PlaceholderState {
-        IntSize size;
-        bool originClean { true };
-        bool opaque { false };
-
-        friend bool operator==(const PlaceholderState&, const PlaceholderState&) = default;
-    };
-    std::optional<PlaceholderState> m_lastPlaceholderState;
 };
 
 class PlaceholderRenderingContext final : public CanvasRenderingContext {

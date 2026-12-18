@@ -135,20 +135,22 @@ std::optional<PlatformLayerIdentifier> PlaceholderLayerContents::attach(Graphics
     return protect(m_delegate)->destinationLayerID();
 }
 
-WTF_MAKE_TZONE_ALLOCATED_IMPL(LocalPlaceholderRenderingContextSource);
+WTF_MAKE_TZONE_ALLOCATED_IMPL(PlaceholderRenderingContextSource);
 
-Ref<LocalPlaceholderRenderingContextSource> LocalPlaceholderRenderingContextSource::create(PlaceholderRenderingContext& context)
+Ref<PlaceholderRenderingContextSource> PlaceholderRenderingContextSource::create(PlaceholderRenderingContext& context)
 {
-    return adoptRef(*new LocalPlaceholderRenderingContextSource(context));
+    return adoptRef(*new PlaceholderRenderingContextSource(context));
 }
 
-LocalPlaceholderRenderingContextSource::LocalPlaceholderRenderingContextSource(PlaceholderRenderingContext& placeholder)
+PlaceholderRenderingContextSource::PlaceholderRenderingContextSource(PlaceholderRenderingContext& placeholder)
     : m_placeholder(placeholder)
     , m_layerContents(placeholder.layerContents())
 {
 }
 
-void LocalPlaceholderRenderingContextSource::setPlaceholderBuffer(ImageBuffer& imageBuffer, bool originClean, bool opaque, const std::optional<IntRect>& dirtyRect)
+PlaceholderRenderingContextSource::~PlaceholderRenderingContextSource() = default;
+
+void PlaceholderRenderingContextSource::setPlaceholderBuffer(ImageBuffer& imageBuffer, bool originClean, bool opaque, const std::optional<IntRect>& dirtyRect)
 {
     auto frame = m_lastFrame.increment();
     m_layerContents->copyFrame(imageBuffer, opaque, frame, dirtyRect);
@@ -182,7 +184,7 @@ void LocalPlaceholderRenderingContextSource::setPlaceholderBuffer(ImageBuffer& i
 }
 
 #if PLATFORM(COCOA)
-bool LocalPlaceholderRenderingContextSource::setPlaceholderSurface(const MachSendRight& surface, ContentsFormat contentsFormat, const IntSize& size, bool originClean, bool opaque)
+bool PlaceholderRenderingContextSource::setPlaceholderSurface(const MachSendRight& surface, ContentsFormat contentsFormat, const IntSize& size, bool originClean, bool opaque)
 {
     if (m_layerContents->needsFrameBuffers())
         return false;
@@ -193,17 +195,17 @@ bool LocalPlaceholderRenderingContextSource::setPlaceholderSurface(const MachSen
     return true;
 }
 #elif USE(COORDINATED_GRAPHICS)
-void LocalPlaceholderRenderingContextSource::prepareContentsDisplayDelegate(GraphicsLayerContentsDisplayDelegate& delegate)
+void PlaceholderRenderingContextSource::prepareContentsDisplayDelegate(GraphicsLayerContentsDisplayDelegate& delegate)
 {
     m_layerContents->prepareContentsDisplayDelegate(delegate);
 }
 
-bool LocalPlaceholderRenderingContextSource::acceptsDisplayBuffer() const
+bool PlaceholderRenderingContextSource::acceptsDisplayBuffer() const
 {
     return !m_layerContents->needsFrameBuffers();
 }
 
-bool LocalPlaceholderRenderingContextSource::setPlaceholderDisplayBuffer(std::unique_ptr<CoordinatedPlatformLayerBuffer>&& buffer, const IntSize& size, bool originClean, bool opaque, const std::optional<IntRect>& dirtyRect)
+bool PlaceholderRenderingContextSource::setPlaceholderDisplayBuffer(std::unique_ptr<CoordinatedPlatformLayerBuffer>&& buffer, const IntSize& size, bool originClean, bool opaque, const std::optional<IntRect>& dirtyRect)
 {
     auto frame = m_lastFrame.increment();
     if (!m_layerContents->displayBuffer(WTF::move(buffer), frame, dirtyRect))
@@ -213,12 +215,12 @@ bool LocalPlaceholderRenderingContextSource::setPlaceholderDisplayBuffer(std::un
 }
 #endif
 
-void LocalPlaceholderRenderingContextSource::setRecommitHandler(Function<void()>&& handler)
+void PlaceholderRenderingContextSource::setRecommitHandler(Function<void()>&& handler)
 {
     m_layerContents->setRecommitHandler(WTF::move(handler));
 }
 
-void LocalPlaceholderRenderingContextSource::setPlaceholderFrameWithoutBuffer(const IntSize& size, PlaceholderFrameIdentifier frame, bool originClean, bool opaque)
+void PlaceholderRenderingContextSource::setPlaceholderFrameWithoutBuffer(const IntSize& size, PlaceholderFrameIdentifier frame, bool originClean, bool opaque)
 {
 #if USE(COORDINATED_GRAPHICS) && !USE(TEXTURE_MAPPER)
     // The frame is already on the layer, so the placeholder only needs to hear about state changes, or for observers.

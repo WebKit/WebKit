@@ -27,46 +27,65 @@
 
 #if ENABLE(OFFSCREEN_CANVAS)
 
+#include <WebCore/IntSize.h>
+#include <WebCore/PlaceholderFrameIdentifier.h>
 #include <memory>
 #include <optional>
 #include <wtf/Forward.h>
 #include <wtf/Function.h>
 #include <wtf/Noncopyable.h>
+#include <wtf/TZoneMalloc.h>
 #include <wtf/ThreadSafeRefCounted.h>
+#include <wtf/WeakPtr.h>
 
 namespace WebCore {
 
 class ImageBuffer;
 class IntRect;
-class IntSize;
+class PlaceholderLayerContents;
+class PlaceholderRenderingContext;
 #if USE(COORDINATED_GRAPHICS)
 class CoordinatedPlatformLayerBuffer;
 class GraphicsLayerContentsDisplayDelegate;
 #endif
 enum class ContentsFormat : uint8_t;
 
-// Thread-safe interface to submit frames from an OffscreenCanvas to the placeholder rendering context
-// of the canvas element it was transferred from.
-class PlaceholderRenderingContextSource : public ThreadSafeRefCounted<PlaceholderRenderingContextSource, WTF::DestructionThread::Main> {
+// Submits the frames of an OffscreenCanvas, from any thread, to the placeholder rendering context of
+// the canvas element it was transferred from. Only the OffscreenCanvas holds it.
+class PlaceholderRenderingContextSource final : public ThreadSafeRefCounted<PlaceholderRenderingContextSource, WTF::DestructionThread::Main> {
+    WTF_MAKE_TZONE_ALLOCATED(PlaceholderRenderingContextSource);
     WTF_MAKE_NONCOPYABLE(PlaceholderRenderingContextSource);
 public:
-    virtual ~PlaceholderRenderingContextSource() = default;
+    NODELETE static Ref<PlaceholderRenderingContextSource> create(PlaceholderRenderingContext&);
+    ~PlaceholderRenderingContextSource();
 
     // Called by the offscreen context to submit the frame. A null dirty rect means everything changed.
-    virtual void setPlaceholderBuffer(ImageBuffer&, bool originClean, bool opaque, const std::optional<IntRect>& dirtyRect) = 0;
-
+    void setPlaceholderBuffer(ImageBuffer&, bool originClean, bool opaque, const std::optional<IntRect>& dirtyRect);
 #if PLATFORM(COCOA)
-    virtual bool setPlaceholderSurface(const MachSendRight&, ContentsFormat, const IntSize&, bool, bool) { return false; }
+    bool setPlaceholderSurface(const MachSendRight&, ContentsFormat, const IntSize&, bool originClean, bool opaque);
 #elif USE(COORDINATED_GRAPHICS)
-    virtual void prepareContentsDisplayDelegate(GraphicsLayerContentsDisplayDelegate&) { }
-    virtual bool acceptsDisplayBuffer() const { return false; }
-    virtual bool setPlaceholderDisplayBuffer(std::unique_ptr<CoordinatedPlatformLayerBuffer>&&, const IntSize&, bool, bool, const std::optional<IntRect>&) { return false; }
+    void prepareContentsDisplayDelegate(GraphicsLayerContentsDisplayDelegate&);
+    bool acceptsDisplayBuffer() const;
+    bool setPlaceholderDisplayBuffer(std::unique_ptr<CoordinatedPlatformLayerBuffer>&&, const IntSize&, bool originClean, bool opaque, const std::optional<IntRect>& dirtyRect);
 #endif
+    void setRecommitHandler(Function<void()>&&);
 
-    virtual void setRecommitHandler(Function<void()>&&) { }
+private:
+    explicit PlaceholderRenderingContextSource(PlaceholderRenderingContext&);
 
-protected:
-    PlaceholderRenderingContextSource() = default;
+    void setPlaceholderFrameWithoutBuffer(const IntSize&, PlaceholderFrameIdentifier, bool originClean, bool opaque);
+
+    WeakPtr<PlaceholderRenderingContext> m_placeholder; // For main thread use.
+    const Ref<PlaceholderLayerContents> m_layerContents;
+    PlaceholderFrameIdentifier m_lastFrame; // For OffscreenCanvas holder thread use (main or worker).
+    struct PlaceholderState {
+        IntSize size;
+        bool originClean { true };
+        bool opaque { false };
+
+        friend bool operator==(const PlaceholderState&, const PlaceholderState&) = default;
+    };
+    std::optional<PlaceholderState> m_lastPlaceholderState;
 };
 
 } // namespace WebCore
