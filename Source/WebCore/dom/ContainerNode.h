@@ -75,6 +75,8 @@ public:
     void parserRemoveChild(Node&);
     void parserInsertBefore(Node& newChild, Node& refChild);
 
+    bool isFinishedParsingChildren() const { return isParsingChildrenFinished(); }
+
     WEBCORE_EXPORT void removeChildren();
 
     void takeAllChildrenFrom(ContainerNode*);

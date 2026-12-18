@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html>
+<body>
+<script src="../../resources/testharness.js"></script>
+<script src="../../resources/testharnessreport.js"></script>
+<script>
+const red = 'rgb(255, 0, 0)';
+const green = 'rgb(0, 128, 0)';
+const colorsWhileParsing = { };
+
+function colorOf(hostId, id) {
+    return getComputedStyle(document.getElementById(hostId).shadowRoot.getElementById(id)).color;
+}
+
+function recordColorWhileParsing(hostId, id) {
+    colorsWhileParsing[hostId] = { id, color: colorOf(hostId, id) };
+}
+</script>
+
+<div id="last-of-type">
+<template shadowrootmode="open">
+    <style>div { color: red } div:last-of-type { color: green }</style>
+    <div id="a"></div>
+    <div id="b">
+        <script>recordColorWhileParsing('last-of-type', 'b')</script>
+    </div>
+</template>
+</div>
+
+<div id="last-child">
+    <template shadowrootmode="open">
+        <style>div { color: red } :last-child { color: green }</style>
+        <div id="a"></div>
+        <div id="b">
+            <script>recordColorWhileParsing('last-child', 'b')</script>
+        </div>
+    </template>
+</div>
+
+<div id="nth-last-child">
+    <template shadowrootmode="open">
+        <style>div { color: red } :nth-last-child(2) { color: green }</style>
+        <div id="a"></div>
+        <div id="b"></div>
+        <div id="c">
+            <script>recordColorWhileParsing('nth-last-child', 'b')</script>
+        </div>
+    </template>
+</div>
+
+<div id="only-of-type">
+    <template shadowrootmode="open">
+        <style>div { color: red } div:only-of-type { color: green }</style>
+        <div id="a">
+            <script>recordColorWhileParsing('only-of-type', 'a')</script>
+        </div>
+    </template>
+</div>
+
+<div id="previous-last-of-type">
+    <template shadowrootmode="open">
+        <style>div { color: red } div:last-of-type { color: green }</style>
+        <div id="a">
+            <script>recordColorWhileParsing('previous-last-of-type', 'a')</script>
+        </div>
+        <div id="b"></div>
+    </template>
+</div>
+
+<script>
+function testHoldBack(hostId, afterParsing) {
+    test(() => {
+        const { id, color } = colorsWhileParsing[hostId];
+        assert_equals(color, red, `#${id} while parsing`);
+        for (const [id, color] of Object.entries(afterParsing))
+            assert_equals(colorOf(hostId, id), color, `#${id} after parsing`);
+    }, `${hostId}: doesn't match while the declarative shadow root is parsed, and matches after`);
+}
+
+testHoldBack('last-of-type', { a: red, b: green });
+testHoldBack('last-child', { a: red, b: green });
+testHoldBack('nth-last-child', { a: red, b: green, c: red });
+testHoldBack('only-of-type', { a: green });
+testHoldBack('previous-last-of-type', { a: red, b: green });
+</script>
+</body>
+</html>
