@@ -1594,8 +1594,9 @@ void NetworkResourceLoader::continueDidReceiveResponseAfterLocalNetworkAccessChe
         }
 
         // We wait to receive message NetworkResourceLoader::ContinueDidReceiveResponse before continuing a load for
-        // a main resource because the embedding client must decide whether to allow the load.
-        bool willWaitForContinueDidReceiveResponse = isMainResource();
+        // a main resource (or a main-resource prefetch that a navigation may join) because the embedding client
+        // must decide whether to allow the load.
+        bool willWaitForContinueDidReceiveResponse = needsContinueDidReceiveResponseMessage();
         LOADER_RELEASE_LOG("didReceiveResponse: Sending WebResourceLoader::DidReceiveResponse IPC (willWaitForContinueDidReceiveResponse=%d)", willWaitForContinueDidReceiveResponse);
         removeResolvedCNAMEChainIfNotNeeded(response);
         sendDidReceiveResponseWithPotentialProcessSwap(response, privateRelayed, willWaitForContinueDidReceiveResponse);
@@ -2638,7 +2639,7 @@ void NetworkResourceLoader::continueDidRetrieveCacheEntryAfterLocalNetworkAccess
         return;
     }
 
-    bool needsContinueDidReceiveResponseMessage = isMainResource();
+    bool needsContinueDidReceiveResponseMessage = this->needsContinueDidReceiveResponseMessage();
     LOADER_RELEASE_LOG("didRetrieveCacheEntry: Sending WebResourceLoader::DidReceiveResponse IPC (needsContinueDidReceiveResponseMessage=%d)", needsContinueDidReceiveResponseMessage);
     removeResolvedCNAMEChainIfNotNeeded(response);
     sendDidReceiveResponseWithPotentialProcessSwap(response, entry->privateRelayed(), needsContinueDidReceiveResponseMessage);

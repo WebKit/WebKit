@@ -336,7 +336,8 @@ void WebSWContextManagerConnection::startFetch(SWServerConnectionIdentifier serv
         serviceWorkerThreadProxy->setLastNavigationWasAppInitiated(isAppInitiated);
     });
 
-    bool needsContinueDidReceiveResponseMessage = request.requester() == ResourceRequestRequester::Main;
+    bool needsContinueDidReceiveResponseMessage = request.requester() == ResourceRequestRequester::Main
+        || (options.mode == FetchOptions::Mode::Navigate && options.destination == FetchOptions::Destination::Document);
     auto client = WebServiceWorkerFetchTaskClient::create(m_connectionToNetworkProcess.copyRef(), serviceWorkerIdentifier, serverConnectionIdentifier, fetchIdentifier, needsContinueDidReceiveResponseMessage);
     if (needsContinueDidReceiveResponseMessage)
         m_ongoingNavigationFetchTasks.add({ serverConnectionIdentifier, fetchIdentifier }, Ref { client });
