@@ -492,8 +492,11 @@ public:
     unsigned numLocals() const { return m_numLocals; }
     unsigned localSizeToAlloc() const { return m_localSizeToAlloc; }
     unsigned rethrowSlots() const { return m_numRethrowSlotsToAlloc; }
-    unsigned maxFrameSizeInV128() const { return m_maxFrameSizeInV128; }
+
+    // Counts that other tiers use to size their own frames.
     unsigned maxCalleeStackSize() const { return m_maxCalleeStackSize; }
+    unsigned maxStackSize() const { return m_maxStackSize; }
+    unsigned maxTryDepth() const { return m_maxTryDepth; }
 
     const Vector<FunctionSpaceIndex>& callTargets() const LIFETIME_BOUND { return m_callTargets; }
     unsigned numCallProfiles() const { return m_callTargets.size(); }
@@ -530,8 +533,10 @@ private:
     unsigned m_numRethrowSlotsToAlloc;
     unsigned m_numLocals;
     unsigned m_numArgumentsOnStack;
-    unsigned m_maxFrameSizeInV128;
+    unsigned m_stackCheckSizeInV128; // Only for IPInt's own stack overflow check.
     unsigned m_maxCalleeStackSize;
+    unsigned m_maxStackSize;
+    unsigned m_maxTryDepth;
     mutable unsigned m_codeHash { 0 };
 
     IPIntTierUpCounter m_tierUpCounter;

@@ -322,8 +322,10 @@ IPIntCallee::IPIntCallee(FunctionIPIntMetadataGenerator& generator, FunctionSpac
     , m_numRethrowSlotsToAlloc(generator.m_numAlignedRethrowSlots)
     , m_numLocals(generator.m_numLocals)
     , m_numArgumentsOnStack(generator.m_numArgumentsOnStack)
-    , m_maxFrameSizeInV128(generator.m_maxFrameSizeInV128)
+    , m_stackCheckSizeInV128(generator.m_stackCheckSizeInV128)
     , m_maxCalleeStackSize(generator.m_maxCalleeStackSize)
+    , m_maxStackSize(generator.m_maxStackSize)
+    , m_maxTryDepth(generator.m_maxTryDepth)
     , m_tierUpCounter(WTF::move(generator.m_tierUpCounter))
 {
     if (size_t count = generator.m_exceptionHandlers.size()) {

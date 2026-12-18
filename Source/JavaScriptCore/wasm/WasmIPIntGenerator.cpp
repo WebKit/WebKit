@@ -2990,9 +2990,11 @@ std::unique_ptr<FunctionIPIntMetadataGenerator> IPIntGenerator::finalize()
     if (m_metadata->m_numLocals % 2)
         m_metadata->m_localInitBytecode.append(0);
 
-    m_metadata->m_maxFrameSizeInV128 = m_metadata->m_numLocals;
-    m_metadata->m_maxFrameSizeInV128 += m_metadata->m_numAlignedRethrowSlots;
-    m_metadata->m_maxFrameSizeInV128 += m_maxStackSize;
+    m_metadata->m_stackCheckSizeInV128 = m_metadata->m_numLocals;
+    m_metadata->m_stackCheckSizeInV128 += m_metadata->m_numAlignedRethrowSlots;
+    m_metadata->m_stackCheckSizeInV128 += m_maxStackSize;
+    m_metadata->m_maxStackSize = m_maxStackSize;
+    m_metadata->m_maxTryDepth = m_maxTryDepth;
     if (m_metadata->m_callTargets.size() < m_parser->numCallProfiles())
         m_metadata->m_callTargets.insertFill(m_metadata->m_callTargets.size(), FunctionSpaceIndex { }, m_parser->numCallProfiles() - m_metadata->m_callTargets.size());
 
