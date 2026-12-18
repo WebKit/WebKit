@@ -13,6 +13,8 @@
 #include <stdint.h>
 #include <algorithm>
 #include <array>
+#include <bit>
+#include <functional>
 #include <thread>
 
 using namespace angle;
@@ -3567,12 +3569,9 @@ TEST_P(BufferUpdateOrderTest, VertexBufferUsedInSharedContextOnOtherThreadBetwee
 }
 
 class BufferUpdateOrderTestES3 : public BufferUpdateOrderTest
-{};
-
-// Tests glBufferSubData of a uniform buffer between two draws to the same framebuffer.
-TEST_P(BufferUpdateOrderTestES3, UniformBufferSubDataBetweenDraws)
 {
-    constexpr char kFS[] = R"(#version 300 es
+  protected:
+    static constexpr char kUniformBlockFS[] = R"(#version 300 es
 precision mediump float;
 uniform Block
 {
@@ -3583,32 +3582,163 @@ void main()
 {
     fragColor = color;
 })";
-    ANGLE_GL_PROGRAM(program, essl3_shaders::vs::Simple(), kFS);
-    glUseProgram(program);
-    GLint positionLocation = glGetAttribLocation(program, essl3_shaders::PositionAttrib());
-    ASSERT_NE(positionLocation, -1);
-    GLuint blockIndex = glGetUniformBlockIndex(program, "Block");
-    ASSERT_NE(blockIndex, GL_INVALID_INDEX);
-    glUniformBlockBinding(program, blockIndex, 0);
 
+    // Uses |program|, a program of kUniformBlockFS whose block is at the uniform buffer binding 0,
+    // with a vertex buffer of the left and the right quads.
+    void setUpUniformBlockProgram(GLuint program, GLuint vertexBuffer)
+    {
+        glUseProgram(program);
+        GLint positionLocation = glGetAttribLocation(program, essl3_shaders::PositionAttrib());
+        ASSERT_NE(positionLocation, -1);
+        GLuint blockIndex = glGetUniformBlockIndex(program, "Block");
+        ASSERT_NE(blockIndex, GL_INVALID_INDEX);
+        glUniformBlockBinding(program, blockIndex, 0);
+
+        glBindBuffer(GL_ARRAY_BUFFER, vertexBuffer);
+        glBufferData(GL_ARRAY_BUFFER, sizeof(kLeftRightQuads), kLeftRightQuads.data(),
+                     GL_STATIC_DRAW);
+        bindVertexBuffer(vertexBuffer, positionLocation);
+    }
+
+    // Draws the left half with the color of a uniform buffer of blue at the binding 0, runs
+    // |update| with the uniform buffer, and draws the right half, which expects |rightColor|.
+    void testUniformBufferUpdateBetweenDraws(
+        const std::function<void(GLuint program, GLuint buffer)> &update,
+        const GLColor &rightColor)
+    {
+        ANGLE_GL_PROGRAM(program, essl3_shaders::vs::Simple(), kUniformBlockFS);
+        GLBuffer vertexBuffer;
+        setUpUniformBlockProgram(program, vertexBuffer);
+
+        const angle::Vector4 kBlue = GLColor::blue.toNormalizedVector();
+        GLBuffer uniformBuffer;
+        glBindBuffer(GL_UNIFORM_BUFFER, uniformBuffer);
+        glBufferData(GL_UNIFORM_BUFFER, sizeof(kBlue), kBlue.data(), GL_DYNAMIC_DRAW);
+        glBindBufferBase(GL_UNIFORM_BUFFER, 0, uniformBuffer);
+        glDrawArrays(GL_TRIANGLES, 0, 6);
+
+        update(program, uniformBuffer);
+        glDrawArrays(GL_TRIANGLES, 6, 6);
+        ASSERT_GL_NO_ERROR();
+
+        expectHalves(GLColor::blue, rightColor);
+    }
+};
+
+// Tests glBufferSubData of a uniform buffer between two draws to the same framebuffer.
+TEST_P(BufferUpdateOrderTestES3, UniformBufferSubDataBetweenDraws)
+{
+    testUniformBufferUpdateBetweenDraws(
+        [](GLuint, GLuint) {
+            const angle::Vector4 kRed = GLColor::red.toNormalizedVector();
+            glBufferSubData(GL_UNIFORM_BUFFER, 0, sizeof(kRed), kRed.data());
+        },
+        GLColor::red);
+}
+
+// Tests a glBufferSubData of a uniform buffer whose offset and size are not multiples of 4 between
+// two draws. It writes the green component of the color.
+TEST_P(BufferUpdateOrderTestES3, UniformBufferUnalignedSubDataBetweenDraws)
+{
+    testUniformBufferUpdateBetweenDraws(
+        [](GLuint, GLuint) {
+            const GLfloat kOne = 1.0f;
+            const std::array<GLubyte, sizeof(kOne)> bytes =
+                std::bit_cast<std::array<GLubyte, sizeof(kOne)>>(kOne);
+            glBufferSubData(GL_UNIFORM_BUFFER, sizeof(GLfloat), 1, bytes.data());
+            glBufferSubData(GL_UNIFORM_BUFFER, sizeof(GLfloat) + 1, 3, bytes.data() + 1);
+        },
+        GLColor::cyan);
+}
+
+// Tests glBufferData of the same size of a uniform buffer between two draws to the same
+// framebuffer.
+TEST_P(BufferUpdateOrderTestES3, UniformBufferDataBetweenDraws)
+{
+    testUniformBufferUpdateBetweenDraws(
+        [](GLuint, GLuint) {
+            const angle::Vector4 kRed = GLColor::red.toNormalizedVector();
+            glBufferData(GL_UNIFORM_BUFFER, sizeof(kRed), kRed.data(), GL_DYNAMIC_DRAW);
+        },
+        GLColor::red);
+}
+
+// Tests glBufferData of another size of a uniform buffer between two draws to the same framebuffer.
+TEST_P(BufferUpdateOrderTestES3, UniformBufferDataOtherSizeBetweenDraws)
+{
+    testUniformBufferUpdateBetweenDraws(
+        [](GLuint, GLuint) {
+            std::array<angle::Vector4, 64> colors;
+            colors.fill(GLColor::green.toNormalizedVector());
+            colors[0] = GLColor::red.toNormalizedVector();
+            glBufferData(GL_UNIFORM_BUFFER, sizeof(colors), colors.data(), GL_DYNAMIC_DRAW);
+        },
+        GLColor::red);
+}
+
+// Tests glBufferData of a uniform buffer between two draws, with a draw to another framebuffer in
+// between, which is in another render pass on the backends that use render passes.
+TEST_P(BufferUpdateOrderTestES3, UniformBufferDataBetweenDrawsInOtherRenderPass)
+{
+    OtherFramebuffer other;
     GLBuffer vertexBuffer;
-    glBindBuffer(GL_ARRAY_BUFFER, vertexBuffer);
-    glBufferData(GL_ARRAY_BUFFER, sizeof(kLeftRightQuads), kLeftRightQuads.data(), GL_STATIC_DRAW);
-    bindVertexBuffer(vertexBuffer, positionLocation);
+    testUniformBufferUpdateBetweenDraws(
+        [&](GLuint program, GLuint) {
+            drawToOtherFramebuffer(&other);
+            setUpUniformBlockProgram(program, vertexBuffer);
+            const angle::Vector4 kRed = GLColor::red.toNormalizedVector();
+            glBufferData(GL_UNIFORM_BUFFER, sizeof(kRed), kRed.data(), GL_DYNAMIC_DRAW);
+        },
+        GLColor::red);
+}
 
-    const angle::Vector4 kBlue = GLColor::blue.toNormalizedVector();
-    const angle::Vector4 kRed  = GLColor::red.toNormalizedVector();
-    GLBuffer uniformBuffer;
-    glBindBuffer(GL_UNIFORM_BUFFER, uniformBuffer);
-    glBufferData(GL_UNIFORM_BUFFER, sizeof(kBlue), kBlue.data(), GL_DYNAMIC_DRAW);
-    glBindBufferBase(GL_UNIFORM_BUFFER, 0, uniformBuffer);
-    glDrawArrays(GL_TRIANGLES, 0, 6);
+// Tests binding another uniform buffer to the binding of the block between two draws.
+TEST_P(BufferUpdateOrderTestES3, UniformBufferBindingChangeBetweenDraws)
+{
+    GLBuffer redBuffer;
+    testUniformBufferUpdateBetweenDraws(
+        [&](GLuint, GLuint) {
+            const angle::Vector4 kRed = GLColor::red.toNormalizedVector();
+            glBindBuffer(GL_UNIFORM_BUFFER, redBuffer);
+            glBufferData(GL_UNIFORM_BUFFER, sizeof(kRed), kRed.data(), GL_DYNAMIC_DRAW);
+            glBindBufferBase(GL_UNIFORM_BUFFER, 0, redBuffer);
+        },
+        GLColor::red);
+}
 
-    glBufferSubData(GL_UNIFORM_BUFFER, 0, sizeof(kRed), kRed.data());
-    glDrawArrays(GL_TRIANGLES, 6, 6);
-    ASSERT_GL_NO_ERROR();
+// Tests binding another range of the uniform buffer to the binding of the block between two draws.
+TEST_P(BufferUpdateOrderTestES3, UniformBufferRangeChangeBetweenDraws)
+{
+    testUniformBufferUpdateBetweenDraws(
+        [](GLuint, GLuint buffer) {
+            GLint alignment = 0;
+            glGetIntegerv(GL_UNIFORM_BUFFER_OFFSET_ALIGNMENT, &alignment);
+            ASSERT_GT(alignment, 0);
+            std::vector<angle::Vector4> colors(
+                2 * std::max<size_t>(1, alignment / sizeof(angle::Vector4)),
+                GLColor::green.toNormalizedVector());
+            const size_t redIndex = alignment / sizeof(angle::Vector4);
+            colors[redIndex]      = GLColor::red.toNormalizedVector();
+            glBufferData(GL_UNIFORM_BUFFER, colors.size() * sizeof(angle::Vector4), colors.data(),
+                         GL_DYNAMIC_DRAW);
+            glBindBufferRange(GL_UNIFORM_BUFFER, 0, buffer, alignment, sizeof(angle::Vector4));
+        },
+        GLColor::red);
+}
 
-    expectHalves(GLColor::blue, GLColor::red);
+// Tests changing the uniform buffer binding of the block between two draws.
+TEST_P(BufferUpdateOrderTestES3, UniformBlockBindingChangeBetweenDraws)
+{
+    GLBuffer redBuffer;
+    testUniformBufferUpdateBetweenDraws(
+        [&](GLuint program, GLuint) {
+            const angle::Vector4 kRed = GLColor::red.toNormalizedVector();
+            glBindBuffer(GL_UNIFORM_BUFFER, redBuffer);
+            glBufferData(GL_UNIFORM_BUFFER, sizeof(kRed), kRed.data(), GL_DYNAMIC_DRAW);
+            glBindBufferBase(GL_UNIFORM_BUFFER, 1, redBuffer);
+            glUniformBlockBinding(program, glGetUniformBlockIndex(program, "Block"), 1);
+        },
+        GLColor::red);
 }
 
 // Tests glCopyBufferSubData to a vertex buffer between two draws to the same framebuffer.
