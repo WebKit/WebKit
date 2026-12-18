@@ -1,0 +1,3 @@
+
+PASS @scope rules in a shadow root apply to elements slotted into a nested shadow host
+

@@ -1,0 +1,26 @@
+<!DOCTYPE html>
+<title>@scope in a shadow root applies to elements slotted into a nested shadow host</title>
+<link rel="help" href="https://drafts.csswg.org/css-cascade-6/#scoped-styles">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<div id="host"></div>
+<script>
+customElements.define('x-page', class extends HTMLElement {
+    constructor() {
+        super();
+        this.attachShadow({ mode: 'open' }).innerHTML = '<slot></slot>';
+    }
+});
+
+test(() => {
+    const root = host.attachShadow({ mode: 'open' });
+    root.innerHTML = `
+        <style>@scope (.a) { .t { color: rgb(0, 128, 0); } }</style>
+        <div class="a">
+            <x-page><span class="t" id="slotted">Slotted</span></x-page>
+            <span class="t" id="plain">Not slotted</span>
+        </div>`;
+    assert_equals(getComputedStyle(root.getElementById('slotted')).color, 'rgb(0, 128, 0)');
+    assert_equals(getComputedStyle(root.getElementById('plain')).color, 'rgb(0, 128, 0)');
+}, '@scope rules in a shadow root apply to elements slotted into a nested shadow host');
+</script>
