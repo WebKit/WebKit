@@ -5313,7 +5313,6 @@ imported/w3c/web-platform-tests/mixed-content/gen/sharedworker-module-data.meta/
 webkit.org/b/328474 media/track/track-paint-on-captions.html [ Pass Timeout ]
 webkit.org/b/328474 imported/w3c/web-platform-tests/webvtt/rendering/cues-with-video/processing-model/audio_has_no_subtitles.html [ ImageOnlyFailure Pass ]
 webkit.org/b/328474 media/track/in-band/track-in-band-srt-mkv-cues-added-once.html [ Failure Pass ]
-webkit.org/b/328474 http/tests/media/media-seeking-no-ranges-server.html [ Failure Pass ]
 webkit.org/b/328474 imported/w3c/web-platform-tests/webvtt/rendering/cues-with-video/processing-model/evil/non-standard-pseudo-elements.html [ Pass Timeout ]
 webkit.org/b/328311 [ Debug ] media/media-source/media-source-dropped-iframe.html [ Crash Pass ]
 
