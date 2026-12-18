@@ -4294,4 +4294,99 @@ TEST(WKDownload, CrossSiteTargetBlankDownloadDoesNotCrashNetworkProcess)
 }
 #endif // PLATFORM(MAC)
 
+TEST(WKDownload, DownloadJoinedToStreamingPrefetch)
+{
+    static constexpr auto main =
+        "<script type='speculationrules'>{\"prefetch\":[{\"source\":\"list\",\"urls\":[\"/report.txt\"]}]}</script>"
+        "<a id='dl' href='/report.txt'>download</a>"_s;
+
+    std::optional<Connection> prefetchConnection;
+    bool prefetchHeadersSent = false;
+    bool downloadRequestReceived = false;
+    HTTPServer server(HTTPServer::UseCoroutines::Yes, [&](Connection connection) -> ConnectionTask {
+        while (true) {
+            auto request = co_await connection.awaitableReceiveHTTPRequest();
+            auto path = HTTPServer::parsePath(request);
+            if (path == "/report.txt"_s) {
+                if (contains(request.span(), "Sec-Purpose: prefetch"_span)) {
+                    co_await connection.awaitableSend(
+                        "HTTP/1.1 200 OK\r\n"
+                        "Content-Type: text/plain\r\n"
+                        "Content-Disposition: attachment; filename=\"report.txt\"\r\n"
+                        "Transfer-Encoding: chunked\r\n"
+                        "Connection: close\r\n\r\n"
+                        "5\r\nPART1\r\n"_s);
+                    prefetchConnection = connection;
+                    prefetchHeadersSent = true;
+                    co_return;
+                }
+                downloadRequestReceived = true;
+                co_await connection.awaitableSend(HTTPResponse({
+                    { "Content-Type"_s, "text/plain"_s },
+                    { "Content-Disposition"_s, "attachment; filename=\"report.txt\""_s },
+                }, "PART1PART2"_s).serialize());
+                continue;
+            }
+            co_await connection.awaitableSend(HTTPResponse(main).serialize());
+        }
+    }, HTTPServer::Protocol::Https);
+
+    RetainPtr webView = adoptNS([[TestWKWebView alloc] initWithFrame:CGRectMake(0, 0, 320, 500)]);
+    RetainPtr navigationDelegate = adoptNS([TestNavigationDelegate new]);
+    [navigationDelegate allowAnyTLSCertificate];
+    [webView setNavigationDelegate:navigationDelegate.get()];
+
+    [webView loadRequest:server.request()];
+    [navigationDelegate waitForDidFinishNavigation];
+    while (!prefetchHeadersSent)
+        Util::spinRunLoop();
+    Util::runFor(0.1_s);
+
+    RetainPtr downloadDelegate = adoptNS([TestDownloadDelegate new]);
+    [downloadDelegate allowAnyTLSCertificate];
+    RetainPtr destinationURL = [NSURL fileURLWithPath:[NSTemporaryDirectory() stringByAppendingPathComponent:[NSString stringWithFormat:@"DownloadJoinedToStreamingPrefetch-%@.txt", NSUUID.UUID.UUIDString]]];
+    __block bool policyCalled = false;
+    __block bool becameDownload = false;
+    __block bool destinationCalled = false;
+    __block bool downloadFinished = false;
+    __block bool downloadFailed = false;
+
+    navigationDelegate.get().decidePolicyForNavigationResponse = ^(WKNavigationResponse *navigationResponse, void (^completionHandler)(WKNavigationResponsePolicy)) {
+        if ([navigationResponse.response.URL.path isEqualToString:@"/report.txt"]) {
+            policyCalled = true;
+            completionHandler(WKNavigationResponsePolicyDownload);
+            return;
+        }
+        completionHandler(WKNavigationResponsePolicyAllow);
+    };
+    navigationDelegate.get().navigationResponseDidBecomeDownload = ^(WKNavigationResponse *, WKDownload *download) {
+        becameDownload = true;
+        download.delegate = downloadDelegate.get();
+    };
+    downloadDelegate.get().decideDestinationUsingResponse = ^(WKDownload *, NSURLResponse *, NSString *, void (^completionHandler)(NSURL *)) {
+        destinationCalled = true;
+        completionHandler(destinationURL.get());
+    };
+    downloadDelegate.get().downloadDidFinish = ^(WKDownload *) {
+        downloadFinished = true;
+    };
+    downloadDelegate.get().didFailWithError = ^(WKDownload *, NSError *, NSData *) {
+        downloadFailed = true;
+    };
+
+    [webView evaluateJavaScript:@"document.getElementById('dl').click()" completionHandler:nil];
+    EXPECT_TRUE(Util::runFor(&downloadFinished, 3_s));
+    EXPECT_TRUE(policyCalled);
+    EXPECT_TRUE(becameDownload);
+    EXPECT_TRUE(downloadRequestReceived);
+    EXPECT_TRUE(destinationCalled);
+    EXPECT_FALSE(downloadFailed);
+    if (downloadFinished) {
+        RetainPtr data = [NSData dataWithContentsOfURL:destinationURL.get()];
+        RetainPtr contents = adoptNS([[NSString alloc] initWithData:data.get() encoding:NSUTF8StringEncoding]);
+        EXPECT_WK_STREQ(@"PART1PART2", contents.get());
+    }
+    [NSFileManager.defaultManager removeItemAtURL:destinationURL.get() error:nil];
+}
+
 }
