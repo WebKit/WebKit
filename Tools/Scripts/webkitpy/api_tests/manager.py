@@ -370,7 +370,7 @@ class Manager(object):
 
         _log.info(f'\nRetrying {pluralize(len(failing_tests), "unexpected failure")}')
         # One worker, like run-webkit-tests, so a test that only fails alongside others is reported as flaky.
-        retry_runner = Runner(self._port, self._stream, expectations=self._expectations, status=self._status)
+        retry_runner = Runner(self._port, self._stream, expectations=self._expectations, status=self._status, run_singly=True)
         retry_runner.run(failing_tests, num_workers=1)
 
         runner.results, flakies = Manager._merge_retry_results(runner.results, retry_runner.results)
