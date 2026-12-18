@@ -519,7 +519,7 @@ NS_ASSUME_NONNULL_END
     if (self.invalidated)
         return nil;
 
-    auto task = adoptNS([[WebCoreNSURLSessionDataTask alloc] initWithSession:self identifier:++_nextTaskIdentifier request:request targetDispatcher:_targetDispatcher.get()]);
+    RetainPtr task = adoptNS([[WebCoreNSURLSessionDataTask alloc] initWithSession:self identifier:++_nextTaskIdentifier request:request targetDispatcher:protect(_targetDispatcher).get()]);
     {
         Locker<Lock> locker(_dataTasksLock);
         _dataTasks.add(task.get());
@@ -1029,7 +1029,7 @@ void WebCoreNSURLSessionDataTaskClient::loadFinished(PlatformMediaResource& reso
     RetainPtr<WebCoreNSURLSessionDataTask> strongSelf { self };
     RetainPtr<WebCoreNSURLSession> strongSession { self.session };
     RetainPtr<NSError> strongError { error };
-    auto taskMetrics = adoptNS([[WebCoreNSURLSessionTaskMetrics alloc] _initWithMetrics:metrics.isolatedCopy() onTarget:_targetDispatcher.get()]);
+    RetainPtr taskMetrics = adoptNS([[WebCoreNSURLSessionTaskMetrics alloc] _initWithMetrics:metrics.isolatedCopy() onTarget:protect(_targetDispatcher).get()]);
     [strongSession addDelegateOperation:[strongSelf, strongSession, strongError, taskMetrics = WTF::move(taskMetrics), targetDispatcher = _targetDispatcher] () mutable {
         RetainPtr<id<NSURLSessionTaskDelegate>> delegate = (id<NSURLSessionTaskDelegate>)strongSession.get().delegate;
 

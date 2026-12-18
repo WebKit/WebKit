@@ -3552,7 +3552,7 @@ public:
                 fail();
                 return JSValue();
             }
-            return getJSValue(m_messagePorts[index].get());
+            return getJSValue(protect(m_messagePorts[index]).get());
         }
         case InMemoryMessagePortTag: {
             uint32_t index;
@@ -3562,7 +3562,7 @@ public:
                 fail();
                 return JSValue();
             }
-            return getJSValue(m_inMemoryMessagePorts[index].get());
+            return getJSValue(protect(m_inMemoryMessagePorts[index]).get());
         }
         case CryptoKeyTag: {
             Vector<uint8_t> wrappedKey;

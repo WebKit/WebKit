@@ -698,7 +698,7 @@ ExceptionOr<void> GPUCanvasContextCocoa::configure(GPUCanvasConfiguration&& conf
     };
     updateMemoryCost();
     if (!dueToReshape)
-        InspectorInstrumentation::didChangeGPUDeviceClientNodes(m_configuration->device);
+        InspectorInstrumentation::didChangeGPUDeviceClientNodes(protect(m_configuration->device));
     return { };
 }
 

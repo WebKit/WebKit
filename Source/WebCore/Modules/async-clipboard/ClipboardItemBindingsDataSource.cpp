@@ -159,7 +159,7 @@ void ClipboardItemBindingsDataSource::collectDataForWriting(Clipboard& destinati
         auto& promise = typeAndItem.value;
         /* hack: gcc 8.4 will segfault if the WeakPtr is instantiated within the lambda captures */
         auto wl = WeakPtr { itemTypeLoader };
-        promise->whenSettledWithResult([this, protectedItem = Ref { m_item.get() }, destination = m_writingDestination, type, weakItemTypeLoader = WTF::move(wl)] (auto* globalObject, bool, JSC::JSValue result) mutable {
+        protect(promise)->whenSettledWithResult([this, protectedItem = protect(m_item), destination = m_writingDestination, type, weakItemTypeLoader = WTF::move(wl)](auto* globalObject, bool, JSC::JSValue result) mutable {
             if (!weakItemTypeLoader)
                 return;
 

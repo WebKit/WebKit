@@ -704,7 +704,7 @@ public:
 
     std::optional<CSSValueID> valueID(unsigned index) const
     {
-        return longhandValueID(m_shorthand.properties()[index], m_values[index].get());
+        return longhandValueID(m_shorthand.properties()[index], protect(m_values[index]).get());
     }
 
     CSSValueID valueIDIncludingCustomIdent(unsigned index) const

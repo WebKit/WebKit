@@ -301,7 +301,7 @@ bool XSLTProcessor::transformToString(Node& sourceNode, String& mimeType, String
     Ref<Document> ownerDocument(sourceNode.document());
 
     setXSLTLoadCallBack(docLoaderFunc, this, &protect(ownerDocument->cachedResourceLoader()).get());
-    xsltStylesheetPtr sheet = xsltStylesheetPointer(m_stylesheet, m_stylesheetRootNode.get());
+    xsltStylesheetPtr sheet = xsltStylesheetPointer(m_stylesheet, protect(m_stylesheetRootNode).get());
     if (!sheet) {
         setXSLTLoadCallBack(nullptr, nullptr, nullptr);
         // Clear dangling document pointers in the stylesheet tree. When compilation

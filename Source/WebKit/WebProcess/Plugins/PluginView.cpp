@@ -176,12 +176,12 @@ void PluginView::Stream::willSendRequest(NetscapePlugInStreamLoader&, ResourceRe
 
 void PluginView::Stream::didReceiveResponse(NetscapePlugInStreamLoader&, const ResourceResponse& response)
 {
-    m_pluginView->m_plugin->streamDidReceiveResponse(response);
+    protect(m_pluginView->m_plugin)->streamDidReceiveResponse(response);
 }
 
 void PluginView::Stream::didReceiveData(NetscapePlugInStreamLoader&, const SharedBuffer& buffer)
 {
-    m_pluginView->m_plugin->streamDidReceiveData(buffer);
+    protect(m_pluginView->m_plugin)->streamDidReceiveData(buffer);
 }
 
 void PluginView::Stream::didFail(NetscapePlugInStreamLoader&, const ResourceError&)

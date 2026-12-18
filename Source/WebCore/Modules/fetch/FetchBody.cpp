@@ -198,7 +198,7 @@ void FetchBody::consume(FetchBodyOwner& owner, Ref<DeferredPromise>&& promise)
         return;
     }
 
-    protect(consumer())->resolve(WTF::move(promise), owner.mimeType(), &owner, m_readableStream.get());
+    protect(consumer())->resolve(WTF::move(promise), owner.mimeType(), &owner, protect(m_readableStream).get());
 }
 
 void FetchBody::consumeAsStream(FetchBodyOwner& owner, FetchBodySource& source)

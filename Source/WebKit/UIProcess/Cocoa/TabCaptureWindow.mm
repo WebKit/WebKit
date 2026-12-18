@@ -165,7 +165,7 @@ void TabCaptureWindow::attachLayer(WebPageProxy& page)
         protectedThis->updateSize();
         protectedThis->m_readyPromiseProducer.resolveIfNeeded();
 
-        result->invalidationPromise->whenSettled(RunLoop::mainSingleton(), [weakThis] {
+        protect(result->invalidationPromise)->whenSettled(RunLoop::mainSingleton(), [weakThis] {
             RefPtr protectedThis = weakThis;
             if (!protectedThis || protectedThis->isInvalidated())
                 return;

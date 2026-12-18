@@ -97,7 +97,7 @@ SourceBufferPrivateAVFObjC::SourceBufferPrivateAVFObjC(MediaSourcePrivateAVFObjC
 {
     ALWAYS_LOG(LOGIDENTIFIER);
 
-    configureParser(m_parser);
+    configureParser(protect(m_parser));
 }
 
 SourceBufferPrivateAVFObjC::~SourceBufferPrivateAVFObjC()

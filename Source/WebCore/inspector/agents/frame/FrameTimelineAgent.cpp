@@ -155,10 +155,10 @@ void FrameTimelineAgent::didLayout(const RenderElement& layoutRoot, const Vector
     ASSERT(entry->type == TimelineRecordType::Layout);
 
     if (!layoutAreas.isEmpty())
-        TimelineRecordFactory::appendLayoutRoot(entry->data.get(), layoutAreas[0]);
+        TimelineRecordFactory::appendLayoutRoot(protect(entry->data).get(), layoutAreas[0]);
 
     if (nodeId)
-        TimelineRecordFactory::appendNodeId(entry->data.get(), nodeId);
+        TimelineRecordFactory::appendNodeId(protect(entry->data).get(), nodeId);
 
     didCompleteCurrentRecord(TimelineRecordType::Layout);
 }
@@ -190,7 +190,7 @@ void FrameTimelineAgent::didRecalculateStyle(Document& document)
     ASSERT(entry->type == TimelineRecordType::RecalculateStyles);
 
     if (nodeId)
-        TimelineRecordFactory::appendNodeId(entry->data.get(), nodeId);
+        TimelineRecordFactory::appendNodeId(protect(entry->data).get(), nodeId);
 
     didCompleteCurrentRecord(TimelineRecordType::RecalculateStyles);
 }
@@ -217,7 +217,7 @@ void FrameTimelineAgent::didPaint(RenderObject& renderer, const LayoutRect& clip
     entry->data = TimelineRecordFactory::createPaintData(clipQuadInRootView);
 
     if (nodeId)
-        TimelineRecordFactory::appendNodeId(entry->data.get(), nodeId);
+        TimelineRecordFactory::appendNodeId(protect(entry->data).get(), nodeId);
 
     didCompleteCurrentRecord(TimelineRecordType::Paint);
 }

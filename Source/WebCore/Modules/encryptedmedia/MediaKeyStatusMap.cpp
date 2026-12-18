@@ -73,7 +73,9 @@ bool MediaKeyStatusMap::has(const BufferSource& keyId)
         return false;
 
     auto& statuses = m_session->statuses();
-    return std::ranges::any_of(statuses, [&keyId] (auto& it) { return keyIdsMatch(it.first, keyId); });
+    return std::ranges::any_of(statuses, [&keyId](auto& it) {
+        return keyIdsMatch(protect(it.first), keyId);
+    });
 }
 
 JSC::JSValue MediaKeyStatusMap::get(JSC::JSGlobalObject& state, const BufferSource& keyId)
@@ -82,7 +84,9 @@ JSC::JSValue MediaKeyStatusMap::get(JSC::JSGlobalObject& state, const BufferSour
         return JSC::jsUndefined();
 
     auto& statuses = m_session->statuses();
-    auto it = std::ranges::find_if(statuses, [&keyId] (auto& it) { return keyIdsMatch(it.first, keyId); });
+    auto it = std::ranges::find_if(statuses, [&keyId](auto& it) {
+        return keyIdsMatch(protect(it.first), keyId);
+    });
 
     if (it == statuses.end())
         return JSC::jsUndefined();

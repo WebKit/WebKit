@@ -268,7 +268,7 @@ IntSize PlaceholderRenderingContext::size() const
 
 void PlaceholderRenderingContext::setContentsToLayer(GraphicsLayer& layer)
 {
-    auto layerID = m_layerContents->attach(layer, m_bufferIsStale ? nullptr : m_buffer.get(), m_opaque, m_frame);
+    auto layerID = m_layerContents->attach(layer, m_bufferIsStale ? nullptr : protect(m_buffer).get(), m_opaque, m_frame);
     if (m_layerID.asOptional() == layerID)
         return;
     // With the Skia compositor, attach() already asks the OffscreenCanvas to commit the frame again for the new layer.

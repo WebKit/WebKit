@@ -91,7 +91,7 @@ void DocumentScope::createDocumentResolver()
     if (!m_dynamicViewTransitionsStyle)
         m_dynamicViewTransitionsStyle = RuleSet::create();
 
-    resolver->ruleSets().setDynamicViewTransitionsStyle(m_dynamicViewTransitionsStyle.get());
+    resolver->ruleSets().setDynamicViewTransitionsStyle(protect(m_dynamicViewTransitionsStyle).get());
 
     for (auto& keyframes : m_viewTransitionKeyframes)
         resolver->addKeyframeStyle(keyframes.copyRef());

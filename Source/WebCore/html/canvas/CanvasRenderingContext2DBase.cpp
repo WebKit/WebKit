@@ -2667,7 +2667,7 @@ ExceptionOr<AffineTransform> CanvasRenderingContext2DBase::drawElementSnapshot(c
     c->save();
     c->clip(dstRect);
     c->concatCTM(localCanvasTransform);
-    c->drawDisplayList(snapshot.displayList);
+    c->drawDisplayList(protect(snapshot.displayList));
     c->restore();
 
     return localCanvasTransform;

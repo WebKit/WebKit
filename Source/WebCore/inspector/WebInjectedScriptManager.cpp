@@ -57,7 +57,7 @@ WebInjectedScriptManager::~WebInjectedScriptManager()
     ASSERT(!m_clientCount);
     if (m_clientCount > 0) {
         m_clientCount = 0;
-        m_inspectedObjectSlot->removeClient(m_commandLineAPIHost.get());
+        m_inspectedObjectSlot->removeClient(protect(m_commandLineAPIHost).get());
         disconnect();
     }
 }
@@ -78,7 +78,7 @@ void WebInjectedScriptManager::removeClient()
     if (!m_clientCount) {
         // FIXME <https://webkit.org/b/305415>: Figure out why the commandLineAPIHost may still be used after the last client disconnects, and call disconnect here instead.
         discardInjectedScripts();
-        m_inspectedObjectSlot->removeClient(m_commandLineAPIHost.get());
+        m_inspectedObjectSlot->removeClient(protect(m_commandLineAPIHost).get());
     }
 }
 

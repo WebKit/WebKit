@@ -220,7 +220,7 @@ auto CSSValueConversion<EasingFunction>::operator()(BuilderState& state, const C
 
 Ref<CSSValue> CSSValueCreation<EasingFunction>::operator()(CSSValuePool&, const Style::ComputedStyle& style, const EasingFunction& value)
 {
-    return CSSEasingFunctionValue::create(toCSSEasingFunction(value.value, style));
+    return CSSEasingFunctionValue::create(toCSSEasingFunction(protect(value.value), style));
 }
 
 // MARK: - Serialization
@@ -228,14 +228,14 @@ Ref<CSSValue> CSSValueCreation<EasingFunction>::operator()(CSSValuePool&, const 
 void Serialize<EasingFunction>::operator()(StringBuilder& builder, const CSS::SerializationContext& context, const Style::ComputedStyle& style, const EasingFunction& value)
 {
     // FIXME: Optimize by avoiding CSSEasingFunction conversion.
-    CSS::serializationForCSS(builder, context, toCSSEasingFunction(value.value, style));
+    CSS::serializationForCSS(builder, context, toCSSEasingFunction(protect(value.value), style));
 }
 
 // MARK: - Logging
 
 TextStream& operator<<(TextStream& ts, const EasingFunction& value)
 {
-    return ts << value.value.get();
+    return ts << protect(value.value).get();
 }
 
 } // namespace WebCore::Style

@@ -5044,7 +5044,7 @@ static HandleUserInputEventResult handleGestureEvent(FrameIdentifier frameID, co
 void WebPage::gestureEvent(FrameIdentifier frameID, const WebGestureEvent& gestureEvent, CompletionHandler<void(std::optional<WebEventType>, bool, std::optional<RemoteUserInputEventData>)>&& completionHandler)
 {
     CurrentEvent currentEvent(gestureEvent);
-    auto result = handleGestureEvent(frameID, gestureEvent, m_page.get());
+    auto result = handleGestureEvent(frameID, gestureEvent, protect(m_page).get());
     completionHandler(gestureEvent.type(), result.wasHandled(), result.remoteUserInputEventData());
 }
 #endif
@@ -9380,7 +9380,7 @@ void WebPage::loadAndDecodeImage(WebCore::ResourceRequest&& request, std::option
         if (!result)
             return completionHandler(makeUnexpected(WTF::move(result.error())));
 
-        RefPtr nativeImage = NativeImage::create(result->get());
+        RefPtr nativeImage = NativeImage::create(protect(*result).get());
         if (!nativeImage)
             return completionHandler(makeUnexpected(decodeError(url)));
 

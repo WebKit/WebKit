@@ -159,7 +159,7 @@ bool FontCustomPlatformData::supportsTechnology(const FontTechnology&)
     return true;
 }
 
-std::optional<Ref<FontCustomPlatformData>> FontCustomPlatformData::tryMakeFromSerializationData(FontCustomPlatformSerializedData&& data, bool)
+std::optional<Ref<FontCustomPlatformData>> FontCustomPlatformData::tryMakeFromSerializationData(FontCustomPlatformSerializedData data, bool)
 {
     RefPtr fontCustomPlatformData = FontCustomPlatformData::create(WTF::move(data.fontFaceData), data.itemInCollection);
     if (!fontCustomPlatformData)

@@ -219,7 +219,7 @@ ALLOW_DEPRECATED_DECLARATIONS_END
     NSResponder *webWindowFirstResponder = [[webView window] firstResponder];
     [[self window] setFrame:screenFrame display:NO];
 
-    _initialFrame = screenRectOfContents(_element.get());
+    _initialFrame = screenRectOfContents(protect(_element).get());
 
     // Swap the webView placeholder into place.
     if (!_webViewPlaceholder) {
@@ -247,7 +247,7 @@ ALLOW_DEPRECATED_DECLARATIONS_END
     manager->setAnimatingFullscreen(true);
     protect([self _document].get())->updateLayout();
 
-    _finalFrame = screenRectOfContents(_element.get());
+    _finalFrame = screenRectOfContents(protect(_element).get());
     
     [self _updateMenuAndDockForFullScreen];   
     
@@ -317,7 +317,7 @@ ALLOW_DEPRECATED_DECLARATIONS_BEGIN
     [[self window] setAutodisplay:NO];
 ALLOW_DEPRECATED_DECLARATIONS_END
 
-    _finalFrame = screenRectOfContents(_element.get());
+    _finalFrame = screenRectOfContents(protect(_element).get());
 
     RefPtr manager = [self _manager];
     manager->willExitFullscreen();

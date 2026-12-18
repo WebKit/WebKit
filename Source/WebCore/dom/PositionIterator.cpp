@@ -112,7 +112,7 @@ void PositionIterator::decrement()
         m_offsetInAnchor = m_anchorNode->hasChildNodes()? 0: lastOffsetForEditing(*protect(m_anchorNode));
     } else {
         if (m_offsetInAnchor && m_anchorNode->renderer())
-            m_offsetInAnchor = Position::uncheckedPreviousOffset(m_anchorNode.get(), m_offsetInAnchor);
+            m_offsetInAnchor = Position::uncheckedPreviousOffset(protect(m_anchorNode).get(), m_offsetInAnchor);
         else {
             m_nodeAfterPositionInAnchor = m_anchorNode;
             m_anchorNode = m_anchorNode->parentNode();

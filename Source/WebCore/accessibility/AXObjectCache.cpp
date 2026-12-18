@@ -5586,7 +5586,7 @@ CharacterOffset AXObjectCache::startOrEndCharacterOffsetForRange(const SimpleRan
 {
     // When getting the end CharacterOffset at node boundary, we don't want to collapse to the previous node.
     if (!isStart && !range.end.offset)
-        return characterOffsetForNodeAndOffset(range.end.container, 0, TraverseOptionIncludeStart);
+        return characterOffsetForNodeAndOffset(protect(range.end.container), 0, TraverseOptionIncludeStart);
 
     // If it's end text marker, we want to go to the end of the range, and stay within the range.
     bool stayWithinRange = !isStart;

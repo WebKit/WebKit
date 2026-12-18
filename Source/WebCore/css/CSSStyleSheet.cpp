@@ -396,7 +396,7 @@ ExceptionOr<unsigned> CSSStyleSheet::insertRule(const String& ruleString, unsign
 
     if (index > length())
         return Exception { ExceptionCode::IndexSizeError };
-    RefPtr rule = CSSParser::parseRule(ruleString, m_contents.get().parserContext(), m_contents.ptr(), CSSParser::AllowedRules::ImportRules);
+    RefPtr rule = CSSParser::parseRule(ruleString, m_contents.get().parserContext(), protect(m_contents).ptr(), CSSParser::AllowedRules::ImportRules);
 
     if (!rule)
         return Exception { ExceptionCode::SyntaxError };
@@ -407,7 +407,7 @@ ExceptionOr<unsigned> CSSStyleSheet::insertRule(const String& ruleString, unsign
     RuleMutationScope mutationScope(this, RuleInsertion, dynamicDowncast<StyleRuleKeyframes>(*rule), index);
 
     bool isNamespace = rule->isNamespaceRule();
-    bool success = m_contents.get().wrapperInsertRule(rule.releaseNonNull(), index);
+    bool success = protect(m_contents)->wrapperInsertRule(rule.releaseNonNull(), index);
     if (!success) {
         if (isNamespace)
             return Exception { ExceptionCode::InvalidStateError };

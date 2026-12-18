@@ -258,11 +258,11 @@ ExceptionOr<unsigned> CSSStyleRule::insertRule(const String& ruleString, unsigne
         // Call the parent rule (or parent stylesheet if top-level or nothing if it's an orphaned rule) to transform the current StyleRule to StyleRuleWithNesting.
         RefPtr<StyleRuleWithNesting> styleRuleWithNesting;
         if (RefPtr parent = parentRule())
-            styleRuleWithNesting = parent->prepareChildStyleRuleForNesting(m_styleRule.get());
+            styleRuleWithNesting = parent->prepareChildStyleRuleForNesting(protect(m_styleRule).get());
         else if (RefPtr parent = parentStyleSheet())
-            styleRuleWithNesting = parent->prepareChildStyleRuleForNesting(m_styleRule.get());
+            styleRuleWithNesting = parent->prepareChildStyleRuleForNesting(protect(m_styleRule).get());
         else
-            styleRuleWithNesting = StyleRuleWithNesting::create(WTF::move(m_styleRule.get()));
+            styleRuleWithNesting = StyleRuleWithNesting::create(WTF::move(protect(m_styleRule).get()));
         ASSERT(styleRuleWithNesting);
         m_styleRule = *styleRuleWithNesting;
         if (m_propertiesCSSOMWrapper)

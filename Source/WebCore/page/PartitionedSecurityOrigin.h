@@ -59,7 +59,7 @@ struct PartitionedSecurityOrigin {
 
 inline bool operator==(const PartitionedSecurityOrigin& a, const PartitionedSecurityOrigin& b)
 {
-    return protect(a.topOrigin)->isSameOriginAs(b.topOrigin) && protect(a.clientOrigin)->isSameOriginAs(b.clientOrigin);
+    return protect(a.topOrigin)->isSameOriginAs(protect(b.topOrigin)) && protect(a.clientOrigin)->isSameOriginAs(protect(b.clientOrigin));
 }
 
 } // namespace WebCore
@@ -68,7 +68,7 @@ namespace WTF {
 
 inline void add(Hasher& hasher, const WebCore::PartitionedSecurityOrigin& origin)
 {
-    add(hasher, origin.topOrigin.get(), origin.clientOrigin.get());
+    add(hasher, protect(origin.topOrigin).get(), protect(origin.clientOrigin).get());
 }
 
 template<> struct HashTraits<WebCore::PartitionedSecurityOrigin> : SimpleClassHashTraits<WebCore::PartitionedSecurityOrigin> {

@@ -629,7 +629,7 @@ auto AbstractModuleRecord::resolveExportImpl(JSGlobalObject* globalObject, const
 
     auto cacheResolutionForQuery = [] (const ResolveQuery& query, const Resolution& resolution) {
         ASSERT(resolution.type == Resolution::Type::Resolved);
-        query.moduleRecord->cacheResolution(query.exportName.get(), resolution);
+        query.moduleRecord->cacheResolution(protect(query.exportName).get(), resolution);
     };
 
     pendingTasks.append(Task { root, Type::Query });

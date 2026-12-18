@@ -425,7 +425,7 @@ void RemoteDevice::createComputePipelineWithPipelineLayoutFromPipeline(const Web
             return;
         }
 
-        auto remoteComputePipeline = RemoteComputePipeline::create(WTF::move(*computePipeline), objectHeap, WTF::move(streamConnection), gpu, identifier);
+        auto remoteComputePipeline = RemoteComputePipeline::create(protect(*computePipeline), objectHeap, WTF::move(streamConnection), gpu, identifier);
         objectHeap->addObject(identifier, remoteComputePipeline);
         completionHandler(true);
     });
@@ -460,7 +460,7 @@ void RemoteDevice::createRenderPipelineWithPipelineLayoutFromPipeline(const WebG
             return;
         }
 
-        auto remoteRenderPipeline = RemoteRenderPipeline::create(WTF::move(*renderPipeline), objectHeap, WTF::move(streamConnection), gpu, identifier);
+        auto remoteRenderPipeline = RemoteRenderPipeline::create(protect(*renderPipeline), objectHeap, WTF::move(streamConnection), gpu, identifier);
         objectHeap->addObject(identifier, remoteRenderPipeline);
         completionHandler(true);
     });
@@ -483,7 +483,7 @@ void RemoteDevice::createComputePipelineAsync(const WebGPU::ComputePipelineDescr
             return;
         }
 
-        auto remoteComputePipeline = RemoteComputePipeline::create(WTF::move(*computePipeline), objectHeap, WTF::move(streamConnection), gpu, identifier);
+        auto remoteComputePipeline = RemoteComputePipeline::create(protect(*computePipeline), objectHeap, WTF::move(streamConnection), gpu, identifier);
         objectHeap->addObject(identifier, remoteComputePipeline);
         callback(true, { });
     });
@@ -506,7 +506,7 @@ void RemoteDevice::createRenderPipelineAsync(const WebGPU::RenderPipelineDescrip
             return;
         }
 
-        auto remoteRenderPipeline = RemoteRenderPipeline::create(WTF::move(*renderPipeline), objectHeap, WTF::move(streamConnection), gpu, identifier);
+        auto remoteRenderPipeline = RemoteRenderPipeline::create(protect(*renderPipeline), objectHeap, WTF::move(streamConnection), gpu, identifier);
         objectHeap->addObject(identifier, remoteRenderPipeline);
         callback(true, { });
     });

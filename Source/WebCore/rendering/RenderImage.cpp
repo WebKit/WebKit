@@ -217,7 +217,7 @@ void RenderImage::willBeDestroyed()
     if (RefPtr imageElement = dynamicDowncast<HTMLImageElement>(element()))
         protect(page())->spatialSceneSelector().forgetImage(*imageElement);
 #endif
-    loadedImageWillBeDestroyed(m_styleImage.get());
+    loadedImageWillBeDestroyed(protect(m_styleImage).get());
     RenderReplaced::willBeDestroyed();
 }
 

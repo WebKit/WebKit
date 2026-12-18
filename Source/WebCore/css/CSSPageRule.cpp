@@ -90,7 +90,7 @@ void CSSPageRule::reattach(StyleRuleBase& rule)
 {
     m_pageRule = downcast<StyleRulePage>(rule);
     if (m_propertiesCSSOMWrapper)
-        m_propertiesCSSOMWrapper->reattach(protect(m_pageRule.get().mutableProperties()));
+        m_propertiesCSSOMWrapper->reattach(protect(protect(m_pageRule)->mutableProperties()));
 }
 
 } // namespace WebCore

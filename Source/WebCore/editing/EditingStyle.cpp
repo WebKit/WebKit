@@ -1319,8 +1319,8 @@ void EditingStyle::mergeInlineAndImplicitStyleOfElement(StyledElement& element, 
     if (element.inlineStyle())
         protect(styleFromRules->style())->mergeAndOverrideOnConflict(*protect(element.inlineStyle()));
 
-    styleFromRules->m_mutableStyle = extractEditingProperties(styleFromRules->m_mutableStyle.get(), propertiesToInclude);
-    mergeStyle(styleFromRules->m_mutableStyle.get(), mode);
+    styleFromRules->m_mutableStyle = extractEditingProperties(protect(styleFromRules->m_mutableStyle).get(), propertiesToInclude);
+    mergeStyle(protect(styleFromRules->m_mutableStyle).get(), mode);
 
     for (auto& equivalent : htmlElementEquivalents()) {
         if (elementMatchesAndPropertyIsNotInInlineStyleDecl(*equivalent, element, mode, *this))

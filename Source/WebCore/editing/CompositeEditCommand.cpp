@@ -148,8 +148,8 @@ static String stringForVisiblePositionIndexRange(const VisiblePositionIndexRange
 {
     if (range.isNull())
         return String();
-    VisiblePosition start = visiblePositionForIndex(range.startIndex.value, range.startIndex.scope.get());
-    VisiblePosition end = visiblePositionForIndex(range.endIndex.value, range.endIndex.scope.get());
+    VisiblePosition start = visiblePositionForIndex(range.startIndex.value, protect(range.startIndex.scope).get());
+    VisiblePosition end = visiblePositionForIndex(range.endIndex.value, protect(range.endIndex.scope).get());
     return AccessibilityObject::stringForVisiblePositionRange({ WTF::move(start), WTF::move(end) });
 }
 
@@ -189,7 +189,7 @@ void AccessibilityUndoReplacedText::postTextStateChangeNotificationForUnapply(AX
         return;
     if (m_rangeDeletedByUnapply.isNull())
         return;
-    VisiblePosition position = visiblePositionForIndex(m_rangeDeletedByUnapply.endIndex.value, m_rangeDeletedByUnapply.endIndex.scope.get());
+    VisiblePosition position = visiblePositionForIndex(m_rangeDeletedByUnapply.endIndex.value, protect(m_rangeDeletedByUnapply.endIndex.scope).get());
     if (position.isNull())
         return;
     postTextStateChangeNotification(cache, position, textDeletedByUnapply(), m_replacedText);
@@ -204,7 +204,7 @@ void AccessibilityUndoReplacedText::postTextStateChangeNotificationForReapply(AX
         return;
     if (m_rangeDeletedByReapply.isNull())
         return;
-    VisiblePosition position = visiblePositionForIndex(m_rangeDeletedByReapply.startIndex.value, m_rangeDeletedByReapply.startIndex.scope.get());
+    VisiblePosition position = visiblePositionForIndex(m_rangeDeletedByReapply.startIndex.value, protect(m_rangeDeletedByReapply.startIndex.scope).get());
     if (position.isNull())
         return;
     postTextStateChangeNotification(cache, position, textDeletedByReapply(), m_replacedText);

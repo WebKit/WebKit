@@ -695,7 +695,7 @@ bool ScrollingTree::updateTreeFromStateNodeRecursive(const ScrollingStateNode* s
 
             parent->appendChild(*node);
         } else {
-            removeNode(nodeID, state.frameHostingNode.get());
+            removeNode(nodeID, protect(state.frameHostingNode).get());
             return true;
         }
     }

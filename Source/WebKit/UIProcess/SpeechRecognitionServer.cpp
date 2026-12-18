@@ -87,7 +87,7 @@ void SpeechRecognitionServer::start(WebCore::SpeechRecognitionConnectionClientId
     auto requestInfo = WebCore::SpeechRecognitionRequestInfo { clientIdentifier, WTF::move(lang), continuous, interimResults, maxAlternatives, WTF::move(origin), mainFrameIdentifier };
     auto& newRequest = m_requests.add(clientIdentifier, WebCore::SpeechRecognitionRequest::create(WTF::move(requestInfo))).iterator->value;
 
-    requestPermissionForRequest(newRequest, WTF::move(frameInfo));
+    requestPermissionForRequest(protect(newRequest), WTF::move(frameInfo));
 }
 
 void SpeechRecognitionServer::requestPermissionForRequest(WebCore::SpeechRecognitionRequest& request, FrameInfoData&& frameInfo)

@@ -74,7 +74,7 @@ public:
     Style::Image* styleImage() const LIFETIME_BOUND { return m_styleImage.get(); }
     CachedImage* cachedImage() const { return m_styleImage ? m_styleImage->cachedImage() : nullptr; }
     void setImage(RefPtr<Style::Image>&&);
-    void resetImageAnimation() { resetLoadedImageAnimation(m_styleImage.get()); }
+    void resetImageAnimation() { resetLoadedImageAnimation(protect(m_styleImage).get()); }
 
     bool hasDecodedImage() const { return m_styleImage && protect(m_styleImage)->hasDecodedImage(); }
     bool imageErrorOccurred() const { return m_styleImage && m_styleImage->errorOccurred(); }

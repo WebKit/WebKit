@@ -231,10 +231,10 @@ void AccessibilityScrollView::updateScrollbars()
 #endif
 
     if (shouldHideScrollBars) {
-        removeChildScrollbar(m_horizontalScrollbar.get());
+        removeChildScrollbar(protect(m_horizontalScrollbar).get());
         m_horizontalScrollbar = nullptr;
 
-        removeChildScrollbar(m_verticalScrollbar.get());
+        removeChildScrollbar(protect(m_verticalScrollbar).get());
         m_verticalScrollbar = nullptr;
         return;
     }
@@ -242,14 +242,14 @@ void AccessibilityScrollView::updateScrollbars()
     if (scrollView->horizontalScrollbar() && !m_horizontalScrollbar)
         m_horizontalScrollbar = addChildScrollbar(protect(scrollView->horizontalScrollbar()).get());
     else if (!scrollView->horizontalScrollbar() && m_horizontalScrollbar) {
-        removeChildScrollbar(m_horizontalScrollbar.get());
+        removeChildScrollbar(protect(m_horizontalScrollbar).get());
         m_horizontalScrollbar = nullptr;
     }
 
     if (scrollView->verticalScrollbar() && !m_verticalScrollbar)
         m_verticalScrollbar = addChildScrollbar(protect(scrollView->verticalScrollbar()).get());
     else if (!scrollView->verticalScrollbar() && m_verticalScrollbar) {
-        removeChildScrollbar(m_verticalScrollbar.get());
+        removeChildScrollbar(protect(m_verticalScrollbar).get());
         m_verticalScrollbar = nullptr;
     }
 }

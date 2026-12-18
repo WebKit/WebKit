@@ -2103,7 +2103,7 @@ void WebPageProxy::initializeWebPage(const Site& site, WebCore::SandboxFlags eff
         // Authorize the main-frame process to reference this page over IPC. The connection-creation seed only covers
         // pages already hosted when the process's network connection was created, so a reused process that gains this
         // page later needs the grant here, before the initial document can issue any page-scoped IPC.
-        networkProcess->addAllowedWebPageProxyIdentifier(m_legacyMainFrameProcess, identifier(), [] { });
+        networkProcess->addAllowedWebPageProxyIdentifier(protect(m_legacyMainFrameProcess), identifier(), [] { });
         if (m_configuration->shouldRelaxThirdPartyCookieBlocking() == ShouldRelaxThirdPartyCookieBlocking::Yes)
             networkProcess->send(Messages::NetworkProcess::SetShouldRelaxThirdPartyCookieBlockingForPage(identifier()), 0);
     }
@@ -6805,7 +6805,7 @@ static BrowsingContextGroupSwitchDecision browsingContextGroupSwitchDecisionForE
     auto& requester = *navigationAction->requester;
     auto responseCOOP = crossOriginOpenerPolicyForEmptyDocument(requester);
     auto isInitialAboutBlank = mainFrame.isShowingInitialAboutBlank() ? IsInitialAboutBlank::Yes : IsInitialAboutBlank::No;
-    if (!coopValuesRequireBrowsingContextGroupSwitch(isInitialAboutBlank, activeDocumentCOOP, mainFrame.securityOrigin(), responseCOOP.value, requester.securityOrigin))
+    if (!coopValuesRequireBrowsingContextGroupSwitch(isInitialAboutBlank, activeDocumentCOOP, mainFrame.securityOrigin(), responseCOOP.value, protect(requester.securityOrigin).get()))
         return BrowsingContextGroupSwitchDecision::StayInGroup;
 
     return responseCOOP.value == CrossOriginOpenerPolicyValue::SameOriginPlusCOEP ? BrowsingContextGroupSwitchDecision::NewIsolatedGroup : BrowsingContextGroupSwitchDecision::NewSharedGroup;
@@ -6951,7 +6951,7 @@ void WebPageProxy::receivedNavigationActionPolicyDecision(WebProcessProxy& proce
 
     // The client can decide the navigation of a child frame after the main frame has committed another document.
     // Choosing a process for the frame would join that process to the group of the page's new document.
-    if (m_preferences->siteIsolationEnabled() && policyAction == PolicyAction::Use && isChildFrameOfDocumentMainFrameNavigatedAwayFrom(frame, m_mainFrame.get())) {
+    if (m_preferences->siteIsolationEnabled() && policyAction == PolicyAction::Use && isChildFrameOfDocumentMainFrameNavigatedAwayFrom(frame, protect(m_mainFrame).get())) {
         WEBPAGEPROXY_RELEASE_LOG(Loading, "receivedNavigationActionPolicyDecision: ignoring because the frame's document is no longer in the main frame");
         policyAction = PolicyAction::Ignore;
     }
@@ -7166,7 +7166,7 @@ void WebPageProxy::receivedNavigationActionPolicyDecision(WebProcessProxy& proce
         }
 
         // The main frame can commit another document while the process is chosen.
-        if (isChildFrameOfDocumentMainFrameNavigatedAwayFrom(frame, m_mainFrame.get())) {
+        if (isChildFrameOfDocumentMainFrameNavigatedAwayFrom(frame, protect(m_mainFrame).get())) {
             receivedPolicyDecision(processInitiatingNavigation, PolicyAction::Ignore, navigation.ptr(), std::nullopt, WTF::move(navigationAction), WillContinueLoadInNewProcess::No, std::nullopt, WTF::move(message), WTF::move(completionHandler));
             return;
         }
@@ -7264,7 +7264,7 @@ void WebPageProxy::receivedNavigationActionPolicyDecision(WebProcessProxy& proce
                     || !protectedThis->m_mainFrame
                     || !protectedThis->m_navigationState->hasNavigation(navigation->navigationID())
                     || (navigationAction->mainFrameIDBeforeNavigationActionDecision() && navigationAction->mainFrameIDBeforeNavigationActionDecision() != currentMainFrameID)
-                    || isChildFrameOfDocumentMainFrameNavigatedAwayFrom(frame, protectedThis->m_mainFrame.get()))
+                    || isChildFrameOfDocumentMainFrameNavigatedAwayFrom(frame, protect(protectedThis->m_mainFrame).get()))
                     cancelled = true;
 
                 if (cancelled) {
@@ -9390,7 +9390,7 @@ static RefPtr<WebFrameProxy> frameContainingRange(const WebFoundTextRange& range
 
 void WebPageProxy::replaceFoundTextRangeWithString(const WebFoundTextRange& range, const String& string)
 {
-    RefPtr containingFrame = frameContainingRange(range, m_mainFrame);
+    RefPtr containingFrame = frameContainingRange(range, protect(m_mainFrame).get());
     if (!containingFrame)
         return;
 
@@ -9399,14 +9399,14 @@ void WebPageProxy::replaceFoundTextRangeWithString(const WebFoundTextRange& rang
 
 void WebPageProxy::decorateTextRangeWithStyle(const WebFoundTextRange& range, FindDecorationStyle style)
 {
-    RefPtr frame = frameContainingRange(range, m_mainFrame);
+    RefPtr frame = frameContainingRange(range, protect(m_mainFrame).get());
 
     sendToProcessContainingFrame(frame ? std::optional(frame->frameID()) : std::nullopt, Messages::WebPage::DecorateTextRangeWithStyle(range, style));
 }
 
 void WebPageProxy::scrollTextRangeToVisible(const WebFoundTextRange& range)
 {
-    RefPtr containingFrame = frameContainingRange(range, m_mainFrame);
+    RefPtr containingFrame = frameContainingRange(range, protect(m_mainFrame).get());
     if (!containingFrame)
         return;
 
@@ -9443,7 +9443,7 @@ void WebPageProxy::setTextSearchOperationIsActive(bool textSearchOperationIsActi
 
 void WebPageProxy::requestRectForFoundTextRange(const WebFoundTextRange& range, CompletionHandler<void(WebCore::FloatRect)>&& callbackFunction)
 {
-    RefPtr containingFrame = frameContainingRange(range, m_mainFrame);
+    RefPtr containingFrame = frameContainingRange(range, protect(m_mainFrame).get());
     if (!containingFrame) {
         callbackFunction({ });
         return;
@@ -14752,7 +14752,7 @@ static bool isInDisplayedFrameTree(WebFrameProxy& frame, WebFrameProxy* currentM
 void WebPageProxy::runModalJavaScriptDialog(RefPtr<WebFrameProxy>&& frameMoveIn, FrameInfoData&& frameInfo, String&& message, CompletionHandler<void(WebPageProxy&, WebFrameProxy* frame, FrameInfoData&& frameInfo, String&& message2, CompletionHandler<void()>&&, DialogDisposition)>&& runDialogCallback)
 {
     RefPtr frame = WTF::move(frameMoveIn);
-    if (frame && !isInDisplayedFrameTree(*frame, m_mainFrame.get()))
+    if (frame && !isInDisplayedFrameTree(*frame, protect(m_mainFrame).get()))
         return runDialogCallback(*this, frame.get(), WTF::move(frameInfo), WTF::move(message), [] { }, DialogDisposition::Cancel);
 
     m_queuedModalDialogs.append({ frame, [weakThis = WeakPtr { *this }, frame = WTF::move(frame), frameInfo = WTF::move(frameInfo), message = WTF::move(message), runDialogCallback = WTF::move(runDialogCallback)](DialogDisposition disposition) mutable {

@@ -1689,7 +1689,7 @@ ExceptionOr<void> GPUQueue::drawSnapshotToTexture(const CanvasElementSnapshot& s
         auto scale = dstSize / normalizedSrcRect.size();
         context.translate(-toFloatSize(normalizedSrcRect.location()) * scale);
         context.scale(scale);
-        context.drawDisplayList(snapshot.displayList);
+        context.drawDisplayList(protect(snapshot.displayList));
     }
 
     // FIXME: destination.colorSpace is not honored yet; the pixels are always sRGB.

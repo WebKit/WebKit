@@ -388,7 +388,7 @@ bool ShapeOutsideInfo::isEnabledFor(const RenderBox& box)
         [](const Style::ShapeOutside::Shape&) { return true; },
         [](const Style::ShapeOutside::ShapeBox&) { return true; },
         [](const Style::ShapeOutside::ShapeAndShapeBox&) { return true; },
-        [&](const Style::ShapeOutside::Image& image) { return image.isValid() && checkShapeImageOrigin(protect(box.document()), image.image.value); }
+        [&](const Style::ShapeOutside::Image& image) { return image.isValid() && checkShapeImageOrigin(protect(box.document()), protect(image.image.value)); }
     );
 }
 

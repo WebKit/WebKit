@@ -210,7 +210,7 @@ Vector<WebKitNamespace::ResolvedFont> WebKitNamespace::resolvedFontsForNode(Node
     });
 
     return usages.map([](const FontUsage& usage) {
-        return resolvedFontForFont(usage.font);
+        return resolvedFontForFont(protect(usage.font));
     });
 }
 

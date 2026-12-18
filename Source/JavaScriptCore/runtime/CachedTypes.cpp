@@ -1180,7 +1180,7 @@ public:
         if (!isNewAllocation)
             return decoder.handleForTDZEnvironment(environment);
         bool isNewEntry;
-        CompactTDZEnvironmentMap::Handle handle = decoder.vm().m_compactVariableMap->get(environment, isNewEntry);
+        CompactTDZEnvironmentMap::Handle handle = protect(decoder.vm().m_compactVariableMap)->get(environment, isNewEntry);
         if (!isNewEntry) {
             decoder.addFinalizer([=] {
                 delete environment;

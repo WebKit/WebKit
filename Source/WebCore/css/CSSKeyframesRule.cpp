@@ -196,7 +196,7 @@ CSSKeyframeRule* CSSKeyframesRule::item(unsigned index) const
     ASSERT(m_childRuleCSSOMWrappers.size() == m_keyframesRule->keyframes().size());
     auto& rule = m_childRuleCSSOMWrappers[index];
     if (!rule) {
-        rule = adoptRef(*new CSSKeyframeRule(m_keyframesRule->keyframes()[index], const_cast<CSSKeyframesRule*>(this)));
+        rule = adoptRef(*new CSSKeyframeRule(protect(m_keyframesRule->keyframes()[index]), const_cast<CSSKeyframesRule*>(this)));
     }
     return rule.get(); 
 }

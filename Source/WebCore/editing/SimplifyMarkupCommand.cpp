@@ -159,7 +159,7 @@ int SimplifyMarkupCommand::pruneSubsequentAncestorsToRemove(Vector<Ref<Node>>& n
     if (pastLastNodeToRemove == startNodeIndex + 1)
         return 0;
 
-    removeNode(nodesToRemove[startNodeIndex], AssumeContentIsAlwaysEditable);
+    removeNode(protect(nodesToRemove[startNodeIndex]), AssumeContentIsAlwaysEditable);
     insertNodeBefore(nodesToRemove[startNodeIndex].copyRef(), highestAncestorToRemove, AssumeContentIsAlwaysEditable);
     removeNode(highestAncestorToRemove, AssumeContentIsAlwaysEditable);
 

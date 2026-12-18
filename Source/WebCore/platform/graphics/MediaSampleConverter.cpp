@@ -61,7 +61,7 @@ static bool hasSameInitSegment(const MediaSample& sampleA, const MediaSample& sa
 UniqueRef<MediaSamplesBlock> MediaSampleConverter::convert(const MediaSample& sample, SetTrackInfo setTrackInfo)
 {
     bool canReuseLastTrackInfo = m_lastSample && hasSameInitSegment(sample, Ref { *m_lastSample });
-    auto block = MediaSamplesBlock::fromMediaSample(sample, canReuseLastTrackInfo ? m_lastTrackInfo.get() : nullptr);
+    auto block = MediaSamplesBlock::fromMediaSample(sample, canReuseLastTrackInfo ? protect(m_lastTrackInfo).get() : nullptr);
     if (!canReuseLastTrackInfo) {
         m_lastTrackInfo = block->info();
         m_lastSample = &sample;
@@ -76,7 +76,7 @@ RefPtr<MediaSample> MediaSampleConverter::convert(MediaSamplesBlock&& block)
     ASSERT(m_lastTrackInfo || block.info());
     if (!block.info())
         block.setInfo(m_lastTrackInfo.get());
-    RefPtr sample = block.toMediaSample(m_lastSample.get());
+    RefPtr sample = block.toMediaSample(protect(m_lastSample).get());
     if (!m_lastSample)
         m_lastSample = sample;
     return sample;

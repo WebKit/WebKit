@@ -169,15 +169,15 @@ void Pasteboard::write(const PasteboardWebContent& content)
         didWriteWebArchive = !!m_changeCount;
     }
     if (!didWriteWebArchive && content.dataInWebArchiveFormat) {
-        m_changeCount = platformStrategies()->pasteboardStrategy()->setBufferForType(content.dataInWebArchiveFormat.get(), WebArchivePboardType, m_pasteboardName, context());
+        m_changeCount = platformStrategies()->pasteboardStrategy()->setBufferForType(protect(content.dataInWebArchiveFormat).get(), WebArchivePboardType, m_pasteboardName, context());
 
-        m_changeCount = platformStrategies()->pasteboardStrategy()->setBufferForType(content.dataInWebArchiveFormat.get(), UTTypeWebArchive.identifier, m_pasteboardName, context());
+        m_changeCount = platformStrategies()->pasteboardStrategy()->setBufferForType(protect(content.dataInWebArchiveFormat).get(), UTTypeWebArchive.identifier, m_pasteboardName, context());
     }
 
     if (content.dataInRTFDFormat)
-        m_changeCount = platformStrategies()->pasteboardStrategy()->setBufferForType(content.dataInRTFDFormat.get(), legacyRTFDPasteboardTypeSingleton(), m_pasteboardName, context());
+        m_changeCount = platformStrategies()->pasteboardStrategy()->setBufferForType(protect(content.dataInRTFDFormat).get(), legacyRTFDPasteboardTypeSingleton(), m_pasteboardName, context());
     if (content.dataInRTFFormat)
-        m_changeCount = platformStrategies()->pasteboardStrategy()->setBufferForType(content.dataInRTFFormat.get(), legacyRTFPasteboardTypeSingleton(), m_pasteboardName, context());
+        m_changeCount = platformStrategies()->pasteboardStrategy()->setBufferForType(protect(content.dataInRTFFormat).get(), legacyRTFPasteboardTypeSingleton(), m_pasteboardName, context());
     if (!content.dataInHTMLFormat.isNull())
         m_changeCount = platformStrategies()->pasteboardStrategy()->setStringForType(content.dataInHTMLFormat, legacyHTMLPasteboardTypeSingleton(), m_pasteboardName, context());
     if (!content.dataInStringFormat.isNull())
@@ -286,7 +286,7 @@ void Pasteboard::write(PasteboardImage&& pasteboardImage)
         types.append(UTTypeWebArchive.identifier);
     }
 
-    m_changeCount = platformStrategies()->pasteboardStrategy()->setTypesForImageCopy(types, pasteboardImage.resourceData, pasteboardImage.resourceUTI, m_pasteboardName, context());
+    m_changeCount = platformStrategies()->pasteboardStrategy()->setTypesForImageCopy(types, protect(pasteboardImage.resourceData).get(), pasteboardImage.resourceUTI, m_pasteboardName, context());
     m_changeCount = platformStrategies()->pasteboardStrategy()->setBufferForType(tiffData.get(), legacyTIFFPasteboardTypeSingleton(), m_pasteboardName, context());
     if (auto archiveData = pasteboardImage.dataInWebArchiveFormat) {
         m_changeCount = platformStrategies()->pasteboardStrategy()->setBufferForType(archiveData.get(), WebArchivePboardType, m_pasteboardName, context());
@@ -304,7 +304,7 @@ void Pasteboard::write(const PasteboardBuffer& pasteboardBuffer)
 
     m_changeCount = platformStrategies()->pasteboardStrategy()->setTypes({ pasteboardBuffer.type, PasteboardCustomData::cocoaType() }, m_pasteboardName, context());
 
-    m_changeCount = platformStrategies()->pasteboardStrategy()->setBufferForType(pasteboardBuffer.data.get(), pasteboardBuffer.type, m_pasteboardName, context());
+    m_changeCount = platformStrategies()->pasteboardStrategy()->setBufferForType(protect(pasteboardBuffer.data).get(), pasteboardBuffer.type, m_pasteboardName, context());
 
     PasteboardCustomData pasteboardCustomData;
     pasteboardCustomData.setOrigin(pasteboardBuffer.contentOrigin);

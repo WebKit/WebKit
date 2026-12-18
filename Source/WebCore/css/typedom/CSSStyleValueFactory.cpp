@@ -455,7 +455,7 @@ ExceptionOr<Ref<CSSStyleValue>> CSSStyleValueFactory::reifyValue(Document& docum
                 return WebCore::reifyValue(keyword);
             },
             [&](const CSS::ImageWrapper& imageWrapper) -> ExceptionOr<Ref<CSSStyleValue>> {
-                return reifyValue(document, imageWrapper.value, WTF::move(associatedProperty));
+                return reifyValue(document, protect(imageWrapper.value), WTF::move(associatedProperty));
             }
         );
     } else if (RefPtr property = dynamicDowncast<CSSMaskBorderSourceValue>(cssValue)) {
@@ -464,7 +464,7 @@ ExceptionOr<Ref<CSSStyleValue>> CSSStyleValueFactory::reifyValue(Document& docum
                 return WebCore::reifyValue(keyword);
             },
             [&](const CSS::ImageWrapper& imageWrapper) -> ExceptionOr<Ref<CSSStyleValue>> {
-                return reifyValue(document, imageWrapper.value, WTF::move(associatedProperty));
+                return reifyValue(document, protect(imageWrapper.value), WTF::move(associatedProperty));
             }
         );
     } else if (RefPtr property = dynamicDowncast<CSSClipValue>(cssValue)) {

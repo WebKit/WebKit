@@ -2474,7 +2474,7 @@ HandleUserInputEventResult EventHandler::handleMouseMoveEvent(const PlatformMous
     }
 
     if (m_frameSetBeingResized)
-        return !dispatchMouseEvent(eventNames().mousemoveEvent, m_frameSetBeingResized.get(), 0, platformMouseEvent, FireMouseOverOut::No);
+        return !dispatchMouseEvent(eventNames().mousemoveEvent, protect(m_frameSetBeingResized).get(), 0, platformMouseEvent, FireMouseOverOut::No);
 
     // On iOS, our scrollbars are managed by UIKit.
 #if !PLATFORM(IOS_FAMILY)
@@ -2515,7 +2515,7 @@ HandleUserInputEventResult EventHandler::handleMouseMoveEvent(const PlatformMous
     }
 
     bool swallowEvent = false;
-    auto subframe = isCapturingMouseEventsElement() ? subframeForTargetNode(m_capturingMouseEventsElement.get()) : subframeForHitTestResult(mouseEvent);
+    auto subframe = isCapturingMouseEventsElement() ? subframeForTargetNode(protect(m_capturingMouseEventsElement).get()) : subframeForHitTestResult(mouseEvent);
     if (auto remoteMouseEventData = userInputEventDataForRemoteFrame(dynamicDowncast<RemoteFrame>(subframe), mouseEvent.hitTestResult().doublePointInInnerNodeFrame())) {
         updateMouseEventTargetNode(eventNames().mousemoveEvent, protect(mouseEvent.targetNode()).get(), platformMouseEvent, FireMouseOverOut::Yes);
         return *remoteMouseEventData;
@@ -2707,7 +2707,7 @@ HandleUserInputEventResult EventHandler::handleMouseReleaseEvent(const PlatformM
     }
 
     if (m_frameSetBeingResized)
-        return !dispatchMouseEvent(eventNames().mouseupEvent, m_frameSetBeingResized.get(), m_clickCount, platformMouseEvent, FireMouseOverOut::No);
+        return !dispatchMouseEvent(eventNames().mouseupEvent, protect(m_frameSetBeingResized).get(), m_clickCount, platformMouseEvent, FireMouseOverOut::No);
 
     // If an immediate action began or was completed using this series of mouse events, then we should send mouseup to
     // the DOM and return now so that we don't perform our own default behaviors.
@@ -2716,19 +2716,19 @@ HandleUserInputEventResult EventHandler::handleMouseReleaseEvent(const PlatformM
         auto resetImmediateActionStageAfterMouseEventDispatch = makeScopeExit([&] {
             m_immediateActionStage = ImmediateActionStage::None;
         });
-        return !dispatchMouseEvent(eventNames().mouseupEvent, m_lastElementUnderMouse, m_clickCount, platformMouseEvent, FireMouseOverOut::No);
+        return !dispatchMouseEvent(eventNames().mouseupEvent, protect(m_lastElementUnderMouse).get(), m_clickCount, platformMouseEvent, FireMouseOverOut::No);
     }
     m_immediateActionStage = ImmediateActionStage::None;
 
     if (m_lastScrollbarUnderMouse) {
         invalidateClick();
         protect(m_lastScrollbarUnderMouse)->mouseUp(platformMouseEvent);
-        return !dispatchMouseEvent(eventNames().mouseupEvent, m_lastElementUnderMouse, m_clickCount, platformMouseEvent, FireMouseOverOut::No);
+        return !dispatchMouseEvent(eventNames().mouseupEvent, protect(m_lastElementUnderMouse).get(), m_clickCount, platformMouseEvent, FireMouseOverOut::No);
     }
 
     constexpr OptionSet<HitTestRequest::Type> hitType { HitTestRequest::Type::Release, HitTestRequest::Type::DisallowUserAgentShadowContent };
     MouseEventWithHitTestResults mouseEvent = prepareMouseEvent(hitType | additionalHitTestTypes, platformMouseEvent);
-    auto subframe = isCapturingMouseEventsElement() ? subframeForTargetNode(m_capturingMouseEventsElement.get()) : subframeForHitTestResult(mouseEvent);
+    auto subframe = isCapturingMouseEventsElement() ? subframeForTargetNode(protect(m_capturingMouseEventsElement).get()) : subframeForHitTestResult(mouseEvent);
     if (m_eventHandlerWillResetCapturingMouseEventsElement)
         resetCapturingMouseEventsElement();
 
@@ -2862,7 +2862,7 @@ void EventHandler::setDragStateSource(Element* element) const
 {
     RefPtr document = m_frame->document();
     if (CheckedPtr cache = document ? document->existingAXObjectCache() : nullptr)
-        cache->onDragElementChanged(dragState().source.get(), element);
+        cache->onDragElementChanged(protect(dragState().source).get(), element);
 
     dragState().source = element;
 }
@@ -3265,14 +3265,14 @@ void EventHandler::updateMouseEventTargetNode(const AtomString& eventType, Node*
 #endif // ENABLE(IMAGE_ANALYSIS)
 
     if (RefPtr page = frame->page())
-        protect(page->imageOverlayController())->elementUnderMouseDidChange(frame, m_elementUnderMouse);
+        protect(page->imageOverlayController())->elementUnderMouseDidChange(frame, protect(m_elementUnderMouse).get());
 
     ASSERT_IMPLIES(m_elementUnderMouse, &m_elementUnderMouse->document() == frame->document());
     ASSERT_IMPLIES(m_lastElementUnderMouse, &m_lastElementUnderMouse->document() == frame->document());
 
     // Fire mouseout/mouseover if the mouse has shifted to a different node.
     if (fireMouseOverOut == FireMouseOverOut::Yes) {
-        notifyScrollableAreasOfMouseEvents(eventType, m_lastElementUnderMouse, m_elementUnderMouse);
+        notifyScrollableAreasOfMouseEvents(eventType, protect(m_lastElementUnderMouse).get(), protect(m_elementUnderMouse).get());
 
         if (m_lastElementUnderMouse && &m_lastElementUnderMouse->document() != frame->document()) {
             m_lastElementUnderMouse = nullptr;
@@ -3314,7 +3314,7 @@ void EventHandler::updateMouseEventTargetNode(const AtomString& eventType, Node*
             }
 
             if (auto lastElementUnderMouse = m_lastElementUnderMouse)
-                lastElementUnderMouse->dispatchMouseEvent(platformMouseEvent, eventNames.mouseoutEvent, 0, m_elementUnderMouse);
+                lastElementUnderMouse->dispatchMouseEvent(platformMouseEvent, eventNames.mouseoutEvent, 0, protect(m_elementUnderMouse).get());
 
             for (auto& chain : borrow(leftElementsChain)) {
                 if (hasCapturingMouseLeaveListener || chain->hasEventListeners(eventNames.pointerleaveEvent) || chain->hasEventListeners(eventNames.mouseleaveEvent))
@@ -3322,7 +3322,7 @@ void EventHandler::updateMouseEventTargetNode(const AtomString& eventType, Node*
             }
 
             if (auto elementUnderMouse = m_elementUnderMouse)
-                elementUnderMouse->dispatchMouseEvent(platformMouseEvent, eventNames.mouseoverEvent, 0, m_lastElementUnderMouse);
+                elementUnderMouse->dispatchMouseEvent(platformMouseEvent, eventNames.mouseoverEvent, 0, protect(m_lastElementUnderMouse).get());
 
             for (auto& weakChain : borrow(enteredElementsChain).get() | std::views::reverse) {
                 RefPtr chain = weakChain;

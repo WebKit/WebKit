@@ -98,7 +98,7 @@ public:
                         return false;
                     const auto& aCase = a.m_wrapped->cases()[0];
                     const auto& bCase = b.m_accessCase;
-                    if (!AccessCase::canBeShared(aCase.get(), bCase.get()))
+                    if (!AccessCase::canBeShared(protect(aCase).get(), bCase.get()))
                         return false;
                     return true;
                 }

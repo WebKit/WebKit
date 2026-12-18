@@ -262,7 +262,7 @@ void AudioContext::close(DOMPromiseDeferred<void>&& promise)
     protect(destination())->close([activity = makePendingActivity(*this)] {
         activity->object().setState(State::Closed);
         activity->object().uninitialize();
-        activity->object().m_mediaSession->setActive(false);
+        protect(activity->object().m_mediaSession)->setActive(false);
     });
 }
 

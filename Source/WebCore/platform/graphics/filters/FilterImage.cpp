@@ -284,12 +284,12 @@ PixelBuffer* FilterImage::pixelBuffer(AlphaPremultiplication alphaFormat)
 
     if (alphaFormat == AlphaPremultiplication::Unpremultiplied) {
         if (auto& sourcePixelBuffer = pixelBufferSlot(AlphaPremultiplication::Premultiplied)) {
-            if (!copyImageBytes(*sourcePixelBuffer, *pixelBuffer))
+            if (!copyImageBytes(*protect(sourcePixelBuffer), *protect(pixelBuffer)))
                 return nullptr;
         }
     } else {
         if (auto& sourcePixelBuffer = pixelBufferSlot(AlphaPremultiplication::Unpremultiplied)) {
-            if (!copyImageBytes(*sourcePixelBuffer, *pixelBuffer))
+            if (!copyImageBytes(*protect(sourcePixelBuffer), *protect(pixelBuffer)))
                 return nullptr;
         }
     }

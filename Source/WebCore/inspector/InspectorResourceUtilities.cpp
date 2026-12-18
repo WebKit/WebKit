@@ -741,7 +741,7 @@ InitiatorData copyInitiatorData(Document* document, const ResourceRequest* resou
         // topCallFrameIsBoundary stays false for the synchronous top level; only the async parent
         // levels mark it, matching ScriptCallStack::buildInspectorObject.
         data.stackTrace.append({ copyCallFrames(stackTrace), stackTrace->truncated(), false });
-        appendAsyncStackTraceLevels(stackTrace->parentStackTrace().get(), data.stackTrace);
+        appendAsyncStackTraceLevels(protect(stackTrace->parentStackTrace()).get(), data.stackTrace);
     } else if (document && document->scriptableDocumentParser()) {
         data.type = InitiatorType::Parser;
         data.parserURL = document->url().string();

@@ -165,7 +165,7 @@ ExceptionOr<DetachedWritableStream> WritableStream::runTransferSteps(JSDOMGlobal
 
 ExceptionOr<Ref<WritableStream>> WritableStream::runTransferReceivingSteps(JSDOMGlobalObject& globalObject, DetachedWritableStream&& detachedWritableStream)
 {
-    return setupCrossRealmTransformWritable(globalObject, detachedWritableStream.writableStreamPort.get());
+    return setupCrossRealmTransformWritable(globalObject, protect(detachedWritableStream.writableStreamPort).get());
 }
 
 JSC::JSValue JSWritableStream::abort(JSC::JSGlobalObject& globalObject, JSC::CallFrame& callFrame)

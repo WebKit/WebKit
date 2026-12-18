@@ -5522,7 +5522,7 @@ bool Document::isNavigationBlockedByThirdPartyIFrameRedirectBlocking(const Navig
 
     // Only prevent navigations by third-party iframes or untrusted first-party iframes.
     bool isUntrustedIframe = requester.hasLoadedThirdPartyScript && requester.hasLoadedThirdPartyFrame;
-    if (canAccessAncestor(requester.securityOrigin, frameWithTargetDocument.ptr()) && !isUntrustedIframe)
+    if (canAccessAncestor(protect(requester.securityOrigin), frameWithTargetDocument.ptr()) && !isUntrustedIframe)
         return false;
 
     // Only prevent cross-site navigations.
@@ -10696,7 +10696,7 @@ void Document::updateHoverActiveState(const HitTestRequest& request, Element* in
         if (elements.isEmpty())
             return;
 
-        Style::PseudoClassChangeInvalidation styleInvalidation { elements.last(), pseudoClass, value, Style::InvalidationScope::Descendants };
+        Style::PseudoClassChangeInvalidation styleInvalidation { protect(elements.last()), pseudoClass, value, Style::InvalidationScope::Descendants };
 
         // Style is resolved per tree scope, and the composed chain can cross scopes where a host's
         // children are slotted into its shadow tree. styleInvalidation covers the chain's topmost scope;

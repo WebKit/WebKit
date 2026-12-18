@@ -1905,7 +1905,7 @@ void Heap::willStartCollection(CollectionScope scope)
 
 void Heap::cancelDeferredWorkIfNeeded()
 {
-    vm().deferredWorkTimer->cancelPendingWork(vm());
+    WTF::protect(vm().deferredWorkTimer)->cancelPendingWork(vm());
 }
 
 void Heap::reapWeakHandles()

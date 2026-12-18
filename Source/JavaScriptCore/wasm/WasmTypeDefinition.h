@@ -713,7 +713,7 @@ public:
     void forEachPayloadRTTRef(NOESCAPE const Callback& cb) const
     {
         if (m_elementTypeAnchor)
-            cb(m_elementTypeAnchor.get());
+            cb(protect(m_elementTypeAnchor).get());
     }
 
 private:

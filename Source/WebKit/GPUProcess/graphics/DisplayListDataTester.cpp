@@ -478,7 +478,7 @@ static void testInvalidFonts(Tester& tester, const Vector<Ref<SharedBuffer>>& we
 
     if (webFonts.isEmpty())
         return;
-    RefPtr customFont = createCustomFont(webFonts[0]);
+    RefPtr customFont = createCustomFont(protect(webFonts[0]));
     if (!customFont)
         return;
     auto invalidFontData = customFont->serializedData();

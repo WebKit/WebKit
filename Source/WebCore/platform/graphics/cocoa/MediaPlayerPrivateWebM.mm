@@ -703,7 +703,7 @@ void MediaPlayerPrivateWebM::seekInternal()
                 if (!result)
                     return;
                 protectedThis->completeSeek(seekTime);
-            })->track(protectedThis->m_rendererSeekRequest);
+            })->track(protect(protectedThis->m_rendererSeekRequest));
         });
     });
 }

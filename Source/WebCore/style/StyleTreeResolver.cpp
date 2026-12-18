@@ -221,12 +221,12 @@ ResolvedStyle TreeResolver::styleForStyleable(const Styleable& styleable, Resolu
 
         if (resolutionType == ResolutionType::FullWithMatchResultCache) {
             if (auto cachedResult = m_document->styleScope().matchResultCache().resultWithCurrentDeclarations(element.get())) {
-                auto result = scope().resolver->unadjustedStyleForCachedMatchResult(element.get(), resolutionContext, WTF::move(*cachedResult));
+                auto result = protect(scope().resolver)->unadjustedStyleForCachedMatchResult(element.get(), resolutionContext, WTF::move(*cachedResult));
                 MatchResultCache::update(*cachedResult, protect(*result.style));
                 return result;
             }
         }
-        auto result = scope().resolver->unadjustedStyleForElement(element.get(), resolutionContext);
+        auto result = protect(scope().resolver)->unadjustedStyleForElement(element.get(), resolutionContext);
         m_document->styleScope().matchResultCache().set(element.get(), result);
         return result;
     }();
@@ -589,7 +589,7 @@ std::optional<ElementUpdate> TreeResolver::resolvePseudoElement(Element& element
         return nullptr;
     };
 
-    if (pseudoElementIdentifier.type == PseudoElementType::FirstLine && !scope().resolver->usesFirstLineRules()) {
+    if (pseudoElementIdentifier.type == PseudoElementType::FirstLine && !protect(scope().resolver)->usesFirstLineRules()) {
         // For user-agent shadow tree elements, also check the enclosing (document) scope
         // because user-agent pseudo-elements like details::details-content::first-line
         // are defined in the document scope but target elements in the shadow tree
@@ -598,7 +598,7 @@ std::optional<ElementUpdate> TreeResolver::resolvePseudoElement(Element& element
             return { };
     }
 
-    if (pseudoElementIdentifier.type == PseudoElementType::FirstLetter && !scope().resolver->usesFirstLetterRules()) {
+    if (pseudoElementIdentifier.type == PseudoElementType::FirstLetter && !protect(scope().resolver)->usesFirstLetterRules()) {
         RefPtr resolver = userAgentShadowTreeEnclosingResolver();
         if (!resolver || !resolver->usesFirstLetterRules())
             return { };
@@ -637,7 +637,7 @@ std::optional<ElementUpdate> TreeResolver::resolvePseudoElement(Element& element
             resolvedStyle = tryChoosePositionOption(styleable, resolutionContext);
 
         if (!resolvedStyle) {
-            resolvedStyle = scope().resolver->styleForPseudoElement(element, pseudoElementIdentifier, resolutionContext);
+            resolvedStyle = protect(scope().resolver)->styleForPseudoElement(element, pseudoElementIdentifier, resolutionContext);
 
             if (resolvedStyle && pseudoSupportsPositionTry) {
                 if (shouldInvalidateLastSuccessfulPositionOptionIndex(existingStyle, protect(resolvedStyle->style.get())))
@@ -659,15 +659,15 @@ std::optional<ElementUpdate> TreeResolver::resolvePseudoElement(Element& element
     auto animatedUpdate = createAnimatedElementUpdate(WTF::move(*resolvedStyle), styleable, elementUpdate.changes, resolutionContext, isInDisplayNoneTree);
 
     if (pseudoElementIdentifier.type == PseudoElementType::Before || pseudoElementIdentifier.type == PseudoElementType::After) {
-        if (scope().resolver->usesFirstLineRules()) {
+        if (protect(scope().resolver)->usesFirstLineRules()) {
             // ::first-line can inherit to ::before/::after
             if (auto firstLineContext = makeResolutionContextForInheritedFirstLine(elementUpdate, *elementUpdate.style)) {
-                auto firstLineStyle = scope().resolver->styleForPseudoElement(element, pseudoElementIdentifier, *firstLineContext);
+                auto firstLineStyle = protect(scope().resolver)->styleForPseudoElement(element, pseudoElementIdentifier, *firstLineContext);
                 protect(*firstLineStyle->style)->setPseudoElementIdentifier({ { PseudoElementType::FirstLine } });
                 protect(*animatedUpdate.style)->addPseudoElementStyle(WTF::move(firstLineStyle->style));
             }
         }
-        if (scope().resolver->usesFirstLetterRules()) {
+        if (protect(scope().resolver)->usesFirstLetterRules()) {
             auto beforeAfterContext = makeResolutionContextForPseudoElement(animatedUpdate, { PseudoElementType::FirstLetter });
             if (auto firstLetterStyle = resolveAncestorFirstLetterPseudoElement(element, elementUpdate, beforeAfterContext))
                 protect(*animatedUpdate.style)->addPseudoElementStyle(WTF::move(firstLetterStyle->style));
@@ -1122,7 +1122,7 @@ std::unique_ptr<Style::ComputedStyle> TreeResolver::resolveAfterChangeStyleForNo
 {
     // Element may have after-change style differing from the current style in case they are inheriting from a transitioning element.
     // We need after-change style for non-animating elements only in case there @starting-style rules in the subtree.
-    if (!scope().resolver->usesStartingStyleRules())
+    if (!protect(scope().resolver)->usesStartingStyleRules())
         return nullptr;
 
     if (!resolvedStyle.matchResult)

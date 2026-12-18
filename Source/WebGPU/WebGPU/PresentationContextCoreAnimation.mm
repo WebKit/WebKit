@@ -107,7 +107,7 @@ auto PresentationContextCoreAnimation::currentFrame() -> Frame*
         .sampleCount = 1,
         .viewFormats = m_configuration->viewFormats.span(),
     };
-    Ref texture = Texture::create(drawable.texture, descriptor, Vector<WebGPU::TextureFormat> { m_configuration->viewFormats }, m_configuration->device);
+    Ref texture = Texture::create(drawable.texture, descriptor, Vector<WebGPU::TextureFormat> { m_configuration->viewFormats }, protect(m_configuration->device));
     m_currentFrame = Frame { .drawable = drawable, .texture = WTF::move(texture) };
     return &*m_currentFrame;
 }

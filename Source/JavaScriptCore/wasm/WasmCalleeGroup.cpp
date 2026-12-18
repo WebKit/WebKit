@@ -549,7 +549,7 @@ void CalleeGroup::updateCallsitesToCallUs(const AbstractLocker& locker, CodeLoca
         }
 #endif
 #if ENABLE(WEBASSEMBLY_OMGJIT)
-        collectCallsites(tuple->m_omgCallee.get());
+        collectCallsites(protect(tuple->m_omgCallee).get());
         if (auto iter = m_osrEntryCallees.find(callerIndex); iter != m_osrEntryCallees.end()) {
             if (RefPtr callee = iter->value.get()) {
                 // Since there is a OMGOSREntryCallee, we need to collect all the callsites there and also keep it alive until we patch it.

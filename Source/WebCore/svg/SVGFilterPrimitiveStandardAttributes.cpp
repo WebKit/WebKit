@@ -154,12 +154,12 @@ void SVGFilterPrimitiveStandardAttributes::markFilterEffectForRepaint()
         return;
 
     if (CheckedPtr filterPrimitiveRenderer = dynamicDowncast<RenderSVGResourceFilterPrimitive>(renderer.get())) {
-        filterPrimitiveRenderer->markFilterEffectForRepaint(m_effect);
+        filterPrimitiveRenderer->markFilterEffectForRepaint(protect(m_effect).get());
         return;
     }
 
     if (CheckedPtr filterPrimitiveRenderer = dynamicDowncast<LegacyRenderSVGResourceFilterPrimitive>(renderer.get())) {
-        filterPrimitiveRenderer->markFilterEffectForRepaint(m_effect);
+        filterPrimitiveRenderer->markFilterEffectForRepaint(protect(m_effect).get());
         return;
     }
 

@@ -273,7 +273,7 @@ GlobalVariableID SymbolTable::uniqueIDForOffset(const ConcurrentJSLocker& locker
     if (iter == end)
         return TypeProfilerNoGlobalIDExists;
 
-    return uniqueIDForVariable(locker, iter->value.get(), vm);
+    return uniqueIDForVariable(locker, protect(iter->value).get(), vm);
 }
 
 RefPtr<TypeSet> SymbolTable::globalTypeSetForOffset(const ConcurrentJSLocker& locker, VarOffset offset, VM& vm)
@@ -287,7 +287,7 @@ RefPtr<TypeSet> SymbolTable::globalTypeSetForOffset(const ConcurrentJSLocker& lo
     if (iter == end)
         return nullptr;
 
-    return globalTypeSetForVariable(locker, iter->value.get(), vm);
+    return globalTypeSetForVariable(locker, protect(iter->value).get(), vm);
 }
 
 RefPtr<TypeSet> SymbolTable::globalTypeSetForVariable(const ConcurrentJSLocker& locker, UniquedStringImpl* key, VM& vm)

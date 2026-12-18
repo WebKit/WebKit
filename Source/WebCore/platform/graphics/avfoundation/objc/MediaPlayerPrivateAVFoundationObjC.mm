@@ -4034,7 +4034,7 @@ auto MediaPlayerPrivateAVFoundationObjC::asyncVideoPlaybackQualityMetrics() -> R
 
     if (!m_videoLayer)
         return VideoPlaybackQualityMetricsPromise::createAndReject(PlatformMediaError::NotSupportedError);
-    return invokeAsync(metricsWorkQueue.get(), [protectedThis = Ref { *this }, protectedVideoLayer = m_videoLayer, this] {
+    return invokeAsync(protect(metricsWorkQueue.get()), [protectedThis = Ref { *this }, protectedVideoLayer = m_videoLayer, this] {
         if (auto metrics = videoPlaybackQualityMetrics(protectedVideoLayer.get()))
             return VideoPlaybackQualityMetricsPromise::createAndResolve(WTF::move(*metrics));
         return VideoPlaybackQualityMetricsPromise::createAndReject(PlatformMediaError::NotSupportedError);

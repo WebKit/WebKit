@@ -327,7 +327,7 @@ void WidthIterator::startNewFontRangeIfNeeded(AdvanceInternalState& advanceInter
             if (advanceInternalState.fontChanged())
                 smallCapsState.clear();
             if (smallCapsState.shouldSynthesizeCharacter)
-                smallCapsState.setSmallCapsData(advanceInternalState.font.get(), fontDescription);
+                smallCapsState.setSmallCapsData(protect(advanceInternalState.font).get(), fontDescription);
         }
 
         advanceInternalState.nextRangeFont = fontForRange(advanceInternalState.font.get(), smallCapsState, smallCapsState.isSmallCaps);
@@ -343,7 +343,7 @@ static bool resetFontRangeIfNeeded(AdvanceInternalState& advanceInternalState, S
 
     if (!smallCapsState.synthesizedFont && smallCapsState.shouldSynthesizeCharacter) {
         // Rather than synthesize each character individually, we should synthesize the entire "run" if any character requires synthesis.
-        smallCapsState.setSmallCapsData(advanceInternalState.font.get(), fontDescription);
+        smallCapsState.setSmallCapsData(protect(advanceInternalState.font).get(), fontDescription);
         textIterator.reset(advanceInternalState.indexOfFontTransition);
         resetGlyphBuffer(advanceInternalState.glyphBuffer, advanceInternalState.lastGlyphCount);
         return true;

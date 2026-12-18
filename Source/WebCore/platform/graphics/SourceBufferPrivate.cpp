@@ -544,7 +544,7 @@ Ref<MediaPromise> SourceBufferPrivate::removeCodedFrames(const MediaTime& start,
         protectedThis->computeEvictionData();
         return protectedThis->updateBuffered().get();
     });
-    return m_currentSourceBufferOperation.get();
+    return protect(m_currentSourceBufferOperation).get();
 }
 
 void SourceBufferPrivate::removeCodedFramesInternal(const MediaTime& start, const MediaTime& end, const MediaTime& currentTime)
@@ -1072,7 +1072,7 @@ Ref<MediaPromise> SourceBufferPrivate::append(Ref<SharedBuffer>&& buffer)
 
         return MediaPromise::all(promises).get();
     });
-    return m_currentSourceBufferOperation.get();
+    return protect(m_currentSourceBufferOperation).get();
 }
 
 auto SourceBufferPrivate::findPrioritySample(const SamplesVector& samples) const -> PrioritySample

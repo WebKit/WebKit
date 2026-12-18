@@ -2306,7 +2306,7 @@ void RenderLayerBacking::configureSpatialPortalLayer(SpatialPortalController& co
     updateContentsRects();
     CheckedRef renderer = this->renderer();
     auto portalBackgroundColor = blendSourceOver(renderer->theme().systemColor(CSSValueID::Canvas, renderer->styleColorOptions(StyleColorOptionsPurpose::Rendering)), rendererBackgroundColor());
-    controller.configureGraphicsLayer(protect(*m_graphicsLayer), portalBackgroundColor, m_portalSelectionLayer.get(), m_portalSelectionMaskLayer.get());
+    controller.configureGraphicsLayer(protect(*m_graphicsLayer), portalBackgroundColor, protect(m_portalSelectionLayer).get(), protect(m_portalSelectionMaskLayer).get());
     controller.sizeMayHaveChanged();
 }
 
@@ -2970,10 +2970,10 @@ void RenderLayerBacking::updateEventRegion()
 
     updateEventRegionForLayer(Ref { *m_graphicsLayer });
 
-    setEventRegionToLayerBounds(m_scrollContainerLayer.get());
-    setEventRegionToLayerBounds(m_layerForHorizontalScrollbar.get());
-    setEventRegionToLayerBounds(m_layerForVerticalScrollbar.get());
-    setEventRegionToLayerBounds(m_layerForScrollCorner.get());
+    setEventRegionToLayerBounds(protect(m_scrollContainerLayer).get());
+    setEventRegionToLayerBounds(protect(m_layerForHorizontalScrollbar).get());
+    setEventRegionToLayerBounds(protect(m_layerForVerticalScrollbar).get());
+    setEventRegionToLayerBounds(protect(m_layerForScrollCorner).get());
 
     if (m_scrolledContentsLayer)
         updateEventRegionForLayer(Ref { *m_scrolledContentsLayer });
@@ -3301,7 +3301,7 @@ bool RenderLayerBacking::updateDescendantClippingLayer(bool needsDescendantClip)
             layersChanged = true;
         }
     } else if (hasClippingLayer()) {
-        willDestroyLayer(m_childContainmentLayer.get());
+        willDestroyLayer(protect(m_childContainmentLayer).get());
         GraphicsLayer::unparentAndClear(m_childContainmentLayer);
         layersChanged = true;
     }
@@ -3531,7 +3531,7 @@ bool RenderLayerBacking::updateTransformFlatteningLayer(const RenderLayer* compo
             layerChanged = true;
         }
     } else if (m_transformFlatteningLayer) {
-        willDestroyLayer(m_transformFlatteningLayer.get());
+        willDestroyLayer(protect(m_transformFlatteningLayer).get());
         GraphicsLayer::unparentAndClear(m_transformFlatteningLayer);
         layerChanged = true;
     }
@@ -3565,7 +3565,7 @@ bool RenderLayerBacking::updateViewportConstrainedSublayers(ViewportConstrainedS
             layerChanged = true;
         }
     } else if (m_viewportAnchorLayer) {
-        willDestroyLayer(m_viewportAnchorLayer.get());
+        willDestroyLayer(protect(m_viewportAnchorLayer).get());
         GraphicsLayer::unparentAndClear(m_viewportAnchorLayer);
         layerChanged = true;
     }
@@ -3578,7 +3578,7 @@ bool RenderLayerBacking::updateViewportConstrainedSublayers(ViewportConstrainedS
             layerChanged = true;
         }
     } else if (m_viewportClippingLayer) {
-        willDestroyLayer(m_viewportClippingLayer.get());
+        willDestroyLayer(protect(m_viewportClippingLayer).get());
         GraphicsLayer::unparentAndClear(m_viewportClippingLayer);
         layerChanged = true;
     }
@@ -3597,7 +3597,7 @@ bool RenderLayerBacking::updateForegroundLayer(bool needsForegroundLayer)
             layerChanged = true;
         }
     } else if (m_foregroundLayer) {
-        willDestroyLayer(m_foregroundLayer.get());
+        willDestroyLayer(protect(m_foregroundLayer).get());
         GraphicsLayer::unparentAndClear(m_foregroundLayer);
         layerChanged = true;
     }
@@ -3629,12 +3629,12 @@ bool RenderLayerBacking::updatePortalSelectionLayers(bool needsPortalSelectionLa
     } else {
         if (m_portalSelectionLayer) {
             m_portalSelectionLayer->setMaskLayer(nullptr);
-            willDestroyLayer(m_portalSelectionLayer.get());
+            willDestroyLayer(protect(m_portalSelectionLayer).get());
             GraphicsLayer::unparentAndClear(m_portalSelectionLayer);
             layerChanged = true;
         }
         if (m_portalSelectionMaskLayer) {
-            willDestroyLayer(m_portalSelectionMaskLayer.get());
+            willDestroyLayer(protect(m_portalSelectionMaskLayer).get());
             GraphicsLayer::clear(m_portalSelectionMaskLayer);
             layerChanged = true;
         }
@@ -3667,13 +3667,13 @@ bool RenderLayerBacking::updateBackgroundLayer(bool needsBackgroundLayer)
 #endif
     } else {
         if (m_backgroundLayer) {
-            willDestroyLayer(m_backgroundLayer.get());
+            willDestroyLayer(protect(m_backgroundLayer).get());
             GraphicsLayer::unparentAndClear(m_backgroundLayer);
             layerChanged = true;
         }
 #if !ENABLE(MODEL_PROCESS)
         if (m_contentsContainmentLayer) {
-            willDestroyLayer(m_contentsContainmentLayer.get());
+            willDestroyLayer(protect(m_contentsContainmentLayer).get());
             GraphicsLayer::unparentAndClear(m_contentsContainmentLayer);
             layerChanged = true;
             protect(m_graphicsLayer)->setAppliesPageScale(true);
@@ -3830,7 +3830,7 @@ bool RenderLayerBacking::updateMaskingLayer(bool hasMask, bool hasClipPath)
         GraphicsLayer::Type requiredLayerType = paintsContent ? GraphicsLayer::Type::Normal : GraphicsLayer::Type::Shape;
         if (m_maskLayer && m_maskLayer->type() != requiredLayerType) {
             graphicsLayer->setMaskLayer(nullptr);
-            willDestroyLayer(m_maskLayer.get());
+            willDestroyLayer(protect(m_maskLayer).get());
             GraphicsLayer::clear(m_maskLayer);
         }
 
@@ -3846,7 +3846,7 @@ bool RenderLayerBacking::updateMaskingLayer(bool hasMask, bool hasClipPath)
         maskLayer->setPaintingPhase(maskPhases);
     } else if (m_maskLayer) {
         graphicsLayer->setMaskLayer(nullptr);
-        willDestroyLayer(m_maskLayer.get());
+        willDestroyLayer(protect(m_maskLayer).get());
         GraphicsLayer::clear(m_maskLayer);
         layerChanged = true;
     }
@@ -3877,8 +3877,8 @@ bool RenderLayerBacking::updateScrollingLayers(bool needsScrollingLayers)
         // This is called from the destructor, while the owning layer may be getting destroyed, so it cannot be protected.
         SUPPRESS_UNCHECKED_ARG SUPPRESS_UNCOUNTED_ARG protect(compositor())->willRemoveScrollingLayerWithBacking(m_owningLayer, *this);
 
-        willDestroyLayer(m_scrollContainerLayer.get());
-        willDestroyLayer(m_scrolledContentsLayer.get());
+        willDestroyLayer(protect(m_scrollContainerLayer).get());
+        willDestroyLayer(protect(m_scrolledContentsLayer).get());
         
         GraphicsLayer::unparentAndClear(m_scrollContainerLayer);
         GraphicsLayer::unparentAndClear(m_scrolledContentsLayer);

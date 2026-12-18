@@ -72,7 +72,8 @@ Vector<String> CSSLayerStatementRule::nameList() const
 {
     Vector<String> result;
 
-    for (auto& name : m_layerRule.get().nameList())
+    Ref layerRule = m_layerRule;
+    for (auto& name : layerRule->nameList())
         result.append(stringFromCascadeLayerName(name));
 
     return result;

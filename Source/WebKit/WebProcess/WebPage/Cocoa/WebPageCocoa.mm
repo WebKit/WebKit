@@ -4426,7 +4426,7 @@ Awaitable<std::optional<WebCore::RemoteUserInputEventData>> WebPage::potentialTa
     }
 #endif // PLATFORM(IOS_FAMILY)
 
-    sendTapHighlightForNodeIfNecessary(requestID, m_potentialTapNode.get(), positionInRootView);
+    sendTapHighlightForNodeIfNecessary(requestID, protect(m_potentialTapNode).get(), positionInRootView);
 
 #if PLATFORM(IOS_FAMILY)
     if (RefPtr potentialTapNode = m_potentialTapNode; potentialTapNode && !potentialTapNode->allowsDoubleTapGesture())

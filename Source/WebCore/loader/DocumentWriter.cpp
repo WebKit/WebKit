@@ -223,7 +223,7 @@ bool DocumentWriter::begin(const URL& urlReference, bool dispatch, Document* own
             }
         } else if (triggeringAction && triggeringAction->requester() && !isLoadingBrowserControlledHTML()) {
             document->inheritPolicyContainerFrom(triggeringAction->requester()->policyContainer);
-            protect(document->contentSecurityPolicy())->updateSourceSelf(triggeringAction->requester()->securityOrigin);
+            protect(document->contentSecurityPolicy())->updateSourceSelf(protect(triggeringAction->requester()->securityOrigin));
         }
 
         // https://html.spec.whatwg.org/multipage/origin.html#requires-storing-the-policy-container-in-history

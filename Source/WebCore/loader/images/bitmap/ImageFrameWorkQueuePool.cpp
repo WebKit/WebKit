@@ -132,7 +132,7 @@ void ImageFrameWorkQueuePool::removeSourceWorkQueueIfNeeded(const BitmapImageSou
 
 void ImageFrameWorkQueuePool::dispatchRequest(ImageFrameWorkQueue::Request&& request)
 {
-    Ref sourceWorkQueue = ensureSourceWorkQueue(request.source);
+    Ref sourceWorkQueue = ensureSourceWorkQueue(protect(request.source));
 
     sourceWorkQueue->dispatchRequest(WTF::move(request));
 

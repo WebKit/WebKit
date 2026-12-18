@@ -540,7 +540,7 @@ void WebSWContextManagerConnection::postMessageToServiceWorkerClient(const Scrip
 
     Vector<URL> blobURLs;
     if (auto& serializedScriptValue = message.message) {
-        blobURLs = serializedScriptValue->blobURLs().map([](auto& blobURL) {
+        blobURLs = protect(serializedScriptValue)->blobURLs().map([](auto& blobURL) {
             return URL { blobURL.impl() };
         });
     }

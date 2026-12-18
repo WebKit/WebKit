@@ -113,11 +113,11 @@ ExceptionOr<DetachedTransformStream> TransformStream::runTransferSteps(JSDOMGlob
 
 ExceptionOr<Ref<TransformStream>> TransformStream::runTransferReceivingSteps(JSDOMGlobalObject& globalObject, DetachedTransformStream&& detachedTransformStream)
 {
-    auto readableOrException = setupCrossRealmTransformReadable(globalObject, detachedTransformStream.readablePort.get());
+    auto readableOrException = setupCrossRealmTransformReadable(globalObject, protect(detachedTransformStream.readablePort).get());
     if (readableOrException.hasException())
         return readableOrException.releaseException();
 
-    auto writableOrException = setupCrossRealmTransformWritable(globalObject, detachedTransformStream.writablePort.get());
+    auto writableOrException = setupCrossRealmTransformWritable(globalObject, protect(detachedTransformStream.writablePort).get());
     if (writableOrException.hasException())
         return writableOrException.releaseException();
 

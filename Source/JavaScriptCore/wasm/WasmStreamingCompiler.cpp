@@ -69,7 +69,7 @@ StreamingCompiler::StreamingCompiler(VM& vm, CompilerMode compilerMode, JSGlobal
 
 StreamingCompiler::~StreamingCompiler()
 {
-    m_vm.deferredWorkTimer->scheduleWorkSoonIfActive(m_ticket, [](DeferredWorkTimer::Ticket&) { });
+    protect(m_vm.deferredWorkTimer)->scheduleWorkSoonIfActive(m_ticket, [](DeferredWorkTimer::Ticket&) { });
     m_ticket = nullptr;
 }
 
@@ -153,7 +153,7 @@ void StreamingCompiler::didComplete()
     auto result = makeValidationResult(*m_plan);
     switch (m_compilerMode) {
     case CompilerMode::Validation: {
-        m_vm.deferredWorkTimer->scheduleWorkSoonIfActive(m_ticket, [result = WTF::move(result), compileOptions = WTF::move(m_compileOptions)](DeferredWorkTimer::Ticket& ticket) mutable {
+        protect(m_vm.deferredWorkTimer)->scheduleWorkSoonIfActive(m_ticket, [result = WTF::move(result), compileOptions = WTF::move(m_compileOptions)](DeferredWorkTimer::Ticket& ticket) mutable {
             JSPromise* promise = uncheckedDowncast<JSPromise>(ticket.target());
             JSGlobalObject* globalObject = uncheckedDowncast<JSGlobalObject>(ticket.dependencies()[0]);
             VM& vm = globalObject->vm();
@@ -186,7 +186,7 @@ void StreamingCompiler::didComplete()
 
     case CompilerMode::FullCompile: {
         RefPtr<SourceProvider> provider = m_source.provider();
-        m_vm.deferredWorkTimer->scheduleWorkSoonIfActive(m_ticket, [result = WTF::move(result), provider = WTF::move(provider), compileOptions = WTF::move(m_compileOptions)](DeferredWorkTimer::Ticket& ticket) mutable {
+        protect(m_vm.deferredWorkTimer)->scheduleWorkSoonIfActive(m_ticket, [result = WTF::move(result), provider = WTF::move(provider), compileOptions = WTF::move(m_compileOptions)](DeferredWorkTimer::Ticket& ticket) mutable {
             JSPromise* promise = uncheckedDowncast<JSPromise>(ticket.target());
             auto& dependencies = ticket.dependencies();
             JSGlobalObject* globalObject = uncheckedDowncast<JSGlobalObject>(dependencies[0]);
@@ -256,7 +256,7 @@ void StreamingCompiler::fail(JSGlobalObject*, JSValue error)
     // make sure it is reachable from the stack before we remove it from the
     // pending work list.
     WTF::compilerFence();
-    m_vm.deferredWorkTimer->cancelPendingWork(*ticket);
+    protect(m_vm.deferredWorkTimer)->cancelPendingWork(*ticket);
     promise->reject(m_vm, error);
 }
 
@@ -272,7 +272,7 @@ void StreamingCompiler::cancel()
     auto ticket = takeTicketIfActive();
     if (!ticket)
         return;
-    m_vm.deferredWorkTimer->cancelPendingWork(*ticket);
+    protect(m_vm.deferredWorkTimer)->cancelPendingWork(*ticket);
 }
 
 RefPtr<DeferredWorkTimer::Ticket> StreamingCompiler::takeTicketIfActive()

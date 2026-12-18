@@ -735,7 +735,7 @@ bool InspectorDebuggerAgent::resolveBreakpoint(const JSC::Debugger::Script& scri
     if (debuggerBreakpoint.lineNumber() < static_cast<unsigned>(script.startLine) || static_cast<unsigned>(script.endLine) < debuggerBreakpoint.lineNumber())
         return false;
 
-    return m_debugger.resolveBreakpoint(debuggerBreakpoint, script.sourceProvider.get());
+    return m_debugger.resolveBreakpoint(debuggerBreakpoint, protect(script.sourceProvider).get());
 }
 
 bool InspectorDebuggerAgent::setBreakpoint(JSC::Breakpoint& debuggerBreakpoint)
@@ -1241,7 +1241,7 @@ Protocol::ErrorStringOr<Ref<JSON::ArrayOf<Protocol::Debugger::Location>>> Inspec
         return makeUnexpected("WebAssembly breakpoints are not supported"_s);
 
     auto protocolLocations = JSON::ArrayOf<Protocol::Debugger::Location>::create();
-    m_debugger.forEachBreakpointLocation(startSourceID, scriptIterator->value.sourceProvider.get(), startLineNumber, startColumnNumber, endLineNumber, endColumnNumber, [&] (int lineNumber, int columnNumber) {
+    m_debugger.forEachBreakpointLocation(startSourceID, protect(scriptIterator->value.sourceProvider).get(), startLineNumber, startColumnNumber, endLineNumber, endColumnNumber, [&](int lineNumber, int columnNumber) {
         auto protocolLocation = Protocol::Debugger::Location::create()
             .setScriptId(String::number(startSourceID))
             .setLineNumber(lineNumber)

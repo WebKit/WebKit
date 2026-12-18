@@ -43,7 +43,7 @@ LegacyRenderSVGResourceFEImage::~LegacyRenderSVGResourceFEImage() = default;
 
 void LegacyRenderSVGResourceFEImage::willBeDestroyed()
 {
-    loadedImageWillBeDestroyed(m_styleImage.get());
+    loadedImageWillBeDestroyed(protect(m_styleImage).get());
     LegacyRenderSVGResourceFilterPrimitive::willBeDestroyed();
 }
 

@@ -4189,7 +4189,7 @@ ExceptionOr<void> WebGLRenderingContextBase::texElementSnapshot2D(GCGLenum targe
         auto scale = dstSize / normalizedSrcRect.size();
         context.translate(-toFloatSize(normalizedSrcRect.location()) * scale);
         context.scale(scale);
-        context.drawDisplayList(snapshot.displayList);
+        context.drawDisplayList(protect(snapshot.displayList));
     }
 
     RefPtr image = buffer->createNativeImageReference();

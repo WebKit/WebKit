@@ -698,11 +698,11 @@ Texture* PresentationContextIOSurface::currentTexture(uint32_t currentIndex)
 
     auto& texturePtr = m_renderBuffers[currentIndex].luminanceClampTexture;
     if (texturePtr.get()) {
-        texturePtr->recreateIfNeeded();
+        protect(texturePtr)->recreateIfNeeded();
         return texturePtr.get();
     }
     auto& texture = m_renderBuffers[currentIndex].texture;
-    texture->recreateIfNeeded();
+    protect(texture)->recreateIfNeeded();
     return texture.ptr();
 }
 

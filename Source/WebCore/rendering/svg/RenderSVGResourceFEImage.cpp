@@ -44,7 +44,7 @@ RenderSVGResourceFEImage::~RenderSVGResourceFEImage() = default;
 
 void RenderSVGResourceFEImage::willBeDestroyed()
 {
-    loadedImageWillBeDestroyed(m_styleImage.get());
+    loadedImageWillBeDestroyed(protect(m_styleImage).get());
     RenderSVGResourceFilterPrimitive::willBeDestroyed();
 }
 

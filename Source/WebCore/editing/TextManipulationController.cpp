@@ -478,8 +478,8 @@ void TextManipulationController::addItemIfPossible(Vector<ManipulationUnit>&& un
         return;
 
     ASSERT(end);
-    auto startPosition = firstPositionInOrBeforeNode(units[index].node.ptr());
-    auto endPosition = positionAfterNode(units[end - 1].node);
+    auto startPosition = firstPositionInOrBeforeNode(protect(units[index].node).ptr());
+    auto endPosition = positionAfterNode(protect(units[end - 1].node));
     Vector<TextManipulationToken> tokens;
     for (; index < end; ++index)
         tokens.appendVector(WTF::move(units[index].tokens));

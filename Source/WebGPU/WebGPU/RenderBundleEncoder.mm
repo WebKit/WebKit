@@ -880,7 +880,7 @@ RenderBundleEncoder::FinalizeRenderCommand RenderBundleEncoder::encodeDrawIndexe
     bool passWasSplit = false;
     if (renderPassEncoder) {
         auto [minVertexCount, minInstanceCount] = computeMininumVertexInstanceCount(needsValidationLayerWorkaround);
-        auto result = RenderPassEncoder::clampIndexBufferToValidValues(indexCount, instanceCount, baseVertex, firstInstance, m_indexType, indexBufferOffsetInBytes, m_indexBuffer.get(), minVertexCount, minInstanceCount, *renderPassEncoder, m_device.get(), m_sampleCount, m_primitiveType);
+        auto result = RenderPassEncoder::clampIndexBufferToValidValues(indexCount, instanceCount, baseVertex, firstInstance, m_indexType, indexBufferOffsetInBytes, protect(m_indexBuffer).get(), minVertexCount, minInstanceCount, *renderPassEncoder, m_device.get(), m_sampleCount, m_primitiveType);
         useIndirectCall = result.result;
         indirectBuffer = result.buffer;
         indirectBufferOffset = result.offset;
@@ -950,7 +950,7 @@ RenderBundleEncoder::FinalizeRenderCommand RenderBundleEncoder::encodeDrawIndexe
     bool needsValidationLayerWorkaround = false;
     if (renderPassEncoder) {
         auto [minVertexCount, minInstanceCount] = computeMininumVertexInstanceCount(needsValidationLayerWorkaround);
-        auto result = RenderPassEncoder::clampIndirectIndexBufferToValidValues(m_indexBuffer.get(), indirectBuffer, m_indexType, m_indexBufferOffset, indirectOffset, minVertexCount, minInstanceCount, m_primitiveType, m_device.get(), m_sampleCount, *renderPassEncoder.get(), splitPass);
+        auto result = RenderPassEncoder::clampIndirectIndexBufferToValidValues(protect(m_indexBuffer).get(), indirectBuffer, m_indexType, m_indexBufferOffset, indirectOffset, minVertexCount, minInstanceCount, m_primitiveType, m_device.get(), m_sampleCount, *renderPassEncoder.get(), splitPass);
         if (splitPass)
             splitPass = renderPassEncoder->splitRenderPass();
         mtlIndirectBuffer = result.first;
@@ -1620,7 +1620,7 @@ void RenderBundleEncoder::splitICB(bool needsPipelineReset)
     m_currentCommandIndex = 0;
 
     if (m_indirectCommandBuffer.size)
-        [m_icbArray addObject:makeRenderBundleICBWithResources(m_indirectCommandBuffer, m_currentPipelineState, m_depthStencilState, m_cullMode, m_frontFace, m_depthClipMode, m_depthBias, m_depthBiasSlopeScale, m_depthBiasClamp, m_dynamicOffsetsFragmentBuffer, m_pipeline.get(), device.get(), m_minVertexCountForDrawCommand, m_indirectDrawsForSlot, m_fragmentDynamicOffsetsHeaderOffsets)];
+        [m_icbArray addObject:makeRenderBundleICBWithResources(m_indirectCommandBuffer, m_currentPipelineState, m_depthStencilState, m_cullMode, m_frontFace, m_depthClipMode, m_depthBias, m_depthBiasSlopeScale, m_depthBiasClamp, m_dynamicOffsetsFragmentBuffer, protect(m_pipeline).get(), device.get(), m_minVertexCountForDrawCommand, m_indirectDrawsForSlot, m_fragmentDynamicOffsetsHeaderOffsets)];
 
     m_indirectCommandBuffer = m_previousCommandCount ? makeICB(nextICBCommandCount()) : nil;
     cleanup(needsPipelineReset);

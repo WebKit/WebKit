@@ -218,7 +218,7 @@ bool FontCustomPlatformData::supportsTechnology(const FontTechnology& technology
     return false;
 }
 
-std::optional<Ref<FontCustomPlatformData>> FontCustomPlatformData::tryMakeFromSerializationData(FontCustomPlatformSerializedData&&, bool)
+std::optional<Ref<FontCustomPlatformData>> FontCustomPlatformData::tryMakeFromSerializationData(FontCustomPlatformSerializedData, bool)
 {
     ASSERT_NOT_REACHED();
     return std::nullopt;

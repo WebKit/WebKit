@@ -58,7 +58,7 @@ void ScopedEventQueue::dispatchEvent(const ScopedEvent& event) const
 {
     if (event.event->interfaceType() == EventInterfaceType::MutationEvent && event.target->isInShadowTree())
         return;
-    Ref { event.target.get() }->dispatchEvent(event.event);
+    Ref<Node> { event.target }->dispatchEvent(protect(event.event));
 }
 
 void ScopedEventQueue::dispatchAllEvents()

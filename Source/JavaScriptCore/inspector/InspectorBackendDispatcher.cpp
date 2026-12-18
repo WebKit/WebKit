@@ -326,7 +326,7 @@ T BackendDispatcher::getPropertyValue(JSON::Object* params, const String& name, 
         return result;
     }
 
-    result = converter(findResult->value);
+    result = converter(protect(findResult->value).get());
 
     if (!result)
         reportProtocolError(BackendDispatcher::InvalidParams, makeString("Parameter '"_s, name, "' has wrong type. It must be '"_s, typeName, "'."_s));

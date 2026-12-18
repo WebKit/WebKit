@@ -246,7 +246,7 @@ AudioBus& AudioNodeInput::pull(AudioBus* inPlaceBus, size_t framesToProcess)
     }
 
     // Handle multiple connections case.
-    sumAllConnections(m_internalSummingBus, framesToProcess);
+    sumAllConnections(protect(m_internalSummingBus), framesToProcess);
 
     return m_internalSummingBus;
 }

@@ -49,7 +49,7 @@ auto ToCSS<ImageWrapper>::operator()(const ImageWrapper& value, const Style::Com
 
 auto ToStyle<CSS::ImageWrapper>::operator()(const CSS::ImageWrapper& value, const BuilderState& state) -> ImageWrapper
 {
-    if (RefPtr styleImage = state.createStyleImage(value.value))
+    if (RefPtr styleImage = state.createStyleImage(protect(value.value)))
         return ImageWrapper { styleImage.releaseNonNull() };
     return ImageWrapper { InvalidImage::create() };
 }

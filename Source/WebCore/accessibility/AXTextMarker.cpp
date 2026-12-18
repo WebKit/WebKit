@@ -98,7 +98,7 @@ TextMarkerData::TextMarkerData(AXObjectCache& cache, const CharacterOffset& char
 
     auto visiblePosition = cache.visiblePositionFromCharacterOffset(characterOffsetParam);
     treeID = cache.treeID().toUInt64();
-    auto optionalObjectID = nodeID(cache, characterOffsetParam.node.get());
+    auto optionalObjectID = nodeID(cache, protect(characterOffsetParam.node).get());
     objectID = optionalObjectID ? optionalObjectID->toUInt64() : 0;
     auto position = visiblePosition.deepEquivalent();
     offset = !visiblePosition.isNull() ? std::max(position.deprecatedEditingOffset(), 0) : 0;
@@ -2127,7 +2127,7 @@ RefPtr<AXIsolatedObject> findObjectWithRuns(AXIsolatedObject& start, AXDirection
                     //
                     // We also don't want to descend into non-image replaced elements (e.g. <audio>), which can have user-agent shadow tree markup.
                     // This matches TextIterator behavior, and prevents us from emitting incorrect text.
-                    if (canDescendFrom(object, children[0].get()))
+                    if (canDescendFrom(object, protect(children[0]).get()))
                         return downcast<AXIsolatedObject>(children[0].ptr());
                 }
             }
@@ -2167,7 +2167,7 @@ RefPtr<AXIsolatedObject> findObjectWithRuns(AXIsolatedObject& start, AXDirection
                 return nullptr;
 
             const auto& children = sibling->childrenIncludingIgnored(/* updateChildrenIfNeeded */ true);
-            if (children.size() && canDescendFrom(*sibling, children.last().get()))
+            if (children.size() && canDescendFrom(*sibling, protect(children.last()).get()))
                 return downcast<AXIsolatedObject>(sibling->deepestLastChildIncludingIgnored(/* updateChildrenIfNeeded */ true));
             return downcast<AXIsolatedObject>(WTF::move(sibling));
         }

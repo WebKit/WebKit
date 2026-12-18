@@ -566,7 +566,7 @@ static RetainPtr<CAAnimation> createAnimation(CALayer *layer, RemoteLayerTreeHos
 
         if (properties.timingFunctions.size()) {
             Borrow borrowedTimingFunctions = properties.timingFunctions;
-            auto& timingFunction = borrowedTimingFunctions[0];
+            Ref timingFunction = borrowedTimingFunctions[0];
             if (timingFunction->isSpringTimingFunction()) {
                 Ref function = downcast<SpringTimingFunction>(timingFunction.get());
                 [springAnimation setMass:function->mass()];

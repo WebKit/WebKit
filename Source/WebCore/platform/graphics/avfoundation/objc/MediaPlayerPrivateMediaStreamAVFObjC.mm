@@ -1165,11 +1165,11 @@ void MediaPlayerPrivateMediaStreamAVFObjC::paintCurrentFrameInContext(GraphicsCo
         return;
 
     auto& image = m_imagePainter.cgImage;
-    FloatRect imageRect { FloatPoint::zero(), image->size() };
+    FloatRect imageRect { FloatPoint::zero(), protect(image)->size() };
     AffineTransform videoTransform = videoTransformationMatrix(Ref { *m_imagePainter.videoFrame });
     FloatRect transformedDestRect = valueOrDefault(videoTransform.inverse()).mapRect(destRect);
     context.concatCTM(videoTransform);
-    context.drawNativeImage(*image, transformedDestRect, imageRect);
+    context.drawNativeImage(*protect(image), transformedDestRect, imageRect);
 }
 
 RefPtr<VideoFrame> MediaPlayerPrivateMediaStreamAVFObjC::videoFrameForCurrentTime()

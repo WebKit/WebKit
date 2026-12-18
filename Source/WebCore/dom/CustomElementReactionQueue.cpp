@@ -86,7 +86,7 @@ inline void CustomElementReactionQueueItem::invoke(Element& element, JSCustomEle
     case Type::Adopted: {
         ASSERT(m_payload.has_value() && std::holds_alternative<AdoptedPayload>(m_payload.value()));
         auto& payload = std::get<AdoptedPayload>(m_payload.value());
-        elementInterface.invokeAdoptedCallback(element, payload.oldDocument, payload.newDocument);
+        elementInterface.invokeAdoptedCallback(element, protect(payload.oldDocument), protect(payload.newDocument));
         break;
     }
     case Type::AttributeChanged: {
@@ -97,7 +97,7 @@ inline void CustomElementReactionQueueItem::invoke(Element& element, JSCustomEle
     }
     case Type::FormAssociated:
         ASSERT(m_payload.has_value() && std::holds_alternative<FormAssociatedPayload>(m_payload.value()));
-        elementInterface.invokeFormAssociatedCallback(element, std::get<FormAssociatedPayload>(m_payload.value()).form.get());
+        elementInterface.invokeFormAssociatedCallback(element, protect(std::get<FormAssociatedPayload>(m_payload.value()).form).get());
         break;
     case Type::FormReset:
         ASSERT(!m_payload.has_value());

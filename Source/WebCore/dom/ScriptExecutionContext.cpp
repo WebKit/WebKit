@@ -451,7 +451,7 @@ void ScriptExecutionContext::resumeActiveDOMObjects(ReasonForSuspension why)
         return ShouldContinue::Yes;
     });
 
-    vm().deferredWorkTimer->didResumeScriptExecutionOwner();
+    protect(vm().deferredWorkTimer)->didResumeScriptExecutionOwner();
 
     m_activeDOMObjectsAreSuspended = false;
     m_reasonForSuspendingActiveDOMObjects = std::nullopt;

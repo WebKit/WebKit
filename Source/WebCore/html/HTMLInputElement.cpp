@@ -556,7 +556,7 @@ void HTMLInputElement::resignStrongPasswordAppearance()
 void HTMLInputElement::updateType(const AtomString& typeAttributeValue)
 {
     ASSERT(m_inputType);
-    auto newType = InputType::createIfDifferent(*this, typeAttributeValue, m_inputType.get());
+    auto newType = InputType::createIfDifferent(*this, typeAttributeValue, protect(m_inputType).get());
     m_hasType = true;
     if (!newType)
         return;

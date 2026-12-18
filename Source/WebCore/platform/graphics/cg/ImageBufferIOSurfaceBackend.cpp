@@ -150,7 +150,7 @@ std::unique_ptr<ImageBufferIOSurfaceBackend> ImageBufferIOSurfaceBackend::create
 
     CGContextClearRect(cgContext.get(), FloatRect(FloatPoint::zero(), backendSize));
 
-    return std::unique_ptr<ImageBufferIOSurfaceBackend> { new ImageBufferIOSurfaceBackend { parameters, WTF::move(surface), WTF::move(cgContext), creationContext.displayID, creationContext.surfacePool.get(), creationContext.useIOSurfaceWebKitBehavior } };
+    return std::unique_ptr<ImageBufferIOSurfaceBackend> { new ImageBufferIOSurfaceBackend { parameters, WTF::move(surface), WTF::move(cgContext), creationContext.displayID, protect(creationContext.surfacePool).get(), creationContext.useIOSurfaceWebKitBehavior } };
 }
 
 ImageBufferIOSurfaceBackend::ImageBufferIOSurfaceBackend(const ImageBufferParameters& parameters, std::unique_ptr<IOSurface> surface, RetainPtr<CGContextRef> platformContext, PlatformDisplayID displayID, IOSurfacePool* ioSurfacePool, bool useIOSurfaceWebKitBehavior)
@@ -187,13 +187,13 @@ void ImageBufferIOSurfaceBackend::prepareForDisplay()
 
     std::optional<PlatformCALayerDelegatedContents> contents;
     if (RefPtr image = copyNativeImage()) {
-        if (auto surface = IOSurface::create(m_ioSurfacePool.get(), size(), colorSpace(), IOSurface::Name::ImageBuffer, convertToIOSurfaceFormat(pixelFormat()), bufferFormat().useLosslessCompression)) {
+        if (auto surface = IOSurface::create(protect(m_ioSurfacePool).get(), size(), colorSpace(), IOSurface::Name::ImageBuffer, convertToIOSurfaceFormat(pixelFormat()), bufferFormat().useLosslessCompression)) {
             if (RetainPtr context = surface->createPlatformContext(m_displayID)) {
                 CGContextSetBlendMode(context.get(), kCGBlendModeCopy);
                 CGContextDrawImage(context.get(), CGRectMake(0, 0, size().width(), size().height()), image->platformImage().get());
                 contents = PlatformCALayerDelegatedContents { surface->createSendRight(), ImageBufferIOSurfaceDisplayFence::create(WTF::move(context)) };
             }
-            IOSurface::moveToPool(WTF::move(surface), m_ioSurfacePool.get());
+            IOSurface::moveToPool(WTF::move(surface), protect(m_ioSurfacePool).get());
         }
     }
     displayDelegate->setContents(WTF::move(contents));
@@ -206,7 +206,7 @@ ImageBufferIOSurfaceBackend::~ImageBufferIOSurfaceBackend()
         return;
     ensureNativeImagesHaveCopiedBackingStore();
     releaseGraphicsContext();
-    IOSurface::moveToPool(WTF::move(m_surface), m_ioSurfacePool.get());
+    IOSurface::moveToPool(WTF::move(m_surface), protect(m_ioSurfacePool).get());
 }
 
 RenderingMode ImageBufferIOSurfaceBackend::renderingMode() const

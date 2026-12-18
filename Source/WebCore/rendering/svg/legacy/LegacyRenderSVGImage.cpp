@@ -74,7 +74,7 @@ void LegacyRenderSVGImage::imageFinishedLoading(const Style::Image& image)
 
 void LegacyRenderSVGImage::willBeDestroyed()
 {
-    loadedImageWillBeDestroyed(m_styleImage.get());
+    loadedImageWillBeDestroyed(protect(m_styleImage).get());
     LegacyRenderSVGModelObject::willBeDestroyed();
 }
 

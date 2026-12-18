@@ -3879,7 +3879,7 @@ void JSGlobalObject::clearWeakTickets()
 
     WaiterListManager::singleton().unregister(this);
     // Clear the rest tickets safely.
-    vm().deferredWorkTimer->cancelPendingWorkSafe(this);
+    protect(vm().deferredWorkTimer)->cancelPendingWorkSafe(this);
 }
 
 FunctionExecutable* JSGlobalObject::tryGetCachedFunctionExecutableForFunctionConstructor(const Identifier& name, StringView program, const SourceOrigin& sourceOrigin, SourceTaintedness sourceTaintedOrigin, const String& sourceURL, const TextPosition& startPosition, LexicallyScopedFeatures lexicallyScopedFeatures, FunctionConstructionMode functionConstructionMode)

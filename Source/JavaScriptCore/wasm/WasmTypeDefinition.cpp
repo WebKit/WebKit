@@ -692,7 +692,7 @@ bool CanonicalRecursionGroupEntry::operator==(const CanonicalRecursionGroupEntry
 
 unsigned CanonicalSingletonEntryHash::hash(const CanonicalSingletonEntry& entry)
 {
-    return hashRTTForRecGroup(entry.rtt.get(), SingletonSelfRef { entry.rtt.get() });
+    return hashRTTForRecGroup(protect(entry.rtt).get(), SingletonSelfRef { entry.rtt.get() });
 }
 
 bool CanonicalSingletonEntryHash::equal(const CanonicalSingletonEntry& a, const CanonicalSingletonEntry& b)
@@ -1002,7 +1002,7 @@ void TypeInformation::tryCleanup()
     info.m_canonicalSingletonGroups.removeIf([&](const CanonicalSingletonEntry& entry) {
         if (entry.rtt->virtualRefCount() > 0)
             return false;
-        breakCyclesForReclamation(entry.rtt.get());
+        breakCyclesForReclamation(protect(entry.rtt).get());
         return true;
     });
 

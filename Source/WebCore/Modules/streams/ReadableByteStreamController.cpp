@@ -373,7 +373,7 @@ ExceptionOr<void> ReadableByteStreamController::enqueue(JSDOMGlobalObject& globa
 
         invalidateByobRequest();
 
-        auto firstTransferredBufferOrException = transferArrayBuffer(vm, firstPendingPullInto.buffer.get());
+        auto firstTransferredBufferOrException = transferArrayBuffer(vm, protect(firstPendingPullInto.buffer).get());
         if (firstTransferredBufferOrException.hasException())
             return firstTransferredBufferOrException.releaseException();
         firstPendingPullInto.buffer = firstTransferredBufferOrException.releaseReturnValue();
@@ -463,7 +463,7 @@ void ReadableByteStreamController::enqueueDetachedPullIntoToQueue(JSDOMGlobalObj
     ASSERT(pullInto.readerType == ReaderType::None);
 
     if (pullInto.bytesFilled > 0)
-        enqueueClonedChunkToQueue(globalObject, pullInto.buffer.get(), pullInto.byteOffset, pullInto.bytesFilled);
+        enqueueClonedChunkToQueue(globalObject, protect(pullInto.buffer).get(), pullInto.byteOffset, pullInto.bytesFilled);
     shiftPendingPullInto();
 }
 
@@ -632,7 +632,7 @@ RefPtr<JSC::ArrayBufferView> ReadableByteStreamController::convertPullIntoDescri
     ASSERT(bytesFilled <= pullInto.byteLength);
     ASSERT(!(bytesFilled % elementSize));
 
-    auto buffer = transferArrayBuffer(vm, pullInto.buffer);
+    auto buffer = transferArrayBuffer(vm, protect(pullInto.buffer));
     if (buffer.hasException())
         return nullptr;
 
@@ -842,7 +842,7 @@ ExceptionOr<void> ReadableByteStreamController::respond(JSDOMGlobalObject& globa
     }
 
     Ref vm = globalObject.vm();
-    auto transferredBufferOrException = transferArrayBuffer(vm.get(), firstDescriptor.buffer.get());
+    auto transferredBufferOrException = transferArrayBuffer(vm.get(), protect(firstDescriptor.buffer).get());
     if (transferredBufferOrException.hasException())
         return transferredBufferOrException.releaseException();
 

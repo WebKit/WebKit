@@ -260,7 +260,7 @@ public:
     {
     }
 
-    FrameAncestorIterator<FrameType> begin() const { return FrameAncestorIterator<FrameType>(m_first.get()); }
+    FrameAncestorIterator<FrameType> begin() const { return FrameAncestorIterator<FrameType>(protect(m_first).get()); }
     static constexpr std::nullptr_t end() { return nullptr; }
 
 private:
@@ -286,7 +286,7 @@ public:
     FrameDescendantIterator& operator++()
     {
         RefPtr<Frame> next = m_current->tree().traverseNext(m_root.get());
-        m_current = firstOfType(next, m_root.get());
+        m_current = firstOfType(next, protect(m_root).get());
         return *this;
     }
 
@@ -319,7 +319,7 @@ public:
     {
     }
 
-    FrameDescendantIterator<FrameType> begin() const { return FrameDescendantIterator<FrameType>(m_first.get(), m_root.get()); }
+    FrameDescendantIterator<FrameType> begin() const { return FrameDescendantIterator<FrameType>(protect(m_first).get(), protect(m_root).get()); }
     static constexpr std::nullptr_t end() { return nullptr; }
 
 private:

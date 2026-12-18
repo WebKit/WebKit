@@ -75,12 +75,12 @@ bool UnevaluatedCalcSize::basisHasPercentage() const
 
 double UnevaluatedCalcSize::evaluate(double percentResolutionLength, const ZoomFactor& zoom, double keywordBasisSize) const
 {
-    return evaluateCalcSize(m_calcSize, range, percentResolutionLength, zoom, keywordBasisSize);
+    return evaluateCalcSize(protect(m_calcSize), range, percentResolutionLength, zoom, keywordBasisSize);
 }
 
 double UnevaluatedCalcSize::evaluate(double percentResolutionLength, const ZoomFactor& zoom) const
 {
-    return evaluateCalcSize(m_calcSize, range, percentResolutionLength, zoom);
+    return evaluateCalcSize(protect(m_calcSize), range, percentResolutionLength, zoom);
 }
 
 bool UnevaluatedCalcSize::operator==(const UnevaluatedCalcSize& other) const

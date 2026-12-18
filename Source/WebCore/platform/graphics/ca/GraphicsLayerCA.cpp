@@ -3326,7 +3326,7 @@ bool GraphicsLayerCA::ensureStructuralLayer(StructuralLayerPurpose purpose)
         }
     }
 
-    moveAnimations(layer.get(), m_structuralLayer.get());
+    moveAnimations(layer.get(), protect(m_structuralLayer).get());
     return true;
 }
 
@@ -3519,7 +3519,7 @@ void GraphicsLayerCA::updateContentsImage()
         if (pendingContentsImage)
             setLayerContentsToNativeImage(contentsLayer, *pendingContentsImage);
         else
-            setLayerContentsToImageBuffer(contentsLayer, m_pendingContentsImageBuffer.get());
+            setLayerContentsToImageBuffer(contentsLayer, protect(m_pendingContentsImageBuffer).get());
 
         if (m_layerClones) {
             for (auto& layer : m_layerClones->contentsLayerClones.values()) {
@@ -4108,7 +4108,7 @@ bool GraphicsLayerCA::removeCAAnimationFromLayer(LayerPropertyAnimation& animati
         return false;
     
     layer->removeAnimationForKey(animationID);
-    bug7311367Workaround(m_structuralLayer.get(), transform());
+    bug7311367Workaround(protect(m_structuralLayer).get(), transform());
 
     if (LayerMap* layerCloneMap = animatedLayerClones(animation.m_property)) {
         for (auto& clone : *layerCloneMap) {
@@ -5198,13 +5198,13 @@ void GraphicsLayerCA::dumpAdditionalProperties(TextStream& textStream, OptionSet
         OptionSet<PlatformLayerTreeAsTextFlags> platformFlags = { PlatformLayerTreeAsTextFlags::IgnoreChildren };
         if (options & LayerTreeAsTextOptions::Debug)
             platformFlags.add(PlatformLayerTreeAsTextFlags::Debug);
-        dumpInnerLayer(textStream, m_structuralLayer.get(), platformFlags);
-        dumpInnerLayer(textStream, m_contentsClippingLayer.get(), platformFlags);
+        dumpInnerLayer(textStream, protect(m_structuralLayer).get(), platformFlags);
+        dumpInnerLayer(textStream, protect(m_contentsClippingLayer).get(), platformFlags);
         dumpInnerLayer(textStream, m_shapeMaskLayer.get(), platformFlags);
-        dumpInnerLayer(textStream, m_backdropClippingLayer.get(), platformFlags);
-        dumpInnerLayer(textStream, m_contentsLayer.get(), platformFlags);
-        dumpInnerLayer(textStream, m_contentsShapeMaskLayer.get(), platformFlags);
-        dumpInnerLayer(textStream, m_backdropLayer.get(), platformFlags);
+        dumpInnerLayer(textStream, protect(m_backdropClippingLayer).get(), platformFlags);
+        dumpInnerLayer(textStream, protect(m_contentsLayer).get(), platformFlags);
+        dumpInnerLayer(textStream, protect(m_contentsShapeMaskLayer).get(), platformFlags);
+        dumpInnerLayer(textStream, protect(m_backdropLayer).get(), platformFlags);
     }
 
     if (options & LayerTreeAsTextOptions::Debug) {
@@ -5427,14 +5427,14 @@ void GraphicsLayerCA::ensureCloneLayers(CloneID cloneID, RefPtr<PlatformCALayer>
     if (!m_layerClones)
         m_layerClones = makeUnique<LayerClones>();
 
-    primaryLayer = findOrMakeClone(cloneID, m_layer.get(), m_layerClones->primaryLayerClones, cloneLevel);
-    structuralLayer = findOrMakeClone(cloneID, m_structuralLayer.get(), m_layerClones->structuralLayerClones, cloneLevel);
-    contentsLayer = findOrMakeClone(cloneID, m_contentsLayer.get(), m_layerClones->contentsLayerClones, cloneLevel);
-    contentsClippingLayer = findOrMakeClone(cloneID, m_contentsClippingLayer.get(), m_layerClones->contentsClippingLayerClones, cloneLevel);
-    contentsShapeMaskLayer = findOrMakeClone(cloneID, m_contentsShapeMaskLayer.get(), m_layerClones->contentsShapeMaskLayerClones, cloneLevel);
+    primaryLayer = findOrMakeClone(cloneID, protect(m_layer).get(), m_layerClones->primaryLayerClones, cloneLevel);
+    structuralLayer = findOrMakeClone(cloneID, protect(m_structuralLayer).get(), m_layerClones->structuralLayerClones, cloneLevel);
+    contentsLayer = findOrMakeClone(cloneID, protect(m_contentsLayer).get(), m_layerClones->contentsLayerClones, cloneLevel);
+    contentsClippingLayer = findOrMakeClone(cloneID, protect(m_contentsClippingLayer).get(), m_layerClones->contentsClippingLayerClones, cloneLevel);
+    contentsShapeMaskLayer = findOrMakeClone(cloneID, protect(m_contentsShapeMaskLayer).get(), m_layerClones->contentsShapeMaskLayerClones, cloneLevel);
     shapeMaskLayer = findOrMakeClone(cloneID, m_shapeMaskLayer.get(), m_layerClones->shapeMaskLayerClones, cloneLevel);
-    backdropLayer = findOrMakeClone(cloneID, m_backdropLayer.get(), m_layerClones->backdropLayerClones, cloneLevel);
-    backdropClippingLayer = findOrMakeClone(cloneID, m_backdropClippingLayer.get(), m_layerClones->backdropClippingLayerClones, cloneLevel);
+    backdropLayer = findOrMakeClone(cloneID, protect(m_backdropLayer).get(), m_layerClones->backdropLayerClones, cloneLevel);
+    backdropClippingLayer = findOrMakeClone(cloneID, protect(m_backdropClippingLayer).get(), m_layerClones->backdropClippingLayerClones, cloneLevel);
 }
 
 void GraphicsLayerCA::clearClones(LayerMap& layerMap)

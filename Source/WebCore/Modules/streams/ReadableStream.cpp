@@ -470,7 +470,7 @@ ExceptionOr<void> ReadableStream::setupReadableByteStreamControllerFromUnderlyin
     ASSERT(!m_controller);
     lazyInitialize(m_controller, std::unique_ptr<ReadableByteStreamController>(new ReadableByteStreamController(globalObject, *this, underlyingSource, WTF::move(underlyingSourceDict.pull), WTF::move(underlyingSourceDict.cancel), highWaterMark, underlyingSourceDict.autoAllocateChunkSize.value_or(0))));
 
-    return m_controller->start(globalObject, underlyingSourceDict.start.get());
+    return m_controller->start(globalObject, protect(underlyingSourceDict.start).get());
 }
 
 void ReadableStream::setupReadableByteStreamController(JSDOMGlobalObject& globalObject, ReadableByteStreamController::PullAlgorithm&& pullAlgorithm, ReadableByteStreamController::CancelAlgorithm&& cancelAlgorithm, double highWaterMark, StartSynchronously startSynchronously)
@@ -622,7 +622,7 @@ void ReadableStream::pipeTo(JSDOMGlobalObject& globalObject, WritableStream& des
 }
 
 // https://streams.spec.whatwg.org/#rs-pipe-through
-ExceptionOr<Ref<ReadableStream>> ReadableStream::pipeThrough(JSDOMGlobalObject& globalObject, WritablePair&& transform, StreamPipeOptions&& options)
+ExceptionOr<Ref<ReadableStream>> ReadableStream::pipeThrough(JSDOMGlobalObject& globalObject, WritablePair transform, StreamPipeOptions&& options)
 {
     if (isLocked())
         return Exception { ExceptionCode::TypeError, "stream is locked"_s };
@@ -851,7 +851,7 @@ ExceptionOr<DetachedReadableStream> ReadableStream::runTransferSteps(JSDOMGlobal
 
 ExceptionOr<Ref<ReadableStream>> ReadableStream::runTransferReceivingSteps(JSDOMGlobalObject& globalObject, DetachedReadableStream&& detachedReadableStream)
 {
-    return setupCrossRealmTransformReadable(globalObject, detachedReadableStream.readableStreamPort.get());
+    return setupCrossRealmTransformReadable(globalObject, protect(detachedReadableStream.readableStreamPort).get());
 }
 
 template<typename Visitor>

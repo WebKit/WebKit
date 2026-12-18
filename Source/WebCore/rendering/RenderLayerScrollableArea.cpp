@@ -975,9 +975,9 @@ void RenderLayerScrollableArea::destroyScrollbar(ScrollbarOrientation orientatio
         return;
 
     if (!scrollbar->isCustomScrollbar())
-        willRemoveScrollbar(*scrollbar, orientation);
+        willRemoveScrollbar(*protect(scrollbar), orientation);
 
-    scrollbar->removeFromParent();
+    protect(scrollbar)->removeFromParent();
     scrollbar = nullptr;
 }
 

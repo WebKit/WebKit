@@ -117,7 +117,7 @@ static RefPtr<Node> previousRenderedEditable(SUPPRESS_UNCHECKED_LOCAL Node* node
 Position::Position(RefPtr<Node>&& anchorNode, unsigned offset, LegacyEditingPositionFlag)
     : m_anchorNode(WTF::move(anchorNode))
     , m_offset(offset)
-    , m_anchorType(anchorTypeForLegacyEditingPosition(m_anchorNode.get(), m_offset))
+    , m_anchorType(anchorTypeForLegacyEditingPosition(protect(m_anchorNode).get(), m_offset))
     , m_isLegacyEditingPosition(true)
 {
     ASSERT(!m_anchorNode || !m_anchorNode->isShadowRoot() || m_anchorNode == containerNode());
@@ -162,7 +162,7 @@ void Position::moveToPosition(Node* node, unsigned offset)
     m_anchorNode = node;
     m_offset = offset;
     if (m_isLegacyEditingPosition)
-        m_anchorType = anchorTypeForLegacyEditingPosition(m_anchorNode.get(), m_offset);
+        m_anchorType = anchorTypeForLegacyEditingPosition(protect(m_anchorNode).get(), m_offset);
 }
 
 void Position::moveToOffset(unsigned offset)
@@ -170,7 +170,7 @@ void Position::moveToOffset(unsigned offset)
     ASSERT(anchorType() == PositionIsOffsetInAnchor || m_isLegacyEditingPosition);
     m_offset = offset;
     if (m_isLegacyEditingPosition)
-        m_anchorType = anchorTypeForLegacyEditingPosition(m_anchorNode.get(), m_offset);
+        m_anchorType = anchorTypeForLegacyEditingPosition(protect(m_anchorNode).get(), m_offset);
 }
 
 Node* Position::containerNode() const

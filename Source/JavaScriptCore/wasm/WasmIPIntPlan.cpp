@@ -101,7 +101,7 @@ void IPIntPlan::compileFunction(FunctionCodeIndex functionIndex)
     }
 
     beginCompilerSignpost(CompilationMode::IPIntMode, functionIndexSpace);
-    auto entrypointResult = parseAndInitializeIPIntCallee(callee.get(), m_moduleInformation.get(), ExceptionProposalMode::EagerModule);
+    auto entrypointResult = parseAndInitializeIPIntCallee(callee.get(), protect(m_moduleInformation).get(), ExceptionProposalMode::EagerModule);
     endCompilerSignpost(CompilationMode::IPIntMode, functionIndexSpace);
 
     if (!entrypointResult) [[unlikely]] {

@@ -1231,7 +1231,7 @@ ExceptionOr<void> HTMLElement::showPopover(const ShowPopoverOptions& options)
     // handler) is not allowed. See popover-open-in-beforetoggle.html.
     if (document().isRunningPopoverShowOrHide())
         return Exception { ExceptionCode::InvalidStateError, "Cannot show a popover while a popover is being shown or hidden"_s };
-    return showPopoverInternal(options.source.get());
+    return showPopoverInternal(protect(options.source).get());
 }
 
 ExceptionOr<void> HTMLElement::showPopoverInternal(HTMLElement* source)

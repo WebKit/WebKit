@@ -131,7 +131,7 @@ void BBQPlan::work()
         CalleeGroup::CallerCallsiteFlushes deferredFlushes;
         {
             Locker locker { m_calleeGroup->m_lock };
-            m_calleeGroup->installOptimizedCallee(locker, m_moduleInformation, m_functionIndex, callee.copyRef(), function->outgoingJITDirectCallees, deferredFlushes);
+            m_calleeGroup->installOptimizedCallee(locker, protect(m_moduleInformation).get(), m_functionIndex, callee.copyRef(), function->outgoingJITDirectCallees, deferredFlushes);
         }
         // Flush the repatched callsites now that m_lock is released, keeping the icache flushes out of the critical section.
         deferredFlushes.flush();
@@ -159,7 +159,7 @@ std::unique_ptr<InternalFunction> BBQPlan::compileFunction(FunctionCodeIndex fun
 
     beginCompilerSignpost(callee);
     RELEASE_ASSERT(mode() == m_calleeGroup->mode());
-    parseAndCompileResult = parseAndCompileBBQ(context, m_profiledCallee.get(), callee, function, signature, unlinkedWasmToWasmCalls, m_module.get(), m_calleeGroup.get(), m_moduleInformation.get(), m_mode, functionIndex);
+    parseAndCompileResult = parseAndCompileBBQ(context, m_profiledCallee.get(), callee, function, signature, unlinkedWasmToWasmCalls, m_module.get(), m_calleeGroup.get(), protect(m_moduleInformation).get(), m_mode, functionIndex);
     endCompilerSignpost(callee);
 
     if (!parseAndCompileResult) [[unlikely]] {

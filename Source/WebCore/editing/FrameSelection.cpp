@@ -1963,7 +1963,7 @@ bool FrameSelection::recomputeCaretRect()
         bool previousOrNewCaretNodeIsContentEditable = m_selection.isContentEditable() || (m_previousCaretNode && protect(m_previousCaretNode)->isContentEditable());
         if (shouldRepaintCaret(view.get(), previousOrNewCaretNodeIsContentEditable)) {
             if (m_previousCaretNode)
-                repaintCaretForLocalRect(m_previousCaretNode.get(), oldRect, protect(m_caretAnimator).ptr());
+                repaintCaretForLocalRect(protect(m_previousCaretNode).get(), oldRect, protect(m_caretAnimator).ptr());
             m_previousCaretNode = caretNode;
             repaintCaretForLocalRect(caretNode.get(), newRect, protect(m_caretAnimator).ptr());
         }

@@ -78,9 +78,9 @@ struct MatchResultCache::Entry : CanMakeCheckedPtr<MatchResultCache::Entry> {
     Entry(UnadjustedStyle&& unadjustedStyle, const StyledElement& element)
         : unadjustedStyle(WTF::move(unadjustedStyle))
         , inlineStyle(element.inlineStyle())
-        , originalInlineProperties(originalPropertiesIfMutable(inlineStyle.get()))
+        , originalInlineProperties(originalPropertiesIfMutable(protect(inlineStyle).get()))
         , presentationalHintStyle(element.presentationalHintStyle())
-        , originalPresentationalHintProperties(originalPropertiesIfMutable(presentationalHintStyle.get()))
+        , originalPresentationalHintProperties(originalPropertiesIfMutable(protect(presentationalHintStyle).get()))
         , additionalPresentationalHintStyle(element.additionalPresentationalHintStyle())
     {
     }
@@ -193,8 +193,8 @@ const std::optional<CachedMatchResult> MatchResultCache::resultWithCurrentDeclar
         // without a full style invalidation, so there is no attempt to update the entry for it.
         if (entry->additionalPresentationalHintStyle != styledElement->additionalPresentationalHintStyle())
             return false;
-        return isUsableAfterChange(entry->inlineStyle.get(), entry->originalInlineProperties, protect(styledElement->inlineStyle()).get())
-            && isUsableAfterChange(entry->presentationalHintStyle.get(), entry->originalPresentationalHintProperties, protect(styledElement->presentationalHintStyle()).get());
+        return isUsableAfterChange(protect(entry->inlineStyle).get(), entry->originalInlineProperties, protect(styledElement->inlineStyle()).get())
+            && isUsableAfterChange(protect(entry->presentationalHintStyle).get(), entry->originalPresentationalHintProperties, protect(styledElement->presentationalHintStyle()).get());
     }();
 
     if (!isUsable) {
@@ -202,8 +202,8 @@ const std::optional<CachedMatchResult> MatchResultCache::resultWithCurrentDeclar
         return { };
     }
 
-    auto changedProperties = computeAndUpdateChangedProperties(entry->originalInlineProperties, entry->inlineStyle.get(), ValueComparison::Identity);
-    auto changedHintProperties = computeAndUpdateChangedProperties(entry->originalPresentationalHintProperties, entry->presentationalHintStyle.get(), ValueComparison::Equality);
+    auto changedProperties = computeAndUpdateChangedProperties(entry->originalInlineProperties, protect(entry->inlineStyle).get(), ValueComparison::Identity);
+    auto changedHintProperties = computeAndUpdateChangedProperties(entry->originalPresentationalHintProperties, protect(entry->presentationalHintStyle).get(), ValueComparison::Equality);
 
     if (changedProperties.types || changedHintProperties.types)
         changedProperties = PropertyCascade::normalProperties();

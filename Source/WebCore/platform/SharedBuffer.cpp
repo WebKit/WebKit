@@ -205,12 +205,13 @@ Ref<SharedBuffer> FragmentedSharedBuffer::getContiguousData(size_t position, siz
     length = std::min(m_size - position, length);
     auto elements = segmentForPosition(position);
     auto& element = elements[0];
+    Ref segment = element.segment;
     size_t offsetInSegment = position - element.beginPosition;
-    ASSERT(element.segment->size() > offsetInSegment);
-    if (element.segment->size() - offsetInSegment >= length)
-        return SharedBufferDataView { element.segment.copyRef(), offsetInSegment, length }.createSharedBuffer();
+    ASSERT(segment->size() > offsetInSegment);
+    if (segment->size() - offsetInSegment >= length)
+        return SharedBufferDataView { WTF::move(segment), offsetInSegment, length }.createSharedBuffer();
     Vector<uint8_t> combinedData(ReserveCapacityTag { }, length);
-    combinedData.append(element.segment->span().subspan(offsetInSegment));
+    combinedData.append(segment->span().subspan(offsetInSegment));
 
     for (skip(elements, 1); combinedData.size() < length && !elements.empty(); skip(elements, 1)) {
         auto& element = elements[0];
@@ -329,9 +330,10 @@ Vector<uint8_t> FragmentedSharedBuffer::read(size_t offset, size_t length) const
     data.reserveInitialCapacity(remaining);
     auto segments = segmentForPosition(offset);
     auto& currentSegment = segments[0];
+    Ref segment = currentSegment.segment;
     size_t offsetInSegment = offset - currentSegment.beginPosition;
-    size_t availableInSegment = std::min(currentSegment.segment->size() - offsetInSegment, remaining);
-    data.append(currentSegment.segment->span().subspan(offsetInSegment, availableInSegment));
+    size_t availableInSegment = std::min(segment->size() - offsetInSegment, remaining);
+    data.append(segment->span().subspan(offsetInSegment, availableInSegment));
 
     remaining -= availableInSegment;
 
@@ -361,7 +363,7 @@ void FragmentedSharedBuffer::copyTo(std::span<uint8_t> destination, size_t offse
         return;
 
     auto segments = m_segments.span();
-    if (offset >= segments[0].segment->size()) {
+    if (offset >= protect(segments[0].segment)->size()) {
         auto comparator = [](const size_t& position, const DataSegmentVectorEntry& entry) {
             return position < entry.beginPosition;
         };
@@ -371,9 +373,10 @@ void FragmentedSharedBuffer::copyTo(std::span<uint8_t> destination, size_t offse
     }
 
     auto& segment = segments[0];
+    Ref dataSegment = segment.segment;
     size_t positionInSegment = offset - segment.beginPosition;
-    size_t amountToCopyThisTime = std::min(remaining, segment.segment->size() - positionInSegment);
-    memcpySpan(destination, segment.segment->span().subspan(positionInSegment, amountToCopyThisTime));
+    size_t amountToCopyThisTime = std::min(remaining, dataSegment->size() - positionInSegment);
+    memcpySpan(destination, dataSegment->span().subspan(positionInSegment, amountToCopyThisTime));
     remaining -= amountToCopyThisTime;
     if (!remaining)
         return;
@@ -535,7 +538,7 @@ std::span<const uint8_t> SharedBuffer::span() const
 
 uint8_t SharedBuffer::operator[](size_t i) const
 {
-    return segments()[0].segment->span()[i];
+    return protect(segments()[0].segment)->span()[i];
 }
 
 WTF::Persistence::Decoder SharedBuffer::decoder() const

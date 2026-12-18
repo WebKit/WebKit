@@ -1511,8 +1511,8 @@ static RefPtr<Node> highestNonEditableAncestorInEditableRoot(Node& node)
 
 static SimpleRange rangeExpandedToIncludeNonEditableContent(const SimpleRange& range)
 {
-    RefPtr startNode = highestNonEditableAncestorInEditableRoot(range.start.container);
-    RefPtr endNode = highestNonEditableAncestorInEditableRoot(range.end.container);
+    RefPtr startNode = highestNonEditableAncestorInEditableRoot(protect(range.start.container));
+    RefPtr endNode = highestNonEditableAncestorInEditableRoot(protect(range.end.container));
     if (startNode && startNode == endNode)
         return range;
 

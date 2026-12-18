@@ -412,7 +412,7 @@ ExceptionOr<Ref<XRQuadLayer>> XRWebGLBinding::createQuadLayer(ScriptExecutionCon
                 return createBackingResult.releaseException();
             Ref backing = createBackingResult.releaseReturnValue();
 
-            auto checkSpaceResult = checkCanSetSpace(init.space, m_session);
+            auto checkSpaceResult = checkCanSetSpace(protect(init.space), m_session);
             if (checkSpaceResult.hasException())
                 return checkSpaceResult.releaseException();
 
@@ -595,7 +595,7 @@ ExceptionOr<Ref<XREquirectLayer>> XRWebGLBinding::createEquirectLayer(ScriptExec
                 return createBackingResult.releaseException();
             Ref backing = createBackingResult.releaseReturnValue();
 
-            auto checkSpaceResult = checkCanSetSpace(init.space.get(), m_session);
+            auto checkSpaceResult = checkCanSetSpace(protect(init.space).get(), m_session);
             if (checkSpaceResult.hasException())
                 return checkSpaceResult.releaseException();
 
@@ -664,7 +664,7 @@ ExceptionOr<Ref<XRCylinderLayer>> XRWebGLBinding::createCylinderLayer(ScriptExec
                 return createBackingResult.releaseException();
             Ref backing = createBackingResult.releaseReturnValue();
 
-            auto checkSpaceResult = checkCanSetSpace(init.space.get(), m_session);
+            auto checkSpaceResult = checkCanSetSpace(protect(init.space).get(), m_session);
             if (checkSpaceResult.hasException())
                 return checkSpaceResult.releaseException();
 
@@ -725,7 +725,7 @@ ExceptionOr<Ref<XRCubeLayer>> XRWebGLBinding::createCubeLayer(ScriptExecutionCon
                 return createBackingResult.releaseException();
             Ref backing = createBackingResult.releaseReturnValue();
 
-            auto checkSpaceResult = checkCanSetSpace(init.space.get(), m_session);
+            auto checkSpaceResult = checkCanSetSpace(protect(init.space).get(), m_session);
             if (checkSpaceResult.hasException())
                 return checkSpaceResult.releaseException();
 

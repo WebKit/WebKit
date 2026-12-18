@@ -721,7 +721,7 @@ Inspector::CommandResult<Ref<Inspector::Protocol::DOM::Node>> FrameDOMAgent::get
     reset();
     m_document = document;
 
-    auto root = buildObjectForNode(m_document.get(), 2);
+    auto root = buildObjectForNode(protect(m_document).get(), 2);
 
     if (CheckedPtr cssAgent = Ref { m_instrumentingAgents.get() }->enabledFrameCSSAgent())
         cssAgent->didBindDocument();
@@ -1154,7 +1154,7 @@ Inspector::CommandResultOf<String, int> FrameDOMAgent::performSearch(const Strin
             finder.performSearch(node.get());
         }
     } else
-        finder.performSearch(m_document.get());
+        finder.performSearch(protect(m_document).get());
 
     auto searchId = generateInspectorObjectIdentifierString();
 

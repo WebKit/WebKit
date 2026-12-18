@@ -403,10 +403,10 @@ String HitTestResult::altDisplayString() const
         return String();
 
     if (RefPtr image = dynamicDowncast<HTMLImageElement>(*m_innerNonSharedNode))
-        return displayString(image->attributeWithoutSynchronization(altAttr), m_innerNonSharedNode.get());
+        return displayString(image->attributeWithoutSynchronization(altAttr), protect(m_innerNonSharedNode).get());
 
     if (RefPtr input = dynamicDowncast<HTMLInputElement>(*m_innerNonSharedNode))
-        return displayString(input->attributeWithoutSynchronization(altAttr), m_innerNonSharedNode.get());
+        return displayString(input->attributeWithoutSynchronization(altAttr), protect(m_innerNonSharedNode).get());
 
     return String();
 }
@@ -801,7 +801,7 @@ String HitTestResult::titleDisplayString() const
     if (!m_innerURLElement)
         return String();
     
-    return displayString(protect(m_innerURLElement)->title(), m_innerURLElement.get());
+    return displayString(protect(m_innerURLElement)->title(), protect(m_innerURLElement).get());
 }
 
 String HitTestResult::textContent() const

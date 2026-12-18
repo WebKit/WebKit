@@ -133,7 +133,7 @@ void FormDataConsumer::consumeBlob(const URL& blobURL)
             protectedThis->consume(data->span());
     });
     if (RefPtr blobLoader = m_blobLoader.get()) {
-        blobLoader->start(blobURL, m_context.get(), FileReaderLoader::ReadAsArrayBuffer);
+        blobLoader->start(blobURL, protect(m_context).get(), FileReaderLoader::ReadAsArrayBuffer);
         if (blobLoader->isLoading())
             return;
     }

@@ -237,7 +237,7 @@ void ClipOutRoundedRect::dump(TextStream& ts, OptionSet<AsTextFlag>) const
 
 void ClipToNativeImage::apply(GraphicsContext& context) const
 {
-    context.clipToNativeImage(m_image.image(), m_destinationRect);
+    context.clipToNativeImage(protect(m_image.image()), m_destinationRect);
 }
 
 void ClipToNativeImage::dump(TextStream& ts, OptionSet<AsTextFlag> flags) const
@@ -313,7 +313,7 @@ void DrawFilteredImageBuffer::dump(TextStream& ts, OptionSet<AsTextFlag> flags) 
 void DrawGlyphs::apply(GraphicsContext& context) const
 {
     RELEASE_ASSERT(isResolved());
-    context.drawGlyphsImmediate(std::get<Ref<const FontBase>>(m_font), m_glyphs.span(), m_advances.span(), m_localAnchor, m_fontSmoothingMode);
+    context.drawGlyphsImmediate(protect(std::get<Ref<const FontBase>>(m_font)), m_glyphs.span(), m_advances.span(), m_localAnchor, m_fontSmoothingMode);
 }
 
 void DrawGlyphs::dump(TextStream& ts, OptionSet<AsTextFlag>) const
@@ -368,7 +368,7 @@ void DrawDisplayList::setDisplayList(Ref<const DisplayList>&& displayList)
 void DrawDisplayList::apply(GraphicsContext& context, ControlFactory& controlFactory) const
 {
     RELEASE_ASSERT(isResolved());
-    return context.drawDisplayList(std::get<Ref<const DisplayList>>(m_displayList), controlFactory);
+    return context.drawDisplayList(protect(std::get<Ref<const DisplayList>>(m_displayList)), controlFactory);
 }
 
 void DrawDisplayList::dump(TextStream& ts, OptionSet<AsTextFlag>) const
@@ -399,7 +399,7 @@ void DrawPlaceholder::dump(TextStream&, OptionSet<AsTextFlag>) const
 
 void DrawImageBuffer::apply(GraphicsContext& context) const
 {
-    context.drawImageBuffer(m_imageBuffer.image(), m_destinationRect, m_srcRect, m_options);
+    context.drawImageBuffer(protect(m_imageBuffer.image()), m_destinationRect, m_srcRect, m_options);
 }
 
 void DrawImageBuffer::dump(TextStream& ts, OptionSet<AsTextFlag> flags) const
@@ -412,7 +412,7 @@ void DrawImageBuffer::dump(TextStream& ts, OptionSet<AsTextFlag> flags) const
 
 void DrawNativeImage::apply(GraphicsContext& context) const
 {
-    context.drawNativeImage(m_image.image(), m_destinationRect, m_srcRect, m_options);
+    context.drawNativeImage(protect(m_image.image()), m_destinationRect, m_srcRect, m_options);
 }
 
 void DrawNativeImage::dump(TextStream& ts, OptionSet<AsTextFlag> flags) const
@@ -436,7 +436,7 @@ void DrawSystemImage::dump(TextStream& ts, OptionSet<AsTextFlag>) const
 
 void DrawPatternNativeImage::apply(GraphicsContext& context) const
 {
-    context.drawPattern(m_image.image(), m_destination, m_tileRect, m_patternTransform, m_phase, m_spacing, m_options);
+    context.drawPattern(protect(m_image.image()), m_destination, m_tileRect, m_patternTransform, m_phase, m_spacing, m_options);
 }
 
 void DrawPatternNativeImage::dump(TextStream& ts, OptionSet<AsTextFlag> flags) const
@@ -452,7 +452,7 @@ void DrawPatternNativeImage::dump(TextStream& ts, OptionSet<AsTextFlag> flags) c
 
 void DrawPatternImageBuffer::apply(GraphicsContext& context) const
 {
-    context.drawPattern(m_imageBuffer.image(), m_destination, m_tileRect, m_patternTransform, m_phase, m_spacing, m_options);
+    context.drawPattern(protect(m_imageBuffer.image()), m_destination, m_tileRect, m_patternTransform, m_phase, m_spacing, m_options);
 }
 
 void DrawPatternImageBuffer::dump(TextStream& ts, OptionSet<AsTextFlag> flags) const

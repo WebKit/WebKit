@@ -1627,9 +1627,9 @@ void ScrollView::paint(GraphicsContext& context, const IntRect& rect, SecurityOr
 
         bool paintCompositedScrollbars = paintBehavior.contains(ScrollbarPaintBehavior::IncludeComposited);
         if (m_horizontalScrollbar && (paintCompositedScrollbars || !layerForHorizontalScrollbar()))
-            paintScrollbar(context, *m_horizontalScrollbar.get(), scrollViewDirtyRect, paintBehavior);
+            paintScrollbar(context, *protect(m_horizontalScrollbar), scrollViewDirtyRect, paintBehavior);
         if (m_verticalScrollbar && (paintCompositedScrollbars || !layerForVerticalScrollbar()))
-            paintScrollbar(context, *m_verticalScrollbar.get(), scrollViewDirtyRect, paintBehavior);
+            paintScrollbar(context, *protect(m_verticalScrollbar), scrollViewDirtyRect, paintBehavior);
         if (paintCompositedScrollbars || !layerForScrollCorner())
             paintScrollCorner(context, scrollCornerRect());
     }

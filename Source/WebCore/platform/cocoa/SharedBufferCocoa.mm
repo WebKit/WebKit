@@ -131,7 +131,7 @@ RetainPtr<CMBlockBufferRef> FragmentedSharedBuffer::createCMBlockBuffer() const
     };
 
     if (isContiguous() && !isEmpty())
-        return segmentToCMBlockBuffer(m_segments[0].segment);
+        return segmentToCMBlockBuffer(protect(m_segments[0].segment).get());
 
     CMBlockBufferRef rawBlockBuffer = nullptr;
     auto err = PAL::CMBlockBufferCreateEmpty(kCFAllocatorDefault, isEmpty() ? 0 : m_segments.size(), 0, &rawBlockBuffer);
@@ -163,7 +163,7 @@ RetainPtr<CFDataRef> SharedBuffer::createCFData() const
 {
     if (!size())
         return adoptCF(CFDataCreate(nullptr, nullptr, 0));
-    return bridge_cast(segments()[0].segment->createNSData());
+    return bridge_cast(protect(segments()[0].segment)->createNSData());
 }
 
 RetainPtr<NSArray> FragmentedSharedBuffer::createNSDataArray() const

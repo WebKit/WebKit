@@ -207,7 +207,7 @@ void WorkerOrWorkletScriptController::addTimerSetNotification(JSC::JSRunLoopTime
 
     processTimer(protect(m_vm->heap.fullActivityCallback()).get());
     processTimer(protect(m_vm->heap.edenActivityCallback()).get());
-    processTimer(m_vm->deferredWorkTimer.ptr());
+    processTimer(protect(m_vm->deferredWorkTimer).ptr());
 }
 
 void WorkerOrWorkletScriptController::removeTimerSetNotification(JSC::JSRunLoopTimer::TimerNotificationCallback callback)
@@ -220,7 +220,7 @@ void WorkerOrWorkletScriptController::removeTimerSetNotification(JSC::JSRunLoopT
 
     processTimer(protect(m_vm->heap.fullActivityCallback()).get());
     processTimer(protect(m_vm->heap.edenActivityCallback()).get());
-    processTimer(m_vm->deferredWorkTimer.ptr());
+    processTimer(protect(m_vm->deferredWorkTimer).ptr());
 }
 
 void WorkerOrWorkletScriptController::setException(JSC::Exception* exception)

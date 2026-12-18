@@ -1157,8 +1157,8 @@ void PDFPluginBase::destroyScrollbar(ScrollbarOrientation orientation)
     if (!scrollbar)
         return;
 
-    willRemoveScrollbar(*scrollbar, orientation);
-    scrollbar->removeFromParent();
+    willRemoveScrollbar(*protect(scrollbar), orientation);
+    protect(scrollbar)->removeFromParent();
     scrollbar = nullptr;
 }
 

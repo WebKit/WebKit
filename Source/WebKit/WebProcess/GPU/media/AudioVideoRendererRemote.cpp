@@ -848,7 +848,7 @@ AudioVideoRendererRemote::TrackState& AudioVideoRendererRemote::createTrackState
 
     ALWAYS_LOG(LOGIDENTIFIER, "track ", trackIdentifier.toUInt64(), " codec ", info->codecName(), " creating decoder");
     auto& state = setTrackState(trackIdentifier, makeUniqueRef<TrackState>(WTF::move(info), isProtected, ++m_nextTrackStateGeneration, TrackState::Mode::Creating));
-    PacedMediaSamplesDecoder::create(state.info, filters, queueSingleton(), [weakThis = ThreadSafeWeakPtr { *this }] {
+    PacedMediaSamplesDecoder::create(protect(state.info), filters, queueSingleton(), [weakThis = ThreadSafeWeakPtr { *this }] {
         if (RefPtr protectedThis { weakThis })
             return protectedThis->playbackPosition();
         return PacedMediaSamplesDecoder::invalidPlaybackPosition;

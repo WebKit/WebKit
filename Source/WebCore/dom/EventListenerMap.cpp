@@ -171,7 +171,7 @@ void EventListenerMap::replacePreservingOptions(const AtomString& eventType, Eve
     ASSERT(index != notFound);
     auto& registeredListener = listeners->at(index);
     auto existingOptions = registeredListener->options();
-    registeredListener->markAsRemoved();
+    protect(registeredListener)->markAsRemoved();
     registeredListener = RegisteredEventListener::create(WTF::move(newListener), existingOptions);
 }
 

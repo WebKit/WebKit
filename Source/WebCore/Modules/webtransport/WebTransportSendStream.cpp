@@ -53,7 +53,7 @@ ExceptionOr<Ref<WebTransportSendStream>> WebTransportSendStream::create(WebTrans
         return result.releaseException();
 
     Ref sendStream = adoptRef(*new WebTransportSendStream(identifier, transport, result.releaseReturnValue()));
-    if (auto sendGroupResult = sendStream->setSendGroup(options.sendGroup.get()); sendGroupResult.hasException())
+    if (auto sendGroupResult = sendStream->setSendGroup(protect(options.sendGroup).get()); sendGroupResult.hasException())
         return sendGroupResult.releaseException();
     sendStream->setSendOrder(options.sendOrder);
     return sendStream;

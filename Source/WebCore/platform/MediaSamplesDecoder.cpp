@@ -665,7 +665,7 @@ Ref<MediaSamplesDecoder::DecodePromise> MediaSamplesDecoder::settleWithPendingOu
     auto blocks = std::exchange(m_completedOutput, { });
     if (!m_pendingOutput.isEmpty()) {
         ASSERT(m_audioOutputInfo);
-        blocks.append({ m_audioOutputInfo, std::exchange(m_pendingOutput, { }) });
+        blocks.append({ protect(m_audioOutputInfo).get(), std::exchange(m_pendingOutput, { }) });
     }
     if (m_discontinuity && !blocks.isEmpty())
         blocks.first().setDiscontinuity(*std::exchange(m_discontinuity, std::nullopt));
@@ -703,7 +703,7 @@ void MediaSamplesDecoder::didDecodeAudio(Ref<PlatformRawAudioData>&& dataMoveIn)
     RefPtr outputInfo = m_audioOutputInfo;
     if (!outputInfo || outputInfo->channelLayout() != channelLayout) {
         if (!m_pendingOutput.isEmpty())
-            m_completedOutput.append({ m_audioOutputInfo, std::exchange(m_pendingOutput, { }) });
+            m_completedOutput.append({ protect(m_audioOutputInfo).get(), std::exchange(m_pendingOutput, { }) });
         m_audioOutputInfo = outputAudioInfo(downcast<AudioInfo>(m_inputInfo), channelLayout);
     }
 

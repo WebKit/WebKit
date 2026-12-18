@@ -163,7 +163,7 @@ size_t ImageDataArray::length() const
 
 Ref<JSON::Value> ImageDataArray::copyToJSONArray() const
 {
-    return visitArrayBufferView(m_arrayBufferView.get(),
+    return visitArrayBufferView(protect(m_arrayBufferView).get(),
         []<typename T>(const T& array) -> Ref<JSON::Value> {
             static_assert(std::is_same_v<T, JSC::Uint8ClampedArray> || std::is_same_v<T, JSC::Float16Array>);
             using CType = std::conditional_t<std::is_same_v<T, JSC::Uint8ClampedArray>, int, double>;
@@ -191,7 +191,7 @@ Ref<ArrayBufferView> ImageDataArray::extractBufferViewWithPixelFormat(std::optio
 
 ImageDataArray::operator DataVariant() const
 {
-    return visitArrayBufferView(m_arrayBufferView.get(), [](auto& array) {
+    return visitArrayBufferView(protect(m_arrayBufferView).get(), [](auto& array) {
         return DataVariant(Ref { array });
     });
 }

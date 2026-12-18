@@ -950,7 +950,7 @@ auto KeyframeEffect::getKeyframes() -> Vector<ComputedKeyframe>
         if (!styleScope)
             return { };
 
-        return protect(styleScope->resolver())->keyframeRulesForName(computedBlendingKeyframes.keyframesName(), backingStyleAnimation.timingFunction().value.ptr());
+        return protect(styleScope->resolver())->keyframeRulesForName(computedBlendingKeyframes.keyframesName(), protect(backingStyleAnimation.timingFunction().value).ptr());
     }();
 
     auto matchingStyleRuleKeyframe = [&](const BlendingKeyframe& keyframe) -> StyleRuleKeyframe* {
@@ -1439,7 +1439,7 @@ void KeyframeEffect::computeCSSAnimationBlendingKeyframes(const Style::ComputedS
     if (m_target) {
         Style::resolveTreeScopedReference(protect(*m_target), *backingStyleAnimationName, [&](const Style::Scope& scope, const Style::ScopedName&) {
             ASSERT(scope.resolverIfExists());
-            return protect(scope.resolverIfExists())->keyframeStylesForAnimation(protect(*m_target), unanimatedStyle, resolutionContext, blendingKeyframes, backingStyleAnimation.timingFunction().value.ptr());
+            return protect(scope.resolverIfExists())->keyframeStylesForAnimation(protect(*m_target), unanimatedStyle, resolutionContext, blendingKeyframes, protect(backingStyleAnimation.timingFunction().value).ptr());
         });
 
         // Ensure resource loads for all the frames.
@@ -1466,7 +1466,7 @@ void KeyframeEffect::computeCSSTransitionBlendingKeyframes(const Style::Computed
 
     auto toStyle = Style::ComputedStyle::clonePtr(newStyle);
     if (m_target)
-        Style::loadPendingResources(*toStyle, protect(*document()), m_target.get());
+        Style::loadPendingResources(*toStyle, protect(*document()), protect(m_target).get());
 
     BlendingKeyframes blendingKeyframes(m_blendingKeyframes.identifier());
 

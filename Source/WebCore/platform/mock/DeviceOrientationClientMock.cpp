@@ -68,7 +68,7 @@ void DeviceOrientationClientMock::setOrientation(RefPtr<DeviceOrientationData>&&
 void DeviceOrientationClientMock::timerFired()
 {
     m_timer.stop();
-    CheckedPtr { m_controller }->didChangeDeviceOrientation(m_orientation.get());
+    CheckedPtr { m_controller }->didChangeDeviceOrientation(protect(m_orientation).get());
 }
 
 } // namespace WebCore

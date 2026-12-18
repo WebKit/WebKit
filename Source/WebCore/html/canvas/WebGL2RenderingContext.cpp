@@ -2622,7 +2622,7 @@ void WebGL2RenderingContext::deleteVertexArray(WebGLVertexArrayObject* arrayObje
     if (!arrayObject->isDefaultObject() && arrayObject == m_boundVertexArrayObject) {
         // The default VAO was removed in OpenGL 3.3 but not from WebGL 2; bind the default for WebGL to use.
         protect(graphicsContextGL())->bindVertexArray(m_defaultVertexArrayObject->object());
-        setBoundVertexArrayObject(locker, m_defaultVertexArrayObject.get());
+        setBoundVertexArrayObject(locker, protect(m_defaultVertexArrayObject).get());
     }
 
     arrayObject->deleteObject(locker, protect(graphicsContextGL()));
@@ -2650,7 +2650,7 @@ void WebGL2RenderingContext::bindVertexArray(WebGLVertexArrayObject* arrayObject
         setBoundVertexArrayObject(locker, arrayObject);
     } else {
         protect(graphicsContextGL())->bindVertexArray(m_defaultVertexArrayObject->object());
-        setBoundVertexArrayObject(locker, m_defaultVertexArrayObject.get());
+        setBoundVertexArrayObject(locker, protect(m_defaultVertexArrayObject).get());
     }
 }
 

@@ -155,8 +155,9 @@ static JSManagedValueHandleOwner& managedValueHandleOwner()
     if (!m_lock)
         return nil;
 
-    WTF::Locker<JSC::JSLock> locker(m_lock.get());
-    RefPtr<JSC::VM> vm = m_lock->vm();
+    RefPtr lock = m_lock;
+    WTF::Locker<JSC::JSLock> locker(lock.get());
+    RefPtr<JSC::VM> vm = lock->vm();
     if (!vm)
         return nil;
 

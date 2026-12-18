@@ -97,7 +97,7 @@ protected:
         Ref<PropertyType>& item = m_items[index];
 
         // Spec: Detach item.
-        item->detach();
+        protect(item)->detach();
 
         // Spec: if newItem is not a detached object, then set newItem to be
         // a clone object of newItem.
@@ -107,7 +107,7 @@ protected:
             item = WTF::move(newItem);
 
         // Spec: Attach newItem to the list object.
-        item->attach(this, m_access);
+        protect(item)->attach(this, m_access);
         return at(index);
     }
 

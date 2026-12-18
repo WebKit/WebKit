@@ -810,7 +810,7 @@ ExceptionOr<RefPtr<Node>> Range::checkNodeOffsetPair(Node& node, unsigned offset
 Ref<Range> Range::cloneRange() const
 {
     assertIsOwnerThread();
-    auto result = create(m_ownerDocument);
+    auto result = create(protect(m_ownerDocument));
     result->setStart(protect(startContainer()), m_start.offset());
     result->setEnd(protect(endContainer()), m_end.offset());
     return result;

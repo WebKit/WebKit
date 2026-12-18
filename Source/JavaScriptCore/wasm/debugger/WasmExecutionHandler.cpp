@@ -202,7 +202,7 @@ ExecutionHandler::ResumeMode ExecutionHandler::stopCode(Locker<Lock>& locker, St
         // debuggee reach it rather than advertising one it has not run.
         if (event == StopTheWorldEvent::VMStopped && m_debuggee->debugState()->isStoppedAtPrologue()) {
             auto& stopData = *m_debuggee->debugState()->stopData;
-            setOneTimeBreakpointAtEntry<DebugStopReason::Interrupted>(stopData.callee.get(), stopData.instance->moduleInformation());
+            setOneTimeBreakpointAtEntry<DebugStopReason::Interrupted>(protect(stopData.callee).get(), stopData.instance->moduleInformation());
             dataLogLnIf(Options::verboseWasmDebugger(), "[Code][Stop] Interrupt at a prologue; running on to the first instruction");
             return ResumeMode::One;
         }
@@ -458,7 +458,7 @@ void ExecutionHandler::step()
         resumeAll = stepAtBytecode(locker, state);
     else {
         RELEASE_ASSERT(state->isStoppedAtPrologue());
-        setOneTimeBreakpointAtEntry<DebugStopReason::Step>(state->stopData->callee.get(), state->stopData->instance->moduleInformation());
+        setOneTimeBreakpointAtEntry<DebugStopReason::Step>(protect(state->stopData->callee).get(), state->stopData->instance->moduleInformation());
     }
 
     if (resumeAll) {

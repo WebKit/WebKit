@@ -491,7 +491,7 @@ Inspector::Protocol::ErrorStringOr<Ref<Inspector::Protocol::DOM::Node>> Inspecto
     reset();
     m_document = document;
 
-    auto root = buildObjectForNode(m_document.get(), 2);
+    auto root = buildObjectForNode(protect(m_document).get(), 2);
 
     if (m_nodeToFocus)
         focusNode();
@@ -1173,7 +1173,7 @@ Inspector::Protocol::ErrorStringOr<std::tuple<String /* searchId */, int /* resu
     } else {
         // There's no need to iterate the frames tree because
         // the search helper will go inside the frame owner elements.
-        finder.performSearch(m_document.get());
+        finder.performSearch(protect(m_document).get());
     }
 
     auto searchId = generateInspectorObjectIdentifierString();

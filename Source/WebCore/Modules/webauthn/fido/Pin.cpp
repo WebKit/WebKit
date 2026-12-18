@@ -254,7 +254,7 @@ std::optional<TokenResponse> TokenResponse::parse(PINUVAuthProtocol protocol, co
 
 Vector<uint8_t> TokenResponse::pinAuth(PINUVAuthProtocol protocol, const Vector<uint8_t>& clientDataHash) const
 {
-    return authenticateForProtocol(protocol, m_token, clientDataHash);
+    return authenticateForProtocol(protocol, protect(m_token), clientDataHash);
 }
 
 const Vector<uint8_t>& TokenResponse::token() const

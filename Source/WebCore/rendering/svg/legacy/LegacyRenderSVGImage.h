@@ -48,7 +48,7 @@ public:
     Style::Image* styleImage() LIFETIME_BOUND { return m_styleImage.get(); }
     const Style::Image* styleImage() const LIFETIME_BOUND { return m_styleImage.get(); }
     void setImage(RefPtr<Style::Image>&& image) { setLoadedImage(m_styleImage, WTF::move(image)); }
-    void resetImageAnimation() { resetLoadedImageAnimation(m_styleImage.get()); }
+    void resetImageAnimation() { resetLoadedImageAnimation(protect(m_styleImage).get()); }
 
     // Note: Assumes the PaintInfo context has had all local transforms applied.
     void paintForeground(PaintInfo&);

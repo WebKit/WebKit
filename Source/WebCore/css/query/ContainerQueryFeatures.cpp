@@ -326,7 +326,7 @@ struct StyleFeatureSchema : public FeatureSchema {
             auto dummyMatchResult = Style::MatchResult::create();
 
             auto styleBuilder = Style::Builder { dummyStyle, WTF::move(builderContext), dummyMatchResult };
-            return styleBuilder.resolveCustomPropertyForContainerQueries(*featureValue);
+            return styleBuilder.resolveCustomPropertyForContainerQueries(protect(*featureValue));
         }();
 
         if (!resolvedFeatureValue)

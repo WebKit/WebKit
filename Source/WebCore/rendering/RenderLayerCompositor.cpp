@@ -5212,7 +5212,7 @@ GraphicsLayer* RenderLayerCompositor::updateLayerForTopOverhangImage(bool wantsL
     if (!m_layerForTopOverhangImage) {
         m_layerForTopOverhangImage = GraphicsLayer::create(graphicsLayerFactory(), *this);
         protect(m_layerForTopOverhangImage)->setName(MAKE_STATIC_STRING_IMPL("top overhang (image)"));
-        RefPtr { m_scrolledContentsLayer }->addChildBelow(*m_layerForTopOverhangImage, m_rootContentsLayer.get());
+        RefPtr { m_scrolledContentsLayer }->addChildBelow(*m_layerForTopOverhangImage, protect(m_rootContentsLayer).get());
     }
 
     return m_layerForTopOverhangImage.get();
@@ -5255,7 +5255,7 @@ GraphicsLayer* RenderLayerCompositor::updateLayerForBottomOverhangArea(bool want
         layerForBottomOverhangArea = GraphicsLayer::create(graphicsLayerFactory(), *this);
         m_layerForBottomOverhangArea = layerForBottomOverhangArea;
         layerForBottomOverhangArea->setName(MAKE_STATIC_STRING_IMPL("bottom overhang"));
-        RefPtr { m_scrolledContentsLayer }->addChildBelow(*layerForBottomOverhangArea, m_rootContentsLayer.get());
+        RefPtr { m_scrolledContentsLayer }->addChildBelow(*layerForBottomOverhangArea, protect(m_rootContentsLayer).get());
     }
 
     Ref frameView = m_renderView->frameView();
@@ -5286,7 +5286,7 @@ GraphicsLayer* RenderLayerCompositor::updateLayerForHeader(bool wantsLayer)
         layerForHeader = GraphicsLayer::create(graphicsLayerFactory(), *this);
         m_layerForHeader = layerForHeader;
         layerForHeader->setName(MAKE_STATIC_STRING_IMPL("header"));
-        RefPtr { m_scrolledContentsLayer }->addChildAbove(*layerForHeader, m_rootContentsLayer.get());
+        RefPtr { m_scrolledContentsLayer }->addChildAbove(*layerForHeader, protect(m_rootContentsLayer).get());
     }
 
     Ref frameView = m_renderView->frameView();
@@ -5327,7 +5327,7 @@ GraphicsLayer* RenderLayerCompositor::updateLayerForFooter(bool wantsLayer)
         layerForFooter = GraphicsLayer::create(graphicsLayerFactory(), *this);
         m_layerForFooter = layerForFooter;
         layerForFooter->setName(MAKE_STATIC_STRING_IMPL("footer"));
-        RefPtr { m_scrolledContentsLayer }->addChildAbove(*layerForFooter, m_rootContentsLayer.get());
+        RefPtr { m_scrolledContentsLayer }->addChildAbove(*layerForFooter, protect(m_rootContentsLayer).get());
     }
 
     float totalContentHeight = m_rootContentsLayer->size().height() + frameView->headerHeight() + frameView->footerHeight();
@@ -5545,7 +5545,7 @@ void RenderLayerCompositor::updateOverflowControlsLayers()
             contentShadowLayer->setAnchorPoint(FloatPoint3D());
             contentShadowLayer->setCustomAppearance(GraphicsLayer::CustomAppearance::ScrollingShadow);
 
-            RefPtr { m_scrolledContentsLayer }->addChildBelow(contentShadowLayer.copyRef(), m_rootContentsLayer.get());
+            RefPtr { m_scrolledContentsLayer }->addChildBelow(contentShadowLayer.copyRef(), protect(m_rootContentsLayer).get());
         }
     } else
         GraphicsLayer::unparentAndClear(m_contentShadowLayer);

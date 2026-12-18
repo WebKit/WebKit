@@ -2398,7 +2398,7 @@ static bool eventTimeCueCompare(const std::pair<MediaTime, RefPtr<TextTrackCue>>
     // 12 - Further sort tasks in events that have the same time by the
     // relative text track cue order of the text track cues associated
     // with these tasks.
-    return protect(a.second)->isOrderedBefore(b.second.get());
+    return protect(a.second)->isOrderedBefore(protect(b.second).get());
 }
 
 static bool compareCueInterval(const CueInterval& one, const CueInterval& two)
@@ -6172,7 +6172,7 @@ RefPtr<TextTrack> HTMLMediaElement::bestFindCaptionTrack() const
 
 void HTMLMediaElement::updateFindCaptionTrack()
 {
-    RefPtr best = hasShowingFindSearchableTextTrackExcept(m_findCaptionTrack.get()) ? nullptr : bestFindCaptionTrack();
+    RefPtr best = hasShowingFindSearchableTextTrackExcept(protect(m_findCaptionTrack).get()) ? nullptr : bestFindCaptionTrack();
     if (m_findCaptionTrack == best)
         return;
 

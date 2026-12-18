@@ -158,7 +158,7 @@ WGPUFuture wgpuAdapterRequestDevice(WGPUAdapter adapter, const WGPUDeviceDescrip
                 return callback(WGPURequestDeviceStatus_Error, nullptr, WebGPU::CAPI::toAPI(message));
             }
             if (uncapturedErrorCallbackInfo.callback)
-                listenForUncapturedErrors(device->get(), uncapturedErrorCallbackInfo);
+                listenForUncapturedErrors(protect(*device).get(), uncapturedErrorCallbackInfo);
             callback(WGPURequestDeviceStatus_Success, WebGPU::CAPI::releaseToAPI(WTF::move(*device)), WebGPU::CAPI::toAPI(""_s));
         });
         return future.future();

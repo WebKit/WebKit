@@ -1600,13 +1600,13 @@ static void WebKitInitializeGamepadProviderIfNecessary()
     page->setGroupName(groupName);
 
 #if ENABLE(GEOLOCATION)
-    WebCore::provideGeolocationTo(_private->page.get(), WebGeolocationClient::create(self));
+    WebCore::provideGeolocationTo(page.ptr(), WebGeolocationClient::create(self));
 #endif
 #if ENABLE(NOTIFICATIONS)
-    WebCore::provideNotification(_private->page.get(), new WebNotificationClient(self));
+    WebCore::provideNotification(page.ptr(), new WebNotificationClient(self));
 #endif
 #if ENABLE(ENCRYPTED_MEDIA)
-    WebCore::provideMediaKeySystemTo(*_private->page.get(), WebMediaKeySystemClient::singleton());
+    WebCore::provideMediaKeySystemTo(page, WebMediaKeySystemClient::singleton());
 #endif
 
     _private->inspectorController = LegacyWebPageInspectorController::create(page);
@@ -1637,7 +1637,7 @@ static void WebKitInitializeGamepadProviderIfNecessary()
     if ([[NSUserDefaults standardUserDefaults] objectForKey:WebSmartInsertDeleteEnabled])
         [self setSmartInsertDeleteEnabled:[[NSUserDefaults standardUserDefaults] boolForKey:WebSmartInsertDeleteEnabled]];
 
-    [WebFrame _createMainFrameWithPage:_private->page.get() frameName:frameName frameView:frameView.get()];
+    [WebFrame _createMainFrameWithPage:page.ptr() frameName:frameName frameView:frameView.get()];
 
 #if PLATFORM(IOS_FAMILY)
     RetainPtr runLoop = WebThreadNSRunLoop();
@@ -9772,7 +9772,7 @@ NODELETE static NSTextAlignment nsTextAlignmentFromRenderStyle(const WebCore::St
 {
 #if ENABLE(GEOLOCATION)
     if (_private && _private->page)
-        protect(WebCore::GeolocationController::from(_private->page.get()))->positionChanged(core(position));
+        protect(WebCore::GeolocationController::from(protect(_private->page).get()))->positionChanged(core(position));
 #endif // ENABLE(GEOLOCATION)
 }
 
@@ -9781,7 +9781,7 @@ NODELETE static NSTextAlignment nsTextAlignmentFromRenderStyle(const WebCore::St
 #if ENABLE(GEOLOCATION)
     if (_private && _private->page) {
         auto geolocatioError = WebCore::GeolocationError::create(WebCore::GeolocationError::PositionUnavailable, errorMessage);
-        protect(WebCore::GeolocationController::from(_private->page.get()))->errorOccurred(geolocatioError.get());
+        protect(WebCore::GeolocationController::from(protect(_private->page).get()))->errorOccurred(geolocatioError.get());
     }
 #endif // ENABLE(GEOLOCATION)
 }

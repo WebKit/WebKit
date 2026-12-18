@@ -148,7 +148,8 @@ template<typename IDLType>
 inline JSC::JSValue DOMPromiseProxy<IDLType>::promise(JSC::JSGlobalObject& lexicalGlobalObject, JSDOMGlobalObject& globalObject)
 {
     return resolvePromise(lexicalGlobalObject, globalObject, [this](auto& deferredPromise) {
-        deferredPromise.template resolve<IDLType>(m_valueOrException->returnValue());
+        auto returnValueCopy = m_valueOrException->returnValue();
+        deferredPromise.template resolve<IDLType>(returnValueCopy);
     });
 }
 

@@ -64,7 +64,7 @@ RenderSVGImage::~RenderSVGImage() = default;
 
 void RenderSVGImage::willBeDestroyed()
 {
-    loadedImageWillBeDestroyed(m_styleImage.get());
+    loadedImageWillBeDestroyed(protect(m_styleImage).get());
     RenderSVGModelObject::willBeDestroyed();
 }
 

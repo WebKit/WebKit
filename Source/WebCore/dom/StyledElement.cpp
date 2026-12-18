@@ -103,7 +103,7 @@ Ref<MutableStyleProperties> StyledElement::ensureMutableInlineStyle()
     }
     if (auto* mutableProperties = dynamicDowncast<MutableStyleProperties>(*inlineStyle))
         return *mutableProperties;
-    Ref mutableProperties = inlineStyle->mutableCopy();
+    Ref mutableProperties = protect(inlineStyle)->mutableCopy();
     inlineStyle = mutableProperties.copyRef();
     return mutableProperties;
 }
@@ -166,7 +166,7 @@ void StyledElement::setInlineStyleFromString(const AtomString& newStyleString)
     else
         inlineStyle = CSSParser::parseInlineStyleDeclaration(newStyleString, *this);
 
-    if (usesStyleBasedEditability(*inlineStyle))
+    if (usesStyleBasedEditability(*protect(inlineStyle)))
         document().setHasElementUsingStyleBasedEditability();
 }
 
