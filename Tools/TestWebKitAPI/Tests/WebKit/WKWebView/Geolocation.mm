@@ -33,13 +33,17 @@
 #import "Helpers/cocoa/TestNavigationDelegate.h"
 #import "Helpers/cocoa/TestUIDelegate.h"
 #import "Helpers/cocoa/TestWKWebView.h"
+#import "InstanceMethodSwizzler.h"
 #import <CoreLocation/CLLocation.h>
+#import <CoreLocation/CLLocationManager.h>
+#import <UIKit/UIKit.h>
 #import <WebCore/SecurityOriginData.h>
 #import <WebKit/WKProcessPoolPrivate.h>
 #import <WebKit/WKUIDelegatePrivate.h>
 #import <WebKit/_WKGeolocationCoreLocationProvider.h>
 #import <WebKit/_WKGeolocationPosition.h>
 #import <cmath>
+#import <objc/runtime.h>
 #import <wtf/MainThread.h>
 #import <wtf/NeverDestroyed.h>
 #import <wtf/RetainPtr.h>
@@ -592,6 +596,341 @@ TEST(Geolocation, ResetPermissionWithNilWebsiteIsIgnored)
     [page.webView objectByEvaluatingJavaScript:@"1"];
     EXPECT_FALSE(page.coreLocationProvider.get().authorizationWasRequested);
     EXPECT_FALSE(page.didReport);
+}
+
+static NSString * const geolocationPromptPage = @"<script>navigator.geolocation.getCurrentPosition(function(position) { window.webkit.messageHandlers.testHandler.postMessage(`${position.coords.latitude},${position.coords.longitude},${position.coords.accuracy}`); }, function(error) { window.webkit.messageHandlers.testHandler.postMessage('ERROR:' + error.code); });</script>";
+static NSString * const geolocationApproximatePromptPage = @"<script>navigator.geolocation.getCurrentPosition(function(position) { window.webkit.messageHandlers.testHandler.postMessage(`${position.coords.latitude},${position.coords.longitude},${position.coords.accuracy}`); }, function(error) { window.webkit.messageHandlers.testHandler.postMessage('ERROR:' + error.code); }, { accuracyMode: 'approximate' });</script>";
+
+static NSURL *geolocationPromptOrigin()
+{
+    return [NSURL URLWithString:@"https://geolocation-prompt.example/"];
+}
+
+// Call at the start of each test that uses the built-in prompt: the shared decider remembers answers per host for the whole process and on disk.
+static void clearGeolocationPolicyDeciderCache()
+{
+    id decider = [NSClassFromString(@"WKWebGeolocationPolicyDecider") performSelector:NSSelectorFromString(@"sharedPolicyDecider")];
+    [decider performSelector:NSSelectorFromString(@"clearCache")];
+}
+
+static NSArray<NSString *> *alertActionTitles(UIAlertController *alert)
+{
+    NSMutableArray<NSString *> *titles = [NSMutableArray array];
+    for (UIAlertAction *action in alert.actions)
+        [titles addObject:action.title];
+    return titles;
+}
+
+static UIAlertAction *alertActionTitled(UIAlertController *alert, NSString *title)
+{
+    for (UIAlertAction *action in alert.actions) {
+        if ([action.title isEqualToString:title])
+            return action;
+    }
+    return nil;
+}
+
+static void tapAlertAction(UIAlertController *alert, NSString *title)
+{
+    UIAlertAction *chosen = alertActionTitled(alert, title);
+    if (!chosen) {
+        ADD_FAILURE() << "No alert action titled " << title.UTF8String;
+        // Deny so that no geolocation challenge stays active after a failed lookup.
+        chosen = alertActionTitled(alert, @"Don’t Allow");
+    }
+    if (!chosen)
+        return;
+
+    void (^handler)(UIAlertAction *) = [chosen valueForKey:@"handler"];
+    ASSERT_TRUE(handler);
+    handler(chosen);
+}
+
+// tapTitle nil means no prompt is expected; an unexpected prompt is dismissed and reported as a failure.
+static void answerGeolocationPrompt(CLAccuracyAuthorization accuracyAuthorization, NSURL *origin, NSString *page, NSString *tapTitle, Coordinates& coordinates, RetainPtr<NSArray<NSString *>> *presentedTitles = nullptr, bool featureEnabled = true, RetainPtr<UIAlertController> *presentedAlertOut = nullptr)
+{
+    auto authorizationStatusBlock = makeBlockPtr(^CLAuthorizationStatus(id) {
+        return kCLAuthorizationStatusAuthorizedWhenInUse;
+    });
+    auto accuracyAuthorizationBlock = makeBlockPtr(^CLAccuracyAuthorization(id) {
+        return accuracyAuthorization;
+    });
+    InstanceMethodSwizzler authorizationStatusSwizzler { [CLLocationManager class], @selector(authorizationStatus), imp_implementationWithBlock(authorizationStatusBlock.get()) };
+    InstanceMethodSwizzler accuracyAuthorizationSwizzler { [CLLocationManager class], @selector(accuracyAuthorization), imp_implementationWithBlock(accuracyAuthorizationBlock.get()) };
+
+    RetainPtr<UIAlertController> presentedAlert;
+    bool alertWasPresented = false;
+    auto presentBlock = makeBlockPtr([&](id, UIViewController *viewController, BOOL, void (^)()) {
+        if (auto *alert = dynamic_objc_cast<UIAlertController>(viewController)) {
+            presentedAlert = alert;
+            alertWasPresented = true;
+            if (!tapTitle) {
+                // No prompt is expected, so dismiss an unexpected one rather than leave the page waiting.
+                RetainPtr unexpectedAlert = alert;
+                dispatch_async(mainDispatchQueueSingleton(), ^{
+                    tapAlertAction(unexpectedAlert.get(), @"Don’t Allow");
+                });
+            }
+        }
+    });
+    InstanceMethodSwizzler presentSwizzler { [UIViewController class], @selector(presentViewController:animated:completion:), imp_implementationWithBlock(presentBlock.get()) };
+
+    RetainPtr coreLocationProvider = adoptNS([TestCoreLocationProvider new]);
+    coreLocationProvider.get().shouldAuthorizeGeolocation = YES;
+    RetainPtr processPool = adoptNS([WKProcessPool new]);
+    processPool.get()._coreLocationProvider = coreLocationProvider.get();
+    RetainPtr config = adoptNS([WKWebViewConfiguration new]);
+    config.get().processPool = processPool.get();
+    setFeatureEnabled(config.get(), @"GeolocationApproximateEnabled", featureEnabled);
+    RetainPtr webView = adoptNS([[TestWKWebView alloc] initWithFrame:NSMakeRect(0, 0, 800, 600) configuration:config.get()]);
+    // The prompt is presented from the window's root view controller, so it needs one (as FormValidation sets up).
+    RetainPtr rootViewController = adoptNS([[UIViewController alloc] init]);
+    [[webView window] setRootViewController:rootViewController.get()];
+    [rootViewController view].frame = [webView window].bounds;
+    [[rootViewController view] addSubview:webView.get()];
+
+    __block Coordinates reported;
+    __block bool didReport = false;
+    [webView performAfterReceivingAnyMessage:^(NSString *message) {
+        parseCoordinates(message, reported);
+        didReport = true;
+    }];
+
+    [webView loadHTMLString:page baseURL:origin];
+    if (tapTitle) {
+        while (!alertWasPresented && !didReport)
+            Util::spinRunLoop();
+        if (!alertWasPresented) {
+            ADD_FAILURE() << "expected a prompt but the page was answered without one";
+            return;
+        }
+        ASSERT_TRUE(presentedAlert.get());
+        if (presentedAlertOut)
+            *presentedAlertOut = presentedAlert;
+        if (presentedTitles)
+            *presentedTitles = alertActionTitles(presentedAlert.get());
+        tapAlertAction(presentedAlert.get(), tapTitle);
+    }
+    Util::run(&didReport);
+    if (!tapTitle)
+        EXPECT_FALSE(alertWasPresented);
+    coordinates = reported;
+}
+
+static void expectCoarsened(const Coordinates& coordinates)
+{
+    EXPECT_NE(providerLatitude, coordinates.latitude);
+    EXPECT_GE(coordinates.accuracy, 5000.0);
+}
+
+static void expectDontAllowIsLastCancelAction(UIAlertController *alert)
+{
+    UIAlertAction *denyAction = alertActionTitled(alert, @"Don’t Allow");
+    ASSERT_TRUE(denyAction);
+    EXPECT_EQ(UIAlertActionStyleCancel, denyAction.style);
+    EXPECT_TRUE([alert.actions.lastObject.title isEqualToString:@"Don’t Allow"]);
+}
+
+TEST(Geolocation, PromptOffersBothAccuraciesToAFullAccuracyApp)
+{
+    clearGeolocationPolicyDeciderCache();
+    RetainPtr<NSArray<NSString *>> titles;
+    RetainPtr<UIAlertController> alert;
+    Coordinates coordinates;
+    ASSERT_NO_FATAL_FAILURE(answerGeolocationPrompt(CLAccuracyAuthorizationFullAccuracy, geolocationPromptOrigin(), geolocationPromptPage, @"Allow Precise Location", coordinates, &titles, true, &alert));
+
+    EXPECT_TRUE([titles.get() containsObject:@"Allow Approximate Location"]);
+    EXPECT_TRUE([titles.get() containsObject:@"Allow Precise Location"]);
+    EXPECT_TRUE([titles.get() containsObject:@"Don’t Allow"]);
+    EXPECT_DOUBLE_EQ(providerLatitude, coordinates.latitude);
+    ASSERT_TRUE(alert.get());
+    EXPECT_WK_STREQ(@"Choose how precisely this website can use your location.", alert.get().message);
+    expectDontAllowIsLastCancelAction(alert.get());
+}
+
+TEST(Geolocation, PromptApproximateChoiceCoarsensThePosition)
+{
+    clearGeolocationPolicyDeciderCache();
+    Coordinates coordinates;
+    ASSERT_NO_FATAL_FAILURE(answerGeolocationPrompt(CLAccuracyAuthorizationFullAccuracy, geolocationPromptOrigin(), geolocationPromptPage, @"Allow Approximate Location", coordinates));
+
+    expectCoarsened(coordinates);
+}
+
+TEST(Geolocation, PromptRemembersApproximateAfterTwoAllows)
+{
+    clearGeolocationPolicyDeciderCache();
+    NSURL *origin = geolocationPromptOrigin();
+    Coordinates coordinates;
+    ASSERT_NO_FATAL_FAILURE(answerGeolocationPrompt(CLAccuracyAuthorizationFullAccuracy, origin, geolocationPromptPage, @"Allow Approximate Location", coordinates));
+    ASSERT_NO_FATAL_FAILURE(answerGeolocationPrompt(CLAccuracyAuthorizationFullAccuracy, origin, geolocationPromptPage, @"Allow Approximate Location", coordinates));
+    ASSERT_NO_FATAL_FAILURE(answerGeolocationPrompt(CLAccuracyAuthorizationFullAccuracy, origin, geolocationPromptPage, nil, coordinates));
+
+    expectCoarsened(coordinates);
+}
+
+TEST(Geolocation, PromptDoesNotRememberPreciseAfterApproximateThenPrecise)
+{
+    clearGeolocationPolicyDeciderCache();
+    NSURL *origin = geolocationPromptOrigin();
+    Coordinates coordinates;
+    ASSERT_NO_FATAL_FAILURE(answerGeolocationPrompt(CLAccuracyAuthorizationFullAccuracy, origin, geolocationPromptPage, @"Allow Approximate Location", coordinates));
+    ASSERT_NO_FATAL_FAILURE(answerGeolocationPrompt(CLAccuracyAuthorizationFullAccuracy, origin, geolocationPromptPage, @"Allow Precise Location", coordinates));
+    // The helper fails the test if no alert is presented for this third load.
+    ASSERT_NO_FATAL_FAILURE(answerGeolocationPrompt(CLAccuracyAuthorizationFullAccuracy, origin, geolocationPromptPage, @"Allow Precise Location", coordinates));
+}
+
+TEST(Geolocation, PromptKeepsRememberedPreciseAfterAnApproximateRequest)
+{
+    clearGeolocationPolicyDeciderCache();
+    NSURL *origin = geolocationPromptOrigin();
+    Coordinates coordinates;
+    ASSERT_NO_FATAL_FAILURE(answerGeolocationPrompt(CLAccuracyAuthorizationFullAccuracy, origin, geolocationPromptPage, @"Allow Precise Location", coordinates));
+    ASSERT_NO_FATAL_FAILURE(answerGeolocationPrompt(CLAccuracyAuthorizationFullAccuracy, origin, geolocationPromptPage, @"Allow Precise Location", coordinates));
+
+    ASSERT_NO_FATAL_FAILURE(answerGeolocationPrompt(CLAccuracyAuthorizationFullAccuracy, origin, geolocationApproximatePromptPage, nil, coordinates));
+    expectCoarsened(coordinates);
+
+    ASSERT_NO_FATAL_FAILURE(answerGeolocationPrompt(CLAccuracyAuthorizationFullAccuracy, origin, geolocationPromptPage, nil, coordinates));
+    EXPECT_DOUBLE_EQ(providerLatitude, coordinates.latitude);
+}
+
+// WKWebGeolocationPolicyDecider keeps its history in a RetainPtr ivar, which holds only the object pointer.
+static NSMutableDictionary *geolocationPolicyDeciderSites()
+{
+    Class deciderClass = NSClassFromString(@"WKWebGeolocationPolicyDecider");
+    id decider = [deciderClass performSelector:NSSelectorFromString(@"sharedPolicyDecider")];
+    Ivar sitesIvar = class_getInstanceVariable(deciderClass, "_sites");
+    return *reinterpret_cast<NSMutableDictionary **>(reinterpret_cast<uint8_t *>(decider) + ivar_getOffset(sitesIvar));
+}
+
+TEST(Geolocation, PromptAsksAgainWhenTheStoredAnswerHasNoDate)
+{
+    clearGeolocationPolicyDeciderCache();
+    NSURL *origin = geolocationPromptOrigin();
+    Coordinates coordinates;
+    ASSERT_NO_FATAL_FAILURE(answerGeolocationPrompt(CLAccuracyAuthorizationFullAccuracy, origin, geolocationPromptPage, @"Allow Precise Location", coordinates));
+
+    [geolocationPolicyDeciderSites() setObject:@{ @"ChallengeCount": @2, @"ChallengeApproximate": @NO } forKey:origin.host];
+    ASSERT_NO_FATAL_FAILURE(answerGeolocationPrompt(CLAccuracyAuthorizationFullAccuracy, origin, geolocationPromptPage, @"Allow Precise Location", coordinates));
+}
+
+TEST(Geolocation, PromptAsksAgainWhenAnApproximateAnswerIsRememberedAndTheFeatureIsOff)
+{
+    clearGeolocationPolicyDeciderCache();
+    NSURL *origin = geolocationPromptOrigin();
+    Coordinates coordinates;
+    ASSERT_NO_FATAL_FAILURE(answerGeolocationPrompt(CLAccuracyAuthorizationFullAccuracy, origin, geolocationPromptPage, @"Allow Approximate Location", coordinates));
+    ASSERT_NO_FATAL_FAILURE(answerGeolocationPrompt(CLAccuracyAuthorizationFullAccuracy, origin, geolocationPromptPage, @"Allow Approximate Location", coordinates));
+
+    // The helper fails the test if no alert is presented.
+    ASSERT_NO_FATAL_FAILURE(answerGeolocationPrompt(CLAccuracyAuthorizationFullAccuracy, origin, geolocationPromptPage, @"Allow", coordinates, nullptr, false));
+    EXPECT_DOUBLE_EQ(providerLatitude, coordinates.latitude);
+    EXPECT_LT(coordinates.accuracy, 5000.0);
+}
+
+TEST(Geolocation, PromptIsCappedForAnApproximateOnlyApp)
+{
+    clearGeolocationPolicyDeciderCache();
+    RetainPtr<NSArray<NSString *>> titles;
+    RetainPtr<UIAlertController> alert;
+    Coordinates coordinates;
+    ASSERT_NO_FATAL_FAILURE(answerGeolocationPrompt(CLAccuracyAuthorizationReducedAccuracy, geolocationPromptOrigin(), geolocationPromptPage, @"Allow", coordinates, &titles, true, &alert));
+
+    EXPECT_EQ(2U, [titles.get() count]);
+    EXPECT_TRUE([titles.get() containsObject:@"Allow"]);
+    EXPECT_TRUE([titles.get() containsObject:@"Don’t Allow"]);
+    EXPECT_FALSE([titles.get() containsObject:@"Allow Precise Location"]);
+    EXPECT_FALSE([titles.get() containsObject:@"Allow Approximate Location"]);
+    expectCoarsened(coordinates);
+    ASSERT_TRUE(alert.get());
+    expectDontAllowIsLastCancelAction(alert.get());
+}
+
+TEST(Geolocation, PromptIsUnchangedWhenTheFeatureIsOff)
+{
+    clearGeolocationPolicyDeciderCache();
+    RetainPtr<NSArray<NSString *>> titles;
+    RetainPtr<UIAlertController> alert;
+    NSURL *origin = geolocationPromptOrigin();
+    Coordinates coordinates;
+    ASSERT_NO_FATAL_FAILURE(answerGeolocationPrompt(CLAccuracyAuthorizationFullAccuracy, origin, geolocationPromptPage, @"Allow", coordinates, &titles, false, &alert));
+
+    ASSERT_TRUE(alert.get());
+    NSString *expectedTitle = [NSString stringWithFormat:@"“%@” would like to use your current location.", origin.host];
+    EXPECT_WK_STREQ(expectedTitle, alert.get().title);
+    EXPECT_WK_STREQ(@"This website will use your precise location because “TestWebKitAPI” currently has access to your precise location.", alert.get().message);
+    EXPECT_EQ(2U, [titles.get() count]);
+    EXPECT_TRUE([titles.get() containsObject:@"Allow"]);
+    EXPECT_TRUE([titles.get() containsObject:@"Don’t Allow"]);
+    EXPECT_DOUBLE_EQ(providerLatitude, coordinates.latitude);
+    EXPECT_LT(coordinates.accuracy, 5000.0);
+    EXPECT_TRUE([titles.get() isEqualToArray:(@[@"Don’t Allow", @"Allow"])]);
+    EXPECT_EQ(UIAlertActionStyleDefault, alertActionTitled(alert.get(), @"Don’t Allow").style);
+}
+
+TEST(Geolocation, PromptAnswersPreciseForAnApproximateOnlyAppWhenTheFeatureIsOff)
+{
+    clearGeolocationPolicyDeciderCache();
+    Coordinates coordinates;
+    ASSERT_NO_FATAL_FAILURE(answerGeolocationPrompt(CLAccuracyAuthorizationReducedAccuracy, geolocationPromptOrigin(), geolocationPromptPage, @"Allow", coordinates, nullptr, false));
+
+    EXPECT_DOUBLE_EQ(providerLatitude, coordinates.latitude);
+}
+
+TEST(Geolocation, PromptMessageSaysApproximateWhenThePageAskedForApproximate)
+{
+    clearGeolocationPolicyDeciderCache();
+    RetainPtr<UIAlertController> alert;
+    Coordinates coordinates;
+    ASSERT_NO_FATAL_FAILURE(answerGeolocationPrompt(CLAccuracyAuthorizationFullAccuracy, geolocationPromptOrigin(), geolocationApproximatePromptPage, @"Allow", coordinates, nullptr, true, &alert));
+
+    ASSERT_TRUE(alert.get());
+    EXPECT_WK_STREQ(@"This website asked for your approximate location.", alert.get().message);
+}
+
+TEST(Geolocation, PromptAsksAgainForPreciseAfterTwoSingleAllowsOnAnApproximatePage)
+{
+    clearGeolocationPolicyDeciderCache();
+    NSURL *origin = geolocationPromptOrigin();
+    Coordinates coordinates;
+    ASSERT_NO_FATAL_FAILURE(answerGeolocationPrompt(CLAccuracyAuthorizationFullAccuracy, origin, geolocationApproximatePromptPage, @"Allow", coordinates));
+    ASSERT_NO_FATAL_FAILURE(answerGeolocationPrompt(CLAccuracyAuthorizationFullAccuracy, origin, geolocationApproximatePromptPage, @"Allow", coordinates));
+
+    RetainPtr<NSArray<NSString *>> titles;
+    ASSERT_NO_FATAL_FAILURE(answerGeolocationPrompt(CLAccuracyAuthorizationFullAccuracy, origin, geolocationPromptPage, @"Allow Precise Location", coordinates, &titles));
+    EXPECT_TRUE([titles.get() containsObject:@"Allow Approximate Location"]);
+    EXPECT_TRUE([titles.get() containsObject:@"Allow Precise Location"]);
+    EXPECT_DOUBLE_EQ(providerLatitude, coordinates.latitude);
+    EXPECT_LT(coordinates.accuracy, 5000.0);
+}
+
+TEST(Geolocation, PromptAsksAgainForPreciseAfterTwoSingleAllowsWhenTheAppWasApproximateOnly)
+{
+    clearGeolocationPolicyDeciderCache();
+    NSURL *origin = geolocationPromptOrigin();
+    Coordinates coordinates;
+    ASSERT_NO_FATAL_FAILURE(answerGeolocationPrompt(CLAccuracyAuthorizationReducedAccuracy, origin, geolocationPromptPage, @"Allow", coordinates));
+    ASSERT_NO_FATAL_FAILURE(answerGeolocationPrompt(CLAccuracyAuthorizationReducedAccuracy, origin, geolocationPromptPage, @"Allow", coordinates));
+
+    RetainPtr<NSArray<NSString *>> titles;
+    ASSERT_NO_FATAL_FAILURE(answerGeolocationPrompt(CLAccuracyAuthorizationFullAccuracy, origin, geolocationPromptPage, @"Allow Precise Location", coordinates, &titles));
+    EXPECT_TRUE([titles.get() containsObject:@"Allow Approximate Location"]);
+    EXPECT_TRUE([titles.get() containsObject:@"Allow Precise Location"]);
+    EXPECT_DOUBLE_EQ(providerLatitude, coordinates.latitude);
+}
+
+TEST(Geolocation, PromptStillRemembersRepeatedApproximateRequestsAfterTwoSingleAllows)
+{
+    clearGeolocationPolicyDeciderCache();
+    NSURL *origin = geolocationPromptOrigin();
+    Coordinates coordinates;
+    ASSERT_NO_FATAL_FAILURE(answerGeolocationPrompt(CLAccuracyAuthorizationFullAccuracy, origin, geolocationApproximatePromptPage, @"Allow", coordinates));
+    ASSERT_NO_FATAL_FAILURE(answerGeolocationPrompt(CLAccuracyAuthorizationFullAccuracy, origin, geolocationApproximatePromptPage, @"Allow", coordinates));
+
+    // The helper fails the test if an alert is presented for this third load.
+    ASSERT_NO_FATAL_FAILURE(answerGeolocationPrompt(CLAccuracyAuthorizationFullAccuracy, origin, geolocationApproximatePromptPage, nil, coordinates));
+    expectCoarsened(coordinates);
 }
 
 } // namespace TestWebKitAPI

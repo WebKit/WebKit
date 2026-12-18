@@ -33,6 +33,7 @@
 #import "WKWebViewInternal.h"
 #import "WKWebViewPrivateForTesting.h"
 #import "WebPageProxy.h"
+#import "WebPreferences.h"
 #import <CoreLocation/CoreLocation.h>
 #import <WebCore/LocalizedStrings.h>
 #import <WebCore/SecurityOrigin.h>
@@ -53,6 +54,8 @@ static const NSInteger kGeolocationChallengeThreshold = 2;
 static constexpr Seconds kGeolocationChallengeTimeout = 24_h;
 static NSString * const kGeolocationChallengeCount = @"ChallengeCount";
 static NSString * const kGeolocationChallengeDate = @"ChallengeDate";
+static NSString * const kGeolocationChallengeApproximate = @"ChallengeApproximate";
+static NSString * const kGeolocationChallengeApproximateImplicit = @"ChallengeApproximateImplicit";
 static CFStringRef CLAppResetChangedNotification = CFSTR("com.apple.locationd.appreset");
 
 static void clearGeolocationCache(CFNotificationCenterRef center, void *observer, CFStringRef name, const void *object, CFDictionaryRef userInfo)
@@ -92,11 +95,12 @@ static RetainPtr<NSString> getToken(const WebCore::SecurityOriginData& securityO
 struct PermissionRequest {
     WTF_DEPRECATED_MAKE_STRUCT_FAST_ALLOCATED(PermissionRequest);
 
-    static std::unique_ptr<PermissionRequest> create(const WebCore::SecurityOriginData& origin, NSURL *requestingURL, WKWebView *view, id<WKWebAllowDenyPolicyListener> listener)
+    static std::unique_ptr<PermissionRequest> create(const WebCore::SecurityOriginData& origin, NSURL *requestingURL, WebCore::AccuracyMode requestedAccuracy, WKWebView *view, id<WKWebAllowDenyPolicyListener> listener)
     {
         auto request = std::unique_ptr<PermissionRequest>(new PermissionRequest);
         request->token = getToken(origin, requestingURL);
         request->requestingURL = requestingURL;
+        request->requestedAccuracy = requestedAccuracy;
         request->view = view;
         request->listener = listener;
         return request;
@@ -105,6 +109,7 @@ struct PermissionRequest {
     RetainPtr<NSString> token;
     RetainPtr<NSString> domain;
     RetainPtr<NSURL> requestingURL;
+    WebCore::AccuracyMode requestedAccuracy;
     RetainPtr<WKWebView> view;
     RetainPtr<id<WKWebAllowDenyPolicyListener>> listener;
 };
@@ -144,9 +149,9 @@ struct PermissionRequest {
     [super dealloc];
 }
 
-- (void)decidePolicyForGeolocationRequestFromOrigin:(const WebCore::SecurityOriginData&)securityOrigin requestingURL:(NSURL *)requestingURL view:(WKWebView *)view listener:(id<WKWebAllowDenyPolicyListener>)listener
+- (void)decidePolicyForGeolocationRequestFromOrigin:(const WebCore::SecurityOriginData&)securityOrigin requestingURL:(NSURL *)requestingURL requestedAccuracy:(WebCore::AccuracyMode)requestedAccuracy view:(WKWebView *)view listener:(id<WKWebAllowDenyPolicyListener>)listener
 {
-    auto permissionRequest = PermissionRequest::create(securityOrigin, requestingURL, view, listener);
+    auto permissionRequest = PermissionRequest::create(securityOrigin, requestingURL, requestedAccuracy, view, listener);
     _challenges.append(WTF::move(permissionRequest));
     [self _executeNextChallenge];
 }
@@ -161,16 +166,27 @@ struct PermissionRequest {
     _activeChallenge = _challenges.takeFirst();
     [self _loadWithCompletionHandler:^{
         if ([_activeChallenge->view _shouldBypassGeolocationPromptForTesting]) {
-            [self _finishActiveChallenge:YES];
+            [self _allowActiveChallengeWithAccuracy:WebCore::AccuracyMode::Precise recordingAccuracy:WebCore::AccuracyMode::Precise implicit:NO];
             return;
         }
+        bool approximateEnabled = [_activeChallenge->view _page]->preferences().geolocationApproximateEnabled();
+        bool hasPrecisePermission = appHasPreciseLocationPermission();
+        WebCore::AccuracyMode cappedAccuracy = !approximateEnabled ? WebCore::AccuracyMode::Precise : (hasPrecisePermission ? _activeChallenge->requestedAccuracy : WebCore::AccuracyMode::Approximate);
+
         NSInteger challengeCount = [self _getChallengeCountFromHistoryForToken:_activeChallenge->token.get() requestingURL:_activeChallenge->requestingURL.get()];
-        if (challengeCount >= kGeolocationChallengeThreshold) {
-            [self _finishActiveChallenge:YES];
+        // Ask again rather than turn a remembered approximate answer into precise on a page without the feature.
+        bool rememberedApproximate = [self _getChallengeWasApproximateFromHistoryForToken:_activeChallenge->token.get()];
+        bool rememberedImplicit = [self _getChallengeApproximateWasImplicitFromHistoryForToken:_activeChallenge->token.get()];
+        // Ask again when the remembered approximate answer came from a single Allow and the alert can now offer precise.
+        bool canNowOfferPrecise = approximateEnabled && rememberedApproximate && rememberedImplicit && cappedAccuracy == WebCore::AccuracyMode::Precise;
+        if (challengeCount >= kGeolocationChallengeThreshold && (approximateEnabled || !rememberedApproximate) && !canNowOfferPrecise) {
+            WebCore::AccuracyMode rememberedAccuracy = rememberedApproximate ? WebCore::AccuracyMode::Approximate : WebCore::AccuracyMode::Precise;
+            auto answeredAccuracy = (rememberedApproximate || cappedAccuracy == WebCore::AccuracyMode::Approximate) ? WebCore::AccuracyMode::Approximate : WebCore::AccuracyMode::Precise;
+            [self _allowActiveChallengeWithAccuracy:answeredAccuracy recordingAccuracy:rememberedAccuracy implicit:rememberedImplicit];
             return;
         }
         if (challengeCount <= -kGeolocationChallengeThreshold) {
-            [self _finishActiveChallenge:NO];
+            [self _denyActiveChallenge];
             return;
         }
 
@@ -179,27 +195,50 @@ struct PermissionRequest {
 
     IGNORE_WARNINGS_BEGIN("format-nonliteral")
         RetainPtr title = adoptNS([[NSString alloc] initWithFormat:WEB_UI_STRING("“%@” would like to use your current location.", "Prompt for a webpage to request location access. The parameter is the domain for the webpage.").createNSString().get(), _activeChallenge->token.get()]);
-        if (appHasPreciseLocationPermission())
+        if (approximateEnabled && cappedAccuracy == WebCore::AccuracyMode::Precise)
+            message = WEB_UI_STRING("Choose how precisely this website can use your location.", "Message asking the person to choose between approximate and precise location for a website").createNSString();
+        else if (approximateEnabled && hasPrecisePermission)
+            message = WEB_UI_STRING("This website asked for your approximate location.", "Message explaining that a website asked only for approximate location").createNSString();
+        else if (hasPrecisePermission)
             message = adoptNS([[NSString alloc] initWithFormat:WEB_UI_STRING("This website will use your precise location because “%@” currently has access to your precise location.", "Message informing the user that the website will have precise location data").createNSString().get(), applicationName.get()]);
         else
             message = adoptNS([[NSString alloc] initWithFormat:WEB_UI_STRING("This website will use your approximate location because “%@” currently has access to your approximate location.", "Message informing the user that the website will have approximate location data").createNSString().get(), applicationName.get()]);
     IGNORE_WARNINGS_END
 
-        RetainPtr allowActionTitle = WEB_UI_STRING("Allow", "Action authorizing a webpage to access the user’s location.").createNSString();
-        RetainPtr denyActionTitle = WEB_UI_STRING_KEY("Don’t Allow", "Don’t Allow (website location dialog)", "Action denying a webpage access to the user’s location.").createNSString();
-
         RetainPtr alert = WebKit::createUIAlertController(title.get(), message.get());
-        RetainPtr denyAction = [UIAlertAction actionWithTitle:denyActionTitle.get() style:UIAlertActionStyleDefault handler:[weakSelf = WeakObjCPtr<WKWebGeolocationPolicyDecider>(self)](UIAlertAction *) mutable {
+        RetainPtr denyActionTitle = WEB_UI_STRING_KEY("Don’t Allow", "Don’t Allow (website location dialog)", "Action denying a webpage access to the user’s location.").createNSString();
+        RetainPtr denyAction = [UIAlertAction actionWithTitle:denyActionTitle.get() style:(approximateEnabled ? UIAlertActionStyleCancel : UIAlertActionStyleDefault) handler:[weakSelf = WeakObjCPtr<WKWebGeolocationPolicyDecider>(self)](UIAlertAction *) mutable {
             if (auto strongSelf = weakSelf.get())
-                [strongSelf _finishActiveChallenge:NO];
+                [strongSelf _denyActiveChallenge];
         }];
-        RetainPtr allowAction = [UIAlertAction actionWithTitle:allowActionTitle.get() style:UIAlertActionStyleDefault handler:[weakSelf = WeakObjCPtr<WKWebGeolocationPolicyDecider>(self)](UIAlertAction *) mutable {
-            if (auto strongSelf = weakSelf.get())
-                [strongSelf _finishActiveChallenge:YES];
-        }];
+        // With the feature on, Don’t Allow goes last so UIKit places it at the bottom of the alert.
+        if (!approximateEnabled)
+            [alert addAction:denyAction.get()];
 
-        [alert addAction:denyAction.get()];
-        [alert addAction:allowAction.get()];
+        if (approximateEnabled && cappedAccuracy == WebCore::AccuracyMode::Precise) {
+            RetainPtr allowApproximateActionTitle = WEB_UI_STRING("Allow Approximate Location", "Action authorizing a webpage to access only the user’s approximate location.").createNSString();
+            RetainPtr allowApproximateAction = [UIAlertAction actionWithTitle:allowApproximateActionTitle.get() style:UIAlertActionStyleDefault handler:[weakSelf = WeakObjCPtr<WKWebGeolocationPolicyDecider>(self)](UIAlertAction *) mutable {
+                if (auto strongSelf = weakSelf.get())
+                    [strongSelf _allowActiveChallengeWithAccuracy:WebCore::AccuracyMode::Approximate recordingAccuracy:WebCore::AccuracyMode::Approximate implicit:NO];
+            }];
+            // FIXME: placeholder wording pending human interface and localization review (rdar://177673048).
+            RetainPtr allowPreciseActionTitle = WEB_UI_STRING("Allow Precise Location", "Action authorizing a webpage to access the user’s precise location.").createNSString();
+            RetainPtr allowPreciseAction = [UIAlertAction actionWithTitle:allowPreciseActionTitle.get() style:UIAlertActionStyleDefault handler:[weakSelf = WeakObjCPtr<WKWebGeolocationPolicyDecider>(self)](UIAlertAction *) mutable {
+                if (auto strongSelf = weakSelf.get())
+                    [strongSelf _allowActiveChallengeWithAccuracy:WebCore::AccuracyMode::Precise recordingAccuracy:WebCore::AccuracyMode::Precise implicit:NO];
+            }];
+            [alert addAction:allowApproximateAction.get()];
+            [alert addAction:allowPreciseAction.get()];
+        } else {
+            RetainPtr allowActionTitle = WEB_UI_STRING("Allow", "Action authorizing a webpage to access the user’s location.").createNSString();
+            RetainPtr allowAction = [UIAlertAction actionWithTitle:allowActionTitle.get() style:UIAlertActionStyleDefault handler:[weakSelf = WeakObjCPtr<WKWebGeolocationPolicyDecider>(self), cappedAccuracy](UIAlertAction *) mutable {
+                if (auto strongSelf = weakSelf.get())
+                    [strongSelf _allowActiveChallengeWithAccuracy:cappedAccuracy recordingAccuracy:cappedAccuracy implicit:YES];
+            }];
+            [alert addAction:allowAction.get()];
+        }
+        if (approximateEnabled)
+            [alert addAction:denyAction.get()];
 
 #if PLATFORM(VISION)
         [_activeChallenge->view _page]->dispatchWillPresentModalUI();
@@ -208,16 +247,24 @@ struct PermissionRequest {
     }];
 }
 
-- (void)_finishActiveChallenge:(BOOL)allow
+- (void)_denyActiveChallenge
 {
     if (!_activeChallenge)
         return;
 
-    [self _addChallengeCount:allow ? 1 : -1 forToken:_activeChallenge->token.get() requestingURL:_activeChallenge->requestingURL.get()];
-    if (allow)
-        [_activeChallenge->listener allow];
-    else
-        [_activeChallenge->listener deny];
+    [self _addChallengeCount:-1 approximate:NO implicit:NO forToken:_activeChallenge->token.get() requestingURL:_activeChallenge->requestingURL.get()];
+    [_activeChallenge->listener deny];
+    _activeChallenge = nullptr;
+    [self _executeNextChallenge];
+}
+
+- (void)_allowActiveChallengeWithAccuracy:(WebCore::AccuracyMode)answeredAccuracy recordingAccuracy:(WebCore::AccuracyMode)recordedAccuracy implicit:(BOOL)implicit
+{
+    if (!_activeChallenge)
+        return;
+
+    [self _addChallengeCount:1 approximate:recordedAccuracy == WebCore::AccuracyMode::Approximate implicit:implicit forToken:_activeChallenge->token.get() requestingURL:_activeChallenge->requestingURL.get()];
+    [_activeChallenge->listener allowWithAccuracy:answeredAccuracy];
     _activeChallenge = nullptr;
     [self _executeNextChallenge];
 }
@@ -294,26 +341,55 @@ static RetainPtr<NSMutableDictionary> createChallengeDictionary(NSData *data)
     });
 }
 
-- (NSInteger)_getChallengeCountFromHistoryForToken:(NSString *)token requestingURL:(NSURL *)requestingURL
+- (NSDictionary *)_unexpiredChallengeHistoryForToken:(NSString *)token
 {
-    NSDictionary *challengeHistory = (NSDictionary *)[_sites objectForKey:token];
-    if (challengeHistory && ![[requestingURL scheme] isEqualToString:@"data"]) {
-        NSDate *lastChallengeDate = [challengeHistory objectForKey:kGeolocationChallengeDate];
-        NSDate *expirationDate = [lastChallengeDate dateByAddingTimeInterval:kGeolocationChallengeTimeout.seconds()];
-        if ([expirationDate compare:[NSDate date]] != NSOrderedAscending)
-            return [(NSNumber *)[challengeHistory objectForKey:kGeolocationChallengeCount] integerValue];
-    }
-    return 0;
+    NSDictionary *challengeHistory = dynamic_objc_cast<NSDictionary>([_sites objectForKey:token]);
+    NSDate *lastChallengeDate = dynamic_objc_cast<NSDate>([challengeHistory objectForKey:kGeolocationChallengeDate]);
+    if (!lastChallengeDate)
+        return nil;
+    NSDate *expirationDate = [lastChallengeDate dateByAddingTimeInterval:kGeolocationChallengeTimeout.seconds()];
+    if ([expirationDate compare:[NSDate date]] == NSOrderedAscending)
+        return nil;
+    return challengeHistory;
 }
 
-- (void)_addChallengeCount:(NSInteger)count forToken:(NSString *)token requestingURL:(NSURL *)requestingURL
+- (NSInteger)_getChallengeCountFromHistoryForToken:(NSString *)token requestingURL:(NSURL *)requestingURL
+{
+    if ([[requestingURL scheme] isEqualToString:@"data"])
+        return 0;
+    return [dynamic_objc_cast<NSNumber>([[self _unexpiredChallengeHistoryForToken:token] objectForKey:kGeolocationChallengeCount]) integerValue];
+}
+
+- (BOOL)_getChallengeWasApproximateFromHistoryForToken:(NSString *)token
+{
+    return [dynamic_objc_cast<NSNumber>([[self _unexpiredChallengeHistoryForToken:token] objectForKey:kGeolocationChallengeApproximate]) boolValue];
+}
+
+- (BOOL)_getChallengeApproximateWasImplicitFromHistoryForToken:(NSString *)token
+{
+    return [dynamic_objc_cast<NSNumber>([[self _unexpiredChallengeHistoryForToken:token] objectForKey:kGeolocationChallengeApproximateImplicit]) boolValue];
+}
+
+- (void)_addChallengeCount:(NSInteger)delta approximate:(BOOL)approximate implicit:(BOOL)implicit forToken:(NSString *)token requestingURL:(NSURL *)requestingURL
 {
     NSInteger challengeCount = [self _getChallengeCountFromHistoryForToken:token requestingURL:requestingURL];
-    challengeCount += count;
+    BOOL storedApproximate = [self _getChallengeWasApproximateFromHistoryForToken:token];
+    BOOL storedImplicit = [self _getChallengeApproximateWasImplicitFromHistoryForToken:token];
+    if (delta > 0) {
+        // An allow at a different accuracy than the stored one restarts the count, so mixed answers never add up to a remembered allow.
+        if (challengeCount > 0 && approximate != storedApproximate)
+            challengeCount = 0;
+        // One explicit approximate choice keeps the remembered answer explicit until the count restarts.
+        storedImplicit = approximate && implicit && (challengeCount <= 0 || storedImplicit);
+        storedApproximate = approximate;
+    }
+    challengeCount += delta;
 
     NSDictionary *savedChallenge = @{
         kGeolocationChallengeCount : @(challengeCount),
-        kGeolocationChallengeDate : [NSDate date]
+        kGeolocationChallengeDate : [NSDate date],
+        kGeolocationChallengeApproximate : @(storedApproximate),
+        kGeolocationChallengeApproximateImplicit : @(storedImplicit)
     };
     [_sites setObject:savedChallenge forKey:token];
     [self _save];
