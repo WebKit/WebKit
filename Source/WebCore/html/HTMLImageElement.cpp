@@ -599,7 +599,7 @@ void HTMLImageElement::didAttachRenderers()
     ImageControlsMac::updateImageControls(*this);
 #endif
 
-    if (renderImage->cachedImage())
+    if (renderImage->isGeneratedContent())
         return;
     renderImage->setImage(m_imageLoader->styleImage());
 
