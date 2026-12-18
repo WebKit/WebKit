@@ -27,6 +27,7 @@
 
 #include "APIObject.h"
 #include "FrameInfoData.h"
+#include "FrameStateSnapshot.h"
 #include <WebCore/ResourceRequest.h>
 #include <WebCore/SecurityOriginData.h>
 #include <wtf/URL.h>
@@ -50,6 +51,7 @@ class SecurityOrigin;
 class FrameInfo final : public ObjectImpl<Object::Type::FrameInfo> {
 public:
     static Ref<FrameInfo> create(WebKit::FrameInfoData&&);
+
     virtual ~FrameInfo();
 
     bool isMainFrame() const { return m_stateSnapshot.isMainFrame; }
@@ -72,21 +74,10 @@ public:
 private:
     FrameInfo(WebKit::FrameInfoData&&);
 
-    struct StateSnapshot {
-        const WebCore::CertificateInfo certificateInfo { };
-        const WTF::URL url { aboutBlankURL() };
-        const WebCore::SecurityOriginData securityOrigin { };
-        const WebCore::SecurityOriginData topOrigin { };
-        const Markable<WebCore::FrameIdentifier> parentFrameID { };
-        const WTF::String title { };
-        const bool isMainFrame { true };
-        const ProcessID processID { 0 };
-        const WeakPtr<WebKit::WebPageProxy> page { };
-    };
-    static StateSnapshot stateSnapshot(WebCore::FrameIdentifier);
+    static WebKit::FrameStateSnapshot stateSnapshot(const WebKit::FrameInfoData&);
 
     const WebKit::FrameInfoData m_data;
-    const StateSnapshot m_stateSnapshot;
+    const WebKit::FrameStateSnapshot m_stateSnapshot;
 } DERIVED_CLASS_SWIFT_SHARED_REFERENCE(refFrameInfo, derefFrameInfo);
 
 } // namespace API

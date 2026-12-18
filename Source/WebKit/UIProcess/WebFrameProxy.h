@@ -27,6 +27,7 @@
 
 #include "APIObject.h"
 #include "FrameLoadState.h"
+#include "FrameStateSnapshot.h"
 #include "LoadedWebArchive.h"
 #include "MessageReceiver.h"
 #include "ProvisionalFrameCreationParameters.h"
@@ -266,6 +267,9 @@ public:
     Vector<Ref<WebFrameProxy>> takeChildFrames();
     void adoptChildFrames(Vector<Ref<WebFrameProxy>>&&);
     NODELETE ProcessID processID() const;
+
+    const FrameStateSnapshot* formerDocumentSnapshot(WebCore::ProcessIdentifier) const;
+    FrameStateSnapshot stateSnapshot() const;
     void prepareForProvisionalLoadInProcess(WebProcessProxy&, API::Navigation&, BrowsingContextGroup&, std::optional<WebCore::Site>, CompletionHandler<void(std::optional<WebCore::PageIdentifier>)>&&);
 
     void commitProvisionalFrame(IPC::Connection&, WebCore::FrameIdentifier, FrameInfoData&&, IPC::Untrusted<std::optional<WebCore::SecurityOriginData>>&& untrustedReportedOrigin, WebCore::ResourceRequest&&, std::optional<WebCore::NavigationIdentifier>, String&& mimeType, bool frameHasCustomContentProvider, WebCore::FrameLoadType, bool hasCertificateInfo, bool usedLegacyTLS, bool privateRelayed, String&& proxyName, WebCore::ResourceResponseSource, bool containsPluginDocument, WebCore::HasInsecureContent, WebCore::MouseEventPolicy, WebCore::DocumentSecurityPolicy&&, HashSet<WebCore::SecurityOriginData>&& cspOriginsThatUpgradeInsecureNavigations, const UserData&, WebCore::RestoredFromBackForwardCache, RefPtr<FrameState>&& redirectReplaceFrameState);
@@ -277,6 +281,7 @@ public:
     WebFrameProxy* parentFrame() const { return m_parentFrame; }
     Ref<WebFrameProxy> rootFrame();
     RefPtr<WebFrameProxy> mainFrame();
+    RefPtr<const WebFrameProxy> mainFrame() const;
     RefPtr<WebFrameProxy> childFrame(uint64_t index) const;
     NODELETE std::optional<uint64_t> indexInFrameTreeSiblings() const;
 
@@ -467,6 +472,7 @@ private:
     WebCore::ScrollbarMode m_scrollingMode;
     std::optional<WebCore::DocumentSecurityPolicy> m_documentSecurityPolicy;
     RefPtr<WebCore::SecurityOrigin> m_documentSecurityOrigin;
+    HashMap<WebCore::ProcessIdentifier, UniqueRef<FrameStateSnapshot>> m_formerDocumentSnapshots;
     HashSet<WebCore::SecurityOriginData> m_cspOriginsThatUpgradeInsecureNavigations;
 } DERIVED_CLASS_SWIFT_SHARED_REFERENCE(refWebFrameProxy, derefWebFrameProxy);
 

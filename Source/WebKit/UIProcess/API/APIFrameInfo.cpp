@@ -30,6 +30,7 @@
 #include "FrameInfoData.h"
 #include "WebFrameProxy.h"
 #include "WebPageProxy.h"
+#include "WebProcessProxy.h"
 #include <utility>
 
 namespace API {
@@ -39,29 +40,23 @@ Ref<FrameInfo> FrameInfo::create(WebKit::FrameInfoData&& frameInfoData)
     return adoptRef(*new FrameInfo(WTF::move(frameInfoData)));
 }
 
-auto FrameInfo::stateSnapshot(WebCore::FrameIdentifier frameID) -> StateSnapshot
+WebKit::FrameStateSnapshot FrameInfo::stateSnapshot(const WebKit::FrameInfoData& data)
 {
-    RefPtr frame = WebKit::WebFrameProxy::webFrame(frameID);
+    RefPtr frame = WebKit::WebFrameProxy::webFrame(data.frameID);
     if (!frame)
         return { };
-    RefPtr parent = frame->parentFrame();
-    RefPtr mainFrame = frame->mainFrame();
-    return StateSnapshot {
-        frame->certificateInfo(),
-        frame->url(),
-        frame->documentSecurityOriginData(),
-        mainFrame ? mainFrame->documentSecurityOriginData() : WebCore::SecurityOriginData { },
-        parent ? std::optional(parent->frameID()) : std::nullopt,
-        frame->title(),
-        frame->isMainFrame(),
-        frame->processID(),
-        frame->page()
-    };
+
+    if (data.documentID && data.documentID->processIdentifier() != frame->process().coreProcessIdentifier()) {
+        if (auto* formerDocumentSnapshot = frame->formerDocumentSnapshot(data.documentID->processIdentifier()))
+            return *formerDocumentSnapshot;
+    }
+
+    return frame->stateSnapshot();
 }
 
 FrameInfo::FrameInfo(WebKit::FrameInfoData&& data)
     : m_data(WTF::move(data))
-    , m_stateSnapshot(stateSnapshot(m_data.frameID)) { }
+    , m_stateSnapshot(stateSnapshot(m_data)) { }
 
 FrameInfo::~FrameInfo() = default;
 

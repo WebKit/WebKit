@@ -27,6 +27,7 @@
 #include "WebFrameProxy.h"
 
 #include "APIContentWorld.h"
+#include "APIFrameInfo.h"
 #include "APINavigation.h"
 #include "APIUIClient.h"
 #include "BrowsingContextGroup.h"
@@ -117,6 +118,8 @@
 
 namespace WebKit {
 using namespace WebCore;
+
+WTF_MAKE_STRUCT_TZONE_ALLOCATED_IMPL(FrameStateSnapshot);
 
 class WebPageProxy;
 
@@ -759,8 +762,13 @@ void WebFrameProxy::commitProvisionalFrame(IPC::Connection& connection, FrameIde
         WebCore::ProcessIdentifier newProcessID = m_provisionalFrame->process().coreProcessIdentifier();
 
         // Keep FrameProcess alive until message reply, so the current active document can finish dispatching necessary events.
-        if (oldPageID)
-            protect(process())->sendWithAsyncReply(Messages::WebPage::LoadDidCommitInAnotherProcess(frameID, newProcessID, m_layerHostingContextIdentifier, nullptr, std::nullopt), [protectedFrameProcess = FrameProcessRefWithExpiration::create(Ref { frameProcess() }, unloadEventsExpirationDelay)](DidCacheOutgoingDocument) { }, *oldPageID);
+        if (oldPageID) {
+            m_formerDocumentSnapshots.set(oldProcessID, makeUniqueRef<FrameStateSnapshot>(stateSnapshot()));
+            protect(process())->sendWithAsyncReply(Messages::WebPage::LoadDidCommitInAnotherProcess(frameID, newProcessID, m_layerHostingContextIdentifier, nullptr, std::nullopt), [weakThis = WeakPtr { *this }, oldProcessID, protectedFrameProcess = FrameProcessRefWithExpiration::create(Ref { frameProcess() }, unloadEventsExpirationDelay)](DidCacheOutgoingDocument) {
+                if (RefPtr protectedThis = weakThis)
+                    protectedThis->m_formerDocumentSnapshots.remove(oldProcessID);
+            }, *oldPageID);
+        }
 
         if (RefPtr process = std::exchange(m_provisionalFrame, nullptr)->takeFrameProcess()) {
             setProcess(process.releaseNonNull());
@@ -989,6 +997,28 @@ SecurityOriginData WebFrameProxy::documentSecurityOriginData() const
     return SecurityOriginData::fromURL(url());
 }
 
+FrameStateSnapshot WebFrameProxy::stateSnapshot() const
+{
+    RefPtr parent = parentFrame();
+    RefPtr mainFrame = this->mainFrame();
+    return FrameStateSnapshot {
+        certificateInfo(),
+        url(),
+        documentSecurityOriginData(),
+        mainFrame ? mainFrame->documentSecurityOriginData() : SecurityOriginData { },
+        parent ? std::optional(parent->frameID()) : std::nullopt,
+        title(),
+        isMainFrame(),
+        processID(),
+        page()
+    };
+}
+
+const FrameStateSnapshot* WebFrameProxy::formerDocumentSnapshot(ProcessIdentifier processID) const
+{
+    return m_formerDocumentSnapshots.get(processID);
+}
+
 bool WebFrameProxy::isSameOriginAs(const WebFrameProxy& frame) const
 {
     return &frame == this || securityOrigin()->isSameOriginAs(frame.securityOrigin());
@@ -1198,6 +1228,16 @@ Ref<WebFrameProxy> WebFrameProxy::rootFrame()
 }
 
 RefPtr<WebFrameProxy> WebFrameProxy::mainFrame()
+{
+    Ref mainFrame = *this;
+    while (mainFrame->m_parentFrame)
+        mainFrame = *mainFrame->m_parentFrame;
+    if (!mainFrame->isMainFrame())
+        return nullptr;
+    return mainFrame;
+}
+
+RefPtr<const WebFrameProxy> WebFrameProxy::mainFrame() const
 {
     Ref mainFrame = *this;
     while (mainFrame->m_parentFrame)

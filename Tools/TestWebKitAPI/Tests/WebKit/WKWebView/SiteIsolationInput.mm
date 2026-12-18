@@ -1477,16 +1477,31 @@ TEST(SiteIsolation, Events)
     __block RetainPtr<NSMutableArray<NSString *>> exampleMessages = adoptNS([NSMutableArray new]);
     __block RetainPtr<NSMutableArray<NSString *>> appleMessages = adoptNS([NSMutableArray new]);
     RetainPtr delegate = adoptNS([TestUIDelegate new]);
-    delegate.get().runJavaScriptAlertPanelWithMessage = ^(WKWebView *, NSString *message, WKFrameInfo *frame, void (^completionHandler)(void)) {
+    delegate.get().runJavaScriptAlertPanelWithMessage = ^(WKWebView *alertWebView, NSString *message, WKFrameInfo *frame, void (^completionHandler)(void)) {
         NSString *host = frame.securityOrigin.host;
-        if ([host isEqualToString:@"apple.com"])
+        NSString *expectedURL = nil;
+        BOOL expectedMainFrame = NO;
+        if ([host isEqualToString:@"apple.com"]) {
             [appleMessages addObject:message];
-        else if ([host isEqualToString:@"webkit.org"])
+            expectedURL = @"https://apple.com/iframe";
+        } else if ([host isEqualToString:@"webkit.org"]) {
             [webkitMessages addObject:message];
-        else if ([host isEqualToString:@"example.com"])
+            expectedURL = @"https://webkit.org/iframe";
+        } else if ([host isEqualToString:@"example.com"]) {
             [exampleMessages addObject:message];
-        else
+            expectedURL = @"https://example.com/example";
+            expectedMainFrame = YES;
+        } else
             EXPECT_FALSE(true);
+
+        EXPECT_EQ(expectedMainFrame, frame.mainFrame);
+        EXPECT_WK_STREQ(expectedURL, frame.request.URL.absoluteString);
+        EXPECT_WK_STREQ("https", frame.securityOrigin.protocol);
+        EXPECT_EQ(0, frame.securityOrigin.port);
+        EXPECT_WK_STREQ("https", frame.topOrigin.protocol);
+        EXPECT_WK_STREQ("example.com", frame.topOrigin.host);
+        EXPECT_EQ(0, frame.topOrigin.port);
+        EXPECT_EQ(alertWebView, frame.webView);
         completionHandler();
         if ([message isEqualToString:@"resize"] && [host isEqualToString:@"webkit.org"])
             receivedResize = true;
