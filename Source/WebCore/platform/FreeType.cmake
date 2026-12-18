@@ -25,12 +25,6 @@ list(APPEND WebCore_PRIVATE_FRAMEWORK_HEADERS
     platform/graphics/harfbuzz/HbUniquePtr.h
 )
 
-if (USE_CAIRO)
-    list(APPEND WebCore_SOURCES
-        platform/graphics/cairo/FontCairoHarfbuzzNG.cpp
-    )
-endif ()
-
 list(APPEND WebCore_LIBRARIES
     Fontconfig::Fontconfig
     Freetype::Freetype

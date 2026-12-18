@@ -296,9 +296,9 @@ static hb_script_t findScriptForVerticalGlyphSubstitution(hb_face_t* face)
     return HB_SCRIPT_INVALID;
 }
 
-void TextShaper::shape(const Font& font, std::span<const char16_t> characters, bool, std::span<const PrecomposedCluster> precomposedClusters, Client& client) const
+void TextShaper::shape(const Font& font, std::span<const char16_t> characters, bool, std::span<const PrecomposedCluster>, Client& client) const
 {
-    ASSERT_UNUSED(precomposedClusters, precomposedClusters.empty());
+    // HarfBuzz composes a cluster when it shapes, so the precomposed clusters are not needed.
     Vector<HBRun> runList;
     unsigned offset = 0;
     while (offset < characters.size()) {

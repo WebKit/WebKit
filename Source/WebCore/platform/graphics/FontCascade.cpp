@@ -46,6 +46,7 @@
 #include <wtf/SortedArrayMap.h>
 #include <wtf/TZoneMallocInlines.h>
 #include <wtf/text/AtomStringHash.h>
+#include <wtf/text/CharacterProperties.h>
 #include <wtf/text/StringBuilder.h>
 #include <wtf/text/TextStream.h>
 
@@ -1479,20 +1480,182 @@ int FontCascade::offsetForPositionForComplexText(const TextRun& run, float x, bo
     return controller.offsetForPosition(x, includePartialGlyphs);
 }
 
-#if !PLATFORM(COCOA) && !USE(HARFBUZZ)
-// FIXME: Unify this with the macOS and iOS implementation.
+#if ENABLE(VERTICAL_ORIENTATION_FONT_MATCHING)
+static RefPtr<const Font> fontForOrientation(const Font& font, char32_t character, Glyph glyph, NonCJKGlyphOrientation nonCJKGlyphOrientation)
+{
+    if (font.platformData().orientation() != FontOrientation::Vertical)
+        return &font;
+    if (isCJKIdeographOrSymbol(character)) {
+        if (!font.hasVerticalGlyphs())
+            return &font.brokenIdeographFont();
+    } else if (nonCJKGlyphOrientation == NonCJKGlyphOrientation::Mixed) {
+        Ref verticalRightFont = font.verticalRightOrientationFont();
+        Glyph verticalRightGlyph = verticalRightFont->glyphForCharacter(character);
+        if (verticalRightGlyph == glyph)
+            return verticalRightFont.ptr();
+    } else {
+        Ref uprightFont = font.uprightOrientationFont();
+        Glyph uprightGlyph = uprightFont->glyphForCharacter(character);
+        if (uprightGlyph != glyph)
+            return uprightFont.ptr();
+    }
+    return &font;
+}
+#endif
+
 RefPtr<const Font> FontCascade::fontForCombiningCharacterSequence(StringView stringView, std::optional<char32_t>& matchedPrecomposedCharacter) const
 {
     matchedPrecomposedCharacter = std::nullopt;
-    ASSERT(stringView.length() > 0);
-    char32_t baseCharacter = *stringView.codePoints().begin();
-    GlyphData baseCharacterGlyphData = glyphDataForCharacter(baseCharacter, false, FontVariant::Normal);
+    Ref fonts = *this->fonts();
+    auto codePoints = stringView.codePoints();
+    auto codePointsIterator = codePoints.begin();
 
-    if (!baseCharacterGlyphData.isValid())
-        return nullptr;
-    return baseCharacterGlyphData.font.get();
-}
+    ASSERT(!stringView.isEmpty());
+    char32_t baseCharacter = *codePointsIterator;
+    ++codePointsIterator;
+    bool isOnlySingleCodePoint = codePointsIterator == codePoints.end();
+
+    auto [emojiPolicy, shouldForceEmojiFont] = [&] -> std::pair<ResolvedEmojiPolicy, bool> {
+#if ENABLE(EMOJI_POLICY_FONT_MATCHING)
+        if (!isOnlySingleCodePoint) {
+            if (*codePointsIterator == emojiVariationSelector)
+                return { ResolvedEmojiPolicy::RequireEmoji, true };
+
+            if (*codePointsIterator == textVariationSelector)
+                return { ResolvedEmojiPolicy::RequireText, false };
+        }
+
+        auto emojiPolicy = resolveEmojiPolicy(m_fontDescription.variantEmoji(), baseCharacter);
+        return { emojiPolicy, emojiPolicy == ResolvedEmojiPolicy::RequireEmoji && m_fontDescription.variantEmoji() == FontVariantEmoji::Emoji };
+#else
+        return { resolveEmojiPolicy(m_fontDescription.variantEmoji(), baseCharacter), false };
 #endif
+    }();
+
+    char32_t baseCharacterForBaseFont = baseCharacter;
+    if (shouldForceEmojiFont) {
+        // System fallback doesn't support character sequences, so here we override
+        // the base character with the cat emoji to try to force an emoji font.
+        baseCharacterForBaseFont = emojiCat;
+    }
+
+    GlyphData baseCharacterGlyphData = glyphDataForCharacter(baseCharacterForBaseFont, false, FontVariant::Normal, emojiPolicy);
+    if (!baseCharacterGlyphData.glyph)
+        return nullptr;
+
+    auto fontMatchesEmojiPolicy = [&](const Font* font) {
+#if ENABLE(EMOJI_POLICY_FONT_MATCHING)
+        if (!font)
+            return false;
+
+        switch (emojiPolicy) {
+        case ResolvedEmojiPolicy::RequireEmoji:
+            return font->platformData().isColorBitmapFont();
+        case ResolvedEmojiPolicy::RequireText:
+            return !font->platformData().isColorBitmapFont();
+        case ResolvedEmojiPolicy::NoPreference:
+            break;
+        }
+#else
+        UNUSED_PARAM(font);
+#endif
+        return true;
+    };
+
+    if (isOnlySingleCodePoint && !shouldForceEmojiFont && fontMatchesEmojiPolicy(baseCharacterGlyphData.font.get()))
+        return baseCharacterGlyphData.font.get();
+
+    // Computed once, and only when a font fails the first rule, because most clusters never need it.
+    std::optional<std::optional<char32_t>> cachedPrecomposedCharacter;
+    auto clusterPrecomposedCharacter = [&] {
+        if (!cachedPrecomposedCharacter)
+            cachedPrecomposedCharacter = stringView.precomposedCharacter();
+        return *cachedPrecomposedCharacter;
+    };
+
+    // https://drafts.csswg.org/css-fonts-4/#cluster-matching: "If a sequence of multiple codepoints is canonically equivalent to a single character and the font supports that character, select this font for the sequence".
+    auto fontForPrecomposedCharacter = [&](const FontRanges& fontRanges, char32_t character) -> RefPtr<const Font> {
+        RefPtr font = fontRanges.fontForCharacter(character);
+        if (!font || !fontMatchesEmojiPolicy(font.get()))
+            return nullptr;
+#if ENABLE(VERTICAL_ORIENTATION_FONT_MATCHING)
+        if (font->platformData().orientation() == FontOrientation::Vertical)
+            font = fontForOrientation(*font, character, glyphDataForCharacter(character, false, FontVariant::Normal).glyph, m_fontDescription.nonCJKGlyphOrientation());
+#endif
+        if (!font->supportsCodePoint(character))
+            return nullptr;
+        return font;
+    };
+
+    bool triedBaseCharacterFont = false;
+    for (unsigned fallbackIndex = 0; ; ++fallbackIndex) {
+        auto& fontRanges = fallbackRangesAt(fonts, fallbackIndex);
+        if (fontRanges.isNull())
+            break;
+        if (fontRanges.isGenericFontFamily() && isPrivateUseAreaCharacter(baseCharacter))
+            continue;
+        RefPtr font = fontRanges.fontForCharacter(baseCharacter);
+        if (!font)
+            continue;
+        if (baseCharacter >= 0x0600 && baseCharacter <= 0x06ff && font->shouldNotBeUsedForArabic())
+            continue;
+        if (!fontMatchesEmojiPolicy(font.get()))
+            continue;
+#if ENABLE(VERTICAL_ORIENTATION_FONT_MATCHING)
+        font = fontForOrientation(*font, baseCharacter, baseCharacterGlyphData.glyph, m_fontDescription.nonCJKGlyphOrientation());
+#endif
+
+        if (font == baseCharacterGlyphData.font.get())
+            triedBaseCharacterFont = true;
+
+        if (font->canRenderCombiningCharacterSequence(stringView))
+            return font;
+
+        if (auto character = clusterPrecomposedCharacter()) {
+            if (RefPtr precomposedCharacterFont = fontForPrecomposedCharacter(fontRanges, *character)) {
+                matchedPrecomposedCharacter = character;
+                return precomposedCharacterFont;
+            }
+        }
+    }
+
+    if (RefPtr font = baseCharacterGlyphData.font; font && !triedBaseCharacterFont) {
+        if (font->canRenderCombiningCharacterSequence(stringView))
+            return font;
+        if (auto character = clusterPrecomposedCharacter(); character && font->supportsCodePoint(*character)) {
+            matchedPrecomposedCharacter = character;
+            return font;
+        }
+    }
+
+#if ENABLE(SYSTEM_FONT_FALLBACK_DURING_SHAPING)
+    return Font::createSystemFallbackFontPlaceholder();
+#else
+    bool clusterContainsOtherNonDefaultIgnorableCodePoints = [&] {
+        if (isOnlySingleCodePoint)
+            return false;
+
+        do {
+            if (!isDefaultIgnorableCodePoint(*codePointsIterator))
+                return true;
+            ++codePointsIterator;
+        } while (codePointsIterator != codePoints.end());
+
+        return false;
+    }();
+
+    // Try a system fallback for the whole cluster if needed.
+    if (clusterContainsOtherNonDefaultIgnorableCodePoints) {
+        auto preferColoredFont = emojiPolicy == ResolvedEmojiPolicy::RequireEmoji ? FontCache::PreferColoredFont::Yes : FontCache::PreferColoredFont::No;
+        if (RefPtr systemFallback = FontCache::forCurrentThread().systemFallbackForCharacterCluster(m_fontDescription, fallbackRangesAt(fonts, 0).fontForFirstRange(), IsForPlatformFont::No, preferColoredFont, stringView)) {
+            if (systemFallback->canRenderCombiningCharacterSequence(stringView))
+                return systemFallback;
+        }
+    }
+
+    return baseCharacterGlyphData.font.get();
+#endif
+}
 
 struct GlyphIterationState {
     FloatPoint startingPoint;

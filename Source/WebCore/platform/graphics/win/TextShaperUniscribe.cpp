@@ -170,9 +170,8 @@ static Vector<unsigned, 64> stringIndicesFromClusters(const Vector<WORD>& cluste
     return stringIndices;
 }
 
-void TextShaper::shape(const Font& font, std::span<const char16_t> cp, bool, std::span<const PrecomposedCluster> precomposedClusters, Client& client) const
+void TextShaper::shape(const Font& font, std::span<const char16_t> cp, bool, std::span<const PrecomposedCluster>, Client& client) const
 {
-    ASSERT_UNUSED(precomposedClusters, precomposedClusters.empty());
     Vector<SCRIPT_ITEM> items(6);
     int numItems = 0;
     for (;;) {

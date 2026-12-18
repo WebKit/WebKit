@@ -24,12 +24,11 @@
  */
 
 #include "config.h"
-#include "FontCascadeInlines.h"
+#include "FontCascade.h"
 
 #if USE(SKIA)
-#include "FontCache.h"
-#include "GraphicsContextSkia.h"
-#include "SurrogatePairAwareTextIterator.h"
+
+#include <unicode/uchar.h>
 #include <wtf/text/CharacterProperties.h>
 
 namespace WebCore {
@@ -55,137 +54,6 @@ ResolvedEmojiPolicy FontCascade::resolveEmojiPolicy(FontVariantEmoji fontVariant
     }
 
     return ResolvedEmojiPolicy::NoPreference;
-}
-
-RefPtr<const Font> FontCascade::fontForCombiningCharacterSequence(StringView stringView, std::optional<char32_t>& matchedPrecomposedCharacter) const
-{
-    matchedPrecomposedCharacter = std::nullopt;
-    Ref fonts = *this->fonts();
-    ASSERT(!stringView.isEmpty());
-    auto codePoints = stringView.codePoints();
-    auto codePointsIterator = codePoints.begin();
-    char32_t baseCharacter = *codePointsIterator;
-    ++codePointsIterator;
-    bool isOnlySingleCodePoint = codePointsIterator == codePoints.end();
-
-    auto [emojiPolicy, shouldForceEmojiFont] = [&]() -> std::pair<ResolvedEmojiPolicy, bool> {
-        if (!isOnlySingleCodePoint) {
-            if (*codePointsIterator == emojiVariationSelector)
-                return { ResolvedEmojiPolicy::RequireEmoji, true };
-
-            if (*codePointsIterator == textVariationSelector)
-                return { ResolvedEmojiPolicy::RequireText, false };
-        }
-
-        auto emojiPolicy = resolveEmojiPolicy(m_fontDescription.variantEmoji(), baseCharacter);
-        return { emojiPolicy, emojiPolicy == ResolvedEmojiPolicy::RequireEmoji && m_fontDescription.variantEmoji() == FontVariantEmoji::Emoji };
-    }();
-
-    char32_t baseCharacterForBaseFont = baseCharacter;
-    if (shouldForceEmojiFont) {
-        // System fallback doesn't support character sequences, so here we override
-        // the base character with the cat emoji to try to force an emoji font.
-        baseCharacterForBaseFont = emojiCat;
-    }
-    GlyphData baseCharacterGlyphData = glyphDataForCharacter(baseCharacterForBaseFont, false, FontVariant::Normal, emojiPolicy);
-    if (!baseCharacterGlyphData.glyph)
-        return nullptr;
-
-    auto fontMatchesEmojiPolicy = [](const Font* font, ResolvedEmojiPolicy emojiPolicy) -> bool {
-        if (!font)
-            return false;
-
-        switch (emojiPolicy) {
-        case ResolvedEmojiPolicy::RequireEmoji:
-            return font->platformData().isColorBitmapFont();
-        case ResolvedEmojiPolicy::RequireText:
-            return !font->platformData().isColorBitmapFont();
-        case ResolvedEmojiPolicy::NoPreference:
-            break;
-        }
-        return true;
-    };
-
-    if (isOnlySingleCodePoint && !shouldForceEmojiFont && fontMatchesEmojiPolicy(baseCharacterGlyphData.font.get(), emojiPolicy))
-        return baseCharacterGlyphData.font.get();
-
-    // Computed once, and only when a font fails the first rule, because most clusters never need it.
-    std::optional<std::optional<char32_t>> cachedPrecomposedCharacter;
-    auto clusterPrecomposedCharacter = [&] {
-        if (!cachedPrecomposedCharacter)
-            cachedPrecomposedCharacter = stringView.precomposedCharacter();
-        return *cachedPrecomposedCharacter;
-    };
-
-    // https://drafts.csswg.org/css-fonts-4/#cluster-matching: "If a sequence of multiple codepoints is canonically equivalent to a single character and the font supports that character, select this font for the sequence". HarfBuzz composes the cluster when shaping.
-    auto fontForPrecomposedCharacter = [&](const FontRanges& fontRanges, char32_t character) -> const Font* {
-        auto* font = fontRanges.fontForCharacter(character);
-        if (!fontMatchesEmojiPolicy(font, emojiPolicy) || !font->supportsCodePoint(character))
-            return nullptr;
-        return font;
-    };
-
-    bool triedBaseCharacterFont = false;
-    for (unsigned fallbackIndex = 0; ; ++fallbackIndex) {
-        auto& fontRanges = fallbackRangesAt(fonts, fallbackIndex);
-        if (fontRanges.isNull())
-            break;
-        if (fontRanges.isGenericFontFamily() && isPrivateUseAreaCharacter(baseCharacter))
-            continue;
-
-        const Font* font = fontRanges.fontForCharacter(baseCharacter);
-        if (!font)
-            continue;
-
-        if (!fontMatchesEmojiPolicy(font, emojiPolicy))
-            continue;
-
-        if (font == baseCharacterGlyphData.font)
-            triedBaseCharacterFont = true;
-
-        if (font->canRenderCombiningCharacterSequence(stringView))
-            return font;
-
-        if (auto character = clusterPrecomposedCharacter()) {
-            if (auto* precomposedCharacterFont = fontForPrecomposedCharacter(fontRanges, *character)) {
-                matchedPrecomposedCharacter = character;
-                return precomposedCharacterFont;
-            }
-        }
-    }
-
-    if (!triedBaseCharacterFont && baseCharacterGlyphData.font) {
-        if (baseCharacterGlyphData.font->canRenderCombiningCharacterSequence(stringView))
-            return baseCharacterGlyphData.font.get();
-        if (auto character = clusterPrecomposedCharacter(); character && baseCharacterGlyphData.font->supportsCodePoint(*character)) {
-            matchedPrecomposedCharacter = character;
-            return baseCharacterGlyphData.font.get();
-        }
-    }
-
-    bool clusterContainsOtherNonDefaultIgnorableCodePoints = [&] -> bool {
-        if (isOnlySingleCodePoint)
-            return false;
-
-        do {
-            if (!isDefaultIgnorableCodePoint(*codePointsIterator))
-                return true;
-            ++codePointsIterator;
-        } while (codePointsIterator != codePoints.end());
-
-        return false;
-    }();
-
-    // Try a system fallback for the whole cluster if needed.
-    if (clusterContainsOtherNonDefaultIgnorableCodePoints) {
-        auto preferColoredFont = emojiPolicy == ResolvedEmojiPolicy::RequireEmoji ? FontCache::PreferColoredFont::Yes : FontCache::PreferColoredFont::No;
-        if (auto systemFallback = FontCache::forCurrentThread().systemFallbackForCharacterCluster(m_fontDescription, fallbackRangesAt(fonts, 0).fontForFirstRange(), IsForPlatformFont::No, preferColoredFont, stringView)) {
-            if (systemFallback->canRenderCombiningCharacterSequence(stringView))
-                return systemFallback.get();
-        }
-    }
-
-    return baseCharacterGlyphData.font.get();
 }
 
 } // namespace WebCore
