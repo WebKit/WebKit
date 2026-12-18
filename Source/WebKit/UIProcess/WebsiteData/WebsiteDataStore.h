@@ -321,6 +321,7 @@ public:
     void setResourceLoadStatisticsFirstPartyWebsiteDataRemovalModeForTesting(bool enabled, CompletionHandler<void()>&&);
     void setScriptWrittenStorageRemovalEnabledForTesting(bool enabled, CompletionHandler<void()>&&);
     void setExemptAllowlistedCookiesFromITP(bool);
+    void setExemptAllowlistedCookiesFromITPForTesting(bool, CompletionHandler<void()>&&);
     void setResourceLoadStatisticsToSameSiteStrictCookiesForTesting(const URL&, CompletionHandler<void()>&&);
     void setResourceLoadStatisticsFirstPartyHostCNAMEDomainForTesting(const URL& firstPartyURL, const URL& cnameURL, CompletionHandler<void()>&&);
     void setResourceLoadStatisticsThirdPartyCNAMEDomainForTesting(const URL&, CompletionHandler<void()>&&);
@@ -741,6 +742,9 @@ private:
     // Locked when the first page is added so script-written storage removal and the client-side cookie cap stay
     // consistent for the lifetime of this data store, including across network process relaunches.
     std::optional<bool> m_lockedScriptWrittenStorageRemovalEnabled;
+
+    // Set by tests so the value survives a network process relaunch instead of falling back to the user default.
+    std::optional<bool> m_exemptAllowlistedCookiesFromITPOverrideForTesting;
 
 #if PLATFORM(COCOA)
     const RefPtr<EnhancedSecuritySitesHolder> m_enhancedSecuritySites;
