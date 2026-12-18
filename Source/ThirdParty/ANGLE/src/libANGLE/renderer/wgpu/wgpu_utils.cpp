@@ -505,6 +505,9 @@ void GenerateCaps(const WGPULimits &limitsWgpu,
     glExtensions->requiredInternalformatOES    = true;
     glExtensions->copyTextureCHROMIUM          = true;
     glExtensions->packReverseRowOrderANGLE     = true;
+    // The pixel pack and unpack buffers of OpenGL ES 3.0 (BufferWgpu,
+    // TextureWgpu::setSubImageImpl() and FramebufferWgpu::readPixels()).
+    glExtensions->pixelBufferObjectNV = true;
 
     // Depth/stencil extensions
     glExtensions->packedDepthStencilOES = true;
