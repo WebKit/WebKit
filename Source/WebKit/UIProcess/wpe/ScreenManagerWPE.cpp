@@ -69,8 +69,9 @@ int Screen::depthPerComponent() const
 
 unsigned Screen::refreshRate() const
 {
-    if (auto rate = wpe_screen_get_refresh_rate(m_screen.get()))
-        return rate / 1000;
+    // wpe_screen_get_refresh_rate() returns -1 when the rate is unknown.
+    if (auto rate = wpe_screen_get_refresh_rate(m_screen.get()) / 1000; rate > 0)
+        return rate;
     return WebCore::FullSpeedFramesPerSecond;
 }
 
