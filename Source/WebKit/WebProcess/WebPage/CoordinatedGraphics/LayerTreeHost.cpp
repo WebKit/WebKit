@@ -426,6 +426,17 @@ void LayerTreeHost::didApplyLayerScrollingPositions()
 #endif
 }
 
+void LayerTreeHost::notifyBackingStoreUpdateRequired(CoordinatedPlatformLayer& layer)
+{
+    m_sceneState->layerNeedsBackingStoreUpdate(layer);
+}
+
+void LayerTreeHost::didFlushLayers()
+{
+    if (m_isUpdatingRendering)
+        m_sceneState->updatePendingBackingStores();
+}
+
 RunLoop* LayerTreeHost::compositingRunLoop() const
 {
     return m_compositor->runLoop();

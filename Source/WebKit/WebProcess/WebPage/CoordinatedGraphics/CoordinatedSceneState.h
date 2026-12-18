@@ -91,6 +91,8 @@ public:
     void waitUntilPaintingFinished();
 
     void didChangeLayerPendingScrollingPosition(WebCore::CoordinatedPlatformLayer&);
+    void layerNeedsBackingStoreUpdate(WebCore::CoordinatedPlatformLayer&);
+    void updatePendingBackingStores();
 
     void willPaintTile(uint64_t);
     bool didPaintTile(uint64_t);
@@ -112,6 +114,7 @@ private:
     HashSet<Ref<WebCore::CoordinatedPlatformLayer>> m_committedLayers;
     Lock m_layersWithPendingScrollingPositionLock;
     Vector<Ref<WebCore::CoordinatedPlatformLayer>> m_layersWithPendingScrollingPosition WTF_GUARDED_BY_LOCK(m_layersWithPendingScrollingPositionLock);
+    Vector<Ref<WebCore::CoordinatedPlatformLayer>> m_layersWithPendingBackingStoreUpdate WTF_GUARDED_BY_CAPABILITY(mainThread);
     Lock m_layersWithPreRenderedTilesLock;
     HashSet<Ref<WebCore::CoordinatedPlatformLayer>> m_layersWithPreRenderedTiles WTF_GUARDED_BY_LOCK(m_layersWithPreRenderedTilesLock);
     mutable Lock m_pendingTilesLock;

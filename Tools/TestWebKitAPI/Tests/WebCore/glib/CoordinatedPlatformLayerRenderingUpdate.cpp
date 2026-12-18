@@ -206,11 +206,13 @@ private:
     void requestComposition(CompositionReason) final { }
     void didChangeLayerPendingScrollingPosition(CoordinatedPlatformLayer&) final { }
     void didApplyLayerScrollingPositions() final { }
+    void didFlushLayers() final { }
     RunLoop* compositingRunLoop() const final { return nullptr; }
     int maxTextureSize() const final { return 4096; }
     void willPaintTile(uint64_t) final { }
     void didPaintTile(uint64_t) final { }
     void didPaintPreRenderedTile(CoordinatedPlatformLayer&) final { }
+    void notifyBackingStoreUpdateRequired(CoordinatedPlatformLayer&) final { }
 
     std::unique_ptr<CoordinatedTileManager> m_tileManager;
     bool m_compositionRequired { false };

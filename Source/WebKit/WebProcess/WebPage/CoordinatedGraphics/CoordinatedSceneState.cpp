@@ -101,6 +101,21 @@ void CoordinatedSceneState::didChangeLayerPendingScrollingPosition(CoordinatedPl
     m_layersWithPendingScrollingPosition.append(layer);
 }
 
+void CoordinatedSceneState::layerNeedsBackingStoreUpdate(CoordinatedPlatformLayer& layer)
+{
+    assertIsMainThread();
+    ASSERT(!m_layersWithPendingBackingStoreUpdate.contains(Ref { layer }));
+    m_layersWithPendingBackingStoreUpdate.append(layer);
+}
+
+void CoordinatedSceneState::updatePendingBackingStores()
+{
+    assertIsMainThread();
+    auto layersWithPendingBackingStoreUpdate = WTF::move(m_layersWithPendingBackingStoreUpdate);
+    for (Ref layer : layersWithPendingBackingStoreUpdate)
+        layer->updateBackingStore();
+}
+
 bool CoordinatedSceneState::flush(uint64_t renderingUpdateID)
 {
     assertIsMainThread();
@@ -240,6 +255,7 @@ void CoordinatedSceneState::invalidate()
         layer->invalidateClient();
 
     m_layersToAdd = { };
+    m_layersWithPendingBackingStoreUpdate = { };
 
     {
         Locker pendingLayersLock { m_layersWithPendingScrollingPositionLock };
@@ -300,7 +316,7 @@ bool CoordinatedSceneState::hasPendingTiles(uint64_t renderingUpdateID) const
     return !m_pendingTiles.isEmpty() && m_pendingTiles[0].renderingUpdateID <= renderingUpdateID;
 }
 
-CoordinatedSceneState::ChangedPreRenderedTiles CoordinatedSceneState::didPaintPreRenderedTile(WebCore::CoordinatedPlatformLayer& layer)
+CoordinatedSceneState::ChangedPreRenderedTiles CoordinatedSceneState::didPaintPreRenderedTile(CoordinatedPlatformLayer& layer)
 {
     Locker locker { m_layersWithPreRenderedTilesLock };
     bool wasEmpty = m_layersWithPreRenderedTiles.isEmpty();

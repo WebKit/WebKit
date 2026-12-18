@@ -882,7 +882,7 @@ void GraphicsLayerCoordinated::flushCompositingState(const FloatRect& visibleRec
     if (hasPendingTilesCreation)
         client().notifySubsequentFlushRequired(this);
 #else
-    updateBackingStoresIfNeeded();
+    m_platformLayer->didFlushLayers();
 #endif
 }
 
@@ -1539,25 +1539,6 @@ bool GraphicsLayerCoordinated::updateBackingStoreIfNeeded()
 {
     m_platformLayer->updateBackingStore();
     return m_platformLayer->hasPendingTilesCreation();
-}
-
-#else
-void GraphicsLayerCoordinated::updateBackingStoresIfNeeded()
-{
-    if (RefPtr maskLayer = downcast<GraphicsLayerCoordinated>(m_maskLayer))
-        maskLayer->updateBackingStoreIfNeeded();
-    if (RefPtr replicaLayer = downcast<GraphicsLayerCoordinated>(m_replicaLayer))
-        replicaLayer->updateBackingStoreIfNeeded();
-
-    updateBackingStoreIfNeeded();
-
-    for (auto& currentChild : children())
-        downcast<GraphicsLayerCoordinated>(currentChild).updateBackingStoresIfNeeded();
-}
-
-void GraphicsLayerCoordinated::updateBackingStoreIfNeeded()
-{
-    m_platformLayer->updateBackingStore();
 }
 #endif
 

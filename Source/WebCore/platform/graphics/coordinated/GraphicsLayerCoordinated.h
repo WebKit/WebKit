@@ -226,9 +226,6 @@ private:
 #if USE(CAIRO)
     bool updateBackingStoresIfNeeded();
     bool updateBackingStoreIfNeeded();
-#else
-    void updateBackingStoresIfNeeded();
-    void updateBackingStoreIfNeeded();
 #endif
 
     const Ref<CoordinatedPlatformLayer> m_platformLayer;

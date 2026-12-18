@@ -162,6 +162,16 @@ void CoordinatedPlatformLayer::notifyScrollingPositionChanged()
     m_client->didChangeLayerPendingScrollingPosition(*this);
 }
 
+void CoordinatedPlatformLayer::notifyBackingStoreUpdateRequiredIfNeeded()
+{
+    assertIsMainThread();
+    if (!m_client || m_didNotifyBackingStoreUpdateRequired)
+        return;
+
+    m_didNotifyBackingStoreUpdateRequired = true;
+    m_client->notifyBackingStoreUpdateRequired(*this);
+}
+
 void CoordinatedPlatformLayer::addPendingChange(Change change)
 {
     assertIsMainThread();
@@ -329,10 +339,17 @@ void CoordinatedPlatformLayer::setChildrenTransform(const TransformationMatrix& 
     addPendingChange(Change::ChildrenTransform);
 }
 
-void CoordinatedPlatformLayer::didUpdateLayerTransform()
+void CoordinatedPlatformLayer::setNeedsTilesUpdate(bool value)
 {
     assertIsMainThread();
-    m_needsTilesUpdate = true;
+    m_needsTilesUpdate = value;
+    if (m_needsTilesUpdate)
+        notifyBackingStoreUpdateRequiredIfNeeded();
+}
+
+void CoordinatedPlatformLayer::didUpdateLayerTransform()
+{
+    setNeedsTilesUpdate(true);
 }
 
 void CoordinatedPlatformLayer::setVisibleRect(const FloatRect& visibleRect)
@@ -353,7 +370,7 @@ void CoordinatedPlatformLayer::setTransformedVisibleAndCoverageRects(const IntRe
     m_transformedVisibleRect = transformedVisibleRect;
     m_transformedCoverageRect = transformedCoverageRect;
     m_scrollDirection = scrollDirection;
-    m_needsTilesUpdate = true;
+    setNeedsTilesUpdate(true);
 }
 
 #if ENABLE(SCROLLING_THREAD)
@@ -520,7 +537,7 @@ void CoordinatedPlatformLayer::setContentsScale(float contentsScale)
         return;
 
     m_contentsScale = contentsScale;
-    m_needsTilesUpdate = true;
+    setNeedsTilesUpdate(true);
 }
 
 float CoordinatedPlatformLayer::contentsScale() const
@@ -715,7 +732,11 @@ void CoordinatedPlatformLayer::setContentsTilePhase(const FloatSize& contentsTil
 void CoordinatedPlatformLayer::setDirtyRegion(Damage&& damage)
 {
     assertIsMainThread();
-    m_dirtyRegion = damage.rects();
+    if (damage.isEmpty())
+        return;
+
+    m_dirtyRegion.appendVector(damage.rects());
+    notifyBackingStoreUpdateRequiredIfNeeded();
 }
 
 void CoordinatedPlatformLayer::addDamage(Damage&& damage)
@@ -945,13 +966,15 @@ void CoordinatedPlatformLayer::updateBackingStore()
 {
     assertIsMainThread();
 
-    if (!m_backingStoreProxy || (m_dirtyRegion.isEmpty() && !m_needsTilesUpdate))
+    m_didNotifyBackingStoreUpdateRequired = false;
+
+    if (!m_owner || !m_backingStoreProxy || (m_dirtyRegion.isEmpty() && !m_needsTilesUpdate))
         return;
 
     bool shouldCreateDestroyTiles = m_needsTilesUpdate;
     auto tilesUpdate = m_backingStoreProxy->updateIfNeeded(m_transformedVisibleRect, m_transformedCoverageRect, sizeOnMainThread(), m_visibleRect, m_contentsScale, m_contentsOpaque, m_scrollDirection, shouldCreateDestroyTiles, m_dirtyRegion, *this);
     m_dirtyRegion.clear();
-    m_needsTilesUpdate = false;
+    setNeedsTilesUpdate(false);
 
     if (!tilesUpdate)
         return;
@@ -977,7 +1000,7 @@ void CoordinatedPlatformLayer::updateContents(bool affectedByTransformAnimation)
         if (!m_backingStoreProxy) {
             m_backingStoreProxy = CoordinatedBackingStoreProxy::create();
             m_backingStoreProxy->setAffectedByTransformAnimation(affectedByTransformAnimation);
-            m_needsTilesUpdate = true;
+            setNeedsTilesUpdate(true);
             addPendingChange(Change::BackingStore);
         } else {
             bool wasAffectedByTransformAnimation = !!m_backingStoreProxy->animatedBackingStoreClient();
@@ -1040,6 +1063,12 @@ void CoordinatedPlatformLayer::didApplyLayerScrollingPositions()
 {
     if (m_client)
         m_client->didApplyLayerScrollingPositions();
+}
+
+void CoordinatedPlatformLayer::didFlushLayers()
+{
+    if (m_client)
+        m_client->didFlushLayers();
 }
 
 RunLoop* CoordinatedPlatformLayer::compositingRunLoop() const

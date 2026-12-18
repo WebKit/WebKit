@@ -99,6 +99,8 @@ private:
     void requestComposition(WebCore::CompositionReason) override;
     void didChangeLayerPendingScrollingPosition(WebCore::CoordinatedPlatformLayer&) override;
     void didApplyLayerScrollingPositions() override;
+    void notifyBackingStoreUpdateRequired(WebCore::CoordinatedPlatformLayer&) override;
+    void didFlushLayers() override;
     RunLoop* compositingRunLoop() const override;
     int maxTextureSize() const override;
     void willPaintTile(uint64_t) override;

@@ -87,6 +87,10 @@ public:
         virtual void requestComposition(CompositionReason) = 0;
         virtual void didChangeLayerPendingScrollingPosition(CoordinatedPlatformLayer&) = 0;
         virtual void didApplyLayerScrollingPositions() = 0;
+#if !USE(TEXTURE_MAPPER)
+        virtual void notifyBackingStoreUpdateRequired(CoordinatedPlatformLayer&) = 0;
+        virtual void didFlushLayers() = 0;
+#endif
         virtual RunLoop* compositingRunLoop() const = 0;
         virtual int maxTextureSize() const = 0;
         virtual void willPaintTile(uint64_t) = 0;
@@ -243,6 +247,7 @@ public:
 #if !USE(TEXTURE_MAPPER)
     bool commitPendingRenderingUpdateProperties(uint64_t renderingUpdateID);
     void flushCompositingStateProperties(const OptionSet<CompositionReason>&, std::optional<uint64_t> renderingUpdateID);
+    void didFlushLayers();
 #endif
 
     void flushCompositingState(const OptionSet<CompositionReason>&, std::optional<uint64_t> renderingUpdateID = std::nullopt);
@@ -280,6 +285,9 @@ private:
 #if USE(TEXTURE_MAPPER)
     void flushCompositingStateOnTarget(const OptionSet<CompositionReason>&, TextureMapperLayer&);
 #else
+    void notifyBackingStoreUpdateRequiredIfNeeded() WTF_REQUIRES_CAPABILITY(mainThread);
+    void setNeedsTilesUpdate(bool);
+
     const FloatSize& sizeOnMainThread() const WTF_IGNORES_THREAD_SAFETY_ANALYSIS { assertIsMainThread(); return m_size; }
 
     bool isScrollingPositionNewer(uint64_t layerSequence) const WTF_REQUIRES_LOCK(m_scrollingPosition.lock);
@@ -442,6 +450,7 @@ private:
     RefPtr<CoordinatedBackingStoreProxy> m_backingStoreProxy WTF_GUARDED_BY_CAPABILITY(mainThread);
     std::optional<CoordinatedBackingStoreProxy::Update> m_tilesUpdate WTF_GUARDED_BY_CAPABILITY(mainThread);
     RefPtr<CoordinatedImageBackingStore> m_imageBackingStore WTF_GUARDED_BY_CAPABILITY(mainThread);
+    bool m_didNotifyBackingStoreUpdateRequired WTF_GUARDED_BY_CAPABILITY(mainThread) { false };
     std::unique_ptr<CoordinatedPlatformLayerBuffer> m_contentsBuffer WTF_GUARDED_BY_CAPABILITY(mainThread);
     struct {
         Path path;
