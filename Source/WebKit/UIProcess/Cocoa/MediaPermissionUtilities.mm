@@ -37,6 +37,7 @@
 #import "WebPageProxy.h"
 #import "WebProcessPool.h"
 #import "WebProcessProxy.h"
+#import <WebCore/AccuracyMode.h>
 #import <WebCore/HostingContext.h>
 #import <WebCore/IntSize.h>
 #import <WebCore/LocalizedStrings.h>
@@ -64,9 +65,14 @@
 
 #if PLATFORM(IOS_FAMILY)
 #import "UIKitUtilities.h"
+#import <CoreLocation/CoreLocation.h>
+#import <wtf/SoftLinking.h>
 #if ENABLE(MEDIA_STREAM) && !PLATFORM(APPLETV)
 #import "WKCapturePreviewViewController.h"
 #endif
+
+SOFT_LINK_FRAMEWORK(CoreLocation)
+SOFT_LINK_CLASS(CoreLocation, CLLocationManager)
 #endif
 
 #import "TCCSoftLink.h"
@@ -458,6 +464,139 @@ void alertForPermission(WebPageProxy& page, MediaPermissionReason reason, const 
         completionHandler(result.granted);
     });
 }
+
+#if PLATFORM(IOS_FAMILY)
+// An app that has not been asked for location yet has neither accuracy.
+static bool appHasLocationAuthorizationWithAccuracy(CLAccuracyAuthorization accuracy)
+{
+    RetainPtr locationManager = adoptNS([allocCLLocationManagerInstance() init]);
+    CLAuthorizationStatus authorizationStatus = [locationManager authorizationStatus];
+    return (authorizationStatus == kCLAuthorizationStatusAuthorizedAlways || authorizationStatus == kCLAuthorizationStatusAuthorizedWhenInUse)
+        && [locationManager accuracyAuthorization] == accuracy;
+}
+#endif
+
+void alertForGeolocationPermission(WebPageProxy& page, const WebCore::SecurityOriginData& origin, WebCore::AccuracyMode requestedAccuracyMode, CompletionHandler<void(std::optional<WebCore::AccuracyMode>)>&& completionHandler)
+{
+    ASSERT(isMainRunLoop());
+
+    if (!page.preferences().geolocationApproximateEnabled()) {
+        return alertForPermission(page, MediaPermissionReason::Geolocation, origin, [completionHandler = WTF::move(completionHandler)](bool allowed) mutable {
+            completionHandler(allowed ? std::make_optional(WebCore::AccuracyMode::Precise) : std::nullopt);
+        });
+    }
+
+    RetainPtr webView = page.cocoaView();
+    if (!webView)
+        return completionHandler(std::nullopt);
+
+#if PLATFORM(MAC)
+    RetainPtr window = [webView window];
+    if (!window)
+        return completionHandler(std::nullopt);
+#else
+    RetainPtr viewController = [webView _wk_viewControllerForFullScreenPresentation];
+    if (!viewController)
+        return completionHandler(std::nullopt);
+#endif
+
+    RetainPtr alertTitle = alertMessageText(MediaPermissionReason::Geolocation, origin);
+#if PLATFORM(IOS_FAMILY)
+    bool appIsLimitedToApproximate = appHasLocationAuthorizationWithAccuracy(CLAccuracyAuthorizationReducedAccuracy);
+#else
+    // FIXME: macOS apps can also have reduced accuracy location authorization.
+    constexpr bool appIsLimitedToApproximate = false;
+#endif
+    bool offersAccuracyChoice = !appIsLimitedToApproximate && requestedAccuracyMode == WebCore::AccuracyMode::Precise;
+    RetainPtr<NSString> alertMessage;
+#if PLATFORM(IOS_FAMILY)
+    if (appIsLimitedToApproximate)
+        SUPPRESS_UNRETAINED_ARG alertMessage = adoptNS([[NSString alloc] initWithFormat:WEB_UI_NSSTRING(@"This website will use your approximate location because “%@” currently has access to your approximate location.", "Message informing the user that the website will have approximate location data"), appDisplayName().get()]);
+    else
+#endif
+    if (offersAccuracyChoice)
+        alertMessage = WEB_UI_NSSTRING(@"Choose how precisely this website can use your location.", "Message asking the person to choose between approximate and precise location for a website");
+    else
+        alertMessage = WEB_UI_NSSTRING(@"This website asked for your approximate location.", "Message explaining that a website asked only for approximate location");
+
+    RetainPtr doNotAllowButtonTitle = doNotAllowButtonText(MediaPermissionReason::Geolocation);
+    RetainPtr<NSString> preciseButtonTitle;
+    RetainPtr<NSString> approximateButtonTitle;
+    RetainPtr<NSString> allowButtonTitle;
+    if (offersAccuracyChoice) {
+        // FIXME: placeholder wording pending human interface and localization review (rdar://177673048).
+        preciseButtonTitle = WEB_UI_NSSTRING(@"Allow Precise Location", "Action authorizing a webpage to access the user’s precise location.");
+        approximateButtonTitle = WEB_UI_NSSTRING(@"Allow Approximate Location", "Action authorizing a webpage to access only the user’s approximate location.");
+    } else
+        allowButtonTitle = allowButtonText(MediaPermissionReason::Geolocation);
+
+#if PLATFORM(MAC)
+    SUPPRESS_RETAINPTR_CTOR_ADOPT RetainPtr alert = adoptNS([NSAlert new]);
+    [alert setMessageText:alertTitle.get()];
+    [alert setInformativeText:alertMessage.get()];
+    if (offersAccuracyChoice) {
+        [[alert addButtonWithTitle:preciseButtonTitle.get()] setKeyEquivalent:@""];
+        [[alert addButtonWithTitle:approximateButtonTitle.get()] setKeyEquivalent:@""];
+    } else
+        [[alert addButtonWithTitle:allowButtonTitle.get()] setKeyEquivalent:@""];
+    [[alert addButtonWithTitle:doNotAllowButtonTitle.get()] setKeyEquivalent:@"\E"];
+
+    [alert beginSheetModalForWindow:window.get() completionHandler:makeBlockPtr([completionHandler = WTF::move(completionHandler), offersAccuracyChoice](NSModalResponse returnCode) mutable {
+        if (returnCode == NSAlertFirstButtonReturn)
+            return completionHandler(offersAccuracyChoice ? WebCore::AccuracyMode::Precise : WebCore::AccuracyMode::Approximate);
+        if (offersAccuracyChoice && returnCode == NSAlertSecondButtonReturn)
+            return completionHandler(WebCore::AccuracyMode::Approximate);
+        completionHandler(std::nullopt);
+    }).get()];
+#else
+    // Capture completionBlock in every action: if UIKit releases the alert without running one (it refused to present, or the alert was dismissed), the finalizer denies the request.
+    __block auto handler = CompletionHandlerWithFinalizer<void(std::optional<WebCore::AccuracyMode>)>(WTF::move(completionHandler), [](auto& function) {
+        function(std::nullopt);
+    });
+    auto completionBlock = makeBlockPtr(^(std::optional<WebCore::AccuracyMode> accuracy) {
+        if (handler)
+            handler(accuracy);
+    });
+
+    RetainPtr alert = createUIAlertController(alertTitle.get(), alertMessage.get());
+    auto addAction = [&](NSString *title, UIAlertActionStyle style, std::optional<WebCore::AccuracyMode> result) {
+        [alert addAction:[UIAlertAction actionWithTitle:title style:style handler:[completionBlock, result](UIAlertAction *) {
+            completionBlock(result);
+        }]];
+    };
+    if (offersAccuracyChoice) {
+        addAction(approximateButtonTitle.get(), UIAlertActionStyleDefault, WebCore::AccuracyMode::Approximate);
+        addAction(preciseButtonTitle.get(), UIAlertActionStyleDefault, WebCore::AccuracyMode::Precise);
+    } else
+        addAction(allowButtonTitle.get(), UIAlertActionStyleDefault, WebCore::AccuracyMode::Approximate);
+    addAction(doNotAllowButtonTitle.get(), UIAlertActionStyleCancel, std::nullopt);
+
+#if PLATFORM(VISION)
+    page.dispatchWillPresentModalUI();
+#endif
+    [viewController presentViewController:alert.get() animated:YES completion:nil];
+#endif
+}
+
+#if PLATFORM(IOS_FAMILY)
+bool appHasPreciseLocationPermission()
+{
+    return appHasLocationAuthorizationWithAccuracy(CLAccuracyAuthorizationFullAccuracy);
+}
+
+RetainPtr<NSString> appDisplayName()
+{
+    RetainPtr bundle = [NSBundle mainBundle];
+    RetainPtr<NSString> displayName = dynamic_objc_cast<NSString>([bundle objectForInfoDictionaryKey:@"CFBundleDisplayName"]);
+    if (!displayName)
+        displayName = dynamic_objc_cast<NSString>([bundle objectForInfoDictionaryKey:bridge_cast(kCFBundleNameKey)]);
+    if (!displayName)
+        displayName = dynamic_objc_cast<NSString>([bundle objectForInfoDictionaryKey:bridge_cast(kCFBundleExecutableKey)]);
+    if (!displayName)
+        displayName = [bundle bundleIdentifier];
+    return displayName;
+}
+#endif
 
 #if ENABLE(MEDIA_STREAM)
 

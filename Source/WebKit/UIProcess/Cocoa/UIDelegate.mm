@@ -587,8 +587,8 @@ void UIDelegate::UIClient::requestStorageAccessConfirm(WebPageProxy& webPageProx
     }).get()];
 }
 
-// FIXME: Pass the requested accuracy to the delegate and grant the accuracy it chooses (webkit.org/b/312748).
-void UIDelegate::UIClient::decidePolicyForGeolocationPermissionRequest(WebKit::WebPageProxy& page, WebKit::WebFrameProxy& frame, const FrameInfoData& frameInfo, WebCore::AccuracyMode, Function<void(std::optional<WebCore::AccuracyMode>)>& completionHandler)
+// FIXME: Let the delegate see the requested accuracy and choose the accuracy to grant (webkit.org/b/312748).
+void UIDelegate::UIClient::decidePolicyForGeolocationPermissionRequest(WebKit::WebPageProxy& page, WebKit::WebFrameProxy& frame, const FrameInfoData& frameInfo, WebCore::AccuracyMode requestedAccuracyMode, Function<void(std::optional<WebCore::AccuracyMode>)>& completionHandler)
 {
     RefPtr uiDelegate = m_uiDelegate.get();
     if (!uiDelegate || (!uiDelegate->m_delegateMethods.webViewRequestGeolocationPermissionForFrameDecisionHandler && !uiDelegate->m_delegateMethods.webViewRequestGeolocationPermissionForOriginDecisionHandlerSPI
@@ -606,7 +606,7 @@ void UIDelegate::UIClient::decidePolicyForGeolocationPermissionRequest(WebKit::W
             return std::exchange(completionHandler, nullptr)(std::nullopt);
         Ref securityOrigin = mainFrame->documentSecurityOriginData().securityOrigin();
         auto checker = CompletionHandlerCallChecker::create(delegate.get(), @selector(_webView:requestGeolocationPermissionForOrigin:initiatedByFrame:decisionHandler:));
-        auto decisionHandler = makeBlockPtr([completionHandler = std::exchange(completionHandler, nullptr), securityOrigin = securityOrigin->data(), checker = WTF::move(checker), weakPage = WeakPtr { page }] (WKPermissionDecision decision) mutable {
+        auto decisionHandler = makeBlockPtr([completionHandler = std::exchange(completionHandler, nullptr), securityOrigin = securityOrigin->data(), requestedAccuracyMode, checker = WTF::move(checker), weakPage = WeakPtr { page }](WKPermissionDecision decision) mutable {
             if (checker->completionHandlerHasBeenCalled())
                 return;
             checker->didCallCompletionHandler();
@@ -617,9 +617,7 @@ void UIDelegate::UIClient::decidePolicyForGeolocationPermissionRequest(WebKit::W
             }
             switch (decision) {
             case WKPermissionDecisionPrompt:
-                alertForPermission(*page, MediaPermissionReason::Geolocation, securityOrigin, [completionHandler = WTF::move(completionHandler)](bool allowed) mutable {
-                    completionHandler(allowed ? std::make_optional(WebCore::AccuracyMode::Precise) : std::nullopt);
-                });
+                alertForGeolocationPermission(*page, securityOrigin, requestedAccuracyMode, WTF::move(completionHandler));
                 break;
             case WKPermissionDecisionGrant:
                 completionHandler(WebCore::AccuracyMode::Precise);
