@@ -2687,7 +2687,7 @@ IsolatedObjectData createIsolatedObjectData(const Ref<AccessibilityObject>& axOb
             setProperty(AXProperty::EmbeddedImageDescription, object.embeddedImageDescription().isolatedCopy());
 
         if (object.isDateTime()) {
-            setProperty(AXProperty::DateTimeValue, object.dateTimeValue().isolatedCopy());
+            setProperty(AXProperty::DateTimeValue, object.dateTimeValue());
             setProperty(AXProperty::DateTimeComponentsType, object.dateTimeComponentsType());
         }
 

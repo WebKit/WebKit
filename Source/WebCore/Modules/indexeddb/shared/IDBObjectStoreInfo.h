@@ -45,9 +45,6 @@ public:
 
     void rename(const String& newName) { m_name = newName; }
 
-    WEBCORE_EXPORT IDBObjectStoreInfo isolatedCopy() const &;
-    WEBCORE_EXPORT IDBObjectStoreInfo isolatedCopy() &&;
-
     IDBIndexInfo createNewIndex(IDBIndexIdentifier, const String& name, IDBKeyPath&&, bool unique, bool multiEntry);
     void addExistingIndex(const IDBIndexInfo&);
     NODELETE bool hasIndex(const String& name) const;
@@ -87,5 +84,7 @@ template<> struct HashTraits<WebCore::IDBObjectStoreInfo> : GenericHashTraits<We
     }
     static bool isEmptyValue(const WebCore::IDBObjectStoreInfo& value) { return value.identifier().isHashTableEmptyValue(); }
 };
+
+template<> inline constexpr bool isCrossThreadShareable<WebCore::IDBObjectStoreInfo> = true;
 
 } // namespace WTF

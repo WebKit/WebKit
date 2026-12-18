@@ -43,11 +43,11 @@ struct IDBGetAllRecordsData {
     IDBObjectStoreIdentifier objectStoreIdentifier;
     std::optional<IDBIndexIdentifier> indexIdentifier { };
 
-    WEBCORE_EXPORT IDBGetAllRecordsData isolatedCopy() const;
-
 #if !LOG_DISABLED
     String loggingString() const;
 #endif
 };
 
 } // namespace WebCore
+
+template<> inline constexpr bool WTF::isCrossThreadShareable<WebCore::IDBGetAllRecordsData> = true;

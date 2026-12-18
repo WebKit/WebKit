@@ -1522,7 +1522,7 @@ void NetworkStorageManager::deleteData(OptionSet<WebsiteDataType> types, const W
     ASSERT(RunLoop::isMain());
     ASSERT(!m_closed);
 
-    workQueue().dispatch([this, protectedThis = Ref { *this }, types, originToDelete = origin.isolatedCopy(), completionHandler = WTF::move(completionHandler)]() mutable {
+    workQueue().dispatch([this, protectedThis = Ref { *this }, types, originToDelete = origin, completionHandler = WTF::move(completionHandler)] mutable {
         deleteDataOnDisk(types, -WallTime::infinity(), [originToDelete = WTF::move(originToDelete)](auto& origin) {
             return origin == originToDelete;
         });
@@ -2894,7 +2894,7 @@ void NetworkStorageManager::queryCacheStorage(WebCore::ClientOrigin&& origin, We
             callback(WebCore::DOMCacheEngine::fromCrossThreadRecord(WTF::move(*result)));
         });
     };
-    workQueue().dispatch([weakThis = ThreadSafeWeakPtr { *this }, origin = WTF::move(origin).isolatedCopy(), options = WTF::move(options).isolatedCopy(), cacheName = WTF::move(cacheName).isolatedCopy(), callback = WTF::move(mainThreadCallback)]() mutable {
+    workQueue().dispatch([weakThis = ThreadSafeWeakPtr { *this }, origin = WTF::move(origin), options = WTF::move(options).isolatedCopy(), cacheName = WTF::move(cacheName).isolatedCopy(), callback = WTF::move(mainThreadCallback)] mutable {
         RefPtr protectedThis = weakThis.get();
         if (!protectedThis) {
             callback({ });

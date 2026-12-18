@@ -71,9 +71,6 @@ public:
         return matches(origin.host());
     }
 
-    RegistrableDomain isolatedCopy() const & { return RegistrableDomain { m_registrableDomain.isolatedCopy() }; }
-    RegistrableDomain isolatedCopy() && { return RegistrableDomain { WTF::move(m_registrableDomain).isolatedCopy() }; }
-
     RegistrableDomain(WTF::HashTableDeletedValueType)
         : m_registrableDomain(WTF::HashTableDeletedValue) { }
     bool isHashTableDeletedValue() const { return m_registrableDomain.isHashTableDeletedValue(); }
@@ -153,5 +150,7 @@ public:
         : StringTypeAdapter<String>(domain.string())
     { }
 };
+
+template<> inline constexpr bool isCrossThreadShareable<WebCore::RegistrableDomain> = true;
 
 } // namespace WTF

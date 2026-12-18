@@ -67,8 +67,6 @@ struct IDBKeyRangeData {
     {
     }
 
-    WEBCORE_EXPORT IDBKeyRangeData isolatedCopy() const;
-
     WEBCORE_EXPORT bool isExactlyOneKey() const;
     bool containsKey(const IDBKeyData&) const;
     bool isValid() const;
@@ -87,3 +85,5 @@ struct IDBKeyRangeData {
 };
 
 } // namespace WebCore
+
+template<> inline constexpr bool WTF::isCrossThreadShareable<WebCore::IDBKeyRangeData> = true;

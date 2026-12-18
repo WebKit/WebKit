@@ -820,7 +820,7 @@ std::optional<RealmIdentifier> BidiScriptAgent::registerDedicatedWorkerRealm(con
     }
 
     RealmInfo realmInfo {
-        origin.isolatedCopy(),
+        origin,
         Inspector::Protocol::BidiScript::RealmType::DedicatedWorker,
         std::nullopt,
         { },
@@ -1023,7 +1023,7 @@ void BidiScriptAgent::notifyRealmCreatedFromBrowsingContext(RealmIdentifier real
     m_browsingContextToRealmId.set(browsingContext, realmIdentifier);
 
     RealmInfo realmInfo {
-        origin.isolatedCopy(),
+        origin,
         Inspector::Protocol::BidiScript::RealmType::Window,
         browsingContext,
         { },

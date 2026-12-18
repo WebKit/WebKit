@@ -78,7 +78,7 @@ void WorkerStorageConnection::getPersisted(ClientOrigin&& origin, StorageConnect
     auto callbackIdentifier = ++m_lastCallbackIdentifier;
     m_getPersistedCallbacks.add(callbackIdentifier, WTF::move(completionHandler));
 
-    workerLoaderProxy->postTaskToLoader([callbackIdentifier, contextIdentifier = scope->identifier(), origin = WTF::move(origin).isolatedCopy()](auto& context) mutable {
+    workerLoaderProxy->postTaskToLoader([callbackIdentifier, contextIdentifier = scope->identifier(), origin = WTF::move(origin)](auto& context) mutable {
         ASSERT(isMainThread());
 
         RefPtr mainThreadConnection = downcast<Document>(context).storageConnection();
@@ -112,7 +112,7 @@ void WorkerStorageConnection::getEstimate(ClientOrigin&& origin, StorageConnecti
     auto callbackIdentifier = ++m_lastCallbackIdentifier;
     m_getEstimateCallbacks.add(callbackIdentifier, WTF::move(completionHandler));
 
-    workerLoaderProxy->postTaskToLoader([callbackIdentifier, contextIdentifier = scope->identifier(), origin = WTF::move(origin).isolatedCopy()](auto& context) mutable {
+    workerLoaderProxy->postTaskToLoader([callbackIdentifier, contextIdentifier = scope->identifier(), origin = WTF::move(origin)](auto& context) mutable {
         ASSERT(isMainThread());
 
         RefPtr mainThreadConnection = downcast<Document>(context).storageConnection();
@@ -146,7 +146,7 @@ void WorkerStorageConnection::fileSystemGetDirectory(ClientOrigin&& origin, Stor
     auto callbackIdentifier = ++m_lastCallbackIdentifier;
     m_getDirectoryCallbacks.add(callbackIdentifier, WTF::move(completionHandler));
 
-    workerLoaderProxy->postTaskToLoader([callbackIdentifier, contextIdentifier = m_scope->identifier(), origin = WTF::move(origin).isolatedCopy()](auto& context) mutable {
+    workerLoaderProxy->postTaskToLoader([callbackIdentifier, contextIdentifier = m_scope->identifier(), origin = WTF::move(origin)](auto& context) mutable {
         ASSERT(isMainThread());
 
         RefPtr mainThreadConnection = downcast<Document>(context).storageConnection();

@@ -53,11 +53,6 @@ public:
     IDBTransactionInfo(IDBTransactionInfo&&) = default;
     IDBTransactionInfo& operator=(IDBTransactionInfo&&) = default;
 
-    enum IsolatedCopyTag { IsolatedCopy };
-    IDBTransactionInfo(const IDBTransactionInfo&, IsolatedCopyTag);
-
-    WEBCORE_EXPORT IDBTransactionInfo isolatedCopy() const;
-
     const IDBResourceIdentifier& identifier() const LIFETIME_BOUND { return m_identifier; }
 
     IDBTransactionMode mode() const { return m_mode; }
@@ -83,8 +78,6 @@ public:
 private:
     IDBTransactionInfo(const IDBResourceIdentifier&);
 
-    static void isolatedCopy(const IDBTransactionInfo& source, IDBTransactionInfo& destination);
-
     IDBResourceIdentifier m_identifier;
 
     IDBTransactionMode m_mode { IDBTransactionMode::Readonly };
@@ -95,3 +88,5 @@ private:
 };
 
 } // namespace WebCore
+
+template<> inline constexpr bool WTF::isCrossThreadShareable<WebCore::IDBTransactionInfo> = true;

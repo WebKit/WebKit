@@ -43,9 +43,6 @@ public:
 
     WEBCORE_EXPORT IDBDatabaseIdentifier(const String& databaseName, SecurityOriginData&& openingOrigin, SecurityOriginData&& mainFrameOrigin, bool isTransient = false);
 
-    IDBDatabaseIdentifier isolatedCopy() const &;
-    IDBDatabaseIdentifier isolatedCopy() &&;
-
     bool isHashTableDeletedValue() const
     {
         return m_databaseName.isHashTableDeletedValue();
@@ -100,5 +97,7 @@ struct IDBDatabaseIdentifierHashTraits : SimpleClassHashTraits<IDBDatabaseIdenti
 namespace WTF {
 
 template<> struct HashTraits<WebCore::IDBDatabaseIdentifier> : WebCore::IDBDatabaseIdentifierHashTraits { };
+
+template<> inline constexpr bool isCrossThreadShareable<WebCore::IDBDatabaseIdentifier> = true;
 
 } // namespace WTF

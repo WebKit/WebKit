@@ -48,8 +48,6 @@ public:
         std::optional<uint16_t> port;
 
         friend bool operator==(const Tuple&, const Tuple&) = default;
-        Tuple isolatedCopy() const & { return { protocol.isolatedCopy(), host.isolatedCopy(), port }; }
-        Tuple isolatedCopy() && { return { WTF::move(protocol).isolatedCopy(), WTF::move(host).isolatedCopy(), port }; }
     };
 
     SecurityOriginData() = default;
@@ -121,9 +119,6 @@ public:
         });
     }
     
-    WEBCORE_EXPORT SecurityOriginData isolatedCopy() const &;
-    WEBCORE_EXPORT SecurityOriginData isolatedCopy() &&;
-
     // Serialize the security origin to a string that could be used as part of
     // file names. This format should be used in storage APIs only.
     WEBCORE_EXPORT String databaseIdentifier() const;
@@ -206,5 +201,7 @@ struct MarkableTraits<WebCore::SecurityOriginData> {
     static bool isEmptyValue(const WebCore::SecurityOriginData& value) { return value.isNull(); }
     static WebCore::SecurityOriginData emptyValue() { return { }; }
 };
+
+template<> inline constexpr bool isCrossThreadShareable<WebCore::SecurityOriginData> = true;
 
 } // namespace WTF

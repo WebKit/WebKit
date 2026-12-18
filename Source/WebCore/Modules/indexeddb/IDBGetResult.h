@@ -78,11 +78,6 @@ public:
     {
     }
 
-    enum IsolatedCopyTag { IsolatedCopy };
-    IDBGetResult(const IDBGetResult&, IsolatedCopyTag);
-
-    IDBGetResult isolatedCopy() const;
-
     void setValue(IDBValue&&);
 
     const IDBValue& value() const LIFETIME_BOUND { return m_value; }
@@ -93,8 +88,6 @@ public:
     bool isDefined() const { return m_isDefined; }
 
 private:
-    static void isolatedCopy(const IDBGetResult& source, IDBGetResult& destination);
-
     IDBValue m_value;
     IDBKeyData m_keyData;
     IDBKeyData m_primaryKeyData;
@@ -104,3 +97,5 @@ private:
 };
 
 } // namespace WebCore
+
+template<> inline constexpr bool WTF::isCrossThreadShareable<WebCore::IDBGetResult> = true;

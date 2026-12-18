@@ -34,7 +34,7 @@ struct RecentSearch {
     String string;
     WallTime time;
 
-    RecentSearch isolatedCopy() const { return { string.isolatedCopy(), time.isolatedCopy() }; }
+    RecentSearch isolatedCopy() const { return { string.isolatedCopy(), time }; }
 };
 
 class SearchPopupMenu : public RefCounted<SearchPopupMenu> {

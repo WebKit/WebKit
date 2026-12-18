@@ -72,13 +72,6 @@ IDBKeyData::IDBKeyData(const IDBKey* key)
     }
 }
 
-IDBKeyData::IDBKeyData(const IDBKeyData& data, IsolatedCopyTag)
-    : m_isDeletedValue(data.m_isDeletedValue)
-    , m_isPlaceholder(data.m_isPlaceholder)
-    , m_value(crossThreadCopy(data.m_value))
-{
-}
-
 IndexedDB::KeyType IDBKeyData::type() const
 {
     switch (m_value.index()) {
@@ -133,11 +126,6 @@ RefPtr<IDBKey> IDBKeyData::maybeCreateIDBKey() const
 
     ASSERT_NOT_REACHED();
     return nullptr;
-}
-
-IDBKeyData IDBKeyData::isolatedCopy() const
-{
-    return { *this, IsolatedCopy };
 }
 
 void IDBKeyData::encode(KeyedEncoder& encoder) const

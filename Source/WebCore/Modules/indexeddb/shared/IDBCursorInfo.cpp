@@ -89,11 +89,6 @@ CursorDuplicity IDBCursorInfo::duplicity() const
     return m_direction == IndexedDB::CursorDirection::Nextunique || m_direction == IndexedDB::CursorDirection::Prevunique ? CursorDuplicity::NoDuplicates : CursorDuplicity::Duplicates;
 }
 
-IDBCursorInfo IDBCursorInfo::isolatedCopy() const
-{
-    return { m_cursorIdentifier.isolatedCopy(), m_transactionIdentifier.isolatedCopy(), m_objectStoreIdentifier, m_sourceIdentifier, m_range.isolatedCopy(), m_source, m_direction, m_type };
-}
-
 std::optional<IDBIndexIdentifier> IDBCursorInfo::sourceIndexIdentifier() const
 {
     if (m_source == IndexedDB::CursorSource::Index)

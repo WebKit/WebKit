@@ -73,7 +73,7 @@ PermissionStatus::PermissionStatus(ScriptExecutionContext& context, PermissionSt
     auto originData = origin ? origin->data() : SecurityOriginData { };
     ClientOrigin clientOrigin { context.topOrigin().data(), WTF::move(originData) };
 
-    ensureOnMainThread([weakThis = ThreadSafeWeakPtr { *this }, contextIdentifier = context.identifier(), state = m_state, descriptor = m_descriptor, source, page = WTF::move(page), origin = WTF::move(clientOrigin).isolatedCopy(), identifier = m_mainThreadPermissionObserverIdentifier]() mutable {
+    ensureOnMainThread([weakThis = ThreadSafeWeakPtr { *this }, contextIdentifier = context.identifier(), state = m_state, descriptor = m_descriptor, source, page = WTF::move(page), origin = WTF::move(clientOrigin), identifier = m_mainThreadPermissionObserverIdentifier] mutable {
         auto mainThreadPermissionObserver = makeUnique<MainThreadPermissionObserver>(WTF::move(weakThis), contextIdentifier, state, descriptor, source, WTF::move(page), WTF::move(origin));
         allMainThreadPermissionObservers().add(identifier, WTF::move(mainThreadPermissionObserver));
     });
@@ -128,7 +128,7 @@ void PermissionStatus::eventListenersDidChange()
     bool hasChangeEventListener = hasEventListeners(eventNames().changeEvent);
     if (hasChangeEventListener != m_hasChangeEventListener) {
         auto changeListenerAction = hasChangeEventListener ? &MainThreadPermissionObserver::addChangeListener : &MainThreadPermissionObserver::removeChangeListener;
-        ensureOnMainThread([identifier = m_mainThreadPermissionObserverIdentifier, topFrameDomain = RegistrableDomain { context->topOrigin().data() }.isolatedCopy(), subFrameDomain = RegistrableDomain { context->url() }.isolatedCopy(), changeListenerAction] {
+        ensureOnMainThread([identifier = m_mainThreadPermissionObserverIdentifier, topFrameDomain = RegistrableDomain { context->topOrigin().data() }, subFrameDomain = RegistrableDomain { context->url() }, changeListenerAction] {
             if (CheckedPtr mainThreadPermissionObserver = allMainThreadPermissionObservers().get(identifier))
                 (mainThreadPermissionObserver.get()->*changeListenerAction)(topFrameDomain, subFrameDomain);
         });

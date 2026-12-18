@@ -32,9 +32,8 @@ namespace WebCore {
 struct IDBDatabaseNameAndVersion {
     String name;
     uint64_t version { 0 };
-
-    IDBDatabaseNameAndVersion isolatedCopy() const & { return { name.isolatedCopy(), version }; }
-    IDBDatabaseNameAndVersion isolatedCopy() && { return { WTF::move(name).isolatedCopy(), version }; }
 };
 
 } // namespace WebCore
+
+template<> inline constexpr bool WTF::isCrossThreadShareable<WebCore::IDBDatabaseNameAndVersion> = true;

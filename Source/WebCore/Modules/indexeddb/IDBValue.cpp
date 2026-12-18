@@ -97,25 +97,6 @@ void IDBValue::setFileSystemHandleRecords(Vector<FileSystemHandleRecord>&& recor
     m_fileSystemHandleRecords = WTF::move(records);
 }
 
-void IDBValue::setAsIsolatedCopy(const IDBValue& other)
-{
-    ASSERT(m_blobURLs.isEmpty() && m_blobFilePaths.isEmpty() && m_fileSystemHandleGlobalIdentifiers.isEmpty() && m_fileSystemHandleRecords.isEmpty() && !m_storageKeepAlive);
-
-    m_data = other.m_data;
-    m_blobURLs = crossThreadCopy(other.m_blobURLs);
-    m_blobFilePaths = crossThreadCopy(other.m_blobFilePaths);
-    m_fileSystemHandleGlobalIdentifiers = other.m_fileSystemHandleGlobalIdentifiers;
-    m_fileSystemHandleRecords = crossThreadCopy(other.m_fileSystemHandleRecords);
-    m_storageKeepAlive = other.m_storageKeepAlive;
-}
-
-IDBValue IDBValue::isolatedCopy() const
-{
-    IDBValue result;
-    result.setAsIsolatedCopy(*this);
-    return result;
-}
-
 size_t IDBValue::size() const
 {
     size_t totalSize = 0;

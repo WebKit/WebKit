@@ -50,17 +50,11 @@ struct WebsiteData {
         Entry(WebCore::SecurityOriginData&&, OptionSet<WebsiteDataType>&&, uint64_t);
 
         OptionSet<WebsiteDataType> typeAsOptionSet() const { return { type }; }
-        
-        Entry isolatedCopy() const &;
-        Entry isolatedCopy() &&;
 
         WebCore::SecurityOriginData origin;
         WebsiteDataType type;
         uint64_t size;
     };
-
-    WebsiteData isolatedCopy() const &;
-    WebsiteData isolatedCopy() &&;
 
     Vector<Entry> entries;
     HashSet<String> hostNamesWithCookies;
@@ -72,3 +66,6 @@ struct WebsiteData {
 };
 
 }
+
+template<> inline constexpr bool WTF::isCrossThreadShareable<WebKit::WebsiteData::Entry> = true;
+template<> inline constexpr bool WTF::isCrossThreadShareable<WebKit::WebsiteData> = true;

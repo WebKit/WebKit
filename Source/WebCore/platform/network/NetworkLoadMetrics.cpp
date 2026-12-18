@@ -158,18 +158,18 @@ NetworkLoadMetrics NetworkLoadMetrics::isolatedCopy() const
 {
     NetworkLoadMetrics copy;
 
-    copy.redirectStart = redirectStart.isolatedCopy();
-    copy.fetchStart = fetchStart.isolatedCopy();
-    copy.domainLookupStart = domainLookupStart.isolatedCopy();
-    copy.domainLookupEnd = domainLookupEnd.isolatedCopy();
-    copy.connectStart = connectStart.isolatedCopy();
-    copy.secureConnectionStart = secureConnectionStart.isolatedCopy();
-    copy.connectEnd = connectEnd.isolatedCopy();
-    copy.requestStart = requestStart.isolatedCopy();
-    copy.responseStart = responseStart.isolatedCopy();
-    copy.responseEnd = responseEnd.isolatedCopy();
-    copy.workerStart = workerStart.isolatedCopy();
-    copy.firstInterimResponseStart = firstInterimResponseStart.isolatedCopy();
+    copy.redirectStart = redirectStart;
+    copy.fetchStart = fetchStart;
+    copy.domainLookupStart = domainLookupStart;
+    copy.domainLookupEnd = domainLookupEnd;
+    copy.connectStart = connectStart;
+    copy.secureConnectionStart = secureConnectionStart;
+    copy.connectEnd = connectEnd;
+    copy.requestStart = requestStart;
+    copy.responseStart = responseStart;
+    copy.responseEnd = responseEnd;
+    copy.workerStart = workerStart;
+    copy.firstInterimResponseStart = firstInterimResponseStart;
 
     copy.protocol = protocol.isolatedCopy();
 
@@ -191,8 +191,8 @@ NetworkLoadMetrics NetworkLoadMetrics::isolatedCopy() const
     copy.responseBodyBytesReceived = responseBodyBytesReceived;
     copy.responseBodyDecodedSize = responseBodyDecodedSize;
 
-    copy.workerRouterEvaluationStart = workerRouterEvaluationStart.isolatedCopy();
-    copy.workerCacheLookupStart = workerCacheLookupStart.isolatedCopy();
+    copy.workerRouterEvaluationStart = workerRouterEvaluationStart;
+    copy.workerCacheLookupStart = workerCacheLookupStart;
     copy.workerMatchedRouterSource = crossThreadCopy(workerMatchedRouterSource);
     copy.workerFinalRouterSource = crossThreadCopy(workerFinalRouterSource);
 

@@ -67,38 +67,6 @@ IDBResultData::IDBResultData(const IDBResultData& other)
         m_getAllResult = makeUnique<IDBGetAllResult>(*other.m_getAllResult);
 }
 
-IDBResultData::IDBResultData(const IDBResultData& that, IsolatedCopyTag)
-{
-    isolatedCopy(that, *this);
-}
-
-IDBResultData IDBResultData::isolatedCopy() const
-{
-    return { *this, IsolatedCopy };
-}
-
-void IDBResultData::isolatedCopy(const IDBResultData& source, IDBResultData& destination)
-{
-    destination.m_type = source.m_type;
-    destination.m_requestIdentifier = source.m_requestIdentifier.isolatedCopy();
-    destination.m_error = source.m_error.isolatedCopy();
-    destination.m_databaseConnectionIdentifier = source.m_databaseConnectionIdentifier;
-    destination.m_resultInteger = source.m_resultInteger;
-    if (source.m_clientOrigin)
-        destination.m_clientOrigin = makeUniqueWithoutFastMallocCheck<ClientOrigin>(crossThreadCopy(*source.m_clientOrigin));
-
-    if (source.m_databaseInfo)
-        destination.m_databaseInfo = makeUnique<IDBDatabaseInfo>(*source.m_databaseInfo, IDBDatabaseInfo::IsolatedCopy);
-    if (source.m_transactionInfo)
-        destination.m_transactionInfo = makeUnique<IDBTransactionInfo>(*source.m_transactionInfo, IDBTransactionInfo::IsolatedCopy);
-    if (source.m_resultKey)
-        destination.m_resultKey = makeUnique<IDBKeyData>(*source.m_resultKey, IDBKeyData::IsolatedCopy);
-    if (source.m_getResult)
-        destination.m_getResult = makeUnique<IDBGetResult>(*source.m_getResult, IDBGetResult::IsolatedCopy);
-    if (source.m_getAllResult)
-        destination.m_getAllResult = makeUnique<IDBGetAllResult>(*source.m_getAllResult, IDBGetAllResult::IsolatedCopy);
-}
-
 IDBResultData IDBResultData::error(const IDBResourceIdentifier& requestIdentifier, const IDBError& error)
 {
     IDBResultData result { requestIdentifier };

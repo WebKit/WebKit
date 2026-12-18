@@ -128,7 +128,7 @@ void SharedWorkerContextManager::Connection::postConnectEvent(SharedWorkerIdenti
     if (!proxy)
         return completionHandler(false);
 
-    proxy->thread().runLoop().postTask([transferredPort = WTF::move(transferredPort), sourceOrigin = sourceOrigin.isolatedCopy()] (auto& scriptExecutionContext) mutable {
+    proxy->thread().runLoop().postTask([transferredPort = WTF::move(transferredPort), sourceOrigin](auto& scriptExecutionContext) mutable {
         ASSERT(scriptExecutionContext.isContextThread());
         downcast<SharedWorkerGlobalScope>(scriptExecutionContext).postConnectEvent(WTF::move(transferredPort), sourceOrigin);
     });

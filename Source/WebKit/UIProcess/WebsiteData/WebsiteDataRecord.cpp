@@ -149,32 +149,4 @@ String WebsiteDataRecord::topPrivatelyControlledDomain()
     return emptyString();
 }
 
-WebsiteDataRecord WebsiteDataRecord::isolatedCopy() const &
-{
-    return WebsiteDataRecord {
-        crossThreadCopy(displayName),
-        types,
-        size,
-        crossThreadCopy(origins),
-        crossThreadCopy(cookieHostNames),
-        crossThreadCopy(HSTSCacheHostNames),
-        crossThreadCopy(alternativeServicesHostNames),
-        crossThreadCopy(resourceLoadStatisticsRegistrableDomains),
-    };
-}
-
-WebsiteDataRecord WebsiteDataRecord::isolatedCopy() &&
-{
-    return WebsiteDataRecord {
-        crossThreadCopy(WTF::move(displayName)),
-        types,
-        size,
-        crossThreadCopy(WTF::move(origins)),
-        crossThreadCopy(WTF::move(cookieHostNames)),
-        crossThreadCopy(WTF::move(HSTSCacheHostNames)),
-        crossThreadCopy(WTF::move(alternativeServicesHostNames)),
-        crossThreadCopy(WTF::move(resourceLoadStatisticsRegistrableDomains)),
-    };
-}
-
 }

@@ -38,16 +38,6 @@ IndexKey::IndexKey(Data&& keys)
 {
 }
 
-IndexKey IndexKey::isolatedCopy() const &
-{
-    return { crossThreadCopy(m_keys) };
-}
-
-IndexKey IndexKey::isolatedCopy() &&
-{
-    return { crossThreadCopy(WTF::move(m_keys)) };
-}
-
 IDBKeyData IndexKey::asOneKey() const
 {
     return WTF::switchOn(m_keys, [](std::nullptr_t) {

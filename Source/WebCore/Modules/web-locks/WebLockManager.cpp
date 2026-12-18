@@ -112,7 +112,7 @@ private:
 WebLockManager::MainThreadBridge::MainThreadBridge(ScriptExecutionContext& context, PAL::SessionID sessionID, ClientOrigin&& clientOrigin)
     : m_clientID(context.identifier())
     , m_sessionID(sessionID)
-    , m_clientOrigin(WTF::move(clientOrigin).isolatedCopy())
+    , m_clientOrigin(WTF::move(clientOrigin))
 {
 }
 

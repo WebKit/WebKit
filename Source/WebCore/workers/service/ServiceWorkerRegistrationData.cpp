@@ -33,7 +33,7 @@ namespace WebCore {
 ServiceWorkerRegistrationData ServiceWorkerRegistrationData::isolatedCopy() const &
 {
     return {
-        key.isolatedCopy(),
+        key,
         identifier,
         scopeURL,
         updateViaCache,
@@ -47,7 +47,7 @@ ServiceWorkerRegistrationData ServiceWorkerRegistrationData::isolatedCopy() cons
 ServiceWorkerRegistrationData ServiceWorkerRegistrationData::isolatedCopy() &&
 {
     return {
-        WTF::move(key).isolatedCopy(),
+        WTF::move(key),
         identifier,
         WTF::move(scopeURL),
         updateViaCache,

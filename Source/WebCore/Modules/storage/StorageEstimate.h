@@ -34,8 +34,8 @@ namespace WebCore {
 struct StorageEstimate {
     uint64_t usage { 0 };
     uint64_t quota { 0 };
-
-    StorageEstimate isolatedCopy() const { return *this; }
 };
 
 } // namespace WebCore
+
+template<> inline constexpr bool WTF::isCrossThreadShareable<WebCore::StorageEstimate> = true;

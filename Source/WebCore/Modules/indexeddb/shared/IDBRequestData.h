@@ -55,10 +55,6 @@ public:
     IDBRequestData(IDBRequestData&&) = default;
     IDBRequestData& operator=(IDBRequestData&&) = default;
 
-    enum IsolatedCopyTag { IsolatedCopy };
-    IDBRequestData(const IDBRequestData&, IsolatedCopyTag);
-    NODELETE WEBCORE_EXPORT IDBRequestData isolatedCopy() const;
-
     NODELETE IDBConnectionIdentifier serverConnectionIdentifier() const;
     NODELETE WEBCORE_EXPORT IDBResourceIdentifier requestIdentifier() const;
     NODELETE WEBCORE_EXPORT IDBResourceIdentifier transactionIdentifier() const;
@@ -67,12 +63,10 @@ public:
     NODELETE IndexedDB::IndexRecordType indexRecordType() const;
     NODELETE IDBResourceIdentifier cursorIdentifier() const;
     NODELETE uint64_t requestedVersion() const;
-    NODELETE IDBRequestData isolatedCopy();
 
 private:
     friend struct IPC::ArgumentCoder<IDBRequestData>;
     WEBCORE_EXPORT IDBRequestData(IDBConnectionIdentifier serverConnectionIdentifier, IDBResourceIdentifier requestIdentifier, IDBResourceIdentifier transactionIdentifier, std::optional<IDBResourceIdentifier>&& cursorIdentifier, std::optional<IDBObjectStoreIdentifier>, std::optional<IDBIndexIdentifier>, IndexedDB::IndexRecordType, uint64_t requestedVersion, IndexedDB::RequestType);
-    NODELETE static void isolatedCopy(const IDBRequestData& source, IDBRequestData& destination);
 
     IDBConnectionIdentifier m_serverConnectionIdentifier;
     IDBResourceIdentifier m_requestIdentifier;
@@ -87,3 +81,5 @@ private:
 };
 
 } // namespace WebCore
+
+template<> inline constexpr bool WTF::isCrossThreadShareable<WebCore::IDBRequestData> = true;

@@ -73,9 +73,6 @@ private:
             , lastTimeUsed(lastTimeUsed)
         { }
 
-        HashSaltForOrigin isolatedCopy() const & { return { documentOrigin.isolatedCopy(), parentOrigin.isolatedCopy(), deviceIdHashSalt.isolatedCopy(), lastTimeUsed }; }
-        HashSaltForOrigin isolatedCopy() && { return { WTF::move(documentOrigin).isolatedCopy(), WTF::move(parentOrigin).isolatedCopy(), WTF::move(deviceIdHashSalt).isolatedCopy(), lastTimeUsed }; }
-
         WebCore::SecurityOriginData documentOrigin;
         WebCore::SecurityOriginData parentOrigin;
         String deviceIdHashSalt;

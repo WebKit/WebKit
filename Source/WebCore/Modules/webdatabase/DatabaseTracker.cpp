@@ -382,7 +382,7 @@ Vector<SecurityOriginData> DatabaseTracker::origins()
     int stepResult;
     while ((stepResult = statement->step()) == SQLITE_ROW) {
         if (auto origin = SecurityOriginData::fromDatabaseIdentifier(statement->columnText(0)))
-            origins.append(WTF::move(origin).value().isolatedCopy());
+            origins.append(WTF::move(origin).value());
     }
     origins.shrinkToFit();
 
@@ -542,7 +542,7 @@ void DatabaseTracker::addOpenDatabase(Database& database)
     Locker openDatabaseMapLock { m_openDatabaseMapGuard };
 
     auto name = database.stringIdentifier();
-    m_openDatabaseMap.add(database.securityOrigin().isolatedCopy(), DatabaseNameMap { }).iterator->value
+    m_openDatabaseMap.add(database.securityOrigin(), DatabaseNameMap { }).iterator->value
         .add(name, DatabaseSet { }).iterator->value
         .add(database);
 
@@ -921,7 +921,7 @@ void DatabaseTracker::recordCreatingDatabase(const SecurityOriginData& origin, c
     // We don't use HashMap::ensure here to avoid making an isolated copy of the origin every time.
     auto it = m_beingCreated.find(origin);
     if (it == m_beingCreated.end())
-        it = m_beingCreated.add(origin.isolatedCopy(), HashCountedSet<String>()).iterator;
+        it = m_beingCreated.add(origin, HashCountedSet<String>()).iterator;
     it->value.add(name.isolatedCopy());
 }
 
@@ -965,7 +965,7 @@ void DatabaseTracker::recordDeletingDatabase(const SecurityOriginData& origin, c
     // We don't use HashMap::ensure here to avoid making an isolated copy of the origin every time.
     auto it = m_beingDeleted.find(origin);
     if (it == m_beingDeleted.end())
-        it = m_beingDeleted.add(origin.isolatedCopy(), MemoryCompactRobinHoodHashSet<String>()).iterator;
+        it = m_beingDeleted.add(origin, MemoryCompactRobinHoodHashSet<String>()).iterator;
     ASSERT(!it->value.contains(name));
     it->value.add(name.isolatedCopy());
 }
@@ -1009,7 +1009,7 @@ void DatabaseTracker::recordDeletingOrigin(const SecurityOriginData& origin)
 {
     RELEASE_ASSERT(m_databaseGuard.isHeld());
     ASSERT(!isDeletingOrigin(origin));
-    m_originsBeingDeleted.add(origin.isolatedCopy());
+    m_originsBeingDeleted.add(origin);
 }
 
 void DatabaseTracker::doneDeletingOrigin(const SecurityOriginData& origin)
@@ -1283,7 +1283,7 @@ NODELETE static NotificationQueue& notificationQueue() WTF_REQUIRES_LOCK(notific
 void DatabaseTracker::scheduleNotifyDatabaseChanged(const SecurityOriginData& origin, const String& name)
 {
     Locker locker { notificationLock };
-    notificationQueue().append(std::make_pair(origin.isolatedCopy(), name.isolatedCopy()));
+    notificationQueue().append(std::make_pair(origin, name.isolatedCopy()));
     scheduleForNotification();
 }
 

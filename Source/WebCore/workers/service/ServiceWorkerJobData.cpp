@@ -80,7 +80,7 @@ ServiceWorkerJobData ServiceWorkerJobData::isolatedCopy() const
 
     result.scriptURL = scriptURL;
     result.clientCreationURL = clientCreationURL;
-    result.topOrigin = topOrigin.isolatedCopy();
+    result.topOrigin = topOrigin;
     result.scopeURL = scopeURL;
     result.shouldBlockThirdPartyStorage = shouldBlockThirdPartyStorage;
     if (registrationOptions) {

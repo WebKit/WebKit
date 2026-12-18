@@ -1029,7 +1029,7 @@ void WebsiteDataStore::loadRecentSearches(const String& name, CompletionHandler<
 
 void WebsiteDataStore::removeRecentSearches(WallTime oldestTimeToRemove, CompletionHandler<void()>&& completionHandler)
 {
-    m_queue->dispatch([time = oldestTimeToRemove.isolatedCopy(), directory = resolvedDirectories().searchFieldHistoryDirectory.isolatedCopy(), completionHandler = WTF::move(completionHandler)]() mutable {
+    m_queue->dispatch([time = oldestTimeToRemove, directory = resolvedDirectories().searchFieldHistoryDirectory.isolatedCopy(), completionHandler = WTF::move(completionHandler)] mutable {
         WebCore::removeRecentlyModifiedRecentSearchesFromFile(time, directory);
         RunLoop::mainSingleton().dispatch(WTF::move(completionHandler));
     });

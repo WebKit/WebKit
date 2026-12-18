@@ -195,7 +195,7 @@ void DeviceIdHashSaltStorage::storeHashSaltToDisk(const HashSaltForOrigin& hashS
     if (m_deviceIdHashSaltStorageDirectory.isEmpty())
         return;
 
-    m_queue->dispatch([this, protectedThis = Ref { *this }, hashSaltForOrigin = hashSaltForOrigin.isolatedCopy()]() mutable {
+    m_queue->dispatch([this, protectedThis = Ref { *this }, hashSaltForOrigin] mutable {
         auto encoder = createEncoderFromData(hashSaltForOrigin);
         writeToDisk(WTF::move(encoder), FileSystem::pathByAppendingComponent(m_deviceIdHashSaltStorageDirectory, hashSaltForOrigin.deviceIdHashSalt));
     });
@@ -227,7 +227,7 @@ void DeviceIdHashSaltStorage::deviceIdHashSaltForOrigin(const SecurityOrigin& do
     RELEASE_ASSERT(RunLoop::isMain());
 
     if (!m_isLoaded) {
-        m_pendingCompletionHandlers.append([weakThis = ThreadSafeWeakPtr { *this }, documentOrigin = documentOrigin.data().isolatedCopy(), parentOrigin = parentOrigin.data().isolatedCopy(), completionHandler = WTF::move(completionHandler)]() mutable {
+        m_pendingCompletionHandlers.append([weakThis = ThreadSafeWeakPtr { *this }, documentOrigin = documentOrigin.data(), parentOrigin = parentOrigin.data(), completionHandler = WTF::move(completionHandler)] mutable {
             if (RefPtr protectedThis = weakThis.get())
                 protectedThis->completeDeviceIdHashSaltForOriginCall(WTF::move(documentOrigin), WTF::move(parentOrigin), WTF::move(completionHandler));
         });

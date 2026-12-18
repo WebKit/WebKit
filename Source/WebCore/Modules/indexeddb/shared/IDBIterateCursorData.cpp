@@ -30,11 +30,6 @@
 
 namespace WebCore {
 
-IDBIterateCursorData IDBIterateCursorData::isolatedCopy() const
-{
-    return { keyData.isolatedCopy(), primaryKeyData.isolatedCopy(), count, option };
-}
-
 #if !LOG_DISABLED
 
 String IDBIterateCursorData::loggingString() const

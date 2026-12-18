@@ -31,11 +31,6 @@
 
 namespace WebCore {
 
-IDBGetAllRecordsData IDBGetAllRecordsData::isolatedCopy() const
-{
-    return { keyRangeData.isolatedCopy(), getAllType, count, cursorDirection, objectStoreIdentifier, indexIdentifier };
-}
-
 #if !LOG_DISABLED
 
 String IDBGetAllRecordsData::loggingString() const

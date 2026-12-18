@@ -353,7 +353,7 @@ ExceptionOr<void> WebSocket::connect(const String& url, const Vector<String>& pr
         return { };
     }
 
-    auto reportRegistrableDomain = [domain = RegistrableDomain(m_url).isolatedCopy()](auto& context) mutable {
+    auto reportRegistrableDomain = [domain = RegistrableDomain(m_url)](auto& context) mutable {
         if (RefPtr frame = downcast<Document>(context).frame())
             frame->loader().client().didLoadFromRegistrableDomain(WTF::move(domain));
     };

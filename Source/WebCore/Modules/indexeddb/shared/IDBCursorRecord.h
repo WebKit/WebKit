@@ -35,8 +35,9 @@ struct IDBCursorRecord {
     IDBKeyData primaryKey;
     IDBValue value;
 
-    IDBCursorRecord isolatedCopy() const { return { key.isolatedCopy(), primaryKey.isolatedCopy(), value.isolatedCopy() }; }
     size_t size() const { return key.size() + primaryKey.size() + value.size(); }
 };
 
 } // namespace WebCore
+
+template<> inline constexpr bool WTF::isCrossThreadShareable<WebCore::IDBCursorRecord> = true;

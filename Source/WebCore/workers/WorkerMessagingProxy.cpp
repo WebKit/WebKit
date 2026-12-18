@@ -484,7 +484,7 @@ void WorkerMessagingProxy::workerGlobalScopeCreated(SecurityOriginData&& origin)
     if (!m_scriptExecutionContextIdentifier)
         return;
 
-    ScriptExecutionContext::postTaskTo(*m_scriptExecutionContextIdentifier, [this, protectedThis = Ref { *this }, origin = WTF::move(origin).isolatedCopy()](auto&) {
+    ScriptExecutionContext::postTaskTo(*m_scriptExecutionContextIdentifier, [this, protectedThis = Ref { *this }, origin = WTF::move(origin)](auto&) {
         m_inspectorProxy->workerBecameExecutionReady(origin);
     });
 }

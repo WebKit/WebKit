@@ -104,10 +104,10 @@ PrivateClickMeasurement PrivateClickMeasurement::isolatedCopy() const &
 {
     PrivateClickMeasurement copy {
         m_sourceID,
-        m_sourceSite.isolatedCopy(),
-        m_destinationSite.isolatedCopy(),
+        m_sourceSite,
+        m_destinationSite,
         m_sourceApplicationBundleID.isolatedCopy(),
-        m_timeOfAdClick.isolatedCopy(),
+        m_timeOfAdClick,
         m_isEphemeral,
     };
     copy.m_attributionTriggerData = m_attributionTriggerData;
@@ -122,10 +122,10 @@ PrivateClickMeasurement PrivateClickMeasurement::isolatedCopy() &&
 {
     PrivateClickMeasurement copy {
         m_sourceID,
-        WTF::move(m_sourceSite).isolatedCopy(),
-        WTF::move(m_destinationSite).isolatedCopy(),
+        WTF::move(m_sourceSite),
+        WTF::move(m_destinationSite),
         WTF::move(m_sourceApplicationBundleID).isolatedCopy(),
-        WTF::move(m_timeOfAdClick).isolatedCopy(),
+        m_timeOfAdClick,
         m_isEphemeral,
     };
     copy.m_attributionTriggerData = WTF::move(m_attributionTriggerData);

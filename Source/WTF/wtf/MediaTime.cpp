@@ -598,9 +598,4 @@ RefPtr<StringImpl> MediaTimeRange::toJSONString() const
     return object->toJSONString().releaseImpl();
 }
 
-MediaTime MediaTime::isolatedCopy() const
-{
-    return *this;
-}
-
 }

@@ -93,7 +93,7 @@ private:
         ConnectParameters isolatedCopy() && {
             return {
                 request.isolatedCopy(),
-                WTF::move(clientOrigin).isolatedCopy(),
+                WTF::move(clientOrigin),
                 frameIdentifier,
                 pageIdentifier,
                 storedCredentialsPolicy,

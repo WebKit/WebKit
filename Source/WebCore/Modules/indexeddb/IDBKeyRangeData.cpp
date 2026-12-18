@@ -43,18 +43,6 @@ IDBKeyRangeData::IDBKeyRangeData(const IDBKeyData& keyData)
 {
 }
 
-IDBKeyRangeData IDBKeyRangeData::isolatedCopy() const
-{
-    IDBKeyRangeData result;
-
-    result.lowerKey = lowerKey.isolatedCopy();
-    result.upperKey = upperKey.isolatedCopy();
-    result.lowerOpen = lowerOpen;
-    result.upperOpen = upperOpen;
-
-    return result;
-}
-
 bool IDBKeyRangeData::isExactlyOneKey() const
 {
     if (isNull() || lowerOpen || upperOpen || !upperKey.isValid() || !lowerKey.isValid())

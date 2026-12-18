@@ -41,9 +41,6 @@ struct SourceSite {
     {
     }
 
-    SourceSite isolatedCopy() const & { return SourceSite { registrableDomain.isolatedCopy() }; }
-    SourceSite isolatedCopy() && { return SourceSite { WTF::move(registrableDomain).isolatedCopy() }; }
-
     friend bool operator==(const SourceSite&, const SourceSite&) = default;
 
     bool matches(const URL& url) const
@@ -79,9 +76,6 @@ struct AttributionDestinationSite {
         : registrableDomain { WTF::move(domain) }
     {
     }
-
-    AttributionDestinationSite isolatedCopy() const & { return AttributionDestinationSite { registrableDomain.isolatedCopy() }; }
-    AttributionDestinationSite isolatedCopy() && { return AttributionDestinationSite { WTF::move(registrableDomain).isolatedCopy() }; }
 
     friend bool operator==(const AttributionDestinationSite&, const AttributionDestinationSite&) = default;
 
@@ -128,5 +122,8 @@ template<> struct HashTraits<WebCore::PCM::AttributionDestinationSite> : Generic
     static void constructDeletedValue(WebCore::PCM::AttributionDestinationSite& slot) { new (NotNull, &slot.registrableDomain) WebCore::RegistrableDomain(WTF::HashTableDeletedValue); }
     static bool isDeletedValue(const WebCore::PCM::AttributionDestinationSite& slot) { return slot.registrableDomain.isHashTableDeletedValue(); }
 };
+
+template<> inline constexpr bool isCrossThreadShareable<WebCore::PCM::SourceSite> = true;
+template<> inline constexpr bool isCrossThreadShareable<WebCore::PCM::AttributionDestinationSite> = true;
 
 } // namespace WTF

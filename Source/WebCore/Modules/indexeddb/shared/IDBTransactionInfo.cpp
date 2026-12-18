@@ -71,31 +71,6 @@ IDBTransactionInfo::IDBTransactionInfo(const IDBTransactionInfo& info)
         m_originalDatabaseInfo = makeUnique<IDBDatabaseInfo>(*info.m_originalDatabaseInfo);
 }
 
-IDBTransactionInfo::IDBTransactionInfo(const IDBTransactionInfo& that, IsolatedCopyTag)
-{
-    isolatedCopy(that, *this);
-}
-
-IDBTransactionInfo IDBTransactionInfo::isolatedCopy() const
-{
-    return { *this, IsolatedCopy };
-}
-
-void IDBTransactionInfo::isolatedCopy(const IDBTransactionInfo& source, IDBTransactionInfo& destination)
-{
-    destination.m_identifier = source.m_identifier.isolatedCopy();
-    destination.m_mode = source.m_mode;
-    destination.m_durability = source.m_durability;
-    destination.m_newVersion = source.m_newVersion;
-
-    destination.m_objectStores = source.m_objectStores.map([](auto& objectStore) {
-        return objectStore.isolatedCopy();
-    });
-
-    if (source.m_originalDatabaseInfo)
-        destination.m_originalDatabaseInfo = makeUnique<IDBDatabaseInfo>(*source.m_originalDatabaseInfo, IDBDatabaseInfo::IsolatedCopy);
-}
-
 #if !LOG_DISABLED
 
 String IDBTransactionInfo::loggingString() const

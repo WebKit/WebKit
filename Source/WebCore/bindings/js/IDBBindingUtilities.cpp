@@ -515,7 +515,7 @@ IndexIDToIndexKeyMap generateIndexKeyMapForValueIsolatedCopy(JSC::JSGlobalObject
         if (indexKey.isNull())
             continue;
 
-        indexKeys.add(entry.key, WTF::move(indexKey).isolatedCopy());
+        indexKeys.add(entry.key, WTF::move(indexKey));
     }
 
     return indexKeys;

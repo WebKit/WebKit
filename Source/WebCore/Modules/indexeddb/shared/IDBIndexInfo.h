@@ -37,9 +37,6 @@ class IDBIndexInfo {
 public:
     WEBCORE_EXPORT IDBIndexInfo(IDBIndexIdentifier, IDBObjectStoreIdentifier, const String& name, IDBKeyPath&&, bool unique, bool multiEntry);
 
-    WEBCORE_EXPORT IDBIndexInfo isolatedCopy() const &;
-    WEBCORE_EXPORT IDBIndexInfo isolatedCopy() &&;
-
     IDBIndexIdentifier identifier() const { return m_identifier; }
     IDBObjectStoreIdentifier objectStoreIdentifier() const { return m_objectStoreIdentifier; }
     const String& name() const LIFETIME_BOUND { return m_name; }
@@ -76,5 +73,7 @@ template<> struct HashTraits<WebCore::IDBIndexInfo> : GenericHashTraits<WebCore:
     }
     static bool isEmptyValue(const WebCore::IDBIndexInfo& value) { return value.objectStoreIdentifier().isHashTableEmptyValue(); }
 };
+
+template<> inline constexpr bool isCrossThreadShareable<WebCore::IDBIndexInfo> = true;
 
 } // namespace WTF

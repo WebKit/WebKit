@@ -38,9 +38,6 @@ public:
     WEBCORE_EXPORT IndexKey();
     WEBCORE_EXPORT IndexKey(Data&&);
 
-    WEBCORE_EXPORT IndexKey isolatedCopy() const &;
-    WEBCORE_EXPORT IndexKey isolatedCopy() &&;
-
     IDBKeyData asOneKey() const;
     Vector<IDBKeyData> multiEntry() const;
 
@@ -56,3 +53,5 @@ private:
 using IndexIDToIndexKeyMap = HashMap<IDBIndexIdentifier, IndexKey>;
 
 } // namespace WebCore
+
+template<> inline constexpr bool WTF::isCrossThreadShareable<WebCore::IndexKey> = true;

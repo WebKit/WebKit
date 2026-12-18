@@ -35,11 +35,11 @@ struct IDBIterateCursorData {
     unsigned count { 0 };
     IndexedDB::CursorIterateOption option { IndexedDB::CursorIterateOption::Reply };
 
-    WEBCORE_EXPORT IDBIterateCursorData isolatedCopy() const;
-
 #if !LOG_DISABLED
     String loggingString() const;
 #endif
 };
 
 } // namespace WebCore
+
+template<> inline constexpr bool WTF::isCrossThreadShareable<WebCore::IDBIterateCursorData> = true;

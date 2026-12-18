@@ -835,7 +835,7 @@ void WebsiteDataStore::fetchDataForRegistrableDomains(OptionSet<WebsiteDataType>
             for (auto& domain : borrow(domains)) {
                 if (dataRecord.matches(domain)) {
                     matchingDataRecords.append(WTF::move(dataRecord));
-                    domainsWithMatchingDataRecords.add(domain.isolatedCopy());
+                    domainsWithMatchingDataRecords.add(domain);
                     break;
                 }
             }

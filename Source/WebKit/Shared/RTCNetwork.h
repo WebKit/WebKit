@@ -65,7 +65,6 @@ struct IPAddress {
     {
     }
 
-    IPAddress isolatedCopy() const { return *this; }
     webrtc::IPAddress rtcAddress() const;
 
     bool isUnspecified() const { return std::holds_alternative<UnspecifiedFamily>(value); }
@@ -80,7 +79,6 @@ struct InterfaceAddress {
     }
 
     webrtc::InterfaceAddress rtcAddress() const;
-    InterfaceAddress isolatedCopy() const { return *this; }
 
     IPAddress address;
     int ipv6Flags;
@@ -129,5 +127,8 @@ struct RTCNetwork {
 };
 
 }
+
+template<> inline constexpr bool WTF::isCrossThreadShareable<WebKit::WebRTCNetwork::IPAddress> = true;
+template<> inline constexpr bool WTF::isCrossThreadShareable<WebKit::WebRTCNetwork::InterfaceAddress> = true;
 
 #endif // USE(LIBWEBRTC)

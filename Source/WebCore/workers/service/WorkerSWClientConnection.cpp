@@ -165,7 +165,7 @@ void WorkerSWClientConnection::whenRegistrationReady(const SecurityOriginData& t
     auto requestIdentifier = SWClientRequestIdentifier::generate();
     m_whenRegistrationReadyRequests.add(requestIdentifier, WTF::move(callback));
 
-    callOnMainThread([thread = m_thread, requestIdentifier, topOrigin = topOrigin.isolatedCopy(), clientURL = crossThreadCopy(clientURL)]() mutable {
+    callOnMainThread([thread = m_thread, requestIdentifier, topOrigin, clientURL = crossThreadCopy(clientURL)] mutable {
         Ref connection = ServiceWorkerProvider::singleton().serviceWorkerConnection();
         connection->whenRegistrationReady(topOrigin, clientURL, [thread = WTF::move(thread), requestIdentifier](ServiceWorkerRegistrationData&& result) mutable {
             thread->runLoop().postTaskForMode([requestIdentifier, result = crossThreadCopy(WTF::move(result))] (auto& scope) mutable {
@@ -236,7 +236,7 @@ bool WorkerSWClientConnection::mayHaveServiceWorkerRegisteredForOrigin(const Sec
 
 void WorkerSWClientConnection::registerServiceWorkerClient(const ClientOrigin& clientOrigin, ServiceWorkerClientData&& data, const std::optional<ServiceWorkerRegistrationIdentifier>& identifier, String&& userAgent)
 {
-    callOnMainThread([clientOrigin = clientOrigin.isolatedCopy(), data = crossThreadCopy(WTF::move(data)), identifier, userAgent = crossThreadCopy(WTF::move(userAgent))]() mutable {
+    callOnMainThread([clientOrigin, data = crossThreadCopy(WTF::move(data)), identifier, userAgent = crossThreadCopy(WTF::move(userAgent))] mutable {
         Ref connection = ServiceWorkerProvider::singleton().serviceWorkerConnection();
         connection->registerServiceWorkerClient(clientOrigin, WTF::move(data), identifier, WTF::move(userAgent));
     });

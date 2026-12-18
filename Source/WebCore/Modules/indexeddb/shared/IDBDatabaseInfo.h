@@ -40,11 +40,6 @@ public:
     WEBCORE_EXPORT explicit IDBDatabaseInfo(const String& name, uint64_t version, uint64_t maxIndexID, HashMap<IDBObjectStoreIdentifier, IDBObjectStoreInfo>&& objectStoreMap = { });
     IDBDatabaseInfo() = default;
 
-    enum IsolatedCopyTag { IsolatedCopy };
-    IDBDatabaseInfo(const IDBDatabaseInfo&, IsolatedCopyTag);
-
-    IDBDatabaseInfo isolatedCopy() const;
-
     const String& name() const LIFETIME_BOUND { return m_name; }
 
     void setVersion(uint64_t version) { m_version = version; }
@@ -86,3 +81,5 @@ private:
 };
 
 } // namespace WebCore
+
+template<> inline constexpr bool WTF::isCrossThreadShareable<WebCore::IDBDatabaseInfo> = true;

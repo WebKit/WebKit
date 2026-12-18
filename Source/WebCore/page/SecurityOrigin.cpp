@@ -156,7 +156,7 @@ SecurityOrigin::SecurityOrigin()
 }
 
 SecurityOrigin::SecurityOrigin(const SecurityOrigin* other)
-    : m_data { other->m_data.isolatedCopy() }
+    : m_data { other->m_data }
     , m_domain { other->m_domain.isolatedCopy() }
     , m_filePath { other->m_filePath.isolatedCopy() }
     , m_universalAccess { other->m_universalAccess }

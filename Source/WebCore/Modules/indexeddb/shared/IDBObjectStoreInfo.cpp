@@ -90,20 +90,6 @@ IDBIndexInfo* IDBObjectStoreInfo::infoForExistingIndex(IDBIndexIdentifier identi
     return &iterator->value;
 }
 
-IDBObjectStoreInfo IDBObjectStoreInfo::isolatedCopy() const &
-{
-    IDBObjectStoreInfo result = { m_identifier, m_name.isolatedCopy(), crossThreadCopy(m_keyPath), m_autoIncrement };
-    result.m_indexMap = crossThreadCopy(m_indexMap);
-    return result;
-}
-
-IDBObjectStoreInfo IDBObjectStoreInfo::isolatedCopy() &&
-{
-    IDBObjectStoreInfo result = { m_identifier, WTF::move(m_name).isolatedCopy(), crossThreadCopy(WTF::move(m_keyPath)), m_autoIncrement };
-    result.m_indexMap = crossThreadCopy(WTF::move(m_indexMap));
-    return result;
-}
-
 Vector<String> IDBObjectStoreInfo::indexNames() const
 {
     return WTF::map(m_indexMap, [](auto& pair) -> String {

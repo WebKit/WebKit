@@ -41,16 +41,6 @@ IDBIndexInfo::IDBIndexInfo(IDBIndexIdentifier identifier, IDBObjectStoreIdentifi
 {
 }
 
-IDBIndexInfo IDBIndexInfo::isolatedCopy() const &
-{
-    return { m_identifier, m_objectStoreIdentifier, m_name.isolatedCopy(), crossThreadCopy(m_keyPath), m_unique, m_multiEntry };
-}
-
-IDBIndexInfo IDBIndexInfo::isolatedCopy() &&
-{
-    return { m_identifier, m_objectStoreIdentifier, WTF::move(m_name).isolatedCopy(), crossThreadCopy(WTF::move(m_keyPath)), m_unique, m_multiEntry };
-}
-
 #if !LOG_DISABLED
 
 String IDBIndexInfo::loggingString(int indent) const

@@ -27,6 +27,8 @@
 
 #if ENABLE(VIDEO)
 
+#include <wtf/Forward.h>
+
 namespace WebCore {
 
 struct VideoPlaybackQualityMetrics {
@@ -45,10 +47,10 @@ struct VideoPlaybackQualityMetrics {
         displayCompositedVideoFrames += other.displayCompositedVideoFrames;
         return *this;
     }
-
-    VideoPlaybackQualityMetrics isolatedCopy() const { return *this; }
 };
 
 } // namespace WebCore
+
+template<> inline constexpr bool WTF::isCrossThreadShareable<WebCore::VideoPlaybackQualityMetrics> = true;
 
 #endif // ENABLE(VIDEO)

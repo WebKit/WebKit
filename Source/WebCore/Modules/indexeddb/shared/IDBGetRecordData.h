@@ -38,11 +38,11 @@ struct IDBGetRecordData {
     IDBKeyRangeData keyRangeData;
     IDBGetRecordDataType type;
 
-    WEBCORE_EXPORT IDBGetRecordData isolatedCopy() const;
-
 #if !LOG_DISABLED
     String loggingString() const;
 #endif
 };
 
 } // namespace WebCore
+
+template<> inline constexpr bool WTF::isCrossThreadShareable<WebCore::IDBGetRecordData> = true;

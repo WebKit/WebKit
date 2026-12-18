@@ -47,16 +47,6 @@ ServiceWorkerRegistrationKey ServiceWorkerRegistrationKey::emptyKey()
     return { };
 }
 
-ServiceWorkerRegistrationKey ServiceWorkerRegistrationKey::isolatedCopy() const &
-{
-    return { m_topOrigin.isolatedCopy(), URL { m_scope } };
-}
-
-ServiceWorkerRegistrationKey ServiceWorkerRegistrationKey::isolatedCopy() &&
-{
-    return { WTF::move(m_topOrigin).isolatedCopy(), WTF::move(m_scope) };
-}
-
 bool ServiceWorkerRegistrationKey::isMatching(const SecurityOriginData& topOrigin, const URL& clientURL) const
 {
     return originIsMatching(topOrigin, clientURL) && startsWith(clientURL.string(), m_scope.string());

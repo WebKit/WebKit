@@ -67,8 +67,6 @@ public:
     NODELETE bool isDirectionForward() const;
     NODELETE CursorDuplicity duplicity() const;
 
-    WEBCORE_EXPORT IDBCursorInfo isolatedCopy() const;
-
 #if !LOG_DISABLED
     String loggingString() const;
 #endif
@@ -92,3 +90,5 @@ private:
 };
 
 } // namespace WebCore
+
+template<> inline constexpr bool WTF::isCrossThreadShareable<WebCore::IDBCursorInfo> = true;

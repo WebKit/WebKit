@@ -63,8 +63,6 @@ public:
     
     std::optional<IDBConnectionIdentifier> connectionIdentifier() const { return m_idbConnectionIdentifier; }
 
-    NODELETE WEBCORE_EXPORT IDBResourceIdentifier isolatedCopy() const;
-
     WEBCORE_EXPORT String loggingString() const;
 
     NODELETE WEBCORE_EXPORT IDBResourceIdentifier();
@@ -120,5 +118,7 @@ inline WebCore::IDBConnectionIdentifier crossThreadCopy(WebCore::IDBConnectionId
 {
     return identifier;
 }
+
+template<> inline constexpr bool isCrossThreadShareable<WebCore::IDBResourceIdentifier> = true;
 
 } // namespace WTF

@@ -102,26 +102,6 @@ OptionSet<WebsiteDataType> WebsiteData::filter(OptionSet<WebsiteDataType> unfilt
     return filtered;
 }
 
-WebsiteData WebsiteData::isolatedCopy() const &
-{
-    return WebsiteData {
-        crossThreadCopy(entries),
-        crossThreadCopy(hostNamesWithCookies),
-        crossThreadCopy(hostNamesWithHSTSCache),
-        crossThreadCopy(registrableDomainsWithResourceLoadStatistics),
-    };
-}
-
-WebsiteData WebsiteData::isolatedCopy() &&
-{
-    return WebsiteData {
-        crossThreadCopy(WTF::move(entries)),
-        crossThreadCopy(WTF::move(hostNamesWithCookies)),
-        crossThreadCopy(WTF::move(hostNamesWithHSTSCache)),
-        crossThreadCopy(WTF::move(registrableDomainsWithResourceLoadStatistics)),
-    };
-}
-
 WebsiteData::Entry::Entry(WebCore::SecurityOriginData inOrigin, WebsiteDataType inType, uint64_t inSize)
     : origin(inOrigin)
     , type(inType)
@@ -135,16 +115,6 @@ WebsiteData::Entry::Entry(WebCore::SecurityOriginData&& inOrigin, OptionSet<Webs
 {
     RELEASE_ASSERT(inType.hasExactlyOneBitSet());
     type = *inType.toSingleValue();
-}
-
-auto WebsiteData::Entry::isolatedCopy() const & -> Entry
-{
-    return { crossThreadCopy(origin), crossThreadCopy(type), size };
-}
-
-auto WebsiteData::Entry::isolatedCopy() && -> Entry
-{
-    return { crossThreadCopy(WTF::move(origin)), crossThreadCopy(WTF::move(type)), size };
 }
 
 }

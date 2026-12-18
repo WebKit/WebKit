@@ -123,7 +123,7 @@ void AutomationInstrumentation::scriptDedicatedWorkerRealmCreated(const String& 
     if (!automationClient()) [[likely]]
         return;
 
-    WTF::ensureOnMainThread([workerIdentifier = workerIdentifier.isolatedCopy(), ownerFrameIdentifier, ownerDocumentIdentifier, origin = origin.isolatedCopy()] {
+    WTF::ensureOnMainThread([workerIdentifier = workerIdentifier.isolatedCopy(), ownerFrameIdentifier, ownerDocumentIdentifier, origin] {
         if (RefPtr client = automationClient())
             client->scriptDedicatedWorkerRealmCreated(workerIdentifier, ownerFrameIdentifier, ownerDocumentIdentifier, origin);
     });

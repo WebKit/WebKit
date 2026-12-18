@@ -33,26 +33,6 @@ namespace WebCore {
 
 WTF_MAKE_TZONE_ALLOCATED_IMPL(IDBGetResult);
 
-IDBGetResult::IDBGetResult(const IDBGetResult& that, IsolatedCopyTag)
-{
-    isolatedCopy(that, *this);
-}
-
-IDBGetResult IDBGetResult::isolatedCopy() const
-{
-    return { *this, IsolatedCopy };
-}
-
-void IDBGetResult::isolatedCopy(const IDBGetResult& source, IDBGetResult& destination)
-{
-    destination.m_value = source.m_value.isolatedCopy();
-    destination.m_keyData = source.m_keyData.isolatedCopy();
-    destination.m_primaryKeyData = source.m_primaryKeyData.isolatedCopy();
-    destination.m_keyPath = crossThreadCopy(source.m_keyPath);
-    destination.m_isDefined = source.m_isDefined;
-    destination.m_prefetchedRecords = crossThreadCopy(source.m_prefetchedRecords);
-}
-
 void IDBGetResult::setValue(IDBValue&& value)
 {
     m_value = WTF::move(value);

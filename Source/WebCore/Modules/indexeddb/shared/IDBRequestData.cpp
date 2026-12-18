@@ -72,32 +72,6 @@ IDBRequestData::IDBRequestData(const IDBRequestData& other)
 {
 }
 
-IDBRequestData::IDBRequestData(const IDBRequestData& that, IsolatedCopyTag)
-    : m_serverConnectionIdentifier(that.m_serverConnectionIdentifier)
-{
-    isolatedCopy(that, *this);
-}
-
-
-// FIXME: SUPPRESS_NODELETE shouldn't be necessary (webkit.org/b/321500).
-SUPPRESS_NODELETE IDBRequestData IDBRequestData::isolatedCopy() const
-{
-    return { *this, IsolatedCopy };
-}
-
-void IDBRequestData::isolatedCopy(const IDBRequestData& source, IDBRequestData& destination)
-{
-    destination.m_serverConnectionIdentifier = source.m_serverConnectionIdentifier;
-    destination.m_requestIdentifier = source.m_requestIdentifier;
-    destination.m_transactionIdentifier = source.m_transactionIdentifier;
-    destination.m_cursorIdentifier = source.m_cursorIdentifier;
-    destination.m_objectStoreIdentifier = source.m_objectStoreIdentifier;
-    destination.m_indexIdentifier = source.m_indexIdentifier;
-    destination.m_indexRecordType = source.m_indexRecordType;
-    destination.m_requestedVersion = source.m_requestedVersion;
-    destination.m_requestType = source.m_requestType;
-}
-
 IDBConnectionIdentifier IDBRequestData::serverConnectionIdentifier() const
 {
     return m_serverConnectionIdentifier;

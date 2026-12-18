@@ -55,9 +55,6 @@ public:
     bool isNull() const { return !m_code; }
     operator bool() const { return !isNull(); }
 
-    IDBError isolatedCopy() const & { return IDBError { m_code, m_message.isolatedCopy() }; }
-    IDBError isolatedCopy() && { return IDBError { m_code, WTF::move(m_message).isolatedCopy() }; }
-
 private:
     std::optional<ExceptionCode> m_code;
     String m_message;

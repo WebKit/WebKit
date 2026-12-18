@@ -73,7 +73,6 @@ public:
 
     ThreadSafeDataBuffer() = default;
 
-    ThreadSafeDataBuffer isolatedCopy() const { return *this; }
     
     const Vector<uint8_t>* data() const LIFETIME_BOUND
     {
@@ -129,3 +128,5 @@ inline void add(Hasher& hasher, const ThreadSafeDataBuffer& buffer)
 }
 
 } // namespace WebCore
+
+template<> inline constexpr bool WTF::isCrossThreadShareable<WebCore::ThreadSafeDataBuffer> = true;

@@ -57,9 +57,6 @@ struct WebsiteDataRecord {
     bool matches(const WebCore::RegistrableDomain&) const;
     String topPrivatelyControlledDomain();
 
-    WebsiteDataRecord isolatedCopy() const &;
-    WebsiteDataRecord isolatedCopy() &&;
-
     String displayName;
     OptionSet<WebsiteDataType> types;
 
@@ -77,3 +74,5 @@ struct WebsiteDataRecord {
 };
 
 }
+
+template<> inline constexpr bool WTF::isCrossThreadShareable<WebKit::WebsiteDataRecord> = true;

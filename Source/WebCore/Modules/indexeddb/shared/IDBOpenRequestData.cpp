@@ -49,15 +49,4 @@ IDBOpenRequestData::IDBOpenRequestData(IDBConnectionIdentifier serverConnectionI
 {
 }
 
-IDBOpenRequestData IDBOpenRequestData::isolatedCopy() const
-{
-    return IDBOpenRequestData {
-        m_serverConnectionIdentifier,
-        m_requestIdentifier,
-        m_databaseIdentifier.isolatedCopy(),
-        m_requestedVersion,
-        m_requestType
-    };
-}
-
 } // namespace WebCore

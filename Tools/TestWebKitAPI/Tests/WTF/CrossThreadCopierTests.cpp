@@ -29,10 +29,13 @@
 #include <array>
 #include <wtf/CrossThreadCopier.h>
 #include <wtf/ListHashSet.h>
+#include <wtf/MediaTime.h>
+#include <wtf/MonotonicTime.h>
 #include <wtf/Threading.h>
 #include <wtf/URL.h>
 #include <wtf/URLHash.h>
 #include <wtf/Variant.h>
+#include <wtf/WallTime.h>
 #include <wtf/text/CString.h>
 #include <wtf/text/MakeString.h>
 #include <wtf/text/WTFString.h>
@@ -313,6 +316,21 @@ TEST(WTF_CrossThreadCopier, StringsSharedWithAnotherThread)
     EXPECT_EQ(receivedImpls, sentImpls);
     // The atom was destroyed on the other thread, which removed it from the atom string table.
     EXPECT_FALSE(AtomStringImpl::lookUp(makeTestString(2).impl()));
+}
+
+TEST(WTF_CrossThreadCopier, TimeValues)
+{
+    static_assert(!CrossThreadCopier<Seconds>::IsNeeded);
+    static_assert(!CrossThreadCopier<WallTime>::IsNeeded);
+    static_assert(!CrossThreadCopier<MonotonicTime>::IsNeeded);
+    static_assert(!CrossThreadCopier<MediaTime>::IsNeeded);
+    static_assert(!CrossThreadCopier<Vector<std::optional<WallTime>>>::IsNeeded);
+
+    EXPECT_EQ(crossThreadCopy(2_s), 2_s);
+    auto wallTime = WallTime::fromRawSeconds(10);
+    EXPECT_EQ(crossThreadCopy(wallTime), wallTime);
+    MediaTime mediaTime { 3, 4 };
+    EXPECT_EQ(crossThreadCopy(mediaTime), mediaTime);
 }
 
 } // namespace TestWebKitAPI

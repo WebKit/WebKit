@@ -27,14 +27,13 @@
 #if ENABLE(MEDIA_STREAM)
 
 #include <optional>
+#include <wtf/Forward.h>
 
 namespace WebCore {
 
 enum class FillLightMode : uint8_t;
 
 struct PhotoSettings {
-    PhotoSettings isolatedCopy() const { return *this; }
-
     std::optional<FillLightMode> fillLightMode;
     std::optional<double> imageHeight;
     std::optional<double> imageWidth;
@@ -67,5 +66,7 @@ inline bool operator==(const PhotoSettings& a, const PhotoSettings& b)
 }
 
 }
+
+template<> inline constexpr bool WTF::isCrossThreadShareable<WebCore::PhotoSettings> = true;
 
 #endif

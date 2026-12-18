@@ -72,11 +72,6 @@ IDBResourceIdentifier::IDBResourceIdentifier(const IDBServer::IDBConnectionToCli
 {
 }
 
-IDBResourceIdentifier IDBResourceIdentifier::isolatedCopy() const
-{
-    return IDBResourceIdentifier(m_idbConnectionIdentifier, m_resourceNumber);
-}
-
 String IDBResourceIdentifier::loggingString() const
 {
     uint64_t resourceNumber = m_resourceNumber ? m_resourceNumber->toUInt64() : 0;

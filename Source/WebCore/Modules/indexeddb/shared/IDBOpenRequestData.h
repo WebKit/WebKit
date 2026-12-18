@@ -40,7 +40,6 @@ public:
     IDBOpenRequestData(const IDBOpenRequestData&) = default;
     IDBOpenRequestData(IDBOpenRequestData&&) = default;
     IDBOpenRequestData& operator=(IDBOpenRequestData&&) = default;
-    WEBCORE_EXPORT IDBOpenRequestData isolatedCopy() const;
 
     IDBConnectionIdentifier serverConnectionIdentifier() const { return m_serverConnectionIdentifier; }
     IDBResourceIdentifier requestIdentifier() const { return m_requestIdentifier; }
@@ -61,3 +60,5 @@ private:
 };
 
 } // namespace WebCore
+
+template<> inline constexpr bool WTF::isCrossThreadShareable<WebCore::IDBOpenRequestData> = true;

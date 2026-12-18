@@ -75,8 +75,6 @@ public:
     friend bool operator==(SessionID, SessionID) = default;
     bool isAlwaysOnLoggingAllowed() const { return !isEphemeral(); }
 
-    SessionID isolatedCopy() const { return *this; }
-
     explicit operator bool() const { return m_identifier; }
 
     static bool isValidSessionIDValue(uint64_t sessionID) { return sessionID != HashTableEmptyValueID && sessionID != HashTableDeletedValueID; }
@@ -102,5 +100,7 @@ template<> struct HashTraits<PAL::SessionID> : GenericHashTraits<PAL::SessionID>
 };
 
 template<> struct DefaultHash<PAL::SessionID> : SessionIDHash { };
+
+template<> inline constexpr bool isCrossThreadShareable<PAL::SessionID> = true;
 
 } // namespace WTF

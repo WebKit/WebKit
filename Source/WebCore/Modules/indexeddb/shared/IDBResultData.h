@@ -92,10 +92,6 @@ public:
     IDBResultData(IDBResultData&&) = default;
     IDBResultData& operator=(IDBResultData&&) = default;
 
-    enum IsolatedCopyTag { IsolatedCopy };
-    IDBResultData(const IDBResultData&, IsolatedCopyTag);
-    WEBCORE_EXPORT IDBResultData isolatedCopy() const;
-
     IDBResultType type() const { return m_type; }
     IDBResourceIdentifier requestIdentifier() const { return m_requestIdentifier; }
 
@@ -125,8 +121,6 @@ private:
     IDBResultData(const IDBResourceIdentifier&);
     IDBResultData(IDBResultType, const IDBResourceIdentifier&);
 
-    static void isolatedCopy(const IDBResultData& source, IDBResultData& destination);
-
     IDBResultType m_type { IDBResultType::Error };
     IDBResourceIdentifier m_requestIdentifier;
 
@@ -142,4 +136,6 @@ private:
 };
 
 } // namespace WebCore
+
+template<> inline constexpr bool WTF::isCrossThreadShareable<WebCore::IDBResultData> = true;
 

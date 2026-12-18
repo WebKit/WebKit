@@ -42,20 +42,6 @@ IDBDatabaseInfo::IDBDatabaseInfo(const String& name, uint64_t version, uint64_t 
 {
 }
 
-IDBDatabaseInfo::IDBDatabaseInfo(const IDBDatabaseInfo& other, IsolatedCopyTag)
-    : m_name(other.m_name.isolatedCopy())
-    , m_version(other.m_version)
-    , m_maxIndexID(other.m_maxIndexID)
-{
-    for (const auto& entry : borrow(other.m_objectStoreMap))
-        m_objectStoreMap.set(entry.key, entry.value.isolatedCopy());
-}
-
-IDBDatabaseInfo IDBDatabaseInfo::isolatedCopy() const
-{
-    return { *this, IDBDatabaseInfo::IsolatedCopy };
-}
-
 bool IDBDatabaseInfo::hasObjectStore(const String& name) const
 {
     for (auto& objectStore : m_objectStoreMap.values()) {

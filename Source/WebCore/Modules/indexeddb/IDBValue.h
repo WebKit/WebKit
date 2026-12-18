@@ -53,9 +53,6 @@ public:
     WEBCORE_EXPORT IDBValue& operator=(IDBValue&&);
     WEBCORE_EXPORT ~IDBValue();
 
-    void setAsIsolatedCopy(const IDBValue&);
-    WEBCORE_EXPORT IDBValue isolatedCopy() const;
-
     const ThreadSafeDataBuffer& data() const LIFETIME_BOUND { return m_data; }
     const Vector<String>& blobURLs() const LIFETIME_BOUND { return m_blobURLs; }
     const Vector<String>& blobFilePaths() const LIFETIME_BOUND { return m_blobFilePaths; }
@@ -77,3 +74,5 @@ private:
 };
 
 } // namespace WebCore
+
+template<> inline constexpr bool WTF::isCrossThreadShareable<WebCore::IDBValue> = true;

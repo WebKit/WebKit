@@ -4758,7 +4758,7 @@ IDBValue SerializedScriptValue::writeBlobsToDiskForIndexedDBSynchronously(bool i
     callOnMainThread([&protectedThis, &semaphore, &value, isEphemeral] {
         protectedThis->writeBlobsToDiskForIndexedDB(isEphemeral, [&semaphore, &value](IDBValue&& result) {
             ASSERT(isMainThread());
-            value.setAsIsolatedCopy(result);
+            value = WTF::move(result);
 
             semaphore.signal();
         });

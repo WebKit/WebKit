@@ -290,6 +290,35 @@ template<typename T, typename U> struct CrossThreadCopierBase<false, false, Obje
     }
 };
 
+class ApproximateTime;
+class ContinuousApproximateTime;
+class ContinuousTime;
+class UnbarrieredMonotonicTime;
+
+template<> inline constexpr bool isCrossThreadShareable<Seconds> = true;
+template<> inline constexpr bool isCrossThreadShareable<MediaTime> = true;
+template<> inline constexpr bool isCrossThreadShareable<WallTime> = true;
+template<> inline constexpr bool isCrossThreadShareable<MonotonicTime> = true;
+template<> inline constexpr bool isCrossThreadShareable<ApproximateTime> = true;
+template<> inline constexpr bool isCrossThreadShareable<ContinuousApproximateTime> = true;
+template<> inline constexpr bool isCrossThreadShareable<ContinuousTime> = true;
+template<> inline constexpr bool isCrossThreadShareable<ReducedResolutionSeconds> = true;
+template<> inline constexpr bool isCrossThreadShareable<UnbarrieredMonotonicTime> = true;
+
+template<typename T> requires isCrossThreadShareable<T>
+struct CrossThreadCopierBase<false, false, T> {
+    using Type = T;
+    static constexpr bool IsNeeded = false;
+    static Type copy(const Type& source)
+    {
+        return source;
+    }
+    static Type copy(Type&& source)
+    {
+        return WTF::move(source);
+    }
+};
+
 template<typename T>
 struct CrossThreadCopier : public CrossThreadCopierBase<CrossThreadCopierBaseHelper::IsEnumOrConvertibleToInteger<T>::value, CrossThreadCopierBaseHelper::IsThreadSafeRefCountedPointer<T>::value, T> {
 };

@@ -44,7 +44,7 @@
 struct _WebKitPermissionStateQuery {
     explicit _WebKitPermissionStateQuery(const WTF::String& permissionName, API::SecurityOrigin& origin, CompletionHandler<void(std::optional<WebCore::PermissionState>)>&& completionHandler)
         : permissionName(makeUTF8CString(permissionName))
-        , securityOrigin(webkitSecurityOriginCreate(origin.securityOrigin().isolatedCopy()))
+        , securityOrigin(webkitSecurityOriginCreate(WebCore::SecurityOriginData { origin.securityOrigin() }))
         , completionHandler(WTF::move(completionHandler))
     {
     }

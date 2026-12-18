@@ -41,19 +41,15 @@ class IDBKeyData {
 public:
     struct Date {
         double value { 0.0 };
-        Date isolatedCopy() const { return { value }; }
     };
-    struct Min { Min isolatedCopy() const { return { }; } };
-    struct Max { Max isolatedCopy() const { return { }; } };
-    struct Invalid { Invalid isolatedCopy() const { return { }; } };
+    struct Min { };
+    struct Max { };
+    struct Invalid { };
     using ValueVariant = Variant<std::nullptr_t, Invalid, Vector<IDBKeyData>, String, double, Date, ThreadSafeDataBuffer, Min, Max>;
-
-    enum IsolatedCopyTag { IsolatedCopy };
 
     IDBKeyData() = default;
     IDBKeyData(ValueVariant&& value)
         : m_value(WTF::move(value)) { }
-    IDBKeyData(const IDBKeyData&, IsolatedCopyTag);
     IDBKeyData(bool isPlaceholder, ValueVariant&& value)
         : m_isPlaceholder(isPlaceholder)
         , m_value(WTF::move(value)) { }
@@ -82,8 +78,6 @@ public:
     }
 
     WEBCORE_EXPORT RefPtr<IDBKey> maybeCreateIDBKey() const;
-
-    WEBCORE_EXPORT IDBKeyData isolatedCopy() const;
 
     WEBCORE_EXPORT void encode(KeyedEncoder&) const;
     [[nodiscard]] WEBCORE_EXPORT static bool decode(KeyedDecoder&, IDBKeyData&);
@@ -192,3 +186,5 @@ struct IDBKeyDataHashTraits : public WTF::CustomHashTraits<IDBKeyData> {
 using IDBKeyDataSet = StdSet<IDBKeyData>;
 
 } // namespace WebCore
+
+template<> inline constexpr bool WTF::isCrossThreadShareable<WebCore::IDBKeyData> = true;

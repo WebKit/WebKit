@@ -50,8 +50,6 @@ public:
     {
     }
     const RetainPtr<SecTrustRef>& trust() const LIFETIME_BOUND { return m_trust; }
-    CertificateInfo isolatedCopy() const { return *this; }
-
     WEBCORE_EXPORT bool containsNonRootSHA1SignedCertificate() const;
 
     WEBCORE_EXPORT std::optional<CertificateSummary> summary() const;
@@ -77,3 +75,5 @@ private:
 WEBCORE_EXPORT bool certificatesMatch(SecTrustRef, SecTrustRef);
 
 } // namespace WebCore
+
+template<> inline constexpr bool WTF::isCrossThreadShareable<WebCore::CertificateInfo> = true;

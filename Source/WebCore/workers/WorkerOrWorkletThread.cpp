@@ -131,7 +131,7 @@ void WorkerOrWorkletThread::workerOrWorkletThread()
 
 #if ENABLE(WEBDRIVER_BIDI)
         if (auto callback = WTF::move(m_globalScopeCreatedCallback))
-            callback(protect(globalScope())->securityOrigin()->data().isolatedCopy());
+            callback(SecurityOriginData { protect(globalScope())->securityOrigin()->data() });
 #endif
 
         String exceptionMessage;
@@ -182,7 +182,7 @@ void WorkerOrWorkletThread::workerOrWorkletThread()
 
 #if ENABLE(WEBDRIVER_BIDI)
     if (auto callback = WTF::move(m_globalScopeCreatedCallback))
-        callback(protect(globalScope())->securityOrigin()->data().isolatedCopy());
+        callback(SecurityOriginData { protect(globalScope())->securityOrigin()->data() });
 #endif
 
     if (shouldWaitForWebInspectorOnStartup()) {

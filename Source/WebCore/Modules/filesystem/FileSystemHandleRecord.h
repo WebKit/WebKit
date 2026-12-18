@@ -36,9 +36,8 @@ struct FileSystemHandleRecord {
     FileSystemHandleKind kind;
     String path;
     String name;
-
-    FileSystemHandleRecord isolatedCopy() const & { return { identifier, kind, path.isolatedCopy(), name.isolatedCopy() }; }
-    FileSystemHandleRecord isolatedCopy() && { return { identifier, kind, WTF::move(path).isolatedCopy(), WTF::move(name).isolatedCopy() }; }
 };
 
 } // namespace WebCore
+
+template<> inline constexpr bool WTF::isCrossThreadShareable<WebCore::FileSystemHandleRecord> = true;

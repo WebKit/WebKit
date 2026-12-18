@@ -39,8 +39,6 @@ struct ClientOrigin {
 
     friend bool operator==(const ClientOrigin&, const ClientOrigin&) = default;
 
-    ClientOrigin isolatedCopy() const & { return { topOrigin.isolatedCopy(), clientOrigin.isolatedCopy() }; }
-    ClientOrigin isolatedCopy() && { return { WTF::move(topOrigin).isolatedCopy(), WTF::move(clientOrigin).isolatedCopy() }; }
     bool isRelated(const SecurityOriginData& other) const { return topOrigin == other || clientOrigin == other; }
 
     RegistrableDomain clientRegistrableDomain() const { return RegistrableDomain::uncheckedCreateFromHost(clientOrigin.host()); }
@@ -66,5 +64,7 @@ template<> struct HashTraits<WebCore::ClientOrigin> : GenericHashTraits<WebCore:
     static void constructDeletedValue(WebCore::ClientOrigin& slot) { new (NotNull, &slot.topOrigin) WebCore::SecurityOriginData(WTF::HashTableDeletedValue); }
     static bool isDeletedValue(const WebCore::ClientOrigin& slot) { return slot.topOrigin.isHashTableDeletedValue(); }
 };
+
+template<> inline constexpr bool isCrossThreadShareable<WebCore::ClientOrigin> = true;
 
 } // namespace WTF

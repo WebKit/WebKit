@@ -187,6 +187,9 @@ template<> struct DefaultHash<RefPtr<StringImpl>>;
 template<> struct DefaultHash<StringImpl*>;
 template<> struct DefaultHash<URL>;
 
+// Specialize to true for types whose plain copies can be sent to another thread.
+template<typename> inline constexpr bool isCrossThreadShareable = false;
+
 template<typename> struct RawValueTraits;
 template<typename> struct EnumTraits;
 template<typename> struct EnumTraitsForPersistence;

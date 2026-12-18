@@ -38,7 +38,6 @@ public:
     PublicSuffix() = default;
     bool isValid() const { return !m_string.isEmpty(); }
     const String& string() const LIFETIME_BOUND { return m_string; }
-    PublicSuffix isolatedCopy() const { return fromRawString(crossThreadCopy(m_string)); }
 
     PublicSuffix(WTF::HashTableDeletedValueType)
         : m_string(WTF::HashTableDeletedValue) { }
@@ -64,5 +63,7 @@ namespace WTF {
 
 template<> struct DefaultHash<WebCore::PublicSuffix> : WebCore::PublicSuffix::PublicSuffixHash { };
 template<> struct HashTraits<WebCore::PublicSuffix> : SimpleClassHashTraits<WebCore::PublicSuffix> { };
+
+template<> inline constexpr bool isCrossThreadShareable<WebCore::PublicSuffix> = true;
 
 } // namespace WTF

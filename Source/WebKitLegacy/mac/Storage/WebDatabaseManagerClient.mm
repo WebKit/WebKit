@@ -108,7 +108,7 @@ public:
 
     DidModifyOriginData(WebDatabaseManagerClient& client, const WebCore::SecurityOriginData& origin)
         : client(client)
-        , origin(origin.isolatedCopy())
+        , origin(origin)
     {
     }
 
