@@ -884,6 +884,7 @@ SERIALIZATION_DESCRIPTION_FILES = \
 	Shared/ServiceWorkerTimingInfo.serialization.in \
 	Shared/SessionState.serialization.in \
 	Shared/ShareableSpatialImage.serialization.in \
+	Shared/SharedVideoFrame.serialization.in \
 	Shared/SyntheticEditingCommandType.serialization.in \
 	Shared/TextFlags.serialization.in \
 	Shared/TextAnimationTypes.serialization.in \
@@ -1033,7 +1034,6 @@ SERIALIZATION_DESCRIPTION_FILES = \
 	Shared/XR/XRSystem.serialization.in \
 	Shared/WebUserContentControllerDataTypes.serialization.in \
 	UIProcess/Extensions/WebExtension.serialization.in \
-	WebProcess/GPU/webrtc/SharedVideoFrame.serialization.in \
 	WebProcess/Media/RemoteMediaSessionState.serialization.in \
 	WebProcess/MediaStream/MediaDeviceSandboxExtensions.serialization.in \
 	WebProcess/Model/ModelProcessConnectionInfo.serialization.in \

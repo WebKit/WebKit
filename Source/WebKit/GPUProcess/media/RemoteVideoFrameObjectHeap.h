@@ -45,7 +45,11 @@ class VideoFrame;
 namespace WebKit {
 
 // Holds references to all VideoFrame instances that are mapped from GPU process to Web process.
-class RemoteVideoFrameObjectHeap final : public IPC::WorkQueueMessageReceiver<WTF::DestructionThread::Any> {
+class RemoteVideoFrameObjectHeap final : public IPC::WorkQueueMessageReceiver<WTF::DestructionThread::Any>
+#if PLATFORM(COCOA)
+    , public SharedVideoFrameObjectHeap
+#endif
+{
 public:
     static Ref<RemoteVideoFrameObjectHeap> create(Ref<IPC::Connection>&&);
     ~RemoteVideoFrameObjectHeap();
@@ -58,7 +62,9 @@ public:
     RemoteVideoFrameReference add(Ref<WebCore::VideoFrame>&&);
     // Adds `frame` under `reference`.
     void add(RemoteVideoFrameReference, Ref<WebCore::VideoFrame>&&);
-    RefPtr<WebCore::VideoFrame> get(RemoteVideoFrameReadReference&&);
+#if PLATFORM(COCOA)
+    RefPtr<WebCore::VideoFrame> get(RemoteVideoFrameReadReference&&) final;
+#endif
 
     void stopListeningForIPC(Ref<RemoteVideoFrameObjectHeap>&&) { close(); }
     void lowMemoryHandler();

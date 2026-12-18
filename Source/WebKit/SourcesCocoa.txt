@@ -171,6 +171,7 @@ Shared/APIWebArchive.mm @nonARC
 Shared/APIWebArchiveResource.mm @nonARC
 Shared/JavaScriptEvaluationResult.mm @nonARC
 Shared/DocumentEditingContext.mm @nonARC
+Shared/SharedVideoFrame.cpp
 Shared/VisibleContentRectUpdateInfo.cpp
 Shared/WebSQLiteDatabaseTracker.cpp
 
@@ -263,7 +264,6 @@ Shared/RemoteLayerTree/RemoteScrollingCoordinatorTransaction.cpp
 Shared/RemoteLayerTree/RemoteScrollingUIState.cpp
 
 WebProcess/Model/WebModelPlayer.mm
-WebProcess/GPU/webrtc/SharedVideoFrame.cpp
 
 UIProcess/_WKWebViewPrintFormatter.mm @nonARC
 UIProcess/ApplicationStateTracker.mm @nonARC
@@ -834,6 +834,7 @@ WebProcess/GPU/media/cocoa/MediaPlayerPrivateRemoteCocoa.mm @nonARC
 WebProcess/GPU/media/cocoa/VideoLayerRemoteCocoa.mm @nonARC
 WebProcess/GPU/media/ios/RemoteMediaSessionHelper.cpp
 WebProcess/GPU/webrtc/AudioMediaStreamTrackRendererInternalUnitManager.cpp
+WebProcess/GPU/webrtc/SharedVideoFrameWriterWebProcess.cpp
 
 WebProcess/InjectedBundle/API/c/WKBundlePageBanner.cpp
 

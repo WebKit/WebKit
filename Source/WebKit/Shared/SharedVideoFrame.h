@@ -34,6 +34,7 @@
 #include <WebCore/ProcessIdentity.h>
 #include <WebCore/SharedMemory.h>
 #include <atomic>
+#include <wtf/AbstractRefCounted.h>
 #include <wtf/Atomics.h>
 #include <wtf/MediaTime.h>
 #include <wtf/RefPtr.h>
@@ -62,7 +63,14 @@ class VideoFrameBuffer;
 
 namespace WebKit {
 
-class RemoteVideoFrameObjectHeap;
+// Lets the reader resolve frame references without depending on the GPU process's RemoteVideoFrameObjectHeap.
+class SharedVideoFrameObjectHeap : public AbstractRefCounted {
+public:
+    virtual RefPtr<WebCore::VideoFrame> get(RemoteVideoFrameReadReference&&) = 0;
+
+protected:
+    virtual ~SharedVideoFrameObjectHeap() = default;
+};
 
 struct SharedVideoFrame {
     MediaTime time;
@@ -81,10 +89,12 @@ public:
     ~SharedVideoFrameWriter();
     SharedVideoFrameWriter& operator=(SharedVideoFrameWriter&&);
 
+    std::optional<SharedVideoFrame::Buffer> writeBuffer(CVPixelBufferRef, NOESCAPE const Function<void(IPC::Semaphore&)>&, NOESCAPE const Function<void(WebCore::SharedMemory::Handle&&)>&, bool canSendIOSurface = true);
+
+    // Defined in WebProcess/: only the Web process calls these, and they use its RemoteVideoFrameProxy.
     // The IPC::Connection is the GPU process connection that the result is sent on, directly or through a stream
     // created on it. Writing a RemoteVideoFrameProxy of another connection fails.
     std::optional<SharedVideoFrame> write(const WebCore::VideoFrame&, const IPC::Connection&, NOESCAPE const Function<void(IPC::Semaphore&)>&, NOESCAPE const Function<void(WebCore::SharedMemory::Handle&&)>&);
-    std::optional<SharedVideoFrame::Buffer> writeBuffer(CVPixelBufferRef, NOESCAPE const Function<void(IPC::Semaphore&)>&, NOESCAPE const Function<void(WebCore::SharedMemory::Handle&&)>&, bool canSendIOSurface = true);
 #if USE(LIBWEBRTC)
     std::optional<SharedVideoFrame::Buffer> writeBuffer(const webrtc::VideoFrame&, const IPC::Connection&, NOESCAPE const Function<void(IPC::Semaphore&)>&, NOESCAPE const Function<void(WebCore::SharedMemory::Handle&&)>&);
 #endif
@@ -101,6 +111,7 @@ private:
     bool prepareWriting(const WebCore::SharedVideoFrameInfo&, NOESCAPE const Function<void(IPC::Semaphore&)>&, NOESCAPE const Function<void(WebCore::SharedMemory::Handle&&)>&);
 
 #if USE(LIBWEBRTC)
+    // Defined in WebProcess/ with its callers.
     std::optional<SharedVideoFrame::Buffer> writeBuffer(webrtc::VideoFrameBuffer&, bool isFullRange, NOESCAPE const Function<void(IPC::Semaphore&)>&, NOESCAPE const Function<void(WebCore::SharedMemory::Handle&&)>&);
 #endif
     void signalInCaseOfError();
@@ -123,7 +134,7 @@ public:
     ~SharedVideoFrameReader();
 
     enum class UseIOSurfaceBufferPool : bool { No, Yes };
-    explicit SharedVideoFrameReader(RefPtr<RemoteVideoFrameObjectHeap>&&, const WebCore::ProcessIdentity& = { }, UseIOSurfaceBufferPool = UseIOSurfaceBufferPool::Yes);
+    explicit SharedVideoFrameReader(RefPtr<SharedVideoFrameObjectHeap>&&, const WebCore::ProcessIdentity& = { }, UseIOSurfaceBufferPool = UseIOSurfaceBufferPool::Yes);
     SharedVideoFrameReader();
 
     void setSemaphore(IPC::Semaphore&& semaphore) { m_semaphore = WTF::move(semaphore); }
@@ -136,7 +147,7 @@ private:
     CVPixelBufferPoolRef pixelBufferPool(const WebCore::SharedVideoFrameInfo&);
     RetainPtr<CVPixelBufferRef> readBufferFromSharedMemory();
 
-    const RefPtr<RemoteVideoFrameObjectHeap> m_objectHeap;
+    const RefPtr<SharedVideoFrameObjectHeap> m_objectHeap;
     WebCore::ProcessIdentity m_resourceOwner;
     UseIOSurfaceBufferPool m_useIOSurfaceBufferPool { UseIOSurfaceBufferPool::No };
     std::optional<IPC::Semaphore> m_semaphore;

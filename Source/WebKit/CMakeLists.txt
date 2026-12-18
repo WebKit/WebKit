@@ -569,6 +569,7 @@ set(WebKit_SERIALIZATION_IN_FILES
     Shared/ServiceWorkerTimingInfo.serialization.in
     Shared/SessionState.serialization.in
     Shared/ShareableSpatialImage.serialization.in
+    Shared/SharedVideoFrame.serialization.in
     Shared/SyntheticEditingCommandType.serialization.in
     Shared/TextFlags.serialization.in
     Shared/TextManipulationParameters.serialization.in
@@ -750,8 +751,6 @@ set(WebKit_SERIALIZATION_IN_FILES
     Shared/graphics/RemoteImageBufferSetConfiguration.serialization.in
 
     UIProcess/Extensions/WebExtension.serialization.in
-
-    WebProcess/GPU/webrtc/SharedVideoFrame.serialization.in
 
     WebProcess/Media/RemoteMediaSessionState.serialization.in
 

@@ -29,26 +29,15 @@
 #if ENABLE(GPU_PROCESS) && PLATFORM(COCOA) && ENABLE(VIDEO)
 
 #include "Logging.h"
-#include "RemoteVideoFrameObjectHeap.h"
-#include "RemoteVideoFrameProxy.h"
 #include <WebCore/CVUtilities.h>
 #include <WebCore/IOSurface.h>
 #include <WebCore/PixelBufferConverterCV.h>
 #include <WebCore/PlanarImageConverterCV.h>
 #include <WebCore/SharedVideoFrameInfo.h>
 #include <WebCore/VideoFrameCV.h>
-#include <WebCore/VideoFrameLibWebRTC.h>
 #include <wtf/RuntimeApplicationChecks.h>
 #include <wtf/Scope.h>
 #include <wtf/TZoneMallocInlines.h>
-
-#if USE(LIBWEBRTC)
-
-WTF_IGNORE_WARNINGS_IN_THIRD_PARTY_CODE_BEGIN
-#include <webrtc/webkit_sdk/WebKit/WebKitUtilities.h>
-WTF_IGNORE_WARNINGS_IN_THIRD_PARTY_CODE_END
-
-#endif
 
 #include <pal/cf/CoreMediaSoftLink.h>
 #include <WebCore/CoreVideoSoftLink.h>
@@ -114,35 +103,6 @@ bool SharedVideoFrameWriter::prepareWriting(const SharedVideoFrameInfo& info, NO
     return true;
 }
 
-std::optional<SharedVideoFrame> SharedVideoFrameWriter::write(const VideoFrame& frame, const IPC::Connection& connection, NOESCAPE const Function<void(IPC::Semaphore&)>& newSemaphoreCallback, NOESCAPE const Function<void(SharedMemory::Handle&&)>& newMemoryCallback)
-{
-    auto buffer = writeBuffer(frame, connection, newSemaphoreCallback, newMemoryCallback);
-    if (!buffer)
-        return { };
-    return SharedVideoFrame { frame.presentationTime(), frame.isMirrored(), frame.rotation(), frame.colorSpace(), frame.shouldIgnoreAlpha(), WTF::move(*buffer) };
-}
-
-std::optional<SharedVideoFrame::Buffer> SharedVideoFrameWriter::writeBuffer(const VideoFrame& frame, const IPC::Connection& connection, NOESCAPE const Function<void(IPC::Semaphore&)>& newSemaphoreCallback, NOESCAPE const Function<void(SharedMemory::Handle&&)>& newMemoryCallback)
-{
-    if (auto* frameProxy = dynamicDowncast<RemoteVideoFrameProxy>(frame)) {
-        // The frames of another GPU process are not in the GPU process of `connection`.
-        auto reference = frameProxy->newReadReference(connection);
-        if (!reference)
-            return { };
-        return WTF::move(*reference);
-    }
-
-#if USE(LIBWEBRTC)
-    if (RefPtr webrtcFrame = dynamicDowncast<VideoFrameLibWebRTC>(frame)) {
-        auto buffer = webrtcFrame->buffer();
-        if (buffer->type() == webrtc::VideoFrameBuffer::Type::kI420 || buffer->type() == webrtc::VideoFrameBuffer::Type::kI010)
-            return writeBuffer(*buffer, webrtcFrame->colorSpace().fullRange.value_or(false), newSemaphoreCallback, newMemoryCallback);
-    }
-#endif
-
-    return writeBuffer(protect(frame.pixelBuffer()).get(), newSemaphoreCallback, newMemoryCallback);
-}
-
 std::optional<SharedVideoFrame::Buffer> SharedVideoFrameWriter::writeBuffer(CVPixelBufferRef pixelBuffer, NOESCAPE const Function<void(IPC::Semaphore&)>& newSemaphoreCallback, NOESCAPE const Function<void(SharedMemory::Handle&&)>& newMemoryCallback, bool canUseIOSurface)
 {
     if (!pixelBuffer)
@@ -180,36 +140,6 @@ std::optional<SharedVideoFrame::Buffer> SharedVideoFrameWriter::writeBuffer(CVPi
     return nullptr;
 }
 
-#if USE(LIBWEBRTC)
-std::optional<SharedVideoFrame::Buffer> SharedVideoFrameWriter::writeBuffer(const webrtc::VideoFrame& frame, const IPC::Connection& connection, NOESCAPE const Function<void(IPC::Semaphore&)>& newSemaphoreCallback, NOESCAPE const Function<void(SharedMemory::Handle&&)>& newMemoryCallback)
-{
-    if (auto* provider = webrtc::videoFrameBufferProvider(frame))
-        return writeBuffer(*static_cast<VideoFrame*>(provider), connection, newSemaphoreCallback, newMemoryCallback);
-
-    if (auto pixelBuffer = adoptCF(webrtc::copyPixelBufferForFrame(frame)))
-        return writeBuffer(pixelBuffer.get(), newSemaphoreCallback, newMemoryCallback);
-
-    auto colorSpace = frame.color_space();
-    bool isFullRange = colorSpace && colorSpace->range() == webrtc::ColorSpace::RangeID::kFull;
-    return writeBuffer(*frame.video_frame_buffer(), isFullRange, newSemaphoreCallback, newMemoryCallback);
-}
-
-std::optional<SharedVideoFrame::Buffer> SharedVideoFrameWriter::writeBuffer(webrtc::VideoFrameBuffer& frameBuffer, bool isFullRange, NOESCAPE const Function<void(IPC::Semaphore&)>& newSemaphoreCallback, NOESCAPE const Function<void(SharedMemory::Handle&&)>& newMemoryCallback)
-{
-    auto scope = makeScopeExit([this] { signalInCaseOfError(); });
-
-    auto info = SharedVideoFrameInfo::fromVideoFrameBuffer(frameBuffer, isFullRange);
-    if (!prepareWriting(info, newSemaphoreCallback, newMemoryCallback))
-        return { };
-
-    if (!info.writeVideoFrameBuffer(frameBuffer, m_storage->mutableSpan()))
-        return { };
-
-    scope.release();
-    return nullptr;
-}
-#endif
-
 void SharedVideoFrameWriter::signalInCaseOfError()
 {
     if (!m_shouldSignalInCaseOfError)
@@ -226,7 +156,7 @@ void SharedVideoFrameWriter::disable()
 
 WTF_MAKE_TZONE_ALLOCATED_IMPL(SharedVideoFrameReader);
 
-SharedVideoFrameReader::SharedVideoFrameReader(RefPtr<RemoteVideoFrameObjectHeap>&& objectHeap, const ProcessIdentity& resourceOwner, UseIOSurfaceBufferPool useIOSurfaceBufferPool)
+SharedVideoFrameReader::SharedVideoFrameReader(RefPtr<SharedVideoFrameObjectHeap>&& objectHeap, const ProcessIdentity& resourceOwner, UseIOSurfaceBufferPool useIOSurfaceBufferPool)
     : m_objectHeap(WTF::move(objectHeap))
     , m_resourceOwner(resourceOwner)
     , m_useIOSurfaceBufferPool(useIOSurfaceBufferPool)

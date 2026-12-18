@@ -423,6 +423,7 @@ $(PROJECT_DIR)/Shared/ServiceWorkerTimingInfo.serialization.in
 $(PROJECT_DIR)/Shared/SessionState.serialization.in
 $(PROJECT_DIR)/Shared/ShareableSpatialImage.serialization.in
 $(PROJECT_DIR)/Shared/Shared/EditorState.serialization.in
+$(PROJECT_DIR)/Shared/SharedVideoFrame.serialization.in
 $(PROJECT_DIR)/Shared/SyntheticEditingCommandType.serialization.in
 $(PROJECT_DIR)/Shared/TextAnimationType.serialization.in
 $(PROJECT_DIR)/Shared/TextAnimationTypes.serialization.in
@@ -719,7 +720,6 @@ $(PROJECT_DIR)/WebProcess/GPU/webrtc/LibWebRTCRemoteCodecs.messages.in
 $(PROJECT_DIR)/WebProcess/GPU/webrtc/RemoteVideoFrameObjectHeapProxy.messages.in
 $(PROJECT_DIR)/WebProcess/GPU/webrtc/RemoteVideoFrameObjectHeapProxyProcessor.messages.in
 $(PROJECT_DIR)/WebProcess/GPU/webrtc/SampleBufferDisplayLayer.messages.in
-$(PROJECT_DIR)/WebProcess/GPU/webrtc/SharedVideoFrame.serialization.in
 $(PROJECT_DIR)/WebProcess/Geolocation/WebGeolocationManager.messages.in
 $(PROJECT_DIR)/WebProcess/Inspector/RemoteWebInspectorUI.messages.in
 $(PROJECT_DIR)/WebProcess/Inspector/WasmDebuggerDispatcher.messages.in
