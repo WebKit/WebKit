@@ -145,10 +145,7 @@ extension WKSharingServicePickerDelegate {
             return
         }
 
-        var pasteboardTypes = WebKit.WebPageProxy.PasteboardTypeNames()
-        for type in types {
-            pasteboardTypes.append(consuming: WTF.String(type))
-        }
+        let pasteboardTypes = WebKit.WebPageProxy.PasteboardTypeNames(types.lazy.map { WTF.String($0) })
 
         // FIXME: Pass `data.span` directly once rdar://193716908 is fixed. Swift rejects a span of a `let` that's
         // initialized later, as `data` is above.

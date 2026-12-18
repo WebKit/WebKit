@@ -52,7 +52,6 @@ namespace WTF {
 // Common byte-buffer specializations, named so they can be referenced from Swift.
 using SpanUInt8 = std::span<const uint8_t>;
 using MutableSpanUInt8 = std::span<uint8_t>;
-using VectorUInt8 = Vector<uint8_t>;
 
 // EscapableByteSpan is a stack-only control block over a span of bytes owned elsewhere
 // (typically a Vector on the C++ stack). It lets Swift borrow C++ bytes with no copy

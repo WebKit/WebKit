@@ -15,6 +15,7 @@
 		07E5C1A42F43000100A1B2C3 /* WTFMainThread+Extras.swift in Sources */ = {isa = PBXBuildFile; fileRef = 07E5C1A32F43000100A1B2C3 /* WTFMainThread+Extras.swift */; };
 		07E5C1B22F43000100A1B2C3 /* WTFString+Extras.swift in Sources */ = {isa = PBXBuildFile; fileRef = 07E5C1B12F43000100A1B2C3 /* WTFString+Extras.swift */; };
 		07E5C1B42F43000100A1B2C3 /* rdar150228472.swift in Sources */ = {isa = PBXBuildFile; fileRef = 07E5C1B32F43000100A1B2C3 /* rdar150228472.swift */; };
+		07E5C1C22F43000100A1B2C3 /* WTFVector+Extras.swift in Sources */ = {isa = PBXBuildFile; fileRef = 07E5C1C12F43000100A1B2C3 /* WTFVector+Extras.swift */; };
 		07F5EA6F2EE8A7630085B185 /* generate-tapi-filelist.py in Headers */ = {isa = PBXBuildFile; fileRef = DD28DF2329D368BD00BBB459 /* generate-tapi-filelist.py */; settings = {ATTRIBUTES = (Private, ); }; };
 		07F5EA702EE8A7660085B185 /* GenerateModuleVerifierInputsTask.py in Headers */ = {isa = PBXBuildFile; fileRef = 076382182EE550F300DB47BC /* GenerateModuleVerifierInputsTask.py */; settings = {ATTRIBUTES = (Private, ); }; };
 		07F5EA712EE8A76A0085B185 /* library-modules-verifier.py in Headers */ = {isa = PBXBuildFile; fileRef = 077FEABB2EE007FF0071F92D /* library-modules-verifier.py */; settings = {ATTRIBUTES = (Private, ); }; };
@@ -1190,6 +1191,7 @@
 		07E5C1A32F43000100A1B2C3 /* WTFMainThread+Extras.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "WTFMainThread+Extras.swift"; sourceTree = "<group>"; };
 		07E5C1B12F43000100A1B2C3 /* WTFString+Extras.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "WTFString+Extras.swift"; sourceTree = "<group>"; };
 		07E5C1B32F43000100A1B2C3 /* rdar150228472.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = rdar150228472.swift; sourceTree = "<group>"; };
+		07E5C1C12F43000100A1B2C3 /* WTFVector+Extras.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "WTFVector+Extras.swift"; sourceTree = "<group>"; };
 		0F0C03CF29981BEB0064230A /* EmbeddedFixedVector.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; path = EmbeddedFixedVector.cpp; sourceTree = "<group>"; };
 		0F0C03D7299820EB0064230A /* WeakPtr.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; path = WeakPtr.cpp; sourceTree = "<group>"; };
 		0F0C03E6299828E50064230A /* BloomFilter.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; path = BloomFilter.cpp; sourceTree = "<group>"; };
@@ -3000,6 +3002,7 @@
 				E36BA9DC29E275DB00300057 /* WTFProcess.cpp */,
 				E36BA9DD29E275DB00300057 /* WTFProcess.h */,
 				A36E16F7216FF828008DD87E /* WTFSemaphore.h */,
+				07E5C1C12F43000100A1B2C3 /* WTFVector+Extras.swift */,
 				145DE2872CE95CE700F9F1D2 /* ZippedRange.h */,
 				7A3E0A012E9F000100C0FFEE /* Zmij.cpp */,
 			);
@@ -4865,6 +4868,7 @@
 				E36BA9DE29E275DB00300057 /* WTFProcess.cpp in Sources */,
 				07E5C1B22F43000100A1B2C3 /* WTFString+Extras.swift in Sources */,
 				A8A47445151A825B004123FF /* WTFString.cpp in Sources */,
+				07E5C1C22F43000100A1B2C3 /* WTFVector+Extras.swift in Sources */,
 				7A3E0A022E9F000100C0FFEE /* Zmij.cpp in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;

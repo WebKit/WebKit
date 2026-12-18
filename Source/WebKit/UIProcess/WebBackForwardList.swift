@@ -32,28 +32,6 @@ import wtf
 // RefPtr.get() and friends frequently; this is functionally similar to force
 // unwrapping so that's been retained.
 
-// rdar://164119356 may allow us to automate some of these conformances
-// using SWIFT_CONFORMS_TO_PROTOCOL
-extension WebKit.RefFrameState: CxxRef {
-    typealias Pointee = WebKit.FrameState
-}
-
-extension WebKit.RefWebBackForwardListItem: CxxRef {
-    typealias Pointee = WebKit.WebBackForwardListItem
-}
-
-extension WebKit.VectorRefFrameState: CxxRefVector {
-    typealias Element = WebKit.RefFrameState
-}
-
-extension WebKit.BackForwardListItemVector: CxxRefVector {
-    typealias Element = WebKit.RefWebBackForwardListItem
-}
-
-extension WebKit.VectorBackForwardListItemState: CxxVector {
-    typealias Element = WebKit.BackForwardListItemState
-}
-
 extension WebKit.WebBackForwardListItem {
     #if hasAttribute(diagnose)
     @diagnose(DeprecatedDeclaration, as: ignored, reason: "Uses __urlUnsafe() until Swift 6.5 is required")
@@ -269,7 +247,10 @@ final class WebBackForwardList {
             .log(
                 "(Back/Forward) WebBackForwardList \(String(describing: ObjectIdentifier(self)), privacy: .public) added an item. Current size \(self.entries.count), current index \(unwrappedCurrentIndex), threw away \(removedItems.count) items"
             )
-        page.didChangeBackForwardList(newItem, consuming: WebKit.BackForwardListItemVector(array: removedItems))
+        page.didChangeBackForwardList(
+            newItem,
+            consuming: WebKit.BackForwardListItemVector(removedItems.lazy.map { WebKit.RefWebBackForwardListItem($0) })
+        )
     }
 
     @used
@@ -330,7 +311,10 @@ final class WebBackForwardList {
             .log(
                 "(Back/Forward) WebBackForwardList \(String(describing: ObjectIdentifier(self)), privacy: .public) going to item \(String(item.identifier().toString()) ?? "", privacy: .public), is now at index \(targetIndex)"
             )
-        page.didChangeBackForwardList(Optional.none, consuming: WebKit.BackForwardListItemVector(array: removedItems))
+        page.didChangeBackForwardList(
+            Optional.none,
+            consuming: WebKit.BackForwardListItemVector(removedItems.lazy.map { WebKit.RefWebBackForwardListItem($0) })
+        )
     }
 
     @used
@@ -686,7 +670,10 @@ final class WebBackForwardList {
 
         let entriesCopy = entries
         entries.removeAll()
-        page.didChangeBackForwardList(Optional.none, consuming: WebKit.BackForwardListItemVector(array: entriesCopy))
+        page.didChangeBackForwardList(
+            Optional.none,
+            consuming: WebKit.BackForwardListItemVector(entriesCopy.lazy.map { WebKit.RefWebBackForwardListItem($0) })
+        )
     }
 
     @used
@@ -731,7 +718,10 @@ final class WebBackForwardList {
         currentIndex = 0
         entries.removeAll()
         entries.append(unwrappedCurrentItem)
-        page.didChangeBackForwardList(nil, consuming: WebKit.BackForwardListItemVector(array: removedItems))
+        page.didChangeBackForwardList(
+            nil,
+            consuming: WebKit.BackForwardListItemVector(removedItems.lazy.map { WebKit.RefWebBackForwardListItem($0) })
+        )
     }
 
     @used
@@ -1444,7 +1434,7 @@ final class WebBackForwardList {
         frameID: WebCore.FrameIdentifier
     ) -> WebKit.VectorRefFrameState {
         guard let webPageProxy = page.get(), frameOnPage(frameID) != nil else {
-            return WebKit.VectorRefFrameState(array: [])
+            return WebKit.VectorRefFrameState()
         }
 
         let process = WebKit.WebProcessProxy.fromConnection(connection)
@@ -1454,7 +1444,7 @@ final class WebBackForwardList {
                 frameStates.append(frameItem.copyFrameStateWithChildrenForProcess(webPageProxy, process.ptr()).ptr())
             }
         }
-        return WebKit.VectorRefFrameState(array: frameStates)
+        return WebKit.VectorRefFrameState(frameStates.lazy.map { WebKit.RefFrameState($0) })
     }
 
     @MainActor

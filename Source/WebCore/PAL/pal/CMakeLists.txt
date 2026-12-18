@@ -113,6 +113,8 @@ if (SWIFT_REQUIRED AND APPLE)
 
     webkit_target_add_swift_options(PAL
         "-library-level spi"
+        # WTF's Swift module, which shadows the wtf Clang module.
+        "-I$<TARGET_PROPERTY:WTF,BINARY_DIR>"
         "-Xcc -I${PAL_FRAMEWORK_HEADERS_DIR}"
         "-Xcc -I${WTF_FRAMEWORK_HEADERS_DIR}"
         "-Xcc -I${bmalloc_FRAMEWORK_HEADERS_DIR}"

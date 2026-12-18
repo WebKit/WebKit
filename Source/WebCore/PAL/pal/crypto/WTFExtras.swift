@@ -27,8 +27,8 @@ import wtf
 
 // EscapableByteSpan exposes borrowed C++ bytes to Foundation/CryptoKit consumers with
 // no copy. The remaining `unsafe` uses are the UnsafeRawBufferPointer that
-// ContiguousBytes' own signature demands, the non-null substitution for an empty buffer,
-// and the output copy; a copy that outlives the borrow crashes when the borrow ends.
+// ContiguousBytes' own signature demands and the non-null substitution for an empty
+// buffer; a copy that outlives the borrow crashes when the borrow ends.
 
 extension WTF.EscapableByteSpan: ContiguousBytes {
     /// Calls `body` with a raw buffer pointer over the borrowed bytes, valid only for the call.
@@ -118,38 +118,5 @@ extension WTF.EscapableByteSpan {
     /// the borrow is empty (see the note on NonNullBytes).
     public var asNonNullBytes: NonNullBytes {
         NonNullBytes(self)
-    }
-}
-
-/// Copies the bytes of any `ContiguousBytes` into a new `Vector<uint8_t>`.
-///
-/// This is the crypto *output* counterpart to `WTF.EscapableByteSpan` (the input
-/// borrow): the destination Vector is allocated here at exactly the source's
-/// byte count and owned by the result, so there is no borrow, lifetime
-/// dependency, or aliasing, and copyMemory traps if the counts ever disagree.
-///
-/// This is a free function rather than a `WTF.VectorUInt8` initializer/extension
-/// on purpose: a public Swift *extension* on the C++ class-template specialization
-/// Vector<uint8_t> emits unparseable synthesized names (`_CUnsignedLong_0`) into
-/// the verified module interface (rdar://181593806). A function that merely
-/// *returns* the type prints the `VectorUInt8` typealias and verifies cleanly.
-// FIXME: (rdar://194511990) Remove this @diagnose and use data() instead of __dataUnsafe() once Swift 6.5 is required.
-#if hasAttribute(diagnose)
-@diagnose(DeprecatedDeclaration, as: ignored, reason: "Uses __dataUnsafe() until Swift 6.5 is required")
-#endif
-public func makeVectorUInt8(copying bytes: some ContiguousBytes) -> WTF.VectorUInt8 {
-    // Safe: bytes borrows its own storage for the duration of this call, and source never escapes the closure.
-    unsafe bytes.withUnsafeBytes { source in
-        let result = WTF.VectorUInt8(source.count)
-        if source.count > 0 {
-            // Safe: result was just allocated at source.count bytes, so destination exactly covers its live storage.
-            let destination = unsafe UnsafeMutableRawBufferPointer(
-                start: UnsafeMutableRawPointer(mutating: result.span().__dataUnsafe()),
-                count: result.size()
-            )
-            // Safe: copyMemory traps on a size mismatch, and source/destination come from separate, non-overlapping allocations.
-            unsafe destination.copyMemory(from: source)
-        }
-        return result
     }
 }

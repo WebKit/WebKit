@@ -32,7 +32,7 @@
 
 namespace PAL::Crypto {
 
-using VectorUInt8 = WTF::VectorUInt8;
+using VectorUInt8 = Vector<uint8_t>;
 
 using SpanConstUInt8 = std::span<const uint8_t>;
 

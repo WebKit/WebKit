@@ -65,7 +65,7 @@ final class AesGcm {
                 ]
             )
             returnValue.errorCode = .Success
-            returnValue.result = makeVectorUInt8(copying: result)
+            returnValue.result = .init(copying: result)
             return returnValue
         } catch {
             returnValue.errorCode = .EncryptionFailed
@@ -88,7 +88,7 @@ final class AesKw {
                 using: SymmetricKey(data: using.asNonNullBytes)
             )
             returnValue.errorCode = .Success
-            returnValue.result = makeVectorUInt8(copying: result)
+            returnValue.result = .init(copying: result)
         } catch {
             returnValue.errorCode = .EncryptionFailed
         }
@@ -107,7 +107,7 @@ final class AesKw {
                 using: SymmetricKey(data: using.asNonNullBytes)
             )
             returnValue.errorCode = .Success
-            returnValue.result = makeVectorUInt8(copying: result)
+            returnValue.result = .init(copying: result)
         } catch {
             returnValue.errorCode = .EncryptionFailed
         }
@@ -150,7 +150,7 @@ final class Digest {
 
     @_expose(Cxx)
     func finalize() -> PAL.Crypto.VectorUInt8 {
-        makeVectorUInt8(copying: ctx.finalize())
+        .init(copying: ctx.finalize())
     }
 
     @_expose(Cxx)
@@ -180,7 +180,7 @@ final class Digest {
     }
 
     fileprivate static func digest<T: CryptoKit.HashFunction>(_ data: WTF.EscapableByteSpan, t: T.Type) -> PAL.Crypto.VectorUInt8 {
-        makeVectorUInt8(copying: Self.digest(data, t))
+        .init(copying: Self.digest(data, t))
     }
 
     fileprivate static func digest(
@@ -292,11 +292,11 @@ struct ECKey {
         do {
             switch try getInternalPublic() {
             case .p256(let k):
-                returnValue.result = makeVectorUInt8(copying: k.x963Representation)
+                returnValue.result = .init(copying: k.x963Representation)
             case .p384(let k):
-                returnValue.result = makeVectorUInt8(copying: k.x963Representation)
+                returnValue.result = .init(copying: k.x963Representation)
             case .p521(let k):
-                returnValue.result = makeVectorUInt8(copying: k.x963Representation)
+                returnValue.result = .init(copying: k.x963Representation)
             }
             returnValue.errorCode = .Success
         } catch {
@@ -347,11 +347,11 @@ struct ECKey {
         do {
             switch try getInternalPrivate() {
             case .p256(let k):
-                returnValue.result = makeVectorUInt8(copying: k.x963Representation)
+                returnValue.result = .init(copying: k.x963Representation)
             case .p384(let k):
-                returnValue.result = makeVectorUInt8(copying: k.x963Representation)
+                returnValue.result = .init(copying: k.x963Representation)
             case .p521(let k):
-                returnValue.result = makeVectorUInt8(copying: k.x963Representation)
+                returnValue.result = .init(copying: k.x963Representation)
             }
             returnValue.errorCode = .Success
         } catch {
@@ -369,20 +369,17 @@ struct ECKey {
         do {
             switch try getInternalPrivate() {
             case .p256(let cryptoKey):
-                returnValue.result =
-                    try makeVectorUInt8(
-                        copying: cryptoKey.signature(for: Digest.digest(message, hashFunction: hashFunction)).rawRepresentation
-                    )
+                returnValue.result = try .init(
+                    copying: cryptoKey.signature(for: Digest.digest(message, hashFunction: hashFunction)).rawRepresentation
+                )
             case .p384(let cryptoKey):
-                returnValue.result =
-                    try makeVectorUInt8(
-                        copying: cryptoKey.signature(for: Digest.digest(message, hashFunction: hashFunction)).rawRepresentation
-                    )
+                returnValue.result = try .init(
+                    copying: cryptoKey.signature(for: Digest.digest(message, hashFunction: hashFunction)).rawRepresentation
+                )
             case .p521(let cryptoKey):
-                returnValue.result =
-                    try makeVectorUInt8(
-                        copying: cryptoKey.signature(for: Digest.digest(message, hashFunction: hashFunction)).rawRepresentation
-                    )
+                returnValue.result = try .init(
+                    copying: cryptoKey.signature(for: Digest.digest(message, hashFunction: hashFunction)).rawRepresentation
+                )
             }
             returnValue.errorCode = .Success
         } catch {
@@ -464,7 +461,7 @@ struct ECKey {
                             rawRepresentation: publicKey.rawRepresentation
                         )
                     )
-                    returnValue.result = makeVectorUInt8(copying: derived)
+                    returnValue.result = .init(copying: derived)
                     break
                 }
                 returnValue.errorCode = .InvalidArgument
@@ -478,7 +475,7 @@ struct ECKey {
                             rawRepresentation: publicKey.rawRepresentation
                         )
                     )
-                    returnValue.result = makeVectorUInt8(copying: derived)
+                    returnValue.result = .init(copying: derived)
                     break
                 }
                 returnValue.errorCode = .InvalidArgument
@@ -492,7 +489,7 @@ struct ECKey {
                             rawRepresentation: publicKey.rawRepresentation
                         )
                     )
-                    returnValue.result = makeVectorUInt8(copying: derived)
+                    returnValue.result = .init(copying: derived)
                     break
                 }
                 returnValue.errorCode = .InvalidArgument
@@ -511,9 +508,9 @@ final class EdKey {
     static func generatePrivateKey(algo: PAL.Crypto.EdSigningAlgorithm) -> PAL.Crypto.VectorUInt8 {
         switch algo {
         case .ED25519:
-            makeVectorUInt8(copying: Curve25519.Signing.PrivateKey().rawRepresentation)
+            .init(copying: Curve25519.Signing.PrivateKey().rawRepresentation)
         case .ED448:
-            makeVectorUInt8(copying: Data(count: 0))
+            .init()
         @unknown default:
             fatalError()
         }
@@ -523,9 +520,9 @@ final class EdKey {
     static func generatePrivateKeyKeyAgreement(algo: PAL.Crypto.EdKeyAgreementAlgorithm) -> PAL.Crypto.VectorUInt8 {
         switch algo {
         case .X25519:
-            makeVectorUInt8(copying: Curve25519.KeyAgreement.PrivateKey().rawRepresentation)
+            .init(copying: Curve25519.KeyAgreement.PrivateKey().rawRepresentation)
         case .X448:
-            makeVectorUInt8(copying: Data(count: 0))
+            .init()
         @unknown default:
             fatalError()
         }
@@ -543,9 +540,7 @@ final class EdKey {
             }
             switch algo {
             case .ED25519:
-                returnValue.result = try makeVectorUInt8(
-                    copying: Curve25519.Signing.PrivateKey(span: privateKey).publicKey.rawRepresentation
-                )
+                returnValue.result = try .init(copying: Curve25519.Signing.PrivateKey(span: privateKey).publicKey.rawRepresentation)
                 if returnValue.result.size() != 32 {
                     throw LocalErrors.invalidArgument
                 }
@@ -573,9 +568,7 @@ final class EdKey {
             }
             switch algo {
             case .X25519:
-                returnValue.result = try makeVectorUInt8(
-                    copying: Curve25519.KeyAgreement.PrivateKey(span: privateKey).publicKey.rawRepresentation
-                )
+                returnValue.result = try .init(copying: Curve25519.KeyAgreement.PrivateKey(span: privateKey).publicKey.rawRepresentation)
                 if returnValue.result.size() != 32 {
                     throw LocalErrors.invalidArgument
                 }
@@ -727,13 +720,13 @@ final class HMAC {
         let key = SymmetricKey(data: key.asNonNullBytes)
         switch hashFunction {
         case .SHA_1:
-            return makeVectorUInt8(copying: CryptoKit.HMAC<Insecure.SHA1>.authenticationCode(for: data.asNonNullBytes, using: key))
+            return .init(copying: CryptoKit.HMAC<Insecure.SHA1>.authenticationCode(for: data.asNonNullBytes, using: key))
         case .SHA_256:
-            return makeVectorUInt8(copying: CryptoKit.HMAC<SHA256>.authenticationCode(for: data.asNonNullBytes, using: key))
+            return .init(copying: CryptoKit.HMAC<SHA256>.authenticationCode(for: data.asNonNullBytes, using: key))
         case .SHA_384:
-            return makeVectorUInt8(copying: CryptoKit.HMAC<SHA384>.authenticationCode(for: data.asNonNullBytes, using: key))
+            return .init(copying: CryptoKit.HMAC<SHA384>.authenticationCode(for: data.asNonNullBytes, using: key))
         case .SHA_512:
-            return makeVectorUInt8(copying: CryptoKit.HMAC<SHA512>.authenticationCode(for: data.asNonNullBytes, using: key))
+            return .init(copying: CryptoKit.HMAC<SHA512>.authenticationCode(for: data.asNonNullBytes, using: key))
         case .DEPRECATED_SHA_224:
             fatalError("DEPRECATED_SHA_224 is not supported")
         @unknown default:
@@ -797,9 +790,8 @@ final class HKDF {
                 returnValue.errorCode = .InvalidArgument
                 break
             }
-            returnValue.result = makeVectorUInt8(
-                copying:
-                    CryptoKit.HKDF<Insecure.SHA1>
+            returnValue.result = .init(
+                copying: CryptoKit.HKDF<Insecure.SHA1>
                     .deriveKey(
                         inputKeyMaterial: key,
                         salt: salt.asNonNullBytes,
@@ -813,9 +805,8 @@ final class HKDF {
                 returnValue.errorCode = .InvalidArgument
                 break
             }
-            returnValue.result = makeVectorUInt8(
-                copying:
-                    CryptoKit.HKDF<SHA256>
+            returnValue.result = .init(
+                copying: CryptoKit.HKDF<SHA256>
                     .deriveKey(
                         inputKeyMaterial: key,
                         salt: salt.asNonNullBytes,
@@ -829,9 +820,8 @@ final class HKDF {
                 returnValue.errorCode = .InvalidArgument
                 break
             }
-            returnValue.result = makeVectorUInt8(
-                copying:
-                    CryptoKit.HKDF<SHA384>
+            returnValue.result = .init(
+                copying: CryptoKit.HKDF<SHA384>
                     .deriveKey(
                         inputKeyMaterial: key,
                         salt: salt.asNonNullBytes,
@@ -845,9 +835,8 @@ final class HKDF {
                 returnValue.errorCode = .InvalidArgument
                 break
             }
-            returnValue.result = makeVectorUInt8(
-                copying:
-                    CryptoKit.HKDF<SHA512>
+            returnValue.result = .init(
+                copying: CryptoKit.HKDF<SHA512>
                     .deriveKey(
                         inputKeyMaterial: key,
                         salt: salt.asNonNullBytes,
@@ -956,7 +945,7 @@ extension Curve25519.Signing.PrivateKey {
     }
 
     func signature(span: WTF.EscapableByteSpan) throws -> PAL.Crypto.VectorUInt8 {
-        makeVectorUInt8(copying: try self.signature(for: span.asNonNullBytes))
+        try .init(copying: self.signature(for: span.asNonNullBytes))
     }
 }
 
@@ -980,7 +969,7 @@ extension Curve25519.KeyAgreement.PrivateKey {
 
     func sharedSecretFromKeyAgreement(pubSpan: WTF.EscapableByteSpan) throws -> PAL.Crypto.VectorUInt8 {
         let pub = try Curve25519.KeyAgreement.PublicKey(rawRepresentation: pubSpan.requireNonEmpty())
-        return makeVectorUInt8(copying: try self.sharedSecretFromKeyAgreement(with: pub))
+        return try .init(copying: self.sharedSecretFromKeyAgreement(with: pub))
     }
 }
 

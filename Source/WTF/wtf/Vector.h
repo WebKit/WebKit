@@ -657,6 +657,12 @@ struct UnsafeVectorOverflow {
     }
 };
 
+// FIXME: Drop the 6.5 checks once WebKit stops building Swift with 6.4, whose Span overload breaks for RefPtr<FRT> elements.
+#if defined(__swift__) && __swift__ >= 60500
+// Selects Vector's Swift-only std::span constructor.
+struct SwiftSpanTag { };
+#endif
+
 // Template default values are in Forward.h.
 template<typename T, size_t inlineCapacity, typename OverflowHandler, size_t minCapacity, typename Malloc>
 class WTF_OWNER_TYPE Vector : private VectorBuffer<T, inlineCapacity, Malloc> {
@@ -671,6 +677,10 @@ public:
     // FIXME: Remove uses of ValueType and standardize on value_type, which is required for std::span.
     typedef T ValueType;
     typedef T value_type;
+#if defined(__swift__)
+    // VectorProtocol's Element, which Swift 6.3 can't infer from Vector's members.
+    using Element = T;
+#endif
 
     typedef T* iterator;
     typedef const T* const_iterator;
@@ -761,6 +771,23 @@ public:
         if (begin())
             VectorCopier<T>::uninitializedCopy(spanConstCast<const U>(span), mutableSpan());
     }
+
+#if defined(__swift__) && __swift__ >= 60500
+    // Swift can't call the template above, because Extent is a non-type template parameter. Swift calls this through
+    // VectorProtocol's init(copying:); the tag stops overload resolution from checking every Vector<T>(x) for a std::span.
+    Vector(SwiftSpanTag, NOESCAPE_FOR_SWIFT std::span<const T> span)
+        : Base(span.size(), span.size())
+    {
+        // Swift instantiates this even for move-only elements, though it only calls it for copyable ones.
+        if constexpr (std::is_copy_constructible_v<T>) {
+            asanSetInitialBufferSizeTo(span.size());
+
+            if (begin())
+                VectorCopier<T>::uninitializedCopy(span, mutableSpan());
+        } else
+            RELEASE_ASSERT_NOT_REACHED();
+    }
+#endif
 
     Vector(std::initializer_list<T> initializerList)
     {
@@ -1066,7 +1093,7 @@ private:
 #if ASAN_ENABLED
     using Base::endOfBuffer;
 #endif
-} SWIFT_SELF_CONTAINED_IF(T) SWIFT_COPYABLE_IF(T);
+} SWIFT_SELF_CONTAINED_IF(T) SWIFT_COPYABLE_IF(T) SWIFT_CONFORMS_TO_PROTOCOL(wtf.VectorProtocol);
 
 template<typename T, size_t inlineCapacity, typename OverflowHandler, size_t minCapacity, typename Malloc>
 Vector<T, inlineCapacity, OverflowHandler, minCapacity, Malloc>::Vector(const Vector& other)

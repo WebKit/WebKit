@@ -29,12 +29,7 @@ extension API.Array {
     /// Create an API.Array from a Swift array.
     // Can't be a designated initializer because we can't see private fields.
     static func create(list: [API.Object]) -> API.RefAPIArray {
-        var vec = API.VectorRefPtrAPIObject()
-        vec.reserveCapacity(list.count)
-        for item in list {
-            vec.append(consuming: API.RefPtrAPIObject(item))
-        }
-        return API.Array.create(consuming: vec)
+        API.Array.create(consuming: API.VectorRefPtrAPIObject(list.lazy.map { API.RefPtrAPIObject($0) }))
     }
 }
 
