@@ -167,6 +167,9 @@ CoordinatedSceneState::ChangedPreRenderedTiles CoordinatedSceneState::flushCompo
 
         for (auto& layer : renderingUpdate.layersAdded)
             m_committedLayers.add(layer);
+
+        for (auto& layer : m_committedLayers)
+            layer->flushCompositingStateProperties(reasons, renderingUpdate.id);
     }
 
     Vector<Ref<CoordinatedPlatformLayer>, 16> layersWithPendingTileUpdates;

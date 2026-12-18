@@ -242,6 +242,7 @@ public:
 
 #if !USE(TEXTURE_MAPPER)
     bool commitPendingRenderingUpdateProperties(uint64_t renderingUpdateID);
+    void flushCompositingStateProperties(const OptionSet<CompositionReason>&, std::optional<uint64_t> renderingUpdateID);
 #endif
 
     void flushCompositingState(const OptionSet<CompositionReason>&, std::optional<uint64_t> renderingUpdateID = std::nullopt);
@@ -284,7 +285,6 @@ private:
     bool isScrollingPositionNewer(uint64_t layerSequence) const WTF_REQUIRES_LOCK(m_scrollingPosition.lock);
     bool isScrollingBoundsOriginNewer(uint64_t layerSequence) const WTF_REQUIRES_LOCK(m_scrollingPosition.lock);
 
-    void flushCompositingStateProperties(const OptionSet<CompositionReason>&, std::optional<uint64_t> renderingUpdateID);
     void flushCompositingStateScrollbarContents(const OptionSet<CompositionReason>&);
     void flushCompositingStateVideoContents(const OptionSet<CompositionReason>&);
     void flushCompositingStateOffscreenCanvasContents(const OptionSet<CompositionReason>&);
