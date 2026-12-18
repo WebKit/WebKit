@@ -536,7 +536,8 @@ enum ContentsFormat {
 enum LayerType {
     "primary",
     "backdrop",
-    "canvas-contents"
+    "canvas-contents",
+    "model-contents"
 };
 
 [
@@ -1714,6 +1715,8 @@ enum LayerType {
 
     [Conditional=MODEL_ELEMENT] undefined disableModelLoadDelaysForTesting();
     [Conditional=MODEL_ELEMENT] DOMString modelElementState(HTMLModelElement element);
+    [Conditional=MODEL_ELEMENT] DOMString modelPlayerKindForTesting(HTMLModelElement element);
+    [Conditional=MODEL_ELEMENT] boolean unifiedModelRenderingEnabledForTesting();
     [Conditional=MODEL_ELEMENT] boolean isModelElementIntersectingViewport(HTMLModelElement element);
 
     [Conditional=MODEL_PROCESS] Promise<DOMString> modelSceneGraphAsText(Element element, optional ModelSceneGraphAsTextOptions options = {});

@@ -4054,6 +4054,12 @@ ExceptionOr<uint64_t> Internals::layerIDForElement(Element& element, LayerType l
         auto layerID = graphicsLayer->contentsLayerIDForCanvas();
         return layerID ? layerID->object().toUInt64() : 0;
     }
+    case LayerType::ModelContents:
+#if ENABLE(MODEL_ELEMENT)
+        if (auto contentsLayerID = graphicsLayer->contentsLayerIDForModel())
+            return contentsLayerID->object().toUInt64();
+#endif
+        return 0;
     default:
         ASSERT_NOT_REACHED();
         return 0;
@@ -9868,6 +9874,21 @@ void Internals::disableModelLoadDelaysForTesting()
 String Internals::modelElementState(HTMLModelElement& element)
 {
     return element.modelElementStateForTesting();
+}
+
+String Internals::modelPlayerKindForTesting(HTMLModelElement& element)
+{
+    return element.modelPlayerKindForTesting();
+}
+
+bool Internals::unifiedModelRenderingEnabledForTesting()
+{
+#if ENABLE(UNIFIED_MODEL_RENDERING)
+    RefPtr document = contextDocument();
+    return document && document->settings().unifiedModelRenderingEnabled();
+#else
+    return false;
+#endif
 }
 
 bool Internals::isModelElementIntersectingViewport(HTMLModelElement& element)

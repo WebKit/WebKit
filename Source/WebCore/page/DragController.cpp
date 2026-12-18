@@ -811,6 +811,18 @@ static bool modelElementIsDraggable(const HTMLModelElement& modelElement)
     return modelElement.supportsDragging() && !!modelElement.model();
 }
 
+#if !ENABLE(GPU_PROCESS_MODEL) || ENABLE(MODEL_PROCESS)
+static bool usesUnifiedModelRendering(const HTMLModelElement& modelElement)
+{
+#if ENABLE(UNIFIED_MODEL_RENDERING)
+    return modelElement.document().settings().unifiedModelRenderingEnabled();
+#else
+    UNUSED_PARAM(modelElement);
+    return false;
+#endif
+}
+#endif
+
 #endif
 
 #if ENABLE(ATTACHMENT_ELEMENT)
@@ -1328,8 +1340,8 @@ bool DragController::startDrag(LocalFrame& src, const DragState& state, OptionSe
         return true;
     }
 
-#if ENABLE(MODEL_ELEMENT) && !ENABLE(GPU_PROCESS_MODEL)
-    if (RefPtr modelElement = dynamicDowncast<HTMLModelElement>(state.source); modelElement && m_dragSourceAction.contains(DragSourceAction::Model)) {
+#if ENABLE(MODEL_ELEMENT) && (!ENABLE(GPU_PROCESS_MODEL) || ENABLE(MODEL_PROCESS))
+    if (RefPtr modelElement = dynamicDowncast<HTMLModelElement>(state.source); modelElement && m_dragSourceAction.contains(DragSourceAction::Model) && !usesUnifiedModelRendering(*modelElement)) {
         dragImage = dragImageForNode(src, *modelElement);
 
         PasteboardImage pasteboardImage;

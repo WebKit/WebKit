@@ -50,6 +50,7 @@ class EventRegion;
 class FilterOperations;
 class GraphicsContext;
 class GraphicsLayer;
+class ModelContext;
 class PlatformCALayer;
 class PlatformCAAnimation;
 class TiledBacking;
@@ -134,6 +135,9 @@ public:
 
     PlatformLayerIdentifier layerID() const { return m_layerID; }
     virtual std::optional<WebCore::LayerHostingContextIdentifier> hostingContextIdentifier() const { return std::nullopt; }
+#if ENABLE(MODEL_CONTEXT)
+    virtual ModelContext* modelContext() const;
+#endif
 
     enum class Type : uint8_t {
         Cocoa,

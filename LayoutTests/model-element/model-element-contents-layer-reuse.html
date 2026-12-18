@@ -1,0 +1,49 @@
+<!DOCTYPE html> <!-- webkit-test-runner [ ModelElementEnabled=true ModelProcessEnabled=true ModelNoPortalAttributeEnabled=true allowTestOnlyIPC=true ] -->
+<meta charset="utf-8">
+<title>&lt;model> keeps its contents layer across resizes and replaces it when the portal or background changes</title>
+<script src="../resources/testharness.js"></script>
+<script src="../resources/testharnessreport.js"></script>
+<script src="../resources/ui-helper.js"></script>
+<script src="resources/model-element-test-utils.js"></script>
+<body>
+<script>
+'use strict';
+internals.disableModelLoadDelaysForTesting();
+
+promise_test(async t => {
+    const [model, source] = createModelAndSource(t, "resources/cube.usdz");
+    await model.ready;
+    await UIHelper.ensurePresentationUpdate();
+
+    assert_equals(internals.modelPlayerKindForTesting(model), "model-process", "The model should use the Model process.");
+    let contentsLayerID = internals.layerIDForElement(model, "model-contents");
+    assert_not_equals(contentsLayerID, 0, "A model should have a contents layer.");
+
+    model.style.width = "200px";
+    model.style.height = "150px";
+    await UIHelper.ensurePresentationUpdate();
+    assert_equals(internals.layerIDForElement(model, "model-contents"), contentsLayerID, "Resizing should keep the contents layer.");
+
+    // Toggling noportal on and off reconfigures the layer without changing the portal state.
+    model.setAttribute("noportal", "");
+    model.removeAttribute("noportal");
+    await UIHelper.ensurePresentationUpdate();
+    assert_equals(internals.layerIDForElement(model, "model-contents"), contentsLayerID, "Reconfiguring with the same portal and background should keep the contents layer.");
+
+    model.setAttribute("noportal", "");
+    await UIHelper.ensurePresentationUpdate();
+    let newContentsLayerID = internals.layerIDForElement(model, "model-contents");
+    assert_not_equals(newContentsLayerID, 0, "A model without a portal should have a contents layer.");
+    assert_not_equals(newContentsLayerID, contentsLayerID, "Disabling the portal should replace the contents layer.");
+    contentsLayerID = newContentsLayerID;
+
+    model.style.backgroundColor = "red";
+    model.removeAttribute("noportal");
+    model.setAttribute("noportal", "");
+    await UIHelper.ensurePresentationUpdate();
+    newContentsLayerID = internals.layerIDForElement(model, "model-contents");
+    assert_not_equals(newContentsLayerID, 0, "A model with a background should have a contents layer.");
+    assert_not_equals(newContentsLayerID, contentsLayerID, "Changing the background should replace the contents layer.");
+}, "A <model> keeps its contents layer across resizes and replaces it when the portal or background changes");
+</script>
+</body>

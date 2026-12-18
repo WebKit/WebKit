@@ -57,6 +57,13 @@ PlatformCALayer::~PlatformCALayer()
     setOwner(nullptr);
 }
 
+#if ENABLE(MODEL_CONTEXT)
+ModelContext* PlatformCALayer::modelContext() const
+{
+    return nullptr;
+}
+#endif
+
 CFTimeInterval PlatformCALayer::currentTimeToMediaTime(MonotonicTime t)
 {
     return CACurrentMediaTime() + (t - MonotonicTime::now()).seconds();
