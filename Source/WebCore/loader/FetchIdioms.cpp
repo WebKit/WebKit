@@ -27,16 +27,20 @@
 #include "FetchIdioms.h"
 
 #include "HTTPParsers.h"
+#include "MIMEType.h"
 #include "ResourceResponse.h"
 
 namespace WebCore {
 
 bool shouldBlockResponseDueToMIMEType(const ResourceResponse& response, FetchOptions::Destination requestDestination)
 {
-    String mimeType = extractMIMETypeFromMediaType(response.httpHeaderField(HTTPHeaderName::ContentType));
-    return isScriptLikeDestination(requestDestination) && (mimeType.startsWith("audio/"_s)
-        || mimeType.startsWith("image/"_s) || mimeType.startsWith("video/"_s)
-        || mimeType == "text/csv"_s);
+    auto mimeType = extractMIMEType(response.httpHeaderFields());
+    if (!mimeType)
+        return false;
+    auto& essence = mimeType->essence();
+    return isScriptLikeDestination(requestDestination) && (essence.startsWith("audio/"_s)
+        || essence.startsWith("image/"_s) || essence.startsWith("video/"_s)
+        || essence == "text/csv"_s);
 }
 
 } // namespace WebCore

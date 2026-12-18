@@ -21,4 +21,6 @@ PASS Should fail loading empty script with image/gif MIME type
 PASS Should fail loading empty script with image/whatever MIME type
 PASS Should load script with text/html MIME type
 PASS Should load script with text/plain MIME type
+PASS Should load script with Content-Type: text/csv, text/javascript
+PASS Should fail loading script with Content-Type: text/javascript, image/jpeg
 

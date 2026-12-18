@@ -33,6 +33,7 @@
 #include "HTTPParsers.h"
 #include "HTTPStatusCodes.h"
 #include "IPAddressSpace.h"
+#include "MIMEType.h"
 #include "MIMETypeRegistry.h"
 #include "ParsedContentRange.h"
 #include "ResourceResponse.h"
@@ -55,8 +56,8 @@ bool isScriptAllowedByNosniff(const ResourceResponse& response)
 {
     if (!response.isNosniff())
         return true;
-    String mimeType = extractMIMETypeFromMediaType(response.httpHeaderField(HTTPHeaderName::ContentType));
-    return MIMETypeRegistry::isSupportedJavaScriptMIMEType(mimeType);
+    auto mimeType = extractMIMEType(response.httpHeaderFields());
+    return mimeType && MIMETypeRegistry::isSupportedJavaScriptMIMEType(mimeType->essence());
 }
 
 ResourceResponseBase::ResourceResponseBase() = default;
