@@ -91,7 +91,7 @@ static String convertEnumerationToString(PlatformMediaEncodingType value)
 static Ref<JSON::Object> toJSONObject(const PlatformMediaCapabilitiesVideoConfiguration& configuration)
 {
     auto object = JSON::Object::create();
-    object->setString("contentType"_s, configuration.contentType);
+    object->setString("contentType"_s, configuration.contentType.impl());
     object->setInteger("width"_s, configuration.width);
     object->setInteger("height"_s, configuration.height);
     object->setInteger("bitrate"_s, static_cast<int>(configuration.bitrate));
@@ -99,20 +99,20 @@ static Ref<JSON::Object> toJSONObject(const PlatformMediaCapabilitiesVideoConfig
     if (configuration.alphaChannel)
         object->setBoolean("alphaChannel"_s, configuration.alphaChannel.value());
     if (configuration.colorGamut)
-        object->setString("colorGamut"_s, convertEnumerationToString(configuration.colorGamut.value()));
+        object->setString("colorGamut"_s, convertEnumerationToString(configuration.colorGamut.value()).releaseImpl());
     if (configuration.hdrMetadataType)
-        object->setString("hdrMetadataType"_s, convertEnumerationToString(configuration.hdrMetadataType.value()));
+        object->setString("hdrMetadataType"_s, convertEnumerationToString(configuration.hdrMetadataType.value()).releaseImpl());
     if (configuration.transferFunction)
-        object->setString("transferFunction"_s, convertEnumerationToString(configuration.transferFunction.value()));
+        object->setString("transferFunction"_s, convertEnumerationToString(configuration.transferFunction.value()).releaseImpl());
     return object;
 }
 
 static Ref<JSON::Object> toJSONObject(const PlatformMediaCapabilitiesAudioConfiguration& configuration)
 {
     auto object = JSON::Object::create();
-    object->setString("contentType"_s, configuration.contentType);
+    object->setString("contentType"_s, configuration.contentType.impl());
     if (!configuration.channels.isNull())
-        object->setString("channels"_s, configuration.channels);
+        object->setString("channels"_s, configuration.channels.impl());
     if (configuration.bitrate)
         object->setInteger("bitrate"_s, static_cast<int>(configuration.bitrate.value()));
     if (configuration.samplerate)
@@ -135,14 +135,14 @@ static Ref<JSON::Object> toJSONObject(const PlatformMediaConfiguration& configur
 static Ref<JSON::Object> toJSONObject(const PlatformMediaDecodingConfiguration& configuration)
 {
     auto object = toJSONObject(static_cast<const PlatformMediaConfiguration&>(configuration));
-    object->setString("type"_s, convertEnumerationToString(configuration.type));
+    object->setString("type"_s, convertEnumerationToString(configuration.type).releaseImpl());
     return object;
 }
 
 static Ref<JSON::Object> toJSONObject(const PlatformMediaEncodingConfiguration& configuration)
 {
     auto object = toJSONObject(static_cast<const PlatformMediaConfiguration&>(configuration));
-    object->setString("type"_s, convertEnumerationToString(configuration.type));
+    object->setString("type"_s, convertEnumerationToString(configuration.type).releaseImpl());
     return object;
 }
 

@@ -154,7 +154,7 @@ static void resolveWindowContexts(JSON::Value& value, WebAutomationSession& sess
         return;
     }
 
-    properties->setString("context"_s, session.effectiveHandleForWebFrameProxy(*frame));
+    properties->setString("context"_s, session.effectiveHandleForWebFrameProxy(*frame).impl());
 }
 
 static RefPtr<Inspector::Protocol::BidiScript::RemoteValue> deserializeRemoteValue(const JSON::Value* jsonValue)
@@ -175,11 +175,11 @@ static RefPtr<Inspector::Protocol::BidiScript::RemoteValue> deserializeRemoteVal
     auto remoteValue = resultValue.setType(*parsedType).release();
     if (auto value = object->getValue("value"_s))
         remoteValue->setValue(value.releaseNonNull());
-    if (auto sharedId = object->getString("sharedId"_s); !sharedId.isNull())
+    if (String sharedId = object->getString("sharedId"_s); !sharedId.isNull())
         remoteValue->setSharedId(sharedId);
-    if (auto handle = object->getString("handle"_s); !handle.isNull())
+    if (String handle = object->getString("handle"_s); !handle.isNull())
         remoteValue->setHandle(handle);
-    if (auto internalId = object->getString("internalId"_s); !internalId.isNull())
+    if (String internalId = object->getString("internalId"_s); !internalId.isNull())
         remoteValue->setInternalId(internalId);
 
     return remoteValue;
@@ -194,12 +194,12 @@ static String validatedChannelName(const JSON::Object& object)
     if (!value)
         return { };
 
-    auto name = value->getString("channel"_s);
+    String name = value->getString("channel"_s);
     if (name.isNull())
         return { };
 
     if (auto ownershipField = value->getValue("ownership"_s)) {
-        auto ownership = ownershipField->asString();
+        String ownership = ownershipField->asString();
         if (ownership != "root"_s && ownership != "none"_s)
             return { };
     }
@@ -233,7 +233,7 @@ static bool validateLocalValue(const JSON::Value& jsonValue, HashSet<String>& ch
     }
 
     if (type == "string"_s || type == "bigint"_s || type == "date"_s)
-        return !object->getString("value"_s).isNull();
+        return !!object->getString("value"_s);
 
     if (type == "number"_s) {
         auto value = object->getValue("value"_s);
@@ -243,7 +243,7 @@ static bool validateLocalValue(const JSON::Value& jsonValue, HashSet<String>& ch
         if (value->asDouble())
             return true;
 
-        auto specialValue = value->asString();
+        String specialValue = value->asString();
         return specialValue == "NaN"_s || specialValue == "Infinity"_s || specialValue == "-Infinity"_s || specialValue == "-0"_s;
     }
 
@@ -257,11 +257,11 @@ static bool validateLocalValue(const JSON::Value& jsonValue, HashSet<String>& ch
 
     if (type == "regexp"_s) {
         auto value = object->getObject("value"_s);
-        if (!value || value->getString("pattern"_s).isNull())
+        if (!value || !value->getString("pattern"_s))
             return false;
 
         auto flags = value->getValue("flags"_s);
-        return !flags || !flags->asString().isNull();
+        return !flags || !!flags->asString();
     }
 
     if (type == "array"_s || type == "set"_s) {
@@ -287,7 +287,7 @@ static bool validateLocalValue(const JSON::Value& jsonValue, HashSet<String>& ch
                 return false;
 
             Ref key = pair->get(0);
-            if (key->asString().isNull() && !validateLocalValue(key, channelNames))
+            if (!key->asString() && !validateLocalValue(key, channelNames))
                 return false;
             if (!validateLocalValue(pair->get(1), channelNames))
                 return false;
@@ -308,9 +308,9 @@ void BidiScriptAgent::callFunction(const String& functionDeclaration, bool await
 
     // Validate the complete request before resolving its target so malformed parameters take
     // precedence over missing contexts or realms.
-    BrowsingContext contextTarget;
-    String realmTarget;
-    String sandbox;
+    RefPtr<StringImpl> contextTarget;
+    RefPtr<StringImpl> realmTarget;
+    RefPtr<StringImpl> sandbox;
 
     if (auto contextJSON = target->getValue("context"_s)) {
         ASYNC_FAIL_WITH_PREDEFINED_ERROR_IF(!contextJSON->asString(contextTarget), InvalidParameter);
@@ -343,12 +343,12 @@ void BidiScriptAgent::callFunction(const String& functionDeclaration, bool await
 
     BrowsingContext browsingContext;
     std::optional<RealmIdentifier> targetRealmIdentifier;
-    if (!contextTarget.isNull()) {
-        ASYNC_FAIL_WITH_PREDEFINED_ERROR_IF(contextTarget.isEmpty(), FrameNotFound);
-        browsingContext = contextTarget;
+    if (contextTarget) {
+        ASYNC_FAIL_WITH_PREDEFINED_ERROR_IF(isEmpty(contextTarget), FrameNotFound);
+        browsingContext = contextTarget.get();
     } else {
-        ASYNC_FAIL_WITH_PREDEFINED_ERROR_IF(realmTarget.isEmpty(), FrameNotFound);
-        targetRealmIdentifier = parseRealmIdentifier(realmTarget);
+        ASYNC_FAIL_WITH_PREDEFINED_ERROR_IF(isEmpty(realmTarget), FrameNotFound);
+        targetRealmIdentifier = parseRealmIdentifier(realmTarget.get());
         ASYNC_FAIL_WITH_PREDEFINED_ERROR_IF(!targetRealmIdentifier, FrameNotFound);
         auto realmBrowsingContext = browsingContextForRealm(*targetRealmIdentifier);
         ASYNC_FAIL_WITH_PREDEFINED_ERROR_IF(!realmBrowsingContext, FrameNotFound);
@@ -367,11 +367,11 @@ void BidiScriptAgent::callFunction(const String& functionDeclaration, bool await
     if (optionalSerializationOptions) {
         ASYNC_FAIL_WITH_PREDEFINED_ERROR_IF(!updateValidatedDepthParameter(*optionalSerializationOptions, "maxObjectDepth"_s, maxObjectDepth), InvalidParameter);
         ASYNC_FAIL_WITH_PREDEFINED_ERROR_IF(!updateValidatedDepthParameter(*optionalSerializationOptions, "maxDomDepth"_s, maxDomDepth), InvalidParameter);
-        if (auto value = optionalSerializationOptions->getString("includeShadowTree"_s); !value.isNull())
+        if (String value = optionalSerializationOptions->getString("includeShadowTree"_s); !value.isNull())
             includeShadowTree = value;
     }
 
-    ASYNC_FAIL_WITH_PREDEFINED_ERROR_AND_DETAILS_IF(!sandbox.isEmpty(), NotImplemented, "Sandbox targets are not supported yet."_s);
+    ASYNC_FAIL_WITH_PREDEFINED_ERROR_AND_DETAILS_IF(!isEmpty(sandbox), NotImplemented, "Sandbox targets are not supported yet."_s);
 
     // FIXME: Handle the `resultOwnership` option.
     // https://bugs.webkit.org/show_bug.cgi?id=328254
@@ -399,9 +399,9 @@ void BidiScriptAgent::disown(Ref<JSON::Array>&& handles, Ref<JSON::Object>&& tar
     RefPtr session = m_session.get();
     ASYNC_FAIL_WITH_PREDEFINED_ERROR_IF(!session, InternalError);
 
-    BrowsingContext browsingContext;
-    String realmID;
-    String sandbox;
+    RefPtr<StringImpl> browsingContext;
+    RefPtr<StringImpl> realmID;
+    RefPtr<StringImpl> sandbox;
     bool hasBrowsingContext = target->find("context"_s) != target->end();
     bool hasRealm = target->find("realm"_s) != target->end();
     bool hasSandbox = target->find("sandbox"_s) != target->end();
@@ -413,7 +413,7 @@ void BidiScriptAgent::disown(Ref<JSON::Array>&& handles, Ref<JSON::Object>&& tar
     // Validate realm identifier early, even when context is also provided.
     std::optional<RealmIdentifier> realmIdentifier;
     if (hasRealm) {
-        realmIdentifier = parseRealmIdentifier(realmID);
+        realmIdentifier = parseRealmIdentifier(realmID.get());
         ASYNC_FAIL_WITH_PREDEFINED_ERROR_IF(!realmIdentifier, FrameNotFound);
     }
 
@@ -421,16 +421,16 @@ void BidiScriptAgent::disown(Ref<JSON::Array>&& handles, Ref<JSON::Object>&& tar
     if (!hasBrowsingContext) {
         auto resolvedBrowsingContext = browsingContextForRealm(*realmIdentifier);
         ASYNC_FAIL_WITH_PREDEFINED_ERROR_IF(!resolvedBrowsingContext, FrameNotFound);
-        browsingContext = *resolvedBrowsingContext;
+        browsingContext = resolvedBrowsingContext->impl();
     }
 
-    auto pageAndFrameHandles = session->extractBrowsingContextHandles(browsingContext);
+    auto pageAndFrameHandles = session->extractBrowsingContextHandles(browsingContext.get());
     ASYNC_FAIL_IF_UNEXPECTED_RESULT(pageAndFrameHandles);
 
     Vector<String> handleStrings;
     handleStrings.reserveInitialCapacity(handles->length());
     for (size_t i = 0; i < handles->length(); ++i) {
-        String handleString;
+        RefPtr<StringImpl> handleString;
         if (!handles->get(i)->asString(handleString))
             ASYNC_FAIL_WITH_PREDEFINED_ERROR(InvalidParameter);
         handleStrings.append(WTF::move(handleString));
@@ -438,7 +438,7 @@ void BidiScriptAgent::disown(Ref<JSON::Array>&& handles, Ref<JSON::Object>&& tar
 
     // FIXME: <https://webkit.org/b/314152> The command should use the named sandbox realm's handle table.
     // Named sandboxes currently have no handles to release.
-    if ((hasBrowsingContext && !sandbox.isEmpty()) || handleStrings.isEmpty())
+    if ((hasBrowsingContext && !isEmpty(sandbox)) || handleStrings.isEmpty())
         return callback({ });
 
     auto& [topLevelContextHandle, frameHandle] = pageAndFrameHandles.value();
@@ -462,10 +462,10 @@ void BidiScriptAgent::evaluate(const String& expression, bool awaitPromise, Ref<
     ASYNC_FAIL_WITH_PREDEFINED_ERROR_IF(!browsingContext, InvalidParameter);
 
     auto ownership = resultOwnership == Inspector::Protocol::BidiScript::ResultOwnership::Root ? BidiScriptResultOwnership::Root : BidiScriptResultOwnership::None;
-    String sandbox;
+    RefPtr<StringImpl> sandbox;
     if (auto sandboxValue = target->getValue("sandbox"_s))
         ASYNC_FAIL_WITH_PREDEFINED_ERROR_IF(!sandboxValue->asString(sandbox), InvalidParameter);
-    ASYNC_FAIL_WITH_PREDEFINED_ERROR_AND_DETAILS_IF(ownership == BidiScriptResultOwnership::Root && !sandbox.isEmpty(), NotImplemented, "Sandbox targets are not supported yet."_s);
+    ASYNC_FAIL_WITH_PREDEFINED_ERROR_AND_DETAILS_IF(ownership == BidiScriptResultOwnership::Root && !isEmpty(sandbox), NotImplemented, "Sandbox targets are not supported yet."_s);
 
     auto pageAndFrameHandles = session->extractBrowsingContextHandles(*browsingContext);
     ASYNC_FAIL_IF_UNEXPECTED_RESULT(pageAndFrameHandles);
@@ -485,11 +485,11 @@ void BidiScriptAgent::evaluate(const String& expression, bool awaitPromise, Ref<
         ASYNC_FAIL_WITH_PREDEFINED_ERROR_IF(!maxObjectDepthValidationResult, InvalidParameter);
 
         if (auto includeShadowTreeJSON = serializationOptions.getValue("includeShadowTree"_s)) {
-            String includeShadowTreeValue;
+            RefPtr<StringImpl> includeShadowTreeValue;
             ASYNC_FAIL_WITH_PREDEFINED_ERROR_IF(!includeShadowTreeJSON->asString(includeShadowTreeValue), InvalidParameter);
-            auto parsedIncludeShadowTree = Inspector::Protocol::WebDriverBidiHelpers::parseEnumValueFromString<Inspector::Protocol::BidiScript::SerializationOptions::IncludeShadowTree>(includeShadowTreeValue);
+            auto parsedIncludeShadowTree = Inspector::Protocol::WebDriverBidiHelpers::parseEnumValueFromString<Inspector::Protocol::BidiScript::SerializationOptions::IncludeShadowTree>(includeShadowTreeValue.get());
             ASYNC_FAIL_WITH_PREDEFINED_ERROR_IF(!parsedIncludeShadowTree, InvalidParameter);
-            includeShadowTree = includeShadowTreeValue;
+            includeShadowTree = String { WTF::move(includeShadowTreeValue) };
         }
     }
 
@@ -679,13 +679,13 @@ void BidiScriptAgent::addPreloadScript(const String& functionDeclaration, RefPtr
 
         contexts.emplace();
         for (auto& value : *optionalContexts) {
-            String context;
+            RefPtr<StringImpl> context;
             ASYNC_FAIL_WITH_PREDEFINED_ERROR_AND_DETAILS_IF(!value->asString(context), InvalidParameter, "contexts array must contain only strings"_s);
 
-            RefPtr page = session->webPageProxyForHandle(context);
+            RefPtr page = session->webPageProxyForHandle(context.get());
             if (!page) {
                 bool frameNotFound = false;
-                ASYNC_FAIL_WITH_PREDEFINED_ERROR_AND_DETAILS_IF(session->webFrameIDForHandle(context, frameNotFound), InvalidParameter, "contexts must be top-level browsing contexts"_s);
+                ASYNC_FAIL_WITH_PREDEFINED_ERROR_AND_DETAILS_IF(session->webFrameIDForHandle(context.get(), frameNotFound), InvalidParameter, "contexts must be top-level browsing contexts"_s);
                 ASYNC_FAIL_WITH_PREDEFINED_ERROR(FrameNotFound);
             }
 
@@ -700,9 +700,9 @@ void BidiScriptAgent::addPreloadScript(const String& functionDeclaration, RefPtr
 
         userContexts.emplace();
         for (auto& value : *optionalUserContexts) {
-            String userContext;
+            RefPtr<StringImpl> userContext;
             ASYNC_FAIL_WITH_PREDEFINED_ERROR_AND_DETAILS_IF(!value->asString(userContext), InvalidParameter, "userContexts array must contain only strings"_s);
-            ASYNC_FAIL_WITH_PREDEFINED_ERROR_IF(!session->isValidUserContext(userContext), NoSuchUserContext);
+            ASYNC_FAIL_WITH_PREDEFINED_ERROR_IF(!session->isValidUserContext(userContext.get()), NoSuchUserContext);
             userContexts->append(WTF::move(userContext));
         }
     }
@@ -765,7 +765,7 @@ Ref<Inspector::Protocol::BidiScript::RealmInfo> BidiScriptAgent::createProtocolR
     if (!activeRealm.owners.isEmpty()) {
         auto owners = JSON::ArrayOf<String>::create();
         for (auto owner : borrow(activeRealm.owners))
-            owners->addItem(protocolRealmIdentifierString(owner));
+            owners->addItem(protocolRealmIdentifierString(owner).impl());
         realmInfo->setOwners(WTF::move(owners));
     }
 
@@ -990,7 +990,7 @@ void BidiScriptAgent::sendRealmCreatedEvent(RealmIdentifier realmIdentifier, con
         if (!realmInfo.owners.isEmpty()) {
             ownerRealms = JSON::ArrayOf<String>::create();
             for (auto ownerRealm : borrow(realmInfo.owners))
-                ownerRealms->addItem(protocolRealmIdentifierString(ownerRealm));
+                ownerRealms->addItem(protocolRealmIdentifierString(ownerRealm).impl());
         }
 
         session->bidiProcessor().scriptDomainNotifier().realmCreated(

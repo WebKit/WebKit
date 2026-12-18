@@ -195,11 +195,11 @@ void NetworkScriptSourceProfiler::profileIfAllowed(NetworkConnectionToWebProcess
         for (auto& script : scripts) {
             Ref object = JSON::Object::create();
             object->setInteger("type"_s, static_cast<int>(script.type));
-            object->setString("sourceURL"_s, script.sourceURL);
-            object->setString("pageURL"_s, script.pageURL);
-            object->setString("frameURL"_s, script.frameURL);
+            object->setString("sourceURL"_s, script.sourceURL.impl());
+            object->setString("pageURL"_s, script.pageURL.impl());
+            object->setString("frameURL"_s, script.frameURL.impl());
             object->setDouble("originalSize"_s, static_cast<double>(script.originalSize));
-            object->setString("source"_s, script.source.left(256));
+            object->setString("source"_s, script.source.left(256).releaseImpl());
             connection.keepProfiledScriptForTesting(object->toJSONString());
         }
     }

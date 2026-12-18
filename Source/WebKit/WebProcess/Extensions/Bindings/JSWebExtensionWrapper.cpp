@@ -352,7 +352,7 @@ static JSValueRef fromJSONObject(JSContextRef context, const JSON::Object& objec
 
     for (auto& key : object.keys()) {
         if (auto value = object.getValue(key)) {
-            RefPtr jsKey = toJSString(key);
+            RefPtr jsKey = toJSString(key.get());
             JSObjectSetProperty(context, result, jsKey.get(), fromJSON(context, value), 0, nullptr);
         }
     }
@@ -748,7 +748,7 @@ RefPtr<JSON::Value> fromJSValue(JSContextRef context, JSValueRef value, NullValu
     case kJSTypeNumber:
         return JSON::Value::create(JSValueToNumber(context, value, nullptr));
     case kJSTypeString:
-        return JSON::Value::create(toString(context, value));
+        return JSON::Value::create(toString(context, value).releaseImpl());
     case kJSTypeObject:
         if (JSValueIsArray(context, value))
             return toJSONArray(context, value);
@@ -800,15 +800,15 @@ RefPtr<JSON::Value> toJSONValue(JSContextRef context, JSValueRef value, NullValu
 
         if (valuePolicy == ValuePolicy::StopAtTopLevel) {
             if (itemValue)
-                result->setValue(key, itemValue.releaseNonNull()); // FIXME: stringify
+                result->setValue(key.impl(), itemValue.releaseNonNull()); // FIXME: stringify
             continue;
         }
 
         if (isDictionary(context, item)) {
             if (RefPtr itemDictionary = toJSONValue(context, item, nullPolicy))
-                result->setValue(key, itemDictionary.releaseNonNull());
+                result->setValue(key.impl(), itemDictionary.releaseNonNull());
         } else
-            result->setValue(key, itemValue.releaseNonNull());
+            result->setValue(key.impl(), itemValue.releaseNonNull());
     }
 
     JSPropertyNameArrayRelease(propertyNames);

@@ -76,7 +76,7 @@ CommandResult<void> BidiEmulationAgent::setScrollbarTypeOverride(Ref<JSON::Value
 
     std::optional<ScrollbarStyle> scrollbarType;
     if (scrollbarTypeValue->type() != JSON::Value::Type::Null) {
-        auto scrollbarTypeString = scrollbarTypeValue->asString();
+        String scrollbarTypeString = scrollbarTypeValue->asString();
         if (scrollbarTypeString == "classic"_s)
             scrollbarType = ScrollbarStyle::AlwaysVisible;
         else if (scrollbarTypeString == "overlay"_s)
@@ -111,7 +111,7 @@ CommandResult<void> BidiEmulationAgent::setScrollbarTypeOverride(Ref<JSON::Value
 
         HashSet<String> userContexts;
         for (const auto& userContextValue : *optionalUserContexts) {
-            auto userContext = userContextValue->asString();
+            String userContext = userContextValue->asString();
             SYNC_FAIL_WITH_PREDEFINED_ERROR_AND_DETAILS_IF(userContext.isNull(), InvalidParameter, "The parameter 'userContexts' must contain strings."_s);
             SYNC_FAIL_WITH_PREDEFINED_ERROR_IF(!session->isValidUserContext(userContext), NoSuchUserContext);
             userContexts.add(userContext);

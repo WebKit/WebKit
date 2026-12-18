@@ -120,7 +120,7 @@ bool CDMSessionClearKey::update(JSC::Uint8Array* rawKeysData, RefPtr<JSC::Uint8A
             }
 
             auto getStringProperty = [&keyObject](ASCIILiteral name) -> String {
-                String string;
+                RefPtr<StringImpl> string;
                 if (!keyObject->getString(name, string))
                     return { };
                 return string;

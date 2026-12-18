@@ -1021,11 +1021,11 @@ Ref<Inspector::Protocol::CSS::CSSStyle> InspectorStyle::styleWithProperties()
                 if (activeIt != propertyNameToPreviousActiveProperty.end()) {
                     Ref previousActiveProperty = activeIt->value;
                     if (propertyEntry.parsedOk) {
-                        auto newPriority = previousActiveProperty->getString("priority"_s);
+                        String newPriority = previousActiveProperty->getString("priority"_s);
                         if (!!newPriority)
                             previousPriority = newPriority;
 
-                        auto newStatus = previousActiveProperty->getString("status"_s);
+                        String newStatus = previousActiveProperty->getString("status"_s);
                         if (!!newStatus) {
                             previousStatus = newStatus;
                             if (previousStatus != Inspector::Protocol::Helpers::getEnumConstantValue(Inspector::Protocol::CSS::CSSPropertyStatus::Inactive)) {

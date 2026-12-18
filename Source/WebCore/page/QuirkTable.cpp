@@ -82,8 +82,7 @@ static constexpr std::array behaviorFields { "id"_s, "script"_s, "userAgent"_s, 
 
 NODELETE static String nonEmptyString(const JSON::Value& value)
 {
-    auto& string = value.asString();
-    return string.isEmpty() ? String { } : string;
+    return isEmpty(value.asString()) ? String { } : String { value.asString() };
 }
 
 static std::optional<Vector<String>> nonEmptyStrings(JSON::Value& value)
@@ -134,9 +133,9 @@ static std::optional<VersionRange> parseVersionRange(const JSON::Value& value, S
     std::optional<Version> minimum;
     std::optional<Version> maximum;
     for (auto& [name, boundValue] : *object) {
-        auto* bound = name == "min"_s ? &minimum : name == "max"_s ? &maximum : nullptr;
+        auto* bound = equal(name, "min"_s) ? &minimum : equal(name, "max"_s) ? &maximum : nullptr;
         if (!bound) {
-            invalidValue = name;
+            invalidValue = name.get();
             return std::nullopt;
         }
         auto version = nonEmptyString(boundValue.get());
@@ -157,15 +156,15 @@ static std::optional<OSVersionCondition> parseOSVersionCondition(const JSON::Val
 
     OSVersionCondition condition;
     for (auto& [name, rangeValue] : *object) {
-        auto os = std::ranges::find(OSVersionCondition::osNames, name, [](auto& entry) { return StringView { entry.second }; });
+        auto os = std::ranges::find(OSVersionCondition::osNames, StringView { name.get() }, [](auto& entry) { return StringView { entry.second }; });
         if (os == OSVersionCondition::osNames.end()) {
-            invalidValue = name;
+            invalidValue = name.get();
             return std::nullopt;
         }
         auto range = parseVersionRange(rangeValue.get(), invalidValue);
         if (!range) {
             if (invalidValue.isNull())
-                invalidValue = name;
+                invalidValue = name.get();
             return std::nullopt;
         }
         condition.add(os->first, *range);
@@ -352,8 +351,8 @@ public:
     void rejectUnknown(const std::array<ASCIILiteral, size>& knownFields)
     {
         for (auto& key : m_object->keys()) {
-            if (std::ranges::none_of(knownFields, [&](ASCIILiteral field) { return key == field; }))
-                m_parser.reject(m_location, Kind::UnknownField, String { key });
+            if (std::ranges::none_of(knownFields, [&](ASCIILiteral field) { return equal(key, field); }))
+                m_parser.reject(m_location, Kind::UnknownField, String { key.get() });
         }
     }
 
@@ -440,9 +439,9 @@ public:
 
         Vector<QuirkStyleDeclaration> declarations;
         for (auto& key : object->keys()) {
-            QuirkStyleDeclaration declaration { key, nonEmptyString(*object->getValue(key)) };
+            QuirkStyleDeclaration declaration { key.get(), nonEmptyString(*object->getValue(key)) };
             if (declaration.value.isNull() || !isValidStyleDeclaration(declaration)) {
-                m_parser.reject(m_location, Kind::InvalidStyleDeclarations, field, String { key });
+                m_parser.reject(m_location, Kind::InvalidStyleDeclarations, field, String { key.get() });
                 continue;
             }
             declarations.append(WTF::move(declaration));
@@ -497,8 +496,8 @@ QuirkTableParseResult QuirkTableParser::parse(StringView json)
 void QuirkTableParser::parseConstants(const JSON::Object& namespaceObject, const String& namespacePath)
 {
     for (auto& name : namespaceObject.keys()) {
-        auto path = namespacePath.isNull() ? name : makeString(namespacePath, '.', name);
-        if (name.isEmpty() || name.contains('.')) {
+        auto path = namespacePath.isNull() ? String { name.get() } : makeString(namespacePath, '.', name);
+        if (isEmpty(name) || contains(name, '.')) {
             reject({ }, Kind::InvalidConstantName, "constants"_s, WTF::move(path));
             continue;
         }

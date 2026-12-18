@@ -259,7 +259,7 @@ static std::expected<void, String> processOrigin(const JSON::Object& item, Actio
     }
 
     if (origin->type() == JSON::Value::Type::String) {
-        auto string = origin->asString();
+        String string = origin->asString();
         if (string == "viewport"_s) {
             action.origin = OriginType::Viewport;
             return { };
@@ -479,7 +479,7 @@ static std::expected<Vector<Action>, String> processInputSourceActionSequence(Bi
     RefPtr typeValue = sequence->getValue("type"_s);
     if (!typeValue || typeValue->type() != JSON::Value::Type::String)
         return makeUnexpected("'type' must be a string"_s);
-    auto typeString = typeValue->asString();
+    String typeString = typeValue->asString();
     SourceType type;
     if (typeString == "none"_s)
         type = SourceType::None;
@@ -495,7 +495,7 @@ static std::expected<Vector<Action>, String> processInputSourceActionSequence(Bi
     RefPtr idValue = sequence->getValue("id"_s);
     if (!idValue || idValue->type() != JSON::Value::Type::String)
         return makeUnexpected("'id' must be a string"_s);
-    auto id = idValue->asString();
+    String id = idValue->asString();
 
     PointerType pointerType = PointerType::Mouse;
     if (type == SourceType::Pointer) {
@@ -509,7 +509,7 @@ static std::expected<Vector<Action>, String> processInputSourceActionSequence(Bi
                 if (pointerTypeValue->type() != JSON::Value::Type::String)
                     return makeUnexpected("'pointerType' must be a string"_s);
 
-                auto value = pointerTypeValue->asString();
+                String value = pointerTypeValue->asString();
                 if (value == "mouse"_s)
                     pointerType = PointerType::Mouse;
                 else if (value == "pen"_s)

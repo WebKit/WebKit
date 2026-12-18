@@ -415,7 +415,7 @@ public:
         Builder<STATE | TypeSet>& setType(Type in_type)
         {
             static_assert(!(STATE & TypeSet), "property type already set");
-            Ref { *m_result }->setString("type"_s, Protocol::TestHelpers::getEnumConstantValue(in_type));
+            Ref { *m_result }->setString("type"_s, Protocol::TestHelpers::getEnumConstantValue(in_type).releaseImpl());
             return castState<TypeSet>();
         }
 
@@ -445,7 +445,7 @@ public:
 
     void setString(const String& in_opt_string)
     {
-        JSON::ObjectBase::setString("string"_s, in_opt_string);
+        JSON::ObjectBase::setString("string"_s, in_opt_string.impl());
     }
 
     void setArray(Ref<JSON::ArrayOf<String>>&& in_opt_array)

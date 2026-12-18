@@ -180,7 +180,7 @@ void DataCue::toJSON(JSON::Object& object) const
     TextTrackCue::toJSON(object);
 
     if (!m_type.isEmpty())
-        object.setString("type"_s, m_type);
+        object.setString("type"_s, m_type.impl());
 }
 
 } // namespace WebCore

@@ -128,7 +128,7 @@ void VideoTrackConfiguration::notifyObservers()
 Ref<JSON::Object> VideoTrackConfiguration::toJSON() const
 {
     Ref json = JSON::Object::create();
-    json->setString("codec"_s, codec());
+    json->setString("codec"_s, codec().impl());
     json->setInteger("width"_s, width());
     json->setInteger("height"_s, height());
     json->setObject("colorSpace"_s, colorSpace()->toJSON());

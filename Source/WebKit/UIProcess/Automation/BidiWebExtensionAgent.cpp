@@ -76,29 +76,30 @@ void BidiWebExtensionAgent::install(Ref<JSON::Object>&& extensionData, CommandCa
     RefPtr typeValue = extensionData->getValue("type"_s);
     ASYNC_FAIL_WITH_PREDEFINED_ERROR_AND_DETAILS_IF(!typeValue, InvalidParameter, "The parameter 'extensionData.type' was not found."_s);
 
-    String typeString;
+    RefPtr<StringImpl> typeString;
     ASYNC_FAIL_WITH_PREDEFINED_ERROR_AND_DETAILS_IF(!typeValue->asString(typeString), InvalidParameter, "The parameter 'extensionData.type' must be a string."_s);
 
     using ExtensionDataType = Inspector::Protocol::BidiWebExtension::ExtensionDataType;
-    auto type = Inspector::Protocol::WebDriverBidiHelpers::parseEnumValueFromString<ExtensionDataType>(typeString);
+    auto type = Inspector::Protocol::WebDriverBidiHelpers::parseEnumValueFromString<ExtensionDataType>(typeString.get());
     ASYNC_FAIL_WITH_PREDEFINED_ERROR_AND_DETAILS_IF(!type, InvalidParameter, "The parameter 'extensionData.type' has an unknown value."_s);
 
-    String resource;
+    RefPtr<StringImpl> resourceValue;
     switch (*type) {
     case ExtensionDataType::Path:
     case ExtensionDataType::ArchivePath: {
         RefPtr pathValue = extensionData->getValue("path"_s);
         ASYNC_FAIL_WITH_PREDEFINED_ERROR_AND_DETAILS_IF(!pathValue, InvalidParameter, "The parameter 'extensionData.path' was not found."_s);
-        ASYNC_FAIL_WITH_PREDEFINED_ERROR_AND_DETAILS_IF(!pathValue->asString(resource), InvalidParameter, "The parameter 'extensionData.path' must be a string."_s);
+        ASYNC_FAIL_WITH_PREDEFINED_ERROR_AND_DETAILS_IF(!pathValue->asString(resourceValue), InvalidParameter, "The parameter 'extensionData.path' must be a string."_s);
         break;
     }
     case ExtensionDataType::Base64: {
         RefPtr value = extensionData->getValue("value"_s);
         ASYNC_FAIL_WITH_PREDEFINED_ERROR_AND_DETAILS_IF(!value, InvalidParameter, "The parameter 'extensionData.value' was not found."_s);
-        ASYNC_FAIL_WITH_PREDEFINED_ERROR_AND_DETAILS_IF(!value->asString(resource), InvalidParameter, "The parameter 'extensionData.value' must be a string."_s);
+        ASYNC_FAIL_WITH_PREDEFINED_ERROR_AND_DETAILS_IF(!value->asString(resourceValue), InvalidParameter, "The parameter 'extensionData.value' must be a string."_s);
         break;
     }
     }
+    String resource { WTF::move(resourceValue) };
 
 #if !ENABLE(WK_WEB_EXTENSIONS_IN_WEBDRIVER)
     UNUSED_VARIABLE(resource);

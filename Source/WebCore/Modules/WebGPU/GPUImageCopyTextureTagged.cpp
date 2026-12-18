@@ -36,7 +36,7 @@ namespace WebCore {
 Ref<JSON::Object> GPUImageCopyTextureTagged::toJSON() const
 {
     Ref json = GPUImageCopyTexture::toJSON();
-    json->setString("colorSpace"_s, convertEnumerationToString(colorSpace));
+    json->setString("colorSpace"_s, convertEnumerationToString(colorSpace).releaseImpl());
     json->setBoolean("premultipliedAlpha"_s, premultipliedAlpha);
     return json;
 }

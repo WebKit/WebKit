@@ -69,7 +69,7 @@ Ref<JSON::Object> RemoteAnimation::toJSONForTesting() const
     auto convertProperties = [](const OptionSet<WebCore::AcceleratedEffectProperty>& properties) {
         Ref convertedProperties = JSON::Array::create();
         for (auto property : properties)
-            convertedProperties->pushString(toStringForTesting(property));
+            convertedProperties->pushString(toStringForTesting(property).impl());
         return convertedProperties;
     };
 

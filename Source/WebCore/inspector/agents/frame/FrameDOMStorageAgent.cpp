@@ -104,8 +104,8 @@ Inspector::CommandResult<Ref<JSON::ArrayOf<Inspector::Protocol::DOMStorage::Item
         String value = storageArea->item(key);
 
         auto entry = JSON::ArrayOf<String>::create();
-        entry->addItem(key);
-        entry->addItem(value);
+        entry->addItem(key.impl());
+        entry->addItem(value.impl());
         storageItems->addItem(WTF::move(entry));
     }
     return storageItems;
@@ -176,7 +176,7 @@ void FrameDOMStorageAgent::didDispatchDOMStorageEvent(const String& key, const S
 
 RefPtr<StorageArea> FrameDOMStorageAgent::findStorageArea(Inspector::Protocol::ErrorString& errorString, const JSON::Object& storageId, RefPtr<LocalFrame>& targetFrame)
 {
-    auto securityOrigin = storageId.getString("securityOrigin"_s);
+    String securityOrigin = storageId.getString("securityOrigin"_s);
     if (!securityOrigin) {
         errorString = "Missing securityOrigin in given storageId"_s;
         return nullptr;

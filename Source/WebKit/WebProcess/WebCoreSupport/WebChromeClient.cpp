@@ -2208,7 +2208,7 @@ RefPtr<API::Object> userDataFromJSONData(JSON::Value& value)
         auto result = API::Dictionary::create();
         RefPtr jsonObject = value.asObject();
         for (auto [key, value] : *jsonObject)
-            result->add(key, userDataFromJSONData(protect(value)));
+            result->add(key.get(), userDataFromJSONData(protect(value)));
         return result;
     }
     case JSON::Value::Type::Array: {

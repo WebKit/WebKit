@@ -86,26 +86,24 @@ TEST(JSONValue, Construct)
     }
 
     {
-        Ref<JSON::Value> value = JSON::Value::create(makeString("webkit"_s));
+        Ref<JSON::Value> value = JSON::Value::create("webkit"_s);
         EXPECT_TRUE(value->type() == JSON::Value::Type::String);
-        auto stringValue = value->asString();
+        RefPtr stringValue = value->asString();
         EXPECT_TRUE(!!stringValue);
-        EXPECT_EQ(stringValue, "webkit"_s);
+        EXPECT_TRUE(equal(stringValue, "webkit"_s));
 
         String nullString;
-        value = JSON::Value::create(nullString);
+        value = JSON::Value::create(nullString.impl());
         EXPECT_TRUE(value->type() == JSON::Value::Type::String);
         stringValue = value->asString();
         EXPECT_FALSE(!!stringValue);
-        EXPECT_TRUE(stringValue.isNull());
-        EXPECT_TRUE(stringValue.isEmpty());
+        EXPECT_TRUE(isEmpty(stringValue));
 
-        value = JSON::Value::create(emptyString());
+        value = JSON::Value::create(emptyString().impl());
         EXPECT_TRUE(value->type() == JSON::Value::Type::String);
         stringValue = value->asString();
         EXPECT_TRUE(!!stringValue);
-        EXPECT_FALSE(stringValue.isNull());
-        EXPECT_TRUE(stringValue.isEmpty());
+        EXPECT_TRUE(isEmpty(stringValue));
     }
 
     {
@@ -164,7 +162,7 @@ TEST(JSONArray, Basic)
     EXPECT_EQ(array->length(), 5U);
     value = array->get(4);
     EXPECT_TRUE(value->type() == JSON::Value::Type::String);
-    auto stringValue = value->asString();
+    RefPtr stringValue = value->asString();
     EXPECT_TRUE(!!stringValue);
     EXPECT_EQ(stringValue, "webkit"_s);
 
@@ -266,11 +264,11 @@ TEST(JSONArrayOf, Basic)
     EXPECT_TRUE(doubleValue);
     EXPECT_EQ(*doubleValue, 1.5);
 
-    array->addItem(makeString("webkit"_s));
+    array->addItem("webkit"_s);
     EXPECT_EQ(array->length(), 4U);
     value = array->get(3);
     EXPECT_TRUE(value->type() == JSON::Value::Type::String);
-    auto stringValue = value->asString();
+    RefPtr stringValue = value->asString();
     EXPECT_TRUE(!!stringValue);
     EXPECT_EQ(stringValue, "webkit"_s);
 
@@ -331,7 +329,7 @@ TEST(JSONArrayOf, Set)
     array->setItem(0, true);
     array->setItem(1, 1);
     array->setItem(2, 1.5);
-    array->setItem(3, makeString("webkit"_s));
+    array->setItem(3, "webkit"_s);
     array->setItem(4, JSON::Value::null());
     array->setItem(5, JSON::Object::create());
     array->setItem(6, JSON::Array::create());
@@ -388,7 +386,7 @@ TEST(JSONObject, Basic)
     Vector<String> keys = { "null"_s, "boolean"_s, "integer"_s, "double"_s, "string"_s, "object"_s, "array"_s };
     auto end = object->end();
     for (auto it = object->begin(); it != end; ++it) {
-        auto position = keys.find(it->key);
+        auto position = keys.find(String { it->key.get() });
         EXPECT_NE(position, notFound);
         EXPECT_TRUE(it == object->find(keys[position]));
         keys.removeAt(position);
@@ -450,7 +448,7 @@ TEST(JSONValue, ToJSONString)
     }
 
     {
-        Ref<JSON::Value> value = JSON::Value::create(makeString("webkit"_s));
+        Ref<JSON::Value> value = JSON::Value::create("webkit"_s);
         EXPECT_EQ(value->toJSONString(), "\"webkit\""_s);
     }
 
@@ -541,7 +539,7 @@ TEST(JSONValue, ParseJSON)
         auto value = JSON::Value::parseJSON("\"string\""_s);
         EXPECT_TRUE(value);
         EXPECT_TRUE(value->type() == JSON::Value::Type::String);
-        auto stringValue = value->asString();
+        RefPtr stringValue = value->asString();
         EXPECT_TRUE(!!stringValue);
         EXPECT_EQ(stringValue, "string"_s);
     }
@@ -663,7 +661,7 @@ TEST(JSONValue, ParseJSON)
     {
         auto value = JSON::Value::parseJSON(" \"foo\" \n"_s);
         EXPECT_TRUE(value);
-        auto stringValue = value->asString();
+        RefPtr stringValue = value->asString();
         EXPECT_TRUE(!!stringValue);
         EXPECT_EQ("foo"_s, stringValue);
     }
@@ -780,7 +778,7 @@ TEST(JSONValue, MemoryCost)
     }
 
     {
-        Ref<JSON::Value> value = JSON::Value::create(makeString("test"_s));
+        Ref<JSON::Value> value = JSON::Value::create("test"_s);
         size_t memoryCost = value->memoryCost();
         EXPECT_GT(memoryCost, 0U);
 #if HAVE(36BIT_ADDRESS)
@@ -791,7 +789,7 @@ TEST(JSONValue, MemoryCost)
     }
 
     {
-        Ref<JSON::Value> value = JSON::Value::create(emptyString());
+        Ref<JSON::Value> value = JSON::Value::create(emptyString().impl());
         size_t memoryCost = value->memoryCost();
         EXPECT_GT(memoryCost, 0U);
 #if HAVE(36BIT_ADDRESS)
@@ -802,25 +800,25 @@ TEST(JSONValue, MemoryCost)
     }
 
     {
-        Ref<JSON::Value> value = JSON::Value::create(String());
+        Ref<JSON::Value> value = JSON::Value::create(RefPtr<StringImpl> { });
         size_t memoryCost = value->memoryCost();
         EXPECT_GT(memoryCost, 0U);
         EXPECT_LE(memoryCost, 32U);
     }
 
     {
-        Ref<JSON::Value> valueA = JSON::Value::create(makeString("t"_s));
-        Ref<JSON::Value> valueB = JSON::Value::create(makeString("te"_s));
-        Ref<JSON::Value> valueC = JSON::Value::create(makeString("tes"_s));
-        Ref<JSON::Value> valueD = JSON::Value::create(makeString("test"_s));
+        Ref<JSON::Value> valueA = JSON::Value::create("t"_s);
+        Ref<JSON::Value> valueB = JSON::Value::create("te"_s);
+        Ref<JSON::Value> valueC = JSON::Value::create("tes"_s);
+        Ref<JSON::Value> valueD = JSON::Value::create("test"_s);
         EXPECT_LT(valueA->memoryCost(), valueB->memoryCost());
         EXPECT_LT(valueB->memoryCost(), valueC->memoryCost());
         EXPECT_LT(valueC->memoryCost(), valueD->memoryCost());
     }
 
     {
-        Ref<JSON::Value> valueA = JSON::Value::create(makeString("t"_s));
-        Ref<JSON::Value> valueB = JSON::Value::create(makeString(unsafeSpan("😀")));
+        Ref<JSON::Value> valueA = JSON::Value::create("t"_s);
+        Ref<JSON::Value> valueB = JSON::Value::create(makeString(unsafeSpan("😀")).releaseImpl());
         EXPECT_LT(valueA->memoryCost(), valueB->memoryCost());
     }
 
@@ -948,10 +946,10 @@ TEST(JSONValue, Sort)
     {
         Ref<JSON::Object> object = JSON::Object::create();
 
-        object->setString(String::fromUTF8("€"), "string"_s);
+        object->setString(String::fromUTF8("€").releaseImpl(), "string"_s);
         object->setString("e"_s, "string"_s);
-        object->setString(String::fromUTF8("😀"), "string"_s);
-        object->setString(String::fromUTF8("é"), "string"_s);
+        object->setString(String::fromUTF8("😀").releaseImpl(), "string"_s);
+        object->setString(String::fromUTF8("é").releaseImpl(), "string"_s);
 
         EXPECT_EQ(object->toJSONString(), String::fromUTF8("{\"€\":\"string\",\"e\":\"string\",\"😀\":\"string\",\"é\":\"string\"}"));
         EXPECT_EQ(object->toJSONString(JSON::Value::KeyOrder::Sorted), String::fromUTF8("{\"e\":\"string\",\"é\":\"string\",\"€\":\"string\",\"😀\":\"string\"}"));

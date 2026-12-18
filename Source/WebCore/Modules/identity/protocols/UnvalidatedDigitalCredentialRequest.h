@@ -51,20 +51,20 @@ inline std::optional<std::pair<DigitalCredentialPresentationProtocol, String>> o
     return WTF::switchOn(request,
         [](const OpenID4VPSignedRequest& signedRequest) -> std::optional<std::pair<DigitalCredentialPresentationProtocol, String>> {
             Ref object = JSON::Object::create();
-            object->setString("request"_s, signedRequest.request);
+            object->setString("request"_s, signedRequest.request.impl());
             return std::make_pair(Openid4vpV1Signed, object->toJSONString());
         },
         [](const OpenID4VPMultisignedRequest& multisignedRequest) -> std::optional<std::pair<DigitalCredentialPresentationProtocol, String>> {
             Ref signatures = JSON::Array::create();
             for (auto& signature : borrow(multisignedRequest.signatures)) {
                 Ref signatureObject = JSON::Object::create();
-                signatureObject->setString("protected"_s, signature.protectedHeader);
-                signatureObject->setString("signature"_s, signature.signature);
+                signatureObject->setString("protected"_s, signature.protectedHeader.impl());
+                signatureObject->setString("signature"_s, signature.signature.impl());
                 signatures->pushObject(WTF::move(signatureObject));
             }
 
             Ref object = JSON::Object::create();
-            object->setString("payload"_s, multisignedRequest.payload);
+            object->setString("payload"_s, multisignedRequest.payload.impl());
             object->setArray("signatures"_s, WTF::move(signatures));
             return std::make_pair(Openid4vpV1Multisigned, object->toJSONString());
         },

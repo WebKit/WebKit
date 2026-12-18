@@ -130,7 +130,7 @@ RefPtr<StringImpl> ISOWebVTTCue::toJSONString() const
 {
     auto object = JSON::Object::create();
 
-    object->setString("text"_s, m_cueText);
+    object->setString("text"_s, m_cueText.impl());
     object->setString("sourceId"_s, encodeWithURLEscapeSequences(m_sourceID.impl()));
     object->setString("id"_s, encodeWithURLEscapeSequences(m_identifier.impl()));
 

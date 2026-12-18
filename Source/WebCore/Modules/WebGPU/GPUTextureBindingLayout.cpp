@@ -37,8 +37,8 @@ namespace WebCore {
 Ref<JSON::Object> GPUTextureBindingLayout::toJSON() const
 {
     Ref json = JSON::Object::create();
-    json->setString("sampleType"_s, convertEnumerationToString(sampleType));
-    json->setString("viewDimension"_s, convertEnumerationToString(viewDimension));
+    json->setString("sampleType"_s, convertEnumerationToString(sampleType).releaseImpl());
+    json->setString("viewDimension"_s, convertEnumerationToString(viewDimension).releaseImpl());
     json->setBoolean("multisampled"_s, multisampled);
     return json;
 }

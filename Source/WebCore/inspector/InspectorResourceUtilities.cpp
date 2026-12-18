@@ -564,7 +564,7 @@ Ref<Inspector::Protocol::Network::Headers> buildObjectForHeaders(const HTTPHeade
     auto headersValue = Inspector::Protocol::Network::Headers::create().release();
     auto headersObject = headersValue->asObject();
     for (const auto& header : headers)
-        headersObject->setString(header.key, header.value);
+        headersObject->setString(header.key.impl(), header.value.impl());
     return headersValue;
 }
 
@@ -674,13 +674,13 @@ Ref<Inspector::Protocol::Security::Security> buildObjectForSecurity(const Certif
 
         auto dnsNamesPayload = JSON::ArrayOf<String>::create();
         for (auto& dnsName : certificateSummaryInfo.value().dnsNames)
-            dnsNamesPayload->addItem(dnsName);
+            dnsNamesPayload->addItem(dnsName.impl());
         if (dnsNamesPayload->length())
             certificatePayload->setDnsNames(WTF::move(dnsNamesPayload));
 
         auto ipAddressesPayload = JSON::ArrayOf<String>::create();
         for (auto& ipAddress : certificateSummaryInfo.value().ipAddresses)
-            ipAddressesPayload->addItem(ipAddress);
+            ipAddressesPayload->addItem(ipAddress.impl());
         if (ipAddressesPayload->length())
             certificatePayload->setIpAddresses(WTF::move(ipAddressesPayload));
 

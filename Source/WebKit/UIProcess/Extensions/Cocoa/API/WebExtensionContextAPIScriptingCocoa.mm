@@ -58,28 +58,28 @@ namespace WebKit {
 
 using namespace WebExtensionDynamicScripts;
 
-static NSString * const idKey = @"id";
-static NSString * const matchesKey = @"matches";
-static NSString * const excludeMatchesKey = @"excludeMatches";
-static NSString * const persistAcrossSessionsKey = @"persistAcrossSessions";
-static NSString * const jsKey = @"js";
-static NSString * const cssKey = @"css";
-static NSString * const cssOriginKey = @"cssOrigin";
-static NSString * const allFramesKey = @"allFrames";
-static NSString * const runAtKey = @"runAt";
-static NSString * const userValue = @"user";
-static NSString * const authorValue = @"author";
+static constexpr auto idKey = "id"_s;
+static constexpr auto matchesKey = "matches"_s;
+static constexpr auto excludeMatchesKey = "excludeMatches"_s;
+static constexpr auto persistAcrossSessionsKey = "persistAcrossSessions"_s;
+static constexpr auto jsKey = "js"_s;
+static constexpr auto cssKey = "css"_s;
+static constexpr auto cssOriginKey = "cssOrigin"_s;
+static constexpr auto allFramesKey = "allFrames"_s;
+static constexpr auto runAtKey = "runAt"_s;
+static constexpr auto userValue = "user"_s;
+static constexpr auto authorValue = "author"_s;
 
-static NSString * const worldKey = @"world";
-static NSString * const mainWorld = @"main";
-static NSString * const isolatedWorld = @"isolated";
+static constexpr auto worldKey = "world"_s;
+static constexpr auto mainWorld = "main"_s;
+static constexpr auto isolatedWorld = "isolated"_s;
 
 static Ref<JSON::Array> toJSONSerialization(const Vector<String>& items)
 {
     Ref result = JSON::Array::create();
 
     for (const auto& item : borrow(items))
-        result->pushString(item);
+        result->pushString(item.impl());
 
     return result;
 }
@@ -94,7 +94,7 @@ static Vector<Ref<JSON::Object>> toJSONSerialization(const Vector<WebExtensionRe
         ASSERT(parameters.matchPatterns);
         ASSERT(parameters.persistent);
 
-        object->setString(idKey, parameters.identifier);
+        object->setString(idKey, parameters.identifier.impl());
         object->setArray(matchesKey, toJSONSerialization(parameters.matchPatterns.value()));
         object->setBoolean(persistAcrossSessionsKey, parameters.persistent.value());
 
@@ -111,7 +111,7 @@ static Vector<Ref<JSON::Object>> toJSONSerialization(const Vector<WebExtensionRe
             object->setBoolean(allFramesKey, parameters.allFrames.value());
 
         if (parameters.injectionTime)
-            object->setString(runAtKey, toWebAPI(parameters.injectionTime.value()));
+            object->setString(runAtKey, toWebAPI(parameters.injectionTime.value()).impl());
 
         if (parameters.styleLevel)
             object->setString(cssOriginKey, parameters.styleLevel.value() == WebCore::UserStyleLevel::User ? userValue : authorValue);
@@ -338,7 +338,7 @@ void WebExtensionContext::scriptingGetRegisteredScripts(const Vector<String>& sc
 
 void WebExtensionContext::scriptingUnregisterContentScripts(const Vector<String>& scriptIDs, CompletionHandler<void(std::expected<void, WebExtensionError>&&)>&& completionHandler)
 {
-    static NSString * const apiName = @"scripting.unregisterContentScripts()";
+    static constexpr auto apiName = "scripting.unregisterContentScripts()"_s;
 
     // Remove all registered scripts if no filter is specififed.
     auto ids = scriptIDs.isEmpty() ? copyToVector(m_registeredScriptsMap.keys()) : scriptIDs;

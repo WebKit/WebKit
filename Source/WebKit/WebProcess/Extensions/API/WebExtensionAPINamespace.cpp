@@ -51,7 +51,7 @@ static bool doesDictionaryExist(RefPtr<JSON::Object> value, const String& name, 
 #if ENABLE(INSPECTOR_EXTENSIONS)
 static bool doesKeyExist(RefPtr<JSON::Object> value, const String& key)
 {
-    return value && !value->getString(key).isEmpty();
+    return value && !isEmpty(value->getString(key));
 }
 #endif
 

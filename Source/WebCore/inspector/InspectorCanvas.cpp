@@ -749,7 +749,7 @@ Ref<Inspector::Protocol::Canvas::Canvas> InspectorCanvas::buildObjectForCanvas(b
 
             auto features = JSON::ArrayOf<String>::create();
             for (const String& feature : device->features()->backing().features())
-                features->addItem(feature);
+                features->addItem(feature.impl());
             result->setFeatures(WTF::move(features));
 
             if (auto label = device->label(); !label.isEmpty())
@@ -774,7 +774,7 @@ Ref<Inspector::Protocol::Canvas::Canvas> InspectorCanvas::buildObjectForCanvas(b
     if (auto cssCanvasNames = this->cssCanvasNames(); !cssCanvasNames.isEmpty()) {
         auto cssCanvasNamesPayload = JSON::ArrayOf<String>::create();
         for (auto& cssCanvasName : cssCanvasNames)
-            cssCanvasNamesPayload->addItem(cssCanvasName);
+            cssCanvasNamesPayload->addItem(cssCanvasName.impl());
         canvas->setCssCanvasNames(WTF::move(cssCanvasNamesPayload));
     }
 
@@ -1027,7 +1027,7 @@ int InspectorCanvas::indexForData(DuplicateDataVariant data)
             index = indexForData(WTF::move(dataURL));
         },
 #endif
-        [&](const String& value) { item = JSON::Value::create(value); }
+        [&](const String& value) { item = JSON::Value::create(value.impl()); }
     );
 
     if (item) {
@@ -1091,36 +1091,36 @@ Ref<Inspector::Protocol::Recording::InitialState> InspectorCanvas::buildInitialS
             for (auto& state : context2d->stateStack()) {
                 auto statePayload = JSON::Object::create();
 
-                statePayload->setArray(stringIndexForKey("setTransform"_s), buildArrayForAffineTransform(state.transform));
-                statePayload->setDouble(stringIndexForKey("globalAlpha"_s), state.globalAlpha);
-                statePayload->setInteger(stringIndexForKey("globalCompositeOperation"_s), indexForData(state.globalCompositeOperationString()));
-                statePayload->setDouble(stringIndexForKey("lineWidth"_s), state.lineWidth);
-                statePayload->setInteger(stringIndexForKey("lineCap"_s), indexForData(convertEnumerationToString(state.canvasLineCap())));
-                statePayload->setInteger(stringIndexForKey("lineJoin"_s), indexForData(convertEnumerationToString(state.canvasLineJoin())));
-                statePayload->setDouble(stringIndexForKey("miterLimit"_s), state.miterLimit);
-                statePayload->setDouble(stringIndexForKey("shadowOffsetX"_s), state.shadowOffset.width());
-                statePayload->setDouble(stringIndexForKey("shadowOffsetY"_s), state.shadowOffset.height());
-                statePayload->setDouble(stringIndexForKey("shadowBlur"_s), state.shadowBlur);
-                statePayload->setInteger(stringIndexForKey("shadowColor"_s), indexForData(serializationForHTML(state.shadowColor)));
+                statePayload->setArray(stringIndexForKey("setTransform"_s).impl(), buildArrayForAffineTransform(state.transform));
+                statePayload->setDouble(stringIndexForKey("globalAlpha"_s).impl(), state.globalAlpha);
+                statePayload->setInteger(stringIndexForKey("globalCompositeOperation"_s).impl(), indexForData(state.globalCompositeOperationString()));
+                statePayload->setDouble(stringIndexForKey("lineWidth"_s).impl(), state.lineWidth);
+                statePayload->setInteger(stringIndexForKey("lineCap"_s).impl(), indexForData(convertEnumerationToString(state.canvasLineCap())));
+                statePayload->setInteger(stringIndexForKey("lineJoin"_s).impl(), indexForData(convertEnumerationToString(state.canvasLineJoin())));
+                statePayload->setDouble(stringIndexForKey("miterLimit"_s).impl(), state.miterLimit);
+                statePayload->setDouble(stringIndexForKey("shadowOffsetX"_s).impl(), state.shadowOffset.width());
+                statePayload->setDouble(stringIndexForKey("shadowOffsetY"_s).impl(), state.shadowOffset.height());
+                statePayload->setDouble(stringIndexForKey("shadowBlur"_s).impl(), state.shadowBlur);
+                statePayload->setInteger(stringIndexForKey("shadowColor"_s).impl(), indexForData(serializationForHTML(state.shadowColor)));
 
                 // The parameter to `setLineDash` is itself an array, so we need to wrap the parameters
                 // list in an array to allow spreading.
                 auto setLineDash = JSON::ArrayOf<JSON::Value>::create();
                 setLineDash->addItem(Inspector::Protocol::buildArray(state.lineDash));
-                statePayload->setArray(stringIndexForKey("setLineDash"_s), WTF::move(setLineDash));
+                statePayload->setArray(stringIndexForKey("setLineDash"_s).impl(), WTF::move(setLineDash));
 
-                statePayload->setDouble(stringIndexForKey("lineDashOffset"_s), state.lineDashOffset);
-                statePayload->setInteger(stringIndexForKey("font"_s), indexForData(state.fontString()));
-                statePayload->setInteger(stringIndexForKey("textAlign"_s), indexForData(convertEnumerationToString(state.canvasTextAlign())));
-                statePayload->setInteger(stringIndexForKey("textBaseline"_s), indexForData(convertEnumerationToString(state.canvasTextBaseline())));
-                statePayload->setInteger(stringIndexForKey("direction"_s), indexForData(convertEnumerationToString(state.direction)));
-                statePayload->setInteger(stringIndexForKey("letterSpacing"_s), indexForData(state.letterSpacing));
-                statePayload->setInteger(stringIndexForKey("fontKerning"_s), indexForData(convertEnumerationToString(state.canvasFontKerning())));
-                statePayload->setInteger(stringIndexForKey("fontStretch"_s), indexForData(convertEnumerationToString(state.canvasFontStretch())));
-                statePayload->setInteger(stringIndexForKey("fontVariantCaps"_s), indexForData(convertEnumerationToString(state.canvasFontVariantCaps())));
-                statePayload->setInteger(stringIndexForKey("textRendering"_s), indexForData(convertEnumerationToString(state.canvasTextRendering())));
-                statePayload->setInteger(stringIndexForKey("wordSpacing"_s), indexForData(state.wordSpacing));
-                statePayload->setInteger(stringIndexForKey("lang"_s), indexForData(state.lang));
+                statePayload->setDouble(stringIndexForKey("lineDashOffset"_s).impl(), state.lineDashOffset);
+                statePayload->setInteger(stringIndexForKey("font"_s).impl(), indexForData(state.fontString()));
+                statePayload->setInteger(stringIndexForKey("textAlign"_s).impl(), indexForData(convertEnumerationToString(state.canvasTextAlign())));
+                statePayload->setInteger(stringIndexForKey("textBaseline"_s).impl(), indexForData(convertEnumerationToString(state.canvasTextBaseline())));
+                statePayload->setInteger(stringIndexForKey("direction"_s).impl(), indexForData(convertEnumerationToString(state.direction)));
+                statePayload->setInteger(stringIndexForKey("letterSpacing"_s).impl(), indexForData(state.letterSpacing));
+                statePayload->setInteger(stringIndexForKey("fontKerning"_s).impl(), indexForData(convertEnumerationToString(state.canvasFontKerning())));
+                statePayload->setInteger(stringIndexForKey("fontStretch"_s).impl(), indexForData(convertEnumerationToString(state.canvasFontStretch())));
+                statePayload->setInteger(stringIndexForKey("fontVariantCaps"_s).impl(), indexForData(convertEnumerationToString(state.canvasFontVariantCaps())));
+                statePayload->setInteger(stringIndexForKey("textRendering"_s).impl(), indexForData(convertEnumerationToString(state.canvasTextRendering())));
+                statePayload->setInteger(stringIndexForKey("wordSpacing"_s).impl(), indexForData(state.wordSpacing));
+                statePayload->setInteger(stringIndexForKey("lang"_s).impl(), indexForData(state.lang));
                 // FIXME: <https://webkit.org/b/333937> Record filter once the inspector page can set it.
 
                 int strokeStyleIndex;
@@ -1130,7 +1130,7 @@ Ref<Inspector::Protocol::Recording::InitialState> InspectorCanvas::buildInitialS
                     strokeStyleIndex = indexForData(canvasPattern.releaseNonNull());
                 else
                     strokeStyleIndex = indexForData(state.strokeStyle.colorString());
-                statePayload->setInteger(stringIndexForKey("strokeStyle"_s), strokeStyleIndex);
+                statePayload->setInteger(stringIndexForKey("strokeStyle"_s).impl(), strokeStyleIndex);
 
                 int fillStyleIndex;
                 if (RefPtr canvasGradient = state.fillStyle.canvasGradient())
@@ -1139,15 +1139,15 @@ Ref<Inspector::Protocol::Recording::InitialState> InspectorCanvas::buildInitialS
                     fillStyleIndex = indexForData(canvasPattern.releaseNonNull());
                 else
                     fillStyleIndex = indexForData(state.fillStyle.colorString());
-                statePayload->setInteger(stringIndexForKey("fillStyle"_s), fillStyleIndex);
+                statePayload->setInteger(stringIndexForKey("fillStyle"_s).impl(), fillStyleIndex);
 
-                statePayload->setBoolean(stringIndexForKey("imageSmoothingEnabled"_s), state.imageSmoothingEnabled);
-                statePayload->setInteger(stringIndexForKey("imageSmoothingQuality"_s), indexForData(convertEnumerationToString(state.imageSmoothingQuality)));
+                statePayload->setBoolean(stringIndexForKey("imageSmoothingEnabled"_s).impl(), state.imageSmoothingEnabled);
+                statePayload->setInteger(stringIndexForKey("imageSmoothingQuality"_s).impl(), indexForData(convertEnumerationToString(state.imageSmoothingQuality)));
 
                 // FIXME: This is wrong: it will repeat the context's current path for every level in the stack, ignoring saved paths.
                 auto setPath = JSON::ArrayOf<JSON::Value>::create();
                 setPath->addItem(indexForData(buildStringFromPath(context2d->getPath()->path())));
-                statePayload->setArray(stringIndexForKey("setPath"_s), WTF::move(setPath));
+                statePayload->setArray(stringIndexForKey("setPath"_s).impl(), WTF::move(setPath));
 
                 statesPayload->addItem(WTF::move(statePayload));
             }

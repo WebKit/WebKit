@@ -323,7 +323,7 @@ std::expected<RedirectAction, std::error_code> RedirectAction::parse(const JSON:
 
     auto priority = static_cast<uint32_t>(std::max(redirectObject.getInteger("priority"_s).value_or(0), 0));
 
-    if (auto extensionPath = redirect->getString("extension-path"_s); !!extensionPath) {
+    if (String extensionPath = redirect->getString("extension-path"_s); !!extensionPath) {
         if (!extensionPath.startsWith('/'))
             return makeUnexpected(ContentExtensionError::JSONRedirectExtensionPathDoesNotStartWithSlash);
         return RedirectAction { ExtensionPathAction { WTF::move(extensionPath) }, priority };
@@ -339,7 +339,7 @@ std::expected<RedirectAction, std::error_code> RedirectAction::parse(const JSON:
         return RedirectAction { WTF::move(*parsedTransform), priority };
     }
 
-    if (auto urlString = redirect->getString("url"_s); !!urlString) {
+    if (String urlString = redirect->getString("url"_s); !!urlString) {
         URL url { urlString.impl() };
         if (!url.isValid())
             return makeUnexpected(ContentExtensionError::JSONRedirectURLInvalid);
@@ -499,7 +499,7 @@ void RedirectAction::RegexSubstitutionAction::applyToURL(URL& url) const
 auto RedirectAction::URLTransformAction::parse(const JSON::Object& transform) -> std::expected<URLTransformAction, std::error_code>
 {
     URLTransformAction action;
-    if (auto fragment = transform.getString("fragment"_s); !!fragment) {
+    if (String fragment = transform.getString("fragment"_s); !!fragment) {
         if (!fragment.isEmpty() && !fragment.startsWith('#'))
             return makeUnexpected(ContentExtensionError::JSONRedirectInvalidFragment);
         action.fragment = WTF::move(fragment);
@@ -507,7 +507,7 @@ auto RedirectAction::URLTransformAction::parse(const JSON::Object& transform) ->
     action.host = transform.getString("host"_s);
     action.password = transform.getString("password"_s);
     action.path = transform.getString("path"_s);
-    auto port = transform.getString("port"_s);
+    String port = transform.getString("port"_s);
     if (!!port) {
         if (port.isEmpty())
             action.port = { std::optional<uint16_t> { } };
@@ -534,7 +534,7 @@ auto RedirectAction::URLTransformAction::parse(const JSON::Object& transform) ->
             return makeUnexpected(parsedQueryTransform.error());
         action.queryTransform = *parsedQueryTransform;
     } else {
-        auto query = transform.getString("query"_s);
+        String query = transform.getString("query"_s);
         if (!query.isEmpty() && !query.startsWith('?'))
             return makeUnexpected(ContentExtensionError::JSONRedirectInvalidQuery);
         action.queryTransform = WTF::move(query);

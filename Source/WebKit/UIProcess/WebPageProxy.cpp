@@ -10077,10 +10077,10 @@ void WebPageProxy::getSelectionOrContentsAsString(FrameIdentifier frameID, Compl
 static void addOriginalURLs(const Archive& archive, JSON::Object& originalURLs)
 {
     if (RefPtr mainResource = archive.mainResource())
-        originalURLs.setString(mainResource->relativeFilePath(), mainResource->url().string());
+        originalURLs.setString(mainResource->relativeFilePath().impl(), mainResource->url().string());
 
     for (auto& subresource : archive.subresources())
-        originalURLs.setString(subresource->relativeFilePath(), subresource->url().string());
+        originalURLs.setString(subresource->relativeFilePath().impl(), subresource->url().string());
 
     for (auto& subframeArchive : archive.subframeArchives())
         addOriginalURLs(subframeArchive, originalURLs);

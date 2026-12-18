@@ -175,7 +175,7 @@ void ReportingScope::generateTestReport(String&& message, String&& group)
     // https://w3c.github.io/reporting/#generate-test-report-command, step 7.1.10.
     if (document) {
         auto reportFormData = Report::createReportFormDataForViolation(testReportBody->type(), testReportURL, document->httpUserAgent(), group, [&](auto& body) {
-            body.setString("body_message"_s, testReportBody->message());
+            body.setString("body_message"_s, testReportBody->message().impl());
         });
 
         if (group.isNull())

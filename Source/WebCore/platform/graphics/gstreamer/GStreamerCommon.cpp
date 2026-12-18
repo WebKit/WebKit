@@ -1579,7 +1579,7 @@ static std::optional<RefPtr<JSON::Value>> gstStructureValueToJSON(const GValue* 
         auto resultValue = jsonObject->asObject();
         if (!resultValue)
             return nullptr;
-        auto bigIntValue = JSON::Value::create(makeString(g_value_get_uint64(value)));
+        auto bigIntValue = JSON::Value::create(makeString(g_value_get_uint64(value)).releaseImpl());
         resultValue->setValue("$biguint"_s, bigIntValue->asValue().releaseNonNull());
         return resultValue;
     }
@@ -1589,13 +1589,13 @@ static std::optional<RefPtr<JSON::Value>> gstStructureValueToJSON(const GValue* 
         auto resultValue = jsonObject->asObject();
         if (!resultValue)
             return nullptr;
-        auto bigIntValue = JSON::Value::create(makeString(g_value_get_int64(value)));
+        auto bigIntValue = JSON::Value::create(makeString(g_value_get_int64(value)).releaseImpl());
         resultValue->setValue("$bigint"_s, bigIntValue->asValue().releaseNonNull());
         return resultValue;
     }
 
     if (valueType == G_TYPE_STRING)
-        return JSON::Value::create(String(byteCast<char8_t>(unsafeSpan(g_value_get_string(value)))))->asValue();
+        return JSON::Value::create(String(byteCast<char8_t>(unsafeSpan(g_value_get_string(value)))).releaseImpl())->asValue();
 
     GST_WARNING("Unhandled GValue type: %s", G_VALUE_TYPE_NAME(value));
     return { };
@@ -1610,7 +1610,7 @@ static RefPtr<JSON::Value> gstStructureToJSON(const GstStructure* structure)
 
     gstStructureForeach(structure, [&](auto id, auto value) -> bool {
         if (auto jsonValue = gstStructureValueToJSON(value))
-            resultValue->setValue(gstIdToString(id), jsonValue->releaseNonNull());
+            resultValue->setValue(gstIdToString(id).releaseImpl(), jsonValue->releaseNonNull());
         return TRUE;
     });
     return resultValue;

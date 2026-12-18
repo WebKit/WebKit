@@ -7097,7 +7097,7 @@ std::expected<std::unique_ptr<InternalFunction>, String> parseAndCompileOMG(Comp
         ionGraphFunction = JSON::Object::create();
         auto passes = JSON::Array::create();
         ionGraphPasses = passes.get();
-        ionGraphFunction->setString("name"_s, callee.nameWithHash());
+        ionGraphFunction->setString("name"_s, callee.nameWithHash().impl());
         ionGraphFunction->setString("tier"_s, "OMG"_s);
         ionGraphFunction->setBoolean("osr"_s, compilationMode == CompilationMode::OMGForOSREntryMode);
         ionGraphFunction->setArray("passes"_s, WTF::move(passes));

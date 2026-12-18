@@ -186,17 +186,17 @@ static ImportMap::SpecifierMap sortAndNormalizeSpecifierMap(Ref<JSON::Object> im
     ImportMap::SpecifierMap normalized;
     for (auto& key : importsMap->keys()) {
         auto value = importsMap->getValue(key);
-        AtomString normalizedSpecifierKey = AtomString(normalizeSpecifierKey(key, baseURL, reporter));
+        AtomString normalizedSpecifierKey = AtomString(normalizeSpecifierKey(key.get(), baseURL, reporter));
         if (normalizedSpecifierKey.isNull())
             continue;
-        if (auto valueAsString = value->asString(); !valueAsString.isNull()) [[likely]] {
+        if (String valueAsString = value->asString(); !valueAsString.isNull()) [[likely]] {
             URL addressURL = parseURLLikeModuleSpecifier(valueAsString, baseURL);
             if (!addressURL.isValid()) [[unlikely]] {
                 reporter.reportWarning(makeString("value in specifier map cannot be parsed as URL "_s, valueAsString));
                 normalized.set(normalizedSpecifierKey, URL { });
                 continue;
             }
-            if (key.endsWith('/') && !endsWith(addressURL.string(), '/')) [[unlikely]] {
+            if (endsWith(key, '/') && !endsWith(addressURL.string(), '/')) [[unlikely]] {
                 reporter.reportWarning(makeString("address "_s, protect(addressURL.string()), " does not end with '/' while key "_s, key, " ends with '/'"_s));
                 normalized.set(normalizedSpecifierKey, URL { });
                 continue;
@@ -247,14 +247,14 @@ std::optional<Ref<ImportMap>> ImportMap::parseImportMapString(const SourceCode& 
         }
 
         // https://html.spec.whatwg.org/C#sorting-and-normalizing-scopes
-        for (auto& key : scopesMapObject->keys()) {
+        for (RefPtr key : scopesMapObject->keys()) {
             auto value = scopesMapObject->getValue(key);
             auto potentialSpecifierMap = value->asObject();
             if (!potentialSpecifierMap) {
                 reporter.reportError("scopes' value is not a map"_s);
                 return std::nullopt;
             }
-            URL scopePrefixURL { baseURL, key.impl() }; // Do not use parseURLLikeModuleSpecifier since we should accept non relative path.
+            URL scopePrefixURL { baseURL, key.get() }; // Do not use parseURLLikeModuleSpecifier since we should accept non relative path.
             dataLogLnIf(ImportMapInternal::verbose, "scope key ", key, " and URL ", scopePrefixURL);
             if (!scopePrefixURL.isValid()) [[unlikely]] {
                 reporter.reportWarning(makeString("scope key"_s, key, " was not parsable"_s));
@@ -277,7 +277,7 @@ std::optional<Ref<ImportMap>> ImportMap::parseImportMapString(const SourceCode& 
         // https://html.spec.whatwg.org/C#normalizing-a-module-integrity-map
         for (auto& key : integrityMap->keys()) {
             auto value = integrityMap->getValue(key);
-            URL integrityURL = parseURLLikeModuleSpecifier(key, baseURL);
+            URL integrityURL = parseURLLikeModuleSpecifier(key.get(), baseURL);
             if (integrityURL.isNull()) [[unlikely]] {
                 errorMessage.append("Integrity URL "_s);
                 errorMessage.append(key);
@@ -285,7 +285,7 @@ std::optional<Ref<ImportMap>> ImportMap::parseImportMapString(const SourceCode& 
                 continue;
             }
 
-            auto valueAsString = value->asString();
+            String valueAsString = value->asString();
             if (valueAsString.isNull()) [[unlikely]] {
                 errorMessage.append("Integrity value of "_s);
                 errorMessage.append(key);

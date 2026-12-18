@@ -249,7 +249,7 @@ std::optional<String> PrivateClickMeasurementManager::getSignatureBase64URLFromT
         return std::nullopt;
     }
 
-    auto signatureBase64URL = jsonObject->getString("unlinkable_token"_s);
+    String signatureBase64URL = jsonObject->getString("unlinkable_token"_s);
     if (signatureBase64URL.isEmpty()) {
         m_client->broadcastConsoleMessage(MessageLevel::Error, makeString("[Private Click Measurement] JSON response doesn't have the key 'unlinkable_token' for token signing request."_s));
         return std::nullopt;

@@ -320,7 +320,7 @@ template<> struct InspectorCanvasArgumentProcessor<IDLDictionary<UpdateElementGe
 template<> struct InspectorCanvasArgumentProcessor<IDLDOMString> {
     static Ref<JSON::Value> toJSON(const String& value)
     {
-        return JSON::Value::create(value);
+        return JSON::Value::create(value.impl());
     }
 
     std::optional<InspectorCanvasProcessedArgument> operator()(InspectorCanvas&, const String&);

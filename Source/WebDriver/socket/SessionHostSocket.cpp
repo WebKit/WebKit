@@ -210,8 +210,8 @@ std::optional<Vector<SessionHost::Target>> SessionHost::parseTargetList(const st
     Vector<SessionHost::Target> targetList;
     for (const auto& itemObject : *result) {
         SessionHost::Target target;
-        String name;
-        String type;
+        RefPtr<StringImpl> name;
+        RefPtr<StringImpl> type;
         auto targetId = itemObject->getInteger("targetID"_s);
         if (!targetId
             || !itemObject->getString("name"_s, name)
@@ -267,12 +267,12 @@ void SessionHost::startAutomationSession(Function<void (bool, std::optional<Stri
     capabilitiesObject->setBoolean("acceptInsecureCerts"_s, m_capabilities.acceptInsecureCerts.value_or(false));
 
     auto messageObject = JSON::Object::create();
-    messageObject->setString("sessionID"_s, m_sessionID);
+    messageObject->setString("sessionID"_s, m_sessionID.impl());
     messageObject->setObject("capabilities"_s, capabilitiesObject);
 
     auto sendMessageEvent = JSON::Object::create();
     sendMessageEvent->setString("event"_s, "StartAutomationSession"_s);
-    sendMessageEvent->setString("message"_s, messageObject->toJSONString());
+    sendMessageEvent->setString("message"_s, messageObject->toJSONString().releaseImpl());
     sendWebInspectorEvent(sendMessageEvent->toJSONString());
 }
 
@@ -324,7 +324,7 @@ void SessionHost::sendMessageToBackend(const String& message)
     sendEvent->setString("event"_s, "SendMessageToBackend"_s);
     sendEvent->setInteger("connectionID"_s, m_connectionID);
     sendEvent->setInteger("targetID"_s, m_target.id);
-    sendEvent->setString("message"_s, message);
+    sendEvent->setString("message"_s, message.impl());
     sendWebInspectorEvent(sendEvent->toJSONString());
 }
 

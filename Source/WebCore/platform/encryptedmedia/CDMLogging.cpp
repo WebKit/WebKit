@@ -48,10 +48,10 @@ namespace WebCore {
 static Ref<JSON::Object> toJSONObject(const CDMMediaCapability& capability)
 {
     auto object = JSON::Object::create();
-    object->setString("contentType"_s, capability.contentType);
-    object->setString("robustness"_s, capability.robustness);
+    object->setString("contentType"_s, capability.contentType.impl());
+    object->setString("robustness"_s, capability.robustness.impl());
     if (capability.encryptionScheme)
-        object->setString("encryptionScheme"_s, convertEnumerationToString(capability.encryptionScheme.value()));
+        object->setString("encryptionScheme"_s, convertEnumerationToString(capability.encryptionScheme.value()).releaseImpl());
     return object;
 }
 
@@ -62,7 +62,7 @@ static Ref<JSON::Object> toJSONObject(const CDMRestrictions& restrictions)
     object->setBoolean("persistentStateDenied"_s, restrictions.persistentStateDenied);
     auto deniedSessionTypes = JSON::Array::create();
     for (auto type : restrictions.deniedSessionTypes)
-        deniedSessionTypes->pushString(convertEnumerationToString(type));
+        deniedSessionTypes->pushString(convertEnumerationToString(type).releaseImpl());
     object->setArray("deniedSessionTypes"_s, WTF::move(deniedSessionTypes));
     return object;
 }
@@ -70,11 +70,11 @@ static Ref<JSON::Object> toJSONObject(const CDMRestrictions& restrictions)
 static Ref<JSON::Object> toJSONObject(const CDMKeySystemConfiguration& configuration)
 {
     auto object = JSON::Object::create();
-    object->setString("label"_s, configuration.label);
+    object->setString("label"_s, configuration.label.impl());
 
     auto initDataTypes = JSON::Array::create();
     for (auto initDataType : configuration.initDataTypes)
-        initDataTypes->pushString(initDataType);
+        initDataTypes->pushString(initDataType.impl());
     object->setArray("initDataTypes"_s, WTF::move(initDataTypes));
 
     auto audioCapabilities = JSON::Array::create();
@@ -87,12 +87,12 @@ static Ref<JSON::Object> toJSONObject(const CDMKeySystemConfiguration& configura
         videoCapabilities->pushObject(toJSONObject(capability));
     object->setArray("videoCapabilities"_s, WTF::move(videoCapabilities));
 
-    object->setString("distinctiveIdentifier"_s, convertEnumerationToString(configuration.distinctiveIdentifier));
-    object->setString("persistentState"_s, convertEnumerationToString(configuration.persistentState));
+    object->setString("distinctiveIdentifier"_s, convertEnumerationToString(configuration.distinctiveIdentifier).releaseImpl());
+    object->setString("persistentState"_s, convertEnumerationToString(configuration.persistentState).releaseImpl());
 
     auto sessionTypes = JSON::Array::create();
     for (auto type : configuration.sessionTypes)
-        sessionTypes->pushString(convertEnumerationToString(type));
+        sessionTypes->pushString(convertEnumerationToString(type).releaseImpl());
     object->setArray("sessionTypes"_s, WTF::move(sessionTypes));
 
     return object;

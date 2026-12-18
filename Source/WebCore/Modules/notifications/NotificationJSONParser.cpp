@@ -117,7 +117,7 @@ ExceptionOr<NotificationPayload> NotificationJSONParser::parseNotificationPayloa
         if (value->type() != JSON::Value::Type::String)
             return Exception { ExceptionCode::SyntaxError, makeString("Push message with Notification disposition: '"_s, navigationURLKey, "' member is specified but is not a string"_s) };
 
-        navigationURL = URL { value->asString().impl() };
+        navigationURL = URL { protect(value->asString()) };
     }
 
     if (!navigationURL.isValid())
@@ -176,7 +176,7 @@ ExceptionOr<NotificationOptionsPayload> NotificationJSONParser::parseNotificatio
     if (auto value = object.getValue(dirKey)) {
         if (value->type() != JSON::Value::Type::String)
             return Exception { ExceptionCode::SyntaxError, makeString('\'', dirKey, "' member is specified but is not a string"_s) };
-        auto directionString = object.getString(dirKey);
+        String directionString = object.getString(dirKey);
         auto parsedDirection = parseEnumerationFromString<NotificationDirection>(directionString);
         if (parsedDirection == std::nullopt)
             return Exception { ExceptionCode::SyntaxError, makeString('\'', dirKey, "' member is specified but is not a valid NotificationDirection"_s) };
@@ -209,7 +209,7 @@ ExceptionOr<NotificationOptionsPayload> NotificationJSONParser::parseNotificatio
         if (value->type() != JSON::Value::Type::String)
             return Exception { ExceptionCode::SyntaxError, makeString('\'', iconKey, "' member is specified but is not a string"_s) };
 
-        iconURL = URL { value->asString().impl() };
+        iconURL = URL { protect(value->asString()) };
         if (!iconURL.isValid())
             return Exception { ExceptionCode::SyntaxError, makeString('\'', iconKey, "' member is specified but does not represent a valid URL"_s) };
     }

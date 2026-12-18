@@ -64,7 +64,7 @@ static std::optional<String> invalidIconPathMessage(WebExtensionContext& context
 static void collectIconPaths(const JSON::Object& object, Vector<String>& paths)
 {
     for (auto key : object.keys()) {
-        auto path = object.getString(key);
+        String path = object.getString(key);
         if (!path.isEmpty())
             paths.append(path);
     }

@@ -139,7 +139,7 @@ void BidiSessionAgent::subscribe(Ref<JSON::Array>&& eventsMoveIn, RefPtr<JSON::A
 
     HashSet<AtomString> atomEventNames;
     for (const auto& event : events.get()) {
-        auto eventName = event->asString();
+        String eventName = event->asString();
 
         ASYNC_FAIL_WITH_PREDEFINED_ERROR_AND_DETAILS_IF(eventName.isEmpty(), InvalidParameter, "Event name must be a valid string."_s);
         ASYNC_FAIL_WITH_PREDEFINED_ERROR_AND_DETAILS_IF(!addExpandedEventNames(eventName, atomEventNames), InvalidParameter, "Unknown event or module name."_s);
@@ -154,9 +154,9 @@ void BidiSessionAgent::subscribe(Ref<JSON::Array>&& eventsMoveIn, RefPtr<JSON::A
         ASYNC_FAIL_WITH_PREDEFINED_ERROR_IF(!session, InternalError);
 
         for (const auto& userContextValue : *userContexts) {
-            String userContext;
+            RefPtr<StringImpl> userContext;
             ASYNC_FAIL_WITH_PREDEFINED_ERROR_AND_DETAILS_IF(!userContextValue->asString(userContext), InvalidParameter, "User context must be a valid string."_s);
-            ASYNC_FAIL_WITH_PREDEFINED_ERROR_IF(!session->isValidUserContext(userContext), NoSuchUserContext);
+            ASYNC_FAIL_WITH_PREDEFINED_ERROR_IF(!session->isValidUserContext(userContext.get()), NoSuchUserContext);
         }
     }
 
@@ -172,7 +172,7 @@ void BidiSessionAgent::subscribe(Ref<JSON::Array>&& eventsMoveIn, RefPtr<JSON::A
         ASYNC_FAIL_WITH_PREDEFINED_ERROR_IF(!session, InternalError);
 
         for (const auto& context : *contexts) {
-            auto browsingContext = context->asString();
+            String browsingContext = context->asString();
             ASYNC_FAIL_WITH_PREDEFINED_ERROR_AND_DETAILS_IF(browsingContext.isEmpty(), InvalidParameter, "Browsing context must be a valid non-empty string."_s);
 
             auto pageAndFrameHandles = session->extractBrowsingContextHandles(browsingContext);
@@ -209,7 +209,7 @@ IGNORE_GCC_WARNINGS_END
     HashSet<String> matchedEvents;
     HashSet<AtomString> eventNames;
     for (const auto& event : *events) {
-        auto eventName = event->asString();
+        String eventName = event->asString();
         ASYNC_FAIL_WITH_PREDEFINED_ERROR_AND_DETAILS_IF(eventName.isEmpty(), InvalidParameter, "Event name must be a valid non-empty string."_s);
         ASYNC_FAIL_WITH_PREDEFINED_ERROR_AND_DETAILS_IF(!addExpandedEventNames(eventName, eventNames), InvalidParameter, "Unknown event or module name."_s);
     }
@@ -262,7 +262,7 @@ IGNORE_GCC_WARNINGS_END
 
     Vector<String> subscriptionIDs;
     for (auto& subscription : *subscriptions) {
-        auto subscriptionID = subscription->asString();
+        String subscriptionID = subscription->asString();
         ASYNC_FAIL_WITH_PREDEFINED_ERROR_AND_DETAILS_IF(!subscriptionID, InvalidParameter, "Subscription ID must be a valid string."_s);
         ASYNC_FAIL_WITH_PREDEFINED_ERROR_AND_DETAILS_IF(!m_knownSubscriptionIDs.contains(subscriptionID), InvalidParameter, "At least one subscription ID is unknown."_s);
         subscriptionIDs.append(subscriptionID);

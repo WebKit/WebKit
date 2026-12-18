@@ -346,12 +346,12 @@ void CommandDomainBackendDispatcher::command(long protocol_requestId, RefPtr<JSO
     auto [out_enumRequired, out_opt_enumOptional, out_returnRequired, out_opt_returnOptional] = WTF::move(result.value());
 
     auto protocol_jsonMessage = JSON::Object::create();
-    protocol_jsonMessage->setString("enumRequired"_s, Protocol::TestHelpers::getEnumConstantValue(out_enumRequired));
+    protocol_jsonMessage->setString("enumRequired"_s, Protocol::TestHelpers::getEnumConstantValue(out_enumRequired).releaseImpl());
     if (!!out_opt_enumOptional)
-        protocol_jsonMessage->setString("enumOptional"_s, Protocol::TestHelpers::getEnumConstantValue(*out_opt_enumOptional));
-    protocol_jsonMessage->setString("returnRequired"_s, out_returnRequired);
+        protocol_jsonMessage->setString("enumOptional"_s, Protocol::TestHelpers::getEnumConstantValue(*out_opt_enumOptional).releaseImpl());
+    protocol_jsonMessage->setString("returnRequired"_s, out_returnRequired.impl());
     if (!!out_opt_returnOptional)
-        protocol_jsonMessage->setString("returnOptional"_s, out_opt_returnOptional);
+        protocol_jsonMessage->setString("returnOptional"_s, out_opt_returnOptional.impl());
     m_backendDispatcher->sendResponse(protocol_requestId, WTF::move(protocol_jsonMessage), false);
 }
 
@@ -475,12 +475,12 @@ void EventDomainFrontendDispatcher::event(Protocol::TypeDomain::Enum enumRequire
     auto protocol_jsonMessage = JSON::Object::create();
     protocol_jsonMessage->setString("method"_s, "EventDomain.event"_s);
     auto protocol_paramsObject = JSON::Object::create();
-    protocol_paramsObject->setString("enumRequired"_s, Protocol::TestHelpers::getEnumConstantValue(enumRequired));
+    protocol_paramsObject->setString("enumRequired"_s, Protocol::TestHelpers::getEnumConstantValue(enumRequired).releaseImpl());
     if (!!opt_enumOptional)
-        protocol_paramsObject->setString("enumOptional"_s, Protocol::TestHelpers::getEnumConstantValue(*opt_enumOptional));
-    protocol_paramsObject->setString("parameterRequired"_s, parameterRequired);
+        protocol_paramsObject->setString("enumOptional"_s, Protocol::TestHelpers::getEnumConstantValue(*opt_enumOptional).releaseImpl());
+    protocol_paramsObject->setString("parameterRequired"_s, parameterRequired.impl());
     if (!!opt_parameterOptional)
-        protocol_paramsObject->setString("parameterOptional"_s, opt_parameterOptional);
+        protocol_paramsObject->setString("parameterOptional"_s, opt_parameterOptional.impl());
     protocol_jsonMessage->setObject("params"_s, WTF::move(protocol_paramsObject));
 
     m_frontendRouter->sendEvent(protocol_jsonMessage->toJSONString());
@@ -780,12 +780,12 @@ void ObjCInspectorCommandDomainBackendDispatcher::command(long protocol_requestI
 
     id successCallback = ^(TestProtocolTypeDomainEnum out_enumRequired, TestProtocolTypeDomainEnum *out_opt_enumOptional, TestProtocolCommandDomain(anonymous) out_returnRequired, TestProtocolCommandDomain(anonymous) *out_opt_returnOptional) {
         auto protocol_jsonMessage = JSON::Object::create();
-        protocol_jsonMessage->setString("enumRequired"_s, toProtocolString(out_enumRequired).createNSString().get());
+        protocol_jsonMessage->setString("enumRequired"_s, toProtocolString(out_enumRequired).releaseImpl());
         if (!!out_opt_enumOptional)
-            protocol_jsonMessage->setString("enumOptional"_s, toProtocolString(*out_opt_enumOptional).createNSString().get());
-        protocol_jsonMessage->setString("returnRequired"_s, toProtocolString(out_returnRequired).createNSString().get());
+            protocol_jsonMessage->setString("enumOptional"_s, toProtocolString(*out_opt_enumOptional).releaseImpl());
+        protocol_jsonMessage->setString("returnRequired"_s, toProtocolString(out_returnRequired).releaseImpl());
         if (!!out_opt_returnOptional)
-            protocol_jsonMessage->setString("returnOptional"_s, toProtocolString(*out_opt_returnOptional).createNSString().get());
+            protocol_jsonMessage->setString("returnOptional"_s, toProtocolString(*out_opt_returnOptional).releaseImpl());
         backendDispatcher()->sendResponse(protocol_requestId, WTF::move(protocol_jsonMessage), false);
     };
 
@@ -999,12 +999,12 @@ using namespace Inspector;
     auto protocol_jsonMessage = JSON::Object::create();
     protocol_jsonMessage->setString("method"_s, "EventDomain.event"_s);
     auto protocol_paramsObject = JSON::Object::create();
-    protocol_paramsObject->setString("enumRequired"_s, toProtocolString(enumRequired).createNSString().get());
+    protocol_paramsObject->setString("enumRequired"_s, toProtocolString(enumRequired).releaseImpl());
     if (enumOptional)
-        protocol_paramsObject->setString("enumOptional"_s, toProtocolString((*enumOptional)).createNSString().get());
-    protocol_paramsObject->setString("parameterRequired"_s, toProtocolString(parameterRequired).createNSString().get());
+        protocol_paramsObject->setString("enumOptional"_s, toProtocolString((*enumOptional)).releaseImpl());
+    protocol_paramsObject->setString("parameterRequired"_s, toProtocolString(parameterRequired).releaseImpl());
     if (parameterOptional)
-        protocol_paramsObject->setString("parameterOptional"_s, toProtocolString((*parameterOptional)).createNSString().get());
+        protocol_paramsObject->setString("parameterOptional"_s, toProtocolString((*parameterOptional)).releaseImpl());
     protocol_jsonMessage->setObject("params"_s, WTF::move(protocol_paramsObject));
     router.sendEvent(protocol_jsonMessage->toJSONString());
 }

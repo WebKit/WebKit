@@ -365,7 +365,7 @@ Protocol::ErrorStringOr<std::optional<int> /* saveResultIndex */> InspectorRunti
 
     InjectedScript injectedScript;
 
-    auto objectId = callArgument->getString("objectId"_s);
+    String objectId = callArgument->getString("objectId"_s);
     if (!objectId) {
         injectedScript = injectedScriptForEval(errorString, WTF::move(executionContextId));
         if (injectedScript.hasNoValue())

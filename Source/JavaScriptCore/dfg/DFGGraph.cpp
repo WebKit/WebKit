@@ -104,7 +104,7 @@ Graph::Graph(VM& vm, Plan& plan)
         m_ionGraphFunction = JSON::Object::create();
         auto passes = JSON::Array::create();
         m_ionGraphPasses = passes.get();
-        m_ionGraphFunction->setString("name"_s, m_codeBlock->inferredNameWithHash());
+        m_ionGraphFunction->setString("name"_s, m_codeBlock->inferredNameWithHash().impl());
         m_ionGraphFunction->setString("tier"_s, m_plan.isFTL() ? "FTL"_s : "DFG"_s);
         m_ionGraphFunction->setBoolean("osr"_s, m_plan.mode() == JITCompilationMode::FTLForOSREntry);
         m_ionGraphFunction->setArray("passes"_s, WTF::move(passes));
@@ -2350,7 +2350,7 @@ void Graph::appendIonGraphPass(const String& passName)
         return;
 
     auto pass = JSON::Object::create();
-    pass->setString("name"_s, makeString("DFG: "_s, passName));
+    pass->setString("name"_s, makeString("DFG: "_s, passName).releaseImpl());
     {
         auto ionGraph = JSON::Object::create();
         auto ionBlocks = JSON::Array::create();

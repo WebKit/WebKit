@@ -132,7 +132,7 @@ void sendDocumentIsolationPolicyCORPViolation(ReportingClient& reportingClient, 
     Ref reportFormData = Report::createReportFormDataForViolation("dip"_s, contextURL, reportingClient.httpUserAgent(), endpoint, [&](auto& body) {
         body.setString("type"_s, "corp"_s);
         body.setString("blockedURL"_s, serializedBlockedURL.string());
-        body.setString("destination"_s, convertEnumerationToString(destination));
+        body.setString("destination"_s, convertEnumerationToString(destination).releaseImpl());
         body.setString("disposition"_s, disposition == COEPDisposition::Reporting ? "reporting"_s : "enforce"_s);
     });
     reportingClient.sendReportToEndpoints(contextURL, { }, singleElementSpan(endpoint), WTF::move(reportFormData), ViolationReportType::CORPViolation);

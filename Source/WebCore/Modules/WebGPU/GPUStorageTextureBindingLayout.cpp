@@ -38,9 +38,9 @@ namespace WebCore {
 Ref<JSON::Object> GPUStorageTextureBindingLayout::toJSON() const
 {
     Ref json = JSON::Object::create();
-    json->setString("access"_s, convertEnumerationToString(access));
-    json->setString("format"_s, convertEnumerationToString(format));
-    json->setString("viewDimension"_s, convertEnumerationToString(viewDimension));
+    json->setString("access"_s, convertEnumerationToString(access).releaseImpl());
+    json->setString("format"_s, convertEnumerationToString(format).releaseImpl());
+    json->setString("viewDimension"_s, convertEnumerationToString(viewDimension).releaseImpl());
     return json;
 }
 

@@ -75,7 +75,7 @@ void WebExtensionAPIAlarms::createAlarm(const String& name, RefPtr<JSON::Value> 
     if (!alarmObject)
         return;
 
-    auto infoName = alarmObject->getString(nameKey);
+    String infoName = alarmObject->getString(nameKey);
 
     if (!name.isEmpty() && !infoName.isNull()) {
         callback->reportError(toErrorString("alarms.create()"_s, "info"_s, "it cannot specify 'name' when a name is also passed as an argument"_s));

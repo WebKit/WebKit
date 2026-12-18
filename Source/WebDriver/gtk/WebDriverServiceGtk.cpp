@@ -74,7 +74,7 @@ bool WebDriverService::platformValidateCapability(const String& name, const Ref<
 
         unsigned browserArgumentsLength = browserArguments->length();
         for (unsigned i = 0; i < browserArgumentsLength; ++i) {
-            auto argument = browserArguments->get(i)->asString();
+            String argument = browserArguments->get(i)->asString();
             if (!argument)
                 return false;
         }
@@ -91,11 +91,11 @@ bool WebDriverService::platformValidateCapability(const String& name, const Ref<
             if (!certificate)
                 return false;
 
-            auto host = certificate->getString("host"_s);
+            String host = certificate->getString("host"_s);
             if (!host)
                 return false;
 
-            auto certificateFile = certificate->getString("certificateFile"_s);
+            String certificateFile = certificate->getString("certificateFile"_s);
             if (!certificateFile)
                 return false;
         }
@@ -119,7 +119,7 @@ void WebDriverService::platformParseCapabilities(const JSON::Object& matchedCapa
     if (!browserOptions)
         return;
 
-    auto browserBinary = browserOptions->getString("binary"_s);
+    String browserBinary = browserOptions->getString("binary"_s);
     if (!!browserBinary) {
         capabilities.browserBinary = browserBinary;
         capabilities.browserArguments = std::nullopt;
@@ -131,7 +131,7 @@ void WebDriverService::platformParseCapabilities(const JSON::Object& matchedCapa
         capabilities.browserArguments = Vector<String>();
         capabilities.browserArguments->reserveInitialCapacity(browserArgumentsLength);
         for (unsigned i = 0; i < browserArgumentsLength; ++i) {
-            auto argument = browserArguments->get(i)->asString();
+            String argument = browserArguments->get(i)->asString();
             ASSERT(!argument.isNull());
             capabilities.browserArguments->append(WTF::move(argument));
         }
@@ -151,18 +151,17 @@ void WebDriverService::platformParseCapabilities(const JSON::Object& matchedCapa
             auto certificate = certificates->get(i)->asObject();
             ASSERT(certificate);
 
-            auto host = certificate->getString("host"_s);
+            String host = certificate->getString("host"_s);
             ASSERT(!host.isNull());
 
-            auto certificateFile = certificate->getString("certificateFile"_s);
+            String certificateFile = certificate->getString("certificateFile"_s);
             ASSERT(!certificateFile.isNull());
 
             capabilities.certificates->append({ WTF::move(host), WTF::move(certificateFile) });
         }
     }
 
-    String targetString;
-    if (browserOptions->getString("targetAddress"_s, targetString)) {
+    if (String targetString = browserOptions->getString("targetAddress"_s); !targetString.isNull()) {
         auto position = targetString.reverseFind(':');
         if (position != notFound) {
             capabilities.targetAddr = targetString.left(position);

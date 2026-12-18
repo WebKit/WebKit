@@ -67,9 +67,9 @@ Ref<FormData> Report::createReportFormDataForViolation(const String& type, const
     // https://www.w3.org/TR/reporting-1/#queue-report, step 2.3.1.
     auto reportObject = JSON::Object::create();
     reportObject->setObject("body"_s, WTF::move(body));
-    reportObject->setString("user_agent"_s, userAgent);
-    reportObject->setString("destination"_s, destination);
-    reportObject->setString("type"_s, type);
+    reportObject->setString("user_agent"_s, userAgent.impl());
+    reportObject->setString("destination"_s, destination.impl());
+    reportObject->setString("type"_s, type.impl());
     reportObject->setInteger("age"_s, 0); // We currently do not delay sending the reports.
     reportObject->setInteger("attempts"_s, 0);
     if (url.isValid())

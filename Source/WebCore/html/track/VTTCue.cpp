@@ -1386,19 +1386,19 @@ void VTTCue::toJSON(JSON::Object& object) const
 {
     TextTrackCue::toJSON(object);
 
-    object.setString("text"_s, text());
-    object.setString("vertical"_s, convertEnumerationToString(vertical()));
+    object.setString("text"_s, text().impl());
+    object.setString("vertical"_s, convertEnumerationToString(vertical()).releaseImpl());
     object.setBoolean("snapToLines"_s, snapToLines());
     if (m_linePosition)
         object.setDouble("line"_s, *m_linePosition);
     else
-        object.setString("line"_s, autoAtom());
+        object.setString("line"_s, autoAtom().impl());
     if (m_textPosition)
         object.setDouble("position"_s, *m_textPosition);
     else
-        object.setString("position"_s, autoAtom());
+        object.setString("position"_s, autoAtom().impl());
     object.setInteger("size"_s, m_cueSize);
-    object.setString("align"_s, convertEnumerationToString(align()));
+    object.setString("align"_s, convertEnumerationToString(align()).releaseImpl());
 }
 
 #if ENABLE(SPEECH_SYNTHESIS)

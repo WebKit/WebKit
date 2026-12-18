@@ -64,7 +64,7 @@ void BidiPermissionsAgent::setPermission(Ref<JSON::Object>&& descriptorMoveIn, c
 
     if (permissionName == "storage-access"_s) {
         auto topFrameOrigin = RegistrableDomain { URL { origin.impl() } };
-        auto subFrameURLString = descriptor->getString("subFrameURL"_s);
+        String subFrameURLString = descriptor->getString("subFrameURL"_s);
         bool embeddedOriginIsWildcard = subFrameURLString == "*"_s;
         auto embeddedOrigin = RegistrableDomain { URL { subFrameURLString.impl() } };
 

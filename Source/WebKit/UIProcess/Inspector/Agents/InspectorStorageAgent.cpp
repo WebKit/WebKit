@@ -256,9 +256,9 @@ void InspectorStorageAgent::setCookie(Ref<JSON::Object>&& cookieMoveIn, RefPtr<J
         return;
     }
 
-    auto name = cookie->getString("name"_s);
-    auto value = cookie->getString("value"_s);
-    auto domain = cookie->getString("domain"_s);
+    String name = cookie->getString("name"_s);
+    String value = cookie->getString("value"_s);
+    String domain = cookie->getString("domain"_s);
     if (name.isEmpty() || domain.isEmpty()) {
         callback->sendFailure("Cookie must have a name and a domain"_s);
         return;
@@ -280,11 +280,11 @@ void InspectorStorageAgent::setCookie(Ref<JSON::Object>&& cookieMoveIn, RefPtr<J
         if (auto expires = cookie->getDouble("expires"_s); expires && *expires > 0)
             webCoreCookie.expires = *expires;
     }
-    if (auto sameSite = cookie->getString("sameSite"_s); !sameSite.isEmpty())
+    if (String sameSite = cookie->getString("sameSite"_s); !sameSite.isEmpty())
         webCoreCookie.sameSite = fromProtocol(sameSite);
 
     // Only partition when the caller asks; a synthesized key would break the set/get/delete round-trip.
-    if (auto explicitPartitionKey = cookie->getString("partitionKey"_s); !explicitPartitionKey.isEmpty())
+    if (String explicitPartitionKey = cookie->getString("partitionKey"_s); !explicitPartitionKey.isEmpty())
         webCoreCookie.partitionKey = explicitPartitionKey;
 
     auto resolvedPartitionKey = PartitionKey::create().release();

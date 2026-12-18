@@ -790,7 +790,7 @@ void InspectorFrontendHost::logDiagnosticEvent(const String& eventName, const St
     DiagnosticLoggingClient::ValueDictionary dictionary;
     for (auto& [key, value] : *payloadObject) {
         if (auto valuePayload = valuePayloadFromJSONValue(WTF::move(value)))
-            dictionary.set(String { key }, WTF::move(valuePayload.value()));
+            dictionary.set(String { key.get() }, WTF::move(valuePayload.value()));
     }
 
     if (RefPtr client = m_client)

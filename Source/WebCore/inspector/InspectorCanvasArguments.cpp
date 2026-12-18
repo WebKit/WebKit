@@ -278,7 +278,7 @@ static Ref<JSON::Object> process(InspectorCanvas& inspectorCanvas, const GPUShad
     Ref object = descriptor.toJSON();
     auto hints = JSON::Object::create();
     for (auto& hint : descriptor.hints)
-        hints->setObject(hint.key, process(inspectorCanvas, hint.value));
+        hints->setObject(hint.key.impl(), process(inspectorCanvas, hint.value));
     object->setObject("hints"_s, WTF::move(hints));
     return object;
 }

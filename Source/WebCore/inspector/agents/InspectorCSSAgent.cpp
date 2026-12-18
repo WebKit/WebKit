@@ -760,7 +760,7 @@ std::tuple<Ref<JSON::ArrayOf<Inspector::Protocol::CSS::CSSPropertyInfo>>, Ref<JS
 
     auto appendFunctions = [&](JSON::ArrayOf<String>& values, std::span<const CSSValueID> functionIDs) {
         for (auto functionID : functionIDs)
-            values.addItem(makeString(nameString(functionID), "()"_s));
+            values.addItem(makeString(nameString(functionID), "()"_s).releaseImpl());
     };
 
     const auto enabledImageFunctions = CSSPropertyParserHelpers::enabledImageFunctions(parserContext);
@@ -779,7 +779,7 @@ std::tuple<Ref<JSON::ArrayOf<Inspector::Protocol::CSS::CSSPropertyInfo>>, Ref<JS
         if (!aliases.isEmpty()) {
             auto aliasesArray = JSON::ArrayOf<String>::create();
             for (auto& alias : aliases)
-                aliasesArray->addItem(alias);
+                aliasesArray->addItem(alias.impl());
             property->setAliases(WTF::move(aliasesArray));
         }
 
@@ -788,7 +788,7 @@ std::tuple<Ref<JSON::ArrayOf<Inspector::Protocol::CSS::CSSPropertyInfo>>, Ref<JS
             auto longhands = JSON::ArrayOf<String>::create();
             for (auto longhand : shorthand) {
                 if (isExposed(longhand, &settings))
-                    longhands->addItem(nameString(longhand));
+                    longhands->addItem(nameString(longhand).impl());
             }
             if (longhands->length())
                 property->setLonghands(WTF::move(longhands));
@@ -803,14 +803,14 @@ std::tuple<Ref<JSON::ArrayOf<Inspector::Protocol::CSS::CSSPropertyInfo>>, Ref<JS
             };
             for (auto valueID : allCSSValueKeywords()) {
                 if (CSSPropertyParsing::isKeywordValidForStyleProperty(propertyID, valueID, propertyParserState)) {
-                    values->addItem(nameString(valueID));
+                    values->addItem(nameString(valueID).impl());
                     keywordValues.add(valueID);
                 }
             }
         }
         for (auto valueID : CSSProperty::validKeywordsForProperty(propertyID)) {
             if (CSSProperty::isKeywordValidForPropertyValues(propertyID, valueID, parserContext) && keywordValues.add(valueID).isNewEntry)
-                values->addItem(nameString(valueID));
+                values->addItem(nameString(valueID).impl());
         }
 
         auto valueTypes = CSSProperty::valueTypesForProperty(propertyID);
@@ -825,7 +825,7 @@ std::tuple<Ref<JSON::ArrayOf<Inspector::Protocol::CSS::CSSPropertyInfo>>, Ref<JS
         if (valueTypes.contains(CSSPropertyValueType::Calc))
             values->addItem("calc()"_s);
         for (auto& function : CSSProperty::functionsForProperty(propertyID, parserContext))
-            values->addItem(function);
+            values->addItem(function.impl());
 
         if (values->length())
             property->setValues(WTF::move(values));
@@ -845,7 +845,7 @@ std::tuple<Ref<JSON::ArrayOf<Inspector::Protocol::CSS::CSSPropertyInfo>>, Ref<JS
     auto colors = JSON::ArrayOf<String>::create();
     for (auto valueID : allCSSValueKeywords()) {
         if (CSS::isColorKeyword(valueID) && CSSPropertyParserHelpers::isColorKeywordAllowed(valueID, parserContext))
-            colors->addItem(nameString(valueID));
+            colors->addItem(nameString(valueID).impl());
     }
     appendFunctions(colors, CSSPropertyParserHelpers::enabledColorFunctions(parserContext));
 
@@ -858,7 +858,7 @@ Ref<JSON::ArrayOf<String>> InspectorCSSAgent::systemFontFamilyNames()
 
     Vector<String> systemFontFamilies = protect(FontCache::forCurrentThread())->systemFontFamilies();
     for (const auto& familyName : systemFontFamilies)
-        fontFamilyNames->addItem(familyName);
+        fontFamilyNames->addItem(familyName.impl());
 
     return fontFamilyNames;
 }
@@ -883,7 +883,7 @@ Inspector::Protocol::ErrorStringOr<void> InspectorCSSAgent::forcePseudoState(Ins
 
     PseudoClassHashSet forcedPseudoClassesToSet;
     for (const auto& pseudoClassValue : forcedPseudoClasses.get()) {
-        auto pseudoClassString = pseudoClassValue->asString();
+        String pseudoClassString = pseudoClassValue->asString();
         if (!pseudoClassString)
             return makeUnexpected("Unexpected non-string value in given forcedPseudoClasses"_s);
 
@@ -1039,23 +1039,23 @@ RefPtr<JSON::ArrayOf<String /* Inspector::Protocol::CSS::LayoutFlag */>> Inspect
 
     auto protocolLayoutFlags = JSON::ArrayOf<String /* Inspector::Protocol::CSS::LayoutFlag */>::create();
     if (layoutFlags.contains(InspectorCSSAgent::LayoutFlag::Rendered))
-        protocolLayoutFlags->addItem(Inspector::Protocol::Helpers::getEnumConstantValue(Inspector::Protocol::CSS::LayoutFlag::Rendered));
+        protocolLayoutFlags->addItem(Inspector::Protocol::Helpers::getEnumConstantValue(Inspector::Protocol::CSS::LayoutFlag::Rendered).impl());
     if (layoutFlags.contains(InspectorCSSAgent::LayoutFlag::Scrollable))
-        protocolLayoutFlags->addItem(Inspector::Protocol::Helpers::getEnumConstantValue(Inspector::Protocol::CSS::LayoutFlag::Scrollable));
+        protocolLayoutFlags->addItem(Inspector::Protocol::Helpers::getEnumConstantValue(Inspector::Protocol::CSS::LayoutFlag::Scrollable).impl());
     if (layoutFlags.contains(InspectorCSSAgent::LayoutFlag::Flex))
-        protocolLayoutFlags->addItem(Inspector::Protocol::Helpers::getEnumConstantValue(Inspector::Protocol::CSS::LayoutFlag::Flex));
+        protocolLayoutFlags->addItem(Inspector::Protocol::Helpers::getEnumConstantValue(Inspector::Protocol::CSS::LayoutFlag::Flex).impl());
     if (layoutFlags.contains(InspectorCSSAgent::LayoutFlag::Grid))
-        protocolLayoutFlags->addItem(Inspector::Protocol::Helpers::getEnumConstantValue(Inspector::Protocol::CSS::LayoutFlag::Grid));
+        protocolLayoutFlags->addItem(Inspector::Protocol::Helpers::getEnumConstantValue(Inspector::Protocol::CSS::LayoutFlag::Grid).impl());
     if (layoutFlags.contains(InspectorCSSAgent::LayoutFlag::Subgrid))
-        protocolLayoutFlags->addItem(Inspector::Protocol::Helpers::getEnumConstantValue(Inspector::Protocol::CSS::LayoutFlag::Subgrid));
+        protocolLayoutFlags->addItem(Inspector::Protocol::Helpers::getEnumConstantValue(Inspector::Protocol::CSS::LayoutFlag::Subgrid).impl());
     if (layoutFlags.contains(InspectorCSSAgent::LayoutFlag::GridLanes))
-        protocolLayoutFlags->addItem(Inspector::Protocol::Helpers::getEnumConstantValue(Inspector::Protocol::CSS::LayoutFlag::GridLanes));
+        protocolLayoutFlags->addItem(Inspector::Protocol::Helpers::getEnumConstantValue(Inspector::Protocol::CSS::LayoutFlag::GridLanes).impl());
     if (layoutFlags.contains(InspectorCSSAgent::LayoutFlag::Event))
-        protocolLayoutFlags->addItem(Inspector::Protocol::Helpers::getEnumConstantValue(Inspector::Protocol::CSS::LayoutFlag::Event));
+        protocolLayoutFlags->addItem(Inspector::Protocol::Helpers::getEnumConstantValue(Inspector::Protocol::CSS::LayoutFlag::Event).impl());
     if (layoutFlags.contains(InspectorCSSAgent::LayoutFlag::SlotAssigned))
-        protocolLayoutFlags->addItem(Inspector::Protocol::Helpers::getEnumConstantValue(Inspector::Protocol::CSS::LayoutFlag::SlotAssigned));
+        protocolLayoutFlags->addItem(Inspector::Protocol::Helpers::getEnumConstantValue(Inspector::Protocol::CSS::LayoutFlag::SlotAssigned).impl());
     if (layoutFlags.contains(InspectorCSSAgent::LayoutFlag::SlotFilled))
-        protocolLayoutFlags->addItem(Inspector::Protocol::Helpers::getEnumConstantValue(Inspector::Protocol::CSS::LayoutFlag::SlotFilled));
+        protocolLayoutFlags->addItem(Inspector::Protocol::Helpers::getEnumConstantValue(Inspector::Protocol::CSS::LayoutFlag::SlotFilled).impl());
     return protocolLayoutFlags;
 }
 

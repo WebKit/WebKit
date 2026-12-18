@@ -220,7 +220,7 @@ bool HTTPConnection::didReceiveHeader()
         auto error = JSON::Object::create();
         error->setString("error"_s, "invalid argument"_s);
         error->setString("message"_s, "'Host' header or 'Origin' header is specified and is not localhost."_s);
-        error->setString("stacktrace"_s, emptyString());
+        error->setString("stacktrace"_s, emptyString().impl());
         auto responseBody = JSON::Object::create();
         responseBody->setObject("value"_s, WTF::move(error));
         respond({ 400, makeUTF8CString(responseBody->toJSONString()), "application/json; charset=utf-8"_s }, true);

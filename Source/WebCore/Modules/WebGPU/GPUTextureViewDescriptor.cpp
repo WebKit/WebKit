@@ -39,18 +39,18 @@ Ref<JSON::Object> GPUTextureViewDescriptor::toJSON() const
 {
     Ref json = GPUObjectDescriptorBase::toJSON();
     if (format)
-        json->setString("format"_s, convertEnumerationToString(*format));
+        json->setString("format"_s, convertEnumerationToString(*format).releaseImpl());
     if (dimension)
-        json->setString("dimension"_s, convertEnumerationToString(*dimension));
+        json->setString("dimension"_s, convertEnumerationToString(*dimension).releaseImpl());
     json->setDouble("usage"_s, usage);
-    json->setString("aspect"_s, convertEnumerationToString(aspect));
+    json->setString("aspect"_s, convertEnumerationToString(aspect).releaseImpl());
     json->setDouble("baseMipLevel"_s, baseMipLevel);
     if (mipLevelCount)
         json->setDouble("mipLevelCount"_s, *mipLevelCount);
     json->setDouble("baseArrayLayer"_s, baseArrayLayer);
     if (arrayLayerCount)
         json->setDouble("arrayLayerCount"_s, *arrayLayerCount);
-    json->setString("swizzle"_s, swizzle);
+    json->setString("swizzle"_s, swizzle.impl());
     return json;
 }
 

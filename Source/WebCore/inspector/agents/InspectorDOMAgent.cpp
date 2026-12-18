@@ -989,7 +989,7 @@ Inspector::Protocol::ErrorStringOr<Ref<JSON::ArrayOf<String>>> InspectorDOMAgent
     auto list = JSON::ArrayOf<String>::create();
 
     for (auto& event : eventNames().allEventNames())
-        list->addItem(event);
+        list->addItem(event.impl());
 
     return list;
 }
@@ -2024,8 +2024,8 @@ Ref<JSON::ArrayOf<String>> InspectorDOMAgent::buildArrayForElementAttributes(Ele
         return attributesValue;
     for (auto& attribute : element->attributes()) {
         // Add attribute pair
-        attributesValue->addItem(attribute.name().toString());
-        attributesValue->addItem(attribute.value());
+        attributesValue->addItem(attribute.name().toString().releaseImpl());
+        attributesValue->addItem(attribute.value().impl());
     }
     return attributesValue;
 }
@@ -2349,16 +2349,16 @@ Ref<Inspector::Protocol::DOM::AccessibilityProperties> InspectorDOMAgent::buildO
                     // @aria-relevant="all" is exposed as ["additions","removals","text"], in order.
                     // This order is controlled in WebCore and expected in WebInspectorUI.
                     if (values.contains("all"_s)) {
-                        liveRegionRelevant->addItem(ariaRelevantAdditions);
-                        liveRegionRelevant->addItem(ariaRelevantRemovals);
-                        liveRegionRelevant->addItem(ariaRelevantText);
+                        liveRegionRelevant->addItem(ariaRelevantAdditions.impl());
+                        liveRegionRelevant->addItem(ariaRelevantRemovals.impl());
+                        liveRegionRelevant->addItem(ariaRelevantText.impl());
                     } else {
                         if (values.contains(AtomString { ariaRelevantAdditions }))
-                            liveRegionRelevant->addItem(ariaRelevantAdditions);
+                            liveRegionRelevant->addItem(ariaRelevantAdditions.impl());
                         if (values.contains(AtomString { ariaRelevantRemovals }))
-                            liveRegionRelevant->addItem(ariaRelevantRemovals);
+                            liveRegionRelevant->addItem(ariaRelevantRemovals.impl());
                         if (values.contains(AtomString { ariaRelevantText }))
-                            liveRegionRelevant->addItem(ariaRelevantText);
+                            liveRegionRelevant->addItem(ariaRelevantText.impl());
                     }
                 }
 

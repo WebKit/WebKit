@@ -54,7 +54,7 @@ CommandResult::CommandResult(RefPtr<JSON::Value>&& resultMoveIn, std::optional<E
     if (!errorObject)
         return;
 
-    auto errorMessage = errorObject->getString("message"_s);
+    String errorMessage = errorObject->getString("message"_s);
     if (!errorMessage)
         return;
 

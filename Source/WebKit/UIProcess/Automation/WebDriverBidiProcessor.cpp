@@ -123,14 +123,15 @@ std::optional<double> WebDriverBidiProcessor::integerValue(const JSON::Value& va
 
 std::optional<WebDriverBidiProcessor::RemoteReference> WebDriverBidiProcessor::parseRemoteReference(const JSON::Object& object)
 {
-    RemoteReference remoteReference;
-    if (auto sharedId = object.getValue("sharedId"_s); sharedId && !sharedId->asString(remoteReference.sharedId))
+    RefPtr<StringImpl> sharedId;
+    if (auto sharedIdValue = object.getValue("sharedId"_s); sharedIdValue && !sharedIdValue->asString(sharedId))
         return std::nullopt;
-    if (auto handle = object.getValue("handle"_s); handle && !handle->asString(remoteReference.handle))
+    RefPtr<StringImpl> handle;
+    if (auto handleValue = object.getValue("handle"_s); handleValue && !handleValue->asString(handle))
         return std::nullopt;
-    if (remoteReference.sharedId.isNull() && remoteReference.handle.isNull())
+    if (!sharedId && !handle)
         return std::nullopt;
-    return remoteReference;
+    return RemoteReference { WTF::move(sharedId), WTF::move(handle) };
 }
 
 Inspector::CommandResult<void> WebDriverBidiProcessor::validateSerializationOptions(const JSON::Object& serializationOptions)
@@ -142,7 +143,7 @@ Inspector::CommandResult<void> WebDriverBidiProcessor::validateSerializationOpti
 
     RefPtr<JSON::Value> includeShadowTreeValue;
     if (serializationOptions.getValue("includeShadowTree"_s, includeShadowTreeValue)) {
-        String includeShadowTree;
+        RefPtr<StringImpl> includeShadowTree;
         if (!includeShadowTreeValue->asString(includeShadowTree) || (includeShadowTree != "none"_s && includeShadowTree != "open"_s && includeShadowTree != "all"_s))
             return makeUnexpected("serializationOptions.includeShadowTree must be none, open, or all"_s);
     }
@@ -295,18 +296,18 @@ void WebDriverBidiProcessor::sendBidiMessage(const String& message)
 
             auto bidiErrorObj = JSON::Object::create();
             bidiErrorObj->setString("type"_s, "error"_s);
-            auto internalMsg = internalErrorObj->getString("message"_s);
+            String internalMsg = internalErrorObj->getString("message"_s);
             auto divot = internalMsg.find(';');
             if (divot != notFound) {
                 auto errorName = internalMsg.substring(0, divot);
                 auto errorDetail = internalMsg.substring(divot + 1);
                 if (errorDetail.isEmpty())
                     errorDetail = "An error occurred."_s;
-                bidiErrorObj->setString("message"_s, errorDetail);
-                bidiErrorObj->setString("error"_s, toBidiErrorCode(*codeField, errorName));
+                bidiErrorObj->setString("message"_s, errorDetail.impl());
+                bidiErrorObj->setString("error"_s, toBidiErrorCode(*codeField, errorName).impl());
             } else {
-                bidiErrorObj->setString("message"_s, internalMsg);
-                bidiErrorObj->setString("error"_s, toBidiErrorCode(*codeField, internalMsg));
+                bidiErrorObj->setString("message"_s, internalMsg.impl());
+                bidiErrorObj->setString("error"_s, toBidiErrorCode(*codeField, internalMsg).impl());
             }
             if (auto commandId = msgObj->getInteger("id"_s))
                 bidiErrorObj->setInteger("id"_s, *commandId);

@@ -60,7 +60,7 @@ Vector<String> makeStringVector(const JSON::Array& array)
     Vector<String> vector(ReserveCapacityTag { }, count);
 
     for (Ref value : array) {
-        if (auto string = value->asString(); !string.isNull())
+        if (String string = value->asString(); !string.isNull())
             vector.append(WTF::move(string));
     }
 
@@ -87,7 +87,7 @@ RefPtr<JSON::Object> jsonWithLowercaseKeys(RefPtr<JSON::Object> json)
 
     Ref newObject = JSON::Object::create();
     for (auto& key : json->keys())
-        newObject->setValue(key.convertToASCIILowercase(), *json->getValue(key));
+        newObject->setValue(convertToASCIILowercase(key), *json->getValue(key));
 
     return newObject;
 }
@@ -127,7 +127,7 @@ void serializeToMultipleJSONStrings(Ref<JSON::Object> jsonObject, NOESCAPE const
         if (!value)
             continue;
 
-        size_t entryMemoryCost = key.sizeInBytes() + value->memoryCost();
+        size_t entryMemoryCost = sizeInBytes(key) + value->memoryCost();
 
         // If we've hit the threshold, then create a new JSON string to avoid an overflow.
         if (currentMemoryCost + entryMemoryCost > memoryCostThreshold) {
@@ -164,7 +164,7 @@ size_t storageSizeOf(RefPtr<JSON::Object> keysAndValues)
 
     double storageSize = 0;
     for (const auto& item : *keysAndValues)
-        storageSize += storageSizeOf(item.key) + storageSizeOf(item.value->asString());
+        storageSize += storageSizeOf(item.key.get()) + storageSizeOf(item.value->asString());
 
     return storageSize;
 }
@@ -178,10 +178,10 @@ bool anyItemsExceedQuota(RefPtr<JSON::Object> items, size_t quota, String& outKe
     String keyWithError = nullString();
 
     for (const auto& item : *items) {
-        size_t sizeOfCurrentItem = storageSizeOf(item.key) + storageSizeOf(item.value->asString());
+        size_t sizeOfCurrentItem = storageSizeOf(item.key.get()) + storageSizeOf(item.value->asString());
         if (sizeOfCurrentItem > quota) {
             itemExceededQuota = true;
-            keyWithError = item.key;
+            keyWithError = item.key.get();
             break;
         }
     }
@@ -372,18 +372,18 @@ bool validateDictionary(RefPtr<JSON::Value> dictionary, const String& sourceKey,
     String errorString;
 
     for (auto& key : object->keys()) {
-        if (!requiredKeysSet.contains(key) && !optionalKeysSet.contains(key))
+        if (!requiredKeysSet.contains(key.get()) && !optionalKeysSet.contains(key.get()))
             continue;
 
-        JSON::Value::Type expectedValueType = keyTypes.get(key);
+        JSON::Value::Type expectedValueType = keyTypes.get(key.get());
         auto value = object->getValue(key);
 
-        if (!validate(key, value, expectedValueType, errorString))
+        if (!validate(key.get(), value, expectedValueType, errorString))
             break;
 
-        if (requiredKeysSet.contains(key)) {
+        if (requiredKeysSet.contains(key.get())) {
             remainingRequiredKeys.removeFirstMatching([&key](auto& k) -> bool {
-                return k == key;
+                return equal(k.impl(), key.get());
             });
         }
     }

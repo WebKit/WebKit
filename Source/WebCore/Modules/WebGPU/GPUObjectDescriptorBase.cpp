@@ -36,7 +36,7 @@ Ref<JSON::Object> GPUObjectDescriptorBase::toJSON() const
 {
     Ref json = JSON::Object::create();
     if (!label.isNull())
-        json->setString("label"_s, label);
+        json->setString("label"_s, label.impl());
     return json;
 }
 

@@ -95,7 +95,7 @@ Ref<JSON::Value> toJSONForTesting(std::optional<WebCore::WebAnimationTime> time)
         ts << *percentage << "%";
     else
         ASSERT_NOT_REACHED();
-    return JSON::Value::create(ts.release());
+    return JSON::Value::create(ts.release().impl());
 }
 
 Ref<JSON::Value> toJSONForTesting(std::optional<WebCore::CompositeOperation> compositeOperation)
@@ -104,11 +104,11 @@ Ref<JSON::Value> toJSONForTesting(std::optional<WebCore::CompositeOperation> com
         return JSON::Value::null();
     switch (*compositeOperation) {
     case WebCore::CompositeOperation::Replace:
-        return JSON::Value::create(makeString("replace"_s));
+        return JSON::Value::create("replace"_s);
     case WebCore::CompositeOperation::Add:
-        return JSON::Value::create(makeString("add"_s));
+        return JSON::Value::create("add"_s);
     case WebCore::CompositeOperation::Accumulate:
-        return JSON::Value::create(makeString("accumulate"_s));
+        return JSON::Value::create("accumulate"_s);
     default:
         ASSERT_NOT_REACHED();
         return JSON::Value::null();
@@ -118,7 +118,7 @@ Ref<JSON::Value> toJSONForTesting(std::optional<WebCore::CompositeOperation> com
 Ref<JSON::Value> toJSONForTesting(const RefPtr<WebCore::TimingFunction>& timingFunction)
 {
     if (timingFunction)
-        return JSON::Value::create(timingFunction->cssText());
+        return JSON::Value::create(timingFunction->cssText().impl());
     return JSON::Value::null();
 }
 
@@ -166,7 +166,7 @@ Ref<JSON::Object> toJSONForTesting(const WebCore::AcceleratedEffectValues& value
         auto propertyName = toStringForTesting(property);
         switch (property) {
         case WebCore::AcceleratedEffectProperty::Opacity:
-            convertedValues->setDouble(propertyName, values.opacity.value);
+            convertedValues->setDouble(propertyName.impl(), values.opacity.value);
             break;
         case WebCore::AcceleratedEffectProperty::Rotate: {
             if (RefPtr rotate = dynamicDowncast<WebCore::RotateTransformOperation>(values.rotate)) {
@@ -175,9 +175,9 @@ Ref<JSON::Object> toJSONForTesting(const WebCore::AcceleratedEffectValues& value
                 object->setDouble("y"_s, rotate->y());
                 object->setDouble("z"_s, rotate->z());
                 object->setDouble("angle"_s, rotate->angle());
-                convertedValues->setObject(propertyName, WTF::move(object));
+                convertedValues->setObject(propertyName.impl(), WTF::move(object));
             } else
-                convertedValues->setValue(propertyName, JSON::Value::null());
+                convertedValues->setValue(propertyName.impl(), JSON::Value::null());
             break;
         }
         case WebCore::AcceleratedEffectProperty::Scale: {
@@ -186,19 +186,19 @@ Ref<JSON::Object> toJSONForTesting(const WebCore::AcceleratedEffectValues& value
                 object->setDouble("x"_s, scale->x());
                 object->setDouble("y"_s, scale->y());
                 object->setDouble("z"_s, scale->z());
-                convertedValues->setObject(propertyName, WTF::move(object));
+                convertedValues->setObject(propertyName.impl(), WTF::move(object));
             } else
-                convertedValues->setValue(propertyName, JSON::Value::null());
+                convertedValues->setValue(propertyName.impl(), JSON::Value::null());
             break;
         }
         case WebCore::AcceleratedEffectProperty::Transform: {
             if (values.transform.isEmpty())
-                convertedValues->setValue(propertyName, JSON::Value::null());
+                convertedValues->setValue(propertyName.impl(), JSON::Value::null());
             else {
                 Ref convertedTransform = JSON::Array::create();
                 for (auto& operation : values.transform)
-                    convertedTransform->pushString(convertTransformOperation(operation.get()));
-                convertedValues->setArray(propertyName, WTF::move(convertedTransform));
+                    convertedTransform->pushString(convertTransformOperation(operation.get()).impl());
+                convertedValues->setArray(propertyName.impl(), WTF::move(convertedTransform));
             }
             break;
         }
@@ -208,32 +208,32 @@ Ref<JSON::Object> toJSONForTesting(const WebCore::AcceleratedEffectValues& value
                 object->setDouble("x"_s, translate->x());
                 object->setDouble("y"_s, translate->y());
                 object->setDouble("z"_s, translate->z());
-                convertedValues->setObject(propertyName, WTF::move(object));
+                convertedValues->setObject(propertyName.impl(), WTF::move(object));
             } else
-                convertedValues->setValue(propertyName, JSON::Value::null());
+                convertedValues->setValue(propertyName.impl(), JSON::Value::null());
             break;
         }
         case WebCore::AcceleratedEffectProperty::OffsetDistance:
-            convertedValues->setDouble(propertyName, values.offsetDistance.value);
+            convertedValues->setDouble(propertyName.impl(), values.offsetDistance.value);
             break;
         case WebCore::AcceleratedEffectProperty::OffsetPosition:
             WTF::switchOn(values.offsetPosition.value,
-                [&](const WebCore::AcceleratedEffectOffsetPosition::Normal&) { convertedValues->setString(propertyName, "normal"_s); },
-                [&](const WebCore::AcceleratedEffectOffsetPosition::Auto&) { convertedValues->setString(propertyName, "auto"_s); },
-                [&](const WebCore::FloatPoint& point) { convertedValues->setObject(propertyName, convertFloatPoint(point)); }
+                [&](const WebCore::AcceleratedEffectOffsetPosition::Normal&) { convertedValues->setString(propertyName.impl(), "normal"_s); },
+                [&](const WebCore::AcceleratedEffectOffsetPosition::Auto&) { convertedValues->setString(propertyName.impl(), "auto"_s); },
+                [&](const WebCore::FloatPoint& point) { convertedValues->setObject(propertyName.impl(), convertFloatPoint(point)); }
             );
             break;
         case WebCore::AcceleratedEffectProperty::OffsetAnchor:
             if (auto anchor = values.offsetAnchor.value)
-                convertedValues->setObject(propertyName, convertFloatPoint(*anchor));
+                convertedValues->setObject(propertyName.impl(), convertFloatPoint(*anchor));
             else
-                convertedValues->setValue(propertyName, JSON::Value::null());
+                convertedValues->setValue(propertyName.impl(), JSON::Value::null());
             break;
         case WebCore::AcceleratedEffectProperty::OffsetRotate:
             if (values.offsetRotate.hasAuto)
-                convertedValues->setString(propertyName, "auto"_s);
+                convertedValues->setString(propertyName.impl(), "auto"_s);
             else
-                convertedValues->setDouble(propertyName, values.offsetRotate.angle);
+                convertedValues->setDouble(propertyName.impl(), values.offsetRotate.angle);
             break;
         case WebCore::AcceleratedEffectProperty::OffsetPath:
         case WebCore::AcceleratedEffectProperty::Filter:

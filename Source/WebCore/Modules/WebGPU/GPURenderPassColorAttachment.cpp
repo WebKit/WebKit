@@ -43,8 +43,8 @@ Ref<JSON::Object> GPURenderPassColorAttachment::toJSON() const
     // `GPURenderPassResolveAttachmentView` is not JSON serializable.
     if (clearValue)
         json->setValue("clearValue"_s, WebCore::toJSON(*clearValue));
-    json->setString("loadOp"_s, convertEnumerationToString(loadOp));
-    json->setString("storeOp"_s, convertEnumerationToString(storeOp));
+    json->setString("loadOp"_s, convertEnumerationToString(loadOp).releaseImpl());
+    json->setString("storeOp"_s, convertEnumerationToString(storeOp).releaseImpl());
     return json;
 }
 

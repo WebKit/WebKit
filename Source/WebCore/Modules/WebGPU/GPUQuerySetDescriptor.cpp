@@ -36,7 +36,7 @@ namespace WebCore {
 Ref<JSON::Object> GPUQuerySetDescriptor::toJSON() const
 {
     Ref json = GPUObjectDescriptorBase::toJSON();
-    json->setString("type"_s, convertEnumerationToString(type));
+    json->setString("type"_s, convertEnumerationToString(type).releaseImpl());
     json->setDouble("count"_s, count);
     return json;
 }

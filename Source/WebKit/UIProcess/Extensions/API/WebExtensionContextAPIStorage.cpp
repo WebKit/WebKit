@@ -114,7 +114,7 @@ void WebExtensionContext::storageGet(WebPageProxyIdentifier webPageProxyIdentifi
             else {
                 Ref jsonObject = JSON::Object::create();
                 for (auto& entry : borrow(values))
-                    jsonObject->setString(entry.key, entry.value);
+                    jsonObject->setString(entry.key.impl(), entry.value.impl());
 
                 size_t size = 0;
                 Vector<String> serializedJSONStrings;
@@ -174,7 +174,7 @@ void WebExtensionContext::storageSet(WebPageProxyIdentifier webPageProxyIdentifi
         if (RefPtr json = JSON::Value::parseJSON(dataJSON)) {
             if (RefPtr object = json->asObject()) {
                 for (const auto& key : object->keys())
-                    data.set(key, object->getString(key));
+                    data.set(key.get(), object->getString(key));
             }
         }
 
@@ -315,7 +315,7 @@ void WebExtensionContext::fireStorageChangedEventIfNeeded(HashMap<String, String
                     data->setValue(oldValueKey, *parsedOldValue);
                 if (parsedNewValue)
                     data->setValue(newValueKey, *parsedNewValue);
-                changedData->setObject(key, data);
+                changedData->setObject(key.impl(), data);
             }
         }
 
@@ -329,7 +329,7 @@ void WebExtensionContext::fireStorageChangedEventIfNeeded(HashMap<String, String
                 Ref data = JSON::Object::create();
                 if (parsedNewValue)
                     data->setValue(oldValueKey, *parsedNewValue);
-                changedData->setObject(key, data);
+                changedData->setObject(key.impl(), data);
             }
         }
 

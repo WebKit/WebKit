@@ -147,7 +147,7 @@ static std::optional<String> stringMember(const JSON::Object& object, const Stri
     RefPtr value = object.getValue(name);
     if (!value)
         return std::nullopt;
-    auto string = value->asString();
+    String string = value->asString();
     if (string.isNull())
         isInvalid = true;
     return string;
@@ -187,7 +187,7 @@ static Inspector::Protocol::ErrorStringOr<Vector<uint8_t>> deserializeProtocolBy
     auto type = Inspector::Protocol::WebDriverBidiHelpers::parseEnumValueFromString<BytesValueType>(object->getString("type"_s));
     SYNC_FAIL_WITH_PREDEFINED_ERROR_IF(!type, InvalidParameter);
 
-    auto value = object->getString("value"_s);
+    String value = object->getString("value"_s);
     SYNC_FAIL_WITH_PREDEFINED_ERROR_IF(value.isNull(), InvalidParameter);
 
     switch (*type) {
@@ -305,7 +305,7 @@ Inspector::Protocol::ErrorStringOr<BidiStoragePartition> BidiStorageAgent::resol
         if (*type == Inspector::Protocol::BidiStorage::PartitionDescriptorType::Context) {
             RefPtr contextValue = partitionSpec->getValue("context"_s);
             SYNC_FAIL_WITH_PREDEFINED_ERROR_IF(!contextValue, InvalidParameter);
-            auto context = contextValue->asString();
+            String context = contextValue->asString();
             SYNC_FAIL_WITH_PREDEFINED_ERROR_IF(context.isNull(), InvalidParameter);
 
             // https://w3c.github.io/webdriver-bidi/#get-a-navigable. The context may be a child frame in another

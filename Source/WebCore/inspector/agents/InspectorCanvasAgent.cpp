@@ -1116,7 +1116,7 @@ void InspectorCanvasAgent::dispatchCSSCanvasNamesChanged(InspectorCanvas& inspec
 {
     Ref cssCanvasNames = JSON::ArrayOf<String>::create();
     for (auto& cssCanvasName : inspectorCanvas.cssCanvasNames())
-        cssCanvasNames->addItem(cssCanvasName);
+        cssCanvasNames->addItem(cssCanvasName.impl());
     m_frontendDispatcher->cssCanvasNamesChanged(inspectorCanvas.identifier(), WTF::move(cssCanvasNames));
 }
 

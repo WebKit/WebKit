@@ -41,15 +41,15 @@ Ref<JSON::Object> GPURenderPassDepthStencilAttachment::toJSON() const
     if (depthClearValue)
         json->setDouble("depthClearValue"_s, *depthClearValue);
     if (depthLoadOp)
-        json->setString("depthLoadOp"_s, convertEnumerationToString(*depthLoadOp));
+        json->setString("depthLoadOp"_s, convertEnumerationToString(*depthLoadOp).releaseImpl());
     if (depthStoreOp)
-        json->setString("depthStoreOp"_s, convertEnumerationToString(*depthStoreOp));
+        json->setString("depthStoreOp"_s, convertEnumerationToString(*depthStoreOp).releaseImpl());
     json->setBoolean("depthReadOnly"_s, depthReadOnly);
     json->setDouble("stencilClearValue"_s, stencilClearValue);
     if (stencilLoadOp)
-        json->setString("stencilLoadOp"_s, convertEnumerationToString(*stencilLoadOp));
+        json->setString("stencilLoadOp"_s, convertEnumerationToString(*stencilLoadOp).releaseImpl());
     if (stencilStoreOp)
-        json->setString("stencilStoreOp"_s, convertEnumerationToString(*stencilStoreOp));
+        json->setString("stencilStoreOp"_s, convertEnumerationToString(*stencilStoreOp).releaseImpl());
     json->setBoolean("stencilReadOnly"_s, stencilReadOnly);
     return json;
 }

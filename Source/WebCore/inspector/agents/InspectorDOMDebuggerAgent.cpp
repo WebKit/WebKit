@@ -371,7 +371,7 @@ void InspectorDOMDebuggerAgent::willHandleEvent(ScriptExecutionContext& scriptEx
         return;
 
     Ref<JSON::Object> eventData = JSON::Object::create();
-    eventData->setString("eventName"_s, event.type());
+    eventData->setString("eventName"_s, event.type().impl());
     Ref currentTarget = *event.currentTarget();
     Inspector::Protocol::DOM::EventListenerId eventListenerId = 0;
     CheckedPtr frameDOMAgent = matchedPageDOMAgent ? nullptr : agents->persistentFrameDOMAgent();
@@ -567,8 +567,8 @@ void InspectorDOMDebuggerAgent::breakOnURLIfNeeded(Inspector::InspectorDebuggerA
         return;
 
     Ref<JSON::Object> eventData = JSON::Object::create();
-    eventData->setString("breakpointURL"_s, breakpointURL);
-    eventData->setString("url"_s, url);
+    eventData->setString("breakpointURL"_s, breakpointURL.impl());
+    eventData->setString("url"_s, url.impl());
     protect(debuggerAgent)->breakProgram(Inspector::DebuggerFrontendDispatcher::Reason::URL, WTF::move(eventData), WTF::move(breakpoint));
 }
 

@@ -132,7 +132,7 @@ bool WebExtensionAPIRuntime::parseConnectOptions(RefPtr<JSON::Value> options, st
     if (!runtimeObject)
         return false;
 
-    auto nameString = runtimeObject->getString(nameKey);
+    String nameString = runtimeObject->getString(nameKey);
     if (!nameString.isEmpty())
         name = nameString;
 
@@ -832,10 +832,10 @@ void WebExtensionContextProxy::dispatchRuntimeInstalledEvent(WebExtensionContext
 {
     Ref<JSON::Object> details = JSON::Object::create();
 
-    details->setString(reasonKey, toWebAPI(installReason));
+    details->setString(reasonKey, toWebAPI(installReason).impl());
 
     if (installReason == WebExtensionContextInstallReason::ExtensionUpdate)
-        details->setString(previousVersionKey, previousVersion);
+        details->setString(previousVersionKey, previousVersion.impl());
 
     enumerateNamespaceObjects([&](auto& namespaceObject) {
         protect(protect(namespaceObject.runtime())->onInstalled())->invokeListenersWithJSONArgument(details->toJSONString());

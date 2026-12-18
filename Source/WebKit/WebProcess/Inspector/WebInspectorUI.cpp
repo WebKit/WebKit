@@ -253,7 +253,7 @@ void WebInspectorUI::setDockSide(DockSide dockSide)
 
     m_dockSide = dockSide;
 
-    m_frontendAPIDispatcher->dispatchCommandWithResultAsync("setDockSide"_s, { JSON::Value::create(String(dockSideString)) });
+    m_frontendAPIDispatcher->dispatchCommandWithResultAsync("setDockSide"_s, { JSON::Value::create(String(dockSideString).releaseImpl()) });
 }
 
 void WebInspectorUI::setDockingUnavailable(bool unavailable)
@@ -272,7 +272,7 @@ void WebInspectorUI::setIsVisible(bool visible)
 
 void WebInspectorUI::updateFindString(const String& findString)
 {
-    m_frontendAPIDispatcher->dispatchCommandWithResultAsync("updateFindString"_s, { JSON::Value::create(findString) });
+    m_frontendAPIDispatcher->dispatchCommandWithResultAsync("updateFindString"_s, { JSON::Value::create(findString.impl()) });
 }
 
 void WebInspectorUI::changeAttachedWindowHeight(unsigned height)
@@ -421,7 +421,7 @@ void WebInspectorUI::showResources()
 
 void WebInspectorUI::showMainResourceForFrame(const String& frameIdentifier)
 {
-    m_frontendAPIDispatcher->dispatchCommandWithResultAsync("showMainResourceForFrame"_s, { JSON::Value::create(frameIdentifier) });
+    m_frontendAPIDispatcher->dispatchCommandWithResultAsync("showMainResourceForFrame"_s, { JSON::Value::create(frameIdentifier.impl()) });
 }
 
 void WebInspectorUI::startPageProfiling()

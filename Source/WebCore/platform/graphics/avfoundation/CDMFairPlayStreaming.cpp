@@ -110,7 +110,7 @@ static Vector<Ref<SharedBuffer>> extractSinfData(const SharedBuffer& buffer)
         return { };
 
     return WTF::compactMap(*sinfArray, [](auto& value) -> RefPtr<SharedBuffer> {
-        auto keyID = value->asString();
+        String keyID = value->asString();
         if (!keyID)
             return nullptr;
 

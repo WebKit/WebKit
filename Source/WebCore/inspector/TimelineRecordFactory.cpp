@@ -59,14 +59,14 @@ Ref<JSON::Object> TimelineRecordFactory::createGenericRecord(double startTime, i
 Ref<JSON::Object> TimelineRecordFactory::createRenderingFrameData(const String& name)
 {
     Ref<JSON::Object> data = JSON::Object::create();
-    data->setString("name"_s, name);
+    data->setString("name"_s, name.impl());
     return data;
 }
 
 Ref<JSON::Object> TimelineRecordFactory::createFunctionCallData(const String& scriptName, int scriptLine, int scriptColumn)
 {
     Ref<JSON::Object> data = JSON::Object::create();
-    data->setString("scriptName"_s, scriptName);
+    data->setString("scriptName"_s, scriptName.impl());
     data->setInteger("scriptLine"_s, scriptLine);
     data->setInteger("scriptColumn"_s, scriptColumn);
     return data;
@@ -75,7 +75,7 @@ Ref<JSON::Object> TimelineRecordFactory::createFunctionCallData(const String& sc
 Ref<JSON::Object> TimelineRecordFactory::createConsoleProfileData(const String& title)
 {
     Ref<JSON::Object> data = JSON::Object::create();
-    data->setString("title"_s, title);
+    data->setString("title"_s, title.impl());
     return data;
 }
 
@@ -90,7 +90,7 @@ Ref<JSON::Object> TimelineRecordFactory::createProbeSampleData(JSC::BreakpointAc
 Ref<JSON::Object> TimelineRecordFactory::createEventDispatchData(const Event& event)
 {
     Ref<JSON::Object> data = JSON::Object::create();
-    data->setString("type"_s, event.type().string());
+    data->setString("type"_s, event.type().string().impl());
     return data;
 }
 
@@ -113,7 +113,7 @@ Ref<JSON::Object> TimelineRecordFactory::createTimerInstallData(int timerId, Sec
 Ref<JSON::Object> TimelineRecordFactory::createEvaluateScriptData(const String& url, int lineNumber, int columnNumber)
 {
     Ref<JSON::Object> data = JSON::Object::create();
-    data->setString("url"_s, url);
+    data->setString("url"_s, url.impl());
     data->setInteger("lineNumber"_s, lineNumber);
     data->setInteger("columnNumber"_s, columnNumber);
     return data;
@@ -122,14 +122,14 @@ Ref<JSON::Object> TimelineRecordFactory::createEvaluateScriptData(const String& 
 Ref<JSON::Object> TimelineRecordFactory::createTimeStampData(const String& message)
 {
     Ref<JSON::Object> data = JSON::Object::create();
-    data->setString("message"_s, message);
+    data->setString("message"_s, message.impl());
     return data;
 }
 
 Ref<JSON::Object> TimelineRecordFactory::createTimeRangeData(const String& message, double startTime, double endTime)
 {
     Ref<JSON::Object> data = JSON::Object::create();
-    data->setString("message"_s, message);
+    data->setString("message"_s, message.impl());
     data->setDouble("startTime"_s, startTime);
     data->setDouble("endTime"_s, endTime);
     return data;
@@ -154,7 +154,7 @@ Ref<JSON::Object> TimelineRecordFactory::createAnimationFrameData(int callbackId
 Ref<JSON::Object> TimelineRecordFactory::createObserverCallbackData(const String& callbackType)
 {
     Ref<JSON::Object> data = JSON::Object::create();
-    data->setString("type"_s, callbackType);
+    data->setString("type"_s, callbackType.impl());
     return data;
 }
 
@@ -182,7 +182,7 @@ Ref<JSON::Object> TimelineRecordFactory::createPaintData(const FloatQuad& quad)
 Ref<JSON::Object> TimelineRecordFactory::createScreenshotData(const String& imageData)
 {
     Ref<JSON::Object> data = JSON::Object::create();
-    data->setString("imageData"_s, imageData);
+    data->setString("imageData"_s, imageData.impl());
     return data;
 }
 

@@ -83,7 +83,7 @@ TEST(PrivateClickMeasurement, ValidBlindedSecret)
     EXPECT_EQ(sourceUnlinkableToken->asObject()->size(), 4ul);
     EXPECT_EQ(sourceUnlinkableToken->getString("source_engagement_type"_s), "click"_s);
     EXPECT_EQ(sourceUnlinkableToken->getString("source_nonce"_s), "ABCDEFabcdef0123456789"_s);
-    EXPECT_FALSE(sourceUnlinkableToken->getString("source_unlinkable_token"_s).isEmpty());
+    EXPECT_FALSE(isEmpty(sourceUnlinkableToken->getString("source_unlinkable_token"_s)));
     EXPECT_EQ(sourceUnlinkableToken->getInteger("version"_s), 3);
 
     // Generate the signature.

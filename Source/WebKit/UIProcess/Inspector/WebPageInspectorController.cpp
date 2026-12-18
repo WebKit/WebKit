@@ -946,10 +946,10 @@ void WebPageInspectorController::sendTimelineScreenshotRecord(double timestamp, 
 
     // The same record as the page target sends for its own screenshots (see TimelineRecordFactory::createScreenshotData()).
     auto data = JSON::Object::create();
-    data->setString("imageData"_s, imageData);
+    data->setString("imageData"_s, imageData.impl());
 
     auto record = JSON::Object::create();
-    record->setString("type"_s, Inspector::Protocol::Helpers::getEnumConstantValue(Inspector::Protocol::Timeline::EventType::Screenshot));
+    record->setString("type"_s, Inspector::Protocol::Helpers::getEnumConstantValue(Inspector::Protocol::Timeline::EventType::Screenshot).impl());
     record->setDouble("startTime"_s, timestamp);
     record->setObject("data"_s, WTF::move(data));
 

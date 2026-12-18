@@ -342,7 +342,7 @@ void DatabaseBackendDispatcher::executeSQLSyncOptionalReturnValues(long protocol
     if (!!out_opt_columnNames)
         protocol_jsonMessage->setArray("columnNames"_s, out_opt_columnNames.releaseNonNull());
     if (!!out_opt_notes)
-        protocol_jsonMessage->setString("notes"_s, out_opt_notes);
+        protocol_jsonMessage->setString("notes"_s, out_opt_notes.impl());
     if (!!out_opt_timestamp)
         protocol_jsonMessage->setDouble("timestamp"_s, *out_opt_timestamp);
     if (!!out_opt_values)
@@ -354,11 +354,11 @@ void DatabaseBackendDispatcher::executeSQLSyncOptionalReturnValues(long protocol
     if (!!out_opt_sqlError)
         protocol_jsonMessage->setObject("sqlError"_s, out_opt_sqlError.releaseNonNull());
     if (!!out_opt_screenColor)
-        protocol_jsonMessage->setString("screenColor"_s, Protocol::TestHelpers::getEnumConstantValue(*out_opt_screenColor));
+        protocol_jsonMessage->setString("screenColor"_s, Protocol::TestHelpers::getEnumConstantValue(*out_opt_screenColor).releaseImpl());
     if (!!out_opt_alternateColors)
         protocol_jsonMessage->setArray("alternateColors"_s, out_opt_alternateColors.releaseNonNull());
     if (!!out_opt_printColor)
-        protocol_jsonMessage->setString("printColor"_s, out_opt_printColor);
+        protocol_jsonMessage->setString("printColor"_s, out_opt_printColor.impl());
     m_backendDispatcher->sendResponse(protocol_requestId, WTF::move(protocol_jsonMessage), false);
 }
 
@@ -391,7 +391,7 @@ void DatabaseBackendDispatcher::executeSQLAsyncOptionalReturnValues(long protoco
         if (!!out_opt_columnNames)
             protocol_jsonMessage->setArray("columnNames"_s, out_opt_columnNames.releaseNonNull());
         if (!!out_opt_notes)
-            protocol_jsonMessage->setString("notes"_s, out_opt_notes);
+            protocol_jsonMessage->setString("notes"_s, out_opt_notes.impl());
         if (!!out_opt_timestamp)
             protocol_jsonMessage->setDouble("timestamp"_s, *out_opt_timestamp);
         if (!!out_opt_values)
@@ -403,11 +403,11 @@ void DatabaseBackendDispatcher::executeSQLAsyncOptionalReturnValues(long protoco
         if (!!out_opt_sqlError)
             protocol_jsonMessage->setObject("sqlError"_s, out_opt_sqlError.releaseNonNull());
         if (!!out_opt_screenColor)
-            protocol_jsonMessage->setString("screenColor"_s, Protocol::TestHelpers::getEnumConstantValue(*out_opt_screenColor));
+            protocol_jsonMessage->setString("screenColor"_s, Protocol::TestHelpers::getEnumConstantValue(*out_opt_screenColor).releaseImpl());
         if (!!out_opt_alternateColors)
             protocol_jsonMessage->setArray("alternateColors"_s, out_opt_alternateColors.releaseNonNull());
         if (!!out_opt_printColor)
-            protocol_jsonMessage->setString("printColor"_s, out_opt_printColor);
+            protocol_jsonMessage->setString("printColor"_s, out_opt_printColor.impl());
         backendDispatcher->sendResponse(protocol_requestId, WTF::move(protocol_jsonMessage), false);
     });
 }
@@ -440,15 +440,15 @@ void DatabaseBackendDispatcher::executeSQLSync(long protocol_requestId, RefPtr<J
 
     auto protocol_jsonMessage = JSON::Object::create();
     protocol_jsonMessage->setArray("columnNames"_s, WTF::move(out_columnNames));
-    protocol_jsonMessage->setString("notes"_s, out_notes);
+    protocol_jsonMessage->setString("notes"_s, out_notes.impl());
     protocol_jsonMessage->setDouble("timestamp"_s, out_timestamp);
     protocol_jsonMessage->setObject("values"_s, WTF::move(out_values));
     protocol_jsonMessage->setValue("payload"_s, WTF::move(out_payload));
     protocol_jsonMessage->setInteger("databaseId"_s, out_databaseId);
     protocol_jsonMessage->setObject("sqlError"_s, WTF::move(out_sqlError));
     protocol_jsonMessage->setArray("alternateColors"_s, WTF::move(out_alternateColors));
-    protocol_jsonMessage->setString("screenColor"_s, Protocol::TestHelpers::getEnumConstantValue(out_screenColor));
-    protocol_jsonMessage->setString("printColor"_s, out_printColor);
+    protocol_jsonMessage->setString("screenColor"_s, Protocol::TestHelpers::getEnumConstantValue(out_screenColor).releaseImpl());
+    protocol_jsonMessage->setString("printColor"_s, out_printColor.impl());
     m_backendDispatcher->sendResponse(protocol_requestId, WTF::move(protocol_jsonMessage), false);
 }
 
@@ -479,15 +479,15 @@ void DatabaseBackendDispatcher::executeSQLAsync(long protocol_requestId, RefPtr<
 
         auto protocol_jsonMessage = JSON::Object::create();
         protocol_jsonMessage->setArray("columnNames"_s, WTF::move(out_columnNames));
-        protocol_jsonMessage->setString("notes"_s, out_notes);
+        protocol_jsonMessage->setString("notes"_s, out_notes.impl());
         protocol_jsonMessage->setDouble("timestamp"_s, out_timestamp);
         protocol_jsonMessage->setObject("values"_s, WTF::move(out_values));
         protocol_jsonMessage->setValue("payload"_s, WTF::move(out_payload));
         protocol_jsonMessage->setInteger("databaseId"_s, out_databaseId);
         protocol_jsonMessage->setObject("sqlError"_s, WTF::move(out_sqlError));
-        protocol_jsonMessage->setString("screenColor"_s, Protocol::TestHelpers::getEnumConstantValue(out_screenColor));
+        protocol_jsonMessage->setString("screenColor"_s, Protocol::TestHelpers::getEnumConstantValue(out_screenColor).releaseImpl());
         protocol_jsonMessage->setArray("alternateColors"_s, WTF::move(out_alternateColors));
-        protocol_jsonMessage->setString("printColor"_s, out_printColor);
+        protocol_jsonMessage->setString("printColor"_s, out_printColor.impl());
         backendDispatcher->sendResponse(protocol_requestId, WTF::move(protocol_jsonMessage), false);
     });
 }
@@ -730,7 +730,7 @@ public:
         Builder<STATE | MessageSet>& setMessage(const String& in_message)
         {
             static_assert(!(STATE & MessageSet), "property message already set");
-            Ref { *m_result }->setString("message"_s, in_message);
+            Ref { *m_result }->setString("message"_s, in_message.impl());
             return castState<MessageSet>();
         }
 
@@ -992,7 +992,7 @@ void ObjCInspectorDatabaseBackendDispatcher::executeSQLSyncOptionalReturnValues(
         if (!!out_opt_columnNames)
             protocol_jsonMessage->setArray("columnNames"_s, toJSONStringArray(*out_opt_columnNames));
         if (!!out_opt_notes)
-            protocol_jsonMessage->setString("notes"_s, *out_opt_notes);
+            protocol_jsonMessage->setString("notes"_s, StringImpl::create(*out_opt_notes));
         if (!!out_opt_timestamp)
             protocol_jsonMessage->setDouble("timestamp"_s, *out_opt_timestamp);
         if (!!out_opt_values)
@@ -1004,11 +1004,11 @@ void ObjCInspectorDatabaseBackendDispatcher::executeSQLSyncOptionalReturnValues(
         if (!!out_opt_sqlError)
             protocol_jsonMessage->setObject("sqlError"_s, [*out_opt_sqlError toJSONObject]);
         if (!!out_opt_screenColor)
-            protocol_jsonMessage->setString("screenColor"_s, toProtocolString(*out_opt_screenColor).createNSString().get());
+            protocol_jsonMessage->setString("screenColor"_s, toProtocolString(*out_opt_screenColor).releaseImpl());
         if (!!out_opt_alternateColors)
             protocol_jsonMessage->setArray("alternateColors"_s, toJSONStringArray(*out_opt_alternateColors));
         if (!!out_opt_printColor)
-            protocol_jsonMessage->setString("printColor"_s, toProtocolString(*out_opt_printColor).createNSString().get());
+            protocol_jsonMessage->setString("printColor"_s, toProtocolString(*out_opt_printColor).releaseImpl());
         backendDispatcher()->sendResponse(protocol_requestId, WTF::move(protocol_jsonMessage), false);
     };
 
@@ -1040,7 +1040,7 @@ void ObjCInspectorDatabaseBackendDispatcher::executeSQLAsyncOptionalReturnValues
         if (!!out_opt_columnNames)
             protocol_jsonMessage->setArray("columnNames"_s, toJSONStringArray(*out_opt_columnNames));
         if (!!out_opt_notes)
-            protocol_jsonMessage->setString("notes"_s, *out_opt_notes);
+            protocol_jsonMessage->setString("notes"_s, StringImpl::create(*out_opt_notes));
         if (!!out_opt_timestamp)
             protocol_jsonMessage->setDouble("timestamp"_s, *out_opt_timestamp);
         if (!!out_opt_values)
@@ -1052,11 +1052,11 @@ void ObjCInspectorDatabaseBackendDispatcher::executeSQLAsyncOptionalReturnValues
         if (!!out_opt_sqlError)
             protocol_jsonMessage->setObject("sqlError"_s, [*out_opt_sqlError toJSONObject]);
         if (!!out_opt_screenColor)
-            protocol_jsonMessage->setString("screenColor"_s, toProtocolString(*out_opt_screenColor).createNSString().get());
+            protocol_jsonMessage->setString("screenColor"_s, toProtocolString(*out_opt_screenColor).releaseImpl());
         if (!!out_opt_alternateColors)
             protocol_jsonMessage->setArray("alternateColors"_s, toJSONStringArray(*out_opt_alternateColors));
         if (!!out_opt_printColor)
-            protocol_jsonMessage->setString("printColor"_s, toProtocolString(*out_opt_printColor).createNSString().get());
+            protocol_jsonMessage->setString("printColor"_s, toProtocolString(*out_opt_printColor).releaseImpl());
         backendDispatcher()->sendResponse(protocol_requestId, WTF::move(protocol_jsonMessage), false);
     };
 
@@ -1086,15 +1086,15 @@ void ObjCInspectorDatabaseBackendDispatcher::executeSQLSync(long protocol_reques
         THROW_EXCEPTION_FOR_REQUIRED_PARAMETER(out_sqlError, @"sqlError");
         THROW_EXCEPTION_FOR_REQUIRED_PARAMETER(out_alternateColors, @"alternateColors");
         protocol_jsonMessage->setArray("columnNames"_s, toJSONStringArray(out_columnNames));
-        protocol_jsonMessage->setString("notes"_s, out_notes);
+        protocol_jsonMessage->setString("notes"_s, StringImpl::create(out_notes));
         protocol_jsonMessage->setDouble("timestamp"_s, out_timestamp);
         protocol_jsonMessage->setObject("values"_s, [out_values toJSONObject]);
         protocol_jsonMessage->setValue("payload"_s, [out_payload toJSONObject]);
         protocol_jsonMessage->setInteger("databaseId"_s, out_databaseId);
         protocol_jsonMessage->setObject("sqlError"_s, [out_sqlError toJSONObject]);
         protocol_jsonMessage->setArray("alternateColors"_s, toJSONStringArray(out_alternateColors));
-        protocol_jsonMessage->setString("screenColor"_s, toProtocolString(out_screenColor).createNSString().get());
-        protocol_jsonMessage->setString("printColor"_s, toProtocolString(out_printColor).createNSString().get());
+        protocol_jsonMessage->setString("screenColor"_s, toProtocolString(out_screenColor).releaseImpl());
+        protocol_jsonMessage->setString("printColor"_s, toProtocolString(out_printColor).releaseImpl());
         backendDispatcher()->sendResponse(protocol_requestId, WTF::move(protocol_jsonMessage), false);
     };
 
@@ -1124,15 +1124,15 @@ void ObjCInspectorDatabaseBackendDispatcher::executeSQLAsync(long protocol_reque
         THROW_EXCEPTION_FOR_REQUIRED_PARAMETER(out_sqlError, @"sqlError");
         THROW_EXCEPTION_FOR_REQUIRED_PARAMETER(out_alternateColors, @"alternateColors");
         protocol_jsonMessage->setArray("columnNames"_s, toJSONStringArray(out_columnNames));
-        protocol_jsonMessage->setString("notes"_s, out_notes);
+        protocol_jsonMessage->setString("notes"_s, StringImpl::create(out_notes));
         protocol_jsonMessage->setDouble("timestamp"_s, out_timestamp);
         protocol_jsonMessage->setObject("values"_s, [out_values toJSONObject]);
         protocol_jsonMessage->setValue("payload"_s, [out_payload toJSONObject]);
         protocol_jsonMessage->setInteger("databaseId"_s, out_databaseId);
         protocol_jsonMessage->setObject("sqlError"_s, [out_sqlError toJSONObject]);
-        protocol_jsonMessage->setString("screenColor"_s, toProtocolString(out_screenColor).createNSString().get());
+        protocol_jsonMessage->setString("screenColor"_s, toProtocolString(out_screenColor).releaseImpl());
         protocol_jsonMessage->setArray("alternateColors"_s, toJSONStringArray(out_alternateColors));
-        protocol_jsonMessage->setString("printColor"_s, toProtocolString(out_printColor).createNSString().get());
+        protocol_jsonMessage->setString("printColor"_s, toProtocolString(out_printColor).releaseImpl());
         backendDispatcher()->sendResponse(protocol_requestId, WTF::move(protocol_jsonMessage), false);
     };
 

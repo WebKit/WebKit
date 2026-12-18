@@ -112,7 +112,7 @@ void WebDriverService::platformParseCapabilities(const JSON::Object& matchedCapa
         capabilities.browserArguments = Vector<String>();
         capabilities.browserArguments->reserveInitialCapacity(browserArgumentsLength);
         for (unsigned i = 0; i < browserArgumentsLength; ++i) {
-            auto argument = browserArguments->get(i)->asString();
+            String argument = browserArguments->get(i)->asString();
             capabilities.browserArguments->append(WTF::move(argument));
         }
     }

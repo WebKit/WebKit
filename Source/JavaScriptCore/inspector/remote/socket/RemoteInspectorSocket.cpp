@@ -121,8 +121,8 @@ TargetListing RemoteInspector::listingForInspectionTarget(const RemoteInspection
 
     TargetListing targetListing = JSON::Object::create();
 
-    targetListing->setString("name"_s, target.name());
-    targetListing->setString("url"_s, target.url());
+    targetListing->setString("name"_s, target.name().releaseImpl());
+    targetListing->setString("url"_s, target.url().releaseImpl());
     targetListing->setInteger("targetID"_s, target.targetIdentifier());
     targetListing->setBoolean("hasLocalDebugger"_s, target.hasLocalDebugger());
     if (target.type() == RemoteInspectionTarget::Type::WebPage || target.type() == RemoteInspectionTarget::Type::LegacyWebPage)
@@ -141,7 +141,7 @@ TargetListing RemoteInspector::listingForAutomationTarget(const RemoteAutomation
 {
     TargetListing targetListing = JSON::Object::create();
     targetListing->setString("type"_s, "automation"_s);
-    targetListing->setString("name"_s, target.name());
+    targetListing->setString("name"_s, target.name().releaseImpl());
     targetListing->setInteger("targetID"_s, target.targetIdentifier());
     targetListing->setBoolean("isPaired"_s, target.isPaired());
     return targetListing;
@@ -160,7 +160,7 @@ void RemoteInspector::pushListingsNow()
 
     auto jsonEvent = JSON::Object::create();
     jsonEvent->setString("event"_s, "SetTargetList"_s);
-    jsonEvent->setString("message"_s, targetListJSON->toJSONString());
+    jsonEvent->setString("message"_s, targetListJSON->toJSONString().releaseImpl());
     jsonEvent->setInteger("connectionID"_s, m_clientConnection.value());
     jsonEvent->setBoolean("remoteAutomationAllowed"_s, m_clientCapabilities && m_clientCapabilities->remoteAutomationAllowed);
     sendWebInspectorEvent(jsonEvent->toJSONString());
@@ -218,7 +218,7 @@ void RemoteInspector::sendMessageToRemote(TargetID targetIdentifier, const Strin
     sendMessageEvent->setInteger("targetID"_s, targetIdentifier);
     sendMessageEvent->setString("event"_s, "SendMessageToFrontend"_s);
     sendMessageEvent->setInteger("connectionID"_s, m_clientConnection.value());
-    sendMessageEvent->setString("message"_s, message);
+    sendMessageEvent->setString("message"_s, message.impl());
     sendWebInspectorEvent(sendMessageEvent->toJSONString());
 }
 
@@ -285,7 +285,7 @@ void RemoteInspector::setupInspectorClient(const Event&)
 
     auto backendCommandsEvent = JSON::Object::create();
     backendCommandsEvent->setString("event"_s, "BackendCommands"_s);
-    backendCommandsEvent->setString("message"_s, backendCommands());
+    backendCommandsEvent->setString("message"_s, backendCommands().releaseImpl());
     sendWebInspectorEvent(backendCommandsEvent->toJSONString());
 
     m_readyToPushListings = true;
@@ -362,7 +362,7 @@ void RemoteInspector::startAutomationSession(const Event& event)
     if (!parsedMessageObject)
         return;
 
-    auto sessionID = parsedMessageObject->getString("sessionID"_s);
+    String sessionID = parsedMessageObject->getString("sessionID"_s);
     if (!sessionID)
         return;
 
@@ -379,9 +379,9 @@ void RemoteInspector::startAutomationSession(const Event& event)
     auto capability = clientCapabilities();
 
     auto message = JSON::Object::create();
-    message->setString("browserName"_s, capability ? capability->browserName : emptyString());
-    message->setString("browserVersion"_s, capability ? capability->browserVersion : emptyString());
-    sendEvent->setString("message"_s, message->toJSONString());
+    message->setString("browserName"_s, (capability ? capability->browserName : emptyString()).impl());
+    message->setString("browserVersion"_s, (capability ? capability->browserVersion : emptyString()).impl());
+    sendEvent->setString("message"_s, message->toJSONString().releaseImpl());
     sendWebInspectorEvent(sendEvent->toJSONString());
 
     m_readyToPushListings = true;

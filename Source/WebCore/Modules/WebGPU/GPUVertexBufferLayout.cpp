@@ -38,7 +38,7 @@ Ref<JSON::Object> GPUVertexBufferLayout::toJSON() const
 {
     Ref json = JSON::Object::create();
     json->setDouble("arrayStride"_s, arrayStride);
-    json->setString("stepMode"_s, convertEnumerationToString(stepMode));
+    json->setString("stepMode"_s, convertEnumerationToString(stepMode).releaseImpl());
 
     Ref attributesJSON = JSON::Array::create();
     for (auto& attribute : borrow(attributes))

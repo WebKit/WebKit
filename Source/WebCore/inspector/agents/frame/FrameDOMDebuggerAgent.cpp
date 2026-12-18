@@ -245,7 +245,7 @@ void FrameDOMDebuggerAgent::breakOnDOMBreakpoint(Inspector::Protocol::DOMDebugge
         return;
 
     auto pauseData = JSON::Object::create();
-    pauseData->setString("type"_s, Inspector::Protocol::Helpers::getEnumConstantValue(type));
+    pauseData->setString("type"_s, Inspector::Protocol::Helpers::getEnumConstantValue(type).impl());
     pauseData->setBoolean("frameTarget"_s, true);
     if (CheckedPtr domAgent = protect(m_instrumentingAgents)->persistentFrameDOMAgent()) {
         if (auto nodeId = domAgent->pushNodePathToFrontend(&breakpointOwner))

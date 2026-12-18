@@ -37,11 +37,11 @@ namespace WebCore {
 Ref<JSON::Object> GPUDepthStencilState::toJSON() const
 {
     Ref json = JSON::Object::create();
-    json->setString("format"_s, convertEnumerationToString(format));
+    json->setString("format"_s, convertEnumerationToString(format).releaseImpl());
     if (depthWriteEnabled)
         json->setBoolean("depthWriteEnabled"_s, *depthWriteEnabled);
     if (depthCompare)
-        json->setString("depthCompare"_s, convertEnumerationToString(*depthCompare));
+        json->setString("depthCompare"_s, convertEnumerationToString(*depthCompare).releaseImpl());
     if (stencilFront)
         json->setObject("stencilFront"_s, stencilFront->toJSON());
     if (stencilBack)

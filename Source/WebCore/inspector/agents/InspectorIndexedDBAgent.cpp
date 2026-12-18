@@ -161,7 +161,7 @@ static Ref<Inspector::Protocol::IndexedDB::KeyPath> keyPathFromIDBKeyPath(const 
     }, [](const Vector<String>& vector) {
         auto array = JSON::ArrayOf<String>::create();
         for (auto& string : vector)
-            array->addItem(string);
+            array->addItem(string.impl());
         auto keyPath = Inspector::Protocol::IndexedDB::KeyPath::create().setType(Inspector::Protocol::IndexedDB::KeyPath::Type::Array).release();
         keyPath->setArray(WTF::move(array));
         return keyPath;
@@ -255,7 +255,7 @@ private:
 static RefPtr<IDBKey> idbKeyFromInspectorObject(Ref<JSON::Object>&& keyMoveIn)
 {
     const Ref key = WTF::move(keyMoveIn);
-    auto typeString = key->getString("type"_s);
+    String typeString = key->getString("type"_s);
     if (!typeString)
         return nullptr;
 
@@ -272,7 +272,7 @@ static RefPtr<IDBKey> idbKeyFromInspectorObject(Ref<JSON::Object>&& keyMoveIn)
     }
 
     case Inspector::Protocol::IndexedDB::Key::Type::String: {
-        auto string = key->getString("string"_s);
+        String string = key->getString("string"_s);
         if (!string)
             return nullptr;
         return IDBKey::createString(string);
@@ -596,7 +596,7 @@ void InspectorIndexedDBAgent::requestDatabaseNames(const String& securityOrigin,
 
         Ref<JSON::ArrayOf<String>> databaseNameArray = JSON::ArrayOf<String>::create();
         for (auto& databaseName : databaseNames)
-            databaseNameArray->addItem(databaseName);
+            databaseNameArray->addItem(databaseName.impl());
 
         callback->sendSuccess(WTF::move(databaseNameArray));
     });

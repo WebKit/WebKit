@@ -504,7 +504,7 @@ static std::optional<Cookie> parseCookieObject(Inspector::Protocol::ErrorString&
 
     cookie.session = session.value_or(false);
 
-    auto sameSiteString = cookieObject->getString("sameSite"_s);
+    String sameSiteString = cookieObject->getString("sameSite"_s);
     if (!sameSiteString) {
         errorString = "Invalid value for key sameSite in given cookie"_s;
         return std::nullopt;

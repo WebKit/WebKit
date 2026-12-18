@@ -86,7 +86,7 @@ static std::optional<CDMKeyIDs> extractKeyIDsKeyids(const SharedBuffer& buffer)
 
     CDMKeyIDs keyIDs;
     for (auto& value : *kidsArray) {
-        auto keyID = value->asString();
+        String keyID = value->asString();
         if (!keyID)
             continue;
 

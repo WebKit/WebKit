@@ -86,9 +86,9 @@ HTTPRequestHandler::Response HTTPRequestHandler::rejectedRequestResponse(const S
 {
     auto result = CommandResult::fail(CommandResult::ErrorCode::InvalidArgument, reason);
     auto errorObject = JSON::Object::create();
-    errorObject->setString("error"_s, result.errorString());
-    errorObject->setString("message"_s, reason);
-    errorObject->setString("stacktrace"_s, emptyString());
+    errorObject->setString("error"_s, result.errorString().impl());
+    errorObject->setString("message"_s, reason.impl());
+    errorObject->setString("stacktrace"_s, emptyString().impl());
     auto responseObject = JSON::Object::create();
     responseObject->setObject("value"_s, WTF::move(errorObject));
     return { result.httpStatusCode(), makeUTF8CString(responseObject->toJSONString()), "application/json; charset=utf-8"_s };

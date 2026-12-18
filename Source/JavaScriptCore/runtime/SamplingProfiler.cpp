@@ -1101,11 +1101,11 @@ Ref<JSON::Value> SamplingProfiler::stackTracesAsJSON()
 
         auto result = JSON::Object::create();
         result->setDouble("sourceID"_s, sourceID);
-        result->setString("name"_s, stackFrame.displayName(m_vm));
-        result->setString("location"_s, descriptionForLocation(stackFrame.semanticLocation, stackFrame.wasmCompilationMode, stackFrame.wasmOffset));
+        result->setString("name"_s, stackFrame.displayName(m_vm).impl());
+        result->setString("location"_s, descriptionForLocation(stackFrame.semanticLocation, stackFrame.wasmCompilationMode, stackFrame.wasmOffset).impl());
         result->setDouble("line"_s, stackFrame.semanticLocation.lineColumn.line);
         result->setDouble("column"_s, stackFrame.semanticLocation.lineColumn.column);
-        result->setString("category"_s, tierName(stackFrame));
+        result->setString("category"_s, tierName(stackFrame).impl());
         uint32_t flags = 0;
         if (stackFrame.frameType == SamplingProfiler::FrameType::Executable && stackFrame.executable) {
             if (auto* executable = dynamicDowncast<FunctionExecutable>(stackFrame.executable); executable && executable->isBuiltinFunction())
@@ -1115,11 +1115,11 @@ Ref<JSON::Value> SamplingProfiler::stackTracesAsJSON()
 
         if (std::optional<std::pair<StackFrame::CodeLocation, CodeBlock*>> machineLocation = stackFrame.machineLocation) {
             auto inliner = JSON::Object::create();
-            inliner->setString("name"_s, String::fromUTF8(machineLocation->second->inferredName().span()));
-            inliner->setString("location"_s, descriptionForLocation(machineLocation->first, std::nullopt, BytecodeIndex()));
+            inliner->setString("name"_s, String::fromUTF8(machineLocation->second->inferredName().span()).releaseImpl());
+            inliner->setString("location"_s, descriptionForLocation(machineLocation->first, std::nullopt, BytecodeIndex()).impl());
             inliner->setDouble("line"_s, machineLocation->first.lineColumn.line);
             inliner->setDouble("column"_s, machineLocation->first.lineColumn.column);
-            inliner->setString("category"_s, tierName(stackFrame));
+            inliner->setString("category"_s, tierName(stackFrame).impl());
             result->setValue("inliner"_s, WTF::move(inliner));
         }
         return result;
@@ -1141,11 +1141,11 @@ Ref<JSON::Value> SamplingProfiler::stackTracesAsJSON()
         auto result = JSON::Object::create();
         result->setDouble("sourceID"_s, provider.asID());
         if (!provider.sourceURL().isEmpty())
-            result->setString("url"_s, provider.sourceURL());
+            result->setString("url"_s, provider.sourceURL().impl());
         if (!provider.sourceURLDirective().isEmpty())
-            result->setString("sourceURL"_s, provider.sourceURLDirective());
+            result->setString("sourceURL"_s, provider.sourceURLDirective().impl());
         if (!provider.sourceMappingURLDirective().isEmpty())
-            result->setString("sourceMappingURL"_s, provider.sourceMappingURLDirective());
+            result->setString("sourceMappingURL"_s, provider.sourceMappingURLDirective().impl());
         return result;
     };
 

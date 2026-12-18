@@ -43,11 +43,11 @@ Ref<JSON::Object> VideoColorSpace::toJSON() const
     Ref json = JSON::Object::create();
 
     if (auto& primaries = this->primaries())
-        json->setString("primaries"_s, convertEnumerationToString(*primaries));
+        json->setString("primaries"_s, convertEnumerationToString(*primaries).releaseImpl());
     if (auto& transfer = this->transfer())
-        json->setString("transfer"_s, convertEnumerationToString(*transfer));
+        json->setString("transfer"_s, convertEnumerationToString(*transfer).releaseImpl());
     if (auto& matrix = this->matrix())
-        json->setString("matrix"_s, convertEnumerationToString(*matrix));
+        json->setString("matrix"_s, convertEnumerationToString(*matrix).releaseImpl());
     if (auto& fullRange = this->fullRange())
         json->setBoolean("fullRange"_s, *fullRange);
 

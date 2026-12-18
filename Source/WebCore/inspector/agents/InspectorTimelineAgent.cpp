@@ -145,7 +145,7 @@ Inspector::Protocol::ErrorStringOr<void> InspectorTimelineAgent::setInstruments(
     newInstruments.reserveCapacity(instruments->length());
 
     for (const auto& instrumentValue : instruments.get()) {
-        auto instrumentString = instrumentValue->asString();
+        String instrumentString = instrumentValue->asString();
         if (!instrumentString)
             return makeUnexpected("Unexpected non-string value in given instruments"_s);
 
@@ -259,7 +259,7 @@ void InspectorTimelineAgent::startFromConsole(const String& title)
     // Allow duplicate unnamed profiles. Disallow duplicate named profiles.
     if (!title.isEmpty()) {
         for (const TimelineRecordEntry& record : m_pendingConsoleProfileRecords) {
-            auto recordTitle = protect(record.data)->getString("title"_s);
+            String recordTitle = protect(record.data)->getString("title"_s);
             if (recordTitle == title) {
                 if (CheckedPtr consoleAgent = Ref { m_instrumentingAgents.get() } -> webConsoleAgent()) {
                     // FIXME: Send an enum to the frontend for localization?
@@ -284,7 +284,7 @@ void InspectorTimelineAgent::stopFromConsole(const String& title)
     for (int i = m_pendingConsoleProfileRecords.size() - 1; i >= 0; --i) {
         const TimelineRecordEntry& record = m_pendingConsoleProfileRecords[i];
 
-        auto recordTitle = protect(record.data)->getString("title"_s);
+        String recordTitle = protect(record.data)->getString("title"_s);
         if (title.isEmpty() || recordTitle == title) {
             didCompleteRecordEntry(record);
             m_pendingConsoleProfileRecords.removeAt(i);
@@ -771,7 +771,7 @@ bool InspectorTimelineAgent::shouldNestUnder(TimelineRecordType type, TimelineRe
 void InspectorTimelineAgent::addRecordToTimeline(Ref<JSON::Object>&& recordMoveIn, TimelineRecordType type)
 {
     Ref record = WTF::move(recordMoveIn);
-    record->setString("type"_s, Inspector::Protocol::Helpers::getEnumConstantValue(toProtocol(type)));
+    record->setString("type"_s, Inspector::Protocol::Helpers::getEnumConstantValue(toProtocol(type)).impl());
 
     const TimelineRecordEntry* previousEntry = m_recordStack.isEmpty() ? nullptr : &m_recordStack.last();
     if (previousEntry && !shouldNestUnder(type, previousEntry->type)) {

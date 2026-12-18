@@ -46,7 +46,7 @@ auto AudioTrackConfiguration::updateState(const AudioTrackConfigurationInit& sta
 Ref<JSON::Object> AudioTrackConfiguration::toJSON() const
 {
     Ref json = JSON::Object::create();
-    json->setString("codec"_s, codec());
+    json->setString("codec"_s, codec().impl());
     json->setInteger("sampleRate"_s, sampleRate());
     json->setInteger("numberOfChannels"_s, numberOfChannels());
     json->setInteger("bitrate"_s, bitrate());

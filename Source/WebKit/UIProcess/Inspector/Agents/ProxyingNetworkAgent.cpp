@@ -405,8 +405,8 @@ CommandResult<void> ProxyingNetworkAgent::setExtraHTTPHeaders(Ref<JSON::Object>&
     HTTPHeaderMap headerMap;
     for (auto& entry : headers.get()) {
         Ref value = entry.value;
-        if (auto stringValue = value->asString(); !!stringValue)
-            headerMap.set(entry.key, stringValue);
+        if (String stringValue = value->asString(); !!stringValue)
+            headerMap.set(entry.key.get(), stringValue);
     }
     m_extraRequestHeaders = WTF::move(headerMap);
 
@@ -745,9 +745,9 @@ static Vector<std::pair<String, String>> headerPairs(const JSON::Object& headers
 {
     Vector<std::pair<String, String>> pairs;
     for (auto& [name, value] : headers) {
-        auto headerValue = protect(value)->asString();
+        String headerValue = protect(value)->asString();
         if (!!headerValue)
-            pairs.append({ name, headerValue });
+            pairs.append({ name.get(), headerValue });
     }
     return pairs;
 }

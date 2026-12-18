@@ -43,7 +43,7 @@ RefPtr<StringImpl> InbandGenericCue::toJSONString() const
 {
     auto object = JSON::Object::create();
 
-    object->setString("text"_s, m_cueData.m_content);
+    object->setString("text"_s, m_cueData.m_content.impl());
     object->setInteger("identifier"_s, m_cueData.m_uniqueId->toUInt64());
     object->setDouble("start"_s, m_cueData.m_startTime.toDouble());
     object->setDouble("end"_s, m_cueData.m_endTime.toDouble());
@@ -63,7 +63,7 @@ RefPtr<StringImpl> InbandGenericCue::toJSONString() const
     object->setString("status"_s, status);
 
     if (!m_cueData.m_id.isEmpty())
-        object->setString("id"_s, m_cueData.m_id);
+        object->setString("id"_s, m_cueData.m_id.impl());
 
     if (m_cueData.m_line > 0)
         object->setDouble("line"_s, m_cueData.m_line);
@@ -113,13 +113,13 @@ RefPtr<StringImpl> InbandGenericCue::toJSONString() const
     }
 
     if (m_cueData.m_foregroundColor.isValid())
-        object->setString("foregroundColor"_s, serializationForHTML(m_cueData.m_foregroundColor));
+        object->setString("foregroundColor"_s, serializationForHTML(m_cueData.m_foregroundColor).impl());
 
     if (m_cueData.m_backgroundColor.isValid())
-        object->setString("backgroundColor"_s, serializationForHTML(m_cueData.m_backgroundColor));
+        object->setString("backgroundColor"_s, serializationForHTML(m_cueData.m_backgroundColor).impl());
 
     if (m_cueData.m_highlightColor.isValid())
-        object->setString("highlightColor"_s, serializationForHTML(m_cueData.m_highlightColor));
+        object->setString("highlightColor"_s, serializationForHTML(m_cueData.m_highlightColor).impl());
 
     if (m_cueData.m_baseFontSize)
         object->setDouble("baseFontSize"_s, m_cueData.m_baseFontSize);
@@ -128,7 +128,7 @@ RefPtr<StringImpl> InbandGenericCue::toJSONString() const
         object->setDouble("relativeFontSize"_s, m_cueData.m_relativeFontSize);
 
     if (!m_cueData.m_fontName.isEmpty())
-        object->setString("font"_s, m_cueData.m_fontName);
+        object->setString("font"_s, m_cueData.m_fontName.impl());
 
     object->setString("preventLineWrapping"_s, m_cueData.m_preventLineWrapping ? "true"_s : "false"_s);
 

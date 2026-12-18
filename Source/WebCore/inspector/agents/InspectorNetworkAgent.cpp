@@ -359,7 +359,7 @@ void InspectorNetworkAgent::didReceiveResponse(ResourceLoaderIdentifier identifi
     if (cachedResource) {
         // Use mime type from cached resource in case the one in response is empty.
         if (resourceResponse && response.mimeType().isEmpty())
-            resourceResponse->setString("mimeType"_s, cachedResource->response().mimeType());
+            resourceResponse->setString("mimeType"_s, cachedResource->response().mimeType().impl());
         m_resourcesData->addCachedResource(requestId.impl(), cachedResource);
     }
 
@@ -382,7 +382,7 @@ void InspectorNetworkAgent::didReceiveResponse(ResourceLoaderIdentifier identifi
             resourceResponse->setInteger("status"_s, previousResourceData->httpStatusCode());
             resourceResponse->setString("statusText"_s, previousResourceData->httpStatusText());
 
-            resourceResponse->setString("source"_s, Inspector::Protocol::Helpers::getEnumConstantValue(Inspector::Protocol::Network::Response::Source::DiskCache));
+            resourceResponse->setString("source"_s, Inspector::Protocol::Helpers::getEnumConstantValue(Inspector::Protocol::Network::Response::Source::DiskCache).impl());
         }
     }
 
@@ -731,9 +731,9 @@ Inspector::Protocol::ErrorStringOr<void> InspectorNetworkAgent::setExtraHTTPHead
     m_extraRequestHeaders.clear();
 
     for (auto& entry : headers.get()) {
-        auto stringValue = protect(entry.value)->asString();
+        String stringValue = protect(entry.value)->asString();
         if (!stringValue.isNull())
-            m_extraRequestHeaders.set(entry.key, stringValue);
+            m_extraRequestHeaders.set(entry.key.get(), stringValue);
     }
 
     return { };
@@ -1094,9 +1094,9 @@ Inspector::Protocol::ErrorStringOr<void> InspectorNetworkAgent::interceptWithReq
     if (headers) {
         HTTPHeaderMap explicitHeaders;
         for (auto& [key, value] : *headers) {
-            auto headerValue = protect(value)->asString();
+            String headerValue = protect(value)->asString();
             if (!headerValue.isNull())
-                explicitHeaders.add(key, headerValue);
+                explicitHeaders.add(key.get(), headerValue);
         }
         request.setHTTPHeaderFields(WTF::move(explicitHeaders));
     }
@@ -1135,9 +1135,9 @@ Inspector::Protocol::ErrorStringOr<void> InspectorNetworkAgent::interceptWithRes
     if (headers) {
         HTTPHeaderMap explicitHeaders;
         for (auto& header : *headers) {
-            auto headerValue = protect(header.value)->asString();
+            String headerValue = protect(header.value)->asString();
             if (!headerValue.isNull())
-                explicitHeaders.add(header.key, headerValue);
+                explicitHeaders.add(header.key.get(), headerValue);
         }
         overrideResponse.setHTTPHeaderFields(WTF::move(explicitHeaders));
         overrideResponse.setHTTPHeaderField(HTTPHeaderName::ContentType, mimeType.isNull() ? overrideResponse.mimeType() : mimeType);
@@ -1187,9 +1187,9 @@ Inspector::Protocol::ErrorStringOr<void> InspectorNetworkAgent::interceptRequest
     response.setHTTPStatusText(String { statusText });
     HTTPHeaderMap explicitHeaders;
     for (auto& header : headers.get()) {
-        auto headerValue = protect(header.value)->asString();
+        String headerValue = protect(header.value)->asString();
         if (!headerValue.isNull())
-            explicitHeaders.add(header.key, headerValue);
+            explicitHeaders.add(header.key.get(), headerValue);
     }
     response.setHTTPHeaderFields(WTF::move(explicitHeaders));
     response.setHTTPHeaderField(HTTPHeaderName::ContentType, mimeType);

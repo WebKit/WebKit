@@ -144,7 +144,7 @@ RefPtr<JSON::Object> WebExtensionLocalization::localizedJSONforJSON(RefPtr<JSON:
         auto valueType = json->getValue(key)->type();
 
         if (valueType == JSON::Value::Type::String)
-            newObject->setString(key, localizedStringForString(json->getString(key)));
+            newObject->setString(key, localizedStringForString(json->getString(key)).impl());
         else if (valueType == JSON::Value::Type::Array)
             newObject->setArray(key, *localizedArrayForArray(json->getArray(key)));
         else if (valueType == JSON::Value::Type::Object)
@@ -178,7 +178,7 @@ String WebExtensionLocalization::localizedStringForKey(const String& keyString, 
     if (!stringJSON)
         return emptyString();
 
-    auto localizedString = stringJSON->getString(messageKey);
+    String localizedString = stringJSON->getString(messageKey);
     if (!localizedString.length())
         return emptyString();
 
@@ -203,7 +203,7 @@ RefPtr<JSON::Array> WebExtensionLocalization::localizedArrayForArray(RefPtr<JSON
         auto valueType = value->type();
 
         if (valueType == JSON::Value::Type::String)
-            newArray->pushString(localizedStringForString(value->asString()));
+            newArray->pushString(localizedStringForString(value->asString()).impl());
         else if (valueType == JSON::Value::Type::Array)
             newArray->pushArray(*localizedArrayForArray(value->asArray()));
         else if (valueType == JSON::Value::Type::Object)
@@ -264,7 +264,7 @@ Ref<JSON::Object> WebExtensionLocalization::predefinedMessages()
 
     auto createMessageKey = [](const String& messageValue) {
         Ref object = JSON::Object::create();
-        object->setString(messageKey, messageValue);
+        object->setString(messageKey, messageValue.impl());
         return object;
     };
 

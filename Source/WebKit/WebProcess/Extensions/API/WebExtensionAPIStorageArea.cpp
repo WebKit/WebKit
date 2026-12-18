@@ -87,7 +87,7 @@ void WebExtensionAPIStorageArea::get(WebPageProxyIdentifier webPageProxyIdentifi
         }
 
         for (const auto& key : keysWithDefaultValues->keys())
-            keysVector.append(key);
+            keysVector.append(key.get());
     }
 
     auto keys = items->asArray();
@@ -100,9 +100,9 @@ void WebExtensionAPIStorageArea::get(WebPageProxyIdentifier webPageProxyIdentifi
         keysVector = makeStringVector(*keys);
     }
 
-    String key;
+    RefPtr<StringImpl> key;
     if (items->asString(key))
-        keysVector = { key };
+        keysVector = { key.get() };
 
     WebProcess::singleton().sendWithAsyncReply(Messages::WebExtensionContext::StorageGet(webPageProxyIdentifier, m_type, keysVector), [keysWithDefaultValues, protectedThis = Ref { *this }, callback = WTF::move(callback)](std::expected<Vector<String>, WebExtensionError>&& result) {
         if (!result) {
@@ -168,8 +168,8 @@ void WebExtensionAPIStorageArea::getBytesInUse(WebPageProxyIdentifier webPagePro
         }
 
         keysVector = makeStringVector(*keysArray);
-    } else if (String key; keys->asString(key))
-        keysVector = { key };
+    } else if (RefPtr<StringImpl> key; keys->asString(key))
+        keysVector = { key.get() };
 
     WebProcess::singleton().sendWithAsyncReply(Messages::WebExtensionContext::StorageGetBytesInUse(webPageProxyIdentifier, m_type, keysVector), [protectedThis = Ref { *this }, callback = WTF::move(callback)](std::expected<uint64_t, WebExtensionError>&& result) {
         if (!result)
@@ -225,7 +225,7 @@ void WebExtensionAPIStorageArea::set(WebPageProxyIdentifier webPageProxyIdentifi
             continue;
         }
 
-        serializedData->setString(key, result);
+        serializedData->setString(key.impl(), result.impl());
     }
 
     JSPropertyNameArrayRelease(propertyNames);
@@ -266,8 +266,8 @@ void WebExtensionAPIStorageArea::remove(WebPageProxyIdentifier webPageProxyIdent
     Vector<String> keysVector;
     if (RefPtr array = keys->asArray(); array)
         keysVector = makeStringVector(*array);
-    else if (String key; keys->asString(key))
-        keysVector = { key };
+    else if (RefPtr<StringImpl> key; keys->asString(key))
+        keysVector = { key.get() };
 
     WebProcess::singleton().sendWithAsyncReply(Messages::WebExtensionContext::StorageRemove(webPageProxyIdentifier, m_type, keysVector), [protectedThis = Ref { *this }, callback = WTF::move(callback)](std::expected<void, WebExtensionError>&& result) {
         if (!result)

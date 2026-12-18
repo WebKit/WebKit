@@ -437,7 +437,7 @@ public:
         Builder<STATE | MessageSet>& setMessage(const String& in_message)
         {
             static_assert(!(STATE & MessageSet), "property message already set");
-            Ref { *m_result }->setString("message"_s, in_message);
+            Ref { *m_result }->setString("message"_s, in_message.impl());
             return castState<MessageSet>();
         }
 
@@ -556,12 +556,12 @@ public:
 
     void setDirectionality(Directionality in_opt_directionality)
     {
-        JSON::ObjectBase::setString("directionality"_s, Protocol::TestHelpers::getEnumConstantValue(in_opt_directionality));
+        JSON::ObjectBase::setString("directionality"_s, Protocol::TestHelpers::getEnumConstantValue(in_opt_directionality).releaseImpl());
     }
 
     void setNotes(const String& in_opt_notes)
     {
-        JSON::ObjectBase::setString("notes"_s, in_opt_notes);
+        JSON::ObjectBase::setString("notes"_s, in_opt_notes.impl());
     }
 
     void setTimestamp(double in_opt_timestamp)
@@ -655,14 +655,14 @@ public:
         Builder<STATE | DirectionalitySet>& setDirectionality(Directionality in_directionality)
         {
             static_assert(!(STATE & DirectionalitySet), "property directionality already set");
-            Ref { *m_result }->setString("directionality"_s, Protocol::TestHelpers::getEnumConstantValue(in_directionality));
+            Ref { *m_result }->setString("directionality"_s, Protocol::TestHelpers::getEnumConstantValue(in_directionality).releaseImpl());
             return castState<DirectionalitySet>();
         }
 
         Builder<STATE | NotesSet>& setNotes(const String& in_notes)
         {
             static_assert(!(STATE & NotesSet), "property notes already set");
-            Ref { *m_result }->setString("notes"_s, in_notes);
+            Ref { *m_result }->setString("notes"_s, in_notes.impl());
             return castState<NotesSet>();
         }
 
@@ -776,35 +776,35 @@ public:
         Builder<STATE | IntegerSet>& setInteger(const String& in_integer)
         {
             static_assert(!(STATE & IntegerSet), "property integer already set");
-            Ref { *m_result }->setString("integer"_s, in_integer);
+            Ref { *m_result }->setString("integer"_s, in_integer.impl());
             return castState<IntegerSet>();
         }
 
         Builder<STATE | ArraySet>& setArray(const String& in_array)
         {
             static_assert(!(STATE & ArraySet), "property array already set");
-            Ref { *m_result }->setString("array"_s, in_array);
+            Ref { *m_result }->setString("array"_s, in_array.impl());
             return castState<ArraySet>();
         }
 
         Builder<STATE | StringSet>& setString(const String& in_string)
         {
             static_assert(!(STATE & StringSet), "property string already set");
-            Ref { *m_result }->setString("string"_s, in_string);
+            Ref { *m_result }->setString("string"_s, in_string.impl());
             return castState<StringSet>();
         }
 
         Builder<STATE | ValueSet>& setValue(const String& in_value)
         {
             static_assert(!(STATE & ValueSet), "property value already set");
-            Ref { *m_result }->setString("value"_s, in_value);
+            Ref { *m_result }->setString("value"_s, in_value.impl());
             return castState<ValueSet>();
         }
 
         Builder<STATE | ObjectSet>& setObject(const String& in_object)
         {
             static_assert(!(STATE & ObjectSet), "property object already set");
-            Ref { *m_result }->setString("object"_s, in_object);
+            Ref { *m_result }->setString("object"_s, in_object.impl());
             return castState<ObjectSet>();
         }
 
@@ -1043,7 +1043,7 @@ public:
         Builder<STATE | DirectionalitySet>& setDirectionality(Directionality in_directionality)
         {
             static_assert(!(STATE & DirectionalitySet), "property directionality already set");
-            Ref { *m_result }->setString("directionality"_s, Protocol::TestHelpers::getEnumConstantValue(in_directionality));
+            Ref { *m_result }->setString("directionality"_s, Protocol::TestHelpers::getEnumConstantValue(in_directionality).releaseImpl());
             return castState<DirectionalitySet>();
         }
 
@@ -1064,7 +1064,7 @@ public:
         Builder<STATE | NotesSet>& setNotes(const String& in_notes)
         {
             static_assert(!(STATE & NotesSet), "property notes already set");
-            Ref { *m_result }->setString("notes"_s, in_notes);
+            Ref { *m_result }->setString("notes"_s, in_notes.impl());
             return castState<NotesSet>();
         }
 

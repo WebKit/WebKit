@@ -779,15 +779,15 @@ WTFLogChannel& PeerConnectionBackend::logChannel() const
 static Ref<JSON::Object> toJSONObject(const PeerConnectionBackend::TransceiverState& transceiverState)
 {
     auto object = JSON::Object::create();
-    object->setString("mid"_s, transceiverState.mid);
+    object->setString("mid"_s, transceiverState.mid.impl());
 
     auto receiverStreams = JSON::Array::create();
     for (auto receiverStream : transceiverState.receiverStreams)
-        receiverStreams->pushString(receiverStream->id());
+        receiverStreams->pushString(receiverStream->id().impl());
     object->setArray("receiverStreams"_s, WTF::move(receiverStreams));
 
     if (auto firedDirection = transceiverState.firedDirection)
-        object->setString("firedDirection"_s, convertEnumerationToString(*firedDirection));
+        object->setString("firedDirection"_s, convertEnumerationToString(*firedDirection).releaseImpl());
 
     return object;
 }

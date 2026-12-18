@@ -199,7 +199,7 @@ class CppBackendDispatcherImplementationGenerator(CppGenerator):
                 'keyedSetMethod': CppGenerator.cpp_setter_method_for_type(_type),
                 'parameterKey': parameter.parameter_name,
                 'parameterName': parameter_name,
-                'parameterValue': parameter_value,
+                'parameterValue': CppGenerator.cpp_setter_argument(CppGenerator.cpp_setter_method_for_type(_type), parameter_value),
             }
 
             callback_parameters.append('%s %s' % (CppGenerator.cpp_type_for_command_return_argument(_type, parameter.is_optional), parameter_name))
@@ -324,7 +324,7 @@ class CppBackendDispatcherImplementationGenerator(CppGenerator):
                 'keyedSetMethod': CppGenerator.cpp_setter_method_for_type(_type),
                 'parameterKey': parameter.parameter_name,
                 'parameterName': parameter_name,
-                'parameterValue': parameter_value,
+                'parameterValue': CppGenerator.cpp_setter_argument(CppGenerator.cpp_setter_method_for_type(_type), parameter_value),
             }
 
             if parameter.is_optional:

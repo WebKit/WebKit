@@ -62,17 +62,17 @@ Ref<FormData> DeprecationReportBody::createReportFormDataForViolation() const
     // https://wicg.github.io/deprecation-reporting/#deprecation-report
     // Suitable for network endpoints.
     auto reportBody = JSON::Object::create();
-    reportBody->setString("id"_s, m_id);
-    reportBody->setString("anticipatedRemoval"_s, DateComponents::fromMillisecondsSinceEpochForDate(m_anticipatedRemoval.secondsSinceEpoch().milliseconds())->toString());
-    reportBody->setString("message"_s, m_message);
+    reportBody->setString("id"_s, m_id.impl());
+    reportBody->setString("anticipatedRemoval"_s, DateComponents::fromMillisecondsSinceEpochForDate(m_anticipatedRemoval.secondsSinceEpoch().milliseconds())->toString().releaseImpl());
+    reportBody->setString("message"_s, m_message.impl());
     if (!m_sourceFile.isNull()) {
-        reportBody->setString("sourceFile"_s, m_sourceFile);
+        reportBody->setString("sourceFile"_s, m_sourceFile.impl());
         reportBody->setInteger("lineNumber"_s, m_lineNumber.value_or(0));
         reportBody->setInteger("columnNumber"_s, m_columnNumber.value_or(0));
     }
 
     auto reportObject = JSON::Object::create();
-    reportObject->setString("type"_s, type());
+    reportObject->setString("type"_s, type().impl());
     reportObject->setString("url"_s, ""_s);
     reportObject->setObject("body"_s, WTF::move(reportBody));
 

@@ -40,13 +40,13 @@ Ref<JSON::Object> GPURenderPassLayout::toJSON() const
     auto colorFormatsJSON = JSON::Array::create();
     for (auto& colorFormat : borrow(colorFormats)) {
         if (colorFormat)
-            colorFormatsJSON->pushString(convertEnumerationToString(*colorFormat));
+            colorFormatsJSON->pushString(convertEnumerationToString(*colorFormat).releaseImpl());
         else
             colorFormatsJSON->pushValue(JSON::Value::null());
     }
     json->setArray("colorFormats"_s, WTF::move(colorFormatsJSON));
     if (depthStencilFormat)
-        json->setString("depthStencilFormat"_s, convertEnumerationToString(*depthStencilFormat));
+        json->setString("depthStencilFormat"_s, convertEnumerationToString(*depthStencilFormat).releaseImpl());
     json->setDouble("sampleCount"_s, sampleCount);
     return json;
 }

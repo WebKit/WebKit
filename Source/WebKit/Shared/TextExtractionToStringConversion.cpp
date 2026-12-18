@@ -1015,7 +1015,7 @@ private:
         if (useJSONOutput()) {
             Ref itemsArray = JSON::Array::create();
             for (auto& itemTitle : borrow(m_options.nativeMenuItems))
-                itemsArray->pushString(redactedText(itemTitle));
+                itemsArray->pushString(redactedText(itemTitle).impl());
 
             Ref menuObject = JSON::Object::create();
             menuObject->setString("type"_s, "nativePopupMenu"_s);
@@ -1321,10 +1321,10 @@ static std::optional<std::pair<String, String>> recognizedDataAttributeForItem(c
 static void setCommonJSONProperties(JSON::Object& jsonObject, const TextExtraction::Item& item, const TextExtractionAggregator& aggregator)
 {
     if (!item.nodeName.isEmpty() && !item.hasData<TextExtraction::TextItemData>())
-        jsonObject.setString("nodeName"_s, item.nodeName.convertToASCIILowercase());
+        jsonObject.setString("nodeName"_s, item.nodeName.convertToASCIILowercase().releaseImpl());
 
     if (item.nodeIdentifier)
-        jsonObject.setString("uid"_s, aggregator.stringForIdentifiers(item.frameIdentifier, *item.nodeIdentifier));
+        jsonObject.setString("uid"_s, aggregator.stringForIdentifiers(item.frameIdentifier, *item.nodeIdentifier).impl());
 
     if (aggregator.includeRects()) {
         Ref rect = JSON::Object::create();
@@ -1336,10 +1336,10 @@ static void setCommonJSONProperties(JSON::Object& jsonObject, const TextExtracti
     }
 
     if (!item.accessibilityRole.isEmpty())
-        jsonObject.setString("role"_s, item.accessibilityRole);
+        jsonObject.setString("role"_s, item.accessibilityRole.impl());
 
     if (!item.title.isEmpty())
-        jsonObject.setString("title"_s, aggregator.redactedText(item.title));
+        jsonObject.setString("title"_s, aggregator.redactedText(item.title).impl());
 
     if (item.isDisabled)
         jsonObject.setBoolean("disabled"_s, true);
@@ -1349,19 +1349,19 @@ static void setCommonJSONProperties(JSON::Object& jsonObject, const TextExtracti
 
     if (!item.ariaAttributes.isEmpty()) {
         for (auto& [key, value] : borrow(item.ariaAttributes))
-            jsonObject.setString(key, aggregator.redactedText(value));
+            jsonObject.setString(key.impl(), aggregator.redactedText(value).impl());
     }
 
     if (!item.clientAttributes.isEmpty()) {
         for (auto& [key, value] : borrow(item.clientAttributes))
-            jsonObject.setString(key, value);
+            jsonObject.setString(key.impl(), value.impl());
     }
 
     auto [classes, idValue] = recognizedClassesAndIdForItem(item);
     if (!classes.isEmpty())
-        jsonObject.setString("class"_s, makeStringByJoining(borrow(classes)->span(), " "_s));
+        jsonObject.setString("class"_s, makeStringByJoining(borrow(classes)->span(), " "_s).impl());
     if (!idValue.isEmpty())
-        jsonObject.setString("id"_s, idValue);
+        jsonObject.setString("id"_s, idValue.impl());
 }
 
 static void addJSONTextContent(Ref<JSON::Object>&& jsonObject, const TextExtraction::TextItemData& textData, const std::optional<FrameIdentifier>& frameIdentifier, const std::optional<NodeIdentifier>& identifier, TextExtractionAggregator& aggregator)
@@ -1377,7 +1377,7 @@ static void addJSONTextContent(Ref<JSON::Object>&& jsonObject, const TextExtract
         if (content.isEmpty())
             return;
 
-        jsonObject->setString("content"_s, content);
+        jsonObject->setString("content"_s, content.impl());
 
         if (selectedRange && selectedRange->length > 0) {
             Ref selected = JSON::Object::create();
@@ -1425,7 +1425,7 @@ static Ref<JSON::Object> createJSONForChildItem(const TextExtraction::Item& item
 
 static void populateJSONForItem(JSON::Object& jsonObject, const TextExtraction::Item& item, std::optional<NodeIdentifier>&& enclosingNode, TextExtractionAggregator& aggregator)
 {
-    jsonObject.setString("type"_s, jsonTypeStringForItem(item, aggregator));
+    jsonObject.setString("type"_s, jsonTypeStringForItem(item, aggregator).impl());
 
     setCommonJSONProperties(jsonObject, item, aggregator);
 
@@ -1450,17 +1450,17 @@ static void populateJSONForItem(JSON::Object& jsonObject, const TextExtraction::
         },
         [&](const TextExtraction::ImageItemData& imageData) {
             if (!imageData.completedSource.isEmpty() && aggregator.includeURLs())
-                jsonObject.setString("src"_s, aggregator.stringForURL(imageData));
+                jsonObject.setString("src"_s, aggregator.stringForURL(imageData).impl());
             if (!imageData.altText.isEmpty())
-                jsonObject.setString("alt"_s, aggregator.redactedText(imageData.altText));
+                jsonObject.setString("alt"_s, aggregator.redactedText(imageData.altText).impl());
         },
         [&](const TextExtraction::SelectData& selectData) {
             Ref optionsArray = JSON::Array::create();
             if (aggregator.includeSelectOptions()) {
                 for (auto& option : borrow(selectData.options)) {
                     Ref object = JSON::Object::create();
-                    object->setString("value"_s, aggregator.redactedText(option.value));
-                    object->setString("label"_s, aggregator.redactedText(option.label));
+                    object->setString("value"_s, aggregator.redactedText(option.value).impl());
+                    object->setString("label"_s, aggregator.redactedText(option.label).impl());
                     object->setBoolean("selected"_s, option.isSelected);
                     optionsArray->pushObject(WTF::move(object));
                 }
@@ -1472,7 +1472,7 @@ static void populateJSONForItem(JSON::Object& jsonObject, const TextExtraction::
                 if (!displays.isEmpty()) {
                     Ref selectedArray = JSON::Array::create();
                     for (auto& display : displays)
-                        selectedArray->pushString(aggregator.redactedText(display));
+                        selectedArray->pushString(aggregator.redactedText(display).impl());
                     jsonObject.setArray("selected"_s, WTF::move(selectedArray));
                 }
             }
@@ -1487,19 +1487,19 @@ static void populateJSONForItem(JSON::Object& jsonObject, const TextExtraction::
         },
         [&](const TextExtraction::TextFormControlData& controlData) {
             if (!controlData.controlType.isEmpty())
-                jsonObject.setString("controlType"_s, controlData.controlType);
+                jsonObject.setString("controlType"_s, controlData.controlType.impl());
             if (!controlData.autocomplete.isEmpty())
-                jsonObject.setString("autocomplete"_s, controlData.autocomplete);
+                jsonObject.setString("autocomplete"_s, controlData.autocomplete.impl());
             if (!controlData.editable.label.isEmpty())
-                jsonObject.setString("label"_s, aggregator.redactedText(controlData.editable.label));
+                jsonObject.setString("label"_s, aggregator.redactedText(controlData.editable.label).impl());
             if (!controlData.editable.placeholder.isEmpty())
-                jsonObject.setString("placeholder"_s, aggregator.redactedText(controlData.editable.placeholder));
+                jsonObject.setString("placeholder"_s, aggregator.redactedText(controlData.editable.placeholder).impl());
             if (!controlData.pattern.isEmpty())
-                jsonObject.setString("pattern"_s, controlData.pattern);
+                jsonObject.setString("pattern"_s, controlData.pattern.impl());
             if (!controlData.name.isEmpty())
-                jsonObject.setString("name"_s, controlData.name);
+                jsonObject.setString("name"_s, controlData.name.impl());
             if (shouldIncludeFormControlValue(controlData, item))
-                jsonObject.setString("value"_s, aggregator.redactedText(controlData.value));
+                jsonObject.setString("value"_s, aggregator.redactedText(controlData.value).impl());
             if (controlData.minLength)
                 jsonObject.setInteger("minLength"_s, *controlData.minLength);
             if (controlData.maxLength)
@@ -1519,21 +1519,21 @@ static void populateJSONForItem(JSON::Object& jsonObject, const TextExtraction::
         },
         [&](const TextExtraction::FormData& formData) {
             if (!formData.autocomplete.isEmpty())
-                jsonObject.setString("autocomplete"_s, formData.autocomplete);
+                jsonObject.setString("autocomplete"_s, formData.autocomplete.impl());
             if (!formData.name.isEmpty())
-                jsonObject.setString("name"_s, formData.name);
+                jsonObject.setString("name"_s, formData.name.impl());
         },
         [&](const TextExtraction::LinkItemData& linkData) {
             if (!linkData.completedURL.isEmpty() && aggregator.includeURLs())
-                jsonObject.setString("url"_s, aggregator.stringForURL(linkData));
+                jsonObject.setString("url"_s, aggregator.stringForURL(linkData).impl());
             if (!linkData.target.isEmpty())
-                jsonObject.setString("target"_s, linkData.target);
+                jsonObject.setString("target"_s, linkData.target.impl());
         },
         [&](const TextExtraction::IFrameData& iframeData) {
             if (iframeData.isSameOriginAsParent)
                 return;
             if (!iframeData.shortenedOrigin.isEmpty())
-                jsonObject.setString("origin"_s, iframeData.shortenedOrigin);
+                jsonObject.setString("origin"_s, iframeData.shortenedOrigin.impl());
         },
         [&](const TextExtraction::MediaItemData& mediaData) {
             if (mediaData.hasControls)

@@ -576,7 +576,7 @@ Inspector::CommandResult<void> FrameCSSAgent::forcePseudoState(Inspector::Protoc
 
     PseudoClassHashSet forcedPseudoClassesToSet;
     for (const auto& pseudoClassValue : forcedPseudoClasses.get()) {
-        auto pseudoClassString = pseudoClassValue->asString();
+        String pseudoClassString = pseudoClassValue->asString();
         if (!pseudoClassString)
             return makeUnexpected("Unexpected non-string value in given forcedPseudoClasses"_s);
 

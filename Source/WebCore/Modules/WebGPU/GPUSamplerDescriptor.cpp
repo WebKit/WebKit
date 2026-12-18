@@ -39,16 +39,16 @@ namespace WebCore {
 Ref<JSON::Object> GPUSamplerDescriptor::toJSON() const
 {
     Ref json = GPUObjectDescriptorBase::toJSON();
-    json->setString("addressModeU"_s, convertEnumerationToString(addressModeU));
-    json->setString("addressModeV"_s, convertEnumerationToString(addressModeV));
-    json->setString("addressModeW"_s, convertEnumerationToString(addressModeW));
-    json->setString("magFilter"_s, convertEnumerationToString(magFilter));
-    json->setString("minFilter"_s, convertEnumerationToString(minFilter));
-    json->setString("mipmapFilter"_s, convertEnumerationToString(mipmapFilter));
+    json->setString("addressModeU"_s, convertEnumerationToString(addressModeU).releaseImpl());
+    json->setString("addressModeV"_s, convertEnumerationToString(addressModeV).releaseImpl());
+    json->setString("addressModeW"_s, convertEnumerationToString(addressModeW).releaseImpl());
+    json->setString("magFilter"_s, convertEnumerationToString(magFilter).releaseImpl());
+    json->setString("minFilter"_s, convertEnumerationToString(minFilter).releaseImpl());
+    json->setString("mipmapFilter"_s, convertEnumerationToString(mipmapFilter).releaseImpl());
     json->setDouble("lodMinClamp"_s, lodMinClamp);
     json->setDouble("lodMaxClamp"_s, lodMaxClamp);
     if (compare)
-        json->setString("compare"_s, convertEnumerationToString(*compare));
+        json->setString("compare"_s, convertEnumerationToString(*compare).releaseImpl());
     json->setDouble("maxAnisotropy"_s, maxAnisotropy);
     return json;
 }

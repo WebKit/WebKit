@@ -39,11 +39,11 @@ namespace WebCore {
 Ref<JSON::Object> GPUPrimitiveState::toJSON() const
 {
     Ref json = JSON::Object::create();
-    json->setString("topology"_s, convertEnumerationToString(topology));
+    json->setString("topology"_s, convertEnumerationToString(topology).releaseImpl());
     if (stripIndexFormat)
-        json->setString("stripIndexFormat"_s, convertEnumerationToString(*stripIndexFormat));
-    json->setString("frontFace"_s, convertEnumerationToString(frontFace));
-    json->setString("cullMode"_s, convertEnumerationToString(cullMode));
+        json->setString("stripIndexFormat"_s, convertEnumerationToString(*stripIndexFormat).releaseImpl());
+    json->setString("frontFace"_s, convertEnumerationToString(frontFace).releaseImpl());
+    json->setString("cullMode"_s, convertEnumerationToString(cullMode).releaseImpl());
     json->setBoolean("unclippedDepth"_s, unclippedDepth);
     return json;
 }

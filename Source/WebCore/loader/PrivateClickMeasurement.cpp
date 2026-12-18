@@ -314,22 +314,22 @@ Ref<JSON::Object> PrivateClickMeasurement::attributionReportJSON() const
         return reportDetails;
 
     reportDetails->setString("source_engagement_type"_s, "click"_s);
-    reportDetails->setString("source_site"_s, m_sourceSite.registrableDomain.string());
+    reportDetails->setString("source_site"_s, m_sourceSite.registrableDomain.string().impl());
     reportDetails->setInteger("source_id"_s, m_sourceID);
-    reportDetails->setString("attributed_on_site"_s, m_destinationSite.registrableDomain.string());
+    reportDetails->setString("attributed_on_site"_s, m_destinationSite.registrableDomain.string().impl());
     reportDetails->setInteger("trigger_data"_s, m_attributionTriggerData->data);
     reportDetails->setInteger("version"_s, privateClickMeasurementVersion);
 
     // This token has been kept secret this far and cannot be linked to the unlinkable token.
     if (m_sourceSecretToken) {
-        reportDetails->setString("source_secret_token"_s, m_sourceSecretToken->tokenBase64URL);
-        reportDetails->setString("source_secret_token_signature"_s, m_sourceSecretToken->signatureBase64URL);
+        reportDetails->setString("source_secret_token"_s, m_sourceSecretToken->tokenBase64URL.impl());
+        reportDetails->setString("source_secret_token_signature"_s, m_sourceSecretToken->signatureBase64URL.impl());
     }
 
     // This token has been kept secret this far and cannot be linked to the unlinkable token.
     if (m_attributionTriggerData->destinationSecretToken) {
-        reportDetails->setString("destination_secret_token"_s, m_attributionTriggerData->destinationSecretToken->tokenBase64URL);
-        reportDetails->setString("destination_secret_token_signature"_s, m_attributionTriggerData->destinationSecretToken->signatureBase64URL);
+        reportDetails->setString("destination_secret_token"_s, m_attributionTriggerData->destinationSecretToken->tokenBase64URL.impl());
+        reportDetails->setString("destination_secret_token_signature"_s, m_attributionTriggerData->destinationSecretToken->signatureBase64URL.impl());
     }
 
     return reportDetails;
@@ -393,9 +393,9 @@ Ref<JSON::Object> PrivateClickMeasurement::tokenSignatureJSON() const
         return reportDetails;
 
     reportDetails->setString("source_engagement_type"_s, "click"_s);
-    reportDetails->setString("source_nonce"_s, m_ephemeralSourceNonce->nonce);
+    reportDetails->setString("source_nonce"_s, m_ephemeralSourceNonce->nonce.impl());
     // This token can not be linked to the secret token.
-    reportDetails->setString("source_unlinkable_token"_s, m_sourceUnlinkableToken.valueBase64URL);
+    reportDetails->setString("source_unlinkable_token"_s, m_sourceUnlinkableToken.valueBase64URL.impl());
     reportDetails->setInteger("version"_s, privateClickMeasurementVersion);
     return reportDetails;
 }
@@ -410,9 +410,9 @@ Ref<JSON::Object> PCM::AttributionTriggerData::tokenSignatureJSON() const
         return reportDetails;
 
     reportDetails->setString("source_engagement_type"_s, "click"_s);
-    reportDetails->setString("destination_nonce"_s, ephemeralDestinationNonce->nonce);
+    reportDetails->setString("destination_nonce"_s, ephemeralDestinationNonce->nonce.impl());
     // This token can not be linked to the secret token.
-    reportDetails->setString("destination_unlinkable_token"_s, destinationUnlinkableToken->valueBase64URL);
+    reportDetails->setString("destination_unlinkable_token"_s, destinationUnlinkableToken->valueBase64URL.impl());
     reportDetails->setInteger("version"_s, privateClickMeasurementVersion);
     return reportDetails;
 }

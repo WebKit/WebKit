@@ -310,8 +310,8 @@ bool WebExtension::parseManifest(StringView manifestString)
     // This is needed for WebExtensionLocalization to properly get the defaultLocale() while we are mid-parse.
     m_manifestJSON = *manifestObject;
 
-    if (auto defaultLocale = manifestObject->getString(defaultLocaleManifestKey); !defaultLocale.isNull()) {
-        auto parsedLocale = parseLocale(manifestObject->getString(defaultLocaleManifestKey).impl());
+    if (String defaultLocale = manifestObject->getString(defaultLocaleManifestKey); !defaultLocale.isNull()) {
+        auto parsedLocale = parseLocale(manifestObject->getString(defaultLocaleManifestKey).get());
         if (!isEmpty(parsedLocale.languageCode)) {
             if (supportedLocales().contains(defaultLocale))
                 m_defaultLocale = defaultLocale;
@@ -453,7 +453,7 @@ void WebExtension::parseWebAccessibleResourcesVersion3()
                 RefPtr pathsArray = resourceObject->getArray(webAccessibleResourcesResourcesManifestKey);
                 if (pathsArray) {
                     pathsArray = filterObjects(*pathsArray, [](auto& value) {
-                        return !value.asString().isEmpty();
+                        return !isEmpty(value.asString());
                     });
                 } else {
                     errorOccured = true;
@@ -463,7 +463,7 @@ void WebExtension::parseWebAccessibleResourcesVersion3()
                 RefPtr matchesArray = resourceObject->getArray(webAccessibleResourcesMatchesManifestKey);
                 if (matchesArray) {
                     matchesArray = filterObjects(*matchesArray, [](auto& value) {
-                        return !value.asString().isEmpty();
+                        return !isEmpty(value.asString());
                     });
                 } else {
                     errorOccured = true;
@@ -506,7 +506,7 @@ void WebExtension::parseWebAccessibleResourcesVersion2()
 
     if (RefPtr resourcesArray = manifestObject->getArray(webAccessibleResourcesManifestKey)) {
         resourcesArray = filterObjects(*resourcesArray, [](auto& value) {
-            return !value.asString().isEmpty();
+            return !isEmpty(value.asString());
         });
 
         m_webAccessibleResources.append({ { }, makeStringVector(*resourcesArray) });
@@ -1297,7 +1297,7 @@ void WebExtension::populateBackgroundPropertiesIfNeeded()
 
     if (RefPtr backgroundScriptPaths = backgroundManifestObject->getArray(backgroundScriptsManifestKey)) {
         backgroundScriptPaths = filterObjects(*backgroundScriptPaths, [](auto& value) {
-            return !value.asString().isEmpty();
+            return !isEmpty(value.asString());
         });
 
         m_backgroundScriptPaths = makeStringVector(*backgroundScriptPaths);
@@ -1306,7 +1306,7 @@ void WebExtension::populateBackgroundPropertiesIfNeeded()
     Vector<String> supportedEnvironments = { backgroundDocumentManifestKey, backgroundServiceWorkerManifestKey };
 
     Vector<String> preferredEnvironments;
-    if (auto environment = backgroundManifestObject->getString(backgroundPreferredEnvironmentManifestKey); !environment.isEmpty()) {
+    if (String environment = backgroundManifestObject->getString(backgroundPreferredEnvironmentManifestKey); !environment.isEmpty()) {
         if (supportedEnvironments.contains(environment))
             preferredEnvironments.append(environment);
     } else if (RefPtr environments = backgroundManifestObject->getArray(backgroundPreferredEnvironmentManifestKey); environments && environments->length()) {
@@ -1598,7 +1598,7 @@ void WebExtension::populateContentScriptPropertiesIfNeeded()
         }
 
         for (Ref matchPatternStringValue : *matchesArray) {
-            auto matchPatternString = matchPatternStringValue->asString();
+            String matchPatternString = matchPatternStringValue->asString();
 
             if (!matchPatternString)
                 continue;
@@ -1620,7 +1620,7 @@ void WebExtension::populateContentScriptPropertiesIfNeeded()
             scriptPaths = JSON::Array::create();
 
         scriptPaths = filterObjects(*scriptPaths, [](auto& value) {
-            return !value.asString().isEmpty();
+            return !isEmpty(value.asString());
         });
 
         // Optional. The list of CSS files to be injected into matching pages. These are injected in the order they appear in this array, before any DOM is constructed or displayed for the page.
@@ -1629,7 +1629,7 @@ void WebExtension::populateContentScriptPropertiesIfNeeded()
             styleSheetPaths = JSON::Array::create();
 
         styleSheetPaths = filterObjects(*styleSheetPaths, [](auto& value) {
-            return !value.asString().isEmpty();
+            return !isEmpty(value.asString());
         });
 
         if (!scriptPaths->length() && !styleSheetPaths->length()) {
@@ -1659,7 +1659,7 @@ void WebExtension::populateContentScriptPropertiesIfNeeded()
             excludeMatchesArray = JSON::Array::create();
 
         for (Ref matchPatternStringValue : *excludeMatchesArray) {
-            auto matchPatternString = matchPatternStringValue->asString();
+            String matchPatternString = matchPatternStringValue->asString();
 
             if (matchPatternString.isEmpty())
                 continue;
@@ -1676,7 +1676,7 @@ void WebExtension::populateContentScriptPropertiesIfNeeded()
             includeGlobPatternStrings = JSON::Array::create();
 
         includeGlobPatternStrings = filterObjects(*includeGlobPatternStrings, [](auto& value) {
-            return !!value.asString().isEmpty();
+            return !!isEmpty(value.asString());
         });
 
         // Optional. Applied after matches to exclude URLs that match this glob.
@@ -1685,7 +1685,7 @@ void WebExtension::populateContentScriptPropertiesIfNeeded()
             excludeGlobPatternStrings = JSON::Array::create();
 
         excludeGlobPatternStrings = filterObjects(*excludeGlobPatternStrings, [](auto& value) -> bool {
-            return !!value.asString().isEmpty();
+            return !!isEmpty(value.asString());
         });
 
         // Optional. The "all_frames" field allows the extension to specify if JavaScript and CSS files should be injected into all frames matching the specified URL requirements or only into the
@@ -1930,7 +1930,7 @@ void WebExtension::populateExternallyConnectableIfNeeded()
 
     if (RefPtr matchPatternStrings = externallyConnectableObject->getArray(externallyConnectableMatchesManifestKey)) {
         for (auto matchPatternStringValue : *matchPatternStrings) {
-            auto matchPatternString = matchPatternStringValue->asString();
+            String matchPatternString = matchPatternStringValue->asString();
             if (matchPatternString.isEmpty())
                 continue;
 
@@ -1950,7 +1950,7 @@ void WebExtension::populateExternallyConnectableIfNeeded()
     RefPtr extensionIDs = externallyConnectableObject->getArray(externallyConnectableIDsManifestKey);
     if (extensionIDs) {
         extensionIDs = filterObjects(*extensionIDs, [](auto& value) {
-            return !value.asString().isEmpty();
+            return !isEmpty(value.asString());
         });
     }
 
@@ -1974,7 +1974,7 @@ void WebExtension::populatePermissionsPropertiesIfNeeded()
     // Documentation: https://developer.mozilla.org/docs/Mozilla/Add-ons/WebExtensions/manifest.json/permissions
     if (RefPtr permissionsManifestArray = manifestObject->getArray(permissionsManifestKey)) {
         for (Ref permissionObject : *permissionsManifestArray) {
-            auto permission = permissionObject->asString();
+            String permission = permissionObject->asString();
             if (permission.isEmpty())
                 continue;
 
@@ -1996,7 +1996,7 @@ void WebExtension::populatePermissionsPropertiesIfNeeded()
     if (!findMatchPatternsInPermissions) {
         if (RefPtr hostPermissionsManifestArray = manifestObject->getArray(hostPermissionsManifestKey)) {
             for (Ref permissionObject : *hostPermissionsManifestArray) {
-                auto permission = permissionObject->asString();
+                String permission = permissionObject->asString();
                 if (permission.isEmpty())
                     continue;
 
@@ -2012,7 +2012,7 @@ void WebExtension::populatePermissionsPropertiesIfNeeded()
 
     if (RefPtr optionalPermissionsManifestArray = manifestObject->getArray(optionalPermissionsManifestKey)) {
         for (Ref permissionObject : *optionalPermissionsManifestArray) {
-            auto permission = permissionObject->asString();
+            String permission = permissionObject->asString();
             if (permission.isEmpty())
                 continue;
 
@@ -2034,7 +2034,7 @@ void WebExtension::populatePermissionsPropertiesIfNeeded()
     if (!findMatchPatternsInPermissions) {
         if (RefPtr hostPermissionsManifestArray = manifestObject->getArray(optionalHostPermissionsManifestKey)) {
             for (Ref permissionObject : *hostPermissionsManifestArray) {
-                auto permission = permissionObject->asString();
+                String permission = permissionObject->asString();
                 if (permission.isEmpty())
                     continue;
 
@@ -2082,7 +2082,7 @@ void WebExtension::populateActionPropertiesIfNeeded()
     }
 
     // Look for the "default_icon" as a string, which is useful for SVG icons. Only supported by Firefox currently.
-    if (auto defaultIconPath = actionObject->getString(defaultIconManifestKey); !defaultIconPath.isEmpty()) {
+    if (String defaultIconPath = actionObject->getString(defaultIconManifestKey); !defaultIconPath.isEmpty()) {
         auto defaultIconResult = iconForPath(defaultIconPath);
         if (!defaultIconResult) {
             recordErrorIfNeeded(defaultIconResult.error());
@@ -2310,9 +2310,9 @@ static OptionSet<WebExtension::ColorScheme> toColorSchemes(RefPtr<JSON::Value> v
         return { ColorScheme::Light, ColorScheme::Dark };
 
     for (Ref value : *array) {
-        if (value->asString() == lightManifestKey)
+        if (equal(value->asString(), lightManifestKey))
             result.add(ColorScheme::Light);
-        if (value->asString() == darkManifestKey)
+        if (equal(value->asString(), darkManifestKey))
             result.add(ColorScheme::Dark);
     }
 
@@ -2550,7 +2550,7 @@ void WebExtension::populateCommandsIfNeeded()
         std::optional<String> error;
 
         for (auto commandIdentifier : commandsObject->keys()) {
-            if (commandIdentifier.isEmpty()) {
+            if (isEmpty(commandIdentifier)) {
                 error = WEB_UI_STRING("Empty or invalid identifier in the `commands` manifest entry.", "WKWebExtensionErrorInvalidManifestEntry description for invalid command identifier");
                 continue;
             }
@@ -2568,7 +2568,7 @@ void WebExtension::populateCommandsIfNeeded()
             }
 
             CommandData commandData;
-            commandData.identifier = commandIdentifier;
+            commandData.identifier = commandIdentifier.get();
             commandData.activationKey = emptyString();
             commandData.modifierFlags = { };
 
@@ -2576,7 +2576,7 @@ void WebExtension::populateCommandsIfNeeded()
                 hasActionCommand = true;
 
             // Descriptions are required for standard commands, but are optional for action commands.
-            auto description = commandObject->getString(commandsDescriptionKeyManifestKey);
+            String description = commandObject->getString(commandsDescriptionKeyManifestKey);
             if (description.isEmpty() && !isActionCommand) {
                 error = WEB_UI_STRING("Empty or invalid `description` in the `commands` manifest entry.", "WKWebExtensionErrorInvalidManifestEntry description for invalid command description");
                 continue;
@@ -2601,9 +2601,9 @@ void WebExtension::populateCommandsIfNeeded()
 
                 String platformShortcut;
 #if PLATFORM(MAC)
-                platformShortcut = !suggestedKeyObject->getString(macPlatform).isEmpty() ? suggestedKeyObject->getString(macPlatform) : suggestedKeyObject->getString(iosPlatform);
+                platformShortcut = !isEmpty(suggestedKeyObject->getString(macPlatform)) ? suggestedKeyObject->getString(macPlatform) : suggestedKeyObject->getString(iosPlatform);
 #elif PLATFORM(IOS_FAMILY)
-                platformShortcut = !suggestedKeyObject->getString(iosPlatform).isEmpty() ? suggestedKeyObject->getString(iosPlatform) : suggestedKeyObject->getString(macPlatform);
+                platformShortcut = !isEmpty(suggestedKeyObject->getString(iosPlatform)) ? suggestedKeyObject->getString(iosPlatform) : suggestedKeyObject->getString(macPlatform);
 #elif PLATFORM(GTK) || PLATFORM(WPE)
                 platformShortcut = suggestedKeyObject->getString(linuxPlatform);
 #endif
@@ -2649,12 +2649,12 @@ void WebExtension::populateCommandsIfNeeded()
 
 std::expected<WebExtension::DeclarativeNetRequestRulesetData, Ref<API::Error>> WebExtension::parseDeclarativeNetRequestRulesetObject(const JSON::Object& rulesetObject)
 {
-    auto rulesetID = rulesetObject.getString(declarativeNetRequestRulesetIDManifestKey);
+    String rulesetID = rulesetObject.getString(declarativeNetRequestRulesetIDManifestKey);
     if (rulesetID.isEmpty()) {
         return makeUnexpected(createError(Error::InvalidDeclarativeNetRequest, WEB_UI_STRING("Empty or invalid `id` in `declarative_net_request` manifest entry.", "WKWebExtensionErrorInvalidDeclarativeNetRequestEntry description for empty or invalid id in declarative_net_request manifest entry")));
     }
 
-    auto jsonPath = rulesetObject.getString(declarativeNetRequestRulePathManifestKey);
+    String jsonPath = rulesetObject.getString(declarativeNetRequestRulePathManifestKey);
     if (jsonPath.isEmpty()) {
         return makeUnexpected(createError(WebExtension::Error::InvalidDeclarativeNetRequest, WEB_UI_STRING("Empty or invalid `path` in `declarative_net_request` manifest entry.", "WKWebExtensionErrorInvalidDeclarativeNetRequestEntry description for empty or invalid path in declarative_net_request manifest entry")));
     }

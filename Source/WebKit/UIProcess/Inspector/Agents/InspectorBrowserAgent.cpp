@@ -110,7 +110,7 @@ void InspectorBrowserAgent::extensionsDisabled(HashSet<String>&& extensionIDs)
 
     auto extensionIdsPayload = JSON::ArrayOf<String>::create();
     for (auto& extensionId : extensionIDs)
-        extensionIdsPayload->addItem(extensionId);
+        extensionIdsPayload->addItem(extensionId.impl());
     m_frontendDispatcher->extensionsDisabled(WTF::move(extensionIdsPayload));
 }
 

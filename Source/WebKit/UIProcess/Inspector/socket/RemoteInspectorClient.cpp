@@ -189,7 +189,7 @@ void RemoteInspectorClient::sendMessageToBackend(ConnectionID connectionID, Targ
     backendEvent->setString("event"_s, "SendMessageToBackend"_s);
     backendEvent->setInteger("connectionID"_s, connectionID);
     backendEvent->setInteger("targetID"_s, targetID);
-    backendEvent->setString("message"_s, message);
+    backendEvent->setString("message"_s, message.impl());
     sendWebInspectorEvent(backendEvent->toJSONString());
 }
 

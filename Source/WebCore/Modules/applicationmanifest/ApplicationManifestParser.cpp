@@ -156,7 +156,7 @@ URL ApplicationManifestParser::parseStartURL(const JSON::Object& manifest, const
     if (!value)
         return documentURL;
 
-    auto stringValue = value->asString();
+    String stringValue = value->asString();
     if (!stringValue) {
         logManifestPropertyNotAString("start_url"_s);
         return documentURL;
@@ -189,7 +189,7 @@ ApplicationManifest::Direction ApplicationManifestParser::parseDir(const JSON::O
     if (!value)
         return Auto;
 
-    auto stringValue = value->asString();
+    String stringValue = value->asString();
     if (!stringValue) {
         logManifestPropertyNotAString("dir"_s);
         return Auto;
@@ -214,7 +214,7 @@ ApplicationManifest::Display ApplicationManifestParser::parseDisplay(const JSON:
     if (!value)
         return ApplicationManifest::Display::Browser;
 
-    auto stringValue = value->asString();
+    String stringValue = value->asString();
     if (!stringValue) {
         logManifestPropertyNotAString("display"_s);
         return ApplicationManifest::Display::Browser;
@@ -240,7 +240,7 @@ const std::optional<ScreenOrientationLockType> ApplicationManifestParser::parseO
     if (!value)
         return std::nullopt;
 
-    auto stringValue = value->asString();
+    String stringValue = value->asString();
     if (!stringValue) {
         logManifestPropertyNotAString("orientation"_s);
         return std::nullopt;
@@ -308,7 +308,7 @@ Vector<String> ApplicationManifestParser::parseCategories(const JSON::Object& ma
     }
 
     for (const auto& categoryValue : *manifestCategoriesArray) {
-        auto categoryObject = categoryValue->asString();
+        String categoryObject = categoryValue->asString();
         if (!categoryObject)
             continue;
 
@@ -341,7 +341,7 @@ Vector<ApplicationManifest::Icon> ApplicationManifestParser::parseIcons(const JS
         auto srcValue = iconJSON->getValue("src"_s);
         if (!srcValue)
             continue;
-        auto srcStringValue = srcValue->asString();
+        String srcStringValue = srcValue->asString();
         if (!srcStringValue) {
             logManifestPropertyNotAString("src"_s);
             continue;
@@ -364,7 +364,7 @@ Vector<ApplicationManifest::Icon> ApplicationManifestParser::parseIcons(const JS
 
         if (!purposeValue)
             purposes.add(ApplicationManifest::Icon::Purpose::Any);
-        else if (auto purposeStringValue = purposeValue->asString(); !purposeStringValue) {
+        else if (String purposeStringValue = purposeValue->asString(); !purposeStringValue) {
             logManifestPropertyNotAString("purpose"_s);
             purposes.add(ApplicationManifest::Icon::Purpose::Any);
         } else {
@@ -414,7 +414,7 @@ Vector<ApplicationManifest::Shortcut> ApplicationManifestParser::parseShortcuts(
         auto urlValue = shortcutJSON->getValue("url"_s);
         if (!urlValue)
             continue;
-        auto urlStringValue = urlValue->asString();
+        String urlStringValue = urlValue->asString();
         if (!urlStringValue) {
             logManifestPropertyNotAString("url"_s);
             continue;
@@ -467,7 +467,7 @@ URL ApplicationManifestParser::parseId(const JSON::Object& manifest, const URL& 
     if (!idValue)
         return startURL;
 
-    auto idStringValue = idValue->asString();
+    String idStringValue = idValue->asString();
     if (!idStringValue) {
         logManifestPropertyNotAString("id"_s);
         return startURL;
@@ -499,7 +499,7 @@ std::optional<URL> ApplicationManifestParser::parseScope(const JSON::Object& man
     if (!value)
         return std::nullopt;
 
-    auto stringValue = value->asString();
+    String stringValue = value->asString();
     if (!stringValue) {
         logManifestPropertyNotAString("scope"_s);
         return std::nullopt;
@@ -542,7 +542,7 @@ String ApplicationManifestParser::parseGenericString(const JSON::Object& manifes
     if (!value)
         return { };
 
-    auto stringValue = value->asString();
+    String stringValue = value->asString();
     if (!stringValue) {
         logManifestPropertyNotAString(propertyName);
         return { };

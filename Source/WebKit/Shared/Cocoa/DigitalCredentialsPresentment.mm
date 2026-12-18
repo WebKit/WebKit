@@ -364,7 +364,7 @@ std::expected<WebCore::DigitalCredentialsResponseData, WebCore::ExceptionData> r
             return makeUnexpected(WebCore::ExceptionData { ExceptionCode::TypeError, "Document provider returned an invalid format."_s });
         }
         Ref object = JSON::Object::create();
-        object->setString("response"_s, responseData);
+        object->setString("response"_s, responseData.impl());
         return WebCore::DigitalCredentialsResponseData { DigitalCredentialPresentationProtocol::OrgIsoMdoc, object->toJSONString() };
     }
 

@@ -433,7 +433,7 @@ public:
         Builder<STATE | StringSet>& setString(const String& in_string)
         {
             static_assert(!(STATE & StringSet), "property string already set");
-            Ref { *m_result }->setString("string"_s, in_string);
+            Ref { *m_result }->setString("string"_s, in_string.impl());
             return castState<StringSet>();
         }
 
@@ -447,7 +447,7 @@ public:
         Builder<STATE | AnimalsSet>& setAnimals(Protocol::Test::CastedAnimals in_animals)
         {
             static_assert(!(STATE & AnimalsSet), "property animals already set");
-            Ref { *m_result }->setString("animals"_s, Protocol::TestHelpers::getEnumConstantValue(in_animals));
+            Ref { *m_result }->setString("animals"_s, Protocol::TestHelpers::getEnumConstantValue(in_animals).releaseImpl());
             return castState<AnimalsSet>();
         }
 
@@ -773,7 +773,7 @@ void BindingTraits<Protocol::Test::CastedAnimals>::assertValueHasExpectedType(JS
 #if ASSERT_ENABLED
     auto result = value->asString();
     ASSERT(result);
-    ASSERT(result == "Ducks"_s || result == "Hens"_s || result == "Crows"_s || result == "Flamingos"_s);
+    ASSERT(equal(result, "Ducks"_s) || equal(result, "Hens"_s) || equal(result, "Crows"_s) || equal(result, "Flamingos"_s));
 #endif
 }
 

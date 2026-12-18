@@ -166,13 +166,13 @@ Ref<ArrayBuffer> buildClientDataJson(ClientDataType type, const BufferSource& ch
         break;
     }
     object->setString("challenge"_s, base64URLEncodeToString(challenge.span()));
-    object->setString("origin"_s, origin.toRawString());
+    object->setString("origin"_s, origin.toRawString().impl());
 
     if (scope != WebAuthn::Scope::SameOrigin)
         object->setBoolean("crossOrigin"_s, scope != WebAuthn::Scope::SameOrigin);
 
     if (!topOrigin.isNull())
-        object->setString("topOrigin"_s, topOrigin);
+        object->setString("topOrigin"_s, topOrigin.impl());
 
     return ArrayBuffer::create(utf8Bytes(object->toJSONString()));
 }

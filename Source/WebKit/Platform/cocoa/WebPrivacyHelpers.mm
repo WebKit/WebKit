@@ -215,10 +215,10 @@ Vector<WebCore::DocumentURLMutationData> parseDocumentURLMutationData(StringView
         RefPtr<JSON::Value> value;
         if (!object.getValue(name, value) || value->isNull())
             return true;
-        if (!value->asString(output))
+        RefPtr<StringImpl> string;
+        if (!value->asString(string))
             return false;
-        if (output == "*"_s)
-            output = String { };
+        output = equal(string, "*"_s) ? String { } : String { WTF::move(string) };
         return true;
     };
 
@@ -260,7 +260,7 @@ Vector<WebCore::DocumentURLMutationData> parseDocumentURLMutationData(StringView
         WebCore::DocumentURLMutationData rule;
 
         auto componentName = object->getString("component"_s);
-        auto key = object->getString("key"_s);
+        String key = object->getString("key"_s);
         bool isValid = true;
         if (componentName == "query"_s) {
             rule.component = WebCore::LinkComponent::Query;

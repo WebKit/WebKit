@@ -31,9 +31,9 @@ namespace WebDriver {
 void CapabilitiesSocket::parseCapabilities(const JSON::Object& matchedCapabilities, Capabilities& capabilities)
 {
     RefPtr<JSON::Value> targetAddrValue;
-    String targetAddr;
+    RefPtr<StringImpl> targetAddr;
     if (matchedCapabilities.getValue("socket:targetAddr"_s, targetAddrValue) && targetAddrValue->asString(targetAddr))
-        capabilities.targetAddr = targetAddr;
+        capabilities.targetAddr = String { WTF::move(targetAddr) };
 
     RefPtr<JSON::Value> targetPortValue;
     int targetPort;

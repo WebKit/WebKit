@@ -171,8 +171,8 @@ void sendCOEPInheritenceViolation(ReportingClient& reportingClient, const URL& e
 
     Ref reportFormData = Report::createReportFormDataForViolation("coep"_s, embedderURL, reportingClient.httpUserAgent(), endpoint, [&](auto& body) {
         body.setString("disposition"_s, disposition == COEPDisposition::Reporting ? "reporting"_s : "enforce"_s);
-        body.setString("type"_s, type);
-        body.setString("blockedURL"_s, PingLoader::sanitizeURLForReport(blockedURL));
+        body.setString("type"_s, type.impl());
+        body.setString("blockedURL"_s, PingLoader::sanitizeURLForReport(blockedURL).impl());
     });
     reportingClient.sendReportToEndpoints(embedderURL, { }, singleElementSpan(endpoint), WTF::move(reportFormData), ViolationReportType::COEPInheritenceViolation);
 }
@@ -196,7 +196,7 @@ void sendCOEPCORPViolation(ReportingClient& reportingClient, const URL& embedder
         body.setString("disposition"_s, disposition == COEPDisposition::Reporting ? "reporting"_s : "enforce"_s);
         body.setString("type"_s, "corp"_s);
         body.setString("blockedURL"_s, serializedBlockedURL.string());
-        body.setString("destination"_s, convertEnumerationToString(destination));
+        body.setString("destination"_s, convertEnumerationToString(destination).releaseImpl());
     });
     reportingClient.sendReportToEndpoints(embedderURL, { }, singleElementSpan(endpoint), WTF::move(reportFormData), ViolationReportType::CORPViolation);
 }

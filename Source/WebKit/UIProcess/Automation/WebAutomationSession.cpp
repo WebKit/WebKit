@@ -664,7 +664,7 @@ std::expected<Vector<Ref<WebPageProxy>>, AutomationCommandError> WebAutomationSe
 
     Vector<Ref<WebPageProxy>> pages;
     for (const auto& contextValue : contexts) {
-        auto context = contextValue->asString();
+        String context = contextValue->asString();
         if (context.isNull())
             return makeUnexpected(AUTOMATION_COMMAND_ERROR_WITH_NAME_AND_MESSAGE(InvalidParameter, "The parameter 'contexts' must contain strings."_s));
 
@@ -2633,7 +2633,7 @@ void WebAutomationSession::handleRunOpenPanel(const WebPageProxy& page, const We
                 RefPtr<JSON::Object> element;
                 if (!nodeHandle->isEmpty()) {
                     element = JSON::Object::create();
-                    element->setString("sharedId"_s, *nodeHandle);
+                    element->setString("sharedId"_s, nodeHandle->impl());
                 }
                 protectedThis->m_bidiProcessor->inputDomainNotifier().fileDialogOpened(context, userContext, WTF::move(element), multiple);
             });
@@ -2683,7 +2683,7 @@ void WebAutomationSession::handleRunOpenPanel(const WebPageProxy& page, const We
     // Copy the file list we used before calling out to the open panel listener.
     Ref<JSON::ArrayOf<String>> selectedFiles = JSON::ArrayOf<String>::create();
     for (const String& filename : borrowedFilesToSelect)
-        selectedFiles->addItem(filename);
+        selectedFiles->addItem(filename.impl());
 
     resultListener.chooseFiles(borrowedFilesToSelect);
 
@@ -2700,7 +2700,7 @@ void WebAutomationSession::evaluateJavaScriptFunction(const Inspector::Protocol:
     auto frameID = webFrameIDForHandle(frameHandle, frameNotFound);
     ASYNC_FAIL_WITH_PREDEFINED_ERROR_IF(frameNotFound, WindowNotFound);
 
-    auto argumentsVector = WTF::map(arguments.get(), [](auto& argument) {
+    auto argumentsVector = WTF::map(arguments.get(), [](auto& argument) -> String {
         return argument->asString();
     });
 
@@ -3074,7 +3074,7 @@ CommandResult<void> WebAutomationSession::setFilesToSelectForFileUpload(const In
     SYNC_FAIL_WITH_PREDEFINED_ERROR_AND_DETAILS_IF(mismatchedFileLengthsDetected, InternalError, "The parameters 'filenames' and 'fileContents' must have equal length."_s);
 
     for (size_t i = 0; i < filenames->length(); ++i) {
-        auto filename = filenames->get(i)->asString();
+        String filename = filenames->get(i)->asString();
         SYNC_FAIL_WITH_PREDEFINED_ERROR_AND_DETAILS_IF(!filename, InternalError, "The parameter 'filenames' contains a non-string value."_s);
 
         if (!fileContents) {
@@ -3082,7 +3082,7 @@ CommandResult<void> WebAutomationSession::setFilesToSelectForFileUpload(const In
             continue;
         }
 
-        auto fileData = fileContents->get(i)->asString();
+        String fileData = fileContents->get(i)->asString();
         SYNC_FAIL_WITH_PREDEFINED_ERROR_AND_DETAILS_IF(!fileData, InternalError, "The parameter 'fileContents' contains a non-string value."_s);
 
         std::optional<String> localFilePath = platformGenerateLocalFilePathForRemoteFile(filename, fileData);
@@ -3119,7 +3119,7 @@ void WebAutomationSession::setFilesForInputFileUpload(const Inspector::Protocol:
     ASYNC_FAIL_WITH_PREDEFINED_ERROR_IF(frameNotFound, WindowNotFound);
     Vector<String> newFileList(ReserveCapacityTag { }, filenames->length());
     for (size_t i = 0; i < filenames->length(); ++i) {
-        auto filename = filenames->get(i)->asString();
+        String filename = filenames->get(i)->asString();
         ASYNC_FAIL_WITH_PREDEFINED_ERROR_AND_DETAILS_IF(!filename, InternalError, "The parameter 'filenames' contains a non-string value."_s);
         ASYNC_FAIL_WITH_PREDEFINED_ERROR_AND_DETAILS_IF(!FileSystem::fileExists(filename.impl()), InvalidParameter, "The parameter 'filenames' contains a file that doesn't exist."_s);
 
@@ -3305,7 +3305,7 @@ void WebAutomationSession::addSingleCookie(const Inspector::Protocol::Automation
     cookie.value = cookieObject->getString("value"_s);
     ASYNC_FAIL_WITH_PREDEFINED_ERROR_AND_DETAILS_IF(!cookie.value, MissingParameter, "The parameter 'value' was not found."_s);
 
-    auto domain = cookieObject->getString("domain"_s);
+    String domain = cookieObject->getString("domain"_s);
     ASYNC_FAIL_WITH_PREDEFINED_ERROR_AND_DETAILS_IF(!domain, MissingParameter, "The parameter 'domain' was not found."_s);
 
     // Inherit the domain/host from the main frame's URL if it is not explicitly set.
@@ -3334,7 +3334,7 @@ void WebAutomationSession::addSingleCookie(const Inspector::Protocol::Automation
 
     cookie.httpOnly = *httpOnly;
 
-    auto sameSite = cookieObject->getString("sameSite"_s);
+    String sameSite = cookieObject->getString("sameSite"_s);
     ASYNC_FAIL_WITH_PREDEFINED_ERROR_AND_DETAILS_IF(!sameSite, MissingParameter, "The parameter 'sameSite' was not found."_s);
 
     auto parsedSameSite = Inspector::Protocol::AutomationHelpers::parseEnumValueFromString<Inspector::Protocol::Automation::CookieSameSitePolicy>(sameSite);
@@ -3385,7 +3385,7 @@ CommandResult<void> WebAutomationSession::setSessionPermissions(Ref<JSON::Array>
         auto permission = value->asObject();
         SYNC_FAIL_WITH_PREDEFINED_ERROR_AND_DETAILS_IF(!permission, InvalidParameter, "The parameter 'permissions' is invalid."_s);
 
-        auto permissionName = permission->getString("permission"_s);
+        String permissionName = permission->getString("permission"_s);
         SYNC_FAIL_WITH_PREDEFINED_ERROR_AND_DETAILS_IF(!permissionName, InvalidParameter, "The parameter 'permission' is missing or invalid."_s);
 
         auto parsedPermissionName = Inspector::Protocol::AutomationHelpers::parseEnumValueFromString<Inspector::Protocol::Automation::SessionPermission>(permissionName);
@@ -3427,10 +3427,10 @@ CommandResult<String /* authenticatorId */> WebAutomationSession::addVirtualAuth
 {
 #if ENABLE(WEB_AUTHN) && PLATFORM(COCOA)
     const Ref authenticator = WTF::move(authenticatorMoveIn);
-    auto protocol = authenticator->getString("protocol"_s);
+    String protocol = authenticator->getString("protocol"_s);
     SYNC_FAIL_WITH_PREDEFINED_ERROR_AND_DETAILS_IF(!protocol, InvalidParameter, "The parameter 'protocol' is missing or invalid."_s);
 
-    auto transport = authenticator->getString("transport"_s);
+    String transport = authenticator->getString("transport"_s);
     SYNC_FAIL_WITH_PREDEFINED_ERROR_AND_DETAILS_IF(!transport, InvalidParameter, "The parameter 'transport' is missing or invalid."_s);
     auto parsedTransport = Inspector::Protocol::AutomationHelpers::parseEnumValueFromString<Inspector::Protocol::Automation::AuthenticatorTransport>(transport);
     SYNC_FAIL_WITH_PREDEFINED_ERROR_AND_DETAILS_IF(!parsedTransport, InvalidParameter, "The parameter 'transport' has an unknown value."_s);
@@ -4195,7 +4195,7 @@ void WebAutomationSession::performMouseInteraction(const Inspector::Protocol::Au
 
     OptionSet<WebEventModifier> keyModifiers;
     for (auto& value : keyModifierStrings.get()) {
-        auto modifierString = value->asString();
+        String modifierString = value->asString();
         ASYNC_FAIL_WITH_PREDEFINED_ERROR_AND_DETAILS_IF(!modifierString, InvalidParameter, "The parameter 'modifiers' is invalid."_s);
 
         auto parsedModifier = Inspector::Protocol::AutomationHelpers::parseEnumValueFromString<Inspector::Protocol::Automation::KeyModifier>(modifierString);
@@ -4259,12 +4259,12 @@ void WebAutomationSession::performKeyboardInteractions(const Inspector::Protocol
         auto interactionObject = interactionValue->asObject();
         ASYNC_FAIL_WITH_PREDEFINED_ERROR_AND_DETAILS_IF(!interactionObject, InvalidParameter, "An interaction in the 'interactions' parameter was invalid."_s);
 
-        auto interactionTypeString = interactionObject->getString("type"_s);
+        String interactionTypeString = interactionObject->getString("type"_s);
         ASYNC_FAIL_WITH_PREDEFINED_ERROR_AND_DETAILS_IF(!interactionTypeString, InvalidParameter, "An interaction in the 'interactions' parameter is missing the 'type' key."_s);
         auto interactionType = Inspector::Protocol::AutomationHelpers::parseEnumValueFromString<Inspector::Protocol::Automation::KeyboardInteractionType>(interactionTypeString);
         ASYNC_FAIL_WITH_PREDEFINED_ERROR_AND_DETAILS_IF(!interactionType, InvalidParameter, "An interaction in the 'interactions' parameter has an invalid 'type' key."_s);
 
-        auto virtualKeyString = interactionObject->getString("key"_s);
+        String virtualKeyString = interactionObject->getString("key"_s);
         if (!!virtualKeyString) {
             std::optional<VirtualKey> virtualKey = Inspector::Protocol::AutomationHelpers::parseEnumValueFromString<Inspector::Protocol::Automation::VirtualKey>(virtualKeyString);
             ASYNC_FAIL_WITH_PREDEFINED_ERROR_AND_DETAILS_IF(!virtualKey, InvalidParameter, "An interaction in the 'interactions' parameter has an invalid 'key' value."_s);
@@ -4274,7 +4274,7 @@ void WebAutomationSession::performKeyboardInteractions(const Inspector::Protocol
             });
         }
 
-        auto keySequence = interactionObject->getString("text"_s);
+        String keySequence = interactionObject->getString("text"_s);
         if (!!keySequence) {
             switch (interactionType.value()) {
             case Inspector::Protocol::Automation::KeyboardInteractionType::KeyPress:
@@ -4364,10 +4364,10 @@ void WebAutomationSession::performInteractionSequence(const Inspector::Protocol:
         auto inputSourceObject = inputSourceValue->asObject();
         ASYNC_FAIL_WITH_PREDEFINED_ERROR_AND_DETAILS_IF(!inputSourceObject, InvalidParameter, "An input source in the 'inputSources' parameter was invalid."_s);
 
-        auto sourceId = inputSourceObject->getString("sourceId"_s);
+        String sourceId = inputSourceObject->getString("sourceId"_s);
         ASYNC_FAIL_WITH_PREDEFINED_ERROR_AND_DETAILS_IF(!sourceId, InvalidParameter, "An input source in the 'inputSources' parameter is missing a 'sourceId'."_s);
 
-        auto sourceType = inputSourceObject->getString("sourceType"_s);
+        String sourceType = inputSourceObject->getString("sourceType"_s);
         ASYNC_FAIL_WITH_PREDEFINED_ERROR_AND_DETAILS_IF(!sourceType, InvalidParameter, "An input source in the 'inputSources' parameter is missing a 'sourceType'."_s);
 
         auto parsedInputSourceType = Inspector::Protocol::AutomationHelpers::parseEnumValueFromString<Inspector::Protocol::Automation::InputSourceType>(sourceType);
@@ -4424,7 +4424,7 @@ void WebAutomationSession::performInteractionSequence(const Inspector::Protocol:
             auto stateObject = stateValue->asObject();
             ASYNC_FAIL_WITH_PREDEFINED_ERROR_AND_DETAILS_IF(!stateObject, InvalidParameter, "Encountered a non-object step state."_s);
 
-            auto sourceId = stateObject->getString("sourceId"_s);
+            String sourceId = stateObject->getString("sourceId"_s);
             ASYNC_FAIL_WITH_PREDEFINED_ERROR_AND_DETAILS_IF(!sourceId, InvalidParameter, "Step state lacks required 'sourceId' property."_s);
 
             ASYNC_FAIL_WITH_PREDEFINED_ERROR_AND_DETAILS_IF(!m_inputSources.contains(sourceId), InvalidParameter, "Unknown 'sourceId' specified."_s);
@@ -4436,7 +4436,7 @@ void WebAutomationSession::performInteractionSequence(const Inspector::Protocol:
             // form when a client sends both.
             if (auto pressedCharKeysArray = stateObject->getArray("pressedCharKeys"_s)) {
                 for (auto& value : *pressedCharKeysArray) {
-                    auto pressedCharKeyString = value->asString();
+                    String pressedCharKeyString = value->asString();
                     ASYNC_FAIL_WITH_PREDEFINED_ERROR_AND_DETAILS_IF(!pressedCharKeyString, InvalidParameter, "Encountered a non-string character key value."_s);
 #if ENABLE(WEBDRIVER_KEYBOARD_GRAPHEME_CLUSTERS)
                     ASYNC_FAIL_WITH_PREDEFINED_ERROR_AND_DETAILS_IF(WTF::numGraphemeClusters(pressedCharKeyString) != 1, InvalidParameter, "Invalid 'pressedCharKeys'."_s);
@@ -4447,7 +4447,7 @@ void WebAutomationSession::performInteractionSequence(const Inspector::Protocol:
                     sourceState.pressedCharKeys.add(*charKey);
 #endif
                 }
-            } else if (auto pressedCharKeyString = stateObject->getString("pressedCharKey"_s); !!pressedCharKeyString) {
+            } else if (String pressedCharKeyString = stateObject->getString("pressedCharKey"_s); !!pressedCharKeyString) {
 #if ENABLE(WEBDRIVER_KEYBOARD_GRAPHEME_CLUSTERS)
                 ASYNC_FAIL_WITH_PREDEFINED_ERROR_AND_DETAILS_IF(WTF::numGraphemeClusters(pressedCharKeyString) != 1, InvalidParameter, "Invalid 'pressedCharKey'."_s);
                 sourceState.pressedCharKeys.add(pressedCharKeyString);
@@ -4462,7 +4462,7 @@ void WebAutomationSession::performInteractionSequence(const Inspector::Protocol:
                 VirtualKeyMap pressedVirtualKeys;
 
                 for (auto& value : *pressedVirtualKeysArray) {
-                    auto pressedVirtualKeyString = value->asString();
+                    String pressedVirtualKeyString = value->asString();
                     ASYNC_FAIL_WITH_PREDEFINED_ERROR_AND_DETAILS_IF(!pressedVirtualKeyString, InvalidParameter, "Encountered a non-string virtual key value."_s);
 
                     std::optional<VirtualKey> parsedVirtualKey = Inspector::Protocol::AutomationHelpers::parseEnumValueFromString<Inspector::Protocol::Automation::VirtualKey>(pressedVirtualKeyString);
@@ -4474,22 +4474,22 @@ void WebAutomationSession::performInteractionSequence(const Inspector::Protocol:
                 sourceState.pressedVirtualKeys = pressedVirtualKeys;
             }
 
-            auto pressedButtonString = stateObject->getString("pressedButton"_s);
+            String pressedButtonString = stateObject->getString("pressedButton"_s);
             if (!!pressedButtonString) {
                 auto protocolButton = Inspector::Protocol::AutomationHelpers::parseEnumValueFromString<Inspector::Protocol::Automation::MouseButton>(pressedButtonString);
                 sourceState.pressedMouseButton = protocolButton.value_or(MouseButton::None);
             }
 
-            auto mouseInteractionString = stateObject->getString("mouseInteraction"_s);
+            String mouseInteractionString = stateObject->getString("mouseInteraction"_s);
             if (!!mouseInteractionString)
                 sourceState.mouseInteraction = Inspector::Protocol::AutomationHelpers::parseEnumValueFromString<Inspector::Protocol::Automation::MouseInteraction>(mouseInteractionString);
 
-            auto originString = stateObject->getString("origin"_s);
+            String originString = stateObject->getString("origin"_s);
             if (!!originString)
                 sourceState.origin = Inspector::Protocol::AutomationHelpers::parseEnumValueFromString<Inspector::Protocol::Automation::MouseMoveOrigin>(originString);
 
             if (sourceState.origin && sourceState.origin.value() == Inspector::Protocol::Automation::MouseMoveOrigin::Element) {
-                auto nodeHandleString = stateObject->getString("nodeHandle"_s);
+                String nodeHandleString = stateObject->getString("nodeHandle"_s);
                 ASYNC_FAIL_WITH_PREDEFINED_ERROR_AND_DETAILS_IF(!nodeHandleString, InvalidParameter, "Node handle not provided for 'Element' origin"_s);
                 sourceState.nodeHandle = nodeHandleString;
             }
@@ -4909,7 +4909,7 @@ void WebAutomationSession::bidiScriptMessageSent(IPC::Connection& connection, co
         return completionHandler(false);
 
     // Page code can change the serialized value through a JSON hook.
-    if (handle.isEmpty() ? !!object->getValue("handle"_s) : object->getString("handle"_s) != handle)
+    if (handle.isEmpty() ? !!object->getValue("handle"_s) : !equal(object->getString("handle"_s), handle))
         return completionHandler(false);
 
     m_bidiProcessor->scriptDomainNotifier().message(channel, scriptAgent->remoteValueFromSerializedValue(*object), source.releaseNonNull());
@@ -4965,7 +4965,7 @@ void WebAutomationSession::logEntryAdded(IPC::Connection& connection, WebCore::F
             auto textArgument = BidiScript::RemoteValue::create()
                 .setType(BidiScript::RemoteValueType::String)
                 .release();
-            textArgument->setValue(JSON::Value::create(messageText));
+            textArgument->setValue(JSON::Value::create(messageText.impl()));
             args->addItem(WTF::move(textArgument));
         }
 

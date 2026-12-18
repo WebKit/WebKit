@@ -119,7 +119,7 @@ static std::optional<String> firstWindowHandleInResult(JSON::Value& result)
 {
     auto handles = result.asArray();
     if (handles && handles->length()) {
-        auto handle = handles->get(0)->asString();
+        String handle = handles->get(0)->asString();
         if (!!handle)
             return handle;
     }
@@ -180,9 +180,9 @@ static void setTimeoutValue(JSON::Object& object, const String& key, double time
 {
     // A null timeout is stored as infinity, and serialized back as null.
     if (std::isinf(timeout))
-        object.setValue(key, JSON::Value::null());
+        object.setValue(key.impl(), JSON::Value::null());
     else
-        object.setDouble(key, timeout);
+        object.setDouble(key.impl(), timeout);
 }
 
 Ref<JSON::Object> Session::timeoutsObject() const
@@ -240,8 +240,8 @@ void Session::switchToBrowsingContext(const String& browsingContext, Function<vo
     }
 
     auto parameters = JSON::Object::create();
-    parameters->setString("browsingContextHandle"_s, uncheckedTopLevelBrowsingContext());
-    parameters->setString("frameHandle"_s, m_currentBrowsingContext.value());
+    parameters->setString("browsingContextHandle"_s, uncheckedTopLevelBrowsingContext().impl());
+    parameters->setString("frameHandle"_s, m_currentBrowsingContext.value().impl());
     m_host->sendCommandToBackend("resolveParentFrameHandle"_s, WTF::move(parameters), [this, completionHandler = WTF::move(completionHandler)](SessionHost::CommandResponse&& response) {
         if (!response.isError && response.responseObject)
             m_currentParentBrowsingContext = response.responseObject->getString("result"_s);
@@ -276,7 +276,7 @@ void Session::createTopLevelBrowsingContext(Function<void(CommandResult&&)>&& co
             return;
         }
 
-        auto handle = response.responseObject->getString("handle"_s);
+        String handle = response.responseObject->getString("handle"_s);
         if (!handle) {
             completionHandler(CommandResult::fail(CommandResult::ErrorCode::UnknownError, "Could not retrieve handle for the new browsing context"_s));
             return;
@@ -290,7 +290,7 @@ void Session::createTopLevelBrowsingContext(Function<void(CommandResult&&)>&& co
 void Session::handleUserPrompts(Function<void(CommandResult&&)>&& completionHandler)
 {
     auto parameters = JSON::Object::create();
-    parameters->setString("browsingContextHandle"_s, uncheckedTopLevelBrowsingContext());
+    parameters->setString("browsingContextHandle"_s, uncheckedTopLevelBrowsingContext().impl());
     m_host->sendCommandToBackend("isShowingJavaScriptDialog"_s, WTF::move(parameters), [this, protectedThis = Ref { *this }, completionHandler = WTF::move(completionHandler)](SessionHost::CommandResponse&& response) mutable {
         if (response.isError || !response.responseObject) {
             completionHandler(CommandResult::fail(WTF::move(response.responseObject)));
@@ -365,7 +365,7 @@ void Session::handleUnexpectedAlertOpen(Function<void(CommandResult&&)>&& comple
 {
     // https://w3c.github.io/webdriver/#dfn-handle-any-user-prompts
     auto parameters = JSON::Object::create();
-    parameters->setString("browsingContextHandle"_s, uncheckedTopLevelBrowsingContext());
+    parameters->setString("browsingContextHandle"_s, uncheckedTopLevelBrowsingContext().impl());
     m_host->sendCommandToBackend("typeOfCurrentJavaScriptDialog"_s, WTF::move(parameters), [this, protectedThis = Ref { *this }, completionHandler = WTF::move(completionHandler)](SessionHost::CommandResponse&& response) mutable {
         auto type = UserPromptType::Default;
         if (response.isError) {
@@ -432,14 +432,14 @@ void Session::reportUnexpectedAlertOpen(Function<void(CommandResult&&)>&& comple
     getAlertText([completionHandler = WTF::move(completionHandler)](CommandResult&& result) {
         std::optional<String> alertText;
         if (!result.isError()) {
-            auto valueString = result.result()->asString();
+            String valueString = result.result()->asString();
             if (!!valueString)
                 alertText = valueString;
         }
         auto errorResult = CommandResult::fail(CommandResult::ErrorCode::UnexpectedAlertOpen);
         if (alertText) {
             auto additonalData = JSON::Object::create();
-            additonalData->setString("text"_s, alertText.value());
+            additonalData->setString("text"_s, alertText.value().impl());
             errorResult.setAdditionalErrorData(WTF::move(additonalData));
         }
         completionHandler(WTF::move(errorResult));
@@ -460,11 +460,11 @@ void Session::go(const String& url, Function<void(CommandResult&&)>&& completion
         }
 
         auto parameters = JSON::Object::create();
-        parameters->setString("handle"_s, uncheckedTopLevelBrowsingContext());
-        parameters->setString("url"_s, url);
+        parameters->setString("handle"_s, uncheckedTopLevelBrowsingContext().impl());
+        parameters->setString("url"_s, url.impl());
         setPageLoadTimeoutParameter(parameters.get());
         if (auto pageLoadStrategy = pageLoadStrategyString())
-            parameters->setString("pageLoadStrategy"_s, pageLoadStrategy.value());
+            parameters->setString("pageLoadStrategy"_s, pageLoadStrategy.value().impl());
         m_host->sendCommandToBackend("navigateBrowsingContext"_s, WTF::move(parameters), [this, protectedThis, completionHandler = WTF::move(completionHandler)](SessionHost::CommandResponse&& response) mutable {
             if (response.isError) {
                 completionHandler(CommandResult::fail(WTF::move(response.responseObject)));
@@ -489,7 +489,7 @@ void Session::getCurrentURL(Function<void(CommandResult&&)>&& completionHandler)
         }
 
         auto parameters = JSON::Object::create();
-        parameters->setString("handle"_s, uncheckedTopLevelBrowsingContext());
+        parameters->setString("handle"_s, uncheckedTopLevelBrowsingContext().impl());
         m_host->sendCommandToBackend("getBrowsingContext"_s, WTF::move(parameters), [protectedThis, completionHandler = WTF::move(completionHandler)](SessionHost::CommandResponse&& response) {
             if (response.isError || !response.responseObject) {
                 completionHandler(CommandResult::fail(WTF::move(response.responseObject)));
@@ -502,13 +502,13 @@ void Session::getCurrentURL(Function<void(CommandResult&&)>&& completionHandler)
                 return;
             }
 
-            auto url = browsingContext->getString("url"_s);
+            String url = browsingContext->getString("url"_s);
             if (!url) {
                 completionHandler(CommandResult::fail(CommandResult::ErrorCode::UnknownError, "Could not retrieve URL from browsing context"_s));
                 return;
             }
 
-            completionHandler(CommandResult::success(JSON::Value::create(url)));
+            completionHandler(CommandResult::success(JSON::Value::create(url.impl())));
         });
     });
 }
@@ -526,10 +526,10 @@ void Session::back(Function<void(CommandResult&&)>&& completionHandler)
             return;
         }
         auto parameters = JSON::Object::create();
-        parameters->setString("handle"_s, uncheckedTopLevelBrowsingContext());
+        parameters->setString("handle"_s, uncheckedTopLevelBrowsingContext().impl());
         setPageLoadTimeoutParameter(parameters.get());
         if (auto pageLoadStrategy = pageLoadStrategyString())
-            parameters->setString("pageLoadStrategy"_s, pageLoadStrategy.value());
+            parameters->setString("pageLoadStrategy"_s, pageLoadStrategy.value().impl());
         m_host->sendCommandToBackend("goBackInBrowsingContext"_s, WTF::move(parameters), [this, protectedThis, completionHandler = WTF::move(completionHandler)](SessionHost::CommandResponse&& response) mutable {
             if (response.isError) {
                 completionHandler(CommandResult::fail(WTF::move(response.responseObject)));
@@ -553,10 +553,10 @@ void Session::forward(Function<void(CommandResult&&)>&& completionHandler)
             return;
         }
         auto parameters = JSON::Object::create();
-        parameters->setString("handle"_s, uncheckedTopLevelBrowsingContext());
+        parameters->setString("handle"_s, uncheckedTopLevelBrowsingContext().impl());
         setPageLoadTimeoutParameter(parameters.get());
         if (auto pageLoadStrategy = pageLoadStrategyString())
-            parameters->setString("pageLoadStrategy"_s, pageLoadStrategy.value());
+            parameters->setString("pageLoadStrategy"_s, pageLoadStrategy.value().impl());
         m_host->sendCommandToBackend("goForwardInBrowsingContext"_s, WTF::move(parameters), [this, protectedThis, completionHandler = WTF::move(completionHandler)](SessionHost::CommandResponse&& response) mutable {
             if (response.isError) {
                 completionHandler(CommandResult::fail(WTF::move(response.responseObject)));
@@ -580,10 +580,10 @@ void Session::refresh(Function<void(CommandResult&&)>&& completionHandler)
             return;
         }
         auto parameters = JSON::Object::create();
-        parameters->setString("handle"_s, uncheckedTopLevelBrowsingContext());
+        parameters->setString("handle"_s, uncheckedTopLevelBrowsingContext().impl());
         setPageLoadTimeoutParameter(parameters.get());
         if (auto pageLoadStrategy = pageLoadStrategyString())
-            parameters->setString("pageLoadStrategy"_s, pageLoadStrategy.value());
+            parameters->setString("pageLoadStrategy"_s, pageLoadStrategy.value().impl());
         m_host->sendCommandToBackend("reloadBrowsingContext"_s, WTF::move(parameters), [this, protectedThis, completionHandler = WTF::move(completionHandler)](SessionHost::CommandResponse&& response) mutable {
             if (response.isError) {
                 completionHandler(CommandResult::fail(WTF::move(response.responseObject)));
@@ -607,7 +607,7 @@ void Session::getTitle(Function<void(CommandResult&&)>&& completionHandler)
             return;
         }
         auto parameters = JSON::Object::create();
-        parameters->setString("browsingContextHandle"_s, uncheckedTopLevelBrowsingContext());
+        parameters->setString("browsingContextHandle"_s, uncheckedTopLevelBrowsingContext().impl());
         parameters->setString("function"_s, "function() { return document.title; }"_s);
         parameters->setArray("arguments"_s, JSON::Array::create());
         m_host->sendCommandToBackend("evaluateJavaScriptFunction"_s, WTF::move(parameters), [protectedThis, completionHandler = WTF::move(completionHandler)](SessionHost::CommandResponse&& response) {
@@ -641,7 +641,7 @@ void Session::getWindowHandle(Function<void(CommandResult&&)>&& completionHandle
     }
 
     auto parameters = JSON::Object::create();
-    parameters->setString("handle"_s, uncheckedTopLevelBrowsingContext());
+    parameters->setString("handle"_s, uncheckedTopLevelBrowsingContext().impl());
     m_host->sendCommandToBackend("getBrowsingContext"_s, WTF::move(parameters), [protectedThis = Ref { *this }, completionHandler = WTF::move(completionHandler)](SessionHost::CommandResponse&& response) {
         if (response.isError || !response.responseObject) {
             completionHandler(CommandResult::fail(WTF::move(response.responseObject)));
@@ -654,20 +654,20 @@ void Session::getWindowHandle(Function<void(CommandResult&&)>&& completionHandle
             return;
         }
 
-        auto handle = browsingContext->getString("handle"_s);
+        String handle = browsingContext->getString("handle"_s);
         if (!handle) {
             completionHandler(CommandResult::fail(CommandResult::ErrorCode::UnknownError, "Could not retrieve browsing context handle"_s));
             return;
         }
 
-        completionHandler(CommandResult::success(JSON::Value::create(handle)));
+        completionHandler(CommandResult::success(JSON::Value::create(handle.impl())));
     });
 }
 
 void Session::closeTopLevelBrowsingContext(const String& toplevelBrowsingContext, Function<void(CommandResult&&)>&& completionHandler)
 {
     auto parameters = JSON::Object::create();
-    parameters->setString("handle"_s, toplevelBrowsingContext);
+    parameters->setString("handle"_s, toplevelBrowsingContext.impl());
     m_host->sendCommandToBackend("closeBrowsingContext"_s, WTF::move(parameters), [this, protectedThis = Ref { *this }, completionHandler = WTF::move(completionHandler)](SessionHost::CommandResponse&& response) mutable {
         if (!m_host->isConnected()) {
             // Closing the browsing context made the browser quit.
@@ -717,8 +717,8 @@ void Session::closeWindow(Function<void(CommandResult&&)>&& completionHandler)
 void Session::switchToBrowsingContext(const String& toplevelBrowsingContext, const String& browsingContext, Function<void(CommandResult&&)>&& completionHandler)
 {
     auto parameters = JSON::Object::create();
-    parameters->setString("browsingContextHandle"_s, toplevelBrowsingContext);
-    parameters->setString("frameHandle"_s, browsingContext);
+    parameters->setString("browsingContextHandle"_s, toplevelBrowsingContext.impl());
+    parameters->setString("frameHandle"_s, browsingContext.impl());
     m_host->sendCommandToBackend("switchToBrowsingContext"_s, WTF::move(parameters), [completionHandler = WTF::move(completionHandler)](SessionHost::CommandResponse&& response) {
         if (response.isError) {
             completionHandler(CommandResult::fail(WTF::move(response.responseObject)));
@@ -762,13 +762,13 @@ void Session::getWindowHandles(Function<void(CommandResult&&)>&& completionHandl
                 return;
             }
 
-            auto handle = browsingContext->getString("handle"_s);
+            String handle = browsingContext->getString("handle"_s);
             if (!handle) {
                 completionHandler(CommandResult::fail(CommandResult::ErrorCode::UnknownError, "No handle returned for browsing context"_s));
                 return;
             }
 
-            windowHandles->pushString(handle);
+            windowHandles->pushString(handle.impl());
         }
         completionHandler(CommandResult::success(WTF::move(windowHandles)));
     });
@@ -798,7 +798,7 @@ void Session::newWindow(std::optional<String> typeHint, Function<void(CommandRes
                 return;
             }
 
-            auto handle = response.responseObject->getString("handle"_s);
+            String handle = response.responseObject->getString("handle"_s);
             if (!handle) {
                 completionHandler(CommandResult::fail(CommandResult::ErrorCode::UnknownError, "No handle returned for the new browsing context"_s));
                 return;
@@ -811,7 +811,7 @@ void Session::newWindow(std::optional<String> typeHint, Function<void(CommandRes
             }
 
             auto result = JSON::Object::create();
-            result->setString("handle"_s, handle);
+            result->setString("handle"_s, handle.impl());
             result->setString("type"_s, presentation == "Window"_s ? "window"_s : "tab"_s);
             completionHandler(CommandResult::success(WTF::move(result)));
         });
@@ -840,9 +840,9 @@ void Session::switchToFrame(RefPtr<JSON::Value>&& frameID, Function<void(Command
             return;
         }
         auto parameters = JSON::Object::create();
-        parameters->setString("browsingContextHandle"_s, uncheckedTopLevelBrowsingContext());
+        parameters->setString("browsingContextHandle"_s, uncheckedTopLevelBrowsingContext().impl());
         if (m_currentBrowsingContext)
-            parameters->setString("frameHandle"_s, m_currentBrowsingContext.value());
+            parameters->setString("frameHandle"_s, m_currentBrowsingContext.value().impl());
 
         if (auto frameIndex = frameID->asInteger()) {
             if (*frameIndex < 0 || *frameIndex > std::numeric_limits<unsigned short>::max()) {
@@ -853,7 +853,7 @@ void Session::switchToFrame(RefPtr<JSON::Value>&& frameID, Function<void(Command
         } else {
             String frameElementID = extractElementID(*frameID);
             ASSERT(!frameElementID.isEmpty());
-            parameters->setString("nodeHandle"_s, frameElementID);
+            parameters->setString("nodeHandle"_s, frameElementID.impl());
         }
 
         m_host->sendCommandToBackend("resolveChildFrameHandle"_s, WTF::move(parameters), [this, protectedThis, completionHandler = WTF::move(completionHandler)](SessionHost::CommandResponse&& response) mutable {
@@ -862,7 +862,7 @@ void Session::switchToFrame(RefPtr<JSON::Value>&& frameID, Function<void(Command
                 return;
             }
 
-            auto frameHandle = response.responseObject->getString("result"_s);
+            String frameHandle = response.responseObject->getString("result"_s);
             if (!frameHandle) {
                 completionHandler(CommandResult::fail(CommandResult::ErrorCode::UnknownError, "Could not resolve child frame handle"_s));
                 return;
@@ -909,7 +909,7 @@ void Session::switchToParentFrame(Function<void(CommandResult&&)>&& completionHa
 void Session::getToplevelBrowsingContextRect(Function<void(CommandResult&&)>&& completionHandler)
 {
     auto parameters = JSON::Object::create();
-    parameters->setString("handle"_s, uncheckedTopLevelBrowsingContext());
+    parameters->setString("handle"_s, uncheckedTopLevelBrowsingContext().impl());
     m_host->sendCommandToBackend("getBrowsingContext"_s, WTF::move(parameters), [protectedThis = Ref { *this }, completionHandler = WTF::move(completionHandler)](SessionHost::CommandResponse&& response) {
         if (response.isError || !response.responseObject) {
             completionHandler(CommandResult::fail(WTF::move(response.responseObject)));
@@ -997,7 +997,7 @@ void Session::setWindowRect(std::optional<double> x, std::optional<double> y, st
         }
 
         auto parameters = JSON::Object::create();
-        parameters->setString("handle"_s, uncheckedTopLevelBrowsingContext());
+        parameters->setString("handle"_s, uncheckedTopLevelBrowsingContext().impl());
         if (x && y) {
             auto windowOrigin = JSON::Object::create();
             windowOrigin->setDouble("x"_s, x.value());
@@ -1034,7 +1034,7 @@ void Session::maximizeWindow(Function<void(CommandResult&&)>&& completionHandler
         }
 
         auto parameters = JSON::Object::create();
-        parameters->setString("handle"_s, uncheckedTopLevelBrowsingContext());
+        parameters->setString("handle"_s, uncheckedTopLevelBrowsingContext().impl());
         m_host->sendCommandToBackend("maximizeWindowOfBrowsingContext"_s, WTF::move(parameters), [this, protectedThis, completionHandler = WTF::move(completionHandler)](SessionHost::CommandResponse&& response) mutable {
             if (response.isError) {
                 completionHandler(CommandResult::fail(WTF::move(response.responseObject)));
@@ -1059,7 +1059,7 @@ void Session::minimizeWindow(Function<void(CommandResult&&)>&& completionHandler
         }
 
         auto parameters = JSON::Object::create();
-        parameters->setString("handle"_s, uncheckedTopLevelBrowsingContext());
+        parameters->setString("handle"_s, uncheckedTopLevelBrowsingContext().impl());
         m_host->sendCommandToBackend("hideWindowOfBrowsingContext"_s, WTF::move(parameters), [this, protectedThis, completionHandler = WTF::move(completionHandler)](SessionHost::CommandResponse&& response) mutable {
             if (response.isError) {
                 completionHandler(CommandResult::fail(WTF::move(response.responseObject)));
@@ -1084,7 +1084,7 @@ void Session::fullscreenWindow(Function<void(CommandResult&&)>&& completionHandl
         }
 
         auto parameters = JSON::Object::create();
-        parameters->setString("browsingContextHandle"_s, uncheckedTopLevelBrowsingContext());
+        parameters->setString("browsingContextHandle"_s, uncheckedTopLevelBrowsingContext().impl());
         parameters->setString("function"_s, StringImpl::createWithoutCopying(EnterFullscreenJavaScript));
         parameters->setArray("arguments"_s, JSON::Array::create());
         parameters->setBoolean("expectsImplicitCallbackArgument"_s, true);
@@ -1121,19 +1121,19 @@ RefPtr<JSON::Object> Session::createElement(RefPtr<JSON::Value>&& valueMoveIn)
     if (!valueObject)
         return nullptr;
 
-    auto elementID = valueObject->getString(makeString("session-node-"_s, id()));
+    String elementID = valueObject->getString(makeString("session-node-"_s, id()));
     if (!elementID)
         return nullptr;
 
     auto elementObject = JSON::Object::create();
-    elementObject->setString(webElementIdentifier(), elementID);
+    elementObject->setString(webElementIdentifier().impl(), elementID.impl());
     return elementObject;
 }
 
 Ref<JSON::Object> Session::createElement(const String& elementID)
 {
     auto elementObject = JSON::Object::create();
-    elementObject->setString(makeString("session-node-"_s, id()), elementID);
+    elementObject->setString(makeString("session-node-"_s, id()).releaseImpl(), elementID.impl());
     return elementObject;
 }
 
@@ -1147,12 +1147,12 @@ RefPtr<JSON::Object> Session::createShadowRoot(RefPtr<JSON::Value>&& valueMoveIn
     if (!valueObject)
         return nullptr;
 
-    auto elementID = valueObject->getString(makeString("session-node-"_s, id()));
+    String elementID = valueObject->getString(makeString("session-node-"_s, id()));
     if (!elementID)
         return nullptr;
 
     auto elementObject = JSON::Object::create();
-    elementObject->setString(shadowRootIdentifier(), elementID);
+    elementObject->setString(shadowRootIdentifier().impl(), elementID.impl());
     return elementObject;
 }
 
@@ -1168,7 +1168,7 @@ String Session::extractElementID(const JSON::Value& value)
     if (!valueObject)
         return emptyString();
 
-    auto elementID = valueObject->getString(webElementIdentifier());
+    String elementID = valueObject->getString(webElementIdentifier());
     if (!elementID)
         return emptyString();
 
@@ -1228,9 +1228,9 @@ void Session::computeElementLayout(const String& elementID, OptionSet<ElementLay
 {
 
     auto parameters = JSON::Object::create();
-    parameters->setString("browsingContextHandle"_s, uncheckedTopLevelBrowsingContext());
-    parameters->setString("frameHandle"_s, m_currentBrowsingContext.value_or(emptyString()));
-    parameters->setString("nodeHandle"_s, elementID);
+    parameters->setString("browsingContextHandle"_s, uncheckedTopLevelBrowsingContext().impl());
+    parameters->setString("frameHandle"_s, m_currentBrowsingContext.value_or(emptyString()).releaseImpl());
+    parameters->setString("nodeHandle"_s, elementID.impl());
     parameters->setBoolean("scrollIntoViewIfNeeded"_s, options.contains(ElementLayoutOption::ScrollIntoViewIfNeeded));
     parameters->setString("coordinateSystem"_s, options.contains(ElementLayoutOption::UseViewportCoordinates) ? "LayoutViewport"_s : "Page"_s);
     m_host->sendCommandToBackend("computeElementLayout"_s, WTF::move(parameters), [protectedThis = Ref { *this }, completionHandler = WTF::move(completionHandler)](SessionHost::CommandResponse&& response) mutable {
@@ -1308,19 +1308,19 @@ void Session::findElements(const String& strategy, const String& selector, FindE
             return;
         }
         auto arguments = JSON::Array::create();
-        arguments->pushString(JSON::Value::create(strategy)->toJSONString());
+        arguments->pushString(JSON::Value::create(strategy.impl())->toJSONString().releaseImpl());
         if (rootElementID.isEmpty())
-            arguments->pushString(JSON::Value::null()->toJSONString());
+            arguments->pushString(JSON::Value::null()->toJSONString().releaseImpl());
         else
-            arguments->pushString(createElement(rootElementID)->toJSONString());
-        arguments->pushString(JSON::Value::create(selector)->toJSONString());
-        arguments->pushString(JSON::Value::create(mode == FindElementsMode::Single)->toJSONString());
-        arguments->pushString(JSON::Value::create(m_implicitWaitTimeout)->toJSONString());
+            arguments->pushString(createElement(rootElementID)->toJSONString().releaseImpl());
+        arguments->pushString(JSON::Value::create(selector.impl())->toJSONString().releaseImpl());
+        arguments->pushString(JSON::Value::create(mode == FindElementsMode::Single)->toJSONString().releaseImpl());
+        arguments->pushString(JSON::Value::create(m_implicitWaitTimeout)->toJSONString().releaseImpl());
 
         auto parameters = JSON::Object::create();
-        parameters->setString("browsingContextHandle"_s, uncheckedTopLevelBrowsingContext());
+        parameters->setString("browsingContextHandle"_s, uncheckedTopLevelBrowsingContext().impl());
         if (m_currentBrowsingContext)
-            parameters->setString("frameHandle"_s, m_currentBrowsingContext.value());
+            parameters->setString("frameHandle"_s, m_currentBrowsingContext.value().impl());
         parameters->setString("function"_s, StringImpl::createWithoutCopying(FindNodesJavaScript));
         parameters->setArray("arguments"_s, WTF::move(arguments));
         parameters->setBoolean("expectsImplicitCallbackArgument"_s, true);
@@ -1396,9 +1396,9 @@ void Session::getActiveElement(Function<void(CommandResult&&)>&& completionHandl
             return;
         }
         auto parameters = JSON::Object::create();
-        parameters->setString("browsingContextHandle"_s, uncheckedTopLevelBrowsingContext());
+        parameters->setString("browsingContextHandle"_s, uncheckedTopLevelBrowsingContext().impl());
         if (m_currentBrowsingContext)
-            parameters->setString("frameHandle"_s, m_currentBrowsingContext.value());
+            parameters->setString("frameHandle"_s, m_currentBrowsingContext.value().impl());
         parameters->setString("function"_s, "function() { return document.activeElement; }"_s);
         parameters->setArray("arguments"_s, JSON::Array::create());
         m_host->sendCommandToBackend("evaluateJavaScriptFunction"_s, WTF::move(parameters), [this, protectedThis, completionHandler = WTF::move(completionHandler)](SessionHost::CommandResponse&& response) {
@@ -1443,12 +1443,12 @@ void Session::getElementShadowRoot(const String& elementID, Function<void(Comman
         }
 
         auto arguments = JSON::Array::create();
-        arguments->pushString(createElement(elementID)->toJSONString());
+        arguments->pushString(createElement(elementID)->toJSONString().releaseImpl());
 
         auto parameters = JSON::Object::create();
-        parameters->setString("browsingContextHandle"_s, uncheckedTopLevelBrowsingContext());
+        parameters->setString("browsingContextHandle"_s, uncheckedTopLevelBrowsingContext().impl());
         if (m_currentBrowsingContext)
-            parameters->setString("frameHandle"_s, m_currentBrowsingContext.value());
+            parameters->setString("frameHandle"_s, m_currentBrowsingContext.value().impl());
         parameters->setString("function"_s, "function(element) { return element.shadowRoot; }"_s);
         parameters->setArray("arguments"_s, WTF::move(arguments));
         m_host->sendCommandToBackend("evaluateJavaScriptFunction"_s, WTF::move(parameters), [this, protectedThis, completionHandler = WTF::move(completionHandler)](SessionHost::CommandResponse&& response) {
@@ -1492,13 +1492,13 @@ void Session::isElementSelected(const String& elementID, Function<void(CommandRe
             return;
         }
         auto arguments = JSON::Array::create();
-        arguments->pushString(createElement(elementID)->toJSONString());
-        arguments->pushString(JSON::Value::create(makeString("selected"_s))->toJSONString());
+        arguments->pushString(createElement(elementID)->toJSONString().releaseImpl());
+        arguments->pushString(JSON::Value::create("selected"_s)->toJSONString().releaseImpl());
 
         auto parameters = JSON::Object::create();
-        parameters->setString("browsingContextHandle"_s, uncheckedTopLevelBrowsingContext());
+        parameters->setString("browsingContextHandle"_s, uncheckedTopLevelBrowsingContext().impl());
         if (m_currentBrowsingContext)
-            parameters->setString("frameHandle"_s, m_currentBrowsingContext.value());
+            parameters->setString("frameHandle"_s, m_currentBrowsingContext.value().impl());
         parameters->setString("function"_s, StringImpl::createWithoutCopying(ElementAttributeJavaScript));
         parameters->setArray("arguments"_s, WTF::move(arguments));
         m_host->sendCommandToBackend("evaluateJavaScriptFunction"_s, WTF::move(parameters), [protectedThis, completionHandler = WTF::move(completionHandler)](SessionHost::CommandResponse&& response) {
@@ -1524,7 +1524,7 @@ void Session::isElementSelected(const String& elementID, Function<void(CommandRe
                 return;
             }
 
-            auto booleanResult = resultValue->asString();
+            String booleanResult = resultValue->asString();
             if (!booleanResult || booleanResult != "true"_s) {
                 completionHandler(CommandResult::fail(CommandResult::ErrorCode::UnknownError, "Element selection state is not a boolean"_s));
                 return;
@@ -1548,12 +1548,12 @@ void Session::getElementText(const String& elementID, Function<void(CommandResul
             return;
         }
         auto arguments = JSON::Array::create();
-        arguments->pushString(createElement(elementID)->toJSONString());
+        arguments->pushString(createElement(elementID)->toJSONString().releaseImpl());
 
         auto parameters = JSON::Object::create();
-        parameters->setString("browsingContextHandle"_s, uncheckedTopLevelBrowsingContext());
+        parameters->setString("browsingContextHandle"_s, uncheckedTopLevelBrowsingContext().impl());
         if (m_currentBrowsingContext)
-            parameters->setString("frameHandle"_s, m_currentBrowsingContext.value());
+            parameters->setString("frameHandle"_s, m_currentBrowsingContext.value().impl());
         // FIXME: Add an atom to properly implement this instead of just using innerText.
         parameters->setString("function"_s, StringImpl::createWithoutCopying(ElementTextJavaScript));
         parameters->setArray("arguments"_s, WTF::move(arguments));
@@ -1593,12 +1593,12 @@ void Session::getElementTagName(const String& elementID, Function<void(CommandRe
             return;
         }
         auto arguments = JSON::Array::create();
-        arguments->pushString(createElement(elementID)->toJSONString());
+        arguments->pushString(createElement(elementID)->toJSONString().releaseImpl());
 
         auto parameters = JSON::Object::create();
-        parameters->setString("browsingContextHandle"_s, uncheckedTopLevelBrowsingContext());
+        parameters->setString("browsingContextHandle"_s, uncheckedTopLevelBrowsingContext().impl());
         if (m_currentBrowsingContext)
-            parameters->setString("frameHandle"_s, m_currentBrowsingContext.value());
+            parameters->setString("frameHandle"_s, m_currentBrowsingContext.value().impl());
         parameters->setString("function"_s, "function(element) { return element.prefix ? element.prefix + ':' + element.localName : element.localName }"_s);
         parameters->setArray("arguments"_s, WTF::move(arguments));
         m_host->sendCommandToBackend("evaluateJavaScriptFunction"_s, WTF::move(parameters), [protectedThis, completionHandler = WTF::move(completionHandler)](SessionHost::CommandResponse&& response) {
@@ -1664,12 +1664,12 @@ void Session::isElementEnabled(const String& elementID, Function<void(CommandRes
             return;
         }
         auto arguments = JSON::Array::create();
-        arguments->pushString(createElement(elementID)->toJSONString());
+        arguments->pushString(createElement(elementID)->toJSONString().releaseImpl());
 
         auto parameters = JSON::Object::create();
-        parameters->setString("browsingContextHandle"_s, uncheckedTopLevelBrowsingContext());
+        parameters->setString("browsingContextHandle"_s, uncheckedTopLevelBrowsingContext().impl());
         if (m_currentBrowsingContext)
-            parameters->setString("frameHandle"_s, m_currentBrowsingContext.value());
+            parameters->setString("frameHandle"_s, m_currentBrowsingContext.value().impl());
         parameters->setString("function"_s, StringImpl::createWithoutCopying(ElementEnabledJavaScript));
         parameters->setArray("arguments"_s, WTF::move(arguments));
         m_host->sendCommandToBackend("evaluateJavaScriptFunction"_s, WTF::move(parameters), [protectedThis, completionHandler = WTF::move(completionHandler)](SessionHost::CommandResponse&& response) {
@@ -1708,22 +1708,22 @@ void Session::getComputedRole(const String& elementID, Function<void(CommandResu
             return;
         }
         auto parameters = JSON::Object::create();
-        parameters->setString("browsingContextHandle"_s, uncheckedTopLevelBrowsingContext());
-        parameters->setString("frameHandle"_s, m_currentBrowsingContext.value_or(emptyString()));
-        parameters->setString("nodeHandle"_s, elementID);
+        parameters->setString("browsingContextHandle"_s, uncheckedTopLevelBrowsingContext().impl());
+        parameters->setString("frameHandle"_s, m_currentBrowsingContext.value_or(emptyString()).releaseImpl());
+        parameters->setString("nodeHandle"_s, elementID.impl());
         m_host->sendCommandToBackend("getComputedRole"_s, WTF::move(parameters), [protectedThis, completionHandler = WTF::move(completionHandler)](SessionHost::CommandResponse&& response) {
             if (response.isError || !response.responseObject) {
                 completionHandler(CommandResult::fail(WTF::move(response.responseObject)));
                 return;
             }
 
-            auto valueString = response.responseObject->getString("role"_s);
+            String valueString = response.responseObject->getString("role"_s);
             if (!valueString) {
                 completionHandler(CommandResult::fail(CommandResult::ErrorCode::UnknownError, "Could not retrieve computed role from browsing context"_s));
                 return;
             }
 
-            auto resultValue = JSON::Value::create(valueString);
+            auto resultValue = JSON::Value::create(valueString.impl());
             completionHandler(CommandResult::success(WTF::move(resultValue)));
         });
     });
@@ -1742,8 +1742,8 @@ void Session::consumeUserActivation(Function<void(CommandResult&&)>&& completion
             return;
         }
         auto parameters = JSON::Object::create();
-        parameters->setString("browsingContextHandle"_s, uncheckedTopLevelBrowsingContext());
-        parameters->setString("frameHandle"_s, m_currentBrowsingContext.value_or(emptyString()));
+        parameters->setString("browsingContextHandle"_s, uncheckedTopLevelBrowsingContext().impl());
+        parameters->setString("frameHandle"_s, m_currentBrowsingContext.value_or(emptyString()).releaseImpl());
         m_host->sendCommandToBackend("consumeUserActivation"_s, WTF::move(parameters), [protectedThis, completionHandler = WTF::move(completionHandler)](SessionHost::CommandResponse&& response) {
             if (response.isError || !response.responseObject) {
                 completionHandler(CommandResult::fail(WTF::move(response.responseObject)));
@@ -1775,22 +1775,22 @@ void Session::getComputedLabel(const String& elementID, Function<void(CommandRes
             return;
         }
         auto parameters = JSON::Object::create();
-        parameters->setString("browsingContextHandle"_s, uncheckedTopLevelBrowsingContext());
-        parameters->setString("frameHandle"_s, m_currentBrowsingContext.value_or(emptyString()));
-        parameters->setString("nodeHandle"_s, elementID);
+        parameters->setString("browsingContextHandle"_s, uncheckedTopLevelBrowsingContext().impl());
+        parameters->setString("frameHandle"_s, m_currentBrowsingContext.value_or(emptyString()).releaseImpl());
+        parameters->setString("nodeHandle"_s, elementID.impl());
         m_host->sendCommandToBackend("getComputedLabel"_s, WTF::move(parameters), [protectedThis, completionHandler = WTF::move(completionHandler)](SessionHost::CommandResponse&& response) {
             if (response.isError || !response.responseObject) {
                 completionHandler(CommandResult::fail(WTF::move(response.responseObject)));
                 return;
             }
 
-            auto valueString = response.responseObject->getString("label"_s);
+            String valueString = response.responseObject->getString("label"_s);
             if (!valueString) {
                 completionHandler(CommandResult::fail(CommandResult::ErrorCode::UnknownError, "Could not retrieve computed label from browsing context"_s));
                 return;
             }
 
-            auto resultValue = JSON::Value::create(valueString);
+            auto resultValue = JSON::Value::create(valueString.impl());
             completionHandler(CommandResult::success(WTF::move(resultValue)));
         });
     });
@@ -1809,12 +1809,12 @@ void Session::isElementDisplayed(const String& elementID, Function<void(CommandR
             return;
         }
         auto arguments = JSON::Array::create();
-        arguments->pushString(createElement(elementID)->toJSONString());
+        arguments->pushString(createElement(elementID)->toJSONString().releaseImpl());
 
         auto parameters = JSON::Object::create();
-        parameters->setString("browsingContextHandle"_s, uncheckedTopLevelBrowsingContext());
+        parameters->setString("browsingContextHandle"_s, uncheckedTopLevelBrowsingContext().impl());
         if (m_currentBrowsingContext)
-            parameters->setString("frameHandle"_s, m_currentBrowsingContext.value());
+            parameters->setString("frameHandle"_s, m_currentBrowsingContext.value().impl());
         parameters->setString("function"_s, StringImpl::createWithoutCopying(ElementDisplayedJavaScript));
         parameters->setArray("arguments"_s, WTF::move(arguments));
         m_host->sendCommandToBackend("evaluateJavaScriptFunction"_s, WTF::move(parameters), [protectedThis, completionHandler = WTF::move(completionHandler)](SessionHost::CommandResponse&& response) {
@@ -1853,13 +1853,13 @@ void Session::getElementAttribute(const String& elementID, const String& attribu
             return;
         }
         auto arguments = JSON::Array::create();
-        arguments->pushString(createElement(elementID)->toJSONString());
-        arguments->pushString(JSON::Value::create(attribute)->toJSONString());
+        arguments->pushString(createElement(elementID)->toJSONString().releaseImpl());
+        arguments->pushString(JSON::Value::create(attribute.impl())->toJSONString().releaseImpl());
 
         auto parameters = JSON::Object::create();
-        parameters->setString("browsingContextHandle"_s, uncheckedTopLevelBrowsingContext());
+        parameters->setString("browsingContextHandle"_s, uncheckedTopLevelBrowsingContext().impl());
         if (m_currentBrowsingContext)
-            parameters->setString("frameHandle"_s, m_currentBrowsingContext.value());
+            parameters->setString("frameHandle"_s, m_currentBrowsingContext.value().impl());
         parameters->setString("function"_s, StringImpl::createWithoutCopying(ElementAttributeJavaScript));
         parameters->setArray("arguments"_s, WTF::move(arguments));
         m_host->sendCommandToBackend("evaluateJavaScriptFunction"_s, WTF::move(parameters), [protectedThis, completionHandler = WTF::move(completionHandler)](SessionHost::CommandResponse&& response) {
@@ -1898,13 +1898,13 @@ void Session::getElementProperty(const String& elementID, const String& property
             return;
         }
         auto arguments = JSON::Array::create();
-        arguments->pushString(createElement(elementID)->toJSONString());
+        arguments->pushString(createElement(elementID)->toJSONString().releaseImpl());
 
         auto parameters = JSON::Object::create();
-        parameters->setString("browsingContextHandle"_s, uncheckedTopLevelBrowsingContext());
+        parameters->setString("browsingContextHandle"_s, uncheckedTopLevelBrowsingContext().impl());
         if (m_currentBrowsingContext)
-            parameters->setString("frameHandle"_s, m_currentBrowsingContext.value());
-        parameters->setString("function"_s, makeString("function(element) { return element."_s, property, "; }"_s));
+            parameters->setString("frameHandle"_s, m_currentBrowsingContext.value().impl());
+        parameters->setString("function"_s, makeString("function(element) { return element."_s, property, "; }"_s).releaseImpl());
         parameters->setArray("arguments"_s, WTF::move(arguments));
         m_host->sendCommandToBackend("evaluateJavaScriptFunction"_s, WTF::move(parameters), [protectedThis, completionHandler = WTF::move(completionHandler)](SessionHost::CommandResponse&& response) {
             if (response.isError || !response.responseObject) {
@@ -1942,13 +1942,13 @@ void Session::getElementCSSValue(const String& elementID, const String& cssPrope
             return;
         }
         auto arguments = JSON::Array::create();
-        arguments->pushString(createElement(elementID)->toJSONString());
+        arguments->pushString(createElement(elementID)->toJSONString().releaseImpl());
 
         auto parameters = JSON::Object::create();
-        parameters->setString("browsingContextHandle"_s, uncheckedTopLevelBrowsingContext());
+        parameters->setString("browsingContextHandle"_s, uncheckedTopLevelBrowsingContext().impl());
         if (m_currentBrowsingContext)
-            parameters->setString("frameHandle"_s, m_currentBrowsingContext.value());
-        parameters->setString("function"_s, makeString("function(element) { return document.defaultView.getComputedStyle(element).getPropertyValue('"_s, cssProperty, "'); }"_s));
+            parameters->setString("frameHandle"_s, m_currentBrowsingContext.value().impl());
+        parameters->setString("function"_s, makeString("function(element) { return document.defaultView.getComputedStyle(element).getPropertyValue('"_s, cssProperty, "'); }"_s).releaseImpl());
         parameters->setArray("arguments"_s, WTF::move(arguments));
         m_host->sendCommandToBackend("evaluateJavaScriptFunction"_s, WTF::move(parameters), [protectedThis, completionHandler = WTF::move(completionHandler)](SessionHost::CommandResponse&& response) {
             if (response.isError || !response.responseObject) {
@@ -1997,8 +1997,8 @@ void Session::waitForNavigationToComplete(Function<void(CommandResult&&)>&& comp
     }
 
     auto resolveParameters = JSON::Object::create();
-    resolveParameters->setString("browsingContextHandle"_s, uncheckedTopLevelBrowsingContext());
-    resolveParameters->setString("frameHandle"_s, m_currentBrowsingContext.value());
+    resolveParameters->setString("browsingContextHandle"_s, uncheckedTopLevelBrowsingContext().impl());
+    resolveParameters->setString("frameHandle"_s, m_currentBrowsingContext.value().impl());
     m_host->sendCommandToBackend("resolveBrowsingContext"_s, WTF::move(resolveParameters), [this, protectedThis = Ref { *this }, completionHandler = WTF::move(completionHandler)](SessionHost::CommandResponse&& response) mutable {
         if (response.isError) {
             auto result = CommandResult::fail(WTF::move(response.responseObject));
@@ -2011,12 +2011,12 @@ void Session::waitForNavigationToComplete(Function<void(CommandResult&&)>&& comp
         }
 
         auto parameters = JSON::Object::create();
-        parameters->setString("browsingContextHandle"_s, uncheckedTopLevelBrowsingContext());
+        parameters->setString("browsingContextHandle"_s, uncheckedTopLevelBrowsingContext().impl());
         if (m_currentBrowsingContext)
-            parameters->setString("frameHandle"_s, m_currentBrowsingContext.value());
+            parameters->setString("frameHandle"_s, m_currentBrowsingContext.value().impl());
         setPageLoadTimeoutParameter(parameters.get());
         if (auto pageLoadStrategy = pageLoadStrategyString())
-            parameters->setString("pageLoadStrategy"_s, pageLoadStrategy.value());
+            parameters->setString("pageLoadStrategy"_s, pageLoadStrategy.value().impl());
         m_host->sendCommandToBackend("waitForNavigationToComplete"_s, WTF::move(parameters), [this, protectedThis, completionHandler = WTF::move(completionHandler)](SessionHost::CommandResponse&& response) {
             if (response.isError) {
                 auto result = CommandResult::fail(WTF::move(response.responseObject));
@@ -2033,7 +2033,7 @@ void Session::waitForNavigationToComplete(Function<void(CommandResult&&)>&& comp
 void Session::elementIsFileUpload(const String& elementID, Function<void(CommandResult&&)>&& completionHandler)
 {
     auto arguments = JSON::Array::create();
-    arguments->pushString(createElement(elementID)->toJSONString());
+    arguments->pushString(createElement(elementID)->toJSONString().releaseImpl());
 
     static constexpr auto isFileUploadScript =
         "function(element) {"
@@ -2043,9 +2043,9 @@ void Session::elementIsFileUpload(const String& elementID, Function<void(Command
         "}"_s;
 
     auto parameters = JSON::Object::create();
-    parameters->setString("browsingContextHandle"_s, uncheckedTopLevelBrowsingContext());
+    parameters->setString("browsingContextHandle"_s, uncheckedTopLevelBrowsingContext().impl());
     if (m_currentBrowsingContext)
-        parameters->setString("frameHandle"_s, m_currentBrowsingContext.value());
+        parameters->setString("frameHandle"_s, m_currentBrowsingContext.value().impl());
     parameters->setString("function"_s, isFileUploadScript);
     parameters->setArray("arguments"_s, WTF::move(arguments));
     m_host->sendCommandToBackend("evaluateJavaScriptFunction"_s, WTF::move(parameters), [protectedThis = Ref { *this }, completionHandler = WTF::move(completionHandler)](SessionHost::CommandResponse&& response) {
@@ -2093,9 +2093,9 @@ std::optional<Session::FileUploadType> Session::parseElementIsFileUploadResult(c
 void Session::selectOptionElement(const String& elementID, Function<void(CommandResult&&)>&& completionHandler)
 {
     auto parameters = JSON::Object::create();
-    parameters->setString("browsingContextHandle"_s, uncheckedTopLevelBrowsingContext());
-    parameters->setString("frameHandle"_s, m_currentBrowsingContext.value_or(emptyString()));
-    parameters->setString("nodeHandle"_s, elementID);
+    parameters->setString("browsingContextHandle"_s, uncheckedTopLevelBrowsingContext().impl());
+    parameters->setString("frameHandle"_s, m_currentBrowsingContext.value_or(emptyString()).releaseImpl());
+    parameters->setString("nodeHandle"_s, elementID.impl());
     m_host->sendCommandToBackend("selectOptionElement"_s, WTF::move(parameters), [protectedThis = Ref { *this }, completionHandler = WTF::move(completionHandler)](SessionHost::CommandResponse&& response) {
         if (response.isError) {
             completionHandler(CommandResult::fail(WTF::move(response.responseObject)));
@@ -2145,7 +2145,7 @@ void Session::elementClick(const String& elementID, Function<void(CommandResult&
                 getElementTagName(elementID, [this, elementID, inViewCenter = WTF::move(inViewCenter), completionHandler = WTF::move(completionHandler)](CommandResult&& result) mutable {
                     bool isOptionElement = false;
                     if (!result.isError()) {
-                        auto tagName = result.result()->asString();
+                        String tagName = result.result()->asString();
                         if (!!tagName)
                             isOptionElement = tagName == "option"_s;
                     }
@@ -2171,7 +2171,7 @@ void Session::elementClick(const String& elementID, Function<void(CommandResult&
 void Session::elementIsEditable(const String& elementID, Function<void(CommandResult&&)>&& completionHandler)
 {
     auto arguments = JSON::Array::create();
-    arguments->pushString(createElement(elementID)->toJSONString());
+    arguments->pushString(createElement(elementID)->toJSONString().releaseImpl());
 
     static constexpr auto isEditableScript =
         "function(element) {"
@@ -2191,9 +2191,9 @@ void Session::elementIsEditable(const String& elementID, Function<void(CommandRe
         "}"_s;
 
     auto parameters = JSON::Object::create();
-    parameters->setString("browsingContextHandle"_s, uncheckedTopLevelBrowsingContext());
+    parameters->setString("browsingContextHandle"_s, uncheckedTopLevelBrowsingContext().impl());
     if (m_currentBrowsingContext)
-        parameters->setString("frameHandle"_s, m_currentBrowsingContext.value());
+        parameters->setString("frameHandle"_s, m_currentBrowsingContext.value().impl());
     parameters->setString("function"_s, isEditableScript);
     parameters->setArray("arguments"_s, WTF::move(arguments));
     m_host->sendCommandToBackend("evaluateJavaScriptFunction"_s, WTF::move(parameters), [protectedThis = Ref { *this }, completionHandler = WTF::move(completionHandler)](SessionHost::CommandResponse&& response) {
@@ -2254,12 +2254,12 @@ void Session::elementClear(const String& elementID, Function<void(CommandResult&
                     return;
                 }
                 auto arguments = JSON::Array::create();
-                arguments->pushString(createElement(elementID)->toJSONString());
+                arguments->pushString(createElement(elementID)->toJSONString().releaseImpl());
 
                 auto parameters = JSON::Object::create();
-                parameters->setString("browsingContextHandle"_s, uncheckedTopLevelBrowsingContext());
+                parameters->setString("browsingContextHandle"_s, uncheckedTopLevelBrowsingContext().impl());
                 if (m_currentBrowsingContext)
-                    parameters->setString("frameHandle"_s, m_currentBrowsingContext.value());
+                    parameters->setString("frameHandle"_s, m_currentBrowsingContext.value().impl());
                 parameters->setString("function"_s, StringImpl::createWithoutCopying(FormElementClearJavaScript));
                 parameters->setArray("arguments"_s, WTF::move(arguments));
                 m_host->sendCommandToBackend("evaluateJavaScriptFunction"_s, WTF::move(parameters), [protectedThis, completionHandler = WTF::move(completionHandler)](SessionHost::CommandResponse&& response) {
@@ -2293,13 +2293,13 @@ void Session::setInputFileUploadFiles(const String& elementID, const String& tex
             completionHandler(CommandResult::fail(CommandResult::ErrorCode::InvalidArgument));
             return;
         }
-        filenames->pushString(file);
+        filenames->pushString(file.impl());
     }
 
     auto parameters = JSON::Object::create();
-    parameters->setString("browsingContextHandle"_s, uncheckedTopLevelBrowsingContext());
-    parameters->setString("frameHandle"_s, m_currentBrowsingContext.value_or(emptyString()));
-    parameters->setString("nodeHandle"_s, elementID);
+    parameters->setString("browsingContextHandle"_s, uncheckedTopLevelBrowsingContext().impl());
+    parameters->setString("frameHandle"_s, m_currentBrowsingContext.value_or(emptyString()).releaseImpl());
+    parameters->setString("nodeHandle"_s, elementID.impl());
     parameters->setArray("filenames"_s, WTF::move(filenames));
     m_host->sendCommandToBackend("setFilesForInputFileUpload"_s, WTF::move(parameters), [protectedThis = Ref { *this }, elementID, completionHandler = WTF::move(completionHandler)](SessionHost::CommandResponse&& response) mutable {
         if (response.isError) {
@@ -2507,11 +2507,11 @@ void Session::elementSendKeys(const String& elementID, const String& text, Funct
                     "}"_s;
 
                 auto arguments = JSON::Array::create();
-                arguments->pushString(createElement(elementID)->toJSONString());
+                arguments->pushString(createElement(elementID)->toJSONString().releaseImpl());
                 auto parameters = JSON::Object::create();
-                parameters->setString("browsingContextHandle"_s, uncheckedTopLevelBrowsingContext());
+                parameters->setString("browsingContextHandle"_s, uncheckedTopLevelBrowsingContext().impl());
                 if (m_currentBrowsingContext)
-                    parameters->setString("frameHandle"_s, m_currentBrowsingContext.value());
+                    parameters->setString("frameHandle"_s, m_currentBrowsingContext.value().impl());
                 parameters->setString("function"_s, focusScript);
                 parameters->setArray("arguments"_s, WTF::move(arguments));
                 m_host->sendCommandToBackend("evaluateJavaScriptFunction"_s, WTF::move(parameters), [this, protectedThis, fileUploadType, elementID, text, completionHandler = WTF::move(completionHandler)](SessionHost::CommandResponse&& response) mutable {
@@ -2582,7 +2582,7 @@ void Session::getPageSource(Function<void(CommandResult&&)>&& completionHandler)
             return;
         }
         auto parameters = JSON::Object::create();
-        parameters->setString("browsingContextHandle"_s, uncheckedTopLevelBrowsingContext());
+        parameters->setString("browsingContextHandle"_s, uncheckedTopLevelBrowsingContext().impl());
         parameters->setString("function"_s, "function() { return document.documentElement.outerHTML; }"_s);
         parameters->setArray("arguments"_s, JSON::Array::create());
         m_host->sendCommandToBackend("evaluateJavaScriptFunction"_s, WTF::move(parameters), [protectedThis, completionHandler = WTF::move(completionHandler)](SessionHost::CommandResponse&& response) {
@@ -2650,7 +2650,7 @@ void Session::executeScript(const String& script, RefPtr<JSON::Array>&& argument
         for (unsigned i = 0; i < argumentsLength; ++i) {
             auto argument = replaceReferences(argumentsArray->get(i));
             if (argument) [[likely]]
-                arguments->pushString(argument.value()->toJSONString());
+                arguments->pushString(argument.value()->toJSONString().releaseImpl());
             else {
                 completionHandler(WTF::move(argument.error()));
                 return;
@@ -2658,10 +2658,10 @@ void Session::executeScript(const String& script, RefPtr<JSON::Array>&& argument
         }
 
         auto parameters = JSON::Object::create();
-        parameters->setString("browsingContextHandle"_s, uncheckedTopLevelBrowsingContext());
+        parameters->setString("browsingContextHandle"_s, uncheckedTopLevelBrowsingContext().impl());
         if (m_currentBrowsingContext)
-            parameters->setString("frameHandle"_s, m_currentBrowsingContext.value());
-        parameters->setString("function"_s, makeString("function(){\n"_s, script, "\n}"_s));
+            parameters->setString("frameHandle"_s, m_currentBrowsingContext.value().impl());
+        parameters->setString("function"_s, makeString("function(){\n"_s, script, "\n}"_s).releaseImpl());
         parameters->setArray("arguments"_s, WTF::move(arguments));
         if (mode == ExecuteScriptMode::Async)
             parameters->setBoolean("expectsImplicitCallbackArgument"_s, true);
@@ -2731,12 +2731,12 @@ static String mouseInteractionForAutomation(MouseInteraction interaction)
 void Session::performMouseInteraction(int x, int y, MouseButton button, MouseInteraction interaction, Function<void(CommandResult&&)>&& completionHandler)
 {
     auto parameters = JSON::Object::create();
-    parameters->setString("handle"_s, uncheckedTopLevelBrowsingContext());
+    parameters->setString("handle"_s, uncheckedTopLevelBrowsingContext().impl());
     auto position = JSON::Object::create();
     position->setInteger("x"_s, x);
     position->setInteger("y"_s, y);
     parameters->setObject("position"_s, WTF::move(position));
-    parameters->setString("button"_s, mouseButtonForAutomation(button));
+    parameters->setString("button"_s, mouseButtonForAutomation(button).impl());
     switch (interaction) {
     case MouseInteraction::Move:
         parameters->setString("interaction"_s, "Move"_s);
@@ -2767,7 +2767,7 @@ void Session::performMouseInteraction(int x, int y, MouseButton button, MouseInt
 void Session::performKeyboardInteractions(Vector<KeyboardInteraction>&& interactions, Function<void(CommandResult&&)>&& completionHandler)
 {
     auto parameters = JSON::Object::create();
-    parameters->setString("handle"_s, uncheckedTopLevelBrowsingContext());
+    parameters->setString("handle"_s, uncheckedTopLevelBrowsingContext().impl());
     auto interactionsArray = JSON::Array::create();
     for (const auto& interaction : interactions) {
         auto interactionObject = JSON::Object::create();
@@ -2783,9 +2783,9 @@ void Session::performKeyboardInteractions(Vector<KeyboardInteraction>&& interact
             break;
         }
         if (interaction.key)
-            interactionObject->setString("key"_s, interaction.key.value());
+            interactionObject->setString("key"_s, interaction.key.value().impl());
         if (interaction.text)
-            interactionObject->setString("text"_s, interaction.text.value());
+            interactionObject->setString("text"_s, interaction.text.value().impl());
         interactionsArray->pushObject(WTF::move(interactionObject));
     }
     parameters->setArray("interactions"_s, WTF::move(interactionsArray));
@@ -2810,11 +2810,11 @@ static std::optional<Session::Cookie> parseAutomationCookie(const JSON::Object& 
     if (!cookie.value)
         return std::nullopt;
 
-    auto path = cookieObject.getString("path"_s);
+    String path = cookieObject.getString("path"_s);
     if (!!path)
         cookie.path = path;
 
-    auto domain = cookieObject.getString("domain"_s);
+    String domain = cookieObject.getString("domain"_s);
     if (!!domain)
         cookie.domain = domain;
 
@@ -2832,7 +2832,7 @@ static std::optional<Session::Cookie> parseAutomationCookie(const JSON::Object& 
             cookie.expiry = *expiry;
     }
 
-    auto sameSite = cookieObject.getString("sameSite"_s);
+    String sameSite = cookieObject.getString("sameSite"_s);
     if (!!sameSite)
         cookie.sameSite = sameSite;
 
@@ -2842,27 +2842,27 @@ static std::optional<Session::Cookie> parseAutomationCookie(const JSON::Object& 
 static Ref<JSON::Object> builtAutomationCookie(const Session::Cookie& cookie)
 {
     auto cookieObject = JSON::Object::create();
-    cookieObject->setString("name"_s, cookie.name);
-    cookieObject->setString("value"_s, cookie.value);
-    cookieObject->setString("path"_s, cookie.path.value_or("/"_s));
-    cookieObject->setString("domain"_s, cookie.domain.value_or(emptyString()));
+    cookieObject->setString("name"_s, cookie.name.impl());
+    cookieObject->setString("value"_s, cookie.value.impl());
+    cookieObject->setString("path"_s, cookie.path.value_or("/"_s).releaseImpl());
+    cookieObject->setString("domain"_s, cookie.domain.value_or(emptyString()).releaseImpl());
     cookieObject->setBoolean("secure"_s, cookie.secure.value_or(false));
     cookieObject->setBoolean("httpOnly"_s, cookie.httpOnly.value_or(false));
     cookieObject->setBoolean("session"_s, !cookie.expiry);
     cookieObject->setDouble("expires"_s, cookie.expiry.value_or(0));
-    cookieObject->setString("sameSite"_s, cookie.sameSite.value_or("Lax"_s));
+    cookieObject->setString("sameSite"_s, cookie.sameSite.value_or("Lax"_s).releaseImpl());
     return cookieObject;
 }
 
 static Ref<JSON::Object> serializeCookie(const Session::Cookie& cookie)
 {
     auto cookieObject = JSON::Object::create();
-    cookieObject->setString("name"_s, cookie.name);
-    cookieObject->setString("value"_s, cookie.value);
+    cookieObject->setString("name"_s, cookie.name.impl());
+    cookieObject->setString("value"_s, cookie.value.impl());
     if (cookie.path)
-        cookieObject->setString("path"_s, cookie.path.value());
+        cookieObject->setString("path"_s, cookie.path.value().impl());
     if (cookie.domain)
-        cookieObject->setString("domain"_s, cookie.domain.value());
+        cookieObject->setString("domain"_s, cookie.domain.value().impl());
     if (cookie.secure)
         cookieObject->setBoolean("secure"_s, cookie.secure.value());
     if (cookie.httpOnly)
@@ -2870,7 +2870,7 @@ static Ref<JSON::Object> serializeCookie(const Session::Cookie& cookie)
     if (cookie.expiry)
         cookieObject->setInteger("expiry"_s, cookie.expiry.value());
     if (cookie.sameSite)
-        cookieObject->setString("sameSite"_s, cookie.sameSite.value());
+        cookieObject->setString("sameSite"_s, cookie.sameSite.value().impl());
     return cookieObject;
 }
 
@@ -2888,7 +2888,7 @@ void Session::getAllCookies(Function<void(CommandResult&&)>&& completionHandler)
         }
 
         auto parameters = JSON::Object::create();
-        parameters->setString("browsingContextHandle"_s, uncheckedTopLevelBrowsingContext());
+        parameters->setString("browsingContextHandle"_s, uncheckedTopLevelBrowsingContext().impl());
         m_host->sendCommandToBackend("getAllCookies"_s, WTF::move(parameters), [protectedThis, completionHandler = WTF::move(completionHandler)](SessionHost::CommandResponse&& response) mutable {
             if (response.isError || !response.responseObject) {
                 completionHandler(CommandResult::fail(WTF::move(response.responseObject)));
@@ -2932,7 +2932,7 @@ void Session::getNamedCookie(const String& name, Function<void(CommandResult&&)>
         auto cookiesArray = result.result()->asArray();
         for (unsigned i = 0; i < cookiesArray->length(); ++i) {
             auto cookieObject = cookiesArray->get(i)->asObject();
-            auto cookieName = cookieObject->getString("name"_s);
+            String cookieName = cookieObject->getString("name"_s);
             if (cookieName == name) {
                 completionHandler(CommandResult::success(WTF::move(cookieObject)));
                 return;
@@ -2955,7 +2955,7 @@ void Session::addCookie(const Cookie& cookie, Function<void(CommandResult&&)>&& 
             return;
         }
         auto parameters = JSON::Object::create();
-        parameters->setString("browsingContextHandle"_s, uncheckedTopLevelBrowsingContext());
+        parameters->setString("browsingContextHandle"_s, uncheckedTopLevelBrowsingContext().impl());
         parameters->setObject("cookie"_s, WTF::move(cookie));
         m_host->sendCommandToBackend("addSingleCookie"_s, WTF::move(parameters), [protectedThis, completionHandler = WTF::move(completionHandler)](SessionHost::CommandResponse&& response) {
             if (response.isError) {
@@ -2980,8 +2980,8 @@ void Session::deleteCookie(const String& name, Function<void(CommandResult&&)>&&
             return;
         }
         auto parameters = JSON::Object::create();
-        parameters->setString("browsingContextHandle"_s, uncheckedTopLevelBrowsingContext());
-        parameters->setString("cookieName"_s, name);
+        parameters->setString("browsingContextHandle"_s, uncheckedTopLevelBrowsingContext().impl());
+        parameters->setString("cookieName"_s, name.impl());
         m_host->sendCommandToBackend("deleteSingleCookie"_s, WTF::move(parameters), [protectedThis, completionHandler = WTF::move(completionHandler)](SessionHost::CommandResponse&& response) {
             if (response.isError) {
                 completionHandler(CommandResult::fail(WTF::move(response.responseObject)));
@@ -3005,7 +3005,7 @@ void Session::deleteAllCookies(Function<void(CommandResult&&)>&& completionHandl
             return;
         }
         auto parameters = JSON::Object::create();
-        parameters->setString("browsingContextHandle"_s, uncheckedTopLevelBrowsingContext());
+        parameters->setString("browsingContextHandle"_s, uncheckedTopLevelBrowsingContext().impl());
         m_host->sendCommandToBackend("deleteAllCookies"_s, WTF::move(parameters), [protectedThis, completionHandler = WTF::move(completionHandler)](SessionHost::CommandResponse&& response) {
             if (response.isError) {
                 completionHandler(CommandResult::fail(WTF::move(response.responseObject)));
@@ -3088,9 +3088,9 @@ void Session::performActions(Vector<Vector<Action>>&& actionsByTick, Function<vo
         }
 
         auto parameters = JSON::Object::create();
-        parameters->setString("handle"_s, uncheckedTopLevelBrowsingContext());
+        parameters->setString("handle"_s, uncheckedTopLevelBrowsingContext().impl());
         if (m_currentBrowsingContext)
-            parameters->setString("frameHandle"_s, m_currentBrowsingContext.value());
+            parameters->setString("frameHandle"_s, m_currentBrowsingContext.value().impl());
 
         HashSet<String> inputSourcesSet;
         auto steps = JSON::Array::create();
@@ -3100,7 +3100,7 @@ void Session::performActions(Vector<Vector<Action>>&& actionsByTick, Function<vo
                 inputSourcesSet.add(action.id);
                 auto state = JSON::Object::create();
                 auto& currentState = inputSourceState(action.id);
-                state->setString("sourceId"_s, action.id);
+                state->setString("sourceId"_s, action.id.impl());
                 switch (action.type) {
                 case Action::Type::None:
                     if (action.duration)
@@ -3125,7 +3125,7 @@ void Session::performActions(Vector<Vector<Action>>&& actionsByTick, Function<vo
                         location->setInteger("y"_s, action.y.value());
                         state->setObject("location"_s, WTF::move(location));
                         if (action.origin->type == PointerOrigin::Type::Element)
-                            state->setString("nodeHandle"_s, action.origin->elementID.value());
+                            state->setString("nodeHandle"_s, action.origin->elementID.value().impl());
                         currentState.mouseInteraction = MouseInteraction::Move;
                         [[fallthrough]];
                     }
@@ -3142,9 +3142,9 @@ void Session::performActions(Vector<Vector<Action>>&& actionsByTick, Function<vo
                         ASSERT_NOT_REACHED();
                     }
                     if (currentState.pressedButton)
-                        state->setString("pressedButton"_s, mouseButtonForAutomation(currentState.pressedButton.value()));
+                        state->setString("pressedButton"_s, mouseButtonForAutomation(currentState.pressedButton.value()).impl());
                     if (currentState.mouseInteraction)
-                        state->setString("mouseInteraction"_s, mouseInteractionForAutomation(currentState.mouseInteraction.value()));
+                        state->setString("mouseInteraction"_s, mouseInteractionForAutomation(currentState.mouseInteraction.value()).impl());
                     break;
                 }
                 case Action::Type::Key:
@@ -3182,17 +3182,17 @@ void Session::performActions(Vector<Vector<Action>>&& actionsByTick, Function<vo
                         // 'pressedCharKey' is deprecated and conveys only one key. It is also sent so
                         // that backends without 'pressedCharKeys' support receive the most recently
                         // pressed key.
-                        state->setString("pressedCharKey"_s, currentState.pressedKeys.last());
+                        state->setString("pressedCharKey"_s, currentState.pressedKeys.last().impl());
                         Ref<JSON::Array> charKeys = JSON::Array::create();
                         for (const auto& charKey : currentState.pressedKeys)
-                            charKeys->pushString(charKey);
+                            charKeys->pushString(charKey.impl());
                         state->setArray("pressedCharKeys"_s, WTF::move(charKeys));
                     }
                     if (!currentState.pressedVirtualKeys.isEmpty()) {
                         // FIXME: support parsing and tracking multiple virtual keys.
                         Ref<JSON::Array> virtualKeys = JSON::Array::create();
                         for (const auto& virtualKey : currentState.pressedVirtualKeys)
-                            virtualKeys->pushString(virtualKey);
+                            virtualKeys->pushString(virtualKey.impl());
                         state->setArray("pressedVirtualKeys"_s, WTF::move(virtualKeys));
                     }
                     break;
@@ -3215,7 +3215,7 @@ void Session::performActions(Vector<Vector<Action>>&& actionsByTick, Function<vo
                         state->setObject("delta"_s, WTF::move(delta));
 
                         if (action.origin->type == PointerOrigin::Type::Element)
-                            state->setString("nodeHandle"_s, action.origin->elementID.value());
+                            state->setString("nodeHandle"_s, action.origin->elementID.value().impl());
                         [[fallthrough]];
                     }
                     case Action::Subtype::Pause:
@@ -3244,7 +3244,7 @@ void Session::performActions(Vector<Vector<Action>>&& actionsByTick, Function<vo
         for (const auto& id : inputSourcesSet) {
             const auto& inputSource = m_activeInputSources.get(id);
             auto inputSourceObject = JSON::Object::create();
-            inputSourceObject->setString("sourceId"_s, id);
+            inputSourceObject->setString("sourceId"_s, id.impl());
             inputSourceObject->setString("sourceType"_s, automationSourceType(inputSource));
             inputSources->pushObject(WTF::move(inputSourceObject));
         }
@@ -3271,7 +3271,7 @@ void Session::releaseActions(Function<void(CommandResult&&)>&& completionHandler
     m_inputStateTable.clear();
 
     auto parameters = JSON::Object::create();
-    parameters->setString("handle"_s, uncheckedTopLevelBrowsingContext());
+    parameters->setString("handle"_s, uncheckedTopLevelBrowsingContext().impl());
     m_host->sendCommandToBackend("cancelInteractionSequence"_s, WTF::move(parameters), [protectedThis = Ref { *this }, completionHandler = WTF::move(completionHandler)](SessionHost::CommandResponse&& response) {
         if (response.isError) {
             completionHandler(CommandResult::fail(WTF::move(response.responseObject)));
@@ -3289,7 +3289,7 @@ void Session::dismissAlert(Function<void(CommandResult&&)>&& completionHandler)
     }
 
     auto parameters = JSON::Object::create();
-    parameters->setString("browsingContextHandle"_s, uncheckedTopLevelBrowsingContext());
+    parameters->setString("browsingContextHandle"_s, uncheckedTopLevelBrowsingContext().impl());
     m_host->sendCommandToBackend("dismissCurrentJavaScriptDialog"_s, WTF::move(parameters), [protectedThis = Ref { *this }, completionHandler = WTF::move(completionHandler)](SessionHost::CommandResponse&& response) {
         if (response.isError) {
             completionHandler(CommandResult::fail(WTF::move(response.responseObject)));
@@ -3307,7 +3307,7 @@ void Session::acceptAlert(Function<void(CommandResult&&)>&& completionHandler)
     }
 
     auto parameters = JSON::Object::create();
-    parameters->setString("browsingContextHandle"_s, uncheckedTopLevelBrowsingContext());
+    parameters->setString("browsingContextHandle"_s, uncheckedTopLevelBrowsingContext().impl());
     m_host->sendCommandToBackend("acceptCurrentJavaScriptDialog"_s, WTF::move(parameters), [protectedThis = Ref { *this }, completionHandler = WTF::move(completionHandler)](SessionHost::CommandResponse&& response) {
         if (response.isError) {
             completionHandler(CommandResult::fail(WTF::move(response.responseObject)));
@@ -3325,20 +3325,20 @@ void Session::getAlertText(Function<void(CommandResult&&)>&& completionHandler)
     }
 
     auto parameters = JSON::Object::create();
-    parameters->setString("browsingContextHandle"_s, uncheckedTopLevelBrowsingContext());
+    parameters->setString("browsingContextHandle"_s, uncheckedTopLevelBrowsingContext().impl());
     m_host->sendCommandToBackend("messageOfCurrentJavaScriptDialog"_s, WTF::move(parameters), [protectedThis = Ref { *this }, completionHandler = WTF::move(completionHandler)](SessionHost::CommandResponse&& response) {
         if (response.isError || !response.responseObject) {
             completionHandler(CommandResult::fail(WTF::move(response.responseObject)));
             return;
         }
 
-        auto valueString = response.responseObject->getString("message"_s);
+        String valueString = response.responseObject->getString("message"_s);
         if (!valueString) {
             completionHandler(CommandResult::fail(CommandResult::ErrorCode::UnknownError, "Could not retrieve alert text from browsing context"_s));
             return;
         }
 
-        completionHandler(CommandResult::success(JSON::Value::create(valueString)));
+        completionHandler(CommandResult::success(JSON::Value::create(valueString.impl())));
     });
 }
 
@@ -3350,8 +3350,8 @@ void Session::sendAlertText(const String& text, Function<void(CommandResult&&)>&
     }
 
     auto parameters = JSON::Object::create();
-    parameters->setString("browsingContextHandle"_s, uncheckedTopLevelBrowsingContext());
-    parameters->setString("userInput"_s, text);
+    parameters->setString("browsingContextHandle"_s, uncheckedTopLevelBrowsingContext().impl());
+    parameters->setString("userInput"_s, text.impl());
     m_host->sendCommandToBackend("setUserInputForCurrentJavaScriptPrompt"_s, WTF::move(parameters), [protectedThis = Ref { *this }, completionHandler = WTF::move(completionHandler)](SessionHost::CommandResponse&& response) {
         if (response.isError) {
             completionHandler(CommandResult::fail(WTF::move(response.responseObject)));
@@ -3374,11 +3374,11 @@ void Session::takeScreenshot(std::optional<String> elementID, std::optional<bool
             return;
         }
         auto parameters = JSON::Object::create();
-        parameters->setString("handle"_s, uncheckedTopLevelBrowsingContext());
+        parameters->setString("handle"_s, uncheckedTopLevelBrowsingContext().impl());
         if (m_currentBrowsingContext)
-            parameters->setString("frameHandle"_s, m_currentBrowsingContext.value());
+            parameters->setString("frameHandle"_s, m_currentBrowsingContext.value().impl());
         if (elementID)
-            parameters->setString("nodeHandle"_s, elementID.value());
+            parameters->setString("nodeHandle"_s, elementID.value().impl());
         parameters->setBoolean("clipToViewport"_s, true);
         if (scrollIntoView.value_or(false))
             parameters->setBoolean("scrollIntoViewIfNeeded"_s, true);
@@ -3388,13 +3388,13 @@ void Session::takeScreenshot(std::optional<String> elementID, std::optional<bool
                 return;
             }
 
-            auto data = response.responseObject->getString("data"_s);
+            String data = response.responseObject->getString("data"_s);
             if (!data) {
                 completionHandler(CommandResult::fail(CommandResult::ErrorCode::UnknownError, "Could not retrieve screenshot data from browsing context"_s));
                 return;
             }
 
-            completionHandler(CommandResult::success(JSON::Value::create(data)));
+            completionHandler(CommandResult::success(JSON::Value::create(data.impl())));
         });
     });
 }
@@ -3459,7 +3459,7 @@ void Session::dispatchBidiMessage(RefPtr<JSON::Object>&& messageMoveIn)
 void Session::relayBidiCommand(const String& message, unsigned commandId, Function<void(WebSocketMessageHandler::Message&&)>&& completionHandler)
 {
     auto parameters = JSON::Object::create();
-    parameters->setString("message"_s, message);
+    parameters->setString("message"_s, message.impl());
     m_host->sendCommandToBackend("processBidiMessage"_s, WTF::move(parameters), [protectedThis = Ref { *this }, completionHandler = WTF::move(completionHandler), commandId](SessionHost::CommandResponse&& response) {
         if (response.isError) {
             auto errorCode = CommandResult::ErrorCode::UnknownError;

@@ -110,7 +110,7 @@ static void forEachValidOrigin(JSON::Array& candidates, const WellKnownOriginLis
         if (examined >= policy.maxCandidates)
             break;
 
-        auto candidateString = candidate->asString();
+        String candidateString = candidate->asString();
         if (!candidateString)
             continue;
 

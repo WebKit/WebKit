@@ -194,11 +194,11 @@ static Ref<JSON::Object> toJSONObject(GVariant* variant)
     while (g_variant_iter_loop(&iter, "{&sv}", &key, &value)) {
         const GVariantType* type = g_variant_get_type(value);
         if (type && g_variant_type_equal(type, G_VARIANT_TYPE_VARDICT))
-            jsonObject->setObject(String::fromLatin1(key), toJSONObject(value));
+            jsonObject->setObject(String::fromLatin1(key).releaseImpl(), toJSONObject(value));
         else if (type && g_variant_type_equal(type, G_VARIANT_TYPE_STRING))
-            jsonObject->setString(String::fromLatin1(key), String::fromLatin1(g_variant_get_string(value, nullptr)));
+            jsonObject->setString(String::fromLatin1(key).releaseImpl(), String::fromLatin1(g_variant_get_string(value, nullptr)).releaseImpl());
         else if (type && g_variant_type_equal(type, G_VARIANT_TYPE_DOUBLE))
-            jsonObject->setDouble(String::fromLatin1(key), g_variant_get_double(value));
+            jsonObject->setDouble(String::fromLatin1(key).releaseImpl(), g_variant_get_double(value));
     }
     return jsonObject;
 }
@@ -276,7 +276,7 @@ void UIScriptControllerGtk::sendEventStream(JSStringRef eventsJSON, JSValueRef c
             break;
         }
 
-        auto eventTypeString = eventObject->getString("type"_s);
+        String eventTypeString = eventObject->getString("type"_s);
         if (!eventTypeString) {
             SAFE_WTFLOGALWAYS("Failed to find type key in %s", eventTypeString);
             break;
@@ -286,11 +286,11 @@ void UIScriptControllerGtk::sendEventStream(JSStringRef eventsJSON, JSValueRef c
             auto phase = WheelEventPhase::NoPhase;
             auto momentumPhase = WheelEventPhase::NoPhase;
 
-            auto phaseString = eventObject->getString("phase"_s);
+            String phaseString = eventObject->getString("phase"_s);
             if (!phaseString.isNull())
                 phase = wheelEventPhaseFromString(phaseString);
 
-            auto momentumPhaseString = eventObject->getString("momentumPhase"_s);
+            String momentumPhaseString = eventObject->getString("momentumPhase"_s);
             if (!momentumPhaseString.isNull()) {
                 momentumPhase = wheelEventPhaseFromString(momentumPhaseString);
                 if (momentumPhase == WheelEventPhase::Cancelled || momentumPhase == WheelEventPhase::MayBegin) {

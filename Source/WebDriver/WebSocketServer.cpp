@@ -173,9 +173,9 @@ WebSocketMessageHandler::Message WebSocketMessageHandler::Message::fail(CommandR
         reply->setInteger("id"_s, *commandId);
 
     if (errorMessage)
-        reply->setString("message"_s, *errorMessage);
+        reply->setString("message"_s, errorMessage->impl());
 
-    reply->setString("error"_s, CommandResult::errorCodeToString(errorCode));
+    reply->setString("error"_s, CommandResult::errorCodeToString(errorCode).impl());
     reply->setString("type"_s, "error"_s);
 
     return { (connection ? (*connection) : nullptr), makeUTF8CString(reply->toJSONString()) };
@@ -185,7 +185,7 @@ WebSocketMessageHandler::Message WebSocketMessageHandler::Message::reply(const S
 {
     const Ref result = WTF::move(resultMoveIn);
     auto reply = JSON::Object::create();
-    reply->setString("type"_s, type);
+    reply->setString("type"_s, type.impl());
     reply->setInteger("id"_s, id);
 
     if (auto resultObject = result->asObject())
@@ -207,11 +207,11 @@ std::optional<Command> Command::fromData(const char* data, size_t dataLength)
     if (!messageObject)
         return std::nullopt;
 
-    auto id = messageObject->getString("id"_s);
+    String id = messageObject->getString("id"_s);
     if (!id)
         return std::nullopt;
 
-    auto method = messageObject->getString("method"_s);
+    String method = messageObject->getString("method"_s);
     if (!method)
         return std::nullopt;
 
@@ -261,12 +261,12 @@ void WebSocketServer::sendErrorResponse(WebSocketMessageHandler::Connection conn
     auto errorObject = JSON::Object::create();
 
     errorObject->setString("type"_s, "error"_s);
-    errorObject->setString("error"_s, CommandResult::errorCodeToString(errorCode));
-    errorObject->setString("message"_s, errorMessage);
+    errorObject->setString("error"_s, CommandResult::errorCodeToString(errorCode).impl());
+    errorObject->setString("message"_s, errorMessage.impl());
     if (commandId)
         errorObject->setInteger("id"_s, *commandId); // FIXME change to JSON::Value
     if (stacktrace)
-        errorObject->setString("stacktrace"_s, *stacktrace);
+        errorObject->setString("stacktrace"_s, stacktrace->impl());
 
     sendMessage(connection, errorObject->toJSONString());
 }

@@ -103,29 +103,29 @@ Ref<FormData> CSPViolationReportBody::createReportFormDataForViolation(bool uses
         // It looks like WPT expect the body for modern reports to use the same
         // syntax as the JSON object (not the hyphenated versions in the original
         // CSP spec.
-        cspReport->setString("documentURL"_s, documentURL());
+        cspReport->setString("documentURL"_s, documentURL().impl());
         cspReport->setString("disposition"_s, isReportOnly ? "report"_s : "enforce"_s);
-        cspReport->setString("referrer"_s, referrer());
-        cspReport->setString("effectiveDirective"_s, effectiveDirective());
-        cspReport->setString("blockedURL"_s, blockedURL());
-        cspReport->setString("originalPolicy"_s, originalPolicy());
+        cspReport->setString("referrer"_s, referrer().impl());
+        cspReport->setString("effectiveDirective"_s, effectiveDirective().impl());
+        cspReport->setString("blockedURL"_s, blockedURL().impl());
+        cspReport->setString("originalPolicy"_s, originalPolicy().impl());
         cspReport->setInteger("statusCode"_s, statusCode());
-        cspReport->setString("sample"_s, sample());
+        cspReport->setString("sample"_s, sample().impl());
         if (!sourceFile().isNull()) {
-            cspReport->setString("sourceFile"_s, sourceFile());
+            cspReport->setString("sourceFile"_s, sourceFile().impl());
             cspReport->setInteger("lineNumber"_s, lineNumber().value_or(0));
             cspReport->setInteger("columnNumber"_s, columnNumber().value_or(0));
         }
     } else {
-        cspReport->setString("document-uri"_s, documentURL());
-        cspReport->setString("referrer"_s, referrer());
-        cspReport->setString("violated-directive"_s, effectiveDirective());
-        cspReport->setString("effective-directive"_s, effectiveDirective());
-        cspReport->setString("original-policy"_s, originalPolicy());
-        cspReport->setString("blocked-uri"_s, blockedURL());
+        cspReport->setString("document-uri"_s, documentURL().impl());
+        cspReport->setString("referrer"_s, referrer().impl());
+        cspReport->setString("violated-directive"_s, effectiveDirective().impl());
+        cspReport->setString("effective-directive"_s, effectiveDirective().impl());
+        cspReport->setString("original-policy"_s, originalPolicy().impl());
+        cspReport->setString("blocked-uri"_s, blockedURL().impl());
         cspReport->setInteger("status-code"_s, statusCode());
         if (!sourceFile().isNull()) {
-            cspReport->setString("source-file"_s, sourceFile());
+            cspReport->setString("source-file"_s, sourceFile().impl());
             cspReport->setInteger("line-number"_s, lineNumber().value_or(0));
             cspReport->setInteger("column-number"_s, columnNumber().value_or(0));
         }
@@ -133,8 +133,8 @@ Ref<FormData> CSPViolationReportBody::createReportFormDataForViolation(bool uses
 
     // https://www.w3.org/TR/reporting-1/#queue-report, step 2.3.1.
     auto reportObject = JSON::Object::create();
-    reportObject->setString("type"_s, type());
-    reportObject->setString("url"_s, documentURL());
+    reportObject->setString("type"_s, type().impl());
+    reportObject->setString("url"_s, documentURL().impl());
     reportObject->setObject(usesReportTo ? "body"_s : "csp-report"_s, WTF::move(cspReport));
 
     return FormData::create(utf8Bytes(reportObject->toJSONString()));

@@ -36,7 +36,7 @@ namespace WebCore {
 Ref<JSON::Object> GPUVertexAttribute::toJSON() const
 {
     Ref json = JSON::Object::create();
-    json->setString("format"_s, convertEnumerationToString(format));
+    json->setString("format"_s, convertEnumerationToString(format).releaseImpl());
     json->setDouble("offset"_s, offset);
     json->setDouble("shaderLocation"_s, shaderLocation);
     return json;

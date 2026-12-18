@@ -36,7 +36,7 @@ namespace WebCore {
 Ref<JSON::Object> GPUBufferBindingLayout::toJSON() const
 {
     Ref json = JSON::Object::create();
-    json->setString("type"_s, convertEnumerationToString(type));
+    json->setString("type"_s, convertEnumerationToString(type).releaseImpl());
     json->setBoolean("hasDynamicOffset"_s, hasDynamicOffset);
     json->setDouble("minBindingSize"_s, minBindingSize);
     return json;

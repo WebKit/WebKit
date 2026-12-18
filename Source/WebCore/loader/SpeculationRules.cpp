@@ -178,7 +178,7 @@ static std::optional<SpeculationRules::Rule> parseSingleRule(const JSON::Object&
         "expects_no_vary_search"_s, "tag"_s
     };
     for (const auto& key : input.keys()) {
-        if (!allowedKeys->contains(key))
+        if (!allowedKeys->contains(key.get()))
             return std::nullopt;
     }
 

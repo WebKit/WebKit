@@ -345,7 +345,7 @@ void Code::appendIonGraphPass(ASCIILiteral passName)
     // Right now, IonGraph cannot handle LIR visualization well: it is assuming MIR <-> LIR one on one, but B3/Air has ability to optimize and change Air after lowering from B3.
     // For now, we render Air as MIR too.
     auto pass = JSON::Object::create();
-    pass->setString("name"_s, makeString("Air: "_s, passName));
+    pass->setString("name"_s, makeString("Air: "_s, passName).releaseImpl());
     {
         auto ionGraph = JSON::Object::create();
         auto ionBlocks = JSON::Array::create();

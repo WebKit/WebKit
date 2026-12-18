@@ -970,7 +970,7 @@ void CDMInstanceSessionFairPlayStreamingAVFObjC::updateLicense(const String&, Li
                 auto error = adoptNS([[NSError alloc] initWithDomain:@"org.webkit.eme" code:*errorCode userInfo:nil]);
                 [request processContentKeyResponseError:error.get()];
             } else if (hasPayload) {
-                auto payloadString = protect(payloadFindResults->value)->asString();
+                String payloadString = protect(payloadFindResults->value)->asString();
                 if (!payloadString)
                     return false;
                 auto payloadVector = base64Decode(payloadString);
