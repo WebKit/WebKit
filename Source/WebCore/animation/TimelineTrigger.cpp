@@ -49,9 +49,9 @@ static ResolvableTimelineRange defaultRange()
     };
 }
 
-Ref<TimelineTrigger> TimelineTrigger::create(const Styleable& declaringStyleable)
+Ref<TimelineTrigger> TimelineTrigger::create(const Style::ScopedName& name, const Styleable& declaringStyleable)
 {
-    return adoptRef(*new TimelineTrigger(declaringStyleable));
+    return adoptRef(*new TimelineTrigger(name, declaringStyleable));
 }
 
 ExceptionOr<Ref<TimelineTrigger>> TimelineTrigger::create(Document& document, Vector<TimelineTriggerRangeInit>&& rangeInits)
@@ -73,8 +73,9 @@ ExceptionOr<Ref<TimelineTrigger>> TimelineTrigger::create(Document& document, Ve
     return trigger;
 }
 
-TimelineTrigger::TimelineTrigger(const Styleable& declaringStyleable)
-    : m_declaringStyleable(declaringStyleable)
+TimelineTrigger::TimelineTrigger(const Style::ScopedName& name, const Styleable& declaringStyleable)
+    : m_name(name)
+    , m_declaringStyleable(declaringStyleable)
     , m_activationRange(defaultRange())
     , m_activeRange(defaultRange())
 {
@@ -92,6 +93,11 @@ TimelineTrigger::TimelineTrigger(Vector<Ref<TimelineTriggerRange>>&& ranges)
     m_timeline = range->timeline();
     m_activationRange = range->activationRange();
     m_activeRange = range->activeRange();
+}
+
+void TimelineTrigger::setScopeElement(const Element& element)
+{
+    m_scopeElement = WeakPtr { &element };
 }
 
 void TimelineTrigger::setSource(const Style::SingleAnimationTimeline& source)

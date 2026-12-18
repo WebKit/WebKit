@@ -31,7 +31,6 @@
 #include "StyleNameScope.h"
 #include "Styleable.h"
 #include "TimelineTrigger.h"
-#include <wtf/WeakHashMap.h>
 #include <wtf/WeakHashSet.h>
 #include <wtf/WeakRef.h>
 
@@ -46,7 +45,7 @@ struct SingleAnimationTimeline;
 }
 
 DECLARE_ALLOCATOR_WITH_HEAP_IDENTIFIER(AnimationTriggersController);
-class AnimationTriggersController final : public ScopedTimelines {
+class AnimationTriggersController final : public ScopedTimelines<TimelineTrigger> {
     WTF_DEPRECATED_MAKE_FAST_ALLOCATED_WITH_HEAP_IDENTIFIER(AnimationTriggersController, AnimationTriggersController);
     WTF_OVERRIDE_DELETE_FOR_CHECKED_PTR(AnimationTriggersController);
 public:
@@ -64,17 +63,14 @@ public:
 private:
     std::optional<Style::ScopedName> resolutionScopedNameForAnimation(const CSSAnimation&) const override;
     void syncAnimationWithScopedTimelines(CSSAnimation&) const override;
-    void scopedTimelineWasResolvedForAnimation(CSSAnimation&, RefPtr<ScrollTimeline>&&) const override;
-    Vector<Ref<WebAnimation>> animationsAssociatedWithTimeline(ScrollTimeline&) const override;
+    void scopedTimelineWasResolvedForAnimation(CSSAnimation&, RefPtr<TimelineTrigger>&&) const override;
     bool isAwaitingScopedTimelineResolution(const CSSAnimation&) const override;
 
-    RefPtr<TimelineTrigger> triggerForTimeline(ScrollTimeline&) const;
     void forEachTrigger(NOESCAPE const Function<bool(TimelineTrigger&)>&) const;
     void resolveNamedSources();
 
     WeakRef<Document, WeakPtrImplWithEventTargetData> m_document;
 
-    WeakHashMap<ScrollTimeline, Ref<TimelineTrigger>> m_triggers;
     WeakHashSet<TimelineTrigger> m_scriptOriginatedTriggers;
     WeakHashSet<TimelineTrigger> m_triggersPendingNamedSourceResolution;
     uint64_t m_namedTimelinesVersionForNamedSources { 0 };

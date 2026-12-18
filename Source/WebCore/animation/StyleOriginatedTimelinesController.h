@@ -51,7 +51,7 @@ struct ViewTimelineInsetItem;
 // https://drafts.csswg.org/scroll-animations-1/#timeline-scope
 
 DECLARE_ALLOCATOR_WITH_HEAP_IDENTIFIER(StyleOriginatedTimelinesController);
-class StyleOriginatedTimelinesController final : public ScopedTimelines {
+class StyleOriginatedTimelinesController final : public ScopedTimelines<ScrollTimeline> {
     WTF_DEPRECATED_MAKE_FAST_ALLOCATED_WITH_HEAP_IDENTIFIER(StyleOriginatedTimelinesController, StyleOriginatedTimelinesController);
     WTF_OVERRIDE_DELETE_FOR_CHECKED_PTR(StyleOriginatedTimelinesController);
 public:

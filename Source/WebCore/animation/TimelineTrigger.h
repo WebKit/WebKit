@@ -27,22 +27,25 @@
 
 #include <WebCore/AnimationTrigger.h>
 #include <WebCore/ResolvableTimelineRange.h>
+#include <WebCore/ScopedName.h>
 #include <WebCore/StyleSingleAnimationTimeline.h>
 #include <WebCore/Styleable.h>
 #include <WebCore/TimelineTriggerRange.h>
 #include <wtf/Ref.h>
 #include <wtf/TypeCasts.h>
+#include <wtf/WeakPtr.h>
 
 namespace WebCore {
 
 class AnimationTimeline;
 class Document;
+class Element;
 
 // https://github.com/w3c/csswg-drafts/pull/14459
 class TimelineTrigger final : public AnimationTrigger {
 public:
     // A trigger declared with `timeline-trigger` on the provided element.
-    static Ref<TimelineTrigger> create(const Styleable&);
+    static Ref<TimelineTrigger> create(const Style::ScopedName&, const Styleable&);
     static ExceptionOr<Ref<TimelineTrigger>> create(Document&, Vector<TimelineTriggerRangeInit>&&);
 
     const Vector<Ref<TimelineTriggerRange>>& ranges() const LIFETIME_BOUND { return m_ranges; }
@@ -60,8 +63,16 @@ public:
 
     void update();
 
+    // The name, declaring element and `trigger-scope` element of a trigger declared with `timeline-trigger`.
+    const Style::ScopedName& name() const LIFETIME_BOUND { return m_name; }
+    void setName(const Style::ScopedName& name) { m_name = name; }
+    const WeakStyleable& declaringStyleable() const LIFETIME_BOUND { return m_declaringStyleable; }
+    NODELETE Element* scopeElement() const { return m_scopeElement.get(); }
+    NODELETE void setScopeElement(const Element&);
+    void clearScopeElement() { m_scopeElement = nullptr; }
+
 private:
-    explicit TimelineTrigger(const Styleable&);
+    TimelineTrigger(const Style::ScopedName&, const Styleable&);
     explicit TimelineTrigger(Vector<Ref<TimelineTriggerRange>>&&);
 
     bool isTimelineTrigger() const final { return true; }
@@ -69,7 +80,9 @@ private:
     void scheduleUpdate() const;
 
     RefPtr<AnimationTimeline> m_timeline;
+    Style::ScopedName m_name;
     WeakStyleable m_declaringStyleable;
+    WeakPtr<Element, WeakPtrImplWithEventTargetData> m_scopeElement;
     Style::SingleAnimationTimeline m_source { CSS::Keyword::None { } };
     ResolvableTimelineRange m_activationRange;
     ResolvableTimelineRange m_activeRange;

@@ -31,10 +31,10 @@
 #include "DocumentTimeline.h"
 #include "ElementInlines.h"
 #include "Logging.h"
+#include "ScrollTimeline.h"
 #include "StyleOriginatedTimelinesController.h"
 #include "StyleableInlines.h"
 #include "TimelineTrigger.h"
-#include "ViewTimeline.h"
 #include "WebAnimation.h"
 #include "WebAnimationTypes.h"
 #include <wtf/Borrow.h>
@@ -53,26 +53,22 @@ void AnimationTriggersController::registerNamedTimeline(const Style::ScopedName&
 {
     LOG_WITH_STREAM(Animations, stream << "AnimationTriggersController::registerNamedTimeline: " << scopedName.name << " subject: " << subject);
 
-    auto& timelines = this->timelines(scopedName.name);
+    auto& triggers = timelines(scopedName.name);
 
     RefPtr trigger = [&] -> RefPtr<TimelineTrigger> {
-        for (auto& timeline : borrow(timelines)) {
-            if (RefPtr viewTimeline = dynamicDowncast<ViewTimeline>(timeline); viewTimeline && viewTimeline->subjectStyleable() == subject) {
-                if (RefPtr existingTrigger = triggerForTimeline(*viewTimeline)) {
-                    updateTimelineName(*viewTimeline, scopedName);
-                    return existingTrigger;
-                }
+        for (auto& existingTrigger : borrow(triggers)) {
+            if (existingTrigger->declaringStyleable() == subject) {
+                updateTimelineName(existingTrigger.get(), scopedName);
+                return existingTrigger.ptr();
             }
         }
         return nullptr;
     }();
 
     if (!trigger) {
-        trigger = TimelineTrigger::create(subject);
-        Ref timeline = ViewTimeline::create(scopedName, ScrollAxis::Block, CSS::Keyword::Auto { }, Style::ZoomFactor::none());
-        timeline->setSubject(subject);
-        m_triggers.add(timeline, Ref { *trigger });
-        registerTimeline(timelines, WTF::move(timeline));
+        Ref newTrigger = TimelineTrigger::create(scopedName, subject);
+        trigger = newTrigger.ptr();
+        registerTimeline(triggers, WTF::move(newTrigger));
     }
 
     trigger->setSource(source);
@@ -90,20 +86,11 @@ void AnimationTriggersController::addScriptOriginatedTrigger(TimelineTrigger& tr
     m_scriptOriginatedTriggers.add(trigger);
 }
 
-RefPtr<TimelineTrigger> AnimationTriggersController::triggerForTimeline(ScrollTimeline& timeline) const
-{
-    auto it = m_triggers.find(timeline);
-    if (it == m_triggers.end())
-        return nullptr;
-    return it->value.ptr();
-}
-
 void AnimationTriggersController::forEachTrigger(NOESCAPE const Function<bool(TimelineTrigger&)>& function) const
 {
     auto didStop = false;
-    forEachTimeline([&](ScrollTimeline& timeline) {
-        if (RefPtr trigger = triggerForTimeline(timeline))
-            didStop = function(*trigger);
+    forEachTimeline([&](TimelineTrigger& trigger) {
+        didStop = function(trigger);
         return didStop;
     });
 
@@ -145,9 +132,8 @@ void AnimationTriggersController::scrollableAreaDidScroll(const ScrollableArea& 
 
 void AnimationTriggersController::documentDidResolveStyle()
 {
-    ScopedTimelines::documentDidResolveStyle();
+    ScopedTimelines<TimelineTrigger>::documentDidResolveStyle();
     resolveNamedSources();
-    m_triggers.removeNullReferences();
 }
 
 void AnimationTriggersController::resolveNamedSources()
@@ -205,16 +191,9 @@ void AnimationTriggersController::syncAnimationWithScopedTimelines(CSSAnimation&
     protect(animation)->syncTrigger();
 }
 
-void AnimationTriggersController::scopedTimelineWasResolvedForAnimation(CSSAnimation& animation, RefPtr<ScrollTimeline>&& timeline) const
+void AnimationTriggersController::scopedTimelineWasResolvedForAnimation(CSSAnimation& animation, RefPtr<TimelineTrigger>&& trigger) const
 {
-    protect(animation)->scopedTriggerWasResolved(timeline ? triggerForTimeline(*timeline) : nullptr);
-}
-
-Vector<Ref<WebAnimation>> AnimationTriggersController::animationsAssociatedWithTimeline(ScrollTimeline& timeline) const
-{
-    if (RefPtr trigger = triggerForTimeline(timeline))
-        return trigger->animations();
-    return ScopedTimelines::animationsAssociatedWithTimeline(timeline);
+    protect(animation)->scopedTriggerWasResolved(WTF::move(trigger));
 }
 
 bool AnimationTriggersController::isAwaitingScopedTimelineResolution(const CSSAnimation& animation) const

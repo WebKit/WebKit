@@ -36,25 +36,32 @@
 namespace WebCore {
 
 class ScrollTimeline;
+class TimelineTrigger;
 class WebAnimation;
 
+// Resolves the names declared by elements and scoped by a `*-scope` property, such as `timeline-scope`
+// and `trigger-scope`, to the entry the name refers to for a given CSS Animation. Entry is ScrollTimeline
+// for the timelines declared with `scroll-timeline-name` and `view-timeline-name` and TimelineTrigger for
+// the triggers declared with `timeline-trigger-name`. The behavior specific to each type of entry is
+// defined by the ScopedTimelinesEntryTraits specializations in ScopedTimelines.cpp.
 DECLARE_ALLOCATOR_WITH_HEAP_IDENTIFIER(ScopedTimelines);
-class ScopedTimelines : public CanMakeCheckedPtr<ScopedTimelines> {
+template<typename Entry>
+class ScopedTimelines : public CanMakeCheckedPtr<ScopedTimelines<Entry>> {
     WTF_DEPRECATED_MAKE_FAST_ALLOCATED_WITH_HEAP_IDENTIFIER(ScopedTimelines, ScopedTimelines);
     WTF_OVERRIDE_DELETE_FOR_CHECKED_PTR(ScopedTimelines);
 public:
     explicit ScopedTimelines() = default;
-    virtual ~ScopedTimelines() = default;
+    virtual ~ScopedTimelines();
 
     void unregisterNamedTimeline(const AtomString&, const Styleable&);
     void resolveScopedTimelineForAnimation(CSSAnimation&);
     void updateNamedTimelineMapForTimelineScope(const Style::NameScope&, const Styleable&);
-    void updateTimelineForTimelineScope(const Ref<ScrollTimeline>&, const AtomString&);
+    void updateTimelineForTimelineScope(const Ref<Entry>&, const AtomString&);
     void unregisterNamedTimelinesAssociatedWithElement(const Styleable&);
     void removePendingOperationsForCSSAnimation(const CSSAnimation&);
     bool isPendingTimelineAttachment(const WebAnimation&) const;
     virtual void documentDidResolveStyle();
-    RefPtr<ScrollTimeline> activeNamedTimelineForElement(const Style::ScopedName&, const Styleable&);
+    RefPtr<Entry> activeNamedTimelineForElement(const Style::ScopedName&, const Styleable&);
     // Changes whenever named timelines are registered, unregistered or scoped differently, which may
     // change what activeNamedTimelineForElement() returns.
     uint64_t namedTimelinesVersion() const { return m_namedTimelinesVersion; }
@@ -63,35 +70,38 @@ public:
 protected:
     virtual std::optional<Style::ScopedName> resolutionScopedNameForAnimation(const CSSAnimation&) const = 0;
     virtual void syncAnimationWithScopedTimelines(CSSAnimation&) const = 0;
-    virtual void scopedTimelineWasResolvedForAnimation(CSSAnimation&, RefPtr<ScrollTimeline>&&) const = 0;
-    virtual Vector<Ref<WebAnimation>> animationsAssociatedWithTimeline(ScrollTimeline&) const;
+    virtual void scopedTimelineWasResolvedForAnimation(CSSAnimation&, RefPtr<Entry>&&) const = 0;
     virtual bool isAwaitingScopedTimelineResolution(const CSSAnimation&) const;
 
-    Vector<Ref<ScrollTimeline>>& timelines(const AtomString&) LIFETIME_BOUND;
-    void registerTimeline(Vector<Ref<ScrollTimeline>>&, Ref<ScrollTimeline>&&);
-    void updateTimelineName(ScrollTimeline&, const Style::ScopedName&);
-    void forEachTimeline(NOESCAPE const Function<bool(ScrollTimeline&)>&) const;
+    Vector<Ref<Entry>>& timelines(const AtomString&) LIFETIME_BOUND;
+    void registerTimeline(Vector<Ref<Entry>>&, Ref<Entry>&&);
+    void updateTimelineName(Entry&, const Style::ScopedName&);
+    void forEachTimeline(NOESCAPE const Function<bool(Entry&)>&) const;
 private:
     Vector<WeakStyleable> scopeElements(const Style::CustomIdent&);
     void updateCSSAnimationsAssociatedWithNamedTimeline(const AtomString&);
-    void updateTimelinesForScope(Vector<Ref<ScrollTimeline>>, const Styleable&);
+    void updateTimelinesForScope(Vector<Ref<Entry>>, const Styleable&);
 
     enum class AllowsDeferral : bool { No, Yes };
     void resolveScopedTimelineForAnimation(CSSAnimation&, AllowsDeferral);
     RefPtr<Element> relevantTimelineScopeElement(const AtomString&, const Styleable&);
     enum class CreatesInactiveTimeline : bool { No, Yes };
-    RefPtr<ScrollTimeline> timelineForElement(const Vector<Ref<ScrollTimeline>>&, const Styleable&, Style::ScopeOrdinal targetTimelineScopeOrdinal, const Element*, CreatesInactiveTimeline = CreatesInactiveTimeline::Yes);
-    RefPtr<ScrollTimeline> scopedTimelineForElement(const Vector<Ref<ScrollTimeline>>&, const Styleable&, const Element*, CreatesInactiveTimeline);
-    ScrollTimeline& inactiveTimeline(const AtomString&);
+    RefPtr<Entry> timelineForElement(const Vector<Ref<Entry>>&, const Styleable&, Style::ScopeOrdinal targetTimelineScopeOrdinal, const Element*, CreatesInactiveTimeline = CreatesInactiveTimeline::Yes);
+    RefPtr<Entry> scopedTimelineForElement(const Vector<Ref<Entry>>&, const Styleable&, const Element*, CreatesInactiveTimeline);
+    RefPtr<Entry> inactiveTimeline(const AtomString&);
     void namedTimelinesDidChange() { ++m_namedTimelinesVersion; }
 
     using ScopeEntry = std::pair<Style::NameScope, WeakStyleable>;
     OrderedHashSet<Ref<CSSAnimation>> m_cssAnimationsPendingAttachment;
     Vector<ScopeEntry> m_scopeEntries;
-    HashMap<AtomString, Vector<Ref<ScrollTimeline>>> m_nameToTimelineMap;
-    HashSet<Ref<ScrollTimeline>> m_removedTimelines;
+    HashMap<AtomString, Vector<Ref<Entry>>> m_nameToTimelineMap;
+    HashSet<Ref<Entry>> m_removedTimelines;
     HashSet<AtomString> m_timelineNamesPendingAnimationUpdate;
     uint64_t m_namedTimelinesVersion { 0 };
 };
+
+// Both specializations are explicitly instantiated in ScopedTimelines.cpp.
+extern template class ScopedTimelines<ScrollTimeline>;
+extern template class ScopedTimelines<TimelineTrigger>;
 
 } // namespace WebCore
