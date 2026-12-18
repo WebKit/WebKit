@@ -61,8 +61,7 @@ WI.ProcessSampleInstrument = class ProcessSampleInstrument extends WI.Instrument
 
     startInstrumentationForProcessLeader(target)
     {
-        // Wait for the new leader as for the previous one, so that its process does not drop out for a sample. A sample
-        // that arrives after the record of its bin was added would also be dropped.
+        // Wait for the new leader as for the previous one, so that its process does not drop out for a sample.
         if (this._startTrackingForTargetIfNeeded(target))
             WI.timelineManager.activeRecording.timelineForRecordType(this.timelineRecordType).setReportingTarget(target);
     }

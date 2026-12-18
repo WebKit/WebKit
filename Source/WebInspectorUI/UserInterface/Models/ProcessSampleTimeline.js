@@ -89,10 +89,6 @@ WI.ProcessSampleTimeline = class ProcessSampleTimeline extends WI.Timeline
     {
         console.assert(record.type === this.type, record);
 
-        // The record of this sample's bin was already added without it.
-        if (record.timestamp <= this._lastBinEndTime)
-            return [];
-
         let processKey = WI.TargetManager.processKeyForTarget(target);
 
         // When another target takes over reporting for a process, the previous one can still deliver a sample.
@@ -116,6 +112,11 @@ WI.ProcessSampleTimeline = class ProcessSampleTimeline extends WI.Timeline
             this._hostForProcess.set(processKey, host);
         if (isPageProcess)
             this._pageProcessKeys.add(processKey);
+
+        // The record of this sample's bin was already added without it. Its process is busy, and as the clock it would
+        // hold back every record.
+        if (record.timestamp <= this._lastBinEndTime)
+            return [];
 
         if (!this._clockProcessKey || !this.isReportingProcess(this._clockProcessKey, processLeaders))
             this._clockProcessKey = processKey;
@@ -236,9 +237,8 @@ WI.ProcessSampleTimeline = class ProcessSampleTimeline extends WI.Timeline
     {
         // A process delivers its samples late while its main thread is busy, and none while it is stuck. Wait for them
         // while the target that reports for the process leads it, but not more than two samples behind the clock.
-        // FIXME: <https://webkit.org/b/333705> A sample that arrives after its record was added is dropped. A process
-        // that reports more than a second late loses its first sample, and one whose main thread is busy for more than
-        // a second loses its late samples.
+        // FIXME: <https://webkit.org/b/336006> A sample that arrives after the record of its bin was added counts only for
+        // its process, not in the records that combine processes.
         const maximumDelay = 2 * WI.CPUTimelineRecord.samplingRatePerSecond;
 
         let liveProcessKeys = new Set(processLeaders.map(WI.TargetManager.processKeyForTarget));

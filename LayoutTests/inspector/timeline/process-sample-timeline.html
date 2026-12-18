@@ -405,7 +405,7 @@ function test()
 
     suite.addTestCase({
         name: "ProcessSampleTimeline.CPU.StuckProcess",
-        description: "A process with a stuck main thread delivers no samples. CPU records should wait at most two samples for it, and drop its samples that arrive after their record.",
+        description: "A process with a stuck main thread delivers no samples. CPU records should wait at most two samples for it. Its samples that arrive after their record should count only for the process.",
         async test() {
             let timeline = new WI.CPUTimeline(WI.TimelineRecord.Type.CPU);
             let leaders = [targetA, targetB];
@@ -427,7 +427,7 @@ function test()
                 flush(timeline, leaders);
             });
 
-            InspectorTest.expectShallowEqual(timeline.processRecords.get("B").map((record) => record.timestamp), [10.2, 11.2, 11.7], "Should drop the sample of B whose record was already added.");
+            InspectorTest.expectShallowEqual(timeline.processRecords.get("B").map((record) => record.timestamp), [10.2, 10.7, 11.2, 11.7], "Should keep the sample of B whose record was already added.");
             let expectedRecords = [
                 {timestamp: 10, usage: 40, main: 40, worker: 0},
                 {timestamp: 10.5, usage: 40 + 10 * 0.4, main: 40 + 10 * 0.4, worker: 0},
@@ -435,6 +435,69 @@ function test()
                 {timestamp: 11.5, usage: 40 + 20 * 0.4 + 20 * 0.6, main: 40 + 20 * 0.4 + 20 * 0.6, worker: 0},
                 {timestamp: 12, usage: 40 + 20 * 0.4, main: 40 + 20 * 0.4, worker: 0},
                 {timestamp: 12.5, usage: 40, main: 40, worker: 0},
+            ];
+            InspectorTest.expectEqual(timeline.records.length, expectedRecords.length, "Should have one record per sample of A.");
+            timeline.records.forEach((record, i) => expectCPURecord(record, expectedRecords[i]));
+            expectContiguous(timeline);
+        }
+    });
+
+    suite.addTestCase({
+        name: "ProcessSampleTimeline.CPU.LateProcessDoesNotTakeClock",
+        description: "When the clock process goes away, a process whose sample arrives after its record should not become the clock, so records keep coming with a process that reports on time.",
+        async test() {
+            const targetC = {identifier: "frame-5", type: WI.TargetType.Frame, processIdentifier: "C"};
+            let timeline = new WI.CPUTimeline(WI.TimelineRecord.Type.CPU);
+            let leaders = [targetA, targetB, targetC];
+
+            let recordCounts = [];
+            await expectNoAssertionFailures(() => {
+                addSample(timeline, leaders, targetA, cpuSample(10, [mainThread(40)]));
+                addSample(timeline, leaders, targetB, cpuSample(10.2, [mainThread(10)]));
+                for (let timestamp of [10.5, 11, 11.5, 12, 12.5]) {
+                    addSample(timeline, leaders, targetC, cpuSample(timestamp - 0.2, [mainThread(30)]));
+                    addSample(timeline, leaders, targetA, cpuSample(timestamp, [mainThread(40)]));
+                }
+
+                InspectorTest.log("The clock process A goes away. The main thread of B is busy.");
+                leaders = [targetB, targetC];
+                addSample(timeline, leaders, targetB, cpuSample(10.7, [mainThread(100)]));
+                for (let timestamp of [12.8, 13.3])
+                    recordCounts.push(addSample(timeline, leaders, targetC, cpuSample(timestamp, [mainThread(30)])).length);
+            });
+
+            InspectorTest.expectShallowEqual(timeline.processRecords.get("B").map((record) => record.timestamp), [10.2, 10.7], "Should keep the sample of B whose record was already added.");
+            InspectorTest.expectShallowEqual(recordCounts, [1, 1], "C should become the clock, so records keep coming while B is late.");
+        }
+    });
+
+    suite.addTestCase({
+        name: "ProcessSampleTimeline.CPU.LateFirstSample",
+        description: "When a process's first sample arrives after its record was added, it should be kept, later records should wait for the process, and its next sample should cover the time since that first sample.",
+        async test() {
+            let timeline = new WI.CPUTimeline(WI.TimelineRecord.Type.CPU);
+            let leaders = [targetA, targetB];
+
+            let recordCountAfterLateFirstSample = null;
+            await expectNoAssertionFailures(() => {
+                addSample(timeline, leaders, targetA, cpuSample(10, [mainThread(40)]));
+                addSample(timeline, leaders, targetA, cpuSample(10.5, [mainThread(40)]));
+                addSample(timeline, leaders, targetA, cpuSample(11, [mainThread(40)]));
+
+                InspectorTest.log("B's first sample arrives after the record at 11 was added.");
+                addSample(timeline, leaders, targetB, cpuSample(10.7, [mainThread(10)]));
+                recordCountAfterLateFirstSample = addSample(timeline, leaders, targetA, cpuSample(11.5, [mainThread(40)])).length;
+                addSample(timeline, leaders, targetB, cpuSample(11.7, [mainThread(30)]));
+                flush(timeline, leaders);
+            });
+
+            InspectorTest.expectEqual(recordCountAfterLateFirstSample, 0, "A's sample at 11.5 should wait for B once B's late first sample arrived.");
+            InspectorTest.expectShallowEqual(timeline.processRecords.get("B").map((record) => record.timestamp), [10.7, 11.7], "Should keep B's late first sample.");
+            let expectedRecords = [
+                {timestamp: 10, usage: 40, main: 40, worker: 0},
+                {timestamp: 10.5, usage: 40, main: 40, worker: 0},
+                {timestamp: 11, usage: 40, main: 40, worker: 0},
+                {timestamp: 11.5, usage: 40 + 30, main: 40 + 30, worker: 0},
             ];
             InspectorTest.expectEqual(timeline.records.length, expectedRecords.length, "Should have one record per sample of A.");
             timeline.records.forEach((record, i) => expectCPURecord(record, expectedRecords[i]));
@@ -930,6 +993,44 @@ function test()
                 {timestamp: 10, javascript: 100, images: 0, layers: 0, page: 0},
                 {timestamp: 10.5, javascript: 100, images: 500, layers: 0, page: 0},
                 {timestamp: 11, javascript: 100, images: 600, layers: 0, page: 0},
+            ];
+            InspectorTest.expectEqual(timeline.records.length, expectedRecords.length, "Should have one record per sample of A.");
+            timeline.records.forEach((record, i) => expectMemoryRecord(record, expectedRecords[i]));
+            expectContiguous(timeline);
+        }
+    });
+
+    suite.addTestCase({
+        name: "ProcessSampleTimeline.Memory.LateFirstSample",
+        description: "When a process's first Memory sample arrives after its record was added, it should be kept, later records should wait for the process, and later records should include its value.",
+        async test() {
+            let timeline = new WI.MemoryTimeline(WI.TimelineRecord.Type.Memory);
+            let leaders = [targetA, targetB];
+
+            let recordCountsAfterLateFirstSample = [];
+            await expectNoAssertionFailures(() => {
+                addSample(timeline, leaders, targetA, memorySample(10, {javascript: 100}));
+                addSample(timeline, leaders, targetA, memorySample(10.5, {javascript: 100}));
+                addSample(timeline, leaders, targetA, memorySample(11, {javascript: 100}));
+
+                InspectorTest.log("B's first sample arrives after the record at 11 was added.");
+                addSample(timeline, leaders, targetB, memorySample(10.7, {images: 500}));
+                recordCountsAfterLateFirstSample.push(addSample(timeline, leaders, targetA, memorySample(11.5, {javascript: 100})).length);
+                recordCountsAfterLateFirstSample.push(addSample(timeline, leaders, targetA, memorySample(12, {javascript: 100})).length);
+                addSample(timeline, leaders, targetB, memorySample(12.2, {images: 600}));
+                addSample(timeline, leaders, targetA, memorySample(12.5, {javascript: 100}));
+                flush(timeline, leaders);
+            });
+
+            InspectorTest.expectShallowEqual(recordCountsAfterLateFirstSample, [0, 0], "A's later samples should wait for B once B's late first sample arrived.");
+            InspectorTest.expectShallowEqual(timeline.processRecords.get("B").map((record) => record.timestamp), [10.7, 12.2], "Should keep B's late first sample.");
+            let expectedRecords = [
+                {timestamp: 10, javascript: 100, images: 0, layers: 0, page: 0},
+                {timestamp: 10.5, javascript: 100, images: 0, layers: 0, page: 0},
+                {timestamp: 11, javascript: 100, images: 0, layers: 0, page: 0},
+                {timestamp: 11.5, javascript: 100, images: 500, layers: 0, page: 0},
+                {timestamp: 12, javascript: 100, images: 500, layers: 0, page: 0},
+                {timestamp: 12.5, javascript: 100, images: 600, layers: 0, page: 0},
             ];
             InspectorTest.expectEqual(timeline.records.length, expectedRecords.length, "Should have one record per sample of A.");
             timeline.records.forEach((record, i) => expectMemoryRecord(record, expectedRecords[i]));
