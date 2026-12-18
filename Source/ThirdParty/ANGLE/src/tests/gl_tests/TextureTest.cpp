@@ -9434,6 +9434,327 @@ TEST_P(TextureSizeTestES3, LevelOutsideTexture)
                        "textureSize(s, -lod).x * 0 == 0");
 }
 
+// Tests of the textures of the LUMINANCE, ALPHA and LUMINANCE_ALPHA formats, whose texels sample as
+// (L, L, L, 1), (0, 0, 0, A) and (L, L, L, A) (the OpenGL ES 3.0 specification, table 3.24).
+class LuminanceAlphaTextureTest : public ANGLETest<>
+{
+  protected:
+    LuminanceAlphaTextureTest()
+    {
+        setWindowWidth(16);
+        setWindowHeight(16);
+        setConfigRedBits(8);
+        setConfigGreenBits(8);
+        setConfigBlueBits(8);
+        setConfigAlphaBits(8);
+    }
+
+    void testSetUp() override
+    {
+        constexpr char kVS[] = R"(precision highp float;
+attribute vec4 position;
+varying vec2 texcoord;
+void main()
+{
+    gl_Position = position;
+    texcoord = position.xy * 0.5 + 0.5;
+})";
+        constexpr char kFS[] = R"(precision highp float;
+uniform sampler2D tex;
+varying vec2 texcoord;
+void main()
+{
+    gl_FragColor = texture2D(tex, texcoord);
+})";
+        mProgram             = CompileProgram(kVS, kFS);
+        ASSERT_NE(0u, mProgram);
+    }
+
+    void testTearDown() override { glDeleteProgram(mProgram); }
+
+    // Draws the texture bound to GL_TEXTURE_2D over the window and checks the color of the
+    // texel at (x, y) of the 4x4 texture.
+    void drawAndExpect(int x, int y, const GLColor &expected, int tolerance = 1)
+    {
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
+        glUseProgram(mProgram);
+        drawQuad(mProgram, "position", 0.5f);
+        ASSERT_GL_NO_ERROR();
+        EXPECT_PIXEL_COLOR_NEAR(x * 4 + 2, y * 4 + 2, expected, tolerance);
+    }
+
+    GLuint mProgram = 0;
+};
+
+// Test uploading and sampling unsigned byte LUMINANCE, ALPHA and LUMINANCE_ALPHA textures, with an
+// unpack alignment that pads the rows, and updating a part of them.
+TEST_P(LuminanceAlphaTextureTest, UnsignedByte)
+{
+    struct Case
+    {
+        GLenum format;
+        GLint components;
+    };
+    for (const Case &c : {Case{GL_LUMINANCE, 1}, Case{GL_ALPHA, 1}, Case{GL_LUMINANCE_ALPHA, 2}})
+    {
+        // 3x4 texels of rows of 3 * components bytes, padded to 4 bytes.
+        glPixelStorei(GL_UNPACK_ALIGNMENT, 4);
+        const int rowPitch = (3 * c.components + 3) / 4 * 4;
+        std::vector<GLubyte> data(rowPitch * 4, 0);
+        for (int y = 0; y < 4; ++y)
+        {
+            for (int x = 0; x < 3; ++x)
+            {
+                for (int i = 0; i < c.components; ++i)
+                {
+                    data[y * rowPitch + x * c.components + i] =
+                        static_cast<GLubyte>(40 * x + 10 * y + 100 * i);
+                }
+            }
+        }
+        GLTexture texture;
+        glBindTexture(GL_TEXTURE_2D, texture);
+        glTexImage2D(GL_TEXTURE_2D, 0, c.format, 3, 4, 0, c.format, GL_UNSIGNED_BYTE, data.data());
+        ASSERT_GL_NO_ERROR();
+
+        // The texel (2, 1), which the window samples at the pixel (15, 6).
+        const GLubyte first  = 40 * 2 + 10 * 1;
+        const GLubyte second = first + 100;
+        auto expectedColor   = [&](GLubyte v0, GLubyte v1) {
+            switch (c.format)
+            {
+                case GL_LUMINANCE:
+                    return GLColor(v0, v0, v0, 255);
+                case GL_ALPHA:
+                    return GLColor(0, 0, 0, v0);
+                default:
+                    return GLColor(v0, v0, v0, v1);
+            }
+        };
+        glUseProgram(mProgram);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+        drawQuad(mProgram, "position", 0.5f);
+        ASSERT_GL_NO_ERROR();
+        // The 3 columns of texels cover the 16 columns of the window.
+        EXPECT_PIXEL_COLOR_EQ(15, 6, expectedColor(first, second)) << c.format;
+
+        // Update the texel (1, 2) with an unpack alignment of 1.
+        glPixelStorei(GL_UNPACK_ALIGNMENT, 1);
+        const std::array<GLubyte, 2> update = {7, 207};
+        glTexSubImage2D(GL_TEXTURE_2D, 0, 1, 2, 1, 1, c.format, GL_UNSIGNED_BYTE, update.data());
+        drawQuad(mProgram, "position", 0.5f);
+        ASSERT_GL_NO_ERROR();
+        EXPECT_PIXEL_COLOR_EQ(8, 10, expectedColor(7, 207)) << c.format;
+        glPixelStorei(GL_UNPACK_ALIGNMENT, 4);
+    }
+}
+
+// Test the textures of the luminance and alpha formats of float and half float components.
+TEST_P(LuminanceAlphaTextureTest, FloatAndHalfFloat)
+{
+    const bool hasFloat     = IsGLExtensionEnabled("GL_OES_texture_float");
+    const bool hasHalfFloat = IsGLExtensionEnabled("GL_OES_texture_half_float");
+    ANGLE_SKIP_TEST_IF(!hasFloat && !hasHalfFloat);
+
+    for (GLenum format : {GL_LUMINANCE, GL_ALPHA, GL_LUMINANCE_ALPHA})
+    {
+        const int components = format == GL_LUMINANCE_ALPHA ? 2 : 1;
+        GLColor expected;
+        switch (format)
+        {
+            case GL_LUMINANCE:
+                expected = GLColor(64, 64, 64, 255);
+                break;
+            case GL_ALPHA:
+                expected = GLColor(0, 0, 0, 64);
+                break;
+            default:
+                expected = GLColor(64, 64, 64, 191);
+                break;
+        }
+        if (hasFloat)
+        {
+            std::vector<GLfloat> data(16 * components);
+            for (size_t i = 0; i < data.size(); ++i)
+            {
+                data[i] = (i % components) == 0 ? 0.25f : 0.75f;
+            }
+            GLTexture texture;
+            glBindTexture(GL_TEXTURE_2D, texture);
+            glTexImage2D(GL_TEXTURE_2D, 0, format, 4, 4, 0, format, GL_FLOAT, data.data());
+            drawAndExpect(1, 1, expected);
+        }
+        if (hasHalfFloat)
+        {
+            std::vector<GLhalf> data(16 * components);
+            for (size_t i = 0; i < data.size(); ++i)
+            {
+                data[i] = gl::float32ToFloat16((i % components) == 0 ? 0.25f : 0.75f);
+            }
+            GLTexture texture;
+            glBindTexture(GL_TEXTURE_2D, texture);
+            glTexImage2D(GL_TEXTURE_2D, 0, format, 4, 4, 0, format, GL_HALF_FLOAT_OES, data.data());
+            drawAndExpect(1, 1, expected);
+        }
+    }
+}
+
+// Test that glCopyTexImage2D() and glCopyTexSubImage2D() to the luminance and alpha formats take
+// the luminance from the red component, and the alpha (the OpenGL ES 3.0 specification, section
+// 3.8.5).
+TEST_P(LuminanceAlphaTextureTest, CopyTexImage)
+{
+    GLTexture source;
+    glBindTexture(GL_TEXTURE_2D, source);
+    const GLColor kSourceColor(200, 100, 50, 150);
+    std::vector<GLColor> sourceData(16, kSourceColor);
+    glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, 4, 4, 0, GL_RGBA, GL_UNSIGNED_BYTE, sourceData.data());
+    GLFramebuffer framebuffer;
+    glBindFramebuffer(GL_FRAMEBUFFER, framebuffer);
+    glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, source, 0);
+    ASSERT_GL_FRAMEBUFFER_COMPLETE(GL_FRAMEBUFFER);
+
+    struct Case
+    {
+        GLenum format;
+        GLColor expected;
+    };
+    for (const Case &c :
+         {Case{GL_LUMINANCE, GLColor(200, 200, 200, 255)}, Case{GL_ALPHA, GLColor(0, 0, 0, 150)},
+          Case{GL_LUMINANCE_ALPHA, GLColor(200, 200, 200, 150)}})
+    {
+        for (bool subImage : {false, true})
+        {
+            GLTexture texture;
+            glBindTexture(GL_TEXTURE_2D, texture);
+            if (subImage)
+            {
+                std::vector<GLubyte> zeros(4 * 4 * 2, 0);
+                glTexImage2D(GL_TEXTURE_2D, 0, c.format, 4, 4, 0, c.format, GL_UNSIGNED_BYTE,
+                             zeros.data());
+                glCopyTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, 0, 0, 4, 4);
+            }
+            else
+            {
+                glCopyTexImage2D(GL_TEXTURE_2D, 0, c.format, 0, 0, 4, 4, 0);
+            }
+            ASSERT_GL_NO_ERROR();
+            glBindFramebuffer(GL_FRAMEBUFFER, 0);
+            drawAndExpect(1, 1, c.expected);
+            glBindFramebuffer(GL_FRAMEBUFFER, framebuffer);
+        }
+    }
+}
+
+// Test copying textures of the luminance and alpha formats with glCopyTextureCHROMIUM.
+TEST_P(LuminanceAlphaTextureTest, CopyTextureCHROMIUM)
+{
+    ANGLE_SKIP_TEST_IF(!IsGLExtensionEnabled("GL_CHROMIUM_copy_texture"));
+
+    struct Case
+    {
+        GLenum format;
+        GLColor expectedRGBA;
+    };
+    for (const Case &c :
+         {Case{GL_LUMINANCE, GLColor(90, 90, 90, 255)}, Case{GL_ALPHA, GLColor(0, 0, 0, 90)},
+          Case{GL_LUMINANCE_ALPHA, GLColor(90, 90, 90, 30)}})
+    {
+        // The texels are 90 for LUMINANCE and ALPHA, and (90, 30) for LUMINANCE_ALPHA.
+        std::vector<GLubyte> data;
+        for (int i = 0; i < 16; ++i)
+        {
+            data.push_back(90);
+            if (c.format == GL_LUMINANCE_ALPHA)
+            {
+                data.push_back(30);
+            }
+        }
+        GLTexture source;
+        glBindTexture(GL_TEXTURE_2D, source);
+        glTexImage2D(GL_TEXTURE_2D, 0, c.format, 4, 4, 0, c.format, GL_UNSIGNED_BYTE, data.data());
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
+
+        GLTexture dest;
+        glBindTexture(GL_TEXTURE_2D, dest);
+        glCopyTextureCHROMIUM(source, 0, GL_TEXTURE_2D, dest, 0, GL_RGBA, GL_UNSIGNED_BYTE,
+                              GL_FALSE, GL_FALSE, GL_FALSE);
+        ASSERT_GL_NO_ERROR();
+        drawAndExpect(1, 1, c.expectedRGBA);
+
+        // The other way, from RGBA to the format.
+        GLTexture rgba;
+        glBindTexture(GL_TEXTURE_2D, rgba);
+        std::vector<GLColor> rgbaData(16, GLColor(120, 60, 30, 200));
+        glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, 4, 4, 0, GL_RGBA, GL_UNSIGNED_BYTE,
+                     rgbaData.data());
+        GLTexture lumaDest;
+        glBindTexture(GL_TEXTURE_2D, lumaDest);
+        glCopyTextureCHROMIUM(rgba, 0, GL_TEXTURE_2D, lumaDest, 0, c.format, GL_UNSIGNED_BYTE,
+                              GL_FALSE, GL_FALSE, GL_FALSE);
+        ASSERT_GL_NO_ERROR();
+        GLColor expected;
+        switch (c.format)
+        {
+            case GL_LUMINANCE:
+                expected = GLColor(120, 120, 120, 255);
+                break;
+            case GL_ALPHA:
+                expected = GLColor(0, 0, 0, 200);
+                break;
+            default:
+                expected = GLColor(120, 120, 120, 200);
+                break;
+        }
+        drawAndExpect(1, 1, expected);
+    }
+}
+
+// Test the sized formats of EXT_texture_storage, which OpenGL ES 3.0 doesn't have in core either.
+TEST_P(LuminanceAlphaTextureTest, TexStorage)
+{
+    ANGLE_SKIP_TEST_IF(!IsGLExtensionEnabled("GL_EXT_texture_storage"));
+    struct Case
+    {
+        GLenum sizedFormat;
+        GLenum format;
+        GLColor expected;
+    };
+    for (const Case &c :
+         {Case{GL_LUMINANCE8_EXT, GL_LUMINANCE, GLColor(80, 80, 80, 255)},
+          Case{GL_ALPHA8_EXT, GL_ALPHA, GLColor(0, 0, 0, 80)},
+          Case{GL_LUMINANCE8_ALPHA8_EXT, GL_LUMINANCE_ALPHA, GLColor(80, 80, 80, 20)}})
+    {
+        // The texels are 80 for LUMINANCE and ALPHA, and (80, 20) for LUMINANCE_ALPHA.
+        std::vector<GLubyte> data;
+        for (int i = 0; i < 16; ++i)
+        {
+            data.push_back(80);
+            if (c.format == GL_LUMINANCE_ALPHA)
+            {
+                data.push_back(20);
+            }
+        }
+        GLTexture texture;
+        glBindTexture(GL_TEXTURE_2D, texture);
+        if (getClientMajorVersion() >= 3)
+        {
+            glTexStorage2D(GL_TEXTURE_2D, 1, c.sizedFormat, 4, 4);
+        }
+        else
+        {
+            glTexStorage2DEXT(GL_TEXTURE_2D, 1, c.sizedFormat, 4, 4);
+        }
+        glTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, 4, 4, c.format, GL_UNSIGNED_BYTE, data.data());
+        ASSERT_GL_NO_ERROR();
+        drawAndExpect(1, 1, c.expected);
+    }
+}
+
 // Whether the levels of the textures of TextureLevelDefinitionTestES3 get their contents from
 // uploads, or from draws to the levels.
 enum class TextureLevelContents
@@ -34980,6 +35301,8 @@ GTEST_ALLOW_UNINSTANTIATED_PARAMETERIZED_TEST(TextureSizeTextureArrayTest);
 ANGLE_INSTANTIATE_TEST_ES3_AND(TextureSizeTextureArrayTest,
                                ES3_OPENGL().enable(Feature::VirtualizeBaseLevelAndMipchain),
                                ES3_OPENGLES().enable(Feature::VirtualizeBaseLevelAndMipchain));
+
+ANGLE_INSTANTIATE_TEST_ES2_AND_ES3_AND(LuminanceAlphaTextureTest, ES3_WEBGPU());
 
 GTEST_ALLOW_UNINSTANTIATED_PARAMETERIZED_TEST(TextureSizeTestES3);
 ANGLE_INSTANTIATE_TEST_ES3(TextureSizeTestES3);
