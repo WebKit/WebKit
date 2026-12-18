@@ -5410,9 +5410,6 @@ webkit.org/b/321411 [ Debug ] imported/w3c/web-platform-tests/IndexedDB/idb-part
 webkit.org/b/324253 imported/w3c/web-platform-tests/content-security-policy/frame-ancestors/frame-ancestors-nested-same-in-same-url-block.html [ Failure Pass ]
 webkit.org/b/329155 [ x86_64 ] http/tests/IndexedDB/transaction-stop-during-request-dispatch.html [ Failure Pass ]
 webkit.org/b/336421 [ x86_64 ] imported/w3c/web-platform-tests/html/semantics/embedded-content/the-video-element/video-poster-clone-template.html [ ImageOnlyFailure Pass ]
-webkit.org/b/336422 [ Debug ] imported/w3c/web-platform-tests/html/canvas/offscreen/layers/2d.layer.ctm.shadow-in-transformed-layer.w.html [ Crash ImageOnlyFailure ]
-webkit.org/b/336422 [ Debug ] imported/w3c/web-platform-tests/html/canvas/offscreen/layers/2d.layer.nested-ctx-filter.w.html [ Crash ImageOnlyFailure ]
-webkit.org/b/336422 [ Debug ] imported/w3c/web-platform-tests/html/canvas/offscreen/layers/2d.layer.nested-filters.tentative.w.html [ Crash ImageOnlyFailure ]
 
 webkit.org/b/252878 fast/frames/lots-of-objects.html [ Slow ]
 
