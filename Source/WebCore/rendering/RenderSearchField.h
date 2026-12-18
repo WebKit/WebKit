@@ -49,6 +49,7 @@ public:
 
 private:
     LayoutUnit computeControlLogicalHeight(LayoutUnit lineHeight, LayoutUnit nonContentHeight) const override;
+    LayoutUnit decorationWidth(LayoutUnit inputWidth) const override;
 
     SingleThreadWeakPtr<RenderBox> m_resultsButtonRenderer;
     SingleThreadWeakPtr<RenderBox> m_cancelButtonRenderer;

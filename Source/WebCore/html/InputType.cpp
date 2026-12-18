@@ -441,11 +441,6 @@ bool InputType::sizeShouldIncludeDecoration(int, int& preferredSize) const
     return false;
 }
 
-float InputType::decorationWidth(float) const
-{
-    return 0;
-}
-
 bool InputType::isInRange(StringView value) const
 {
     if (!isSteppable())

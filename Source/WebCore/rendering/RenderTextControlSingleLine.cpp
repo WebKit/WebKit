@@ -95,6 +95,11 @@ RenderBox* RenderTextControlSingleLine::autoFillButtonRenderer() const
     return m_autoFillButtonRenderer.get();
 }
 
+RenderBox* RenderTextControlSingleLine::spinButtonRenderer() const
+{
+    return m_spinButtonRenderer.get();
+}
+
 void RenderTextControlSingleLine::setContainerRenderer(RenderBox& renderer)
 {
     m_containerRenderer = renderer;
@@ -108,6 +113,35 @@ void RenderTextControlSingleLine::setInnerBlockRenderer(RenderBox& renderer)
 void RenderTextControlSingleLine::setAutoFillButtonRenderer(RenderBox& renderer)
 {
     m_autoFillButtonRenderer = renderer;
+}
+
+void RenderTextControlSingleLine::setSpinButtonRenderer(RenderBox& renderer)
+{
+    m_spinButtonRenderer = renderer;
+}
+
+LayoutUnit RenderTextControlSingleLine::decorationWidth(LayoutUnit inputWidth) const
+{
+    if (!m_isNumberField)
+        return { };
+
+    CheckedPtr spinRenderer = spinButtonRenderer();
+    if (!spinRenderer)
+        return { };
+
+    auto width = spinRenderer->borderAndPaddingLogicalWidth();
+
+    // The spin button has not been laid out yet, so use the width from its style.
+    // FIXME <https://webkit.org/b/294858>: This is incorrect for anything other than fixed widths.
+    CheckedRef spinStyle = spinRenderer->style();
+    if (auto fixedLogicalWidth = spinStyle->logicalWidth().tryFixed())
+        width += LayoutUnit { fixedLogicalWidth->resolveZoom(spinStyle->usedZoomForLength()) };
+    else if (auto percentageLogicalWidth = spinStyle->logicalWidth().tryPercentage()) {
+        auto percentageLogicalWidthValue = percentageLogicalWidth->value;
+        if (percentageLogicalWidthValue != 100.f)
+            width += LayoutUnit { inputWidth * percentageLogicalWidthValue / (100 - percentageLogicalWidthValue) };
+    }
+    return width;
 }
 
 static void resetOverriddenHeight(RenderBox* box, const RenderObject* ancestor)
@@ -378,7 +412,7 @@ LayoutUnit RenderTextControlSingleLine::preferredContentLogicalWidth(float charW
         result += maxCharWidth - charWidth;
 
     if (m_sizeIncludesDecoration)
-        result += protect(inputElement())->decorationWidth(result);
+        result += decorationWidth(result);
 
     if (CheckedPtr innerTextRenderer = this->innerTextRenderer())
         result += innerTextRenderer->endPaddingWidthForCaret();

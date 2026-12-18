@@ -442,24 +442,6 @@ bool SearchInputType::sizeShouldIncludeDecoration(int, int& preferredSize) const
     return false;
 }
 
-float SearchInputType::decorationWidth(float) const
-{
-    float width = 0;
-    if (auto* resultsButton = m_resultsButton.get(); resultsButton && resultsButton->renderStyle()) {
-        // FIXME: Document what invariant holds to allow only using fixed logical widths?
-        auto* renderStyle = resultsButton->renderStyle();
-        if (auto fixedLogicalWidth = renderStyle->logicalWidth().tryFixed())
-            width += fixedLogicalWidth->resolveZoom(renderStyle->usedZoomForLength());
-    }
-    if (auto* cancelButton = m_cancelButton.get(); cancelButton && cancelButton->renderStyle()) {
-        // FIXME: Document what invariant holds to allow only using fixed logical widths?
-        auto* renderStyle = cancelButton->renderStyle();
-        if (auto fixedLogicalWidth = renderStyle->logicalWidth().tryFixed())
-            width += fixedLogicalWidth->resolveZoom(renderStyle->usedZoomForLength());
-    }
-    return width;
-}
-
 void SearchInputType::setValue(const String& sanitizedValue, bool valueChanged, TextFieldEventBehavior eventBehavior, TextControlSetValueSelection selection)
 {
     bool emptinessChanged = valueChanged && sanitizedValue.isEmpty() != protect(element())->value()->isEmpty();

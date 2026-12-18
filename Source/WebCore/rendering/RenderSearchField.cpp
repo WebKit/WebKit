@@ -79,6 +79,19 @@ LayoutUnit RenderSearchField::computeControlLogicalHeight(LayoutUnit lineHeight,
     return lineHeight + nonContentHeight;
 }
 
+LayoutUnit RenderSearchField::decorationWidth(LayoutUnit) const
+{
+    auto fixedLogicalWidth = [](const RenderBox* button) -> LayoutUnit {
+        if (!button)
+            return { };
+        CheckedRef style = button->style();
+        if (auto fixedLogicalWidth = style->logicalWidth().tryFixed())
+            return LayoutUnit { fixedLogicalWidth->resolveZoom(style->usedZoomForLength()) };
+        return { };
+    };
+    return fixedLogicalWidth(resultsButtonRenderer()) + fixedLogicalWidth(cancelButtonRenderer());
+}
+
 #if PLATFORM(WIN)
 int RenderSearchField::clientInsetLeft() const
 {

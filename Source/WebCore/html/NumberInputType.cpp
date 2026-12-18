@@ -288,31 +288,6 @@ bool NumberInputType::sizeShouldIncludeDecoration(int defaultSize, int& preferre
     return true;
 }
 
-float NumberInputType::decorationWidth(float inputWidth) const
-{
-    ASSERT(element());
-
-    float width = 0;
-    RefPtr spinButton = protect(element())->innerSpinButtonElement();
-    if (CheckedPtr spinRenderer = spinButton ? spinButton->renderBox() : nullptr) {
-        width += spinRenderer->borderAndPaddingLogicalWidth();
-
-        // Since the width of spinRenderer is not calculated yet, spinRenderer->logicalWidth() returns 0.
-        // So computedStyle()->logicalWidth() is used instead.
-
-        // FIXME <https://webkit.org/b/294858>: This is incorrect for anything other than fixed widths.
-        CheckedPtr computedStyle = spinButton->computedStyle();
-        if (auto fixedLogicalWidth = computedStyle->logicalWidth().tryFixed())
-            width += fixedLogicalWidth->resolveZoom(computedStyle->usedZoomForLength());
-        else if (auto percentageLogicalWidth = spinButton->computedStyle()->logicalWidth().tryPercentage()) {
-            auto percentageLogicalWidthValue = percentageLogicalWidth->value;
-            if (percentageLogicalWidthValue != 100.f)
-                width += inputWidth * percentageLogicalWidthValue / (100 - percentageLogicalWidthValue);
-        }
-    }
-    return width;
-}
-
 auto NumberInputType::handleKeydownEvent(KeyboardEvent& event) -> ShouldCallBaseEventHandler
 {
     handleKeydownEventForSpinButton(event);

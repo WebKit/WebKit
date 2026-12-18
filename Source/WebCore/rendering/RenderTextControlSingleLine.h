@@ -49,9 +49,13 @@ public:
     RenderBox* containerRenderer() const;
     RenderBox* innerBlockRenderer() const;
     RenderBox* autoFillButtonRenderer() const;
+    RenderBox* spinButtonRenderer() const;
     void setContainerRenderer(RenderBox&);
     void setInnerBlockRenderer(RenderBox&);
     void setAutoFillButtonRenderer(RenderBox&);
+    void setSpinButtonRenderer(RenderBox&);
+
+    virtual LayoutUnit decorationWidth(LayoutUnit inputWidth) const;
 
 protected:
     NODELETE HTMLInputElement& inputElement() const;
@@ -85,6 +89,7 @@ private:
     SingleThreadWeakPtr<RenderBox> m_containerRenderer;
     SingleThreadWeakPtr<RenderBox> m_innerBlockRenderer;
     SingleThreadWeakPtr<RenderBox> m_autoFillButtonRenderer;
+    SingleThreadWeakPtr<RenderBox> m_spinButtonRenderer;
 
     size_t m_sizeInCharacters { 0 };
     bool m_sizeIncludesDecoration { false };

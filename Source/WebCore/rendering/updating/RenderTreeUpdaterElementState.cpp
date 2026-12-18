@@ -146,6 +146,10 @@ void RenderTreeUpdater::ElementState::linkShadowPartRenderer(const Element& elem
         textField->setAutoFillButtonRenderer(*box);
         return;
     }
+    if (&element == inputElement->innerSpinButtonElement()) {
+        textField->setSpinButtonRenderer(*box);
+        return;
+    }
 
     CheckedPtr searchField = dynamicDowncast<RenderSearchField>(*textField);
     if (!searchField)
@@ -326,7 +330,8 @@ bool RenderTreeUpdater::ElementState::hasCurrentShadowPartRenderers(const Render
     Ref inputElement = downcast<HTMLInputElement>(element);
     if (textField->containerRenderer() != rendererOf(inputElement->containerElement())
         || textField->innerBlockRenderer() != rendererOf(inputElement->innerBlockElement())
-        || textField->autoFillButtonRenderer() != rendererOf(inputElement->autoFillButtonElement()))
+        || textField->autoFillButtonRenderer() != rendererOf(inputElement->autoFillButtonElement())
+        || textField->spinButtonRenderer() != rendererOf(inputElement->innerSpinButtonElement()))
         return false;
 
     CheckedPtr searchField = dynamicDowncast<RenderSearchField>(*textField);

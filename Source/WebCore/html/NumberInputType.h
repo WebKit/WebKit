@@ -61,7 +61,6 @@ private:
     ExceptionOr<void> setValueAsDouble(double, TextFieldEventBehavior) const final;
     ExceptionOr<void> setValueAsDecimal(const Decimal&, TextFieldEventBehavior) const final;
     bool sizeShouldIncludeDecoration(int defaultSize, int& preferredSize) const final;
-    float decorationWidth(float inputWidth) const final;
     static ValueOrReference<String> stripInvalidNumberCharacters(const String&);
     ValueOrReference<String> normalizeFullWidthNumberChars(const String&) const;
     StepRange createStepRange(AnyStepHandling) const final;

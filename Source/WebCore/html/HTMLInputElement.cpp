@@ -1167,11 +1167,6 @@ bool HTMLInputElement::sizeShouldIncludeDecoration(int& preferredSize) const
     return protect(m_inputType)->sizeShouldIncludeDecoration(defaultSize, preferredSize);
 }
 
-float HTMLInputElement::decorationWidth(float inputWidth) const
-{
-    return protect(m_inputType)->decorationWidth(inputWidth);
-}
-
 void HTMLInputElement::copyNonAttributePropertiesFromElement(const Element& source)
 {
     auto& sourceElement = downcast<HTMLInputElement>(source);
