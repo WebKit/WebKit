@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<script src="../../resources/testharness.js"></script>
+<script src="../../resources/testharnessreport.js"></script>
+<script>
+// A worker posts a message every 5 ms over a MessagePort to another worker, while the main thread is busy for 500 ms.
+promise_test(async () => {
+    const channel = new MessageChannel;
+    const sender = new Worker("resources/message-port-sender.js");
+    const receiver = new Worker("resources/message-port-receiver.js");
+    sender.postMessage("port", [channel.port1]);
+    receiver.postMessage("port", [channel.port2]);
+
+    await new Promise(resolve => receiver.onmessage = event => event.data == "ready" && resolve());
+
+    const blockStart = performance.now();
+    while (performance.now() - blockStart < 500) { }
+
+    const result = await new Promise(resolve => {
+        receiver.onmessage = event => resolve(event.data);
+        receiver.postMessage("stop");
+    });
+    sender.terminate();
+    receiver.terminate();
+
+    assert_true(result.inOrder, "messages arrive in order");
+    assert_less_than(result.maxGap, 250, "longest time between two messages");
+}, "MessagePort messages between two workers keep arriving while the main thread is blocked");
+</script>

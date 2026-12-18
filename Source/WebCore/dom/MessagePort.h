@@ -123,6 +123,9 @@ private:
     using EventTarget::addEventListener;
     bool removeEventListener(const AtomString& eventType, EventListener&, const EventListenerOptions&) final;
     void drainOneLocalMessage();
+    void queueMessageEvents(Vector<MessageWithMessagePorts>&&);
+
+    void removeDirectEndpoint();
 
     // ActiveDOMObject.
     void contextDestroyed() final;
@@ -146,6 +149,7 @@ private:
     Deque<MessageWithMessagePorts> m_localQueue;
     ThreadSafeWeakPtr<MessagePort> m_localPartner;
     unsigned m_newLocalMessages { 0 };
+    bool m_hasDirectEndpoint { false };
 };
 
 NODELETE WebCoreOpaqueRoot root(MessagePort*);

@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<script src="../../resources/testharness.js"></script>
+<script src="../../resources/testharnessreport.js"></script>
+<script>
+// A worker posts a message every 5 ms over a MessagePort to an AudioWorklet, while the main thread is busy for 500 ms.
+promise_test(async () => {
+    const context = new OfflineAudioContext(1, 128, 44100);
+    await context.audioWorklet.addModule("resources/message-port-receiver-processor.js");
+    const receiver = new AudioWorkletNode(context, "message-port-receiver");
+
+    const channel = new MessageChannel;
+    const sender = new Worker("resources/message-port-sender.js");
+    sender.postMessage("port", [channel.port1]);
+    receiver.port.postMessage("port", [channel.port2]);
+
+    await new Promise(resolve => receiver.port.onmessage = event => event.data == "ready" && resolve());
+
+    const blockStart = performance.now();
+    while (performance.now() - blockStart < 500) { }
+
+    const result = await new Promise(resolve => {
+        receiver.port.onmessage = event => resolve(event.data);
+        receiver.port.postMessage("stop");
+    });
+    sender.terminate();
+
+    assert_true(result.inOrder, "messages arrive in order");
+    assert_less_than(result.maxGap, 250, "longest time between two messages");
+}, "MessagePort messages from a worker to an AudioWorklet keep arriving while the main thread is blocked");
+</script>
