@@ -386,6 +386,12 @@ bool WebExtensionTab::extensionHasTemporaryPermission() const
     return temporaryPattern && temporaryPattern->matchesURL(url());
 }
 
+void WebExtensionTab::setTemporaryPermissionMatchPattern(RefPtr<WebExtensionMatchPattern>&& matchPattern, std::optional<WebCore::SecurityOriginData>&& origin)
+{
+    m_temporaryPermissionOrigin = matchPattern ? WTF::move(origin) : std::nullopt;
+    m_temporaryPermissionMatchPattern = WTF::move(matchPattern);
+}
+
 RefPtr<WebExtensionWindow> WebExtensionTab::window() const
 {
     if (!isValid() || !m_respondsToWindow)

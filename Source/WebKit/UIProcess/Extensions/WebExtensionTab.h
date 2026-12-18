@@ -33,6 +33,7 @@
 #include "WebExtensionTabIdentifier.h"
 #include "WebExtensionTabParameters.h"
 #include "WebPageProxyIdentifier.h"
+#include <WebCore/SecurityOriginData.h>
 #include <wtf/Identified.h>
 #include <wtf/RefCountedAndCanMakeWeakPtr.h>
 #include <wtf/TZoneMalloc.h>
@@ -131,7 +132,8 @@ public:
     void setActiveUserGesture(bool activeUserGesture) { m_activeUserGesture = activeUserGesture; }
 
     RefPtr<WebExtensionMatchPattern> temporaryPermissionMatchPattern() const { return m_temporaryPermissionMatchPattern; }
-    void setTemporaryPermissionMatchPattern(RefPtr<WebExtensionMatchPattern>&& matchPattern) { m_temporaryPermissionMatchPattern = WTF::move(matchPattern); }
+    const std::optional<WebCore::SecurityOriginData>& temporaryPermissionOrigin() const { return m_temporaryPermissionOrigin; }
+    void setTemporaryPermissionMatchPattern(RefPtr<WebExtensionMatchPattern>&&, std::optional<WebCore::SecurityOriginData>&& = std::nullopt);
 
     OptionSet<ChangedProperties> changedProperties() const { return m_changedProperties; }
     uint64_t changedPropertiesBatch() const { return m_changedPropertiesBatch; }
@@ -235,6 +237,7 @@ private:
     WeakObjCPtr<WKWebExtensionTab> m_delegate;
 #endif
     RefPtr<WebExtensionMatchPattern> m_temporaryPermissionMatchPattern;
+    std::optional<WebCore::SecurityOriginData> m_temporaryPermissionOrigin;
     OptionSet<ChangedProperties> m_changedProperties;
     WebExtensionTabParameters m_pendingChangedParameters;
     WebExtensionTabParameters m_reportedParameters;
