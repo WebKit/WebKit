@@ -111,6 +111,9 @@ public:
     using DeveloperPreference = InspectorBackendClientDeveloperPreference;
     virtual void setDeveloperPreferenceOverride(DeveloperPreference, std::optional<bool>) { }
 
+    // A user preference override as a bool: true is Reduce, More or Dark; false is NoPreference, NoPreference or Light.
+    enum class UserPreference : uint8_t { PrefersReducedMotion, PrefersContrast, PrefersDarkColorScheme };
+
 #if ENABLE(INSPECTOR_NETWORK_THROTTLING)
     virtual bool setEmulatedConditions(std::optional<uint64_t> /* bandwidthBytesPerSecond */, Seconds /* latency */) { return false; }
 #endif

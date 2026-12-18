@@ -901,8 +901,14 @@ void WebInspectorBackend::disablePageInstrumentation()
         }
     }
 
+    // Clear every emulation override. The user preferences go back to the system values only when one was
+    // set: without Site Isolation the InspectorPageAgent applies them itself, and this process never held one.
     Ref emulationManager = m_emulationManager;
-    emulationManager->setEmulatedMedia(emptyString());
+    const auto& overrides = emulationManager->overrides();
+    bool hadUserPreferences = overrides.prefersReducedMotion || overrides.prefersContrast || overrides.prefersDarkColorScheme;
+    emulationManager->setOverrides({ });
+    if (hadUserPreferences)
+        emulationManager->applyUserPreferences();
     emulationManager->applyLocally();
 }
 
@@ -938,20 +944,35 @@ void WebInspectorBackend::setBootstrapScript(const String& source)
         proxy->setBootstrapScript(source);
 }
 
-void WebInspectorBackend::setEmulationOverrides(Inspector::EmulationOverrides&& overrides)
+void WebInspectorBackend::setEmulationOverrides(Inspector::EmulationOverrides&& overrides, CompletionHandler<void()>&& completionHandler)
 {
-    // Apply each materialized emulation override forwarded from the UIProcess. Only emulatedMedia
-    // exists today; an absent value clears the override. The per-frame PageAgentProxies read the
-    // applied override back through the EmulationManager in applyEmulatedMedia, so there is nothing
-    // to push to them here. Bail out when nothing changed (e.g. the catch-up send at registration of
-    // a value the creation parameters already carried): every change to the EmulationManager is
-    // already followed by a style update.
+    // Apply each materialized emulation override forwarded from the UIProcess; an absent value clears
+    // the override. The per-frame PageAgentProxies read the emulated media type and the user agent back
+    // through the EmulationManager in applyEmulatedMedia and applyUserAgentOverride, so there is nothing
+    // to push to them here. Bail out only when no field changed (e.g. the catch-up send at registration
+    // of values the creation parameters already carried). A user agent change needs no style update: it
+    // reaches the next request and the next document.
     Ref emulationManager = m_emulationManager;
-    if (emulationManager->overrides().emulatedMedia == overrides.emulatedMedia)
+    const auto& current = emulationManager->overrides();
+    bool emulatedMediaChanged = current.emulatedMedia != overrides.emulatedMedia;
+    bool userAgentChanged = current.userAgent != overrides.userAgent;
+    bool userPreferencesChanged = current.prefersReducedMotion != overrides.prefersReducedMotion
+        || current.prefersContrast != overrides.prefersContrast
+        || current.prefersDarkColorScheme != overrides.prefersDarkColorScheme;
+    if (!emulatedMediaChanged && !userAgentChanged && !userPreferencesChanged) {
+        completionHandler();
         return;
+    }
 
-    emulationManager->setEmulatedMedia(overrides.emulatedMedia.value_or(emptyString()));
-    emulationManager->applyLocally();
+    emulationManager->setOverrides(overrides);
+
+    // The page's Settings and appearance updates already restyle its frames.
+    if (userPreferencesChanged)
+        emulationManager->applyUserPreferences();
+    if (emulatedMediaChanged)
+        emulationManager->applyLocally();
+
+    completionHandler();
 }
 
 void WebInspectorBackend::getFrameResourceData(Vector<WebCore::FrameIdentifier>&& frameIDsMoveIn, CompletionHandler<void(Vector<std::pair<WebCore::FrameIdentifier, Inspector::FrameResourceData>>&&)>&& completionHandler)

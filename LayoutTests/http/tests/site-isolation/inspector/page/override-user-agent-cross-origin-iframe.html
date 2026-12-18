@@ -6,7 +6,8 @@ let iframe;
 function addCrossOriginIFrame() {
     let crossOriginHost = location.hostname === "localhost" ? "127.0.0.1" : "localhost";
     iframe = document.createElement("iframe");
-    iframe.src = `http://${crossOriginHost}:8000/site-isolation/inspector/page/resources/user-agent-frame.html`;
+    iframe.onload = () => { TestPage.dispatchEventToFrontend("IFrameLoaded"); };
+    iframe.src = `http://${crossOriginHost}:8000/site-isolation/inspector/page/resources/user-agent-frame.py`;
     document.body.appendChild(iframe);
 }
 
@@ -14,19 +15,48 @@ function test() {
     const testUserAgent = "TEST USER AGENT FOR SITE ISOLATION";
 
     async function addIFrameAndGetTarget() {
-        let targetAddedPromise = WI.targetManager.awaitEvent(WI.TargetManager.Event.TargetAdded);
+        // The first Frame target added is the iframe's initial about:blank in the parent's process. Use the target the
+        // cross-origin document commits into instead, once that document has loaded.
+        let committedPromise = WI.targetManager.awaitEvent(WI.TargetManager.Event.DidCommitProvisionalTarget);
+        let loadedPromise = InspectorTest.awaitEvent("IFrameLoaded");
         InspectorTest.evaluateInPage("addCrossOriginIFrame()");
-        let event = await targetAddedPromise;
-        return event.data.target;
+        let [committedEvent] = await Promise.all([committedPromise, loadedPromise]);
+        return committedEvent.data.target;
     }
 
-    async function getUserAgentInTarget(target) {
-        let response = await target.RuntimeAgent.evaluate.invoke({expression: "navigator.userAgent", objectGroup: "test", returnByValue: true});
-        InspectorTest.assert(response.result.value, "Should be able to evaluate navigator.userAgent in cross-origin target.");
+    // Like WI.DeviceSettingsManager, send the override to the WebPage target too, which forwards it to cross-origin frames' processes.
+    async function overrideUserAgent(value) {
+        let commandArguments = {};
+        if (value !== undefined)
+            commandArguments.value = value;
+
+        await Promise.all([
+            PageAgent.overrideUserAgent.invoke(commandArguments),
+            WI.backendTarget.PageAgent.overrideUserAgent.invoke(commandArguments),
+        ]);
+    }
+
+    async function evaluateInTarget(target, expression) {
+        let response = await target.RuntimeAgent.evaluate.invoke({expression, objectGroup: "test", returnByValue: true});
+        InspectorTest.assert(!response.wasThrown, `Should be able to evaluate '${expression}' in cross-origin target.`);
         return response.result.value;
     }
 
+    async function reload() {
+        InspectorTest.log("Reloading...");
+        await InspectorTest.reloadPage();
+        await InspectorTest.awaitEvent(FrontendTestHarness.Event.TestPageDidLoad);
+    }
+
     let suite = InspectorTest.createAsyncSuite("SiteIsolation.Page.OverrideUserAgentCrossOriginIFrame");
+
+    suite.addTestCase({
+        name: "SiteIsolation.Page.OverrideUserAgent.WebPageTargetHasCommand",
+        description: "The WebPage target should support Page.overrideUserAgent.",
+        async test() {
+            InspectorTest.expectThat(WI.backendTarget.hasCommand("Page.overrideUserAgent"), "WebPage target should have Page.overrideUserAgent.");
+        }
+    });
 
     suite.addTestCase({
         name: "SiteIsolation.Page.OverrideUserAgent.DefaultUserAgent",
@@ -34,34 +64,38 @@ function test() {
         async test() {
             let target = await addIFrameAndGetTarget();
             InspectorTest.expectEqual(target.type, WI.TargetType.Frame, "Added target should have Frame type.");
+            InspectorTest.expectNotEqual(target, WI.mainTarget, "Cross-origin iframe should have its own target.");
 
             let mainPageUA = await InspectorTest.evaluateInPage(`navigator.userAgent`);
             InspectorTest.expectGreaterThan(mainPageUA.length, 0, "Main page should have a default UserAgent.");
 
-            let iframeUA = await getUserAgentInTarget(target);
-            InspectorTest.expectGreaterThan(iframeUA.length, 0, "Cross-origin iframe should have a default UserAgent.");
-            InspectorTest.expectEqual(iframeUA, mainPageUA, "Main page and cross-origin iframe should have the same default UserAgent.");
+            let iframeUA = await evaluateInTarget(target, "navigator.userAgent");
+            InspectorTest.expectEqual(iframeUA, mainPageUA, "Main page and cross-origin iframe should have the same default navigator.userAgent.");
+
+            let iframeRequestUA = await evaluateInTarget(target, "requestUserAgent");
+            InspectorTest.expectEqual(iframeRequestUA, mainPageUA, "Cross-origin iframe should have been requested with the default User-Agent header.");
         }
     });
 
     suite.addTestCase({
         name: "SiteIsolation.Page.OverrideUserAgent.OverrideAndReload",
-        description: "Overriding the user agent and reloading should update the user agent in the cross-origin iframe.",
+        description: "Overriding the user agent and reloading should update the user agent in the cross-origin iframe's process.",
         async test() {
             InspectorTest.log("Overriding UserAgent...");
-            await PageAgent.overrideUserAgent(testUserAgent);
-
-            InspectorTest.log("Reloading...");
-            await InspectorTest.reloadPage();
-            await InspectorTest.awaitEvent(FrontendTestHarness.Event.TestPageDidLoad);
+            await overrideUserAgent(testUserAgent);
+            await reload();
 
             let mainPageUA = await InspectorTest.evaluateInPage(`navigator.userAgent`);
             InspectorTest.expectEqual(mainPageUA, testUserAgent, "Main page should have the overridden UserAgent.");
 
             InspectorTest.log("Re-adding cross-origin iframe...");
             let target = await addIFrameAndGetTarget();
-            let iframeUA = await getUserAgentInTarget(target);
-            InspectorTest.expectEqual(iframeUA, testUserAgent, "Cross-origin iframe should have the overridden UserAgent.");
+
+            let iframeUA = await evaluateInTarget(target, "navigator.userAgent");
+            InspectorTest.expectEqual(iframeUA, testUserAgent, "Cross-origin iframe should have the overridden navigator.userAgent.");
+
+            let iframeRequestUA = await evaluateInTarget(target, "requestUserAgent");
+            InspectorTest.expectEqual(iframeRequestUA, testUserAgent, "Cross-origin iframe should have been requested with the overridden User-Agent header.");
         }
     });
 
@@ -70,11 +104,8 @@ function test() {
         description: "Removing the user agent override and reloading should restore the default in both frames.",
         async test() {
             InspectorTest.log("Removing UserAgent override...");
-            await PageAgent.overrideUserAgent();
-
-            InspectorTest.log("Reloading...");
-            await InspectorTest.reloadPage();
-            await InspectorTest.awaitEvent(FrontendTestHarness.Event.TestPageDidLoad);
+            await overrideUserAgent();
+            await reload();
 
             let mainPageUA = await InspectorTest.evaluateInPage(`navigator.userAgent`);
             InspectorTest.expectGreaterThan(mainPageUA.length, 0, "Main page should have a default UserAgent.");
@@ -82,8 +113,12 @@ function test() {
 
             InspectorTest.log("Re-adding cross-origin iframe...");
             let target = await addIFrameAndGetTarget();
-            let iframeUA = await getUserAgentInTarget(target);
-            InspectorTest.expectEqual(iframeUA, mainPageUA, "Cross-origin iframe should have the same restored default UserAgent as the main page.");
+
+            let iframeUA = await evaluateInTarget(target, "navigator.userAgent");
+            InspectorTest.expectEqual(iframeUA, mainPageUA, "Cross-origin iframe should have the same restored default navigator.userAgent as the main page.");
+
+            let iframeRequestUA = await evaluateInTarget(target, "requestUserAgent");
+            InspectorTest.expectEqual(iframeRequestUA, mainPageUA, "Cross-origin iframe should have been requested with the restored default User-Agent header.");
         }
     });
 

@@ -1008,11 +1008,15 @@ WebPage::WebPage(PageIdentifier pageID, WebPageCreationParameters&& parameters)
         // first frame commit. This sets the gate so ensurePageInstrumentationForFrame() registers
         // a per-frame proxy when the provisional LocalFrame is created (WebFrame::createProvisionalFrame),
         // delivering the child's initial frameNavigated to the UIProcess ProxyingPageAgent.
-        // The emulated-media override is stored as state only: no frame has committed yet, and
-        // the per-frame PageAgentProxy reads it from the EmulationManager at first style resolution.
+        // The emulated-media and user agent overrides are stored as state only: no frame has committed
+        // yet, and the per-frame PageAgentProxy reads them from the EmulationManager at first style
+        // resolution and first request. The user preferences are applied to the page here, once.
         if (RefPtr backend = inspector(LazyCreationPolicy::CreateIfNeeded)) {
-            if (auto& media = parameters.emulationOverrides.emulatedMedia)
-                backend->emulationManager().setEmulatedMedia(*media);
+            const auto& overrides = parameters.emulationOverrides;
+            Ref emulationManager = backend->emulationManager();
+            emulationManager->setOverrides(overrides);
+            if (overrides.prefersReducedMotion || overrides.prefersContrast || overrides.prefersDarkColorScheme)
+                emulationManager->applyUserPreferences();
             backend->enablePageInstrumentation();
         }
     }
@@ -1954,6 +1958,17 @@ void WebPage::reinitializeWebPage(WebPageCreationParameters&& parameters)
     if (auto& remotePageParameters = parameters.remotePageParameters) {
         if (RefPtr page = m_page; page && is<RemoteFrame>(page->mainFrame()))
             page->updateTopDocumentSyncData(Ref { remotePageParameters->topDocumentSyncData });
+    }
+
+    // A page restored from the back/forward cache resumes before the inspector's catch-up send reaches this
+    // process, so bring the emulation overrides up to date now, including any that were removed meanwhile.
+    // Install the per-frame proxies first, as WebInspectorBackend::enablePageInstrumentation() does for any
+    // later change, since applying an override can run page script.
+    if (parameters.shouldEnablePageInstrumentation) {
+        if (RefPtr backend = inspector(LazyCreationPolicy::CreateIfNeeded)) {
+            backend->enablePageInstrumentation();
+            backend->setEmulationOverrides(WTF::move(parameters.emulationOverrides), [] { });
+        }
     }
 
     if (auto&& provisionalFrameCreationParameters = parameters.provisionalFrameCreationParameters) {

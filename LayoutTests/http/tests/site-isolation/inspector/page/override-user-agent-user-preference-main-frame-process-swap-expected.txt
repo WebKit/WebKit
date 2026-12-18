@@ -1,0 +1,12 @@
+Test that the user agent and user preference overrides reach a main frame that navigates cross-site into a new process under site isolation.
+
+
+== Running test suite: SiteIsolation.Page.OverrideUserAgentUserPreferenceMainFrameProcessSwap
+-- Running test case: SiteIsolation.Page.OverrideUserAgentUserPreferenceMainFrameProcessSwap.FirstRequestAndFirstStyle
+Overriding the user agent and prefers-color-scheme...
+Navigating the main frame cross-site...
+PASS: The first request of the new main frame process should send the overridden User-Agent header.
+PASS: The new main frame document should have the overridden navigator.userAgent.
+PASS: The new main frame document should match prefers-color-scheme: dark at its first style resolution.
+PASS: The new main frame document should have dark styles (green) at its first style resolution.
+

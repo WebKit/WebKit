@@ -42,7 +42,9 @@ WI.DeviceSettingsManager = class DeviceSettingsManager extends WI.Object
         if (!target.hasDomain("Page"))
             return
 
-        if (this._overridenDeviceUserAgent)
+        // With frame targets, the WebPage target owns the user agent override. A page target's own override would
+        // win in its process and outlive a later change made on the WebPage target.
+        if (this._overridenDeviceUserAgent && !this._userAgentOverrideUsesBackendTarget())
             target.PageAgent.overrideUserAgent(this._overridenDeviceUserAgent);
 
         for (let [setting, value] of this._overridenDeviceSettings)
@@ -60,6 +62,18 @@ WI.DeviceSettingsManager = class DeviceSettingsManager extends WI.Object
 
     initializeBackendTargetForSiteIsolation(target)
     {
+        // A user agent override made before the first frame target was set on the page targets only.
+        // COMPATIBILITY (macOS 27.3, iOS 27.3): Page.overrideUserAgent did not support the WebPage target yet.
+        // Once the WebPage target has it, remove it from the page targets, so that the WebPage target is its only owner.
+        if (this._overridenDeviceUserAgent && target.hasCommand("Page.overrideUserAgent")) {
+            target.PageAgent.overrideUserAgent(this._overridenDeviceUserAgent).then(() => {
+                for (let pageTarget of WI.targets) {
+                    if (pageTarget.type === WI.TargetType.Page && pageTarget.hasCommand("Page.overrideUserAgent"))
+                        pageTarget.PageAgent.overrideUserAgent();
+                }
+            });
+        }
+
         // COMPATIBILITY (macOS 27.0, iOS 27.0): Page.overrideSetting did not support the WebPage target yet.
         if (!target.hasCommand("Page.overrideSetting"))
             return;
@@ -132,7 +146,10 @@ WI.DeviceSettingsManager = class DeviceSettingsManager extends WI.Object
         if (shouldOverride)
             commandArguments.value = value;
 
-        target.PageAgent.overrideUserAgent.invoke(commandArguments, (error) => {
+        // With frame targets, the WebPage target sends the user agent to every process hosting a frame of the page.
+        let overrideTarget = this._userAgentOverrideUsesBackendTarget() ? WI.backendTarget : target;
+
+        overrideTarget.PageAgent.overrideUserAgent.invoke(commandArguments, (error) => {
             if (error) {
                 WI.reportInternalError(error);
                 return;
@@ -181,6 +198,14 @@ WI.DeviceSettingsManager = class DeviceSettingsManager extends WI.Object
             this.dispatchEventToListeners(WI.DeviceSettingsManager.Event.SettingChanged);
             target.PageAgent.reload();
         });
+    }
+
+    // Private
+
+    _userAgentOverrideUsesBackendTarget()
+    {
+        // COMPATIBILITY (macOS 27.3, iOS 27.3): Page.overrideUserAgent did not support the WebPage target yet.
+        return WI.networkManager.enabledPageForSiteIsolation && WI.backendTarget?.hasCommand("Page.overrideUserAgent");
     }
 };
 

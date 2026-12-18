@@ -155,7 +155,8 @@
         {
             "name": "overrideUserAgent",
             "description": "Override's the user agent of the inspected page",
-            "targetTypes": ["page"],
+            "targetTypes": ["page", "web-page"],
+            "async": true,
             "parameters": [
                 { "name": "value", "type": "string", "optional": true, "description": "Value to override the user agent with. If this value is not provided, the override is removed. Overrides are removed when Web Inspector closes/disconnects." }
             ]
@@ -172,7 +173,8 @@
         {
             "name": "overrideUserPreference",
             "description": "Allows the frontend to override the user's preferences on the inspected page.",
-            "targetTypes": ["page"],
+            "targetTypes": ["page", "web-page"],
+            "async": true,
             "parameters": [
                 { "name": "name", "$ref": "UserPreferenceName" },
                 { "name": "value", "$ref": "UserPreferenceValue", "optional": true, "description": "Value to override the user preference with. If this value is not provided, the override is removed. Overrides are removed when Web Inspector closes/disconnects." }

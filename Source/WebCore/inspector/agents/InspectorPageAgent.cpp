@@ -163,7 +163,7 @@ void InspectorPageAgent::disableInternal(DisableReason reason)
 
     std::ignore = setShowPaintRects(false);
     std::ignore = setShowRulers(false);
-    std::ignore = overrideUserAgent(nullString());
+    m_userAgentOverride = nullString();
     // Under Site Isolation a frontend teardown can be this process going away in a process swap while
     // the override is still live in the page's other processes, so clear it here only. An explicit
     // Page.disable clears it everywhere.
@@ -219,11 +219,11 @@ Inspector::Protocol::ErrorStringOr<void> InspectorPageAgent::reload(std::optiona
     return { };
 }
 
-Inspector::Protocol::ErrorStringOr<void> InspectorPageAgent::overrideUserAgent(const String& value)
+void InspectorPageAgent::overrideUserAgent(const String& value, Ref<OverrideUserAgentCallback>&& callback)
 {
     m_userAgentOverride = value;
 
-    return { };
+    callback->sendSuccess();
 }
 
 static std::optional<InspectorBackendClient::DeveloperPreference> developerPreferenceForSetting(Inspector::Protocol::Page::Setting setting)
@@ -334,24 +334,27 @@ bool InspectorPageAgent::applySettingOverride(Page& page, Inspector::Protocol::P
     return false;
 }
 
-Inspector::Protocol::ErrorStringOr<void> InspectorPageAgent::overrideUserPreference(Inspector::Protocol::Page::UserPreferenceName preference, std::optional<Inspector::Protocol::Page::UserPreferenceValue>&& value)
+void InspectorPageAgent::overrideUserPreference(Inspector::Protocol::Page::UserPreferenceName preference, std::optional<Inspector::Protocol::Page::UserPreferenceValue>&& value, Ref<OverrideUserPreferenceCallback>&& callback)
 {
     switch (preference) {
     case Inspector::Protocol::Page::UserPreferenceName::PrefersReducedMotion:
         overridePrefersReducedMotion(WTF::move(value));
-        return { };
+        callback->sendSuccess();
+        return;
 
     case Inspector::Protocol::Page::UserPreferenceName::PrefersContrast:
         overridePrefersContrast(WTF::move(value));
-        return { };
+        callback->sendSuccess();
+        return;
 
     case Inspector::Protocol::Page::UserPreferenceName::PrefersColorScheme:
         overridePrefersColorScheme(WTF::move(value));
-        return { };
+        callback->sendSuccess();
+        return;
     }
 
     ASSERT_NOT_REACHED();
-    return { };
+    callback->sendSuccess();
 }
 
 void InspectorPageAgent::overridePrefersReducedMotion(std::optional<Inspector::Protocol::Page::UserPreferenceValue>&& value)
@@ -393,6 +396,33 @@ void InspectorPageAgent::overridePrefersColorScheme(std::optional<Inspector::Pro
 #else
     UNUSED_PARAM(value);
 #endif
+}
+
+void InspectorPageAgent::applyUserPreferenceOverride(Page& page, InspectorBackendClient::UserPreference preference, std::optional<bool> value)
+{
+    auto forcedValue = ForcedAccessibilityValue::System;
+    if (value)
+        forcedValue = *value ? ForcedAccessibilityValue::On : ForcedAccessibilityValue::Off;
+
+    switch (preference) {
+    case InspectorBackendClient::UserPreference::PrefersReducedMotion:
+        page.settings().setForcedPrefersReducedMotionAccessibilityValue(forcedValue);
+        page.accessibilitySettingsDidChange();
+        return;
+
+    case InspectorBackendClient::UserPreference::PrefersContrast:
+        page.settings().setForcedPrefersContrastAccessibilityValue(forcedValue);
+        page.accessibilitySettingsDidChange();
+        return;
+
+    case InspectorBackendClient::UserPreference::PrefersDarkColorScheme:
+#if ENABLE(DARK_MODE_CSS)
+        page.setUseDarkAppearanceOverride(value);
+#endif
+        return;
+    }
+
+    ASSERT_NOT_REACHED();
 }
 
 NODELETE static Inspector::Protocol::Page::CookieSameSitePolicy cookieSameSitePolicyJSON(Cookie::SameSitePolicy policy)

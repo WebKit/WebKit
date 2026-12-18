@@ -52,7 +52,15 @@ public:
     // An empty string clears the override, matching Page.setEmulatedMedia("").
     void setEmulatedMedia(const String&);
 
+    // Store every override at once, as forwarded from the UIProcess. The user agent reaches a frame's
+    // requests and navigator.userAgent via its PageAgentProxy::applyUserAgentOverride hook.
+    void setOverrides(const EmulationOverrides&);
+
     const EmulationOverrides& overrides() const LIFETIME_BOUND { return m_overrides; }
+
+    // Apply the three user preferences to the owning page, once for every frame this process hosts.
+    // The page's Settings and appearance updates restyle its frames, so no applyLocally() is needed.
+    void applyUserPreferences();
 
     // Re-evaluate media queries on the owning page against the current overrides. The values reach
     // a frame via its PageAgentProxy::applyEmulatedMedia hook; this just forces the re-evaluation.

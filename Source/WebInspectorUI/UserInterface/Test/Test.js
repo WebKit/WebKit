@@ -73,6 +73,7 @@ WI.loaded = function()
     ];
 
     WI.domUndoCoordinator = new WI.DOMUndoCoordinator;
+    WI.deviceSettingsManager = new WI.DeviceSettingsManager;
 
     // Register for events.
     document.addEventListener("DOMContentLoaded", WI.contentLoaded);
