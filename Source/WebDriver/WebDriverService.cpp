@@ -366,6 +366,9 @@ const WebDriverService::Command WebDriverService::s_commands[] = {
 
 
     { HTTPMethod::Get, "/session/$sessionId/element/$elementId/displayed", &WebDriverService::isElementDisplayed },
+
+    // WebKit vendor extension: open the Web Inspector on the current browsing context.
+    { HTTPMethod::Post, "/session/$sessionId/webkit/inspector", &WebDriverService::inspectBrowsingContext },
 };
 
 #if ENABLE(WEBDRIVER_BIDI)
@@ -2212,6 +2215,29 @@ void WebDriverService::getComputedLabel(RefPtr<JSON::Object>&& parametersMoveIn,
         return;
 
     m_session->getComputedLabel(elementID.value(), WTF::move(completionHandler));
+}
+
+void WebDriverService::inspectBrowsingContext(RefPtr<JSON::Object>&& parametersMoveIn, Function<void (CommandResult&&)>&& completionHandler)
+{
+    const RefPtr parameters = WTF::move(parametersMoveIn);
+    // WebKit vendor extension: open the Web Inspector on the current browsing context.
+    // Maps to the Automation.inspectBrowsingContext command.
+    if (!findSessionOrCompleteWithError(*parameters, completionHandler))
+        return;
+
+    // enableSelfTesting is optional; when true it forwards through to the inspector's
+    // self-testing mode so the frontend enumerates as an automatable browsing context.
+    std::optional<bool> enableSelfTesting;
+    if (auto value = parameters->getValue("enableSelfTesting"_s)) {
+        if (auto boolean = value->asBoolean())
+            enableSelfTesting = boolean;
+        else if (!value->isNull()) {
+            completionHandler(CommandResult::fail(CommandResult::ErrorCode::InvalidArgument, "Invalid enableSelfTesting value"_s));
+            return;
+        }
+    }
+
+    m_session->inspectBrowsingContext(enableSelfTesting, WTF::move(completionHandler));
 }
 
 void WebDriverService::isElementDisplayed(RefPtr<JSON::Object>&& parametersMoveIn, Function<void (CommandResult&&)>&& completionHandler)

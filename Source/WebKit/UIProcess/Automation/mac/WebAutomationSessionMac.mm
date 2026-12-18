@@ -71,29 +71,6 @@ std::optional<WebAutomationSession::PlatformClientWindowState> WebAutomationSess
     return PlatformClientWindowState { state, !!window.get().keyWindow };
 }
 
-#pragma mark Commands for 'PLATFORM(MAC)'
-
-void WebAutomationSession::inspectBrowsingContext(const Inspector::Protocol::Automation::BrowsingContextHandle& handle, std::optional<bool>&& enableAutoCapturing, Inspector::CommandCallback<void>&& callback)
-{
-    auto page = webPageProxyForHandle(handle);
-    ASYNC_FAIL_WITH_PREDEFINED_ERROR_IF(!page, WindowNotFound);
-
-    if (auto pendingCallback = m_pendingInspectorCallbacksPerPage.take(page->identifier()))
-        pendingCallback(makeUnexpected(STRING_FOR_PREDEFINED_ERROR_NAME(Timeout)));
-
-    m_pendingInspectorCallbacksPerPage.set(page->identifier(), WTF::move(callback));
-
-    // Don't bring the inspector to front since this may be done automatically.
-    // We just want it loaded so it can pause if a breakpoint is hit during a command.
-    if (RefPtr inspector = page->inspector()) {
-        inspector->show();
-
-        // Start collecting profile information immediately so the entire session is captured.
-        if (enableAutoCapturing && *enableAutoCapturing)
-            inspector->togglePageProfiling();
-    }
-}
-
 #pragma mark Screenshot Support
 
 // The same as WebKitTestRunner's wait before its window snapshots.

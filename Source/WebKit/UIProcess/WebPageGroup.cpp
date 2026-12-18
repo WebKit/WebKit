@@ -48,9 +48,9 @@ NODELETE static WebPageGroupMap& webPageGroupMap()
     return map;
 }
 
-Ref<WebPageGroup> WebPageGroup::create(const String& identifier)
+Ref<WebPageGroup> WebPageGroup::create(const String& identifier, PersistsPreferences persistsPreferences)
 {
-    return adoptRef(*new WebPageGroup(identifier));
+    return adoptRef(*new WebPageGroup(identifier, persistsPreferences));
 }
 
 static WebPageGroupData pageGroupData(const String& identifier)
@@ -79,9 +79,9 @@ static WebPageGroupData pageGroupData(const String& identifier)
 
 // FIXME: Why does the WebPreferences object here use ".WebKit2" instead of "WebKit2." which all the other constructors use.
 // If it turns out that it's wrong, we can change it to to "WebKit2." and get rid of the globalDebugKeyPrefix from WebPreferences.
-WebPageGroup::WebPageGroup(const String& identifier)
+WebPageGroup::WebPageGroup(const String& identifier, PersistsPreferences persistsPreferences)
     : m_data(pageGroupData(identifier))
-    , m_preferences(WebPreferences::createWithLegacyDefaults(m_data.identifier, ".WebKit2"_s, "WebKit2."_s))
+    , m_preferences(WebPreferences::createWithLegacyDefaults(persistsPreferences == PersistsPreferences::Yes ? m_data.identifier : String(), ".WebKit2"_s, "WebKit2."_s))
 {
     webPageGroupMap().set(m_data.pageGroupID, *this);
 }
