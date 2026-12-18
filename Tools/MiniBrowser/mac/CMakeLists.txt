@@ -14,6 +14,8 @@ set(MiniBrowser_SOURCES
     ${MINIBROWSER_DIR}/SettingsController.m
     ${MINIBROWSER_DIR}/WK1BrowserWindowController.m
     ${MINIBROWSER_DIR}/WK2BrowserWindowController.m
+    ${MINIBROWSER_DIR}/WebProcessAggregator.swift
+    ${MINIBROWSER_DIR}/WebProcessListWindowController.swift
     ${MINIBROWSER_DIR}/main.swift
 )
 

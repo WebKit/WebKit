@@ -922,6 +922,12 @@
                                     <action selector="showExtensionsManager:" target="-1" id="iyL-17-sLo"/>
                                 </connections>
                             </menuItem>
+                            <menuItem title="Show Web Processes" keyEquivalent="p" id="wP9-4k-M2x">
+                                <modifierMask key="keyEquivalentModifierMask" option="YES" command="YES"/>
+                                <connections>
+                                    <action selector="showWebProcesses:" target="-1" id="kL7-9q-R3z"/>
+                                </connections>
+                            </menuItem>
                         </items>
                     </menu>
                 </menuItem>
