@@ -1,0 +1,47 @@
+<!DOCTYPE HTML>
+<html>
+<head>
+<script src="../../resources/accessibility-helper.js"></script>
+<script src="../../resources/js-test.js"></script>
+</head>
+<body>
+
+<p id="paragraph">Normal text then <mark>highlighted important text</mark> then normal again.</p>
+<p id="role-mark">Before <span role="mark">role mark text</span> after.</p>
+<p id="plain">Nothing highlighted here.</p>
+
+<script>
+var output = "This test ensures that on iOS the attributed string of text inside a mark is highlighted.\n\n";
+
+function textElementStartingWith(prefix) {
+    var container = accessibilityController.rootElement.childAtIndex(0);
+    var searchResult = null;
+    for (var i = 0; i < 20; ++i) {
+        searchResult = container.uiElementForSearchPredicate(searchResult, true, "AXAnyTypeSearchKey", "", false);
+        if (!searchResult)
+            return null;
+        if (searchResult.description.startsWith(`AXLabel: ${prefix}`))
+            return searchResult;
+    }
+    return null;
+}
+
+function highlightedRuns(prefix) {
+    // The attributed string's description is a sequence of "text{attributes}" runs.
+    var description = textElementStartingWith(prefix).attributedStringForElement();
+    var runs = [];
+    for (const match of description.matchAll(/([^{}]*)\{([^}]*)\}/g)) {
+        if (match[2].includes("AXHighlight"))
+            runs.push(`"${match[1].trim()}"`);
+    }
+    return runs.join(", ") || "none";
+}
+
+if (window.accessibilityController) {
+    for (const prefix of ["Normal text", "Before", "Nothing"])
+        output += `${prefix}...: highlighted ${highlightedRuns(prefix)}\n`;
+    debug(output);
+}
+</script>
+</body>
+</html>

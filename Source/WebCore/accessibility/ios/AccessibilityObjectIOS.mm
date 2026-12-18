@@ -268,6 +268,12 @@ static void attributeStringSetStyle(NSMutableAttributedString *attrString, Rende
 
     if (Accessibility::findAncestor<AccessibilityObject>(*object, true, WTF::move(matchFunc)))
         [attrString addAttribute:PAL::get_UIKit_UIAccessibilityTextAttributeContextSingleton() value:PAL::get_UIKit_UIAccessibilityTextualContextSourceCodeSingleton() range:range];
+
+    bool isHighlighted = Accessibility::findAncestor<AccessibilityObject>(*object, true, [](const auto& axObject) {
+        return axObject.hasMarkTag() || axObject.role() == AccessibilityRole::Mark;
+    });
+    if (isHighlighted)
+        attributedStringSetNumber(attrString, NSAccessibilityHighlightAttribute, @YES, range);
 }
 
 static void attributedStringSetInvalidSpelling(NSMutableAttributedString *attributedString, RenderObject& renderer, const NSRange& range)

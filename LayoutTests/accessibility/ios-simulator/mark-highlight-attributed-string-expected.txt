@@ -1,0 +1,14 @@
+This test ensures that on iOS the attributed string of text inside a mark is highlighted.
+
+Normal text...: highlighted "highlighted important text"
+Before...: highlighted "role mark text"
+Nothing...: highlighted none
+
+PASS successfullyParsed is true
+
+TEST COMPLETE
+Normal text then highlighted important text then normal again.
+
+Before role mark text after.
+
+Nothing highlighted here.
