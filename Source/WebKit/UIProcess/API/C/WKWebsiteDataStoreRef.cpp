@@ -507,6 +507,13 @@ void WKWebsiteDataStoreSetScriptWrittenStorageRemovalEnabledForTesting(WKWebsite
     });
 }
 
+void WKWebsiteDataStoreSetExemptAllowlistedCookiesFromITPForTesting(WKWebsiteDataStoreRef dataStoreRef, bool exempt, void* context, WKWebsiteDataStoreSetExemptAllowlistedCookiesFromITPForTestingFunction completionHandler)
+{
+    protect(WebKit::toImpl(dataStoreRef))->setExemptAllowlistedCookiesFromITPForTesting(exempt, [context, completionHandler] {
+        completionHandler(context);
+    });
+}
+
 void WKWebsiteDataStoreSetResourceLoadStatisticsToSameSiteStrictCookiesForTesting(WKWebsiteDataStoreRef dataStoreRef, WKStringRef hostName, void* context, WKWebsiteDataStoreSetResourceLoadStatisticsToSameSiteStrictCookiesForTestingFunction completionHandler)
 {
     protect(WebKit::toImpl(dataStoreRef))->setResourceLoadStatisticsToSameSiteStrictCookiesForTesting(URL { protect(WebKit::toImpl(hostName))->string() }, [context, completionHandler] {

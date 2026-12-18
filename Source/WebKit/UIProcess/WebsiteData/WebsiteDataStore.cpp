@@ -1816,6 +1816,12 @@ void WebsiteDataStore::setExemptAllowlistedCookiesFromITP(bool exempt)
     protect(networkProcess())->setExemptAllowlistedCookiesFromITP(m_sessionID, exempt, [] { });
 }
 
+void WebsiteDataStore::setExemptAllowlistedCookiesFromITPForTesting(bool exempt, CompletionHandler<void()>&& completionHandler)
+{
+    m_exemptAllowlistedCookiesFromITPOverrideForTesting = exempt;
+    protect(networkProcess())->setExemptAllowlistedCookiesFromITP(m_sessionID, exempt, WTF::move(completionHandler));
+}
+
 void WebsiteDataStore::setResourceLoadStatisticsFirstPartyWebsiteDataRemovalModeForTesting(bool enabled, CompletionHandler<void()>&& completionHandler)
 {
     auto mode = enabled ? WebCore::FirstPartyWebsiteDataRemovalMode::AllButCookies : WebCore::FirstPartyWebsiteDataRemovalMode::None;
@@ -2511,6 +2517,8 @@ WebsiteDataStoreParameters WebsiteDataStore::parameters()
         WTF::move(resourceLoadStatisticsManualPrevalentResource),
     };
     resourceLoadStatisticsParameters.scriptWrittenStorageRemovalEnabled = m_lockedScriptWrittenStorageRemovalEnabled.value_or(true);
+    if (m_exemptAllowlistedCookiesFromITPOverrideForTesting)
+        resourceLoadStatisticsParameters.exemptAllowlistedCookiesFromITP = *m_exemptAllowlistedCookiesFromITPOverrideForTesting;
 
     NetworkSessionCreationParameters networkSessionParameters;
     networkSessionParameters.sessionID = m_sessionID;
