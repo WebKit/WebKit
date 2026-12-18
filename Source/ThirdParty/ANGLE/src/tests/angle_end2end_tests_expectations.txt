@@ -3103,11 +3103,9 @@
 // The test needs a 16 GiB vertex buffer, which is larger than the maxBufferSize of the device.
 522063116 WGPU : WebGL2CompatibilityTest.DrawLargeIndex/* = SKIP
 
-// The WGSL translator translates texture() of integer samplers to textureSample(), which WGSL allows
-// only for float textures.
-42267100 WGPU : IncompleteTextureSamplingTestES3.Signed*/* = SKIP
-42267100 WGPU : IncompleteTextureSamplingTestES3.Unsigned*/* = SKIP
-42267100 WGPU : WebGL2CompatibilityTest.CopyTextureImage/* = SKIP
+// The shader of the copies with a draw assigns the float 1.0 to the alpha of the integer formats
+// without alpha, and fails to compile.
+42266907 WGPU : WebGL2CompatibilityTest.CopyTextureImage/* = SKIP
 // The WebGPU backend binds float textures as filterable, which rgba32float isn't without the
 // float32-filterable feature. The tests skip themselves where the device has it.
 389145696 WGPU : IncompleteTextureSamplingTestES3.NonFilterableFloat*/* = SKIP
@@ -3150,11 +3148,6 @@
 42266907 WGPU : RobustResourceInitTestES3.BufferDataRedefinedSameSizeNoData/* = SKIP
 42266907 WGPU : RobustResourceInitTestES3.CubeMapCopySubImageMismatchedFaceRedefine/* = SKIP
 42266907 WGPU : RobustResourceInitTestES3.SparseDrawBuffers/* = SKIP
-// Integer samplers are translated to textureSample, and RGB32I/RGB32UI have no WebGPU format.
-42266907 WGPU : RobustResourceInitTestES3.TextureInit_IntRGB32/* = SKIP
-42266907 WGPU : RobustResourceInitTestES3.TextureInit_IntRGB8/* = SKIP
-42266907 WGPU : RobustResourceInitTestES3.TextureInit_UIntRGB32/* = SKIP
-42266907 WGPU : RobustResourceInitTestES3.TextureInit_UIntRGB8/* = SKIP
 // The work that the destruction of a context records is never submitted: ContextWgpu::onDestroy()
 // doesn't flush.
 0 WGPU : ImageTestWebGPURobustInit.InvalidateThenClearBufferWithScissorOutsideFramebufferThenLeave/ES3_WebGPU__*_DestroyContext = SKIP
@@ -3399,8 +3392,14 @@
 336559 WGPU : IncompatibleTextureTest.Test/*_SamplerF_TexNorm_CompRef = SKIP
 336559 WGPU : IncompatibleTextureTest.Test/*_SamplerF_TexSI_* = SKIP
 336559 WGPU : IncompatibleTextureTest.Test/*_SamplerF_TexUI_* = SKIP
-336559 WGPU : IncompatibleTextureTest.Test/*_SamplerSI_* = SKIP
-336559 WGPU : IncompatibleTextureTest.Test/*_SamplerUI_* = SKIP
+336559 WGPU : IncompatibleTextureTest.Test/*_SamplerSI_TexD_* = SKIP
+336559 WGPU : IncompatibleTextureTest.Test/*_SamplerSI_TexF_* = SKIP
+336559 WGPU : IncompatibleTextureTest.Test/*_SamplerSI_TexNorm_* = SKIP
+336559 WGPU : IncompatibleTextureTest.Test/*_SamplerSI_TexUI_* = SKIP
+336559 WGPU : IncompatibleTextureTest.Test/*_SamplerUI_TexD_* = SKIP
+336559 WGPU : IncompatibleTextureTest.Test/*_SamplerUI_TexF_* = SKIP
+336559 WGPU : IncompatibleTextureTest.Test/*_SamplerUI_TexNorm_* = SKIP
+336559 WGPU : IncompatibleTextureTest.Test/*_SamplerUI_TexSI_* = SKIP
 336559 WGPU : IncompatibleTextureTest.Test/*_TexDSD_* = SKIP
 336559 WGPU : IncompatibleTextureTest.Test/*_TexSNorm_* = SKIP
 336559 WGPU : IncompleteTextureTestES3.IntegerType/* = SKIP
@@ -3479,7 +3478,6 @@
 336559 WGPU : Texture2DArrayIncreaseLayersTestES3.GenerateMipmapIncreasesLayerCount/* = SKIP
 336559 WGPU : Texture2DArrayIncreaseLayersTestES3.GenerateMipmapIncreasesLayerCountWithCompressedLevels/* = SKIP
 336559 WGPU : Texture2DArrayIncreaseLayersTestES3.MixedCompressedAndUncompressedLevels/* = SKIP
-336559 WGPU : Texture2DArrayIntegerTestES3.*/* = SKIP
 336559 WGPU : Texture2DArrayTestES3_ReattachTextureToFbo.Texture3DTexStorageWithFramebufferAttached/* = SKIP
 336559 WGPU : Texture2DBaseMaxTestES3.BaseLevelRoundTripWithDifferentFormat/* = SKIP
 336559 WGPU : Texture2DBaseMaxTestES3.DepthRenderableAfterColorRenderableBelowBaseLevel/* = SKIP
@@ -3490,9 +3488,6 @@
 336559 WGPU : Texture2DBaseMaxTestES3.NotColorRenderableWithColorRenderableBeyondMaxLevel/* = SKIP
 336559 WGPU : Texture2DBaseMaxTestES3.RedefineMutableToImmutable/* = SKIP
 336559 WGPU : Texture2DDepthTest.*/ES3_WebGPU* = SKIP
-336559 WGPU : Texture2DIntegerAlpha1TestES3.*/* = SKIP
-336559 WGPU : Texture2DIntegerProjectiveOffsetTestES3.*/* = SKIP
-336559 WGPU : Texture2DIntegerTestES3.*/* = SKIP
 336559 WGPU : Texture2DTestES3.CopyTexImageAndSubImageFrom16BitPackedFramebuffer/* = SKIP
 336559 WGPU : Texture2DTestES3.DepthTexturesWithMipmaps/* = SKIP
 336559 WGPU : Texture2DTestES3.FormatRGB10A2REVToRGB5A1/* = SKIP
@@ -3519,12 +3514,10 @@
 336559 WGPU : Texture2DTestES3_RecreateImmutableOnBaseLevelIncrease.ImmutableNPOTTextureBaseLevelIncreaseMaxLevel/* = SKIP
 336559 WGPU : Texture2DTestES3_RecreateImmutableOnBaseLevelIncrease.ImmutableNPOTTextureBaseLevelIncreaseSwizzle/* = SKIP
 336559 WGPU : Texture2DTestES3_ResetTexStorage2DBaseLevel.TexStorage2DWithNonZeroBaseLevel/* = SKIP
-336559 WGPU : Texture2DUnsignedIntegerAlpha1TestES3.*/* = SKIP
 336559 WGPU : Texture3DIncreaseDepthTestES3.GenerateMipmapDepthIncrease/* = SKIP
 336559 WGPU : Texture3DIncreaseDepthTestES3.GenerateMipmapDepthIncreaseWithBaseAndMaxLevel/* = SKIP
 336559 WGPU : Texture3DIncreaseDepthTestES3.TexImage3DDepthIncreaseFromZeroAreaLevel0/* = SKIP
 336559 WGPU : Texture3DIncreaseDepthTestES3.TexImage3DDepthIncreaseThenGenerateMipmap/* = SKIP
-336559 WGPU : Texture3DIntegerTestES3.*/* = SKIP
 336559 WGPU : Texture3DTestES3.ClearPruneSupersededUpdates/* = SKIP
 336559 WGPU : Texture3DTestES3.CopyTexSubImage3DFrom16BitPackedFramebuffer/* = SKIP
 336559 WGPU : Texture3DTestES3.DepthGreaterThanWidthHeightTailMipLevels/* = SKIP
@@ -3537,8 +3530,6 @@
 336559 WGPU : Texture3DTestES3.TexStorage3DNPOTWithNonZeroBaseLevel/* = SKIP
 336559 WGPU : Texture3DTestES3.UploadLayerThenBlend/* = SKIP
 336559 WGPU : Texture3DTestES3RobustInit.*/* = SKIP
-336559 WGPU : TextureCubeIntegerEdgeTestES3.*/* = SKIP
-336559 WGPU : TextureCubeIntegerTestES3.*/* = SKIP
 336559 WGPU : TextureCubeTestES3.CompatibleLayerAThenIncompatibleLayerB/* = SKIP
 336559 WGPU : TextureCubeTestES3.IncompatibleLayerABThenCompatibleLayerAB/* = SKIP
 336559 WGPU : TextureCubeTestES3.IncompatibleLayerABThenCompatibleLayerC/* = SKIP
@@ -3656,6 +3647,9 @@
 // The Metal backend compiles shaders with the fast math mode, which assumes that there are no
 // infinities.
 0 METAL : GLSLBuiltInTest_ES3.InfinityInExpressions/* = SKIP
+// The Metal backend adds the texel offsets of the texture functions of the integer textures
+// incorrectly with MIRRORED_REPEAT, and in the levels other than the base level.
+0 METAL : IntegerTextureSamplingTestES3.Offsets/* = SKIP
 // Metal backend doesn't support different sized attachments.
 42261786 METAL : MSRTTES3Test.MultipleLevelsMultisampleMRTDraw2DColor/* = SKIP
 404959030 METAL : BlitFramebufferTest.BlitWithDifferentSizesColorAttachments/* = SKIP

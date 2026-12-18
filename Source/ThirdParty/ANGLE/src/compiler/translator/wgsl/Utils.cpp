@@ -223,6 +223,24 @@ template void WriteWgslType<TStringStream>(TStringStream &output,
                                            const TType &type,
                                            const EmitTypeConfig &config);
 
+bool IsIntegerSamplerWithoutWgslSampler(TBasicType type)
+{
+    switch (type)
+    {
+        case EbtISampler2D:
+        case EbtISampler3D:
+        case EbtISamplerCube:
+        case EbtISampler2DArray:
+        case EbtUSampler2D:
+        case EbtUSampler3D:
+        case EbtUSamplerCube:
+        case EbtUSampler2DArray:
+            return true;
+        default:
+            return false;
+    }
+}
+
 template <typename StringStreamType>
 void WriteWgslSamplerType(StringStreamType &output,
                           const TType &type,
@@ -245,7 +263,12 @@ void WriteWgslSamplerType(StringStreamType &output,
             ASSERT(!IsSampler2DMSArray(type.getBasicType()));
         }
 
-        if (IsSampler2D(type.getBasicType()) || IsSampler2DArray(type.getBasicType()))
+        if (IsSamplerCube(type.getBasicType()) &&
+            IsIntegerSamplerWithoutWgslSampler(type.getBasicType()))
+        {
+            output << "_2d_array";
+        }
+        else if (IsSampler2D(type.getBasicType()) || IsSampler2DArray(type.getBasicType()))
         {
             output << "_2d";
         }

@@ -51,6 +51,39 @@ const char kUniformBlockBindingMarker[] = "@group(3) @binding(@@@@@@-";
 // samplers and textures. GLSL reserves the identifiers that contain two consecutive underscores.
 const char kSamplerArrayElementSeparator[] = "__";
 
+// WGSL has no sampling of the textures of integer formats with a sampler, so the integer samplers
+// other than the multisample ones have a texture and no WGSL sampler, and the texture functions
+// load the texels that the state of the GL sampler selects (see WGSLProgramPrelude). The state is
+// in the elements of the uniform array ANGLE_integerSamplerParams, one for each GL sampler, or
+// element of an array of GL samplers, in the order of their bindings. The binding of the array is
+// after the bindings of the WGSL samplers and textures, of which there are at most two for each of
+// the MAX_COMBINED_TEXTURE_IMAGE_UNITS GL samplers, and it has an element for each of them.
+const char kIntegerSamplerParamsVarName[] = "ANGLE_integerSamplerParams";
+inline uint32_t GetIntegerSamplerParamsBinding(uint32_t maxCombinedTextureImageUnits)
+{
+    return maxCombinedTextureImageUnits * 2;
+}
+// The index of the element of the GL sampler <name> is the constant ANGLE_samplerIndex_<name>,
+// which the translator emits with this marker, followed by ANGLE_texture_<name> and ";". The
+// backend replaces the marker and the name of the texture with the index.
+const char kAngleSamplerIndexPrefix[] = "ANGLE_samplerIndex_";
+const char kSamplerIndexMarker[]      = "@@@@@@-sampler-index-";
+// An element is a vec4<u32>: x has the wrap modes of the S, T and R coordinates, two bits each,
+// and the bit that tells whether the minification filter uses the mipmap. y and z are the bits of
+// the f32 TEXTURE_MIN_LOD and TEXTURE_MAX_LOD.
+enum IntegerSamplerWrapMode : uint32_t
+{
+    kIntegerSamplerWrapRepeat         = 0,
+    kIntegerSamplerWrapClampToEdge    = 1,
+    kIntegerSamplerWrapMirroredRepeat = 2,
+};
+const uint32_t kIntegerSamplerWrapSShift       = 0;
+const uint32_t kIntegerSamplerWrapTShift       = 2;
+const uint32_t kIntegerSamplerWrapRShift       = 4;
+const uint32_t kIntegerSamplerWrapMask         = 3;
+const uint32_t kIntegerSamplerMipmapBit        = 1u << 6;
+const uint32_t kIntegerSamplerParamsComponents = 4;
+
 const char kWrappedStructFieldName[] = "elem";
 
 struct UniformBlockMetadata

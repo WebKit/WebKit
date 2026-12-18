@@ -279,6 +279,11 @@ class OutputWGSLTraverser : public TIntermTraverser
     void emitTextureBuiltin(const TOperator op,
                             const TIntermSequence &args,
                             const TFunction &function);
+    void emitIntegerTextureBuiltin(const TOperator op,
+                                   const TIntermSequence &args,
+                                   const ImmutableString &samplerName,
+                                   TBasicType samplerType,
+                                   const TFunction &function);
     void emitConstructor(const TType &type, const TIntermSequence &args);
 
     TInfoSinkBase mConstructorHelpers;
@@ -1905,6 +1910,13 @@ void OutputWGSLTraverser::emitTextureBuiltin(const TOperator op,
     TBasicType samplerType = args[0]->getAsTyped()->getType().getBasicType();
     ASSERT(IsSampler(samplerType));
 
+    if (IsIntegerSamplerWithoutWgslSampler(samplerType) && op != EOpTextureSize &&
+        op != EOpTexelFetch && op != EOpTexelFetchOffset)
+    {
+        emitIntegerTextureBuiltin(op, args, samplerName, samplerType, function);
+        return;
+    }
+
     bool isProj       = false;
     bool useLevelZero = false;
 
@@ -2324,6 +2336,92 @@ void OutputWGSLTraverser::emitTextureBuiltin(const TOperator op,
         args[offsetIndex]->traverse(this);
     }
 
+    mSink << ")";
+}
+
+void OutputWGSLTraverser::emitIntegerTextureBuiltin(const TOperator op,
+                                                    const TIntermSequence &args,
+                                                    const ImmutableString &samplerName,
+                                                    TBasicType samplerType,
+                                                    const TFunction &function)
+{
+    // The OpenGL ES 3.0 specification, sections 3.8.9 and 3.8.10, samples the textures of integer
+    // formats with the wrap modes and the levels of the sampler, but WGSL can only load their
+    // texels (https://www.w3.org/TR/WGSL/#textureload). A function of the prelude selects the
+    // texel with the state of the sampler, its element of ANGLE_integerSamplerParams, and loads
+    // it. Its arguments are those of the GLSL function, in their order, so that each is evaluated
+    // once, from left to right.
+    IntegerTextureFunction integerFunction = {};
+    integerFunction.samplerType            = samplerType;
+
+    const bool isFragmentShader = mShaderType == GL_FRAGMENT_SHADER;
+    const IntegerTextureLod implicitLod =
+        isFragmentShader ? IntegerTextureLod::Implicit : IntegerTextureLod::BaseLevel;
+    bool isProj = false;
+    switch (op)
+    {
+        case EOpTextureProj:
+        case EOpTextureProjBias:
+            isProj = true;
+            [[fallthrough]];
+        case EOpTexture:
+        case EOpTextureBias:
+            ASSERT(args.size() == 2 || args.size() == 3);
+            integerFunction.lod = args.size() == 3 ? IntegerTextureLod::Bias : implicitLod;
+            break;
+
+        case EOpTextureProjOffset:
+        case EOpTextureProjOffsetBias:
+            isProj = true;
+            [[fallthrough]];
+        case EOpTextureOffset:
+        case EOpTextureOffsetBias:
+            ASSERT(args.size() == 3 || args.size() == 4);
+            integerFunction.lod       = args.size() == 4 ? IntegerTextureLod::Bias : implicitLod;
+            integerFunction.hasOffset = true;
+            break;
+
+        case EOpTextureProjLod:
+        case EOpTextureProjLodOffset:
+            isProj = true;
+            [[fallthrough]];
+        case EOpTextureLod:
+        case EOpTextureLodOffset:
+            ASSERT(args.size() == 3 || args.size() == 4);
+            integerFunction.lod       = IntegerTextureLod::Explicit;
+            integerFunction.hasOffset = args.size() == 4;
+            break;
+
+        case EOpTextureProjGrad:
+        case EOpTextureProjGradOffset:
+            isProj = true;
+            [[fallthrough]];
+        case EOpTextureGrad:
+        case EOpTextureGradOffset:
+            ASSERT(args.size() == 4 || args.size() == 5);
+            integerFunction.lod       = IntegerTextureLod::Grad;
+            integerFunction.hasOffset = args.size() == 5;
+            break;
+
+        default:
+            markUnhandled(function.name().data());
+            mSink << "TODO_UNHANDLED_TEXTURE_FUNCTION()";
+            return;
+    }
+    if (isProj)
+    {
+        integerFunction.projSize = args[1]->getAsTyped()->getNominalSize();
+        ASSERT(integerFunction.projSize == 3 || integerFunction.projSize == 4);
+    }
+
+    mSink << mPrelude->integerTextureFunction(integerFunction) << "(" << kAngleTexturePrefix
+          << samplerName << ", " << kIntegerSamplerParamsVarName << "[" << kAngleSamplerIndexPrefix
+          << samplerName << "]";
+    for (size_t argIndex = 1; argIndex < args.size(); ++argIndex)
+    {
+        mSink << ", ";
+        args[argIndex]->traverse(this);
+    }
     mSink << ")";
 }
 

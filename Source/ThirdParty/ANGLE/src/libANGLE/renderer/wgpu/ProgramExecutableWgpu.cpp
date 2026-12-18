@@ -33,6 +33,85 @@
 namespace rx
 {
 
+namespace
+{
+// Whether the WGSL of the sampler has no WGSL sampler, and samples its texture with the state of
+// the GL sampler in the uniform array of the integer samplers (see
+// sh::IsIntegerSamplerWithoutWgslSampler()).
+bool IsIntegerSamplerWithoutWgslSampler(const gl::SamplerBinding &samplerBinding)
+{
+    if (samplerBinding.format != gl::SamplerFormat::Signed &&
+        samplerBinding.format != gl::SamplerFormat::Unsigned)
+    {
+        return false;
+    }
+    switch (samplerBinding.textureType)
+    {
+        case gl::TextureType::_2D:
+        case gl::TextureType::_3D:
+        case gl::TextureType::CubeMap:
+        case gl::TextureType::_2DArray:
+            return true;
+        default:
+            return false;
+    }
+}
+
+bool HasIntegerSamplersWithoutWgslSampler(const gl::ProgramExecutable &executable)
+{
+    return std::ranges::any_of(executable.getSamplerBindings(),
+                               [](const gl::SamplerBinding &samplerBinding) {
+                                   return IsIntegerSamplerWithoutWgslSampler(samplerBinding);
+                               });
+}
+
+// WGSL can't load the texels of a cube texture, so the integer cube map samplers sample a 2D array
+// view of the cube map, whose layers are the faces.
+WGPUTextureViewDimension GetSamplerTextureViewDimension(const gl::SamplerBinding &samplerBinding)
+{
+    if (samplerBinding.textureType == gl::TextureType::CubeMap &&
+        IsIntegerSamplerWithoutWgslSampler(samplerBinding))
+    {
+        return WGPUTextureViewDimension_2DArray;
+    }
+    return gl_wgpu::GetWgpuTextureViewDimension(samplerBinding.textureType);
+}
+
+uint32_t GetIntegerSamplerWrapMode(GLenum wrapMode)
+{
+    switch (wrapMode)
+    {
+        case GL_REPEAT:
+            return sh::kIntegerSamplerWrapRepeat;
+        case GL_MIRRORED_REPEAT:
+            return sh::kIntegerSamplerWrapMirroredRepeat;
+        default:
+            // CLAMP_TO_EDGE, and the wrap modes that the backend doesn't support, which it samples
+            // the other textures with as CLAMP_TO_EDGE (see gl_wgpu::GetWrapMode()).
+            return sh::kIntegerSamplerWrapClampToEdge;
+    }
+}
+
+// The element of the uniform array of the integer samplers of a sampler of the state |state|.
+std::array<uint32_t, sh::kIntegerSamplerParamsComponents> GetIntegerSamplerParams(
+    const gl::SamplerState &state)
+{
+    // The OpenGL ES 3.0 specification, section 3.8.13: an integer texture is complete only when its
+    // magnification filter is NEAREST and its minification filter is NEAREST or
+    // NEAREST_MIPMAP_NEAREST, so the minification filter tells whether the mipmap is used.
+    uint32_t modes =
+        (GetIntegerSamplerWrapMode(state.getWrapS()) << sh::kIntegerSamplerWrapSShift) |
+        (GetIntegerSamplerWrapMode(state.getWrapT()) << sh::kIntegerSamplerWrapTShift) |
+        (GetIntegerSamplerWrapMode(state.getWrapR()) << sh::kIntegerSamplerWrapRShift);
+    if (gl::IsMipmapFiltered(state.getMinFilter()))
+    {
+        modes |= sh::kIntegerSamplerMipmapBit;
+    }
+    return {modes, gl::bitCast<uint32_t>(state.getMinLod()),
+            gl::bitCast<uint32_t>(state.getMaxLod()), 0};
+}
+}  // namespace
+
 ProgramExecutableWgpu::ProgramExecutableWgpu(const gl::ProgramExecutable *executable)
     : ProgramExecutableImpl(executable)
 {
@@ -202,8 +281,16 @@ angle::Result ProgramExecutableWgpu::getSamplerAndTextureBindGroup(
     std::vector<WGPUBindGroupEntry> bindings;
     bindings.reserve(mExecutable->getSamplerBindings().size() * 2);
 
-    // The samplers and the texture views of the bindings, which identify the bind group.
+    // The samplers, the texture views and the state of the integer samplers of the bindings, which
+    // identify the bind group.
     SamplerAndTextureBindGroup bindGroup;
+    const uint32_t maxSamplers =
+        static_cast<uint32_t>(contextWgpu->getState().getCaps().maxCombinedTextureImageUnits);
+    const bool hasIntegerSamplers = HasIntegerSamplersWithoutWgslSampler(*mExecutable);
+    if (hasIntegerSamplers)
+    {
+        bindGroup.integerSamplerParams.resize(maxSamplers * sh::kIntegerSamplerParamsComponents);
+    }
 
     // Each element of an array of samplers has a sampler and a texture binding of its own
     // (see WgslAssignLocationsAndSamplerBindings()).
@@ -237,13 +324,28 @@ angle::Result ProgramExecutableWgpu::getSamplerAndTextureBindGroup(
             const gl::SamplerState *samplerState =
                 sampler ? &sampler->getSamplerState() : &textureWgpu->getState().getSamplerState();
 
-            webgpu::SamplerHandle wgpuSampler = contextWgpu->getSampler(*samplerState);
+            if (IsIntegerSamplerWithoutWgslSampler(samplerBinding))
+            {
+                // The WGSL samples the texture with the state of the sampler in its element of the
+                // uniform array of the integer samplers, at the index of the sampler.
+                const uint32_t samplerIndex = samplerSlot / 2;
+                ASSERT(samplerIndex < maxSamplers);
+                const std::array<uint32_t, sh::kIntegerSamplerParamsComponents> params =
+                    GetIntegerSamplerParams(*samplerState);
+                std::copy(params.begin(), params.end(),
+                          bindGroup.integerSamplerParams.begin() +
+                              samplerIndex * sh::kIntegerSamplerParamsComponents);
+            }
+            else
+            {
+                webgpu::SamplerHandle wgpuSampler = contextWgpu->getSampler(*samplerState);
 
-            WGPUBindGroupEntry samplerBindGroupEntry = WGPU_BIND_GROUP_ENTRY_INIT;
-            samplerBindGroupEntry.binding            = samplerSlot;
-            samplerBindGroupEntry.sampler            = wgpuSampler.get();
-            bindings.push_back(samplerBindGroupEntry);
-            bindGroup.samplers.push_back(std::move(wgpuSampler));
+                WGPUBindGroupEntry samplerBindGroupEntry = WGPU_BIND_GROUP_ENTRY_INIT;
+                samplerBindGroupEntry.binding            = samplerSlot;
+                samplerBindGroupEntry.sampler            = wgpuSampler.get();
+                bindings.push_back(samplerBindGroupEntry);
+                bindGroup.samplers.push_back(std::move(wgpuSampler));
+            }
 
             WGPUBindGroupEntry textureBindGroupEntry = WGPU_BIND_GROUP_ENTRY_INIT;
             textureBindGroupEntry.binding            = textureSlot;
@@ -271,8 +373,8 @@ angle::Result ProgramExecutableWgpu::getSamplerAndTextureBindGroup(
             webgpu::TextureViewHandle textureView;
             ANGLE_TRY(image->getTextureView(
                 baseLevel, levelCount, 0, image->getTextureDescriptor().size.depthOrArrayLayers,
-                gl_wgpu::GetWgpuTextureViewDimension(samplerBinding.textureType),
-                WGPUTextureAspect_All, WGPUTextureFormat_Undefined, &textureView));
+                GetSamplerTextureViewDimension(samplerBinding), WGPUTextureAspect_All,
+                WGPUTextureFormat_Undefined, &textureView));
             textureBindGroupEntry.textureView = textureView.get();
             bindings.push_back(textureBindGroupEntry);
             bindGroup.textureViews.push_back(std::move(textureView));
@@ -288,17 +390,39 @@ angle::Result ProgramExecutableWgpu::getSamplerAndTextureBindGroup(
                                    });
     });
 
-    auto cached = std::ranges::find_if(mSamplerAndTextureBindGroups,
-                                       [&bindGroup](const SamplerAndTextureBindGroup &cached) {
-                                           return cached.samplers == bindGroup.samplers &&
-                                                  cached.textureViews == bindGroup.textureViews;
-                                       });
+    auto cached = std::ranges::find_if(
+        mSamplerAndTextureBindGroups, [&bindGroup](const SamplerAndTextureBindGroup &cached) {
+            return cached.samplers == bindGroup.samplers &&
+                   cached.textureViews == bindGroup.textureViews &&
+                   cached.integerSamplerParams == bindGroup.integerSamplerParams;
+        });
     if (cached != mSamplerAndTextureBindGroups.end())
     {
         // Keep the most recently used bind group last.
         std::rotate(cached, cached + 1, mSamplerAndTextureBindGroups.end());
         *outBindGroup = mSamplerAndTextureBindGroups.back().bindGroup;
         return angle::Result::Continue;
+    }
+
+    if (hasIntegerSamplers)
+    {
+        // The bind group keeps the buffer of its state of the integer samplers, which doesn't
+        // change.
+        const size_t size = bindGroup.integerSamplerParams.size() * sizeof(uint32_t);
+        webgpu::BufferHelper paramsBuffer;
+        ANGLE_TRY(paramsBuffer.initBuffer(wgpu, contextWgpu->getDevice(), size,
+                                          WGPUBufferUsage_Uniform, webgpu::MapAtCreation::Yes));
+        paramsBuffer.getMapWritePointer(0, size).copy_from(
+            angle::as_byte_span(bindGroup.integerSamplerParams));
+        ANGLE_TRY(paramsBuffer.unmap());
+        bindGroup.integerSamplerParamsBuffer = paramsBuffer.getBuffer();
+
+        WGPUBindGroupEntry paramsBindGroupEntry = WGPU_BIND_GROUP_ENTRY_INIT;
+        paramsBindGroupEntry.binding            = sh::GetIntegerSamplerParamsBinding(maxSamplers);
+        paramsBindGroupEntry.buffer             = bindGroup.integerSamplerParamsBuffer.get();
+        paramsBindGroupEntry.offset             = 0;
+        paramsBindGroupEntry.size               = size;
+        bindings.push_back(paramsBindGroupEntry);
     }
 
     // A bind group contains one or multiple bindings
@@ -752,6 +876,8 @@ void ProgramExecutableWgpu::genBindingLayoutIfNecessary(ContextWgpu *context)
     {
         const gl::SamplerBinding &samplerBinding = mExecutable->getSamplerBindings()[i];
 
+        const bool isIntegerSampler = IsIntegerSamplerWithoutWgslSampler(samplerBinding);
+
         for (uint32_t arrayElement = 0; arrayElement < samplerBinding.textureUnitsCount;
              ++arrayElement, samplerSlot += 2)
         {
@@ -768,7 +894,10 @@ void ProgramExecutableWgpu::genBindingLayoutIfNecessary(ContextWgpu *context)
                     : WGPUSamplerBindingType_Filtering;
             samplerBindGroupLayoutEntry.storageTexture.access =
                 WGPUStorageTextureAccess_BindingNotUsed;
-            samplersAndTexturesBindGroupLayoutEntries.push_back(samplerBindGroupLayoutEntry);
+            if (!isIntegerSampler)
+            {
+                samplersAndTexturesBindGroupLayoutEntries.push_back(samplerBindGroupLayoutEntry);
+            }
 
             WGPUBindGroupLayoutEntry textureBindGroupLayoutEntry =
                 WGPU_BIND_GROUP_LAYOUT_ENTRY_INIT;
@@ -779,12 +908,30 @@ void ProgramExecutableWgpu::genBindingLayoutIfNecessary(ContextWgpu *context)
             textureBindGroupLayoutEntry.texture.sampleType =
                 gl_wgpu::GetTextureSampleType(samplerBinding.format);
             textureBindGroupLayoutEntry.texture.viewDimension =
-                gl_wgpu::GetWgpuTextureViewDimension(samplerBinding.textureType);
+                GetSamplerTextureViewDimension(samplerBinding);
             textureBindGroupLayoutEntry.sampler.type = WGPUSamplerBindingType_BindingNotUsed;
             textureBindGroupLayoutEntry.storageTexture.access =
                 WGPUStorageTextureAccess_BindingNotUsed;
             samplersAndTexturesBindGroupLayoutEntries.push_back(textureBindGroupLayoutEntry);
         }
+    }
+
+    // The uniform array of the state of the integer samplers, after the samplers and the textures.
+    if (HasIntegerSamplersWithoutWgslSampler(*mExecutable))
+    {
+        const uint32_t maxSamplers =
+            static_cast<uint32_t>(context->getState().getCaps().maxCombinedTextureImageUnits);
+        ASSERT(samplerSlot <= sh::GetIntegerSamplerParamsBinding(maxSamplers));
+        WGPUBindGroupLayoutEntry paramsBindGroupLayoutEntry = WGPU_BIND_GROUP_LAYOUT_ENTRY_INIT;
+        paramsBindGroupLayoutEntry.visibility  = WGPUShaderStage_Vertex | WGPUShaderStage_Fragment;
+        paramsBindGroupLayoutEntry.binding     = sh::GetIntegerSamplerParamsBinding(maxSamplers);
+        paramsBindGroupLayoutEntry.buffer.type = WGPUBufferBindingType_Uniform;
+        paramsBindGroupLayoutEntry.buffer.minBindingSize =
+            maxSamplers * sh::kIntegerSamplerParamsComponents * sizeof(uint32_t);
+        paramsBindGroupLayoutEntry.texture.sampleType    = WGPUTextureSampleType_BindingNotUsed;
+        paramsBindGroupLayoutEntry.sampler.type          = WGPUSamplerBindingType_BindingNotUsed;
+        paramsBindGroupLayoutEntry.storageTexture.access = WGPUStorageTextureAccess_BindingNotUsed;
+        samplersAndTexturesBindGroupLayoutEntries.push_back(paramsBindGroupLayoutEntry);
     }
 
     // Create a bind group layout with these entries.

@@ -176,6 +176,10 @@ class ProgramExecutableWgpu : public ProgramExecutableImpl
     {
         std::vector<webgpu::SamplerHandle> samplers;
         std::vector<webgpu::TextureViewHandle> textureViews;
+        // The elements of the uniform array of the state of the integer samplers, which the bind
+        // group binds in the buffer, when the program has integer samplers.
+        std::vector<uint32_t> integerSamplerParams;
+        webgpu::BufferHandle integerSamplerParamsBuffer;
         // The lifetimes of the textures of the views. The cache releases the bind group when one
         // of them ends, so that it doesn't keep a texture that was replaced or released.
         std::vector<std::weak_ptr<const void>> textureLifetimes;

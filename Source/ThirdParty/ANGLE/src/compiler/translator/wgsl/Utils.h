@@ -63,6 +63,12 @@ void WriteWgslSamplerType(StringStreamType &output,
                           const TType &type,
                           WgslSamplerTypeConfig samplerType);
 
+// Whether the GL sampler is an integer sampler that has no WGSL sampler, as WGSL samples the
+// textures of integer formats with textureLoad() only. Its texture functions emulate the sampling
+// with the state of the GL sampler (see kIntegerSamplerParamsVarName), and the cube maps are
+// 2D array textures, as textureLoad() can't load from a cube texture.
+bool IsIntegerSamplerWithoutWgslSampler(TBasicType type);
+
 // From the type, creates a legal WGSL name for a struct that wraps it.
 ImmutableString MakeUniformWrapperStructName(const TType *type);
 

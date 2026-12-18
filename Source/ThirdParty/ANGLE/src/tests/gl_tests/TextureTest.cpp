@@ -11,10 +11,13 @@
 
 #include <algorithm>
 #include <array>
+#include <cmath>
 #include <cstdint>
 #include <functional>
 #include <limits>
 #include <map>
+#include <optional>
+#include <string>
 #include <vector>
 
 using namespace angle;
@@ -36056,5 +36059,1606 @@ TEST_P(BGRATextureTest, Errors)
 }
 
 ANGLE_INSTANTIATE_TEST_ES2_AND_ES3(BGRATextureTest);
+
+// The sampling of the textures of integer formats with the texture functions other than
+// texelFetch() and textureSize(). The OpenGL ES 3.0 specification, sections 3.8.9 and 3.8.10,
+// selects the texel with the wrap modes and the levels of the sampler, and the minification
+// filters of the complete integer textures are NEAREST and NEAREST_MIPMAP_NEAREST (section 3.8.13).
+// The texel (i, j) of the layer, face or slice k of the level l of each texture identifies itself.
+class IntegerTextureSamplingTestES3 : public ANGLETest<>
+{
+  protected:
+    using Texel = std::array<int32_t, 4>;
+
+    IntegerTextureSamplingTestES3()
+    {
+        setWindowWidth(64);
+        setWindowHeight(64);
+        setConfigRedBits(8);
+        setConfigGreenBits(8);
+        setConfigBlueBits(8);
+        setConfigAlphaBits(8);
+    }
+
+    struct SamplerParams
+    {
+        GLenum wrapS     = GL_REPEAT;
+        GLenum wrapT     = GL_REPEAT;
+        GLenum wrapR     = GL_REPEAT;
+        GLenum minFilter = GL_NEAREST;
+        float minLod     = -1000.0f;
+        float maxLod     = 1000.0f;
+        int baseLevel    = 0;
+        int maxLevel     = 1000;
+    };
+
+    // The arguments of a texture function of a case: P, the level of detail or the bias in arg.x,
+    // and the derivatives.
+    struct SampleCase
+    {
+        std::array<float, 4> p;
+        std::array<float, 4> arg;
+        std::array<float, 4> dx;
+        std::array<float, 4> dy;
+    };
+
+    static Texel TexelValue(bool isSigned, int i, int j, int k, int level)
+    {
+        if (isSigned)
+        {
+            return {-1 - i, -1 - j, -1 - k, -1 - level};
+        }
+        return {i, j, k, level};
+    }
+
+    // Defines the levels [0, levelCount) of the texture bound to |target| with RGBA32I or RGBA32UI
+    // texels of TexelValue(). |depth| is the number of layers of the 2D array textures.
+    static void DefineTexture(GLenum target,
+                              bool isSigned,
+                              int width,
+                              int height,
+                              int depth,
+                              int levelCount)
+    {
+        const GLenum internalFormat = isSigned ? GL_RGBA32I : GL_RGBA32UI;
+        const GLenum type           = isSigned ? GL_INT : GL_UNSIGNED_INT;
+        for (int level = 0; level < levelCount; ++level)
+        {
+            const int w = std::max(width >> level, 1);
+            const int h = std::max(height >> level, 1);
+            const int d = target == GL_TEXTURE_3D ? std::max(depth >> level, 1) : depth;
+            auto texels = [&](int kBegin, int kEnd) {
+                std::vector<Texel> result;
+                for (int k = kBegin; k < kEnd; ++k)
+                {
+                    for (int j = 0; j < h; ++j)
+                    {
+                        for (int i = 0; i < w; ++i)
+                        {
+                            result.push_back(TexelValue(isSigned, i, j, k, level));
+                        }
+                    }
+                }
+                return result;
+            };
+            if (target == GL_TEXTURE_CUBE_MAP)
+            {
+                for (int face = 0; face < 6; ++face)
+                {
+                    glTexImage2D(GL_TEXTURE_CUBE_MAP_POSITIVE_X + face, level, internalFormat, w, h,
+                                 0, GL_RGBA_INTEGER, type, texels(face, face + 1).data());
+                }
+            }
+            else if (target == GL_TEXTURE_2D)
+            {
+                glTexImage2D(target, level, internalFormat, w, h, 0, GL_RGBA_INTEGER, type,
+                             texels(0, 1).data());
+            }
+            else
+            {
+                glTexImage3D(target, level, internalFormat, w, h, d, 0, GL_RGBA_INTEGER, type,
+                             texels(0, d).data());
+            }
+        }
+        ASSERT_GL_NO_ERROR();
+    }
+
+    static void SetTextureParams(GLenum target, const SamplerParams &params)
+    {
+        glTexParameteri(target, GL_TEXTURE_WRAP_S, params.wrapS);
+        glTexParameteri(target, GL_TEXTURE_WRAP_T, params.wrapT);
+        glTexParameteri(target, GL_TEXTURE_WRAP_R, params.wrapR);
+        glTexParameteri(target, GL_TEXTURE_MIN_FILTER, params.minFilter);
+        glTexParameteri(target, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
+        glTexParameterf(target, GL_TEXTURE_MIN_LOD, params.minLod);
+        glTexParameterf(target, GL_TEXTURE_MAX_LOD, params.maxLod);
+        glTexParameteri(target, GL_TEXTURE_BASE_LEVEL, params.baseLevel);
+        glTexParameteri(target, GL_TEXTURE_MAX_LEVEL, params.maxLevel);
+    }
+
+    static void SetSamplerParams(GLuint sampler, const SamplerParams &params)
+    {
+        glSamplerParameteri(sampler, GL_TEXTURE_WRAP_S, params.wrapS);
+        glSamplerParameteri(sampler, GL_TEXTURE_WRAP_T, params.wrapT);
+        glSamplerParameteri(sampler, GL_TEXTURE_WRAP_R, params.wrapR);
+        glSamplerParameteri(sampler, GL_TEXTURE_MIN_FILTER, params.minFilter);
+        glSamplerParameteri(sampler, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
+        glSamplerParameterf(sampler, GL_TEXTURE_MIN_LOD, params.minLod);
+        glSamplerParameterf(sampler, GL_TEXTURE_MAX_LOD, params.maxLod);
+    }
+
+    // Table 3.22.
+    static int Wrap(int coord, int size, GLenum mode)
+    {
+        switch (mode)
+        {
+            case GL_CLAMP_TO_EDGE:
+                return std::clamp(coord, 0, size - 1);
+            case GL_MIRRORED_REPEAT:
+            {
+                const int m        = ((coord % (2 * size)) + 2 * size) % (2 * size) - size;
+                const int mirrored = m >= 0 ? m : -(1 + m);
+                return size - 1 - mirrored;
+            }
+            default:
+                return ((coord % size) + size) % size;
+        }
+    }
+
+    // The level that the minification filter selects for the level of detail |lambda|, or the
+    // level base without a level of detail (equations 3.18 and 3.23).
+    static int ReferenceLevel(const SamplerParams &params,
+                              int levelCount,
+                              std::optional<float> lambda)
+    {
+        const int q = std::min(params.maxLevel, levelCount - 1);
+        if (!lambda || params.minFilter == GL_NEAREST)
+        {
+            return params.baseLevel;
+        }
+        const float clamped = std::clamp(*lambda, params.minLod, params.maxLod);
+        if (clamped <= 0.5f)
+        {
+            return params.baseLevel;
+        }
+        return std::min(static_cast<int>(std::ceil(params.baseLevel + clamped + 0.5f)) - 1, q);
+    }
+
+    // The texel of a 2D, 3D or 2D array texture of the size |size| at the level 0 at the
+    // coordinates |coord|, the last of which is the layer of the 2D array textures.
+    static Texel ReferenceTexel(GLenum target,
+                                bool isSigned,
+                                const SamplerParams &params,
+                                const std::array<int, 3> &size,
+                                int levelCount,
+                                const std::array<float, 3> &coord,
+                                const std::array<int, 3> &offset,
+                                std::optional<float> lambda)
+    {
+        const int level = ReferenceLevel(params, levelCount, lambda);
+        const int w     = std::max(size[0] >> level, 1);
+        const int h     = std::max(size[1] >> level, 1);
+        const int i =
+            Wrap(static_cast<int>(std::floor(coord[0] * static_cast<float>(w))) + offset[0], w,
+                 params.wrapS);
+        const int j =
+            Wrap(static_cast<int>(std::floor(coord[1] * static_cast<float>(h))) + offset[1], h,
+                 params.wrapT);
+        int k = 0;
+        if (target == GL_TEXTURE_3D)
+        {
+            const int d = std::max(size[2] >> level, 1);
+            k = Wrap(static_cast<int>(std::floor(coord[2] * static_cast<float>(d))) + offset[2], d,
+                     params.wrapR);
+        }
+        else if (target == GL_TEXTURE_2D_ARRAY)
+        {
+            k = std::clamp(static_cast<int>(std::floor(coord[2] + 0.5f)), 0, size[2] - 1);
+        }
+        return TexelValue(isSigned, i, j, k, level);
+    }
+
+    // The texel of a cube map of the size |size| at the level 0 in the direction |r|, whose
+    // largest magnitude is unique (section 3.8.9, table 3.21). The wrap modes are ignored (section
+    // 3.8.9.1).
+    static Texel ReferenceCubeTexel(bool isSigned,
+                                    const SamplerParams &params,
+                                    int size,
+                                    int levelCount,
+                                    const std::array<float, 3> &r,
+                                    std::optional<float> lambda)
+    {
+        const float ax = std::abs(r[0]);
+        const float ay = std::abs(r[1]);
+        const float az = std::abs(r[2]);
+        int face;
+        float sc, tc, ma;
+        if (ax > ay && ax > az)
+        {
+            face = r[0] > 0 ? 0 : 1;
+            sc   = r[0] > 0 ? -r[2] : r[2];
+            tc   = -r[1];
+            ma   = ax;
+        }
+        else if (ay > az)
+        {
+            face = r[1] > 0 ? 2 : 3;
+            sc   = r[0];
+            tc   = r[1] > 0 ? r[2] : -r[2];
+            ma   = ay;
+        }
+        else
+        {
+            face = r[2] > 0 ? 4 : 5;
+            sc   = r[2] > 0 ? r[0] : -r[0];
+            tc   = -r[1];
+            ma   = az;
+        }
+        const float s   = 0.5f * (sc / ma + 1.0f);
+        const float t   = 0.5f * (tc / ma + 1.0f);
+        const int level = ReferenceLevel(params, levelCount, lambda);
+        const int w     = std::max(size >> level, 1);
+        const int i     = std::clamp(static_cast<int>(std::floor(s * w)), 0, w - 1);
+        const int j     = std::clamp(static_cast<int>(std::floor(t * w)), 0, w - 1);
+        return TexelValue(isSigned, i, j, face, level);
+    }
+
+    void setUpFramebuffer(bool isSigned, int width, int height)
+    {
+        glBindRenderbuffer(GL_RENDERBUFFER, mRenderbuffer);
+        glRenderbufferStorage(GL_RENDERBUFFER, isSigned ? GL_RGBA32I : GL_RGBA32UI, width, height);
+        glBindFramebuffer(GL_FRAMEBUFFER, mFramebuffer);
+        glFramebufferRenderbuffer(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_RENDERBUFFER,
+                                  mRenderbuffer);
+        ASSERT_GL_FRAMEBUFFER_COMPLETE(GL_FRAMEBUFFER);
+        glViewport(0, 0, width, height);
+    }
+
+    std::vector<Texel> readTexels(bool isSigned, int width, int height)
+    {
+        std::vector<Texel> texels(width * height);
+        glReadPixels(0, 0, width, height, GL_RGBA_INTEGER, isSigned ? GL_INT : GL_UNSIGNED_INT,
+                     texels.data());
+        EXPECT_GL_NO_ERROR();
+        return texels;
+    }
+
+    // A program that draws a rectangle of one pixel for each case, whose color is |expression| of
+    // the sampler |tex| of the type |samplerType|, evaluated in the vertex or the fragment shader,
+    // with the arguments of the case in P, arg, dx and dy, which are the same at each vertex, so
+    // that their derivatives are 0.
+    void makeCasesProgram(GLProgram *program,
+                          const std::string &samplerType,
+                          bool isSigned,
+                          const std::string &expression,
+                          bool inVertexShader)
+    {
+        const std::string colorType = isSigned ? "ivec4" : "uvec4";
+        const std::string sampler   = "uniform highp " + samplerType + " tex;\n";
+        std::string vs              = R"(#version 300 es
+precision highp float;
+in float aIndex;
+in vec2 aCorner;
+in vec4 aP;
+in vec4 aArg;
+in vec4 aDx;
+in vec4 aDy;
+uniform float uFirst;
+uniform float uCount;
+flat out vec4 vP;
+flat out vec4 vArg;
+flat out vec4 vDx;
+flat out vec4 vDy;
+)";
+        if (inVertexShader)
+        {
+            // The color is a vec4, as the values of the texels are exact in floats, and the
+            // vertices of a case have the same color.
+            vs += sampler + "flat out highp vec4 vColor;\n";
+        }
+        vs += R"(void main()
+{
+    gl_Position = vec4((uFirst + aIndex + aCorner.x) / uCount * 2.0 - 1.0, aCorner.y * 2.0 - 1.0,
+                       0.0, 1.0);
+    vP = aP;
+    vArg = aArg;
+    vDx = aDx;
+    vDy = aDy;
+)";
+        if (inVertexShader)
+        {
+            vs +=
+                "    vec4 P = aP;\n    vec4 arg = aArg;\n    vec4 dx = aDx;\n    vec4 dy = aDy;\n";
+            vs += "    vColor = vec4(" + expression + ");\n";
+        }
+        vs += "}\n";
+
+        std::string fs = R"(#version 300 es
+precision highp float;
+flat in vec4 vP;
+flat in vec4 vArg;
+flat in vec4 vDx;
+flat in vec4 vDy;
+)";
+        fs += "out highp " + colorType + " color;\n";
+        if (inVertexShader)
+        {
+            fs += "flat in highp vec4 vColor;\n";
+            fs += "void main()\n{\n    color = " + colorType + "(round(vColor));\n}\n";
+        }
+        else
+        {
+            fs += sampler;
+            fs +=
+                "void main()\n{\n    vec4 P = vP;\n    vec4 arg = vArg;\n    vec4 dx = vDx;\n"
+                "    vec4 dy = vDy;\n";
+            fs += "    color = " + expression + ";\n}\n";
+        }
+        program->makeRaster(vs.c_str(), fs.c_str());
+        ASSERT_TRUE(program->valid()) << vs << fs;
+    }
+
+    // Draws the rectangle of each case at the pixel (first + index, 0) of a framebuffer of count
+    // x 1.
+    void drawCases(GLuint program, const std::vector<SampleCase> &cases, size_t first, size_t count)
+    {
+        constexpr std::array<std::array<float, 2>, 6> kCorners = {
+            {{0, 0}, {1, 0}, {0, 1}, {0, 1}, {1, 0}, {1, 1}}};
+        std::vector<float> data;
+        for (size_t index = 0; index < cases.size(); ++index)
+        {
+            for (const std::array<float, 2> &corner : kCorners)
+            {
+                data.push_back(static_cast<float>(index));
+                data.insert(data.end(), corner.begin(), corner.end());
+                for (const std::array<float, 4> *values :
+                     {&cases[index].p, &cases[index].arg, &cases[index].dx, &cases[index].dy})
+                {
+                    data.insert(data.end(), values->begin(), values->end());
+                }
+            }
+        }
+        glBindBuffer(GL_ARRAY_BUFFER, mCaseBuffer);
+        glBufferData(GL_ARRAY_BUFFER, data.size() * sizeof(float), data.data(), GL_STATIC_DRAW);
+        glUseProgram(program);
+        constexpr GLsizei kStride = 19 * sizeof(float);
+        size_t offset             = 0;
+        std::vector<GLint> locations;
+        for (const char *name : {"aIndex", "aCorner", "aP", "aArg", "aDx", "aDy"})
+        {
+            const GLint location = glGetAttribLocation(program, name);
+            const GLint size     = offset == 0 ? 1 : offset == 1 ? 2 : 4;
+            if (location != -1)
+            {
+                glEnableVertexAttribArray(location);
+                glVertexAttribPointer(location, size, GL_FLOAT, GL_FALSE, kStride,
+                                      reinterpret_cast<const void *>(offset * sizeof(float)));
+                locations.push_back(location);
+            }
+            offset += size;
+        }
+        glUniform1f(glGetUniformLocation(program, "uFirst"), static_cast<float>(first));
+        glUniform1f(glGetUniformLocation(program, "uCount"), static_cast<float>(count));
+        glDrawArrays(GL_TRIANGLES, 0, static_cast<GLsizei>(cases.size() * kCorners.size()));
+        for (GLint location : locations)
+        {
+            glDisableVertexAttribArray(location);
+        }
+        EXPECT_GL_NO_ERROR();
+    }
+
+    std::vector<Texel> sampleCases(const std::string &samplerType,
+                                   bool isSigned,
+                                   const std::string &expression,
+                                   const std::vector<SampleCase> &cases,
+                                   bool inVertexShader = false)
+    {
+        GLProgram program;
+        makeCasesProgram(&program, samplerType, isSigned, expression, inVertexShader);
+        if (!program.valid())
+        {
+            return {};
+        }
+        setUpFramebuffer(isSigned, static_cast<int>(cases.size()), 1);
+        drawCases(program, cases, 0, cases.size());
+        return readTexels(isSigned, static_cast<int>(cases.size()), 1);
+    }
+
+    static void ExpectTexels(const std::vector<Texel> &expected,
+                             const std::vector<Texel> &actual,
+                             const std::string &description)
+    {
+        ASSERT_EQ(expected.size(), actual.size()) << description;
+        for (size_t index = 0; index < expected.size(); ++index)
+        {
+            EXPECT_EQ(expected[index], actual[index]) << description << ", case " << index;
+        }
+    }
+
+    static const char *SamplerType(GLenum target, bool isSigned)
+    {
+        switch (target)
+        {
+            case GL_TEXTURE_2D:
+                return isSigned ? "isampler2D" : "usampler2D";
+            case GL_TEXTURE_3D:
+                return isSigned ? "isampler3D" : "usampler3D";
+            case GL_TEXTURE_2D_ARRAY:
+                return isSigned ? "isampler2DArray" : "usampler2DArray";
+            default:
+                return isSigned ? "isamplerCube" : "usamplerCube";
+        }
+    }
+
+    struct Format
+    {
+        GLenum internalFormat;
+        GLenum format;
+        GLenum type;
+        int components;
+        bool isSigned;
+    };
+    void checkFormats(const std::vector<Format> &formats);
+
+    static constexpr std::array<GLenum, 3> kWrapModes = {GL_REPEAT, GL_CLAMP_TO_EDGE,
+                                                         GL_MIRRORED_REPEAT};
+    static constexpr std::array<bool, 2> kSignedness  = {false, true};
+
+    GLFramebuffer mFramebuffer;
+    GLRenderbuffer mRenderbuffer;
+    GLBuffer mCaseBuffer;
+};
+
+// The coordinates of the cases of the wrap mode tests, in texels of the level 0, which are
+// negative, inside and past the texture, and not close to the texel edges.
+constexpr std::array<std::array<float, 3>, 13> kWrapTexelCoords = {{{-7.3f, -4.6f, -5.7f},
+                                                                    {-5.6f, -3.3f, -4.2f},
+                                                                    {-3.2f, -2.2f, -3.4f},
+                                                                    {-1.7f, -1.5f, -1.6f},
+                                                                    {-0.4f, -0.7f, -0.3f},
+                                                                    {0.3f, 0.2f, 0.6f},
+                                                                    {2.6f, 1.4f, 1.3f},
+                                                                    {4.8f, 2.9f, 3.7f},
+                                                                    {5.2f, 3.1f, 4.4f},
+                                                                    {6.9f, 4.4f, 5.6f},
+                                                                    {9.5f, 5.8f, 7.2f},
+                                                                    {11.3f, 6.6f, 8.9f},
+                                                                    {14.7f, 8.2f, 12.1f}}};
+
+// Test that texture() of a 2D integer texture applies each wrap mode on each axis to the
+// coordinates outside [0, 1], and in it.
+TEST_P(IntegerTextureSamplingTestES3, WrapModes2D)
+{
+    constexpr std::array<int, 3> kSize = {5, 3, 1};
+    for (bool isSigned : kSignedness)
+    {
+        GLTexture texture;
+        glBindTexture(GL_TEXTURE_2D, texture);
+        DefineTexture(GL_TEXTURE_2D, isSigned, kSize[0], kSize[1], 1, 1);
+        for (GLenum wrapS : kWrapModes)
+        {
+            for (GLenum wrapT : kWrapModes)
+            {
+                SamplerParams params;
+                params.wrapS = wrapS;
+                params.wrapT = wrapT;
+                SetTextureParams(GL_TEXTURE_2D, params);
+                std::vector<SampleCase> cases;
+                std::vector<Texel> expected;
+                for (const std::array<float, 3> &texelCoord : kWrapTexelCoords)
+                {
+                    const std::array<float, 3> coord = {texelCoord[0] / kSize[0],
+                                                        texelCoord[1] / kSize[1], 0.0f};
+                    cases.push_back({{coord[0], coord[1], 0, 0}, {}, {}, {}});
+                    expected.push_back(ReferenceTexel(GL_TEXTURE_2D, isSigned, params, kSize, 1,
+                                                      coord, {0, 0, 0}, std::nullopt));
+                }
+                ExpectTexels(expected,
+                             sampleCases(SamplerType(GL_TEXTURE_2D, isSigned), isSigned,
+                                         "texture(tex, P.xy)", cases),
+                             "wrap " + std::to_string(wrapS) + " " + std::to_string(wrapT));
+            }
+        }
+    }
+}
+
+// Test that texture() of a 3D integer texture applies each wrap mode on each axis.
+TEST_P(IntegerTextureSamplingTestES3, WrapModes3D)
+{
+    constexpr std::array<int, 3> kSize = {3, 5, 4};
+    for (bool isSigned : kSignedness)
+    {
+        GLTexture texture;
+        glBindTexture(GL_TEXTURE_3D, texture);
+        DefineTexture(GL_TEXTURE_3D, isSigned, kSize[0], kSize[1], kSize[2], 1);
+        for (GLenum wrapS : kWrapModes)
+        {
+            for (GLenum wrapT : kWrapModes)
+            {
+                for (GLenum wrapR : kWrapModes)
+                {
+                    SamplerParams params;
+                    params.wrapS = wrapS;
+                    params.wrapT = wrapT;
+                    params.wrapR = wrapR;
+                    SetTextureParams(GL_TEXTURE_3D, params);
+                    std::vector<SampleCase> cases;
+                    std::vector<Texel> expected;
+                    for (const std::array<float, 3> &texelCoord : kWrapTexelCoords)
+                    {
+                        const std::array<float, 3> coord = {texelCoord[1] / kSize[0],
+                                                            texelCoord[0] / kSize[1],
+                                                            texelCoord[2] / kSize[2]};
+                        cases.push_back({{coord[0], coord[1], coord[2], 0}, {}, {}, {}});
+                        expected.push_back(ReferenceTexel(GL_TEXTURE_3D, isSigned, params, kSize, 1,
+                                                          coord, {0, 0, 0}, std::nullopt));
+                    }
+                    ExpectTexels(expected,
+                                 sampleCases(SamplerType(GL_TEXTURE_3D, isSigned), isSigned,
+                                             "texture(tex, P.xyz)", cases),
+                                 "wrap " + std::to_string(wrapS) + " " + std::to_string(wrapT) +
+                                     " " + std::to_string(wrapR));
+                }
+            }
+        }
+    }
+}
+
+// Test that texture() of a 2D array integer texture applies each wrap mode to the coordinates in
+// the layer, and selects the layer of the rounded layer coordinate, clamped to the layers.
+TEST_P(IntegerTextureSamplingTestES3, WrapModesAndLayers2DArray)
+{
+    constexpr std::array<int, 3> kSize      = {5, 3, 4};
+    constexpr std::array<float, 13> kLayers = {-2.0f, -0.7f, -0.2f, 0.3f, 0.49f, 0.51f, 1.2f,
+                                               1.7f,  2.4f,  2.6f,  3.3f, 3.6f,  9.0f};
+    for (bool isSigned : kSignedness)
+    {
+        GLTexture texture;
+        glBindTexture(GL_TEXTURE_2D_ARRAY, texture);
+        DefineTexture(GL_TEXTURE_2D_ARRAY, isSigned, kSize[0], kSize[1], kSize[2], 1);
+        for (GLenum wrapS : kWrapModes)
+        {
+            for (GLenum wrapT : kWrapModes)
+            {
+                SamplerParams params;
+                params.wrapS = wrapS;
+                params.wrapT = wrapT;
+                SetTextureParams(GL_TEXTURE_2D_ARRAY, params);
+                std::vector<SampleCase> cases;
+                std::vector<Texel> expected;
+                for (size_t index = 0; index < kWrapTexelCoords.size(); ++index)
+                {
+                    const std::array<float, 3> coord = {kWrapTexelCoords[index][0] / kSize[0],
+                                                        kWrapTexelCoords[index][1] / kSize[1],
+                                                        kLayers[index]};
+                    cases.push_back({{coord[0], coord[1], coord[2], 0}, {}, {}, {}});
+                    expected.push_back(ReferenceTexel(GL_TEXTURE_2D_ARRAY, isSigned, params, kSize,
+                                                      1, coord, {0, 0, 0}, std::nullopt));
+                }
+                ExpectTexels(expected,
+                             sampleCases(SamplerType(GL_TEXTURE_2D_ARRAY, isSigned), isSigned,
+                                         "texture(tex, P.xyz)", cases),
+                             "wrap " + std::to_string(wrapS) + " " + std::to_string(wrapT));
+            }
+        }
+    }
+}
+
+// The levels of detail of the level selection tests, which select each level, and are not close to
+// the levels of detail where the selected level changes.
+constexpr std::array<float, 14> kLods = {-3.0f, -0.5f, 0.0f, 0.4f, 0.6f, 1.2f, 1.4f,
+                                         1.6f,  2.3f,  2.7f, 3.1f, 3.8f, 4.6f, 12.0f};
+
+// Test that textureLod() of the integer textures of each type selects the level with the
+// NEAREST_MIPMAP_NEAREST filter, the base and maximum levels and the minimum and maximum levels of
+// detail, and the level base with the NEAREST filter.
+TEST_P(IntegerTextureSamplingTestES3, ExplicitLod)
+{
+    std::vector<SamplerParams> paramsList;
+    {
+        SamplerParams params;
+        paramsList.push_back(params);
+        params.minFilter = GL_NEAREST_MIPMAP_NEAREST;
+        paramsList.push_back(params);
+        params.baseLevel = 1;
+        params.maxLevel  = 3;
+        paramsList.push_back(params);
+        params.minLod = 1.7f;
+        params.maxLod = 2.2f;
+        paramsList.push_back(params);
+        params.baseLevel = 0;
+        params.maxLevel  = 1000;
+        params.minLod    = 0.8f;
+        params.maxLod    = 3.0f;
+        paramsList.push_back(params);
+        params           = SamplerParams();
+        params.baseLevel = 2;
+        paramsList.push_back(params);
+    }
+
+    // The cube maps are square, and the 3D textures halve their depth with the levels.
+    constexpr std::array<GLenum, 4> kTargets = {GL_TEXTURE_2D, GL_TEXTURE_3D, GL_TEXTURE_2D_ARRAY,
+                                                GL_TEXTURE_CUBE_MAP};
+    for (GLenum target : kTargets)
+    {
+        const std::array<int, 3> size = target == GL_TEXTURE_CUBE_MAP
+                                            ? std::array<int, 3>{16, 16, 6}
+                                        : target == GL_TEXTURE_3D ? std::array<int, 3>{16, 8, 32}
+                                                                  : std::array<int, 3>{32, 16, 3};
+        const int levelCount          = target == GL_TEXTURE_CUBE_MAP ? 5 : 6;
+        for (bool isSigned : kSignedness)
+        {
+            GLTexture texture;
+            glBindTexture(target, texture);
+            DefineTexture(target, isSigned, size[0], size[1], size[2], levelCount);
+            for (const SamplerParams &params : paramsList)
+            {
+                SetTextureParams(target, params);
+                std::vector<SampleCase> cases;
+                std::vector<Texel> expected;
+                for (size_t index = 0; index < kLods.size(); ++index)
+                {
+                    const float lod = kLods[index];
+                    // Coordinates that select a different texel at each level.
+                    const float a = 0.13f + 0.061f * index;
+                    const float b = 0.71f - 0.037f * index;
+                    std::array<float, 3> coord;
+                    if (target == GL_TEXTURE_CUBE_MAP)
+                    {
+                        coord = {2.0f * a - 1.0f, 2.0f * b - 1.0f, index % 2 == 0 ? 1.05f : -1.05f};
+                        expected.push_back(
+                            ReferenceCubeTexel(isSigned, params, size[0], levelCount, coord, lod));
+                    }
+                    else
+                    {
+                        coord = {a, b, target == GL_TEXTURE_2D_ARRAY ? 1.2f : 0.43f};
+                        expected.push_back(ReferenceTexel(target, isSigned, params, size,
+                                                          levelCount, coord, {0, 0, 0}, lod));
+                    }
+                    cases.push_back({{coord[0], coord[1], coord[2], 0}, {lod, 0, 0, 0}, {}, {}});
+                }
+                const char *expression = target == GL_TEXTURE_2D ? "textureLod(tex, P.xy, arg.x)"
+                                                                 : "textureLod(tex, P.xyz, arg.x)";
+                ExpectTexels(
+                    expected,
+                    sampleCases(SamplerType(target, isSigned), isSigned, expression, cases),
+                    std::string(SamplerType(target, isSigned)) + " min filter " +
+                        std::to_string(params.minFilter) + " base " +
+                        std::to_string(params.baseLevel) + " max " +
+                        std::to_string(params.maxLevel) + " lod " + std::to_string(params.minLod) +
+                        " " + std::to_string(params.maxLod));
+            }
+        }
+    }
+}
+
+// Test that texture(), textureOffset() and textureProj() of an integer texture in a fragment shader
+// select the level of the level of detail of the derivatives of the coordinates, plus the bias,
+// relative to the base level, and the level base with the NEAREST filter.
+TEST_P(IntegerTextureSamplingTestES3, ImplicitLod)
+{
+    constexpr int kSize            = 64;
+    constexpr int kLevelCount      = 7;
+    constexpr int kFramebufferSize = 32;
+    // The derivative along y is small enough not to change the level of detail of the
+    // approximations of equation 3.20 that section 3.8.10.1 allows.
+    constexpr float kScaleY = 0.125f;
+    struct Variant
+    {
+        const char *expression;
+        bool hasBias;
+        std::array<int, 3> offset;
+        bool isProj;
+    };
+    const std::array<Variant, 5> kVariants = {{
+        {"texture(tex, c)", false, {0, 0, 0}, false},
+        {"texture(tex, c, uBias)", true, {0, 0, 0}, false},
+        {"textureOffset(tex, c, ivec2(-3, 2))", false, {-3, 2, 0}, false},
+        {"textureOffset(tex, c, ivec2(5, -7), uBias)", true, {5, -7, 0}, false},
+        {"textureProj(tex, vec3(c * 2.0, 2.0), uBias)", true, {0, 0, 0}, true},
+    }};
+    // The scales of the coordinates along x, and the bias, and their levels of detail.
+    const std::array<std::pair<float, float>, 8> kScalesAndBiases = {{{0.5f, 0.0f},
+                                                                      {1.0f, 0.0f},
+                                                                      {2.0f, 0.0f},
+                                                                      {4.0f, 0.0f},
+                                                                      {16.0f, 0.0f},
+                                                                      {2.0f, 1.0f},
+                                                                      {2.0f, -1.0f},
+                                                                      {8.0f, -2.0f}}};
+
+    std::vector<SamplerParams> paramsList(3);
+    paramsList[0].minFilter = GL_NEAREST_MIPMAP_NEAREST;
+    paramsList[1].minFilter = GL_NEAREST_MIPMAP_NEAREST;
+    paramsList[1].baseLevel = 2;
+    paramsList[1].wrapS     = GL_MIRRORED_REPEAT;
+    paramsList[1].wrapT     = GL_CLAMP_TO_EDGE;
+    paramsList[2].minFilter = GL_NEAREST;
+
+    for (bool isSigned : kSignedness)
+    {
+        GLTexture texture;
+        glBindTexture(GL_TEXTURE_2D, texture);
+        DefineTexture(GL_TEXTURE_2D, isSigned, kSize, kSize, 1, kLevelCount);
+        for (const Variant &variant : kVariants)
+        {
+            const std::string colorType = isSigned ? "ivec4" : "uvec4";
+            const std::string fs = std::string(R"(#version 300 es
+precision highp float;
+uniform highp )") + SamplerType(GL_TEXTURE_2D, isSigned) +
+                                   R"( tex;
+uniform float uScale;
+uniform float uBias;
+out highp )" + colorType + R"( color;
+void main()
+{
+    vec2 c = vec2(gl_FragCoord.x * uScale, gl_FragCoord.y * 0.125) / vec2(textureSize(tex, 0));
+    color = )" + variant.expression +
+                                   ";\n}\n";
+            ANGLE_GL_PROGRAM(program, essl3_shaders::vs::Simple(), fs.c_str());
+            glUseProgram(program);
+            for (const SamplerParams &params : paramsList)
+            {
+                SetTextureParams(GL_TEXTURE_2D, params);
+                const int baseSize = kSize >> params.baseLevel;
+                for (const std::pair<float, float> &scaleAndBias : kScalesAndBiases)
+                {
+                    const float bias = variant.hasBias ? scaleAndBias.second : 0.0f;
+                    if (!variant.hasBias && scaleAndBias.second != 0.0f)
+                    {
+                        continue;
+                    }
+                    glUniform1f(glGetUniformLocation(program, "uScale"), scaleAndBias.first);
+                    glUniform1f(glGetUniformLocation(program, "uBias"), bias);
+                    setUpFramebuffer(isSigned, kFramebufferSize, kFramebufferSize);
+                    drawQuad(program, essl3_shaders::PositionAttrib(), 0.5f);
+                    const std::vector<Texel> actual =
+                        readTexels(isSigned, kFramebufferSize, kFramebufferSize);
+                    std::vector<Texel> expected;
+                    const float lambda = std::log2(scaleAndBias.first) + bias;
+                    for (int y = 0; y < kFramebufferSize; ++y)
+                    {
+                        for (int x = 0; x < kFramebufferSize; ++x)
+                        {
+                            const std::array<float, 3> coord = {
+                                (x + 0.5f) * scaleAndBias.first / baseSize,
+                                (y + 0.5f) * kScaleY / baseSize, 0.0f};
+                            expected.push_back(ReferenceTexel(GL_TEXTURE_2D, isSigned, params,
+                                                              {kSize, kSize, 1}, kLevelCount, coord,
+                                                              variant.offset, lambda));
+                        }
+                    }
+                    ExpectTexels(expected, actual,
+                                 std::string(variant.expression) + " scale " +
+                                     std::to_string(scaleAndBias.first) + " bias " +
+                                     std::to_string(bias) + " base " +
+                                     std::to_string(params.baseLevel) + " min filter " +
+                                     std::to_string(params.minFilter));
+                }
+            }
+        }
+    }
+}
+
+// Test that textureGrad(), textureGradOffset(), textureProjGrad() and textureProjGradOffset() of
+// the integer textures of each type select the level of the level of detail of the derivatives.
+TEST_P(IntegerTextureSamplingTestES3, Grad)
+{
+    SamplerParams params;
+    params.minFilter = GL_NEAREST_MIPMAP_NEAREST;
+    params.wrapS     = GL_MIRRORED_REPEAT;
+    params.wrapR     = GL_CLAMP_TO_EDGE;
+    // The derivatives along x of the coordinates, in texels of the level base, and their levels
+    // of detail. The derivatives along y are 0, so that the approximations of equation 3.20 that
+    // section 3.8.10.1 allows have the same level of detail.
+    constexpr std::array<float, 7> kTexelDerivatives = {0.25f, 1.0f, 1.9f,  2.2f,
+                                                        4.0f,  9.0f, 300.0f};
+
+    struct Variant
+    {
+        GLenum target;
+        const char *expression;
+        std::array<int, 3> offset;
+        int projSize;
+    };
+    const std::array<Variant, 11> kVariants = {{
+        {GL_TEXTURE_2D, "textureGrad(tex, P.xy, dx.xy, dy.xy)", {0, 0, 0}, 0},
+        {GL_TEXTURE_2D, "textureGradOffset(tex, P.xy, dx.xy, dy.xy, ivec2(3, -4))", {3, -4, 0}, 0},
+        {GL_TEXTURE_2D, "textureProjGrad(tex, P.xyz, dx.xy, dy.xy)", {0, 0, 0}, 3},
+        {GL_TEXTURE_2D, "textureProjGrad(tex, P, dx.xy, dy.xy)", {0, 0, 0}, 4},
+        {GL_TEXTURE_2D, "textureProjGradOffset(tex, P, dx.xy, dy.xy, ivec2(-8, 7))", {-8, 7, 0}, 4},
+        {GL_TEXTURE_3D, "textureGrad(tex, P.xyz, dx.xyz, dy.xyz)", {0, 0, 0}, 0},
+        {GL_TEXTURE_3D,
+         "textureGradOffset(tex, P.xyz, dx.xyz, dy.xyz, ivec3(1, 2, -3))",
+         {1, 2, -3},
+         0},
+        {GL_TEXTURE_3D,
+         "textureProjGradOffset(tex, P, dx.xyz, dy.xyz, ivec3(-1, 0, 2))",
+         {-1, 0, 2},
+         4},
+        {GL_TEXTURE_2D_ARRAY, "textureGrad(tex, P.xyz, dx.xy, dy.xy)", {0, 0, 0}, 0},
+        {GL_TEXTURE_2D_ARRAY,
+         "textureGradOffset(tex, P.xyz, dx.xy, dy.xy, ivec2(-2, 6))",
+         {-2, 6, 0},
+         0},
+        {GL_TEXTURE_CUBE_MAP, "textureGrad(tex, P.xyz, dx.xyz, dy.xyz)", {0, 0, 0}, 0},
+    }};
+    for (const Variant &variant : kVariants)
+    {
+        const GLenum target           = variant.target;
+        const std::array<int, 3> size = target == GL_TEXTURE_CUBE_MAP
+                                            ? std::array<int, 3>{32, 32, 6}
+                                        : target == GL_TEXTURE_3D ? std::array<int, 3>{32, 16, 8}
+                                                                  : std::array<int, 3>{32, 16, 3};
+        constexpr int kLevelCount     = 6;
+        for (bool isSigned : kSignedness)
+        {
+            GLTexture texture;
+            glBindTexture(target, texture);
+            DefineTexture(target, isSigned, size[0], size[1], size[2], kLevelCount);
+            SetTextureParams(target, params);
+            std::vector<SampleCase> cases;
+            std::vector<Texel> expected;
+            for (size_t index = 0; index < kTexelDerivatives.size(); ++index)
+            {
+                const float derivative = kTexelDerivatives[index];
+                const float lambda     = std::log2(derivative);
+                const float a          = 0.17f + 0.093f * index;
+                const float b          = 0.83f - 0.11f * index;
+                if (target == GL_TEXTURE_CUBE_MAP)
+                {
+                    // The direction in the +X face, where the derivative of s is minus the
+                    // derivative of the z component of the direction, divided by 2.
+                    const std::array<float, 3> r = {1.0f, 2.0f * b - 1.0f, 1.0f - 2.0f * a};
+                    cases.push_back({{r[0], r[1], r[2], 0},
+                                     {},
+                                     {0, 0, -2.0f * derivative / size[0], 0},
+                                     {0, 0, 0, 0}});
+                    expected.push_back(
+                        ReferenceCubeTexel(isSigned, params, size[0], kLevelCount, r, lambda));
+                    continue;
+                }
+                // The derivative along x is of the coordinate of the axis of the index.
+                std::array<float, 4> dx    = {0, 0, 0, 0};
+                const int axis             = target == GL_TEXTURE_3D ? index % 3 : index % 2;
+                dx[axis]                   = derivative / size[axis];
+                std::array<float, 3> coord = {a, b, target == GL_TEXTURE_2D_ARRAY ? 1.7f : 0.38f};
+                std::array<float, 4> p     = {coord[0], coord[1], coord[2], 1.0f};
+                if (variant.projSize != 0)
+                {
+                    const float q = 1.0f + 0.25f * index;
+                    for (int component = 0; component < variant.projSize - 1; ++component)
+                    {
+                        p[component] *= q;
+                    }
+                    p[variant.projSize - 1] = q;
+                    for (int component = 0; component < variant.projSize - 1; ++component)
+                    {
+                        coord[component] = p[component] / q;
+                    }
+                }
+                cases.push_back({p, {}, dx, {0, 0, 0, 0}});
+                expected.push_back(ReferenceTexel(target, isSigned, params, size, kLevelCount,
+                                                  coord, variant.offset, lambda));
+            }
+            ExpectTexels(
+                expected,
+                sampleCases(SamplerType(target, isSigned), isSigned, variant.expression, cases),
+                std::string(variant.expression) + " " + SamplerType(target, isSigned));
+        }
+    }
+}
+
+// Test that the offset of textureOffset(), textureLodOffset() and textureProjOffset() and of
+// their projective and explicit level of detail forms is added to the texel coordinates in the
+// selected level before the wrap mode is applied, for the integer textures of each type that
+// have offsets.
+TEST_P(IntegerTextureSamplingTestES3, Offsets)
+{
+    struct Variant
+    {
+        GLenum target;
+        const char *expression;
+        std::array<int, 3> offset;
+        int projSize;
+        bool hasLod;
+    };
+    const std::array<Variant, 11> kVariants = {{
+        {GL_TEXTURE_2D, "textureOffset(tex, P.xy, ivec2(-3, 2))", {-3, 2, 0}, 0, false},
+        {GL_TEXTURE_2D, "textureOffset(tex, P.xy, ivec2(7, -8))", {7, -8, 0}, 0, false},
+        {GL_TEXTURE_2D, "textureLodOffset(tex, P.xy, arg.x, ivec2(-5, 4))", {-5, 4, 0}, 0, true},
+        {GL_TEXTURE_2D, "textureProjOffset(tex, P.xyz, ivec2(6, -1))", {6, -1, 0}, 3, false},
+        {GL_TEXTURE_2D, "textureProjOffset(tex, P, ivec2(-7, -2))", {-7, -2, 0}, 4, false},
+        {GL_TEXTURE_2D, "textureProjLodOffset(tex, P.xyz, arg.x, ivec2(2, 3))", {2, 3, 0}, 3, true},
+        {GL_TEXTURE_3D, "textureOffset(tex, P.xyz, ivec3(-2, 1, 3))", {-2, 1, 3}, 0, false},
+        {GL_TEXTURE_3D,
+         "textureLodOffset(tex, P.xyz, arg.x, ivec3(4, -3, -4))",
+         {4, -3, -4},
+         0,
+         true},
+        {GL_TEXTURE_3D,
+         "textureProjLodOffset(tex, P, arg.x, ivec3(1, -1, 5))",
+         {1, -1, 5},
+         4,
+         true},
+        {GL_TEXTURE_2D_ARRAY, "textureOffset(tex, P.xyz, ivec2(4, -5))", {4, -5, 0}, 0, false},
+        {GL_TEXTURE_2D_ARRAY,
+         "textureLodOffset(tex, P.xyz, arg.x, ivec2(-6, 1))",
+         {-6, 1, 0},
+         0,
+         true},
+    }};
+    for (const Variant &variant : kVariants)
+    {
+        const GLenum target = variant.target;
+        const std::array<int, 3> size =
+            target == GL_TEXTURE_3D ? std::array<int, 3>{10, 6, 12} : std::array<int, 3>{10, 6, 3};
+        const int levelCount = 4;
+        for (bool isSigned : kSignedness)
+        {
+            GLTexture texture;
+            glBindTexture(target, texture);
+            DefineTexture(target, isSigned, size[0], size[1], size[2], levelCount);
+            for (size_t wrapIndex = 0; wrapIndex < kWrapModes.size(); ++wrapIndex)
+            {
+                // Each wrap mode on each axis.
+                SamplerParams params;
+                params.minFilter = GL_NEAREST_MIPMAP_NEAREST;
+                params.wrapS     = kWrapModes[wrapIndex];
+                params.wrapT     = kWrapModes[(wrapIndex + 1) % kWrapModes.size()];
+                params.wrapR     = kWrapModes[(wrapIndex + 2) % kWrapModes.size()];
+                SetTextureParams(target, params);
+                std::vector<SampleCase> cases;
+                std::vector<Texel> expected;
+                for (size_t index = 0; index < kWrapTexelCoords.size(); ++index)
+                {
+                    const float lod = variant.hasLod ? static_cast<float>(index % 3) : 0.0f;
+                    std::array<float, 3> coord = {
+                        kWrapTexelCoords[index][0] / size[0], kWrapTexelCoords[index][1] / size[1],
+                        target == GL_TEXTURE_3D ? kWrapTexelCoords[index][2] / size[2]
+                                                : static_cast<float>(index % 3)};
+                    std::array<float, 4> p = {coord[0], coord[1], coord[2], 1.0f};
+                    if (variant.projSize != 0)
+                    {
+                        const float q = 0.5f + 0.25f * index;
+                        for (int component = 0; component < variant.projSize - 1; ++component)
+                        {
+                            p[component] *= q;
+                            coord[component] = p[component] / q;
+                        }
+                        p[variant.projSize - 1] = q;
+                    }
+                    cases.push_back({p, {lod, 0, 0, 0}, {}, {}});
+                    // Without an explicit level of detail, the cases have no derivatives, and
+                    // select the level base.
+                    expected.push_back(ReferenceTexel(
+                        target, isSigned, params, size, levelCount, coord, variant.offset,
+                        variant.hasLod ? std::optional<float>(lod) : std::nullopt));
+                }
+                ExpectTexels(
+                    expected,
+                    sampleCases(SamplerType(target, isSigned), isSigned, variant.expression, cases),
+                    std::string(variant.expression) + " " + SamplerType(target, isSigned) +
+                        " wrap " + std::to_string(params.wrapS));
+            }
+        }
+    }
+}
+
+// Test that textureProj() and textureProjLod() of the 2D and 3D integer textures divide the
+// coordinates by the last component of P.
+TEST_P(IntegerTextureSamplingTestES3, Proj)
+{
+    struct Variant
+    {
+        GLenum target;
+        const char *expression;
+        int projSize;
+        bool hasLod;
+    };
+    const std::array<Variant, 5> kVariants = {{
+        {GL_TEXTURE_2D, "textureProj(tex, P.xyz)", 3, false},
+        {GL_TEXTURE_2D, "textureProj(tex, P)", 4, false},
+        {GL_TEXTURE_2D, "textureProjLod(tex, P, arg.x)", 4, true},
+        {GL_TEXTURE_3D, "textureProj(tex, P)", 4, false},
+        {GL_TEXTURE_3D, "textureProjLod(tex, P, arg.x)", 4, true},
+    }};
+    SamplerParams params;
+    params.minFilter = GL_NEAREST_MIPMAP_NEAREST;
+    params.wrapT     = GL_MIRRORED_REPEAT;
+    for (const Variant &variant : kVariants)
+    {
+        const std::array<int, 3> size = {8, 6, 4};
+        constexpr int kLevelCount     = 4;
+        for (bool isSigned : kSignedness)
+        {
+            GLTexture texture;
+            glBindTexture(variant.target, texture);
+            DefineTexture(variant.target, isSigned, size[0], size[1], size[2], kLevelCount);
+            SetTextureParams(variant.target, params);
+            std::vector<SampleCase> cases;
+            std::vector<Texel> expected;
+            for (size_t index = 0; index < kWrapTexelCoords.size(); ++index)
+            {
+                const float lod = variant.hasLod ? 0.3f + 0.7f * (index % 4) : 0.0f;
+                // A negative divisor, and divisors that make the projected coordinates larger and
+                // smaller.
+                const float q              = index % 4 == 0 ? -1.5f : 0.4f + 0.3f * index;
+                std::array<float, 3> coord = {kWrapTexelCoords[index][0] / size[0],
+                                              kWrapTexelCoords[index][1] / size[1],
+                                              kWrapTexelCoords[index][2] / size[2]};
+                std::array<float, 4> p     = {coord[0] * q, coord[1] * q, coord[2] * q, q};
+                if (variant.projSize == 3)
+                {
+                    // The third component of P is the divisor, and the fourth is not used.
+                    p[2] = q;
+                    p[3] = 100.0f;
+                }
+                const int coordCount = variant.target == GL_TEXTURE_3D ? 3 : 2;
+                for (int component = 0; component < coordCount; ++component)
+                {
+                    coord[component] = p[component] / q;
+                }
+                cases.push_back({p, {lod, 0, 0, 0}, {}, {}});
+                expected.push_back(ReferenceTexel(
+                    variant.target, isSigned, params, size, kLevelCount, coord, {0, 0, 0},
+                    variant.hasLod ? std::optional<float>(lod) : std::nullopt));
+            }
+            ExpectTexels(
+                expected,
+                sampleCases(SamplerType(variant.target, isSigned), isSigned, variant.expression,
+                            cases),
+                std::string(variant.expression) + " " + SamplerType(variant.target, isSigned));
+        }
+    }
+}
+
+// Test that texture() and textureLod() of an integer cube map select the face of the major axis
+// and the texel of the face coordinates, including the texels at the edges of the faces, which
+// the wrap modes don't change.
+TEST_P(IntegerTextureSamplingTestES3, CubeFaces)
+{
+    // The centers and other directions of each face, and the directions next to the edges and
+    // the corners of the faces, whose largest magnitudes are unique.
+    const std::vector<std::array<float, 3>> kDirections = {
+        {1.0f, 0.0f, 0.0f},        {-1.0f, 0.0f, 0.0f},      {0.0f, 1.0f, 0.0f},
+        {0.0f, -1.0f, 0.0f},       {0.0f, 0.0f, 1.0f},       {0.0f, 0.0f, -1.0f},
+        {2.0f, 0.7f, -1.3f},       {-3.0f, -2.1f, 0.4f},     {0.6f, 5.0f, -4.2f},
+        {-0.9f, -1.2f, 0.3f},      {0.2f, -0.5f, 0.7f},      {-1.1f, 0.4f, -1.6f},
+        {1.0f, 0.999f, -0.999f},   {1.0f, -0.999f, 0.999f},  {-1.0f, 0.999f, 0.999f},
+        {-1.0f, -0.999f, -0.999f}, {0.999f, 1.0f, 0.999f},   {-0.999f, 1.0f, -0.999f},
+        {0.999f, -1.0f, -0.999f},  {-0.999f, -1.0f, 0.999f}, {0.999f, 0.999f, 1.0f},
+        {-0.999f, -0.999f, 1.0f},  {0.999f, -0.999f, -1.0f}, {-0.999f, 0.999f, -1.0f},
+        {0.5f, 0.999f, 1.0f},      {0.999f, -0.25f, -1.0f},  {-1.0f, 0.001f, -0.999f},
+        {0.0001f, -1.0f, -0.0001f}};
+    constexpr int kSize       = 8;
+    constexpr int kLevelCount = 4;
+    std::vector<SamplerParams> paramsList(3);
+    paramsList[1].wrapS     = GL_CLAMP_TO_EDGE;
+    paramsList[1].wrapT     = GL_MIRRORED_REPEAT;
+    paramsList[2].minFilter = GL_NEAREST_MIPMAP_NEAREST;
+    paramsList[2].wrapS     = GL_MIRRORED_REPEAT;
+    for (bool isSigned : kSignedness)
+    {
+        GLTexture texture;
+        glBindTexture(GL_TEXTURE_CUBE_MAP, texture);
+        DefineTexture(GL_TEXTURE_CUBE_MAP, isSigned, kSize, kSize, 6, kLevelCount);
+        for (const SamplerParams &params : paramsList)
+        {
+            SetTextureParams(GL_TEXTURE_CUBE_MAP, params);
+            for (bool hasLod : {false, true})
+            {
+                std::vector<SampleCase> cases;
+                std::vector<Texel> expected;
+                for (size_t index = 0; index < kDirections.size(); ++index)
+                {
+                    const std::array<float, 3> &r = kDirections[index];
+                    const float lod               = 0.2f + 0.9f * (index % 4);
+                    cases.push_back({{r[0], r[1], r[2], 0}, {lod, 0, 0, 0}, {}, {}});
+                    expected.push_back(
+                        ReferenceCubeTexel(isSigned, params, kSize, kLevelCount, r,
+                                           hasLod ? std::optional<float>(lod) : std::nullopt));
+                }
+                const char *expression =
+                    hasLod ? "textureLod(tex, P.xyz, arg.x)" : "texture(tex, P.xyz)";
+                ExpectTexels(expected,
+                             sampleCases(SamplerType(GL_TEXTURE_CUBE_MAP, isSigned), isSigned,
+                                         expression, cases),
+                             std::string(expression) + " " +
+                                 SamplerType(GL_TEXTURE_CUBE_MAP, isSigned) + " min filter " +
+                                 std::to_string(params.minFilter));
+            }
+        }
+    }
+}
+
+// Test that texture() of an integer cube map in a fragment shader selects the level of the level
+// of detail of the derivatives of the face coordinates.
+TEST_P(IntegerTextureSamplingTestES3, CubeImplicitLod)
+{
+    constexpr int kSize            = 64;
+    constexpr int kLevelCount      = 7;
+    constexpr int kFramebufferSize = 16;
+    SamplerParams params;
+    params.minFilter = GL_NEAREST_MIPMAP_NEAREST;
+    for (bool isSigned : kSignedness)
+    {
+        GLTexture texture;
+        glBindTexture(GL_TEXTURE_CUBE_MAP, texture);
+        DefineTexture(GL_TEXTURE_CUBE_MAP, isSigned, kSize, kSize, 6, kLevelCount);
+        SetTextureParams(GL_TEXTURE_CUBE_MAP, params);
+        const std::string colorType = isSigned ? "ivec4" : "uvec4";
+        // The direction in the -Z face, whose face coordinate s changes with the x component of
+        // the direction, and t doesn't change.
+        const std::string fs = std::string(R"(#version 300 es
+precision highp float;
+uniform highp )") + SamplerType(GL_TEXTURE_CUBE_MAP, isSigned) +
+                               R"( tex;
+uniform float uScale;
+out highp )" + colorType + R"( color;
+void main()
+{
+    color = texture(tex, vec3((gl_FragCoord.x - 8.0) * uScale, 0.3, -1.0));
+}
+)";
+        ANGLE_GL_PROGRAM(program, essl3_shaders::vs::Simple(), fs.c_str());
+        glUseProgram(program);
+        // The derivative of s along x is uScale / 2, in texels of the level 0 kSize * uScale / 2.
+        // The x component of the direction is smaller than its z component.
+        for (float texelDerivative : {0.5f, 1.0f, 2.0f, 4.0f})
+        {
+            const float scale = 2.0f * texelDerivative / kSize;
+            glUniform1f(glGetUniformLocation(program, "uScale"), scale);
+            setUpFramebuffer(isSigned, kFramebufferSize, kFramebufferSize);
+            drawQuad(program, essl3_shaders::PositionAttrib(), 0.5f);
+            const std::vector<Texel> actual =
+                readTexels(isSigned, kFramebufferSize, kFramebufferSize);
+            std::vector<Texel> expected;
+            for (int y = 0; y < kFramebufferSize; ++y)
+            {
+                for (int x = 0; x < kFramebufferSize; ++x)
+                {
+                    expected.push_back(ReferenceCubeTexel(isSigned, params, kSize, kLevelCount,
+                                                          {(x + 0.5f - 8.0f) * scale, 0.3f, -1.0f},
+                                                          std::log2(texelDerivative)));
+                }
+            }
+            ExpectTexels(expected, actual,
+                         std::string(SamplerType(GL_TEXTURE_CUBE_MAP, isSigned)) +
+                             " texel derivative " + std::to_string(texelDerivative));
+        }
+    }
+}
+
+// Test that the changes of the wrap modes, the minification filter and the levels of detail of a
+// sampler object, and of the parameters of a texture, between the draws of a render pass change
+// the texels that the next draws sample.
+TEST_P(IntegerTextureSamplingTestES3, StateChangesBetweenDraws)
+{
+    constexpr std::array<int, 3> kSize = {5, 3, 1};
+    constexpr int kLevelCount          = 3;
+    std::vector<SamplerParams> paramsList(6);
+    paramsList[1].wrapS     = GL_CLAMP_TO_EDGE;
+    paramsList[2].wrapS     = GL_MIRRORED_REPEAT;
+    paramsList[2].wrapT     = GL_CLAMP_TO_EDGE;
+    paramsList[3].minFilter = GL_NEAREST_MIPMAP_NEAREST;
+    paramsList[4].minFilter = GL_NEAREST_MIPMAP_NEAREST;
+    paramsList[4].minLod    = 1.2f;
+    paramsList[5].minFilter = GL_NEAREST_MIPMAP_NEAREST;
+    paramsList[5].maxLod    = 0.0f;
+    for (bool isSigned : kSignedness)
+    {
+        for (bool useSamplerObject : {true, false})
+        {
+            GLTexture texture;
+            glBindTexture(GL_TEXTURE_2D, texture);
+            DefineTexture(GL_TEXTURE_2D, isSigned, kSize[0], kSize[1], 1, kLevelCount);
+            GLSampler sampler;
+            if (useSamplerObject)
+            {
+                glBindSampler(0, sampler);
+                // The parameters of the texture are not used.
+                SamplerParams textureParams;
+                textureParams.wrapS     = GL_MIRRORED_REPEAT;
+                textureParams.wrapT     = GL_MIRRORED_REPEAT;
+                textureParams.minFilter = GL_NEAREST_MIPMAP_NEAREST;
+                SetTextureParams(GL_TEXTURE_2D, textureParams);
+            }
+            GLProgram program;
+            makeCasesProgram(&program, SamplerType(GL_TEXTURE_2D, isSigned), isSigned,
+                             "textureLod(tex, P.xy, arg.x)", false);
+            ASSERT_TRUE(program.valid());
+            const size_t caseCount = kWrapTexelCoords.size();
+            const size_t count     = caseCount * paramsList.size();
+            setUpFramebuffer(isSigned, static_cast<int>(count), 1);
+            std::vector<Texel> expected;
+            for (size_t paramsIndex = 0; paramsIndex < paramsList.size(); ++paramsIndex)
+            {
+                const SamplerParams &params = paramsList[paramsIndex];
+                if (useSamplerObject)
+                {
+                    SetSamplerParams(sampler, params);
+                }
+                else
+                {
+                    SetTextureParams(GL_TEXTURE_2D, params);
+                }
+                std::vector<SampleCase> cases;
+                for (size_t index = 0; index < caseCount; ++index)
+                {
+                    const float lod                  = kLods[index % kLods.size()];
+                    const std::array<float, 3> coord = {kWrapTexelCoords[index][0] / kSize[0],
+                                                        kWrapTexelCoords[index][1] / kSize[1],
+                                                        0.0f};
+                    cases.push_back({{coord[0], coord[1], 0, 0}, {lod, 0, 0, 0}, {}, {}});
+                    expected.push_back(ReferenceTexel(GL_TEXTURE_2D, isSigned, params, kSize,
+                                                      kLevelCount, coord, {0, 0, 0}, lod));
+                }
+                drawCases(program, cases, paramsIndex * caseCount, count);
+            }
+            ExpectTexels(expected, readTexels(isSigned, static_cast<int>(count), 1),
+                         std::string(useSamplerObject ? "sampler object" : "texture") + " " +
+                             SamplerType(GL_TEXTURE_2D, isSigned));
+            glBindSampler(0, 0);
+        }
+    }
+}
+
+// Test that the texture functions of the integer textures of each type in a vertex shader select
+// the level base for the functions with an implicit level of detail, and the level of the level of
+// detail of the others.
+TEST_P(IntegerTextureSamplingTestES3, VertexShader)
+{
+    struct Variant
+    {
+        GLenum target;
+        const char *expression;
+        std::array<int, 3> offset;
+        bool hasLod;
+        bool hasGrad;
+    };
+    const std::array<Variant, 9> kVariants = {{
+        {GL_TEXTURE_2D, "texture(tex, P.xy)", {0, 0, 0}, false, false},
+        {GL_TEXTURE_2D, "textureOffset(tex, P.xy, ivec2(-4, 3))", {-4, 3, 0}, false, false},
+        {GL_TEXTURE_2D, "textureLod(tex, P.xy, arg.x)", {0, 0, 0}, true, false},
+        {GL_TEXTURE_2D, "textureGrad(tex, P.xy, dx.xy, dy.xy)", {0, 0, 0}, false, true},
+        {GL_TEXTURE_3D, "texture(tex, P.xyz)", {0, 0, 0}, false, false},
+        {GL_TEXTURE_3D, "textureLod(tex, P.xyz, arg.x)", {0, 0, 0}, true, false},
+        {GL_TEXTURE_2D_ARRAY, "texture(tex, P.xyz)", {0, 0, 0}, false, false},
+        {GL_TEXTURE_2D_ARRAY, "textureLod(tex, P.xyz, arg.x)", {0, 0, 0}, true, false},
+        {GL_TEXTURE_CUBE_MAP, "texture(tex, P.xyz)", {0, 0, 0}, false, false},
+    }};
+    SamplerParams params;
+    params.minFilter = GL_NEAREST_MIPMAP_NEAREST;
+    params.baseLevel = 1;
+    params.wrapS     = GL_MIRRORED_REPEAT;
+    params.wrapT     = GL_CLAMP_TO_EDGE;
+    for (const Variant &variant : kVariants)
+    {
+        const GLenum target           = variant.target;
+        const std::array<int, 3> size = target == GL_TEXTURE_CUBE_MAP
+                                            ? std::array<int, 3>{16, 16, 6}
+                                        : target == GL_TEXTURE_3D ? std::array<int, 3>{16, 8, 8}
+                                                                  : std::array<int, 3>{16, 8, 3};
+        constexpr int kLevelCount     = 5;
+        for (bool isSigned : kSignedness)
+        {
+            GLTexture texture;
+            glBindTexture(target, texture);
+            DefineTexture(target, isSigned, size[0], size[1], size[2], kLevelCount);
+            SetTextureParams(target, params);
+            std::vector<SampleCase> cases;
+            std::vector<Texel> expected;
+            for (size_t index = 0; index < kWrapTexelCoords.size(); ++index)
+            {
+                std::optional<float> lambda;
+                const float lod         = kLods[index % kLods.size()];
+                const float derivative  = 0.7f + 1.3f * (index % 4);
+                std::array<float, 4> dx = {0, 0, 0, 0};
+                if (variant.hasLod)
+                {
+                    lambda = lod;
+                }
+                if (variant.hasGrad)
+                {
+                    lambda = std::log2(derivative);
+                    // In texels of the level base.
+                    dx[index % 2] = derivative / (size[index % 2] >> params.baseLevel);
+                }
+                if (target == GL_TEXTURE_CUBE_MAP)
+                {
+                    const std::array<float, 3> r = {
+                        (index % 3 == 0 ? -1.0f : 1.0f) * (0.2f + 0.05f * index),
+                        0.4f - 0.1f * index, index % 2 == 0 ? 3.0f : -3.0f};
+                    cases.push_back({{r[0], r[1], r[2], 0}, {lod, 0, 0, 0}, dx, {}});
+                    expected.push_back(
+                        ReferenceCubeTexel(isSigned, params, size[0], kLevelCount, r, lambda));
+                    continue;
+                }
+                const std::array<float, 3> coord = {
+                    kWrapTexelCoords[index][0] / size[0], kWrapTexelCoords[index][1] / size[1],
+                    target == GL_TEXTURE_3D ? kWrapTexelCoords[index][2] / size[2]
+                                            : static_cast<float>(index % 3)};
+                cases.push_back({{coord[0], coord[1], coord[2], 0}, {lod, 0, 0, 0}, dx, {}});
+                expected.push_back(ReferenceTexel(target, isSigned, params, size, kLevelCount,
+                                                  coord, variant.offset, lambda));
+            }
+            ExpectTexels(expected,
+                         sampleCases(SamplerType(target, isSigned), isSigned, variant.expression,
+                                     cases, true),
+                         std::string(variant.expression) + " " + SamplerType(target, isSigned));
+        }
+    }
+}
+
+void IntegerTextureSamplingTestES3::checkFormats(const std::vector<Format> &formats)
+{
+    constexpr int kWidth  = 4;
+    constexpr int kHeight = 2;
+    for (const Format &format : formats)
+    {
+        // The value of the component c of the texel (i, j), which fits the smallest of the
+        // formats.
+        auto componentValue = [&](int i, int j, int c) {
+            const int value = 1 + i + kWidth * j + 8 * c;
+            if (format.internalFormat == GL_RGB10_A2UI && c == 3)
+            {
+                return (i + j) % 4;
+            }
+            return format.isSigned && (i + j) % 2 == 1 ? -value : value;
+        };
+        std::vector<uint8_t> data;
+        for (int j = 0; j < kHeight; ++j)
+        {
+            for (int i = 0; i < kWidth; ++i)
+            {
+                if (format.type == GL_UNSIGNED_INT_2_10_10_10_REV)
+                {
+                    const uint32_t packed = componentValue(i, j, 0) |
+                                            (componentValue(i, j, 1) << 10) |
+                                            (componentValue(i, j, 2) << 20) |
+                                            (static_cast<uint32_t>(componentValue(i, j, 3)) << 30);
+                    const uint8_t *bytes  = reinterpret_cast<const uint8_t *>(&packed);
+                    data.insert(data.end(), bytes, bytes + sizeof(packed));
+                    continue;
+                }
+                for (int c = 0; c < format.components; ++c)
+                {
+                    const int value = componentValue(i, j, c);
+                    switch (format.type)
+                    {
+                        case GL_BYTE:
+                        case GL_UNSIGNED_BYTE:
+                            data.push_back(static_cast<uint8_t>(value));
+                            break;
+                        case GL_SHORT:
+                        case GL_UNSIGNED_SHORT:
+                        {
+                            const uint16_t value16 = static_cast<uint16_t>(value);
+                            const uint8_t *bytes   = reinterpret_cast<const uint8_t *>(&value16);
+                            data.insert(data.end(), bytes, bytes + sizeof(value16));
+                            break;
+                        }
+                        default:
+                        {
+                            const uint32_t value32 = static_cast<uint32_t>(value);
+                            const uint8_t *bytes   = reinterpret_cast<const uint8_t *>(&value32);
+                            data.insert(data.end(), bytes, bytes + sizeof(value32));
+                            break;
+                        }
+                    }
+                }
+            }
+        }
+        GLTexture texture;
+        glBindTexture(GL_TEXTURE_2D, texture);
+        glPixelStorei(GL_UNPACK_ALIGNMENT, 1);
+        glTexImage2D(GL_TEXTURE_2D, 0, format.internalFormat, kWidth, kHeight, 0, format.format,
+                     format.type, data.data());
+        SamplerParams params;
+        params.wrapT = GL_MIRRORED_REPEAT;
+        SetTextureParams(GL_TEXTURE_2D, params);
+        ASSERT_GL_NO_ERROR();
+
+        std::vector<SampleCase> cases;
+        std::vector<Texel> expected;
+        for (const std::array<float, 3> &texelCoord : kWrapTexelCoords)
+        {
+            const std::array<float, 3> coord = {texelCoord[0] / kWidth, texelCoord[1] / kHeight,
+                                                0.0f};
+            cases.push_back({{coord[0], coord[1], 0, 0}, {}, {}, {}});
+            const int i = Wrap(static_cast<int>(std::floor(coord[0] * kWidth)), kWidth, GL_REPEAT);
+            const int j =
+                Wrap(static_cast<int>(std::floor(coord[1] * kHeight)), kHeight, GL_MIRRORED_REPEAT);
+            Texel texel = {0, 0, 0, 1};
+            for (int c = 0; c < format.components; ++c)
+            {
+                texel[c] = componentValue(i, j, c);
+            }
+            expected.push_back(texel);
+        }
+        ExpectTexels(expected,
+                     sampleCases(SamplerType(GL_TEXTURE_2D, format.isSigned), format.isSigned,
+                                 "texture(tex, P.xy)", cases),
+                     "internal format " + std::to_string(format.internalFormat));
+    }
+}
+
+// Test that texture() samples the textures of each of the signed and unsigned integer formats that
+// have a red, red and green or red, green, blue and alpha components, with 0 for the missing green
+// and blue components, and 1 for alpha.
+TEST_P(IntegerTextureSamplingTestES3, Formats)
+{
+    checkFormats({
+        {GL_R8I, GL_RED_INTEGER, GL_BYTE, 1, true},
+        {GL_R8UI, GL_RED_INTEGER, GL_UNSIGNED_BYTE, 1, false},
+        {GL_R16I, GL_RED_INTEGER, GL_SHORT, 1, true},
+        {GL_R16UI, GL_RED_INTEGER, GL_UNSIGNED_SHORT, 1, false},
+        {GL_R32I, GL_RED_INTEGER, GL_INT, 1, true},
+        {GL_R32UI, GL_RED_INTEGER, GL_UNSIGNED_INT, 1, false},
+        {GL_RG8I, GL_RG_INTEGER, GL_BYTE, 2, true},
+        {GL_RG8UI, GL_RG_INTEGER, GL_UNSIGNED_BYTE, 2, false},
+        {GL_RG16I, GL_RG_INTEGER, GL_SHORT, 2, true},
+        {GL_RG16UI, GL_RG_INTEGER, GL_UNSIGNED_SHORT, 2, false},
+        {GL_RG32I, GL_RG_INTEGER, GL_INT, 2, true},
+        {GL_RG32UI, GL_RG_INTEGER, GL_UNSIGNED_INT, 2, false},
+        {GL_RGBA8I, GL_RGBA_INTEGER, GL_BYTE, 4, true},
+        {GL_RGBA8UI, GL_RGBA_INTEGER, GL_UNSIGNED_BYTE, 4, false},
+        {GL_RGBA16I, GL_RGBA_INTEGER, GL_SHORT, 4, true},
+        {GL_RGBA16UI, GL_RGBA_INTEGER, GL_UNSIGNED_SHORT, 4, false},
+        {GL_RGBA32I, GL_RGBA_INTEGER, GL_INT, 4, true},
+        {GL_RGBA32UI, GL_RGBA_INTEGER, GL_UNSIGNED_INT, 4, false},
+    });
+}
+
+// Test that texture() samples the textures of the RGB10_A2UI format.
+TEST_P(IntegerTextureSamplingTestES3, FormatRGB10A2UI)
+{
+    checkFormats({{GL_RGB10_A2UI, GL_RGBA_INTEGER, GL_UNSIGNED_INT_2_10_10_10_REV, 4, false}});
+}
+
+// Test that the integer textures that are not complete, as their minification filter needs a
+// mipmap that they don't have, or as their minification or magnification filter is LINEAR, sample
+// the values of the incomplete textures of IncompleteTextureTestES3.IntegerType and
+// UnsignedIntegerType, and that a complete mipmap with the NEAREST_MIPMAP_NEAREST filter is
+// complete.
+TEST_P(IntegerTextureSamplingTestES3, IncompleteTextures)
+{
+    struct Variant
+    {
+        GLenum minFilter;
+        GLenum magFilter;
+        int levelCount;
+        bool isComplete;
+    };
+    const std::array<Variant, 8> kVariants   = {{
+        {GL_NEAREST_MIPMAP_LINEAR, GL_NEAREST, 1, false},
+        {GL_NEAREST_MIPMAP_LINEAR, GL_NEAREST, 4, false},
+        {GL_LINEAR_MIPMAP_NEAREST, GL_NEAREST, 4, false},
+        {GL_LINEAR_MIPMAP_LINEAR, GL_NEAREST, 4, false},
+        {GL_NEAREST_MIPMAP_NEAREST, GL_NEAREST, 1, false},
+        {GL_LINEAR, GL_NEAREST, 1, false},
+        {GL_NEAREST, GL_LINEAR, 1, false},
+        {GL_NEAREST_MIPMAP_NEAREST, GL_NEAREST, 4, true},
+    }};
+    constexpr std::array<GLenum, 4> kTargets = {GL_TEXTURE_2D, GL_TEXTURE_3D, GL_TEXTURE_2D_ARRAY,
+                                                GL_TEXTURE_CUBE_MAP};
+    for (GLenum target : kTargets)
+    {
+        for (bool isSigned : kSignedness)
+        {
+            for (const Variant &variant : kVariants)
+            {
+                GLTexture texture;
+                glBindTexture(target, texture);
+                DefineTexture(target, isSigned, 8, 8, target == GL_TEXTURE_3D ? 8 : 6,
+                              variant.levelCount);
+                glTexParameteri(target, GL_TEXTURE_MIN_FILTER, variant.minFilter);
+                glTexParameteri(target, GL_TEXTURE_MAG_FILTER, variant.magFilter);
+                const Texel incomplete = {0, 0, 0, isSigned ? 127 : 255};
+                std::vector<SampleCase> cases;
+                std::vector<Texel> expected;
+                SamplerParams params;
+                params.minFilter = variant.minFilter;
+                for (float lod : {0.0f, 1.3f, 2.2f})
+                {
+                    const std::array<float, 3> coord = {
+                        0.3f, -0.6f, target == GL_TEXTURE_CUBE_MAP ? 1.0f : 0.4f};
+                    cases.push_back({{coord[0], coord[1], coord[2], 0}, {lod, 0, 0, 0}, {}, {}});
+                    if (!variant.isComplete)
+                    {
+                        expected.push_back(incomplete);
+                    }
+                    else if (target == GL_TEXTURE_CUBE_MAP)
+                    {
+                        expected.push_back(ReferenceCubeTexel(isSigned, params, 8,
+                                                              variant.levelCount, coord, lod));
+                    }
+                    else
+                    {
+                        expected.push_back(ReferenceTexel(
+                            target, isSigned, params, {8, 8, target == GL_TEXTURE_3D ? 8 : 6},
+                            variant.levelCount, coord, {0, 0, 0}, lod));
+                    }
+                }
+                const char *expression = target == GL_TEXTURE_2D ? "textureLod(tex, P.xy, arg.x)"
+                                                                 : "textureLod(tex, P.xyz, arg.x)";
+                ExpectTexels(
+                    expected,
+                    sampleCases(SamplerType(target, isSigned), isSigned, expression, cases),
+                    std::string(SamplerType(target, isSigned)) + " min filter " +
+                        std::to_string(variant.minFilter) + " mag filter " +
+                        std::to_string(variant.magFilter) + " levels " +
+                        std::to_string(variant.levelCount));
+            }
+        }
+    }
+}
+
+// Test that texelFetch() and textureSize() of the integer textures, including the size of the
+// cube maps, keep working in the programs whose other texture functions sample them.
+TEST_P(IntegerTextureSamplingTestES3, TexelFetchAndTextureSize)
+{
+    for (bool isSigned : kSignedness)
+    {
+        GLTexture texture2D;
+        GLTexture textureCube;
+        glActiveTexture(GL_TEXTURE1);
+        glBindTexture(GL_TEXTURE_CUBE_MAP, textureCube);
+        DefineTexture(GL_TEXTURE_CUBE_MAP, isSigned, 8, 8, 6, 4);
+        SamplerParams params;
+        params.minFilter = GL_NEAREST_MIPMAP_NEAREST;
+        params.baseLevel = 1;
+        SetTextureParams(GL_TEXTURE_CUBE_MAP, params);
+        glActiveTexture(GL_TEXTURE0);
+        glBindTexture(GL_TEXTURE_2D, texture2D);
+        DefineTexture(GL_TEXTURE_2D, isSigned, 16, 8, 1, 5);
+        SetTextureParams(GL_TEXTURE_2D, params);
+
+        const std::string prefix = isSigned ? "i" : "u";
+        const std::string suffix = isSigned ? "" : "u";
+        const std::string fs = "#version 300 es\nprecision highp float;\nuniform highp " + prefix +
+                               "sampler2D tex;\nuniform highp " + prefix +
+                               R"(samplerCube cube;
+out highp )" + prefix + R"(vec4 color;
+void main()
+{
+    ivec2 size = textureSize(tex, 1);
+    ivec2 cubeSize = textureSize(cube, 2);
+    )" + prefix + R"(vec4 fetched = texelFetch(tex, ivec2(3, 1), 1);
+    )" + prefix + R"(vec4 sampled = texture(tex, vec2(0.6, 0.3));
+    )" + prefix + R"(vec4 sampledCube = texture(cube, vec3(1.0, 0.2, -0.3));
+    color = )" + prefix + R"(vec4(size.x * 100 + size.y, cubeSize.x * 100 + cubeSize.y, 0, 0) +
+            fetched * 1000)" + suffix +
+                               " + sampled * 100000" + suffix + " + sampledCube * 10000000" +
+                               suffix + R"(;
+}
+)";
+        ANGLE_GL_PROGRAM(program, essl3_shaders::vs::Simple(), fs.c_str());
+        glUseProgram(program);
+        glUniform1i(glGetUniformLocation(program, "cube"), 1);
+        setUpFramebuffer(isSigned, 1, 1);
+        drawQuad(program, essl3_shaders::PositionAttrib(), 0.5f);
+        const std::vector<Texel> actual = readTexels(isSigned, 1, 1);
+
+        // textureSize() and texelFetch() count the levels from the base level 1.
+        const Texel fetched = TexelValue(isSigned, 3, 1, 0, 2);
+        const Texel sampled = ReferenceTexel(GL_TEXTURE_2D, isSigned, params, {16, 8, 1}, 5,
+                                             {0.6f, 0.3f, 0.0f}, {0, 0, 0}, std::nullopt);
+        const Texel sampledCube =
+            ReferenceCubeTexel(isSigned, params, 8, 4, {1.0f, 0.2f, -0.3f}, std::nullopt);
+        Texel expected;
+        for (int c = 0; c < 4; ++c)
+        {
+            expected[c] = fetched[c] * 1000 + sampled[c] * 100000 + sampledCube[c] * 10000000;
+        }
+        expected[0] += 4 * 100 + 2;
+        expected[1] += 1 * 100 + 1;
+        ExpectTexels({expected}, actual, SamplerType(GL_TEXTURE_2D, isSigned));
+    }
+}
+
+GTEST_ALLOW_UNINSTANTIATED_PARAMETERIZED_TEST(IntegerTextureSamplingTestES3);
+ANGLE_INSTANTIATE_TEST_ES3(IntegerTextureSamplingTestES3);
 
 }  // anonymous namespace

@@ -408,6 +408,7 @@ bool OutputUniformBlocksAndSamplers(TCompiler *compiler,
     }
 
     // Output split texture/sampler variables.
+    bool hasIntegerSamplers = false;
     for (const auto &globalVarIter : globalVars)
     {
         TIntermDeclaration *declNode = globalVarIter.second;
@@ -421,22 +422,39 @@ bool OutputUniformBlocksAndSamplers(TCompiler *compiler,
         }
 
         // Note that this may output ignored symbols.
+        const bool isIntegerSampler  = IsIntegerSamplerWithoutWgslSampler(declType.getBasicType());
+        hasIntegerSamplers           = hasIntegerSamplers || isIntegerSampler;
         auto outputSamplerAndTexture = [&](std::optional<unsigned int> arrayIndex) {
             auto outputName = [&](const char *prefix) {
-                output << kTextureSamplerBindingMarker << prefix << declSymbol->getName();
+                output << prefix << declSymbol->getName();
                 if (arrayIndex)
                 {
                     output << kSamplerArrayElementSeparator << *arrayIndex;
                 }
-                output << " : ";
             };
-            outputName(kAngleSamplerPrefix);
-            WriteWgslSamplerType(output, declType, WgslSamplerTypeConfig::Sampler);
-            output << ";\n";
+            if (!isIntegerSampler)
+            {
+                output << kTextureSamplerBindingMarker;
+                outputName(kAngleSamplerPrefix);
+                output << " : ";
+                WriteWgslSamplerType(output, declType, WgslSamplerTypeConfig::Sampler);
+                output << ";\n";
+            }
 
+            output << kTextureSamplerBindingMarker;
             outputName(kAngleTexturePrefix);
+            output << " : ";
             WriteWgslSamplerType(output, declType, WgslSamplerTypeConfig::Texture);
             output << ";\n";
+
+            if (isIntegerSampler)
+            {
+                output << "const ";
+                outputName(kAngleSamplerIndexPrefix);
+                output << " : u32 = " << kSamplerIndexMarker;
+                outputName(kAngleTexturePrefix);
+                output << ";\n";
+            }
         };
 
         if (!declType.isArray())
@@ -450,6 +468,15 @@ bool OutputUniformBlocksAndSamplers(TCompiler *compiler,
         {
             outputSamplerAndTexture(i);
         }
+    }
+
+    if (hasIntegerSamplers)
+    {
+        const uint32_t maxSamplers =
+            static_cast<uint32_t>(compiler->getResources().MaxCombinedTextureImageUnits);
+        output << "@group(" << kTextureAndSamplerBindGroup << ") @binding("
+               << GetIntegerSamplerParamsBinding(maxSamplers) << ") var<uniform> "
+               << kIntegerSamplerParamsVarName << " : array<vec4<u32>, " << maxSamplers << ">;\n";
     }
 
     return true;

@@ -6,7 +6,9 @@
 
 #include "compiler/translator/wgsl/WGSLProgramPrelude.h"
 
+#include <algorithm>
 #include <cmath>
+#include <string>
 
 #include "common/log_utils.h"
 #include "compiler/translator/BaseTypes.h"
@@ -15,6 +17,7 @@
 #include "compiler/translator/Operator_autogen.h"
 #include "compiler/translator/Symbol.h"
 #include "compiler/translator/util.h"
+#include "compiler/translator/wgsl/OutputUniformBlocks.h"
 #include "compiler/translator/wgsl/Utils.h"
 
 namespace sh
@@ -64,6 +67,306 @@ uint64_t InsertIntoMapWithUniqueId(uint64_t &idCounter, TMap<T, uint64_t> &map, 
     return iterator->second;
 }
 
+// The helpers of the texture functions of the integer samplers (see IntegerTextureFunction).
+void OutputIntegerTextureHelpers(TInfoSinkBase &sink, bool usesCubeMaps)
+{
+    // The OpenGL ES 3.0 specification, section 3.8.10.4, equation 3.23: the NEAREST_MIPMAP_NEAREST
+    // filter selects the level d of the mipmap from the level of detail lambda, which section
+    // 3.8.10.1 clamps to [TEXTURE_MIN_LOD, TEXTURE_MAX_LOD] (equation 3.18). The level base is the
+    // level 0 of the view of the texture, and q is its last level. The NEAREST filter selects the
+    // level base (section 3.8.10.2).
+    sink << "fn ANGLE_integerTextureLevel(params : vec4<u32>, lambda : f32, levelCount : u32) -> "
+            "u32 {\n"
+         << "  if ((params.x & " << kIntegerSamplerMipmapBit << "u) == 0u) {\n"
+         << "    return 0u;\n"
+         << "  }\n"
+         << "  let clampedLambda = clamp(lambda, bitcast<f32>(params.y), bitcast<f32>(params.z));\n"
+         << "  return u32(clamp(ceil(clampedLambda + 0.5f) - 1.0f, 0.0f, f32(levelCount - 1u)));\n"
+         << "}\n";
+
+    // Section 3.8.10.2: the texel coordinate i = wrap(floor(u)), where u = size * s + offset
+    // (equation 3.19), with wrap() of table 3.22.
+    sink << "fn ANGLE_integerTextureWrap(coord : f32, offset : i32, size : i32, mode : u32) -> "
+            "i32 {\n"
+         << "  let i = i32(floor(coord)) + offset;\n"
+         << "  if (mode == " << kIntegerSamplerWrapClampToEdge << "u) {\n"
+         << "    return clamp(i, 0, size - 1);\n"
+         << "  }\n"
+         << "  if (mode == " << kIntegerSamplerWrapMirroredRepeat << "u) {\n"
+         << "    let m = ((i % (2 * size)) + 2 * size) % (2 * size) - size;\n"
+         << "    return size - 1 - select(-(1 + m), m, m >= 0);\n"
+         << "  }\n"
+         << "  return ((i % size) + size) % size;\n"
+         << "}\n";
+
+    // Section 3.8.10.1, equations 3.16 and 3.20: lambda = log2(rho), where rho is the largest of
+    // the lengths of the derivatives of (u, v, w) along x and y. log2(0) is not defined in WGSL,
+    // and the levels of detail below the smallest that this gives select the level base, as the
+    // levels of detail up to 1/2 do.
+    for (int size : {2, 3})
+    {
+        sink << "fn ANGLE_integerTextureLambda" << size << "(dx : vec" << size << "<f32>, dy : vec"
+             << size << "<f32>) -> f32 {\n"
+             << "  return 0.5f * log2(max(max(dot(dx, dx), dot(dy, dy)), 1e-30f));\n"
+             << "}\n";
+    }
+
+    if (!usesCubeMaps)
+    {
+        return;
+    }
+
+    // Section 3.8.9 and table 3.21: the major axis direction of the direction r selects the face,
+    // and the face coordinates are s = (sc / |ma| + 1) / 2 and t = (tc / |ma| + 1) / 2. The faces
+    // are the layers of the texture, in the order of the cube map targets. The derivatives of the
+    // face coordinates are those of the derivatives of r on the selected face, as ESSL 3.00 section
+    // 8.8 specifies for textureGrad(). The face of the largest of equal magnitudes is the last of
+    // the Z, Y and X faces.
+    sink << "struct ANGLE_CubeFaceCoords {\n"
+         << "  st : vec2<f32>,\n"
+         << "  layer : u32,\n"
+         << "  dstdx : vec2<f32>,\n"
+         << "  dstdy : vec2<f32>,\n"
+         << "};\n"
+         << "fn ANGLE_cubeFaceCoords(r : vec3<f32>, drdx : vec3<f32>, drdy : vec3<f32>) -> "
+            "ANGLE_CubeFaceCoords {\n"
+         << "  let a = abs(r);\n"
+         << "  var layer : u32;\n"
+         << "  var sc : vec3<f32>;\n"
+         << "  var tc : vec3<f32>;\n"
+         << "  var ma : vec3<f32>;\n"
+         << "  if (a.z >= a.x && a.z >= a.y) {\n"
+         << "    tc = vec3<f32>(0.0f, -1.0f, 0.0f);\n"
+         << "    if (r.z >= 0.0f) {\n"
+         << "      layer = 4u;\n"
+         << "      sc = vec3<f32>(1.0f, 0.0f, 0.0f);\n"
+         << "      ma = vec3<f32>(0.0f, 0.0f, 1.0f);\n"
+         << "    } else {\n"
+         << "      layer = 5u;\n"
+         << "      sc = vec3<f32>(-1.0f, 0.0f, 0.0f);\n"
+         << "      ma = vec3<f32>(0.0f, 0.0f, -1.0f);\n"
+         << "    }\n"
+         << "  } else if (a.y >= a.x) {\n"
+         << "    sc = vec3<f32>(1.0f, 0.0f, 0.0f);\n"
+         << "    if (r.y >= 0.0f) {\n"
+         << "      layer = 2u;\n"
+         << "      tc = vec3<f32>(0.0f, 0.0f, 1.0f);\n"
+         << "      ma = vec3<f32>(0.0f, 1.0f, 0.0f);\n"
+         << "    } else {\n"
+         << "      layer = 3u;\n"
+         << "      tc = vec3<f32>(0.0f, 0.0f, -1.0f);\n"
+         << "      ma = vec3<f32>(0.0f, -1.0f, 0.0f);\n"
+         << "    }\n"
+         << "  } else {\n"
+         << "    tc = vec3<f32>(0.0f, -1.0f, 0.0f);\n"
+         << "    if (r.x >= 0.0f) {\n"
+         << "      layer = 0u;\n"
+         << "      sc = vec3<f32>(0.0f, 0.0f, -1.0f);\n"
+         << "      ma = vec3<f32>(1.0f, 0.0f, 0.0f);\n"
+         << "    } else {\n"
+         << "      layer = 1u;\n"
+         << "      sc = vec3<f32>(0.0f, 0.0f, 1.0f);\n"
+         << "      ma = vec3<f32>(-1.0f, 0.0f, 0.0f);\n"
+         << "    }\n"
+         << "  }\n"
+         << "  let m = dot(ma, r);\n"
+         << "  let c = vec2<f32>(dot(sc, r), dot(tc, r));\n"
+         << "  var result : ANGLE_CubeFaceCoords;\n"
+         << "  result.st = 0.5f * c / m + 0.5f;\n"
+         << "  result.layer = layer;\n"
+         << "  result.dstdx = 0.5f * (vec2<f32>(dot(sc, drdx), dot(tc, drdx)) * m - c * dot(ma, "
+            "drdx)) / (m * m);\n"
+         << "  result.dstdy = 0.5f * (vec2<f32>(dot(sc, drdy), dot(tc, drdy)) * m - c * dot(ma, "
+            "drdy)) / (m * m);\n"
+         << "  return result;\n"
+         << "}\n";
+}
+
+void OutputIntegerTextureFunction(TInfoSinkBase &sink,
+                                  const IntegerTextureFunction &function,
+                                  const ImmutableString &name)
+{
+    const TBasicType samplerType = function.samplerType;
+    const bool isCube            = IsSamplerCube(samplerType);
+    const bool isArray           = IsSampler2DArray(samplerType);
+    const bool is3D              = IsSampler3D(samplerType);
+    // The number of the coordinates of the texel, and of the components of the derivatives.
+    const int coordSize      = is3D ? 3 : 2;
+    const int derivSize      = (is3D || isCube) ? 3 : 2;
+    const char *texelType    = IsIntegerSamplerUnsigned(samplerType) ? "u32" : "i32";
+    const char *coordSwizzle = is3D ? "xyz" : "xy";
+
+    // The size of P, which has the layer of the array forms in z.
+    const int pSize = function.projSize != 0        ? function.projSize
+                      : (is3D || isCube || isArray) ? 3
+                                                    : 2;
+
+    sink << "fn " << name << "(t : texture_"
+         << (is3D                  ? "3d"
+             : (isCube || isArray) ? "2d_array"
+                                   : "2d")
+         << "<" << texelType << ">, params : vec4<u32>, P : ";
+    if (pSize == 2)
+    {
+        sink << "vec2<f32>";
+    }
+    else
+    {
+        sink << "vec" << pSize << "<f32>";
+    }
+    // The arguments after P, in the order of the GLSL function: textureOffset() and
+    // textureProjOffset() have the offset before the bias, and the others after the level of detail
+    // or the derivatives.
+    auto outputOffsetParam = [&]() {
+        if (function.hasOffset)
+        {
+            sink << ", offset : vec" << coordSize << "<i32>";
+        }
+    };
+    switch (function.lod)
+    {
+        case IntegerTextureLod::BaseLevel:
+        case IntegerTextureLod::Implicit:
+            outputOffsetParam();
+            break;
+        case IntegerTextureLod::Bias:
+            outputOffsetParam();
+            sink << ", bias : f32";
+            break;
+        case IntegerTextureLod::Explicit:
+            sink << ", lod : f32";
+            outputOffsetParam();
+            break;
+        case IntegerTextureLod::Grad:
+            sink << ", dPdx : vec" << derivSize << "<f32>, dPdy : vec" << derivSize << "<f32>";
+            outputOffsetParam();
+            break;
+    }
+    sink << ") -> vec4<" << texelType << "> {\n";
+
+    // ESSL 3.00 section 8.8: the projective functions divide the coordinates by the last component
+    // of P.
+    if (isCube)
+    {
+        // The derivatives of the direction, along x and y.
+        // The functions without derivatives don't use those of the face coordinates.
+        const char *drdx = "vec3<f32>(0.0f)";
+        const char *drdy = "vec3<f32>(0.0f)";
+        if (function.lod == IntegerTextureLod::Implicit || function.lod == IntegerTextureLod::Bias)
+        {
+            drdx = "dpdx(P)";
+            drdy = "dpdy(P)";
+        }
+        else if (function.lod == IntegerTextureLod::Grad)
+        {
+            drdx = "dPdx";
+            drdy = "dPdy";
+        }
+        sink << "  let face = ANGLE_cubeFaceCoords(P, " << drdx << ", " << drdy << ");\n"
+             << "  let coord = face.st;\n";
+    }
+    else if (function.projSize != 0)
+    {
+        sink << "  let coord = P." << coordSwizzle << " / P." << "xyzw"[function.projSize - 1]
+             << ";\n";
+    }
+    else
+    {
+        sink << "  let coord = P." << coordSwizzle << ";\n";
+    }
+
+    // The size of the level base, which equation 3.19 scales the derivatives with.
+    const bool hasDerivatives = function.lod == IntegerTextureLod::Implicit ||
+                                function.lod == IntegerTextureLod::Bias ||
+                                function.lod == IntegerTextureLod::Grad;
+    if (hasDerivatives)
+    {
+        sink << "  let size0 = vec" << coordSize << "<f32>(textureDimensions(t, 0));\n";
+    }
+    const char *lambdaFunction =
+        coordSize == 3 ? "ANGLE_integerTextureLambda3" : "ANGLE_integerTextureLambda2";
+    switch (function.lod)
+    {
+        case IntegerTextureLod::BaseLevel:
+            // ESSL 3.00 section 8.8: the vertex shaders use the base level of the mipmapped
+            // textures for the functions with an implicit level of detail.
+            sink << "  let level = 0u;\n";
+            break;
+        case IntegerTextureLod::Implicit:
+        case IntegerTextureLod::Bias:
+        case IntegerTextureLod::Grad:
+        {
+            sink << "  let level = ANGLE_integerTextureLevel(params, ";
+            if (isCube)
+            {
+                sink << lambdaFunction << "(face.dstdx * size0, face.dstdy * size0)";
+            }
+            else if (function.lod == IntegerTextureLod::Grad)
+            {
+                // The derivatives of the projective functions are of the projected coordinates.
+                sink << lambdaFunction << "(dPdx." << coordSwizzle << " * size0, dPdy."
+                     << coordSwizzle << " * size0)";
+            }
+            else
+            {
+                sink << lambdaFunction << "(dpdx(coord) * size0, dpdy(coord) * size0)";
+            }
+            if (function.lod == IntegerTextureLod::Bias)
+            {
+                // WGSL textureSampleBias() limits the bias to [-16.0, 15.99].
+                sink << " + clamp(bias, -16.0f, 15.99f)";
+            }
+            sink << ", textureNumLevels(t));\n";
+            break;
+        }
+        case IntegerTextureLod::Explicit:
+            sink << "  let level = ANGLE_integerTextureLevel(params, lod, textureNumLevels(t));\n";
+            break;
+    }
+
+    // The coordinates of the texel in the selected level.
+    sink << "  let size = vec" << coordSize << "<i32>(textureDimensions(t, level));\n";
+    if (isCube)
+    {
+        // Section 3.8.9.1: the wrap modes of the cube maps are ignored, and the NEAREST filters
+        // clamp to the edge.
+        sink << "  let texel = clamp(vec2<i32>(floor(coord * vec2<f32>(size))), vec2<i32>(0), "
+                "size - 1);\n"
+             << "  return textureLoad(t, texel, face.layer, level);\n";
+    }
+    else
+    {
+        constexpr const char *kComponents[] = {"x", "y", "z"};
+        constexpr uint32_t kShifts[]        = {kIntegerSamplerWrapSShift, kIntegerSamplerWrapTShift,
+                                               kIntegerSamplerWrapRShift};
+        sink << "  let texel = vec" << coordSize << "<i32>(";
+        for (int i = 0; i < coordSize; ++i)
+        {
+            if (i != 0)
+            {
+                sink << ", ";
+            }
+            sink << "ANGLE_integerTextureWrap(coord." << kComponents[i] << " * f32(size."
+                 << kComponents[i] << "), "
+                 << (function.hasOffset ? (std::string("offset.") + kComponents[i]) : "0")
+                 << ", size." << kComponents[i] << ", (params.x >> " << kShifts[i] << "u) & "
+                 << kIntegerSamplerWrapMask << "u)";
+        }
+        sink << ");\n";
+        if (isArray)
+        {
+            // ESSL 3.00 section 8.8: the layer is max(0, min(d - 1, floor(layer + 0.5))).
+            sink << "  let layer = u32(clamp(floor(P.z + 0.5f), 0.0f, f32(textureNumLayers(t) - "
+                    "1u)));\n"
+                 << "  return textureLoad(t, texel, layer, level);\n";
+        }
+        else
+        {
+            sink << "  return textureLoad(t, texel, level);\n";
+        }
+    }
+    sink << "}\n";
+}
 
 const char *GetBuiltInFunctionName(TOperator op)
 {
@@ -432,6 +735,13 @@ ImmutableString WGSLProgramPrelude::nonFiniteFloat(float value)
     return BuildConcatenatedImmutableString("bitcast<f32>(", bits, ")");
 }
 
+ImmutableString WGSLProgramPrelude::integerTextureFunction(const IntegerTextureFunction &function)
+{
+    ASSERT(IsIntegerSamplerWithoutWgslSampler(function.samplerType));
+    const FuncId id = InsertIntoMapWithUniqueId(mUniqueFuncId, mIntegerTextureFunctions, function);
+    return ConcatId("integerTexture", id);
+}
+
 void WGSLProgramPrelude::outputPrelude(TInfoSinkBase &sink)
 {
     if (mUsesPositiveInfinity)
@@ -662,6 +972,20 @@ void WGSLProgramPrelude::outputPrelude(TInfoSinkBase &sink)
         sink << " {\n";
         OutputBuiltInFunctionBody(sink, function.op, function.returnType, function.argTypes);
         sink << "}\n";
+    }
+
+    if (!mIntegerTextureFunctions.empty())
+    {
+        const bool usesCubeMaps =
+            std::any_of(mIntegerTextureFunctions.begin(), mIntegerTextureFunctions.end(),
+                        [](const std::pair<const IntegerTextureFunction, FuncId> &elem) {
+                            return IsSamplerCube(elem.first.samplerType);
+                        });
+        OutputIntegerTextureHelpers(sink, usesCubeMaps);
+    }
+    for (const std::pair<const IntegerTextureFunction, FuncId> &elem : mIntegerTextureFunctions)
+    {
+        OutputIntegerTextureFunction(sink, elem.first, ConcatId("integerTexture", elem.second));
     }
 }
 
