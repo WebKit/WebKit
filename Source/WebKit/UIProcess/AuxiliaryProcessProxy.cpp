@@ -33,6 +33,7 @@
 #include "MessageNames.h"
 #include "OverrideLanguages.h"
 #include "StreamClientConnection.h"
+#include "UIProcessInitialization.h"
 #include "UIProcessLogInitialization.h"
 #include "WebPageProxy.h"
 #include "WebPageProxyIdentifier.h"
@@ -209,6 +210,8 @@ void AuxiliaryProcessProxy::getLaunchOptions(ProcessLauncher::LaunchOptions& lau
 void AuxiliaryProcessProxy::connect()
 {
     ASSERT(!m_processLauncher);
+    // Before the first launch, so every privileged child process gets the UIProcess's security flags.
+    UIProcess::initialize();
     m_processStart = MonotonicTime::now();
     ProcessLauncher::LaunchOptions launchOptions { m_processIdentifier };
     getLaunchOptions(launchOptions);

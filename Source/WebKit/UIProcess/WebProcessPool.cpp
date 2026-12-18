@@ -69,6 +69,7 @@
 #include "TextChecker.h"
 #include "UIGamepad.h"
 #include "UIGamepadProvider.h"
+#include "UIProcessInitialization.h"
 #include "UIProcessLogInitialization.h"
 #include "WKAPICast.h"
 #include "WKContextPrivate.h"
@@ -197,7 +198,6 @@ static bool s_hasAnyProcessPoolUsedSiteIsolation;
 
 Ref<WebProcessPool> WebProcessPool::create(API::ProcessPoolConfiguration& configuration)
 {
-    InitializeWebKit2();
     return adoptRef(*new WebProcessPool(configuration));
 }
 
@@ -304,6 +304,8 @@ WebProcessPool::WebProcessPool(API::ProcessPoolConfiguration& configuration)
     , m_ipcTester(IPCTester::create())
 #endif
 {
+    UIProcess::initialize();
+
     static auto s_needsGlobalStaticInitialization = NeedsGlobalStaticInitialization::Yes;
     auto needsGlobalStaticInitialization = std::exchange(s_needsGlobalStaticInitialization, NeedsGlobalStaticInitialization::No);
     if (needsGlobalStaticInitialization == NeedsGlobalStaticInitialization::Yes) {

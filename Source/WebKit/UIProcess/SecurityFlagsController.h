@@ -42,7 +42,7 @@ class SecurityFlagsController {
 public:
     static SecurityFlagsController& singleton();
 
-    // Applies the names from the user default. Called while the UIProcess initializes; does nothing after that.
+    // Applies the names from the user default. Called by UIProcess::initialize(); does nothing after that.
     static void initialize();
 
     // The list is the whole truth: every flag it does not name is enforced, so an empty list resets everything.

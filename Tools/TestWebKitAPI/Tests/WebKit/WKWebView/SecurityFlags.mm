@@ -169,7 +169,7 @@ public:
 
 TEST_F(SecurityFlagsUserDefaultTest, UIProcessAppliesTheUserDefault)
 {
-    // Creating an API object is what initializes WebKit, which is what applies the user default.
+    // Creating a data store is what initializes the UIProcess, which is what applies the user default.
     RetainPtr dataStore = [WKWebsiteDataStore nonPersistentDataStore];
 
     EXPECT_EQ(flagStateInUIProcess(testSecurityFlagName), FlagState::Disabled);
@@ -203,6 +203,14 @@ TEST_F(SecurityFlagsUserDefaultTest, TestingSPIIgnoresTheUserDefault)
 
     [WKWebsiteDataStore _setDisabledSecurityFlagsForTesting:@[]];
     EXPECT_EQ(flagStateInNetworkProcess(dataStore.get(), testSecurityFlagName), FlagState::Enforced);
+}
+
+// Guards the data store's and connect()'s initialization: no public API launches a Network process without a data store.
+TEST_F(SecurityFlagsUserDefaultTest, NetworkProcessGetsTheUserDefault)
+{
+    RetainPtr dataStore = [WKWebsiteDataStore nonPersistentDataStore];
+
+    EXPECT_EQ(flagStateInNetworkProcess(dataStore.get(), testSecurityFlagName), FlagState::Disabled);
 }
 
 #if ENABLE(ADVANCED_PRIVACY_PROTECTIONS)

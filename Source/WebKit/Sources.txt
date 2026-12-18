@@ -385,6 +385,7 @@ UIProcess/TextChecker.cpp
 UIProcess/TextCheckerCompletion.cpp
 UIProcess/TextExtractionAssertionScope.cpp
 UIProcess/TextExtractionCache.cpp
+UIProcess/UIProcessInitialization.cpp
 UIProcess/UIProcessLogInitialization.cpp
 UIProcess/UserMediaPermissionRequestManagerProxy.cpp @cost:5
 UIProcess/UserMediaPermissionRequestProxy.cpp
