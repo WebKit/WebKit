@@ -1,3 +1,6 @@
+Modules/webxr/WebXROpaqueFramebuffer.cpp
+Modules/webxr/WebXRSystem.cpp
+Modules/webxr/WebXRWebGLSwapchain.cpp
 animation/BlendingKeyframes.cpp
 animation/KeyframeEffect.cpp
 animation/KeyframeInterpolation.cpp

@@ -1,7 +1,12 @@
+Modules/model-element/EnvironmentMapLoader.cpp
+Modules/model-element/SpatialPortalController.cpp
+Modules/webxr/WebXRSession.cpp
 rendering/RenderBlock.cpp
 rendering/RenderBlockFlow.cpp
 rendering/RenderBox.cpp
 rendering/RenderBoxModelObject.cpp
 rendering/RenderIterator.h
 rendering/RenderLayer.cpp
+rendering/RenderLayerBacking.cpp
+rendering/RenderLayerCompositor.cpp
 rendering/RenderObject.cpp

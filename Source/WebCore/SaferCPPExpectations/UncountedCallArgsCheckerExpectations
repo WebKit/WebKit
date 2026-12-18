@@ -1,4 +1,9 @@
+Modules/model-element/EnvironmentMapLoader.cpp
+Modules/model-element/HTMLModelElement.cpp
+Modules/model-element/SpatialPortalController.cpp
+css/CSSEnvironmentMapRule.cpp
 rendering/RenderLayer.cpp
 rendering/RenderLayerBacking.cpp
 rendering/RenderLayerBacking.h
+rendering/RenderLayerCompositor.cpp
 rendering/RenderObject.cpp

@@ -28,6 +28,7 @@ bytecode/BytecodeRewriter.cpp
 bytecode/CodeBlock.cpp
 bytecode/CodeBlock.h
 bytecode/CodeOrigin.cpp
+bytecode/ExpressionInfo.cpp
 bytecode/ExpressionInfo.h
 bytecode/InlineCacheCompiler.cpp
 bytecode/Operands.h
@@ -85,6 +86,7 @@ lol/LOLJIT.cpp
 parser/Lexer.cpp
 parser/Parser.h
 parser/ParserArena.cpp
+parser/SourceProviderCacheItem.h
 profiler/ProfilerDatabase.cpp
 profiler/ProfilerOriginStack.cpp
 runtime/AbstractModuleRecord.cpp

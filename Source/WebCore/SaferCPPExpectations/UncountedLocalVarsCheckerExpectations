@@ -1,1 +1,4 @@
+Modules/webxr/WebXRSession.cpp
+Modules/webxr/XRWebGLBinding.cpp
 rendering/RenderLayer.cpp
+rendering/RenderLayerCompositor.cpp
