@@ -462,6 +462,31 @@ void RemoteRenderingBackend::releaseImageBufferSet(ImageBufferSetIdentifier iden
     MESSAGE_CHECK(success, "Missing ImageBufferSet");
 }
 
+#if HAVE(IOSURFACE)
+void RemoteRenderingBackend::frontBufferForExternalRead(ImageBufferSetIdentifier identifier, WTF::UUID externalReadToken, Vector<uint64_t>&& alreadyMappedBuffers, CompletionHandler<void(std::optional<MachSendRight>&&, uint64_t, bool)>&& completionHandler)
+{
+    ASSERT(RunLoop::isMain());
+    CompletionHandlerWithFinalizer<void(std::optional<MachSendRight>&&, uint64_t, bool)> guardedHandler(
+        [completionHandler = WTF::move(completionHandler)](std::optional<MachSendRight>&& sendRight, uint64_t bufferIdentifier, bool isBusy) mutable {
+            ensureOnMainRunLoop([completionHandler = WTF::move(completionHandler), sendRight = WTF::move(sendRight), bufferIdentifier, isBusy] mutable {
+                completionHandler(WTF::move(sendRight), bufferIdentifier, isBusy);
+            });
+        },
+        [](auto& function) {
+            function(std::nullopt, 0, false);
+        },
+        CompletionHandlerCallThread::AnyThread
+    );
+
+    dispatch([protectedThis = Ref { *this }, identifier, externalReadToken, alreadyMappedBuffers = WTF::move(alreadyMappedBuffers), guardedHandler = WTF::move(guardedHandler)] mutable {
+        assertIsCurrent(protectedThis->workQueue());
+        RefPtr bufferSet = protectedThis->imageBufferSet(identifier);
+        auto result = bufferSet ? bufferSet->frontBufferSendRightForExternalRead(externalReadToken, alreadyMappedBuffers) : RemoteImageBufferSet::ExternalReadSendRight { };
+        guardedHandler(WTF::move(result.sendRight), result.bufferIdentifier, result.isBusy);
+    });
+}
+#endif
+
 void RemoteRenderingBackend::destroyGetPixelBufferSharedMemory()
 {
     m_getPixelBufferSharedMemory = nullptr;

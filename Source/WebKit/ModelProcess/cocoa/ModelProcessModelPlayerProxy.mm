@@ -37,6 +37,9 @@
 #import "ModelProcessModelPlayerMessages.h"
 #import "WKModelProcessModelLayer.h"
 #import "WKRKEntity.h"
+#if ENABLE(GPU_PROCESS) && ENABLE(SPATIAL_PORTAL)
+#import "GPUConnectionToModelProcessMessages.h"
+#endif
 #if HAVE(CORE_RE)
 #import "WKStageMode.h"
 #import "WKUSDStageConverter.h"
@@ -1946,12 +1949,9 @@ void ModelProcessModelPlayerProxy::setPortalHostedLayers(Vector<WebCore::PortalH
         }
 
         // A layer the scene already draws keeps its contents until the next ones arrive.
-        auto existingIndex = m_portalSceneLayers.findIf([&](auto& sceneLayer) {
-            return sceneLayer.layer && sceneLayer.hostedLayer.nodeID == hostedLayer.nodeID && sceneLayer.hostedLayer.kind == hostedLayer.kind;
-        });
-
-        bool isNewSceneLayer = existingIndex == notFound;
-        auto sceneLayer = isNewSceneLayer ? PortalSceneLayer { hostedLayer, makePortalSceneLayer(), nullptr, nullptr } : WTF::move(m_portalSceneLayers[existingIndex]);
+        auto* existingSceneLayer = portalSceneLayer(hostedLayer.nodeID, hostedLayer.kind);
+        bool isNewSceneLayer = !existingSceneLayer;
+        auto sceneLayer = isNewSceneLayer ? PortalSceneLayer { hostedLayer, makePortalSceneLayer(), nullptr, nullptr } : WTF::move(*existingSceneLayer);
 #if ENABLE(GAZE_GLOW_FOR_INTERACTION_REGIONS)
         if (isNewSceneLayer)
             updateInteractionRegionsHost(sceneLayer);
@@ -2013,40 +2013,87 @@ void ModelProcessModelPlayerProxy::setPortalInteractionRegionContexts(Vector<std
 #endif
 }
 
-void ModelProcessModelPlayerProxy::setPortalHostedLayerContents(WebCore::NodeIdentifier nodeID, WebCore::PortalHostedLayerKind kind, MachSendRight&& sendRight)
+auto ModelProcessModelPlayerProxy::portalSceneLayer(WebCore::NodeIdentifier nodeID, WebCore::PortalHostedLayerKind kind) -> PortalSceneLayer*
 {
     auto index = m_portalSceneLayers.findIf([&](auto& sceneLayer) {
         return sceneLayer.layer && sceneLayer.hostedLayer.nodeID == nodeID && sceneLayer.hostedLayer.kind == kind;
     });
-    if (index == notFound)
-        return;
+    return index == notFound ? nullptr : &m_portalSceneLayers[index];
+}
 
-    auto surface = WebCore::IOSurface::createFromSendRight(WTF::move(sendRight));
-    if (!surface)
-        return;
+void ModelProcessModelPlayerProxy::updatePortalHostedLayerContents(WebCore::NodeIdentifier nodeID, WebCore::PortalHostedLayerKind kind, RemoteRenderingBackendIdentifier renderingBackendID, ImageBufferSetIdentifier bufferSetID, WTF::UUID externalReadToken, CompletionHandler<void(bool)>&& completionHandler)
+{
+#if ENABLE(GPU_PROCESS) && HAVE(IOSURFACE)
+    auto* currentSceneLayer = portalSceneLayer(nodeID, kind);
+    if (!currentSceneLayer)
+        return completionHandler(false);
 
-    auto& sceneLayer = m_portalSceneLayers[index];
+    RefPtr manager = m_manager;
+    RefPtr webProcessConnection = manager ? manager->modelConnectionToWebProcess() : nullptr;
+    if (!webProcessConnection)
+        return completionHandler(false);
 
-    // The GPU process doesn't paint a buffer while it is in use, so the one the layer shows is still current.
-    if (sceneLayer.contents && sceneLayer.contents->surfaceID() == surface->surfaceID())
-        return;
+    RefPtr gpuConnection = webProcessConnection->ensureGPUProcessConnection();
+    if (!gpuConnection)
+        return completionHandler(false);
 
-    // Put the new front buffer in use before the previous one leaves it, so that the GPU process always paints its next
-    // frames into a buffer the scene doesn't show.
-    IOSurfaceIncrementUseCount(surface->surface());
+    Vector<uint64_t> alreadyMappedBuffers;
+    if (currentSceneLayer->contents && currentSceneLayer->bufferSetID == bufferSetID && currentSceneLayer->bufferIdentifier)
+        alreadyMappedBuffers.append(currentSceneLayer->bufferIdentifier);
 
-    RetainPtr layer = sceneLayer.layer;
-    [layer setContents:surface->asCAIOSurfaceLayerContents().get()];
+    gpuConnection->sendWithAsyncReply(Messages::GPUConnectionToModelProcess::FrontBufferForExternalRead(renderingBackendID, bufferSetID, externalReadToken, WTF::move(alreadyMappedBuffers)), [weakThis = WeakPtr { *this }, nodeID, kind, bufferSetID, completionHandler = WTF::move(completionHandler)](std::optional<MachSendRight>&& sendRight, uint64_t bufferIdentifier, bool isBusy) mutable {
+        RefPtr protectedThis = weakThis;
+        if (!protectedThis || isBusy || !bufferIdentifier)
+            return completionHandler(false);
 
-    // The layer may have shown this surface before it was painted again, so all of it is new. The rect is in the
-    // surface's pixels, not in the layer's points.
-    if ([CALayer instancesRespondToSelector:@selector(setContentsDirtyRect:)]) {
-        auto size = surface->size();
-        [layer setContentsDirtyRect:CGRectMake(0, 0, size.width(), size.height())];
-    }
+        auto* sceneLayer = protectedThis->portalSceneLayer(nodeID, kind);
+        if (!sceneLayer)
+            return completionHandler(false);
 
-    sceneLayer.contents = std::unique_ptr<WebCore::IOSurface, PortalSceneLayerContentsDeleter> { surface.release() };
-    updateDisplayedPortalChildren();
+        if (!sendRight) {
+            // The GPU process omits the send right when the front buffer is the one already mapped here.
+            return completionHandler(sceneLayer->contents && sceneLayer->bufferSetID == bufferSetID && sceneLayer->bufferIdentifier == bufferIdentifier);
+        }
+
+        auto surface = WebCore::IOSurface::createFromSendRight(WTF::move(*sendRight));
+        if (!surface || surface->size().isEmpty())
+            return completionHandler(false);
+
+        // The GPU process doesn't paint a buffer while it is in use, so the one the layer shows is still current.
+        if (sceneLayer->contents && sceneLayer->contents->surfaceID() == surface->surfaceID()) {
+            sceneLayer->bufferSetID = bufferSetID;
+            sceneLayer->bufferIdentifier = bufferIdentifier;
+            return completionHandler(true);
+        }
+
+        // Put the new front buffer in use before the previous one leaves it, so that the GPU process always paints its next
+        // frames into a buffer the scene doesn't show.
+        IOSurfaceIncrementUseCount(surface->surface());
+
+        RetainPtr layer = sceneLayer->layer;
+        [layer setContents:surface->asCAIOSurfaceLayerContents().get()];
+
+        // The layer may have shown this surface before it was painted again, so all of it is new. The rect is in the
+        // surface's pixels, not in the layer's points.
+        if ([CALayer instancesRespondToSelector:@selector(setContentsDirtyRect:)]) {
+            auto size = surface->size();
+            [layer setContentsDirtyRect:CGRectMake(0, 0, size.width(), size.height())];
+        }
+
+        sceneLayer->contents = std::unique_ptr<WebCore::IOSurface, PortalSceneLayerContentsDeleter> { surface.release() };
+        sceneLayer->bufferSetID = bufferSetID;
+        sceneLayer->bufferIdentifier = bufferIdentifier;
+        protectedThis->updateDisplayedPortalChildren();
+        completionHandler(true);
+    }, 0);
+#else
+    UNUSED_PARAM(nodeID);
+    UNUSED_PARAM(kind);
+    UNUSED_PARAM(renderingBackendID);
+    UNUSED_PARAM(bufferSetID);
+    UNUSED_PARAM(externalReadToken);
+    completionHandler(false);
+#endif
 }
 
 void ModelProcessModelPlayerProxy::setPortalHostedLayerSelections(Vector<WebCore::PortalHostedLayerSelection>&& selections)
