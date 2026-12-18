@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<style>
+#hidden { display: none; }
+</style>
+<div id="hidden"></div>
+<pre id="log"></pre>
+<script>
+if (window.testRunner) {
+    testRunner.dumpAsText();
+    testRunner.waitUntilDone();
+}
+
+const target = document.createElement("p");
+target.style.setProperty("font-family", "StyleBuilderReentryFace");
+target.style.setProperty("font-size", "19px");
+target.style.setProperty("column-gap", "1ch");
+target.style.setProperty("rotate", "2 2 2 1deg");
+document.getElementById("hidden").appendChild(target);
+
+let insideGetComputedStyle = false;
+let reentered = false;
+let reenteredDuringStyleResolution = false;
+
+Object.defineProperty(FontFace.prototype, "then", {
+    configurable: true,
+    get() {
+        if (!reentered) {
+            reentered = true;
+            reenteredDuringStyleResolution = insideGetComputedStyle;
+            target.attributeStyleMap.delete("rotate");
+        }
+        return undefined;
+    },
+});
+
+function finish() {
+    if (!reentered)
+        log.textContent = "FAIL: font load promise was not resolved.";
+    else if (reenteredDuringStyleResolution)
+        log.textContent = "FAIL: script ran during style resolution.";
+    else
+        log.textContent = "PASS: script did not run during style resolution.";
+    if (window.testRunner)
+        testRunner.notifyDone();
+}
+
+addEventListener("load", () => {
+    const face = new FontFace("StyleBuilderReentryFace", 'local("Helvetica")');
+    document.fonts.add(face);
+    void face.loaded;
+
+    insideGetComputedStyle = true;
+    getComputedStyle(target).getPropertyValue("rotate");
+    insideGetComputedStyle = false;
+
+    (function waitForReentry(turnsLeft) {
+        if (reentered || !turnsLeft) {
+            finish();
+            return;
+        }
+        setTimeout(() => waitForReentry(turnsLeft - 1), 0);
+    })(50);
+});
+</script>
