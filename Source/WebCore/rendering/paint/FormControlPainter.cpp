@@ -45,7 +45,6 @@
 #include "RenderBlockInlines.h"
 #include "RenderBoxInlines.h"
 #include "RenderBoxModelObjectInlines.h"
-#include "RenderButton.h"
 #include "RenderElementInlines.h"
 #include "RenderElementStyleInlines.h"
 #include "RenderFileUploadControl.h"
@@ -298,7 +297,7 @@ void FormControlPainter::paintFileUploadControl(const DisplayIterator::BlockBox&
         // We want to match the button's baseline
         // FIXME: Make &control work with transforms.
         auto textLogicalTop = [&] -> float {
-            if (CheckedPtr buttonRenderer = downcast<RenderButton>(button->renderer())) {
+            if (CheckedPtr buttonRenderer = button->renderer()) {
                 if (CheckedPtr buttonTextRenderer = dynamicDowncast<RenderText>(buttonRenderer->firstChild())) {
                     if (auto textBox = InlineIterator::lineLeftmostTextBoxFor(*buttonTextRenderer)) {
                         auto textVisualRect = textBox->blockStartRelativePhysicalRect();
@@ -370,7 +369,7 @@ void FormControlPainter::paintFileUploadControl(const DisplayIterator::BlockBox&
                 iconRect = iconRect.transposedRect();
 
 #if PLATFORM(COCOA)
-            if (CheckedPtr buttonRenderer = downcast<RenderButton>(button->renderer())) {
+            if (CheckedPtr buttonRenderer = button->renderer()) {
                 // Draw the file icon and decorations.
                 auto decorationsType = control->inputElement().files()->length() == 1 ? RenderTheme::FileUploadDecorations::SingleFile : RenderTheme::FileUploadDecorations::MultipleFiles;
                 control->theme().paintFileUploadIconDecorations(control, *buttonRenderer, paintInfo, iconRect, protect(control->inputElement().icon()), decorationsType);

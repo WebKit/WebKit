@@ -22,23 +22,15 @@
 #include "config.h"
 #include "RenderButton.h"
 
-#include "Document.h"
-#include "GraphicsContext.h"
-#include "HTMLInputElement.h"
-#include "HTMLNames.h"
+#include "HTMLFormControlElement.h"
 #include "NodeName.h"
-#include "PlatformRenderTheme.h"
 #include "RenderBlockFlowInlines.h"
 #include "RenderBoxInlines.h"
 #include "RenderBoxModelObjectInlines.h"
-#include "RenderChildIterator.h"
 #include "RenderElementInlines.h"
-#include "RenderTheme.h"
 #include <wtf/TZoneMallocInlines.h>
 
 namespace WebCore {
-
-using namespace HTMLNames;
 
 WTF_MAKE_TZONE_ALLOCATED_IMPL(RenderButton);
 
