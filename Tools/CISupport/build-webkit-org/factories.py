@@ -112,7 +112,6 @@ class TestFactory(Factory):
             self.addStep(ArchiveTestResults())
             self.addStep(UploadTestResults())
             self.addStep(ExtractTestResults())
-            self.addStep(SetPermissions())
 
         if platform.startswith(('win', 'mac', 'ios-simulator', 'gtk', 'wpe')) and self.LayoutTestClass != RunWorldLeaksTests:
             self.addStep(RunAPITests())
@@ -247,7 +246,6 @@ class TestLayoutFactory(Factory):
         self.addStep(ArchiveTestResults())
         self.addStep(UploadTestResults())
         self.addStep(ExtractTestResults())
-        self.addStep(SetPermissions())
 
 
 class TestWebDriverFactory(Factory):
@@ -277,7 +275,6 @@ class TestLayoutAndAPIOnlyFactory(Factory):
         self.addStep(ArchiveTestResults())
         self.addStep(UploadTestResults())
         self.addStep(ExtractTestResults())
-        self.addStep(SetPermissions())
         self.addStep(RunAPITests())
 
 

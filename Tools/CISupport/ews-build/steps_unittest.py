@@ -10183,7 +10183,7 @@ class TestUploadBuiltProduct(BuildStepMixinAdditions, unittest.TestCase):
         self.expect_hidden(False)
         self.expectRemoteCommands(
             Expect('uploadFile', dict(workersrc='WebKitBuild/release.zip', workdir='wkdir',
-                                      blocksize=1024 * 256, maxsize=None, keepstamp=False,
+                                      blocksize=1024 * 256, maxsize=MAX_UPLOAD_SIZE, keepstamp=False,
                                       writer=ExpectRemoteRef(remotetransfer.FileWriter)))
             + Expect.behavior(uploadFileWithContentsOfString('Dummy zip file content.'))
             .exit(0),
@@ -10203,7 +10203,7 @@ class TestUploadBuiltProduct(BuildStepMixinAdditions, unittest.TestCase):
         self.expect_hidden(False)
         self.expectRemoteCommands(
             Expect('uploadFile', dict(workersrc='WebKitBuild/release.zip', workdir='wkdir',
-                                      blocksize=1024 * 256, maxsize=None, keepstamp=False,
+                                      blocksize=1024 * 256, maxsize=MAX_UPLOAD_SIZE, keepstamp=False,
                                       writer=ExpectRemoteRef(remotetransfer.FileWriter)))
             + Expect.behavior(uploadFileWithContentsOfString('Dummy zip file content.'))
             .exit(1),
@@ -12420,7 +12420,7 @@ class TestUploadTestResults(BuildStepMixinAdditions, unittest.TestCase):
         self.expect_hidden(False)
         self.expectRemoteCommands(
             Expect('uploadFile', dict(workersrc='layout-test-results.zip', workdir='wkdir',
-                                      blocksize=1024 * 256, maxsize=None, keepstamp=False,
+                                      blocksize=1024 * 256, maxsize=MAX_UPLOAD_SIZE, keepstamp=False,
                                       writer=ExpectRemoteRef(remotetransfer.FileWriter)))
             + Expect.behavior(uploadFileWithContentsOfString('Dummy zip file content.'))
             .exit(0),
@@ -12441,7 +12441,7 @@ class TestUploadTestResults(BuildStepMixinAdditions, unittest.TestCase):
         self.expect_hidden(False)
         self.expectRemoteCommands(
             Expect('uploadFile', dict(workersrc='layout-test-results.zip', workdir='wkdir',
-                                      blocksize=1024 * 256, maxsize=None, keepstamp=False,
+                                      blocksize=1024 * 256, maxsize=MAX_UPLOAD_SIZE, keepstamp=False,
                                       writer=ExpectRemoteRef(remotetransfer.FileWriter)))
             + Expect.behavior(uploadFileWithContentsOfString('Dummy zip file content.'))
             .exit(0),
@@ -12462,7 +12462,7 @@ class TestUploadTestResults(BuildStepMixinAdditions, unittest.TestCase):
         self.expect_hidden(False)
         self.expectRemoteCommands(
             Expect('uploadFile', dict(workersrc='layout-test-results.zip', workdir='wkdir',
-                                      blocksize=1024 * 256, maxsize=None, keepstamp=False,
+                                      blocksize=1024 * 256, maxsize=MAX_UPLOAD_SIZE, keepstamp=False,
                                       writer=ExpectRemoteRef(remotetransfer.FileWriter)))
             + Expect.behavior(uploadFileWithContentsOfString('Dummy zip file content.'))
             .exit(0),
@@ -12552,11 +12552,9 @@ class TestExtractTestResults(BuildStepMixinAdditions, unittest.TestCase):
         self.setProperty('buildername', 'macOS-Sierra-Release-WK2-Tests-EWS')
         self.setProperty('buildnumber', '12')
         self.expectLocalCommands(
-            ExpectMasterShellCommand(command=['unzip',
-                                              '-q',
-                                              '-o',
+            ExpectMasterShellCommand(command=['python3',
+                                              '../Shared/extract-zip',
                                               'public_html/results/macOS-Sierra-Release-WK2-Tests-EWS/1234-12.zip',
-                                              '-d',
                                               'public_html/results/macOS-Sierra-Release-WK2-Tests-EWS/1234-12',
                                               ])
             .exit(0),
@@ -12573,11 +12571,9 @@ class TestExtractTestResults(BuildStepMixinAdditions, unittest.TestCase):
         self.setProperty('buildername', 'iOS-12-Simulator-WK2-Tests-EWS')
         self.setProperty('buildnumber', '12')
         self.expectLocalCommands(
-            ExpectMasterShellCommand(command=['unzip',
-                                              '-q',
-                                              '-o',
+            ExpectMasterShellCommand(command=['python3',
+                                              '../Shared/extract-zip',
                                               'public_html/results/iOS-12-Simulator-WK2-Tests-EWS/1234-12-rerun.zip',
-                                              '-d',
                                               'public_html/results/iOS-12-Simulator-WK2-Tests-EWS/1234-12-rerun',
                                               ])
             .exit(0),
@@ -12594,11 +12590,9 @@ class TestExtractTestResults(BuildStepMixinAdditions, unittest.TestCase):
         self.setProperty('buildername', 'macOS-Sierra-Release-WK2-Tests-EWS')
         self.setProperty('buildnumber', '12')
         self.expectLocalCommands(
-            ExpectMasterShellCommand(command=['unzip',
-                                              '-q',
-                                              '-o',
+            ExpectMasterShellCommand(command=['python3',
+                                              '../Shared/extract-zip',
                                               'public_html/results/macOS-Sierra-Release-WK2-Tests-EWS/1234-12.zip',
-                                              '-d',
                                               'public_html/results/macOS-Sierra-Release-WK2-Tests-EWS/1234-12',
                                               ])
             .exit(2),

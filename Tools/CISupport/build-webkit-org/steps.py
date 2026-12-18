@@ -57,6 +57,7 @@ RESULTS_SERVER_API_KEY = 'RESULTS_SERVER_API_KEY'
 S3URL = 'https://s3-us-west-2.amazonaws.com/'
 S3_BUCKET = f'archives.webkit{custom_suffix}.org'
 S3_BUCKET_MINIFIED = f'minified-archives.webkit{custom_suffix}.org'
+MAX_UPLOAD_SIZE = 7 * 1024 * 1024 * 1024
 WithProperties = properties.WithProperties
 Interpolate = properties.Interpolate
 THRESHOLD_FOR_EXCESSIVE_LOGS = 1000000
@@ -757,6 +758,7 @@ class UploadBuiltProduct(transfer.FileUpload):
         kwargs['masterdest'] = self.masterdest
         kwargs['mode'] = 0o644
         kwargs['blocksize'] = 1024 * 256
+        kwargs['maxsize'] = MAX_UPLOAD_SIZE
         transfer.FileUpload.__init__(self, **kwargs)
 
 
@@ -1709,6 +1711,7 @@ class UploadTestResults(transfer.FileUpload):
         kwargs['masterdest'] = self.masterdest
         kwargs['mode'] = 0o644
         kwargs['blocksize'] = 1024 * 256
+        kwargs['maxsize'] = MAX_UPLOAD_SIZE
         transfer.FileUpload.__init__(self, **kwargs)
 
 
@@ -2119,7 +2122,6 @@ class DisplaySaferCPPResults(buildstep.BuildStep, AddToLogMixin):
         return {'step': summary}
 
     def resultDirectoryURL(self):
-        self.setProperty('result_directory', self.resultDirectory)
         return self.resultDirectory.replace('public_html/', '/') + '/'
 
     def resultDownloadURL(self):
@@ -2202,7 +2204,7 @@ class ExtractTestResults(master.MasterShellCommand, AddToLogMixin):
         kwargs['logEnviron'] = False
         self.zipFile = Interpolate(f'{RESULTS_ROOT}/%(prop:buildername)s/%(prop:archive_revision)s (%(prop:buildnumber)s).zip')
         self.resultDirectory = Interpolate(f'{RESULTS_ROOT}/%(prop:buildername)s/%(prop:archive_revision)s (%(prop:buildnumber)s)')
-        kwargs['command'] = ['unzip', '-q', '-o', self.zipFile, '-d', self.resultDirectory]
+        kwargs['command'] = ['python3', '../Shared/extract-zip', self.zipFile, self.resultDirectory]
         super().__init__(**kwargs)
 
     def resultDirectoryURL(self):
@@ -2222,9 +2224,6 @@ class ExtractTestResults(master.MasterShellCommand, AddToLogMixin):
             return defer.returnValue(FAILURE)
 
         rc = yield super().run()
-        # SetPermissions acts on result_directory, so only provide it when extraction actually succeeded.
-        if rc in (SUCCESS, WARNINGS):
-            self.setProperty('result_directory', self.resultDirectory)
         self.addCustomURLs()
         defer.returnValue(rc)
 
@@ -2308,26 +2307,6 @@ class PrintConfiguration(steps.ShellSequence, ShellMixin):
             xcode_version = match.group(1).strip()
             configuration += f', Xcode: {xcode_version}'
         return {'step': configuration}
-
-
-class SetPermissions(master.MasterShellCommand, AddToLogMixin):
-    name = 'set-permissions'
-    renderables = ['resultDirectory']
-
-    def __init__(self, **kwargs):
-        self.resultDirectory = Interpolate('%(prop:result_directory)s')
-        kwargs['command'] = ['chmod', 'a+rx', self.resultDirectory]
-        kwargs['logEnviron'] = False
-        super().__init__(**kwargs)
-
-    @defer.inlineCallbacks
-    def run(self):
-        # chmod follows symlinks, so make sure we're changing a real directory inside the results root.
-        if not os.path.isdir(self.resultDirectory) or not is_inside_results_root(self.resultDirectory):
-            yield self._addToLog('stdio', f'Refusing to change permissions of {self.resultDirectory!r}, not a directory inside {RESULTS_ROOT}\n')
-            return defer.returnValue(FAILURE)
-        rc = yield super().run()
-        return defer.returnValue(rc)
 
 
 class ShowIdentifier(shell.ShellCommand, AddToLogMixin):

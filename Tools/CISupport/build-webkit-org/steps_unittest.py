@@ -819,9 +819,7 @@ class TestExtractTestResults(BuildStepMixinAdditions, unittest.TestCase):
         self.setProperty('buildnumber', '2')
         self.setProperty('archive_revision', 'v (1)/rce')
         self.expect_outcome(result=FAILURE, state_string='Extracted test results (failure)')
-        rc = self.run_step()
-        self.expect_no_property('result_directory')
-        return rc
+        return self.run_step()
 
 
 class TestRunWebKitPerlTests(BuildStepMixinAdditions, unittest.TestCase):
@@ -1719,57 +1717,6 @@ class TestRunAPITests(BuildStepMixinAdditions, unittest.TestCase):
         generated_stderr_output = f'Failed: {expected_command}\nRan 91 tests of 123 with 89 successful (1 expected failures)'
         expected_state_string = '1 api test failed or timed out'
         return self.failureTest('mac', 'mac-highsierra', 'release', expected_command, generated_stderr_output, expected_state_string)
-
-
-class TestSetPermissions(BuildStepMixinAdditions, unittest.TestCase):
-    def setUp(self):
-        self.longMessage = True
-        return self.setup_test_build_step()
-
-    def tearDown(self):
-        return self.tear_down_test_build_step()
-
-    @expectedFailure
-    def test_success(self):
-        self.setup_step(SetPermissions())
-        self.setProperty('result_directory', 'public_html/results/Apple-Sonoma-Release-WK2-Tests/r277034 (2346)')
-        self.expectLocalCommands(
-            ExpectMasterShellCommand(command=['chmod', 'a+rx', 'public_html/results/Apple-Sonoma-Release-WK2-Tests/r277034 (2346)'])
-            .exit(0),
-        )
-        self.expect_outcome(result=SUCCESS, state_string='Ran')
-        return self.run_step()
-
-    @expectedFailure
-    def test_failure(self):
-        self.setup_step(SetPermissions())
-        self.setProperty('result_directory', 'testdir')
-        self.expectLocalCommands(
-            ExpectMasterShellCommand(command=['chmod', 'a+rx', 'testdir'])
-            .exit(1),
-        )
-        self.expect_outcome(result=FAILURE, state_string='failed (1) (failure)')
-        return self.run_step()
-
-    def test_refuses_symlink(self):
-        os.makedirs(os.path.join(RESULTS_ROOT, 'builder'))
-        with open('passwords.json', 'w') as f:
-            f.write('{}')
-        os.chmod('passwords.json', 0o600)
-        os.symlink(os.path.abspath('passwords.json'), os.path.join(RESULTS_ROOT, 'builder', 'pw (3)'))
-
-        self.setup_step(SetPermissions())
-        self.setProperty('result_directory', f'{RESULTS_ROOT}/builder/pw (3)')
-        self._expected_uploaded_files = ['passwords.json', f'{RESULTS_ROOT}/builder/pw (3)']
-        self.expect_outcome(result=FAILURE, state_string='Ran (failure)')
-        rc = self.run_step()
-        self.assertEqual(os.stat('passwords.json').st_mode & 0o777, 0o600)
-        return rc
-
-    def test_refuses_missing_property(self):
-        self.setup_step(SetPermissions())
-        self.expect_outcome(result=FAILURE, state_string='Ran (failure)')
-        return self.run_step()
 
 
 class TestCleanUpGitIndexLock(BuildStepMixinAdditions, unittest.TestCase):

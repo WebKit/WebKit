@@ -1,0 +1,196 @@
+#!/usr/bin/env python3
+# Copyright (C) 2026 Apple Inc. All rights reserved.
+#
+# Redistribution and use in source and binary forms, with or without
+# modification, are permitted provided that the following conditions
+# are met:
+# 1.  Redistributions of source code must retain the above copyright
+#     notice, this list of conditions and the following disclaimer.
+# 2.  Redistributions in binary form must reproduce the above copyright
+#     notice, this list of conditions and the following disclaimer in the
+#     documentation and/or other materials provided with the distribution.
+#
+# THIS SOFTWARE IS PROVIDED BY APPLE INC. AND ITS CONTRIBUTORS ``AS IS'' AND
+# ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE IMPLIED
+# WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE
+# DISCLAIMED. IN NO EVENT SHALL APPLE INC. OR ITS CONTRIBUTORS BE LIABLE FOR
+# ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL
+# DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR
+# SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER
+# CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY,
+# OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
+# OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+
+import argparse
+import os
+import shutil
+import stat
+import sys
+import zipfile
+
+FILE_MODE = 0o644
+DIRECTORY_MODE = 0o755
+MAX_UNCOMPRESSED_SIZE = 7 * 1024 * 1024 * 1024
+MAX_ENTRIES = 250000
+MAX_NAME_LENGTH = 1024
+MAX_DEPTH = 64
+
+
+class UnsafeArchive(Exception):
+    pass
+
+
+def entry_components(name):
+    if name.startswith('/'):
+        raise UnsafeArchive(f'{name!r} is not a relative path')
+    components = [component for component in name.split('/') if component not in ('', '.')]
+    if '..' in components:
+        raise UnsafeArchive(f'{name!r} refers to a parent directory')
+    return components
+
+
+def validate(infos, max_size, max_entries):
+    if len(infos) > max_entries:
+        raise UnsafeArchive(f'archive has {len(infos)} entries, more than the limit of {max_entries}')
+    size = sum(info.file_size for info in infos)
+    if size > max_size:
+        raise UnsafeArchive(f'archive expands to {size} bytes, more than the limit of {max_size}')
+
+    directories = {}
+    files = set()
+
+    def check_entry_count():
+        # Directories implied by file names are created by extraction, so they count toward the limit too.
+        if len(directories) + len(files) > max_entries:
+            raise UnsafeArchive(f'archive creates more than {max_entries} files and directories')
+
+    for info in infos:
+        file_type = stat.S_IFMT(info.external_attr >> 16)
+        # Entries without Unix mode bits (such as those written by non-Unix tools, or by zipfile.writestr() with
+        # a bare name) have a file type of 0, and are treated as regular files or directories based on their name.
+        if file_type not in (0, stat.S_IFREG, stat.S_IFDIR):
+            raise UnsafeArchive(f'{info.filename!r} is not a regular file or directory')
+
+        if len(info.filename) > MAX_NAME_LENGTH:
+            raise UnsafeArchive(f'{info.filename[:64]!r}... is longer than the limit of {MAX_NAME_LENGTH} characters')
+
+        # ZipFile.extractall() silently rewrites unsafe names and overwrites duplicate entries, refuse them instead.
+        components = entry_components(info.filename)
+        if len(components) > MAX_DEPTH:
+            raise UnsafeArchive(f'{info.filename[:64]!r}... is deeper than the limit of {MAX_DEPTH} components')
+        is_directory = info.filename.endswith('/')
+        if not components:
+            if is_directory:
+                continue
+            raise UnsafeArchive(f'{info.filename!r} is not a valid file name')
+
+        parent = 0
+        for index, component in enumerate(components if is_directory else components[:-1]):
+            key = (parent, component)
+            if key in files:
+                raise UnsafeArchive(f'{"/".join(components[:index + 1])!r} is both a file and a directory')
+            if key not in directories:
+                directories[key] = len(directories) + 1
+                check_entry_count()
+            parent = directories[key]
+        if is_directory:
+            continue
+
+        key = (parent, components[-1])
+        if key in files:
+            raise UnsafeArchive(f'{info.filename!r} appears more than once in the archive')
+        if key in directories:
+            raise UnsafeArchive(f'{"/".join(components)!r} is both a file and a directory')
+        files.add(key)
+        check_entry_count()
+
+
+def set_permissions(destination):
+    # ZipFile.extractall() doesn't restore permissions from the archive, so permissions depend on the umask.
+    # Set them explicitly so results are always readable, but never writable or executable by others.
+    os.chmod(destination, DIRECTORY_MODE)
+    for root, directories, files in os.walk(destination):
+        for name in directories + files:
+            path = os.path.join(root, name)
+            mode = os.lstat(path).st_mode
+            if stat.S_ISDIR(mode):
+                os.chmod(path, DIRECTORY_MODE)
+            elif stat.S_ISREG(mode):
+                os.chmod(path, FILE_MODE)
+            else:
+                raise UnsafeArchive(f'{path!r} is not a regular file or directory')
+
+
+def existing_entries(destination):
+    # ZipFile.extractall() follows symlinks and writes through hard links, so refuse an existing destination containing either.
+    if not stat.S_ISDIR(os.lstat(destination).st_mode):
+        raise UnsafeArchive(f'{destination!r} is not a directory')
+    entries = set()
+    for root, directories, files in os.walk(destination):
+        for name in directories + files:
+            path = os.path.join(root, name)
+            status = os.lstat(path)
+            if stat.S_ISREG(status.st_mode):
+                if status.st_nlink > 1:
+                    raise UnsafeArchive(f'{path!r} has more than one link')
+            elif not stat.S_ISDIR(status.st_mode):
+                raise UnsafeArchive(f'{path!r} is not a regular file or directory')
+            entries.add(path)
+    return entries
+
+
+def remove_created(destination, existing):
+    if existing is None:
+        shutil.rmtree(destination, ignore_errors=True)
+        return
+    for root, directories, files in os.walk(destination, topdown=False):
+        for name in files + directories:
+            path = os.path.join(root, name)
+            if path in existing:
+                continue
+            try:
+                if os.path.isdir(path) and not os.path.islink(path):
+                    os.rmdir(path)
+                else:
+                    os.remove(path)
+            except OSError:
+                pass
+
+
+def extract(archive_path, destination, max_size=MAX_UNCOMPRESSED_SIZE, max_entries=MAX_ENTRIES):
+    with zipfile.ZipFile(archive_path) as archive:
+        validate(archive.infolist(), max_size, max_entries)
+
+        # None means we created the destination, so everything in it is ours to remove on failure.
+        existing = None
+        if os.path.lexists(destination):
+            existing = existing_entries(destination)
+        else:
+            parent = os.path.dirname(destination)
+            if parent:
+                os.makedirs(parent, DIRECTORY_MODE, exist_ok=True)
+            os.mkdir(destination, DIRECTORY_MODE)
+        try:
+            archive.extractall(destination)
+            set_permissions(destination)
+        except BaseException:
+            remove_created(destination, existing)
+            raise
+
+
+def main(argv=None):
+    parser = argparse.ArgumentParser(description='Extract a zip archive into a directory, refusing symlinks, special files and paths outside of that directory')
+    parser.add_argument('archive', help='Path to the zip archive')
+    parser.add_argument('destination', help='Directory to extract the archive into, created if it does not exist')
+    args = parser.parse_args(argv)
+
+    try:
+        extract(args.archive, args.destination)
+    except Exception as e:
+        sys.stderr.write(f'Failed to extract {args.archive}: {e}\n')
+        return 1
+    return 0
+
+
+if __name__ == '__main__':
+    sys.exit(main())

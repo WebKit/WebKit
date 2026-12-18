@@ -88,6 +88,7 @@ DEFAULT_REMOTE = 'origin'
 FEATURE_BRANCHES = [re.compile(r'^swift-adoption-experiments$'), re.compile(r'^feature/.+$')]
 LAYOUT_TESTS_URL = '{}{}/blob/{}/LayoutTests/'.format(GITHUB_URL, CANONICAL_GITHUB_PROJECT, DEFAULT_BRANCH)
 MAX_COMMITS_IN_PR_SERIES = 50
+MAX_UPLOAD_SIZE = 7 * 1024 * 1024 * 1024
 QUEUES_WITH_PUSH_ACCESS = ('merge-queue', 'unsafe-merge-queue')
 THRESHOLD_FOR_EXCESSIVE_LOGS_DEFAULT = 1000000
 MSG_FOR_EXCESSIVE_LOGS = f'Stopped due to excessive logging, limit: {THRESHOLD_FOR_EXCESSIVE_LOGS_DEFAULT}'
@@ -6298,6 +6299,7 @@ class UploadBuiltProduct(transfer.FileUpload):
         kwargs['masterdest'] = self.masterdest
         kwargs['mode'] = 0o0644
         kwargs['blocksize'] = 1024 * 256
+        kwargs['maxsize'] = MAX_UPLOAD_SIZE
         super().__init__(**kwargs)
 
     def getResultSummary(self):
@@ -8032,6 +8034,7 @@ class UploadTestResults(transfer.FileUpload):
         kwargs['masterdest'] = Interpolate('public_html/results/%(prop:buildername)s/%(prop:change_id)s-%(prop:buildnumber)s{}.zip'.format(identifier))
         kwargs['mode'] = 0o0644
         kwargs['blocksize'] = 1024 * 256
+        kwargs['maxsize'] = MAX_UPLOAD_SIZE
         super().__init__(**kwargs)
 
     def resultsDownloadURL(self):
@@ -8071,7 +8074,7 @@ class ExtractTestResults(master.MasterShellCommand):
 
         self.zipFile = Interpolate('public_html/results/%(prop:buildername)s/%(prop:change_id)s-%(prop:buildnumber)s{}.zip'.format(identifier))
         self.resultDirectory = Interpolate('public_html/results/%(prop:buildername)s/%(prop:change_id)s-%(prop:buildnumber)s{}'.format(identifier))
-        self.command = ['unzip', '-q', '-o', self.zipFile, '-d', self.resultDirectory]
+        self.command = ['python3', '../Shared/extract-zip', self.zipFile, self.resultDirectory]
 
         super().__init__(command=self.command, logEnviron=False)
 
