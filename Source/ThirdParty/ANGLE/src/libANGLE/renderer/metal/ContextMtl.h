@@ -639,11 +639,11 @@ class ContextMtl : public ContextImpl, public mtl::Context
     uint32_t mClearStencil    = 0;
     uint32_t mStencilRefFront = 0;
     uint32_t mStencilRefBack  = 0;
-    MTLViewport mViewport;
-    MTLScissorRect mScissorRect;
-    MTLWinding mWinding;
-    MTLCullMode mCullMode;
-    bool mCullAllPolygons = false;
+    MTLViewport mViewport{};
+    MTLScissorRect mScissorRect{};
+    MTLWinding mWinding{MTLWindingCounterClockwise};
+    MTLCullMode mCullMode{MTLCullModeNone};
+    bool mCullAllPolygons{false};
 
     // Cached state to handle attachments incompatible with the current program
     bool mForceResyncDrawFramebuffer = false;

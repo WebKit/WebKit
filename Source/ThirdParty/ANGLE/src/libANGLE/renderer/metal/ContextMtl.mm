@@ -2268,6 +2268,9 @@ void ContextMtl::updateCullMode(const gl::State &glState)
                 mCullMode = MTLCullModeFront;
                 break;
             case gl::CullFaceMode::FrontAndBack:
+                // The draw calls of polygons draw nothing, and culling doesn't apply to points and
+                // lines.
+                mCullMode        = MTLCullModeNone;
                 mCullAllPolygons = true;
                 break;
             default:
