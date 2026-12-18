@@ -4114,15 +4114,6 @@ LoadDeferringEnabled:
       PLATFORM(MAC): WebKit::defaultLoadDeferringEnabled()
       default: true
 
-LoadWebArchiveWithEphemeralStorageEnabled:
-  type: bool
-  status: stable
-  category: dom
-  humanReadableName: "Load Web Archive with ephemeral storage"
-  humanReadableDescription: "Enable loading web archive with ephemeral storage"
-  condition: ENABLE(WEB_ARCHIVE)
-  defaultValue: true
-
 # This only suppresses the network load of the image URL. A cached image will still be rendered if requested.
 LoadsImagesAutomatically:
   type: bool

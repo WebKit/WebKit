@@ -35,12 +35,10 @@
 #import "Helpers/cocoa/TestWKWebView.h"
 #import <WebKit/WKDragDestinationAction.h>
 #import <WebKit/WKNavigationPrivate.h>
-#import <WebKit/WKPreferencesPrivate.h>
 #import <WebKit/WKWebView.h>
 #import <WebKit/WKWebViewConfigurationPrivate.h>
 #import <WebKit/WKWebViewPrivate.h>
 #import <WebKit/WKWebsiteDataStorePrivate.h>
-#import <WebKit/_WKFeature.h>
 #import <WebKit/_WKWebsiteDataStoreConfiguration.h>
 #import <wtf/RetainPtr.h>
 #import <wtf/text/WTFString.h>
@@ -86,11 +84,6 @@ TEST(LoadWebArchive, FailNavigation1)
     RetainPtr<NSURL> testURL = [NSBundle.test_resourcesBundle URLForResource:@"load-web-archive-1" withExtension:@"html"];
 
     RetainPtr configuration = adoptNS([[WKWebViewConfiguration alloc] init]);
-    for (_WKFeature *feature in WKPreferences._features) {
-        NSString *key = feature.key;
-        if ([key isEqualToString:@"LoadWebArchiveWithEphemeralStorageEnabled"])
-            [[configuration preferences] _setEnabled:YES forFeature:feature];
-    }
 
     RetainPtr webView = adoptNS([[WKWebView alloc] initWithFrame:CGRectMake(0, 0, 800, 600) configuration:configuration.get()]);
     RetainPtr delegate = adoptNS([[TestLoadWebArchiveNavigationDelegate alloc] init]);
@@ -112,11 +105,6 @@ TEST(LoadWebArchive, FailNavigation2)
     gDelegate = delegate.get();
 
     RetainPtr configuration = adoptNS([[WKWebViewConfiguration alloc] init]);
-    for (_WKFeature *feature in WKPreferences._features) {
-        NSString *key = feature.key;
-        if ([key isEqualToString:@"LoadWebArchiveWithEphemeralStorageEnabled"])
-            [[configuration preferences] _setEnabled:YES forFeature:feature];
-    }
 
     RetainPtr webView = adoptNS([[WKWebView alloc] initWithFrame:CGRectMake(0, 0, 800, 600) configuration:configuration.get()]);
     [webView setNavigationDelegate:delegate.get()];
@@ -182,11 +170,6 @@ TEST(LoadWebArchive, ClientNavigationReload)
     RetainPtr<NSURL> testURL = [NSBundle.test_resourcesBundle URLForResource:@"helloworld" withExtension:@"webarchive"];
 
     RetainPtr configuration = adoptNS([[WKWebViewConfiguration alloc] init]);
-    for (_WKFeature *feature in WKPreferences._features) {
-        NSString *key = feature.key;
-        if ([key isEqualToString:@"LoadWebArchiveWithEphemeralStorageEnabled"])
-            [[configuration preferences] _setEnabled:YES forFeature:feature];
-    }
 
     RetainPtr webView = adoptNS([[WKWebView alloc] initWithFrame:CGRectMake(0, 0, 800, 600) configuration:configuration.get()]);
 
@@ -209,11 +192,6 @@ TEST(LoadWebArchive, ClientNavigationWithStorageReload)
     RetainPtr<NSURL> testURL = [NSBundle.test_resourcesBundle URLForResource:@"helloworld" withExtension:@"webarchive"];
 
     RetainPtr configuration = adoptNS([[WKWebViewConfiguration alloc] init]);
-    for (_WKFeature *feature in WKPreferences._features) {
-        NSString *key = feature.key;
-        if ([key isEqualToString:@"LoadWebArchiveWithEphemeralStorageEnabled"])
-            [[configuration preferences] _setEnabled:YES forFeature:feature];
-    }
 
     RetainPtr webView = adoptNS([[WKWebView alloc] initWithFrame:CGRectMake(0, 0, 800, 600) configuration:configuration.get()]);
     RetainPtr delegate = adoptNS([[TestLoadWebArchiveNavigationDelegate alloc] init]);
@@ -264,11 +242,6 @@ TEST(LoadWebArchive, DragNavigationSucceed)
     [pasteboard setPropertyList:@[webArchiveURL.get().path] forType:NSFilenamesPboardType];
 
     RetainPtr configuration = adoptNS([[WKWebViewConfiguration alloc] init]);
-    for (_WKFeature *feature in WKPreferences._features) {
-        NSString *key = feature.key;
-        if ([key isEqualToString:@"LoadWebArchiveWithEphemeralStorageEnabled"])
-            [[configuration preferences] _setEnabled:YES forFeature:feature];
-    }
 
     RetainPtr simulator = adoptNS([[DragAndDropSimulator alloc] initWithWebViewFrame:CGRectMake(0, 0, 320, 500) configuration:configuration.get()]);
     [simulator setExternalDragPasteboard:pasteboard];
@@ -300,11 +273,6 @@ TEST(LoadWebArchive, DragNavigationReload)
     [pasteboard setPropertyList:@[webArchiveURL.get().path] forType:NSFilenamesPboardType];
 
     RetainPtr configuration = adoptNS([[WKWebViewConfiguration alloc] init]);
-    for (_WKFeature *feature in WKPreferences._features) {
-        NSString *key = feature.key;
-        if ([key isEqualToString:@"LoadWebArchiveWithEphemeralStorageEnabled"])
-            [[configuration preferences] _setEnabled:YES forFeature:feature];
-    }
 
     RetainPtr simulator = adoptNS([[DragAndDropSimulator alloc] initWithWebViewFrame:CGRectMake(0, 0, 320, 500) configuration:configuration.get()]);
     [simulator setExternalDragPasteboard:pasteboard];
@@ -360,11 +328,6 @@ TEST(LoadWebArchive, HTTPSUpgrade)
     NSData *data = constructArchive();
 
     RetainPtr configuration = adoptNS([[WKWebViewConfiguration alloc] init]);
-    for (_WKFeature *feature in WKPreferences._features) {
-        NSString *key = feature.key;
-        if ([key isEqualToString:@"LoadWebArchiveWithEphemeralStorageEnabled"])
-            [[configuration preferences] _setEnabled:YES forFeature:feature];
-    }
 
     RetainPtr webView = adoptNS([[WKWebView alloc] initWithFrame:CGRectMake(0, 0, 800, 600) configuration:configuration.get()]);
 
@@ -378,12 +341,6 @@ TEST(LoadWebArchive, DisallowedNetworkHosts)
 
     RetainPtr configuration = adoptNS([[WKWebViewConfiguration alloc] init]);
     configuration.get()._allowedNetworkHosts = [NSSet set];
-
-    for (_WKFeature *feature in WKPreferences._features) {
-        NSString *key = feature.key;
-        if ([key isEqualToString:@"LoadWebArchiveWithEphemeralStorageEnabled"])
-            [[configuration preferences] _setEnabled:YES forFeature:feature];
-    }
 
     RetainPtr webView = adoptNS([[WKWebView alloc] initWithFrame:CGRectMake(0, 0, 800, 600) configuration:configuration.get()]);
     [webView loadData:data MIMEType:@"application/x-webarchive" characterEncodingName:@"utf-8" baseURL:[NSURL URLWithString:@"http://download.example/"]];
@@ -406,12 +363,6 @@ TEST(LoadWebArchive, SiteToWebArchiveAndBack)
     RetainPtr dataStore = adoptNS([[WKWebsiteDataStore alloc] _initWithConfiguration:storeConfiguration.get()]);
     RetainPtr configuration = adoptNS([WKWebViewConfiguration new]);
     [configuration setWebsiteDataStore:dataStore.get()];
-
-    for (_WKFeature *feature in WKPreferences._features) {
-        NSString *key = feature.key;
-        if ([key isEqualToString:@"LoadWebArchiveWithEphemeralStorageEnabled"])
-            [[configuration preferences] _setEnabled:YES forFeature:feature];
-    }
 
     RetainPtr webView = adoptNS([[WKWebView alloc] initWithFrame:CGRectZero configuration:configuration.get()]);
 
@@ -499,12 +450,6 @@ TEST(LoadWebArchive, WebArchiveToSiteAndBack)
     RetainPtr dataStore = adoptNS([[WKWebsiteDataStore alloc] _initWithConfiguration:storeConfiguration.get()]);
     RetainPtr configuration = adoptNS([WKWebViewConfiguration new]);
     [configuration setWebsiteDataStore:dataStore.get()];
-
-    for (_WKFeature *feature in WKPreferences._features) {
-        NSString *key = feature.key;
-        if ([key isEqualToString:@"LoadWebArchiveWithEphemeralStorageEnabled"])
-            [[configuration preferences] _setEnabled:YES forFeature:feature];
-    }
 
     RetainPtr webView = adoptNS([[WKWebView alloc] initWithFrame:CGRectZero configuration:configuration.get()]);
 
@@ -597,11 +542,6 @@ TEST(LoadWebArchive, WebArchiveToSiteAndBack)
 TEST(LoadWebArchive, FileWebArchiveToDataWebArchiveAndBack)
 {
     RetainPtr configuration = adoptNS([WKWebViewConfiguration new]);
-    for (_WKFeature *feature in WKPreferences._features) {
-        NSString *key = feature.key;
-        if ([key isEqualToString:@"LoadWebArchiveWithEphemeralStorageEnabled"])
-            [[configuration preferences] _setEnabled:YES forFeature:feature];
-    }
 
     RetainPtr webView = adoptNS([[WKWebView alloc] initWithFrame:CGRectZero configuration:configuration.get()]);
 
@@ -725,12 +665,6 @@ TEST(LoadWebArchive, FailNavigationFromNonClientOrUserInitiatedWindowOpen)
 {
     RetainPtr configuration = adoptNS([[WKWebViewConfiguration alloc] init]);
     [[configuration preferences] setJavaScriptCanOpenWindowsAutomatically:YES];
-
-    for (_WKFeature *feature in WKPreferences._features) {
-        NSString *key = feature.key;
-        if ([key isEqualToString:@"LoadWebArchiveWithEphemeralStorageEnabled"])
-            [[configuration preferences] _setEnabled:YES forFeature:feature];
-    }
 
     RetainPtr navigationDelegate = adoptNS([[TestNavigationDelegate alloc] init]);
 
