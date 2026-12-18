@@ -3516,9 +3516,7 @@ void Document::createRenderTree()
 
 void Document::didBecomeCurrentDocumentInFrame()
 {
-    // FIXME: Set these when the document is created.
-    if (!isTopDocument())
-        setCrossOriginOpenerPolicy(crossOriginOpenerPolicy());
+    // FIXME: Set this when the document is created.
     if (!m_permissionsPolicy)
         m_permissionsPolicy.emplace(*this);
 
@@ -9076,6 +9074,11 @@ void Document::initSecurityContext(RefPtr<SecurityOriginPolicy>&& securityOrigin
 
     setReferrerPolicy(m_frame->effectiveReferrerPolicy());
 
+    if (!m_frame->isMainFrame()) {
+        if (auto mainFrameSecurityPolicy = protect(m_frame->mainFrame())->frameDocumentSecurityPolicy())
+            setCrossOriginOpenerPolicy(mainFrameSecurityPolicy->crossOriginOpenerPolicy);
+    }
+
     if (shouldEnforceContentDispositionAttachmentSandbox())
         applyContentDispositionAttachmentSandbox();
 
@@ -9223,7 +9226,10 @@ void Document::inheritPolicyContainerFrom(const PolicyContainer& policyContainer
 {
     ASSERT(!m_frame || m_frame->document() != this);
     setContentSecurityPolicy(makeUnique<ContentSecurityPolicy>(URL { m_url }, *this));
+    auto crossOriginOpenerPolicy = this->crossOriginOpenerPolicy();
     SecurityContext::inheritPolicyContainerFrom(policyContainer);
+    if (m_frame && !m_frame->isMainFrame())
+        setCrossOriginOpenerPolicy(crossOriginOpenerPolicy);
 }
 
 // https://html.spec.whatwg.org/#the-rules-for-choosing-a-browsing-context-given-a-browsing-context-name (Step 8.2)
@@ -12676,19 +12682,6 @@ LazyLoadElementObserver& Document::lazyLoadElementObserver()
     if (!m_lazyLoadElementObserver)
         m_lazyLoadElementObserver = makeUnique<LazyLoadElementObserver>();
     return *m_lazyLoadElementObserver;
-}
-
-CrossOriginOpenerPolicy Document::crossOriginOpenerPolicy() const
-{
-    if (isTopDocument())
-        return SecurityContext::crossOriginOpenerPolicy();
-
-    if (RefPtr page = this->page()) {
-        if (auto policy = protect(page->mainFrame())->frameDocumentSecurityPolicy())
-            return policy->crossOriginOpenerPolicy;
-    }
-
-    return SecurityContext::crossOriginOpenerPolicy();
 }
 
 FragmentDirective& Document::fragmentDirectiveForBindings()
