@@ -81,6 +81,7 @@ WTF_ALLOW_UNSAFE_BUFFER_USAGE_BEGIN
 #include "LLIntThunks.h"
 #include "MaxFrameExtentForSlowPathCall.h"
 #include "MicrotaskCall.h"
+#include "MicrotaskQueue.h"
 #include "ParseInt.h"
 #include "ProbeContext.h"
 #include "ProxyObject.h"
@@ -88,6 +89,7 @@ WTF_ALLOW_UNSAFE_BUFFER_USAGE_BEGIN
 #include "ScopedArguments.h"
 #include "ThunkGenerators.h"
 #include "TypeProfilerLog.h"
+#include "VMEntryRecord.h"
 #include "WeakMapImpl.h"
 #include "WebAssemblyModuleRecord.h"
 #include "YarrMatchingContextHolder.h"
@@ -19024,6 +19026,148 @@ void SpeculativeJIT::compileToLength(Node* node)
         DFG_CRASH(m_graph, node, "Bad use kind"_s);
         break;
     }
+}
+
+void SpeculativeJIT::compileAsyncFunctionResumeNext(Node* node)
+{
+    SpeculateCellOperand generator(this, node->child1());
+    JSValueOperand value(this, node->child2());
+    SpeculateCellOperand resumption(this, node->child3());
+    GPRTemporary result(this);
+    GPRTemporary queue(this);
+    GPRTemporary start(this);
+    GPRTemporary end(this);
+    GPRTemporary capacityMask(this);
+    GPRTemporary buffer(this);
+
+    GPRReg generatorGPR = generator.gpr();
+    GPRReg valueGPR = value.gpr();
+    GPRReg resumptionGPR = resumption.gpr();
+    GPRReg resultGPR = result.gpr();
+    GPRReg queueGPR = queue.gpr();
+    GPRReg startGPR = start.gpr();
+    GPRReg endGPR = end.gpr();
+    GPRReg capacityMaskGPR = capacityMask.gpr();
+    GPRReg bufferGPR = buffer.gpr();
+
+    flushRegisters();
+
+    // The same fast path as the FTL lowering of this node: see FTL::LowerDFGToB3::compileAsyncFunctionResumeNext().
+    JSGlobalObject* globalObject = m_graph.globalObjectFor(node->origin.semantic);
+    JumpList slowCases;
+    Jump done;
+    if (!m_graph.m_plan.isUnlinked() && globalObject == m_graph.m_codeBlock->globalObject() && m_graph.isWatchingPromiseSpeciesWatchpoint(node)) {
+        using Dispatcher = CompactPointerTuple<JSCell*, uint16_t>;
+        static_assert(Dispatcher::maxNumberOfBitsInPointer == 48);
+        static_assert(sizeof(QueuedTask) == 32);
+        static_assert(!QueuedTask::offsetOfDispatcher());
+        constexpr ptrdiff_t dequeOffset = MicrotaskQueue::offsetOfQueue() + MarkedMicrotaskDeque::offsetOfQueue();
+        using QueueType = MarkedMicrotaskDeque::QueueType;
+        GPRReg scratchGPR = resultGPR;
+
+        slowCases.append(branchWeakStructure(NotEqual, Address(generatorGPR, JSCell::structureIDOffset()), m_graph.registerStructure(globalObject->asyncFunctionGeneratorStructure())));
+        load8(Address(resumptionGPR, JSCell::indexingTypeAndMiscOffset()), scratchGPR);
+        and32(TrustedImm32(IndexingModeMask), scratchGPR);
+        slowCases.append(branch32(NotEqual, scratchGPR, TrustedImm32(ArrayWithContiguous)));
+        slowCases.append(branch64(Equal, Address(generatorGPR, JSAsyncFunctionGenerator::offsetOfInternalField(static_cast<unsigned>(JSAsyncFunctionGenerator::Field::State))), TrustedImm64(JSValue::encode(jsNumber(static_cast<int32_t>(JSGenerator::State::Executing))))));
+        slowCases.append(branchIfNotCell(valueGPR));
+        slowCases.append(branchWeakStructure(NotEqual, Address(valueGPR, JSCell::structureIDOffset()), m_graph.registerStructure(globalObject->promiseStructure())));
+        load64(Address(valueGPR, JSPromise::offsetOfPacked()), scratchGPR);
+        urshift64(TrustedImm32(Dispatcher::maxNumberOfBitsInPointer), scratchGPR);
+        and64(TrustedImm64(JSPromise::stateMask), scratchGPR);
+        slowCases.append(branch64(NotEqual, scratchGPR, TrustedImm64(static_cast<uint64_t>(JSPromise::Status::Fulfilled))));
+        slowCases.append(branchTest8(Zero, AbsoluteAddress(globalObject->addressOfCanFastQueueMicrotask())));
+        slowCases.append(branchTestPtr(NonZero, AbsoluteAddress(vm().addressOfCrossTaskToken())));
+
+        loadPtr(globalObject->addressOfMicrotaskQueue(), queueGPR);
+        slowCases.append(branchTest8(Zero, Address(queueGPR, MicrotaskQueue::offsetOfIsScheduledToRun())));
+        load64(Address(queueGPR, dequeOffset + QueueType::offsetOfStart()), startGPR);
+        load64(Address(queueGPR, dequeOffset + QueueType::offsetOfEnd()), endGPR);
+        load64(Address(queueGPR, dequeOffset + QueueType::offsetOfCapacityMask()), capacityMaskGPR);
+        add64(TrustedImm32(1), endGPR, scratchGPR);
+        and64(capacityMaskGPR, scratchGPR);
+        slowCases.append(branch64(Equal, scratchGPR, startGPR));
+
+        // From here on the fast path cannot fail.
+        loadPtr(Address(queueGPR, dequeOffset + QueueType::offsetOfBufferPointer()), bufferGPR);
+        lshift64(TrustedImm32(5), endGPR);
+        addPtr(bufferGPR, endGPR);
+        uint64_t resumeType = static_cast<uint64_t>(static_cast<uint8_t>(InternalMicrotask::AsyncFunctionResume)) | (static_cast<uint64_t>(JSPromise::Status::Fulfilled) << 8);
+        store64(scratchGPR, Address(queueGPR, dequeOffset + QueueType::offsetOfEnd()));
+        loadLinkableConstant(LinkableConstant::globalObject(*this, node), scratchGPR);
+        or64(TrustedImm64(resumeType << Dispatcher::maxNumberOfBitsInPointer), scratchGPR);
+        store64(scratchGPR, Address(endGPR, QueuedTask::offsetOfDispatcher()));
+        store64(TrustedImm64(JSValue::encode(jsUndefined())), Address(endGPR, QueuedTask::offsetOfArguments()));
+        load64(Address(valueGPR, JSPromise::offsetOfSlot()), scratchGPR);
+        store64(scratchGPR, Address(endGPR, QueuedTask::offsetOfArguments() + sizeof(JSValue)));
+        store64(generatorGPR, Address(endGPR, QueuedTask::offsetOfArguments() + 2 * sizeof(JSValue)));
+
+        JumpList endBatch;
+        endBatch.append(branchPtr(NotEqual, AbsoluteAddress(&vm().internalMicrotaskDrain.queue), queueGPR));
+        loadPtr(&vm().internalMicrotaskDrain.globalObject, scratchGPR);
+        endBatch.append(branchLinkableConstant(NotEqual, scratchGPR, LinkableConstant::globalObject(*this, node)));
+        endBatch.append(branchTest8(NonZero, AbsoluteAddress(vm().addressOfIsMicrotaskTickCallbackRequested())));
+        endBatch.append(branch8(NotEqual, AbsoluteAddress(globalObject->addressOfMicrotaskRunnability()), TrustedImm32(static_cast<int32_t>(QueuedTaskResult::Executed))));
+        endBatch.append(branchTestPtr(NonZero, AbsoluteAddress(globalObject->addressOfDebugger())));
+
+        // The queue holds at least the task just enqueued.
+        lshift64(startGPR, TrustedImm32(5), endGPR);
+        addPtr(bufferGPR, endGPR);
+        GPRReg frontGPR = endGPR;
+        load64(Address(frontGPR, QueuedTask::offsetOfDispatcher()), bufferGPR);
+        GPRReg frontDispatcherGPR = bufferGPR;
+        urshift64(frontDispatcherGPR, TrustedImm32(Dispatcher::maxNumberOfBitsInPointer), scratchGPR);
+        and64(TrustedImm32(0xff), scratchGPR);
+        endBatch.append(branch64(NotEqual, scratchGPR, TrustedImm32(static_cast<uint8_t>(InternalMicrotask::AsyncFunctionResume))));
+        move(TrustedImm64(Dispatcher::pointerMask), scratchGPR);
+        and64(frontDispatcherGPR, scratchGPR);
+        endBatch.append(branchLinkableConstant(NotEqual, scratchGPR, LinkableConstant::globalObject(*this, node)));
+        load64(Address(frontGPR, QueuedTask::offsetOfArguments() + 2 * sizeof(JSValue)), scratchGPR);
+        endBatch.append(branchWeakStructure(NotEqual, Address(scratchGPR, JSCell::structureIDOffset()), m_graph.registerStructure(globalObject->asyncFunctionGeneratorStructure())));
+
+        add64(TrustedImm32(1), startGPR);
+        and64(capacityMaskGPR, startGPR);
+        store64(startGPR, Address(queueGPR, dequeOffset + QueueType::offsetOfStart()));
+        load64(Address(queueGPR, MicrotaskQueue::offsetOfQueue() + MarkedMicrotaskDeque::offsetOfMarkedBefore()), scratchGPR);
+        Jump markedNone = branchTest64(Zero, scratchGPR);
+        sub64(TrustedImm32(1), scratchGPR);
+        store64(scratchGPR, Address(queueGPR, MicrotaskQueue::offsetOfQueue() + MarkedMicrotaskDeque::offsetOfMarkedBefore()));
+        markedNone.link(this);
+
+        GPRReg slotsGPR = queueGPR;
+        loadPtr(Address(resumptionGPR, JSObject::butterflyOffset()), slotsGPR);
+        urshift64(frontDispatcherGPR, TrustedImm32(Dispatcher::maxNumberOfBitsInPointer + 8), scratchGPR);
+        and64(TrustedImm32(0xff), scratchGPR);
+        move(TrustedImm64(JSValue::encode(jsNumber(static_cast<int32_t>(JSGenerator::ResumeMode::NormalMode)))), capacityMaskGPR);
+        Jump notRejected = branch64(NotEqual, scratchGPR, TrustedImm32(static_cast<int32_t>(JSPromise::Status::Rejected)));
+        move(TrustedImm64(JSValue::encode(jsNumber(static_cast<int32_t>(JSGenerator::ResumeMode::ThrowMode)))), capacityMaskGPR);
+        notRejected.link(this);
+        store64(capacityMaskGPR, Address(slotsGPR, 2 * sizeof(JSValue)));
+        load64(Address(frontGPR, QueuedTask::offsetOfArguments() + sizeof(JSValue)), scratchGPR);
+        store64(scratchGPR, Address(slotsGPR, sizeof(JSValue)));
+        load64(Address(frontGPR, QueuedTask::offsetOfArguments() + 2 * sizeof(JSValue)), scratchGPR);
+        store64(scratchGPR, Address(slotsGPR, 0));
+
+        // Async stack traces of the resumed function start from the context of the entry that runs this loop.
+        loadPtr(&vm().topEntryFrame, bufferGPR);
+        storePtr(scratchGPR, Address(bufferGPR, EntryFrame::vmEntryRecordOffset() + VMEntryRecord::offsetOfContext()));
+
+        Jump noBarrier = barrierBranchWithoutFence(resumptionGPR);
+        callOperationWithoutExceptionCheck(operationWriteBarrierSlowPath, TrustedImmPtr(&vm()), resumptionGPR);
+        noBarrier.link(this);
+        move(TrustedImm32(1), resultGPR);
+        done = jump();
+
+        endBatch.link(this);
+        move(TrustedImm32(0), resultGPR);
+        Jump batchEnded = jump();
+        slowCases.link(this);
+        callOperation(operationAsyncFunctionResumeNext, resultGPR, LinkableConstant::globalObject(*this, node), generatorGPR, valueGPR, resumptionGPR);
+        batchEnded.link(this);
+        done.link(this);
+    } else
+        callOperation(operationAsyncFunctionResumeNext, resultGPR, LinkableConstant::globalObject(*this, node), generatorGPR, valueGPR, resumptionGPR);
+    unblessedBooleanResult(resultGPR, node);
 }
 
 void SpeculativeJIT::compileResolvePromiseFirstResolving(Node* node)

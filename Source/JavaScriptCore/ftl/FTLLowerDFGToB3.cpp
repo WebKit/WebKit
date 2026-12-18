@@ -108,6 +108,7 @@
 #include "LLIntThunks.h"
 #include "MegamorphicCache.h"
 #include "MicrotaskCall.h"
+#include "MicrotaskQueue.h"
 #include "OperandsInlines.h"
 #include "PCToCodeOriginMap.h"
 #include "ParseInt.h"
@@ -120,6 +121,7 @@
 #include "ShadowChicken.h"
 #include "SuperSampler.h"
 #include "ThunkGenerators.h"
+#include "VMEntryRecord.h"
 #include "VirtualRegister.h"
 #include "WasmModuleInformation.h"
 #include "WebAssemblyFunction.h"
@@ -2025,6 +2027,9 @@ private:
             compileTypedArraySet();
             break;
 
+        case AsyncFunctionResumeNext:
+            compileAsyncFunctionResumeNext();
+            break;
         case ResolvePromiseFirstResolving:
             compileResolvePromiseFirstResolving();
             break;
@@ -23313,6 +23318,136 @@ IGNORE_CLANG_WARNINGS_END
         m_out.store64(m_out.constInt64(PlainGregorianDateTime::staleMarker().payload()), base, m_heaps.DateInstance_cachedGregorianDateTime);
         m_out.store64(m_out.constInt64(PlainGregorianDateTime::staleMarker().payload()), base, m_heaps.DateInstance_cachedGregorianDateTimeUTC);
         setDouble(result);
+    }
+
+    void compileAsyncFunctionResumeNext()
+    {
+        auto* globalObject = m_graph.globalObjectFor(m_origin.semantic);
+        LValue generator = lowCell(m_node->child1());
+        LValue value = lowJSValue(m_node->child2());
+        LValue resumption = lowCell(m_node->child3());
+
+        if (!m_graph.isWatchingPromiseSpeciesWatchpoint(m_node)) {
+            setBoolean(m_out.notZero64(vmCall(Int64, operationAsyncFunctionResumeNext, weakPointer(globalObject), generator, value, resumption)));
+            return;
+        }
+
+        // Inline only a same-realm function awaiting a fulfilled promise with another resumption queued behind it;
+        // asyncFunctionResumeLoopContinue() handles everything else.
+        using Dispatcher = CompactPointerTuple<JSCell*, uint16_t>;
+        static_assert(Dispatcher::maxNumberOfBitsInPointer == 48);
+        static_assert(sizeof(QueuedTask) == 32);
+        static_assert(!QueuedTask::offsetOfDispatcher());
+        constexpr ptrdiff_t dequeOffset = MicrotaskQueue::offsetOfQueue() + MarkedMicrotaskDeque::offsetOfQueue();
+        using QueueType = MarkedMicrotaskDeque::QueueType;
+
+        LBasicBlock checkPromise = m_out.newBlock();
+        LBasicBlock checkStatus = m_out.newBlock();
+        LBasicBlock checkQueue = m_out.newBlock();
+        LBasicBlock enqueue = m_out.newBlock();
+        LBasicBlock checkDrain = m_out.newBlock();
+        LBasicBlock checkFront = m_out.newBlock();
+        LBasicBlock checkGenerator = m_out.newBlock();
+        LBasicBlock dequeue = m_out.newBlock();
+        LBasicBlock endBatch = m_out.newBlock();
+        LBasicBlock slowPath = m_out.newBlock();
+        LBasicBlock continuation = m_out.newBlock();
+
+        LValue generatorStructureID = m_out.load32(generator, m_heaps.JSCell_structureID);
+        LValue isOurGenerator = m_out.equal(generatorStructureID, weakStructureID(m_graph.registerStructure(globalObject->asyncFunctionGeneratorStructure())));
+        LValue isContiguousResumption = m_out.equal(m_out.bitAnd(m_out.load8ZeroExt32(resumption, m_heaps.JSCell_indexingTypeAndMisc), m_out.constInt32(IndexingModeMask)), m_out.constInt32(ArrayWithContiguous));
+        LValue state = m_out.load64(m_out.address(m_heaps.root, generator, JSAsyncFunctionGenerator::offsetOfInternalField(static_cast<unsigned>(JSAsyncFunctionGenerator::Field::State))));
+        LValue isSuspended = m_out.notEqual(state, m_out.constInt64(JSValue::encode(jsNumber(static_cast<int32_t>(JSGenerator::State::Executing)))));
+        m_out.branch(m_out.bitAnd(m_out.bitAnd(isOurGenerator, isContiguousResumption), m_out.bitAnd(isSuspended, isCell(value))), usually(checkPromise), rarely(slowPath));
+
+        LBasicBlock lastNext = m_out.appendTo(checkPromise, checkStatus);
+        LValue isPromise = m_out.equal(m_out.load32(value, m_heaps.JSCell_structureID), weakStructureID(m_graph.registerStructure(globalObject->promiseStructure())));
+        m_out.branch(isPromise, usually(checkStatus), rarely(slowPath));
+
+        m_out.appendTo(checkStatus, checkQueue);
+        LValue promiseFlags = m_out.lShr(m_out.load64(value, m_heaps.JSPromise_packed), m_out.constInt32(Dispatcher::maxNumberOfBitsInPointer));
+        LValue isFulfilled = m_out.equal(m_out.bitAnd(promiseFlags, m_out.constInt64(JSPromise::stateMask)), m_out.constInt64(static_cast<uint64_t>(JSPromise::Status::Fulfilled)));
+        LValue canFastQueue = m_out.notZero32(m_out.load8ZeroExt32(m_out.absolute(globalObject->addressOfCanFastQueueMicrotask())));
+        LValue noCrossTaskToken = m_out.isNull(m_out.loadPtr(m_out.absolute(vm().addressOfCrossTaskToken())));
+        m_out.branch(m_out.bitAnd(isFulfilled, m_out.bitAnd(canFastQueue, noCrossTaskToken)), usually(checkQueue), rarely(slowPath));
+
+        m_out.appendTo(checkQueue, enqueue);
+        LValue queue = m_out.loadPtr(m_out.absolute(globalObject->addressOfMicrotaskQueue()));
+        LValue deque = m_out.add(queue, m_out.constIntPtr(dequeOffset));
+        LValue start = m_out.load64(m_out.address(m_heaps.root, deque, QueueType::offsetOfStart()));
+        LValue end = m_out.load64(m_out.address(m_heaps.root, deque, QueueType::offsetOfEnd()));
+        LValue capacityMask = m_out.load64(m_out.address(m_heaps.root, deque, QueueType::offsetOfCapacityMask()));
+        LValue newEnd = m_out.bitAnd(m_out.add(end, m_out.constInt64(1)), capacityMask);
+        LValue isScheduled = m_out.notZero32(m_out.load8ZeroExt32(m_out.address(m_heaps.root, queue, MicrotaskQueue::offsetOfIsScheduledToRun())));
+        m_out.branch(m_out.bitAnd(isScheduled, m_out.notEqual(newEnd, start)), usually(enqueue), rarely(slowPath));
+
+        m_out.appendTo(enqueue, checkDrain);
+        LValue buffer = m_out.loadPtr(m_out.address(m_heaps.root, deque, QueueType::offsetOfBufferPointer()));
+        LValue slot = m_out.add(buffer, m_out.shl(end, m_out.constInt32(5)));
+        uint64_t resumeType = static_cast<uint64_t>(static_cast<uint8_t>(InternalMicrotask::AsyncFunctionResume)) | (static_cast<uint64_t>(JSPromise::Status::Fulfilled) << 8);
+        LValue dispatcher = m_out.bitOr(weakPointer(globalObject), m_out.constInt64(resumeType << Dispatcher::maxNumberOfBitsInPointer));
+        m_out.store64(dispatcher, m_out.address(m_heaps.root, slot, QueuedTask::offsetOfDispatcher()));
+        m_out.store64(m_out.constInt64(JSValue::encode(jsUndefined())), m_out.address(m_heaps.root, slot, QueuedTask::offsetOfArguments()));
+        m_out.store64(m_out.load64(value, m_heaps.JSPromise_slot), m_out.address(m_heaps.root, slot, QueuedTask::offsetOfArguments() + sizeof(JSValue)));
+        m_out.store64(generator, m_out.address(m_heaps.root, slot, QueuedTask::offsetOfArguments() + 2 * sizeof(JSValue)));
+        m_out.store64(newEnd, m_out.address(m_heaps.root, deque, QueueType::offsetOfEnd()));
+        LValue drainQueue = m_out.loadPtr(m_out.absolute(&vm().internalMicrotaskDrain.queue));
+        LValue drainGlobalObject = m_out.loadPtr(m_out.absolute(&vm().internalMicrotaskDrain.globalObject));
+        LValue isOurDrain = m_out.bitAnd(m_out.equal(drainQueue, queue), m_out.equal(drainGlobalObject, weakPointer(globalObject)));
+        m_out.branch(isOurDrain, usually(checkDrain), rarely(endBatch));
+
+        m_out.appendTo(checkDrain, checkFront);
+        LValue noTickCallback = m_out.isZero32(m_out.load8ZeroExt32(m_out.absolute(vm().addressOfIsMicrotaskTickCallbackRequested())));
+        LValue isRunnable = m_out.equal(m_out.load8ZeroExt32(m_out.absolute(globalObject->addressOfMicrotaskRunnability())), m_out.constInt32(static_cast<int32_t>(QueuedTaskResult::Executed)));
+        LValue noDebugger = m_out.isNull(m_out.loadPtr(m_out.absolute(globalObject->addressOfDebugger())));
+        m_out.branch(m_out.bitAnd(noTickCallback, m_out.bitAnd(isRunnable, noDebugger)), usually(checkFront), rarely(endBatch));
+
+        // The queue holds at least the task just enqueued.
+        m_out.appendTo(checkFront, checkGenerator);
+        LValue front = m_out.add(buffer, m_out.shl(start, m_out.constInt32(5)));
+        LValue frontDispatcher = m_out.load64(m_out.address(m_heaps.root, front, QueuedTask::offsetOfDispatcher()));
+        LValue frontJob = m_out.bitAnd(m_out.lShr(frontDispatcher, m_out.constInt32(Dispatcher::maxNumberOfBitsInPointer)), m_out.constInt64(0xff));
+        LValue frontPointer = m_out.bitAnd(frontDispatcher, m_out.constInt64(Dispatcher::pointerMask));
+        LValue isResume = m_out.equal(frontJob, m_out.constInt64(static_cast<uint8_t>(InternalMicrotask::AsyncFunctionResume)));
+        LValue isOurs = m_out.equal(frontPointer, weakPointer(globalObject));
+        m_out.branch(m_out.bitAnd(isResume, isOurs), usually(checkGenerator), rarely(endBatch));
+
+        m_out.appendTo(checkGenerator, dequeue);
+        LValue nextGenerator = m_out.load64(m_out.address(m_heaps.root, front, QueuedTask::offsetOfArguments() + 2 * sizeof(JSValue)));
+        LValue isOurGeneratorRealm = m_out.equal(m_out.load32(nextGenerator, m_heaps.JSCell_structureID), weakStructureID(m_graph.registerStructure(globalObject->asyncFunctionGeneratorStructure())));
+        m_out.branch(isOurGeneratorRealm, usually(dequeue), rarely(endBatch));
+
+        m_out.appendTo(dequeue, endBatch);
+        LValue frontStatus = m_out.bitAnd(m_out.lShr(frontDispatcher, m_out.constInt32(Dispatcher::maxNumberOfBitsInPointer + 8)), m_out.constInt64(0xff));
+        LValue resumeMode = m_out.select(m_out.equal(frontStatus, m_out.constInt64(static_cast<uint64_t>(JSPromise::Status::Rejected))),
+            m_out.constInt64(JSValue::encode(jsNumber(static_cast<int32_t>(JSGenerator::ResumeMode::ThrowMode)))),
+            m_out.constInt64(JSValue::encode(jsNumber(static_cast<int32_t>(JSGenerator::ResumeMode::NormalMode)))));
+        LValue resolution = m_out.load64(m_out.address(m_heaps.root, front, QueuedTask::offsetOfArguments() + sizeof(JSValue)));
+        m_out.store64(m_out.bitAnd(m_out.add(start, m_out.constInt64(1)), capacityMask), m_out.address(m_heaps.root, deque, QueueType::offsetOfStart()));
+        TypedPointer markedBeforeAddress = m_out.address(m_heaps.root, queue, MicrotaskQueue::offsetOfQueue() + MarkedMicrotaskDeque::offsetOfMarkedBefore());
+        LValue markedBefore = m_out.load64(markedBeforeAddress);
+        m_out.store64(m_out.sub(markedBefore, m_out.zeroExt(m_out.notZero64(markedBefore), Int64)), markedBeforeAddress);
+        LValue slots = m_out.loadPtr(resumption, m_heaps.JSObject_butterfly);
+        m_out.store64(nextGenerator, m_out.address(m_heaps.root, slots, 0));
+        m_out.store64(resolution, m_out.address(m_heaps.root, slots, sizeof(JSValue)));
+        m_out.store64(resumeMode, m_out.address(m_heaps.root, slots, 2 * sizeof(JSValue)));
+        emitStoreBarrier(resumption, false);
+        // Async stack traces of the resumed function start from the context of the entry that runs this loop.
+        LValue entryFrame = m_out.loadPtr(m_out.absolute(&vm().topEntryFrame));
+        m_out.storePtr(nextGenerator, m_out.address(m_heaps.root, entryFrame, EntryFrame::vmEntryRecordOffset() + VMEntryRecord::offsetOfContext()));
+        ValueFromBlock tookNext = m_out.anchor(m_out.booleanTrue);
+        m_out.jump(continuation);
+
+        m_out.appendTo(endBatch, slowPath);
+        ValueFromBlock endedBatch = m_out.anchor(m_out.booleanFalse);
+        m_out.jump(continuation);
+
+        m_out.appendTo(slowPath, continuation);
+        ValueFromBlock slowResult = m_out.anchor(m_out.notZero64(vmCall(Int64, operationAsyncFunctionResumeNext, weakPointer(globalObject), generator, value, resumption)));
+        m_out.jump(continuation);
+
+        m_out.appendTo(continuation, lastNext);
+        setBoolean(m_out.phi(Int32, tookNext, endedBatch, slowResult));
     }
 
     void compileResolvePromiseFirstResolving()

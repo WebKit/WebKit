@@ -175,6 +175,7 @@ ALWAYS_INLINE std::pair<JSGlobalObject*, bool> MicrotaskQueue::drainImpl(JSGloba
     // conservative scanning keeps them alive, and code is detached only outside a VM entry scope. A cache
     // that outlives a drain needs clear() and reconcileWeakReferencesAtGCEnd, as VM's own cache does.
     MicrotaskCallCache microtaskCallCache;
+    SetForScope drain(vm.internalMicrotaskDrain, VM::InternalMicrotaskDrain { this, currentGlobalObject, vm.topEntryFrame });
 
     while (!m_queue.isEmpty()) {
         auto& front = m_queue.front();
@@ -210,6 +211,7 @@ ALWAYS_INLINE std::pair<JSGlobalObject*, bool> MicrotaskQueue::drainImpl(JSGloba
             auto task = m_queue.dequeue();
             QueuedTask::Result result;
             {
+                SetForScope drain(vm.internalMicrotaskDrain, VM::InternalMicrotaskDrain { });
                 ScriptProfilingScope profilingScope(globalObject, ProfilingReason::Microtask);
                 result = jsMicrotaskDispatcher->dispatcher()->run(task);
             }

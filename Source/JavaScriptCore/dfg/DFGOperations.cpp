@@ -62,6 +62,7 @@
 #include "JSArrayInlines.h"
 #include "JSArrayIterator.h"
 #include "JSAsyncFromSyncIterator.h"
+#include "JSAsyncFunctionGenerator.h"
 #include "JSAsyncGenerator.h"
 #include "JSBigIntInlines.h"
 #include "JSBoundFunction.h"
@@ -2205,6 +2206,16 @@ JSC_DEFINE_JIT_OPERATION(operationParseIntInt32, EncodedJSValue, (JSGlobalObject
         OPERATION_RETURN(scope, JSValue::encode(jsNumber(value)));
 
     OPERATION_RETURN(scope, JSValue::encode(jsNumber(parseInt(String::number(value), radix))));
+}
+
+JSC_DEFINE_JIT_OPERATION(operationAsyncFunctionResumeNext, size_t, (JSGlobalObject* globalObject, JSCell* generator, EncodedJSValue encodedValue, JSCell* resumption))
+{
+    VM& vm = globalObject->vm();
+    CallFrame* callFrame = DECLARE_CALL_FRAME(vm);
+    JITOperationPrologueCallFrameTracer tracer(vm, callFrame);
+    auto scope = DECLARE_THROW_SCOPE(vm);
+    bool result = asyncFunctionResumeLoopContinue(vm, uncheckedDowncast<JSAsyncFunctionGenerator>(generator), JSValue::decode(encodedValue), false, uncheckedDowncast<JSArray>(resumption));
+    OPERATION_RETURN(scope, result);
 }
 
 JSC_DEFINE_JIT_OPERATION(operationResolvePromiseFirstResolving, void, (JSGlobalObject* globalObject, JSPromise* promise, EncodedJSValue encodedArgument))

@@ -68,6 +68,12 @@ public:
     bool isEmpty() const { return m_start == m_end; }
     bool canAppendWithoutExpanding() const { return ((m_end + 1) & m_capacityMask) != m_start; }
 
+    static constexpr ptrdiff_t offsetOfStart() { return OBJECT_OFFSETOF(Deque, m_start); }
+    static constexpr ptrdiff_t offsetOfEnd() { return OBJECT_OFFSETOF(Deque, m_end); }
+    static constexpr ptrdiff_t offsetOfCapacityMask() { return OBJECT_OFFSETOF(Deque, m_capacityMask); }
+    // Without inline capacity, the buffer's first member is the pointer to its storage.
+    static constexpr ptrdiff_t offsetOfBufferPointer() requires (!inlineCapacity) { return OBJECT_OFFSETOF(Deque, m_buffer); }
+
     iterator begin() LIFETIME_BOUND { return iterator(this, m_start); }
     iterator end() LIFETIME_BOUND { return iterator(this, m_end); }
     const_iterator begin() const LIFETIME_BOUND { return const_iterator(this, m_start); }

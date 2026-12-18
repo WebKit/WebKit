@@ -6684,6 +6684,9 @@ void SpeculativeJIT::compile(Node* node)
         break;
     }
 
+    case AsyncFunctionResumeNext:
+        compileAsyncFunctionResumeNext(node);
+        break;
     case ResolvePromiseFirstResolving:
         compileResolvePromiseFirstResolving(node);
         break;

@@ -1290,6 +1290,11 @@ public:
     ImportMap& importMap() LIFETIME_BOUND { return m_importMap.get(); }
 
     QueuedTaskResult microtaskRunnability() const { return m_microtaskRunnability; }
+    bool canFastQueueMicrotask() const { return m_canFastQueueMicrotask; }
+    const bool* addressOfCanFastQueueMicrotask() const { return &m_canFastQueueMicrotask; }
+    const QueuedTaskResult* addressOfMicrotaskRunnability() const { return &m_microtaskRunnability; }
+    Debugger* const* addressOfDebugger() const { return &m_debugger; }
+    const void* addressOfMicrotaskQueue() const { return &m_microtaskQueue; }
     void setMicrotaskRunnability(QueuedTaskResult runnability) { m_microtaskRunnability = runnability; }
 
     void setAssociatedContextIsFullyActive(bool value)

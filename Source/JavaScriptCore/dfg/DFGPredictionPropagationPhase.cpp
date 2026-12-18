@@ -1168,6 +1168,7 @@ private:
             break;
         }
 
+        case AsyncFunctionResumeNext:
         case ArrayIncludes: {
             setPrediction(SpecBoolean);
             break;

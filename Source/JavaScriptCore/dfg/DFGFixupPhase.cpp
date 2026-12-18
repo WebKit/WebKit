@@ -3839,6 +3839,7 @@ private:
         case ResolvePromiseFirstResolving:
         case RejectPromiseFirstResolving:
         case FulfillPromiseFirstResolving:
+        case AsyncFunctionResumeNext:
         case NewResolvedPromise:
         case NewRejectedPromise:
         case PromiseResolve:

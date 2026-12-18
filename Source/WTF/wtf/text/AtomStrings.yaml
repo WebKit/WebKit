@@ -654,6 +654,8 @@
 - asyncGeneratorPrototypeNext
 - asyncIteratorPrototypeSymbolAsyncIterator
 - asyncFunctionDrive
+- asyncFunctionResumeNext
+- asyncFunctionResumeNextAfterThrow
 - newHandledRejectedPromise
 - promiseReturnUndefinedOnFulfilled
 - promiseResolve
@@ -802,6 +804,7 @@
 - fromAsync
 - fromEntries
 - generatorResume
+- asyncFunctionResumeLoop
 - getAsyncDisposeMethod
 - getDisposeMethod
 - getIteratorFlattenable

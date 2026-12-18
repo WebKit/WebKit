@@ -520,6 +520,7 @@ bool doesGC(Graph& graph, Node* node)
     case ResolvePromiseFirstResolving:
     case RejectPromiseFirstResolving:
     case FulfillPromiseFirstResolving:
+    case AsyncFunctionResumeNext:
     case NewResolvedPromise:
     case NewRejectedPromise:
     case PromiseResolve:

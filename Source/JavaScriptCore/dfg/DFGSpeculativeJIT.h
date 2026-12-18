@@ -1716,6 +1716,7 @@ public:
     void compileToIntegerOrInfinity(Node*);
     void compileToLength(Node*);
     void compileResolvePromiseFirstResolving(Node*);
+    void compileAsyncFunctionResumeNext(Node*);
     void compileRejectPromiseFirstResolving(Node*);
     void compileFulfillPromiseFirstResolving(Node*);
     void compileNewResolvedPromise(Node*);

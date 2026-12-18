@@ -228,6 +228,7 @@ namespace JSC {
     macro(RejectPromiseWithFirstResolvingFunctionCallCheckIntrinsic) \
     macro(FulfillPromiseWithFirstResolvingFunctionCallCheckIntrinsic) \
     macro(NewResolvedPromiseIntrinsic) \
+    macro(AsyncFunctionResumeNextIntrinsic) \
     macro(NewRejectedPromiseIntrinsic) \
     macro(PromiseConstructorResolveIntrinsic) \
     macro(PromiseResolveIntrinsic) \
