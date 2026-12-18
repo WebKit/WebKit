@@ -46,8 +46,6 @@ NetworkProcess/webrtc/NetworkRTCUtilitiesCocoa.mm @nonARC
 
 Platform/IPC/cocoa/SharedFileHandleCocoa.cpp
 
-Platform/cocoa/_WKWebViewTextInputNotifications.mm @nonARC
-
 Shared/API/Cocoa/WKMain.mm @nonARC
 
 Shared/AdditionalFonts.mm @nonARC
@@ -116,6 +114,7 @@ UIProcess/WebAuthentication/fido/CtapHidDriver.cpp
 
 UIProcess/mac/_WKCaptionStyleMenuControllerAVKitMac.mm @nonARC
 UIProcess/mac/_WKCaptionStyleMenuControllerMac.mm @nonARC
+UIProcess/mac/_WKWebViewTextInputNotifications.mm @nonARC
 
 WebProcess/InjectedBundle/API/c/cocoa/WKBundlePageMac.mm @nonARC
 

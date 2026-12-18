@@ -26,7 +26,6 @@
 #pragma once
 
 #include "MessageReceiver.h"
-#include "WebGeolocationPosition.h"
 #include "WebProcessSupplement.h"
 #include <WebCore/RegistrableDomain.h>
 #include <wtf/CheckedRef.h>

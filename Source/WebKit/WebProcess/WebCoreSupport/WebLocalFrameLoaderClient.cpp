@@ -58,7 +58,7 @@
 #include "WebFrameNetworkingContext.h"
 #include "WebFrameProxyMessages.h"
 #include "WebFullScreenManager.h"
-#include "WebHitTestResultData.h"
+#include "WebHitTestResultDataWebProcess.h"
 #include "WebInspectorBackend.h"
 #include "WebLoaderStrategy.h"
 #include "WebNavigationDataStore.h"
@@ -69,6 +69,7 @@
 #include "WebProcessPoolMessages.h"
 #include "WebResourceLoader.h"
 #include "WebsitePoliciesData.h"
+#include "WebsitePoliciesDataWebProcess.h"
 #include <JavaScriptCore/APICast.h>
 #include <JavaScriptCore/JSObject.h>
 #include <WebCore/BackForwardCache.h>
@@ -1172,7 +1173,7 @@ void WebLocalFrameLoaderClient::dispatchDecidePolicyForNewWindowAction(const Nav
         { }, /* advancedPrivacyProtections */
         { }, /* originatorAdvancedPrivacyProtections */
 #if PLATFORM(MAC) || HAVE(UIKIT_WITH_MOUSE_SUPPORT)
-        hitTestResult ? std::optional(WebKit::WebHitTestResultData(WTF::move(*hitTestResult), false)) : std::nullopt,
+        hitTestResult ? std::optional(WebKit::makeWebHitTestResultData(WTF::move(*hitTestResult), false)) : std::nullopt,
         WTF::move(hitTestJSHandleInfo),
 #endif
         m_frame->info(),
@@ -1197,7 +1198,7 @@ void WebLocalFrameLoaderClient::applyWebsitePolicies(WebsitePoliciesData&& websi
     if (!documentLoader)
         return;
 
-    WebsitePoliciesData::applyToDocumentLoader(WTF::move(websitePolicies), *documentLoader);
+    applyWebsitePoliciesToDocumentLoader(WTF::move(websitePolicies), *documentLoader);
 }
 
 WebCore::AllowsContentJavaScript WebLocalFrameLoaderClient::allowsContentJavaScriptFromMostRecentNavigation() const

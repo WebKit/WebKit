@@ -33,6 +33,7 @@
 #include "MessageSenderInlines.h"
 #include "NavigationActionData.h"
 #include "WebFrame.h"
+#include "WebHitTestResultDataWebProcess.h"
 #include "WebLocalFrameLoaderClient.h"
 #include "WebMouseEvent.h"
 #include "WebPage.h"
@@ -199,7 +200,7 @@ std::optional<NavigationActionData> WebFrameLoaderClient::navigationActionData(c
         requestingFrame ? requestingFrame->advancedPrivacyProtections() : OptionSet<AdvancedPrivacyProtections> { },
         requestingFrame ? requestingFrame->originatorAdvancedPrivacyProtections() : OptionSet<AdvancedPrivacyProtections> { },
 #if PLATFORM(MAC) || HAVE(UIKIT_WITH_MOUSE_SUPPORT)
-        hitTestResult ? std::optional(WebKit::WebHitTestResultData(WTF::move(*hitTestResult), false)) : std::nullopt,
+        hitTestResult ? std::optional(WebKit::makeWebHitTestResultData(WTF::move(*hitTestResult), false)) : std::nullopt,
         WTF::move(hitTestJSHandleInfo),
 #endif
         WTF::move(originatingFrameInfoData),

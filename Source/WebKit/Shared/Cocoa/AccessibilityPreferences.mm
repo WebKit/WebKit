@@ -27,6 +27,7 @@
 #import "AccessibilityPreferences.h"
 
 #import "AccessibilitySupportSPI.h"
+#import <wtf/cocoa/RuntimeApplicationChecksCocoa.h>
 
 #if ENABLE(ACCESSIBILITY_VIDEO_AUTOPLAY_CONTROL)
 #import <UIKit/UIAccessibility.h>

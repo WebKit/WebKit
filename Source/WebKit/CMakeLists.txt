@@ -459,7 +459,6 @@ set(WebKit_SERIALIZATION_IN_FILES
     NetworkProcess/NetworkActivityTracker.serialization.in
     NetworkProcess/NetworkProcessCreationParameters.serialization.in
     NetworkProcess/NetworkResourceLoadParameters.serialization.in
-    NetworkProcess/NetworkSessionCreationParameters.serialization.in
     NetworkProcess/PreconnectRequest.serialization.in
 
     NetworkProcess/Classifier/ITPThirdPartyData.serialization.in
@@ -534,6 +533,7 @@ set(WebKit_SERIALIZATION_IN_FILES
     Shared/NavigationActionData.serialization.in
     Shared/NavigationResponseProcessSwap.serialization.in
     Shared/NetworkProcessConnectionParameters.serialization.in
+    Shared/NetworkSessionCreationParameters.serialization.in
     Shared/NodeHitTestResult.serialization.in
     Shared/PDFAccessibilityDisplayModeState.serialization.in
     Shared/PDFDisplayMode.serialization.in

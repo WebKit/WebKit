@@ -34,6 +34,7 @@
 #include "WebPage.h"
 #include "WebPageProxyMessages.h"
 #include "WebProcess.h"
+#include "WebsitePoliciesDataWebProcess.h"
 #include <WebCore/AXObjectCache.h>
 #include <WebCore/Document.h>
 #include <WebCore/DocumentPage.h>
@@ -304,7 +305,7 @@ void WebRemoteFrameClient::applyWebsitePolicies(WebsitePoliciesData&& websitePol
     }
 
     if (coreFrame->isMainFrame())
-        WebsitePoliciesData::applyToSettings(websitePolicies, coreFrame->settings());
+        applyWebsitePoliciesToSettings(websitePolicies, coreFrame->settings());
 
     coreFrame->setCustomUserAgent(WTF::move(websitePolicies.customUserAgent));
     coreFrame->setCustomUserAgentAsSiteSpecificQuirks(WTF::move(websitePolicies.customUserAgentAsSiteSpecificQuirks));

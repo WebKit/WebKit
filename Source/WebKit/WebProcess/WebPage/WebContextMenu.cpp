@@ -25,7 +25,7 @@
 #if ENABLE(CONTEXT_MENUS)
 
 #include "APIInjectedBundlePageContextMenuClient.h"
-#include "ContextMenuContextData.h"
+#include "ContextMenuContextDataWebProcess.h"
 #include "MessageSenderInlines.h"
 #include "UserData.h"
 #include "WebFrame.h"
@@ -71,7 +71,7 @@ bool WebContextMenu::show()
 
     auto menuLocation = view->contentsToMainFrameView(controller.hitTestResult().roundedPointInInnerNodeFrame());
 
-    ContextMenuContextData contextMenuContextData(menuLocation, menuItems, controller.context());
+    auto contextMenuContextData = makeContextMenuContextData(menuLocation, menuItems, controller.context());
 #if HAVE(APPKIT_GESTURES_SUPPORT)
     if (auto requestID = page->contextMenuForDragRequestID())
         contextMenuContextData.setDragRequestID(*requestID);

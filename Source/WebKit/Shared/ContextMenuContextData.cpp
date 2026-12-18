@@ -29,10 +29,8 @@
 
 #if ENABLE(CONTEXT_MENUS)
 
-#include "WebEventConversion.h"
 #include <WebCore/ContextMenuContext.h>
 #include <WebCore/GraphicsContext.h>
-#include <WebCore/MouseEvent.h>
 
 namespace WebKit {
 
@@ -46,38 +44,20 @@ ContextMenuContextData::ContextMenuContextData()
 {
 }
 
-ContextMenuContextData::ContextMenuContextData(const IntPoint& menuLocation, const Vector<WebKit::WebContextMenuItemData>& menuItems, const ContextMenuContext& context)
-    : m_type(context.type())
+ContextMenuContextData::ContextMenuContextData(Type type, IntPoint menuLocation, Vector<WebContextMenuItemData> menuItems, WebHitTestResultData webHitTestResultData, String selectedText, bool hasEntireImage, bool allowsFollowingLink, bool allowsFollowingImageURL, std::optional<WebEventInputSource> inputSource)
+    : m_type(type)
     , m_menuLocation(menuLocation)
-    , m_menuItems(menuItems)
-    , m_webHitTestResultData({ context.hitTestResult(), true })
-    , m_selectedText(context.selectedText())
-    , m_hasEntireImage(context.hasEntireImage())
-    , m_allowsFollowingLink(context.allowsFollowingLink())
-    , m_allowsFollowingImageURL(context.allowsFollowingImageURL())
+    , m_menuItems(WTF::move(menuItems))
+    , m_webHitTestResultData(WTF::move(webHitTestResultData))
+    , m_selectedText(WTF::move(selectedText))
+    , m_hasEntireImage(hasEntireImage)
+    , m_allowsFollowingLink(allowsFollowingLink)
+    , m_allowsFollowingImageURL(allowsFollowingImageURL)
 #if ENABLE(SERVICE_CONTROLS)
     , m_selectionIsEditable(false)
 #endif
+    , m_inputSource(inputSource)
 {
-#if ENABLE(CONTEXT_MENU_QR_CODE_DETECTION)
-    if (RefPtr image = context.potentialQRCodeNodeSnapshotImage())
-        setPotentialQRCodeNodeSnapshotImage(*image);
-
-    if (RefPtr image = context.potentialQRCodeViewportSnapshotImage())
-        setPotentialQRCodeViewportSnapshotImage(*image);
-#endif
-
-#if ENABLE(MEDIA_CONTROLS_CONTEXT_MENUS)
-    if (auto identifier = context.mediaElementIdentifier())
-        setMediaElementIdentifier(*identifier);
-#endif
-
-    if (RefPtr event = dynamicDowncast<WebCore::MouseEvent>(context.event())) {
-        m_inputSource = event->inputSource()
-            .transform([](auto& inputSource) {
-                return kit(inputSource);
-            });
-    }
 }
 
 #if ENABLE(SERVICE_CONTROLS)

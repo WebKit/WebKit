@@ -144,9 +144,7 @@ Shared/API/c/cocoa/WKWebArchiveRef.cpp
 Shared/API/c/cocoa/WKWebArchiveResource.cpp
 
 Shared/API/Cocoa/_WKFrameHandle.mm @nonARC
-Shared/API/Cocoa/_WKHitTestResult.mm @nonARC
 Shared/API/Cocoa/_WKNSFileManagerExtras.mm @nonARC
-Shared/API/Cocoa/_WKNSWindowExtras.mm @nonARC
 Shared/API/Cocoa/_WKRemoteObjectInterface.mm @nonARC
 Shared/API/Cocoa/_WKRemoteObjectRegistry.mm @nonARC
 Shared/API/Cocoa/RemoteObjectInvocation.mm @nonARC
@@ -191,7 +189,6 @@ Shared/Cocoa/APIDataCocoa.mm @nonARC
 Shared/Cocoa/APIObject.mm @nonARC
 Shared/Cocoa/AccessibilityPreferences.mm @nonARC
 Shared/Cocoa/AuxiliaryProcessCocoa.mm @nonARC
-Shared/Cocoa/CALayerTreeAsText.mm @nonARC
 Shared/Cocoa/CodeSigning.mm @nonARC
 Shared/Cocoa/CompletionHandlerCallChecker.mm @nonARC
 Shared/Cocoa/DefaultWebBrowserChecks.mm @nonARC
@@ -257,7 +254,6 @@ Shared/RemoteLayerTree/DynamicContentScalingBifurcatedImageBuffer.mm @nonARC
 Shared/RemoteLayerTree/DynamicContentScalingImageBufferBackend.mm @nonARC
 Shared/RemoteLayerTree/RemoteLayerBackingStore.mm @nonARC
 Shared/RemoteLayerTree/RemoteLayerBackingStoreCollection.mm @nonARC
-Shared/RemoteLayerTree/RemoteLayerTreePropertyApplier.mm @nonARC
 Shared/RemoteLayerTree/RemoteLayerTreeCommitBundle.mm @nonARC
 Shared/RemoteLayerTree/RemoteLayerTreeTransaction.mm @nonARC
 Shared/RemoteLayerTree/RemoteScrollingCoordinatorTransaction.cpp
@@ -304,6 +300,7 @@ UIProcess/API/Cocoa/_WKExperimentalFeature.mm @nonARC
 UIProcess/API/Cocoa/_WKFeature.mm @nonARC
 UIProcess/API/Cocoa/_WKFrameTreeNode.mm @nonARC
 UIProcess/API/Cocoa/_WKGeolocationPosition.mm @nonARC
+UIProcess/API/Cocoa/_WKHitTestResult.mm @nonARC
 UIProcess/API/Cocoa/_WKInspector.mm @nonARC
 UIProcess/API/Cocoa/_WKInspectorConfiguration.mm @nonARC
 UIProcess/API/Cocoa/_WKInspectorDebuggableInfo.mm @nonARC
@@ -317,6 +314,7 @@ UIProcess/API/Cocoa/_WKModalContainerInfo.mm @nonARC
 UIProcess/API/Cocoa/_WKNotificationData.mm @nonARC
 UIProcess/API/Cocoa/_WKNSStringExtras.mm @nonARC
 UIProcess/API/Cocoa/_WKNSURLExtras.mm @nonARC
+UIProcess/API/Cocoa/_WKNSWindowExtras.mm @nonARC
 UIProcess/API/Cocoa/_WKPageLoadTiming.mm @nonARC
 UIProcess/API/Cocoa/_WKProcessPoolConfiguration.mm @nonARC
 UIProcess/API/Cocoa/_WKRemoteWebInspectorViewController.mm @nonARC
@@ -467,6 +465,7 @@ UIProcess/Cocoa/IconLoadingDelegate.mm @nonARC
 UIProcess/Cocoa/LegacyCustomProtocolManagerClient.mm @nonARC
 UIProcess/Cocoa/LegacyDownloadClient.mm @nonARC
 UIProcess/Cocoa/LegacySessionStateCoding.cpp
+UIProcess/Cocoa/LogStream.mm @no-unify-when(bundle<=8)
 UIProcess/Cocoa/MediaUtilities.mm @nonARC
 UIProcess/Cocoa/MediaPermissionUtilities.mm @nonARC
 UIProcess/Cocoa/NavigationState.mm @nonARC
@@ -498,6 +497,7 @@ UIProcess/Cocoa/WebPagePreferencesLockdownModeObserver.mm @nonARC
 UIProcess/Cocoa/WebPageProxyCocoa.mm @nonARC @cost:12
 UIProcess/Cocoa/WebPasteboardProxyCocoa.mm @nonARC @cost:5
 UIProcess/Cocoa/WebPreferencesCocoa.mm @nonARC
+UIProcess/Cocoa/WebPrivacyContentRuleListController.mm @nonARC
 UIProcess/Cocoa/WebProcessCacheCocoa.mm @nonARC
 UIProcess/Cocoa/WebProcessPoolCocoa.mm @nonARC @cost:5
 UIProcess/Cocoa/WebProcessProxyCocoa.mm @nonARC
@@ -715,6 +715,7 @@ UIProcess/RemoteLayerTree/ios/ScrollingTreeOverflowScrollingNodeIOS.mm @nonARC
 UIProcess/RemoteLayerTree/ios/ScrollingTreePluginScrollingNodeIOS.mm @nonARC
 UIProcess/RemoteLayerTree/ios/ScrollingTreeScrollingNodeDelegateIOS.mm @nonARC
 
+UIProcess/RemoteLayerTree/CALayerTreeAsText.mm @nonARC
 UIProcess/RemoteLayerTree/RemoteAnimation.cpp
 UIProcess/RemoteLayerTree/RemoteAnimationStack.mm @nonARC
 UIProcess/RemoteLayerTree/RemoteAnimationTimeline.cpp
@@ -728,6 +729,7 @@ UIProcess/RemoteLayerTree/RemoteLayerTreeHost.mm @nonARC
 UIProcess/RemoteLayerTree/RemoteLayerTreeInteractionRegionLayers.mm @nonARC
 UIProcess/RemoteLayerTree/RemoteLayerTreeMirror.mm @nonARC
 UIProcess/RemoteLayerTree/RemoteLayerTreeNode.mm @nonARC
+UIProcess/RemoteLayerTree/RemoteLayerTreePropertyApplier.mm @nonARC
 UIProcess/RemoteLayerTree/RemoteLayerTreeScrollingPerformanceData.mm @nonARC
 UIProcess/RemoteLayerTree/RemoteScrollingCoordinatorProxy.cpp @cost:3
 UIProcess/RemoteLayerTree/RemoteScrollingTree.cpp @cost:3
@@ -957,7 +959,6 @@ LibWebRTCCodecsMessageReceiver.cpp
 LibWebRTCCodecsProxyMessageReceiver.cpp
 LibWebRTCNetworkMessageReceiver.cpp
 LogStreamMessageReceiver.cpp
-Shared/LogStream.mm @no-unify-when(bundle<=8)
 ModelConnectionToWebProcessMessageReceiver.cpp
 MediaPlayerPrivateRemoteMessageReceiver.cpp @cost:5
 ModelProcessConnectionMessageReceiver.cpp

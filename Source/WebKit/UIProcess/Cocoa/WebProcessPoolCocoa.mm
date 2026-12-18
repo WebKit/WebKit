@@ -59,6 +59,7 @@
 #import "WebPreferences.h"
 #import "WebPreferencesDefaultValues.h"
 #import "WebPreferencesKeys.h"
+#import "WebPrivacyContentRuleListController.h"
 #import "WebPrivacyHelpers.h"
 #import "WebProcessCache.h"
 #import "WebProcessCreationParameters.h"

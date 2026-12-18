@@ -78,7 +78,6 @@ header: <WebCore/OrganizationStorageAccessPromptQuirk.h>
     Markable<double> defaultRequestTimeoutInterval;
 }
 
-enum class WebKit::LoadedWebArchive : bool
 enum class WebKit::DidFilterKnownLinkDecoration : bool
 enum class WebKit::ShouldGrandfatherStatistics : bool
 enum class WebKit::PrivateRelayed : bool

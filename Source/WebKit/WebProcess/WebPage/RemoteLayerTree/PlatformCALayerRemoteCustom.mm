@@ -28,7 +28,6 @@
 
 #import "LayerHostingContext.h"
 #import "RemoteLayerTreeContext.h"
-#import "RemoteLayerTreePropertyApplier.h"
 #import "WebProcess.h"
 #import <AVFoundation/AVFoundation.h>
 #import <WebCore/GraphicsLayerCA.h>

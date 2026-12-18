@@ -29,7 +29,6 @@
 #if ENABLE(ADVANCED_PRIVACY_PROTECTIONS)
 
 #import "Logging.h"
-#import "WKContentRuleListStoreInternal.h"
 #import <WebCore/DNS.h>
 #import <WebCore/LinkDecorationFilteringData.h>
 #import <WebCore/OrganizationStorageAccessPromptQuirk.h>
@@ -711,84 +710,6 @@ void HighValueFraudTargetDomainsController::setDomainsForTesting(HashSet<WebCore
     // Keep update() from replacing the injected list with real data from WebPrivacy.
     m_hasInjectedDomainsForTesting = true;
     m_retryTimer.stop();
-}
-
-ResourceMonitorURLsController& ResourceMonitorURLsController::singleton()
-{
-    static MainRunLoopNeverDestroyed<ResourceMonitorURLsController> sharedInstance;
-    return sharedInstance.get();
-}
-
-void ResourceMonitorURLsController::setContentRuleListStore(API::ContentRuleListStore& store)
-{
-    m_contentRuleListStore = &store;
-}
-
-bool ResourceMonitorURLsController::canRequestContentRuleList() const
-{
-    return PAL::isWebPrivacyFrameworkAvailable() && [PAL::getWPResourcesClassSingleton() instancesRespondToSelector:@selector(prepareResourceMonitorRulesForStore:completionHandler:)];
-}
-
-void ResourceMonitorURLsController::requestContentRuleList(PrepareCompletionHandler&& completionHandler)
-{
-    Ref<API::ContentRuleListStore> store = m_contentRuleListStore ? *m_contentRuleListStore : API::ContentRuleListStore::defaultStoreSingleton();
-
-    [[PAL::getWPResourcesClassSingleton() sharedInstance] prepareResourceMonitorRulesForStore:protect(wrapper(store.get())).get() completionHandler:makeBlockPtr([completionHandler = WTF::move(completionHandler)](WKContentRuleList *list, bool updated, NSError *error) mutable {
-        if (error)
-            RELEASE_LOG_ERROR(ResourceMonitoring, "Failed to request resource monitor urls from WebPrivacy: %@", error);
-
-        completionHandler(list, updated);
-    }).get()];
-}
-
-void ResourceMonitorURLsController::getSource(CompletionHandler<void(String&&)>&& completionHandler)
-{
-    RELEASE_ASSERT(RunLoop::isMain());
-    if (!PAL::isWebPrivacyFrameworkAvailable() || ![PAL::getWPResourcesClassSingleton() instancesRespondToSelector:@selector(requestResourceMonitorRulesSource:completionHandler:)]) {
-        completionHandler({ });
-        return;
-    }
-
-    static MainRunLoopNeverDestroyed<Vector<CompletionHandler<void(NSString *)>, 1>> lookupCompletionHandlers;
-    lookupCompletionHandlers->append(WTF::move(completionHandler));
-    if (lookupCompletionHandlers->size() > 1)
-        return;
-
-    [[PAL::getWPResourcesClassSingleton() sharedInstance] requestResourceMonitorRulesSource:nil completionHandler:^(NSString *source, NSError *error) {
-        if (error)
-            RELEASE_LOG_ERROR(ResourceMonitoring, "Failed to request resource monitor urls source from WebPrivacy");
-
-        for (auto& completionHandler : std::exchange(lookupCompletionHandlers.get(), { }))
-            completionHandler(source);
-    }];
-}
-
-TrackingPreventionContentRuleListController& TrackingPreventionContentRuleListController::singleton()
-{
-    static MainRunLoopNeverDestroyed<TrackingPreventionContentRuleListController> sharedInstance;
-    return sharedInstance.get();
-}
-
-unsigned TrackingPreventionContentRuleListController::resourceTypeValue() const
-{
-    return WPResourceTypeDefaultTrackerBlockRules;
-}
-
-bool TrackingPreventionContentRuleListController::canRequestContentRuleList() const
-{
-    return PAL::isWebPrivacyFrameworkAvailable() && [PAL::getWPResourcesClassSingleton() instancesRespondToSelector:@selector(loadDefaultContentRuleListForStore:completionHandler:)];
-}
-
-void TrackingPreventionContentRuleListController::requestContentRuleList(PrepareCompletionHandler&& completionHandler)
-{
-    Ref<API::ContentRuleListStore> store = API::ContentRuleListStore::defaultStoreSingleton();
-
-    [[PAL::getWPResourcesClassSingleton() sharedInstance] loadDefaultContentRuleListForStore:protect(wrapper(store.get())).get() completionHandler:makeBlockPtr([completionHandler = WTF::move(completionHandler)](WKContentRuleList *list, NSError *error) mutable {
-        if (error)
-            RELEASE_LOG_ERROR(ResourceLoadStatistics, "Failed to load the tracking prevention content rule list from WebPrivacy: %@", error);
-
-        completionHandler(list);
-    }).get()];
 }
 
 #if HAVE(SYSTEM_SUPPORT_FOR_ADVANCED_PRIVACY_PROTECTIONS)

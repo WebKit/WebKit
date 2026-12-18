@@ -26,7 +26,7 @@
 #import "config.h"
 #import "AboutSchemeHandler.h"
 
-#import "WebPrivacyHelpers.h"
+#import "WebPrivacyContentRuleListController.h"
 #import <WebCore/ResourceResponse.h>
 #import <WebCore/SharedBuffer.h>
 

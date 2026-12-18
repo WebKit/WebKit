@@ -127,7 +127,7 @@
 #include "WebGamepadProvider.h"
 #include "WebGeolocationClient.h"
 #include "WebHistoryItemClient.h"
-#include "WebHitTestResultData.h"
+#include "WebHitTestResultDataWebProcess.h"
 #include "WebImage.h"
 #include "WebInspectorBackend.h"
 #include "WebInspectorBackendClient.h"
@@ -179,6 +179,7 @@
 #include "WebWheelEvent.h"
 #include "WebsiteDataStoreParameters.h"
 #include "WebsitePoliciesData.h"
+#include "WebsitePoliciesDataWebProcess.h"
 #include <JavaScriptCore/APICast.h>
 #include <JavaScriptCore/JSCInlines.h>
 #include <JavaScriptCore/JSCJSValue.h>
@@ -4719,7 +4720,7 @@ void WebPage::performHitTestForModifierFlagsChangeOnMouseEvent(FrameIdentifier f
     TextDirection toolTipDirection;
     corePage()->chrome().getToolTip(hitTestResult, toolTip, toolTipDirection);
 
-    WebHitTestResultData hitTestResultData { hitTestResult, toolTip };
+    auto hitTestResultData = makeWebHitTestResultData(hitTestResult, toolTip);
 
     completionHandler(WTF::move(hitTestResultData), modifiers);
 }
@@ -9543,7 +9544,7 @@ void WebPage::updateWebsitePolicies(WebsitePoliciesData&& websitePolicies)
         return;
 
     m_allowsContentJavaScriptFromMostRecentNavigation = websitePolicies.allowsContentJavaScript;
-    WebsitePoliciesData::applyToDocumentLoader(WTF::move(websitePolicies), *documentLoader);
+    applyWebsitePoliciesToDocumentLoader(WTF::move(websitePolicies), *documentLoader);
 
 #if ENABLE(VIDEO)
     page->updateMediaElementRateChangeRestrictions();
@@ -9599,7 +9600,7 @@ Ref<DocumentLoader> WebPage::createDocumentLoader(LocalFrame& frame, ResourceReq
 
         if (m_internals->pendingWebsitePolicies) {
             m_allowsContentJavaScriptFromMostRecentNavigation = m_internals->pendingWebsitePolicies->allowsContentJavaScript;
-            WebsitePoliciesData::applyToDocumentLoader(*std::exchange(m_internals->pendingWebsitePolicies, std::nullopt), documentLoader);
+            applyWebsitePoliciesToDocumentLoader(*std::exchange(m_internals->pendingWebsitePolicies, std::nullopt), documentLoader);
         }
 
         if (!frame.isMainFrame())
@@ -9630,7 +9631,7 @@ void WebPage::updateCachedDocumentLoader(DocumentLoader& documentLoader, LocalFr
 
     if (auto websitePolicies = std::exchange(m_internals->pendingWebsitePolicies, std::nullopt)) {
         m_allowsContentJavaScriptFromMostRecentNavigation = websitePolicies->allowsContentJavaScript;
-        WebsitePoliciesData::applyToDocumentLoader(WTF::move(*websitePolicies), documentLoader);
+        applyWebsitePoliciesToDocumentLoader(WTF::move(*websitePolicies), documentLoader);
     }
 }
 
@@ -11882,7 +11883,7 @@ void WebPage::hitTestAtPoint(WebCore::FrameIdentifier frameID, WebCore::FloatPoi
 
     RefPtr node = result->coreHitTestResult().innerNonSharedNode();
     if (!node)
-        return completionHandler({ NodeHitTestResult::HitNode { std::nullopt, WebHitTestResultData { result->coreHitTestResult(), false } } });
+        return completionHandler({ NodeHitTestResult::HitNode { std::nullopt, makeWebHitTestResultData(result->coreHitTestResult(), false) } });
 
     if (RefPtr frameOwner = dynamicDowncast<HTMLFrameOwnerElement>(node.get())) {
         if (RefPtr contentFrame = frameOwner->contentFrame()) {
@@ -11913,7 +11914,7 @@ void WebPage::hitTestAtPoint(WebCore::FrameIdentifier frameID, WebCore::FloatPoi
     if (!handleAndInfo)
         return completionHandler({ HitTestAtPointError::Unknown });
 
-    completionHandler({ NodeHitTestResult::HitNode { WTF::move(handleAndInfo->second), WebHitTestResultData { result->coreHitTestResult(), false } } });
+    completionHandler({ NodeHitTestResult::HitNode { WTF::move(handleAndInfo->second), makeWebHitTestResultData(result->coreHitTestResult(), false) } });
 }
 
 void WebPage::adjustVisibilityForTargetedElements(Vector<TargetedElementAdjustment>&& adjustments, CompletionHandler<void(bool)>&& completion)

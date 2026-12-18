@@ -52,7 +52,7 @@ public:
     using Type = WebCore::ContextMenuContext::Type;
 
     ContextMenuContextData();
-    ContextMenuContextData(const WebCore::IntPoint& menuLocation, const Vector<WebKit::WebContextMenuItemData>& menuItems, const WebCore::ContextMenuContext&);
+    ContextMenuContextData(Type, WebCore::IntPoint menuLocation, Vector<WebKit::WebContextMenuItemData> menuItems, WebHitTestResultData, String selectedText, bool hasEntireImage, bool allowsFollowingLink, bool allowsFollowingImageURL, std::optional<WebEventInputSource>);
 
     ContextMenuContextData(WebCore::ContextMenuContext::Type
         , WebCore::IntPoint&& menuLocation
@@ -142,6 +142,9 @@ public:
 
     const String& qrCodePayloadString() const LIFETIME_BOUND { return m_qrCodePayloadString; }
     void setQRCodePayloadString(const String& string) { m_qrCodePayloadString = string; }
+
+    void setPotentialQRCodeNodeSnapshotImage(WebCore::NativeImage&);
+    void setPotentialQRCodeViewportSnapshotImage(WebCore::NativeImage&);
 #endif
 
 #if ENABLE(MEDIA_CONTROLS_CONTEXT_MENUS)
@@ -184,9 +187,6 @@ private:
 #endif
 
 #if ENABLE(CONTEXT_MENU_QR_CODE_DETECTION)
-    void setPotentialQRCodeNodeSnapshotImage(WebCore::NativeImage&);
-    void setPotentialQRCodeViewportSnapshotImage(WebCore::NativeImage&);
-
     RefPtr<WebCore::ShareableBitmap> m_potentialQRCodeNodeSnapshotImage;
     RefPtr<WebCore::ShareableBitmap> m_potentialQRCodeViewportSnapshotImage;
 

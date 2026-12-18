@@ -26,12 +26,8 @@
 #include "config.h"
 #include "APIURLRequest.h"
 
-#include "WebProcessPool.h"
-#include "WebsiteDataStore.h"
-
 namespace API {
 using namespace WebCore;
-using namespace WebKit;
 
 URLRequest::URLRequest(const ResourceRequest& request)
     : m_request(request)
@@ -41,18 +37,6 @@ URLRequest::URLRequest(const ResourceRequest& request)
 double URLRequest::defaultTimeoutInterval()
 {
     return ResourceRequest::defaultTimeoutInterval();
-}
-
-// FIXME: This function should really be on WebProcessPool or WebPageProxy.
-void URLRequest::setDefaultTimeoutInterval(double timeoutInterval)
-{
-    ResourceRequest::setDefaultTimeoutInterval(timeoutInterval);
-
-    for (Ref processPool : WebProcessPool::allProcessPools())
-        processPool->setDefaultRequestTimeoutInterval(timeoutInterval);
-
-    for (Ref networkProcess : NetworkProcessProxy::allNetworkProcesses())
-        networkProcess->setDefaultRequestTimeoutInterval(timeoutInterval);
 }
 
 } // namespace API

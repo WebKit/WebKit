@@ -63,8 +63,3 @@ WKURLRequestRef WKURLRequestCopySettingHTTPBody(WKURLRequestRef requestRef, WKDa
     requestCopy.setHTTPBody(WebCore::FormData::create(WKDataGetSpan(body)));
     return WebKit::toAPILeakingRef(API::URLRequest::create(requestCopy));
 }
-
-void WKURLRequestSetDefaultTimeoutInterval(double timeoutInterval)
-{
-    API::URLRequest::setDefaultTimeoutInterval(timeoutInterval);
-}

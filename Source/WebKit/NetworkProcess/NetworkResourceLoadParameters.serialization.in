@@ -23,7 +23,6 @@
 headers: "NetworkResourceLoadParameters.h"
 
 enum class WebKit::PreconnectOnly : bool;
-enum class WebKit::NavigatingToAppBoundDomain : bool;
 
 [RValue] struct WebKit::NetworkResourceLoadParameters {
     WebKit::WebPageProxyIdentifier webPageProxyID;

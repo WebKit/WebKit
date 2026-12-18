@@ -522,8 +522,6 @@ list(APPEND WebKit_SOURCES
     NetworkProcess/cocoa/NetworkSoftLink.mm
     NetworkProcess/cocoa/SecuritySoftLink.mm
 
-    Platform/cocoa/_WKWebViewTextInputNotifications.mm
-
     Shared/AdditionalFonts.mm
 
     Shared/Cocoa/AnnotatedMachSendRight.mm
@@ -564,6 +562,8 @@ list(APPEND WebKit_SOURCES
     UIProcess/WebAuthentication/fido/CtapAuthenticator.cpp
     UIProcess/WebAuthentication/fido/CtapCcidDriver.cpp
     UIProcess/WebAuthentication/fido/CtapHidDriver.cpp
+
+    UIProcess/mac/_WKWebViewTextInputNotifications.mm
 
     WebProcess/Inspector/ServiceWorkerDebuggableFrontendChannel.cpp
     WebProcess/Inspector/ServiceWorkerDebuggableProxy.cpp
@@ -1936,7 +1936,6 @@ list(APPEND WebKit_PRIVATE_HEADERS
     Shared/API/Cocoa/WKRemoteObjectCoder.h
     Shared/API/Cocoa/_WKDragActionsInternal.h
     Shared/API/Cocoa/_WKFrameHandleInternal.h
-    Shared/API/Cocoa/_WKHitTestResultInternal.h
     Shared/API/Cocoa/_WKRemoteObjectInterfaceInternal.h
     Shared/API/Cocoa/_WKRemoteObjectRegistryInternal.h
     Shared/API/Cocoa/_WKRenderingProgressEventsInternal.h
@@ -2016,6 +2015,7 @@ list(APPEND WebKit_PRIVATE_HEADERS
     UIProcess/API/Cocoa/_WKFeatureInternal.h
     UIProcess/API/Cocoa/_WKFrameTreeNodeInternal.h
     UIProcess/API/Cocoa/_WKGeolocationPositionInternal.h
+    UIProcess/API/Cocoa/_WKHitTestResultInternal.h
     UIProcess/API/Cocoa/_WKInspectorConfigurationInternal.h
     UIProcess/API/Cocoa/_WKInspectorDebuggableInfoInternal.h
     UIProcess/API/Cocoa/_WKInspectorExtensionInternal.h

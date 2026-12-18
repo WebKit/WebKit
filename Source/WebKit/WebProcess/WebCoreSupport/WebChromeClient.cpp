@@ -65,7 +65,7 @@
 #include "WebExtensionControllerProxy.h"
 #include "WebFrame.h"
 #include "WebFullScreenManager.h"
-#include "WebHitTestResultData.h"
+#include "WebHitTestResultDataWebProcess.h"
 #include "WebImage.h"
 #include "WebLocalFrameLoaderClient.h"
 #include "WebOpenPanelResultListener.h"
@@ -1052,7 +1052,7 @@ void WebChromeClient::mouseDidMoveOverElement(const HitTestResult& hitTestResult
         return;
 
     // Notify the UIProcess.
-    WebHitTestResultData webHitTestResultData(hitTestResult, toolTip);
+    auto webHitTestResultData = makeWebHitTestResultData(hitTestResult, toolTip);
     webHitTestResultData.elementBoundingBox = webHitTestResultData.elementBoundingBox.toRectWithExtentsClippedToNumericLimits();
     page->send(Messages::WebPageProxy::MouseDidMoveOverElement(webHitTestResultData, wkModifiers));
 }

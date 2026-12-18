@@ -25,7 +25,6 @@
 
 #pragma once
 
-#import "APIContentRuleListStore.h"
 #import "ScriptTrackingPrivacyFilter.h"
 #import <wtf/CompletionHandler.h>
 #import <wtf/ContinuousApproximateTime.h>
@@ -50,7 +49,6 @@ OBJC_CLASS NSError;
 OBJC_CLASS WPHighValueFraudTargetDomainsList;
 OBJC_CLASS WKWebPrivacyNotificationListener;
 OBJC_CLASS NSURLSession;
-OBJC_CLASS WKContentRuleList;
 
 namespace WebCore {
 class ResourceRequest;
@@ -208,75 +206,6 @@ private:
     unsigned m_initialRequestCount { 0 };
     bool m_didReceiveInitialData { false };
     bool m_hasInjectedDomainsForTesting { false };
-};
-
-template<typename... Arguments>
-class WebPrivacyContentRuleListController {
-public:
-    using PrepareCompletionHandler = CompletionHandler<void(WKContentRuleList *, Arguments...)>;
-
-    virtual ~WebPrivacyContentRuleListController() = default;
-
-    void prepare(PrepareCompletionHandler&& completionHandler)
-    {
-        RELEASE_ASSERT(RunLoop::isMain());
-        if (!canRequestContentRuleList()) {
-            completionHandler(nullptr, Arguments { }...);
-            return;
-        }
-
-        m_pendingCompletionHandlers.append(WTF::move(completionHandler));
-        if (m_pendingCompletionHandlers.size() > 1)
-            return;
-
-        requestContentRuleList([this](WKContentRuleList *list, Arguments... arguments) {
-            for (auto& completionHandler : std::exchange(m_pendingCompletionHandlers, { }))
-                completionHandler(list, arguments...);
-        });
-    }
-
-private:
-    virtual bool canRequestContentRuleList() const = 0;
-    virtual void requestContentRuleList(PrepareCompletionHandler&&) = 0;
-
-    Vector<PrepareCompletionHandler, 1> m_pendingCompletionHandlers;
-};
-
-class ResourceMonitorURLsController : public WebPrivacyContentRuleListController<bool> {
-public:
-    NODELETE static ResourceMonitorURLsController& singleton();
-
-    void getSource(CompletionHandler<void(String&&)>&&);
-
-    void setContentRuleListStore(API::ContentRuleListStore&);
-    API::ContentRuleListStore* contentRuleListStore() const LIFETIME_BOUND { return m_contentRuleListStore; }
-
-private:
-    friend class NeverDestroyed<ResourceMonitorURLsController, MainRunLoopAccessTraits>;
-    ResourceMonitorURLsController() = default;
-
-    bool canRequestContentRuleList() const final;
-    void requestContentRuleList(PrepareCompletionHandler&&) final;
-
-    RefPtr<API::ContentRuleListStore> m_contentRuleListStore;
-};
-
-#define HAVE_RESOURCE_MONITOR_URLS_GET_SOURCE 1
-
-class TrackingPreventionContentRuleListController : public ListDataControllerBase, public WebPrivacyContentRuleListController<> {
-public:
-    NODELETE static TrackingPreventionContentRuleListController& singleton();
-
-private:
-    friend class NeverDestroyed<TrackingPreventionContentRuleListController, MainRunLoopAccessTraits>;
-    TrackingPreventionContentRuleListController() = default;
-
-    bool hasCachedListData() const final { return false; }
-    void updateList(CompletionHandler<void()>&& completionHandler) final { completionHandler(); }
-    unsigned resourceTypeValue() const final;
-
-    bool canRequestContentRuleList() const final;
-    void requestContentRuleList(PrepareCompletionHandler&&) final;
 };
 
 class ConsistentPrivacyQuirkController : public ListDataController<ConsistentPrivacyQuirkController, ScriptTrackingPrivacyRules> {

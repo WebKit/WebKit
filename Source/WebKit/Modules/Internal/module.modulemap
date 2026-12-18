@@ -348,13 +348,13 @@ module WebKit_Internal [system] {
 
     module WebBackForwardListFrameItem {
         requires cplusplus20
-        header "../../Shared/WebBackForwardListFrameItem.h"
+        header "../../UIProcess/WebBackForwardListFrameItem.h"
         export *
     }
 
     module WebBackForwardListItem {
         requires cplusplus20
-        header "../../Shared/WebBackForwardListItem.h"
+        header "../../UIProcess/WebBackForwardListItem.h"
         export *
     }
 

@@ -47,7 +47,7 @@
 #import "WebEventConversion.h"
 #import "WebEventPhase.h"
 #import "WebFrame.h"
-#import "WebHitTestResultData.h"
+#import "WebHitTestResultDataWebProcess.h"
 #import "WebImage.h"
 #import "WebInspectorBackend.h"
 #import "WebKeyboardEvent.h"
@@ -873,7 +873,7 @@ void WebPage::performImmediateActionHitTestAtLocation(WebCore::FrameIdentifier f
         HitTestRequest::Type::AllowChildFrameContent,
     });
 
-    WebHitTestResultData immediateActionResult(hitTestResult, { });
+    auto immediateActionResult = makeWebHitTestResultData(hitTestResult, false);
 
     // The UI process will hit-test again in the remote frame's process, so this one must not act on the hit test.
     auto subframe = EventHandler::subframeForTargetNode(protect(hitTestResult.targetNode()).get());

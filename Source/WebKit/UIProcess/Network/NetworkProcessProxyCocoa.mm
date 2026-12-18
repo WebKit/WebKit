@@ -46,6 +46,7 @@
 #endif
 
 #if ENABLE(ADVANCED_PRIVACY_PROTECTIONS)
+#import "WebPrivacyContentRuleListController.h"
 #import "WebPrivacyHelpers.h"
 #endif
 
