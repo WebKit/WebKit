@@ -29,6 +29,8 @@
 #import "Helpers/PlatformUtilities.h"
 #import "Helpers/cocoa/TestNavigationDelegate.h"
 #import "Helpers/cocoa/TestWKWebView.h"
+#import <WebKit/WKPreferencesPrivate.h>
+#import <WebKit/_WKFeature.h>
 #import <wtf/text/MakeString.h>
 
 @interface LoadingMessageHandler : NSObject <WKScriptMessageHandler>
@@ -216,6 +218,76 @@ TEST(WebKit, NavigateToInFlightPrefetchWithErrorResponse)
         EXPECT_EQ(static_cast<NSHTTPURLResponse *>(response).statusCode, 200);
         EXPECT_WK_STREQ(@"text/html", response.MIMEType);
     }
+}
+
+TEST(WebKit, NavigateToInFlightPrefetchWithNetworkError)
+{
+    static constexpr auto main =
+        "<script type='speculationrules'>{\"prefetch\":[{\"source\":\"list\",\"urls\":[\"/product\"]}]}</script>"
+        "<a id='link' href='/product'>link</a>"_s;
+
+    std::optional<Connection> prefetchConnection;
+    bool failPrefetchRequests = false;
+    size_t nonPrefetchProductRequests = 0;
+    HTTPServer server(HTTPServer::UseCoroutines::Yes, [&](Connection connection) -> ConnectionTask {
+        while (true) {
+            auto request = co_await connection.awaitableReceiveHTTPRequest();
+            auto path = HTTPServer::parsePath(request);
+            if (path == "/product"_s) {
+                if (contains(request.span(), "Sec-Purpose: prefetch"_span)) {
+                    if (failPrefetchRequests) {
+                        connection.terminate();
+                        co_return;
+                    }
+                    prefetchConnection = connection;
+                    co_return;
+                }
+                ++nonPrefetchProductRequests;
+                co_await connection.awaitableSend(HTTPResponse({ { "Content-Type"_s, "text/html"_s } }, "<html><body>FALLBACK_OK</body></html>"_s).serialize());
+                continue;
+            }
+            co_await connection.awaitableSend(HTTPResponse(main).serialize());
+        }
+    }, HTTPServer::Protocol::Https);
+
+    RetainPtr configuration = adoptNS([WKWebViewConfiguration new]);
+    for (_WKFeature *feature in [WKPreferences _features]) {
+        if ([feature.key isEqualToString:@"SpeculationRulesPrefetchEnabled"]) {
+            [[configuration preferences] _setEnabled:YES forFeature:feature];
+            break;
+        }
+    }
+    RetainPtr webView = adoptNS([[TestWKWebView alloc] initWithFrame:CGRectMake(0, 0, 320, 500) configuration:configuration.get()]);
+    RetainPtr delegate = adoptNS([TestNavigationDelegate new]);
+    [delegate allowAnyTLSCertificate];
+    [webView setNavigationDelegate:delegate.get()];
+
+    [webView loadRequest:server.request()];
+    [delegate waitForDidFinishNavigation];
+    while (!prefetchConnection)
+        TestWebKitAPI::Util::spinRunLoop();
+
+    __block bool failedProvisional = false;
+    __block bool finished = false;
+    delegate.get().didFailProvisionalNavigation = ^(WKWebView *, WKNavigation *, NSError *) {
+        failedProvisional = true;
+    };
+    delegate.get().didFinishNavigation = ^(WKWebView *, WKNavigation *) {
+        finished = true;
+    };
+
+    [webView evaluateJavaScript:@"document.getElementById('link').click()" completionHandler:nil];
+    [delegate waitForDidStartProvisionalNavigation];
+
+    // Terminate the prefetch connection (and any CFNetwork retry of the prefetch request) to trigger a network error.
+    failPrefetchRequests = true;
+    prefetchConnection->terminate();
+
+    TestWebKitAPI::Util::run(&finished);
+    EXPECT_FALSE(failedProvisional);
+    EXPECT_EQ(nonPrefetchProductRequests, 1u);
+    EXPECT_WK_STREQ(@"/product", [webView URL].path);
+    EXPECT_WK_STREQ(@"FALLBACK_OK", [webView stringByEvaluatingJavaScript:@"document.body.innerText"]);
 }
 
 } // namespace TestWebKitAPI
