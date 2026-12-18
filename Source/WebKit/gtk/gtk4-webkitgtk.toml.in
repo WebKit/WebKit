@@ -44,6 +44,7 @@ content_files = [
     "environment-variables.md",
     "profiling.md",
     "remote-inspector.md",
+    "sanitizers.md",
     "migrating-to-webkitgtk-6.0.md"
 ]
 

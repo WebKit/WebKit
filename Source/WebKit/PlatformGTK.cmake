@@ -636,6 +636,7 @@ GI_DOCGEN(WebKit${WEBKITGTK_API_INFIX} gtk/gtk${GTK_API_VERSION}-webkitgtk.toml.
         glib/environment-variables.md
         glib/profiling.md
         glib/remote-inspector.md
+        glib/sanitizers.md
 )
 
 if (ENABLE_2022_GLIB_API)

@@ -1,0 +1,50 @@
+Title: Sanitizers
+Slug: sanitizers
+
+# Instructions to build with ASAN/TSAN and do memory/threading profiling
+
+Assuming one uses [SDK](https://github.com/Igalia/wkdev-sdk), nowadays, building
+with ASAN [[1]](https://clang.llvm.org/docs/AddressSanitizer.html)[[2]](https://github.com/google/sanitizers/wiki/AddressSanitizer)
+or TSAN [[1]](https://clang.llvm.org/docs/ThreadSanitizer.html)[[2]](https://github.com/google/sanitizers/wiki#threadsanitizer)
+is as easy as passing `--asan` or `--tsan` to `build-webkit`:
+
+```
+Tools/Scripts/build-webkit --wpe --release --asan
+Tools/Scripts/build-webkit --wpe --debug --asan
+Tools/Scripts/build-webkit --wpe --debug --tsan
+Tools/Scripts/build-webkit --gtk --debug --asan
+Tools/Scripts/build-webkit --gtk --debug --tsan
+(...)
+```
+
+Then, all the build artifacts can be used as usual.
+
+Please note, however, that **ASAN and TSAN cannot be enabled in the same build.**
+Also, it's worth to keep in mind that both release and debug builds can be used. The
+release one matters especially for TSAN.
+
+## Workarounds
+
+Depending on whether one uses Clang or GCC, Swift or non-Swift builds etc. the
+ASAN/TSAN build may require some workarounds:
+
+- if the Clang from Swift is used:
+```
+Tools/Scripts/build-webkit --wpe --debug --tsan --cmakeargs="\
+  -DENABLE_INTROSPECTION=OFF -DENABLE_DOCUMENTATION=OFF \
+  -DCMAKE_C_STANDARD_LIBRARIES='-L/opt/swift/usr/lib/swift/linux -Wl,-rpath,/opt/swift/usr/lib/swift/linux -ldispatch -lBlocksRuntime' \
+  -DCMAKE_CXX_STANDARD_LIBRARIES='-L/opt/swift/usr/lib/swift/linux -Wl,-rpath,/opt/swift/usr/lib/swift/linux -ldispatch -lBlocksRuntime'"
+```
+- if GCC is used:
+```
+CFLAGS="-Wno-error=type-limits -Wno-error=unused-variable -Wno-error=tsan -Wno-error=unknown-pragmas"
+CXXFLAGS="-Wno-error=type-limits -Wno-error=unused-variable -Wno-error=tsan -Wno-error=unknown-pragmas"
+```
+- if one encounters problems related to sanbxoing during runtime:
+    - `WEBKIT_DISABLE_SANDBOX_THIS_IS_DANGEROUS=1`
+- if one encounters runtime ASAN problems:
+    - `ASAN_OPTIONS=detect_stack_use_after_return=0`
+    - `ASAN_OPTIONS=detect_leaks=0`
+- if one encounters runtime TSAN problems:
+    - `TSAN_OPTIONS=halt_on_error=1`
+    - `TSAN_OPTIONS=suppressions=/path/to/file`

@@ -39,5 +39,6 @@ content_files = [
     "environment-variables.md",
     "profiling.md",
     "remote-inspector.md",
+    "sanitizers.md",
     "android.md",
 ]

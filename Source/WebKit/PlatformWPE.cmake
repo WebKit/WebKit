@@ -741,6 +741,7 @@ GI_DOCGEN(WPEWebKit wpe/wpewebkit.toml.in
         glib/environment-variables.md
         glib/profiling.md
         glib/remote-inspector.md
+        glib/sanitizers.md
 )
 
 GI_INTROSPECT(WPEWebProcessExtension ${WPE_API_VERSION} wpe/webkit-web-process-extension.h
