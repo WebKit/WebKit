@@ -1,0 +1,147 @@
+<!-- webkit-test-runner [ IPCTestingAPIEnabled=true ] -->
+<p>This test passes if the GPU process does not crash.</p>
+<script>
+// The GPU process can be made to replay one display list holding a Ref<Filter> on two threads at
+// once: the main thread (RemoteSnapshot::applyFrame, reached through
+// WebProcessProxy::CompleteDisplayOnlyImage) and the RemoteRenderingBackend work queue
+// (RemoteGraphicsContext::DrawDisplayList). Both land in FELightingSoftwareApplier::apply on the
+// same FELighting, which takes a reference to the LightSource it owns and used to store per-apply
+// state on it. With a non-atomically reference counted LightSource that is a use-after-free.
+if (window.testRunner) {
+	testRunner.dumpAsText();
+	testRunner.waitUntilDone();
+}
+
+const W = 256;    // filter region size, in px
+const N = 400;    // DrawDisplayList(D) items per snapshot frame (main-thread applies)
+const SNAPS = 3;  // snapshots, i.e. main-thread replays
+const FLOOD_MS = 2000;
+
+// Identifiers have to be fresh on every load: a repeated run talks to the same GPU process, and
+// reusing an identifier it already knows wedges the new stream connection.
+let nextID = 0x10000 + Math.floor(Math.random() * 0x10000);
+function genID() { return nextID++; }
+function sleep(ms) { return new Promise(resolve => setTimeout(resolve, ms)); }
+
+async function main() {
+	if (!window.IPC)
+		return;
+
+	const { CoreIPC, StreamConnection, StreamConnectionInterface, sRGBColorSpace } = await import('./coreipc.js');
+	const sRGB = sRGBColorSpace();
+
+	// A stream connection with a long send timeout, so a full ring buffer paces the flood below
+	// instead of dropping its messages.
+	const pair = IPC.createStreamClientConnection(14, 60);
+	const sc = Object.create(StreamConnection.prototype);
+	sc.handle = pair[1];
+	sc.connection = pair[0];
+	sc.connection.open();
+	const newInterface = (name, identifier) => new StreamConnectionInterface(name, identifier, sc.connection);
+
+	// A frame created in this process has FrameIdentifier = (ProcessIdentifier << 32) | n, which is
+	// how the snapshot identifier below gets a process identifier WebProcessProxy will accept.
+	const frame = document.createElement('iframe');
+	document.body.appendChild(frame);
+	await sleep(20);
+	const processIdentifier = Number(BigInt(frame.contentWindow.IPC.frameID[0]) >> 32n);
+	frame.remove();
+
+	const renderingBackendIdentifier = genID();
+	CoreIPC.GPU.GPUConnectionToWebProcess.CreateRenderingBackend(0, { renderingBackendIdentifier, connectionHandle: sc });
+	const remoteBackend = newInterface('RemoteRenderingBackend', renderingBackendIdentifier);
+
+	// One decoded Ref<Filter>: SVGFilterRenderer [FEFlood -> FEDiffuseLighting{PointLightSource}],
+	// software rendering only so that FELightingSoftwareApplier is the applier that runs.
+	const color = rgba => ({ data: { optionalValue: { isSemantic: false, usesFunctionSerialization: false,
+		data: { variantType: 'WebCore::PackedColor::RGBA', variant: { value: rgba >>> 0 } } } } });
+	const filter = { subclasses: { variantType: 'WebCore::SVGFilterRenderer', variant: {
+		primitiveUnits: 1,
+		expression: { alias: [ { index: 0, level: 1, geometry: { } }, { index: 1, level: 0, geometry: { } } ] },
+		effects: [
+			{ subclasses: { variantType: 'WebCore::FEFlood', variant: {
+				floodColor: color(0x40FF80C0), floodOpacity: 0.6, operatingColorSpace: sRGB } } },
+			{ subclasses: { variantType: 'WebCore::FEDiffuseLighting', variant: {
+				lightingColor: color(0xFFFFFFFF), surfaceScale: 3, diffuseConstant: 1,
+				kernelUnitLengthX: 1, kernelUnitLengthY: 1,
+				lightSource: { subclasses: { variantType: 'WebCore::PointLightSource', variant: { position: { x: 10, y: 20, z: 30 } } } },
+				operatingColorSpace: sRGB } }
+			},
+		],
+		geometry: { 
+			referenceBox: { location: { x: 0, y: 0 }, size: { width: W, height: W } },
+			filterRegion: { location: { x: 0, y: 0 }, size: { width: W, height: W } },
+			scale: { width: 1, height: 1 } },
+			filterRenderingModes: 1 /* Software */, renderingOptions: 0,
+			renderingResourceIdentifierIfExists: { },
+ 		}
+  	} };
+
+	// Display list D = [ DrawFilteredImageBuffer(filter) ].
+	const recorder = genID();
+	const D = genID();
+	remoteBackend.CreateDisplayListRecorder({ identifier: recorder });
+	newInterface('RemoteGraphicsContext', recorder).DrawFilteredImageBuffer({
+		sourceImageIdentifier: { },
+		sourceImageRect: { location: { x: 0, y: 0 }, size: { width: W, height: W } },
+		filter,
+	});
+	remoteBackend.SinkDisplayListRecorderIntoDisplayList({ identifier: recorder, displayListIdentifier: D });
+
+	// An unaccelerated image buffer whose RemoteGraphicsContext replays D on the work queue.
+	const imageBuffer = genID();
+	const imageBufferContext = genID();
+	remoteBackend.CreateImageBuffer({
+		logicalSize: { width: W, height: W }, renderingMode: 0 /* Unaccelerated */, renderingPurpose: 0,
+		resolutionScale: 1.0, colorSpace: sRGB,
+		bufferFormat: { pixelFormat: 3, useLosslessCompression: 0 },
+		identifier: imageBuffer, contextIdentifier: imageBufferContext,
+	});
+	const workQueueContext = newInterface('RemoteGraphicsContext', imageBufferContext);
+ 
+ 	// Snapshots whose root frame display list is N x DrawDisplayList(D).
+	const snapshots = [];
+	for (let i = 0; i < SNAPS; ++i) {
+		const snapshotIdentifier = { alias: { object: { high: 0x11220000 + genID(), low: 0x77880000 + genID() }, processIdentifier } };
+		const rootFrameIdentifier = genID();
+		const snapshotRecorder = genID();
+
+		remoteBackend.CreateSnapshot({ snapshotIdentifier, rootFrameIdentifier, size: { width: W, height: W } });
+		remoteBackend.CreateSnapshotRecorder({ identifier: snapshotRecorder, snapshotIdentifier });
+
+		const snapshotContext = newInterface('RemoteGraphicsContext', snapshotRecorder);
+		for (let j = 0; j < N; ++j)
+			snapshotContext.DrawDisplayList({ identifier: D });
+
+		remoteBackend.SinkSnapshotRecorderIntoSnapshotFrame({ identifier: snapshotRecorder, frameIdentifer: rootFrameIdentifier }, () => { });
+		snapshots.push({ snapshotIdentifier, rootFrameIdentifier });
+	}
+	// Let the recordings be consumed before asking for the main-thread replay.
+	await sleep(300);
+
+	// Thread A: the GPU process main thread replays the snapshot frames.
+	for (const snapshot of snapshots) {
+		CoreIPC.UI.WebProcessProxy.CompleteDisplayOnlyImage(0, {
+			pageID: IPC.pageID,
+			imageIdentifier: snapshot.snapshotIdentifier,
+			rootFrameIdentifier: snapshot.rootFrameIdentifier,
+			scale: 1,
+			colorSpace: sRGB,
+ 		}, () => { });
+	}
+ 
+ 	// Thread B: flood the backend work queue with replays of the same list.
+	const deadline = performance.now() + FLOOD_MS;
+	while (performance.now() < deadline) {
+		for (let i = 0; i < 16; ++i)
+			workQueueContext.DrawDisplayList({ identifier: D });
+	}
+
+	await sleep(500);
+	sc.connection.invalidate();
+}
+
+setTimeout(() => {
+	main().catch(() => { }).finally(() => window.testRunner?.notifyDone());
+}, 0);
+</script>

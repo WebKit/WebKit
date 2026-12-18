@@ -6,7 +6,7 @@
  * Copyright (C) 2010 Zoltan Herczeg <zherczeg@webkit.org>
  * Copyright (C) 2011 University of Szeged
  * Copyright (C) 2011 Renata Hodovan <reni@webkit.org>
- * Copyright (C) 2021-2023 Apple Inc. All rights reserved.
+ * Copyright (C) 2021-2026 Apple Inc. All rights reserved.
  * Copyright (C) 2014 Google Inc. All rights reserved.
  *
  * Redistribution and use in source and binary forms, with or without
@@ -73,12 +73,12 @@ void SpotLightSource::initPaintingData(const Filter& filter, const FilterImage& 
     auto pointsAt = filter.resolvedPoint3D(m_pointsAt);
 
     auto absolutePosition = filter.scaledByFilterScale(position.xy());
-    m_bufferPosition.setXY(result.mappedAbsolutePoint(absolutePosition));
+    paintingData.bufferPosition.setXY(result.mappedAbsolutePoint(absolutePosition));
 
     // To scale Z, map a point offset from position in the x direction by z.
     auto absoluteMappedZ = filter.scaledByFilterScale(FloatPoint { position.x() + position.z(), position.y() });
-    m_bufferPosition.setZ(result.mappedAbsolutePoint(absoluteMappedZ).x() - m_bufferPosition.x());
-    
+    paintingData.bufferPosition.setZ(result.mappedAbsolutePoint(absoluteMappedZ).x() - paintingData.bufferPosition.x());
+
     paintingData.directionVector = pointsAt - position;
     paintingData.directionVector.normalize();
 
@@ -99,9 +99,9 @@ void SpotLightSource::initPaintingData(const Filter& filter, const FilterImage& 
 LightSource::ComputedLightingData SpotLightSource::computePixelLightingData(const PaintingData& paintingData, int x, int y, float z) const
 {
     FloatPoint3D lightVector = {
-        m_bufferPosition.x() - x,
-        m_bufferPosition.y() - y,
-        m_bufferPosition.z() - z
+        paintingData.bufferPosition.x() - x,
+        paintingData.bufferPosition.y() - y,
+        paintingData.bufferPosition.z() - z
     };
     float lightVectorLength = lightVector.length();
 

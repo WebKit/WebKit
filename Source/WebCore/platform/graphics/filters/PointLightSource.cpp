@@ -5,7 +5,7 @@
  * Copyright (C) 2010 Zoltan Herczeg <zherczeg@webkit.org>
  * Copyright (C) 2011 University of Szeged
  * Copyright (C) 2011 Renata Hodovan <reni@webkit.org>
- * Copyright (C) 2021-2022 Apple Inc. All rights reserved.
+ * Copyright (C) 2021-2026 Apple Inc. All rights reserved.
  *
  * Redistribution and use in source and binary forms, with or without
  * modification, are permitted provided that the following conditions
@@ -54,23 +54,23 @@ bool PointLightSource::operator==(const PointLightSource& other) const
     return LightSource::operator==(other) && m_position == other.m_position;
 }
 
-void PointLightSource::initPaintingData(const Filter& filter, const FilterImage& result, PaintingData&) const
+void PointLightSource::initPaintingData(const Filter& filter, const FilterImage& result, PaintingData& paintingData) const
 {
     auto position = filter.resolvedPoint3D(m_position);
     auto absolutePosition = filter.scaledByFilterScale(position.xy());
-    m_bufferPosition.setXY(result.mappedAbsolutePoint(absolutePosition));
+    paintingData.bufferPosition.setXY(result.mappedAbsolutePoint(absolutePosition));
 
     // To scale Z, map a point offset from position in the x direction by z.
     auto absoluteMappedZ = filter.scaledByFilterScale(FloatPoint { position.x() + position.z(), position.y() });
-    m_bufferPosition.setZ(result.mappedAbsolutePoint(absoluteMappedZ).x() - m_bufferPosition.x());
+    paintingData.bufferPosition.setZ(result.mappedAbsolutePoint(absoluteMappedZ).x() - paintingData.bufferPosition.x());
 }
 
 LightSource::ComputedLightingData PointLightSource::computePixelLightingData(const PaintingData& paintingData, int x, int y, float z) const
 {
     FloatPoint3D lightVector = {
-        m_bufferPosition.x() - x,
-        m_bufferPosition.y() - y,
-        m_bufferPosition.z() - z
+        paintingData.bufferPosition.x() - x,
+        paintingData.bufferPosition.y() - y,
+        paintingData.bufferPosition.z() - z
     };
 
     return { lightVector, paintingData.initialLightingData.colorVector, lightVector.length() };
