@@ -30,6 +30,7 @@
 #include <WebCore/ContextDestructionObserver.h>
 #include <WebCore/WebCoreOpaqueRoot.h>
 #include <atomic>
+#include <wtf/Lock.h>
 #include <wtf/LoggerHelper.h>
 #include <wtf/TZoneMalloc.h>
 #include <wtf/WeakPtr.h>
@@ -127,7 +128,8 @@ private:
     uint64_t m_logIdentifier { 0 };
 #endif
     WeakPtr<TrackListBase, WeakPtrImplWithEventTargetData> m_trackList;
-    RefPtr<TrackOpaqueRoot> m_trackOpaqueRoot;
+    RefPtr<TrackOpaqueRoot> m_trackOpaqueRoot WTF_GUARDED_BY_LOCK(m_trackOpaqueRootLock);
+    mutable Lock m_trackOpaqueRootLock;
     size_t m_clientRegistrationId { 0 };
 };
 
