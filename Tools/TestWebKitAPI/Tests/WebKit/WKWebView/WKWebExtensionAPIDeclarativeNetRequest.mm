@@ -3627,6 +3627,8 @@ TEST(WKWebExtensionAPIDeclarativeNetRequest, RuleConversionWithRedirect)
 
     testRedirect(@{ @"regexSubstitution": @"" }, nil);
     testRedirect(@{ @"regexSubstitution": @[ ] }, nil);
+    testRedirect(@{ @"regexSubstitution": @"javascript:alert(1)" }, nil);
+    testRedirect(@{ @"regexSubstitution": @"JaVaScRiPt:alert(1)" }, nil);
     testRedirect(@{ @"regexSubstitution": @"http://example.com/\\1" }, @{ @"regex-substitution": @"http://example.com/\\1" });
 
     testRedirect(@{ @"transform": @"" }, nil);

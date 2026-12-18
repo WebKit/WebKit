@@ -295,8 +295,11 @@ Expected<RedirectAction, std::error_code> RedirectAction::parse(const JSON::Obje
         return RedirectAction { ExtensionPathAction { WTF::move(extensionPath) } };
     }
 
-    if (auto regexSubstitution = redirect->getString("regex-substitution"_s); !!regexSubstitution)
+    if (auto regexSubstitution = redirect->getString("regex-substitution"_s); !!regexSubstitution) {
+        if (URL { regexSubstitution }.protocolIsJavaScript())
+            return makeUnexpected(ContentExtensionError::JSONRedirectToJavaScriptURL);
         return RedirectAction { RegexSubstitutionAction { WTF::move(regexSubstitution), urlFilter } };
+    }
 
     if (auto transform = redirect->getObject("transform"_s)) {
         auto parsedTransform = URLTransformAction::parse(*transform);
@@ -469,7 +472,7 @@ void RedirectAction::RegexSubstitutionAction::applyToURL(URL& url) const
         substitution = makeStringByReplacingAll(substitution, makeString('\\', i), valueToWTFString(getArrayValue(result, i)));
 
     URL replacementURL(substitution);
-    if (replacementURL.isValid())
+    if (replacementURL.isValid() && !replacementURL.protocolIsJavaScript())
         url = WTF::move(replacementURL);
 }
 

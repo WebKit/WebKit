@@ -431,6 +431,13 @@ using namespace WebKit;
 
                 return nil;
             }
+
+            if (URL { String { regexSubstitutionString } }.protocolIsJavaScript()) {
+                if (outErrorString)
+                    *outErrorString = [[NSString alloc] initWithFormat:@"Rule with id %ld is invalid. `redirect` specified a `javascript:` `regexSubstitution`.", (long)_ruleID];
+
+                return nil;
+            }
         }
 
         if (extensionPathString && ![extensionPathString hasPrefix:@"/"]) {
