@@ -645,7 +645,18 @@ struct StaticScratchRegisterAllocator {
     static_assert(noOverlap(registers...));
     static_assert((std::is_same_v<decltype(registers), typename RegisterBank::RegisterType> && ...), "Every reserved register must belong to the bank being allocated from");
 
-    static constexpr size_t size = RegisterBank::numberOfRegisters - sizeof...(registers);
+    static constexpr size_t computeSize()
+    {
+        size_t count = 0;
+        for (unsigned index = 0; index < RegisterBank::numberOfRegisters; ++index) {
+            auto reg = RegisterBank::toRegister(index);
+            if (!MacroAssembler::isCalleeSaved(reg) && noOverlap(registers..., reg))
+                ++count;
+        }
+        return count;
+    }
+
+    static constexpr size_t size = computeSize();
     using ArrayType = std::array<typename RegisterBank::RegisterType, size>;
 
     static constexpr ArrayType constructScratchRegisters()
@@ -654,7 +665,7 @@ struct StaticScratchRegisterAllocator {
         unsigned resultIndex = 0;
         for (unsigned index = 0; index < RegisterBank::numberOfRegisters; ++index) {
             auto reg = RegisterBank::toRegister(index);
-            if (noOverlap(registers..., reg))
+            if (!MacroAssembler::isCalleeSaved(reg) && noOverlap(registers..., reg))
                 array[resultIndex++] = reg;
         }
         return array;
@@ -665,6 +676,14 @@ struct StaticScratchRegisterAllocator {
 
 template<typename RegisterBank, auto... registers>
 inline constexpr auto allocatedScratchRegisters = StaticScratchRegisterAllocator<RegisterBank, registers...>::values;
+
+template<size_t index, size_t size>
+constexpr GPRReg optionalScratchRegister(const std::array<GPRReg, size>& registers)
+{
+    if constexpr (index < size)
+        return registers[index];
+    return InvalidGPRReg;
+}
 
 #endif // ENABLE(ASSEMBLER)
 

@@ -5684,6 +5684,7 @@ struct GetByRegisters<false, false> {
     static constexpr GPRReg scratch1GPR = BaselineJITRegisters::GetById::scratch1GPR;
     static constexpr GPRReg scratch2GPR = BaselineJITRegisters::GetById::scratch2GPR;
     static constexpr GPRReg scratch3GPR = BaselineJITRegisters::GetById::scratch3GPR;
+    static constexpr GPRReg scratch4GPR = BaselineJITRegisters::GetById::scratch4GPR;
     static constexpr GPRReg resultGPR = BaselineJITRegisters::GetById::resultGPR;
 };
 
@@ -5695,7 +5696,15 @@ struct GetByRegisters<false, true> {
     static constexpr GPRReg scratch1GPR = BaselineJITRegisters::GetByIdWithThis::scratch1GPR;
     static constexpr GPRReg scratch2GPR = BaselineJITRegisters::GetByIdWithThis::scratch2GPR;
     static constexpr GPRReg scratch3GPR = BaselineJITRegisters::GetByIdWithThis::scratch3GPR;
+    static constexpr GPRReg scratch4GPR = BaselineJITRegisters::GetByIdWithThis::scratch4GPR;
     static constexpr GPRReg resultGPR = BaselineJITRegisters::GetByIdWithThis::resultGPR;
+};
+
+struct SharedByIdRegisters {
+    static constexpr GPRReg baseGPR = BaselineJITRegisters::GetById::baseGPR;
+    static constexpr GPRReg resultGPR = BaselineJITRegisters::GetById::resultGPR;
+    static_assert(baseGPR == BaselineJITRegisters::GetByIdWithThis::baseGPR);
+    static_assert(resultGPR == BaselineJITRegisters::GetByIdWithThis::resultGPR);
 };
 
 template<>
@@ -5721,35 +5730,48 @@ struct GetByRegisters<true, true> {
     static constexpr GPRReg resultGPR = BaselineJITRegisters::GetByValWithThis::resultGPR;
 };
 
-static void emitPolyProtoAccessChainCheck(CCallHelpers& jit, GPRReg baseGPR, GPRReg holderGPR, GPRReg indexGPR, GPRReg scratchGPR, bool checkChainEnds, CCallHelpers::JumpList& fallThrough)
+static void emitPolyProtoAccessChainCheck(CCallHelpers& jit, GPRReg baseGPR, GPRReg holderGPR, GPRReg indexGPR, GPRReg structureGPR, GPRReg chainEndGPR, bool checkChainEnds, CCallHelpers::JumpList& fallThrough)
 {
+    ASSERT(noOverlap(baseGPR, holderGPR, indexGPR, structureGPR, GPRInfo::handlerGPR));
+    ASSERT(chainEndGPR == InvalidGPRReg || noOverlap(baseGPR, holderGPR, indexGPR, structureGPR, chainEndGPR, GPRInfo::handlerGPR));
+
     JIT_COMMENT(jit, "check poly proto access chain");
     jit.move(baseGPR, holderGPR);
+    if (checkChainEnds)
+        jit.load32(CCallHelpers::Address(GPRInfo::handlerGPR, InlineCacheHandler::offsetOfStructureID()), structureGPR);
     jit.load32(CCallHelpers::Address(GPRInfo::handlerGPR, InlineCacheHandler::offsetOfPolyProtoAccessChainLength()), indexGPR);
     auto done = jit.branchTest32(CCallHelpers::Zero, indexGPR);
+    if (!checkChainEnds)
+        jit.load32(CCallHelpers::Address(GPRInfo::handlerGPR, InlineCacheHandler::offsetOfStructureID()), structureGPR);
     jit.negPtr(indexGPR);
+    if (chainEndGPR != InvalidGPRReg)
+        jit.loadPtr(CCallHelpers::Address(GPRInfo::handlerGPR, InlineCacheHandler::offsetOfPolyProtoAccessChainEnd()), chainEndGPR);
 
     auto loop = jit.label();
-    jit.emitLoadStructure(holderGPR, scratchGPR);
-    jit.loadValue(CCallHelpers::Address(scratchGPR, Structure::prototypeOffset()), scratchGPR);
-    auto hasMonoProto = jit.branchIfNotEmpty(scratchGPR);
-    jit.loadValue(CCallHelpers::Address(holderGPR, offsetRelativeToBase(knownPolyProtoOffset)), scratchGPR);
+    jit.emitNonNullDecodeZeroExtendedStructureID(structureGPR, structureGPR);
+    jit.loadValue(CCallHelpers::Address(structureGPR, Structure::prototypeOffset()), structureGPR);
+    auto hasMonoProto = jit.branchIfNotEmpty(structureGPR);
+    jit.loadValue(CCallHelpers::Address(holderGPR, offsetRelativeToBase(knownPolyProtoOffset)), structureGPR);
     hasMonoProto.link(&jit);
-    fallThrough.append(jit.branchIfNotCell(scratchGPR));
-    jit.move(scratchGPR, holderGPR);
+    fallThrough.append(jit.branchIfNotCell(structureGPR));
+    jit.move(structureGPR, holderGPR);
 
-    jit.loadPtr(CCallHelpers::Address(GPRInfo::handlerGPR, InlineCacheHandler::offsetOfPolyProtoAccessChainEnd()), scratchGPR);
-    jit.load32(CCallHelpers::BaseIndex(scratchGPR, indexGPR, CCallHelpers::TimesFour), scratchGPR);
-    fallThrough.append(jit.branch32(CCallHelpers::NotEqual, CCallHelpers::Address(holderGPR, JSCell::structureIDOffset()), scratchGPR));
+    if (chainEndGPR != InvalidGPRReg)
+        jit.load32(CCallHelpers::BaseIndex(chainEndGPR, indexGPR, CCallHelpers::TimesFour), structureGPR);
+    else {
+        jit.loadPtr(CCallHelpers::Address(GPRInfo::handlerGPR, InlineCacheHandler::offsetOfPolyProtoAccessChainEnd()), structureGPR);
+        jit.load32(CCallHelpers::BaseIndex(structureGPR, indexGPR, CCallHelpers::TimesFour), structureGPR);
+    }
+    fallThrough.append(jit.branch32(CCallHelpers::NotEqual, CCallHelpers::Address(holderGPR, JSCell::structureIDOffset()), structureGPR));
     jit.branchAdd64(CCallHelpers::NonZero, CCallHelpers::TrustedImm32(1), indexGPR).linkTo(loop, &jit);
 
     done.link(&jit);
     if (checkChainEnds) {
-        jit.emitLoadStructure(holderGPR, scratchGPR);
-        jit.loadValue(CCallHelpers::Address(scratchGPR, Structure::prototypeOffset()), scratchGPR);
-        auto endsWithMonoProto = jit.branchIfNotEmpty(scratchGPR);
-        jit.loadValue(CCallHelpers::Address(holderGPR, offsetRelativeToBase(knownPolyProtoOffset)), scratchGPR);
-        fallThrough.append(jit.branch64(CCallHelpers::NotEqual, scratchGPR, CCallHelpers::TrustedImm64(JSValue::ValueNull)));
+        jit.emitNonNullDecodeZeroExtendedStructureID(structureGPR, structureGPR);
+        jit.loadValue(CCallHelpers::Address(structureGPR, Structure::prototypeOffset()), structureGPR);
+        auto endsWithMonoProto = jit.branchIfNotEmpty(structureGPR);
+        jit.loadValue(CCallHelpers::Address(holderGPR, offsetRelativeToBase(knownPolyProtoOffset)), structureGPR);
+        fallThrough.append(jit.branch64(CCallHelpers::NotEqual, structureGPR, CCallHelpers::TrustedImm64(JSValue::ValueNull)));
         endsWithMonoProto.link(&jit);
     }
 }
@@ -5762,7 +5784,7 @@ static void emitGlobalProxyStructureCheck(CCallHelpers& jit, GPRReg baseGPR, GPR
 }
 
 // FIXME: We may need to implement it in offline asm eventually to share it with non JIT environment.
-template<bool ownProperty, bool withThis = false, bool viaGlobalProxy = false>
+template<bool ownProperty, bool withThis, bool viaGlobalProxy>
 static MacroAssemblerCodeRef<JITThunkPtrTag> getByIdLoadHandlerImpl()
 {
     CCallHelpers jit;
@@ -5798,7 +5820,7 @@ MacroAssemblerCodeRef<JITThunkPtrTag> getByIdWithThisLoadOwnPropertyHandler() { 
 MacroAssemblerCodeRef<JITThunkPtrTag> getByIdWithThisLoadPrototypePropertyHandler() { return getByIdLoadHandlerImpl<false, true, false>(); }
 
 // FIXME: We may need to implement it in offline asm eventually to share it with non JIT environment.
-template<bool withThis = false, bool viaGlobalProxy = false>
+template<bool withThis, bool viaGlobalProxy>
 static MacroAssemblerCodeRef<JITThunkPtrTag> getByIdMissHandlerImpl()
 {
     CCallHelpers jit;
@@ -5979,7 +6001,7 @@ static void polyProtoGetHandlerImpl(CCallHelpers& jit, GPRReg thisGPR, GPRReg re
     }
 }
 
-template<AccessCase::AccessType accessType, bool withThis = false>
+template<AccessCase::AccessType accessType, bool withThis>
 static MacroAssemblerCodeRef<JITThunkPtrTag> getByIdPolyProtoHandlerImpl()
 {
     CCallHelpers jit;
@@ -5997,7 +6019,7 @@ static MacroAssemblerCodeRef<JITThunkPtrTag> getByIdPolyProtoHandlerImpl()
 
     fallThrough.append(InlineCacheCompiler::emitDataICCheckStructure(jit, Regs::baseGPR, Regs::scratch1GPR));
     constexpr bool checkChainEnds = accessType == AccessCase::Miss;
-    emitPolyProtoAccessChainCheck(jit, Regs::baseGPR, Regs::scratch1GPR, Regs::scratch2GPR, Regs::scratch3GPR, checkChainEnds, fallThrough);
+    emitPolyProtoAccessChainCheck(jit, Regs::baseGPR, Regs::scratch1GPR, Regs::scratch2GPR, Regs::scratch3GPR, Regs::scratch4GPR, checkChainEnds, fallThrough);
     polyProtoGetHandlerImpl<accessType>(jit, Regs::thisGPR, Regs::resultGPR, Regs::propertyCacheGPR, Regs::scratch1GPR, Regs::scratch2GPR);
     InlineCacheCompiler::emitICStubEpilogue(jit);
     jit.ret();
@@ -6005,8 +6027,22 @@ static MacroAssemblerCodeRef<JITThunkPtrTag> getByIdPolyProtoHandlerImpl()
     fallThrough.link(&jit);
     InlineCacheCompiler::emitDataICJumpNextHandler(jit);
 
+    constexpr ASCIILiteral thunkName = [] {
+        if constexpr (withThis) {
+            if constexpr (accessType == AccessCase::Load)
+                return "GetByIdWithThis Load PolyProto handler"_s;
+            if constexpr (accessType == AccessCase::Miss)
+                return "GetByIdWithThis Miss PolyProto handler"_s;
+            return "GetByIdWithThis Getter PolyProto handler"_s;
+        }
+        if constexpr (accessType == AccessCase::Load)
+            return "GetById Load PolyProto handler"_s;
+        if constexpr (accessType == AccessCase::Miss)
+            return "GetById Miss PolyProto handler"_s;
+        return "GetById Getter PolyProto handler"_s;
+    }();
     LinkBuffer patchBuffer(jit, GLOBAL_THUNK_ID, LinkBuffer::Profile::InlineCache);
-    return FINALIZE_THUNK(patchBuffer, JITThunkPtrTag, "GetById PolyProto handler"_s, "GetById PolyProto handler");
+    return FINALIZE_THUNK(patchBuffer, JITThunkPtrTag, thunkName, "%s", thunkName.characters());
 }
 
 MacroAssemblerCodeRef<JITThunkPtrTag> getByIdLoadPolyProtoHandler() { return getByIdPolyProtoHandlerImpl<AccessCase::Load, false>(); }
@@ -6016,7 +6052,7 @@ MacroAssemblerCodeRef<JITThunkPtrTag> getByIdWithThisLoadPolyProtoHandler() { re
 MacroAssemblerCodeRef<JITThunkPtrTag> getByIdWithThisMissPolyProtoHandler() { return getByIdPolyProtoHandlerImpl<AccessCase::Miss, true>(); }
 MacroAssemblerCodeRef<JITThunkPtrTag> getByIdWithThisGetterPolyProtoHandler() { return getByIdPolyProtoHandlerImpl<AccessCase::Getter, true>(); }
 
-template<bool withThis = false, bool viaGlobalProxy = false>
+template<bool withThis, bool viaGlobalProxy>
 static MacroAssemblerCodeRef<JITThunkPtrTag> getByIdGetterHandlerImpl()
 {
     CCallHelpers jit;
@@ -6083,7 +6119,7 @@ MacroAssemblerCodeRef<JITThunkPtrTag> getByIdMegamorphicGetterHandler(VM& vm)
     return FINALIZE_THUNK(patchBuffer, JITThunkPtrTag, "GetById Megamorphic Getter handler"_s, "GetById Megamorphic Getter handler");
 }
 
-template<AccessCase::AccessType accessType, bool isStrict, bool withThis = false>
+template<AccessCase::AccessType accessType, bool isStrict, bool withThis>
 static MacroAssemblerCodeRef<JITThunkPtrTag> byIdProxyObjectHandlerImpl()
 {
     CCallHelpers jit;
@@ -6225,8 +6261,10 @@ MacroAssemblerCodeRef<JITThunkPtrTag> getByIdModuleNamespaceLoadHandler()
     return FINALIZE_THUNK(patchBuffer, JITThunkPtrTag, "GetById ModuleNamespaceLoad handler"_s, "GetById ModuleNamespaceLoad handler");
 }
 
+// emitBody must not read baseGPR or GPRInfo::handlerGPR after writing resultGPR, and must leave both
+// intact before jumping to failAndIgnore: resultGPR aliases baseGPR on ARM64 and handlerGPR on X86_64.
 template<typename EmitBody>
-static MacroAssemblerCodeRef<JITThunkPtrTag> getByIdIntrinsicGetterHandlerImpl(const EmitBody& emitBody, ASCIILiteral thunkName = "GetById IntrinsicGetter handler"_s)
+static MacroAssemblerCodeRef<JITThunkPtrTag> getByIdIntrinsicGetterHandlerImpl(const EmitBody& emitBody, ASCIILiteral thunkName)
 {
     CCallHelpers jit;
 
@@ -6268,6 +6306,15 @@ static MacroAssemblerCodeRef<JITThunkPtrTag> getByIdIntrinsicGetterHandlerImpl(c
 template<unsigned logElementSize>
 static MacroAssemblerCodeRef<JITThunkPtrTag> getByIdIntrinsicTypedArrayByteLengthHandlerImpl()
 {
+    constexpr ASCIILiteral thunkName = [] {
+        if constexpr (!logElementSize)
+            return "GetById IntrinsicTypedArrayLength handler"_s;
+        if constexpr (logElementSize == 1)
+            return "GetById IntrinsicTypedArrayByteLengthShift1 handler"_s;
+        if constexpr (logElementSize == 2)
+            return "GetById IntrinsicTypedArrayByteLengthShift2 handler"_s;
+        return "GetById IntrinsicTypedArrayByteLengthShift3 handler"_s;
+    }();
     return getByIdIntrinsicGetterHandlerImpl([](CCallHelpers& jit, GPRReg baseGPR, GPRReg resultGPR, GPRReg, GPRReg scratch1GPR, GPRReg, CCallHelpers::JumpList&) {
 #if USE(LARGE_TYPED_ARRAYS)
         jit.load64(CCallHelpers::Address(baseGPR, JSArrayBufferView::offsetOfLength()), resultGPR);
@@ -6281,7 +6328,7 @@ static MacroAssemblerCodeRef<JITThunkPtrTag> getByIdIntrinsicTypedArrayByteLengt
             jit.lshift32(CCallHelpers::TrustedImm32(logElementSize), resultGPR);
         jit.boxInt32(resultGPR, resultGPR);
 #endif
-    });
+    }, thunkName);
 }
 
 MacroAssemblerCodeRef<JITThunkPtrTag> getByIdIntrinsicTypedArrayLengthHandler() { return getByIdIntrinsicTypedArrayByteLengthHandlerImpl<0>(); }
@@ -6301,7 +6348,7 @@ MacroAssemblerCodeRef<JITThunkPtrTag> getByIdIntrinsicDataViewByteLengthHandler(
         jit.load32(CCallHelpers::Address(baseGPR, JSArrayBufferView::offsetOfLength()), resultGPR);
         jit.boxInt32(resultGPR, resultGPR);
 #endif
-    });
+    }, "GetById IntrinsicDataViewByteLength handler"_s);
 }
 
 MacroAssemblerCodeRef<JITThunkPtrTag> getByIdIntrinsicTypedArrayByteOffsetHandler()
@@ -6315,7 +6362,7 @@ MacroAssemblerCodeRef<JITThunkPtrTag> getByIdIntrinsicTypedArrayByteOffsetHandle
         jit.load32(CCallHelpers::Address(baseGPR, JSArrayBufferView::offsetOfByteOffset()), resultGPR);
         jit.boxInt32(resultGPR, resultGPR);
 #endif
-    });
+    }, "GetById IntrinsicTypedArrayByteOffset handler"_s);
 }
 
 MacroAssemblerCodeRef<JITThunkPtrTag> getByIdIntrinsicTypedArrayBufferHandler(VM& vm)
@@ -6344,20 +6391,19 @@ MacroAssemblerCodeRef<JITThunkPtrTag> getByIdIntrinsicTypedArrayBufferHandler(VM
 MacroAssemblerCodeRef<JITThunkPtrTag> getByIdIntrinsicUnderscoreProtoHandler()
 {
     return getByIdIntrinsicGetterHandlerImpl([](CCallHelpers& jit, GPRReg baseGPR, GPRReg resultGPR, GPRReg, GPRReg scratch1GPR, GPRReg, CCallHelpers::JumpList&) {
-        jit.emitLoadStructure(baseGPR, scratch1GPR);
-        jit.loadValue(CCallHelpers::Address(scratch1GPR, Structure::prototypeOffset()), scratch1GPR);
+        jit.loadValue(CCallHelpers::Address(GPRInfo::handlerGPR, InlineCacheHandler::offsetOfIntrinsicValue()), scratch1GPR);
         auto hasMonoProto = jit.branchIfNotEmpty(scratch1GPR);
         jit.loadValue(CCallHelpers::Address(baseGPR, offsetRelativeToBase(knownPolyProtoOffset)), scratch1GPR);
         hasMonoProto.link(&jit);
         jit.move(scratch1GPR, resultGPR);
-    });
+    }, "GetById IntrinsicUnderscoreProto handler"_s);
 }
 
 MacroAssemblerCodeRef<JITThunkPtrTag> getByIdIntrinsicSpeciesGetterHandler()
 {
     return getByIdIntrinsicGetterHandlerImpl([](CCallHelpers& jit, GPRReg baseGPR, GPRReg resultGPR, GPRReg, GPRReg, GPRReg, CCallHelpers::JumpList&) {
         jit.move(baseGPR, resultGPR);
-    });
+    }, "GetById IntrinsicSpeciesGetter handler"_s);
 }
 
 MacroAssemblerCodeRef<JITThunkPtrTag> getByIdIntrinsicWebAssemblyInstanceExportsHandler()
@@ -6366,7 +6412,7 @@ MacroAssemblerCodeRef<JITThunkPtrTag> getByIdIntrinsicWebAssemblyInstanceExports
     return getByIdIntrinsicGetterHandlerImpl([](CCallHelpers& jit, GPRReg baseGPR, GPRReg resultGPR, GPRReg, GPRReg, GPRReg, CCallHelpers::JumpList&) {
         jit.loadPtr(CCallHelpers::Address(baseGPR, JSWebAssemblyInstance::offsetOfModuleRecord()), resultGPR);
         jit.loadPtr(CCallHelpers::Address(resultGPR, WebAssemblyModuleRecord::offsetOfExportsObject()), resultGPR);
-    });
+    }, "GetById IntrinsicWebAssemblyInstanceExports handler"_s);
 #else
     RELEASE_ASSERT_NOT_REACHED();
     return { };
@@ -6384,7 +6430,7 @@ MacroAssemblerCodeRef<JITThunkPtrTag> getByIdIntrinsicOrderedHashTableSizeHandle
         jit.load32(CCallHelpers::Address(scratch1GPR, JSSet::Helper::offsetOfAliveEntryCount()), resultGPR);
         nullCase.link(&jit);
         jit.boxInt32(resultGPR, resultGPR);
-    });
+    }, "GetById IntrinsicOrderedHashTableSize handler"_s);
 }
 
 MacroAssemblerCodeRef<JITThunkPtrTag> getByIdIntrinsicRegExpFlagHandler()
@@ -6396,7 +6442,7 @@ MacroAssemblerCodeRef<JITThunkPtrTag> getByIdIntrinsicRegExpFlagHandler()
         jit.load32(CCallHelpers::Address(GPRInfo::handlerGPR, InlineCacheHandler::offsetOfIntrinsicData()), scratch2GPR);
         jit.test32(CCallHelpers::NonZero, scratch1GPR, scratch2GPR, resultGPR);
         jit.boxBoolean(resultGPR, resultGPR);
-    });
+    }, "GetById IntrinsicRegExpFlag handler"_s);
 }
 
 // FIXME: We may need to implement it in offline asm eventually to share it with non JIT environment.
@@ -6565,7 +6611,7 @@ static void emitTransitionAllocationFailureSlowPath(VM& vm, CCallHelpers& jit, C
 
 // FIXME: We may need to implement it in offline asm eventually to share it with non JIT environment.
 template<bool usesPolyProto, typename EmitBody>
-static MacroAssemblerCodeRef<JITThunkPtrTag> putByIdTransitionHandlerCommon(EmitBody&& emitBody)
+static MacroAssemblerCodeRef<JITThunkPtrTag> putByIdTransitionHandlerCommon(ASCIILiteral thunkName, EmitBody&& emitBody)
 {
     CCallHelpers jit;
 
@@ -6573,6 +6619,7 @@ static MacroAssemblerCodeRef<JITThunkPtrTag> putByIdTransitionHandlerCommon(Emit
     using BaselineJITRegisters::PutById::scratch1GPR;
     using BaselineJITRegisters::PutById::scratch2GPR;
     using BaselineJITRegisters::PutById::scratch3GPR;
+    using BaselineJITRegisters::PutById::scratch4GPR;
 
     InlineCacheCompiler::emitICStubPrologue(jit);
     traceHandler(jit, usesPolyProto ? ICEvent::PutByIdTransitionPolyProtoHandler : ICEvent::PutByIdTransitionHandler);
@@ -6582,7 +6629,7 @@ static MacroAssemblerCodeRef<JITThunkPtrTag> putByIdTransitionHandlerCommon(Emit
     fallThrough.append(InlineCacheCompiler::emitDataICCheckStructure(jit, baseGPR, scratch1GPR));
     if constexpr (usesPolyProto) {
         constexpr bool checkChainEnds = true;
-        emitPolyProtoAccessChainCheck(jit, baseGPR, scratch1GPR, scratch2GPR, scratch3GPR, checkChainEnds, fallThrough);
+        emitPolyProtoAccessChainCheck(jit, baseGPR, scratch1GPR, scratch2GPR, scratch3GPR, scratch4GPR, checkChainEnds, fallThrough);
     }
 
     emitBody(jit);
@@ -6591,13 +6638,16 @@ static MacroAssemblerCodeRef<JITThunkPtrTag> putByIdTransitionHandlerCommon(Emit
     InlineCacheCompiler::emitDataICJumpNextHandler(jit);
 
     LinkBuffer patchBuffer(jit, GLOBAL_THUNK_ID, LinkBuffer::Profile::InlineCache);
-    return FINALIZE_THUNK(patchBuffer, JITThunkPtrTag, "PutById Transition handler"_s, "PutById Transition handler");
+    return FINALIZE_THUNK(patchBuffer, JITThunkPtrTag, thunkName, "%s", thunkName.characters());
 }
 
 template<bool usesPolyProto>
 static MacroAssemblerCodeRef<JITThunkPtrTag> putByIdNonAllocatingTransitionHandlerImpl()
 {
-    return putByIdTransitionHandlerCommon<usesPolyProto>([](CCallHelpers& jit) {
+    constexpr ASCIILiteral thunkName = usesPolyProto
+        ? "PutById Transition NonAllocating PolyProto handler"_s
+        : "PutById Transition NonAllocating handler"_s;
+    return putByIdTransitionHandlerCommon<usesPolyProto>(thunkName, [](CCallHelpers& jit) {
         using BaselineJITRegisters::PutById::baseGPR;
         using BaselineJITRegisters::PutById::valueGPR;
         using BaselineJITRegisters::PutById::scratch1GPR;
@@ -6611,7 +6661,12 @@ static MacroAssemblerCodeRef<JITThunkPtrTag> putByIdNonAllocatingTransitionHandl
 template<bool reallocating, bool usesPolyProto>
 static MacroAssemblerCodeRef<JITThunkPtrTag> putByIdAllocatingTransitionHandlerImpl(VM& vm)
 {
-    return putByIdTransitionHandlerCommon<usesPolyProto>([&](CCallHelpers& jit) {
+    constexpr ASCIILiteral thunkName = [] {
+        if constexpr (reallocating)
+            return usesPolyProto ? "PutById Transition Reallocating PolyProto handler"_s : "PutById Transition Reallocating handler"_s;
+        return usesPolyProto ? "PutById Transition NewlyAllocating PolyProto handler"_s : "PutById Transition NewlyAllocating handler"_s;
+    }();
+    return putByIdTransitionHandlerCommon<usesPolyProto>(thunkName, [&](CCallHelpers& jit) {
         using BaselineJITRegisters::PutById::baseGPR;
         using BaselineJITRegisters::PutById::valueGPR;
         using BaselineJITRegisters::PutById::propertyCacheGPR;
@@ -6645,6 +6700,7 @@ static MacroAssemblerCodeRef<JITThunkPtrTag> putByIdTransitionReallocatingOutOfL
     using BaselineJITRegisters::PutById::scratch1GPR;
     using BaselineJITRegisters::PutById::scratch2GPR;
     using BaselineJITRegisters::PutById::scratch3GPR;
+    using BaselineJITRegisters::PutById::scratch4GPR;
 
     InlineCacheCompiler::emitICStubPrologue(jit);
     traceHandler(jit, usesPolyProto ? ICEvent::PutByIdTransitionPolyProtoHandler : ICEvent::PutByIdTransitionReallocatingOutOfLineHandler);
@@ -6654,7 +6710,7 @@ static MacroAssemblerCodeRef<JITThunkPtrTag> putByIdTransitionReallocatingOutOfL
     fallThrough.append(InlineCacheCompiler::emitDataICCheckStructure(jit, baseGPR, scratch1GPR));
     if constexpr (usesPolyProto) {
         constexpr bool checkChainEnds = true;
-        emitPolyProtoAccessChainCheck(jit, baseGPR, scratch1GPR, scratch2GPR, scratch3GPR, checkChainEnds, fallThrough);
+        emitPolyProtoAccessChainCheck(jit, baseGPR, scratch1GPR, scratch2GPR, scratch3GPR, scratch4GPR, checkChainEnds, fallThrough);
     }
 
     jit.transfer32(CCallHelpers::Address(propertyCacheGPR, PropertyInlineCache::offsetOfCallSiteIndex()), CCallHelpers::highWordFor(CallFrameSlot::argumentCountIncludingThis));
@@ -6671,8 +6727,11 @@ static MacroAssemblerCodeRef<JITThunkPtrTag> putByIdTransitionReallocatingOutOfL
     fallThrough.link(&jit);
     InlineCacheCompiler::emitDataICJumpNextHandler(jit);
 
+    constexpr ASCIILiteral thunkName = usesPolyProto
+        ? "PutById Transition ReallocatingOutOfLine PolyProto handler"_s
+        : "PutById Transition ReallocatingOutOfLine handler"_s;
     LinkBuffer patchBuffer(jit, GLOBAL_THUNK_ID, LinkBuffer::Profile::InlineCache);
-    return FINALIZE_THUNK(patchBuffer, JITThunkPtrTag, "PutById Transition handler"_s, "PutById Transition handler");
+    return FINALIZE_THUNK(patchBuffer, JITThunkPtrTag, thunkName, "%s", thunkName.characters());
 }
 
 MacroAssemblerCodeRef<JITThunkPtrTag> putByIdTransitionReallocatingOutOfLineHandler(VM& vm)
@@ -6836,7 +6895,7 @@ static void setterHandlerImpl(CCallHelpers& jit, GPRReg propertyOwnerGPR, GPRReg
     setterCallFromGetterSetterImpl<isStrict>(jit, thisGPR, valueGPR, propertyCacheGPR, scratch1GPR);
 }
 
-template<bool isStrict, bool usesPolyProto, bool viaGlobalProxy = false>
+template<bool isStrict, bool usesPolyProto, bool viaGlobalProxy>
 static MacroAssemblerCodeRef<JITThunkPtrTag> putByIdSetterHandlerImpl()
 {
     CCallHelpers jit;
@@ -6848,6 +6907,7 @@ static MacroAssemblerCodeRef<JITThunkPtrTag> putByIdSetterHandlerImpl()
     using BaselineJITRegisters::PutById::scratch1GPR;
     using BaselineJITRegisters::PutById::scratch2GPR;
     using BaselineJITRegisters::PutById::scratch3GPR;
+    using BaselineJITRegisters::PutById::scratch4GPR;
 
     InlineCacheCompiler::emitICStubPrologue(jit);
     if constexpr (usesPolyProto)
@@ -6865,7 +6925,7 @@ static MacroAssemblerCodeRef<JITThunkPtrTag> putByIdSetterHandlerImpl()
 
         if constexpr (usesPolyProto) {
             constexpr bool checkChainEnds = false;
-            emitPolyProtoAccessChainCheck(jit, baseGPR, scratch1GPR, scratch2GPR, scratch3GPR, checkChainEnds, fallThrough);
+            emitPolyProtoAccessChainCheck(jit, baseGPR, scratch1GPR, scratch2GPR, scratch3GPR, scratch4GPR, checkChainEnds, fallThrough);
             jit.load32SignedExtendTo64(CCallHelpers::Address(GPRInfo::handlerGPR, InlineCacheHandler::offsetOfEncodedOffset()), scratch2GPR);
             jit.loadPropertyWithEncodedOffset(scratch1GPR, scratch2GPR, scratch1GPR);
             setterCallFromGetterSetterImpl<isStrict>(jit, baseGPR, valueGPR, propertyCacheGPR, scratch1GPR);
@@ -6899,6 +6959,7 @@ static MacroAssemblerCodeRef<JITThunkPtrTag> inByIdInHandlerImpl()
     using BaselineJITRegisters::InById::scratch1GPR;
     using BaselineJITRegisters::InById::scratch2GPR;
     using BaselineJITRegisters::InById::scratch3GPR;
+    using BaselineJITRegisters::InById::scratch4GPR;
     using BaselineJITRegisters::InById::resultGPR;
 
     InlineCacheCompiler::emitICStubPrologue(jit);
@@ -6912,7 +6973,7 @@ static MacroAssemblerCodeRef<JITThunkPtrTag> inByIdInHandlerImpl()
     fallThrough.append(InlineCacheCompiler::emitDataICCheckStructure(jit, baseGPR, scratch1GPR));
     if constexpr (usesPolyProto) {
         constexpr bool checkChainEnds = !hit;
-        emitPolyProtoAccessChainCheck(jit, baseGPR, scratch1GPR, scratch2GPR, scratch3GPR, checkChainEnds, fallThrough);
+        emitPolyProtoAccessChainCheck(jit, baseGPR, scratch1GPR, scratch2GPR, scratch3GPR, scratch4GPR, checkChainEnds, fallThrough);
     }
 
     jit.boxBoolean(hit, resultGPR);
@@ -7069,7 +7130,7 @@ MacroAssemblerCodeRef<JITThunkPtrTag> instanceOfMissHandler()
     return instanceOfHandlerImpl<hit>();
 }
 
-template<bool ownProperty, bool isSymbol, bool withThis = false>
+template<bool ownProperty, bool isSymbol, bool withThis>
 static MacroAssemblerCodeRef<JITThunkPtrTag> getByValLoadHandlerImpl()
 {
     CCallHelpers jit;
@@ -7103,7 +7164,7 @@ MacroAssemblerCodeRef<JITThunkPtrTag> getByValWithThisWithStringLoadPrototypePro
 MacroAssemblerCodeRef<JITThunkPtrTag> getByValWithThisWithSymbolLoadOwnPropertyHandler() { return getByValLoadHandlerImpl<true, true, true>(); }
 MacroAssemblerCodeRef<JITThunkPtrTag> getByValWithThisWithSymbolLoadPrototypePropertyHandler() { return getByValLoadHandlerImpl<false, true, true>(); }
 
-template<bool isSymbol, bool withThis = false>
+template<bool isSymbol, bool withThis>
 static MacroAssemblerCodeRef<JITThunkPtrTag> getByValMissHandlerImpl()
 {
     CCallHelpers jit;
@@ -7432,7 +7493,7 @@ MacroAssemblerCodeRef<JITThunkPtrTag> getByValWithSymbolCustomValueHandler(VM& v
     return getByValCustomHandlerImpl<isAccessor, isSymbol>(vm);
 }
 
-template<bool isSymbol, bool withThis = false>
+template<bool isSymbol, bool withThis>
 static MacroAssemblerCodeRef<JITThunkPtrTag> getByValGetterHandlerImpl()
 {
     CCallHelpers jit;
@@ -7474,6 +7535,7 @@ static MacroAssemblerCodeRef<JITThunkPtrTag> getByValPolyProtoHandlerImpl()
     using BaselineJITRegisters::GetByVal::scratch2GPR;
     using BaselineJITRegisters::GetByVal::scratch3GPR;
     using BaselineJITRegisters::GetByVal::resultGPR;
+    constexpr GPRReg chainEndGPR = optionalScratchRegister<3>(BaselineJITRegisters::GetByVal::scratchRegisters);
 
     InlineCacheCompiler::emitICStubPrologue(jit);
     if constexpr (accessType == AccessCase::Load)
@@ -7488,7 +7550,7 @@ static MacroAssemblerCodeRef<JITThunkPtrTag> getByValPolyProtoHandlerImpl()
     fallThrough.append(InlineCacheCompiler::emitDataICCheckStructure(jit, baseGPR, scratch1GPR));
     fallThrough.append(InlineCacheCompiler::emitDataICCheckUid(jit, isSymbol, propertyGPR, scratch1GPR));
     constexpr bool checkChainEnds = accessType == AccessCase::Miss;
-    emitPolyProtoAccessChainCheck(jit, baseGPR, scratch1GPR, scratch2GPR, scratch3GPR, checkChainEnds, fallThrough);
+    emitPolyProtoAccessChainCheck(jit, baseGPR, scratch1GPR, scratch2GPR, scratch3GPR, chainEndGPR, checkChainEnds, fallThrough);
     polyProtoGetHandlerImpl<accessType>(jit, baseGPR, resultGPR, propertyCacheGPR, scratch1GPR, scratch2GPR);
     InlineCacheCompiler::emitICStubEpilogue(jit);
     jit.ret();
@@ -7496,8 +7558,22 @@ static MacroAssemblerCodeRef<JITThunkPtrTag> getByValPolyProtoHandlerImpl()
     fallThrough.link(&jit);
     InlineCacheCompiler::emitDataICJumpNextHandler(jit);
 
+    constexpr ASCIILiteral thunkName = [] {
+        if constexpr (isSymbol) {
+            if constexpr (accessType == AccessCase::Load)
+                return "GetByVal WithSymbol Load PolyProto handler"_s;
+            if constexpr (accessType == AccessCase::Miss)
+                return "GetByVal WithSymbol Miss PolyProto handler"_s;
+            return "GetByVal WithSymbol Getter PolyProto handler"_s;
+        }
+        if constexpr (accessType == AccessCase::Load)
+            return "GetByVal WithString Load PolyProto handler"_s;
+        if constexpr (accessType == AccessCase::Miss)
+            return "GetByVal WithString Miss PolyProto handler"_s;
+        return "GetByVal WithString Getter PolyProto handler"_s;
+    }();
     LinkBuffer patchBuffer(jit, GLOBAL_THUNK_ID, LinkBuffer::Profile::InlineCache);
-    return FINALIZE_THUNK(patchBuffer, JITThunkPtrTag, "GetByVal PolyProto handler"_s, "GetByVal PolyProto handler");
+    return FINALIZE_THUNK(patchBuffer, JITThunkPtrTag, thunkName, "%s", thunkName.characters());
 }
 
 MacroAssemblerCodeRef<JITThunkPtrTag> getByValWithStringLoadPolyProtoHandler() { return getByValPolyProtoHandlerImpl<AccessCase::Load, false>(); }
@@ -7576,16 +7652,17 @@ static PutByValPolyProtoCheckState emitPutByValPolyProtoAccessChainCheck(CCallHe
     GPRReg polyScratch1GPR = state.allocator.allocateScratchGPR();
     GPRReg polyScratch2GPR = state.allocator.allocateScratchGPR();
     GPRReg polyScratch3GPR = state.allocator.allocateScratchGPR();
+    GPRReg polyScratch4GPR = state.allocator.didReuseRegisters() ? InvalidGPRReg : state.allocator.allocateScratchGPR();
     state.preservedState = state.allocator.preserveReusedRegistersByPushing(jit, ScratchRegisterAllocator::ExtraStackSpace::NoExtraSpace);
 
     constexpr bool checkChainEnds = true;
-    emitPolyProtoAccessChainCheck(jit, baseGPR, polyScratch1GPR, polyScratch2GPR, polyScratch3GPR, checkChainEnds, state.allocator.didReuseRegisters() ? state.polyFallThrough : fallThrough);
+    emitPolyProtoAccessChainCheck(jit, baseGPR, polyScratch1GPR, polyScratch2GPR, polyScratch3GPR, polyScratch4GPR, checkChainEnds, state.allocator.didReuseRegisters() ? state.polyFallThrough : fallThrough);
     state.allocator.restoreReusedRegistersByPopping(jit, state.preservedState);
     return state;
 }
 
 template<bool isSymbol, bool usesPolyProto, typename EmitBody>
-static MacroAssemblerCodeRef<JITThunkPtrTag> putByValTransitionHandlerCommon(EmitBody&& emitBody)
+static MacroAssemblerCodeRef<JITThunkPtrTag> putByValTransitionHandlerCommon(ASCIILiteral thunkName, EmitBody&& emitBody)
 {
     CCallHelpers jit;
 
@@ -7594,7 +7671,7 @@ static MacroAssemblerCodeRef<JITThunkPtrTag> putByValTransitionHandlerCommon(Emi
     using BaselineJITRegisters::PutByVal::scratch1GPR;
 
     InlineCacheCompiler::emitICStubPrologue(jit);
-    traceHandler(jit, ICEvent::PutByValTransitionHandler, isSymbol ? " Symbol" : " String");
+    traceHandler(jit, usesPolyProto ? ICEvent::PutByValTransitionPolyProtoHandler : ICEvent::PutByValTransitionHandler, isSymbol ? " Symbol" : " String");
 
     CCallHelpers::JumpList fallThrough;
 
@@ -7618,13 +7695,18 @@ static MacroAssemblerCodeRef<JITThunkPtrTag> putByValTransitionHandlerCommon(Emi
     InlineCacheCompiler::emitDataICJumpNextHandler(jit);
 
     LinkBuffer patchBuffer(jit, GLOBAL_THUNK_ID, LinkBuffer::Profile::InlineCache);
-    return FINALIZE_THUNK(patchBuffer, JITThunkPtrTag, "PutByVal Transition handler"_s, "PutByVal Transition handler");
+    return FINALIZE_THUNK(patchBuffer, JITThunkPtrTag, thunkName, "%s", thunkName.characters());
 }
 
-template<bool isSymbol, bool usesPolyProto = false>
+template<bool isSymbol, bool usesPolyProto>
 static MacroAssemblerCodeRef<JITThunkPtrTag> putByValNonAllocatingTransitionHandlerImpl()
 {
-    return putByValTransitionHandlerCommon<isSymbol, usesPolyProto>([](CCallHelpers& jit) {
+    constexpr ASCIILiteral thunkName = [] {
+        if constexpr (isSymbol)
+            return usesPolyProto ? "PutByVal WithSymbol Transition NonAllocating PolyProto handler"_s : "PutByVal WithSymbol Transition NonAllocating handler"_s;
+        return usesPolyProto ? "PutByVal WithString Transition NonAllocating PolyProto handler"_s : "PutByVal WithString Transition NonAllocating handler"_s;
+    }();
+    return putByValTransitionHandlerCommon<isSymbol, usesPolyProto>(thunkName, [](CCallHelpers& jit) {
         using BaselineJITRegisters::PutByVal::baseGPR;
         using BaselineJITRegisters::PutByVal::valueGPR;
         using BaselineJITRegisters::PutByVal::scratch1GPR;
@@ -7635,10 +7717,20 @@ static MacroAssemblerCodeRef<JITThunkPtrTag> putByValNonAllocatingTransitionHand
     });
 }
 
-template<bool reallocating, bool isSymbol, bool usesPolyProto = false>
+template<bool reallocating, bool isSymbol, bool usesPolyProto>
 static MacroAssemblerCodeRef<JITThunkPtrTag> putByValAllocatingTransitionHandlerImpl(VM& vm)
 {
-    return putByValTransitionHandlerCommon<isSymbol, usesPolyProto>([&](CCallHelpers& jit) {
+    constexpr ASCIILiteral thunkName = [] {
+        if constexpr (reallocating) {
+            if constexpr (isSymbol)
+                return usesPolyProto ? "PutByVal WithSymbol Transition Reallocating PolyProto handler"_s : "PutByVal WithSymbol Transition Reallocating handler"_s;
+            return usesPolyProto ? "PutByVal WithString Transition Reallocating PolyProto handler"_s : "PutByVal WithString Transition Reallocating handler"_s;
+        }
+        if constexpr (isSymbol)
+            return usesPolyProto ? "PutByVal WithSymbol Transition NewlyAllocating PolyProto handler"_s : "PutByVal WithSymbol Transition NewlyAllocating handler"_s;
+        return usesPolyProto ? "PutByVal WithString Transition NewlyAllocating PolyProto handler"_s : "PutByVal WithString Transition NewlyAllocating handler"_s;
+    }();
+    return putByValTransitionHandlerCommon<isSymbol, usesPolyProto>(thunkName, [&](CCallHelpers& jit) {
         using BaselineJITRegisters::PutByVal::baseGPR;
         using BaselineJITRegisters::PutByVal::valueGPR;
         using BaselineJITRegisters::PutByVal::propertyGPR;
@@ -7669,7 +7761,7 @@ MacroAssemblerCodeRef<JITThunkPtrTag> putByValWithSymbolTransitionNewlyAllocatin
 MacroAssemblerCodeRef<JITThunkPtrTag> putByValWithStringTransitionReallocatingPolyProtoHandler(VM& vm) { return putByValAllocatingTransitionHandlerImpl<true, false, true>(vm); }
 MacroAssemblerCodeRef<JITThunkPtrTag> putByValWithSymbolTransitionReallocatingPolyProtoHandler(VM& vm) { return putByValAllocatingTransitionHandlerImpl<true, true, true>(vm); }
 
-template<bool isSymbol, bool usesPolyProto = false>
+template<bool isSymbol, bool usesPolyProto>
 static MacroAssemblerCodeRef<JITThunkPtrTag> putByValTransitionOutOfLineHandlerImpl(VM& vm)
 {
     CCallHelpers jit;
@@ -7681,7 +7773,7 @@ static MacroAssemblerCodeRef<JITThunkPtrTag> putByValTransitionOutOfLineHandlerI
     using BaselineJITRegisters::PutByVal::scratch1GPR;
 
     InlineCacheCompiler::emitICStubPrologue(jit);
-    traceHandler(jit, ICEvent::PutByValTransitionOutOfLineHandler, isSymbol ? " Symbol" : " String");
+    traceHandler(jit, usesPolyProto ? ICEvent::PutByValTransitionOutOfLinePolyProtoHandler : ICEvent::PutByValTransitionOutOfLineHandler, isSymbol ? " Symbol" : " String");
 
     CCallHelpers::JumpList fallThrough;
 
@@ -7713,8 +7805,13 @@ static MacroAssemblerCodeRef<JITThunkPtrTag> putByValTransitionOutOfLineHandlerI
     fallThrough.link(&jit);
     InlineCacheCompiler::emitDataICJumpNextHandler(jit);
 
+    constexpr ASCIILiteral thunkName = [] {
+        if constexpr (isSymbol)
+            return usesPolyProto ? "PutByVal WithSymbol Transition ReallocatingOutOfLine PolyProto handler"_s : "PutByVal WithSymbol Transition ReallocatingOutOfLine handler"_s;
+        return usesPolyProto ? "PutByVal WithString Transition ReallocatingOutOfLine PolyProto handler"_s : "PutByVal WithString Transition ReallocatingOutOfLine handler"_s;
+    }();
     LinkBuffer patchBuffer(jit, GLOBAL_THUNK_ID, LinkBuffer::Profile::InlineCache);
-    return FINALIZE_THUNK(patchBuffer, JITThunkPtrTag, "PutByVal Transition handler"_s, "PutByVal Transition handler");
+    return FINALIZE_THUNK(patchBuffer, JITThunkPtrTag, thunkName, "%s", thunkName.characters());
 }
 
 MacroAssemblerCodeRef<JITThunkPtrTag> putByValWithStringTransitionReallocatingOutOfLineHandler(VM& vm) { return putByValTransitionOutOfLineHandlerImpl<false, false>(vm); }
@@ -7855,6 +7952,7 @@ static MacroAssemblerCodeRef<JITThunkPtrTag> inByValInHandlerImpl()
     using BaselineJITRegisters::InByVal::scratch2GPR;
     using BaselineJITRegisters::InByVal::scratch3GPR;
     using BaselineJITRegisters::InByVal::resultGPR;
+    constexpr GPRReg chainEndGPR = optionalScratchRegister<3>(BaselineJITRegisters::InByVal::scratchRegisters);
 
     InlineCacheCompiler::emitICStubPrologue(jit);
     if constexpr (usesPolyProto)
@@ -7868,7 +7966,7 @@ static MacroAssemblerCodeRef<JITThunkPtrTag> inByValInHandlerImpl()
     fallThrough.append(InlineCacheCompiler::emitDataICCheckUid(jit, isSymbol, propertyGPR, scratch1GPR));
     if constexpr (usesPolyProto) {
         constexpr bool checkChainEnds = !hit;
-        emitPolyProtoAccessChainCheck(jit, baseGPR, scratch1GPR, scratch2GPR, scratch3GPR, checkChainEnds, fallThrough);
+        emitPolyProtoAccessChainCheck(jit, baseGPR, scratch1GPR, scratch2GPR, scratch3GPR, chainEndGPR, checkChainEnds, fallThrough);
     }
 
     jit.boxBoolean(hit, resultGPR);
@@ -7946,7 +8044,7 @@ MacroAssemblerCodeRef<JITThunkPtrTag> inByValWithSymbolMissPolyProtoHandler()
     return inByValInHandlerImpl<hit, isSymbol, usesPolyProto>();
 }
 
-template<bool isIn, bool withThis = false>
+template<bool isIn, bool withThis>
 static MacroAssemblerCodeRef<JITThunkPtrTag> indexedNoIndexingMissHandlerImpl()
 {
     CCallHelpers jit;
@@ -8610,8 +8708,9 @@ static MacroAssemblerCodeRef<JITThunkPtrTag> stringLengthHandlerImpl()
 template<bool isByVal, bool withThis>
 static MacroAssemblerCodeRef<JITThunkPtrTag> directArgumentsLengthHandlerImpl()
 {
+    static_assert(isByVal || !withThis);
     CCallHelpers jit;
-    using Regs = GetByRegisters<isByVal, withThis>;
+    using Regs = std::conditional_t<!isByVal && !withThis, SharedByIdRegisters, GetByRegisters<isByVal, withThis>>;
 
     InlineCacheCompiler::emitICStubPrologue(jit);
     traceHandler(jit, ICEvent::GetByIdDirectArgumentsLengthHandler);
@@ -8637,8 +8736,9 @@ static MacroAssemblerCodeRef<JITThunkPtrTag> directArgumentsLengthHandlerImpl()
 template<bool isByVal, bool withThis>
 static MacroAssemblerCodeRef<JITThunkPtrTag> scopedArgumentsLengthHandlerImpl()
 {
+    static_assert(isByVal || !withThis);
     CCallHelpers jit;
-    using Regs = GetByRegisters<isByVal, withThis>;
+    using Regs = std::conditional_t<!isByVal && !withThis, SharedByIdRegisters, GetByRegisters<isByVal, withThis>>;
 
     InlineCacheCompiler::emitICStubPrologue(jit);
     traceHandler(jit, ICEvent::GetByIdScopedArgumentsLengthHandler);
@@ -8664,8 +8764,9 @@ static MacroAssemblerCodeRef<JITThunkPtrTag> scopedArgumentsLengthHandlerImpl()
 template<bool isByVal, bool withThis>
 static MacroAssemblerCodeRef<JITThunkPtrTag> regExpLastIndexLoadHandlerImpl()
 {
+    static_assert(isByVal || !withThis);
     CCallHelpers jit;
-    using Regs = GetByRegisters<isByVal, withThis>;
+    using Regs = std::conditional_t<!isByVal && !withThis, SharedByIdRegisters, GetByRegisters<isByVal, withThis>>;
 
     InlineCacheCompiler::emitICStubPrologue(jit);
     traceHandler(jit, ICEvent::GetByIdRegExpLastIndexLoadHandler);
@@ -9070,7 +9171,7 @@ MacroAssemblerCodeRef<JITThunkPtrTag> inByIdMegamorphicHandler(VM& vm)
     return FINALIZE_THUNK(patchBuffer, JITThunkPtrTag, "InById Megamorphic handler"_s, "InById Megamorphic handler");
 }
 
-template<bool isPrivate, bool withThis = false>
+template<bool isPrivate, bool withThis>
 static MacroAssemblerCodeRef<JITThunkPtrTag> getByValIndexedMegamorphicLoadHandlerImpl(VM& vm)
 {
     CCallHelpers jit;

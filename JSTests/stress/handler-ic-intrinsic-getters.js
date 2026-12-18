@@ -65,6 +65,8 @@ const protoObj = { p: 1 };
 const monoObj = Object.create(protoObj);
 
 const protoDescriptor = Object.getOwnPropertyDescriptor(Object.prototype, "__proto__");
+const nullProtoObj = Object.create(null);
+Object.defineProperty(nullProtoObj, "__proto__", protoDescriptor);
 function makePolyProtoWithOwnProtoAccessor() {
     class C {
         constructor() { this.x = 1; }
@@ -101,6 +103,7 @@ for (let i = 0; i < testLoopCount; ++i) {
     shouldBe(getDVByteLen(dv), 20);
 
     shouldBe(getProto(monoObj), protoObj);
+    shouldBe(getProto(nullProtoObj), null);
     shouldBe(getProto(polyObj), Object.getPrototypeOf(polyObj));
 
     shouldBe(getSpecies(Array), Array);

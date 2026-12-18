@@ -184,6 +184,8 @@ static constexpr bool traceHandlerChains = false;
     macro(PutByValReplaceHandler) \
     macro(PutByValTransitionHandler) \
     macro(PutByValTransitionOutOfLineHandler) \
+    macro(PutByValTransitionPolyProtoHandler) \
+    macro(PutByValTransitionOutOfLinePolyProtoHandler) \
     macro(PutByValCustomAccessorHandler) \
     macro(PutByValCustomValueHandler) \
     macro(PutByValStrictSetterHandler) \

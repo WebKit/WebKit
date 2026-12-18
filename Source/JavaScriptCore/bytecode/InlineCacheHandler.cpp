@@ -196,6 +196,11 @@ Ref<InlineCacheHandler> InlineCacheHandler::createPreCompiled(Ref<InlineCacheHan
         case TypedArrayBufferIntrinsic:
             result->u.s4.m_globalObject = accessCase.structure()->realm();
             break;
+        case UnderscoreProtoIntrinsic:
+            result->u.s4.m_intrinsicValue = accessCase.structure()->hasPolyProto()
+                ? JSValue::encode(JSValue())
+                : JSValue::encode(accessCase.structure()->storedPrototype());
+            break;
 #define JSC_CASE_REGEXP_FLAG(key, name, lowerCaseName, index) \
         case RegExp##name##Intrinsic: \
             result->u.s4.m_intrinsicData = static_cast<uint16_t>(Yarr::Flags::name); \
@@ -216,6 +221,14 @@ Ref<InlineCacheHandler> InlineCacheHandler::createPreCompiled(Ref<InlineCacheHan
     }
 
     if (auto* polyProtoAccessChain = accessCase.polyProtoAccessChain()) {
+        ASSERT(accessCase.m_type == AccessCase::Load
+            || accessCase.m_type == AccessCase::GetGetter
+            || accessCase.m_type == AccessCase::Miss
+            || accessCase.m_type == AccessCase::Getter
+            || accessCase.m_type == AccessCase::Transition
+            || accessCase.m_type == AccessCase::Setter
+            || accessCase.m_type == AccessCase::InHit
+            || accessCase.m_type == AccessCase::InMiss);
         auto chain = polyProtoAccessChain->chain().span();
         result->u.s2.m_polyProtoAccessChainEnd = std::to_address(chain.end());
         result->u.s2.m_polyProtoAccessChainLength = chain.size();

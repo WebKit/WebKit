@@ -125,6 +125,7 @@ public:
     static constexpr ptrdiff_t offsetOfIntrinsicFunction() { return OBJECT_OFFSETOF(InlineCacheHandler, u.s4.m_intrinsicFunction); }
     static constexpr ptrdiff_t offsetOfIntrinsicGlobalObject() { return OBJECT_OFFSETOF(InlineCacheHandler, u.s4.m_globalObject); }
     static constexpr ptrdiff_t offsetOfIntrinsicData() { return OBJECT_OFFSETOF(InlineCacheHandler, u.s4.m_intrinsicData); }
+    static constexpr ptrdiff_t offsetOfIntrinsicValue() { return OBJECT_OFFSETOF(InlineCacheHandler, u.s4.m_intrinsicValue); }
 
     StructureID structureID() const { return m_structureID; }
     int32_t encodedOffset() const { return m_encodedOffset; }
@@ -182,6 +183,7 @@ protected:
             union {
                 JSGlobalObject* m_globalObject;
                 uintptr_t m_intrinsicData;
+                EncodedJSValue m_intrinsicValue;
             };
         } s4;
     } u;
