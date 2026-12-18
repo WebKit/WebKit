@@ -29,6 +29,7 @@ import unittest
 from unittest.mock import patch
 
 from datetime import datetime, timedelta, timezone
+from buildbot.changes.changes import Change
 from twisted.internet import defer
 
 from . import loadConfig
@@ -241,6 +242,114 @@ class FastSkipSchedulersTest(unittest.TestCase):
         with self.assertRaises(Exception) as context:
             loadConfig.checkValidSchedulers(config, config['schedulers'])
         self.assertEqual(context.exception.args, ('Scheduler: tests-ews-fast ends with -fast, which is reserved for the schedulers of testers that will skip a change.',))
+
+
+class RerunFailedSchedulerTest(unittest.TestCase):
+    def setUp(self):
+        self.cwd = os.path.dirname(os.path.abspath(__file__))
+        self.c = {}
+        loadConfig.loadBuilderConfig(self.c, is_test_mode_enabled=True, master_prefix_path=self.cwd)
+        self.scheduler = next(s for s in self.c['schedulers'] if s.name == loadConfig.RERUN_FAILED_EVENT)
+
+    def test_registered_only_with_main_schedulers(self):
+        self.assertIsInstance(self.scheduler, loadConfig.RerunFailedScheduler)
+        c = {}
+        loadConfig.loadBuilderConfig(c, is_test_mode_enabled=True, setup_main_schedulers=False, master_prefix_path=self.cwd)
+        self.assertFalse(any(s.name == loadConfig.RERUN_FAILED_EVENT for s in c['schedulers']))
+
+    def test_plan_standalone_builder(self):
+        builders, parents, queues = loadConfig.plan_rerun_for_failed_queues(['style'])
+        self.assertEqual(builders, ['Style-EWS'])
+        self.assertEqual(parents, {})
+        self.assertEqual(queues, ['style'])
+
+    def test_plan_single_failed_tester(self):
+        builders, parents, queues = loadConfig.plan_rerun_for_failed_queues(['ios-cmake-wk2-wpt'])
+        self.assertEqual(builders, [])
+        self.assertEqual(parents, {'iOS-27-Simulator-Build-EWS': ['ios-27-sim-wpt-wk2-tests-ews']})
+        self.assertEqual(queues, ['ios-cmake-wk2-wpt', 'ios-sim-cmake'])
+
+    def test_plan_multiple_testers_under_same_parent(self):
+        builders, parents, queues = loadConfig.plan_rerun_for_failed_queues(['ios-cmake-wk2', 'ios-cmake-wk2-wpt'])
+        self.assertEqual(builders, [])
+        self.assertEqual(parents, {'iOS-27-Simulator-Build-EWS': ['ios-27-sim-wk2-tests-ews', 'ios-27-sim-wpt-wk2-tests-ews']})
+        self.assertEqual(queues, ['ios-cmake-wk2', 'ios-cmake-wk2-wpt', 'ios-sim-cmake'])
+
+    def test_plan_failed_parent_supersedes_failed_child_tester(self):
+        builders, parents, queues = loadConfig.plan_rerun_for_failed_queues(['ios-sim-cmake', 'ios-cmake-wk2-wpt'])
+        self.assertEqual(builders, ['iOS-27-Simulator-Build-EWS'])
+        self.assertEqual(parents, {})
+        self.assertEqual(queues, ['api-ios-cmake', 'ios-cmake-wk2', 'ios-cmake-wk2-wpt', 'ios-sim-cmake'])
+
+    def test_plan_skips_tester_when_parent_is_in_progress_or_retrying(self):
+        builders, parents, queues = loadConfig.plan_rerun_for_failed_queues(['ios-cmake-wk2-wpt'], in_progress_queues=['ios-sim-cmake'])
+        self.assertEqual(builders, [])
+        self.assertEqual(parents, {})
+        self.assertEqual(queues, [])
+
+        builders, parents, queues = loadConfig.plan_rerun_for_failed_queues(['ios-cmake-wk2-wpt'], retrying_queues=['ios-sim-cmake'])
+        self.assertEqual(builders, [])
+        self.assertEqual(parents, {})
+        self.assertEqual(queues, [])
+
+    def test_plan_preserves_retrying_sibling_when_rebuilding_parent(self):
+        builders, parents, queues = loadConfig.plan_rerun_for_failed_queues(['ios-cmake-wk2-wpt'], retrying_queues=['ios-cmake-wk2'])
+        self.assertEqual(builders, [])
+        self.assertEqual(parents, {'iOS-27-Simulator-Build-EWS': ['ios-27-sim-wpt-wk2-tests-ews', 'ios-27-sim-wk2-tests-ews']})
+        self.assertEqual(queues, ['ios-cmake-wk2', 'ios-cmake-wk2-wpt', 'ios-sim-cmake'])
+
+    def test_plan_narrows_failed_parent_triggers_when_some_testers_passed(self):
+        builders, parents, queues = loadConfig.plan_rerun_for_failed_queues(['ios-sim-cmake'], passed_queues=['api-ios-cmake', 'ios-cmake-wk2'])
+        self.assertEqual(builders, [])
+        self.assertEqual(parents, {'iOS-27-Simulator-Build-EWS': ['ios-27-sim-wpt-wk2-tests-ews']})
+        self.assertEqual(queues, ['ios-cmake-wk2-wpt', 'ios-sim-cmake'])
+
+    def test_plan_ignores_non_pr_and_unknown_queues(self):
+        builders, parents, queues = loadConfig.plan_rerun_for_failed_queues(['merge', 'unsafe-merge', 'nonexistent'])
+        self.assertEqual(builders, [])
+        self.assertEqual(parents, {})
+        self.assertEqual(queues, [])
+
+    def test_got_change_schedules_only_planned_builders_and_triggers(self):
+        change = Change(
+            who='smfr', files=['Source/WebCore/platform/ScrollView.cpp'], comments='PR',
+            revision='ab' * 20, branch='refs/pull/85064/merge',
+            properties={
+                'event': loadConfig.RERUN_FAILED_EVENT,
+                'rerun_builders': ['Style-EWS', 'Unknown-Builder'],
+                'rerun_triggered_parents': {'iOS-27-Simulator-Build-EWS': ['ios-27-sim-wpt-wk2-tests-ews', 'unknown-trigger']},
+            },
+        )
+        change.number = 42
+        calls = []
+
+        def fake_add_buildset(**kwargs):
+            calls.append(kwargs)
+            return defer.succeed((1, {}))
+
+        results = []
+        errors = []
+        with patch.object(self.scheduler, 'addBuildsetForChanges', side_effect=fake_add_buildset):
+            self.scheduler.gotChange(change, True).addCallbacks(results.append, errors.append)
+        self.assertEqual(errors, [])
+        self.assertEqual(len(calls), 2)
+        self.assertEqual(calls[0]['builderNames'], ['Style-EWS'])
+        self.assertEqual(calls[0]['changeids'], [42])
+        self.assertTrue(calls[0]['reason'])
+        self.assertNotIn('properties', calls[0])
+        self.assertEqual(calls[1]['builderNames'], ['iOS-27-Simulator-Build-EWS'])
+        self.assertEqual(calls[1]['changeids'], [42])
+        self.assertEqual(calls[1]['properties'].getProperty('triggers'), ['ios-27-sim-wpt-wk2-tests-ews'])
+
+    def test_got_change_ignores_unimportant_changes(self):
+        change = Change(
+            who='smfr', files=[], comments='PR', revision='ab' * 20, branch='refs/pull/85064/merge',
+            properties={'event': loadConfig.RERUN_FAILED_EVENT, 'rerun_builders': ['Style-EWS']},
+        )
+        change.number = 42
+        with patch.object(self.scheduler, 'addBuildsetForChanges') as add_buildset:
+            self.scheduler.gotChange(change, False)
+        add_buildset.assert_not_called()
 
 
 class TagsForBuilderTest(unittest.TestCase):
