@@ -11,10 +11,10 @@ layer at (0,0) size 800x600
         RenderImage {IMG} at (1,66) size 27x27 [border: (1px solid #000000)]
         RenderText {#text} at (0,0) size 0x0
         RenderButton {INPUT} at (1,93) size 51x20 [bgcolor=#E9E9EA] [border: (1px solid #FFFFFF)]
-          RenderText at (12,3) size 27x14
+          RenderText {#text} at (12,3) size 27x14
             text run at (12,3) width 27: "input"
         RenderButton {INPUT} at (1,113) size 51x20 [bgcolor=#E9E9EA] [border: (1px solid #FFFFFF)]
-          RenderText at (12,3) size 27x14
+          RenderText {#text} at (12,3) size 27x14
             text run at (12,3) width 27: "input"
         RenderText {#text} at (0,0) size 0x0
         RenderButton {BUTTON} at (1,133) size 59x20 [bgcolor=#E9E9EA] [border: (1px solid #FFFFFF)]

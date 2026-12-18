@@ -19,7 +19,7 @@ layer at (0,0) size 800x605
               RenderBlock {DIV} at (1,1) size 63x24 [border: (2px solid #0000FF)]
                 RenderInline {FONT} at (2,-6) size 59x28
                   RenderButton {INPUT} at (2,2) size 59x20 [bgcolor=#E9E9EA] [border: (1px solid #FFFFFF)]
-                    RenderText at (12,3) size 35x14
+                    RenderText {#text} at (12,3) size 35x14
                       text run at (12,3) width 35: "button"
             RenderTableCell {TD} at (68,2) size 60x26 [r=0 c=1 rs=1 cs=1]
               RenderBlock {DIV} at (1,1) size 57x24 [border: (2px solid #0000FF)]
@@ -39,7 +39,7 @@ layer at (0,0) size 800x605
             RenderTableCell {TD} at (2,2) size 65x26 [r=0 c=0 rs=1 cs=1]
               RenderBlock {DIV} at (1,1) size 63x24 [border: (2px solid #0000FF)]
                 RenderButton {INPUT} at (2,2) size 59x20 [bgcolor=#E9E9EA] [border: (1px solid #FFFFFF)]
-                  RenderText at (12,3) size 35x14
+                  RenderText {#text} at (12,3) size 35x14
                     text run at (12,3) width 35: "button"
             RenderTableCell {TD} at (68,2) size 60x26 [r=0 c=1 rs=1 cs=1]
               RenderBlock {DIV} at (1,1) size 57x24 [border: (2px solid #0000FF)]
@@ -57,7 +57,7 @@ layer at (0,0) size 800x605
               RenderBlock {DIV} at (1,1) size 63x24 [border: (2px solid #0000FF)]
                 RenderInline {FONT} at (2,6) size 59x13
                   RenderButton {INPUT} at (2,2) size 59x20 [bgcolor=#E9E9EA] [border: (1px solid #FFFFFF)]
-                    RenderText at (12,3) size 35x14
+                    RenderText {#text} at (12,3) size 35x14
                       text run at (12,3) width 35: "button"
             RenderTableCell {TD} at (68,2) size 60x26 [r=0 c=1 rs=1 cs=1]
               RenderBlock {DIV} at (1,1) size 57x24 [border: (2px solid #0000FF)]
@@ -84,7 +84,7 @@ layer at (0,0) size 800x605
               RenderBlock {DIV} at (1,1) size 270x24 [border: (2px solid #0000FF)]
                 RenderFileUploadControl {INPUT} at (2,2) size 266x20 "no file selected"
                   RenderButton {INPUT} at (0,0) size 86x20 [bgcolor=#E9E9EA] [border: (1px solid #FFFFFF)]
-                    RenderText at (12,3) size 62x14
+                    RenderText {#text} at (12,3) size 62x14
                       text run at (12,3) width 62: "Choose File"
             RenderTableCell {TD} at (415,2) size 174x38 [r=0 c=3 rs=1 cs=1]
               RenderBlock {DIV} at (1,1) size 171x36 [border: (2px solid #0000FF)]
@@ -96,7 +96,7 @@ layer at (0,0) size 800x605
           RenderText {#text} at (0,0) size 42x27
             text run at (0,0) width 42: "text "
           RenderButton {INPUT} at (41,7) size 60x21 [bgcolor=#E9E9EA] [border: (1px solid #FFFFFF)]
-            RenderText at (12,3) size 35x14
+            RenderText {#text} at (12,3) size 35x14
               text run at (12,3) width 35: "button"
           RenderText {#text} at (100,0) size 7x27
             text run at (100,0) width 7: " "
@@ -112,7 +112,7 @@ layer at (0,0) size 800x605
         RenderText {#text} at (0,2) size 28x19
           text run at (0,2) width 28: "text "
         RenderButton {INPUT} at (27,3) size 60x21 [bgcolor=#E9E9EA] [border: (1px solid #FFFFFF)]
-          RenderText at (12,3) size 35x14
+          RenderText {#text} at (12,3) size 35x14
             text run at (12,3) width 35: "button"
         RenderText {#text} at (86,2) size 5x19
           text run at (86,2) width 5: " "
@@ -129,7 +129,7 @@ layer at (0,0) size 800x605
           RenderText {#text} at (0,8) size 18x12
             text run at (0,8) width 18: "text "
           RenderButton {INPUT} at (17,3) size 59x21 [bgcolor=#E9E9EA] [border: (1px solid #FFFFFF)]
-            RenderText at (12,3) size 35x14
+            RenderText {#text} at (12,3) size 35x14
               text run at (12,3) width 35: "button"
           RenderText {#text} at (75,8) size 4x12
             text run at (75,8) width 4: " "
@@ -149,7 +149,7 @@ layer at (0,0) size 800x605
           text run at (111,17) width 5: " "
         RenderFileUploadControl {INPUT} at (115,18) size 267x21 "no file selected"
           RenderButton {INPUT} at (0,0) size 86x20 [bgcolor=#E9E9EA] [border: (1px solid #FFFFFF)]
-            RenderText at (12,3) size 62x14
+            RenderText {#text} at (12,3) size 62x14
               text run at (12,3) width 62: "Choose File"
         RenderText {#text} at (381,17) size 5x19
           text run at (381,17) width 5: " "

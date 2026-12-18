@@ -45,7 +45,6 @@
 #include "ImageMap.h"
 #include "LocalizedStrings.h"
 #include "NodeTraversal.h"
-#include "RenderButton.h"
 #include "RenderFrame.h"
 #include "RenderImage.h"
 #include "RenderListBox.h"
@@ -90,7 +89,6 @@ void RenderTreeUpdater::ElementState::update(const Element& element, RenderEleme
         [&](RenderTextControlMultiLine& textArea) { updateTextArea(element, textArea); },
         [&](RenderListBox& listBox) { updateListBox(element, listBox); },
         [&](RenderMenuList& menuList) { updateMenuList(element, menuList); },
-        [&](RenderButton& button) { updateButton(element, button); },
 #if ENABLE(MATHML)
         [](RenderMathMLOperator& mathOperator) { updateMathMLOperator(mathOperator); },
         [&](RenderMathMLSpace& space) { updateMathMLSpace(element, space); },
@@ -239,12 +237,6 @@ static RenderMenuList::SelectState menuListSelectState(const HTMLSelectElement& 
 void RenderTreeUpdater::ElementState::updateMenuList(const Element& element, RenderMenuList& menuList)
 {
     menuList.setSelectState(menuListSelectState(downcast<HTMLSelectElement>(element)));
-}
-
-void RenderTreeUpdater::ElementState::updateButton(const Element& element, RenderButton& button)
-{
-    if (RefPtr input = dynamicDowncast<HTMLInputElement>(element))
-        button.setText(input->buttonLabel());
 }
 
 #if ASSERT_ENABLED

@@ -23,7 +23,7 @@ layer at (0,0) size 800x600
         RenderText {#text} at (621,0) size 21x19
           text run at (621,0) width 21: "     "
         RenderButton {INPUT} at (641,2) size 42x18 [color=#000000D8] [bgcolor=#C0C0C0] [border: (2px outset #C0C0C0)]
-          RenderText at (8,2) size 25x13
+          RenderText {#text} at (8,2) size 25x13
             text run at (8,2) width 25: "Do It"
         RenderText {#text} at (0,0) size 0x0
       RenderBlock (anonymous) at (0,37) size 784x18

@@ -44,7 +44,7 @@ layer at (0,0) size 800x279
                 text run at (1,1) width 106: "(20, 34) (18, 32)"
             RenderTableCell {TD} at (391,22) size 135x23 [r=1 c=3 rs=1 cs=1]
               RenderButton {INPUT} at (1,2) size 41x20 [color=#007AFF] [bgcolor=#E9E9EA] [border: (1px solid #FFFFFF)]
-                RenderText at (12,3) size 17x14
+                RenderText {#text} at (12,3) size 17x14
                   text run at (12,3) width 17: "foo"
             RenderTableCell {TD} at (525,22) size 171x23 [r=1 c=4 rs=1 cs=1]
               RenderText {#text} at (1,1) size 106x20
@@ -61,7 +61,7 @@ layer at (0,0) size 800x279
                 text run at (1,1) width 106: "(20, 34) (18, 32)"
             RenderTableCell {TD} at (391,45) size 135x23 [r=2 c=3 rs=1 cs=1]
               RenderButton {INPUT} at (1,2) size 41x20 [color=#007AFF] [bgcolor=#E9E9EA] [border: (1px solid #FFFFFF)]
-                RenderText at (12,3) size 17x14
+                RenderText {#text} at (12,3) size 17x14
                   text run at (12,3) width 17: "foo"
             RenderTableCell {TD} at (525,45) size 171x23 [r=2 c=4 rs=1 cs=1]
               RenderText {#text} at (1,1) size 106x20
@@ -78,7 +78,7 @@ layer at (0,0) size 800x279
                 text run at (1,1) width 106: "(20, 34) (18, 32)"
             RenderTableCell {TD} at (391,68) size 135x23 [r=3 c=3 rs=1 cs=1]
               RenderButton {INPUT} at (1,2) size 41x20 [color=#007AFF] [bgcolor=#E9E9EA] [border: (1px solid #FFFFFF)]
-                RenderText at (12,3) size 17x14
+                RenderText {#text} at (12,3) size 17x14
                   text run at (12,3) width 17: "foo"
             RenderTableCell {TD} at (525,68) size 171x23 [r=3 c=4 rs=1 cs=1]
               RenderText {#text} at (1,1) size 106x20
@@ -95,7 +95,7 @@ layer at (0,0) size 800x279
                 text run at (1,1) width 106: "(20, 34) (18, 32)"
             RenderTableCell {TD} at (391,91) size 135x23 [r=4 c=3 rs=1 cs=1]
               RenderButton {INPUT} at (1,2) size 41x20 [color=#007AFF] [bgcolor=#E9E9EA] [border: (1px solid #FFFFFF)]
-                RenderText at (12,3) size 17x14
+                RenderText {#text} at (12,3) size 17x14
                   text run at (12,3) width 17: "foo"
             RenderTableCell {TD} at (525,91) size 171x23 [r=4 c=4 rs=1 cs=1]
               RenderText {#text} at (1,1) size 106x20
@@ -112,7 +112,7 @@ layer at (0,0) size 800x279
                 text run at (1,1) width 106: "(20, 34) (18, 32)"
             RenderTableCell {TD} at (391,114) size 135x23 [r=5 c=3 rs=1 cs=1]
               RenderButton {INPUT} at (1,2) size 41x20 [color=#007AFF] [bgcolor=#E9E9EA] [border: (1px solid #FFFFFF)]
-                RenderText at (12,3) size 17x14
+                RenderText {#text} at (12,3) size 17x14
                   text run at (12,3) width 17: "foo"
             RenderTableCell {TD} at (525,114) size 171x23 [r=5 c=4 rs=1 cs=1]
               RenderText {#text} at (1,1) size 106x20
@@ -129,7 +129,7 @@ layer at (0,0) size 800x279
                 text run at (1,1) width 106: "(20, 34) (18, 32)"
             RenderTableCell {TD} at (391,137) size 135x23 [r=6 c=3 rs=1 cs=1]
               RenderButton {INPUT} at (1,2) size 41x20 [color=#007AFF] [bgcolor=#E9E9EA] [border: (1px solid #FFFFFF)]
-                RenderText at (12,3) size 17x14
+                RenderText {#text} at (12,3) size 17x14
                   text run at (12,3) width 17: "foo"
             RenderTableCell {TD} at (525,137) size 171x23 [r=6 c=4 rs=1 cs=1]
               RenderText {#text} at (1,1) size 106x20
@@ -146,7 +146,7 @@ layer at (0,0) size 800x279
                 text run at (1,1) width 106: "(20, 34) (18, 32)"
             RenderTableCell {TD} at (391,160) size 135x23 [r=7 c=3 rs=1 cs=1]
               RenderButton {INPUT} at (1,2) size 41x20 [color=#007AFF] [bgcolor=#E9E9EA] [border: (1px solid #FFFFFF)]
-                RenderText at (12,3) size 17x14
+                RenderText {#text} at (12,3) size 17x14
                   text run at (12,3) width 17: "foo"
             RenderTableCell {TD} at (525,160) size 171x23 [r=7 c=4 rs=1 cs=1]
               RenderText {#text} at (1,1) size 106x20

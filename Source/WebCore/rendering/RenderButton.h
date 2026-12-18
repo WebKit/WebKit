@@ -22,21 +22,15 @@
 #pragma once
 
 #include "RenderBlockFlow.h"
-#include "RenderTextFragment.h"
-#include <memory>
 
 namespace WebCore {
 
 class HTMLFormControlElement;
-class RenderTextFragment;
 
 // RenderButtons are block containers whose contents are centered in the block axis when align-content is normal.
-// For inputs, they will also generate an anonymous RenderText and keep its style and content up
-// to date as the button changes.
 class RenderButton final : public RenderBlockFlow {
     WTF_MAKE_TZONE_ALLOCATED(RenderButton);
     WTF_OVERRIDE_DELETE_FOR_CHECKED_PTR(RenderButton);
-    friend class RenderTreeUpdater;
 public:
     RenderButton(HTMLFormControlElement&, UniqueRef<Style::ComputedStyle>&&);
     virtual ~RenderButton();
@@ -49,20 +43,12 @@ public:
     bool hasControlClip() const override;
     LayoutRect controlClipRect(const LayoutPoint&) const override;
 
-    NODELETE String text() const;
-
-    RenderTextFragment* textRenderer() const { return m_buttonText.get(); }
-
 private:
     void element() const = delete;
-
-    void setText(const String&);
 
     ASCIILiteral renderName() const override { return "RenderButton"_s; }
 
     bool hasLineIfEmpty() const override;
-
-    SingleThreadWeakPtr<RenderTextFragment> m_buttonText;
 };
 
 } // namespace WebCore
