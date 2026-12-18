@@ -446,18 +446,19 @@ LocalFrame& FrameLoader::frame() const
 
 void FrameLoader::init()
 {
+    Ref frame = m_frame;
+
+    m_networkingContext = m_client->createNetworkingContext();
+    m_progressTracker = makeUnique<FrameProgressTracker>(frame);
+
     // This somewhat odd set of steps gives the frame an initial empty document.
     setPolicyDocumentLoader(m_client->createDocumentLoader(ResourceRequest(URL({ }, emptyString().impl())), SubstituteData()));
     setProvisionalDocumentLoader(m_policyDocumentLoader.copyRef());
     protect(m_provisionalDocumentLoader)->startLoadingMainResource();
     setPolicyDocumentLoader(nullptr);
 
-    Ref frame = m_frame.get();
     protect(frame->document())->cancelParsing();
     m_stateMachine.advanceTo(FrameLoaderStateMachine::DisplayingInitialEmptyDocument);
-
-    m_networkingContext = m_client->createNetworkingContext();
-    m_progressTracker = makeUnique<FrameProgressTracker>(frame);
 }
 
 void FrameLoader::initForSynthesizedDocument(const URL&)
