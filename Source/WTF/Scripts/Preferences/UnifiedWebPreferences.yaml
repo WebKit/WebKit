@@ -6556,12 +6556,12 @@ SpeakerSelectionRequiresUserGesture:
 
 SpeculationRulesPrefetchEnabled:
   type: bool
-  status: stable
+  status: preview
   category: html
   humanReadableName: "SpeculationRules prefetch"
   humanReadableDescription: "SpeculationRules prefetch"
-  defaultValue: true
-  disableInLockdownMode: true
+  defaultValue: false
+  disableInLockdownMode: false
   sharedPreferenceForWebProcess: true
   richJavaScript: true
   securityOverridableValues: [ false ]
