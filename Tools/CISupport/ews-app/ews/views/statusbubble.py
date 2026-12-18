@@ -220,19 +220,22 @@ class StatusBubble(View):
             return (None, None)
         return (builds[0], is_parent_build)
 
-    def get_all_builds_for_queue(self, change, queue, parent_queue=None):
-        builds = self.get_builds_for_queue(change, queue)
+    def get_all_builds_for_queue(self, change, queue, parent_queue=None, before_timestamp=None):
+        builds = self.get_builds_for_queue(change, queue, before_timestamp=before_timestamp)
         is_parent_build = False
         if not builds and parent_queue:
-            builds = self.get_builds_for_queue(change, parent_queue)
+            builds = self.get_builds_for_queue(change, parent_queue, before_timestamp=before_timestamp)
             is_parent_build = True
         if not builds:
             return (None, None)
         builds.sort(key=lambda build: build.number, reverse=True)
         return (builds, is_parent_build)
 
-    def get_builds_for_queue(self, change, queue):
-        return [build for build in change.build_set.all() if build.builder_display_name == queue]
+    def get_builds_for_queue(self, change, queue, before_timestamp=None):
+        builds = [build for build in change.build_set.all() if build.builder_display_name == queue and not build.retried]
+        if before_timestamp is not None:
+            builds = [build for build in builds if build.started_at is not None and build.started_at < before_timestamp]
+        return builds
 
     def _build_bubbles_for_change(self, change, hide_icons=False):
         if not change:
