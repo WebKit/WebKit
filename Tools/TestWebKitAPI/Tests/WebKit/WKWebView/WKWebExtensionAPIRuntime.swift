@@ -29,6 +29,7 @@ private import TestWebKitAPILibrary.Helpers.cocoa.TestWebExtensionsDelegate
 private import TestWebKitAPILibrary.Helpers.cocoa.WebExtensionUtilities
 import Testing
 import WebKit
+private import WebKit_Private.WKProcessPoolPrivate
 
 import struct Foundation.URL
 import struct Swift.String
@@ -4437,6 +4438,245 @@ struct WKWebExtensionAPIRuntimeTests {
             try #require(manager.defaultTab?.webView).load(URLRequest(url: url))
 
             try await manager.run()
+        }
+    }
+
+    #if hasAttribute(diagnose)
+    @diagnose(
+        DeprecatedDeclaration,
+        as: ignored,
+        reason: "The process pool is where JavaScript garbage collection is requested for testing"
+    )
+    #endif
+    @Test
+    func contentScriptListenersDoNotKeepReplacedFrameAlive() async throws {
+        let manifest: [String: Any] = [
+            "manifest_version": 3,
+
+            "name": "Runtime Test",
+            "description": "Runtime Test",
+            "version": "1",
+
+            "background": [
+                "scripts": ["background.js"],
+                "type": "module",
+                "persistent": false,
+            ],
+
+            "content_scripts": [
+                [
+                    "js": ["content.js"],
+                    "matches": ["*://localhost/frame"],
+                    "all_frames": true,
+                ]
+            ],
+        ]
+
+        var server = try HTTPServer(protocol: .http) {
+            Route("/", headerFields: ["Content-Type": "text/html"]) {
+                "<iframe id='frame' src='/frame'></iframe>"
+            }
+            Route("/frame", headerFields: ["Content-Type": "text/html"]) {
+                "<body>Frame</body>"
+            }
+            Route("/replacement", headerFields: ["Content-Type": "text/html"]) {
+                "<body>Replacement</body>"
+            }
+        }
+
+        let backgroundScript = "browser.test.sendMessage('Load Tab')"
+
+        // The listener's closure keeps the frame's document element reachable for as long as the content script world lives.
+        let contentScript = """
+            const documentElement = document.documentElement
+            browser.runtime.onMessage.addListener(() => documentElement)
+
+            browser.test.sendMessage('Content Script Ready')
+            """
+
+        try await server.run { configuration in
+            let url = configuration.localhostAddress
+
+            let manager = try loadWebExtension(
+                manifest: manifest,
+                resources: ["background.js": backgroundScript, "content.js": contentScript]
+            )
+            let context = try #require(manager.context)
+
+            context.setPermissionStatus(.grantedExplicitly, for: url)
+
+            try await manager.waitForTestMessage("Load Tab")
+
+            let webView = try #require(manager.defaultTab?.webView)
+            webView.load(URLRequest(url: url))
+
+            try await manager.waitForTestMessage("Content Script Ready")
+
+            let isTracking =
+                try await webView.callAsyncJavaScript(
+                    """
+                    window.trackedDocumentElement = new WeakRef(document.getElementById('frame').contentDocument.documentElement)
+                    return window.trackedDocumentElement.deref() !== undefined
+                    """,
+                    arguments: [:],
+                    in: nil,
+                    contentWorld: .page
+                ) as? Bool
+            #expect(isTracking == true)
+
+            _ = try await webView.callAsyncJavaScript(
+                """
+                const frame = document.getElementById('frame')
+                const loaded = new Promise(resolve => frame.addEventListener('load', resolve, { once: true }))
+                frame.src = '/replacement'
+                await loaded
+                """,
+                arguments: [:],
+                in: nil,
+                contentWorld: .page
+            )
+
+            try await waitForCondition("the replaced frame's content script world to be collected", timeout: .seconds(10)) {
+                webView.configuration.processPool._garbageCollectJavaScriptObjectsForTesting()
+
+                return try await webView.callAsyncJavaScript(
+                    "return window.trackedDocumentElement.deref() === undefined",
+                    arguments: [:],
+                    in: nil,
+                    contentWorld: .page
+                ) as? Bool == true
+            }
+        }
+    }
+
+    #if hasAttribute(diagnose)
+    @diagnose(
+        DeprecatedDeclaration,
+        as: ignored,
+        reason: "The process pool is where JavaScript garbage collection is requested for testing"
+    )
+    #endif
+    @Test
+    func contentScriptListenersDoNotKeepRemovedBlankFrameAlive() async throws {
+        let manifest: [String: Any] = [
+            "manifest_version": 3,
+
+            "name": "Runtime Test",
+            "description": "Runtime Test",
+            "version": "1",
+
+            "background": [
+                "scripts": ["background.js"],
+                "type": "module",
+                "persistent": false,
+            ],
+
+            "content_scripts": [
+                [
+                    "js": ["content.js"],
+                    "matches": ["*://localhost/*"],
+                    "all_frames": true,
+                    "match_about_blank": true,
+                    "match_origin_as_fallback": true,
+                    "run_at": "document_start",
+                ]
+            ],
+        ]
+
+        var server = try HTTPServer(protocol: .http) {
+            Route("/", headerFields: ["Content-Type": "text/html"]) {
+                "<body></body>"
+            }
+        }
+
+        let backgroundScript = "browser.test.sendMessage('Load Tab')"
+
+        // The listener's closure keeps the frame's document element reachable for as long as the content script world lives.
+        let contentScript = """
+            if (window !== window.top) {
+                const documentElement = document.documentElement
+                browser.runtime.onMessage.addListener(() => documentElement)
+
+                documentElement.setAttribute('data-content-script', 'ready')
+            }
+            """
+
+        try await server.run { configuration in
+            let url = configuration.localhostAddress
+
+            let manager = try loadWebExtension(
+                manifest: manifest,
+                resources: ["background.js": backgroundScript, "content.js": contentScript]
+            )
+            let context = try #require(manager.context)
+
+            context.setPermissionStatus(.grantedExplicitly, for: url)
+
+            try await manager.waitForTestMessage("Load Tab")
+
+            let webView = try #require(manager.defaultTab?.webView)
+            webView.load(URLRequest(url: url))
+
+            // The initial about:blank document is already complete, so wait for the page itself.
+            try await waitForCondition("the page to finish loading") {
+                try await webView.callAsyncJavaScript(
+                    "return location.protocol === 'http:' && document.readyState === 'complete'",
+                    arguments: [:],
+                    in: nil,
+                    contentWorld: .page
+                ) as? Bool == true
+            }
+
+            _ = try await webView.callAsyncJavaScript(
+                """
+                const frame = document.createElement('iframe')
+                frame.id = 'frame'
+                frame.src = 'about:blank'
+                document.body.append(frame)
+                """,
+                arguments: [:],
+                in: nil,
+                contentWorld: .page
+            )
+
+            try await waitForCondition("the content script to run in the frame") {
+                try await webView.callAsyncJavaScript(
+                    "return document.getElementById('frame').contentDocument.documentElement.getAttribute('data-content-script') === 'ready'",
+                    arguments: [:],
+                    in: nil,
+                    contentWorld: .page
+                ) as? Bool == true
+            }
+
+            let isTracking =
+                try await webView.callAsyncJavaScript(
+                    """
+                    window.trackedDocumentElement = new WeakRef(document.getElementById('frame').contentDocument.documentElement)
+                    return window.trackedDocumentElement.deref() !== undefined
+                    """,
+                    arguments: [:],
+                    in: nil,
+                    contentWorld: .page
+                ) as? Bool
+            #expect(isTracking == true)
+
+            _ = try await webView.callAsyncJavaScript(
+                "document.getElementById('frame').remove()",
+                arguments: [:],
+                in: nil,
+                contentWorld: .page
+            )
+
+            try await waitForCondition("the removed frame's content script world to be collected", timeout: .seconds(10)) {
+                webView.configuration.processPool._garbageCollectJavaScriptObjectsForTesting()
+
+                return try await webView.callAsyncJavaScript(
+                    "return window.trackedDocumentElement.deref() === undefined",
+                    arguments: [:],
+                    in: nil,
+                    contentWorld: .page
+                ) as? Bool == true
+            }
         }
     }
 }

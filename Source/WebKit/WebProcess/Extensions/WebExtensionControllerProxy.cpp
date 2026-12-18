@@ -34,6 +34,7 @@
 #include "MessageSenderInlines.h"
 #include "WebExtensionAPINamespace.h"
 #include "WebExtensionAPIPort.h"
+#include "WebExtensionAPIRuntime.h"
 #include "WebExtensionAPITest.h"
 #include "WebExtensionAPIWebPageNamespace.h"
 #include "WebExtensionContextProxy.h"
@@ -48,6 +49,7 @@
 #include <WebCore/DocumentLoader.h>
 #include <WebCore/FrameLoader.h>
 #include <WebCore/JSDOMGlobalObject.h>
+#include <WebCore/LocalDOMWindow.h>
 #include <WebCore/LocalFrame.h>
 #include <wtf/Borrow.h>
 #include <wtf/HashMap.h>
@@ -209,7 +211,14 @@ void WebExtensionControllerProxy::globalObjectIsAvailableForFrame(WebPage& page,
     }
 #endif
 
-    namespaceObject = toJS(context, WebExtensionAPINamespace::create(contentWorldType, *extension).ptr());
+    Ref namespaceAPI = WebExtensionAPINamespace::create(contentWorldType, *extension);
+
+    if (RefPtr coreFrame = frame.coreLocalFrame()) {
+        if (RefPtr window = coreFrame->window())
+            protect(namespaceAPI->runtime())->removeAllEventListenersWhenDestroyed(*window);
+    }
+
+    namespaceObject = toJS(context, namespaceAPI.ptr());
 
     JSObjectSetProperty(context, globalObject, browserString.get(), namespaceObject, kJSPropertyAttributeNone, nullptr);
 

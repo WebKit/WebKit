@@ -45,9 +45,78 @@
 #include "WebFrame.h"
 #include "WebPage.h"
 #include "WebProcess.h"
+#include <WebCore/LocalDOMWindow.h>
 #include <WebCore/LocalFrameInlines.h>
 
 namespace WebKit {
+
+// Event listeners keep their callback and JS global object alive, and the global object owns the event objects.
+// Clearing them when the window goes away breaks that cycle, so a navigated-away page's content script world can be collected.
+class WebExtensionGlobalObjectObserver final : public RefCounted<WebExtensionGlobalObjectObserver>, public WebCore::LocalDOMWindowObserver {
+public:
+    static Ref<WebExtensionGlobalObjectObserver> create(WebCore::LocalDOMWindow& window, WebExtensionAPIRuntimeBase& runtime)
+    {
+        return adoptRef(*new WebExtensionGlobalObjectObserver(window, runtime));
+    }
+
+    ~WebExtensionGlobalObjectObserver()
+    {
+        if (RefPtr window = m_window)
+            window->unregisterObserver(*this);
+    }
+
+    void ref() const final { RefCounted::ref(); }
+    void deref() const final { RefCounted::deref(); }
+
+private:
+    WebExtensionGlobalObjectObserver(WebCore::LocalDOMWindow& window, WebExtensionAPIRuntimeBase& runtime)
+        : m_window(window)
+        , m_runtime(runtime)
+    {
+        window.registerObserver(*this);
+    }
+
+    void willDestroyGlobalObjectInCachedFrame() final { removeAllEventListeners(); }
+    void willDestroyGlobalObjectInFrame() final { removeAllEventListeners(); }
+    void willDetachGlobalObjectFromFrame() final { removeAllEventListeners(); }
+
+    void removeAllEventListeners()
+    {
+        Ref protectedThis { *this };
+
+        if (RefPtr runtime = m_runtime)
+            runtime->removeAllEventListeners();
+    }
+
+    WeakPtr<WebCore::LocalDOMWindow, WebCore::WeakPtrImplWithEventTargetData> m_window;
+    WeakPtr<WebExtensionAPIRuntimeBase> m_runtime;
+};
+
+WebExtensionAPIRuntimeBase::WebExtensionAPIRuntimeBase() = default;
+
+WebExtensionAPIRuntimeBase::~WebExtensionAPIRuntimeBase() = default;
+
+void WebExtensionAPIRuntimeBase::addEventWithListeners(WebExtensionAPIEvent& event)
+{
+    m_eventsWithListeners.add(event);
+}
+
+void WebExtensionAPIRuntimeBase::removeAllEventListeners()
+{
+    auto events = copyToVectorOf<Ref<WebExtensionAPIEvent>>(m_eventsWithListeners);
+    m_eventsWithListeners.clear();
+
+    for (Ref event : events)
+        event->removeAllListeners();
+}
+
+void WebExtensionAPIRuntimeBase::removeAllEventListenersWhenDestroyed(WebCore::LocalDOMWindow& window)
+{
+    if (m_globalObjectObserver)
+        return;
+
+    m_globalObjectObserver = WebExtensionGlobalObjectObserver::create(window, *this);
+}
 
 static inline JSValueRef makeErrorValue(JSGlobalContextRef contextRef, const String& errorMessage)
 {
