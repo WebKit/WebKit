@@ -29,12 +29,14 @@
 
 #if USE(LIBHYPHEN)
 
+#include <array>
 #include <hyphen.h>
 #include <limits>
 #include <stdlib.h>
 #include <wtf/FileSystem.h>
 #include <wtf/HashMap.h>
 #include <wtf/Language.h>
+#include <wtf/ListHashSet.h>
 #include <wtf/NeverDestroyed.h>
 #include <wtf/TZoneMallocInlines.h>
 #include <wtf/TinyLRUCache.h>
@@ -42,17 +44,17 @@
 #include <wtf/text/CString.h>
 #include <wtf/text/StringView.h>
 
-#if PLATFORM(GTK)
-#include <wtf/glib/GUniquePtr.h>
+#if USE(GLIB)
+#include <wtf/glib/GSpanExtras.h>
 #endif
 
 WTF_ALLOW_UNSAFE_BUFFER_USAGE_BEGIN // GLib port
 
 namespace WebCore {
 
-static const char* const gDictionaryDirectories[] = {
-    "/usr/share/hyphen",
-    "/usr/local/share/hyphen",
+static constexpr std::array gDictionaryDirectories {
+    "/usr/share/hyphen"_s,
+    "/usr/local/share/hyphen"_s,
 };
 
 static AtomString extractLocaleFromDictionaryFileName(const String& fileName)
@@ -67,9 +69,26 @@ static AtomString extractLocaleFromDictionaryFileName(const String& fileName)
     return StringView(fileName).substring(prefixLength, fileName.length() - prefixLength - suffixLength).convertToASCIILowercaseAtom();
 }
 
-static void scanDirectoryForDictionaries(const char* directoryPath, HashMap<AtomString, Vector<String>>& availableLocales)
+static ListHashSet<String> dictionaryDirectories()
 {
-    auto directoryPathString = String::fromUTF8(directoryPath);
+    ListHashSet<String> directories;
+
+#if USE(GLIB)
+    // XDG Base Directory order: earlier directories take precedence.
+    directories.add(FileSystem::pathByAppendingComponent(FileSystem::stringFromFileSystemRepresentation(g_get_user_data_dir()), "hyphen"_s));
+    for (const auto* dataDir : span(g_get_system_data_dirs()))
+        directories.add(FileSystem::pathByAppendingComponent(FileSystem::stringFromFileSystemRepresentation(dataDir), "hyphen"_s));
+#endif
+
+    // XDG_DATA_DIRS may not include the default locations.
+    for (const auto& directory : gDictionaryDirectories)
+        directories.add(directory);
+
+    return directories;
+}
+
+static void scanDirectoryForDictionaries(const String& directoryPathString, HashMap<AtomString, Vector<String>>& availableLocales)
+{
     for (auto& fileName : FileSystem::listDirectory(directoryPathString.impl())) {
         auto locale = extractLocaleFromDictionaryFileName(fileName.get());
         if (locale.isEmpty())
@@ -97,8 +116,8 @@ static HashMap<AtomString, Vector<String>>& availableLocales()
     static HashMap<AtomString, Vector<String>> availableLocales;
 
     if (!scannedLocales) {
-        for (size_t i = 0; i < std::size(gDictionaryDirectories); i++)
-            scanDirectoryForDictionaries(gDictionaryDirectories[i], availableLocales);
+        for (const auto& directory : dictionaryDirectories())
+            scanDirectoryForDictionaries(directory, availableLocales);
 
         scannedLocales = true;
     }
