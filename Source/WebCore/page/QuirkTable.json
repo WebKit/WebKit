@@ -1560,6 +1560,13 @@
             ]
         },
         {
+            "bugs": ["rdar://162499138", "https://webkit.org/b/336483"],
+            "matches": ["*://*.wikipedia.org/*"],
+            "environment": "SmallScreen",
+            "available": "iOS",
+            "behaviors": [{ "id": "ShouldEnterNativeFullscreenWhenCallingElementRequestFullscreen" }]
+        },
+        {
             "bugs": ["rdar://170412045", "https://webkit.org/b/307933", "rdar://49124313"],
             "matches": ["*://*.wix.com/*"],
             "excludeMatches": ["*://*.wix.com/website/templates/*"],

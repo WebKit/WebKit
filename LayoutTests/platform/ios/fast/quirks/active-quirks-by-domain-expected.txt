@@ -644,6 +644,7 @@ https://www.walmart.com/
     MayNeedToIgnoreContentObservation
         elementSelector: [role=listitem i] > [role=button i]
 https://en.wikipedia.org/
+    ShouldEnterNativeFullscreenWhenCallingElementRequestFullscreen
     ShouldIgnoreViewportArgumentsToAvoidExcessiveZoomQuirk
     ShouldLayOutAtMinimumWindowWidthWhenIgnoringScalingConstraintsQuirk
 https://weather.com/
