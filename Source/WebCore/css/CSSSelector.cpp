@@ -258,7 +258,7 @@ unsigned CSSSelector::specificityForPage() const
     for (const CSSSelector* component = this; component; component = component->precedingInComplexSelector()) {
         switch (component->match()) {
         case Match::Tag:
-            s += tagQName().localName() == starAtom() ? 0 : 4;
+            s += component->tagQName().localName() == starAtom() ? 0 : 4;
             break;
         case Match::PagePseudoClass:
             switch (component->pagePseudoClass()) {
