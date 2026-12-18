@@ -33,6 +33,7 @@
 #include <wtf/RetainPtr.h>
 
 using CGColorSpaceRef = struct CGColorSpace*;
+using CGImageRef = struct CGImage*;
 using CVPixelBufferPoolRef = struct __CVPixelBufferPool*;
 typedef struct CF_BRIDGED_TYPE(id) __CVBuffer *CVPixelBufferRef;
 
@@ -40,6 +41,7 @@ namespace WebCore {
 class ColorSpace;
 class ProcessIdentity;
 enum class VideoPixelFormat;
+struct Headroom;
 struct PlatformVideoColorSpace;
 namespace PlanarImageConverter {
 struct SampleFormat;
@@ -66,6 +68,9 @@ WEBCORE_EXPORT CGImageAlphaInfo alphaInfoForCVPixelBuffer(CVPixelBufferRef);
 WEBCORE_EXPORT std::optional<PlatformVideoColorSpace> videoColorSpaceForRGBContents(const ColorSpace&);
 // Attaches the color space of a video frame of RGB contents, which the readers of the frame take it from.
 WEBCORE_EXPORT void setAlphaInfoForCVPixelBuffer(CVPixelBufferRef, CGImageAlphaInfo);
+// Returns an image of a 32BGRA or 64RGBAHalf pixel buffer, which reads the buffer without copying it.
+// The image draws the IOSurface of an IOSurface-backed buffer directly. Returns null for other formats.
+RetainPtr<CGImageRef> createCGImageFromCVPixelBuffer(RetainPtr<CVPixelBufferRef>&&, CGImageAlphaInfo, RetainPtr<CGColorSpaceRef>&&, Headroom contentHeadroom);
 // Returns a copy of a premultiplied 32BGRA or 32ARGB pixel buffer with straight alpha, which keeps its
 // other attachments.
 RetainPtr<CVPixelBufferRef> createUnpremultipliedPixelBuffer(CVPixelBufferRef);
