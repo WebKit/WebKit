@@ -1083,6 +1083,7 @@ void Page::updateTopDocumentSyncData(const DocumentSyncSerializationData& data)
     case DocumentSyncDataType::IsClosing:
     case DocumentSyncDataType::LastNavigationWasAppInitiated:
     case DocumentSyncDataType::UserDidInteractWithPage:
+    case DocumentSyncDataType::ViewportScaleLimits:
         protect(m_topDocumentSyncData)->update(data);
         break;
     case DocumentSyncDataType::DocumentURL:
@@ -2111,6 +2112,23 @@ void Page::setInitialScaleIgnoringContentSize(float scale)
     if (settings().siteIsolationEnabled())
         documentSyncClient().broadcastInitialScaleIgnoringContentSizeToOtherProcesses(scale);
 }
+
+#if ENABLE(META_VIEWPORT)
+std::optional<ViewportScaleLimits> Page::viewportScaleLimits() const
+{
+    return m_topDocumentSyncData->viewportScaleLimits;
+}
+
+void Page::setViewportScaleLimits(const ViewportScaleLimits& limits)
+{
+    if (m_topDocumentSyncData->viewportScaleLimits == limits)
+        return;
+
+    m_topDocumentSyncData->viewportScaleLimits = limits;
+    if (settings().siteIsolationEnabled())
+        documentSyncClient().broadcastViewportScaleLimitsToOtherProcesses(limits);
+}
+#endif
 
 void Page::applyTopDocumentInitialScaleIgnoringContentSize()
 {

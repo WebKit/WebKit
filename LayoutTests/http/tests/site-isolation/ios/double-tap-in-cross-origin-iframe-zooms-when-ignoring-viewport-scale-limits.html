@@ -1,0 +1,37 @@
+<!DOCTYPE html> <!-- webkit-test-runner [ useFlexibleViewport=true contentMode=mobile SiteIsolationEnabled=true ignoresViewportScaleLimits=true ] -->
+<html>
+<head>
+<meta name="viewport" content="initial-scale=1, maximum-scale=1.2">
+<script src="/js-test-resources/js-test.js"></script>
+<script src="/js-test-resources/ui-helper.js"></script>
+<style>
+body { margin: 0; }
+iframe { position: absolute; left: 0; top: 100px; width: 300px; height: 200px; border: none; }
+</style>
+</head>
+<body>
+<script>
+description("When the client ignores viewport scale limits, the main frame's maximum-scale of 1.2 doesn't apply, so a double tap can zoom significantly. Double tapping a button in a cross-origin iframe should zoom instead of clicking.");
+jsTestIsAsync = true;
+
+let clickCount = 0;
+let zoomScale;
+addEventListener("message", async (event) => {
+    if (event.data === "clicked") {
+        clickCount++;
+        return;
+    }
+
+    if (event.data !== "ready")
+        return;
+
+    await UIHelper.ensurePresentationUpdate();
+    zoomScale = parseFloat(await UIHelper.humanSpeedZoomByDoubleTappingAt(100, 130));
+    shouldBeTrue("zoomScale > 1");
+    shouldBe("clickCount", "0");
+    finishJSTest();
+});
+</script>
+<iframe src="http://localhost:8000/site-isolation/resources/tap-target-frame.html"></iframe>
+</body>
+</html>

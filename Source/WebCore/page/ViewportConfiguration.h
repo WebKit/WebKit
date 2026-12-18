@@ -39,6 +39,14 @@ class TextStream;
 
 namespace WebCore {
 
+struct ViewportScaleLimits {
+    double minimumScale { 0 };
+    double maximumScale { 0 };
+    bool allowsUserScaling { false };
+
+    friend bool operator==(const ViewportScaleLimits&, const ViewportScaleLimits&) = default;
+};
+
 class ViewportConfiguration {
     WTF_MAKE_TZONE_ALLOCATED(ViewportConfiguration);
     WTF_MAKE_NONCOPYABLE(ViewportConfiguration);
@@ -145,6 +153,7 @@ public:
     double maximumScaleIgnoringAlwaysScalable() const { return m_configuration.maximumScale; }
     WEBCORE_EXPORT bool allowsUserScaling() const;
     WEBCORE_EXPORT bool allowsUserScalingIgnoringAlwaysScalable() const;
+    ViewportScaleLimits scaleLimits() const { return { minimumScale(), maximumScale(), allowsUserScaling() }; }
     const ViewportFitEdges& viewportFitEdges() const LIFETIME_BOUND { return m_configuration.viewportFitEdges; }
 
     // Matches a width=device-width, initial-scale=1 viewport.

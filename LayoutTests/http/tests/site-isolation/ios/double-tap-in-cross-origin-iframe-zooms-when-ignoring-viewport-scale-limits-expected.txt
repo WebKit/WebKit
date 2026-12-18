@@ -1,0 +1,11 @@
+When the client ignores viewport scale limits, the main frame's maximum-scale of 1.2 doesn't apply, so a double tap can zoom significantly. Double tapping a button in a cross-origin iframe should zoom instead of clicking.
+
+On success, you will see a series of "PASS" messages, followed by "TEST COMPLETE".
+
+
+PASS zoomScale > 1 is true
+PASS clickCount is 0
+PASS successfullyParsed is true
+
+TEST COMPLETE
+

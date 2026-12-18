@@ -9201,6 +9201,8 @@ void WebPage::didCommitLoad(WebFrame* frame)
 
         if (viewportChanged)
             viewportConfigurationChanged();
+
+        protect(m_page)->setViewportScaleLimits(m_viewportConfiguration.scaleLimits());
     }
 #endif // ENABLE(META_VIEWPORT)
 

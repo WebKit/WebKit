@@ -1478,6 +1478,13 @@ header: <WebCore/FrameGeometrySyncData.h>
     WebCore::ScrollPosition scrollPosition;
 };
 
+header: <WebCore/ViewportConfiguration.h>
+[CustomHeader] struct WebCore::ViewportScaleLimits {
+    double minimumScale;
+    double maximumScale;
+    bool allowsUserScaling;
+};
+
 header: <WebCore/FrameGeometrySyncData.h>
 [CustomHeader] struct WebCore::FrameGeometryUpdate {
     WebCore::FrameIdentifier frameID;

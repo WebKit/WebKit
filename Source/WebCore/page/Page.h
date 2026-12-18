@@ -256,6 +256,7 @@ struct ResolvedCaptionDisplaySettingsOptions;
 struct SystemPreviewInfo;
 struct TextRecognitionResult;
 struct ViewportArguments;
+struct ViewportScaleLimits;
 struct WindowFeatures;
 
 using PlatformDisplayID = uint32_t;
@@ -702,6 +703,11 @@ public:
     float initialScaleIgnoringContentSize() const { return m_initialScaleIgnoringContentSize; }
     WEBCORE_EXPORT void setInitialScaleIgnoringContentSize(float);
     WEBCORE_EXPORT bool shouldRecomputeIdempotentTextAutosizing(float previousInitialScaleIgnoringContentSize) const;
+
+#if ENABLE(META_VIEWPORT)
+    NODELETE WEBCORE_EXPORT std::optional<ViewportScaleLimits> viewportScaleLimits() const;
+    WEBCORE_EXPORT void setViewportScaleLimits(const ViewportScaleLimits&);
+#endif
 
     WEBCORE_EXPORT void screenPropertiesDidChange(bool affectsStyle = true);
     void windowScreenDidChange(PlatformDisplayID, std::optional<FramesPerSecond> nominalFramesPerSecond);

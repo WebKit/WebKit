@@ -73,3 +73,4 @@ DocumentSecurityOrigin : RefPtr<WebCore::SecurityOrigin> [Headers=<WebCore/Secur
 DocumentClasses : OptionSet<WebCore::DocumentClass> [Headers=<WebCore/DocumentClasses.h>]
 HasInjectedUserScript : bool
 InitialScaleIgnoringContentSize : float [Default=1]
+ViewportScaleLimits : std::optional<WebCore::ViewportScaleLimits> [Headers=<WebCore/ViewportConfiguration.h>]

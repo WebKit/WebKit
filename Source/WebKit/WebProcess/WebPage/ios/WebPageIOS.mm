@@ -624,18 +624,25 @@ void WebPage::restorePageState(const HistoryItem& historyItem)
     }
 }
 
+ViewportScaleLimits WebPage::mainFrameViewportScaleLimits() const
+{
+    if (!m_page->localMainFrame()) {
+        if (auto limits = m_page->viewportScaleLimits())
+            return *limits;
+    }
+    return m_viewportConfiguration.scaleLimits();
+}
+
 double WebPage::minimumPageScaleFactor() const
 {
-    if (!m_viewportConfiguration.allowsUserScaling())
-        return m_page->pageScaleFactor();
-    return m_viewportConfiguration.minimumScale();
+    auto [minimumScale, _, allowsUserScaling] = mainFrameViewportScaleLimits();
+    return allowsUserScaling ? minimumScale : m_page->pageScaleFactor();
 }
 
 double WebPage::maximumPageScaleFactor() const
 {
-    if (!m_viewportConfiguration.allowsUserScaling())
-        return m_page->pageScaleFactor();
-    return m_viewportConfiguration.maximumScale();
+    auto [_, maximumScale, allowsUserScaling] = mainFrameViewportScaleLimits();
+    return allowsUserScaling ? maximumScale : m_page->pageScaleFactor();
 }
 
 double WebPage::maximumPageScaleFactorIgnoringAlwaysScalable() const
@@ -1293,6 +1300,8 @@ void WebPage::setForceAlwaysUserScalable(bool userScalable)
 {
     m_forceAlwaysUserScalable = userScalable;
     m_viewportConfiguration.setForceAlwaysUserScalable(userScalable);
+    if (m_page->localMainFrame())
+        protect(m_page)->setViewportScaleLimits(m_viewportConfiguration.scaleLimits());
 }
 
 IntRect WebPage::mainFrameViewBounds(const Node& node)
@@ -3196,6 +3205,7 @@ void WebPage::viewportConfigurationChanged(ZoomToInitialScale zoomToInitialScale
         double previousInitialScaleIgnoringContentSize = m_page->initialScaleIgnoringContentSize();
         protect(m_page)->setInitialScaleIgnoringContentSize(initialScaleIgnoringContentSize);
         resetIdempotentTextAutosizingIfNeeded(previousInitialScaleIgnoringContentSize);
+        protect(m_page)->setViewportScaleLimits(m_viewportConfiguration.scaleLimits());
     }
     updateTextAutosizingEnablementFromInitialScale(initialScale);
     if (setFixedLayoutSize(m_viewportConfiguration.layoutSize())) {

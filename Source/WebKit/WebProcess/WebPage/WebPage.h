@@ -2493,6 +2493,7 @@ private:
     enum class ZoomToInitialScale : bool { No, Yes };
     void viewportConfigurationChanged(ZoomToInitialScale = ZoomToInitialScale::No);
     bool shouldIgnoreMetaViewport() const;
+    WebCore::ViewportScaleLimits mainFrameViewportScaleLimits() const;
 #endif
 
     void textAutoSizingAdjustmentTimerFired();
