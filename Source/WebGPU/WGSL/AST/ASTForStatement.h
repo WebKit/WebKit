@@ -35,8 +35,10 @@ class ForStatement final : public Statement {
 public:
     NodeKind kind() const override;
     Statement* maybeInitializer() { return m_initializer; }
+    Statement::Ptr& initializerPtr() { return m_initializer; }
     Expression* maybeTest() { return m_test; }
     Statement* maybeUpdate() { return m_update; }
+    Statement::Ptr& updatePtr() { return m_update; }
     Attribute::List& attributes() { return m_attributes; }
     CompoundStatement& body() { return m_body; }
     bool isInternallyGenerated() const { return m_isInternallyGenerated; }

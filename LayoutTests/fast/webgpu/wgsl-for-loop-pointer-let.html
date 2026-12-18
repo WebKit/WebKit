@@ -1,0 +1,128 @@
+<!DOCTYPE html>
+<html>
+<head>
+<script src="../../resources/js-test.js"></script>
+</head>
+<body>
+<script>
+description('Tests that pointer declarations and phony pointer assignments in WGSL for-loop initializer and update clauses do not delete the enclosing for-loop.');
+jsTestIsAsync = true;
+
+(async () => {
+    try {
+        if (!navigator.gpu) {
+            testPassed('WebGPU not available');
+            finishJSTest();
+            return;
+        }
+        const adapter = await navigator.gpu.requestAdapter();
+        if (!adapter) {
+            testPassed('No WebGPU adapter');
+            finishJSTest();
+            return;
+        }
+        const device = await adapter.requestDevice();
+        device.pushErrorScope('validation');
+
+        const module = device.createShaderModule({
+            code: `
+var<private> g: u32 = 42u;
+@group(0) @binding(0) var<storage, read_write> out: array<u32, 4>;
+
+fn helperPtrInit() -> u32 {
+    for (let p = &g; ; ) {
+        return *p;
+    }
+}
+
+fn helperPhonyInitAndUpdate() -> u32 {
+    var acc: u32 = 0u;
+    for (_ = &g; acc < 3u; _ = &g) {
+        acc = acc + 1u;
+    }
+    return acc;
+}
+
+@compute @workgroup_size(1)
+fn main() {
+    out[0] = helperPtrInit();
+    out[1] = helperPhonyInitAndUpdate();
+
+    var localVal: u32 = 10u;
+    for (let q = &localVal; ; ) {
+        let r = &localVal;
+        *q = *r + 7u;
+        break;
+    }
+    out[2] = localVal;
+
+    var nested: u32 = 1u;
+    for (let outerP = &nested; ; ) {
+        for (let innerP = &nested; ; ) {
+            *innerP = *outerP + 98u;
+            break;
+        }
+        break;
+    }
+    out[3] = nested;
+}
+`,
+        });
+
+        const pipeline = device.createComputePipeline({
+            layout: 'auto',
+            compute: { module, entryPoint: 'main' },
+        });
+
+        const outBuffer = device.createBuffer({
+            size: 16,
+            usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_SRC,
+        });
+        const readback = device.createBuffer({
+            size: 16,
+            usage: GPUBufferUsage.COPY_DST | GPUBufferUsage.MAP_READ,
+        });
+        const bindGroup = device.createBindGroup({
+            layout: pipeline.getBindGroupLayout(0),
+            entries: [{ binding: 0, resource: { buffer: outBuffer } }],
+        });
+
+        const enc = device.createCommandEncoder();
+        const pass = enc.beginComputePass();
+        pass.setPipeline(pipeline);
+        pass.setBindGroup(0, bindGroup);
+        pass.dispatchWorkgroups(1);
+        pass.end();
+        enc.copyBufferToBuffer(outBuffer, 0, readback, 0, 16);
+        device.queue.submit([enc.finish()]);
+        await device.queue.onSubmittedWorkDone();
+
+        await readback.mapAsync(GPUMapMode.READ);
+        const result = Array.from(new Uint32Array(readback.getMappedRange().slice(0, 16)));
+        readback.unmap();
+
+        const expected = [42, 3, 17, 99];
+        for (let i = 0; i < expected.length; ++i) {
+            if (result[i] === expected[i])
+                testPassed('out[' + i + '] is ' + expected[i]);
+            else
+                testFailed('out[' + i + '] expected ' + expected[i] + ', got ' + result[i]);
+        }
+
+        const err = await device.popErrorScope();
+        if (!err)
+            testPassed('no validation errors');
+        else
+            testFailed('unexpected validation error: ' + err.message);
+
+        outBuffer.destroy();
+        readback.destroy();
+        device.destroy();
+    } catch (e) {
+        testFailed('unexpected exception: ' + e);
+    }
+    finishJSTest();
+})();
+</script>
+</body>
+</html>

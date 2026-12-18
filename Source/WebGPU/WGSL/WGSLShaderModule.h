@@ -322,7 +322,7 @@ public:
     }
 
     template<typename T>
-    std::enable_if_t<std::is_fundamental_v<T> || std::is_enum_v<T>, void> replace(T* current, T&& replacement)
+    std::enable_if_t<std::is_fundamental_v<T> || std::is_enum_v<T> || std::is_pointer_v<T>, void> replace(T* current, T&& replacement)
     {
         if (!m_activeCompilationScopes) {
             *current = WTF::move(replacement);
