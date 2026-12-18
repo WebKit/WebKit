@@ -53,6 +53,7 @@ struct GridItemSizingFunctions {
 
         const PlacedGridItem& gridItem;
         const std::optional<LayoutUnit> oppositeAxisConstraint;
+        const size_t gridItemIndex;
     };
 
     struct UsedMinimumSizeItem {
@@ -63,6 +64,7 @@ struct GridItemSizingFunctions {
         const UsedMargins& usedMargins;
         const std::optional<LayoutUnit> oppositeAxisConstraint;
         const std::optional<LayoutUnit> oppositeAxisGridAreaMaximumSize;
+        const size_t gridItemIndex;
     };
 
     struct BaselinesItem {
@@ -70,6 +72,7 @@ struct GridItemSizingFunctions {
 
         const PlacedGridItem& gridItem;
         const std::optional<LayoutUnit> oppositeAxisGridAreaSize;
+        const size_t gridItemIndex;
     };
 
     // Shared by the min-content and max-content contributions.
@@ -87,7 +90,7 @@ struct GridItemSizingFunctions {
     }
 
     static GridItemSizingFunctions inlineAxis(const IntegrationUtils&);
-    static GridItemSizingFunctions blockAxis(const GridFormattingContext&);
+    static GridItemSizingFunctions blockAxis(const GridFormattingContext&, GridItemMeasurements&);
 
     ContentContributionFunction minContentContribution;
     ContentContributionFunction maxContentContribution;

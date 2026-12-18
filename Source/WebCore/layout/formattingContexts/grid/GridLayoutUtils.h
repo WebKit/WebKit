@@ -86,13 +86,13 @@ bool hasAutoMarginsForAxis(const ComputedSizes&);
 BorderBoxSize borderBoxSizeForSpecifiedSize(BoxSizing, LayoutUnit specifiedSize, LayoutUnit borderAndPadding);
 
 LayoutUnit inlinePreferredSize(const PlacedGridItem&, LayoutUnit borderAndPadding, LayoutUnit gridAreaInlineSize, const IntegrationUtils&);
-LayoutUnit blockPreferredSize(const PlacedGridItem&, LayoutUnit borderAndPadding, LayoutUnit gridAreaBlockSize, const GridFormattingContext&, LayoutUnit gridAreaInlineSize);
+LayoutUnit blockPreferredSize(const PlacedGridItem&, LayoutUnit borderAndPadding, LayoutUnit gridAreaBlockSize, const GridFormattingContext&, LayoutUnit gridAreaInlineSize, std::optional<GridItemMeasurement>&);
 
 // The grid item's minimum size in the axis, or std::nullopt for an automatic minimum size, which each phase resolves itself,
 // and for a percentage without a percentage basis.
 std::optional<BorderBoxSize> minimumSize(const PlacedGridItem&, LogicalBoxAxis, LayoutUnit borderAndPadding, std::optional<LayoutUnit> percentageBasis);
 LayoutUnit inlineMinimumSize(const PlacedGridItem&, const TrackSizingFunctionsList&, LayoutUnit borderAndPadding, LayoutUnit gridAreaInlineSize, const IntegrationUtils&, LayoutUnit gridAreaBlockSize);
-LayoutUnit blockMinimumSize(const PlacedGridItem&, const TrackSizingFunctionsList&, LayoutUnit borderAndPadding, LayoutUnit gridAreaBlockSize, const GridFormattingContext&, LayoutUnit gridAreaInlineSize);
+LayoutUnit blockMinimumSize(const PlacedGridItem&, const TrackSizingFunctionsList&, LayoutUnit borderAndPadding, LayoutUnit gridAreaBlockSize, const GridFormattingContext&, LayoutUnit gridAreaInlineSize, std::optional<GridItemMeasurement>&);
 
 // The automatic (auto) minimum size. The containing block size is absent while track sizing is in
 // progress, in which case percentage-based specified size suggestions cannot resolve and there is
@@ -100,24 +100,24 @@ LayoutUnit blockMinimumSize(const PlacedGridItem&, const TrackSizingFunctionsLis
 // maximum size is absent when the item does not span only fixed-maximum tracks, or when the caller
 // does not clamp to it.
 BorderBoxSize automaticMinimumInlineSize(const PlacedGridItem&, LayoutUnit borderAndPadding, const TrackSizingFunctionsList&, std::optional<LayoutUnit> gridAreaInlineSize, std::optional<LayoutUnit> gridAreaMaximumInlineSize, const IntegrationUtils&, std::optional<LayoutUnit> gridAreaBlockSize, std::optional<LayoutUnit> gridAreaMaximumBlockSize);
-BorderBoxSize automaticMinimumBlockSize(const PlacedGridItem&, LayoutUnit borderAndPadding, const TrackSizingFunctionsList&, std::optional<LayoutUnit> gridAreaBlockSize, std::optional<LayoutUnit> gridAreaMaximumBlockSize, const GridFormattingContext&, LayoutUnit gridAreaInlineSize, std::optional<LayoutUnit> gridAreaMaximumInlineSize);
+BorderBoxSize automaticMinimumBlockSize(const PlacedGridItem&, LayoutUnit borderAndPadding, const TrackSizingFunctionsList&, std::optional<LayoutUnit> gridAreaBlockSize, std::optional<LayoutUnit> gridAreaMaximumBlockSize, const GridFormattingContext&, LayoutUnit gridAreaInlineSize, std::optional<LayoutUnit> gridAreaMaximumInlineSize, std::optional<GridItemMeasurement>&);
 LayoutUnit inlineUsedSize(const PlacedGridItem&, const TrackSizingFunctionsList&, LayoutUnit borderAndPadding, LayoutUnit gridAreaInlineSize, const IntegrationUtils&, LayoutUnit gridAreaBlockSize);
-LayoutUnit blockUsedSize(const PlacedGridItem&, const TrackSizingFunctionsList&, LayoutUnit borderAndPadding, LayoutUnit gridAreaBlockSize, const GridFormattingContext&, LayoutUnit gridAreaInlineSize);
+LayoutUnit blockUsedSize(const PlacedGridItem&, const TrackSizingFunctionsList&, LayoutUnit borderAndPadding, LayoutUnit gridAreaBlockSize, const GridFormattingContext&, LayoutUnit gridAreaInlineSize, std::optional<GridItemMeasurement>&);
 
 // Whether the grid item is non-replaced, has a preferred aspect ratio, and has an automatic size in
 // at least one axis assuming its grid area is definite, so that its sizes in the two axes depend on each other.
 bool sizeDependsOnAspectRatio(const PlacedGridItem&);
 // Used inline and block sizes of a grid item for which sizeDependsOnAspectRatio() is true.
 std::pair<LayoutUnit, LayoutUnit> usedSizesForAspectRatioItem(const PlacedGridItem&, const TrackSizingFunctionsList& columnTrackSizingFunctions, const TrackSizingFunctionsList& rowTrackSizingFunctions,
-    LayoutUnit inlineBorderAndPadding, LayoutUnit blockBorderAndPadding, LayoutUnit gridAreaInlineSize, LayoutUnit gridAreaBlockSize, const GridFormattingContext&);
+    LayoutUnit inlineBorderAndPadding, LayoutUnit blockBorderAndPadding, LayoutUnit gridAreaInlineSize, LayoutUnit gridAreaBlockSize, const GridFormattingContext&, std::optional<GridItemMeasurement>&);
 
 NODELETE LayoutUnit gridAreaDimensionSize(size_t startLine, size_t endLine, const TrackSizes&, LayoutUnit gap);
 
 MarginBoxSize inlineAxisMinContentContribution(const PlacedGridItem&, std::optional<LayoutUnit> definiteGridAreaBlockSize, const IntegrationUtils&);
 MarginBoxSize inlineAxisMaxContentContribution(const PlacedGridItem&, std::optional<LayoutUnit> definiteGridAreaBlockSize, const IntegrationUtils&);
 
-MarginBoxSize blockAxisMinContentContribution(const PlacedGridItem&, LayoutUnit gridAreaInlineSize, const GridFormattingContext&);
-MarginBoxSize blockAxisMaxContentContribution(const PlacedGridItem&, LayoutUnit gridAreaInlineSize, const GridFormattingContext&);
+MarginBoxSize blockAxisMinContentContribution(const PlacedGridItem&, LayoutUnit gridAreaInlineSize, const GridFormattingContext&, std::optional<GridItemMeasurement>&);
+MarginBoxSize blockAxisMaxContentContribution(const PlacedGridItem&, LayoutUnit gridAreaInlineSize, const GridFormattingContext&, std::optional<GridItemMeasurement>&);
 
 NODELETE bool preferredSizeBehavesAsAuto(const Style::PreferredSize&);
 
@@ -133,6 +133,8 @@ bool inlineContributionMayDependOnBlockAxisAvailableSpace(const ElementBox&, Wri
 
 std::optional<LayoutUnit> blockAxisBaselineForGridItem(const ElementBox& gridItemBox, const WritingMode& gridItemWritingMode, const WritingMode& gridWritingMode,
     Style::BaselineAlignmentPreferenceKind, const IntegrationUtils&);
+std::optional<LayoutUnit> blockAxisBaselineForGridItem(const WritingMode& gridItemWritingMode, const WritingMode& gridWritingMode,
+    Style::BaselineAlignmentPreferenceKind, const MeasuredGridItemBaselines&);
 
 } // namespace GridLayoutUtils
 } // namespace Layout

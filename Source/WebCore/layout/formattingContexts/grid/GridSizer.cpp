@@ -35,9 +35,10 @@
 
 namespace WebCore::Layout {
 
-GridSizer::GridSizer(const GridFormattingContext& gridFormattingContext, const GridLayoutState& gridLayoutState)
+GridSizer::GridSizer(const GridFormattingContext& gridFormattingContext, const GridLayoutState& gridLayoutState, GridItemMeasurements& gridItemMeasurements)
     : m_gridFormattingContext(gridFormattingContext)
     , m_gridLayoutState(gridLayoutState)
+    , m_gridItemMeasurements(gridItemMeasurements)
 {
 }
 
@@ -120,13 +121,14 @@ TrackSizes GridSizer::sizeColumnTracks(const PlacedGridItems& placedGridItems, c
     auto& layoutState = this->layoutState();
     auto& layoutConstraints = layoutState.gridLayoutConstraints;
 
-    auto columnTrackSizingItems = placedGridItems.map([&](const PlacedGridItem& gridItem) -> TrackSizingItem {
+    auto columnTrackSizingItems = TrackSizingItemList(ReserveCapacityTag { }, placedGridItems.size());
+    for (auto [gridItemIndex, gridItem] : WTF::indexedRange(placedGridItems)) {
         auto usedInlineBorderAndPadding = formattingContext().integrationUtils().borderAndPaddingForGridItem(gridItem.layoutBox(), { }).first;
         auto definiteGridAreaBlockSize = definiteGridAreaBlockSizeForColumnSizing(gridItem, definiteRowSizes, layoutState.usedRowGap);
         auto gridAreaMaximumBlockSize = GridLayoutUtils::gridAreaMaximumSize(gridItem.rowStartLine(), gridItem.rowEndLine(), rowTrackSizingFunctionsList, layoutState.usedRowGap, layoutConstraints.blockAxis);
-        return { gridItem, gridItem.inlineAxisSizes(), usedInlineBorderAndPadding, GridLayoutUtils::usedMarginsForTrackSizing(gridItem, gridItem.inlineAxisSizes(), { }),
-            { gridItem.columnStartLine(), gridItem.columnEndLine() }, definiteGridAreaBlockSize, gridAreaMaximumBlockSize };
-    });
+        columnTrackSizingItems.append(TrackSizingItem { gridItem, gridItem.inlineAxisSizes(), usedInlineBorderAndPadding, GridLayoutUtils::usedMarginsForTrackSizing(gridItem, gridItem.inlineAxisSizes(), { }),
+            { gridItem.columnStartLine(), gridItem.columnEndLine() }, definiteGridAreaBlockSize, gridAreaMaximumBlockSize, gridItemIndex });
+    }
 
     return TrackSizingAlgorithm::sizeTracks(columnTrackSizingItems, columnTrackSizingFunctionsList,
         layoutConstraints.inlineAxis, GridItemSizingFunctions::inlineAxis(formattingContext().integrationUtils()),
@@ -140,16 +142,17 @@ TrackSizes GridSizer::sizeRowTracks(const PlacedGridItems& placedGridItems, cons
 {
     auto& layoutState = this->layoutState();
 
-    auto rowTrackSizingItems = placedGridItems.map([&](const PlacedGridItem& gridItem) -> TrackSizingItem {
+    auto rowTrackSizingItems = TrackSizingItemList(ReserveCapacityTag { }, placedGridItems.size());
+    for (auto [gridItemIndex, gridItem] : WTF::indexedRange(placedGridItems)) {
         auto gridAreaInlineSize = GridLayoutUtils::gridAreaDimensionSize(gridItem.columnStartLine(), gridItem.columnEndLine(), columnSizes, layoutState.usedColumnGap);
         auto gridAreaMaximumInlineSize = GridLayoutUtils::gridAreaMaximumSize(gridItem.columnStartLine(), gridItem.columnEndLine(), columnTrackSizingFunctionsList, layoutState.usedColumnGap, layoutState.gridLayoutConstraints.inlineAxis);
         auto usedBlockBorderAndPadding = formattingContext().integrationUtils().borderAndPaddingForGridItem(gridItem.layoutBox(), gridAreaInlineSize).second;
-        return { gridItem, gridItem.blockAxisSizes(), usedBlockBorderAndPadding, GridLayoutUtils::usedMarginsForTrackSizing(gridItem, gridItem.blockAxisSizes(), gridAreaInlineSize),
-            { gridItem.rowStartLine(), gridItem.rowEndLine() }, gridAreaInlineSize, gridAreaMaximumInlineSize };
-    });
+        rowTrackSizingItems.append(TrackSizingItem { gridItem, gridItem.blockAxisSizes(), usedBlockBorderAndPadding, GridLayoutUtils::usedMarginsForTrackSizing(gridItem, gridItem.blockAxisSizes(), gridAreaInlineSize),
+            { gridItem.rowStartLine(), gridItem.rowEndLine() }, gridAreaInlineSize, gridAreaMaximumInlineSize, gridItemIndex });
+    }
 
     return TrackSizingAlgorithm::sizeTracks(rowTrackSizingItems, rowTrackSizingFunctionsList,
-        layoutState.gridLayoutConstraints.blockAxis, GridItemSizingFunctions::blockAxis(formattingContext()),
+        layoutState.gridLayoutConstraints.blockAxis, GridItemSizingFunctions::blockAxis(formattingContext(), m_gridItemMeasurements),
         layoutState.usedRowGap, layoutState.collapsedRowTracksList, layoutState.usedAlignContent);
 }
 
