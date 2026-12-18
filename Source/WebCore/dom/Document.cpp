@@ -8286,8 +8286,10 @@ void Document::suspend(ReasonForSuspension reason)
         setServiceWorkerConnection(nullptr);
 
     // A cached document is outside the frame tree, so afterprint would never reach it.
-    if (reason == ReasonForSuspension::BackForwardCache)
+    if (reason == ReasonForSuspension::BackForwardCache) {
         stopCanvasRecordingsForPrinting();
+        m_isInPrintEventCycle = false;
+    }
 
     suspendScheduledTasks(reason);
 
@@ -12743,6 +12745,10 @@ void Document::addCanvasRecordingForPrinting(CanvasRenderingContext& context)
 
 void Document::dispatchBeforePrintEvent()
 {
+    if (m_isInPrintEventCycle)
+        return;
+    m_isInPrintEventCycle = true;
+
     if (RefPtr window = this->window())
         window->dispatchEvent(Event::create(eventNames().beforeprintEvent, Event::CanBubble::No, Event::IsCancelable::No), protect(window->document()).get());
 }
@@ -12750,6 +12756,10 @@ void Document::dispatchBeforePrintEvent()
 void Document::dispatchAfterPrintEvent()
 {
     stopCanvasRecordingsForPrinting();
+
+    if (!m_isInPrintEventCycle)
+        return;
+    m_isInPrintEventCycle = false;
 
     RefPtr window = this->window();
     if (!window)

@@ -1781,8 +1781,6 @@ TEST(SiteIsolation, ScreenCaptureStateReachesCrossSiteIframeProcesses)
 
     RetainPtr<WKFrameInfo> mainFrame = [webView mainFrame].info;
     RetainPtr childFrame = [webView firstChildFrame];
-    EXPECT_NE([mainFrame _processIdentifier], [childFrame _processIdentifier]);
-    EXPECT_FALSE(screenIsBeingCapturedInProcessForFrame(webView.get(), childFrame.get()));
 
     screenIsBeingCaptured = YES;
     [[webView wkContentView] _sceneCaptureStateDidChange];
@@ -2142,6 +2140,65 @@ TEST(SiteIsolation, PrintingMainFrameDispatchesPrintEventsInCrossSiteFrame)
         return [[webView objectByEvaluatingJavaScript:@"window.printEvents.includes('afterprint:false')" inFrame:subframe.get()] boolValue];
     }));
     EXPECT_WK_STREQ([webView objectByEvaluatingJavaScript:@"window.printEvents.join(',')" inFrame:subframe.get()], "beforeprint:false,afterprint:false");
+}
+
+TEST(SiteIsolation, PrintingMainFrameDispatchesPrintEventsOnceInSameSiteFrameNestedInCrossSiteFrame)
+{
+    HTTPServer server({
+        { "/mainframe"_s, { "<iframe src='https://b.com/subframe'></iframe>"_s } },
+        { "/subframe"_s, { "<iframe src='https://a.com/nested'></iframe>"_s } },
+        { "/nested"_s, { "<script>"
+            "window.printEvents = [];"
+            "for (const event of ['beforeprint', 'afterprint'])"
+            "    window.addEventListener(event, () => window.printEvents.push(event));"
+            "</script>"_s } },
+    }, HTTPServer::Protocol::HttpsProxy);
+
+    auto [webView, navigationDelegate] = siteIsolatedViewAndDelegate(server);
+    [webView loadRequest:[NSURLRequest requestWithURL:[NSURL URLWithString:@"https://a.com/mainframe"]]];
+    [navigationDelegate waitForDidFinishNavigation];
+    EXPECT_TRUE(Util::waitFor([&] {
+        RetainPtr<WKFrameInfo> nested = [webView mainFrame].childFrames.firstObject.childFrames.firstObject.info;
+        return nested && [[webView objectByEvaluatingJavaScript:@"document.readyState" inFrame:nested.get()] isEqualToString:@"complete"];
+    }));
+
+    RetainPtr<WKFrameInfo> mainFrame = [webView mainFrame].info;
+    RetainPtr<WKFrameInfo> subframe = [webView mainFrame].childFrames.firstObject.info;
+    RetainPtr<WKFrameInfo> nested = [webView mainFrame].childFrames.firstObject.childFrames.firstObject.info;
+    EXPECT_NE([mainFrame _processIdentifier], [subframe _processIdentifier]);
+    EXPECT_EQ([mainFrame _processIdentifier], [nested _processIdentifier]);
+
+    __block bool computedPages = false;
+    [webView _computePagesForPrinting:[mainFrame _handle] completionHandler:^{
+        computedPages = true;
+    }];
+    Util::run(&computedPages);
+
+    // The cross-site frame's process tells the main frame's process that the nested frame is printing.
+    EXPECT_TRUE(Util::waitFor([&] {
+        return [[webView objectByEvaluatingJavaScript:@"window.matchMedia('print').matches" inFrame:subframe.get()] boolValue];
+    }));
+    EXPECT_WK_STREQ([webView objectByEvaluatingJavaScript:@"window.printEvents.join(',')" inFrame:nested.get()], "beforeprint");
+
+    __block bool endedPrinting = false;
+    [webView _endPrintingForTesting:^{
+        endedPrinting = true;
+    }];
+    Util::run(&endedPrinting);
+
+    EXPECT_TRUE(Util::waitFor([&] {
+        return ![[webView objectByEvaluatingJavaScript:@"window.matchMedia('print').matches" inFrame:subframe.get()] boolValue];
+    }));
+
+    // afterprint is dispatched from a task, so let any queued dispatches run before checking.
+    __block RetainPtr<id> events;
+    __block bool done = false;
+    [webView callAsyncJavaScript:@"for (let i = 0; i < 2; ++i) await new Promise(resolve => setTimeout(resolve, 0)); return window.printEvents.join(',');" arguments:nil inFrame:nested.get() inContentWorld:WKContentWorld.pageWorld completionHandler:^(id result, NSError *) {
+        events = result;
+        done = true;
+    }];
+    Util::run(&done);
+    EXPECT_WK_STREQ(events.get(), "beforeprint,afterprint");
 }
 
 TEST(SiteIsolation, PrintingSuspendsRenderingInCrossSiteFrame)

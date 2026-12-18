@@ -2198,6 +2198,7 @@ public:
     void stopCanvasRecordingsForPrinting();
     bool isDispatchingBeforePrintEvent() const { return m_isDispatchingBeforePrintEvent; }
     void setIsDispatchingBeforePrintEvent(bool isDispatching) { m_isDispatchingBeforePrintEvent = isDispatching; }
+    bool isInPrintEventCycle() const { return m_isInPrintEventCycle; }
     void dispatchBeforePrintEvent();
     void dispatchAfterPrintEvent();
 
@@ -2999,6 +3000,7 @@ private:
     bool m_focusNavigationStartingNodeIsRemoved : 1 { false };
     bool m_printing : 1 { false };
     bool m_isDispatchingBeforePrintEvent : 1 { false };
+    bool m_isInPrintEventCycle : 1 { false };
     bool m_paginatedForScreen : 1 { false };
     bool m_compatibilityModeLocked : 1 { false }; // This is cheaper than making setCompatibilityMode virtual.
 
