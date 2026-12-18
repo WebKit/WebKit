@@ -110,6 +110,7 @@ public:
 
     Client& client() const { ASSERT(m_client); return *m_client; }
     void invalidateClient();
+    void purgeBackingStores(std::optional<uint64_t> renderingUpdateID = std::nullopt);
 
     void setOwner(GraphicsLayerCoordinated*);
     GraphicsLayerCoordinated* owner() const;
@@ -280,7 +281,6 @@ private:
     void notifyScrollingPositionChanged();
 
     bool needsBackingStore() const;
-    void purgeBackingStores(std::optional<uint64_t> renderingUpdateID = std::nullopt);
 
 #if USE(TEXTURE_MAPPER)
     void flushCompositingStateOnTarget(const OptionSet<CompositionReason>&, TextureMapperLayer&);
