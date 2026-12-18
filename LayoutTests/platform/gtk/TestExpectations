@@ -528,7 +528,7 @@ webkit.org/b/257624 media/video-audio-session-mode.html [ Timeout ]
 
 webkit.org/b/308032 [ Release ] fast/events/popup-allowed-from-gesture-initiated-event.html [ Pass Failure Timeout ]
 
-webkit.org/b/308100 [ Release ] fast/dom/Window/window-property-invalid-characters-ignored.html [ Failure Pass ]
+webkit.org/b/308100 fast/dom/Window/window-property-invalid-characters-ignored.html [ Failure Pass ]
 
 webkit.org/b/308632 svg/repaint/non-scaling-stroke-transform-animation.html [ ImageOnlyFailure Pass ]
 
