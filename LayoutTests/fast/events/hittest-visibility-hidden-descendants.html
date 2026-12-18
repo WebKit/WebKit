@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<script src="../../resources/testharness.js"></script>
+<script src="../../resources/testharnessreport.js"></script>
+<style>
+.container {
+    visibility: hidden;
+}
+.child {
+    visibility: visible;
+    width: 50px;
+    height: 50px;
+}
+</style>
+<div class="container" style="display: inline-block"><div id="inline-block-child" class="child"></div></div>
+<div class="container" style="display: inline-flex"><div id="inline-flex-child" class="child"></div></div>
+<span><div class="container"><div id="block-in-inline-child" class="child"></div></div></span>
+<div id="display-contents-parent"><span class="container" style="display: contents">hidden</span></div>
+<script>
+function centerOf(element)
+{
+    const rect = element.getBoundingClientRect();
+    return [Math.floor(rect.left + rect.width / 2), Math.floor(rect.top + rect.height / 2)];
+}
+
+function testVisibleChildIsHit(childID, description)
+{
+    test(() => {
+        const child = document.getElementById(childID);
+        const [x, y] = centerOf(child);
+        assert_equals(document.elementFromPoint(x, y), child, "script hit test");
+        assert_equals(internals.nodeFromPointIncludingChildFrames(document, x, y), child, "user hit test");
+    }, description);
+}
+
+function testHiddenTextIsNotHit(parentID, description)
+{
+    test(() => {
+        const parent = document.getElementById(parentID);
+        const text = document.createRange();
+        text.selectNodeContents(parent);
+        const [x, y] = centerOf(text);
+        assert_equals(document.elementFromPoint(x, y), parent, "script hit test");
+        assert_equals(internals.nodeFromPointIncludingChildFrames(document, x, y), parent, "user hit test");
+    }, description);
+}
+
+testVisibleChildIsHit("inline-block-child", "A visible child of a hidden inline-block is hit");
+testVisibleChildIsHit("inline-flex-child", "A visible child of a hidden inline-flex is hit");
+testVisibleChildIsHit("block-in-inline-child", "A visible child of a hidden block in an inline box is hit");
+testHiddenTextIsNotHit("display-contents-parent", "Hidden text in a display: contents element is not hit");
+</script>

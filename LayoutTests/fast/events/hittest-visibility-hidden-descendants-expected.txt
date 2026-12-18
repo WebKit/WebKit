@@ -1,0 +1,7 @@
+
+
+PASS A visible child of a hidden inline-block is hit
+PASS A visible child of a hidden inline-flex is hit
+PASS A visible child of a hidden block in an inline box is hit
+PASS Hidden text in a display: contents element is not hit
+

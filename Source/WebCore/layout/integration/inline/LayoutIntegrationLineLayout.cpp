@@ -1565,10 +1565,6 @@ bool LineLayout::hitTest(const HitTestRequest& request, HitTestResult& result, c
         if (!layerPaintScope.testIsIncludesAndUpdate(box))
             continue;
 
-        bool visibleForHitTesting = request.userTriggered() ? box.isVisible() : box.isScriptObservablyVisible();
-        if (!visibleForHitTesting)
-            continue;
-
         auto shouldHitTestForPhase = [&] {
             switch (hitTestAction) {
             case HitTestAction::Foreground:
@@ -1607,6 +1603,10 @@ bool LineLayout::hitTest(const HitTestRequest& request, HitTestResult& result, c
                 return true;
             continue;
         }
+
+        bool visibleForHitTesting = request.userTriggered() ? box.isVisible() : box.isScriptObservablyVisible();
+        if (!visibleForHitTesting)
+            continue;
 
         auto lineRect = visibleLineRectIncludingEllipsis(m_inlineContent->displayContent(), box.lineIndex());
         auto boxRect = toPhysicalRect(protect(flow()), InlineDisplay::Box::blockStartRelativeVisibleRect(box, lineRect));
