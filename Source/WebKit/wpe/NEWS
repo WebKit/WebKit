@@ -1,4 +1,24 @@
 =================
+WPE WebKit 2.55.2
+=================
+
+What's new in WPE WebKit 2.55.2?
+
+  - Enable GPU process by default for WebGL.
+  - Make it possible to start a rendering update when the previous one is still
+    being composited.
+  - Add new wpe_view_buffer_discarded() function to the WPEPlatform API. This
+    signals that a buffer was not used for rendering and may be released
+    while still marking the frame as completed.
+  - Add User-Agent quirk for Prime Video.
+  - Fix rendering glitches when running in fullscreen mode.
+  - Fix the WPEPlatform DRM imlpementation not updating the screen when the pointer
+    was placed at the top-left corner.
+  - Use the actual monitor refresh rate when available for the timer based vblank
+    monitor.
+  - Fix several crashes and rendering issues.
+
+=================
 WPE WebKit 2.55.1
 =================
 
