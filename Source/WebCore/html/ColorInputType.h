@@ -76,7 +76,11 @@ private:
     bool supportsRequired() const final { return false; }
     ValueOrReference<String> fallbackValue() const final;
     ValueOrReference<String> sanitizeValue(const String& value LIFETIME_BOUND) const final;
+
+    void createAppearanceAutoShadowSubtree();
+    void createAppearanceBaseShadowSubtree();
     void createShadowSubtree() final;
+
     void setValue(const String&, bool valueChanged, TextFieldEventBehavior, TextControlSetValueSelection) final;
     void attributeChanged(const QualifiedName&) final;
     void handleDOMActivateEvent(Event&) final;
@@ -89,9 +93,10 @@ private:
     void endColorChooser();
     void setPopupIsVisible(bool);
     void updateColorSwatch();
-    NODELETE HTMLElement* shadowColorSwatch() const;
 
     RefPtr<ColorChooser> m_chooser;
+    RefPtr<HTMLElement> m_appearanceAutoColorSwatch;
+    RefPtr<HTMLElement> m_appearanceBaseColorSwatch;
     bool m_popupIsVisible { false };
 };
 
