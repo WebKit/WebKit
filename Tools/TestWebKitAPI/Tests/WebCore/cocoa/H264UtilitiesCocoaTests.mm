@@ -31,14 +31,11 @@
 #import <WebCore/H264Utilities.h>
 #import <WebCore/H264UtilitiesCocoa.h>
 #import <WebCore/TrackInfo.h>
-#import <wtf/RetainPtr.h>
 #import <wtf/Vector.h>
-
-#import <pal/cf/CoreMediaSoftLink.h>
 
 namespace TestWebKitAPI {
 using namespace WebCore;
-// Arbitrary placeholder payloads: convertAVCCMSampleBufferToAnnexB() and CMVideoFormatDescriptionGetH264ParameterSetAtIndex() only need to copy these bytes, they don't need to be syntactically valid H.264 parameter sets.
+// Arbitrary placeholder payloads: the Annex B conversion routines only copy these bytes, they don't need to be syntactically valid H.264 parameter sets.
 static constexpr uint8_t spsBytes[] = { 0xcc, 0xdd, 0xee };
 static constexpr uint8_t ppsBytes[] = { 0xff };
 static constexpr uint8_t slice1Bytes[] = { 0x65, 0x11, 0x22, 0x33 };
@@ -54,60 +51,38 @@ static void appendBytes(Vector<uint8_t>& buffer, std::span<const uint8_t> bytes)
     buffer.append(bytes);
 }
 
+static void appendBigEndianUInt32(Vector<uint8_t>& buffer, uint32_t value)
+{
+    appendBytes(buffer, std::array<uint8_t, 4> { static_cast<uint8_t>(value >> 24), static_cast<uint8_t>(value >> 16), static_cast<uint8_t>(value >> 8), static_cast<uint8_t>(value) });
+}
+
 // Builds a valid ISO/IEC 14496-15 AVCDecoderConfigurationRecord carrying exactly one SPS and one PPS NAL unit.
-static RetainPtr<NSData> makeAVCCData(std::span<const uint8_t> sps, std::span<const uint8_t> pps)
+static Vector<uint8_t> makeAVCCData(std::span<const uint8_t> sps, std::span<const uint8_t> pps, uint8_t lengthSizeMinusOne = 3)
 {
     Vector<uint8_t> avcC;
     appendByte(avcC, 0x01); // configurationVersion
     appendByte(avcC, 0x42); // AVCProfileIndication (Baseline)
     appendByte(avcC, 0x00); // profile_compatibility
     appendByte(avcC, 0x1f); // AVCLevelIndication (level 3.1)
-    appendByte(avcC, 0xff); // reserved(6)='111111' | lengthSizeMinusOne(2)=3
+    appendByte(avcC, 0xfc | lengthSizeMinusOne); // reserved(6)='111111' | lengthSizeMinusOne(2)
     appendByte(avcC, 0xe1); // reserved(3)='111' | numOfSequenceParameterSets(5)=1
     appendBytes(avcC, std::array<uint8_t, 2> { static_cast<uint8_t>(sps.size() >> 8), static_cast<uint8_t>(sps.size() & 0xff) });
     appendBytes(avcC, sps);
     appendByte(avcC, 0x01); // numOfPictureParameterSets
     appendBytes(avcC, std::array<uint8_t, 2> { static_cast<uint8_t>(pps.size() >> 8), static_cast<uint8_t>(pps.size() & 0xff) });
     appendBytes(avcC, pps);
-
-    return adoptNS([[NSData alloc] initWithBytes:avcC.span().data() length:avcC.size()]);
+    return avcC;
 }
 
-static RetainPtr<CMFormatDescriptionRef> createAVCFormatDescription(std::span<const uint8_t> sps, std::span<const uint8_t> pps)
+// Builds a sequence of 4-byte-length-prefixed NAL units.
+static Vector<uint8_t> makeLengthPrefixedData(std::initializer_list<std::span<const uint8_t>> nalus)
 {
-    RetainPtr avcCData = makeAVCCData(sps, pps);
-    NSDictionary *extensions = @{
-        (__bridge NSString *)PAL::kCMFormatDescriptionExtension_SampleDescriptionExtensionAtoms: @{ @"avcC": avcCData.get() },
-    };
-    CMFormatDescriptionRef rawDescription = nullptr;
-    PAL::CMVideoFormatDescriptionCreate(kCFAllocatorDefault, kCMVideoCodecType_H264, 64, 64, (__bridge CFDictionaryRef)extensions, &rawDescription);
-    return adoptCF(rawDescription);
-}
-
-// Builds a CMSampleBuffer whose data buffer is a sequence of 4-byte-length-prefixed NAL units.
-static RetainPtr<CMSampleBufferRef> createAVCSampleBuffer(CMVideoFormatDescriptionRef formatDescription, std::initializer_list<std::span<const uint8_t>> nalus)
-{
-    Vector<uint8_t> frameData;
+    Vector<uint8_t> data;
     for (auto nalu : nalus) {
-        uint32_t length = CFSwapInt32HostToBig(static_cast<uint32_t>(nalu.size()));
-        frameData.append(std::span { reinterpret_cast<const uint8_t*>(&length), 4 });
-        frameData.append(nalu);
+        appendBigEndianUInt32(data, nalu.size());
+        appendBytes(data, nalu);
     }
-
-    CMBlockBufferRef rawBlockBuffer = nullptr;
-    if (PAL::CMBlockBufferCreateWithMemoryBlock(kCFAllocatorDefault, nullptr, frameData.size(), kCFAllocatorDefault, nullptr, 0, frameData.size(), kCMBlockBufferAssureMemoryNowFlag, &rawBlockBuffer))
-        return nullptr;
-    RetainPtr blockBuffer = adoptCF(rawBlockBuffer);
-
-    if (PAL::CMBlockBufferReplaceDataBytes(frameData.span().data(), blockBuffer.get(), 0, frameData.size()))
-        return nullptr;
-
-    CMSampleTimingInfo timing = { PAL::CMTimeMake(1, 30), PAL::CMTimeMake(0, 30), PAL::CMTimeMake(0, 30) };
-    size_t sampleSize = frameData.size();
-    CMSampleBufferRef rawSampleBuffer = nullptr;
-    if (PAL::CMSampleBufferCreate(kCFAllocatorDefault, blockBuffer.get(), true, nullptr, nullptr, formatDescription, 1, 1, &timing, 1, &sampleSize, &rawSampleBuffer))
-        return nullptr;
-    return adoptCF(rawSampleBuffer);
+    return data;
 }
 
 static Vector<uint8_t> annexBStartCode()
@@ -156,12 +131,12 @@ TEST(H264UtilitiesCocoa, MalformedAVCCWithTruncatedPPSDoesNotCrash)
 
 TEST(H264UtilitiesCocoa, KeyframePrependsParameterSets)
 {
-    auto description = createAVCFormatDescription(spsBytes, ppsBytes);
-    ASSERT_TRUE(description);
-    auto sample = createAVCSampleBuffer(description.get(), { slice1Bytes, slice2Bytes });
-    ASSERT_TRUE(sample);
+    auto parameterSets = annexBParameterSetsFromAVCDecoderConfigurationRecord(makeAVCCData(spsBytes, ppsBytes).span());
+    ASSERT_TRUE(parameterSets);
+    auto data = makeLengthPrefixedData({ slice1Bytes, slice2Bytes });
 
-    auto annexB = convertAVCCMSampleBufferToAnnexB(sample.get(), true);
+    auto annexB = lengthPrefixedToAnnexB(data.span(), parameterSets->span());
+    ASSERT_TRUE(annexB);
 
     Vector<uint8_t> expected;
     expected.append(annexBStartCode().span());
@@ -173,17 +148,15 @@ TEST(H264UtilitiesCocoa, KeyframePrependsParameterSets)
     expected.append(annexBStartCode().span());
     expected.append(std::span { slice2Bytes });
 
-    EXPECT_EQ(annexB, expected);
+    EXPECT_EQ(*annexB, expected);
 }
 
 TEST(H264UtilitiesCocoa, NonKeyframeOmitsParameterSets)
 {
-    auto description = createAVCFormatDescription(spsBytes, ppsBytes);
-    ASSERT_TRUE(description);
-    auto sample = createAVCSampleBuffer(description.get(), { slice1Bytes, slice2Bytes });
-    ASSERT_TRUE(sample);
+    auto data = makeLengthPrefixedData({ slice1Bytes, slice2Bytes });
 
-    auto annexB = convertAVCCMSampleBufferToAnnexB(sample.get(), false);
+    auto annexB = lengthPrefixedToAnnexB(data.span());
+    ASSERT_TRUE(annexB);
 
     Vector<uint8_t> expected;
     expected.append(annexBStartCode().span());
@@ -191,50 +164,44 @@ TEST(H264UtilitiesCocoa, NonKeyframeOmitsParameterSets)
     expected.append(annexBStartCode().span());
     expected.append(std::span { slice2Bytes });
 
-    EXPECT_EQ(annexB, expected);
+    EXPECT_EQ(*annexB, expected);
 }
 
-// Regression test mirroring HEVCUtilitiesCocoaTests's equivalent: the second (and later) NAL
-// unit's length must be read from the current position in the block buffer, not a stale pointer.
+// The second (and later) NAL unit's length must be read from the current position in the data, not a stale pointer.
 TEST(H264UtilitiesCocoa, MultipleNALUsOfDifferentSizesAreAllExtracted)
 {
-    auto description = createAVCFormatDescription(spsBytes, ppsBytes);
-    ASSERT_TRUE(description);
-    auto sample = createAVCSampleBuffer(description.get(), { slice1Bytes, slice2Bytes });
-    ASSERT_TRUE(sample);
+    auto data = makeLengthPrefixedData({ slice1Bytes, slice2Bytes });
 
-    auto annexB = convertAVCCMSampleBufferToAnnexB(sample.get(), false);
-    ASSERT_EQ(annexB.size(), 4 + sizeof(slice1Bytes) + 4 + sizeof(slice2Bytes));
+    auto annexB = lengthPrefixedToAnnexB(data.span());
+    ASSERT_TRUE(annexB);
+    ASSERT_EQ(annexB->size(), 4 + sizeof(slice1Bytes) + 4 + sizeof(slice2Bytes));
 
     size_t slice2Offset = 4 + sizeof(slice1Bytes) + 4;
     for (size_t i = 0; i < sizeof(slice2Bytes); ++i)
-        EXPECT_EQ(annexB[slice2Offset + i], slice2Bytes[i]);
+        EXPECT_EQ((*annexB)[slice2Offset + i], slice2Bytes[i]);
 }
 
-// A NAL length prefix claiming more data than actually remains in the block buffer must be
-// rejected rather than read out of bounds.
-TEST(H264UtilitiesCocoa, TruncatedNALULengthReturnsEmpty)
+// A NAL length prefix claiming more data than actually remains must be rejected rather than read out of bounds.
+TEST(H264UtilitiesCocoa, TruncatedNALULengthIsRejected)
 {
-    auto description = createAVCFormatDescription(spsBytes, ppsBytes);
-    ASSERT_TRUE(description);
+    Vector<uint8_t> data;
+    appendBigEndianUInt32(data, 100);
+    appendBytes(data, slice1Bytes);
 
-    Vector<uint8_t> frameData;
-    uint32_t badLength = CFSwapInt32HostToBig(100);
-    frameData.append(std::span { reinterpret_cast<const uint8_t*>(&badLength), 4 });
-    frameData.append(std::span { slice1Bytes });
+    EXPECT_FALSE(lengthPrefixedToAnnexB(data.span()));
+}
 
-    CMBlockBufferRef rawBlockBuffer = nullptr;
-    ASSERT_EQ(PAL::CMBlockBufferCreateWithMemoryBlock(kCFAllocatorDefault, nullptr, frameData.size(), kCFAllocatorDefault, nullptr, 0, frameData.size(), kCMBlockBufferAssureMemoryNowFlag, &rawBlockBuffer), noErr);
-    RetainPtr blockBuffer = adoptCF(rawBlockBuffer);
-    ASSERT_EQ(PAL::CMBlockBufferReplaceDataBytes(frameData.span().data(), blockBuffer.get(), 0, frameData.size()), noErr);
+TEST(H264UtilitiesCocoa, TruncatedAVCDecoderConfigurationRecordIsRejected)
+{
+    auto avcC = makeAVCCData(spsBytes, ppsBytes);
+    avcC.removeLast();
 
-    CMSampleTimingInfo timing = { PAL::CMTimeMake(1, 30), PAL::CMTimeMake(0, 30), PAL::CMTimeMake(0, 30) };
-    size_t sampleSize = frameData.size();
-    CMSampleBufferRef rawSampleBuffer = nullptr;
-    ASSERT_EQ(PAL::CMSampleBufferCreate(kCFAllocatorDefault, blockBuffer.get(), true, nullptr, nullptr, description.get(), 1, 1, &timing, 1, &sampleSize, &rawSampleBuffer), noErr);
-    RetainPtr sample = adoptCF(rawSampleBuffer);
+    EXPECT_FALSE(annexBParameterSetsFromAVCDecoderConfigurationRecord(avcC.span()));
+}
 
-    EXPECT_TRUE(convertAVCCMSampleBufferToAnnexB(sample.get(), false).isEmpty());
+TEST(H264UtilitiesCocoa, AVCDecoderConfigurationRecordWithTwoByteNALULengthIsRejected)
+{
+    EXPECT_FALSE(annexBParameterSetsFromAVCDecoderConfigurationRecord(makeAVCCData(spsBytes, ppsBytes, 1).span()));
 }
 
 // A real, valid 1280x720 H.264 Annex B chunk (SPS + PPS + one IDR slice), borrowed verbatim from libwebrtc's h264_bitstream_parser_unittest.cc.
