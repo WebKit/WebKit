@@ -108,6 +108,11 @@ void RemoteLayerTreeMirror::didCommitTransactionToPrimaryTree(const IPC::Connect
     }
 }
 
+void RemoteLayerTreeMirror::didSetLayerContentsInPrimaryTree(WebCore::PlatformLayerIdentifier layerID, const RemoteLayerTreeHost& primaryHost)
+{
+    copyContentsFromPrimaryLayer(layerID, primaryHost);
+}
+
 void RemoteLayerTreeMirror::copyContentsFromPrimaryLayer(WebCore::PlatformLayerIdentifier layerID, const RemoteLayerTreeHost& primaryHost)
 {
     RefPtr primaryNode = primaryHost.nodeForID(layerID);

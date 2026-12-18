@@ -61,6 +61,7 @@ public:
     bool isWaitingForFullStates() const { return !m_processesAwaitingFullState.isEmpty(); }
 
     void didCommitTransactionToPrimaryTree(const IPC::Connection&, const RemoteLayerTreeTransaction&, const std::optional<MainFrameData>&, const TransactionID&, const RemoteLayerTreeHost& primaryHost);
+    void didSetLayerContentsInPrimaryTree(WebCore::PlatformLayerIdentifier, const RemoteLayerTreeHost& primaryHost);
     void copyAnimationsFromPrimaryTree(const RemoteLayerTreeHost&);
 
     void updateGeometry(const RemoteLayerTreeHost& primaryHost);

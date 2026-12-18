@@ -36,6 +36,7 @@
 #import <QuartzCore/QuartzCore.h>
 #import <WebKit/WKWebViewConfigurationPrivate.h>
 #import <WebKit/WKWebViewPrivateForTesting.h>
+#import <wtf/BlockPtr.h>
 #import <wtf/RetainPtr.h>
 #import <wtf/Vector.h>
 
@@ -481,6 +482,63 @@ TEST(MirrorLayerTree, WebGL)
 
     [webView objectByEvaluatingJavaScript:@"draw(0, 0, 1); 1"];
     mirror.expectMatchesPrimaryTree();
+}
+
+TEST(MirrorLayerTree, OffscreenCanvasInWorkerShouldUpdateMirror)
+{
+    HTTPServer server({
+        { "/"_s, { "<style>body { margin: 0; } canvas { display: block; width: 100vw; height: 100vh; }</style>"
+            "<canvas width='100' height='100'></canvas>"
+            "<script>"
+            "const worker = new Worker('worker.js');"
+            "const offscreen = document.querySelector('canvas').transferControlToOffscreen();"
+            "worker.postMessage({ canvas: offscreen, color: 'rgb(255, 0, 0)' }, [offscreen]);"
+            "function drawWhileBlockingMainThread(color) {"
+            "    worker.postMessage({ color });"
+            "    const end = performance.now() + 3000;"
+            "    while (performance.now() < end) { }"
+            "    return 1;"
+            "}"
+            "</script>"_s } },
+        { "/worker.js"_s, { { { "Content-Type"_s, "text/javascript"_s } },
+            "let context;"
+            "onmessage = event => {"
+            "    if (event.data.canvas)"
+            "        context = event.data.canvas.getContext('2d');"
+            "    context.fillStyle = event.data.color;"
+            "    context.fillRect(0, 0, 100, 100);"
+            "};"_s } },
+    });
+
+    RetainPtr webView = createMirrorWebView();
+    [webView synchronouslyLoadRequest:server.request()];
+
+    // Wait for the first frame to reach the layer of the placeholder canvas.
+    RetainPtr<NSString> primaryTreeBefore;
+    EXPECT_TRUE(Util::waitFor([&] {
+        [webView waitForNextPresentationUpdate];
+        RetainPtr tree = [webView _caLayerTreeAsTextWithOptions:mirrorComparisonOptions];
+        return [tree containsString:@"layer contents"] && [std::exchange(primaryTreeBefore, tree) isEqualToString:tree];
+    }));
+
+    LayerTreeMirror mirror(webView);
+    ASSERT_NOT_NULL(mirror.layer());
+    mirror.expectMatchesPrimaryTree();
+
+    // While the main thread is blocked, the next frame of the worker reaches the layer without a layer
+    // tree transaction.
+    bool finishedBlocking = false;
+    [webView evaluateJavaScript:@"drawWhileBlockingMainThread('rgb(0, 255, 0)')" completionHandler:makeBlockPtr([&](id, NSError *) {
+        finishedBlocking = true;
+    }).get()];
+    primaryTreeBefore = mirror.primaryTreeAsText();
+    EXPECT_TRUE(Util::waitFor([&] {
+        return finishedBlocking || ![mirror.primaryTreeAsText() isEqualToString:primaryTreeBefore.get()];
+    }));
+    EXPECT_FALSE(finishedBlocking);
+    EXPECT_WK_STREQ(mirror.primaryTreeAsText(), mirror.mirrorTreeAsText());
+
+    Util::run(&finishedBlocking);
 }
 
 TEST(MirrorLayerTree, Video)
