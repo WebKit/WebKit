@@ -51,7 +51,7 @@ namespace WebCore {
 WTF_MAKE_TZONE_ALLOCATED_IMPL(RenderMenuList);
 
 RenderMenuList::RenderMenuList(HTMLSelectElement& element, UniqueRef<Style::ComputedStyle>&& style)
-    : RenderFlexibleBox(Type::MenuList, element, WTF::move(style))
+    : RenderBlockFlow(Type::MenuList, element, WTF::move(style))
     , m_optionsWidth(0)
 {
     ASSERT(isRenderMenuList());
@@ -133,12 +133,24 @@ LayoutRect RenderMenuList::controlClipRect(const LayoutPoint& additionalOffset) 
     return clipRect;
 }
 
+LayoutUnit RenderMenuList::lineLogicalHeightWithInternalPadding() const
+{
+    CheckedRef style = this->style();
+    auto height = lineHeight();
+    auto internalPadding = theme().popupInternalPaddingBox(style, documentState().deviceScaleFactor);
+    if (auto before = internalPadding.before(writingMode()).tryFixed())
+        height += LayoutUnit(before->resolveZoom(style->usedZoomForLength()));
+    if (auto after = internalPadding.after(writingMode()).tryFixed())
+        height += LayoutUnit(after->resolveZoom(style->usedZoomForLength()));
+    return height;
+}
+
 std::pair<LayoutUnit, LayoutUnit> RenderMenuList::computeIntrinsicLogicalWidths() const
 {
     ASSERT(selectStateIsCurrent());
 
     if (style().fieldSizing() == FieldSizing::Content)
-        return RenderFlexibleBox::computeIntrinsicLogicalWidths();
+        return RenderBlockFlow::computeIntrinsicLogicalWidths();
 
     CheckedRef style = this->style();
     auto minimumSize = LayoutUnit { theme().minimumMenuListSize(style) };
@@ -168,7 +180,7 @@ std::pair<LayoutUnit, LayoutUnit> RenderMenuList::computeIntrinsicLogicalWidths(
 std::pair<LayoutUnit, LayoutUnit> RenderMenuList::computeIntrinsicLogicalWidthContributions()
 {
     if (style().fieldSizing() == FieldSizing::Content)
-        return RenderFlexibleBox::computeIntrinsicLogicalWidthContributions();
+        return RenderBlockFlow::computeIntrinsicLogicalWidthContributions();
 
     if (auto fixedLogicalWidth = style().logicalWidth().tryFixed(); fixedLogicalWidth && fixedLogicalWidth->isPositive()) {
         auto logicalWidth = adjustContentBoxLogicalWidthForBoxSizing(style().logicalWidth(), LayoutUnit { fixedLogicalWidth->resolveZoom(style().usedZoomForLength()) }, 0_lu);

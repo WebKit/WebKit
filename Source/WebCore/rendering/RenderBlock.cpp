@@ -1015,6 +1015,9 @@ bool RenderBlock::establishesIndependentFormattingContext(const RenderBlock& blo
     if (block.isRenderButton())
         return true;
 
+    if (block.isRenderMenuList())
+        return true;
+
     if (block.isGridItem()) {
         // Grid items establish a new independent formatting context, unless they're a subgrid
         // https://drafts.csswg.org/css-grid-2/#grid-item-display

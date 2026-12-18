@@ -70,6 +70,7 @@
 #include "RenderLayoutState.h"
 #include "RenderListItem.h"
 #include "RenderMathMLBlock.h"
+#include "RenderMenuList.h"
 #include "RenderObjectInlines.h"
 #include "RenderTableCellInlines.h"
 #include "RenderTableCell.h"
@@ -2846,12 +2847,8 @@ std::optional<LayoutUnit> RenderBox::logicalHeightForSizeContainment() const
     LayoutUnit intrinsicHeight;
     if (auto height = explicitIntrinsicInnerLogicalHeight())
         intrinsicHeight = height.value();
-    else if (isRenderMenuList()) {
-        // RenderMenuList has its own theme, if there isn't explicitIntrinsicInnerLogicalHeight,
-        // as a size containment, it should be treated as if there is no content, and the height
-        // should the original logical height for theme.
-        return { };
-    }
+    else if (CheckedPtr menuList = dynamicDowncast<RenderMenuList>(*this))
+        intrinsicHeight = menuList->lineLogicalHeightWithInternalPadding();
 
     // We need the exact width of border and padding here, yet we can't use borderAndPadding* interfaces.
     // Because these interfaces evetually call borderAfter/Before, and RenderBlock::borderBefore

@@ -391,8 +391,7 @@ void StyleChangeInvalidation::invalidateAfterChange(const Style::ComputedStyle& 
     else if (isMathMLBox(m_renderer))
         invalidateMathMLContent(&oldStyle);
 #endif
-    // A text control whose shadow tree generates no box has inline children, and a menu list is a flex container, so either can
-    // also count as a formatting context root.
+    // A text control whose shadow tree generates no box has inline children, so it can also count as a formatting context root.
     if (isFormControl(m_renderer))
         invalidateFormControlInnerContentAfterChange(oldStyle);
     if (isListItem(m_renderer))
@@ -1624,8 +1623,6 @@ void StyleChangeInvalidation::invalidateAsFlexFormattingContextRootAfterChange(c
 
     auto invalidateFlexItems = [&] {
         CheckedRef flexContainer = downcast<RenderFlexibleBox>(m_renderer);
-        if (is<RenderMenuList>(flexContainer))
-            return;
         CheckedRef newStyle = flexContainer->style();
         auto alignItemsStretchChanged = isNormalOrStretch(oldStyle.alignItems().resolve().position()) != isNormalOrStretch(newStyle->alignItems().resolve().position());
         for (CheckedRef flexItem : childrenOfType<RenderBox>(flexContainer.get())) {

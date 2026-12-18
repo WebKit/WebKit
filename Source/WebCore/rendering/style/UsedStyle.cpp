@@ -104,8 +104,8 @@ static StyleContentAlignmentData resolveContentAlignment(const ContentAlignment&
 
 StyleContentAlignmentData UsedStyle::alignContent() const
 {
-    // align-content: normal centers the contents of a button.
-    if (computedStyle().alignContent().isNormal() && m_renderer->isRenderButton())
+    // align-content: normal centers the contents of a button or menu list.
+    if (computedStyle().alignContent().isNormal() && (m_renderer->isRenderButton() || m_renderer->isRenderMenuList()))
         return { ContentPosition::Center, ContentDistribution::Default, OverflowAlignment::Safe };
     return resolveContentAlignment(computedStyle().alignContent(), m_renderer.get());
 }

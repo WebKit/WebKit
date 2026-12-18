@@ -308,7 +308,7 @@ static std::optional<LayoutUnit> lastInflowBoxBaseline(const RenderBlock& blockC
             continue;
         }
 
-        if (isAnyOf<RenderFlexibleBox, RenderGrid, RenderBlockFlow, RenderTextControlInnerContainer, RenderMenuList>(*inflowBox)) {
+        if (isAnyOf<RenderFlexibleBox, RenderGrid, RenderBlockFlow, RenderTextControlInnerContainer>(*inflowBox)) {
             if (auto baseline = baselineForBox(*inflowBox)) {
                 auto baselineValue = inflowBox->logicalTop() + *baseline;
                 return baselineValue;
@@ -427,8 +427,11 @@ static std::optional<LayoutUnit> baselineForBox(const RenderBox& renderBox)
     if (is<RenderMultiColumnSet>(renderBox))
         return renderBox.lastLineBaseline();
 
-    if (isAnyOf<RenderMenuList, RenderTextControlInnerContainer>(renderBox)) {
-        // Both menu list and inner container are types of flex box but they behave slightly differently so always check them before checking for flex.
+    if (is<RenderMenuList>(renderBox))
+        return lastInflowBoxBaseline(downcast<RenderBlock>(renderBox));
+
+    if (is<RenderTextControlInnerContainer>(renderBox)) {
+        // The inner container is a flex box that behaves slightly differently, so check it before checking for flex.
         return lastInflowBoxBaseline(downcast<RenderBlock>(renderBox));
     }
 

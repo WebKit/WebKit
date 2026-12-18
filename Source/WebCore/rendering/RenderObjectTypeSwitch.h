@@ -68,6 +68,7 @@ namespace WebCore {
     macro(RenderMultiColumnFlow, RenderFragmentedFlow, MultiColumnFlow) \
     macro(RenderListBox, RenderBlockFlow, ListBox) \
     macro(RenderListItem, RenderBlockFlow, ListItem) \
+    macro(RenderMenuList, RenderBlockFlow, MenuList) \
     macro(RenderMeter, RenderBlockFlow, Meter) \
     macro(RenderProgress, RenderBlockFlow, Progress) \
     macro(RenderSVGBlock, RenderBlockFlow) \
@@ -85,7 +86,6 @@ namespace WebCore {
     macro(RenderView, RenderBlockFlow, View) \
     macro(RenderDeprecatedFlexibleBox, RenderBlock, DeprecatedFlexibleBox) \
     macro(RenderFlexibleBox, RenderBlock, FlexibleBox) \
-    macro(RenderMenuList, RenderFlexibleBox, MenuList) \
     macro(RenderSlider, RenderFlexibleBox, Slider) \
     macro(RenderSliderContainer, RenderFlexibleBox, SliderContainer) \
     macro(RenderTextControlInnerContainer, RenderFlexibleBox, TextControlInnerContainer) \

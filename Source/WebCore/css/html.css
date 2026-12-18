@@ -1063,7 +1063,7 @@ select:-internal-uses-menulist {
 #endif /* defined(WTF_PLATFORM_IOS_FAMILY) && WTF_PLATFORM_IOS_FAMILY */
     padding-block: -internal-auto-base(0, 0.5rem);
     align-items: unsafe center;
-    align-content: unsafe center;
+    align-content: -internal-auto-base(normal, unsafe center);
     white-space: -internal-auto-base(pre, nowrap);
     cursor: -internal-auto-base(default, pointer);
     gap: -internal-auto-base(initial, 0.7rem);

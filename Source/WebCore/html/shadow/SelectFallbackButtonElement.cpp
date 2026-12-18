@@ -149,15 +149,6 @@ std::optional<Style::UnadjustedStyle> SelectFallbackButtonElement::resolveCustom
     }
 
     if (hostStyle->usedAppearance() != StyleAppearance::Base) {
-        style->setFlexGrow(1);
-        style->setFlexShrink(1);
-        // min-width: 0; is needed for correct shrinking.
-        style->setLogicalMinWidth(0_css_px);
-
-        style->setMarginBefore(CSS::Keyword::Auto { });
-        style->setMarginAfter(CSS::Keyword::Auto { });
-        style->setAlignSelf(CSS::Keyword::FlexStart { });
-
         auto paddingBox = RenderTheme::singleton().popupInternalPaddingBox(*hostStyle, document().deviceScaleFactor());
         style->setPaddingBox(WTF::move(paddingBox));
     }

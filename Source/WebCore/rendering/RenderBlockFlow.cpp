@@ -452,7 +452,7 @@ void RenderBlockFlow::computeColumnCountAndWidth()
 bool RenderBlockFlow::willCreateColumns() const
 {
     // The following types are not supposed to create multicol context.
-    if (isRenderButton() || isRenderFileUploadControl() || isRenderTextControl() || isRenderListBox())
+    if (isRenderButton() || isRenderFileUploadControl() || isRenderMenuList() || isRenderTextControl() || isRenderListBox())
         return false;
     if (isRenderSVGBlock())
         return false;

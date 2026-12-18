@@ -24,13 +24,13 @@
 #pragma once
 
 #include "LayoutRect.h"
-#include "RenderFlexibleBox.h"
+#include "RenderBlockFlow.h"
 
 namespace WebCore {
 
 class HTMLSelectElement;
 
-class RenderMenuList final : public RenderFlexibleBox {
+class RenderMenuList final : public RenderBlockFlow {
     WTF_MAKE_TZONE_ALLOCATED(RenderMenuList);
     WTF_OVERRIDE_DELETE_FOR_CHECKED_PTR(RenderMenuList);
     friend class RenderTreeUpdater;
@@ -52,13 +52,6 @@ public:
 
     NODELETE HTMLSelectElement& selectElement() const;
 
-    // CheckedPtr interface.
-    uint32_t checkedPtrCount() const { return RenderFlexibleBox::checkedPtrCount(); }
-    uint32_t checkedPtrCountWithoutThreadCheck() const { return RenderFlexibleBox::checkedPtrCountWithoutThreadCheck(); }
-    void incrementCheckedPtrCount() const { RenderFlexibleBox::incrementCheckedPtrCount(); }
-    void decrementCheckedPtrCount() const { RenderFlexibleBox::decrementCheckedPtrCount(); }
-    void setDidBeginCheckedPtrDeletion() { RenderFlexibleBox::setDidBeginCheckedPtrDeletion(); }
-
     bool isMultiple() const
     {
         ASSERT(selectStateIsCurrent());
@@ -68,6 +61,9 @@ public:
     // Whether the state matches the <select>, unless an update is pending.
     bool selectStateIsCurrent() const;
 #endif
+
+    // The height of the selected option's line, which size containment keeps.
+    LayoutUnit lineLogicalHeightWithInternalPadding() const;
 
 #if PLATFORM(WIN)
     LayoutUnit clientPaddingLeft() const;
@@ -90,12 +86,8 @@ private:
 
     bool hasLineIfEmpty() const override { return true; }
 
-    std::optional<LayoutUnit> firstLineBaseline() const override { return RenderBlock::firstLineBaseline(); }
-
     void setSelectState(SelectState&&);
     void updateOptionsWidth();
-
-    bool isFlexibleBoxImpl() const override { return true; }
 
     SelectState m_selectState;
     int m_optionsWidth;
