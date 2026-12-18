@@ -26,6 +26,7 @@
 #pragma once
 
 #include "PropertyCascade.h"
+#include "ScriptDisallowedScope.h"
 #include "StyleBuilderState.h"
 #include <wtf/TZoneMalloc.h>
 
@@ -93,6 +94,9 @@ private:
     using RollbackCascadeKey = std::tuple<const PropertyCascade*, unsigned, unsigned, unsigned, bool>;
     RollbackCascadeKey makeRollbackCascadeKey(const PropertyCascade& parentCascade, PropertyCascade::Origin, ScopeOrdinal = ScopeOrdinal::Element, CascadeLayerPriority = 0);
     RollbackCascadeKey makeRollbackCascadeKeyForRevertRule(const PropertyCascade& parentCascade);
+
+    // The cascade holds raw pointers to values in mutable declarations.
+    ScriptDisallowedScope::InMainThread m_scriptDisallowedScope;
 
     const PropertyCascade m_cascade;
     // Rollback cascades are build on demand to resolve 'revert' and 'revert-layer' keywords.
