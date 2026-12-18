@@ -29,6 +29,7 @@
 #if ENABLE(GPU_PROCESS) && ENABLE(WEBGL)
 
 #include "GPUConnectionToWebProcess.h"
+#include "ImageBufferShareableBitmapBackend.h"
 #include "Logging.h"
 #include "RemoteGraphicsContextGLInitializationState.h"
 #include "RemoteGraphicsContextGLMessages.h"
@@ -36,6 +37,7 @@
 #include "RemoteSharedResourceCache.h"
 #include "StreamConnectionWorkQueue.h"
 #include <WebCore/GraphicsContext.h>
+#include <WebCore/ImageBuffer.h>
 #include <WebCore/NativeImage.h>
 #include <WebCore/NotImplemented.h>
 #include <WebCore/TypedArrayPixelBuffer.h>
@@ -269,7 +271,17 @@ void RemoteGraphicsContextGL::ensureExtensionEnabled(GCGLExtension extension)
 void RemoteGraphicsContextGL::copyNativeImage(WebCore::GraphicsContextGL::SurfaceBuffer buffer, RemoteNativeImageReference nativeImageReference)
 {
     assertIsCurrent(workQueue());
-    RefPtr image = protect(m_context)->copyNativeImage(buffer);
+    Ref context = *m_context;
+    RefPtr image = context->copyNativeImage(buffer);
+    if (!image) {
+        ImageBufferCreationContext creationContext;
+        creationContext.resourceOwner = m_sharedResourceCache->resourceOwner();
+        bool hasAlpha = context->contextAttributes().alpha;
+        RefPtr imageBuffer = ImageBuffer::create<ImageBufferShareableBitmapBackend>(context->getInternalFramebufferSize().expandedTo({ 1, 1 }), 1, context->drawingBufferColorSpace(), { hasAlpha ? PixelFormat::BGRA8 : PixelFormat::BGRX8 }, RenderingPurpose::Unspecified, creationContext);
+        if (imageBuffer && !hasAlpha)
+            imageBuffer->context().fillRect({ { }, imageBuffer->logicalSize() }, Color::black);
+        image = ImageBuffer::sinkIntoNativeImage(WTF::move(imageBuffer));
+    }
     // FIXME: Handle OOM.
     MESSAGE_CHECK(image);
     bool success = m_sharedResourceCache->addNativeImage(nativeImageReference, image.releaseNonNull());

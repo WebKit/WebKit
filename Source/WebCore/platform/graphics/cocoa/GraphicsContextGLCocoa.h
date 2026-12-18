@@ -151,7 +151,6 @@ protected:
     RetainPtr<IOSurfaceRef> copySurfaceBuffer(SurfaceBuffer);
 
     ProcessIdentity m_resourceOwner;
-    ColorSpace m_drawingBufferColorSpace;
 #if ENABLE(VIDEO)
     // The source of the latest copyTextureFromVideoFrame() per texture, so that repeated uploads of
     // an unchanged frame can be skipped.

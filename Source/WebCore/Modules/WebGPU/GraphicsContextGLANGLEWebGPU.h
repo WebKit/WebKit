@@ -91,7 +91,6 @@ private:
     const Ref<WebGPUCompositorIntegration> m_compositorIntegration;
     const Ref<::WebGPU::PresentationContext> m_presentationContext;
     const Ref<GraphicsContextGLANGLEWebGPUDisplayDelegate> m_layerContentsDisplayDelegate;
-    ColorSpace m_drawingBufferColorSpace;
 
     // A render buffer, and the EGLImage of its texture. Not in m_eglImages, which is the namespace of
     // the WebXR external images.

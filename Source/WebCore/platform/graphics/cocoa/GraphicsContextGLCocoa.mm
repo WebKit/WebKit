@@ -223,7 +223,6 @@ RefPtr<GraphicsContextGLCocoa> GraphicsContextGLCocoa::create(GraphicsContextGLA
 GraphicsContextGLCocoa::GraphicsContextGLCocoa(GraphicsContextGLAttributes&& creationAttributes, ProcessIdentity&& resourceOwner)
     : GraphicsContextGLANGLE(WTF::move(creationAttributes))
     , m_resourceOwner(WTF::move(resourceOwner))
-    , m_drawingBufferColorSpace(ColorSpace::SRGB())
 {
 }
 
@@ -408,6 +407,9 @@ bool GraphicsContextGLCocoa::reshapeDrawingBuffer()
 
 RetainPtr<IOSurfaceRef> GraphicsContextGLCocoa::copySurfaceBuffer(SurfaceBuffer bufferType)
 {
+    checkGPUStatus();
+    if (isContextLost())
+        return nullptr;
     auto size = getInternalFramebufferSize();
     auto& source = surfaceBuffer(bufferType);
     if (!source || source.size() != size)
@@ -467,8 +469,8 @@ RetainPtr<IOSurfaceRef> GraphicsContextGLCocoa::copySurfaceBuffer(SurfaceBuffer 
     GL_BindFramebuffer(GL_READ_FRAMEBUFFER_ANGLE, sourceFBO);
     GL_FramebufferTexture2D(GL_READ_FRAMEBUFFER_ANGLE, GL_COLOR_ATTACHMENT0, TEXTURE_2D, sourceTextureName, 0);
 
-    ASSERT(GL_CheckFramebufferStatus(GL_DRAW_FRAMEBUFFER_ANGLE) == GL_FRAMEBUFFER_COMPLETE);
-    ASSERT(GL_CheckFramebufferStatus(GL_READ_FRAMEBUFFER_ANGLE) == GL_FRAMEBUFFER_COMPLETE);
+    if (GL_CheckFramebufferStatus(GL_DRAW_FRAMEBUFFER_ANGLE) != GL_FRAMEBUFFER_COMPLETE || GL_CheckFramebufferStatus(GL_READ_FRAMEBUFFER_ANGLE) != GL_FRAMEBUFFER_COMPLETE)
+        return nullptr;
     {
         ScopedGLCapability scopedScissor(GL_SCISSOR_TEST, GL_FALSE);
         ScopedGLCapability scopedDither(GL_DITHER, GL_FALSE);
@@ -1053,6 +1055,9 @@ NODELETE static CGImageAlphaInfo alphaInfoForSurfaceBufferContents(const Graphic
 RefPtr<NativeImage> GraphicsContextGLCocoa::copyNativeImage(SurfaceBuffer buffer)
 {
     if (!makeContextCurrent())
+        return nullptr;
+    checkGPUStatus();
+    if (isContextLost())
         return nullptr;
     if (buffer == SurfaceBuffer::DrawingBuffer)
         prepareTexture();

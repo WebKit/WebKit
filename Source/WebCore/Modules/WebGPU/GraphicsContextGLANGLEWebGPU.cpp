@@ -155,7 +155,6 @@ GraphicsContextGLANGLEWebGPU::GraphicsContextGLANGLEWebGPU(const GraphicsContext
     , m_compositorIntegration(WTF::move(compositorIntegration))
     , m_presentationContext(WTF::move(presentationContext))
     , m_layerContentsDisplayDelegate(GraphicsContextGLANGLEWebGPUDisplayDelegate::create(!attributes.alpha))
-    , m_drawingBufferColorSpace(ColorSpace::SRGB())
 {
 }
 

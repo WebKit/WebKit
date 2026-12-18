@@ -1,0 +1,123 @@
+<!DOCTYPE html>
+<head>
+<script src="../resources/js-test.js"></script>
+<script src="resources/webgl_test_files/js/webgl-test-utils.js"></script>
+</head>
+<body>
+<script>
+"use strict";
+window.jsTestIsAsync = true;
+
+description("Checks that reading a WebGL canvas after a GPU reset returns an image of the canvas size with zero contents, opaque when the context has no alpha. The canvas is read either before or after the page observes the context loss.");
+debug("NOTE: This only passes in the test harness because it requires Internals.");
+
+if (window.internals)
+    internals.settings.setWebGLErrorsToConsoleEnabled(false);
+
+const wtu = WebGLTestUtils;
+let canvas;
+let gl;
+let pixel;
+let image;
+
+function contextLostOrTimeout(canvas)
+{
+    return new Promise(resolve => {
+        canvas.addEventListener("webglcontextlost", () => resolve(true));
+        setTimeout(() => resolve(false), 2000);
+    });
+}
+
+function loadImage(url)
+{
+    return new Promise((resolve, reject) => {
+        let image = new Image();
+        image.onload = () => resolve(image);
+        image.onerror = reject;
+        image.src = url;
+    });
+}
+
+function readPixel(source)
+{
+    let context2D = document.createElement("canvas").getContext("2d");
+    context2D.drawImage(source, 0, 0);
+    return Array.from(context2D.getImageData(0, 0, 1, 1).data);
+}
+
+function releaseContext()
+{
+    if (canvas)
+        canvas.remove();
+    canvas = null;
+    gl = null;
+    if (window.gc)
+        gc();
+}
+
+async function testReadAfterGPUReset(contextType, attributes, read, readTime)
+{
+    debug("");
+    debug(`Test ${contextType} ${JSON.stringify(attributes)} ${read} ${readTime}.`);
+    canvas = document.createElement("canvas");
+    canvas.width = 30;
+    canvas.height = 20;
+    document.body.appendChild(canvas);
+    gl = wtu.create3DContext(canvas, attributes, contextType == "webgl2" ? 2 : 1);
+    shouldBeTrue("!!gl");
+    gl.clearColor(0, 1, 0, 1);
+    gl.clear(gl.COLOR_BUFFER_BIT);
+    wtu.glErrorShouldBe(gl, gl.NO_ERROR);
+    let lost = contextLostOrTimeout(canvas);
+    // The GPU process loses the context. The page observes the loss later. Each variant reads the
+    // canvas only once, as a read may make the page observe the loss.
+    internals.simulateEventForWebGLContext("GPUStatusFailure", gl);
+    if (readTime == "after loss is observed") {
+        if (!await lost)
+            testFailed("webglcontextlost was not dispatched.");
+        shouldBeTrue("gl.isContextLost()");
+    } else
+        shouldBeFalse("gl.isContextLost()");
+
+    if (read == "toDataURL") {
+        const url = canvas.toDataURL();
+        image = await loadImage(url);
+        shouldBe("image.width", "30");
+        shouldBe("image.height", "20");
+        pixel = readPixel(image);
+    } else
+        pixel = readPixel(canvas);
+    shouldBe("pixel", attributes.alpha ? "[0, 0, 0, 0]" : "[0, 0, 0, 255]");
+
+    if (readTime == "before loss is observed") {
+        if (!await lost)
+            testFailed("webglcontextlost was not dispatched.");
+        shouldBeTrue("gl.isContextLost()");
+    }
+    image = null;
+    releaseContext();
+}
+
+async function runTest()
+{
+    if (!window.internals) {
+        testFailed("Test requires Internals.");
+        finishJSTest();
+        return;
+    }
+    for (const contextType of ["webgl", "webgl2"]) {
+        for (const alpha of [true, false]) {
+            for (const premultipliedAlpha of [true, false]) {
+                for (const read of ["toDataURL", "drawImage"]) {
+                    for (const readTime of ["before loss is observed", "after loss is observed"])
+                        await testReadAfterGPUReset(contextType, { alpha, premultipliedAlpha }, read, readTime);
+                }
+            }
+        }
+    }
+    finishJSTest();
+}
+
+runTest();
+</script>
+</body>

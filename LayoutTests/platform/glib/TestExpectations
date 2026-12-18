@@ -2698,6 +2698,9 @@ webkit.org/b/320901 webgl/2.0.y/conformance2/extensions/webgl-render-shared-expo
 # Not applicable.
 webgl/webgl-backend-type.html [ Skip ]
 
+# The simulated GPU status failure loses the context only at the next draw.
+webkit.org/b/336545 webgl/read-canvas-after-gpu-reset.html [ Skip ]
+
 webgl/webgl-draft-extensions-flag-default.html [ Skip ]
 webgl/webgl-draft-extensions-flag-on.html [ Skip ]
 

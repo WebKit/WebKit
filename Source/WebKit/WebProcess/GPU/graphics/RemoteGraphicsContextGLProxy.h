@@ -460,7 +460,6 @@ private:
     GCGLint m_maxArrayTextureLayers { 0 };
     std::optional<size_t> m_estimatedMemoryCost;
     uint32_t m_nextObjectName { 0 };
-    WebCore::ColorSpace m_drawingBufferColorSpace { WebCore::ColorSpace::SRGB() };
     WeakPtr<RemoteRenderingBackendProxy> m_renderingBackend;
     const RefPtr<RemoteSharedResourceCacheProxy> m_sharedResourceCache;
 };

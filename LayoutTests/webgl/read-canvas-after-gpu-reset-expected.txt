@@ -1,0 +1,250 @@
+Checks that reading a WebGL canvas after a GPU reset returns an image of the canvas size with zero contents, opaque when the context has no alpha. The canvas is read either before or after the page observes the context loss.
+
+On success, you will see a series of "PASS" messages, followed by "TEST COMPLETE".
+
+
+NOTE: This only passes in the test harness because it requires Internals.
+
+Test webgl {"alpha":true,"premultipliedAlpha":true} toDataURL before loss is observed.
+PASS !!gl is true
+PASS getError was expected value: NO_ERROR :
+PASS gl.isContextLost() is false
+PASS image.width is 30
+PASS image.height is 20
+PASS pixel is [0, 0, 0, 0]
+PASS gl.isContextLost() is true
+
+Test webgl {"alpha":true,"premultipliedAlpha":true} toDataURL after loss is observed.
+PASS !!gl is true
+PASS getError was expected value: NO_ERROR :
+PASS gl.isContextLost() is true
+PASS image.width is 30
+PASS image.height is 20
+PASS pixel is [0, 0, 0, 0]
+
+Test webgl {"alpha":true,"premultipliedAlpha":true} drawImage before loss is observed.
+PASS !!gl is true
+PASS getError was expected value: NO_ERROR :
+PASS gl.isContextLost() is false
+PASS pixel is [0, 0, 0, 0]
+PASS gl.isContextLost() is true
+
+Test webgl {"alpha":true,"premultipliedAlpha":true} drawImage after loss is observed.
+PASS !!gl is true
+PASS getError was expected value: NO_ERROR :
+PASS gl.isContextLost() is true
+PASS pixel is [0, 0, 0, 0]
+
+Test webgl {"alpha":true,"premultipliedAlpha":false} toDataURL before loss is observed.
+PASS !!gl is true
+PASS getError was expected value: NO_ERROR :
+PASS gl.isContextLost() is false
+PASS image.width is 30
+PASS image.height is 20
+PASS pixel is [0, 0, 0, 0]
+PASS gl.isContextLost() is true
+
+Test webgl {"alpha":true,"premultipliedAlpha":false} toDataURL after loss is observed.
+PASS !!gl is true
+PASS getError was expected value: NO_ERROR :
+PASS gl.isContextLost() is true
+PASS image.width is 30
+PASS image.height is 20
+PASS pixel is [0, 0, 0, 0]
+
+Test webgl {"alpha":true,"premultipliedAlpha":false} drawImage before loss is observed.
+PASS !!gl is true
+PASS getError was expected value: NO_ERROR :
+PASS gl.isContextLost() is false
+PASS pixel is [0, 0, 0, 0]
+PASS gl.isContextLost() is true
+
+Test webgl {"alpha":true,"premultipliedAlpha":false} drawImage after loss is observed.
+PASS !!gl is true
+PASS getError was expected value: NO_ERROR :
+PASS gl.isContextLost() is true
+PASS pixel is [0, 0, 0, 0]
+
+Test webgl {"alpha":false,"premultipliedAlpha":true} toDataURL before loss is observed.
+PASS !!gl is true
+PASS getError was expected value: NO_ERROR :
+PASS gl.isContextLost() is false
+PASS image.width is 30
+PASS image.height is 20
+PASS pixel is [0, 0, 0, 255]
+PASS gl.isContextLost() is true
+
+Test webgl {"alpha":false,"premultipliedAlpha":true} toDataURL after loss is observed.
+PASS !!gl is true
+PASS getError was expected value: NO_ERROR :
+PASS gl.isContextLost() is true
+PASS image.width is 30
+PASS image.height is 20
+PASS pixel is [0, 0, 0, 255]
+
+Test webgl {"alpha":false,"premultipliedAlpha":true} drawImage before loss is observed.
+PASS !!gl is true
+PASS getError was expected value: NO_ERROR :
+PASS gl.isContextLost() is false
+PASS pixel is [0, 0, 0, 255]
+PASS gl.isContextLost() is true
+
+Test webgl {"alpha":false,"premultipliedAlpha":true} drawImage after loss is observed.
+PASS !!gl is true
+PASS getError was expected value: NO_ERROR :
+PASS gl.isContextLost() is true
+PASS pixel is [0, 0, 0, 255]
+
+Test webgl {"alpha":false,"premultipliedAlpha":false} toDataURL before loss is observed.
+PASS !!gl is true
+PASS getError was expected value: NO_ERROR :
+PASS gl.isContextLost() is false
+PASS image.width is 30
+PASS image.height is 20
+PASS pixel is [0, 0, 0, 255]
+PASS gl.isContextLost() is true
+
+Test webgl {"alpha":false,"premultipliedAlpha":false} toDataURL after loss is observed.
+PASS !!gl is true
+PASS getError was expected value: NO_ERROR :
+PASS gl.isContextLost() is true
+PASS image.width is 30
+PASS image.height is 20
+PASS pixel is [0, 0, 0, 255]
+
+Test webgl {"alpha":false,"premultipliedAlpha":false} drawImage before loss is observed.
+PASS !!gl is true
+PASS getError was expected value: NO_ERROR :
+PASS gl.isContextLost() is false
+PASS pixel is [0, 0, 0, 255]
+PASS gl.isContextLost() is true
+
+Test webgl {"alpha":false,"premultipliedAlpha":false} drawImage after loss is observed.
+PASS !!gl is true
+PASS getError was expected value: NO_ERROR :
+PASS gl.isContextLost() is true
+PASS pixel is [0, 0, 0, 255]
+
+Test webgl2 {"alpha":true,"premultipliedAlpha":true} toDataURL before loss is observed.
+PASS !!gl is true
+PASS getError was expected value: NO_ERROR :
+PASS gl.isContextLost() is false
+PASS image.width is 30
+PASS image.height is 20
+PASS pixel is [0, 0, 0, 0]
+PASS gl.isContextLost() is true
+
+Test webgl2 {"alpha":true,"premultipliedAlpha":true} toDataURL after loss is observed.
+PASS !!gl is true
+PASS getError was expected value: NO_ERROR :
+PASS gl.isContextLost() is true
+PASS image.width is 30
+PASS image.height is 20
+PASS pixel is [0, 0, 0, 0]
+
+Test webgl2 {"alpha":true,"premultipliedAlpha":true} drawImage before loss is observed.
+PASS !!gl is true
+PASS getError was expected value: NO_ERROR :
+PASS gl.isContextLost() is false
+PASS pixel is [0, 0, 0, 0]
+PASS gl.isContextLost() is true
+
+Test webgl2 {"alpha":true,"premultipliedAlpha":true} drawImage after loss is observed.
+PASS !!gl is true
+PASS getError was expected value: NO_ERROR :
+PASS gl.isContextLost() is true
+PASS pixel is [0, 0, 0, 0]
+
+Test webgl2 {"alpha":true,"premultipliedAlpha":false} toDataURL before loss is observed.
+PASS !!gl is true
+PASS getError was expected value: NO_ERROR :
+PASS gl.isContextLost() is false
+PASS image.width is 30
+PASS image.height is 20
+PASS pixel is [0, 0, 0, 0]
+PASS gl.isContextLost() is true
+
+Test webgl2 {"alpha":true,"premultipliedAlpha":false} toDataURL after loss is observed.
+PASS !!gl is true
+PASS getError was expected value: NO_ERROR :
+PASS gl.isContextLost() is true
+PASS image.width is 30
+PASS image.height is 20
+PASS pixel is [0, 0, 0, 0]
+
+Test webgl2 {"alpha":true,"premultipliedAlpha":false} drawImage before loss is observed.
+PASS !!gl is true
+PASS getError was expected value: NO_ERROR :
+PASS gl.isContextLost() is false
+PASS pixel is [0, 0, 0, 0]
+PASS gl.isContextLost() is true
+
+Test webgl2 {"alpha":true,"premultipliedAlpha":false} drawImage after loss is observed.
+PASS !!gl is true
+PASS getError was expected value: NO_ERROR :
+PASS gl.isContextLost() is true
+PASS pixel is [0, 0, 0, 0]
+
+Test webgl2 {"alpha":false,"premultipliedAlpha":true} toDataURL before loss is observed.
+PASS !!gl is true
+PASS getError was expected value: NO_ERROR :
+PASS gl.isContextLost() is false
+PASS image.width is 30
+PASS image.height is 20
+PASS pixel is [0, 0, 0, 255]
+PASS gl.isContextLost() is true
+
+Test webgl2 {"alpha":false,"premultipliedAlpha":true} toDataURL after loss is observed.
+PASS !!gl is true
+PASS getError was expected value: NO_ERROR :
+PASS gl.isContextLost() is true
+PASS image.width is 30
+PASS image.height is 20
+PASS pixel is [0, 0, 0, 255]
+
+Test webgl2 {"alpha":false,"premultipliedAlpha":true} drawImage before loss is observed.
+PASS !!gl is true
+PASS getError was expected value: NO_ERROR :
+PASS gl.isContextLost() is false
+PASS pixel is [0, 0, 0, 255]
+PASS gl.isContextLost() is true
+
+Test webgl2 {"alpha":false,"premultipliedAlpha":true} drawImage after loss is observed.
+PASS !!gl is true
+PASS getError was expected value: NO_ERROR :
+PASS gl.isContextLost() is true
+PASS pixel is [0, 0, 0, 255]
+
+Test webgl2 {"alpha":false,"premultipliedAlpha":false} toDataURL before loss is observed.
+PASS !!gl is true
+PASS getError was expected value: NO_ERROR :
+PASS gl.isContextLost() is false
+PASS image.width is 30
+PASS image.height is 20
+PASS pixel is [0, 0, 0, 255]
+PASS gl.isContextLost() is true
+
+Test webgl2 {"alpha":false,"premultipliedAlpha":false} toDataURL after loss is observed.
+PASS !!gl is true
+PASS getError was expected value: NO_ERROR :
+PASS gl.isContextLost() is true
+PASS image.width is 30
+PASS image.height is 20
+PASS pixel is [0, 0, 0, 255]
+
+Test webgl2 {"alpha":false,"premultipliedAlpha":false} drawImage before loss is observed.
+PASS !!gl is true
+PASS getError was expected value: NO_ERROR :
+PASS gl.isContextLost() is false
+PASS pixel is [0, 0, 0, 255]
+PASS gl.isContextLost() is true
+
+Test webgl2 {"alpha":false,"premultipliedAlpha":false} drawImage after loss is observed.
+PASS !!gl is true
+PASS getError was expected value: NO_ERROR :
+PASS gl.isContextLost() is true
+PASS pixel is [0, 0, 0, 255]
+PASS successfullyParsed is true
+
+TEST COMPLETE
+

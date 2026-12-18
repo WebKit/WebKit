@@ -1797,6 +1797,7 @@ webkit.org/b/274059 webgl/max-active-contexts-webglcontextlost-prevent-default.h
 
 fast/canvas/webgl/drawingbuffer-test.html [ Skip ] # Failure
 fast/canvas/webgl/lose-context-on-status-failure.html [ Skip ] # Timeout
+webkit.org/b/336545 webgl/read-canvas-after-gpu-reset.html [ Skip ] # Failure
 fast/canvas/webgl/texImage2D-mse-flipY-false.html [ Skip ] # Timeout
 fast/canvas/webgl/texImage2D-mse-flipY-true.html [ Skip ] # Timeout
 fast/canvas/webgl/texImage2D-mse-in-dom-flipY-false.html [ Skip ] # Timeout

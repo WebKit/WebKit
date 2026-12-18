@@ -595,8 +595,9 @@ void GraphicsContextGL::framebufferResolveRenderbuffer(GCGLenum, GCGLenum, GCGLe
 }
 #endif
 
-void GraphicsContextGL::setDrawingBufferColorSpace(const ColorSpace&)
+void GraphicsContextGL::setDrawingBufferColorSpace(const ColorSpace& colorSpace)
 {
+    m_drawingBufferColorSpace = colorSpace;
 }
 
 void GraphicsContextGL::paintToCanvas(NativeImage& image, const IntSize& canvasSize, GraphicsContext& context)

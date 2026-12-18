@@ -1693,6 +1693,7 @@ public:
 #endif
 
     IntSize getInternalFramebufferSize() const { return IntSize(m_currentWidth, m_currentHeight); }
+    const ColorSpace& drawingBufferColorSpace() const LIFETIME_BOUND { return m_drawingBufferColorSpace; }
 
     struct PixelStoreParameters final {
         GCGLint alignment { 4 };
@@ -1745,6 +1746,7 @@ protected:
 
     int m_currentWidth { 0 };
     int m_currentHeight { 0 };
+    ColorSpace m_drawingBufferColorSpace { ColorSpace::SRGB() };
     Client* m_client { nullptr };
     bool m_contextLost { false };
     EnumSet<GCGLExtension> m_knownActiveExtensions; // Not a full list since some extensions are implicitly enabled once another extension is enabled.
