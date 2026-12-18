@@ -300,19 +300,7 @@ FAIL table 16 assert_equals:
 width expected 632 but got 607
 PASS table 17
 PASS table 18
-FAIL table 19 assert_equals:
-<table style="width:1px" data-expected-width="166">
-  <tbody><tr>
-    <td style="width:70px" data-expected-width="42">0</td>
-    <td style="width:70px" data-expected-width="42">0</td>
-    <td data-expected-width="50"><div style="width:50px">50</div></td>
-  </tr>
-  <tr>
-    <td colspan="3"><div style="width:150px"></div>
-    </td>
-  </tr>
-</tbody></table>
-width expected 42 but got 49
+PASS table 19
 PASS table 20
 PASS table 21
 PASS table 22

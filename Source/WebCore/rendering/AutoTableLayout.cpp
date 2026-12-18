@@ -352,6 +352,8 @@ float AutoTableLayout::calcEffectiveLogicalWidth()
         float totalPercent = 0;
         float spanMinLogicalWidth = 0;
         float spanMaxLogicalWidth = 0;
+        // Width of the min-content-specified sizing-guess: fixed columns at their width, others at their minimum.
+        float specifiedMinLogicalWidth = 0;
         bool allColsArePercent = true;
         bool allColsAreFixed = true;
         bool haveAuto = false;
@@ -406,6 +408,10 @@ float AutoTableLayout::calcEffectiveLogicalWidth()
             span -= m_table->spanOfEffCol(lastCol);
             spanMinLogicalWidth += columnLayout.effectiveMinLogicalWidth;
             spanMaxLogicalWidth += columnLayout.effectiveMaxLogicalWidth;
+            if (auto fixedLogicalWidth = columnLayout.logicalWidth.tryFixed(); fixedLogicalWidth && fixedLogicalWidth->isPositive())
+                specifiedMinLogicalWidth += std::max(columnLayout.effectiveMinLogicalWidth, fixedLogicalWidth->resolveZoom(Style::ZoomFactor { columnLayout.usedZoom }));
+            else
+                specifiedMinLogicalWidth += columnLayout.effectiveMinLogicalWidth;
             lastCol++;
             cellMinLogicalWidth -= spacingInRowDirection;
             cellMaxLogicalWidth -= spacingInRowDirection;
@@ -470,6 +476,9 @@ float AutoTableLayout::calcEffectiveLogicalWidth()
             cellMaxLogicalWidth -= allocatedMaxLogicalWidth;
         };
 
+        // FIXME: Replace the special cases below with the sizing-guess algorithm, percentages included.
+        // https://drafts.csswg.org/css-tables-3/#width-distribution-algorithm
+        // https://bugs.webkit.org/show_bug.cgi?id=336498
         // make sure minWidth and maxWidth of the spanning cell are honored
         if (cellMinLogicalWidth > spanMinLogicalWidth) {
             if (allColsAreFixed) {
@@ -529,6 +538,20 @@ float AutoTableLayout::calcEffectiveLogicalWidth()
                             return std::nullopt;
                         });
                     }
+                }
+            } else if (haveAuto && !totalPercent && cellMinLogicalWidth < specifiedMinLogicalWidth) {
+                // The cell needs less than the min-content-specified sizing-guess (fixed columns at their width,
+                // other columns at their minimum). Use the linear combination of the min-content and
+                // min-content-specified guesses: each fixed column grows by the same share of its room.
+                // https://drafts.csswg.org/css-tables-3/#width-distribution-algorithm
+                float growthRatio = (cellMinLogicalWidth - spanMinLogicalWidth) / (specifiedMinLogicalWidth - spanMinLogicalWidth);
+                for (unsigned pos = effCol; pos < lastCol; ++pos) {
+                    auto& columnLayout = m_layoutStruct[pos];
+                    auto fixedLogicalWidth = columnLayout.logicalWidth.tryFixed();
+                    if (!fixedLogicalWidth || !fixedLogicalWidth->isPositive())
+                        continue;
+                    float room = std::max(0.f, fixedLogicalWidth->resolveZoom(Style::ZoomFactor { columnLayout.usedZoom }) - columnLayout.effectiveMinLogicalWidth);
+                    columnLayout.effectiveMinLogicalWidth += room * growthRatio;
                 }
             } else {
                 float remainingMaxLogicalWidth = spanMaxLogicalWidth;
