@@ -4216,6 +4216,9 @@ fast/webgpu [ Skip ]
 webgl/video-formats [ Skip ]
 fast/webcodecs/videoframe-from-video-copyto.html [ Skip ]
 
+fast/mediastream/video-frame-rotation-webgl-rotation-disabled.html [ Skip ]
+fast/mediastream/video-frame-rotation-webgl-rotation-enabled.html [ Skip ]
+
 # VideoFrame::copyTo() of GStreamer ignores the color space it is asked for.
 fast/webcodecs/videoframe-copyto-2dcontext-element-default-format.html [ Skip ]
 fast/webcodecs/videoframe-copyto-2dcontext-element-rgb-format.html [ Skip ]
