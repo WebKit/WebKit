@@ -340,6 +340,9 @@ RenderPassEncoder::RenderPassEncoder(id<MTLRenderCommandEncoder> renderCommandEn
         if (attachment.resolveTarget) {
             auto texture = *attachment.resolveTarget;
             texture.setCommandEncoder(m_parentEncoder);
+            // The resolve target is unconditionally defined: storeAction() maps every store op to
+            // MTLStoreActionMultisampleResolve or MTLStoreActionStoreAndMultisampleResolve once a
+            // resolve target is present, and a resolve writes the whole subresource.
             texture.setProvisionallyCleared(m_parentEncoder);
             addResourceToActiveResources(texture, BindGroupEntryUsage::Attachment);
         }

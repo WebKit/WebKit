@@ -1,0 +1,51 @@
+<!-- webkit-test-runner [ enableMetalShaderValidation=true ] -->
+<script src="../../resources/js-test.js"></script>
+<script>
+window.jsTestIsAsync = true;
+
+var nonZero = 0;
+
+// A render pass with loadOp 'clear' and storeOp 'discard' maps to MTLStoreActionDontCare, which
+// resolves nothing out of tile memory and never writes the texture's backing store, so the
+// subresource is left exactly as uninitialized as the pass found it. Such a pass must therefore not
+// be allowed to mark the texture as initialized: doing so would let the copy below skip the lazy
+// zero-fill and hand the page whatever bytes the allocation happened to contain.
+async function run() {
+    const adapter = await navigator.gpu.requestAdapter();
+    const device = await adapter.requestDevice();
+    const queue = device.queue;
+
+    const SIZE = 64, BYTES_PER_ROW = SIZE * 4, TOTAL = BYTES_PER_ROW * SIZE;
+    const victim = device.createTexture({
+        size: [SIZE, SIZE],
+        format: 'rgba8unorm',
+        usage: GPUTextureUsage.COPY_SRC | GPUTextureUsage.RENDER_ATTACHMENT
+    });
+
+    const forge = device.createCommandEncoder();
+    forge.beginRenderPass({
+        colorAttachments: [{ view: victim.createView(), loadOp: 'clear', storeOp: 'discard', clearValue: [0, 0, 0, 0] }]
+    }).end();
+    queue.submit([forge.finish()]);
+    await queue.onSubmittedWorkDone();
+
+    const readback = device.createBuffer({ size: TOTAL, usage: GPUBufferUsage.MAP_READ | GPUBufferUsage.COPY_DST });
+    const copy = device.createCommandEncoder();
+    copy.copyTextureToBuffer({ texture: victim }, { buffer: readback, bytesPerRow: BYTES_PER_ROW, rowsPerImage: SIZE }, [SIZE, SIZE, 1]);
+    queue.submit([copy.finish()]);
+
+    await readback.mapAsync(GPUMapMode.READ);
+    const words = new Uint32Array(readback.getMappedRange().slice(0));
+    readback.unmap();
+
+    for (const word of words) {
+        if (word)
+            ++nonZero;
+    }
+    shouldBe('nonZero', '0');
+
+    debug('Pass');
+}
+
+run().catch(e => debug('Error: ' + e)).finally(finishJSTest);
+</script>

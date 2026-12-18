@@ -183,6 +183,7 @@ Queue::Queue(id<MTLCommandQueue> commandQueue, Adapter& adapter, Device& device)
 
 Queue::Queue(Adapter& adapter, Device& device)
     : m_device(device)
+    , m_committedNotCompletedBuffers([NSMutableOrderedSet orderedSet])
     , m_instance(adapter.weakInstance())
 {
 }
@@ -534,14 +535,25 @@ void Queue::flushDeferredCommits()
 void Queue::waitForAllCommitedWorkToComplete()
 {
     flushDeferredCommits();
-    id<MTLCommandBuffer> commandBuffer = nil;
-    do {
+    while (true) {
+        id<MTLCommandBuffer> commandBuffer;
         {
             Locker locker { m_inFlightCommandBuffersLock };
             commandBuffer = m_committedNotCompletedBuffers.firstObject;
         }
+        if (!commandBuffer)
+            return;
+
         [commandBuffer waitUntilCompleted];
-    } while (commandBuffer);
+
+        // The completed handler installed by commitMTLCommandBuffer() removes the buffer, but drop
+        // it here too so that the loop cannot spin on a buffer that is already done.
+        Locker locker { m_inFlightCommandBuffersLock };
+        id<MTLCommandBuffer> previousActiveBuffer = m_committedNotCompletedBuffers.firstObject;
+        [m_committedNotCompletedBuffers removeObject:commandBuffer];
+        if (commandBuffer == previousActiveBuffer && m_committedNotCompletedBuffers.count)
+            m_activeCommandBufferStartTime = MonotonicTime::now();
+    }
 }
 
 template<unsigned errorCode>
@@ -651,7 +663,6 @@ void Queue::commitMTLCommandBuffer(id<MTLCommandBuffer> commandBuffer)
         {
             Locker locker { protectedThis->m_inFlightCommandBuffersLock };
             id<MTLCommandBuffer> previousActiveBuffer = protectedThis->m_committedNotCompletedBuffers.firstObject;
-            ASSERT([protectedThis->m_committedNotCompletedBuffers containsObject:mtlCommandBuffer]);
             [protectedThis->m_committedNotCompletedBuffers removeObject:mtlCommandBuffer];
             // Give the next buffer a full timeout without counting time it spent in the queue,
             // unless a later buffer failed out-of-order while an earlier one is still running.

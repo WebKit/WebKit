@@ -1,0 +1,71 @@
+<!-- webkit-test-runner [ enableMetalShaderValidation=true ] -->
+<script src="../../../resources/js-test.js"></script>
+<script>
+window.jsTestIsAsync = true;
+
+// A drawIndexed whose index range was validated once is replayed from the validation cache as a raw
+// unclamped draw. Before the replay is submitted, the index buffer is re-read on the CPU, which is
+// only sound if all previously committed GPU work has landed. Here a copyBufferToBuffer that poisons
+// the index buffer is committed in the same submit(), just ahead of the replays, so a re-read that
+// does not wait sees the pre-copy zeros, "verifies" the draw, and lets the GPU fetch index
+// 0x41414141 out of a four-element vertex buffer.
+async function run() {
+    const adapter = await navigator.gpu.requestAdapter();
+    const device = await adapter.requestDevice();
+    const queue = device.queue;
+
+    const INDEX_BYTES = 256, VERTEX_COUNT = 4, STRIDE = 16;
+    const indices = device.createBuffer({ size: INDEX_BYTES, usage: GPUBufferUsage.INDEX | GPUBufferUsage.COPY_DST });
+    const vertices = device.createBuffer({ size: STRIDE * VERTEX_COUNT, usage: GPUBufferUsage.VERTEX });
+    const poison = device.createBuffer({ size: INDEX_BYTES, usage: GPUBufferUsage.COPY_SRC | GPUBufferUsage.COPY_DST });
+    queue.writeBuffer(poison, 0, new Uint8Array(INDEX_BYTES).fill(0x41));
+
+    const tex = device.createTexture({ size: [4, 4], format: 'rgba8unorm', usage: GPUTextureUsage.RENDER_ATTACHMENT });
+    const view = tex.createView();
+    const module = device.createShaderModule({
+        code: `
+            @vertex fn vs(@location(0) p : vec4f) -> @builtin(position) vec4f { return p; }
+            @fragment fn fs() -> @location(0) vec4f { return vec4f(1.0, 0.0, 0.0, 1.0); }
+        `
+    });
+    const pipe = device.createRenderPipeline({
+        layout: 'auto',
+        vertex: { module, entryPoint: 'vs', buffers: [{ arrayStride: STRIDE, attributes: [{ shaderLocation: 0, offset: 0, format: 'float32x4' }] }] },
+        fragment: { module, entryPoint: 'fs', targets: [{ format: 'rgba8unorm' }] },
+        primitive: { topology: 'point-list' }
+    });
+
+    function indexedDraw() {
+        const encoder = device.createCommandEncoder();
+        const pass = encoder.beginRenderPass({ colorAttachments: [{ view, loadOp: 'clear', storeOp: 'store', clearValue: [0, 0, 0, 0] }] });
+        pass.setPipeline(pipe);
+        pass.setVertexBuffer(0, vertices);
+        pass.setIndexBuffer(indices, 'uint32');
+        pass.drawIndexed(VERTEX_COUNT);
+        pass.end();
+        return encoder.finish();
+    }
+
+    const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
+    const zeros = new Uint8Array(INDEX_BYTES);
+    for (let attempt = 0; attempt < 4; ++attempt) {
+        // Validate the draw once against an all-zero index buffer so the range is cached.
+        queue.writeBuffer(indices, 0, zeros);
+        queue.submit([indexedDraw()]);
+        await queue.onSubmittedWorkDone();
+        await sleep(400);
+
+        // Bake replays that hit the cache, then poison the index buffer from the GPU side in the
+        // same submit so the poisoning copy is in flight while the replays are re-verified.
+        const replays = [indexedDraw(), indexedDraw(), indexedDraw()];
+        const copyEncoder = device.createCommandEncoder();
+        copyEncoder.copyBufferToBuffer(poison, 0, indices, 0, INDEX_BYTES);
+        queue.submit([copyEncoder.finish(), ...replays]);
+        await queue.onSubmittedWorkDone();
+    }
+
+    debug('Pass');
+}
+
+run().catch(e => debug('Error: ' + e)).finally(finishJSTest);
+</script>
