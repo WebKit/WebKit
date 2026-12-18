@@ -1,0 +1,13 @@
+Merging typing styles must not double or truncate the pending font-size delta.
+
+On success, you will see a series of "PASS" messages, followed by "TEST COMPLETE".
+
+
+PASS sizeAfter(["fontSizeDelta", "4px"]) is "24px"
+PASS sizeAfter(["fontSizeDelta", "4px"], ["bold"]) is "24px"
+PASS sizeAfter(["fontSizeDelta", "4px"], ["fontSizeDelta", "2px"]) is "26px"
+PASS sizeAfter(["fontSizeDelta", "1.5px"], ["fontSizeDelta", "2px"]) is "23.5px"
+PASS successfullyParsed is true
+
+TEST COMPLETE
+
