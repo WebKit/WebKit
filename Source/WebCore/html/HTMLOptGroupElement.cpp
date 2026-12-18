@@ -268,10 +268,8 @@ void HTMLOptGroupElement::parseDisabledAttribute(const AtomString& value)
         m_isDisabled = newDisabled;
     }
 
-    if (select) {
+    if (select)
         select->resetSelectedness(oldSelectedOption.get());
-        select->invalidateListBoxRendererState();
-    }
 }
 
 void HTMLOptGroupElement::recalcSelectOptions()

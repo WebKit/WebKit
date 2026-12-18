@@ -28,13 +28,11 @@
 
 #include "ElementInlines.h"
 #include "HTMLAreaElement.h"
-#include "HTMLHRElement.h"
 #include "HTMLImageElement.h"
 #include "HTMLInputElement.h"
 #include "HTMLMapElement.h"
 #include "HTMLMeterElement.h"
 #include "HTMLNames.h"
-#include "HTMLOptGroupElement.h"
 #include "HTMLOptionElement.h"
 #include "HTMLProgressElement.h"
 #include "HTMLSelectElement.h"
@@ -192,59 +190,12 @@ RefPtr<Element> RenderTreeUpdater::ElementState::elementWithRendererStateDependi
     // The image keeps the outline of its focused area for the focus ring.
     if (RefPtr area = dynamicDowncast<HTMLAreaElement>(element); area && area->focused())
         return area->imageElement();
-    // A list box paints its options, groups and separators.
-    if (isAnyOf<HTMLOptionElement, HTMLOptGroupElement, HTMLHRElement>(element)) {
-        if (RefPtr select = HTMLSelectElement::listBoxSelectForContent(element); select && is<RenderListBox>(select->renderer()))
-            return select;
-    }
     return nullptr;
 }
 
 static RenderListBox::SelectState listBoxSelectState(const HTMLSelectElement& select)
 {
-    RenderListBox::SelectState state;
-    // The open groups, which can be nested when built with the DOM, and the items of their labels.
-    Vector<std::pair<Ref<HTMLOptGroupElement>, size_t>> groups;
-    for (auto& listItem : select.listItems()) {
-        RenderListBox::Item item;
-        RefPtr element = listItem;
-        item.element = element.get();
-        if (RefPtr option = dynamicDowncast<HTMLOptionElement>(element)) {
-            item.kind = RenderListBox::Item::Kind::Option;
-            item.label = option->textIndentedToRespectGroupLabel();
-            item.isSelected = option->selected();
-            item.isDisabled = option->isDisabledFormControl();
-        } else if (RefPtr optGroup = dynamicDowncast<HTMLOptGroupElement>(element)) {
-            item.kind = RenderListBox::Item::Kind::GroupLabel;
-            item.label = optGroup->groupLabelText();
-            item.isDisabled = optGroup->isDisabledFormControl();
-        }
-        while (!groups.isEmpty() && (!element || !element->isDescendantOf(groups.last().first)))
-            groups.removeLast();
-        if (!groups.isEmpty())
-            item.groupLabelIndex = groups.last().second;
-        if (item.kind == RenderListBox::Item::Kind::GroupLabel)
-            groups.append({ downcast<HTMLOptGroupElement>(*element), state.items.size() });
-
-        // A style resolved on demand can change without a render tree update.
-        if (CheckedPtr style = element ? element->renderOrDisplayContentsOrNoneStyle() : nullptr) {
-            item.hasStyle = true;
-            item.isHidden = style->visibility() == Visibility::Hidden || style->isForceHidden();
-            item.color = style->visitedDependentColorApplyingColorFilter();
-            item.backgroundColor = style->visitedDependentUsedBackgroundColorApplyingColorFilter();
-            item.writingMode = style->writingMode();
-            item.hasBidiOverride = isOverride(style->unicodeBidi());
-            item.textAlign = style->textAlign();
-        }
-        state.items.append(WTF::move(item));
-    }
-    state.size = select.size();
-    state.allowsNonContiguousSelection = select.allowsNonContiguousSelection();
-    state.isDisabled = select.isDisabledFormControl();
-    state.isFocused = select.focused();
-    state.activeSelectionStartIndex = select.activeSelectionStartListIndex();
-    state.activeSelectionEndIndex = select.activeSelectionEndListIndex();
-    return state;
+    return { .size = select.size() };
 }
 
 void RenderTreeUpdater::ElementState::updateListBox(const Element& element, RenderListBox& listBox)

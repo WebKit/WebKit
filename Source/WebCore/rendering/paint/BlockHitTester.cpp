@@ -44,7 +44,6 @@
 #include "RenderGrid.h"
 #include "RenderLayer.h"
 #include "RenderLayerScrollableArea.h"
-#include "RenderListBox.h"
 #include "RenderListItem.h"
 #include "RenderSVGText.h"
 #include "RenderView.h"
@@ -103,9 +102,6 @@ bool BlockHitTester::hitTestBlockOrSubtree(const DisplayIterator::BlockBox& box,
 
 bool BlockHitTester::isPointInOverflowControl(const RenderBlock& block, HitTestResult& result, const LayoutPoint& locationInContainer, const LayoutPoint& origin)
 {
-    if (CheckedPtr listBox = dynamicDowncast<RenderListBox>(block))
-        return FormControlHitTester::isPointInListBoxScrollbar(*listBox, result, locationInContainer, origin);
-
     if (!block.scrollsOverflow())
         return false;
     if (CheckedPtr scrollableArea = block.layer() ? block.layer()->scrollableArea() : nullptr)

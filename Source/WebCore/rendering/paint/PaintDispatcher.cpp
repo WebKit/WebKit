@@ -38,7 +38,6 @@
 #include "MathMLPainter.h"
 #include "PaintInfo.h"
 #include "RenderFrameSet.h"
-#include "RenderListBox.h"
 #include "RenderMathMLFraction.h"
 #include "RenderMathMLMenclose.h"
 #include "RenderMathMLOperator.h"
@@ -231,9 +230,6 @@ static bool hitTestAtOrigin(const DisplayIterator::UnfragmentedBox& box, const H
         },
         [&](const RenderTableRow&) {
             return TableHitTester::hitTestRow(downcast<DisplayIterator::TableRowBox>(box), request, result, locationInContainer, origin, action);
-        },
-        [&](const RenderListBox&) {
-            return FormControlHitTester::hitTestListBox(box, request, result, locationInContainer, origin, action);
         },
         [&](const RenderTextControlMultiLine&) {
             return FormControlHitTester::hitTestTextControlMultiLine(box, request, result, locationInContainer, origin, action);

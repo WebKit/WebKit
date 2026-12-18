@@ -1883,7 +1883,9 @@ static inline void extractRecursive(Node& node, Item& parentItem, TraversalConte
     if (isCollectedClickableControl)
         context.inCollectedClickableControlCount++;
 
-    if (RefPtr container = dynamicDowncast<ContainerNode>(node)) {
+    // A select is represented by the list of its options, which are not extracted again from its rendered content.
+    bool isSelectWithOptions = item && std::holds_alternative<SelectData>(item->data);
+    if (RefPtr container = dynamicDowncast<ContainerNode>(node); container && !isSelectWithOptions) {
         auto& itemForChildren = item ? *item : parentItem;
         RefPtr element = dynamicDowncast<Element>(*container);
         if (element)

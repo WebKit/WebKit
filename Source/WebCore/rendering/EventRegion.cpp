@@ -654,11 +654,7 @@ EventRegion::EventRegion(Region&& region
 #if ENABLE(WHEEL_EVENT_REGIONS)
 static bool needsSynchronousWheelEvents(const RenderObject& renderer)
 {
-    // A listbox scrolls on the main thread, so wheel events over it need to be handled synchronously, like those over a non-passive wheel event listener.
-    if (renderer.isRenderListBox())
-        return true;
-
-    // So does a plugin that handles wheel events itself, like a PDF in a mode that changes pages, even though it has no listener.
+    // A plugin that handles wheel events itself, like a PDF in a mode that changes pages, needs them handled synchronously even though it has no listener.
     if (CheckedPtr widget = dynamicDowncast<RenderWidget>(renderer)) {
         if (RefPtr plugin = dynamicDowncast<PluginViewBase>(widget->widget()))
             return plugin->wantsWheelEvents();
