@@ -141,10 +141,10 @@ auto ServiceWorkerContainer::ready() -> ReadyPromise&
     if (!m_readyPromise) {
         m_readyPromise = makeUnique<ReadyPromise>();
 
-        if (m_isStopped)
+        RefPtr context = scriptExecutionContext();
+        if (m_isStopped || !context)
             return *m_readyPromise;
 
-        Ref context = *scriptExecutionContext();
         protect(ensureSWClientConnection())->whenRegistrationReady(context->storageTopOrigin().data(), context->url(), [this, protectedThis = Ref { *this }](ServiceWorkerRegistrationData&& registrationData) mutable {
             queueTaskKeepingObjectAlive(*this, TaskSource::DOMManipulation, [registrationData = WTF::move(registrationData)](ServiceWorkerContainer& container) mutable {
                 RefPtr context = container.scriptExecutionContext();
@@ -168,7 +168,13 @@ ServiceWorker* ServiceWorkerContainer::controller() const
 void ServiceWorkerContainer::addRegistration(Variant<Ref<TrustedScriptURL>, String>&& relativeScriptURL, const RegistrationOptions& options, Ref<DeferredPromise>&& promiseMoveIn)
 {
     Ref promise = WTF::move(promiseMoveIn);
-    auto stringValueHolder = trustedTypeCompliantString(*protect(scriptExecutionContext()), WTF::move(relativeScriptURL), "ServiceWorkerContainer register"_s);
+    RefPtr context = scriptExecutionContext();
+    if (!context) {
+        promise->reject(Exception { ExceptionCode::InvalidStateError });
+        return;
+    }
+
+    auto stringValueHolder = trustedTypeCompliantString(*context, WTF::move(relativeScriptURL), "ServiceWorkerContainer register"_s);
 
     if (stringValueHolder.hasException()) {
         promise->reject(stringValueHolder.releaseException());
@@ -189,10 +195,9 @@ void ServiceWorkerContainer::addRegistration(Variant<Ref<TrustedScriptURL>, Stri
 
     ServiceWorkerJobData jobData(protect(ensureSWClientConnection())->serverConnectionIdentifier(), contextIdentifier());
 
-    Ref context = *scriptExecutionContext();
     jobData.scriptURL = context->encodingParseURL(trustedRelativeScriptURL);
 
-    RefPtr document = dynamicDowncast<Document>(context);
+    RefPtr document = dynamicDowncast<Document>(*context);
     CheckedPtr contentSecurityPolicy = document ? document->contentSecurityPolicy() : nullptr;
 
     std::optional<TextPosition> sourcePosition;
@@ -331,12 +336,12 @@ void ServiceWorkerContainer::scheduleJob(Ref<ServiceWorkerJob>&& job)
 void ServiceWorkerContainer::getRegistration(const String& clientURL, Ref<DeferredPromise>&& promiseMoveIn)
 {
     Ref promise = WTF::move(promiseMoveIn);
-    if (m_isStopped) {
+    RefPtr context = scriptExecutionContext();
+    if (m_isStopped || !context) {
         promise->reject(Exception { ExceptionCode::InvalidStateError });
         return;
     }
 
-    Ref context = *scriptExecutionContext();
     URL parsedURL = context->encodingParseURL(clientURL);
     if (!protocolHostAndPortAreEqual(parsedURL, context->url())) {
         promise->reject(Exception { ExceptionCode::SecurityError, "Origin of clientURL is not client's origin"_s });
@@ -383,12 +388,12 @@ void ServiceWorkerContainer::updateWorkerState(ServiceWorkerIdentifier identifie
 void ServiceWorkerContainer::getRegistrations(Ref<DeferredPromise>&& promiseMoveIn)
 {
     Ref promise = WTF::move(promiseMoveIn);
-    if (m_isStopped) {
+    RefPtr context = scriptExecutionContext();
+    if (m_isStopped || !context) {
         promise->reject(Exception { ExceptionCode::InvalidStateError });
         return;
     }
 
-    Ref context = *scriptExecutionContext();
     protect(ensureSWClientConnection())->getRegistrations(SecurityOriginData { context->storageTopOrigin().data() }, context->url(), [this, protectedThis = Ref { *this }, promise = WTF::move(promise)](Vector<ServiceWorkerRegistrationData>&& registrationDatas) mutable {
         queueTaskKeepingObjectAlive(*this, TaskSource::DOMManipulation, [promise = WTF::move(promise), registrationDatas = WTF::move(registrationDatas)](ServiceWorkerContainer& container) mutable {
             auto registrations = WTF::map(WTF::move(registrationDatas), [&](auto&& registrationData) {

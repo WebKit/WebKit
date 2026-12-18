@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html>
+<head>
+<script>
+if (window.testRunner) {
+    testRunner.dumpAsText();
+    testRunner.waitUntilDone();
+}
+
+// Keep the ServiceWorkerContainer of the popup's initial empty document alive. Once the
+// popup commits its real document, the window stops referencing that Navigator, so the
+// initial document gets garbage collected while the container is still alive. Calling
+// register() on such a container has to reject instead of dereferencing the destroyed
+// script execution context.
+let popup = open("resources/service-worker-container-destroyed-context-popup.html");
+const container = popup.navigator.serviceWorker;
+
+function done()
+{
+    popup.close();
+    if (window.testRunner)
+        testRunner.notifyDone();
+}
+
+popup.onload = () => {
+    if (window.GCController)
+        GCController.collect();
+    try {
+        container.register("resources/no-such-service-worker.js").then(done, done);
+    } catch (exception) {
+        done();
+    }
+};
+</script>
+</head>
+<body>
+This test passes if it does not crash.
+</body>
+</html>

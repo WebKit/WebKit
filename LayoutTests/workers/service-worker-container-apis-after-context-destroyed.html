@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html>
+<head>
+<script>
+if (window.testRunner) {
+    testRunner.dumpAsText();
+    testRunner.waitUntilDone();
+}
+
+// Keep the Navigator of the popup's initial empty document alive, but do not create its
+// ServiceWorkerContainer yet. Once the popup commits its real document, the window stops
+// referencing this Navigator and the initial document gets garbage collected, so the
+// container below is created without a script execution context at all. Such a container
+// never goes through stop(), so none of its entry points may assume it has a context.
+let popup = open("resources/service-worker-container-destroyed-context-popup.html");
+const navigatorOfDestroyedDocument = popup.navigator;
+
+function done()
+{
+    popup.close();
+    if (window.testRunner)
+        testRunner.notifyDone();
+}
+
+popup.onload = async () => {
+    if (window.GCController)
+        GCController.collect();
+
+    const container = navigatorOfDestroyedDocument.serviceWorker;
+
+    // ready never settles for a container without a context, so only touch it.
+    const readyPromise = container.ready;
+
+    const calls = [
+        () => container.register("resources/no-such-service-worker.js"),
+        () => container.getRegistration("resources/no-such-service-worker.js"),
+        () => container.getRegistrations(),
+    ];
+
+    for (const call of calls) {
+        try {
+            await call();
+        } catch (exception) {
+        }
+    }
+
+    done();
+};
+</script>
+</head>
+<body>
+This test passes if it does not crash.
+</body>
+</html>
