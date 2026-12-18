@@ -64,7 +64,7 @@ static RefPtr<JSON::Value> jsToInspectorValue(JSC::JSGlobalObject* globalObject,
     if (value.isInt32())
         return JSON::Value::create(value.asInt32());
     if (value.isString())
-        return JSON::Value::create(asString(value)->value(globalObject).data.impl());
+        return JSON::Value::create(asString(value)->value(globalObject)->get());
 
     if (value.isObject()) {
         if (isJSArray(value)) {
@@ -157,7 +157,7 @@ Ref<JSON::Value> InjectedScriptBase::makeCall(ScriptFunctionCall& function)
         auto& error = result.error();
         ASSERT(error);
 
-        return JSON::Value::create(error->value().toWTFString(globalObject).impl());
+        return JSON::Value::create(error->value().toWTFString(globalObject));
     }
 
     auto value = result.value();

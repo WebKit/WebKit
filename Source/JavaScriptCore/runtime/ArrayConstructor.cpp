@@ -155,7 +155,7 @@ static ALWAYS_INLINE bool isArraySlowInline(JSGlobalObject* globalObject, ProxyO
             // Object.prototype.toString of the function's own globalObject.
             if (function && function == function->realm()->objectProtoToStringFunctionConcurrently())
                 calleeName = "Object.prototype.toString"_s;
-            throwTypeError(globalObject, scope, makeString(calleeName, " cannot be called on a Proxy that has been revoked"_s));
+            throwTypeError(globalObject, scope, makeString(calleeName, " cannot be called on a Proxy that has been revoked"_s).impl());
             return false;
         }
         JSObject* argument = proxy->target();

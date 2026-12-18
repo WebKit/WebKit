@@ -1419,7 +1419,7 @@ private:
                 if (lastIndex < result.start || replLen) {
                     builder.appendSubstring(string, lastIndex, result.start - lastIndex);
                     if (replLen)
-                        substituteBackreferences(builder, replace, string, ovector.span().data(), regExp);
+                        substituteBackreferences(builder, replace.impl(), string, ovector.span().data(), regExp);
                 }
 
                 lastIndex = result.end;
@@ -1499,7 +1499,7 @@ private:
 
             size_t searchStringLength = searchString.length();
             size_t matchEnd = matchStart + searchStringLength;
-            String result = tryMakeReplacedString<StringReplaceSubstitutions::Yes>(string, replace, matchStart, matchEnd);
+            String result = tryMakeReplacedString<StringReplaceSubstitutions::Yes>(string.impl(), replace.impl(), matchStart, matchEnd);
             if (!result || result.length() > LazyJSValue::ginormousStringLength) [[unlikely]]
                 break;
 

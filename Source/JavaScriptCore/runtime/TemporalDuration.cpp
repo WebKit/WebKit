@@ -200,7 +200,7 @@ ISO8601::Duration TemporalDuration::toTemporalDurationRecord(JSGlobalObject* glo
     auto parsed = ISO8601::parseDuration(string);
     if (!parsed) [[unlikely]] {
         // 3090: 308 digits * 10 fields + 10 designators
-        throwRangeError(globalObject, scope, makeString("'"_s, ellipsizeAt(3090, string), "' is not a valid Duration string"_s));
+        throwRangeError(globalObject, scope, makeString("'"_s, ellipsizeAt(3090, string), "' is not a valid Duration string"_s).impl());
         return { };
     }
 
@@ -231,7 +231,7 @@ static Int128 add24HourDaysToTimeDuration(JSGlobalObject* globalObject, Int128 d
     if (!result) {
         VM& vm = globalObject->vm();
         auto scope = DECLARE_THROW_SCOPE(vm);
-        throwRangeError(globalObject, scope, result.error().message);
+        throwRangeError(globalObject, scope, result.error().message.impl());
         return { };
     }
     return *result;
@@ -341,7 +341,7 @@ static RelativeToRecord getTemporalRelativeToOption(JSGlobalObject* globalObject
         RETURN_IF_EXCEPTION(scope, { });
         auto parsed = ISO8601::parseISODateTime(string, { ISO8601::TemporalProduction::DateTimeZoned, ISO8601::TemporalProduction::DateTimeUnzoned });
         if (!parsed) [[unlikely]] {
-            throwRangeError(globalObject, scope, makeString("'"_s, ellipsizeAt(200, string), "' is not a valid date or ZonedDateTime string"_s));
+            throwRangeError(globalObject, scope, makeString("'"_s, ellipsizeAt(200, string), "' is not a valid date or ZonedDateTime string"_s).impl());
             return { };
         }
         auto& [parsedDateOpt, parsedTimeOpt, parsedTzOpt, parsedCalOpt, matched, isShortForm] = *parsed;
@@ -354,7 +354,7 @@ static RelativeToRecord getTemporalRelativeToOption(JSGlobalObject* globalObject
             // Step 6.f.i: timeZone = ? ToTemporalTimeZoneIdentifier(annotation).
             auto timeZoneOpt = timeZoneFromRecord(tzRecord);
             if (!timeZoneOpt) [[unlikely]] {
-                throwRangeError(globalObject, scope, makeString("'"_s, ellipsizeAt(200, string), "' contains an invalid time zone identifier"_s));
+                throwRangeError(globalObject, scope, makeString("'"_s, ellipsizeAt(200, string), "' contains an invalid time zone identifier"_s).impl());
                 return { };
             }
             parts.timeZone = *timeZoneOpt;
@@ -386,7 +386,7 @@ static RelativeToRecord getTemporalRelativeToOption(JSGlobalObject* globalObject
         // CreateTemporalDate Step 1. Step 5.f already made the identical check via CalendarDateFromFields Step 3, so only a step 6 string can reach the throw.
         if (!ISO8601::isDateTimeWithinLimits(parts.isoDate.year(), parts.isoDate.month(), parts.isoDate.day(), 12, 0, 0, 0, 0, 0)) [[unlikely]] {
             ASSERT(!string.isNull());
-            throwRangeError(globalObject, scope, makeString("'"_s, ellipsizeAt(200, string), "' is outside the representable range for a relativeTo parameter"_s));
+            throwRangeError(globalObject, scope, makeString("'"_s, ellipsizeAt(200, string), "' is outside the representable range for a relativeTo parameter"_s).impl());
             return { };
         }
         return RelativeToRecord { nullptr, PlainRelativeTo { parts.isoDate, parts.calendarId } };
@@ -401,7 +401,7 @@ static RelativeToRecord getTemporalRelativeToOption(JSGlobalObject* globalObject
         useStartOfDay, parts.offsetBehaviour, TemporalOffsetDisambiguation::Reject, offsetNs,
         parts.matchBehaviour, *parts.timeZone, TemporalDisambiguation::Compatible);
     if (!epochNsResult) [[unlikely]] {
-        throwRangeError(globalObject, scope, epochNsResult.error().message);
+        throwRangeError(globalObject, scope, epochNsResult.error().message.impl());
         return { };
     }
 
@@ -453,12 +453,12 @@ JSValue TemporalDuration::compare(JSGlobalObject* globalObject, JSValue valueOne
         auto startExact = zdt->exactTime();
         auto endTime1 = TemporalCore::addZonedDateTime(startExact, zdt->timeZone(), one, TemporalOverflow::Constrain, zdt->calendarID());
         if (!endTime1) [[unlikely]] {
-            throwRangeError(globalObject, scope, endTime1.error().message);
+            throwRangeError(globalObject, scope, endTime1.error().message.impl());
             return { };
         }
         auto endTime2 = TemporalCore::addZonedDateTime(startExact, zdt->timeZone(), two, TemporalOverflow::Constrain, zdt->calendarID());
         if (!endTime2) [[unlikely]] {
-            throwRangeError(globalObject, scope, endTime2.error().message);
+            throwRangeError(globalObject, scope, endTime2.error().message.impl());
             return { };
         }
         Int128 ns1 = endTime1->epochNanoseconds();
@@ -529,7 +529,7 @@ ISO8601::InternalDuration TemporalDuration::toInternalDurationRecordWith24HourDa
     if (!result) {
         VM& vm = globalObject->vm();
         auto scope = DECLARE_THROW_SCOPE(vm);
-        throwRangeError(globalObject, scope, result.error().message);
+        throwRangeError(globalObject, scope, result.error().message.impl());
         return { };
     }
     return *result;
@@ -542,7 +542,7 @@ ISO8601::Duration TemporalDuration::toDateDurationRecordWithoutTime(JSGlobalObje
     if (!result) {
         VM& vm = globalObject->vm();
         auto scope = DECLARE_THROW_SCOPE(vm);
-        throwRangeError(globalObject, scope, result.error().message);
+        throwRangeError(globalObject, scope, result.error().message.impl());
         return { };
     }
     return *result;
@@ -676,7 +676,7 @@ static std::optional<ZonedRelativeEndpoints> computeZonedRelativeEndpoints(JSGlo
     auto& tz = zdt->timeZone();
     auto endExactResult = TemporalCore::addZonedDateTime(startExact, tz, duration, TemporalOverflow::Constrain, zdt->calendarID());
     if (!endExactResult) [[unlikely]] {
-        throwRangeError(globalObject, scope, endExactResult.error().message);
+        throwRangeError(globalObject, scope, endExactResult.error().message.impl());
         return std::nullopt;
     }
     auto endExact = *endExactResult;
@@ -704,7 +704,7 @@ static std::optional<double> differenceZonedDateTimeWithTotal(JSGlobalObject* gl
     // Step 3: dateTime = GetISODateTimeFor(tz, nsA).
     auto isoDTResult = TemporalCore::getISODateTimeFor(tz, endpoints.startExact);
     if (!isoDTResult) [[unlikely]] {
-        throwRangeError(globalObject, scope, isoDTResult.error().message);
+        throwRangeError(globalObject, scope, isoDTResult.error().message.impl());
         return std::nullopt;
     }
     auto [startDate, startTime] = *isoDTResult;

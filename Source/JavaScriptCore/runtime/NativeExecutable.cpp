@@ -138,7 +138,7 @@ JSString* NativeExecutable::toStringSlow(JSGlobalObject *globalObject)
 
 JSString* NativeExecutable::nameJSString(VM& vm) const
 {
-    return m_name.isNull() ? jsEmptyString(vm) : jsString(vm, m_name);
+    return m_name.isNull() ? jsEmptyString(vm) : jsString(vm, m_name.impl());
 }
 
 template<typename Visitor>

@@ -474,8 +474,8 @@ void FrameConsoleClient::screenshot(JSC::JSGlobalObject* lexicalGlobalObject, Re
                     dataURL = encodeDataURL(WTF::move(snapshot), "image/png"_s);
             }
         } else {
-            String base64;
-            if (possibleTarget.getString(lexicalGlobalObject, base64) && base64.length() > 5 && startsWithLettersIgnoringASCIICase(base64, "data:"_s)) {
+            String base64 = possibleTarget.getString(lexicalGlobalObject);
+            if (!base64.isNull() && base64.length() > 5 && startsWithLettersIgnoringASCIICase(base64, "data:"_s)) {
                 target = possibleTarget;
                 dataURL = WTF::move(base64);
             }

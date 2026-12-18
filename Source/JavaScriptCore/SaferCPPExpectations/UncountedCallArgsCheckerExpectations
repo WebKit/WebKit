@@ -42,7 +42,6 @@ dfg/DFGJITCode.cpp
 dfg/DFGJITCompiler.cpp
 dfg/DFGJITCompiler.h
 dfg/DFGJITFinalizer.cpp
-dfg/DFGLazyJSValue.cpp
 dfg/DFGPlan.cpp
 dfg/DFGSpeculativeJIT.cpp
 dfg/DFGSpeculativeJIT.h

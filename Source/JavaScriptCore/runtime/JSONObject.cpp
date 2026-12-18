@@ -224,11 +224,11 @@ JSValue PropertyNameForFunctionCall::value(VM& vm) const
 {
     if (!m_value) {
         if (!m_propertyName.isNull())
-            m_value = jsString(vm, String { m_propertyName.uid() });
+            m_value = jsString(vm, protect(m_propertyName.uid()));
         else {
             if (m_number <= 9)
                 return vm.smallStrings.singleCharacterString(m_number + '0');
-            m_value = jsNontrivialString(vm, vm.numericStrings.add(m_number));
+            m_value = jsNontrivialString(vm, protect(vm.numericStrings.add(m_number)));
         }
     }
     return m_value;
@@ -377,7 +377,7 @@ Stringifier::StringifyResult Stringifier::appendStringifiedValue(StringBuilder& 
     if (value.isObject()) {
         JSObject* object = asObject(value);
         if (object->inherits<JSRawJSONObject>()) {
-            String string = uncheckedDowncast<JSRawJSONObject>(object)->rawJSON(vm)->value(m_globalObject);
+            String string { uncheckedDowncast<JSRawJSONObject>(object)->rawJSON(vm)->value(m_globalObject)->get() };
             RETURN_IF_EXCEPTION(scope, StringifyFailed);
             builder.append(WTF::move(string));
             return StringifySucceeded;
@@ -403,7 +403,7 @@ Stringifier::StringifyResult Stringifier::appendStringifiedValue(StringBuilder& 
     if (value.isString()) {
         auto string = asString(value)->value(m_globalObject);
         RETURN_IF_EXCEPTION(scope, StringifyFailed);
-        builder.appendQuotedJSONString(string);
+        builder.appendQuotedJSONString(string->get());
         return StringifySucceeded;
     }
 
@@ -1154,9 +1154,9 @@ inline bool FastStringifier<CharType, bufferMode>::setGap(JSValue space)
     }
     if (space.isString()) {
         auto string = asString(space)->tryGetValue();
-        if (string.data.isNull() || !string.data.is8Bit()) [[unlikely]]
+        if (!string->get() || !string.data->is8Bit()) [[unlikely]]
             return false;
-        auto span = string.data.span8();
+        auto span = string.data->span8();
         unsigned count = std::min<unsigned>(span.size(), maxGapLength);
         memcpySpan(std::span { m_gap }.first(count), span.first(count));
         m_gapLength = count;
@@ -2575,7 +2575,7 @@ NEVER_INLINE JSValue Walker::walk(JSValue unfiltered)
             }
             case ArrayEndVisitMember: {
                 JSObject* array = asObject(markedStack.last());
-                JSValue filteredValue = callReviver(array, jsString(vm, String::number(indexStack.last())), outValue, outValueRange);
+                JSValue filteredValue = callReviver(array, jsString(vm, String::number(indexStack.last()).releaseImpl()), outValue, outValueRange);
                 RETURN_IF_EXCEPTION(scope, { });
                 if (filteredValue.isUndefined())
                     array->methodTable()->deletePropertyByIndex(array, m_globalObject, indexStack.last());
@@ -2652,7 +2652,7 @@ NEVER_INLINE JSValue Walker::walk(JSValue unfiltered)
             case ObjectEndVisitMember: {
                 JSObject* object = uncheckedDowncast<JSObject>(markedStack.last());
                 Identifier prop = propertyStack.last()[indexStack.last()];
-                JSValue filteredValue = callReviver(object, jsString(vm, prop.string()), outValue, outValueRange);
+                JSValue filteredValue = callReviver(object, jsString(vm, prop.string().impl()), outValue, outValueRange);
                 RETURN_IF_EXCEPTION(scope, { });
                 if (filteredValue.isUndefined())
                     JSCell::deleteProperty(object, m_globalObject, prop);
@@ -2716,7 +2716,7 @@ static NEVER_INLINE JSValue jsonParseSlow(JSGlobalObject* globalObject, JSString
         EXCEPTION_ASSERT(!scope.exception() || !unfiltered);
         if (!unfiltered) {
             RETURN_IF_EXCEPTION(scope, { });
-            throwSyntaxError(globalObject, scope, jsonParser.getErrorMessage());
+            throwSyntaxError(globalObject, scope, jsonParser.getErrorMessage().impl());
             return { };
         }
     } else {
@@ -2725,7 +2725,7 @@ static NEVER_INLINE JSValue jsonParseSlow(JSGlobalObject* globalObject, JSString
         EXCEPTION_ASSERT(!scope.exception() || !unfiltered);
         if (!unfiltered) {
             RETURN_IF_EXCEPTION(scope, { });
-            throwSyntaxError(globalObject, scope, jsonParser.getErrorMessage());
+            throwSyntaxError(globalObject, scope, jsonParser.getErrorMessage().impl());
             return { };
         }
     }
@@ -2758,7 +2758,7 @@ JSC_DEFINE_HOST_FUNCTION(jsonProtoFuncParse, (JSGlobalObject* globalObject, Call
         EXCEPTION_ASSERT(!scope.exception() || !unfiltered);
         if (!unfiltered) {
             RETURN_IF_EXCEPTION(scope, { });
-            return throwVMError(globalObject, scope, createSyntaxError(globalObject, jsonParser.getErrorMessage()));
+            return throwVMError(globalObject, scope, createSyntaxError(globalObject, jsonParser.getErrorMessage().impl()));
         }
         return JSValue::encode(unfiltered);
     }
@@ -2768,7 +2768,7 @@ JSC_DEFINE_HOST_FUNCTION(jsonProtoFuncParse, (JSGlobalObject* globalObject, Call
     EXCEPTION_ASSERT(!scope.exception() || !unfiltered);
     if (!unfiltered) {
         RETURN_IF_EXCEPTION(scope, { });
-        return throwVMError(globalObject, scope, createSyntaxError(globalObject, jsonParser.getErrorMessage()));
+        return throwVMError(globalObject, scope, createSyntaxError(globalObject, jsonParser.getErrorMessage().impl()));
     }
     return JSValue::encode(unfiltered);
 }
@@ -2777,7 +2777,7 @@ JSC_DEFINE_HOST_FUNCTION(jsonProtoFuncParse, (JSGlobalObject* globalObject, Call
 JSC_DEFINE_HOST_FUNCTION(jsonProtoFuncStringify, (JSGlobalObject* globalObject, CallFrame* callFrame))
 {
     String result = stringify(*globalObject, callFrame->argument(0), callFrame->argument(1), callFrame->argument(2));
-    return result.isNull() ? encodedJSUndefined() : JSValue::encode(jsString(globalObject->vm(), WTF::move(result)));
+    return result.isNull() ? encodedJSUndefined() : JSValue::encode(jsString(globalObject->vm(), result.releaseImpl()));
 }
 
 JSValue JSONParse(JSGlobalObject* globalObject, StringView json)
@@ -2807,7 +2807,7 @@ JSValue JSONParseWithException(JSGlobalObject* globalObject, StringView json)
         JSValue result = jsonParser.tryLiteralParse();
         RETURN_IF_EXCEPTION(scope, { });
         if (!result)
-            throwSyntaxError(globalObject, scope, jsonParser.getErrorMessage());
+            throwSyntaxError(globalObject, scope, jsonParser.getErrorMessage().impl());
         return result;
     }
 
@@ -2815,7 +2815,7 @@ JSValue JSONParseWithException(JSGlobalObject* globalObject, StringView json)
     JSValue result = jsonParser.tryLiteralParse();
     RETURN_IF_EXCEPTION(scope, { });
     if (!result)
-        throwSyntaxError(globalObject, scope, jsonParser.getErrorMessage());
+        throwSyntaxError(globalObject, scope, jsonParser.getErrorMessage().impl());
     return result;
 }
 
@@ -2858,13 +2858,13 @@ JSC_DEFINE_HOST_FUNCTION(jsonProtoFuncRawJSON, (JSGlobalObject* globalObject, Ca
 
     char16_t firstCharacter = view->codeUnitAt(0);
     if (isJSONWhitespace(firstCharacter)) [[unlikely]] {
-        throwSyntaxError(globalObject, scope, makeString("JSON.rawJSON cannot accept string starting with '"_s, firstCharacter, "'"_s));
+        throwSyntaxError(globalObject, scope, makeString("JSON.rawJSON cannot accept string starting with '"_s, firstCharacter, "'"_s).impl());
         return { };
     }
 
     char16_t lastCharacter = view->codeUnitAt(view->length() - 1);
     if (isJSONWhitespace(lastCharacter)) [[unlikely]] {
-        throwSyntaxError(globalObject, scope, makeString("JSON.rawJSON cannot accept string ending with '"_s, lastCharacter, "'"_s));
+        throwSyntaxError(globalObject, scope, makeString("JSON.rawJSON cannot accept string ending with '"_s, lastCharacter, "'"_s).impl());
         return { };
     }
 
@@ -2875,7 +2875,7 @@ JSC_DEFINE_HOST_FUNCTION(jsonProtoFuncRawJSON, (JSGlobalObject* globalObject, Ca
             result = jsonParser.tryLiteralParsePrimitiveValue();
             RETURN_IF_EXCEPTION(scope, { });
             if (!result) [[unlikely]] {
-                throwSyntaxError(globalObject, scope, jsonParser.getErrorMessage());
+                throwSyntaxError(globalObject, scope, jsonParser.getErrorMessage().impl());
                 return { };
             }
         } else {
@@ -2883,7 +2883,7 @@ JSC_DEFINE_HOST_FUNCTION(jsonProtoFuncRawJSON, (JSGlobalObject* globalObject, Ca
             result = jsonParser.tryLiteralParsePrimitiveValue();
             RETURN_IF_EXCEPTION(scope, { });
             if (!result) [[unlikely]] {
-                throwSyntaxError(globalObject, scope, jsonParser.getErrorMessage());
+                throwSyntaxError(globalObject, scope, jsonParser.getErrorMessage().impl());
                 return { };
             }
         }

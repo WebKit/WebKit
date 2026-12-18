@@ -205,7 +205,7 @@ JSC_DEFINE_HOST_FUNCTION(uint8ArrayPrototypeToBase64, (JSGlobalObject* globalObj
         return { };
     }
 
-    return JSValue::encode(jsString(vm, WTF::move(result)));
+    return JSValue::encode(jsString(vm, result.releaseImpl()));
 }
 
 JSC_DEFINE_HOST_FUNCTION(uint8ArrayPrototypeToHex, (JSGlobalObject* globalObject, CallFrame* callFrame))

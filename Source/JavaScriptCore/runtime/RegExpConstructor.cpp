@@ -177,7 +177,7 @@ JSC_DEFINE_HOST_FUNCTION(regExpConstructorEscape, (JSGlobalObject* globalObject,
         throwOutOfMemoryError(globalObject, scope);
         return { };
     }
-    RELEASE_AND_RETURN(scope, JSValue::encode(jsString(vm, WTF::move(builder).toString())));
+    RELEASE_AND_RETURN(scope, JSValue::encode(jsString(vm, WTF::move(builder).toString().releaseImpl())));
 }
 
 JSC_DEFINE_CUSTOM_GETTER(regExpConstructorDollar, (JSGlobalObject* globalObject, EncodedJSValue thisValue, PropertyName propertyName))
@@ -367,7 +367,7 @@ RegExpObject* regExpCreate(JSGlobalObject* globalObject, JSValue newTarget, JSVa
                     regExp = lookUpRegExpForRopeOnStack<char16_t>(vm, rope, flags);
                 if (regExp) {
                     // Share the cached pattern, so a pattern string that is used again is not copied again.
-                    rope->convertToNonRope(String { regExp->pattern() });
+                    rope->convertToNonRope(regExp->pattern().impl());
                     RELEASE_AND_RETURN(scope, createRegExpObject(globalObject, newTarget, regExp));
                 }
             }

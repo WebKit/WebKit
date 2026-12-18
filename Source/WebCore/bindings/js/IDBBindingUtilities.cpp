@@ -89,13 +89,13 @@ static bool get(JSGlobalObject& lexicalGlobalObject, JSValue object, const Strin
             return true;
         }
         if (keyPathElement == "type"_s) {
-            result = jsString(vm, blob->wrapped().type());
+            result = jsString(vm, blob->wrapped().type().impl());
             return true;
         }
     }
     if (auto* file = dynamicDowncast<JSFile>(*obj)) {
         if (keyPathElement == "name"_s) {
-            result = jsString(vm, file->wrapped().name());
+            result = jsString(vm, file->wrapped().name().impl());
             return true;
         }
         if (keyPathElement == "lastModified"_s) {
@@ -175,7 +175,7 @@ JSValue toJS(JSGlobalObject& lexicalGlobalObject, JSGlobalObject& globalObject, 
         return JSArrayBuffer::create(lexicalGlobalObject.vm(), structure, WTF::move(arrayBuffer));
     }
     case IndexedDB::KeyType::String:
-        return jsStringWithCache(vm, key->string());
+        return jsStringWithCache(vm, key->string().impl());
     case IndexedDB::KeyType::Date:
         // FIXME: This should probably be toJS<IDLDate>(...) as per:
         // http://w3c.github.io/IndexedDB/#request-convert-a-key-to-a-value
@@ -206,7 +206,7 @@ static RefPtr<IDBKey> createIDBKeyFromValue(JSGlobalObject& lexicalGlobalObject,
     if (value.isString()) {
         auto string = asString(value)->value(&lexicalGlobalObject);
         RETURN_IF_EXCEPTION(scope, { });
-        return IDBKey::createString(WTF::move(string));
+        return IDBKey::createString(String { string->get() });
     }
 
     if (value.inherits<DateInstance>()) {

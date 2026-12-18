@@ -2682,7 +2682,7 @@ sub GenerateEnumerationImplementationContent
 
     $result .= "template<> JSString* convertEnumerationToJS(VM& vm, $className enumerationValue)\n";
     $result .= "{\n";
-    $result .= "    return jsStringWithCache(vm, convertEnumerationToString(enumerationValue));\n";
+    $result .= "    return jsStringWithCache(vm, convertEnumerationToString(enumerationValue).impl());\n";
     $result .= "}\n\n";
 
     # FIXME: Consider using toStringOrNull to make exception checking faster.

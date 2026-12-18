@@ -814,7 +814,7 @@ String SamplingProfiler::StackFrame::nameFromCallee(VM& vm)
             if (slot.isValue()) {
                 JSValue nameValue = slot.getValue(globalObject, propertyName);
                 if (isJSString(nameValue))
-                    return asString(nameValue)->tryGetValue();
+                    return String { asString(nameValue)->tryGetValue()->get() };
             }
         }
         return String();

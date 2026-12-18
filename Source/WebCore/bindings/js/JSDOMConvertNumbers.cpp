@@ -53,12 +53,12 @@ static ConversionResult<IDL> enforceRange(JSGlobalObject& lexicalGlobalObject, d
     auto scope = DECLARE_THROW_SCOPE(vm);
 
     if (std::isnan(x) || std::isinf(x)) {
-        throwTypeError(&lexicalGlobalObject, scope, rangeErrorString(x, minimum, maximum));
+        throwTypeError(&lexicalGlobalObject, scope, rangeErrorString(x, minimum, maximum).impl());
         return ConversionResult<IDL>::exception();
     }
     x = trunc(x);
     if (x < minimum || x > maximum) {
-        throwTypeError(&lexicalGlobalObject, scope, rangeErrorString(x, minimum, maximum));
+        throwTypeError(&lexicalGlobalObject, scope, rangeErrorString(x, minimum, maximum).impl());
         return ConversionResult<IDL>::exception();
     }
     return static_cast<T>(x);

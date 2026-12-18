@@ -136,7 +136,7 @@ static JSValue encode(JSGlobalObject* globalObject, const WTF::BitSet<256>& doNo
 
     if (builder.hasOverflowed()) [[unlikely]]
         return throwOutOfMemoryError(globalObject, scope);
-    return jsString(vm, WTF::move(builder).toString());
+    return jsString(vm, WTF::move(builder).toString().releaseImpl());
 }
 
 static JSValue encode(JSGlobalObject* globalObject, JSValue argument, const WTF::BitSet<256>& doNotEscape)
@@ -220,7 +220,7 @@ static JSValue decode(JSGlobalObject* globalObject, std::span<const CharType> ch
     }
     if (builder.hasOverflowed()) [[unlikely]]
         return throwOutOfMemoryError(globalObject, scope);
-    RELEASE_AND_RETURN(scope, jsString(vm, WTF::move(builder).toString()));
+    RELEASE_AND_RETURN(scope, jsString(vm, WTF::move(builder).toString().releaseImpl()));
 }
 
 static JSValue decode(JSGlobalObject* globalObject, JSValue argument, const WTF::BitSet<256>& doNotUnescape, bool strict)
@@ -558,7 +558,7 @@ JSC_DEFINE_HOST_FUNCTION(globalFuncEval, (JSGlobalObject* globalObject, CallFram
 
     if (!globalObject->evalEnabled() && globalObject->trustedTypesEnforcement() != TrustedTypesEnforcement::EnforcedWithEvalEnabled) {
         globalObject->globalObjectMethodTable()->reportViolationForUnsafeEval(globalObject, programSource);
-        throwException(globalObject, scope, createEvalError(globalObject, globalObject->evalDisabledErrorMessage()));
+        throwException(globalObject, scope, createEvalError(globalObject, globalObject->evalDisabledErrorMessage().impl()));
         return JSValue::encode(jsUndefined());
     }
 
@@ -712,7 +712,7 @@ JSC_DEFINE_HOST_FUNCTION(globalFuncEscape, (JSGlobalObject* globalObject, CallFr
             throwOutOfMemoryError(globalObject, scope);
             return { };
         }
-        return jsString(vm, WTF::move(builder).toString());
+        return jsString(vm, WTF::move(builder).toString().releaseImpl());
     }));
 }
 
@@ -775,7 +775,7 @@ JSC_DEFINE_HOST_FUNCTION(globalFuncUnescape, (JSGlobalObject* globalObject, Call
             throwOutOfMemoryError(globalObject, scope);
             return { };
         }
-        return jsString(vm, WTF::move(builder).toString());
+        return jsString(vm, WTF::move(builder).toString().releaseImpl());
     }));
 }
 
@@ -868,7 +868,7 @@ JSC_DEFINE_HOST_FUNCTION(globalFuncBuiltinLog, (JSGlobalObject* globalObject, Ca
 
 JSC_DEFINE_HOST_FUNCTION(globalFuncBuiltinDescribe, (JSGlobalObject* globalObject, CallFrame* callFrame))
 {
-    return JSValue::encode(jsString(globalObject->vm(), String { toString(callFrame->argument(0)) }));
+    return JSValue::encode(jsString(globalObject->vm(), String { toString(callFrame->argument(0)) }.releaseImpl()));
 }
 
 JSC_DEFINE_HOST_FUNCTION(globalFuncImportModule, (JSGlobalObject* globalObject, CallFrame* callFrame))

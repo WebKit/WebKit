@@ -339,7 +339,7 @@ HashMap<RefPtr<UniquedStringImpl>, String> retrieveImportAttributesFromDynamicIm
 
     for (auto& [key, value] : result) {
         if (!supportedImportAttributes.contains(key.get())) [[unlikely]] {
-            throwTypeError(globalObject, scope, makeString("dynamic import's options.with includes unsupported attribute \""_s, StringView(key.get()), "\""_s));
+            throwTypeError(globalObject, scope, makeString("dynamic import's options.with includes unsupported attribute \""_s, StringView(key.get()), "\""_s).impl());
             return { };
         }
     }
@@ -370,7 +370,7 @@ std::optional<ScriptFetchParameters::Type> retrieveTypeImportAttribute(JSGlobalO
     if (result)
         return result;
 
-    throwTypeError(globalObject, scope, makeString("Import attribute type \""_s, value, "\" is not valid"_s));
+    throwTypeError(globalObject, scope, makeString("Import attribute type \""_s, value, "\" is not valid"_s).impl());
     return { };
 }
 

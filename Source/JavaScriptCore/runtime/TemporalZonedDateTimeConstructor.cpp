@@ -108,7 +108,7 @@ JSC_DEFINE_HOST_FUNCTION(constructTemporalZonedDateTime, (JSGlobalObject* global
     RETURN_IF_EXCEPTION(scope, { });
 
     auto throwInvalidTimeZoneIdentifier = [&] {
-        return throwVMRangeError(globalObject, scope, makeString("'"_s, ellipsizeAt(100, tzString), "' is not a valid time zone identifier"_s));
+        return throwVMRangeError(globalObject, scope, makeString("'"_s, ellipsizeAt(100, tzString), "' is not a valid time zone identifier"_s).impl());
     };
 
     // Step 5: Let _timeZoneParse_ be ? ParseTimeZoneIdentifier(_timeZone_).

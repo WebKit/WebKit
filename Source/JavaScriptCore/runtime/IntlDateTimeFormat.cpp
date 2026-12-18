@@ -744,7 +744,7 @@ void IntlDateTimeFormat::initializeDateTimeFormat(JSGlobalObject* globalObject, 
     if (canCache) {
         IntlDateTimeFormatImplKey key { .locales = std::nullopt, .required = required, .defaults = defaults };
         if (locales.isString()) {
-            key.locales = asString(locales)->value(globalObject);
+            key.locales = asString(locales)->value(globalObject)->get();
             RETURN_IF_EXCEPTION(scope, void());
         }
         if (auto cachedImpl = vm.intlCache().findCachedDateTimeFormatImpl(key)) {
@@ -878,7 +878,7 @@ void IntlDateTimeFormat::initializeDateTimeFormat(JSGlobalObject* globalObject, 
             String message = tryMakeString("invalid time zone: "_s, originalTz);
             if (!message)
                 message = "invalid time zone"_s;
-            throwRangeError(globalObject, scope, message);
+            throwRangeError(globalObject, scope, message.impl());
             return;
         }
     } else {
@@ -1320,10 +1320,10 @@ JSObject* IntlDateTimeFormat::resolvedOptions(JSGlobalObject* globalObject) cons
         m_impl->m_numberingSystem = defaultNumberingSystemForLocale(m_impl->m_dataLocale);
 
     JSObject* options = constructEmptyObject(globalObject);
-    options->putDirect(vm, Identifiers::localeAtom(), jsNontrivialString(vm, m_impl->m_locale));
-    options->putDirect(vm, Identifiers::calendarAtom(), jsNontrivialString(vm, m_impl->m_calendar));
-    options->putDirect(vm, Identifiers::numberingSystemAtom(), jsNontrivialString(vm, m_impl->m_numberingSystem));
-    options->putDirect(vm, Identifiers::timeZoneAtom(), jsNontrivialString(vm, m_impl->m_timeZoneForResolvedOptions));
+    options->putDirect(vm, Identifiers::localeAtom(), jsNontrivialString(vm, m_impl->m_locale.impl()));
+    options->putDirect(vm, Identifiers::calendarAtom(), jsNontrivialString(vm, m_impl->m_calendar.impl()));
+    options->putDirect(vm, Identifiers::numberingSystemAtom(), jsNontrivialString(vm, m_impl->m_numberingSystem.impl()));
+    options->putDirect(vm, Identifiers::timeZoneAtom(), jsNontrivialString(vm, m_impl->m_timeZoneForResolvedOptions.impl()));
 
     if (m_impl->m_hourCycle != HourCycle::None) {
         options->putDirect(vm, Identifiers::hourCycleAtom(), jsNontrivialString(vm, hourCycleString(m_impl->m_hourCycle)));
@@ -1493,7 +1493,7 @@ static JSValue formatWithEraOverride(JSGlobalObject* globalObject, UDateFormat* 
         if (resultView.isEmpty() || !WTF::isUnicodeWhitespace(resultView[resultView.length() - 1]))
             builder.append(' ');
         builder.append(String(eraOverride.text));
-        return jsString(vm, builder.toString());
+        return jsString(vm, builder.toString().impl());
     }
 
     // Replace the era field, and the year field too when needsYearFlip (see struct above).
@@ -1524,7 +1524,7 @@ static JSValue formatWithEraOverride(JSGlobalObject* globalObject, UDateFormat* 
         cursor = span.end;
     }
     builder.append(resultView.substring(cursor, resultView.length() - cursor));
-    return jsString(vm, builder.toString());
+    return jsString(vm, builder.toString().impl());
 }
 
 // https://tc39.es/proposal-temporal/#sec-formatdatetime
@@ -1549,7 +1549,7 @@ JSValue IntlDateTimeFormat::format(JSGlobalObject* globalObject, double value) c
         return throwTypeError(globalObject, scope, "failed to format date value"_s);
     replaceNarrowNoBreakSpaceOrThinSpaceWithNormalSpace(result);
 
-    return jsString(vm, String(WTF::move(result)));
+    return jsString(vm, String(WTF::move(result)).releaseImpl());
 }
 
 static ASCIILiteral partTypeString(UDateFormatField field)
@@ -1667,12 +1667,12 @@ static JSValue buildFormattedDateTimeParts(JSGlobalObject* globalObject, UDateFo
             {
                 // ICU4C-WORKAROUND: rdar://182953351 - replace era field text with override for islamic-* pre-Hijra / coptic pre-AM.
                 if (eraOverride && fieldType == UDAT_ERA_FIELD) {
-                    valueStr = jsNontrivialString(vm, String(eraOverride->text));
+                    valueStr = jsNontrivialString(vm, String(eraOverride->text).impl());
                     sawEra = true;
                 } else if (eraOverride && eraOverride->needsYearFlip && fieldType == UDAT_YEAR_FIELD) {
                     // ICU4C-WORKAROUND: rdar://182953351 - flip the year the same way formatWithEraOverride does.
                     auto flipped = flippedEraOverrideYear(format, value, yearIsTwoDigit);
-                    valueStr = flipped ? jsString(vm, *flipped) : jsString(vm, resultStringView.substring(beginIndex, endIndex - beginIndex));
+                    valueStr = flipped ? jsString(vm, flipped->impl()) : jsString(vm, resultStringView.substring(beginIndex, endIndex - beginIndex));
                 } else
                     valueStr = jsString(vm, resultStringView.substring(beginIndex, endIndex - beginIndex));
             }
@@ -1696,7 +1696,7 @@ static JSValue buildFormattedDateTimeParts(JSGlobalObject* globalObject, UDateFo
                 RETURN_IF_EXCEPTION(scope, { });
             }
             auto type = jsNontrivialString(vm, "era"_s);
-            auto valueStr = jsNontrivialString(vm, String(eraOverride->text));
+            auto valueStr = jsNontrivialString(vm, String(eraOverride->text).impl());
             JSObject* part = sourceType
                 ? createIntlPartObjectWithSource(globalObject, type, valueStr, sourceType)
                 : createIntlPartObject(globalObject, type, valueStr);
@@ -2586,7 +2586,7 @@ JSValue IntlDateTimeFormat::format(JSGlobalObject* globalObject, JSValue x) cons
     if (U_FAILURE(fmtStatus)) [[unlikely]]
         return throwTypeError(globalObject, scope, "failed to format date value"_s);
     replaceNarrowNoBreakSpaceOrThinSpaceWithNormalSpace(result);
-    return jsString(vm, String(WTF::move(result)));
+    return jsString(vm, String(WTF::move(result)).releaseImpl());
 }
 
 // https://tc39.es/proposal-temporal/#sec-formatdatetimetoparts
@@ -2674,7 +2674,7 @@ JSValue IntlDateTimeFormat::formatRange(JSGlobalObject* globalObject, JSValue xV
         }
         Vector<char16_t, 32> buffer(std::span<const char16_t> { formattedStringPointer, static_cast<size_t>(formattedStringLength) });
         replaceNarrowNoBreakSpaceOrThinSpaceWithNormalSpace(buffer);
-        return jsString(vm, String(WTF::move(buffer)));
+        return jsString(vm, String(WTF::move(buffer)).releaseImpl());
     }
 
     UErrorCode status = U_ZERO_ERROR;
@@ -2691,12 +2691,12 @@ JSValue IntlDateTimeFormat::formatRange(JSGlobalObject* globalObject, JSValue xV
         if (U_FAILURE(singleStatus)) [[unlikely]]
             return throwTypeError(globalObject, scope, "failed to format date value"_s);
         replaceNarrowNoBreakSpaceOrThinSpaceWithNormalSpace(singleResult);
-        return jsString(vm, String(WTF::move(singleResult)));
+        return jsString(vm, String(WTF::move(singleResult)).releaseImpl());
     }
 
     Vector<char16_t, 32> resultChars(std::span(chars, length));
     replaceNarrowNoBreakSpaceOrThinSpaceWithNormalSpace(resultChars);
-    return jsString(vm, String(WTF::move(resultChars)));
+    return jsString(vm, String(WTF::move(resultChars)).releaseImpl());
 }
 
 } // namespace JSC

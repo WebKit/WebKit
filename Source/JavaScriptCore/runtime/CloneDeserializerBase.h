@@ -689,7 +689,7 @@ protected:
                 fail();
                 return JSValue();
             }
-            return ErrorInstance::create(m_lexicalGlobalObject, WTF::move(message), toErrorType(serializedErrorType), { line, column }, WTF::move(sourceURL), WTF::move(stackString), WTF::move(causeString));
+            return ErrorInstance::create(m_lexicalGlobalObject, message.releaseImpl(), toErrorType(serializedErrorType), { line, column }, sourceURL.releaseImpl(), stackString.releaseImpl(), causeString.releaseImpl());
         }
 #if ENABLE(WEBASSEMBLY)
         case WasmModuleTag: {
@@ -1194,7 +1194,7 @@ inline JSValue CachedString::jsString(CloneBase& deserializer)
 {
     if (!m_jsString) {
         auto& vm = deserializer.m_lexicalGlobalObject->vm();
-        m_jsString = JSC::jsString(vm, m_string);
+        m_jsString = JSC::jsString(vm, m_string.impl());
         deserializer.m_keepAliveBuffer.appendWithCrashOnOverflow(m_jsString);
     }
     return m_jsString;

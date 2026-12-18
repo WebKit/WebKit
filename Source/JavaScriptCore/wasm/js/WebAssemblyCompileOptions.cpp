@@ -56,7 +56,7 @@ std::optional<WebAssemblyCompileOptions> WebAssemblyCompileOptions::tryCreate(JS
         if (importedStringConstantsValue.isString()) {
             auto importedStringConstants = asString(importedStringConstantsValue)->value(globalObject);
             RETURN_IF_EXCEPTION(scope, std::nullopt);
-            options.m_importedStringConstants = importedStringConstants.data;
+            options.m_importedStringConstants = importedStringConstants->get();
         } else if (!importedStringConstantsValue.isUndefined()) {
             auto error = createTypeError(globalObject, "importedStringConstants option value must be a string"_s);
             throwException(globalObject, scope, error);

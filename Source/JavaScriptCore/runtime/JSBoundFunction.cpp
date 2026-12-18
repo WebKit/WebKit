@@ -297,7 +297,7 @@ JSString* JSBoundFunction::nameSlow(VM& vm)
             if (builder.hasOverflowed())
                 terminal = jsEmptyString(vm);
             else
-                terminal = jsNontrivialString(vm, WTF::move(builder).toString());
+                terminal = jsNontrivialString(vm, WTF::move(builder).toString().releaseImpl());
         }
     }
 

@@ -306,7 +306,7 @@ void ConsoleMessage::addToFrontend(ConsoleFrontendDispatcher& consoleFrontendDis
                         inspectorValue = injectedScript.wrapJSONString(message.value.get(), "console"_s, generatePreview);
                         break;
                     case JSONLogValue::Type::String:
-                        inspectorValue = injectedScript.wrapObject(JSC::JSValue(JSC::jsString(globalObject()->vm(), String { message.value.get() })), "console"_s, generatePreview);
+                        inspectorValue = injectedScript.wrapObject(JSC::JSValue(JSC::jsString(globalObject()->vm(), protect(message.value.get()))), "console"_s, generatePreview);
                         break;
                     }
                     if (!inspectorValue)

@@ -958,8 +958,8 @@ void ScriptController::executeJavaScriptURL(const URL& url, const NavigationActi
     if (!result)
         return;
 
-    String scriptResult;
-    bool isString = result.getString(globalObject, scriptResult);
+    String scriptResult = result.getString(globalObject);
+    bool isString = !scriptResult.isNull();
     RETURN_IF_EXCEPTION(throwScope, void());
 
     if (!isString)

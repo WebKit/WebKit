@@ -105,7 +105,7 @@ JSC_DEFINE_HOST_FUNCTION(errorConstructorCaptureStackTrace, (JSGlobalObject* glo
             return encodedJSUndefined();
     }
 
-    object->putDirect(vm, Identifiers::stackAtom(), jsString(vm, Interpreter::stackTraceAsString(vm, stackTrace)), static_cast<unsigned>(PropertyAttribute::DontEnum));
+    object->putDirect(vm, Identifiers::stackAtom(), jsString(vm, Interpreter::stackTraceAsString(vm, stackTrace).impl()), static_cast<unsigned>(PropertyAttribute::DontEnum));
 
     return encodedJSUndefined();
 }

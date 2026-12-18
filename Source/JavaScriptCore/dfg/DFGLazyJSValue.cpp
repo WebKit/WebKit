@@ -61,7 +61,7 @@ JSValue LazyJSValue::getValue(VM& vm) const
     case KnownValue:
         return value()->value();
     case KnownStringImpl:
-        return jsString(vm, *u.stringImpl);
+        return jsString(vm, protect(u.stringImpl));
     }
     RELEASE_ASSERT_NOT_REACHED();
     return JSValue();

@@ -422,7 +422,7 @@ Protocol::ErrorStringOr<std::tuple<String, RefPtr<Protocol::Debugger::FunctionDe
     // String preview.
     JSCell* cell = optionalNode->cell;
     if (cell->isString())
-        return { { asString(cell)->tryGetValue(), nullptr, nullptr } };
+        return { { String { asString(cell)->tryGetValue()->get() }, nullptr, nullptr } };
 
     // BigInt preview.
     if (cell->isHeapBigInt())

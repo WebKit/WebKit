@@ -1954,7 +1954,7 @@ LLINT_SLOW_PATH_DECL(slow_path_switch_char)
     ASSERT(string->length() == 1);
     auto& unlinkedTable = codeBlock->unlinkedSwitchJumpTable(bytecode.m_tableIndex);
     auto str = string->value(globalObject);
-    int32_t intValue = str.data[0];
+    int32_t intValue = str[0];
     if (!unlinkedTable.isList()) {
         JUMP_TO(unlinkedTable.offsetForValue(intValue));
         LLINT_END();
@@ -1989,7 +1989,7 @@ LLINT_SLOW_PATH_DECL(slow_path_switch_string)
             auto scrutineeString = string->value(globalObject);
             LLINT_CHECK_EXCEPTION();
 
-            JUMP_TO(unlinkedTable.offsetForValue(scrutineeString.data.impl()));
+            JUMP_TO(unlinkedTable.offsetForValue(scrutineeString->get()));
         }
     }
     LLINT_END();

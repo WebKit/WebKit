@@ -1433,7 +1433,7 @@ public:
             m_type = EncodedType::String;
             // TODO: This seems wrong? What if this fails.
             auto str = string->tryGetValue();
-            this->allocate<CachedUniquedStringImpl>(encoder)->encode(encoder, *str.data.impl());
+            this->allocate<CachedUniquedStringImpl>(encoder)->encode(encoder, *str->get());
             return;
         }
 

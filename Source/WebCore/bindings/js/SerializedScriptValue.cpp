@@ -3342,7 +3342,7 @@ private:
         // it with the serialized one so the clone reports the same stack as the original did.
         if (hasErrorInformation) {
             if (auto* errorInstance = dynamicDowncast<JSC::ErrorInstance>(result.getObject()))
-                errorInstance->setErrorInfoForEmbedderError(JSC::LineColumn { line, column }, WTF::move(sourceURL), WTF::move(stack));
+                errorInstance->setErrorInfoForEmbedderError(JSC::LineColumn { line, column }, sourceURL.releaseImpl(), stack.releaseImpl());
         }
         return result;
     }

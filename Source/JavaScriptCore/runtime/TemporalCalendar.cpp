@@ -57,7 +57,7 @@ std::optional<CalendarID> isBuiltinCalendar(StringView string)
 
 void throwInvalidCalendarIdentifier(JSGlobalObject* globalObject, ThrowScope& scope, StringView identifier)
 {
-    throwRangeError(globalObject, scope, makeString("'"_s, ellipsizeAt(100, identifier), "' is not a valid calendar identifier"_s));
+    throwRangeError(globalObject, scope, makeString("'"_s, ellipsizeAt(100, identifier), "' is not a valid calendar identifier"_s).impl());
 }
 
 // CanonicalizeCalendar ( id )
@@ -374,11 +374,11 @@ ZonedDateTimeFields readZonedDateTimeFieldsFromObject(JSGlobalObject* globalObje
                 throwTypeError(globalObject, scope, "offset must be a string"_s);
                 return result;
             }
-            String offsetStr = asString(prim)->value(globalObject);
+            String offsetStr { asString(prim)->value(globalObject)->get() };
             RETURN_IF_EXCEPTION(scope, result);
             auto parsed = ISO8601::parseUTCOffset(offsetStr);
             if (!parsed) [[unlikely]] {
-                throwRangeError(globalObject, scope, makeString("'"_s, ellipsizeAt(100, offsetStr), "' is not a valid UTC offset string"_s));
+                throwRangeError(globalObject, scope, makeString("'"_s, ellipsizeAt(100, offsetStr), "' is not a valid UTC offset string"_s).impl());
                 return result;
             }
             result.offsetNs = *parsed;
@@ -479,9 +479,9 @@ ISO8601::PlainDateTime interpretTemporalDateTimeFields(JSGlobalObject* globalObj
     auto dateResult = TemporalCore::dateFromFields(calendarId, dateFields, overflow);
     if (!dateResult) [[unlikely]] {
         if (dateResult.error().kind == TemporalErrorKind::TypeError)
-            throwTypeError(globalObject, scope, String(dateResult.error().message));
+            throwTypeError(globalObject, scope, dateResult.error().message.impl());
         else
-            throwRangeError(globalObject, scope, String(dateResult.error().message));
+            throwRangeError(globalObject, scope, dateResult.error().message.impl());
         return { };
     }
 
@@ -506,7 +506,7 @@ ISO8601::PlainDate isoDateAdd(JSGlobalObject* globalObject, const ISO8601::Plain
     if (!result) [[unlikely]] {
         VM& vm = globalObject->vm();
         auto scope = DECLARE_THROW_SCOPE(vm);
-        throwRangeError(globalObject, scope, result.error().message);
+        throwRangeError(globalObject, scope, result.error().message.impl());
         return { };
     }
     return *result;
@@ -521,7 +521,7 @@ ISO8601::PlainDate calendarDateAdd(JSGlobalObject* globalObject, CalendarID cale
     if (!result) [[unlikely]] {
         VM& vm = globalObject->vm();
         auto scope = DECLARE_THROW_SCOPE(vm);
-        throwRangeError(globalObject, scope, result.error().message);
+        throwRangeError(globalObject, scope, result.error().message.impl());
         return { };
     }
     return *result;

@@ -136,7 +136,7 @@ JSValue eval(CallFrame* callFrame, JSValue thisValue, JSScope* callerScopeChain,
                 auto code = globalObject->globalObjectMethodTable()->codeForEval(globalObject, program);
                 RETURN_IF_EXCEPTION(scope, { });
                 if (!code.isNull()) {
-                    programString = jsString(vm, code);
+                    programString = jsString(vm, code.impl());
                     isTrusted = true;
                 }
             }
@@ -149,7 +149,7 @@ JSValue eval(CallFrame* callFrame, JSValue thisValue, JSScope* callerScopeChain,
     if (globalObject->trustedTypesEnforcement() != TrustedTypesEnforcement::None && !isTrusted) [[unlikely]] {
         auto programSource = programString->value(globalObject);
         RETURN_IF_EXCEPTION(scope, { });
-        bool canCompileStrings = globalObject->globalObjectMethodTable()->canCompileStrings(globalObject, CompilationType::DirectEval, programSource.data, *vm.emptyList);
+        bool canCompileStrings = globalObject->globalObjectMethodTable()->canCompileStrings(globalObject, CompilationType::DirectEval, programSource->get(), *vm.emptyList);
         RETURN_IF_EXCEPTION(scope, { });
         if (!canCompileStrings) [[unlikely]] {
             throwException(globalObject, scope, createEvalError(globalObject, "Refused to evaluate a string as JavaScript because this document requires a 'Trusted Type' assignment."_s));
@@ -161,14 +161,14 @@ JSValue eval(CallFrame* callFrame, JSValue thisValue, JSScope* callerScopeChain,
     if (!globalObject->evalEnabled() && globalObject->trustedTypesEnforcement() != TrustedTypesEnforcement::EnforcedWithEvalEnabled) [[unlikely]] {
         auto programSource = programString->value(globalObject);
         RETURN_IF_EXCEPTION(scope, { });
-        globalObject->globalObjectMethodTable()->reportViolationForUnsafeEval(globalObject, programSource.data);
-        throwException(globalObject, scope, createEvalError(globalObject, globalObject->evalDisabledErrorMessage()));
+        globalObject->globalObjectMethodTable()->reportViolationForUnsafeEval(globalObject, programSource->get());
+        throwException(globalObject, scope, createEvalError(globalObject, globalObject->evalDisabledErrorMessage().impl()));
         return { };
     }
 
     auto programStr = programString->value(globalObject);
     RETURN_IF_EXCEPTION(scope, { });
-    auto cacheKey = DirectEvalCodeCache::CacheLookupKey(programStr.data.impl(), bytecodeIndex);
+    auto cacheKey = DirectEvalCodeCache::CacheLookupKey(programStr->get(), bytecodeIndex);
     DirectEvalExecutable* eval = callerBaselineCodeBlock->directEvalCodeCache().get(cacheKey);
     if (!eval) {
         // GC needs to be deferred as it's possible cacheKey holds one of programString's fibers'
@@ -177,7 +177,7 @@ JSValue eval(CallFrame* callFrame, JSValue thisValue, JSScope* callerScopeChain,
         // content StringImpl to be deref'd if when the JSString is swept.
         DeferGC deferGC(vm);
 
-        auto programSource = programStr.data;
+        String programSource = programStr->get();
         if (SourceProfiler::isActive()) [[unlikely]] {
             SourceTaintedness sourceTaintedOrigin = computeNewSourceTaintednessFromStack(vm, callFrame);
             auto source = makeSource(programSource, callerBaselineCodeBlock->source().provider()->sourceOrigin(), sourceTaintedOrigin);
@@ -1644,7 +1644,7 @@ JSValue Interpreter::executeEval(EvalExecutable* eval, JSValue thisValue, JSScop
                 JSValue resolvedScope = JSScope::resolveScopeForHoistingFuncDeclInEval(globalObject, scope, ident);
                 RETURN_IF_EXCEPTION(throwScope, throwScope.exception());
                 if (resolvedScope.isUndefined())
-                    return throwSyntaxError(globalObject, throwScope, makeString("Can't create duplicate variable in eval: '"_s, StringView(ident.impl()), '\''));
+                    return throwSyntaxError(globalObject, throwScope, makeString("Can't create duplicate variable in eval: '"_s, StringView(ident.impl()), '\'').impl());
             }
 
             for (auto& slot : functionDecls) {
@@ -1652,7 +1652,7 @@ JSValue Interpreter::executeEval(EvalExecutable* eval, JSValue thisValue, JSScop
                 JSValue resolvedScope = JSScope::resolveScopeForHoistingFuncDeclInEval(globalObject, scope, function->name());
                 RETURN_IF_EXCEPTION(throwScope, throwScope.exception());
                 if (resolvedScope.isUndefined())
-                    return throwSyntaxError(globalObject, throwScope, makeString("Can't create duplicate variable in eval: '"_s, StringView(function->name().impl()), '\''));
+                    return throwSyntaxError(globalObject, throwScope, makeString("Can't create duplicate variable in eval: '"_s, StringView(function->name().impl()), '\'').impl());
             }
         }
 

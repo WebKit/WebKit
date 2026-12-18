@@ -586,7 +586,7 @@ static void getListFromNSArray(JSC::JSGlobalObject* lexicalGlobalObject, NSArray
     }
 
     if (value.isString())
-        return asString(value)->value(rootObject->globalObject()).data.createNSString().autorelease();
+        return createNSString(asString(value)->value(rootObject->globalObject())->get()).autorelease();
 
     if (value.isNumber())
         return @(value.asNumber());

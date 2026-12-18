@@ -131,7 +131,7 @@ static ExceptionOr<std::unique_ptr<CryptoAlgorithmParameters>> normalizeCryptoAl
 
     if (std::holds_alternative<String>(algorithmIdentifier)) {
         auto newParams = Strong<JSObject>(vm, JSC::constructEmptyObject(&state));
-        newParams->putDirect(vm, JSC::Identifiers::nameAtom(), jsString(vm, std::get<String>(algorithmIdentifier)));
+        newParams->putDirect(vm, JSC::Identifiers::nameAtom(), jsString(vm, std::get<String>(algorithmIdentifier).impl()));
         
         return normalizeCryptoAlgorithmParameters(state, newParams, operation);
     }

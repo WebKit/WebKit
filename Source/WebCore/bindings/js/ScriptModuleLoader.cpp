@@ -137,7 +137,7 @@ JSC::Identifier ScriptModuleLoader::resolve(JSC::JSGlobalObject* jsGlobalObject,
         return { };
     }
 
-    String specifier = asString(moduleNameValue)->value(jsGlobalObject);
+    String specifier { asString(moduleNameValue)->value(jsGlobalObject)->get() };
     RETURN_IF_EXCEPTION(scope, { });
 
     URL baseURL = responseURLFromRequestURL(*jsGlobalObject, importerModuleKey);
@@ -151,7 +151,7 @@ JSC::Identifier ScriptModuleLoader::resolve(JSC::JSGlobalObject* jsGlobalObject,
 
     auto result = resolveModuleSpecifier(m_context, m_ownerType, jsGlobalObject->importMap(), specifier, baseURL);
     if (!result) {
-        auto* error = JSC::createTypeError(jsGlobalObject, result.error());
+        auto* error = JSC::createTypeError(jsGlobalObject, result.error().impl());
         ASSERT(error);
         error->putDirect(vm, JSC::Identifiers::moduleFetchFailureKindPrivateName(), JSC::jsNumber(std::to_underlying(ModuleFetchFailureKind::WasResolveError)));
         JSC::throwException(jsGlobalObject, scope, error);
@@ -212,7 +212,7 @@ JSC::JSPromise* ScriptModuleLoader::fetch(JSC::JSGlobalObject* jsGlobalObject, J
 
     // https://html.spec.whatwg.org/multipage/webappapis.html#fetch-a-single-module-script
 
-    URL completedURL { asString(moduleKeyValue)->value(jsGlobalObject)->impl() };
+    URL completedURL { asString(moduleKeyValue)->value(jsGlobalObject)->get() };
     if (!completedURL.isValid()) {
         rejectWithFetchError(m_context, WTF::move(deferred), ExceptionCode::TypeError, "Module key is a valid URL."_s);
         return jsPromise;
@@ -256,7 +256,7 @@ URL ScriptModuleLoader::moduleURL(JSC::JSGlobalObject& jsGlobalObject, JSC::JSVa
         return m_context->url();
 
     ASSERT(moduleKeyValue.isString());
-    return URL { asString(moduleKeyValue)->value(&jsGlobalObject)->impl() };
+    return URL { asString(moduleKeyValue)->value(&jsGlobalObject)->get() };
 }
 
 URL ScriptModuleLoader::responseURLFromRequestURL(JSC::JSGlobalObject& jsGlobalObject, JSC::JSValue moduleKeyValue)
@@ -268,7 +268,7 @@ URL ScriptModuleLoader::responseURLFromRequestURL(JSC::JSGlobalObject& jsGlobalO
         return baseURLForScriptWithoutURL();
 
     ASSERT(moduleKeyValue.isString());
-    String requestURL = asString(moduleKeyValue)->value(&jsGlobalObject);
+    String requestURL { asString(moduleKeyValue)->value(&jsGlobalObject)->get() };
     RETURN_IF_EXCEPTION(scope, { });
     return responseURLFromRequestURL(requestURL);
 }
@@ -393,7 +393,7 @@ JSC::JSPromise* ScriptModuleLoader::importModule(JSC::JSGlobalObject* jsGlobalOb
             return rejectPromise(m_context, globalObject, ExceptionCode::TypeError, "Importer module key is not a Symbol or a String."_s);
         }
 
-        URL moduleURL = globalObject.importMap().resolve(specifier, baseURL);
+        URL moduleURL = globalObject.importMap().resolve(specifier->get(), baseURL);
         parameters = ModuleFetchParameters::create(type, globalObject.importMap().integrityForURL(moduleURL), /* isTopLevelModule */ true);
 
         if (sourceOrigin.fetcher()) {
@@ -423,7 +423,7 @@ JSC::JSPromise* ScriptModuleLoader::importModule(JSC::JSGlobalObject* jsGlobalOb
     ASSERT(parameters);
 
     RETURN_IF_EXCEPTION(scope, reject(scope));
-    RELEASE_AND_RETURN(scope, JSC::importModule(jsGlobalObject, JSC::Identifier::fromString(vm, specifier), JSC::Identifier::fromString(vm, String { baseURL.string() }), WTF::move(parameters), WTF::move(scriptFetcher), deferred));
+    RELEASE_AND_RETURN(scope, JSC::importModule(jsGlobalObject, JSC::Identifier::fromString(vm, String { specifier->get() }), JSC::Identifier::fromString(vm, String { baseURL.string() }), WTF::move(parameters), WTF::move(scriptFetcher), deferred));
 }
 
 JSC::JSObject* ScriptModuleLoader::createImportMetaProperties(JSC::JSGlobalObject* jsGlobalObject, JSC::JSModuleLoader*, JSC::JSValue moduleKeyValue, JSC::JSModuleRecord*, RefPtr<JSC::ScriptFetcher>)
@@ -439,7 +439,7 @@ JSC::JSObject* ScriptModuleLoader::createImportMetaProperties(JSC::JSGlobalObjec
     URL responseURL = responseURLFromRequestURL(*jsGlobalObject, moduleKeyValue);
     RETURN_IF_EXCEPTION(scope, nullptr);
 
-    metaProperties->putDirect(vm, JSC::Identifiers::urlAtom(), JSC::jsString(vm, String { responseURL.string() }));
+    metaProperties->putDirect(vm, JSC::Identifiers::urlAtom(), JSC::jsString(vm, protect(responseURL.string())));
     RETURN_IF_EXCEPTION(scope, nullptr);
 
     String resolveName = "resolve"_s;
@@ -459,11 +459,11 @@ JSC::JSObject* ScriptModuleLoader::createImportMetaProperties(JSC::JSGlobalObjec
         if (!context) [[unlikely]]
             return JSC::throwVMTypeError(globalObject, scope);
 
-        auto result = resolveModuleSpecifier(*context, ownerType, domGlobalObject->importMap(), specifier, responseURL);
+        auto result = resolveModuleSpecifier(*context, ownerType, domGlobalObject->importMap(), specifier.get(), responseURL);
         if (!result) [[unlikely]]
-            return JSC::throwVMTypeError(globalObject, scope, result.error());
+            return JSC::throwVMTypeError(globalObject, scope, result.error().impl());
 
-        return JSC::JSValue::encode(JSC::jsString(vm, String { result->string() }));
+        return JSC::JSValue::encode(JSC::jsString(vm, protect(result->string())));
     });
     metaProperties->putDirect(vm, JSC::Identifier::fromString(vm, resolveName), function);
 

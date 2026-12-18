@@ -115,8 +115,7 @@ void ClipboardItemBindingsDataSource::getType(const String& type, Ref<DeferredPr
             return;
         }
 
-        String string;
-        result.getString(globalObject, string);
+        String string = result.getString(globalObject);
         if (!string.isNull()) {
             promise->resolve<IDLInterface<Blob>>(ClipboardItem::blobFromString(protect(promise->scriptExecutionContext()).get(), string, type));
             return;
@@ -182,8 +181,7 @@ void ClipboardItemBindingsDataSource::collectDataForWriting(Clipboard& destinati
                 return;
             }
 
-            String text;
-            result.getString(globalObject, text);
+            String text = result.getString(globalObject);
             if (!text.isNull()) {
                 itemTypeLoader->didResolveToString(text);
                 return;

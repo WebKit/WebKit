@@ -643,7 +643,7 @@ bool JSGenericTypedArrayView<Adaptor>::defineOwnProperty(
     if (index) {
         auto throwTypeErrorIfNeeded = [&] (ASCIILiteral errorMessage) -> bool {
             if (shouldThrow)
-                throwTypeError(globalObject, scope, makeString(errorMessage, *index));
+                throwTypeError(globalObject, scope, makeString(errorMessage, *index).impl());
             return false;
         };
 

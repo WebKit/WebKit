@@ -199,12 +199,12 @@ JSObject* IntlRelativeTimeFormat::resolvedOptions(JSGlobalObject* globalObject) 
 {
     VM& vm = globalObject->vm();
     JSObject* options = constructEmptyObject(globalObject);
-    options->putDirect(vm, Identifiers::localeAtom(), jsNontrivialString(vm, m_locale));
+    options->putDirect(vm, Identifiers::localeAtom(), jsNontrivialString(vm, m_locale.impl()));
     options->putDirect(vm, Identifiers::styleAtom(), jsNontrivialString(vm, styleString(m_style)));
     options->putDirect(vm, Identifiers::numericAtom(), jsNontrivialString(vm, m_numeric ? "always"_s : "auto"_s));
     if (m_numberingSystem.isNull())
         m_numberingSystem = defaultNumberingSystemForLocale(m_dataLocale);
-    options->putDirect(vm, Identifiers::numberingSystemAtom(), jsNontrivialString(vm, m_numberingSystem));
+    options->putDirect(vm, Identifiers::numberingSystemAtom(), jsNontrivialString(vm, m_numberingSystem.impl()));
     return options;
 }
 
@@ -278,7 +278,7 @@ JSValue IntlRelativeTimeFormat::format(JSGlobalObject* globalObject, double valu
     String result = formatInternal(globalObject, value, unit);
     RETURN_IF_EXCEPTION(scope, { });
 
-    return jsString(vm, WTF::move(result));
+    return jsString(vm, result.releaseImpl());
 }
 
 // https://tc39.es/ecma402/#sec-FormatRelativeTimeToParts
@@ -365,7 +365,7 @@ JSValue IntlRelativeTimeFormat::formatToParts(JSGlobalObject* globalObject, doub
 
     if (numberStart >= 0) {
         if (numberStart > 0) {
-            JSObject* part = createIntlPartObject(globalObject, literalString, jsSubstring(vm, formattedRelativeTime, 0, numberStart));
+            JSObject* part = createIntlPartObject(globalObject, literalString, jsSubstring(vm, formattedRelativeTime.impl(), 0, numberStart));
             parts->putDirectIndex(globalObject, parts->length(), part);
             RETURN_IF_EXCEPTION(scope, { });
         }
@@ -382,13 +382,13 @@ JSValue IntlRelativeTimeFormat::formatToParts(JSGlobalObject* globalObject, doub
 
         auto stringLength = formattedRelativeTime.length();
         if (static_cast<unsigned>(numberEnd) < stringLength) {
-            JSObject* part = createIntlPartObject(globalObject, literalString, jsSubstring(vm, formattedRelativeTime, numberEnd, stringLength - numberEnd));
+            JSObject* part = createIntlPartObject(globalObject, literalString, jsSubstring(vm, formattedRelativeTime.impl(), numberEnd, stringLength - numberEnd));
             parts->putDirectIndex(globalObject, parts->length(), part);
             RETURN_IF_EXCEPTION(scope, { });
         }
     } else {
         // No numeric field (e.g., numeric: "auto" producing "today", "yesterday").
-        JSObject* part = createIntlPartObject(globalObject, literalString, jsString(vm, formattedRelativeTime));
+        JSObject* part = createIntlPartObject(globalObject, literalString, jsString(vm, formattedRelativeTime.impl()));
         parts->putDirectIndex(globalObject, parts->length(), part);
         RETURN_IF_EXCEPTION(scope, { });
     }

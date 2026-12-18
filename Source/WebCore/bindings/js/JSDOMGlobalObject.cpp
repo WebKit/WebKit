@@ -136,7 +136,7 @@ JSC_DEFINE_HOST_FUNCTION(makeThisTypeErrorForBuiltins, (JSGlobalObject* globalOb
     scope.assertNoException();
     auto functionName = callFrame->uncheckedArgument(1).getString(globalObject);
     scope.assertNoException();
-    return JSValue::encode(createTypeError(globalObject, makeThisTypeErrorMessage(interfaceName, functionName)));
+    return JSValue::encode(createTypeError(globalObject, makeThisTypeErrorMessage(interfaceName, functionName).impl()));
 }
 
 JSC_DEFINE_HOST_FUNCTION(makeGetterTypeErrorForBuiltins, (JSGlobalObject* globalObject, CallFrame* callFrame))
@@ -169,7 +169,7 @@ JSC_DEFINE_HOST_FUNCTION(makeDOMExceptionForBuiltins, (JSGlobalObject* globalObj
     auto codeValue = callFrame->uncheckedArgument(0).getString(globalObject);
     scope.assertNoException();
 
-    auto message = callFrame->uncheckedArgument(1).getString(globalObject);
+    String message = callFrame->uncheckedArgument(1).getString(globalObject);
     scope.assertNoException();
 
     ExceptionCode code { ExceptionCode::TypeError };

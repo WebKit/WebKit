@@ -129,8 +129,8 @@ Variant<std::monostate, Exception, Ref<TrustedHTML>, Ref<TrustedScript>, Ref<Tru
     VM& vm = scriptExecutionContext.vm();
     JSC::JSLockHolder locker(vm);
 
-    auto jsExpectedType = JSC::jsString(vm, String(trustedTypeToString(expectedType)));
-    auto jsSink = JSC::jsString(vm, sink);
+    auto jsExpectedType = JSC::jsString(vm, String(trustedTypeToString(expectedType)).releaseImpl());
+    auto jsSink = JSC::jsString(vm, sink.impl());
     FixedVector<JSC::Strong<JSC::Unknown>> arguments({ { vm, jsExpectedType }, { vm, jsSink } });
     auto policyValueHolder = protectedPolicy->getPolicyValue(expectedType, input, WTF::move(arguments), IfMissing::ReturnNull);
     if (policyValueHolder.hasException())
@@ -331,7 +331,7 @@ ExceptionOr<bool> canCompile(ScriptExecutionContext& scriptExecutionContext, JSC
                 break;
             }
             if (RefPtr trustedScript = JSTrustedScript::toWrapped(vm, arg)) {
-                auto argString = arg.toWTFString(scriptExecutionContext.globalObject());
+                String argString = arg.toWTFString(scriptExecutionContext.globalObject());
                 RETURN_IF_EXCEPTION(scope, Exception { ExceptionCode::ExistingExceptionError });
                 if (trustedScript->toString() != argString) {
                     isTrusted = false;

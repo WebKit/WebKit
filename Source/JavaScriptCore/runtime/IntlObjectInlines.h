@@ -392,7 +392,7 @@ JSArray* createArrayFromStringVector(JSGlobalObject* globalObject, const Contain
         return nullptr;
     }
     for (unsigned index = 0; index < elements.size(); ++index) {
-        result->putDirectIndex(globalObject, index, jsString(vm, elements[index]));
+        result->putDirectIndex(globalObject, index, jsString(vm, elements[index].impl()));
         RETURN_IF_EXCEPTION(scope, { });
     }
     return result;

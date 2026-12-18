@@ -1620,7 +1620,7 @@ JSC_DEFINE_COMMON_SLOW_PATH(slow_path_throw_static_error)
     RELEASE_ASSERT(errorMessageValue.isString());
     auto errorMessage = asString(errorMessageValue)->value(globalObject);
     ErrorTypeWithExtension errorType = bytecode.m_errorType;
-    THROW(createError(globalObject, errorType, errorMessage));
+    THROW(createError(globalObject, errorType, errorMessage->get()));
 }
 
 JSC_DEFINE_COMMON_SLOW_PATH(slow_path_new_array_with_spread)

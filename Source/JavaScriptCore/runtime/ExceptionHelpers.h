@@ -38,13 +38,13 @@
 
 namespace JSC {
 
-typedef JSObject* (*ErrorFactory)(JSGlobalObject*, const String&, ErrorInstance::SourceAppender);
+typedef JSObject* (*ErrorFactory)(JSGlobalObject*, StringImpl*, ErrorInstance::SourceAppender);
 
-String defaultSourceAppender(const String&, StringView, RuntimeType, ErrorInstance::SourceTextWhereErrorOccurred);
-String notAFunctionSourceAppender(const String&, StringView, RuntimeType, ErrorInstance::SourceTextWhereErrorOccurred);
+RefPtr<StringImpl> defaultSourceAppender(StringImpl*, StringView, RuntimeType, ErrorInstance::SourceTextWhereErrorOccurred);
+RefPtr<StringImpl> notAFunctionSourceAppender(StringImpl*, StringView, RuntimeType, ErrorInstance::SourceTextWhereErrorOccurred);
 
-String constructErrorMessage(JSGlobalObject*, JSValue, const String&);
-JS_EXPORT_PRIVATE JSObject* createError(JSGlobalObject*, JSValue, const String&, ErrorInstance::SourceAppender);
+RefPtr<StringImpl> constructErrorMessage(JSGlobalObject*, JSValue, StringView);
+JS_EXPORT_PRIVATE JSObject* createError(JSGlobalObject*, JSValue, StringView, ErrorInstance::SourceAppender);
 JS_EXPORT_PRIVATE JSObject* createStackOverflowError(JSGlobalObject*);
 JSObject* createUndefinedVariableError(JSGlobalObject*, const Identifier&);
 JSObject* createTDZError(JSGlobalObject*, StringView);
@@ -62,10 +62,11 @@ JSObject* createErrorForInvalidGlobalFunctionDeclaration(JSGlobalObject*, const 
 JSObject* createErrorForInvalidGlobalVarDeclaration(JSGlobalObject*, const Identifier&);
 JSObject* createInvalidPrivateNameError(JSGlobalObject*);
 JSObject* createRedefinedPrivateNameError(JSGlobalObject*);
-String errorDescriptionForValue(JSGlobalObject*, JSValue);
+RefPtr<StringImpl> errorDescriptionForValue(JSGlobalObject*, JSValue);
 
 JS_EXPORT_PRIVATE Exception* throwOutOfMemoryError(JSGlobalObject*, ThrowScope&);
-JS_EXPORT_PRIVATE Exception* throwOutOfMemoryError(JSGlobalObject*, ThrowScope&, const String&);
+JS_EXPORT_PRIVATE Exception* throwOutOfMemoryError(JSGlobalObject*, ThrowScope&, StringImpl*);
+inline Exception* throwOutOfMemoryError(JSGlobalObject* globalObject, ThrowScope& scope, ASCIILiteral message) { return throwOutOfMemoryError(globalObject, scope, StringImpl::createOrNull(message).get()); }
 JS_EXPORT_PRIVATE Exception* throwStackOverflowError(JSGlobalObject*, ThrowScope&);
 
 #if ASSERT_ENABLED
@@ -107,7 +108,7 @@ inline uint64_t JSValue::toIndex(JSGlobalObject* globalObject, ASCIILiteral erro
     if (isInt32()) {
         int32_t integer = asInt32();
         if (integer < 0) [[unlikely]] {
-            throwException(globalObject, scope, createRangeError(globalObject, makeString(errorName, " cannot be negative"_s)));
+            throwException(globalObject, scope, createRangeError(globalObject, makeString(errorName, " cannot be negative"_s).impl()));
             return 0;
         }
         return integer;
@@ -116,12 +117,12 @@ inline uint64_t JSValue::toIndex(JSGlobalObject* globalObject, ASCIILiteral erro
     double d = toIntegerOrInfinity(globalObject);
     RETURN_IF_EXCEPTION(scope, 0);
     if (d < 0) [[unlikely]] {
-        throwException(globalObject, scope, createRangeError(globalObject, makeString(errorName, " cannot be negative"_s)));
+        throwException(globalObject, scope, createRangeError(globalObject, makeString(errorName, " cannot be negative"_s).impl()));
         return 0;
     }
 
     if (d > maxSafeInteger()) [[unlikely]] {
-        throwException(globalObject, scope, createRangeError(globalObject, makeString(errorName, " larger than (2 ** 53) - 1"_s)));
+        throwException(globalObject, scope, createRangeError(globalObject, makeString(errorName, " larger than (2 ** 53) - 1"_s).impl()));
         return 0;
     }
 

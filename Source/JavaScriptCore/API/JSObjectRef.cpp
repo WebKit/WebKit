@@ -146,8 +146,8 @@ JSObjectRef JSObjectMakeFunction(JSContextRef ctx, JSStringRef name, unsigned pa
     MarkedArgumentBuffer args;
     args.ensureCapacity(parameterCount + 1);
     for (unsigned i = 0; i < parameterCount; i++)
-        args.append(jsString(vm, parameterNames[i]->string()));
-    args.append(jsString(vm, body->string()));
+        args.append(jsString(vm, parameterNames[i]->string().impl()));
+    args.append(jsString(vm, body->string().impl()));
     if (args.hasOverflowed()) [[unlikely]] {
         auto throwScope = DECLARE_THROW_SCOPE(vm);
         throwOutOfMemoryError(globalObject, throwScope);

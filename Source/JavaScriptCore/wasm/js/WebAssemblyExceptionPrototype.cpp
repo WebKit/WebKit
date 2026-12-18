@@ -113,16 +113,16 @@ JSC_DEFINE_HOST_FUNCTION(webAssemblyExceptionProtoFuncGetArg, (JSGlobalObject* g
 
     JSWebAssemblyTag* tag = dynamicDowncast<JSWebAssemblyTag>(callFrame->argument(0));
     if (!tag) [[unlikely]]
-        return throwVMTypeError(globalObject, throwScope, formatMessage("First argument must be a WebAssembly.Tag"_s));
+        return throwVMTypeError(globalObject, throwScope, formatMessage("First argument must be a WebAssembly.Tag"_s).impl());
 
     uint32_t index = toNonWrappingUint32(globalObject, callFrame->argument(1), ErrorType::RangeError);
     RETURN_IF_EXCEPTION(throwScope, { });
 
     if (jsException->tag() != tag->tag()) [[unlikely]]
-        return throwVMTypeError(globalObject, throwScope, formatMessage("First argument does not match the exception tag"_s));
+        return throwVMTypeError(globalObject, throwScope, formatMessage("First argument does not match the exception tag"_s).impl());
 
     if (index >= tag->tag().parameterCount()) [[unlikely]]
-        return throwVMRangeError(globalObject, throwScope, formatMessage("Index out of range"_s));
+        return throwVMRangeError(globalObject, throwScope, formatMessage("Index out of range"_s).impl());
 
     RELEASE_AND_RETURN(throwScope, JSValue::encode(jsException->getArg(globalObject, index)));
 }

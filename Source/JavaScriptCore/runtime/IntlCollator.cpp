@@ -367,11 +367,11 @@ JSObject* IntlCollator::resolvedOptions(JSGlobalObject* globalObject) const
 {
     VM& vm = globalObject->vm();
     JSObject* options = constructEmptyObject(globalObject);
-    options->putDirect(vm, Identifiers::localeAtom(), jsString(vm, m_locale));
+    options->putDirect(vm, Identifiers::localeAtom(), jsString(vm, m_locale.impl()));
     options->putDirect(vm, Identifiers::usageAtom(), jsNontrivialString(vm, usageString(m_usage)));
     options->putDirect(vm, Identifiers::sensitivityAtom(), jsNontrivialString(vm, sensitivityString(m_sensitivity)));
     options->putDirect(vm, Identifiers::ignorePunctuationAtom(), jsBoolean(m_ignorePunctuation));
-    options->putDirect(vm, Identifiers::collationAtom(), jsString(vm, m_collation));
+    options->putDirect(vm, Identifiers::collationAtom(), jsString(vm, m_collation.impl()));
     options->putDirect(vm, Identifiers::numericAtom(), jsBoolean(m_numeric));
     options->putDirect(vm, Identifiers::caseFirstAtom(), jsNontrivialString(vm, caseFirstString(m_caseFirst)));
     return options;

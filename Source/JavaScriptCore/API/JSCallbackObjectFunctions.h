@@ -210,7 +210,7 @@ bool JSCallbackObject<Parent>::getOwnPropertySlot(JSObject* object, JSGlobalObje
         String className = thisObject->classRef()->className();
         if (className.isEmpty())
             className = thisObject->className();
-        slot.setValue(thisObject, static_cast<unsigned>(PropertyAttribute::DontEnum), jsString(vm, WTF::move(className)));
+        slot.setValue(thisObject, static_cast<unsigned>(PropertyAttribute::DontEnum), jsString(vm, className.releaseImpl()));
         return true;
     }
 

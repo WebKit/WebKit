@@ -4512,7 +4512,7 @@ JSC_DEFINE_JIT_OPERATION(operationResolveRope, StringImpl*, (JSGlobalObject* glo
     JITOperationPrologueCallFrameTracer tracer(vm, callFrame);
     auto scope = DECLARE_THROW_SCOPE(vm);
 
-    OPERATION_RETURN(scope, string->value(globalObject)->impl());
+    OPERATION_RETURN(scope, string->value(globalObject)->get());
 }
 
 JSC_DEFINE_JIT_OPERATION(operationResolveRopeString, JSString*, (JSGlobalObject* globalObject, JSRopeString* string))
@@ -4558,7 +4558,7 @@ JSC_DEFINE_JIT_OPERATION(operationSwitchStringWithUnknownKeyType, char*, (JSGlob
             auto value = string->value(globalObject);
             OPERATION_RETURN_IF_EXCEPTION(scope, nullptr);
 
-            result = linkedTable.ctiForValue(unlinkedTable, value.data.impl()).taggedPtr();
+            result = linkedTable.ctiForValue(unlinkedTable, value->get()).taggedPtr();
         }
     } else
         result = linkedTable.ctiDefault().taggedPtr();

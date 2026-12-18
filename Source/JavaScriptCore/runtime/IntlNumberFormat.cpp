@@ -597,7 +597,7 @@ JSValue IntlNumberFormat::format(JSGlobalObject* globalObject, double value) con
     status = callBufferProducingFunction(unumf_resultToString, formattedNumber.get(), buffer);
     if (U_FAILURE(status))
         return throwTypeError(globalObject, scope, "Failed to format a number."_s);
-    return jsString(vm, String(WTF::move(buffer)));
+    return jsString(vm, String(WTF::move(buffer)).releaseImpl());
 }
 
 // https://tc39.es/ecma402/#sec-formatnumber
@@ -621,7 +621,7 @@ JSValue IntlNumberFormat::format(JSGlobalObject* globalObject, IntlMathematicalV
     status = callBufferProducingFunction(unumf_resultToString, formattedNumber.get(), buffer);
     if (U_FAILURE(status))
         return throwTypeError(globalObject, scope, "Failed to format a BigInt."_s);
-    return jsString(vm, String(WTF::move(buffer)));
+    return jsString(vm, String(WTF::move(buffer)).releaseImpl());
 }
 
 JSValue IntlNumberFormat::formatRange(JSGlobalObject* globalObject, double start, double end)
@@ -653,7 +653,7 @@ JSValue IntlNumberFormat::formatRange(JSGlobalObject* globalObject, double start
     if (U_FAILURE(status))
         return throwTypeError(globalObject, scope, "failed to format a range"_s);
 
-    return jsString(vm, String({ string, static_cast<size_t>(length) }));
+    return jsString(vm, String({ string, static_cast<size_t>(length) }).releaseImpl());
 }
 
 JSValue IntlNumberFormat::formatRange(JSGlobalObject* globalObject, IntlMathematicalValue&& start, IntlMathematicalValue&& end)
@@ -691,7 +691,7 @@ JSValue IntlNumberFormat::formatRange(JSGlobalObject* globalObject, IntlMathemat
     if (U_FAILURE(status))
         return throwTypeError(globalObject, scope, "failed to format a range"_s);
 
-    return jsString(vm, String({ string, static_cast<size_t>(length) }));
+    return jsString(vm, String({ string, static_cast<size_t>(length) }).releaseImpl());
 }
 
 static constexpr int32_t literalField = -1;
@@ -1226,20 +1226,20 @@ JSObject* IntlNumberFormat::resolvedOptions(JSGlobalObject* globalObject) const
     if (m_numberingSystem.isNull())
         m_numberingSystem = defaultNumberingSystemForLocale(m_dataLocale);
     JSObject* options = constructEmptyObject(globalObject);
-    options->putDirect(vm, Identifiers::localeAtom(), jsString(vm, m_locale));
-    options->putDirect(vm, Identifiers::numberingSystemAtom(), jsString(vm, m_numberingSystem));
+    options->putDirect(vm, Identifiers::localeAtom(), jsString(vm, m_locale.impl()));
+    options->putDirect(vm, Identifiers::numberingSystemAtom(), jsString(vm, m_numberingSystem.impl()));
     options->putDirect(vm, Identifiers::styleAtom(), jsNontrivialString(vm, styleString(m_style)));
     switch (m_style) {
     case Style::Decimal:
     case Style::Percent:
         break;
     case Style::Currency:
-        options->putDirect(vm, Identifiers::currencyAtom(), jsNontrivialString(vm, m_currency));
+        options->putDirect(vm, Identifiers::currencyAtom(), jsNontrivialString(vm, m_currency.impl()));
         options->putDirect(vm, Identifiers::currencyDisplayAtom(), jsNontrivialString(vm, currencyDisplayString(m_currencyDisplay)));
         options->putDirect(vm, Identifiers::currencySignAtom(), jsNontrivialString(vm, currencySignString(m_currencySign)));
         break;
     case Style::Unit:
-        options->putDirect(vm, Identifiers::unitAtom(), jsNontrivialString(vm, m_unit));
+        options->putDirect(vm, Identifiers::unitAtom(), jsNontrivialString(vm, m_unit.impl()));
         options->putDirect(vm, Identifiers::unitDisplayAtom(), jsNontrivialString(vm, unitDisplayString(m_unitDisplay)));
         break;
     }
@@ -1309,7 +1309,7 @@ void IntlNumberFormat::formatToPartsInternal(JSGlobalObject* globalObject, Style
     for (auto& field : flatten) {
         auto fieldType = field.m_field;
         auto partType = fieldType == literalField ? literalString : jsNontrivialString(vm, partTypeString(UNumberFormatFields(fieldType), style, sign, numberType));
-        auto partValue = jsSubstring(vm, formatted, field.m_range.begin(), field.m_range.distance());
+        auto partValue = jsSubstring(vm, formatted.impl(), field.m_range.begin(), field.m_range.distance());
         JSObject* part;
         if (unit && sourceType)
             part = createIntlPartObjectWithUnitAndSource(globalObject, partType, partValue, unit, sourceType);

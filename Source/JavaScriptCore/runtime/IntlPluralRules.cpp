@@ -179,7 +179,7 @@ JSObject* IntlPluralRules::resolvedOptions(JSGlobalObject* globalObject) const
     auto scope = DECLARE_THROW_SCOPE(vm);
 
     JSObject* options = constructEmptyObject(globalObject);
-    options->putDirect(vm, Identifiers::localeAtom(), jsNontrivialString(vm, m_locale));
+    options->putDirect(vm, Identifiers::localeAtom(), jsNontrivialString(vm, m_locale.impl()));
     options->putDirect(vm, Identifiers::typeAtom(), jsNontrivialString(vm, m_type == Type::Ordinal ? "ordinal"_s : "cardinal"_s));
     options->putDirect(vm, Identifiers::notationAtom(), jsNontrivialString(vm, IntlNumberFormat::notationString(m_notation)));
     if (m_notation == IntlNotation::Compact)
@@ -231,7 +231,7 @@ JSObject* IntlPluralRules::resolvedOptions(JSGlobalObject* globalObject) const
     for (auto candidate : candidates) {
         auto iter = categoriesSet.find(candidate);
         if (iter != categoriesSet.end()) {
-            categories->putDirectIndex(globalObject, index++, jsNontrivialString(vm, *iter));
+            categories->putDirectIndex(globalObject, index++, jsNontrivialString(vm, iter->impl()));
             RETURN_IF_EXCEPTION(scope, { });
         }
     }
@@ -268,7 +268,7 @@ JSValue IntlPluralRules::select(JSGlobalObject* globalObject, double targetValue
     status = callBufferProducingFunction(uplrules_selectFormatted, m_pluralRules.get(), formattedNumber.get(), buffer);
     if (U_FAILURE(status))
         return throwTypeError(globalObject, scope, "failed to select plural value"_s);
-    return jsString(vm, String(WTF::move(buffer)));
+    return jsString(vm, String(WTF::move(buffer)).releaseImpl());
 }
 
 
@@ -297,7 +297,7 @@ JSValue IntlPluralRules::select(JSGlobalObject* globalObject, IntlMathematicalVa
     status = callBufferProducingFunction(uplrules_selectFormatted, m_pluralRules.get(), formattedNumber.get(), buffer);
     if (U_FAILURE(status))
         return throwTypeError(globalObject, scope, "failed to select plural value"_s);
-    return jsString(vm, String(WTF::move(buffer)));
+    return jsString(vm, String(WTF::move(buffer)).releaseImpl());
 }
 
 JSValue IntlPluralRules::selectRange(JSGlobalObject* globalObject, double start, double end) const
@@ -323,7 +323,7 @@ JSValue IntlPluralRules::selectRange(JSGlobalObject* globalObject, double start,
     status = callBufferProducingFunction(uplrules_selectForRange, m_pluralRules.get(), range.get(), buffer);
     if (U_FAILURE(status))
         return throwTypeError(globalObject, scope, "failed to select plural value"_s);
-    return jsString(vm, String(WTF::move(buffer)));
+    return jsString(vm, String(WTF::move(buffer)).releaseImpl());
 }
 
 JSValue IntlPluralRules::selectRange(JSGlobalObject* globalObject, IntlMathematicalValue&& start, IntlMathematicalValue&& end) const
@@ -355,7 +355,7 @@ JSValue IntlPluralRules::selectRange(JSGlobalObject* globalObject, IntlMathemati
     status = callBufferProducingFunction(uplrules_selectForRange, m_pluralRules.get(), range.get(), buffer);
     if (U_FAILURE(status))
         return throwTypeError(globalObject, scope, "failed to select plural value"_s);
-    return jsString(vm, String(WTF::move(buffer)));
+    return jsString(vm, String(WTF::move(buffer)).releaseImpl());
 }
 
 } // namespace JSC

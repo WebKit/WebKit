@@ -47,7 +47,7 @@ static JSC::JSValue jsValueForDecodedStringArgumentValue(JSC::JSGlobalObject* gl
     RETURN_IF_EXCEPTION(scope, JSC::JSValue());
     object->putDirect(vm, JSC::Identifiers::typeAtom(), JSC::jsNontrivialString(vm, type));
     RETURN_IF_EXCEPTION(scope, JSC::JSValue());
-    object->putDirect(vm, JSC::Identifiers::valueAtom(), value.isNull() ? JSC::jsNull() : JSC::jsString(vm, value));
+    object->putDirect(vm, JSC::Identifiers::valueAtom(), value.isNull() ? JSC::jsNull() : JSC::jsString(vm, value.impl()));
     RETURN_IF_EXCEPTION(scope, JSC::JSValue());
     return object;
 }
@@ -77,7 +77,7 @@ JSC::JSValue jsValueForDecodedNumericArgumentValue(JSC::JSGlobalObject* globalOb
     auto scope = DECLARE_THROW_SCOPE(vm);
     auto* object = JSC::constructEmptyObject(globalObject, globalObject->objectPrototype());
     RETURN_IF_EXCEPTION(scope, JSC::JSValue());
-    object->putDirect(vm, JSC::Identifiers::typeAtom(), JSC::jsNontrivialString(vm, type));
+    object->putDirect(vm, JSC::Identifiers::typeAtom(), JSC::jsNontrivialString(vm, type.impl()));
     RETURN_IF_EXCEPTION(scope, JSC::JSValue());
     object->putDirect(vm, JSC::Identifiers::valueAtom(), JSC::JSValue(value));
     RETURN_IF_EXCEPTION(scope, JSC::JSValue());
@@ -174,7 +174,7 @@ JSC::JSValue jsValueForDecodedArgumentRect(JSC::JSGlobalObject* globalObject, co
     auto scope = DECLARE_THROW_SCOPE(vm);
     auto* object = JSC::constructEmptyObject(globalObject, globalObject->objectPrototype());
     RETURN_IF_EXCEPTION(scope, JSC::JSValue());
-    object->putDirect(vm, JSC::Identifiers::typeAtom(), JSC::jsNontrivialString(vm, type));
+    object->putDirect(vm, JSC::Identifiers::typeAtom(), JSC::jsNontrivialString(vm, type.impl()));
     RETURN_IF_EXCEPTION(scope, JSC::JSValue());
     object->putDirect(vm, JSC::Identifiers::xAtom(), JSC::JSValue(value.x()));
     RETURN_IF_EXCEPTION(scope, JSC::JSValue());
@@ -209,7 +209,7 @@ JSC::JSValue jsValueForDecodedArgumentValue(JSC::JSGlobalObject* globalObject, W
     object->putDirect(vm, JSC::Identifiers::typeAtom(), JSC::jsNontrivialString(vm, "ExceptionData"_s));
     RETURN_IF_EXCEPTION(scope, JSC::JSValue());
     auto& message = exceptionData.message;
-    object->putDirect(vm, JSC::Identifiers::messageAtom(), message.isNull() ? JSC::jsNull() : JSC::jsString(vm, message));
+    object->putDirect(vm, JSC::Identifiers::messageAtom(), message.isNull() ? JSC::jsNull() : JSC::jsString(vm, message.impl()));
     RETURN_IF_EXCEPTION(scope, JSC::JSValue());
     object->putDirect(vm, JSC::Identifiers::codeAtom(), JSC::jsNontrivialString(vm, WebCore::DOMException::description(exceptionData.code).name));
     RETURN_IF_EXCEPTION(scope, JSC::JSValue());

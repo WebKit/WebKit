@@ -45,7 +45,7 @@ String convertEnumerationToString(TestDefaultToJSONEnum enumerationValue)
 
 template<> JSString* convertEnumerationToJS(VM& vm, TestDefaultToJSONEnum enumerationValue)
 {
-    return jsStringWithCache(vm, convertEnumerationToString(enumerationValue));
+    return jsStringWithCache(vm, convertEnumerationToString(enumerationValue).impl());
 }
 
 template<> std::optional<TestDefaultToJSONEnum> parseEnumerationFromString<TestDefaultToJSONEnum>(const String& stringValue)

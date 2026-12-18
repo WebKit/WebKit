@@ -69,7 +69,8 @@ class VM;
 struct HashTable;
 struct HashTableValue;
 
-JS_EXPORT_PRIVATE Exception* throwTypeError(JSGlobalObject*, ThrowScope&, const String&);
+JS_EXPORT_PRIVATE Exception* throwTypeError(JSGlobalObject*, ThrowScope&, ASCIILiteral);
+JS_EXPORT_PRIVATE Exception* throwTypeError(JSGlobalObject*, ThrowScope&, StringImpl*);
 extern JS_EXPORT_PRIVATE const ASCIILiteral NonExtensibleObjectPropertyDefineError;
 extern JS_EXPORT_PRIVATE const ASCIILiteral NonExtensibleObjectPrivateFieldDefineError;
 extern JS_EXPORT_PRIVATE const ASCIILiteral NonExtensibleObjectPrivateMethodDefineError;
@@ -119,7 +120,7 @@ public:
     JS_EXPORT_PRIVATE static size_t estimatedSize(JSCell*, VM&);
     JS_EXPORT_PRIVATE static void analyzeHeap(JSCell*, HeapAnalyzer&);
 
-    JS_EXPORT_PRIVATE static String calculatedClassName(JSObject*);
+    JS_EXPORT_PRIVATE static RefPtr<StringImpl> calculatedClassName(JSObject*);
 
     // This is the fully virtual [[GetPrototypeOf]] internal function defined
     // in the ECMAScript 6 specification. Use this when doing a [[GetPrototypeOf]] 
@@ -645,7 +646,8 @@ public:
         return std::bit_cast<char*>(this) + butterflyOffset();
     }
 
-    JS_EXPORT_PRIVATE JSValue getMethod(JSGlobalObject*, CallData&, const Identifier&, const String& errorMessage);
+    JS_EXPORT_PRIVATE JSValue getMethod(JSGlobalObject*, CallData&, const Identifier&, StringImpl* errorMessage);
+    JSValue getMethod(JSGlobalObject* globalObject, CallData& callData, const Identifier& identifier, ASCIILiteral errorMessage) { return getMethod(globalObject, callData, identifier, StringImpl::createOrNull(errorMessage).get()); }
 
     bool canPerformFastPutInline(JSGlobalObject*, PropertyName);
     bool canPerformFastPutInlineExcludingProto();

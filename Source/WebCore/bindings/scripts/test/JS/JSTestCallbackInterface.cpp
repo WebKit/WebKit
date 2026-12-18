@@ -72,7 +72,7 @@ String convertEnumerationToString(TestCallbackInterface::Enum enumerationValue)
 
 template<> JSString* convertEnumerationToJS(VM& vm, TestCallbackInterface::Enum enumerationValue)
 {
-    return jsStringWithCache(vm, convertEnumerationToString(enumerationValue));
+    return jsStringWithCache(vm, convertEnumerationToString(enumerationValue).impl());
 }
 
 template<> std::optional<TestCallbackInterface::Enum> parseEnumerationFromString<TestCallbackInterface::Enum>(const String& stringValue)

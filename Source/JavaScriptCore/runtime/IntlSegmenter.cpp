@@ -118,7 +118,7 @@ JSValue IntlSegmenter::segment(JSGlobalObject* globalObject, JSValue stringValue
     RETURN_IF_EXCEPTION(scope, { });
     auto string = jsString->value(globalObject);
     RETURN_IF_EXCEPTION(scope, { });
-    auto expectedCharacters = string->charactersWithoutNullTermination();
+    auto expectedCharacters = charactersWithoutNullTermination(string);
     if (!expectedCharacters) {
         throwOutOfMemoryError(globalObject, scope);
         return { };
@@ -146,7 +146,7 @@ JSObject* IntlSegmenter::resolvedOptions(JSGlobalObject* globalObject) const
 {
     VM& vm = globalObject->vm();
     JSObject* options = constructEmptyObject(globalObject);
-    options->putDirect(vm, Identifiers::localeAtom(), jsString(vm, m_locale));
+    options->putDirect(vm, Identifiers::localeAtom(), jsString(vm, m_locale.impl()));
     options->putDirect(vm, Identifiers::granularityAtom(), jsNontrivialString(vm, granularityString(m_granularity)));
     return options;
 }

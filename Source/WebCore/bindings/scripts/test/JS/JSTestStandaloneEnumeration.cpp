@@ -50,7 +50,7 @@ String convertEnumerationToString(TestStandaloneEnumeration enumerationValue)
 
 template<> JSString* convertEnumerationToJS(VM& vm, TestStandaloneEnumeration enumerationValue)
 {
-    return jsStringWithCache(vm, convertEnumerationToString(enumerationValue));
+    return jsStringWithCache(vm, convertEnumerationToString(enumerationValue).impl());
 }
 
 template<> std::optional<TestStandaloneEnumeration> parseEnumerationFromString<TestStandaloneEnumeration>(const String& stringValue)

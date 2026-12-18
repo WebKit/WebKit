@@ -56,7 +56,7 @@ static ExceptionOr<void> packAndPostMessage(JSDOMGlobalObject& globalObject, Mes
         return Exception { ExceptionCode::InvalidStateError, "Unable to post message"_s };
     JSC::Strong<JSC::JSObject> strongData(vm, data);
 
-    auto* jsType = JSC::jsNontrivialString(vm.get(), type);
+    auto* jsType = JSC::jsNontrivialString(vm.get(), type.impl());
     if (catchScope.exception()) [[unlikely]]
         return Exception { ExceptionCode::InvalidStateError, "Unable to post message"_s };
     JSC::Strong<JSC::JSString> strongType(vm.get(), jsType);
@@ -145,7 +145,7 @@ private:
         if (!typeValue.isString())
             return false;
 
-        String type = JSC::asString(typeValue)->tryGetValue();
+        String type { JSC::asString(typeValue)->tryGetValue()->get() };
         if (type == "chunk"_s) {
             controller().enqueue(value);
             return true;
@@ -272,7 +272,7 @@ private:
         if (!typeValue.isString())
             return false;
 
-        String type = JSC::asString(typeValue)->tryGetValue();
+        String type { JSC::asString(typeValue)->tryGetValue()->get() };
         if (type == "pull"_s) {
             if (auto promise = std::exchange(m_backpressurePromise, { }))
                 promise->resolve();

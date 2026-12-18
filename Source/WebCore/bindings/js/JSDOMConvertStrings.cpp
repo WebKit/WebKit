@@ -82,7 +82,7 @@ ConversionResult<IDLByteString> valueToByteString(JSGlobalObject& lexicalGlobalO
     VM& vm = lexicalGlobalObject.vm();
     auto scope = DECLARE_THROW_SCOPE(vm);
 
-    auto string = value.toWTFString(&lexicalGlobalObject);
+    String string = value.toWTFString(&lexicalGlobalObject);
     RETURN_IF_EXCEPTION(scope, ConversionResult<IDLByteString>::exception());
 
     if (throwIfInvalidByteString(lexicalGlobalObject, scope, string)) [[unlikely]]

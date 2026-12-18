@@ -371,7 +371,7 @@ JSString* JSValue::toStringSlowCase(JSGlobalObject* globalObject, bool returnEmp
     return returnString;
 }
 
-String JSValue::toWTFStringSlowCase(JSGlobalObject* globalObject) const
+RefPtr<StringImpl> JSValue::toWTFStringSlowCase(JSGlobalObject* globalObject) const
 {
     VM& vm = globalObject->vm();
     auto scope = DECLARE_THROW_SCOPE(vm);
@@ -380,19 +380,19 @@ String JSValue::toWTFStringSlowCase(JSGlobalObject* globalObject) const
     if (isDouble())
         return vm.numericStrings.add(asDouble());
     if (isTrue())
-        return Identifiers::trueAtom().string();
+        return Identifiers::trueAtom().string().impl();
     if (isFalse())
-        return Identifiers::falseAtom().string();
+        return Identifiers::falseAtom().string().impl();
     if (isNull())
-        return Identifiers::nullKeywordAtom().string();
+        return Identifiers::nullKeywordAtom().string().impl();
     if (isUndefined())
-        return Identifiers::undefinedAtom().string();
+        return Identifiers::undefinedAtom().string().impl();
     JSString* string = toString(globalObject);
     RETURN_IF_EXCEPTION(scope, { });
-    RELEASE_AND_RETURN(scope, string->value(globalObject));
+    RELEASE_AND_RETURN(scope, RefPtr<StringImpl> { string->value(globalObject) });
 }
 
-WTF::String JSValue::toWTFStringForConsole(JSGlobalObject* globalObject) const
+RefPtr<StringImpl> JSValue::toWTFStringForConsole(JSGlobalObject* globalObject) const
 {
     VM& vm = globalObject->vm();
     auto scope = DECLARE_THROW_SCOPE(vm);
@@ -401,12 +401,12 @@ WTF::String JSValue::toWTFStringForConsole(JSGlobalObject* globalObject) const
     auto result = string->value(globalObject);
     RETURN_IF_EXCEPTION(scope, { });
     if (isString())
-        return tryMakeString('"', result.data, '"');
+        return tryMakeString('"', result->get(), '"').releaseImpl();
     if (is<JSArray>(*this))
-        return tryMakeString('[', result.data, ']');
+        return tryMakeString('[', result->get(), ']').releaseImpl();
     if (is<JSBigInt>(*this))
-        return tryMakeString(result.data, 'n');
-    return result;
+        return tryMakeString(result->get(), 'n').releaseImpl();
+    return RefPtr<StringImpl> { result };
 }
 
 bool JSValue::isGetterSetterSlow() const

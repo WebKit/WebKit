@@ -149,7 +149,7 @@ static void reportSpeculationRulesError(LocalFrame& frame, const String& errorMe
     JSC::JSLockHolder lock(vm);
 
     if (auto* jsGlobalObject = protect(frame.script())->globalObject(world)) {
-        auto* error = JSC::createTypeError(jsGlobalObject, errorMessage);
+        auto* error = JSC::createTypeError(jsGlobalObject, errorMessage.impl());
         LoadableScript::Error scriptError {
             LoadableScriptErrorType::Script,
             std::nullopt,

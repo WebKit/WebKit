@@ -130,7 +130,7 @@ JSValue IntlListFormat::format(JSGlobalObject* globalObject, JSValue list) const
     if (!result)
         return throwTypeError(globalObject, scope, "failed to format list of strings"_s);
 
-    return jsString(vm, String { WTF::move(*result) });
+    return jsString(vm, String { WTF::move(*result) }.releaseImpl());
 }
 
 // https://tc39.es/proposal-intl-list-format/#sec-Intl.ListFormat.prototype.formatToParts
@@ -194,7 +194,7 @@ JSObject* IntlListFormat::resolvedOptions(JSGlobalObject* globalObject) const
 {
     VM& vm = globalObject->vm();
     JSObject* options = constructEmptyObject(globalObject);
-    options->putDirect(vm, Identifiers::localeAtom(), jsString(vm, m_locale));
+    options->putDirect(vm, Identifiers::localeAtom(), jsString(vm, m_locale.impl()));
     options->putDirect(vm, Identifiers::typeAtom(), jsNontrivialString(vm, typeString(m_type)));
     options->putDirect(vm, Identifiers::styleAtom(), jsNontrivialString(vm, styleString(m_style)));
     return options;

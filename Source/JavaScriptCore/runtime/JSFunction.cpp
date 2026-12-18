@@ -248,7 +248,7 @@ String JSFunction::displayName(VM& vm)
     JSValue displayName = getDirect(vm, Identifiers::displayNameAtom());
     
     if (displayName && isJSString(displayName))
-        return asString(displayName)->tryGetValue();
+        return String { asString(displayName)->tryGetValue()->get() };
     
     return String();
 }
@@ -489,7 +489,7 @@ String getCalculatedDisplayName(VM& vm, JSObject* object)
     if (offset != invalidOffset && !(attributes & (PropertyAttribute::Accessor | PropertyAttribute::CustomAccessorOrValue))) {
         JSValue displayName = object->getDirect(offset);
         if (displayName && displayName.isString())
-            return asString(displayName)->tryGetValueWithoutGC();
+            return String { asString(displayName)->tryGetValueWithoutGC()->get() };
     }
 
     if (auto* function = dynamicDowncast<JSFunction>(object)) {
@@ -529,7 +529,7 @@ void JSFunction::setFunctionName(JSGlobalObject* globalObject, JSValue value)
         }
     } else {
         ASSERT(value.isString());
-        name = asString(value)->value(globalObject);
+        name = asString(value)->value(globalObject)->get();
         RETURN_IF_EXCEPTION(scope, void());
     }
     RELEASE_AND_RETURN(scope, (void)reifyName(vm, globalObject, name));
@@ -579,7 +579,7 @@ JSFunction::PropertyStatus JSFunction::reifyName(VM& vm, JSGlobalObject* globalO
     RETURN_IF_EXCEPTION(throwScope, PropertyStatus::Lazy);
 
     rareData->setHasReifiedName();
-    putDirect(vm, propID, jsString(vm, WTF::move(name)), initialAttributes);
+    putDirect(vm, propID, jsString(vm, name.releaseImpl()), initialAttributes);
     return PropertyStatus::Reified;
 }
 

@@ -292,7 +292,7 @@ JSC::EncodedJSValue createRejectedPromiseWithTypeError(JSC::JSGlobalObject& lexi
 {
     auto& globalObject = lexicalGlobalObject;
 
-    auto* rejectionValue = uncheckedDowncast<ErrorInstance>(createTypeError(&lexicalGlobalObject, errorMessage));
+    auto* rejectionValue = uncheckedDowncast<ErrorInstance>(createTypeError(&lexicalGlobalObject, errorMessage.impl()));
     if (cause == RejectedPromiseWithTypeErrorCause::NativeGetter)
         rejectionValue->setNativeGetterTypeError();
 

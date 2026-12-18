@@ -54,7 +54,7 @@ void ErrorPrototypeBase::finishCreation(VM& vm, const String& name)
 {
     Base::finishCreation(vm);
     ASSERT(inherits(info()));
-    putDirectWithoutTransition(vm, Identifiers::nameAtom(), jsString(vm, name), static_cast<unsigned>(PropertyAttribute::DontEnum));
+    putDirectWithoutTransition(vm, Identifiers::nameAtom(), jsString(vm, name.impl()), static_cast<unsigned>(PropertyAttribute::DontEnum));
     putDirectWithoutTransition(vm, Identifiers::messageAtom(), jsEmptyString(vm), static_cast<unsigned>(PropertyAttribute::DontEnum));
 }
 
@@ -110,11 +110,11 @@ JSC_DEFINE_HOST_FUNCTION(errorProtoFuncToString, (JSGlobalObject* globalObject, 
 
     // 8. If name is the empty String, return msg.
     if (!nameString.length())
-        return JSValue::encode(message.isString() ? message : jsString(vm, WTF::move(messageString)));
+        return JSValue::encode(message.isString() ? message : jsString(vm, messageString.releaseImpl()));
 
     // 9. If msg is the empty String, return name.
     if (!messageString.length())
-        return JSValue::encode(name.isString() ? name : jsString(vm, WTF::move(nameString)));
+        return JSValue::encode(name.isString() ? name : jsString(vm, nameString.releaseImpl()));
 
     // 10. Return the result of concatenating name, ":", a single space character, and msg.
     RELEASE_AND_RETURN(scope, JSValue::encode(jsMakeNontrivialString(globalObject, nameString, ": "_s, messageString)));

@@ -219,7 +219,7 @@ public:
             if (frameIndex++ != requestedFrameIndex)
                 return IterationStatus::Continue;
 
-            addProperty(vm, "name"_s, jsString(vm, visitor->functionName()));
+            addProperty(vm, "name"_s, jsString(vm, visitor->functionName().impl()));
 
             if (visitor->callee().isCell())
                 addProperty(vm, "callee"_s, visitor->callee().asCell());
@@ -2934,7 +2934,7 @@ JSC_DEFINE_HOST_FUNCTION(functionCodeBlockFor, (JSGlobalObject* globalObject, Ca
     WTF::StringPrintStream stream;
     if (codeBlock) {
         stream.print(*codeBlock);
-        return JSValue::encode(jsString(globalObject->vm(), String { stream.toString() }));
+        return JSValue::encode(jsString(globalObject->vm(), stream.toString()));
     }
     return JSValue::encode(jsUndefined());
 }
@@ -3080,7 +3080,7 @@ JSC_DEFINE_HOST_FUNCTION(functionIndexingMode, (JSGlobalObject* globalObject, Ca
 
     WTF::StringPrintStream stream;
     stream.print(IndexingTypeDump(callFrame->uncheckedArgument(0).getObject()->indexingMode()));
-    return JSValue::encode(jsString(globalObject->vm(), String { stream.toString() }));
+    return JSValue::encode(jsString(globalObject->vm(), stream.toString()));
 }
 
 JSC_DEFINE_HOST_FUNCTION(functionInlineCapacity, (JSGlobalObject*, CallFrame* callFrame))
@@ -3111,7 +3111,7 @@ JSC_DEFINE_HOST_FUNCTION(functionLinkBufferStats, (JSGlobalObject* globalObject,
 #if ENABLE(ASSEMBLER)
     WTF::StringPrintStream stream;
     LinkBuffer::dumpProfileStatistics(&stream);
-    return JSValue::encode(jsString(globalObject->vm(), String { stream.toString() }));
+    return JSValue::encode(jsString(globalObject->vm(), stream.toString()));
 #else
     UNUSED_PARAM(globalObject);
     return JSValue::encode(jsUndefined());
@@ -3130,7 +3130,7 @@ JSC_DEFINE_HOST_FUNCTION(functionValue, (JSGlobalObject* globalObject, CallFrame
         stream.print(callFrame->uncheckedArgument(i));
     }
     
-    return JSValue::encode(jsString(globalObject->vm(), String { stream.toString() }));
+    return JSValue::encode(jsString(globalObject->vm(), stream.toString()));
 }
 
 // Gets the pid of the current process.
@@ -3148,7 +3148,7 @@ JSC_DEFINE_HOST_FUNCTION(functionVMTaintedState, (JSGlobalObject* globalObject, 
     VM& vm = globalObject->vm();
 
     auto sourceTaintedOrigin = sourceTaintedOriginFromStack(vm, callFrame).first;
-    return JSValue::encode(jsString(vm, sourceTaintedOriginToString(sourceTaintedOrigin)));
+    return JSValue::encode(jsString(vm, sourceTaintedOriginToString(sourceTaintedOrigin).impl()));
 }
 
 // Make the globalObject have a bad time. Does nothing if the object is not a JSGlobalObject.
@@ -3633,13 +3633,13 @@ JSC_DEFINE_HOST_FUNCTION(functionCreateBuiltin, (JSGlobalObject* globalObject, C
 
     ImplementationVisibility visibility = ImplementationVisibility::Public;
     if (callFrame->argumentCount() >= 2 && callFrame->argument(1).isString()) {
-        String visibilityString = asString(callFrame->argument(1))->value(globalObject);
+        String visibilityString { asString(callFrame->argument(1))->value(globalObject)->get() };
         RETURN_IF_EXCEPTION(scope, encodedJSValue());
         if (visibilityString == "private"_s)
             visibility = ImplementationVisibility::Private;
     }
 
-    SourceCode source = makeSource(WTF::move(functionText), { }, SourceTaintedOrigin::Untainted);
+    SourceCode source = makeSource(functionText->get(), { }, SourceTaintedOrigin::Untainted);
     JSFunction* func = JSFunction::create(vm, globalObject, createBuiltinExecutable(vm, source, Identifier::fromString(vm, "foo"_s), visibility, ConstructorKind::None, ConstructAbility::CannotConstruct, InlineAttribute::None)->link(vm, nullptr, source, nullptr), globalObject);
 
     return JSValue::encode(func);
@@ -3657,7 +3657,7 @@ JSC_DEFINE_HOST_FUNCTION(functionRunTaintedString, (JSGlobalObject* globalObject
     auto functionText = asString(callFrame->argument(0))->value(globalObject);
     RETURN_IF_EXCEPTION(scope, encodedJSValue());
 
-    SourceCode source = makeSource(functionText, { }, SourceTaintedOrigin::KnownTainted);
+    SourceCode source = makeSource(functionText->get(), { }, SourceTaintedOrigin::KnownTainted);
     NakedPtr<Exception> error;
     JSValue result = evaluate(globalObject, source, JSValue(), error);
 
@@ -3679,7 +3679,7 @@ JSC_DEFINE_HOST_FUNCTION(functionGetPrivateProperty, (JSGlobalObject* globalObje
     auto str = asString(callFrame->argument(1))->value(globalObject);
     RETURN_IF_EXCEPTION(scope, encodedJSValue());
 
-    SymbolImpl* symbol = vm.lookUpPrivateName(str);
+    SymbolImpl* symbol = vm.lookUpPrivateName(str->get());
     if (!symbol)
         return throwVMError(globalObject, scope, "Unknown private name."_s);
 
@@ -4338,7 +4338,7 @@ JSC_DEFINE_HOST_FUNCTION(functionMake16BitStringIfPossible, (JSGlobalObject* glo
     String string = callFrame->argument(0).toWTFString(globalObject);
     RETURN_IF_EXCEPTION(scope, { });
     string.convertTo16Bit();
-    return JSValue::encode(jsString(vm, WTF::move(string)));
+    return JSValue::encode(jsString(vm, string.releaseImpl()));
 }
 
 JSC_DEFINE_HOST_FUNCTION(functionGetStructureTransitionList, (JSGlobalObject* globalObject, CallFrame* callFrame))
@@ -4367,7 +4367,7 @@ JSC_DEFINE_HOST_FUNCTION(functionGetStructureTransitionList, (JSGlobalObject* gl
         result->push(globalObject, JSValue(structure->maxOffset()));
         RETURN_IF_EXCEPTION(scope, { });
         if (structure->transitionPropertyName())
-            result->push(globalObject, jsString(vm, String(*structure->transitionPropertyName())));
+            result->push(globalObject, jsString(vm, String(*structure->transitionPropertyName()).releaseImpl()));
         else
             result->push(globalObject, jsNull());
         RETURN_IF_EXCEPTION(scope, { });
@@ -4699,7 +4699,7 @@ JSC_DEFINE_HOST_FUNCTION(functionEvaluateWithScopeExtension, (JSGlobalObject* gl
     if (!scriptValue.isString())
         return throwVMTypeError(globalObject, scope, "Expected first argument to be a string"_s);
 
-    String program = asString(scriptValue)->value(globalObject);
+    String program { asString(scriptValue)->value(globalObject)->get() };
     RETURN_IF_EXCEPTION(scope, { });
 
     SourceCode source = makeSource(WTF::move(program), callFrame->callerSourceOrigin(vm), SourceTaintedOrigin::Untainted);
@@ -4731,7 +4731,7 @@ JSC_DEFINE_HOST_FUNCTION(functionJITSizeStatistics, (JSGlobalObject* globalObjec
 
     WTF::StringPrintStream stream;
     stream.print(*vm.jitSizeStatistics);
-    return JSValue::encode(jsString(vm, String { stream.toString() }));
+    return JSValue::encode(jsString(vm, stream.toString()));
 }
 
 JSC_DEFINE_HOST_FUNCTION(functionDumpJITSizeStatistics, (JSGlobalObject* globalObject, CallFrame*))

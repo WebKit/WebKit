@@ -779,7 +779,7 @@ private:
             JSArray* array = constructEmptyArray(this, nullptr);
             scope.assertNoException();
             for (size_t i = 0; i < arguments.size(); ++i) {
-                array->putDirectIndex(this, i, jsString(vm, arguments[i]));
+                array->putDirectIndex(this, i, jsString(vm, arguments[i].impl()));
                 scope.assertNoException();
             }
             putDirect(vm, Identifier::fromString(vm, "arguments"_s), array, DontEnum);
@@ -1134,11 +1134,11 @@ JSPromise* GlobalObject::moduleLoaderImportModule(JSGlobalObject* globalObject, 
 
     if (!referrer.protocolIsFile()) [[unlikely]] {
         auto* promise = JSPromise::create(vm, globalObject->promiseStructure());
-        promise->reject(vm, createError(globalObject, makeString("Could not resolve the referrer's path '"_s, protect(referrer.string()), "', while trying to resolve module '"_s, specifier.data, "'."_s)));
+        promise->reject(vm, createError(globalObject, makeString("Could not resolve the referrer's path '"_s, protect(referrer.string()), "', while trying to resolve module '"_s, specifier->get(), "'."_s).impl()));
         return promise;
     }
 
-    auto* result = JSC::importModule(globalObject, Identifier::fromString(vm, specifier), Identifier::fromString(vm, String { referrer.string() }), WTF::move(fetchParams), nullptr, deferred);
+    auto* result = JSC::importModule(globalObject, Identifier::fromString(vm, String { specifier->get() }), Identifier::fromString(vm, String { referrer.string() }), WTF::move(fetchParams), nullptr, deferred);
     if (scope.exception()) [[unlikely]]
         return rejectWithCaughtException();
 
@@ -1165,18 +1165,18 @@ Identifier GlobalObject::moduleLoaderResolve(JSGlobalObject* globalObject, JSMod
 
         bool specifierIsAbsolute = isAbsolutePath(specifier);
         if (!specifierIsAbsolute && !isDottedRelativePath(specifier)) {
-            throwTypeError(globalObject, scope, makeString("Module specifier, '"_s, specifier, "' is not absolute and does not start with \"./\" or \"../\". Referenced from: "_s, directoryURL.fileSystemPath()));
+            throwTypeError(globalObject, scope, makeString("Module specifier, '"_s, specifier, "' is not absolute and does not start with \"./\" or \"../\". Referenced from: "_s, directoryURL.fileSystemPath()).impl());
             return { };
         }
 
         if (!directoryURL.protocolIsFile()) {
-            throwException(globalObject, scope, createError(globalObject, makeString("Could not resolve the referrer's path: "_s, protect(directoryURL.string()))));
+            throwException(globalObject, scope, createError(globalObject, makeString("Could not resolve the referrer's path: "_s, protect(directoryURL.string())).impl()));
             return { };
         }
 
         auto resolvedURL = specifierIsAbsolute ? URL::fileURLWithFileSystemPath(specifier) : URL(directoryURL, specifier.impl());
         if (!resolvedURL.isValid()) {
-            throwException(globalObject, scope, createError(globalObject, makeString("Resolved module url is not valid: "_s, protect(resolvedURL.string()))));
+            throwException(globalObject, scope, createError(globalObject, makeString("Resolved module url is not valid: "_s, protect(resolvedURL.string())).impl()));
             return { };
         }
         ASSERT(resolvedURL.protocolIsFile());
@@ -1502,7 +1502,7 @@ JSPromise* GlobalObject::moduleLoaderFetch(JSGlobalObject* globalObject, JSModul
 
     Vector<uint8_t> buffer;
     if (!fetchModuleFromLocalFileSystem(moduleURL, buffer))
-        RELEASE_AND_RETURN(scope, rejectWithError(createError(globalObject, makeString("Could not open file '"_s, moduleKey, "'."_s))));
+        RELEASE_AND_RETURN(scope, rejectWithError(createError(globalObject, makeString("Could not open file '"_s, moduleKey, "'."_s).impl())));
 
     if (attributes) {
         switch (attributes->type()) {
@@ -1607,7 +1607,7 @@ static EncodedJSValue printInternal(JSGlobalObject* globalObject, CallFrame* cal
 
     if (asyncTestExpectedPasses) {
         JSValue value = callFrame->argument(0);
-        if (value.isString() && WTF::equal(asString(value)->value(globalObject).data.impl(), "Test262:AsyncTestComplete"_s)) {
+        if (value.isString() && WTF::equal(asString(value)->value(globalObject)->get(), "Test262:AsyncTestComplete"_s)) {
             asyncTestPasses++;
             return JSValue::encode(jsUndefined());
         }
@@ -1670,7 +1670,7 @@ JSC_DEFINE_HOST_FUNCTION(functionAtob, (JSGlobalObject* globalObject, CallFrame*
     if (decodedString.isNull())
         return JSValue::encode(throwException(globalObject, scope, createError(globalObject, "Invalid character in argument for atob."_s)));
 
-    return JSValue::encode(jsString(vm, decodedString));
+    return JSValue::encode(jsString(vm, decodedString.impl()));
 }
 
 JSC_DEFINE_HOST_FUNCTION(functionBtoa, (JSGlobalObject* globalObject, CallFrame* callFrame))
@@ -1694,7 +1694,7 @@ JSC_DEFINE_HOST_FUNCTION(functionBtoa, (JSGlobalObject* globalObject, CallFrame*
     if (!encodedString)
         return JSValue::encode(throwException(globalObject, scope, createOutOfMemoryError(globalObject)));
 
-    return JSValue::encode(jsString(vm, encodedString));
+    return JSValue::encode(jsString(vm, encodedString.impl()));
 }
 
 JSC_DEFINE_HOST_FUNCTION(functionStructuredClone, (JSGlobalObject* globalObject, CallFrame* callFrame))
@@ -1750,7 +1750,7 @@ JSC_DEFINE_HOST_FUNCTION(functionDisassembleBase64, (JSGlobalObject* globalObjec
     // prefix with "\n" so the first line has the same whitespace as the rest when displayed from jsc.
     out.print("\n");
     if (tryToDisassemble(code, decodedVector->sizeInBytes(), "", out))
-        return JSValue::encode(jsString(vm, String { out.toString() }));
+        return JSValue::encode(jsString(vm, out.toString()));
 
     return JSValue::encode(throwException(globalObject, scope, createError(globalObject, "Couldn't disassemble."_s)));
 }
@@ -1780,7 +1780,7 @@ JSC_DEFINE_HOST_FUNCTION(functionDescribe, (JSGlobalObject* globalObject, CallFr
     std::optional<String> string = toStringWithBoundsCheck(callFrame->argument(0));
     if (!string)
         return JSValue::encode(throwException(globalObject, scope, createRangeError(globalObject, "Out of memory."_s)));
-    return JSValue::encode(jsString(vm, *string));
+    return JSValue::encode(jsString(vm, string->impl()));
 }
 
 JSC_DEFINE_HOST_FUNCTION(functionDescribeArray, (JSGlobalObject* globalObject, CallFrame* callFrame))
@@ -2130,7 +2130,7 @@ static URL computeFilePath(VM& vm, JSGlobalObject* globalObject, CallFrame* call
     if (callerRelative) {
         path = URL(callFrame->callerSourceOrigin(vm).url(), fileName.impl());
         if (!path.protocolIsFile()) {
-            throwException(globalObject, scope, createURIError(globalObject, makeString("caller relative URL path is not a local file: "_s, protect(path.string()))));
+            throwException(globalObject, scope, createURIError(globalObject, makeString("caller relative URL path is not a local file: "_s, protect(path.string())).impl()));
             return URL();
         }
     } else
@@ -2193,14 +2193,14 @@ JSC_DEFINE_HOST_FUNCTION(functionWorkerImportScripts, (JSGlobalObject* globalObj
         RETURN_IF_EXCEPTION(scope, { });
         URL url(base, urlString.impl());
         if (!url.protocolIsFile())
-            return throwVMError(globalObject, scope, createURIError(globalObject, makeString("importScripts URL is not a local file: "_s, protect(url.string()))));
+            return throwVMError(globalObject, scope, createURIError(globalObject, makeString("importScripts URL is not a local file: "_s, protect(url.string())).impl()));
         urls.append(WTF::move(url));
     }
 
     for (auto& url : urls) {
         Vector<char> script;
         if (!fetchScriptFromLocalFileSystem(url.fileSystemPath(), script))
-            return throwVMError(globalObject, scope, createError(globalObject, makeString("Could not open file: "_s, url.fileSystemPath())));
+            return throwVMError(globalObject, scope, createError(globalObject, makeString("Could not open file: "_s, url.fileSystemPath()).impl()));
 
         NakedPtr<Exception> evaluationException;
         evaluate(globalObject, jscSource(script, SourceOrigin { url }, url.fileSystemPath()), JSValue(), evaluationException);
@@ -2241,10 +2241,10 @@ JSC_DEFINE_HOST_FUNCTION(functionReadFile, (JSGlobalObject* globalObject, CallFr
 
     RefPtr<Uint8Array> content = fillBufferWithContentsOfFile(filePath.fileSystemPath());
     if (!content)
-        return throwVMError(globalObject, scope, makeString("Could not open file: "_s, filePath.fileSystemPath()));
+        return throwVMError(globalObject, scope, makeString("Could not open file: "_s, filePath.fileSystemPath()).impl());
 
     if (!isBinary)
-        return JSValue::encode(jsString(vm, String::fromUTF8WithLatin1Fallback(content->span())));
+        return JSValue::encode(jsString(vm, String::fromUTF8WithLatin1Fallback(content->span()).releaseImpl()));
 
     Structure* structure = globalObject->typedArrayStructure(TypeUint8, content->isResizableOrGrowableShared());
     JSObject* result = JSUint8Array::create(vm, structure, WTF::move(content));
@@ -2267,7 +2267,7 @@ JSC_DEFINE_HOST_FUNCTION(functionWriteFile, (JSGlobalObject* globalObject, CallF
     JSValue dataValue = callFrame->argument(1);
 
     if (dataValue.isString()) {
-        data = asString(dataValue)->value(globalObject);
+        data = asString(dataValue)->value(globalObject)->get();
         RETURN_IF_EXCEPTION(scope, { });
     } else if (dataValue.inherits<JSArrayBuffer>()) {
         auto* arrayBuffer = uncheckedDowncast<JSArrayBuffer>(dataValue);
@@ -2379,7 +2379,7 @@ JSC_DEFINE_HOST_FUNCTION(functionCallerSourceOrigin, (JSGlobalObject* globalObje
     SourceOrigin sourceOrigin = callFrame->callerSourceOrigin(vm);
     if (sourceOrigin.url().isNull())
         return JSValue::encode(jsNull());
-    return JSValue::encode(jsString(vm, String { sourceOrigin.string() }));
+    return JSValue::encode(jsString(vm, protect(sourceOrigin.string())));
 }
 
 // This class doesn't use WTF::File because we don't want to map the entire file into dirty memory
@@ -2447,7 +2447,7 @@ JSC_DEFINE_HOST_FUNCTION(functionOpenFile, (JSGlobalObject* globalObject, CallFr
 
     FILE* descriptor = posixFopen(FileSystem::fileSystemRepresentation(filePath.fileSystemPath().get()), "r"_s);
     if (!descriptor)
-        return throwVMException(globalObject, scope, createURIError(globalObject, makeString("Could not open file at "_s, protect(filePath.string()), " fopen had error: "_s, safeStrerror(errno))));
+        return throwVMException(globalObject, scope, createURIError(globalObject, makeString("Could not open file at "_s, protect(filePath.string()), " fopen had error: "_s, safeStrerror(errno)).impl()));
 
     RELEASE_AND_RETURN(scope, JSValue::encode(JSFileDescriptor::create(vm, globalObject, WTF::move(descriptor))));
 }
@@ -2467,7 +2467,7 @@ JSC_DEFINE_HOST_FUNCTION(functionReadline, (JSGlobalObject* globalObject, CallFr
             break;
         line.append(c);
     }
-    return JSValue::encode(jsString(globalObject->vm(), String { line.span() }));
+    return JSValue::encode(jsString(globalObject->vm(), String { line.span() }.releaseImpl()));
 }
 
 JSC_DEFINE_HOST_FUNCTION(functionPreciseTime, (JSGlobalObject*, CallFrame*))
@@ -2803,7 +2803,7 @@ static void runWorker(const String& source, const URL& sourceURL, bool isModule,
                 if (scriptSource.isNull()) {
                     Vector<char> buffer;
                     if (!fetchScriptFromLocalFileSystem(sourceURL.fileSystemPath(), buffer)) {
-                        checkResult(true, createError(globalObject, makeString("Could not open file: "_s, sourceURL.fileSystemPath())));
+                        checkResult(true, createError(globalObject, makeString("Could not open file: "_s, sourceURL.fileSystemPath()).impl()));
                         return;
                     }
                     scriptSource = stringFromUTF(buffer);
@@ -2870,7 +2870,7 @@ void startWorkerThread(JSGlobalObject* globalObject, WorkerScript&& script, Ref<
             // critical path when many workers start at once.
             String path = sourceURL.fileSystemPath();
             if (!FileSystem::fileExists(path.impl()))
-                throwException(globalObject, scope, createError(globalObject, makeString("Could not open file: "_s, path)));
+                throwException(globalObject, scope, createError(globalObject, makeString("Could not open file: "_s, path).impl()));
         });
     RETURN_IF_EXCEPTION(scope, void());
 
@@ -2967,7 +2967,7 @@ JSC_DEFINE_HOST_FUNCTION(functionDollarAgentGetReport, (JSGlobalObject* globalOb
     if (!string)
         return JSValue::encode(jsNull());
     
-    return JSValue::encode(jsString(vm, WTF::move(string)));
+    return JSValue::encode(jsString(vm, string.releaseImpl()));
 }
 
 JSC_DEFINE_HOST_FUNCTION(functionDollarAgentLeaving, (JSGlobalObject*, CallFrame*))
@@ -2997,7 +2997,7 @@ JSC_DEFINE_HOST_FUNCTION(functionWaitForReport, (JSGlobalObject* globalObject, C
     if (!string)
         return JSValue::encode(jsNull());
     
-    return JSValue::encode(jsString(vm, WTF::move(string)));
+    return JSValue::encode(jsString(vm, string.releaseImpl()));
 }
 
 JSC_DEFINE_HOST_FUNCTION(functionHeapCapacity, (JSGlobalObject* globalObject, CallFrame*))
@@ -3334,7 +3334,7 @@ JSC_DEFINE_HOST_FUNCTION(functionCreateNonRopeNonAtomString, (JSGlobalObject* gl
 
     RELEASE_ASSERT(!source.impl()->isAtom());
 
-    return JSValue::encode(jsString(vm, WTF::move(source)));
+    return JSValue::encode(jsString(vm, source.releaseImpl()));
 }
 
 JSC_DEFINE_HOST_FUNCTION(functionCheckModuleSyntax, (JSGlobalObject* globalObject, CallFrame* callFrame))
@@ -3428,7 +3428,7 @@ JSC_DEFINE_HOST_FUNCTION(functionGenerateHeapSnapshotForGCDebugging, (JSGlobalOb
         }
     }
     scope.releaseAssertNoException();
-    return JSValue::encode(jsString(vm, WTF::move(jsonString)));
+    return JSValue::encode(jsString(vm, jsonString.releaseImpl()));
 }
 
 JSC_DEFINE_HOST_FUNCTION(functionResetSuperSamplerState, (JSGlobalObject*, CallFrame*))
@@ -3531,9 +3531,9 @@ JSC_DEFINE_HOST_FUNCTION(functionWebAssemblyMemoryMode, (JSGlobalObject* globalO
 
     if (JSObject* object = callFrame->argument(0).getObject()) {
         if (auto* memory = dynamicDowncast<JSWebAssemblyMemory>(object))
-            return JSValue::encode(jsString(vm, String { createString(memory->memory().mode()) }));
+            return JSValue::encode(jsString(vm, String { createString(memory->memory().mode()) }.releaseImpl()));
         if (auto* instance = dynamicDowncast<JSWebAssemblyInstance>(object))
-            return JSValue::encode(jsString(vm, String { createString(instance->memory0Mode()) }));
+            return JSValue::encode(jsString(vm, String { createString(instance->memory0Mode()) }.releaseImpl()));
     }
 
     return throwVMTypeError(globalObject, scope, "WebAssemblyMemoryMode expects either a WebAssembly.Memory or WebAssembly.Instance"_s);
@@ -3646,7 +3646,7 @@ JSC_DEFINE_HOST_FUNCTION(functionFuzzilli, (JSGlobalObject* globalObject, CallFr
         // We directly require a string as argument for simplicity.
         return JSValue::encode(jsUndefined());
     }
-    auto operation = callFrame->argument(0).toWTFString(globalObject);
+    String operation = callFrame->argument(0).toWTFString(globalObject);
     RETURN_IF_EXCEPTION(scope, { });
 
     if (operation == "FUZZILLI_CRASH"_s) {
@@ -3952,7 +3952,7 @@ static void dumpException(GlobalObject* globalObject, JSValue exception)
     }
     
     if (!stackValue.isUndefinedOrNull()) {
-        auto stackString = stackValue.toWTFString(globalObject);
+        String stackString = stackValue.toWTFString(globalObject);
         CHECK_EXCEPTION();
         if (stackString.length()) {
             auto expectedUtf8 = tryMakeUTF8CString(stackString);

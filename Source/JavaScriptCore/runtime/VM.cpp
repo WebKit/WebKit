@@ -748,7 +748,7 @@ static StringImpl::StaticStringImpl terminationErrorString { "JavaScript executi
 Exception* VM::ensureTerminationException()
 {
     if (!m_terminationException) {
-        JSString* terminationError = jsNontrivialString(*this, terminationErrorString);
+        JSString* terminationError = jsNontrivialString(*this, RefPtr<StringImpl> { &static_cast<StringImpl&>(terminationErrorString) });
         m_terminationException = Exception::create(*this, terminationError, Exception::StackCaptureAction::DoNotCaptureStack);
     }
     return m_terminationException;

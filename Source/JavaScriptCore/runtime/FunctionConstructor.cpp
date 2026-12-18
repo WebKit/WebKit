@@ -116,9 +116,9 @@ static String stringifyFunction(JSGlobalObject* globalObject, const ArgList& arg
             arg0Length = asString(arg0)->length();
             program = tryMakeString(prefix, functionName.string(), "("_s, asString(arg0), "\n) {\n"_s, asString(arg1), "\n}"_s);
         } else {
-            auto arg = arg0.toWTFString(globalObject);
+            String arg = arg0.toWTFString(globalObject);
             RETURN_IF_EXCEPTION(scope, { });
-            auto body = arg1.toWTFString(globalObject);
+            String body = arg1.toWTFString(globalObject);
             RETURN_IF_EXCEPTION(scope, { });
             arg0Length = arg.length();
             program = tryMakeString(prefix, functionName.string(), "("_s, arg, "\n) {\n"_s, body, "\n}"_s);
@@ -202,7 +202,7 @@ JSObject* constructFunction(JSGlobalObject* globalObject, const ArgList& args, c
         if (globalObject->trustedTypesEnforcement() != TrustedTypesEnforcement::EnforcedWithEvalEnabled) {
             TRY_CLEAR_EXCEPTION(scope, nullptr);
             globalObject->globalObjectMethodTable()->reportViolationForUnsafeEval(globalObject, !code.isNull() ? WTF::move(code) : nullString());
-            throwException(globalObject, scope, createEvalError(globalObject, globalObject->evalDisabledErrorMessage()));
+            throwException(globalObject, scope, createEvalError(globalObject, globalObject->evalDisabledErrorMessage().impl()));
             return nullptr;
         }
     }

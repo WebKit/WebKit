@@ -452,7 +452,7 @@ String convertEnumerationToString(TestStandaloneDictionary::EnumInStandaloneDict
 
 template<> JSString* convertEnumerationToJS(VM& vm, TestStandaloneDictionary::EnumInStandaloneDictionaryFile enumerationValue)
 {
-    return jsStringWithCache(vm, convertEnumerationToString(enumerationValue));
+    return jsStringWithCache(vm, convertEnumerationToString(enumerationValue).impl());
 }
 
 template<> std::optional<TestStandaloneDictionary::EnumInStandaloneDictionaryFile> parseEnumerationFromString<TestStandaloneDictionary::EnumInStandaloneDictionaryFile>(const String& stringValue)

@@ -193,7 +193,7 @@ void PDFJSDocument::postMessageToIframe(const String& name, JSC::JSObject* data)
     JSC::JSLockHolder lock(vm);
 
     JSC::JSObject* message = JSC::constructEmptyObject(globalObject);
-    message->putDirect(vm, JSC::Identifiers::messageAtom(), JSC::jsNontrivialString(vm, name));
+    message->putDirect(vm, JSC::Identifiers::messageAtom(), JSC::jsNontrivialString(vm, name.impl()));
     if (data)
         message->putDirect(vm, JSC::Identifiers::dataAtom(), data);
 

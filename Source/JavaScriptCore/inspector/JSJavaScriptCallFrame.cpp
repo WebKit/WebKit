@@ -80,7 +80,7 @@ JSValue JSJavaScriptCallFrame::evaluateWithScopeExtension(JSGlobalObject* global
 
     NakedPtr<Exception> exception;
     JSObject* scopeExtension = callFrame->argument(1).getObject();
-    JSValue result = impl().evaluateWithScopeExtension(vm, script, scopeExtension, exception);
+    JSValue result = impl().evaluateWithScopeExtension(vm, script->get(), scopeExtension, exception);
     if (exception)
         throwException(globalObject, scope, exception);
 
@@ -115,7 +115,7 @@ static JSValue valueForScopeLocation(JSGlobalObject* globalObject, const Debugge
     ASSERT(location.line && location.column);
     VM& vm = globalObject->vm();
     JSObject* result = constructEmptyObject(globalObject);
-    result->putDirect(vm, Identifiers::scriptIdAtom(), jsString(vm, String::number(location.sourceID)));
+    result->putDirect(vm, Identifiers::scriptIdAtom(), jsString(vm, String::number(location.sourceID).releaseImpl()));
     result->putDirect(vm, Identifiers::lineNumberAtom(), jsNumber(location.line - 1));
     result->putDirect(vm, Identifiers::columnNumberAtom(), jsNumber(location.column - 1));
     return result;
@@ -138,7 +138,7 @@ JSValue JSJavaScriptCallFrame::scopeDescriptions(JSGlobalObject* globalObject)
         DebuggerScope* scope = iter.get();
         JSObject* description = constructEmptyObject(globalObject);
         description->putDirect(vm, Identifiers::typeAtom(), valueForScopeType(scope));
-        description->putDirect(vm, Identifiers::nameAtom(), jsString(vm, scope->name()));
+        description->putDirect(vm, Identifiers::nameAtom(), jsString(vm, scope->name().impl()));
         description->putDirect(vm, Identifiers::locationAtom(), valueForScopeLocation(globalObject, scope->location()));
         array->putDirectIndex(globalObject, index++, description);
         RETURN_IF_EXCEPTION(throwScope, JSValue());
@@ -170,7 +170,7 @@ JSValue JSJavaScriptCallFrame::column(JSGlobalObject*) const
 JSValue JSJavaScriptCallFrame::functionName(JSGlobalObject* globalObject) const
 {
     VM& vm = globalObject->vm();
-    return jsString(vm, impl().functionName(vm));
+    return jsString(vm, impl().functionName(vm).impl());
 }
 
 JSValue JSJavaScriptCallFrame::scopeChain(JSGlobalObject* globalObject) const

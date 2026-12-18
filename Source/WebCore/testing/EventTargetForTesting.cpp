@@ -63,7 +63,7 @@ void EventTargetForTesting::sendInternalMessage(const MessageForTesting& message
     if (!scriptExecutionContext)
         return;
 
-    JSC::JSValue detail = jsNontrivialString(scriptExecutionContext->vm(), message.data);
+    JSC::JSValue detail = jsNontrivialString(scriptExecutionContext->vm(), message.data.impl());
 
     auto* globalObject = scriptExecutionContext->globalObject();
     if (!globalObject)

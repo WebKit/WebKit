@@ -85,7 +85,7 @@ void UserMessageHandler::postMessage(JSC::JSGlobalObject& globalObject, JSC::JSV
         if (!globalObject)
             return;
         JSC::JSLockHolder lock(globalObject);
-        promise->reject<IDLAny>(JSC::createError(globalObject, errorMessage));
+        promise->reject<IDLAny>(JSC::createError(globalObject, errorMessage.impl()));
     });
 }
 

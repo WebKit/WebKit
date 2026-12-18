@@ -7503,7 +7503,7 @@ static NSAppleEventDescriptor* aeDescFromJSValue(JSC::JSGlobalObject* lexicalGlo
     if (jsValue.isBoolean())
         return [NSAppleEventDescriptor descriptorWithBoolean:jsValue.asBoolean()];
     if (jsValue.isString())
-        return [NSAppleEventDescriptor descriptorWithString:asString(jsValue)->value(lexicalGlobalObject).data.createNSString().get()];
+        return [NSAppleEventDescriptor descriptorWithString:createNSString(asString(jsValue)->value(lexicalGlobalObject)->get()).get()];
     if (jsValue.isNumber()) {
         double value = jsValue.asNumber();
         int intValue = value;

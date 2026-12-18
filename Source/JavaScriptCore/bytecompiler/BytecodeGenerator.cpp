@@ -1821,7 +1821,7 @@ bool BytecodeGenerator::tryEmitTypeofIsUndefinedForStringComparison(RegisterID* 
         || !m_codeBlock->constantRegister(src2->virtualRegister()).get().isString())
         return false;
 
-    String value = asString(m_codeBlock->constantRegister(src2->virtualRegister()).get())->tryGetValue();
+    String value { asString(m_codeBlock->constantRegister(src2->virtualRegister()).get())->tryGetValue()->get() };
     if (value != "u"_s)
         return false;
 
@@ -1904,7 +1904,7 @@ RegisterID* BytecodeGenerator::emitBinaryOp(OpcodeID opcodeID, RegisterID* dst, 
                 return false;
             if (!m_codeBlock->constantRegister(src->virtualRegister()).get().isString())
                 return false;
-            String value = asString(m_codeBlock->constantRegister(src->virtualRegister()).get())->tryGetValue();
+            String value { asString(m_codeBlock->constantRegister(src->virtualRegister()).get())->tryGetValue()->get() };
             return value.isEmpty();
         };
 
@@ -1991,7 +1991,7 @@ bool BytecodeGenerator::emitEqualityOpImpl(RegisterID* dst, RegisterID* src1, Re
             && src1->isTemporary()
             && src2->virtualRegister().isConstant()
             && m_codeBlock->constantRegister(src2->virtualRegister()).get().isString()) {
-            String value = asString(m_codeBlock->constantRegister(src2->virtualRegister()).get())->tryGetValue();
+            String value { asString(m_codeBlock->constantRegister(src2->virtualRegister()).get())->tryGetValue()->get() };
             if (value == "undefined"_s) {
                 rewind();
                 OpTypeofIsUndefined::emit(this, dst, op.m_value);

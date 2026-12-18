@@ -123,7 +123,7 @@ JSValue JSInjectedScriptHost::savedResultAlias(JSGlobalObject* globalObject) con
     auto savedResultAlias = impl().savedResultAlias();
     if (!savedResultAlias)
         return jsUndefined();
-    return jsString(globalObject->vm(), savedResultAlias.value());
+    return jsString(globalObject->vm(), savedResultAlias.value().impl());
 }
 
 JSValue JSInjectedScriptHost::evaluateWithScopeExtension(JSGlobalObject* globalObject, CallFrame* callFrame)
@@ -147,7 +147,7 @@ JSValue JSInjectedScriptHost::evaluateWithScopeExtension(JSGlobalObject* globalO
         vm.setAllowRedeclaringSymbols(didAllowRedeclaringSymbols);
     });
 
-    JSValue result = JSC::evaluateWithScopeExtension(globalObject, makeSource(program, callFrame->callerSourceOrigin(vm), SourceTaintedOrigin::Untainted), scopeExtension, exception);
+    JSValue result = JSC::evaluateWithScopeExtension(globalObject, makeSource(program->get(), callFrame->callerSourceOrigin(vm), SourceTaintedOrigin::Untainted), scopeExtension, exception);
 
     if (exception)
         throwException(globalObject, scope, exception);
@@ -315,7 +315,7 @@ JSValue JSInjectedScriptHost::functionDetails(JSGlobalObject* globalObject, Call
 
     String scriptID = String::number(sourceCode->provider()->asID());
     JSObject* location = constructEmptyObject(globalObject);
-    location->putDirect(vm, Identifiers::scriptIdAtom(), jsString(vm, WTF::move(scriptID)));
+    location->putDirect(vm, Identifiers::scriptIdAtom(), jsString(vm, scriptID.releaseImpl()));
     location->putDirect(vm, Identifiers::lineNumberAtom(), jsNumber(lineNumber));
     location->putDirect(vm, Identifiers::columnNumberAtom(), jsNumber(columnNumber));
 
@@ -324,11 +324,11 @@ JSValue JSInjectedScriptHost::functionDetails(JSGlobalObject* globalObject, Call
 
     String name = function->name(vm);
     if (!name.isEmpty())
-        result->putDirect(vm, Identifiers::nameAtom(), jsString(vm, WTF::move(name)));
+        result->putDirect(vm, Identifiers::nameAtom(), jsString(vm, name.releaseImpl()));
 
     String displayName = function->displayName(vm);
     if (!displayName.isEmpty())
-        result->putDirect(vm, Identifiers::displayNameAtom(), jsString(vm, WTF::move(displayName)));
+        result->putDirect(vm, Identifiers::displayNameAtom(), jsString(vm, displayName.releaseImpl()));
 
     return result;
 }
@@ -337,7 +337,7 @@ static JSObject* constructInternalProperty(JSGlobalObject* globalObject, const S
 {
     VM& vm = globalObject->vm();
     JSObject* result = constructEmptyObject(globalObject);
-    result->putDirect(vm, Identifiers::nameAtom(), jsString(vm, name));
+    result->putDirect(vm, Identifiers::nameAtom(), jsString(vm, name.impl()));
     result->putDirect(vm, Identifiers::valueAtom(), value);
     return result;
 }
@@ -671,7 +671,7 @@ JSValue JSInjectedScriptHost::getOwnPrivatePropertyMethods(JSGlobalObject* globa
             RETURN_IF_EXCEPTION(scope, void());
 
             JSObject* descriptor = constructEmptyObject(globalObject);
-            descriptor->putDirect(vm, nameIdentifier, jsString(vm, memberIdentifier.string()));
+            descriptor->putDirect(vm, nameIdentifier, jsString(vm, memberIdentifier.string().impl()));
             if (entry.isMethod())
                 descriptor->putDirect(vm, valueIdentifier, memberValue);
             else {

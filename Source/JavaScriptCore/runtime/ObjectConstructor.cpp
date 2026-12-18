@@ -546,7 +546,7 @@ JSC_DEFINE_HOST_FUNCTION(objectConstructorEntries, (JSGlobalObject* globalObject
             value = target->get(globalObject, propertyName);
         RETURN_IF_EXCEPTION(scope, void());
 
-        JSString* key = jsOwnedString(vm, propertyName.uid());
+        JSString* key = jsOwnedString(vm, protect(propertyName.uid()));
         JSArray* entry = constructArrayPair(globalObject, key, value);
         RETURN_IF_EXCEPTION(scope, void());
         entries->putDirectIndex(globalObject, index++, entry);
@@ -1322,7 +1322,7 @@ JSArray* ownPropertyKeys(JSGlobalObject* globalObject, JSObject* object, Propert
                     ASSERT(!identifier.isPrivateName());
                     buffer[i].set(vm, owner, Symbol::create(vm, static_cast<SymbolImpl&>(*identifier.impl())));
                 } else
-                    buffer[i].set(vm, owner, jsOwnedString(vm, identifier.string()));
+                    buffer[i].set(vm, owner, jsOwnedString(vm, identifier.string().impl()));
             }
         };
 
@@ -1359,7 +1359,7 @@ JSArray* ownPropertyKeys(JSGlobalObject* globalObject, JSObject* object, Propert
         for (size_t i = 0; i < numProperties; i++) {
             const auto& identifier = properties[i];
             ASSERT(!identifier.isSymbol());
-            pushDirect(globalObject, keys, jsOwnedString(vm, identifier.string()));
+            pushDirect(globalObject, keys, jsOwnedString(vm, identifier.string().impl()));
             RETURN_IF_EXCEPTION(scope, nullptr);
         }
         break;
@@ -1383,7 +1383,7 @@ JSArray* ownPropertyKeys(JSGlobalObject* globalObject, JSObject* object, Propert
                 ASSERT(!identifier.isPrivateName());
                 pushDirect(globalObject, keys, Symbol::create(vm, static_cast<SymbolImpl&>(*identifier.impl())));
             } else
-                pushDirect(globalObject, keys, jsOwnedString(vm, identifier.string()));
+                pushDirect(globalObject, keys, jsOwnedString(vm, identifier.string().impl()));
             RETURN_IF_EXCEPTION(scope, nullptr);
         }
         break;

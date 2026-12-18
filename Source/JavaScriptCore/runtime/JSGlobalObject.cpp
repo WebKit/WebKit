@@ -442,7 +442,7 @@ JSC_DEFINE_HOST_FUNCTION(createPrivateSymbol, (JSGlobalObject* globalObject, Cal
     auto description = callFrame->argument(0).toWTFString(globalObject);
     RETURN_IF_EXCEPTION(scope, { });
 
-    return JSValue::encode(Symbol::create(vm, PrivateSymbolImpl::create(*description.impl()).get()));
+    return JSValue::encode(Symbol::create(vm, PrivateSymbolImpl::create(*description).get()));
 }
 
 JSC_DEFINE_HOST_FUNCTION(jsonParse, (JSGlobalObject* globalObject, CallFrame* callFrame))
@@ -459,7 +459,7 @@ JSC_DEFINE_HOST_FUNCTION(jsonStringify, (JSGlobalObject* globalObject, CallFrame
 {
     VM& vm = globalObject->vm();
     auto result = JSONStringify(globalObject, callFrame->argument(0), callFrame->argument(1));
-    return JSValue::encode(jsString(vm, result));
+    return JSValue::encode(jsString(vm, result.impl()));
 }
 
 #if ASSERT_ENABLED
@@ -3146,7 +3146,7 @@ IntlCollator* JSGlobalObject::cachedLocaleCompareCollator(JSString* locale)
     VM& vm = this->vm();
     auto scope = DECLARE_THROW_SCOPE(vm);
 
-    String localeString = locale->value(this);
+    String localeString { locale->value(this)->get() };
     RETURN_IF_EXCEPTION(scope, nullptr);
 
     if (m_cachedLocaleCompareCollator && !vm.intlCache().hasLanguageChange() && m_cachedLocaleCompareCollatorLanguagesEpoch == vm.intlCache().languagesEpoch() && m_cachedLocaleCompareCollatorLocale == localeString)
@@ -3167,7 +3167,7 @@ IntlNumberFormat* JSGlobalObject::cachedToLocaleStringNumberFormat(JSString* loc
     VM& vm = this->vm();
     auto scope = DECLARE_THROW_SCOPE(vm);
 
-    String localeString = locale->value(this);
+    String localeString { locale->value(this)->get() };
     RETURN_IF_EXCEPTION(scope, nullptr);
 
     if (m_cachedToLocaleStringNumberFormat && !vm.intlCache().hasLanguageChange() && m_cachedToLocaleStringNumberFormatLanguagesEpoch == vm.intlCache().languagesEpoch() && m_cachedToLocaleStringNumberFormatLocale == localeString)

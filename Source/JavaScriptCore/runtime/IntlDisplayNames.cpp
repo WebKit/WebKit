@@ -142,7 +142,7 @@ JSValue IntlDisplayNames::of(JSGlobalObject* globalObject, JSValue codeValue) co
     auto scope = DECLARE_THROW_SCOPE(vm);
 
     ASSERT(m_displayNames);
-    auto code = codeValue.toWTFString(globalObject);
+    String code = codeValue.toWTFString(globalObject);
     RETURN_IF_EXCEPTION(scope, { });
 
     // https://tc39.es/proposal-intl-displaynames/#sec-canonicalcodefordisplaynames
@@ -267,7 +267,7 @@ JSValue IntlDisplayNames::of(JSGlobalObject* globalObject, JSValue codeValue) co
         // > Returns pointer to display string of 'len' char16_ts. If the resource data contains no entry for 'currency', then 'currency' itself is returned.
         if (status == U_USING_DEFAULT_WARNING && result == currency)
             return (m_fallback == Fallback::None) ? jsUndefined() : jsString(vm, StringView({ currency, 3 }));
-        return jsString(vm, String({ result, static_cast<size_t>(length) }));
+        return jsString(vm, String({ result, static_cast<size_t>(length) }).releaseImpl());
     }
     case Type::Calendar: {
         // a. If code does not match the Unicode Locale Identifier type nonterminal, throw a RangeError exception.
@@ -333,18 +333,18 @@ JSValue IntlDisplayNames::of(JSGlobalObject* globalObject, JSValue codeValue) co
 
         buffer = vm.intlCache().getFieldDisplayName(m_localeCString, field.value(), style, status);
         if (U_FAILURE(status))
-            return (m_fallback == Fallback::None) ? jsUndefined() : jsString(vm, WTF::move(code));
-        return jsString(vm, String(WTF::move(buffer)));
+            return (m_fallback == Fallback::None) ? jsUndefined() : jsString(vm, code.releaseImpl());
+        return jsString(vm, String(WTF::move(buffer)).releaseImpl());
     }
     }
     if (U_FAILURE(status)) {
         // uldn_localeDisplayName, uldn_regionDisplayName, and uldn_scriptDisplayName return U_ILLEGAL_ARGUMENT_ERROR if the display-name is not found.
         // We should return undefined if fallback is "none". Otherwise, we should return input value.
         if (status == U_ILLEGAL_ARGUMENT_ERROR)
-            return (m_fallback == Fallback::None) ? jsUndefined() : jsString(vm, String::fromLatin1(canonicalCode.span()));
+            return (m_fallback == Fallback::None) ? jsUndefined() : jsString(vm, String::fromLatin1(canonicalCode.span()).releaseImpl());
         return throwTypeError(globalObject, scope, "Failed to query a display name."_s);
     }
-    return jsString(vm, String(WTF::move(buffer)));
+    return jsString(vm, String(WTF::move(buffer)).releaseImpl());
 }
 
 // https://tc39.es/proposal-intl-displaynames/#sec-Intl.DisplayNames.prototype.resolvedOptions
@@ -352,7 +352,7 @@ JSObject* IntlDisplayNames::resolvedOptions(JSGlobalObject* globalObject) const
 {
     VM& vm = globalObject->vm();
     JSObject* options = constructEmptyObject(globalObject);
-    options->putDirect(vm, Identifiers::localeAtom(), jsString(vm, m_locale));
+    options->putDirect(vm, Identifiers::localeAtom(), jsString(vm, m_locale.impl()));
     options->putDirect(vm, Identifiers::styleAtom(), jsNontrivialString(vm, styleString(m_style)));
     options->putDirect(vm, Identifiers::typeAtom(), jsNontrivialString(vm, typeString(m_type)));
     options->putDirect(vm, Identifiers::fallbackAtom(), jsNontrivialString(vm, fallbackString(m_fallback)));

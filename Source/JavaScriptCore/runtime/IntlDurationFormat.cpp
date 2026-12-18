@@ -692,7 +692,7 @@ JSValue IntlDurationFormat::format(JSGlobalObject* globalObject, ISO8601::Durati
     if (!result)
         return throwTypeError(globalObject, scope, "failed to format list of strings"_s);
 
-    return jsString(vm, String { WTF::move(*result) });
+    return jsString(vm, String { WTF::move(*result) }.releaseImpl());
 }
 
 // https://tc39.es/proposal-intl-duration-format/#sec-Intl.DurationFormat.prototype.formatToParts
@@ -766,13 +766,13 @@ JSValue IntlDurationFormat::formatToParts(JSGlobalObject* globalObject, ISO8601:
                 switch (element.m_type) {
                 case ElementType::Element: {
                     IntlFieldIterator iterator(*element.m_fieldIterator);
-                    JSString* type = jsString(vm, String(temporalUnitSingularPropertyName(element.m_unit).uid()));
+                    JSString* type = jsString(vm, String(temporalUnitSingularPropertyName(element.m_unit).uid()).releaseImpl());
                     IntlNumberFormat::formatToPartsInternal(globalObject, IntlNumberFormat::Style::Unit, element.m_valueSignBit, IntlMathematicalValue::NumberType::Integer, element.m_string, iterator, parts, nullptr, type);
                     RETURN_IF_EXCEPTION(scope, void());
                     break;
                 }
                 case ElementType::Literal: {
-                    JSString* value = jsString(vm, element.m_string);
+                    JSString* value = jsString(vm, element.m_string.impl());
                     JSObject* part = createPart(literalString, value);
                     parts->putDirectIndex(globalObject, parts->length(), part);
                     RETURN_IF_EXCEPTION(scope, void());
@@ -816,8 +816,8 @@ JSObject* IntlDurationFormat::resolvedOptions(JSGlobalObject* globalObject) cons
 {
     VM& vm = globalObject->vm();
     JSObject* options = constructEmptyObject(globalObject);
-    options->putDirect(vm, Identifiers::localeAtom(), jsString(vm, m_locale));
-    options->putDirect(vm, Identifiers::numberingSystemAtom(), jsString(vm, numberingSystem()));
+    options->putDirect(vm, Identifiers::localeAtom(), jsString(vm, m_locale.impl()));
+    options->putDirect(vm, Identifiers::numberingSystemAtom(), jsString(vm, numberingSystem().impl()));
     options->putDirect(vm, Identifiers::styleAtom(), jsNontrivialString(vm, styleString(m_style)));
 
     for (unsigned index = 0; index < numberOfTemporalUnits; ++index) {

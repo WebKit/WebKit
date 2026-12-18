@@ -677,7 +677,7 @@ unsigned intlDefaultNumberOption(JSGlobalObject* globalObject, JSValue value, Pr
         RETURN_IF_EXCEPTION(scope, 0);
 
         if (!(doubleValue >= minimum && doubleValue <= maximum)) {
-            throwException(globalObject, scope, createRangeError(globalObject, makeString(property.publicName(), " is out of range"_s)));
+            throwException(globalObject, scope, createRangeError(globalObject, makeString(property.publicName(), " is out of range"_s).impl()));
             return 0;
         }
         return static_cast<unsigned>(doubleValue);
@@ -782,7 +782,7 @@ Vector<String> canonicalizeLocaleList(JSGlobalObject* globalObject, JSValue loca
                 JSString* string = kValue.toString(globalObject);
                 RETURN_IF_EXCEPTION(scope, Vector<String>());
 
-                tag = string->value(globalObject);
+                tag = string->value(globalObject)->get();
                 RETURN_IF_EXCEPTION(scope, Vector<String>());
             }
 
@@ -801,7 +801,7 @@ Vector<String> canonicalizeLocaleList(JSGlobalObject* globalObject, JSValue loca
                 throwException(globalObject, scope, createOutOfMemoryError(globalObject));
                 return { };
             }
-            throwException(globalObject, scope, createRangeError(globalObject, errorMessage));
+            throwException(globalObject, scope, createRangeError(globalObject, errorMessage.impl()));
             return { };
         }
     }
@@ -1088,7 +1088,7 @@ static JSArray* lookupSupportedLocales(JSGlobalObject* globalObject, const Local
         String noExtensionsLocale = removeUnicodeLocaleExtension(locale);
         String availableLocale = bestAvailableLocale(availableLocales, noExtensionsLocale);
         if (!availableLocale.isNull()) {
-            subset->putDirectIndex(globalObject, index++, jsString(vm, locale));
+            subset->putDirectIndex(globalObject, index++, jsString(vm, locale.impl()));
             RETURN_IF_EXCEPTION(scope, nullptr);
         }
     }
@@ -1677,7 +1677,7 @@ JSC_DEFINE_HOST_FUNCTION(intlObjectFuncGetCanonicalLocales, (JSGlobalObject* glo
     }
 
     for (size_t i = 0; i < length; ++i) {
-        localeArray->putDirectIndex(globalObject, i, jsString(vm, localeList[i]));
+        localeArray->putDirectIndex(globalObject, i, jsString(vm, localeList[i].impl()));
         RETURN_IF_EXCEPTION(scope, encodedJSValue());
     }
     return JSValue::encode(localeArray);

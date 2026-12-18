@@ -116,7 +116,7 @@ JSC_DEFINE_HOST_FUNCTION(constructJSWebAssemblyTable, (JSGlobalObject* globalObj
     RETURN_IF_EXCEPTION(throwScope, encodedJSValue());
 
     if (!Wasm::Table::isValidLength(initial64))
-        return throwVMRangeError(globalObject, throwScope, WTF::makeString("WebAssembly.Table 'initial' value is above the upper bound "_s, Wasm::maxTableEntries));
+        return throwVMRangeError(globalObject, throwScope, WTF::makeString("WebAssembly.Table 'initial' value is above the upper bound "_s, Wasm::maxTableEntries).impl());
 
     uint32_t initial = static_cast<uint32_t>(initial64);
 

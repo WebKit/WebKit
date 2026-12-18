@@ -174,7 +174,7 @@ static EncodedJSValue arrayBufferSlice(JSGlobalObject* globalObject, JSValue arr
     // 3. If IsSharedArrayBuffer(O) is true, throw a TypeError exception.
     JSArrayBuffer* thisObject = dynamicDowncast<JSArrayBuffer>(arrayBufferValue);
     if (!thisObject || (mode != thisObject->impl()->sharingMode()))
-        return throwVMTypeError(globalObject, scope, makeString("Receiver must be "_s, mode == ArrayBufferSharingMode::Default ? "ArrayBuffer"_s : "SharedArrayBuffer"_s));
+        return throwVMTypeError(globalObject, scope, (makeString("Receiver must be "_s, mode == ArrayBufferSharingMode::Default ? "ArrayBuffer"_s : "SharedArrayBuffer"_s)).impl());
 
     // 4. If IsDetachedBuffer(O) is true, throw a TypeError exception.
     if (mode == ArrayBufferSharingMode::Default && thisObject->impl()->isDetached())
@@ -266,7 +266,7 @@ static EncodedJSValue arrayBufferByteLength(JSGlobalObject* globalObject, JSValu
 
     auto* thisObject = dynamicDowncast<JSArrayBuffer>(arrayBufferValue);
     if (!thisObject || (mode != thisObject->impl()->sharingMode()))
-        return throwVMTypeError(globalObject, scope, makeString("Receiver must be "_s, mode == ArrayBufferSharingMode::Default ? "ArrayBuffer"_s : "SharedArrayBuffer"_s));
+        return throwVMTypeError(globalObject, scope, (makeString("Receiver must be "_s, mode == ArrayBufferSharingMode::Default ? "ArrayBuffer"_s : "SharedArrayBuffer"_s)).impl());
 
     if (mode == ArrayBufferSharingMode::Default && thisObject->impl()->isDetached())
         return JSValue::encode(jsNumber(0));
@@ -312,19 +312,19 @@ JSC_DEFINE_HOST_FUNCTION(arrayBufferProtoFuncResize, (JSGlobalObject* globalObje
         if (newByteLength < oldByteLength)
             return throwVMRangeError(globalObject, scope, "Cannot shrink WebAssembly memory"_s);
         if (newByteLength % PageCount::pageSize)
-            return throwVMRangeError(globalObject, scope, makeString("WebAssembly memory cannot be resized to new byte length "_s, newByteLength, " because it is not a multiple of "_s, PageCount::pageSize));
+            return throwVMRangeError(globalObject, scope, makeString("WebAssembly memory cannot be resized to new byte length "_s, newByteLength, " because it is not a multiple of "_s, PageCount::pageSize).impl());
         size_t delta = newByteLength - oldByteLength;
         if (delta) {
             auto result = jsMemory->memory().grow(vm, PageCount::fromBytesUnchecked(delta));
             if (!result)
-                return throwVMRangeError(globalObject, scope, makeString("ArrayBuffer resize failed with new byte length "_s, newByteLength));
+                return throwVMRangeError(globalObject, scope, makeString("ArrayBuffer resize failed with new byte length "_s, newByteLength).impl());
         }
         return JSValue::encode(jsUndefined());
     }
 #endif
 
     if (!thisObject->impl()->resize(vm, newByteLength))
-        return throwVMRangeError(globalObject, scope, makeString("ArrayBuffer resize failed with new byte length "_s, newByteLength));
+        return throwVMRangeError(globalObject, scope, makeString("ArrayBuffer resize failed with new byte length "_s, newByteLength).impl());
 
     return JSValue::encode(jsUndefined());
 }
@@ -360,7 +360,7 @@ static JSArrayBuffer* arrayBufferCopyAndDetach(JSGlobalObject* globalObject, JSA
 
     if (mode == CopyAndDetachMode::PreserveResizability && isResizable) {
         if (newByteLength > arrayBuffer->impl()->maxByteLength()) [[unlikely]] {
-            throwVMRangeError(globalObject, scope, makeString("ArrayBuffer transfer failed with new byte length "_s, newByteLength));
+            throwVMRangeError(globalObject, scope, makeString("ArrayBuffer transfer failed with new byte length "_s, newByteLength).impl());
             return nullptr;
         }
 
@@ -371,7 +371,7 @@ static JSArrayBuffer* arrayBufferCopyAndDetach(JSGlobalObject* globalObject, JSA
         }
         auto newBuffer = ArrayBuffer::create(WTF::move(contents));
         if (!newBuffer->resize(vm, newByteLength)) {
-            throwVMRangeError(globalObject, scope, makeString("ArrayBuffer resize failed with new byte length "_s, newByteLength));
+            throwVMRangeError(globalObject, scope, makeString("ArrayBuffer resize failed with new byte length "_s, newByteLength).impl());
             return nullptr;
         }
         return JSArrayBuffer::create(vm, globalObject->arrayBufferStructure(ArrayBufferSharingMode::Default), WTF::move(newBuffer));
@@ -510,7 +510,7 @@ JSC_DEFINE_HOST_FUNCTION(sharedArrayBufferProtoFuncGrow, (JSGlobalObject* global
     RETURN_IF_EXCEPTION(scope, { });
 
     if (!thisObject->impl()->grow(vm, newByteLength))
-        return throwVMRangeError(globalObject, scope, makeString("grow failed with new byte length "_s, newByteLength));
+        return throwVMRangeError(globalObject, scope, makeString("grow failed with new byte length "_s, newByteLength).impl());
 
     return JSValue::encode(jsUndefined());
 }

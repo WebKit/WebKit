@@ -450,7 +450,7 @@ protected:
         if (value.isString()) {
             auto string = asString(value)->value(m_lexicalGlobalObject);
             RETURN_IF_EXCEPTION(scope, terminalWithException(code));
-            dumpString(string);
+            dumpString(string->get());
             return true;
         }
         if (value.isBigInt()) {
@@ -491,7 +491,7 @@ protected:
                 return true;
             auto str = asString(stringObject->internalValue())->value(m_lexicalGlobalObject);
             RETURN_IF_EXCEPTION(scope, terminalWithException(code));
-            dumpStringObject(str);
+            dumpStringObject(str->get());
             return true;
         }
         if (auto* numberObject = dynamicDowncast<NumberObject>(obj)) {

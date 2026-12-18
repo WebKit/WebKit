@@ -159,8 +159,11 @@ static bool extractSourceInformationFromException(JSC::JSGlobalObject* globalObj
         lineColumn->column = columnValue && columnValue.isNumber() ? int(columnValue.toNumber(globalObject)) : 0;
         *sourceURL = sourceURLValue.toWTFString(globalObject);
         result = true;
-    } else if (ErrorInstance* error = dynamicDowncast<ErrorInstance>(exceptionObject))
-        result = getLineColumnAndSource(vm, error->stackTrace(), *lineColumn, *sourceURL);
+    } else if (ErrorInstance* error = dynamicDowncast<ErrorInstance>(exceptionObject)) {
+        RefPtr<StringImpl> errorSourceURL;
+        result = getLineColumnAndSource(vm, error->stackTrace(), *lineColumn, errorSourceURL);
+        *sourceURL = WTF::move(errorSourceURL);
+    }
 
     if (sourceURL->isEmpty())
         *sourceURL = "undefined"_s;

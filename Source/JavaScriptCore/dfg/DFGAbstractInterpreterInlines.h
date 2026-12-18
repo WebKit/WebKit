@@ -2750,7 +2750,7 @@ bool AbstractInterpreter<AbstractStateType>::executeEffects(unsigned clobberLimi
                     if (node->op() == StringCharCodeAt)
                         setConstant(node, jsNumber(string.codeUnitAt(static_cast<unsigned>(index))));
                     else
-                        setConstant(node, jsNumber(codePointAt(string, static_cast<unsigned>(index), string.length())));
+                        setConstant(node, jsNumber(codePointAt(string.impl(), static_cast<unsigned>(index), string.length())));
                     break;
                 }
             }

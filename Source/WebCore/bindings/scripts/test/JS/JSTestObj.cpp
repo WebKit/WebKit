@@ -152,7 +152,7 @@ String convertEnumerationToString(TestObj::EnumType enumerationValue)
 
 template<> JSString* convertEnumerationToJS(VM& vm, TestObj::EnumType enumerationValue)
 {
-    return jsStringWithCache(vm, convertEnumerationToString(enumerationValue));
+    return jsStringWithCache(vm, convertEnumerationToString(enumerationValue).impl());
 }
 
 template<> std::optional<TestObj::EnumType> parseEnumerationFromString<TestObj::EnumType>(const String& stringValue)
@@ -193,7 +193,7 @@ String convertEnumerationToString(TestObj::EnumTrailingComma enumerationValue)
 
 template<> JSString* convertEnumerationToJS(VM& vm, TestObj::EnumTrailingComma enumerationValue)
 {
-    return jsStringWithCache(vm, convertEnumerationToString(enumerationValue));
+    return jsStringWithCache(vm, convertEnumerationToString(enumerationValue).impl());
 }
 
 template<> std::optional<TestObj::EnumTrailingComma> parseEnumerationFromString<TestObj::EnumTrailingComma>(const String& stringValue)
@@ -235,7 +235,7 @@ String convertEnumerationToString(TestObj::Optional enumerationValue)
 
 template<> JSString* convertEnumerationToJS(VM& vm, TestObj::Optional enumerationValue)
 {
-    return jsStringWithCache(vm, convertEnumerationToString(enumerationValue));
+    return jsStringWithCache(vm, convertEnumerationToString(enumerationValue).impl());
 }
 
 template<> std::optional<TestObj::Optional> parseEnumerationFromString<TestObj::Optional>(const String& stringValue)
@@ -276,7 +276,7 @@ String convertEnumerationToString(AlternateEnumName enumerationValue)
 
 template<> JSString* convertEnumerationToJS(VM& vm, AlternateEnumName enumerationValue)
 {
-    return jsStringWithCache(vm, convertEnumerationToString(enumerationValue));
+    return jsStringWithCache(vm, convertEnumerationToString(enumerationValue).impl());
 }
 
 template<> std::optional<AlternateEnumName> parseEnumerationFromString<AlternateEnumName>(const String& stringValue)
@@ -314,7 +314,7 @@ String convertEnumerationToString(TestObj::EnumA enumerationValue)
 
 template<> JSString* convertEnumerationToJS(VM& vm, TestObj::EnumA enumerationValue)
 {
-    return jsStringWithCache(vm, convertEnumerationToString(enumerationValue));
+    return jsStringWithCache(vm, convertEnumerationToString(enumerationValue).impl());
 }
 
 template<> std::optional<TestObj::EnumA> parseEnumerationFromString<TestObj::EnumA>(const String& stringValue)
@@ -353,7 +353,7 @@ String convertEnumerationToString(TestObj::EnumB enumerationValue)
 
 template<> JSString* convertEnumerationToJS(VM& vm, TestObj::EnumB enumerationValue)
 {
-    return jsStringWithCache(vm, convertEnumerationToString(enumerationValue));
+    return jsStringWithCache(vm, convertEnumerationToString(enumerationValue).impl());
 }
 
 template<> std::optional<TestObj::EnumB> parseEnumerationFromString<TestObj::EnumB>(const String& stringValue)
@@ -392,7 +392,7 @@ String convertEnumerationToString(TestObj::EnumC enumerationValue)
 
 template<> JSString* convertEnumerationToJS(VM& vm, TestObj::EnumC enumerationValue)
 {
-    return jsStringWithCache(vm, convertEnumerationToString(enumerationValue));
+    return jsStringWithCache(vm, convertEnumerationToString(enumerationValue).impl());
 }
 
 template<> std::optional<TestObj::EnumC> parseEnumerationFromString<TestObj::EnumC>(const String& stringValue)
@@ -431,7 +431,7 @@ String convertEnumerationToString(TestObj::Kind enumerationValue)
 
 template<> JSString* convertEnumerationToJS(VM& vm, TestObj::Kind enumerationValue)
 {
-    return jsStringWithCache(vm, convertEnumerationToString(enumerationValue));
+    return jsStringWithCache(vm, convertEnumerationToString(enumerationValue).impl());
 }
 
 template<> std::optional<TestObj::Kind> parseEnumerationFromString<TestObj::Kind>(const String& stringValue)
@@ -469,7 +469,7 @@ String convertEnumerationToString(TestObj::Size enumerationValue)
 
 template<> JSString* convertEnumerationToJS(VM& vm, TestObj::Size enumerationValue)
 {
-    return jsStringWithCache(vm, convertEnumerationToString(enumerationValue));
+    return jsStringWithCache(vm, convertEnumerationToString(enumerationValue).impl());
 }
 
 template<> std::optional<TestObj::Size> parseEnumerationFromString<TestObj::Size>(const String& stringValue)
@@ -507,7 +507,7 @@ String convertEnumerationToString(TestObj::Confidence enumerationValue)
 
 template<> JSString* convertEnumerationToJS(VM& vm, TestObj::Confidence enumerationValue)
 {
-    return jsStringWithCache(vm, convertEnumerationToString(enumerationValue));
+    return jsStringWithCache(vm, convertEnumerationToString(enumerationValue).impl());
 }
 
 template<> std::optional<TestObj::Confidence> parseEnumerationFromString<TestObj::Confidence>(const String& stringValue)
@@ -549,7 +549,7 @@ String convertEnumerationToString(TestObj::EnumWithMissingValueDefault enumerati
 
 template<> JSString* convertEnumerationToJS(VM& vm, TestObj::EnumWithMissingValueDefault enumerationValue)
 {
-    return jsStringWithCache(vm, convertEnumerationToString(enumerationValue));
+    return jsStringWithCache(vm, convertEnumerationToString(enumerationValue).impl());
 }
 
 template<> std::optional<TestObj::EnumWithMissingValueDefault> parseEnumerationFromString<TestObj::EnumWithMissingValueDefault>(const String& stringValue)
@@ -594,7 +594,7 @@ String convertEnumerationToString(TestObj::EnumWithInvalidValueDefault enumerati
 
 template<> JSString* convertEnumerationToJS(VM& vm, TestObj::EnumWithInvalidValueDefault enumerationValue)
 {
-    return jsStringWithCache(vm, convertEnumerationToString(enumerationValue));
+    return jsStringWithCache(vm, convertEnumerationToString(enumerationValue).impl());
 }
 
 template<> std::optional<TestObj::EnumWithInvalidValueDefault> parseEnumerationFromString<TestObj::EnumWithInvalidValueDefault>(const String& stringValue)
@@ -639,7 +639,7 @@ String convertEnumerationToString(TestObj::EnumWithMissingAndInvalidValueDefault
 
 template<> JSString* convertEnumerationToJS(VM& vm, TestObj::EnumWithMissingAndInvalidValueDefault enumerationValue)
 {
-    return jsStringWithCache(vm, convertEnumerationToString(enumerationValue));
+    return jsStringWithCache(vm, convertEnumerationToString(enumerationValue).impl());
 }
 
 template<> std::optional<TestObj::EnumWithMissingAndInvalidValueDefault> parseEnumerationFromString<TestObj::EnumWithMissingAndInvalidValueDefault>(const String& stringValue)
@@ -684,7 +684,7 @@ String convertEnumerationToString(TestObj::EnumWithMissingValueDefaultNoQuotes e
 
 template<> JSString* convertEnumerationToJS(VM& vm, TestObj::EnumWithMissingValueDefaultNoQuotes enumerationValue)
 {
-    return jsStringWithCache(vm, convertEnumerationToString(enumerationValue));
+    return jsStringWithCache(vm, convertEnumerationToString(enumerationValue).impl());
 }
 
 template<> std::optional<TestObj::EnumWithMissingValueDefaultNoQuotes> parseEnumerationFromString<TestObj::EnumWithMissingValueDefaultNoQuotes>(const String& stringValue)
@@ -729,7 +729,7 @@ String convertEnumerationToString(TestObj::EnumWithMissingValueDefaultAsEmptyVal
 
 template<> JSString* convertEnumerationToJS(VM& vm, TestObj::EnumWithMissingValueDefaultAsEmptyValue enumerationValue)
 {
-    return jsStringWithCache(vm, convertEnumerationToString(enumerationValue));
+    return jsStringWithCache(vm, convertEnumerationToString(enumerationValue).impl());
 }
 
 template<> std::optional<TestObj::EnumWithMissingValueDefaultAsEmptyValue> parseEnumerationFromString<TestObj::EnumWithMissingValueDefaultAsEmptyValue>(const String& stringValue)
@@ -774,7 +774,7 @@ String convertEnumerationToString(TestObj::EnumWithMissingValueDefaultNotInEnumV
 
 template<> JSString* convertEnumerationToJS(VM& vm, TestObj::EnumWithMissingValueDefaultNotInEnumValues enumerationValue)
 {
-    return jsStringWithCache(vm, convertEnumerationToString(enumerationValue));
+    return jsStringWithCache(vm, convertEnumerationToString(enumerationValue).impl());
 }
 
 template<> std::optional<TestObj::EnumWithMissingValueDefaultNotInEnumValues> parseEnumerationFromString<TestObj::EnumWithMissingValueDefaultNotInEnumValues>(const String& stringValue)

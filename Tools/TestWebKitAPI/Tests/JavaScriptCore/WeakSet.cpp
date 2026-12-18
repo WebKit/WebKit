@@ -243,7 +243,7 @@ protected:
     {
         HashMap<WeakSet*, Vector<JSCell*>> cellsByWeakSet;
         for (unsigned i = 0; i < stringCount; ++i) {
-            JSC::JSString* string = jsString(vm(), makeString("weak-set-test-"_s, i));
+            JSC::JSString* string = jsString(vm(), makeString("weak-set-test-"_s, i).releaseImpl());
             m_roots.append(Strong<JSC::JSString>(vm(), string));
             cellsByWeakSet.add(&string->cellContainer().weakSet(), Vector<JSCell*> { }).iterator->value.append(string);
         }

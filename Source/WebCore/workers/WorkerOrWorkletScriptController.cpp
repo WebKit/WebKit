@@ -339,7 +339,7 @@ auto WorkerOrWorkletScriptController::evaluate(const ScriptSourceCode& sourceCod
             String genericErrorMessage { "Script error."_s };
             if (returnedExceptionMessage)
                 *returnedExceptionMessage = genericErrorMessage;
-            returnedException = JSC::Exception::create(vm, createError(&globalObject, genericErrorMessage));
+            returnedException = JSC::Exception::create(vm, createError(&globalObject, genericErrorMessage.impl()));
         }
 
         return isParseErrorForThisSource ? ParseResult::Failed : ParseResult::Succeeded;

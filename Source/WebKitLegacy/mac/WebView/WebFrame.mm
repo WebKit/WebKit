@@ -744,7 +744,7 @@ static RetainPtr<NSURL> createUniqueWebDataURL();
     auto* lexicalGlobalObject = protect(_private->coreFrame->script())->globalObject(WebCore::mainThreadNormalWorldSingleton());
     JSC::JSLockHolder lock(lexicalGlobalObject);
 #endif
-    return result.toWTFString(lexicalGlobalObject).createNSString().autorelease();
+    return createNSString(result.toWTFString(lexicalGlobalObject)).autorelease();
 }
 
 - (NSRect)_caretRectAtPosition:(const WebCore::Position&)pos affinity:(NSSelectionAffinity)affinity
@@ -2111,7 +2111,7 @@ NODELETE static WebFrameLoadType toWebFrameLoadType(WebCore::FrameLoadType frame
 
     auto* lexicalGlobalObject = anyWorldGlobalObject;
     JSC::JSLockHolder lock(lexicalGlobalObject);
-    return result.toWTFString(lexicalGlobalObject).createNSString().autorelease();
+    return createNSString(result.toWTFString(lexicalGlobalObject)).autorelease();
 }
 
 - (JSGlobalContextRef)_globalContextForScriptWorld:(WebScriptWorld *)world

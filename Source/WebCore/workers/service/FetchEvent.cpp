@@ -146,7 +146,7 @@ void FetchEvent::promiseIsSettled()
 {
     Ref respondPromise = *m_respondPromise;
     if (respondPromise->status() == DOMPromise::Status::Rejected) {
-        auto reason = respondPromise->result().toWTFString(respondPromise->globalObject());
+        String reason = respondPromise->result().toWTFString(respondPromise->globalObject());
         respondWithError(createResponseError(m_request->url(), reason, ResourceError::IsSanitized::Yes));
         return;
     }

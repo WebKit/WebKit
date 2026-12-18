@@ -179,7 +179,7 @@ JSValue convertToJSValue(JSGlobalObject& lexicalGlobalObject, JSDOMGlobalObject&
             return jsNumber(purifyNaN(value));
         },
         [&](const String& value) -> JSValue {
-            return jsStringWithCache(lexicalGlobalObject.vm(), value);
+            return jsStringWithCache(lexicalGlobalObject.vm(), value.impl());
         },
         [&](const Vector<bool>& values) -> JSValue {
             MarkedArgumentBuffer list;

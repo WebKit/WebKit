@@ -69,7 +69,7 @@ JSValue WebInjectedScriptHost::subtype(JSGlobalObject* exec, JSValue value)
 static JSObject* constructInternalProperty(VM& vm, JSGlobalObject* exec, const String& name, JSValue value)
 {
     auto* object = JSC::constructEmptyObject(exec);
-    object->putDirect(vm, JSC::Identifiers::nameAtom(), jsString(vm, name));
+    object->putDirect(vm, JSC::Identifiers::nameAtom(), jsString(vm, name.impl()));
     object->putDirect(vm, JSC::Identifiers::valueAtom(), value);
     return object;
 }
@@ -82,22 +82,22 @@ static JSObject* objectForPaymentOptions(VM& vm, JSGlobalObject* exec, const Pay
     object->putDirect(vm, JSC::Identifiers::requestPayerEmailAtom(), jsBoolean(paymentOptions.requestPayerEmail));
     object->putDirect(vm, JSC::Identifiers::requestPayerPhoneAtom(), jsBoolean(paymentOptions.requestPayerPhone));
     object->putDirect(vm, JSC::Identifiers::requestShippingAtom(), jsBoolean(paymentOptions.requestShipping));
-    object->putDirect(vm, JSC::Identifiers::shippingTypeAtom(), jsNontrivialString(vm, convertEnumerationToString(paymentOptions.shippingType)));
+    object->putDirect(vm, JSC::Identifiers::shippingTypeAtom(), jsNontrivialString(vm, convertEnumerationToString(paymentOptions.shippingType).impl()));
     return object;
 }
 
 static JSObject* objectForPaymentCurrencyAmount(VM& vm, JSGlobalObject* exec, const PaymentCurrencyAmount& paymentCurrencyAmount)
 {
     auto* object = JSC::constructEmptyObject(exec);
-    object->putDirect(vm, JSC::Identifiers::currencyAtom(), jsString(vm, paymentCurrencyAmount.currency));
-    object->putDirect(vm, JSC::Identifiers::valueAtom(), jsString(vm, paymentCurrencyAmount.value));
+    object->putDirect(vm, JSC::Identifiers::currencyAtom(), jsString(vm, paymentCurrencyAmount.currency.impl()));
+    object->putDirect(vm, JSC::Identifiers::valueAtom(), jsString(vm, paymentCurrencyAmount.value.impl()));
     return object;
 }
 
 static JSObject* objectForPaymentItem(VM& vm, JSGlobalObject* exec, const PaymentItem& paymentItem)
 {
     auto* object = JSC::constructEmptyObject(exec);
-    object->putDirect(vm, JSC::Identifiers::labelAtom(), jsString(vm, paymentItem.label));
+    object->putDirect(vm, JSC::Identifiers::labelAtom(), jsString(vm, paymentItem.label.impl()));
     object->putDirect(vm, JSC::Identifiers::amountAtom(), objectForPaymentCurrencyAmount(vm, exec, paymentItem.amount));
     object->putDirect(vm, JSC::Identifiers::pendingAtom(), jsBoolean(paymentItem.pending));
     return object;
@@ -106,8 +106,8 @@ static JSObject* objectForPaymentItem(VM& vm, JSGlobalObject* exec, const Paymen
 static JSObject* objectForPaymentShippingOption(VM& vm, JSGlobalObject* exec, const PaymentShippingOption& paymentShippingOption)
 {
     auto* object = JSC::constructEmptyObject(exec);
-    object->putDirect(vm, JSC::Identifiers::idAtom(), jsString(vm, paymentShippingOption.id));
-    object->putDirect(vm, JSC::Identifiers::labelAtom(), jsString(vm, paymentShippingOption.label));
+    object->putDirect(vm, JSC::Identifiers::idAtom(), jsString(vm, paymentShippingOption.id.impl()));
+    object->putDirect(vm, JSC::Identifiers::labelAtom(), jsString(vm, paymentShippingOption.label.impl()));
     object->putDirect(vm, JSC::Identifiers::amountAtom(), objectForPaymentCurrencyAmount(vm, exec, paymentShippingOption.amount));
     object->putDirect(vm, JSC::Identifiers::selectedAtom(), jsBoolean(paymentShippingOption.selected));
     return object;
@@ -116,7 +116,7 @@ static JSObject* objectForPaymentShippingOption(VM& vm, JSGlobalObject* exec, co
 static JSObject* objectForPaymentDetailsModifier(VM& vm, JSGlobalObject* exec, const PaymentDetailsModifier& modifier)
 {
     auto* object = JSC::constructEmptyObject(exec);
-    object->putDirect(vm, JSC::Identifiers::supportedMethodsAtom(), jsString(vm, modifier.supportedMethods));
+    object->putDirect(vm, JSC::Identifiers::supportedMethodsAtom(), jsString(vm, modifier.supportedMethods.impl()));
     if (modifier.total)
         object->putDirect(vm, JSC::Identifiers::totalAtom(), objectForPaymentItem(vm, exec, *modifier.total));
     if (!modifier.additionalDisplayItems.isEmpty()) {
@@ -131,7 +131,7 @@ static JSObject* objectForPaymentDetailsModifier(VM& vm, JSGlobalObject* exec, c
 static JSObject* objectForPaymentDetails(VM& vm, JSGlobalObject* exec, const PaymentDetailsInit& paymentDetails)
 {
     auto* object = JSC::constructEmptyObject(exec);
-    object->putDirect(vm, JSC::Identifiers::idAtom(), jsString(vm, paymentDetails.id));
+    object->putDirect(vm, JSC::Identifiers::idAtom(), jsString(vm, paymentDetails.id.impl()));
     object->putDirect(vm, JSC::Identifiers::totalAtom(), objectForPaymentItem(vm, exec, paymentDetails.total));
     if (paymentDetails.displayItems) {
         auto* displayItems = constructEmptyArray(exec, nullptr);
@@ -222,7 +222,7 @@ JSValue WebInjectedScriptHost::getInternalProperties(VM& vm, JSGlobalObject* exe
 
         String name = worker->name();
         if (!name.isEmpty())
-            array->putDirectIndex(exec, index++, constructInternalProperty(vm, exec, "name"_s, jsString(vm, WTF::move(name))));
+            array->putDirectIndex(exec, index++, constructInternalProperty(vm, exec, "name"_s, jsString(vm, name.releaseImpl())));
 
         array->putDirectIndex(exec, index++, constructInternalProperty(vm, exec, "terminated"_s, jsBoolean(worker->wasTerminated())));
 

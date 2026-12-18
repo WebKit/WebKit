@@ -37,7 +37,7 @@ template<>
 struct DirectConverter<IDLDOMString> {
     static String directConvert(JSC::JSGlobalObject& lexicalGlobalObject, JSC::JSString* string)
     {
-        return string->value(&lexicalGlobalObject);
+        return String { string->value(&lexicalGlobalObject)->get() };
     }
 };
 

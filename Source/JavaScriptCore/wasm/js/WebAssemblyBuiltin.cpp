@@ -594,7 +594,7 @@ DEFINE_BUILTIN_IMPLEMENTATION(jsstring, fromCodePoint, JSGlobalObject* globalObj
     auto codePoint = static_cast<char32_t>(arg);
     if (codePoint > 0x10ffff) [[unlikely]]
         THROW_ILLEGAL_ARGUMENT_EXCEPTION;
-    JSValue result = JSValue(jsString(globalObject->vm(), makeString(codePoint)));
+    JSValue result = JSValue(jsString(globalObject->vm(), makeString(codePoint).releaseImpl()));
     RELEASE_AND_RETURN(scope, JSValue::encode(result));
 }
 

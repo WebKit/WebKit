@@ -55,7 +55,7 @@ void InternalFunction::finishCreation(VM& vm, unsigned length, const String& nam
 {
     Base::finishCreation(vm);
 
-    JSString* nameString = jsString(vm, name);
+    JSString* nameString = jsString(vm, name.impl());
     m_originalName.set(vm, this, nameString);
     // The enumeration order is length followed by name. So, we make sure to add the properties in that order.
     if (nameAdditionMode == PropertyAdditionMode::WithStructureTransition) {
@@ -87,11 +87,10 @@ String InternalFunction::name()
 {
 #if ASSERT_ENABLED
     auto gcOwnedData = m_originalName->tryGetValue();
-    const String& name = gcOwnedData;
-    ASSERT(name); // m_originalName was built from a String, and hence, there is no rope to resolve.
-    return name;
+    ASSERT(gcOwnedData->get()); // m_originalName was built from a String, and hence, there is no rope to resolve.
+    return gcOwnedData->get();
 #else
-    return m_originalName->tryGetValue();
+    return String { m_originalName->tryGetValue()->get() };
 #endif
 }
 
@@ -100,7 +99,7 @@ String InternalFunction::displayName(VM& vm)
     JSValue displayName = getDirect(vm, Identifiers::displayNameAtom());
     
     if (displayName && isJSString(displayName))
-        return asString(displayName)->tryGetValue();
+        return String { asString(displayName)->tryGetValue()->get() };
     
     return String();
 }

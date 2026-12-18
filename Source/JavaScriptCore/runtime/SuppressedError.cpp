@@ -40,7 +40,7 @@ ErrorInstance* createSuppressedError(JSGlobalObject* globalObject, VM& vm, Struc
     String messageString = message.isUndefined() ? String() : message.toWTFString(globalObject);
     RETURN_IF_EXCEPTION(scope, nullptr);
 
-    auto* suppressedError = ErrorInstance::create(vm, structure, messageString, JSValue(), appender, type, ErrorType::SuppressedError, useCurrentFrame);
+    auto* suppressedError = ErrorInstance::create(vm, structure, messageString.impl(), JSValue(), appender, type, ErrorType::SuppressedError, useCurrentFrame);
 
     suppressedError->putDirect(vm, Identifiers::errorAtom(), error, static_cast<unsigned>(PropertyAttribute::DontEnum));
     RETURN_IF_EXCEPTION(scope, nullptr);

@@ -157,7 +157,7 @@ ALWAYS_INLINE String makeNameWithOutOfMemoryCheck(JSGlobalObject* globalObject, 
 {
     String name = tryMakeString(strings...);
     if (!name) [[unlikely]] {
-        throwOutOfMemoryError(globalObject, throwScope, makeString(messagePrefix, "name is too long"_s));
+        throwOutOfMemoryError(globalObject, throwScope, makeString(messagePrefix, "name is too long"_s).impl());
         return String();
     }
     return name;
@@ -200,7 +200,7 @@ inline JSString* JSFunction::originalName(JSGlobalObject* globalObject)
         name = makeNameWithOutOfMemoryCheck(globalObject, scope, "Setter "_s, "set "_s, name);
         RETURN_IF_EXCEPTION(scope, { });
     }
-    return jsString(vm, WTF::move(name));
+    return jsString(vm, WTF::move(name).impl());
 }
 
 inline bool JSFunction::canAssumeNameAndLengthAreOriginal(VM&)

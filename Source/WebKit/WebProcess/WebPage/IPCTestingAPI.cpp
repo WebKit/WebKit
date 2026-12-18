@@ -484,13 +484,13 @@ private:
 static JSValueRef createError(JSContextRef context, const String& message)
 {
     JSC::JSLockHolder lock(toJS(context)->vm());
-    return toRef(JSC::createError(toJS(context), message));
+    return toRef(JSC::createError(toJS(context), message.impl()));
 }
 
 static JSValueRef createTypeError(JSContextRef context, const String& message)
 {
     JSC::JSLockHolder lock(toJS(context)->vm());
-    return toRef(JSC::createTypeError(toJS(context), message));
+    return toRef(JSC::createTypeError(toJS(context), message.impl()));
 }
 
 static JSValueRef createErrorFromIPCError(JSContextRef context, IPC::Error error)
@@ -2407,7 +2407,7 @@ static bool encodeArgument(IPC::Encoder& encoder, JSContextRef context, JSValueR
         auto string = jsValue.toWTFString(globalObject);
         if (scope.exception())
             return false;
-        encoder << URL { string.impl() };
+        encoder << URL { string.get() };
         return true;
     }
 
@@ -2419,7 +2419,7 @@ static bool encodeArgument(IPC::Encoder& encoder, JSContextRef context, JSValueR
         auto string = jsValue.toWTFString(globalObject);
         if (scope.exception())
             return false;
-        encoder << WebCore::RegistrableDomain { URL { string.impl() } };
+        encoder << WebCore::RegistrableDomain { URL { string.get() } };
         return true;
     }
 
@@ -2798,10 +2798,10 @@ JSValueRef JSIPC::serializedTypeInfo(JSContextRef context, JSObjectRef thisObjec
             JSC::JSObject* entry = JSC::constructEmptyObject(globalObject, globalObject->objectPrototype());
             RETURN_IF_EXCEPTION(scope, JSValueMakeUndefined(context));
 
-            entry->putDirect(vm, JSC::Identifiers::typeAtom(), JSC::jsString(vm, String(type.members[i].type)));
+            entry->putDirect(vm, JSC::Identifiers::typeAtom(), JSC::jsString(vm, String(type.members[i].type).releaseImpl()));
             RETURN_IF_EXCEPTION(scope, JSValueMakeUndefined(context));
 
-            entry->putDirect(vm, JSC::Identifiers::nameAtom(), JSC::jsString(vm, String(type.members[i].name)));
+            entry->putDirect(vm, JSC::Identifiers::nameAtom(), JSC::jsString(vm, String(type.members[i].name).releaseImpl()));
             RETURN_IF_EXCEPTION(scope, JSValueMakeUndefined(context));
 
             membersArray->putDirectIndex(globalObject, i, entry);
@@ -2852,7 +2852,7 @@ JSValueRef JSIPC::serializedEnumInfo(JSContextRef context, JSObjectRef thisObjec
             valueObject->putDirect(vm, JSC::Identifiers::valueAtom(), JSC::jsNumber(valueInfo.value));
             RETURN_IF_EXCEPTION(scope, JSValueMakeUndefined(context));
 
-            valueObject->putDirect(vm, JSC::Identifiers::nameAtom(), JSC::jsString(vm, String(valueInfo.name)));
+            valueObject->putDirect(vm, JSC::Identifiers::nameAtom(), JSC::jsString(vm, String(valueInfo.name).releaseImpl()));
             RETURN_IF_EXCEPTION(scope, JSValueMakeUndefined(context));
 
             valueMapArray->putDirectIndex(globalObject, i, valueObject);
@@ -3009,10 +3009,10 @@ static JSC::JSValue createJSArrayForArgumentDescriptions(JSC::JSGlobalObject* gl
         argumentsArray->putDirectIndex(globalObject, argumentIndex, jsDescriptions);
         RETURN_IF_EXCEPTION(scope, JSC::jsTDZValue());
 
-        jsDescriptions->putDirect(vm, JSC::Identifiers::nameAtom(), JSC::jsString(vm, String::fromLatin1(description.name)));
+        jsDescriptions->putDirect(vm, JSC::Identifiers::nameAtom(), JSC::jsString(vm, String::fromLatin1(description.name).releaseImpl()));
         RETURN_IF_EXCEPTION(scope, JSC::jsTDZValue());
 
-        jsDescriptions->putDirect(vm, JSC::Identifiers::typeAtom(), JSC::jsString(vm, String::fromLatin1(description.type)));
+        jsDescriptions->putDirect(vm, JSC::Identifiers::typeAtom(), JSC::jsString(vm, String::fromLatin1(description.type).releaseImpl()));
         RETURN_IF_EXCEPTION(scope, JSC::jsTDZValue());
     }
     return argumentsArray;
@@ -3064,10 +3064,10 @@ JSValueRef JSIPC::messages(JSContextRef context, JSObjectRef thisObject, JSStrin
         dictionary->putDirect(vm, isSyncIdent, JSC::jsBoolean(messageIsSync(name)));
         RETURN_IF_EXCEPTION(scope, JSValueMakeUndefined(context));
 
-        dictionary->putDirect(vm, dispatchedFromIdent, JSC::jsString(vm, String(dispatchedFrom(name))));
+        dictionary->putDirect(vm, dispatchedFromIdent, JSC::jsString(vm, String(dispatchedFrom(name)).releaseImpl()));
         RETURN_IF_EXCEPTION(scope, JSValueMakeUndefined(context));
 
-        dictionary->putDirect(vm, dispatchedToIdent, JSC::jsString(vm, String(dispatchedTo(name))));
+        dictionary->putDirect(vm, dispatchedToIdent, JSC::jsString(vm, String(dispatchedTo(name)).releaseImpl()));
         RETURN_IF_EXCEPTION(scope, JSValueMakeUndefined(context));
 
         dictionary->putDirect(vm, isAsyncReplyIdent, JSC::jsBoolean(messageIsReplyToAsyncWithReply(name)));
@@ -3183,7 +3183,7 @@ JSC::JSObject* JSMessageListener::jsDescriptionFromDecoder(JSC::JSGlobalObject* 
     jsResult->putDirect(vm, JSC::Identifiers::nameAtom(), JSC::JSValue(static_cast<unsigned>(decoder.messageName())));
     RETURN_IF_EXCEPTION(scope, nullptr);
 
-    jsResult->putDirect(vm, JSC::Identifiers::descriptionAtom(), JSC::jsString(vm, String::fromLatin1(IPC::description(decoder.messageName()))));
+    jsResult->putDirect(vm, JSC::Identifiers::descriptionAtom(), JSC::jsString(vm, String::fromLatin1(IPC::description(decoder.messageName())).releaseImpl()));
     RETURN_IF_EXCEPTION(scope, nullptr);
 
     jsResult->putDirect(vm, JSC::Identifiers::destinationIDAtom(), JSC::JSValue(decoder.destinationID()));
