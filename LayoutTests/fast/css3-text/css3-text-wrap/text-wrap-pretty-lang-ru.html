@@ -1,0 +1,23 @@
+<!DOCTYPE html>
+<link rel="help" href="https://drafts.csswg.org/css-text-4/#languages">
+<style>
+.cover {
+    position: absolute;
+    margin-left: 20px;
+    width: 100px;
+    height: 100px;
+    background-color: green;
+}
+.text {
+    width: 100px;
+    font: 10px/1 Ahem;
+    color: transparent;
+    text-wrap-style: pretty;
+}
+.last-word {
+    background-color: red;
+}
+</style>
+<p>Test passes if there is a filled green square and <strong>no red</strong>.</p>
+<div class="cover"></div>
+<div class="text" lang="ru">aaaa bbbb cccc dddd <span class="last-word">x</span></div>
