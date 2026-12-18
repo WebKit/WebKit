@@ -2288,6 +2288,7 @@ set(WebCore_PRIVATE_FRAMEWORK_HEADERS
     platform/ThreadTimers.h
     platform/Timer.h
     platform/TouchAction.h
+    platform/TouchpadScrollResampler.h
     platform/TrackInfo.h
     platform/UserActivity.h
     platform/UserAgent.h

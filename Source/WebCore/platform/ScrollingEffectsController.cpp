@@ -41,6 +41,7 @@
 
 #if ENABLE(KINETIC_SCROLLING) && !PLATFORM(MAC)
 #include "ScrollAnimationKinetic.h"
+#include "TouchpadScrollResampler.h"
 #endif
 
 #if HAVE(RUBBER_BANDING)
@@ -58,6 +59,10 @@ ScrollingEffectsController::ScrollingEffectsController(ScrollingEffectsControlle
 
 void ScrollingEffectsController::animationCallback(MonotonicTime currentTime)
 {
+#if ENABLE(KINETIC_SCROLLING) && !PLATFORM(MAC)
+    applyTouchpadResampling(currentTime);
+#endif
+
     if (m_currentAnimation) {
         if (CheckedRef currentAnimation = *m_currentAnimation; currentAnimation->isActive())
             currentAnimation->serviceAnimation(currentTime);
@@ -74,6 +79,9 @@ void ScrollingEffectsController::animationCallback(MonotonicTime currentTime)
 void ScrollingEffectsController::startOrStopAnimationCallbacks()
 {
     bool needsCallbacks = m_isAnimatingRubberBand || m_isAnimatingKeyboardScrolling || m_currentAnimation;
+#if ENABLE(KINETIC_SCROLLING) && !PLATFORM(MAC)
+    needsCallbacks |= m_touchpadResampler && m_touchpadResampler->isActive();
+#endif
     if (needsCallbacks == m_isRunningAnimatingCallback)
         return;
 
@@ -334,8 +342,32 @@ float ScrollingEffectsController::adjustedScrollDestination(ScrollEventAxis axis
 
 #if !PLATFORM(MAC)
 #if ENABLE(KINETIC_SCROLLING)
+void ScrollingEffectsController::applyTouchpadResampling(MonotonicTime currentTime)
+{
+    if (!m_touchpadResampler || !m_touchpadResampler->isActive())
+        return;
+    auto step = m_touchpadResampler->frame(currentTime);
+    if (!step.isZero())
+        m_client.immediateScrollBy(step);
+}
+
+void ScrollingEffectsController::finishTouchpadResampling()
+{
+    if (!m_touchpadResampler || !m_touchpadResampler->isActive())
+        return;
+    auto rest = m_touchpadResampler->finish();
+    if (!rest.isZero())
+        m_client.immediateScrollBy(rest);
+    startOrStopAnimationCallbacks();
+}
+
 bool ScrollingEffectsController::processWheelEventForKineticScrolling(const PlatformWheelEvent& event)
 {
+    // Anything but the next touchpad movement ends a resampled drag: put the
+    // content where the fingers left it before a glide or another scroll.
+    if (!event.hasPreciseScrollingDeltas() || event.isEndOfNonMomentumScroll() || event.isTransitioningToMomentumScroll())
+        finishTouchpadResampling();
+
     if (CheckedPtr kineticAnimation = dynamicDowncast<ScrollAnimationKinetic>(m_currentAnimation.get())) {
         m_previousKineticAnimationInfo.startTime = kineticAnimation->startTime();
         m_previousKineticAnimationInfo.initialOffset = kineticAnimation->initialOffset();
@@ -481,6 +513,20 @@ bool ScrollingEffectsController::handleWheelEvent(const PlatformWheelEvent& whee
     if (m_client.scrollAnimationEnabled() && !m_inScrollGesture) {
         if (!retargetAnimatedScrollBy({ deltaX, deltaY }))
             startAnimatedScrollToDestination(scrollOffset, scrollOffset + FloatSize { deltaX, deltaY });
+        return true;
+    }
+#endif
+
+#if ENABLE(KINETIC_SCROLLING)
+    // Touchpad drags: spread the movement over display frames instead of
+    // applying each event as it arrives (see TouchpadScrollResampler).
+    if (m_client.scrollAnimationEnabled() && m_inScrollGesture && !usesScrollSnap()) {
+        if (!m_touchpadResampler)
+            m_touchpadResampler = makeUnique<TouchpadScrollResampler>();
+        auto delta = m_touchpadResampler->addEvent(wheelEvent.timestamp(), { deltaX, deltaY }, MonotonicTime::now());
+        if (!delta.isZero())
+            m_client.immediateScrollBy(delta);
+        startOrStopAnimationCallbacks();
         return true;
     }
 #endif
