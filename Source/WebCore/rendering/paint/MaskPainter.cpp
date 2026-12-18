@@ -116,7 +116,7 @@ void MaskPainter::paintMaskImages(const LayoutRect& paintRect)
 
     if (allMaskImagesLoaded) {
         BackgroundPainter { m_renderer, m_paintInfo }.paintFillLayers(Color(), style->maskLayers(), style->usedZoomForLength(), paintRect, BleedAvoidance::None, compositeOp);
-        BorderPainter { m_renderer, m_paintInfo }.paintNinePieceImage(paintRect, m_renderer->usedStyle(), style->maskBorder(), compositeOp);
+        BorderPainter { m_box, m_paintInfo }.paintNinePieceImage(paintRect, m_renderer->usedStyle(), style->maskBorder(), compositeOp);
     }
 
     if (pushTransparencyLayer)

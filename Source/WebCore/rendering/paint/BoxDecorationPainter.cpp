@@ -137,7 +137,7 @@ void BoxDecorationPainter::paintBoxDecorations()
             borderOrBackgroundPaintingIsNeeded = theme.paint(m_renderer, m_paintInfo, paintRect);
     }
 
-    BorderPainter borderPainter { m_renderer, m_paintInfo };
+    BorderPainter borderPainter { m_box, m_paintInfo };
 
     if (borderOrBackgroundPaintingIsNeeded) {
         if (bleedAvoidance == BleedAvoidance::BackgroundOverBorder)
@@ -237,7 +237,7 @@ void BoxDecorationPainter::paintTableDecorations(const RenderTable& table)
     backgroundPainter.paintBoxShadow(rect, table.usedStyle(), Style::ShadowStyle::Inset);
 
     if (table.style().border().hasVisibleBorderDecoration() && !table.collapseBorders())
-        BorderPainter { table, m_paintInfo }.paintBorder(rect, table.usedStyle());
+        BorderPainter { m_box, m_paintInfo }.paintBorder(rect, table.usedStyle());
 
     if (bleedAvoidance == BleedAvoidance::UseTransparencyLayer)
         m_paintInfo.context().endTransparencyLayer();
@@ -269,7 +269,7 @@ void BoxDecorationPainter::paintTableCellDecorations(const RenderTableCell& cell
     if (!cell.style().border().hasBorder() || table->collapseBorders())
         return;
 
-    BorderPainter borderPainter { cell, m_paintInfo };
+    BorderPainter borderPainter { m_box, m_paintInfo };
     borderPainter.paintBorder(paintRect, cell.usedStyle());
 }
 

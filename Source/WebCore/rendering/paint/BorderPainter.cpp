@@ -30,6 +30,7 @@
 #include "BorderEdge.h"
 #include "BorderShapePainter.h"
 #include "CachedImage.h"
+#include "DisplayIteratorBox.h"
 #include "FloatRoundedRect.h"
 #include "GeometryUtilities.h"
 #include "GraphicsContext.h"
@@ -176,6 +177,11 @@ NODELETE static bool decorationHasAllSimpleEdges(const RectEdges<BorderEdge>& ed
             return false;
     }
     return true;
+}
+
+BorderPainter::BorderPainter(const DisplayIterator::Box& box, const PaintInfo& paintInfo)
+    : BorderPainter(box.renderer(), paintInfo)
+{
 }
 
 BorderPainter::BorderPainter(const RenderElement& renderer, const PaintInfo& paintInfo)

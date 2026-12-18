@@ -70,6 +70,8 @@ public:
     LayoutSize offsetInParent() const;
 
     bool isUnfragmentedBox() const;
+    // A fragment of an inline box on one line.
+    bool isInlineBox() const;
     bool isBlockBox() const;
     bool isReplacedBox() const;
     bool isTableBox() const;
@@ -80,6 +82,8 @@ public:
     LayoutSize borderBoxSize() const;
     LayoutRect borderBoxRect() const { return { { }, borderBoxSize() }; }
     RectEdges<LayoutUnit> borderWidths() const;
+    // The edges this fragment has its share of border and padding on, per 'box-decoration-break'.
+    RectEdges<bool> closedEdges() const;
 
 protected:
     // The boxes so far are all RenderBoxes.
@@ -93,6 +97,7 @@ private:
     friend UnfragmentedBoxIterator boxFor(const LayoutIntegration::InlineContent&, const InlineDisplay::Box&);
     friend UnfragmentedBoxIterator boxInFormattingContextFor(const RenderBlockFlow&, const RenderBox&);
     friend UnfragmentedBoxIterator rootBoxFor(const RenderBox&);
+    friend BoxIterator inlineBoxFor(const LayoutIntegration::InlineContent&, const InlineDisplay::Box&);
 
     Box();
 
@@ -165,9 +170,10 @@ private:
     friend UnfragmentedBoxIterator boxFor(const LayoutIntegration::InlineContent&, const InlineDisplay::Box&);
     friend UnfragmentedBoxIterator boxInFormattingContextFor(const RenderBlockFlow&, const RenderBox&);
     friend UnfragmentedBoxIterator rootBoxFor(const RenderBox&);
+    friend BoxIterator inlineBoxFor(const LayoutIntegration::InlineContent&, const InlineDisplay::Box&);
 
     explicit BoxIterator(const RenderBox& parent);
-    static BoxIterator withoutSiblings(const RenderBox& parent, const RenderBox&);
+    static BoxIterator withoutSiblings(const RenderBox& parent, const RenderBoxModelObject&);
 
     enum class Direction : bool { Forward, Backward };
     // Moves to the first item that is still there, starting from the index.
@@ -210,6 +216,8 @@ TypedBoxIterator<TableRowBox> boxFor(const RenderTableRow&);
 TypedBoxIterator<TableCellBox> boxFor(const RenderTableCell&);
 // The box an atomic inline-level or block-level inline display box is for.
 UnfragmentedBoxIterator boxFor(const LayoutIntegration::InlineContent&, const InlineDisplay::Box&);
+// The fragment of an inline box an inline display box is for. Its parent is the formatting context root.
+BoxIterator inlineBoxFor(const LayoutIntegration::InlineContent&, const InlineDisplay::Box&);
 // A box in the root's inline content that has no inline display box, like a float.
 UnfragmentedBoxIterator boxInFormattingContextFor(const RenderBlockFlow& root, const RenderBox&);
 // A box that isn't reached through its parent, like the box of a layer. It has no offset in a parent and no siblings.

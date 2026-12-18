@@ -32,12 +32,18 @@ namespace WebCore {
 
 class UsedStyle;
 
+namespace DisplayIterator {
+class Box;
+}
+
 namespace Paint {
 
 class BorderShapePainter;
 
 class BorderPainter {
 public:
+    BorderPainter(const DisplayIterator::Box&, const PaintInfo&);
+    // For painting a border shape that isn't a box's own, like an outline or a clip mask.
     BorderPainter(const RenderElement&, const PaintInfo&);
 
     void paintBorder(const LayoutRect&, const UsedStyle&, BleedAvoidance = BleedAvoidance::None, RectEdges<bool> closedEdges = { true }) const;
