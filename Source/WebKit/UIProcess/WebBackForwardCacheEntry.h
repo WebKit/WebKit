@@ -79,6 +79,7 @@ public:
     void setMainFrameURLAndOrigin(URL&& url, WebCore::SecurityOriginData&& origin) { m_mainFrameURLAndOrigin = { { WTF::move(url), WTF::move(origin) } }; }
 
     bool isCachedInPlace() const { return !!m_mainFrameProcess; }
+    FrameProcess* mainFrameProcess() const { return m_mainFrameProcess.get(); }
     void setMainFrameProcess(FrameProcess&);
 
     API::WebsitePolicies* websitePolicies() const LIFETIME_BOUND { return m_websitePolicies.get(); }
