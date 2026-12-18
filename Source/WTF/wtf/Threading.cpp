@@ -39,6 +39,10 @@
 #include <wtf/WTFConfig.h>
 #include <wtf/threads/Signals.h>
 
+#if USE(OPENSSL)
+#include <openssl/crypto.h>
+#endif
+
 #if PLATFORM(COCOA)
 #include <wtf/cocoa/Entitlements.h>
 #include <wtf/darwin/LibraryPathDiagnostics.h>
@@ -493,6 +497,10 @@ void initialize()
 {
     static std::once_flag onceKey;
     std::call_once(onceKey, [] {
+#if USE(OPENSSL) && defined(OPENSSL_INIT_NO_ATEXIT)
+        // Keep OpenSSL usable until the process ends to prevent race with JSC JIT workers.
+        OPENSSL_init_crypto(OPENSSL_INIT_NO_ATEXIT, nullptr);
+#endif
 #if ENABLE(CONJECTURE_ASSERT)
         wtfConjectureAssertIsEnabled = !!getenv("ENABLE_WEBKIT_CONJECTURE_ASSERT");
 #endif
