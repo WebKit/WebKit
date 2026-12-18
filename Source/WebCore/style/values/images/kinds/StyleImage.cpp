@@ -138,7 +138,7 @@ ImageDrawResult Image::drawIntoDestinationImpl(GraphicsContext& context, const I
 
 RefPtr<ImageBuffer> Image::createPatternBufferImpl(GraphicsContext& context, const ImageDrawDescriptor& descriptor, const FloatSize& size, const ScopedLambda<PatternBufferPaint>& paint)
 {
-    RefPtr buffer = context.createAlignedImageBuffer(size);
+    RefPtr buffer = context.createAlignedImageBuffer(size, context.colorSpace());
     if (!buffer)
         return nullptr;
 

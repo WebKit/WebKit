@@ -6879,6 +6879,8 @@
         "web-platform-tests/css/css-images/gradient/gradient-analogous-missing-components-004-ref.html",
         "web-platform-tests/css/css-images/gradient/gradient-decreasing-hue-hsl-ref.html",
         "web-platform-tests/css/css-images/gradient/gradient-decreasing-hue-lch-ref.html",
+        "web-platform-tests/css/css-images/gradient/gradient-display-p3-repeat-008-ref.html",
+        "web-platform-tests/css/css-images/gradient/gradient-display-p3-repeat-ref.html",
         "web-platform-tests/css/css-images/gradient/gradient-eval-001-ref.html",
         "web-platform-tests/css/css-images/gradient/gradient-eval-002-ref.html",
         "web-platform-tests/css/css-images/gradient/gradient-eval-003-ref.html",

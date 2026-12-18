@@ -58,11 +58,14 @@ public:
     const AppleColorFilter& colorFilter() const LIFETIME_BOUND { return m_colorFilter; }
     NODELETE Value& value() const LIFETIME_BOUND { return m_value; }
 
-    NODELETE RefPtr<ImageBuffer> patternBuffer(const ImageDrawDescriptor& descriptor, FloatSize tileSize, FloatSize scaleFactor) const
+    RefPtr<ImageBuffer> patternBuffer(const ImageDrawDescriptor& descriptor, FloatSize tileSize, FloatSize scaleFactor, const ColorSpace& colorSpace) const
     {
-        if (!m_patternBuffer || m_patternTileSize != tileSize || m_patternDrawLuminanceMask != descriptor.drawLuminanceMask || !areEssentiallyEqual(scaleFactor, m_patternScaleFactor))
+        RefPtr patternBuffer = m_patternBuffer;
+        if (!patternBuffer || m_patternTileSize != tileSize || m_patternDrawLuminanceMask != descriptor.drawLuminanceMask || !areEssentiallyEqual(scaleFactor, m_patternScaleFactor))
             return nullptr;
-        return m_patternBuffer;
+        if (patternBuffer->colorSpace() != colorSpace)
+            return nullptr;
+        return patternBuffer;
     }
 
     void setPatternBuffer(Ref<ImageBuffer>&& buffer, const ImageDrawDescriptor& descriptor, FloatSize tileSize, FloatSize scaleFactor)

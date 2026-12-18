@@ -119,7 +119,7 @@ ImageDrawResult FreeformGradientImage::drawAsPattern(GraphicsContext& context, c
 
     auto scaleFactor = context.scaleFactor();
 
-    RefPtr buffer = cached ? cached->patternBuffer(descriptor, size, scaleFactor) : nullptr;
+    RefPtr buffer = cached ? cached->patternBuffer(descriptor, size, scaleFactor, context.colorSpace()) : nullptr;
     if (!buffer) {
         RefPtr newBuffer = createPatternBuffer(context, descriptor, size, [&](GraphicsContext& context) {
             context.drawFreeformGradient(gradient, FloatRect { { }, size });

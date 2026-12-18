@@ -118,7 +118,7 @@ ImageDrawResult MeshGradientImage::drawAsPattern(GraphicsContext& context, const
 
     auto scaleFactor = context.scaleFactor();
 
-    RefPtr buffer = cached ? cached->patternBuffer(descriptor, size, scaleFactor) : nullptr;
+    RefPtr buffer = cached ? cached->patternBuffer(descriptor, size, scaleFactor, context.colorSpace()) : nullptr;
     if (!buffer) {
         RefPtr newBuffer = createPatternBuffer(context, descriptor, size, [&](GraphicsContext& context) {
             context.drawMeshGradient(gradient, FloatRect { { }, size });

@@ -145,7 +145,7 @@ ImageDrawResult GradientImage::drawAsPattern(GraphicsContext& context, const Ren
 
     auto scaleFactor = context.scaleFactor();
 
-    RefPtr buffer = cached ? cached->patternBuffer(descriptor, adjustedSize, scaleFactor) : nullptr;
+    RefPtr buffer = cached ? cached->patternBuffer(descriptor, adjustedSize, scaleFactor, context.colorSpace()) : nullptr;
     if (!buffer) {
         RefPtr newBuffer = createPatternBuffer(context, descriptor, adjustedSize, [&](GraphicsContext& context) {
             context.fillRect(FloatRect { { }, adjustedSize }, gradient);
