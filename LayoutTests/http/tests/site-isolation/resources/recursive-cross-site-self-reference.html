@@ -1,0 +1,18 @@
+<body>
+<script>
+const depth = parseInt(location.hash.substring(1));
+top.postMessage("loaded depth " + depth, "*");
+if (depth < 6) {
+    const host = location.hostname == "localhost" ? "127.0.0.1" : "localhost";
+    const iframe = document.createElement("iframe");
+    iframe.src = `http://${host}:8000/site-isolation/resources/recursive-cross-site-self-reference.html#${depth + 1}`;
+    document.body.appendChild(iframe);
+    if (depth == 4) {
+        const control = document.createElement("iframe");
+        control.onload = () => top.postMessage("control frame loaded", "*");
+        control.src = `http://${host}:8000/site-isolation/resources/green-background.html`;
+        document.body.appendChild(control);
+    }
+}
+</script>
+</body>

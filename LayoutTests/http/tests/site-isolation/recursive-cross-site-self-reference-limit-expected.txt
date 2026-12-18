@@ -1,0 +1,8 @@
+Tests that a frame can't load a URL that is already loaded by two of its ancestors, even when those ancestors are in other processes.
+
+loaded depth 1
+loaded depth 2
+loaded depth 3
+loaded depth 4
+control frame loaded
+

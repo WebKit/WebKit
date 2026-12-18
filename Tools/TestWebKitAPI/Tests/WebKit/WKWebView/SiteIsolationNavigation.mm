@@ -386,6 +386,48 @@ TEST(SiteIsolation, LoadingCallbacksAndPostMessage)
     });
 }
 
+TEST(SiteIsolation, SelfReferenceLimitAppliesToAncestorsInOtherProcesses)
+{
+    // Each page embeds the other site's page, so the frame tree alternates example.com > webkit.org > example.com > webkit.org.
+    // Only one level of self-reference is allowed, so the webkit.org frame at depth 3 must not be able to load the example.com page a third time.
+    auto pageHTML = [](ASCIILiteral otherPage) {
+        return makeString("<!DOCTYPE html><body><script>"
+            "const depth = parseInt(location.hash.substring(1)) || 0;"
+            "if (window == top) {"
+            "    window.messages = [];"
+            "    addEventListener('message', (event) => window.messages.push(event.data));"
+            "}"
+            "top.postMessage('loaded depth ' + depth, '*');"
+            "if (depth <= 3) {"
+            "    const iframe = document.createElement('iframe');"
+            "    iframe.src = '"_s, otherPage, "#' + (depth + 1);"
+            "    document.body.appendChild(iframe);"
+            "    if (depth == 3)"
+            "        top.postMessage('created iframe at depth 3', '*');"
+            "}"
+            "</script></body>"_s);
+    };
+
+    HTTPServer server({
+        { "/example"_s, { pageHTML("https://webkit.org/webkit"_s) } },
+        { "/webkit"_s, { pageHTML("https://example.com/example"_s) } },
+    }, HTTPServer::Protocol::HttpsProxy);
+
+    auto [webView, navigationDelegate] = siteIsolatedViewAndDelegate(server);
+    [webView loadRequest:[NSURLRequest requestWithURL:[NSURL URLWithString:@"https://example.com/example"]]];
+    [navigationDelegate waitForDidFinishNavigation];
+
+    auto messages = [&] {
+        return [webView stringByEvaluatingJavaScript:@"window.messages.join(',')"];
+    };
+    EXPECT_TRUE(Util::waitFor([&] {
+        return [messages() containsString:@"loaded depth 3"] && [messages() containsString:@"created iframe at depth 3"];
+    }));
+    EXPECT_FALSE(Util::waitFor([&] {
+        return [messages() containsString:@"loaded depth 4"];
+    }, 20));
+}
+
 TEST(SiteIsolation, CancelNavigationResponseCleansUpProvisionalFrame)
 {
     HTTPServer server({

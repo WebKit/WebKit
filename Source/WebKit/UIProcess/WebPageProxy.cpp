@@ -308,6 +308,7 @@
 #include <WebCore/SecurityOrigin.h>
 #include <WebCore/SecurityOriginData.h>
 #include <WebCore/SecurityPolicy.h>
+#include <WebCore/SelfReferenceLimit.h>
 #include <WebCore/SerializedCryptoKeyWrap.h>
 #include <WebCore/SerializedScriptValue.h>
 #include <WebCore/ShareData.h>
@@ -13015,6 +13016,16 @@ RefPtr<FrameState> WebPageProxy::frameStateForBackForwardChildFrame(WebFrameProx
     return frameState;
 }
 
+static bool isProhibitedSelfReferenceAcrossProcesses(const WebFrameProxy& frame, const URL& url)
+{
+    Vector<Ref<WebFrameProxy>> ancestors;
+    for (RefPtr ancestor = frame.parentFrame(); ancestor; ancestor = ancestor->parentFrame())
+        ancestors.append(*ancestor);
+    return WebCore::isProhibitedSelfReference(url, frame.url(), ancestors, [](const Ref<WebFrameProxy>& ancestor) -> const URL& {
+        return ancestor->url();
+    });
+}
+
 static bool isBackForwardItemIdentifierForPage(const std::optional<BackForwardItemIdentifier>& identifier, WebPageProxyIdentifier pageID)
 {
     // The disable switch falls back to accepting whichever item the WebContent process named.
@@ -13093,6 +13104,11 @@ void WebPageProxy::decidePolicyForNavigationAction(Ref<WebProcessProxy>&& proces
     bool fromAPI = request.url() == protectedPageLoadState->pendingAPIRequestURL();
     if (frame.isMainFrame() && protectedPageClient->hasBrowsingWarning() && !(fromAPI || (navigationID && navigationID == protectedPageLoadState->pendingAPIRequest().navigationID))) {
         WEBPAGEPROXY_RELEASE_LOG(Loading, "decidePolicyForNavigationAction: Ignoring navigation because a safe browsing warning is currently shown");
+        return completionHandler(PolicyDecision { isNavigatingToAppBoundDomain() });
+    }
+
+    if (isProhibitedSelfReferenceAcrossProcesses(frame, request.url())) {
+        WEBPAGEPROXY_RELEASE_LOG(Loading, "decidePolicyForNavigationAction: Ignoring navigation because it would load an ancestor frame's URL more than once");
         return completionHandler(PolicyDecision { isNavigatingToAppBoundDomain() });
     }
 

@@ -133,23 +133,6 @@ void HTMLFrameOwnerElement::contentFrameCompositingChanged()
     invalidateRendererState();
 }
 
-bool HTMLFrameOwnerElement::isProhibitedSelfReference(const URL& completeURL) const
-{
-    if (completeURL.isAboutBlank() || completeURL.isAboutSrcDoc())
-        return false;
-    // We allow one level of self-reference because some websites depend on that, but we don't allow more than one.
-    bool foundOneSelfReference = false;
-    for (Ref localFrame : inclusiveAncestorFrames<LocalFrame>(document().frame())) {
-        // Use creationURL() because url() can be changed via History.replaceState() so it's not reliable.
-        if (equalIgnoringFragmentIdentifier(localFrame->document()->creationURL(), completeURL)) {
-            if (foundOneSelfReference)
-                return true;
-            foundOneSelfReference = true;
-        }
-    }
-    return false;
-}
-
 bool SubframeLoadingDisabler::canLoadFrame(HTMLFrameOwnerElement& owner)
 {
     for (RefPtr<ContainerNode> node = owner; node; node = node->parentOrShadowHostNode()) {
