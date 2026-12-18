@@ -39,6 +39,16 @@
 #import <wtf/RetainPtr.h>
 #import <wtf/Vector.h>
 
+@interface MirrorLayerTreeFlippedView : NSView
+@end
+
+@implementation MirrorLayerTreeFlippedView
+- (BOOL)isFlipped
+{
+    return YES;
+}
+@end
+
 namespace TestWebKitAPI {
 
 static constexpr _WKCALayerTreeAsTextOptions mirrorComparisonOptions = _WKCALayerTreeAsTextOptionsRemoteLayersOnly
@@ -60,7 +70,10 @@ public:
         : m_webView(webView)
         , m_window(adoptNS([[NSWindow alloc] initWithContentRect:webView.bounds styleMask:NSWindowStyleMaskBorderless backing:NSBackingStoreBuffered defer:NO]))
     {
-        [m_window contentView].wantsLayer = YES;
+        // Like TabCaptureWindow, the mirror is parented to a flipped view.
+        RetainPtr contentView = adoptNS([[MirrorLayerTreeFlippedView alloc] init]);
+        [contentView setWantsLayer:YES];
+        [m_window setContentView:contentView];
         enable();
     }
 
@@ -242,7 +255,7 @@ TEST(MirrorLayerTree, UpdatesAfterAttaching)
     mirror.expectMatchesPrimaryTree();
 }
 
-TEST(MirrorLayerTree, FlippedSuperlayer)
+TEST(MirrorLayerTree, IgnoresWebViewAncestorsFlipping)
 {
     RetainPtr webView = createMirrorWebView();
     [webView synchronouslyLoadHTMLString:staticContent];
@@ -250,17 +263,23 @@ TEST(MirrorLayerTree, FlippedSuperlayer)
 
     LayerTreeMirror mirror(webView);
     ASSERT_NOT_NULL(mirror.layer());
+    EXPECT_TRUE([mirror.layer() contentsAreFlipped]);
 
-    // Like the layer of a flipped view, a flipped superlayer must not flip the mirror again.
-    RetainPtr flippedLayer = adoptNS([[CALayer alloc] init]);
-    [flippedLayer setGeometryFlipped:YES];
-    [[mirror.layer() superlayer] addSublayer:flippedLayer.get()];
-    [flippedLayer addSublayer:mirror.layer()];
+    // The web view layer ancestors may change their flipping, for instance when Safari moves a background tab web view out of its window.
+    // The primary tree is still laid out with a top-left origin, so the mirror must keep a top-left origin.
+    RetainPtr webViewLayer = [webView layer];
+    bool wasWebViewLayerContentsFlipped = [webViewLayer contentsAreFlipped];
+    bool wasWebViewLayerGeometryFlipped = [webViewLayer isGeometryFlipped];
+    [webViewLayer setGeometryFlipped:!wasWebViewLayerGeometryFlipped];
+    EXPECT_NE([webViewLayer contentsAreFlipped], wasWebViewLayerContentsFlipped);
 
     // The mirror layer geometry is updated with the next commit.
     [webView objectByEvaluatingJavaScript:@"document.getElementById('solid').style.background = 'red'; 1"];
     mirror.expectMatchesPrimaryTree();
-    EXPECT_EQ([mirror.layer() contentsAreFlipped], [[webView layer] contentsAreFlipped]);
+    EXPECT_TRUE([mirror.layer() contentsAreFlipped]);
+    EXPECT_FALSE([mirror.layer() isGeometryFlipped]);
+
+    [webViewLayer setGeometryFlipped:wasWebViewLayerGeometryFlipped];
 }
 
 static NSString *const animationContent = @""

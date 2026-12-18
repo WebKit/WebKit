@@ -53,6 +53,7 @@ public:
 
     const RemoteLayerTreeHost& host() const LIFETIME_BOUND { return m_host; }
 
+    // Must be parented to a layer with flipped contents to align with primary layer.
     CALayer *layer() const;
 
     void willRequestFullState(WebCore::ProcessIdentifier);

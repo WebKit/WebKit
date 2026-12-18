@@ -184,11 +184,6 @@ void RemoteLayerTreeMirror::updateLayerFrom(const RemoteLayerTreeHost& primaryHo
     if (!CGRectEqualToRect(bounds, [m_mirrorRootLayer bounds]))
         [m_mirrorRootLayer setBounds:bounds];
 
-    // The primary root superlayer may inherit its flipping from an ancestor, like the web view layer on macOS. We flip it relative to its superlayer.
-    bool isGeometryFlipped = [primaryRootSuperlayer contentsAreFlipped] != [[m_mirrorRootLayer superlayer] contentsAreFlipped];
-    if (isGeometryFlipped != [m_mirrorRootLayer isGeometryFlipped])
-        [m_mirrorRootLayer setGeometryFlipped:isGeometryFlipped];
-
     auto sublayerTransform = [primaryRootSuperlayer sublayerTransform];
     if (!CATransform3DEqualToTransform(sublayerTransform, [m_mirrorRootLayer sublayerTransform]))
         [m_mirrorRootLayer setSublayerTransform:sublayerTransform];
