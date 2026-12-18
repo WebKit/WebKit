@@ -3453,10 +3453,25 @@ bool WebPageProxy::sendGoToBackForwardItemForFrame(WebBackForwardListFrameItem& 
     }
 
     Ref process = processForTheFrameItem(targetFrame);
+    Ref frameState = [&] -> Ref<FrameState> {
+        if (!targetFrame.parent() || !protect(preferences())->siteIsolationEnabled() || targetFrame.canSendFrameStateToProcess(*this, process))
+            return targetFrame.copyFrameState();
+
+        // Send a stripped-down frame state if the process doesn't host the item's site. The process that the load
+        // continues in gets the full state, see decidePolicyForNavigationAction().
+        Ref itemFrameState = targetFrame.frameState();
+        Ref frameStateToStartLoad = itemFrameState->copyIdentifiersOnly();
+        frameStateToStartLoad->urlString = itemFrameState->urlString;
+        frameStateToStartLoad->originalURLString = itemFrameState->originalURLString;
+        if (RefPtr navigation = m_navigationState->navigation(navigationID))
+            navigation->addFrameSentBackForwardItemWithoutState(*targetFrame.frameID());
+        return frameStateToStartLoad;
+    }();
+
     auto suffixCopy = publicSuffix;
     process->sendWithAsyncReply(Messages::WebPage::GoToBackForwardItem({
         navigationID,
-        targetFrame.copyFrameState(),
+        WTF::move(frameState),
         frameLoadType,
         ShouldTreatAsContinuingLoad::No,
         std::nullopt,
@@ -11533,6 +11548,19 @@ void WebPageProxy::didCommitLoadForFrame(IPC::Connection& connection, FrameIdent
         protect(protect(this->websiteDataStore())->networkProcess())->didCommitMainFrameNavigation(sessionID(), identifier(), WTF::move(committedDomain), WTF::move(previouslyCommittedDomain), restoredFromBackForwardCache);
     }
 
+    // The item of a child frame's back/forward load may have been matched by position or name, which the page
+    // controls. Record the frame's identifier on it only now that the frame has loaded it.
+    if (RefPtr committedNavigation = navigationID ? m_navigationState->navigation(*navigationID) : nullptr; committedNavigation && !frame->isMainFrame()) {
+        if (RefPtr frameState = committedNavigation->backForwardFrameState(); frameState && frameState->frameID == frameID && frameState->itemID && frameState->frameItemID) {
+            if (RefPtr frameItem = WebBackForwardListFrameItem::itemForID(*frameState->itemID, *frameState->frameItemID); frameItem && frameItem->frameID() != frameID) {
+                if (auto oldFrameID = frameItem->frameID())
+                    backForwardList().updateFrameIdentifier(*oldFrameID, frameID);
+                else
+                    frameItem->updateFrameID(frameID);
+            }
+        }
+    }
+
     if (redirectReplaceFrameState) {
         MESSAGE_CHECK_BASE(!frame->isMainFrame(), connection);
         MESSAGE_CHECK_BASE(redirectReplaceFrameState->children.isEmpty(), connection);
@@ -13009,10 +13037,13 @@ RefPtr<FrameState> WebPageProxy::frameStateForBackForwardChildFrame(WebFrameProx
     if (!frameState)
         return nullptr;
 
-    if (auto currentFrameID = frameState->frameID; currentFrameID && *currentFrameID != frame.frameID())
-        backForwardList().updateFrameIdentifier(*currentFrameID, frame.frameID());
+    if (frameState->frameID == frame.frameID())
+        return frameState;
 
-    return frameState;
+    // Don't record this frame's identifier on the item until the frame has loaded it, see didCommitLoadForFrame().
+    Ref frameStateForFrame = frameState->copy();
+    frameStateForFrame->frameID = frame.frameID();
+    return frameStateForFrame;
 }
 
 static bool isBackForwardItemIdentifierForPage(const std::optional<BackForwardItemIdentifier>& identifier, WebPageProxyIdentifier pageID)
@@ -13058,7 +13089,7 @@ void WebPageProxy::decidePolicyForNavigationAction(Ref<WebProcessProxy>&& proces
 
             if (auto navigationID = navigationActionData.navigationID) {
                 if (RefPtr existingNavigation = m_navigationState->navigation(*navigationID))
-                    webProcessHasFrameStateForBackForwardNavigation = existingNavigation->backForwardTraversalWasDispatched();
+                    webProcessHasFrameStateForBackForwardNavigation = existingNavigation->backForwardTraversalWasDispatched() && !existingNavigation->frameWasSentBackForwardItemWithoutState(frame.frameID());
             }
 
             frameStateForBackForwardNavigation = WTF::move(frameState);

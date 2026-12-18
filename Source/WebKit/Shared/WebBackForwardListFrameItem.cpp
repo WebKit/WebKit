@@ -301,6 +301,21 @@ Ref<FrameState> WebBackForwardListFrameItem::copyFrameStateWithChildrenForProces
     return frameState;
 }
 
+bool WebBackForwardListFrameItem::canSendFrameStateToProcess(WebPageProxy& page, WebProcessProxy& process) const
+{
+    // The load of a URL without a site, such as a file: or data: URL, stays in the frame's process.
+    Site urlSite { URL { m_frameState->urlString.impl() } };
+    if (urlSite.isEmpty())
+        return true;
+
+    std::optional<Site> site = m_frameState->hostingSite;
+    // Session state doesn't store the hosting site, so take the site of the
+    // URL of an item restored from a session.
+    if (!site && m_frameState->wasRestoredFromSession)
+        site = WTF::move(urlSite);
+    return site && !site->isEmpty() && processHostsSite(process, protect(page.browsingContextGroup()), *site);
+}
+
 bool WebBackForwardListFrameItem::sharesAncestor(WebBackForwardListFrameItem& frameItem) const
 {
     HashSet<WebCore::BackForwardFrameItemIdentifier> currentAncestors;

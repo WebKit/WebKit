@@ -46,6 +46,7 @@
 #include <WebCore/SecurityOriginData.h>
 #include <WebCore/SubstituteData.h>
 #include <wtf/HashMap.h>
+#include <wtf/HashSet.h>
 #include <wtf/ListHashSet.h>
 #include <wtf/MonotonicTime.h>
 #include <wtf/Ref.h>
@@ -232,6 +233,9 @@ public:
     void setBackForwardTraversalDidCommitInAnyFrame() { m_backForwardTraversalDidCommitInAnyFrame = true; }
     bool backForwardTraversalDidCommitInAnyFrame() const { return m_backForwardTraversalDidCommitInAnyFrame; }
 
+    void addFrameSentBackForwardItemWithoutState(WebCore::FrameIdentifier frameID) { m_framesSentBackForwardItemWithoutState.add(frameID); }
+    bool frameWasSentBackForwardItemWithoutState(WebCore::FrameIdentifier frameID) const { return m_framesSentBackForwardItemWithoutState.contains(frameID); }
+
     void setWebsitePolicies(RefPtr<API::WebsitePolicies>&& policies) { m_websitePolicies = WTF::move(policies); }
     API::WebsitePolicies* websitePolicies() LIFETIME_BOUND { return m_websitePolicies.get(); }
 
@@ -343,6 +347,7 @@ private:
     RefPtr<WebKit::AgentClusterKeyingReservation> m_agentClusterKeyingReservation;
     bool m_canHoldAgentClusterKeyingReservation { true };
     HashMap<WebCore::FrameIdentifier, WebCore::SandboxFlags> m_responseSandboxFlags;
+    HashSet<WebCore::FrameIdentifier> m_framesSentBackForwardItemWithoutState;
     MonotonicTime m_requestStart { MonotonicTime::now() };
     RefPtr<WebKit::BrowsingWarning> m_safeBrowsingWarning;
     ListHashSet<size_t> m_ongoingSafeBrowsingChecks;
