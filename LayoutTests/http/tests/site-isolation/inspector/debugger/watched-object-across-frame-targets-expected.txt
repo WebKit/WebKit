@@ -1,0 +1,17 @@
+Tests that a watched object can pause writes from any attached frame in the same process until the last debugger unwatches it.
+
+
+
+== Running test suite: SiteIsolation.Debugger.WatchedObject
+-- Running test case: SiteIsolation.Debugger.WatchedObject.SharedVM
+PASS: The frames should have distinct targets.
+PASS: The frames should share a process.
+PASS: Pause reason should be WatchedObject.
+PASS: The write should complete.
+PASS: Only the writing frame should pause.
+PASS: Pause reason should be WatchedObject.
+PASS: The write should complete.
+PASS: Only the writing frame should pause.
+PASS: The write should complete.
+PASS: The write should not pause after the last unwatch.
+

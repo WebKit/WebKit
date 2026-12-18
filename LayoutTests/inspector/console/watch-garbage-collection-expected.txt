@@ -1,0 +1,9 @@
+CONSOLE MESSAGE: The Watched Objects breakpoint is disabled.
+Tests clearing watched objects after garbage collection.
+
+
+== Running test suite: CommandLineAPI.watch.GarbageCollection
+-- Running test case: CommandLineAPI.watch.GarbageCollection.CleanupAfterCollection
+PASS: The watched object should be collected.
+PASS: Disabling the Debugger should finish after its only watched object is collected.
+
