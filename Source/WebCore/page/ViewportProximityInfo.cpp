@@ -156,6 +156,14 @@ std::optional<ViewportProximityInfo> viewportProximityInfoForRange(const SimpleR
     if (auto frameClip = ancestorFrameClipInRootView(document))
         visibleBounds.intersect(*frameClip);
 
+    // Under Site Isolation, the local root can be a cross-site iframe whose ancestors are in other processes, so
+    // ancestorFrameClipInRootView() stops at it. Clip to the part of it that its parent frame's process reported as
+    // on screen, in its own view coordinates, which are its root view coordinates.
+    if (rootView && !rootView->frame().isMainFrame()) {
+        if (auto visibleRectInLocalRoot = rootView->visibleRectFromParentFrameProcess())
+            visibleBounds.intersect(FloatRect { *visibleRectInLocalRoot });
+    }
+
     return viewportProximityInfo(visibleBounds, *viewport);
 }
 
