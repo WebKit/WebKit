@@ -41,7 +41,12 @@
 
 #if HAVE(IOSURFACE)
 #include <IOSurface/IOSurfaceRef.h>
+#include <span>
 #include <wtf/MachSendRight.h>
+#endif
+#if ENABLE(MODEL_PROCESS) && ENABLE(SPATIAL_PORTAL)
+#include <wtf/Markable.h>
+#include <wtf/UUID.h>
 #endif
 #if ENABLE(RE_DYNAMIC_CONTENT_SCALING)
 #include <WebCore/DynamicContentScalingDisplayList.h>
@@ -78,6 +83,15 @@ public:
         bool isBusy { false };
     };
     ExternalReadResult frontBufferSurfaceForExternalRead(const Vector<uint64_t>& alreadyMappedBuffers);
+
+    struct ExternalReadSendRight {
+        std::optional<MachSendRight> sendRight;
+        uint64_t bufferIdentifier { 0 };
+        bool isBusy { false };
+    };
+#if ENABLE(MODEL_PROCESS) && ENABLE(SPATIAL_PORTAL)
+    ExternalReadSendRight frontBufferSendRightForExternalRead(WTF::UUID externalReadToken, std::optional<uint64_t> alreadyMappedBuffer);
+#endif
 #endif
 
 private:
@@ -87,12 +101,7 @@ private:
     NODELETE IPC::StreamConnectionWorkQueue& workQueue() const;
 
 #if HAVE(IOSURFACE)
-    struct ExternalReadSendRight {
-        std::optional<MachSendRight> sendRight;
-        uint64_t bufferIdentifier { 0 };
-        bool isBusy { false };
-    };
-    ExternalReadSendRight frontBufferSendRightForExternalRead(const Vector<uint64_t>& alreadyMappedBuffers);
+    ExternalReadSendRight frontBufferSendRightForExternalRead(std::span<const uint64_t> alreadyMappedBuffers);
 #endif
 
     // Tries to swap one of the existing back buffers to the new front buffer, if any are
@@ -113,7 +122,7 @@ private:
 #endif
 
 #if ENABLE(MODEL_PROCESS) && ENABLE(SPATIAL_PORTAL)
-    void frontBufferForExternalRead(CompletionHandler<void(std::optional<MachSendRight>&&)>&&);
+    void setExternalReadToken(std::optional<WTF::UUID>);
 #endif
 
     bool isOpaque() const
@@ -134,6 +143,9 @@ private:
 
 #if ENABLE(RE_DYNAMIC_CONTENT_SCALING)
     WebCore::DynamicContentScalingResourceCache m_dynamicContentScalingResourceCache;
+#endif
+#if ENABLE(MODEL_PROCESS) && ENABLE(SPATIAL_PORTAL) && HAVE(IOSURFACE)
+    Markable<WTF::UUID> m_externalReadToken;
 #endif
 };
 

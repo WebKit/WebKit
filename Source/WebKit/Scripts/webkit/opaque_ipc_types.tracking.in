@@ -319,7 +319,7 @@
 [SafeWrapper] StructureParam IPC::ConnectionHandle.m_handle MachSendRight
 
 [UnsafeWrapper] std::optional<MachSendRight> {
-    [NotSentFromWebContent] MessageParamReply RemoteImageBufferSet.FrontBufferForExternalRead surface
+    [NotSentFromWebContent] MessageParamReply GPUConnectionToModelProcess.FrontBufferForExternalRead sendRight
 }
 
 [UnsafeWrapper] MachSendRight {
@@ -345,7 +345,6 @@
     [NotSentFromWebContent] MessageParamReply RemoteImageBuffer.PrepareForDisplay displayBuffer
 
     [NeedsReview] MessageParam WebProcessProxy.SetTaskNamePort taskNamePort
-    [NeedsReview] MessageParam ModelProcessModelPlayerProxy.SetPortalHostedLayerContents surface
 }
 
 [UnsafeWrapper] Vector<MachSendRight> {

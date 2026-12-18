@@ -57,7 +57,7 @@ messages -> ModelProcessModelPlayerProxy {
     [EnabledBy=SpatialPortalEnabled] SetPortalAction(enum:bool WebCore::PortalActionKind kind)
     [EnabledBy=SpatialPortalEnabled] SetAnchor(WebCore::NodeIdentifier nodeID, std::optional<WebCore::NodeIdentifier> anchorNode, String placement)
     [EnabledBy=SpatialPortalEnabled] SetPortalHostedLayers(Vector<WebCore::PortalHostedLayer> layers)
-    [EnabledBy=SpatialPortalEnabled] SetPortalHostedLayerContents(WebCore::NodeIdentifier nodeID, enum:uint8_t WebCore::PortalHostedLayerKind kind, MachSendRight surface)
+    [EnabledBy=SpatialPortalEnabled] UpdatePortalHostedLayerContents(WebCore::NodeIdentifier nodeID, enum:uint8_t WebCore::PortalHostedLayerKind kind, WebKit::RemoteRenderingBackendIdentifier renderingBackendID, WebKit::ImageBufferSetIdentifier bufferSetID, WTF::UUID externalReadToken) -> (bool didUpdate) Async
     [EnabledBy=SpatialPortalEnabled] SetPortalHostedLayerSelections(Vector<WebCore::PortalHostedLayerSelection> selections)
     [EnabledBy=SpatialPortalEnabled] SetPortalInteractionRegionContexts(Vector<std::pair<WebCore::NodeIdentifier, WebKit::LayerHostingContextID>> contexts)
     [EnabledBy=SpatialPortalEnabled] SetPromotedChildAnchor(WebCore::NodeIdentifier rootNodeID, std::optional<WebCore::NodeIdentifier> anchorNode, String placement)

@@ -58,6 +58,9 @@ messages -> GPUProcessProxy {
 
     ProcessIsReadyToExit()
     TerminateWebProcess(WebCore::ProcessIdentifier webProcessIdentifier, enum:uint16_t IPC::MessageName invalidMessageName)
+#if ENABLE(MODEL_PROCESS)
+    TerminateModelProcess(enum:uint16_t IPC::MessageName invalidMessageName)
+#endif
 }
 
 #endif // ENABLE(GPU_PROCESS)
