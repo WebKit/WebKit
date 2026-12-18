@@ -1,0 +1,3 @@
+PASS: a null type was rejected
+PASS: an empty type was rejected
+
