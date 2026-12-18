@@ -184,6 +184,11 @@ WI.CSSStyleSheet = class CSSStyleSheet extends WI.SourceCode
             this.urlDidChange();
     }
 
+    updateParentFrame(parentFrame)
+    {
+        this._parentFrame = parentFrame || null;
+    }
+
     get revisionForRequestedContent()
     {
         return this.currentRevision;

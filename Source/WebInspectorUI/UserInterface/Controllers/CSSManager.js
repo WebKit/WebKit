@@ -31,6 +31,7 @@ WI.CSSManager = class CSSManager extends WI.Object
 
         WI.Frame.addEventListener(WI.Frame.Event.MainResourceDidChange, this._mainResourceDidChange, this);
         WI.Frame.addEventListener(WI.Frame.Event.ResourceWasAdded, this._resourceAdded, this);
+        WI.Frame.addEventListener(WI.Frame.Event.ChildFrameWasAdded, this._handleChildFrameWasAdded, this);
         WI.Resource.addEventListener(WI.SourceCode.Event.ContentDidChange, this._resourceContentDidChange, this);
         WI.Resource.addEventListener(WI.Resource.Event.TypeDidChange, this._resourceTypeDidChange, this);
 
@@ -44,6 +45,7 @@ WI.CSSManager = class CSSManager extends WI.Object
         this._colorFormatSetting = new WI.Setting("default-color-format", WI.Color.Format.Original);
 
         this._styleSheetIdentifierMap = new Map;
+        this._frameIdentifierForStyleSheet = new WeakMap;
         this._styleSheetFrameURLMap = new Map;
         this._nodeStylesMap = {};
         this._modifiedStyles = new Map;
@@ -678,6 +680,10 @@ WI.CSSManager = class CSSManager extends WI.Object
         let origin = WI.CSSManager.protocolStyleSheetOriginToEnum(styleSheetInfo.origin);
         styleSheet.updateInfo(styleSheetInfo.sourceURL, parentFrame, origin, styleSheetInfo.isInline, styleSheetInfo.startLine, styleSheetInfo.startColumn);
 
+        // A style sheet can be reported before the frame model has its frame, or while it still has the previous page's frames.
+        // See `_updateParentFramesOfStyleSheets()`.
+        this._frameIdentifierForStyleSheet.set(styleSheet, styleSheetInfo.frameId);
+
         this.dispatchEventToListeners(WI.CSSManager.Event.StyleSheetAdded, {styleSheet});
     }
 
@@ -732,13 +738,13 @@ WI.CSSManager = class CSSManager extends WI.Object
     _handleTargetRemoved(event)
     {
         let {target} = event.data;
-        if (!(target instanceof WI.FrameTarget))
+        if (!(target instanceof WI.FrameTarget) && !(target instanceof WI.PageTarget))
             return;
 
-        let prefix = target.identifier + ":";
+        // A page target's style sheet identifiers are not prefixed with the target, so a new page target can reuse them.
         let removedKeys = [];
-        for (let key of this._styleSheetIdentifierMap.keys()) {
-            if (typeof key === "string" && key.startsWith(prefix))
+        for (let [key, styleSheet] of this._styleSheetIdentifierMap) {
+            if (styleSheet.owningTarget === target)
                 removedKeys.push(key);
         }
         for (let key of removedKeys) {
@@ -746,6 +752,21 @@ WI.CSSManager = class CSSManager extends WI.Object
             this._styleSheetIdentifierMap.delete(key);
             styleSheet.releaseDisplayName();
             this.dispatchEventToListeners(WI.CSSManager.Event.StyleSheetRemoved, {styleSheet});
+        }
+    }
+
+    _handleChildFrameWasAdded(event)
+    {
+        this._updateParentFramesOfStyleSheets();
+    }
+
+    // Editing a rule finds the style sheet's resource through its parent frame.
+    _updateParentFramesOfStyleSheets()
+    {
+        for (let styleSheet of this._styleSheetIdentifierMap.values()) {
+            let frame = WI.networkManager.frameForIdentifier(this._frameIdentifierForStyleSheet.get(styleSheet));
+            if (frame && frame !== styleSheet.parentFrame)
+                styleSheet.updateParentFrame(frame);
         }
     }
 
@@ -782,12 +803,19 @@ WI.CSSManager = class CSSManager extends WI.Object
         if (!event.target.isMainFrame())
             return;
 
-        // Clear our maps when the main frame navigates.
+        // Clear our maps when the main frame navigates, except for the style sheets of targets that belong to the new page.
+        let {newPageTargets} = event.data;
+        for (let [key, styleSheet] of this._styleSheetIdentifierMap) {
+            if (newPageTargets?.has(styleSheet.owningTarget))
+                continue;
 
-        for (let styleSheet of this._styleSheetIdentifierMap.values())
             styleSheet.releaseDisplayName();
+            this._styleSheetIdentifierMap.delete(key);
+        }
 
-        this._styleSheetIdentifierMap.clear();
+        // A page target transition builds a new frame model, so the kept style sheets may refer to frames of the previous one.
+        this._updateParentFramesOfStyleSheets();
+
         this._styleSheetFrameURLMap.clear();
         this._modifiedStyles.clear();
 

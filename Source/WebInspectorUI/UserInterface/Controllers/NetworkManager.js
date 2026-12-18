@@ -1633,7 +1633,10 @@ WI.NetworkManager = class NetworkManager extends WI.Object
         // but they don't listen for main frame changes.
         if (this._transitioningPageTarget) {
             this._transitioningPageTarget = false;
-            this._mainFrame._dispatchMainResourceDidChangeEvent(oldMainFrame.mainResource);
+
+            // Every target of the previous page is gone by now, so these are the new page's targets, including the main frame's
+            // (created before the page target commits). They may have reported their state before this emulated change.
+            this._mainFrame._dispatchMainResourceDidChangeEvent(oldMainFrame.mainResource, {newPageTargets: new Set(WI.targets)});
         }
 
         if (this._needsAggregatedResourceTreeMerge) {

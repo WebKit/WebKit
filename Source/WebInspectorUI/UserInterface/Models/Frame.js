@@ -646,9 +646,11 @@ WI.Frame = class Frame extends WI.Object
             resource.releaseDisplayName();
     }
 
-    _dispatchMainResourceDidChangeEvent(oldMainResource)
+    _dispatchMainResourceDidChangeEvent(oldMainResource, {newPageTargets} = {})
     {
-        this.dispatchEventToListeners(WI.Frame.Event.MainResourceDidChange, {oldMainResource});
+        // `newPageTargets` is only given when a page target transition emulates this event. Listeners should keep what those
+        // targets have already reported.
+        this.dispatchEventToListeners(WI.Frame.Event.MainResourceDidChange, {oldMainResource, newPageTargets});
     }
 };
 

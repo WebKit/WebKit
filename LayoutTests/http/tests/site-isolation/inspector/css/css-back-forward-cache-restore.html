@@ -1,0 +1,77 @@
+<!-- webkit-test-runner [ SiteIsolationEnabled=true UsesBackForwardCache=true ] -->
+<script src="../../../inspector/resources/inspector-test.js"></script>
+<script src="../debugger/resources/site-isolation-debugger-test-utilities.js"></script>
+<script src="../target/resources/back-forward-cache-test-utilities.js"></script>
+<script>
+    // A page restored from the back/forward cache does not fire a load event,
+    // so restart the test harness here, the way a load event would.
+    window.addEventListener("pageshow", (event) => {
+        if (!event.persisted)
+            return;
+        console.log(`Restored from back/forward cache ${location.href}`);
+        runTest();
+    });
+
+    function navigateCrossOrigin() {
+        location.hostname = location.hostname === "127.0.0.1" ? "localhost" : "127.0.0.1";
+    }
+
+    function test() {
+        let suite = InspectorTest.createAsyncSuite("SiteIsolation.CSS.BackForwardCacheRestore");
+
+        // The main frame's style sheet is reported by the page target, the leaf frame's by its frame target. The parent frame
+        // is what editing a rule uses to find the style sheet's resource.
+        function frameStyleSheetDescriptions() {
+            return WI.cssManager.styleSheets
+                .filter((styleSheet) => styleSheet.url.endsWith("/back-forward-cache-style.css") && styleSheet.owningTarget && !styleSheet.owningTarget.isDestroyed)
+                .map((styleSheet) => `${styleSheet.url} (${styleSheet.owningTarget.type} target, parent frame: ${styleSheet.parentFrame?.url ?? "(none)"})`)
+                .sort();
+        }
+
+        // Nothing reports when the frontend has heard about every style sheet and frame, so poll until both style sheets have
+        // a parent frame with its document's URL. A frame in another process briefly has a placeholder URL with only its origin.
+        async function logFrameStyleSheets(label) {
+            let descriptions = [];
+            for (let attempt = 0; attempt < 60; ++attempt) {
+                descriptions = frameStyleSheetDescriptions();
+                if (descriptions.length >= 2 && descriptions.every((description) => description.endsWith(".html)")))
+                    break;
+                await Promise.delay(50);
+            }
+            InspectorTest.log(`Style sheets ${label}:`);
+            InspectorTest.log(descriptions.join("\n") || "(none)");
+            return descriptions;
+        }
+
+        suite.addTestCase({
+            name: "SiteIsolation.CSS.BackForwardCacheRestore.StyleSheets",
+            description: "After going back across sites to a page restored from the back/forward cache, the style sheets of the restored main frame and subframe are known, with their parent frames.",
+            async test() {
+                let originalStyleSheets = await logFrameStyleSheets("before navigation");
+
+                await navigateAndWaitForLeafFrame("Navigating cross-origin", `navigateCrossOrigin();`);
+
+                InspectorTest.log("Going back...");
+                InspectorTest.deferOutputUntilTestPageIsReloaded();
+                InspectorTest.evaluateInPage(`history.back();`);
+                await InspectorTest.awaitEvent(FrontendTestHarness.Event.TestPageDidLoad);
+
+                let restoredStyleSheets = await logFrameStyleSheets("after going back");
+                InspectorTest.expectShallowEqual(restoredStyleSheets, originalStyleSheets, "The style sheets after going back should match the ones before navigation.");
+            },
+        });
+
+        suite.runTestCasesAndFinish();
+    }
+</script>
+
+<link rel="stylesheet" href="resources/back-forward-cache-style.css">
+<body onload="runTest()">
+    <p>Test that the style sheets of the main frame and a subframe are known after going back, across sites, to a page from the back/forward cache.</p>
+    <script>
+        let iframe = document.createElement("iframe");
+        let crossOriginHost = location.hostname === "localhost" ? "127.0.0.1" : "localhost";
+        iframe.src = `http://${crossOriginHost}:8000/site-isolation/inspector/css/resources/back-forward-cache-leaf-iframe.html`;
+        document.body.append(iframe);
+    </script>
+</body>

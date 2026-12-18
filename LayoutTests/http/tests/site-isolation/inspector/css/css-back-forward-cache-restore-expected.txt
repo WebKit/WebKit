@@ -1,0 +1,18 @@
+CONSOLE MESSAGE: Restored from back/forward cache http://127.0.0.1:8000/site-isolation/inspector/css/css-back-forward-cache-restore.html
+Test that the style sheets of the main frame and a subframe are known after going back, across sites, to a page from the back/forward cache.
+
+
+
+== Running test suite: SiteIsolation.CSS.BackForwardCacheRestore
+-- Running test case: SiteIsolation.CSS.BackForwardCacheRestore.StyleSheets
+Style sheets before navigation:
+http://127.0.0.1:8000/site-isolation/inspector/css/resources/back-forward-cache-style.css (page target, parent frame: http://127.0.0.1:8000/site-isolation/inspector/css/css-back-forward-cache-restore.html)
+http://localhost:8000/site-isolation/inspector/css/resources/back-forward-cache-style.css (frame target, parent frame: http://localhost:8000/site-isolation/inspector/css/resources/back-forward-cache-leaf-iframe.html)
+Navigating cross-origin...
+PASS: The new page's leaf frame should have a frame target.
+Going back...
+Style sheets after going back:
+http://127.0.0.1:8000/site-isolation/inspector/css/resources/back-forward-cache-style.css (page target, parent frame: http://127.0.0.1:8000/site-isolation/inspector/css/css-back-forward-cache-restore.html)
+http://localhost:8000/site-isolation/inspector/css/resources/back-forward-cache-style.css (frame target, parent frame: http://localhost:8000/site-isolation/inspector/css/resources/back-forward-cache-leaf-iframe.html)
+PASS: The style sheets after going back should match the ones before navigation.
+

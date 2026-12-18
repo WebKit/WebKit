@@ -1,0 +1,73 @@
+<!-- webkit-test-runner [ SiteIsolationEnabled=true UsesBackForwardCache=true ] -->
+<script src="../../../inspector/resources/inspector-test.js"></script>
+<script src="../debugger/resources/site-isolation-debugger-test-utilities.js"></script>
+<script src="../target/resources/back-forward-cache-test-utilities.js"></script>
+<script>
+    // A page restored from the back/forward cache does not fire a load event,
+    // so restart the test harness here, the way a load event would.
+    window.addEventListener("pageshow", (event) => {
+        if (!event.persisted)
+            return;
+        console.log(`Restored from back/forward cache ${location.href}`);
+        runTest();
+    });
+
+    function navigateCrossOrigin() {
+        location.hostname = location.hostname === "127.0.0.1" ? "localhost" : "127.0.0.1";
+    }
+
+    function test() {
+        let suite = InspectorTest.createAsyncSuite("SiteIsolation.Canvas.BackForwardCacheRestore");
+
+        async function leafCanvasDescriptions() {
+            let canvases = Array.from(WI.canvasManager.canvasCollection).filter((canvas) => canvas.target instanceof WI.FrameTarget && !canvas.target.isDestroyed);
+            let urls = await fetchDocumentURLsForTargets(Array.from(new Set(canvases.map((canvas) => canvas.target))));
+            let targetURLs = new Map(Array.from(urls).map(([url, target]) => [target, url]));
+            return canvases.map((canvas) => `${targetURLs.get(canvas.target)}: ${canvas.contextType}`).filter((description) => description.includes("leaf-iframe")).sort();
+        }
+
+        // Nothing reports when the frontend has heard about every canvas, so poll.
+        async function logLeafCanvases(label) {
+            let descriptions = [];
+            for (let attempt = 0; attempt < 30; ++attempt) {
+                descriptions = await leafCanvasDescriptions();
+                if (descriptions.length)
+                    break;
+                await Promise.delay(100);
+            }
+            InspectorTest.log(`Leaf frame canvases ${label}:`);
+            InspectorTest.log(descriptions.join("\n") || "(none)");
+            return descriptions;
+        }
+
+        suite.addTestCase({
+            name: "SiteIsolation.Canvas.BackForwardCacheRestore.Canvases",
+            description: "After going back across sites to a page restored from the back/forward cache, the restored subframe's canvas is listed.",
+            async test() {
+                let originalCanvases = await logLeafCanvases("before navigation");
+
+                await navigateAndWaitForLeafFrame("Navigating cross-origin", `navigateCrossOrigin();`);
+
+                InspectorTest.log("Going back...");
+                InspectorTest.deferOutputUntilTestPageIsReloaded();
+                InspectorTest.evaluateInPage(`history.back();`);
+                await InspectorTest.awaitEvent(FrontendTestHarness.Event.TestPageDidLoad);
+
+                let restoredCanvases = await logLeafCanvases("after going back");
+                InspectorTest.expectShallowEqual(restoredCanvases, originalCanvases, "The leaf frame's canvases after going back should match the ones before navigation.");
+            },
+        });
+
+        suite.runTestCasesAndFinish();
+    }
+</script>
+
+<body onload="runTest()">
+    <p>Test that the canvas of a subframe is listed after going back, across sites, to a page from the back/forward cache.</p>
+    <script>
+        let iframe = document.createElement("iframe");
+        let crossOriginHost = location.hostname === "localhost" ? "127.0.0.1" : "localhost";
+        iframe.src = `http://${crossOriginHost}:8000/site-isolation/inspector/canvas/resources/back-forward-cache-leaf-iframe.html`;
+        document.body.append(iframe);
+    </script>
+</body>
