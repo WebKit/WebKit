@@ -29,6 +29,7 @@
 #include "FilterEffect.h"
 #include "FloatPoint.h"
 #include "GraphicsContext.h"
+#include "ImageBuffer.h"
 #include "IntRect.h"
 #include "LegacyRenderSVGResourceFilterInlines.h"
 #include "Logging.h"
@@ -266,6 +267,14 @@ FloatRect LegacyRenderSVGResourceFilter::drawingRegion(RenderObject& object) con
 {
     FilterData* filterData = m_rendererFilterDataMap.get(object);
     return filterData ? filterData->sourceImageRect : FloatRect();
+}
+
+RefPtr<ImageBuffer> LegacyRenderSVGResourceFilter::sourceImage(RenderObject& object) const
+{
+    FilterData* filterData = m_rendererFilterDataMap.get(object);
+    if (!filterData || !filterData->targetSwitcher)
+        return nullptr;
+    return filterData->targetSwitcher->sourceImage();
 }
 
 TextStream& operator<<(TextStream& ts, FilterData::FilterDataState state)

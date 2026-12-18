@@ -65,7 +65,8 @@ SVGRenderingContext::SVGRenderingContext(SVGRenderingContext&& other)
     : m_renderer { other.m_renderer }
     , m_paintInfo { other.m_paintInfo }
     , m_savedContext { other.m_savedContext }
-    , m_filter { other.m_filter }
+    , m_filter { WTF::move(other.m_filter) }
+    , m_filterSourceImage { WTF::move(other.m_filterSourceImage) }
     , m_savedPaintRect { other.m_savedPaintRect }
     , m_renderingFlags { std::exchange(other.m_renderingFlags, 0) }
     , m_pathClippingIsEntirelyWithinRendererContents { other.m_pathClippingIsEntirelyWithinRendererContents }
@@ -81,11 +82,16 @@ SVGRenderingContext::~SVGRenderingContext()
     ASSERT(m_renderer && m_paintInfo);
 
     if (m_renderingFlags & EndFilterLayer) {
-        ASSERT(m_filter);
-        GraphicsContext* contextPtr = &m_paintInfo->context();
-        protect(m_filter)->postApplyResource(*protect(m_renderer), contextPtr, { }, nullptr, nullptr);
+        // The filter's renderer may have been destroyed by a layout triggered while painting its
+        // source image (e.g. an external SVG filter laid out by a nested SVGImage paint). If so,
+        // skip postApplyResource() but still restore the paint context and release the source image.
+        if (CheckedPtr filter = m_filter) {
+            GraphicsContext* contextPtr = &m_paintInfo->context();
+            filter->postApplyResource(*protect(m_renderer), contextPtr, { }, nullptr, nullptr);
+        }
         m_paintInfo->setContext(*m_savedContext);
         m_paintInfo->rect = m_savedPaintRect;
+        m_filterSourceImage = nullptr;
     }
 
     if (m_renderingFlags & EndOpacityLayer)
@@ -182,7 +188,7 @@ void SVGRenderingContext::prepareToRenderSVGContent(RenderElement& renderer, Pai
 
     if (!isRenderingMask) {
         CheckedPtr filter = resources->filter();
-        m_filter = filter;
+        m_filter = filter.get();
         if (filter && !filter->isIdentity()) {
             m_savedContext = &m_paintInfo->context();
             m_savedPaintRect = m_paintInfo->rect;
@@ -191,6 +197,7 @@ void SVGRenderingContext::prepareToRenderSVGContent(RenderElement& renderer, Pai
             m_renderingFlags |= EndFilterLayer;
             GraphicsContext* contextPtr = &m_paintInfo->context();
             auto result = filter->applyResource(renderer, style, contextPtr, { });
+            m_filterSourceImage = filter->sourceImage(renderer);
             m_paintInfo->setContext(*contextPtr);
             if (!resourceWasApplied(result))
                 return;

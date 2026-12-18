@@ -34,6 +34,7 @@
 namespace WebCore {
 
 class GraphicsContext;
+class ImageBuffer;
 class SVGFilterElement;
 
 struct FilterData {
@@ -80,6 +81,7 @@ public:
     RenderSVGResourceType resourceType() const override { return FilterResourceType; }
 
     NODELETE FloatRect drawingRegion(RenderObject&) const;
+    RefPtr<ImageBuffer> sourceImage(RenderObject&) const;
 
 private:
     void element() const = delete;
