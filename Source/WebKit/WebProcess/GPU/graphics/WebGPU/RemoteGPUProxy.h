@@ -71,6 +71,8 @@ public:
     RemoteGPUProxy& root() { return *this; }
 
     IPC::StreamClientConnection& streamClientConnection() { return *m_streamConnection; }
+    RemoteGPUProxy& operator=(const RemoteGPUProxy&) = delete;
+    RemoteGPUProxy& operator=(RemoteGPUProxy&&) = delete;
 
     void ref() const final { return ThreadSafeRefCounted<RemoteGPUProxy>::ref(); }
     void deref() const final { return ThreadSafeRefCounted<RemoteGPUProxy>::deref(); }
@@ -87,8 +89,6 @@ private:
 
     RemoteGPUProxy(const RemoteGPUProxy&) = delete;
     RemoteGPUProxy(RemoteGPUProxy&&) = delete;
-    RemoteGPUProxy& operator=(const RemoteGPUProxy&) = delete;
-    RemoteGPUProxy& operator=(RemoteGPUProxy&&) = delete;
 
     bool isRemoteGPUProxy() const final { return true; }
 
@@ -161,7 +161,7 @@ private:
     const Ref<WebGPU::ConvertToBackingContext> m_convertToBackingContext;
     const Ref<ModelConvertToBackingContext> m_modelConvertToBackingContext;
     ThreadSafeWeakPtr<SerialFunctionDispatcher> m_dispatcher;
-    WeakPtr<GPUProcessConnection> m_gpuProcessConnection;
+    ThreadSafeWeakPtr<GPUProcessConnection> m_gpuProcessConnection;
     RefPtr<IPC::StreamClientConnection> m_streamConnection;
     WebGPUIdentifier m_backing { WebGPUIdentifier::generate() };
     bool m_didInitialize { false };

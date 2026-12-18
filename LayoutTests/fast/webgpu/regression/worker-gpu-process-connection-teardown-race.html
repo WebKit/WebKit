@@ -1,0 +1,174 @@
+<!-- webkit-test-runner [ WebGPUEnabled=true OffscreenCanvasEnabled=true UseGPUProcessForDOMRenderingEnabled=true UseGPUProcessForCanvasRenderingEnabled=true UseGPUProcessForWebGLEnabled=true jscOptions=--useSharedArrayBuffer=true ] -->
+<!DOCTYPE html>
+<html>
+<!--
+  Regression test for a use-after-free of GPUProcessConnection during worker teardown.
+
+  RemoteGPUProxy, RemoteRenderingBackendProxy and RemoteGraphicsContextGLProxy are built on the
+  dispatcher of the context that owns them, which for navigator.gpu, OffscreenCanvas and WebGL
+  inside a Worker is a worker thread rather than the main run loop. On teardown each moves its
+  cached reference to the GPUProcessConnection into an ensureOnMainRunLoop() lambda that promotes
+  it so it can send the matching release message.
+
+  GPUProcessConnection used to be DestructionThread::Any, so a client dropping the last reference
+  on its own queue - AudioVideoRendererRemote does exactly that when the GPU process goes away -
+  ran ~GPUProcessConnection off the main thread, racing that promotion. It is destroyed on the
+  main run loop now.
+
+  This test drives the shape of that teardown, not its timing, so a single run is not expected to
+  fail reliably on an unfixed build. Debug and ASan builds, which trap on the security assert in
+  ThreadSafeWeakPtrControlBlock::strongRef(), make it much more likely to catch.
+
+  The test passes as long as the WebContent process does not crash.
+-->
+<body>
+<script>
+if (window.testRunner) {
+    testRunner.dumpAsText();
+    testRunner.waitUntilDone();
+}
+
+// A MediaSource constructed on a worker and attached to a <video> in the page installs an
+// AudioVideoRendererRemote client on the GPUProcessConnection. That client is the one that hands
+// a reference to the connection to its own WorkQueue when the GPU process goes away.
+const mediaSourceWorkerSource = `
+    try {
+        const mediaSource = new MediaSource();
+        const handle = mediaSource.handle;
+        mediaSource.addEventListener('sourceopen', () => postMessage({ topic: 'sourceopen' }));
+        postMessage({ topic: 'handle', handle }, [handle]);
+    } catch (e) {
+        postMessage({ topic: 'failed', reason: String(e) });
+    }
+`;
+
+// Touching navigator.gpu builds both the RemoteGPUProxy and the RemoteRenderingBackendProxy on
+// this worker's dispatcher; the OffscreenCanvas and WebGL contexts add the canvas path and the
+// RemoteGraphicsContextGLProxy.
+//
+// Blocking the thread afterwards keeps the worker dispatcher from ever delivering the stream
+// connections' didClose, which is what leaves the proxies believing the connection is still live
+// by the time terminate() destroys them on this thread. Atomics.wait parks the thread instead of
+// spinning on it: a busy loop here burns a core for the whole cycle, which on a loaded machine is
+// enough for the process to be judged unresponsive and killed. The timeout bounds the wait so a
+// terminate() that never lands cannot hang the test.
+const gpuWorkerSource = `
+    try {
+        navigator.gpu;
+        new OffscreenCanvas(64, 64).getContext('2d').fillRect(0, 0, 32, 32);
+        const gl = new OffscreenCanvas(64, 64).getContext('webgl');
+        if (gl)
+            gl.clear(gl.COLOR_BUFFER_BIT);
+        postMessage({ topic: 'ready' });
+    } catch (e) {
+        postMessage({ topic: 'failed', reason: String(e) });
+    }
+    try {
+        Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 10000);
+    } catch (e) {
+        // Without SharedArrayBuffer the thread cannot be parked, so didClose is delivered and the
+        // teardown this test is interested in does not happen. Leave the worker idle rather than
+        // spinning; the test still passes, it just stops being interesting.
+    }
+`;
+
+const objectURLs = [];
+
+function workerURL(source)
+{
+    const url = URL.createObjectURL(new Blob([source], { type: 'text/javascript' }));
+    objectURLs.push(url);
+    return url;
+}
+
+function sleep(ms)
+{
+    return new Promise(resolve => setTimeout(resolve, ms));
+}
+
+function nextMessage(worker, topic, timeoutMS)
+{
+    return new Promise(resolve => {
+        const onMessage = event => {
+            if (event.data.topic !== topic)
+                return;
+            cleanup();
+            resolve(event.data);
+        };
+        const timer = setTimeout(() => {
+            cleanup();
+            resolve(false);
+        }, timeoutMS);
+        function cleanup()
+        {
+            clearTimeout(timer);
+            worker.removeEventListener('message', onMessage);
+        }
+        worker.addEventListener('message', onMessage);
+    });
+}
+
+// Vary the delay between killing the GPU process and tearing the proxies down, so the cycles
+// sample different points of the connection's teardown on the WorkQueue.
+const terminationDelaysMS = [0, 150];
+
+async function runCycle(terminationDelayMS)
+{
+    const video = document.createElement('video');
+    video.disableRemotePlayback = true;
+    document.body.appendChild(video);
+
+    const mediaSourceWorker = new Worker(workerURL(mediaSourceWorkerSource));
+    let gpuWorker = null;
+    try {
+        const handleMessage = await nextMessage(mediaSourceWorker, 'handle', 4000);
+        if (!handleMessage)
+            return;
+        video.srcObject = handleMessage.handle;
+
+        // sourceopen means the attachment completed, so the media player and its
+        // AudioVideoRendererRemote now exist.
+        if (!await nextMessage(mediaSourceWorker, 'sourceopen', 4000))
+            return;
+
+        gpuWorker = new Worker(workerURL(gpuWorkerSource));
+        if (!await nextMessage(gpuWorker, 'ready', 4000))
+            return;
+
+        if (window.testRunner)
+            testRunner.terminateGPUProcess();
+
+        // ~RemoteGPUProxy and friends run here, on the parked worker's thread, while the
+        // connection's last reference is being released on the AudioVideoRendererRemote WorkQueue.
+        await sleep(terminationDelayMS);
+        gpuWorker.terminate();
+        gpuWorker = null;
+
+        // Let the main run loop drain the promotion lambdas.
+        await sleep(600);
+    } finally {
+        if (gpuWorker)
+            gpuWorker.terminate();
+        mediaSourceWorker.terminate();
+        video.srcObject = null;
+        video.remove();
+    }
+}
+
+async function run()
+{
+    for (const delay of terminationDelaysMS)
+        await runCycle(delay);
+
+    for (const url of objectURLs)
+        URL.revokeObjectURL(url);
+
+    document.body.appendChild(document.createTextNode('PASS did not crash'));
+    if (window.testRunner)
+        testRunner.notifyDone();
+}
+
+run();
+</script>
+</body>
+</html>
