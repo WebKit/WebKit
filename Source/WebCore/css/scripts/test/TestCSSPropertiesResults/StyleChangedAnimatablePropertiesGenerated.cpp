@@ -46,7 +46,7 @@ public:
     static void collect_level1(const auto& a, const auto& b, CSSPropertiesBitSet& changingProperties)
     {
         if (a.level2.ptr() != b.level2.ptr())
-            collect_level1_level2(*a.level2, *b.level2, changingProperties);
+            collect_level1_level2(protect(*a.level2).get(), protect(*b.level2).get(), changingProperties);
 
         if (a.testCodegenGroupVariantFirst != b.testCodegenGroupVariantFirst)
             changingProperties.m_properties.set(std::to_underlying(CSSPropertyID::TestCodegenGroupVariantFirst));
@@ -81,9 +81,9 @@ public:
     static void collect(const auto& a, const auto& b, CSSPropertiesBitSet& changingProperties)
     {
         if (a.coordinateValueList.ptr() != b.coordinateValueList.ptr())
-            collect_coordinateValueList(*a.coordinateValueList, *b.coordinateValueList, changingProperties);
+            collect_coordinateValueList(protect(*a.coordinateValueList).get(), protect(*b.coordinateValueList).get(), changingProperties);
         if (a.level1.ptr() != b.level1.ptr())
-            collect_level1(*a.level1, *b.level1, changingProperties);
+            collect_level1(protect(*a.level1).get(), protect(*b.level1).get(), changingProperties);
     }
 
 };

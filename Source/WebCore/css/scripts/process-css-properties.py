@@ -9205,7 +9205,7 @@ class GenerateStyleChangedAnimatablePropertiesGenerated:
                 # For "data" nodes, first check if both point to the same object.
                 to.write(f"if (a.{child_value_getter}.ptr() != b.{child_value_getter}.ptr())")
                 with to.indent():
-                    to.write(f"{child_function_name}(*a.{child_value_getter}, *b.{child_value_getter}, changingProperties);")
+                    to.write(f"{child_function_name}(protect(*a.{child_value_getter}).get(), protect(*b.{child_value_getter}).get(), changingProperties);")
 
             if data_children and opaque_children:
                 to.newline()
