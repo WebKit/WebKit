@@ -1069,7 +1069,8 @@ select:-internal-uses-menulist {
     gap: -internal-auto-base(initial, 0.7rem);
     min-block-size: -internal-auto-base(revert-rule, 24px);
     min-inline-size: -internal-auto-base(revert-rule, 4em);
-    overflow: -internal-auto-base(revert-rule, clip);
+    overflow-block: -internal-auto-base(revert-rule, clip);
+    overflow-inline: -internal-auto-base(revert-rule, clip);
     text-overflow: -internal-auto-base(revert-rule, ellipsis);
 
     -webkit-rtl-ordering: -internal-auto-base(logical, inherit);
