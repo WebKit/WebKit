@@ -1,0 +1,18 @@
+Outer
+Inner
+
+Inner
+
+Inner
+Outer
+Inner
+
+Inner
+
+Inner
+
+PASS overflow: clip uses its content baseline in a horizontal writing mode
+PASS overflow: hidden uses the synthesized baseline in a horizontal writing mode
+PASS overflow: clip uses its content baseline in a vertical writing mode
+FAIL overflow: hidden uses the synthesized baseline in a vertical writing mode assert_approx_equals: expected 75 +/- 1 but got 0
+
