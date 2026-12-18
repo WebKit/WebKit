@@ -1,0 +1,60 @@
+
+Layer tree of the cross-site frame:
+(GraphicsLayer
+  (anchor 0.00 0.00)
+  (bounds 200.00 200.00)
+  (children 1
+    (GraphicsLayer
+      (bounds 200.00 200.00)
+      (drawsContent 1)
+      (event region
+        (rect (0,0) width=200 height=200)
+
+      (interaction regions [
+        (interaction (-4,-3.86) width=36.45 height=25.72)
+        (cornerRadius 8.00)])
+      )
+    )
+  )
+)
+
+UI-side layer tree of the frame:
+
+(CALayer tree root
+  (layer bounds [x: 0 y: 0 width: 200 height: 200])
+  (layer position [x: 250 y: 200])
+  (sublayers
+    (
+      (layer bounds [x: 0 y: 0 width: 200 height: 200])
+      (layer anchorPoint [x: 0 y: 0])
+      (sublayers
+        (
+          (layer bounds [x: 0 y: 0 width: 0 height: 0])
+          (sublayers
+            (
+              (layer bounds [x: 0 y: 0 width: 0 height: 0])
+              (sublayers
+                (
+                  (layer bounds [x: 0 y: 0 width: 200 height: 200])
+                  (layer anchorPoint [x: 0 y: 0])
+                  (sublayers
+                    (
+                      (layer bounds [x: 0 y: 0 width: 0 height: 0])
+                      (layer anchorPoint [x: 0 y: 0])
+                      (sublayers
+                        (
+                          (layer bounds [x: 0 y: 0 width: 200 height: 200])
+                          (layer anchorPoint [x: 0 y: 0])
+                          (sublayers
+                            (
+                              (layer bounds [x: 0 y: 0 width: 200 height: 200])
+                              (layer anchorPoint [x: 0 y: 0])
+                              (sublayers
+                                (
+                                  (layer bounds [x: 0 y: 0 width: 0 height: 0])
+                                  (sublayers
+                                    (
+                                      (type 0)
+                                      (layer bounds [x: 0 y: 0 width: 36.4453125 height: 25.71875])
+                                      (layer position [x: 14.22265625 y: 9])
+                                      (layer cornerRadius 8))))))))))))))))))))
