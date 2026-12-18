@@ -96,6 +96,17 @@ void WorkerWebTransportSession::didDrain()
     });
 }
 
+void WorkerWebTransportSession::didUpdateMaxDatagramSize(uint32_t maxDatagramSize)
+{
+    ASSERT(RunLoop::isMain());
+    ScriptExecutionContext::postTaskTo(m_contextID, [weakClient = m_client, maxDatagramSize](auto&) mutable {
+        RefPtr client = weakClient;
+        if (!client)
+            return;
+        client->didUpdateMaxDatagramSize(maxDatagramSize);
+    });
+}
+
 void WorkerWebTransportSession::receiveIncomingUnidirectionalStream(WebTransportStreamIdentifier identifier)
 {
     ASSERT(RunLoop::isMain());
