@@ -886,6 +886,7 @@
 				WebCore/AV1UtilitiesTests.cpp,
 				WebCore/BezierUtilitiesTests.cpp,
 				WebCore/CachedMatchFinder.cpp,
+				WebCore/CachedRawResource.cpp,
 				WebCore/CanvasNoiseInjectionTests.cpp,
 				WebCore/CARingBufferTest.cpp,
 				WebCore/CBORReaderTest.cpp,

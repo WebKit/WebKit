@@ -49,14 +49,6 @@ CachedRawResource::CachedRawResource(CachedResourceRequest&& request, Type type,
     ASSERT(isMainOrMediaOrIconOrRawResource());
 }
 
-std::optional<SharedBufferDataView> CachedRawResource::calculateIncrementalDataChunk(const FragmentedSharedBuffer& data) const
-{
-    size_t previousDataLength = encodedSize();
-    if (data.size() <= previousDataLength)
-        return std::nullopt;
-    return data.getSomeData(previousDataLength);
-}
-
 void CachedRawResource::updateBuffer(const FragmentedSharedBuffer& data)
 {
     // Skip any updateBuffers triggered from nested runloops. We'll have the complete buffer in finishLoading.
@@ -116,9 +108,17 @@ void CachedRawResource::finishLoading(const FragmentedSharedBuffer* data, const 
     if (dataBufferingPolicy == DataBufferingPolicy::BufferData) {
         m_data = const_cast<FragmentedSharedBuffer*>(data);
         if (data) {
-            if (auto incrementalData = calculateIncrementalDataChunk(*data)) {
+            Ref protectedData { *data };
+            auto previousDataSize = encodedSize();
+            if (data->size() > previousDataSize) {
                 setEncodedSize(data->size());
-                notifyClientsDataWasReceived(incrementalData->createSharedBuffer());
+                while (data->size() > previousDataSize) {
+                    auto incrementalData = data->getSomeData(previousDataSize);
+                    previousDataSize += incrementalData.size();
+
+                    SetForScope notifyScope(m_inIncrementalDataNotify, true);
+                    notifyClientsDataWasReceived(incrementalData.createSharedBuffer());
+                }
             }
         }
     }

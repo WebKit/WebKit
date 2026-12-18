@@ -33,7 +33,7 @@ class SharedBufferDataView;
 
 class CachedRawResource final : public CachedResource {
 public:
-    CachedRawResource(CachedResourceRequest&&, Type, PAL::SessionID, const CookieJar*);
+    WEBCORE_EXPORT CachedRawResource(CachedResourceRequest&&, Type, PAL::SessionID, const CookieJar*);
 
     void setDefersLoading(bool);
 
@@ -52,9 +52,9 @@ public:
 
 private:
     void didAddClient(CachedResourceClient&) final;
-    void updateBuffer(const FragmentedSharedBuffer&) final;
+    WEBCORE_EXPORT void updateBuffer(const FragmentedSharedBuffer&) final;
     void updateData(const SharedBuffer&) final;
-    void finishLoading(const FragmentedSharedBuffer*, const NetworkLoadMetrics&) final;
+    WEBCORE_EXPORT void finishLoading(const FragmentedSharedBuffer*, const NetworkLoadMetrics&) final;
 
     bool shouldIgnoreHTTPStatusCodeErrors() const override { return true; }
     void allClientsRemoved() override;
@@ -67,7 +67,6 @@ private:
     void switchClientsToRevalidatedResource() override;
     bool mayTryReplaceEncodedData() const override { return m_allowEncodedDataReplacement; }
 
-    std::optional<SharedBufferDataView> calculateIncrementalDataChunk(const FragmentedSharedBuffer&) const;
     void notifyClientsDataWasReceived(const SharedBuffer&);
     
 #if USE(QUICK_LOOK)
