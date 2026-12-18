@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+
+<title>CSS base appearance: file upload</title>
+
+<script src="../../../resources/testharness.js"></script>
+<script src="../../../resources/testharnessreport.js"></script>
+
+<style>
+  input {
+    color: #261200;
+    font-size: 20px;
+  }
+
+  input::file-selector-button {
+    appearance: base;
+  }
+</style>
+
+<body>
+
+<input type=file id=file>
+
+<script>
+  test(() => {
+    const button = internals.shadowRoot(file).firstChild;
+    const style = getComputedStyle(button);
+
+    assert_equals(style.border, "1px solid rgb(38, 18, 0)", "border");
+    assert_equals(style.backgroundColor, "rgba(0, 0, 0, 0)", "background-color");
+    assert_equals(style.display, "inline-flex", "inline-flex");
+    assert_equals(style.gap, "10px", "gap");
+    assert_equals(style.webkitUserSelect, "none", "user-select");
+    assert_equals(style.textTransform, "none", "text-transform");
+    assert_equals(style.textAlign, "start", "text-align");
+    assert_equals(style.textIndent, "0px", "text-indent");
+    assert_equals(style.minBlockSize, "24px", "min-block-size");
+    assert_equals(style.minInlineSize, "24px", "min-inline-size");
+  });
+</script>
+
+</body>

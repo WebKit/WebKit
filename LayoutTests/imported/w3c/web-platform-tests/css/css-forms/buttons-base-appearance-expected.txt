@@ -1,0 +1,12 @@
+appearance: base
+
+Button
+Button input
+Reset input
+Submit input
+
+PASS Basic appearance stylesheet properties for button
+PASS Basic appearance stylesheet properties for inputbutton
+PASS Basic appearance stylesheet properties for inputreset
+PASS Basic appearance stylesheet properties for inputsubmit
+
