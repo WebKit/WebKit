@@ -183,7 +183,7 @@ public:
     void stopAllLoadersAndCheckCompleteness();
     WEBCORE_EXPORT void stopAllLoaders(ClearProvisionalItem = ClearProvisionalItem::Yes, StopLoadingPolicy = StopLoadingPolicy::PreventDuringUnloadEvents, NotifyRemoteChildren = NotifyRemoteChildren::Yes);
     WEBCORE_EXPORT void stopForUserCancel(DeferCheckLoadComplete = DeferCheckLoadComplete::No, AbortOngoingNavigation = AbortOngoingNavigation::Yes, NotifyRemoteChildren = NotifyRemoteChildren::Yes);
-    void stopForBackForwardCache();
+    WEBCORE_EXPORT void stopForBackForwardCache();
     void stop();
     void stopLoading(UnloadEventPolicy);
     WEBCORE_EXPORT void closeURL();

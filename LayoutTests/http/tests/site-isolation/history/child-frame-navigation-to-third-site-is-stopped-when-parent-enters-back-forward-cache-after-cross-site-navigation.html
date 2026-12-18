@@ -1,0 +1,31 @@
+<!-- webkit-test-runner [ SiteIsolationEnabled=true MultiProcessBackForwardCacheEnabled=true UsesBackForwardCache=true ] -->
+<script src="/js-test-resources/js-test.js"></script>
+<script>
+description("This test checks that a cross-site child frame's pending navigation to a third site, which loads in a process that hosts none of the page's frames, is stopped when the parent document enters the back/forward cache after a cross-site navigation, so that going back restores the old document.");
+jsTestIsAsync = true;
+if (window.testRunner)
+    testRunner.dumpChildFramesAsText();
+
+addEventListener("pageshow", event => {
+    if (!sessionStorage.didNavigate)
+        return;
+    delete sessionStorage.didNavigate;
+    if (event.persisted)
+        testPassed("The page was restored from the back/forward cache.");
+    else
+        testFailed("The page was not restored from the back/forward cache.");
+    finishJSTest();
+});
+
+onload = () => {
+    if (sessionStorage.didNavigate)
+        return;
+    // The response is slow, so the child frame's navigation is still pending when the parent navigates away.
+    document.getElementById("frame").src = "https://127.0.0.1:8443/site-isolation/history/resources/slow-load-that-should-not-commit.py";
+    setTimeout(() => {
+        sessionStorage.didNavigate = true;
+        location.href = "https://localhost:8443/site-isolation/history/resources/go-back-after-delay.html";
+    }, 200);
+};
+</script>
+<iframe id="frame" src="http://localhost:8000/site-isolation/history/resources/cross-site-child-frame-content.html"></iframe>

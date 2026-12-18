@@ -43,6 +43,7 @@
 #include "OwnerPermissionsPolicyData.h"
 #include "Page.h"
 #include "RemoteFrame.h"
+#include "RemoteFrameClient.h"
 #include "RemoteFrameLayoutInfo.h"
 #include "RenderElement.h"
 #include "RenderWidget.h"
@@ -371,6 +372,7 @@ void Frame::stopForBackForwardCache()
     if (RefPtr localFrame = dynamicDowncast<LocalFrame>(*this))
         localFrame->loader().stopForBackForwardCache();
     else {
+        downcast<RemoteFrame>(*this).client().stopProvisionalFrameForBackForwardCache();
         for (RefPtr child = tree().firstChild(); child; child = child->tree().nextSibling())
             child->stopForBackForwardCache();
     }

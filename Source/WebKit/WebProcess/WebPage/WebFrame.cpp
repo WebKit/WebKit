@@ -575,6 +575,12 @@ void WebFrame::destroyProvisionalFrame()
     }
 }
 
+void WebFrame::stopProvisionalFrameForBackForwardCache()
+{
+    if (RefPtr frame = m_provisionalFrame)
+        frame->loader().stopForBackForwardCache();
+}
+
 // The navigation's response moved to another process. Unlike loadDidCommitInAnotherProcess(), this runs before it commits
 // there, so the frame keeps its document and only drops the provisional load, without reporting it as failed.
 void WebFrame::stopLoadingDueToProcessSwap(WebCore::NavigationIdentifier navigationID)

@@ -90,6 +90,11 @@ void WebRemoteFrameClient::destroyProvisionalFrame()
     m_frame->destroyProvisionalFrame();
 }
 
+void WebRemoteFrameClient::stopProvisionalFrameForBackForwardCache()
+{
+    m_frame->stopProvisionalFrameForBackForwardCache();
+}
+
 void WebRemoteFrameClient::frameRectAndZoomDidChange(const FrameRectAndZoom& frameRectAndZoom)
 {
     broadcastFrameRectAndZoomToOtherProcesses(frameRectAndZoom);
