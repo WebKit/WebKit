@@ -26,6 +26,8 @@
 #include "config.h"
 #include "DisplayVBlankMonitorDRM.h"
 
+#include "DisplayVBlankMonitorTimer.h"
+
 #if USE(LIBDRM)
 
 #include "Logging.h"
@@ -209,6 +211,35 @@ static std::optional<DrmNodeWithCrtc> findDrmNodeWithCrtc()
     return { };
 }
 
+// With variable refresh rate the display refreshes when a new frame is ready,
+// so its vblanks stop being a clock: when one frame is late the next vblank is
+// late too, and pacing frames on them turns one miss into a run of two or three
+// refresh intervals.
+static bool isVariableRefreshRateEnabled(int fd, uint32_t crtcIndex)
+{
+    drmModeRes* resources = drmModeGetResources(fd);
+    if (!resources)
+        return false;
+
+    bool enabled = false;
+    if (crtcIndex < static_cast<uint32_t>(resources->count_crtcs)) {
+        uint32_t crtcID = unsafeMakeSpan(resources->crtcs, resources->count_crtcs)[crtcIndex];
+        if (drmModeObjectProperties* properties = drmModeObjectGetProperties(fd, crtcID, DRM_MODE_OBJECT_CRTC)) {
+            auto propertyIDs = unsafeMakeSpan(properties->props, properties->count_props);
+            auto propertyValues = unsafeMakeSpan(properties->prop_values, properties->count_props);
+            for (size_t i = 0; i < propertyIDs.size() && !enabled; ++i) {
+                if (drmModePropertyRes* property = drmModeGetProperty(fd, propertyIDs[i])) {
+                    enabled = UTF8CStringView::unsafeFromUTF8(property->name) == "VRR_ENABLED"_s && propertyValues[i];
+                    drmModeFreeProperty(property);
+                }
+            }
+            drmModeFreeObjectProperties(properties);
+        }
+    }
+    drmModeFreeResources(resources);
+    return enabled;
+}
+
 static int crtcBitmaskForIndex(uint32_t crtcIndex)
 {
     if (crtcIndex > 1)
@@ -237,6 +268,11 @@ std::unique_ptr<DisplayVBlankMonitor> DisplayVBlankMonitorDRM::create(PlatformDi
     if (!drmNodeWithCrtcInfo) {
         RELEASE_LOG_FAULT(DisplayLink, "Could not create a vblank monitor for display %u: no drm node with CRTC found", displayID);
         return nullptr;
+    }
+
+    if (isVariableRefreshRateEnabled(drmNodeWithCrtcInfo->drmNodeFd.value(), drmNodeWithCrtcInfo->crtcInfo.first)) {
+        RELEASE_LOG(DisplayLink, "Display %u uses variable refresh rate, pacing frames with a timer instead of its vblanks", displayID);
+        return DisplayVBlankMonitorTimer::create(displayID);
     }
 
     auto crtcBitmask = crtcBitmaskForIndex(drmNodeWithCrtcInfo->crtcInfo.first);
