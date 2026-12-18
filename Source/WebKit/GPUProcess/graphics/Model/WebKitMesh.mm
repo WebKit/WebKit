@@ -37,7 +37,9 @@
 #import <wtf/CompletionHandler.h>
 #import <wtf/MathExtras.h>
 #import <wtf/RunLoop.h>
+#import <wtf/SHA1.h>
 #import <wtf/TZoneMallocInlines.h>
+#import <wtf/cocoa/SpanCocoa.h>
 #import <wtf/cocoa/VectorCocoa.h>
 #import <wtf/spi/cocoa/IOSurfaceSPI.h>
 #import <wtf/threads/BinarySemaphore.h>
@@ -1204,10 +1206,45 @@ void WebMesh::setFOV(float fovY)
 #endif
 }
 
+#if ENABLE(GPU_PROCESS_MODEL)
+static RetainPtr<NSString> computeEnvironmentMapHash(WKBridgeImageAsset *bridgeAsset, const Vector<WebModel::TextureLevelInfo>& layout)
+{
+    RetainPtr data = [bridgeAsset data];
+    if (!data)
+        return @"";
+
+    SHA1 sha1;
+    auto width = bridgeAsset.width;
+    auto height = bridgeAsset.height;
+    auto depth = bridgeAsset.depth;
+    auto textureType = static_cast<uint64_t>(bridgeAsset.textureType);
+    auto pixelFormat = static_cast<uint64_t>(bridgeAsset.pixelFormat);
+    sha1.addBytes(asByteSpan(width));
+    sha1.addBytes(asByteSpan(height));
+    sha1.addBytes(asByteSpan(depth));
+    sha1.addBytes(asByteSpan(textureType));
+    sha1.addBytes(asByteSpan(pixelFormat));
+    auto layoutCount = layout.size();
+    sha1.addBytes(asByteSpan(layoutCount));
+    for (const auto& level : layout) {
+        sha1.addBytes(asByteSpan(level.dataOffset));
+        sha1.addBytes(asByteSpan(level.byteCountPerRow));
+        sha1.addBytes(asByteSpan(level.byteCountPerImage));
+    }
+    sha1.addBytes(span(data.get()));
+    return sha1.computeHexDigest().createNSString();
+}
+#endif
+
 void WebMesh::setEnvironmentMap(WebModel::UpdateTextureDescriptor&& imageAsset)
 {
 #if ENABLE(GPU_PROCESS_MODEL)
-    [m_receiver setEnvironmentMap:convert(imageAsset).get()];
+    RetainPtr bridgeAsset = WebModel::convert(imageAsset.imageAsset);
+    RetainPtr hashString = computeEnvironmentMapHash(bridgeAsset.get(), imageAsset.layout);
+    RetainPtr updateTexture = adoptNS([WebKit::allocWKBridgeUpdateTextureInstance() initWithImageAsset:bridgeAsset.get() identifier:convert(imageAsset.identifier).get() hashString:hashString.get() layout:createNSArray(imageAsset.layout, [](const WebModel::TextureLevelInfo& desc) {
+        return WebModel::convert(desc);
+    }).get()]);
+    [m_receiver setEnvironmentMap:updateTexture.get()];
 #else
     UNUSED_PARAM(imageAsset);
 #endif
