@@ -33,12 +33,14 @@
 #include "PlacedGridItem.h"
 #include "StyleComputedStyle+GettersInlines.h"
 #include "TrackSizingFunctions.h"
+#include <wtf/Borrow.h>
 #include <wtf/Vector.h>
 
 namespace WebCore::Layout {
 
-GridItemSizer::GridItemSizer(const GridFormattingContext& gridFormattingContext)
+GridItemSizer::GridItemSizer(const GridFormattingContext& gridFormattingContext, GridItemMeasurements& gridItemMeasurements)
     : m_gridFormattingContext(gridFormattingContext)
+    , m_gridItemMeasurements(gridItemMeasurements)
 {
 }
 
@@ -61,7 +63,7 @@ std::pair<UsedInlineSizes, UsedBlockSizes> GridItemSizer::sizeGridItems(const Pl
         // A preferred aspect ratio makes the size in one axis depend on the size in the other.
         if (GridLayoutUtils::sizeDependsOnAspectRatio(gridItem)) {
             auto [inlineUsedSize, blockUsedSize] = GridLayoutUtils::usedSizesForAspectRatioItem(gridItem, columnTrackSizingFunctions, rowTrackSizingFunctions, inlineBorderAndPadding, blockBorderAndPadding,
-                gridAreaInlineSize, gridAreaBlockSize, formattingContext);
+                gridAreaInlineSize, gridAreaBlockSize, formattingContext, borrow(m_gridItemMeasurements)[gridItemIndex]);
             usedInlineSizes.append(inlineUsedSize);
             usedBlockSizes.append(blockUsedSize);
             integrationUtils.layoutGridItem(gridItem.layoutBox(), inlineUsedSize, blockUsedSize, gridAreaInlineSize, gridAreaBlockSize);
@@ -76,7 +78,7 @@ std::pair<UsedInlineSizes, UsedBlockSizes> GridItemSizer::sizeGridItems(const Pl
         // max-content sizes as well which is what blockUsedSize does.
         bool hasFitContentBlockSize = GridLayoutUtils::hasFitContentBlockSize(gridItem);
         if (!hasFitContentBlockSize) {
-            auto usedBlockSize = GridLayoutUtils::blockUsedSize(gridItem, rowTrackSizingFunctions, blockBorderAndPadding, gridAreaBlockSize, formattingContext, gridAreaInlineSize);
+            auto usedBlockSize = GridLayoutUtils::blockUsedSize(gridItem, rowTrackSizingFunctions, blockBorderAndPadding, gridAreaBlockSize, formattingContext, gridAreaInlineSize, borrow(m_gridItemMeasurements)[gridItemIndex]);
             integrationUtils.layoutGridItem(gridItem.layoutBox(), inlineUsedSize, usedBlockSize, gridAreaInlineSize, gridAreaBlockSize);
             usedBlockSizes.append(usedBlockSize);
         } else {

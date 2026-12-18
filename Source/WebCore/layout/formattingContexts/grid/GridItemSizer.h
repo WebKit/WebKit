@@ -34,7 +34,7 @@ struct GridAreaSizes;
 
 class GridItemSizer {
 public:
-    NODELETE GridItemSizer(const GridFormattingContext&);
+    NODELETE GridItemSizer(const GridFormattingContext&, GridItemMeasurements&);
 
     // Resolves the used inline and block sizes of each grid item within its grid area, and lays
     // out each grid item at those sizes.
@@ -45,6 +45,7 @@ private:
     const GridFormattingContext& formattingContext() const LIFETIME_BOUND { return m_gridFormattingContext; }
 
     const GridFormattingContext& m_gridFormattingContext;
+    GridItemMeasurements& m_gridItemMeasurements;
 };
 
 } // namespace WebCore::Layout

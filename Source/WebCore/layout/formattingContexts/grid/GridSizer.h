@@ -35,7 +35,7 @@ struct GridLayoutState;
 
 class GridSizer {
 public:
-    NODELETE GridSizer(const GridFormattingContext&, const GridLayoutState&);
+    NODELETE GridSizer(const GridFormattingContext&, const GridLayoutState&, GridItemMeasurements&);
 
     // Runs step 1 of the grid sizing algorithm alone. When no grid item's inline-axis contributions
     // depend on the available space in the block axis, steps 2-4 cannot change the column sizes, so
@@ -55,6 +55,7 @@ private:
 
     const GridFormattingContext& m_gridFormattingContext;
     const GridLayoutState& m_gridLayoutState;
+    GridItemMeasurements& m_gridItemMeasurements;
 };
 
 } // namespace WebCore::Layout
