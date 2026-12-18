@@ -1,0 +1,4 @@
+PASS: a duration that is neither a time nor a percentage is rejected
+PASS: a duration that is both a time and a percentage is rejected
+PASS: a duration that is a time decodes
+PASS: a duration that is a percentage decodes

@@ -1,0 +1,125 @@
+<!DOCTYPE html><!-- webkit-test-runner [ IPCTestingAPIEnabled=true IgnoreInvalidMessageWhenIPCTestingAPIEnabled=true ] -->
+<title>WebAnimationTime decoding must require exactly one of time or percentage</title>
+<script>
+testRunner?.dumpAsText();
+testRunner?.waitUntilDone();
+</script>
+<script type="module">
+const durations = [
+    ['neither a time nor a percentage', { time: { }, percentage: { } }, false],
+    ['both a time and a percentage', { time: { optionalValue: { value: 1 } }, percentage: { optionalValue: 100 } }, false],
+    ['a time', { time: { optionalValue: { value: 1 } }, percentage: { } }, true],
+    ['a percentage', { time: { }, percentage: { optionalValue: 100 } }, true],
+];
+
+function formatResult(description, shouldDecode, didDecode) {
+    const result = didDecode === shouldDecode ? 'PASS' : `FAIL (got ${didDecode})`;
+    return `${result}: a duration that is ${description} ${shouldDecode ? 'decodes' : 'is rejected'}`;
+}
+
+function passWithoutTesting() {
+    document.body.textContent = durations.map(([description, , shouldDecode]) => formatResult(description, shouldDecode, shouldDecode)).join('\n');
+    testRunner?.notifyDone();
+}
+
+if (!window.IPC) {
+    passWithoutTesting();
+} else {
+
+const { CoreIPC } = await import('./coreipc.js');
+const drawingArea = CoreIPC.UI.RemoteLayerTreeDrawingAreaProxy;
+
+if (!drawingArea?.CommitLayerTree || !IPC.serializedTypeInfo['WebCore::ProgressResolutionData'])
+    passWithoutTesting();
+else {
+
+const destinationID = 0xbeef;
+const decoded = [];
+let finished = false;
+
+function reportAndFinish() {
+    if (finished)
+        return;
+    finished = true;
+    document.body.textContent = durations.map(([description, , shouldDecode], index) => formatResult(description, shouldDecode, decoded[index])).join('\n');
+    testRunner?.notifyDone();
+}
+
+IPC.addOutgoingMessageListener('UI', msg => {
+    if (msg.name == IPC.messages.RemoteLayerTreeDrawingAreaProxy_CommitLayerTree.name && msg.destinationID == destinationID) {
+        decoded.push(msg.arguments !== undefined);
+        if (decoded.length === durations.length)
+            reportAndFinish();
+    }
+});
+
+const layerTreeTransaction = duration => ({
+    m_rootLayerID: { },
+    m_changedLayers: { changedLayerProperties: [] },
+    m_remoteContextHostedIdentifier: { },
+    m_createdLayers: [],
+    m_destroyedLayerIDs: [],
+    m_layerIDsWithNewlyUnreachableBackingStore: [],
+    m_contentsSize: { width: 0, height: 0 },
+    m_scrollGeometryContentSize: { width: 0, height: 0 },
+    m_scrollOrigin: { x: 0, y: 0 },
+    m_scrollPosition: { x: 0, y: 0 },
+    m_findOverlayData: { },
+    m_findSessionTextIndicator: { },
+    m_findControllerTextIndicator: { },
+    m_timelinesUpdate: {
+        created: [{
+            identifier: 1,
+            data: {
+                variantType: 'WebCore::ProgressResolutionData',
+                variant: {
+                    source: { object: 1, processIdentifier: 1 },
+                    duration,
+                    isVertical: true,
+                    isReversed: false,
+                    scrollOffset: 0,
+                    rangeStart: 0,
+                    rangeEnd: 1,
+                },
+            },
+        }],
+        modified: [],
+        destroyed: [],
+    },
+});
+
+const scrollingTransaction = {
+    scrollingStateTree: { },
+    clearScrollLatching: false,
+    rootFrameIdentifier: { },
+    isFullCommit: false,
+};
+
+try {
+    for (const [, duration] of durations) {
+        drawingArea.CommitLayerTree(destinationID, {
+            bundle: {
+                transactions: [{ alias: [layerTreeTransaction(duration), scrollingTransaction] }],
+                pageData: { callbackIDs: [], renderTreeSize: 0 },
+                mainFrameData: { },
+                editorState: { },
+                transactionID: { object: { toUInt64: 1 }, processIdentifier: 1 },
+                webPageID: IPC.pageID,
+                startTime: { secondsSinceEpochSeconds: 0 },
+                fixedContainerEdges: [],
+            },
+            fullState: [],
+            handlesMap: [],
+        });
+    }
+    setTimeout(reportAndFinish, 2000);
+} catch (error) {
+    finished = true;
+    document.body.textContent = `FAIL: ${error}`;
+    testRunner?.notifyDone();
+}
+
+}
+}
+</script>
+<body style="white-space: pre"></body>

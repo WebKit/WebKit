@@ -4956,7 +4956,7 @@ struct WebCore::AcceleratedEffectValues {
 
 class WebCore::WebAnimationTime {
     std::optional<Seconds> time();
-    std::optional<double> percentage();
+    [Validator='!!*time != !!*percentage'] std::optional<double> percentage();
 };
 
 struct WebCore::AnimationEffectTiming {
