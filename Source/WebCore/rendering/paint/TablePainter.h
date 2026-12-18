@@ -43,7 +43,7 @@ class RenderTableSection;
 struct PaintInfo;
 
 namespace DisplayIterator {
-class Box;
+class UnfragmentedBox;
 class TableBox;
 class TableCellBox;
 class TableRowBox;

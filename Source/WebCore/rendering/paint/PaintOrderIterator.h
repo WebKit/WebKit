@@ -99,7 +99,7 @@ public:
     bool isStackingContainerAt(size_t index) const { return m_parentStack[index].isStackingContainer; }
 
     // For Event::Child, the child to paint and its origin.
-    const DisplayIterator::Box& childBox() const;
+    const DisplayIterator::UnfragmentedBox& childBox() const;
     LayoutPoint childOrigin() const;
 
     PaintOrderIterator& traverseNext();
@@ -115,11 +115,11 @@ private:
     enum class Skip : uint8_t { None, Block, Contents, ToLeave, Reenter };
 
     struct Parent {
-        DisplayIterator::Box box;
+        DisplayIterator::UnfragmentedBox box;
         CheckedRef<const RenderBlock> block;
         LayoutPoint paintOffset;
         // The current child, while walking the children.
-        DisplayIterator::BoxIterator child { };
+        DisplayIterator::UnfragmentedBoxIterator child { };
         Event event { Event::EnterBlock };
         Skip skip { Skip::None };
         // With FloatOrder::AfterOtherChildren, the children are walked twice: once for the floats, once for the rest.
@@ -133,8 +133,8 @@ private:
 
     Event firstSelfEvent() const { return m_direction == Direction::Forward ? Event::BeforeContents : Event::AfterContents; }
     Event lastSelfEvent() const { return m_direction == Direction::Forward ? Event::AfterContents : Event::BeforeContents; }
-    DisplayIterator::BoxIterator firstChild(const RenderBlock&) const;
-    void traverseToNextChild(DisplayIterator::BoxIterator&) const;
+    DisplayIterator::UnfragmentedBoxIterator firstChild(const RenderBlock&) const;
+    void traverseToNextChild(DisplayIterator::UnfragmentedBoxIterator&) const;
     bool isInCurrentPass(const RenderBox&) const;
 
     void beginContents();

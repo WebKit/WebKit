@@ -42,7 +42,7 @@ static constexpr auto borderStartEdgeColor = SRGBA<uint8_t> { 170, 170, 170 };
 static constexpr auto borderEndEdgeColor = Color::black;
 static constexpr auto borderFillColor = SRGBA<uint8_t> { 208, 208, 208 };
 
-void FrameSetPainter::paint(const DisplayIterator::Box& box, PaintInfo& paintInfo, const LayoutPoint& origin)
+void FrameSetPainter::paint(const DisplayIterator::UnfragmentedBox& box, PaintInfo& paintInfo, const LayoutPoint& origin)
 {
     CheckedRef frameSet = downcast<RenderFrameSet>(box.renderer());
     if (paintInfo.phase != PaintPhase::Foreground)

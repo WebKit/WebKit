@@ -36,7 +36,7 @@
 namespace WebCore {
 namespace Paint {
 
-void ReplicaPainter::paint(const DisplayIterator::Box& box, PaintInfo& paintInfo, const LayoutPoint& origin)
+void ReplicaPainter::paint(const DisplayIterator::UnfragmentedBox& box, PaintInfo& paintInfo, const LayoutPoint& origin)
 {
     CheckedRef replica = downcast<RenderReplica>(box.renderer());
     if (paintInfo.phase != PaintPhase::Foreground && paintInfo.phase != PaintPhase::Mask)

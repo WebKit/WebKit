@@ -39,7 +39,7 @@ class RenderReplaced;
 class RenderWidget;
 
 namespace DisplayIterator {
-class Box;
+class UnfragmentedBox;
 class ReplacedBox;
 }
 

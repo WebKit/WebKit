@@ -42,7 +42,7 @@ namespace Paint {
 
 class MaskPainter {
 public:
-    MaskPainter(const DisplayIterator::Box&, PaintInfo&, const LayoutPoint& paintOffset);
+    MaskPainter(const DisplayIterator::UnfragmentedBox&, PaintInfo&, const LayoutPoint& paintOffset);
 
     void paintMask();
     void paintClippingMask();
@@ -50,7 +50,7 @@ public:
 private:
     void paintMaskImages(const LayoutRect&);
 
-    const DisplayIterator::Box m_box;
+    const DisplayIterator::UnfragmentedBox m_box;
     const CheckedRef<const RenderBox> m_renderer;
     PaintInfo& m_paintInfo;
     const LayoutPoint m_paintOffset;

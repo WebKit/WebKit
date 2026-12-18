@@ -52,7 +52,7 @@
 namespace WebCore {
 namespace Paint {
 
-bool BoxHitTester::hitTest(const DisplayIterator::Box& box, const HitTestRequest& request, HitTestResult& result, const HitTestLocation& locationInContainer, const LayoutPoint& origin, HitTestAction action)
+bool BoxHitTester::hitTest(const DisplayIterator::UnfragmentedBox& box, const HitTestRequest& request, HitTestResult& result, const HitTestLocation& locationInContainer, const LayoutPoint& origin, HitTestAction action)
 {
     CheckedRef renderer = box.renderer();
     ASSERT(!is<RenderBlock>(renderer));
@@ -88,7 +88,7 @@ bool BoxHitTester::hitTest(const DisplayIterator::Box& box, const HitTestRequest
     return false;
 }
 
-bool BoxHitTester::hitTestVisualOverflow(const DisplayIterator::Box& box, const HitTestLocation& hitTestLocation, const LayoutPoint& origin)
+bool BoxHitTester::hitTestVisualOverflow(const DisplayIterator::UnfragmentedBox& box, const HitTestLocation& hitTestLocation, const LayoutPoint& origin)
 {
     if (box.renderer().isRenderView())
         return true;
@@ -98,7 +98,7 @@ bool BoxHitTester::hitTestVisualOverflow(const DisplayIterator::Box& box, const 
     return hitTestLocation.intersects(overflowRect);
 }
 
-bool BoxHitTester::hitTestClipPath(const DisplayIterator::Box& box, const HitTestLocation& hitTestLocation, const LayoutPoint& origin)
+bool BoxHitTester::hitTestClipPath(const DisplayIterator::UnfragmentedBox& box, const HitTestLocation& hitTestLocation, const LayoutPoint& origin)
 {
     CheckedRef renderer = box.renderer();
     auto hitTestLocationInLocalCoordinates = hitTestLocation.point() - toLayoutSize(origin);
@@ -127,7 +127,7 @@ bool BoxHitTester::hitTestClipPath(const DisplayIterator::Box& box, const HitTes
     );
 }
 
-bool BoxHitTester::hitTestContentsClipShape(const DisplayIterator::Box& box, const HitTestLocation& hitTestLocation, const LayoutPoint& origin)
+bool BoxHitTester::hitTestContentsClipShape(const DisplayIterator::UnfragmentedBox& box, const HitTestLocation& hitTestLocation, const LayoutPoint& origin)
 {
     CheckedRef renderer = box.renderer();
     auto usedStyle = renderer->usedStyle();
@@ -138,7 +138,7 @@ bool BoxHitTester::hitTestContentsClipShape(const DisplayIterator::Box& box, con
     return borderShape.hitTestInnerShape(hitTestLocation, renderer->documentState().deviceScaleFactor);
 }
 
-LayoutRect BoxHitTester::hitTestableBorderBounds(const DisplayIterator::Box& box, const LayoutRect& borderRect)
+LayoutRect BoxHitTester::hitTestableBorderBounds(const DisplayIterator::UnfragmentedBox& box, const LayoutRect& borderRect)
 {
     CheckedRef renderer = box.renderer();
     auto usedStyle = renderer->usedStyle();
@@ -151,7 +151,7 @@ LayoutRect BoxHitTester::hitTestableBorderBounds(const DisplayIterator::Box& box
     return bounds;
 }
 
-bool BoxHitTester::hitTestBorderContour(const DisplayIterator::Box& box, const HitTestLocation& hitTestLocation, const LayoutPoint& origin)
+bool BoxHitTester::hitTestBorderContour(const DisplayIterator::UnfragmentedBox& box, const HitTestLocation& hitTestLocation, const LayoutPoint& origin)
 {
     CheckedRef renderer = box.renderer();
     if (renderer->isRenderView() || !renderer->usedStyle().hasBorderRadiusOrBorderShape())

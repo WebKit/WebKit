@@ -62,8 +62,8 @@ public:
     static void paintChildren(const RenderBlock&, PaintInfo&, const LayoutPoint& scrolledOffset, PaintInfo& paintInfoForChildren);
 
     enum class PaintBlockType : bool { Block, StackingContainer };
-    static void paintChild(const RenderBlock&, PaintInfo&, const DisplayIterator::Box& child, const LayoutPoint& origin, PaintInfo& paintInfoForChild, PaintBlockType = PaintBlockType::Block);
-    static void paintFloat(PaintInfo&, const DisplayIterator::Box& floatBox, const LayoutPoint& origin);
+    static void paintChild(const RenderBlock&, PaintInfo&, const DisplayIterator::UnfragmentedBox& child, const LayoutPoint& origin, PaintInfo& paintInfoForChild, PaintBlockType = PaintBlockType::Block);
+    static void paintFloat(PaintInfo&, const DisplayIterator::UnfragmentedBox& floatBox, const LayoutPoint& origin);
 
     static void paintBlockLevelContentInInline(const RenderBlock&, PaintInfo&, const LayoutPoint& paintOffset);
 

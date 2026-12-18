@@ -46,7 +46,7 @@
 namespace WebCore {
 namespace Paint {
 
-bool FormControlHitTester::hitTestListBox(const DisplayIterator::Box& box, const HitTestRequest& request, HitTestResult& result, const HitTestLocation& locationInContainer, const LayoutPoint& origin, HitTestAction hitTestAction)
+bool FormControlHitTester::hitTestListBox(const DisplayIterator::UnfragmentedBox& box, const HitTestRequest& request, HitTestResult& result, const HitTestLocation& locationInContainer, const LayoutPoint& origin, HitTestAction hitTestAction)
 {
     CheckedRef listBox = downcast<RenderListBox>(box.renderer());
     if (!BlockHitTester::hitTestAtOrigin(downcast<DisplayIterator::BlockBox>(box), request, result, locationInContainer, origin, hitTestAction))
@@ -70,7 +70,7 @@ bool FormControlHitTester::hitTestListBox(const DisplayIterator::Box& box, const
     return true;
 }
 
-bool FormControlHitTester::hitTestTextControlMultiLine(const DisplayIterator::Box& box, const HitTestRequest& request, HitTestResult& result, const HitTestLocation& locationInContainer, const LayoutPoint& origin, HitTestAction hitTestAction)
+bool FormControlHitTester::hitTestTextControlMultiLine(const DisplayIterator::UnfragmentedBox& box, const HitTestRequest& request, HitTestResult& result, const HitTestLocation& locationInContainer, const LayoutPoint& origin, HitTestAction hitTestAction)
 {
     CheckedRef textControl = downcast<RenderTextControlMultiLine>(box.renderer());
     if (!BlockHitTester::hitTestAtOrigin(downcast<DisplayIterator::BlockBox>(box), request, result, locationInContainer, origin, hitTestAction))
@@ -86,7 +86,7 @@ bool FormControlHitTester::hitTestTextControlMultiLine(const DisplayIterator::Bo
     return true;
 }
 
-bool FormControlHitTester::hitTestTextControlSingleLine(const DisplayIterator::Box& box, const HitTestRequest& request, HitTestResult& result, const HitTestLocation& locationInContainer, const LayoutPoint& origin, HitTestAction hitTestAction)
+bool FormControlHitTester::hitTestTextControlSingleLine(const DisplayIterator::UnfragmentedBox& box, const HitTestRequest& request, HitTestResult& result, const HitTestLocation& locationInContainer, const LayoutPoint& origin, HitTestAction hitTestAction)
 {
     CheckedRef textControl = downcast<RenderTextControlSingleLine>(box.renderer());
     if (!BlockHitTester::hitTestAtOrigin(downcast<DisplayIterator::BlockBox>(box), request, result, locationInContainer, origin, hitTestAction))

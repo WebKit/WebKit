@@ -71,7 +71,7 @@ namespace Paint {
 
 // The core dispatch takes the box's border box origin. The painters that still add the box's location themselves get
 // the parent's offset.
-static void paintAtOrigin(const DisplayIterator::Box& box, PaintInfo& paintInfo, const LayoutPoint& origin)
+static void paintAtOrigin(const DisplayIterator::UnfragmentedBox& box, PaintInfo& paintInfo, const LayoutPoint& origin)
 {
     CheckedRef renderer = box.renderer();
     auto paintOffset = origin - toLayoutSize(renderer->location());
@@ -183,13 +183,13 @@ void paintSVG(RenderElement& renderer, PaintInfo& paintInfo, const LayoutPoint& 
     );
 }
 
-static inline void paintPhase(const DisplayIterator::Box& box, PaintPhase phase, PaintInfo& paintInfo, const LayoutPoint& origin)
+static inline void paintPhase(const DisplayIterator::UnfragmentedBox& box, PaintPhase phase, PaintInfo& paintInfo, const LayoutPoint& origin)
 {
     paintInfo.phase = phase;
     paintAtOrigin(box, paintInfo, origin);
 }
 
-static void paintAsStackingContainerAtOrigin(const DisplayIterator::Box& box, PaintInfo& paintInfo, const LayoutPoint& origin)
+static void paintAsStackingContainerAtOrigin(const DisplayIterator::UnfragmentedBox& box, PaintInfo& paintInfo, const LayoutPoint& origin)
 {
     // Paint all phases atomically, as though the element established its own stacking context.
     // (See Appendix E.2, section 6.4 on inline block/table/replaced elements in the CSS2.1 specification.)
@@ -218,7 +218,7 @@ static void paintAsStackingContainerAtOrigin(const DisplayIterator::Box& box, Pa
     }
 }
 
-static bool hitTestAtOrigin(const DisplayIterator::Box& box, const HitTestRequest& request, HitTestResult& result, const HitTestLocation& locationInContainer, const LayoutPoint& origin, HitTestAction action)
+static bool hitTestAtOrigin(const DisplayIterator::UnfragmentedBox& box, const HitTestRequest& request, HitTestResult& result, const HitTestLocation& locationInContainer, const LayoutPoint& origin, HitTestAction action)
 {
     CheckedRef renderer = box.renderer();
     auto accumulatedOffset = origin - toLayoutSize(renderer->location());
@@ -311,29 +311,29 @@ bool hitTestSVG(RenderElement& renderer, const HitTestRequest& request, HitTestR
     );
 }
 
-static bool hitTestAllActionsAtOrigin(const DisplayIterator::Box& box, const HitTestRequest& request, HitTestResult& result, const HitTestLocation& locationInContainer, const LayoutPoint& origin, HitTestFilter hitTestFilter)
+static bool hitTestAllActionsAtOrigin(const DisplayIterator::UnfragmentedBox& box, const HitTestRequest& request, HitTestResult& result, const HitTestLocation& locationInContainer, const LayoutPoint& origin, HitTestFilter hitTestFilter)
 {
     return hitTestInActionOrder(hitTestFilter, [&](HitTestAction action) {
         return hitTestAtOrigin(box, request, result, locationInContainer, origin, action);
     });
 }
 
-void paint(const DisplayIterator::Box& box, PaintInfo& paintInfo, const LayoutPoint& origin)
+void paint(const DisplayIterator::UnfragmentedBox& box, PaintInfo& paintInfo, const LayoutPoint& origin)
 {
     paintAtOrigin(box, paintInfo, origin);
 }
 
-void paintAsStackingContainer(const DisplayIterator::Box& box, PaintInfo& paintInfo, const LayoutPoint& origin)
+void paintAsStackingContainer(const DisplayIterator::UnfragmentedBox& box, PaintInfo& paintInfo, const LayoutPoint& origin)
 {
     paintAsStackingContainerAtOrigin(box, paintInfo, origin);
 }
 
-bool hitTest(const DisplayIterator::Box& box, const HitTestRequest& request, HitTestResult& result, const HitTestLocation& locationInContainer, const LayoutPoint& origin, HitTestAction action)
+bool hitTest(const DisplayIterator::UnfragmentedBox& box, const HitTestRequest& request, HitTestResult& result, const HitTestLocation& locationInContainer, const LayoutPoint& origin, HitTestAction action)
 {
     return hitTestAtOrigin(box, request, result, locationInContainer, origin, action);
 }
 
-bool hitTestAllActions(const DisplayIterator::Box& box, const HitTestRequest& request, HitTestResult& result, const HitTestLocation& locationInContainer, const LayoutPoint& origin, HitTestFilter hitTestFilter)
+bool hitTestAllActions(const DisplayIterator::UnfragmentedBox& box, const HitTestRequest& request, HitTestResult& result, const HitTestLocation& locationInContainer, const LayoutPoint& origin, HitTestFilter hitTestFilter)
 {
     return hitTestAllActionsAtOrigin(box, request, result, locationInContainer, origin, hitTestFilter);
 }

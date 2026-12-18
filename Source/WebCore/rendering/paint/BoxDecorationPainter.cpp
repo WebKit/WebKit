@@ -61,7 +61,7 @@
 
 namespace WebCore {
 namespace Paint {
-BoxDecorationPainter::BoxDecorationPainter(const DisplayIterator::Box& box, PaintInfo& paintInfo, const LayoutPoint& paintOffset)
+BoxDecorationPainter::BoxDecorationPainter(const DisplayIterator::UnfragmentedBox& box, PaintInfo& paintInfo, const LayoutPoint& paintOffset)
     : m_box(box)
     , m_renderer(box.renderer())
     , m_paintInfo(paintInfo)

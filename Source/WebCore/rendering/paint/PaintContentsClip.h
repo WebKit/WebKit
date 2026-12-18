@@ -31,7 +31,7 @@
 namespace WebCore {
 
 namespace DisplayIterator {
-class Box;
+class UnfragmentedBox;
 }
 
 namespace Paint {
@@ -60,17 +60,17 @@ constexpr ContentsClipPhases contentsClipPhases(PaintPhase phase)
 // testing includes the overlay scrollbars.
 enum class ContentsClipUse : uint8_t { Painting, EventRegion, HitTesting };
 
-bool clipsContents(const DisplayIterator::Box&, ContentsClipUse);
-LayoutRect contentsClipRect(const DisplayIterator::Box&, const LayoutPoint& origin, ContentsClipUse, PaintPhase = PaintPhase::BlockBackground);
+bool clipsContents(const DisplayIterator::UnfragmentedBox&, ContentsClipUse);
+LayoutRect contentsClipRect(const DisplayIterator::UnfragmentedBox&, const LayoutPoint& origin, ContentsClipUse, PaintPhase = PaintPhase::BlockBackground);
 
 // Whether the box clips its contents in the phase.
-bool hasContentsClip(const DisplayIterator::Box&, PaintPhase);
-void pushContentsClip(const DisplayIterator::Box&, PaintInfo&, const LayoutPoint& origin);
-void popContentsClip(const DisplayIterator::Box&, PaintInfo&);
+bool hasContentsClip(const DisplayIterator::UnfragmentedBox&, PaintPhase);
+void pushContentsClip(const DisplayIterator::UnfragmentedBox&, PaintInfo&, const LayoutPoint& origin);
+void popContentsClip(const DisplayIterator::UnfragmentedBox&, PaintInfo&);
 
 // Calls paintPhase(paintInfo) for each part of the current phase, with the box's contents clip around the clipped part.
 template<typename PaintPhaseFunction>
-void paintWithContentsClip(const DisplayIterator::Box& box, PaintInfo& paintInfo, const LayoutPoint& origin, NOESCAPE const PaintPhaseFunction& paintPhase)
+void paintWithContentsClip(const DisplayIterator::UnfragmentedBox& box, PaintInfo& paintInfo, const LayoutPoint& origin, NOESCAPE const PaintPhaseFunction& paintPhase)
 {
     auto phase = paintInfo.phase;
     if (!hasContentsClip(box, phase)) {

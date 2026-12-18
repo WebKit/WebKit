@@ -33,7 +33,7 @@ The bar for changing this file is high. Entries state rules, invariants and dire
 - Containing block means `containingBlock()`, which is always a `RenderBlock` and can differ from the CSS containing block.
 - Block-start relative: the axes stay physical (x is horizontal in every writing mode), but the block-axis coordinate is measured from the block-start edge, the right or bottom edge when `WritingMode::isBlockFlipped()`.
 - Render tree logical left (`logicalLeft()`, `logicalLeftForChild()`) is the left or top side, not the inline start. `direction: rtl` doesn't mirror it.
-- Display box means two things. `InlineDisplay::Box` is IFC output, one per line fragment of an inline-level box or text. `DisplayIterator::Box` is a box reached through its parent, with its offset in the parent's border box.
+- Display box means two things. `InlineDisplay::Box` is IFC output, one per line fragment of an inline-level box or text. `DisplayIterator::Box` is a box fragment reached through its parent, with its offset in the parent's border box. `DisplayIterator::UnfragmentedBox` is one whose renderer is a `RenderBox`.
 
 ## Which code lays out a box
 

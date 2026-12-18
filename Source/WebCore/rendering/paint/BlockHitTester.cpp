@@ -221,7 +221,7 @@ bool BlockHitTester::hitTestInlineChildren(const RenderBlock& block, const HitTe
     return inlineLayout->hitTest(request, result, location, scrolledOffset, action);
 }
 
-bool BlockHitTester::hitTestChild(const RenderBlock& block, const DisplayIterator::Box& child, const HitTestRequest& request, HitTestResult& result, const HitTestLocation& location, const LayoutPoint& origin, HitTestAction action, HitTestBlockType hitTestType)
+bool BlockHitTester::hitTestChild(const RenderBlock& block, const DisplayIterator::UnfragmentedBox& child, const HitTestRequest& request, HitTestResult& result, const HitTestLocation& location, const LayoutPoint& origin, HitTestAction action, HitTestBlockType hitTestType)
 {
     CheckedRef renderer = child.renderer();
     if (renderer->hasSelfPaintingLayer())
@@ -236,7 +236,7 @@ bool BlockHitTester::hitTestChild(const RenderBlock& block, const DisplayIterato
     return Paint::hitTest(child, request, result, location, origin, actionForChildren(action));
 }
 
-bool BlockHitTester::hitTestFloat(const RenderBlock& block, const DisplayIterator::Box& floatDisplayBox, const HitTestRequest& request, HitTestResult& result, const HitTestLocation& location, const LayoutPoint& origin)
+bool BlockHitTester::hitTestFloat(const RenderBlock& block, const DisplayIterator::UnfragmentedBox& floatDisplayBox, const HitTestRequest& request, HitTestResult& result, const HitTestLocation& location, const LayoutPoint& origin)
 {
     CheckedRef floatBox = floatDisplayBox.renderer();
     ASSERT(floatBox->isFloating() && !floatBox->hasSelfPaintingLayer());

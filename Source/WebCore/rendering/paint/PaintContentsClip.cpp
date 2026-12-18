@@ -42,7 +42,7 @@
 namespace WebCore {
 namespace Paint {
 
-static void clipToPaddingBoxShape(const DisplayIterator::Box& box, GraphicsContext& context, const LayoutPoint& origin, float deviceScaleFactor)
+static void clipToPaddingBoxShape(const DisplayIterator::UnfragmentedBox& box, GraphicsContext& context, const LayoutPoint& origin, float deviceScaleFactor)
 {
     auto borderShape = BorderShapePainter::shapeForBorderRect(box.renderer().usedStyle(), LayoutRect(origin, box.borderBoxSize()));
     borderShape.clipToInnerShape(context, deviceScaleFactor);
@@ -53,7 +53,7 @@ static bool usesControlClip(const RenderBox& renderer, ContentsClipUse use)
     return use != ContentsClipUse::EventRegion && renderer.hasControlClip();
 }
 
-bool clipsContents(const DisplayIterator::Box& box, ContentsClipUse use)
+bool clipsContents(const DisplayIterator::UnfragmentedBox& box, ContentsClipUse use)
 {
     CheckedRef renderer = box.renderer();
     if (usesControlClip(renderer, use))
@@ -63,7 +63,7 @@ bool clipsContents(const DisplayIterator::Box& box, ContentsClipUse use)
     return use == ContentsClipUse::HitTesting || !renderer->layer()->isSelfPaintingLayer();
 }
 
-LayoutRect contentsClipRect(const DisplayIterator::Box& box, const LayoutPoint& origin, ContentsClipUse use, PaintPhase phase)
+LayoutRect contentsClipRect(const DisplayIterator::UnfragmentedBox& box, const LayoutPoint& origin, ContentsClipUse use, PaintPhase phase)
 {
     ASSERT(clipsContents(box, use));
     CheckedRef renderer = box.renderer();
@@ -78,14 +78,14 @@ static ContentsClipUse contentsClipUse(PaintPhase phase)
     return phase == PaintPhase::EventRegion ? ContentsClipUse::EventRegion : ContentsClipUse::Painting;
 }
 
-bool hasContentsClip(const DisplayIterator::Box& box, PaintPhase phase)
+bool hasContentsClip(const DisplayIterator::UnfragmentedBox& box, PaintPhase phase)
 {
     if (phase == PaintPhase::BlockBackground || phase == PaintPhase::SelfOutline || phase == PaintPhase::Mask)
         return false;
     return clipsContents(box, contentsClipUse(phase));
 }
 
-void pushContentsClip(const DisplayIterator::Box& box, PaintInfo& paintInfo, const LayoutPoint& origin)
+void pushContentsClip(const DisplayIterator::UnfragmentedBox& box, PaintInfo& paintInfo, const LayoutPoint& origin)
 {
     ASSERT(hasContentsClip(box, paintInfo.phase));
 
@@ -101,7 +101,7 @@ void pushContentsClip(const DisplayIterator::Box& box, PaintInfo& paintInfo, con
         protect(paintInfo.regionContext)->pushClip(enclosingIntRect(clipRect));
 }
 
-void popContentsClip(const DisplayIterator::Box& box, PaintInfo& paintInfo)
+void popContentsClip(const DisplayIterator::UnfragmentedBox& box, PaintInfo& paintInfo)
 {
     ASSERT_UNUSED(box, hasContentsClip(box, paintInfo.phase));
 

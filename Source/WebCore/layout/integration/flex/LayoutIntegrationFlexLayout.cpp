@@ -200,7 +200,7 @@ bool FlexLayout::hitTest(const HitTestRequest& request, HitTestResult& result, c
 
     LayoutPoint scrolledOffset = flexBox().hasNonVisibleOverflow() ? adjustedLocation - toLayoutSize(flexBox().scrollPosition()) : adjustedLocation;
 
-    auto hitTestChild = [&](const DisplayIterator::Box& child) {
+    auto hitTestChild = [&](const DisplayIterator::UnfragmentedBox& child) {
         if (child.renderer().hasSelfPaintingLayer())
             return false;
         if (!Paint::hitTestAllActions(child, request, result, locationInContainer, scrolledOffset + child.offsetInParent()))

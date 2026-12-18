@@ -34,7 +34,7 @@ class RenderWidget;
 struct PaintInfo;
 
 namespace DisplayIterator {
-class Box;
+class UnfragmentedBox;
 class ReplacedBox;
 }
 

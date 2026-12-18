@@ -34,7 +34,7 @@ class RenderFrameSet;
 struct PaintInfo;
 
 namespace DisplayIterator {
-class Box;
+class UnfragmentedBox;
 }
 
 namespace Paint {
@@ -42,7 +42,7 @@ namespace Paint {
 // Paints a frameset: its frames in grid order and the borders between them.
 class FrameSetPainter {
 public:
-    static void paint(const DisplayIterator::Box&, PaintInfo&, const LayoutPoint& origin);
+    static void paint(const DisplayIterator::UnfragmentedBox&, PaintInfo&, const LayoutPoint& origin);
 
 private:
     static void paintRowBorder(const RenderFrameSet&, const LayoutSize&, const PaintInfo&, const IntRect&);

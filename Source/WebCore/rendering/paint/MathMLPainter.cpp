@@ -67,7 +67,7 @@ static void drawLine(PaintInfo& info, const LayoutUnit& xStart, const LayoutUnit
     info.context().strokePath(line);
 }
 
-void MathMLPainter::paintFraction(const DisplayIterator::Box& box, PaintInfo& info, const LayoutPoint& origin)
+void MathMLPainter::paintFraction(const DisplayIterator::UnfragmentedBox& box, PaintInfo& info, const LayoutPoint& origin)
 {
     CheckedRef fraction = downcast<RenderMathMLFraction>(box.renderer());
     BlockPainter::paintAtOrigin(downcast<DisplayIterator::BlockBox>(box), info, origin);
@@ -90,7 +90,7 @@ void MathMLPainter::paintFraction(const DisplayIterator::Box& box, PaintInfo& in
     info.context().fillRect({ barOrigin, barEnd });
 }
 
-void MathMLPainter::paintMenclose(const DisplayIterator::Box& box, PaintInfo& info, const LayoutPoint& origin)
+void MathMLPainter::paintMenclose(const DisplayIterator::UnfragmentedBox& box, PaintInfo& info, const LayoutPoint& origin)
 {
     CheckedRef menclose = downcast<RenderMathMLMenclose>(box.renderer());
     BlockPainter::paintAtOrigin(downcast<DisplayIterator::BlockBox>(box), info, origin);
@@ -232,7 +232,7 @@ void MathMLPainter::paintMenclose(const DisplayIterator::Box& box, PaintInfo& in
     }
 }
 
-void MathMLPainter::paintOperator(const DisplayIterator::Box& box, PaintInfo& info, const LayoutPoint& origin)
+void MathMLPainter::paintOperator(const DisplayIterator::UnfragmentedBox& box, PaintInfo& info, const LayoutPoint& origin)
 {
     CheckedRef mathOperator = downcast<RenderMathMLOperator>(box.renderer());
     paintToken(box, info, origin);
@@ -245,7 +245,7 @@ void MathMLPainter::paintOperator(const DisplayIterator::Box& box, PaintInfo& in
     mathOperator->m_mathOperator.paint(mathOperator->usedStyle(), info, operatorTopLeft, mathOperator->documentState().deviceScaleFactor);
 }
 
-void MathMLPainter::paintRoot(const DisplayIterator::Box& box, PaintInfo& info, const LayoutPoint& origin)
+void MathMLPainter::paintRoot(const DisplayIterator::UnfragmentedBox& box, PaintInfo& info, const LayoutPoint& origin)
 {
     CheckedRef root = downcast<RenderMathMLRoot>(box.renderer());
     BlockPainter::paintAtOrigin(downcast<DisplayIterator::BlockBox>(box), info, origin);
@@ -283,7 +283,7 @@ void MathMLPainter::paintRoot(const DisplayIterator::Box& box, PaintInfo& info, 
     info.context().drawLine(ruleOffsetFrom, ruleOffsetTo);
 }
 
-void MathMLPainter::paintToken(const DisplayIterator::Box& box, PaintInfo& info, const LayoutPoint& origin)
+void MathMLPainter::paintToken(const DisplayIterator::UnfragmentedBox& box, PaintInfo& info, const LayoutPoint& origin)
 {
     CheckedRef token = downcast<RenderMathMLToken>(box.renderer());
     BlockPainter::paintAtOrigin(downcast<DisplayIterator::BlockBox>(box), info, origin);

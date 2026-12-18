@@ -34,6 +34,7 @@ namespace WebCore {
 class RenderBlock;
 class RenderBlockFlow;
 class RenderBox;
+class RenderBoxModelObject;
 class RenderReplaced;
 class RenderTable;
 class RenderTableCell;
@@ -51,20 +52,24 @@ class InlineContent;
 namespace DisplayIterator {
 
 class BoxIterator;
+class UnfragmentedBox;
+template<typename BoxType> class TypedBoxIterator;
+using UnfragmentedBoxIterator = TypedBoxIterator<UnfragmentedBox>;
 
-// A box reached through its parent, with its physical geometry. Backed by the renderer, or for an atomic inline-level box
-// by its inline display box. The parent of a box in inline content is the formatting context root.
+// A box fragment reached through its parent, with its physical geometry. Backed by the renderer, or for an atomic
+// inline-level box by its inline display box. The parent of a box in inline content is the formatting context root.
 class Box {
 public:
     Box(const Box&);
     Box& operator=(const Box&);
     ~Box();
 
-    const RenderBox& renderer() const { return *m_renderer; }
+    const RenderBoxModelObject& renderer() const { return *m_renderer; }
 
     // Offset from the parent's border box. Doesn't include scrolling or relative, sticky and transform offsets.
     LayoutSize offsetInParent() const;
 
+    bool isUnfragmentedBox() const;
     bool isBlockBox() const;
     bool isReplacedBox() const;
     bool isTableBox() const;
@@ -75,54 +80,65 @@ public:
     LayoutSize borderBoxSize() const;
     LayoutRect borderBoxRect() const { return { { }, borderBoxSize() }; }
     RectEdges<LayoutUnit> borderWidths() const;
-    // Relative to the border box origin.
-    LayoutRect contentBoxRect() const;
-    // Physical, relative to the border box origin.
-    LayoutRect visualOverflowRect() const;
+
+protected:
+    // The boxes so far are all RenderBoxes.
+    const RenderBox& renderBox() const;
 
 private:
     friend class BoxIterator;
-    friend BoxIterator firstChildFor(const RenderBox&);
-    friend BoxIterator lastChildFor(const RenderBox&);
-    friend BoxIterator boxFor(const RenderBox&);
-    friend BoxIterator boxFor(const LayoutIntegration::InlineContent&, const InlineDisplay::Box&);
-    friend BoxIterator boxInFormattingContextFor(const RenderBlockFlow&, const RenderBox&);
-    friend BoxIterator rootBoxFor(const RenderBox&);
+    friend UnfragmentedBoxIterator firstChildFor(const RenderBox&);
+    friend UnfragmentedBoxIterator lastChildFor(const RenderBox&);
+    friend UnfragmentedBoxIterator boxFor(const RenderBox&);
+    friend UnfragmentedBoxIterator boxFor(const LayoutIntegration::InlineContent&, const InlineDisplay::Box&);
+    friend UnfragmentedBoxIterator boxInFormattingContextFor(const RenderBlockFlow&, const RenderBox&);
+    friend UnfragmentedBoxIterator rootBoxFor(const RenderBox&);
 
     Box();
 
     CheckedPtr<const RenderBox> m_parent;
-    CheckedPtr<const RenderBox> m_renderer;
+    CheckedPtr<const RenderBoxModelObject> m_renderer;
     CheckedPtr<const LayoutIntegration::InlineContent> m_inlineContent;
     size_t m_inlineBoxIndex { 0 };
 };
 
-class BlockBox : public Box {
+// A box with a single fragment. Inline boxes have a fragment per line.
+class UnfragmentedBox : public Box {
+public:
+    const RenderBox& renderer() const { return renderBox(); }
+
+    // Relative to the border box origin.
+    LayoutRect contentBoxRect() const;
+    // Physical, relative to the border box origin.
+    LayoutRect visualOverflowRect() const;
+};
+
+class BlockBox : public UnfragmentedBox {
 public:
     const RenderBlock& renderer() const;
 };
 
-class ReplacedBox : public Box {
+class ReplacedBox : public UnfragmentedBox {
 public:
     const RenderReplaced& renderer() const;
 };
 
-class TableBox : public Box {
+class TableBox : public UnfragmentedBox {
 public:
     const RenderTable& renderer() const;
 };
 
-class TableSectionBox : public Box {
+class TableSectionBox : public UnfragmentedBox {
 public:
     const RenderTableSection& renderer() const;
 };
 
-class TableRowBox : public Box {
+class TableRowBox : public UnfragmentedBox {
 public:
     const RenderTableRow& renderer() const;
 };
 
-class TableCellBox : public Box {
+class TableCellBox : public UnfragmentedBox {
 public:
     const RenderTableCell& renderer() const;
 };
@@ -143,12 +159,12 @@ public:
     BoxIterator& traversePreviousSibling();
 
 private:
-    friend BoxIterator firstChildFor(const RenderBox&);
-    friend BoxIterator lastChildFor(const RenderBox&);
-    friend BoxIterator boxFor(const RenderBox&);
-    friend BoxIterator boxFor(const LayoutIntegration::InlineContent&, const InlineDisplay::Box&);
-    friend BoxIterator boxInFormattingContextFor(const RenderBlockFlow&, const RenderBox&);
-    friend BoxIterator rootBoxFor(const RenderBox&);
+    friend UnfragmentedBoxIterator firstChildFor(const RenderBox&);
+    friend UnfragmentedBoxIterator lastChildFor(const RenderBox&);
+    friend UnfragmentedBoxIterator boxFor(const RenderBox&);
+    friend UnfragmentedBoxIterator boxFor(const LayoutIntegration::InlineContent&, const InlineDisplay::Box&);
+    friend UnfragmentedBoxIterator boxInFormattingContextFor(const RenderBlockFlow&, const RenderBox&);
+    friend UnfragmentedBoxIterator rootBoxFor(const RenderBox&);
 
     explicit BoxIterator(const RenderBox& parent);
     static BoxIterator withoutSiblings(const RenderBox& parent, const RenderBox&);
@@ -170,20 +186,22 @@ private:
 template<typename BoxType>
 class TypedBoxIterator : public BoxIterator {
 public:
+    TypedBoxIterator() = default;
     TypedBoxIterator(BoxIterator&& iterator)
         : BoxIterator(WTF::move(iterator))
     {
     }
 
-    const BoxType& operator*() const LIFETIME_BOUND { return downcast<BoxType>(BoxIterator::operator*()); }
+    // The functions that make one only give it boxes of the type.
+    const BoxType& operator*() const LIFETIME_BOUND { return uncheckedDowncast<BoxType>(BoxIterator::operator*()); }
     const BoxType* operator->() const LIFETIME_BOUND { return &**this; }
 };
 
-BoxIterator firstChildFor(const RenderBox&);
-BoxIterator lastChildFor(const RenderBox&);
+UnfragmentedBoxIterator firstChildFor(const RenderBox&);
+UnfragmentedBoxIterator lastChildFor(const RenderBox&);
 // A box as a child of its parent. At end if the parent isn't a box. A child of a grid or flex container that isn't an
 // item, and a box in inline content, have no siblings. Not for out-of-flow boxes.
-BoxIterator boxFor(const RenderBox&);
+UnfragmentedBoxIterator boxFor(const RenderBox&);
 TypedBoxIterator<BlockBox> boxFor(const RenderBlock&);
 TypedBoxIterator<ReplacedBox> boxFor(const RenderReplaced&);
 TypedBoxIterator<TableBox> boxFor(const RenderTable&);
@@ -191,11 +209,11 @@ TypedBoxIterator<TableSectionBox> boxFor(const RenderTableSection&);
 TypedBoxIterator<TableRowBox> boxFor(const RenderTableRow&);
 TypedBoxIterator<TableCellBox> boxFor(const RenderTableCell&);
 // The box an atomic inline-level or block-level inline display box is for.
-BoxIterator boxFor(const LayoutIntegration::InlineContent&, const InlineDisplay::Box&);
+UnfragmentedBoxIterator boxFor(const LayoutIntegration::InlineContent&, const InlineDisplay::Box&);
 // A box in the root's inline content that has no inline display box, like a float.
-BoxIterator boxInFormattingContextFor(const RenderBlockFlow& root, const RenderBox&);
+UnfragmentedBoxIterator boxInFormattingContextFor(const RenderBlockFlow& root, const RenderBox&);
 // A box that isn't reached through its parent, like the box of a layer. It has no offset in a parent and no siblings.
-BoxIterator rootBoxFor(const RenderBox&);
+UnfragmentedBoxIterator rootBoxFor(const RenderBox&);
 TypedBoxIterator<BlockBox> rootBoxFor(const RenderBlock&);
 TypedBoxIterator<ReplacedBox> rootBoxFor(const RenderReplaced&);
 TypedBoxIterator<TableBox> rootBoxFor(const RenderTable&);
@@ -205,6 +223,10 @@ TypedBoxIterator<TableCellBox> rootBoxFor(const RenderTableCell&);
 
 } // namespace DisplayIterator
 } // namespace WebCore
+
+SPECIALIZE_TYPE_TRAITS_BEGIN(WebCore::DisplayIterator::UnfragmentedBox)
+static bool isType(const WebCore::DisplayIterator::Box& box) { return box.isUnfragmentedBox(); }
+SPECIALIZE_TYPE_TRAITS_END()
 
 SPECIALIZE_TYPE_TRAITS_BEGIN(WebCore::DisplayIterator::BlockBox)
 static bool isType(const WebCore::DisplayIterator::Box& box) { return box.isBlockBox(); }

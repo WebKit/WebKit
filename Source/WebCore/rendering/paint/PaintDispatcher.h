@@ -40,7 +40,7 @@ class RenderObject;
 struct PaintInfo;
 
 namespace DisplayIterator {
-class Box;
+class UnfragmentedBox;
 }
 
 namespace Paint {
@@ -51,12 +51,12 @@ namespace Paint {
 // parent's offset. The RenderLayerModelObject version is for SVG layers, which can hold either.
 bool isBoxTreeBox(const RenderObject&);
 
-void paint(const DisplayIterator::Box&, PaintInfo&, const LayoutPoint& origin);
+void paint(const DisplayIterator::UnfragmentedBox&, PaintInfo&, const LayoutPoint& origin);
 // Paints all of the box's phases at once during the foreground phase, as inline-blocks, floats and grid and flex
 // items do. Call it in every phase.
-void paintAsStackingContainer(const DisplayIterator::Box&, PaintInfo&, const LayoutPoint& origin);
-bool hitTest(const DisplayIterator::Box&, const HitTestRequest&, HitTestResult&, const HitTestLocation& locationInContainer, const LayoutPoint& origin, HitTestAction);
-bool hitTestAllActions(const DisplayIterator::Box&, const HitTestRequest&, HitTestResult&, const HitTestLocation& locationInContainer, const LayoutPoint& origin, HitTestFilter = HitTestFilter::All);
+void paintAsStackingContainer(const DisplayIterator::UnfragmentedBox&, PaintInfo&, const LayoutPoint& origin);
+bool hitTest(const DisplayIterator::UnfragmentedBox&, const HitTestRequest&, HitTestResult&, const HitTestLocation& locationInContainer, const LayoutPoint& origin, HitTestAction);
+bool hitTestAllActions(const DisplayIterator::UnfragmentedBox&, const HitTestRequest&, HitTestResult&, const HitTestLocation& locationInContainer, const LayoutPoint& origin, HitTestFilter = HitTestFilter::All);
 
 void paint(RenderLayerModelObject&, PaintInfo&, const LayoutPoint& paintOffset);
 void paintSVG(RenderElement&, PaintInfo&, const LayoutPoint& paintOffset);

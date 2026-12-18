@@ -42,7 +42,7 @@ class LayoutRect;
 class RenderBox;
 
 namespace DisplayIterator {
-class Box;
+class UnfragmentedBox;
 }
 
 namespace Paint {
@@ -50,17 +50,17 @@ namespace Paint {
 // Hit tests a box that isn't a block: its children without layers, then its border box in the foreground phase.
 class BoxHitTester {
 public:
-    static bool hitTest(const DisplayIterator::Box&, const HitTestRequest&, HitTestResult&, const HitTestLocation& locationInContainer, const LayoutPoint& origin, HitTestAction);
+    static bool hitTest(const DisplayIterator::UnfragmentedBox&, const HitTestRequest&, HitTestResult&, const HitTestLocation& locationInContainer, const LayoutPoint& origin, HitTestAction);
 
     // Checks the location against the box's visual overflow, clip-path and border radius.
-    static bool hitTestVisualOverflow(const DisplayIterator::Box&, const HitTestLocation&, const LayoutPoint& origin);
-    static bool hitTestClipPath(const DisplayIterator::Box&, const HitTestLocation&, const LayoutPoint& origin);
-    static bool hitTestBorderContour(const DisplayIterator::Box&, const HitTestLocation&, const LayoutPoint& origin);
+    static bool hitTestVisualOverflow(const DisplayIterator::UnfragmentedBox&, const HitTestLocation&, const LayoutPoint& origin);
+    static bool hitTestClipPath(const DisplayIterator::UnfragmentedBox&, const HitTestLocation&, const LayoutPoint& origin);
+    static bool hitTestBorderContour(const DisplayIterator::UnfragmentedBox&, const HitTestLocation&, const LayoutPoint& origin);
     // For a box whose contents are clipped, checks the location against the inner edge of its border-shape, which clips the contents.
-    static bool hitTestContentsClipShape(const DisplayIterator::Box&, const HitTestLocation&, const LayoutPoint& origin);
+    static bool hitTestContentsClipShape(const DisplayIterator::UnfragmentedBox&, const HitTestLocation&, const LayoutPoint& origin);
 
     // The area of the box that the box's own background and foreground can be hit in: the border box, extended to cover a border-shape that protrudes from it.
-    static LayoutRect hitTestableBorderBounds(const DisplayIterator::Box&, const LayoutRect& borderRect);
+    static LayoutRect hitTestableBorderBounds(const DisplayIterator::UnfragmentedBox&, const LayoutRect& borderRect);
 };
 
 } // namespace Paint

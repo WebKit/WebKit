@@ -54,6 +54,9 @@ struct SVGTextFragment;
 
 namespace DisplayIterator {
 class BoxIterator;
+class UnfragmentedBox;
+template<typename> class TypedBoxIterator;
+using UnfragmentedBoxIterator = TypedBoxIterator<UnfragmentedBox>;
 }
 
 namespace Layout {
@@ -133,7 +136,7 @@ public:
 
     InlineIterator::TextBoxIterator textBoxesFor(const RenderText&) const;
     InlineIterator::LeafBoxIterator boxFor(const RenderElement&) const;
-    DisplayIterator::BoxIterator displayBoxFor(const RenderBox&) const;
+    DisplayIterator::UnfragmentedBoxIterator displayBoxFor(const RenderBox&) const;
     InlineIterator::InlineBoxIterator firstInlineBoxFor(const RenderBoxModelObject&) const;
     InlineIterator::InlineBoxIterator firstRootInlineBox() const;
     InlineIterator::BoxIterator lastBox() const;

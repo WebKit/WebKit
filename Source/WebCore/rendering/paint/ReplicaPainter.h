@@ -32,7 +32,7 @@ class RenderReplica;
 struct PaintInfo;
 
 namespace DisplayIterator {
-class Box;
+class UnfragmentedBox;
 }
 
 namespace Paint {
@@ -40,7 +40,7 @@ namespace Paint {
 // Paints a reflection by painting the reflected layer again.
 class ReplicaPainter {
 public:
-    static void paint(const DisplayIterator::Box&, PaintInfo&, const LayoutPoint& origin);
+    static void paint(const DisplayIterator::UnfragmentedBox&, PaintInfo&, const LayoutPoint& origin);
 };
 
 } // namespace Paint

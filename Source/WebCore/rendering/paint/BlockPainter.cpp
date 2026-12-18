@@ -456,7 +456,7 @@ void BlockPainter::paintChildren(const RenderBlock& block, PaintInfo& paintInfo,
     }
 }
 
-void BlockPainter::paintChild(const RenderBlock& block, PaintInfo& paintInfo, const DisplayIterator::Box& child, const LayoutPoint& origin, PaintInfo& paintInfoForChild, PaintBlockType paintType)
+void BlockPainter::paintChild(const RenderBlock& block, PaintInfo& paintInfo, const DisplayIterator::UnfragmentedBox& child, const LayoutPoint& origin, PaintInfo& paintInfoForChild, PaintBlockType paintType)
 {
     ASSERT(!isSkippedContentRoot(block));
 
@@ -750,7 +750,7 @@ void BlockPainter::paintColumnRules(const RenderBlock& block, PaintInfo& paintIn
     }
 }
 
-void BlockPainter::paintFloat(PaintInfo& paintInfo, const DisplayIterator::Box& floatDisplayBox, const LayoutPoint& origin)
+void BlockPainter::paintFloat(PaintInfo& paintInfo, const DisplayIterator::UnfragmentedBox& floatDisplayBox, const LayoutPoint& origin)
 {
     CheckedRef floatBox = floatDisplayBox.renderer();
     ASSERT(floatBox->isFloating() && !floatBox->hasSelfPaintingLayer());

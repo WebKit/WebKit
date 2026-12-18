@@ -46,7 +46,7 @@
 namespace WebCore {
 namespace Paint {
 
-MaskPainter::MaskPainter(const DisplayIterator::Box& box, PaintInfo& paintInfo, const LayoutPoint& paintOffset)
+MaskPainter::MaskPainter(const DisplayIterator::UnfragmentedBox& box, PaintInfo& paintInfo, const LayoutPoint& paintOffset)
     : m_box(box)
     , m_renderer(box.renderer())
     , m_paintInfo(paintInfo)

@@ -43,7 +43,7 @@ class RenderMathMLToken;
 struct PaintInfo;
 
 namespace DisplayIterator {
-class Box;
+class UnfragmentedBox;
 }
 
 namespace Paint {
@@ -52,11 +52,11 @@ namespace Paint {
 // radicals and math variant glyphs.
 class MathMLPainter {
 public:
-    static void paintFraction(const DisplayIterator::Box&, PaintInfo&, const LayoutPoint& origin);
-    static void paintMenclose(const DisplayIterator::Box&, PaintInfo&, const LayoutPoint& origin);
-    static void paintOperator(const DisplayIterator::Box&, PaintInfo&, const LayoutPoint& origin);
-    static void paintRoot(const DisplayIterator::Box&, PaintInfo&, const LayoutPoint& origin);
-    static void paintToken(const DisplayIterator::Box&, PaintInfo&, const LayoutPoint& origin);
+    static void paintFraction(const DisplayIterator::UnfragmentedBox&, PaintInfo&, const LayoutPoint& origin);
+    static void paintMenclose(const DisplayIterator::UnfragmentedBox&, PaintInfo&, const LayoutPoint& origin);
+    static void paintOperator(const DisplayIterator::UnfragmentedBox&, PaintInfo&, const LayoutPoint& origin);
+    static void paintRoot(const DisplayIterator::UnfragmentedBox&, PaintInfo&, const LayoutPoint& origin);
+    static void paintToken(const DisplayIterator::UnfragmentedBox&, PaintInfo&, const LayoutPoint& origin);
 };
 
 } // namespace Paint

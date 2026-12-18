@@ -38,7 +38,7 @@ class RenderTableRow;
 class RenderTableSection;
 
 namespace DisplayIterator {
-class Box;
+class UnfragmentedBox;
 class TableBox;
 class TableRowBox;
 class TableSectionBox;

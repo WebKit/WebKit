@@ -1316,7 +1316,7 @@ InlineIterator::LeafBoxIterator LineLayout::boxFor(const RenderElement& renderEl
     return InlineIterator::boxFor(*m_inlineContent, *firstIndex);
 }
 
-DisplayIterator::BoxIterator LineLayout::displayBoxFor(const RenderBox& box) const
+DisplayIterator::UnfragmentedBoxIterator LineLayout::displayBoxFor(const RenderBox& box) const
 {
     if (CheckedPtr inlineContent = m_inlineContent) {
         if (auto index = inlineContent->firstBoxIndexForLayoutBox(protect(box.layoutBox()))) {

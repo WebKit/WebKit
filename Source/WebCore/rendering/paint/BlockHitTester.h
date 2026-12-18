@@ -64,8 +64,8 @@ private:
     static bool hitTestInlineChildren(const RenderBlock&, const HitTestRequest&, HitTestResult&, const HitTestLocation&, const LayoutPoint& scrolledOffset, HitTestAction);
 
     enum class HitTestBlockType : bool { Block, StackingContainer };
-    static bool hitTestChild(const RenderBlock&, const DisplayIterator::Box& child, const HitTestRequest&, HitTestResult&, const HitTestLocation&, const LayoutPoint& origin, HitTestAction, HitTestBlockType);
-    static bool hitTestFloat(const RenderBlock&, const DisplayIterator::Box& floatBox, const HitTestRequest&, HitTestResult&, const HitTestLocation&, const LayoutPoint& origin);
+    static bool hitTestChild(const RenderBlock&, const DisplayIterator::UnfragmentedBox& child, const HitTestRequest&, HitTestResult&, const HitTestLocation&, const LayoutPoint& origin, HitTestAction, HitTestBlockType);
+    static bool hitTestFloat(const RenderBlock&, const DisplayIterator::UnfragmentedBox& floatBox, const HitTestRequest&, HitTestResult&, const HitTestLocation&, const LayoutPoint& origin);
     static bool hitTestExcludedChildrenInBorder(const RenderBlock&, const HitTestRequest&, HitTestResult&, const HitTestLocation&, const LayoutPoint& adjustedLocation, HitTestAction);
 
     struct Parent {
