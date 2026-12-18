@@ -13101,15 +13101,13 @@ void WebPageProxy::transcodeChosenFiles(IPC::Connection& connection, Vector<Stri
 #if PLATFORM(MAC)
     WEBPAGEPROXY_RELEASE_LOG(DragAndDrop, "WebPageProxy::transcodeChosenFiles");
     Ref process = WebProcessProxy::fromConnection(connection);
-
     for (auto& path : transcodingPaths) {
-        if (path.isEmpty())
+        if (path.isNull())
             continue;
-        MESSAGE_CHECK_COMPLETION(process, process->wasPreviouslyApprovedFileURL(URL::fileURLWithFileSystemPath(path)), completionHandler({ }));
+        auto resolvedPath = path.isEmpty() ? path : FileSystem::realPath(path);
+        MESSAGE_CHECK_COMPLETION(process, !resolvedPath.isEmpty() && process->hasGrantedSandboxExtensionForFile(URL::fileURLWithFileSystemPath(resolvedPath)), completionHandler({ }));
+        path = WTF::move(resolvedPath);
     }
-
-    MESSAGE_CHECK_COMPLETION(process, !destinationExtension.contains('/') && destinationExtension != ".."_s, completionHandler({ }));
-
     transcodeImagesInBackgroundQueue(WTF::move(transcodingPaths), WTF::move(destinationUTI), WTF::move(destinationExtension), [this, protectedThis = Ref { *this }, process = WTF::move(process), completionHandler = WTF::move(completionHandler)](auto&& replacementPaths) mutable {
         Vector<String> transcodedPaths;
         for (auto& path : replacementPaths) {

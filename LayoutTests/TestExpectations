@@ -8178,3 +8178,6 @@ webkit.org/b/315806 imported/w3c/web-platform-tests/gpc/sec-gpc.https.html [ Fai
 # webkit.org/b/319643 http/tests/inspector/target/pause-on-inline-debugger-statement.html (layout-tests) is a flaky timeout/crash.
 [ Release arm64 ] http/tests/inspector/target/pause-on-inline-debugger-statement.html [ Pass Timeout ]
 [ Debug arm64 ] http/tests/inspector/target/pause-on-inline-debugger-statement.html [ Pass Crash ]
+
+# This test is only relevant on macOS
+http/tests/ipc/transcode-chosen-files-sender-authorization.html [ Skip ]
