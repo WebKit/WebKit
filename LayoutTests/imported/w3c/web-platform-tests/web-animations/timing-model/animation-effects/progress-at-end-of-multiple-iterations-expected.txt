@@ -1,0 +1,14 @@
+
+PASS A finished animation with 3 iterations of 100ms is at the end of its last iteration
+PASS An animation with 3 iterations of 100ms seeked past its end is at the end of its last iteration
+PASS A finished animation with 6 iterations of 100ms is at the end of its last iteration
+PASS An animation with 6 iterations of 100ms seeked past its end is at the end of its last iteration
+PASS A finished animation with 3 iterations of 200ms is at the end of its last iteration
+PASS An animation with 3 iterations of 200ms seeked past its end is at the end of its last iteration
+PASS A finished animation with 7 iterations of 300ms is at the end of its last iteration
+PASS An animation with 7 iterations of 300ms seeked past its end is at the end of its last iteration
+PASS A finished animation with 3 iterations of 700ms is at the end of its last iteration
+PASS An animation with 3 iterations of 700ms seeked past its end is at the end of its last iteration
+PASS A finished animation with 7 iterations of 1300ms is at the end of its last iteration
+PASS An animation with 7 iterations of 1300ms seeked past its end is at the end of its last iteration
+

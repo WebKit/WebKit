@@ -1,0 +1,7 @@
+
+PASS A finished 'fade-in 100ms 3 forwards' animation applies its end value
+PASS A finished 'fade-in 200ms 6 forwards' animation applies its end value
+PASS A finished 'fade-in 0.4s 3 forwards' animation applies its end value
+PASS A finished 'fade-in 0.8s 6 forwards' animation applies its end value
+PASS A 'fade-in 100ms 3 forwards' animation applies its end value once it has ended
+

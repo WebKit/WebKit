@@ -290,6 +290,15 @@ ResolvedEffectTiming AnimationEffectTiming::resolve(const ResolutionData& data) 
 
         // 3. Return the result of calculating overall progress + iteration start.
         overallProgress += iterationStart;
+
+        // At the end of the active interval, floating-point error can leave the overall progress marginally off the whole number
+        // it should be, for instance (0.1s × 3) / 0.1s is 3.0000000000000004 for 3 iterations of 0.1s, which would yield a simple
+        // iteration progress close to 0 in an extra iteration rather than 1.0 at the end of the last one.
+        if (activeTime->approximatelyEqualTo(activeDuration)) {
+            if (auto roundedOverallProgress = std::round(overallProgress); WTF::areEssentiallyEqual(overallProgress, roundedOverallProgress))
+                overallProgress = roundedOverallProgress;
+        }
+
         return std::abs(overallProgress);
     }();
 
