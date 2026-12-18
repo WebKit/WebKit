@@ -1,4 +1,19 @@
 ================
+WebKitGTK 2.55.2
+================
+
+What's new in WebKitGTK 2.55.2?
+
+  - Enable GPU process by default for WebGL.
+  - Make it possible to start a rendering update when the previous one is still being
+    composited.
+  - Add User-Agent quirk for PrimeVideo.
+  - Fix rendering glitches when running in fullscreen mode.
+  - Use the actual monitor refresh rate when available for the timer based vblank
+    monitor.
+  - Fix several crashes and rendering issues.
+
+================
 WebKitGTK 2.55.1
 ================
 
