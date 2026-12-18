@@ -162,6 +162,22 @@ FcPattern* FontPlatformData::fcPattern() const
     return m_pattern.get();
 }
 
+bool FontPlatformData::hasBoldTrait() const
+{
+    int weight = FC_WEIGHT_REGULAR;
+    if (auto* pattern = fcPattern())
+        FcPatternGetInteger(pattern, FC_WEIGHT, 0, &weight);
+    return weight >= FC_WEIGHT_BOLD;
+}
+
+bool FontPlatformData::hasItalicTrait() const
+{
+    int slant = FC_SLANT_ROMAN;
+    if (auto* pattern = fcPattern())
+        FcPatternGetInteger(pattern, FC_SLANT, 0, &slant);
+    return slant != FC_SLANT_ROMAN;
+}
+
 bool FontPlatformData::isFixedPitch() const
 {
     return m_fixedWidth;

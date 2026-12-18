@@ -255,6 +255,16 @@ FontPlatformData FontPlatformData::create(const Attributes& data, FontCustomPlat
     return { WTF::move(typeface), data.m_metadata, WTF::move(features) };
 }
 
+bool FontPlatformData::hasBoldTrait() const
+{
+    return skFont().getTypeface()->fontStyle().weight() >= SkFontStyle::kBold_Weight;
+}
+
+bool FontPlatformData::hasItalicTrait() const
+{
+    return skFont().getTypeface()->fontStyle().slant() != SkFontStyle::kUpright_Slant;
+}
+
 FontPlatformData::Attributes FontPlatformData::attributes() const
 {
     auto& typeface = *skFont().getTypeface();

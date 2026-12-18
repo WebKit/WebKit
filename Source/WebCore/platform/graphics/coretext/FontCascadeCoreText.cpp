@@ -23,37 +23,9 @@
 #include "config.h"
 #include "FontCascade.h"
 
-#include "Color.h"
-#include "ComplexTextController.h"
-#include "DashArray.h"
-#include "Font.h"
-#include "FontCascadeFonts.h"
-#include "FontCascadeInlines.h"
-#include "GlyphBuffer.h"
-#include "GraphicsContext.h"
-#include "LayoutRect.h"
-#include "Logging.h"
-#include <pal/spi/cg/CoreGraphicsSPI.h>
-#include <wtf/MathExtras.h>
-#include <wtf/RuntimeApplicationChecks.h>
-
-#include <pal/spi/cf/CoreTextSPI.h>
+#include <wtf/text/CharacterProperties.h>
 
 namespace WebCore {
-
-FontCascade::FontCascade(const FontPlatformData& fontData, FontSmoothingMode fontSmoothingMode)
-    : m_fonts(FontCascadeFonts::createForPlatformFont(fontData))
-    , m_enableKerning(computeEnableKerning())
-    , m_requiresShaping(computeRequiresShaping())
-{
-    m_fontDescription.setFontSmoothing(fontSmoothingMode);
-    RetainPtr ctFont = fontData.ctFont();
-
-    m_fontDescription.setComputedSize(CTFontGetSize(ctFont.get()));
-    m_fontDescription.setUsedSize(CTFontGetSize(ctFont.get()));
-    m_fontDescription.setIsItalic(CTFontGetSymbolicTraits(ctFont.get()) & kCTFontTraitItalic);
-    m_fontDescription.setWeight((CTFontGetSymbolicTraits(ctFont.get()) & kCTFontTraitBold) ? boldWeightValue() : normalWeightValue());
-}
 
 ResolvedEmojiPolicy FontCascade::resolveEmojiPolicy(FontVariantEmoji fontVariantEmoji, char32_t character)
 {

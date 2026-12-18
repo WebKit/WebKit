@@ -155,6 +155,16 @@ FontPlatformData FontPlatformData::create(const Attributes& data, FontCustomPlat
     return WebCore::FontPlatformData(ctFont.get(), data.m_metadata, custom);
 }
 
+bool FontPlatformData::hasBoldTrait() const
+{
+    return CTFontGetSymbolicTraits(protect(ctFont()).get()) & kCTFontTraitBold;
+}
+
+bool FontPlatformData::hasItalicTrait() const
+{
+    return CTFontGetSymbolicTraits(protect(ctFont()).get()) & kCTFontTraitItalic;
+}
+
 bool isSystemFont(CTFontRef font)
 {
     return CTFontIsSystemUIFont(font);

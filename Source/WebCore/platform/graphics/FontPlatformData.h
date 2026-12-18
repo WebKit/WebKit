@@ -382,6 +382,8 @@ public:
 #endif
 
     bool isFixedPitch() const;
+    bool hasBoldTrait() const;
+    bool hasItalicTrait() const;
     float size() const { return m_metadata.pointSize; }
     bool syntheticBold() const { return m_metadata.isSyntheticBold; }
     bool syntheticOblique() const { return m_metadata.isSyntheticOblique; }

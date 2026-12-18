@@ -93,6 +93,24 @@ FontCascade::FontCascade(FontCascadeDescription&& description, const FontCascade
 {
 }
 
+static FontCascadeDescription descriptionForPlatformData(const FontPlatformData& platformData)
+{
+    FontCascadeDescription description;
+    description.setComputedSize(platformData.size());
+    description.setUsedSize(platformData.size());
+    description.setIsItalic(platformData.hasItalicTrait());
+    description.setWeight(platformData.hasBoldTrait() ? boldWeightValue() : normalWeightValue());
+    return description;
+}
+
+FontCascade::FontCascade(const FontPlatformData& platformData)
+    : m_fontDescription(descriptionForPlatformData(platformData))
+    , m_fonts(FontCascadeFonts::createForPlatformFont(platformData))
+    , m_enableKerning(computeEnableKerning())
+    , m_requiresShaping(computeRequiresShaping())
+{
+}
+
 FontCascade::FontCascade(const FontCascade& other)
     : m_fontDescription(other.m_fontDescription)
     , m_spacing(other.m_spacing)

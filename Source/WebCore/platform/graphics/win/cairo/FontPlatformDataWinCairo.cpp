@@ -126,6 +126,22 @@ FontPlatformData::FontPlatformData(GDIObject<HFONT> font, cairo_font_face_t* fon
     cairo_font_options_destroy(options);
 }
 
+bool FontPlatformData::hasBoldTrait() const
+{
+    LOGFONT logFont { };
+    if (HFONT font = hfont())
+        GetObject(font, sizeof(logFont), &logFont);
+    return logFont.lfWeight >= FW_BOLD;
+}
+
+bool FontPlatformData::hasItalicTrait() const
+{
+    LOGFONT logFont { };
+    if (HFONT font = hfont())
+        GetObject(font, sizeof(logFont), &logFont);
+    return logFont.lfItalic;
+}
+
 unsigned FontPlatformData::hash() const
 {
     return PtrHash<cairo_scaled_font_t*>::hash(m_scaledFont.get());
