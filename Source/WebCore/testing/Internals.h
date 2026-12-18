@@ -790,6 +790,7 @@ public:
     Ref<MallocStatistics> mallocStatistics() const;
     NODELETE Ref<TypeConversions> typeConversions() const;
     Ref<MemoryInfo> memoryInfo() const;
+    uint64_t graphicsMemoryFootprint() const;
 
     Vector<String> getReferencedFilePaths() const;
 

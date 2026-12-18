@@ -361,7 +361,7 @@ RefPtr<ImageBuffer> RemoteRenderingBackend::allocateImageBuffer(const FloatSize&
         case RenderingMode::Unaccelerated:
             if (!std::holds_alternative<ShareableBitmap::Handle>(*providedBackingStore))
                 return nullptr;
-            if (auto backend = ImageBufferShareableBitmapBackend::create(parameters, std::get<ShareableBitmap::Handle>(WTF::move(*providedBackingStore))))
+            if (auto backend = ImageBufferShareableBitmapBackend::create(parameters, std::get<ShareableBitmap::Handle>(WTF::move(*providedBackingStore)), creationContext.resourceOwner))
                 return ImageBuffer::create(parameters, creationContext, WTF::move(backend));
             return nullptr;
         case RenderingMode::Accelerated:

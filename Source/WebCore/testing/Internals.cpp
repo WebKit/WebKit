@@ -456,6 +456,7 @@
 #include "FontCacheCoreText.h"
 #include "SystemBattery.h"
 #include "VP9UtilitiesCocoa.h"
+#include <mach/mach.h>
 #include <pal/cocoa/SPIConstants.h>
 #include <pal/spi/cf/CoreTextSPI.h>
 #include <wtf/darwin/DarwinExtras.h>
@@ -4838,6 +4839,19 @@ Ref<TypeConversions> Internals::typeConversions() const
 Ref<MemoryInfo> Internals::memoryInfo() const
 {
     return MemoryInfo::create();
+}
+
+uint64_t Internals::graphicsMemoryFootprint() const
+{
+#if PLATFORM(COCOA)
+    task_vm_info_data_t vmInfo { };
+    mach_msg_type_number_t count = TASK_VM_INFO_COUNT;
+    if (task_info(mach_task_self(), TASK_VM_INFO, reinterpret_cast<task_info_t>(&vmInfo), &count) != KERN_SUCCESS || count < TASK_VM_INFO_REV3_COUNT)
+        return 0;
+    return vmInfo.ledger_tag_graphics_footprint + vmInfo.ledger_tag_graphics_footprint_compressed;
+#else
+    return 0;
+#endif
 }
 
 Vector<String> Internals::getReferencedFilePaths() const
