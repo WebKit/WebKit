@@ -94,6 +94,8 @@ public:
     void setUnreachableURL(const URL&);
     const URL& unreachableURL() const LIFETIME_BOUND { return m_unreachableURL; }
 
+    const URL& failedProvisionalURL() const LIFETIME_BOUND { return m_failedProvisionalURL; }
+
     IsMainFrame isMainFrame() const { return m_isMainFrame; }
 
 private:
@@ -103,6 +105,7 @@ private:
     State m_state { State::Finished };
     URL m_url;
     URL m_provisionalURL;
+    URL m_failedProvisionalURL;
     URL m_unreachableURL;
     URL m_lastUnreachableURL;
     ProvisionalURLIsRejected m_provisionalURLIsRejected { ProvisionalURLIsRejected::No };

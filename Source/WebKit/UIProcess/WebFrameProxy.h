@@ -196,6 +196,7 @@ public:
 
     void setUnreachableURL(const URL&);
     const URL& unreachableURL() const LIFETIME_BOUND { return m_frameLoadState.unreachableURL(); }
+    const URL& failedProvisionalURL() const LIFETIME_BOUND { return m_frameLoadState.failedProvisionalURL(); }
 
     const String& mimeType() const LIFETIME_BOUND { return m_MIMEType; }
     bool containsPluginDocument() const { return m_containsPluginDocument; }

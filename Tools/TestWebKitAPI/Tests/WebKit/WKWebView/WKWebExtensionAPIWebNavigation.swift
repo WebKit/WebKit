@@ -807,8 +807,9 @@ struct WKWebExtensionAPIWebNavigationTests {
                 browser.test.assertEq(frame.parentFrameId, 0)
                 browser.test.assertTrue(frame.errorOccurred)
 
-                // One thing to note here is that if the provisional load fails, there won't be a URL in the details.
-                browser.test.assertEq(frame.url, '')
+                // The frame never committed, so its URL is the one that failed to load.
+                browser.test.assertTrue(frame.url.includes('localhost'))
+                browser.test.assertTrue(frame.url.includes('frame.html'))
 
                 browser.test.notifyPass()
               })
@@ -829,6 +830,111 @@ struct WKWebExtensionAPIWebNavigationTests {
             let requestURL = configuration.localhostAddress
             context.setPermissionStatus(.grantedExplicitly, for: requestURL)
             context.setPermissionStatus(.grantedExplicitly, for: requestURL.appending(path: "frame.html"))
+
+            try await manager.waitForTestMessage("Load Tab")
+
+            let webView = try requireNonNil(manager.defaultTab?.webView)
+            webView.load(URLRequest(url: requestURL))
+
+            try await manager.run()
+        }
+    }
+
+    @Test
+    func getAllFramesReportsURLOfFrameWithProvisionalLoadError() async throws {
+        var server = try HTTPServer(protocol: .http) {
+            Route("/", headerFields: ["Content-Type": "text/html"]) {
+                "<iframe src='/frame.html'></iframe>"
+            }
+
+            Route("/frame.html")
+                .responseBehavior(.terminateConnectionAfterReceivingRequest)
+        }
+
+        let backgroundScript = """
+            async function completedListener(details) {
+              if (details.frameId !== 0)
+                return
+
+              const frames = await browser.webNavigation.getAllFrames({ tabId: details.tabId })
+              browser.test.assertEq(frames.length, 2)
+
+              const mainFrame = frames.find(frame => frame.frameId === 0)
+              browser.test.assertFalse(mainFrame.errorOccurred)
+              browser.test.assertFalse(mainFrame.url.includes('frame.html'))
+
+              const subframe = frames.find(frame => frame.frameId !== 0)
+              browser.test.assertTrue(subframe.errorOccurred)
+              browser.test.assertTrue(subframe.url.includes('localhost'))
+              browser.test.assertTrue(subframe.url.includes('frame.html'))
+
+              browser.test.notifyPass()
+            }
+
+            browser.webNavigation.onCompleted.addListener(completedListener)
+
+            browser.test.sendMessage('Load Tab')
+            """
+
+        try await server.run { configuration in
+            let manager = try loadWebExtension(manifest: webNavigationManifest, resources: ["background.js": backgroundScript])
+            let context = try requireNonNil(manager.context)
+
+            context.setPermissionStatus(.grantedExplicitly, for: WKWebExtension.Permission.webNavigation)
+
+            let requestURL = configuration.localhostAddress
+            context.setPermissionStatus(.grantedExplicitly, for: requestURL)
+            context.setPermissionStatus(.grantedExplicitly, for: requestURL.appending(path: "frame.html"))
+
+            try await manager.waitForTestMessage("Load Tab")
+
+            let webView = try requireNonNil(manager.defaultTab?.webView)
+            webView.load(URLRequest(url: requestURL))
+
+            try await manager.run()
+        }
+    }
+
+    @Test
+    func getAllFramesHidesURLOfFrameWithProvisionalLoadErrorWithoutPermission() async throws {
+        var server = try HTTPServer(protocol: .http) {
+            Route("/", headerFields: ["Content-Type": "text/html"]) {
+                // The frame is on 127.0.0.1, which is a different host than the localhost the extension has access to.
+                "<script>document.write(`<iframe src='${location.origin.replace('localhost', '127.0.0.1')}/frame.html'></iframe>`)</script>"
+            }
+
+            Route("/frame.html")
+                .responseBehavior(.terminateConnectionAfterReceivingRequest)
+        }
+
+        let backgroundScript = """
+            async function completedListener(details) {
+              if (details.frameId !== 0)
+                return
+
+              const frames = await browser.webNavigation.getAllFrames({ tabId: details.tabId })
+              browser.test.assertEq(frames.length, 2)
+
+              const subframe = frames.find(frame => frame.frameId !== 0)
+              browser.test.assertTrue(subframe.errorOccurred)
+              browser.test.assertEq(subframe.url, '')
+
+              browser.test.notifyPass()
+            }
+
+            browser.webNavigation.onCompleted.addListener(completedListener)
+
+            browser.test.sendMessage('Load Tab')
+            """
+
+        try await server.run { configuration in
+            let manager = try loadWebExtension(manifest: webNavigationManifest, resources: ["background.js": backgroundScript])
+            let context = try requireNonNil(manager.context)
+
+            context.setPermissionStatus(.grantedExplicitly, for: WKWebExtension.Permission.webNavigation)
+
+            let requestURL = configuration.localhostAddress
+            context.setPermissionStatus(.grantedExplicitly, for: requestURL)
 
             try await manager.waitForTestMessage("Load Tab")
 

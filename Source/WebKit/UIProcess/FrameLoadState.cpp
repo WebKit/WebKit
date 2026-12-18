@@ -47,6 +47,7 @@ void FrameLoadState::didStartProvisionalLoad(URL&& url, ProvisionalURLIsRejected
     ASSERT(m_provisionalURL.isEmpty());
 
     m_state = State::Provisional;
+    m_failedProvisionalURL = { };
     m_provisionalURL = WTF::move(url);
     m_provisionalURLIsRejected = isRejected;
     const URL& urlForObserver = m_provisionalURL;
@@ -95,8 +96,9 @@ void FrameLoadState::didFailProvisionalLoad()
     ASSERT(m_state == State::Provisional);
 
     m_state = State::Finished;
-    m_provisionalURL = { };
-    m_provisionalURLIsRejected = ProvisionalURLIsRejected::No;
+    auto isRejected = std::exchange(m_provisionalURLIsRejected, ProvisionalURLIsRejected::No);
+    URL provisionalURL = std::exchange(m_provisionalURL, { });
+    m_failedProvisionalURL = isRejected == ProvisionalURLIsRejected::Yes ? URL { } : WTF::move(provisionalURL);
     m_unreachableURL = m_lastUnreachableURL;
 
     forEachObserver([&](FrameLoadStateObserver& observer) {
@@ -112,6 +114,7 @@ void FrameLoadState::didCommitLoad()
     ASSERT(m_state == State::Provisional || m_state == State::Finished);
 
     m_state = State::Committed;
+    m_failedProvisionalURL = { };
     auto isRejected = std::exchange(m_provisionalURLIsRejected, ProvisionalURLIsRejected::No);
     m_loadDataURLExemption = std::nullopt;
     URL provisionalURL = std::exchange(m_provisionalURL, { });
