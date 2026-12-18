@@ -258,9 +258,7 @@ HTMLTreeBuilder::HTMLTreeBuilder(HTMLDocumentParser& parser, HTMLDocument& docum
     , m_tree(document, parserContentPolicy, options.maximumDOMTreeDepth)
     , m_scriptToProcessStartPosition(uninitializedPositionValue1())
 {
-#if ASSERT_ENABLED || ENABLE(SECURITY_ASSERTIONS)
     m_destructionProhibited = false;
-#endif
 }
 
 HTMLTreeBuilder::HTMLTreeBuilder(HTMLDocumentParser& parser, DocumentFragment& fragment, Element& contextElement, OptionSet<ParserContentPolicy> parserContentPolicy, const HTMLParserOptions& options, CustomElementRegistry* registry)
@@ -288,9 +286,7 @@ HTMLTreeBuilder::HTMLTreeBuilder(HTMLDocumentParser& parser, DocumentFragment& f
     // implied by the context element have to be set up front rather than after the first token.
     updateTokenizerForAdjustedCurrentNode();
 
-#if ASSERT_ENABLED || ENABLE(SECURITY_ASSERTIONS)
     m_destructionProhibited = false;
-#endif
 }
 
 HTMLTreeBuilder::FragmentParsingContext::FragmentParsingContext() = default;
@@ -335,22 +331,18 @@ RefPtr<ScriptElement> HTMLTreeBuilder::takeScriptToProcess(TextPosition& scriptS
 
 void HTMLTreeBuilder::constructTree(AtomHTMLToken&& token)
 {
-#if ASSERT_ENABLED || ENABLE(SECURITY_ASSERTIONS)
     ASSERT_WITH_SECURITY_IMPLICATION(!m_destroyed);
-    ASSERT_WITH_SECURITY_IMPLICATION(!m_destructionProhibited);
-    m_destructionProhibited = true;
-#endif
+    RELEASE_ASSERT_WITH_SECURITY_IMPLICATION(!m_destructionProhibited);
+    {
+        SetForScope destructionProhibited(m_destructionProhibited, true);
 
-    if (shouldProcessTokenInForeignContent(token))
-        processTokenInForeignContent(WTF::move(token));
-    else
-        processToken(WTF::move(token));
+        if (shouldProcessTokenInForeignContent(token))
+            processTokenInForeignContent(WTF::move(token));
+        else
+            processToken(WTF::move(token));
 
-    updateTokenizerForAdjustedCurrentNode();
-
-#if ASSERT_ENABLED || ENABLE(SECURITY_ASSERTIONS)
-    m_destructionProhibited = false;
-#endif
+        updateTokenizerForAdjustedCurrentNode();
+    }
 
     m_tree.executeQueuedTasks();
     // The tree builder might have been destroyed as an indirect result of executing the queued tasks.

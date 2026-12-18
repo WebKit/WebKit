@@ -231,17 +231,17 @@ private:
 
 #if ASSERT_ENABLED || ENABLE(SECURITY_ASSERTIONS)
     bool m_destroyed { false };
-    bool m_destructionProhibited { true };
 #endif
+    bool m_destructionProhibited { true };
 };
 
 inline HTMLTreeBuilder::~HTMLTreeBuilder()
 {
 #if ASSERT_ENABLED || ENABLE(SECURITY_ASSERTIONS)
     ASSERT_WITH_SECURITY_IMPLICATION(!m_destroyed);
-    ASSERT_WITH_SECURITY_IMPLICATION(!m_destructionProhibited);
     m_destroyed = true;
 #endif
+    RELEASE_ASSERT_WITH_SECURITY_IMPLICATION(!m_destructionProhibited);
 }
 
 inline void HTMLTreeBuilder::setShouldSkipLeadingNewline(bool shouldSkip)
