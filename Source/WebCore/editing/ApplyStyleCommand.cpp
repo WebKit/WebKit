@@ -634,7 +634,7 @@ void ApplyStyleCommand::applyInlineStyle(EditingStyle& style)
         if (endUnsplitAncestor && nodeFullySelected(*endUnsplitAncestor, removeStart, end))
             embeddingRemoveEnd = positionInParentBeforeNode(*endUnsplitAncestor).downstream();
 
-        if (embeddingRemoveEnd != removeStart || embeddingRemoveEnd != end) {
+        if (embeddingRemoveStart != removeStart || embeddingRemoveEnd != end) {
             styleWithoutEmbedding = style.copy();
             embeddingStyle = styleWithoutEmbedding->extractAndRemoveTextDirection();
 
