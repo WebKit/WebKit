@@ -756,6 +756,9 @@ public:
     };
     FirstPartyAccessResult allowsFirstPartyAccess(const WebCore::RegistrableDomain&) const;
     FirstPartyAccessResult participatesInPageWithFirstPartySite(const WebCore::Site&) const;
+    // Latched, because the content of a page without site isolation can outlive the page's registration here.
+    bool hasHostedPageWithoutSiteIsolation() const { return m_hasHostedPageWithoutSiteIsolation; }
+    void recordPageWithoutSiteIsolationIfNeeded(WebPageProxy&);
 
 private:
     Type type() const final { return Type::WebContent; }
@@ -975,6 +978,7 @@ private:
     bool m_hasCommittedAnyProvisionalLoads { false };
     bool m_hasCommittedAnyMeaningfulProvisionalLoads { false }; // True if the process has committed a provisional load to a URL that was not about:*.
     bool m_hasCommittedWebArchive { false };
+    bool m_hasHostedPageWithoutSiteIsolation { false };
     bool m_isPrewarmed;
     bool m_isPrintProcess { false };
     LockdownMode m_lockdownMode { LockdownMode::Disabled };
