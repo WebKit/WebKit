@@ -49,6 +49,7 @@ if (EXISTS "${TOOLS_DIR}/glib/apply-build-revision-to-files.py")
     )
 endif ()
 
+webkit_add_compile_definitions(CONFIG_SUBDIR="wpe-webkit-${WPE_API_VERSION}")
 webkit_add_compile_definitions(LIBDIR="${LIB_INSTALL_DIR}")
 webkit_add_compile_definitions(PKGLIBDIR="${LIB_INSTALL_DIR}/wpe-webkit-${WPE_API_VERSION}")
 webkit_add_compile_definitions(PKGLIBEXECDIR="${LIBEXEC_INSTALL_DIR}")

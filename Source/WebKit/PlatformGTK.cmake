@@ -32,6 +32,7 @@ if (EXISTS "${TOOLS_DIR}/glib/apply-build-revision-to-files.py")
     )
 endif ()
 
+webkit_add_compile_definitions(CONFIG_SUBDIR="webkit${WEBKITGTK_API_INFIX}gtk-${WEBKITGTK_API_VERSION}")
 webkit_add_compile_definitions(PKGLIBEXECDIR="${LIBEXEC_INSTALL_DIR}")
 webkit_add_compile_definitions(LOCALEDIR="${CMAKE_INSTALL_FULL_LOCALEDIR}")
 webkit_add_compile_definitions(DATADIR="${CMAKE_INSTALL_FULL_DATADIR}")

@@ -26,10 +26,14 @@
 #include "config.h"
 #include "WebPreferences.h"
 
+#include "ConfigFile.h"
+
 namespace WebKit {
 
 void WebPreferences::platformInitializeStore()
 {
+    ConfigFile::singleton().addFeatures(m_store);
+
     setAcceleratedCompositingEnabled(true);
     setForceCompositingMode(true);
     setThreadedScrollingEnabled(true);

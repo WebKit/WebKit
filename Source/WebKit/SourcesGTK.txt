@@ -283,6 +283,7 @@ UIProcess/WebAuthentication/glib/WebAuthenticatorCoordinatorProxyGLib.cpp
 UIProcess/WebsiteData/glib/WebsiteDataStoreGLib.cpp
 UIProcess/WebsiteData/soup/WebsiteDataStoreSoup.cpp
 
+UIProcess/glib/ConfigFile.cpp
 UIProcess/glib/DRMMainDevice.cpp @no-unify
 UIProcess/glib/DisplayLinkGLib.cpp
 UIProcess/glib/DisplayVBlankMonitor.cpp

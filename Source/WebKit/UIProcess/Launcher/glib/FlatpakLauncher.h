@@ -32,7 +32,7 @@
 namespace WebKit {
 
 bool isFlatpakSpawnUsable();
-void flatpakSpawn(const WebKit::ProcessLauncher::LaunchOptions&, Vector<char*>& argv, std::span<const int> inheritedFDs);
+void flatpakSpawn(const WebKit::ProcessLauncher::LaunchOptions&, Vector<char*>& argv, std::span<const int> inheritedFDs, char** environment);
 
 };
 

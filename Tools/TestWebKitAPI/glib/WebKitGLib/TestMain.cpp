@@ -134,6 +134,12 @@ static void parseWPEArgs(int argc, char** argv)
 int main(int argc, char** argv)
 {
     g_unsetenv("DBUS_SESSION_BUS_ADDRESS");
+    // Only TestConfigFile reads webkit.conf. Its directories are set here because GTK 3 makes GLib cache them in gtk_test_init().
+    g_setenv("WEBKIT_DISABLE_CONFIG_FILE", "1", TRUE);
+    GUniquePtr<char> systemConfigDirectory(g_build_filename(Test::dataDirectory(), "system-config", nullptr));
+    g_setenv("XDG_CONFIG_DIRS", systemConfigDirectory.get(), TRUE);
+    GUniquePtr<char> userConfigDirectory(g_build_filename(Test::dataDirectory(), "user-config", nullptr));
+    g_setenv("XDG_CONFIG_HOME", userConfigDirectory.get(), TRUE);
 #if PLATFORM(GTK)
     gtk_test_init(&argc, &argv, nullptr);
 #else

@@ -154,7 +154,7 @@ static void spawnExited(GDBusConnection*, const char*, const char*, const char*,
     }
 }
 
-void flatpakSpawn(const WebKit::ProcessLauncher::LaunchOptions& launchOptions, Vector<char*>& argv, std::span<const int> inheritedFDs)
+void flatpakSpawn(const WebKit::ProcessLauncher::LaunchOptions& launchOptions, Vector<char*>& argv, std::span<const int> inheritedFDs, char** environment)
 {
     // When we are running inside of flatpak's sandbox we do not have permissions to use the same
     // bubblewrap sandbox we do outside but flatpak offers the ability to create new sandboxes
@@ -189,11 +189,14 @@ void flatpakSpawn(const WebKit::ProcessLauncher::LaunchOptions& launchOptions, V
     // We pass our full environment to the subprocess, but D-Bus strings must be UTF-8.
     GVariantBuilder envsBuilder;
     g_variant_builder_init(&envsBuilder, G_VARIANT_TYPE("a{ss}"));
-    GUniquePtr<char*> names(g_listenv());
-    for (auto* name : span(names)) {
-        const char* value = g_getenv(name);
-        if (!value)
+    GUniquePtr<char*> currentEnvironment(environment ? nullptr : g_get_environ());
+    for (const char* variable : span(environment ? environment : currentEnvironment.get())) {
+        GUniquePtr<char*> strings(g_strsplit(variable, "=", 2));
+        auto nameAndValue = span(strings);
+        if (nameAndValue.size() != 2)
             continue;
+        const char* name = nameAndValue[0];
+        const char* value = nameAndValue[1];
         if (!g_utf8_validate(name, -1, nullptr) || !g_utf8_validate(value, -1, nullptr)) {
             g_warning("Not passing %s=%s to a sandboxed process, it is not valid UTF-8", name, value);
             continue;

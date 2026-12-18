@@ -31,6 +31,7 @@
 #include "config.h"
 #include "WebKitSettings.h"
 
+#include "ConfigFile.h"
 #include "WebKitEnumTypes.h"
 #include "WebKitFeaturePrivate.h"
 #include "WebKitInitialize.h"
@@ -56,7 +57,7 @@
 #include <WebCore/PlatformDisplay.h>
 #endif
 
-#define FEATURE_DEFAULT(featureName) ((DEFAULT_VALUE_FOR_ ## featureName) ? TRUE : FALSE)
+#define FEATURE_DEFAULT(featureName) ConfigFile::singleton().defaultValue(#featureName ""_s)
 
 using namespace WebKit;
 
@@ -1610,7 +1611,7 @@ static void webkit_settings_class_init(WebKitSettingsClass* klass)
             _("Hardware Acceleration Policy"),
             _("The policy to decide how to enable and disable hardware acceleration"),
             WEBKIT_TYPE_HARDWARE_ACCELERATION_POLICY,
-            WEBKIT_HARDWARE_ACCELERATION_POLICY_ALWAYS,
+            FEATURE_DEFAULT(HardwareAccelerationEnabled) ? WEBKIT_HARDWARE_ACCELERATION_POLICY_ALWAYS : WEBKIT_HARDWARE_ACCELERATION_POLICY_NEVER,
             readWriteConstructParamFlags);
 
     /**

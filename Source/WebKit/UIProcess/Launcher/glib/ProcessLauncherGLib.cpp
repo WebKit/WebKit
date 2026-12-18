@@ -28,6 +28,7 @@
 #include "ProcessLauncher.h"
 
 #include "BubblewrapLauncher.h"
+#include "ConfigFile.h"
 #include "Connection.h"
 #include "FlatpakLauncher.h"
 #include "IPCUtilities.h"
@@ -207,6 +208,9 @@ void ProcessLauncher::launchProcess()
     //
     // Please keep this comment in sync with the duplicate comment in XDGDBusProxy::launch.
     GRefPtr<GSubprocessLauncher> launcher = adoptGRef(g_subprocess_launcher_new(G_SUBPROCESS_FLAGS_INHERIT_FDS));
+    auto environment = ConfigFile::singleton().environment();
+    if (environment)
+        g_subprocess_launcher_set_environ(launcher.get(), environment.get());
     int webkitClientSocketValue = webkitSocketPair.client.release();
     g_subprocess_launcher_take_fd(launcher.get(), webkitClientSocketValue, webkitClientSocketValue);
 #if OS(LINUX)
@@ -246,7 +250,7 @@ void ProcessLauncher::launchProcess()
     bool sandboxEnabled = m_launchOptions.extraInitializationData.get<HashTranslatorASCIILiteral>("enable-sandbox"_s) == "true"_s;
 
     if (sandboxEnabled && isInsideFlatpak() && isFlatpakSpawnUsable())
-        flatpakSpawn(m_launchOptions, argv, flatpakInheritedFDs.span());
+        flatpakSpawn(m_launchOptions, argv, flatpakInheritedFDs.span(), environment.get());
 #if ENABLE(BUBBLEWRAP_SANDBOX)
     // You cannot use bubblewrap within Flatpak or some containers so lets ensure it never happens.
     // Snap can allow it but has its own limitations that require workarounds.

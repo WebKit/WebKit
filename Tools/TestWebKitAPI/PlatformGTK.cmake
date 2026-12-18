@@ -11,6 +11,7 @@ add_custom_target(TestWebKitAPI-forwarding-headers
 list(APPEND TestWebKit_DEPENDENCIES TestWebKitAPI-forwarding-headers)
 add_dependencies(TestWebKitAPIInjectedBundle TestWebKitAPI-forwarding-headers)
 add_dependencies(WebKitGLibAPITestsCore TestWebKitAPI-forwarding-headers)
+target_compile_definitions(TestConfigFile PRIVATE CONFIG_SUBDIR="webkit${WEBKITGTK_API_INFIX}gtk-${WEBKITGTK_API_VERSION}")
 
 # TestWTF
 list(APPEND TestWTF_SOURCES
