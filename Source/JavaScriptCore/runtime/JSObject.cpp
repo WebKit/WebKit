@@ -2239,6 +2239,10 @@ bool JSObject::setPrototypeWithCycleCheck(VM& vm, JSGlobalObject* globalObject, 
         return typeError(globalObject, scope, shouldThrowIfCantSet, "Cannot set prototype of immutable prototype object"_s);
     }
 
+    // Scope objects are internal and must never be observable by scripts, and their prototype chains
+    // must stay empty because scope lookups assume every hit is an own property.
+    RELEASE_ASSERT(isGlobalObject() || !inherits<JSScope>());
+
     ASSERT(JSValue(this).toThis(globalObject, ECMAMode::sloppy()) == this);
 
     if (this->getPrototypeDirect() == prototype)

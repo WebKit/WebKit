@@ -2767,6 +2767,17 @@ RegisterID* BytecodeGenerator::emitLoadPrivateName(const Variable& variable)
     return emitGetFromScope(protect(m_privateNameRegisters[m_loadedPrivateNames.size() - 1]).get(), scope.get(), variable, DoNotThrowIfNotFound);
 }
 
+bool BytecodeGenerator::mayBeInsideWithScope() const
+{
+    if (lexicallyScopedFeatures() & TaintedByWithScopeLexicallyScopedFeature)
+        return true;
+    for (unsigned i = m_lexicalScopeStack.size(); i--; ) {
+        if (m_lexicalScopeStack[i].m_isWithScope)
+            return true;
+    }
+    return false;
+}
+
 RegisterID* BytecodeGenerator::emitResolveScope(RegisterID* dst, const Variable& variable)
 {
     switch (variable.offset().kind()) {
@@ -6614,9 +6625,9 @@ void StaticPropertyAnalysis::record()
     }
 }
 
-RegisterID* BytecodeGenerator::emitToThis(RegisterID* srcDst)
+RegisterID* BytecodeGenerator::emitToThis(RegisterID* srcDst, ECMAMode ecmaMode)
 {
-    OpToThis::emit(this, kill(srcDst), ecmaMode(), nextValueProfileIndex());
+    OpToThis::emit(this, kill(srcDst), ecmaMode, nextValueProfileIndex());
     return srcDst;
 }
 

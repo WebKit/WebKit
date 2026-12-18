@@ -802,7 +802,8 @@ namespace JSC {
         RegisterID* emitToNumeric(RegisterID* dst, RegisterID* src);
         RegisterID* emitToString(RegisterID* dst LIFETIME_BOUND, RegisterID* src);
         RegisterID* emitToObject(RegisterID* dst LIFETIME_BOUND, RegisterID* src, UniquedStringImpl* message);
-        RegisterID* emitToThis(RegisterID* srcDst LIFETIME_BOUND);
+        RegisterID* emitToThis(RegisterID* srcDst LIFETIME_BOUND) { return emitToThis(srcDst, ecmaMode()); }
+        RegisterID* emitToThis(RegisterID* srcDst LIFETIME_BOUND, ECMAMode);
         RegisterID* emitInc(RegisterID* srcDst);
         RegisterID* emitDec(RegisterID* srcDst);
 
@@ -920,6 +921,7 @@ namespace JSC {
         RegisterID* emitToPropertyKeyOrNumber(RegisterID* dst, RegisterID* src);
 
         NODELETE ResolveType resolveType();
+        bool mayBeInsideWithScope() const;
         RegisterID* emitResolveConstantLocal(RegisterID* dst, const Variable&);
         RegisterID* emitResolveScope(RegisterID* dst, const Variable&);
         RegisterID* emitGetFromScope(RegisterID* dst, RegisterID* scope, const Variable&, ResolveMode);

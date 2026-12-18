@@ -1524,6 +1524,10 @@ RefPtr<RegisterID> FunctionCallResolveNode::emitBytecode(BytecodeGenerator& gene
             generator.emitResolveScope(callArguments.thisRegister(), var));
         generator.emitGetFromScope(func.get(), callArguments.thisRegister(), var, ThrowIfNotFound);
         generator.emitTDZCheckIfNecessary(var, func.get(), nullptr);
+        if (var.isResolved() || !generator.mayBeInsideWithScope())
+            generator.emitLoad(callArguments.thisRegister(), jsUndefined());
+        else
+            generator.emitToThis(callArguments.thisRegister(), ECMAMode::strict());
     }
 
     RefPtr<RegisterID> returnValue = generator.finalDestination(dst, func.get());
