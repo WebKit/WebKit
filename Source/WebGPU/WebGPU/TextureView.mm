@@ -199,10 +199,12 @@ bool TextureView::isValid() const
 
 void TextureView::destroy()
 {
-    m_texture = protect(m_device)->placeholderTexture(format());
+    Ref protectedThis { *this };
+    Ref device = m_device;
+    m_texture = device->placeholderTexture(format());
     m_sampledTexture = nil;
     if (!m_parentTexture->isCanvasBacking())
-        m_device->makeSubmitInvalidClearingEncoders(m_commandEncoders);
+        device->makeSubmitInvalidClearingEncoders(m_commandEncoders);
 
     m_commandEncoders.clear();
 }
