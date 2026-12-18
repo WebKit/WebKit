@@ -1,0 +1,14 @@
+Tests WebGPU MTLHeap-backed GPUBuffer allocations, growth, oversized fallback, bind group argument buffers, and zero-initialization on heap reuse.
+
+On success, you will see a series of "PASS" messages, followed by "TEST COMPLETE".
+
+
+PASS created 16 storage buffers of 1MB across growing heaps
+PASS heap-backed buffer and bind group compute round-trip succeeded
+PASS oversized 40MB buffer succeeded on standalone fallback
+PASS newly created buffer after destroy/reclaim is zero-initialized
+PASS no validation errors
+PASS successfullyParsed is true
+
+TEST COMPLETE
+

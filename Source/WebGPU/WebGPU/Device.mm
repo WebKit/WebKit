@@ -302,6 +302,8 @@ Device::Device(id<MTLDevice> device, id<MTLCommandQueue> defaultQueue, HardwareC
     , m_defaultQueue(Queue::create(defaultQueue, adapter, *this))
     , m_xrSubImage(XRSubImage::create(*this))
     , m_capabilities(WTF::move(capabilities))
+    , m_bufferHeapAllocator(BufferHeapAllocator::create(device))
+    , m_argumentBufferHeapAllocator(BufferHeapAllocator::create(device))
     , m_adapter(adapter)
     , m_instance(adapter.weakInstance())
     , m_bufferMemoryTracker(bufferMemoryTrackerForAdapter(adapter))
@@ -348,6 +350,15 @@ Device::Device(id<MTLDevice> device, id<MTLCommandQueue> defaultQueue, HardwareC
 #endif
     GPUFrameCapture::registerForFrameCapture(m_device);
 
+    auto installHeapAttribution = [this](BufferHeapAllocator& allocator) {
+        allocator.setHeapCreationHandler([weakThis = ThreadSafeWeakPtr { *this }](id<MTLHeap> heap) {
+            if (RefPtr protectedThis = weakThis)
+                protectedThis->setOwnerWithIdentity(heap);
+        });
+    };
+    installHeapAttribution(*m_bufferHeapAllocator);
+    installHeapAttribution(*m_argumentBufferHeapAllocator);
+
     m_placeholderBuffer = safeCreateBuffer(1, MTLStorageModeShared);
     auto desc = [MTLTextureDescriptor new];
     desc.width = 1;
@@ -375,6 +386,8 @@ Device::Device(id<MTLDevice> device, id<MTLCommandQueue> defaultQueue, HardwareC
 
 Device::Device(Adapter& adapter)
     : m_defaultQueue(Queue::createInvalid(adapter, *this))
+    , m_bufferHeapAllocator(BufferHeapAllocator::create(nil))
+    , m_argumentBufferHeapAllocator(BufferHeapAllocator::create(nil))
     , m_adapter(adapter)
     , m_instance(adapter.weakInstance())
     , m_bufferMemoryTracker(bufferMemoryTrackerForAdapter(adapter))
@@ -429,6 +442,8 @@ void Device::makeInvalid()
     m_zeroBuffer = nil;
     m_argumentBufferSlab = nil;
     m_argumentBufferSlabOffset = 0;
+    m_bufferHeapAllocator->clear();
+    m_argumentBufferHeapAllocator->clear();
     protect(m_defaultQueue)->makeInvalid();
 }
 
@@ -440,6 +455,8 @@ void Device::loseTheDevice(WebGPU::DeviceLostReason reason)
     m_argumentBufferSlabOffset = 0;
     m_recycledBuffers.clear();
     m_recycledBufferBytes = 0;
+    m_bufferHeapAllocator->clear();
+    m_argumentBufferHeapAllocator->clear();
     m_argumentEncoderCache.clear();
 
     m_adapter->makeInvalid();
@@ -482,6 +499,23 @@ void Device::setOwnerWithIdentity(id<MTLResource> resource) const
         return;
 
     WebGPU::Metal::setOwnerWithIdentity((id<MTLResourceSPI>)resource, sendRight);
+}
+
+void Device::setOwnerWithIdentity(id<MTLHeap> heap) const
+{
+    RefPtr scheduler = weakInstance();
+    if (!scheduler)
+        return;
+
+    const auto& optionalWebProcessID = scheduler->webProcessID();
+    if (!optionalWebProcessID)
+        return;
+
+    auto sendRight = optionalWebProcessID->sendRight();
+    if (!sendRight)
+        return;
+
+    WebGPU::Metal::setOwnerWithIdentity((id<MTLResourceSPI>)heap, sendRight);
 }
 
 void Device::destroy()
@@ -784,6 +818,18 @@ void Device::generateAnInternalError(String&& message)
 
 id<MTLBuffer> Device::newBufferWithBytes(const void* pointer, size_t length, MTLResourceOptions options, bool skipAttribution) const
 {
+    if (length && BufferHeapAllocator::isCPUWritable(options) && BufferHeapAllocator::isHeapEligible(options)) {
+        if (id<MTLBuffer> buffer = m_bufferHeapAllocator->createBuffer(length, options, BufferHeapAllocator::ZeroInitialize::No); buffer.contents) {
+            auto destination = unsafeMakeSpan(static_cast<uint8_t*>(buffer.contents), buffer.length);
+            memcpySpan(destination.first(length), unsafeMakeSpan(static_cast<const uint8_t*>(pointer), length));
+            if (buffer.length > length)
+                memsetSpan(destination.subspan(length), 0);
+            if (!skipAttribution && !buffer.heap)
+                setOwnerWithIdentity(buffer);
+            return buffer;
+        }
+    }
+
     id<MTLBuffer> buffer = [m_device newBufferWithBytes:pointer length:length options:options];
     if (!skipAttribution)
         setOwnerWithIdentity(buffer);
@@ -908,10 +954,8 @@ id<MTLBuffer> Device::dispatchCallBuffer()
     if (!m_device)
         return nil;
 
-    if (!m_dispatchCallBuffer) {
-        m_dispatchCallBuffer = [m_device newBufferWithLength:sizeof(MTLDispatchThreadgroupsIndirectArguments) options:MTLResourceStorageModePrivate];
-        setOwnerWithIdentity(m_dispatchCallBuffer);
-    }
+    if (!m_dispatchCallBuffer)
+        m_dispatchCallBuffer = safeCreateBuffer(sizeof(MTLDispatchThreadgroupsIndirectArguments), MTLStorageModePrivate);
     return m_dispatchCallBuffer;
 }
 

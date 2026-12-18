@@ -669,9 +669,11 @@ endif ()
 # TestWGSL
 if (ENABLE_WEBGPU)
     list(APPEND TestWGSL_SOURCES
+        ${CMAKE_SOURCE_DIR}/Source/WebGPU/WebGPU/BufferHeapAllocator.mm
         Tests/WGSL/MetalCompilationTests.mm
         Tests/WGSL/TypeCheckingTests.mm
 
+        Tests/WebGPU/BufferHeapAllocationTests.mm
         Tests/WebGPU/CAPIHandleTests.cpp
         Tests/WebGPU/DeviceLostFutureTests.cpp
         Tests/WebGPU/DeviceLostTests.cpp
@@ -680,10 +682,17 @@ if (ENABLE_WEBGPU)
         Tests/WebGPU/UncapturedErrorCallbackTests.cpp
     )
 
+    set_source_files_properties(
+        ${CMAKE_SOURCE_DIR}/Source/WebGPU/WebGPU/BufferHeapAllocator.mm
+        PROPERTIES
+        COMPILE_FLAGS "-fobjc-arc"
+        SKIP_PRECOMPILE_HEADERS ON)
+
     # The tests of the WebGPU C API.
     list(APPEND TestWGSL_FRAMEWORKS WebGPU)
 
     list(APPEND TestWGSL_PRIVATE_INCLUDE_DIRECTORIES
+        ${CMAKE_SOURCE_DIR}/Source/WebGPU/WebGPU
         ${WTF_FRAMEWORK_HEADERS_DIR}
         ${bmalloc_FRAMEWORK_HEADERS_DIR}
     )
