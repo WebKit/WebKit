@@ -1,0 +1,235 @@
+<!-- webkit-test-runner [ enableMetalShaderValidation=true ] -->
+<!DOCTYPE html>
+<html>
+<head>
+<script src="../../resources/js-test.js"></script>
+</head>
+<body>
+<script>
+jsTestIsAsync = true;
+description('Tests that rewriting index or indirect buffers between executeBundles() calls re-encodes and clamps persistent render-bundle indirect command buffer slots across uint16, uint32, drawIndirect, back-to-back submissions, and multi-draw bundles.');
+
+async function runTests() {
+    if (!navigator.gpu) {
+        testPassed('WebGPU not available');
+        return;
+    }
+    const adapter = await navigator.gpu.requestAdapter();
+    if (!adapter) {
+        testPassed('No WebGPU adapter');
+        return;
+    }
+    const device = await adapter.requestDevice();
+    device.pushErrorScope('validation');
+
+    const format = 'rgba8unorm';
+    const module = device.createShaderModule({
+        code: `
+            @vertex fn vsGreen(@location(0) p: vec2f) -> @builtin(position) vec4f {
+                return vec4f(p, 0, 1);
+            }
+            @fragment fn fsGreen() -> @location(0) vec4f { return vec4f(0, 1, 0, 1); }
+            @fragment fn fsBlue() -> @location(0) vec4f { return vec4f(0, 0, 1, 1); }
+        `,
+    });
+    const makePipeline = (fragEntry) => device.createRenderPipeline({
+        layout: 'auto',
+        vertex: {
+            module,
+            entryPoint: 'vsGreen',
+            buffers: [{ arrayStride: 8, attributes: [{ shaderLocation: 0, offset: 0, format: 'float32x2' }] }],
+        },
+        fragment: { module, entryPoint: fragEntry, targets: [{ format }] },
+        primitive: { topology: 'triangle-list' },
+    });
+    const greenPipeline = makePipeline('fsGreen');
+    const bluePipeline = makePipeline('fsBlue');
+
+    const vertexData = new Float32Array([-1, -3, -1, 1, 3, 1]);
+    const vertexBuffer = device.createBuffer({ size: vertexData.byteLength, usage: GPUBufferUsage.VERTEX | GPUBufferUsage.COPY_DST });
+    device.queue.writeBuffer(vertexBuffer, 0, vertexData);
+
+    const texture = device.createTexture({ size: [1, 1], format, usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.COPY_SRC });
+    const readback = device.createBuffer({ size: 256, usage: GPUBufferUsage.COPY_DST | GPUBufferUsage.MAP_READ });
+
+    async function drawAndReadback(bundle, waitBeforeMap = true) {
+        const commandEncoder = device.createCommandEncoder();
+        const pass = commandEncoder.beginRenderPass({
+            colorAttachments: [{ view: texture.createView(), loadOp: 'clear', storeOp: 'store', clearValue: { r: 1, g: 0, b: 0, a: 1 } }],
+        });
+        pass.executeBundles([bundle]);
+        pass.end();
+        commandEncoder.copyTextureToBuffer({ texture }, { buffer: readback, bytesPerRow: 256 }, [1, 1]);
+        device.queue.submit([commandEncoder.finish()]);
+        if (waitBeforeMap)
+            await device.queue.onSubmittedWorkDone();
+        await readback.mapAsync(GPUMapMode.READ);
+        const pixel = [...new Uint8Array(readback.getMappedRange(0, 4))];
+        readback.unmap();
+        return pixel.join(',');
+    }
+
+    function expectPixel(label, got, expected) {
+        if (got === expected)
+            testPassed(label + ' is ' + expected);
+        else
+            testFailed(label + ': expected ' + expected + ', got ' + got);
+    }
+
+    // 1. uint16 drawIndexedIndirect: index buffer rewrite OOB -> clamped -> restored.
+    {
+        const validIndices = new Uint16Array([0, 1, 2, 0]);
+        const indexBuffer = device.createBuffer({ size: validIndices.byteLength, usage: GPUBufferUsage.INDEX | GPUBufferUsage.COPY_DST });
+        device.queue.writeBuffer(indexBuffer, 0, validIndices);
+        const argsBuffer = device.createBuffer({ size: 20, usage: GPUBufferUsage.INDIRECT | GPUBufferUsage.COPY_DST });
+        device.queue.writeBuffer(argsBuffer, 0, new Uint32Array([3, 1, 0, 0, 0]));
+
+        const enc = device.createRenderBundleEncoder({ colorFormats: [format] });
+        enc.setPipeline(greenPipeline);
+        enc.setVertexBuffer(0, vertexBuffer);
+        enc.setIndexBuffer(indexBuffer, 'uint16');
+        enc.drawIndexedIndirect(argsBuffer, 0);
+        const bundle = enc.finish();
+
+        expectPixel('uint16 frame0 (in-range)', await drawAndReadback(bundle), '0,255,0,255');
+        device.queue.writeBuffer(indexBuffer, 0, new Uint16Array([9, 10, 11, 0]));
+        expectPixel('uint16 frame1 (OOB indices clamped)', await drawAndReadback(bundle), '255,0,0,255');
+        device.queue.writeBuffer(indexBuffer, 0, validIndices);
+        expectPixel('uint16 frame2 (restored in-range)', await drawAndReadback(bundle), '0,255,0,255');
+
+        // Also test indirect args rewrite (OOB baseVertex) on the same bundle.
+        device.queue.writeBuffer(argsBuffer, 0, new Uint32Array([3, 1, 0, 100, 0]));
+        expectPixel('uint16 frame3 (OOB baseVertex clamped)', await drawAndReadback(bundle), '255,0,0,255');
+        device.queue.writeBuffer(argsBuffer, 0, new Uint32Array([3, 1, 0, 0, 0]));
+        expectPixel('uint16 frame4 (args restored)', await drawAndReadback(bundle), '0,255,0,255');
+
+        indexBuffer.destroy();
+        argsBuffer.destroy();
+    }
+
+    // 2. uint32 drawIndexedIndirect: index buffer rewrite OOB -> clamped -> restored.
+    {
+        const validIndices = new Uint32Array([0, 1, 2]);
+        const indexBuffer = device.createBuffer({ size: validIndices.byteLength, usage: GPUBufferUsage.INDEX | GPUBufferUsage.COPY_DST });
+        device.queue.writeBuffer(indexBuffer, 0, validIndices);
+        const argsBuffer = device.createBuffer({ size: 20, usage: GPUBufferUsage.INDIRECT | GPUBufferUsage.COPY_DST });
+        device.queue.writeBuffer(argsBuffer, 0, new Uint32Array([3, 1, 0, 0, 0]));
+
+        const enc = device.createRenderBundleEncoder({ colorFormats: [format] });
+        enc.setPipeline(greenPipeline);
+        enc.setVertexBuffer(0, vertexBuffer);
+        enc.setIndexBuffer(indexBuffer, 'uint32');
+        enc.drawIndexedIndirect(argsBuffer, 0);
+        const bundle = enc.finish();
+
+        expectPixel('uint32 frame0 (in-range)', await drawAndReadback(bundle), '0,255,0,255');
+        device.queue.writeBuffer(indexBuffer, 0, new Uint32Array([50, 51, 52]));
+        expectPixel('uint32 frame1 (OOB indices clamped)', await drawAndReadback(bundle), '255,0,0,255');
+        device.queue.writeBuffer(indexBuffer, 0, validIndices);
+        expectPixel('uint32 frame2 (restored in-range)', await drawAndReadback(bundle), '0,255,0,255');
+
+        indexBuffer.destroy();
+        argsBuffer.destroy();
+    }
+
+    // 3. Non-indexed drawIndirect: indirect args rewrite OOB -> clamped -> restored.
+    {
+        const argsBuffer = device.createBuffer({ size: 16, usage: GPUBufferUsage.INDIRECT | GPUBufferUsage.COPY_DST });
+        device.queue.writeBuffer(argsBuffer, 0, new Uint32Array([3, 1, 0, 0]));
+
+        const enc = device.createRenderBundleEncoder({ colorFormats: [format] });
+        enc.setPipeline(greenPipeline);
+        enc.setVertexBuffer(0, vertexBuffer);
+        enc.drawIndirect(argsBuffer, 0);
+        const bundle = enc.finish();
+
+        expectPixel('drawIndirect frame0 (in-range)', await drawAndReadback(bundle), '0,255,0,255');
+        device.queue.writeBuffer(argsBuffer, 0, new Uint32Array([3, 1, 10, 0]));
+        expectPixel('drawIndirect frame1 (OOB firstVertex clamped)', await drawAndReadback(bundle), '255,0,0,255');
+        device.queue.writeBuffer(argsBuffer, 0, new Uint32Array([3, 1, 0, 0]));
+        expectPixel('drawIndirect frame2 (restored in-range)', await drawAndReadback(bundle), '0,255,0,255');
+
+        argsBuffer.destroy();
+    }
+
+    // 4. Back-to-back submissions without awaiting onSubmittedWorkDone between rewrites.
+    {
+        const validIndices = new Uint16Array([0, 1, 2, 0]);
+        const indexBuffer = device.createBuffer({ size: validIndices.byteLength, usage: GPUBufferUsage.INDEX | GPUBufferUsage.COPY_DST });
+        device.queue.writeBuffer(indexBuffer, 0, validIndices);
+        const argsBuffer = device.createBuffer({ size: 20, usage: GPUBufferUsage.INDIRECT | GPUBufferUsage.COPY_DST });
+        device.queue.writeBuffer(argsBuffer, 0, new Uint32Array([3, 1, 0, 0, 0]));
+
+        const enc = device.createRenderBundleEncoder({ colorFormats: [format] });
+        enc.setPipeline(greenPipeline);
+        enc.setVertexBuffer(0, vertexBuffer);
+        enc.setIndexBuffer(indexBuffer, 'uint16');
+        enc.drawIndexedIndirect(argsBuffer, 0);
+        const bundle = enc.finish();
+
+        const cmd0 = device.createCommandEncoder();
+        const p0 = cmd0.beginRenderPass({ colorAttachments: [{ view: texture.createView(), loadOp: 'clear', storeOp: 'store', clearValue: { r: 1, g: 0, b: 0, a: 1 } }] });
+        p0.executeBundles([bundle]);
+        p0.end();
+        device.queue.submit([cmd0.finish()]);
+
+        // Immediately rewrite index buffer OOB and submit again without waiting for cmd0 completion.
+        device.queue.writeBuffer(indexBuffer, 0, new Uint16Array([9, 10, 11, 0]));
+        expectPixel('back-to-back OOB rewrite (clamped without prior await)', await drawAndReadback(bundle, false), '255,0,0,255');
+
+        indexBuffer.destroy();
+        argsBuffer.destroy();
+    }
+
+    // 5. Multi-draw bundle: rewriting draw 1's index buffer OOB still allows draw 0 (blue) to render.
+    {
+        const validIndices0 = new Uint16Array([0, 1, 2, 0]);
+        const validIndices1 = new Uint16Array([0, 1, 2, 0]);
+        const idxBuf0 = device.createBuffer({ size: validIndices0.byteLength, usage: GPUBufferUsage.INDEX | GPUBufferUsage.COPY_DST });
+        const idxBuf1 = device.createBuffer({ size: validIndices1.byteLength, usage: GPUBufferUsage.INDEX | GPUBufferUsage.COPY_DST });
+        device.queue.writeBuffer(idxBuf0, 0, validIndices0);
+        device.queue.writeBuffer(idxBuf1, 0, validIndices1);
+        const argsBuf = device.createBuffer({ size: 20, usage: GPUBufferUsage.INDIRECT | GPUBufferUsage.COPY_DST });
+        device.queue.writeBuffer(argsBuf, 0, new Uint32Array([3, 1, 0, 0, 0]));
+
+        const enc = device.createRenderBundleEncoder({ colorFormats: [format] });
+        enc.setVertexBuffer(0, vertexBuffer);
+        enc.setPipeline(bluePipeline);
+        enc.setIndexBuffer(idxBuf0, 'uint16');
+        enc.drawIndexedIndirect(argsBuf, 0);
+        enc.setPipeline(greenPipeline);
+        enc.setIndexBuffer(idxBuf1, 'uint16');
+        enc.drawIndexedIndirect(argsBuf, 0);
+        const bundle = enc.finish();
+
+        expectPixel('multi-draw frame0 (green over blue)', await drawAndReadback(bundle), '0,255,0,255');
+        device.queue.writeBuffer(idxBuf1, 0, new Uint16Array([9, 10, 11, 0]));
+        expectPixel('multi-draw frame1 (draw 1 OOB clamped, blue survives)', await drawAndReadback(bundle), '0,0,255,255');
+        device.queue.writeBuffer(idxBuf1, 0, validIndices1);
+        expectPixel('multi-draw frame2 (draw 1 restored, green over blue)', await drawAndReadback(bundle), '0,255,0,255');
+
+        idxBuf0.destroy();
+        idxBuf1.destroy();
+        argsBuf.destroy();
+    }
+
+    const err = await device.popErrorScope();
+    if (!err)
+        testPassed('no validation errors');
+    else
+        testFailed('unexpected validation error: ' + err.message);
+
+    vertexBuffer.destroy();
+    texture.destroy();
+    readback.destroy();
+    device.destroy();
+}
+
+runTests().catch(e => {
+    testFailed('unexpected exception: ' + e);
+}).finally(() => {
+    finishJSTest();
+});
+</script>
+</body>
+</html>
