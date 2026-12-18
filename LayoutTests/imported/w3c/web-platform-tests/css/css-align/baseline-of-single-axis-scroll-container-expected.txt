@@ -12,5 +12,5 @@ Inner
 Inner
 
 PASS horizontal writing mode
-FAIL vertical writing mode assert_approx_equals: The vertical inline-axis scroller uses its content baseline. expected 155 +/- 1 but got 170
+FAIL vertical writing mode assert_approx_equals: The vertical block-axis scroller uses the synthesized baseline. expected 75 +/- 1 but got 0
 
