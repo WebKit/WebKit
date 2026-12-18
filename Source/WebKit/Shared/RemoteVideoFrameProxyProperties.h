@@ -44,6 +44,20 @@ struct RemoteVideoFrameProxyProperties {
     bool hasPremultipliedAlpha { false };
 };
 
+inline RemoteVideoFrameProxyProperties remoteVideoFrameProxyProperties(const WebCore::VideoFrame& videoFrame)
+{
+    return {
+        videoFrame.presentationTime(),
+        videoFrame.isMirrored(),
+        videoFrame.rotation(),
+        expandedIntSize(videoFrame.presentationSize()),
+        videoFrame.pixelFormat(),
+        videoFrame.colorSpace(),
+        videoFrame.shouldIgnoreAlpha(),
+        videoFrame.hasPremultipliedAlpha()
+    };
+}
+
 } // namespace WebKit
 
 #endif // ENABLE(GPU_PROCESS) && ENABLE(VIDEO)

@@ -40,7 +40,7 @@ struct WebKit::RemoteAudioSessionConfiguration {
 #endif
 
 #if ENABLE(GPU_PROCESS) && PLATFORM(IOS_FAMILY)
-header: "RemoteMediaSessionHelper.h"
+header: <WebCore/MediaSessionHelperIOS.h>
 enum class WebCore::ShouldPause : bool
 enum class WebCore::HasAvailableTargets : bool
 enum class WebCore::SupportsAirPlayVideo : bool

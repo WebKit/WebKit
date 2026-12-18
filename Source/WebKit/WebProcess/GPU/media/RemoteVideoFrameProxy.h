@@ -52,7 +52,6 @@ class RemoteVideoFrameProxy final : public WebCore::VideoFrame {
     WTF_MAKE_NONCOPYABLE(RemoteVideoFrameProxy);
 public:
     using Properties = RemoteVideoFrameProxyProperties;
-    static Properties properties(const WebCore::VideoFrame&);
 
     static Ref<RemoteVideoFrameProxy> create(IPC::Connection&, RemoteVideoFrameObjectHeapProxy&, RemoteVideoFrameReference, Properties&&);
 

@@ -31,7 +31,7 @@
 #include "RemoteNativeImageIdentifier.h"
 #if ENABLE(MEDIA_STREAM) || ENABLE(WEB_CODECS)
 #include "RemoteVideoFrameIdentifier.h"
-#include "RemoteVideoFrameProxy.h"
+#include "RemoteVideoFrameProxyProperties.h"
 #endif
 #include "StreamMessageReceiver.h"
 #include "WebGPUIdentifier.h"
@@ -96,7 +96,7 @@ private:
     void destruct();
     void copyNativeImage(uint32_t bufferIndex, RemoteNativeImageReference);
 #if ENABLE(MEDIA_STREAM) || ENABLE(WEB_CODECS)
-    void copyVideoFrame(uint32_t bufferIndex, RemoteVideoFrameReference, CompletionHandler<void(std::optional<RemoteVideoFrameProxy::Properties>&&)>&&);
+    void copyVideoFrame(uint32_t bufferIndex, RemoteVideoFrameReference, CompletionHandler<void(std::optional<RemoteVideoFrameProxyProperties>&&)>&&);
 #endif
 
 #if PLATFORM(COCOA)

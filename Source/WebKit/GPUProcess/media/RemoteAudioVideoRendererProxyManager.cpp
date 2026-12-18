@@ -676,16 +676,16 @@ void RemoteAudioVideoRendererProxyManager::flushAndRemoveImage(RemoteAudioVideoR
         renderer->flushAndRemoveImage();
 }
 
-void RemoteAudioVideoRendererProxyManager::currentVideoFrame(RemoteAudioVideoRendererIdentifier identifier, RemoteVideoFrameReference reference, CompletionHandler<void(std::optional<RemoteVideoFrameProxy::Properties>)>&& completionHandler) const
+void RemoteAudioVideoRendererProxyManager::currentVideoFrame(RemoteAudioVideoRendererIdentifier identifier, RemoteVideoFrameReference reference, CompletionHandler<void(std::optional<RemoteVideoFrameProxyProperties>)>&& completionHandler) const
 {
     RefPtr renderer = rendererFor(identifier);
     if (!renderer) {
         completionHandler(std::nullopt);
         return;
     }
-    std::optional<RemoteVideoFrameProxy::Properties> result;
+    std::optional<RemoteVideoFrameProxyProperties> result;
     if (RefPtr videoFrame = renderer->currentVideoFrame()) {
-        result = RemoteVideoFrameProxy::properties(*videoFrame);
+        result = remoteVideoFrameProxyProperties(*videoFrame);
         m_videoFrameObjectHeap->add(reference, videoFrame.releaseNonNull());
     }
     completionHandler(WTF::move(result));

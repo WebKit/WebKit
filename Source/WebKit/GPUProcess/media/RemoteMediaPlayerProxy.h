@@ -36,7 +36,7 @@
 #include "RemoteMediaPlayerState.h"
 #include "RemoteMediaResourceIdentifier.h"
 #include "RemoteMediaResourceLoaderIdentifier.h"
-#include "RemoteVideoFrameProxy.h"
+#include "RemoteVideoFrameProxyProperties.h"
 #include "SandboxExtension.h"
 #include "ScopedRenderingResourcesRequest.h"
 #include <WebCore/Cookie.h>
@@ -364,7 +364,7 @@ private:
     WebCore::FloatSize mediaPlayerVideoLayerSize() const final;
     void colorSpace(CompletionHandler<void(WebCore::ColorSpace)>&&);
 #endif
-    void videoFrameForCurrentTimeIfChanged(RemoteVideoFrameReference, CompletionHandler<void(std::optional<RemoteVideoFrameProxy::Properties>&&, bool)>&&);
+    void videoFrameForCurrentTimeIfChanged(RemoteVideoFrameReference, CompletionHandler<void(std::optional<RemoteVideoFrameProxyProperties>&&, bool)>&&);
     void bitmapImageForCurrentTime(CompletionHandler<void(std::optional<WebCore::ShareableBitmap::Handle>&&)>&&);
 
     void setShouldDisableHDR(bool);

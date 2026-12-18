@@ -37,6 +37,7 @@
 #import "Logging.h"
 #import "RemoteVideoFrameIdentifier.h"
 #import "RemoteVideoFrameObjectHeap.h"
+#import "RemoteVideoFrameProxyProperties.h"
 #import "SharedVideoFrame.h"
 #import <WebCore/CMUtilities.h>
 #import <WebCore/CVUtilities.h>
@@ -161,7 +162,7 @@ auto LibWebRTCCodecsProxy::createDecoderCallback(VideoDecoderIdentifier identifi
             return;
         }
 
-        auto properties = RemoteVideoFrameProxy::properties(videoFrame);
+        auto properties = remoteVideoFrameProxyProperties(videoFrame);
         auto reference = videoFrameObjectHeap->add(WTF::move(videoFrame));
         connection->send(Messages::LibWebRTCCodecs::CompletedDecoding { identifier, timeStamp, timeStampNs, reference, WTF::move(properties) }, 0);
     };

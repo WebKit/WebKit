@@ -968,9 +968,9 @@ void RemoteMediaPlayerProxy::currentTimeChanged(const MediaTime& mediaTime)
     protect(m_webProcessConnection)->send(Messages::MediaPlayerPrivateRemote::CurrentTimeChanged(timeUpdateData(*m_player, mediaTime)), m_id);
 }
 
-void RemoteMediaPlayerProxy::videoFrameForCurrentTimeIfChanged(RemoteVideoFrameReference reference, CompletionHandler<void(std::optional<RemoteVideoFrameProxy::Properties>&&, bool)>&& completionHandler)
+void RemoteMediaPlayerProxy::videoFrameForCurrentTimeIfChanged(RemoteVideoFrameReference reference, CompletionHandler<void(std::optional<RemoteVideoFrameProxyProperties>&&, bool)>&& completionHandler)
 {
-    std::optional<RemoteVideoFrameProxy::Properties> result;
+    std::optional<RemoteVideoFrameProxyProperties> result;
     bool changed = false;
     RefPtr<WebCore::VideoFrame> videoFrame;
     if (m_player)
@@ -979,7 +979,7 @@ void RemoteMediaPlayerProxy::videoFrameForCurrentTimeIfChanged(RemoteVideoFrameR
         m_videoFrameForCurrentTime = videoFrame;
         changed = true;
         if (videoFrame) {
-            result = RemoteVideoFrameProxy::properties(*videoFrame);
+            result = remoteVideoFrameProxyProperties(*videoFrame);
             protect(m_videoFrameObjectHeap)->add(reference, videoFrame.releaseNonNull());
         }
     }

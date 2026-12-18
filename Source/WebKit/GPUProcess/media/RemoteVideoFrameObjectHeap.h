@@ -27,7 +27,7 @@
 
 #if ENABLE(GPU_PROCESS) && ENABLE(VIDEO)
 #include "Connection.h"
-#include "RemoteVideoFrameProxy.h"
+#include "RemoteVideoFrameIdentifier.h"
 #include "ThreadSafeObjectHeap.h"
 #include "WorkQueueMessageReceiver.h"
 

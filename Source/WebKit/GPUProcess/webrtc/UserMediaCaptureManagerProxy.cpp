@@ -32,6 +32,7 @@
 #include "Logging.h"
 #include "RemoteCaptureSampleManagerMessages.h"
 #include "RemoteVideoFrameObjectHeap.h"
+#include "RemoteVideoFrameProxyProperties.h"
 #include "SharedCARingBuffer.h"
 #include "SharedPreferencesForWebProcess.h"
 #include "UserMediaCaptureManagerMessages.h"
@@ -436,7 +437,7 @@ private:
             return;
         }
 
-        auto properties = RemoteVideoFrameProxy::properties(frame);
+        auto properties = remoteVideoFrameProxyProperties(frame);
         auto reference = m_videoFrameObjectHeap->add(frame);
         m_connection->send(Messages::RemoteCaptureSampleManager::VideoFrameAvailable(m_id, reference, properties, metadata), 0);
     }

@@ -278,12 +278,12 @@ void RemoteGraphicsContextGL::copyNativeImage(WebCore::GraphicsContextGL::Surfac
 
 // FIXME: Enable this with GStreamer when GStreamer ports run media in the GPU process.
 #if (ENABLE(MEDIA_STREAM) || ENABLE(WEB_CODECS)) && !USE(GSTREAMER)
-void RemoteGraphicsContextGL::surfaceBufferToVideoFrame(WebCore::GraphicsContextGL::SurfaceBuffer buffer, WebKit::RemoteVideoFrameReference reference, CompletionHandler<void(std::optional<WebKit::RemoteVideoFrameProxy::Properties>&&)>&& completionHandler)
+void RemoteGraphicsContextGL::surfaceBufferToVideoFrame(WebCore::GraphicsContextGL::SurfaceBuffer buffer, WebKit::RemoteVideoFrameReference reference, CompletionHandler<void(std::optional<WebKit::RemoteVideoFrameProxyProperties>&&)>&& completionHandler)
 {
     assertIsCurrent(workQueue());
-    std::optional<WebKit::RemoteVideoFrameProxy::Properties> result;
+    std::optional<WebKit::RemoteVideoFrameProxyProperties> result;
     if (RefPtr videoFrame = protect(m_context)->surfaceBufferToVideoFrame(buffer)) {
-        result = RemoteVideoFrameProxy::properties(*videoFrame);
+        result = remoteVideoFrameProxyProperties(*videoFrame);
         m_videoFrameObjectHeap->add(reference, videoFrame.releaseNonNull());
     }
     completionHandler(WTF::move(result));

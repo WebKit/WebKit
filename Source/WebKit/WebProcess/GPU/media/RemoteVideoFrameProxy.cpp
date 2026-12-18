@@ -45,20 +45,6 @@ namespace WebKit {
 
 WTF_MAKE_TZONE_ALLOCATED_IMPL(RemoteVideoFrameProxy);
 
-RemoteVideoFrameProxy::Properties RemoteVideoFrameProxy::properties(const WebCore::VideoFrame& videoFrame)
-{
-    return {
-        videoFrame.presentationTime(),
-        videoFrame.isMirrored(),
-        videoFrame.rotation(),
-        expandedIntSize(videoFrame.presentationSize()),
-        videoFrame.pixelFormat(),
-        videoFrame.colorSpace(),
-        videoFrame.shouldIgnoreAlpha(),
-        videoFrame.hasPremultipliedAlpha()
-    };
-}
-
 Ref<RemoteVideoFrameProxy> RemoteVideoFrameProxy::create(IPC::Connection& connection, RemoteVideoFrameObjectHeapProxy& videoFrameObjectHeapProxy, RemoteVideoFrameReference reference, Properties&& properties)
 {
     return adoptRef(*new RemoteVideoFrameProxy(connection, videoFrameObjectHeapProxy, WTF::move(reference), WTF::move(properties)));
