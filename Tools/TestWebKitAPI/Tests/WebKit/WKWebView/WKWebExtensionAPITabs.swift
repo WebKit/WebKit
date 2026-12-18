@@ -2315,6 +2315,78 @@ struct WKWebExtensionAPITabsTests {
     }
 
     @Test
+    func updatedEventRedactsRapidToggleAgainstCapturedURL() async throws {
+        let backgroundScript = """
+            browser.tabs.onUpdated.addListener((tabId, changeInfo, tab) => {
+              if (changeInfo.url === undefined)
+                return
+
+              browser.test.assertFalse(changeInfo.url.includes('secret'), 'The URL of a page without permission should not be reported')
+              browser.test.assertFalse(tab.url.includes('secret'), 'The tab URL should not include a page without permission')
+
+              if (changeInfo.url === 'https://webkit.org/')
+                browser.test.notifyPass()
+            })
+
+            browser.test.sendMessage('Ready')
+            """
+
+        let manager = try loadWebExtension(manifest: tabsManifest, resources: ["background.js": backgroundScript])
+
+        try await manager.waitForTestMessage("Ready")
+
+        let defaultTab = try requireNonNil(manager.defaultTab)
+
+        // The tab starts on a page the extension has no permission for, then moves to a page it does have permission
+        // for before the URL change is reported. Keep both changes in one coalescing window by not suspending between them.
+        defaultTab.overrideURL = URL(string: "https://example.com/account?token=secret-3f9a1c")
+        manager.controller.didChangeTabProperties(.URL, for: defaultTab)
+
+        defaultTab.shouldBypassPermissions = true
+        defaultTab.overrideURL = URL(string: "https://webkit.org/")
+        manager.controller.didChangeTabProperties(.URL, for: defaultTab)
+
+        try await manager.run()
+    }
+
+    @Test
+    func updatedEventReportsRapidURLChangesWithPermission() async throws {
+        let backgroundScript = """
+            const urls = []
+
+            browser.tabs.onUpdated.addListener((tabId, changeInfo, tab) => {
+              if (changeInfo.url === undefined)
+                return
+
+              urls.push(changeInfo.url)
+              if (urls.length < 2)
+                return
+
+              browser.test.assertDeepEq(urls, [ 'https://example.com/account', 'https://webkit.org/' ], 'Both URLs should be reported in order')
+              browser.test.notifyPass()
+            })
+
+            browser.test.sendMessage('Ready')
+            """
+
+        let manager = try loadWebExtension(manifest: tabsManifest, resources: ["background.js": backgroundScript])
+
+        try await manager.waitForTestMessage("Ready")
+
+        let defaultTab = try requireNonNil(manager.defaultTab)
+        defaultTab.shouldBypassPermissions = true
+
+        // Keep both changes in one coalescing window by not suspending between them.
+        defaultTab.overrideURL = URL(string: "https://example.com/account")
+        manager.controller.didChangeTabProperties(.URL, for: defaultTab)
+
+        defaultTab.overrideURL = URL(string: "https://webkit.org/")
+        manager.controller.didChangeTabProperties(.URL, for: defaultTab)
+
+        try await manager.run()
+    }
+
+    @Test
     func updatedEventWithPrivateAccess() async throws {
         var server = try HTTPServer(protocol: .http) {
             Route("/", headerFields: ["Content-Type": "text/html"]) {
