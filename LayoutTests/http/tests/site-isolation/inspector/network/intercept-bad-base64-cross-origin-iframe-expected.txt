@@ -1,0 +1,29 @@
+Test that resolving a load Web Inspector paused in a cross-origin iframe's process with content or postData that is not base64 fails and leaves the load paused, so Network.interceptContinue still resumes it.
+
+
+== Running test suite: SiteIsolation.Network.InterceptBadBase64
+-- Running test case: SiteIsolation.Network.InterceptBadBase64.CrossOriginIFrameTargetExists
+PASS: Added target should be a FrameTarget, proving a separate-process OOPIF.
+PASS: Network should be enabled on the backend target.
+
+-- Running test case: SiteIsolation.Network.InterceptBadBase64.WithResponseBadContent
+PASS: Fetch should not complete while its load is paused.
+PASS: Network.interceptWithResponse with content that is not base64 should fail.
+PASS: Network.interceptContinue of the same response after the decode error should succeed.
+PASS: Status should be the original one.
+PASS: Content should be the original one.
+
+-- Running test case: SiteIsolation.Network.InterceptBadBase64.RequestWithResponseBadContent
+PASS: Fetch should not complete while its load is paused.
+PASS: Network.interceptRequestWithResponse with content that is not base64 should fail.
+PASS: Network.interceptContinue of the same request after the content decode error should succeed.
+PASS: Status should be the original one.
+PASS: Content should be the original one.
+
+-- Running test case: SiteIsolation.Network.InterceptBadBase64.WithRequestBadPostData
+PASS: Fetch should not complete while its load is paused.
+PASS: Network.interceptWithRequest with postData that is not base64 should fail.
+PASS: Network.interceptContinue of the same request after the postData decode error should succeed.
+PASS: Status should be the original one.
+PASS: Content should be the original one.
+

@@ -1,0 +1,142 @@
+<!-- webkit-test-runner [ SiteIsolationEnabled=true ] -->
+<script src="../../../inspector/resources/inspector-test.js"></script>
+<script>
+let iframe;
+
+function addCrossOriginIFrame() {
+    let crossOriginHost = location.hostname === "localhost" ? "127.0.0.1" : "localhost";
+    iframe = document.createElement("iframe");
+    iframe.src = `http://${crossOriginHost}:8000/site-isolation/inspector/network/resources/intercept-fetch-iframe.html`;
+    document.body.appendChild(iframe);
+}
+
+function fetchInIFrame(url) {
+    iframe.contentWindow.postMessage({type: "Fetch", url}, "*");
+}
+
+window.addEventListener("message", (event) => {
+    if (event.data.type === "Ready")
+        TestPage.dispatchEventToFrontend("IFrameReady");
+    else if (event.data.type === "FetchResult")
+        TestPage.dispatchEventToFrontend("FetchResult", event.data);
+});
+
+function test() {
+    let suite = InspectorTest.createAsyncSuite("SiteIsolation.Network.InterceptWrongStage");
+
+    const urlPattern = "intercepted-data\\.txt";
+    const requestStageParameters = {url: urlPattern, stage: "request", isRegex: true};
+    const responseStageParameters = {url: urlPattern, stage: "response", isRegex: true};
+
+    // Leave every intercepted load paused instead of letting the frontend resolve it, so each test
+    // case decides how the load is resolved.
+    let pausedResolver = null;
+    WI.networkManager.requestIntercepted = function(target, requestId, request) {
+        pausedResolver?.(requestId);
+        pausedResolver = null;
+    };
+    WI.networkManager.responseIntercepted = function(target, requestId, response) {
+        pausedResolver?.(requestId);
+        pausedResolver = null;
+    };
+
+    // Invoke the commands directly against the backend connection, which hosts the Network domain
+    // under Site Isolation.
+    function invokeNetworkCommand(name, parameters) {
+        return InspectorBackend.invokeCommand(`Network.${name}`, WI.TargetType.Page, WI.backendTarget.connection, parameters || {});
+    }
+
+    // Returns the error a command fails with, or null if it succeeds.
+    async function commandError(name, parameters) {
+        try {
+            await invokeNetworkCommand(name, parameters);
+        } catch (e) {
+            return e.message || String(e);
+        }
+        return null;
+    }
+
+    // Start a fetch in the cross-origin iframe and wait until it is paused. Returns the paused
+    // load's id and a promise for the fetch result.
+    async function fetchAndAwaitPause(url) {
+        let fetchCompleted = false;
+        let fetchResultPromise = InspectorTest.awaitEvent("FetchResult").then((event) => {
+            fetchCompleted = true;
+            return event.data;
+        });
+        let pausedPromise = new Promise((resolve) => { pausedResolver = resolve; });
+
+        InspectorTest.evaluateInPage(`fetchInIFrame(${JSON.stringify(url)})`);
+        let requestId = await pausedPromise;
+        InspectorTest.expectFalse(fetchCompleted, "Fetch should not complete while its load is paused.");
+        return {requestId, fetchResultPromise};
+    }
+
+    function dataURL() {
+        return "intercepted-data.txt?" + Math.random();
+    }
+
+    suite.addTestCase({
+        name: "SiteIsolation.Network.InterceptWrongStage.CrossOriginIFrameTargetExists",
+        description: "A separate-process cross-origin iframe should exist before interception is configured.",
+        async test() {
+            let [targetAddedEvent] = await Promise.all([
+                WI.targetManager.awaitEvent(WI.TargetManager.Event.TargetAdded),
+                InspectorTest.awaitEvent("IFrameReady"),
+                InspectorTest.evaluateInPage("addCrossOriginIFrame()"),
+            ]);
+            InspectorTest.expectThat(targetAddedEvent.data.target instanceof WI.FrameTarget, "Added target should be a FrameTarget, proving a separate-process OOPIF.");
+            InspectorTest.expectThat(WI.networkManager.networkTargetForCommand(WI.mainTarget, "Network.interceptContinue") === WI.backendTarget, "Network should be enabled on the backend target.");
+        }
+    });
+
+    suite.addTestCase({
+        name: "SiteIsolation.Network.InterceptWrongStage.RequestPausedResolvedAsResponse",
+        description: "Resolving a paused request as a response should fail and leave the request paused.",
+        async test() {
+            await invokeNetworkCommand("setInterceptionEnabled", {enabled: true});
+            await invokeNetworkCommand("addInterception", requestStageParameters);
+
+            let {requestId, fetchResultPromise} = await fetchAndAwaitPause(dataURL());
+
+            InspectorTest.expectEqual(await commandError("interceptContinue", {requestId, stage: "response"}), "Missing pending intercept response for given requestId", "Network.interceptContinue at the response stage of a paused request should fail.");
+            InspectorTest.expectEqual(await commandError("interceptWithResponse", {requestId, content: "replaced", base64Encoded: false, mimeType: "text/plain", status: 200, statusText: "OK", headers: {}}), "Missing pending intercept response for given requestId", "Network.interceptWithResponse of a paused request should fail.");
+            InspectorTest.expectEqual(await commandError("interceptContinue", {requestId, stage: "request"}), null, "Network.interceptContinue at the request stage should still resume the paused request.");
+
+            let result = await fetchResultPromise;
+            InspectorTest.expectEqual(result.status, 200, "Status should be the original one.");
+            InspectorTest.expectEqual(result.text, "original content", "Content should be the original one.");
+
+            await invokeNetworkCommand("removeInterception", requestStageParameters);
+        }
+    });
+
+    suite.addTestCase({
+        name: "SiteIsolation.Network.InterceptWrongStage.ResponsePausedResolvedAsRequest",
+        description: "Resolving a paused response as a request should fail and leave the response paused.",
+        async test() {
+            await invokeNetworkCommand("setInterceptionEnabled", {enabled: true});
+            await invokeNetworkCommand("addInterception", responseStageParameters);
+
+            let {requestId, fetchResultPromise} = await fetchAndAwaitPause(dataURL());
+
+            InspectorTest.expectEqual(await commandError("interceptContinue", {requestId, stage: "request"}), "Missing pending intercept request for given requestId", "Network.interceptContinue at the request stage of a paused response should fail.");
+            InspectorTest.expectEqual(await commandError("interceptWithRequest", {requestId, method: "POST"}), "Missing pending intercept request for given requestId", "Network.interceptWithRequest of a paused response should fail.");
+            InspectorTest.expectEqual(await commandError("interceptRequestWithResponse", {requestId, content: "fulfilled", base64Encoded: false, mimeType: "text/plain", status: 200, statusText: "OK", headers: {}}), "Missing pending intercept request for given requestId", "Network.interceptRequestWithResponse of a paused response should fail.");
+            InspectorTest.expectEqual(await commandError("interceptContinue", {requestId, stage: "response"}), null, "Network.interceptContinue at the response stage should still resume the paused response.");
+
+            let result = await fetchResultPromise;
+            InspectorTest.expectEqual(result.status, 200, "Status should be the original one.");
+            InspectorTest.expectEqual(result.text, "original content", "Content should be the original one.");
+
+            await invokeNetworkCommand("removeInterception", responseStageParameters);
+        }
+    });
+
+    suite.runTestCasesAndFinish();
+}
+</script>
+
+<body onload="runTest()">
+<p>Test that resolving a load Web Inspector paused in a cross-origin iframe's process at the wrong stage fails and leaves the load paused, so the command for the right stage still resumes it.</p>
+</body>
