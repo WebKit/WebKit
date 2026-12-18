@@ -58,9 +58,11 @@ auto CSSValueConversion<JustifyContent>::operator()(BuilderState& state, const C
         case CSSValueID::End:
             return CSS::Keyword::End { };
         case CSSValueID::FlexStart:
-            return CSS::Keyword::FlexStart { };
+        case CSSValueID::FlowStart:
+            return CSS::Keyword::FlowStart { };
         case CSSValueID::FlexEnd:
-            return CSS::Keyword::FlexEnd { };
+        case CSSValueID::FlowEnd:
+            return CSS::Keyword::FlowEnd { };
         case CSSValueID::Left:
             return CSS::Keyword::Left { };
         case CSSValueID::Right:
@@ -84,9 +86,11 @@ auto CSSValueConversion<JustifyContent>::operator()(BuilderState& state, const C
         case CSSValueID::End:
             return { CSS::Keyword::End { }, overflowPosition };
         case CSSValueID::FlexStart:
-            return { CSS::Keyword::FlexStart { }, overflowPosition };
+        case CSSValueID::FlowStart:
+            return { CSS::Keyword::FlowStart { }, overflowPosition };
         case CSSValueID::FlexEnd:
-            return { CSS::Keyword::FlexEnd { }, overflowPosition };
+        case CSSValueID::FlowEnd:
+            return { CSS::Keyword::FlowEnd { }, overflowPosition };
         case CSSValueID::Left:
             return { CSS::Keyword::Left { }, overflowPosition };
         case CSSValueID::Right:

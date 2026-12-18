@@ -420,8 +420,8 @@ TextStream& operator<<(TextStream& ts, ContentPosition position)
     case ContentPosition::Center: ts << "center"_s; break;
     case ContentPosition::Start: ts << "start"_s; break;
     case ContentPosition::End: ts << "end"_s; break;
-    case ContentPosition::FlexStart: ts << "flex-start"_s; break;
-    case ContentPosition::FlexEnd: ts << "flex-end"_s; break;
+    case ContentPosition::FlowStart: ts << "flow-start"_s; break;
+    case ContentPosition::FlowEnd: ts << "flow-end"_s; break;
     case ContentPosition::Left: ts << "left"_s; break;
     case ContentPosition::Right: ts << "right"_s; break;
 
@@ -739,8 +739,8 @@ TextStream& operator<<(TextStream& ts, ItemPosition position)
     case ItemPosition::End: ts << "end"_s; break;
     case ItemPosition::SelfStart: ts << "self-start"_s; break;
     case ItemPosition::SelfEnd: ts << "self-end"_s; break;
-    case ItemPosition::FlexStart: ts << "flex-start"_s; break;
-    case ItemPosition::FlexEnd: ts << "flex-end"_s; break;
+    case ItemPosition::FlowStart: ts << "flow-start"_s; break;
+    case ItemPosition::FlowEnd: ts << "flow-end"_s; break;
     case ItemPosition::Left: ts << "left"_s; break;
     case ItemPosition::Right: ts << "right"_s; break;
     case ItemPosition::AnchorCenter: ts << "anchor-center"_s; break;

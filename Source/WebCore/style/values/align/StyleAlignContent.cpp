@@ -61,9 +61,11 @@ auto CSSValueConversion<AlignContent>::operator()(BuilderState& state, const CSS
         case CSSValueID::Center:
             return CSS::Keyword::Center { };
         case CSSValueID::FlexStart:
-            return CSS::Keyword::FlexStart { };
+        case CSSValueID::FlowStart:
+            return CSS::Keyword::FlowStart { };
         case CSSValueID::FlexEnd:
-            return CSS::Keyword::FlexEnd { };
+        case CSSValueID::FlowEnd:
+            return CSS::Keyword::FlowEnd { };
         default:
             state.setCurrentPropertyInvalidAtComputedValueTime();
             return CSS::Keyword::Normal { };
@@ -93,9 +95,11 @@ auto CSSValueConversion<AlignContent>::operator()(BuilderState& state, const CSS
         case CSSValueID::Center:
             return { CSS::Keyword::Center { }, overflowPosition };
         case CSSValueID::FlexStart:
-            return { CSS::Keyword::FlexStart { }, overflowPosition };
+        case CSSValueID::FlowStart:
+            return { CSS::Keyword::FlowStart { }, overflowPosition };
         case CSSValueID::FlexEnd:
-            return { CSS::Keyword::FlexEnd { }, overflowPosition };
+        case CSSValueID::FlowEnd:
+            return { CSS::Keyword::FlowEnd { }, overflowPosition };
         default:
             state.setCurrentPropertyInvalidAtComputedValueTime();
             return CSS::Keyword::Normal { };

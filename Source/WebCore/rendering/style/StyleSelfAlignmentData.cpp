@@ -40,7 +40,7 @@ ItemPosition StyleSelfAlignmentData::resolvePositionalAlignment(ItemPosition ali
 
     switch (alignmentPosition) {
     case ItemPosition::Start:
-    case ItemPosition::FlexStart:
+    case ItemPosition::FlowStart:
         return ItemPosition::Start;
 
     case ItemPosition::Center:
@@ -48,7 +48,7 @@ ItemPosition StyleSelfAlignmentData::resolvePositionalAlignment(ItemPosition ali
         return ItemPosition::Center;
 
     case ItemPosition::End:
-    case ItemPosition::FlexEnd:
+    case ItemPosition::FlowEnd:
         return ItemPosition::End;
 
     case ItemPosition::SelfStart:

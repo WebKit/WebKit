@@ -74,10 +74,10 @@ StyleSelfAlignmentData AlignSelf::resolve(const Style::ComputedStyle* containerS
         return resolveOverflowPosition(ItemPosition::SelfStart);
     case PrimaryKind::SelfEnd:
         return resolveOverflowPosition(ItemPosition::SelfEnd);
-    case PrimaryKind::FlexStart:
-        return resolveOverflowPosition(ItemPosition::FlexStart);
-    case PrimaryKind::FlexEnd:
-        return resolveOverflowPosition(ItemPosition::FlexEnd);
+    case PrimaryKind::FlowStart:
+        return resolveOverflowPosition(ItemPosition::FlowStart);
+    case PrimaryKind::FlowEnd:
+        return resolveOverflowPosition(ItemPosition::FlowEnd);
     case PrimaryKind::AnchorCenter:
         return resolveOverflowPosition(ItemPosition::AnchorCenter);
     }
@@ -121,9 +121,11 @@ auto CSSValueConversion<AlignSelf>::operator()(BuilderState& state, const CSSVal
         case CSSValueID::SelfEnd:
             return CSS::Keyword::SelfEnd { };
         case CSSValueID::FlexStart:
-            return CSS::Keyword::FlexStart { };
+        case CSSValueID::FlowStart:
+            return CSS::Keyword::FlowStart { };
         case CSSValueID::FlexEnd:
-            return CSS::Keyword::FlexEnd { };
+        case CSSValueID::FlowEnd:
+            return CSS::Keyword::FlowEnd { };
         case CSSValueID::AnchorCenter:
             return CSS::Keyword::AnchorCenter { };
         default:
@@ -161,9 +163,11 @@ auto CSSValueConversion<AlignSelf>::operator()(BuilderState& state, const CSSVal
         case CSSValueID::SelfEnd:
             return { CSS::Keyword::SelfEnd { }, overflowPosition };
         case CSSValueID::FlexStart:
-            return { CSS::Keyword::FlexStart { }, overflowPosition };
+        case CSSValueID::FlowStart:
+            return { CSS::Keyword::FlowStart { }, overflowPosition };
         case CSSValueID::FlexEnd:
-            return { CSS::Keyword::FlexEnd { }, overflowPosition };
+        case CSSValueID::FlowEnd:
+            return { CSS::Keyword::FlowEnd { }, overflowPosition };
         case CSSValueID::AnchorCenter:
             return { CSS::Keyword::AnchorCenter { }, overflowPosition };
         default:

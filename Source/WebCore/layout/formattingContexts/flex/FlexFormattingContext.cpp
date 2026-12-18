@@ -576,7 +576,7 @@ void FlexFormattingContext::handleCrossAxisAlignmentForFlexLines(const FlexLines
     bool isWrapReverse = m_constraints.isWrapReverse;
 
     auto gapBetweenLines = flexFormattingUtils().computeGap(FlexFormattingUtils::GapType::BetweenLines);
-    if (position == ContentPosition::FlexStart && !gapBetweenLines && safety != OverflowAlignment::Safe && !isWrapReverse)
+    if (position == ContentPosition::FlowStart && !gapBetweenLines && safety != OverflowAlignment::Safe && !isWrapReverse)
         return;
 
     size_t numLines = flexLines.ranges.size();
@@ -625,7 +625,7 @@ void FlexFormattingContext::handleCrossAxisAlignmentForFlexItems(const FlexLines
                 continue;
 
             if (availableSpace < 0 && safety == OverflowAlignment::Safe)
-                position = ItemPosition::FlexStart; // See Start == FlexStart assumption in flexFormattingUtils().alignmentForFlexItem().
+                position = ItemPosition::FlowStart; // See Start == FlowStart assumption in flexFormattingUtils().alignmentForFlexItem().
             LayoutUnit offset = FlexFormattingUtils::alignmentOffset(availableSpace, position, { }, { }, m_constraints.isWrapReverse);
             flexItemsCrossOffsetList[flexItemIndex] += offset;
         }

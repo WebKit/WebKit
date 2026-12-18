@@ -2205,8 +2205,6 @@ imported/w3c/web-platform-tests/css/css-grid/grid-lanes/alignment/column-fill-re
 imported/w3c/web-platform-tests/css/css-grid/grid-lanes/alignment/column-fill-reverse-stacking-alignment-indefinite-size-001.tentative.html [ ImageOnlyFailure ]
 imported/w3c/web-platform-tests/css/css-grid/grid-lanes/alignment/column-justify-items-001.tentative.html [ ImageOnlyFailure ]
 imported/w3c/web-platform-tests/css/css-grid/grid-lanes/alignment/grid-lanes-content-distribution-001.html [ ImageOnlyFailure ]
-imported/w3c/web-platform-tests/css/css-grid/grid-lanes/alignment/grid-lanes-flow-start-flow-end-align-properties.html [ ImageOnlyFailure ]
-imported/w3c/web-platform-tests/css/css-grid/grid-lanes/alignment/grid-lanes-flow-start-flow-end-justify-properties.html [ ImageOnlyFailure ]
 imported/w3c/web-platform-tests/css/css-grid/grid-lanes/alignment/row-fill-reverse-align-content-indefinite-size-001.tentative.html [ ImageOnlyFailure ]
 imported/w3c/web-platform-tests/css/css-grid/grid-lanes/alignment/row-fill-reverse-align-items-indefinite-size-001.tentative.html [ ImageOnlyFailure ]
 imported/w3c/web-platform-tests/css/css-grid/grid-lanes/alignment/row-fill-reverse-align-items-indefinite-size-002.tentative.html [ ImageOnlyFailure ]

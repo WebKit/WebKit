@@ -45,8 +45,8 @@ struct JustifySelf {
     constexpr JustifySelf(CSS::Keyword::End, std::optional<OverflowPosition> = std::nullopt);
     constexpr JustifySelf(CSS::Keyword::SelfStart, std::optional<OverflowPosition> = std::nullopt);
     constexpr JustifySelf(CSS::Keyword::SelfEnd, std::optional<OverflowPosition> = std::nullopt);
-    constexpr JustifySelf(CSS::Keyword::FlexStart, std::optional<OverflowPosition> = std::nullopt);
-    constexpr JustifySelf(CSS::Keyword::FlexEnd, std::optional<OverflowPosition> = std::nullopt);
+    constexpr JustifySelf(CSS::Keyword::FlowStart, std::optional<OverflowPosition> = std::nullopt);
+    constexpr JustifySelf(CSS::Keyword::FlowEnd, std::optional<OverflowPosition> = std::nullopt);
     constexpr JustifySelf(CSS::Keyword::Left, std::optional<OverflowPosition> = std::nullopt);
     constexpr JustifySelf(CSS::Keyword::Right, std::optional<OverflowPosition> = std::nullopt);
     constexpr JustifySelf(CSS::Keyword::AnchorCenter, std::optional<OverflowPosition> = std::nullopt);
@@ -60,8 +60,8 @@ struct JustifySelf {
     constexpr bool isEnd() const { return primary() == PrimaryKind::End; }
     constexpr bool isSelfStart() const { return primary() == PrimaryKind::SelfStart; }
     constexpr bool isSelfEnd() const { return primary() == PrimaryKind::SelfEnd; }
-    constexpr bool isFlexStart() const { return primary() == PrimaryKind::FlexStart; }
-    constexpr bool isFlexEnd() const { return primary() == PrimaryKind::FlexEnd; }
+    constexpr bool isFlowStart() const { return primary() == PrimaryKind::FlowStart; }
+    constexpr bool isFlowEnd() const { return primary() == PrimaryKind::FlowEnd; }
     constexpr bool isLeft() const { return primary() == PrimaryKind::Left; }
     constexpr bool isRight() const { return primary() == PrimaryKind::Right; }
     constexpr bool isAnchorCenter() const { return primary() == PrimaryKind::AnchorCenter; }
@@ -86,8 +86,8 @@ private:
         End,
         SelfStart,
         SelfEnd,
-        FlexStart,
-        FlexEnd,
+        FlowStart,
+        FlowEnd,
         Left,
         Right,
         AnchorCenter,
@@ -154,13 +154,13 @@ constexpr JustifySelf::JustifySelf(CSS::Keyword::SelfEnd, std::optional<Overflow
 {
 }
 
-constexpr JustifySelf::JustifySelf(CSS::Keyword::FlexStart, std::optional<OverflowPosition> overflow)
-    : JustifySelf { PrimaryKind::FlexStart, overflow }
+constexpr JustifySelf::JustifySelf(CSS::Keyword::FlowStart, std::optional<OverflowPosition> overflow)
+    : JustifySelf { PrimaryKind::FlowStart, overflow }
 {
 }
 
-constexpr JustifySelf::JustifySelf(CSS::Keyword::FlexEnd, std::optional<OverflowPosition> overflow)
-    : JustifySelf { PrimaryKind::FlexEnd, overflow }
+constexpr JustifySelf::JustifySelf(CSS::Keyword::FlowEnd, std::optional<OverflowPosition> overflow)
+    : JustifySelf { PrimaryKind::FlowEnd, overflow }
 {
 }
 
@@ -236,8 +236,8 @@ constexpr bool JustifySelf::canHaveOverflowPosition(PrimaryKind primary)
     case PrimaryKind::End:
     case PrimaryKind::SelfStart:
     case PrimaryKind::SelfEnd:
-    case PrimaryKind::FlexStart:
-    case PrimaryKind::FlexEnd:
+    case PrimaryKind::FlowStart:
+    case PrimaryKind::FlowEnd:
     case PrimaryKind::Left:
     case PrimaryKind::Right:
     case PrimaryKind::AnchorCenter:
@@ -269,10 +269,10 @@ template<typename... F> constexpr decltype(auto) JustifySelf::switchOn(NOESCAPE 
         return visitOverflowPosition(CSS::Keyword::SelfStart { }, overflowPosition(), visitor);
     case PrimaryKind::SelfEnd:
         return visitOverflowPosition(CSS::Keyword::SelfEnd { }, overflowPosition(), visitor);
-    case PrimaryKind::FlexStart:
-        return visitOverflowPosition(CSS::Keyword::FlexStart { }, overflowPosition(), visitor);
-    case PrimaryKind::FlexEnd:
-        return visitOverflowPosition(CSS::Keyword::FlexEnd { }, overflowPosition(), visitor);
+    case PrimaryKind::FlowStart:
+        return visitOverflowPosition(CSS::Keyword::FlowStart { }, overflowPosition(), visitor);
+    case PrimaryKind::FlowEnd:
+        return visitOverflowPosition(CSS::Keyword::FlowEnd { }, overflowPosition(), visitor);
     case PrimaryKind::Left:
         return visitOverflowPosition(CSS::Keyword::Left { }, overflowPosition(), visitor);
     case PrimaryKind::Right:
