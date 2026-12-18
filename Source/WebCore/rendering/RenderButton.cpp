@@ -50,14 +50,9 @@ RenderButton::RenderButton(HTMLFormControlElement& element, UniqueRef<Style::Com
 
 RenderButton::~RenderButton() = default;
 
-NODELETE HTMLFormControlElement& RenderButton::formControlElement() const
-{
-    return downcast<HTMLFormControlElement>(nodeForNonAnonymous());
-}
-
 bool RenderButton::canBeSelectionLeaf() const
 {
-    return protect(formControlElement())->hasEditableStyle();
+    return protect(element())->hasEditableStyle();
 }
 
 bool RenderButton::hasLineIfEmpty() const

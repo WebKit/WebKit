@@ -35,8 +35,6 @@ public:
     RenderButton(HTMLFormControlElement&, UniqueRef<Style::ComputedStyle>&&);
     virtual ~RenderButton();
 
-    NODELETE HTMLFormControlElement& formControlElement() const;
-
     bool canBeSelectionLeaf() const override;
 
     bool canHaveGeneratedChildren() const override;
@@ -44,8 +42,6 @@ public:
     LayoutRect controlClipRect(const LayoutPoint&) const override;
 
 private:
-    void element() const = delete;
-
     ASCIILiteral renderName() const override { return "RenderButton"_s; }
 
     bool hasLineIfEmpty() const override;
