@@ -1,0 +1,13 @@
+Tests that deeply chained WGSL binary expressions do not exhaust the GPU process stack during type checking.
+
+On success, you will see a series of "PASS" messages, followed by "TEST COMPLETE".
+
+
+PASS invalid deep binary expression depth 450 reported compilation error without crashing
+PASS invalid deep binary expression depth 500 reported compilation error without crashing
+PASS invalid deep binary expression depth 600 reported compilation error without crashing
+PASS valid deep binary expression depth 450 compiled cleanly
+PASS successfullyParsed is true
+
+TEST COMPLETE
+

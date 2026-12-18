@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html>
+<head>
+<script src="../../resources/js-test.js"></script>
+</head>
+<body>
+<script>
+description('Tests that deeply chained WGSL binary expressions do not exhaust the GPU process stack during type checking.');
+jsTestIsAsync = true;
+
+(async () => {
+    try {
+        if (!navigator.gpu) {
+            testPassed('WebGPU not available');
+            finishJSTest();
+            return;
+        }
+        const adapter = await navigator.gpu.requestAdapter();
+        if (!adapter) {
+            testPassed('No WebGPU adapter');
+            finishJSTest();
+            return;
+        }
+        const device = await adapter.requestDevice();
+
+        for (const depth of [450, 500, 600]) {
+            const chain = ' + vec4u(0u)'.repeat(depth);
+            const code = `
+const marker = -7789104349278055467;
+@compute @workgroup_size(1)
+fn main() {
+    var source: array<vec4u, 1>;
+    if true { if true { if true {
+    { { { { {
+    let value = (source[marker]${chain});
+    _ = value;
+    } } } } }
+    } } }
+}`;
+            const module = device.createShaderModule({ code });
+            const info = await module.getCompilationInfo();
+            const hasError = info.messages.some(m => m.type === 'error');
+            if (hasError)
+                testPassed('invalid deep binary expression depth ' + depth + ' reported compilation error without crashing');
+            else
+                testFailed('expected compilation error for depth ' + depth);
+        }
+
+        // Also check a valid 450-deep binary chain compiles and runs cleanly.
+        const validChain = ' + vec4u(1u)'.repeat(450);
+        const validCode = `
+@compute @workgroup_size(1)
+fn main() {
+    var source: array<vec4u, 1>;
+    let value = (source[0]${validChain});
+    _ = value;
+}`;
+        const validModule = device.createShaderModule({ code: validCode });
+        const validInfo = await validModule.getCompilationInfo();
+        const validErrors = validInfo.messages.filter(m => m.type === 'error');
+        if (!validErrors.length)
+            testPassed('valid deep binary expression depth 450 compiled cleanly');
+        else
+            testFailed('unexpected error for valid deep binary expression: ' + validErrors.map(m => m.message).join('; '));
+
+        device.destroy();
+    } catch (e) {
+        testFailed('unexpected exception: ' + e);
+    }
+    finishJSTest();
+})();
+</script>
+</body>
+</html>
