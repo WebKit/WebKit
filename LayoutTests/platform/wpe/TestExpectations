@@ -537,9 +537,6 @@ webkit.org/b/119253 fast/workers/dedicated-worker-lifecycle.html [ Pass ]
 
 webkit.org/b/213717 fast/scrolling/overflow-scrollable-after-back.html [ Timeout ]
 
-webkit.org/b/307139 imported/w3c/web-platform-tests/html/canvas/offscreen/text/canvas.2d.fontStretch.normal.html [ ImageOnlyFailure Pass ]
-webkit.org/b/307139 imported/w3c/web-platform-tests/html/canvas/element/manual/text/canvas.2d.fontStretch.normal.html [ Pass ImageOnlyFailure ]
-
 webkit.org/b/307143 imported/w3c/web-platform-tests/preload/preload-in-data-doc.html [ Pass ImageOnlyFailure ]
 
 # Flaky tests detected from 29Jan2023 to 23Feb2023
@@ -958,24 +955,6 @@ webkit.org/b/308292 [ Release ] http/tests/media/text-served-as-text.html [ Pass
 
 webkit.org/b/308144 imported/w3c/web-platform-tests/css/selectors/user-invalid-form-submission-invalidation.html [ Pass ImageOnlyFailure ]
 
-# [WPE] Canvas font tests sometimes unexpectedly pass
-webkit.org/b/307098 imported/w3c/web-platform-tests/html/canvas/element/manual/text/canvas.2d.fontStretch.condensed.html [ ImageOnlyFailure Pass ]
-webkit.org/b/307098 imported/w3c/web-platform-tests/html/canvas/element/manual/text/canvas.2d.fontStretch.expanded.html [ ImageOnlyFailure Pass ]
-webkit.org/b/307098 imported/w3c/web-platform-tests/html/canvas/element/manual/text/canvas.2d.fontStretch.extra-condensed.html [ ImageOnlyFailure Pass ]
-webkit.org/b/307098 imported/w3c/web-platform-tests/html/canvas/element/manual/text/canvas.2d.fontStretch.extra-expanded.html [ ImageOnlyFailure Pass ]
-webkit.org/b/307098 imported/w3c/web-platform-tests/html/canvas/element/manual/text/canvas.2d.fontStretch.semi-condensed.html [ ImageOnlyFailure Pass ]
-webkit.org/b/307098 imported/w3c/web-platform-tests/html/canvas/element/manual/text/canvas.2d.fontStretch.semi-expanded.html [ ImageOnlyFailure Pass ]
-webkit.org/b/307098 imported/w3c/web-platform-tests/html/canvas/element/manual/text/canvas.2d.fontStretch.ultra-condensed.html [ ImageOnlyFailure Pass ]
-webkit.org/b/307098 imported/w3c/web-platform-tests/html/canvas/element/manual/text/canvas.2d.fontStretch.ultra-expanded.html [ ImageOnlyFailure Pass ]
-webkit.org/b/307098 imported/w3c/web-platform-tests/html/canvas/offscreen/text/canvas.2d.fontStretch.condensed.html [ ImageOnlyFailure Pass ]
-webkit.org/b/307098 imported/w3c/web-platform-tests/html/canvas/offscreen/text/canvas.2d.fontStretch.expanded.html [ ImageOnlyFailure Pass ]
-webkit.org/b/307098 imported/w3c/web-platform-tests/html/canvas/offscreen/text/canvas.2d.fontStretch.extra-condensed.html [ ImageOnlyFailure Pass ]
-webkit.org/b/307098 imported/w3c/web-platform-tests/html/canvas/offscreen/text/canvas.2d.fontStretch.extra-expanded.html [ ImageOnlyFailure Pass ]
-webkit.org/b/307098 imported/w3c/web-platform-tests/html/canvas/offscreen/text/canvas.2d.fontStretch.semi-condensed.html [ ImageOnlyFailure Pass ]
-webkit.org/b/307098 imported/w3c/web-platform-tests/html/canvas/offscreen/text/canvas.2d.fontStretch.semi-expanded.html [ ImageOnlyFailure Pass ]
-webkit.org/b/307098 imported/w3c/web-platform-tests/html/canvas/offscreen/text/canvas.2d.fontStretch.ultra-condensed.html [ ImageOnlyFailure Pass ]
-webkit.org/b/307098 imported/w3c/web-platform-tests/html/canvas/offscreen/text/canvas.2d.fontStretch.ultra-expanded.html [ ImageOnlyFailure Pass ]
-
 webkit.org/b/308145 imported/w3c/web-platform-tests/css/css-position/sticky/position-sticky-writing-modes.html [ Pass ImageOnlyFailure ]
 
 webkit.org/b/308148 imported/w3c/web-platform-tests/css/css-conditional/container-queries/crashtests/chrome-bug-439886903-crash.html [ Pass Timeout ]
@@ -1035,7 +1014,9 @@ webkit.org/b/312138 [ Debug ] media/media-event-listeners.html [ Failure Pass ]
 webkit.org/b/313036 imported/w3c/web-platform-tests/editing/other/copy-elements-with-css-vars.tentative.html [ Pass Failure ]
 
 webkit.org/b/313054 [ arm64 ] compositing/backing/animate-into-view-with-descendant.html [ Pass Failure ]
-webkit.org/b/160119 editing/selection/caret-at-bidi-boundary.html [ Slow ]
+webkit.org/b/160119 [ Debug ] editing/selection/caret-at-bidi-boundary.html [ Slow ]
+webkit.org/b/160119 [ Release arm64 ] editing/selection/caret-at-bidi-boundary.html [ Slow ]
+webkit.org/b/160119 [ Release x86_64 ] editing/selection/caret-at-bidi-boundary.html [ Pass Timeout ]
 
 imported/w3c/web-platform-tests/css/css-scroll-snap/scroll-target-margin-005.html [ Failure ]
 
@@ -1122,7 +1103,7 @@ webkit.org/b/321107 imported/w3c/web-platform-tests/css/selectors/media/media-lo
 webkit.org/b/321789 animations/no-style-recalc-during-accelerated-animation.html [ Failure Pass ]
 webkit.org/b/322637 [ Debug ] imported/w3c/web-platform-tests/fullscreen/model/remove-last.html [ Pass Failure ]
 webkit.org/b/328584 imported/w3c/web-platform-tests/fullscreen/model/remove-last-sibling.html [ Pass Failure ]
-webkit.org/b/322639 [ Debug ] imported/w3c/web-platform-tests/html/semantics/popovers/popover-remove-attribute-during-focusing-steps.html [ Pass Failure ]
+webkit.org/b/322639 imported/w3c/web-platform-tests/html/semantics/popovers/popover-remove-attribute-during-focusing-steps.html [ Pass Failure ]
 webkit.org/b/323006 [ Debug ] imported/w3c/web-platform-tests/wasm/webapi/contenttype.any.serviceworker.html [ Failure Pass ]
 webkit.org/b/323009 [ Release ] webgl/1.0.x/conformance/textures/misc/image-decoder-to-texture.html [ Failure Pass ]
 
@@ -1240,3 +1221,8 @@ imported/w3c/web-platform-tests/screen-orientation/orientation-reading.html [ Cr
 
 webkit.org/b/336424 webgl/webgl-modify-after-drawimage.html [ Slow ]
 webkit.org/b/336425 [ arm64 ] imported/w3c/web-platform-tests/cookies/attributes/expires.html [ Failure Pass ]
+
+webkit.org/b/336692 imported/w3c/web-platform-tests/html/semantics/popovers/popover-removal-hides.html [ Failure Pass ]
+webkit.org/b/336692 [ arm64 ] fast/text/font-face-crash-2.html [ Failure Pass ]
+
+webkit.org/b/330502 [ Release ] media/video-source-error.html [ Failure Pass ]

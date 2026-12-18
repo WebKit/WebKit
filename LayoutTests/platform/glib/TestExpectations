@@ -1898,7 +1898,7 @@ webkit.org/b/167108 imported/w3c/web-platform-tests/media-source/URL-createObjec
 # See also bug #175578.
 webkit.org/b/167108 imported/w3c/web-platform-tests/media-source/mediasource-avtracks.html [ Failure ]
 
-webkit.org/b/167108 imported/w3c/web-platform-tests/media-source/mediasource-duration.html [ Failure Pass ]
+webkit.org/b/167108 imported/w3c/web-platform-tests/media-source/mediasource-duration.html [ Failure Pass Timeout ]
 
 webkit.org/b/210486 imported/w3c/web-platform-tests/media-source/mediasource-correct-frames-after-reappend.html [ Failure ]
 
@@ -5380,7 +5380,7 @@ webkit.org/b/331423 imported/w3c/web-platform-tests/gpc/navigator-globalPrivacyC
 webkit.org/b/331425 http/tests/workers/service/Client-properties-subframe.html [ Crash Pass ]
 webkit.org/b/297001 http/tests/local/blob/navigate-blob.html [ Crash Failure Pass ]
 
-webkit.org/b/332135 [ Debug ] inspector/layers/layerTreeDidChange.html [ Failure Pass ]
+webkit.org/b/332135 inspector/layers/layerTreeDidChange.html [ Failure Pass ]
 
 webkit.org/b/332823 ipc/serialized-type-info.html [ Failure ]
 webkit.org/b/333698 http/wpt/webcodecs/videoDecoder-hevc-alpha.html [ Failure ]
@@ -5414,6 +5414,35 @@ webkit.org/b/336422 [ Debug ] imported/w3c/web-platform-tests/html/canvas/offscr
 webkit.org/b/336422 [ Debug ] imported/w3c/web-platform-tests/html/canvas/offscreen/layers/2d.layer.nested-filters.tentative.w.html [ Crash ImageOnlyFailure ]
 
 webkit.org/b/252878 fast/frames/lots-of-objects.html [ Slow ]
+
+# Canvas fontStretch tests are flaky (WPE since bug 307098; GTK since 330672@main)
+webkit.org/b/307139 imported/w3c/web-platform-tests/html/canvas/offscreen/text/canvas.2d.fontStretch.normal.html [ ImageOnlyFailure Pass ]
+webkit.org/b/307139 imported/w3c/web-platform-tests/html/canvas/element/manual/text/canvas.2d.fontStretch.normal.html [ Pass ImageOnlyFailure ]
+webkit.org/b/307098 imported/w3c/web-platform-tests/html/canvas/element/manual/text/canvas.2d.fontStretch.condensed.html [ ImageOnlyFailure Pass ]
+webkit.org/b/307098 imported/w3c/web-platform-tests/html/canvas/element/manual/text/canvas.2d.fontStretch.expanded.html [ ImageOnlyFailure Pass ]
+webkit.org/b/307098 imported/w3c/web-platform-tests/html/canvas/element/manual/text/canvas.2d.fontStretch.extra-condensed.html [ ImageOnlyFailure Pass ]
+webkit.org/b/307098 imported/w3c/web-platform-tests/html/canvas/element/manual/text/canvas.2d.fontStretch.extra-expanded.html [ ImageOnlyFailure Pass ]
+webkit.org/b/307098 imported/w3c/web-platform-tests/html/canvas/element/manual/text/canvas.2d.fontStretch.semi-condensed.html [ ImageOnlyFailure Pass ]
+webkit.org/b/307098 imported/w3c/web-platform-tests/html/canvas/element/manual/text/canvas.2d.fontStretch.semi-expanded.html [ ImageOnlyFailure Pass ]
+webkit.org/b/307098 imported/w3c/web-platform-tests/html/canvas/element/manual/text/canvas.2d.fontStretch.ultra-condensed.html [ ImageOnlyFailure Pass ]
+webkit.org/b/307098 imported/w3c/web-platform-tests/html/canvas/element/manual/text/canvas.2d.fontStretch.ultra-expanded.html [ ImageOnlyFailure Pass ]
+webkit.org/b/307098 imported/w3c/web-platform-tests/html/canvas/offscreen/text/canvas.2d.fontStretch.condensed.html [ ImageOnlyFailure Pass ]
+webkit.org/b/307098 imported/w3c/web-platform-tests/html/canvas/offscreen/text/canvas.2d.fontStretch.expanded.html [ ImageOnlyFailure Pass ]
+webkit.org/b/307098 imported/w3c/web-platform-tests/html/canvas/offscreen/text/canvas.2d.fontStretch.extra-condensed.html [ ImageOnlyFailure Pass ]
+webkit.org/b/307098 imported/w3c/web-platform-tests/html/canvas/offscreen/text/canvas.2d.fontStretch.extra-expanded.html [ ImageOnlyFailure Pass ]
+webkit.org/b/307098 imported/w3c/web-platform-tests/html/canvas/offscreen/text/canvas.2d.fontStretch.semi-condensed.html [ ImageOnlyFailure Pass ]
+webkit.org/b/307098 imported/w3c/web-platform-tests/html/canvas/offscreen/text/canvas.2d.fontStretch.semi-expanded.html [ ImageOnlyFailure Pass ]
+webkit.org/b/307098 imported/w3c/web-platform-tests/html/canvas/offscreen/text/canvas.2d.fontStretch.ultra-condensed.html [ ImageOnlyFailure Pass ]
+webkit.org/b/307098 imported/w3c/web-platform-tests/html/canvas/offscreen/text/canvas.2d.fontStretch.ultra-expanded.html [ ImageOnlyFailure Pass ]
+
+webkit.org/b/336686 webrtc/video-i420a-frame-to-peer-connection.html [ Failure ]
+
+webkit.org/b/336688 compositing/shared-backing/repaint-into-shared-backing-become-composited.html [ ImageOnlyFailure Pass ]
+webkit.org/b/336688 imported/w3c/web-platform-tests/scroll-animations/css/animation-fill-outside-range-test.html [ ImageOnlyFailure Pass ]
+webkit.org/b/336688 [ x86_64 ] fast/canvas/offscreen-toggle-display.html [ ImageOnlyFailure Pass ]
+
+webkit.org/b/336692 imported/w3c/web-platform-tests/intersection-observer/target-in-different-window.html [ Failure Pass ]
+webkit.org/b/336692 imported/w3c/web-platform-tests/webrtc/protocol/h264-profile-levels.https.html?rest [ Failure Pass ]
 
 # End: Common failures between GTK and WPE.
 
