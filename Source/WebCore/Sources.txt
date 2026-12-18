@@ -3144,6 +3144,7 @@ rendering/RenderSearchField.cpp @header:RenderStyleGetters @cost:7
 rendering/RenderSelection.cpp @header:RenderStyleGetters @cost:6
 rendering/RenderSelectionGeometry.cpp
 rendering/RenderSlider.cpp @header:RenderStyleGetters @cost:6
+rendering/RenderSliderContainer.cpp @header:RenderStyleGetters
 rendering/RenderTable.cpp @header:RenderStyleGetters
 rendering/RenderTableCaption.cpp @header:RenderStyleGetters
 rendering/RenderTableCell.cpp @header:RenderStyleGetters

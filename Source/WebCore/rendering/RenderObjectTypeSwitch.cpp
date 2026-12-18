@@ -163,6 +163,7 @@
 #include "RenderScrollbarPart.h"
 #include "RenderSearchField.h"
 #include "RenderSlider.h"
+#include "RenderSliderContainer.h"
 #include "RenderTable.h"
 #include "RenderTableCaption.h"
 #include "RenderTableCell.h"
@@ -183,18 +184,8 @@
 namespace WebCore {
 namespace RenderObjectTypeSwitch {
 
-template<typename Class, typename Base>
-consteval bool hasBaseClass()
-{
-    // FIXME: Check RenderSliderContainer too, once it is declared in a header. It is defined in SliderThumbElement.cpp.
-    if constexpr (std::same_as<Class, RenderSliderContainer>)
-        return true;
-    else
-        return std::derived_from<Class, Base> && !std::same_as<Class, Base>;
-}
-
 #define WEBCORE_CHECK_RENDER_OBJECT_BASE_CLASS(Class, BaseClass, ...) \
-    static_assert(hasBaseClass<Class, BaseClass>(), #Class " does not derive from " #BaseClass);
+    static_assert(std::derived_from<Class, BaseClass> && !std::same_as<Class, BaseClass>, #Class " does not derive from " #BaseClass);
 WEBCORE_FOR_EACH_RENDER_OBJECT_CLASS(WEBCORE_CHECK_RENDER_OBJECT_BASE_CLASS)
 #undef WEBCORE_CHECK_RENDER_OBJECT_BASE_CLASS
 
