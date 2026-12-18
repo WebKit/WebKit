@@ -54,6 +54,18 @@ class Git(mocks.Subprocess):
     RE_MULTI_TOP = re.compile(r'^\[\s*(?P<keya>\S+) "(?P<keyb>\S+)"\s*\]')
     RE_ELEMENT = re.compile(r'^\s+(?P<key>[^\s=]+)\s*=\s*(?P<value>.*\S+)')
 
+    def show_file(self, ref, path):
+        files = self.files.get(ref)
+        if files is None:
+            commit = self.find(ref)
+            files = self.files.get(commit.branch) if commit else None
+        if files is None or path not in files:
+            return mocks.ProcessCompletion(
+                returncode=128,
+                stderr="fatal: path '{}' does not exist in '{}'\n".format(path, ref),
+            )
+        return mocks.ProcessCompletion(returncode=0, stdout=files[path])
+
     def __init__(
         self, path='/.invalid-git', datafile=None,
         remote=None, tags=None,
@@ -69,6 +81,8 @@ class Git(mocks.Subprocess):
         self.push_error = None
 
         self.tags = tags or {}
+        # Mapping of branch (or commit reference) to {path: content}, used by 'git show <ref>:<path>'
+        self.files = {}
 
         try:
             self.executable = local.Git.executable()
@@ -750,6 +764,10 @@ nothing to commit, working tree clean
                 self.executable, 'reset', re.compile(r'.+'),
                 cwd=self.path,
                 generator=lambda *args, **kwargs: self.reset_commit(args[2]),
+            ), mocks.Subprocess.Route(
+                self.executable, 'show', re.compile(r'^[^:\s]+:.+$'),
+                cwd=self.path,
+                generator=lambda *args, **kwargs: self.show_file(*args[2].split(':', 1)),
             ), mocks.Subprocess.Route(
                 self.executable, 'show', re.compile(r'.+'), '--pretty=', '--name-only',
                 cwd=self.path,
