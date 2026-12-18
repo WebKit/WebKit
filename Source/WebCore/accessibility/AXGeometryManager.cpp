@@ -224,7 +224,7 @@ void AXGeometryManager::cacheHitTestResult(AXID resultID, const IntPoint& hitPoi
     auto now = MonotonicTime::now();
     // Also track whether any entries are expired for cleanup.
     bool hasExpiredEntries = false;
-    for (auto& entry : m_hitTestCache) {
+    for (auto& entry : borrow(m_hitTestCache)) {
         if (entry.hitPoint == hitPoint) {
             entry.resultID = resultID;
             entry.expirationTime = hitTestExpirationTime();

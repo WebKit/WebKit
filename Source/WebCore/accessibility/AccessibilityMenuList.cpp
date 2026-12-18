@@ -35,6 +35,7 @@
 #include "FrameDestructionObserverInlines.h"
 #include "HTMLSelectElement.h"
 #include "RenderObjectDocument.h"
+#include <wtf/Borrow.h>
 #include <wtf/Scope.h>
 
 namespace WebCore {
@@ -141,7 +142,7 @@ void AccessibilityMenuList::didUpdateActiveOption(int optionIndex)
         // before asking it to update its active option, or it will read invalid memory.
         // You can reproduce the issue in the GTK+ port by removing this check and running
         // accessibility/insert-selected-option-into-select-causes-crash.html (will crash).
-        int popupChildrenSize = static_cast<int>(protect(childObjects[0])->unignoredChildren().size());
+        int popupChildrenSize = static_cast<int>(copy(childObjects[0])->unignoredChildren().size());
         RefPtr accessibilityMenuListPopup = dynamicDowncast<AccessibilityMenuListPopup>(childObjects[0].get());
         if (accessibilityMenuListPopup && optionIndex >= 0 && optionIndex < popupChildrenSize)
             accessibilityMenuListPopup->didUpdateActiveOption(optionIndex);

@@ -487,7 +487,8 @@ public:
     {
         return axID ? objectForID(*axID) : nullptr;
     }
-    template<typename U> Vector<Ref<AXCoreObject>> objectsForIDs(const U&);
+    Vector<Ref<AXCoreObject>> objectsForIDs(const Vector<AXID>&);
+    Vector<Ref<AXCoreObject>> objectsForIDs(const OrderedHashSet<AXID>&);
 
     struct CachedUnignoredChildren {
         Vector<Ref<AXCoreObject>> children;
@@ -903,20 +904,6 @@ inline AXObjectCache* AXIsolatedTree::axObjectCache() const
 {
     AX_ASSERT(isMainThread());
     return m_axObjectCache.get();
-}
-
-template<typename U>
-inline Vector<Ref<AXCoreObject>> AXIsolatedTree::objectsForIDs(const U& axIDs)
-{
-    AX_ASSERT(!isMainThread());
-
-    Vector<Ref<AXCoreObject>> result(ReserveCapacityTag { }, axIDs.size());
-    for (const auto& axID : axIDs) {
-        if (RefPtr object = objectForID(axID))
-            result.append(object.releaseNonNull());
-    }
-    result.shrinkToFit();
-    return result;
 }
 
 } // namespace WebCore

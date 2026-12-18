@@ -818,11 +818,11 @@ void AXObjectCache::handleScrolledToAnchor(const Node&)
 
 void AXObjectCache::platformPerformDeferredCacheUpdate()
 {
-    for (const auto& document : m_deferredDocumentsWithNewRenderTrees) {
+    auto documentsWithNewRenderTrees = std::exchange(m_deferredDocumentsWithNewRenderTrees, { });
+    for (const auto& document : borrow(documentsWithNewRenderTrees)) {
         if (RefPtr object = getOrCreate(document ? protect(document->renderView()) : nullptr); object && object->isWebArea())
             queueUnsortedObject(object.releaseNonNull(), PreSortedObjectType::WebArea);
     }
-    m_deferredDocumentsWithNewRenderTrees.clear();
 
     for (auto& unsortedObjectsEntry : borrow(m_deferredUnsortedObjects))
         addSortedObjects(WTF::move(unsortedObjectsEntry.value), unsortedObjectsEntry.key);
@@ -969,7 +969,7 @@ void AXObjectCache::addSortedObjects(Vector<Ref<AccessibilityObject>>&& objectsT
     });
 
     unsigned totalExpectedObjectCount = objectsToSort.size();
-    for (const auto& existingSortedObjectID : sortedList) {
+    for (const auto& existingSortedObjectID : borrow(sortedList)) {
         bool containedExistingObject = objectsToSort.containsIf([&] (const auto& objectToSort) {
             return objectToSort->objectID() == existingSortedObjectID;
         });
@@ -1192,7 +1192,7 @@ void AXObjectCache::postSelectedTextChangeFromRemoteFrame(const AXRemoteFrameSel
 
     RetainPtr<NSAccessibilityRemoteUIElement> textChangeElement;
     if (change.textChangeElement)
-        textChangeElement = adoptNS([[NSAccessibilityRemoteUIElement alloc] initWithRemoteToken:WTF::toNSData(change.textChangeElement->bytes.span()).get()]);
+        textChangeElement = adoptNS([[NSAccessibilityRemoteUIElement alloc] initWithRemoteToken:WTF::toNSData(borrow(change.textChangeElement->bytes)->span()).get()]);
 
     auto userInfo = selectedTextChangeUserInfo(intent, change.isSynchronizing, textMarkerRange.get(), textChangeElement.get());
     AXPostNotificationWithUserInfo(protect(root->wrapper()), NSAccessibilitySelectedTextChangedNotification, userInfo.get());

@@ -34,6 +34,7 @@
 #include <WebCore/LocalFrame.h>
 #include <WebCore/Page.h>
 #include <WebCore/Settings.h>
+#include <wtf/Borrow.h>
 #include <wtf/MainThread.h>
 #include <wtf/MonotonicTime.h>
 #include <wtf/RefCounted.h>
@@ -136,7 +137,7 @@ DidTimeout AXCrossProcessSearchCoordinator::waitWithTimeout(Seconds timeout)
 static AccessibilitySearchResults mergeStreamResults(const Vector<SearchResultEntry>& entries, unsigned limit, AXCrossProcessSearchCoordinator* coordinator)
 {
     AccessibilitySearchResults results;
-    for (const auto& entry : entries) {
+    for (const auto& entry : borrow(entries)) {
         if (results.size() >= limit)
             break;
 
@@ -147,7 +148,7 @@ static AccessibilitySearchResults mergeStreamResults(const Vector<SearchResultEn
             // AccessibilityRemoteTokens from the search coordinator and
             // convert them into results.
             auto tokens = coordinator->takeRemoteResults(entry.streamIndex());
-            for (auto& token : tokens) {
+            for (auto& token : borrow(tokens)) {
                 if (results.size() >= limit)
                     break;
                 results.append(AccessibilitySearchResult::remote(WTF::move(token)));
@@ -236,7 +237,7 @@ AccessibilitySearchResults performCrossProcessSearch(AccessibilitySearchResultSt
     }
 
     // Dispatch IPC for each remote frame.
-    for (const auto& [entry, maxResults] : remoteFrameRequests) {
+    for (const auto& [entry, maxResults] : borrow(remoteFrameRequests)) {
         if (!entry->frameID()) {
             // No frame ID, nothing to dispatch.
             continue;
@@ -347,7 +348,7 @@ AccessibilitySearchResults mergeParentSearchResults(AccessibilitySearchResults&&
 
     if (isForwardSearch) {
         // Forward search: local results first, then parent results (elements after the frame).
-        for (auto& token : parentTokens) {
+        for (auto& token : borrow(parentTokens)) {
             if (localResults.size() >= limit)
                 break;
             localResults.append(AccessibilitySearchResult::remote(WTF::move(token)));
@@ -358,7 +359,7 @@ AccessibilitySearchResults mergeParentSearchResults(AccessibilitySearchResults&&
     // Backward search: parent results first (elements before the frame), then local results.
     AccessibilitySearchResults mergedResults;
     unsigned localCount = localResults.size();
-    for (auto& token : parentTokens) {
+    for (auto& token : borrow(parentTokens)) {
         if (mergedResults.size() + localCount >= limit)
             break;
         mergedResults.append(AccessibilitySearchResult::remote(WTF::move(token)));

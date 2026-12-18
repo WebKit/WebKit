@@ -34,6 +34,7 @@
 #include "AXNotifications.h"
 #include "AXObjectCache.h"
 #include "AccessibilityObject.h"
+#include <wtf/Borrow.h>
 #include <wtf/TZoneMallocInlines.h>
 #include <wtf/text/CharacterProperties.h>
 
@@ -113,8 +114,9 @@ static UNUSED_FUNCTION String debugDescriptionForSnapshot(LiveRegionSnapshot sna
     result.append(snapshot.objects.size());
     result.append('\n');
 
+    Borrow borrowedObjects { snapshot.objects };
     for (size_t i = 0; i < snapshot.objects.size(); ++i) {
-        const auto& object = snapshot.objects[i];
+        const auto& object = borrowedObjects[i];
         result.append("\t\t["_s);
         result.append(i);
         result.append("] AXID="_s);
@@ -255,7 +257,7 @@ static String aggregateText(const Vector<LiveRegionObject>& objects, bool& isTru
     if (objectEndOffsets)
         objectEndOffsets->reserveInitialCapacity(objects.size());
 
-    for (auto& object : objects) {
+    for (auto& object : borrow(objects)) {
         String text = object.text.simplifyWhiteSpace(isUnicodeWhitespace);
         if (!text.isEmpty()) {
             if (builder.length())
@@ -460,7 +462,7 @@ static std::optional<Vector<LiveRegionObject>> appendedObjects(const LiveRegionS
         if (objectEnd <= contributionStart || objectEnd <= splitOffset)
             continue;
 
-        LiveRegionObject object = newSnapshot.objects[i];
+        LiveRegionObject object = borrow(newSnapshot.objects)[i];
         size_t announceFrom = contributionStart;
         if (contributionStart < splitOffset) {
             // Only text content can be cut mid-object. Anything else is a single accessible name or
@@ -500,7 +502,7 @@ AXLiveRegionManager::LiveRegionDiff AXLiveRegionManager::computeChanges(const Li
         // Text that grew on an object that was already there is a text change. Text on an object that
         // was not there is an addition. aria-relevant distinguishes the two, so a region asking only for
         // "additions" must not hear text edits, and one asking only for "text" must still hear them.
-        for (auto& object : *appended) {
+        for (auto& object : borrow(*appended)) {
             bool objectExistedBefore = oldObjects.containsIf([&] (const auto& oldObject) {
                 return oldObject.objectID == object.objectID;
             });
@@ -521,7 +523,7 @@ AXLiveRegionManager::LiveRegionDiff AXLiveRegionManager::computeChanges(const Li
     // even though the objects backing it are new. See the second pass below.
     HashMap<String, Vector<AXID>> oldObjectIDsByText;
 
-    for (auto& object : oldObjects) {
+    for (auto& object : borrow(oldObjects)) {
         unmatchedOldObjects.set(object.objectID, LiveRegionObjectMetadata { object.text, object.language, object.descendants });
         if (!object.text.isEmpty())
             oldObjectIDsByText.add(object.text, Vector<AXID> { }).iterator->value.append(object.objectID);
@@ -534,8 +536,9 @@ AXLiveRegionManager::LiveRegionDiff AXLiveRegionManager::computeChanges(const Li
     // First pass. Try to match by AXID. This has to finish before any text matching happens below, so that
     // objects which still exist are always paired with themselves rather than consumed by a text match.
     Vector<size_t> unmatchedNewObjectIndices;
+    Borrow borrowedNewObjects { newObjects };
     for (size_t i = 0; i < newObjects.size(); ++i) {
-        const auto& newObject = newObjects[i];
+        const auto& newObject = borrowedNewObjects[i];
         auto iterator = unmatchedOldObjects.find(newObject.objectID);
         if (iterator == unmatchedOldObjects.end())
             unmatchedNewObjectIndices.append(i);
@@ -570,7 +573,7 @@ AXLiveRegionManager::LiveRegionDiff AXLiveRegionManager::computeChanges(const Li
     // identical text. Re-rendering a region destroys and recreates the objects holding text that was
     // already announced, so matching only by AXID makes that text look new and announces it again.
     for (auto index : unmatchedNewObjectIndices) {
-        const auto& newObject = newObjects[index];
+        const auto& newObject = borrowedNewObjects[index];
 
         bool matchedIdenticalText = false;
         // The text is only looked up when it is non-empty, matching how oldObjectIDsByText was built.
@@ -593,16 +596,16 @@ AXLiveRegionManager::LiveRegionDiff AXLiveRegionManager::computeChanges(const Li
 
     // Merge the two passes back into document order. Announcing a new object before a changed atomic
     // region that precedes it would reverse the reading order of the announcement.
-    std::sort(additions.begin(), additions.end(), [] (const auto& a, const auto& b) {
+    std::ranges::sort(additions, [](const auto& a, const auto& b) {
         return a.first < b.first;
     });
     diff.added.reserveInitialCapacity(additions.size());
-    for (auto& addition : additions)
+    for (auto& addition : borrow(additions))
         diff.added.append(WTF::move(addition.second));
 
     // Anything left unmatched is a removal. Walk the old objects rather than the map so that removals
     // come out in document order rather than hash order.
-    for (auto& oldObject : oldObjects) {
+    for (auto& oldObject : borrow(oldObjects)) {
         if (unmatchedOldObjects.contains(oldObject.objectID))
             diff.removed.append({ oldObject.objectID, oldObject.text, oldObject.language, { } });
     }
@@ -662,7 +665,7 @@ AttributedString AXLiveRegionManager::computeAnnouncement(OptionSet<LiveRegionRe
     };
 
     auto announceObjects = [&](const Vector<LiveRegionObject>& objects, IsLiveRegionRemoval isRemoval = IsLiveRegionRemoval::No, bool textContentOnly = false) {
-        for (auto& object : objects) {
+        for (auto& object : borrow(objects)) {
             if (characterCount > maximumAnnouncementLength)
                 break;
             if (textContentOnly && !object.isTextContent)
@@ -699,7 +702,7 @@ void AXLiveRegionManager::postAnnouncementForChange(AccessibilityObject& object,
     // computeAnnouncement() will consider them, so translated text can be written back positionally.
     Vector<String> segments;
     auto collect = [&](const Vector<LiveRegionObject>& objects) {
-        for (auto& liveRegionObject : objects)
+        for (auto& liveRegionObject : borrow(objects))
             segments.append(liveRegionObject.text);
     };
     collect(diff.added);
@@ -720,8 +723,8 @@ void AXLiveRegionManager::postAnnouncementForChange(AccessibilityObject& object,
         if (translatedSegments.size() == expectedSegmentCount) {
             size_t index = 0;
             auto applyTranslation = [&](Vector<LiveRegionObject>& objects) {
-                for (auto& liveRegionObject : objects) {
-                    liveRegionObject.text = WTF::move(translatedSegments[index++]);
+                for (auto& liveRegionObject : borrow(objects)) {
+                    liveRegionObject.text = WTF::move(borrow(translatedSegments)[index++]);
                     if (!language.isEmpty())
                         liveRegionObject.language = language;
                 }

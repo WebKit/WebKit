@@ -130,6 +130,7 @@
 #include "VisibleUnits.h"
 #include <numeric>
 #include <ranges>
+#include <wtf/Borrow.h>
 #include <wtf/NeverDestroyed.h>
 #include <wtf/StdLibExtras.h>
 #include <wtf/text/MakeString.h>
@@ -465,7 +466,7 @@ Vector<AXTextMarkerRange> AccessibilityObject::misspellingRanges() const
         Vector<TextCheckingResult> misspellings;
         checkTextOfParagraph(*textChecker, stringValue(), TextCheckingType::Spelling, misspellings, frame->selection().selection());
         auto elementRange = simpleRange();
-        for (auto& misspelling : misspellings) {
+        for (auto& misspelling : borrow(misspellings)) {
             if (!elementRange || !misspelling.range.length)
                 continue;
             std::optional<SimpleRange> range = resolveCharacterRange(*elementRange, misspelling.range);
@@ -519,13 +520,13 @@ std::optional<SimpleRange> AccessibilityObject::misspellingRange(const SimpleRan
 
     // Find the first misspelling past the start.
     if (direction == AccessibilitySearchDirection::Next) {
-        for (auto& misspelling : misspellings) {
+        for (auto& misspelling : borrow(misspellings)) {
             auto misspellingRange = rangeForMisspelling(misspelling);
             if (misspellingRange && editor->isSpellCheckingEnabledFor(misspellingRange->start.container.ptr()) && is_gt(treeOrder<ComposedTree>(misspellingRange->end, start.end)))
                 return *misspellingRange;
         }
     } else {
-        for (auto& misspelling : misspellings | std::views::reverse) {
+        for (auto& misspelling : borrow(misspellings).get() | std::views::reverse) {
             auto misspellingRange = rangeForMisspelling(misspelling);
             if (misspellingRange && editor->isSpellCheckingEnabledFor(misspellingRange->start.container.ptr()) && is_lt(treeOrder<ComposedTree>(misspellingRange->start, start.start)))
                 return *misspellingRange;
@@ -989,7 +990,7 @@ std::optional<SimpleRange> AccessibilityObject::rangeOfStringClosestToRangeInDir
         findOptions.add(FindOption::Backwards);
 
     std::optional<SimpleRange> closestStringRange;
-    for (auto& searchString : searchStrings) {
+    for (auto& searchString : borrow(searchStrings)) {
         if (std::optional foundStringRange = protect(frame->editor())->rangeOfString(searchString, referenceRange, findOptions)) {
             bool foundStringIsCloser;
             if (!closestStringRange)
@@ -1124,15 +1125,15 @@ std::optional<BoundaryPoint> AccessibilityObject::lastBoundaryPointContainedInRe
     };
 
     int midIndex = std::midpoint(leftIndex, rightIndex);
-    if (boundaryPointContainedInRect(boundaryPoints.at(midIndex))) {
+    if (boundaryPointContainedInRect(borrow(boundaryPoints)[midIndex])) {
         // We have a match if `midIndex` boundary point is contained in the rect, but the one at `midIndex - 1` isn't.
-        if (indexIsValid(midIndex - 1) && !boundaryPointContainedInRect(boundaryPoints.at(midIndex - 1)))
+        if (indexIsValid(midIndex - 1) && !boundaryPointContainedInRect(borrow(boundaryPoints)[midIndex - 1]))
             return boundaryPoints.at(midIndex);
 
         return lastBoundaryPointContainedInRect(boundaryPoints, startBoundary, rect, leftIndex, midIndex - 1, isFlippedWritingMode);
     }
     // And vice versa, we have a match if the `midIndex` boundary point is not contained in the rect, but the one at `midIndex + 1` is.
-    if (indexIsValid(midIndex + 1) && boundaryPointContainedInRect(boundaryPoints.at(midIndex + 1)))
+    if (indexIsValid(midIndex + 1) && boundaryPointContainedInRect(borrow(boundaryPoints)[midIndex + 1]))
         return boundaryPoints.at(midIndex + 1);
 
     return lastBoundaryPointContainedInRect(boundaryPoints, startBoundary, rect, midIndex + 1, rightIndex, isFlippedWritingMode);
@@ -1240,8 +1241,8 @@ std::optional<SimpleRange> AccessibilityObject::visibleCharacterRangeInternal(Si
     do {
         // If the first boundary point is contained in contentRect, then it's a match because we know everything in the last batch
         // of lines was not contained in contentRect.
-        if (boundaryPointsContainedInRect(startBoundary, boundaryPoints.at(0), contentRect, isFlipped)) {
-            endBoundary = boundaryPoints.at(0);
+        if (boundaryPointsContainedInRect(startBoundary, borrow(boundaryPoints)[0], contentRect, isFlipped)) {
+            endBoundary = copy(boundaryPoints[0]);
             break;
         }
 
@@ -1428,7 +1429,7 @@ Vector<String> AccessibilityObject::performTextOperation(const AccessibilityText
     // Precompute character ranges with respect to their root editable element because
     // the SimpleRanges stored in AccessibilityTextOperation may be invalidated after
     // performing a replacement in the same editable element.
-    for (const auto& range : operation.textRanges) {
+    for (const auto& range : borrow(operation.textRanges)) {
         auto textOperationRange = textOperationRangeFromRange(range);
         if (!textOperationRange) {
             AX_ASSERT_NOT_REACHED();
@@ -1438,15 +1439,16 @@ Vector<String> AccessibilityObject::performTextOperation(const AccessibilityText
         textOperationRanges.append(*textOperationRange);
     }
 
-    for (size_t i = 0; i < textOperationRanges.size(); ++i) {
-        const auto& textOperationRange = textOperationRanges[i];
+    Borrow borrowedTextOperationRanges { textOperationRanges };
+    for (size_t i = 0; i < borrowedTextOperationRanges->size(); ++i) {
+        const auto& textOperationRange = borrowedTextOperationRanges[i];
         auto textRange = rangeFromTextOperationRange(textOperationRange);
 
         String replacementString;
         if (useFirstReplacementStringForAllReplacements)
-            replacementString = operation.replacementStrings[0];
+            replacementString = copy(operation.replacementStrings[0]);
         else if (i < replacementStringsCount)
-            replacementString = operation.replacementStrings[i];
+            replacementString = copy(operation.replacementStrings[i]);
 
         if (!protect(frame->selection())->setSelectedRange(textRange, Affinity::Downstream, FrameSelection::ShouldCloseTyping::Yes))
             continue;
@@ -1693,7 +1695,7 @@ IntPoint AccessibilityObject::clickPoint()
     if (isHeading()) {
         const auto& children = unignoredChildren();
         if (children.size() == 1)
-            return protect(children.first())->clickPoint();
+            return copy(children.first())->clickPoint();
     }
 
     if (isLink())
@@ -1718,7 +1720,7 @@ IntRect AccessibilityObject::boundingBoxForQuads(RenderObject* obj, const Vector
         return IntRect();
 
     FloatRect result;
-    for (const auto& quad : quads) {
+    for (const auto& quad : borrow(quads)) {
         FloatRect r = quad.enclosingBoundingBox();
         if (!r.isEmpty()) {
             if (obj->style().hasUsedAppearance())
@@ -2847,10 +2849,10 @@ void AccessibilityObject::updateChildrenIfNecessary()
 void AccessibilityObject::clearChildren()
 {
     // Some objects have weak pointers to their parents and those associations need to be detached.
-    for (const auto& child : m_children)
+    auto children = std::exchange(m_children, { });
+    for (const auto& child : borrow(children))
         child->detachFromParent();
 
-    m_children.clear();
     m_childrenInitialized = false;
 }
 
@@ -3727,7 +3729,7 @@ bool AccessibilityObject::isTabItemSelected() const
         return false;
 
     auto elements = elementsFromAttribute(aria_controlsAttr);
-    for (auto& element : elements) {
+    for (auto& element : borrow(elements)) {
         RefPtr tabPanel = cache->getOrCreate(element.get());
 
         // A tab item should only control tab panels.
@@ -3870,7 +3872,7 @@ void AccessibilityObject::setSelectedRows(AccessibilityChildrenVector&& selected
         return;
 
     bool isMulti = isMultiSelectable();
-    for (const auto& selectedRow : selectedRows) {
+    for (const auto& selectedRow : borrow(selectedRows)) {
         // FIXME: At the time of writing, setSelected is only implemented for AccessibilityListBoxOption and AccessibilityMenuListOption which are unlikely to be "rows", so this function probably isn't doing anything useful.
         selectedRow->setSelected(true);
         if (isMulti)

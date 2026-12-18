@@ -51,6 +51,7 @@
 #include "RenderElementInlines.h"
 #include "RenderObjectStyle.h"
 #include "Widget.h"
+#include <wtf/Borrow.h>
 
 namespace WebCore {
 
@@ -123,7 +124,7 @@ String AccessibilityScrollView::ownerDebugDescription() const
 String AccessibilityScrollView::extraDebugInfo() const
 {
     Vector<String> debugStrings = { ownerDebugDescription(), AccessibilityObject::extraDebugInfo() };
-    return makeStringByJoining(debugStrings, ","_s);
+    return makeStringByJoining(borrow(debugStrings)->span(), ","_s);
 }
 
 void AccessibilityScrollView::detachRemoteParts(AccessibilityDetachmentType detachmentType)

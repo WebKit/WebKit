@@ -1,27 +1,4 @@
 Modules/webaudio/AudioNode.cpp
-accessibility/AXCoreObject.cpp
-accessibility/AXCoreObject.h
-accessibility/AXCrossProcessSearch.cpp
-accessibility/AXFormActivityMonitor.cpp
-[ macOS ] accessibility/AXGeometryManager.cpp
-accessibility/AXLiveRegionManager.cpp
-[ macOS ] accessibility/AXLogger.cpp
-accessibility/AXObjectCache.cpp
-accessibility/AXObjectCache.h
-accessibility/AXSearchManager.cpp
-[ macOS ] accessibility/AXTreeStore.cpp
-accessibility/AccessibilityNodeObject.cpp
-accessibility/AccessibilityObject.cpp
-accessibility/AccessibilityTableColumn.cpp
-accessibility/AccessibilityTableHeaderContainer.cpp
-[ macOS ] accessibility/cocoa/AXCoreObjectCocoa.mm
-[ iOS ] accessibility/ios/WebAccessibilityObjectWrapperIOS.mm
-[ macOS ] accessibility/isolatedtree/AXIsolatedObject.cpp
-[ macOS ] accessibility/isolatedtree/AXIsolatedTree.cpp
-[ macOS ] accessibility/isolatedtree/AXIsolatedTree.h
-[ macOS ] accessibility/mac/AXObjectCacheMac.mm
-[ macOS ] accessibility/mac/AccessibilityObjectMac.mm
-[ macOS ] accessibility/mac/WebAccessibilityObjectWrapperMac.mm
 animation/AnimationTimelinesController.cpp
 animation/BlendingKeyframes.cpp
 animation/DocumentTimeline.cpp

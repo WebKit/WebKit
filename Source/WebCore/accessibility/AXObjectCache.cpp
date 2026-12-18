@@ -1789,7 +1789,7 @@ void AXObjectCache::handleTextChanged(AccessibilityObject* object)
         // when |object| is not static text: a name-source change like aria-label, alt, or title on an
         // element referenced via aria-labelledby alters the referrer's accessible name just the same.
         auto labeledObjects = ancestor->labelForObjects();
-        for (const auto& labeledObject : labeledObjects)
+        for (const auto& labeledObject : borrow(labeledObjects))
             postNotification(&downcast<AccessibilityObject>(labeledObject.get()), nullptr, AXNotification::TextChanged);
 
         // Changing a text node's data in place, or a name-source attribute like alt or title, doesn't go through
@@ -2396,7 +2396,7 @@ void AXObjectCache::notificationPostTimerFired()
 
     // Filter out the notifications that are not going to be posted to platform clients.
     Vector<std::pair<Ref<AccessibilityObject>, AXNotificationWithData>> notificationsToPost(ReserveCapacityTag { }, notifications.size());
-    for (auto& note : notifications) {
+    for (auto& note : borrow(notifications)) {
         Ref noteObject = note.first;
         if (noteObject->isDetached() || !noteObject->axObjectCache())
             continue;
@@ -2427,7 +2427,7 @@ void AXObjectCache::notificationPostTimerFired()
     processQueuedIsolatedNodeUpdates();
 #endif
 
-    for (const auto& note : notificationsToPost) {
+    for (const auto& note : borrow(notificationsToPost)) {
         WTF::switchOn(note.second.data,
             [&](const AriaNotifyData& data) {
                 postPlatformARIANotifyNotification(note.first, data);
@@ -2813,7 +2813,7 @@ void AXObjectCache::postARIANotifyNotification(Node& node, const String& announc
         if (!cache)
             return;
 
-        cache->onAnnouncedText(segments[0]);
+        cache->onAnnouncedText(borrow(segments)[0]);
         cache->enqueueNotificationToPost(Ref { *object }, AXNotificationWithData(AXNotification::ARIANotify,
             AriaNotifyData { WTF::move(segments[0]), priority, interruptBehavior, language.isEmpty() ? sourceLanguage : language }));
     };
@@ -2871,7 +2871,7 @@ void AXObjectCache::handleTabPanelSelected(Element* oldElement, Element* newElem
             return;
 
         auto controllers = controlPanel->controllers();
-        for (auto& controller : controllers)
+        for (auto& controller : borrow(controllers))
             postNotification(dynamicDowncast<AccessibilityObject>(controller.get()), protect(element.document()).ptr(), AXNotification::SelectedStateChanged);
     };
 
@@ -5186,7 +5186,7 @@ void AXObjectCache::handleLabelChanged(AccessibilityObject* object, UpdateLabelR
     RefPtr document = this->document();
     if (!labelOwnsRelations) {
         auto labeledObjects = object->labelForObjects();
-        for (auto& labeledObject : labeledObjects) {
+        for (auto& labeledObject : borrow(labeledObjects)) {
             if (updateRelations == UpdateLabelRelations::Yes)
                 updateLabeledBy(RefPtr { labeledObject->element() }.get());
             postNotification(&downcast<AccessibilityObject>(labeledObject.get()), document, AXNotification::ValueChanged);
@@ -6573,12 +6573,12 @@ void AXObjectCache::prepareForDocumentDestruction(const Document& document)
     m_deferredFocusedNodeChange = std::nullopt;
     m_deferredRemoteFrameFocus = std::nullopt;
 
-    for (const auto& entry : m_deferredAttributeChange) {
+    for (const auto& entry : borrow(m_deferredAttributeChange)) {
         if (entry.element && (!entry.element->isConnected() || &entry.element->document() == &document))
             nodesToRemove.add(*entry.element);
     }
 
-    for (const auto& element : m_modalElements) {
+    for (const auto& element : borrow(m_modalElements)) {
         if (element && (!element->isConnected() || &element->document() == &document))
             nodesToRemove.add(*element);
     }
@@ -6726,7 +6726,7 @@ void AXObjectCache::performDeferredCacheUpdate(ForceLayout forceLayout)
 
     AXLOGDeferredCollection("ElementAddedOrRemovedList"_s, m_deferredElementAddedOrRemovedList);
     auto elementAddedOrRemovedList = copyToVector(m_deferredElementAddedOrRemovedList);
-    for (auto& weakElement : elementAddedOrRemovedList) {
+    for (auto& weakElement : borrow(elementAddedOrRemovedList)) {
         if (RefPtr element = weakElement.get()) {
             handleMenuOpened(*element);
             handleLiveRegionCreated(*element);
@@ -6795,7 +6795,7 @@ void AXObjectCache::performDeferredCacheUpdate(ForceLayout forceLayout)
 
     AXLOGDeferredCollection("TextChangedList"_s, m_deferredTextChangedList);
     auto textChangedList = copyToVector(m_deferredTextChangedList);
-    for (auto& weakNode : textChangedList) {
+    for (auto& weakNode : borrow(textChangedList)) {
         if (RefPtr node = weakNode.get())
             handleTextChanged(protect(getOrCreate(*node)));
     }
@@ -6897,21 +6897,21 @@ void AXObjectCache::performDeferredCacheUpdate(ForceLayout forceLayout)
     m_deferredScrollbarUpdateChangeList.clear();
 
     AXLOGDeferredCollection("CanvasFocusPathBoundsChanges"_s, m_deferredCanvasFocusPathBoundsChanges);
-    for (const auto& change : m_deferredCanvasFocusPathBoundsChanges)
+    auto canvasFocusPathBoundsChanges = std::exchange(m_deferredCanvasFocusPathBoundsChanges, { });
+    for (const auto& change : borrow(canvasFocusPathBoundsChanges))
         handleCanvasFocusPathBoundsChange(change);
-    m_deferredCanvasFocusPathBoundsChanges.clear();
 
-    for (const auto& notificationData : m_deferredNotifications)
+    auto deferredNotifications = std::exchange(m_deferredNotifications, { });
+    for (const auto& notificationData : borrow(deferredNotifications))
         handleDeferredNotification(notificationData);
-    m_deferredNotifications.clear();
 
-    for (auto& toggledPopover : m_deferredToggledPopovers)
+    auto toggledPopovers = std::exchange(m_deferredToggledPopovers, { });
+    for (auto& toggledPopover : borrow(toggledPopovers))
         handleDeferredPopoverToggle(toggledPopover);
-    m_deferredToggledPopovers.clear();
 
-    for (auto& axSelect : m_deferredToggledSelectPickers)
+    auto toggledSelectPickers = std::exchange(m_deferredToggledSelectPickers, { });
+    for (auto& axSelect : borrow(toggledSelectPickers))
         handleDeferredSelectPickerToggle(axSelect);
-    m_deferredToggledSelectPickers.clear();
 
 #if ENABLE(ACCESSIBILITY_ISOLATED_TREE)
     if (m_deferredRegenerateIsolatedTree) {
@@ -7075,7 +7075,7 @@ void AXObjectCache::updateIsolatedTree(const Vector<std::pair<Ref<AccessibilityO
             tree->updateDependentProperties(axObject.get());
     };
 
-    for (const auto& notification : notifications) {
+    for (const auto& notification : borrow(notifications)) {
         AXLOG(notification);
         if (protect(notification.first)->isDetached())
             continue;
@@ -8090,7 +8090,7 @@ void AXObjectCache::updateRelationsIfNeeded()
     for (Ref element : m_elementsWithRelationAttributes) {
         if (!canHaveRelations(element.get()))
             continue;
-        for (const auto& attribute : relationAttributes())
+        for (const auto& attribute : borrow(relationAttributes()))
             addRelation(element.get(), attribute);
         addLabelForRelation(element.get());
     }
@@ -8113,7 +8113,7 @@ void AXObjectCache::updateRelationsForTree(ContainerNode& rootNode)
         }
 
         bool hasRelationAttribute = false;
-        for (const auto& attribute : relationAttributes()) {
+        for (const auto& attribute : borrow(relationAttributes())) {
             if (addRelation(element, attribute) || !element->attributeWithoutSynchronization(attribute).isNull()) {
                 // Track elements even when addRelation fails to resolve a target, since the target may appear later via an id change.
                 hasRelationAttribute = true;
@@ -8208,7 +8208,7 @@ bool AXObjectCache::addRelation(Element& origin, const QualifiedName& attribute)
     if (value.isNull()) {
         if (CheckedPtr defaultARIA = origin.customElementDefaultARIAIfExists()) {
             if (std::optional elements = defaultARIA->elementsForAttribute(origin, attribute)) {
-                for (auto& target : *elements) {
+                for (auto& target : borrow(*elements)) {
                     if (addRelation(origin, target, relation))
                         addedRelation = true;
                 }
@@ -8379,7 +8379,7 @@ Vector<Ref<AccessibilityObject>> AXObjectCache::formFieldObjects(Element& contai
 void AXObjectCache::addDetectedFormErrors(Vector<DetectedFormErrorPairing>&& detectedErrors)
 {
     bool pairingChanged = false;
-    for (auto& [field, message] : detectedErrors) {
+    for (auto& [field, message] : borrow(detectedErrors)) {
         RefPtr previousMessage = m_detectedFormErrors.get(field.get()).message.get();
         m_detectedFormErrors.set(field.get(), DetectedFormError { message.get(), messageIsEmpty(message.ptr()) });
 

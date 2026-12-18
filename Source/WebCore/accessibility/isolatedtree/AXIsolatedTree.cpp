@@ -400,7 +400,7 @@ void AXIsolatedTree::queueChange(NodeChange&& nodeChange)
     // same-cycle dedup in processQueuedNodeUpdates() already assumes), but we limit this to SelectedTextRange
     // for now since other properties may intentionally be pushed as targeted updates. Consider generalizing.
     if (isTextControl) {
-        for (auto& change : pending.propertyChanges) {
+        for (auto& change : borrow(pending.propertyChanges)) {
             if (change.axID == objectID) {
                 change.properties.removeAllMatching([] (const auto& property) {
                     return property.first == AXProperty::SelectedTextRange;
@@ -528,7 +528,7 @@ void AXIsolatedTree::queueAppendsAndRemovals(Vector<NodeChange>&& appends, Vecto
     assertIsMainThread();
 
     auto parentUpdateIDs = std::exchange(m_needsParentUpdate, { });
-    for (auto&& append : appends)
+    for (auto&& append : borrow(appends))
         queueChange(WTF::move(append));
 
     for (const auto& axID : parentUpdateIDs) {
@@ -583,7 +583,7 @@ void AXIsolatedTree::collectNodeChangesForSubtree(AccessibilityObject& axObject)
         m_unresolvedPendingAppends.set(axObject.objectID(), nextChangeSequence());
 
         Vector<AXID> axChildrenIDs(ReserveCapacityTag { }, axChildrenCopy.size());
-        for (const auto& axChild : axChildrenCopy) {
+        for (const auto& axChild : borrow(axChildrenCopy)) {
             if (axChild.ptr() == &axObject) {
                 AX_ASSERT_NOT_REACHED();
                 continue;
@@ -596,7 +596,7 @@ void AXIsolatedTree::collectNodeChangesForSubtree(AccessibilityObject& axObject)
 
         m_nodeMap.set(axObject.objectID(), ParentChildrenIDs { parentID, WTF::move(axChildrenIDs) });
     } else {
-        for (const auto& axChild : axChildrenCopy) {
+        for (const auto& axChild : borrow(axChildrenCopy)) {
             if (axChild.ptr() == &axObject) {
                 AX_ASSERT_NOT_REACHED();
                 continue;
@@ -1158,7 +1158,7 @@ void AXIsolatedTree::updateChildren(AccessibilityObject& axObject, ResolveNodeCh
 
     // What is left in oldChildrenIDs are the IDs that are no longer children of axAncestor.
     // Thus, remove them from m_nodeMap and queue them to be removed from the tree.
-    for (auto& axID : oldChildrenIDs)
+    for (auto& axID : borrow(oldChildrenIDs))
         removeSubtreeFromNodeMap(axID, axAncestor->objectID());
 
     auto unconditionallyUpdate = [] (AccessibilityRole role) {
@@ -1223,6 +1223,30 @@ OptionSet<ActivityState> AXIsolatedTree::pageActivityState() const
 {
     Locker locker { s_storeLock };
     return m_pageActivityState;
+}
+
+template<typename U>
+static Vector<Ref<AXCoreObject>> objectsForIDsImpl(const AXIsolatedTree& tree, const U& axIDs)
+{
+    AX_ASSERT(!isMainThread());
+
+    Vector<Ref<AXCoreObject>> result(ReserveCapacityTag { }, axIDs.size());
+    for (AXID axID : axIDs) {
+        if (RefPtr object = tree.objectForID(axID))
+            result.append(object.releaseNonNull());
+    }
+    result.shrinkToFit();
+    return result;
+}
+
+Vector<Ref<AXCoreObject>> AXIsolatedTree::objectsForIDs(const Vector<AXID>& axIDs)
+{
+    return objectsForIDsImpl(*this, axIDs);
+}
+
+Vector<Ref<AXCoreObject>> AXIsolatedTree::objectsForIDs(const OrderedHashSet<AXID>& axIDs)
+{
+    return objectsForIDsImpl(*this, axIDs);
 }
 
 AXCoreObject::AccessibilityChildrenVector AXIsolatedTree::sortedLiveRegions()
@@ -1631,7 +1655,7 @@ void AXIsolatedTree::removeStaleAppends(const Vector<NodeAndParentID>& removals,
     // NodeAndParentID because AXID isn't default-constructible, so it can't be a HashMap value.
     HashMap<AXID, Markable<AXID>> removedNodeToParentMap;
     HashMap<AXID, uint64_t> removedSequences;
-    for (const auto& removal : removals) {
+    for (const auto& removal : borrow(removals)) {
         removedNodeToParentMap.set(removal.nodeID, removal.parentID);
         removedSequences.set(removal.nodeID, removal.sequence);
     }
@@ -1640,7 +1664,7 @@ void AXIsolatedTree::removeStaleAppends(const Vector<NodeAndParentID>& removals,
     // since later appends override earlier ones in the append loop).
     HashMap<AXID, Markable<AXID>> appendedParentIDs;
     HashMap<AXID, uint64_t> appendedSequences;
-    for (const auto& item : pendingAppends) {
+    for (const auto& item : borrow(pendingAppends)) {
         appendedParentIDs.set(item.data.axID, item.data.parentID);
         appendedSequences.set(item.data.axID, item.sequence);
     }
@@ -1696,7 +1720,7 @@ void AXIsolatedTree::removeStaleAppends(const Vector<NodeAndParentID>& removals,
             resolved = true;
         }
 
-        for (const auto& axID : unresolvedAncestors)
+        for (const auto& axID : borrow(unresolvedAncestors))
             invalidatingRemovalSequence.set(axID, invalidatingSequence);
 
         // The append only survives if it was decided after the removal that would invalidate it.
@@ -1912,7 +1936,7 @@ void AXIsolatedTree::applyCommittedChanges(PendingChanges&& committedChanges)
     // node map (e.g. when an in-process FrameHost is replaced with an
     // out-of-process one during site isolation), so deleteSubtree won't
     // encounter it.
-    for (const auto& removal : committedChanges.subtreeRemovals) {
+    for (const auto& removal : borrow(committedChanges.subtreeRemovals)) {
         if (committedChanges.protectedFromDeletionIDs.contains(removal.nodeID))
             continue;
 
@@ -1923,7 +1947,7 @@ void AXIsolatedTree::applyCommittedChanges(PendingChanges&& committedChanges)
     if (!committedChanges.subtreeRemovals.isEmpty())
         removeStaleAppends(committedChanges.subtreeRemovals, committedChanges.appends);
 
-    for (auto& item : committedChanges.appends) {
+    for (auto& item : borrow(committedChanges.appends)) {
         auto axID = item.data.axID;
         AXLOG(makeString("appending axID "_s, axID.loggingString()));
 
@@ -1958,16 +1982,16 @@ void AXIsolatedTree::applyCommittedChanges(PendingChanges&& committedChanges)
             object->setParent(parentUpdate.value);
     }
 
-    for (auto& update : committedChanges.childrenUpdates) {
+    for (auto& update : borrow(committedChanges.childrenUpdates)) {
         AXLOG(makeString("updating children for axID "_s, update.first.loggingString()));
         if (RefPtr object = objectForID(update.first))
             object->setChildrenIDs(WTF::move(update.second));
     }
 
     bool hasUnignoredChildrenAffectingPropertyChange = false;
-    for (auto& change : committedChanges.propertyChanges) {
+    for (auto& change : borrow(committedChanges.propertyChanges)) {
         if (RefPtr object = objectForID(change.axID)) {
-            for (auto& property : change.properties) {
+            for (auto& property : borrow(change.properties)) {
                 if (!hasTreeStructureChange && !hasUnignoredChildrenAffectingPropertyChange) {
                     switch (property.first) {
                     case AXProperty::IsIgnored:
@@ -2092,7 +2116,7 @@ AXTreePtr findAXTree(NOESCAPE const Function<bool(AXTreePtr)>& match)
                 trees.append(WTF::move(tree));
         }
     }
-    for (auto& tree : trees) {
+    for (auto& tree : borrow(trees)) {
         if (match(tree))
             return tree;
     }

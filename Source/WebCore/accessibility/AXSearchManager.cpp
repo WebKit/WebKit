@@ -40,6 +40,7 @@
 #include "Logging.h"
 #include "TextIterator.h"
 #include <ranges>
+#include <wtf/Borrow.h>
 
 namespace WebCore {
 
@@ -569,13 +570,14 @@ std::optional<AXTextMarkerRange> AXSearchManager::findMatchingRange(Accessibilit
         AX_ASSERT(!ranges.isEmpty());
 
         AXTextMarkerRange startRange { startObject->treeID(), startObject->objectID(), criteria.startRange };
+        Borrow borrowedRanges { ranges };
         if (forward) {
-            for (auto& range : ranges) {
+            for (auto& range : borrowedRanges) {
                 if (range > startRange)
                     return range;
             }
         } else {
-            for (auto& range : ranges | std::views::reverse) {
+            for (auto& range : borrowedRanges.get() | std::views::reverse) {
                 if (range < startRange)
                     return range;
             }

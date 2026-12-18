@@ -1,15 +1,3 @@
-accessibility/AXCoreObject.cpp
-accessibility/AXCoreObject.h
-accessibility/AXLiveRegionManager.cpp
-accessibility/AXObjectCache.cpp
-accessibility/AXObjectCache.h
-accessibility/AccessibilityMenuList.cpp
-accessibility/AccessibilityNodeObject.cpp
-accessibility/AccessibilityObject.cpp
-accessibility/AccessibilityScrollView.cpp
-[ macOS ] accessibility/mac/AXObjectCacheMac.mm
-[ macOS ] accessibility/mac/AccessibilityObjectMac.mm
-[ macOS ] accessibility/mac/WebAccessibilityObjectWrapperMac.mm
 animation/BlendingKeyframes.cpp
 animation/KeyframeEffect.cpp
 animation/KeyframeInterpolation.cpp

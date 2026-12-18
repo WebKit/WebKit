@@ -51,6 +51,7 @@
 #include "TypedElementDescendantIteratorInlines.h"
 #include "ValidatedFormListedElement.h"
 #include <ranges>
+#include <wtf/Borrow.h>
 #include <wtf/TZoneMallocInlines.h>
 #include <wtf/text/CharacterProperties.h>
 #include <wtf/text/MakeString.h>
@@ -140,7 +141,7 @@ static bool containsNonMessageContent(AXCoreObject& object, bool& foundStaticTex
     // Deliberately stored in a local, since namesAControl() resolves relations, which can re-build
     // children mid-walk.
     auto children = object.unignoredChildren();
-    for (const Ref<AXCoreObject>& child : children) {
+    for (const Ref<AXCoreObject>& child : borrow(children)) {
         if (namesAControl(child.get())) {
             // Labels for a control are not error messages.
             return true;
@@ -208,7 +209,7 @@ static void appendStaticText(AXCoreObject& object, StringBuilder& builder, unsig
         return;
 
     auto children = object.unignoredChildren();
-    for (const Ref<AXCoreObject>& child : children) {
+    for (const Ref<AXCoreObject>& child : borrow(children)) {
         if (child->isStaticText()) {
             auto text = child->stringValue();
             if (text.isEmpty())
@@ -543,7 +544,7 @@ void AXFormActivityMonitor::collectErrorMessagesFrom(AccessibilityObject& object
         if (depth >= maximumErrorMessageDepth)
             return;
         auto children = object.unignoredChildren();
-        for (const Ref<AXCoreObject>& child : children) {
+        for (const Ref<AXCoreObject>& child : borrow(children)) {
             if (RefPtr childObject = dynamicDowncast<AccessibilityObject>(child.get()))
                 collectErrorMessagesFrom(*childObject, depth + 1);
         }
@@ -571,7 +572,7 @@ void AXFormActivityMonitor::collectErrorMessagesFrom(AccessibilityObject& object
     // A message and the wrapper around it can both arrive separately, as can a component and the parts of its shadow
     // root. Keep the outermost, which is the whole message, so a field does not end up with the same message attached twice.
     if (element) {
-        for (auto& candidate : m_candidateErrorMessages) {
+        for (auto& candidate : borrow(m_candidateErrorMessages)) {
             RefPtr existing = candidate.element.get();
             if (!existing || !existing->isShadowIncludingInclusiveAncestorOf(*element))
                 continue;
@@ -715,7 +716,7 @@ void AXFormActivityMonitor::report()
         std::optional<bool> isEmptyOrInvalid;
     };
     Vector<FieldInfo> fieldInfo(ReserveCapacityTag { }, fields.size());
-    for (auto& field : fields) {
+    for (auto& field : borrow(fields)) {
         auto rect = field->boundsInRootViewSpace();
         if (rect.isEmpty())
             continue;
@@ -729,13 +730,14 @@ void AXFormActivityMonitor::report()
             isFieldEmptyOrInvalid = isEmptyOrInvalid(*fieldObject);
         fieldInfo.append(FieldInfo { field, rect, wasRenderedAtAttempt, isFieldEmptyOrInvalid });
     }
+    Borrow borrowedFieldInfo { fieldInfo };
 
     // Deliberately no message or field text in any of this logging. An error message can quote what the
     // user typed into the field, so only counts, lengths, indices, colors and geometry are recorded.
     AXFORMLOG("Container has "_s, fields.size(), " fields, "_s, fieldInfo.size(), " with a box."_s);
     if (shouldLogFormActivity()) {
         for (size_t fieldIndex = 0; fieldIndex < fieldInfo.size(); ++fieldIndex) {
-            const auto& info = fieldInfo[fieldIndex];
+            const auto& info = borrowedFieldInfo[fieldIndex];
             RefPtr fieldObject = CheckedRef { m_cache }->get(info.field.ptr());
             AXFORMLOG("  field "_s, fieldIndex, " role "_s, fieldObject ? roleToString(fieldObject->role()) : String { "none"_s },
                 " bounds "_s, info.rect.x(), ","_s, info.rect.y(), " "_s, info.rect.width(), "x"_s, info.rect.height(),
@@ -761,8 +763,9 @@ void AXFormActivityMonitor::report()
     };
 
     Vector<MessageInfo> messageInfo(ReserveCapacityTag { }, candidates.size());
+    Borrow borrowedCandidates { candidates };
     for (size_t candidateIndex = 0; candidateIndex < candidates.size(); ++candidateIndex) {
-        auto& candidate = candidates[candidateIndex];
+        auto& candidate = borrowedCandidates[candidateIndex];
         RefPtr errorElement = candidate.element.get();
         if (!errorElement || !errorElement->isConnected())
             continue;
@@ -780,8 +783,8 @@ void AXFormActivityMonitor::report()
 
     AXFORMLOG("Considering "_s, messageInfo.size(), " of "_s, candidates.size(), " candidate messages."_s);
     if (shouldLogFormActivity()) {
-        for (const auto& message : messageInfo) {
-            const auto& candidate = candidates[message.candidateIndex];
+        for (const auto& message : borrow(messageInfo)) {
+            const auto& candidate = borrowedCandidates[message.candidateIndex];
             AXFORMLOG("  candidate "_s, message.candidateIndex, " length "_s, candidate.text.length(),
                 " insideForm "_s, message.isInsideForm, " bounds "_s, message.rect.x(), ","_s, message.rect.y(),
                 " "_s, message.rect.width(), "x"_s, message.rect.height(),
@@ -791,7 +794,7 @@ void AXFormActivityMonitor::report()
     }
 
     Vector<Pairing> pairings;
-    for (const auto& message : messageInfo) {
+    for (const auto& message : borrow(messageInfo)) {
         // Status and hint text has to be told apart from errors. In a 2FA form, "We sent a code to 123-456-7891" is not an error
         // for the code field. An unmistakable attempt to submit, or text in an error color, is evidence enough. Anything else
         // only counts right under the field nearest to it, if that field was already there when the user acted and they left
@@ -820,7 +823,7 @@ void AXFormActivityMonitor::report()
             continue;
         }
 
-        const auto& nearestField = fieldInfo[*nearestFieldIndex];
+        const auto& nearestField = borrowedFieldInfo[*nearestFieldIndex];
         bool isBelowNearestField = isDirectlyBelow(message.rect, nearestField.rect);
         bool isNearestFieldEmptyOrInvalid = nearestField.isEmptyOrInvalid.value_or(false);
         bool isAccepted = nearestField.wasRenderedAtAttempt && isNearestFieldEmptyOrInvalid && isBelowNearestField;
@@ -844,7 +847,7 @@ void AXFormActivityMonitor::report()
     candidateTaken.fill(false, candidates.size());
 
     Vector<Pairing> acceptedPairings;
-    for (const auto& pairing : pairings) {
+    for (const auto& pairing : borrow(pairings)) {
         if (fieldTaken[pairing.fieldIndex] || candidateTaken[pairing.candidateIndex] || !candidates[pairing.candidateIndex].element)
             continue;
 
@@ -857,7 +860,7 @@ void AXFormActivityMonitor::report()
     }
 
     if (shouldLogFormActivity()) {
-        for (const auto& message : messageInfo) {
+        for (const auto& message : borrow(messageInfo)) {
             if (!candidateTaken[message.candidateIndex])
                 AXFORMLOG("  candidate "_s, message.candidateIndex, " paired with no field."_s);
         }
@@ -870,7 +873,7 @@ void AXFormActivityMonitor::report()
 
     Vector<AXObjectCache::DetectedFormErrorPairing> detectedErrors;
     Vector<String> pairedText;
-    for (const auto& pairing : acceptedPairings) {
+    for (const auto& pairing : borrow(acceptedPairings)) {
         RefPtr errorElement = candidates[pairing.candidateIndex].element.get();
         if (!errorElement)
             continue;
@@ -890,7 +893,7 @@ void AXFormActivityMonitor::report()
     // aria-errormessage style. The second is announcing errors that appear (if they were not already done so
     // via role=alert or similar). Avoid announcing error messages that were already announced.
     Vector<String> unannouncedText;
-    for (const auto& text : pairedText) {
+    for (const auto& text : borrow(pairedText)) {
         // Deliberately not an equality test, since an announcement folds in the name of the icon beside the
         // message (if present) and so the spoken string is longer than the message itself.
         bool alreadyReceived = false;
@@ -916,7 +919,7 @@ void AXFormActivityMonitor::report()
     }
 
     unsigned errorFieldCount = 0;
-    for (auto& field : fields) {
+    for (auto& field : borrow(fields)) {
         RefPtr fieldObject = CheckedRef { m_cache }->getOrCreate(field.get());
         if (fieldObject && !fieldObject->isIgnored() && fieldObject->invalidStatusIncludingInferred() != "false"_s)
             ++errorFieldCount;

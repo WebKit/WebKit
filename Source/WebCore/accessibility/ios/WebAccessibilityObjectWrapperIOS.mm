@@ -74,6 +74,7 @@
 #import "WAKWindow.h"
 #import "WebCoreThread.h"
 #import <CoreText/CoreText.h>
+#import <wtf/Borrow.h>
 #import <wtf/HashFunctions.h>
 #import <wtf/IterationStatus.h>
 #import <wtf/RuntimeApplicationChecks.h>
@@ -1527,7 +1528,7 @@ static RefPtr<Element> insertionOrDeletionAncestor(const Text& text, const Eleme
     unsigned rowRangeIndex = static_cast<unsigned>(rowRange.first);
     // We should consider the cases where the row number does NOT match the index in
     // rowHeaders, the most common case is when row0/col0 does not have a header.
-    for (const auto& rowHeader : rowHeaders) {
+    for (const auto& rowHeader : borrow(rowHeaders)) {
         if (!rowHeader->isExposedTableCell())
             break;
         auto rowHeaderRange = rowHeader->rowIndexRange();
@@ -1678,7 +1679,7 @@ static RefPtr<Element> insertionOrDeletionAncestor(const Text& text, const Eleme
 
         // Only expose positional information for the first element of the first non-list-marker child in a list item.
         RefPtr<AXCoreObject> firstContent;
-        for (const auto& child : listItemChildren) {
+        for (const auto& child : borrow(listItemChildren)) {
             if (child->role() != AccessibilityRole::ListMarker) {
                 firstContent = child.ptr();
                 break;
@@ -2129,7 +2130,7 @@ static bool isNonInteractiveLinkContent(AXCoreObject& object)
     if (children.size() == 1 && !children[0]->isHeading())
         return NO;
 
-    for (const auto& child : children) {
+    for (const auto& child : borrow(children)) {
         if (!isNonInteractiveLinkContent(child.get()))
             return NO;
     }
@@ -2333,7 +2334,7 @@ static bool isNonInteractiveLinkContent(AXCoreObject& object)
 static NSArray *accessibleElementsForObjects(const AXCoreObject::AccessibilityChildrenVector& objects)
 {
     AXCoreObject::AccessibilityChildrenVector accessibleElements;
-    for (const auto& object : objects) {
+    for (const auto& object : borrow(objects)) {
         Accessibility::enumerateUnignoredDescendants<AXCoreObject>(object.get(), true, [&accessibleElements] (AXCoreObject& descendant) {
             if (std::optional representativeID = descendant.stitchedIntoID(); representativeID && *representativeID != descendant.objectID()) {
                 // Stitched into a neighbor, so already read as part of that neighbor's label.
@@ -3800,7 +3801,7 @@ static RenderObject* rendererForView(WAKView* view)
         return nil;
 
     RetainPtr<NSMutableArray<UIAccessibilityCustomAction *>> actions = adoptNS([[NSMutableArray alloc] init]);
-    for (auto& actionData : actionsData) {
+    for (auto& actionData : borrow(actionsData)) {
         auto treeID = actionData.treeID;
         auto targetID = actionData.targetID;
         RetainPtr action = adoptNS([PAL::allocUIAccessibilityCustomActionInstance() initWithName:actionData.name.createNSString().get() actionHandler:^BOOL(UIAccessibilityCustomAction *) {

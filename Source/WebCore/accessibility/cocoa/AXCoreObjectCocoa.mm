@@ -36,6 +36,7 @@
 #import "Widget.h"
 
 #import <pal/cocoa/SPIConstants.h>
+#import <wtf/Borrow.h>
 #import <wtf/cocoa/TypeCastsCocoa.h>
 
 #if PLATFORM(MAC)
@@ -524,7 +525,7 @@ AXCoreObject::AccessibilityChildrenVector AXCoreObject::crossFrameSortedDescenda
     AX_ASSERT(type == PreSortedObjectType::LiveRegion || type == PreSortedObjectType::WebArea);
     auto sortedObjects = type == PreSortedObjectType::LiveRegion ? allSortedLiveRegions() : allSortedNonRootWebAreas();
     AXCoreObject::AccessibilityChildrenVector results;
-    for (const Ref<AXCoreObject>& object : sortedObjects) {
+    for (const Ref<AXCoreObject>& object : borrow(sortedObjects)) {
         if (crossFrameIsAncestorOfObject(object)) {
             results.append(object);
             if (results.size() >= limit)

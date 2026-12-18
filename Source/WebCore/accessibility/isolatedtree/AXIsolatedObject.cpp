@@ -46,6 +46,7 @@
 #include "RenderObject.h"
 #include "SharedBuffer.h"
 #include "WebAnimation.h"
+#include <wtf/Borrow.h>
 #include <wtf/text/MakeString.h>
 
 #if ENABLE(MODEL_ELEMENT_ACCESSIBILITY)
@@ -262,7 +263,7 @@ void AXIsolatedObject::detachRemoteParts(AccessibilityDetachmentType)
 {
     AX_ASSERT(!isMainThread());
 
-    for (const auto& child : m_children)
+    for (const auto& child : borrow(m_children))
         child->detachFromParent();
 
     for (const auto& childID : m_unresolvedChildrenIDs) {
@@ -382,7 +383,7 @@ size_t AXIsolatedObject::stitchedUnignoredChildrenCount()
     if (!entry.hasPotentialStitchable)
         return entry.children.size();
     size_t count = 0;
-    for (const auto& child : entry.children) {
+    for (const auto& child : borrow(entry.children)) {
         if (!child->hasStitchableRole()) {
             ++count;
             continue;
@@ -449,7 +450,7 @@ AXCoreObject::AccessibilityChildrenVector AXIsolatedObject::crossFrameUnignoredC
     // while computing the range relative to the stitched result.
     AccessibilityChildrenVector result;
     size_t stitchedIndex = 0;
-    for (const auto& child : entry.children) {
+    for (const auto& child : borrow(entry.children)) {
         if (child->hasStitchableRole()) {
             std::optional stitchedIntoID = child->stitchedIntoID();
             if (stitchedIntoID && *stitchedIntoID != child->objectID())
@@ -538,7 +539,7 @@ std::optional<AXStitchGroup> AXIsolatedObject::stitchGroup(IncludeGroupMembers i
 
 void AXIsolatedObject::insertMathPairs(Vector<std::pair<Markable<AXID>, Markable<AXID>>>& isolatedPairs, AccessibilityMathMultiscriptPairs& pairs)
 {
-    for (const auto& pair : isolatedPairs) {
+    for (const auto& pair : borrow(isolatedPairs)) {
         AccessibilityMathMultiscriptPair prescriptPair;
         if (auto* object = tree().objectForID(pair.first))
             prescriptPair.first = object;
@@ -1486,7 +1487,7 @@ void AXIsolatedObject::fillChildrenVectorForProperty(AXProperty property, Access
 {
     Vector<AXID> childIDs = vectorAttributeValue<AXID>(property);
     children.reserveCapacity(childIDs.size());
-    for (const auto& childID : childIDs) {
+    for (const auto& childID : borrow(childIDs)) {
         if (RefPtr object = tree().objectForID(childID))
             children.append(object.releaseNonNull());
     }
@@ -1729,7 +1730,7 @@ FloatRect AXIsolatedObject::relativeFrame() const
             // For controls, we can try to use the frame of any associated labels.
             // Prefer ARIA labels first, fall back to native labels if none provide geometry.
             auto uniteLabelsIntoRect = [&rectFromLabels](const AccessibilityChildrenVector& labels) {
-                for (const auto& label : labels) {
+                for (const auto& label : borrow(labels)) {
                     std::optional frame = downcast<AXIsolatedObject>(label).cachedRelativeFrame();
                     if (!frame)
                         continue;
@@ -2587,7 +2588,7 @@ AXCoreObject::AccessibilityChildrenVector AXIsolatedObject::rowHeaders()
     AccessibilityChildrenVector headers;
     if (isTable()) {
         auto rowsCopy = rows();
-        for (const auto& row : rowsCopy) {
+        for (const auto& row : borrow(rowsCopy)) {
             if (RefPtr header = row->rowHeader())
                 headers.append(header.releaseNonNull());
         }

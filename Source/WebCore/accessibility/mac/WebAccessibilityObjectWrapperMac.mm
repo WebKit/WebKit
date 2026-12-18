@@ -85,6 +85,7 @@
 #import "WebCoreFrameView.h"
 #import <AppKit/NSAccessibilityConstants.h>
 #import <pal/spi/cocoa/NSAccessibilitySPI.h>
+#import <wtf/Borrow.h>
 #import <wtf/HexNumber.h>
 #import <wtf/ObjCRuntimeExtras.h>
 #import <wtf/RuntimeApplicationChecks.h>
@@ -384,7 +385,7 @@ static RetainPtr<id> remoteElementFromToken(const AccessibilityRemoteToken& toke
 {
     if (token.bytes.isEmpty())
         return nil;
-    RetainPtr<NSData> tokenData = adoptNS([[NSData alloc] initWithBytes:token.bytes.span().data() length:token.bytes.size()]);
+    RetainPtr<NSData> tokenData = adoptNS([[NSData alloc] initWithBytes:borrow(token.bytes)->span().data() length:token.bytes.size()]);
     return adoptNS([[NSAccessibilityRemoteUIElement alloc] initWithRemoteToken:tokenData.get()]);
 }
 
@@ -393,7 +394,7 @@ static RetainPtr<id> remoteElementFromToken(const AccessibilityRemoteToken& toke
 static RetainPtr<NSArray> searchResultsToNSArray(const AccessibilitySearchResults& searchResults, unsigned limit)
 {
     RetainPtr<NSMutableArray> result = adoptNS([[NSMutableArray alloc] init]);
-    for (const auto& searchResult : searchResults) {
+    for (const auto& searchResult : borrow(searchResults)) {
         if ([result count] >= limit)
             break;
 
@@ -3849,7 +3850,7 @@ static id handleSelectTextWithCriteriaAttribute(WebAccessibilityObjectWrapper* w
     }, Accessibility::InteractiveTimeout, Vector<String>());
     AX_ASSERT(result.size() <= 1);
     if (result.size() > 0)
-        return result[0].createNSString().autorelease();
+        return borrow(result)[0].createNSString().autorelease();
     return @"";
 }
 
@@ -4610,7 +4611,7 @@ ALLOW_DEPRECATED_IMPLEMENTATIONS_END
 
     size_t childCount = children.size();
     for (size_t i = 0; i < childCount; i++) {
-        const auto& child = children[i];
+        Ref child = children[i];
         RetainPtr childWrapper = child->wrapper();
         if (childWrapper == targetChild || (child->isAttachment() && [childWrapper attachmentView] == targetChild)
             || (child->isRemoteFrame() && child->remoteFramePlatformElement() == targetChild)) {
@@ -4697,7 +4698,7 @@ ALLOW_DEPRECATED_DECLARATIONS_END
     }
 
     NSMutableArray *subarray = [NSMutableArray arrayWithCapacity:childrenInRange.size()];
-    for (auto& child : childrenInRange) {
+    for (auto& child : borrow(childrenInRange)) {
         RetainPtr<WebAccessibilityObjectWrapper> wrapper = child->wrapper();
         if (!wrapper)
             continue;
@@ -4726,7 +4727,7 @@ ALLOW_DEPRECATED_DECLARATIONS_END
         return nil;
 
     RetainPtr<NSMutableArray<NSAccessibilityCustomAction *>> actions = adoptNS([[NSMutableArray alloc] init]);
-    for (auto& actionData : actionsData) {
+    for (auto& actionData : borrow(actionsData)) {
         auto treeID = actionData.treeID;
         auto targetID = actionData.targetID;
         RetainPtr action = adoptNS([[NSAccessibilityCustomAction alloc] initWithName:actionData.name.createNSString() handler:^BOOL {

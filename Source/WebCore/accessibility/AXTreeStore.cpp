@@ -54,7 +54,7 @@ WEBCORE_EXPORT void AXTreeStore<AXIsolatedTree>::applyPendingChangesForAllIsolat
     }
 
     Vector<AXTreeID> treesToRemove;
-    for (auto& [treeID, tree] : trees) {
+    for (auto& [treeID, tree] : borrow(trees)) {
         if (tree->applyPendingChangesOrTearDown() == DidTearDown::Yes)
             treesToRemove.append(treeID);
     }
@@ -62,7 +62,7 @@ WEBCORE_EXPORT void AXTreeStore<AXIsolatedTree>::applyPendingChangesForAllIsolat
     if (!treesToRemove.isEmpty()) {
         Locker locker { AXTreeStore<AXIsolatedTree>::s_storeLock };
         auto& map = AXTreeStore<AXIsolatedTree>::isolatedTreeMap();
-        for (auto& treeID : treesToRemove)
+        for (auto& treeID : borrow(treesToRemove))
             map.remove(treeID);
     }
 

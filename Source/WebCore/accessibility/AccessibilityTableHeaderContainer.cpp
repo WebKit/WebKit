@@ -33,6 +33,7 @@
 #include "AXObjectCache.h"
 #include "AccessibilityObjectInlines.h"
 #include "AccessibilityNodeObject.h"
+#include <wtf/Borrow.h>
 
 namespace WebCore {
 
@@ -75,7 +76,7 @@ void AccessibilityTableHeaderContainer::addChildren()
     for (auto& columnHeader : parentTable->columnHeaders())
         addChild(downcast<AccessibilityObject>(columnHeader.get()));
 
-    for (const auto& child : m_children)
+    for (const auto& child : borrow(m_children))
         m_headerRect.unite(child->elementRect());
 
 #if ASSERT_ENABLED

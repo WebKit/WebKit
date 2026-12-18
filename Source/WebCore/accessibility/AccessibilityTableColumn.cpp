@@ -33,6 +33,7 @@
 #include "AXObjectCache.h"
 #include "AccessibilityObjectInlines.h"
 #include "AccessibilityNodeObject.h"
+#include <wtf/Borrow.h>
 
 namespace WebCore {
 
@@ -61,7 +62,7 @@ LayoutRect AccessibilityTableColumn::elementRect() const
     // can invalidate elements, so its better to ask for this on demand.
     LayoutRect columnRect;
     auto childrenCopy = const_cast<AccessibilityTableColumn*>(this)->unignoredChildren(/* updateChildrenIfNeeded */ false);
-    for (const auto& cell : childrenCopy)
+    for (const auto& cell : borrow(childrenCopy))
         columnRect.unite(cell->elementRect());
 
     return columnRect;

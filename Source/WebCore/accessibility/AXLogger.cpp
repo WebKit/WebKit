@@ -45,6 +45,7 @@
 #include "LogInitialization.h"
 #include "Logging.h"
 #include <algorithm>
+#include <wtf/Borrow.h>
 #include <wtf/NeverDestroyed.h>
 #include <wtf/OptionSet.h>
 #include <wtf/text/MakeString.h>
@@ -1335,7 +1336,7 @@ void streamIsolatedSubtreeOnMainThread(TextStream& stream, const AXIsolatedTree&
     if (options & AXStreamOptions::ParentID)
         stream.dumpProperty("parentObject"_s, ids.parentID);
 
-    for (auto& childID : ids.childrenIDs)
+    for (auto& childID : borrow(ids.childrenIDs))
         streamIsolatedSubtreeOnMainThread(stream, tree, childID, options);
 
     stream.decreaseIndent();
