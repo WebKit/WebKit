@@ -67,8 +67,9 @@ void StyleOriginatedTimelinesController::registerNamedScrollTimeline(const Style
     });
 
     if (existingTimelineIndex != notFound) {
-        auto& existingScrollTimeline = timelines[existingTimelineIndex].get();
-        existingScrollTimeline.setAxis(axis);
+        Ref existingScrollTimeline = timelines[existingTimelineIndex];
+        existingScrollTimeline->setAxis(axis);
+        updateTimelineName(existingScrollTimeline, scopedName);
     } else {
         auto newScrollTimeline = ScrollTimeline::create(scopedName, axis);
         newScrollTimeline->setSource(source);
@@ -94,6 +95,7 @@ void StyleOriginatedTimelinesController::registerNamedViewTimeline(const Style::
         Ref existingViewTimeline = downcast<ViewTimeline>(timelines[existingTimelineIndex].get());
         existingViewTimeline->setAxis(axis);
         existingViewTimeline->setInsets(ResolvableViewTimelineInsets { insets, usedZoomForLength });
+        updateTimelineName(existingViewTimeline, scopedName);
     } else {
         auto newViewTimeline = ViewTimeline::create(scopedName, axis, insets, usedZoomForLength);
         newViewTimeline->setSubject(subject);

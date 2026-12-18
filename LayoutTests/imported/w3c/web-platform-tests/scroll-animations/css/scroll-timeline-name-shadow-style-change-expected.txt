@@ -1,0 +1,6 @@
+
+PASS Outer animation stops using a scroll timeline once it is defined by :host
+PASS Outer animation starts using a scroll timeline once it is no longer defined by :host
+PASS Outer animation stops using a scroll timeline once it is defined by ::slotted
+PASS Outer animation is no longer associated with a scroll timeline once it is only defined by :host
+
