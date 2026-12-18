@@ -3565,7 +3565,7 @@ class YarrGenerator final : public YarrJITInfo {
             PatternTerm* term = op.m_term;
 
             m_backtrackingState.link(*this, op);
-            // If we fallthough to the same CharacterClassOnce, we will override this index register, so we do not need to load here.
+            // Skip the load if the previous term's backtrack reloads the index anyway.
             if (!fallThroughToCharacterClassFixedCount)
                 loadFromFrame(term->frameLocation + BackTrackInfoCharacterClass::beginIndex(), m_regs.index);
             m_backtrackingState.fallthrough();
@@ -4037,8 +4037,10 @@ class YarrGenerator final : public YarrJITInfo {
                     if (opIndex != 0) {
                         auto& previousOp = m_ops[opIndex - 1];
                         if (previousOp.m_op == YarrOpCode::Term) {
-                            auto* term = previousOp.m_term;
-                            if (term->type == PatternTerm::Type::CharacterClass && term->quantityType == QuantifierType::FixedCount)
+                            auto* previousTerm = previousOp.m_term;
+                            // A fixed width {n} class never moves the index, so its backtrack doesn't reload it.
+                            if (previousTerm->type == PatternTerm::Type::CharacterClass && previousTerm->quantityType == QuantifierType::FixedCount
+                                && (previousTerm->quantityMaxCount == 1 || !previousTerm->isFixedWidthCharacterClass()))
                                 fallThroughToCharacterClassFixedCount = true;
                         }
                     }
