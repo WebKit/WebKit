@@ -345,6 +345,11 @@ void WebAutomationSession::terminate()
             callback(makeUnexpected(STRING_FOR_PREDEFINED_ERROR_NAME(InternalError)));
     }
 
+    for (auto& identifier : copyToVector(m_pendingInspectorCallbacksPerPage.keys())) {
+        auto callback = m_pendingInspectorCallbacksPerPage.take(identifier);
+        callback(makeUnexpected(STRING_FOR_PREDEFINED_ERROR_NAME(InternalError)));
+    }
+
 #if ENABLE(WEBDRIVER_KEYBOARD_INTERACTIONS)
     for (auto& identifier : copyToVector(m_pendingKeyboardEventsFlushedCallbacksPerPage.keys())) {
         auto callback = m_pendingKeyboardEventsFlushedCallbacksPerPage.take(identifier);
@@ -778,6 +783,31 @@ void WebAutomationSession::createBrowsingContext(std::optional<Inspector::Protoc
     });
 }
 
+static RefPtr<WebInspectorUIProxy> inspectorForFrontendPage(WebProcessPool* processPool, WebPageProxy& frontendPage)
+{
+    if (!processPool)
+        return nullptr;
+    for (Ref process : borrow(processPool->processes()).get()) {
+        for (Ref page : process->mainPages()) {
+            RefPtr inspector = page->inspector();
+            if (inspector && inspector->inspectorPage() == &frontendPage)
+                return inspector;
+        }
+    }
+    return nullptr;
+}
+
+// The session lists and drives only the pages in its own process pool, so it cannot drive a self-testing
+// frontend that the client put in another one.
+static bool selfTestingFrontendIsOutsideProcessPool(const WebPageProxy& inspectedPage, const WeakPtr<WebProcessPool>& processPool)
+{
+    RefPtr inspector = inspectedPage.inspector();
+    if (!inspector || !inspector->isSelfTesting())
+        return false;
+    RefPtr inspectorPage = inspector->inspectorPage();
+    return inspectorPage && protect(inspectorPage->legacyMainFrameProcess())->processPoolIfExists() != processPool.get();
+}
+
 void WebAutomationSession::closeBrowsingContext(const Inspector::Protocol::Automation::BrowsingContextHandle& handle, CommandCallback<void>&& callback)
 {
     auto page = webPageProxyForHandle(handle);
@@ -795,7 +825,20 @@ void WebAutomationSession::closeBrowsingContext(const Inspector::Protocol::Autom
     if (!addResult.isNewEntry)
         return;
 
-    page->askClientToClose();
+    // A Web Inspector frontend page has no UI client that closes it on request, so close its
+    // inspector instead. The frontend's web view outlives the inspector for a while, so also
+    // close its page now; otherwise the context stays listed and gets closed again and again.
+    RefPtr processPool = m_processPool;
+    if (RefPtr inspector = inspectorForFrontendPage(processPool.get(), *page)) {
+        // A request to inspect the inspected page waits for this frontend to load, which it now never will.
+        if (RefPtr inspectedPage = inspector->inspectedPage()) {
+            if (auto pendingCallback = m_pendingInspectorCallbacksPerPage.take(inspectedPage->identifier()))
+                pendingCallback(makeUnexpected(STRING_FOR_PREDEFINED_ERROR_NAME(WindowNotFound)));
+        }
+        inspector->close();
+        page->close();
+    } else
+        page->askClientToClose();
 
     // A client that closes the page synchronously (e.g. MiniBrowser on Mac) has already completed the command.
     if (!m_pendingCloseBrowsingContextCallbacksPerPage.contains(pageID))
@@ -1948,11 +1991,110 @@ void WebAutomationSession::loadCompletedForFrame(const WebFrameProxy& frame, std
 #endif
 }
 
+void WebAutomationSession::inspectorFrontendClosed(const WebPageProxy& page)
+{
+    // A frontend that closes before it loads never answers a pending request to inspect the page.
+    if (auto callback = m_pendingInspectorCallbacksPerPage.take(page.identifier()))
+        callback(makeUnexpected(STRING_FOR_PREDEFINED_ERROR_NAME(WindowNotFound)));
+}
+
 void WebAutomationSession::inspectorFrontendLoaded(const WebPageProxy& page)
 {
+    // The client could never list or drive this frontend, so the request fails. The frontend is closed too, so a
+    // later request does not find it open in self-testing mode. WebInspectorUIProxy::frontendLoaded() goes on to
+    // tell the inspector client that this frontend loaded, so the close and the reply wait until it returns.
+    if (selfTestingFrontendIsOutsideProcessPool(page, m_processPool)) {
+        if (auto callback = m_pendingInspectorCallbacksPerPage.take(page.identifier())) {
+            RefPtr inspector = page.inspector();
+            RefPtr inspectorPage = inspector->inspectorPage();
+            RunLoop::mainSingleton().dispatch([weakThis = WeakPtr { *this }, inspector = WTF::move(inspector), inspectorPageID = inspectorPage->identifier(), pageID = page.identifier(), callback = WTF::move(callback)] {
+                // Leave the frontend alone if a later request opened another one in the meantime, or is still waiting
+                // for this one: a frontend page kept after a close is reused when the mode matches.
+                RefPtr protectedThis = weakThis;
+                bool hasPendingRequest = protectedThis && protectedThis->m_pendingInspectorCallbacksPerPage.contains(pageID);
+                if (RefPtr currentInspectorPage = inspector->inspectorPage(); currentInspectorPage && currentInspectorPage->identifier() == inspectorPageID && !hasPendingRequest) {
+                    inspector->close();
+                    inspector->setSelfTesting(false);
+                }
+                callback(makeUnexpected(STRING_FOR_PREDEFINED_ERROR_NAME_AND_DETAILS(NotImplemented, "The self-testing Web Inspector frontend is not in the session's process pool."_s)));
+            });
+        }
+        return;
+    }
+
     if (auto callback = m_pendingInspectorCallbacksPerPage.take(page.identifier()))
         callback({ });
 }
+
+#if PLATFORM(MAC) || PLATFORM(GTK) || PLATFORM(WPE)
+void WebAutomationSession::inspectBrowsingContext(const Inspector::Protocol::Automation::BrowsingContextHandle& handle, std::optional<bool>&& enableAutoCapturing, std::optional<bool>&& enableSelfTesting, Inspector::CommandCallback<void>&& callback)
+{
+    auto page = webPageProxyForHandle(handle);
+    ASYNC_FAIL_WITH_PREDEFINED_ERROR_IF(!page, WindowNotFound);
+
+#if PLATFORM(WPE) && !ENABLE(WPE_PLATFORM)
+    // This configuration has no local Web Inspector frontend.
+    UNUSED_PARAM(enableAutoCapturing);
+    UNUSED_PARAM(enableSelfTesting);
+    ASYNC_FAIL_WITH_PREDEFINED_ERROR(NotImplemented);
+#else
+#if PLATFORM(WPE) && ENABLE(WPE_PLATFORM)
+    // The local Web Inspector frontend needs the inspected page's view.
+    ASYNC_FAIL_WITH_PREDEFINED_ERROR_IF(!page->wpeView(), NotImplemented);
+#endif
+    RefPtr inspector = page->inspector();
+    ASYNC_FAIL_WITH_PREDEFINED_ERROR_IF(!inspector, NotImplemented);
+
+    // A request that leaves out the mode keeps the mode of a connected frontend.
+    bool selfTesting = enableSelfTesting.value_or(inspector->isConnected() && inspector->isSelfTesting());
+    ASYNC_FAIL_WITH_PREDEFINED_ERROR_IF(selfTesting && (!m_client || !m_client->shouldEnableInspectorTesting(*this)), NotImplemented);
+
+    if (auto pendingCallback = m_pendingInspectorCallbacksPerPage.take(page->identifier()))
+        pendingCallback(makeUnexpected(STRING_FOR_PREDEFINED_ERROR_NAME(Timeout)));
+
+    // A loaded frontend in the requested mode will not load again, so answer right away.
+    if (inspector->isConnected() && inspector->isSelfTesting() == selfTesting && inspector->isFrontendLoaded()) {
+        // The client could never list or drive this frontend, so the request fails, and the frontend is closed so
+        // that a later request does not find it open in self-testing mode.
+        if (selfTestingFrontendIsOutsideProcessPool(*page, m_processPool)) {
+            inspector->close();
+            inspector->setSelfTesting(false);
+            ASYNC_FAIL_WITH_PREDEFINED_ERROR_AND_DETAILS(NotImplemented, "The self-testing Web Inspector frontend is not in the session's process pool."_s);
+        }
+        if (enableAutoCapturing && *enableAutoCapturing && !inspector->isProfilingPage())
+            inspector->togglePageProfiling();
+        callback({ });
+        return;
+    }
+
+    // An open frontend in the other mode is closed first, so show() makes a new frontend in the
+    // requested mode, and its load answers the pending callback. The callback is stored after the
+    // close, since closing a frontend answers the request that waits for it.
+    if (inspector->isConnected() && inspector->isSelfTesting() != selfTesting)
+        inspector->close();
+
+    m_pendingInspectorCallbacksPerPage.set(page->identifier(), WTF::move(callback));
+
+    // Don't bring the inspector to front since this may be done automatically.
+    // We just want it loaded so it can pause if a breakpoint is hit during a command.
+    inspector->setSelfTesting(selfTesting);
+    inspector->show();
+
+    // No frontend was made, for example because developer extras are disabled, so nothing will answer.
+    // Clear the requested mode too, so an inspector opened later is not self-testing.
+    if (!inspector->isConnected()) {
+        inspector->setSelfTesting(false);
+        if (auto pendingCallback = m_pendingInspectorCallbacksPerPage.take(page->identifier()))
+            pendingCallback(makeUnexpected(STRING_FOR_PREDEFINED_ERROR_NAME(NotImplemented)));
+        return;
+    }
+
+    // Start collecting profile information immediately so the entire session is captured.
+    if (enableAutoCapturing && *enableAutoCapturing && !inspector->isProfilingPage())
+        inspector->togglePageProfiling();
+#endif
+}
+#endif
 
 void WebAutomationSession::mouseEventsFlushedForPage(const WebPageProxy& page)
 {
@@ -2500,6 +2642,10 @@ void WebAutomationSession::willClosePage(const WebPageProxy& page)
         pending.callback(makeUnexpected(STRING_FOR_PREDEFINED_ERROR_NAME(WindowNotFound)));
     for (auto& pending : m_pendingPageAndFramesLoadCallbacksPerPage.take(page.identifier()))
         pending.callback(makeUnexpected(STRING_FOR_PREDEFINED_ERROR_NAME(WindowNotFound)));
+
+    // A frontend that has not loaded yet never will, so a pending request to inspect the page fails here.
+    if (auto callback = m_pendingInspectorCallbacksPerPage.take(page.identifier()))
+        callback(makeUnexpected(STRING_FOR_PREDEFINED_ERROR_NAME(WindowNotFound)));
 
     // The web process does not report the frames of a closing page destroyed, so the waits on them end here.
     auto failPendingFrameNavigationCallbacks = [&](auto& map) {
