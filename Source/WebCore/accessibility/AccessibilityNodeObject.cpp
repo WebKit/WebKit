@@ -3653,6 +3653,12 @@ void AccessibilityNodeObject::visibleText(Vector<AccessibilityText>& textOrder) 
         if (RefPtr optionElement = dynamicDowncast<HTMLOptionElement>(node.get()); optionElement && optionElement->isRenderedWithBaseAppearance())
             mode.includeFocusableContent = true;
 
+#if PLATFORM(IOS_FAMILY)
+        // A button that exposes its interactive descendants still takes its name from all of its content.
+        if ((role() == AccessibilityRole::Button || role() == AccessibilityRole::ToggleButton) && exposesInteractiveDescendants())
+            mode.includeFocusableContent = true;
+#endif
+
         // Track nodes referenced via aria-labelledby to avoid double-counting them
         // when they're encountered again in the tree.
         HashSet<const Node*> nodesReferencedViaLabeledby;

@@ -797,6 +797,7 @@ static AccessibilityObjectWrapper *ancestorWithRole(const AXCoreObject& descenda
 {
     uint64_t traits = 0;
     RefPtr<AXCoreObject> backingObject = self.axBackingObject;
+    bool hasLinkAncestor = false;
 
     // Trait information also needs to be gathered from the parents above the object.
     // The parentObject is needed instead of the unignoredParentObject, because a table might be ignored, but information still needs to be gathered from it.
@@ -807,6 +808,7 @@ static AccessibilityObjectWrapper *ancestorWithRole(const AXCoreObject& descenda
 
         switch (parentRole) {
         case AccessibilityRole::Link:
+            hasLinkAncestor = true;
             traits |= [self _axLinkTrait];
             if (parent->isVisitedLink())
                 traits |= [self _axVisitedTrait];
@@ -821,6 +823,11 @@ static AccessibilityObjectWrapper *ancestorWithRole(const AXCoreObject& descenda
             break;
         case AccessibilityRole::Summary:
             traits |= [self _axButtonTrait];
+            break;
+        case AccessibilityRole::Button:
+        case AccessibilityRole::ToggleButton:
+            if (!hasLinkAncestor && (backingObject->isStaticText() || backingObject->isImage()))
+                traits |= [self _axButtonTrait];
             break;
         default:
             break;
@@ -1061,8 +1068,6 @@ static AccessibilityObjectWrapper *ancestorWithRole(const AXCoreObject& descenda
     switch (backingObject->role()) {
     case AccessibilityRole::TextField:
     case AccessibilityRole::TextArea:
-    case AccessibilityRole::Button:
-    case AccessibilityRole::ToggleButton:
     case AccessibilityRole::PopUpButton:
     case AccessibilityRole::Checkbox:
     case AccessibilityRole::ColorWell:
@@ -1091,6 +1096,10 @@ static AccessibilityObjectWrapper *ancestorWithRole(const AXCoreObject& descenda
         return !Accessibility::findUnignoredDescendant(*backingObject, false, [](const auto& descendant) {
             return descendant.isTextControl() || descendant.isButton();
         });
+    case AccessibilityRole::Button:
+    case AccessibilityRole::ToggleButton:
+        // A button with interactive descendants is a container, so that those descendants are reachable.
+        return !protect(self.axBackingObject)->exposesInteractiveDescendants() || ![self accessibilityElementCount];
     case AccessibilityRole::StaticText: {
         // Many text elements only contain a space.
         if (![[[self accessibilityLabel] stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceCharacterSet]] length])

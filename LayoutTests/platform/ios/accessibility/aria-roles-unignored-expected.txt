@@ -16,6 +16,9 @@ WebArea
         AXLabel: A form with a button
         Button
     Button
+        StaticText
+        AXLabel: Just a button
+        Button
     Generic
         StaticText
         AXLabel: Just some text inside a div

@@ -1,0 +1,22 @@
+This test ensures that on iOS a button containing focusable or interactive descendants exposes them as separate accessibility elements, while a button with only text and image content stays a single element.
+
+    StaticText AXLabel: Save button-trait=true link-trait=false
+    Checkbox AXLabel: Remember me button-trait=true link-trait=false
+    StaticText AXLabel: details button-trait=false link-trait=true
+    Button AXLabel: Plain text cake button-trait=true link-trait=false
+    Button AXLabel: Reference button-trait=true link-trait=false
+    StaticText AXLabel: Heading button-trait=false link-trait=false
+    StaticText AXLabel: Native button-trait=true link-trait=false
+    PopUpButton AXLabel: Size button-trait=false link-trait=false
+PASS: accessibilityController.accessibleElementById('checkbox1').isIgnored === false
+PASS: accessibilityController.accessibleElementById('button2').isIgnored === false
+
+PASS successfullyParsed is true
+
+TEST COMPLETE
+Save  details
+Plain text
+Reference
+Heading
+
+Native

@@ -4892,7 +4892,13 @@ static bool isInteractiveContent(const Element& element)
 
 bool AccessibilityObject::exposesInteractiveDescendants() const
 {
-    if (role() != AccessibilityRole::ListBoxOption)
+    auto role = this->role();
+    bool canExposeInteractiveDescendants = role == AccessibilityRole::ListBoxOption;
+#if PLATFORM(IOS_FAMILY)
+    // On iOS a button is otherwise a leaf, so its focusable content would be unreachable.
+    canExposeInteractiveDescendants = canExposeInteractiveDescendants || role == AccessibilityRole::Button || role == AccessibilityRole::ToggleButton;
+#endif
+    if (!canExposeInteractiveDescendants)
         return false;
 
     RefPtr element = this->element();
@@ -4910,6 +4916,9 @@ bool AccessibilityObject::ariaRoleHasPresentationalChildren() const
 {
     switch (ariaRoleAttribute()) {
     case AccessibilityRole::Button:
+#if PLATFORM(IOS_FAMILY)
+        return !exposesInteractiveDescendants();
+#endif
     case AccessibilityRole::Slider:
     case AccessibilityRole::Image:
     case AccessibilityRole::ProgressIndicator:

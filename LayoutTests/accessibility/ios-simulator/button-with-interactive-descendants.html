@@ -1,0 +1,46 @@
+<!DOCTYPE HTML>
+<html>
+<head>
+<script src="../../resources/accessibility-helper.js"></script>
+<script src="../../resources/js-test.js"></script>
+</head>
+<body>
+
+<div id="container1"><div role="button" tabindex="0" id="button1">Save <input type="checkbox" id="checkbox1" aria-label="Remember me"> <a href="#details" id="link1">details</a></div></div>
+<div id="container2"><div role="button" tabindex="0" id="button2">Plain <b>text</b> <img src="../resources/cake.png" alt="cake"></div></div>
+<button id="reference">Reference</button>
+<h2 id="heading">Heading</h2>
+<div id="container3"><button id="button3">Native <select id="select3" aria-label="Size"><option>Small</option></select></button></div>
+
+<script>
+var output = "This test ensures that on iOS a button containing focusable or interactive descendants exposes them as separate accessibility elements, while a button with only text and image content stays a single element.\n\n";
+
+function traitsOfElement(element) {
+    return BigInt(element.traits.split(": ")[1]);
+}
+
+function dumpElements() {
+    var container = accessibilityController.rootElement.childAtIndex(0);
+    var searchResult = null;
+    for (var i = 0; i < 40; ++i) {
+        searchResult = container.uiElementForSearchPredicate(searchResult, true, "AXAnyTypeSearchKey", "", false);
+        if (!searchResult)
+            break;
+        if (searchResult.isIgnored)
+            continue;
+        output += `    ${searchResult.role} ${searchResult.description} button-trait=${(traitsOfElement(searchResult) & buttonTrait) != 0n} link-trait=${(traitsOfElement(searchResult) & linkTrait) != 0n}\n`;
+    }
+}
+
+if (window.accessibilityController) {
+    var traitsOf = (id) => traitsOfElement(accessibilityController.accessibleElementById(id));
+    var buttonTrait = traitsOf("reference") & ~traitsOf("heading");
+    var linkTrait = traitsOf("link1") & ~traitsOf("heading");
+    dumpElements();
+    output += expect("accessibilityController.accessibleElementById('checkbox1').isIgnored", "false");
+    output += expect("accessibilityController.accessibleElementById('button2').isIgnored", "false");
+    debug(output);
+}
+</script>
+</body>
+</html>
