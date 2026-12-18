@@ -1,4 +1,3 @@
-ABC
 This is a test of the simple SVGStringList API parts.
 
 On success, you will see a series of "PASS" messages, followed by "TEST COMPLETE".
@@ -190,7 +189,7 @@ PASS text1.requiredExtensions.getItem(3) is "[object SVGTextElement]"
 PASS text1.requiredExtensions.getItem(4) is "null"
 PASS text1.getAttribute('requiredExtensions') is "4 30 aString [object SVGTextElement] null"
 
-clear() requiredExtensions list so text on top shows up
+clear() requiredExtensions list; the attribute is now empty, so the text stays hidden
 PASS text1.requiredExtensions.clear() is undefined.
 PASS successfullyParsed is true
 
