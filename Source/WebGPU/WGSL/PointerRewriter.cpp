@@ -52,16 +52,19 @@ public:
     void visit(AST::CompoundStatement&) override;
     void visit(AST::VariableStatement&) override;
     void visit(AST::PhonyAssignmentStatement&) override;
+    void visit(AST::ForStatement&) override;
     void visit(AST::LoopStatement&) override;
     void visit(AST::IdentifierExpression&) override;
     void visit(AST::UnaryExpression&) override;
 
 private:
     void rewrite(AST::Statement::List&);
+    void deleteCurrentStatement();
 
     ShaderModule& m_shaderModule;
     unsigned m_currentStatementIndex { 0 };
     Vector<unsigned> m_indicesToDelete;
+    AST::Statement::Ptr* m_currentSingleStatementSlot { nullptr };
 };
 
 void PointerRewriter::run()
@@ -73,6 +76,7 @@ void PointerRewriter::rewrite(AST::Statement::List& statements)
 {
     auto indexScope = SetForScope(m_currentStatementIndex, 0);
     auto insertionScope = SetForScope(m_indicesToDelete, Vector<unsigned>());
+    auto slotScope = SetForScope(m_currentSingleStatementSlot, nullptr);
     ContextScope blockScope(this);
 
     for (auto& statement : statements) {
@@ -82,6 +86,15 @@ void PointerRewriter::rewrite(AST::Statement::List& statements)
 
     for (int i = m_indicesToDelete.size() - 1; i >= 0; --i)
         m_shaderModule.remove(statements, m_indicesToDelete[i]);
+}
+
+void PointerRewriter::deleteCurrentStatement()
+{
+    if (m_currentSingleStatementSlot) {
+        m_shaderModule.replace(m_currentSingleStatementSlot, static_cast<AST::Statement::Ptr>(nullptr));
+        return;
+    }
+    m_indicesToDelete.append(m_currentStatementIndex);
 }
 
 void PointerRewriter::visit(AST::CompoundStatement& statement)
@@ -146,7 +159,7 @@ void PointerRewriter::visit(AST::VariableStatement& statement)
         m_shaderModule.replace(statement, phony);
         return;
     }
-    m_indicesToDelete.append(m_currentStatementIndex);
+    deleteCurrentStatement();
 }
 
 void PointerRewriter::visit(AST::PhonyAssignmentStatement& statement)
@@ -155,7 +168,25 @@ void PointerRewriter::visit(AST::PhonyAssignmentStatement& statement)
     auto* pointerType = std::get_if<Types::Pointer>(statement.rhs().inferredType());
     if (!pointerType || involvesBuffer(statement.rhs()))
         return;
-    m_indicesToDelete.append(m_currentStatementIndex);
+    deleteCurrentStatement();
+}
+
+void PointerRewriter::visit(AST::ForStatement& statement)
+{
+    ContextScope forScope(this);
+    for (auto& attribute : statement.attributes())
+        visit(attribute);
+    if (auto* initializer = statement.maybeInitializer()) {
+        auto slotScope = SetForScope(m_currentSingleStatementSlot, &statement.initializerPtr());
+        visit(*initializer);
+    }
+    if (auto* test = statement.maybeTest())
+        visit(*test);
+    if (auto* update = statement.maybeUpdate()) {
+        auto slotScope = SetForScope(m_currentSingleStatementSlot, &statement.updatePtr());
+        visit(*update);
+    }
+    visit(statement.body());
 }
 
 void PointerRewriter::visit(AST::LoopStatement& statement)

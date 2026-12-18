@@ -1484,4 +1484,35 @@ TEST_F(WGSLMetalCompilationTests, ImmediateAddressSpaceStructPacking)
         checkLiteral("[[buffer(9)]]"_s));
 }
 
+TEST_F(WGSLMetalCompilationTests, ForLoopPointerInitializerAndUpdate)
+{
+    testCompilation(
+        "var<private> g: u32 = 42u;\n"
+        "@group(0) @binding(0) var<storage, read_write> out: array<u32, 3>;\n"
+        "fn helperPtrInit() -> u32 {\n"
+        "    for (let p = &g; ; ) {\n"
+        "        return *p;\n"
+        "    }\n"
+        "}\n"
+        "fn helperPhonyInitAndUpdate() -> u32 {\n"
+        "    var acc: u32 = 0u;\n"
+        "    for (_ = &g; acc < 3u; _ = &g) {\n"
+        "        acc = acc + 1u;\n"
+        "    }\n"
+        "    return acc;\n"
+        "}\n"
+        "@compute @workgroup_size(1) fn main() {\n"
+        "    out[0] = helperPtrInit();\n"
+        "    out[1] = helperPhonyInitAndUpdate();\n"
+        "    var localVal: u32 = 7u;\n"
+        "    for (let q = &localVal; ; ) {\n"
+        "        *q = *q + 5u;\n"
+        "        break;\n"
+        "    }\n"
+        "    out[2] = localVal;\n"
+        "}\n"_s,
+        checkLiteral("for (;;)"_s),
+        checkLiteral("return "_s));
+}
+
 }

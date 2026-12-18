@@ -1,0 +1,14 @@
+Tests that pointer declarations and phony pointer assignments in WGSL for-loop initializer and update clauses do not delete the enclosing for-loop.
+
+On success, you will see a series of "PASS" messages, followed by "TEST COMPLETE".
+
+
+PASS out[0] is 42
+PASS out[1] is 3
+PASS out[2] is 17
+PASS out[3] is 99
+PASS no validation errors
+PASS successfullyParsed is true
+
+TEST COMPLETE
+
