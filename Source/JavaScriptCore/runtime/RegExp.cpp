@@ -172,10 +172,22 @@ void RegExp::finishCreation(VM& vm)
 
 void RegExp::updateMetadataFromPattern(Yarr::YarrPattern& pattern)
 {
+    // We don't need to rebuild the metadata because m_patternString and m_flags never
+    // change and all the YarrPatterns that end up here are constructed from them.
+    if (m_hasMetadata) {
+        ASSERT(m_atom == pattern.m_atom);
+        ASSERT(m_specificPattern == pattern.m_specificPattern);
+        ASSERT(m_numSubpatterns == pattern.m_numSubpatterns);
+        ASSERT(!!m_rareData == (!pattern.m_captureGroupNames.isEmpty() || !pattern.m_namedGroupToParenIndices.isEmpty()));
+        ASSERT(!m_rareData || m_rareData->m_captureGroupNames.size() == pattern.m_captureGroupNames.size());
+        ASSERT(!m_rareData || m_rareData->m_numDuplicateNamedCaptureGroups == pattern.m_numDuplicateNamedCaptureGroups);
+        return;
+    }
+
     m_atom = WTF::move(pattern.m_atom);
     m_specificPattern = pattern.m_specificPattern;
-
     m_numSubpatterns = pattern.m_numSubpatterns;
+
     if (!pattern.m_captureGroupNames.isEmpty() || !pattern.m_namedGroupToParenIndices.isEmpty()) {
         auto rareData = makeUnique<RareData>();
         rareData->m_numDuplicateNamedCaptureGroups = pattern.m_numDuplicateNamedCaptureGroups;
@@ -192,6 +204,7 @@ void RegExp::updateMetadataFromPattern(Yarr::YarrPattern& pattern)
     if (hasNamedCaptures())
         offsetVectorSize += m_rareData->m_numDuplicateNamedCaptureGroups;
     m_ovector.resize(offsetVectorSize);
+    m_hasMetadata = true;
 }
 
 void RegExp::destroy(JSCell* cell)
