@@ -1763,7 +1763,8 @@ void GraphicsContextGLANGLE::uniform1iv(GCGLint location, std::span<const GCGLin
     if (!makeContextCurrent())
         return;
 
-    GL_Uniform1iv(location, array.size(), array.data());
+    Vector<GCGLint, 16> values(array);
+    GL_Uniform1iv(location, values.size(), values.span().data());
 }
 
 void GraphicsContextGLANGLE::uniform2i(GCGLint location, GCGLint v0, GCGLint v1)
