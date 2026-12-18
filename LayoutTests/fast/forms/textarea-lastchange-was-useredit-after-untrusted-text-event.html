@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>Line break or paragraph separator added to a typing command opened by an untrusted text event is a user edit</title>
+<script src="../../resources/testharness.js"></script>
+<script src="../../resources/testharnessreport.js"></script>
+</head>
+<body>
+<textarea></textarea>
+<script>
+const textField = document.querySelector("textarea");
+
+function insertUntrustedText(text)
+{
+    textField.value = "";
+    textField.focus();
+    const event = document.createEvent("TextEvent");
+    event.initTextEvent("textInput", true, true, null, text);
+    textField.dispatchEvent(event);
+}
+
+for (const [command, value] of [["InsertText", "bar"], ["InsertLineBreak", null], ["InsertParagraph", null], ["Delete", null]]) {
+    test(() => {
+        assert_own_property(window, "internals", "This test requires window.internals");
+        insertUntrustedText("foo");
+        assert_equals(textField.value, "foo");
+        assert_false(internals.wasLastChangeUserEdit(textField), "untrusted text event is not a user edit");
+        document.execCommand(command, false, value);
+        assert_true(internals.wasLastChangeUserEdit(textField), `${command} is a user edit`);
+    }, `${command} after an untrusted text event`);
+}
+</script>
+</body>
+</html>
