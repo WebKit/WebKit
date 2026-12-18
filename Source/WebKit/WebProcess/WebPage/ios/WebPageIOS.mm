@@ -3646,16 +3646,20 @@ void WebPage::drawToPDFiOS(FrameIdentifier frameID, const PrintInfo& printInfo, 
 {
     if (printInfo.snapshotFirstPage) {
         RefPtr localMainFrame = protect(m_page)->localMainFrame();
-        if (!localMainFrame)
+        RefPtr frameView = localMainFrame ? localMainFrame->view() : nullptr;
+        if (!frameView) {
+            reply({ });
             return;
+        }
 
         auto snapshotRect = IntRect { FloatRect { { }, FloatSize { printInfo.availablePaperWidth, printInfo.availablePaperHeight } } };
 
         auto buffer = PDFDocumentBuffer::create(snapshotRect.size());
-        if (!buffer)
+        if (!buffer) {
+            reply({ });
             return;
+        }
 
-        Ref frameView = *localMainFrame->view();
         auto originalLayoutViewportOverrideRect = frameView->layoutViewportOverrideRect();
         frameView->setLayoutViewportOverrideRect(LayoutRect(snapshotRect));
 
