@@ -669,4 +669,104 @@ INSTANTIATE_TEST_SUITE_P(SharedMemoryTest,
         testing::Values(SharedMemory::Protection::ReadOnly, SharedMemory::Protection::ReadWrite)),
     TestParametersToStringFormatter());
 
+#if PLATFORM(COCOA)
+struct ZeroedEdgesSpan {
+    const char* name;
+    int startPage;
+    int startByte;
+    int endPage;
+    int endByte;
+    bool hasInteriorPages;
+};
+
+void PrintTo(const ZeroedEdgesSpan& span, ::std::ostream* o)
+{
+    *o << span.name;
+}
+
+class SharedMemoryWrapMapWithZeroedEdgesTest : public testing::TestWithParam<ZeroedEdgesSpan> {
+};
+
+// Tests that the memory entry made by wrapMapWithZeroedEdges() contains the bytes of the span, and
+// that all of the other bytes on the pages of the memory entry are zero.
+TEST_P(SharedMemoryWrapMapWithZeroedEdgesTest, OnlySpanIsVisible)
+{
+    constexpr size_t sourcePages = 6;
+    auto pageSize = static_cast<size_t>(vm_page_size);
+    auto sourceSize = sourcePages * pageSize;
+    mach_vm_address_t sourceAddress = 0;
+    ASSERT_EQ(mach_vm_allocate(mach_task_self(), &sourceAddress, sourceSize, VM_FLAGS_ANYWHERE), KERN_SUCCESS);
+    VMAllocSpan sourceAllocation { unsafeMakeSpan(reinterpret_cast<uint8_t*>(sourceAddress), sourceSize) };
+    auto source = unsafeMakeSpan(reinterpret_cast<uint8_t*>(sourceAddress), sourceSize);
+    for (size_t i = 0; i < source.size(); ++i)
+        source[i] = (i % 251) + 1;
+    ASSERT_EQ(mach_vm_protect(mach_task_self(), sourceAddress, sourceSize, false, VM_PROT_READ), KERN_SUCCESS);
+
+    auto start = static_cast<size_t>(GetParam().startPage * static_cast<ptrdiff_t>(pageSize) + GetParam().startByte);
+    auto end = static_cast<size_t>(GetParam().endPage * static_cast<ptrdiff_t>(pageSize) + GetParam().endByte);
+    auto data = source.subspan(start, end - start);
+
+    RefPtr sharedMemory = SharedMemory::wrapMapWithZeroedEdges(data);
+    if (!GetParam().hasInteriorPages) {
+        EXPECT_NULL(sharedMemory);
+        return;
+    }
+    ASSERT_NOT_NULL(sharedMemory);
+    EXPECT_EQ(sharedMemory->size(), data.size());
+
+    auto handle = sharedMemory->createHandle(SharedMemory::Protection::ReadOnly);
+    ASSERT_TRUE(handle.has_value());
+    EXPECT_EQ(handle->size(), data.size());
+
+    RefPtr mapped = SharedMemory::map(SharedMemory::Handle { *handle }, SharedMemory::Protection::ReadOnly);
+    ASSERT_NOT_NULL(mapped);
+    EXPECT_TRUE(equalSpans(mapped->span(), std::span<const uint8_t> { data }));
+
+    // A mapping always covers whole pages, so a receiver can read the bytes before and after the span.
+    auto mappedAddress = reinterpret_cast<uintptr_t>(mapped->span().data());
+    mach_vm_address_t entryStart = roundDownToMultipleOf(pageSize, mappedAddress);
+    mach_vm_address_t entryEnd = roundUpToMultipleOf(pageSize, mappedAddress + data.size());
+    for (auto address = entryStart; address < entryEnd;) {
+        auto regionAddress = address;
+        mach_vm_size_t regionSize = 0;
+        vm_region_basic_info_data_64_t info { };
+        mach_msg_type_number_t count = VM_REGION_BASIC_INFO_COUNT_64;
+        mach_port_t objectName = MACH_PORT_NULL;
+        ASSERT_EQ(mach_vm_region(mach_task_self(), &regionAddress, &regionSize, VM_REGION_BASIC_INFO_64, reinterpret_cast<vm_region_info_t>(&info), &count, &objectName), KERN_SUCCESS);
+        ASSERT_EQ(regionAddress, address);
+        EXPECT_TRUE(info.protection & VM_PROT_READ);
+        address = regionAddress + regionSize;
+    }
+
+    auto entry = unsafeMakeSpan(reinterpret_cast<const uint8_t*>(entryStart), entryEnd - entryStart);
+    auto offsetInPage = mappedAddress - entryStart;
+    EXPECT_EQ(offsetInPage, start % pageSize);
+    size_t nonZeroBytesOutsideSpan = 0;
+    for (size_t i = 0; i < entry.size(); ++i) {
+        if ((i < offsetInPage || i >= offsetInPage + data.size()) && entry[i])
+            ++nonZeroBytesOutsideSpan;
+    }
+    EXPECT_EQ(nonZeroBytesOutsideSpan, 0u);
+}
+
+static const ZeroedEdgesSpan zeroedEdgesSpans[] = {
+    { "PageAligned", 1, 0, 4, 0, true },
+    { "UnalignedStart", 0, 0x80, 4, 0, true },
+    { "UnalignedEnd", 1, 0, 3, 0x142, true },
+    { "UnalignedStartAndEnd", 0, 0x80, 3, 0x142, true },
+    { "OneByteEdges", 1, -1, 3, 1, true },
+    { "OneInteriorPage", 1, -0x80, 2, 0x80, true },
+    { "AllSourcePages", 0, 1, 6, -1, true },
+    { "OnePageBoundary", 1, -0x80, 1, 0x142, false },
+    { "InsideOnePage", 1, 0x10, 1, 0x200, false },
+};
+
+INSTANTIATE_TEST_SUITE_P(SharedMemoryTest,
+    SharedMemoryWrapMapWithZeroedEdgesTest,
+    testing::ValuesIn(zeroedEdgesSpans),
+    [](const testing::TestParamInfo<ZeroedEdgesSpan>& info) {
+        return std::string { info.param.name };
+    });
+#endif // PLATFORM(COCOA)
+
 }

@@ -258,7 +258,7 @@ private:
 
     RefPtr<WebCore::SharedMemory> sharedMemory;
     if (isInReadOnlyRegion(dataSpan))
-        sharedMemory = WebCore::SharedMemory::wrapMap(dataSpan, WebCore::SharedMemoryProtection::ReadOnly);
+        sharedMemory = WebCore::SharedMemory::wrapMapWithZeroedEdges(dataSpan);
 
     if (!sharedMemory) {
         // If we have a Data, wrapping it can possibly give us a memory usage win.

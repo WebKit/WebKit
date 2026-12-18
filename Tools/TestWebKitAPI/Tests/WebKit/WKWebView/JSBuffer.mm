@@ -30,6 +30,8 @@
 #import <WebKit/WKContentWorldPrivate.h>
 #import <WebKit/WKUserContentControllerPrivate.h>
 #import <WebKit/_WKContentWorldConfiguration.h>
+#import <wtf/Scope.h>
+#import <wtf/spi/cocoa/MachVMSPI.h>
 
 TEST(JSBuffer, Data)
 {
@@ -65,6 +67,31 @@ TEST(JSBuffer, Data)
     EXPECT_TRUE([[webView objectByEvaluatingJavaScript:@"window.webkit.buffers.invalidSurrogatePair.asLatin1String()"] isEqualToString:@"\u003D\u00D8\u0027\0\u00FF\u00FF\0\0"]);
 
     EXPECT_TRUE([[webView objectByEvaluatingJavaScript:@"window.webkit.buffers.readOnlyBuffer.asLatin1String()"] isEqualToString:@"Hello world!"]);
+}
+
+TEST(JSBuffer, ReadOnlyBufferWithUnalignedEdges)
+{
+    auto pageSize = static_cast<size_t>(vm_page_size);
+    auto regionSize = 5 * pageSize;
+    mach_vm_address_t regionAddress = 0;
+    ASSERT_EQ(mach_vm_allocate(mach_task_self(), &regionAddress, regionSize, VM_FLAGS_ANYWHERE), KERN_SUCCESS);
+    auto deallocateRegion = makeScopeExit([&] {
+        mach_vm_deallocate(mach_task_self(), regionAddress, regionSize);
+    });
+    auto region = unsafeMakeSpan(reinterpret_cast<uint8_t*>(regionAddress), regionSize);
+    for (size_t i = 0; i < region.size(); ++i)
+        region[i] = 'a' + (i % 26);
+    ASSERT_EQ(mach_vm_protect(mach_task_self(), regionAddress, regionSize, false, VM_PROT_READ), KERN_SUCCESS);
+
+    auto data = region.subspan(0x80, 3 * pageSize + 0x42);
+    RetainPtr buffer = [NSData dataWithBytesNoCopy:data.data() length:data.size() freeWhenDone:NO];
+    RetainPtr expected = adoptNS([[NSString alloc] initWithBytes:data.data() length:data.size() encoding:NSISOLatin1StringEncoding]);
+
+    RetainPtr configuration = adoptNS([WKWebViewConfiguration new]);
+    [configuration.get().userContentController addBuffer:buffer.get() name:@"readOnlyBuffer" contentWorld:WKContentWorld.pageWorld];
+    RetainPtr webView = adoptNS([[TestWKWebView alloc] initWithFrame:CGRectZero configuration:configuration.get()]);
+
+    EXPECT_WK_STREQ([webView objectByEvaluatingJavaScript:@"window.webkit.buffers.readOnlyBuffer.asLatin1String()"], expected.get());
 }
 
 TEST(JSBuffer, IDLExposed)

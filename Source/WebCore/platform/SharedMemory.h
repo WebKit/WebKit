@@ -131,6 +131,11 @@ public:
     WEBCORE_EXPORT static RefPtr<SharedMemory> wrapMap(void*, size_t, int fileDescriptor);
 #elif OS(DARWIN)
     WEBCORE_EXPORT static RefPtr<SharedMemory> wrapMap(std::span<const uint8_t>, Protection);
+
+    // Like wrapMap() with Protection::ReadOnly, but only the interior pages of the shared memory
+    // are virtual copies of pages from the input span. The first and last page may be physical
+    // copies to prevent the receiver from reading non-page-aligned data adjacent to the input span.
+    WEBCORE_EXPORT static RefPtr<SharedMemory> wrapMapWithZeroedEdges(std::span<const uint8_t>);
 #endif
 
     WEBCORE_EXPORT ~SharedMemory();

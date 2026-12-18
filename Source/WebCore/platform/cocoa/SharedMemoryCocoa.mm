@@ -38,6 +38,7 @@
 #import <wtf/MachSendRight.h>
 #import <wtf/RefPtr.h>
 #import <wtf/RuntimeApplicationChecks.h>
+#import <wtf/Scope.h>
 #import <wtf/cocoa/SpanCocoa.h>
 #import <wtf/spi/cocoa/MachVMSPI.h>
 
@@ -173,6 +174,56 @@ RefPtr<SharedMemory> SharedMemory::wrapMap(std::span<const uint8_t> data, Protec
     sharedMemory->m_protection = protection;
 
     return sharedMemory;
+}
+
+RefPtr<SharedMemory> SharedMemory::wrapMapWithZeroedEdges(std::span<const uint8_t> data)
+{
+    ASSERT(!data.empty());
+
+    auto start = reinterpret_cast<uintptr_t>(data.data());
+    auto end = start + data.size();
+    auto pageStart = roundDownToMultipleOf(vm_page_size, start);
+    auto pageEnd = roundUpToMultipleOf(vm_page_size, end);
+    auto interiorStart = roundUpToMultipleOf(vm_page_size, start);
+    auto interiorEnd = roundDownToMultipleOf(vm_page_size, end);
+    if (interiorStart >= interiorEnd)
+        return nullptr;
+
+    if (start == interiorStart && end == interiorEnd)
+        return wrapMap(data, Protection::ReadOnly);
+
+    auto compositeSize = pageEnd - pageStart;
+    mach_vm_address_t composite = 0;
+    kern_return_t kr = mach_vm_allocate(mach_task_self(), &composite, compositeSize, VM_FLAGS_ANYWHERE | VM_FLAGS_PURGABLE);
+    if (kr != KERN_SUCCESS) {
+        RELEASE_LOG_ERROR(VirtualMemory, "SharedMemory::wrapMapWithZeroedEdges: Failed to allocate (%zu bytes). %" PUBLIC_LOG_STRING " (%x)", compositeSize, mach_error_string(kr), kr);
+        return nullptr;
+    }
+    auto deallocateComposite = makeScopeExit([&] {
+        mach_vm_deallocate(mach_task_self(), composite, compositeSize);
+    });
+
+    auto compositeInterior = composite + (interiorStart - pageStart);
+    vm_prot_t currentProtection = VM_PROT_NONE;
+    vm_prot_t maxProtection = VM_PROT_NONE;
+    kr = mach_vm_remap(mach_task_self(), &compositeInterior, interiorEnd - interiorStart, 0, VM_FLAGS_FIXED | VM_FLAGS_OVERWRITE, mach_task_self(), interiorStart, true, &currentProtection, &maxProtection, VM_INHERIT_NONE);
+    if (kr != KERN_SUCCESS) {
+        RELEASE_LOG_ERROR(VirtualMemory, "SharedMemory::wrapMapWithZeroedEdges: Failed to remap (%zu bytes). %" PUBLIC_LOG_STRING " (%x)", interiorEnd - interiorStart, mach_error_string(kr), kr);
+        return nullptr;
+    }
+
+    auto compositeSpan = unsafeMakeSpan(static_cast<uint8_t*>(toPointer(composite)), compositeSize);
+    auto headSize = interiorStart - start;
+    auto tailSize = end - interiorEnd;
+    memcpySpan(compositeSpan.subspan(start - pageStart, headSize), data.first(headSize));
+    memcpySpan(compositeSpan.subspan(interiorEnd - pageStart, tailSize), data.last(tailSize));
+
+    if (mach_vm_protect(mach_task_self(), composite, compositeSize, true, VM_PROT_READ) != KERN_SUCCESS) {
+        RELEASE_LOG_ERROR(VirtualMemory, "SharedMemory::wrapMapWithZeroedEdges: Failed to protect.");
+        return nullptr;
+    }
+
+    return wrapMap(compositeSpan.subspan(start - pageStart, data.size()), Protection::ReadOnly);
 }
 
 RefPtr<SharedMemory> SharedMemory::map(Handle&& handle, Protection protection, CopyOnWrite copyOnWrite)
