@@ -133,6 +133,7 @@ enum class ClipboardEventKind : uint8_t {
 };
 
 enum class AllowTextReplacement : bool { No, Yes };
+enum class DispatchCompositionEnd : bool { No, Yes };
 
 #if ENABLE(ATTACHMENT_ELEMENT)
 class AttachmentAssociatedElement;
@@ -443,6 +444,7 @@ public:
     void confirmOrCancelCompositionAndNotifyClient();
     WEBCORE_EXPORT void cancelComposition();
     WEBCORE_EXPORT bool cancelCompositionIfSelectionIsInvalid();
+    WEBCORE_EXPORT bool discardCompositionIfNodeIsDisconnected(DispatchCompositionEnd);
     WEBCORE_EXPORT std::optional<SimpleRange> compositionRange() const;
     WEBCORE_EXPORT bool getCompositionSelection(unsigned& selectionStart, unsigned& selectionEnd) const;
     bool hasDeadKeyComposition() const;

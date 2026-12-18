@@ -411,6 +411,9 @@ void RemoteLayerTreeDrawingArea::updateRendering()
     scaleViewToFitDocumentIfNeeded();
 
     SetForScope change(m_inUpdateRendering, true);
+#if PLATFORM(IOS_FAMILY)
+    webPage->discardDisconnectedCompositionBeforeRenderingUpdate();
+#endif
     webPage->updateRendering();
     webPage->flushPendingIntrinsicContentSizeUpdate();
 
