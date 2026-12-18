@@ -139,6 +139,14 @@
    },
    {
       "emails" : [
+         "lickel@apple.com",
+         "adam@lickel.com"
+      ],
+      "github" : "lickel",
+      "name" : "Adam Lickel"
+   },
+   {
+      "emails" : [
          "aroben@webkit.org",
          "aroben@apple.com"
       ],
