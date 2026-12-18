@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html>
+<body>
+<svg xmlns="http://www.w3.org/2000/svg" width="200" height="200">
+  <symbol id="localsym"><rect width="10" height="10" fill="green"/></symbol>
+  <use id="useElement" href="#localsym"/>
+  <use id="u2" href="resources/cacheable-symbols.py#sym2" x="20"/>
+  <rect id="other" x="40" width="10" height="10" fill="blue"/>
+  <rect id="filler" x="60" width="10" height="10" fill="gray">
+      <animate attributeName="x" from="60" to="61" dur="100s" repeatCount="indefinite"/>
+  </rect>
+  <set id="setElement" href="#useElement" attributeName="href" to="#localsym" begin="0s" dur="indefinite"/>
+</svg>
+<script>
+if (window.testRunner) {
+    testRunner.dumpAsText();
+    testRunner.waitUntilDone();
+}
+
+window.addEventListener("load", () => setTimeout(test, 100));
+
+function test()
+{
+    const useElement = document.getElementById("useElement");
+    const setElement = document.getElementById("setElement");
+
+    useElement.setAttribute("href", "resources/cacheable-symbols.py#sym");
+
+    useElement.addEventListener("load", () => {
+        setElement.setAttribute("attributeName", "x");
+    });
+
+    setElement.setAttribute("href", "#other");
+
+    setElement.remove();
+
+    document.body.textContent = "PASS if no crash.";
+    if (window.testRunner)
+        testRunner.notifyDone();
+}
+</script>
+</body>
+</html>

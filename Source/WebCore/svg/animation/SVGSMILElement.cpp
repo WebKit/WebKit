@@ -681,24 +681,34 @@ void SVGSMILElement::setAttributeName(const QualifiedName& attributeName)
 
 void SVGSMILElement::setTargetElement(SVGElement* target)
 {
+    RefPtr oldTarget = m_targetElement.get();
+
     if (RefPtr timeContainer = m_timeContainer; timeContainer && hasValidAttributeName()) {
-        if (RefPtr targetElement = m_targetElement.get())
-            timeContainer->unschedule(this, targetElement.get(), m_attributeName);
+        if (oldTarget)
+            timeContainer->unschedule(this, oldTarget.get(), m_attributeName);
         if (target)
             timeContainer->schedule(this, target, m_attributeName);
     }
 
-    if (RefPtr targetElement = m_targetElement.get()) {
-        // Clear values that may depend on the previous target.
-        stopAnimation(targetElement.get());
+    // disconnectConditions() must run while m_targetElement still points at the old target, since
+    // eventBaseFor() resolves element-relative conditions against targetElement().
+    if (oldTarget)
         disconnectConditions();
-    }
 
     // If the animation state is not Inactive, always reset to a clear state before leaving the old target element.
     if (m_activeState != Inactive)
         endedActiveInterval();
 
+    // Publish the new target before stopAnimation() below, which can run author script synchronously
+    // (e.g. a <use> load event fired while reverting the old target's animated href). If script
+    // re-enters setAttributeName()/setTargetElement() it must derive its schedule keys from a target
+    // that matches what we just registered in the time container, otherwise the map desyncs and a
+    // later unschedule() looks up a key that was never inserted.
     m_targetElement = target;
+
+    // Clear values that may depend on the previous target.
+    if (oldTarget)
+        stopAnimation(oldTarget.get());
 }
 
 SMILTime SVGSMILElement::elapsed() const
